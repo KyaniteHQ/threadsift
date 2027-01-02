@@ -1,0 +1,115 @@
+# P27
+
+### P27-1 `summary` in the bot skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the example answer of the skill still carries `summary`, the field of the long Digest that `71e9f1fc` (#1441) removed. The Instance accepts it only because its schema drops unknown keys; the commit says so: "A caller that still sends a `summary` ... is not refused".
+- Places: `bot/skills/threadsift/SKILL.md:121` (block `json digest`). Read by `test/bot-skills-examples.ts:55` (`jsonFence("digest")`) and `:81` (`intakeExample`).
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:26-30`) has `title`, `topic`, `tags`, `keyPoints` and `keptComments`, and no code under `src` reads a Digest `summary` (search of `src`, `web/src`). The bot writes words that are thrown away.
+- Needs a step first: none for the Instance. The line reaches the bot only with a new bot release (pins by `tools/bot-release.sh`), which the owner then lets his bot install.
+
+### P27-2 Task kinds `topic_overview`, `topic_proposals`, `disagreement_proposals` and, after one change, `proposals` in the bot skill
+- Kind: removal
+- What / which older thing it serves: the kinds of Topic pages (`ccddf067`, #1436) and of Proposals and the weekly check (`f83b25e0`, #1435). `proposals` is today only the disguise of a Tidying for an installed skill that does not know `tidy`.
+- Places: `bot/skills/threadsift/SKILL.md:61`; the other end is `kindForBot`, `src/features/ai/core/bot-task-kinds.ts:25-27`, used in `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; the sentence in `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: today's Instance sends a bot only the kinds of `BotTaskKinds` (`digest`, `related_pick`, `tidy` renamed to `proposals`), the sample Digest and `x_intake`. No code of `src` creates the other three. `proposals` has to become `tidy` in the skill in the same step in which `kindForBot` goes; alone, neither side can go.
+- Needs a step first: for `kindForBot` and `proposals`, release and install a bot whose skill names `tidy`, and let its running tasks end; or stop using the Grok Bot during the update. The three dead kinds need none.
+
+### P27-3 "Any other kind: `task-error <taskId> unsupported-kind`"
+- Kind: removal, my choice
+- What / which older thing it serves: a skill that meets a task kind of a newer Instance.
+- Places: `bot/skills/threadsift/SKILL.md:62` (first sentence); `bot/scripts/threadsift.sh:72` (`reason_of`).
+- Proof: with the skill and the Instance of one build, every kind the Instance sends stands in the list above the sentence (P27-2), so the branch is unreachable. The two other reasons, `unreadable-input` and `no-answer`, are current. Without it an unknown kind still ends: the bot answers `no-answer`, or nothing, and the task runs into its deadline. What he loses: a faster failure in the time between an Instance update that adds a kind and the bot's own update.
+- Needs a step first: none
+
+### P27-4 The setup skill's branch for "another release is installed here"
+- Kind: removal, my choice
+- What / which older thing it serves: a template of one bot release on a computer where another Bot of the owner already installed a different release. It collects the address and token by the installed older guide, runs the installed script's own update, and reads seven outcomes.
+- Places: `bot/skills/threadsift-setup/SKILL.md:14` (the part "and for another release it installs nothing and step 4 continues with the installed script's own update"), `:19` (from "the installed files are of another release", including "whose wording of the save may be older than this skill") and `:20-26` (all bullets, among them "this template is older than the release installed"). Origin: `1fe0492b` (#971).
+- Proof: from an empty computer and only today's build, `VERSION` is missing or equals the `TAG` of the line (`:17`), so the message "threadsift is already installed here" cannot appear. A second Bot of the same release is served by the part that fetches only the skill, which stays. The refusal inside the line (`[ "$(cat VERSION)" = "$TAG" ] || ... exit 1`) stays too, and the general rule in `:27` then applies: tell the owner in one sentence and stop. What he loses: after a later bot release, adding another Bot from a template that was not published again stops, until the template is published again or the installed bot is updated.
+- Needs a step first: publish the template together with each bot release, as `bot/README.md` (Publish the template) describes.
+
+### P27-5 The word `older <tag>` and its one-time alert
+- Kind: removal, my choice
+- What / which older thing it serves: a bot that is newer than its Instance, which needs an Instance rolled back to, or left on, an earlier build. The bot then wakes the owner once to say so.
+- Places: `bot/skills/threadsift/SKILL.md:43` (`older <tag>` of `update` and of `notice`), `:180` (last sentence), `:181` ("On `older <tag>`, wake the owner once: ..."); `bot/skills/threadsift-setup/SKILL.md:21,23`. Chain outside this share: `bot/scripts/threadsift.sh:409` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:828`, `:880-883`, `bot/update.md` step 2, the state `ahead` (`src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts` `stateOf`, `web/src/settings/bot-update-text.ts:19,44`), `test/bot-script-events.test.ts:143`.
+- Proof: today's Instance expects `bot-v24` and today's bot is `bot-v24`, so the numbers can differ in this direction only between two builds. The refusal to move back is the comparison in `settled` (`bot/scripts/threadsift.sh:853`) and stays; it can end with any plain word, such as `current`. Only the recognition, the alert and its state files go. What he loses: the bot no longer tells him that he rolled the Instance back below the bot.
+- Needs a step first: none. Update the Instance before the bot, as today.
+
+### P27-6 The bootstrap lines install `SHA256SUMS` into `~/threadsift`
+- Kind: removal
+- What / which older thing it serves: the update steps before bot-v14 worked with `SHA256SUMS`. `d64a5542` (#847) replaced that by `RELEASE.sha256`, and the lines kept moving the file into the install folder.
+- Places: the word `SHA256SUMS` in `for f in SHA256SUMS setup.md update.md threadsift.sh; do mv ...`, in `bot/skills/threadsift/SKILL.md:188` and in `bot/skills/threadsift-setup/SKILL.md:17`.
+- Proof: inside the private folder the file is needed (`sha256sum -c SHA256SUMS`) and stays. After the move nothing opens `~/threadsift/SHA256SUMS`: `bot/scripts/threadsift.sh`, `bot/setup.md` and `bot/update.md` do not hold the name, and `RELEASED` in the script (`:26`) leaves it out, so the first self-update makes the installed copy wrong and nobody notices.
+- Needs a step first: none. He can delete the file `~/threadsift/SHA256SUMS` on the bot's computer.
+
+### P27-7 "installed template version" in the bot's memory rule
+- Kind: removal (wording)
+- What / which older thing it serves: until bot-v18 the template carried the full skill, so the template's version was the bot's version. Since bot-v19 (`1fe0492b`) the template carries only `threadsift-setup` and does not change with an update.
+- Places: `bot/skills/threadsift/SKILL.md:17`.
+- Proof: what is stored is the release in `~/threadsift/VERSION` (`bot/setup.md` step 9, `bot/update.md` step 5). The memory itself stays, because `update.md` uses it to say what changed; only the word "template" speaks of something that is gone. Say "installed release".
+- Needs a step first: none
+
+### P27-8 `words` method of the fake page reader in a test
+- Kind: removal
+- What / which older thing it serves: `PageReader` had a method `words` until `d912940c` (#1400) removed it from `src/core/kernel/page-reader.ts`.
+- Places: `test/source-rules.test.ts:73` (`words: () => Promise.resolve(words)` in `readerOf`).
+- Proof: `PageReader` (`src/core/kernel/page-reader.ts`) has `maxHtmlBytes`, `readablePart`, `title`, `article` and `page`, and no code of `src` calls `.words(`. The field `words` of the returned reading (`:60`) is another thing and is used (`src/features/source/core/details.ts:89`).
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/skills/threadsift/SKILL.md` "No memory, or `bad-input`" (The Instance address): began for bots set up before the memory existed, but an unfinished setup today (memory is saved in step 9, the token works from step 5) or a deleted memory reaches it.
+- `bot/skills/threadsift/SKILL.md:181` `routines <tag>`, `waits <tag>`, `refused <tag>` and the staged skill: they are the normal way a bot updates itself; a routine run may not save a skill or a routine.
+- `bot/skills/threadsift/SKILL.md:188` "refuses to replace an install of a newer release": a plain refusal; reachable when the script is lost after an update whose skill is still staged.
+- The setup skill's "fetch only the skill again": a second Bot of the same release, or a setup whose skill was never saved.
+- `SHA256SUMS` beside `RELEASE.sha256` in the repository: the bootstrap line checks only the files it fetches, and `sha256sum -c` checks every listed one.
+- "The Instance takes up to 500" replies, "the Instance refuses it with them" (photos in a Paste): current limits (`X_REPLIES_MAX`, `NoPhotoUrls`).
+- `src/core/contract/shown-status.ts` combinations `failed` or `processing` with an earlier failed Digest, and `failed` with a pending one: the status and the Digest marker are computed from different columns (`src/core/jobs/item-status.ts`, `src/core/digest-state/digest-stored.ts:96`), so other open jobs and a later failed fetch reach them.
+- `isByAuthor` by name in `test/source-rules.test.ts:47`: threads of the Grok Bot and supplied ones carry no account id (`NO_AUTHOR_ID`, `src/core/contract/x-wire.ts`).
+- `src/core/contract/shortened.ts` cut without a space: a long word or a script without spaces.
+- `config.model ?? recommendation?.model ?? null` in `src/targets/node/slotted-cli.ts:109`: a custom choice may set only the effort.
+- `xReader.details` and the answer `NOT_REQUESTED`: a required field of the reader interface, not an older form.
+- `smoke/smoke.spec.ts` "a tab that read the earlier library is refused": a tab of the same build after a Restore.
+- `source` "other" without a logo in `web/src/frame/SourceSign.tsx`: a current Source.
+- `skills/threadsift-api/SKILL.md`: names only fields, codes and addresses that today's API has.
+- `.claude/skills/*`: vendored working rules with no sentence for an older Threadsift.
+
+## Files
+- /home/user/ts-src/test/short-link-hops.test.ts: read
+- /home/user/ts-src/test/short-links-together.test.ts: read
+- /home/user/ts-src/src/core/contract/shortened.ts: read
+- /home/user/ts-src/tools/ui-notes/show-link.ts: read
+- /home/user/ts-src/web/src/paste/shown-face.ts: read
+- /home/user/ts-src/test/shown-messages.ts: read
+- /home/user/ts-src/src/core/contract/shown-status.ts: read
+- /home/user/ts-src/src/features/item/core/shown-text.ts: read
+- /home/user/ts-src/web/src/paste/shown.ts: read
+- /home/user/ts-src/web/src/kit/ShownOwnerKey.tsx: read
+- /home/user/ts-src/tools/readme-images/shrink.ts: read
+- /home/user/ts-src/test/sign-out-all.test.ts: read
+- /home/user/ts-src/test/sign-out-forgets.test.ts: read
+- /home/user/ts-src/test/sign-out-menu.test.ts: read
+- /home/user/ts-src/tools/sample-instance/signed-in-page.ts: read
+- /home/user/ts-src/web/src/frame/SignOut.tsx: read
+- /home/user/ts-src/src/features/item/core/similar-items.ts: read
+- /home/user/ts-src/.claude/skills/codebase-design/SKILL.md: read
+- /home/user/ts-src/.claude/skills/layout-check/SKILL.md: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/SKILL.md: read
+- /home/user/ts-src/.claude/skills/ub-mode/SKILL.md: read
+- /home/user/ts-src/bot/skills/threadsift-setup/SKILL.md: read
+- /home/user/ts-src/bot/skills/threadsift/SKILL.md: read
+- /home/user/ts-src/skills/threadsift-api/SKILL.md: read
+- /home/user/ts-src/web/src/library/SkipButton.tsx: read
+- /home/user/ts-src/src/targets/node/slots.ts: read
+- /home/user/ts-src/src/targets/node/slotted-cli.ts: read
+- /home/user/ts-src/design/system/smart-faces.css: read
+- /home/user/ts-src/smoke/smoke.spec.ts: read
+- /home/user/ts-src/web/src/library/SortSelect.tsx: read
+- /home/user/ts-src/tools/checks/writes/source-model.ts: read
+- /home/user/ts-src/src/features/source/core/source-reader.ts: read
+- /home/user/ts-src/src/features/fetch/core/source-readers.ts: read
+- /home/user/ts-src/test/source-rules.test.ts: read
+- /home/user/ts-src/tools/checks/writes/source-writes.ts: read
+- /home/user/ts-src/SOURCE_CODE_REVIEW.md: read
+- /home/user/ts-src/web/src/frame/SourceLogo.tsx: read
+- /home/user/ts-src/web/src/frame/SourceMark.tsx: read
+- /home/user/ts-src/web/src/frame/SourceSign.tsx: read

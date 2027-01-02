@@ -1,0 +1,157 @@
+# Y37
+
+### Y37-1 Lookup of YouTube Items under "stored spellings"
+- Kind: removal
+- What / which older thing it serves: Every save, Import, URL filter and token budget count also searches for Items whose `normalized_url` is an older spelling of the same YouTube video (`m.youtube.com/watch?…`, a key with `t=` or `list=`). Only builds before 72853412 (1 December 2026, #899) stored such keys.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses` (the `candidates` range scan and the second `parseLink(key)`), `:85` `addressesOf`, `:94` `storedLink`, `:12` and `:101` `Naming.addresses`/`namingOf`, `:130` `firstStored`; callers `src/features/item/core/item-filters.ts:63` and `:95`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`; tests `test/kernel-reads.test.ts:239-277` and `test/item-list-order.test.ts:124`; doc `docs/architecture/speed.md:35` ("every stored spelling of the address, best first"). The short-link alias half of the same file stays, and so does the exact match.
+- Proof: The commit says "When only older spellings exist, reuse the lowest matching Item id" and "Keep stored keys … intact". Today every key that is stored comes from `parseLink(…).normalizedUrl` (`save-link.ts`, `page-save.ts`, `thread-paste.ts`, `item-insert.ts`), and the same function makes the key that is looked up. So an equal address is an equal key unless `parseLink` changes its own output on a second pass. I generated 638,338 addresses over all the special hosts, and none did. The only exception I found is a malformed address with a doubled question mark (`youtube.com/watch??v=x`), where one `?` is dropped per pass. Without this code such a link and its clean form would be two Items. If that matters, make `parseLink` drop all leading `?`.
+- Needs a step first: yes. In each Instance, list the Items where `parseLink(normalized_url).normalizedUrl` differs from `normalized_url`, and give them the current key. Where two Items then have the same key, he must choose which one stays. Otherwise a new paste of such a video makes a second Item.
+
+### Y37-2 Second `parseLink` of a stored key
+- Kind: removal
+- What / which older thing it serves: Two comparisons normalize the stored `normalizedUrl` again before they compare, so that a key from an older normalization still matches.
+- Places: `src/core/contract/link-place.ts:14` in `spellingOf` (right side); `src/features/item/core/captured-page.ts:43` in `capturesItem` (`|| identity === parseLink(key).normalizedUrl`), which `src/features/backup/core/restore-rules.ts:36` calls.
+- Proof: Same as Y37-1: a key that today's build stores is already the output of `parseLink`, so the left side can be compared with the key itself. `capturesItem` still refuses a captured page of another address. The same malformed `??` addresses are the only exception.
+- Needs a step first: the same conversion as Y37-1, and a new Export after it, because a zip made before it holds the old keys.
+
+### Y37-3 `reddit` as the source of a stored comment
+- Kind: removal
+- What / which older thing it serves: The CHECK on `thread_comments.source` still allows `reddit`. Reddit comments were stored until 71e9f1fc (#1441), whose migration deletes them.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`; the tests at `test/restore-row-rules.test.ts:39-40`, which treat the two tables differently because of it.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads.source` already has the CHECK `= 'x'`. Comments are written only by `threadWrites` (`src/features/item/core/thread-store.ts`), for a thread that `parseXThread` read. `migrations/0002_one_digest.sql:153` deletes the Reddit rows but did not rebuild the table, so the CHECK stayed wide.
+- Needs a step first: the Instance has run migration 0002. The new CHECK belongs in the single baseline.
+
+### Y37-4 Conditions `source = 'x'` on comments
+- Kind: removal
+- What / which older thing it serves: Three queries select the X rows among comments that could once also be Reddit's.
+- Places: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-locate.ts:86`, `src/features/x/core/x-check-ids.ts:12`.
+- Proof: After Y37-3 every row of `thread_comments` has the source `x`, so the condition is always true. The condition `kind = 'comment'` beside it stays, because `moreNode` writes rows of the kind `more` for X threads (`src/features/source/core/thread-rows.ts:16`).
+- Needs a step first: migration 0002 has run.
+
+### Y37-5 `source` columns of threads and comments, with the one-value list
+- Kind: unsure
+- What / which older thing it serves: `threads.source`, `thread_comments.source`, `THREAD_SOURCES`, `ThreadSource` and the unique index `items_id_source` told two kinds of threads apart. Only `x` is left.
+- Places: `src/core/contract/item-contract.ts:14-16`; `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/core/schema/item-tables.ts:72`; `src/features/item/core/thread-store.ts:43` (`Owner.source`), `:90`, `:108`; `src/features/backup/core/backup-tables.ts:36` and the column list after it.
+- Proof: The value is a constant, and the only reads are the conditions of Y37-4. What is not settled: the foreign key (`item_id`, `source`) to `items` together with the CHECK makes the database refuse a thread on an Item that is not from X. No writer of today's build makes one, because `saveThread` needs a status id, but a forged zip could. Without the columns, Restore needs that rule elsewhere, or he accepts the loss.
+- Needs a step first: none beyond migration 0002. It changes the schema and the Export, so it belongs in the single baseline.
+
+### Y37-6 Fallback face for Literata at weight 480
+- Kind: unsure
+- What / which older thing it serves: The face was measured for weight 480, which only the removed Style Reading room used with Literata (`--dw-soft: 480`, removed in f2110d1e, #1145).
+- Places: `design/system/styles/fallback-faces.css:145-155`.
+- Proof: No Style uses 480 now. Field is the only user of Literata, with 400 for text and 500 for quotes (`design/system/styles/field.css:60-61`, `:69`, `:71`). By the font matching rules a request for 500 picks the 480 face before the 400 one, so it still sets the size of a Field quote (117.95% instead of 115.96%) until the web font has loaded. Either delete it and accept a slightly larger shift, or measure it again for 500.
+- Needs a step first: none
+
+### Y37-7 Lint setting that allows bundler annotations in comments
+- Kind: removal
+- What / which older thing it serves: `ignorePattern` of `eslint/no-inline-comments` allows `@vite-ignore`, `#__PURE__` and `#__NO_SIDE_EFFECTS__`. In the history I found `@vite-ignore` used only in a script of an agent skill, which 5a4f4fcb (#1430) deleted.
+- Places: `oxlint.config.ts:82-85`; the rule becomes `"error"`.
+- Proof: No linted file holds such a comment; the only matches are in `patches/drizzle-orm@0.45.4.patch`. In a copy of the tree, the whole lint run passes without the pattern. He loses only the permission to write such an annotation later.
+- Needs a step first: none
+
+### Y37-8 `.claude/**` among the ignored lint paths
+- Kind: unsure
+- What / which older thing it serves: It kept the linter off the scripts of agent skills under `.claude/skills`. 5a4f4fcb (#1430) deleted those scripts.
+- Places: `oxlint.config.ts:169`.
+- Proof: `.claude` now holds no tracked JavaScript or TypeScript file, and the lint run passes without the entry. Not settled: it may also keep the linter out of untracked folders that Claude Code makes there, such as worktrees.
+- Needs a step first: none
+
+### Y37-9 Doc: how an old zip gets into a new build
+- Kind: removal
+- What / which older thing it serves: Two sentences explain how to bring an Export of an earlier build over: "So a new migration makes every earlier Export unusable by the new build. The build that made it still restores it, and an update then converts that library (steps)."
+- Places: `docs/architecture/export-backup-and-restore.md:36`, which links to the same advice in `docs/guides/self-hosting.md:167` ("The last build that restores a zip from before the change to one Digest form …" to "… deploy the new release to the same Worker").
+- Proof: They describe only the way from an older build to a newer one. The first sentence of the line, that Restore takes only a zip of the same migration and record layout, describes a refusal and stays. "On Cloudflare, take an Export only after the new Worker serves traffic" is about deploy overlap and goes too; he takes the Export after the deploy has finished.
+- Needs a step first: he takes a fresh Export with the current build and restores it once as a test, before he drops older zips.
+
+### Y37-10 Doc rule: a migration that changes rows starts with a Restore guard
+- Kind: removal, my choice
+- What / which older thing it serves: The rule tells agents to begin each row-changing migration with an insert into `guards` that stops it while a Restore of the previous build is unfinished.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; the statements it asked for, line 1 of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql` and `0008_highlight_note.sql`, which go with the single baseline. The table `guards` stays, because today's batches use it.
+- Proof: On empty storage no such Restore can exist when a migration runs. The rule matters only when a newer build starts on a library that an older build was still restoring. He loses the stop: a later migration would convert half-restored rows. Instead he finishes or cancels every Restore before an update.
+- Needs a step first: finish or cancel any open or failed Restore in each Instance.
+
+### Y37-11 Restore checks the build again in every later step
+- Kind: removal, my choice
+- What / which older thing it serves: After the check phase, each unit compares the migration and the record layout of the zip with the running build again. This can fail only when another build continues a Restore that an older build started.
+- Places: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:37` ("and the migration"); `src/features/backup/core/restore-check-unit.ts:102-120` `VerifiedRelease`, `verifiedRelease`; `src/features/backup/core/restore-phase.ts:20`; the texts `OTHER_RELEASE_HELD` and `OTHER_BUILD_HELD` in `web/src/settings/restore-text.ts:132-143`.
+- Proof: The check phase has already accepted this zip (`checkUnit`), and neither the zip nor the build changes while one build runs. The later phases still need the opened directory and manifest, so only the refusal and its two texts go. The refusal in the check phase and its texts at `restore-text.ts:105-108` stay. He loses a clear stop when he updates in the middle of a Restore; afterwards only the database constraints would refuse a row that does not fit.
+- Needs a step first: finish or cancel any open Restore before each update.
+
+### Y37-12 Layout hash of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` stores a hash of the migration, the Export format and the table columns, so that a copy made by another build does not count as today's copy.
+- Places: `docs/architecture/export-backup-and-restore.md:26`; `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once"); `src/features/backup/core/export-format.ts` `buildLayout`; `src/features/backup/core/daily-copy-rules.ts:16` `currentLayout` and `:35`; `src/features/backup/core/daily-copy.ts:73-75`; `src/features/backup/core/export-job.ts:93-96`; `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`.
+- Proof: One build always computes the same hash, so the comparison differs only for a copy of another build. One use must stay: the start of a Restore empties the field (`src/core/export-runs/export-state.ts:115`), and then the older copies no longer count, because they hold another library (`daily-copy-status.ts:44`). A plain mark "of this library" is enough for that. He loses the immediate new copy after an update: for up to a day the newest copy can be one that only the earlier build restores.
+- Needs a step first: none
+
+### Y37-13 Restore anchors every Highlight again
+- Kind: unsure
+- What / which older thing it serves: A whole Restore phase computes `status` and `start` of each Highlight again from the restored text, although the zip holds both. It may serve only a zip from a build that computed the places differently.
+- Places: `test/restore-highlights.test.ts`, which sets every `start` to 0 before the Export to see an effect; `src/features/backup/core/restore-highlights.ts`; `src/features/item/core/highlight-restored.ts`; the `RESTORE_ANCHOR_*` limits at `src/core/contract/restore-contract.ts:79-91`.
+- Proof: The commit that added it (66095817, #459) reports that after a Restore the "Highlights equal the source's", so for a zip of the same build the phase should change nothing. `start` and `status` are exported and checked (`HIGHLIGHT_RULE`). Not settled: it also corrects a zip that was edited by hand, and the commit names one other effect, that comment Highlights of an Item without a stored thread become lost. I found no written reason for the phase and did not run a Restore without it.
+- Needs a step first: none known
+
+### Y37-14 A saved Style that no longer exists
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown saved value into the default. f2110d1e (#1145) describes the case: an Instance that saved Ink or Reading room shows Marker, and "the stored row stays, so an earlier build shows the old Style again after a rollback".
+- Places: `src/core/contract/look-contract.ts:55-64` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`). Found from `web/src/look/StylePictures.tsx`; the file itself is not in this share.
+- Proof: `instance_look` is written only by `writeLook` and `initializedLook` (`src/features/access/core/instance-look.ts`), with values of the type `LookValues`, which the strict `LookValuesSchema` defines. Restore leaves the table alone (`test/backup-tables.test.ts:34`, `destination-owns`). So no value of today's build is unknown. `knownLook` for the browser's own storage stays, because that text is untrusted input.
+- Needs a step first: in each Instance, choose one of the four Styles once, or delete rows of `instance_look` with another value.
+
+## Looked old but stays
+- `src/core/contract/item-contract.ts:34` `timeout` and `network` in `FAILURE_REASONS`: `src/features/item/core/settle.ts:90` writes them for an Item without content.
+- `src/core/contract/item-contract.ts:18` comment kind `more`: X threads use it for replies that were cut off.
+- `web/src/reader/official-box.ts:48` an X Item without a note: with the reader set to Auto and no reader set up, today's build stores no note (`NO_READER` in `x-reader.ts`).
+- `web/src/reader/official-box.ts:14` `/r/all/` in the Reddit pattern: this is the current form of a Reddit key.
+- `web/src/reader/official-box.ts:78` an answer as text or as an object: the input comes from X and Reddit.
+- `src/core/schema/alias-tables.ts` `address` and the index on `item_id`: the address is used when a short link is pasted again, and the index serves the cascade.
+- `src/core/kernel/fetch-guard.ts` `noHost`, `answer`, `htmlMaxBytes`, `dataMaxBytes`, `follow-refresh`: each has a current caller.
+- `src/core/contract/addresses.ts` NAT64 and the dotted IPv6 tail: they refuse hostile addresses.
+- `src/features/x/core/x-check-wire.ts` `gone`, `conflict`, `expired`, `unreadable`: answers of X today.
+- `src/core/contract/item-route-wire.ts:45` optional `counts`: a later page of a list has none.
+- `design/system/styles/fallback-faces.css` faces for Geist, Besley 750 and 850, and National Park 800: all used by `tokens.css:109`, `marker.css` and `field.css`.
+- `smoke/reader-items.ts:3` `oldname`: a link to X may hold any name before the post id.
+- `oxlint.config.ts` exceptions for `PasteCard.tsx`, `Tags.tsx`, CSS and `zod-jitless.ts`, and the rules turned off for tests: the lint run reports problems without each of them.
+- `docs/architecture/export-backup-and-restore.md:39` "No build gives an Item such an id": the check refuses invalid input.
+- `docs/architecture/export-backup-and-restore.md:11` triggers for a rebuilt table: needed by any schema change, and the migration runner stays.
+- `.envrc`: the current development shell.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/kernel-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/CodeText.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/look/StylePictures.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-attribution.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/official-box.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/alias-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/outside-server.ts: read
+- ~/.cache/threadsift-compat/src/test/paged-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-intake-route.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/instance-config.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetch-guard.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-filters.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/ports.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiNotes.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-read.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/library-articles.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/addresses.ts: read
+- ~/.cache/threadsift-compat/src/smoke/reader-items.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-highlights.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/host-reach.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-run.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/use-instance-look.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/ListParts.tsx: read
+- ~/.cache/threadsift-compat/src/.envrc: read
+- ~/.cache/threadsift-compat/src/design/system/icon.svg: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-contract.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/fallback-faces.css: read
+- ~/.cache/threadsift-compat/src/oxlint.config.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsPage.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-wire.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/export-backup-and-restore.md: read
+- ~/.cache/threadsift-compat/src/web/src/app/MessageStack.tsx: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/child-process.case.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-rules.ts: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/GrokBotFields.tsx: read
+- ~/.cache/threadsift-compat/src/test/check-writes-guards.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/EmptyLibrary.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-route-wire.ts: read

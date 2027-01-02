@@ -1,0 +1,120 @@
+# S15: Restore start, state, undo, unit, upload; the zip reader and writer; Export, Restore and Daily copy routes
+
+### S15-1 The state "failed after it wrote records" of a Restore
+- Kind: removal
+- What / which older thing it serves: a Restore that one build started and another build continues, because the Instance was updated in the middle. The later build ends it as `failed` with `other-release` or `other-build`, and that failed run then keeps the library closed. No other cause produces a `failed` run with `wrote = 1`.
+- Places:
+  - Origin of the state: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts:4,14-23,38-48` (`afterRelease`; its callers then only need the opened release).
+  - Migration read again for each unit: `src/features/backup/core/restore-job.ts:34,45-59,111,117` (`Standing.migration`, `migrationRead` in `standingReads`), `src/features/backup/core/restore-check-unit.ts:44-70` (`openedZip` keeps its release keyed by migration, only because the migration could change in one job), `UnitInput.migration` at `:98`. The value itself stays for the `check` phase.
+  - Hold: `src/core/library-hold/restore-hold.ts:20`, the part `or (state = 'failed' and wrote = 1)`.
+  - Undo of a failed run: `src/features/backup/core/restore-lifecycle.ts:16,28` (`STOPPABLE` holds `failed` for `undo`; it stays for `cancelUnwritten`), `migrations/0000_library.sql:1207` (`'failed to cancelling'` in `restores_update_guard`; `'failed to cancelled'` stays).
+  - Status field: `src/features/backup/core/restore-state.ts:176` (`holdsLibrary: run.wrote`), `src/core/contract/restore-contract.ts:269`.
+  - API texts: `src/features/backup/http/restore-route-text.ts:49` (`OPEN`: "or it failed after it wrote records"), `:71` (`STATUS_DESCRIPTION`: the sentence on `holdsLibrary`), `:73` (`START_DESCRIPTION`: "and while it is `failed` after it wrote records"), `src/features/backup/http/restore-routes.ts:142` ("or `failed`" in the 202 text), `src/http/openapi.ts:96` ("or it failed after it wrote records and waits to be resumed or cancelled"; for a paused run the text should then say paused).
+  - Web app: `web/src/settings/restore-text.ts:132-159` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`) and `:183`, `web/src/settings/RestoreBlock.tsx:183-184`.
+  - Migration guards: the part ``OR (`state` = 'failed' AND `wrote` = 1 AND ...)`` in line 1 of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql` (these files go with the single baseline anyway).
+  - Docs: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"), `:37` ("and the migration"), `:38` ("or while the newest one failed after it wrote rows"; the rest of that line is the rule that makes agents write such a guard in each later migration).
+  - Tests: `test/restore-holding.test.ts` (whole file), `test/restore-steps.test.ts:100-109` ("fails as an Export of another release when an update runs in between") and the "after an update" part of the test before it, `test/restore-object-recovery.test.ts:69-82`, `test/library-hold.test.ts:26-46` (the failed run that wrote), `test/restore-lifecycle.test.ts:51,161-168,299-306` (`failed` with `wrote`), `test/restore-fixtures.ts:208-216` (`"other-release"` and the `wrote` argument of `holdLibrary`), `test/migration-fixtures.ts:60-74` (`FAILED_RESTORE`; it even stores the failure `unreadable`, a word no code has), and the assertions of `holdsLibrary: false` in `test/restore-check.test.ts:47`, `test/restore-upload.test.ts:126`.
+- Proof: a run gets `failed` through `refuseStart` (from `uploading`, so nothing is written) or `refuse`. `refuse` is sent only by `refusedUnit` (`restore-check-unit.ts:81-94`), which has two callers: `checkUnit`, in the `check` phase, before the first record, and `verifiedRelease`, in the later phases. `verifiedRelease` rethrows every code except `other-release` and `other-build` (`:116`), and a thrown error ends as `paused`, not `failed`. The check phase accepted the same uploaded parts, frozen since Start, against the running migration and layout. So a later mismatch needs another `max(name)` in `d1_migrations` or another `BACKUP_TABLES`, which is another build. `wrote` is set only by `libraryWritten` (`restore-lifecycle.ts:225`) in the `tables` phase. The tests can reach the state only by inserting `9999_newer.sql` into `d1_migrations` or by writing the row by hand. Brought in by 5de583c0 (2026-11-28, #844: "A Restore that a newer migration ended with `other-release` past the check kept the rows it had written") and 861bee23 (2026-11-28, #865, the two held texts).
+- Must keep working: the refusal of a zip of another migration or layout in the `check` phase (`failed`, nothing written, new upload allowed). The column `restores.wrote`: a paused or running Restore that wrote nothing is cancelled at once, one that wrote is undone, and `item-file-objects.ts:26` finds the current run by it. A `failed` run can still be cancelled (the button shows, `failed to cancelled`). If somebody updates in the middle all the same, a plain throw of `RestoreRefused` in a later phase pauses the run after its attempts, the paused run holds the library, and Cancel undoes it. So nothing mixed is written.
+- Needs a step first: finish or cancel any Restore on every Instance before the update, and never update while one runs. Read-only check: `select id, state, wrote from restores order by id desc limit 1` shows `done` or `cancelled`, `failed` with `wrote` 0, or no row.
+- Confidence: high that only another build reaches it. Medium on dropping the repeated migration read as well; it is safe if the later phases still call `readManifest`, which throws.
+
+### S15-2 Separate refusal codes and texts for an Export of another build
+- Kind: removal, my choice
+- What / which older thing it serves: they recognize that a refused zip came from another Threadsift build, and tell the owner to restore it with the release that made it. The refusal has to stay. Only the special words are for older or newer builds.
+- Places: `src/core/contract/restore-contract.ts:130-134` (`other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column`), stored in `restores.failure` (`src/core/schema/restore-tables.ts:49`, a text column without a CHECK on the words), `src/features/backup/core/restore-check.ts:24` (`ReleaseSchema`, a first loose read of the manifest that exists so that a manifest of another format still answers `other-release`), `:50-59`, `:71-76`, `:97-102`, `:128-133`, `src/features/backup/core/restore-check-unit.ts:32-39`, `src/features/backup/core/restore-registry.ts:202-208` (`LineVerdict`), `src/features/backup/core/restore-check-scan.ts` (uses the verdict), `src/features/backup/http/restore-route-text.ts:29,71` (`REFUSAL_NAMES` lists them in the API text), `web/src/settings/restore-text.ts:105-113,139-156`, `docs/architecture/export-backup-and-restore.md:36`. Tests: `test/restore-check-variants.ts:119-146`, `test/record-lines.test.ts:42-43`, `test/restore-steps.test.ts:106`, `test/restore-object-recovery.test.ts:75`, `test/restore-holding.test.ts:22`, `test/library-hold.test.ts:31`, `test/restore-fixtures.ts:211`.
+- Proof: today's Export writes the running migration, exactly `BACKUP_TABLES` and exactly its columns (`export-format.ts:131-135,185-206`), so a zip of the same build never meets these codes. They come up only for a zip of another build or an edited one. History: `newer-release` in ee2b375f (2026-11-15, #428), renamed `other-release` in 51e113e5 (2026-11-17, #522), `other-build` in b18827cf (2026-12-20, #1092).
+- Must keep working: the comparison of migration, layout, tables and columns itself (`ManifestSchema`, `tableOfOtherBuild`, `checkedManifest`, `checkedChanges`, `checkedEntries`, `lineVerdict`). They would all refuse with `format`, whose text already says "The zip isn’t in the export format, or a record file in it is damaged. Nothing was restored." The manifest field `migration` stays, because the check refuses with it.
+- What he loses: the hint that the zip is good but belongs to another release. This is useful after each later schema change, also for a Daily copy from the bucket. One middle way is a single code for "made by another build" in place of five.
+- Needs a step first: rows of `restores` that ended with one of these words would no longer parse in `restoreStatus` (`restore-state.ts:175`) while that run is the newest. Check: `select id, failure from restores order by id desc limit 1`. Cancel it (this empties `failure`) or let the new baseline drop the row.
+- Confidence: high on the facts; the choice is his.
+
+### S15-3 The second form of the unique error, `|restores\.` and `|exports\.`
+- Kind: removal
+- What / which older thing it serves: a dead alternative in two patterns. SQLite names columns (`restores.x`) only for a unique index on plain columns. Both indexes are on an expression, so the message always reads `index '<name>'`. No build on `main` had another kind of index.
+- Places: `src/features/backup/core/restore-upload.ts:14` (`ONE_OPEN_RESTORE`), `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`). No test or doc speaks about it.
+- Proof: `migrations/0000_library.sql:330` has `restores_one_open` on `(1)`; after `0001_daily_copy.sql`, `exports_one_live` is on `("copy_url" is null)`. I ran `0000` and `0001` in an in-memory database (Node 26.15, SQLite 3.54.1): a second open Restore answers `UNIQUE constraint failed: index 'restores_one_open'`. `test/daily-copy-races.test.ts:251` shows the same form for exports. The only other unique key of either table is the AUTOINCREMENT `id`, which neither insert gives. The index was on `(1)` from its first commit (706087d0, 2026-11-15, #396 for exports; ee2b375f, 2026-11-15, #428 for restores), so the alternative never matched.
+- Must keep working: 409 `restore-open` and 409 "An export is running already" through the `index '...'` form.
+- Needs a step first: none
+- Confidence: high for SQLite. D1 runs SQLite too and adds only a prefix and a suffix to the message, which the unanchored pattern allows; a local D1 run of two concurrent creates would settle it.
+
+### S15-4 The part size that the server tells the browser, and the part count that the browser tells the server
+- Kind: removal, my choice
+- What / which older thing it serves: a browser tab or a stored upload whose part size differs from that of the running server. Each Restore row once kept its own `part_bytes`, so that an upload survived a changed size. That column is gone, and what is left always repeats a constant that both sides of one build share.
+- Places:
+  - `partBytes`: `src/core/contract/restore-contract.ts:245,281,283-285` (the status field, `StartedRestoreSchema.partBytes`, the second parameter of `partsOf`), `src/features/backup/core/restore-state.ts:133`, `src/features/backup/core/restore-upload.ts:17,45`, `src/features/backup/http/restore-routes.ts:63,99,108,119,141,164,183` (texts, the three `.pick({ id: true })` and the answer), `web/src/settings/restore-upload.ts:31,42,58,79-85,111-113`.
+  - `parts` in the request and the refusal `wrong-parts`: `src/core/contract/restore-contract.ts:44,278`, `src/features/backup/core/restore-upload.ts:18,24-26`, `src/features/backup/http/restore-routes.ts:63,65,184-185`, `src/features/backup/http/restore-route-text.ts:93` (`WRONG_PARTS`), `web/src/settings/restore-api.ts:32-38`, `web/src/settings/restore-upload.ts:69`.
+  - `restores.parts` (`src/core/schema/restore-tables.ts:48`) always equals `partsOf(bytes)`. It can be computed, but it is harmless to keep.
+  - Tests: `test/restore-fixtures.ts:37-43`, `test/restore-upload.test.ts:50,57,66-77,145`, `test/restore-holding.test.ts:31`, `test/restore-cancel.test.ts:45`, `test/clock-set-back.test.ts:128`.
+- Proof: the server sends `RESTORE_PART_BYTES` in both answers and cuts by it (`restore-source.ts:47-48`, `partLength`). The browser imports `partsOf` from the same contract and already computes `parts` with the constant (`web/src/settings/restore-upload.ts:69`), before it knows the answer. In one build `parts !== partsOf(bytes)` is never true, and no test covers `wrong-parts`. ee2b375f (2026-11-15, #428) added all of it with the column `part_bytes`; d912940c (2026-12-28, #1400) removed the column and wrote: "The upload answers still name it, because the browser cuts the zip with it."
+- Must keep working: the upload in parts, the continued upload after a reload (`bytes`, `received`), the exact length check of each part. A tab of another build that cuts otherwise is refused by that check (400 or 413).
+- What he loses: a script that uses this owner route by hand no longer reads the part size from the answer, only from the API description (`restore-routes.ts:99` names it). Without the count, a wrong client fails at its first part instead of at the create call.
+- Needs a step first: reload open tabs after the update; finish or cancel an open upload (`select state from restores order by id desc limit 1` is not `uploading`).
+- Confidence: medium. The values are proven to repeat a constant. Whether an answer that explains itself is worth keeping is a matter of taste.
+
+### S15-5 The column `restores.created_at` and the comparisons with it
+- Kind: removal
+- What / which older thing it serves: no current feature. The comparison guards against a Restore id that a second row uses again, which cannot happen.
+- Places: `src/core/schema/restore-tables.ts:50`, `migrations/0000_library.sql:320`, `migrations/meta/0008_snapshot.json` (the column in `restores`), `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:97`, `:105,118` (`partSelected`), `:143` (`uploadCancelled`). Fixtures: `test/restore-fixtures.ts:182`, `test/migration-fixtures.ts:58-59`, `test/restore-upload.test.ts:79` (compares `updated_at` with it).
+- Proof: `grep -rn "createdAt\|created_at" src/features/backup src/core/schema/restore-tables.ts` finds no other reader for `restores`; no status, screen, sweep or sort uses it (they use `id` and `updated_at`). `id` is `PRIMARY KEY AUTOINCREMENT` since the first commit (ee2b375f), no code in `src` deletes a row of `restores`, and nothing updates `created_at`. So `id = ? and created_at = ?` equals `id = ?`. An Export does not carry the table. 47cd2d3c (2026-12-22, #1127) added the comparisons with the versioned uploads; its message gives no reason for this one.
+- Must keep working: the checks on `state = 'uploading'` and on `part_manifest`, which stop a late part or a changed upload.
+- Needs a step first: it is a schema change, so do it in the single baseline (roadmap item 1). No stored value is worth converting.
+- Confidence: medium. An in-flight request across a manual rollback of the whole database (D1 Time Travel) is the only way I found to meet the same id twice. A read of the review of #1127 would settle whether something else was meant.
+
+### S15-6 The guide sentences on the last build that restores an older zip
+- Kind: removal
+- What / which older thing it serves: Exports made before the change to one Digest form (71e9f1fc, 2026-12-30, #1441).
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker." It is outside this share. Related: `docs/architecture/export-backup-and-restore.md:36`, "The build that made it still restores it, and an update then converts that library".
+- Proof: the text names one older image tag, and its steps depend on migration `0002_one_digest.sql`, which goes when the baseline is one again.
+- Must keep working: the general sentences around it (download the zip, an empty library, the same database version, the four values only after the Restore).
+- Needs a step first: every library he wants to keep is converted, and a fresh Export or Daily copy of today's build exists and restores. Check in Settings, Backup, or `select max(name) from d1_migrations` on each Instance. Old zips stay restorable only with the old image, so he should note the tag for himself if he keeps any.
+- Confidence: high
+
+### S15-7 The named Import cursors: table `imports`, `GET /api/imports/{name}` and the `import` field of a batch
+- Kind: unsure
+- What / which older thing it serves: two earlier clients. The Import page of the web app kept its place under a name, and the bot kept its bookmark cursor there. The page is gone, and the bot now has a table of its own. No client in this repository uses a named cursor any more. It was found from the text "Import cursors" in `restore-route-text.ts`; most places are outside this share.
+- Places: `src/features/backup/http/restore-route-text.ts:41,71` ("Import cursors", "Import cursor"), `src/features/backup/core/backup-tables.ts` (the entry `imports`), `src/core/schema/import-tables.ts:7-11`, `migrations/0000_library.sql` and `migrations/meta/0008_snapshot.json` (the table and its change triggers), `src/core/contract/import-contract.ts:5-7,11-38,64,68-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with its reserved name, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema` and types; `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT` and the window schemas stay), `src/features/paste/http/import-route.ts` (whole file and its registration), `src/features/paste/core/import-cursor.ts` (whole file), `src/features/paste/core/batch-paste.ts` (the `cursor` argument, `pasteLinksThenSaveCursor`, `import` in the result), `src/core/contract/batch-wire.ts` (`import` in the request, `field: "import"`, `import` in the answer), `src/features/paste/http/batch-routes.ts:41-92` (texts and use), `src/features/paste/core/paste-refusal.ts:36`, `tools/checks/table-owners.json`, `docs/architecture/export-backup-and-restore.md:44` ("the import cursor"). Tests that send or read one: `test/batch.test.ts`, `test/token-budget.test.ts:66-113`, `test/token-scopes.test.ts:116-183`, `test/restore-limits.test.ts:100-118`, `test/restoring.test.ts`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`, `test/restore-row-rules.test.ts`, `test/waiting-links.test.ts`, `test/table-rows.ts`.
+- Proof: `grep -rn "api/imports\|previousUpdatedAt"` over `web`, `extension`, `skills`, `bot` finds only the bot's `x-bookmarks-marker`, which `ImportNameSchema` refuses and `bookmark-window-route.ts` serves from `bookmark_window`. The web app's only batch call sends `batchOf(links)` and reads `results` alone (`web/src/paste/batch-api.ts:23-31`). `skills/threadsift-api/SKILL.md:52` shows a batch with `links` only and never names an import. ac93e6a2 (2026-11-11, #234) added the cursor, 548aec19 (2026-11-11, #247) the page that used it. b18827cf (2026-12-20, #1092) gave the bot its own table, and 623d12bd (2026-12-30, #1443) removed the last use in `web`.
+- Must keep working: `/api/imports/x-bookmarks-marker` and `bookmark_window`, the batch itself, and the word Import in the glossary for adding many Items.
+- Needs a step first: check that no script or agent of his uses a name: `select name, cursor, updated_at from imports`. Rows there are left from the old page or from a tool of his own. Removing the table changes the schema and the Export, so it belongs in the single baseline.
+- Confidence: high that nothing in the repository uses it. Unsure whether it is a wanted feature for outside agents: the API description offers it, and it lets an agent save links and its own place in one call. The owner's word settles it.
+
+## Looked old but stays
+- `restore-start.ts` `superseded`, `isNewestRestore`: a second tab names a Restore that was cancelled and followed by a new one.
+- `restore-start.ts:77-85`: a part or a Paste can arrive between the checks of Start and its write.
+- `restore-start.ts` `resumeRefusal` twice, `incomplete-upload` on Resume: the sweep releases the parts of a paused run after 24 hours.
+- `restore-state.ts` defaults `= 0` in `countsOf`: `tallied` creates a key only when something is counted, so a fresh run lacks the keys.
+- `restore-state.ts` `RENAMED_TALLY`: written with the first records, read by `renamedLibrary` so that the library gets its new name once, and hidden from the counts. It differs from `wrote`, which is also set when the insert changed no row.
+- `restore-state.ts` `onlyWaitingLinks`: the hint in `RestoreBlock.tsx:228` when only Waiting links block a Restore.
+- `restore-state.ts`, all other status fields: each is read in `RestoreBlock.tsx`, `restore-text.ts` or `restore-upload.ts`.
+- `phase` `upload`, cursor `{}`: the insert of today's upload uses these defaults, and `restores_insert_guard` requires them.
+- `restore-undo.ts`: `DEPENDENTS` removes `search_parts`, which holds no Export rows; the unit counter changes the cursor, which `stillAt` compares; `!run.wrote` is a guard on a Cancel that has nothing to undo.
+- `restore-unit.ts` clock and fence checks: slow units, two jobs and a clock that goes back on Workers.
+- `restore-upload.ts` `previous`: a retry sends a part again.
+- `schema-tables.ts`: feeds the Restore registry.
+- `zip.ts` and `zip-directory.ts` ZIP64: a library over 65,535 files or 4 GiB; both limits are inside the 50 GB of an Export.
+- `zip-directory.ts` ZIP64 entry sizes, end comment, extra fields, names that end in `/`, and `isFolderEntry` in `restore-record-entries.ts`: today's writer makes none of them, but an owner who unpacked an Export and packed it again without compression can upload such a zip, and by my reading of the code it restores (not run). Not tied to any Threadsift version. The app advises the zip "as downloaded", so this is tolerance for other zip tools, not for older builds.
+- `zip-directory.ts`, `zip-read.ts` refusals: they reject damaged or hostile uploads.
+- `zip.ts` `MINIMUM_YEAR`: DOS time cannot hold an earlier date, such as from a wrong clock.
+- `restore-route-text.ts` Import cursors and bookmark window: the bookmark window is written by today's bot (`bot/scripts/threadsift.sh:35-36`, `bookmark-window-route.ts`). For Import cursors see S15-7.
+- `RestoreErrorSchema.code` optional: a 400 of the input validation has no code.
+- `RESTORE_ERROR_CODES` names more codes than Start and Resume send: a loose shared list since #428, not a form of an older build.
+- `export-routes.ts` `suppliedDigests`, `pendingPages`, `openItems`, `directoryBytes`, `refusedRecords`, `refusedItems`: read by `ExportForm.tsx` and `export-text.ts`.
+- `export-routes.ts` `DELETE /api/export` with `id`: a second tab that shows an older Export of the same build.
+- `export-routes.ts` "A slice that a pause held past that point can still write": a stalled process of the same build.
+- `daily-copy-route.ts`: every field is shown by `daily-copy-text.ts`.
+
+## Files
+- src/features/backup/core/restore-start.ts: read
+- src/features/backup/core/restore-state.ts: read
+- src/features/backup/core/restore-undo.ts: read
+- src/features/backup/core/restore-unit.ts: read
+- src/features/backup/core/restore-upload.ts: read
+- src/features/backup/core/schema-tables.ts: read
+- src/features/backup/core/zip-directory.ts: read
+- src/features/backup/core/zip-read.ts: read
+- src/features/backup/core/zip.ts: read
+- src/features/backup/http/daily-copy-route.ts: read
+- src/features/backup/http/export-routes.ts: read
+- src/features/backup/http/restore-route-text.ts: read
+- src/features/backup/http/restore-routes.ts: read

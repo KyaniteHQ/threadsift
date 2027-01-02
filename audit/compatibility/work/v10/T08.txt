@@ -1,0 +1,36 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H12-25 -> T05-6 (`ci-releases-and-rollback.md:179-190`, `:193`, `decisions-and-evidence.md:95`) and T05-1, which now holds T08-9 (`:191-192`, the rollback floor in `:141` and `:181`). The place `decisions-and-evidence.md:195` in the script's comment does not exist, because that file has 119 lines. The raw find means `ci-releases-and-rollback.md:195`, and T05-6 keeps that section.
+- Y04-4 -> T08-7 (`CHANGELOG.md:5-45`, `:46-189`, `ci-releases-and-rollback.md:141`), with T08-7b and T08-8 for single sentences and T05-1 for `:181`. `CHANGELOG.md:3` is the heading `## Unreleased`, which a release needs, so it stays. T08-7 already names the contradiction between lines 9 and 14 and settles the verdict.
+- Y06-1 -> T01-1 (`0000_library.sql:1-1629` is replaced whole, and `0001` to `0008` go). Every table, column, trigger and seed that the find lists lies in that range. T01-1 and T01-3 treat the seeds.
+- Y42-10 -> split into two new entries below
+
+## Changes to known entries
+None.
+
+## New entries
+### R9-T08-1 `check:writes` lets a write pass because it follows another one with `changes() > 0`
+- Class: A (the weekly check that wrote Proposals, removed on 30 December 2026)
+- Verdict: delete now
+- Merged from: Y42-10 (the part on `FOLLOWS` and `followsOn`)
+- What it is, and which older thing it serves: `check:writes` demands that each write of a table in the Export asks whether a Restore holds the library. One exception lets a write pass when the write before it in the same batch asked, and its own condition says `changes() > 0`. The weekly check inserted its Proposals that way. That feature is gone, and no write needs the exception any more.
+- Places:
+  - `tools/checks/writes/write-findings.ts:54` (`FOLLOWS`): delete, with one blank line
+  - `tools/checks/writes/write-findings.ts:653-665` (body of `withoutOwnHold`): without the variable `held`. It becomes `return writes.filter((write) => !write.steps.filter(({ name }) => HOLDS_WRITE.test(name)).flatMap(({ module, node }) => node.arguments.map((part) => ({ module, node: part }))).some((part) => this.asksHold(write, part, write.through)));`
+  - `tools/checks/writes/write-findings.ts:668-682` (`followsOn`): delete, with one blank line
+- Proof: at the audited commit a print statement showed that `followsOn` answers yes for one write only, an insert into `jobs`. There the write before it had not asked for the hold, so the exception did not apply, and `jobs` is not in `BACKUP_TABLES` anyway. Without the exception `check:writes` reports nothing. It came with the check in 4f09c6d6 (#1391, 2026-12-28). In a copy of that commit, and of 7cef8164, d912940c, b3a62fcb, 5a4f4fcb, 51d299ff and 11b9f845, its removal makes the check report exactly one write: the insert of `proposals` at `src/features/wiki/core/weekly-check.ts:44`. f83b25e0 (#1435, 2026-12-30) deleted that file. From f83b25e0 on (also tried: ccddf067, b2670498, 6a584e54, d33f7b97) the removal changes nothing.
+- What you tried to save it:
+  - Other writes with `changes() > 0` exist: `src/core/digest-state/tidy-opening.ts:39`, `src/features/item/core/item-reading.ts:37`, `src/features/x/core/x-api-token.ts:179`. They stay as they are, and the check accepts them without the exception.
+  - R1-T06-1 makes `needsHold` stricter, so the exception could have become necessary again. With that change to `needsHold` and without the exception, `check:writes` still reports nothing.
+  - A later write could use the pattern. It would be reported, and `heldBatch` or `holdsNoRestore` is the way that the message itself names. The check gets stricter and misses nothing.
+  - A test could cover it: none does. All 116 tests pass without it.
+- Must keep working, and how to check it: `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`. The second file calls `withoutOwnHold` (`test/check-writes-guards.test.ts:167`), so its name and signature stay. With exactly this edit, `check:writes`, the type check of the root project, the linter and formatter on the file, and both test files pass.
+- Step first: none
+- Goes before or with: independent. R1-T06-1 (the exception for a row that names its `state`) and R1-T08-1 (the exemption for a constant condition) change other lines of the same file.
+- Rough lines that go: 24
+
+### R9-T08-2 A job claim as the hold of an update in `check:writes`
+- Verdict: stays (class C, tidying only). Merged from: Y42-10 (the part on `JOB_CLAIM`).
+- `tools/checks/writes/write-findings.ts:66`: the list for `update` accepts a job claim in place of the Restore hold, as the list for `delete` in the next line does, where current code needs it. Taking it out changes no report, neither today nor in any of the twelve commits tried back to 4f09c6d6, so no removed feature is behind it. But it is not dead: the check still recognises the claim at four places in `src/core/jobs/job-finish.ts` and `src/features/ai/core/bot-task-rows.ts`, all on tables that need no hold. It is one half of a general rule on claims, and no code goes away with it except one word.
+

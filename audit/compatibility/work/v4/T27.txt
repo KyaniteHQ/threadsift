@@ -1,0 +1,21 @@
+# T27, hunt round 3
+
+Checked against the code at d87f10a4 by reading and searching. Nothing was run.
+
+## Covered
+- P02-15 -> T27-1 (all places and the same step first)
+- P07-13 -> T27-10 (part a)
+- P08-4 -> T27-1
+- P09-6 -> T27-3
+- P12-2 -> T27-1
+- P19-7 -> T27-10 (part d)
+- P26-7 -> T27-11
+- P28-3 -> T27-6 (it offers the word list as a removal of its own; the entry keeps rule and words together. It misses `docs/architecture/development-environment.md:31`, which the entry has)
+- P32-1 -> T27-1
+- Q13-16 -> T27-1
+
+## Changes to known entries
+None.
+
+## New entries
+None.

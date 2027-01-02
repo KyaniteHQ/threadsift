@@ -1,0 +1,125 @@
+# S52 (test files `paged-reads` to `related-picks`)
+
+### S52-1 Removing a pasted Reddit text spares Highlights on Reddit comments
+- Kind: removal
+- What / which older thing it serves: Highlights that the owner made on a comment of a Reddit Item while Threadsift still read Reddit comments (before #1438 and #1441). Migration `0002_one_digest.sql` kept those rows and set them to `gone`. Removing the pasted text deletes only Highlights with `comment_id is null`, so that these old rows survive. In today's build a Reddit Item can hold only post Highlights, so "post Highlights of the Item" equals "all Highlights of the Item".
+- Places:
+  - `src/features/item/core/item-withdrawal.ts:44-46` `postHighlightsDropped`. Its `isNull(highlights.commentId)` condition is the burden. `placedHighlightsDropped` (`:23-34`) then has one caller left, `commentHighlightsDropped` (`:36-42`), which X withdrawals need.
+  - `src/features/item/core/pasted-text.ts:25,101`, the only caller. A delete of all Highlights of the Item and their `highlight` search parts replaces it.
+  - `test/pasted-text.test.ts:256-259` (inserts a `gone` Highlight on comment `c1` of a Reddit Item by SQL, because no request can make one) and `:269-276` (expects `["a reply"]` to stay; it becomes `[]`).
+  - `migrations/0002_one_digest.sql:149` made the `gone` form of these rows; it goes with the chain of migrations.
+- Proof:
+  - Creation: the only insert of a Highlight outside a Restore is `highlight-save.ts:46-58`. For a comment target `src/features/item/core/highlights.ts` (`createHighlight`) answers `no-comment` when the Item has no thread generation or no readable comment. A Reddit Item never gets a thread: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), `threads_source_check` allows only `x` (`src/core/schema/thread-tables.ts:33`), the foreign key `(item_id, source)` ties the row to an Item of that Source, and the server refuses `content` and `page` for a Reddit link (`test/reddit-link.test.ts:40-46`).
+  - Reach: `storePastedText` returns `not-reddit` for every other Source (`pasted-text.ts:74`), so the distinction never acts on an X Item.
+  - Searches: `git grep postHighlightsDropped` gives the definition and this one caller; `git grep "'c1'"` and `git log -S postHighlightsDropped`.
+  - Commits: 1a54df54 (2026-12-30, #1438) ended the reading of Reddit comments; 71e9f1fc (2026-12-30, #1441) deleted the stored ones; fdecfec6 (2026-12-30, #1447) added the condition ("Changing or removing the text drops only the Highlights in that text").
+- Must keep working: removing the text deletes its post Highlights, their search parts and the made picture, and keeps the Note, the opened mark and the title. An edit of the text (not a removal) still moves post Highlights. X withdrawals still delete only the Highlights of the removed replies.
+- Needs a step first: decide about the old rows. Afterwards they vanish only when the owner removes a pasted text of such an Item. Read-only check on each Instance: `select count(*) from highlights h join items i on i.id = h.item_id where i.source = 'reddit' and h.comment_id is not null;`. To keep the words, copy them into the Note first; otherwise delete the rows in the one-time conversion.
+- Confidence: high
+
+### S52-2 The value `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: stored comments of Reddit threads. The CHECK of the sister table `threads` was already narrowed to `x`; this one was left wide so that the migration did not have to rebuild the table.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`, which should be `THREAD_SOURCES` like `:33`; the import `listed` stays, `:83` uses it); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834`. No test expects `reddit` to be accepted: `test/restore-row-rules.test.ts:40` lists only `x` and an unknown value.
+- Proof: the only insert is `commentInsert` (`src/features/item/core/thread-store.ts:104-125`), always beside `headerInsert` for the same Item and Source, and the CHECK of `threads` refuses `reddit`. The column's own type is `THREAD_SOURCES` = `["x"]`. `0002_one_digest.sql` deletes every Reddit comment (`DELETE FROM thread_comments WHERE source = 'reddit'`). Commits: 4a79c3ab (2026-11-21, #685) added the column and the CHECK for both Sources; 71e9f1fc (2026-12-30, #1441) ended the need and wrote the literal list by hand.
+- Must keep working: a row with another Source is still refused, by the narrowed CHECK, by the foreign key to `items(id, source)` and in a Restore by the cell rule of the column.
+- Needs a step first: none beyond the new baseline, because the change needs a table rebuild. Read-only check: `select count(*) from thread_comments where source <> 'x';` must give 0.
+- Confidence: high
+
+### S52-3 Filters `source = 'x'` on `thread_comments`
+- Kind: removal
+- What / which older thing it serves: they told X replies from Reddit comments in the shared table. Every row is an X row now, so the filters are always true.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12` (`storedIds`), `src/features/x/core/x-check-locate.ts:86` (`replies`).
+- Proof: as in S52-2. `git grep "threadComments\.source"` over `src` gives exactly these three reads; nothing else reads the column.
+- Must keep working: the X check still finds, locates and withdraws each stored reply; the conditions on `kind = 'comment'` and on the Item stay.
+- Needs a step first: same check as S52-2. An old Reddit comment id would otherwise be sent to X.
+- Confidence: high
+
+### S52-4 The columns `threads.source` and `thread_comments.source`
+- Kind: unsure
+- What / which older thing it serves: the Source of a thread, from the time when Reddit and X shared the tables. Both columns now hold one constant.
+- Places: `src/core/schema/thread-tables.ts:23,30-33,41,60-63`; the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`), which exists only as the parent of these two foreign keys; `src/features/item/core/thread-store.ts:49` (`ownerOfItem`), `:86-93` and `:104-112` (write the column); `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; the `source` cells in `src/features/backup/core/backup-tables.ts` and in `test/restore-row-rules.test.ts:39-40`; `migrations/0000_library.sql` and `0002_one_digest.sql`.
+- Proof: with S52-3 done, no code reads either column. What remains is a guard: the foreign key plus the CHECK refuse a thread under an Item that is not from X, also in a Restore of a forged Export. Commit 4a79c3ab (#685) names both purposes: telling the two Sources apart (ended by #1438 and #1441) and "refuses a row whose Source differs from its Item's" (still true).
+- Must keep working: cascade delete with the Item (a plain foreign key on `item_id` gives it), and, if he wants it, the refusal of a thread under a non-X Item.
+- Needs a step first: a new baseline; changes the Export format.
+- Confidence: medium. The owner's answer settles it: is the database guard against a thread under a non-X Item worth two columns and one index? If not, it is a removal.
+
+### S52-5 Test requests in the form of the older Extension
+- Kind: removal
+- What / which older thing it serves: the Extension from before #1438, which sent the parts of a Reddit thread as a list in `content`, with `fill: true`, and could send a `page` for a Reddit tab.
+- Places: `test/extension-refusals.test.ts:56` (Reddit link with `page`), `:57-63` (`content: ["[]"], fill: true`), their two `"failed"` entries at `:77-78`, `const reddit` and the import of `redditAddressOf` there; `test/batch.test.ts:198` (`fill: true`). In `:197` only the list form of `content: ["{}"]` is old: that a batch entry takes no `content` (`src/core/contract/batch-wire.ts:8-11`) is a current rule, so the case stays with a text as value.
+- Proof: today's Extension sends only `{ url }` for a Reddit tab (`extension/lib/save.ts:56`), decided by the same `isRedditLink` that the server uses. No schema in `src` names `fill`: `git grep -nw fill -- src/core/contract src/features/paste extension` gives nothing. `git log -S'fill: true'` and `-S'content: ["[]"]'`: `fill` came with 19a0cb04 (2026-11-10, #212), and 1a54df54 (#1438) removed it from the schema and wrote the list body into the test, with the reason "an installed older Extension still sends them" in its message.
+- Must keep working: the server still refuses a `page` or `content` for a Reddit link, because an agent can send it to the API; `test/reddit-link.test.ts:40-46` covers that. A batch entry is still a strict schema that refuses an unknown field and a wrong type; one invalid entry of a batch (`{ url: "not a link" }`) stays in `batch.test.ts`, and one unknown field with a neutral name can replace `fill` if he wants that case.
+- Needs a step first: none for the tests. The owner updates his installed Extension anyway.
+- Confidence: high for `fill` and the list bodies; medium for `:56`, which also shows that a refusal without its own message reads as `failed`.
+
+### S52-6 Columns that `related-pick-tasks.ts` reads for tests that are gone
+- Kind: removal
+- What / which older thing it serves: tests about the revision, the attempts and the ids of a Related pick task that no longer exist.
+- Places: `test/related-pick-tasks.ts:10,11,14` (`id`, `input_revision`, `item_id` of `TaskSchema`) and the select at `:20`; `:38,39,41` (`id`, `kind`, `attempts` of `JobSchema`) and the select at `:52`.
+- Proof: `firstPickTask` has one caller, `test/related-jobs.test.ts:65`, which reads `state` and `refusal`. `pickJobs` has four uses (`related-jobs.test.ts:12,43,90`, `related-picks.test.ts:105`), which read `state` or compare with `[]`. Commit c5a5c3d5 (2026-12-22, #1126) moved the helpers to this file; 28bc8046 (2026-12-24, #1162) deleted the tests that read `first.id`, `job.id` and `held.attempts`.
+- Must keep working: the two helpers with `state` and `refusal`; the `order by id` in the SQL stays valid.
+- Needs a step first: none
+- Confidence: high that nothing reads them; it is dead test code and not support for old data.
+
+## Looked old but stays
+- `test/paged-reads.test.ts:50`, status `'lost'`: not in `HIGHLIGHT_STATUSES` and never was (`git log -S` over the contract and the schema finds none). It is a wrong value in a fixture, not an old one. `'gone'` would be right.
+- `test/reddit-link.test.ts:18-46`, refusal of `page` and `content` for a Reddit link, and the code `unsupported-reddit`: an agent that calls the API can send both today.
+- `extension/lib/refusal.ts:41`, `unsupported-reddit` in the Extension: today's Extension never triggers it, but the exhaustive switch over the shared list `PAGE_REFUSALS` needs a branch, and it gives no special message.
+- `test/pasted-text.test.ts:260-265`, media row `made:codex` with outcome `failed`: Codex makes a picture for an Item without one (#1457), and a removed text drops it.
+- `src/features/item/core/highlight-places.ts:36-40`, a `gone` Highlight with no context and `hint` 1: `heldBySource` (`src/features/x/core/x-passage-highlights.ts:150-152`) gives a kept Highlight `start: null` when X withdraws a part of a post and its new place cannot be proven, and `reanchoredPost` then writes this form.
+- `test/reading-fixtures.ts:66-72` and `searchRebuilt`: Restore builds the search index with it (`restore-search.ts:16`).
+- `test/record-lines.test.ts:36-44`, the optional columns of a record: an Export taken while work is open writes `open_work`, and a line without open work leaves it out.
+- `test/record-lines.test.ts:27-32`, the dropped `__proto__` cell: guards against a forged Export.
+- `test/planted-row.ts:43`, `ignore_check_constraints` and `recursive_triggers`: a tool to plant one row in any table, not an old form.
+- `test/popup-page.ts:75-76`, `attachEvent` and `detachEvent`: React DOM takes its old-browser path under linkedom and calls them.
+- `test/related-jobs.test.ts:15,25-44`, "older Digest": a Digest that an agent supplied before a Provider was saved. Starting from empty storage this happens today.
+- `test/related-jobs.test.ts:47-76` and `test/related-picks.test.ts:17`, "An earlier reason": a second pick replaces the first set.
+- `test/provider-change-reopens.test.ts:63-117`, the old login, language and Provider: the owner changes them while a job runs.
+- `test/provider-change-reopens.test.ts:173,178`, `stale_requeues`, `input_revision`, `purpose`: columns that today's jobs and AI tasks write and read.
+- `test/passkeys.test.ts:199`, `https://old.example`: any host that is not the public origin.
+- `test/passkeys.test.ts:108`, a counter that stays 0: current synced passkeys send 0.
+- `test/passkeys.test.ts:294-310`, a request without `Sec-Fetch-Site`: a refusal of callers that are not the app's page.
+- `test/post-text-file.test.ts:20-55`, `post_text` or `post_text_key`: two current places by size, because of the row limit of D1.
+- `test/refused-storage.test.ts`, storage that refuses a read: a browser can do this at any time.
+- `test/redirect-private-host.test.ts:25`, a `meta refresh` from `t.co`: `src/core/kernel/meta-refresh.ts` follows one from any page today, so the test guards a current path.
+- `test/parsers.test.ts:70-76`, one key for two encodings of an accent: names come from the AI and from people in both forms.
+- `test/python-zip.ts`: checks today's Export zip with a second reader.
+- `test/reader-thread-fixtures.ts:23-24`, "Thanks!" and "lol": the Reader leaves such replies of an X thread out today.
+- `test/reading-targets.ts:13`, container and Worker: both install targets are current.
+- `reddit-comment` (kind of a Reddit link, `item-contract.ts:52`): `redditLink` still gives it to a link to one comment.
+
+## Files
+- test/paged-reads.test.ts: read
+- test/parsers.test.ts: read
+- test/passage-fixtures.ts: read
+- test/passkey-device.ts: read
+- test/passkeys.test.ts: read
+- test/pasted-text-tabs.test.ts: read
+- test/pasted-text.test.ts: read
+- test/pasting-tab.ts: read
+- test/plan-guard.ts: read
+- test/planted-row.ts: read
+- test/popup-page.ts: read
+- test/post-text-file.test.ts: read
+- test/provider-change-reopens.test.ts: read
+- test/python-zip.ts: read
+- test/react-page.ts: read
+- test/reader-steps.test.ts: read
+- test/reader-text.test.ts: read
+- test/reader-thread-fixtures.ts: read
+- test/reading-fixtures.ts: read
+- test/reading-targets.ts: read
+- test/record-lines.test.ts: read
+- test/reddit-fixtures.ts: read
+- test/reddit-link.test.ts: read
+- test/redirect-private-host.test.ts: read
+- test/refresh-fixtures.ts: read
+- test/refused-storage.test.ts: read
+- test/related-candidates.test.ts: read
+- test/related-dropped.test.ts: read
+- test/related-fixtures.ts: read
+- test/related-items.test.ts: read
+- test/related-jobs.test.ts: read
+- test/related-pick-tasks.ts: read
+- test/related-picks.test.ts: read

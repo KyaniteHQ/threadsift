@@ -1,0 +1,100 @@
+### S48-1 Shelf query samples
+- Kind: removal
+- Drop both `reading` and `without` from SEEDED.
+- Places: test/served-reads.ts:38–39,94,104
+- Proof: 0bc2eac0 deleted the Shelf routes and both query fields. Neither is a GET path variable or query field today (src/http/route-input.ts:52–87, src/features/catalog/http/topic-list-route.ts:13).
+- Needs a step first: none
+
+### S48-2 Unreachable GET parameter samples
+- Kind: removal
+- Remove the integer and arbitrary string fallbacks, the schema type read used only by them, and the fallback for an unknown path variable. Fail explicitly on an unhandled name.
+- Places: test/served-reads.ts:16,32–40,88–94,104–109
+- Proof: GET path variables are id and name, both seeded. After skipping cursor, GET queries are q, topic, tag, url and the source, view and sort enums (src/http/route-input.ts:52–87, src/features/catalog/http/topic-list-route.ts:13). Each already has a value before the fallback. The Export id query is on DELETE (src/features/backup/http/export-routes.ts:108–112).
+- Needs a step first: none
+
+### S48-3 OpenRouter callback HEAD exception
+- Kind: removal
+- Drop RefusesOtherMethods and run the HEAD comparison over all reads.
+- Places: test/served-routes.test.ts:22,154–158
+- Proof: 0c2a2740 made HEAD on the OpenRouter callback return 405. 6a584e54 removed that documented exception. No current GET declares 405. Keep the general method refusal in src/http/refusals.ts:36.
+- Needs a step first: none
+
+### S48-4 Bot exception already covered by table membership
+- Kind: removal
+- Remove ANSWERED_BY_THE_BOT and just its side of the OR.
+- Places: test/served-routes.test.ts:26,226–228
+- Proof: `ai-tasks` becomes `ai_tasks`, absent from src/features/backup/core/backup-tables.ts:27–171 and classified as work in flight at test/backup-tables.test.ts:50. The remaining condition already skips these callbacks. Keep the 403 GET check in test/served-reads.test.ts:31.
+- Needs a step first: none
+
+### S48-5 Boolean request sample for marking an Item read
+- Kind: removal
+- Drop the boolean branch of sampleOf.
+- Places: test/served-routes.test.ts:72–73,225–237
+- Proof: 0bc2eac0 removed ReadMarkRequestSchema.read and /api/items/{id}/read. The selected writes with JSON bodies now take notes, Highlight operations, pasted text or guarded deletion (src/core/contract/note-contract.ts:23, src/core/contract/highlight-contract.ts:44–48,69, src/core/contract/pasted-text-contract.ts:22–33, src/core/contract/guarded-delete-contract.ts:15–24). None requires a boolean.
+- Needs a step first: none
+
+### S48-6 Exclusive lower bound in the write sampler
+- Kind: removal
+- Remove the sample calculation for exclusiveMinimum and its default. Keep the OpenAPI 3.1 keyword validation.
+- Places: test/served-routes.test.ts:35,71,110–112
+- Proof: In the bodies selected at lines 225–237, revision fields and the selector hint use WholeCount, an inclusive zero minimum (src/core/contract/whole-count.ts:3 and the schemas in S48-5). Guarded deletion also uses WholeCount and supplies notAfter directly. Positive path IDs are filled separately.
+- Needs a step first: none
+
+### S48-7 Impossible pattern diagnostic
+- Kind: removal
+- Drop the .global branch and “sets flags” message.
+- Places: test/served-routes.test.ts:113–120
+- Proof: The constructor always gets only the u flag. No pattern string can set the g flag. Keep the trailing flag check, compile the expression and return null on success, retaining the syntax error diagnostic.
+- Needs a step first: none
+
+### S48-8 Unused fake model override
+- Kind: removal
+- Remove the optional answer parameter and call repeating directly.
+- Places: test/x-removed-copies.test.ts:197,201,368,400
+- Proof: ccddf067 introduced an override to vary whether a reply appeared in model input. 71e9f1fc deleted the test that passed it. Both calls to this file-local helper now pass only t.
+- Needs a step first: none
+
+### S48-9 Extra detail read after refresh
+- Kind: removal
+- Drop the returned detail request, keeping the wait for the Item to settle.
+- Places: test/refresh-fixtures.ts:28–30, test/save-again.test.ts:234–235,341–344,363–366
+- Proof: 7a3cc556 replaced tests that assigned the refresh result. The only two current callers discard it and immediately check the Item through heldOf, which does the same validated GET (test/instance.ts:300–307).
+- Needs a step first: none
+
+### S48-10 Refresh job zero fallback
+- Kind: removal
+- Remove the fallback to running job 0.
+- Places: test/refresh-fixtures.ts:8,18–26
+- Proof: MAX without GROUP BY always yields one row. Even if the job disappeared, a null maximum would fail JobId parsing in test/instance-database.ts:168–176 before runJob. Assert the row exists if needed for typing.
+- Needs a step first: none
+
+### S48-11 Empty save sequence fallback
+- Kind: removal
+- Remove the synthetic Item id 0 for an empty first sequence.
+- Places: test/save-again.test.ts:103–134,298–302
+- Proof: Every fixed SAVES entry has one or two initial requests. Each pushes a validated Item id or throws at lines 182–191. Express first as nonempty or assert the last id exists.
+- Needs a step first: none
+
+## Looked old but stays
+- test/planted-row.ts:26–51 deliberately plants inconsistent rows to probe table coverage and repeated X removal (test/exported-tables.test.ts:49,94 and test/x-removed-copies.test.ts:384–392).
+- test/restore-altered-zip.test.ts:59–60,181–227 exercises damaged archives and refused file names. The current post key accepts a run of digits (src/core/contract/file-keys.ts:70–71).
+- test/restore-cancel-traces.test.ts:25,101–128 covers both sides of today's wrote guard (src/features/backup/core/restore-undo.ts:48).
+- test/save-again.test.ts:118–133,304–309 covers file-backed text, a changed thread with an earlier Digest and a dead short link. Current storage and resaves allow these cases.
+- test/served-reads.test.ts:70–147 checks that inconsistent restored generations stay hidden (src/core/digest-state/digest-stored.ts:24–48). The archive carries both generations independently.
+- test/served-routes.test.ts:87,109–111 rejects invalid OpenAPI 3.1 output. The 412 checks protect a tab open during a same-build Restore.
+- test/x-removed-copies.test.ts:348–375,411–419 checks residual Highlights after the thread changes, including a quote missing on the next save.
+- tools/sample-instance/hard-items.ts:57–97 supplies the screen checks and stub Provider (tools/checks/check-screens.ts:123, tools/sample-instance/seeded.ts:21).
+- web/src/kit/SwapText.tsx:8–9 uses both visibility states for show/hide and copy feedback (web/src/kit/OwnerKeyField.tsx:47, web/src/kit/CopyableSecret.tsx:60, web/src/frame/page.css:27).
+
+## Files
+- read `~/.cache/threadsift-compat/src/test/planted-row.ts`
+- read `~/.cache/threadsift-compat/src/test/refresh-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-altered-zip.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-cancel-traces.test.ts`
+- read `~/.cache/threadsift-compat/src/test/save-again.test.ts`
+- read `~/.cache/threadsift-compat/src/test/served-routes.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-removed-copies.test.ts`
+- read `~/.cache/threadsift-compat/src/test/served-reads.test.ts`
+- read `~/.cache/threadsift-compat/src/test/served-reads.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/hard-items.ts`
+- read `~/.cache/threadsift-compat/src/web/src/kit/SwapText.tsx`

@@ -1,0 +1,304 @@
+# Theme 29 API fields and routes nobody reads
+
+### S10-2 Agent tokens may still read three routes that are not part of the agents' API
+- Kind: removal
+- What / which older thing it serves: agents and scripts written before the fixed API of #1449, when `/api/openapi.json` described every route. The routes themselves are needed by today's web app; only the `read` scope on them is left over.
+- Places:
+  - `src/features/item/http/item-routes.ts:22` and `:45` (`READER` on `GET /api/items/{id}/status`)
+  - `src/features/item/http/item-detail-route.ts:18` and `:41` (`READER` on `GET /api/items/{id}/related-pick`)
+  - `src/features/item/http/highlights-page-route.ts:15` and `:20` (`READER` on `GET /api/highlights`)
+  - `test/openapi.test.ts:194`, `:196`, `:197` (three entries of `tokenRoutes`)
+  - The two v1 routes in the same files keep `READER`, so those files need a second gate: `access("owner", { demoRead: true })`.
+- Proof:
+  - Callers today: only the web app with the owner's session (`web/src/store/api.ts:37`, `:46`, `:84`), the smoke tests (`smoke/saved-item.ts:48`) and tests.
+  - The bot script calls `/api/items`, `/api/items/batch`, `/api/topics`, `/api/imports/x-bookmarks-marker`, `/api/ai-tasks/...` and `/api/bot/install` (`bot/scripts/threadsift.sh`), none of the three. The Extension calls `/api/v1/items` and `/api/scopes`. `skills/threadsift-api/SKILL.md` names none of the three.
+  - `servedDocument` lists only paths under `/api/v1/` (`src/http/served-document.ts:84-89`), so no agent can learn of them from today's build.
+  - The need ended with fc8e5564 (2026-12-30, #1449): "The calls for agents stand under /api/v1, and /api/v1/openapi.json describes only them."
+  - An agent loses nothing: `GET /api/v1/items/{id}` answers the status, `relatedPending`, the Note and the Highlights.
+- Must keep working: the owner's session and the read-only demo (roadmap item 2) read all three; `demoRead: true` does not depend on the scope (`demoAnswer`, `src/http/access.ts:149-156`). `GET /api/files/items/{id}/{name}` keeps `read`, because the `image` paths in v1 answers point there.
+- Needs a step first: none for the bot and the Extension. The owner checks that no script of his own calls these addresses with a token.
+- Confidence: medium. The facts are proven; whether token access to them is wanted as an unlisted extra is a product choice that no doc or commit states.
+
+
+### S51-4 Agent tokens on three routes that only the web app calls
+- Kind: unsure
+- What / which older thing it serves: `GET /api/items/{id}/status`, `GET /api/items/{id}/related-pick` and `GET /api/highlights` accept an agent token with `read`. Before the fixed API of 30 December agents were told to use the whole `/api`. Now the calls for agents stand under `/api/v1`, and these three are not in the document an agent gets.
+- Places: `src/features/item/http/item-routes.ts:22` `READER` and `:42-58`; `src/features/item/http/item-detail-route.ts:18` and `:38-52`; `src/features/item/http/highlights-page-route.ts:15`; their entries in `tokenRoutes`, `test/openapi.test.ts:194`, `:196`, `:197`. The routes themselves stay, because `web/src/store/api.ts:37`, `:46`, `:84` call them.
+- Proof: a search for the three paths in `bot/`, `extension/` and `skills/` finds nothing. `skills/threadsift-api/SKILL.md` tells an agent to read `/items/{id}` again. fc8e5564 (2026-12-30, #1449) moved the agent calls to `/api/v1` and limited the document to them. `access()` has no token-free gate with `demoRead` in use today: `access("owner")` never comes with `demoRead`, and these routes need the demo read.
+- Must keep working: the owner's session and the public demo read all three. `GET /api/scopes`, `/api/imports/x-bookmarks-marker`, `/api/bot/install` and `/api/ai-tasks/...` keep their credentials, because the Extension and the bot call them.
+- Needs a step first: move any own script that uses these three addresses with a token to `/api/v1`. No stored data depends on it.
+- Confidence: low. Unknown is whether the owner wants a `read` token to read every library address or only `/api/v1`. The shared gate costs no extra code, so this may be plain policy and not compatibility.
+
+
+### C3-20 Agent tokens may read routes that no token client calls
+- Kind: unsure
+- What / which older thing it serves: agents that used these addresses before `/api/v1` existed.
+- Places: `access("read")` on `GET /api/items/{id}/status` (`src/features/item/http/item-routes.ts:42-55`), `GET /api/items/{id}/related-pick` (`src/features/item/http/item-detail-route.ts:18`, `:40`), `GET /api/highlights` (`src/features/item/http/highlights-page-route.ts:15`); list in `test/openapi.test.ts:191-212`.
+- Proof: grep over extension, bot and skills finds no call; only the web app calls them, with the owner's session. The API document leaves them out since fc8e5564 (#1449).
+- Must keep working: the routes for the web app, and their reads without sign-in on the demo Instance (`demoRead: true`), which today hangs on the `read` gate.
+- Needs a step first: the owner says whether a script of his uses them
+- Confidence: low: `read` may simply mean "may read the library", which is a current rule
+
+
+### S10-3 Long OpenAPI descriptions on routes that no served document describes
+- Kind: removal
+- What / which older thing it serves: `/api/openapi.json` as it was before #1449, which described every route to agents. The document of today serves only `/api/v1/`, so the prose on all other routes reaches no user, agent or client.
+- Places (in this share; the texts, not the routes):
+  - `src/features/item/http/guarded-delete-route.ts:52`, `:55`, `:58`, `:62`, `:64`
+  - `src/features/item/http/highlight-routes.ts:45`, `:58-84`, `:90-105`, `:111-125`
+  - `src/features/item/http/highlights-page-route.ts:20`, `:26`, `:30`
+  - `src/features/item/http/item-detail-route.ts:41-49` (related-pick only; `:22-34` is v1 and stays)
+  - `src/features/item/http/item-routes.ts:45-53` (status only; `:27-38` is v1 and stays)
+  - `src/features/item/http/note-routes.ts:35-49`
+  - `src/features/item/http/open-item-route.ts:25-34`
+  - `src/features/item/http/pasted-text-routes.ts:26-41`
+  - The same holds for every other route outside `/api/v1`: under `src/features/{access,ai,backup,catalog,github,paste,x}/http/`, and for the `.describe(...)` texts of schemas that only those routes use, such as `src/core/contract/guarded-delete-contract.ts:16-24`.
+  - Helpers that write such prose: `accessNote`, `accessRefusals`, `gated`, `libraryChangedResponse`, `restoringResponse`, `cacheHeaderList` in `src/http/openapi.ts`, and `src/http/derived-refusals.ts`. The v1 routes use some of them too, so check each one before it goes.
+  - The parameter `under` of `servedDocument` (`src/http/served-document.ts:84`) exists only so that tests can read the whole document.
+- Proof: `servedDocument` is called in `src` once, without `under` (`src/http/app.ts:41`). All calls with `"/api/"` are in tests: `test/paged-reads.test.ts:94`, `test/openapi.test.ts:35`, `:121`, `test/declared-answers.ts:47`, `test/served-reads.ts:98`, `test/credential-states.test.ts:33`, `test/served-routes.test.ts:133`, `test/route-auth.test.ts:46`. The need ended with fc8e5564 (2026-12-30, #1449), which cut the document from 970 KB to 73 KB by leaving these routes out. The longest texts came in with 4cc5f0d4 (2026-11-20, #677), whose purpose was the served `/api/openapi.json`.
+- Must keep working: the tests read the declared paths, status codes and schemas of all routes, so the `responses` entries stay. `@hono/zod-openapi` types require a `description` for each response, so a short one (or one shared constant) stays. Input validation comes from the `request` schemas and does not depend on the prose.
+- Needs a step first: none
+- Confidence: medium. That nobody is served these texts is proven. They also work as notes for a developer in a repository that allows no prose comments, and what the owner wants to keep of that is his choice.
+
+
+### S19-8 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: nothing older that I can name; no part of today's build sends it.
+- Places: `src/features/paste/http/share-routes.ts:80` (`"GET"`), `src/features/paste/http/share-fields.ts:10-12`, `src/features/paste/http/share-trust.ts:9` (`method === "POST"`), `smoke/document-checks.ts:17`, `test/openapi.test.ts:124`.
+- Proof: the manifest declares a POST and has done so since its first version (`web/public/manifest.webmanifest:22-27`, 9bc35fc5). No link, doc or script in the repository opens `/share?...`. The first commit names GET as an arrival that "opens the library with the link in the paste box".
+- Must keep working: the POST from the installed app, and a prefilled box for an untrusted POST.
+- Needs a step first: none known; a bookmarklet or phone shortcut of the owner that opens `/share?url=...` would stop working.
+- Confidence: low. Without the GET the address answers like any other unknown one, so opening it by hand or reloading it would show an error page instead of the library.
+
+
+### A5-16 `GET /share` with fields in the address
+- Kind: unsure
+- What / which older thing it serves: none found. Listed because no current writer exists.
+- Places: `src/features/paste/http/share-routes.ts:80` (`"GET"`), `src/features/paste/http/share-fields.ts:10-12`, `src/features/paste/http/share-trust.ts:9` (`method === "POST"`), `test/openapi.test.ts` (`"GET /share"` in the refused set), `smoke/document-checks.ts` (`{ address: "/share", status: 303 }`).
+- Proof: the web app manifest has used POST since its first commit (#84, `9bc35fc5`), so there was no older GET form. A GET can still come from a login proxy in front of the Instance that returns with GET after its own sign-in, from a reload, or from a typed address; the text then only fills the field and saves nothing.
+- Must keep working: POST from the phone's share sheet.
+- Needs a step first: none
+- Confidence: low that it is burden. Settled by the owner: does anything of his open `/share?url=...`?
+
+
+### A6-15 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: a share that arrives as a GET. It never saves; it opens the library with the link in the paste box.
+- Places: `src/features/paste/http/share-routes.ts` (`app.on(["GET", "POST"], …)`); `src/features/paste/http/share-fields.ts` (the `c.req.method !== "POST"` branch); `src/features/paste/http/share-trust.ts` (the `POST` test); `test/openapi.test.ts:124`; `smoke/document-checks.ts:17`.
+- Proof: the manifest uses POST (`web/public/manifest.webmanifest:22-25`) and has done so since the first commit, 9bc35fc5, 2026-11-07, #84, whose message lists a GET as an "other arrival". No web, Extension, bot or guide text sends a GET. An access proxy such as Cloudflare Access in front of the Instance could turn the POST into a GET after its sign-in, which I could not test.
+- Must keep working: the POST share. Without the GET, the address answers as an unrouted one.
+- Needs a step first: ask himself whether a bookmarklet or a phone shortcut opens `/share?url=…`
+- Confidence: low. His answer settles it.
+
+
+### S08-3 `savedAt` in the Item of a Highlights page entry
+- Kind: removal
+- What / which older thing it serves: the Highlights page before the redesign of 24 December 2026, which printed the Item's saved date under each entry.
+- Places:
+  - `src/features/item/core/highlights-page.ts:143` (selected) and `:162` (sent)
+  - `src/core/contract/highlights-page-contract.ts:19` (`ItemRefSchema.savedAt`)
+  - `src/features/item/http/highlights-page-route.ts`, the words "saved date" in the description of the 200 answer
+  - `test/highlights-page.test.ts:72` (title), `:97-98`; `test/highlights-paging.test.ts:27`
+- Proof: `rg savedAt web/src/highlights` finds nothing. `HighlightGroups.tsx` reads `item.id`, `topicColor`, `image`, `title` and `source`; `HighlightEntry.tsx` reads `item.id`. `/api/highlights` is called only by `web/src/store/api.ts:84`; the Extension, the bot and `skills/` never name it. The field came with 6d4af5b4 (10 November 2026, #202); its last reader, `<SavedTime savedAt={item.savedAt}>` in `HighlightEntry.tsx`, went with 5218ebc4 (24 December 2026, #1140).
+- Must keep working: the order and the cursor of the page. They use the entry's own `date`, not this field.
+- Needs a step first: none known. The route also answers an agent token with the right `read`, so a private script of the owner could read the field; the repository holds none.
+- Confidence: high that no part of today's build reads it
+
+
+### S16-1 `AiSettingsView.revision` in the answer of the AI settings
+- Kind: removal
+- What / which older thing it serves: a field of every `GET` and `PUT /api/settings/ai` answer. It was read by the web app of the time before 2026-12-30, for the model list of the API-key Providers and for the OpenRouter **Connect**. Both are gone.
+- Places: `src/core/contract/ai-settings-contract.ts:111` (`revision: z.number().int().min(0)` in `AiSettingsViewSchema`); `src/features/ai/core/ai-settings.ts:39` (`revision: loaded.revision` in `aiView`). Keep `LoadedAi.revision` (`ai-load.ts:16`), `ai-settings-revision.ts` and the column `ai_settings_revision.revision`.
+- Proof: `git grep revision -- web/src/settings web/src/data` finds no reader of the view's field (only Note and Item revisions). `web/src/data/ai-api.ts` and `use-ai-fields.ts:102` take `settings, providers, recommendations, models, unavailable`. The Extension and the bot never call this owner route. `git grep revision -- smoke` finds none for it; the tests read the revision from the database (`test/grok-bot-provider-fixtures.ts:33-40`), not from the answer. Brought in by cdca9772 (2026-11-08, #146, OpenRouter Connect). Its last readers were `use-connect.ts` and `use-model-list.ts`, deleted by 6a584e54 (2026-12-30, #1439).
+- Must keep working: the save guard `settingsAsLoaded(loaded.revision)`, which reads the database and not the answer.
+- Needs a step first: none (reload open tabs: an older tab's schema demands the field)
+- Confidence: high
+
+
+### C1-7 `revision` in the AI settings answer
+- Kind: removal
+- What / which older thing it serves: the web app's OpenRouter connect form and model list of builds before #1439.
+- Places: `src/core/contract/ai-settings-contract.ts:111`; `src/features/ai/core/ai-settings.ts:39`
+- Proof: a find-references run of the TypeScript language service over web, Extension and server for this property finds only the writer. Text search for `revision` in `web/src/settings`, `web/src/data/ai-api.ts`, `smoke` and `tools` finds no read. The tests read the number from the database (`revisionOf` in `test/grok-bot-provider-fixtures.ts`). The route is owner-only and outside `/api/v1`, and `servedDocument` publishes only `/api/v1` paths, so agents have no contract for it. Added in cdca9772 (#146, 2026-11-08) for `web/src/use-connect.ts`, which sent it back when it started an OpenRouter connection. The commit before 6a584e54 (#1439, 2026-12-30, "keep only Claude Code, Codex and Grok Bot as Providers") still had two readers, `web/src/settings/use-connect.ts:45` and `web/src/settings/use-ai-fields.ts:235`; #1439 removed the feature.
+- Must keep working: the column `ai_settings_revision.revision` and `LoadedAi.revision`, which guard saves and running AI tasks (`settingsAsLoaded`).
+- Needs a step first: none
+- Confidence: high
+
+
+### C1-8 Answer fields that the web app does not read
+- Kind: unsure
+- What / which older thing it serves: possibly earlier layouts of the web app.
+- Places:
+  - `src/core/contract/related-contract.ts:10` (`source` of a Related Item)
+  - `src/core/contract/highlights-page-contract.ts:19` (`item.savedAt`) and `:25` (`date` of an entry)
+- Proof: `web/src/reader/Related.tsx` uses id, title and reason; the files in `web/src/highlights` use neither `date` nor `savedAt`. Same find-references run and text search as C1-7. `test/highlights-page.test.ts:97` and `test/highlights-paging.test.ts:27` use `savedAt`.
+- Must keep working: agents with the scope `read` can call `/api/highlights`, though it is not in the published document, and the Related Items are part of the documented Item answer under `/api/v1`. The documented agent API is current. The `date` of a page cursor (`PageCursor`, line 42) is a separate use and stays.
+- Needs a step first: none
+- Confidence: low as compatibility. Settle it by asking whether an agent uses these fields; `source` in a documented v1 answer should stay unless the owner wants the contract smaller.
+
+
+### A6-14 Answer fields on private routes that no client reads
+- Kind: removal
+- What / which older thing it serves: no known client. #1400 and later changes dropped fields that nobody reads; these were left.
+- Places:
+  - `savedAt` of the Item in `GET /api/highlights`: `src/core/contract/highlights-page-contract.ts:19`, `src/features/item/core/highlights-page.ts:143`, `:162`; tests `test/highlights-page.test.ts:97-98`, `test/highlights-paging.test.ts:27`.
+  - `itemRevision` in the answer of `PUT /api/items/{id}/text`: `src/features/item/http/pasted-text-routes.ts:6`, `:31`, `:56`; the web reads only the status (`web/src/data/keeping-api.ts:84-102`).
+  - `id` in the 202 of start, cancel and resume of a Restore: `src/features/backup/http/restore-routes.ts:119`, `:141`, `:164`, `:228`, `:254`, `:274`; the web ignores the bodies (`web/src/settings/restore-api.ts:63-85`).
+  - `reason: "limits-changed"` in the 409 of `PUT /api/settings/x-api/limits`: `src/core/contract/x-api-contract.ts:155`, `src/features/x/core/x-api-token.ts:185`, `src/features/x/http/x-api-routes.ts:141`; the web reads the status and `settings` (`web/src/settings/x-api.ts:56-57`).
+- Proof: `grep` for each name over `web/src`, `extension`, `bot` and `skills`. In: 6d4af5b4 (#202), fdecfec6 (#1447), ee2b375f (#428) and 380f90d0 (#457), 2581b855 (#921).
+- Must keep working: the statuses; `partBytes` and `id` in the 201 of `POST /api/restore`; `itemRevision` in the note and Highlight answers, which the web reads. `src/features/x/http/x-api-routes.ts:141` tells the two results of the save apart by `reason`, so it needs another mark inside the core before the field goes.
+- Needs a step first: none
+- Confidence: high that nothing visible reads them, low that they are compatibility. They are small cleanups.
+
+
+### S32-6 `date` and `item.savedAt` in the answer of `GET /api/highlights`
+- Kind: unsure
+- What / which older thing it serves: the Highlights page before the redesign printed when each entry was kept and when its Item was saved. Today's page prints neither.
+- Places: `src/core/contract/highlights-page-contract.ts:19` (`savedAt` in `ItemRefSchema`) and `:25` (`date` in `Shared`); `src/features/item/core/highlights-page.ts:143,162` (`savedAt` selected and copied) and `:164` (`date: row.date`); the words "saved date" in the description in `src/features/item/http/highlights-page-route.ts:26`; `test/highlights-page.test.ts:72,97,98`; `test/highlights-paging.test.ts` (lines 20 and 27).
+- Proof: a search for `savedAt|\bdate\b` over `web/src/highlights`, `web/src/frame`, `web/src/data` and `web/src/store/queries.ts` finds no reader. 6d4af5b4 (2026-11-10, #202) brought the fields in with `<time dateTime=... entry.date>` and the saved label; 5218ebc4 (2026-12-24, #1140) removed both from the page. Neither `skills/threadsift-api/SKILL.md` nor the bot's files name `/api/highlights`. Against removal: the route is open to an agent token with the `read` scope (`test/openapi.test.ts`, `tokenRoutes`) and is in the published API description, so an agent of today may read the dates.
+- Must keep working: the order and the cursor. The server builds the cursor from the entry's `date` (`formatCursor` in `pageOf`), so `date` must stay in the row inside the server even if the answer drops it. `savedAt` has no such use.
+- Needs a step first: none in stored data. Check whether an agent or script of the owner reads `/api/highlights`.
+- Confidence: high that the web app reads neither; low on removal. The owner's answer whether agents should see these dates settles it.
+
+
+### S19-4 "finds its short link failing again" in the description of `revision`
+- Kind: removal
+- What / which older thing it serves: Items that stood under a short link that did not open (read note `unresolved`). Such Items no longer exist.
+- Places: `src/core/contract/item-wire.ts:53`, the words "or finds its short link failing again" (served in `/api/v1/openapi.json`).
+- Proof: 623d12bd (30 December, #1443): "An Item never stands under a short link any more, so the read note `unresolved` and the code that renamed such an Item are gone". It deleted `src/features/paste/core/unresolved-save.ts` and left this sentence. The only remaining caller of `revisionRaisedAt` is `aliasRaised` (`src/features/paste/core/short-link-aliases.ts:27`), which raises the revision only when the short link is not stored yet. `git grep "failing again"` finds only this line.
+- Must keep working: the first half of the sentence ("A Paste that stores a short link for the Item").
+- Needs a step first: none
+- Confidence: high
+
+
+### S19-7 `field` in the 400 answer of the batch
+- Kind: unsure
+- What / which older thing it serves: the old Import page, which turned `field` into "The instance refused line {line}".
+- Places: `src/core/contract/batch-wire.ts:20-22` `BatchInvalidSchema`, `src/features/paste/http/batch-routes.ts:6`, `:50-51`, `:59-65` `invalidBatch`, `:97` (without it the common 400 answer applies); `test/batch.test.ts:5`, `:212-214`.
+- Proof: the reader was `web/src/import/import-api.ts` (`faultOf(field ...)`), deleted in 623d12bd. Today `web/src/paste/batch-api.ts:28` keeps only the status, the bot prints the body to its error output, and the agent guide does not name the field. `error` names the same place already, for example `links.1.url: ...` (`src/core/contract/zod-reasons.ts`; the test asserts `^links\.1`).
+- Must keep working: a 400 that names the bad link.
+- Needs a step first: none
+- Confidence: medium that it is burden. The API is documented for any agent, and the index is useful to one. The owner's answer to "may an agent rely on `field`?" settles it.
+
+
+### C1-10 `reason: "limits-changed"` in the 409 answer of the X limits
+- Kind: unsure
+- What / which older thing it serves: no client reads the value.
+- Places: `src/core/contract/x-api-contract.ts:155`, `src/features/x/core/x-api-token.ts:185`, `src/features/x/http/x-api-routes.ts:141`, `web/src/settings/XLimitForm.tsx:89` (`"reason" in saved`)
+- Proof: both sides test only that the key is there, to tell the conflict from a saved answer. 2581b855 (#921, 2026-12-04).
+- Must keep working: the 409 itself, which covers a second tab of today's build.
+- Needs a step first: none
+- Confidence: high that it is a working discriminator of today, so probably no finding. Listed because its value is never read.
+
+
+### S16-10 `no-json` as the verdict of a Grok Bot verification
+- Kind: removal
+- What / which older thing it serves: a stored answer of a verification task that is not a Digest. The result route refuses such an answer before it stores it.
+- Places: `src/features/ai/core/bot-verify-wait.ts:29` (`"no-json"` in `BotRefusalSchema`), `:102` (`digest === null ? refusedAi("no-json")`); `src/features/ai/core/grok-bot-task-test.ts:20` (`"no-json": "bad-answer"`).
+- Proof: a verification task has no job, so an accepted answer goes to `done` with `result` = the output of `ModelDigestSchema` (`answerWithoutJob`). `VerifiedDigestSchema` is `z.object(READABLE_TEXT)`, the same three fields (`ai-settings-contract.ts:120`, `digest-schema.ts:35-40`). `no-json` is written to a bot task only by `bot-task-apply.ts:20`, which runs for tasks with a job. A wrong shape gets 400 and shows as `rejected-answer` (`test/grok-bot-provider-verify.test.ts:63-70`).
+- Must keep working: `bad-answer` for `rejected-answer`; the parse, which can throw instead; the fallback `unreachable` for a stored refusal outside the list, because `abandoned` is reachable: the owner replaces the bot's key while Verify waits (`replacedBotWrites`).
+- Needs a step first: none
+- Confidence: high on reachability; it is a dead fallback, with no older version that I could prove
+
+
+### S16-11 The text of a reported bot error inside the server
+- Kind: removal
+- What / which older thing it serves: a log line that is gone. The text the bot sends in `error` is carried on and never read.
+- Places: `src/features/ai/core/bot-answer.ts:31` (`readonly text: string` of `StoredAnswer`); `src/features/ai/http/ai-task-routes.ts:87` (`text: body.error`).
+- Proof: `intakeOf` tests `answer.kind === "error"` and reads no `text`; `git grep "answer\.text" -- src/features/ai` finds nothing. 5cc6509f (2026-11-13, #336) logged it (`report("grok-bot-error", { …, text: answer.text })`); e06d162f (2026-11-18, #560) removed that.
+- Must keep working: the field `error` of the route and its limit `ERROR_TEXT_MAX`, because bot-v24 sends it and it tells an error from a result. As a follow-up in a bot release, the three sentences of `reason_of` in `bot/scripts/threadsift.sh` reach nobody either.
+- Needs a step first: none
+- Confidence: high
+
+
+### C3-16 `StoredAnswer.text`: the bot's error sentence is passed on and never read
+- Kind: removal
+- What / which older thing it serves: unknown; dead.
+- Places: `src/features/ai/core/bot-answer.ts:31` (`text`), `src/features/ai/http/ai-task-routes.ts:87` (`text: body.error`).
+- Proof: `intakeOf` (`bot-answer.ts:48-52`) reports only task and job ids and writes `reportedWrites`, which stores `BOT_ERROR` and no text (`src/core/ai-tasks/ai-task-lifecycle.ts`, `reportedAiTask`). `grep "\.text"` in the file: none.
+- Must keep working: `{ "error": <1 to 200 characters> }` as the wire form that tells an error from a result, with its length limit. The three sentences in the script (`bot/scripts/threadsift.sh`, `reason_of`) are then only a non-empty value.
+- Needs a step first: none
+- Confidence: high
+
+
+### S03-12 Optional request fields that the only client always sends
+- Kind: unsure
+- What / which older thing it serves: possibly a web app from before the field; more likely convenience for scripts and tests.
+- Places: `src/core/contract/access-wire.ts:43-48` `revokeTokens` with `?? false` in `src/features/access/http/access-routes.ts:145`; `src/core/contract/access-wire.ts:86` `dailyBudget` with the default `DEFAULT_TOKEN_BUDGET` in `src/features/access/core/tokens.ts:75`; tests that leave them out: `test/owner-key-reset.test.ts:22,50` and those that use `createAgentToken`
+- Proof: the web app always sends both (`access-api.ts:98-101,141-146`). `revokeTokens` came with f9abb515, `dailyBudget` with c7e750ab (#341). No commit names an older client as the reason. d912940c (2026-12-28, #1400) removed the like defaults of `scopes` and `read`.
+- Must keep working: the token that the Instance makes for the bot, which uses the default budget inside `tokens.ts`.
+- Needs a step first: none
+- Confidence: low. Settled by the owner: are these defaults meant for scripts?
+
+
+### S17-7 `revokeTokens` may be left out of a reset
+- Kind: removal
+- What / which older thing it serves: a caller that does not send the field. The only caller always sends it.
+- Places: `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."), `src/features/access/http/access-routes.ts:145` (`?? false`), `test/owner-key-reset.test.ts:22,50` (optional parameter), `test/passkeys.test.ts:276` (body without it).
+- Proof: `web/src/data/access-api.ts:98-100` sends `{ code, revokeTokens }` with a `boolean`; both reset screens use it. The path is `/api/owner-key/reset`, not the agents' API under `/api/v1`. No script, bot or Extension calls it (search `owner-key/reset`). The field came with 15e9d695 (2026-12-04, #927) into a route that already existed.
+- Must keep working: a reset that leaves the agent tokens alone (`false`).
+- Needs a step first: none; a page loaded before the update has sent the field since #927.
+- Confidence: medium. That the optional form was meant for older callers is an inference; that no current caller leaves the field out is proven.
+
+
+### S17-8 `dailyBudget` may be left out when a token is made
+- Kind: removal
+- What / which older thing it serves: a caller from before the Daily budget. No current caller leaves it out.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`), `src/features/access/http/access-contract.ts:191` ("it defaults to ..."), `:27` (the import), and the tests that post without it: `test/agent-token.ts:14` (`createAgentToken`), `test/bot-script-world.ts:39,71`, `test/x-intake-answer.test.ts:23`, `test/ai-task-read-http.ts:21`.
+- Proof: `web/src/data/access-api.ts:141-146` always sends it, and so does `tools/extension-save-target.ts:139-143`. The route takes only the owner's session. The field came with c7e750ab (2026-11-13, #341) into a route that already existed.
+- Must keep working: `createToken`'s own default (`tokens.ts:75`) and `DEFAULT_TOKEN_BUDGET`: `createBotToken` (`bot-install.ts:83`) passes no budget, and the Settings form can start from the constant (`web/src/settings/BudgetField.tsx:18`).
+- Needs a step first: none
+- Confidence: medium, for the same reason as S17-7. The gain is small, and many tests need the field added.
+
+
+### S56-5 Default daily budget for a `POST /api/tokens` that leaves it out
+- Kind: unsure
+- What / which older thing it serves: a caller that does not send `dailyBudget`. The address accepts only the owner's session, and the web app always sends the field.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); `src/features/access/http/access-contract.ts:27` and `:191` (the words "it defaults to ..."). Callers that rely on it are tests only: `test/agent-token.ts:10-18` (its many callers without a budget), `test/bot-script-world.ts:39`, `:71`, `test/ai-task-read-http.ts:21`, `test/token-scopes.test.ts:217`.
+- Proof: web sends it always (`web/src/data/access-api.ts:141-146`, `web/src/settings/use-token-create.ts:68`), and so does `tools/extension-save-target.ts:139-143`. c7e750ab (2026-11-13, #341) brought the field as optional with this default.
+- Must keep working: the default inside `createToken` (`src/features/access/core/tokens.ts:75`), because `createBotToken` (`src/features/ai/core/bot-install.ts:78-95`) passes no budget, and `DEFAULT_TOKEN_BUDGET` for the form (`web/src/settings/BudgetField.tsx:18`).
+- Needs a step first: none
+- Confidence: low. The default may be plain API design, not support for an older caller. It is settled by whether the owner runs a script of his own with his session that leaves the field out.
+
+
+### C1-9 Request fields that may be left out though the only caller sends them
+- Kind: unsure
+- What / which older thing it serves: a page or script from before the field existed.
+- Places:
+  - `revokeTokens`: `src/core/contract/access-wire.ts:43-48`, `src/features/access/http/access-routes.ts:145` (`?? false`); `test/owner-key-reset.test.ts:22-26,50` leaves it out
+  - `dailyBudget`: `src/core/contract/access-wire.ts:86`, `src/features/access/core/tokens.ts:75` (`= DEFAULT_TOKEN_BUDGET`), and the OpenAPI text in `src/features/access/http/access-contract.ts`; tests create tokens without it through `test/agent-token.ts`
+- Proof: `web/src/data/access-api.ts:100` always sends `revokeTokens`, and `createToken` there always sends `dailyBudget`. 15e9d695 (#927, 2026-12-04) and c7e750ab (#341, 2026-11-13) added the fields to routes that already existed.
+- Must keep working: a token for the Bot is made without a budget argument and depends on `DEFAULT_TOKEN_BUDGET`, so the constant stays. Without the optional marks, a request that lacks a field gets the schema's 400.
+- Needs a step first: none
+- Confidence: low. Both defaults are described in the route text as behaviour, not as support for an old caller. An owner's script could use them.
+
+
+### A6-13 Optional fields of two owner-only requests
+- Kind: removal
+- What / which older thing it serves: a caller that leaves out `revokeTokens` at a reset or `dailyBudget` at a new token. The page always sends both.
+- Places: `src/core/contract/access-wire.ts:43-48` (`revokeTokens` `.optional()` and "Defaults to false."), `:86` (`dailyBudget` `.optional()`); `src/features/access/http/access-routes.ts:145` (`?? false`). Tests that leave them out: `test/owner-key-reset.test.ts:22-27`, `:50-51`; `test/agent-token.ts:9-20`.
+- Proof: `web/src/data/access-api.ts:100` and `:146` send both, with required parameters. Only a browser session, or a reset code, can use the two routes, so the bot, the Extension and agent tokens cannot. `tools/extension-save-target.ts:142` sends a budget. In: 15e9d695, 2026-12-04, #927 and c7e750ab, 2026-11-13, #341. No commit names an older client, so the origin is not proven.
+- Must keep working: `DEFAULT_TOKEN_BUDGET` and the default in `src/features/access/core/tokens.ts:75`, which the bot token uses (`src/features/ai/core/bot-install.ts:83`).
+- Needs a step first: none
+- Confidence: high that no visible client leaves them out, low that this is compatibility
+
+
+### S21-2 `empty` as a kind of bearer header of its own
+- Kind: removal (dead distinction; it serves no older build that I could find)
+- What / which older thing it serves: an empty `Authorization` header gets the kind `empty`, apart from `malformed`. Nothing tells the two apart.
+- Places: `src/features/access/core/bearer.ts:14` and `:18` (the union member), `:31` (`if (authorization === "") return { kind: "empty" }`). Consumers, which need no change: `src/http/bearer.ts:21-28` `refusedBearer` (asks only for `unknown`), `src/http/task-credential.ts:21` and `:37` (ask only for `token`), `src/http/access-steps.ts:50`, `src/features/ai/core/callback-credential.ts:39`.
+- Proof: created by `bearerOf` for `""`. A search for `"empty"` and `"malformed"` in `src` and `test` finds no comparison with either in the access code. Introduced in 4699b0cb (20 November 2026, #642); the commits up to and including 8eb99b56 (#671) and c34b3243 (removal of /mcp, #1429) hold no `kind === "empty"` in `src` either.
+- Must keep working: an empty header answers 401 "Authorization header is not a bearer token" with `WWW-Authenticate: Bearer`, and on a task route 401 with the same challenge. Without line 31, `""` fails both grammars (`laxValue` gives undefined, `EXACT` does not match) and becomes `malformed`, with the same answers. The words "or an empty one" in `src/http/task-credential.ts:60` stay true.
+- Needs a step first: none
+- Confidence: high that it is dead; it is a tidy-up and not support for an old build, so it can be left out of the report
+
+
+### S28-5 Optional `exception` of `LoadedSection`
+- Kind: removal
+- What / which older thing it serves: a settings part without an entry in the list's warnings. The removed Reddit archive toggle was the last one.
+- Places: `web/src/settings/LoadedSection.tsx:17` (`exception?:` becomes required), `:51` (the `exception === undefined ? null :` branch)
+- Proof: `grep -rnE "<LoadedSection"` gives four users, and all pass `exception`: `AiSection.tsx:15`, `BotUpdateSection.tsx:78`, `GithubSection.tsx:56`, `GrokBotSection.tsx:39`. In `1a54df54^:web/src/settings/RedditSection.tsx` the last `LoadedPart` passed none. 1a54df54 (2026-12-30, #1438) removed it.
+- Must keep working: `after` stays optional, because only the Grok Bot section passes it.
+- Needs a step first: none
+- Confidence: high
+

@@ -1,0 +1,143 @@
+# Y40
+
+### Y40-1 A Digest "ahead" of its Item (rule "current" against "stored")
+- Kind: removal
+- What / which older thing it serves: The code treats a Digest whose `generation` is higher than its Item's as not current, hides it, keeps it out of search, tidying and AI tasks, and deletes it at the next fetch. Such a pair came only from a Restore of an Export made before 20 December 2026 (#1092), when an Export could hold the Item row from before a refresh and the Digest from after it.
+- Places: `src/core/digest-state/digest-stored.ts:23-33` (`coversGeneration`, `DigestRule`, `digestOn`), `:39-49` (`currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`), `:55-74` (the `rule` of `digestGenerationBy`, `aheadDigestDeletes`). `src/features/related/core/related-input.ts:51,73` uses `digestOn("current")`. Chain outside the share: `src/features/item/core/publish-sequence.ts:77`, `search.ts:152` (`placed`), `search-rebuilt.ts:125,170-171`, `src/features/catalog/core/filing.ts:41`, the `rule` parameters in `thread-generation.ts`, `thread-store.ts:22-47`, `item-selection.ts:58`, and every `digestOn("stored")`. What keeps it alive: `DIGEST_AHEAD` in `tools/checks/writes/derived-rows.ts:34,251-252`, `docs/architecture/module-rules.md:45`, `test/digest-state.test.ts:138-158`, `test/served-reads.test.ts:70-143`.
+- Proof:
+  - The reason is in commit 654bde46 (13 December): "when the Export read the Item row before a refresh and the Digest after it". Since b18827cf (20 December) triggers log each change while an Export runs, change passes write the changed rows again, and the last slice commits only when no change came after the last pass (`sliceHolds`, `src/features/backup/core/export-checkpoint.ts:24-43`; `export-changes.ts`, `advanced`/`quiet`). Otherwise the Export fails as `library-busy`. So a finished zip holds one consistent state.
+  - Restore keeps only the last pass of each key (`survivingRows`, `restore-changes.ts:195`), refuses the whole zip for one bad line (`restore-check-scan.ts`, `checkedRow`), starts only on an empty library, and takes only a zip of the same migration.
+  - In the live database `items.generation` only grows (`publish-sequence.ts:80`, `item-withdrawal.ts:60,76`). A Digest is written with the Item's generation under `generationCurrent` in the same batch (`digest-publish.ts:83,120`), or moved to it (`digestCarried`).
+  - The tests make the state with a hand-written `update digests set generation = generation + 1`.
+  - Keep: a Digest older than its text (`hasOlderDigest`, `digestGenerationBy` without a rule, `digestCoversThread`) is current behaviour. `hasCurrentDigest` becomes `hasDigest`.
+  - Nothing refuses a hand-edited zip with such a pair today; it is accepted and hidden. If that matters, add a refusal to the Restore check instead of keeping these branches.
+- Needs a step first: on each Instance, `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation` must give 0. A library restored from an Export made before 20 December can still hold such rows. For each one, refresh the Item, or decide which generation is right, before the update.
+
+### Y40-2 `POST /api/settings/look/initialize`
+- Kind: removal
+- What / which older thing it serves: At its first read the web app sends the Look it has cached in the browser for each setting the Instance does not hold. That carried over the looks that lived only in the browser before 4 December 2026 (2c719f20, #940).
+- Places: `web/src/look/look-api.ts:21-26` (`initializeLook`); outside the share `web/src/look/look-queue.ts:43-49` (`initialized`) and the `missing`/`filled` part of `firstRead`, `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `test/look-routes.test.ts:43-54`.
+- Proof: The commit that moved the look to the Instance added the route ("Initialize missing choices without replacing a concurrent pick"). Today a pick of a signed-in owner goes to the Instance, and one that failed waits under its own key `threadsift.look-pending.*`, which `sendWaiting` sends before `firstRead`. So a cached value without a stored one and without a waiting choice comes from a browser of an older build, or from a database that was recreated at the same address.
+- What is lost: in that last case the new Instance no longer takes the look of the first browser that opens it. `firstRead` then has to let a missing setting fall back to its default, or the browser keeps showing its cached value.
+- Needs a step first: open each Instance once with today's build in the browser whose look should stay, and check that `GET /api/settings/look` gives the wanted values.
+
+### Y40-3 `storedLook` turns an unknown stored value into the default
+- Kind: removal
+- What / which older thing it serves: A stored Look value that is no option any more, such as a Style of an earlier build, is read as the default.
+- Places: `src/core/contract/look-contract.ts:55-63` (found by following `look-api.ts`), used by `src/features/access/core/instance-look.ts:13`.
+- Proof: `instance_look` is written only by `writeLook` and `initializedLook`, and both take a body that `LookValuesSchema` (a strict object of enums) has parsed. Restore does not write the table. So today's build stores no value that fails the parse. `knownLook` on the rows would do.
+- Needs a step first: save each Look setting once, or delete the rows of `instance_look` whose value is no current option.
+
+### Y40-4 Delete refusal `no-route`
+- Kind: removal
+- What / which older thing it serves: A tab that meets an Instance of another build: one that lacks the route of the guarded delete (404), or that sends no `signIn` or no `threadsift-now` header. The tab then says "This page is from a different version of Threadsift."
+- Places: `web/src/store/delete-api.ts:51-52`; outside the share `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:64-68,146`, `web/src/store/library-deletions.ts:32-34`.
+- Proof: The server always registers `POST /api/items/{id}/delete`, and a missing Item answers 200 `gone` (`guarded-delete-route.ts:77-80`), so this route answers no 404. `signIn` is a required field of the signed-in session (`access-wire.ts:29`) and the delete is for the owner only. `access.ts:173` sets the time header, and the list that shows the Item came through the API before. No test covers `no-route`. Afterwards a 404 falls into `default` and is `refused`: the Item stays and the page says that the delete failed.
+- Keep: a plain guard for the two nullable values in `deletions.ts:64`, because the types need one. `showOtherVersion` keeps its other caller, `parsedBody` in `web/src/base/calls.ts:171`.
+- Needs a step first: none. Reload open tabs after the update.
+
+### Y40-5 A stored X verification that cannot be read
+- Kind: unsure
+- What / which older thing it serves: The state `unreadable` ends the check of a stored X thread whose JSON does not fit today's schema; a stored Digest that does not fit is silently read as none. Both would serve rows that an older build wrote, or damaged ones.
+- Places: `src/features/x/core/x-verify-job.ts:59-63` (report `stored-unreadable`); outside the share `src/core/x-verifications/x-verification-read.ts:27,35-48`, `src/features/x/core/x-verify-publish.ts:35`, `test/x-verifications.test.ts:93-129`.
+- Proof: `x_verifications` is in no Export, and only `x-verification-rows.ts` writes it, from typed values. One test row is a thread without `images`, the form before photos were stored (cc91bdfd, 16 November). Not settled: I did not prove that every thread the X API reader builds fits `StoredXThreadSchema`, and the branch also refuses damaged data, which the brief keeps. Without it, a throw would use up the attempts, and `exhausted` (`x-verify-job.ts:77`) ends the Item with the note `x-unconfirmed`.
+- Needs a step first: let all `x_verify` jobs finish (`select count(*) from x_verifications` gives 0).
+
+### Y40-6 First of two comments with the same id wins
+- Kind: removal
+- What / which older thing it serves: `anchorWrites` reverses the comments before it builds the map, so that the first of two with one id wins. I found no origin that links it to an older version.
+- Places: `src/features/item/core/highlight-places.ts:116` (`after.comments.toReversed()`).
+- Proof: The comments are either the nodes that the same batch stores, or the rows of one stored generation (`withdrawal-read.ts`, `commentReads`). The unique index `thread_comments_id` on Item, generation and id (`src/core/schema/thread-tables.ts:58`) refuses two with one id in both cases, so the order decides nothing. `new Map(after.comments.map(...))` gives the same result.
+- Needs a step first: none
+
+### Y40-7 Second read of the breakpoints at `load`
+- Kind: unsure
+- What / which older thing it serves: `useBands` reads the `--bp-*` values again at the window's `load` event and accepts that they are missing at first. No older version is known that needs it.
+- Places: `web/src/app/bands.ts:14,18` (`null`), `:39-44,48` (`remeasure`).
+- Proof: It has been there since 78ff27b3 (5 November) or earlier. The values are constants in `design/system/tokens.css:122`. If the built page always applies its stylesheet before the module script runs, the first read never fails. I did not check that in the three browsers or on the dev server.
+- Needs a step first: none
+
+### Y40-8 `ownerKey` in the info file of the screenshot tool
+- Kind: unsure
+- What / which older thing it serves: The schema requires the owner key of the sample Instance, and no code reads it from there.
+- Places: `tools/screenshots/info.ts:11`; written in `tools/screenshots/serve.ts:37`.
+- Proof: A search for `ownerKey` in `tools`, `test`, `smoke`, `.claude`, `.agents` and `skills` finds only the schema and the writer for this file. It came with ea72726c (#1451). A person may read it from the file to sign in by hand, so I cannot call it dead.
+- Needs a step first: none
+
+### Y40-9 Exception for `BOT_ADDRESSES` in AGENTS.md
+- Kind: removal
+- What / which older thing it serves: The sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`" exempts the three old addresses of the installed bot script.
+- Places: `AGENTS.md:46`. The code is `src/http/app.ts:15-23`; the same exemption is in `docs/architecture/extension-and-threadsift-bot.md:3` and `roadmap.md:27`.
+- Proof: The map only turns `/api/items`, `/api/items/batch` and `/api/topics` into their `/api/v1` addresses for the installed script. The sentence goes together with the map.
+- Needs a step first: release the bot script with the `/api/v1` addresses and wait until the owner's Bot reports that version.
+
+### Y40-10 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: Settings tells the owner that the bot is on a newer release than the Instance expects. That happens only when an older build of the Instance runs beside a newer bot.
+- Places: `web/src/settings/BotUpdateSection.tsx:53-55` shows the text; outside the share `web/src/settings/bot-update-text.ts:19,44-45`, `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, `test/bot-install.test.ts:57`.
+- Proof: The expected release is a constant of the build (`EXPECTED_BOT_RELEASE`), and the bot installs only the release that the Instance names. So with today's build of both parts the reported release is never higher.
+- What he loses: after a rollback of the Instance, or with two Instances of different builds, the section would say "older release" unless the state is folded into a neutral text. The two version rows still show both numbers.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/highlight-places.ts:36-48,139-141` (`WITHDRAWN_HINT`, `placeWithdrawn`): marks a Highlight whose place a removal of X content lost today, so that a later refresh does not attach it again; `heldBySource` in `x-passage-highlights.ts` still produces `start: null`.
+- `src/core/digest-state/digest-stored.ts:51` (`hasOlderDigest`): a Digest of the text before a refresh is a normal state, and the X check uses it.
+- `src/features/item/core/settle.ts:78-80` (`unread`) and `:81` (`content === null`): a page too large to read, and a Reddit, X or GitHub link that gave only a title.
+- `src/features/item/core/settle.ts:115-126` (`staleDigestCleared`): a second Paste of a page while the first captured page still waits.
+- `web/src/store/delete-api.ts:26` (`too-early`): refuses a deadline more than 60 seconds ahead; a check of input, not of a build.
+- `src/core/schema/schema.ts:4` (`RENAMED_TALLY`): counts that a running Restore gave the library its new name.
+- `src/core/schema/schema.ts:18` (`itemAliases`): maps short links to Items; current.
+- `src/core/schema/schema.ts:48` (`UninitializedDatabase`): refuses a database without its seed rows.
+- `src/core/jobs/job-spec.ts:26` (`supplied`), `:36-39` (`blockedBy`, `input`): used by the Digest job and the job engine.
+- `web/src/settings/BotUpdateSection.tsx` states `waits`, `skill-waits`, `refused`: the normal update of the bot.
+- `test/live-deploy.test.ts:135-177`: the normal live deploy puts the Worker back by itself after a failed deploy; `threadsift-old` is only a second database name that the script must not pick.
+- `test/restore-search.test.ts:142-157`: I found no way today's Restore meets existing search parts, but the delete before the insert also makes a repeated step safe; I did not follow this to the end.
+- `tools/release-publish.ts:31` (`mode ?? "100644"`): cannot trigger (`"".split(" ")` gives `[""]`), but the type check asks for a value.
+- `.dockerignore:16` (`**/.output`): the build folder of the Extension (`tools/extension-files.ts:12`).
+- `AGENTS.md:46`, the rest of the rule: it forbids support for older builds; the edge values are for the one-time conversion of the owner's data.
+- `src/core/contract/revised-item.ts`, `official-box.ts`, `fetch-policies.ts`: every export has a current caller.
+
+## Files
+- `~/.cache/threadsift-compat/src/tools/sample-instance/fake-claude.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/place-arrival.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/ItemArt.tsx`: read
+- `~/.cache/threadsift-compat/src/test/library-frame.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/revised-item.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/schema-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/BotUpdateSection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/network-transport.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-publish.ts`: read
+- `~/.cache/threadsift-compat/src/test/live-deploy.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-slices.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/digest-placed.ts`: read
+- `~/.cache/threadsift-compat/src/AGENTS.md`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/saved-dates.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-places.ts`: read
+- `~/.cache/threadsift-compat/src/.dockerignore`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-spec.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-search.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/fetch-policies.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-answer.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/markdown-escape.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-image-objects.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/bands.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/picture-request.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/schema.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderPane.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-task.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-input.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/info.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-opened.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/official-box.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/delete-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/short-link-hops.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-quote-link.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-job.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/no-item-insert.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/head-body.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-polling.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/HighlightAction.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/social-preview/card.css`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-stored.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/settle.ts`: read

@@ -1,0 +1,159 @@
+# P18
+
+### P18-1 `storedLook` turns a stored Look value it does not know into the default
+- Kind: removal
+- What / which older thing it serves: `instance_look` rows that hold an option an earlier build offered (Styles library, broadsheet, workbench, ink, reading-room). The commit that removed Styles kept those rows on purpose, "so an earlier build shows the old Style again after a rollback".
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`); caller `src/features/access/core/instance-look.ts:11-13` (`lookOf`)
+- Proof: Only `initializedLook` and `writeLook` write the table (`instance-look.ts:20-45`), and both get values from a body that `LookValuesSchema` (`z.strictObject` of enums) already checked, so a value outside the options answers 400 (`test/look-routes.test.ts`). An Export and a Restore leave the table out (`test/backup-tables.test.ts:34`, `destination-owns`). So today's build never stores an unknown value. Commits 2c719f20 ("An obsolete option reads as the default"), 5218ebc4 and f2110d1e show the purpose. Afterwards the rows can be parsed with `LookValuesSchema` directly; a wrong value would then fail instead of showing the default. If a Style is removed again later (the four Styles are a trial, `docs/architecture/decisions-and-evidence.md:16`), that change must also update the stored row.
+- Needs a step first: yes. On every Instance pick a Style, Theme, Card images and Text width of today's build once, or delete the `instance_look` rows whose value is not an option today.
+
+### P18-2 The first browser fills the Instance's missing Look rows (`/api/settings/look/initialize`)
+- Kind: unsure
+- What / which older thing it serves: It was built in 2c719f20, when the look moved from the browser to the Instance, to carry over choices that a browser had already kept. That move is over.
+- Places: `web/src/look/look-api.ts:21-26` (`initializeLook`); `web/src/look/look-queue.ts:43-49` (`initialized`) and `:187-207` (`firstRead`, `missing`, `filled`); `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23-31` (`initializedLook`); `test/look-routes.test.ts:43-54`
+- Proof: With empty storage a signed-in pick goes to the Instance by `PATCH` and waits under `threadsift.look-pending.` until it is accepted, so it needs no second way. The Look panel is not drawn on the sign-in, setup, reset and unreachable screens (`web/src/app/Screen.tsx:43-56`, they use `AuthShell`), so nobody picks a look there before signing in. Two cases of today's build still reach it. First, the same address gets a new, empty database (also before a Restore, which leaves the look out) while the browser keeps its cached look. Second, an Instance stops being a demo, and a visitor's browser kept a choice. Without the code that browser still shows its cached look, because `firstRead` adopts only values the Instance has; only the other browsers would start with the defaults. The owner must decide whether that is worth a route.
+- Needs a step first: open the web app once in the browser whose look should be kept, so that its choices are on the Instance.
+
+### P18-3 State "unreadable" for the scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: Tokens whose stored scope list holds a name or a form that only another build wrote. It has a wire form, a log event, a UI text and a test of its own.
+- Places: `src/features/access/core/tokens.ts:43-49` (`scopesOf`, event `token-scopes-unreadable`), `:54` (`?? UNREADABLE_SCOPES`), `:222` (`?? []`); `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102-104` (the only difference between `TokenSchema` and `CreatedTokenSchema`); `src/features/access/http/access-contract.ts:204`; `web/src/settings/token-marks.ts:11`; `web/src/settings/TokenRow.tsx:248-249`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:241-286`
+- Proof: `createToken` is the only code that writes `scopes`. It writes `JSON.stringify` of a list that is typed `Scope` and, on the HTTP route, checked by `ScopeListSchema.min(1)`. No other route changes the column, and tokens are in no Export or Restore. The test reaches the state only with a raw `update agent_tokens`. The only other source is an older database, which migration 0007 leaves unreadable on purpose (`test/change-scope-migration.test.ts`, "touches no unreadable list"). What must stay is the refusal: a list that does not parse gives no access. Trade-off: 84605e5b added the state because a throwing read made the whole token list answer 500. After the removal a corrupted row does that again, unless a CHECK on the column refuses such a row.
+- Needs a step first: yes. In Settings, Agent tokens, revoke each token that shows "This token has no access because its scopes can't be read" and each one that shows an empty scope line (migration 0007 can leave `[]`).
+
+### P18-4 `dailyBudget` may be left out when a token is created over HTTP
+- Kind: removal
+- What / which older thing it serves: A caller of `POST /api/tokens` that does not know the daily budget, which c7e750ab added after the route existed.
+- Places: `src/features/access/core/tokens.ts:75` (default `DEFAULT_TOKEN_BUDGET`, as far as the route uses it); `src/core/contract/access-wire.ts:86` (`DailyBudgetSchema.optional()`); `src/features/access/http/access-contract.ts:191` ("it defaults to 200"); tests that leave it out through `test/agent-token.ts:9-20`
+- Proof: The route takes an owner session, not an agent token, so the web app is its only client. The web app always sends the field: `web/src/settings/use-token-create.ts:59-68` passes a number or `null`, and `web/src/data/access-api.ts:141-147` puts it in the body. `tools/extension-save-target.ts:139-143` sends it too. d912940c made `scopes` in the same schema required for this reason and left `dailyBudget`. Keep the default inside `createToken` or pass the constant in `createBotToken` (`src/features/ai/core/bot-install.ts:78-96`), which leaves it out today. Keep `DEFAULT_TOKEN_BUDGET`, because the form starts with it (`web/src/settings/BudgetField.tsx:18`).
+- Needs a step first: none
+
+### P18-5 `revokeTokens` may be left out of an owner key reset
+- Kind: removal
+- What / which older thing it serves: A caller of `POST /api/owner-key/reset` from before the checkbox "Also revoke every agent token" (15e9d695).
+- Places: `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."); `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); senders in this share `web/src/access/use-configured-reset.ts:59`, `web/src/access/use-log-reset.ts:82-83`; tests `test/owner-key-reset.test.ts:22-26,50`, `test/passkeys.test.ts:276`
+- Proof: Both reset forms send a boolean every time (`=== true`), through `postReset(code, revokeTokens: boolean, signal)` in `web/src/data/access-api.ts:98-101`, which is the only sender in the repository. No guide or script in the repository calls the route. An owner who resets by hand with his own request would have to add the field.
+- Needs a step first: none
+
+### P18-6 `agent_tokens.created_at`
+- Kind: removal
+- What / which older thing it serves: The creation time that the token list once showed. d912940c removed `createdAt` from the answer and left the column as a sort key.
+- Places: `src/features/access/core/tokens.ts:41` (`Omit<..., "digest" | "createdAt">`), `:93` (written), `:117` (`desc(agentTokens.createdAt)`); `src/core/schema/access-tables.ts:71-79`; `test/change-scope-migration.test.ts:32`
+- Proof: The only read is the order of `listTokens`, which continues with `desc(agentTokens.id)`. The id is `autoIncrement`, so it grows with each token and is never used again. Ordering by id alone gives the same "newest first". The two differ only when the clock of the Instance went back between two tokens, and then the id is the right one. No index uses the column.
+- Needs a step first: none (the column goes with the next baseline)
+
+### P18-7 Test speaks of a token request without scopes
+- Kind: removal
+- What / which older thing it serves: The time when `scopes` was optional in `POST /api/tokens` and the server filled in Read and Add. d912940c made it required.
+- Places: `test/token-scopes.test.ts:163` (`scopes?.join(" and ") ?? "no scopes in its request"`) and `:226,:233-238` (token "listed default" with the expected `["read", "add"]`)
+- Proof: Every row of `TOKENS` has `scopes: Array<string>` (`:56-71`), so `?.` and the text "no scopes in its request" can never apply; they date from 214fd4f2, when a row without scopes existed. "listed default" now tests only the default of the helper `createAgentToken` (`test/agent-token.ts:16`), not of the product. Two explicit scope lists in the same test cover the listing.
+- Needs a step first: none
+
+### P18-8 Attribute `data-sort` on the app's root
+- Kind: removal
+- What / which older thing it serves: The sort order written as an attribute, which the browser tests of 8a450418 read. 344f84bf removed those tests, and nothing else reads it.
+- Places: `design/system/settings-table.ts:49-59` (`attribute: "data-sort"` in `SORT`); `design/system/settings.ts:75-82` (`rootAttributes` writes it with the others); `design/system/tokens.css:4` (the comment that lists it)
+- Proof: `data-sort` and `dataset.sort` occur nowhere else in the repository, in no stylesheet, script, tool or test. The list takes the order from `look.settings.sort` (`web/src/library/LibraryFilters.tsx:30`), and `SortSelect` uses only `SORT.key`, `label` and `options`. The setting itself stays. `SETTINGS` must still hold `SORT`, so `attribute` becomes optional or `rootAttributes` maps `LOOK_ROWS`.
+- Needs a step first: none
+
+### P18-9 Names in `theme.css` that no class uses, and the variant `narrow`
+- Kind: removal
+- What / which older thing it serves: Unknown. They came with the first version of the Tailwind theme (5218ebc4) and no page ever used them.
+- Places: `design/system/theme.css`: `--color-acc`, `--color-ok`, `--color-highlight`, `--color-topic`, `--font-brand`, `--font-read`, `--font-quote`, `--font-day`, `--font-points`, `--text-title`, `--text-display`, `--text-brand`, `--text-page`, `--text-day`, `--text-quote`, `--text-points`, `--leading-display`, `--leading-title`, `--leading-read`, `--leading-code`, `--tracking-brand`, `--tracking-display`, `--tracking-title`, `--tracking-day`, `--tracking-quote`, `--radius-card`, `--shadow-card`, `--shadow-pic`, and `@custom-variant narrow`
+- Proof: `@theme inline reference` emits no CSS, so a name works only through a utility class in the files that `web/src/app.css:28-29` scans. I searched each matching class (for example `text-page`, `font-day`, `tracking-brand`, `narrow:`) in `web/src`, and with `git log -G` in every commit of `web/src/**/*.ts` and `.tsx`: none. No stylesheet uses them by `var(--color-acc)` or `theme()` either. The tokens behind them, such as `--t-page`, are used by the hand-written CSS and stay. This is dead configuration rather than support for an older build; what is lost is only that a future page could use the name at once.
+- Needs a step first: none
+
+### P18-10 Comment about a host that draws the app in a frame
+- Kind: removal
+- What / which older thing it serves: The prototype pages (c26d4c76), which drew the app inside a frame or scaled. The folder `design/prototype` is gone.
+- Places: `design/system/tokens.css:21-22` ("100dvh unless a host that draws the app inside a frame or scaled sets it")
+- Proof: No host does that now. The only code that sets `--vh` is `tools/screenshots/measure.ts:29` (`stretchApp`), which stretches the app for a full-page picture, so the variable itself stays and only the sentence is wrong.
+- Needs a step first: none
+
+## Looked old but stays
+- `design/system/settings.ts:33-51` (`storedEntries`, `withKnown`, `parseStored`): a check of browser storage that anything can change or damage; it drops what it does not know and has no list of old names.
+- `src/core/contract/look-contract.ts:44-53` (`knownLook`): picks the shared keys out of the full settings (for example `web/src/look/use-settings.ts:121`, `tools/sample-instance/signed-in-page.ts:78`) and turns `undefined` into a missing key, which `exactOptionalPropertyTypes` asks for. After today's checks it drops no value on the server.
+- `web/src/look/look-early.ts:7-20`: `choicesWait` and `cacheWhenAsked` protect a pick of today's build that another tab made or that was not sent yet.
+- `web/src/access/use-log-reset.ts:89` and `ResetKeyResponseSchema`: `activateWithinMs` is missing for a configured code and present for a code from the log, both current ways.
+- `web/src/access/use-log-reset.ts:14-18` (`earlierWrite`, status `history`): a code written before a reload of the same tab.
+- `web/src/settings/use-tokens.ts:19,24,44-56` (`writes`, `newest`, `revoked`): lost and late answers of today's build; `token-marks.ts` except its `"kind" in` line marks the token that a lost answer left behind.
+- `web/src/app/use-session-view.ts:81-90` (`preloaded`): the first session answer can be older than the script, because the page preloads it.
+- `src/features/access/core/tokens.ts:205-219` (`lastUsedAt === null`): a new token that was never used.
+- `design/system/tokens.css:76` (`[data-theme="system"]`): the Extension's two pages and the Style tiles with Theme System use it.
+- `design/system/tokens.css:122` (`--bp-*`): read by script in `web/src/app/bands.ts:12`.
+- `design/system/styles/stroke-*.svg`: every file is named in `marker.css`, or in `reader-layouts.css` for the first one.
+- `tools/checks/table-owners.json:76-82`: all five files still write in a way the rule cannot name; `database.ts:70` and `migrate.ts:46` insert into `d1_migrations`. Every owner path still writes its table.
+- `web/src/library/library.css` fallbacks such as `var(--lined-pad, 0px)` and `var(--dot-edge, ...)`: some Styles set the variable and others do not.
+
+## Files
+- /home/user/ts-src/design/system/settings-table.ts: read
+- /home/user/ts-src/design/system/settings.ts: read
+- /home/user/ts-src/test/sign-out-all.test.ts: read
+- /home/user/ts-src/test/sign-out-forgets.test.ts: read
+- /home/user/ts-src/test/sign-out-menu.test.ts: read
+- /home/user/ts-src/tools/sample-instance/signed-in-page.ts: read
+- /home/user/ts-src/design/system/smart-faces.css: read
+- /home/user/ts-src/test/state-owner-lint.test.ts: read
+- /home/user/ts-src/tools/checks/lint/state-owner.ts: read
+- /home/user/ts-src/design/system/styles/stroke-0.svg: read
+- /home/user/ts-src/design/system/styles/stroke-1-sepia.svg: read
+- /home/user/ts-src/design/system/styles/stroke-1.svg: read
+- /home/user/ts-src/design/system/styles/stroke-2.svg: read
+- /home/user/ts-src/design/system/styles/stroke-3-sepia.svg: read
+- /home/user/ts-src/design/system/styles/stroke-3.svg: read
+- /home/user/ts-src/design/system/styles/stroke-4.svg: read
+- /home/user/ts-src/design/system/styles/stroke-5.svg: read
+- /home/user/ts-src/design/system/styles/stroke-6.svg: read
+- /home/user/ts-src/design/system/styles/stroke-7.svg: read
+- /home/user/ts-src/design/system/styles/stroke-none.svg: read
+- /home/user/ts-src/design/system/system.css: read
+- /home/user/ts-src/tools/checks/table-owners.json: read
+- /home/user/ts-src/design/system/theme.css: read
+- /home/user/ts-src/test/token-budget-fixtures.ts: read
+- /home/user/ts-src/test/token-budget-paths.test.ts: read
+- /home/user/ts-src/test/token-budget-race.test.ts: read
+- /home/user/ts-src/test/token-budget-settings.test.ts: read
+- /home/user/ts-src/test/token-budget.test.ts: read
+- /home/user/ts-src/web/src/settings/token-budget.ts: read
+- /home/user/ts-src/test/token-controls.test.ts: read
+- /home/user/ts-src/web/src/settings/token-kinds.ts: read
+- /home/user/ts-src/test/token-list.test.ts: read
+- /home/user/ts-src/web/src/settings/token-marks.ts: read
+- /home/user/ts-src/test/token-revoke-orders.test.ts: read
+- /home/user/ts-src/web/src/settings/token-revoke.ts: read
+- /home/user/ts-src/test/token-scopes.test.ts: read
+- /home/user/ts-src/src/http/token-scopes.ts: read
+- /home/user/ts-src/test/token-use.test.ts: read
+- /home/user/ts-src/design/system/tokens.css: read
+- /home/user/ts-src/src/features/access/core/tokens.ts: read
+- /home/user/ts-src/web/src/access/use-configured-reset.ts: read
+- /home/user/ts-src/web/src/access/use-log-reset.ts: read
+- /home/user/ts-src/web/src/access/use-login.ts: read
+- /home/user/ts-src/web/src/app/use-session-view.ts: read
+- /home/user/ts-src/web/src/frame/use-sign-out.ts: read
+- /home/user/ts-src/web/src/settings/use-token-create.ts: read
+- /home/user/ts-src/web/src/settings/use-tokens.ts: read
+- /home/user/ts-src/web/src/kit/Icon.tsx: read
+- /home/user/ts-src/web/src/look/LookChoices.tsx: read
+- /home/user/ts-src/web/src/look/LookPanel.tsx: read
+- /home/user/ts-src/web/src/settings/LookSection.tsx: read
+- /home/user/ts-src/web/src/settings/SettingIcon.tsx: read
+- /home/user/ts-src/web/src/look/StyleGroup.tsx: read
+- /home/user/ts-src/web/src/look/StylePictures.tsx: read
+- /home/user/ts-src/web/src/look/StyleTiles.tsx: read
+- /home/user/ts-src/web/src/app.css: read
+- /home/user/ts-src/tools/build-icons.ts: read
+- /home/user/ts-src/tools/social-preview/card.css: read
+- /home/user/ts-src/web/src/base/css-length.ts: read
+- /home/user/ts-src/web/src/frame/frame.css: read
+- /home/user/ts-src/tools/readme-images/frame.css: read
+- /home/user/ts-src/web/public/icon.svg: read
+- /home/user/ts-src/web/src/library/library-desk.css: read
+- /home/user/ts-src/web/src/library/library-field.css: read
+- /home/user/ts-src/web/src/library/library-gallery.css: read
+- /home/user/ts-src/web/src/library/library-layouts.css: read
+- /home/user/ts-src/web/src/library/library-marker.css: read
+- /home/user/ts-src/web/src/library/library.css: read
+- /home/user/ts-src/web/src/look/look-api.ts: read
+- /home/user/ts-src/src/core/contract/look-contract.ts: read
+- /home/user/ts-src/web/src/look/look-early.ts: read

@@ -1,0 +1,80 @@
+# Y11
+
+### Y11-1 Looking up Items stored under older spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Every link lookup also searches for rows whose `normalized_url` is a pre-canonical YouTube spelling (`m.youtube.com/watch?v=…`, `youtube.com/watch?v=…&z=1`) and picks the "best" one. It serves Items saved before commit 72853412 (2026-12-01, #899), which made one address per video.
+- Places: in the share `src/features/paste/core/links-held.ts:3`, `:21`, `:27`, `:30`, `:35-41` (`heldRead`: `storedAddressesRead`, `stored.found`, `best`, the remap of `normalizedUrl`). The chain: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, `:101` `namingOf` with the list `addresses` of `Naming` (`:14`), `:130` `firstStored`. Callers: `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98` and `:242`. Test: `test/kernel-reads.test.ts`, the block "the Item that an address names" (it inserts the old spellings by hand).
+- Proof: The commit says it: "When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact". Today each Item key comes from `parseLink(...).normalizedUrl` (`src/core/contract/links.ts:198`), which already turns all video spellings into `https://youtube.com/watch?v=<id>` through `youtubeAddress`. `storedAddressPaths` returns `[]` for every host outside `YOUTUBE_HOSTS`, so only YouTube keys can take this path. `parseLink` of its own result is that result: `test/link-identity.test.ts` asserts it for its samples, and a throwaway run over 327,680 YouTube addresses (8 hosts, 10 paths, up to three query parts) found no exception. So with today's rows a match always equals the key that was asked for.
+- Keep: the plain lookup by `normalized_url` (held or not held), the alias read for short links, and `parseLink`. `storedLink` becomes `parseLink`, and the `identity` naming becomes one equality.
+- Needs a step first: convert the stored rows. For each Item on a YouTube host, set `items.normalized_url` to `parseLink(normalized_url).normalizedUrl`. Where the canonical row exists too, the unique constraint refuses it: the owner has to keep one of the two Items and move its Notes and Highlights by hand. Then take a fresh Export, because an older Export or Daily copy brings the old spellings back. Without this step a new save of such a video makes a second Item.
+
+### Y11-2 Named import cursors: table `imports`, `import` on the batch call, `GET /api/imports/{name}`
+- Kind: unsure
+- What / which older thing it serves: A caller can store a text under a name and compare it on the next write. It was built for the web page `/import` ("Continue from 7 of 20") and for the bookmark cursor of older bots; both are gone.
+- Places: in the share `src/core/schema/import-tables.ts:7-11` (`imports`; `bookmark_window` below it is current). Also `src/features/paste/core/import-cursor.ts`, `src/features/paste/http/import-route.ts:17`, `src/core/contract/import-contract.ts:11-38` and `:64-72` (`ImportNameSchema` with the reserved name, `StoredCursorSchema`, both write schemas, `ImportStateSchema`), `src/core/contract/batch-wire.ts:17`, `:21` and the `import` of the answer, `pasteAll` in `src/features/paste/core/batch-paste.ts`, the `import` sentences in `src/features/paste/http/batch-routes.ts`, and `imports` in `src/features/backup/core/backup-tables.ts:151`.
+- Proof: Nothing in the web app, Extension, bot or `skills/` sends `import` or reads `/api/imports/{name}`. Commit 623d12bd (2026-12-30, #1443) deleted the web page and its client (`web/src/import/import-api.ts`, `import-run.ts`). The bot calls only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which has its own table and route. Why unsure: the description of `POST /api/v1/items/batch`, a call for outside agents, still offers `import` in full, so an agent can use it today. That offer is only half usable: the route that reads the cursor and its `updatedAt` is outside `/api/v1`, so the document for agents does not describe it, and the guarded form needs that `updatedAt`.
+- Needs a step first: the owner decides whether outside agents should have a stored cursor. If not, nothing has to be converted: the rows are dropped with the table. An installed bot older than the bookmark window would lose its cursor, so update the bot first.
+
+## Looked old but stays
+- `src/targets/node/claude-code.ts` `supportsSonnet56`, `recommendationOf`, and the defaults in `EnvelopeSchema`: they answer to the version of the Claude Code CLI that the operator installs, an outside program, not to an older Threadsift.
+- `src/features/ai/core/bot-release-ready.ts` and the version, refusal and "skill waits" columns of `src/core/schema/threadsift-bot-tables.ts`: the normal way the bot is updated (roadmap item 3 only changes the wake from a sample Digest to a ping).
+- `web/src/base/module-unavailable.ts`: a code chunk also fails to load when the network drops, in a tab of the same build.
+- `web/src/base/address.ts`, unknown setting, trailing slash, unreadable filter: typed or cut addresses, no old route is named.
+- `src/features/backup/core/export-run.ts`, failures that are not shown, `removing` and `expired`: current ends of an Export (stopped, replaced, copy refused, swept).
+- `src/features/backup/core/export-run.ts`, `readyStatus` throwing without `unfinished`, and `storedZip` answering `null` without generations: no current writer makes such a ready row; both refuse a corrupt one and read no older form.
+- `web/src/settings/export-api.ts`, 409 on start and 404 on delete tolerated: a second tab of the same build.
+- `src/features/x/core/x-check-slice.ts`, slices `old` and `recent`, and a start time in the future: the split after a failed check of a large library, and a clock that was set back. "Old" is the age of a post.
+- `src/core/contract/read-outcome.ts`, all three kinds and `kept`: each has a current writer in the X readers or the fetch.
+- `src/core/contract/import-list.ts`, the `permalink` column, relative permalinks, the bookmark file and the byte order mark: files that Reddit, browsers and editors write today.
+- `src/core/contract/passkey-wire.ts`, RS256, `rawId`, `clientExtensionResults`: what authenticators and browsers send today.
+- `tools/release-versions.ts` `FIRST_STABLE`, `beforeFirstStable`: the state before 1.0.0, which is now; it serves no older build.
+- `src/core/schema/schema-checks.ts` `UninitializedDatabase`: refuses a database without its seed rows.
+- `src/features/item/core/search-comments.ts` `staleCommentParts`: a refresh of a thread changes which comments are readable.
+- `test/tidying-fixtures.ts` `WITHOUT_DIGEST` and the optional `undone`: an Item without a Digest is current, and `tidyInput` leaves `undone` out when it is empty.
+- `test/bot-skills-reader.ts` `update.md` in `DOC_PATHS`: the bot's normal update guide.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/source/core/thread-rows.ts`: read
+- `~/.cache/threadsift-compat/src/test/github-settings.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-skills-reader.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-korean.json`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/threadsift-bot-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/cover-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/module-unavailable.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidying-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-media.json`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/links-held.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/detail-reads.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-run.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRowLines.tsx`: read
+- `~/.cache/threadsift-compat/src/test/exported-tables.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-waiting-links.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/schema-checks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/address.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/CodeBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-comments.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/passkey-wire.ts`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/look-file.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/export-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/cli-sign-in.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LoadingLibrary.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/write-rules.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-slice.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/claude-code.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/http/ai-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/float.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/jump-to-comments.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-ready.ts`: read
+- `~/.cache/threadsift-compat/src/test/batch-new-links.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/read-outcome.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/http/x-intake-route.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/library-hold/change.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/import-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-download.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-versions.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/import-list.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Tags.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cells.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/list-state.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/highlights-page.css`: read
+- `~/.cache/threadsift-compat/src/test/export-lifecycle.test.ts`: read

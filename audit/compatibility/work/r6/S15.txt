@@ -1,0 +1,179 @@
+### S15-1 Grok CLI text sentinel
+- Kind: removal
+- Drop special treatment of “(No text content)” when excluding replies and blanking posts, quotes and author follow-ups with photos.
+- Places: src/features/x/core/x-replies-ranked.ts:25,171,175,179 (hasText, rankedThread), src/core/contract/x-images.ts:15,62 (NO_TEXT, withoutPlaceholder).
+- Proof: cc91bdfd documents the CLI placeholder. c8dedb30 removed that reader. The current bot copies API text and sends an empty string after removing the last link (bot/skills/threadsift/SKILL.md:68-74). The API reader strips media links directly (src/features/x/core/x-api-posts.ts:211-224). Today those literal words can be real text. Keep empty-text handling.
+- Needs a step first: update the owner's bot and finish or retry old reader tasks. Already ranked threads have passed this step.
+
+### S15-2 Duplicate X address in stored bot context
+- Kind: removal
+- Remove statusId and url from IntakeContextSchema and the context written for X tasks. Keep both in the bot input.
+- Places: src/features/x/core/x-intake.ts:21-25,45-46, src/core/contract/x-intake-contract.ts:24-25.
+- Proof: botOnlyFace uses parsed context only for holds and describe (src/features/ai/core/bot-task-kind.ts:85-93). These take itemId, generation and language. The callback reads the Item URL again (src/features/x/core/x-intake-answer.ts:56). The bot receives task.inputs (src/features/ai/core/ai-task-read.ts:38).
+- Needs a step first: stop older workers before writing shorter contexts. The Zod object can ignore existing extra keys.
+
+### S15-3 Second close of the verification job
+- Kind: removal
+- Remove closeVerifyJob from queuedVerification and its dedicated helper.
+- Places: src/features/x/core/x-verify-store.ts:44, src/features/x/core/x-intake-writes.ts:55-56, src/core/jobs/job-close.ts:83.
+- Proof: aa51d417 required a fresh job to protect file keys. The only production caller now runs readingStopped in the same guarded batch first. It closes all open intake jobs for this Item, including x_verify (src/features/item/core/item-reading.ts:21-23, src/core/jobs/job-close.ts:71-79, src/core/contract/job-contract.ts:1). No job opens between closes. Keep the first close and fresh job.
+- Needs a step first: none. Exercise replacement through the full batch in test/x-verify-job.test.ts:203-224.
+
+### S15-4 Verification revision increment and carried version
+- Kind: removal
+- The upsert that increments revision can no longer hit a conflict. The version stored and passed through verification is always zero on fresh data.
+- Places: src/features/x/core/x-verify-store.ts:43,49-56,61-69,84, src/features/x/core/x-verify-job.ts:47,75,77, src/features/x/core/x-verify-publish.ts:95, src/core/x-verifications/x-verification-rows.ts:21-28, src/core/schema/x-verification-tables.ts:10.
+- Proof: readingStopped deletes the previous verification immediately before verificationStarted (src/features/x/core/x-intake-writes.ts:55-56, src/features/item/core/item-reading.ts:12-23). Progress never raises it. test/x-verify-job.test.ts:209-223 and test/x-verifications.test.ts:82 bypass that deletion. Preserve row existence and missing-input semantics in src/core/jobs/job-spec.ts:66 and the claim guard in src/core/jobs/job-finish.ts:89,129. A new job ID protects replacement even when both versions are zero.
+- Needs a step first: finish outstanding verifications on each Instance and stop workers before baselining away the column and updating the input check.
+
+### S15-5 Terminal verdicts read from the queue
+- Kind: removal
+- Drop resumption of already ready or root-rejected rows at claim and rebuild. Keep both outcomes after a live slice.
+- Places: src/features/x/core/x-verify-job.ts:65-70, src/features/x/core/x-verify-publish.ts:37-42.
+- Proof: startingJudged only marks invalid replies (src/features/x/core/x-verify-state.ts:85-88), and duplicate root IDs are refused (src/features/x/core/x-thread.ts:29). The only later writer saves progress exclusively when still asking (src/features/x/core/x-verify-job.ts:37-47). A crash leaves that prior state. test/x-verify-stored-fixtures.ts:18-24,43-51 injects terminal rows. Test publication through the last slice instead. Keep missing/unreadable handling and refuse inconsistent terminal rows before requesting more posts.
+- Needs a step first: finish or reconcile existing queued verification rows before switching readers.
+
+### S15-6 API-only identity accepted in the verification queue
+- Kind: removal
+- Exclude authorId on posts and replies, and displayName and profileImageUrl on posts, quotes and replies from the persisted verification format. Keep them on the in-memory API path.
+- Places: src/features/x/core/x-intake-answer.ts:60-85, src/features/x/core/x-verify-store.ts:43,56, src/features/x/core/x-thread.ts:218-220, src/core/contract/x-wire.ts:55-130.
+- Proof: only bot intake inserts these rows. XBotThreadSchema forbids identity fields and progress changes only reply text (src/features/x/core/x-verify.ts:206-215). The API joins directly (src/features/x/core/x-api-stored.ts:35-40). test/x-picture-fixtures.ts:34-43 injects names into verification. Move that setup to the API path. Strict stored parsing still rejects invalid rows (src/core/x-verifications/x-verification-read.ts:35-48).
+- Needs a step first: finish outstanding verification rows before narrowing the schema. Preserve published names and pictures.
+
+### S15-7 Optional publication precondition
+- Kind: removal
+- Remove the SQL true fallback and absent-precondition case from guarded.
+- Places: src/features/x/core/x-verify-store.ts:73-90, src/features/x/core/x-verify-publish.ts:85-99.
+- Proof: its only initial input is settledThread. A thread always has string or null postText, including after media handling (src/features/item/core/settle.ts:34,105, src/features/item/core/store-media.ts:56-57,106). Only undefined skips storedSequence (src/features/item/core/item-publish.ts:82-108), which supplies a mandatory precondition even on recursive rebuild (src/features/item/core/publish-sequence.ts:123, src/core/jobs/job-outcome.ts:148-149). Keep reply-count and anchor race checks.
+- Needs a step first: none.
+
+### S15-8 Unavailable verification with no retry delay
+- Kind: removal
+- Remove the inner zero fallback in the unavailable branch.
+- Places: src/features/x/core/x-verify-job.ts:39-44.
+- Proof: isLastAttempt checks retryDelayMs(attempts) for undefined (src/core/jobs/job-retry.ts:13-14). That case already returned gave-up. Keep zero delay on successful partial progress.
+- Needs a step first: none.
+
+### S15-9 Pending posts returned only to a test
+- Kind: removal
+- Remove the pending array from the asking result.
+- Places: src/features/x/core/x-verify-state.ts:14,97, test/x-verify.test.ts:48.
+- Proof: both production callers branch on kind. askedSlice builds its own actual queue through sliceOf (src/features/x/core/x-verify.ts:186). Keep detection of pending work and check order on the selected slice.
+- Needs a step first: none.
+
+### S15-10 Oversized first verification request
+- Kind: removal
+- Drop the chosen.length exception and separate full-slice check when testing total against the cap.
+- Places: src/features/x/core/x-verify-state.ts:58-59,72-76.
+- Proof: root costs exactly 40 and all other costs are 2 through 22 (src/features/x/core/x-oembed.ts:14). The first always fits, and every additional cost is positive. Keep the total limit.
+- Needs a step first: none.
+
+### S15-11 Missing parent on a second lookup
+- Kind: removal
+- Drop the postId fallback in the loop increment of survivingParent.
+- Places: src/features/x/core/x-author-thread.ts:32-34.
+- Proof: reaching the increment requires byId.has(parent) and nothing mutates the map. Every X reply requires parentId (src/core/contract/x-wire.ts:73-76). Keep the missing-parent return and cycle protection for malformed stored graphs.
+- Needs a step first: none.
+
+### S15-12 Missing quote offset
+- Kind: removal
+- Drop the zero default on block.starts[depth].
+- Places: src/features/x/core/x-joined-post.ts:100-105,208,224-229.
+- Proof: blockOf pushes one start for every quote in the same dense array later mapped to placed posts. The optional omission note only appends lines.
+- Needs a step first: none.
+
+### S15-13 Missing token after count validation
+- Kind: removal
+- Drop the undefined-token branch inside marked.
+- Places: src/features/x/core/x-oembed.ts:120-121,138-148.
+- Proof: matchAll is spread into a dense array. Both whole and cut checks require at least as many tokens as anchors before iteration. Keep count and link agreement refusals.
+- Needs a step first: none.
+
+### S15-14 Empty reader settings snapshot
+- Kind: removal
+- Remove the null substitute for a missing snapshot in changedSinceNow.
+- Places: src/features/x/core/x-reader.ts:52-57.
+- Proof: FROM (select 1) produces exactly one row. Missing settings become null elements within json_array, which still returns text. A rejected query throws before the fallback. Preserve the comparison for changes during a paid read.
+- Needs a step first: none.
+
+### S15-15 Badge on the popup's saving state
+- Kind: removal
+- Remove just the unused saving.badge field and exclude the local saving state from completed port replies.
+- Places: extension/lib/save-state-facts.ts:40-44, extension/lib/save-port.ts:32,42,52,65, extension/lib/state.ts:20.
+- Proof: the popup shows saving locally and reads text, tone and action (extension/entrypoints/popup/main.ts:43,58,68). savePage and send return terminal states only (extension/lib/save.ts:56-79, extension/lib/save-request.ts:15-52). The worker independently clears the badge with none. Keep that badge operation and reject invalid port replies.
+- Needs a step first: none.
+
+### S15-16 Old Restore failure wording
+- Kind: removal
+- Replace the test title's “failed run that gave up” with “paused Restore”.
+- Places: test/restoring.test.ts:115-126.
+- Proof: b18827cf changed the fixture from failed/gave-up to paused/null and left the title behind. Keep the actual paused and failed/no-manifest assertions (src/features/backup/core/restore-lifecycle.ts:23-24).
+- Needs a step first: none.
+
+### S15-17 Default demo flag
+- Kind: removal
+- Drop the omitted-argument default for demo.
+- Places: src/http/served-document.ts:84.
+- Proof: src/http/app.ts:41 supplies the boolean required by src/targets/shared/settings.ts:27,49. All test callers pass it too, including test/declared-answers.ts:47 and test/openapi.test.ts:35,121. Keep the production path default and test prefix override.
+- Needs a step first: none.
+
+### S15-18 OpenAPI pattern and path defaults
+- Kind: removal
+- Drop the empty-string capture default and the second empty-path fallback.
+- Places: src/http/served-document.ts:14,56,87-97.
+- Proof: the pattern capture is mandatory even for an empty source. Object.fromEntries always assigns an object before demo iteration. Keep the initial path check and pattern flag normalization.
+- Needs a step first: none.
+
+### S15-19 Markdown parser impossible defaults
+- Kind: removal
+- Remove the zero code point fallback and the added-event presence condition.
+- Places: src/core/contract/gfm-markdown.ts:43-46,72.
+- Proof: Array.from iterates nonempty characters of a fixed ASCII string. An exit at index -3 in the dense parser event sequence implies a last event. Keep the previous-event type check and parser limits.
+- Needs a step first: none.
+
+## Looked old but stays
+- src/features/x/core/x-settings.ts:41 defaults to auto on an empty Instance. The settings screen uses reader, bot and auto.because (web/src/settings/XReaderChoice.tsx:22-34).
+- src/features/x/core/x-reader.ts:98 keeps an open bot task with its reader across a current settings change.
+- src/features/x/core/x-oembed.ts:27,94-103,275-290 handles external URLs, protected posts and omitted recipients. The current bot copies reply text verbatim.
+- src/features/x/core/x-replies-ranked.ts:149-157 protects existing replies on current refreshes. src/features/x/core/x-thread.ts:98-113 accepts missing parents from partial searches and rejects cycles.
+- src/core/kernel/retry-after.ts:13-17 handles external HTTP dates from GitHub (src/features/github/core/github-rate-limit.ts:34).
+- extension/lib/save-state-facts.ts:52,66 covers Reddit URL-only saves and replacing captured content without delete scope (extension/lib/save.ts:56, src/features/paste/core/paste-refusal.ts:130).
+- test/restoring.test.ts:28-44 checks a current cursor survives a refused batch. The old cursor is the preceding value.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-author-thread.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-blocks.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-inline-room.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-answer.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-state.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-writes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-joined-post.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-oembed.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-paragraph.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-quote-link.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reader.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-replies-ranked.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-order.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-settings.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-thread.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-job.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-publish.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-state.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-store.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-thread.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-routes.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/canonical-number.ts — read
+- ~/.cache/threadsift-compat/src/src/http/method-refusals.ts — read
+- ~/.cache/threadsift-compat/src/test/node-environment.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/retry-after.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/gfm-markdown.ts — read
+- ~/.cache/threadsift-compat/src/src/http/derived-refusals.ts — read
+- ~/.cache/threadsift-compat/src/src/http/served-document.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/save-state-facts.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/ports.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/save-port.ts — read
+- ~/.cache/threadsift-compat/src/test/restoring-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/test/restoring.test.ts — read
+- ~/.cache/threadsift-compat/src/test/fetchers/private-host.mts — read

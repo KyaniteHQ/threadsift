@@ -1,0 +1,181 @@
+# P16
+
+### P16-1 Rollback advice for a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: The doc tells the owner what to do after running a build that predates migration `0003_passkeys.sql` and then the newer build again. It serves a mix of two builds on one database.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: Today's key change always removes every passkey in the same batch (`src/features/access/core/owner-keys.ts`, `activationWrites` calls `removeAllPasskeys`), which line 22 of the doc already says. Only a build without the table can leave them. The commit that added the sentence (94d0bedd) says so: "An earlier build runs on the database, but its key change does not remove the passkeys."
+- Needs a step first: none
+
+### P16-2 `agent_tokens.created_at`, left over from a date that is no longer shown
+- Kind: removal
+- What / which older thing it serves: The column fed the "created 2 days ago" part of a token row. d912940c took `createdAt` out of the answer and the screen, but kept the column.
+- Places: `src/core/schema/access-tables.ts:75`; `src/features/access/core/tokens.ts:41` (`Omit<..., "createdAt">`), `:93` (write), `:117` (the only read, `orderBy(desc(createdAt), desc(id))`); `migrations/0000_library.sql` (table `agent_tokens`); `test/change-scope-migration.test.ts:32`
+- Proof: The only reader is the sort of `listTokens`, which already has `desc(agentTokens.id)` as its second key. `id` is `AUTOINCREMENT`, so it grows with each insert and never returns; `order by id desc` gives newest first by itself. The two orders differ only when the clock stepped back between two creations, and then the id is the right one. Exports and Restores do not carry the table (`test/backup-tables.test.ts:37`, `login-data`). `passkeys.created_at` is different: the Settings page shows it.
+- Needs a step first: the schema change belongs in the one new baseline, with the owner's databases converted once
+
+### P16-3 A reset request may leave out `revokeTokens`
+- Kind: removal
+- What / which older thing it serves: `.optional()` plus `?? false` accept a reset body without the field. That is the body from before 15e9d695 (4 December 2026), when the field was added to an existing route.
+- Places: `src/core/contract/access-wire.ts:43-48` (also "Defaults to false."); `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); `test/owner-key-reset.test.ts:22-26`, `:50-51` (the helpers that send `undefined`)
+- Proof: The only product caller is `postReset` in `web/src/data/access-api.ts:98-101`, whose parameter is a required boolean, and both forms pass `revokeBox.current?.checked === true`. The address is not under `/api/v1`, and no guide, skill, bot script, tool or Extension file names it. Without the default a body that lacks the field gets the normal 400 of the schema.
+- Needs a step first: none, unless the owner has a script of his own that calls `/api/owner-key/reset`
+
+### P16-4 A token request may leave out `dailyBudget`
+- Kind: removal
+- What / which older thing it serves: `.optional()` accepts a `POST /api/tokens` body without the field, the form from before c7e750ab added budgets. d912940c ("explicit token rights") removed the same kind of default from `scopes` on the line above and left this one.
+- Places: `src/core/contract/access-wire.ts:86`; `src/features/access/http/access-contract.ts:191` ("it defaults to 200") with the import at `:27`; `test/agent-token.ts:9-18` and the calls of `createAgentToken` that name no budget; other tests that post to `/api/tokens` without it, such as `test/x-intake-answer.test.ts:25` and `test/ai-task-read-http.ts:23`
+- Proof: The only product caller, `createToken` in `web/src/data/access-api.ts:141-147`, always sends a number or `null`. The route needs the owner's session and refuses agent tokens, and `tools/extension-save-target.ts:139-143` sends the field too. KEEP `DEFAULT_TOKEN_BUDGET` and the default parameter in `src/features/access/core/tokens.ts:75`: the form starts with it (`web/src/settings/BudgetField.tsx:18`), and `createBotToken` (`src/features/ai/core/bot-install.ts:78-96`) calls the function without a budget. It is cleaner to pass the constant there and drop the default parameter too.
+- Needs a step first: none, unless the owner has a script of his own that calls `POST /api/tokens`
+
+### P16-5 Special display of a token whose stored scopes cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: The list answer has an extra form `{"kind":"unreadable"}` and the screen has its own text for a stored scope list that this build does not know. Such a list can come from another build (an unknown scope after a rollback, or a list that a migration did not convert) or from a damaged or hand-edited database.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:13`, `:102-104` (two token schemas only because of it); `src/features/access/core/tokens.ts:12`, `:46`, `:54`, `:60-62` (`createdOf`); `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248-252`; `web/src/base/access-text.ts:200-201` (`scopesNone`); `test/token-scopes.test.ts:239-286`
+- Proof: `agent_tokens.scopes` has one writer, `createToken`, which writes `JSON.stringify` of values that `ScopeListSchema` has passed. There is no update of the column in `src`, and tokens are not in an Export. So from empty storage no action, crash or race of today's build makes such a row. The refusal itself must stay: `verifyToken` gives such a token no scopes (`?? []`, last line of `tokens.ts`), so every call gets 403. The list can use the same empty list. What the owner loses: the sentence that explains a damaged row and tells him to revoke it. The row would show no scopes and could still be revoked.
+- Needs a step first: convert the owner's tokens with the last migration that renames `digest` to `change`, or make new tokens
+
+### P16-6 `OWNER_RESET_CODE` in the pattern of `CodeText`
+- Kind: removal
+- What / which older thing it serves: One of three names that `CodeText` draws as code. It belonged to a sign-in or reset text that no longer goes through this component.
+- Places: `web/src/access/CodeText.tsx:3`
+- Proof: `CodeText` is used only in `web/src/access/CodeStep.tsx:57` and `:60`, with the constants `SETUP.codeWhereContainer` and `SETUP.codeWhereWorker` (`web/src/base/access-text.ts:7-9`). They hold `SETUP_CODE` and `Setup code:` only. Every text with `OWNER_RESET_CODE` is drawn as plain text or by `Command`. Keep the other two names.
+- Needs a step first: none
+
+### P16-7 CSS for code inside a help line
+- Kind: removal
+- What / which older thing it serves: `.fld-help code` styled code in the help lines of the first sign-in pages (4ab54feb).
+- Places: `design/system/components.css:43`
+- Proof: All nine uses of `fld-help` in `web/src` hold plain text: `ShownOwnerKey.tsx:31`, `CheckOption.tsx:13`, `ConfiguredResetForm.tsx:25`, `ResetParts.tsx:92`, `Countdown.tsx:16`, `SettingsForm.tsx:108`, `FormField.tsx:198`, `ResetInstructions.tsx:14` and `:39`. The one place with `<code>` in help, the setup step, uses `door-help`.
+- Needs a step first: none
+
+### P16-8 CSS for a paragraph directly in a page column
+- Kind: removal
+- What / which older thing it serves: `.pg-col > p` came with the pages of cdc7d942, such as Import and the Log, which are gone.
+- Places: `web/src/access/access.css:39-41`
+- Proof: `.pg-col` stands in four places: `web/src/frame/Unreachable.tsx:37`, `web/src/highlights/HighlightsMain.tsx:26`, `web/src/bot-setup/BotSetupPage.tsx:27` and `web/src/settings/SettingsColumns.tsx:37`. Their direct children are `div`, `ol`, `main`, `span`, `output`, lists and the load-more part, never a `p`.
+- Needs a step first: none
+
+### P16-9 Second phone rule for the fields of a settings form
+- Kind: removal
+- What / which older thing it serves: `.ai-form .field input` was written for the first AI settings page (9bc69921). The settings pages no longer carry the class `ai-form`.
+- Places: `web/src/access/access.css:159-161`; the class `ai-form` in `web/src/kit/SettingsForm.tsx:38`
+- Proof: `design/system/components.css:38` gives every `.field input` under `data-bp~="phone"` the same value, `max(var(--t-floor), var(--t-body))`, and it already beats `.field input.mono`. No other rule sets the font size of `.field input`. The class is set only outside a Setting (today the webhook form on the bot setup page) and has no other reader, so it can go with the rule. Keep `ai-actions`, which has readers.
+- Needs a step first: none
+
+### P16-10 Italic and small type of `.rd-note`, always overridden
+- Kind: removal
+- What / which older thing it serves: The declarations `font-size: var(--t-meta)` and `font-style: italic` are the look from before the Styles. The current look is upright at the inherited size, as `DESIGN.md:149` says.
+- Places: `design/system/components.css:110` (the two declarations); `web/src/reader/reader.css:308` (`font-style: normal`, then needless) and `:310` (`font-size: inherit`, then needless)
+- Proof: `.reader .rd-note` overrides both. Every element with `rd-note` is inside `<section class="reader">`: `ReaderUnread.tsx:13` and `Reader.tsx:114` wrap all users, and `AlertRegion` and `StatusRegion` of `web/src/frame/RetryRegions.tsx` are used only by files in `web/src/reader`. 5218ebc4 moved both rules over from the earlier look.
+- Needs a step first: none
+
+### P16-11 Design rule for the checked segment in forced colours
+- Kind: removal
+- What / which older thing it serves: The rule describes the segmented control (`.st-b`) and the filter chips of the look before the Styles.
+- Places: `DESIGN.md:188`
+- Proof: 5218ebc4 deleted `.st-b:has(:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }` and the same rule for `.fl-chip` and `.fl-row`. `HighlightText` occurs nowhere else in the tree now. The remaining `forced-color-adjust: none` rules are for the dot of a row and for a marked Highlight, and a Style tile uses a border (`components.css:81`).
+- Needs a step first: none
+
+### P16-12 Design rule for the press of the danger button
+- Kind: removal
+- What / which older thing it serves: The rule describes the inner ring of `.btn-danger:active`, added in bb30299c.
+- Places: `DESIGN.md:187`
+- Proof: 5218ebc4 deleted `.btn-danger` and its ring. Today's `DANGER_BUTTON` (`web/src/kit/SwapButton.tsx:10-11`) is a `.btn` with a border and text in the warning colour and has no press rule of its own, so a press takes the general `background: var(--press)` of `components.css:23`. If the owner still wants the ring for contrast, that is a new fix and not a reason to keep this sentence as a fact.
+- Needs a step first: none
+
+### P16-13 Design rule that names `tagHue` for the colour of a Topic
+- Kind: removal
+- What / which older thing it serves: "the number `tagHue` gives for the Topic's key" is how the browser chose a Topic's colour before the server sent it.
+- Places: `DESIGN.md:250` (this half sentence; the rest of the paragraph stays)
+- Proof: `data-topic` now takes `digestTopicColor`, `topicColor` or the `color` of a filter row, which the server derives from the id of the Topic (`src/core/contract/topic-color.ts:14`, `src/core/digest-state/digest-stored.ts:110`). `tagHue` is used only for `data-tag` in `web/src/reader/Tags.tsx:11`. Write instead: the colour that the Instance sends for the Topic, or `none`.
+- Needs a step first: none
+
+### P16-14 Design lint exception for a quote rule that left `components.css`
+- Kind: removal
+- What / which older thing it serves: The `side-tab` exception excuses "the .md blockquote rule" in `design/system/components.css`.
+- Places: `.impeccable/config.json:14-20` (found through `design/system/components.css`, which is in this share)
+- Proof: No `blockquote` and no `.md` rule is left in `design/`. The rules for quotes are in `web/src/reader/post-text.css:12-16`, a file the exception does not name. The only one-sided borders left in `components.css` are the horizontal lines of the Look panel and the demo notice. It can only hide a new fault.
+- Needs a step first: none
+
+### P16-15 A second, stricter reading of the Bearer header for callbacks
+- Kind: unsure
+- What / which older thing it serves: `Grammar` and the pattern `EXACT` exist because 4699b0cb merged two parsers and kept "the callback grammar … as before". The difference is that `bearer x` in small letters or two spaces is accepted everywhere except on a task's own routes.
+- Places: `src/features/access/core/bearer.ts:9`, `:11`, `:30`, `:33`, `:41`; the argument `"callback"` in `src/http/task-credential.ts:21`, `:37` and `src/features/ai/core/callback-credential.ts:37`
+- Proof: For: no behaviour of today's build needs the stricter form. `callbackTaskOf` checks the value again with `CREDENTIAL` and then compares its digest, so the one lax reading would accept the same secrets only. Against: it serves no particular old client, because it refuses more and not less. It may be only a shape to simplify and not burden in the sense of the brief.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/access/core/bearer.ts:21-28` `laxValue`: agents and scripts send varied headers today, and the scheme name has no fixed case.
+- `src/core/contract/access-wire.ts:70-73` two forms of the reset answer: a code from the log gives a key with a time limit, a configured code does not. Both are current ways.
+- `web/src/access/use-log-reset.ts` `activateWithinMs === null` on the log form: a container with the log way on can also hold a configured code.
+- `src/core/contract/access-wire.ts:60-65` `written: false` without a code: every live code was used within the minute.
+- `web/src/base/access-text.ts:116` `logHistory`: the same build after a reload of the tab.
+- `src/features/access/core/owner-keys.ts` `login` after a failed activation: a repeat after a lost answer finds the key already active.
+- `src/core/schema/access-tables.ts:28` `RENAMED_TALLY`: the running Restore counts with it that it changed the name of the library.
+- `src/core/schema/access-tables.ts:78` `daily_budget` NULL: today's "no budget".
+- `src/core/contract/access-contract.ts:54` `DATABASE_HEADER`: an open tab of the same build after a Restore.
+- `src/http/access-steps.ts:35-42` the CSRF lists: a copy of Hono's current rules for the API document.
+- `web/src/kit/*` branches on `useInSetting()`: the sign-in, reset and bot setup pages use the same parts outside Settings.
+- `web/src/settings/TokenRow.tsx:255-259` "May be from the failed attempt": a lost answer in the same build.
+- `docs/architecture/access-owner-login-agent-tokens.md:22` "an old copy of the database file": a file backup of any age, not an older build.
+- `DESIGN.md:154` "its spacing scale already held ours": the reason for the current source of the rules.
+- `test/access.test.ts:72` the `Basic` header: a refusal of a foreign scheme.
+- `design/system/fonts/LICENSE`, `design/system/faces/cutive.css`: the three bundled fonts and the face of the Style Desk.
+
+## Files
+All under `/home/user/ts-src/`.
+- /home/user/ts-src/web/src/settings/ChangeOwnerKeyForm.tsx: read
+- /home/user/ts-src/web/src/access/CodeStep.tsx: read
+- /home/user/ts-src/web/src/access/CodeText.tsx: read
+- /home/user/ts-src/web/src/access/ConfiguredResetForm.tsx: read
+- /home/user/ts-src/web/src/kit/CopyableSecret.tsx: read
+- /home/user/ts-src/DESIGN.md: read
+- /home/user/ts-src/design/system/fonts/LICENSE: read
+- /home/user/ts-src/web/src/access/LogResetForm.tsx: read
+- /home/user/ts-src/web/src/access/LogWriteSection.tsx: read
+- /home/user/ts-src/web/src/access/LoginScreen.tsx: read
+- /home/user/ts-src/web/src/kit/OwnerKeyField.tsx: read
+- /home/user/ts-src/web/src/kit/OwnerKeyReveal.tsx: read
+- /home/user/ts-src/web/src/settings/OwnerKeySection.tsx: read
+- /home/user/ts-src/web/src/settings/PasskeyAdd.tsx: read
+- /home/user/ts-src/web/src/settings/PasskeyPart.tsx: read
+- /home/user/ts-src/web/src/settings/PasskeyRemoval.tsx: read
+- /home/user/ts-src/web/src/access/PasskeySignIn.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderTokenRefused.tsx: read
+- /home/user/ts-src/web/src/access/ResetInstructions.tsx: read
+- /home/user/ts-src/web/src/access/ResetParts.tsx: read
+- /home/user/ts-src/web/src/access/ResetScreen.tsx: read
+- /home/user/ts-src/web/src/access/SetupScreen.tsx: read
+- /home/user/ts-src/web/src/kit/ShownOwnerKey.tsx: read
+- /home/user/ts-src/web/src/frame/SignOut.tsx: read
+- /home/user/ts-src/web/src/frame/SourceSign.tsx: read
+- /home/user/ts-src/web/src/access/StartStep.tsx: read
+- /home/user/ts-src/web/src/settings/TokenForm.tsx: read
+- /home/user/ts-src/web/src/settings/TokenFormFields.tsx: read
+- /home/user/ts-src/web/src/settings/TokenList.tsx: read
+- /home/user/ts-src/web/src/kit/TokenReveal.tsx: read
+- /home/user/ts-src/web/src/settings/TokenRow.tsx: read
+- /home/user/ts-src/web/src/settings/TokensSection.tsx: read
+- /home/user/ts-src/web/src/settings/XTokenForm.tsx: read
+- /home/user/ts-src/web/src/data/access-api.ts: read
+- /home/user/ts-src/src/core/contract/access-contract.ts: read
+- /home/user/ts-src/src/features/access/http/access-contract.ts: read
+- /home/user/ts-src/smoke/access-flow.ts: read
+- /home/user/ts-src/docs/architecture/access-owner-login-agent-tokens.md: read
+- /home/user/ts-src/src/features/access/core/access-refusal.ts: read
+- /home/user/ts-src/src/features/access/http/access-routes.ts: read
+- /home/user/ts-src/src/http/access-steps.ts: read
+- /home/user/ts-src/src/core/schema/access-tables.ts: read
+- /home/user/ts-src/web/src/base/access-text.ts: read
+- /home/user/ts-src/src/core/contract/access-wire.ts: read
+- /home/user/ts-src/web/src/access/access.css: read
+- /home/user/ts-src/test/access.test.ts: read
+- /home/user/ts-src/src/http/access.ts: read
+- /home/user/ts-src/src/features/access/core/agent-token-budget.ts: read
+- /home/user/ts-src/src/core/contract/agent-token-contract.ts: read
+- /home/user/ts-src/test/agent-token.ts: read
+- /home/user/ts-src/src/features/access/core/bearer.ts: read
+- /home/user/ts-src/src/features/access/core/caller.ts: read
+- /home/user/ts-src/design/system/components.css: read
+- /home/user/ts-src/design/system/faces/cutive.css: read

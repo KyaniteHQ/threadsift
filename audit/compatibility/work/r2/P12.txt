@@ -1,0 +1,118 @@
+# P12, round 2
+
+### P12-1 Lookup of Items stored under an earlier spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: before commit 72853412 (1 December 2026) one video could be stored as `m.youtube.com/watch?v=..`, or with extra query parts such as `&t=` or `&list=`. The code searches for such rows beside the exact key and lets the oldest one stand in for the current key.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:50` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, `:101` `namingOf` (its `addresses` list), `:131` `firstStored`; callers `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/paste/core/page-save.ts:68-71`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; the same tolerance in `src/features/item/core/captured-page.ts:43` (`identity === parseLink(key).normalizedUrl`) and `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl)` on the right side of the comparison in `spellingOf`); tests `test/kernel-reads.test.ts:239-275`, `test/item-list-order.test.ts:122-148`; doc `docs/architecture/speed.md:35`.
+- Proof: every insert writes `items.normalized_url` from `parseLink(..).normalizedUrl` (`queuedSteps` and `queuedPage` in `pasted-item.ts`, `threadSupplied`), and nothing updates that column. `parseLink` gives its own output back unchanged: 400,000 generated YouTube addresses gave no exception. So with today's build an equality on `normalized_url` finds the only possible row. The commit says why the code exists: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids". Both tests must insert such rows by hand. What stays: the exact lookup (`among(items.normalizedUrl, keys)`), the alias branch, and `youtubeAddress`, which makes the current key. `storedLink(db, address)` becomes `parseLink(address)`, and `namedItem` one equality.
+- Needs a step first: yes. In each Instance, find every Item whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`. Give it the current key, or merge it where the current key is already taken by a second Item of the same video. An Export made before that step brings the old keys back.
+
+### P12-2 Named Import cursors (`import` in a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: removal
+- What / which older thing it serves: a stored text under a free name, made for the Grok Bot's bookmark sync before its bookmark window got its own table (b18827cf), and used by the Import page until 623d12bd removed that page. No client of today's build sends or reads one.
+- Places: `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/http/import-route.ts` (whole file, and its registration in `src/http/routes.ts`); `src/core/contract/import-contract.ts:5-45` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`) and `ImportStateSchema` with its types; `src/core/contract/batch-wire.ts:17`, `:22` (`"import"` as a field), `:33`; `src/features/paste/core/batch-paste.ts:38-40` (`BatchDone.import`), `:263-290` (the `cursor` argument and `saveImport`); `src/features/paste/http/batch-routes.ts:41`, `:46`, `:49-55` (texts), `:60` (`field === "import"`), `:71`, `:92`; `src/features/paste/core/paste-refusal.ts:36` ("and so does the import cursor"); `src/core/schema/import-tables.ts:7` `imports` and its triggers in `migrations/0000_library.sql:289`, `:1163` and after; `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`; "Import cursor" in `src/features/backup/http/restore-route-text.ts:41`, `:71` and `docs/architecture/export-backup-and-restore.md:44`; cases in `test/batch.test.ts`, `test/token-scopes.test.ts`, `test/token-budget.test.ts`, `test/restoring.test.ts`, `test/waiting-links.test.ts`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`, `test/table-rows.ts:137`.
+- Proof: a batch comes from three places. The web app sends `batchOf(links)` and reads only `results` (`web/src/paste/batch-api.ts:23-31`). The bot sends `{"links": [...]}` (`bot/scripts/threadsift.sh`, `send` in `bookmark_io`), and its own position goes through `PUT /api/imports/x-bookmarks-marker` into the table `bookmark_window`. The agent skill shows no `import` (`skills/threadsift-api/SKILL.md:52`). Commit 623d12bd says "The web app sends no cursor any more ... The cursor stays for the Grok Bot", but the bot script of that same commit already sent none. The read route is outside `/api/v1`, so `servedDocument` leaves it out and an agent that follows the API description cannot find it. `imports` is therefore always empty. Loss: an agent script written by hand could no longer keep a text on the Instance; it can keep its own position, and sending a batch again is safe because held links answer `known`.
+- What must stay: `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT` and everything of the bookmark window (`bookmark-window.ts`, `bookmark-window-route.ts`, table `bookmark_window`), which today's bot uses.
+- Needs a step first: check that no script of the owner's sends `import` or reads `/api/imports/<name>`. Rows of `imports` can be dropped. An Export made before the removal holds that table, so make a fresh Export after it.
+
+### P12-3 Page reader branch for an address that is not a plain link
+- Kind: removal
+- What / which older thing it serves: `detailsOfPage` gives "title only, no content" when the address is a Reddit, X or GitHub post. It dates from 2effa494 (6 November 2026), when the general page reader also read those Sources.
+- Places: `src/features/source/core/details.ts:120` (`link.kind !== "link"`), its parameter `link` at `:115` and the import of `Link`; the argument `parseLink(address)` in `src/features/fetch/core/page-source-reader.ts:36`; the argument in `test/source-rules.test.ts:82`.
+- Proof: `detailsOfPage` has one caller in `src`, `pageSourceReader`. `readerOf` (`src/features/fetch/core/source-readers.ts:9`) picks that reader only when no other takes the address. `redditReader` takes every `source === "reddit"`, `githubReader` every `github-repo`, and `xReader` every address with a status id, which is the condition under which `parseLink` answers `x-post`. The remaining `kind` that `parseLink` can answer is `link`, so the condition is never true.
+- Needs a step first: none
+
+### P12-4 "more" rows below a parent comment
+- Kind: removal
+- What / which older thing it serves: stored Reddit threads had "load more" nodes at any depth. Reddit threads left the product with 71e9f1fc (30 December 2026).
+- Places: `src/core/contract/comment-view.ts:115` (`(row.parentId === null || shown.has(row.parentId))`; `row.kind === "more"` is enough) and `:126` (`parentId`, `depth` in the node); `src/core/contract/comment-node.ts:25` (`...Place` of the `more` node: only `id` is needed as a list key); fixture `test/item-note-format.test.ts:172`.
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only code that makes a row of kind `more`, always with `parentId: null` and `depth: 0`, and `threadNodesOf` adds at most one, at the end. The web app draws it as `<Stub kind="more" />` without its place (`web/src/reader/Comments.tsx:34`).
+- Needs a step first: none for a library whose Reddit threads are gone. Otherwise first check that `thread_comments` holds no row with `kind = 'more'` and a `parent_id`.
+
+### P12-5 `reddit` allowed as the Source of a stored comment
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads that builds before 71e9f1fc stored. The CHECK was left as it was in that commit, while the sister table `threads` was narrowed to `x`.
+- Places: `src/core/schema/thread-tables.ts:63` `listed(["reddit", "x"])`; `migrations/0000_library.sql:744` and the newest snapshot in `migrations/meta`.
+- Proof: the column's own enum is `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`), and only `parseJoinedXThread` makes a thread to store. The baseline should use `THREAD_SOURCES[0]`, as `threads_source_check` in the same file does. The CHECK then refuses any other Source.
+- Needs a step first: check that no row of `thread_comments` has `source = 'reddit'`.
+
+### P12-6 Optional `authors` of a stored thread, and the non-X branch of its pictures
+- Kind: removal
+- What / which older thing it serves: threads without author records, as a Reddit thread was, and Items whose thread did not come from an X address.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`); defaults `src/features/item/core/x-author-rows.ts:13` (`authors = []`) and `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`); `src/features/item/core/store-media.ts:56` (`|| statusIdOf(job.address) === null`).
+- Proof: every `StoredThread` comes from `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171`), which always sets `authors` and `posts`; `parseXThread`, `x-api-stored.ts` and `x-verify-thread.ts` all go through it. `storeThreadMedia` runs only for content of kind `thread`, which `settledThread` makes for jobs of X posts, and those carry an address with a status id. `authors` can be required, and both defaults and the address check go. The check on `postText === null` stays, because a post can have no text.
+- Needs a step first: none
+
+### P12-7 Empty column `items.reading_progress` (met outside the share)
+- Kind: removal
+- What / which older thing it serves: the Reading progress in percent of earlier builds. `migrations/0002_one_digest.sql:212` empties it, and the column was kept only because D1 cannot drop a column with its own CHECK and `items` must not be rebuilt.
+- Places: `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; the sentence in `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48`, `:55`.
+- Proof: no code in `src`, `web`, `extension` or `bot` reads or writes it; the hits above are its declaration, its exclusion from the Export and its exclusion from the revision trigger. The doc itself says it is "always null". A new baseline can leave it out. `opened` stays in `READING_COLUMNS`.
+- Needs a step first: the one-time move of the owner's databases to the new baseline has to leave the column out without running the cascades of `items`.
+
+## Looked old but stays
+- `aliasRaised` (`src/features/paste/core/short-link-aliases.ts:25`): it touches no field an Item shows, but it makes a delete or correction decided before the Paste of a new short link lose its race (5218ebc4). Current race.
+- `holdsShortAddress` and `LONG_SAVED_LINK` (`item-held.ts:25`, `item-save.ts:86`): a link longer than 500,000 bytes can be saved alone today, and a page for the same Item can follow.
+- `spellingOf` itself (`link-place.ts:9`): `originalUrl` is the short link when a short link made the Item, so it often differs from the key today. Only the inner `parseLink(normalizedUrl)` goes (P12-1).
+- `holdsNoRival` and the `address` column of `item_aliases`: two Pastes of one short link can resolve differently, and a refresh fetches the stored address.
+- `SMALL_POLICY` and `followingShortLinks`: no Item stands under a short link any more, but a normal address can still redirect to one.
+- `GET /share` (`share-routes.ts:80`): in the build since the Share target began (9bc35fc5), and it answers an arrival that is no trusted POST with a prefilled box. Serves no older build.
+- `FieldSchema` with `z.file()` (`share-fields.ts:5`): outside input in a form body.
+- Defaults for `topics` and `private` (`github-fetch.ts:31`, `:33`): tolerance for an outside service's answer.
+- `isByAuthor` without `authorId` (`thread-parse.ts:22`): the X API gives ids, the Grok Bot and an agent's `content` do not.
+- `isPlainCodeDrop` (`comment-filter.ts`): made for Reddit comments, now applied to every X reply.
+- `kind: "more"` itself: X threads with left-out replies use it.
+- `content` on `POST /api/v1/items`: the bot's `save` sends it with a thread file.
+- Name `x-bookmarks-marker` and the text "bookmark marker" (`import-contract.ts:9`, `bookmark-window-route.ts:73`): a dated name, but the address today's bot uses.
+- `cooldownUntil` limits a stored time to one hour ahead (`github-cooldown.ts`): the clock can be set back.
+
+## Files
+- `/home/user/ts-src/src/features/github/core/github-fetch.ts`: read
+- `/home/user/ts-src/src/features/github/core/github-rate-limit.ts`: read
+- `/home/user/ts-src/src/features/github/core/github-reader.ts`: read
+- `/home/user/ts-src/src/features/github/core/github-token.ts`: read
+- `/home/user/ts-src/src/features/github/core/repository-asked.ts`: read
+- `/home/user/ts-src/src/features/github/http/github-routes.ts`: read
+- `/home/user/ts-src/src/features/paste/core/admission.ts`: read
+- `/home/user/ts-src/src/features/paste/core/batch-paste.ts`: read
+- `/home/user/ts-src/src/features/paste/core/bookmark-window.ts`: read
+- `/home/user/ts-src/src/features/paste/core/import-cursor.ts`: read
+- `/home/user/ts-src/src/features/paste/core/item-held.ts`: read
+- `/home/user/ts-src/src/features/paste/core/item-queue.ts`: read
+- `/home/user/ts-src/src/features/paste/core/item-save.ts`: read
+- `/home/user/ts-src/src/features/paste/core/links-held.ts`: read
+- `/home/user/ts-src/src/features/paste/core/open-link.ts`: read
+- `/home/user/ts-src/src/features/paste/core/page-save.ts`: read
+- `/home/user/ts-src/src/features/paste/core/paste-outcome.ts`: read
+- `/home/user/ts-src/src/features/paste/core/paste-refusal.ts`: read
+- `/home/user/ts-src/src/features/paste/core/paste.ts`: read
+- `/home/user/ts-src/src/features/paste/core/save-link.ts`: read
+- `/home/user/ts-src/src/features/paste/core/short-link-aliases.ts`: read
+- `/home/user/ts-src/src/features/paste/core/thread-paste.ts`: read
+- `/home/user/ts-src/src/features/paste/core/thread-requirements.ts`: read
+- `/home/user/ts-src/src/features/paste/core/waiting-sweep.ts`: read
+- `/home/user/ts-src/src/features/paste/http/batch-routes.ts`: read
+- `/home/user/ts-src/src/features/paste/http/bookmark-window-route.ts`: read
+- `/home/user/ts-src/src/features/paste/http/import-route.ts`: read
+- `/home/user/ts-src/src/features/paste/http/save-route-text.ts`: read
+- `/home/user/ts-src/src/features/paste/http/save-route.ts`: read
+- `/home/user/ts-src/src/features/paste/http/share-fields.ts`: read
+- `/home/user/ts-src/src/features/paste/http/share-routes.ts`: read
+- `/home/user/ts-src/src/features/paste/http/share-trust.ts`: read
+- `/home/user/ts-src/src/features/paste/http/waiting-routes.ts`: read
+- `/home/user/ts-src/src/features/reddit/core/oembed-details.ts`: read
+- `/home/user/ts-src/src/features/reddit/core/reddit-reader.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-after-digest.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-candidates.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-input.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-kind.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-links-dropped.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-prepare.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-task.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-write.ts`: read
+- `/home/user/ts-src/src/features/source/core/comment-filter.ts`: read
+- `/home/user/ts-src/src/features/source/core/details.ts`: read
+- `/home/user/ts-src/src/features/source/core/source-reader.ts`: read
+- `/home/user/ts-src/src/features/source/core/stored-thread.ts`: read
+- `/home/user/ts-src/src/features/source/core/thread-parse.ts`: read
+- `/home/user/ts-src/src/features/source/core/thread-rows.ts`: read

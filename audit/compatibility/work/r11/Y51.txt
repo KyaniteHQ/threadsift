@@ -1,0 +1,105 @@
+# Y51
+
+### Y51-1 CSS variable `--highlight-flash`
+- Kind: removal
+- What: the wash that once marked the Highlight the Reader jumps to. It outlived that use; no screen draws it.
+- Places: `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`, `design/system/styles/gallery.css:23`, `design/system/styles/marker.css:24`.
+- Proof: `git grep highlight-flash` over the whole tree finds only these four definitions. No `var(--highlight-flash)`, no utility class and no script reads it, and no `getPropertyValue`/`setProperty` call builds the name. Its last readers went one by one: the sentence in the docs (3f025dee), the theme entry `--color-highlight-flash` (b3a62fcb) and the contrast check `READER_WASHES` (5a4f4fcb).
+- Needs a step first: none
+
+### Y51-2 The Daily copy's guard "the newest migration is that of the build"
+- Kind: removal
+- What: deploy overlap. It stops an older build, still running after the newer one migrated the database, from starting a Daily copy or from counting one as good.
+- Places: the sentence in `docs/architecture/module-rules.md:54` (only its last part); `DATABASE_IS_OF_THIS_BUILD` in `src/features/backup/core/daily-copy-rules.ts:14`, used in `src/features/backup/core/copy-upload.ts:48` and `src/features/backup/core/daily-copy.ts:73`; the test "is not counted as good, and starts no other, by a build that is older than the database" in `test/daily-copy-races.test.ts:205`. `NEWEST_MIGRATION` stays as long as `currentLayout` uses it (Y51-3). `NEWEST_APPLIED` stays, `migrationRead` in `export-format.ts` is the Export's and Restore's own check.
+- Proof: today's build applies its migrations before it works (on Node `src/targets/node/database.ts:50-70`; on Cloudflare `src/targets/worker/handlers.ts:32` calls `migrate`, and `tools/live-deploy.sh` applies them before the deploy). So with one build the condition is always true. It is false only when `d1_migrations` holds a name the running build does not know, and its test makes that state by inserting `9999_next.sql`. The rest of the guard in `copy-upload.ts:48` (run `ready`, copy `open`) is needed for a removal, a Restore or a second runner and stays. The refusal of a zip of another migration at Restore (`restore-check.ts:52`) does not depend on this guard.
+- What fails in those minutes: the old build can count a copy as good that the new build cannot restore. While `copy_layout` is still compared, the new build starts its own copy at once anyway.
+- Needs a step first: stop the Instance during an update that holds a migration, or let the new build make its first Daily copy before the older copies are relied on.
+
+### Y51-3 `copy_layout` as a fingerprint of the build
+- Kind: removal, my choice
+- What: a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. It lets the next build see that the last good copy is from another build and start a new one at once. It is a general mechanism for future updates.
+- Places: outside this share, found through `docs/architecture/module-rules.md:54`: `currentLayout` in `src/features/backup/core/daily-copy-rules.ts:16`, its comparisons in the same file `:35` and in `src/features/backup/core/daily-copy.ts:75`, `buildLayout` in `src/features/backup/core/export-format.ts:137`, the column in `src/core/schema/export-tables.ts:44`, `docs/architecture/export-backup-and-restore.md:26`, and the tests that set "of the build before" (`test/daily-copy.test.ts:97`) and "of the next build" (`test/daily-copy-races.test.ts:193`).
+- Proof: one build always computes the same value, so the comparison never differs for a row it wrote, with one exception that must stay: `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112`) writes `""` when a Restore starts, so that copies of the library before it no longer count. That needs only a yes/no mark, not a hash of the build.
+- What he loses: after an update with a migration, the first restorable copy comes with the next daily round, up to a day later, instead of at once.
+- Needs a step first: none for the code. The change of the column belongs in the new baseline.
+
+### Y51-4 Extension: the stored address without a token
+- Kind: removal
+- What: a dead state, "an address is saved but no token". It dates from when the address could be written by itself (`storeOrigin`, removed in c9415780).
+- Places: `extension/lib/credentials.ts:50` (`hasToken`) and the `token !== ""` tests in `:42` and `:50`; `extension/lib/state.ts:50` (`hasToken` in `ConfigViewSchema`); its readers `extension/lib/settings.ts:103` and `extension/entrypoints/options/settings-section.ts:80-81`, `:265`, `:270`.
+- Proof: `storeConfig` is the only write to `storage.local` in the Extension, and it writes both keys in one call (`satisfies Required<Stored>`). Nothing removes a key. Its only caller, `extension/lib/change.ts:18`, passes an origin that `instanceOrigin` accepted and a token that is not null; `saveSettings` (`extension/lib/settings.ts`) turns an empty token into null. So storage holds neither key or both, and `hasToken` always equals `origin !== null`. Without the field, "no token yet" is `origin === null`, and the texts "A token is saved" and "token missing" keep working from that.
+- What must stay: both keys may be absent (a fresh install), the `safeParse` with its `{}` answer, and `instanceOrigin` on the stored address, which refuses a damaged one.
+- Limit of the proof: even `storeOrigin` was called only when a token was already stored, so no older build is known to have left the half state. This is a removal because the state is dead, not because old data needs it.
+- Needs a step first: none
+
+### Y51-5 Test parameter `supplied` of the fetcher plug-in test
+- Kind: removal
+- What: a leftover of the deleted cases that sent a page together with the link, such as "prefers a page the Extension sent over every plug-in" (removed in 28bc8046).
+- Places: `test/fetcher-plugins.test.ts:15-17` (`Supplied`), `:31-32` and `:34-35` (the parameter, its default and the spread), and the import of `Json` in `:12`.
+- Proof: all three calls of `pasted` in the file (`:43`, `:59`, `:67`) pass only the address, and `paste` is called only by `pasted`. The value is always `{}`.
+- Needs a step first: none
+
+### Y51-6 The demo test writes an address with a user name and password into the database
+- Kind: unsure
+- What: `UPDATE items SET original_url = ?` puts `https://alice:s3cret@…` into a stored Item. Only a build from before a230d510 (4 December 2026, "Drop credentials from new Item addresses") saved such a row.
+- Places: `test/openapi.test.ts:65-66` and the word `s3cret` in `:102`. The connection `db` itself stays, `PRAGMA data_version` needs it.
+- Proof so far: `itemInsert` (`src/features/item/core/item-insert.ts:31`) stores `itemAddressFor(originalUrl, "owner")`, which drops both parts, and the same test checks that in `:63`. The part `token=abc` reaches the demo answer without the UPDATE, so the check that a visitor sees no query keeps its value.
+- Why unsure: the cell rules for `items` at Restore (`src/features/backup/core/restore-item-cells.ts`) do not check `original_url` for credentials, unlike those for `waiting_links`. I did not test whether a hand-made Export can therefore bring such a row in. If it can, the test covers hostile input and stays. No product code goes either way: `itemAddressFor` needs the same lines when an address is saved.
+- Needs a step first: if the UPDATE goes, he must be sure that his own library holds no address with credentials before he serves it as a demo.
+
+## Looked old but stays
+- `src/features/x/core/x-passage-withdraw.ts:37-45` (`passage === null`, fetch the post again): today's writer stores text and places together, but Restore checks `start` and `length` only as whole numbers, so a damaged or hand-made Export can bring places that do not fit the text. Removed X content must still go then.
+- `src/features/x/core/x-passage-withdraw.ts:47` (`older`): the Digest is of an earlier content number while a new one waits or has failed. Current behaviour.
+- `extension/lib/credentials.ts:30` (`"setAccessLevel" in browser.storage.local`): a difference between browsers, not between builds; the Extension ships for Chrome and Firefox.
+- `src/core/digest-state/supplied-digest.ts:94` (`keptComments = []`) and `:90` (null or undefined): the field is optional in the API for agents, and a Paste without a Digest sends none.
+- `src/core/contract/read-outcome.ts:38` (`fetch === null`): an Item that was not read yet.
+- `src/features/paste/core/thread-requirements.ts:31` (`only-without-content`): an agent token without the scope `delete`.
+- `src/targets/node/codex-cli.ts:74-79` (no recommendation, `unset`): the installed Codex CLI decides which models exist. `home-refused`: files that the user put there.
+- `src/core/compose/jobs.ts:50` and `src/targets/node/job-loop.ts:53-55` (`abandonRunning`, the second look at `life`): a crash of the same build, and a stop during the start.
+- `src/targets/node/job-loop.ts:26-35` (`wake` and `enqueue` do the same): the two install targets differ; Cloudflare's queue needs the ids.
+- `vitest.worker.config.ts:12` (`output/v1`): a path of Cloudflare's build tool, not of Threadsift.
+- `test/bot-script-commands.ts:71`, `:92` (`bot-v15`): a sample tag for commands of the current bot script.
+- `test/related-picks.test.ts:17` (`OLD`, "An earlier reason"): Related Items that a new pick replaces.
+- `web/src/library/age-groups.ts:4` ("Older"): the age of an Item.
+- `design/system/styles/desk.css`: some variables have the same value in all four Styles (`--ok`, `--acc-soft`, `--btn-bg`, `--shadow`, …). Each is still read, so this is design, not burden.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/bot-script-commands.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-page-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/head-label.ts`: read
+- `~/.cache/threadsift-compat/src/test/activation-fixture.ts`: read
+- `~/.cache/threadsift-compat/src/test/claim-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/read-outcome.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetcher-plugins.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/PlaceLink.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/tidied-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-lifecycle.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-room.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/catalog-key-limit.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/tidying-contract.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/screen-checks.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/thread-requirements.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/module-rules.md`: read
+- `~/.cache/threadsift-compat/src/extension/lib/credentials.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-late-save.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/ai-task-read-http.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/desk.css`: read
+- `~/.cache/threadsift-compat/src/web/src/library/age-groups.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-cli.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/jobs.ts`: read
+- `~/.cache/threadsift-compat/src/test/batch-new-links.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-picks.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/supplied-digest.ts`: read
+- `~/.cache/threadsift-compat/src/vitest.worker.config.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/list-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-passage-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/test/openapi.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/thread-paste.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/credential-reasons.ts`: read
+- `~/.cache/threadsift-compat/src/test/own-host-name.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/job-loop.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/paging.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/access.ts`: read
+- `~/.cache/threadsift-compat/src/test/codex-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/render.ts`: read

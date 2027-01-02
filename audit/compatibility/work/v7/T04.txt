@@ -1,0 +1,142 @@
+New removals: 5, new places or corrections: 0, new unsure: 0, new stays: 14
+
+## Covered
+- H02-12 -> T04-1
+- H11-13 -> R5-T04-123
+- Q1-14 -> R5-T04-121, R5-T23-3, R5-T10-19, R5-T10-2. Keep the null bound check for EVERY_ID and narrowing before belowBound. Only the separate all-slice test goes.
+- Q14-11 -> R5-T04-121, R5-T25-2
+- Q14-28 -> R5-T04-116, R5-T02-4
+- Q14-37 -> R5-T04-122, R5-T30-110
+- Q14-60 -> R5-T25-109, R5-T22-6, R5-T04-5, R5-T10-125, R5-T02-113
+- Q2-23 -> R5-T04-106
+- Q5-9 -> T04-4
+- V09-7 -> T07-4
+- V19-9 -> T04-6. Change the unwritten test's source list at line 159. The shared list still serves undo.
+- V19-18 -> R5-T04-123
+- V28-9 -> T04-8. The earlier local D1 checks already include both single and batched failures.
+- V36-2 -> T04-2. Changing PARTS already changes partTriggers output.
+- V50-7 -> R5-T04-110
+
+## Changes to known entries
+None.
+
+## New entries
+
+Checked d87f10a4. In a disposable copy with all five removals, pnpm run typecheck, check:writes and check:stored-state passed. Vitest stopped in the network guard before token-budget.test.ts ran because the sandbox denied networkInterfaces(). The checks below are direct probes and source checks.
+
+### R6-T04-1 Item heading vocabulary left over from Highlights
+- Class: A (shared Item and Highlight headings)
+- Verdict: delete now
+- Merged from: U2-121
+- What it is: The outer formatter still accepts a second vocabulary for a screen that switched to separate totals.
+- Places:
+  - `web/src/frame/head-label.ts:56-65` (headLabel): remove words at 57 and use ITEM_HEAD at 63 and 65.
+  - `web/src/frame/head-label.ts:84` (itemsHeadText): omit the first argument.
+- Proof: c82dc1be (#513, 2026-11-17) shared the formatter. 8a52797d (#891, 2026-11-29) removed the HIGHLIGHTS_HEAD call. 5218ebc4 (#1140, 2026-12-24) made it private. Tree-wide headLabel search finds only this call.
+- What you tried to save it: Filtered Highlights still use matchLabel directly at 111-115. Keep its words argument, MatchWords and its source HeadWords at 32-34.
+- Must keep working, and how to check it: The three direct heading cases from `test/search-page.test.ts:12-19,29-32` matched the expected filtered, best and close results. Check singular and plural Item totals and both Highlight kinds too.
+- Step first: none
+- Goes before or with: independent of the zero-count return at 73.
+- Rough lines that go: 1 parameter and 1 argument.
+
+### R6-T04-2 Backup spinner without a status line
+- Class: B
+- Verdict: delete now
+- Merged from: V07-6
+- What it is: A second way to display the wrapper with no text.
+- Places:
+  - `web/src/settings/BackupState.tsx:29` (BackupState): delete `working ||`. Keep working at 34 for the icon.
+- Proof: a7912097 (#950, 2026-12-05) introduced the condition. Both JSX callers compute both props together. `web/src/settings/ExportForm.tsx:23-28,98-107` gives running a string. `web/src/settings/RestoreBlock.tsx:33-42,208-214` gives running, cancelling and either progress kind a string.
+- What you tried to save it: Upload progress is local and limited to sending and checking at `web/src/settings/restore-upload.ts:9-11,117,168,178`. Polls and overlapping actions cannot split the props of one render. Delayed speech changes aria-hidden, not text.
+- Must keep working, and how to check it: Static renders showed a spinner and text wrapper for all four working phases, only the wrapper for ready text and neither for idle null text. Preserve children and announcements.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 condition.
+
+### R6-T04-3 Budget insert for a save without a token
+- Class: B
+- Verdict: delete now
+- Merged from: V40-12
+- What it is: A whole SQL statement inserts a successful guard that nobody reads.
+- Places:
+  - `src/features/access/core/agent-token-budget.ts:11`: remove evenIfOvertaken from this import.
+  - `src/features/access/core/agent-token-budget.ts:80` (dailyBudgetGuard): return null for a null token.
+  - `src/features/access/core/agent-token-budget.ts:105` (addedWithinBudget): compute guard once. Return [insert] for null and [guard, insert] otherwise, keeping readonly tuples.
+  - `docs/architecture/database-and-search.md:6`: specify that the two budget checks apply to token saves.
+- Proof: e4123fb5 (#841, 2026-11-28) supplied literal 1. 4f09c6d6 (#1391, 2026-12-28) wrapped it in the identity at `src/core/kernel/guards.ts:40-42`. Lines 25-37 count one row, so ok is always 1. The checks at `src/core/schema/guard-tables.ts:17-26` accept it. The only caller at `src/features/item/core/item-insert.ts:40-47` spreads the statements and reads the insert by identity.
+- What you tried to save it: Pasted and supplied Items at `src/features/item/core/pasted-item.ts:109-114` and `src/features/item/core/supplied-publish.ts:100-104` still use the same insert. Duplicate handling and concurrent token revocation retain the token predicate at 82-91. Group saves already skip this guard at 119. Keep Restore protection and guard cleanup.
+- Must keep working, and how to check it: Called addedWithinBudget and ran its generated guards in memory on SQLite. Null returned only the insert. Spent and absent tokens failed the CHECK, a token with room passed, and all three kept the insert second. Recheck token-budget and token-budget-race on a host permitting the test guard.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 SQL statement per ungrouped owner save, about zero net source lines.
+
+### R6-T04-4 Explicit undefined as an X retry count
+- Class: B
+- Verdict: delete now
+- Merged from: V44-6
+- What it is: One unused input to the internal Recorded type.
+- Places:
+  - `src/features/x/core/x-check-state.ts:136` (Recorded): use `readonly attempts?: number;`.
+- Proof: 337c131f (#963, 2026-12-06) introduced the union. With exactOptionalPropertyTypes at `tsconfig.json:13` omission is distinct. The only supplied count in all recordedRun calls is row.attempts + 1 at `src/features/x/core/x-check-step.ts:33-36`.
+- What you tried to save it: `src/features/x/core/x-check-batch.ts:38-40,49`, `src/features/x/core/x-check-charge.ts:67` and `src/features/x/core/x-check-manual.ts:172` omit attempts. The balance can be explicitly undefined. Outside responses never supply the Recorded object.
+- Must keep working, and how to check it: Typecheck all calls. Preserve SQL at `src/features/x/core/x-check-state.ts:154` so omitted counts remain unchanged and a retry increments once.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 union member.
+
+### R6-T04-5 Second zero for the Export plan size
+- Class: B
+- Verdict: delete now
+- Merged from: V52-12
+- What it is: SQL substitutes zero for a sum that cannot be null.
+- Places:
+  - `src/features/item-note/core/plan-source.ts:195` (plansOfChosen): select `bytes: PLAN_BYTES` directly.
+- Proof: 9ff7d4cb (#1248, 2026-12-25) added the outer default, moved by 4689ab3b (#1298, 2026-12-26). Lines 122 and 129 add a length already defaulted to zero to 256 times an ungrouped COUNT at `src/features/item/core/thread-read.ts:124`. Both operands are non-null on SQLite and D1.
+- What you tried to save it: Both `src/features/backup/core/export-items.ts:280` and `src/features/backup/core/export-change-files.ts:113` use this read. Even a vanished Item in the left join gives zero length and zero matches. Errors still reject.
+- Must keep working, and how to check it: An in-memory SQLite equivalent gave 256 for null text and one comment, 2 for é without comments and 0 for a missing Item. Keep the left join, inner coalesce and ordering. Check export-changes with deletions.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 SQL fallback.
+
+### R6-T04-6 Media row projection
+- Class: C. Verdict: stays. Merged from: U1-19. Tidying only. `src/features/item/core/media-writes.ts:19-25` would move the exclusion of both live IDs from destructuring into a new projection.
+
+### R6-T04-7 Export row projections
+- Class: C. Verdict: stays. Merged from: U1-32. Tidying only. `src/features/backup/core/export-run.ts:18-30,110-119` would replace whole-row reads and signatures with custom selections. The shared lookup at `src/core/kernel/database.ts:29` and the columns remain.
+
+### R6-T04-8 Restore row projections
+- Class: C. Verdict: stays. Merged from: U1-35. Tidying only. `src/features/backup/core/restore-job.ts:32-57` and `src/features/backup/core/restore-state.ts:51-52` require new selections and narrower row types. Status still reads counts, failure and wrote at 76-88,175-176.
+
+### R6-T04-9 Shared picture attributes
+- Class: C. Verdict: stays. Merged from: U2-23. Tidying only. `web/src/reader/StoredPicture.tsx:46,80,115-132` needs src on the shared outer type. Excluding it internally requires an Omit or split type. No src is forwarded. The markPlugins default is covered by CHANGE R1-T29-2 in k6/T23.
+
+### R6-T04-10 Restore deadline duration
+- Class: C. Verdict: stays. Merged from: U2-91. Tidying only. `src/core/contract/deadline.ts:6-10` uses the duration. Moving the policy from `src/features/backup/core/restore-job.ts:78,131` into the clock helper removes no branch.
+
+### R6-T04-11 Related Item reason length
+- Class: C. Verdict: stays. Merged from: U2-104. Tidying only. `src/features/backup/core/restore-rules.ts:54-61` reads the named field. Even the caller removed by 71e9f1fc passed reason. Hardcoding moves the same key.
+
+### R6-T04-12 CLI kill grace interval
+- Class: C. Verdict: stays. Merged from: U2-110. Tidying only. `src/targets/node/cli-process.ts:131-155` uses the duration for three timers. All three have passed KILL_GRACE_MS since c245565b.
+
+### R6-T04-13 Markdown offset
+- Class: C. Verdict: stays. Merged from: V15-13. Tidying only. Even for a missing position or offset at `src/core/kernel/markdown-images.ts:17-25`, String.slice(undefined) already starts at zero. Dropping ?? 0 at `src/features/x/core/x-blocks.ts:26` leaves identical behavior for every parser result.
+
+### R6-T04-14 Original Highlight place
+- Class: C. Verdict: stays. Merged from: V15-14. Tidying only. Removing the default at `src/features/x/core/x-passage-highlights.ts:149` failed TS2345. The slice check at 140-147 cannot narrow an independent indexed read for moved.get. Keep missing destination handling.
+
+### R6-T04-15 Deletion without a key
+- Class: C. Verdict: stays. Merged from: V24-16. Tidying only. `src/features/backup/core/restore-row-size.ts:56-69` types key and row independently. Removing the null check failed TS2345 on keyedRow. A new union or guard would have to replace it.
+
+### R6-T04-16 Method receivers in the write checker
+- Class: C. Verdict: stays. Merged from: V27-10. Tidying only. `tools/checks/writes/source-model.ts:87-90` returns a name without narrowing the callee. Removing guards at `tools/checks/writes/write-findings.ts:415` and `tools/checks/writes/write-graph.ts:719` failed TS2339. Line 958 is covered by R5-T04-114.
+
+### R6-T04-17 Sample save ID
+- Class: C. Verdict: stays. Merged from: V33-13. Tidying only. `tools/sample-instance/seed-types.ts:5` supplies an indexed record. Removing the null at `tools/sample-instance/saved-dates.ts:32` failed TS2769 despite the shared key list. An assertion would replace it.
+
+### R6-T04-18 CHECK name capture
+- Class: C. Verdict: stays. Merged from: V53-11. Tidying only. The mandatory capture at `test/restore-row-rules.test.ts:101,159` still needs narrowing. Deletion failed TS2538 at 160 and TS2345 at 180.
+
+### R6-T04-19 Search fixture IDs
+- Class: C. Verdict: stays. Merged from: V53-12. Tidying only. Removing zero at `test/search.test.ts:83,85` and `test/restore-search.test.ts:91,94,191` failed TS2322 or TS2345. Fixed setup does not narrow Map.get or indexed lookup. Each needs another presence proof.
+

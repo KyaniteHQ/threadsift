@@ -1,0 +1,140 @@
+# V03 · Threadsift d87f10a4
+
+### V03-1 Unread revision on pasted Reddit text
+- Kind: removal
+- Drop the success payload for PUT /api/items/{id}/text only.
+- Places: src/core/contract/revised-item.ts:5, src/features/item/http/pasted-text-routes.ts:30,56, src/features/item/core/pasted-text.ts:76,143.
+- Proof: web/src/data/keeping-api.ts:84–102 decides from status alone, even for an unchanged submission. This owner route is outside the agent document (src/http/served-document.ts:84–89). Keep revision checks and bumps and the shared schema for Notes and Highlights, which update the cache using the number (web/src/reader/use-note.ts:64, web/src/reader/Highlights.tsx:111,159).
+- Needs a step first: none if retaining 200.
+
+### V03-2 Two success labels for guarded deletion
+- Kind: removal
+- Collapse the wire distinction between deleted and already gone. Keep idempotent success and validate its shape.
+- Places: src/core/contract/guarded-delete-contract.ts:28, src/features/item/http/guarded-delete-route.ts:56–59,81–83, test/guarded-delete.test.ts:21–23.
+- Proof: Both cases occur today (src/core/compose/guarded-delete.ts:49,64). The owner client validates the body, discards the label and returns gone for both (web/src/store/delete-api.ts:45–48). One literal suffices. Keep tests for repeated presses and actual removal.
+- Needs a step first: refresh tabs at cutover if narrowing the accepted response.
+
+### V03-3 Current Item sent with a too-early refusal
+- Kind: removal
+- Drop only the Item payload for TOO_EARLY_CODE.
+- Places: src/core/contract/guarded-delete-contract.ts:32, src/features/item/http/guarded-delete-route.ts:62,88–97, test/guarded-delete.test.ts:48.
+- Proof: web/src/store/delete-api.ts:19–29 uses the Item for changed and too-late but turns too-early into a plain refusal after validation. Keep the deadline guard, error and code. The server still checks existence and revision first (src/core/compose/guarded-delete.ts:64–67).
+- Needs a step first: refresh tabs with the new schema at cutover. Old tabs expect an Item on this 409.
+
+### V03-4 Verification-only answers accepted on GitHub token save
+- Kind: removal
+- Narrow the save refusal to secret-missing. Drop the six other reasons and the possibility of a numeric status on that branch.
+- Places: src/core/contract/github-contract.ts:15–31,46 (GithubSaveResponseSchema), src/features/github/http/github-routes.ts:43, web/src/settings/github-api.ts:18.
+- Proof: src/features/github/core/github-token.ts:48–69 only seals and writes or refuses for missing secrets. It never contacts GitHub. All six other reasons belong to verification at lines 83–129. Keep verification and reject impossible save replies through the narrowed schema.
+- Needs a step first: none.
+
+### V03-5 Unused GitHub refusal status detail
+- Kind: removal
+- Only github-error needs to distinguish an HTTP error from an unreadable answer. The exact number and status fields on other reasons have no client effect.
+- Places: src/core/contract/github-contract.ts:30,48–49, src/features/github/core/github-token.ts:86–90, test/github-settings.test.ts:78,83, test/github-answers.test.ts:240.
+- Proof: Both owner actions use refusalText (web/src/settings/use-github-form.ts:45,58). Only the null check at web/src/settings/github-text.ts:75–76 affects copy. Keep that distinction and upstream status classification, including wrong-token. The outer HTTP response stays 200.
+- Needs a step first: change the owner parser and Instance together and refresh tabs that expect status.
+
+### V03-6 Unread sort attribute
+- Kind: removal
+- Stop emitting data-sort on the app root and drop its token documentation.
+- Places: design/system/settings-table.ts:52, design/system/settings.ts:80, design/system/tokens.css:4.
+- Proof: web/src/app/App.tsx:45 spreads the attributes. The only data-sort references in the tree are the declaration and CSS comment. No dataset.sort reader appeared in the search. The Library uses settings.sort directly (web/src/app/Library.tsx:39). Keep the preference and control.
+- Needs a step first: none.
+
+### V03-7 Sort reset flag outside the reset list
+- Kind: removal
+- Drop SORT's look flag, allowing the sort row to omit it.
+- Places: design/system/settings-table.ts:18,53,89–115.
+- Proof: The reset filters LOOK_ROWS, which already excludes SORT (web/src/look/use-settings.ts:133–138). The flag still excludes Theme inside that list. SortSelect reads the options, key and label (web/src/library/SortSelect.tsx:7–21).
+- Needs a step first: none.
+
+### V03-8 Negative Topic id normalization
+- Kind: removal
+- Only the extra add-eight and second remainder in topicColor serve negative ids.
+- Places: src/core/contract/topic-color.ts:15.
+- Proof: Both inputs are the Topic primary key or its foreign key (src/core/schema/catalog-tables.ts:7,12, src/core/schema/item-tables.ts:51, src/core/digest-state/digest-stored.ts:110–111). New Topics use automatic ids (src/features/catalog/core/catalog-names.ts:42). Restore requires a positive integer primary key (src/features/backup/core/backup-tables.ts:137–143, src/features/backup/core/restore-cells.ts:40–41,55–61). Keep the first remainder and colour validation.
+- Needs a step first: check existing libraries for negative Topic ids and remap any with their references during conversion.
+
+### V03-9 Missing cookie pair default
+- Kind: removal
+- Remove the empty-string destructuring default in sessionPair.
+- Places: test/instance-session.ts:21.
+- Proof: Lines 15–19 establish a string beginning with the cookie name and equals sign. Splitting on a nonempty semicolon always yields a first string. Keep the absent-header and cleared-cookie cases at lines 19 and 23.
+- Needs a step first: none.
+
+### V03-10 Empty route group
+- Kind: removal
+- Remove the impossible first === undefined alternative by carrying the nonempty group type through grouping.
+- Places: src/http/policy-check.ts:17,22,29–37,51.
+- Proof: Every Map entry is made with at least the current handler appended. Only entries from that map reach problemsOf. Preserve the whoOf check for an unmarked first handler and the independent missing-ports refusal.
+- Needs a step first: none.
+
+### V03-11 Filtering ports middleware a second time
+- Kind: unsure
+- The filter after taking the first route appears redundant.
+- Places: src/http/policy-check.ts:46–47.
+- Proof: src/http/app.ts:32 registers withPorts once, and only that factory marks a handler (src/http/access.ts:234–244,257–259). The first entry has already been taken out. Confirm the installed Hono router records only one entry for that wildcard before dropping the filter. Keep the first-entry check at line 50.
+- Needs a step first: inspect the constructed app's route list for repeated ports handlers.
+
+## Looked old but stays
+
+- src/features/paste/http/bookmark-window-route.ts:22–74 serves today's bot. bot/scripts/threadsift.sh:35–36,54,62,184–203 uses both methods, the missing-window and conflict statuses, the cursor and the revision.
+- bot/profile.md:1 supplies the setup description (bot/README.md:40). Both routine prompts are live setup and update inputs (bot/update.md:12).
+- design/system/settings.ts:30–50 handles partial current caches. web/src/look/look-storage.ts:46–54 can write just one choice into an empty cache.
+- design/system/system.css:3 loads Marker. design/system/styles/marker.css:152–192 selects all eleven stroke files, including unassigned Topics and the two sepia overrides.
+- extension/lib/instance-origin.ts:10–18 handles current loopback installs and browser permission patterns (test/extension-instance-origin.test.ts:20–21,39–41).
+- web/public/manifest.webmanifest:26 needs all three share fields. src/core/contract/shared-link.ts:21–29 searches even the title for a link.
+- src/core/contract/x-post-contract.ts:6–16 has three live roles (src/features/x/core/x-joined-post.ts:187,226, src/features/x/core/x-author-thread.ts:141). The Reader uses quoted.start to locate each quote (web/src/reader/x-quote-lines.ts:10).
+- src/core/contract/read-outcome.ts:34–35,48 distinguishes retained text and current verification failures (web/src/paste/paste-card.ts:153, src/features/x/core/x-verify-job.ts:77).
+- .agents/resume:23–25 pushes available space below the test scratch threshold on a 1 GiB noexec mount (tools/test-scratch.ts:8–15).
+- .gitattributes:1 marks generated snapshot files, including the snapshot a single baseline still needs.
+- tools/extension-store-tags.ts:35–50 protects current store runs from a newer release and measures review age (tools/extension-stores.ts:35,228).
+
+## Files
+
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/options/index.html`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/popup/index.html`
+- read `~/.cache/threadsift-compat/src/extension/lib/instance-origin.ts`
+- read `~/.cache/threadsift-compat/src/test/instance-session.ts`
+- read `~/.cache/threadsift-compat/src/bot/profile.md`
+- read `~/.cache/threadsift-compat/src/bot/routines/threadsift-bookmarks.md`
+- read `~/.cache/threadsift-compat/src/bot/routines/threadsift-webhook.md`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/in-order.ts`
+- read `~/.cache/threadsift-compat/src/.gitattributes`
+- read `~/.cache/threadsift-compat/src/src/core/contract/github-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/read-outcome.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/revised-item.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/x-post-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/http/bookmark-window-route.ts`
+- read `~/.cache/threadsift-compat/src/src/http/bearer.ts`
+- read `~/.cache/threadsift-compat/src/test/highlight-selector.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-store-tags.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-api-credits.ts`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/parsed-json.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/page-reader-worker.ts`
+- read `~/.cache/threadsift-compat/src/src/http/policy-check.ts`
+- read `~/.cache/threadsift-compat/src/.claude/hooks/lint-fix.sh`
+- read `~/.cache/threadsift-compat/src/.agents/resume`
+- read `~/.cache/threadsift-compat/src/design/system/settings.ts`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-0.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-1-sepia.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-1.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-2.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-3-sepia.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-3.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-4.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-5.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-6.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-7.svg`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-none.svg`
+- read `~/.cache/threadsift-compat/src/src/core/contract/guarded-delete-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/topic-color.ts`
+- read `~/.cache/threadsift-compat/src/test/kept-globals.ts`
+- read `~/.cache/threadsift-compat/src/tools/readme-images/frame.css`
+- read `~/.cache/threadsift-compat/src/tools/system-css.ts`
+- read `~/.cache/threadsift-compat/src/web/public/manifest.webmanifest`
+- read `~/.cache/threadsift-compat/src/design/system/settings-table.ts`
+- read `~/.cache/threadsift-compat/src/design/system/system.css`
+- read `~/.cache/threadsift-compat/src/.codex/config.toml`
+- read `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/UPSTREAM.md`

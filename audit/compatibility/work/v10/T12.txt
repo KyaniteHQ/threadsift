@@ -1,0 +1,24 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H08-1 -> T12-1. `link-naming.ts:22-113` and `:130` lie inside the entry's ranges 20-99, 101-114, 130-132 and 135; the callers and both tests are listed.
+- Q1-5 -> T12-1. The same places. Its step for `waiting_links` is in the entry's step 1 and 3.
+- Q12-9 -> T12-1. The same places, with `docs/architecture/speed.md:35`.
+- Q14-2 -> T12-1 for `link-place.ts:14` and `captured-page.ts:43`. The check `URL.canParse` at `link-place.ts:13` -> T12-2, which stays: a Restore of today accepts an Item whose `original_url` is no address (run again: `lineVerdict` of such an `items` row gives "valid").
+- Q2-1 -> T12-1. The same places, with `captured-page.ts:41-43` and `docs/architecture/database-and-search.md:65`.
+- U5-9 -> T12-1. The same places, seen from `test/kernel-reads.test.ts:238-277`.
+- Y08-1 -> T12-1. `item-filters.ts:95` (`itemConditions`) needs no edit: it calls `namedItem(filters.link)`, whose signature the entry keeps; only the inside of `namedItem` changes (`link-naming.ts:135`).
+- Y27-4 -> T12-3, which stays. `test/openapi.test.ts:77` is only the other use of the handle `db` and needs no edit. The find's new argument is wrong: the rule at `src/features/backup/core/restore-cell-schemas.ts:52-54` (`WithoutCredentialsSchema`) is used only for `waiting_links` (`:56-60`), not for Items (`restore-item-cells.ts:13-18` has no rule for `original_url`). Run in a copy: `lineVerdict` gives "valid" for an `items` row with `https://alice:s3cret@example.com/post?token=abc`, while both address columns of `waiting_links` refuse such an address. So a Restore of today can bring such an Item in, and the test is what shows that the public demo hides the password.
+- Y34-1 -> T12-1. `storedAddressPaths` ends at `share-addresses.ts:78`, not 88. `links-held.ts:21-41` is in the entry (lines 21, 27, 30, 35-41). Its loss with an extra `?` is cured by the entry's first change at `links.ts:225`.
+- Y39-1 -> T12-1. The same places. Its exception (`??` is not stable) is the fault that the entry cures at `links.ts:225`. The alias half of `namingOf` and of `namedItem` stays, as the entry says.
+- Y44-1 -> T12-1. The same places; `item-filters.ts:95` needs no edit, see Y08-1.
+- Y49-1 -> T12-1. `links-held.ts:31-43`: lines 35-41 are in the entry; lines 31, 33-34 and 42-43 serve short links and the result map and stay. Its loss with doubled question marks is cured at `links.ts:225`.
+
+Checked again for T12-1: a search of the whole repository for every symbol that the entry deletes or changes (`storedAddressPaths`, `storedAddressesRead`, `storedAddresses`, `storedLink`, `namingOf`, `itemFilters`, `firstStored`, `matchingAddresses`, `addressesOf`, `capturesItem`, `spellingOf`) and for `m.youtube.com` and "spelling" in tests, tools and docs found no place that the entry misses. In a copy, 200,000 random addresses for each group were read twice by `parseLink`: none changed for YouTube with a single `?`, none for X, Reddit, GitHub and example.com; only YouTube addresses with repeated `?` changed, as the entry says.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

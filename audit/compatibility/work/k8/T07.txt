@@ -1,0 +1,177 @@
+### T07-1 The refusal `other-build` and the column lists in the Export manifest
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: Each Export writes, for every table, the names of its columns and optional fields into `threadsift.json`. Restore compares them with its own lists and refuses a difference as `other-build`. This serves only a zip from a build that has the same newest migration but another record layout: a development build between two migrations, or on Cloudflare the previous Worker that writes an Export after the new one has migrated the database.
+- Places: 
+  - `src/features/backup/core/export-format.ts:29-30` (`columns`, `optional` in `TableEntrySchema`): delete
+  - `src/features/backup/core/export-format.ts:129` (`TableLayout`): delete the exported type, let `layoutOf` infer its result
+  - `src/features/backup/core/export-format.ts:143-147` (`sameNames`): delete
+  - `src/features/backup/core/export-format.ts:149-159` (`tableOfOtherBuild`): delete
+  - `src/features/backup/core/export-format.ts:193` (`...layoutOf(table)` in `manifestFile`): delete
+  - `src/features/backup/core/restore-check-unit.ts:6` (import of `tableOfOtherBuild`): delete
+  - `src/features/backup/core/restore-check-unit.ts:32-39` (comparison in `readRelease`): delete
+  - `src/features/backup/core/restore-check-unit.ts:116` (`verifiedRelease`): delete `&& refusal?.code !== "other-build"`; gone already if T06-1 went first
+  - `src/core/contract/restore-contract.ts:131` (`RESTORE_REFUSALS`): delete `"other-build"`; the column type and the API text follow by themselves
+  - `web/src/settings/restore-text.ts:107-108` (`REFUSAL_TEXT`): delete the entry `other-build`
+  - `web/src/settings/restore-text.ts:135-136` (`OTHER_BUILD_HELD`): delete; gone already if T06-1 went first
+  - `web/src/settings/restore-text.ts:142-143` (case in `heldRefusalLabel`): delete; gone already if T06-1 went first
+  - `test/restore-check-variants.ts:4` (import of `backupTable`): delete
+  - `test/restore-check-variants.ts:5` (import of `TableLayout`): delete
+  - `test/restore-check-variants.ts:42-54` (`withTableLayout`): delete
+  - `test/restore-check-variants.ts:137-146` (the variant `other-build`): delete
+  - `docs/architecture/export-backup-and-restore.md:36`: "of the same migration and the same record layout (`other-release`, `other-build`)" becomes "of the same migration (`other-release`)"
+  - `CHANGELOG.md:13`: delete "and the same stored fields" and ", and one whose manifest lists other fields for a table with `other-build`"; the line stands under `## Unreleased`, so it is no history yet
+- Proof: `manifestFile` writes the lists from `BACKUP_TABLES` and `tableOfOtherBuild` compares them with the same constant, so one build never disagrees with itself. Container and Cloudflare take them from the same constant. A search for `tableOfOtherBuild`, `TableLayout`, `layoutOf`, `.columns` and `.optional` finds no other reader of the manifest's lists. A hostile or damaged zip is still caught: `lineVerdict` (`src/features/backup/core/restore-registry.ts:217-228`) judges every row in the phase `check`, before a record is written. Brought in by b18827cf (#1092, 2026-12-20). Removed in a copy together with T07-3 and T07-4: type check, lint and eleven test files passed.
+- Must keep working: A zip with a foreign field in a row is refused and the library stays empty: `npx vitest run test/restore-check.test.ts test/restore-altered-zip.test.ts test/record-lines.test.ts`. `layoutOf` and `buildLayout` (`src/features/backup/core/export-format.ts:131-141`) stay as long as the Daily copy hashes the layout (T09-2).
+- Step first: `restores.failure` keeps the code of a refused Restore, and the newest row is parsed (`src/features/backup/core/restore-state.ts:175`). With an unknown code `GET /api/restore` fails, and Settings cannot show the Restore. Read-only check on each Instance: `select id, state, failure, wrote from restores order by id desc limit 1;`. If `failure` is `other-build`, press Cancel restore in Settings, Backup, Restore before the update; that empties the field. Or let the one-time conversion carry over no ended row of `restores`. Zips made before the change still read, because the schema ignores unknown fields. Zips made after it do not restore on an older build.
+- Goes with: T06-1, which deletes three of these places. Best in one change with the other changes to the Export. T09-2 (the layout hash of the Daily copy): when both go, `layoutOf` goes too. T05-4 deletes the last sentence of `docs/architecture/export-backup-and-restore.md:36`.
+- You lose: The exact words "made by a Threadsift release that stores different fields". Two kinds of zips of another build with the same migration would be accepted: one whose rows lack an optional field that this build knows, and one whose changed table holds no row. Neither loses or misreads a record. You also lose this check when you change `BACKUP_TABLES` without a migration.
+- Lines: 75
+
+### T07-3 The manifest is read twice so that a zip with another manifest shape gets its own message
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: `readManifest` first parses the manifest with a tiny schema that knows only `migration`, compares it, and then parses the same bytes again with the full schema. The first parse matters only for a manifest with another shape, which only another build writes. At the audited commit that means Exports of format 3 and below. They get the answer `other-release` in place of `format`.
+- Places: 
+  - `src/features/backup/core/restore-check.ts:1` (import of `z`): delete, it is then unused
+  - `src/features/backup/core/restore-check.ts:24` (`ReleaseSchema`): delete
+  - `src/features/backup/core/restore-check.ts:26-34` (`manifestOf`): drop the schema parameter and always use `ManifestSchema`
+  - `src/features/backup/core/restore-check.ts:49-59` (end of `readManifest`): parse once, compare `manifest.migration !== running`, return `manifest`
+  - `test/restore-check-variants.ts:119-130` (the variant `other-release`): delete the line `format: 3`, call it "a manifest of another migration" and use a made-up name such as `9999_other.sql`
+- Proof: Today's writer always puts `format: 4` and the running migration into one manifest (`src/features/backup/core/export-format.ts:198-205`). For every manifest that fits `ManifestSchema` the order of parse and comparison makes no difference. `EXPORT_FORMAT` became 3 in b18827cf (#1092, 2026-12-20) and 4 in 71e9f1fc (#1441, 2026-12-30), each time together with new migrations, so the first parse only gives those older zips another word. A damaged or hostile manifest is refused by the single parse as `format`, before anything is written. A zip of another migration in today's shape still gets `other-release` (tried: the tests in `test/restore-check.test.ts` passed).
+- Must keep working: `npx vitest run test/restore-check.test.ts`; the case for `other-release` and the cases for `format` must pass.
+- Step first: Finish the step of T07-2 first: a fresh Export that you restored once, and every older zip converted or given up. After the change an older zip of another shape is called "not in the export format, or damaged". It is not damaged, so do not throw it away because of that text.
+- Goes with: T07-4, easiest in one edit. T07-2 for the step.
+- You lose: The right word for a good zip of any other build whose manifest has another shape, older or newer. It would be called damaged.
+- Lines: 8
+
+### T07-4 An Export or a job "without any migration"
+- Verdict: delete now
+- Class: B
+- What it is: The manifest's `migration` may be null, and Restore carries `string | null` through its signatures and refuses null as `other-release`. No build that can run writes null, so the case is dead.
+- Places: 
+  - `src/features/backup/core/export-format.ts:37` (`ManifestSchema.migration`): delete `.nullable()`
+  - `src/features/backup/core/export-format.ts:161` (`NEWEST_APPLIED`): type `sql<string>`
+  - `src/features/backup/core/export-format.ts:200` (`manifestFile`): `migration.name` in place of `migration?.name ?? null`; the type checker still wants the missing row handled, so throw `UninitializedDatabase("d1_migrations")`, as `src/features/backup/core/restore-state.ts:110` does for its own table
+  - `src/features/backup/core/restore-check.ts:24` (`ReleaseSchema`): delete `.nullable()`; gone already if T07-3 went first
+  - `src/features/backup/core/restore-check.ts:39` (`readManifest`): `running: string`
+  - `src/features/backup/core/restore-check.ts:52` (`readManifest`): delete `migration === null ||`
+  - `src/features/backup/core/restore-check-unit.ts:22` (`releaseFor`): `string`
+  - `src/features/backup/core/restore-check-unit.ts:28` (`readRelease`): `string`
+  - `src/features/backup/core/restore-check-unit.ts:49` (`held`): `migration: string`; the `| null` at the end of the line belongs to `held` and stays
+  - `src/features/backup/core/restore-check-unit.ts:74` (`environment`): `string`
+  - `src/features/backup/core/restore-check-unit.ts:98` (`UnitInput.migration`): `string`
+  - `src/features/backup/core/restore-job.ts:34` (`Standing.migration`): `string`
+  - `src/features/backup/core/restore-job.ts:54` (`StandingRows`): `string`
+  - `src/features/backup/core/restore-job.ts:58` (`standingOf`): the same throw in place of `?? null`
+  - `test/zip-fixtures.ts:26` (`ManifestSchema.migration`): delete `.nullable()`
+- Proof: Both targets apply the migrations before the first request, job or tick, and write each name in the same transaction as its script (`src/targets/node/database.ts:49-73`, `src/targets/worker/migrate.ts:43-71`). So `max(name)` always has a value. Two Workers that migrate at once do not serve before `migrate` has returned. A database whose ledger someone emptied fails at its start, so no job is reached. The null came from 51e113e5 (#522, 2026-11-17), which refused "null and both-null migrations" by name. Removed in a copy together with T07-1 and T07-3: type check, lint and tests passed.
+- Must keep working: A zip whose manifest has `"migration": null` or no such field is refused, then as `format`. Run `pnpm run typecheck` and `npx vitest run test/restore-check.test.ts test/restore-steps.test.ts`.
+- Step first: none
+- Goes with: T07-3 (same function). If T06-2 goes first, the places in `src/features/backup/core/restore-job.ts` and the lines 22, 49, 74 and 98 of `src/features/backup/core/restore-check-unit.ts` need no change of type; what remains is the one read in `attemptUnits` with the throw for a missing row.
+- Lines: 0 fewer; one dead branch and nine nullable types go
+
+### T07-5 Three separate codes for an unknown table, an unknown field and a missing field
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: `unknown-table`, `unknown-column` and `missing-column` give a zip whose tables or fields differ from this build its own words. They come from the time when Restore accepted zips of older migrations with other fields. The refusals are needed. The three extra words are not, because `format` already covers "a record file in it is damaged".
+- Places: 
+  - `src/core/contract/restore-contract.ts:132-134` (`RESTORE_REFUSALS`): delete the three codes; the API text in `src/features/backup/http/restore-route-text.ts:29` follows by itself
+  - `src/features/backup/core/restore-check.ts:73` (`checkedManifest`): throw `"format"` in place of `"unknown-table"`; the check and its log message stay
+  - `src/features/backup/core/restore-check.ts:99` (`checkedChanges`): the same
+  - `src/features/backup/core/restore-check.ts:130` (`checkedEntries`): the same
+  - `src/features/backup/core/restore-registry.ts:202` (`LineVerdict`): keep only `"valid" | "format"`
+  - `src/features/backup/core/restore-registry.ts:205` (`columnsVerdict`): return `"format"` in place of `"unknown-column"`
+  - `src/features/backup/core/restore-registry.ts:207` (`columnsVerdict`): return `"format"` in place of `"missing-column"`
+  - `web/src/settings/restore-text.ts:109-113` (three texts in `REFUSAL_TEXT`): delete
+  - `web/src/settings/restore-text.ts:151-153` (three cases in `heldRefusalLabel`): delete; gone already if T06-1 went first
+  - `test/restore-check-variants.ts:132` (the variant `unknown-column`): expect `format`
+  - `test/record-lines.test.ts:42` (a surplus field): expect `"format"`
+  - `test/record-lines.test.ts:43` (a missing field): expect `"format"`
+- Proof: An Export of today's build holds exactly the tables and fields that Restore expects (`src/features/backup/core/export-format.ts:185-196`). After the comparison of the migration only a zip of another build with the same migration, or an edited zip, meets these codes. They came with ee2b375f (#428, 2026-11-15), when Restore still accepted zips of older migrations. 51e113e5 (#522, 2026-11-17) ended that. No code decides anything by the three words: a search finds only the producers, the texts and the tests. The callers of `lineVerdict` (`src/features/backup/core/restore-check-scan.ts:59-63`, `src/features/backup/core/export-refused-records.ts:34`) and `test/restore-row-rules.test.ts` need no change, because they ask for `valid` or pass the word on. With `format` in their place, type check, `test/restore-check.test.ts`, `test/record-lines.test.ts`, `test/restore-altered-zip.test.ts` and `test/openapi.test.ts` passed in a copy.
+- Must keep working: A zip with an unknown table, an unknown field or a missing field ends `failed` with an empty library: `npx vitest run test/restore-check.test.ts test/record-lines.test.ts test/restore-altered-zip.test.ts test/restore-row-rules.test.ts`.
+- Step first: The same as in T07-1, for these three codes. Read-only check on each Instance: `select id, state, failure, wrote from restores order by id desc limit 1;`. If `failure` is `unknown-table`, `unknown-column` or `missing-column`, press Cancel restore in Settings, Backup, Restore before the update, or the status of the Restore cannot be read afterwards. Or let the one-time conversion carry over no ended row of `restores`.
+- Goes with: T07-1. If you take T07-1 but leave these three codes in place, `unknown-column` and `missing-column` are what names a zip of another build with the same migration; that is a sensible middle way.
+- You lose: The exact difference in the message. The owner sees "isn't in the export format, or a record file in it is damaged". The log line `restore-check-refused` still names the table and the line.
+- Lines: 15
+
+### R5-T07-7 The request counter for overlapping revokes of an agent token
+- Verdict: delete now
+- Class: A
+- What it is: The revoke of one agent token carries a request number, and late answers are compared with it. That was needed while Cancel or another question could release a revoke that was still running. Both do nothing during a revoke today, so only one request can be open.
+- Places: 
+  - `web/src/settings/TokenList.tsx:31` (`useRevoke`, `requests`): delete; the import of `useRef` stays for the budget flow
+  - `web/src/settings/TokenList.tsx:49` (`request`): delete
+  - `web/src/settings/TokenList.tsx:51` (event `begin`): send `{ kind: "begin", id }`
+  - `web/src/settings/TokenList.tsx:53` (`requests.current = request`): delete
+  - `web/src/settings/TokenList.tsx:61` (event `refuse`): send `{ kind: "refuse", id }`
+  - `web/src/settings/TokenList.tsx:71` (event `revoked`): send only `next`
+  - `web/src/settings/token-revoke.ts:4` (`RevokeFlow`, `revoking`): delete `request`
+  - `web/src/settings/token-revoke.ts:10-11` (`RevokeEvent`, `begin` and `refuse`): delete `request`
+  - `web/src/settings/token-revoke.ts:12` (`RevokeEvent`, `revoked`): delete `id`
+  - `web/src/settings/token-revoke.ts:20-22` (`isRevoking`): delete
+  - `web/src/settings/token-revoke.ts:32` (`reduceRevoke`, `begin`): delete `request`
+  - `web/src/settings/token-revoke.ts:35` (`reduceRevoke`, `refuse`): return `{ kind: "failed", id: event.id }`
+  - `web/src/settings/token-revoke.ts:37` (`reduceRevoke`, `revoked`): return `{ kind: "idle", focus: event.next }`
+  - `test/token-revoke-orders.test.ts:45` (`confirmed`): send `{ kind: "begin", id }`; the test's own request numbers stay
+  - `test/token-revoke-orders.test.ts:86` (`refuse`): send `{ kind: "refuse", id: sent.id }`
+  - `test/token-revoke-orders.test.ts:96` (`revoked`): send `{ kind: "revoked", next }`
+- Proof: 82a6a08c (#333, 2026-11-13) brought the numbers in, and a0b1c2e1 (#374, 2026-11-14) handled two requests after a Cancel. 31159479 (#1274, 2026-12-26) made `ask` and `cancel` do nothing during a revoke, which ended the need. `web/src/base/use-flow.ts:11-17` stores the new state before the screen draws, so a second `begin` is refused until the one accepted request has ended. A double press, another row, a retry after a timeout, a remount and another tab give no second answer to the same state. Only this hook and the order test send these events. Done in a copy: the type check and the order test passed.
+- Must keep working: `node_modules/.bin/vitest run test/token-revoke-orders.test.ts`. By hand: a failed revoke shows its message, and after a revoke the focus goes to the neighbouring row. The guards of `ask`, `cancel` and `begin` and the function `askedId` stay.
+- Step first: none
+- Goes with: none
+- Lines: about 10
+
+### R6-T07-2 A second check for a missing line number in the doc reference check
+- Verdict: delete now
+- Class: B
+- What it is: `parsePath` asks whether the end of a line range is missing, after the same expression has already asked for its start. The end defaults to the start, so it is never missing when the start is there.
+- Places: 
+  - `tools/checks/doc-refs.ts:72` (`parsePath`): delete `|| to === undefined`
+- Proof: The default `to = from` stands in `tools/checks/doc-refs.ts:63`. When `from` is there, `to` is either captured or equal to `from`. `PATH_SPAN` (`tools/checks/doc-refs.ts:18`) does not match an incomplete range such as `:7-`. The condition came with 5a4f4fcb (#1430, 2026-12-29). The type check passed in a copy without it.
+- Must keep working: The checks of the bounds in `tools/checks/doc-refs.ts:107-114` stay. Run `pnpm run check:doc-refs`.
+- Step first: none
+- Goes with: none
+- Lines: one condition
+
+### R6-T07-4 A default redirect count in a test of short links
+- Verdict: delete now
+- Class: B
+- What it is: The network stand-in of one test reads a redirect count from the address of a short link and takes `"0"` when it is missing. Every address in that test has a count, so the default is never used.
+- Places: 
+  - `test/short-links-together.test.ts:92` (stand-in for `network.get`): `left = "0"` becomes `left`
+- Proof: All six short links of the test (`test/short-links-together.test.ts:102-105`) carry a count, and each further redirect (`test/short-links-together.test.ts:99`) passes on the count less one. The links without a count in `test/short-links-together.test.ts:110-119` belong to another test with its own stand-in (`test/short-links-together.test.ts:53`). The default came with 1834cc15 (#1297, 2026-12-26). Type check and the test file passed in a copy without it.
+- Must keep working: `node_modules/.bin/vitest run test/short-links-together.test.ts`; the comparison `left === "0"` in line 94 stays.
+- Step first: none
+- Goes with: none
+- Lines: one default
+
+### R7-T07-1 A confirmation that is answered when nothing is pending
+- Verdict: delete now
+- Class: A
+- What it is: The inline confirmation ignores the answers `refuse` and `changed` unless a call is pending. An answer could once arrive after a separate timeout event had already ended the pending state. That event is gone, so an answer now always meets `pending`.
+- Places: 
+  - `web/src/kit/confirm-flow.ts:20` (`reduceConfirm`, case `changed`): `return { kind: "asking" };`
+  - `web/src/kit/confirm-flow.ts:28` (`reduceConfirm`, case `refuse`): `return { kind: "failed" };`
+- Proof: `reduceConfirm` has one user, `useConfirmation` (`web/src/kit/ConfirmAction.tsx:16`). It sends `changed` and `refuse` only from the one `then` of `act()` (lines 35-38), and calls `act()` only after `confirm` was accepted. `useFlow` stores the new state before `send` returns (`web/src/base/use-flow.ts:13-17`). While `pending`, the cases `ask`, `cancel` and `confirm` change nothing, so nothing leaves `pending` before the promise settles, and it settles once. 82a6a08c (#333, 2026-11-13) wrote the condition together with a `time-out` event; c59c543c (#380, 2026-11-15) gave every write a deadline and removed that event; 15e9d695 (#927, 2026-12-04) copied the condition to `changed`. In a copy the type check and `test/sign-out-all.test.ts` passed.
+- Must keep working: The conditions on `ask`, `cancel` and `confirm` (lines 22, 24 and 26) stay. A refused action shows its failure and can be pressed again. No test covers the result `changed`; check it by hand with "Revoke all tokens" in two tabs.
+- Step first: none
+- Goes with: none. R5-T07-7 removes the same kind of leftover from the revoke of one token.
+- Lines: 0 whole lines, two conditions
+
+### T07-6 The comparison of the migration and its code `other-release`: `src/features/backup/core/re
+- Verdict: stays
+- The comparison of the migration and its code `other-release`: `src/features/backup/core/restore-check.ts:52-57`. It refuses an incompatible zip, older or newer, and recognizes no particular old form. A migration can change what a value means without changing a field name, and no later check would see that. Called `format`, a good backup would be named damaged and might be deleted. The repeated comparison before each later step is T06-1, the advice in the text is T07-2, the first parse is T07-3.
+
+### T07-7 The format number of the Export: `src/features/backup/core/export-format.ts:15`. It only l
+- Verdict: stays
+- The format number of the Export: `src/features/backup/core/export-format.ts:15`. It only lets a check refuse a zip of another format, and such a number stays with its check. T26-2 says the same. Its use in the layout hash of the Daily copy belongs to T09-2.
+
+### R5-T07-6 The conversation id requested with quotes and searches: `src/features/x/core/x-api-plan.ts
+- Verdict: stays
+- The conversation id requested with quotes and searches: `src/features/x/core/x-api-plan.ts:6-7`. Tidying only. The root post needs the field, and all requests share one list of fields. Leaving it out for the others needs a second list or a condition and removes no code.
+
+### R7-T07-2 The counts requested with a quoted post: `src/features/x/core/x-api-plan.ts:6-7`. Tidying 
+- Verdict: stays
+- The counts requested with a quoted post: `src/features/x/core/x-api-plan.ts:6-7`. Tidying only. The root post and both searches need the field `public_metrics`; leaving it out for quotes needs one more list.
+

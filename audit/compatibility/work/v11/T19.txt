@@ -1,0 +1,11 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Y45-2 -> T19-13 (same two lists, same commit a399794a, same replacement; every line of `src/core/contract/fetch-results.ts` that changes, 1, 3, 5, 8 and 10, is listed in k8, and the other lines of the range 1-14 do not change; a search over the repository finds the two names in no other file)
+
+## Changes to known entries
+none
+
+## New entries
+none
+

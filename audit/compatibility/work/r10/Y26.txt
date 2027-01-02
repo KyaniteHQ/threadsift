@@ -1,0 +1,118 @@
+# Share Y26
+
+### Y26-1 The states for a Digest ahead of its Item
+- Kind: removal
+- What / which older thing it serves: The rule that a Digest whose `generation` is above its Item's is "not current", and the clean-up of such a Digest. It serves libraries restored from an Export that an earlier build made while the library changed (Item row read before a refresh, Digest row after it).
+- Places: in this share `src/features/item/core/search.ts:11,130-132,151-152,157-160` (`hasDigestToIndex`, `placed`, and the `also` parameter of `written` and `writtenChunks`, `:80,86,95`), `src/features/item-note/core/plan-source.ts:8,50` (`digestOn("stored")`), `tools/checks/writes/derived-rows.ts:34-35,251-252` (`DIGEST_AHEAD`) and `:373` (the reason "keeps every previously eligible Digest current"). The root is `src/core/digest-state/digest-stored.ts:23-62` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`) and `:64-75` (`aheadDigestDeletes`). Also `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search-rebuilt.ts:125,170-171`, `src/features/catalog/core/filing.ts:41`, the `rule` parameters in `src/features/item/core/thread-generation.ts`, `thread-store.ts:21-40` and `item-selection.ts:58,70`, `docs/architecture/module-rules.md:45`, `test/digest-state.test.ts:138-158`, `test/served-reads.test.ts:70-149`.
+- Proof: Commit 654bde46 (13 December 2026) added the rule and names the only cause: "when the Export read the Item row before a refresh and the Digest after it". Commit b18827cf (20 December 2026, "write every change made while an Export runs into its zip") removed that cause. Triggers log each change during an Export (`src/features/backup/core/library-change-triggers.ts`), change passes write the changed rows again (`export-changes.ts`, `advanced`), and the last slice commits only when nothing changed since (`export-checkpoint.ts:24-43`, `quietAfter`). Restore keeps only the last pass of each row (`restore-changes.ts`, `survivingRows`), starts only on an empty library (`restore-start.ts`, `library-not-empty`), and refuses a zip of another migration. No other write can do it: `items.generation` only rises (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, and `content-withdraw.ts:194`, where `digestWithdrawn` deletes the Digest in the same change), and a Digest is stored at the Item's generation under the guard `generationCurrent` (`digest-publish.ts:120`) or carried to it (`digest-opening.ts:48-61`). So "current" and "stored" always give the same answer. The tests reach the state only by raising `digests.generation` with SQL.
+- What stays: `digests.generation`, `items.generation`, and the comparisons for an older or equal Digest (`hasOlderDigest`, `related-after-digest.ts:16`, `digestAfterFetch`). The reads need one join by Item only. Restore does not refuse a hand-edited zip with such a Digest today either; it only tolerates it. After the removal, a later fetch of such an Item could fail on the key of `threads`.
+- Needs a step first: yes. In each Instance, count `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation`, and the same for `threads` and `thread_comments`. An Instance restored from a zip made before 20 December 2026 can still hold such rows. Save those Items again (a fetch that stores text deletes the ahead Digest), then remove the code.
+
+### Y26-2 `kindForBot` sends a Tidying as `proposals`
+- Kind: removal
+- What / which older thing it serves: The Grok Bot gets the kind `tidy` under the name `proposals`, because the installed skill refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`, `docs/architecture/ai-tasks-and-providers.md:36`, `test/bot-kinds-apply.test.ts:38`, `bot/skills/threadsift/SKILL.md:61` (the kind list), `roadmap.md:27`.
+- Proof: No job or task kind `proposals` exists in today's build; the name is made only here (commit d33f7b97). `docs/architecture/ai-tasks-and-providers.md:36` gives the installed skill as the only reason. With a skill that lists `tidy`, `task.kind` can be sent as it is.
+- Needs a step first: yes. Release a bot version whose skill lists `tidy`, install it and save its skill, and let no Tidying task be open. Otherwise the bot answers `unsupported-kind`.
+
+### Y26-3 The colour `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: A colour for "the wash that marks the one the Reader jumps to", of an earlier look of the Reader.
+- Places: `design/system/styles/field.css:23`; the same line in `desk.css:24`, `gallery.css:23`, `marker.css:24`.
+- Proof: These four definitions are the only places in the tree that hold the name. The last thing that read it, `--color-highlight-flash`, went in commit b3a62fcb.
+- Needs a step first: none
+
+### Y26-4 The `unreadable` state of a token's scopes
+- Kind: removal
+- What / which older thing it serves: A third form of `scopes` in the token list, with its own sentence in Settings, for a stored scope list that this build does not know. Today only a scope name of an earlier build can cause it, or a damaged row.
+- Places: in this share `web/src/settings/TokenRow.tsx:248-252` (the `"kind" in token.scopes` branch). Also `web/src/base/access-text.ts:200-201` (`scopesNone`), `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:13,102`, `src/features/access/core/tokens.ts:13,54`, `src/features/access/http/access-contract.ts:204`, `test/token-scopes.test.ts:242-287`.
+- Proof: `createToken` (`src/features/access/core/tokens.ts:84-94`) is the only code that writes `agent_tokens.scopes`, from a list that `ScopeListSchema` checked. Tokens are not in an Export. Migration `0007_agent_change.sql:13` renames `digest` to `change` and leaves a list with an unknown value alone, which is how an old list can remain. The test reaches the state only with an SQL update.
+- What stays: the refusal. `scopesOf` still parses the column and `verifyToken` still gives such a token no scope (`tokens.ts:43-49,222`), so each call answers 403. The list can then show an empty scope list.
+- Needs a step first: yes. In Settings, revoke each token that says its scopes can't be read, and create it again.
+
+### Y26-5 "a merged Restore keeps the tasks of the library it adds to"
+- Kind: removal
+- What / which older thing it serves: The reason of one exemption speaks about a Restore that adds to a library. No such Restore exists.
+- Places: `tools/checks/writes/derived-rows.ts:182-183`
+- Proof: A Restore starts only on an empty library (`src/features/backup/core/restore-start.ts`, `libraryIsEmpty` and the `EMPTY_LIBRARY` guard), since the first version of Restore (ee2b375f). Its start deletes every AI task (`restore-start-clearing.ts:18`, `deletedTasks`). Only the sentence goes: the check still needs the exemption for `tablesUnit`, with the true reason that the start of the Restore already deleted the tasks.
+- Needs a step first: none
+
+### Y26-6 The schedule sentence for bots installed before the 3-hour schedule
+- Kind: removal
+- What / which older thing it serves: "an update never changes the schedule of a routine the owner already has, and only a new install gets the 3-hour schedule from `setup.md`". It explains why a bot with the earlier schedule (`0 9,13,18 * * 1-5`) keeps it.
+- Places: `bot/update.md:12`, the part after "paused state:"
+- Proof: Commit c4239e49 changed the schedule in `bot/setup.md` to `0 */3 * * *` and added this sentence in the same change; its changelog entry says "an installed bot keeps the schedule of its routine". The rule before it, "Keep the trigger, schedule, and paused state", stays, because the owner can change or pause a routine today.
+- Needs a step first: set the schedule of the owner's own routine by hand if it still has the earlier one. The text ships with the next bot release, which refreshes `bot/SHA256SUMS` and `bot/RELEASE.sha256`.
+
+### Y26-7 The answer `older <tag>`
+- Kind: removal, my choice
+- What / which older thing it serves: The word, the alert and the text for an Instance that expects an older bot release than the bot runs. It serves a bot that runs beside an older Instance.
+- Places: in this share `bot/update.md:6` and the last sentence of `:4`. Also `bot/scripts/threadsift.sh:806,828,853,880-883` (`settled` returning 7, `notice-older`, `told-older-*`), `bot/skills/threadsift/SKILL.md:43,180,181`, `bot/skills/threadsift-setup/SKILL.md:21,23`. On the Instance side the state `ahead`: `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, `web/src/settings/bot-update-text.ts:44-45` (`stateAhead`), `test/bot-install.test.ts:57`.
+- Proof: The Instance names the bot release of its own build, and the bot installs what the Instance names. So a bot is ahead only when the Instance went back to an earlier build, or when a fresh bot from the newest template meets an Instance that was not updated.
+- What he loses: the refusal to move back. Without the comparison at `threadsift.sh:853` the bot would install the older release that the Instance names. To keep the refusal without its own word, let that case print `failed`.
+- Needs a step first: bring the Instances and the bot to the same release. The change ships with a new bot release.
+
+### Y26-8 `update` asks for a missing Instance URL memory
+- Kind: unsure
+- What / which older thing it serves: Step 1 of the update asks the owner for the Instance address when no memory holds it. Commit 4cd508a7 (bot-v6) added it, when `save` stopped printing the address and installed bots began to need the memory.
+- Places: `bot/update.md:3`, from "Then check your memories" to the end
+- Proof: Setup saves the memory today (`bot/setup.md:20`), and the skill asks by itself before each link when there is none (`bot/skills/threadsift/SKILL.md:131`), so the step repeats a question. But a setup that stops at step 7 tells the owner to say "update threadsift" (`bot/setup.md:14`) before step 9 saved the memory, so a bot of today can reach it. Without the step, the question comes at the next saved link.
+- Needs a step first: none for the memory. The text ships with a new bot release.
+
+### Y26-9 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: The share address also answers GET, reads its fields from the query and only fills the paste box.
+- Places: in this share the test `c.req.method === "POST"` in `src/features/paste/http/share-trust.ts:9`. Also `src/features/paste/http/share-routes.ts:80`, `src/features/paste/http/share-fields.ts:12-14`, `test/openapi.test.ts:124`.
+- Proof: The one sender in the repository, the manifest, uses POST (`web/public/manifest.webmanifest:22-27`), and no page, guide, Extension or bot names the GET form. Both methods came in the first version (9bc35fc5), so no older client is proven. What I could not rule out: a login in front of the Instance, such as Cloudflare Access, that turns the POST into a GET; the owner then sees the paste box with a notice.
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/update.md:8` `waits <tag>`: a bot change lands on `main` before its tag is pushed, so the Instance can name a release that is not there yet.
+- `bot/update.md:9` "The earlier token still works": Create token in Bot setup does not revoke the token before it.
+- `src/features/paste/core/item-held.ts:22` `holdsShortAddress`: today's link limit for a captured page, not an old form.
+- `src/features/ai/core/ai-run.ts:23` `recommendation === undefined`: depends on the CLI that is installed on the computer.
+- `src/features/ai/core/grok-bot-settings.ts:70` key `unreadable`: a changed sealing key causes it today.
+- `src/features/github/core/github-rate-limit.ts:57` the wait without a time: GitHub can send a limit with no reset time.
+- `src/core/contract/open-work.ts` optional fields: an Export taken during open work writes them, and only then.
+- `src/features/item/core/search.ts:124` `community` null means "leave the part": the link gives the community for most Sources.
+- `src/targets/worker/index.ts` lazy import: it keeps the Worker's startup under Cloudflare's limit (77519df1).
+- `tools/checks/writes/derived-rows.ts` the other exemptions: `judged` in `stored-state-rules.ts` fails on one that nothing needs.
+- `web/src/settings/TokenRow.tsx:255` "May be from the failed attempt": a lost answer of today's create call.
+
+## Files
+- `web/src/reader/Highlights.tsx`: read
+- `src/targets/worker/index.ts`: read
+- `web/src/look/style-pictures.ts`: read
+- `src/features/digest/core/digest-prompt.ts`: read
+- `src/features/ai/core/grok-bot-task-test.ts`: read
+- `bot/update.md`: read
+- `src/features/ai/core/ai-run.ts`: read
+- `src/core/contract/open-work.ts`: read
+- `src/features/ai/core/grok-bot-settings.ts`: read
+- `src/core/compose/job-handlers.ts`: read
+- `web/src/settings/TokenRow.tsx`: read
+- `tools/checks/writes/stored-state-rules.ts`: read
+- `src/features/github/core/github-rate-limit.ts`: read
+- `web/src/access/LoginScreen.tsx`: read
+- `src/features/item-note/core/plan-source.ts`: read
+- `web/src/app/use-session-view.ts`: read
+- `tools/checks/writes/derived-rows.ts`: read
+- `web/src/frame/ListParts.tsx`: read
+- `test/token-budget-paths.test.ts`: read
+- `src/features/ai/core/bot-task-kinds.ts`: read
+- `src/features/paste/core/item-held.ts`: read
+- `src/features/catalog/http/tidying-routes.ts`: read
+- `src/features/x/core/x-api-read.ts`: read
+- `src/features/item/core/search.ts`: read
+- `web/src/base/poll-interval.ts`: read
+- `src/core/compose/delete-item.ts`: read
+- `web/src/kit/SettledAnnouncement.tsx`: read
+- `design/system/styles/field.css`: read
+- `src/features/paste/core/waiting-sweep.ts`: read
+- `src/core/kernel/batch-results.ts`: read
+- `test/fetchers/batch.mts`: read
+- `src/features/paste/http/share-trust.ts`: read
+- `.claude/skills/codebase-design/DESIGN-IT-TWICE.md`: read
+- `web/src/store/api.ts`: read
+- `test/hostile-text.ts`: read
+- `src/features/digest/http/digest-retry-route.ts`: read

@@ -1,0 +1,52 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# Theme 13, hunt round 7
+
+Checked at d87f10a4. R7-T13-1 was tried in a throwaway copy, now deleted.
+
+## Covered
+- H01-8 -> T13-3
+- H02-14 -> T13-2, T13-3; its `test/related-picks.test.ts:19` -> CHANGE T13-2 in `v2/T13.md` and R1-T13-1
+- H05-5 -> T13-2
+- H05-6 -> T13-3
+- H10-8 -> T13-2, T13-3; its `test/related-picks.test.ts:19,181` -> CHANGE T13-2 in `v2/T13.md` and R1-T13-1
+- H12-14 -> T13-2, T13-3
+- Q10-6 -> T13-2, T13-3
+- Q11-6 -> T13-3
+- Q12-11 -> T13-1 (skill line, test and the unchanged `test/bot-skills-examples.ts`), T13-4 (unknown fields stay ignored)
+- Q12-12 -> T13-2
+- Q12-13 -> T13-3
+- Q2-8 -> T13-2. `src/core/digest-state/digest-stored.ts:145` writes lines that are already cut and needs no edit
+- Y21-13 -> R5-T13-8 (stays; no new fact)
+
+The script calls `src/core/contract/digest-schema.ts:9-16` a place in no known entry. It is in T13-2 and T13-3, which write it as `:9,11` and `:13-16`. `KeyPointsSchema` is used only in that file and in `src/features/backup/core/restore-digest-cells.ts:6,27,36`, all named in T13-2.
+
+The other places named for a sent Digest (`src/core/contract/save-wire.ts:10`, `src/core/contract/x-intake-contract.ts:31`, `src/core/digest-state/supplied-digest.ts:90-108`, `src/core/x-verifications/x-verification-read.ts:42`) follow `SuppliedDigestSchema` and need no edit while T13-3 stays. The finds marked "unsure" ask whether callers should keep the wide limits. T13-3 answers it: today's bot reads the limits 12 and 1,200 in the JSON schema of its X link task, and it names the steps if the owner prefers a refusal.
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T13-1 The post's own id in the set that finds repeated reply ids
+- Class: B
+- Verdict: delete now
+- Merged from: Y55-6
+- What it is, and which older thing it serves: when an X thread is read, a set collects the reply ids already seen, to refuse a repeated one. The set starts with the id of the post. A reply with that id is refused one line earlier with its own message, so the start value is never found. No older version is behind it.
+- Places:
+  - `src/features/x/core/x-thread.ts:26` (`checkedReplies`): `new Set<string>([postId])` becomes `new Set<string>()`
+  - Stay: the parameter `postId` and the refusal at `:29`, the check for repeats at `:31`, and the set in `checkedQuoted` at `:44`, where the post's id is needed
+- Proof: `refuse` always throws (`src/core/contract/thread-refusal.ts:16-18`). The set is local and read only at `:31`, after `:29` has thrown for `id === postId`. Both lines came together in 37c1f6b0 (#303, 2026-11-12), so the start value was never needed.
+- What you tried to save it: a hostile or wrong thread with the post's id as the first reply or after another reply gets the message of `:29` either way, and a reply sent twice still gets the one of `:31`. In the copy, without the start value, these three cases were added to `test/x-thread-refusals.test.ts` and gave exactly those messages. That file, `test/x-thread-storage.test.ts`, the typecheck of `tsconfig.json` and the lint of the changed file pass.
+- Must keep working, and how to check it: both refusals. Run `pnpm run typecheck`, `test/x-thread-refusals.test.ts` and `test/x-thread-storage.test.ts`. No test of today sends a reply with the post's id or a repeated id, so check those two by hand if you change more than this line.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression
+
+### R7-T13-2 The comment id beside each line "From the comments" in the Item answer
+- Verdict: stays
+- Merged from: U1-16
+- What it is, and which older thing it serves: `digest.fromComments[].comment` in the answer of `GET /api/v1/items/{id}`. The Reader shows only the text (`web/src/reader/ReaderDigest.tsx:59`). No older version is behind it.
+- Places, unchanged: `src/core/contract/digest-schema.ts:19,55` (`FromCommentsSchema`, `ReaderDigestSchema`), `src/features/item/core/digest-reads.ts:14` (`digestRows`).
+- Proof: the route is the documented one for agents (`skills/threadsift-api/SKILL.md:42`). The same answer lists the comments with their `id` (`src/core/contract/comment-node.ts:5-9`), so an agent of today can tell which comment, and which author, a line comes from. Without the id it cannot. The stored id is also needed when a post is withdrawn (`src/features/x/core/x-reply-repeat.ts:36`), so dropping it from the answer would need a second schema.
+- Step first: none
+- Rough lines that go: 0

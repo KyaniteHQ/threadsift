@@ -1,0 +1,95 @@
+# Share Y52
+
+Paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y52-1 `items.reading_progress` with its two CHECKs
+- Kind: removal
+- What / which older thing it serves: A column that is always null. It held the reading position of builds before the change to "new or opened", and stayed only because a table CHECK names it and `items` was not to be rebuilt.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54` (column), `:64-67` (`items_read_at_end_check`). Kept alive by `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`), `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28-29` (`NOT_COMPARED`, both entries), `docs/architecture/database-and-search.md:38` (the sentence "So `items.reading_progress` stays, always null"), and `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210-212`.
+- Proof: A search of the whole tree for `readingProgress` and `reading_progress` finds no reader and no writer in `src`, `web` or `extension`, only the places above. The test says it itself: "no code writes the column and no Export holds it". With the column always null, `items_read_at_end_check` is always true, so it checks nothing about `opened`. Commit 71e9f1fc says the column stays only because D1 cannot drop a column that has a check of its own. In `READING_COLUMNS` only `opened` is still needed (opening an Item raises no revision).
+- Needs a step first: it goes only with the new single baseline, because `items` must not be rebuilt in place. The owner's databases have to move to that baseline (fresh Export, then Restore; roadmap item 1). No Export holds the column, so no value is lost.
+
+### Y52-2 Column CHECKs hidden in custom column types, so that an old table could be altered
+- Kind: removal
+- What / which older thing it serves: `digestMarkerColumn` and `attemptSuppliedColumn` are `customType`s whose SQL type text carries a CHECK. That form let a migration add the column to an existing table with `ADD COLUMN`, without a rebuild by Drizzle Kit.
+- Places: `src/core/schema/item-tables.ts:22-28,53` (`items_digest_marker_check`), `src/core/schema/job-tables.ts:30-33,60` (`jobs_attempt_supplied_check`), and the then unused `customType` imports at `item-tables.ts:4` and `job-tables.ts:5`. `readingProgressColumn` is in Y52-1. The same form stands outside this share in `src/core/schema/ai-settings-tables.ts:46`, `digest-tables.ts:17` and `export-tables.ts:20`.
+- Proof: The reason is in the commit that started the form, cb111184: "Add the CHECK on the column to keep Drizzle Kit from rebuilding the Items table" and "The inline column constraint keeps the generated migration additive". 0511eadb copied it. A table that is created whole needs no such form: the same files state their other CHECKs with `check(...)`. The rules themselves are current and stay, as `text("digest_marker", { enum: DIGEST_FAILURES })` and `integer("attempt_supplied")` with two named `check(...)`, so the same input is refused afterwards.
+- Needs a step first: do it in the same change as the new baseline, because it changes the generated SQL. No data changes.
+
+### Y52-3 `source` on the thread tables, and the index `items_id_source` that serves it
+- Kind: unsure
+- What / which older thing it serves: The column told Reddit threads from X threads when both shared the tables. Since Reddit threads are gone it can only be `x`, and every write of `items` maintains a second unique index for its foreign keys.
+- Places: `src/core/schema/item-tables.ts:72` (`items_id_source`); chain: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`, `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, one value), `src/features/item/core/thread-store.ts` (`Owner.source`, `ownerOfItem`, `ownerOf`, `headerInsert`, `commentInsert`), the filters `= 'x'` at `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12` and `src/features/x/core/x-check-locate.ts:86`, and `docs/architecture/database-and-search.md:64`.
+- Proof: 4a79c3ab added the column and the index because "no column said which Source a row belongs to". Today `threads_source_check` admits only `x`, and the composite foreign key ties every comment to an Item of the same Source, so a comment that today's build writes is `x` and the three filters change nothing for it. `id` is already the primary key, so the index adds no uniqueness and serves only the foreign keys. What speaks for keeping it: the foreign key also refuses a thread under an Item that is not from X, for example from a damaged Export. `x_posts` and `x_authors` have no such guard. I could not settle whether that refusal is wanted. Without it, a plain foreign key on `item_id` still refuses a row without an Item.
+- Needs a step first: the new baseline, and a check that no `thread_comments` row with `source = 'reddit'` is left (0002 deletes them). `source` is in the Export, so its column list changes and an earlier Export is refused.
+
+### Y52-4 Protection of the deleted design prototype's data
+- Kind: removal
+- What / which older thing it serves: `design/prototype/` held HTML drafts of the first design, with the owner's real saves in `data.json` and `img/`. The drafts left the repository, but the rules for their data files stayed.
+- Places: `vite.web.config.ts:21-22` (two entries of `PRIVATE_FILES`). Kept alive by `test/dev-server-files.test.ts:18`, `.gitignore:1-2`, `.dockerignore:3`, `AGENTS.md:56` (the clause "and its `live` mode never edits the prototype's data files"), `AGENTS.md:88` (first half of the first sentence) and `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: `git ls-files design/prototype` is empty, and commit d320395e (24 December 2026) deleted the tracked files. No code, tool or script reads or writes the folder: a search for `prototype` finds only the rules above and JavaScript prototypes. The entries for `.dev.vars`, `.data`, `.cloudflare` and `docs/private` in the same list protect files that exist today and stay. The rule that fetched content stays out of git also stays.
+- Needs a step first: the two ignored paths can still lie in the owner's checkouts, because git deletes no ignored file. He deletes or moves `design/prototype/` in every checkout first. Otherwise the dev server could serve his saves and git would offer them for a commit.
+
+## Looked old but stays
+
+- `src/core/contract/links.ts:33,71` `twitter.com` and `mobile.`: people paste such links today.
+- `src/core/contract/links.ts:51` `LEADING_ZEROS`, `:95` `withoutGitSuffix`: they give one identity to spellings that a Paste can have today.
+- `design/system/settings.ts:40-47` default for a missing or unknown setting: today's `cacheChoices` stores only the settings that were chosen, so the stored object is normally incomplete.
+- `design/system/settings.ts:61` `choose`: no page uses it, but `tools/readme-images/capture.ts` and `tools/screenshots/shoot.ts` do.
+- `src/core/schema/ai-task-tables.ts:7` purposes `work` and `verify`: `bot-task-kinds.ts:30` reads the difference.
+- `src/core/schema/ai-task-tables.ts:30` `release` and `release-wake`: the current way in which an Instance makes the Bot install its update.
+- `src/core/schema/job-tables.ts:95-97` three cursors: the cleanup walks `items/`, `objects/` and the object table, each with its own place.
+- `src/core/schema/job-tables.ts:81` `jobs_by_item` beside the partial unique index: closed jobs are in no other index, and the cascade of a deleted Item needs them.
+- `src/core/schema/item-tables.ts:59` `added_by_token`: the Daily budget counts it (`agent-token-budget.ts:55`). Roadmap item 1 plans a stored count instead.
+- `src/features/item/core/stored-x-replies.ts:28-30` two ways to choose the generation: two generations of a thread can be stored at once today, and I found no older form behind it.
+- `test/x-withdraw-rows.test.ts:75-108` replies that only a Highlight still holds: a refresh can bring other replies, and the Highlight stays.
+- `test/x-withdraw-rows.test.ts:130` and `web/src/reader/x-quote-lines.ts:12` a place outside the text: a check of damaged data, with no old form behind it.
+- `.impeccable/design.json:456` fingerprint: it differs from the SHA-256 of today's `DESIGN.md`, which is only an out-of-date file.
+
+## Files
+
+All under `~/.cache/threadsift-compat/src/`:
+
+- `~/.cache/threadsift-compat/src/design/system/settings.ts`: read
+- `~/.cache/threadsift-compat/src/test/route-history.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/reveal.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-search.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-latest.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/shortened.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-many-links.ts`: read
+- `~/.cache/threadsift-compat/src/test/write-order.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/resources.ts`: read
+- `~/.cache/threadsift-compat/src/test/refresh-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-start-clearing.ts`: read
+- `~/.cache/threadsift-compat/src/docs/guides/github-token.md`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-5.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/app/use-arrival.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-stored.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/scheduled-run.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/search-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/search-marks.test.ts`: read
+- `~/.cache/threadsift-compat/src/vite.web.config.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/worker-server.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/Filters.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-rows.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/ai-task-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-withdraw-files.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/ports.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/index.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/job-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/noted-library.ts`: read
+- `~/.cache/threadsift-compat/src/test/guarded-delete-session.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-worker-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/skills/threadsift-api/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/test/highlight-selector.ts`: read
+- `~/.cache/threadsift-compat/src/.impeccable/design.json`: read
+- `~/.cache/threadsift-compat/src/test/origin-fetch.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/links.ts`: read
+- `~/.cache/threadsift-compat/src/renovate.json`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-note.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/UPSTREAM.md`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/stored-x-replies.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/supplied-digest-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-page-paste.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/x-quote-lines.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/item-tables.ts`: read

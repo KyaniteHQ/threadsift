@@ -1,0 +1,57 @@
+# Theme 17, hunt round 2
+
+Checked against the code at d87f10a4. R2-T17-1 and R2-T17-2 were tried in a throwaway copy together with the changes named at the top of `T16.md`: `pnpm run typecheck` and `oxlint` on the changed files passed, and so did the tests of AI tasks, bot tasks, bot kinds, the X intake, the Grok Bot and the release wake.
+
+## Covered
+- P04-6 -> T17-2 (`bot/README.md:19` stays there: it is the refusal to move back)
+- P05-16 -> T17-1 (its middle way, a ping in place of the sample Digest, is the other choice under "What you lose")
+- P05-17 -> T17-2 (the changed sentences of `waits` are in the entry)
+- P06-6 -> T17-2 (it lets the kept comparison print `failed`; CHANGE T17-2 in `v2/T17.md` says why it has to be `current`)
+- P23-13 -> T17-1 (no bot release is needed when the whole wake goes)
+- P34-4 -> T17-1 for `roadmap.md:26`; T14-1, T15-1, T15-2 and T15-3 for the sentences of `roadmap.md:27`. The four script faults in that line are real work and stay.
+- Q11-15 -> T17-2
+- Q12-25 -> T17-1 (its "no step" is wrong: the column and the CHECK need the step in the entry)
+- Q2-26 -> R1-T19-3 (stays: the comparison is the normal way to update the bot), with the two parts that go in T17-1 and T17-2
+- Q8-9 -> T17-1
+- Q8-12 -> T17-2 (`bot/skills/threadsift-setup/SKILL.md:26`, `web/src/settings/bot-update-text.ts:12` and `docs/architecture/extension-and-threadsift-bot.md:36` stay, as the entry says)
+
+P05-5 and P05-11 are new entries.
+
+## Changes to known entries
+None.
+
+## New entries
+### R2-T17-1 The input text that a started bot task hands on
+- Verdict: delete now
+- Merged from: P05-5
+- What it is, and which older thing it serves: `startBotTask` returns the text it stored, for the sender. The sender needed it only while the webhook carried the whole task. Today the bot fetches the text itself.
+- Places:
+  - `src/features/ai/core/bot-task-start.ts:49-51` (`StartedTask`): drop `"inputs"`
+  - `src/features/ai/core/bot-task-start.ts:96`, `:100` (`startBotTask`): drop `inputs`
+  - Stays: `:20` and `:82`, which store the text
+- Proof: a started task goes to `sendBotTask`, which reads `id` and `kind` (and `context`, until the change to T16-1), and to `waiting`, which reads `id`, `deadline` and `context` (`src/features/ai/core/bot-step.ts:25-35`). `sendVerificationDigest` reads `id`. The bot gets the text from the row (`src/features/ai/core/ai-task-read.ts:38`). In by 5cc6509f (2026-11-13, #336), whose webhook sent `input: task.inputs`; the need ended the same day with f2fc4bc3 (#342).
+- What you tried to save it: a resend (it takes the whole row from `latestTask`, which also fits the smaller type); a test that reads it (none: `test/bot-task-lifecycle.ts:33` and `test/x-intake-fixtures.ts:62` use other fields). Typecheck passes.
+- Must keep working, and how to check it: start, send and resend of a task. `npx vitest run test/bot-task test/x-intake test/grok-bot`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 (3 words)
+
+### R2-T17-2 A job without an Item as the owner of an AI task
+- Verdict: delete now
+- Merged from: P05-11
+- What it is, and which older thing it serves: the type of the job that owns an AI task makes `itemId` optional, and two places turn a missing one into null. Such jobs were the Topic overviews and the weekly checks. Both are gone, and each AI job of today belongs to an Item.
+- Places:
+  - `src/features/ai/core/bot-task-start.ts:31` (`OwningJob`): delete the type
+  - `src/features/ai/core/bot-task-start.ts:33`, `:36` (`ownerOf`): take a `ClaimedItemJob` and write `itemId: job.itemId`
+  - `src/features/ai/core/bot-task-start.ts:7`, `:11` (imports): add `ClaimedItemJob`, drop `JobClaim`
+  - `src/features/ai/core/ai-tasks.ts:23`, `:40` (import and use of `OwningJob` in `TaskOwner`): use `ClaimedItemJob`
+  - Stay: `ai-tasks.ts:59-60` (`owner?.job.itemId ?? null`, `owner?.job.id ?? null`) and `NO_JOB` (`bot-task-start.ts:40`), because the test of a Provider has no job at all
+- Proof:
+  - `ownerOf` has one caller in `src`, with a `ClaimedItemJob` (`src/features/ai/core/bot-step.ts:58,62`). `TaskOwner` is made in one place, from a `ClaimedItemJob` (`src/features/ai/core/ai-kind-model.ts:37,58-62`).
+  - `ClaimedItemJob` always has an `itemId`: `itemClaim` throws without one (`src/core/jobs/job-outcome.ts:85`). All three kinds of job that use AI are about an Item (`JOB_SUBJECT` and `AI_WORK`, `src/core/contract/job-contract.ts:13-31`).
+  - In by b18827cf (2026-12-20, #1092), when `topic_overview` was about a Topic and `proposals`, `topic_proposals` and `disagreement_proposals` were about the library. Those kinds left the list with d33f7b97 (2026-12-30, #1448), after f83b25e0 (#1435) and ccddf067 (#1436) had removed the features.
+- What you tried to save it: Tidying, which covers the whole library (its job still belongs to one Item: `tidy: "item"`); the tests that start a task by hand (they pass a claimed job of an Item). Typecheck passes, tests included.
+- Must keep working, and how to check it: a task of a job keeps its `item_id`, which the removal of a post uses. `npx vitest run test/bot-task test/bot-kinds test/x-withdraw test/digest-model.test.ts`.
+- Step first: none
+- Goes before or with: nothing. T17-1 changes other lines of the same file.
+- Rough lines that go: 3

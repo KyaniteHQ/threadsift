@@ -1,0 +1,169 @@
+# S29 — web/src/settings (XLimitForm.tsx … use-token-create.ts)
+
+Short names: `B/` = `src/features/backup/core/`, `C/` = `src/core/contract/`, `W/` = `web/src/settings/`.
+
+### S29-1 The Restore that stops because the Instance was updated in the middle of it
+- Kind: removal
+- What / which older thing it serves: a Restore that one build started and another build goes on with. Before each unit after the check, the job compares the zip with the migration and the record layout again. Only a build change in the middle of the Restore can make that second comparison fail. It ends in a special state, `failed` with `wrote = 1`, which holds the library and has its own texts.
+- Places:
+  - UI texts: `W/restore-text.ts:132-136` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`), `:138-159` (`heldRefusalLabel`), `:183` (branch on `holdsLibrary`); `W/RestoreBlock.tsx:183-184` (`takesZip`, then plain `true`).
+  - API: `C/restore-contract.ts:269` (`holdsLibrary`); `B/restore-state.ts:170-177`.
+  - Second check: `B/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `B/restore-phase.ts:14-23` and its uses `:38-48` (`afterRelease`; the units that need the zip still have to read it through `releaseFor`), `B/restore-job.ts:34,48,54-58,111,117` (the migration is read again for each unit; once, for the check, is enough), `B/restore-check-unit.ts:49-66` (the cache keyed by migration, then keyed by nothing).
+  - Hold: `src/core/library-hold/restore-hold.ts:20` (the part `state = 'failed' and wrote = 1`); `B/restore-lifecycle.ts:28` (`undo` from `failed`; `STOPPABLE` at `:16` stays for `cancelUnwritten`).
+  - Route texts: `src/features/backup/http/restore-route-text.ts:49` ("or it failed after it wrote records"), `:71` (`holdsLibrary`), `:73` ("and while it is `failed` after it wrote records"); `src/features/backup/http/restore-routes.ts` cancel 202 text ("or `failed` and had written a library record"); `src/http/openapi.ts:96` ("or it failed after it wrote records").
+  - Tests: `test/restore-holding.test.ts` (whole file), `test/library-hold.test.ts:26-45`, `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files"), `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between"; in "is undone when the owner cancels … and after an update" only the inserted migration), `test/restore-lifecycle.test.ts` (`failed` in the case "cancel after the first record"), `test/restore-upload.test.ts:126`, `test/restore-check.test.ts:47`, `test/migration-fixtures.ts:61-72` (`FAILED_RESTORE`).
+  - Docs: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"), `:37` ("and the migration"), `:38` (the rule for `guards` in a migration; its second half names exactly this state). `docs/architecture/database-and-search.md:34` tells agents to open each migration with that guard. The guard statements themselves are in `migrations/0002, 0006, 0007, 0008*.sql:1` and go with the new baseline.
+- Proof: `move: "refuse"` is made in one place, `refusedUnit` (`B/restore-check-unit.ts:81-94`). Its two callers are `checkUnit`, which runs before `tables`, the first phase that sets `wrote` (`B/restore-lifecycle.ts:228`), and `verifiedRelease`. `verifiedRelease` catches only `other-release` and `other-build` and rethrows the rest, which ends in `paused`. The zip parts are frozen at Start and the check already compared the same two values, so within one build the second comparison cannot differ. Hence `failed` with `wrote = 1` cannot arise from today's build alone. Origin: 5de583c0 (2026-11-28, PR 844, "A Restore that a newer migration ended with `other-release` past the check"), 861bee23 (2026-11-28, PR 865, the texts), b18827cf (2026-12-20, PR 1092, `wrote`, `other-build`). The tests reach the state only by inserting a row `9999_newer.sql` in `d1_migrations` or by writing the state by hand.
+- Must keep working: the check at the start of a Restore refuses a zip of another migration or layout (`B/restore-check.ts:50-57`). `paused`, `cancel-failed` and their hold. The column `wrote`: the cancel of a running or paused Restore and `src/core/stored-files/item-file-objects.ts:26` use it. The recognition of the two codes in `REFUSAL_TEXT`.
+- Needs a step first: finish or cancel an open Restore before each update, and stop the Instance (on Cloudflare: start no Restore during a deploy). Without the second check, a Restore that goes on after an update writes rows of the old layout into the new tables. Read-only check: `select id, state, phase, wrote, failure from restores order by id desc limit 1` shows none of `uploading`, `running`, `paused`, `cancelling`, `cancel-failed`, nor `failed` with `wrote = 1`.
+- Confidence: high that only a build change reaches it; medium on taking it out, because the check costs little and the loss after a careless update is a mixed library. The owner may keep a guard at startup instead (refuse to migrate while a Restore is open).
+
+### S29-2 `partBytes` in the Restore answers, and the second argument of `partsOf`
+- Kind: removal
+- What / which older thing it serves: a browser tab whose build has another part size than the server, and earlier a run whose part size was stored in the row. The size is now one constant that both sides import.
+- Places: `C/restore-contract.ts:245` (`partBytes` in the state `uploading`), `:281` (`StartedRestoreSchema.partBytes`; `:281` then holds only `id`, and `.pick({ id: true })` in `restore-routes.ts` goes), `:283-284` (`partsOf`, parameter `partBytes`); `B/restore-upload.ts:17,45`; `B/restore-state.ts:3,133`; `src/features/backup/http/restore-routes.ts:63,99,108,183` and `restore-route-text.ts:93` (texts must then name the number of bytes; `:99` already does); `W/restore-upload.ts:31,42,58,79,83-86,111,113` (use `RESTORE_PART_BYTES`; `Target.parts` is `partsOf(file.size)`); tests `test/restore-fixtures.ts:37,43`, `test/restore-upload.test.ts:66-77`.
+- Proof: the server sends only the constant `RESTORE_PART_BYTES` (`C/limits.ts:13`). It refuses each other cut: `parts !== partsOf(bytes)` (`B/restore-upload.ts:26`), `partLength` (`:69`), `PART_CAP` (`src/http/access.ts:47`). The browser already uses the constant for the first request (`W/restore-upload.ts:69`) and then calculates the same count again from the answer (`:85`), which can differ only from a server of another build. d912940c (2026-12-28, PR 1400) removed the column `restores.part_bytes` and the parameter of `partLength`, and kept the answer field "because the browser cuts the zip with it". The field came with ee2b375f (2026-11-15, PR 428). Search: `git grep partBytes` (the hits in `src/features/x` are another function).
+- Must keep working: cutting the zip in the browser; a resumed upload that sends only the missing parts; the refusals `wrong-parts`, `wrong-length` and 413.
+- Needs a step first: none for data. Reload open tabs after the update.
+- Confidence: high for the second argument of `partsOf`; medium for the field, because the API description uses it to tell a caller how to cut the zip. What settles it: whether the owner has a script of his own that uploads a Restore through the API.
+
+### S29-3 The Daily copy's mark of the build that made it
+- Kind: removal, my choice
+- What / which older thing it serves: copies in the bucket that another build made, and a copy that an old and a new build run at the same time. `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the columns. With one build that hash is a constant.
+- Places:
+  - UI text: `W/daily-copy-text.ts:14` ("and after an update that changes the database").
+  - Code: `B/daily-copy-rules.ts:4,12,14,16-18` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`), `:35` (the layout half of `copyIsCurrent`; the bucket half stays); `B/daily-copy.ts:70-76,80` (`dueCondition`: database of this build, `copyLayout = layout`); `B/copy-upload.ts:48` (`and DATABASE_IS_OF_THIS_BUILD`); `B/export-format.ts:137-141` (`buildLayout`); `src/core/export-runs/export-state.ts:43,69-76`.
+  - Column: `src/core/schema/export-tables.ts:22,44`, `migrations/0001_daily_copy.sql:3-4`.
+  - Tests: `test/daily-copy.test.ts:36-42` ("knows the newest migration of the build from the journal"), `:97-99`, the title of that case and `:276-277`; `test/daily-copy-races.test.ts:187-203` ("is not finished by another build than the one that started it"), `:205-219` ("… by a build that is older than the database"), `:228,248-257`.
+  - Docs: `docs/architecture/export-backup-and-restore.md:26`; `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once"). `CHANGELOG.md:54` is history.
+- Proof: the only writers of `copy_layout` are `openedCopy` (the current hash) and `copiesNoLongerCurrent` (the empty text). So for one build `copy_layout = current hash` means the same as `copy_layout <> ''`. `DATABASE_IS_OF_THIS_BUILD` is false only for a process whose build is older than the database, thus in a deploy overlap or after going back. Commit 51d299ff (2026-12-29, PR 1432): "at once when the newest migration or the exported columns differ from those of the last good copy, because a Restore refuses a zip of another build".
+- Must keep working: the empty text marks copies made before a Restore of this library (`export-state.ts:112-117`, `B/restore-start-clearing.ts:20`, `B/daily-copy-status.ts:44`, `B/daily-copy.ts:75`). Keep that as a plain flag, for example `copy_of_library` 0 or 1, and keep it in `dueCondition` and `copyIsCurrent`. Also a new bucket starts a copy, one copy a day, a retry after an hour.
+- Needs a step first: stop the Instance during an update, so that no old build uploads. What he loses: after an update with a migration, the newest copy in the bucket is one that the new build cannot restore, for up to a day. The remedy is an Export by hand after each such update.
+- Confidence: high on what it serves; the choice is his. This is the most useful of the general mechanisms, because he will run migrations on real data.
+
+### S29-4 The refusal `other-build` and the column lists in the Export manifest
+- Kind: removal, my choice
+- What / which older thing it serves: a zip of a build with the same newest migration but other exported columns. It says the same as `other-release`, with an own code, text and two lists for each table in each manifest.
+- Places: `W/restore-text.ts:107-108,135-136,142-143`; `C/restore-contract.ts:131`; `B/export-format.ts:29-30` (`columns`, `optional`), `:143-159` (`sameNames`, `tableOfOtherBuild`), `:193` (`...layoutOf(table)`; `layoutOf` and `TableLayout` stay while `buildLayout` of S29-3 stays); `B/restore-check-unit.ts:6,32-39,116`; `test/restore-check-variants.ts:137-148`; `docs/architecture/export-backup-and-restore.md:36` (`other-build`).
+- Proof: `tableOfOtherBuild` is the only reader of `columns` and `optional` of a manifest (search for `.optional`, `columns` and `TableEntrySchema`). A zip of today's build always holds today's lists. The state needs a build that changed `BACKUP_TABLES` without a migration. Added in b18827cf (2026-12-20, PR 1092: "name each table's columns in the Export manifest and refuse a zip of another build").
+- What rejects that input afterwards: the row check of the same check phase, before anything is written: `lineVerdict` (`B/restore-registry.ts:202-207`) answers `unknown-column` or `missing-column`, and a manifest of another migration still answers `other-release`.
+- Must keep working: `other-release`, `unknown-table`, `unknown-column`, `missing-column`, `format`.
+- Needs a step first: take a fresh Export and Daily copy after the change. When `ManifestSchema` stays non-strict, older zips still parse.
+- Confidence: medium. It is a check that refuses a mismatch, so he may keep it. Not covered afterwards: a dropped optional field in a table whose rows all leave it out, which does no harm.
+
+### S29-5 The bot state "ahead": a bot newer than its Instance
+- Kind: removal, my choice
+- What / which older thing it serves: an Instance that runs an older build than the one that brought the bot its release, thus an Instance that went back or was not updated.
+- Places:
+  - Instance: `W/bot-update-text.ts:19-20` (`stateAhead`), `:44-45`; `C/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:6,40-42`; `src/features/ai/http/bot-install-routes.ts:36` ("`ahead` (it runs a newer release, which it keeps)"); `test/bot-install.test.ts:36,42,57,80-90`. `releaseNumber` stays, because `src/features/ai/core/bot-release-wake.ts:48` uses it.
+  - Bot, the same case from its side: the word `older <tag>` and its one-time notice: `bot/scripts/threadsift.sh:409,806,828,881-882`; `bot/update.md:6`; `bot/README.md:19` (last sentence); `bot/skills/threadsift/SKILL.md:43,181`; `bot/skills/threadsift-setup/SKILL.md:23`; `test/bot-script-events.test.ts:143-157`; and the hash lists of a bot release.
+  - W text `W/bot-update-text.ts:12`: "It never moves back to an older release".
+- Proof: the bot installs only `EXPECTED_BOT_RELEASE` of its Instance, or the release that the template and the skill pin, which the release tool keeps equal to it. So a bot reports a higher number only when another, newer Instance build named that number. Commit d64a5542 (2026-11-29, PR 847) gives the reason: "An Instance rolled back to an older build cannot move the bot back by itself … Settings says the bot runs a newer release."
+- Must keep working: the normal update (`unreported`, `waits`, `skill-waits`, `refused`, `current`). The comparison in the script that never installs a lower number can stay as a refusal, with a plain word such as `current`.
+- Needs a step first: Instance and bot both on the newest release. Settings, Threadsift bot shows equal versions. If the Instance goes back later, the state then reads `waits`, whose text would be wrong for that case.
+- Confidence: medium. What settles it: whether the owner publishes the bot template before he updates each of his Instances. Then an Instance that is behind for some days is his normal state.
+
+### S29-6 The state "unreadable" of an agent token's scopes
+- Kind: unsure
+- What / which older thing it serves: a row in `agent_tokens` whose `scopes` text is not a list of today's scope names. Today's build never writes one. The realistic writer is a build with another scope name or another form of the column.
+- Places: `W/token-marks.ts:11`; `W/TokenRow.tsx:248-252`; `web/src/base/access-text.ts:200-201` (`scopesNone`); `C/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`); `C/access-wire.ts:13,102` (`TokenSchema` then equals `CreatedTokenSchema` at `:104`); `src/features/access/core/tokens.ts:13,43-57`; `src/features/access/http/access-contract.ts:204` (text); `test/token-scopes.test.ts:6,255-285`.
+- Proof: the only insert is `createToken` with `JSON.stringify` of parsed scopes (`tokens.ts`, `insert(agentTokens)`), and no route changes the scopes. `agent_tokens` is not in the Export, so no Restore brings such a row. Commit 84605e5b (2026-11-20, PR 668) made the read tolerant and names no writer; its test writes the values by hand. b18827cf (2026-12-20) added the state for the screen.
+- What rejects that input afterwards: `scopesOf` still fails to parse and gives no scope, so each call answers 403. Keep `?? []` in the list too. A `parse` that throws would make `GET /api/tokens` answer 500 for the whole list, which was the fault of PR 668.
+- Must keep working: the list and Revoke for each token.
+- Needs a step first: look for such rows: `select id, name, scopes from agent_tokens where not json_valid(scopes) or exists (select 1 from json_each(case when json_valid(scopes) then scopes else '[]' end) where value not in ('read','add','change','delete'))`. Revoke each one found. It is in the owner's stored data, so do not assume none.
+- Confidence: medium that no current writer exists; low on "burden", because it can also count as handling of a damaged row.
+
+### S29-7 A rule for forced colours in `settings.css` that can never win
+- Kind: removal
+- What / which older thing it serves: nothing found; it was without effect from its first commit.
+- Places: `W/settings.css:28-32`.
+- Proof: the rule sets `text-decoration: underline` on `[aria-current] > .st-name`. The same selector already sets it at `:16-17`, for every Style. The only rule that takes it away is `[data-style="marker"] [aria-current] > .st-name` (`:21-27`), and it has one attribute more, so it beats the rule in the media query as well. The browser's cascade makes this certain from the text; I did not render it. All lines are from 5218ebc4 (2026-12-24, PR 1140).
+- Must keep working: the underline of the current section in the other five Styles.
+- Needs a step first: none
+- Confidence: high that it has no effect. Caution: the intent was likely an underline for the Style `marker`, whose drawn background forced colours take away. So the better change may be to give the rule the selector of `marker`. That is a bug to fix and not old support.
+
+### S29-8 The guide's recipe for a zip from before the change to one Digest form
+- Kind: removal
+- What / which older thing it serves: Exports and Daily copies of the build at 0bc2eac0 and earlier. Found while following `daily-copy-text.ts`, outside this share.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac0…`" to "deploy the new release to the same Worker"; `docs/architecture/export-backup-and-restore.md:36`, "The build that made it still restores it, and an update then converts that library" with its link.
+- Proof: today's build writes no such zip, and today's Restore answers `other-release` for it. The recipe also needs `migrations/0002_one_digest.sql`, which the new baseline of roadmap item 1 removes, after which its last step no longer works.
+- Must keep working: the general sentence that a zip restores only into a build with the same database.
+- Needs a step first: a fresh Export or Daily copy from the converted library, restored once as a trial, before the old copies and this recipe go. Read-only check: the manifest `threadsift.json` of each zip he keeps names the current `migration`.
+- Confidence: high
+
+## Looked old but stays
+- `W/restore-text.ts:105-106`, `other-release` at the check: refuses a zip that this build cannot read; after S29-1 it is the only recognition left.
+- `W/restore-text.ts:99-100`, `unsupported-compression`: a person who unpacks an Export and zips it again makes one today.
+- `W/restore-text.ts:126,130`, `GAVE_UP_NO_ZIP` and `resumable`: the parts of a paused Restore are deleted after 24 hours (`RESTORE_PARTS_KEEP_MS`).
+- `W/restore-text.ts:75-91`, dropped, missing files, unfinished: a running Export meets changes and open jobs, and Restore says so.
+- `W/restore-api.ts:27`, an answer without a code, and `RestoreErrorSchema.code` optional: a refused path parameter answers 400 without a code.
+- `W/restore-api.ts:77,83`, tolerated 404 and 409 (400): another tab cancelled or resumed first, or the Restore just ended.
+- `W/restore-fingerprint.ts:7,14`, the copy in memory: browser storage can be full or blocked.
+- `W/restore-fingerprint.ts:31`, `unknown`: the upload began in another browser.
+- `W/restore-upload.ts:56`, the second `rememberFingerprint`: stores the value when the first try could write only to memory.
+- `W/restore-upload.ts:44`, other database in an open upload: a stale tab of the same build.
+- `W/use-restore.ts:273-303`, `useUploadOfEarlierVisit`: the owner leaves Settings and comes back while the upload runs.
+- `W/restore-text.ts:15-16`, waiting links: a current reason why the library is not empty.
+- `W/export-api.ts:18,26`, tolerated 409 and 404: an Export already runs, or another tab deleted it.
+- `W/export-text.ts:73-81`, all four failures: `export-job.ts`, `export-refusal.ts` and `export-state.ts` write each of them today.
+- `W/export-text.ts:33-34`, `refused`: today's Export can hold a row that breaks a Restore rule.
+- `W/export-text.ts:55-75` size limits and the Cloudflare sentence: the two install targets differ.
+- `W/daily-copy-text.ts:30-39`: each problem comes from the bucket or from the zip today.
+- `W/bot-update-text.ts:14-26`, `unreported`, `waits`, `skill-waits`, `refused`: the normal way in which the bot updates.
+- `W/ai-text.ts:51-52` and `W/use-ai-fields.ts:24-27`, `recommendationFallback`: the installed CLI, an outside program, may not list the recommended model.
+- `W/ai-text.ts:41-48`, unavailable CLIs: the container has no program, or its home folder or catalogue is refused.
+- `W/ai-text.ts:87-88`, two texts for `invalid-effort`: a model lists some levels or none.
+- `W/ai-text.ts`, every other refusal reason: a producer exists in `src/targets/node` or `src/features/ai/core`.
+- `W/use-ai-fields.ts:103`, a saved provider that is not offered: the owner removed the CLI from the container.
+- `W/saved-ai-fields.ts:12`, `choice: undefined`: nothing is saved, or another provider was picked.
+- `W/use-ai-form.ts:67`, no `answeredBy`: Codex and Grok Bot name no model.
+- `W/credential-reasons.ts:25`, `unreadable`, and `W/github-text.ts:47`: the owner changed the secret key of the Instance.
+- `W/github-text.ts:13`, "classic token": GitHub still issues both kinds.
+- `W/github-text.ts:76`, `status` null: an answer that cannot be parsed has no status to blame.
+- `W/XLimitForm.tsx:31,88-94`, `previous`: two tabs change the limits.
+- `W/XReaderChoice.tsx:16-23`, the reasons of `auto`: each follows from the current credentials.
+- `W/use-backup.ts:55-59,82-86`, `lostAnswer`: the network loses an answer.
+- `W/token-marks.ts:18-31`: marks a token whose create answer was lost.
+- `W/token-budget.ts`, `W/token-revoke.ts`: every state has an event in the current rows.
+- `W/settings.css:73-81`, the three progress selectors: supported browsers draw the bar differently.
+
+## Files
+Every file below: `read` (in full).
+- web/src/settings/XLimitForm.tsx: read
+- web/src/settings/XReaderChoice.tsx: read
+- web/src/settings/XSection.tsx: read
+- web/src/settings/XTokenForm.tsx: read
+- web/src/settings/ai-buttons.ts: read
+- web/src/settings/ai-form-input.ts: read
+- web/src/settings/ai-text.ts: read
+- web/src/settings/bot-update-api.ts: read
+- web/src/settings/bot-update-text.ts: read
+- web/src/settings/credential-reasons.ts: read
+- web/src/settings/daily-copy-api.ts: read
+- web/src/settings/daily-copy-text.ts: read
+- web/src/settings/export-api.ts: read
+- web/src/settings/export-text.ts: read
+- web/src/settings/github-api.ts: read
+- web/src/settings/github-text.ts: read
+- web/src/settings/restore-api.ts: read
+- web/src/settings/restore-context.tsx: read
+- web/src/settings/restore-fingerprint.ts: read
+- web/src/settings/restore-text.ts: read
+- web/src/settings/restore-upload.ts: read
+- web/src/settings/running-upload.ts: read
+- web/src/settings/saved-ai-fields.ts: read
+- web/src/settings/settings-load-types.ts: read
+- web/src/settings/settings-reads.ts: read
+- web/src/settings/settings.css: read
+- web/src/settings/token-budget.ts: read
+- web/src/settings/token-kinds.ts: read
+- web/src/settings/token-marks.ts: read
+- web/src/settings/token-revoke.ts: read
+- web/src/settings/use-ai-fields.ts: read
+- web/src/settings/use-ai-form.ts: read
+- web/src/settings/use-backup.ts: read
+- web/src/settings/use-github-form.ts: read
+- web/src/settings/use-restore.ts: read
+- web/src/settings/use-setting-arrival.ts: read
+- web/src/settings/use-settings-load.ts: read
+- web/src/settings/use-token-create.ts: read

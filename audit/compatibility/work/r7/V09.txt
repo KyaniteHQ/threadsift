@@ -1,0 +1,111 @@
+# V09 · d87f10a4
+
+### V09-1 Reveal a Library row without focusing it
+- Kind: removal
+- Drop the `Attention.focus` flag and scroll-only branch. Keep focus, both reveals and the wait for the requested list.
+- Places: web/src/store/use-attention.ts:6,24, web/src/frame/use-list-actions.ts:48,143, web/src/store/use-return-focus.ts:50.
+- Proof: The redesign in 5218ebc4 removed the false and conditional focus requests. Retry and return are the only remaining producers and both set true. web/src/library/ItemGroups.tsx:42 passes that request through or clears it. In `lostRow`, keep `!readFor(list, query)` for every live request.
+- Needs a step first: none
+
+### V09-2 Bot setup refusal after pressing a blocked task button
+- Kind: removal
+- Drop only the `unavailable` argument to `useAction` here. Keep blocking, the hint and server errors.
+- Places: web/src/bot-setup/BotSetupTask.tsx:28,36-38, web/src/kit/SettingsForm.tsx:65-66.
+- Proof: The sole use of `press` is a button with a hint whenever unavailable. `ActionControl` then omits its click handler and the button has no submit action. Every reachable call thus passes null to web/src/kit/use-settings-action.ts:82,114. The shared refusal path still handles forms and buttons with a reason ID.
+- Needs a step first: none
+
+### V09-3 Bot update read without a cancellation signal
+- Kind: removal
+- Remove the optionality of the internal GET argument. Keep the endpoint and normal bot updates.
+- Places: web/src/settings/bot-update-api.ts:7, web/src/settings/settings-reads.ts:15,21,32-34.
+- Proof: The sole registration requires a signal. web/src/settings/use-settings-load.ts:36-39 creates it and web/src/base/loaded.ts:12 forwards it. Even the earlier direct call in d64a5542 supplied it through `settled`.
+- Needs a step first: none
+
+### V09-4 Dummy activation callbacks
+- Kind: removal
+- The placeholder implementations of `send` and `sending` can never run. Represent an unarmed hold without callable placeholders.
+- Places: web/src/data/held-activation.ts:18-24,29-32,43-55,69-73.
+- Proof: `live` requires `armed` before `attempt` can call either function. Only `arm` can set that flag and it replaces both callbacks synchronously using web/src/kit/use-activation.ts:39. Keep the real “other” outcome at web/src/kit/use-activation.ts:19-22 and the sign-out, retry and release checks.
+- Needs a step first: none
+
+### V09-5 Failed state in the saved override
+- Kind: removal
+- Narrow only the local `useSaved` state to undefined or a ready value.
+- Places: web/src/base/loaded.ts:18-25, web/src/bot-setup/BotSetupSteps.tsx:36-37, web/src/settings/LoadedSection.tsx:36-37.
+- Proof: The private setter only ever receives `{ kind: "ready", view }`. Both consumers fall back to the initial read before the first save. Preserve failed reads in `Loaded` and the alerts because `settled` at web/src/base/loaded.ts:7-15 can still fail.
+- Needs a step first: none
+
+### V09-6 ZIP fixture defaults for an absent table
+- Kind: removal
+- Replace the missing-table fallbacks with a presence assertion. In `withRecordLines` preserve the existing file list through the spread and adjust the actual row count.
+- Places: test/zip-fixtures.ts:170,193-195.
+- Proof: src/features/backup/core/export-format.ts:185-201 emits every registered table including empty ones. Readers ask for items, notes and highlights (test/restore-run.test.ts:93, test/missing-text-fixtures.ts:30, test/restore-changes.test.ts:36-37). Mutators edit existing record files at test/zip-fixtures.ts:183-184, including the invalid-row cases at test/restore-rows.test.ts:62-77 and test/restore-check-variants.ts:135. None calls for inventing a missing table with zero rows and no files. Keep malformed-manifest tests and Restore refusal at src/features/backup/core/restore-check.ts:67.
+- Needs a step first: none
+
+### V09-7 Null migration in the ZIP test reader
+- Kind: removal
+- Require a string in the fixture parser for generated manifests. Keep the mismatched-release test and the production refusal.
+- Places: test/zip-fixtures.ts:26,134,147.
+- Proof: Both targets record applied migrations (src/targets/node/database.ts:70 and src/targets/worker/migrate.ts:46). The fixture reads exports from initialized databases. test/restore-check-variants.ts:124-127 substitutes a different string after parsing. No fixture needs a null migration. src/features/backup/core/restore-check.ts:50-56 already refuses null on input.
+- Needs a step first: none
+
+## Looked old but stays
+- web/src/library/library-filtering.ts:17 supplies the loaded variant. web/src/frame/loading-filtering.ts:18 supplies true while counts load.
+- web/src/reader/ReaderActions.tsx:50-54 uses the external icon for article and other, both current sources without logos.
+- web/src/reader/ReaderNotices.tsx:12,38 handles a failed same-build refresh with visible cached detail at web/src/reader/use-item-detail.ts:143.
+- web/src/reader/Related.tsx:15 can lack a current Digest before repicking and the fetched title can be null. The response also serves agents via the v1 route at web/src/store/api.ts:41.
+- web/src/store/delete-text.ts:10-11 shares wording across the Undo window and actual sending. Only waiting offers Undo at web/src/store/deletion-messages.ts:32.
+- web/src/bot-setup/bot-setup-text.ts:47 describes creating multiple tokens today. The setup test at web/src/bot-setup/BotSetupTask.tsx:15 verifies an actual answer, independently of release notifications.
+- web/src/kit/SettingsForm.tsx:38,97,108 still serves the separate Bot setup page, including its webhook form and token refocus at web/src/bot-setup/use-bot-token.ts:23.
+- web/src/settings/XLimitForm.tsx:88-94 checks concurrent edits while a draft is open.
+- src/features/item/core/item-reading.ts:19,26 handles current X withdrawals and answers. src/features/x/core/x-part-withdraw.ts:48,54 uses the reopened jobs.
+- src/features/backup/core/named-files.ts:12 protects job numbering on Restore at src/features/backup/core/restore-sequences.ts:48. src/features/backup/core/restore-file-window.ts:23-44 resolves current change passes and checks untrusted file names, ownership, length and size.
+- design/system/styles/fallback-faces.css:1 and design/system/faces/cutive.css:1 cover current font loading and missing glyphs. Desk selects Cutive at design/system/styles/desk.css:58.
+- src/core/contract/projection-markers.ts:3-11 bridges parsed Markdown properties and DOM attributes through web/src/reader/dom-projection.ts:34-38.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/library/library-filtering.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/KeptComment.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderActions.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderNotices.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/Related.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/RepositoryBlock.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-github-form.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/delete-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/deletion-messages.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/item-focus.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/kept-strip.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-attended-row.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-attention.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-deletion.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-filters.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-navigation.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-reading.ts
+- read ~/.cache/threadsift-compat/src/test/origin-fetch.test.ts
+- read ~/.cache/threadsift-compat/src/test/zip-fixtures.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/loaded.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/reveal.ts
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupSteps.tsx
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTask.tsx
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupToken.tsx
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-token-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/held-activation.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/SettingsForm.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/reader-title.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/TokensSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/XLimitForm.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/bot-update-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-x-settings.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/named-files.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-file-window.ts
+- read ~/.cache/threadsift-compat/src/design/system/faces/cutive.css
+- read ~/.cache/threadsift-compat/src/design/system/styles/fallback-faces.css
+- read ~/.cache/threadsift-compat/src/web/src/kit/HelpTip.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/StylePictures.tsx
+- read ~/.cache/threadsift-compat/src/src/features/item/core/replaced-content.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/encoding.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/projection-markers.ts
+- read ~/.cache/threadsift-compat/src/test/x-check-charge.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/x-api-form.ts

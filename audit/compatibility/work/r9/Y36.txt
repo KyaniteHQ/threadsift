@@ -1,0 +1,115 @@
+# Share Y36
+
+Read at commit d87f10a4efd9d31225bddd3fbb5e70bf36aca144.
+
+### Y36-1 The bot gets a Tidying under the kind `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` to `proposals`, because the installed bot skill refuses a kind it does not know. It serves the skill from before Tidyings existed.
+- Places: in the share `test/bot-kinds-apply.test.ts:27` (title "under the name its installed skill knows") and `:38` (`assert.equal(read.kind, "proposals")`). The code is `src/features/ai/core/bot-task-kinds.ts:25-27`, used at `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`. Also `docs/architecture/ai-tasks-and-providers.md:36`, `bot/skills/threadsift/SKILL.md:61`, `roadmap.md:27`.
+- Proof: Proposals were removed in f83b25e0 (#1435) and the rename came with Tidyings in d33f7b97 (#1448). No job or task kind `proposals` exists in `src`; the only hit is the return value of `kindForBot`. The rest of the test (the answer is applied) covers current behaviour and stays, with `read.kind` equal to `tidy`.
+- Needs a step first: teach `bot/skills/threadsift/SKILL.md:61` the kind `tidy`, release the bot and update the owner's installed Grok Bot. Until then his bot refuses every Tidying.
+
+### Y36-2 `isSweptKey`: the file cleanup spares files of a kind it does not know
+- Kind: removal, my choice
+- What / which older thing it serves: the cleanup of `items/` skips every key that is not a post text or an image. It was written so that "a release that stores a new kind of file there keeps its files when an older release is running".
+- Places: `src/core/contract/file-keys.ts:145-147` (`isSweptKey`), used only at `src/core/compose/file-cleanup.ts:73`. The lint rule names the same reason: `tools/checks/lint/listed-file-deletes.ts:109` ("a newer build ... such as isSweptKey").
+- Proof: the quoted reason is in the architecture doc that commit 2ab51b74 (#182) added with the function. Today only two places make keys under `items/`: `src/core/jobs/job-rows.ts:33-36` (post text and images of a fetch) and `src/features/item/core/made-picture.ts:72-73` (the made picture). Both match `POST_TEXT` or `IMAGE`, so for today's build the filter is always true. `protectedKeys` and `deleteUnreferenced` still keep each file that a running job or a row names. Restored files lie under `objects/`, whose cleanup has no such filter.
+- He loses: after a rollback, the older build would delete files of a kind that only the newer build knows. A file that someone put into `items/<id>/` by hand would also be deleted.
+- After the removal, either give the root `items` a `name` pattern like the other three roots (`file-keys.ts:19`, now `null`), or let the cleanup take the page as it is. The lint rule `listed-file-deletes` accepts a filter by kind, so the call then needs its exception, as the one for `objects/` at `file-cleanup.ts:77`.
+- Needs a step first: none
+
+### Y36-3 File keys that the file store cannot hold are accepted and repaired
+- Kind: removal
+- What / which older thing it serves: the key patterns allow any number of digits at the end, so a name may be longer than `FILE_NAME_MAX`. Such a key passes the check of a Restore, and later code treats it as "unstorable". This tolerance came from zips of Export format 1, which no build reads any more.
+- Places: in the share `src/core/contract/file-keys.ts:71` and `:78` (the unbounded `-[0-9]+`), `src/core/contract/file-references.ts:23-25` (`isRestorableFile`, exported only for the next place). Outside: `src/features/item-note/core/item-files.ts:102-104` and `:111` (`unstorable`), `src/features/backup/core/export-items.ts:199` (the `parseFileKey(key) === null` half), `src/features/backup/core/restore-files.ts:90`, `src/features/backup/core/restore-file-window.ts:44` (the same half). Test: `test/missing-text-fixtures.ts:19-23`, `:29-47`, `:69-83`, `:116-118` (`longKey`, 2100 digits).
+- Proof: commit 7091034e (#1048) says that a stored key "the file store cannot hold is left out of the Item's file plan", that "a format 1 zip ends ready with the record naming the key" and that format 2 refuses it. 2cb3b796 (#1041) says "Format 1 keeps its key check". Format 1 went with d912940c (#1400), but this tolerance stayed. `requireFileKey` (`file-keys.ts:255`) refuses to write such a key, and the digits that the two writers of Y36-2 use are ids, attempts and positions. So no Export of today's build holds such a key.
+- What refuses it afterwards: bound the digits in both patterns (16 digits are enough for every safe integer). Then `validFileReference` (`src/features/backup/core/restore-registry.ts:210-215`) refuses the row at the check. A hand-altered zip is then refused instead of restored without that text. The repair of a file that is really missing from the zip (`namedFilesMissing`) is current behaviour and stays.
+- Needs a step first: check once that no `items.post_text_key` and no `media.file_key` in his databases is longer than about 250 characters. Only an altered or format 1 zip could have left one.
+
+### Y36-4 `partBytes` in the Restore answers
+- Kind: removal, my choice
+- What / which older thing it serves: the server tells the browser the part size of an upload, and the browser computes with that number instead of its own. It only helps when the tab and the server come from builds with different part sizes.
+- Places: in the share `web/src/settings/restore-upload.ts:31`, `:42`, `:58`, `:79`, `:85` (`partsOf(file.size, partBytes)`), `:111`, `:113`. Outside: `src/core/contract/restore-contract.ts:245`, `:281`, `:283` (second parameter of `partsOf`), `src/features/backup/core/restore-state.ts:133`, `src/features/backup/core/restore-upload.ts:17` and `:45`, `src/features/backup/http/restore-routes.ts:183`, and the descriptions at `restore-routes.ts:63`, `:99`, `:108` and `restore-route-text.ts:93`.
+- Proof: both answers always send the constant `RESTORE_PART_BYTES`; no column of `restores` stores a part size. The same browser file already uses its own constant one step earlier, when it announces the number of parts (`web/src/settings/restore-upload.ts:69`), and the server refuses any other number (`src/features/backup/core/restore-upload.ts:26`, "wrong-parts"). So a tab with another part size fails before it reads `partBytes`, except when it resumes an open upload. With one build the two numbers are equal, and `partsOf(file.size, partBytes)` at `:85` repeats the result of `:69`.
+- He loses: a caller that is not the web app has to read the part size from the route description instead of the answer.
+- Needs a step first: none
+
+### Y36-5 `X-Frame-Options` beside `frame-ancestors`
+- Kind: removal
+- What / which older thing it serves: the header serves browsers that do not know the CSP directive `frame-ancestors`. Both headers say the same: no framing.
+- Places: `src/http/web-headers.ts:36` beside `:16`; the same pair at `src/http/response-headers.ts:18` beside `:17`.
+- Proof: the browser target is Baseline Widely available (`AGENTS.md:56`), and every browser in it supports `frame-ancestors`. The CSP specification tells a browser to ignore `X-Frame-Options` when the policy has `frame-ancestors`. Both places always send the two together, so no supported browser ever acts on the header. This is from knowledge of the specification; the sandbox refused the network, so no page was opened to confirm it. A security scanner may still ask for the header.
+- Needs a step first: none
+
+### Y36-6 `-webkit-mask-image` beside `mask-image`
+- Kind: unsure
+- What / which older thing it serves: the prefixed line serves browsers that do not know `mask-image` without a prefix (Chrome and Edge before 120).
+- Places: `web/src/reader/reader.css:568` beside `:569`; the same pair at `web/src/reader/post-text.css:145-146`.
+- Proof: the lines hold the same value, so the prefixed one matters only where the plain one is unknown. To my knowledge `mask-image` has worked in all engines since December 2023, so it has been Baseline Widely available since about June 2026, which is the target of `AGENTS.md:56`. I could not open the Baseline data (network refused), so the date needs one look. The other prefixed lines (`-webkit-box`, `-webkit-line-clamp`, `-webkit-box-orient`) are the current way to clamp lines and stay.
+- Needs a step first: none
+
+### Y36-7 CSS selector `.reader .nt-field + .nt-text`
+- Kind: removal
+- What / which older thing it serves: a margin for a saved Note text directly after the Note field. No component draws that order; I did not establish which earlier form did.
+- Places: `web/src/reader/reader.css:902` (only this half; `.reader .rd-h + .nt-text` at `:903` is needed by `web/src/reader/ReaderMine.tsx:12-13`).
+- Proof: `.nt-field` is drawn at two places, `NoteBox.tsx:162` and `PastedText.tsx:90`. What follows the field is `.nt-acts` (`NoteBox.tsx:195`, `PastedText.tsx:97`) or the first `.nt-msg` of `Refusals` (`HighlightNote.tsx:104-105`, `NoteBox.tsx:65`). `.nt-text` is drawn at `HighlightAction.tsx:89`, inside `.nt-newer` at `NoteBox.tsx:40` and at `ReaderMine.tsx:13`, never beside a field.
+- Needs a step first: none
+
+## Looked old but stays
+- `.git-blame-ignore-revs`: names an existing commit of main (the style autofix, #1001) and serves `git blame`, not a build.
+- `src/core/contract/file-keys.ts:58-63`, `:100-104`, `:191-201` (temporary names): the container's file store writes `.tmp-` files today and a crash leaves them.
+- `src/core/contract/file-keys.ts:35` and `:37` (`items/` beside `objects/`): a fetch writes to `items/`, a Restore to `objects/`; `resolvedFile` needs both.
+- `src/core/schema/restore-tables.ts:81` (`absent`): written today for a file that is missing from the zip.
+- `src/core/schema/restore-tables.ts:92-95` (three indexes): read by `copiesOf`, `objectsOfRun` and `resolvedFile`.
+- `src/core/schema/restore-tables.ts:45` (`parts_released`) and `:50` (`created_at`): read by the resume rule and by the guards of the run.
+- `src/features/x/core/x-owed-reads.ts:18` (`OWES_A_READER`, no note): `x-source-reader.ts:71` settles an X post with `not-requested` and without a note today.
+- `src/features/x/core/x-owed-reads.ts:44` (the `else` branch): the reader choice "automatic".
+- `src/features/backup/core/backup-table-types.ts:12` (`leftOut`): only tests read it, but they use it to prove that every column is either exported or left out on purpose.
+- `src/features/backup/core/backup-table-types.ts:13` (`optional`): open work of an Item, written only when there is some.
+- `src/features/ai/core/provider-row.ts:15-31`: the stored row is flat and the union gives it its shape; both halves are written at `:35-50`.
+- `src/core/digest-state/digest-marker.ts:47` (`else 'gave-up'`): a job can spend its attempts without a refused task.
+- `src/features/item/core/image-serving.ts:35-37`: `content_type` and `size` are null for a picture that was not stored.
+- `web/src/settings/restore-upload.ts:47` (`unknown` fingerprint): an upload that another browser started.
+- `web/src/reader/reader.css:853` (`@supports (field-sizing: content)`): guards a property that is newer than the browser target.
+- `extension/lib/state.ts`: every state has a place that sets it. The schemas in `ask` refuse an unreadable answer and name no old form.
+- `test/x-check-fixtures.ts:128` (`previous`): the limits that the page showed, which guard against a second tab.
+- `test/bot-release.test.ts`: checks the release files of today's bot.
+- `tools/release-publish.ts:31` (`mode ?? "100644"`): `split` always gives a first part, so the default never applies; the type check asks for it.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/reader/PostTextComponents.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/highlight-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/list-state.ts`: read
+- `~/.cache/threadsift-compat/src/.git-blame-ignore-revs`: read
+- `~/.cache/threadsift-compat/src/test/token-budget-race.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/web-headers.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-release.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-owed-reads.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/file-keys.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/file-references.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/image-serving.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyField.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/http/x-intake-body.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-stored-replies.test.ts`: read
+- `~/.cache/threadsift-compat/src/CLA.md`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify.ts`: read
+- `~/.cache/threadsift-compat/src/test/sweep.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/provider-row.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-highlights.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-temporary-parts.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/revision-raised.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-kinds-apply.test.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/state.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-publish.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-check.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/restore-upload.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader.css`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/restore-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-item.ts`: read
+- `~/.cache/threadsift-compat/src/tsconfig.json`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-load.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/backup-table-types.ts`: read
+- `~/.cache/threadsift-compat/src/test/refused-storage.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-marker.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-check-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/delete-item-route.ts`: read

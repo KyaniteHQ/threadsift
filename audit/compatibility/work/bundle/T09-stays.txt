@@ -1,0 +1,29 @@
+### T09-3 The failure `replaced` of a Daily copy, and the exception for it in `dueCondition`
+- Verdict: stays
+- Merged from: S46-4
+- What it is, and which older thing it serves: a Daily copy ends as `replaced` when it is not of this build or not for the bucket that is set up now. A run that ended so does not make the next copy wait an hour (`failure <> 'replaced'`).
+- Places:
+  - `src/features/backup/core/export-job.ts:96-97`: stays.
+  - `src/features/backup/core/daily-copy.ts:71` (`<> 'replaced'`): stays.
+  - `src/features/backup/core/daily-copy-status.ts:24` (`replaced: null`): stays.
+  - `src/features/backup/core/copy-upload.ts:49` (the write of `replaced`): goes with T09-1.
+- Proof: the current case for ending as `replaced` is an owner who changes the bucket, or takes the four settings away, and restarts while a copy runs (`test/daily-copy.test.ts:118-120`). The current case for the exception is the same owner who sets the first bucket again within the hour. The ended run lies in that bucket, and without the exception the next copy would wait up to an hour although nothing failed. The value `replaced` is also what a new Export of the owner gives to the one before it (`src/core/export-runs/export-state.ts:59-68`).
+- What you tried to save it: the reverse was tried, to show that it only serves another build. It fails, because the bucket is a setting and changes without a new build.
+- Must keep working, and how to check it: `test/daily-copy.test.ts:85-125`. No test covers the return to the first bucket within the hour.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R7-T09-1 The status of the Daily copy reads whole rows of `exports`
+- Verdict: stays (class C, tidying only). Merged from: U1-30.
+- `src/features/backup/core/daily-copy-status.ts:27-34` (`newestCopy`) selects all columns of two rows. A narrower read needs a written list of columns in its place, and no column, state or form goes away.
+
+### R7-T09-2 The failure `cancelled` in the problem table of the Daily copy
+- Verdict: stays
+- Merged from: U3-7
+- What it is, and which older thing it serves: `cancelled: null` says that a cancelled copy is no problem to show. It serves today's build.
+- Places: `src/features/backup/core/daily-copy-status.ts:23` (`PROBLEMS`): stays.
+- Proof: the finder says that only `deleteExport` writes `cancelled`. That is wrong. The start of a Restore also writes it: `src/features/backup/core/restore-start-clearing.ts:19` (`clearedAtStart`) calls `endedExport(db, starting, "cancelled")`, and `endedExport` (`src/core/export-runs/export-state.ts:100-110`) ends every running Export and every `ready` Daily copy. The concrete case: a Daily copy runs while the owner starts a Restore into an empty library. That copy is then the newest ended one in the bucket (`daily-copy-status.ts:52`), and `null` keeps Settings from reporting a problem.
+- Step first: none
+- Rough lines that go: 0
+

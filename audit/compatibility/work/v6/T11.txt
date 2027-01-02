@@ -1,0 +1,155 @@
+New removals: 6, new places or corrections: 0, new unsure: 0, new stays: 3
+
+## Covered
+- H11-6 -> T11-1. Removing the rule parameters also removes the defaults and the unused visibility option. Keep the Item ID and the raw kept bit at `src/features/item/core/thread-read.ts:127`.
+
+## Changes to known entries
+None.
+
+## New entries
+
+Checked d87f10a4. In a disposable copy, the root and Extension typechecks passed together with the edits in 1, 4, 5, 6 and 9 below. Used `pnpm --config.verify-deps-before-run=false run typecheck` because the linked modules have a different workspace path. Vitest stopped before running the Related Items file at `src/targets/node/network.ts:34` (sandbox refused interface enumeration). No suite results claimed. The SQLite and Drizzle probes below ran separately.
+
+### R5-T11-1 Note planning asks twice whether a thread exists
+- Verdict: delete now
+- Merged from: H11-7, S25-12, S37-9
+- What it is, and which older thing it serves: An unused distinction between no thread and no matching rows in a batched Export read. No older format identified.
+- Places:
+  - `src/features/item/core/thread-read.ts:116-118` (`STORED_THREAD_COLUMNS`): delete the entire `hasThread` projection, including its mapper and alias. Keep `threadPublished`.
+  - `src/features/item-note/core/plan-source.ts:108` (node selection): use `keptNodesOfItem(commentsOf.get(row.id) ?? [], row.threadPublished)` directly.
+- Proof: d3399189 (#1175, 2026-12-25) added the field for batched reads. A tree search for `hasThread`, `has_thread` and `STORED_THREAD_COLUMNS` finds only these two files. The same batch reads the projection and comments (plan-source.ts:47,55-74,88). The inner join at thread-read.ts:143-150 compares the comment generation to the same stored generation. SQL equality to NULL never matches. Mapping empty rows at thread-read.ts:155-165 yields no nodes under either view at `src/core/contract/comment-view.ts:207-225`.
+- What you tried to save it: A refresh cannot interleave the two reads in the batch. Even orphan comments cannot match a missing generation. A published thread with omitted replies still uses the publication bit.
+- Must keep working, and how to check it: Compare exported Notes for no thread, an empty thread and a published thread with kept and omitted replies.
+- Step first: none
+- Goes before or with: T11-1 can skip changing the deleted expression at line 116. Its other generation edits stand.
+- Rough lines that go: 3 and one conditional.
+
+### R5-T11-2 Repeated optional access in assertions
+- Verdict: stays
+- Merged from: Q14-149
+- What it is, and which older thing it serves: Test expression cleanup only. No earlier input or separate fixture mode.
+- Places:
+  - `test/tidying.test.ts:52-61` (`asked`): keep.
+  - `test/served-reads.test.ts:81-86` (`miss`): leave to T11-1, which deletes this test.
+  - `test/x-intake-answer.test.ts:46-47` (`verification`): keep.
+  - `test/restore-run.test.ts:107-108` (`marked`): keep.
+  - `test/x-posts.test.ts:296-297` (`cut.postText`): keep.
+- Proof: Each first assertion already fails if the value is absent. The second expression accesses another property or supplies the asserted text to a comparison helper. No alternate result can pass through the first assertion.
+- What you tried to save it: The optional accesses allow assertions on potentially missing array entries without separate narrowing assertions. Even where TypeScript already narrows, shortening the second assertion is tidying a test.
+- Must keep working, and how to check it: Retain the distinct topic, Item, answer, Note and placement comparisons. A missing result still fails.
+- Step first: none
+- Goes before or with: T11-1 owns the served-read test.
+- Rough lines that go: 0
+
+### R5-T11-3 Fetched title for a Related Item without a Digest
+- Verdict: stays
+- Merged from: S04-17
+- What it is, and which older thing it serves: A current Restore can retain a link even if it drops the target Digest.
+- Places:
+  - `test/related-items.test.ts:23-27,36,43-53,65` (`digestless`): keep the seed, fetched title, position and deletion expectations.
+  - `src/features/item/core/digest-reads.ts:22-34` (`relatedRows`): keep the left join and title projection.
+  - `src/core/kernel/item-title.ts:5-7` (`itemTitle`): keep the coalesce.
+- Proof: Picks check Digests at `src/features/related/core/related-input.ts:50-74`, but Restore inserts independently. Two otherwise valid Digest records with the same primary key for different Items leave the second uninserted under `src/features/backup/core/restore-rows.ts:91-98`. Both Items remain. The pair references only those Items (`src/core/schema/related-tables.ts:20-25`), and `src/features/backup/core/backup-tables.ts:132-136` and `src/features/backup/core/restore-rules.ts:60-61` require no Digest. Duplicate handling is exercised at `test/restore-rows.test.ts:76-89`. The Related Items fixture dates to 75b6f1c9 (#251, 2026-11-11).
+- What you tried to save it: Current completed Exports reconcile concurrent changes. No interrupted Export or old migration is needed. In memory with the current migrations, two conflicting inserts changed 1 then 0 rows, the pair inserted, foreign_key_check returned no rows and the left join returned the fetched title. This tested SQL, not the upload path.
+- Must keep working, and how to check it: Restore a zip with that duplicate ID and no configured Provider. Check the dropped Digest count and the fetched title in the source Item's related list. An inner join would lose the link.
+- Step first: none
+- Goes before or with: T11-1 can simplify the join predicate while keeping the left join.
+- Rough lines that go: 0
+
+### R5-T11-4 Restore test helpers still accept missing setup
+- Verdict: delete now
+- Merged from: S16-12
+- What it is, and which older thing it serves: A local test setup mode left by retired Restore cases.
+- Places:
+  - `test/restore-rows.test.ts:20` (`describe`): end the description after “leaves out”. Remove the claim about anchoring Highlights again.
+  - `test/restore-rows.test.ts:45-48` (`started`): require `prepare` and call `await prepare(target)`.
+  - `test/restore-rows.test.ts:53-56` (`restored`): require the same callback and forward it.
+- Proof: c9f74409 (#1036, 2026-12-13) introduced optional setup. 28bc8046 (#1162, 2026-12-24) removed calls without it, including the lost-text Highlight case. The only direct call at line 78 passes saveProvider. Line 111 passes the helper to `test/missing-text-fixtures.ts:85-106`, which requires and passes a repair observer.
+- What you tried to save it: The missing-file case needs no Provider but still supplies setup. Neither surviving case checks Highlight placement.
+- Must keep working, and how to check it: Run restore-rows for queued Digests, dropped rows, missing text and repair bounds. Keep production reanchoring.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: three optional markers and one clause.
+
+### R5-T11-5 Arbitrary replacement destination in the visitor redirect
+- Verdict: delete now
+- Merged from: S27-2
+- What it is, and which older thing it serves: Topic redirects used to supply a destination. The remaining event can only redirect to the Library.
+- Places:
+  - `web/src/app/App.tsx:38` (visitor effect): call `replace(visit)`. Keep the Library import for line 18.
+  - `web/src/base/routing.ts:32,131-133` (`Route.replace`): remove the destination from the signature, implementation and dispatched event.
+  - `web/src/base/route-state.ts:43,200-204` (replace event and reducer): drop `to`, use `settled(LIBRARY_PATH)` and `back: null`.
+- Proof: ccddf067 (#1436, 2026-12-30) removed the Topic key redirect. Searching replace callers and event constructors leaves App.tsx:28,38 as the only sender through routing.ts:132. The destination is always / (`web/src/base/address.ts:9`), never an Item.
+- What you tried to save it: Browser history writes named replace are outputs. Rapid opens and Item steps call `replaced` separately at route-state.ts:167,198 and still need back addresses. A delayed effect still needs the visit guard at line 189.
+- Must keep working, and how to check it: Redirect a visitor from an owner page without pushing history, ignore a stale visit and step through Items then go back. Check route-state tests.
+- Step first: none
+- Goes before or with: change sender and reducer together.
+- Rough lines that go: two lines and a parameter across three files.
+
+### R5-T11-6 Alternatives for missing SQL expressions with fixed operands
+- Verdict: delete now
+- Merged from: S36-7, S38-21, U3-8
+- What it is, and which older thing it serves: Unreachable JavaScript alternatives after Drizzle combines predicates. No old version required. At every place below retain the complete original expression. Where a definite SQL type is needed, wrap the combination in a Drizzle SQL template with just that interpolation, for example `` sql`${and(held, quiet)}` ``.
+- Places:
+  - `src/core/digest-state/digest-marker.ts:65,79,86` (`markAttemptsSpent`, `keptNotUpdated`, `unusableInput`): drop the zero alternatives.
+  - `src/core/digest-state/digest-opening.ts:19,35-39,45,65,69,73,77,85` (`eligibleDigest`, `owedDigest`, `digestCurrent`, `digestAfterFetch`): drop all eight zero alternatives.
+  - `src/core/digest-state/digest-source.ts:11` (`hasDigestSource`): drop the zero alternative.
+  - `src/core/digest-state/digest-stored.ts:32,77` (`digestOn`, `digestStillOwed`): drop both zeros. T11-1 already removes the first combination.
+  - `src/core/digest-state/digest-sweep.ts:31-37` (`openingOwedDigests`): drop the zero alternative.
+  - `src/core/jobs/job-finish.ts:1,44` (`whileHolding`): import sql and remove the second holding call.
+  - `src/features/digest/core/digest-retry.ts:61` (`live`): drop the zero alternative.
+  - `src/features/related/core/related-after-digest.ts:23` (`relatedAfterDigest`): drop the zero alternative.
+  - `src/features/backup/core/export-checkpoint.ts:14-18,39` (`atParts`, `sliceHolds`): remove the ID-only and held-only alternatives. Keep the explicit early return for a null checkpoint at line 30.
+  - `src/features/backup/core/restore-job.ts:1,83,100-103` (`savedUnit`, `handedOver`): import sql and remove the second holding call and ID-only alternative.
+  - `src/features/github/core/github-cooldown.ts:19` (`cooldownActive`): drop the zero alternative.
+  - `src/features/ai/core/ai-kind.ts:29` (`defineAiKind`): drop the zero alternative. Keep languageHolds.
+  - `src/features/ai/core/ai-kind-model.ts:60` (`attemptedTask`): drop the zero alternative. Keep both start conditions.
+  - `src/features/x/core/x-owed-reads.ts:22-28` (`owedXRead`): drop the zero alternative.
+- Proof: Installed `node_modules/drizzle-orm/sql/expressions/conditions.js:26-55` returns undefined only with zero defined operands. The declarations at conditions.d.ts:63,80 also allow undefined for nonempty calls. A tree search for SQL, equality, held and holding fallbacks found the sites above. Each has a fixed comparison, SQL fragment, existence check or negation. Even the optional-input cases always include `holding` (`src/core/jobs/job-rows.ts:72-73`) or language SQL (`src/features/ai/core/ai-settings-revision.ts:17`, passed through ai-kind.ts:26-30). History spans several changes including 15edc827 (#1220, 2026-12-25) and 71e9f1fc (#1441, 2026-12-30). No change of database behaviour is needed.
+- What you tried to save it: An expired job, absent Provider, empty result or false condition affects execution, after construction. In the installed SQLite dialect both operators returned undefined for only undefined, but preserved SQL 0 with an optional operand absent. The original and wrapped SQL and parameters matched for 0 alone and for 0 combined with 1. Keep `src/features/backup/core/restore-rows.ts:62`, where the parent list can actually be empty.
+- Must keep working, and how to check it: Keep claim, Provider, generation, state, parts and quiet checks on both platforms. Run typecheck, job-claims, digest-state, export-changes and restore-run. Avoid casts and non-null assertions (`oxlint.config.ts:87-88`).
+- Step first: none
+- Goes before or with: coordinate digest-stored with T11-1.
+- Rough lines that go: 26 fallback expressions, little net line change.
+
+### R5-T11-7 Four insert-only columns in the Item revision trigger
+- Verdict: my choice, delete after a step
+- Merged from: S41-6
+- What it is, and which older thing it serves: The generator automatically watches even fields that no current product update assigns. This would protect future edits.
+- Places:
+  - `src/features/item/core/item-revision-triggers.ts:8,82-84,92-93` (`itemTriggers`): exclude id, normalized_url, original_url and added_by_token from the shown update list in addition to the reading exclusions. Keep saved_at. The OLD id at line 93 is already handled by T04-4 through ROWS.update at line 14.
+  - `migrations/0000_library.sql:974` (`item_revisions_items_update`): omit those four names in the regenerated baseline. Leave the stored columns and insert trigger intact.
+- Proof: b18827cf (#1092, 2026-12-20) introduced the trigger, folded into d912940c (#1400, 2026-12-28). The four values enter at `src/features/item/core/item-insert.ts:26-35` or Restore insert (`src/features/backup/core/restore-rows.ts:91-98`). Searched Item update sets and direct SQL, including the spread at `src/features/item/core/publish-sequence.ts:29-33,79-80`, `src/features/item/core/settle.ts:16-28` and withdrawal at `src/features/item/core/item-withdrawal.ts:52-76`. None of the product updates writes these four.
+- What you tried to save it: `tools/sample-instance/seed.ts:111` calls `tools/sample-instance/saved-dates.ts:30-32`, which updates saved_at. In migrated SQLite that update raised both sample revisions by one. Keep this live event. The injected URL changes at `test/digest-key-retry.test.ts:48` and `test/openapi.test.ts:66` are fixture SQL. The former already fires a digest_marker update and checks the address and response, the latter supplies a URL. Neither needs a revision bump on the URL itself.
+- Must keep working, and how to check it: Run library-change-triggers (generator comparison at `test/library-change-triggers.test.ts:150`), digest-key-retry and openapi. Verify title and saved_at updates raise revisions and reading-only changes do not.
+- Step first: Inspect each database with `SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='item_revisions_items_update';`. Install the regenerated trigger during baseline conversion and compare its definition again. No row conversion.
+- Goes before or with: baseline and T04-4. Preserve any changes to the reading exclusions and the separate linked trigger.
+- What you lose: Automatic revision bumps if a later build edits one of these four fields or someone updates it directly in SQL.
+- Rough lines that go: four SQL list entries, no whole trigger.
+
+### R5-T11-8 Paired null checks in tidying
+- Verdict: stays
+- Merged from: S56-14
+- What it is, and which older thing it serves: Type narrowing for a current left join.
+- Places:
+  - `src/features/catalog/core/filing.ts:31-32,40` (`filingReads`): keep the two fields and left join.
+  - `src/features/catalog/core/tidy-kind.ts:95-105` (`tidyInput`): keep both null checks.
+- Proof: A matched Digest has a required title (`src/core/schema/digest-tables.ts:30-34`). An undigested Item still enters the library read at tidy-kind.ts:52-56. The projection independently types the two values as nullable, while SentSchema at lines 32-35 requires a string.
+- What you tried to save it: Removed just the title check in the copy. Typechecking failed at tidy-kind.ts:105 with TS2322, string or null cannot be assigned to string. Restoring it passed. Pairing the fields in a different result type would be a refactor of the shared read, also used in correction.ts:83 and tidyings.ts:57. There is no separate runtime fallback.
+- Must keep working, and how to check it: Typecheck and run tidying with both digested and undigested Items. Only matched Digests supply titles to the task.
+- Step first: none
+- Goes before or with: independent of T11-1's join simplification.
+- Rough lines that go: 0
+
+### R5-T11-9 Job fixture accepts an unused initial attempt count
+- Verdict: delete now
+- Merged from: U5-27
+- What it is, and which older thing it serves: Unused local fixture input, with no older caller found. The separate digested helper already goes under T11-1.
+- Places:
+  - `test/job-claims.test.ts:33,59,71` (`JobSeed`, `job`): delete the optional attempts field and its destructured default. Bind literal 0 in its existing SQL slot.
+- Proof: 218344bd (#1242, 2026-12-25) introduced the option. All 20 calls at lines 84-205 omit it. The helper is local and no other module supplies seeds. T11-1 already removes `test/digest-state.test.ts:46-58,139` including the unused spread.
+- What you tried to save it: Expired claims still start at zero. Lines 168-180 observe subsequent increments and line 189 explicitly sets two attempts for the reset case after seeding.
+- Must keep working, and how to check it: Run job-claims and retain the increment and reset assertions through line 201.
+- Step first: none
+- Goes before or with: independent of the digest-state fixture deletion.
+- Rough lines that go: one field and one default.

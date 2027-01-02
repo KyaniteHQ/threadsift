@@ -1,0 +1,88 @@
+<!-- nearest known entries: T02-5, T01-5, T02-4, R2-T01-1; places not in those: none; places in no known entry at all: none -->
+### H04-8 Column defaults that only an old row needed
+- Kind: removal
+- What / which older thing it serves: `digests.from_comments` default `'[]'` and `ai_settings_revision.language` default filled the rows that existed when 0002 added the columns.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `src/core/schema/ai-settings-tables.ts:55`; `migrations/0002_one_digest.sql:93,206`.
+- Proof: The only insert into `digests` (`digestReplaced`, `src/core/digest-state/digest-stored.ts`) gets `fromComments` from `digestStored`. No TypeScript inserts into `ai_settings_revision`; its one row comes from `migrations/0000_library.sql:1612`. The project's own rule allows a default only when an insert leaves the column out. `highlights.note_revision` keeps its default, because `highlight-save.ts:51` leaves it out.
+- Needs a step first: only with the new baseline. Its seed row must then name the language `en`.
+
+<!-- nearest known entries: T02-5, T01-5, T02-4, T01-1; places not in those: none; places in no known entry at all: none -->
+### H06-10 Column defaults that only an `ALTER TABLE ... ADD` needed
+- Kind: removal
+- What / which older thing it serves: They filled existing rows when the column was added to a filled table.
+- Places: `digests.from_comments` default `'[]'` (`src/core/schema/digest-tables.ts:36-38`, migration `0002_one_digest.sql:206`); `ai_settings_revision.language` default (`src/core/schema/ai-settings-tables.ts:55`, migration `0002_one_digest.sql:93`).
+- Proof: The writer of a Digest passes `typeof digests.$inferSelect` without `id`, so it always gives `from_comments` (`src/features/digest/core/digest-writes.ts:16`), and a Restore names all columns. The project rule says to give a default only when an insert leaves the column out. For `language`, the code only updates the one row; the seed insert in `0000_library.sql:1612` leaves the column out, so the baseline's seed must name `'en'`. `highlights.note_revision` and `ai_tasks.answer_refusals` keep theirs, because inserts leave them out.
+- Needs a step first: part of the one baseline.
+
+<!-- nearest known entries: T02-4, T05-7, T05-14, T01-1; places not in those: none; places in no known entry at all: none -->
+### H11-11 Tests of the conversions
+- Kind: removal
+- What / which older thing it serves: Libraries of the builds before migrations 0002, 0006, 0007 and 0008.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (used only by these four).
+- Proof: They build an older schema (`olderLibrary`) and check the conversion. With a baseline there is no older schema to build. `test/d1-migrations.test.ts` applies the files to an empty D1 and stays.
+- Needs a step first: H11-8.
+
+<!-- nearest known entries: T02-7, T01-6, R2-T01-1, T09-2; places not in those: src/core/schema/item-tables.ts:19-33; places in no known entry at all: src/core/schema/item-tables.ts:19 -->
+### P01-6 CHECKs written into the column type
+- Kind: removal
+- What / which older thing it serves: Six columns carry their CHECK inside a custom column type. This lets a migration add the column to an existing table without a rebuild.
+- Places: `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`), `src/core/schema/digest-tables.ts:17-25` (`fromCommentsColumn`), `src/core/schema/export-tables.ts:18-23` (`copyStateColumn`), `src/core/schema/item-tables.ts:19-33` (`digestMarkerColumn`, `readingProgressColumn`), `src/core/schema/job-tables.ts:30-33` (`attemptSuppliedColumn`).
+- Proof: Commit cb111184 (#955) gives the reason: the CHECK is on the column "to keep Drizzle Kit from rebuilding the Items table". In a fresh baseline an ordinary `check()` holds the same rule. The rules themselves stay. `fromCommentsColumn` also parses and writes JSON; that part stays.
+- Needs a step first: the new baseline of P01-1.
+
+<!-- nearest known entries: T02-7, T01-6, T02-1, T01-4; places not in those: src/core/schema/job-tables.ts:60; places in no known entry at all: src/core/schema/job-tables.ts:60 -->
+### P02-5 CHECKs hidden inside the type of a column
+- Kind: removal (of the workaround; the rules stay)
+- What / which older thing it serves: A `customType` puts a constraint into the column type, so that an existing database could get the column with `ALTER TABLE ADD COLUMN` and no rebuild.
+- Places: `src/core/schema/item-tables.ts:22-28`, `:53` (`digestMarkerColumn`); `src/core/schema/job-tables.ts:30`, `:60` (`attemptSuppliedColumn`). `readingProgressColumn` goes with P02-1. Same trick outside this share: `ai-settings-tables.ts:46`, `export-tables.ts:20`, `digest-tables.ts:17`.
+- Proof: D1 refuses `ADD CONSTRAINT` (`docs/architecture/database-and-search.md:39`), and the columns came with 0511eadb (#967) and b18827cf (#1092) for databases that already existed. A table created from one baseline can have a plain column and an ordinary `check()` with the same rule.
+- Needs a step first: new baseline.
+
+<!-- nearest known entries: T02-1, T01-4, T11-1, R3-T12-1; places not in those: src/core/schema/item-tables.ts:19-33; places in no known entry at all: src/core/schema/item-tables.ts:19 -->
+### P08-2 `reading_progress` in the revision triggers
+- Kind: removal
+- What / which older thing it serves: the set `READING_COLUMNS` leaves the column `reading_progress` out of the update trigger. The column belonged to the removed Read state and is always null.
+- Places: `src/features/item/core/item-revision-triggers.ts:8,84`; column and its two CHECKs `src/core/schema/item-tables.ts:19-33,54,64-67`; `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: no code writes or reads the column (search over src, web, extension, tools). `test/restore-row-rules.test.ts:28` says so itself, and the doc says it stays only because a table CHECK names it. Once it is gone, `opened` is the only name left to leave out.
+- Needs a step first: part of the new baseline of the migrations (the table `items` is rebuilt); the owner's databases get the same change.
+
+<!-- nearest known entries: R2-T02-2, T13-2, R2-T08-1, T10-4; places not in those: src/features/item/core/search-rebuilt.ts:84, src/features/item/core/search-rebuilt.ts:257, src/features/item/core/search-rebuilt.ts:272; places in no known entry at all: src/features/item/core/search-rebuilt.ts:84, src/features/item/core/search-rebuilt.ts:257, src/features/item/core/search-rebuilt.ts:272 -->
+### P09-14 The delete before the rebuilt search rows
+- Kind: unsure
+- What: `searchRebuilt` first deletes the search rows of its Items, and takes its choice of Items as a free condition (`which`). Both suited the search fill for libraries from before the new search (`search-fill.ts`, added in 058f65f8, deleted in fdecfec6).
+- Places: `src/features/item/core/search-rebuilt.ts:84,257,272`; only caller `src/features/backup/core/restore-search.ts:16`
+- Proof so far: Restore is now the only caller. It starts from an empty library, no Restore phase before `search` writes `search_parts`, and the step commits its rows and its cursor in one batch, so there should be nothing to delete. But the earlier Restore code deleted too, and I did not prove that no running job can write a search row during a Restore. `holds` must stay: an Item can be deleted while a Restore runs.
+- Needs a step first: none
+
+<!-- nearest known entries: T02-4, T02-2, T01-4, T02-1; places not in those: test/one-digest-migration.test.ts:1-123; places in no known entry at all: none -->
+### P25-1 Test file for the conversion to "one Digest" (migration 0002)
+- Kind: removal
+- What / which older thing it serves: the whole file tests only that a library of schema 0001 (with `reading_progress`, `read_to_end`, `summary`, `proposals`, `log_entries`, stored Reddit text, a Workers AI/OpenRouter Provider row) is converted by `0002_one_digest.sql`.
+- Places: `test/one-digest-migration.test.ts:1-123` (`LIBRARY` 19-40, `LATER_RESTORE` 42-45, the three tests 47-123). Its helpers `olderLibrary`, `converted`, `OPEN_RESTORES`, `FAILED_RESTORE`, `assertRefusedWhole` are in `test/migration-fixtures.ts`, which only the four `*-migration.test.ts` files import.
+- Proof: with empty storage and one baseline, no database ever holds the 0001 schema, so no current run executes the statements that this file checks. The Worker runner keeps its own test, `test-worker/migrate.test.ts`, which names no particular migration.
+- Needs a step first: convert every own Instance to the newest schema, then replace the chain with the baseline. The file goes together with migration 0002.
+
+<!-- nearest known entries: T02-5, T02-4, T01-5, R2-T01-1; places not in those: none; places in no known entry at all: none -->
+### Q1-2 Column defaults that exist for rows older than the column
+- Kind: removal
+- What / which older thing it serves: `digests.from_comments` DEFAULT `'[]'` and `ai_settings_revision.language` DEFAULT `'en'` were needed by `ALTER TABLE ... ADD ... NOT NULL` on tables that already held rows.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `src/core/schema/ai-settings-tables.ts:55`; `migrations/0002_one_digest.sql:93,206`.
+- Proof: the only writer of `digests` outside a Restore is `digestReplaced` (`src/core/digest-state/digest-stored.ts`), called by `digestWrites`, whose input type requires every column; a Restore names the column too (`backup-tables.ts:90`). `ai_settings_revision` is inserted once, by the first rows of migration 0000, and afterwards only updated (`ai-settings-revision.ts:39`).
+- Needs a step first: the baseline of Q1-1, whose first row must name the language itself. Without the `digests` default, `digestReplaced` should take a type that requires the field.
+
+<!-- nearest known entries: T02-8, T03-2, T23-8, T03-1; places not in those: src/features/backup/core/backup-tables.ts:36-41; places in no known entry at all: src/features/backup/core/backup-tables.ts:36 -->
+### Q1-3 Column `source` of `threads` and `thread_comments`
+- Kind: removal
+- What / which older thing it serves: it told Reddit threads from X threads. Reddit threads are no longer stored since 71e9f1fc (#1441).
+- Places: `src/core/schema/thread-tables.ts:23,41` with both composite foreign keys and both checks; `uniqueIndex("items_id_source")` in `src/core/schema/item-tables.ts:72`, which exists for those keys; `THREAD_SOURCES`, `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; `Owner.source` in `src/features/item/core/thread-store.ts`; filters in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts:36-41`.
+- Proof: `threads_source_check` allows only `'x'`, and the value is copied from the Item at each write. Every filter on it is therefore always true. What would go with it is the database rule that a thread belongs to an X Item; the callers already store threads for X only. A plain foreign key on `item_id` stays needed.
+- Needs a step first: schema change through the baseline, and a fresh Export, because the column is in the Export.
+
+<!-- nearest known entries: T02-3, T08-10, T28-4, T31-15; places not in those: web/src/paste/paste.css:169-171; places in no known entry at all: web/src/paste/paste.css:169 -->
+### U4-15 Colour of the paste card's address and note
+- Kind: removal
+- What / which older thing it serves: it restores the text colour for lines that nothing mutes.
+- Places: `web/src/paste/paste.css:169-171` (`.ps :is(.ps-url, .ps-sub)`)
+- Proof: `.ps` already sets `color: var(--text)` at line 150, and no rule in between changes it. The two classes then have no rule, so remove them from `web/src/paste/PasteCard.tsx` unless a test needs them.
+- Needs a step first: none
+

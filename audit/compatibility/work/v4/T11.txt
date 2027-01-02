@@ -1,0 +1,21 @@
+# T11, hunt round 3
+
+Checked at d87f10a4, by reading the code.
+
+## Covered
+- P08-3 -> T11-1. The three reads it names besides the rule (`thread-generation.ts`, `thread-store.ts`, `item-selection.ts`) and the column `ahead` in `test/restore-fixtures.ts` are in the entry. It wants to remove `tools/checks/writes/derived-rows.ts:251-252`; the entry is right that these two exemptions stay with a new reason.
+- P09-1 -> T11-1 (every file it lists is in the entry)
+- P15-1 -> T11-1. One place, `src/features/item/core/item-revision-triggers.ts:10` (`"generation"` in `LINKED_COLUMNS`), was missing in v1 to v3. It is settled in `v4/T02.md`, section CHANGE T11-1 (from P15-3), with the SQL trigger and the step for it. Its remark that a later paste can fail on a key when such a row is overlooked is in the CHANGE of round 1.
+- Q1-4 -> T11-1
+- Q10-1 -> T11-1
+- Q8-1 -> T11-1. Its open point about `keptByDigest` is answered there: the form with `kept = 1` and `covered` stays. A new refusal in Restore is named there as an option.
+- P08-8 -> T11-2
+- Q10-10 -> T11-2. Its open question is answered there: without the exemption `check:stored-state` fails, so only the reason text changes.
+
+The candidates of this round name one or two read-only queries for the step. All three in T11-1 (the third comes from its CHANGE in round 1) are needed.
+
+## Changes to known entries
+None from this file. See `v4/T02.md` for CHANGE T11-1.
+
+## New entries
+None.

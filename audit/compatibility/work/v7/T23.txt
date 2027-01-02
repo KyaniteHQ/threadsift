@@ -1,0 +1,130 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 6
+
+## Covered
+- H02-9 -> T23-3 (keep the shared node shape)
+- H02-11 -> T23-7 and its k6 correction, T23-2 and the v1 T23 prompt examples under “Looked old but stays”. The helper at `test/digest-prompt.test.ts:24` supplies the same arbitrary strings to the prompt test. The article illustrates selection, without creating stored comments or invoking CommentId.
+- H03-14 -> T23-3 (`src/features/source/core/thread-parse.ts:82` already appends a root marker)
+- H05-5 -> T23-1, T23-2
+- H05-6 -> T23-1 including the k6 T25 fixture correction
+- H07-2 -> T23-1, T23-2
+- H07-3 -> T23-1, R2-T30-7, T23-7
+- H07-4 -> T23-3 (the parent visibility test can go independently of any new Restore restriction)
+- H10-2 -> T23-8 as corrected by T03-1, T03-2 and T03-3
+- Q10-13 -> T23-8, T03-1, T03-2, T03-3
+- Q12-8 -> T23-8, T03-2, T23-1, R2-T30-7, T23-7
+- Q14-26 -> R5-T10-6, R5-T04-106, R5-T10-1, R5-T23-4
+- Q14-45 -> R5-T22-2, R5-T23-6, R5-T30-4
+- U2-12 -> R1-T29-2 (v5 T29 correction)
+- U2-57 -> T30-12 (v5 T30 correction)
+- U2-69 -> T30-12 (k6 T22 correction)
+- U3-49 -> R5-T02-112, R5-T23-119, R5-T23-4
+
+## Changes to known entries
+
+## New entries
+### R6-T23-1 Empty projection for an ignored root
+- Class C, stays (tidying only). Merged from Q14-58. R5-T23-104 covers the dataset. The selected div at `web/src/reader/PostText.tsx:55` normally passes, but the recursive adapter at `web/src/reader/dom-projection.ts:49-71` must return null for ignored children. Removing the substitute at line 79 requires another null check, a cast or separate root handling.
+
+### R6-T23-2 Full Highlight on a stale removal
+- Class C, stays (tidying only). Merged from Q4-20. Beyond R5-T23-18, `src/features/item/core/highlight-removal.ts:52-58` reuses highlightOf for the current snapshot promised at `src/features/item/http/highlight-routes.ts:120-122,173` and checked at `test/highlight-note.test.ts:158`. Only id and note reach reconciliation at `web/src/reader/Highlights.tsx:154-157`, but narrowing requires a replacement projection and contract at `src/core/contract/highlight-contract.ts:71-74` and `web/src/data/keeping-api.ts:56-74`. The conflict was introduced in ea72726c before the Reader handled it in c12384c7. No retired consumer.
+
+### R6-T23-3 Whole rows for Highlight reads and saves
+- Class C, stays (tidying only). Merged from U1-20. `src/features/item/core/highlights.ts:47-77,93,100-104` and `src/features/item/core/highlight-save.ts:31,61,75` use implicit full rows. Omitting itemId, createdAt and hint requires explicit projections and narrower row types. The fields remain live for matching, ordering and reanchoring.
+
+### R6-T23-4 Whole rows for X checks
+- Class C, stays (tidying only). Merged from U1-30. `src/features/x/core/x-check-state.ts:18,54-58,231-246` uses the inferred table row for reads and completion. Trimming these results requires separate projections and types. The key still selects the run, and `src/features/x/core/x-check-end.ts:30-53` uses the completed row for reporting and settling the reservation.
+
+### R6-T23-5 Result of waiting for idle jobs
+- Class C, stays (tidying only). Merged from U2-52. All 19 calls await completion. `test/library-fixtures.ts:128-137` directly returns the polling promise. Discarding its count requires wrapping the same wait, and dropping the return alone would let callers proceed early.
+
+### R6-T23-6 Path to the generated Extension config
+- Class C, stays (tidying only). Merged from U2-89. `tools/checks/lint/require-tsconfigs.ts:20-22,31-35` passes the path alongside the other two config paths. Inlining it moves the same string into textAt and eliminates no validation or alternate path.
+
+New removals: 3, new places or corrections: 1, new unsure: 0, new stays: 6
+
+## Covered
+- U5-44 -> T30-12 (v3/T22 explicitly covers both options and the mapping)
+- U5-52 -> R5-T14-2, R5-T22-2, R5-T30-4, R5-T23-6 (retain the distinct verdicts for these exports)
+- V07-13 -> R5-T23-107 (the selector is evidence, the label fallback is already listed)
+- V18-15 -> T23-2 (already considers forged Restore, keeps nullable storage for more rows and normalizes the wire author)
+- V23-7 -> R5-T23-17 (renew remains necessary inside the hook)
+- V35-4 -> T23-4 (comment-view.ts:129 still selects dropped for the current filter)
+- V37-11 -> R2-T30-7 (swapping the Items leaves the X rows and Digest correctly assigned to Item 1)
+- V41-1 -> T01-1 (retain the vocabulary in the baseline)
+- V42-9 -> R5-T02-112, R5-T23-119 (best cost, initials and first result)
+- V44-9 -> R5-T23-101 (the button binding needs no separate change)
+- V47-3 -> T01-1, T06-3, T09-2, T20-1 (whole migration, Restore protection, Export invalidation and scope conversion)
+
+## Changes to known entries
+### CHANGE R5-T23-18
+- From: V52-17, V54-6
+- Correct: The earlier judgment covers projecting the answer inside the Reader. Its claim that the server needs a complete Highlight on this conflict is wrong. The owner-only DELETE at `src/features/item/http/highlight-routes.ts:108-112,159-173` has one web caller. Only id and note reach withNote at `web/src/reader/Highlights.tsx:142-166`. Even a concurrent reanchor leaves the panel using its existing anchor. The request names the id, but keeping it in the answer preserves the current update and its validation. No agent route, Extension, bot or other consumer of HighlightConflictSchema or dropHighlight turned up.
+- Add places: `src/features/item/core/highlight-removal.ts:23,52-58` (RemovedHighlight, removeHighlight) narrow stale.highlight to Pick<Highlight, "id" | "note"> and actually return only those two fields. Destructure highlightOf(row) after the library and missing-row checks to retain the corrupt attached-row refusal at `src/features/item/core/highlights.ts:68-70`. Leave full reads and creation at :100-111.
+- Add places: `src/core/contract/highlight-contract.ts:71-74` (HighlightConflictSchema) keep error and use z.object({ id: Recorded.id, note: Recorded.note }) for highlight. Keep the full schema at :57-67. At `src/features/item/http/highlight-routes.ts:50-51,120-123` revise STALE_REMOVAL and the 409 description to promise the id and current note including revision. Line 173 forwards the narrowed object unchanged.
+- Add places: `web/src/data/keeping-api.ts:56-58,73-75` narrow the changed result to that same Pick. Keep parsedBody with the shared schema, the request and the existing spread. No extra client projection. At `test/highlight-note.test.ts:153-160` require held to exist, assert both the raw and parsed highlight equal { id, note: held.note } and retain the full stored object and search assertions. Parsing alone can strip extras.
+- Verdict changes to: delete after a step (class B, wire fields target, selector, status and attached start only). ea72726c (#1451, 2026-12-30) introduced the reply. c12384c7 (#1452, 2026-12-31) consumes only the note update. Finish in-flight operations, close old Readers, deploy the server and matching web bundle together, then reopen or reload every tab. An old parser rejects the smaller 409. No stored conversion. Keep the revision guard, library check, 404, 409, panel reopening and success revision. The isolated route test passed with the smaller raw payload.
+
+## New entries
+### R6-T23-101 Shared gap on the X permalink
+- Verdict: stays (class C, tidying only). Merged from: U4-50. The later gap at `web/src/reader/reader.css:502-504` wins. Splitting :458-461 just redistributes shared flex rules.
+
+### R6-T23-102 Window height in comment folding
+- Verdict: stays (class C, tidying only). Merged from: V07-16. The mounted box has a slot at `web/src/reader/ReaderPane.tsx:46-56` and detached boxes fail the height test. Removing innerHeight at `web/src/reader/comment-fold.ts:14-18` needs another nullable closest guard or a different way to pass the slot.
+
+### R6-T23-103 Empty root for a selection
+- Verdict: stays (class C, tidying only). Merged from: V07-17. `web/src/reader/highlight-draft.ts:40-48` selects the Markdown div, but the recursive adapter at `web/src/reader/dom-projection.ts:49-79` must still return null for buttons and ignored descendants. Removing the substitute needs a replacement guard or separate root adapter.
+
+### R6-T23-104 Null post after publication
+- Class: A (publication once forwarded nullable postText)
+- Verdict: delete now
+- Merged from: V12-7
+- What it is, and which older thing it serves: A second conversion of a missing post to empty text after publication has already converted it.
+- Places:
+  - `src/features/item/core/highlight-places.ts:13` (DisplayedAfter.post) use post?: string | undefined.
+  - `src/features/item/core/highlight-places.ts:57` (anchorOf) keep the undefined skip and pass after.post directly to project.
+- Proof: 3b698d68 (#638, 2026-11-20) forwarded sequence.postText. 07b3f982 (#1192, 2026-12-25) carried the fallback into this module. fdecfec6 (#1447, 2026-12-30) normalized null before postMarkdown at `src/features/item/core/publish-sequence.ts:112-114`. Searches for DisplayedAfter, displayedBesideThread, anchoredOutcome and anchorWrites found no other nullable producer.
+- What you tried to save it: Restore returns text or omits post at `src/features/item/core/highlight-restored.ts:18-28,67-70`. Comment-only updates omit it at `src/features/item/core/highlight-publish.ts:54-56` and `src/features/item/core/highlight-places.ts:163`. Retries reuse displayed at `src/features/item/core/highlight-anchoring.ts:90,103-104`. No serialized input supplies this intermediate object.
+- Must keep working, and how to check it: Empty published text reanchors against an empty string. An omitted post leaves its Highlights alone. Run highlight-anchor and typecheck.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two expression fragments
+
+### R6-T23-105 Guessing list spacing from the number of children
+- Class: B
+- Verdict: delete now
+- Merged from: V14-13
+- What it is, and which older thing it serves: A second loose-item rule for a missing parser flag. No older build identified.
+- Places:
+  - `src/core/contract/gfm-markdown.ts:129` (spacingOf) delete `?? item.children.length > 1`. Keep the lookup and cached spacing.
+- Proof: 8a01648e (#1392, 2026-12-28) added the fallback. Both HAST_HANDLERS consumers use the same remark pipeline at `src/core/contract/text-projection.ts:64-67` and `web/src/reader/MarkdownTree.tsx:110-111`. Installed mdast-util-from-markdown/lib/index.js:411-420 initializes every list item with _spread false, :399 sets true for loose items and :1125-1128 copies the boolean. The predicate works directly without narrowing or a cast.
+- What you tried to save it: Nested, empty and multi-block items use the same token creation. Input and Restore supply text, never a hand-built list tree. No intervening plugin deletes spread. False already bypasses the child-count rule.
+- Must keep working, and how to check it: Compare tight, loose, nested and task lists in Reader and server projection. Keep defaultHandlers.listItem and the shared spacing cache at :134-144. Reader text tests passed.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one fallback expression
+
+### R6-T23-106 Looking up the current Zod issue again
+- Verdict: stays (class C, tidying only). Merged from: V25-5. At `src/core/contract/zod-reasons.ts:3-8,18-20,69-71` each map has the issue. Passing it directly changes the helper signature and both calls to replace an indexed read. The non-union branch stays.
+
+### R6-T23-107 Building a thread before joining replies
+- Verdict: stays (class C, tidying only). Merged from: V32-15. `src/features/x/core/x-thread.ts:131-153,167-176,227-229` shares the actual parser. `src/features/source/core/thread-parse.ts:65-82` checks escaped row sizes while building nodes. Splitting validation from construction needs another path while the joined parse still needs every field. Ranking at `src/features/x/core/x-replies-ranked.ts:191-193` and `test/bot-skills-examples.ts:50` also check the result kind.
+
+### R6-T23-108 Second comment check in a storage test
+- Verdict: stays (class C, tidying only). Merged from: V51-6. At `test/x-thread-storage.test.ts:73-86` deep equality establishes the child at runtime but find still returns a possibly missing node. An existence assertion replaces the conditional. Keep the author and body comparison.
+
+### R6-T23-109 Old post key in the projection test
+- Class: A (post key before bare comment IDs)
+- Verdict: delete now
+- Merged from: V54-3
+- What it is, and which older thing it serves: A post fixture supplies the retired DOM key "post".
+- Places:
+  - `test/reader-text.test.ts:7,172` import POST_KEY from ../web/src/reader/highlight-target.ts with the web imports and use targetKey: POST_KEY.
+- Proof: cbe7e6f7 (#198, 2026-11-10) used "post". de5a7793 (#806, 2026-11-26) changed it to "#post". The later fixture in 1bff8d65 (#1383, 2026-12-28) used the old spelling. A targetKey search found this one literal. `web/src/reader/OriginalPost.tsx:41` passes POST_KEY and `web/src/reader/PostText.tsx:55` writes it to data-target.
+- What you tried to save it: "post" can currently denote a comment at `web/src/reader/highlight-target.ts:16-21`. This test renders POSTS with itemId and no spans at `test/reader-text.test.ts:168-182`. It compares text and failed pictures, never comment dispatch. Preserve the API kind and comment parsing.
+- Must keep working, and how to check it: Run reader-text with loaded and failed pictures and pasted text. Keep keyOf and targetOfKey at `web/src/reader/highlight-target.ts:12-21`.
+- Step first: none
+- Goes before or with: independent of T23-7
+- Rough lines that go: one retired literal, one import added
+
+Verification on d87f10a4 in a disposable copy with all three removals and the narrowed conflict response: pnpm run typecheck passed for app and Extension. Separate pnpm test runs passed reader-text (3), highlight-note (13, including raw conflict shape) and highlight-anchor (5). Dependencies were linked with local Vite scratch space. The sandbox denied interface enumeration, so the copy supplied an empty interface list. No live or browser run. The copy was removed.
+

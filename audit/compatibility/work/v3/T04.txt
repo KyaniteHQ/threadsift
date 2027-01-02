@@ -1,0 +1,40 @@
+# Theme 04, hunt round 2
+
+Checked at d87f10a4. P29-4 was carried out in a throwaway copy, since deleted.
+
+## Covered
+- P02-8 -> T04-8
+- P03-2 -> T04-8
+- P04-11 -> T04-5
+- P13-6 -> T01-1
+- P24-10 -> T04-5 (it waits for the new baseline, which is not needed: the whole list can be printed today)
+- P26-4 -> T04-5
+- Q1-22 -> R1-T04-2. It asks for removal, but the known "stays" is right. The rule only refuses, and the candidate itself says that nothing else would refuse such a row in an edited zip and that a refresh would then fetch the share link. That is the concrete case in the entry.
+- Q13-19 -> R1-T04-3
+- Q5-6 -> T04-1
+- Q5-10 -> T04-2
+
+P29-4 is the new entry R2-T04-1.
+
+## Changes to known entries
+None.
+
+## New entries
+### R2-T04-1 Following a group of tables that is spread into `BACKUP_TABLES`, in `check:writes`
+- Verdict: my choice, delete now
+- Merged from: P29-4
+- What it is, and which older thing it serves: `check:writes` reads the names of the backed-up tables from the source of `BACKUP_TABLES`, to demand that each write of them asks whether a Restore holds the library. One branch also follows a whole group of tables spread into that list. The only such group was `...PROPOSAL_TABLES`, the tables of the removed Proposals.
+- Places:
+  - `tools/checks/writes/write-findings.ts:155-166` (`add` in `backupTables`): delete this inner function, with the `else` branch at `:160-164`
+  - `tools/checks/writes/write-findings.ts:168-174` (the loop in `backupTables`): read the properties here, and add the name of each one of the type `Property`. Deleting only the `else` branch leaves the parameter `module` unused, and the type check refuses that.
+  - No test and no doc names it. `test/check-writes.test.ts:24` lists its tables directly.
+- Proof:
+  - Today's `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts:27`) lists every table directly. Spreads stand only inside single entries, such as `item_aliases` at `:29`, and this function does not open those.
+  - 4f09c6d6 (2026-12-28, #1391) brought the branch in, when `...PROPOSAL_TABLES` stood in the list. 71e9f1fc (2026-12-30, #1441) removed that line.
+  - With the function rewritten as above, `check:writes` passes, all 116 tests of the two `check-writes` test files pass, and the type check and the linter find nothing.
+- What you tried to save it: T27-9 keeps shapes that no code has today when an unsafe write would otherwise pass silently. That is so here. I spread a group with the table `notes` into a made-up registry and added an insert that does not ask for the Restore hold. Today the check says that it "can land in a library that a Restore is filling". Without the branch that message is missing, and nothing says so. It is still not "stays": unlike the shapes in T27-9, its one known use was a removed feature, and no code of today reaches it. T27-7 is the same case.
+- Must keep working, and how to check it: a write of a listed table without the hold is refused. `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`
+- Step first: none
+- Goes before or with: nothing. R1-T06-1 and R1-T08-1 change the same file.
+- What you lose (only for "my choice"): if someone later spreads a group of tables into the list again, the check silently stops asking for the Restore hold on those tables. The gain is only a few lines in a tool, so keeping it is also reasonable.
+- Rough lines that go: about 5

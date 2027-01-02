@@ -1,0 +1,128 @@
+# Share Y47
+
+### Y47-1 Search for YouTube Items stored under older spellings
+- Kind: removal
+- What / which older thing it serves: The address lookup has a second way to find an Item: it scans for YouTube addresses that are not in today's normal form (`m.youtube.com`, `youtu.be`, extra query parts) and picks the "best" one. It serves only Items saved before 1 December 2026, when `youtubeAddress` began to normalise them.
+- Places:
+  - In this share: `test/item-list-order.test.ts:122-142` (two Items that one address names; it plants `https://m.youtube.com/watch?v=abc123&z=1`, which no current code can store).
+  - Code: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:22-83` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`), `:85` (`addressesOf`), `:94` (`storedLink`, which becomes `parseLink`), `:101-113` (`Naming.addresses`), `:130` (`firstStored`, which becomes one equality).
+  - Callers: `src/features/paste/core/links-held.ts:21`, `page-save.ts:68`, `save-link.ts:98` and `:242`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`.
+  - Other test and doc: `test/kernel-reads.test.ts:238-277`; `docs/architecture/speed.md:35` ("passes every stored spelling of the address, best first").
+- Proof: The only insert into `items` outside Restore is `src/features/item/core/item-insert.ts:26`. Its `normalizedUrl` comes from `parseLink`, or from `storedLink`, which returns a different spelling only when an older row already holds one. No `update(items)` writes the column. The lookup runs the same `parseLink`, so with empty storage the exact key always matches and the scan finds nothing more. Commit 72853412 states the purpose: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". Keep the exact lookup by `normalizedUrl`, the alias lookup for short links, and `youtubeAddress` itself.
+- Needs a step first: yes. In every real database, rewrite `items.normalized_url` of YouTube rows to `parseLink(normalized_url).normalizedUrl`, and merge by hand the Items that then share one address (the column is unique). Then make a fresh Export, because an older one brings the old spellings back. Without this, saving such a video again makes a second Item.
+
+### Y47-2 `closeVerifyJob`, a second close behind the first
+- Kind: removal
+- What / which older thing it serves: `queuedVerification` closes the open `x_verify` job of the Item. That was needed before `storedIntake` itself stopped every open read of the Item.
+- Places: `src/core/jobs/job-close.ts:83-85` (`closeVerifyJob`); `src/features/x/core/x-verify-store.ts:8` and `:44`.
+- Proof: The only production caller of `queuedVerification` is `storedIntake` (`src/features/x/core/x-intake-writes.ts:48-58`). In the same batch, directly before, it runs `readingStopped`, whose `closeIntakeJobs` (`job-close.ts:66-81`) closes all open jobs of the Item in `INTAKE_JOB_KINDS`, which is `["fetch", "x_verify"]`. So `closeVerifyJob` always updates no row. It came with aa51d417; the order in `storedIntake` is already there in c416de87. Only tests call `queuedVerification` alone (`test/x-verify-job.test.ts:216-217`, `test/x-verify-stored-fixtures.ts:44`); the first must then go through `storedIntake` or `readingStopped`.
+- Needs a step first: none
+
+### Y47-3 The `revision` of a stored X verification, which is always 0
+- Kind: removal
+- What / which older thing it serves: `x_verifications.revision` counted how often a newer X answer replaced a stored row. Since the old row is deleted first, nothing replaces a row any more.
+- Places:
+  - In this share: `src/features/x/core/x-verify-store.ts:49-57` (`savedProgress`, parameter `revision`), `:61-71` (`unreadableWrites`, `revision: number | null`), `:73-93` (`guarded`, `VerificationAt`).
+  - Source of it: `src/core/x-verifications/x-verification-rows.ts:22-28` (`onConflictDoUpdate` with `revision + 1`), and the `revision` conditions in `verificationAdvanced` and `verificationEnded`; `src/core/x-verifications/x-verification-read.ts:16`, `:20-23`; the column in `src/core/schema/x-verification-tables.ts`.
+  - Tests: `test/x-verify-job.test.ts:203-225`, `test/x-verifications.test.ts:82-96`, `:111`, `:128-135`; `test/x-intake-rows.ts:50`, `:59`.
+- Proof: `verificationStarted` has one production path, `storedIntake`. `readingStopped` in the same batch first runs `verificationDropped` (`src/features/item/core/item-reading.ts:12-25`), so the insert never conflicts and every row gets `revision: 0`. Nothing else raises it. A late answer of an older check is stopped elsewhere: its job is closed, and job writes run under `holding(job)` (`src/core/jobs/job-finish.ts`, `job-rows.ts:72`). The revision could not stop it anyway, because old and new row both have 0.
+- Keep: `VERIFICATION_INPUT` also makes the job check that the row still exists (`job-spec.ts:65-67`, `inputHolds`). That existence check has to stay in some form, and `InputFact.version` is now a required field that needs another answer for `x_verify`. The Digest uses the same mechanism with a generation that does change, so the mechanism itself stays.
+- Needs a step first: let open `x_verify` jobs finish before the column goes, because a claimed job holds the old number in `attempt_generation`. Put the dropped column into the one baseline.
+
+### Y47-4 `opened` in the result of `digestAfterFetch`
+- Kind: removal
+- What / which older thing it serves: The function returns a reader for the Digest job it opened. Earlier callers queued that job themselves; no caller reads it now.
+- Places: `src/core/digest-state/digest-opening.ts:89`, with the import of `ResultOf` at `:7`. In this share, `src/features/item/core/publish-sequence.ts:53` takes only `writes`.
+- Proof: The two callers are `publish-sequence.ts:53` (`const { writes: digest }`) and `src/features/item/core/item-publish.ts:77` (`.writes`). A search of `src` finds no other use of the result. The function can return the list of writes. This is dead code; I did not find which commit removed the last reader.
+- Needs a step first: none
+
+### Y47-5 Extension: the branch for a browser without `webRequest`
+- Kind: removal
+- What / which older thing it serves: `watchErrors` returns `NO_WATCH` when `browser.webRequest` is missing. It belongs to the design in which `webRequest` was an optional permission.
+- Places: `extension/lib/instance-call.ts:105`.
+- Proof: `webRequest` is in the fixed `permissions` for both browsers (`extension/wxt.config.ts:50`), and `docs/architecture/extension-and-threadsift-bot.md:10` says "`webRequest` is a fixed permission". A browser grants fixed permissions with the install, so the API is always there. The message of c9415780 still calls it "an optional permission", but that commit already ships it as a fixed one, so the branch never ran in any merged build. Keep `NO_WATCH` and the `catch` at `:120-125`, which answer a listener that the browser refuses.
+- Needs a step first: none
+
+### Y47-6 Rules for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: Ignore rules, a dev server block, a test case and two doc sentences guard `design/prototype/data.json` and `design/prototype/img/`. The prototype they belong to was deleted on 24 December 2026.
+- Places: `.gitignore:1-2` (in this share); `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"); `.dockerignore:3`; `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`; `AGENTS.md:88` (the first half of the first sentence; the rule that fetched content stays out of git remains); `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: d320395e deleted the tracked files of the prototype. `design/` now holds only `system`. No script, tool or page reads or writes either path; the places above are the only mentions outside the changelog.
+- Needs a step first: yes. The two paths held real saves and were never tracked, so copies may still lie in the owner's checkouts. Delete them or move them out of every checkout first; otherwise `git add` can publish them and the dev server of the UI notes can serve them.
+
+### Y47-7 Parts released by a refused start of a Restore
+- Kind: removal
+- What / which older thing it serves: A refused start writes `partsReleased: true` on a Restore that becomes `failed`, and a trigger demands it. Nothing reads the value on a failed Restore. I could not link it to an older build; it is dead.
+- Places: `src/features/backup/core/restore-lifecycle.ts:137` (`startRefused`); `migrations/0000_library.sql:1217` (the trigger line that demands it); `test/restore-lifecycle.test.ts:107` and `:251-256`. The reader in this share is `src/features/backup/core/restore-parts.ts:43`.
+- Proof: The column has three readers, and each also asks for the state `paused`: `holdingParts` (`restore-parts.ts:43`), `KEPT_FOR_RESUME` (`restore-lifecycle.ts:82`, move `resume` only from `paused`) and `unresumablePartsReleased` (`:156-166`). `MOVES` has no way from `failed` back to `running` or `paused`. The parts of a failed Restore are strays because of its state alone. Keep the column and its use on a paused Restore: that is how a Restore stops being resumable after its parts are deleted.
+- Needs a step first: none for the data. Remove the write and the trigger line in the same change, or the trigger refuses every refused start.
+
+### Y47-8 Check of a migration's rollback file
+- Kind: removal, my choice
+- What / which older thing it serves: `--rollback <sql file>` proves that a hand-written file turns a migrated database back into the form an older build needs. It serves no particular build.
+- Places: `tools/checks/migration-compare.ts:16`, `:66-77` (`sequencesOf`), `:171-212` (`sameText`, `runInTransaction`, `rolledBack`); `tools/checks/migration-dry-run.ts:17`, `:20`, `rollback` in `dryRun`; `docs/architecture/ci-releases-and-rollback.md:73` (second sentence) and `:192`.
+- Proof: The only user of `rolledBack` is `migration-dry-run.ts:104`. No script, workflow or test passes `--rollback`, and the repository holds no rollback file. He loses the test of such a file before he runs it on real data; the other way back, a copy of the database from before the update, stays.
+- Needs a step first: none
+
+### Y47-9 Dry run of a migration
+- Kind: removal, my choice
+- What / which older thing it serves: The tool applies pending migrations to a copy of a database and lists what changed in schema and rows. It only helps to carry existing data into a later build.
+- Places: the rest of `tools/checks/migration-compare.ts` (whole file), `tools/checks/migration-dry-run.ts` (whole file), `docs/architecture/ci-releases-and-rollback.md:71-77`.
+- Proof: Nothing imports the two files except each other, and no script in `package.json`, workflow or test runs them. Today's build loses nothing. He loses the safe look at what a migration does to his real library.
+- Needs a step first: yes. Use it for the change to the one baseline and the conversion of his data (roadmap item 1), then decide.
+
+## Looked old but stays
+- `.gitignore:21` `.wrangler/`: the repository no longer depends on Wrangler, but the installed `cf` still creates `.wrangler/tmp`, and its Miniflare uses `.wrangler/cache`.
+- `.gitignore:10-19` `.impeccable/...`: d320395e dropped the repository's own hooks, but `.claude/settings.json` still enables the Impeccable plugin, which writes such files.
+- `.gitignore:28` `!/.envrc`: needed for Amp and the Extension package (`docs/architecture/development-environment.md`).
+- `test/export-refused-records.test.ts` and `refusedRecords`: the planted rows are beyond what today's routes accept, but the same rule also counts a container row that is too large for a Restore on Cloudflare (`test/restore-limits.test.ts`).
+- `test/export-refused-records.test.ts:111` Item id below 1: a Restore refuses a forged zip; that is a refusal, not support.
+- `unreadable` in `x-verification-read.ts`, with `x-verify-store.ts:61`: it rejects a stored thread or verdict that is not whole and accepts no old form.
+- `test/bot-release.test.ts`: checks the hashes and the tag of the current bot release.
+- `extension/package.json` script `check`: only `wxt prepare`, as `postinstall` is, but lint needs the tsconfig it writes, and `tools/checks/check.ts` runs it first.
+- `counts` only on the first page (`with-counts.ts`): current paging, not an optional field for an old client.
+- `previous` in `highlight-target.ts:43` and the copy `earlier` in `use-item-detail.ts:143`: the last render and the last answer of the same tab.
+- `restore-parts.ts:67` `finalKeyOf(key) === key`: spares the temporary file of an upload that is still being written.
+
+## Files
+All under `~/.cache/threadsift-compat/src/`.
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-store.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/setting-exceptions.ts`: read
+- `~/.cache/threadsift-compat/src/extension/package.json`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/publish-sequence.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/migration-compare.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-item-detail.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-marker.css`: read
+- `~/.cache/threadsift-compat/src/.gitignore`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-publish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/navigate-context.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-opening.test.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/instance-call.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-file-cleanup.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/use-root.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-home.ts`: read
+- `~/.cache/threadsift-compat/src/test/topic-list.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-close.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Dialog.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader-layouts.css`: read
+- `~/.cache/threadsift-compat/src/web/src/app/zod-jitless.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-request.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/use-revealed.ts`: read
+- `~/.cache/threadsift-compat/src/test/origin-fetch.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/stub-provider.ts`: read
+- `~/.cache/threadsift-compat/src/renovate.json`: read
+- `~/.cache/threadsift-compat/src/test/exported-tables.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/short-links-together.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-refused-records.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-release.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/highlight-target.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-names.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/HighlightList.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/GrokBotSection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/with-counts.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-tables.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/PageGhost.tsx`: read
+- `~/.cache/threadsift-compat/src/src/http/method-refusals.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-parts.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-list-order.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlight-note-box.test.ts`: read

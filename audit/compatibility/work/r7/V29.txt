@@ -1,0 +1,173 @@
+### V29-1 Retired Proposal task callbacks
+- Kind: removal
+- Drop the topic_proposals row, merges answer, dual 409 case and readOf import.
+- Places: test/bot-task-route.test.ts:7,128–140
+- Proof: f83b25e0 added this case specifically to retire credentials for deleted kinds. src/core/compose/bot-kinds.ts:9–16 has no such producer. Keep the general closed check at src/features/ai/core/bot-answer.ts:42 and duplicate and timeout coverage at test/bot-task-route.test.ts:101. X intake on the wrong route can still be unsupported.
+- Needs a step first: none for the test. Settle outstanding retired jobs and their bot credentials before removing old-task cleanup.
+
+### V29-2 Daily copy immediately after an update
+- Kind: removal, my choice
+- Drop the simulated previous build, its extra copy and the update promise if retiring automatic catch-up across layouts.
+- Places: test/daily-copy.test.ts:85,97–99,104,117–119,276–277 and web/src/settings/daily-copy-text.ts:14
+- Proof: src/features/backup/core/daily-copy-rules.ts:12–17 hashes build constants. Only another layout needs the test's distinct nonempty hash (docs/architecture/export-backup-and-restore.md:26). Preserve the cleared marker for a different library after Restore (src/core/export-runs/export-state.ts:115), including its equivalent in the outage fixture. Keep the journal test at test/daily-copy.test.ts:36 while it verifies the database mismatch guard. Adjust clock and bucket counts.
+- Needs a step first: finish or retire pending copies, preserve library membership and verify a restorable copy after upgrading. Otherwise only incompatible copies may be available until the next daily run.
+
+### V29-3 Restore cache invalidation on a live migration
+- Kind: removal, my choice
+- Only the migration-dependent cache key and within-job migration refresh serve a version change during a job.
+- Places: src/features/backup/core/restore-check-unit.ts:49–59 (openedZip)
+- Proof: src/features/backup/core/restore-job.ts:45–49,78–90,130–141 shares one zip per attempt and reads the migration after units. Same-build units never apply migrations. Cache one release per attempt and still refuse mismatches on opening, including on retries. Losing the refresh would let a job continue with an obsolete layout during overlapping deployment.
+- Needs a step first: finish or cancel outstanding Restores, stop workers and prevent overlapping migrations and jobs.
+
+### V29-4 Resetting a rejected zip promise
+- Kind: removal
+- Clearing a failed promise cannot help a retry.
+- Places: src/features/backup/core/restore-check-unit.ts:63–65
+- Proof: Both callers await the promise. Rejection throws or ends the run via refusedUnit (lines 93,112–118,129,149–153). Neither outcome continues through src/features/backup/core/restore-job.ts:65–71,121–140. A retry gets a new cache.
+- Needs a step first: none
+
+### V29-5 Restore disappearing during Start
+- Kind: removal
+- Two repeat reads synthesize another missing-id response after the initial lookup succeeded.
+- Places: src/features/backup/core/restore-start.ts:52,80
+- Proof: Line 61 already rejects unknown ids. src/features/backup/core/restore-lifecycle.ts:61–99,145–168 inserts and updates runs, including abandoned uploads. Neither production code nor migration triggers delete these rows. Keep repeat reads for changed state and part selection. Require the existing row or fail on a broken invariant.
+- Needs a step first: none
+
+### V29-6 Restore 202 id echoes
+- Kind: removal
+- Drop the unused id-only bodies and corresponding schemas for Start, asynchronous Cancel and Resume.
+- Places: src/features/backup/http/restore-routes.ts:119,141,164,228,254,274
+- Proof: All three echo the path id. web/src/settings/restore-api.ts:62–85 uses success or status alone. Only Create supplies a new id and part size (lines 32–43). Keep 202 versus 204 and refusal semantics.
+- Needs a step first: update any owner scripts that parse these bodies and the OpenAPI responses together.
+
+### V29-7 Optional refusal code on Restore 400s
+- Kind: removal
+- Narrow the advertised Start and Resume refusals to their actual codes.
+- Places: src/features/backup/http/restore-routes.ts:121,167 and src/core/contract/restore-contract.ts:149–151
+- Proof: Start returns PARTS_MISSING or TOO_MANY_ENTRIES, Resume returns PARTS_GONE (routes lines 235–238,281–282). All carry codes (src/features/backup/http/restore-route-text.ts:75–91). web/src/settings/restore-api.ts:24–29 explicitly throws on absent code. Required parsing still rejects that input. Preserve ordinary uncoded request validation errors separately.
+- Needs a step first: none
+
+### V29-8 Dropping missing files after proving none are missing
+- Kind: removal
+- The empty-array arm inside readEach never runs.
+- Places: src/features/backup/core/export-items.ts:56–63
+- Proof: The preceding find tests the same null bytes on the same local array. Any null takes the missing branch, triggering the retry and eventual error at lines 161–166. Keep those, with a narrowed successful array.
+- Needs a step first: none
+
+### V29-9 Planner reuse after a rejected batch
+- Kind: removal
+- The fixture uses a failed planner again within the same attempt.
+- Places: test/item-planner.test.ts:57–65 and src/features/item-note/core/plan-source.ts:174–181
+- Proof: After 11b9f845 the production users are sequential Export walks (src/features/backup/core/export-items.ts:141,161–166,237,280 and src/features/backup/core/export-change-files.ts:78,113). Neither catches a rejected plan to request the next item. A new slice builds a fresh planner. Keep the second read after a resolved missing result, which is a real race.
+- Needs a step first: none
+
+### V29-10 Empty planner fixture defaults
+- Kind: removal
+- Drop the three zero-id defaults in the planner tests.
+- Places: test/item-planner.test.ts:37,59
+- Proof: SAVED at line 8 generates ids 1 through 30 unconditionally. No operation changes that array. Assert fixture ids exist if required by the type checker.
+- Needs a step first: none
+
+### V29-11 Unread error text inside bot intake
+- Kind: removal
+- Drop the internal text field and its assignment after validation.
+- Places: src/features/ai/core/bot-answer.ts:31,48–52 and src/features/ai/http/ai-task-routes.ts:87
+- Proof: The error branch records task and job ids and calls reportedWrites without the text. Keep the bounded error string on the wire, which today's task-error command sends (bot/scripts/threadsift.sh:649–650).
+- Needs a step first: none
+
+### V29-12 Browser storage fixture result
+- Kind: removal
+- Drop the returned pair and its return type.
+- Places: test/browser-storage.ts:48,55
+- Proof: The only caller at test/library-storage.ts:24 ignores both fields. Keep both global installations and local key enumeration, used by web/src/data/library-switch.ts:7.
+- Needs a step first: none
+
+### V29-13 Unread Note fixture status paragraph
+- Kind: removal
+- Drop the rendered draft, saving and failed text and its wrapper.
+- Places: test/note-page.ts:30,36–41
+- Proof: The only consumer, test/note-late-save.test.ts:52,78–99,107–122, reads hook snapshots from lastDrawn, never the paragraph. Keep the layout callback and mounted textarea because web/src/reader/use-note.ts:66–72 tests the field ref.
+- Needs a step first: none
+
+### V29-14 Unused menu trigger default
+- Kind: removal
+- Make className required and drop its empty default.
+- Places: web/src/frame/Menu.tsx:100,105
+- Proof: Both callers supply literals, mh-menu at web/src/frame/PagesMenu.tsx:14 and btn-plain at web/src/reader/ReaderMore.tsx:31. They differ on label, ref and controlled opening, which stay optional.
+- Needs a step first: none
+
+### V29-15 Daily status read without cancellation
+- Kind: removal
+- Remove the optional signal form of fetchDailyCopy.
+- Places: web/src/settings/daily-copy-api.ts:4
+- Proof: Its sole registration in web/src/settings/settings-reads.ts:14–22,30–34 requires an AbortSignal and web/src/base/loaded.ts:7–12 always passes it.
+- Needs a step first: none
+
+### V29-16 Implicit scheduled claim time
+- Kind: removal
+- Drop holdClaim's default Date.now().
+- Places: test/claim-fixtures.ts:9
+- Proof: Only test/sweep.test.ts:39 calls it and always supplies NOW. Other claim helpers operate independently.
+- Needs a step first: none
+
+### V29-17 Acting on a message with no action
+- Kind: removal
+- Remove the no-action path inside act by passing a required action from the guarded callers.
+- Places: web/src/base/messages.ts:76–78
+- Proof: web/src/app/MessageStack.tsx:40–42,54–59 only binds press when the action exists. web/src/app/message-escape.ts:21 requires action.onEscape. Plain messages close through close and still need optional actions on Message.
+- Needs a step first: none
+
+### V29-18 Empty first segment in message splitting
+- Kind: removal
+- Only the default on before is dead.
+- Places: web/src/base/messages.ts:27
+- Proof: Both [text] and split on the nonempty literal TITLE produce at least one string, even when it is empty. The after default is needed for untitled messages.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/backup/core/restore-check-unit.ts:31–39,106–119 rejects incompatible input. Preserve refusal and safe cancellation of already written rows even when a later read sees a different manifest.
+- src/features/backup/core/restore-unit.ts:59 keeps the latest timestamp across concurrent file writes (src/features/backup/core/restore-files.ts:59).
+- src/core/kernel/read-again.ts:1 and src/features/backup/core/export-items.ts:161,176 handle files replaced between database and storage reads.
+- src/features/item-note/core/note-markdown.ts:71 preserves reference-definition titles. Export still writes Markdown after the vault removal.
+- web/src/frame/use-sign-out.ts:12 guards repeated presses. test/sign-out-all.test.ts:24 confirms the separate all-browser operation.
+- playwright.config.ts:12 keeps the documented fast Node smoke run (docs/testing.md:60). vitest.worker.config.ts:15 uses the actual Worker runtime settings.
+- src/features/github/core/github-rate-limit.ts:56 covers current external responses with no usable deadline.
+- src/features/ai/core/bot-answer.ts:54,73,87 supports jobless verification and wake tasks (src/features/ai/core/bot-task-start.ts:40–47).
+- test/export-run-states.test.ts:152 covers the retry delay for a running copy interrupted by X removal (src/features/backup/core/daily-copy.ts:71).
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/daily-copy.test.ts
+- read ~/.cache/threadsift-compat/src/test/export-run-states.test.ts
+- read ~/.cache/threadsift-compat/src/vitest.worker.config.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/BackupSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/DailyCopyBlock.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-text.ts
+- read ~/.cache/threadsift-compat/src/test/browser-storage.ts
+- read ~/.cache/threadsift-compat/src/test/note-late-save.test.ts
+- read ~/.cache/threadsift-compat/src/test/note-page.ts
+- read ~/.cache/threadsift-compat/src/test/note-refused-save.test.ts
+- read ~/.cache/threadsift-compat/src/test/sign-out-all.test.ts
+- read ~/.cache/threadsift-compat/src/test/sign-out-menu.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/messages.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/Menu.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/SignOut.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-sign-out.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderMine.tsx
+- read ~/.cache/threadsift-compat/src/playwright.config.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/read-again.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-items.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-unit.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-start.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-unit.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/http/restore-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-rate-limit.ts
+- read ~/.cache/threadsift-compat/src/src/features/item-note/core/note-markdown.ts
+- read ~/.cache/threadsift-compat/src/test/item-planner.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/RadioChoice.tsx
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-close.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-answer.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cancel.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/fetch-result.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-route.test.ts
+- read ~/.cache/threadsift-compat/src/test/claim-fixtures.ts

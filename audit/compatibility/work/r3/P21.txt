@@ -1,0 +1,124 @@
+# P21
+
+### P21-1 Saved Items found under an older spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: A Paste first looks whether the library holds the same video under another, earlier way to write its address. Only builds before the current YouTube rules stored such keys.
+- Places: in the share `src/features/paste/core/page-save.ts:13,68` (`storedLink`; `parseLink(absoluteUrl)` is enough), `src/features/paste/core/save-link.ts:10,98,242` (`storedLink`; `parseLink(address)` is enough). The mechanism: `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`) and the `addresses` of `namingOf` / `firstStored` (`:101-114,135-140`); `src/core/contract/share-addresses.ts:63-79` (`storedAddressPaths`). Other users: `src/features/paste/core/links-held.ts:21,31-39`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. Related second parse: `src/features/item/core/captured-page.ts:41-43` (`identity === parseLink(key).normalizedUrl`). Tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:124`.
+- Proof: The search only adds something when a stored `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`. Every Item of today's build gets its key from `parseLink`, and `parseLink` gives the same result when applied to its own result (300,000 random YouTube addresses, no exception). `storedAddressPaths` returns nothing for any other host (`share-addresses.ts:66`). Commit 72853412 says it: "When only older spellings exist, reuse the lowest matching Item id". Commit 8e9fe1cb changed the YouTube rule again on 29 December, after the baseline. What stays: the lookup by the exact key, the alias lookup of short links, and `holdsShortAddress` / `LONG_SAVED_LINK`, because a link saved earlier without a page can have a longer `original_url`.
+- Needs a step first: in each Instance, rewrite every `items.normalized_url` on a YouTube host to the key that today's `parseLink` gives, and join or delete Items that then have the same key. Without it, a Paste of such a video makes a second Item. An old Export that is restored later brings old keys back, so make a new Export after the conversion.
+
+### P21-2 `authors` of a stored thread is optional
+- Kind: removal
+- What / which older thing it serves: The optional field and its two empty defaults served Reddit threads, which had no author rows. Nothing reads a Reddit thread since commit 1a54df54.
+- Places: `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`), `src/features/source/core/stored-thread.ts:20` (`authors?:`), `src/features/item/core/x-author-rows.ts:13` (`{ authors = [] }`)
+- Proof: Every `StoredThread` is made by `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`), which always sets `authors`. Its callers are `parseXThread`, `x-api-stored.ts:40` and `x-verify-thread.ts:20`. The object is never read back from the database in this form. Commit 7112e979 added the field as optional while Reddit threads took the same path.
+- Needs a step first: none
+
+### P21-3 Photos of a thread only when the job's address is an X post
+- Kind: removal
+- What / which older thing it serves: `statusIdOf(job.address) === null` kept Reddit threads away from the photo store. Threads come only from X now.
+- Places: `src/features/item/core/store-media.ts:56` (the second half of the condition) and the import `:1`. The first half, `postText === null`, stays: an X post can have no text.
+- Proof: `content.kind === "thread"` reaches `storeMedia` only through `settledThread` (`fetch-content.ts:80-89`), called by `x-api-publish.ts:55` and `x-verify-publish.ts:85`. The X API job exists only when `xReader.takes(address)` holds, which is the same test `statusIdOf(address) !== null` (`x-source-reader.ts:58`), and `x-api-read.ts:99-101` tests it again. A verify job takes `spellingOf(item)` of the X Item (`x-intake-answer.ts:82`, `x-verify-store.ts:23-45`) and is published only when the Item's own key names a status (`x-verify-thread.ts:19-20`); `spellingOf` has the same identity as that key (`link-place.ts:9-17`). Commit 1a54df54 removed the sibling test `thread.source !== "x"` from this same line and left this half.
+- Needs a step first: none
+
+### P21-4 The separate refusal code `unsupported-reddit`
+- Kind: unsure
+- What / which older thing it serves: Commit 1a54df54 states that the server answers a page for a Reddit link with this code "because an installed older Extension still sends them". Only the code is in question, the refusal itself is needed.
+- Places: `src/core/contract/supplied-page.ts:14,34` (`PAGE_REFUSALS`, `pageHostRefusal`), `extension/lib/refusal.ts:41` (`case "unsupported-reddit"`), `src/features/paste/http/save-route-text.ts:12` (the API text)
+- Proof: Today's Extension sends a Reddit tab as a link without a page (`extension/lib/save.ts:56`) and refuses a captured address of another page (`:60`), so it never gets this code. If it did, it would show the same `failed` as without a code (`refusal.ts:38-42`). The web app sends no page. What is open: an agent that sends a `page` for a Reddit link gets the code today, and the API documents it beside `unsupported-github` and `unsupported-x`. After a removal the same request is still refused with 400 and the sentence "only a link to an article or another web page takes a page" (`page-save.ts:25`). `pageHostRefusal` must still say no to a Reddit link, because `fetch-read.ts:15`, `plugin-fetch.ts:72` and `captured-page.ts:27` use it.
+- Needs a step first: install today's Extension
+
+### P21-5 Chrome store sign-in with a stored key beside the short-lived token
+- Kind: unsure
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store, for a repository without the Google workload identity variable. The documentation calls it "only a fallback".
+- Places: `.github/workflows/release.yml:357-358` (the two key secrets) and the condition `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` in `:339`; the same in `.github/workflows/extension-stores.yml` (step `google` and the two secrets of the last step); `tools/extension-store-access.ts:23-24,32,67-77,182-205` (`kind: "key"`, the JWT exchange); `tools/extension-stores.ts:98-106` (`unusedChrome`); `docs/architecture/ci-releases-and-rollback.md`, the line "Chrome sign-in uses a short-lived token"
+- Proof: The jobs run only in KyaniteHQ/threadsift. When the variable is set, the `google` step gives a token and `ChromeSignInSchema` takes the token first, so the key is never used. When that step fails, the job stops before the submit, so the key does not help in a failure either. The documentation says that the submission of 0.9.1 used the token. Open is only what cannot be seen from the code: whether the variable is set for both workflows today. Both ways arrived in the same commit (51089814), so this is a dead fallback and not a trace of an older build.
+- Needs a step first: check that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set, then delete the two key secrets and the key itself in Google Cloud
+
+## Looked old but stays
+- `release.yml:12-15,353` `extension_version`: submits today's Extension to the stores before v1.0.0. It is the only way to do so now. The tool refuses it from the first stable tag on, so it is dead after v1.0.0 and can go then, with `tools/extension-alone.ts`.
+- `release.yml:189` `if git show-ref ... release`: the first stable release has no `release` branch yet.
+- `release.yml:218-228,277-290` existing version tag, draft or published Release: reruns of the same release.
+- `release.yml:323-327` `superseded`: a newer stable tag pushed while this run waits.
+- `update-from-upstream.yml`: the normal way in which a deployed copy updates.
+- `media.outcome = 'failed'` rows of photos: read by the removal of an X post (`withdrawal-read.ts:71`) and, for made pictures, as the count of empty answers.
+- `media.width` / `height` null: `imageSize` can give no size, and a made picture has none.
+- `media-reads.ts:43` `readerUrl(sourceUrl)`: an inline picture is stored as `inline:sha256:...`, which must not become a link.
+- `markdown-images.ts:119` `withoutImageAttempts`: each fetch of today's build writes pictures under a new job number, so the same text must compare equal.
+- `media-removal.ts` five delete functions: each has a caller.
+- `waiting-contract.ts` `lastTriedAt` null: a link that is `unopened` was not tried yet.
+- `waiting-link-tables.ts` `claim`, `day_started_at`, index `waiting_links_next_try`: used by the sweep (`waiting-rows.ts`, `dueTries`).
+- `save-link.ts:201` refused only when new: a link that already waits can become `refused` on a later try.
+- `page-save.ts:34-42,71-73` two length checks: the first runs before the budget, the second sees the address after credentials were taken out.
+- `short-link-aliases.ts:13` `holdsNoRival`: two Pastes of one short link that resolve differently at the same time.
+- `page-source-reader.ts:27` no read for Reddit and X: a Reddit or X address that is no post, such as a community or a profile, comes here.
+- `plugin-fetch.ts:72` and `supplied-page.ts:31` host refusal: keeps plug-ins and sent pages away from GitHub, X and Reddit.
+- `open-link.ts:25` status 530 and `origin-fetch.ts`: Cloudflare's own answers for an unreachable site.
+- `smoke/saved-page-flow.ts:92` `unchanged` or `refreshed`: depends on whether an X reader answers in the smoke run.
+- `share-address` `refreshed: false` in `use-page-paste.ts:64`: the web share target still makes the `refreshed` form.
+
+## Files
+- read: /home/user/ts-src/test/made-picture.test.ts
+- read: /home/user/ts-src/src/features/item/core/made-picture.ts
+- read: /home/user/ts-src/smoke/many-links-flow.ts
+- read: /home/user/ts-src/src/core/kernel/markdown-images.ts
+- read: /home/user/ts-src/src/features/item/core/media-reads.ts
+- read: /home/user/ts-src/src/features/item/core/media-removal.ts
+- read: /home/user/ts-src/src/core/schema/media-tables.ts
+- read: /home/user/ts-src/src/features/item/core/media-writes.ts
+- read: /home/user/ts-src/test/node-files-page.test.ts
+- read: /home/user/ts-src/src/features/paste/core/open-link.ts
+- read: /home/user/ts-src/test/origin-fetch.test.ts
+- read: /home/user/ts-src/src/targets/shared/origin-fetch.ts
+- read: /home/user/ts-src/src/features/fetch/core/page-answer.ts
+- read: /home/user/ts-src/test/page-paste.test.ts
+- read: /home/user/ts-src/src/core/kernel/page-read-timeout.ts
+- read: /home/user/ts-src/src/targets/node/page-reader-worker.ts
+- read: /home/user/ts-src/src/core/kernel/page-reader.ts
+- read: /home/user/ts-src/src/targets/node/page-reader.ts
+- read: /home/user/ts-src/src/targets/worker/page-reader.ts
+- read: /home/user/ts-src/src/features/paste/core/page-save.ts
+- read: /home/user/ts-src/src/features/fetch/core/page-source-reader.ts
+- read: /home/user/ts-src/src/core/kernel/page-unreadable.ts
+- read: /home/user/ts-src/test/paged-reads.test.ts
+- read: /home/user/ts-src/web/src/base/pages.ts
+- read: /home/user/ts-src/src/core/schema/pending-page-tables.ts
+- read: /home/user/ts-src/src/features/item/core/picture-request.ts
+- read: /home/user/ts-src/tools/sample-instance/pictures.ts
+- read: /home/user/ts-src/src/features/fetch/core/plugin-fetch.ts
+- read: /home/user/ts-src/test/fetchers/private-host.mts
+- read: /home/user/ts-src/tools/readme-images/produce.ts
+- read: /home/user/ts-src/test/react-page.ts
+- read: /home/user/ts-src/src/core/contract/reader-url.ts
+- read: /home/user/ts-src/test/reddit-fixtures.ts
+- read: /home/user/ts-src/test/reddit-link.test.ts
+- read: /home/user/ts-src/src/features/reddit/core/reddit-reader.ts
+- read: /home/user/ts-src/.github/workflows/release.yml
+- read: /home/user/ts-src/tools/readme-images/render.ts
+- read: /home/user/ts-src/src/features/github/core/repository-asked.ts
+- read: /home/user/ts-src/src/features/paste/core/save-link.ts
+- read: /home/user/ts-src/smoke/saved-page-flow.ts
+- read: /home/user/ts-src/src/features/item/core/search-link.ts
+- read: /home/user/ts-src/test/search-page.test.ts
+- read: /home/user/ts-src/tools/sample-instance/seed-waiting-links.ts
+- read: /home/user/ts-src/src/core/contract/shared-link.ts
+- read: /home/user/ts-src/test/short-link-alias.test.ts
+- read: /home/user/ts-src/src/features/paste/core/short-link-aliases.ts
+- read: /home/user/ts-src/test/short-link-fixtures.ts
+- read: /home/user/ts-src/test/short-link-hops.test.ts
+- read: /home/user/ts-src/test/short-links-together.test.ts
+- read: /home/user/ts-src/tools/readme-images/shrink.ts
+- read: /home/user/ts-src/src/features/fetch/core/source-readers.ts
+- read: /home/user/ts-src/src/features/item/core/store-media.ts
+- read: /home/user/ts-src/src/core/contract/supplied-page.ts
+- read: /home/user/ts-src/.github/workflows/update-from-upstream.yml
+- read: /home/user/ts-src/web/src/reader/use-failed-picture.ts
+- read: /home/user/ts-src/web/src/settings/use-github-form.ts
+- read: /home/user/ts-src/web/src/paste/use-many-links.ts
+- read: /home/user/ts-src/web/src/paste/use-page-paste.ts
+- read: /home/user/ts-src/web/src/library/use-waiting-links.ts
+- read: /home/user/ts-src/tools/readme-images/views.ts
+- read: /home/user/ts-src/web/src/store/waiting-api.ts
+- read: /home/user/ts-src/src/core/contract/waiting-contract.ts
+- read: /home/user/ts-src/test/waiting-fixtures.ts
+- read: /home/user/ts-src/src/core/schema/waiting-link-tables.ts

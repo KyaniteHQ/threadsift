@@ -1,0 +1,107 @@
+### V58-1 Sample Digest used to wake an older bot
+- Kind: removal
+- Retire the sample task dependency of the release wake once the bot checks for updates on ping. Keep automatic updates.
+- Places: src/core/compose/tick.ts:11,45 (`BOT_TASK_KINDS.sample` passed to `wakeBotForRelease`).
+- Proof: src/features/ai/core/bot-release-wake.ts:58-67 sends a verification Digest only for a lower reported release. Its answer is disposable. The script exits immediately on ping (bot/scripts/threadsift.sh:514). roadmap.md:26 specifies the replacement. Keep verification samples for actual Provider tests.
+- Needs a step first: Teach the bot to check on ping, install it and verify its version report. Finish outstanding release tasks before retiring their handling.
+
+### V58-2 Unread revision in Reddit text replies
+- Kind: removal
+- Drop the outgoing `itemRevision` and the read that obtains it after a successful change.
+- Places: src/features/item/core/pasted-text.ts:31,76,129,143 (`StoredText`, `readyFor`, `storedText`), src/features/item/http/pasted-text-routes.ts:30-32,56.
+- Proof: The owner route introduced in fdecfec6 has one product caller, web/src/data/keeping-api.ts:84-101. It uses status alone on save and removal. web/src/reader/PastedText.tsx:46,142 consumes only the result kind. Keep the incoming revision, same-text success, race checks and shared Note and Highlight response schema.
+- Needs a step first: none.
+
+### V58-3 Unused retry callback for pasted text
+- Kind: removal
+- Remove the recursive rebuild supplied by `textOutcome` for this path.
+- Places: src/features/item/core/pasted-text.ts:86-107,122-139, src/features/item/core/publish-sequence.ts:100-126.
+- Proof: The callback is only returned as `precondition.rebuild`. The sole consumer commits the writes under `holds` and on failure rereads and returns a result, never rebuilding. Allow this caller to take just the writes and guard. Supplied X publication actually calls rebuild at src/features/item/core/supplied-publish.ts:121.
+- Needs a step first: none.
+
+### V58-4 Pending page cleanup on an X thread
+- Kind: removal
+- Remove the X-only call to `staleDigestCleared` and its null replacement case. The same path also gets a redundant `pageDiscarded` via `readingStopped`.
+- Places: src/features/item/core/supplied-publish.ts:76-77, src/features/item/core/settle.ts:115-125, src/features/item/core/item-reading.ts:12-24.
+- Proof: f62944a4 covered a supplied thread replacing a pending page. Today src/features/paste/core/thread-paste.ts:42-56 requires an X status. Page saves exclude both X hosts (src/features/paste/core/page-save.ts:56-68, src/core/contract/supplied-page.ts:31-38). Restore checks the address and matching identity (src/features/backup/core/restore-rules.ts:36, src/features/item/core/captured-page.ts:22-43). Keep job and verification cancellation and the real page replacement at src/features/item/core/pasted-item.ts:133.
+- Needs a step first: Check existing Instances for pending pages under X status keys and resolve any with their waiting Digests before switching.
+
+### V58-5 Optional kept flag in withdrawal fixture
+- Kind: removal
+- Require `kept` in the test's `Generations` schema.
+- Places: test/item-withdraw-neighbour.test.ts:128,196-203.
+- Proof: The sole query selects `generation, kept` and supplies literal 0 in the other UNION arm. The assertion requires the field in every row. Even the original query in eed7706e had both columns.
+- Needs a step first: none.
+
+### V58-6 Impossible CLI selection refusal
+- Kind: removal
+- Drop `not-configured` only from the result type of model selection.
+- Places: src/core/kernel/ai-runtime.ts:19 (`CliRunner.resolve`), src/targets/node/slotted-cli.ts:94-124, src/core/contract/ai-contract.ts:98-100.
+- Proof: Both adapters inherit the same resolver (src/targets/node/operator-code.ts:31-36). It returns defaults, a selection, `model-not-found` or `invalid-effort`. Sign-in can still produce `not-configured` separately at src/targets/node/slotted-cli.ts:151 and src/features/ai/core/ai-settings.ts:66.
+- Needs a step first: none.
+
+### V58-7 Rejection of an already checked recommendation
+- Kind: removal
+- Remove the second model and effort validation for an available recommendation and the impossible refusal path in the Codex surface check.
+- Places: src/targets/node/slotted-cli.ts:102-105, src/targets/node/codex-cli.ts:74-77,91-93.
+- Proof: Codex creates the recommendation only after the identical lookup and effort check against its fixed catalog. Claude accepts any slug and its constant medium effort is listed (src/targets/node/claude-code.ts:44,141-143, src/targets/node/claude-models.ts:7). Absent recommendations still need defaults. Custom input still needs validation.
+- Needs a step first: none.
+
+### V58-8 Synthetic HTTP status for a missing local model
+- Kind: removal
+- Drop the fabricated 404 argument, keeping the refusal reason and nullable status.
+- Places: src/targets/node/slotted-cli.ts:119 (`select`).
+- Proof: This is a local catalog miss before task creation (src/features/ai/core/ai-tasks.ts:118-122). Retry decisions only consult status for `no-json` (src/core/contract/ai-contract.ts:58-76). Settings uses reason and levels (web/src/settings/use-ai-form.ts:38-40). Keep real Provider error classification at src/targets/node/slotted-cli.ts:46-61.
+- Needs a step first: none.
+
+### V58-9 Second pre-start abort check
+- Kind: removal
+- Remove only the already-aborted branch immediately before registering the listener.
+- Places: src/targets/node/cli-process.ts:122-123,209-227.
+- Proof: `runProcess` returns immediately for an aborted signal. Construction, slot bookkeeping (src/targets/node/slots.ts:65-69) and pipe setup all run synchronously with no call back into a Threadsift abort controller. Shutdown and timeout events cannot run between these checks. Keep the first check and the listener for later aborts.
+- Needs a step first: none.
+
+### V58-10 Missing PID after successful spawn
+- Kind: removal
+- The no-PID branch in `signalChildGroup` has no caller that can reach it.
+- Places: src/targets/node/cli-process.ts:96-123,136-166,174-178.
+- Proof: A synchronous throw never constructs the execution. A child without a PID returns at line 101 with only the error handler, which answers and closes without signalling. All stop, exit and escalation callbacks are installed after the PID check. Pass the known PID through and retain the ESRCH case for a vanished process.
+- Needs a step first: none.
+
+## Looked old but stays
+- src/features/item/core/content-withdraw.ts:59,109,147 — two thread generations coexist when a refresh retains the published Digest (src/features/item/core/thread-store.ts:66-82). Reply removal may or may not redigest (src/features/x/core/x-reply-drop.ts:52-59).
+- src/features/item/core/content-withdraw.ts:92 — an absent X fetch can leave earlier content in place (src/features/x/core/x-api-steps.ts:74, src/features/item/core/settle.ts:86-90). The withdrawal check still needs to find it.
+- src/features/item/core/content-withdraw.ts:189 — Restore permits file-backed text with null inline text (src/features/backup/core/restore-rules.ts:99). Keep handling missing projection when cleaning Highlight context.
+- src/features/item/core/made-picture.ts:45,72-73,115-131 — the position counts empty answers, the zero segment matches the current image key grammar, and a busy slot or shutdown can give back the attempt (test/made-picture.test.ts:233-264, test/codex-pictures.test.ts:204-244).
+- src/features/item/core/media-writes.ts:19,54-60 — a failed download can reuse a saved image, and a fetched photo replaces a made picture only on success (src/features/item/core/article-images.ts:183-205, test/made-picture.test.ts:266-275).
+- src/targets/node/codex-protocol.ts:11-64,225-239 — external CLI catalog and event shapes vary. Picture generation needs the stricter plan login check even when text works with an API key.
+- src/targets/node/cli-process.ts:149-159,168-172 — exit can precede pipe closure and a descendant can hold output open (58a311e1, test/cli-process-ends.test.ts:51-71).
+- src/targets/worker/ports.ts:73 — deferred job time is measured against a fresh wall clock (src/core/jobs/job-finish.ts:196). A clock setback can push the delay past the queue limit.
+
+## Files
+- read ~/.cache/threadsift-compat/src/docs/architecture/one-codebase-two-install-targets.md
+- read ~/.cache/threadsift-compat/src/docs/architecture/security-model.md
+- read ~/.cache/threadsift-compat/src/src/core/compose/tick.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/ai-runtime.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/content-withdraw.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/made-picture.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/media-removal.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/media-writes.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/pasted-text.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/picture-request.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/supplied-publish.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/capacity.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/cli-process.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/codex-boundary.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/codex-pictures.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/codex-process.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/codex-protocol.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/operator-code.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/ports.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/slotted-cli.ts
+- read ~/.cache/threadsift-compat/src/src/targets/worker/ports.ts
+- read ~/.cache/threadsift-compat/src/test/cli-process-ends.test.ts
+- read ~/.cache/threadsift-compat/src/test/codex-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/codex-pictures.test.ts
+- read ~/.cache/threadsift-compat/src/test/item-withdraw-neighbour.test.ts
+- read ~/.cache/threadsift-compat/src/test/made-picture.test.ts

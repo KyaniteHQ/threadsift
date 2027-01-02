@@ -1,0 +1,217 @@
+# Q12: tests backwards
+
+Line numbers are from `/home/user/ts-src` at d87f10a4.
+
+### Q12-1 Tests of the one-time conversions, with their fixture library
+- Kind: removal
+- What / which older thing it serves: four test files build a database as it was before migrations 0002, 0006, 0007 and 0008, and check how the old rows are converted. They keep the migration chain and the conversion statements alive.
+- Places: `test/one-digest-migration.test.ts:47,99,110`, `test/tidy-migration.test.ts:31,61`, `test/change-scope-migration.test.ts:26`, `test/highlight-note-migration.test.ts:33,62`, `test/migration-fixtures.ts:17` (`olderLibrary`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`); product: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`
+- Proof: an empty database runs the same files but has no rows to convert. With one new baseline file no test can build the older schema. `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts` test the runner on an empty database and stay. The `guards_restore` opening of a migration is a rule for future migrations (`docs/architecture/database-and-search.md`, section Migrations); without these files it has no test until the next migration is written.
+- Needs a step first: bring every own Instance to 0008 and make the new baseline known there (the `d1_migrations` row); take a new Export afterwards, because an Export of the old chain is refused with `other-release`.
+
+### Q12-2 Test that adds the daily copy columns to an older database
+- Kind: removal
+- What / which older thing it serves: the last test of the daily copy races applies 0000, writes an Export, then applies 0001.
+- Places: `test/daily-copy-races.test.ts:221` ("adds the copy to a database that holds an Export and its jobs, and lets one Export of each kind live")
+- Proof: only the first half (row 1 keeps a null copy) is about the old database. The second half tests today's rules `exports_one_live` and `exports_copy_check`; move those assertions to a database of the current schema, otherwise they are lost.
+- Needs a step first: the new baseline of Q12-1
+
+### Q12-3 Wider limits for a supplied Digest "by the old rules"
+- Kind: removal
+- What / which older thing it serves: a caller may send 12 Key points of 1,200 characters, the limits before the short Digest form. A Digest now keeps at most 5 points of 200 characters.
+- Places: `src/core/contract/digest-schema.ts:9,11,13` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`); `test/library.test.ts:134`
+- Proof: 71e9f1fc (#1441) introduced both constants together with the short form. `fittedPoints` (`src/features/digest/core/fitted-digest.ts:43`) drops each longer point and cuts to 5 before storing, so the Reader and Restore, which use the same schema, never need more. Model answers use `ModelDigestSchema`, which has no such limit. Use `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX`; count code points, because `fittedPoints` does and `.max()` counts UTF-16 units (200 emoji are 400). Afterwards a longer supplied Digest gets a 400 with the reasons instead of being cut. If cutting a caller's Digest is wanted, only the two old numbers and the test name go.
+- Needs a step first: release a bot skill that names the limits of 5 points and 200 characters. Today's skill names neither, so the bot would get a 400 for a longer point and have to answer again.
+
+### Q12-4 `summary` in a supplied Digest is silently ignored
+- Kind: removal
+- What / which older thing it serves: Digests had a Summary until 71e9f1fc. The same test still sends one, and the bot skill's example still contains one.
+- Places: `test/library.test.ts:138`; `bot/skills/threadsift/SKILL.md:121`; `src/core/contract/digest-schema.ts:27` (`SuppliedDigestSchema`, an object that drops unknown fields)
+- Proof: no code reads `summary`. There is no special code for it: the field disappears through the general rule of `z.object`. So the test half and the skill line go; the schema can stay as it is or become strict, which would answer 400 to an old skill.
+- Needs a step first: release the bot skill without `summary` before making the schema strict
+
+### Q12-5 A Tidying goes to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill knows the kind `proposals` of an earlier feature and refuses `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), used in `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:27,38`; `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: the product itself stores and runs `tidy` everywhere; d33f7b97 (#1448) added the translation only for the installed skill. Without it both places send `task.kind`. The script accepts any kind of lowercase letters and underscores (`bot/scripts/threadsift.sh:507,722`), so only the skill text needs the new name.
+- Needs a step first: release and install a bot skill that lists `tidy`
+
+### Q12-6 Kinds that no longer exist in the bot skill
+- Kind: removal
+- What / which older thing it serves: the skill lists `topic_overview`, `topic_proposals` and `disagreement_proposals`, task kinds of removed features.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: `migrations/0002_one_digest.sql:38,97` removed these jobs and tasks, and `BotTaskKinds.work` (`src/features/ai/core/bot-task-kinds.ts:13`) has no such key, so no build of today sends them. `proposals` goes with Q12-5.
+- Needs a step first: none (goes out with the next bot release)
+
+### Q12-7 Test for a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: it changes a task to the removed kind `topic_proposals` and expects 409, so that an old bot run cleans up.
+- Places: `test/bot-task-route.test.ts:128`
+- Proof: only the test goes. Migration 0002 deleted such tasks, and `kind` is written only from today's kinds. The 409 comes from the closed state (`readableTask`, `src/features/ai/core/ai-task-read.ts`, and `awaitsAnswer` in `src/features/ai/core/bot-answer.ts`), not from the kind, and the closed state is tested at line 99. The `unsupported` answer stays: `botKindOf` also returns null for an `x_intake` task sent to the wrong route.
+- Needs a step first: none
+
+### Q12-8 The three unversioned bot addresses
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are served for the installed bot script from before `/api/v1`.
+- Places: `src/http/app.ts:15,19,27` (`BOT_ADDRESSES`, `servedPath`, `getPath`); `bot/scripts/threadsift.sh:31-34,37`; `AGENTS.md:46`; uses in tests: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`
+- Proof: fc8e5564 (#1449) moved these routes to `/api/v1`, and `AGENTS.md` itself calls this the one exception. The Smoke test, the built Worker test and the harness use the old address without need; they must change in the same step or they fail with 404. Other unversioned paths, such as `/api/items/{id}/note`, are today's own web routes and stay.
+- Needs a step first: release and install a bot script that calls `/api/v1`
+
+### Q12-9 YouTube Items stored under an older spelling
+- Kind: removal
+- What / which older thing it serves: lookups by address also search Items whose key is a spelling that an earlier build stored, such as `m.youtube.com/watch?v=` or extra parameters behind a video id.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:22,36,47,85,94,101,130` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `namingOf` with `addresses`, `firstStored`); `src/features/paste/core/links-held.ts:21`; `test/kernel-reads.test.ts:241-277`
+- Proof: 72853412 (#899) says "When only older spellings exist, reuse the lowest matching Item id". Today every key comes from `parseLink`, which turns all these forms into `youtube.com/watch?v=<id>`; the test has to insert the other keys by hand. I ran `parseLink` twice over 600,000 generated addresses: for a video id the second run changed the key only when the query held stray repeated question marks (`watch??v=...`). Losing that case means at most a second Item for a broken address. An exact match on `normalized_url` remains; short links through `item_aliases` are a different part and stay.
+- Needs a step first: find Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl` and re-key them. Where both spellings exist, merge the two Items by hand so that no Note or Highlight is lost.
+
+### Q12-10 The column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading position of an earlier feature. The column is always null.
+- Places: `src/core/schema/item-tables.ts:19,20,30,54,65` (also `items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`); `docs/architecture/database-and-search.md:38`
+- Proof: no code in `src` or `web` writes or reads it, migration 0002 emptied it, and the test says "no code writes the column and no Export holds it". It stayed only because rebuilding `items` runs the cascades. A new baseline has no such problem. `opened` stays. `NOT_COMPARED` is then empty and goes too.
+- Needs a step first: the new baseline of Q12-1, with the library moved into a fresh database and not by rebuilding `items` in place
+
+### Q12-11 `reddit` among the sources of stored comments
+- Kind: removal
+- What / which older thing it serves: the CHECK of `thread_comments` still allows `reddit`, from the time when Reddit comments were stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`); `docs/architecture/database-and-search.md:38`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the `threads` CHECK in line 33 allows only `x`, and migration 0002 deleted the Reddit comments. The check of `test/restore-row-rules.test.ts` already treats only `x` as a value of this column.
+- Needs a step first: the new baseline of Q12-1
+
+### Q12-12 The `source` columns of threads and comments, and the filters on them
+- Kind: removal, my choice
+- What / which older thing it serves: when Reddit and X threads shared these tables, `source` told them apart. One value is left.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`, needed only by the two foreign keys); `src/core/contract/item-contract.ts:14,16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:90,108`; the filters `eq(threadComments.source, "x")` in `src/features/x/core/x-check-locate.ts:86` and `src/features/item/core/thread-removal.ts:40`; test rows in `test/table-rows.ts` and `test/restore-row-rules.test.ts:42,43`
+- Proof: both filters are always true. The columns still do one thing: with the composite foreign key the database refuses a thread on an Item that is no X Item. If they go, a plain foreign key to `items.id` remains and that refusal is lost (the product code writes threads only for X posts; a forged Export could then bring one). The two filters can go without any loss, also if the columns stay.
+- Needs a step first: for the columns, the new baseline of Q12-1; for the filters, none
+
+### Q12-13 Highlights on Reddit comments that no longer exist
+- Kind: removal
+- What / which older thing it serves: migration 0002 left Highlights on dropped Reddit comments with the state `gone`. Removing the pasted text of a Reddit Item keeps those and deletes only the Highlights of the post.
+- Places: `src/features/item/core/item-withdrawal.ts:44` (`postHighlightsDropped`, `isNull(highlights.commentId)`), used in `src/features/item/core/pasted-text.ts:101`; `test/pasted-text.test.ts:256-278` (the inserted comment `c1` and the expectation `["a reply"]`)
+- Proof: text can be pasted only for Reddit Items, and these have no comments today, so each of their Highlights has a null `comment_id` and the condition is always true. Without old rows, deleting all Highlights of the Item does the same. The state `gone` itself stays for X replies.
+- Needs a step first: decide about the remaining Reddit comment Highlights (`highlights.comment_id` not null on an Item with source `reddit`): copy their words into the Item's Note, then delete them. Otherwise the next removal of pasted text would delete them.
+
+### Q12-14 Comment ids with letters
+- Kind: removal
+- What / which older thing it serves: Reddit comment ids were base 36 in any letter case; the schema accepts letters and turns them to lower case.
+- Places: `src/core/contract/comment-id.ts:5-9` (`CommentId`), used in `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`; test rows with the id `c1` or `c2` in `test/table-rows.ts:61,103`, `test/noted-library.ts:34`, `test/comment-view.test.ts:120`, `test/restore-row-rules.test.ts:53`
+- Proof: c41ba5df (#834) added the letter case rule for Reddit. Today only X replies are comments, and their ids pass `StatusIdSchema` (digits only, `src/core/contract/x-wire.ts:11`). `StatusIdSchema` can replace `CommentId`. Afterwards an id with letters gets a 400, where it is now accepted and matches nothing.
+- Needs a step first: Q12-13, because a remaining Reddit comment Highlight has such an id and the Item answer or the Restore of an Export would then refuse it
+
+### Q12-15 Test library with a Reddit Item that holds comments
+- Kind: removal
+- What / which older thing it serves: a shared fixture has a Reddit post with two Kept comments, and one test title says that an X thread is "stored like a Reddit thread".
+- Places: `test/noted-library.ts:31` (Item 1, `reddit-post`) with the `thread_comments` rows below it; `test/x-thread-storage.test.ts:20` (the title)
+- Proof: a Reddit Item cannot have comments since 1a54df54 (#1438). Make Item 1 of the fixture an X post and reword the title. No product code hangs on either.
+- Needs a step first: none
+
+### Q12-16 Agent tokens whose scopes the Instance does not know
+- Kind: removal
+- What / which older thing it serves: a stored scope list of another build, for example with `admin`, is shown as "scopes can't be read", with an own answer form and an own text.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102`; `src/features/access/core/tokens.ts:43-55` (`scopesOf`, `token-scopes-unreadable`) and the `?? []` at the end of the file; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:201`; `test/token-scopes.test.ts:241`
+- Proof: `scopes` is written only from a validated list of `SCOPES` when a token is created, no route changes it, and Exports hold no tokens. Migration 0007 rewrote the old lists and left unreadable ones alone. Keep the strict parse: a list that does not fit must still give no access. After the removal such a row makes the token list and the token's calls fail as an internal error instead of a 403 with an own row in Settings.
+- Needs a step first: check that the token list of each own Instance shows no token with unreadable scopes; revoke it if it does
+
+### Q12-17 A stored X check that cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: a waiting X check whose stored thread, verdicts or Digest no longer fit the schema is ended as unconfirmed, or goes on without the Digest. This happens when a build with another schema takes over during a check.
+- Places: `src/core/x-verifications/x-verification-read.ts:27,35-48` (kind `unreadable`, `readSuppliedDigest`); `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`; `src/core/digest-state/supplied-digest.ts:26`; `test/x-verifications.test.ts:96,114`
+- Proof: today's build writes all three values from the same validated types and Exports do not hold them, so only another build or a damaged file gives an unreadable row. One test case is a thread without `images`, a form of an earlier build. Afterwards the plain parse throws, the job uses up its attempts, and its `exhausted` step ends the check as `x-unconfirmed` anyway, later and with an internal error in the log. `unreadableWrites` stays, because `exhausted` and the withdrawal use it.
+- Needs a step first: none; with an update that changes the thread form, wait until no X check is open
+
+### Q12-18 The daily copy knows which build it belongs to
+- Kind: removal
+- What / which older thing it serves: a copy is not finished or started when another build than this one migrated the database, or when the record layout of the build changed during the copy. This is the overlap of two builds during an update, or a build that was put back.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-18,35` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`, the layout half of `runWithCopyCheck`); `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`; `test/daily-copy-races.test.ts:187,205`; `test/daily-copy.test.ts:36`
+- Proof: with one build the newest applied migration is always the newest in the journal, and the layout cannot change during a run; both tests write another layout or a migration `9999_next.sql` by hand. The bucket half of `runWithCopyCheck` stays, because the owner can change the bucket during a copy. Without the check, a copy that runs exactly during an update can mix records of both builds, or an old Worker can upload a copy that the new build refuses to restore.
+- Needs a step first: none; before an update wait for a running copy to end, or stop the container, and take a new copy after it. On Cloudflare the old Worker can still run for a few minutes, so do not trust a copy of that time.
+
+### Q12-19 A new daily copy at once after an update
+- Kind: removal, my choice
+- What / which older thing it serves: the fingerprint of the layout is stored with each copy, and a copy with another fingerprint does not count for the 24 hours. So the first minute after an update that changes the form makes a fresh copy, because the older one cannot be restored any more.
+- Places: `src/features/backup/core/daily-copy.ts:75,80`; `src/features/backup/core/export-format.ts:137` (`buildLayout`); `src/core/schema/export-tables.ts:44` (`copy_layout`); `test/daily-copy.test.ts:97` ('of the build before')
+- Proof: this does nothing within one build. He loses up to a day without a copy that the new build can restore, unless he starts an Export after each update. `copy_layout = ''` also has a use of today: a Restore marks the copies of the replaced library with it (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:115`, read in `src/features/backup/core/daily-copy-status.ts:44`). That mark must stay, for example as a yes or no column.
+- Needs a step first: the new baseline of Q12-1 if the column changes
+
+### Q12-20 An Export of an older release gets its own answer before its form is read
+- Kind: removal, my choice
+- What / which older thing it serves: the manifest is parsed twice. The first pass reads only `migration`, so that the differently built manifest of an older release is refused as `other-release` and not as damaged.
+- Places: `src/features/backup/core/restore-check.ts:24,50` (`ReleaseSchema`); `test/restore-check-variants.ts:120-129` ("a manifest of the release before this one", `format: 3`, `0001_daily_copy.sql`)
+- Proof: refusing stays in any case. With a single parse an Export with another `EXPORT_FORMAT` is refused by `ManifestSchema` with the code `format`, and one with the same format but another migration still gets `other-release`. Only the better sentence for an Export of another format is lost; an Export of a later release has the same use for it.
+- Needs a step first: none
+
+### Q12-21 A Restore that an update interrupts
+- Kind: removal, my choice
+- What / which older thing it serves: three tests insert a migration `9999_newer.sql` while a Restore runs or is paused. The product compares the running migration again in each step and ends the Restore as `other-release`, or still lets the owner undo it.
+- Places: `src/features/backup/core/restore-check-unit.ts:44-50,106-120` (`releaseFor` with the held migration, `verifiedRelease`); `test/restore-steps.test.ts:85,99`; `test/restore-object-recovery.test.ts:70`; `test/restore-holding.test.ts:10` uses the failure code only as an example
+- Proof: within one build the migration cannot change between two steps, so one check at the start would do. The migrations themselves refuse to run during a Restore (`guards_restore`), so this is a second protection for updates that leave that out. Without it a Restore resumed by a newer build could write records of the old form. The check at the start, its codes and the Cancel stay. The refusal `other-build` at the start also stays, because it rejects a foreign Export.
+- Needs a step first: none; finish or cancel a Restore before an update
+
+### Q12-22 The number in front of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: each sealed key starts with `v2.`, and a value with another number is refused. The number tells today's form from an earlier or later one.
+- Places: `src/core/kernel/sealed-secret.ts:7,40,64` (`SEAL_TAG`); `test/sealed-secret.test.ts:61` (`v0`)
+- Proof: only `seal` writes the value, always with `v2`. AES-GCM already refuses any value that was sealed in another way, so without the number the result is the same answer "can't be opened". He loses a cheap mark for a later change of the form.
+- Needs a step first: save the GitHub token, the X API token and the Grok Bot key again, or strip the prefix once from the stored values
+
+### Q12-23 A stored look with a value this release does not have
+- Kind: removal, my choice
+- What / which older thing it serves: a Style, Theme or width that an earlier or later release saved is read as the default.
+- Places: `src/core/contract/look-contract.ts:61-62` (the `parsed.success ? ... : default` in `storedLook`); `web/src/look/look-storage.ts:26-32` (`cachedValues`) for the browser's own copy
+- Proof: `PATCH` and `initialize` accept only listed values (`LookValuesSchema`, tested at `test/look-routes.test.ts:27`), Exports leave the look out, and no test covers the fallback. So with one build the database holds only known values. The browser part also protects against a damaged or hand-edited entry and is better kept. Without the server fallback a value of a removed Style must be converted in that release.
+- Needs a step first: check that `instance_look` holds only values that are in `LOOK_SETTINGS`
+
+### Q12-24 Fixture value `http` for the executor of an AI task
+- Kind: removal
+- What / which older thing it serves: a test inserts a task with the executor `http`, from the removed Providers that were called over HTTP.
+- Places: `test/write-order.test.ts:31`
+- Proof: today's code writes only `cli` and `grok-bot` (`src/features/ai/core/ai-task-writes.ts:21,22`). The test needs any finished task; write `cli`. No product code reads `http`.
+- Needs a step first: none
+
+### Q12-25 Waking a bot that runs an older release
+- Kind: removal, my choice
+- What / which older thing it serves: when the bot reported an older release than the Instance expects, the Instance sends it a sample Digest task so that it runs and updates itself. It is the normal update path of the bot and serves no particular old version.
+- Places: `src/features/ai/core/bot-release-wake.ts:53` (`wakeBotForRelease`), `src/core/compose/tick.ts:3`, `src/core/schema/ai-task-tables.ts:7,30,36` (purpose `release-wake`, column `release`), `src/features/ai/core/bot-task-start.ts:46`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`; `test/bot-release-wake.test.ts`
+- Proof: a bot of the expected release is never woken (test at line 115). He loses the automatic update of an idle bot: it would update at its next real task or when he asks for it. The reports in Settings (`test/bot-install.test.ts`) and the refusal to go back to an older release (`test/bot-script-events.test.ts:143`) are separate and stay.
+- Needs a step first: none
+
+### Q12-26 The live deploy puts the earlier Worker back
+- Kind: removal, my choice
+- What / which older thing it serves: when the new Worker does not answer, the script returns all traffic to the version before, unless a migration ran since then.
+- Places: `tools/live-deploy.sh:68-94`; `test/live-deploy.test.ts:124-180`
+- Proof: a general tool for a failed deploy, for no particular version. It already refuses to go back over a migration, so no build has to read a newer schema for it. Without it a failed deploy leaves the live Worker broken until he deploys again.
+- Needs a step first: none
+
+### Q12-27 An open bot task whose stored context does not fit
+- Kind: removal, my choice
+- What / which older thing it serves: a bot task stores a context when it is made. If that text no longer fits the schema, for example because another build changed it while the bot worked, the answer is refused with "context: unreadable", and the task is not sent or read.
+- Places: `src/features/ai/core/bot-task-answering.ts:25,57-59,84-86` (null from `describe`, `context: unreadable`); `src/features/ai/core/bot-task-send.ts:58` (`webhookBodyOf` returns null); `src/features/ai/core/ai-task-read.ts:32-34`
+- Proof: today's build writes the context from the same types, and a finished task, whose context is dropped, is answered as closed before the context is read. So only another build or a damaged row reaches this. It is the plain failure branch of a parse, with no mark of an old form. Without it the parse throws and the bot gets an internal error. `unsupported` for a wrong kind or route stays. The value `[]` in `test/ai-task-lifecycle.test.ts:305` is only a filler for a text that must be dropped.
+- Needs a step first: none; before an update that changes a context, let open bot tasks end
+
+## Looked old but stays
+- `tools/extension-alone.ts` and `test/extension-alone.test.ts`: uploads the Extension alone only before 1.0.0; this is how it is released today. It ends by itself with 1.0.0.
+- "compares releases as numbers, so bot-v9 is older" (`test/bot-install.test.ts:80`): the number comparison is needed for each later release; only the example is old.
+- `unsupported` for AI tasks: also the answer for an X link task on the wrong route.
+- `passageCut` returning null and the refetch after it (`src/features/x/core/x-passage.ts:114`, `test/x-short-link-refetch.test.ts:59`): today's build writes matching places, but an edited Export can bring others, and the post must still be removed.
+- Rows of another Source or of a repository on an X post (`test/x-posts.test.ts:201,343`): only a forged Export has them; it is hostile input.
+- A Restore that finds `other-release`, `other-build` or another `format`: refusing is not supporting.
+- "has an older Digest" and "a Digest of an older text" (`test/digest-state.test.ts:138`, `test/digest-key-retry.test.ts:28`): a refresh of today leaves the former Digest in place.
+- A bot answer on an older catalog (`test/digest-placed.test.ts:167`): the catalog can change while the bot works.
+- "takes from a browser that opens it for the first time" (`test/look-routes.test.ts:43`): a choice made before signing in, not an import from an older client.
+- Dates in the future in the browser and in tests with the clock set back: a wrong clock, not an older form.
+- `made:codex` as the address of a picture: written today (`src/features/item/core/media-removal.ts:8`).
+- `images` may be missing in the thread that the bot sends (`src/core/contract/x-wire.ts:44`): the skill leaves it out for posts without photos.
+- Verdicts ending in `-without-recipients`: written today (`src/core/contract/x-verdict.ts:85`).
+- The state `unreported` of the bot: a new Instance before the first report.
+- Keys that another sealing key wrote ("unreadable"): the owner can change `THREADSIFT_SECRET_KEY`.
+- "threadsift-old" in `test/live-deploy.test.ts:24` and `old.example` in `test/passkeys.test.ts:199`: names of another database and another host, not older forms.
+
+## Covered
+- `test/`: all 398 files were listed, with all test names and all SQL and Drizzle writes that build rows by hand. Read whole or nearly whole: migrations, Restore, Export and daily copy, X posts and X checks, Reddit text, tokens, sealed secrets, Digest state and placing, bot kinds, routes, install, release and script, addresses, browser storage, look and sample rows. The other files were checked by their test names, the inserted values and the addresses they call, not line by line.
+- `smoke/`: all files read. The only older form is the address in `smoke/saved-item.ts:24` (Q12-8). `test-worker/`: all files read.
+- `tools/sample-instance/`: all code read, except the picture drawings and the article and X texts, which were only searched. It builds only forms of today.
+- Checked by running: `parseLink` on 600,000 generated addresses in a copy of the tree, which was deleted afterwards. No test file was run, so no removal here was tried out.
+- Nothing was checked on a running Instance: whether old rows exist for Q12-9, Q12-13, Q12-16 and Q12-23 is unknown.

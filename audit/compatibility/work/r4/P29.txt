@@ -1,0 +1,178 @@
+# P29
+
+### P29-1 CHECK of `thread_comments` still admits `'reddit'`
+- Kind: removal
+- What / which older thing it serves: Comments of Reddit threads that builds before #1438 stored. `THREAD_SOURCES` holds only `x`, yet the CHECK spells `["reddit", "x"]` by hand.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; `migrations/meta/*_snapshot.json` (`thread_comments_source_check`)
+- Proof: The sister table says `= THREAD_SOURCES[0]` (`thread-tables.ts:33`). The only insert is `commentInsert` (`src/features/item/core/thread-store.ts:103`), reached only with a parsed X thread, and a Reddit link keeps its title only (#1438). Commit 71e9f1fc narrowed `THREAD_SOURCES` to `x`, put the literal list here so that the old table did not have to change, and its migration 0002 deletes Reddit comments. With the CHECK narrowed to `'x'`, a Restore that brings Reddit comments is refused by it.
+- Needs a step first: his library must have passed migration 0002, then the new baseline carries the narrow CHECK
+
+### P29-2 `source = 'x'` filter in `xRepliesOf`, and the constant `source` columns
+- Kind: removal (the filter); unsure (the columns)
+- What / which older thing it serves: They told X replies from Reddit comments in one table.
+- Places: `src/features/item/core/thread-removal.ts:40`; columns `thread-tables.ts:23,33,41,63`, composite foreign keys `:29-32`, `:59-62`, written at `thread-store.ts:52,62,90,108` (`Owner.source`), `src/features/backup/core/backup-tables.ts:36,41`, and the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`) that exists for these foreign keys
+- Proof: Every row of both tables has `source = 'x'` (see P29-1), so the filter selects nothing out. The columns are never read by anything else in this share; the writer copies them from the Item. What they still do is refuse a thread on an Item that is not from X, which is a guard of today's data (mainly for Restore). If that guard is not wanted, a plain foreign key on `item_id` is enough and the columns, the index and `Owner.source` go.
+- Needs a step first: same as P29-1
+
+### P29-3 A saved comment without an author
+- Kind: removal
+- What / which older thing it serves: Deleted Reddit accounts. Nullable `author` on a comment node, and each branch that handles the null.
+- Places: `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()`); `src/core/contract/reader-text.ts:30` as far as comments use it; `src/features/item-note/core/item-note.ts:131-134` (`handle === ""`); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `web/src/reader/Comments.tsx` `FoldButton` passes null also for stubs, so that label stays; fixture `test/comment-view.test.ts:127`; also `ParsedThread.author: string | null` (`src/features/source/core/thread-parse.ts:10`)
+- Proof: A comment comes only from `nodeOf` (`thread-parse.ts:49`), whose `ReplyEntry.author` is a string, checked by `XHandle` (`/^[A-Za-z0-9_]+$/`, `src/core/contract/x-wire.ts`). Commit 1a54df54 already removed the null from `Writer.author` and its two null tests. The column and `CommentRow.author` stay nullable, because a `more` row has no author. `handleOf` itself keeps its null case for an Item without an author (`web/src/store/kept-strip.ts:14`).
+- Needs a step first: none beyond P29-1 (old Reddit comments gone)
+
+### P29-4 Comment head for a source other than X
+- Kind: removal
+- What / which older thing it serves: Reddit comments in the Reader: the `u/name` line above a comment.
+- Places: `web/src/reader/KeptComment.tsx:90-110` (`source === "x" &&`, `source !== "x" ||`, the `.cm-author` span, the prop `source`); the `source` prop passed down in `web/src/reader/Comments.tsx` (`Node`, `Row`, `Replies`, `Thread`, `CommentTree`); `web/src/reader/reader.css:534-539` (`.cm-author`); the `source` parameter of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts:112-150`, where only the `@` form can occur
+- Proof: Comments exist only on X Items: `threads_source_check` is `= 'x'` and the foreign key ties it to the Item's source, and `commentsViewOf` gets rows only through `threads` of the Item. So `source === "x"` is always true where a comment is drawn. `handleOf(..)` with `reddit` stays for the author of a Reddit Item in the List.
+- Needs a step first: none beyond P29-1
+
+### P29-5 "removed" and "from a bot" in the texts about dropped comments
+- Kind: removal (words in two texts)
+- What / which older thing it serves: The Reddit filter that dropped `[deleted]`, `[removed]` and AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`: "This comment was removed, empty, from a bot or only a short agreement."); `web/src/reader/reader-text.ts:97` (`ALL_REMOVED`, same words); `test/x-thread-fixtures.ts:60` (a reply by "AutoModerator", which no rule treats differently any more)
+- Proof: `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts`) tests only for an empty body and a short agreement. Commit 1a54df54 deleted `isRemovedBody` and `BOT_ACCOUNTS` and left the texts. Right text: "This comment was empty or only a short agreement." The reason `dropped` itself and the view `removed` stay, because an X thread can consist of such replies.
+- Needs a step first: none
+
+### P29-6 Nested `more` rows
+- Kind: removal
+- What / which older thing it serves: Reddit's "more replies" placeholders below a comment.
+- Places: `src/core/contract/comment-view.ts:113` (`row.parentId === null || shown.has(row.parentId)`); `parentId` and `depth` of the `more` node in `src/core/contract/comment-node.ts:25` and `comment-view.ts:126`
+- Proof: The only maker is `moreNode(position)` (`src/features/source/core/thread-rows.ts:16-30`), which sets `parentId: null, depth: 0` always and is appended once at the end (`thread-parse.ts:82`). Commit 1a54df54 removed its `parentId` and `depth` parameters. So the second half of the condition is never evaluated, and the two fields carry one value each. The tree in the web app reads `parentId` and `depth` of every node alike, so dropping the two wire fields is optional; the condition is plainly dead.
+- Needs a step first: none beyond P29-1
+
+### P29-7 `node.eligible === next.eligible` in the comparison of a capture
+- Kind: unsure
+- What / which older thing it serves: Stored rows whose drop rule or body differed in an earlier build.
+- Places: `src/features/item/core/thread-read.ts:202`, with `eligible` in `StoredNode` (`:169`) and in `captureAt` (`:179`)
+- Proof: `nodeOf` stores `body: eligible ? entry.body : null` (`thread-parse.ts:59`), and a `more` row has neither, so in rows of today's build `eligible` is true exactly when `body` is not null. The line above already compares `body`. Only a row written or restored in another form could differ in `eligible` alone. It costs nothing and may also be read as a plain field comparison, hence unsure.
+- Needs a step first: none
+
+### P29-8 Optional `authors` of a `StoredThread`
+- Kind: removal
+- What / which older thing it serves: Threads of a source without profiles (Reddit), which shared this type.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`); `src/features/item/core/x-author-rows.ts:13` (`{ authors = [] }`)
+- Proof: The only maker of a `StoredThread` is `parseJoinedXThread` (`src/features/x/core/x-thread.ts`), which always sets `authors: authorSources(..)`; the API, Grok Bot and Paste paths all go through it. Make the field required and drop both defaults.
+- Needs a step first: none
+
+### P29-9 Message "This page is from a different version of Threadsift."
+- Kind: removal
+- What / which older thing it serves: A browser tab whose page comes from another build than the server that answers it.
+- Places: `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/version-message.ts` (whole file); callers `web/src/base/calls.ts:171` and `web/src/store/library-deletions.ts:31-33` (refusal `no-route`, from `web/src/store/delete-api.ts:52`, `deletion.ts:16,115`, `deletions.ts:65,146`)
+- Proof: `parsedBody` shows it when the server's answer fails the schema that page and server share, which cannot happen within one build; `no-route` stands for a delete address that the server does not have. After the removal `throw body.error` still rejects the answer, and each caller shows its own failure. Loss: an old tab says "couldn't" instead of offering Reload.
+- Needs a step first: after an update the owner reloads open tabs
+
+### P29-10 `devenv.nix` as an input of the gate
+- Kind: removal
+- What / which older thing it serves: The gate before #1158, whose jobs ran inside the devenv shell.
+- Places: `tools/tested-tree.sh:21` (`. == "devenv.nix" or`)
+- Proof: The list names files that change how the gate runs. Since 44c6f1dd ("run the gate without Nix") no job of `gate.yml` or `check.yml` uses Nix, and `docs/architecture/ci-releases-and-rollback.md:17` says so. That commit added `.node-version` and `tools/image-build.sh`, which replaced it, and left the old entry. `setup-devenv` is used only by `extension-stores.yml`, `live-check.yml` and `release.yml`. Effect today: a merged pull request that touches `devenv.nix` runs the whole gate a second time.
+- Needs a step first: none
+
+### P29-11 Bot script: task commands without `flock`
+- Kind: removal
+- What / which older thing it serves: Bot installs made before the install needed `flock`.
+- Places: `bot/scripts/threadsift.sh:270-275` (the branch with `told-no-flock`), `:338` (`command -v flock > /dev/null || return 0`)
+- Proof: The branch came with eb28253e on 29 November, 10:47. d64a5542, the same day at 23:19, made `flock` a requirement: both bootstrap lines run `flock -w 30 9` under `set -e` (`bot/skills/threadsift-setup/SKILL.md:17`, `bot/skills/threadsift/SKILL.md:188`), and `bot/setup.md:6` stops when it is missing. So no install of today can lack it. Without the branch `lock_task` fails and the command ends `failed`, as the bookmark commands already do (`:573`).
+- Needs a step first: a new bot release; then say "update threadsift" to his bot
+
+### P29-12 Bot script: silent skip without `timeout`
+- Kind: removal
+- What / which older thing it serves: A computer that was never checked by today's setup.
+- Places: `bot/scripts/threadsift.sh:399` (`command -v timeout > /dev/null || return 0`)
+- Proof: `bot/setup.md:6` checks for `timeout` and stops without it. The next lines send all output to `/dev/null` and end with `|| true`, so a missing program would change nothing visible either. Likewise `:782` checks `sha256sum curl mktemp flock` again, of which `curl` and `mktemp` already ran in the same call (`:531`, `:682`); that check only refuses, so it may stay.
+- Needs a step first: a new bot release
+
+### P29-13 Bot script: tolerance for an unreadable stored bookmark window
+- Kind: removal
+- What / which older thing it serves: The marker of earlier bots, a free text that could hold something else than pages of post ids.
+- Places: `bot/scripts/threadsift.sh:181,187-189` (`if len(pages) <= page_limit and all(valid_page(page) ..)`, else an empty window)
+- Proof: The window now has its own table and route. `BookmarkWindowWrite` takes only `BookmarkWindowSchema`: 1 to 20 pages of 1 to 100 ids of at most 30 digits (`src/core/contract/import-contract.ts:40-57`), the same limits as `page_limit`, `page_size` and `id_length`. Restore checks the cell with the same schema (`src/features/backup/core/restore-cell-schemas.ts:36`), and the name is reserved in the general import route (`import-contract.ts:20`). So the test is always true; `old = pages` is enough. `valid_page` stays for the page that the bot sends (`:233`).
+- Needs a step first: a new bot release
+
+### P29-14 Bot script: the word `older` and its one-time notice
+- Kind: removal, my choice
+- What / which older thing it serves: A bot that is newer than its Instance, which happens only when the owner puts back an older Instance build.
+- Places: `bot/scripts/threadsift.sh:409` (`older` in the loop), `:806` (`notice-older`, `told-older-*`), `:828`, `:853` (`return 7`), `:880-883`; texts in `bot/update.md:6` (bullet `older <tag>`), `bot/skills/threadsift/SKILL.md:43,181`, `bot/skills/threadsift-setup/SKILL.md:23`; the same case on the server is the state `ahead` (`src/features/ai/core/bot-install.ts:40-42`, `src/core/contract/bot-install-contract.ts:56`)
+- Proof: `EXPECTED_BOT_RELEASE` is fixed in each build and only grows, so its tag is smaller than the bot's only after a move back. The refusal itself stays: when the expected number is not above the installed one, install nothing. Loss: after a rollback the bot does not say why it stays on its version.
+- Needs a step first: a new bot release; server first accepts that the bot no longer prints it (it does not read the word, so no order is needed)
+
+### P29-15 Bot script: reason `unsupported-kind`
+- Kind: removal, my choice
+- What / which older thing it serves: A bot that is older than its Instance and gets a kind of task it does not know.
+- Places: `bot/scripts/threadsift.sh:72`; `bot/skills/threadsift/SKILL.md:62`, and the list of kinds in `:61` with the removed kinds `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`
+- Proof: The Instance sends `digest`, `related_pick`, `tidy` and the X intake only (`src/core/compose/bot-kinds.ts`), and sends `tidy` under the name `proposals` for today's bot (`kindForBot`, `src/features/ai/core/bot-task-kinds.ts:25`). So the skill knows every kind it gets. Every kind but the X intake is handled the same way, by `instructions` and `schema`. The skill can therefore say "any other kind: follow `instructions`" and need neither the list nor this reason; `no-answer` still reports a task it cannot do.
+- Needs a step first: a new bot release whose skill takes `tidy`; drop `kindForBot` only when his bot runs it
+
+### P29-16 `test/tidy-migration.test.ts`
+- Kind: removal
+- What / which older thing it serves: The conversion of a library from before migration 0006.
+- Places: `test/tidy-migration.test.ts` (whole file), with `test/migration-fixtures.ts` (`olderLibrary`, `converted`, `assertRefusedWhole`, `OPEN_RESTORES`), shared with the other migration tests
+- Proof: It builds a database with the migrations below `0006` and runs the rest. With one baseline there is no such step. The rows use forms that today's build does not write, such as the wait reason `'bot'`.
+- Needs a step first: convert his databases, then make the single baseline
+
+### P29-17 Sentences in `docs/testing.md` about migrations of stored libraries
+- Kind: removal, my choice
+- What / which older thing it serves: They ask for tests of conversions, so agents keep writing them.
+- Places: `docs/testing.md:7` ("migrations" in the list of what the suite covers), `:25` ("a migration" in State transitions)
+- Proof: No released version has a library to convert. The migration runner stays; the demand for a test per migration is what produced P29-16. Loss: after v1 the rule has to come back.
+- Needs a step first: none
+
+## Looked old but stays
+- `docs/testing.md:21` "a session title": history of what the smoke caught; no smoke step names a session title today, but the sentence protects the two tests, not that step.
+- `docs/testing.md:58` "one old X post": an old post on X, not an old build.
+- `docs/testing.md:90` "the bot script's update path": the normal update of the bot.
+- `DigestRule` `"stored"` and `hasAheadDigest`: an Export can read the Item before a refresh and its Digest after it, so a Restore of today's build makes a Digest ahead of its Item (654bde46).
+- `thread-read.ts` cause `older`, `hasOlderDigest`: a Digest of earlier text after a refresh.
+- `isByAuthor` without `authorId`: the Grok Bot and a Paste send no author id.
+- `THREAD_CONTENT_BYTES`, `NOT_A_THREAD_LINK`, `only-without-content`: refusals and the Delete scope, all reachable.
+- `isNotNull(body)` in `commentCandidates`: doubles `eligible = true`, also narrows the type; no link to an older form.
+- `threads.reported`, `score`: read for the count and for the order of candidates.
+- Tidying `tidying-stale`, `REBUILDS_MAX`, `digest ?? 0`: a race with a changed Item, or an Item without a Digest.
+- `wakeBotForRelease` in `tick.ts`, and `skill-staged`, `skill-saved`, `notice routines`, `refused`, `pending-routines` in the bot script: the normal update of the bot.
+- `whole()` in the bot script: the bootstrap line of the skill installs neither `CHANGELOG.md` nor the routine files, so an install of today needs the repair.
+- Bot script `taskId` as text (`:502`): the Instance sends a number, but a model rewrites the event into the file.
+- `stdin_is_open` in the bot script: a closed standard input of the platform.
+- `update:403` line in the bot script: a second press of Create token makes the earlier token unable to report.
+- `autoInstall`, `version`, `skillVersion` null in `threadsift_bot`: the row is made by Create token before the first report.
+- `theme-script.ts` fallback to the default: a browser with nothing stored.
+- Names in `design/system/theme.css` that no class uses, such as `--color-topic`, `--font-day`, `--shadow-pic`: never used since 5218ebc4, but `docs/architecture/web-app.md:17` offers the file as the list of names that work.
+- `tested-findings.ts` `VERSIONS`: column names `generation` and `revision`, both current.
+- `DIGEST_FAILURE_CAUSES.interrupted`, `gave-up`: written by a Restore (`restore-rewrites.ts:54-55`) and by a fetch or job that ran out of tries.
+- `extension/lib/text.ts`: every text has a reader in today's Extension.
+
+## Files
+- /home/user/ts-src/tools/checks/writes/tested-findings.ts: read
+- /home/user/ts-src/tools/tested-tree.sh: read
+- /home/user/ts-src/docs/testing.md: read
+- /home/user/ts-src/src/features/item/core/text-compared.ts: read
+- /home/user/ts-src/src/core/contract/text-projection.ts: read
+- /home/user/ts-src/extension/lib/text.ts: read
+- /home/user/ts-src/web/src/base/text.ts: read
+- /home/user/ts-src/tools/theme-script.ts: read
+- /home/user/ts-src/design/system/theme.css: read
+- /home/user/ts-src/src/features/item/core/thread-generation.ts: read
+- /home/user/ts-src/src/features/source/core/thread-parse.ts: read
+- /home/user/ts-src/src/features/paste/core/thread-paste.ts: read
+- /home/user/ts-src/src/features/item/core/thread-read.ts: read
+- /home/user/ts-src/src/core/contract/thread-refusal.ts: read
+- /home/user/ts-src/src/features/item/core/thread-removal.ts: read
+- /home/user/ts-src/src/features/paste/core/thread-requirements.ts: read
+- /home/user/ts-src/src/features/source/core/thread-rows.ts: read
+- /home/user/ts-src/src/features/item/core/thread-selection.ts: read
+- /home/user/ts-src/src/features/item/core/thread-store.ts: read
+- /home/user/ts-src/src/core/schema/thread-tables.ts: read
+- /home/user/ts-src/src/features/item/core/thread-view-columns.ts: read
+- /home/user/ts-src/bot/routines/threadsift-bookmarks.md: read
+- /home/user/ts-src/src/core/schema/threadsift-bot-tables.ts: read
+- /home/user/ts-src/bot/routines/threadsift-webhook.md: read
+- /home/user/ts-src/bot/scripts/threadsift.sh: read
+- /home/user/ts-src/src/core/compose/tick.ts: read
+- /home/user/ts-src/web/src/library/tidied-text.ts: read
+- /home/user/ts-src/web/src/library/Tidied.tsx: read
+- /home/user/ts-src/src/features/catalog/core/tidy-kind.ts: read
+- /home/user/ts-src/test/tidy-migration.test.ts: read
+- /home/user/ts-src/test/tidy-opening.test.ts: read
+- /home/user/ts-src/src/core/digest-state/tidy-opening.ts: read
+- /home/user/ts-src/test/tidy-rules.test.ts: read

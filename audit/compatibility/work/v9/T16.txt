@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H04-11 -> T16-2 (it lists `bot-task-apply.ts:14,19-23`, its two imports, `ai-task-lifecycle.ts:63,203` and the test event)
+- Q14-22 -> T16-4 (the test) and T16-1 (the branch `unsupported` of the read route, with `ai-task-routes.ts:26-29,70-71`). The find says "unsure" for the branch; T16-1 decides it, because only `startBotTask` makes a task with a credential and it writes only today's kinds.
+- Q2-14 -> T16-2 (`bot-task-apply.ts`, `ai-task-lifecycle.ts`) and T29-8 (`answeredDigest`, `bot-verify-wait.ts:29,102`)
+- U3-10 -> T16-1 (the readers of the context and the read route), T16-1b (`bot-task-send.ts:58,88`), T16-2 (`bot-task-apply.ts:19-23`) and T29-8 (`bot-verify-wait.ts:102`)
+- Y19-3 -> T16-1. `bot-step.ts:32,153` and `bot-answer.ts:54-56` only call the changed functions and need no change: `current` still returns SQL, and "invalid" stays for an answer that does not fit. The open question of the find is settled there: a damaged row is still refused, because the parse throws.
+- Y27-2 -> R2-T16-3 (stays, tidying only). The extra place `ai-kind-types.ts:80` is the type that demands the method. The find itself says that a split of `KindFace` or an `apply` that throws has to take its place, so it is class C.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

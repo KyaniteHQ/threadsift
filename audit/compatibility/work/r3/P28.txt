@@ -1,0 +1,155 @@
+# P28: candidates
+
+### P28-1 Names of an older database and bucket for a Cloudflare deploy
+- Kind: removal
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` let a deploy bind a D1 database and an R2 bucket that are not named after the Worker. They serve Workers that were first deployed with names of their own in `wrangler.jsonc` or `cloudflare.names.json`.
+- Places: `cloudflare.config.ts:20-21` (the two `process.env` reads and the two `live ? undefined :` exceptions they need); `test/cloudflare-config.test.ts:64-77` (the case "uses the database and bucket that the environment names", and the two stubs in the live case); `docs/guides/self-hosting.md:234` (the whole paragraph)
+- Proof: Today's build creates and finds every resource by the Worker's name (`<name>`, `<name>-files`, `<name>-jobs`), and `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` covers a Worker with another name. So a fresh install never has a database or bucket of another name. The Queue has no such variable. Commit b51bfc0e (#1221) replaced the names file with these two variables, and its changelog line offers them under "Move an older GitHub copy to `cf`". `docs/guides/install-with-an-agent.md` step 6 handles a taken name by choosing another Worker name, never with these variables. Afterwards the config binds the names it derives.
+- Needs a step first: The owner reads the D1 and R2 names that his Worker binds. If they are not `<Worker>` and `<Worker>-files`, he first moves the library to a fresh Instance with the normal names (Export, then Restore with the same build), because a deploy without the variables starts with an empty library.
+
+### P28-2 A Digest that is ahead of its Item
+- Kind: removal
+- What / which older thing it serves: The code treats a Digest with a higher `generation` than its Item as not current, hides it and deletes it at the next fetch. Such rows came only from an Export of an older build that read the Item before a refresh and the Digest after it.
+- Places: in this share `tools/checks/writes/derived-rows.ts:34-35` (`DIGEST_AHEAD`) and its uses at `:251-252`. The code it excuses: `src/core/digest-state/digest-stored.ts:23-75` (`coversGeneration`, the "current" half of `DigestRule`/`digestOn`, `hasAheadDigest`, `aheadDigestDeletes`), `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search.ts:152`, `src/features/item/core/search-rebuilt.ts:125`, `src/features/catalog/core/filing.ts:41`, `src/features/item/core/thread-generation.ts` (its `rule` parameter); tests `test/served-reads.test.ts:70` and `:118`; doc `docs/architecture/module-rules.md:45`
+- Proof: Commit 654bde46 (#1039, 13 December) names the one cause: the Export read the Item row before a refresh and the Digest after it. Commit b18827cf (#1092, 20 December, "write every change made while an Export runs into its zip") ended that cause. Triggers log each write of `items` and `digests` while an Export runs, `src/features/backup/core/export-changes.ts` writes the changed rows again, and the zip ends only when no change came after the last pass (`export-checkpoint.ts:22-36`). A Restore takes only a zip of the same migration, needs an empty library, and keeps only the last pass of each row (`restore-changes.ts`, `survivingRows`). Outside a Restore, an Item's generation only rises, and a Digest is stored only while `generationCurrent` holds. Both tests make the state with a hand-written SQL update. `hasOlderDigest` and the comparison with `stored` generations are current behaviour and stay. What changes for invalid input: nothing in Restore compares the two numbers, so a hand-edited zip could still bring the state in. To refuse that, Restore needs a check of its own; without it such a Digest is shown as current, and the next fetch can fail on the key of `threads`.
+- Needs a step first: The owner counts such rows in each library: `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation`. When the count is not 0, he reads those Items again with today's build, which deletes the ahead Digests. He throws away Exports made before 20 December 2026 (today's Restore refuses them already).
+
+### P28-3 Return of the live demo to the earlier Worker version
+- Kind: removal, my choice
+- What / which older thing it serves: When the new live Worker does not answer, the deploy script sends the traffic back to the build before it. This helps with every future deploy and serves no particular old version.
+- Places: `tools/live-deploy.sh:4` (`run`), `:24-32` (`single_version`, `serving_version`), `:49` (`previous`, `version`), `:68-94` (the whole rollback, with the guard that compares its time with the newest D1 migration); `test/live-deploy.test.ts:124-178` and the fake answers for `d1 query`, `deployments list` and `deployments create` at `:18-32`; `docs/architecture/ci-releases-and-rollback.md:193` and `:54` (its second sentence)
+- Proof: With only today's build there is no earlier version to return to (`version` is empty and the script stops at `:68`), so the part acts only when an older build is deployed. The deploy itself, the check that the database exists, the migrations and the `/api/session` check do not use it. He loses this: after a bad deploy the demo stays broken until the next push or a rollback by hand, instead of a minute. The check must still fail the job.
+- Needs a step first: none
+
+### P28-4 The sample server hides a Setup code that cannot be there
+- Kind: removal
+- What / which older thing it serves: `withoutSetupCode` takes lines with "Setup code" out of the error text of a sample Instance that stopped. No current input reaches it.
+- Places: `tools/sample-instance/instance.ts:90-95` (`withoutSetupCode`) and its one use at `:160`
+- Proof: Only `printGeneratedCode` in `src/targets/node/setup-code.ts:12` writes "Setup code", with `console.log`, so to stdout. The sample server throws stdout away (`stdio: ["ignore", "ignore", "pipe"]`, `instance.ts:130`), and the function filters stderr. The sample server also always passes `SETUP_CODE` (`:109`), and then no code is generated or printed (`setupCodeOf`). Its random code is not printed anywhere else in `src`. Use `stderr` itself in the message.
+- Needs a step first: none
+
+### P28-5 `ownerKey` in the info file of the screenshot server
+- Kind: removal
+- What / which older thing it serves: The server writes the sample owner key into its info file, and nothing reads it. No older version is known that did.
+- Places: `tools/screenshots/info.ts:11`, `tools/screenshots/serve.ts:37`
+- Proof: `shoot.ts` is the only reader of the file (`readInfo`) and uses `ids`, `empty`, `base` and `cookie`. `session.ts` signs in with the cookie. The `layout-check` skill tells agents to sign in with the cookie and says only that the file holds a session cookie. Commit ea72726c (#1451) added the field without a reader. `Instance.ownerKey` in `tools/sample-instance/instance.ts:47` stays, because `tools/ui-notes/serve.ts:26` writes its own key file from it.
+- Needs a step first: none
+
+### P28-6 Selectors of classes that no page has
+- Kind: removal
+- What / which older thing it serves: The measuring of small targets skips links inside `.prose` and `.cm-text`, which no screen has.
+- Places: `tools/screenshots/measure.ts:42` (`savedText`)
+- Proof: No file under `web/` or `design/` holds the class `prose` or `cm-text`. The saved text of a post is drawn with the class `md` (`web/src/reader/PostText.tsx:55`), and nothing in the web app loads an editor that would add one. So only `blockquote` in the list can match. Links in running text stay excused by the comparison with the sentence at `:113`. When the exception is meant for saved text, `.md` is its present name.
+- Needs a step first: none
+
+### P28-7 Design-check exception for a rule that left the file
+- Kind: removal
+- What / which older thing it serves: The `side-tab` entry excuses "the .md blockquote rule" in `design/system/components.css`. That rule is not in the file any more.
+- Places: `.impeccable/config.json:14-20`
+- Proof: `design/system/components.css` holds no `.md`, no `blockquote` and no `border-left` or `border-inline-start`. The styles of `.md blockquote` are in `web/src/reader/post-text.css:12-16` since #1140 and #1190, which the entry does not name. The entry has the value `*`, so today it only hides a new, real finding in that file. I could not run the detector, which comes with the plugin.
+- Needs a step first: none
+
+### P28-8 "not built" exception of the doc check
+- Kind: removal
+- What / which older thing it serves: A doc line that says "not built" may name a path that does not exist. It served the specs and proposals of features that were planned in the docs.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`) and `:152` (`PLANNED.test(text) ? [] : refs`)
+- Proof: No checked Markdown file holds the words, and the words stand in the repository only in this rule. In a copy of the tree the check also passes with the exception taken out. Commit 6b807cb8 (#423) added it for the docs of that time; the last doc lines with the words went with the docs clean-ups of December. No rule in AGENTS.md or docs tells anyone to use the marker. A missing path is then refused on every line.
+- Needs a step first: none
+
+### P28-9 Lint exceptions for comments that the source does not have
+- Kind: unsure
+- What / which older thing it serves: The ban on inline comments lets `@vite-ignore`, `#__PURE__` and `#__NO_SIDE_EFFECTS__` through. They came with the first lint setup and no file that is linted uses one.
+- Places: `oxlint.config.ts:82-85` (the `ignorePattern`)
+- Proof: The only hits in the repository are in `patches/drizzle-orm@0.45.4.patch`, which oxlint does not read. In a copy, lint passes without either half of the pattern. Unsure, because these are instructions to the bundler that new code can need, not the form of an older version. If it goes, lint refuses such a comment until someone adds the exception again.
+- Needs a step first: none
+
+### P28-10 Lint ignore for `.claude`
+- Kind: unsure
+- What / which older thing it serves: `.claude/**` is left out of the lint. It was needed while scripts of copied skills lay there.
+- Places: `oxlint.config.ts:169` (`".claude/**"`)
+- Proof: Git tracks no JavaScript or TypeScript file under `.claude`, and #1430 replaced the project's copy of the impeccable skill with the installed plugin. In a copy, lint passes without the entry. Unsure, because Claude Code can put worktrees under `.claude/worktrees` on the owner's computer, `.gitignore` does not list that folder, and lint would then read them.
+- Needs a step first: The owner looks whether his checkout has `.claude/worktrees`.
+
+### P28-11 Node environment setting in the lint
+- Kind: unsure
+- What / which older thing it serves: `env: { node: true }` for config files and tools comes from the first lint setup and changes no result today.
+- Places: `oxlint.config.ts:112`
+- Proof: In a copy, the full lint gives the same empty result without the line. The rules that depend on known globals do not report anything there. I could not tie it to an older form, and a later rule about globals could use it.
+- Needs a step first: none
+
+## Looked old but stays
+- `cloudflare.config.ts:5,9-12` modes `production` and `development`, and `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`: today's `cf build`, local development and Workers Builds set them.
+- `cloudflare.config.ts:11,48-52` `keep_bindings`: each deploy would otherwise delete the secrets and `THREADSIFT_PUBLIC_ORIGIN` that the owner set on the Worker.
+- `cloudflare.config.ts:33` `previewUrls: false`: it keeps every version behind Access, and is a security setting.
+- `tools/live-deploy.sh:45-47` stop when the database is missing: `cf deploy` would create an empty one.
+- `tools/live-deploy.sh:56` and `package.json` `deploy` with `--force`: a change in the dashboard would otherwise stop a deploy.
+- `test/live-deploy.test.ts:23` database `threadsift-old`: a second name in the list, to prove the exact match.
+- `tools/git-hooks/install-hooks.sh:8-34` `ours` and the replacement: each change of the hook scripts gives a new store path, and a hook of the owner's own stays in place.
+- `tools/git-hooks/pre-push.sh:48-59`: cases of Git itself (new branch, deleted branch, force push).
+- `.agents/setup:29-40` comparison of `$state/source`, and `.agents/resume:14-21` marker: both run again on a resumed orb of today's repository.
+- `.agents/resume:23-25` file in `/dev/shm`: it is about a platform, not about an older build.
+- `tools/checks/writes/derived-rows.ts` `SOURCE_OF_NOTHING`, `alsoReads`, `unaffected`: the check refuses an entry that nothing needs, and a column that is gone fails the type check. I followed the columns that looked unused (`attemptSupplied`, `staleRequeues`, `digestMarker`, `commentsRead`, `checkMicros`, `undoneAt`, `noteRevision`): all have a reader that decides something.
+- `tools/checks/writes/derived-rows.ts:101` `x-verify` without a decider: the current wait for X's public check.
+- `tools/checks/writes/derived-rows.ts:146,223` "old retry time", "old connection": a changed setting in today's build.
+- `tools/checks/writes/comparison-findings.ts:55-57,324-364` several generations of one row: `threads` and `thread_comments` keep the read comments beside newly fetched ones.
+- `tools/checks/writes/claim-findings.ts:9,13-15` `previous`, `expected`, `Lease`: names that today's writers use (`import-cursor.ts`, `x-check-lease.ts`).
+- `tools/checks/writes/check-writes.ts:5` root from the command line: `test/check-writes.test.ts` passes one.
+- `tools/checks/writes/check-stored-state.ts:56` loop over `migrations/*.sql`, and `drizzle.config.ts`: both work the same with one baseline.
+- `oxlint.config.ts` all other exceptions except `label-has-associated-control`, which makes a rule stricter: taking each out in a copy gives findings, `PasteCard.tsx`, `Tags.tsx`, `item-insert.ts`, `calls.ts` and the list module included.
+- `test/guard-lint.test.ts:47-98`: today's rule against the loss of files that a Restore or a later write put there. Its message in `tools/checks/lint/listed-file-deletes.ts` also names "a newer build"; that file is outside this share, and only those words serve another build.
+- `tools/docs-skip.sh`: each path in the list exists, and the gate calls both commands.
+- `tools/screenshots/shoot.ts:110-118` `.st-list`, `.pg-ghost`, `.it-ghost`, `.reader`: all drawn today.
+- `tools/sample-instance/seed-types.ts:9-11` Item with `digest` or `answer`: the sample library uses both, as a caller's Digest and as a Provider's.
+- `src/core/contract/instance-config.ts`: every field has a reader and a value from both targets.
+- `playwright.config.ts:6` default port and `:47` `THREADSIFT_LIVE`: a run outside devenv, and the live check.
+
+## Files
+- /home/user/ts-src/tools/checks/check-screens.ts: read
+- /home/user/ts-src/tools/checks/check-size.ts: read
+- /home/user/ts-src/tools/checks/writes/check-stored-state.ts: read
+- /home/user/ts-src/tools/checks/writes/check-writes.ts: read
+- /home/user/ts-src/tools/checks/check.ts: read
+- /home/user/ts-src/tools/checks/writes/claim-findings.ts: read
+- /home/user/ts-src/tools/sample-instance/clock.ts: read
+- /home/user/ts-src/test/cloudflare-config.test.ts: read
+- /home/user/ts-src/cloudflare.config.ts: read
+- /home/user/ts-src/tools/checks/writes/comparison-findings.ts: read
+- /home/user/ts-src/.impeccable/config.json: read
+- /home/user/ts-src/tools/checks/writes/derived-rows.ts: read
+- /home/user/ts-src/tools/checks/doc-refs.ts: read
+- /home/user/ts-src/tools/docs-skip.sh: read
+- /home/user/ts-src/drizzle.config.ts: read
+- /home/user/ts-src/test/guard-lint.test.ts: read
+- /home/user/ts-src/tools/checks/host-reach.ts: read
+- /home/user/ts-src/tools/checks/lint/index.ts: read
+- /home/user/ts-src/tools/screenshots/info.ts: read
+- /home/user/ts-src/tools/git-hooks/install-hooks.sh: read
+- /home/user/ts-src/src/core/contract/instance-config.ts: read
+- /home/user/ts-src/tools/sample-instance/instance.ts: read
+- /home/user/ts-src/test/lint-cases.ts: read
+- /home/user/ts-src/tools/live-deploy.sh: read
+- /home/user/ts-src/test/live-deploy.test.ts: read
+- /home/user/ts-src/tools/sample-instance/loopback.ts: read
+- /home/user/ts-src/tools/screenshots/measure.ts: read
+- /home/user/ts-src/oxlint.config.ts: read
+- /home/user/ts-src/playwright.config.ts: read
+- /home/user/ts-src/tools/git-hooks/pre-commit.sh: read
+- /home/user/ts-src/tools/git-hooks/pre-push.sh: read
+- /home/user/ts-src/tools/remove-folder.ts: read
+- /home/user/ts-src/tools/repository.ts: read
+- /home/user/ts-src/tools/checks/lint/require-tsconfigs.ts: read
+- /home/user/ts-src/tools/sample-instance/resources.ts: read
+- /home/user/ts-src/.agents/resume: read
+- /home/user/ts-src/tools/sample-instance/rig.ts: read
+- /home/user/ts-src/tools/sample-instance/saved-dates.ts: read
+- /home/user/ts-src/tools/sample-instance/scratch.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-types.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-wire.ts: read
+- /home/user/ts-src/tools/sample-instance/seed.ts: read
+- /home/user/ts-src/tools/sample-instance/seeded.ts: read
+- /home/user/ts-src/tools/sample-instance/sequence.ts: read
+- /home/user/ts-src/tools/screenshots/serve.ts: read
+- /home/user/ts-src/.vscode/settings.json: read
+- /home/user/ts-src/.agents/setup: read
+- /home/user/ts-src/tools/screenshots/sheet.ts: read
+- /home/user/ts-src/tools/screenshots/shoot.ts: read

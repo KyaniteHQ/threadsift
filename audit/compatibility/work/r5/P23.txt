@@ -1,0 +1,112 @@
+# P23
+
+### P23-1 Lookup of Items stored under an older YouTube address
+- Kind: removal
+- What / which older thing it serves: `storedLink` and its siblings search for an Item whose saved address is an older spelling of the same YouTube video (`m.youtube.com/watch?...`, or with extra query parts) and then use that old address. Commit 72853412 (1 December 2026) says so: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids".
+- Places:
+  - in this share: `src/features/paste/core/save-link.ts:10,98,242`; `src/features/paste/core/page-save.ts:13,68` and the `link.normalizedUrl` part of `:71`; `test/kernel-reads.test.ts:11,238-277` (both tests of "the Item that an address names").
+  - the source: `src/core/contract/share-addresses.ts:63-79` (`storedAddressPaths`); `src/core/kernel/link-naming.ts` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, the `addresses` list of `Naming`, `firstStored`).
+  - other callers: `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. Related: the second `parseLink(normalizedUrl)` in `src/core/contract/link-place.ts:14` (`spellingOf`) parses an address that is already in today's form.
+- Proof: every Item that today's code adds gets `parseLink(...).normalizedUrl` as its key (`save-link.ts:242`, `thread-paste.ts:51`, `page-save.ts:68`, `batch-paste.ts` `runOf`). `test/link-identity.test.ts:49-60` requires that such a key reads as itself, so the exact key always finds the row. The last way for a Paste to store the mobile address was closed by 8e9fe1cb (29 December 2026), which changed the message in `kernel-reads.test.ts` from "a Paste can store the mobile address". The two tests can only make the case by writing old keys straight into the table. I ran 600,000 made-up YouTube addresses through `parseLink`: a key differed from its own second reading only when a query part itself began with `??`, such as `watch???v=x`. Such a broken address would become an Item of its own.
+- What stays: the exact lookup by key (`among(items.normalizedUrl, keys)`), the Short-link alias lookup, and in `page-save.ts` the length check of `originalUrl`, because removing a password from a link can percent-encode and lengthen it. `saveOpened` can use `parseLink(needsResolving(pasted) ? address : pasted)`.
+- Needs a step first: in each Instance, set `items.normalized_url` of every YouTube Item to what today's `parseLink` gives, and merge or delete Items that then share one address. Without this, pasting such a video again adds a second Item.
+
+### P23-2 Digest limits that accept the older, longer form
+- Kind: removal
+- What / which older thing it serves: a caller may send 12 Key points of 1,200 characters, although a Digest has at most 5 of 200. These are exactly the limits of the Digest before 71e9f1fc (30 December 2026), which moved them from `DIGEST_KEY_POINTS_MAX` and `LONG_TEXT_MAX` to two new `ACCEPTED_...` names and says "A caller that still sends a `summary` or longer lists is not refused."
+- Places: `src/core/contract/digest-schema.ts:9-11,14-15` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, used by `KeyPointsSchema`); in this share the test `test/library.test.ts:134-152` ("stores a Digest that a caller wrote by the old rules without its Summary, cut to the lines the Reader shows").
+- Proof: no Digest of today's build keeps more than 5 points of 200 characters. A sent Digest waits as sent in `supplied_digests`, and then `fittedDigest` (`src/features/digest/core/fitted-digest.ts`) cuts it, as it cuts a Provider's answer, before the row in `digests` is written. A Provider's answer does not pass these limits at all, because `ModelDigestSchema` has none. Sent points above 200 characters are dropped without a word, so the wider limit never gives a caller anything.
+- What stays: `fittedDigest`, because its rule on the length of the post and its cut of model answers are current. After the change `KeyPointsSchema` uses `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX`, and a longer list gets the normal 400. Count Unicode code points, as `isLine` does, and not the UTF-16 units of `z.max`.
+- What changes for a caller: an agent that sends too much gets a 400 instead of a silently shortened Digest. `summary` has no code of its own, since the schema drops every unknown field. Only the test and the bot's example name it.
+- Also uses the schema: the answer schema `ReaderDigestSchema` and the Restore cells `src/features/backup/core/restore-digest-cells.ts:27,36`. They would refuse an old long Digest.
+- In the test, keep the second half (the Tags stay when the Digest goes) under a new name with a valid Digest.
+- Needs a step first: cut or remake every stored row of `digests` and `supplied_digests` with more than 5 points or a point above 200 characters, finish waiting X checks that hold a sent Digest (`x_verifications.digest`), then take a new Export. Update the Grok Bot's example Digest first (roadmap item 3).
+
+### P23-3 Named import cursors: `import` of the batch, `GET /api/imports/{name}` and the table `imports`
+- Kind: unsure (I lean to removal; the only possible user left is an outside agent)
+- What / which older thing it serves: a batch can store a text under a name, so that the next run continues from there. It served the Import page, which 623d12bd (30 December 2026) removed, and the bot's `x-bookmarks` and `x-bookmarks-all` cursors, which a6bbff8a (3 December 2026) replaced with the bookmark window.
+- Places:
+  - in this share: `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/http/batch-routes.ts:12-13,41` (from "`import` is optional" to the end of that explanation), `:46,51,54,62,71,75,92` (the parts about the import); `src/features/paste/core/paste-refusal.ts:36` ("and so does the import cursor"); `test/library-change-triggers.test.ts` follows by itself through `BACKUP_TABLES`.
+  - elsewhere: `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts` (`cursor`, `BatchDone.import`, `saveImport`); `src/core/contract/batch-wire.ts` (`import` in request and answer, `"import"` in `field`); `src/core/contract/import-contract.ts` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with the reserved name, `StoredCursorSchema`, the guarded and unguarded forms, `ImportStateSchema`); `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151`; cursor cases in `test/batch.test.ts`, `test/restoring.test.ts`, `test/restore-limits.test.ts`.
+- Proof:
+  - The web app sends only `{links}` (`batchOf` in `src/core/contract/import-list.ts`, `web/src/paste/batch-api.ts:23`) and reads only `results`. 623d12bd says "The web app sends no cursor any more".
+  - The bot sends only `{"links": ...}` and keeps its place in `/api/imports/x-bookmarks-marker`, which uses the separate table `bookmark_window` (`bot/scripts/threadsift.sh:35-37`). The Extension uses neither.
+  - The published API document holds only paths under `/api/v1/` (`src/http/served-document.ts:84-88`), so it never names `GET /api/imports/{name}`. That is the only source of `previousUpdatedAt`, which the guarded form of the published `import` field requires. So a caller who knows only the document cannot move a guarded cursor.
+- Why not proven: the description of `POST /api/v1/items/batch` still offers `import` to any agent, and an agent of the owner's could use the unguarded form. CHANGELOG.md:37 already removed answers that "the web app, the Extension and the Threadsift bot do not read", and by that rule this goes.
+- What stays: the batch itself, `BATCH_LINKS_MAX`, the bookmark window with its route and table. The reserved name in `ImportNameSchema` has no purpose once no other name can be stored.
+- Needs a step first: the owner confirms that no script or agent of his sends `import`. Dropping the table changes the schema, so it belongs in the new baseline, followed by a new Export.
+
+### P23-4 `field` in the refusal of a batch
+- Kind: unsure (I lean to removal)
+- What / which older thing it serves: a refused batch also answers the index of the refused link as `field`. The removed Import page used it to point at that link (`faultOf` in its `import-api.ts`, deleted by 623d12bd).
+- Places: `src/features/paste/http/batch-routes.ts:6,49-52` and `:59-65` (`invalidBatch`), `:97`; `src/core/contract/batch-wire.ts:20-22` (`BatchInvalidSchema`).
+- Proof: db8f32e4 added the schema for the Import page, and 623d12bd deleted its only reader. Today no file in `web/`, `extension/` or `bot/` reads it, and `web/src/paste/batch-api.ts:28` keeps only the status. The sentence in `error` already names the place, such as `links.3.url: ...`, because `reasonsOf` writes the path. Without the special hook, `defaultHook` in `src/http/app.ts` answers the same 400 with the same `error`.
+- Why not proven: the field is in the published document, so an outside agent can read it.
+- Needs a step first: none
+
+### P23-5 The value `reddit` in the check of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: the check still allows comments of Reddit posts, which an earlier build stored. 71e9f1fc ended that and deleted them.
+- Places: `src/core/schema/thread-tables.ts:63` and `migrations/0000_library.sql:744`. Both are outside this share; I met it through the fixtures that write `source` in `test/item-withdraw-neighbour.test.ts` and `test/item-saved-rules.test.ts`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), so no writer can give another value, and the sister table `threads` already allows only `x` (`thread-tables.ts:33`). The literal list `["reddit", "x"]` is the only place that still names Reddit for a comment. With `listed(THREAD_SOURCES)` the database refuses such a row.
+- Needs a step first: check that `thread_comments` holds no row with `source = 'reddit'`. The change belongs in the new baseline.
+
+## Looked old but stays
+- `aliasRaised` (`src/features/paste/core/short-link-aliases.ts:27`): a new alias shows nothing on the Item, but the raised revision stops a delete that was pressed before another tab or agent pasted the Item's short link (5218ebc4).
+- `GET` on `/share` (`share-routes.ts`): the manifest always sends POST, but an address opened by hand or a sign-in proxy that returns with GET still gets the paste box. It was in the first version on purpose (9bc35fc5) and never served an older manifest.
+- `z.file()` and the `null` answer in `share-fields.ts`: refuse foreign and malformed forms.
+- `x-bookmarks-marker` and the words "bookmark marker" in `bookmark-window-route.ts`: an old name, but the address is what today's bot script calls.
+- `holdsNoRival`, `rememberedFor` and `settledElsewhere` in `save-link.ts`: two saves of one link at the same time.
+- `LONG_SAVED_LINK` in `page-save.ts`: an Item can be saved today by a longer link alone, and then gets a page.
+- `dayStartedAt`, `leadsTo` and the claim in the Waiting links: all written and read by today's tries.
+- `unsupported-short`, `unsupported-github`, `unsupported-x`, `unsupported-reddit`: the Extension reads them today.
+- `replaces` in `save-route.ts`: sent by Fix address in the web app.
+- `digest` on a batch link: no part of the repository sends it, but it works fully as documented for outside agents.
+- "Another way to write a date" in `test/kernel-reads.test.ts:200-215`: old HTTP date forms that outside servers may send.
+- `twitter.com`, `mobile.twitter.com`, `old.reddit.com` in `test/link-identity.test.ts` and `test/library.test.ts`: addresses that people still paste.
+- `?view=read` in `test/item-views.test.ts:140`: just an invalid value; the removed view was called `started`.
+- `NO_AI_ADDRESS` in `test/library-fixtures.ts`: the address of the stand-in for a Provider in today's tests.
+- `stale_requeues`, `x_verify` and `related_pick` in the job tests: current columns and job kinds.
+- Thread generations -1 and the older rows in `test/item-withdraw-neighbour.test.ts`: a Digest of an earlier read keeps its comments until the next Digest.
+
+## Files
+- `/home/user/ts-src/test/item-saved-rules.test.ts`: read
+- `/home/user/ts-src/test/item-views.test.ts`: read
+- `/home/user/ts-src/test/item-withdraw-neighbour.test.ts`: read
+- `/home/user/ts-src/src/features/paste/core/open-link.ts`: read
+- `/home/user/ts-src/src/features/paste/core/page-save.ts`: read
+- `/home/user/ts-src/src/features/paste/core/paste-outcome.ts`: read
+- `/home/user/ts-src/src/features/paste/core/paste-refusal.ts`: read
+- `/home/user/ts-src/src/features/paste/core/paste.ts`: read
+- `/home/user/ts-src/src/features/paste/core/save-link.ts`: read
+- `/home/user/ts-src/src/features/paste/core/short-link-aliases.ts`: read
+- `/home/user/ts-src/src/features/paste/core/thread-paste.ts`: read
+- `/home/user/ts-src/src/features/paste/core/thread-requirements.ts`: read
+- `/home/user/ts-src/src/features/paste/core/waiting-sweep.ts`: read
+- `/home/user/ts-src/src/features/paste/http/batch-routes.ts`: read
+- `/home/user/ts-src/src/features/paste/http/bookmark-window-route.ts`: read
+- `/home/user/ts-src/src/features/paste/http/import-route.ts`: read
+- `/home/user/ts-src/src/features/paste/http/save-route-text.ts`: read
+- `/home/user/ts-src/src/features/paste/http/save-route.ts`: read
+- `/home/user/ts-src/src/features/paste/http/share-fields.ts`: read
+- `/home/user/ts-src/src/features/paste/http/share-routes.ts`: read
+- `/home/user/ts-src/src/features/paste/http/share-trust.ts`: read
+- `/home/user/ts-src/src/features/paste/http/waiting-routes.ts`: read
+- `/home/user/ts-src/src/features/reddit/core/oembed-details.ts`: read
+- `/home/user/ts-src/test/item-writers-neighbour.test.ts`: read
+- `/home/user/ts-src/test/job-claims.test.ts`: read
+- `/home/user/ts-src/test/job-endings.test.ts`: read
+- `/home/user/ts-src/test/job-fixtures.ts`: read
+- `/home/user/ts-src/test/job-queue-calls.test.ts`: read
+- `/home/user/ts-src/test/joined-post.test.ts`: read
+- `/home/user/ts-src/test/kept-globals.ts`: read
+- `/home/user/ts-src/test/kernel-reads.test.ts`: read
+- `/home/user/ts-src/test/library-change-triggers.test.ts`: read
+- `/home/user/ts-src/test/library-fixtures.ts`: read
+- `/home/user/ts-src/test/library-frame.ts`: read
+- `/home/user/ts-src/test/library-hold.test.ts`: read
+- `/home/user/ts-src/test/library-list.test.ts`: read
+- `/home/user/ts-src/test/library-storage.ts`: read
+- `/home/user/ts-src/test/library.test.ts`: read
+- `/home/user/ts-src/test/linear-text.test.ts`: read
+- `/home/user/ts-src/test/link-identity.test.ts`: read

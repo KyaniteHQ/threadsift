@@ -1,0 +1,107 @@
+# Y21
+
+### Y21-1 Lookup of YouTube Items stored under an older spelling
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` and the candidate search built on it find an Item whose `normalized_url` is not what today's `parseLink` makes (`m.youtube.com/watch?v=..&z=1`, `youtu.be/..`). Such rows come only from builds before commit 72853412 (#899, 1 December 2026), and for a few odd queries before 8e9fe1cb (#1424).
+- Places: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:22-113` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `Naming.addresses`) and `:130-135` (`firstStored`, `namedItem`); callers `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`, `src/features/paste/core/links-held.ts:21-39`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`; tests `test/kernel-reads.test.ts:238-280`, `test/item-list-order.test.ts:122-145`.
+- Proof: The commit message of 72853412 says: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". Today a new Item gets `parseLink(..).normalizedUrl`, or the key that this lookup found, so from empty storage every key is today's form. I ran `parseLink` twice over 138,240 generated addresses (10 hosts). The second run changed the result only for YouTube queries with a doubled question mark (`watch?&&??v=abc`), never for another input. What goes: two spellings of such a malformed address could become two Items. What stays: an exact match on `items.normalized_url`, the alias lookup for short links, and `videoId`, `youtubeAddress` and `YOUTUBE_HOSTS`, which normalize today's input.
+- Needs a step first: rewrite `items.normalized_url` of every YouTube Item to `parseLink(normalized_url).normalizedUrl`. The column is unique, so where two Items become the same address, he must first decide which one stays. Then make a new Export, because Restore brings the old keys back as they are.
+
+### Y21-2 Second normalization of an already normalized key
+- Kind: removal
+- What / which older thing it serves: `spellingOf` and `capturesItem` run `parseLink` over the stored `normalized_url` again, so that an Item with a key of an older spelling still counts as the same address.
+- Places: `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl).normalizedUrl`, reached from `web/src/store/kept-strip.ts:16` through `whereOf`); `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`).
+- Proof: Same as Y21-1: for a key that today's build wrote, `parseLink(key).normalizedUrl === key`, so comparing with the key itself gives the same answer. The `link-place.ts` form goes back to 72853412 or earlier, the `captured-page.ts` form to f62944a4 (#1028). The comparison with `originalUrl` / `address` stays.
+- Needs a step first: the conversion of Y21-1.
+
+### Y21-3 A Restore that fails after the check because the Instance was updated meanwhile
+- Kind: removal, my choice
+- What / which older thing it serves: `verifiedRelease` turns `other-release` / `other-build` in the phases after `check` into the state `failed`. That happens only when one build started the Restore and another build with a different migration or record layout goes on with it. It is also the only way to a `failed` Restore that still holds the library.
+- Places: `src/features/backup/core/restore-check-unit.ts:105-120` (`VerifiedRelease`, `verifiedRelease`); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`); `src/core/library-hold/restore-hold.ts:20` (the branch `state = 'failed' and wrote = 1`); `holdsLibrary` in `src/core/contract/restore-contract.ts:269`, `src/features/backup/core/restore-state.ts:176`, `web/src/settings/RestoreBlock.tsx:183-184` and `web/src/settings/restore-text.ts` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`, `failureLabel`); "or it failed after it wrote records" in `src/features/backup/http/restore-route-text.ts:49` and `src/http/openapi.ts:96`; `docs/architecture/export-backup-and-restore.md:36` ("checks this again before each unit") and `:38` (the rule for migrations); tests `test/restore-holding.test.ts` (whole), `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between", and "after an update" in the cancel test), `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files").
+- Proof: `move: "refuse"` has one source, `refusedUnit`, called by `checkUnit` and `verifiedRelease`. The check phase writes no library row: `wrote` is set only in `libraryWritten`, called from `restore-records.ts:117` in the phase `tables`. So `failed` with `wrote = 1` needs `verifiedRelease`, and that needs a migration or layout that changed since the check passed. One build cannot do that. Commit 5de583c0 (#844) names the case: "A Restore that a newer migration ended with `other-release` past the check". The refusal itself stays: `readManifest` and `tableOfOtherBuild` still throw when a later phase opens the zip. Without the catch the job should run out of attempts and the Restore end as `paused`, where Cancel still undoes it (read from the code, not run). `openedZip().releaseFor` stays for the phases that need the release, but `search` and `highlights` do not use it, so for them the check is this protection alone.
+- What he loses: if he updates an Instance in the middle of a Restore, the message no longer names the release as the cause, and `search` and `highlights` would go on under the new build. He must finish or cancel a Restore before he updates.
+- Needs a step first: no Restore in the state `running`, `paused` or `cancelling`, and no `failed` one with `wrote = 1`, on any Instance.
+
+### Y21-4 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The default filled the column for Digests that existed when migration 0002 added it.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`; the snapshot in `migrations/meta`.
+- Proof: The only insert in `src` is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), and its one source, `digestStored` in `digest-publish.ts`, always sets the lines through `fittedDigest` (`src/features/digest/core/fitted-digest.ts:91`), also when they are empty. An Export always lists the column, and Restore requires every listed column. `key_points` beside it has no default. Only fixtures rely on it: raw inserts without the column in `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18` and `test/x-posts.test.ts:350`. They then have to name it.
+- Needs a step first: none beyond the new baseline. His rows all hold a value.
+
+### Y21-5 CHECK of `from_comments` hidden inside the column type
+- Kind: removal
+- What / which older thing it serves: `fromCommentsColumn` writes the constraint into its `dataType` text, because SQLite's `ALTER TABLE ... ADD` can add a check only with the column. In one baseline it is a table check like its neighbour `digests_key_points_check`.
+- Places: `src/core/schema/digest-tables.ts:21-22`; `migrations/0002_one_digest.sql:206`. The same form is in `src/core/schema/item-tables.ts` (`digestMarkerColumn`, `readingProgressColumn`), `ai-settings-tables.ts:46`, `export-tables.ts:20` and `job-tables.ts:30`; each needs its own look.
+- Proof: The form came with the migration that added the column to an existing table (71e9f1fc, #1441). The rule itself stays: move it to `check("digests_from_comments_check", jsonArray(table.fromComments))`. The custom type stays for `toDriver` and `fromDriver`, with the plain type `text`.
+- Needs a step first: none; do it with the new baseline.
+
+### Y21-6 Seed values for two query parameters that are gone
+- Kind: removal
+- What / which older thing it serves: `SEEDED.reading` and `SEEDED.without` fed the query parameters of the shelf route, which commit 0bc2eac0 (#1440) removed.
+- Places: `test/served-reads.ts:38-39`.
+- Proof: `SEEDED` is read only by the name of a path or query parameter of the served document. No route in `src` declares `reading` or `without` now; they were in `src/features/item/http/shelf-routes.ts:37-38` before 0bc2eac0. All other keys (`id`, `topic`, `tag`, `name`, `url`) still name a parameter.
+- Needs a step first: none
+
+### Y21-7 Test names left from the time of two Restore file layouts
+- Kind: removal
+- What / which older thing it serves: `restoredVersion` restores any zip. Its name and file name come from 47cd2d3c (#1127), when "versioned" Restores stood beside legacy ones; the legacy layout went in f3a71059 (#1165).
+- Places: `test/restore-worker.test.ts:12,44`; definition `test/restore-generation-fixtures.ts:13`; about a dozen other tests import it. "versioned files" in a title of `test/restore-object-recovery.test.ts`.
+- Proof: The function only calls `startedRestore` and `restoredDone`; there is no other kind of Restore left. A rename only, no behaviour.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/share-addresses.ts:22` `m.youtube.com`, and the other hosts: people paste these addresses today.
+- `src/features/x/core/x-verify-job.ts:59-63` (`stored.kind === "unreadable"`): refuses a stored thread or verdict that is not whole. Today's build writes none, but it is a check of corrupt data and recognizes no particular old form.
+- `src/features/backup/core/restore-check-unit.ts:32-39` (`tableOfOtherBuild`, `other-build`) in the check phase: refuses an incompatible zip.
+- `src/core/contract/digest-failure.ts` `interrupted`: written by Restore for a Digest that was queued when the Export was made (`restore-rewrites.ts:55`).
+- `src/core/schema/digest-tables.ts` `id`, `created_at`, nullable `comments_read`: read by Undo of a Tidying, Related Items and made pictures; by the Tidying schedule; null for a caller's own Digest.
+- `src/features/x/core/x-thread.ts:143` `value.leftOut ?? 0`, and the `postedAt` and `replies` nulls: today's readers leave them out or send null.
+- `src/features/x/core/x-check-batch.ts:19-28,55` (taking over a job that X already holds): a crash between creating the job and recording it.
+- `src/features/access/core/owner-keys.ts` (`reset`, `timed`, `spentResetCodes`): current ways to reset the key.
+- `web/src/settings/RestoreBlock.tsx` `paused`, `resumable`, `cancel-failed`, `dropped`, `missingFiles`: steps that fail three times, parts that were cleaned up, zips with missing rows or files.
+- `GLOSSARY.md` `_Avoid_` lists with names of earlier features (Proposals, Reader pane, Read state): a naming rule for today, no support for old data.
+- `test/table-rows.ts:137` import name `reddit`: a free name that a caller chooses.
+- `tools/screenshots/session.ts` writes the look twice: `STORAGE_KEY` is the cache, the other entries are choices not yet sent; the web app reads both today.
+
+## Files
+- `~/.cache/threadsift-compat/src/tools/extension-files.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRowTitle.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/digest-tables.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/session.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/catalog-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/share-addresses.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-note.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-anchoring.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/fetch-result.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-unit.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-worker.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/page-read-timeout.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/stored-files/file-pages.ts`: read
+- `~/.cache/threadsift-compat/src/GLOSSARY.md`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/RestoreBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-1-sepia.svg`: read
+- `~/.cache/threadsift-compat/src/test/reddit-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRowParts.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/place-arrival.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/digest-failure.ts`: read
+- `~/.cache/threadsift-compat/src/test/reading-targets.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/kept-strip.ts`: read
+- `~/.cache/threadsift-compat/src/test/served-reads.ts`: read
+- `~/.cache/threadsift-compat/src/test/table-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-job.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-pictures.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-replies-ranked.test.ts`: read
+- `~/.cache/threadsift-compat/src/.vscode/extensions.json`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/owner-keys.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/ShownOwnerKey.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/shell-context.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-verify-job.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-media-and-text.json`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-batch.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/screens.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-thread.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XReaderChoice.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/capture.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-visits.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/stop-deadline.ts`: read

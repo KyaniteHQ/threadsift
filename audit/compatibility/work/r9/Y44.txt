@@ -1,0 +1,78 @@
+# Y44
+
+### Y44-1 The placeholder "(No text content)" of the removed Grok CLI reader
+- Kind: removal
+- What / which older thing it serves: `NO_TEXT` and `withoutPlaceholder` turn the text "(No text content)" into an empty text, and keep a reply with that text out of the ranking. Only the X tools of the grok CLI wrote it for a post without words; that reader was removed in c8dedb30 (10 December 2026).
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `src/core/contract/x-images.ts:59-63` (`withoutPlaceholder`); users: `src/features/x/core/x-replies-ranked.ts:6`, `:25` (only the second half, `&& trimmed !== NO_TEXT`), `:171`, `:175`, `:179` (each becomes the plain value)
+- Proof: 8fbc3197 and cc91bdfd, which added it, both name it as what the CLI's tools return. `rankedThread` gets its input from two places today. The X API reader passes on the text of X's own answer (`shownText` in `src/features/x/core/x-api-posts.ts`, used by `x-api-map.ts`). The Grok Bot copies the X API v2 text and is told to send `""` when nothing is left (`bot/skills/threadsift/SKILL.md:74`), which `XBotThreadSchema` accepts (`text: z.string()`). `git grep "No text content"` finds only the constant: no prompt, skill, test or doc. The check `trimmed !== ""` in `hasText` stays, because photo-only replies have an empty text. Without the rule, a post that really says "(No text content)" is kept as written.
+- Needs a step first: none. The rule runs only on a fresh read, never on stored text.
+
+### Y44-2 `revision` in the answer of the AI settings
+- Kind: removal
+- What / which older thing it serves: the web app read it for the typed model lists and OpenRouter Connect of the Providers that need a key. Those went in 6a584e54 (30 December 2026); the field is still sent with every view.
+- Places: `src/features/ai/core/ai-settings.ts:39` (`revision: loaded.revision` in `aiView`), `src/core/contract/ai-settings-contract.ts:111` (`revision` in `AiSettingsViewSchema`)
+- Proof: in 6a584e54^ the readers were `use-ai-fields.ts:235` and `use-model-list.ts:148`; that commit deleted them. No file of `web/src/settings`, `web/src/data`, `web/src/base`, `smoke`, `tools` or `test` reads the field now: the tests read the table through `revisionOf` in `test/grok-bot-provider-fixtures.ts:35`. No request sends it back (`AiSettingsInputSchema` has no such field). The route is for the owner's session only, not under `/api/v1`. Keep the column `ai_settings_revision.revision`, `loaded.revision` and `settingsAsLoaded` (`ai-settings.ts:84`): they refuse a save that another save overtook.
+- Needs a step first: none
+
+### Y44-3 The colour token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: a colour for a flashing Highlight, set by every Style and used by nothing. Its last reference, the theme entry `--color-highlight-flash`, was deleted as unused in b3a62fcb.
+- Places: `design/system/styles/gallery.css:23`; the same line in `desk.css:24`, `field.css:23`, `marker.css:24`
+- Proof: `git grep highlight-flash` over the tree (without the changelog and migrations) finds only these four definitions, no `var()`, no Tailwind class and no script.
+- Needs a step first: none
+
+## Looked old but stays
+- `wakeOwner` and the purpose `release-wake` (`src/features/ai/core/bot-task-start.ts:44`): it asks an installed bot of an earlier release to update, so it is the normal update path of the bot. Roadmap item 3 plans to replace the sample Digest task with a ping; whoever does that removes this purpose too.
+- `interrupted` in `DIGEST_FAILURES` (`src/core/contract/digest-failure.ts:17`): a Restore writes it for a Digest job that was open at the Export (`restore-rewrites.ts:55`).
+- All other values of `DIGEST_FAILURES` and every case of `digestFailureOf`: each has a writer in today's code (CLI runners, bot send, digest jobs).
+- The exception for a saved `recommended` in `cliRefusal` (`src/features/ai/core/ai-settings.ts:57`): the recommendation is missing when today's CLI does not name its version or does not list the model, and the same choice can then be saved again.
+- `removeParts` for a Restore that is already `cancelled` (`src/features/backup/core/restore-cancel.ts:90`): a crash between the state and the file deletion.
+- `preloaded` and `performance.timeOrigin` (`web/src/app/use-session-view.ts:81`): `index.html:5` preloads `/api/session`.
+- `body ?? "read"`, `DEFAULT_BODY_BYTES`, `noHost` and `answerStatus` in `src/core/kernel/fetch-guard.ts`: each is used by a policy of today (`open-link.ts`, `github-api.ts`, `x-verify.ts`).
+- `--mh-line` (`web/src/frame/frame.css:176`, `:187`): read by `web/src/paste/paste.css:100`.
+- `patches/drizzle-orm@0.45.4.patch`: speed only (`docs/architecture/database-and-search.md:15`).
+- `GECKO_ID` and `extension/store-public-key.pem`: the identity of the Extension in the stores and for signed uploads today.
+- "an old revision", "a page two revisions behind" in `test/note-conflict.test.ts`: two tabs of the same build.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/frame/frame.css`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/fetch-guard.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/provided.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-candidates.test.ts`: read
+- `~/.cache/threadsift-compat/src/drizzle.config.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Highlights.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Tooltip.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/media-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/file-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/database.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/source-readers.ts`: read
+- `~/.cache/threadsift-compat/src/patches/drizzle-orm@0.45.4.patch`: read
+- `~/.cache/threadsift-compat/src/web/src/data/ai-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-conflict.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/sweep-cleanups.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/gecko-id.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/filled.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/network.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderDigest.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-quote-link.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cancel.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-images.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-settings-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/instance.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/paste.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-author-pictures.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/use-session-view.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/digest-failure.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/delete-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/FilterDialog.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-rank.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderUnread.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryMasthead.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-key-activation.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/notes.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-controls.test.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/gallery.css`: read
+- `~/.cache/threadsift-compat/src/web/src/base/clear-on-escape.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-start.ts`: read
+- `~/.cache/threadsift-compat/src/extension/store-public-key.pem`: read

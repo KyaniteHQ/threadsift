@@ -1,0 +1,118 @@
+# S01 · Threadsift d87f10a4
+
+### S01-1 Bot address exception
+- Kind: removal
+- Drop only “One exception stands until the bot's redesign: `BOT_ADDRESSES`.” Preserve the conversion and data protection rules.
+- Places: AGENTS.md:46 (Traps).
+- Proof: Commit fc8e5564 left three aliases for the script. It still calls them at bot/scripts/threadsift.sh:31–34,37. After the coordinated move in roadmap.md:27, ordinary routing handles the versioned addresses and src/http/app.ts:48 handles unmatched API paths.
+- Needs a step first: move check, topics, search, save and bookmarks-send to the three /api/v1 addresses. Release and install the matching bot for the owner's Instances and finish outstanding calls before dropping the aliases.
+
+### S01-2 Instruction to tolerate future wire fields for old clients
+- Kind: removal
+- Delete the wire formats bullet prescribing `ignoreUnknownFields` to protect old clients.
+- Places: .claude/skills/typescript-best-practices/references/patterns.md:294.
+- Proof: This vendored example (8403bd82) explicitly directs agents to keep different generations interoperable. AGENTS.md:46–47 requires coordinated changes and boundary parsing. Keep current Zod policies, including tolerance where outside senders require it.
+- Needs a step first: none.
+
+### S01-3 Blanket versioning instruction for stored JSON
+- Kind: removal, my choice
+- Remove only the universal “versioned blob” prescription. Keep parse failure handling and versions used to refuse mismatches.
+- Places: .claude/skills/typescript-best-practices/references/patterns.md:295.
+- Proof: The imported rule specifies no mismatch check or concrete format. Current storage can work without a version, e.g. design/system/settings.ts:30–38,49–55 parses and writes the settings object directly. Dropping the blanket rule loses an automatic way to distinguish generations for future conversions.
+- Needs a step first: none for the instruction. This changes no stored data.
+
+### S01-4 Blockquote lint waiver for the old stylesheet
+- Kind: removal
+- Remove the `side-tab` ignore entry for components.css, including its reason.
+- Places: .impeccable/config.json:14–20 (`detector.ignoreValues`).
+- Proof: Commit 5218ebc4 removed the cited Markdown blockquote rule from that file. Today's quote styles live in web/src/reader/post-text.css:70–74. The wildcard only suppresses unrelated findings in the former location.
+- Needs a step first: none.
+
+### S01-5 Setup code styling inside field help
+- Kind: removal
+- Drop the descendant rule `.fld-help code`.
+- Places: design/system/components.css:43.
+- Proof: Setup puts CodeText in .door-help (web/src/access/CodeStep.tsx:55–62). Current .fld-help producers render text, including web/src/kit/FormField.tsx:198, web/src/kit/CheckOption.tsx:13,68 and web/src/access/ResetInstructions.tsx:14,39. None nests code. Keep the general code and field help styles.
+- Needs a step first: none.
+
+### S01-6 Look panel third-level heading
+- Kind: removal
+- Remove just `.st-pop h3` from the margin reset.
+- Places: design/system/components.css:64.
+- Proof: The only dialog using PANEL_CLASS (web/src/kit/panel-dom.ts:12) is web/src/look/LookPanel.tsx:60–79. Both PanelHead variants use h2 (web/src/kit/PanelHead.tsx:15,30). The body labels are spans, the notes include paragraphs and the footer has controls. The h3 at web/src/kit/SettingParts.tsx:114 is outside Choices, the part used here.
+- Needs a step first: none.
+
+### S01-7 Modal without style tiles
+- Kind: removal
+- Drop the first modal max-height calculation and the separate tile-presence condition. Use the existing tiled modal limits for every modal Look panel.
+- Places: design/system/components.css:61–62 (`.st-pop:modal`, `:has(.st-tiles)`).
+- Proof: web/src/look/LookPanel.tsx:60–79 unconditionally mounts StyleTiles inside every open panel, including both Reader and masthead. web/src/look/StyleTiles.tsx:47 always passes st-tiles to the group wrapper at web/src/look/StyleGroup.tsx:54. The 90% rule therefore always wins over 85%. Keep the other modal declarations and nonmodal placement.
+- Needs a step first: none.
+
+### S01-8 Removed Style's hover brightness
+- Kind: removal
+- Remove the `--acc-lift` token and only the hover filter that reads it.
+- Places: design/system/tokens.css:71 and design/system/components.css:25.
+- Proof: Commit 086f5bd0 deleted the brightness(1.07) override. All four Styles now inherit none, the initial filter value. No other filter applies to these buttons. Keep the hover border, background and disabled border token `--off-edge`, whose dashed value is visible.
+- Needs a step first: none.
+
+### S01-9 Sort attribute with no reader
+- Kind: removal
+- Remove `data-sort` from the root attribute list and stop emitting that DOM attribute. Keep the sort setting itself.
+- Places: design/system/tokens.css:4 (root attributes comment).
+- Proof: design/system/settings-table.ts:49–54 gives SORT an attribute, design/system/settings.ts:75–81 includes it and web/src/app/App.tsx:45 spreads it. No current selector or script reads it. The library uses settings.sort directly at web/src/app/Library.tsx:39 and web/src/library/LibraryFilters.tsx:30.
+- Needs a step first: none. Preserve saved sort choices and query ordering.
+
+### S01-10 Direct pins for the retired Worker bundler
+- Kind: unsure
+- Check whether the root dependencies on `@mixmark-io/domino` and `turndown` still do anything beyond the retired build aliases.
+- Places: package.json:36,51.
+- Proof: Commit 3e2dc7b1 removed the explicit Node entry aliases from tools/build-worker.ts. No current project source imports either by name, despite docs/architecture/fetchers.md:21. Defuddle still uses Turndown as an optional dependency and Turndown pulls in Domino (pnpm-lock.yaml:6052–6059,7638–7640). Text search cannot prove the direct pins unnecessary for production installation or Worker resolution.
+- Needs a step first: in isolation remove just the direct entries, regenerate the lock and verify a clean production install and built Worker both convert article HTML to Markdown. Retain the transitive packages.
+
+## Looked old but stays
+
+- .gitignore:21 — the installed cf 1.4.0 still creates .wrangler/tmp (node_modules/cf/dist/dist-21a578f3.mjs:39).
+- .gitignore:1–2 and AGENTS.md:88 — the owner's private prototype data may still exist outside this tree. The exclusions prevent disclosure.
+- docs/testing.md:19,46 — test/bot-release.test.ts:11–16 checks today's pinned release. tools/bot-release.sh:234–247 compares it with its own tag, which a clone may lack.
+- design/system/tokens.css:21–22,70 — tools/screenshots/measure.ts:29 sets the visible height for a current capture.
+- design/system/tokens.css:76 — web/src/look/StyleTiles.tsx:19,31 gives previews the raw System choice even though the app root resolves it.
+- design/system/components.css:38,78–79 — web/src/settings/AiProviderFields.tsx:44–47 still renders the st-sel control.
+- oxlint.config.ts:109–110 — web/src/paste/PasteCard.tsx:113 and web/src/reader/Tags.tsx:9–11 still use explicit group and list roles.
+- README.md:104–110 — missing setup fields and dashboard changes are current installation and update cases.
+
+## Files
+- read ~/.cache/threadsift-compat/src/.gitignore
+- read ~/.cache/threadsift-compat/src/AGENTS.md
+- read ~/.cache/threadsift-compat/src/README.md
+- read ~/.cache/threadsift-compat/src/design/system/components.css
+- read ~/.cache/threadsift-compat/src/design/system/tokens.css
+- read ~/.cache/threadsift-compat/src/docs/testing.md
+- read ~/.cache/threadsift-compat/src/.claude/hooks/lint-fix.sh
+- read ~/.cache/threadsift-compat/src/.claude/settings.json
+- read ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/LICENSE
+- read ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/SKILL.md
+- read ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/UPSTREAM.md
+- read ~/.cache/threadsift-compat/src/.envrc
+- read ~/.cache/threadsift-compat/src/.impeccable/config.json
+- read ~/.cache/threadsift-compat/src/.node-version
+- read ~/.cache/threadsift-compat/src/.oxfmtrc.json
+- read ~/.cache/threadsift-compat/src/.vscode/extensions.json
+- read ~/.cache/threadsift-compat/src/.vscode/settings.json
+- read ~/.cache/threadsift-compat/src/devenv.nix
+- read ~/.cache/threadsift-compat/src/devenv.yaml
+- read ~/.cache/threadsift-compat/src/oxlint.config.ts
+- read ~/.cache/threadsift-compat/src/package.json
+- read ~/.cache/threadsift-compat/src/pnpm-workspace.yaml
+- read ~/.cache/threadsift-compat/src/tsconfig.json
+- read ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DEEPENING.md
+- read ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md
+- read ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/LICENSE
+- read ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/SKILL.md
+- read ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/UPSTREAM.md
+- read ~/.cache/threadsift-compat/src/PRODUCT.md
+- read ~/.cache/threadsift-compat/src/renovate.json
+- read ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/LICENSE
+- read ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/SKILL.md
+- read ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/UPSTREAM.md
+- read ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/references/patterns.md

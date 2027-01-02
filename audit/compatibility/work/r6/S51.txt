@@ -1,0 +1,119 @@
+All findings concern unreachable paths in the current static checks. I found no dependency on an older Threadsift build in these four files. The checkers also accept new source files and test fixtures, so absence from production code alone does not establish dead syntax.
+
+### S51-1 Unreachable for-of initializer substitute
+- Kind: removal
+- What: boundByDeclaration tries the loop's right side for an uninitialized loop binding it can never receive.
+- Places: tools/checks/writes/tested-findings.ts:915-919
+- Proof: Both callers (851,864) get declarations from SourceModel.named. tools/checks/writes/source-model.ts:152-166,208,293-309 indexes declarations directly in the module or a block, including named exports. It never registers a declarator under ForOfStatement.left. Even a shadowed outer declaration cannot have that loop as parent. Keep the null result for ordinary uninitialized variables.
+- Needs a step first: none
+
+### S51-2 Missing parameter after successful lookup
+- Kind: removal
+- What: The empty argument list and null binding for a parameter with no matching position are unreachable.
+- Places: tools/checks/writes/source-model.ts:509 (givenTo), tools/checks/writes/tested-findings.ts:881 (boundByCallers)
+- Proof: Only source-model.ts:305 produces parameter bindings, after the identical namesBound test. Callers pass that owner and name at source-model.ts:559, tools/checks/writes/source-writes.ts:1065,1081 and tested-findings.ts:863. parametersBound preserves positions at tested-findings.ts:87-91. Keep handling omitted arguments at actual calls.
+- Needs a step first: none
+
+### S51-3 Lost name inside a declaration pattern
+- Kind: removal
+- What: The failed identifier match and missing array element in taken cannot occur.
+- Places: tools/checks/writes/tested-findings.ts:937,948-950
+- Proof: tools/checks/writes/source-model.ts:93-113,161-164 indexes each declarator under the names of its pattern. Recursion at tested-findings.ts:940-957 preserves membership and chooses the first matching element, skipping holes. Keep line 996 for object rest bindings because namesBound visits RestElement and the property loop skips it.
+- Needs a step first: none
+
+### S51-4 Silent traversal of nonexistent graph units
+- Kind: removal
+- What: Drop missing-unit alternatives in forward search, caller search and collection of reads.
+- Places: tools/checks/writes/stored-state-rules.ts:88,94,112,242-243 (Search, readBy)
+- Proof: Writers start in units (134), and unlistedReads rejects absent makers first (261-267). tools/checks/writes/write-graph.ts:230-257,289-328 creates units for every held name and method edge before traversal and derives users from those units. Calls and uses resolve only to held names or existing properties (348-370,726-734,747-755). Both the command and tests use writeGraph (tools/checks/writes/check-stored-state.ts:27, test/stored-state-rules.test.ts:12-20). Keep the empty user set for roots.
+- Needs a step first: none
+
+### S51-5 Missing table metadata and blank diagnostic location
+- Kind: removal
+- What: The missing-table alternative when classifying a mention and the blank location for an unread deadline cannot occur.
+- Places: tools/checks/writes/stored-state-rules.ts:244-246,383 (readBy, unreadEndTimes)
+- Proof: tools/checks/writes/write-graph.ts:232-240 sets tablePlaces and tables together. Its sole mention producer (767-769) uses tableOf (499-520), which requires a held table identifier and prefixes that name plus a dot. The first split field exists and identifies a registered table. Keep the separate lookup at stored-state-rules.ts:346 for names supplied by rules.
+- Needs a step first: none
+
+### S51-6 Clearing an empty batch cache
+- Kind: removal
+- What: findDoors clears a cache before the first possible entry.
+- Places: tools/checks/writes/source-writes.ts:1021
+- Proof: The private map starts empty (184). Only batchOf populates it (765-778). Construction ends with findDoors (190-206), whose scan at 1024-1047 uses elementsOf and its gather helpers (635-763), never batchOf. guardsInside calls batchOf only once batch analysis has started. Keep the cache and recursion sentinel during analysis.
+- Needs a step first: none
+
+### S51-7 Nonmatching nodes in indexed scans
+- Kind: removal
+- What: Indexed scans have unreachable alternatives for receiving a different node kind, including empty arguments, null lookups and skipped entries.
+- Places: tools/checks/writes/source-model.ts:322,339-341,357-359, tools/checks/writes/source-writes.ts:195,216-218,1025, tools/checks/writes/tested-findings.ts:121
+- Proof: source-model.ts:227-240 places each node under its own type. Those scans request exactly the type being checked, including the three function types recognized at lines 73-78. opensDoor is called only at source-writes.ts:1016-1017. Narrow the indexed return type to retain TypeScript narrowing. Keep independent callee, identifier, initializer and function-body checks.
+- Needs a step first: none
+
+### S51-8 Rechecking a member name
+- Kind: removal
+- What: The empty property name fallback after a successful memberName test is unreachable.
+- Places: tools/checks/writes/source-model.ts:566 (sourcesOf)
+- Proof: Line 564 requires a non-null name from the same pure lookup at 87-90. Recursing through owners does not mutate the member. Reuse the checked name.
+- Needs a step first: none
+
+### S51-9 Empty names for module specifiers
+- Kind: removal
+- What: Drop the empty-string substitutes for unresolved import and export names.
+- Places: tools/checks/writes/source-model.ts:181,183,192,196 (moduleOf)
+- Proof: Named import and export specifier names are identifiers or string literals, both handled by keyName (81-85). The other import kinds already supply EVERY_NAME (179-180). An actual empty string literal is still a string. Keep null handling for arbitrary computed object keys.
+- Needs a step first: none
+
+### S51-10 Missing outer call and empty regular expression captures
+- Kind: removal
+- What: The non-call argument fallback and final empty substitutes for mandatory key matches are dead.
+- Places: tools/checks/writes/source-writes.ts:270,291,293 (declaredTable)
+- Proof: tableCall rejects every non-call at 244 and declaredTable returns on failure at 263-267. TABLE_KEY (85-86) always captures either primary or unique, even for an empty match. The inner expression requires a nonempty captured word. Keep the choice between the two key forms and the variable name for a nonliteral table argument.
+- Needs a step first: none
+
+### S51-11 Missing template segments
+- Kind: removal
+- What: Empty SQL text substitutes for absent template pieces are unreachable.
+- Places: tools/checks/writes/source-writes.ts:117,126-127 (constantCondition, sqlAround)
+- Proof: The parser at tools/checks/writes/source-model.ts:169 produces a template head and one following quasi per interpolation. Zero expressions still have a head. Empty pieces have actual empty raw strings, including for adjacent interpolations. The checks read raw text independently of cooked escape validity.
+- Needs a step first: none
+
+### S51-12 Missing slot index and unused default call path
+- Kind: removal
+- What: Drop argumentAt's empty index default and asksFor's omitted-through default.
+- Places: tools/checks/writes/source-writes.ts:625,1049
+- Proof: Splitting a string on a dot always gives a first part and slotOf constructs every key with a numeric prefix (601-613). The sole private asksFor call (1085) supplies through explicitly. Keep asksAny's own default (1073) for calls such as line 1062.
+- Needs a step first: none
+
+### S51-13 Missing table and empty moving set in tested writes
+- Kind: removal
+- What: Remove the blank table name in a diagnostic and the zero-move branch in movesWith.
+- Places: tools/checks/writes/tested-findings.ts:138,227
+- Proof: unnamed returns no findings for null tables (182-188), and the diagnostic requires a finding (133). The only input to movesWith at 234 passed the same membership test at 195 over the unchanged changes array. Keep that first filter.
+- Needs a step first: none
+
+### S51-14 Assertion depth and impossible call shapes
+- Kind: removal
+- What: columnsAsserted cannot hit its depth limit. Several private helpers accept node kinds their callers already ruled out.
+- Places: tools/checks/writes/tested-findings.ts:439,470,505,650,738,973
+- Proof: The sole assertion call at 423-424 passes a call and depth zero. Callback paths (428-429,629-635) require memberName to match a method, which implies a member call. columnsAnswered and answeredRows are invoked only inside call branches (629-631,715-729). All passed calls (445,654,748,1022) have resolved a call, and 960-961 requires an object pattern before destructured. Narrow private parameters and keep recursion limits in recursive readers.
+- Needs a step first: none
+
+### S51-15 Redundant alternatives after resolution
+- Kind: removal
+- What: Several branches recheck facts established by the immediately preceding helper or loop.
+- Places: tools/checks/writes/source-model.ts:449,454 (methodOf), tools/checks/writes/source-writes.ts:562,887 (writeAt, guardsIn)
+- Proof: In methodOf the loop exits only at null or ClassBody, and a MethodDefinition has a function value while PropertyDefinition already passed isFunction. In writeAt, a null builder forces made to null at 558-560. In guardsIn, a non-call forces a null callee at 884-885. Preserve the initial checks and type narrowing.
+- Needs a step first: none
+
+## Looked old but stays
+- tools/checks/writes/tested-findings.ts:15,221 checks current optimistic concurrency, including item generation changes at src/features/item/core/item-withdrawal.ts:60 and settings revision guards at src/features/ai/core/ai-settings.ts:84.
+- tools/checks/writes/tested-findings.ts:17,349 recognizes both guard names in current writes (src/features/catalog/core/filing.ts:77 and src/features/paste/core/save-link.ts:83).
+- tools/checks/writes/tested-findings.ts:247 scans source syntax for conflict conditions. A new source file can supply those keys to the current parser even when current writes use setWhere (src/core/jobs/scheduled-run.ts:41).
+- tools/checks/writes/source-writes.ts:72,220,495 identifies deliberate race exemptions beside the guard insert at src/core/kernel/guards.ts:30. Commit 36a07dc2 describes the current timeout case.
+- tools/checks/writes/stored-state-rules.ts:164-168,261-265,279-283 diagnoses stale rule entries when code changes. These checks do not preserve old callers.
+
+## Files
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/source-model.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/source-writes.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/stored-state-rules.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/tested-findings.ts

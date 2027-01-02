@@ -1,0 +1,89 @@
+<!-- nearest known entries: T06-1, T06-2, T07-6 -->
+### P01-1 A running Restore that an update overtakes
+- Kind: removal
+- What / which older thing it serves: After the check phase, each unit of a Restore reads the migration again and compares zip and build again. It serves only a Restore that an older build started and a newer build goes on with, which then ends `failed` and keeps holding the library.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `:22,49-67` (release cached by migration), `:96-100` (`migration` of `UnitInput`, needed in `check` only); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`); `src/features/backup/core/restore-job.ts:34,45-58,89-91` (`migrationRead` with every saved unit). The state "failed after it wrote": `src/core/library-hold/restore-hold.ts:20` (`state = 'failed' and wrote = 1`), `src/core/contract/restore-contract.ts:269` (`holdsLibrary`), `src/features/backup/core/restore-state.ts:176`, `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:132-162,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `src/features/backup/core/restore-lifecycle.ts:16,28` (`failed` as a start of `undo`; it stays for `cancelUnwritten`), `migrations/0000_library.sql:1201-1208` (`failed to cancelling`), `src/features/backup/http/restore-route-text.ts:49,71,73`, `restore-routes.ts:142`. Tests: `test/restore-holding.test.ts` (whole file), `test/restore-object-recovery.test.ts:70-81`, `test/restore-steps.test.ts:85-109` ("after an update", "when an update runs in between"), `test/library-hold.test.ts:27-44`, `test/restore-fixtures.ts:211` (`"other-release"`). Docs: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"), `:37` ("and the migration").
+- Proof: A Restore reaches `failed` by two moves. `refuseStart` leaves from `uploading`. `refuse` comes only from `refusedUnit`, which `checkUnit` calls in the `check` phase, when `wrote` is still 0, and `verifiedRelease` calls for the codes `other-release` and `other-build` only; every other error there is thrown and ends in `paused`. The parts are frozen at Start (versioned keys, the trigger refuses a later `part_manifest`), and the build and its migrations do not change inside one running build. So after a passed check the comparison can fail only when another build migrated the database in the middle. Commit 5de583c0 (#844) says so: "A Restore that a newer migration ended with `other-release` past the check". The comparison in the `check` phase stays, because it refuses a foreign zip. The later phases still need the manifest and directory, but not the comparison. Without it, a Restore that an update overtakes goes on with the new build.
+- Needs a step first: finish or cancel every open or failed Restore on each Instance before the update that removes this, and before each later update.
+
+<!-- nearest known entries: T06-1, T07-6, T06-1 -->
+### P02-1 The Restore that fails after it wrote records
+- Kind: removal
+- What / which older thing it serves: `failed` with `wrote = 1` and everything that treats it as a held library. It can only happen when a build with another migration or other fields takes over a Restore that an earlier build started.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`verifiedRelease`), `src/features/backup/core/restore-phase.ts:15-24` (`afterRelease`); `src/core/library-hold/restore-hold.ts:20` (the `failed` and `wrote = 1` half of `HOLDS_LIBRARY`); `src/features/backup/core/restore-state.ts:176` and `src/core/contract/restore-contract.ts:269` (`holdsLibrary`); `web/src/settings/RestoreBlock.tsx:184`; `web/src/settings/restore-text.ts:132-159,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`); `failed` as a source of the move `undo` (`src/features/backup/core/restore-lifecycle.ts:16,28`; `failed to cancelling` in `migrations/0000_library.sql`, trigger `restores_update_guard`). Words in `src/features/backup/http/restore-route-text.ts:48-49` ("or it failed after it wrote records"), `:71` (`holdsLibrary`, "after a refusal that came once records were written"), `:73` ("and while it is `failed` after it wrote records") and `src/features/backup/http/restore-routes.ts` (cancel, 202: "or `failed`"). Tests: `test/restore-steps.test.ts:84-107` (the `9999_newer.sql` insert in the cancel case, and the whole case "fails as an Export of another release when an update runs in between"), `test/restore-holding.test.ts`, `test/restore-object-recovery.test.ts:70-82`, the `failed` rows of `test/library-hold.test.ts:26-44`. Doc: `docs/architecture/export-backup-and-restore.md:36-38` ("checks this again before each unit", "or while the newest one failed after it wrote rows").
+- Proof: the move `refuse` has one caller, `refusedUnit` (`restore-check-unit.ts:93`). `refusedUnit` is called by `checkUnit`, which runs only in the phase `check`, before any record is written, and by `verifiedRelease`, which runs in the later phases and converts only `other-release` and `other-build`. The zip's parts and manifest cannot change after Start, so those two codes can appear in a later phase only when the migration or `BACKUP_TABLES` of the running build changed in between. Every other fault in a later phase (a lost part, a bad checksum) is thrown again and ends in `paused`. So the nine other codes in `heldRefusalLabel` cannot be reached either. `test/restore-steps.test.ts` produces the state only by inserting a false migration name.
+- After the removal: `failed` always means that nothing was written. `releaseFor` still throws for a zip of another build, so such a Restore would stop as `paused`, hold the library and be cancelled the normal way. The cancel of an unwritten `failed` Restore (`cancelUnwritten`) stays.
+- Needs a step first: finish or cancel every open Restore on each Instance, also a failed one that still holds the library, before the update. From then on, never update while a Restore is open.
+
+<!-- nearest known entries: T06-4, T04-7, T04-6 -->
+### P02-5 `!run.wrote` in the undo
+- Kind: removal
+- What / which older thing it serves: `undoUnit` ends at once when the Restore wrote nothing. No current path brings such a Restore here; I did not establish when one last did.
+- Places: `src/features/backup/core/restore-undo.ts:48`.
+- Proof: a run reaches `cancelling` only through `undoStarted`, whose condition is `wrote = 1` (`src/features/backup/core/restore-lifecycle.ts:182-189`). An unwritten run takes `unwrittenCancelled` and goes straight to `cancelled`. No code sets `wrote` back to false: `libraryWritten` (`:225-230`) is its only writer. So the condition is never true.
+- Needs a step first: none, unless a cancel is running during the update (see P02-1).
+
+<!-- nearest known entries: T06-3, T23-7, T01-3 -->
+### P12-3 The migration test of the Highlight note
+- Kind: removal
+- What / which older thing it serves: The whole file tests that migration `0008_highlight_note.sql` converts a library of the build before it (Highlights without a note, an open Export, an open Restore).
+- Places: `test/highlight-note-migration.test.ts:1-64`; it is one of the users of `olderLibrary`, `converted`, `reading`, `OPEN_RESTORES`, `assertRefusedWhole` in `test/migration-fixtures.ts`
+- Proof: `olderLibrary(folder, "0008", ...)` builds a database from migrations 0000 to 0007 only, which no empty start of today's build leaves behind. With a single baseline the file `0008` and the state before it no longer exist. What today's build does with notes is covered by `test/highlight-note.test.ts`. The default 0 of `highlights.note_revision` is not part of this: see the last section.
+- Needs a step first: the single baseline must replace 0000 to 0008, and every Instance must have run 0008 (or its data been converted) before
+
+<!-- nearest known entries: T06-4, T04-6, T06-1 -->
+### P23-12 Cancel of a failed undo as if nothing was written
+- Kind: removal
+- What / which older thing it serves: A path that no state reaches: from `cancel-failed` straight to `cancelled`, and an undo of a Restore that wrote nothing. Not linked to an older version with certainty; dead code in the sense of the brief.
+- Places: `migrations/0000_library.sql:1209` (`restores_update_guard`, the pair `'cancel-failed to cancelled'`); `src/features/backup/core/restore-lifecycle.ts:16` and `:27` (`cancelUnwritten.from` shares STOPPABLE, which holds `cancel-failed`); `src/features/backup/core/restore-undo.ts:48` (`if (!run.wrote) return endedUnit(... "undone")`)
+- Proof: `cancelling` is entered only by `undoStarted`, which needs `wrote = 1`, and `cancel-failed` only from `cancelling`. `libraryWritten` is the only writer of `wrote` and sets it to true; nothing sets it back, and a new row starts as 0. So `wrote = 0` never meets `cancel-failed` or an undo job. A cancel of a `cancel-failed` Restore goes through `undo` (`cancel-failed to cancelling`), which stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T06-3, T09-2, T01-1 -->
+### P24-6 Doc rule: open each migration with the four statements of `0008_highlight_note.sql`
+- Kind: removal, my choice
+- What / which older thing it serves: The rule makes agents write, in every migration, a refusal during a Restore, an end for each open Export with its job, and an emptied `library_changes`. All four handle runs that an older build started.
+- Places: `docs/architecture/database-and-search.md:34` (added by a13ac505); the statements are `migrations/0008_highlight_note.sql:1-7`
+- Proof: On an empty database, which is all a single baseline meets, the four statements touch no row. The file that the rule names disappears with the new baseline, so the sentence becomes untrue then in any case. What is lost: a later migration that changes library rows while a Restore or an Export is open could mix converted and unconverted rows. Instead the owner finishes or cancels both before he updates.
+- Needs a step first: the new baseline (roadmap item 1); before each later update, no open Restore or Export
+
+<!-- nearest known entries: T06-4, T04-6, T06-1 -->
+### Q1-17 Undoing a Restore that wrote nothing
+- Kind: removal
+- What / which older thing it serves: dead paths from before b18827cf split the cancel of a Restore in two.
+- Places: `src/features/backup/core/restore-undo.ts:48` (`if (!run.wrote)`); `cancel-failed` as a start of `cancelUnwritten` (`src/features/backup/core/restore-lifecycle.ts:16,26`); `'cancel-failed to cancelled'` in the trigger `restores_update_guard` (`migrations/0000_library.sql:1209`).
+- Proof: `undo` starts only with `wrote = 1` (`restore-lifecycle.ts:186`), nothing sets `wrote` back, and `cancel-failed` is reached only from `cancelling`. So `undoUnit` never sees `wrote = 0`, and `cancelUnwritten` (`wrote = 0`, line 177) never meets `cancel-failed`. `cancel-failed` to `cancelling` stays.
+- Needs a step first: none for the code; the new baseline for the trigger.
+
+<!-- nearest known entries: T06-1, T07-6, T10-18 -->
+### Q12-21 A Restore that an update interrupts
+- Kind: removal, my choice
+- What / which older thing it serves: three tests insert a migration `9999_newer.sql` while a Restore runs or is paused. The product compares the running migration again in each step and ends the Restore as `other-release`, or still lets the owner undo it.
+- Places: `src/features/backup/core/restore-check-unit.ts:44-50,106-120` (`releaseFor` with the held migration, `verifiedRelease`); `test/restore-steps.test.ts:85,99`; `test/restore-object-recovery.test.ts:70`; `test/restore-holding.test.ts:10` uses the failure code only as an example
+- Proof: within one build the migration cannot change between two steps, so one check at the start would do. The migrations themselves refuse to run during a Restore (`guards_restore`), so this is a second protection for updates that leave that out. Without it a Restore resumed by a newer build could write records of the old form. The check at the start, its codes and the Cancel stay. The refusal `other-build` at the start also stays, because it rejects a foreign Export.
+- Needs a step first: none; finish or cancel a Restore before an update
+
+<!-- nearest known entries: T06-4, T04-6, T06-1 -->
+### Q5-9 Cancel of a Restore that wrote nothing, out of an undo state
+- Kind: removal
+- What / which older thing it serves: An undo run with `wrote = 0`. No build of today can store one; the origin is unknown.
+- Places: `src/features/backup/core/restore-undo.ts:48`; the pair `'cancel-failed to cancelled'` in trigger `restores_update_guard` (`migrations/0000_library.sql:1209`); `cancel-failed` as a start of `cancelUnwritten` in `src/features/backup/core/restore-lifecycle.ts` (it shares `STOPPABLE`, line 16, with `undo`, where the state is needed).
+- Proof: The only way into `cancelling` is `undoStarted`, which requires `wrote = 1` (`restore-lifecycle.ts:182-189`), and the only way into `cancel-failed` is from `cancelling`. `wrote` is set to true at `:228` and nothing sets it back. `unwrittenCancelled` requires `wrote = 0`, so it never matches `cancel-failed`.
+- Needs a step first: none for the code; the trigger text changes with the new baseline.
+
+<!-- nearest known entries: T06-1, T07-6, T07-1 -->
+### Q7-9 A Restore checks the build again before every step
+- Kind: removal, my choice
+- What: Every unit after the check phase compares the zip with the running build again. That catches only a deploy of another build in the middle of a Restore.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `releaseFor(migration)` keyed by migration at `:54-69`; `afterRelease` in `restore-phase.ts:16-25`; `holdsLibrary` in `src/core/contract/restore-contract.ts:269` and `restore-state.ts:176`; `heldRefusalLabel`, `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD` in `web/src/settings/restore-text.ts:128-161,183`; `web/src/settings/RestoreBlock.tsx:184`; tests `test/restore-steps.test.ts:106`, `test/restore-object-recovery.test.ts:75-76`, `test/restore-holding.test.ts`, `test/library-hold.test.ts:31`; `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: The check phase has accepted the zip before the first record is written, and only `other-release` and `other-build` can fail a later unit for good (`restore-check-unit.ts:116`; every other error is retried and ends as `paused`). So a failed Restore that already wrote records exists only after a change of build. The units still need the opened zip, so `releaseFor` stays in a simpler form. He loses the stop when he deploys during a Restore, which could then mix two layouts.
+- Needs a step first: Finish or cancel a running or failed Restore before the deploy, and do so before every later deploy.
+
+<!-- nearest known entries: T06-1, T07-6, T06-1 -->
+### Q9-23 Restore checks the build again before every step
+- Kind: removal, my choice
+- What / which older thing it serves: Each unit of a running Restore compares the migration and record layout again, in case the Instance was updated in the middle.
+- Places: `src/features/backup/core/restore-check-unit.ts:54,106-121` (`verifiedRelease`, `releaseFor` by migration); `restore-phase.ts:14-48` (`afterRelease`); the migration read in `restore-job.ts`; `docs/architecture/export-backup-and-restore.md:36`; `test/restore-steps.test.ts:106`; `test/restore-object-recovery.test.ts:75`
+- Proof: Within one build the answer cannot change after the first check. That first check refuses foreign zips and stays. Without the repeat an update during a Restore could write rows by other rules; he finishes or cancels the Restore before updating. The unit still needs the release value itself.
+- Needs a step first: none
+

@@ -1,0 +1,35 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T09 Daily copy: hunt round 10
+
+Checked at d87f10a4 by reading the code, and by searching the whole tree for `copy_layout`, `copyLayout`, `currentLayout`, `buildLayout`, `layoutOf`, `NEWEST_MIGRATION`, `NEWEST_APPLIED`, `DATABASE_IS_OF_THIS_BUILD`, `copyIsCurrent`, `runWithCopyCheck`, `openedCopy`, `exports_copy_check`, `copyStateColumn`, `_journal`, and the wording about other builds in docs and UI. Nothing was run for this theme.
+
+The script marks `src/features/backup/core/daily-copy-rules.ts:12-43` as partly unknown only because the finds give wider ranges. In that range T09-1 has `:14`, and T09-2 has `:12`, `:16-18` and `:35`. The rest (`inBucket`, `isCopy`, and `runWithCopyCheck` with `copyIsCurrent`) stays for a changed bucket or removed settings, as T09-2 says.
+
+## Covered
+- H09-14 -> T09-2
+- Q1-16 -> T09-2 (`src/features/backup/core/export-job.ts:96` stays there, for the bucket)
+- Q12-7 -> T09-2 (the CHECK at `src/core/schema/export-tables.ts:22` included)
+- Q2-3 -> T09-2
+- Q5-11 -> T09-1 (`NEWEST_MIGRATION`, the journal import and `test/daily-copy.test.ts:9,36-46` -> T09-2)
+- U2-12 -> T09-2
+- U3-9 -> T09-2
+- U5-15 -> T09-1 (the database check and the test at `:205-218`) and T09-2 (the hash comparison and the test at `:187-203`); the failure `replaced` -> T09-3, stays
+- Y14-2 -> T09-1
+- Y20-9 -> T09-2 (`layoutOf` and `TableLayout` stay until T07-1, as both entries say)
+- Y32-2 -> T01-6 (stays, tidying only); its migration line -> T01-1 and T09-2
+- Y48-8 -> T09-1 (`NEWEST_MIGRATION` and its test -> T09-2)
+- Y51-3 -> T09-2 (`docs/architecture/module-rules.md:54` -> T09-1)
+
+Where a find differs from a known verdict, the known verdict stands:
+- Y14-2 calls T09-1 "unsure", because the check can be read as one that refuses a mismatch, and U5-15 calls it "my choice". "Delete now" stands. Both targets apply their migrations before any work (`src/targets/node/database.ts:226`, `src/targets/worker/handlers.ts:30-34`), so the condition can be false only after another build has migrated the same database. That is deploy overlap or a rollback. Restore still refuses a zip of another migration or another record layout (`other-release`, `other-build`).
+- Y32-2 calls the form of `copyStateColumn` a removal. T01-6 stands: the finder agrees that the rule stays, so a `check(...)` has to be written in its place (class C). T09-2 rewrites this CHECK anyway if the owner takes it.
+- H09-14, Q1-16, Q12-7, Q2-3, U3-9 and Y20-9 need no step first, or only a copy by hand. The step in T09-2 stands: the column changes, and every existing copy needs the mark 0, with its row kept, because a lost row leaves its object in the bucket for good.
+- Q5-11 and Y48-8 let no copy run during a deploy, or check the next day's copy. The step in T09-1 is stricter and stands: an old Worker can also start a copy, because the check is the first term of `dueCondition` (`src/features/backup/core/daily-copy.ts:73`).
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,175 @@
+### H09-1 Read malformed Custom CLI preferences
+- Kind: removal
+- The settings view admits model and effort strings rejected on save so the owner can replace an old value.
+- Places: `src/core/contract/ai-settings-contract.ts:17-29,70-73` cliField and custom view, `src/core/contract/provider-families.ts:6,19-26` blankAsUnset, `src/features/ai/core/provider-row.ts:15-26` CliRowSchema.
+- Proof: 72853412 explicitly preserved this repair path. The current write goes through `src/features/ai/http/ai-routes.ts:53` and `src/features/ai/core/ai-settings.ts:86` with readable text checked before trimming. Blank/unset becomes null at `src/features/ai/core/provider-row.ts:35-49`. Bot setup writes Grok only and Restore does not import provider settings. Share the strict check, retaining optional fields and blank handling.
+- Needs a step first: inspect each Instance and replace invalid saved CLI preferences while they can still be displayed.
+
+### H09-2 Unread link on Naming
+- Kind: removal
+- Drop the link member of the search result and its assignment.
+- Places: `src/core/kernel/link-naming.ts:14,106-112` Naming, `src/features/item/core/item-filters.ts:63,95,134` namedItem.
+- Proof: After the identity changes in 72853412 and 2aeca0e7 the consumer uses addresses or shortLink only. The best link still supplies an address and storedLink at `src/core/kernel/link-naming.ts:94`.
+- Needs a step first: none
+
+### H09-3 Old stored mobile YouTube watch URLs
+- Kind: removal
+- Replace the direct inserts of mobile watch URLs with a visible v, including the extra z parameter, in the lookup test.
+- Places: `test/kernel-reads.test.ts:239,246-251,259-275`.
+- Proof: 8e9fe1cb changed the expectation but left these normalizedUrl values. A visible v already produces the desktop address on save at `src/core/contract/links.ts:196-223`. Keep the lookup and precedence test using current inputs such as `https://m.youtube.com/watch?t=1&??si=2&?v=abc123` with distinct si values. Removing t leaves `watch??si=2&?v=abc123` and a second normalization exposes v.
+- Needs a step first: none
+
+### H09-4 Reader count class
+- Kind: removal
+- Remove just className="rd-count" from the count span.
+- Places: `web/src/reader/ReaderColumn.tsx:31`.
+- Proof: The Reader styling from the period of 2dd35abc no longer has a selector for it. The markup is the sole current occurrence, including scripts and tests.
+- Needs a step first: none
+
+### H09-5 Switching builds during Restore
+- Kind: removal
+- Remove the migration-sensitive cache invalidation, repeated migration reads solely to detect a switch and the special post-check refusal transition for other-release and other-build.
+- Places: `src/features/backup/core/restore-job.ts:45-58` standingReads, `src/features/backup/core/restore-check-unit.ts:49-65,106-119` verifiedRelease, `src/features/backup/core/restore-phase.ts:14-22,38-49` afterRelease, `test/restore-steps.test.ts:85-108`, `test/restore-object-recovery.test.ts:70`, `docs/architecture/export-backup-and-restore.md:36-38`.
+- Proof: 5de583c0 and 861bee23 cover a release changing underneath the run. Parts can be selected only while uploading (`src/features/backup/core/restore-lifecycle.ts:110-120`). After check the same pinned manifest cannot newly disagree with an unchanged build under normal writes. Keep directory and manifest validation, initial rejection at `src/features/backup/core/restore-check.ts:50-55` and `src/features/backup/core/restore-check-unit.ts:32,122`, and fail closed on later damage through the retry/pause path. Keep cancellation coverage independent of the injected change.
+- Needs a step first: finish or cancel all Restores including undo on their original builds. Stop old workers and delivery during conversion and prevent deploy overlap or a new worker could continue a partially written Restore with a different layout.
+
+### H09-6 Failed Restore holding a written library
+- Kind: removal
+- Remove the failed-and-wrote exception from library holds, undo eligibility and baseline migration guards together with H09-5.
+- Places: `src/core/library-hold/restore-hold.ts:20` HOLDS_LIBRARY, `src/features/backup/core/restore-lifecycle.ts:16,181-191` STOPPABLE, `test/restore-holding.test.ts:10`, `test/restore-fixtures.ts:211`, `test/restore-lifecycle.test.ts:51,164,304`, `test/migration-fixtures.ts:70`.
+- Proof: libraryWritten at `src/features/backup/core/restore-records.ts:117` occurs after check. The refuse move at `src/features/backup/core/restore-check-unit.ts:93,116` only reaches a written run via H09-5. Exhausted retries pause or fail cancellation. Keep wrote, failed before writes, paused, cancel-failed and undo after writes.
+- Needs a step first: resolve every existing written failure by undo before conversion. Remove the post-check producer first and ensure later damage still holds the library.
+
+### H09-7 Newest row filter on library holds
+- Kind: removal
+- With H09-6 gone, drop the newest Restore predicate from HOLDS_LIBRARY and the synthetic superseded hold case.
+- Places: `src/core/library-hold/restore-hold.ts:20`, `test/library-hold.test.ts:26-44`.
+- Proof: Every remaining holding state is open and restores_one_open excludes a second open run at `src/core/schema/restore-tables.ts:18-32,64`. A new run starts open, so it cannot have been created after a still-open holder. Keep newest checks for operations on closed history.
+- Needs a step first: H09-6 and verify no superseded holds remain.
+
+### H09-8 Held refusal wire field and messages
+- Kind: removal
+- Drop holdsLibrary on failed responses and the labels, instructions and alternate cancellation presentation for a refusal after writes.
+- Places: `src/core/contract/restore-contract.ts:269`, `src/features/backup/core/restore-state.ts:176`, `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:132-159,183` heldRefusalLabel, `src/features/backup/http/restore-route-text.ts:49,71,73`, `src/http/openapi.ts:96`, `test/restore-check.test.ts:47`, `test/restore-upload.test.ts:126`.
+- Proof: H09-5 is the only producer of the distinction. Even there only other-release and other-build can become held refusals. Keep ordinary mismatch messages and recovery controls for paused runs and failed cancellation.
+- Needs a step first: H09-5 and H09-6, update clients and reload tabs.
+
+### H09-9 Undo without writes
+- Kind: removal
+- Drop the successful undone result for an unwritten undo unit.
+- Places: `src/features/backup/core/restore-undo.ts:48`.
+- Proof: `src/features/backup/core/restore-lifecycle.ts:173-188` cancels unwritten runs directly and starts undo only with wrote set. It stays set through retries. The phase constraint at `src/core/schema/restore-tables.ts:60` separates working undo from cancelled history. Fail closed on inconsistent stored state before any deletion.
+- Needs a step first: complete pending cancellation and check stored undo rows.
+
+### H09-10 Empty or missing internal undo table
+- Kind: removal
+- Drop fallbacks for an empty registry or an ordered name with no internal spec.
+- Places: `src/features/backup/core/restore-undo.ts:16,24,36`.
+- Proof: `src/features/backup/core/restore-registry.ts:174-199` builds the order from the registry itself, walking registered parents. Items alone at `src/features/backup/core/backup-tables.ts:27-28` ensures a nonempty registry. Keep end-of-order handling and rejection of unknown external table names.
+- Needs a step first: none
+
+### H09-11 Restore on the old release then upgrade
+- Kind: removal
+- Retire the pinned pre-one-digest container and Worker recovery recipe and the advice to upgrade an old restored database through the migration chain.
+- Places: `docs/guides/self-hosting.md:167`, `docs/architecture/export-backup-and-restore.md:36`, `web/src/settings/restore-text.ts:106`.
+- Proof: The recipe starting at sha-0bc2eac depends on the historical upgrade path H09-13 removes. Keep the mismatch refusal and guidance on an empty Instance and separate storage.
+- Needs a step first: recover any wanted archives with their matching builds, convert once and verify new exports restore independently.
+
+### H09-12 Daily copy layout fingerprint
+- Kind: removal, my choice
+- Retire the layout fingerprint as a reason to take a new Daily copy and as a guard against counting another layout's copy.
+- Places: `src/features/backup/core/export-format.ts:137` buildLayout, `src/features/backup/core/daily-copy-rules.ts:16,35` currentLayout, `src/features/backup/core/daily-copy.ts:75`, `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187`, `docs/architecture/export-backup-and-restore.md:26`, `docs/guides/self-hosting.md:146`.
+- Proof: One build produces one layout. Losing the comparison means future format changes no longer force a fresh copy automatically and an old copy can suppress a new one. Preserve the separate effect of invalidating a prior library's copy on Restore at `src/core/export-runs/export-state.ts:115` and `src/features/backup/core/daily-copy-status.ts:44`, and retain bucket checks.
+- Needs a step first: finish old copy runs, preserve library invalidation independently and make a verified current copy on each Instance.
+
+### H09-13 Intermediate databases and conversion SQL
+- Kind: removal
+- Replace 0000 through 0008 with a single current baseline and retire upgrade-only seeds, expectations and instructions.
+- Places: `migrations/meta/_journal.json:5-66`, `migrations/0000_library.sql:265,408-419,536,681-686`, `migrations/0002_one_digest.sql:1-46,62-107,109-177,204-222`, `test/one-digest-migration.test.ts:36-65`, `test/daily-copy-races.test.ts:220`, `test/migration-fixtures.ts:17`, `docs/architecture/database-and-search.md:34`, `roadmap.md:7`.
+- Proof: d912940c already replaced the slice's numbered migrations. The new chain still creates then removes old topic/overview jobs, provider choices, proposals, vault, Reddit and log structures. Export cancellation, Grok and Reddit requeues, task and summary cleanup, job rebuilds and thread conversion operate on intermediate state. Keep final constraints, foreign-key indexes, runner, ledger and fresh-install checks.
+- Needs a step first: back up each database and files, quiesce writers and queues, resolve holds and in-flight work, convert real data once and verify final records, identifiers, files and migration bookkeeping before switching.
+
+### H09-14 Passkey rollback warning
+- Kind: removal
+- Retire the manual passkey cleanup instruction specific to key changes on a build predating passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: Only that old build could change the key without knowing about passkeys. Keep current key rotation and credential revocation.
+- Needs a step first: check whether any Instance underwent that rollback and key change and revoke affected passkeys under owner control.
+
+### H09-15 Testing a return to the previous schema
+- Kind: removal, my choice
+- Retire the optional rollback SQL input and comparison against the starting database if future schema upgrades are one-way.
+- Places: `tools/checks/migration-dry-run.ts:20,76,88,104` rolledBack, `tools/checks/migration-compare.ts:177-209`, `docs/architecture/ci-releases-and-rollback.md:73,75,192`.
+- Proof: The optional branch from #855 checks a reverse migration for use by a previous build. Losing it removes automated evidence that a future rollback restores the old database shape and contents. Keep forward dry runs, backups and normal release checks.
+- Needs a step first: finish any conversion relying on that comparison and verify recovery from backup.
+
+### H09-16 Bot addresses on the agent API
+- Kind: removal
+- Retire BOT_ADDRESSES and servedPath rewrites once check, search, save, topics and bookmarks-send use current agent addresses directly.
+- Places: `src/http/app.ts:15-27`, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `smoke/saved-item.ts:24`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: The shared operations already have /api/v1/items, /api/v1/topics and /api/v1/items/batch handlers. The shipped script still depends on translation. Without it unmatched old requests go to notFound at `src/http/app.ts:48`. Keep private Bot endpoints.
+- Needs a step first: ship and install the new script and matching skills everywhere before dropping aliases and the documented exception.
+
+### H09-17 Tidy disguised as proposals
+- Kind: removal
+- Retire kindForBot and the proposals wire name. Teach the skill tidy and drop topic_overview, topic_proposals and disagreement_proposals too.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `bot/skills/threadsift/SKILL.md:61`, `test/bot-kinds-apply.test.ts:27,38`, `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: Both dispatch and task read translate the current kind for the installed vocabulary. The other removed task kinds have no current producer and `migrations/0002_one_digest.sql:97` clears old tasks. Keep validation against the current kinds.
+- Needs a step first: settle old tasks and queued deliveries, update every Bot's saved skill, routines and installed files together with Instances.
+
+### H09-18 Closed topic proposal fixture
+- Kind: removal
+- Replace the deleted topic_proposals kind in the closed-task route test.
+- Places: `test/bot-task-route.test.ts:128-140`.
+- Proof: H09-17's removed kind has no producer. A closed current task still needs the 409 response.
+- Needs a step first: none
+
+### H09-19 Summary in supplied Digest example
+- Kind: removal
+- Remove the summary property from the Bot's example and stop accepting it unnoticed in the example check.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44,60`.
+- Proof: SuppliedDigestSchema at `src/core/contract/digest-schema.ts:26` has no such member. Parsing the example strips the obsolete key, so passing the check does not show it has an effect.
+- Needs a step first: refresh released skill hashes and installed copies with the corrected example.
+
+### H09-20 Sample Digest as a release wake
+- Kind: removal
+- Retire the discarded Digest task, release-wake purpose and associated release bookkeeping used solely to wake a Bot that understands only tasks.
+- Places: `src/features/ai/core/bot-release-wake.ts:26-67`, `src/core/compose/tick.ts:45`, `src/features/ai/core/bot-task-start.ts:44`, `src/core/schema/ai-task-tables.ts:7,38`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`, `test/bot-release-wake.test.ts:23`, `test/ai-task-lifecycle.test.ts:287`, `roadmap.md:26`.
+- Proof: The answer has no library consumer. The current Bot still needs a task to trigger this update check. Removing it alone loses the wake for idle Bots.
+- Needs a step first: implement and install an explicit update ping everywhere, verify wake, retry and deduplication, then settle existing wake tasks before removing their storage.
+
+### H09-21 Setup through a different installed release
+- Kind: removal
+- Drop the setup detour through another tag's setup cards, script and staged skill, including the workaround for obsolete update.md wording and template-age explanations.
+- Places: `bot/skills/threadsift-setup/SKILL.md:17,19-26`.
+- Proof: Only a different VERSION prints the trigger at line 17. Fresh and same-release installs have separate paths. Keep the refusal to overwrite shared files, same-release repair and normal verified updates.
+- Needs a step first: align the template, shared installation, saved skills and Instances. A future mismatch must stop setup until aligned.
+
+### H09-22 Bot ahead of Instance notices
+- Kind: removal, my choice
+- Retire the distinct older-tag notice, its once-per-release memory and the ahead presentation if version skew gets only a generic refusal.
+- Places: `bot/scripts/threadsift.sh:409,806,828,881-882`, `bot/skills/threadsift/SKILL.md:43,181`, `src/features/ai/core/bot-install.ts:40-41`, `web/src/settings/bot-update-text.ts:19,44`, `test/bot-install.test.ts:57`, `test/bot-script-events.test.ts:143`.
+- Proof: Only an Instance expecting an earlier Bot release needs that explanation. Losing it removes the specific warning when a shared installation gets ahead of another Instance. Keep the version comparison and refusal to downgrade, and normal forward update reporting.
+- Needs a step first: align all Instances and shared Bots and update consumers of the status words.
+
+### H09-23 Missing webRequest API
+- Kind: unsure
+- The Extension checks for an absent webRequest API despite declaring the permission on both targets.
+- Places: `extension/lib/instance-call.ts:105,124`, `extension/wxt.config.ts:50`.
+- Proof: The manifest requests it unconditionally. I could not establish whether either supported browser can still omit the namespace in the calling context. Keep handling registration failures even when the API exists.
+- Needs a step first: verify availability in both installed target contexts before deciding.
+
+## Looked old but stays
+
+- Alternate YouTube addresses at `src/core/contract/share-addresses.ts:31-74` and `src/core/kernel/link-naming.ts:48-91` still matter for H09-3. `src/features/paste/core/page-save.ts:68-76` accepts a supplied YouTube page and query parsing at `src/core/contract/links.ts:89,196-223` can expose a key on a later pass.
+- DATABASE_IS_OF_THIS_BUILD at `src/features/backup/core/daily-copy-rules.ts:14`, `src/features/backup/core/daily-copy.ts:73` and `src/features/backup/core/copy-upload.ts:48` refuses an incompatible database before publishing a copy.
+- Bot setup SHA256SUMS and update RELEASE.sha256 verify different current downloads. Missing-file bootstrap, staged skills, routine notices and install locking still handle interruptions and shared installations.
+- `bot/scripts/threadsift.sh:47,57-60` distinguishes current scope refusals from other 403s, including update refusals. See `src/core/contract/error-wire.ts:34` and `src/features/ai/http/bot-install-routes.ts:33`.
+- Current X API budget and rate handling at `src/features/x/core/x-api-steps.ts:65,130` and the separate Bot reader cover real current providers.
+- Same-build stale tabs, retries after credential replacement, dynamic breakpoint tokens and library item selectors still have current callers.
+
+## Covered
+
+Read the full messages of all 47 commits in H09.txt, 309e637b through fc169e62, recovering cut output in ranges. Checked the old sides against d87f10a4efd9d31225bddd3fbb5e70bf36aca144 across browser storage and Reader styling, links and search, CLI and AI settings, Bot setup, updates and task delivery, X and Reddit, Extension calls, Restore, Export, Daily copy, migration history, release checks, fixtures, instructions and guides. Compared removed styling names against current code and tests. Earlier browser keys, threads.x_api_read and the original 0015–0019 migration files were already gone.
+
+Static inspection only. Checked H09-3 query semantics with native URL and URLSearchParams, without executing Threadsift. No live client or owner data checks. A shell heredoc failed and the search was rerun inline. No outstanding failed search. H09-23 remains unresolved.

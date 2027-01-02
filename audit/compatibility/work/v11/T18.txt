@@ -1,0 +1,43 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 18, triage of raw folder 11
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository for the table `imports`, each symbol of the cursor, the address `/api/imports`, the field `import` and the words "import cursor". No test and no type check was run. The searches find no place that T18-1 lacks. The places that the script calls unknown are wider ranges around lines that the entry lists one by one, or status codes that it read as line numbers.
+
+## Covered
+- H03-1 -> T18-1 (of its test ranges only the lines in the entry go; the rest tests the batch, the budget, the scopes and the Waiting links)
+- H04-10 -> T18-1
+- H05-12 -> T18-1 (its "keep the table `imports`" is wrong, see the note)
+- H10-9 -> T18-1 (says "unsure"; see the note)
+- H12-8 -> T18-1 (the script's `batch-routes.ts:400` and `:429` are no lines: the file has 99, and the find means the texts of these two answers)
+- Q10-21 -> T18-3 (`ItemList`), T18-1 (`ImportState`) and T30-12 (`signedInInstance`, `test/instance.ts:324-328`)
+- Q11-5 -> T18-1 (`batch-routes.ts:429` is a status code here too)
+- Q14-23 -> T18-3 (`HighlightsPage`, `ItemList`) and T18-1 (`ImportState`)
+- Q2-25 -> T18-2 (says "unsure"; see the note)
+- Q4-6 -> T18-1 (of `test/bookmark-window.test.ts`, which it asks to check, nothing changes: it uses only the address of the window)
+- Q4-16 -> T18-2 (says "unsure"; see the note)
+- U1-1 -> T18-1
+- U2-1 -> T18-1 (`batch-routes.ts:429` is a status code here too)
+- Y11-5 -> T18-4 (address and constant) and T18-1 (reserved name); see the note
+- Y26-1 -> T18-1
+- Y30-8 -> T18-1 (says "unsure"; see the note; its `batch-wire.ts:35` does not exist, the field of the answer is at `:33`)
+- Y33-9 -> T18-1 (says "unsure"; see the note)
+- Y44-5 -> T18-1 (says "unsure"; see the note)
+- Y50-6 -> T18-4 (address, field `cursor`, error text) and T18-1 (reserved name); see the note
+
+Note on H10-9, Y30-8, Y33-9 and Y44-5, which say "unsure" because the API document offers `import` to agents. The verdict of T18-1, "my choice, delete after a step", already rests on that fact. Step 2 of the entry, the read-only query on `imports`, shows whether a script of the owner's uses it. H03-1, H12-8, Q11-5, Q4-6, U1-1, U2-1 and Y26-1 call it a plain removal; they bring no new fact against "my choice".
+
+Note on H05-12. The bookmark window does not use the table `imports`; it has `bookmark_window` (`src/features/paste/core/bookmark-window.ts:16-18`). In `src`, only `src/features/paste/core/import-cursor.ts` queries `imports`; Export and Restore carry it because `src/features/backup/core/backup-tables.ts:151` lists it. So the table goes as a whole, as T18-1 says.
+
+Note on Q2-25 and Q4-16. No finished sync is needed first: the move to the own table (b18827cf) copied only a window that fitted today's limits, and the `PUT` and a Restore check the same limits. The condition at `bot/scripts/threadsift.sh:187-189` refuses nothing, it goes on with an empty window. T18-2 and its change in k6 already weigh a window damaged by hand, and keep "delete now".
+
+Note on Y11-5 and Y50-6. T18-4 ("stays") is right: `src/features/paste/http/bookmark-window-route.ts:22` is the only address of the window, and today's bot reads and writes there (`bot/scripts/threadsift.sh:35-36`). Another address, field name or error text, also in place of `cursor: found.pages` (`src/features/paste/core/bookmark-window.ts:21`), is a renaming on both sides: other code has to be written in its place. The refusal of the reserved name (`src/core/contract/import-contract.ts:17-19`) goes with T18-1, and stays if the cursor stays.
+
+Checked for T18-1 as well: nothing in `src` becomes unused without being in the entry (`showsLibrary` and `ShownLibrary` have many other users). In `test/batch.test.ts`, `test/restoring.test.ts` and `test/waiting-links.test.ts` the only imports that lose their last use are the ones the entry names.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

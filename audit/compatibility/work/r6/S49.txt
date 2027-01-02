@@ -1,0 +1,106 @@
+# S49 · d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### S49-1 Superseded first migration
+- Kind: removal
+- Replace the historical starting schema with the final baseline. Keep the migration runner and current initialization.
+- Places: migrations/0000_library.sql:1–1629, especially :49–50, :71, :115, :124, :140, :158, :195, :265, :388, :431, :487, :498, :536, :585, :603, :672, :699, :749, :775, :808, :995, :1613, :1619.
+- Proof: d912940c reproduced an earlier migration chain. 0001 replaces the single-live-Export index, 0002 replaces jobs, settings and threads, drops 19 tables with their indexes and triggers, removes Summaries and resurfacing and converts the Read mark to opened. 0006 replaces jobs again and drops catalog_version. Include later additions directly. Omit log_start and catalog_version seeds and counters for removed tables.
+- Needs a step first: With owner approval, back up each Instance, finish or safely cancel open Restores and Exports, stop writers, convert from its actual schema once and reconcile migration records. Preserve real sequence high-water marks and child rows. Verify both targets and restore a fresh Export before retiring old backups (roadmap.md:7–14).
+
+### S49-2 Reading percentage and two constraints
+- Kind: removal
+- Drop reading_progress, items_reading_progress_check and items_read_at_end_check. Keep opened.
+- Places: migrations/0000_library.sql:48,55.
+- Proof: 71e9f1fc retained the column to avoid cascading deletes. migrations/0002_one_digest.sql:210–218 converts any progress to opened and clears the value. src/features/backup/core/backup-item-table.ts:31 omits it, test/restore-row-rules.test.ts:28–29 exempts both checks and src/features/item/core/item-revision-triggers.ts:8 excludes it.
+- Needs a step first: Apply that conversion where needed. Use a fresh baseline with verified data transfer. Dropping populated items cascades into child tables (docs/architecture/database-and-search.md:38).
+
+### S49-3 Reddit in the comment source constraint
+- Kind: removal
+- Restrict thread_comments_source_check to X. Keep the composite foreign key and its items_id_source index.
+- Places: migrations/0000_library.sql:743–744.
+- Proof: migrations/0002_one_digest.sql:153,170–173 deletes Reddit comments and keeps only X threads. THREAD_SOURCES is X alone (src/core/contract/item-contract.ts:14). src/core/schema/thread-tables.ts:41,63 widens only the SQL check. Restore validates the enum at src/features/backup/core/restore-cells.ts:46–49. Current Reddit metadata still belongs in items.
+- Needs a step first: Check for remaining Reddit comment rows and preserve any real content before the owner-approved conversion.
+
+### S49-4 Empty sequence rows copied from prior migrations
+- Kind: removal
+- Omit explicit zero counters for agent_tokens, digests, media and supplied_digests on fresh databases.
+- Places: migrations/0000_library.sql:1620–1629.
+- Proof: d912940c matched the first rows of 28 migrations. AUTOINCREMENT initializes its counter on first insert. Export filters to backup tables and carries only existing counters (src/features/backup/core/export-format.ts:179–184,202). Restore handles missing rows by inserting them (src/features/backup/core/restore-sequences.ts:17–44). A zero manifest entry reserves no id.
+- Needs a step first: None for fresh installs. Preserve every used counter during S49-1, even for empty tables.
+
+### S49-5 Direct short cancellation after failed undo
+- Kind: removal
+- Remove only the allowed transition from cancel-failed directly to cancelled and its unwritten fixture case.
+- Places: migrations/0000_library.sql:1209 restores_update_guard.
+- Proof: src/features/backup/core/restore-lifecycle.ts:16–30,176–192,228 enters cancelling only with wrote=1, sets cancel-failed only from cancelling and never clears wrote. Short cancellation requires wrote=0. test/restore-lifecycle.test.ts:51,67–74,158–167 stages that impossible combination. Keep retry through cancelling and completion from there.
+- Needs a step first: Settle existing failed undos and verify no old cancel-failed row has wrote=0.
+
+### S49-6 Export update triggers on rows never updated
+- Kind: removal
+- Omit library_changes_*_update for topics, tags, digest_x_posts, item_aliases, item_tags, pending_pages, related_items and supplied_digests.
+- Places: migrations/0000_library.sql:946,1012,1057,1181,1227,1383,1422,1472.
+- Proof: src/features/backup/core/library-change-triggers.ts:79–101 generates all three events uniformly. Current writers insert or replace by deleting and inserting, with conflicts ignored where applicable (src/features/catalog/core/catalog-names.ts:42–43, src/features/item/core/x-post-rows.ts:41,82,98, src/features/paste/core/short-link-aliases.ts:42–53, src/core/digest-state/item-tags.ts:26–30, src/features/item/core/captured-page.ts:89–129, src/features/related/core/related-write.ts:20–21, src/core/digest-state/supplied-digest.ts:80–98). Restore inserts with conflicts ignored (src/features/backup/core/restore-rows.ts:98). No update cascades target these tables. Keep insert and delete logging and regenerate the trigger list checked at test/library-change-triggers.test.ts:65.
+- Needs a step first: Finish open Exports and stop old writers for the baseline change.
+
+### S49-7 Revision triggers on replaced links
+- Kind: removal
+- Omit item_revisions_item_tags_update and item_revisions_related_items_update.
+- Places: migrations/0000_library.sql:1243,1435.
+- Proof: Both use EVERY_EVENT at src/features/item/core/item-revision-triggers.ts:30–31. The replacement pairs in src/core/digest-state/item-tags.ts:26–30 and src/features/related/core/related-write.ts:20–21 fire delete and insert. Restore never updates them either. Keep both active events and adjust the generator checked at test/library-change-triggers.test.ts:150.
+- Needs a step first: Stop old writers during S49-1.
+
+### S49-8 Export logging for impossible key moves
+- Kind: removal
+- Omit OLD-key writes conditional on a changed identity for items, bookmark_window, digests, github_repos, highlights, imports, media, notes, x_authors and x_posts. This includes changed Item ownership for digests, highlights and media.
+- Places: migrations/0000_library.sql:962,988,1028,1030,1085,1111,1113,1169,1314,1316,1343,1592,1605.
+- Proof: src/features/backup/core/library-change-triggers.ts:53–58 assumes each key can move. Current updates change content, counters or placement in the text, never these keys. See src/features/item/core/publish-sequence.ts:79–81, src/features/paste/core/bookmark-window.ts:35–37, src/core/digest-state/digest-opening.ts:56–57, src/core/digest-state/digest-stored.ts:133–134, src/features/item/core/repositories.ts:28, src/features/item/core/highlight-note.ts:68, src/features/item/core/highlight-places.ts:85, src/features/paste/core/import-cursor.ts:28–43, src/features/item/core/media-writes.ts:70, src/features/item/core/notes.ts:52 and src/features/item/core/thread-removal.ts:64–65. Deleting media can null x_authors.picture_media_id without moving its key. Keep NEW logging, changed file references and OLD generation logging for threads and thread_comments, whose generation actually moves (src/features/item/core/thread-removal.ts:30–33).
+- Needs a step first: Finish open Exports and stop old writers.
+
+### S49-9 Duplicate tag change on insertion
+- Kind: removal
+- Omit the separate NEW pair entry in the AFTER INSERT trigger. Keep the ordered enumeration and the explicit OLD entry on deletion.
+- Places: migrations/0000_library.sql:1223–1224 library_changes_item_tags_insert.
+- Proof: The row just inserted is already in the following query for all tags of that Item. src/features/backup/core/export-pages.ts:137 groups by key and uses only the last sequence. The first entry always loses to the ordered copy within the same statement. src/features/backup/core/library-changes.ts:94–101 generates both.
+- Needs a step first: Finish open Exports before changing logging.
+
+### S49-10 Pre-passkey rollback warning
+- Kind: removal
+- Remove the instruction to manually remove passkeys after changing the owner key on a build predating passkeys.
+- Places: docs/architecture/access-owner-login-agent-tokens.md:24.
+- Proof: Only a pre-94d0bedd binary misses revocation. Current owner-key replacement calls removeAllPasskeys at src/features/access/core/owner-keys.ts:234. Keep line 22 about restoring a database file, which can still bring credentials back.
+- Needs a step first: If such a rollback and key change already happened, revoke the surviving passkeys before retiring the warning.
+
+### S49-11 Floating-point Restore size path
+- Kind: removal
+- Remove the fractional-number branch in numberBytes. Keep the eight-byte fallback for large integers.
+- Places: src/features/backup/core/restore-row-size.ts:20,22.
+- Proof: Both callers validate rows before sizing (src/features/backup/core/export-refused-records.ts:34–35 and src/features/backup/core/restore-check-scan.ts:97–117). src/features/backup/core/restore-registry.ts:217–225 and src/features/backup/core/restore-cells.ts:39–49 require whole numbers or 0/1 for numeric columns. Numeric overrides also require integers (src/features/backup/core/restore-cell-schemas.ts:31–44, src/features/backup/core/restore-digest-cells.ts:25–29, src/core/contract/digest-schema.ts:46–50). Rewrites produce text or null. Invalid numbers still fail cell validation.
+- Needs a step first: none.
+
+### S49-12 Impossible missing COPY capture
+- Kind: removal
+- Remove the runtime empty-string fallback for missing groups or sources in privateFilesInImage.
+- Places: tools/checks/automation.ts:27,177–180.
+- Proof: Each matchAll result comes from COPY with one mandatory named sources capture. Even an empty capture is a string. A nonmatch produces no result and the no-source diagnostic at lines 184–188 stays. The optional group type in TypeScript is wider than this expression.
+- Needs a step first: none.
+
+## Looked old but stays
+- tools/checks/automation.ts:118–131 protects a live database against a failed build during ordinary deployment. It supplies no alternate schema or old Worker path.
+- migrations/0000_library.sql:763–772 stores the Bot's update controls, report and token binding. The skill and script can report different versions after an interrupted install (src/features/ai/core/bot-install.ts:33–46,85–112).
+- src/features/backup/core/restore-row-size.ts:49,68–73 sizes pending pages and held tag keys. Base Export lacks an explicit key, changed deletions have a key without a row, and base held rows use pass zero.
+- src/features/item/http/with-counts.ts:5 omits counts on cursor pages (src/features/item/core/item-selection.ts:174 and src/features/item/core/highlights-page.ts:189,205).
+- web/src/base/serial-queue.ts:10 lets the next Look save run after a rejection while the original caller still sees its error.
+- web/src/settings/token-kinds.ts:12 supplies the saved-secret placeholder used by web/src/settings/GithubSection.tsx:32 and web/src/settings/XTokenForm.tsx:18.
+- test/agent-token.ts:12–18 distinguishes omitted budget, explicit null and numeric budgets, and allows scope overrides (test/token-list.test.ts:29,45 and test/token-scopes.test.ts:201,226).
+- test/guard-lint.test.ts:57 uses a synthetic predicate to exercise the named-call form of the file deletion guard (tools/checks/lint/listed-file-deletes.ts:12–23).
+
+## Files
+- ~/.cache/threadsift-compat/src/migrations/0000_library.sql — read
+- ~/.cache/threadsift-compat/src/web/src/base/serial-queue.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-kinds.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-row-size.ts — read
+- ~/.cache/threadsift-compat/src/docs/architecture/access-owner-login-agent-tokens.md — read
+- ~/.cache/threadsift-compat/src/src/features/item/http/with-counts.ts — read
+- ~/.cache/threadsift-compat/src/test/agent-token.ts — read
+- ~/.cache/threadsift-compat/src/test/guard-lint.test.ts — read
+- ~/.cache/threadsift-compat/src/tools/checks/automation.ts — read

@@ -1,0 +1,102 @@
+# Share Y44
+
+### Y44-1 Lookup of Items stored under an older spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Every lookup by address also searches for Items whose stored `normalized_url` is an older way to write the same YouTube address (`m.youtube.com`, extra query). Only builds before commit 72853412 (1 December 2026) stored such keys.
+- Places: `docs/architecture/speed.md:35` (the sentence “passes every stored spelling of the address, best first … (`namedItem`)”, in this share). Code: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, `:14` and `:112` the field `addresses` of `Naming`, `:130` `firstStored`, `:134` `namedItem`. Callers: `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:95`. Also the inner `parseLink(normalizedUrl)` at `src/core/contract/link-place.ts:14`. Tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122` (they insert the old keys by hand).
+- Proof: The commit that added it says “When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact”. Today's Item keys come from `parseLink(...).normalizedUrl`, or from `storedLink`, which differs from it only when an old key already exists. `parseLink` gives the same result when applied to its own result: 400,000 random addresses (YouTube hosts, odd queries, X, Reddit, GitHub) gave no difference. So from empty storage the candidate query can only find the exact key. What stays: the exact match on `normalized_url`, the alias branch for short links, and the outer comparison in `spellingOf` (a pasted short link differs from its target).
+- Needs a step first: rewrite each stored YouTube `items.normalized_url` to `parseLink(normalized_url).normalizedUrl`. Two Items that then get the same key break the unique rule, so the owner first decides which one stays and moves its Notes and Highlights. An Export made before that step holds the old keys again.
+
+### Y44-2 Letters and upper case in a comment id
+- Kind: removal
+- What / which older thing it serves: `CommentId` accepts letters and lowers them, for the base-36 ids of Reddit comments. Comments now come only from X, whose ids are digits.
+- Places: `src/core/contract/comment-id.ts:8` (`A-Za-z` in the pattern) and `:9` (`.toLowerCase()`). Used by `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19` and `:25`, `web/src/reader/highlight-target.ts:19`. Same leftover outside the share: `"reddit"` in the check of `src/core/schema/thread-tables.ts:63`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the X wire takes ids of digits only (`src/core/contract/x-wire.ts:11`). The lower-casing came with c41ba5df for Reddit ids, commit 1a54df54 ended the reading of Reddit comments, and `migrations/0002_one_digest.sql:153` deleted the stored ones. Afterwards the digits-only pattern rejects any other id; today such an id passes the schema and then matches no comment.
+- Needs a step first: yes. `migrations/0002_one_digest.sql:149` kept the Highlights on Reddit Items as `gone` and did not change their `comment_id`, so the owner's `highlights` can hold ids with letters. The same schema describes the Highlights in an answer. Look for `comment_id` values that are not digits, and give those Highlights another form without losing them, before the pattern gets narrower.
+
+### Y44-3 The length 29 of a comment id
+- Kind: unsure
+- What / which older thing it serves: 29 is what was left of a 32-byte limit after Reddit's prefix `t1_`. `X_STATUS_ID_MAX` takes the same number.
+- Places: `src/core/contract/comment-id.ts:3`, `src/core/contract/x-wire.ts:9`
+- Proof: Before de5a7793 the file had `MAX_BYTES = 32` and `WIRE_ID_MAX = MAX_BYTES - PREFIX.length`; that commit wrote the result as 29. The Daily check already limits an X post id to 19 digits (`src/core/contract/x-compliance-contract.ts:17`). A limit on outside ids is needed today; only its value comes from Reddit. Unsure, because no current behaviour depends on 29 instead of 19, and removing the limit itself would be wrong.
+- Needs a step first: the same look at `highlights.comment_id` as in Y44-2
+
+### Y44-4 Second Chrome sign-in with the key of the service account
+- Kind: removal
+- What / which older thing it serves: A fallback that signs in to the Chrome Web Store with a stored private key when no short-lived Google token is given. No older build is behind it: both ways came in the same commit (51089814).
+- Places: `.github/workflows/release.yml:357-358` (the two secrets) and `:339` (the part `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''`); the same in `.github/workflows/extension-stores.yml:53`, `:69-70`. Tool: `tools/extension-store-access.ts:17` `GOOGLE_TOKEN_URL`, `:23-24`, `:32` the kind `key`, `:52` `GoogleTokenSchema`, `:68-74`, `:77`, `:177` `chromeAuthorization` with its parameter `scope` and `CHROME_SCOPES`, which only the key path reads; `tools/extension-stores.ts:98-102` `unusedChrome`. Doc: `docs/architecture/ci-releases-and-rollback.md:168` (“The key secrets are only a fallback”).
+- Proof: The jobs run only in `KyaniteHQ/threadsift`. When the variable is set, the Google step either gives a token or fails the job, so the key path is never reached. It runs only when the variable is empty, and the doc records that the submission of 0.9.1 on 2026-12-27 used the token. I cannot see the repository's variables.
+- Needs a step first: check that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set, then delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY` and the key in Google Cloud. He loses the way to submit without workload identity.
+
+### Y44-5 `mkdir` for a release without files
+- Kind: removal
+- What / which older thing it serves: The line makes an empty folder for a release that carries no files. That was the state before the Extension's files were attached.
+- Places: `.github/workflows/release.yml:268`
+- Proof: 55f99ef2 added it when no step filled the folder and the messages said `${RELEASE_FILES:-none}`. 51089814 added the download of `extension-files` into the same folder (`:198-201`) and removed `:-none`, but left the `mkdir`. The download step fails the job when the artifact is missing and otherwise creates the folder, and the plan always names three files (`planOf` in `tools/release-plan.ts`).
+- Needs a step first: none
+
+### Y44-6 Lint exception for build directives in comments
+- Kind: removal
+- What / which older thing it serves: `eslint/no-inline-comments` lets `@vite-ignore`, `@__PURE__` and `@__NO_SIDE_EFFECTS__` pass. No linted file holds one.
+- Places: `oxlint.config.ts:82-85` (the option `ignorePattern`; the rule stays as `"error"`)
+- Proof: A search of the tree finds the three words only in this line and in `patches/drizzle-orm@0.45.4.patch`, which oxlint does not read. In the first commit with the rule (fd7ca2b5) the only real use was `.claude/skills/impeccable/scripts/live-browser.js`, which is gone, and `.claude/**` is ignored (`:169`).
+- Needs a step first: none
+
+### Y44-7 `not-configured` as an answer of `resolve`
+- Kind: removal
+- What / which older thing it serves: The type `CliSelection` still allows the refusal `not-configured`, from when a missing CLI runner was reported through this type.
+- Places: `src/core/contract/ai-contract.ts:100` (only this member of the union; the value in the two enums stays)
+- Proof: Only `resolve` and `select` in `src/targets/node/slotted-cli.ts:94-124` make a `CliSelection`, and they refuse with `model-not-found` or `invalid-effort` only. d43acd85 added the member together with `runnerFor(config.provider)?.resolve(config) ?? refusedAi("not-configured")`. Today a missing runner gives `provider-unavailable` before `resolve` is called (`src/features/ai/core/ai-tasks.ts:116`). The value itself is still made at `slotted-cli.ts:151`, `src/features/ai/core/ai-settings.ts:66` and `ai-load.ts:27`.
+- Needs a step first: none
+
+## Looked old but stays
+- `.github/workflows/release.yml:12-15` `extension_version` (“refused once a stable release exists”): today's way to send the Extension to the stores before v1.0.0.
+- `.github/workflows/release.yml:189` the test for an existing branch `release`: the clone has no such branch, so the first stable release needs it.
+- `.github/workflows/release.yml:140-144` artifact `release-pushed-*`: no step reads it, but it records the pushed digest of an attempt whose checks then fail (17cbeb07).
+- `.github/workflows/release.yml:218-228` and `:277-290` tag or GitHub Release that exists already: a rerun of a failed publish job meets it.
+- `src/features/ai/core/ai-load.ts:33` `unreadyAsProvider`, with the second `allowedGrokBotUrl` check in `grok-bot-ready.ts:26`: the save already checks the address, but this check only refuses, before a key is sent.
+- `src/core/contract/ai-contract.ts:18-38` refusal reasons: each one is still made by a CLI runner, the bot path or the readiness check.
+- `src/core/contract/ai-contract.ts:106` optional `answeredBy`: Claude Code reports it, Codex and the Grok Bot do not.
+- `src/features/x/core/x-check-batch.ts:43` adoption of a job after a conflict: a crash between creating the job and recording its id leaves one of the same name.
+- `src/features/x/core/x-check-batch.ts:75-84` `trigger`, `cursor: null`, `reservedMicros: 0`: the manual check shares the table and sets other values.
+- `src/features/backup/core/restore-changes.ts:57-72` two forms of a line, and `pass` null: the base files and the change files of one Export made today.
+- `src/features/backup/core/restore-changes.ts:125` `max(pass, excluded.pass)`: a repeated check step can write the same key again.
+- `src/core/schema/related-tables.ts:32` index `related_items_related`: serves the foreign key when the related Item is deleted.
+- `oxlint.config.ts:114-120` the `vitest/*` rules: the plugin is not in the list here, but the preset turns it on (`oxlint --print-config`).
+- `oxlint.config.ts:109` exception for `PasteCard.tsx` and `Tags.tsx`: both still use `role` on a plain element.
+- `playwright.config.ts:12` target `node`: the fast local smoke run of `docs/testing.md:60`.
+- `web/src/reader/post-text-module.tsx:15-24` the failure branch: a chunk can fail to load on today's build, for example without a network.
+- `extension/store-listing.md:84`, `:132` “removes every other host it holds”: happens when the owner changes the address.
+- `stale_requeues` in `test/library-list.test.ts:387`: counts reruns after a stale answer, `src/core/jobs/job-finish.ts:267`.
+- `docs/architecture/speed.md:26` “the old and the new code”: a way to test a change, not support for an old build.
+
+## Files
+- ~/.cache/threadsift-compat/src/.github/workflows/release.yml: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsPage.tsx: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/pictures.ts: read
+- ~/.cache/threadsift-compat/src/test/library-list.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-changes.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/SKILL.md: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/guarded-outcome.ts: read
+- ~/.cache/threadsift-compat/src/oxlint.config.ts: read
+- ~/.cache/threadsift-compat/src/test/x-verify-job.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-pressed.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/related-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/post-text-module.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-passage-marks.test.ts: read
+- ~/.cache/threadsift-compat/src/test/database-calls.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/XSection.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/settings-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/ai-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-batch.ts: read
+- ~/.cache/threadsift-compat/src/playwright.config.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/check-size.ts: read
+- ~/.cache/threadsift-compat/src/extension/store-listing.md: read
+- ~/.cache/threadsift-compat/src/src/core/contract/gfm-markdown.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/speed.md: read
+- ~/.cache/threadsift-compat/src/src/core/contract/comment-id.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/catalog-key-limit.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-load.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ChangeOwnerKeyForm.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-path.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/service-text.ts: read

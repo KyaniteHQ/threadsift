@@ -1,0 +1,137 @@
+# T24 X verification rows and small dead parts
+
+How it was checked: T24-1 to T24-5 were removed together in a throwaway copy. `pnpm run typecheck`, `oxlint` on `src` and `web`, and `pnpm run check:writes` passed. So did 17 test files, run one by one: x-verifications (adjusted as T24-1 to T24-3 say), x-verify, x-verify-job, x-intake-answer, x-intake-stale, x-intake-refused, x-posts, x-author-pictures, x-api-map, x-api-stored, x-removed-copies, x-withdraw-publish, x-withdraw-tables, item-writers-neighbour, write-order, owed-reads, bot-script-tasks. The full suite, the browser tests and the Worker tests were not run.
+
+The table `x_verifications` holds an X thread that the Grok Bot sent, while Threadsift checks its posts against X. A row lives for minutes.
+
+### T24-1 The gentle ending for a waiting X check whose stored thread or verdicts cannot be read
+- Verdict: my choice, delete after a step
+- Merged from: S07-2, S12-2 (all but the Digest), S22-7, S57-3, S58-5, A2-8 (all but the Digest), A3-10 (all but the Digest), H2-22, H5-13 (all but the Digest), H7-20 (all but the Digest), T2-6 (all but the Digest)
+- What it is, and which older thing it serves: `verificationOf` has a separate result `unreadable` for a row whose JSON does not fit today's schemas. The job then ends the check at once, without a reason on the Item, and the web app has two texts of its own for an X post that failed without a reason. Only a row from another build gets there. Until #1400 the test was named "is unreadable when another version of the app wrote its thread or its verdicts". It names no particular version, so it is a general mechanism for updates.
+- Places:
+  - `src/core/x-verifications/x-verification-read.ts:25-28` (`StoredVerification`): delete the type; `verificationOf` returns `Promise<Verification | null>`
+  - `src/core/x-verifications/x-verification-read.ts:33` (kind `missing`): `return null`
+  - `src/core/x-verifications/x-verification-read.ts:35-48`: return the four fields directly, with `StoredXThreadSchema.parse(JSON.parse(row.thread))` and `StoredJudgedSchema.parse(row.judged)`, which throw
+  - `src/core/x-verifications/x-verification-read.ts:10` (import of `parsedJson`): delete, together with T24-2
+  - `src/features/x/core/x-verify-job.ts:55-65` (`attemptVerification`): `const verification = await verificationOf(...)`, `if (verification === null) return { writes: [] };`, delete the branch `:59-63` with the log reason `stored-unreadable` and the line `:65`
+  - `src/features/x/core/x-verify-job.ts:11`: drop `withdrawn` from the import. `report` stays (`:31`).
+  - `src/features/x/core/x-verify-publish.ts:31-37` (`rebuilt`): the same change; delete the branch `:35`
+  - `src/features/x/core/x-verify-publish.ts:21` (`withdrawn`): no `export` any more; `:25` `note: XReadNote`, without the default `null`; `:14` replace the import of `WithdrawnNote` by one of `XReadNote`
+  - `src/features/x/core/x-verify-store.ts:59` (`WithdrawnNote`): delete; `:65` `xNote: XReadNote`
+  - `web/src/paste/paste-card.ts:106-108` (`noteOf`, `x-kept` and `x-unreadable`): delete
+  - `web/src/base/x-text.ts:47` (`XNoticeKey`): delete the type; `:49` use `Record<XReadNote, string>`; `:67-68` (the two texts): delete
+  - `web/src/base/text.ts:13` (import of `XNoticeKey`): delete; `:35` use `XReadNote`, which is already imported
+  - `test/x-verifications.test.ts:96-112` ("is unreadable when its stored thread or verdicts are not whole"): delete, or turn it into one case that expects the read to throw
+  - `test/x-verifications.test.ts:55,57` (`stateOf`): follow the new shape; `:3,6` drop the imports of `eq` and `xVerifications` when no test uses them
+- What stays of it: both schemas (`StoredXThreadSchema`, `StoredJudgedSchema`) as strict parses, the result for a missing row, the `revision` guard, `unreadableWrites` and its `revision: number | null`, and the fetch result `unreadable`.
+- Proof:
+  - Only `verificationStarted` and `verificationAdvanced` write the row (`src/core/x-verifications/x-verification-rows.ts:15,31`; `tools/checks/table-owners.json:74` names that file as the owner). Each writes in one statement, so a crash leaves no half row.
+  - The thread is the output of `XBotThreadSchema` (`x-intake-answer.ts:60`), then selected and cut in size (`x-replies-ranked.ts:162-182`); a later step only shortens reply texts (`x-verify.ts:206-215`). The verdicts come from the same list that the schema reads (`src/core/contract/x-verdict.ts:5-11,32`).
+  - This was run: 60,000 generated bot threads with odd text, dates, counts, pictures and quotes. Every one that `XBotThreadSchema` accepted was read back by `StoredXThreadSchema` with the same content.
+  - No Export carries the table (`test/backup-tables.test.ts:60`, `work-in-flight`), so no Restore brings a row in.
+  - The two web texts need an X Item with fetch result `unreadable`, no reason and no `xNote`. Every other writer of `unreadable` for X gives a note (`x-api-answer.ts:87,99`, `x-api-publish.ts:47`, `x-verify-publish.ts:74,80,114,118`, `x-verify-job.ts:77`). No fetcher plug-in reads an X link (`fetch-read.ts:15,48`). No test names the texts.
+  - History: 793c7533 (#335, 2026-11-14) brought the read in, with the two texts. d912940c (#1400, 2026-12-28) dropped support for older builds, renamed the test and kept the branch.
+- What you tried to save it:
+  - A damaged row. It is still refused, because the parse throws. This was run with the branch removed, for a broken thread, an unknown verdict and broken verdict JSON: the job was tried three times, then the row was gone and the Item ended as `unreadable` with the note `x-unconfirmed`. That is the ending with a reason; today's branch gives none. Broken verdict JSON already takes this way today, because the database driver throws before the branch.
+  - Two jobs or two tabs. A second answer raises `revision` and replaces the whole row. A Paste drops the row, which is the case "missing", and that stays.
+  - The web texts after a rate limit, which clears the note and keeps the old result `unreadable`. A new read then clears the reason too, but the Item is "processing" and shows no note. An Export at that moment followed by a Restore was run: Restore marks the Item failed ("Couldn’t read the link"), so the texts do not show. Every place that closes a read either stores a result or opens a new read.
+- Must keep working, and how to check it: a check whose row was dropped ends quietly; a refused, given-up or shorter thread ends with its note. `npx vitest run test/x-verifications.test.ts test/x-verify.test.ts test/x-verify-job.test.ts test/x-intake-answer.test.ts`, one file at a time.
+- Step first: let open X checks end before the update. Check: `select count(*) from x_verifications;` gives 0. If one is left in an old form, it ends through three attempts, about 3 minutes, with "Threadsift couldn’t check this post on X"; paste the link again. Items that already ended without a reason show in `select id from items where source = 'x' and fetch_result = 'unreadable' and reason is null and x_note is null;`. Paste those links again, otherwise they show the general text for a page whose title could not be read.
+- Goes before or with: T24-2 (the same function). Independent of the schema baseline.
+- What you lose (only for "my choice"): after a later update that changes the stored form, a check that is open at that moment ends after three attempts instead of at once.
+- Rough lines that go: 55 with the test
+
+### T24-2 A waiting X check goes on without a Digest that it cannot read
+- Verdict: delete after a step
+- Merged from: S07-3, S57-4, S58-4, and the Digest part of S12-2, A2-8, A3-10, H5-13, H7-20, T2-6
+- What it is, and which older thing it serves: the Grok Bot can send a Digest with the thread. It waits in `x_verifications.digest`. When the stored text does not fit today's schema, it silently counts as "no Digest", and the check goes on. That serves a Digest that another build stored in another form, such as the one with `summary`. It refuses nothing: the damaged value is dropped without a word.
+- Places:
+  - `src/core/digest-state/supplied-digest.ts:26-28` (`readSuppliedDigest`): delete; also the imports `:4` (`SuppliedDigestSchema`) and `:7` (`parsedJson`), which nothing else in the file uses
+  - `src/core/x-verifications/x-verification-read.ts:43`: `row.digest === null ? null : SuppliedDigestSchema.parse(JSON.parse(row.digest))`; `:8` drop the import, `:3` import `SuppliedDigestSchema` too
+  - `test/x-verifications.test.ts:114-126` ("goes on without a Digest that it cannot read"): delete
+  - `migrations/0002_one_digest.sql:105` (removes `summary` from waiting Digests): goes with the single baseline, not here
+- If you keep T24-1: let an unreadable Digest give `unreadable` too, like the thread and the verdicts beside it.
+- Proof:
+  - `readSuppliedDigest` has one caller. The only writer is `src/features/x/core/x-intake-answer.ts:66,84`. The value is either the bot's Digest that `SuppliedDigestSchema` accepted (`src/core/contract/x-intake-contract.ts:31`) or a row of `supplied_digests`.
+  - That table is filled from the same schema. A Restore checks each cell with the same parts of it (`src/features/backup/core/restore-digest-cells.ts:33-39`).
+  - This was run: in the 60,000 rounds of T24-1, every generated Digest that the schema accepted was accepted again after storing, with the same content.
+  - The branch had no test until 64b08ffa (#1304, 2026-12-26).
+- What you tried to save it: clean-ups in the schema that could change or refuse their own output (none, see the run); a restored Digest that a save would refuse (Restore refuses it first); a damaged row (still refused: with the strict parse the job was tried three times and the Item ended with `x-unconfirmed`; this was run).
+- Must keep working, and how to check it: `null` when the caller sent no Digest; a readable Digest is published with the thread (`test/x-verify-job.test.ts`, "publishes the verified thread and its Digest").
+- Step first: as T24-1: `select count(*) from x_verifications where digest is not null;` gives 0.
+- Goes before or with: T24-1 (the same function).
+- Rough lines that go: 20 with the test
+
+### T24-3 The test case of a stored thread without its picture list
+- Verdict: delete now
+- Merged from: S57-3 and S58-5 (their test part), T2-6, S12-2 (the same case)
+- What it is, and which older thing it serves: the case `imageless` plants a thread in the form from before stored threads had picture lists. d912940c (#1400, 2026-12-28) added it when it stopped reading that form.
+- Places:
+  - `test/x-verifications.test.ts:97-98` (`bare`, `imageless`) and `:102` (its case): delete
+  - `test/x-verifications.test.ts:111`: `revision: 3` becomes `revision: 2`
+- Proof: every stored thread has `images`: the bot form fills the list in (`src/core/contract/x-wire.ts:44,108,115,124`). The cases `{` and `maybe` in the same loop already cover the refusal.
+- What you tried to save it: it is the only case of readable JSON with a missing field. No current writer leaves a field out, and the types demand it.
+- Must keep working, and how to check it: `npx vitest run test/x-verifications.test.ts`.
+- Step first: none
+- Goes before or with: nothing. It goes by itself when T24-1 removes the whole test, so do it only if you keep T24-1.
+- Rough lines that go: 3
+
+### T24-4 The post address and id in the stored context of an X link task
+- Verdict: delete now
+- Merged from: S05-3, S11-1, A3-14
+- What it is, and which older thing it serves: a task for the Grok Bot to read an X link stores a small JSON context. Two of its five fields, `statusId` and `url`, are written and required on reading, and nothing uses them. No older reader was found, so it is dead code and not support for an old build.
+- Places:
+  - `src/core/contract/x-intake-contract.ts:24-25` (`statusId`, `url` in `IntakeContextSchema`): delete
+  - `src/features/x/core/x-intake.ts:45`: `context: { itemId: job.itemId, generation, language }`
+- What stays of it: both values in the task's input (`x-intake-contract.ts:14`, `x-intake.ts:46`), which the bot's skill reads (`bot/skills/threadsift/SKILL.md:66`), and the check `statusId === null` at `x-intake.ts:38`.
+- Proof:
+  - The context has two readers. `itemAtGeneration` takes `itemId` and `generation` (`src/features/x/core/x-intake-writes.ts:28-33`), and `describe` takes `language` (`x-intake.ts:23`).
+  - The one SQL reader looks for a key `id` beside a `digest` (`src/core/ai-tasks/ai-task-state.ts:31`), which this context does not have.
+  - The answer takes the id from the Item (`x-intake-answer.ts:56`).
+  - A search of `src`, `test`, `tools`, `web` and `docs` for reads of these two keys from a context finds none. In since f2fc4bc3 (#342, 2026-11-13).
+- What you tried to save it: the text sent to the bot (it comes from the input, not the context); the staleness check (it compares the generation); a log line (none reads the context).
+- Must keep working, and how to check it: `npx vitest run test/x-intake-answer.test.ts test/x-intake-stale.test.ts test/x-intake-refused.test.ts test/bot-script-tasks.test.ts`.
+- Step first: none. The schema ignores unknown keys, so an open task with the two extra keys still reads.
+- Goes before or with: nothing
+- Rough lines that go: 2, and half of another
+
+### T24-5 The question whether a thread's address is an X post, before its photos are stored
+- Verdict: delete now
+- Merged from: S09-6, S20-3
+- What it is, and which older thing it serves: a leftover of the time when Reddit threads took the same path. Reddit photos were not stored, so the code skipped every thread whose address is no X post. Every fetched thread is an X thread now.
+- Places:
+  - `src/features/item/core/store-media.ts:56`: `if (postText === null) {`
+  - `src/features/item/core/store-media.ts:1`: drop `statusIdOf` from the import; `isRedditOrXLink` stays (`:17`)
+- Proof:
+  - Content of kind `thread` is made only by `fetchedThread` (`src/features/item/core/settle.ts:96`). It reaches `storeMedia` only through `settledThread` (`src/features/item/core/fetch-content.ts:80`), which has two callers: `src/features/x/core/x-api-publish.ts:55` and `src/features/x/core/x-verify-publish.ts:85`. The third user of `fetchedThread` (`supplied-publish.ts:69`) stores no photos.
+  - The X API read has already taken a status id from the same address (`x-api-read.ts:99`).
+  - The check job gets `spellingOf(item)` (`x-intake-answer.ts:82`). That is the first address only when it normalizes to the same post, and otherwise the normalized one (`src/core/contract/link-place.ts:9-17`).
+  - In by cc91bdfd (#447, 2026-11-16). 1a54df54 (#1438, 2026-12-30) removed Reddit threads and the neighbouring `thread.source !== "x"`, and left this half.
+- What you tried to save it: a Paste of an unusual X address (it normalizes through the same function, so it holds a status id); a fetcher plug-in (it returns pages, never threads); saved Reddit threads (nothing fetches them again as threads); a hostile photo address (`isXImageUrl` in `:60` and the redirect rule in `:19-22` stay).
+- Must keep working, and how to check it: a thread without text stores no photos (`postText === null` stays). `npx vitest run test/x-author-pictures.test.ts`, `test/x-posts.test.ts`, `test/x-removed-copies.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: half of two lines
+
+### T24-6 Names, pictures and ids of authors in the schema of a stored X thread
+- Verdict: stays
+- Merged from: S07-7
+- What it is: `IDENTITY` and `authorId` in `StoredXThreadSchema` (`src/core/contract/x-wire.ts:54-57,62,77-78,90-91`), and `NO_IDENTITY` and `NO_AUTHOR_ID`, which take them away again for the bot (`:101-103,106,112-113,121-122`).
+- The current case: the reader of the X API fills these fields (`src/features/x/core/x-api-map.ts:101,178,204`), and the types `XPost`, `XReply` and `XQuoted` come from this schema. `x-author-sources.ts:19-21` and `x-thread.ts:124` read them. The bot's side has to refuse them, because the caller must not name an author's picture or id.
+- That a row of `x_verifications` never holds them is true, but it only says that one schema serves two readers. Splitting it would add lines. Naming or style only.
+
+### T24-7 The filter of photo addresses when a stored X thread is read
+- Verdict: stays
+- Merged from: A3-16
+- What it is: `StoredPhotoUrls` (`src/core/contract/x-wire.ts:42`, used in `:65,82,95`) filters the addresses with `onlyXImages`, as the bot's form does before storing (`:44`).
+- Why: it serves no older form. The older thing was the default for a missing list, and d912940c (#1400) already took it out of the stored form. What is left is the shared rule `PhotoUrls` (`:40`), which the bot's form needs, because these addresses become Markdown and are then downloaded. A plain list would replace one line by one line, and nothing would go away. Naming or style only.
+
+### T24-8 A missing `quoted` list and an empty `images` list in an X thread that a caller sends
+- Verdict: stays
+- Merged from: A6-12, C3-17
+- What it is: `.default([])` on `quoted` for the bot (`src/core/contract/x-wire.ts:125`) and for a Paste (`:134`), and `NoPhotoUrls`, which takes a missing or empty `images` in a Paste (`:48,133-136`).
+- The current cases:
+  - An agent that calls `POST /api/v1/items` follows the API text, which lists the fields of `post` without `quoted` or `images` (`src/features/paste/http/save-route-text.ts:9`). Without the defaults every such call gets 400.
+  - The Grok Bot is a language model that types the thread as text. The task's schema describes `content` only as a string (`x-intake-contract.ts:30-33`), so nothing but the skill text (`bot/skills/threadsift/SKILL.md:73`) tells it to send `"quoted": []`. When it forgets the field for a post that quotes nothing, the thread is still saved today. Without the default the answer is refused, and the skill allows one correction.
+  - The empty `images` in a Paste is the same leniency for a caller that writes the list out. A Paste with a photo is still refused.
+- The commit that brought `quoted` in (80193886, #422, 2026-11-15) also named older stored checks as a reason. That part is already gone: the stored form requires the list since d912940c (#1400).

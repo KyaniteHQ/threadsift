@@ -1,0 +1,120 @@
+# Y34
+
+All changes to `bot/scripts/threadsift.sh` (Y34-1 to Y34-7) reach the owner's Bot only with a new bot release: new tag, new `RELEASE.sha256` and `SHA256SUMS`, new pins in the two skills and in `expected-bot-release.ts`. They fit the one bot release that roadmap item 3 plans.
+
+### Y34-1 The bot's three old API addresses
+- Kind: removal
+- What / which older thing it serves: The script calls `/api/items`, `/api/topics` and `/api/items/batch`. The routes live under `/api/v1`, and the server translates the three old addresses only for this installed script.
+- Places: `bot/scripts/threadsift.sh:31-34`, `:37` (`route_of`); server side `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`); doc sentence `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`
+- Proof: `BOT_ADDRESSES` is read only in `servedPath`, and the architecture doc calls it an exception "until the bot's redesign" for "the installed bot script". The routes answer under `/api/v1` without it. The other routes of `route_of` (`/api/ai-tasks/...`, `/api/imports/x-bookmarks-marker`, `/api/bot/install`) are their current addresses and stay.
+- Needs a step first: release the script with the new addresses, and install it on the Bot before the Instance loses `BOT_ADDRESSES`. Otherwise `check`, `topics`, `search`, `save` and `bookmarks-send` get 404.
+
+### Y34-2 Task runs on a bot computer without `flock`
+- Kind: removal
+- What / which older thing it serves: `task_locked` lets a task run unlocked when `flock` is missing and notes that once in `state/told-no-flock`. `pruned_task` returns early in the same case. Both serve a Bot set up before bot-v14, when setup did not ask for `flock`.
+- Places: `bot/scripts/threadsift.sh:270-275` (`task_locked`, `told-no-flock`), `:338` (`pruned_task`)
+- Proof: Today's setup stops when `flock` is missing (`bot/setup.md:6`), and both bootstrap lines run `flock -w 30 9` under `set -e` before they install anything (`bot/skills/threadsift-setup/SKILL.md`, `bot/skills/threadsift/SKILL.md`). So no install of today's build lacks it. The commit that added the lock (eb28253e, bot-v14) added the setup check at the same time. No test covers the path. Without it, a missing `flock` ends in `failed` (`lock_task` fails, `:284-285`), as the bookmark commands already do at `:573`.
+- Needs a step first: on the Bot's computer, run `command -v flock`, and delete `~/threadsift/state/told-no-flock` if it exists.
+
+### Y34-3 Self-update skipped without `timeout`
+- Kind: removal
+- What / which older thing it serves: `again` quietly skips the update and the report when `timeout` is missing. That serves a Bot set up before setup checked for `timeout`.
+- Places: `bot/scripts/threadsift.sh:399` (`again`)
+- Proof: The setup check for `timeout` came with the self-update itself (d64a5542), and `bot/setup.md:6` stops without it. Without the line, a missing `timeout` has the same effect: the background command fails, its output is discarded, and `wait "$!" || true` continues.
+- Needs a step first: on the Bot's computer, run `command -v timeout`.
+
+### Y34-4 A task id sent as text
+- Kind: removal
+- What / which older thing it serves: `task-open` accepts `taskId` as a JSON string as well as a number. No Instance code sends a string.
+- Places: `bot/scripts/threadsift.sh:502` (`isinstance(task, (int, str))`); hostile cases that use a text id: `test/bot-script-events.test.ts:26-32`, `:36`
+- Proof: The only sender builds the body in `src/features/ai/core/bot-task-send.ts:61` from `task.id`, typed `number` in `WebhookBody` (`src/core/contract/grok-bot-contract.ts:173-177`), and the skill copies the event body unchanged. The string form dates from the first script (f2fc4bc3) and no later commit gives a reason. The `bool` check and the digit pattern stay. A text id is then refused as `bad-input`. Test lines 27, 28, 31 and 32 need a number as id, or they no longer test the field they are about.
+- Needs a step first: none
+
+### Y34-5 An unreadable bookmark marker counts as an empty one
+- Kind: removal
+- What / which older thing it serves: `start` checks the pages of the stored marker again and, when they do not fit, silently begins with an empty window. No marker of today's build can fail the check.
+- Places: `bot/scripts/threadsift.sh:181`, `:187-189` (`start`: the `if len(pages) <= page_limit and all(valid_page(...))`; `old = pages` becomes unconditional)
+- Proof: The marker has two writers, and both check `BookmarkWindowSchema`: the PUT route (`src/core/contract/import-contract.ts`, `BookmarkWindowWrite`) and Restore (`src/features/backup/core/restore-cell-schemas.ts:34-37`). That schema has the same limits as the script: 20 pages, 100 ids, 30 digits. The name is reserved, so the general import route cannot write it. The branch does not refuse anything; it drops the window. `valid_page` stays for `send` (`:233`), and `old = []` stays for the answer `none`.
+- Needs a step first: run one bookmark sync that ends with `bookmarks-finish` on today's Instance, so that the stored marker is one that today's route checked.
+
+### Y34-6 The "expects an older release" alert
+- Kind: removal, my choice
+- What / which older thing it serves: The bot runs a newer release than its Instance expects, so an older Instance runs beside a newer bot. The script stores a notice, remembers that it told the owner, and the skill wakes the owner once.
+- Places: `bot/scripts/threadsift.sh:409` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:828` (`older` in `stale_notices_dropped`), `:881` (`told_once older`); after that `told_once` has only the kind `refused`. Partners outside the share: the `older` sentences in `bot/skills/threadsift/SKILL.md`, the state `ahead` in `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42` and `web/src/settings/bot-update-text.ts` (`stateAhead`)
+- Proof: With one build of every part, the reported and the expected release are equal. Only an Instance that was rolled back, or a template published before its Instance, gets here. The refusal to go back stays: `settled` returns 7 (`:853`) and `update` prints `older <tag>` (`:882`).
+- What he loses: the one-time chat alert and the Settings sentence after he rolls an Instance back. `ahead` can only go if the view gets another answer for that case, because `waits` would be wrong.
+- Needs a step first: none
+
+### Y34-7 Array expansion for bash before 4.4
+- Kind: unsure
+- What / which older thing it serves: `${options[@]+"${options[@]}"}` protects an empty array under `set -u` in bash before 4.4. From 4.4 on, plain `"${options[@]}"` does the same.
+- Places: `bot/scripts/threadsift.sh:685`
+- Proof: The script already needs Linux tools (`mv -T`, `flock`, `find -printf`) and bash 4.2 (`declare -gA`, `:755`), so only bash 4.2 and 4.3 would need the form. The repository names no bash version for the Bot's computer, so I cannot prove that none is that old.
+- Needs a step first: run `bash --version` on the Bot's computer.
+
+### Y34-8 State "refused" of a saved Grok Bot address
+- Kind: removal
+- What / which older thing it serves: Every use of the saved Grok Bot checks its address against the address rule again and reports `refused`. That helps only with a row that another build saved under another rule.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` (the check), `:36-47` (`unreadyAsSave` only turns `refused` into `not-configured`, so it goes; in `unreadyAsProvider` the case is part of the last branch); `src/core/contract/grok-bot-contract.ts:158` (`GROK_BOT_UNREADY`); `src/features/ai/core/bot-provider.ts:15,20,39`; `src/features/x/core/x-reader.ts:43`; `src/core/contract/x-read-note.ts:19,52` and `web/src/base/x-text.ts:53` (`bot-address-refused`)
+- Proof: `saveGrokBot` is the only writer of `grok_bot_settings` (`grok-bot-settings.ts:128`), and Restore does not carry the table (`test/backup-tables.test.ts:45`, "secret"). Its input passes the same `allowedGrokBotUrl` (`grok-bot-contract.ts:46`), and the stored form is the `href` of that checked URL. The rule takes no setting that could change later. An address edited in the database no longer opens the key, which is sealed with the address (`grok-bot-settings.ts:44`), so that case ends as `unreadable` one line earlier. No test reaches the state.
+- What stays: `refused` in `GROK_BOT_RESULTS`, in the task test results and in `BotRefusalSchema`. The network layer still answers it when a public name resolves to a private address (`grok-bot-post.ts`, `resultOfFailure`).
+- Needs a step first: on his Instances, save the Grok Bot address and key once with today's build. Items that store the note `bot-address-refused` must be cleared or read again before the value leaves `x-read-note.ts`.
+
+### Y34-9 A response whose body was already read
+- Kind: removal
+- What / which older thing it serves: `wireResponseOf` replaces the body with an empty one when `response.bodyUsed` is true. It served the first form of the check for Cloudflare's error 530, which read the body of the very response it returned.
+- Places: `src/core/kernel/network.ts:56` (`response.bodyUsed ? null : response.body` becomes `response.body`)
+- Proof: The line came with that check in 993635ce. Since a155b0fb the check reads `response.clone()` and cancels the original only right before it throws (`src/targets/shared/origin-fetch.ts:27-30`). The one product caller (`src/targets/worker/network.ts:13`) passes the fresh response of `originFetch`, and the callers in tests pass fresh responses too. `chunksOf` keeps its `null` case for a response without a body.
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/scripts/threadsift.sh:47-60` (`refused_with`, sentences of three 403 answers): the server sends exactly these sentences today, and the script gives each a different word or hint.
+- `bot/scripts/threadsift.sh:479`, `:802` (`state/skill-version` missing): that is the normal state after `skill-saved` and after a first install.
+- `bot/scripts/threadsift.sh:843-848` (`whole`): a first install by the bootstrap line brings no `CHANGELOG.md` and no routine files, and `update` completes it.
+- `bot/scripts/threadsift.sh:573`, `:782` (tool missing): they refuse with `failed`; they do not support a second way.
+- `bot/scripts/threadsift.sh:853` (`older`, code 7): refuses to move back.
+- `src/features/ai/core/bot-release-wake.ts` (whole file, also the filter by `release`): the normal way a new Instance release reaches the bot. Today's script does not look for an update on a ping, so the sample Digest task is still needed (roadmap item 3).
+- `extension/entrypoints/background.ts:14-16` (`onInstalled`): removes a host access that a Save cut short by a stopped worker left behind; commit 12ade1e9 describes the current race.
+- `web/src/store/queries.ts:94` (`search = null`): `search` is present only on an answer to a search.
+- `src/features/item/core/cover-excerpt.ts:60-68`: closes a link that the 4,096 character window cuts today.
+- `src/core/digest-state/tidying-rows.ts:17-30` (`lastUndoneAre` and the kept undone runs): today's tidy job reads them so that it does not repeat what the owner undid.
+- `web/src/store/delete-text.ts`, `web/src/paste/many-text.ts`: every state has a current producer in `deletions.ts` and `batch-run.ts`.
+- `src/features/item-note/core/item-note.ts:161` (`keyOfFileRoute`): stored article text names its pictures by file route today.
+
+## Files
+- ~/.cache/threadsift-compat/src/bot/scripts/threadsift.sh: read
+- ~/.cache/threadsift-compat/src/web/src/paste/many-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiForm.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-restored.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/library-early.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/reset-retry.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/background.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/view-text.ts: read
+- ~/.cache/threadsift-compat/src/test/owner-key-lost-answer.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AccessActions.tsx: read
+- ~/.cache/threadsift-compat/src/vite.config.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/queries.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsMain.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-progress.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ready.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/network.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/digest-reads.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/check.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-send.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-contents.ts: read
+- ~/.cache/threadsift-compat/src/test/highlight-selector.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/delete-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader-sections.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed-types.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/cover-excerpt.ts: read
+- ~/.cache/threadsift-compat/src/src/http/head-body.ts: read
+- ~/.cache/threadsift-compat/src/test/database-calls.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-ids.ts: read
+- ~/.cache/threadsift-compat/src/test/digest-model.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-wake.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/tidying-rows.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-skills-reader.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/listeners.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-cancel.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/item-note.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/http-server.ts: read

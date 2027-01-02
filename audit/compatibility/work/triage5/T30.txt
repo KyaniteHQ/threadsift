@@ -1,0 +1,80 @@
+<!-- nearest known entries: T30-1, T10-2, R2-T23-1, R2-T26-1; places not in those: src/features/ai/core/bot-verify-wait.ts:77-84; places in no known entry at all: src/features/ai/core/bot-verify-wait.ts:77 -->
+### H08-3 A Verify reads its task only when the row holds a callback hash
+- Kind: removal
+- What / which older thing it serves: `a9a050a2` added it because a Restore could put a task from the zip under the id of a waiting Verify. That was the time when Exports carried AI tasks.
+- Places: `src/features/ai/core/bot-verify-wait.ts:77-84` (`isNotNull(aiTasks.callbackHash)` in `readTask`).
+- Proof: No Export carries `ai_tasks` today (`test/backup-tables.test.ts:50` "work-in-flight", no entry in `backup-tables.ts`), so a Restore never inserts one. Ids are `autoincrement` (`ai-task-tables.ts`), so none is used twice. The only caller, `bot-verify.ts:34`, passes the id of its own bot task, and `bot-task-start.ts:88` always writes the hash. The `task === null` case stays, because a Restore start deletes the row.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-4, R2-T30-1, T16-5, T01-4; places not in those: none; places in no known entry at all: none -->
+### P01-12 Test fixtures with removed executors
+- Kind: removal
+- What / which older thing it serves: Tests write AI tasks with the executors `http` and `caller`, which earlier builds had.
+- Places: `test/ai-task-lifecycle.test.ts:54`, `test/write-order.test.ts:31`, `test/x-withdraw-order.test.ts:54`. The column is `src/core/schema/ai-task-tables.ts` (`executor`, free text).
+- Proof: Today's code writes only `cli` and `grok-bot` (`ai-task-writes.ts:20-22`). The tests do not depend on the old word and can use `cli`. I did not run them with the change.
+- Needs a step first: none.
+
+<!-- nearest known entries: T30-3, R2-T16-1, T24-4, T29-15; places not in those: src/core/compose/what-waits.ts:49, src/core/contract/grok-bot-contract.ts:154-159, src/features/ai/core/grok-bot-ready.ts:38-46; places in no known entry at all: src/core/compose/what-waits.ts:49, src/core/contract/grok-bot-contract.ts:154, src/features/ai/core/grok-bot-ready.ts:38 -->
+### P06-3 Saved Grok Bot address that is "refused" before sending
+- Kind: removal
+- What / which older thing it serves: A second check of the saved address at each use. It can fail only for a row that a build with a looser address rule saved.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` with `:38-46` (the `refused` mapping of `unreadyAsSave`); `"refused"` in `GROK_BOT_UNREADY` (`src/core/contract/grok-bot-contract.ts:154-159`) and so in `X_BOT_STATES` (`x-settings-contract.ts:12`); `src/features/x/core/x-reader.ts:43`; the note `bot-address-refused` (`src/core/contract/x-read-note.ts:19,52`, which also feeds `src/core/compose/what-waits.ts:49`) and its text (`web/src/base/x-text.ts:53-54`).
+- Proof: The only writer, `saveGrokBot`, gets its address through `GrokBotInputSchema`, which applies the same `allowedGrokBotUrl`, and stores its normalised `href` (`grok-bot-settings.ts:106,119`), which passes the same rule. The sealed key is bound to the address (`grok-bot-settings.ts:44`, `:119`), so an address changed by hand in the database already ends as `unreadable` at `grok-bot-ready.ts:24`. The check is as old as the setting (11fba7c4, #304), where Save already applied the rule. Not part of this: the result `refused` of a real send stays (`web/src/grok-bot/grok-bot-text.ts:46,72`, `REFUSAL_OF_RESULT`), because a public name can resolve to a private address. That guard in the network layer also still refuses a private literal address.
+- Needs a step first: save the Grok Bot address once with today's build on each Instance that uses it. Also make sure no Item still has `x_note = 'bot-address-refused'` (Try again on such an Item), before the value leaves the list.
+
+<!-- nearest known entries: T30-2, R2-T30-2, T04-5, T10-8; places not in those: src/features/x/core/x-check-end.ts:70, src/features/x/core/x-check-end.ts:76; places in no known entry at all: src/features/x/core/x-check-end.ts:70, src/features/x/core/x-check-end.ts:76 -->
+### P13-4 `uploadedBatch` without a token
+- Kind: removal
+- What / which older thing it serves: `uploadedBatch` takes a `Batch` whose token may be null and returns silently when it is. Both callers always hold a token; no older version is linked to it.
+- Places: `src/features/x/core/x-check-end.ts:70` (parameter type) and `:76` (`if (token === null) return;`)
+- Proof: The callers are `openedBatch` (`x-check-batch.ts:57`) and `uploadedAgain` (`x-check-step.ts:107`), and both take `OpenBatch`, where `token` is a string. Typing the parameter as `OpenBatch` makes the line fall away. The same check in `cancelledQuietly` (`x-check-end.ts:21`) stays: `steppedBatch` ends a timed-out job also when the token is gone (`x-check-step.ts:140`).
+- Needs a step first: none
+
+<!-- nearest known entries: T30-3, R2-T16-1, T12-3, T29-15; places not in those: src/features/ai/core/grok-bot-ready.ts:35-47; places in no known entry at all: src/features/ai/core/grok-bot-ready.ts:35 -->
+### P19-11 A saved Grok Bot address that the address rule refuses
+- Kind: unsure
+- What / which older thing it serves: each use checks the saved address again and has a state `refused` ("address not allowed") for it. Only an address saved under a looser rule of another build can reach it.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` and the two mappings at `:35-47`; `"refused"` in `GROK_BOT_UNREADY`, `src/core/contract/grok-bot-contract.ts:158`; `src/features/x/core/x-reader.ts:43` (`bot-address-refused`); `src/core/contract/x-read-note.ts:19,52`; `web/src/base/x-text.ts:30,53`; the words "the saved address fails the address rule" in `src/features/ai/http/grok-bot-routes.ts` (two routes)
+- Proof: `saveGrokBot` is the only writer of `grok_bot_settings`; its input passes the same pure function `allowedGrokBotUrl` (`grok-bot-contract.ts:46`), and the table is `secret`, so no Restore fills it. So nothing of today's build gives this state. Unsure only because the line also is a check before a key leaves the Instance, and the brief keeps checks that refuse. If the line stays as a plain refusal, the named state, the X note and its texts can still go. The result `refused` of a send stays: a public name that resolves to a private address gives it (`NetworkFailure`).
+- Needs a step first: save the Grok Bot address once more with today's build, or see that Settings shows it as connected
+
+<!-- nearest known entries: R2-T30-1, R2-T17-1, T30-1, T16-7; places not in those: ai-tasks.ts:48-56; places in no known entry at all: ai-tasks.ts:48 -->
+### P21-4 `inputRevision` of a Tidying (also of Related and Verify)
+- Kind: removal
+- What / which older thing it serves: a number that every AI kind has to give and that is stored in `ai_tasks.input_revision`. For these kinds nothing reads it; I found no older build that did.
+- Places: in the share `src/features/catalog/core/tidy-kind.ts:205` (`Math.max(...digestIds)`). The same dead value in `src/features/related/core/related-kind.ts:46`, `src/features/ai/core/verify-model.ts:33` and `bot-verify-task.ts:19` (constant 1). Carried by `ai-kind-types.ts:21`, `bot-task-kind.ts:32-34`, `ai-kind-model.ts:56`, `ai-tasks.ts:48-56,83,122`, `bot-task-start.ts:20,83`, `ai-task-writes.ts:29`.
+- Proof: the column has two readers. `src/core/ai-tasks/ai-task-text.ts:22` works only on tasks with `kind = 'digest'` (`:30`), and `src/features/x/core/x-intake-writes.ts:36` only on the X read task. The bot is not sent the number, and `web`, `bot`, `extension`, `smoke` and `tools` do not name it. Staleness of a Tidying is decided by `startsWhile`, `filedAs` and the revisions, and of a Related pick by `versionsHold`. So these values can go and the column can be nullable. Keep the value of `digest-kind.ts:63` and `x-intake.ts:47`.
+- Needs a step first: none for the code. Making the column nullable belongs in the new baseline.
+
+<!-- nearest known entries: T30-12, R1-T22-1, T02-3, T03-1; places not in those: none; places in no known entry at all: none -->
+### Q14-6 Test helper `signedInInstance`
+- Kind: removal
+- What / which older thing it serves: A helper of tests that are gone.
+- Places: `test/instance.ts:324`.
+- Proof: Its definition is the only hit in the repository.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T30-1, R2-T10-8, T02-3, T13-4; places not in those: web/src/frame/use-list-actions.ts:48, web/src/frame/use-list-actions.ts:143, web/src/store/use-attention.ts:6, web/src/store/use-attention.ts:24, web/src/store/use-return-focus.ts:50; places in no known entry at all: web/src/frame/use-list-actions.ts:48, web/src/frame/use-list-actions.ts:143, web/src/store/use-attention.ts:6, web/src/store/use-attention.ts:24, web/src/store/use-return-focus.ts:50 -->
+### U2-6 `Attention.focus`, always true
+- Kind: removal
+- What / which older thing it serves: a request to show a row without focusing it, which the look before #1140 made.
+- Places: `web/src/store/use-attention.ts:6,24`; `web/src/frame/use-list-actions.ts:48,143`; `web/src/store/use-return-focus.ts:50`
+- Proof: the only two producers, `use-list-actions.ts:143` and `use-return-focus.ts:50`, both write `focus: true`. 5218ebc4 (#1140) removed the producers that could give false (`focus: false`, `!covers`, `!fromReader`). The two conditions on it are always true.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T30-16, R1-T08-1, R2-T27-2; places not in those: none; places in no known entry at all: none -->
+### U5-9 Helpers that nothing calls
+- Kind: removal
+- What / which older thing it serves: Left from tests that were removed.
+- Places: `signedInInstance` in `test/instance.ts:324`; `jumpToComments` in `smoke/screen-checks.ts:35`
+- Proof: Each name has no reference besides its declaration. The `jumpToComments` in `tools/readme-images` is an option of its own and does not call this function.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T22-6, T30-15, R3-T24-1; places not in those: test/batch.test.ts:22, test/bot-script-world.ts:107, test/bot-task-fixtures.ts:59, test/bot-task-fixtures.ts:207, test/bot-task-fixtures.ts:241, test/cli-sign-in.test.ts:21, test/export-restore-fixtures.ts:138, test/instance.ts:285, test/passkeys.test.ts:73, test/token-budget-fixtures.ts:30, test/x-removed-copies.test.ts:197; places in no known entry at all: test/bot-task-fixtures.ts:59, test/bot-task-fixtures.ts:207, test/bot-task-fixtures.ts:241, test/cli-sign-in.test.ts:21, test/export-restore-fixtures.ts:138, test/instance.ts:285, test/passkeys.test.ts:73, test/token-budget-fixtures.ts:30, test/x-removed-copies.test.ts:197 -->
+### U5-18 Parameters of test helpers that no caller gives
+- Kind: removal
+- What / which older thing it serves: Options with a default that no test passes. I did not trace each to a removed test, so some may simply never have been needed.
+- Places: `secondCandidate` of `relatedLibrary`, `attempts` of `openJob` and `reason` of `picksFor` (`test/bot-task-fixtures.ts:59,207,241`); `extra` of `addLink` (`test/token-budget-fixtures.ts:30`); `press` of `deleteAnswer` (`test/guarded-delete-fixtures.ts:51`); `nextToken` of `searchPage` (`test/x-api-fixtures.ts:90`); `deadlineMs` of `readyExport` (`test/export-restore-fixtures.ts:138`) and `settledItem` (`test/instance.ts:285`); `env` of `opened` (`test/bot-script-world.ts:107`); `headers` of `batch` (`test/batch.test.ts:22`); `resolved` of `BAND` (`test/x-oembed-fixtures.ts:99`); `stdout` of `finished` (`test/cli-sign-in.test.ts:21`); `answer` of `readAndDigested` (`test/x-removed-copies.test.ts:197`); `device` of `added` (`test/passkeys.test.ts:73`); `own` of `childNetworkEnvironment` (`tools/checks/host-reach.ts:13`)
+- Proof: A type-checked pass over all calls in `test`, `test-worker`, `smoke` and `tools` found no call with the argument. Each parameter becomes its default value. The type checker shows any mistake.
+- Needs a step first: none
+

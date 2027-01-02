@@ -1,0 +1,113 @@
+# Q3: writers against readers, browser and Extension
+
+### Q3-1 Filling the Instance's Look from the browser's cache (`/api/settings/look/initialize`)
+- Kind: removal
+- What / which older thing it serves: On the first read, a signed-in browser sends each cached Theme, Style, Card images or Text width for which the Instance has no row. It carried over choices from the builds before #940 (2c719f20), which kept the look only in the browser.
+- Places: `web/src/look/look-queue.ts:43` `initialized`, `:193-204` `missing` and `filled` in `firstRead`; `web/src/look/look-api.ts:21` `initializeLook`; `src/features/access/http/look-routes.ts:24-32` (the POST route); `src/features/access/core/instance-look.ts:23` `initializedLook`; `test/look-routes.test.ts:43` ("takes from a browser that opens it for the first time only what the Instance does not hold"). `start` of `guardFirstRead` stays, because `unchanged()` uses it.
+- Proof: The docs in 2c719f20 say it under "Deploy window": "The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows." Today every signed-in pick is first stored as `threadsift.look-pending.*` and sent with PATCH, and a pick that was not accepted is sent again at the next start (`look-queue.ts:160` `sendWaiting`, `:251`). The setup, sign-in and reset screens have no Look panel (`web/src/frame/Masthead.tsx:34`, `web/src/reader/ReaderActions.tsx:83` are the only places). Two corner cases still reach it:
+  - a demo visitor's cached pick, if that Instance later stops being a demo and the owner signs in with the same browser;
+  - a full localStorage that refuses the new pending key but takes the overwritten cache, together with a failed PATCH and a reload.
+  In both, the only loss is that this one browser shows its own look until the next pick.
+- Needs a step first: On each Instance, open the web app signed in, with the current build, in the browser whose look should stay, and check that a second browser shows the same look. Otherwise other browsers show the defaults until the owner picks again.
+
+### Q3-2 A stored Look value that this build does not know becomes the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown `instance_look.value` into the setting's default. That serves rows of another build, such as the Styles `library`, `broadsheet` and `workbench` that #1140 removed.
+- Places: `src/core/contract/look-contract.ts:55-64` `storedLook`; caller `src/features/access/core/instance-look.ts:11` `lookOf`
+- Proof: The only writers are `writeLook` and `initializedLook`, both behind the strict `LookValuesSchema` (`look-routes.ts:29,38`). A Restore keeps the destination's look (`test/look-routes.test.ts:55`). So no value of today's build fails the parse. The column has no CHECK (`migrations/0000_library.sql:295`). Reading the rows with `LookValuesSchema` afterwards refuses a bad value; `knownLook` would leave it out.
+- Needs a step first: Check that `instance_look` holds only current values of `theme`, `style`, `images` and `width`, and pick the setting again where it does not. With a strict parse, an old row would make the read of the look fail.
+
+### Q3-3 `reconcileAccess` when the Extension is installed or updated
+- Kind: removal
+- What / which older thing it serves: The `onInstalled` listener gives back hosts that the previous version of the Extension held. 1a54df54 (#1438) relies on it: "The Extension asks for no access to reddit.com and gives back what it holds when it updates."
+- Places: `extension/entrypoints/background.ts:14-16`. `onStartup` at `:11-13` and the call in `extension/lib/change.ts:48` stay.
+- Proof: A fresh install holds no optional host. The current case, a Save cut short between the permission prompt and the write, is repaired by the next Save and by `onStartup`. What goes is only an earlier repair, at an update of the Extension or of the browser.
+- Needs a step first: Update the installed Extension to a build that still has the listener (or restart the browser once after the update), then check in the browser's extension settings that it holds only the Instance's host. Removing and reinstalling the Extension also works, and clears the old key `fill` from its storage, which no code reads or removes any more.
+
+### Q3-4 `"webRequest" in browser`
+- Kind: removal
+- What / which older thing it serves: A guard for an Extension without the `webRequest` permission. It comes from the first form in #822 (c9415780), where the permission was optional; the same pull request then moved it to the fixed permissions.
+- Places: `extension/lib/instance-call.ts:105`. `NO_WATCH` (`:56`) stays, because the `catch` at `:120` uses it.
+- Proof: `extension/wxt.config.ts:50` lists `webRequest` as a required permission for both browsers, so the API is there whenever the Extension runs.
+- Needs a step first: none
+
+### Q3-5 Host permissions that the manifest requires
+- Kind: unsure
+- What / which older thing it serves: `requiredOrigins` keeps `reconcile` from removing hosts under `host_permissions` or `content_scripts`. The product's manifest has neither, and `extension/wxt.config.ts` of 12ade1e9 (#327), which added the function, had neither.
+- Places: `extension/lib/access.ts:12-23` `ManifestSchema`, `requiredOrigins`, `:48`, `:51`; the sentences on a "required host permission" in `extension/store-listing.md:3`
+- Proof: `extension/wxt.config.ts:46-58` gives only `optional_host_permissions`, and no entrypoint is a content script (`capture.ts` is an unlisted script). So the set is always empty in the product. The doubt is the live check: `tools/extension-chrome-save.ts:41-54` `grantedCopy` writes `host_permissions` for the Instance and for an article host into a test copy, and then expects exactly `TEXT.checkWorks` after Save settings (`:92`). Without the function, `reconcile` would try to remove the article host. I expect Chrome to refuse that for a required host, which would add `TEXT.accessNotRemoved` and fail the check. I did not run it. To remove the function, the tool needs another way to grant that host.
+- Needs a step first: none for data; change the tool in the same step
+
+### Q3-6 An empty stored token in the Extension
+- Kind: removal
+- What / which older thing it serves: Two checks treat a stored token `""` as no token. No writer stores one, and I found no older version that did.
+- Places: `extension/lib/credentials.ts:42` and `:50` (`token !== ""`); `tools/extension-chrome-settings.ts:89` stores `token: ""` by hand to show the state without a token
+- Proof: `storeConfig` is the only product writer. `extension/lib/change.ts:17` calls it only for a token that is not null, and `extension/lib/settings.ts:137` turns an empty field into null. `token !== undefined` stays for empty storage. The tool can remove the key instead, with `chrome.storage.local.remove("token")`.
+- Needs a step first: none
+
+### Q3-7 `saving` as an answer of the background worker
+- Kind: removal
+- What / which older thing it serves: `SaveStateSchema` accepts `{ kind: "saving" }` from the worker, which never sends it. I found no older sender; it dates from the first Extension (b5899d57).
+- Places: `extension/lib/state.ts:20`, read through `ask` in `extension/entrypoints/popup/main.ts:71`
+- Proof: `serveSave` posts only what `savePage` returns (`extension/lib/save-port.ts:42,57`), and no path of `save.ts`, `save-request.ts` or `refusal.ts` returns `saving`. The popup sets that state itself (`popup/main.ts:68`), so the state stays in the `SaveState` type and in `SAVE_STATE_FACTS`, and only the message schema loses it.
+- Needs a step first: none
+
+### Q3-8 Web app without Web Locks
+- Kind: removal
+- What / which older thing it serves: Two second paths for a browser without `navigator.locks`, such as an old browser or a page on plain HTTP.
+- Places: `web/src/look/look-queue.ts:209-218` `oneAtATime` (the `in` check, `serialQueue()` and `await queue(work)`), import at `:6`; `web/src/data/entered-library.ts:41`. `serialQueue` itself stays for `web/src/reader/Highlights.tsx:178`. The `catch` at `entered-library.ts:45` stays, because a lock request can be rejected.
+- Proof: Web Locks are missing only in an insecure context or in a browser below the target (Baseline Widely available). Both paths run only for a signed-in owner: the look queue opens only when `signedIn` (`use-instance-look.ts:23`), and `acrossTabs` is called for a signed-in answer, a Restore status and after a sign-out (`use-session-view.ts:48-64,164`, `use-restore.ts:162`). The session cookie is `__Host-` and `Secure` (`src/http/session-cookie.ts:9-15`), so the owner can be signed in only over HTTPS or on a loopback address, and those are secure contexts.
+- Needs a step first: none
+
+### Q3-9 History entries that hold only one of `back` and `at`
+- Kind: removal
+- What / which older thing it serves: `EntrySchema` repairs `back` and `at` one by one, and `arrived` tests both for null. No build wrote a half entry: before #1140 (5218ebc4) an entry was `{ from }`, and since then it is always `{ back, at }`.
+- Places: `web/src/base/routing.ts:40` (the two inner `.catch(null)` and the `.nullable()` of `at`); `web/src/base/route-state.ts:94` (`entry.back === null`); test helper `test/route-history.ts:36` `openTab(address, back)`, which builds `{ back, at: null }` for `test/route-state.test.ts:27-28`
+- Proof: `written` is the only writer of history state (`routing.ts:49-50`), and `Write` always has a number in `at` (`route-state.ts:32`). The outer `.catch({ back: null, at: null })` stays: it covers the null state of an entry that the browser made (a typed address, a link with a fragment) and any other shape. The two tests must then open an entry with an `at`.
+- Needs a step first: none. A tab that is still open from before 5218ebc4 loses nothing, because its entries already read as null.
+
+### Q3-10 Checking the return address of a history entry again
+- Kind: unsure
+- What / which older thing it serves: `returnAddress` drops a stored `back` that is not a canonical page of this build. The only entries I can find that fail it are those of another build, such as `/topics`, whose page #1436 removed.
+- Places: `web/src/base/address.ts:153` `returnAddress`; `web/src/base/route-state.ts:98`; `test/address.test.ts:27-51`
+- Proof: Every `back` that is written comes from `backFrom` (`route-state.ts:121`), so it is `settled(...)` of a page that is no Item, or a `back` that already passed. It survives a reload and a reopened tab unchanged. Without the check, an old address would still become the Library when it is opened, because `opened` calls `settled` (`:173`). The doubt: it also refuses hostile text such as `//evil.example` (`test/address.test.ts:36`), and a check that refuses invalid input stays by the brief. Only script of the same origin can write history state.
+- Needs a step first: none
+
+### Q3-11 Test rows for the removed Topic pages
+- Kind: removal
+- What / which older thing it serves: Two rows check that `/topics` and `/topics/web%2Edev` are no return address. They name the pages that ccddf067 (#1436) removed.
+- Places: `test/address.test.ts:43-44`
+- Proof: No code knows these paths, and the row `/unknown` (`:45`) covers every path that is no page.
+- Needs a step first: none
+
+### Q3-12 Restore keys in localStorage that no build of today writes
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` recognises malformed `threadsift.restore.*` keys and leaves them alone when the library changes. The strict split comes from 5165a806 (#857), when keys without a database also existed; d912940c (#1400) dropped that form and kept the checks.
+- Places: `web/src/data/library-entries.ts:6` `WHOLE_ID`, `:12-20` `databaseOfKey` (the tests for an empty database, a missing id, an id that is no number, and further parts); `web/src/data/library-switch.ts:15-19` (`owner !== undefined`)
+- Proof: `keyOf` (`library-entries.ts:22`) is the only writer and always makes `threadsift.restore.<database>.<id>`. A rule "starts with the prefix, and not with the prefix of the current database" removes the same keys. A malformed key would then be deleted instead of kept, as `forget` does already (`library-switch.ts:39`).
+- Needs a step first: none
+
+## Looked old but stays
+- `setAccessLevel` check (`extension/lib/credentials.ts:30`): kept for Firefox, which as far as I know lacks the method. I could not confirm it for Firefox 140 and later, because the sandbox denied the request for MDN's compatibility data.
+- `onStartup` with `reconcileAccess`: repairs a Save that was cut short between the permission prompt and the write.
+- `GET /share` (`share-routes.ts:80`): the manifest has only ever used POST. The GET part was in the first version (9bc35fc5) as an arrival that saves nothing, so it serves no older manifest. I know of no sender in the repository except `smoke/document-checks.ts:17`.
+- `unsupported-reddit` in `extension/lib/refusal.ts:41`: this build's Extension sends a Reddit link without a page, so it should never get the code, but the shared code list requires a case. The code itself was added partly for an older Extension (1a54df54); whether the server still needs it is for Q4 and Q11.
+- Per-key checks of `threadsift.settings` (`look-storage.ts:24`, `design/system/settings.ts:40`, `tools/theme-script.ts:21`): the cache holds only the keys that were chosen, and an invalid value has to be refused.
+- `choiceNamed` with an unknown key or value (`look-storage.ts:88`): refuses invalid input.
+- `instanceOrigin(instance ?? "")` and the failed parse in `stored()` (`extension/lib/credentials.ts:21,40,49`): cover empty storage and refuse an invalid address.
+- The length check of the reset code (`reset-code-memory.ts:29`): every code this build makes is long enough; it only refuses an invalid stored one.
+- `enteredAt` in the future read as 0 (`entered-library.ts:11`): the clock of the computer can be set back.
+- `database: null` in `threadsift.database`: written at every sign-out and read by the other tabs.
+- `entry.at ?? 0` and `madeByBrowser` (`route-state.ts:94,99`): entries that the browser itself makes have no state.
+- `pageshow` with `persisted` (`use-settings.ts:60`): the back/forward cache of today's browsers.
+- Canonical forms of typed addresses (trailing slash, unknown filter, `/settings/<unknown>`): input from outside, not old links.
+
+## Covered
+- Web storage: every use in `web/src`, `design` and `tools/theme-script.ts`. Keys: `threadsift.settings`, `threadsift.look-pending.*`, `threadsift.database`, `threadsift.restore.*` (localStorage); `threadsift.reset-code`, `threadsift.reset-code-written` (sessionStorage). Lock names: `threadsift.look`, `threadsift.database`.
+- A search of `web`, `extension`, `src`, `bot` and `tools` found no IndexedDB, BroadcastChannel, service worker of the web app, Cache API, `window.name` or `document.cookie`, and no code that cleans up after one. The commit that added the web app manifest says "with no service worker".
+- Old keys that no code reads or removes can still lie in the owner's browsers, such as `threadsift.pending-look.*` and Note drafts. That is no code to remove; clearing the site data once removes them.
+- History state: every write and read, and the whole route reducer. URL parameters: `saved`, `refreshed`, `link`, `notice`, `view`, `q`, `source`, `topic`, `tag`, `highlight`, `note`, the fields of `/share`, and the page and setting paths.
+- `web/public/manifest.webmanifest` with its history, and `index.html`: nothing found.
+- Extension: all entrypoints and modules in `lib`, its stored keys (`instance`, `token`), the three ports with both sides of each message, permissions and manifest, and the two tools that set up its storage or manifest. `extension/store-listing.md` was read to about line 95 and searched for host permissions after that.
+- History was read for the commits that introduced or changed a candidate, not for every commit of these files.
+- Partial: nothing was run. The proofs come from reading the code and the commits. One search failed: MDN's compatibility data (network denied).

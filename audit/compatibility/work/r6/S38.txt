@@ -1,0 +1,216 @@
+# S38 at d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### S38-1 Tidying sent as proposals
+- Kind: removal
+- Translate the current task kind to the installed skill's older vocabulary.
+- Places: src/features/ai/core/bot-task-kinds.ts:25 kindForBot, src/features/ai/core/ai-task-read.ts:38 readableTask, src/features/ai/core/bot-task-send.ts:62 webhookBodyOf.
+- Proof: d33f7b97 introduced the translation. The registry already uses tidy (src/core/compose/bot-kinds.ts:13). Only the skill dispatch at bot/skills/threadsift/SKILL.md:61 needs proposals. Update test/bot-kinds-apply.test.ts:38 and docs/architecture/ai-tasks-and-providers.md:36.
+- Needs a step first: Teach and install the tidy skill, including any staged skill, and settle outstanding bot calls before switching both wire messages together (roadmap.md:27).
+
+### S38-2 Wake a lagging Bot with a sample Digest
+- Kind: removal, my choice
+- The release-only task and its dispatch history let an older bot discover an update while idle. Removing the wake entirely loses automatic discovery while no task or bookmark sync runs.
+- Places: src/features/ai/core/bot-release-wake.ts:24,51,70 releaseDispatch, checkRelease, wakeBotForRelease, src/features/ai/core/bot-release-ready.ts:11 releasePublished, src/features/ai/core/bot-verify-task.ts:12-15 owner, limits and nullable signal, src/features/ai/core/bot-task-kinds.ts:30 non-work dispatch for release-wake.
+- Proof: The tick at src/core/compose/tick.ts:45 only gets through the version gate at bot-release-wake.ts:59 for an earlier release. No caller consumes the sample answer as a Digest. Bot v24 exits on ping (bot/scripts/threadsift.sh:514) and checks for updates after answers (:960). Keep ordinary Verify and the normal installer. If retaining idle discovery, roadmap.md:26 proposes a ping after updating the script. Keep publication checks and dispatch throttling for that case.
+- Needs a step first: Update all installed scripts and skills together, settle or expire outstanding release tasks and account for their stored purpose and release before tightening the schema. Without a replacement wake, update idle bots manually.
+
+### S38-3 Non-link fallback in the generic page reader
+- Kind: removal
+- Drop the Link argument and the title-only null-content branch. Narrow titleOnly's content parameter too.
+- Places: src/features/source/core/details.ts:79,115,120 detailsOfPage, src/features/fetch/core/page-source-reader.ts:36.
+- Proof: The argument describes the original address. readerOf (src/features/fetch/core/source-readers.ts:7) first dispatches every non-link result of src/core/contract/links.ts:198 parseLink via src/features/reddit/core/reddit-reader.ts:6, src/features/x/core/x-source-reader.ts:58 or src/features/github/core/github-reader.ts:8. Redirects change page.url only. Keep the final URL checks and Reddit oEmbed's real null content (src/features/reddit/core/oembed-details.ts:53).
+- Needs a step first: none
+
+### S38-4 GitHub exception on supplied pages
+- Kind: removal
+- Only the video exclusion can affect a supplied page at the article decision.
+- Places: src/features/source/core/details.ts:67,105 isArticleAddress and detailsOfSuppliedPage.
+- Proof: Both callers in src/features/fetch/core/fetch-read.ts:15-31 exclude GitHub before this point. Plugins use pageHostRefusal, captures use pageRefusal (src/features/paste/core/page-save.ts:56), and Restore checks capturesItem (src/features/backup/core/restore-rules.ts:36, src/features/item/core/captured-page.ts:22-35). Keep those refusals and the GitHub check for fetched pages.
+- Needs a step first: Check existing pending_pages for previously accepted GitHub addresses and settle any such captures first.
+
+### S38-5 Dummy X details reader
+- Kind: removal
+- SourceReader requires a details implementation even when read completely replaces it.
+- Places: src/features/source/core/source-reader.ts:21-32, src/features/x/core/x-source-reader.ts:59.
+- Proof: src/features/fetch/core/fetch-read.ts:46-52 returns from read before the sole details call. X always implements read. Express the two reader shapes separately. Keep NOT_REQUESTED for actual unconfigured X reads at x-source-reader.ts:71.
+- Needs a step first: none
+
+### S38-6 Missing thread author list
+- Kind: removal
+- Retire the omitted authors form and both empty-array defaults.
+- Places: src/features/source/core/stored-thread.ts:20 StoredThread.authors, src/features/item/core/store-media.ts:62, src/features/item/core/x-author-rows.ts:13.
+- Proof: Reddit stopped supplying threads in 1a54df54. Paste, verification and API ingestion converge on src/features/x/core/x-thread.ts:171-187 parseJoinedXThread, which always assigns authorSources. Missing identity metadata produces an actual empty array (src/features/x/core/x-author-sources.ts:25), never an omitted list. This is the parsed in-memory shape.
+- Needs a step first: none
+
+### S38-7 Null author on a parsed thread
+- Kind: removal
+- ParsedThread still admits a missing root author.
+- Places: src/features/source/core/thread-parse.ts:10 ParsedThread.author.
+- Proof: The sole constructor copies post.author at src/features/x/core/x-thread.ts:148. XHandle is required at src/core/contract/x-wire.ts:89, and the API also checks the handle at src/features/x/core/x-api-map.ts:95. Nullable titles, the more marker's null author and optional account IDs are separate.
+- Needs a step first: none
+
+### S38-8 Optional authorId on the intermediate reply
+- Kind: removal
+- Remove only the option to omit the ReplyEntry property. Its value can still be undefined.
+- Places: src/features/source/core/thread-parse.ts:39 ReplyEntry.authorId.
+- Proof: The sole production constructor explicitly assigns authorId even when absent from the source (src/features/x/core/x-thread.ts:118-126). test/source-rules.test.ts:22 does too. Keep Writer's optional ID for direct calls with X posts.
+- Needs a step first: none
+
+### S38-9 Synchronous page reader results
+- Kind: removal
+- Both callback types accept a bare Concluded in addition to a promise.
+- Places: src/features/source/core/details.ts:134,151 readOrTimeOut and fetchedOf.
+- Proof: src/features/fetch/core/page-source-reader.ts:22,36 calls async detailsOfSuppliedPage and detailsOfPage. The other fetchedOf caller uses async detailsOfOembed (src/features/reddit/core/oembed-details.ts:34,74). test/source-rules.test.ts:120 throws and never returns a synchronous result. Keep exception handling.
+- Needs a step first: none
+
+### S38-10 Verification poll states from job-owned work
+- Kind: removal
+- The answered and reported intermediate states in verifyStage belong to work with a job.
+- Places: src/features/ai/core/bot-verify-wait.ts:66,69 verifyStage.
+- Proof: The waiter is called only with VERIFY_OWNER (src/features/ai/core/bot-verify.ts:24-34, src/features/ai/core/bot-task-start.ts:40-42). With jobId null, answers go straight to done and reports to failed (src/core/ai-tasks/ai-task-lifecycle.ts:27-30,113-127). Retain applied, failed and the shared work transitions.
+- Needs a step first: none
+
+### S38-11 Polling a still-running unsent verification
+- Kind: removal
+- Remove the unsent waiting case, keeping send-timeout for a failed send.
+- Places: src/features/ai/core/bot-verify-wait.ts:63 verifyStage.
+- Proof: src/features/ai/core/bot-verify-task.ts:26 awaits sendBotTask without a claim before returning the ID. Failure ends the task and success sets sentAt on any still-running unsent row (src/features/ai/core/bot-task-send.ts:88-103, src/core/ai-tasks/ai-task-lifecycle.ts:96-100). A racing callback ends the row. A crash before sending leaves no waiter.
+- Needs a step first: none
+
+### S38-12 Stored no-json verification refusal
+- Kind: removal
+- Remove no-json only from the enum that decodes the failed verification row.
+- Places: src/features/ai/core/bot-verify-wait.ts:29,93 BotRefusalSchema.
+- Proof: Send failures use src/features/ai/core/bot-task-send.ts:23-33, bot reports store bot-error, and expiration stores timeout. The no-json write at src/features/ai/core/bot-task-apply.ts:20 needs a job. Keep the independent bad-result check at bot-verify-wait.ts:100-102 and grok-bot-task-test.ts:20 mapping, and CLI failures.
+- Needs a step first: none
+
+### S38-13 Discarded bot error text
+- Kind: removal
+- Drop the unused internal text payload after validation.
+- Places: src/features/ai/core/bot-answer.ts:31,48-51 StoredAnswer, src/features/ai/http/ai-task-routes.ts:87.
+- Proof: The error arm reports only task and job IDs and writes BOT_ERROR (src/core/ai-tasks/ai-task-lifecycle.ts:122-127). No consumer reads answer.text. Retain the error discriminator and bounded wire validation since bot/scripts/threadsift.sh:649-650 sends it today.
+- Needs a step first: none
+
+### S38-14 Partial install report defaults
+- Kind: removal
+- Treating either skillVersion or reportedAt as independently absent after version is present cannot affect a valid row.
+- Places: src/features/ai/core/bot-install.ts:28-29 stateOf.
+- Proof: src/core/schema/threadsift-bot-tables.ts:24-25 enforces all three null together. reportBotInstall at bot-install.ts:106 writes all three. Keep the no-row and wholly unreported cases and the database constraint. Narrow the type or reject inconsistent data.
+- Needs a step first: Verify the report constraint holds on the owner's databases before relying on it.
+
+### S38-15 Empty session fallback when making a Bot token
+- Kind: removal
+- Remove the synthetic empty credential after owner admission.
+- Places: src/features/ai/http/bot-install-routes.ts:104 sessionIdOf(c) default.
+- Proof: The owner gate at lines 28 and 58 rejects tokens and requires the same request cookie to be defined (src/http/access-steps.ts:54-69, src/http/session-cookie.ts:32-35). Demo rejects this POST. Keep the live-session write guard at src/features/access/core/tokens.ts:101 for concurrent logout and refuse a missing credential.
+- Needs a step first: none
+
+### S38-16 Optional kept in withdrawal assertion
+- Kind: removal
+- The test parser permits a generation-only row.
+- Places: test/item-withdraw-neighbour.test.ts:128 Generations.
+- Proof: The only query at line 200 selects kept or the literal zero under the same column name. Line 202 expects it on every row. thread_comments.kept is non-null (src/core/schema/thread-tables.ts:54).
+- Needs a step first: none
+
+### S38-17 Exit from a manifest that did not fit
+- Kind: removal
+- quiet cannot pause over manifest size. Its preliminary flush of pending records also has nothing to flush.
+- Places: src/features/backup/core/export-changes.ts:46,52-54 quiet, src/features/backup/core/export-change-slice.ts:120-127 take.
+- Proof: advanced requires untouched at line 72 before quiet. Only the call count changes before the manifest. used is zero, so take always pushes even an oversized first file. Every records stage spends calls before adding lines, so tally.changes.records already contains the full counts. Keep the push, final flush at line 121 and normal file budget checks.
+- Needs a step first: none
+
+### S38-18 Empty aggregation result in lastChange
+- Kind: removal
+- Drop the outer missing-row and null-result default.
+- Places: src/features/backup/core/export-changes.ts:38 lastChange.
+- Proof: Lines 33-36 select a single aggregate without grouping. Even with no changes SQLite returns one row, and SQL coalesce already substitutes from. A failed query throws.
+- Needs a step first: none
+
+### S38-19 Null media key after an equality join
+- Kind: removal
+- loggedImages silently skips a null file.key.
+- Places: src/features/backup/core/export-change-files.ts:49 loggedImages.
+- Proof: The inner join at line 38 requires media.fileKey to equal the extracted key. SQL equality cannot match a null on either side. Keep nullable keys on failed media elsewhere.
+- Needs a step first: none
+
+### S38-20 Missing change cursor
+- Kind: removal
+- The change reader repeats the previous cursor if last is null.
+- Places: src/features/backup/core/export-change-records.ts:42 tableRecords.
+- Proof: after starts as a required number (src/core/contract/export-contract.ts:90-92). src/features/backup/core/export-pages.ts:179 returns a number or that same after. Only the ordinary table reader starts with a nullable cursor. A done page exits before line 42.
+- Needs a step first: none
+
+### S38-21 Fallback predicates after fixed conjunctions
+- Kind: removal
+- The weaker Export ID-only and held-only predicates and the Related Items false predicate are unreachable.
+- Places: src/features/backup/core/export-checkpoint.ts:18,39 atParts and sliceHolds, src/features/related/core/related-after-digest.ts:23 relatedAfterDigest.
+- Proof: Drizzle and returns undefined for no defined conditions. These calls always pass three equality expressions, two existence expressions, or at least an equality and firstOfText respectively. An empty query result never changes the constructed expression. Preserve all predicates including quiet and providerSet.
+- Needs a step first: none
+
+### S38-22 Zero substitutions in CRC32
+- Kind: removal
+- Four out-of-bounds defaults cannot execute.
+- Places: src/features/backup/core/crc32.ts:24,26,34,57 lanedTable, lane and crc32.
+- Proof: The table loop starts at 256, reads exactly 256 entries back and masks the first-table index to 0–255. All lane calls use 0–7 and a masked byte in a 2048-entry array. The tail loop only reads below bytes.length. Keep the default initial CRC and incremental input for Restore.
+- Needs a step first: none
+
+### S38-23 Redundant notes call budget condition
+- Kind: removal
+- Only the byte condition of hasRoom can still stop notesStage after the limit check.
+- Places: src/features/backup/core/export-change-files.ts:91-96 notesStage.
+- Proof: A positive limit implies at least four calls left because ITEM_CALLS is two (src/features/backup/core/export-items.ts:21). No spend occurs before hasRoom tests for at least two (src/features/backup/core/export-change-slice.ts:61-62).
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/features/item/core/content-withdraw.ts:59 olderThreads tracks generations of the same Item. A kept reply can trigger redigestion and remove the older generation (src/features/x/core/x-reply-drop.ts:52-57).
+- src/features/source/core/thread-parse.ts:23-27 compares handles for bot input without account IDs (src/core/contract/x-wire.ts:103-125). The API can supply IDs.
+- src/features/source/core/details.ts:126 checks both a cut body and a tag limit (src/core/kernel/page-reader.ts:63-64).
+- test/digest-placed.test.ts:167 covers simultaneous catalog changes. Lines 217-218 use partial context fixtures to exercise readsItem's ID and digest lookup, not a second production decoder.
+- src/features/ai/core/bot-install.ts:36-46 and src/features/ai/http/bot-install-routes.ts:36 describe normal installation, staged skill updates, hash refusal and downgrade prevention. The pin at src/features/ai/core/expected-bot-release.ts:2-3 is a single current release.
+- docs/guides/install-with-an-agent.md:87,128 protect existing libraries and document routine updates.
+- src/features/backup/core/backup-item-table.ts:32 carries current in-flight jobs and captured pages. src/features/backup/core/backup-tables.ts:36,41 retains source for composite foreign keys. Restore checks the X-only enum (src/features/backup/core/restore-cells.ts:58). The separate SQL allowance for Reddit at src/core/schema/thread-tables.ts:63 is outside this share.
+- src/features/backup/core/export-change-files.ts:55,219 locates images written on earlier passes of this same Export. Restore verifies per-pass row counts at src/features/backup/core/restore-check-scan.ts:242.
+- src/features/backup/core/export-cleanup.ts:6-7 cleans expired Exports and clears the change log only when none is running (src/features/backup/core/library-changes.ts:122).
+
+## Files
+
+- read ~/.cache/threadsift-compat/src/src/features/source/core/comment-filter.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/details.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/source-reader.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/stored-thread.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/thread-parse.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/thread-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/content-withdraw.ts
+- read ~/.cache/threadsift-compat/src/test/item-withdraw-neighbour.test.ts
+- read ~/.cache/threadsift-compat/src/test/item-saved-rules.test.ts
+- read ~/.cache/threadsift-compat/src/docs/guides/install-with-an-agent.md
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-withdraw.ts
+- read ~/.cache/threadsift-compat/src/src/features/related/core/related-after-digest.ts
+- read ~/.cache/threadsift-compat/src/test/digest-placed.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/bot-kinds.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-read.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-answer.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-install.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-ready.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-wake.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kinds.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-task.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-wait.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/expected-bot-release.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ping.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-task-test.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/verify-model.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/http/bot-install-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/backup-item-table.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/backup-table-types.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/backup-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/crc32.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-files.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-records.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-slice.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-changes.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-checkpoint.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-cleanup.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-download.ts

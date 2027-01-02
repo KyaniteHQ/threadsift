@@ -1,0 +1,51 @@
+# T26, hunt round 1
+
+Checked against the code at d87f10a4. Experiments ran in a throwaway copy, which is deleted again.
+
+## Covered
+- P09-5 -> T07-3 (all places; the test variant too)
+- Q12-10 -> T07-3 (all places). It says "my choice"; T07-3's "delete now" stays right, because the first read only gives a zip of an older format another word, and the refusal remains
+- P23-9 -> T26-3
+- P28-9 -> T26-3 (its doubt, a Worker renamed in the dashboard, is why T26-3 is "my choice")
+- P37-1 -> T26-3
+- Q13-1 -> T26-3
+- Q9-19 -> T26-3
+- P24-5 -> T26-5
+- P28-8 -> T26-5
+- Q13-15 -> T26-5
+- P24-6 -> T26-4
+- P37-6 -> T26-7
+- P26-7 -> T26-9 (stays: the first publish of a package that does not exist yet needs these texts. The other callers, `.github/workflows/gate.yml:322` and `:324`, compare the answer with a digest, so an empty answer stops the job there)
+
+## Changes to known entries
+### CHANGE T26-10
+- From: Q7-17
+- Correct: the history in the proof. 764c2ebd (#1055) did not remove the sentence that the button's copy can have no workflow files; it only reworded it. 10a9d8e9 (#1213, 2026-12-25) removed it, in the change to `cf` that also took the button out. b6177b6d (#1226, 2026-12-25) brought the button back without that sentence. So the reason for the step was lost by accident, not because the button changed.
+- Verdict: unchanged, "stays". Q7-17 calls the step "my choice" but leaves open whether the button copies workflow files. The run recorded in 3454599e (2026-11-19) answers that: the copy had `.github/actions` and no file in `.github/workflows/`. Nothing in the repository says that this is different today.
+
+## New entries
+### R1-T26-1 Ignore lines for the folder `.wrangler`
+- Verdict: stays
+- Merged from: Q13-14
+- What it is, and which older thing it serves: two lines that keep the folder `.wrangler` out of Git and out of the image build. Wrangler kept its local state there. The finder took them for leftovers of Wrangler, but the `cf` command of today can still write into this folder.
+- Places:
+  - `.gitignore:21` (`.wrangler/`): keep
+  - `.dockerignore:20` (`**/.wrangler`): keep, because `check:automation` demands it as long as the line in `.gitignore` is there
+- Proof: the concrete case is a deploy that Cloudflare refuses because the Worker takes too long to start (error 10021). The pinned `cf` 1.4.0 then profiles the Worker, writes `.wrangler/tmp/startup-profile-<random>/worker.cpuprofile` and leaves it there on purpose (`node_modules/cf/dist/upload-error-79b56249.mjs`, called from its deploy code; the folder is made in `dist-21a578f3.mjs`). I called the function that makes the folder in the copy: `.wrangler/tmp/startup-profile-…` appeared, and without the line in `.gitignore` Git listed it as a new file. The refused deploy itself was read in the code and not run, because it needs Cloudflare.
+- What you tried to save it: not needed for the verdict, but the finder's side was tested too. `cf build`, `cf deploy --prebuilt --dry-run` and `cf dev` create no such folder; their state is in `.cloudflare`. Only the failed deploy does. Without the line in `.dockerignore`, `check:automation` fails ("git ignores .wrangler, and the Containerfile copies the folder that holds it").
+- Must keep working, and how to check it: `pnpm run check:automation`
+- Step first: none. Apart from this, an old checkout can still hold `.wrangler/state` with a local library from the time of Wrangler. You can delete that folder whenever you like.
+- Goes before or with: nothing. When a later `cf` no longer names `.wrangler`, both lines can go together.
+- Rough lines that go: 0
+
+### R1-T26-2 The guide's help for a deploy command without `--force`
+- Verdict: stays
+- Merged from: Q9-18
+- What it is, and which older thing it serves: a paragraph that explains the error "Aborting the upload operation because of conflicts" and how to set the deploy command. The finder took it for help with Instances made before the README told people to change the command.
+- Places: `docs/guides/self-hosting.md:179`: keep
+- Proof: the paragraph and the README step arrived together in b6177b6d (#1226, 2026-12-25), so it was not written for earlier installs. The concrete case is a new install of today: the person has to change the deploy command by hand in Cloudflare's form (`README.md:105`, step 4). Whoever misses that step and later changes something in the dashboard gets this error at the next update. The commit records that this happened in a real install. `docs/architecture/ci-releases-and-rollback.md:57` describes the same behaviour of `cf deploy`.
+- What you tried to save it: not needed. No other guide names the error text.
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Goes before or with: nothing. The words "If you kept the deploy command" can stay; they mean the command that the form suggests.
+- Rough lines that go: 0

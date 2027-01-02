@@ -1,0 +1,123 @@
+# Y14
+
+All paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y14-1 The bot script calls three addresses outside `/api/v1`
+- Kind: removal
+- What / which older thing it serves: `check`, `search`, `save`, `topics` and `bookmarks-send` call `/api/items`, `/api/topics` and `/api/items/batch`. The Instance serves these only through `BOT_ADDRESSES`, kept for the installed bot script.
+- Places: `bot/scripts/threadsift.sh:31-34`, `:37` (`route_of`); the other half is `src/http/app.ts:15-24` (`BOT_ADDRESSES`, `servedPath`); texts that exempt it: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`
+- Proof: The routes live under `/api/v1`. `servedPath` maps exactly these three paths, and both docs call it an exception until the bot's redesign. Change the five templates to `/api/v1/...` and the map has no user. The other templates (`/api/imports/x-bookmarks-marker`, `/api/ai-tasks/...`, `/api/bot/install`) are current addresses and stay.
+- Needs a step first: publish a bot release with the new addresses and update the owner's Grok Bot to it (script and skill). Only then drop `BOT_ADDRESSES`.
+
+### Y14-2 Task commands that go on without `flock`
+- Kind: removal
+- What / which older thing it serves: `task_locked` runs unlocked when `flock` is missing, tells it once and remembers that in `state/told-no-flock`; `pruned_task` then skips pruning. It serves a bot computer that was set up before the setup check asked for `flock`.
+- Places: `bot/scripts/threadsift.sh:270-275` (`task_locked`, `told-no-flock`), `:338` (`pruned_task`)
+- Proof: Both came with eb28253e (#885), the commit whose bot-v14 changelog says "When the bot's computer has `flock` ..." and "The setup check now also asks for `flock`" (`bot/CHANGELOG.md`, bot-v14). Today `bot/setup.md:6` stops the setup when `flock` is missing, and both install lines (`bot/skills/threadsift-setup/SKILL.md:17`, `bot/skills/threadsift/SKILL.md:188`) call `flock` under `set -e`. So no install of today's build lacks it. No test covers the branch. Without it, a missing `flock` makes `lock_task` fail and the command prints `failed`.
+- Needs a step first: run `command -v flock` on the Bot's computer. Delete `~/threadsift/state/told-no-flock` if it exists.
+
+### Y14-3 The updater's silent exit without `timeout`
+- Kind: removal
+- What / which older thing it serves: `again` returns without an update when `timeout` is missing. Only a computer set up before the setup check named `timeout` can lack it.
+- Places: `bot/scripts/threadsift.sh:399` (`again`)
+- Proof: Line and setup check came together in d64a5542 (#847); the setup text one commit earlier (eb28253e) asked only for `python3`, `curl` and `flock`. Today `bot/setup.md:6` stops without `timeout`. If it were missing anyway, line 402 runs in the background and line 403 ignores its failure, so the result is the same.
+- Needs a step first: run `command -v timeout` on the Bot's computer.
+
+### Y14-4 More checks for tools that the setup already requires
+- Kind: unsure
+- What / which older thing it serves: `released` checks `sha256sum curl mktemp flock`, and the bookmark commands check `flock` again. On an install that passed today's setup they are always true.
+- Places: `bot/scripts/threadsift.sh:782`, `:573`
+- Proof: `bot/setup.md:6` requires `curl`, `sha256sum` and `flock`; the script uses `mktemp` unconditionally at `:531` and `curl` at `:682` before `released` can run. Against removal: unlike Y14-2 they refuse and do not go on, so they can count as a plain check of the platform. Without line 573, line 575 still fails, with the wrong reason "bookmark run is busy".
+- Needs a step first: none
+
+### Y14-5 A stored bookmark marker that does not fit is read as an empty one
+- Kind: removal
+- What / which older thing it serves: `start` keeps `previous` empty when the marker has more than 20 pages or a page that is not a list of ids. No Instance of today's build can answer such a marker.
+- Places: `bot/scripts/threadsift.sh:187-189` (`bookmark_io`, `start`: the condition before `old = pages`, and the default `old = []` for status `ok`)
+- Proof: The only writer is `PUT /api/imports/x-bookmarks-marker`, whose `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:40-50`) allows exactly the same form: 1 to 20 pages, 1 to 100 ids, 1 to 30 digits. Restore checks the same schema (`src/features/backup/core/restore-cell-schemas.ts:36`) and the table has a CHECK (`src/core/schema/import-tables.ts:24-32`). So the condition is always true. It dates from a6bbff8a (#911), the change from a single stop id to the window; I found no proof that it was written for that old form, but it is dead either way. The empty list for status `none` (no marker yet) stays, and so does the refusal of a wrong `updatedAt`. If the owner wants a check here, it should stop the run, not forget the window.
+- Needs a step first: none
+
+### Y14-6 A task id sent as text
+- Kind: removal
+- What / which older thing it serves: `task-open` takes `taskId` as a number or as a string. Nothing sends a string.
+- Places: `bot/scripts/threadsift.sh:502` (`str` in `isinstance(task, (int, str))`), `:504`
+- Proof: The only sender is `webhookBodyOf` (`src/features/ai/core/bot-task-send.ts:60-64`), typed `taskId: number` (`src/core/contract/grok-bot-contract.ts:174`). The `str` stands there since the first version of the script (f2fc4bc3), so its origin is unknown. The skill writes the event body unchanged. Afterwards a string gets `bad-input` like any other wrong type; the range check at `:507` stays for numbers. The hostile events with a string id in `test/bot-script-events.test.ts:26-36` would all be refused for their type, so those that test the token or the kind need a numeric id.
+- Needs a step first: none
+
+### Y14-7 `task-error ... unsupported-kind`
+- Kind: removal
+- What / which older thing it serves: The answer "The bot does not know this kind of task." serves a bot that is older than its Instance.
+- Places: `bot/scripts/threadsift.sh:72` (`reason_of`); `bot/skills/threadsift/SKILL.md:62` (first sentence, "Any other kind")
+- Proof: The Instance sends only `digest`, `related_pick`, `tidy` and `x_intake` (`src/core/compose/bot-kinds.ts:9-17`), and `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25`) renames `tidy` to `proposals`. The skill handles all of these (`SKILL.md:60-61`). Only another build can send a kind outside that list. Afterwards such a task ends without an answer, or with `no-answer`, and the Instance's deadline closes it. `unreadable-input` and `no-answer` are current and stay.
+- Needs a step first: teach the skill the kind `tidy` and drop `kindForBot` in the same bot release (roadmap item 3); otherwise a later rename has no fallback.
+
+### Y14-8 The notice that the Instance expects an older bot release
+- Kind: removal, my choice
+- What / which older thing it serves: The notice `older <tag>` with its files `notice-older` and `told-older-*` serves a bot that runs beside an Instance of an earlier build, such as after a rollback of the Instance.
+- Places: `bot/scripts/threadsift.sh:409` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:828` (`older` in `stale_notices_dropped`), `:881` (`told_once older`); texts: `bot/skills/threadsift/SKILL.md:43`, `:181`. The state `ahead` in Settings is the same case on the Instance's side (`src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, `web/src/settings/bot-update-text.ts:44`).
+- Proof: With one build everywhere the installed release never exceeds the expected one: the bot installs only what its Instance names, and template and Instance pin the same tag. The refusal to move back (`settled`, `:853`) and its word `older <tag>` (`:882`) are a check of a mismatch and stay. He loses the one-time chat alert, and `ahead` in Settings, after he moves an Instance back or connects a newer template to an older Instance. Dropping the whole comparison instead would let the bot downgrade itself.
+- Needs a step first: none. Leftover `state/notice-older` and `state/told-older-*` files on the Bot's computer can be deleted by hand.
+
+### Y14-9 `savedAt` of the Item in a Highlights page entry
+- Kind: removal
+- What / which older thing it serves: Every entry of `GET /api/highlights` carries `item.savedAt`, and no part of today's build reads it.
+- Places: `src/features/item/core/highlights-page.ts:143` (`pageQuery`), `:162` (`entryOf`); `src/core/contract/highlights-page-contract.ts:19` (`ItemRefSchema`); tests: `test/highlights-page.test.ts:97-98`, `test/highlights-paging.test.ts:27`
+- Proof: The web app is the only caller in the repository (`web/src/store/api.ts:83-87`). `web/src/highlights/HighlightGroups.tsx` reads `id`, `topicColor`, `image`, `title` and `source`; `highlight-groups.ts` and `HighlightEntry.tsx` read `id`. No file under `web/src/highlights` names `savedAt`, now or in its history (`git log -G`). Order and cursor use the entry's own `date`, `kind` and `id` (`highlights-page.ts:119-128`, `formatCursor`).
+- Needs a step first: none
+
+### Y14-10 The cut of a stored GitHub cooldown that is more than an hour ahead
+- Kind: unsure
+- What / which older thing it serves: `cooldownUntil` shortens a stored time beyond one hour and writes it back. c245565b (#194) gives the reason "so a row stored before this change ends within the hour".
+- Places: `src/features/github/core/github-cooldown.ts:30-47` (`ceiling`, the `update`), with the import at `:14`
+- Proof: For removal: the only writer is `startCooldown`, called with `limitedUntil(...)` (`src/features/github/core/github-api.ts:99-101`), and `rateLimitOf` already caps at now plus `MAX_COOLDOWN_MS` (`github-rate-limit.ts:52`); the fallback is two minutes at most. Restore brings no row, because `github_cooldown` is `work-in-flight` (`test/backup-tables.test.ts:59`). Against it: when the host clock runs ahead while the row is written and is corrected later, the row lies more than an hour ahead, and this cut is what ends the wait. The commit names a wrong host clock as a cause too, though one that ran behind.
+- Needs a step first: if removed, let a running cooldown end, or save the GitHub token again, which deletes the row.
+
+## Looked old but stays
+- `bot/scripts/threadsift.sh:47`, `:57-60` `refused_with`: today's script needs the three sentences to tell one 403 from another. The two refusals for a missing scope also carry `scope` (`test/token-scopes.test.ts:210`), which a later bot release could read instead.
+- `bot/scripts/threadsift.sh:479` `skill_tag` falls back to the installed tag: a fresh install has no `state/skill-version`.
+- `bot/scripts/threadsift.sh:843-848` `whole`: the setup line installs neither `CHANGELOG.md` nor the routine texts, so the first `update` of the same release has to fetch them.
+- `bot/scripts/threadsift.sh:769-778`, `:833-841` pending and notice `routines`: the normal update, because the bot may not change a routine by itself.
+- `bot/scripts/threadsift.sh:351`, `:357-358` sweeps of `tmp`, `*.part.*` and `.release-*`: a killed run of today's script leaves them.
+- `bot/scripts/threadsift.sh:5-6` closed standard input: a property of the shell tool today (#393).
+- `bot/scripts/threadsift.sh:553-557` `task-answer` turned into `task-intake`: the current way to answer an X link task.
+- `bot/scripts/threadsift.sh:206-210` `shifted`: the owner removed a bookmark from the first page, a current case.
+- `src/features/reddit/core/oembed-details.ts:15-16` optional `author_name` and `html`: Reddit's answers vary today.
+- `src/features/x/core/x-check-spend.ts:57` the early return: a check that used its whole reservation releases 0 today (`x-check-charge.ts:40`, `x-check-chunk.ts:68`).
+- `web/src/reader/highlight-marks.ts:128-135` a picture turned into a link: a picture that is not stored has a mark today.
+- `web/src/reader/highlight-target.ts:43` `previous`: the index of the last render, not of an older build.
+- `web/src/store/api.ts:113` `refreshedOf(true, ...)`: one constant argument of a helper that the share route calls with a variable.
+- `web/src/access/ResetInstructions.tsx` two ways: the two install targets, container and Cloudflare.
+- `web/src/reader/reader-layouts.css`: every class is set by a component, and every custom property it sets or reads has a counterpart.
+- `test/passkey-device.ts:12` `counter`: `test/passkeys.test.ts:162-166` uses it.
+- `test/opening-reads.test.ts:194-200` "another tab changed it": a second tab of the same build.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-write.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/parsed-json.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-spend.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderBar.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-api-stored.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader-layouts.css: read
+- ~/.cache/threadsift-compat/src/bot/scripts/threadsift.sh: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-target.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/api.ts: read
+- ~/.cache/threadsift-compat/src/test/x-api-spend.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-verify-job.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/passkey-site.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/ResetInstructions.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/x-quote-lines.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsBody.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-cooldown.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-marks.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-inline-room.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/OfficialBox.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/reddit/core/oembed-details.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/batch-api.ts: read
+- ~/.cache/threadsift-compat/src/test/passkey-device.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlights-page.ts: read
+- ~/.cache/threadsift-compat/src/test/opening-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/test/kept-globals.ts: read
+- ~/.cache/threadsift-compat/src/test/node-network-encoding.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/note-markdown.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/use-root.ts: read
+- ~/.cache/threadsift-compat/src/test/x-daily-check.test.ts: read

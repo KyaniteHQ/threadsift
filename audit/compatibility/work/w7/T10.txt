@@ -1,0 +1,161 @@
+## Kept
+### R6-T10-1 Lint suggests the removed AI request port
+- Class: A (HTTP Providers)
+- Verdict: delete now
+- Merged from: Q13-12
+- What it is, and which older thing it serves: The direct-fetch diagnostic still recommends the former HTTP Provider request method.
+- Places: `oxlint.config.ts:19` (`CORE_FETCH.message`) replace “(ports.network) or ports.ai.request, which hold” with “(ports.network), which holds”.
+- Proof: Commit `6a584e54` removed `AiRuntime.request`. Both targets share `src/core/kernel/ports.ts:25` and `src/core/kernel/ai-runtime.ts:38-42`. The diagnostic is the only tracked reference to `ports.ai.request`.
+- What you tried to save it: Bot tasks and pings already pass `ports.network` to `postToGrokBot` at `src/features/ai/core/bot-task-send.ts:96` and `src/features/ai/core/grok-bot-ping.ts:21`.
+- Must keep working, and how to check it: Retain `eslint/no-restricted-globals` at `oxlint.config.ts:146`. A direct core fetch should still fail lint and recommend the network port.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of one
+
+### R6-T10-2 Impossible missing parents in the file deletion lint rule
+- Class: B
+- Verdict: delete now
+- Merged from: Q14-54
+- What it is, and which older thing it serves: Two branches handle impossible Oxlint node shapes. Neither requires substitute logic or a type change.
+- Places:
+  - `tools/checks/lint/listed-file-deletes.ts:43-44` (`pushedInto`) delete `parent !== undefined &&`, retaining `parent !== null`.
+  - `tools/checks/lint/listed-file-deletes.ts:74` (`sourcesOf`) remove the question mark in `declared.parent?.parent`.
+- Proof: `tools/checks/lint/syntax.ts:95-99` returns reference identifiers from Oxlint. Its nodes have a parent node or null, never undefined. After narrowing at `tools/checks/lint/listed-file-deletes.ts:72`, even null is impossible for the immediate parent of a VariableDeclarator (`node_modules/@oxlint/plugins/index.d.ts:1812-1818`). Both checks date to `7a3cc556`.
+- What you tried to save it: The plugin registration at `tools/checks/lint/index.ts:12` and RuleTester at `test/lint-cases.ts:3` both use Oxlint. Keep the missing-definition exit and the call and loop checks at `tools/checks/lint/listed-file-deletes.ts:71`, `:46` and `:76`. Ordinary declarations still follow initializers and pushes at `:78`.
+- Must keep working, and how to check it: Run typecheck and `test/guard-lint.test.ts`. The for-of and push cases at `test/guard-lint.test.ts:87` and `test/guard-lint.test.ts:91` must still report `listed`. The earlier review reported a passing typecheck and 26 passing tests with isolated Vitest configuration after shared setup failed to enumerate network interfaces. This review used source inspection.
+- Step first: none
+- Goes before or with: independent of T10-11, which changes kind filtering
+- Rough lines that go: one line and one question mark
+
+### R6-T10-103 Intake suite still claims a removed retry check
+- Class: A (deleted wake and retry tests)
+- Verdict: delete now
+- Merged from: V04-15
+- What it is: A suite heading still promises coverage of job scheduling after two refusals.
+- Places:
+  - `test/x-intake-refused.test.ts:22` (describe): drop “and wakes the job after two refusals”.
+- Proof: 27076e84 (#735, 2026-11-21) introduced the suite. 28bc8046 (#1162, 2026-12-24) deleted the tests inspecting job deadlines, retry and attempts. The only remaining case at :31-88 inspects logs.
+- What you tried to save it: The second refusal exercises the logged count. Neither the count nor redaction checks observe a job waking. No other tracked file uses that heading.
+- Must keep working, and how to check it: Run this file with both refusals and all redaction checks unchanged.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R6-T10-105 Full prefix in a forced X post cut
+- Class: B
+- Verdict: delete now
+- Merged from: V10-11
+- What it is: An impossible equality case in the test for cutting within a word.
+- Places:
+  - `src/features/x/core/x-joined-post.ts:160` (cutAt): remove only `kept !== text &&`.
+- Proof: 11279d68 (#682, 2026-11-21) introduced this cut. The sole call at :171-173 requires nonempty text and subtracts a positive byte excess. At `src/core/contract/encoding.ts:9-12,19-22` the same UTF-8 encoder measures the string and reads only what fits.
+- What you tried to save it: Images can make the budget negative, yielding an empty prefix. A multibyte character may shorten the prefix further. Neither permits the whole input.
+- Must keep working, and how to check it: Check long posts cut at whitespace, in a link and beside a multibyte character. Retain the link and word checks and the cut note at :243-244.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R6-T10-107 Insert for a missing jobs counter at Restore finish
+- Class: B
+- Verdict: delete now
+- Merged from: V21-3
+- What it is: A second statement to create the jobs counter after updating it.
+- Places:
+  - `src/features/backup/core/restore-sequences.ts:1,17-36` (raised): drop and, the optional when parameter and its conjunction. Share the update at :19-22 separately. Retain the insert guarded by notExists for manifest counters.
+  - `src/features/backup/core/restore-sequences.ts:47-50` (jobKeyWrites): return a one-element array containing only the jobs max update. Remove the positive-ceiling predicate along with the insert.
+- Proof: 66095817 (#459, 2026-11-16) added the insert. b3a62fcb (#1416, 2026-12-29) shared it with manifest tables. The only caller at `src/features/backup/core/restore-finish.ts:34` runs through `src/features/backup/core/restore-phase.ts:47-48` and `src/features/backup/core/restore-job.ts:115,130-146`. Even a fresh target has inserted the Restore job at `src/features/backup/core/restore-unit.ts:63-64` (openingRestoreJob) via `src/core/jobs/job-rows.ts:139-149,165-182` (insertedJobs and openingRunJob) into the AUTOINCREMENT table at `migrations/0006_tidy.sql:9-10,38`.
+- What you tried to save it: No runtime sqlite_sequence deletion was found. Retries and worker handoffs keep the committed insert. Deleting job rows leaves the AUTOINCREMENT mark intact. Both targets use the same schema at `src/core/schema/job-tables.ts:50`. The proposed deletion removes only the jobs INSERT, which can never add a row in a valid run. Manifest tables can have a source high-water mark with no surviving rows on either side, so their insert stays.
+- Must keep working, and how to check it: Keep the max update even on an empty library. Run `test/restore-limits.test.ts:36-54` for job ids in restored names and `test/restore-run.test.ts:148-156` for restored numbering.
+- Step first: none. No stored shape changes. For an integrity check during an active Restore, `SELECT EXISTS(SELECT 1 FROM jobs WHERE kind='restore') AND NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='jobs');` should return 0. A 1 indicates an inconsistent database.
+- Goes before or with: T10-5 can simplify the ceiling independently. Preserve mappedJobId.
+- Rough lines that go: one redundant SQL statement per finish, with the shared update factored out
+
+### R6-T10-109 Former bot fixture address for jobRow
+- Class: A (former import limit on bot tests)
+- Verdict: delete now
+- Merged from: V30-9
+- What it is: A forwarding export for the helper now owned by job-fixtures.
+- Places:
+  - `test/bot-task-rows.ts:8` (jobRow): delete the re-export.
+  - `test/bot-kinds-apply.test.ts:22` (jobRow): import directly from ./job-fixtures.ts, retaining libraryDump and taskRow from bot-task-rows.
+  - `test/bot-kinds-stale.test.ts:22` (jobRow): import directly from ./job-fixtures.ts, retaining taskRow.
+  - `test/bot-task-route.test.ts:12` (jobRow): make the same split.
+  - `test/bot-task-answer.test.ts:9` (jobRow): make the same split.
+  - `test/grok-bot-provider-runner.test.ts:17` (jobRow): make the same split.
+- Proof: a155b0fb (#784, 2026-11-25) moved the function to `test/job-fixtures.ts:22` and left the old name forwarding to it. The commit explicitly kept the forwarding path because splitting imports exceeded import/max-dependencies. d320395e removed that limit, now off at `oxlint.config.ts:93`. The five imports above are the only remaining consumers of this re-export. `test/grok-bot-provider-walk.ts:9` already imports directly.
+- What you tried to save it: All five tests use the function. The forwarding line adds no bot setup, binding or different result. All five retain their other bot fixture imports.
+- Must keep working, and how to check it: Typecheck and run the five listed test files with the same job assertions.
+- Step first: none
+- Goes before or with: switch all five imports together
+- Rough lines that go: 1 forwarding export, with 5 split imports
+
+### R6-T10-110 Unmatched class on the loading group
+- Class: B
+- Verdict: delete now
+- Merged from: V37-15
+- What it is: A class on a single placeholder group whose selector requires adjacent groups.
+- Places:
+  - `web/src/frame/ListParts.tsx:42` (LoadingItems): remove only className="it-group". Keep the wrapper.
+- Proof: 5218ebc4 (#1140, 2026-12-24) introduced this markup. The only tracked selector for the exact class is `web/src/library/library-desk.css:38`. The wrapper at `web/src/frame/ListParts.tsx:41-50` has only one child group.
+- What you tried to save it: MoreRows at `web/src/library/ListRows.tsx:18-29` adds a list of ghosts elsewhere. Real sections at `web/src/library/ItemGroups.tsx:59` can be adjacent and keep the class. The plural it-groups is distinct.
+- Must keep working, and how to check it: Compare Desk loading and the spacing before the second real day heading.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 attribute
+
+### R6-T10-111 Second lookup for an Item absent from drawn rows
+- Class: B
+- Verdict: delete now
+- Merged from: V43-13
+- What it is: A DOM search for the same id after the Library row lookup fails.
+- Places:
+  - `web/src/store/use-return-focus.ts:4,55` (useReturnFocus): delete the import and fallback call.
+  - `web/src/store/item-focus.ts:12-18` (focusItemLink): make private, return void and drop the boolean return. Keep the focus action used at :34.
+- Proof: 5218ebc4 (#1140, 2026-12-24) introduced the fallback. `web/src/library/use-library-view.ts:57-67` passes the same list and pane through `web/src/frame/use-reader-controls.ts:80`. The pane at `web/src/library/LibraryPage.tsx:45-57` renders that list via `web/src/library/LibraryContents.tsx:39-53`. Its only matching href is `web/src/library/ItemRowTitle.tsx:40`, drawn from the same rows at `web/src/library/ListRows.tsx:60,73` and `web/src/store/use-return-focus.ts:44-53`.
+- What you tried to save it: Failed and loading lists render no titles at `web/src/library/ListBody.tsx:30-32`. Hidden ids are excluded on both sides by `web/src/store/list-state.ts:48-56`. Waiting links at `web/src/library/WaitingLinks.tsx:102` require HTTP URLs at `src/core/contract/waiting-contract.ts:29-30`, validated by `src/core/contract/item-wire.ts:13`, which cannot match the literal relative href at `web/src/store/item-focus.ts:9`. Related, Settings and Highlights links are outside this pane.
+- Must keep working, and how to check it: Close the Reader normally, after removing a row and after removing the last row. Check successor, starting row, paste field and pane focus. Keep focusTaken and the layout effect for a remounted link.
+- Step first: none
+- Goes before or with: independent of R4-T23-2
+- Rough lines that go: 3 plus the export modifier
+
+### R6-T10-112 Filters sent past the last Highlights reader
+- Class: B
+- Verdict: delete now
+- Merged from: V55-11
+- What it is: An unread filters prop on HighlightsList.
+- Places:
+  - `web/src/highlights/HighlightsList.tsx:2,11-14` (ListedProps): remove the Filters import and filters member. Keep loadMore and clearAll.
+  - `web/src/highlights/HighlightsBody.tsx:3,10,14,22,30,34,40` (LoadedEntries, HighlightsBody): import the Filters type here and extend ListedProps locally with readonly filters for both body functions. Destructure filters alongside state in LoadedEntries, use isFiltered(filters) and spread only the remaining callbacks into HighlightsList.
+- Proof: 5218ebc4 (#1140, 2026-12-24) added the shared props. Searches for ListedProps and HighlightsList show a single JSX call. The child receives no replacement for filters. The parent still requires the same typed field. The child at `web/src/highlights/HighlightsList.tsx:17-49` consumes state, entries and the two callbacks, with no rest forwarding.
+- What you tried to save it: Hiding the last visible Item needs the parent filter check at `web/src/highlights/HighlightsBody.tsx:22`. The child decides no-results from length and state.next, and clearing uses the supplied callback.
+- Must keep working, and how to check it: Typecheck. Hide the last entry with and without a filter. Check the empty page, clear action and loading another page.
+- Step first: none
+- Goes before or with: update both components together
+- Rough lines that go: 1 child prop and its forwarding
+
+## Changes kept
+None.
+
+None.
+
+## Tidying only
+None among the entries requiring judgment.
+
+- R6-T10-102 Export id discarded by the Daily copy test: The query still needs export_id for grouping and ordering, and the schema checks it before projection. Narrowing the test helper at `test/daily-copy-races.test.ts:30-38` only shortens the result shape for the same assertion at `test/daily-copy-races.test.ts:110`.
+- R6-T10-104 Success message branch in save-on-pick: The null arm at `web/src/look/use-save-on-pick.ts:37` handles real idle and running states. The shared type at `web/src/kit/use-settings-action.ts:6-14` admits success, but the local task returns null on success. Replacing the type guard with a different null check only simplifies the expression.
+
+## Wrong
+None.
+
+None.
+
+## Changes dropped
+None.
+
+None.
+
+## Covered
+R6-T10-1, R6-T10-2 judged. R6-T10-3, R6-T10-4, R6-T10-5, R6-T10-6, R6-T10-7, R6-T10-8, R6-T10-9, R6-T10-10 already marked stays and excluded from counts.
+
+R6-T10-102, R6-T10-103, R6-T10-104, R6-T10-105, R6-T10-107, R6-T10-109, R6-T10-110, R6-T10-111, R6-T10-112
+

@@ -1,0 +1,112 @@
+<!-- nearest known entries: T27-11, T30-18, T04-1 -->
+### P15-9 `MultiEdit` in the lint hook
+- Kind: unsure
+- What / which older thing it serves: The hook also matches the tool `MultiEdit`, which older versions of Claude Code had.
+- Places: `.claude/settings.json:29`
+- Proof: The matcher dates from the first hook (fd7ca2b5, 4 November 2026) and was never revisited. The Claude Code session that made this audit offers `Edit` and `Write` and no `MultiEdit`. Not established from public documentation that no current version or setting offers it, so check Claude Code's tool list first. Without it `Edit|Write` still covers both tools.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-2, T31-22, R1-T31-7 -->
+### P18-10 Comment about a host that draws the app in a frame
+- Kind: removal
+- What / which older thing it serves: The prototype pages (c26d4c76), which drew the app inside a frame or scaled. The folder `design/prototype` is gone.
+- Places: `design/system/tokens.css:21-22` ("100dvh unless a host that draws the app inside a frame or scaled sets it")
+- Proof: No host does that now. The only code that sets `--vh` is `tools/screenshots/measure.ts:29` (`stretchApp`), which stretches the app for a full-page picture, so the variable itself stays and only the sentence is wrong.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, T08-5, T27-2 -->
+### P27-9 Ignore rules for the deleted design prototype
+- Kind: removal
+- What: rules for the folder `design/prototype`, whose tracked files d320395e (#1160) deleted. They keep a leftover local copy with saved data out of git, the image and the dev server.
+- Places: `.gitignore:1-2`, `.dockerignore:3`; outside the share `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88`, `docs/architecture/development-environment.md:65`.
+- Proof: no tracked file is in the folder and nothing of today's tree creates it.
+- Needs a step first: delete or move `design/prototype` on each of his computers. Until then these rules protect private data; remove them only afterwards.
+
+<!-- nearest known entries: T27-2, T31-6, T31-13 -->
+### P28-6 Selectors of classes that no page has
+- Kind: removal
+- What / which older thing it serves: The measuring of small targets skips links inside `.prose` and `.cm-text`, which no screen has.
+- Places: `tools/screenshots/measure.ts:42` (`savedText`)
+- Proof: No file under `web/` or `design/` holds the class `prose` or `cm-text`. The saved text of a post is drawn with the class `md` (`web/src/reader/PostText.tsx:55`), and nothing in the web app loads an editor that would add one. So only `blockquote` in the list can match. Links in running text stay excused by the comparison with the sentence at `:113`. When the exception is meant for saved text, `.md` is its present name.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-3, T18-2, T25-14 -->
+### P28-8 "not built" exception of the doc check
+- Kind: removal
+- What / which older thing it serves: A doc line that says "not built" may name a path that does not exist. It served the specs and proposals of features that were planned in the docs.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`) and `:152` (`PLANNED.test(text) ? [] : refs`)
+- Proof: No checked Markdown file holds the words, and the words stand in the repository only in this rule. In a copy of the tree the check also passes with the exception taken out. Commit 6b807cb8 (#423) added it for the docs of that time; the last doc lines with the words went with the docs clean-ups of December. No rule in AGENTS.md or docs tells anyone to use the marker. A missing path is then refused on every line.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-10, R1-T29-2, T02-3 -->
+### P28-9 Lint exceptions for comments that the source does not have
+- Kind: unsure
+- What / which older thing it serves: The ban on inline comments lets `@vite-ignore`, `#__PURE__` and `#__NO_SIDE_EFFECTS__` through. They came with the first lint setup and no file that is linted uses one.
+- Places: `oxlint.config.ts:82-85` (the `ignorePattern`)
+- Proof: The only hits in the repository are in `patches/drizzle-orm@0.45.4.patch`, which oxlint does not read. In a copy, lint passes without either half of the pattern. Unsure, because these are instructions to the bundler that new code can need, not the form of an older version. If it goes, lint refuses such a comment until someone adds the exception again.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-12, T26-3, T30-21 -->
+### P28-11 Node environment setting in the lint
+- Kind: unsure
+- What / which older thing it serves: `env: { node: true }` for config files and tools comes from the first lint setup and changes no result today.
+- Places: `oxlint.config.ts:112`
+- Proof: In a copy, the full lint gives the same empty result without the line. The rules that depend on known globals do not report anything there. I could not tie it to an older form, and a later rule about globals could use it.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-6, T08-5, T05-10 -->
+### P29-1 The rule for pauses in the row of a sealed credential (`undeclaredHolds`)
+- Kind: removal
+- What / which older thing it serves: `undeclaredHolds` refuses a column such as `limitedUntil` or `rateFailures` in a table that also holds a `sealed…` column, unless a derivation ends the pause. Its only subjects were the connected Reddit account (`reddit_account.limited_until`, `busy_until`) and the Vault mirror (`vault_settings.next_attempt_at`, `lease_until`, `rate_failures`), both removed features.
+- Places: `tools/checks/writes/stored-state-rules.ts:287-312` (`CREDENTIAL`, `HELD_BACK`, `undeclaredHolds`); `tools/checks/writes/check-stored-state.ts:18` and `:103`; `test/stored-state-rules.test.ts:6` and the case that ends at `:247`; the words “and a pause in the row of a sealed credential that no relation ends” in `docs/architecture/development-environment.md:31`
+- Proof: Today three tables have a `sealed…` column: `githubSettings` (id, sealedToken), `grokBotSettings` (id, webhookUrl, sealedKey, updatedAt) and `xApiSettings` (id, sealedToken, three limits). None has a column that `HELD_BACK` matches; the only matches in the whole schema are `githubCooldown.until` and `jobs.nextAttemptAt`, which sit in tables without a credential. So the body of the rule never runs on `src`. The rule came with 15868267, whose `reddit-account-tables.ts:13-17` and `vault-tables.ts:21-25` hold exactly the named columns, and the exception `(?!lease|busy)` is there for their `leaseUntil` and `busyUntil`. Both tables are gone since 71e9f1fc. With the rule deleted, `check:stored-state` still prints “stored state ok” and only the rule's own test fails. The GitHub cooldown stays covered by its own derivation in `derived-rows.ts` (`githubCooldown`). What he loses: a warning if a future credential table gets a pause column.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, T08-5, T27-2 -->
+### P29-6 The data of the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: d320395e deleted “the tracked files of the old design prototype”. The rules about its two untracked leftovers, `design/prototype/data.json` and `design/prototype/img/`, outlived it.
+- Places: `AGENTS.md:88` (first sentence up to “and all fetched content stay out of git”; keep the rule that fetched content stays out of git), `AGENTS.md:56` (“and its `live` mode never edits the prototype's data files”); `vite.web.config.ts:21-22`; `.gitignore:1-2`; `.dockerignore:3`; `test/dev-server-files.test.ts:18`; “the prototype's data” in `docs/architecture/development-environment.md:65`
+- Proof: Git tracks nothing under `design/prototype`, and no code, tool, test or skill reads either path; every mention only hides them. Today's build never creates them.
+- Needs a step first: yes. Move or delete `design/prototype/` in every checkout on his machines, above all the main checkout. As long as the folder is there, `.gitignore` keeps real saves and other people's posts out of a public repository, and the Vite rule keeps the dev server from serving them.
+
+<!-- nearest known entries: T27-5, T27-7, T02-3 -->
+### P29-10 `name` of a unit in the write graph
+- Kind: removal
+- What / which older thing it serves: `Unit.name` is set for each function and read by nobody. Its origin is not linked to an older build; it is dead since the callers are named by their id.
+- Places: `tools/checks/writes/write-graph.ts:26` (field) and the parameter and property `name` of `added` (`:311` and its two calls in `unitsOf`)
+- Proof: With the field deleted, the type check reports only that the parameter `name` of `added` is now unused. Neither the rules, `check-stored-state.ts` nor the tests read it.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, T08-5, T26-3 -->
+### P32-7 The private files of the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: Guards for `design/prototype/data.json` and `design/prototype/img/`, the data of the old design prototype. Its tracked files were deleted in d320395e (24 December, "delete the tracked files of the old design prototype").
+- Places: in this share `test/dev-server-files.test.ts:18` and `docs/architecture/development-environment.md:65` ("the prototype's data"). Also `vite.web.config.ts:21-22`, `.gitignore:1-2`, `.dockerignore:3`, `AGENTS.md:56` ("its `live` mode never edits the prototype's data files") and `AGENTS.md:88`.
+- Proof: `design/` holds only `system/`. Nothing in the repository writes, reads or builds from `design/prototype`. Only an untracked copy in the owner's own checkout can still be there, and these rules keep it out of Git, of the image and of the dev server.
+- Needs a step first: Yes. Delete or move `design/prototype/` out of every checkout before the rules go, because it holds his real saves and the repository is public.
+
+<!-- nearest known entries: T27-3, T08-6, T10-12 -->
+### Q13-30 "not built" lines skipped by the doc check
+- Kind: removal
+- What / which older thing it serves: an exemption for doc lines that describe planned files with the words "not built".
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`), `:152` (`PLANNED.test(text) ? [] : refs` becomes `refs`).
+- Proof: no tracked Markdown file holds "not built" in any case, so it never applies. After the removal a broken reference in such a line is reported like any other.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, T08-5, T08-3 -->
+### Q13-31 The design prototype that is gone
+- Kind: removal
+- What / which older thing it serves: rules and ignore entries for `design/prototype`, which was removed from the repository in d320395e (2026-12-24).
+- Places: `AGENTS.md:88` (first sentence), `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"); `docs/architecture/development-environment.md:65` ("the prototype's data"); `.gitignore:1-2`; `.dockerignore:3`; `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`.
+- Proof: no tracked file lies under `design/prototype`, and nothing reads or writes it. The two data paths were never tracked.
+- Needs a step first: delete `design/prototype/` in the owner's main checkout and in every worktree. Otherwise his real saves become addable to a public repository, readable through the dev server and part of the image build.
+
+<!-- nearest known entries: T27-7, T29-9, T02-3 -->
+### Q14-15 Null check after `fileRouteOf`
+- Kind: removal
+- What / which older thing it serves: Nothing; the function never returns null.
+- Places: `src/features/x/core/x-passage-writes.ts:46` `route !== null &&`
+- Proof: `fileRouteOf` (`src/core/contract/file-keys.ts:259`) returns `string` and throws for a bad key. The check came with the code in 190f4993 (#1321). The `key === null` check above it stays.
+- Needs a step first: none
+

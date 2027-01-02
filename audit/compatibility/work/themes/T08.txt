@@ -1,0 +1,263 @@
+# Theme 08 docs and changelog about older builds
+
+### S15-6 The guide sentences on the last build that restores an older zip
+- Kind: removal
+- What / which older thing it serves: Exports made before the change to one Digest form (71e9f1fc, 2026-12-30, #1441).
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker." It is outside this share. Related: `docs/architecture/export-backup-and-restore.md:36`, "The build that made it still restores it, and an update then converts that library".
+- Proof: the text names one older image tag, and its steps depend on migration `0002_one_digest.sql`, which goes when the baseline is one again.
+- Must keep working: the general sentences around it (download the zip, an empty library, the same database version, the four values only after the Restore).
+- Needs a step first: every library he wants to keep is converted, and a fresh Export or Daily copy of today's build exists and restores. Check in Settings, Backup, or `select max(name) from d1_migrations` on each Instance. Old zips stay restorable only with the old image, so he should note the tag for himself if he keeps any.
+- Confidence: high
+
+
+### S13-10 The guide's way back for zips from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: Exports made before 71e9f1fc (2026-12-30, #1441).
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac0...`" up to and including "deploy that commit as a new Worker, restore, and deploy the new release to the same Worker."
+- Proof: `git log -S"The last build that restores"` gives 71e9f1fc. The commit id appears nowhere else in the tree. With one new baseline the described update cannot convert such a library any more.
+- Must keep working: the rest of the paragraph. A copy restores only on a build with the same database, and a new Instance gets the four values only after the Restore.
+- Needs a step first: he takes a fresh Export with the current build and restores it once, and then throws away zips and bucket copies from before 30 December 2026. Read-only check: the `migration` field in `threadsift.json` of each zip he keeps.
+- Confidence: high
+
+
+### S29-8 The guide's recipe for a zip from before the change to one Digest form
+- Kind: removal
+- What / which older thing it serves: Exports and Daily copies of the build at 0bc2eac0 and earlier. Found while following `daily-copy-text.ts`, outside this share.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac0…`" to "deploy the new release to the same Worker"; `docs/architecture/export-backup-and-restore.md:36`, "The build that made it still restores it, and an update then converts that library" with its link.
+- Proof: today's build writes no such zip, and today's Restore answers `other-release` for it. The recipe also needs `migrations/0002_one_digest.sql`, which the new baseline of roadmap item 1 removes, after which its last step no longer works.
+- Must keep working: the general sentence that a zip restores only into a build with the same database.
+- Needs a step first: a fresh Export or Daily copy from the converted library, restored once as a trial, before the old copies and this recipe go. Read-only check: the manifest `threadsift.json` of each zip he keeps names the current `migration`.
+- Confidence: high
+
+
+### S37-1 Guide steps for a zip from before the change to one Digest form
+- Kind: removal
+- What / which older thing it serves: three sentences that name a fixed older image, `sha-0bc2eac0...`, to restore a zip made before #1441 and convert the library with today's start. They also give the Cloudflare form of the same detour.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "and deploy the new release to the same Worker."; `docs/architecture/export-backup-and-restore.md:36`: "The build that made it still restores it, and an update then converts that library ([steps](...))".
+- Proof: commit 0bc2eac0 (2026-12-30, #1440) is the build just before 71e9f1fc (2026-12-30, #1441, one Digest form). #1441 added these sentences (`git show 71e9f1fc -- docs/guides/self-hosting.md`). The detour works only while `migrations/0002_one_digest.sql` and later conversions exist, so it dies with the one baseline of roadmap item 1. `git grep 0bc2eac0` finds only this guide line.
+- Must keep working: the rest of the paragraph: download the zip, restore into an empty library, same database as the build that made it, and give a new Instance the four bucket values only after the Restore. Restore itself refuses a zip of another database (`other-release`, `other-build`).
+- Needs a step first: stored data. Before the baseline lands, the owner updates each Instance, makes a new Export or Daily copy with the new build and proves that it restores. Any older zip he still wants must take the detour before that. Read-only check: the dates of the zips in his bucket and downloads against the moment each Instance took #1441.
+- Confidence: high
+
+
+### S45-12 Way back for an Export from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: zips of builds before 71e9f1fc (2026-12-30, #1441).
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac...`" to "deploy the new release to the same Worker."
+- Proof: found while tracing the Daily copy. The text names one older image and the conversion that its database gets at the next start. No fresh Instance has such a zip.
+- Must keep working: the rest of the paragraph: a copy needs a build with the same database, restore first and update afterwards, and set the four values only after the Restore.
+- Needs a step first: the owner updates his Instances and takes a fresh Export that restores; then no older zip matters. Check: the field `migration` in `threadsift.json` inside the zip he keeps.
+- Confidence: high
+
+
+### S46-10 The guide's way back for a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: Daily copies and Exports made before migration 0002.
+- Places: `docs/guides/self-hosting.md:167`, the sentences from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac0…`" to "…deploy the new release to the same Worker."; the pointer to it in `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library")
+- Proof: the text names one old image and a conversion at start, which is migration `0002_one_digest.sql` (71e9f1fc, 2026-12-30, #1441). With one baseline the start converts nothing, so the steps would no longer work.
+- Must keep working: the advice to restore with a build of the same database, and to give a new Instance the four values only after the Restore.
+- Needs a step first: the owner converts every library he wants to keep and makes a fresh Export with the new build. Check: no zip that he still needs has a `migration` in its `threadsift.json` other than the new baseline.
+- Confidence: high
+
+
+### A4-9 The guide's way to restore a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: Export zips from builds before 71e9f1fc, restored with an old image and then converted.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41`" up to "deploy the new release to the same Worker."
+- Proof: the only mention of that tag outside the changelog. Added by 71e9f1fc (2026-12-30, #1441). It relies on migrations 0001-0008, so it stops working when they are merged into one baseline.
+- Must keep working: the rest of the paragraph (an Instance must run a build with the same database as the copy; give a new Instance the bucket values only after the Restore).
+- Needs a step first: yes. Make a fresh Export (and let a Daily copy run) after the last conversion and prove that it restores, before he drops the old route. Older zips are then lost. Check: open `threadsift.json` in the zip; `migration` must be the build's newest.
+- Confidence: high.
+
+
+### D1-2 Guide steps for restoring a zip from before the one form of Digest
+- Kind: removal
+- What / which older thing it serves: a Daily copy or Export made before 2026-12-30, restored through the image `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41` and then converted by migration 0002.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker." The rest of the paragraph stays, except "so note which version you run, and restore first and update afterwards" (D1-5). `docs/architecture/export-backup-and-restore.md:36` links to it ("The build that made it still restores it, and an update then converts that library ([steps](...))").
+- Proof: today's Restore refuses such a zip with `other-release`; the step runs an old build and relies on the conversion in the chain. When the chain becomes one baseline, the new image cannot convert that volume and the steps are wrong. In: 71e9f1fc (2026-12-30, #1441).
+- Must keep working: Restore of a zip from the same build, and the refusal of all others. The warning about the four bucket values after a Restore stays.
+- Needs a step first: yes. Update every real Instance, make a fresh Export (and let a fresh Daily copy finish) with the final build, and prove once that it restores. After that, zips from before 2026-12-30 are unusable. Check: the date of the newest good copy in Settings, Backup.
+- Confidence: high
+
+
+### D1-3 Passkeys left by a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: a rollback to a build older than 2026-12-30 and back.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` (the whole bullet).
+- Proof: today's build removes every passkey with a new owner key (same doc, line 22). Only an older build leaves them. In: 94d0bedd (2026-12-30, #1442).
+- Must keep working: line 22 and its behaviour.
+- Needs a step first: none
+- Confidence: high
+
+
+### S17-9 Doc line about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: a rollback to a build from before 2026-12-30.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them in the database, and its key change does not remove them. After a rollback and a new owner key, remove each passkey once the newer build runs again.")
+- Proof: the sentence speaks only about an older build. Brought in by 94d0bedd (2026-12-30, #1442). Search: `passkey` with `build|rollback|older` in `docs`: this line only.
+- Must keep working: a new owner key removes every passkey (`owner-keys.ts:234`); the doc says that two lines above.
+- Needs a step first: none
+- Confidence: high
+
+
+### S23-7 Doc sentence about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: a rollback to a build without passkeys, and the way forward again.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` (outside this share, found while following `web/src/data/passkey-api.ts`).
+- Proof: the sentence speaks only of "A build from before passkeys" and what to do "After a rollback". Nothing in the code refers to it.
+- Must keep working: line 22, that a new owner key removes every passkey, stays.
+- Needs a step first: none
+- Confidence: high
+
+
+### S35-8 Passkeys after a rollback to a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: builds before 94d0bedd (2026-12-30, #1442).
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`, the whole bullet.
+- Proof: the bullet names "a build from before passkeys". No code belongs to it. It came in with #1442.
+- Must keep working: `:22`, which says that a new owner key removes every passkey.
+- Needs a step first: none
+- Confidence: high
+
+
+### A1-10 Sentence about builds from before passkeys
+- Kind: removal
+- What / which older thing it serves: a rollback to a build without the table `passkeys`.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them in the database …")
+- Proof: today's key change and reset both clear `passkeys`; the line describes only an older build. Table from 94d0bedd (2026-12-30, #1442).
+- Must keep working: the two lines before it, which describe today's build.
+- Needs a step first: none, as long as he does not roll back past #1442
+- Confidence: high
+
+
+### H1-13 Texts about builds from before passkeys and before one Digest form
+- Kind: removal
+- What / which older thing it serves: a rollback to a build before 2026-12-30, and zips made before it.
+- Places:
+  - `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them in the database...")
+  - `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker." (names an image tag)
+- Proof: #1442 (94d0bedd) and #1441 (71e9f1fc) wrote them. The behaviour in the first line needs an older build to run. The second is a recipe for older zips.
+- Must keep working: the rest of `self-hosting.md:167`: restore with the same database version, restore first and update afterwards, and the warning about the empty first copy.
+- Needs a step first: he keeps no zip from before 2026-12-30 that he still wants, or restores it first with that image. Check the dates of the zips in the bucket. The image tag must stay in the registry as long as he may need it.
+- Confidence: high
+
+
+### H2-18 Doc: passkeys and a build from before them
+- Kind: removal
+- What / which older thing it serves: a rollback to a build before 94d0bedd (2026-12-30, #1442).
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: the bullet speaks only about that older build. After the new baseline such a build cannot open the database.
+- Must keep working: the rule that a new owner key removes every passkey (line 22).
+- Needs a step first: none
+- Confidence: high
+
+
+### H5-15 Documentation about older builds
+- Kind: removal, my choice
+- What / which older thing it serves: going back to, or coming from, an earlier build.
+- Places:
+  - `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release")
+  - `docs/guides/self-hosting.md:167` (from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker")
+  - `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library") and `:38` (guard for converting migrations)
+  - `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them in the database ...")
+  - `docs/architecture/ci-releases-and-rollback.md:141` ("the rollback floor") and `:181-193` (section Rollback, the parts on an older build and a newer schema)
+  - `docs/architecture/decisions-and-evidence.md:95`
+- Proof: `git grep -E "previous release|rollback|sha-0bc2eac0"`. The image tag only serves zips from before 71e9f1fc (#1441).
+- Must keep working: the general rollback of a bad deploy (`tools/live-deploy.sh`, `tools/checks/migration-dry-run.ts --rollback`, `tools/checks/migration-compare.ts:177-209`) is a general mechanism. Removing it is his choice; he loses the automatic way back when a new Worker fails its check.
+- Needs a step first: none, except that a zip from before #1441 which he wants to keep has to be converted while `self-hosting.md:167` still works.
+- Confidence: high for `self-hosting.md:167` and the passkey line; medium for the rest
+
+
+### D1-10 Notes for updating from builds before v1
+- Kind: removal, my choice
+- What / which older thing it serves: people who update from an unreleased build. Only the owner has one.
+- Places: `CHANGELOG.md:5-45` (`### Before you update` of `## Unreleased`, about 38 bullets, most marked Breaking), and phrases in the other Unreleased parts that compare with an earlier build ("Before, ..."). `docs/architecture/ci-releases-and-rollback.md:141` ("then \"Before you update\" (migrations, the rollback floor, manual steps, ...)") asks agents for more.
+- Proof: `CHANGELOG.md` has one `##` section, `Unreleased` (line 3), so none of this is a published entry. `tools/release.ts` cuts that section into the notes of the stable release, so v1.0.0 would open with it. Several bullets describe steps between two unreleased builds (`:9` the baseline of 2026-12-28, `:14` and `:15` the conversion of 2026-12-30), and a new baseline makes those wrong.
+- Must keep working: the headings that `tools/release.ts` needs (`## Unreleased`), and the bullets that are facts about a new install (for example the minimum length of `SETUP_CODE`, `THREADSIFT_PUBLIC_ORIGIN`), if no guide says them. `bot/CHANGELOG.md:3` has an empty Unreleased part; its other entries are released history and stay.
+- Needs a step first: the owner reads the list once for his own Instances, bot and scripts, then it can go.
+- Confidence: medium. If he counts unreleased notes as history, they stay.
+
+
+### S61-7 "Before you update" and the other upgrade text in the Unreleased section
+- Kind: removal, my choice
+- What / which older thing it serves: people who update from an earlier build. v1 has no release and no such people. There is no `v*` tag in the repository, only `bot-v1` to `bot-v24`.
+- Places: `CHANGELOG.md:5-44` (the whole list "Before you update": renamed settings, removed routes, conversions, minimum bot), and the "Before, ..." comparisons and "Update a script that reads ..." sentences in `CHANGELOG.md:76-187`. The rule that asks for more of it: `docs/architecture/ci-releases-and-rollback.md:141` ("then "Before you update" (migrations, the rollback floor, manual steps, the Extension and bot versions this Instance expects)") and `:181` ("names the oldest build that works with the newest migrations").
+- Proof: it is not past history yet. `tools/release-changelog.ts:83-100` (`cutChangelog`) turns this section into the notes of the first stable release, so v1.0.0 would open with about 40 breaking changes against builds that nobody ran. Parts already contradict each other: line 9 says the release starts with an empty library and nothing can move to it, while lines 14, 15 and 28 describe how the update converts the library.
+- Must keep working: `tools/release-changelog.ts:34-43` needs exactly one `## Unreleased` heading, and `cutChangelog` needs notes under it. Setup facts that also hold for a new install have to stay or move to the guide: the `-wal` and `-shm` files and the local disk (line 12), `THREADSIFT_PUBLIC_ORIGIN` (line 42), the 32 characters of `SETUP_CODE` and `OWNER_RESET_CODE` (line 39), and Codex pictures (line 44).
+- Needs a step first: the owner has updated his own Instances, Extension and bot. Until then these lines are his own update guide, above all lines 13 to 15.
+- What he loses: the written record of what changed for a script he may still run. `git log` keeps it.
+- Confidence: medium. The brief keeps past entries; whether an unreleased section counts as past is his decision.
+
+
+### S61-8 Unreleased notes about features that no longer exist
+- Kind: removal
+- What / which older thing it serves: fixes in builds before the removals of 2026-12-30. No release ever contained these faults or these features.
+- Places: `CHANGELOG.md:176` ("The place you reached in an Item is sent again when you leave it within 5 minutes"; the reading place is gone by line 30), `CHANGELOG.md:164` ("The late write of a removed GitHub destination"; the copy of the library in a GitHub repository is gone by line 21), `CHANGELOG.md:156` (the words "and the `search` tool"; the MCP connection is gone by line 20).
+- Proof: `git grep` for `reading-progress` and `readToEnd` in `src`, `web`, `extension` and `docs` finds nothing. Lines 20, 21 and 30 of the same section announce the removals.
+- Must keep working: the rest of line 156 describes current behaviour.
+- Needs a step first: none
+- Confidence: high that the features are gone, medium that he wants unreleased notes edited (see S61-7).
+
+
+### H7-25 Update notes for earlier unreleased builds in the changelog
+- Kind: unsure
+- What / which older thing it serves: Exports of another build.
+- Places: `CHANGELOG.md:5-19` ("Before you update": conversions, older Exports, the previous build for an open Restore), under the unreleased heading.
+- Proof: v1 is not released and the owner is the only user. The brief keeps past entries, but these notes are of the version that is not out yet. After H7-12 several are false: the conversion at the first start, and "Start the previous build, finish or cancel the Restore there".
+- Must keep working: the refusals `other-release` and `other-build` themselves; they only refuse a mismatch.
+- Needs a step first: H7-12
+- Confidence: low; the owner decides whether the first release's notes describe unreleased builds at all.
+
+
+### D1-18 Texts that name removed things
+- Kind: removal
+- What / which older thing it serves: nothing; readers of today's build cannot know what is meant.
+- Places:
+  - `docs/architecture/ai-tasks-and-providers.md:34`: "because that would be the removed Pins". Pins exist nowhere else. d33f7b97 (2026-12-30, #1448).
+  - `tools/checks/writes/derived-rows.ts:183`: the reason "a merged Restore keeps the tasks of the library it adds to". Restore takes only an empty library (`docs/testing.md:55`), so no merge exists. The exemption itself may still be needed, because `tablesUnit` changes `databaseIdentity` through `libraryRenamed`; run `pnpm run check:stored-state` after a try without it, else write a true reason. 15868267 (2026-12-28, #1384).
+  - `test/check-automation.test.ts:81`: a sample with `wrangler d1 migrations apply`. The other samples use `cf`. The pattern in `tools/checks/automation.ts:25-26` does not depend on the word.
+- Proof: `git grep` for each name; see each line.
+- Must keep working: the rules around these words.
+- Needs a step first: none
+- Confidence: high for the texts, medium for the exemption
+
+
+### S35-16 A sentence that explains itself with the removed Pins
+- Kind: removal
+- What / which older thing it serves: a reader who knows the removed Pins feature.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`, last sentence ("There is no table of old names, because that would be the removed Pins.").
+- Proof: Pins left the product in f83b25e0 (2026-12-30, #1435). The sentence came with d33f7b97 (#1448).
+- Must keep working: the first two sentences of the bullet, which describe the Tidying of today.
+- Needs a step first: none
+- Confidence: medium. The owner may want to keep the decision "no table of old names" without the name Pins.
+
+
+### H7-24 Sentences in docs that explain a removed feature
+- Kind: removal
+- What / which older thing it serves: readers who knew Pins, Proposals and Summaries.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"), `GLOSSARY.md:107` (avoid "Proposals"), `GLOSSARY.md:123` (avoid "Summary"), `docs/architecture/decisions-and-evidence.md:95` (rollback to an older version, as evidence) and, in the same list, "Items marked" and "four Tag merges", words for functions with other names today.
+- Proof: SR `Proposals|Summary\b|Pins` in docs and the glossary.
+- Must keep working: the fact in line 34 (an old name can come back) stays without its last sentence part. The dated evidence stays true as a record.
+- Needs a step first: none
+- Confidence: medium. "Summary" as a word to avoid also guides new text.
+
+
+### S37-12 Testing page: "`pnpm run deploy` past its check of the secrets file"
+- Kind: removal
+- What / which older thing it serves: `tools/deploy-worker.ts`, the deploy tool that took `--secrets-file` and is gone.
+- Places: `docs/testing.md:92`, the bullet "`pnpm run deploy` past its check of the secrets file."
+- Proof: `package.json` has `"deploy": "cf deploy --force"`, which has no such check. b51bfc0e (2026-12-25, #1221) deleted the tool and its test and left the sentence, which 7a339fe0 (#1168) had written.
+- Must keep working: the list may instead say that `pnpm run deploy` itself is proven by hand.
+- Needs a step first: none
+- Confidence: high
+
+
+### S39-4 Doc words "in a table that has an owner"
+- Kind: removal
+- What / which older thing it serves: the condition described tables without an owner, which were kept only because an older build had filled them (an empty list in `table-owners.json`). Such tables no longer exist and an empty list is refused.
+- Places: `docs/architecture/development-environment.md:31`: "and, in a table that has an owner, an end time that no query reads and a pause ...". Drop "in a table that has an owner".
+- Proof: the words and the filter `writable` in `check-stored-state.ts` came in with 11b9f845 (2026-12-29, #1434), whose message says that an empty list means that the feature of the table is gone and that the check "asks for no sweep of its end times". 71e9f1fc (2026-12-30, #1441) removed the filter and the empty lists. Today `check-stored-state.ts` passes the whole `graph` to `unreadEndTimes` and `undeclaredHolds`, `tools/checks/tables.ts:9` demands at least one owner (`Names.min(1)`), and `check-stored-state.ts:34-39` fails on a table that is not listed.
+- Must keep working: the rule itself (`unreadEndTimes`), which has current subjects such as `sessions.expiresAt`, `aiTasks.deadline`, `jobs.claimExpires` and `githubCooldown.until`.
+- Needs a step first: none
+- Confidence: high
+

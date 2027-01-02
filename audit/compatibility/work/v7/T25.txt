@@ -1,0 +1,139 @@
+New removals: 4, new places or corrections: 0, new unsure: 1, new stays: 6
+
+## Covered
+- Q1-7 -> R1-T25-2, R1-T25-3
+- Q1-10 -> R5-T25-3
+- Q10-6 -> R1-T25-2, R1-T25-3
+- Q2-13 -> R1-T25-3
+- Q3-6 -> R5-T25-9
+- Q4-16 -> T25-5, T25-6
+- Q4-18 -> R5-T25-10
+- U1-7 -> R1-T25-2
+- U1-8 -> T25-5, T25-6
+- U2-8 -> R3-T25-3
+- V03-4 -> R5-T25-10
+- V18-16 -> R5-T25-3
+- V30-16 -> T25-5
+- V32-7 -> T23-5
+- V35-13 -> T29-8 (the malformed stored answer still fails there)
+- V43-3 -> T25-5, T25-6
+- V45-8 -> R5-T25-12
+- V45-13 -> R1-T25-2, R1-T25-3
+- V50-10 -> R5-T25-108
+- V54-4 -> R4-T25-2
+
+## Changes to known entries
+
+## New entries
+
+### R6-T25-1 Exact send and answer times
+- Class C, stays — tidying only. Merged from: Q1-9.
+- Both values record real events. Flags would replace both columns and their writes. Keep the independent null checks at `src/core/ai-tasks/ai-task-state.ts:20-24` and first-send preservation when a report wins at `src/core/ai-tasks/ai-task-lifecycle.ts:126`.
+
+### R6-T25-2 Whole post rows in passage withdrawal
+- Class C, stays — tidying only. Merged from: U1-29.
+- `src/features/item/core/withdrawal-read.ts:59` selects whole rows. Omitting three values needs a new projection and a narrower `StoredPassage.posts` at `src/features/x/core/x-passage-writes.ts:13`. No dedicated fields or fallback disappear. Keep filtering, ordering, spans and the root author at lines 57–64.
+
+### R6-T25-3 Two nonfailure labels on the bot send result
+- Class: B
+- Verdict: delete now
+- Merged from: U2-38 (failed status already in R1-T25-3)
+- What it is: The private return type distinguishes a successful send from a failure overtaken before the database write. No caller uses that distinction.
+- Places:
+  - `src/features/ai/core/bot-task-send.ts:18-21` (`BotSend`): collapse sent and unchanged to one nonfailure member, e.g. kind ok. Retain failed and reason.
+  - `src/features/ai/core/bot-task-send.ts:49-51,104` (`failedSend`, `sendBotTask`): return that same member for no updated row and after stamping a successful send.
+- Proof: Search for sendBotTask found only `src/features/ai/core/bot-step.ts:42-46` (throws for failed), `src/features/ai/core/bot-verify-task.ts:26` (discards result) and `test/x-intake-fixtures.ts:65-72` (asserts failed). The distinction dates to 5cc6509f (#336, 2026-11-13).
+- What you tried to save it: A callback can win. The affected-row check at lines 42–51 must remain so that an overtaken failure never throws. The webhook result and send log at lines 96–98 are separate.
+- Must keep working, and how to check it: The merged result passed typecheck in a copy. Check a failed send with and without a winning callback in the bot task tests. Only the committed failure should raise a job error.
+- Step first: none
+- Goes before or with: independent of R1-T25-3. Keep the log status.
+- Rough lines that go: one union member.
+
+### R6-T25-4 Backward clock checks during Restore
+- Class: B
+- Verdict: unsure
+- Merged from: U3-74
+- What it is: Two refusals when elapsed time is negative during a single Restore unit.
+- Places:
+  - `src/features/backup/core/restore-unit.ts:41-51` (`unitFence`): retain line 44 and the negative arm at 51 pending confirmation. If confirmed unreachable, delete just those checks.
+- Proof: c9f74409 (#1036, 2026-12-13) added the fence. `src/features/backup/core/restore-job.ts:78-91,111-118,131-141` passes an attempt-local deadline from `src/core/contract/deadline.ts:6-10`. No stored timestamp or second isolate supplies a sample.
+- What you tried to save it: Time frozen between I/O events gives zero. The [Workers timer documentation](https://developers.cloudflare.com/workers/runtime-apis/performance/) describes updates after I/O and a zero time origin, without explicitly guaranteeing ordering across host clock corrections. Local timers differ. The mock at `test/restore-steps.test.ts:111-119` only jumps forward.
+- Must keep working, and how to check it: Keep the two-second upper bound, phase and cursor checks, deadline and maximum seen time. Check a late D1 read and a changed run before file work.
+- Step first: none
+- Goes before or with: independent of schema changes.
+- Missing fact: Whether deployed Workers guarantee nondecreasing performance.now() throughout one invocation across I/O and clock corrections. Obtain a Cloudflare runtime guarantee or inspect the deployed timer implementation for a monotonic source or clamp. A successful local run cannot prove this.
+- Rough lines that go: at most one line and one condition.
+
+### R6-T25-5 X budget test wait reason
+- Class: B
+- Verdict: stays
+- Merged from: U5-39
+- What it is: The wait reason is part of the last observed state reported on timeout.
+- Places:
+  - `test/x-api-room.test.ts:17,56` (`ReadSchema`, `reads`): retain the field and query column.
+- Proof: a18fc5a9 (#1326, 2026-12-27) added this test. Both polls at `test/x-api-room.test.ts:83-88,109-114` pass reads directly. `test/library-fixtures.ts:93-97,108-119` saves the value and inspects it on failure.
+- What you tried to save it: The success predicates ignore the field, but if a fetch remains queued, the timeout reports why it waited. Dropping the column loses that information.
+- Must keep working, and how to check it: Inspect the timeout message with a queued fetch and a budget wait.
+- Step first: none
+- Goes before or with: independent of the job schema.
+- Rough lines that go: 0
+
+### R6-T25-6 Exact GitHub HTTP number on Verify
+- Class: A (the former GitHub settings message with an interpolated HTTP code)
+- Verdict: delete now
+- Merged from: V03-5 (Save already in R5-T25-10)
+- What it is: The old message printed the number. Today's two messages need only the distinction between an HTTP failure and an unreadable answer.
+- Places:
+  - `src/core/contract/github-contract.ts:15-30,48-49` (`GithubRefusalSchema`, `GithubRefusedSchema`, `refusedGithub`): add github-http-error for the HTTP case, keep github-error for unreadable answers, delete status and its parameter. Keep the Verify union at lines 35–44.
+  - `src/features/github/core/github-token.ts:86-90` (`refusalOf`): return wrong-token if rejectsToken succeeds, otherwise github-http-error. Drop the number argument. Keep github-error at lines 84 and 119.
+  - `web/src/settings/github-text.ts:63,75-76` (`refusalText`): drop status destructuring. Map github-error to githubError and github-http-error to githubErrorStatus.
+  - `test/github-settings.test.ts:83` and `test/github-answers.test.ts:237-241`: remove null and 401 status expectations respectively. Keep secret-missing and wrong-token.
+- Proof: 5df10b8a (#120, 2026-11-08) introduced the contract. 42d1a11d (#813, 2026-11-27) removed the numeric interpolation. Searches for GithubRefused, refusedGithub, GithubVerifyResult and the route found one UI consumer at `web/src/settings/use-github-form.ts:54-58`. The route and parser at `src/features/github/http/github-routes.ts:69,82` and `web/src/settings/github-api.ts:26` inherit the schema.
+- What you tried to save it: Earlier entries correctly preserve the two texts. Every status failure has a number at `src/core/kernel/fetch-guard.ts:25-26,89-90`. Keep that internal value, logging at line 274, token rejection, rate limiting and outer HTTP 200. Only the obsolete exact number on the wire goes.
+- Must keep working, and how to check it: Typecheck passed in a copy. A direct schema and refusalText probe produced distinct HTTP and unreadable messages and retained wrong-token and secret-missing. Check both GitHub tests after integration.
+- Step first: none for data. Ship Instance and web together and reload Settings tabs before Verify.
+- Goes before or with: with R5-T25-10 or after it. This separately removes the Verify number that T25-5 and R1-T25-2 leave alone.
+- Rough lines that go: one schema field, two expectations and the number argument, offset by the separate reason.
+
+### R6-T25-7 Other successful credential states in GitHub Save
+- Class C, stays — tidying only. Merged from: V11-9 (refusals covered by R5-T25-10).
+- Save returns the token view at `src/features/github/core/github-token.ts:68`. Narrowing success at `src/core/contract/github-contract.ts:46` requires a new literal validator. The shared view at line 11 still serves GET and deletion at `src/features/github/core/github-token.ts:45,80`.
+
+### R6-T25-8 Unmatchable DNS error in X delivery accounting
+- Class: B
+- Verdict: delete now
+- Merged from: V15-2
+- What it is: The not-connected set contains a code that cannot reach the membership test.
+- Places:
+  - `src/features/x/core/x-api-request.ts:14` (`NOT_CONNECTED`): delete only EAI_AGAIN.
+- Proof: e6f10e3a (#845, 2026-11-28) added the entry. The repository search found no other EAI_AGAIN. Both the exception and its cause go through errnoCodeOf at `src/features/x/core/x-api-request.ts:75-81`. The regex at `src/core/kernel/failure-log.ts:63-69` rejects underscores and returns none.
+- What you tried to save it: Injected each of the three codes directly and nested under cause before and after deletion. Both runs returned unknown for EAI_AGAIN and not-sent for ECONNREFUSED and ENOTFOUND. Aborts at line 62 bypass this set.
+- Must keep working, and how to check it: Repeat those six calls with a throwing request stub. Keep unknown charged and not-sent free at `src/features/x/core/x-api-metered.ts:47-49`. Allowing underscores would change accounting.
+- Step first: none
+- Goes before or with: independent of T25-5.
+- Rough lines that go: one set element.
+
+### R6-T25-9 Unread refresh tag on X withdrawal
+- Class: B
+- Verdict: delete now
+- Merged from: V30-14
+- What it is: The refresh object has a second discriminator even though the other alternative is the string absent.
+- Places:
+  - `src/features/x/core/x-check-withdraw.ts:23` (`After`): remove only readonly kind.
+  - `src/features/x/core/x-passage-withdraw.ts:39` (`attempted`): remove kind from refresh.
+  - `test/x-withdraw-order.test.ts:130` (`whole` fixture): remove kind from the inline object.
+- Proof: c3acc90f (#1121, 2026-12-22) introduced the tag. Repository searches for the literal, withdrawnPost and postDataWithdrawn found only comparisons with absent at `src/features/x/core/x-check-withdraw.ts:33,50,57,74,80`. The fixture takes the parameter type at `test/x-withdraw-order.test.ts:101`.
+- What you tried to save it: A bad span or file-backed text still needs the T25-7 refresh. Keep address for reopening at line 37 and revision for the competing-write guard at line 80. The absent path at `src/features/x/core/x-check-apply.ts:89` stays.
+- Must keep working, and how to check it: Typecheck and all four x-withdraw-order tests passed in a copy. Test setup used only loopback addresses because the sandbox denied interface enumeration.
+- Step first: none
+- Goes before or with: independent of T25-7. Keep its refetch behavior.
+- Rough lines that go: one line and parts of two others.
+
+### R6-T25-10 Empty placements in the author picture fixture
+- Class C, stays — tidying only. Merged from: V37-12.
+- `test/write-order.test.ts:52-61,91` isolates the author link. Adding a root placement would expand setup without deleting a branch. The separate failed-picture decision in R1-T04-1 is unaffected.
+
+### R6-T25-11 Shared page cleanup during X thread publication
+- Class C, stays — tidying only. Merged from: V58-4 (staleDigestCleared and its null argument covered by T25-1).
+- `src/features/item/core/supplied-publish.ts:77` must close open jobs. The shared delete at `src/features/item/core/item-reading.ts:12-24` clears a real previous page before insertion at `src/features/item/core/pasted-item.ts:133-137`. Skipping it here requires splitting or moving shared cleanup. Keep verification cancellation and the withdrawal table check at `test/x-withdraw-tables.test.ts:18`.
+

@@ -1,0 +1,129 @@
+# Theme 04 triggers and unique error forms
+
+### B2-1 Trigger `settings_revision_delete`
+- Kind: removal
+- What / which older thing it serves: raises the AI settings revision when the row of `settings` is deleted. Nothing deletes that row. The owner can change the Provider but not take it away. The trigger has been carried from baseline to baseline since 2026-11-08.
+- Places: `migrations/0000_library.sql:1455` (created), `migrations/0002_one_digest.sql:81` (created again after the rebuild of `settings`). No code names it. `tools/checks/writes/derived-rows.ts:165` (`aiSettingsRevision: KEPT_BY_TRIGGERS`) stays true through the other two triggers. Two tests delete the row by hand to stage "no Provider": `test/tidy-opening.test.ts:108`, `test/x-removed-copies.test.ts:370`.
+- Proof: the one writer of `settings` is `chosenProviderWrite` (`src/features/ai/core/provider-row.ts:49`), an upsert. There is no `delete(settings)` in `src`, and `git log -S'delete(settings)' -- src` finds none in the history. `settings` is not in `BACKUP_TABLES`, so the undo of a Restore does not delete it either. 18-trigger run passed. Brought in by cdca9772 (2026-11-08, #146).
+- Must keep working: `settings_revision_insert` and `settings_revision_update`, which `settingsAsLoaded` (`src/features/ai/core/ai-settings-revision.ts:13`) needs.
+- Needs a step first: none for the data. A trigger can go only with a schema change, so do it in the new baseline.
+- Confidence: high that it never fires; its link to an older version is not proven, it is dead code.
+
+
+### B2-2 Ten update triggers on tables whose rows are never updated
+- Kind: removal, my choice
+- What / which older thing it serves: `library_changes_<table>_update` on `item_tags`, `related_items`, `item_aliases`, `tags`, `topics`, `supplied_digests`, `pending_pages` and `digest_x_posts`, and `item_revisions_<table>_update` on `item_tags` and `related_items`. Today's build only inserts and deletes these rows. The generators make all three events for every table, whether or not a writer exists. What you lose: a future writer that updates such a row would not reach a running Export or raise the Item's revision until someone adds the trigger.
+- Places:
+  - SQL: `migrations/0000_library.sql:946` topics, `:1012` tags, `:1057` digest_x_posts, `:1181` item_aliases, `:1227` and `:1243` item_tags, `:1383` pending_pages, `:1422` and `:1435` related_items, `:1472` supplied_digests.
+  - Generators: `triggersOf` in `src/features/backup/core/library-change-triggers.ts` always returns insert, update and delete. `EVERY_EVENT` and `PARTS` in `src/features/item/core/item-revision-triggers.ts` do the same; `PARTS` can already name fewer events, as it does for `thread_comments`.
+  - Test: `test/library-change-triggers.test.ts` compares the generated list with the database, so generator and SQL must change together.
+  - Doc: `docs/architecture/export-backup-and-restore.md:11`.
+- Proof: no `.update(...)` of these eight tables in `src`. Their only upserts are `onConflictDoNothing`: `src/features/catalog/core/catalog-names.ts:42-43`, `src/features/item/core/captured-page.ts:129`, `src/features/paste/core/short-link-aliases.ts:53`, `src/features/backup/core/restore-rows.ts:98`. No foreign key sets a column of theirs. The capture holds no update of them. A Restore inserts and deletes only. 18-trigger run passed. Generators from b18827cf (2026-12-20, #1092).
+- Must keep working: insert and delete triggers of these tables, except those in B2-3. Update triggers of `x_authors` (the foreign key to `media` sets `picture_media_id` to null), `github_repos`, `notes`, `media`, `imports`, `waiting_links` (upserts or updates), and `threads`, `thread_comments`, `x_posts`, `digests`, `highlights`, `items`, `jobs`, `bookmark_window` (updates).
+- Needs a step first: none for the data; do it in the new baseline.
+- Confidence: high that they never fire; no older build is known that needed them, so this is dead weight and not proven compatibility.
+
+
+### B2-3 Seven delete triggers that never fire or change nothing
+- Kind: removal, my choice
+- What / which older thing it serves: made by the same generators as B2-2.
+  - `library_changes_tags_delete`, `library_changes_topics_delete`, `library_changes_imports_delete`, `library_changes_bookmark_window_delete`: rows of these tables go away only in the undo of a Restore, and no Export runs then, so the `WHEN` is false.
+  - `library_changes_jobs_delete`: a job row goes only by cascade, with its Item, Export or Restore. For an Item the trigger logs the same `items` key as `library_changes_items_delete`; for the other two the Item id is null and it logs nothing.
+  - `item_revisions_notes_delete`, `item_revisions_github_repos_delete`: these rows go only with their Item, whose `item_revisions` row goes in the same delete, or in the undo of a Restore, which deletes the Item soon after.
+  What you lose: the same as in B2-2.
+- Places: `migrations/0000_library.sql:951` topics, `:991` bookmark_window, `:1017` tags, `:1100` github_repos, `:1172` imports, `:1276` jobs (again `migrations/0002_one_digest.sql:58` and `migrations/0006_tidy.sql:54`), `:1358` notes. Generators and test as in B2-2.
+- Proof: no `.delete(tags|topics|imports|bookmarkWindow|jobs|notes|githubRepos)` in `src`. The generic delete is `undoUnit` (`src/features/backup/core/restore-undo.ts:59`). `clearedAtStart` (`src/features/backup/core/restore-start-clearing.ts:19`, `endedExport(..., "cancelled")`) ends each running Export in the batch that starts a Restore, and `restoreGuard` in `heldBatch` refuses a new one while the Restore holds the library. 18-trigger run passed.
+- Must keep working: every other delete trigger. For example `library_changes_notes_delete` takes the Note of a deleted Item out of a running Export.
+- Needs a step first: none for the data; do it in the new baseline.
+- Confidence: high for the four catalog tables and `jobs`. Medium for the two `item_revisions` ones: during the undo of a Restore they do raise a revision for a moment, and no reader of that was found.
+
+
+### B2-4 The "key moved" half of the update triggers
+- Kind: removal, my choice
+- What / which older thing it serves: the statement `... SELECT '<table>', json_array(OLD.key) WHERE OLD.key IS NOT NEW.key` in the `library_changes` update triggers, and `IN (OLD.item_id, NEW.item_id)` in the `item_revisions` ones. No writer changes the key of a row, except `generation` in `threads` and `thread_comments`. What you lose: a future writer that moves a key would leave the old row in a running Export.
+- Places: `moved` and `updateStatements` in `src/features/backup/core/library-change-triggers.ts`; `ROWS.update` in `src/features/item/core/item-revision-triggers.ts`; the second statement of each `library_changes_*_update` in `migrations/0000_library.sql` on `items`, `bookmark_window`, `digests`, `github_repos`, `highlights`, `imports`, `media`, `notes`, `x_authors`, `x_posts`, and in `migrations/0004_waiting_links.sql` on `waiting_links`. The tables of B2-2 lose the whole trigger.
+- Proof: the set lists of all captured updates hold none of `id`, `item_id`, `name`, `normalized_url`, `handle`, and `generation` only on `items`, `threads` and `thread_comments`. All upserts conflict on the key they keep. A corrected Waiting link is an insert and a delete (`src/core/waiting-links/waiting-rows.ts:85-95`). A new Digest is a delete and an insert (`digestReplaced`, `src/core/digest-state/digest-stored.ts`).
+- Must keep working: `threads` and `thread_comments`, whose `generation` moves in `src/features/item/core/thread-removal.ts:29-34`. Also `moved(...)` for `addedOnly` file keys (`items.post_text_key`, `media.file_key`): those columns do change.
+- Needs a step first: none for the data; do it in the new baseline.
+- Confidence: high that it is unreachable, low that it is worth a change: the generator would need a list of the two exceptions.
+
+
+### B2-8 Naming single tables in the trigger generator
+- Kind: removal, my choice
+- What / which older thing it serves: `libraryChangeTriggers(tables)`, `itemRevisionTriggers(tables)` and the command line arguments of the tool print the triggers of named tables only. That is needed when a migration rebuilds or adds one table. Making a full baseline needs only the whole list. What you lose: after v1.0.0 the author of such a migration picks the triggers out of the whole list by hand.
+- Places: `tools/checks/library-change-triggers.ts:4-8`; the parameter and its error in `libraryChangeTriggers` (`src/features/backup/core/library-change-triggers.ts`); the parameter and the filter in `itemRevisionTriggers` (`src/features/item/core/item-revision-triggers.ts`); the words "or a rebuilt one" in `docs/architecture/export-backup-and-restore.md:11`.
+- Proof: the only callers are that tool and `test/library-change-triggers.test.ts`, which passes no argument.
+- Must keep working: the full list, for the test and for the baseline.
+- Needs a step first: none
+- Confidence: high on the callers
+
+
+### B2-10 Transition `cancel-failed to cancelled` in the Restore guard
+- Kind: removal
+- What / which older thing it serves: allows a Restore whose undo gave up to become cancelled in one step. A Restore reaches `cancel-failed` only through `undo`, which needs `wrote = 1`. The one move from `cancel-failed` to `cancelled` needs `wrote = 0`, and nothing sets `wrote` back. Dead branch, not linked to an older build.
+- Places: `migrations/0000_library.sql:1209` in `restores_update_guard`; `cancel-failed` in `STOPPABLE` as far as `cancelUnwritten` uses it (`src/features/backup/core/restore-lifecycle.ts`); `STOPPABLE` in the row "cancel before the first record" of `test/restore-lifecycle.test.ts:51`.
+- Proof: `undoStarted` and `unwrittenCancelled` in `restore-lifecycle.ts`; `wrote` is written only as `true`, in `libraryWritten`. The test stages the state by hand.
+- Must keep working: `cancel-failed to cancelling` (a second Cancel) and `cancelling to cancelled` (the end of the undo).
+- Needs a step first: none; do it in the new baseline.
+- Confidence: high that it is unreachable; little gain.
+
+
+### S13-2 `|exports\.` in the pattern for "one live Export"
+- Kind: removal
+- What / which older thing it serves: a second spelling of the SQLite error that no index of this schema, or of any earlier one, produces. A dead fallback.
+- Places: `src/features/backup/core/export-start.ts:10` `ONE_LIVE_EXPORT`
+- Proof: `exports_one_live` is an index on an expression in today's schema (`migrations/0001_daily_copy.sql:5`), in the baseline before it (`0000_library.sql:195`, `(1)`) and in its first version (706087d0, 2026-11-15, #396, `((1))`). A throwaway `node:sqlite` run gave `UNIQUE constraint failed: index 'exports_one_live'` for both `("copy_url" is null)` and `(1)`. `exports.<column>` appears only for a unique column, and the only one is the `id`, which `openedRun` never sets. `test/daily-copy-races.test.ts:249-251` asserts the index form.
+- Must keep working: a second Start answers 409 (`{ kind: "running" }`). `/UNIQUE constraint failed: index 'exports_one_live'/u` does that.
+- Needs a step first: none
+- Confidence: high for SQLite in Node. D1 was not run; it uses the same SQLite message, and one run of the Worker test of the second Start would settle it.
+
+
+### S15-3 The second form of the unique error, `|restores\.` and `|exports\.`
+- Kind: removal
+- What / which older thing it serves: a dead alternative in two patterns. SQLite names columns (`restores.x`) only for a unique index on plain columns. Both indexes are on an expression, so the message always reads `index '<name>'`. No build on `main` had another kind of index.
+- Places: `src/features/backup/core/restore-upload.ts:14` (`ONE_OPEN_RESTORE`), `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`). No test or doc speaks about it.
+- Proof: `migrations/0000_library.sql:330` has `restores_one_open` on `(1)`; after `0001_daily_copy.sql`, `exports_one_live` is on `("copy_url" is null)`. I ran `0000` and `0001` in an in-memory database (Node 26.15, SQLite 3.54.1): a second open Restore answers `UNIQUE constraint failed: index 'restores_one_open'`. `test/daily-copy-races.test.ts:251` shows the same form for exports. The only other unique key of either table is the AUTOINCREMENT `id`, which neither insert gives. The index was on `(1)` from its first commit (706087d0, 2026-11-15, #396 for exports; ee2b375f, 2026-11-15, #428 for restores), so the alternative never matched.
+- Must keep working: 409 `restore-open` and 409 "An export is running already" through the `index '...'` form.
+- Needs a step first: none
+- Confidence: high for SQLite. D1 runs SQLite too and adds only a prefix and a suffix to the message, which the unanchored pattern allows; a local D1 run of two concurrent creates would settle it.
+
+
+### S45-11 Second message form of "an Export already runs"
+- Kind: removal
+- What / which older thing it serves: a dead alternative; origin unknown.
+- Places: `src/features/backup/core/export-start.ts:10`, the part `|exports\.` of `ONE_LIVE_EXPORT`.
+- Proof: SQLite writes `exports.<column>` only for a unique index on plain columns. `exports_one_live` has been on an expression from the start of the present baseline (`migrations/0000_library.sql:195`, `(1)`) and is now on `"copy_url" is null`. A second live run on a throwaway database with all migrations gives `UNIQUE constraint failed: index 'exports_one_live'`. The one other unique key of the table is the AUTOINCREMENT id, which the insert does not set. The pattern dates from 706087d0 (2026-11-15, #396).
+- Must keep working: the answer `running` to a second start. `test/daily-copy-races.test.ts:249-254` shows the message.
+- Needs a step first: none
+- Confidence: high for Node's SQLite; D1 was not tried, but its messages come from SQLite too
+
+
+### S46-5 Second form of the "one live Export" and "one open Restore" error
+- Kind: removal
+- What / which older thing it serves: a dead fallback. The patterns accept `UNIQUE constraint failed: exports.` / `restores.`, which SQLite writes for an index on plain columns. Both indexes are on an expression.
+- Places: `src/features/backup/core/export-start.ts:10` (`|exports\.`), `src/features/backup/core/restore-upload.ts:14` (`|restores\.`)
+- Proof: indexes at `src/core/schema/export-tables.ts:49-51` (`copy_url is null`; before 0001 `on(1)`), `src/core/schema/restore-tables.ts:64-66` (`on(1)`), `migrations/0001_daily_copy.sql:5`, `migrations/0000_library.sql:195,330`. A throwaway database on Node 26 answered `UNIQUE constraint failed: index 'exports_one_live'`; `test/daily-copy-races.test.ts:251` asserts that text. The index was on an expression from its first commit (706087d0, 2026-11-15, #396; Restore: ee2b375f, 2026-11-15, #428). The only other uniqueness of the tables is the automatic id.
+- Must keep working: a second start of an Export or an upload while one is open is answered as such, on SQLite and on D1.
+- Needs a step first: none
+- Confidence: high for SQLite; medium for D1, where I did not run it (same engine and message; `migrate` and D1 add text only around it).
+
+
+### A2-10 A second form of the "already one open" database error
+- Kind: removal
+- What / which older thing it serves: SQLite's message for a unique index on plain columns. Both indexes are on the expression `1`.
+- Places: `src/features/backup/core/restore-upload.ts:14` (`|restores\.`), `src/features/backup/core/export-start.ts:10` (`|exports\.`). Indexes: `src/core/schema/restore-tables.ts:64`, `src/core/schema/export-tables.ts:49`.
+- Proof: SQLite names the index when an index holds an expression. A second open row in a throwaway database with the final schema gave `UNIQUE constraint failed: index 'restores_one_open'`. `test/daily-copy-races.test.ts:251` expects the same form for `exports_one_live`. Neither table has another unique rule except its AUTOINCREMENT id, which these inserts leave to the database. From ee2b375f (15 Nov 2026, #428) and 27d67e5e (28 Nov 2026, #870). No older form of the index was found, so this is a dead second path, not a proven leftover.
+- Must keep working: the first alternative, which gives the answers `restore-open` and "an Export is running".
+- Needs a step first: none
+- Confidence: medium. Tested on Node's SQLite only; D1 uses the same engine, and one refused second Restore on D1 would settle it.
+
+
+### B2-9 Second half of the patterns that recognise a refused Export or Restore
+- Kind: removal
+- What / which older thing it serves: `UNIQUE constraint failed: exports.` and `... restores.`, the message that SQLite gives for an index on plain columns. Both indexes have been on an expression since the first migration that made them, so SQLite always names the index. A dead fallback, not linked to an older build.
+- Places: `|exports\.` in `src/features/backup/core/export-start.ts:10`; `|restores\.` in `src/features/backup/core/restore-upload.ts:14`.
+- Proof: on the final schema a second running Export gives `UNIQUE constraint failed: index 'exports_one_live'`, a second open Restore `UNIQUE constraint failed: index 'restores_one_open'`. The tables have no other unique rule than their AUTOINCREMENT id, which these inserts do not set. First forms, already on the expression `(1)`: 706087d0 (#396) and ee2b375f (#428), both 2026-11-15.
+- Must keep working: the first half of each pattern, for two starts at the same time. `test/daily-copy-races.test.ts:251` checks the name of the Export index.
+- Needs a step first: none
+- Confidence: high for SQLite. D1 was not run; it is SQLite and passes this message on.
+

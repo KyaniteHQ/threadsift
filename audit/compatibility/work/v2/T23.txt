@@ -1,0 +1,63 @@
+# Theme 23, hunt round 1
+
+Checked at d87f10a4. R1-T23-1 was carried out in a throwaway copy, since deleted.
+
+## Covered
+- P02-7 -> T23-7 (all five places; the Highlights that must be converted first are in the steps of T23-6 and T23-7)
+- P02-8 -> T23-3 (`comment-view.ts:115` goes; `parentId` and `depth` of the `more` node at `comment-node.ts:25` stay, as the entry explains)
+- P02-9 -> T23-4
+- P05-5 -> T23-8 (the CHECK, the three filters, the doc line, the migration)
+- P06-6 -> T23-5 (all three places)
+- P07-1 -> T23-8 (the CHECK, which is at `thread-tables.ts:63` and not `:61`, and the three filters), T03-2 and T02-8 (the two columns, `THREAD_SOURCES`, `Owner.source`, the index `items_id_source`). The candidate names the same remaining effect as both entries: the database refuses a thread on an Item that is not from X. T02-8 says "stays" and T03-2 says "my choice, delete after a step" about the same columns. The two do not differ on facts: T03-2 moves the refusal into the Restore, which is what T02-8 asks for.
+- P08-9 -> T23-5
+- P12-4 -> T23-3 (the `more` row at `test/item-note-format.test.ts:172` needs no change, because the node keeps `parentId` and `depth`. They are read from every kind of node in `web/src/reader/use-comment-pages.ts:19,36,61`, `Comments.tsx:65,111` and `item-note.ts:122,147`.)
+- P12-6 -> T23-5 (`authors`) and T24-5 (`store-media.ts:56`)
+- P16-1 -> T23-1 (one claim is wrong: `handleOf` also has the callers `web/src/store/kept-strip.ts:14,37`, which show the author of a Reddit Item. So the function keeps its `reddit` and its last branch, as the entry says.)
+- P16-2 -> T23-2 (the null test at `src/core/contract/reader-text.ts:30` stays, because `kept-strip.ts:14,37` passes the author of an Item, which can be null)
+- P16-3 -> T23-3
+- P16-4 -> T23-4
+- P16-5 -> T23-7 (the length limit moves into `x-wire.ts:9`)
+- P17-1 -> T23-1 and T23-2
+- P17-2 -> T23-4
+- P17-3 -> T23-7
+- P17-6 -> T23-2
+- P17-7 -> T23-3
+- P30-4 -> T23-8
+- P30-7 -> T23-1 (the test Item and its expected text, `test/item-note-format.test.ts:60,105-137`)
+- P33-6 -> T23-8
+- P34-5 -> T23-3
+- P34-6 -> T23-1
+- P34-7 -> T23-2 (its open question, a restored row without an author, is answered there: nothing fails)
+- P34-8 -> T23-5
+- Q1-14 -> T23-3
+- Q10-15 -> T23-7 (with the same three checks of stored ids)
+- Q12-3 -> T23-8
+- Q12-15 -> T23-6 (the candidate says "my choice"; "delete after a step" is right, because the condition serves only rows that migration 0002 left)
+- Q14-3 -> T23-1
+- Q14-4 -> T23-2
+- Q14-5 -> T23-3
+- Q14-6 -> T23-8
+- Q4-15 -> T23-8
+- Q6-9 -> T23-8
+- Q7-9 -> T23-7 (also `restore-digest-cells.ts:28,37` and the test ids)
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R1-T23-1 Asking whether a thread is "absent" before looking for a comment in it
+- Verdict: delete now
+- Merged from: P16-11
+- What it is, and which older thing it serves: `drawsCommentText` tells the Reader whether it will draw the text of a comment. It first asks that the comments are not `absent`, then looks for a comment. The first half never decides. It serves no older version that can be named; it is a dead half of a condition.
+- Places:
+  - `web/src/reader/Comments.tsx:171-175` (`drawsCommentText`): the body becomes `return comments.nodes.some((node) => node.kind === "comment");`. The parameter and the import of `ItemDetail` stay.
+- Proof:
+  - The server builds the answer in two ways only. `NO_COMMENTS` (`src/core/contract/comment-view.ts:79-83`) is `absent` and has no nodes. `commentsViewOf` (`:207-226`) is `absent` only when `received === 0` (`:176`), which means that no row has the kind `comment`. `nodeOf` (`:123-142`) makes a node of kind `comment` only from such a row. So a list with a comment is never `absent`.
+  - `git grep '"absent"'` and `git grep 'comments\.view'` over `web`, `src`, `test`, `smoke`, `tools` and `extension` show no other place that makes or changes this value.
+  - Brought in by 2dd35abc (2026-11-28, #824) as a question to the function that picks the section. f3a735e8 (2026-12-12, #1018) turned it into the direct comparison. `absent` already meant "no comment received" in the first version, so the half was never needed.
+- What you tried to save it: a thread with only a "further replies" line (`absent`, but that node is not a comment, so the answer is `false` either way); a thread whose comments are all dropped (`removed`, with an empty list); an X reply that is withdrawn while the page is open (the page gets list and view together in one answer); a hostile server answer (not a case, the page trusts its own Instance).
+- Must keep working, and how to check it: the two users of `drawsMarkdown` (`web/src/reader/ReaderOriginal.tsx:47-49`), which are `ReaderBody.tsx:37` and `ReaderMine.tsx:33`: an X post without text but with comments still allows Highlights. The case `absent` in `web/src/reader/reader-sections.ts:72` and the value itself stay: they hide the whole section. With the change, the main type check (`tsconfig.json`) passed in the copy. No unit test covers this function, so that check and the proof above are the evidence.
+- Step first: none
+- Goes before or with: nothing. T23-1 changes other lines of the same file.
+- Rough lines that go: 2

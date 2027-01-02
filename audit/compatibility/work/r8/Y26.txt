@@ -1,0 +1,106 @@
+### Y26-1 Retired webhook kinds
+- Kind: removal
+- Drop `topic_overview`, `topic_proposals` and `disagreement_proposals` from the instructions for answering a task.
+- Places: bot/skills/threadsift/SKILL.md:61
+- Proof: f83b25e0 removed Proposals and ccddf067 removed Topic pages. The work registry at src/core/compose/bot-kinds.ts:10 has only digest, related_pick and tidy. Intake and sample tasks add none of these old kinds. Keep the unknown-kind refusal at line 62.
+- Needs a step first: Check for outstanding old tasks and finish or retire them before replacing the installed skill.
+
+### Y26-2 Tidying sent as proposals
+- Kind: removal
+- Replace `proposals` with `tidy` in the skill and the test's expected wire kind. Keep the test of the actual merge.
+- Places: bot/skills/threadsift/SKILL.md:61, test/bot-kinds-apply.test.ts:27,38
+- Proof: d33f7b97 added Tidying. The job already says tidy at test/bot-kinds-apply.test.ts:34. Only kindForBot at src/features/ai/core/bot-task-kinds.ts:25 translates it for webhook delivery and task reads (src/features/ai/core/bot-task-send.ts:62 and src/features/ai/core/ai-task-read.ts:38).
+- Needs a step first: Pause delivery, finish or retire already opened proposals tasks, update every Instance and the live Grok skill together, then resume. A staged skill alone leaves the old dispatcher active and it would reject tidy.
+
+### Y26-3 Digest summary in the bot example
+- Kind: removal
+- Delete the example's `summary` property.
+- Places: bot/skills/threadsift/SKILL.md:121
+- Proof: 71e9f1fc removed the old summary. X intake uses SuppliedDigestSchema (src/core/contract/x-intake-contract.ts:31). Its object at src/core/contract/digest-schema.ts:27 and READABLE_TEXT at src/core/contract/digest-text.ts:38 strip this unknown property. Keep keyPoints and keptComments.
+- Needs a step first: Include the corrected example in the bot release and install the skill.
+
+### Y26-4 Former task answer directory
+- Kind: removal
+- Drop “the task folder and” from the outside-file test description.
+- Places: test/bot-script-events.test.ts:192
+- Proof: 8994525d replaced the two allowed roots for task answers with take. Today save, search and task-answer all use only tmp (bot/scripts/threadsift.sh:129,469–472). Keep the outside-file rejection cases.
+- Needs a step first: none
+
+### Y26-5 Obsolete output filenames in the write test
+- Kind: removal
+- Remove the claim that the test covers “a name the script writes itself” and the redundant unmarked search.json and topics.json examples.
+- Places: test/bot-script-events.test.ts:237,250–251
+- Proof: The script writes `search-<hex>.json` and `topics-<hex>.json` (bot/scripts/threadsift.sh:594,598). The old literals fail only the same required suffix check as x.json on line 249 (bot/scripts/threadsift.sh:15,297). No reserved-name check is exercised. Keep rejection of malformed names.
+- Needs a step first: none
+
+### Y26-6 Second Article left by an orphan-file test
+- Kind: removal
+- Drop the without-images Paste.
+- Places: test/item-files.test.ts:133
+- Proof: 28bc8046 removed the case that used otherId to place an orphan in another Item's folder but retained the Paste. Lines 135–187 query only the first Item, its media and its file.
+- Needs a step first: none
+
+### Y26-7 Reddit Item hosting the note test's thread
+- Kind: removal
+- Remove the Reddit-thread combination by making Item 1 the X post and Item 3 the Reddit post. Preserve hostile comment, Digest and Reddit text coverage.
+- Places: test/noted-library.ts:31–36,116
+- Proof: The fixture predates 1a54df54. Its thread and comments now say X for Item 1 (test/table-rows.ts:50–59), while the Item still says Reddit. Only X creates threads (src/core/contract/item-contract.ts:14). The note still formats comment handles by Item source (src/features/item-note/core/item-note.ts:131). The test discovers affected IDs dynamically at test/note-hostile-text.test.ts:93–112.
+- Needs a step first: none
+
+### Y26-8 Impossible missing table component
+- Kind: removal
+- Remove the empty-string default for the first split component in readBy, preserving a definite string type.
+- Places: tools/checks/writes/stored-state-rules.ts:244
+- Proof: write-graph.ts (tools/checks/writes/write-graph.ts:769) builds each mention as table, dot, member. Splitting on a literal dot always has a first element even for an empty string. Slicing up to the known dot avoids the unreachable default.
+- Needs a step first: none
+
+### Y26-9 Missing location for a discovered table
+- Kind: removal
+- Drop the empty location fallback in unreadEndTimes.
+- Places: tools/checks/writes/stored-state-rules.ts:383
+- Proof: The loop iterates graph.tables. The graph builder sets tablePlaces for that same name immediately before its only tables.set (tools/checks/writes/write-graph.ts:234–235,262–264). Both the checker and test use built graphs. Preserve the unread-time diagnostic and make a broken graph invariant explicit if needed for typing.
+- Needs a step first: none
+
+### Y26-10 Page names checked against their own source
+- Kind: removal
+- Remove only the runtime filter on Object.keys(PAGE), preserving the PageName typing.
+- Places: web/src/base/pages.ts:55
+- Proof: Every enumerable own key of this fixed object already passes Object.hasOwn on that same object at line 52. The predicate narrows the TypeScript type but can never filter a value here. Keep isPageName for mixed screen names (web/src/frame/screens.ts:28,56) and the library fallback for Item paths.
+- Needs a step first: none
+
+## Looked old but stays
+- bot/SHA256SUMS:1–3 and bot/skills/threadsift/SKILL.md:37,186–188 verify recovery of missing files even on today's install. The full release manifest includes the skill containing the bootstrap pin, so it cannot directly replace that pin.
+- src/core/contract/bot-install-contract.ts:33–67, bot/skills/threadsift/SKILL.md:179–183 and test/bot-script-events.test.ts:114–159 cover normal updates, deferred skill saves, integrity failure and downgrade refusal. The v14–16 test files are synthetic, with current manifest format.
+- bot/skills/threadsift/SKILL.md:140 describes a real next field. Search always returns null there (src/features/item/core/item-search.ts:54), while ordinary listing still pages. The skill does not follow a search cursor.
+- test/served-reads.test.ts:26–32,105–146 checks current marker and named import routes and protects against inconsistent restored generations. A modified archive can contain such data today.
+- web/src/app/ModuleBoundary.tsx:37–42 handles a failed lazy load on a network interruption within one build (web/src/base/module-unavailable.ts:14).
+- web/src/bot-setup/bot-setup-page.css:53 excludes live announcement nodes from full width via web/src/grok-bot/WebhookForm.tsx:39 and web/src/kit/SequencedAnnouncement.tsx:102.
+- src/core/contract/share-address.ts:18–22,38–47 handles both saved and refreshed links, an empty share and prefilled links without notices (src/features/paste/http/share-routes.ts:42–46,63–71).
+- web/src/access/reset-code-memory.ts:24–44 handles unavailable tab storage, configured reset and log reset independently (web/src/access/use-configured-reset.ts:31 and web/src/access/use-log-reset.ts:15).
+
+## Files
+- read ~/.cache/threadsift-compat/src/bot/skills/threadsift/SKILL.md
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/waiting-routes.ts
+- read ~/.cache/threadsift-compat/src/bot/SHA256SUMS
+- read ~/.cache/threadsift-compat/src/web/src/kit/SearchField.tsx
+- read ~/.cache/threadsift-compat/src/extension/lib/save.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemGroups.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/BudgetField.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/bot-install-contract.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemRowParts.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/ConfirmAction.tsx
+- read ~/.cache/threadsift-compat/src/test/item-files.test.ts
+- read ~/.cache/threadsift-compat/src/test/noted-library.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/pages.ts
+- read ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-link.json
+- read ~/.cache/threadsift-compat/src/web/src/look/use-save-on-pick.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/ModuleBoundary.tsx
+- read ~/.cache/threadsift-compat/src/web/src/access/reset-code-memory.ts
+- read ~/.cache/threadsift-compat/src/test/bot-script-events.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-reveal.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/post-text.css
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-page.css
+- read ~/.cache/threadsift-compat/src/test/served-reads.test.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/stored-state-rules.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/share-address.ts
+- read ~/.cache/threadsift-compat/src/test/bot-kinds-apply.test.ts

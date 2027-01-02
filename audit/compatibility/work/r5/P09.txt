@@ -1,0 +1,198 @@
+# P09 candidates
+
+### P09-1 Old bot addresses in the script
+- Kind: removal
+- What: the script still calls `/api/items`, `/api/items/batch` and `/api/topics`, from before these routes moved to `/api/v1`. The Instance keeps a map for them only for this script.
+- Places: `bot/scripts/threadsift.sh:31-34,37` (`route_of`); `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`); the exceptions in `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3` and `roadmap.md:27`
+- Proof: no route is registered at the three short addresses. They work only through the map, and `git grep` finds no other caller than the script and the smoke helper `smoke/saved-item.ts:24`.
+- Needs a step first: release a bot version that calls `/api/v1/...`, move `smoke/saved-item.ts` too, and let the owner's bot install that version. Then remove the map.
+
+### P09-2 Task kinds in the skill that the Instance no longer sends
+- Kind: removal
+- What: the skill lists `topic_overview`, `topic_proposals` and `disagreement_proposals`, kinds of removed features. It knows `proposals` only as the stand-in name for `tidy`.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `src/features/ai/core/bot-task-kinds.ts:42-44` (`kindForBot`) with its uses `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`; `docs/architecture/ai-tasks-and-providers.md:78`
+- Proof: `src/core/compose/bot-kinds.ts:9-17` holds all kinds: `digest`, `related_pick`, `tidy`, plus `x_intake`. `kindForBot` exists only "because its installed skill refuses a kind it does not know".
+- Needs a step first: release a skill that names `tidy` and have the owner save it in the bot's library. Then drop `kindForBot`.
+
+### P09-3 `summary` in the skill's example Digest
+- Kind: removal
+- What: the example answer holds a `summary`, a field of the earlier Digest.
+- Places: `bot/skills/threadsift/SKILL.md:121`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no such field and, as a plain `z.object`, drops it silently. The model writes a text that nobody reads. The example test passes only because of that dropping (`test/bot-skills-examples.ts:44`).
+- Needs a step first: none (goes out with the next bot release)
+
+### P09-4 Fallback for a computer without `flock` or `timeout`
+- Kind: removal
+- What: the script runs tasks without a lock when `flock` is missing, says so once and remembers it in `state/told-no-flock`. This served bots set up before bot-v14, when setup did not yet ask for `flock`.
+- Places: `bot/scripts/threadsift.sh:270-275` (`task_locked`), `:338` (`pruned_task`), `:399` (`again`, same for `timeout`)
+- Proof: `bot/setup.md:6` stops the setup when `flock` or `timeout` is missing, and both install lines call `flock` themselves (`bot/skills/threadsift-setup/SKILL.md:17`, `bot/skills/threadsift/SKILL.md:188`). Commit eb28253e added the fallback and the setup check together. No test reaches it. Without it a missing program ends as `failed`, as `:573` already does for bookmarks.
+- Needs a step first: none (the owner's bot computer must have both programs; the setup check at `bot/setup.md:6` shows it)
+
+### P09-5 Tolerance for a bookmark marker of another shape
+- Kind: removal
+- What: `start` silently ignores a stored marker that is not made of valid pages and begins with an empty window. It dates from bot-v16, when the marker replaced the single post id.
+- Places: `bot/scripts/threadsift.sh:187-189` (the condition before `old = pages`)
+- Proof: the only writer of `bookmark_window` is the PUT route, whose `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:40-50`) has the same limits: 20 pages, 100 ids, 30 digits. Restore checks the cell as well (`BOOKMARK_WINDOW_CELLS`). So the condition is always true for an answer of today's Instance. The pages can be taken as they are.
+- Needs a step first: one bookmark sync with the current bot, so that the stored marker has today's form
+
+### P09-6 `SHA256SUMS` kept in the bot's home folder
+- Kind: removal
+- What: both install lines move `SHA256SUMS` into `~/threadsift/`. It is left from the first installers, which downloaded into that folder and checked there.
+- Places: `bot/skills/threadsift-setup/SKILL.md:17` and `bot/skills/threadsift/SKILL.md:188` (`SHA256SUMS` in the `for f in ... mv` list)
+- Proof: the check runs in the private stage folder before the move. Neither script, skill, `setup.md` nor `update.md` reads `~/threadsift/SHA256SUMS`, and `update` does not renew it (`threadsift.sh:800`), so it is stale after the first update. Only the move goes; `bot/SHA256SUMS` in the repository stays, because the lines download it.
+- Needs a step first: none
+
+### P09-7 Update guide asks for a missing address memory
+- Kind: removal
+- What: step 1 of the update guide asks for the Instance address when no memory holds it. It was written for bots installed before bot-v6, whose setup did not save that memory.
+- Places: `bot/update.md:3` (everything after "Installed version: `~/threadsift/VERSION`.")
+- Proof: commit 4cd508a7 (bot-v6) added it with the changelog line "A bot without the memory ... asks for the address ... in later 'update threadsift' runs". Today's setup always saves the memory (`bot/setup.md:20`). If a memory is lost, the skill asks before the next link (`bot/skills/threadsift/SKILL.md:131`).
+- Needs a step first: none (the owner's bot asks at its next saved link if its memory is missing)
+
+### P09-8 Update guide explains the earlier schedule
+- Kind: removal
+- What: "an update never changes the schedule of a routine the owner already has, and only a new install gets the 3-hour schedule from `setup.md`" speaks to bots that were installed with the weekday schedule `0 9,13,18 * * 1-5`.
+- Places: `bot/update.md:12`, the part after "Keep the trigger, schedule, and paused state"
+- Proof: commit c4239e49 (bot-v3) changed the schedule and added this sentence in the same step. The rule "Keep the trigger, schedule, and paused state" stays and protects an owner's own schedule.
+- Needs a step first: none
+
+### P09-9 The bot's three error sentences
+- Kind: removal
+- What: `task-error` takes one of three reason words and sends a sentence for it. The Instance no longer keeps or shows the text.
+- Places: `bot/scripts/threadsift.sh:70-77` (`reason_of`), `:633-636`; `bot/skills/threadsift/SKILL.md:41,62`; `src/features/ai/core/bot-answer.ts:20,31` (`error` text), `ERROR_TEXT_MAX` in `src/core/contract/grok-bot-contract.ts:140`
+- Proof: `intakeOf` (`bot-answer.ts:48-52`) looks only at `answer.kind === "error"`; `report` and `reportedWrites` get no text. So one fixed error report has the same effect as three. The report itself stays: it ends a task that the bot cannot answer.
+- Needs a step first: change script, skill and schema together, and update the owner's bot first
+
+### P09-10 Answer for a kind the bot does not know
+- Kind: removal, my choice
+- What: `unsupported-kind` lets an installed skill refuse a task of a newer Instance.
+- Places: `bot/scripts/threadsift.sh:72`; `bot/skills/threadsift/SKILL.md:62` (first sentence)
+- Proof: an Instance and a bot of today share the full list of kinds once P09-2 is done, so no task reaches this sentence. He loses a quick error for the time between an Instance update that adds a kind and the bot's own update; such a task would then wait for its deadline.
+- Needs a step first: P09-2
+
+### P09-11 Bot handling of an Instance that expects an older release
+- Kind: removal, my choice
+- What: a word, a once-only alert, its state files and chat texts for a bot that is newer than the Instance expects, which happens after the Instance was rolled back or when two Instances share the bot's computer.
+- Places: `bot/scripts/threadsift.sh:409` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:828`, `:881-882`; `bot/update.md:6`; `bot/skills/threadsift/SKILL.md:43,181`; `bot/skills/threadsift-setup/SKILL.md:23`; `src/features/ai/core/bot-install.ts:40-42` (state `ahead`); `web/src/settings/bot-update-text.ts:44`; `test/bot-script-events.test.ts:143-156`
+- Proof: with one Instance and one bot of today the two tags are equal. The refusal itself (`settled`, `:853`) stays. Without the rest, `update` can print `current`. He loses the message that explains why the bot did not move back.
+- Needs a step first: none
+
+### P09-12 Setup skill on a computer that holds another release
+- Kind: removal, my choice
+- What: most of step 4 handles a template whose pinned release differs from the one installed on the shared computer, including "never follow the installed `~/threadsift/update.md`, whose wording of the save may be older than this skill".
+- Places: `bot/skills/threadsift-setup/SKILL.md:14,19-26`
+- Proof: the template, the tag and the files on the computer are the same release today, so the line never prints "threadsift is already installed here". He loses the path for adding a second Bot after the first one updated itself past the template. The refusal to install over another release can stay with one sentence: say "update threadsift" in the Bot that is installed, then try again.
+- Needs a step first: publish the template again with each bot release, if this goes
+
+### P09-13 Named import cursors
+- Kind: removal
+- What: `import` in the batch call, `GET /api/imports/{name}` and the table `imports` store a cursor under a free name. The bot's bookmark sync used them up to bot-v23; it now has its own table `bookmark_window`.
+- Places: `src/features/paste/http/import-route.ts`; `src/features/paste/core/import-cursor.ts`; `src/core/contract/import-contract.ts:5-38,64,68-72`; `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/http/batch-routes.ts:41,62,92`; `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151-156`. In this share the script only builds `{"links": ...}` (`bot/scripts/threadsift.sh:237`).
+- Proof: commit d912940c removed the last sender (`body["import"]` in the script). Web app, Extension, smoke tests and `skills/threadsift-api/SKILL.md` send no `import`, and the read route lies outside `/api/v1`, so the served API description does not list it. Open point: an agent of the owner's could use `import` from the batch description. He should decide that he has none.
+- Needs a step first: the table goes with the next baseline, and a new Export is needed after it
+
+### P09-14 The delete before the rebuilt search rows
+- Kind: unsure
+- What: `searchRebuilt` first deletes the search rows of its Items, and takes its choice of Items as a free condition (`which`). Both suited the search fill for libraries from before the new search (`search-fill.ts`, added in 058f65f8, deleted in fdecfec6).
+- Places: `src/features/item/core/search-rebuilt.ts:84,257,272`; only caller `src/features/backup/core/restore-search.ts:16`
+- Proof so far: Restore is now the only caller. It starts from an empty library, no Restore phase before `search` writes `search_parts`, and the step commits its rows and its cursor in one batch, so there should be nothing to delete. But the earlier Restore code deleted too, and I did not prove that no running job can write a search row during a Restore. `holds` must stay: an Item can be deleted while a Restore runs.
+- Needs a step first: none
+
+### P09-15 Passkeys and a build from before them
+- Kind: removal
+- What: the bullet tells what an older build does with passkeys and what to do after a rollback to it.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: it describes only a build from before commit 94d0bedd. No code belongs to it.
+- Needs a step first: none
+
+### P09-16 "the removed Pins"
+- Kind: removal
+- What: half a sentence explains a missing table with a feature that no longer exists.
+- Places: `docs/architecture/ai-tasks-and-providers.md:76` ("because that would be the removed Pins")
+- Proof: Pins are gone from the code; the rule (an old name can come back, the next Tidying joins it again) is complete without it.
+- Needs a step first: none
+
+### P09-17 Columns and checks kept so that old tables need no rebuild
+- Kind: removal
+- What: `items.reading_progress` is always null and stays only because a table CHECK names it, and a CHECK of `thread_comments` still names Reddit. The doc records both as a rule.
+- Places: `docs/architecture/database-and-search.md:38`; `src/core/schema/item-tables.ts:30-32,54,66`; `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`
+- Proof: "no code writes the column and no Export holds it" (`test/restore-row-rules.test.ts:28`). A fresh baseline creates the tables without them.
+- Needs a step first: the new baseline, with the owner's data moved through an Export and a Restore
+
+### P09-18 Rules for writing migrations that convert data
+- Kind: removal, my choice
+- What: guidance for changing a database that already holds data: the four opening statements of `0008_highlight_note.sql`, carrying over `sqlite_sequence`, creating triggers again, measuring old text with NULs, copying a table, and the dry run.
+- Places: `docs/architecture/database-and-search.md:34,36-40`; `docs/architecture/ci-releases-and-rollback.md:64-77`; `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`
+- Proof: with one baseline and empty storage none of these steps runs. The first rule also names a file that the new baseline deletes. He loses tested advice for the first schema change after v1.0.0.
+- Needs a step first: the new baseline
+
+### P09-19 Deploying beside the previous release
+- Kind: removal
+- What: the section explains which writes of the previous Worker break while the new one is not live yet, and then says that a migration need not avoid it.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: it concerns only the minutes when two builds run together, and its own last sentence gives the rule that holds now. What fails then: writes of the old Worker to a changed table. The owner accepts a short downtime.
+- Needs a step first: none
+
+### P09-20 Running an older build on a newer database
+- Kind: removal, my choice
+- What: the rollback guide handles an older build after a migration: going back to old data, undoing a schema with a rollback file, and deleting the row from `d1_migrations`.
+- Places: `docs/architecture/ci-releases-and-rollback.md:181-193` (without the copy steps at `:195-200`, which any backup needs), `:73` (`--rollback`), `:118` ("or a rollback after a newer one migrated the database"), `:141` ("the rollback floor"); `tools/checks/migration-dry-run.ts:20,76,88,104`; `tools/checks/migration-compare.ts:177-209`; `docs/architecture/decisions-and-evidence.md:95`
+- Proof: the repository holds no rollback file, and nothing calls `--rollback`. He loses the written way back after a bad update; an Export or a copy of the database file made before the update remains. The automatic rollback of the live demo's deploy is a current behaviour and is not part of this.
+- Needs a step first: none
+
+### P09-21 Second sign-in for the Chrome store
+- Kind: removal
+- What: the tool can also sign in with a service account key from two secrets. The doc calls this "only a fallback" for the short-lived token.
+- Places: `docs/architecture/ci-releases-and-rollback.md:168`; `tools/extension-store-access.ts:23-24,69-75,77,179-199`; `.github/workflows/release.yml:357-358`; `.github/workflows/extension-stores.yml:69-70`
+- Proof: `ChromeSignInSchema` takes the token first. The token step is skipped only when the repository variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty, and when it fails the job stops before the tool runs. So with the variable set the key is never used; the doc says that the submission of 27 December 2026 used the token.
+- Needs a step first: check that `GCP_WORKLOAD_IDENTITY_PROVIDER` is set in the repository settings, then delete the two secrets and the key in Google Cloud
+
+### P09-22 Defaults for an X thread without `quoted`
+- Kind: unsure
+- What: an answer or a Paste may leave `quoted` out and gets an empty list. Bots before bot-v8 did not send the field.
+- Places: `src/core/contract/x-wire.ts:125,134` (`.default([])`); the skill side is `bot/skills/threadsift/SKILL.md:73`
+- Proof so far: today's skill says to send `"quoted": []` when the post quotes nothing, so the bot always sends it. But a model writes that answer and can forget the field, and an agent can send `content` with a save. Making it required turns such a thread into a refusal. The default of `images` must stay, because the skill leaves `images` out on purpose.
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/scripts/threadsift.sh:47,57-60` `refused_with`: matches today's 403 sentences and gives today's answers; reading `scope` instead would be a cleaner form, not a removal.
+- `bot/scripts/threadsift.sh:843-848` `whole` and `bot/skills/threadsift-setup/SKILL.md:21`: a fresh install by the install line has no changelog and no routine files, so `update` completes it.
+- `bot/scripts/threadsift.sh:479,802` `state/skill-version`: a routine run stages a skill that only a chat turn may save, so the two versions differ for a while.
+- `bot/scripts/threadsift.sh:481`: a release that was refused can later be installed by the install line, which does not clear `state/refused`.
+- `bot/scripts/threadsift.sh:16` `http://127.0.0.1` and `localhost`: the script tests use it.
+- `bot/scripts/threadsift.sh:5-6` closed standard input: a real state of the shell that starts the script.
+- Script states `refused`, `waits`, `routines` and the release wake: the normal way the bot updates.
+- `bot/skills/threadsift/SKILL.md:186-189`: the install line serves a computer whose files were lost while the skill is still saved.
+- `bot/update.md:9` "The earlier token still works": the owner can press Create token twice today.
+- `bot/README.md:9-11`: dated evidence for a limit of Grok Bot (a template cannot carry the skill `threadsift`) that still shapes the template.
+- `src/features/item/core/search-link.ts:37` `holdsNoRow`: stops doubled rows when a known link is pasted again.
+- `src/features/item/core/search-rebuilt.ts:199-203`: a row over the limit happens with long text of today.
+- `src/features/item/core/search-rank.ts:54` null body: Notes and comments of today can be longer than 50,000 characters.
+- `docs/architecture/ci-releases-and-rollback.md:157-163` Extension alone in the stores before v1.0.0: the current way to publish it.
+- `docs/architecture/decisions-and-evidence.md:102`: the Worker applies its own migrations; the runner stays.
+
+## Files
+- /home/user/ts-src/bot/README.md: read
+- /home/user/ts-src/bot/RELEASE.sha256: read
+- /home/user/ts-src/bot/SHA256SUMS: read
+- /home/user/ts-src/bot/VERSION: read
+- /home/user/ts-src/bot/profile.md: read
+- /home/user/ts-src/bot/routines/threadsift-bookmarks.md: read
+- /home/user/ts-src/bot/routines/threadsift-webhook.md: read
+- /home/user/ts-src/bot/scripts/threadsift.sh: read
+- /home/user/ts-src/bot/setup.md: read
+- /home/user/ts-src/bot/skills/threadsift-setup/SKILL.md: read
+- /home/user/ts-src/bot/skills/threadsift/SKILL.md: read
+- /home/user/ts-src/bot/update.md: read
+- /home/user/ts-src/skills/threadsift-api/SKILL.md: read
+- /home/user/ts-src/docs/architecture/access-owner-login-agent-tokens.md: read
+- /home/user/ts-src/docs/architecture/ai-tasks-and-providers.md: read
+- /home/user/ts-src/docs/architecture/ci-releases-and-rollback.md: read
+- /home/user/ts-src/docs/architecture/database-and-search.md: read
+- /home/user/ts-src/docs/architecture/decisions-and-evidence.md: read
+- /home/user/ts-src/src/features/item/core/search-highlights.ts: read
+- /home/user/ts-src/src/features/item/core/search-link.ts: read
+- /home/user/ts-src/src/features/item/core/search-near.ts: read
+- /home/user/ts-src/src/features/item/core/search-part-facts.ts: read
+- /home/user/ts-src/src/features/item/core/search-rank.ts: read
+- /home/user/ts-src/src/features/item/core/search-rebuilt.ts: read

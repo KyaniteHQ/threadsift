@@ -1,0 +1,166 @@
+# P16
+
+### P16-1 A Restore that an update interrupts ends as `failed` while it holds the library
+- Kind: removal
+- What / which older thing it serves: After the check, every unit of a Restore compares the running migration again and ends the run as `failed` with `other-release` or `other-build`. That can only happen when another build is deployed between two units, so it serves a Restore that an older build started.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `:19-23` and `:44-70` (`releaseFor(migration)` and the `held.migration` key of `openedZip`), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `src/features/backup/core/restore-job.ts:32-59,79-91` (`Standing.migration`, the `migrationRead` in every `savedUnit`). Only this creates `failed` with `wrote = 1`, so these go with it: `src/core/library-hold/restore-hold.ts:20` (second half of `HOLDS_LIBRARY`), `holdsLibrary` (`src/core/contract/restore-contract.ts:269`, `src/features/backup/core/restore-state.ts:176`, `web/src/settings/RestoreBlock.tsx:184`, `src/features/backup/http/restore-route-text.ts:71`), `heldRefusalLabel`, `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD` (`web/src/settings/restore-text.ts:131-183`), `failed` as a start of the move `undo` (`src/features/backup/core/restore-lifecycle.ts:16,28`; `cancelUnwritten` still needs it). Tests: `test/restore-holding.test.ts`, `test/restore-object-recovery.test.ts:70-81`, `test/restore-steps.test.ts:100-111` (and the "after an update" part at `:88-98`). Doc: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: `{ move: "refuse" }` has one source caller, `refusedUnit`. `checkUnit` calls it before any row is written; the only other call is `verifiedRelease`, which rethrows every code except `other-release` and `other-build`. The zip's parts have versioned names and do not change after Start, and the same build always has the same migration and layout, so a zip that passed the check cannot get these codes later. Commit 5de583c0 (#844) names the case: "A Restore that a newer migration ended with `other-release` past the check". The tests imitate it by inserting `9999_newer.sql` into `d1_migrations`.
+- Stays: the migration and layout comparison of the `check` phase, and one read of the migration for each job. `readManifest` compares on every read of the zip, so a mismatch in a later phase still throws; the job then uses up its attempts and the run pauses, and Cancel works. No old row is written into a new schema.
+- Needs a step first: finish or cancel an unfinished Restore, and cancel one that failed after it wrote rows, before the update.
+
+### P16-2 Second pattern in the error match for a running Export
+- Kind: removal
+- What / which older thing it serves: `ONE_LIVE_EXPORT` also accepts `UNIQUE constraint failed: exports.<column>`. No form of the index has ever produced that text.
+- Places: `src/features/backup/core/export-start.ts:10` (`|exports\.`)
+- Proof: `exports_one_live` is an index on an expression (`src/core/schema/export-tables.ts:49-51`), and SQLite then reports the index name. Tried on Node 26's SQLite: `UNIQUE constraint failed: index 'exports_one_live'`; `test/daily-copy-races.test.ts:251` expects the same. It was an expression from the first version on (`((1))` in 706087d0, `(1)` in `migrations/0000_library.sql:195`). The only other unique key of the table is its AUTOINCREMENT id, which an Export start never supplies.
+- Needs a step first: none
+
+### P16-3 `migration: null` in the manifest of an Export
+- Kind: removal
+- What / which older thing it serves: The manifest schemas allow a null migration and a separate test then refuses it. No Instance that can make or restore an Export has an empty migration table.
+- Places: `src/features/backup/core/restore-check.ts:24` (`ReleaseSchema`), `:39` (`running: string | null`), `:52` (`migration === null ||`); `src/features/backup/core/export-format.ts:37`, `:161` and `:200` (`?? null`); the `string | null` types that carry it in `restore-check-unit.ts:22,28,49,74,98` and `restore-job.ts:34,54,58`
+- Proof: The migration runner fills `d1_migrations` before the first request on both install targets (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`), so `max(name)` is a string whenever an Export or a Restore runs. `readManifest` refuses null anyway. Afterwards a null in a damaged manifest fails `z.string()` and is refused with `format`. `max()` is typed as nullable, so one explicit error in `migrationRead` replaces the nulls.
+- Needs a step first: none
+
+### P16-4 Own refusal codes for zips of a build with other tables or fields
+- Kind: removal, my choice
+- What / which older thing it serves: `unknown-table`, `unknown-column` and `missing-column` tell the owner that the zip comes from a build with other tables or fields. The refusal itself stays; only the three special names and texts go.
+- Places: `src/features/backup/core/restore-check.ts:71-76,97-102,128-133`, `src/features/backup/core/restore-registry.ts:202-208` (`LineVerdict`), `src/features/backup/core/restore-check-scan.ts:59-63`, `src/core/contract/restore-contract.ts:132-134` (also the enum of the column `restores.failure`, which has no CHECK on its values), `web/src/settings/restore-text.ts:109-113,151-153`, `test/record-lines.test.ts:42-43`, `test/restore-check-variants.ts` (`unknown-column`)
+- Proof: These checks run only after the migration, `format` and column lists of the manifest equal those of the running build (`readManifest`, then `tableOfOtherBuild` in `readRelease`). A zip that today's build wrote always holds exactly the known tables and columns. What is left is a damaged or hand-made zip, or a zip of a development build with one more table and no new migration. `format` describes the first ("or a record file in it is damaged") and can refuse both. `export-refused-records.ts:34` only asks whether the verdict is `valid`.
+- Loses: a more exact message for such a zip.
+- Needs a step first: a stored run with one of the codes would fail `RestoreRefusalSchema.parse` in `restore-state.ts:175` if it is the newest Restore. Clear such a `restores` row in the one conversion.
+
+### P16-5 Separate recognition of a zip from another release
+- Kind: removal, my choice
+- What / which older thing it serves: `readManifest` first parses only `migration` with the loose `ReleaseSchema`, so that a manifest in an older format gets the message `other-release` instead of `format`. The message tells the owner to restore the zip "with the release that made it, then update that instance".
+- Places: `src/features/backup/core/restore-check.ts:24,50-57` (`ReleaseSchema`, the first of two parses), `web/src/settings/restore-text.ts:105-106`, `test/restore-check-variants.ts:118-129` ("a manifest of the release before this one", `format: 3`)
+- Proof: With today's build alone every manifest has format 4 and the running migration. A single parse with `ManifestSchema` followed by the comparison still refuses each other zip, with `format`. The comparison of the migration must stay.
+- Loses: the owner no longer reads why an older Export is refused. This helps after every future migration, so it is his choice. The smaller step is to keep the code `other-release` and only remove the first parse.
+- Needs a step first: make a new Export after the last update, because older zips are refused already today.
+
+### P16-6 `created_at` as a second identity of a Restore
+- Kind: removal
+- What / which older thing it serves: Three writes of an uploading Restore compare `created_at` beside the id. Nothing can make the two disagree, so the comparison is always true. It came with the versioned uploads of 47cd2d3c (#1127).
+- Places: `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:105,118` (`partSelected`), `:143` (`uploadCancelled`)
+- Proof: `restores.id` is AUTOINCREMENT (`src/core/schema/restore-tables.ts:38`), no code deletes a row of `restores`, and `createdAt` is set only by the insert in `restoreCreated`. So the same id is always the same row with the same time. The races are held by the state (`uploading`) and, at Start, by `part_manifest`; both stay. The column itself is outside this entry.
+- Needs a step first: none
+
+### P16-7 Path filter on the job id in file names
+- Kind: removal
+- What / which older thing it serves: `EMBEDDED_JOB_ID` reads only keys that begin with `items/`. Every key that it can meet begins with that.
+- Places: `src/features/backup/core/named-files.ts:12` (`where named.key like 'items/%'`)
+- Proof: The query runs only in the `finish` unit (`restore-sequences.ts:47-51`), over `media.file_key` and `items.post_text_key` of the restored library. The check refused each row whose key is not an Item file (`validFileReference` in `restore-registry.ts:210-215`, `itemFileOf` in `file-keys.ts:128`, whose two patterns both begin with `items/`), and the library accepts no other write meanwhile. A restored copy has its `objects/` name in `item_file_objects`, never in these two columns.
+- Needs a step first: none
+
+### P16-8 JSON test for columns without a cell rule
+- Kind: removal
+- What / which older thing it serves: A restore cell rule for JSON columns that declare no schema. No such column is left; origin is the first Restore (ee2b375f).
+- Places: `src/features/backup/core/restore-cells.ts:5-13` (`isJson`), `:44-45` (`case "SQLiteTextJson"`)
+- Proof: I listed the column types of all 20 tables in `BACKUP_TABLES` with Drizzle. The five `SQLiteTextJson` columns (`github_repos.topics`, `digests.key_points`, `supplied_digests.tags`, `.key_points`, `.kept_comments`) all declare a cell, so `cellOf` never calls `valueOf` for them. Afterwards a new JSON column without a cell stops the start with the error of the `default` branch, which is stricter.
+- Needs a step first: none
+
+### P16-9 Empty record files of empty tables
+- Kind: unsure
+- What / which older thing it serves: An Export writes a file of 0 bytes, `records/<table>.1.jsonl`, for each table without rows. Restore has code whose only purpose is to pass over these files.
+- Places: write side `src/features/backup/core/export-record-files.ts:58-71` (`ended`, `new Uint8Array(0)`), `src/features/backup/core/export-slice.ts:40,117,179` (`Progress.finished`, used for nothing else); read side `src/features/backup/core/restore-check.ts:136` (`entry.size === 0 ||`), `src/features/backup/core/restore-record-entries.ts:23,28,43` (`holdsRows`)
+- Proof: No code reads such a file. `manifestFile` fills a table without a count with no files and 0 rows, `checkedManifest` accepts an empty `files` list, and `rowsMatch` counts a missing stream as 0. `holdsRows` and the size test came with the reader of format 2 (2cb3b796), which is gone. Unsure because a person or a tool that opens the zip may like one file for each table; I found no doc that promises it.
+- Needs a step first: if both sides go, make a new Export afterwards. A zip with empty files must not be needed any more, or the read side goes later.
+
+### P16-10 Trigger text for single tables
+- Kind: removal, my choice
+- What / which older thing it serves: `libraryChangeTriggers` takes a list of tables so that `tools/checks/library-change-triggers.ts <table>` can print the triggers that a hand-written migration adds again after it rebuilds a table. It serves the conversion of an existing database.
+- Places: `src/features/backup/core/library-change-triggers.ts:105-113` (parameter `tables`, the lookup and its error), `tools/checks/library-change-triggers.ts:4-8`, the same parameter of `itemRevisionTriggers`, `docs/architecture/export-backup-and-restore.md:11` ("or a rebuilt one")
+- Proof: No application code passes the argument; the test (`test/library-change-triggers.test.ts:65`) calls it without one. A single baseline needs the full list, which the call without arguments prints.
+- Loses: the next migration that rebuilds one table needs its triggers picked from the full list by hand.
+- Needs a step first: the single baseline
+
+### P16-11 Selectors of the old design in the screenshot measurements
+- Kind: removal
+- What / which older thing it serves: `measure` exempts links in saved text inside `.prose` and `.cm-text`. These are class names of the design prototype, not of the app.
+- Places: `tools/screenshots/measure.ts:42` (`savedText`; `blockquote` stays)
+- Proof: Neither name occurs under `web` or `design`. They occurred in `design/prototype/` (for example at 2cb3b796), and already had no match in `web` or `design` when 4cf0345f wrote this line. The app's text classes are `.md`, `.rd-text` and `.nt-text`.
+- Needs a step first: none
+
+### P16-12 Addresses of the removed Topic pages in a test
+- Kind: removal
+- What / which older thing it serves: Two cases prove that the old page addresses `/topics` and `/topics/web%2Edev` are refused as return addresses.
+- Places: `test/address.test.ts:43-44`
+- Proof: ccddf067 (#1436) removed the Topic pages and in the same diff moved `/topics/web%2Edev` from the accepted to the refused list and added `/topics`. `returnAddress` has no code for them: they take the path of every unknown address, which `/unknown` at `:45` covers.
+- Needs a step first: none
+
+## Looked old but stays
+- `restore-file-window.ts:44` and `restore-files.ts:90`, `parseFileKey(key) === null`: looks like a second check behind `restorableFileOf`, but the number parts of an Item file name have no length limit there, so a hostile zip can hold a name that is too long to store.
+- `export-format.ts:15` `EXPORT_FORMAT`, and `columns` and `optional` in the manifest with `tableOfOtherBuild`: they only let the check refuse a mismatch, and the Daily copy's layout hash uses them.
+- `restore-check.ts:127` `isFolderEntry`: the owner can unpack and zip an Export again, and such a zip has folder entries.
+- `export-slice.ts:49-53` `resumedCursor`: 0 is the stored start value, and the first page of a table is read ahead only for a null cursor.
+- `export-zip.ts:65` `storedZip` returning null: a ready Export always has a generation, but the type of `.at(-1)` needs an answer for none.
+- `restore-cancel.ts:89-92`: removing the parts again for a cancelled run finishes a cancel that crashed after its write.
+- `restore-lines.ts:11-21` `withoutPrototype`: guards against a hostile row.
+- `library-changes.ts:33-53`, three ways to find a key: each is used (own key, composite key, and `item_tags` by its unique index).
+- `measure.ts:108,194` `target > 0` and `nearEdge > 0`: `tools/checks/check-screens.ts:89` passes 0.
+- `tools/screenshots/info.ts:11` `ownerKey`: no script reads it, but ea72726c (#1451) added it on purpose for the person or agent who works with the sample library.
+- `tools/start-check.sh:11` `podman pull`: the gate passes a local image, the release passes a digest from the registry.
+- `tools/tested-tree.sh`: every path in `gate_input` exists, and it compares a merge with its own pull request, not with an older build.
+- `tools/ui-notes/dev-server.ts:18` `/api/logout/all`: a current route.
+- `test/address.test.ts:40-41` `/?refreshed=4` and `/?saved=4`: today's `/share` answers with these addresses.
+- `test/access.test.ts:72-83`, a `Basic` header: an unsupported scheme that any client can send.
+- `test-worker/migrate.test.ts`: tests the migration runner, which stays, for any number of files.
+
+## Files
+- `src/features/backup/core/export-refused-records.ts`: read
+- `src/features/backup/core/export-run.ts`: read
+- `src/features/backup/core/export-slice.ts`: read
+- `src/features/backup/core/export-start.ts`: read
+- `tools/screenshots/measure.ts`: read
+- `tools/screenshots/serve.ts`: read
+- `tools/screenshots/session.ts`: read
+- `tools/screenshots/sheet.ts`: read
+- `tools/screenshots/shoot.ts`: read
+- `tools/social-preview/build.ts`: read
+- `tools/social-preview/card.css`: read
+- `tools/start-check.sh`: read
+- `tools/system-css.ts`: read
+- `tools/test-passed-per-file.ts`: read
+- `tools/test-scratch.ts`: read
+- `tools/tested-tree.sh`: read
+- `tools/theme-script.ts`: read
+- `tools/ui-notes/dev-server.ts`: read
+- `tools/ui-notes/look-file.ts`: read
+- `tools/ui-notes/serve.ts`: read
+- `tools/ui-notes/show-link.ts`: read
+- `tools/ui-notes/stop-deadline.ts`: read
+- `tools/worker-headers.ts`: read
+- `test-worker/bindings.d.ts`: read
+- `src/features/backup/core/export-zip.ts`: read
+- `src/features/backup/core/library-change-triggers.ts`: read
+- `src/features/backup/core/library-changes.ts`: read
+- `src/features/backup/core/named-files.ts`: read
+- `src/features/backup/core/restore-cancel.ts`: read
+- `src/features/backup/core/restore-cell-schemas.ts`: read
+- `src/features/backup/core/restore-cells.ts`: read
+- `src/features/backup/core/restore-changes.ts`: read
+- `src/features/backup/core/restore-check-scan.ts`: read
+- `src/features/backup/core/restore-check-unit.ts`: read
+- `src/features/backup/core/restore-check.ts`: read
+- `src/features/backup/core/restore-digest-cells.ts`: read
+- `src/features/backup/core/restore-file-window.ts`: read
+- `src/features/backup/core/restore-files.ts`: read
+- `src/features/backup/core/restore-finish.ts`: read
+- `src/features/backup/core/restore-highlights.ts`: read
+- `src/features/backup/core/restore-item-cells.ts`: read
+- `src/features/backup/core/restore-job.ts`: read
+- `src/features/backup/core/restore-lifecycle.ts`: read
+- `src/features/backup/core/restore-lines.ts`: read
+- `test-worker/built-worker.test.ts`: read
+- `test-worker/instance.ts`: read
+- `test-worker/migrate.test.ts`: read
+- `test-worker/outside.ts`: read
+- `test/access.test.ts`: read
+- `test/activation-fixture.ts`: read
+- `test/address.test.ts`: read
+- `test/age-groups.test.ts`: read
+- `test/agent-token.ts`: read
+- `test/ai-task-lifecycle.test.ts`: read
+- `test/ai-task-read-http.ts`: read
+- `test/ai-task-read.test.ts`: read
+- `test/ai-task-texts.test.ts`: read

@@ -1,0 +1,18 @@
+## Covered
+- P01-1 -> T06-1 (the repeated comparison, the state "failed after it wrote" and all its texts, tests and docs) and T06-2 (`restore-job.ts:34,45-58,89-91`, the release remembered per migration, doc line 37). Its remark that a Restore "goes on with the new build" without the comparison is not what T06-1 does: `readManifest` still compares at each attempt, and the Restore pauses
+- P02-1 -> T06-1 (every place; the nine unreachable codes in `heldRefusalLabel` go with the function; a zip of another build then ends as `paused`, as the entry says)
+- P02-5 -> T06-4 (also T04-7)
+- P12-3 -> T01-1 (`test/highlight-note-migration.test.ts:1-64` and `test/migration-fixtures.ts:1-85`, whole files) and T02-6 (the default of `note_revision` stays)
+- P23-12 -> T06-4 (all three places; also T04-6 and T04-7)
+- P24-6 -> T01-2 and T10-13 (the whole recipe with its four statements), T06-3 (the Restore stop), T01-1 (the SQL itself)
+- Q1-17 -> T06-4
+- Q12-21 -> T06-1 and T06-2 (`test/restore-steps.test.ts:85,99`, `test/restore-object-recovery.test.ts:70`, `test/restore-holding.test.ts`). It fears that a newer build would write records of the old form. With T06-1 and T06-2 each attempt still reads the migration once and refuses, so only the overlap of two running builds named in T06-2 is left. The step "finish or cancel first" covers that
+- Q5-9 -> T06-4
+- Q7-9 -> T06-1. It says "my choice", because the stop at a deploy would be lost. For a deploy with a migration that is not so: the Restore stops as `paused` in place of `failed`. "Delete after a step" stays right. Only the comparison of the field lists is a choice, and that is T07-1
+- Q9-23 -> T06-1 and T06-2. It says "step: none"; the step of T06-1 stays needed, because a stored `failed` row with `wrote = 1` cannot be cancelled by the new build
+
+## Changes to known entries
+None.
+
+## New entries
+None.

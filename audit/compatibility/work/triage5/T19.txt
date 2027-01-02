@@ -1,0 +1,48 @@
+<!-- nearest known entries: T19-13, R3-T29-4, T02-3, T07-5; places not in those: src/core/contract/fetch-results.ts:1-14; places in no known entry at all: src/core/contract/fetch-results.ts:1 -->
+### H06-12 Two halves of the guard failures
+- Kind: removal
+- What / which older thing it serves: The served order of the values in the OpenAPI enum from before a399794a (#653), which says it split the list to keep that order.
+- Places: `src/core/contract/fetch-results.ts:1-14` (`LEADING_GUARD_FAILURES`, `TRAILING_GUARD_FAILURES`).
+- Proof: Both lists are used only in this file, and always together. Nothing depends on the place of `redirect-stopped`: the column has no CHECK with this list, and clients compare values. `FETCH_FAILURES` can be `[...GUARD_FAILURES, "redirect-stopped", ...]`.
+- Needs a step first: none.
+
+<!-- nearest known entries: T19-1, R1-T28-2, T19-8, R1-T19-1; places not in those: none; places in no known entry at all: none -->
+### H09-6 The bot script without `flock`
+- Kind: removal
+- What: without the program `flock`, the script runs the task commands unordered, notes once that it did so (`state/told-no-flock`) and skips the clean-up of old tasks. It was added with the task lock in eb28253e (#885), for bots set up before the setup demanded `flock`.
+- Places: `bot/scripts/threadsift.sh`, the first five lines of `task_locked`; `command -v flock > /dev/null || return 0` in `pruned_task`. The same kind: `command -v timeout > /dev/null || return 0` in `again`, `command -v flock ... || stop failed` before the bookmark lock, and the list of programs at the start of `released`.
+- Proof: step 4 of `bot/setup.md` stops when `python3`, `curl`, `sha256sum`, `flock` or `timeout` is missing (d64a5542 #847), and both bootstrap lines call `flock` before they install anything. So today's install cannot end on a computer without it. The lock itself stays.
+- Needs a step first: the change needs a new bot release, and his bot must be on it. His Bot's computer has `flock` if its current release came from a bootstrap line or an update.
+
+<!-- nearest known entries: T19-7, T13-3, T19-1, R1-T11-1; places not in those: tools/bot-release.sh:202, tools/bot-release.sh:242, tools/bot-release.sh:252; places in no known entry at all: tools/bot-release.sh:202, tools/bot-release.sh:242, tools/bot-release.sh:252 -->
+### P11-1 `manifest_hash_at` answers "none" for bot tags without a hash list
+- Kind: removal
+- What / which older thing it serves: The line returns the word `none` when the released commit holds no `bot/RELEASE.sha256`. Only bot-v1 to bot-v13 lack that file.
+- Places: `tools/bot-release.sh:56` (the `cat-file -e ... || { printf none; return 0; }` line in `manifest_hash_at`); callers at `:202`, `:242`, `:252`
+- Proof: Each caller passes the commit of the tag that SKILL.md pins, now bot-v24, and every pin moves forward by one (`:220-223`). The tags show the boundary: `git cat-file -e bot-v13:bot/RELEASE.sha256` fails and bot-v14 has the file. The line came with the file itself in d64a5542, when the pinned tag was still one without it. Without the line `git show` fails on such a tag and the hashes differ, so the three callers still refuse.
+- Needs a step first: none
+
+<!-- nearest known entries: T19-10, R3-T17-1, T28-8, T14-1; places not in those: src/http/token-scopes.ts:39; places in no known entry at all: src/http/token-scopes.ts:39 -->
+### Q11-6 The script recognises refusals by their sentence
+- Kind: removal
+- What / which older thing it serves: `refused_with` compares the `error` text of three 403 answers. The sentences on the server are therefore frozen for the installed script, although the server now also sends the missing `scope`.
+- Places: `bot/scripts/threadsift.sh:47,57-60`; `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence); `src/http/token-scopes.ts:39` and `src/core/contract/error-wire.ts:33-35` (`scope`); `src/features/ai/http/bot-install-routes.ts:32-33,99`.
+- Proof: The Extension already reads `scope` and never the sentence (`extension/lib/refusal.ts:55,68`). Two of the three sentences have a `scope` beside them. The third, "Only the agent token that Bot setup created…", has no code yet. The distinctions themselves stay; only the text comparison and the freeze rule go.
+- Needs a step first: give the install refusal a code, release a script that reads `scope` and that code, and update the owner's Bot. Until then a changed sentence breaks `check`, `save` and the update alert.
+
+<!-- nearest known entries: T19-10, T19-5, T19-2, T19-6; places not in those: none; places in no known entry at all: none -->
+### U6-12 Setup skill: warnings about older installed files
+- Kind: removal, my choice
+- What / which older thing it serves: The setup skill of one release meeting files of another release, among them an `update.md` whose wording of the save may be older.
+- Places: `bot/skills/threadsift-setup/SKILL.md:19` (the clause on the installed `update.md`), `:26` ("this template is older than the release installed").
+- Proof: From an empty computer with today's template the files are always those of the pinned release. All of one owner's Bots share the computer, so a template from before a later bot release can still meet newer files.
+- Needs a step first: same bot release. Loss: a second Bot set up from an old template follows mixed texts. Keep the refusal to install over other files.
+
+<!-- nearest known entries: T19-7, R3-T19-3, T17-2, T19-1; places not in those: expected-bot-release.ts:107; places in no known entry at all: expected-bot-release.ts:107 -->
+### U6-15 `tools/bot-release.sh`: branches for old tags
+- Kind: removal
+- What / which older thing it serves: Tags before bot-v14 had no `RELEASE.sha256`, tags before bot-v19 had no setup skill, and the first release had no `expected-bot-release.ts`.
+- Places: `tools/bot-release.sh:56` (`printf none`), `:109` (`[[ ! -f "$expected" ]] ||`), `:134` (`2> /dev/null`), `:125` and the one in `expected_written`, `:187` (`mkdir -p` for the folder of `expected-bot-release.ts`). The `mkdir -p` at `:107` makes the temporary folder and stays.
+- Proof: The script reads only the pinned tag (bot-v24) and newer ones. Tags v19 to v24 hold both files, and `expected-bot-release.ts` is tracked. The `-f "$expected"` test inside `check` is a real refusal and stays.
+- Needs a step first: none.
+

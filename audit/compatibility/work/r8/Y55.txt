@@ -1,0 +1,91 @@
+### Y55-1 Multiple tab capture modes
+- Kind: removal
+- Retire the separate choice of injected operation, schema, log event and deadline left by Reddit capture.
+- Places: extension/lib/tab-result.ts:17–22,26–35, extension/lib/save.ts:32–38.
+- Proof: Commit 1a54df54 removed the other caller in reddit-thread.ts and made Reddit send only its URL. The sole call always uses capture.js, CapturedSchema, page-capture-failed and CAPTURE_DEADLINE_MS. Keep that operation, timeout, validation and failure reporting when specializing the helper.
+- Needs a step first: none.
+
+### Y55-2 Non-identifier lint lookup
+- Kind: removal
+- Narrow variableOf to identifiers and drop its non-identifier return.
+- Places: tools/checks/lint/syntax.ts:27–28,43–44,95–96.
+- Proof: After the lint reduction in 5a4f4fcb the two entries are definitionOf (Name) and usesOf (BindingIdentifier). The only usesOf caller also checks declared.id.type at tools/checks/lint/listed-file-deletes.ts:35–38. Keep the null result for an unresolved name.
+- Needs a step first: none.
+
+### Y55-3 No-match fallback for a pattern that accepts empty text
+- Kind: removal
+- Remove the absent-match alternative in searchableWord.
+- Places: src/features/item/core/search-chunks.ts:10,38.
+- Proof: WORD_REST starts at zero and takes zero or more characters, with no trailing constraint or stateful flag. It always returns a match containing index zero, even for empty input. Preserve the matched string and the long-word cut.
+- Needs a step first: none.
+
+### Y55-4 Note exemption from splitting
+- Kind: removal
+- Drop only the note comparison in splitsInChunks.
+- Places: src/features/item/core/search-chunks.ts:45–47,70–77.
+- Proof: Save and Restore enforce 10,000 code points (src/core/contract/note-contract.ts:7–24, src/features/backup/core/restore-cell-schemas.ts:24,63). Both index the Note alone (src/features/item/core/notes.ts:75–77, src/features/item/core/search-rebuilt.ts:173,196). At most 40,000 bytes always take the identical small-body branch. Keep the Highlight exception because the quote alone can reach 750,000 bytes (src/core/contract/highlight-contract.ts:18).
+- Needs a step first: Check existing Instances for over-limit Notes before rebuilding search. Preserve any such text in the one-time conversion.
+
+### Y55-5 X reply ID length checks behind a tighter limit
+- Kind: removal
+- Drop the id and parentId entries in checkedMetadata and the now unused parentId destructuring there.
+- Places: src/features/x/core/x-thread.ts:28,34–38.
+- Proof: Both IDs are at most 29 ASCII digits on Paste, intake and stored verification reads (src/core/contract/x-wire.ts:11–14,73–75,118–135, src/core/contract/comment-id.ts:1). X API post and reference IDs have the same schema (src/features/x/core/x-api-posts.ts:31–38, src/features/x/core/x-api-map.ts:158–176). Reparenting uses those same IDs. The 4,096-byte refusal cannot fire for either. Keep the author check and ID schema refusals.
+- Needs a step first: none.
+
+### Y55-6 Post ID seeded into the duplicate reply set
+- Kind: removal
+- Start the reply set empty.
+- Places: src/features/x/core/x-thread.ts:26–33.
+- Proof: The explicit post-ID refusal throws before ids.has can see that seed (src/core/contract/thread-refusal.ts:12–14). Keep both the specific refusal and the duplicate check for previously visited replies.
+- Needs a step first: none.
+
+### Y55-7 Missing first schema issue
+- Kind: removal
+- The absent-issue case of the two optional reads and undefined filter is dead.
+- Places: src/features/x/core/x-thread.ts:200–209.
+- Proof: src/core/contract/json-text.ts:9–14 returns null or safeParse. Null and success already returned. Installed node_modules/zod/v4/core/parse.js:47–58 creates failure only with a nonempty issues list and maps each issue. Preserve empty-path filtering and use typed nonempty access compatible with tsconfig.json:12.
+- Needs a step first: none.
+
+### Y55-8 Unused successful result of the first X parse
+- Kind: removal
+- The validation pass builds a complete ParsedThread that nobody reads on success.
+- Places: src/features/x/core/x-thread.ts:142–153,167–169,227–237.
+- Proof: Paste checks only refusal and joins the original value. The other caller ranks the original input (src/features/x/core/x-replies-ranked.ts:191–197). test/bot-skills-examples.ts:50 checks kind alone. Only the joined pass needs title, reported count, missing marker and other output fields. Preserve all original validation including traversal, cycles and rowFits before ranking or joining can hide bad rows (src/features/source/core/thread-parse.ts:65–81).
+- Needs a step first: none.
+
+### Y55-9 Intake log codes on direct Paste
+- Kind: removal
+- Stop producing the logged field only on the direct Paste refusal path.
+- Places: src/features/x/core/x-thread.ts:201,214,222–225.
+- Proof: saveThread reads only parsed.reason (src/features/paste/core/thread-paste.ts:46–48). Keep both refusal messages and keep the codes for readXBotThreadValue, where src/features/x/core/x-intake-answer.ts:60–63 passes them to the intake log.
+- Needs a step first: none.
+
+### Y55-10 Null paragraph text in live smoke
+- Kind: removal
+- Drop the nullish empty-string alternative on textContent.
+- Places: smoke/x-live-flow.ts:78–86.
+- Proof: Missing paragraphs already return null. The selected p is an Element whose installed LinkeDOM getter always returns a string via join, including for no text (package.json:44, node_modules/linkedom/esm/interface/element.js:184–193).
+- Needs a step first: none.
+
+## Looked old but stays
+- smoke/x-live-flow.ts:116–127,154 uses fresh setup for an isolated test and login after an earlier test (smoke/live.spec.ts:24,57–58,161). Intake is a current route (src/core/contract/grok-bot-contract.ts:18, src/features/x/http/x-intake-route.ts:20), outside BOT_ADDRESSES.
+- test/note-orders.test.ts:33–55,93–123 models current lost replies, concurrent saves, Restore and deletion. The short fixtures never exceed the limit, but the keep-mine guard mirrors web/src/reader/use-note.ts:127–134.
+- web/src/library/LibraryPage.tsx:22–25,40,54 handles failed refetch with retained pages, failure with cached counts, and an empty first load before counts arrive (web/src/store/library.ts:26–43, web/src/library/use-library-view.ts:87).
+- extension/lib/tab-result.ts:18,26–37 handles missing or invalid browser injection results and timeouts on current pages (extension/lib/save.ts:33–38,54–59).
+- docs/architecture/development-environment.md:14,24,32,73–75 covers present hook safety, a compiler contingency and distinct cloud environments. The Amp marker still has a noexec branch in .agents/resume:23–25.
+- src/features/x/core/x-thread.ts:98–112,143–144,180 supports omitted parents, ranked-out replies (src/features/x/core/x-replies-ranked.ts:170–174) and the extra more node (src/features/source/core/thread-parse.ts:79–81).
+- src/core/contract/sync-crypto.ts:2–3 supplies both operations to current setup proof (src/core/contract/setup-code.ts:39–40).
+- web/src/store/pressed-item.ts:4–16 retains the original processing state for a changed Item, its revision for deletion and title for notices (web/src/store/deletions.ts:135, web/src/store/deletion.ts:85, web/src/store/deletion-messages.ts:20–21).
+
+## Files
+- read `~/.cache/threadsift-compat/src/smoke/x-live-flow.ts`
+- read `~/.cache/threadsift-compat/src/test/note-orders.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/library/LibraryPage.tsx`
+- read `~/.cache/threadsift-compat/src/extension/lib/tab-result.ts`
+- read `~/.cache/threadsift-compat/src/docs/architecture/development-environment.md`
+- read `~/.cache/threadsift-compat/src/tools/checks/lint/syntax.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-thread.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/sync-crypto.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/pressed-item.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/search-chunks.ts`

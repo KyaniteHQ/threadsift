@@ -1,0 +1,26 @@
+## Kept
+None. The file has no entry under "New entries".
+
+## Changes kept
+### CHANGE T26-3
+- Class: A (databases and buckets of a Worker that was deployed with the older `wrangler.jsonc`, where each resource had a name of its own; the `cf` deploy of b51bfc0e, #1221, names every resource after its Worker)
+- From: Q13-9
+- Add places: `CHANGELOG.md:7` (`### Before you update`, first bullet, third sentence): cut "; when yours have other names, give them on each deploy, or the Worker starts with an empty library ([how](docs/guides/self-hosting.md#update-an-instance-on-cloudflare))" and keep the full stop. Keep "A deploy now finds the database and the bucket by the name of the Worker". Keep the later half-sentence "when your Worker is not called `threadsift`, give its name on each deploy": it is about `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` (`cloudflare.config.ts:19`), not about these two names. Nothing to do here when T08-7 has already deleted the list `CHANGELOG.md:5-45`.
+- Correct: the newest text of T26-3 does not list this line, and earlier rounds (v1, v3, v4) called it history that stays (both as the entry reports it; the judge did not have those files). It is not history yet: it stands under `## Unreleased` (`CHANGELOG.md:3`), the only `##` section, and `cutChangelog` (`tools/release-changelog.ts:83-104`) turns that section into the notes of the first stable release. A release candidate takes its notes from the same section (`releaseSection`, `tools/release-changelog.ts:45-48`). T01, T05-4 and T08-7 treat lines of this section the same way (also as reported).
+- Proof: the sentence describes only the variables `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` (`cloudflare.config.ts:20-21`), explained at `docs/guides/self-hosting.md:234`. Once T26-3 removes them, the notes would tell an owner to give names that the deploy no longer reads, and the link would lead to a section that no longer explains it. An owner who followed the notes would get a Worker with an empty library. The cut breaks no link: the heading `docs/guides/self-hosting.md:230` stays, and the bullet's second link goes to another section.
+- Depends on: the removal of the two variables in T26-3. While `cloudflare.config.ts:20-21` still reads them, the sentence is correct and must stay. Make both changes together.
+- Needs a step first: none for this line. The check of the real database and bucket names belongs to T26-3 itself.
+- Goes with: T08-7, if that goes first.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+CHANGE T26-3 (the only entry of the file; "New entries" is empty).
+

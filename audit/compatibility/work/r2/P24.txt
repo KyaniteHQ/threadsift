@@ -1,0 +1,170 @@
+# P24 findings
+
+### P24-1 `--rollback` of the migration dry run
+- Kind: removal
+- What / which older thing it serves: it proves that a hand-written SQL file turns a migrated database back into the schema of the earlier build. Its only use is to run an older build on the owner's data again.
+- Places: `tools/checks/migration-compare.ts:16` (`SequenceSchema`), `:66-77` (`sequencesOf`), `:171-212` (`sameText`, `runInTransaction`, `rolledBack`); `tools/checks/migration-dry-run.ts:17`, `:20`, `:76`, `:88`, `:104`; `docs/architecture/ci-releases-and-rollback.md:73` (second sentence), `:192` ("Undo a schema with a rollback file")
+- Proof: `rolledBack` has one caller, `migration-dry-run.ts:104`, reached only with `--rollback`. The repository holds no rollback file, and no script, workflow, devenv task or test runs the tool; only the doc names it. It came with migration 0016 (60599b73, 2026-11-28), whose rollback file is gone.
+- Needs a step first: none
+
+### P24-2 The migration dry run itself
+- Kind: removal, my choice
+- What / which older thing it serves: it applies pending migrations to a copy of an older database and lists what changed in each table. With an empty library and one baseline there is nothing pending.
+- Places: `tools/checks/migration-dry-run.ts` (whole file), `tools/checks/migration-compare.ts` (whole file), `docs/architecture/ci-releases-and-rollback.md:71-77`
+- Proof: nothing imports or runs either file (`git grep migration-dry-run`: only the tool and that doc). `--seed` cannot work with one baseline: `seeded` (`migration-dry-run.ts:36-59`) applies `files.slice(0, -1)`, which is then empty. Tried in a copy with only `0000_library.sql`: a seed that inserts a row ends with `no such table`. He loses a ready comparison of rows and schema for a later schema change.
+- Needs a step first: do the one conversion of his Instances first, because this tool can check it on a copy of a container's database file.
+
+### P24-3 Table names as arguments of the trigger generator
+- Kind: removal, my choice
+- What / which older thing it serves: `node tools/checks/library-change-triggers.ts <table>...` prints the triggers of single tables, for an incremental migration that adds or rebuilds one table. A single baseline needs all triggers, which the call without arguments prints.
+- Places: `tools/checks/library-change-triggers.ts:4-8`; the parameter `tables` of `libraryChangeTriggers` (`src/features/backup/core/library-change-triggers.ts`) and of `itemRevisionTriggers` (`src/features/item/core/item-revision-triggers.ts`), with its filter; the words "or a rebuilt one" in `docs/architecture/export-backup-and-restore.md:11`
+- Proof: the only call with an argument is `tools/checks/library-change-triggers.ts:8`; `test/library-change-triggers.test.ts` calls both functions without one. Keep the generator and the call without arguments. He loses the short output for one table in a later migration.
+- Needs a step first: one baseline (roadmap item 1)
+
+### P24-4 Refusal of a migration before the build
+- Kind: removal, my choice
+- What / which older thing it serves: the check protects the older Worker that is still live: "a failed build leaves the running Worker on a schema it does not know". It matters only while an older build runs on the newer schema.
+- Places: `tools/checks/automation.ts:23-26` (`PLACED_BUILD`, `MIGRATION`), `:99-131` (`commandsOf`, `withoutRemarks`, `unitsOf`, `earlyMigrations`), `:226`; `RUNS_COMMANDS` `:12-18` (keep `WORKFLOW`); `test/check-automation.test.ts` (`describe("a migration of a real database")` and the migration lines of the last case); `docs/architecture/development-environment.md` (`check:automation` finds three mistakes)
+- Proof: today's build does not need the order, because each Worker applies its own migrations before its first request (`src/targets/worker/migrate.ts`, `docs/architecture/decisions-and-evidence.md:104`). He loses a guard for the demo: after a wrong order and a failed build, the live demo can fail until the next good deploy. `tools/live-deploy.sh:53-54` already builds first and can stay so. The two other checks of the file (secrets, private files in the image) stay.
+- Needs a step first: none
+
+### P24-5 `d1 execute` and `wrangler` forms in the migration check
+- Kind: removal
+- What / which older thing it serves: the pattern looks for `d1 execute --file`, a command of Wrangler, which left the repository with 10a9d8e9 (2026-12-25).
+- Places: `tools/checks/automation.ts:26` (second alternative of `MIGRATION`); `test/check-automation.test.ts:81` (`wrangler d1 migrations apply db --remote`)
+- Proof: the pinned `cf` 1.4.0 has no `d1 execute` (`cf d1 --help` lists create, delete, edit, get, insights, list, migrations, query, raw, time-travel, undelete), and the lockfile holds no `wrangler`. No script or doc uses it. `migrations apply` still covers the live command. This goes with P24-4 if he takes that one.
+- Needs a step first: none
+
+### P24-6 Wrangler variables of the Worker build check
+- Kind: removal
+- What / which older thing it serves: `WRANGLER_HIDE_BANNER`, `WRANGLER_SEND_ERROR_REPORTS` and `WRANGLER_SEND_METRICS` silenced the Wrangler CLI, which the script no longer runs.
+- Places: `tools/check-worker-build.ts:22`, `:24`, `:25`
+- Proof: the script runs `cf deploy --dry-run`. The first two names occur nowhere in the code of `cf` 1.4.0, `miniflare` or `@cloudflare/vite-plugin`. `cf` reads `WRANGLER_SEND_METRICS` only when `CF_SEND_TELEMETRY` is unset, and line 23 sets that. Keep `CF_SEND_TELEMETRY`, `CLOUDFLARE_CF_FETCH_ENABLED` (miniflare reads it), and `WRANGLER_OUTPUT_FILE_PATH` in `tools/live-deploy.sh:56` (`cf` reads it).
+- Needs a step first: none
+
+### P24-7 Bot tags without a release list
+- Kind: removal
+- What / which older thing it serves: `manifest_hash_at` answers `none` for a tag that holds no `bot/RELEASE.sha256`. Those are only `bot-v1` to `bot-v13`.
+- Places: `tools/bot-release.sh:56`
+- Proof: checked on all 24 tags: `bot-v14` to `bot-v24` hold the file. d64a5542 (2026-11-29) added the branch together with the file, when `bot-v13` was the newest tag. The script asks only for the tag that `SKILL.md` pins, now `bot-v24`. Without the line, `git show` fails for a tag that lacks the file, its hash differs, and the same comparisons at `:202`, `:242` and `:252` still refuse.
+- Needs a step first: none
+
+### P24-8 First run without the expected-release module
+- Kind: removal
+- What / which older thing it serves: branches for a checkout in which `expected-bot-release.ts` does not exist yet, as before d64a5542 created it.
+- Places: `tools/bot-release.sh:109` (`[[ ! -f "$expected" ]] || cp ...`), `:125` (`mkdir -p` in `installed`), `:187` (`mkdir -p` in `expected_written`), `:247` (the `-f "$expected" &&` part)
+- Proof: the file is tracked and `src` imports it, so it always exists. The copy at `:109` is read by nothing: both `refresh` and `release` call `expected_written`, which overwrites it. `building` already makes the folder at `:107`. If the file were missing, `:247` would still refuse, because the texts differ.
+- Needs a step first: none
+
+### P24-9 `UPSTREAM.md` exemption in the doc check
+- Kind: removal
+- What / which older thing it serves: the check skipped the origin notes of vendored skills and lint rules.
+- Places: `tools/checks/doc-refs.ts:8` (`|UPSTREAM`)
+- Proof: no file of that name is tracked. The last one, `.claude/skills/impeccable/UPSTREAM.md`, went with 5a4f4fcb (2026-12-29). The `CHANGELOG` half stays.
+- Needs a step first: none
+
+### P24-10 "not built" exemption in the doc check
+- Kind: removal
+- What / which older thing it serves: a line that said "not built" could name a planned file. The docs held such lines until they were cut to the present state.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`), `:152` (`PLANNED.test(text) ? [] : refs`)
+- Proof: `git grep -i "not built"` finds only the pattern itself, so the branch never runs. AGENTS.md (Docs) says docs "write the present". Without it a planned path is reported as "does not exist".
+- Needs a step first: none
+
+### P24-11 File endings that no file has in the doc check
+- Kind: unsure
+- What / which older thing it serves: `FILE_EXTENSION` names `edn`, `jsonl`, `ico`, `csv` and others that no tracked file ends with.
+- Places: `tools/checks/doc-refs.ts:10`
+- Proof: `git ls-files` has no `.edn`, `.jsonl`, `.ico`, `.csv`, `.jsonc`, `.jpeg`, `.mjs`, `.cjs` or `.cts`. It may only be a general list of endings, so that a wrong path in a doc is noticed; no feature behind an ending was found.
+- Needs a step first: none
+
+### P24-12 `items.reading_progress` in the stored-state check
+- Kind: removal
+- What / which older thing it serves: the list keeps a judgement for a column that nothing writes or reads. The column stays only because a migration of a filled database must not rebuild `items`.
+- Places: `tools/checks/writes/derived-rows.ts:320`. The chain: `src/core/schema/item-tables.ts:27-33`, `:54`, `:64-67`; `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `test/restore-row-rules.test.ts:28`; `docs/architecture/database-and-search.md:38`
+- Proof: `readingProgress` occurs in no query of `src` or `web`. The doc says it is "always null", and the test says "no code writes the column and no Export holds it". Column and list entry go together: with the entry alone removed, `check-stored-state.ts` fails (tried in a copy).
+- Needs a step first: one baseline (roadmap item 1), into which he converts his data
+
+### P24-13 A Digest ahead of its Item
+- Kind: removal
+- What / which older thing it serves: a library restored from an Export that read the Item before a refresh and its Digest after it. Exports have not been made that way since b18827cf (2026-12-20).
+- Places: `tools/checks/writes/derived-rows.ts:34-35` (`DIGEST_AHEAD`), `:251-252`. The chain: `src/core/digest-state/digest-stored.ts` (`coversGeneration`, `DigestRule`, `digestOn("current")`, `hasCurrentDigest`, `hasAheadDigest`, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:7`, `:77`; `src/features/item/core/search.ts:152`; `src/features/item/core/search-rebuilt.ts:125`, `:170-171`; `src/features/catalog/core/filing.ts:41`; `test/served-reads.test.ts:70`, `:118`; `test/digest-state.test.ts:139-156`; `docs/architecture/module-rules.md:45`
+- Proof: 654bde46 (2026-12-13) names that Export as the reason. b18827cf then made an Export write every change made while it runs into its zip, and `src/features/backup/core/export-changes.ts` ends it only after a pass with no change left. A Digest is stored with the generation of its Item, guarded by `generationCurrent` (`digest-publish.ts:83`, `:120`), and no write lowers a generation. If a changed Item record is itself refused, the check of Restore refuses the whole zip (`restore-check-scan.ts`). The tests make the state only by SQL. Keep `hasOlderDigest`: a Digest behind its Item is normal.
+- Open point: a zip altered by hand can still hold this state, because no Restore rule compares the two generations. If he wants that refused, a rule in Restore does it in one place.
+- Needs a step first: on each Instance check that `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation` is 0, and take a fresh Export
+
+### P24-14 "a merged Restore" as a reason
+- Kind: removal
+- What / which older thing it serves: a sentence about a Restore that adds to an existing library. No such Restore exists.
+- Places: `tools/checks/writes/derived-rows.ts:183`
+- Proof: a Restore starts only on an empty library (`src/features/backup/core/restore-start.ts:65-67`, `libraryIsEmpty`; answer `library-not-empty`), and its start deletes every AI task (`restore-start-clearing.ts:19`). Only the sentence goes: the check still asks for a reason for `tablesUnit`, and the true one is that the start of the Restore already removed the tasks.
+- Needs a step first: none
+
+### P24-15 "a newer build" in the lint message for listed files
+- Kind: removal
+- What / which older thing it serves: the message gives a file written by a newer build as a reason not to delete it, which is an older build running beside or after a newer one.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109` (the words "a newer build")
+- Proof: only those words go. The rule stays for the two other reasons in the same sentence, a Restore and a later write, which are races of today's build.
+- Needs a step first: none
+
+### P24-16 Files of unknown kind that the cleanup spares
+- Kind: unsure
+- What / which older thing it serves: `isSweptKey` keeps every file under `items/` that is not a post text or an image. Today's build writes only those two kinds there, so it seems to spare only files of another build.
+- Places: `src/core/compose/file-cleanup.ts:73`, `src/core/contract/file-keys.ts` (`isSweptKey`); the advice "such as isSweptKey" in `tools/checks/lint/listed-file-deletes.ts:109`
+- Proof: the writers under `items/` are `src/core/jobs/job-rows.ts:35-36`, `src/features/item/core/article-images.ts:161` and `src/features/item/core/made-picture.ts:72`, all `post-` or `img-`; temporary names are mapped back by `finalKeyOf`. Without the filter an unknown file that no row names is deleted. It may be wanted as care with files that something else put into the bucket, so this is not proven.
+- Needs a step first: if removed, check that the owner's bucket or volume holds no other file under `items/` that he wants to keep
+
+## Looked old but stays
+- `tools/checks/automation.ts:26`, `drizzle-kit (?:migrate|push)`: refuses a command that the installed drizzle-kit still has. It goes only with P24-4.
+- `tools/bot-release.sh`, `SHA256SUMS` beside `RELEASE.sha256`: the first serves the bootstrap line of a new install, the second the update by the script.
+- `tools/bot-release.sh:145-179`, the lookup of a tag on `origin`: CI clones are shallow and lack the tag.
+- `tools/bot-release.sh`, mode `published`: the release workflow runs it so that a new Bot can install the release.
+- `tools/checks/writes/check-stored-state.ts:56`: reads whatever migrations exist, also one baseline.
+- `tools/checks/test-network-guard.ts:8`, `publish.x.com`: the current address in `src/features/x/core/x-embed-address.ts`.
+- `tools/checks/test-network-guard.ts:74`, `connect.refusedHosts ??`: test files share a worker process, so the guard can be in place already.
+- `tools/checks/writes/claim-findings.ts:9`, `previous|expected`: names of values that a caller read earlier, a race of today's build.
+- `tools/checks/writes/comparison-findings.ts`, rules about `generation`: `threads` and `thread_comments` hold several generations today.
+- `tools/checks/writes/derived-rows.ts:373`, "previously eligible Digest": a Digest behind its Item is normal.
+- `tools/checks/table-owners.json`: every table exists and every listed module or folder writes its table (checked by script).
+- `tools/checks/lint/preset-adjustments.ts`: restores rules that the current preset turns off; each file it exempts still needs it.
+- `docs/testing.md`, "one old X post": a post saved long ago, used by the smoke today.
+- `docs/testing.md`, migrations as something tests protect: the runner stays, and the baseline must apply on both targets.
+- `docs/guides/x-api-token.md`, links "that wait for a reader": Waiting links are a current feature.
+
+## Files
+All `read` in full:
+- /home/user/ts-src/docs/guides/x-api-token.md: read
+- /home/user/ts-src/docs/related-items.md: read
+- /home/user/ts-src/docs/testing.md: read
+- /home/user/ts-src/tools/answer-json.ts: read
+- /home/user/ts-src/tools/bot-release.sh: read
+- /home/user/ts-src/tools/build-icons.ts: read
+- /home/user/ts-src/tools/case-folding/build.ts: read
+- /home/user/ts-src/tools/check-worker-build.ts: read
+- /home/user/ts-src/tools/checks/automation.ts: read
+- /home/user/ts-src/tools/checks/check-automation.ts: read
+- /home/user/ts-src/tools/checks/check-screens.ts: read
+- /home/user/ts-src/tools/checks/check-size.ts: read
+- /home/user/ts-src/tools/checks/check.ts: read
+- /home/user/ts-src/tools/checks/doc-refs.ts: read
+- /home/user/ts-src/tools/checks/host-reach.ts: read
+- /home/user/ts-src/tools/checks/library-change-triggers.ts: read
+- /home/user/ts-src/tools/checks/lint/bound-encryption.ts: read
+- /home/user/ts-src/tools/checks/lint/index.ts: read
+- /home/user/ts-src/tools/checks/lint/listed-file-deletes.ts: read
+- /home/user/ts-src/tools/checks/lint/no-item-insert.ts: read
+- /home/user/ts-src/tools/checks/lint/preset-adjustments.ts: read
+- /home/user/ts-src/tools/checks/lint/require-tsconfigs.ts: read
+- /home/user/ts-src/tools/checks/lint/state-owner.ts: read
+- /home/user/ts-src/tools/checks/lint/syntax.ts: read
+- /home/user/ts-src/tools/checks/migration-compare.ts: read
+- /home/user/ts-src/tools/checks/migration-dry-run.ts: read
+- /home/user/ts-src/tools/checks/table-owners.json: read
+- /home/user/ts-src/tools/checks/tables.ts: read
+- /home/user/ts-src/tools/checks/test-network-guard.ts: read
+- /home/user/ts-src/tools/checks/writes/check-stored-state.ts: read
+- /home/user/ts-src/tools/checks/writes/check-writes.ts: read
+- /home/user/ts-src/tools/checks/writes/claim-findings.ts: read
+- /home/user/ts-src/tools/checks/writes/comparison-findings.ts: read
+- /home/user/ts-src/tools/checks/writes/derived-rows.ts: read
+- /home/user/ts-src/tools/checks/writes/revision-findings.ts: read
+- /home/user/ts-src/tools/checks/writes/source-model.ts: read

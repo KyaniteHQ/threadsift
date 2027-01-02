@@ -1,0 +1,798 @@
+# Theme 02 reading progress, Reddit CHECK, defaults, CHECKs in column types
+
+### S01-2 Column items.reading_progress and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading position of an earlier build. The column stayed only because a table CHECK names it and `0002` did not want to rebuild `items`.
+- Places:
+  - `migrations/0000_library.sql:48` (column and `items_reading_progress_check`), `:55` (`items_read_at_end_check`); `migrations/0002_one_digest.sql:210` and `:212` (conversion).
+  - `src/core/schema/item-tables.ts:19-20` (constants), `:30-33` (`readingProgressColumn`), `:54` (column), `:64-67` (check).
+  - `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` stays in it), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `tools/checks/writes/derived-rows.ts:320`.
+  - `test/restore-row-rules.test.ts:28-29` (both entries of `NOT_COMPARED`, which becomes empty and can go with its use), `test/one-digest-migration.test.ts:22`.
+  - `docs/architecture/database-and-search.md:38`, the half sentence “So `items.reading_progress` stays, always null, …”.
+  - `migrations/meta/0008_snapshot.json` (generated).
+- Proof: `grep -rniE "reading_?progress|read_at_end"` over the repository finds only the places above and `CHANGELOG.md:30`. Nothing writes or reads the column, so it is always null and `items_read_at_end_check` can never refuse. 0bc2eac0 (30 December 2026, #1440) ended the feature; 71e9f1fc (#1441) emptied the column and says in its message why it stayed. Removed in a throwaway copy: the tests named in S01-1 pass.
+- Must keep working: `items.opened`, and the rule that opening an Item raises no Item revision. `item_revisions_items_update` does not name the column, so the trigger does not change.
+- Needs a step first: `items` has to be rebuilt on each real database, or the library moved to a new one. SQLite refuses `DROP COLUMN` while the table CHECK names the column. A drop of `items` with foreign keys on deletes every row that names an Item. Read-only check that no value is lost: `SELECT count(*) FROM items WHERE reading_progress IS NOT NULL` gives 0.
+- Confidence: high
+
+
+### S02-2 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: a column of the removed reading progress. It is always null.
+- Places:
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54` (`readingProgress`), `:64-67` (CHECK `items_read_at_end_check`)
+  - `src/features/backup/core/backup-item-table.ts:31`: `"reading_progress"` in `leftOut`; keep `"added_by_token"`
+  - `src/features/item/core/item-revision-triggers.ts:8`: `"reading_progress"` in `READING_COLUMNS`; keep `"opened"`
+  - `tools/checks/writes/derived-rows.ts:320`: `"readingProgress"`
+  - `test/restore-row-rules.test.ts:27-30`: the map `NOT_COMPARED` and the filter that uses it, since both its entries are these two CHECKs
+  - `docs/architecture/database-and-search.md:38`: the half sentence on this column
+  - `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`, `migrations/meta/0008_snapshot.json:1408-1410,1508`
+  - `test/one-digest-migration.test.ts:22`, which goes with S02-1
+  - `CHANGELOG.md:30` is a past entry and stays
+- Proof: `git grep -E "reading_progress|READING_PROGRESS|readingProgress"` finds the places above and no statement that writes or reads a value. `test/restore-row-rules.test.ts:28` says "no code writes the column and no Export holds it". The docs line says it stays only because SQLite would need a rebuild of `items`. Brought in by 0511eadb (2026-12-06, #967) and 740da0e2 (#1021). The need ended with 0bc2eac0 (2026-12-30, #1440).
+- Must keep working: `items.opened` and its CHECK, and an unchanged `item_revisions` count when an Item is opened.
+- Needs a step first: do it inside the baseline of S02-1. Do not rebuild `items` in place in a normal migration, because deleting the old table runs every cascade. Check: `SELECT count(*) FROM items WHERE reading_progress IS NOT NULL` must be 0. Migration 0002 already empties it.
+- Confidence: high
+
+
+### S08-1 `items.reading_progress` and its exception in the revision triggers
+- Kind: removal
+- What / which older thing it serves: the reading position of an Item, a feature removed on 30 December 2026. The column is always null and stays only because earlier migrations could not rebuild `items`.
+- Places:
+  - `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS` names `"reading_progress"`), used at `:84`. Afterwards the set holds only `"opened"`, so its name should change too.
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn` with the CHECK `items_reading_progress_check`), `:54` (the column), `:64-67` (the CHECK `items_read_at_end_check`). `customType` stays, because `digestMarkerColumn` uses it.
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut` names it; `"added_by_token"` stays).
+  - `tools/checks/writes/derived-rows.ts:320` (`"readingProgress"` in `SOURCE_OF_NOTHING`).
+  - `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries) and its use at `:160`. The constant is empty afterwards and can go.
+  - `docs/architecture/database-and-search.md:38`, the half sentence "So `items.reading_progress` stays, always null, because a table CHECK names it".
+  - SQL: `migrations/0000_library.sql:48` and `:55`, `migrations/0002_one_digest.sql:210-212`, `migrations/meta/0008_snapshot.json:1408-1410` and `:1508`, `test/one-digest-migration.test.ts:22`. These go with the single baseline.
+- Proof: `rg "reading_progress|readingProgress"` over the repository finds no statement in `src/` or `web/src/` that writes or reads the value, only the places above. `test/restore-row-rules.test.ts:28` says so itself: "no code writes the column and no Export holds it". The feature came with 0511eadb (6 December 2026, #967) and ended with 0bc2eac0 (30 December 2026, #1440); 71e9f1fc (30 December 2026, #1441) nulled the values in `0002_one_digest.sql`.
+- Must keep working: opening an Item must still not raise its revision, so `opened` stays in the exception set. The other generated triggers stay identical (`test/library-change-triggers.test.ts` compares them with the database).
+- Needs a step first: it needs the new baseline, because D1 cannot drop a column that a table CHECK names without a rebuild, and a rebuild of `items` in a migration runs every delete cascade. The real databases have to move to the baseline once. Read-only check: `select count(*) from items where reading_progress is not null` must answer 0.
+- Confidence: high
+
+
+### S13-5 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress that 0bc2eac0 removed (2026-12-30, #1440). The column is always null and stays only because dropping it needs a rebuild of `items`.
+- Places:
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut`)
+  - `src/core/schema/item-tables.ts:19-20`, `:30-33` `readingProgressColumn`, `:54`, `:64-67` CHECK `items_read_at_end_check`
+  - `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `opened` stays)
+  - `tools/checks/writes/derived-rows.ts:320`
+  - `test/restore-row-rules.test.ts:28-29`, `test/one-digest-migration.test.ts:22`
+  - `migrations/0000_library.sql:48`, `:55`, `migrations/0002_one_digest.sql:210-212`, the snapshot
+  - `docs/architecture/database-and-search.md:38`, the item "Never rebuild `items`"
+- Proof: `rg readingProgress|reading_progress` finds no read and no write in `src` or `web/src` outside the schema, the exclusion list and the trigger list. The tests say "no code writes the column and no Export holds it".
+- Must keep working: `items.opened`. A row of an Export has no such field, so the zip does not change.
+- Needs a step first: part of the new baseline. His databases need the copy into the new schema, because SQLite cannot drop a column that a table CHECK names. Read-only check: `select count(*) from items where reading_progress is not null` gives 0.
+- Confidence: high
+
+
+### S14-11 `items.reading_progress` (outside the share, met through the Restore rules)
+- Kind: removal
+- What / which older thing it serves: the reading progress that #1440 removed. The column stays, always null, because `items` was not to be rebuilt in a migration.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`) and its use; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48`, `:55`, `migrations/0002_one_digest.sql:210-212` and the newest snapshot.
+- Proof: the searches for `reading_progress` and `readingProgress` find no write and no read in `src` or `web`. The test itself says "no code writes the column and no Export holds it". 0bc2eac0 (2026-12-30, #1440).
+- Must keep working: `opened`.
+- Needs a step first: the single baseline (roadmap item 1), which has to convert his databases. Check: `select count(*) from items where reading_progress is not null` is 0.
+- Confidence: high
+
+
+### S35-9 Column `items.reading_progress` and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading progress feature, which is gone. The column is always null.
+- Places:
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `_MAX`), `30-33`, `54`, `64-67` (`items_read_at_end_check`)
+  - `src/features/item/core/item-revision-triggers.ts:8` (keep `opened`)
+  - `src/features/backup/core/backup-item-table.ts:31`
+  - `tools/checks/writes/derived-rows.ts:320`
+  - `test/restore-row-rules.test.ts:27-30`: both entries of `NOT_COMPARED`, after which the constant is empty
+  - `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`, `migrations/meta/0008_snapshot.json:1408-1410,1506-1508`
+  - `test/one-digest-migration.test.ts:22`, which goes with the old migration
+  - `docs/architecture/database-and-search.md:38`, the words on `reading_progress`
+- Proof: no code reads or writes the column. The test file itself says "no code writes the column and no Export holds it". The doc says that it stays only because a table CHECK names it and `items` cannot be rebuilt in place. Added in 0511eadb (2026-12-06, #967); its use ended in 71e9f1fc (2026-12-30, #1441).
+- Must keep working: `items.opened`, which is current, and its place in `READING_COLUMNS`, because opening an Item must not raise the revision.
+- Needs a step first: it goes with the new single baseline (roadmap item 1), because D1 cannot drop a column that a table CHECK names. Each real database has to be converted, and an older Export cannot be restored afterwards. Check: `select count(*) from items where reading_progress is not null` gives 0.
+- Confidence: high
+
+
+### S38-2 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress that #1440 removed on 30 December 2026. The column is always null and stays only because an existing `items` table cannot be rebuilt in place.
+- Places: `tools/checks/writes/derived-rows.ts:320` (`SOURCE_OF_NOTHING.items`, "readingProgress"); `src/core/schema/item-tables.ts:19-20` (both limits), `:30-33` (`readingProgressColumn`, `items_reading_progress_check`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (the entry `reading_progress`; `opened` stays); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`; `added_by_token` stays); `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries); `migrations/0000_library.sql:48,55`; `migrations/0002_one_digest.sql:210-212`; `migrations/meta/0008_snapshot.json:1408,1506`; `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`.
+- Proof: a search for `readingProgress|reading_progress|READING_PROGRESS` over ts, tsx, md, sql, sh and json finds no write and no read outside the places above. `test/restore-row-rules.test.ts:28` says "no code writes the column and no Export holds it". The doc line says it "stays, always null, because a table CHECK names it". Added by 0511eadb (2026-12-06, #967); need ended by 0bc2eac0 (2026-12-30, #1440).
+- Must keep working: `opened`, and the rule that opening an Item does not raise its revision (`item-revision-triggers.ts`).
+- Needs a step first: the new single baseline, with the owner's libraries moved into it, because `items` must not be rebuilt in place. The value itself needs no saving: migration 0002 sets it to null.
+- Confidence: high
+
+
+### S45-10 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: reading progress, a feature that is gone.
+- Places: `src/core/schema/item-tables.ts:30-33` (`readingProgressColumn`), `:54`, the CHECK at `:66` and the constants at `:19-20`; `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210-212`; `docs/architecture/database-and-search.md:38`; `test/one-digest-migration.test.ts:22`.
+- Proof: found while following S45-5 through the same doc line, which says the column "stays, always null, because a table CHECK names it". `test/restore-row-rules.test.ts:28` says "no code writes the column and no Export holds it". Search for `readingProgress|reading_progress`: no reader outside the list.
+- Must keep working: the exclusion of `opened` in `item-revision-triggers.ts:8`.
+- Needs a step first: the new baseline. Check: `select count(*) from items where reading_progress is not null` is 0.
+- Confidence: high
+
+
+### S48-4 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading position that earlier builds stored. Migration 0002 emptied it and kept the column only because a rebuild of `items` would run the cascades. A baseline has no such obstacle.
+- Places: `src/core/schema/item-tables.ts:19-20,30-32` (constants and `readingProgressColumn`), `:54` (column), `:64-67` (`items_read_at_end_check`, always true while the column is null); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS` keeps only `opened`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries); `docs/architecture/database-and-search.md:38` (the sentence "So `items.reading_progress` stays…"); `migrations/0000_library.sql:48,55`, `0002_one_digest.sql:210-212`, `migrations/meta/0008_snapshot.json`; `test/one-digest-migration.test.ts:22` (goes with S48-1).
+- Proof: `git grep -iE "reading_?progress"` finds only these places, none of which writes or reads a value. The test table says "no code writes the column and no Export holds it".
+- Must keep working: `items.opened`; the trigger that raises `item_revisions` must still ignore a change of `opened`.
+- Needs a step first: with the baseline of S48-1. Read-only check: `select count(*) from items where reading_progress is not null` answers 0 on a database at 0008. The real databases also need the column taken out, or their library restored into a fresh database, or their schema differs from the baseline.
+- Confidence: high
+
+
+### S53-1 `items.reading_progress` with its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading progress that "an Item is only new or opened" removed. The column is always NULL and stays only because an existing `items` table cannot be rebuilt on D1.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54` (column), `:64-67` (`items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`"reading_progress"` in `leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `"opened"` stays); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, two entries, both only for this column) and `:160` (the filter that uses it; without entries it does nothing); `docs/architecture/database-and-search.md:38` (the sentence "So `items.reading_progress` stays ..."); `migrations/0000_library.sql:48,55`; `migrations/0002_one_digest.sql:210,212`; `migrations/meta/0008_snapshot.json:1408-1410,1506-1508`; `test/one-digest-migration.test.ts:22`.
+- Proof: `grep -rn "reading_progress\|readingProgress\|read_at_end"` over the repository finds no write and no read of a value outside the migrations and the test of a migration. The test itself says "no code writes the column and no Export holds it". Use ended with 0bc2eac0 (2026-12-30, #1440); 71e9f1fc (2026-12-30, #1441) added `leftOut` and `NOT_COMPARED`.
+- Must keep working: `opened`, and that opening an Item does not raise its revision (`READING_COLUMNS` must keep `opened`). The rule that a CHECK needs a constraint name and a refused example.
+- Needs a step first: the new single baseline of the migrations (roadmap item 1), because the table cannot be rebuilt in place. Convert the owner's databases with it. Read-only check: `select count(*) from items where reading_progress is not null` must be 0 (0002 already sets it to NULL).
+- Confidence: high
+
+
+### S55-6 Column `items.reading_progress`, always null
+- Kind: removal
+- What / which older thing it serves: reading progress, a removed feature. Found while following `table-rows.ts`, which cannot hold the column because it is left out of the Export.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` stays); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38` (the half sentence about the column); `migrations/0000_library.sql:48`, `:55`; `migrations/0002_one_digest.sql:210-212`; `migrations/meta/0008_snapshot.json:1408`, `:1506`.
+- Proof: `git grep -n "readingProgress\|reading_progress"` finds no read and no write in `src` or `web` beyond the schema, the left-out list and the trigger list. The doc line says that it stays "always null, because a table CHECK names it", so only because an existing `items` table cannot be rebuilt. 71e9f1fc (2026-12-30, #1441) emptied it.
+- Must keep working: `items.opened`, and the triggers that treat a change of `opened` as no change of content.
+- Needs a step first: stored data. The new baseline has to leave the column out, and the owner's databases need a conversion that does not run the cascades of `items`. Read-only check: `select count(*) from items where reading_progress is not null` must be 0.
+- Confidence: high
+
+
+### A1-1 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress of the removed "Started" and Read states. The column is always NULL. Two CHECKs, a trigger list and an Export exclusion exist only because the column does.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`/`MAX`), `:30-33` (`readingProgressColumn`, `items_reading_progress_check`), `:54` (column), `:64-67` (`items_read_at_end_check`, always true today); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; keep `opened`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`; keep `added_by_token`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries); `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38` (the sentence "So `items.reading_progress` stays, always null"); `migrations/0000_library.sql:48,55`; `migrations/0002_one_digest.sql:210,212` (conversion); `migrations/meta/0008_snapshot.json:1408-1410,1508`
+- Proof: `grep -rn "reading_progress\|readingProgress"` over the repository gives only the places above, `CHANGELOG.md:30` and nothing that reads or writes a value. The test file itself says "no code writes the column and no Export holds it". Added by 0511eadb (2026-12-06, #967) and 740da0e2 (#1021). The need ended with 0bc2eac0 (2026-12-30, #1440, "an Item is only new or opened"); 71e9f1fc (#1441) converted the values.
+- Must keep working: `items.opened` and its exclusion from `item_revisions`; `added_by_token` left out of the Export.
+- Needs a step first: the new baseline, because a table CHECK names the column and the docs forbid a rebuild of `items` in place (its cascades). Check on the owner's database: `select count(*) from items where reading_progress is not null` must give 0.
+- Confidence: high
+
+
+### A4-6 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress removed on 2026-12-30.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `_MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` stays); `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`; `migrations/meta/0008_snapshot.json:1408-1410,1508`; `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`), `test/one-digest-migration.test.ts:22`; `tools/checks/writes/derived-rows.ts:320`.
+- Proof: search `reading_progress|readingProgress`: no write and no read in `src` outside the schema, the left-out list and the trigger builder. `docs/architecture/database-and-search.md:38` says it "stays, always null, because a table CHECK names it". 0511eadb (2026-12-06, #967) brought it in, 0bc2eac0 (2026-12-30, #1440) ended the use, 71e9f1fc (#1441) cleared the values.
+- Must keep working: `opened`, and that opening an Item raises no Item revision.
+- Needs a step first: a new baseline and a conversion, because the column cannot be dropped in place. Check: `select count(*) from items where reading_progress is not null` gives 0.
+- Confidence: high.
+
+
+### B1-3 `items.reading_progress` and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: Reading progress, a feature that is gone. The column is always null and stayed only because a table CHECK names it and `items` must not be rebuilt.
+- Places: `src/core/schema/item-tables.ts:19-20` (READING_PROGRESS_MIN/MAX), `:30-33` (readingProgressColumn), `:54`, `:64-67` (items_read_at_end_check); `src/features/item/core/item-revision-triggers.ts:8` (the name in READING_COLUMNS; `opened` stays); `src/features/backup/core/backup-item-table.ts:31` (leftOut); `test/restore-row-rules.test.ts:27-30` (NOT_COMPARED) and `:160` (its filter, then empty); `tools/checks/writes/derived-rows.ts:320`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`; `migrations/0002_one_digest.sql:210-212`; `migrations/meta/0008_snapshot.json:1408,1506`; `test/one-digest-migration.test.ts:22`.
+- Proof: no code writes or reads it (`grep -rnE "reading_progress|readingProgress"` over src, web, test, tools and docs gives only the places above). Brought in by 0511eadb (2026-12-06, #967). Its writer and route were removed by 0bc2eac0 (2026-12-30, #1440), and 71e9f1fc (#1441) emptied the column.
+- Must keep working: `items.opened`; the trigger that raises no Item revision when only `opened` changes; `added_by_token` stays in leftOut.
+- Needs a step first: `items` has to be recreated in each real database (see B1-1). Check: `select count(*) from items where reading_progress is not null` must give 0.
+- Confidence: high
+
+
+### B2-6 `reading_progress` in the revision trigger generator
+- Kind: removal
+- What / which older thing it serves: `READING_COLUMNS` leaves the column `reading_progress` out of `item_revisions_items_update`. The column has been null in every row since `0002_one_digest.sql`, and no code writes it. It stays only because `items` cannot be rebuilt by a migration (`docs/architecture/database-and-search.md:38`). A new baseline removes that reason.
+- Places: `src/features/item/core/item-revision-triggers.ts:8`. The rest of the column: `src/core/schema/item-tables.ts:18-19` (the two limits), `:30-33`, `:54`, `:65-67` (`items_read_at_end_check`), `src/features/backup/core/backup-item-table.ts:31`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`, `migrations/0002_one_digest.sql` (sets it to null).
+- Proof: `grep -rn "readingProgress\|reading_progress" src web` finds only those declarations; no captured update sets it.
+- Must keep working: `opened` stays in the set, because opening an Item must not raise its revision (`docs/architecture/decisions-and-evidence.md:67`).
+- Needs a step first: the column goes in the new baseline. Read-only check on the old database: `select count(*) from items where reading_progress is not null` gives 0.
+- Confidence: high
+
+
+### H1-8 `items.reading_progress`, a column that is always null, with its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading position in percent, removed on 2026-12-30. The app no longer tracks how far the owner read.
+- Places:
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `_MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`)
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut`; keep `added_by_token`)
+  - `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; keep `opened`)
+  - `tools/checks/writes/derived-rows.ts:320`
+  - `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries)
+  - `migrations/0000_library.sql:48`, `:55`; `migrations/0002_one_digest.sql:210`, `:212`; `migrations/meta/0008_snapshot.json:1408-1410`, `:1508` (generated)
+  - `test/one-digest-migration.test.ts:22` (goes with H1-10)
+  - `docs/architecture/database-and-search.md:38`
+- Proof: `git grep -E 'reading_progress|readingProgress'` finds no writer and no reader in `src`. 71e9f1fc (#1441) set every value to null and kept the column only because a rebuild of `items` is dangerous on a filled database.
+- Must keep working: `items.opened`; the rule that opening an Item does not raise its revision.
+- Needs a step first: do it in the single baseline (H1-10). An existing database needs a rebuilt `items` table, or a fresh database filled by a Restore. Check: `SELECT count(*) FROM items WHERE reading_progress IS NOT NULL;` must be 0.
+- Confidence: high
+
+
+### H2-11 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress of builds before the opened/new rule. The column stays, always null.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (two CHECKs); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30`; `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`; `migrations/meta/0008_snapshot.json:1408`; `docs/architecture/database-and-search.md:38`; `test/one-digest-migration.test.ts:22`.
+- Proof: no code writes it (grep `readingProgress`: the schema and the check list only). Added by 0511eadb (2026-12-06, #967). The doc says that it stays only because `items` cannot be rebuilt in a migration; one new baseline has no such limit.
+- Must keep working: `opened`, which must stay outside the revision trigger (`READING_COLUMNS` keeps that name).
+- Needs a step first: the new baseline (H2-13). Check: `select count(*) from items where reading_progress is not null` is 0.
+- Confidence: high
+
+
+### H3-7 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: nothing. The column is always null and stays only because `items` cannot be rebuilt by a migration.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (column, `items_reading_progress_check`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (left out of the Export); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`) and the trigger SQL made from it; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`; `migrations/0002_one_digest.sql:210-212`; `migrations/meta/0008_snapshot.json:1410,1506`.
+- Proof: added by 0511eadb (2026-12-06, #967), ended by 71e9f1fc (2026-12-30, #1441). No code writes it.
+- Must keep working: the other parts of the Read state on `items`, and the revision triggers for them.
+- Needs a step first: goes with the new baseline (H3-15). Check: `select count(*) from items where reading_progress is not null` is 0.
+- Confidence: high
+
+
+### H4-2 The column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress of builds from 2026-12-06 to 2026-12-30. It stayed because D1 cannot drop a column that a table CHECK names.
+- Places:
+  - `src/core/schema/item-tables.ts:19-20` `READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`; `:30-33` `readingProgressColumn`; `:54` the column; `:64-67` `items_read_at_end_check`
+  - `src/features/item/core/item-revision-triggers.ts:8` `READING_COLUMNS` holds `reading_progress`, and the generated triggers follow from it
+  - `src/features/backup/core/backup-item-table.ts:31` `leftOut`
+  - `tools/checks/writes/derived-rows.ts:320`
+  - `test/restore-row-rules.test.ts:28-29`, `test/one-digest-migration.test.ts:22`
+  - `docs/architecture/database-and-search.md:38`
+  - `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`, `migrations/meta/0008_snapshot.json`
+- Proof: `0511eadb` (2026-12-06, #967) added it. `0bc2eac0` (2026-12-30, #1440) ended the feature, and `71e9f1fc` (2026-12-30, #1441) emptied it and says it "stays and is empty". No code writes it. The search for `reading_progress|READING_PROGRESS|readingProgress|items_read_at_end` gives only the places above.
+- Must keep working: `items.opened` and its trigger rule. Keep "opened" in `READING_COLUMNS`.
+- Needs a step first: it goes with the new baseline (H4-4), because a migration cannot drop it on D1. Read-only check: `select count(*) from items where reading_progress is not null` must give 0.
+- Confidence: high
+
+
+### H5-1 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading position that builds before "one Digest form" stored. No code reads or writes it now. It stays only because a table CHECK names it and `items` must not be rebuilt.
+- Places:
+  - `src/core/schema/item-tables.ts:19,20` (`READING_PROGRESS_MIN/MAX`), `:30-32` (`readingProgressColumn`, CHECK `items_reading_progress_check`), `:54` (`readingProgress`), `:64-67` (CHECK `items_read_at_end_check`)
+  - `src/features/item/core/item-revision-triggers.ts:8` (take `"reading_progress"` out of `READING_COLUMNS`, keep `"opened"`)
+  - `src/features/backup/core/backup-item-table.ts:31` (take it out of `leftOut`, keep `added_by_token`)
+  - `tools/checks/writes/derived-rows.ts:320` (`"readingProgress"`)
+  - `test/restore-row-rules.test.ts:28,29` (the two exceptions; check whether the map is then empty and can go), `test/one-digest-migration.test.ts:22` (goes with H5-7)
+  - `docs/architecture/database-and-search.md:38` (the sentence that explains why it stays)
+  - `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`, `migrations/meta/0008_snapshot.json`
+- Proof: `git grep -E "reading_progress|readingProgress|READING_PROGRESS|items_read_at_end"` gives only the places above plus `CHANGELOG.md:30`; none writes a value. Brought in by 0511eadb (2026-12-06, #967) and 740da0e2 (2026-12-12, #1021); ended by 71e9f1fc (2026-12-30, #1441), whose migration sets every value to null.
+- Must keep working: `items.opened`, and an open of an Item not counting as a changed revision (`READING_COLUMNS`).
+- Needs a step first: the baseline (H5-7). Check: `select count(*) from items where reading_progress is not null` gives 0.
+- Confidence: high
+
+
+### H6-6 items.reading_progress and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: Reading progress, removed by 0bc2eac0 (2026-12-30, #1440). The column is always null.
+- Places: `src/core/schema/item-tables.ts:19,20,30-33,54,64-67` (`READING_PROGRESS_MIN/MAX`, `readingProgressColumn`, `readingProgress`, `items_read_at_end_check`); `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`; `migrations/meta/0008_snapshot.json:1408-1414,1506-1509`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` stays); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED` entries); `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`.
+- Proof: `rg 'readingProgress|reading_progress|READING_PROGRESS|read_at_end'` finds no writer and no reader besides these. The test itself says "no code writes the column and no Export holds it".
+- Must keep working: `items.opened` and its place in `READING_COLUMNS` (opening an Item does not raise its revision).
+- Needs a step first: the column is named by a table CHECK, so it goes only with the one baseline (H6-8) or a rebuild of `items`, which cascades. Check: `select count(*) from items where reading_progress is not null` is 0 after migration 0002.
+- Confidence: high
+
+
+### H7-7 `items.reading_progress`, always null
+- Kind: removal
+- What / which older thing it serves: Read state, removed by 0bc2eac0 (2026-12-30, #1440).
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (custom column type, `items_read_at_end_check`), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`), `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28-29`, `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210-212`, `test/one-digest-migration.test.ts:22`.
+- Proof: SR `reading_progress|readingProgress|read_at_end`: no writer and no reader. The test file says "no code writes the column and no Export holds it". The doc says that it stays only because an `items` rebuild on D1 is not allowed.
+- Must keep working: the `opened` flag and the revision triggers, which must still leave out `opened`.
+- Needs a step first: the new baseline. Existing databases must be made anew from it, by Export and Restore, because D1 cannot drop the column.
+- Confidence: high
+
+
+### T1-3 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the percentage read of builds before 0002. The column is always null and stays only because `items` cannot be rebuilt safely by a migration.
+- Places: `src/core/schema/item-tables.ts:19-20` (the two limits), `:30-33` `readingProgressColumn`, `:54`, `:64-67` `items_read_at_end_check`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`, and so the generated item revision trigger in the migrations); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`; migrations 0000 and 0002
+- Proof: `git grep -E 'reading_progress|readingProgress'` finds no writer and no reader of the value in `src`, `web`, `extension` or `bot`. `restore-row-rules.test.ts` says "no code writes the column and no Export holds it". 0002 sets it to null (71e9f1fc, 2026-12-30, #1441).
+- Must keep working: `opened`, which stays in `READING_COLUMNS`; the item revision triggers for all other columns.
+- Needs a step first: do it with the new baseline (T1-2). An existing database keeps the column unless it is rebuilt, for example by restoring a fresh Export of the new build into an empty Instance. Check: `select count(*) from items where reading_progress is not null` must give 0.
+- Confidence: high
+
+
+### T2-2 `items.reading_progress` and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading progress of builds before #1440. The column stays only because the existing `items` table cannot be rebuilt in a migration.
+- Places:
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`)
+  - `src/features/item/core/item-revision-triggers.ts:8,84` (`READING_COLUMNS`; `opened` stays in the set)
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut`)
+  - `tools/checks/writes/derived-rows.ts:320`
+  - `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED` and its use), `test/one-digest-migration.test.ts:22`
+  - `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`, `migrations/meta/0008_snapshot.json`
+  - `docs/architecture/database-and-search.md:38`
+- Proof: search for `reading_progress|readingProgress` over the repository finds no write outside migrations and that migration's test, and no read. `test/restore-row-rules.test.ts:28` says "no code writes the column and no Export holds it". Its use ended with 0bc2eac0 (30 Dec 2026, #1440).
+- Must keep working: `opened`, and the revision triggers that ignore it.
+- Needs a step first: goes only with the new baseline (T2-1). Existing databases need their column removed by a table rebuild with foreign keys off, or a move through Export and Restore. A Restore needs the same newest migration and layout, so plan the move with T2-1. Check: `select count(*) from items where reading_progress is not null` gives 0.
+- Confidence: high
+
+
+### S01-3 The value 'reddit' in the CHECK of thread_comments.source
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments of an earlier build.
+- Places: `migrations/0000_library.sql:744`; `src/core/schema/thread-tables.ts:63` (the literal list `["reddit", "x"]`, which should use `THREAD_SOURCES` like `:33`); `docs/architecture/database-and-search.md:38` (“and the CHECK of `thread_comments` still names Reddit”); `migrations/meta/0008_snapshot.json`. `test/restore-row-rules.test.ts:40` leaves `"reddit"` out of the tried values, unlike `:39`, and can take it.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only insert outside Restore is `commentInsert` in `src/features/item/core/thread-store.ts`, which copies the Source of an Item that has a thread, and only X reads give a thread. `0002` deletes the Reddit rows. 71e9f1fc (#1441) removed Reddit from `THREAD_SOURCES` and wrote the old list into the schema in the same commit.
+- Must keep working: X replies. A Restore row with another Source is still refused, then by the narrower CHECK.
+- Needs a step first: a rebuild of `thread_comments` with its triggers. Read-only check: `SELECT count(*) FROM thread_comments WHERE source <> 'x'` gives 0.
+- Confidence: high
+- Note: S01-6 removes the whole column and then covers this one.
+
+
+### S02-3 `thread_comments` still allows the source `reddit`
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments. Threads are X only today.
+- Places:
+  - `src/core/schema/thread-tables.ts:63`: `listed(["reddit", "x"])`. Use the same rule as `threads` at `:33`.
+  - `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json:2834-2836`
+  - `docs/architecture/database-and-search.md:38`: the last half sentence
+  - `test/restore-row-rules.test.ts:40`: the group leaves out `"reddit"`, unlike `threads` at `:39`. Add it once the rule is narrow.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). Thread rows are written from X threads only (`item-publish.ts:49`, `supplied-publish.ts:80`). In the throwaway database the CHECK of `thread_comments` accepted `reddit`, and `threads` refused it. The need ended with 1a54df54 (#1438) and 71e9f1fc (2026-12-30, #1441).
+- Must keep working: the column `source` and the composite foreign key to `items`. They refuse a thread on an Item of another Source, for example from a forged Export.
+- Needs a step first: do it inside the baseline of S02-1. Check: `SELECT count(*) FROM thread_comments WHERE source = 'reddit'` must be 0. Migration 0002 deletes these rows.
+- Confidence: high
+
+
+### S03-8 `reddit` allowed as the source of a stored comment
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), `migrations/0000_library.sql:744`, `migrations/meta/*_snapshot.json` (`0008_snapshot.json:2834`), fixture `test/one-digest-migration.test.ts:29`
+- Proof: every comment needs an X thread (S03-6); the check on `threads` already allows only `x`. 0002 deletes the Reddit rows. Ended by 1a54df54 (#1438) and 71e9f1fc (#1441).
+- Must keep working: X comments.
+- Needs a step first: goes with the new baseline schema. Check: `select count(*) from thread_comments where source = 'reddit'`
+- Confidence: high
+
+
+### S07-4 CHECK on `thread_comments` still allows `reddit`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, which no build stores since Reddit links are saved with their title only.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check` (`listed(["reddit", "x"])`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834-2836`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sibling `threads_source_check` was already rebuilt to `= 'x'` in `migrations/0002_one_digest.sql:170`. 1a54df54 (2026-12-30, #1438) made Reddit title-only. 71e9f1fc (2026-12-30, #1441) deleted the Reddit rows and replaced the shared constant with the literal list, so that this table did not have to be rebuilt.
+- Must keep working: the foreign key `(item_id, source)`, and the refusal of any source other than `x`.
+- Needs a step first: do it in the next single baseline, because SQLite must rebuild the table. Read-only check: `select count(*) from thread_comments where source = 'reddit'` gives 0.
+- Confidence: high
+
+
+### S08-4 `reddit` in the CHECK of `thread_comments`
+- Kind: removal (found while following the Highlights on comments; the file belongs to another share)
+- What / which older thing it serves: stored Reddit comments, which Threadsift no longer reads or keeps.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json:2834`, `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit"). `test/restore-row-rules.test.ts` leaves `reddit` out of its `thread_comments` values, while its `threads` values include it; add it there afterwards.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts`), and the CHECK of `threads` already allows only `x`. `migrations/0002_one_digest.sql:153` deleted every Reddit row. The widened literal came with 71e9f1fc (30 December 2026, #1441), because that migration did not rebuild the table.
+- Must keep working: the CHECK itself stays as `source = 'x'`, like the one of `threads`, and refuses any other Source.
+- Needs a step first: it goes with the single baseline. Read-only check: `select count(*) from thread_comments where source = 'reddit'` must answer 0.
+- Confidence: high
+
+
+### S09-2 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads saved by older builds.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; the snapshot `migrations/meta/0008_snapshot.json`; `test/restore-row-rules.test.ts:39` (its table lists only `threads`, because the comments' CHECK still lets "reddit" through).
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and `threads` already has CHECK `source = 'x'` (`thread-tables.ts:33`). Reddit threads ended with 1a54df54 (2026-12-30, #1438). 71e9f1fc (2026-12-30, #1441) deleted those rows in `migrations/0002_one_digest.sql` but narrowed only `threads`.
+- Must keep working: a forged Export row with another source stays refused. `= 'x'` refuses it, and "reddit" too.
+- Needs a step first: `select count(*) from thread_comments where source = 'reddit';` must give 0. 0002 already deletes them.
+- Confidence: high
+
+
+### S13-6 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of saved Reddit threads, which no build stores since 71e9f1fc (2026-12-30, #1441).
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `migrations/0000_library.sql:744` (CHECK `thread_comments_source_check`) and the snapshot; `test/restore-row-rules.test.ts:40` (the row leaves out `reddit`, unlike `:39` for `threads`); `docs/architecture/database-and-search.md:38`, "the CHECK of `thread_comments` still names Reddit"
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and `threads` has the narrow CHECK. `migrations/0002_one_digest.sql` deletes the Reddit rows. The doc calls it a leftover of the rule against rebuilds.
+- Must keep working: Restore refuses a zip row with the source `reddit`.
+- Needs a step first: part of the new baseline. Read-only check: `select count(*) from thread_comments where source <> 'x'` gives 0.
+- Confidence: high
+
+
+### S20-8 The database and the X check still allow for Reddit comments
+- Kind: removal
+- What / which older thing it serves: `thread_comments` rows with the Source `reddit`.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`, becomes the check that `threads` has in `:33`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834`; the filters `source = 'x'` in `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit"); `test/restore-row-rules.test.ts:39-40` (compares accepted values of the two tables).
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only writer is `commentInsert`, for X threads. Migration 0002 deleted the Reddit rows (`:153`) but did not rebuild this table, and the doc line says so.
+- Must keep working: a Restore refuses a comment row with another Source; the narrowed CHECK does that.
+- Needs a step first: do it with the one new baseline (roadmap item 1), because SQLite changes a CHECK only by a rebuild. Read-only check: `select count(*) from thread_comments where source <> 'x'` gives 0.
+- Confidence: high for the CHECK and the doc sentence; high that the three filters change no result.
+
+
+### S35-10 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: saved Reddit threads, which are gone.
+- Places: `src/core/schema/thread-tables.ts:63` (use `THREAD_SOURCES`, as `threads_source_check` at `:33` does), `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json:2834-2836`, `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit").
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), so no code can write another value. The readers filter on `'x'` (`x-check-ids.ts:12`, `thread-removal.ts:40`, `x-check-locate.ts:86`). `migrations/0002_one_digest.sql:153` deletes the old rows. The literal list came with 71e9f1fc (2026-12-30, #1441).
+- Must keep working: the CHECK refuses every other source.
+- Needs a step first: new baseline, as in S35-9. Check: `select count(*) from thread_comments where source <> 'x'` gives 0.
+- Confidence: high
+
+
+### S38-3 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads that builds before #1438 saved. No build stores one now.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`); `migrations/0000_library.sql:744`; the same CHECK in `migrations/meta/0008_snapshot.json`; `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit"). `test/restore-row-rules.test.ts:39-40` tries "reddit" for `threads` only and leaves it out for `thread_comments`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads` already has the narrow CHECK (`thread-tables.ts:33`). `thread-store.ts:90,108` copies the source of the Item, and only an X link yields a thread. Migration 0002 deletes the Reddit comments and left the CHECK alone. Need ended by 1a54df54 (2026-12-30, #1438) and 71e9f1fc (2026-12-30, #1441).
+- Must keep working: the CHECK itself, narrowed to X as in `threads`, and the composite foreign key to `items (id, source)`.
+- Needs a step first: the new baseline. Read-only check: `select count(*) from thread_comments where source = 'reddit';` must give 0 (migration 0002 deletes them).
+- Confidence: high
+
+
+### S45-5 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads that builds before 30 December 2026 saved.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744` (and `:759` for `threads`, which `0002_one_digest.sql:170` already narrowed); `migrations/meta/0008_snapshot.json:2834`; the last clause of `docs/architecture/database-and-search.md:38`. The case `threads: [{ source: ["x", "reddit", UNKNOWN] }]` in `test/restore-row-rules.test.ts:39` checks that `threads` refuses it; when both CHECKs are the same, `thread_comments` at `:40` can take the same list.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the only writer copies the source of an Item whose content was parsed as an X thread (`src/features/item/core/thread-store.ts` `commentInsert`; `threads` with the same source refuses anything but `x`). Reddit content ended with 1a54df54 (2026-12-30, #1438); the literal list came with 71e9f1fc (2026-12-30, #1441), and `migrations/0002_one_digest.sql:153` deletes the Reddit rows. The doc line says it stays only because rebuilding is awkward, which a baseline removes.
+- Must keep working: refusal of any other source in a forged Restore zip; the narrowed CHECK does that.
+- Needs a step first: the new baseline. Check: `select count(*) from thread_comments where source = 'reddit'` is 0.
+- Confidence: high
+
+
+### S48-5 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: Reddit comments that earlier builds stored. Migration 0002 deleted them; Reddit Items are Link-only.
+- Places: `src/core/schema/thread-tables.ts:63` (use `THREAD_SOURCES`, as `threads_source_check` does at `:33`), and the import of `listed` there if it is then unused; `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json:2834-2836`; the end of the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and types the column at `thread-tables.ts:41`. The one insert into the table in `src` is `src/features/item/core/thread-store.ts:104`. The doc names the CHECK as a leftover that a rebuild would have to remove.
+- Must keep working: comments of X Items; the refusal of any other source, which the narrower CHECK then makes.
+- Needs a step first: with the baseline of S48-1. Read-only check: `select count(*) from thread_comments where source = 'reddit'` answers 0.
+- Confidence: high
+
+
+### S49-2 The `reddit` branch of the check on `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, which no build has written since 1a54df54.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json` (`thread_comments_source_check`). Compare `threads_source_check` in the same file at `:33`, which already allows `x` only.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), so the column's own type excludes `reddit`. The only writers are `commentInsert` (`src/features/item/core/thread-store.ts:103`), called for X threads, and Restore. 1a54df54 (2026-12-30, #1438) ended the reading of Reddit threads; 71e9f1fc (2026-12-30, #1441) deleted the rows (`migrations/0002_one_digest.sql:153`), rebuilt `threads` with the narrow check, and wrote the literal list here because it did not rebuild `thread_comments`.
+- Must keep working: the check for `x`. It then also refuses a forged Export with Reddit comments, which today's check admits.
+- Needs a step first: the change needs a table rebuild, so do it in the one new baseline (roadmap item 1). Check: `select count(*) from thread_comments where source <> 'x';` is 0 once `0002_one_digest.sql` ran.
+- Confidence: high
+
+
+### S52-2 The value `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: stored comments of Reddit threads. The CHECK of the sister table `threads` was already narrowed to `x`; this one was left wide so that the migration did not have to rebuild the table.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`, which should be `THREAD_SOURCES` like `:33`; the import `listed` stays, `:83` uses it); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834`. No test expects `reddit` to be accepted: `test/restore-row-rules.test.ts:40` lists only `x` and an unknown value.
+- Proof: the only insert is `commentInsert` (`src/features/item/core/thread-store.ts:104-125`), always beside `headerInsert` for the same Item and Source, and the CHECK of `threads` refuses `reddit`. The column's own type is `THREAD_SOURCES` = `["x"]`. `0002_one_digest.sql` deletes every Reddit comment (`DELETE FROM thread_comments WHERE source = 'reddit'`). Commits: 4a79c3ab (2026-11-21, #685) added the column and the CHECK for both Sources; 71e9f1fc (2026-12-30, #1441) ended the need and wrote the literal list by hand.
+- Must keep working: a row with another Source is still refused, by the narrowed CHECK, by the foreign key to `items(id, source)` and in a Restore by the cell rule of the column.
+- Needs a step first: none beyond the new baseline, because the change needs a table rebuild. Read-only check: `select count(*) from thread_comments where source <> 'x';` must give 0.
+- Confidence: high
+
+
+### S53-2 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: stored comments of Reddit threads, which no build can fetch any more.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit"); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834-2835`; `test/restore-row-rules.test.ts:40` tries only `["x", UNKNOWN]`, so it silently skips the value on which the CHECK and Restore differ.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the only insert is `commentInsert` in `src/features/item/core/thread-store.ts`, and Restore takes only enum values. Reading of Reddit threads ended with 1a54df54 (2026-12-30, #1438); 71e9f1fc (#1441) cut `THREAD_SOURCES` and `threads_source_check` to X but left this CHECK.
+- Must keep working: the CHECK for `'x'`, unless S53-3 goes too. Reddit links stay Items without a thread, so `SOURCES` and `KINDS` keep Reddit.
+- Needs a step first: the new baseline. Read-only check: `select count(*) from thread_comments where source <> 'x'` must be 0.
+- Confidence: high
+
+
+### S55-2 `reddit` in the source CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit posts, which Threadsift stored until 71e9f1fc. The CHECK stayed only because the conversion did not rebuild tables that existing databases hold.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`; should follow `THREAD_SOURCES`, as `threads_source_check` in line 33 does); `migrations/0000_library.sql:744`; the entry `thread_comments_source_check` in `migrations/meta/0008_snapshot.json`; the end of the sentence in `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit").
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and it is the enum of the column (`thread-tables.ts:41`). The only insert, `commentInsert` in `src/features/item/core/thread-store.ts`, runs beside `headerInsert`, whose table already allows only `x`. Text pasted for a Reddit Item goes to `items.post_text` (`src/features/item/core/pasted-text.ts:91`), not to comments. 71e9f1fc (2026-12-30, #1441) took `reddit` out of `THREAD_SOURCES`, deleted the stored rows in `0002_one_digest.sql` and wrote the two-value list into the schema by hand.
+- Must keep working: X replies; Restore still refuses a row with another source. The CHECK then also refuses `reddit`.
+- Needs a step first: stored data. A new baseline or a rebuild of the table changes the CHECK. Read-only check: `select count(*) from thread_comments where source <> 'x'` must be 0.
+- Confidence: high
+
+
+### S58-1 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit posts that builds before #1438 stored. Today only X Items have threads (`THREAD_SOURCES = ["x"]`), and `threads` already allows only `x`.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `migrations/0000_library.sql:744` (and `:759`, the old check of `threads`, replaced in `migrations/0002_one_digest.sql:170`); `migrations/0002_one_digest.sql:153` (deletes the Reddit rows but leaves the CHECK); `migrations/meta/0008_snapshot.json:2834`. `test/restore-row-rules.test.ts:39-40` compares `reddit` for `threads` but leaves it out for `thread_comments`, so the test hides the difference; add it when the CHECK is narrowed.
+- Proof: the only writer is `commentInsert` (`src/features/item/core/thread-store.ts:103`), called through `threadWrites` for a parsed X thread; its source is that of the Item. The other writer is Restore, whose tables come from an Export of these rows. #1438 (1a54df54, 2026-12-30) removed every reader of Reddit comments, and #1441 (71e9f1fc, 2026-12-30) deleted the stored rows, narrowed `threads` and wrote the literal list `["reddit", "x"]` here. I ran all migrations on an empty database: the final table still says `in ('reddit', 'x')`.
+- Must keep working: a row with any source other than `x` is refused, also from a Restore.
+- Needs a step first: every Instance must have run migration 0002. Read-only check: `select count(*) from thread_comments where source <> 'x'` must be 0. Do it in the new baseline, because SQLite has to rebuild the table to change a CHECK.
+- Confidence: high
+
+
+### A2-1 The database still accepts Reddit comments
+- Kind: removal
+- What / which older thing it serves: the CHECK on `thread_comments.source` accepts `'reddit'`. It serves the Reddit comments that builds before 30 Dec 2026 saved.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, and the import of `listed` stays because other CHECKs use it); `migrations/0000_library.sql:744`; `migrations/0002_one_digest.sql:153` (deletes the old rows); `migrations/meta/0008_snapshot.json:2834-2836`; `docs/architecture/database-and-search.md:38` (names this leftover and the reason it could not be migrated); `test/one-digest-migration.test.ts:28-29` (inserts such a row before the migration). `test/restore-row-rules.test.ts:39-40` tries `'reddit'` for `threads` but leaves it out for `thread_comments`, which hides the difference.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only insert is `commentInsert` (`src/features/item/core/thread-store.ts:103`), and only X parsing makes a thread. A Restore already refuses `'reddit'`, because it takes the values from the column's enum. The writers ended with 1a54df54 (30 Dec 2026, #1438). Migration 0002 (71e9f1fc, 30 Dec 2026, #1441) deleted the rows and kept the CHECK only because D1 cannot change a CHECK without a table rebuild. A baseline removes that reason.
+- Must keep working: the CHECK that accepts only `'x'`, if the column stays (see A2-2). It rejects anything else.
+- Needs a step first: the owner's database must be on the baseline. Check: `select count(*) from thread_comments where source <> 'x'` must be 0. Migration 0002 already made it 0.
+- Confidence: high
+
+
+### A4-7 `thread_comments` still accepts Reddit
+- Kind: removal
+- What / which older thing it serves: Reddit comments that earlier builds stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check` lists `reddit` and `x`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834-2835`; `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit").
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and types the column at `thread-tables.ts:41`; the sister table `threads` already allows only `x` (`thread-tables.ts:33`, `migrations/0002_one_digest.sql:170`). A Reddit Item is only `items` text (`src/features/item/core/pasted-text.ts:91`). 71e9f1fc (2026-12-30, #1441) removed the rows and narrowed `threads`.
+- Must keep working: X comments; the foreign key from `(item_id, source)` to `items`.
+- Needs a step first: new baseline. Check: `select count(*) from thread_comments where source <> 'x'` gives 0.
+- Confidence: high.
+
+
+### B1-4 The value `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments, which the product no longer keeps. `threads` was rebuilt without the value and `thread_comments` was not.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `test/restore-row-rules.test.ts:40` (tries only `x` and an unknown value, while `:39` also tries `reddit` for threads); `docs/architecture/database-and-search.md:38` (last clause); `migrations/0000_library.sql`; `migrations/meta/0008_snapshot.json`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the column's type is that list. The only insert is `src/features/item/core/thread-store.ts:104`. `migrations/0002_one_digest.sql:153` deleted the Reddit rows. Ended by 71e9f1fc (2026-12-30, #1441).
+- Must keep working: a Restore refuses a comment row with a source other than `x`. Items of the Source Reddit stay (saved links with title and community).
+- Needs a step first: `thread_comments` recreated in each real database. Check: `select count(*) from thread_comments where source <> 'x'` must give 0.
+- Confidence: high
+
+
+### H1-9 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments. Only X threads are stored now.
+- Places:
+  - `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`; use the form of `:33`)
+  - `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json` (generated; the value of `thread_comments_source_check`)
+  - `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit")
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` already allows only `x`. The rows were deleted by `migrations/0002_one_digest.sql:153`. Reddit comments ended with 1a54df54 (2026-12-30, #1438) and 71e9f1fc (#1441).
+- Must keep working: Reddit Items themselves (`reddit-post`, `reddit-comment`, a text pasted by hand).
+- Needs a step first: with the baseline (H1-10). Check: `SELECT count(*) FROM thread_comments WHERE source <> 'x';` must be 0.
+- Confidence: high
+
+
+### H2-12 `thread_comments` still admits Reddit
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, stored before #1438.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744` and the snapshot; `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads` already allows only `x` (`thread-tables.ts:33`). Named by de5a7793 (2026-11-26, #806); the need ended with 1a54df54 (2026-12-30, #1438).
+- Must keep working: refusal of other sources. Use the same rule as `threads`. The `source` columns and `items_id_source` stay, see below.
+- Needs a step first: the new baseline (H2-13). Check: `select count(*) from thread_comments where source <> 'x'` is 0.
+- Confidence: high
+
+
+### H3-8 The CHECK of `thread_comments` still names Reddit
+- Kind: removal
+- What / which older thing it serves: comments of Reddit Items, which are no longer stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834`; `docs/architecture/database-and-search.md:38`; the `thread_comments` source cases in `test/restore-row-rules.test.ts`.
+- Proof: 1a54df54 (2026-12-30, #1438) saves a Reddit link with its title only; 0002 deletes the comments. `src/features/item/core/thread-store.ts` writes only `x`.
+- Must keep working: comments of X threads. `items.source = 'reddit'` is current and stays.
+- Needs a step first: goes with the new baseline. Check: `select count(*) from thread_comments where source = 'reddit'` is 0.
+- Confidence: high
+
+
+### H4-3 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments of builds before 2026-12-30.
+- Places: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json`, `docs/architecture/database-and-search.md:38` (last clause). `migrations/0000_library.sql:759` has the same for `threads`, which `migrations/0002_one_digest.sql:170` already narrowed.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads.source` is checked against `'x'` alone (`src/core/schema/thread-tables.ts:33`). `migrations/0002_one_digest.sql:153` deletes the Reddit rows (`71e9f1fc`, #1441). No writer can produce the value.
+- Must keep working: the `source` columns, the unique index `items_id_source` and the composite foreign keys. The docs give the foreign keys as the reason for the index (`database-and-search.md:64`).
+- Needs a step first: goes with the new baseline (H4-4). Read-only check: `select count(*) from thread_comments where source = 'reddit'` must give 0.
+- Confidence: high
+
+
+### H5-2 Reddit in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, which older builds stored. Only X threads are stored now.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check` lists `["reddit", "x"]`; make it like `threads_source_check` at `:33`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json`; `docs/architecture/database-and-search.md:38` (last half of the sentence). `test/restore-row-rules.test.ts:39` proves a refusal of `reddit` for `threads` and may stay.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the foreign key to `threads` (which allows only `x`) already makes a `reddit` comment impossible. Ended by 71e9f1fc (#1441), `migrations/0002_one_digest.sql:153`.
+- Must keep working: Reddit Items themselves (`SOURCES`, the oEmbed reader, pasted text) are current.
+- Needs a step first: the baseline (H5-7). Check: `select count(*) from thread_comments where source = 'reddit'` gives 0.
+- Confidence: high
+
+
+### H6-7 `reddit` in the CHECK of thread_comments, and the constant `source` columns of the thread tables
+- Kind: removal (the `reddit` value); removal, my choice (the columns)
+- What / which older thing it serves: saved Reddit threads, whose reading ended in 1a54df54 (2026-12-30, #1438) and whose rows 0002 deleted.
+- Places:
+  - Value: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json:2834-2836`, `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts:41` leaves `reddit` out of the thread_comments case for this reason.
+  - Columns `threads.source`, `thread_comments.source`: `src/core/schema/thread-tables.ts:13,23,27-33,41,57-63`; unique index `items_id_source` (`src/core/schema/item-tables.ts:72`, `migrations/0000_library.sql:59`), which only the two foreign keys use; `src/core/contract/item-contract.ts:14,16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:5,90,108`; always-true filters `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts:36,41`; `test/table-rows.ts:52,58`; `test/restore-row-rules.test.ts:40,41`.
+- Proof: `threads` already allows only `x`, and today's only thread reader is X. `reddit` was kept because D1 cannot change a CHECK without a rebuild (doc line above). Source columns: 4a79c3ab (2026-11-21, #685).
+- Must keep working: X threads. With the columns gone, the database no longer refuses a thread on an Item that is not from X; that is the loss, so the columns may also stay.
+- Needs a step first: goes with the one baseline (H6-8). Check: `select count(*) from thread_comments where source <> 'x'` is 0. Dropping the columns changes the record layout, so older Exports are refused.
+- Confidence: high for the value, medium for the columns
+
+
+### H7-8 `reddit` allowed as Source of a stored comment
+- Kind: removal
+- What / which older thing it serves: saved Reddit threads, removed by 1a54df54 (2026-12-30, #1438).
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check` with `["reddit", "x"]`), `migrations/0000_library.sql:744`, `docs/architecture/database-and-search.md:38`.
+- Proof: the enum of the same column is `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` already allows only `x` (migration 0002, line 170).
+- Must keep working: a comment of an Item of another Source is still refused by the foreign key and the narrowed CHECK.
+- Needs a step first: the new baseline; check `select count(*) from thread_comments where source <> 'x'` is 0.
+- Confidence: high
+
+
+### T1-4 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Reddit comments that builds before 0002 stored.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check`; `migrations/0000_library.sql:744`; the clause "and the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`; `test/one-digest-migration.test.ts:27-29`
+- Proof: `threads` allows only `x` since 0002, and `test/restore-row-rules.test.ts:40` already compares the comments of an Export against `x` alone. 0002 deleted the Reddit comments (71e9f1fc, #1441).
+- Must keep working: the source `reddit` of `items`, which is in use. The CHECK with `x` alone refuses anything else.
+- Needs a step first: with the new baseline (T1-2). Check: `select count(*) from thread_comments where source = 'reddit'` must give 0.
+- Confidence: high
+
+
+### T2-3 The CHECK of `thread_comments` still accepts Reddit
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, stored before #1438.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, `listed(["reddit", "x"])`), the same CHECK in `migrations/0000_library.sql` and `migrations/meta/0008_snapshot.json`, `test/restore-row-rules.test.ts:39-40` (tests `reddit` for `threads` and leaves it out for `thread_comments`), `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` already accepts only `x`. The CHECK has its name since de5a7793 (26 Nov 2026, #806). Reddit threads ended with 1a54df54 (30 Dec 2026, #1438).
+- Must keep working: a Restore refuses a comment with another source. The CHECK `= 'x'` does that afterwards, or see T2-4.
+- Needs a step first: goes with the baseline. Check: `select count(*) from thread_comments where source <> 'x'` gives 0.
+- Confidence: high
+
+
+### S01-4 DEFAULT '[]' of digests.from_comments
+- Kind: removal
+- What / which older thing it serves: Digest rows that existed when `0002` added the column. `ALTER TABLE ... ADD` needs a default for a `NOT NULL` column.
+- Places: `migrations/0002_one_digest.sql:206`; `src/core/schema/digest-tables.ts:38`. Tests that lean on it: `test/digest-placed.test.ts:28`, `test/tidying.test.ts:133`, `test/tidy-opening.test.ts:33`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`, and the typed inserts at `test/digest-state.test.ts:50`, `test/guarded-delete-writes.test.ts:74`, `test/made-picture.test.ts:151`.
+- Proof: the only insert in the product is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), and its caller always gives the column (`src/features/digest/core/digest-publish.ts:78-85`, through `lines`). Restore requires the column (`src/features/backup/core/backup-tables.ts:90`). After removing the default, `tsc` reports errors in the three test files above and none in `src`. The repository's own rule at `docs/architecture/database-and-search.md:42` says a default belongs only where an insert leaves the column out.
+- Must keep working: `NOT NULL` and `digests_from_comments_check`, which refuse a wrong row.
+- Needs a step first: none for the data; it goes with the rebuild of S01-1.
+- Confidence: high
+
+
+### S02-4 The default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: Digest rows that existed when `0002` added the column. `ALTER TABLE ... ADD` of a NOT NULL column needs a default.
+- Places:
+  - `src/core/schema/digest-tables.ts:36-38`: `.default(...)`. Remove the import of `sql` if nothing else there uses it.
+  - `migrations/0002_one_digest.sql:206`, and the `default` of `from_comments` in `migrations/meta/0008_snapshot.json:427` and following
+  - Raw test inserts that leave the column out and must then name it: `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`
+- Proof: the only insert in the product is `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`), called from `digest-publish.ts:75-84`, which always gives the value. Restore writes every column listed in `backup-tables.ts:90`. The rule at `database-and-search.md:42` reads: "Give a column a DEFAULT only when an insert leaves it out." Brought in by 71e9f1fc (#1441).
+- Must keep working: the CHECK `digests_from_comments_check`, NOT NULL, and an empty list for a Digest without comments.
+- Needs a step first: no data step. Do it inside the baseline of S02-1.
+- Confidence: high for the product code. The list of tests comes from a search, so the first test run settles it.
+
+
+### S06-8 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: the Digests that existed when migration 0002 added the column. SQLite needs a default to add a NOT NULL column to a filled table.
+- Places: `src/core/schema/digest-tables.ts:38` the call `.default(…)`, `migrations/0002_one_digest.sql:206`, `migrations/meta/0008_snapshot.json`. The default also makes the field optional in the parameter type of `digestReplaced` (`src/core/digest-state/digest-stored.ts:141`). Raw test inserts that leave the column out: `test/tidy-opening.test.ts:33`, `test/digest-placed.test.ts:28`, `test/x-posts.test.ts:350`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, and the migration tests `test/tidy-migration.test.ts:22`, `test/one-digest-migration.test.ts:30`.
+- Proof: one place inserts Digests, `digestReplaced`, called only by `digestWrites` (`src/features/digest/core/digest-writes.ts:29`), whose type asks for every column. Restore writes the column from the zip (`backup-tables.ts:90`). In since 71e9f1fc (2026-12-30, #1441).
+- Must keep working: the check that the value is a JSON array.
+- Needs a step first: none; it goes with the new baseline (roadmap item 1).
+- Confidence: high
+
+
+### S18-6 DEFAULT '[]' on `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: rows that existed when the column was added. SQLite asks for a default when it adds a NOT NULL column to a filled table.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`; the snapshot in `migrations/meta`.
+- Proof: 71e9f1fc (#1441) added the column with `ALTER TABLE`. The only insert of the app is `digestReplaced` (`digest-stored.ts:145`), called from `digest-writes.ts:29` with a type that requires every column. Restore names the column too (`backup-tables.ts:90`). The repository's own rule: "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`).
+- Must keep working: the CHECK that the value is a JSON array.
+- Needs a step first: it changes the schema, so make it part of the new single baseline. No stored value changes. Tests that insert a Digest with raw SQL and no `from_comments` then need the column.
+- Confidence: high
+
+
+### S48-2 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `0002_one_digest.sql` added the NOT NULL column to a table that already held Digests, and SQLite demands a default for that. The default filled the Digests of the older build. Today every writer names the column.
+- Places:
+  - `src/core/schema/digest-tables.ts:36-38` (the `.default(…)` call on line 38), and the `sql` import on line 1, which only line 38 uses.
+  - `migrations/0002_one_digest.sql` (`ALTER TABLE digests ADD from_comments text DEFAULT '[]' NOT NULL …`), `migrations/meta/0008_snapshot.json` (generated; both change with the baseline).
+  - Tests that leave the column out and must name it afterwards: `test/guarded-delete-writes.test.ts:73-79`, `test/digest-state.test.ts:49-55`, `test/digest-placed.test.ts:28`, `test/made-picture.test.ts:151`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`. (`test/tidy-migration.test.ts:22` and `test/one-digest-migration.test.ts:30` go with S48-1.)
+- Proof: `insert(digests)` occurs once in `src`: `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`). Its only caller in `src` is `digestWrites` (`src/features/digest/core/digest-writes.ts:29`), whose `stored` is `Omit<typeof digests.$inferSelect, "id">`, so the type requires `fromComments`. The value comes from `digest-publish.ts:78-85`; a Digest that a caller supplies passes `fromComments: []` explicitly (`digest-publish.ts:108`). Restore names every column too (`backup-tables.ts:83-97`), and a record without the column is refused as `missing-column` (`restore-registry.ts:204-208`). The project's own rule at `docs/architecture/database-and-search.md:42` says: "Give a column a DEFAULT only when an insert leaves it out." Brought in by 71e9f1fc (2026-12-30, #1441).
+- Must keep working: NOT NULL and the CHECK that the text is a JSON array; saving a Digest with and without comment lines; Restore.
+- Needs a step first: none for the data. The change of the column belongs into the baseline of S48-1, because SQLite drops a default only with a rebuild of the table.
+- Confidence: high
+
+
+### S55-5 DEFAULT `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: Digest rows stored before the column existed. `ALTER TABLE ... ADD ... NOT NULL` needed a default for them.
+- Places: `src/core/schema/digest-tables.ts:36-38` (the `.default(...)` call); `migrations/0002_one_digest.sql:206`; `migrations/meta/0008_snapshot.json:427`. Only tests leave the value out, and they need it added: `test/tidy-opening.test.ts:33` (this share), `test/digest-placed.test.ts:28`, `test/digest-state.test.ts:49`, `test/guarded-delete-writes.test.ts:73`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`; also `test/tidy-migration.test.ts:22`, which goes with S55-1.
+- Proof: the only insert in `src` is `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`). Its only caller, `src/features/digest/core/digest-writes.ts:29`, passes a stored Digest that always has `fromComments`: a caller's Digest gets `[]` in `digest-publish.ts:108`. Restore writes the column from the Export (`backup-tables.ts:90`). The repository's own rule says "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`). Added by 71e9f1fc (2026-12-30, #1441).
+- Must keep working: the CHECK that the value is a JSON array, and NOT NULL. The type of `digests.$inferInsert` then requires the field.
+- Needs a step first: none for the data, because every row already holds a value. The schema change belongs in the new baseline.
+- Confidence: high
+
+
+### A1-3 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: rows of `digests` from before the column. `ADD COLUMN … NOT NULL` needs a default for them.
+- Places: `src/core/schema/digest-tables.ts:36-38` (the `.default` of `'[]'`); `migrations/0002_one_digest.sql:206`; `migrations/meta/0008_snapshot.json`; raw inserts in tests that leave the column out and must then name it: `test/tidy-opening.test.ts:33`, `test/digest-placed.test.ts:28`, `test/tidy-migration.test.ts:22`, `test/x-posts.test.ts:350`, `test/topic-fixtures.ts:18`, `test/tidying.test.ts:133` (`test/one-digest-migration.test.ts:30` goes with the migration)
+- Proof: the only application insert is `src/core/digest-state/digest-stored.ts:145`, whose type takes the whole row (`src/features/digest/core/digest-writes.ts:15-17`, `$inferSelect` without `id`); Restore writes every column of the record (`src/features/backup/core/backup-tables.ts:90`). `docs/architecture/database-and-search.md:42` says a column gets a DEFAULT only when an insert leaves it out. Commit 71e9f1fc (2026-12-30, #1441).
+- Must keep working: the CHECK that the value is a JSON array; `'[]'` as a written value.
+- Needs a step first: the new baseline. No stored value changes.
+- Confidence: high
+
+
+### A3-15 The default `'[]'` of `digests.from_comments`
+- Kind: removal, my choice
+- What / which older thing it serves: Digest rows from before migration 0002, which needed a value when the column was added.
+- Places: `src/core/schema/digest-tables.ts:38` `.default(sql\`'[]'\`)`; `migrations/0002_one_digest.sql:206` and the later snapshots. Tests that insert a Digest by SQL without the column: `test/x-posts.test.ts:350`, `test/tidying.test.ts:133`, `test/tidy-opening.test.ts:33`, `test/digest-placed.test.ts:28`, `test/topic-fixtures.ts:18`.
+- Proof: the one insert in `src` (`digest-stored.ts:145`) gets the value from `src/features/digest/core/digest-writes.ts:35`; Restore needs the cell (`src/features/backup/core/restore-digest-cells.ts:28`). d912940c (2026-12-28, #1400) removed 26 such defaults ("the default only hid a write that forgot one"); this one came later.
+- Must keep working: the check that the value is a JSON array.
+- Needs a step first: none for data, but SQLite needs a rebuild of the table `digests` to drop a default. Do it only together with a new baseline.
+- Confidence: high on the facts, low value. The defaults of `ai_settings_revision.language` (0002:93) and `highlights.note_revision` (0008:11) are not in this candidate: they are starting values of the same kind as `items.generation`.
+
+
+### B1-7 `DEFAULT '[]'` on `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: Digests stored before the column existed. `ALTER TABLE ... ADD ... NOT NULL` needs a default.
+- Places: `src/core/schema/digest-tables.ts:38`; `migrations/0002_one_digest.sql:206`; `migrations/meta/0008_snapshot.json`. Raw test inserts that leave the column out and must then name it: `test/x-posts.test.ts:350`, `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/topic-fixtures.ts:18`, `test/tidying.test.ts:133`.
+- Proof: the only production insert is `src/core/digest-state/digest-stored.ts:145`, and its callers always give fromComments (`src/features/digest/core/digest-publish.ts:62`, `:108`). A Restore requires the column (`backup-tables.ts:90`). The repo's rule is "Give a column a DEFAULT only when an insert leaves it out" (`database-and-search.md:42`). Brought in by 71e9f1fc (2026-12-30, #1441).
+- Must keep working: a Digest without comment lines stores `[]`.
+- Needs a step first: none for the data. Real databases keep the harmless default unless `digests` is recreated.
+- Confidence: high
+
+
+### H1-11 Column defaults that only an `ALTER TABLE ... ADD` or an older writer needed
+- Kind: removal
+- What / which older thing it serves: rows that existed when `digests.from_comments` was added.
+- Places:
+  - `src/core/schema/digest-tables.ts:36-38` (`.default(sql\`'[]'\`)` of `fromComments`)
+  - `migrations/0002_one_digest.sql:206`; `migrations/meta/0008_snapshot.json:427-429` (generated)
+- Proof: the one insert (`digestReplaced`, `src/core/digest-state/digest-stored.ts:139-146`) always gets `fromComments` from `src/features/digest/core/digest-publish.ts` (`...lines`). The project's own rule is "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`).
+- Must keep working: the CHECK on the column. Restore writes the column itself (`src/features/backup/core/backup-tables.ts:90`).
+- Needs a step first: with the baseline (H1-10). Raw inserts in tests that leave the column out would start to fail; run the database tests after the change.
+- Confidence: medium; typecheck and the tests after removal settle it. The default of `highlights.note_revision` stays: `src/features/item/core/highlight-save.ts:50-59` leaves it out. The default of `ai_settings_revision.language` stays unless the seed row names the language.
+
+
+### H2-14 Column defaults that only an `ALTER TABLE` needed
+- Kind: removal
+- What / which older thing it serves: rows that existed when 0002 added the columns.
+- Places: `digests.from_comments` default `'[]'`, `src/core/schema/digest-tables.ts:36-38`; `ai_settings_revision.language` default, `src/core/schema/ai-settings-tables.ts:55`; `migrations/0002_one_digest.sql:93`; the snapshot. Test inserts that lean on the first default: `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`.
+- Proof: the one Digest insert (`src/core/digest-state/digest-stored.ts:145`) gets a row whose type requires every column (`src/features/digest/core/digest-writes.ts:16`), and Restore requires each exported column. The one `ai_settings_revision` row comes from the seed `migrations/0000_library.sql:1612`, which names no language, so a baseline has to name it there. Both added by 71e9f1fc (#1441). The project's own rule: a DEFAULT only when an insert leaves the column out (`database-and-search.md`, Migrations).
+- Must keep working: English as the first language of a new Instance.
+- Needs a step first: the new baseline (H2-13).
+- Confidence: medium for `language` (the default can equally stay as the seed's source), high for `from_comments`
+
+
+### H3-17 `digests.from_comments` has a DEFAULT only for old rows
+- Kind: removal
+- What / which older thing it serves: rows that existed when 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:38`; `migrations/0002_one_digest.sql:206`; the snapshot. Test inserts that lean on the default and must name the column: `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`.
+- Proof: the only insert, `src/core/digest-state/digest-stored.ts:145`, always sets it and Restore lists it. `docs/architecture/database-and-search.md` says to give a DEFAULT only when an insert leaves the column out.
+- Must keep working: `highlights.note_revision default 0` is needed (`src/features/item/core/highlight-save.ts:51` leaves it out), and so is the default of `ai_settings_revision.language` (seed row `migrations/0000_library.sql:1612`).
+- Needs a step first: goes with the new baseline.
+- Confidence: high
+
+
+### H5-8 Column defaults that exist only because the column was added later
+- Kind: removal
+- What / which older thing it serves: rows that were there before the column.
+- Places:
+  - `digests.from_comments` DEFAULT `'[]'`: `src/core/schema/digest-tables.ts:36-38`, `migrations/0002_one_digest.sql`. Test inserts that leave the column out have to name it: `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`
+  - `ai_settings_revision.language` DEFAULT `'en'`: `src/core/schema/ai-settings-tables.ts:55`; the seed insert `migrations/0000_library.sql:1612` leaves it out, so the baseline seed has to write `'en'`
+- Proof: the only writer of `digests` in `src` always gives `fromComments` (`src/features/digest/core/digest-writes.ts:22,35`; the caller's Digest passes `[]`, `digest-publish.ts:108`), and Restore lists the column (`src/features/backup/core/backup-tables.ts:90`). The rule is in `docs/architecture/database-and-search.md:42`. From 71e9f1fc (#1441).
+- Must keep working: `highlights.note_revision` DEFAULT 0 stays, because `highlight-save.ts:51` leaves it out.
+- Needs a step first: the baseline (H5-7).
+- Confidence: high
+
+
+### H7-13 Defaults that exist only because a column was added later
+- Kind: removal
+- What / which older thing it serves: `ALTER TABLE ... ADD ... NOT NULL` needs a default for rows that were already there.
+- Places: `src/core/schema/digest-tables.ts:36-38` (`from_comments`, `'[]'`, from `migrations/0002_one_digest.sql:206`), `src/core/schema/highlight-tables.ts:23` (`note_revision`, 0, from `migrations/0008_highlight_note.sql:11`), `src/core/schema/ai-settings-tables.ts:55` (`language`, `en`, from `migrations/0002_one_digest.sql:93`).
+- Proof: `docs/architecture/database-and-search.md:42` says to give a DEFAULT only when an insert leaves the column out.
+- Must keep working: any insert or seed statement that leaves the column out. `note_revision` = 0 for a new Highlight and `language` for the seed row look like real uses.
+- Needs a step first: the new baseline.
+- Confidence: medium for `from_comments`, low for the other two. Removing the default and running the type check settles each one, because Drizzle then demands the value. I did not run it.
+
+
+### S01-7 CHECKs written inside column types
+- Kind: removal
+- What / which older thing it serves: tables that already existed when a column with a CHECK was added. SQLite can add such a CHECK only on the column itself, so the schema hides it in the type text of a Drizzle `customType`. One baseline can state each as a normal table `check()`.
+- Places: `src/core/schema/item-tables.ts:22-28` (`digestMarkerColumn`), `src/core/schema/job-tables.ts:30-33` (`attemptSuppliedColumn`), `src/core/schema/digest-tables.ts:17-26` (`fromCommentsColumn`, type text only), `src/core/schema/export-tables.ts:18-23` (`copyStateColumn` and `NO_COPY`), `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`); `migrations/0001_daily_copy.sql:4`; the column constraints in `migrations/0000_library.sql` for `items.digest_marker`, `jobs.attempt_supplied` and `ai_tasks.release`. `readingProgressColumn` goes with S01-2.
+- Proof: the other tables state the same kind of rule with `check()`. `ai_tasks_purpose_check` is a table `check()` in `src/core/schema/ai-task-tables.ts` but a column constraint in the SQL, which shows the same origin. `copyStateColumn` came with 51d299ff (#1432), `languageColumn` and `fromCommentsColumn` with 71e9f1fc (#1441), the others with or before b18827cf (#1092).
+- Must keep working: every rule itself and its constraint name, because `test/restore-row-rules.test.ts` finds each CHECK by name. `fromCommentsColumn` must keep `toDriver` and `fromDriver`, which parse the stored lines.
+- Needs a step first: none for the data; do it in the same change as S01-1.
+- Confidence: medium. That the form comes from `ALTER TABLE` is my reading of the history; no commit message states it. Behaviour is the same either way, so this only makes the schema simpler.
+
+
+### S06-10 Table rules written inside a column's data type
+- Kind: removal
+- What / which older thing it serves: tables that already held rows. `ALTER TABLE … ADD` can carry a check on the new column but no table check, so the schema puts these checks into a custom data type to make the migration a plain ADD. In one baseline they are ordinary checks beside the others.
+- Places: `src/core/schema/job-tables.ts:30-33` `attemptSuppliedColumn`, `src/core/schema/export-tables.ts:18-23` `copyStateColumn`, `src/core/schema/digest-tables.ts:17-25` (`fromCommentsColumn`; its JSON reading stays), `src/core/schema/item-tables.ts:22-33` (`digestMarkerColumn` and the one of `reading_progress`), `src/core/schema/ai-settings-tables.ts:46-48`; the SQL of the baseline; tests that name a constraint.
+- Proof: `migrations/0001_daily_copy.sql` and `0002_one_digest.sql:206` add columns in exactly this form. For the columns that `0000_library.sql` already creates, the reason is inferred from the form.
+- Must keep working: each check itself, and the matching rule of Restore (`test/restore-row-rules.test.ts`).
+- Needs a step first: none; it goes with the new baseline.
+- Confidence: low to medium. The commits that made each custom type would settle whether the ADD was the reason. The behaviour is the same either way.
+
+
+### S48-3 CHECKs written into the column type because the column was added later
+- Kind: unsure
+- What / which older thing it serves: `digests.from_comments` and `ai_settings_revision.language` carry their CHECK inside a hand-written column type (`dataType: () => "text constraint … check (…)"`) instead of in the table's list of checks, as `digests_key_points_check` two lines below does. `ALTER TABLE … ADD` accepts only a column CHECK, and D1 refuses `ADD CONSTRAINT` (`docs/architecture/database-and-search.md:39`), so this form suits a column that is added to an existing table. In a baseline a plain table CHECK does the same. Only the form is at stake, not the check.
+- Places: `src/core/schema/digest-tables.ts:17-26` (`fromCommentsColumn`), `src/core/schema/ai-settings-tables.ts:47`, `src/core/schema/export-tables.ts:22` (`exports_copy_check`, which even spans three columns), and the matching `ADD` statements in `migrations/0001_daily_copy.sql` and `0002_one_digest.sql`. The same form in `src/core/schema/job-tables.ts:32` and `item-tables.ts:27,32` was already in `0000_library.sql`.
+- Proof: `grep "constraint [a-z_]* check" src/core/schema` gives these six. The first three came with an `ALTER TABLE … ADD` (51d299ff, #1432; 71e9f1fc, #1441).
+- Must keep working: every one of these checks, and the parsing in `fromCommentsColumn` (`toDriver`, `fromDriver`), which today's build uses.
+- Needs a step first: only together with the baseline of S48-1.
+- Confidence: low. No commit states the reason for the form, and it does no harm. The owner can settle it: keep the form, or tidy it while the baseline is written.
+
+
+### B1-6 Six CHECKs written as column types so that `ALTER TABLE ... ADD` could carry them
+- Kind: removal, my choice
+- What / which older thing it serves: columns added to existing tables. drizzle has no column-level CHECK, so each one sits as text inside a `customType`. In a baseline it can be an ordinary `check(...)` of the table.
+- Places: `src/core/schema/item-tables.ts:22-28` (digest_marker), `:30-33` (reading_progress, goes with B1-3); `src/core/schema/job-tables.ts:30-33` (attempt_supplied); `src/core/schema/export-tables.ts:18-23` (copy_state); `src/core/schema/digest-tables.ts:17-25` (from_comments: only the CHECK in `dataType`, its JSON parsing is used today); `src/core/schema/ai-settings-tables.ts:46-48` (language); the same text in migrations and snapshot.
+- Proof: `grep -rn "customType<" src/core/schema` gives exactly these six. Three came with an ALTER in the chain: `0001_daily_copy.sql:4`, `0002_one_digest.sql:93`, `:206`. digest_marker and attempt_supplied date from b18827cf (2026-12-20, #1092), before the last baseline.
+- Must keep working: the same constraint names and conditions; `test/restore-row-rules.test.ts` reads the names from the table definition.
+- What the owner loses: a column whose own CHECK names only that column can later be dropped without a rebuild, which a table CHECK prevents (`database-and-search.md:39`). For `items` that is a real advantage, so keeping digest_marker as it is makes sense.
+- Needs a step first: none for behaviour. Real databases keep the old spelling unless recreated.
+- Confidence: medium; the origin of digest_marker and attempt_supplied as ALTERs was not read in the old migration files.
+

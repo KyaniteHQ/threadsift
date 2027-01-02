@@ -1,0 +1,20 @@
+# T11, hunt round 4
+
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4, by reading the code. Nothing was run. A new search of `src`, `test`, `tools` and `docs` for the names in T11-1 found no place that the entry with its changes (`v2/T11.md`, `v4/T02.md`) leaves out. The places that the script marks as "in no known entry" are in T11-1, mostly as single lines instead of a range.
+
+## Covered
+- H11-3 -> T11-1
+- P06-1 -> T11-1. The optional `condition` of `itemTagsRemoved` and the check of the callers of `keptByDigest` are in the entry. So is the failure of a later fetch on a key of the thread tables (CHANGE of round 1).
+- P10-1 -> T11-1. It calls `src/features/item/core/thread-store.ts` `covered` a thing to keep; the entry agrees and removes only its parameter `rule`.
+- P12-1 -> T11-1. Its note for the remover (the two exemptions at `tools/checks/writes/derived-rows.ts:251-252` stay with a new reason, the `alsoReads` entry goes) is in the entry.
+- P21-1 -> T11-1. Its queries for `threads` and `thread_comments` are in the entry and in the CHANGE of round 1.
+- P28-4 -> T11-1. It names `derived-rows.ts:251-252` among the code that goes; the entry is right that these two exemptions stay with a new reason.
+- U3-1 -> T11-1. `search-rebuilt.ts:164-166` are the lines `:170-171` of the entry. Its caveat (a running Restore could hold a newer Digest for a while) does not hold: `v3/T11.md` answers it under P32-1.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

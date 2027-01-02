@@ -1,0 +1,147 @@
+### S11-1 Grok CLI text sentinel
+- Kind: removal
+- Drop special treatment of the literal "(No text content)" in both photo cleanup and reply ranking.
+- Places: src/core/contract/x-images.ts:15,59 NO_TEXT and withoutPlaceholder, src/features/x/core/x-replies-ranked.ts:25,171,175,179
+- Proof: cc91bdfd identifies the placeholder as Grok CLI output. c8dedb30 removed that reader. The bot sends empty text for photos (bot/skills/threadsift/SKILL.md:74), and X API text comes from shownText (src/features/x/core/x-api-map.ts:135,180,206). The special case can now erase real words or exclude an actual reply. Keep the blank check and removal of photos from other replies.
+- Needs a step first: update the bot and settle any outstanding old reader work before switching.
+
+### S11-2 Duplicate X task context
+- Kind: removal
+- Remove statusId and url from serialized IntakeContextSchema and its producer. Keep both in the bot input.
+- Places: src/core/contract/x-intake-contract.ts:24-25, src/features/x/core/x-intake.ts:45-46
+- Proof: src/features/ai/core/bot-task-kind.ts:34,85-92 persists context separately and consumes it through holds and describe. Those use only itemId, generation and language (src/features/x/core/x-intake-writes.ts:28-33, src/features/x/core/x-intake.ts:22-25). Answer handling derives the ID from the live Item (src/features/x/core/x-intake-answer.ts:56). The bot receives task.inputs (src/features/ai/core/ai-task-read.ts:38).
+- Needs a step first: none. The context object parser strips extra fields on outstanding tasks.
+
+### S11-3 API identities in pending bot verification
+- Kind: removal
+- Stop accepting displayName and profileImageUrl on posts, quotes and replies and authorId on posts and replies in stored verification JSON only. Separate the wider in-memory types.
+- Places: src/core/contract/x-wire.ts:54-62,77-78,90-91,101-125,139-158 StoredXThreadSchema
+- Proof: The only start is storedIntake → queuedVerification (src/features/x/core/x-intake-writes.ts:56, src/features/x/core/x-verify-store.ts:43). XBotThreadSchema forbids these fields, plainReply copies undefined which JSON omits, and progress changes reply text only (src/features/x/core/x-replies-ranked.ts:89-113, src/features/x/core/x-verify.ts:207-216). The X API creates these values but joins directly (src/features/x/core/x-api-map.ts:101,178,204, src/features/x/core/x-api-stored.ts:39-43). Retain those types and bot input rejection. Strict stored objects can reject extra keys.
+- Needs a step first: finish or convert pending x_verifications with identity fields before tightening the read at src/core/x-verifications/x-verification-read.ts:36.
+
+### S11-4 Missing bot quote array
+- Kind: unsure
+- The bot answer parser still accepts a missing post.quoted, as sent before bot-v8.
+- Places: src/core/contract/x-wire.ts:125 XBotThreadSchema
+- Proof: 9b0f384e introduced bot quote chains. bot/skills/threadsift/SKILL.md:73 requires even the empty array. d912940c kept the wire default separately from storage. A current model may still omit it, and requiring it would cause a refusal at src/features/x/core/x-intake-answer.ts:60-64. The repository does not establish whether tolerance for that model error is required. Keep the independent Paste default at line 134 for agent input.
+- Needs a step first: if requiring the field, update the bot and finish outstanding answers first.
+
+### S11-5 Processing with a failed Digest
+- Kind: removal
+- Remove the PROCESSING plus FAILED_DIGEST alternative, narrowing the processing return accordingly.
+- Places: src/core/contract/shown-status.ts:48,81 ShownStatusSchema and shownStatus
+- Proof: src/features/item/core/item-selection.ts:64-65 selects both states together. Processing requires an open fetch, x_verify or digest job (src/core/jobs/item-status.ts:13, src/core/jobs/job-rows.ts:50-51, src/core/contract/job-contract.ts:1-5). Those give none or pending before any failure marker can surface (src/core/digest-state/digest-stored.ts:96,114). Preserve rejection of inconsistent input.
+- Needs a step first: none
+
+### S11-6 Missing image alt beside a selected key
+- Kind: removal
+- Remove the empty string fallback for a null imageAlt when imageKey is present.
+- Places: src/core/contract/item-image.ts:15 itemImageOf
+- Proof: src/features/item/core/media-reads.ts:10-15 selects both from the same matching set in one statement. With a key, at least one row exists and every row has non-null alt (src/core/schema/media-tables.ts:25). An actual empty alt is already a string. Keep both nullable for no photo and reject an inconsistent pair.
+- Needs a step first: verify or normalize any null alt in the owner's media before enforcing the baseline.
+
+### S11-7 Used Worker response body
+- Kind: removal
+- Remove the bodyUsed substitution left by the former Cloudflare 530 peek.
+- Places: src/core/kernel/network.ts:56 wireResponseOf
+- Proof: 993635ce added the branch. a155b0fb describes exactly why it fired and moved the peek to a clone. The only production call wraps originFetch immediately (src/targets/worker/network.ts:13). The original body is cancelled only on a throw (src/targets/shared/origin-fetch.ts:27-45). Keep chunksOf's actual null-body handling.
+- Needs a step first: none
+
+### S11-8 Empty key byte array fallback
+- Kind: removal
+- Remove the empty-array alternative after validated key parsing.
+- Places: src/core/kernel/sealed-secret.ts:4,22-28 sealingKey
+- Proof: The preceding check requires 64 hex characters. Matching pairs cannot return null on that string. Retain the invalid-key refusal and exact format check.
+- Needs a step first: none
+
+### S11-9 Reset without a token choice
+- Kind: removal
+- Remove optional revokeTokens, its documented false default and the route fallback.
+- Places: src/core/contract/access-wire.ts:43-48 ResetOwnerKeyRequestSchema, src/features/access/http/access-routes.ts:145
+- Proof: Both owner reset flows send a boolean through web/src/data/access-api.ts:98-105 from web/src/access/use-log-reset.ts:82-83 and web/src/access/use-configured-reset.ts:59. An unchecked choice sends false. This owner route lies outside the agent API (src/http/served-document.ts:84). Require the boolean so request validation rejects omission.
+- Needs a step first: reload owner tabs and update any direct owner scripts to send the choice.
+
+### S11-10 Token creation without a budget
+- Kind: removal
+- Remove the omitted dailyBudget form from the owner HTTP request and its default description. Keep the bot's default budget.
+- Places: src/core/contract/access-wire.ts:86 CreateTokenRequestSchema, src/features/access/http/access-contract.ts:191
+- Proof: web/src/data/access-api.ts:141-146 always sends a number or explicit null, as does tools/extension-save-target.ts:142 with a number. The separate internal createBotToken call omits it (src/features/ai/core/bot-install.ts:83-86). Pass DEFAULT_TOKEN_BUDGET there before eliminating the shared default at src/features/access/core/tokens.ts:75. Validation then rejects omission on the owner route.
+- Needs a step first: update owner scripts, fixtures and tabs to supply the budget. Preserve null as unlimited.
+
+### S11-11 Reset retry time with a live code
+- Kind: removal
+- Drop nextAt only from answers with non-null issuedAt, including the newly written and recent live cases.
+- Places: src/core/contract/access-wire.ts:57 ResetCodeWrittenResponseSchema, src/features/access/http/access-routes.ts:161,169, src/features/access/http/access-contract.ts:126
+- Proof: web/src/access/use-log-reset.ts:21-26 reads nextAt only when all codes are spent. Otherwise it uses issuedAt, written and useWithinMs. Keep line 63 for spent codes and retain the rate limit in src/features/access/core/log-recovery.ts:98.
+- Needs a step first: update the web parser and reload old tabs together with the Instance.
+
+### S11-12 Owner refusal codes on invalid batches
+- Kind: removal
+- Drop the optional access refusal code inherited by the batch 400 schema.
+- Places: src/core/contract/batch-wire.ts:20 BatchInvalidSchema, src/core/contract/error-wire.ts:39-42 ErrorResponseSchema
+- Proof: src/features/paste/http/batch-routes.ts:59-65,97 emits error with an optional field. Malformed input also gets an error (src/http/refusals.ts:54). The inherited codes at src/core/contract/access-contract.ts:34-50 concern setup, keys or passkeys. Batch admission failures use other statuses (src/features/paste/core/paste-refusal.ts:123-125). Keep the shared access codes elsewhere.
+- Needs a step first: none
+
+### S11-13 Refusal codes on successful batch entries
+- Kind: removal
+- Remove schema support for a code beside added or known.
+- Places: src/core/contract/batch-wire.ts:27-30 BatchResponseSchema
+- Proof: src/features/paste/core/batch-paste.ts:31,77-88 with src/features/paste/core/item-queue.ts:86-89 gives codes only to refused entries. src/features/paste/http/batch-routes.ts:87-92 forwards a code only when present. Keep both coded and uncoded refusals and the import cursor.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/kernel/sealed-secret.ts:7,40,64 uses v2 only to mark and refuse mismatches. No conversion runs.
+- src/core/contract/x-wire.ts:44,48,134 supports omitted photos and external Paste shapes. The current bot omits photos under bot/skills/threadsift/SKILL.md:74,137.
+- src/core/contract/x-wire.ts:86,154 allows omitted leftOut for zero and optional reply counts for ranking across bot and API reads (src/features/x/core/x-replies-ranked.ts:39,174).
+- src/core/contract/x-verdict.ts:9,39,99-101 records recipient omission and photo rejection independently for current verification (src/features/x/core/x-verify.ts:164-174).
+- src/core/contract/access-wire.ts:70-73 serves configured and timed log resets (src/features/access/http/access-routes.ts:148-150).
+- src/core/contract/highlights-page-wire.ts:26 permits cursor pages without counts. The first page uses both totals in web/src/frame/head-label.ts:89-95.
+- src/core/kernel/markdown-images.ts:119 strips attempt numbers only for comparing fresh fetches (src/features/item/core/text-compared.ts:48).
+- src/core/contract/supplied-page.ts:21-22 permits missing metadata from current fetcher plugins (src/core/kernel/fetcher.ts:5-15).
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/contract/shared-link.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/shown-status.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/supplied-page.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/text-projection.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/thread-refusal.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/time-units.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/whole-count.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-images.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-intake-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-read-note.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-settings-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-verdict.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/zod-reasons.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/ai-runtime.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/article.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/batches.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/capped.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/catalog-uses.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/database.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/failure-log.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetch-guard.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetch-policies.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetcher.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/file-store.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/guards.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/item-title.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/job-queue.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/markdown-images.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/meta-refresh.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/network.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/page-read-timeout.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/page-reader.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/parsed-json.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/ports.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/provider-saved.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/public-host.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/sealed-secret.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/sql-expressions.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/access-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/batch-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/error-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-detail-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-image.ts — read

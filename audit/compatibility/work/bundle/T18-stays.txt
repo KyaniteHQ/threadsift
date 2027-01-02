@@ -1,0 +1,12 @@
+### T18-4 The address `/api/imports/x-bookmarks-marker` and the words "marker" and "cursor" for the bookmark window
+- Verdict: stays (naming or style only)
+- Merged from: S04-7, S19-6, S34-5, H4-12 (their reserved-name refusal is in T18-1)
+- What it is, and which older thing it serves: the bookmark window was once a row among the import cursors. b18827cf (20 December 2026, #1092) moved it to its own table and kept the address "because an installed bot script calls that path until it updates itself".
+- Places, all of which stay: `src/core/contract/import-contract.ts:9` (`BOOKMARK_IMPORT`), `:55`, `:60` (field `cursor`); `src/features/paste/core/bookmark-window.ts:21`; `src/features/paste/http/bookmark-window-route.ts:6`, `:22`, `:47`, `:71`; `bot/scripts/threadsift.sh:35-36`, `:186`, `:203`, `:903`; `bot/skills/threadsift/SKILL.md:154`, `:156`; `test/bookmark-window.test.ts:8`; `test/bot-bookmark-sync-harness.ts:27-28`; `test/openapi.test.ts:198`, `:205`; `test/served-reads.test.ts:27`
+- Proof: today's bot reads and writes the window at exactly this address, and it is the only address. Without it every bookmark sync fails. There is no second path, alias or old form to delete, so a change would only rename things.
+- What you tried to save it: not applicable. I looked for a second address or an old answer form that could go, and found none.
+- Must keep working, and how to check it: `test/bookmark-window.test.ts`, `test/bot-bookmark-sync.test.ts`
+- Step first: none. If the owner wants a better name, he can change the address in the same bot release that changes the bot's other addresses. The installed bot's sync fails until it runs that release.
+- Goes before or with: nothing. After T18-1 no other route is under `/api/imports/`, so a rename has no clash to avoid.
+- Rough lines that go: 0
+

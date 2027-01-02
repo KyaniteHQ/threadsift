@@ -1,0 +1,152 @@
+# P11: access, catalog, digest, fetch, github (first files)
+
+### P11-1 Special state for agent tokens whose stored scopes cannot be read
+- Kind: removal
+- What / which older thing it serves: A token whose stored `scopes` holds a name this build does not know is listed as `{"kind":"unreadable"}`, logged and explained in Settings. Only a build with another scope list (`digest`, renamed to `change` on 30 December) could have stored such a value.
+- Places: `src/features/access/core/tokens.ts:43-57` (`scopesOf`, `summaryOf`) and `:222`; `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts` (`TokenSchema`, which differs from `CreatedTokenSchema` only by this); `src/features/access/http/access-contract.ts:204`; `src/features/access/core/tokens.ts:65-67` (`createdOf`, needed only to narrow that union); `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:241-286`
+- Proof: The only writer of the column is `createToken` (`tokens.ts:94`), with a list that `ScopeListSchema` checked or that `botTokenScopes` built. `changeBudget` does not touch it, and Export and Restore leave tokens out, so no zip brings one. The test reaches the state only by editing the row with SQL and calls it "stored scopes that the instance does not know". What refuses afterwards: a plain `ScopeListSchema.parse` at the read, so a damaged row still gives no access. Its cost: one damaged row would then fail the whole token list, unless the read keeps falling back to an empty list (the behaviour before commit b18827cf). The fail-closed read itself stays; the extra state, log event, text and test go.
+- Needs a step first: check that every token in each Instance lists normal scopes in Settings; revoke and recreate any that shows "This token has no access because its scopes can't be read".
+
+### P11-2 `POST /api/settings/look/initialize`: a browser fills missing Look settings of the Instance
+- Kind: removal
+- What / which older thing it serves: Before commit 2c719f20 (4 December) each browser kept its own look. This route and its client step carry such a browser's cached choice into the then new `instance_look` table.
+- Places: `src/features/access/core/instance-look.ts:23-31` (`initializedLook`); `src/features/access/http/look-routes.ts:24-32`; `web/src/look/look-api.ts:21` (`initializeLook`); `web/src/look/look-queue.ts:43-49` (`initialized`) and `:193-204` (`missing`, `filled` in `firstRead`; `start` of `guardFirstRead` stays for the race check); `test/look-routes.test.ts:43-53`
+- Proof: The commit says it: "The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows." In today's build a pick is stored as a pending choice (`storeChoice`), sent with PATCH, and sent again at the next load by `sendWaiting` when it failed, so a cached value normally always has its row or a pending choice. A Restore keeps `instance_look`. Two rare cases lose something: a new empty Instance at the same address no longer takes over the look this browser cached for the old one, and a pick is not sent again when the browser refused to store the pending choice, stored the cache, and the PATCH failed too (the panel already shows that pick as unsaved). In both the browser still shows its cached look, and one new pick repairs it.
+- Needs a step first: open each Instance once with the browser whose look should count, and check that Theme, Style, Card images and Text width are the wanted ones.
+
+### P11-3 A stored Look value that is no longer an option reads as the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` replaces a stored value it does not know by the default. Rows of the removed Styles (`library`, `broadsheet`, `workbench`, `ink`, `reading-room`) are the only such values.
+- Places: `src/core/contract/look-contract.ts:55-65` (`storedLook`, the branch `parsed.success ? … : LOOK_SETTINGS[key].default`), used in `src/features/access/core/instance-look.ts:11-13`; the refused names in `test/look-routes.test.ts:32-37` are old Styles and keys
+- Proof: Both writers take a body checked by the strict `LookValuesSchema`, and Restore keeps the table as it is, so today's build stores only known values. Commit f2110d1e names the purpose: "An Instance or a browser that saved one of them shows Marker until the owner chooses another Style. The stored row stays, so an earlier build shows the old Style again after a rollback." A plain parse of the rows can take its place; it then refuses an unknown value.
+- Needs a step first: delete rows of `instance_look` with an unknown key or value (old keys: `font`, `accent`, `density`, `hyphenation`, `justify`), or pick each setting once in every Instance.
+
+### P11-4 Second filter behind the strict Look schema
+- Kind: removal
+- What / which older thing it serves: `knownLook(...)` drops unknown keys and values from a request body that the route already refused if it held one. Left from the first form of the Look sync; no older thing needs it now.
+- Places: `src/features/access/http/look-routes.ts:31` and `:41`; the same second check on the client, `web/src/look/look-queue.ts:45` (goes with P11-2)
+- Proof: `LookValuesSchema` is `z.strictObject(...).partial()` with the same enums as `knownLook` (`look-contract.ts:31-41`), so for a valid body `knownLook` returns the same values. `knownLook` itself stays for the browser cache.
+- Needs a step first: none
+
+### P11-5 Digest from a caller: `summary` and the old limits of 12 Key points of 1,200 characters are still accepted
+- Kind: removal
+- What / which older thing it serves: `SuppliedDigestSchema` ignores a `summary` and accepts lists as long as the old Digest allowed, for an older bot skill or script.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`) and `:27-31` (`SuppliedDigestSchema`, not strict); users `src/core/contract/save-wire.ts:10`, `src/core/contract/x-intake-contract.ts:31`; `bot/skills/threadsift/SKILL.md:121` (`summary` in the example); `test/library.test.ts:134-158` ("a Digest that a caller wrote by the old rules"); `test/bot-skills-examples.ts:44`
+- Proof: Commit 71e9f1fc: "A caller that still sends a `summary` or longer lists is not refused." Its parent held `DIGEST_KEY_POINTS_MAX = 12` and `LONG_TEXT_MAX = 1200`, exactly the two numbers kept. Today's form is 5 points of 200 characters (`digest-text.ts:9,13`), and `fittedDigest` already cuts everything above that. After the change a strict schema with today's limits answers 400. `fittedDigest` stays: an AI Provider can answer with too much (`ModelDigestSchema` has no limit on purpose), and the rule that points stay shorter than the post needs it. What he loses: an agent that writes 6 points gets a 400 instead of a cut list.
+- Needs a step first: publish and install a bot skill without `summary` and with the limits stated; then P11-6.
+
+### P11-6 Reading stored and exported Digests by the old limits
+- Kind: removal
+- What / which older thing it serves: The same loose `KeyPointsSchema` is the reader's and Restore's rule, so a Digest stored before 30 December with up to 12 points of 1,200 characters still parses.
+- Places: `src/core/contract/digest-schema.ts:52-56` (`ReaderDigestSchema.keyPoints`); `src/features/backup/core/restore-digest-cells.ts:27` (`digests.key_points`) and `:36` (`supplied_digests.key_points`, tied to P11-5)
+- Proof: Every writer of `digests` goes through `digestStored` (`src/features/digest/core/digest-publish.ts:64-88`), which stores the `lines` of `fittedDigest`: at most 5 points of 200 characters. Migration `0002_one_digest.sql:204` dropped only the `summary` column and did not cut stored points, so longer rows can only come from before it.
+- Needs a step first: convert the Digests with more than 5 Key points or a point over 200 characters (cut them as `fittedDigest` does, or make those Digests again), rebuild their search parts, then take a new Export.
+
+### P11-7 The rules for a Digest that is "ahead" of its Item
+- Kind: removal
+- What / which older thing it serves: A Digest with a higher `generation` than its Item is treated as not current and deleted at the next fetch. It came only from an Export of a build before 20 December, which could read the Item before a refresh and the Digest after it.
+- Places: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule`, `digestOn("current" | "stored")`, `hasAheadDigest`, `aheadDigestDeletes`, the two rules of `digestGenerationBy`, and `hasCurrentDigest`, which becomes `hasDigest`); in this share `src/features/catalog/core/filing.ts:41`; also `src/features/item/core/publish-sequence.ts:77`, `search.ts:152`, `search-rebuilt.ts:125,170-171`, `thread-generation.ts` and `thread-store.ts` (the `rule` parameters), `item-selection.ts:58`, `src/features/item-note/core/plan-source.ts:50`; `docs/architecture/module-rules.md:45`; `test/digest-state.test.ts:138-158`, `test/served-reads.test.ts:70-142`
+- Proof: Commit 654bde46 gives the only cause: "when the Export read the Item row before a refresh and the Digest after it". Since b18827cf an Export writes every change made while it runs again, and ends only when no change came after its last pass (`export-changes.ts:85-87`, `export-checkpoint.ts:30-39`); Restore uses only the last version of each row (`restore-changes.ts`, `survivingRows`). So a zip of today holds one consistent state. In the live app a Digest is written with the Item's own generation under `generationCurrent` (`digest-publish.ts:83,120`), `digestCarried` copies the Item's number after it was raised in the same batch, and the Item's number only grows (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`). Both tests make the state with SQL. `hasOlderDigest` and the plain comparison with the Item's generation stay: a Digest of an older text is normal. What rejects it afterwards: nothing today, because Restore does not compare the two numbers. A forged zip could still hold one, and the next fetch of that Item could then fail on the key of `threads`; one check in Restore would refuse it.
+- Needs a step first: in each Instance find Digests with `digests.generation > items.generation` and make them again (Paste the link again) before the removal.
+
+### P11-8 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The default filled the rows that existed when migration 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`
+- Proof: The one insert, `digestReplaced` (`digest-stored.ts`), always gets `fromComments` from `digestStored` (`digest-publish.ts:79-86`, type `Omit<typeof digests.$inferSelect, "id">`), and Restore writes the listed column (`backup-tables.ts:90`, `restore-digest-cells.ts:28`). SQLite asks for a default only when `ADD COLUMN ... NOT NULL` meets old rows. d912940c removed 26 such defaults because "the default only hid a write that forgot one".
+- Needs a step first: none beyond the new single baseline (roadmap item 1), which needs the owner's yes.
+
+### P11-9 Doc line about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: Tells what happens to passkeys after a rollback to a build without them.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: The line speaks only about running an earlier build on today's database: "A build from before passkeys leaves them in the database, and its key change does not remove them. After a rollback and a new owner key, remove each passkey once the newer build runs again." Today's build removes every passkey with each new key (`owner-keys.ts:234`), which line 22 of the doc already says.
+- Needs a step first: none
+
+### P11-10 Optional `dailyBudget` and `revokeTokens` in owner requests
+- Kind: unsure
+- What / which older thing it serves: The server fills in 200 Items a day, or "keep the tokens", when the field is missing. No client of today leaves either out.
+- Places: `src/core/contract/access-wire.ts` (`CreateTokenRequestSchema.dailyBudget`, `ResetOwnerKeyRequestSchema.revokeTokens`); `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); the sentence "it defaults to" in `src/features/access/http/access-contract.ts:191`; tests that leave them out: `test/agent-token.ts:12`, `test/owner-key-reset.test.ts:22-26`
+- Proof: The web app always sends both (`web/src/data/access-api.ts:99-100,143-146`), `tools/extension-save-target.ts:142` sends the budget, and an agent token cannot call `/api/tokens`. But both were optional from their first commit (c7e750ab, 15e9d695), with no older client named, and the API document offers the defaults to someone who calls by hand. The default inside `createToken` (`tokens.ts:75`) stays in any case: `createBotToken` (`src/features/ai/core/bot-install.ts:83`) relies on it.
+- Needs a step first: none
+
+## Looked old but stays
+- `cooldownUntil` cuts a stored GitHub wait to one hour (`github-cooldown.ts:30-47`): `limitedUntil` never stores more, but a host clock that is set back makes a stored time lie further ahead.
+- `max(...)` in `startCooldown`: two requests at once can both be limited.
+- `limitedUntil` without a time in the answer: GitHub's secondary limit can come without a header.
+- `laxValue` beside `EXACT` in `bearer.ts`: agents write the header in different ways; the callback form is strict on purpose.
+- `activateOwnerKey` ends in `login`: a repeated activation after a lost answer finds its key already active.
+- `spentPasskeyChallenges` kept for a second lifetime: clocks that differ a little.
+- `spentResetCodeIn`, `spent_reset_codes`: a used code stays configured until the operator removes it.
+- `resetWay` with three values and `configHome`: the two install targets and the log option differ today.
+- `isRedditOrXLink` in `pageSourceReader`: an X address that is no post reaches this reader. It is no leftover.
+- `possiblyNew` reads `item_aliases`: a short link that was opened before is no new Item.
+- `item === undefined` in `attemptDigest` and `digestKind.prepare`: an Item can be deleted while its job runs.
+- `ModelDigestSchema.language` accepts a missing value: nothing holds the Grok Bot's answer to the schema before it arrives, and a missing code must not cost the Digest.
+- `commentsRead` null: a Digest sent by a caller has no count.
+- `keptComments` of a caller beside `fromComments` of the AI: the bot's thread Digest uses it today.
+- `catalog: { kind: "unchecked" }`: the Grok Bot and callers answer too late for the check of the lists.
+- `MAX_STALE_REQUEUES` in `catalogGuard`: ends a race with a library that keeps changing.
+- `undone`, `lastUndoneRuns`, `undoneAt`: part of today's Undo.
+- `storedPostSize` with `BEYOND_THE_ROW`: long texts are kept in a file today.
+- `text-unreadable`: a storage read can fail.
+- `revokeConfirmedTokens` 409: another browser can change the list.
+- `GET /api/scopes`: the Extension checks its address and token with it (`extension/lib/address-check.ts`).
+
+## Files
+- /home/user/ts-src/src/features/access/core/access-refusal.ts: read
+- /home/user/ts-src/src/features/access/core/agent-token-budget.ts: read
+- /home/user/ts-src/src/features/access/core/bearer.ts: read
+- /home/user/ts-src/src/features/access/core/caller.ts: read
+- /home/user/ts-src/src/features/access/core/instance-look.ts: read
+- /home/user/ts-src/src/features/access/core/log-recovery.ts: read
+- /home/user/ts-src/src/features/access/core/own-origin.ts: read
+- /home/user/ts-src/src/features/access/core/owner-keys.ts: read
+- /home/user/ts-src/src/features/access/core/owner.ts: read
+- /home/user/ts-src/src/features/access/core/passkey-challenge.ts: read
+- /home/user/ts-src/src/features/access/core/passkey-site.ts: read
+- /home/user/ts-src/src/features/access/core/passkeys.ts: read
+- /home/user/ts-src/src/features/access/core/sessions.ts: read
+- /home/user/ts-src/src/features/access/core/tokens.ts: read
+- /home/user/ts-src/src/features/access/http/access-contract.ts: read
+- /home/user/ts-src/src/features/access/http/access-routes.ts: read
+- /home/user/ts-src/src/features/access/http/look-routes.ts: read
+- /home/user/ts-src/src/features/access/http/passkey-routes.ts: read
+- /home/user/ts-src/src/features/catalog/core/catalog-budget.ts: read
+- /home/user/ts-src/src/features/catalog/core/catalog-names.ts: read
+- /home/user/ts-src/src/features/catalog/core/catalog.ts: read
+- /home/user/ts-src/src/features/catalog/core/correction.ts: read
+- /home/user/ts-src/src/features/catalog/core/digest-placed.ts: read
+- /home/user/ts-src/src/features/catalog/core/filing.ts: read
+- /home/user/ts-src/src/features/catalog/core/tidy-kind.ts: read
+- /home/user/ts-src/src/features/catalog/core/tidy-rules.ts: read
+- /home/user/ts-src/src/features/catalog/core/tidy-task.ts: read
+- /home/user/ts-src/src/features/catalog/core/tidyings.ts: read
+- /home/user/ts-src/src/features/catalog/core/topic-list.ts: read
+- /home/user/ts-src/src/features/catalog/http/correction-route.ts: read
+- /home/user/ts-src/src/features/catalog/http/tidying-routes.ts: read
+- /home/user/ts-src/src/features/catalog/http/topic-list-route.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-input.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-instructions.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-job.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-kind.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-model-input.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-post-text.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-prepare.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-prompt.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-publish.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-retry.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-task.ts: read
+- /home/user/ts-src/src/features/digest/core/digest-writes.ts: read
+- /home/user/ts-src/src/features/digest/core/fitted-digest.ts: read
+- /home/user/ts-src/src/features/digest/http/digest-retry-route.ts: read
+- /home/user/ts-src/src/features/fetch/core/fetch-job.ts: read
+- /home/user/ts-src/src/features/fetch/core/fetch-read.ts: read
+- /home/user/ts-src/src/features/fetch/core/fetch-settle.ts: read
+- /home/user/ts-src/src/features/fetch/core/page-answer.ts: read
+- /home/user/ts-src/src/features/fetch/core/page-source-reader.ts: read
+- /home/user/ts-src/src/features/fetch/core/plugin-fetch.ts: read
+- /home/user/ts-src/src/features/fetch/core/source-readers.ts: read
+- /home/user/ts-src/src/features/github/core/github-api.ts: read
+- /home/user/ts-src/src/features/github/core/github-cooldown.ts: read
+- /home/user/ts-src/src/features/github/core/github-credential.ts: read

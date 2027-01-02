@@ -1,0 +1,69 @@
+### V01-1 Source label on each Related Item
+- Kind: unsure
+- The previous Reader displayed each related entry’s source. The current Reader no longer uses it, but agents can still read it.
+- Places: `src/core/contract/related-contract.ts:10` (`RelatedEntrySchema.source` and import at line 3), `src/features/item/core/digest-reads.ts:27` (`relatedRows`), `test/related-items.test.ts:45-56`.
+- Proof: Commit `5218ebc4` removed `SOURCE_LABELS[entry.source]`. The Reader uses id, title and reason at `web/src/reader/Related.tsx:14-19` and filters by id at `web/src/reader/use-item-detail.ts:33-35`. However, `src/features/item/http/item-detail-route.ts:22-32,54-59` exposes the same entries on the current agent API. An agent can distinguish sources without fetching each linked Item, and the repository cannot establish whether the owner uses that capability.
+- Needs a step first: Confirm whether agents need source in this list. If removing it, update callers and reload Reader tabs at cutover because the old schema requires it. Keep the underlying Item source.
+
+### V01-2 Second completion check on an already destroyed request
+- Kind: removal
+- Only the possibility of resolving true at line 36 is dead. Resolve false there and keep the early return.
+- Places: `src/targets/node/unread-body.ts:35-39` (`discardBody`), `src/targets/node/unread-body.ts:57-61` (`answerAfterBody`).
+- Proof: The sole caller returns if `incoming.complete` is true. The Promise executor runs immediately, with no yield or listener registration before the destroyed check, so the parser cannot complete the request between these reads. The later close event at line 32 runs asynchronously and does not share this proof.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/core/contract/related-contract.ts:9` allows a null title. Restore checks distinct Item ids and a reason, with foreign keys to Items only (`src/features/backup/core/restore-rules.ts:60-61`, `src/core/schema/related-tables.ts:22-25`). An accepted record can point to an untitled Item with no Digest, leaving both inputs to `src/core/kernel/item-title.ts:6` null.
+- `src/core/contract/repository-ref.ts:9-11` handles missing segments even for fresh input. Stripping .git from /owner/...git leaves /owner/.., which the URL pathname setter collapses to /. Deeper paths also retain the suffix through normalization (`src/core/contract/links.ts:95-105,159-167,194-196,221-223`, `src/features/paste/core/open-link.ts:109`).
+- `src/core/contract/code-points.ts:4` can see an out-of-range index when removing ignorable characters shortens a long word before the fixed cut (`src/features/item/core/search-chunks.ts:14,37-41`).
+- `src/targets/node/unread-body.ts:41-72` protects current slow uploads and disconnected clients, including open static files (commit `3eec8507`).
+- `.github/actions/main-head/action.yml:15-21`, `tools/image-digest.sh:11-18` and `tools/start-check.sh:11` cover out-of-order runs, retries of the same commit, a local build and a freshly pulled digest (`.github/workflows/gate.yml:223-234,282-324`).
+- `test/x-oembed/status-404.html:32` and the JSON fixtures represent external X responses, including Twitter links. The current verifier uses oEmbed (`src/features/x/core/x-verify.ts:10`), and the live intake check reads both post and reply ids (`smoke/x-live-flow.ts:90-100`).
+
+## Files
+- read `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/LICENSE`
+- read `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/SKILL.md`
+- read `~/.cache/threadsift-compat/src/.envrc`
+- read `~/.cache/threadsift-compat/src/.vscode/extensions.json`
+- read `~/.cache/threadsift-compat/src/.vscode/settings.json`
+- read `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/LICENSE`
+- read `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/SKILL.md`
+- read `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/LICENSE`
+- read `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md`
+- read `~/.cache/threadsift-compat/src/extension/.gitignore`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/capture.ts`
+- read `~/.cache/threadsift-compat/src/test/fetchers/words.mts`
+- read `~/.cache/threadsift-compat/src/.github/actions/main-head/action.yml`
+- read `~/.cache/threadsift-compat/src/tools/image-digest.sh`
+- read `~/.cache/threadsift-compat/src/tools/start-check.sh`
+- read `~/.cache/threadsift-compat/src/src/targets/node/unread-body.ts`
+- read `~/.cache/threadsift-compat/src/smoke/x-live-thread.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/arabic.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/japanese-line-breaks.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/link-and-hashtags.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-bare.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-link.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-media.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-two-links.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-whole-links.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/reply-long-whole.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/reply-media-and-text.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/reply-media-only.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/reply-short.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/status-403.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/status-404.html`
+- read `~/.cache/threadsift-compat/src/.dev.vars.example`
+- read `~/.cache/threadsift-compat/src/CLA.md`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-korean.json`
+- read `~/.cache/threadsift-compat/src/extension/lib/one-at-a-time.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/case-folding.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/code-points.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/github-owners.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/image-rules.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/nothing.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/plain-text.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/related-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/repository-ref.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/whole-count.ts`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/fetch-policies.ts`

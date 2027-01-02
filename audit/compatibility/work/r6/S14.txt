@@ -1,0 +1,140 @@
+### S14-1 Unused stored-Digest option in Item selection
+- Kind: removal
+- Drop the rule parameter and pass "current" to digestOn here.
+- Places: src/features/item/core/item-selection.ts:55–70 selectItems
+- Proof: All calls omit it (same file:75, src/features/item/core/detail-reads.ts:16, src/features/item/core/search-rank.ts:60). Other readers such as src/features/item/core/digest-reads.ts:66 use "stored" directly.
+- Needs a step first: none
+
+### S14-2 Address forms of the single-row helper
+- Kind: removal
+- Remove the single-result helper's unused ability to take a URL or list of URLs.
+- Places: src/features/item/core/item-selection.ts:97–104 itemFound, :186–187 getListedItem
+- Proof: Only getListedItem calls itemFound, always by id. Keep URL keys on itemRead for saves and batches (src/features/paste/core/item-save.ts:34, src/features/paste/core/batch-paste.ts:166).
+- Needs a step first: none
+
+### S14-3 Empty search part metadata
+- Kind: removal
+- Drop the empty object default for partJson's second argument.
+- Places: src/features/item/core/search.ts:52–56 partJson
+- Proof: The only calls are src/features/item/core/search-link.ts:21 and src/features/item/core/search-rebuilt.ts:197. Both pass the kind and an owner key. Neither SQL reader could place a part without them.
+- Needs a step first: none
+
+### S14-4 Literal kind for JSON search parts
+- Kind: removal
+- Narrow jsonPartColumns to the SQL expression variant.
+- Places: src/features/item/core/search.ts:59 jsonPartColumns
+- Proof: Both callers extract the kind from each JSON row (src/features/item/core/search-link.ts:26–31, src/features/item/core/search-rebuilt.ts:188). Keep the literal alternative in partColumns itself for written at :75 and comment indexing.
+- Needs a step first: none
+
+### S14-5 Digest search guards after publishing
+- Kind: removal
+- Remove the current-Digest and no-ahead-Digest conditions specific to digestPartWrites and the extra SQL argument they pass through writtenChunks and written.
+- Places: src/features/item/core/search.ts:71–88, :130–132, :151–160
+- Proof: Production reaches this through src/features/item/core/thread-selection.ts:106 after digestReplaced in the same sequence (src/features/digest/core/digest-writes.ts:27–38). It just replaced any ahead row with the Item generation (src/features/digest/core/digest-publish.ts:83,120, src/features/digest/core/digest-kind.ts:33,82, src/features/digest/core/digest-input.ts:54–65). Both conditions hold even after Restore. The direct call in test/item-writers-neighbour.test.ts:142 bypasses publication to check isolation. Keep generation guards on publication and independent reads.
+- Needs a step first: none
+
+### S14-6 Clearing a pending page's Digest when supplying X content
+- Kind: removal
+- Remove the null replacement case and its call on X thread publication. Retain the comparison between two supplied pages.
+- Places: src/features/item/core/settle.ts:115–125 staleDigestCleared, src/features/paste/core/thread-paste.ts:42–56, src/features/item/core/supplied-publish.ts:76
+- Proof: The only null call is for a statusIdOf URL. Its key is an X post, excluded from page capture by src/core/contract/supplied-page.ts:31–38. Restore also checks that the page address is allowed and names the same Item (src/features/backup/core/restore-rules.ts:27–43, src/features/item/core/captured-page.ts:22–43). The other call passes actual page JSON (src/features/item/core/pasted-item.ts:133).
+- Needs a step first: Check existing pending pages for X post keys and resolve any outstanding work before dropping that cleanup.
+
+### S14-7 Batch Items left from the old response
+- Kind: removal
+- Drop the full listed Item from internal batch results and the batch-only queries for its other columns. Keep the saved normalized URL and existence checks.
+- Places: src/features/paste/core/batch-paste.ts:31,80,166–177,188, src/features/item/core/item-selection.ts:46,83–94, src/features/paste/http/batch-routes.ts:87–91
+- Proof: d912940c dropped Items from the batch answer. runOf reads only item.normalizedUrl. The grouped reads at src/features/paste/core/item-queue.ts:97,125–137 and src/features/item/core/pasted-item.ts:64–82 also use only this key. The route emits outcome and optional code. Single saves still return an Item.
+- Needs a step first: none
+
+### S14-8 Second check for unsaved openings
+- Kind: removal
+- Remove the unsaved alternative in runOf and narrow the openings passed to the per-link batch saver after filtering.
+- Places: src/features/paste/core/batch-paste.ts:97,147–155,201,252,269–276
+- Proof: unsavedEntries maps every unsaved opening by its original index or ends the batch. saveUnopened produces one pair per input even on a lost race (src/features/paste/core/save-link.ts:210–225). pasteAll filters every mapped index before pasteEach. Keep needsResolving for successful short links.
+- Needs a step first: none
+
+### S14-9 Missing singleton result treated as a lost race
+- Kind: removal
+- Drop the missing-pair fallback to OVERTAKEN in saveOpened.
+- Places: src/features/paste/core/save-link.ts:234–237
+- Proof: The input array has exactly one entry. Every iteration at :210–225 pushes one pair or returns Closed, which :237 handles separately. A thrown error never yields an empty array. A genuine lost race still returns OVERTAKEN at :192.
+- Needs a step first: none
+
+### S14-10 Matching old YouTube storage keys
+- Kind: unsure
+- storedLink searches for pre-normalization YouTube rows when saving pages and following short links. Only the lookup for alternate stored keys is in question.
+- Places: src/features/paste/core/page-save.ts:68–73, src/features/paste/core/save-link.ts:98,242, src/core/kernel/link-naming.ts:48–76,94–99
+- Proof: 72853412 explicitly preserved older keys and duplicates. test/kernel-reads.test.ts:238–275 seeds mobile keys directly. Ordinary mobile videos now normalize on entry (src/core/contract/links.ts:224–225). At src/core/contract/share-addresses.ts:44–60 assigning the filtered query back to URL.search can consume a leading question mark on each pass. A supplied page at m.youtube.com/watch???v=abc could leave a key ending in ??v=abc that normalizes to the desktop video on a second pass. This would give alternate matching a current use.
+- Needs a step first: Verify that case across two saves and make normalization stable first. Inventory and convert noncanonical keys and pending pages, resolving collisions without losing Item ids, Notes, Highlights or short links. Keep checks on the actual stored original URL.
+
+### S14-11 Generic import cursor after the Import page disappeared
+- Kind: unsure
+- The generic cursor read, optional batch checkpoint and associated response and refusal text formerly served resumable Import and bookmark sync.
+- Places: src/features/paste/http/import-route.ts:11–39, src/features/paste/core/import-cursor.ts:11–67, src/features/paste/core/batch-paste.ts:39,266,284–301, src/features/paste/http/batch-routes.ts:41,46,51,54,71–75,92, src/features/paste/core/paste-refusal.ts:36
+- Proof: 681bacbc and 418af93a explain the old writers. 623d12bd removed the Import page. Today's web app sends links and consumes results only (src/core/contract/import-list.ts:33, web/src/paste/batch-api.ts:23–32). The bot sends links separately from its dedicated bookmark window (bot/scripts/threadsift.sh:35–37,203,237). But the current v1 batch explicitly offers agents named checkpoints, including conditional writes. A script can use that today even though the generic GET is outside v1.
+- Needs a step first: Establish whether agents should retain named checkpoints. If retired, preserve existing progress, finish or convert pending imports, update clients and remove the generic contract and storage together. Preserve the dedicated bookmark window.
+
+### S14-12 Separate cursor answer for unconditional writes
+- Kind: unsure
+- The omitted-previous branch echoes the request despite reading the stored value in the same batch.
+- Places: src/features/paste/core/import-cursor.ts:33,54–66 saveImport
+- Proof: The unconditional upsert sets cursor and the held batch reads it before another writer can intervene. Ordinary text gives the same answer either way. But src/core/contract/import-contract.ts:21–23 admits embedded NULs and lone surrogates, which could change on a database round trip.
+- Needs a step first: If retaining generic imports, establish whether both adapters return the original text for these values before replacing the echo with the common return.
+
+### S14-13 Related pick's duplicate input revision
+- Kind: removal
+- Stop recording a second copy of the source Digest id as the Related task's input revision.
+- Places: src/features/related/core/related-kind.ts:39–46, src/features/related/core/related-input.ts:42–57
+- Proof: versionsHold compares the context's source and sent versions. The extra number flows to storage through src/features/ai/core/ai-kind-model.ts:56 and src/features/ai/core/bot-task-start.ts:83. The revision consumers check Digest tasks (src/core/ai-tasks/ai-task-text.ts:22–30) and X intake (src/features/x/core/x-intake-writes.ts:36). test/related-pick-tasks.ts:11,20 merely projects it.
+- Needs a step first: Adjust the shared required task field and NOT NULL storage at src/core/schema/ai-task-tables.ts:15 for kinds without a revision reader. Preserve active contexts and Digest and X revisions.
+
+## Looked old but stays
+- src/features/item/core/notes.ts:29–43 handles the first save. A cleared Note keeps its revision for concurrent saves.
+- src/features/item/core/publish-sequence.ts:77 prevents a restored ahead Digest becoming visible on a generation bump (test/served-reads.test.ts:118). Refuse invalid generations at Restore before considering removal.
+- src/features/item/core/settle.ts:79 handles both a truncated page with title and a refresh preserving held text (src/features/source/core/details.ts:125–126, src/features/item/core/fetch-content.ts:28–30).
+- src/features/item/http/item-routes.ts:44 and src/features/item/http/item-detail-route.ts:40 are polled separately by web/src/store/api.ts:37,46.
+- src/features/item/http/highlight-routes.ts:145–149,173 supports selection mismatch, repeat saves and concurrent note changes (web/src/data/keeping-api.ts:45–53,73–75).
+- src/features/paste/http/save-route.ts:86 supplies the Extension's link and the bot's id check (extension/lib/save-request.ts:22, bot/scripts/threadsift.sh:896).
+- src/features/paste/http/share-routes.ts:80 and src/features/paste/http/share-fields.ts:10 accept GET for a write-free prefill. This was intentional alongside POST from the first manifest (9bc35fc5).
+- src/features/paste/core/short-link-aliases.ts:13–53 records current redirect destinations and guards concurrent saves. A short address can later identify the Item without another redirect.
+- src/features/reddit/core/oembed-details.ts:15–16 accepts partial outside metadata. Its null content is the current title-only Reddit path (1a54df54).
+- src/features/related/core/related-prepare.ts:32 handles an Item deleted between claim and source read. Empty candidates with a surviving source have a different outcome.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-selection.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/notes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/publish-sequence.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/repositories.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/settle.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/http/delete-item-route.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/http/highlight-routes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/http/highlights-page-route.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/http/item-detail-route.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/http/item-routes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/http/note-routes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/batch-paste.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/import-cursor.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/item-save.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/page-save.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/paste-refusal.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/paste.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/save-link.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/short-link-aliases.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/thread-paste.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/thread-requirements.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/batch-routes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/import-route.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/save-route-text.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/save-route.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-fields.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-routes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-trust.ts — read
+- ~/.cache/threadsift-compat/src/src/features/reddit/core/oembed-details.ts — read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-candidates.ts — read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-input.ts — read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-kind.ts — read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-prepare.ts — read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-task.ts — read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-write.ts — read

@@ -1,0 +1,13 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by comparing every place with the known entries.
+
+## Covered
+- Q14-29 -> T18-3 (`ItemList`, `HighlightsPage`), T18-1 (`ImportState`, which can also go at once)
+- Y22-3 -> T14-1 (`test/bot-bookmark-sync-harness.ts:31` and the address in the bot script). `test/bot-bookmark-sync.test.ts:27-64` holds no address, only calls of the helper, so nothing changes in that file
+
+## Changes to known entries
+None.
+
+## New entries
+None.

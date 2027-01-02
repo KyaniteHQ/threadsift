@@ -1,0 +1,172 @@
+# Y13 · Threadsift d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### Y13-1 Bot requests to the three pre-v1 addresses
+- Kind: removal
+- Change check, search and save to `/api/v1/items`, topics to `/api/v1/topics` and bookmarks-send to `/api/v1/items/batch`.
+- Places: bot/scripts/threadsift.sh:31–34,37 (`route_of`).
+- Proof: src/http/app.ts:15–22 rewrites exactly those three paths to their v1 equivalents (fc8e5564, roadmap.md:27). The bookmark marker, task and install paths are separate current endpoints.
+- Needs a step first: release and install the updated Bot while the Instance still accepts both paths. Finish in-flight script runs before removing the aliases or their requests can fail.
+
+### Y13-2 Webhook task ID as a JSON string
+- Kind: unsure
+- The script accepts decimal text as well as a JSON integer.
+- Places: bot/scripts/threadsift.sh:500–507 (task-open).
+- Proof: src/core/contract/grok-bot-contract.ts:173–176 and src/features/ai/core/bot-task-send.ts:60–66 send a number. The skill requests an unchanged body (bot/skills/threadsift/SKILL.md:52–54). Both types were accepted from f2fc4bc3. I cannot verify whether Grok presents IDs as strings during delivery or transcription. If numeric throughout, reject strings as bad-input and keep boolean, range and syntax checks.
+- Needs a step first: verify the event type at the script boundary on the owner's Bot, including large IDs.
+
+### Y13-3 Discarded event kind in the parser output
+- Kind: removal
+- Drop the third printed field and its throwaway shell destination.
+- Places: bot/scripts/threadsift.sh:509,515.
+- Proof: The shell discards the validated kind into `_`. It reads the actual kind again from the authenticated task response at lines 932–939 and from task.json at 552. Keep ping and the input check at 496–508.
+- Needs a step first: none.
+
+### Y13-4 Trailing newline removal after command substitution
+- Kind: removal
+- The extra suffix removal in `tag_in` never strips anything.
+- Places: bot/scripts/threadsift.sh:375–376.
+- Proof: Bash already removes all trailing newlines from the output of the preceding `$(head …)`. Keep the size bound and tag validation at 377.
+- Needs a step first: none.
+
+### Y13-5 Special alert for an Instance behind the Bot
+- Kind: removal, my choice
+- The `older <tag>` result and the once-per-tag notice serve version skew. Keep the refusal to downgrade.
+- Places: bot/scripts/threadsift.sh:409–415,806,828–830,853,880–883.
+- Proof: Only a lower expected tag enters outcome 7. A matching installation never needs the separate message or notice files. A generic refusal still blocks installation but loses the specific alert and guidance when a shared Bot meets a lagging Instance (bot/skills/threadsift/SKILL.md:181, bot/update.md:6).
+- Needs a step first: align the Instances and shared Bot, update skill and setup instructions and retire pending older notices. Preserve the under-lock recheck at 786–787 and downgrade test at test/bot-script-events.test.ts:143–156 with the new refusal.
+
+### Y13-6 Daily copy fingerprint across builds
+- Kind: removal, my choice
+- Remove the cross-build part of Daily copy tracking if updates explicitly invalidate old copies. Keep the distinction between libraries after Restore.
+- Places: src/features/backup/core/export-format.ts:137–141 (`buildLayout`).
+- Proof: src/features/backup/core/daily-copy-rules.ts:16–17,35 and src/features/backup/core/daily-copy.ts:69–89 use the hash to exclude another build's copies and start a fresh copy immediately after a layout change. This automatic replacement and protection against finishing a different build's copy would be lost. Same-build Restore still clears the marker (src/core/export-runs/export-state.ts:115). Preserve that behavior, bucket checks and the independent manifest rejection checks.
+- Needs a step first: finish or stop pending copies before switching builds, preserve cleanup obligations, distinguish pre-Restore copies, and make and verify a new copy after conversion and each incompatible update.
+
+### Y13-7 Zero-file fallback for a missing final table tally
+- Kind: removal
+- Stop manufacturing a zero-row, zero-file table when finishing an incomplete Export.
+- Places: src/features/backup/core/export-format.ts:185–186 (`manifestFile`).
+- Proof: All tables precede changes (src/features/backup/core/export-records.ts:41–46). A completed page marks its table finished and the tally is recorded before changes (src/features/backup/core/export-slice.ts:110–117,235–244). Even an empty table receives a file and count (src/features/backup/core/export-record-files.ts:58–77). Fail on a missing final tally. The initial empty tally is still real.
+- Needs a step first: finish or cancel any Export or Daily copy started under an earlier table list.
+
+### Y13-8 Nullable migration in the full Export manifest
+- Kind: removal
+- Remove the full schema's null alternative and the writer's missing-row fallback. Fail the Export if no applied migration is available.
+- Places: src/features/backup/core/export-format.ts:37,161–165,200.
+- Proof: The migration query selects one row from `(select 1)` even if max(name) is null. A null name produces an unusable zip. src/features/backup/core/restore-check.ts:50–59 rejects null before parsing the full schema. Retain the preliminary refusal and mismatch checks.
+- Needs a step first: verify the migration journal on each Instance before taking fresh Exports.
+
+### Y13-9 Original path as a substitute for a matched changed-file key
+- Kind: removal
+- Drop the inner `?? key` in `storedFileOf`.
+- Places: src/features/backup/core/export-format.ts:108–116.
+- Proof: Every successful CHANGED_FILE match captures a nonempty `items/…` key. The preceding branch already handles a failed match and an out-of-range pass. Keep that branch for ordinary files and invalid paths.
+- Needs a step first: none.
+
+### Y13-10 Second empty-text fallback for a Highlight
+- Kind: removal
+- Remove the fallback inside `projectText`.
+- Places: src/features/item/core/highlights.ts:161–168.
+- Proof: A missing comment body already returns no-comment. The post arm already handles missing text and postMarkdown always returns a string (src/core/contract/pasted-text-contract.ts:13–19). A single text-null guard suffices before projection.
+- Needs a step first: none.
+
+### Y13-11 Second failure value for Bot setup reads
+- Kind: removal
+- Drop the outer failed-value parameter, fallback and combined FAILED constant.
+- Places: web/src/base/use-read.ts:6,15–21,29 and web/src/bot-setup/BotSetupPage.tsx:11–23.
+- Proof: The only caller passes readBotSetup. Both reads individually turn synchronous errors and rejections into values (web/src/base/loaded.ts:7–16), so Promise.all resolves even when both fail. Retain the per-read results, initial loading state and abort guard.
+- Needs a step first: none.
+
+### Y13-12 Settlement outside a running Settings action
+- Kind: removal
+- The ignored settle event for an idle or completed action has no normal producer.
+- Places: web/src/kit/use-settings-action.ts:49,80–99.
+- Proof: Only a successful begin reaches the task. web/src/base/use-flow.ts:11–25 updates the current state synchronously. While running, both begin and refuse preserve it, and there is no reset. Scope the catch to the task so a dispatch error cannot cause a second settle. Retain duplicate begin and refuse guards.
+- Needs a step first: none.
+
+### Y13-13 Empty title for unfiltered All
+- Kind: unsure
+- The empty string in EMPTY_VIEW may be unreachable.
+- Places: web/src/store/view-text.ts:17–20,27–32.
+- Proof: Unfiltered All fetches rows and total together (src/features/item/core/item-selection.ts:177–183). A zero total renders EmptyLibrary instead (web/src/library/use-library-view.ts:87, web/src/library/LibraryPage.tsx:54–57). Even hiding every Item normally preserves list length (web/src/store/list-state.ts:68–77). I could not rule out a stale positive first-page total after concurrent changes during pagination and local deletions.
+- Needs a step first: establish whether that mixed-page case can leave zero visible rows with no next page and a positive total.
+
+### Y13-14 Missing COPY capture
+- Kind: removal
+- Drop the empty-string substitute for sources.
+- Places: tools/checks/automation.ts:27,177–178.
+- Proof: matchAll yields only successful matches and the sources group is mandatory, including when it captures the empty string. Preserve the no-source diagnostic.
+- Needs a step first: none.
+
+### Y13-15 Rechecking the syntax node kind after indexed lookup
+- Kind: removal
+- The wrong-type branches in fences, repeatedKeys, repeatedGenerations, jsonColumns and comparedJson cannot run.
+- Places: tools/checks/writes/comparison-findings.ts:197,207,286,326,343,392,473,483.
+- Proof: tools/checks/writes/source-model.ts:227–241 indexes each node by its own type and returns just that bucket. Narrow the lookup type before dropping the guards. The combined loop at 463–467 still needs its first distinction between templates and calls.
+- Needs a step first: none.
+
+### Y13-16 Missing current SQL interpolation
+- Kind: removal
+- Remove the three missing-part alternatives in equalitiesIn.
+- Places: tools/checks/writes/comparison-findings.ts:114–118.
+- Proof: sqlAround maps each parsed template expression to a part (tools/checks/writes/source-writes.ts:121–129). The loop visits only indices below length. Skipping a compared operand never accesses a missing current part. Keep the optional next operand at 119.
+- Needs a step first: none.
+
+### Y13-17 No first literal segment of a constant template
+- Kind: removal
+- The empty-string fallback in isNumber never supplies the tested value.
+- Places: tools/checks/writes/comparison-findings.ts:269–271.
+- Proof: A parsed template with zero expressions has one literal segment, even for an empty template. Its raw text exists even when the cooked value is invalid. Keep the numeric test.
+- Needs a step first: none.
+
+### Y13-18 Refresh fixture's job zero
+- Kind: removal
+- Remove the invented zero ID.
+- Places: test/refresh-fixtures.ts:18–26.
+- Proof: The ungrouped max query returns one row. If no job matches, the null maximum fails JobId parsing in test/instance-database.ts:168–176 before runJob. Assert the row exists and use its ID.
+- Needs a step first: none.
+
+### Y13-19 Rechecking the already parsed installed tag
+- Kind: removal
+- Only the installed-tag conjunct in followed is redundant.
+- Places: bot/scripts/threadsift.sh:858.
+- Proof: The sole call at 927 passes the unchanged value from 478. tag_in already enforces the same TAG expression at 377 and failure exits before the request. Keep validation of the remote tag and manifest, and the fresh VERSION read under lock at 786.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- bot/scripts/threadsift.sh:47–60 distinguishes current add-only tokens, missing Delete and non-Bot reports. The current report route still emits the exact sentence (src/features/ai/http/bot-install-routes.ts:94–100).
+- bot/scripts/threadsift.sh:181–229 uses the preceding bookmark window for repeated and shifted pages. A restored window can also satisfy src/core/schema/import-tables.ts:23–30 without satisfying the per-page limits.
+- bot/scripts/threadsift.sh:253–285,338–369 handles duplicate deliveries, interrupted tasks and missing tools. Lines 388–438,753–805,843–854 support ordinary verified updates and repair. Routine runs cannot save a skill (docs/architecture/extension-and-threadsift-bot.md:37).
+- src/core/schema/ai-task-tables.ts:18–38 supports reported errors, verification and automatic Bot updates. The Item index supports cascade deletion, the job index supports task lookup and executor/state supports capacity checks (src/features/ai/core/bot-task-start.ts:64).
+- src/features/backup/core/export-format.ts:15,30,36,149–159 rejects incompatible layouts. Optional Item fields record current open jobs and pending pages (src/features/backup/core/export-records.ts:23–27).
+- src/core/contract/provider-families.ts:6–30 allows model alone or effort alone. The form sends both strings and storage reads back unset values as undefined (web/src/settings/ai-form-input.ts:11–13, src/features/ai/core/provider-row.ts:24–27).
+- src/features/item/core/x-reader-columns.ts:9–18 supplies quote offsets and metadata to web/src/reader/x-quote-lines.ts:10 and web/src/reader/XQuote.tsx:41–43.
+- test/restore-cancel-traces.test.ts:100–128 and test/restore-visits.test.ts:83–133 cover current cancellation, remounting and lost responses.
+- tools/checks/automation.ts:118–128 prevents a failed build from leaving a live database migrated. tools/live-deploy.sh:53–56 still builds before migration.
+
+## Files
+- read `~/.cache/threadsift-compat/src/tools/checks/automation.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/settings-reads.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-cancel-traces.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/highlights.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/owner.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-intake-writes.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-visits.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-format.ts`
+- read `~/.cache/threadsift-compat/src/web/src/app/use-search-key.ts`
+- read `~/.cache/threadsift-compat/src/web/src/kit/Dialog.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/base/use-read.ts`
+- read `~/.cache/threadsift-compat/src/web/src/paste/use-shown-card.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/x-reader-columns.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/provider-families.ts`
+- read `~/.cache/threadsift-compat/src/web/src/kit/use-settings-action.ts`
+- read `~/.cache/threadsift-compat/src/test/x-verify-stored-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/TokenForm.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/store/view-text.ts`
+- read `~/.cache/threadsift-compat/src/test-worker/bindings.d.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/comparison-findings.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-blocks.ts`
+- read `~/.cache/threadsift-compat/src/src/core/schema/ai-task-tables.ts`
+- read `~/.cache/threadsift-compat/src/bot/scripts/threadsift.sh`
+- read `~/.cache/threadsift-compat/src/test/refresh-fixtures.ts`

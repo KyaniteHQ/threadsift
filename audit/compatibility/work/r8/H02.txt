@@ -1,0 +1,148 @@
+### H02-1 Upgrade SQL and transition tests
+- Kind: removal
+- Replace the nine migrations from 0000_library through 0008_highlight_note with one baseline. Retire the upgrade fixtures and intermediate snapshots.
+- Places: `migrations/0000_library.sql:1`, `migrations/0002_one_digest.sql:7`, `migrations/0008_highlight_note.sql:1`, `test/one-digest-migration.test.ts:22`.
+- Proof: Subsequent baselines already retired the original H02 identity and task conversions. The current chain recreates old Reddit thread, Summary and reading states just to cancel work, strip JSON fields, delete data, rebuild tables and convert progress (0002 lines 7, 101–105, 149–173, 204–212). Empty storage needs only final definitions including live triggers, initial rows and indexes. Keep the runner and fresh-install checks.
+- Needs a step first: Back up each Instance and its files, stop writers and workers, settle or reconcile queued work, bot tasks and active Exports and Restores. Convert once off the live database, verify IDs, library contents, files, annotations and pending work against the original, align migration records and switch clients together. Retain the original for recovery.
+
+### H02-2 Percentage read
+- Kind: removal
+- Drop items.reading_progress, its custom type, bounds, range check and implication from full progress to opened. Remove the column from revision, write and backup exceptions.
+- Places: `src/core/schema/item-tables.ts:19,30,54,65`, `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28-29`, `docs/architecture/database-and-search.md:38`.
+- Proof: 0002 lines 210–212 transfer non-null progress to the flag and clear it. No current writer sets progress and Export omits it. The doc explains that an in-place rebuild risks cascading deletes. Keep opened and the cascade warning.
+- Needs a step first: Carry the flag conversion through H02-1 before omitting the column.
+
+### H02-3 Reddit in the comment source constraint
+- Kind: removal
+- Constrain thread_comments.source to X alone. Remove the Reddit exception in the database guide and include Reddit among invalid comment sources in restore checks.
+- Places: `src/core/schema/thread-tables.ts:33,63`, `migrations/0000_library.sql:744`, `docs/architecture/database-and-search.md:38`, `test/restore-row-rules.test.ts:39-40`.
+- Proof: cc67dbce added Reddit threads. 1a54df54 stopped accepting them and 71e9f1fc removed stored ones. 0002 lines 153 and 170 purge Reddit comments and constrain headers, but leave the comment check wider. THREAD_SOURCES in `src/core/contract/item-contract.ts:14` and both writes in `src/features/item/core/thread-store.ts:86,102` now agree on X. Keep both composite owner foreign keys and their unique parent key.
+- Needs a step first: Reconcile existing Reddit rows and their dependents in H02-1. Verify altered archives cannot reintroduce them.
+
+### H02-4 X-only query predicates
+- Kind: removal
+- Drop only the tests of threadComments.source against X in reply lookup and removal.
+- Places: `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`.
+- Proof: After H02-3 the non-null column has exactly one value even for restored rows. Keep Item source tests and comment-kind tests since Items have multiple sources and threads can include a more marker.
+- Needs a step first: H02-3. Header constraints alone do not constrain every comment row.
+
+### H02-5 Non-X comment byline
+- Kind: removal
+- Remove the non-X handle span, .cm-author styles, source branches and source prop passed through the comment tree.
+- Places: `web/src/reader/KeptComment.tsx:89-108`, `web/src/reader/Comments.tsx:28,44,58,67,69,100,113,117,161`, `web/src/reader/reader.css:534`.
+- Proof: `src/features/item/core/thread-read.ts:68,90` needs a thread header to return a tree. Only X headers can exist (0002 line 170). Keep the nullable author check, XPostByline, byAuthor label and header, and the general handle formatter for posts.
+- Needs a step first: Convert old threads and reload old clients.
+
+### H02-6 cm-by hook
+- Kind: removal
+- Remove the unused class on the author label.
+- Places: `web/src/reader/KeptComment.tsx:108`.
+- Proof: The only occurrence of cm-by is its assignment. No stylesheet, script or test selects it. Keep the visible label.
+- Needs a step first: none
+
+### H02-7 Reddit comments in Markdown
+- Kind: removal
+- Drop source from commentSection and commentLines and use the X handle convention. Replace the Reddit-with-replies example and old comparison in the X storage test.
+- Places: `src/features/item-note/core/item-note.ts:119,131,141,148,171`, `test/item-note-format.test.ts:15,55,105,117,127`, `test/x-thread-storage.test.ts:20`.
+- Proof: The fixture supplies a Reddit discussion directly. The live discussion writer is X-only. Separate Reddit post metadata from X discussion examples, retaining quoting, image and nesting checks. Keep front matter source.
+- Needs a step first: H02-3 for reads of kept rows independent of the header (`src/features/item/core/thread-read.ts:124-164`).
+
+### H02-8 Removed and bot explanations
+- Kind: removal
+- Delete “removed” and “from a bot” from the dropped stub and all-dropped explanation.
+- Places: `src/core/contract/reader-text.ts:12`, `web/src/reader/reader-text.ts:97`.
+- Proof: `src/features/source/core/thread-parse.ts:50` and `src/features/source/core/comment-filter.ts:1-5` exclude blank text and short agreements. X withdrawal deletes rows (`src/features/item/core/thread-removal.ts:45`). A missing parent has its own not-saved reason (`src/core/contract/comment-view.ts:155`). Neither old Reddit classification is made today.
+- Needs a step first: Convert old threads.
+
+### H02-9 Nested more markers
+- Kind: unsure
+- The visibility rule for a more marker under a shown parent appears to serve Reddit pagination.
+- Places: `src/core/contract/comment-view.ts:115`, `src/features/source/core/thread-rows.ts:16-28`, `src/features/source/core/thread-parse.ts:82`, `src/features/backup/core/backup-tables.ts:37-57`.
+- Proof: X supplies a thread-wide remainder (`src/features/x/core/x-thread.ts:142-152`). moreNode makes a root with null parent and depth zero. An altered Restore may still supply a parent. Dropping the condition alone could expose markers below hidden replies.
+- Needs a step first: Verify stored markers and enforce the root invariant on Restore before simplifying. Keep root markers.
+
+### H02-10 Reddit comment ID alphabet and case folding
+- Kind: unsure
+- The alphanumeric allowance and lowercase transform in CommentId survive the Reddit selection protocol. Separate actual reply identities from untrusted agent suggestions.
+- Places: `src/core/contract/comment-id.ts:5-9`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`, `src/core/contract/digest-schema.ts:19,25`, `test/item-note-format.test.ts:55,127`.
+- Proof: 0495dfcb admitted letter IDs. StatusIdSchema and X reply validation in `src/core/contract/x-wire.ts:9-14,73` accept decimal IDs only. Letters cannot identify a live reply, but rejecting a whole Digest instead of ignoring an unknown suggestion could change current behavior. 0002 line 149 marks old Highlights gone without erasing comment_id, still returned by `src/features/item/core/highlights.ts:48`.
+- Needs a step first: Preserve detached Highlights, original identities, quotes and notes through Export and Restore without reattaching them to post text. Verify current handling of unmatched agent IDs before narrowing shared validation.
+
+### H02-11 Extension thread and Fill refusal fixtures
+- Kind: removal
+- Retire the old Reddit capture and fill-on-open payloads as Extension examples.
+- Places: `test/extension-refusals.test.ts:48,56-63,76`, `extension/lib/save.ts:56,62`.
+- Proof: ae95eb8b and 19a0cb04 supplied Reddit content and fill. Today's Extension sends the URL alone. The content array fails the current wire schema (`src/core/contract/save-wire.ts:9`), and a Reddit page is refused by `src/features/paste/core/page-save.ts:56`. Keep invalid body, forbidden page and unknown field coverage (`test/reddit-link.test.ts:40`, `test/batch.test.ts:198`) and generic failure handling.
+- Needs a step first: none for fixtures
+
+### H02-12 Dedicated unsupported-reddit code
+- Kind: unsure
+- Check whether the specific refusal code introduced with the retirement of Extension capture still needs its own API identity.
+- Places: `src/core/contract/supplied-page.ts:14,34`, `extension/lib/refusal.ts:41`, `src/features/paste/http/save-route-text.ts:12`.
+- Proof: 1a54df54 explains the old client case. The Extension maps it to ordinary failure, but the current API documents a host-specific code alongside X and GitHub and current callers can send a page. A current caller may distinguish these failures.
+- Needs a step first: Confirm the caller contract before consolidating codes and update installed clients together. Keep the host check and refusal of supplied pages.
+
+### H02-13 Summary in the bot example
+- Kind: removal
+- Remove the Summary member from the bot's Digest example and the obsolete Summary input in the library example.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44`, `test/library.test.ts:134-143`.
+- Proof: 71e9f1fc removed Summary. The object parser in `src/core/contract/digest-schema.ts:27` strips extra keys, which lets the bot example pass despite teaching a field the save path never uses. Keep fitting coverage and any deliberate test of unknown keys using a neutral extra field.
+- Needs a step first: Refresh the installed Grok Bot skill with the corrected example.
+
+### H02-14 Old Key Point acceptance limits
+- Kind: unsure
+- Separate the 12 points of 1,200 units accepted on input and Restore from fitted Reader output.
+- Places: `src/core/contract/digest-schema.ts:9-16,54`, `src/features/backup/core/restore-digest-cells.ts:26,35`, `test/related-picks.test.ts:19`, `test/library.test.ts:134-143`.
+- Proof: 71e9f1fc kept wider input acceptance. `src/core/contract/digest-text.ts:9,13` and `src/features/digest/core/fitted-digest.ts:39,50` target five points of 200 code points. A current agent can still overshoot and benefit from fitting. A UTF-16 length check of 200 would also reject valid astral characters.
+- Needs a step first: Verify fitted versus supplied storage separately, convert old rows and outstanding results before narrowing readers. Keep fitting for current model and agent output.
+
+### H02-15 Null candidate body
+- Kind: removal
+- Remove the null-body discard from commentCandidates after selection.
+- Places: `src/features/item/core/thread-selection.ts:68,73`.
+- Proof: The same SELECT that returns body requires body IS NOT NULL. A later deletion cannot mutate the returned row. Keep the SQL predicate and narrow the result type at that boundary.
+- Needs a step first: none
+
+### H02-16 Empty cooldown predicate
+- Kind: removal
+- Remove the fallback SQL false expression in cooldownActive.
+- Places: `src/features/github/core/github-cooldown.ts:19`.
+- Proof: Drizzle and can return undefined for no defined operands. Both eq and gt here always construct SQL, even when the singleton row is absent. Keep both predicates.
+- Needs a step first: none
+
+### H02-17 Successful JSON parse yielding undefined
+- Kind: removal
+- Remove the successful-result null coalescing carried over from the combined CLI and GitHub helper.
+- Places: `src/core/kernel/parsed-json.ts:11`, `src/core/contract/json-text.ts:3`, `src/targets/node/codex-protocol.ts:156`.
+- Proof: 5c7f0651 unified the helpers. JSON cannot encode undefined, and the current top-level schemas do not transform a successful parse to undefined. Even z.unknown() returns the parsed JSON value. A literal null remains null. Keep null on parse and schema failures.
+- Needs a step first: none
+
+### H02-18 Provider settings deletion trigger
+- Kind: removal
+- Omit settings_revision_delete from the baseline.
+- Places: `migrations/0000_library.sql:1455`, `migrations/0002_one_digest.sql:81`, `test/x-removed-copies.test.ts:370`, `test/tidy-opening.test.ts:108`.
+- Proof: cdca9772 guarded changes from earlier settings writers. Today's provider writer upserts (`src/features/ai/core/provider-row.ts:49`), language changes have their own revision handling (`src/features/ai/core/ai-settings.ts:85,130,148`), and library Restore does not replace Instance settings. Test setup deletes the row to simulate an unconfigured provider. Keep insert and update guards for concurrent settings changes.
+- Needs a step first: Stop older writers at H02-1.
+
+### H02-19 Direct mobile video keys in identity tests
+- Kind: removal
+- Replace the old stored mobile watch?v=abc123 and watch?v=abc123&z=1 seeds. Keep incoming mobile URL examples.
+- Places: `test/kernel-reads.test.ts:239-275`, `test/item-list-order.test.ts:124`, `src/core/contract/share-addresses.ts:43-76`.
+- Proof: youtubeAddress checks for a video both before and after filtering and always folds a visible valid v to the desktop host without extra parameters. The old seeds bypass that writer. A current odd input such as m.youtube.com/watch?t=1&??v=abc123 can leave watch??v=abc123 on the mobile host, which resolves to the video on a second pass. Use reachable intermediate keys for the collision and ordering cases.
+- Needs a step first: none for tests
+
+## Looked old but stays
+
+- `src/core/kernel/link-naming.ts:49-114` and `src/features/item/core/captured-page.ts:43` still need address matching and reparsing for H02-19. Redirect aliases also let a short link find the Item it created (`src/features/paste/core/open-link.ts:144`).
+- `src/core/compose/file-cleanup.ts:73` and `src/core/contract/file-keys.ts:145,191,225` protect foreign objects and recognize interrupted writes even on a fresh install.
+- `src/features/github/core/github-cooldown.ts:30` still bounds a wait after clock rollback or a competing write. A cap at write time alone does not cover either case.
+- `src/targets/worker/ports.ts:73` still has a platform delay limit even when a scheduled time moves farther away after a clock change.
+- `src/features/digest/core/digest-publish.ts:112` and `src/features/item/core/item-detail.ts:25` distinguish an absent comments-read count from a measured zero for current supplied and generated Digests.
+- `src/features/item/core/thread-selection.ts:71` uses score for current candidate ordering. Missing parents, short agreements and thread-wide remainder markers can still occur on X.
+- `docs/architecture/database-and-search.md:46` describes a deployment hazard and accepts downtime. It does not require mixed-version support.
+
+## Covered
+
+Read the full messages of all 74 H02 commits dated 7–10 November, #107 through #213 in the assigned list, against main d87f10a4. Followed GitHub fetch, credentials and waits, Claude and Codex, Settings and connection races, task ownership, Reddit capture, Fill and comment selection, Digest retries, Reader trees, article images and files, Highlights and Notes, identity and aliases, case folding, list paging, keyboard and font changes, Extension and share refusals, migrations, docs, dependencies, CI, preview copies and end-to-end harness changes. Checked later removals including cfbdb701, d912940c, ea99975a, 77903b45, 7cdc9f3f, 1a54df54 and 71e9f1fc. Earlier migration steps, preview-copy machinery and retired browser harnesses were already superseded.
+
+Recovered clipped message output in smaller reads and followed broad search hits with narrower searches. Guessed paths for a case-folding check and a dedicated thread backup file missed, so I followed the current names and backup table registry instead. Static review only. No live owner data, external callers or runtime experiments checked. H02-9, H02-10, H02-12 and H02-14 remain uncertain for the reasons above.

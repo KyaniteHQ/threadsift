@@ -1,0 +1,137 @@
+# P05
+
+### P05-1 Second identity of a captured page (`identity === parseLink(key).normalizedUrl`)
+- Kind: removal
+- What / which older thing it serves: `capturesItem` also accepts a captured page when the Item's key is not the normal form of its own address. Only an Item whose key an older build normalized differently (YouTube mobile, short, timestamp and list links before commit 72853412) has such a key.
+- Places: `src/features/item/core/captured-page.ts:43` `capturesItem`; callers `src/features/backup/core/restore-rules.ts:27-38` `capturesItsItem`, `src/features/backup/core/export-record-line.ts:38`
+- Proof: Commit f62944a4 gives the reason: accept an address that "normalizes to the Item's key or to what an older spelling of that key normalizes to". Today every `items.normalized_url` comes from `parseLink`, no code updates the column, and `parseLink` is idempotent (6,656 address combinations over the YouTube, GitHub, X, Reddit and ordinary forms: 0 differences). So `identity === key` is always the branch that answers. Afterwards `identity === key` alone refuses every other page.
+- Needs a step first: the owner rewrites the YouTube keys of his Items to their current form (see P05-2). Otherwise an Item with an old key and a captured page fails the Export with `record-refused`.
+
+### P05-2 Lookup of Items stored under older spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: `savePage` and every other save, budget count and `url` filter first search for an Item whose key is an older spelling of the same YouTube address, and reuse its key. Commit 72853412 added it: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys".
+- Places: inside the share `src/features/item/core/captured-page.ts:43`; the chain: `src/core/contract/share-addresses.ts:63-79` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-99` `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, and `:101-113` the list `addresses` in `Naming`/`namingOf`, `:130` `firstStored`; `src/features/paste/core/page-save.ts:68`, `save-link.ts:98,242`, `links-held.ts:21,31-43` (`best`), `src/features/access/core/agent-token-budget.ts:164`; `src/core/contract/link-place.ts:14` (the `parseLink(normalizedUrl).normalizedUrl` around a key that is normal already); `test/kernel-reads.test.ts:237-275` ("the Item that an address names")
+- Proof: `youtubeAddress` maps every video form to `https://youtube.com/watch?v=<id>` and drops `t` and `list` before a key is stored, and `parseLink` is idempotent (see P05-1). So with empty storage the candidate query can only return the exact key. The plain `items.normalizedUrl = key` match stays; the alias path for short links (`itemAliases`) stays too, because it is current.
+- Needs a step first: convert the stored keys once: for each Item whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, write the current form, and merge or delete the double when an Item with that key exists already. Make a new Export afterwards. Without the step a new save of such a video makes a second Item.
+
+### P05-3 "This page is from a different version" on an unreadable answer
+- Kind: removal
+- What / which older thing it serves: `parsedBody` shows the message "This page is from a different version of Threadsift." with Reload when an answer does not fit its schema. It serves a browser tab of another build than the Instance.
+- Places: `web/src/base/calls.ts:7,171` `parsedBody`; `web/src/base/version-message.ts` (whole file); `web/src/base/text.ts:327-330` `OTHER_VERSION`
+- Proof: The web app and the Instance share the same Zod schemas, so a page and an Instance of one build cannot disagree on an answer. An answer that is no JSON (a proxy or sign-in page) already throws in `response.json()` one step earlier and never reaches the message. `throw body.error` stays and gives the normal failure text of each caller, so a bad answer is still refused.
+- Needs a step first: none; reload open tabs after an update
+
+### P05-4 Refusal `no-route` of an Item delete
+- Kind: removal
+- What / which older thing it serves: a 404 from `POST /api/items/{id}/delete` is read as "this Instance does not have the route" and shows the other-version message of P05-3. Only an Instance of an older or newer build lacks the route.
+- Places: found from `web/src/base/calls.ts:171`, outside the share: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16,115`; `web/src/store/deletions.ts:65,146`; `web/src/store/library-deletions.ts:5,32-34`
+- Proof: The route of today declares 200, 401, 403, 409 and 412 and answers 200 with `gone` for an Item that is not there (`src/features/item/http/guarded-delete-route.ts:53-66`, `:82-84`); it has no 404. A 404 then falls to `default` and becomes `refused`, which keeps the Item. `deletions.ts:64-67` uses the same word when the sign-in or the Instance time is unknown; every signed-in session answer carries `signIn` (`src/core/contract/access-wire.ts:29`) and every API answer carries the time (`src/http/response-headers.ts:31`), so the null check there stays for the types and only `return false` is needed.
+- Needs a step first: none
+
+### P05-5 Migration test for the scope `digest`
+- Kind: removal
+- What / which older thing it serves: the whole file proves that migration 0007 turns the old agent token scope `digest` into `change`. No build of today writes `digest` as a scope.
+- Places: `test/change-scope-migration.test.ts:1-41`; helper `test/migration-fixtures.ts` (`olderLibrary`, `converted`), shared with the other `*-migration.test.ts` files
+- Proof: It builds a library from the migrations before `0007` (`NEXT`, line 10) and converts it. With one baseline no such library exists.
+- Needs a step first: the owner's Instances have run migration 0007; then the chain becomes one baseline
+
+### P05-6 "Before you update" in the changelog
+- Kind: removal
+- What / which older thing it serves: 40 lines under `## Unreleased` tell users of earlier builds, scripts, bots and Extensions what breaks and how to convert. No release exists, so nobody but the owner has such a build.
+- Places: `CHANGELOG.md:5-45`, for example `:10` (database of an earlier build), `:15` (stored Summaries and older zips), `:16` (finish a Restore before the update), `:30` (`/api/items` "answer only until the next Threadsift bot"), `:31` (scope `digest`), `:34-45`; the rule that makes agents write more: `docs/architecture/ci-releases-and-rollback.md:141` ("Before you update" with "the rollback floor ... the Extension and bot versions this Instance expects") and `:181`
+- Proof: The section is not history of a past release: `git tag` holds only `bot-v*` tags, and `tools/release.ts` would cut this text as the notes of the first stable release. It also contradicts itself: line 10 says that nothing from an earlier build can move to this release, line 15 that the update converts the library. `tools/release-changelog.ts` needs only the heading `## Unreleased` with some text below it. Facts about the product of today in these lines stand in the guides (`THREADSIFT_PUBLIC_ORIGIN`, companions of the database file, the length of codes); check each against `docs/guides/self-hosting.md` before the cut.
+- Needs a step first: the owner updates his own Instances, Extension and bot, because these lines are his only list of manual steps
+
+### P05-7 Comparisons with earlier builds in the rest of `## Unreleased`
+- Kind: removal, my choice
+- What / which older thing it serves: Added, Changed, Fixed and Security describe differences to builds that were never released ("Before, ...", "**Breaking:** ...", "Update a script that reads ..."). A first release needs the features, not the differences.
+- Places: `CHANGELOG.md:76-189`, for example `:78` ("Items you saved before keep their Key points until their next Digest"), and the sentences with "Update a script" in the entries about the Export status, the settings reads and `GET /api/restore`
+- Proof: no `v*` tag exists, so no reader has the "before". The bot's changelog differs: its sections belong to tagged releases, are history and stay.
+- Needs a step first: none. What he loses: the written record of why each behaviour changed; the commits keep it.
+
+### P05-8 Variables for Wrangler in the Worker build check
+- Kind: removal
+- What / which older thing it serves: `WRANGLER_HIDE_BANNER` and `WRANGLER_SEND_ERROR_REPORTS` set up the Wrangler command line, which the check ran before commit 13e91943 moved it to `cf`.
+- Places: `tools/check-worker-build.ts:22,24`
+- Proof: The check starts `pnpm exec cf deploy --dry-run`. In the installed tree no JavaScript file of any package holds either name (searched all of `node_modules/.pnpm`; the only hit is a source map of the Vitest plugin). `CF_SEND_TELEMETRY` (`cf/dist/run-a3983509.mjs`) and `CLOUDFLARE_CF_FETCH_ENABLED` are read by `cf` 1.4.0 and stay.
+- Needs a step first: none
+
+### P05-9 `WRANGLER_SEND_METRICS` in the same check
+- Kind: unsure
+- What / which older thing it serves: the older name of the telemetry switch, set beside `CF_SEND_TELEMETRY`.
+- Places: `tools/check-worker-build.ts:25`
+- Proof: `cf` 1.4.0 names both variables next to each other in `cf/dist/run-a3983509.mjs`. The other three places of the repository that run `cf` set only `CF_SEND_TELEMETRY=false` (`tools/live-deploy.sh:8`, `devenv.nix:105`, `test/d1-migrations.test.ts:28`), which speaks for removal. I did not run the command to prove that the first name alone is enough.
+- Needs a step first: none
+
+### P05-10 Forms of the old command line in the migration check
+- Kind: removal
+- What / which older thing it serves: the pattern `MIGRATION` also finds `d1 execute --file` and `drizzle-kit migrate` or `push`, and the test uses `wrangler d1 migrations apply db --remote`. `d1 execute` is a Wrangler command.
+- Places: `tools/checks/automation.ts:26` (second and third alternative); `test/check-automation.test.ts:81`
+- Proof: `cf` 1.4.0, the only Cloudflare command line that the repository runs, has no `d1 execute` in its command list (`cf/dist/_meta/commands.json` lists `d1 query` and `d1 migrations apply`). No script, workflow or doc uses `d1 execute`, `drizzle-kit migrate` or `drizzle-kit push`; `drizzle-kit` serves only `generate` (`AGENTS.md:14`).
+- Needs a step first: none
+
+### P05-11 The check "no migration before the build"
+- Kind: removal, my choice
+- What / which older thing it serves: `earlyMigrations` refuses a deploy that migrates the database before it builds, because "a failed build leaves the running Worker on a schema it does not know". It protects the old build while a newer schema is already there.
+- Places: `test/check-automation.test.ts:7,21,27-29,78-125,144-151`; `tools/checks/automation.ts:12-18,23-26,99-131,226`; `docs/architecture/development-environment.md:33`; the one command it guards: `tools/live-deploy.sh:54`
+- Proof: The Worker applies the migrations of its own build before its first request (`src/targets/worker/migrate.ts`; `docs/architecture/decisions-and-evidence.md:104`, "an Instance works after any deploy ... which runs no migration"). The separate step is therefore not needed for a deploy. The same paragraph names its one other use: the rollback of the live deploy reads the time of the last migration (`tools/live-deploy.sh`, the query on `d1_migrations`). When the step goes, no command is left for the rule to judge. The other two parts of `check:automation` (secrets, private files in the image) stay.
+- Needs a step first: decide about the automatic rollback of the live demo. What he loses: after a failed build or deploy the earlier Worker could stand on a newer schema if someone adds such a step again.
+
+### P05-12 Export checks a captured page that the save has checked already
+- Kind: unsure
+- What / which older thing it serves: Export ends with `record-refused` when a captured page is no valid page or does not match its Item. Pages that were stored before commit f62944a4 added the limits to the save could fail this.
+- Places: `src/features/item/core/captured-page.ts:18-20` `isStoredPage` as used by `src/features/backup/core/export-record-line.ts:19,34-43`; Restore's use of the same functions (`restore-item-cells.ts:16-17`, `restore-rules.ts:40-44`) refuses foreign input and stays
+- Proof: Today `savePage` refuses a page over `PAGE_BYTES`, a refused host, a link that takes no page and links over `PAGE_LINK_BYTES` (`src/features/paste/core/page-save.ts:57-83`), also a long link the Item already had (`item-held.ts:22-27`), and Restore checks the same values. So I found no current way to store a page that these two conditions refuse. The third condition, the size of the whole record line (`export-record-line.ts:58-63`), is a different limit that I could not rule out, so `record-refused` itself may have to stay.
+- Needs a step first: none known
+
+## Looked old but stays
+- `src/features/item/core/captured-page.ts:125-129` `exists (... normalizedUrl = key)` and `onConflictDoNothing`: an Item deleted and saved again during an Export gives two records with one address, and a Restore unit can run twice.
+- `src/features/ai/core/callback-credential.ts:15,39` the prefix test: refuses other credentials before the database is read.
+- `web/src/base/calls.ts:104` the database header: a Restore replaces the library under an open tab of the same build.
+- `web/src/base/calls.ts:139` `signsOut` and `web/src/base/early-reads.ts`: current sign-in and start-up behaviour.
+- `src/features/catalog/core/catalog.ts:57` `catalogVersion`: compares the catalog a Digest was asked with against the present one, no build version.
+- `src/core/contract/catalog-key.ts:4` `DOT_AFTER_I`: a Turkish spelling rule of today.
+- `src/core/contract/canonical-number.ts`: refuses malformed ids.
+- `extension/lib/capture-page.ts:8-15` lazy image attributes: web pages of today.
+- `extension/lib/change.ts:25` `token-needed`: the owner changes only the address.
+- `src/core/schema/change-trigger.ts`: names and types of the current triggers.
+- `tools/checks/writes/check-stored-state.ts:56` runs every file of `migrations/`: works the same with one baseline.
+- `bot/CHANGELOG.md:1-118`: history of tagged bot releases, and the bot reads the installed file after an update.
+- `tools/social-preview/card.css`: every class is used by `tools/social-preview/build.ts:80-87`.
+
+## Files
+- src/features/ai/core/callback-credential.ts: read
+- src/features/access/core/caller.ts: read
+- web/src/base/calls.ts: read
+- src/core/contract/canonical-number.ts: read
+- src/targets/node/capacity.ts: read
+- src/core/kernel/capped.ts: read
+- extension/lib/capture-page.ts: read
+- extension/entrypoints/capture.ts: read
+- tools/readme-images/capture.ts: read
+- src/features/item/core/captured-page.ts: read
+- tools/social-preview/card.css: read
+- src/core/contract/case-folding-table.ts: read
+- src/core/contract/case-folding.ts: read
+- src/features/catalog/core/catalog-budget.ts: read
+- src/core/contract/catalog-key-limit.ts: read
+- src/core/contract/catalog-key.ts: read
+- src/features/catalog/core/catalog-names.ts: read
+- src/core/schema/catalog-tables.ts: read
+- src/core/kernel/catalog-uses.ts: read
+- src/features/catalog/core/catalog.ts: read
+- test/network-guard-cases/caught-refusal.case.ts: read
+- test/change-scope-migration.test.ts: read
+- src/core/schema/change-trigger.ts: read
+- extension/lib/change.ts: read
+- src/core/library-hold/change.ts: read
+- CHANGELOG.md: read
+- bot/CHANGELOG.md: read
+- web/src/settings/ChangeOwnerKeyForm.tsx: read
+- test/check-automation.test.ts: read
+- tools/checks/check-automation.ts: read
+- tools/checks/check-screens.ts: read
+- tools/checks/check-size.ts: read
+- tools/checks/writes/check-stored-state.ts: read
+- tools/check-worker-build.ts: read
+- test/check-writes-guards.test.ts: read

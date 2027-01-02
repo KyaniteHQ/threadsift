@@ -1,0 +1,172 @@
+### S05-1 Omitted token scopes
+- Kind: removal
+- Remove the optional chain and “no scopes in its request” alternative in the test title. “listed default” also describes a former server default.
+- Places: test/token-scopes.test.ts:163,226,233
+- Proof: d912940c made scopes mandatory and replaced the omitted case. Every row at lines 56-71 supplies scopes. Even the helper called without options sends read and add (test/agent-token.ts:13-17). The request schema requires them (src/core/contract/access-wire.ts:85). Keep the permission and listing assertions.
+- Needs a step first: none
+
+### S05-2 Content script origins
+- Kind: removal
+- Drop the content_scripts and matches arm of ManifestSchema and requiredOrigins, including its empty-list fallbacks.
+- Places: extension/lib/access.ts:14,18,22
+- Proof: Neither target declares static content scripts (extension/wxt.config.ts:46-57 and the Extension entrypoints). Active tab injection adds no manifest matches. The package check adds only host_permissions (tools/extension-chrome-save.ts:42-52), so keep that arm.
+- Needs a step first: none
+
+### S05-3 Unused access result on token-needed
+- Kind: removal
+- Omit access on the token-needed answer only and split its schema from failed.
+- Places: extension/lib/change.ts:57, extension/lib/settings.ts:78-86, extension/lib/state.ts:80-84
+- Proof: stateOf computes accessKept but discards it on token-needed. The options page receives only stored and new-address-token for this refusal (extension/entrypoints/options/settings-section.ts:139-146,177-181). Keep reconciliation on every attempt and its result on done and failed.
+- Needs a step first: reload the Extension and reopen settings pages together.
+
+### S05-4 Unread stored view while saving
+- Kind: removal
+- Drop stored from the saving state alone.
+- Places: extension/lib/settings.ts:26, extension/entrypoints/options/settings-section.ts:225
+- Proof: submitSettings passes the prior view separately at line 227. Rendering saving uses only its label, a busy form refuses submission and loadSettingsForm defers while saving (lines 171-173,221,280-290). beginSettings at line 224 invalidates any earlier load, so showLoaded cannot read this state's stored field. Narrow its guard accordingly.
+- Needs a step first: none
+
+### S05-5 Second candidate overrides
+- Kind: removal
+- Remove secondCandidate and its spread from relatedLibrary.
+- Places: test/bot-task-fixtures.ts:59,65
+- Proof: 28bc8046 removed the caller forwarding custom values. Every remaining caller passes only the Instance, including test/ai-task-read-http.ts:19 and test/bot-script-world.ts:86. Keep the second candidate itself.
+- Needs a step first: none
+
+### S05-6 Related pick attempt override
+- Kind: removal
+- Remove openJob's attempts parameter and forwarding.
+- Places: test/bot-task-fixtures.ts:207,216
+- Proof: 28bc8046 removed calls setting prior attempts. Both remaining callers (test/bot-task-lifecycle.ts:37 and test/grok-bot-provider-runner.test.ts:35) omit it and queuedJob already sets zero. Keep the general option for Digest retries such as test/job-endings.test.ts:123.
+- Needs a step first: none
+
+### S05-7 Stale requeue override
+- Kind: removal
+- Remove staleRequeues as an input of QueuedJob and insert zero directly.
+- Places: test/bot-task-fixtures.ts:143,159,170
+- Proof: No call through queuedJob, claimedNew or openJobOfKind supplies this field. The nonzero counters in test/bot-kinds-stale.test.ts:40,82 are applied separately by test/bot-kinds-fixtures.ts:68. Keep the database value and that coverage.
+- Needs a step first: none
+
+### S05-8 Dummy intake address
+- Kind: removal
+- Remove the example.com/x fallback and require the address for intake jobs in this fixture.
+- Places: test/bot-task-fixtures.ts:147,157,168
+- Proof: Only fetch and x_verify consume address (src/core/contract/job-contract.ts:1). All intake calls are fetch and provide addresses (test/x-intake-fixtures.ts:49-53, test/x-short-link-refetch.test.ts:95, test/github-answers.test.ts:274-278). Every other call discards the default and binds null.
+- Needs a step first: none
+
+### S05-9 Custom pick explanation
+- Kind: removal
+- Remove the reason override of picksFor and keep its current sentence in the returned pick.
+- Places: test/bot-task-fixtures.ts:241-242
+- Proof: All calls pass only a candidate, including the route comparison at test/bot-task-route.test.ts:44 and serialized script answer at test/bot-task-orders.ts:30. No test exercises another reason through this helper.
+- Needs a step first: none
+
+### S05-10 Rule preserving reading progress
+- Kind: removal
+- Remove the justification for the always-null items.reading_progress and its CHECKs.
+- Places: docs/architecture/database-and-search.md:38
+- Proof: migrations/0002_one_digest.sql:210-212 converts non-null progress to the read mark and clears it. src/core/schema/item-tables.ts:30-32,54,66 retains the column and constraints, and src/features/backup/core/backup-item-table.ts:31 omits it. Keep the cascade warning about rebuilding populated items.
+- Needs a step first: verify each Instance has converted progress to opened marks. Preserve child rows, marks and counters in the one-time conversion and prove a fresh Export restores.
+
+### S05-11 Reddit comment exception
+- Kind: removal
+- Drop the justification for Reddit in thread_comments_source_check and narrow the CHECK to X.
+- Places: docs/architecture/database-and-search.md:38
+- Proof: migrations/0002_one_digest.sql:153 removes Reddit rows. THREAD_SOURCES is X alone (src/core/contract/item-contract.ts:14), as enforced on threads but not comments (src/core/schema/thread-tables.ts:33,63). A crafted Restore can supply source (src/features/backup/core/backup-tables.ts:37-55). Reject non-X comments before writing and retain the composite foreign key.
+- Needs a step first: inspect every Instance for remaining Reddit comments and dependent Highlights. Convert saved material safely before narrowing the CHECK and verify Restore.
+
+### S05-12 Migration template for in-flight Exports
+- Kind: removal
+- Remove the instruction to copy the four-statement preamble of 0008_highlight_note.sql. Its Export updates, job closures and change-log wipe handle runs from another build.
+- Places: docs/architecture/database-and-search.md:34, docs/architecture/export-backup-and-restore.md:38
+- Proof: migrations/0008_highlight_note.sql:1-7 operates only on existing runs. An empty baseline has none. Remove the named file reference and previous-build recovery instruction after conversion. Keep refusal to migrate a populated library under an unfinished Restore, including one that failed after writing.
+- Needs a step first: finish or cancel Restores on the prior build, settle manual Exports, Daily copies and their jobs, stop writers, verify no open work needs the change log, then convert and reconcile the migration ledger on both targets with the owner's approval.
+
+### S05-13 Restoring via an earlier release
+- Kind: removal
+- Remove the sentence and link recommending that the build which made a zip restore it and an update then convert the library.
+- Places: docs/architecture/export-backup-and-restore.md:36
+- Proof: The advice depends on a continuous migration path that the baseline replaces. Keep the mismatch refusals at src/features/backup/core/restore-check.ts:52-55 and src/features/backup/core/restore-check-unit.ts:32-39. They also reject incompatible uploads.
+- Needs a step first: recover needed old zips with matching builds in isolation, convert once and prove a new Export restores before retiring old recovery paths.
+
+### S05-14 Daily copy invalidation on a build change
+- Kind: removal, my choice
+- Remove the layout hash as a way to trigger a new copy after an update. Preserve a separate indication of which copies belong to the current library.
+- Places: docs/architecture/export-backup-and-restore.md:26
+- Proof: src/features/backup/core/daily-copy-rules.ts:16-17,35 and src/features/backup/core/daily-copy.ts:71-80 compare a build constant. Within one build the meaningful distinction is the reset on Restore (src/core/export-runs/export-state.ts:115 and src/features/backup/core/daily-copy-status.ts:44). Losing automatic refresh after schema or format changes can leave only incompatible backups until the next run. Keep bucket checks and format rejection.
+- Needs a step first: settle open copies, preserve the Restore boundary for existing rows and make and verify a fresh copy at cutover and after future incompatible changes.
+
+### S05-15 Old Worker during migration
+- Kind: removal, my choice
+- Retire the assumption that an earlier Worker serves the migrated database and the specific timing advice about taking an Export during that interval.
+- Places: docs/architecture/database-and-search.md:44-46, docs/architecture/export-backup-and-restore.md:36
+- Proof: tools/live-deploy.sh:53-56 migrates before switching traffic. A surviving Worker can make incompatible writes or label a zip with the new database migration and its old columns (src/features/backup/core/export-format.ts:161,200). The warning remains accurate until overlap is eliminated. Dropping overlap costs availability during the change.
+- Needs a step first: quiesce requests, scheduled work and queue consumers before migrating, drain in-flight work and resume only on the new Worker. Otherwise retain the warning.
+
+### S05-16 Old bot address exemption
+- Kind: removal
+- Delete the BOT_ADDRESSES exception for the installed script's three unversioned paths.
+- Places: docs/architecture/extension-and-threadsift-bot.md:3
+- Proof: The script still uses those paths for check, topics, search, save and bookmarks-send. The map only translates them to the current API. Once callers move, ordinary unmatched API handling suffices. The separate 403 sentence dependency is still live.
+- Needs a step first: update the script, release files and installed Bot together to use /api/v1/items, /api/v1/items/batch and /api/v1/topics. Finish active bookmark runs or resume them with the updated script.
+
+### S05-17 First Chrome listing review
+- Kind: removal
+- Remove the specific 0.9.0 pending-review scenario for the first stable upload.
+- Places: docs/architecture/ci-releases-and-rollback.md:163
+- Proof: The same doc records submission of 0.9.1 at line 168 and extension/package.json:3 now names 0.9.2. tools/extension-chrome-upload.ts:124-135,218 checks any older pending version and cancels it before submission. The first listing needs no special handling. Keep general cancellation limits and the pre-v1 submission flow.
+- Needs a step first: none for the prose. No live store state was assumed.
+
+### S05-18 Rollback floor and reverse migration instructions
+- Kind: removal, my choice
+- Drop the requirement to maintain an oldest compatible build and the instructions for undoing schema changes specifically to run an older build, including the rollback SQL dry run.
+- Places: docs/architecture/ci-releases-and-rollback.md:73,141,181,190-192
+- Proof: tools/checks/migration-dry-run.ts:99-104 runs the forward check independently. The optional reverse check and floor serve a downgrade. Losing them gives up a tested route back to older code with existing rows. Keep forward checks, backup and WAL precautions, matching client versions and ordinary release notes.
+- Needs a step first: verify recovery from a matched backup and plan forward repairs. Keep rollback materials needed for the owner's conversion through validation.
+
+### S05-19 Redeploying the previous Worker
+- Kind: removal, my choice
+- Retire the previous-version redeployment recipe and automatic rollback promise if the owner chooses forward-only deploys.
+- Places: docs/architecture/ci-releases-and-rollback.md:54,181-188,193
+- Proof: tools/live-deploy.sh:49,68-94 records and restores the previous Worker only after failure and only when its deployment postdates the last migration. Removing this loses rapid recovery on a bad release even without a schema change. Keep deploy serialization, build checks, the session probe and failure reporting.
+- Needs a step first: coordinate the script and docs and arrange a way to stop traffic and deploy a fixed build on a failed check.
+
+## Looked old but stays
+
+- docs/architecture/ci-releases-and-rollback.md:53,75,106-118,146 — migration atomicity, dry runs, installed build identification and the patch tag promise still serve normal updates. The migration runner stays.
+- docs/architecture/ci-releases-and-rollback.md:55,168 — disabled preview URLs prevent live binding exposure. The store key path still works when the identity provider variable is unset (.github/workflows/release.yml:340-358).
+- docs/architecture/database-and-search.md:64-65 — items_id_source backs both foreign keys. A changed identity rule can collide with real saves, so the duplicate warning alone is no reason to merge or delete them.
+- docs/architecture/export-backup-and-restore.md:36-40 — mismatch refusal, unit fencing and library identity protect against bad archives, interruption and another tab restoring different Items under the same ids.
+- docs/architecture/extension-and-threadsift-bot.md:3 and test/token-scopes.test.ts:210 — bot/scripts/threadsift.sh:47-61 currently branches on these exact 403 sentences, including treating a missing read scope as a successful check. Move the bot to structured refusals before relaxing wording.
+- docs/architecture/extension-and-threadsift-bot.md:29,35-37,41,47 — bootstrap and update file lists protect different operations. Staging a skill until chat, refusing a downgrade and reporting installs serve the current updater. Waiting outcomes are current (src/features/paste/http/batch-routes.ts:41).
+- docs/architecture/web-app.md:12-13,47-52 — late reads and failed lazy imports can occur on one build with two tabs or a network failure.
+- smoke/access-flow.ts:47-60 and smoke/document-checks.ts:14-17 — revocation, the current agent API and no-index checks on canonical and share redirects work on fresh installs (0ce4190a).
+- test/token-scopes.test.ts:241-285 — malformed stored rights must fail closed and remain visible for revocation.
+- extension/lib/access.ts:46-68 and extension/lib/change.ts:23-25,63 — interrupted grants and competing settings pages require reconciliation and rechecking the saved origin. A missing or corrupt storage read can still prevent an address check (12ade1e9).
+- extension/lib/worker-ports.ts:23-35 and src/http/task-credential.ts:16-65 — sender and credential refusals cover foreign pages, owner sessions, agent tokens and superseded task credentials today (test/bot-task-route.test.ts:49,85).
+- test/bot-task-fixtures.ts:27-35,127-137 and test/bot-task-credential.test.ts:36-89 — sent_texts reconstructs a successful send after the deliberately unreachable test webhook. Resends and key changes invalidate live credentials.
+- test/bot-task-answer.test.ts:32-52 — changing tags while a pick is in flight can invalidate an answer on one build.
+
+## Files
+- ~/.cache/threadsift-compat/src/docs/architecture/ci-releases-and-rollback.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/database-and-search.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/development-environment.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/export-backup-and-restore.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/extension-and-threadsift-bot.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/fetchers.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/jobs-leases-and-the-schedule.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/one-codebase-two-install-targets.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/repository-layout.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/web-app.md — read
+- ~/.cache/threadsift-compat/src/smoke/access-flow.ts — read
+- ~/.cache/threadsift-compat/src/smoke/document-checks.ts — read
+- ~/.cache/threadsift-compat/src/test/token-scopes.test.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/access.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/change.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/log.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/settings.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/worker-ports.ts — read
+- ~/.cache/threadsift-compat/src/src/http/task-credential.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-task-answer.test.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-task-credential.test.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-task-fixtures.ts — read

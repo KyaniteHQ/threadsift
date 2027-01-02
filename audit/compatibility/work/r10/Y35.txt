@@ -1,0 +1,130 @@
+# Y35
+
+### Y35-1 Wider Key point limits for callers of the old Digest rules
+- Kind: removal
+- What / which older thing it serves: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the limits of the Digest before #1441. They stay so that a caller written for the old rules is trimmed, not refused.
+- Places: `src/core/contract/digest-schema.ts:9`, `:11`, `:13-16` (`KeyPointsSchema`, used by `SuppliedDigestSchema`, `ReaderDigestSchema` and `src/features/backup/core/restore-digest-cells.ts:27`, `:36`); test in this share `test/library.test.ts:134-145`
+- Proof: commit 71e9f1fc lowered `DIGEST_KEY_POINTS_MAX` from 12 to 5, dropped `LONG_TEXT_MAX = 1200`, and put the old numbers back as `ACCEPTED_*`. Its message says "A caller that still sends a `summary` or longer lists is not refused." Every Digest that today's build publishes passes `fittedPoints` (`src/features/digest/core/fitted-digest.ts:41-58`), so it holds at most 5 points of 200 characters. Model answers use `ModelDigestSchema`, which has no such limit, so they do not need the wide one. Keep `fittedPoints`: models send too much today, and the rule for short posts is current. After the removal the schema (5 points, 200 characters) answers 400.
+- Needs a step first: yes. Today's bot skill states no limit for `keyPoints` (`bot/skills/threadsift/SKILL.md:114-125`), so its model may send more than 5. Put the limits in the skill and update the installed bot first. Then cut the stored `key_points` of BOTH tables, `digests` and `supplied_digests`, to 5 points of 200 characters, and make a new Export. Migration 0002 left the Key points of a Digest from before #1441 as they were (up to 12 of 1200 characters), and `ReaderDigestSchema` and Restore check them against the same schema. With the narrow limits and uncut rows, the Reader answer of such an Item fails and Restore refuses the zip.
+
+### Y35-2 `summary` in a supplied Digest
+- Kind: removal
+- What / which older thing it serves: the Summary left the Digest in #1441. The test sends one to prove that an old caller is still accepted, and the bot skill still tells the bot to write one.
+- Places: `test/library.test.ts:134` (title "by the old rules without its Summary"), `:138` (`summary: …`); outside the share `bot/skills/threadsift/SKILL.md:121`
+- Proof: no field `summary` exists in `SuppliedDigestSchema` or in `supplied_digests` (`migrations/0002_one_digest.sql:208` drops the column). The Instance drops the value unread, as it does any unknown key. Keep the second half of the test (`:147-151`, Tags stay when the Digest row goes), which is current behaviour.
+- Needs a step first: none for the test. The line in the skill goes with a bot release.
+
+### Y35-3 Delete answer `no-route`, "another version"
+- Kind: removal
+- What / which older thing it serves: a tab of this build that talks to an Instance of another build without the guarded delete route. It then shows the message that Threadsift has another version.
+- Places: `web/src/store/library-deletions.ts:5`, `:32-34`; its chain `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16`, `:115`, `web/src/store/deletions.ts:64-68`, `:146`
+- Proof: today's route declares and sends only 200, 409, 412 and the access refusals (`src/features/item/http/guarded-delete-route.ts:54-65`, `:81-106`). A missing Item answers 200 `gone`, so a 404 can come only from a build without the route. Without the case, a 404 falls to `refused` in the `default` branch of `deleteItem`, and the Item stays. `deletions.ts:64` uses the same word when no sign-in or Instance time is known. That null check must stay for the types, but can end as `refused`. The general message (`web/src/base/version-message.ts`, called from `web/src/base/calls.ts:171`) belongs to the same subject and lies outside this share.
+- Needs a step first: none. Reload open tabs after an update.
+
+### Y35-4 Shape checks on the Restore fingerprint keys in the browser
+- Kind: removal
+- What / which older thing it serves: until #857 the key was `threadsift.restore.<id>` without a database. The checks tell such a key from today's `threadsift.restore.<database>.<id>`.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-20` (the tests on `database === ""`, `id === undefined`, `WHOLE_ID` and `rest.length`, and the `undefined` result for them); reader `web/src/data/library-switch.ts:16-18`
+- Proof: `keyOf` (`:22-24`) is the only writer and always gives a database name and a whole number, so the checks are always true for today's keys. Commit 5165a806 added them together with the new key form, and its message names "the older keys without a database". Keep the prefix test, because localStorage holds other keys, and the owner comparison. Without the checks a leftover old key counts as another library's and is removed at the next switch.
+- Needs a step first: none. Sign-out already removes every key with the prefix (`library-switch.ts:39`).
+
+### Y35-5 File keys with a name too long to be a file key
+- Kind: removal
+- What / which older thing it serves: a stored key that has the form of an Item file but a name over 225 characters. No build of today writes one, and Restore accepts such a row and then treats its file as missing.
+- Places: `src/features/backup/core/restore-files.ts:90` (the `parseFileKey(key) === null` filter), `src/core/contract/file-references.ts:19-25` (accepts such a key); outside the share `src/features/backup/core/restore-file-window.ts:44`, `src/features/item-note/core/item-files.ts:102-104`, `:106` (`unstorable`), `src/features/backup/core/export-items.ts:199`, and the tests `test/missing-text-fixtures.ts:21`, `test/restore-altered-zip.test.ts:59-60`
+- Proof: `itemFileOf` and `parseFileKey` differ only in the length of the name, because the patterns allow any number of digits for the attempt (`src/core/contract/file-keys.ts:70-83`). The writers build `post-<job>-<attempt>.md` and `img-<job>-<attempt>-<position>.<ext>` (`src/core/jobs/job-rows.ts:35-36`, `src/features/item/core/made-picture.ts:72`), and commit 657457de says these stay under 50 bytes. Only an altered zip holds a longer one. Restore sets such a key to null (`namedFilesMissing`), so the checks in Export and in the Item's note can never meet one.
+- What must stay: a refusal. First limit the attempt digits in `POST_TEXT` and `IMAGE`. Then `holdsFileReference` refuses the row in Restore, and the four extra checks have nothing left to catch. Do not delete `restore-files.ts:90` alone: a long key would then make `physicalKey` throw in the middle of a Restore.
+- Needs a step first: check that no `items.post_text_key` or `media.file_key` has a name over 225 characters (none is expected).
+
+### Y35-6 One-time cleanup at the top of migration 0004
+- Kind: removal
+- What / which older thing it serves: ends Exports, empties `library_changes` and closes Export jobs that a build before #1443 had started.
+- Places: `migrations/0004_waiting_links.sql:1-5`; the rest of the file (`:7-30`) goes into the single baseline
+- Proof: on an empty database the three statements change nothing. The commit says that the migration "ends an unfinished Export". The value `replaced` itself stays, because a new Export still sets it (`src/core/export-runs/export-state.ts:63`).
+- Needs a step first: every Instance has run all migrations, and its migration records are rewritten for the baseline (roadmap item 1).
+
+### Y35-7 `dailyBudget` may be left out when a token is made
+- Kind: unsure
+- What / which older thing it serves: the field became optional when budgets were added to the existing route (c7e750ab). Nothing in the commit says that an older tab was the reason.
+- Places: `src/core/contract/access-wire.ts:86`; text in `src/features/access/http/access-contract.ts` (`createTokenRoute`, "it defaults to")
+- Proof: the route admits only the owner's session, and the only client always sends the field (`web/src/data/access-api.ts:146`, from `web/src/settings/use-token-create.ts:68`). Only tests leave it out (`test/agent-token.ts:14`). It is a documented default, so an own script of the owner could rely on it. Keep `DEFAULT_TOKEN_BUDGET` and the default in `createToken`: the bot token uses them (`src/features/ai/core/bot-install.ts:83`).
+- Needs a step first: none
+
+### Y35-8 `revokeTokens` may be left out of an owner key reset
+- Kind: unsure
+- What / which older thing it serves: 15e9d695 added the field as optional to a reset route that already existed. The commit names no older caller.
+- Places: `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."), `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`)
+- Proof: both reset forms of the web app always send a boolean (`web/src/access/use-configured-reset.ts:59`, `web/src/access/use-log-reset.ts:82`, `web/src/data/access-api.ts:100`). Extension, bot and tools never call the route, and no guide shows a call by hand. The route is public to whoever holds the code, so a call by hand without the field is possible.
+- Needs a step first: none
+
+### Y35-9 Scopes `unreadable` of an agent token
+- Kind: unsure
+- What / which older thing it serves: a stored scope list that is no JSON list of known scope names. That fits a list from another build (a renamed scope, as in `migrations/0007_agent_change.sql:13`) or a damaged row.
+- Places: `src/core/contract/access-wire.ts:13`, `:102-104` (the split of `TokenSchema` and `CreatedTokenSchema`), `src/core/contract/agent-token-contract.ts:11-18`, `src/features/access/core/tokens.ts:43-54`; test `test/token-scopes.test.ts:255`
+- Proof: the only writer stores `JSON.stringify` of checked scopes (`tokens.ts:82-92`), and tokens are in no Export, so no input of today creates the state. Commit 84605e5b gives robustness as the reason: one damaged row made the whole token list answer 500. The refusal of such a token must stay. Only the separate kind that the list shows is in question.
+- Needs a step first: run migration 0007 on every Instance, or make the tokens again
+
+## Looked old but stays
+- `src/core/contract/access-wire.ts:53-73`: the two unions are two current answers each (code written or not; reset by log or by configured code).
+- `src/core/contract/access-wire.ts:16` `noItems`: read by `web/src/library/use-library-view.ts:76` for the empty library before the counts arrive.
+- `src/core/schema/restore-tables.ts:60-63`: the exemption of `cancelled` is needed, because a run ends there from `upload` and from `undoing`.
+- `src/core/schema/restore-tables.ts:91-92`: both indexes serve queries (`copiesOf`, `objectsOfRun`).
+- `src/core/kernel/markdown-images.ts:119` `withoutImageAttempts`: a refetch in this build gives the same image a new job number.
+- `src/features/x/core/x-check-ids.ts:46` slice `old`: posts older than a year, a split after a failed check.
+- `src/features/x/core/x-reader.ts:74`: unreachable `default`, needed by the lint and type rules, no older form.
+- `src/targets/node/claude-models.ts:34`, `:45-65`: the fixed list and the optional fields serve a CLI that gives no list or leaves fields out.
+- `tools/extension-stores.ts:60-68`, `:228`: the upload of the Extension alone is the current way before 1.0.0, and `superseded` covers a rerun after a newer tag.
+- `tools/extension-stores.ts:99-103`: two current ways to sign in to the Chrome store.
+- `tools/test-scratch.ts:18`: removes folders that a killed test run of this build leaves.
+- `tools/checks/writes/check-stored-state.ts:56`: runs every migration file, and works the same with one baseline.
+- `src/features/fetch/core/page-source-reader.ts:37` `redirect-stopped`: a current fetch result.
+- `src/http/sender.ts:7-8`: a request without these headers is refused, not supported.
+- `web/src/bot-setup/bot-setup-page.css`: I found a user in the web app for each of its `bs-` classes.
+- `docs/testing.md:7`, `:25`, `:58`, `:90`: migrations in general, the old X post and the bot's update path are current subjects; the migration runner stays.
+- `test/node-file-cut.test.ts`: `OLD` and `NEW` are two keys of this build.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/core/contract/access-wire.ts`: read
+- `~/.cache/threadsift-compat/src/test/batch-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/restore-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-page.css`: read
+- `~/.cache/threadsift-compat/src/test/saved-credentials.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/filter-counts-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/library.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SavedToggle.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/page-source-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/crc32.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/scope-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-close.ts`: read
+- `~/.cache/threadsift-compat/src/test/dev-server-files.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/settings-frame.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/github-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/shown-face.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reader.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0004_waiting_links.sql`: read
+- `~/.cache/threadsift-compat/src/test-worker/outside.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/WaitText.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-giveup.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ServiceLines.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/extension-stores.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/replaced-content.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/file-references.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/change.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/markdown-images.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/WaitingLinks.tsx`: read
+- `~/.cache/threadsift-compat/src/src/http/sender.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/gecko-id.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-ids.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-deletions.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-plan.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-files.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/claude-models.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/check-stored-state.ts`: read
+- `~/.cache/threadsift-compat/src/tools/test-scratch.ts`: read
+- `~/.cache/threadsift-compat/src/docs/testing.md`: read
+- `~/.cache/threadsift-compat/src/web/src/data/library-entries.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/setup-code.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-file-cut.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/activation-fixture.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-retry.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-read.ts`: read

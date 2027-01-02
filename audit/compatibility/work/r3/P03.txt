@@ -1,0 +1,151 @@
+# P03: Export and Daily copy
+
+### P03-1 `left-out` file keys in an Export
+- Kind: removal
+- What / which older thing it serves: An Export silently skips a stored file whose key the file store cannot hold, or whose bytes are over the limit for its kind. It served rows of older builds and was the rule of Export "format 1": "A format 1 zip ends ready with the record naming the key; a format 2 Export refuses it" (commit 7091034e). Both formats are gone and only the skip is left.
+- Places: `src/features/backup/core/export-items.ts:189` (`{ kind: "left-out" }`), `:197-199`, `:205-207` (`readCapped`, `ITEM_FILE_BYTES`); `src/features/backup/core/export-change-files.ts:149` (the `null` answer for it); the twin in `src/features/item-note/core/item-files.ts:102-104` and `:111` (`unstorable`)
+- Proof: A key enters `media.file_key` or `items.post_text_key` only after `files.put(key)`, which refuses a key that `parseFileKey` refuses, and images and post texts are limited to the same sizes before they are stored. A Restore is the only other writer. `restore-file-window.ts:44` treats exactly these cases as missing, and `namedFilesMissing` (`item-rows.ts:30`) then empties the key, before an Export can run. So no row of today's build reaches the branch. If one did, `files.get` would throw `FileRefused` and the Export would end as `gave-up`, which is honest, where today the file is left out of a `ready` zip without a word. Keep `itemId` for the "missing file" error, and keep the `missing` branch: a file deleted meanwhile is a real race.
+- Needs a step first: none for new data. If his library was ever written by a build before the key limit, one finished Export with the new build shows that no such key is left.
+
+### P03-2 Second half of the "one live Export" error pattern
+- Kind: removal
+- What / which older thing it serves: `exports\.` matches the message of a unique index on a plain column. `exports_one_live` has always been an index on an expression, so this is a fallback that never applies.
+- Places: `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`); the same form in `src/features/backup/core/restore-upload.ts:14` (`restores\.`; `restores_one_open` is an index on `(1)`)
+- Proof: SQLite names the index, not the column, when a unique index holds an expression. Run on node:sqlite 3.54.1: `UNIQUE constraint failed: index 'exports_one_live'`. The index was on `(1)` in its first commit (706087d0) and is on `copy_url is null` now (`export-tables.ts:49-51`). `exports` has no other unique index, and its `AUTOINCREMENT` id is never given. `test/daily-copy-races.test.ts:249-251` already checks the full index form.
+- Needs a step first: none
+
+### P03-3 CHECK of the copy columns hidden in a column type
+- Kind: removal (of the form; the rule stays)
+- What / which older thing it serves: `copyStateColumn` is a `customType` whose SQL type text carries a table rule about three columns. It is written like that only so that migration `0001` could add it with `ALTER TABLE ... ADD` to a table that already had rows.
+- Places: `src/core/schema/export-tables.ts:4` (`customType`), `:16-23`, `:45`; `migrations/0001_daily_copy.sql:4`. Same pattern: `src/core/schema/item-tables.ts:22-33`, `src/core/schema/job-tables.ts:30-33`, `src/core/schema/digest-tables.ts:17-25`, `src/core/schema/ai-settings-tables.ts:46`
+- Proof: D1 refuses `ADD CONSTRAINT` (`docs/architecture/database-and-search.md:39`), so a table CHECK cannot be added to an existing table without a rebuild. In one baseline the table is created whole. The rule then is a normal `check("exports_copy_check", ...)` beside `exports_values_check`, and the column is `text("copy_state", { enum: COPY_STATES })`. In `digest-tables.ts` the type also converts JSON, so only its CHECK text moves.
+- Needs a step first: do it together with the new single baseline of the migrations.
+
+### P03-4 Test that adds the Daily copy to an older database
+- Kind: removal
+- What / which older thing it serves: The test builds the schema of `0000_library.sql`, fills it, applies `0001_daily_copy.sql` and checks that the old rows survive.
+- Places: `test/daily-copy-races.test.ts:221-246` (with `readFileSync`, `join` and `apply`)
+- Proof: With one baseline neither step exists, and no database from between the two has to be converted. Lines 248-258 check current behaviour (one live run of each kind, all three copy columns or none). Keep them, on a database of the current schema.
+- Needs a step first: goes with the single baseline. His Instances must already run a build that has migration 0001 or later.
+
+### P03-5 New Daily copy at once after an update that changes the layout
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` stores a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. A good copy that another build made then does not count as today's copy.
+- Places: `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy-rules.ts:4`, `:12`, `:16-18` (`NEWEST_MIGRATION`, `currentLayout`); `src/features/backup/core/daily-copy.ts:75`, `:80`, `:85-91`; `src/core/export-runs/export-state.ts:70-75`; `web/src/settings/daily-copy-text.ts:14` ("and after an update that changes the database"); `test/daily-copy.test.ts:36-46`, `:85` (title), `:97-99`; `docs/architecture/export-backup-and-restore.md:26`; `docs/guides/self-hosting.md:146` (last sentence)
+- Proof: Only an update can change the hash, so within one build the comparison is true for every copy made since the last Restore. What he loses: after an update with a migration, the newest copy in the bucket is one the new build refuses to restore, for up to a day until the next daily one.
+- Keep: the start of a Restore empties the field (`copiesNoLongerCurrent`, `export-state.ts:112-117`), so that a copy of the earlier library is neither shown as the last good one (`daily-copy-status.ts:44`) nor counted as today's. That is current behaviour and needs a mark, which a plain yes/no column can hold.
+- Needs a step first: the column change belongs in the single baseline.
+
+### P03-6 A Daily copy that another build started
+- Kind: removal, my choice
+- What / which older thing it serves: Before each step, a running copy is compared with the layout of this build and ended as `replaced` when an older or newer build started it.
+- Places: `src/features/backup/core/daily-copy-rules.ts:35` (the part `copy_layout = currentLayout`); `test/daily-copy-races.test.ts:187-203`
+- Proof: With one build the layout of a running copy always matches. A Restore empties the field, but the same batch also ends the copy (`restore-start-clearing.ts:19-20`, `endedExport`), so it does not need this comparison. The other half of the condition, `inBucket`, stays: the owner can change the bucket while a copy runs. An Export that the owner starts has no such check. What he loses: a copy caught in the middle by an update goes on with the new build and can hold records of both.
+- Needs a step first: none; before an update, wait until no Daily copy runs.
+
+### P03-7 Old build beside a database that is already newer
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops a build from starting a copy or calling one good when the database holds a newer migration than its own. It matters only while the old and the new build overlap, or after a rollback to an older build.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:10`, `:48`; `test/daily-copy-races.test.ts:205-218`
+- Proof: Both targets apply all migrations of their own build before the first tick or job (`src/targets/worker/migrate.ts:59-72`, `src/targets/node/database.ts:50-70`), so within one build the condition is always true. In the overlap on Cloudflare, an old isolate could store a copy that the new build cannot restore and mark it good. With P03-5 still in place the new build starts its own copy anyway.
+- Keep: the rest of the precondition in `copy-upload.ts:48` (this run is still `ready` and `open`), which covers a Restore, a removed X post and a second upload.
+- Needs a step first: none; stop the Instance, or let no copy run, during an update.
+
+### P03-8 Empty migration name in the Export manifest
+- Kind: removal
+- What / which older thing it serves: The manifest may say `migration: null`, for a database without a migration record. No build makes such a database any more.
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`string | null`), `:200` (`?? null`); followed by `src/features/backup/core/restore-check.ts:24`, `:52` (`migration === null`), `test/zip-fixtures.ts:26`
+- Proof: Both targets write the name into `d1_migrations` in the same transaction as the schema (`migrate.ts:45-48`, `database.ts:70`), so `max(name)` is never empty when an Export runs. Restore already refuses `null`. Afterwards the schema refuses it as `format`.
+- Needs a step first: none
+
+### P03-9 Table columns in the manifest and the refusal `other-build`
+- Kind: removal, my choice
+- What / which older thing it serves: The manifest lists the columns and optional fields of each table, only so that a Restore can recognise a zip of another build that has the same migration and give it its own refusal and message.
+- Places: `src/features/backup/core/export-format.ts:29-30`, `:129-135`, `:143-159` (`sameNames`, `tableOfOtherBuild`), `:193`; `src/features/backup/core/restore-check-unit.ts:32-39`, `:116`; `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts:107`, `:142`; `test/restore-check-variants.ts:138`; `docs/architecture/export-backup-and-restore.md:36`
+- Proof: Nothing else reads the two lists; the rows are read by their own keys. For a zip of this build the comparison is always equal. Without it, `format` and `migration` still refuse other formats and other databases, and `lineVerdict` refuses a row with a missing or unknown column (`missing-column`, `unknown-column`). What he loses: a zip of a build with the same migration but another optional field is no longer refused by name, and an optional field that the old build did not write would be missing without a word. If he wants the refusal as such, raising `EXPORT_FORMAT` at each layout change does the same.
+- Needs a step first: every zip made before the change is refused afterwards, because `EXPORT_FORMAT` must change with the manifest. Take a fresh Export after the update.
+
+### P03-10 A finished Export without its list of pieces
+- Kind: removal
+- What / which older thing it serves: `storedZip` answers `null` when the tally names no written piece, and its callers turn that into a 404 or into `copy-not-restorable`. This is a second path that no run can take; no older form could be proven as its origin.
+- Places: `src/features/backup/core/export-zip.ts:61`, `:65`; `src/features/backup/core/export-run.ts:119`; `src/features/backup/core/copy-upload.ts:25` (`zip === null`)
+- Proof: Both callers pass only runs in state `ready` (`export-run.ts:113`, `export-job.ts:100`). A run becomes `ready` only through `exportAdvanced` in the checkpoint of its last slice, and `attemptSlice` adds that slice's generation to the same tally (`export-job.ts:80-83`). The type checker still needs the case of an empty list, so it should throw, as `readyStatus` does at `export-run.ts:34`.
+- Needs a step first: none
+
+### P03-11 Time of a good copy without an end time
+- Kind: removal
+- What / which older thing it serves: The status falls back to the start time when a good copy has no end time. No copy can be in that state; the origin is the commit that added the Daily copy (51d299ff), not an older form.
+- Places: `src/features/backup/core/daily-copy-status.ts:56` (`good.finishedAt ?? good.createdAt`)
+- Proof: `copy_state` becomes `good` only in `copyStored`, for a run that is `ready` (`copy-upload.ts:48`), and `exportAdvanced` sets `finishedAt` in the same write as `ready` (`export-state.ts:95`). Nothing clears it. The column is empty only while a run is `running`.
+- Needs a step first: none
+
+### P03-12 Checks of the captured page inside the Export
+- Kind: unsure
+- What / which older thing it serves: The Export fails as `record-refused` when a waiting page from the Extension is not valid, or does not belong to the link of its Item. Commit 7091034e added these checks together with the limits on links that a save applies, so they may cover only pages that were stored before those limits.
+- Places: `src/features/backup/core/export-record-line.ts:19`, `:34-43`; the text in `src/features/backup/http/export-routes.ts:82` and `web/src/settings/export-text.ts:75-76`
+- Proof so far: `savePage` checks the same things before it stores a page (`src/features/paste/core/page-save.ts:33-42`, `:56-80`), `holdsShortAddress` checks the link of an Item that already exists, nothing changes `original_url` or `normalized_url` later, and a Restore applies the same rules. So no path of today's build was found that fails them. `refusedRecord` (`export-refused-records.ts:34`) also runs the same rules on every record and names the Item. Against removal: they refuse corrupt data and do not support an old form.
+- Keep in any case: the size check at `:58-63`. A long text with many control characters beside a page can pass the limit of a record line, so `record-refused` stays as a failure.
+- Needs a step first: none found
+
+## Looked old but stays
+- `export-slice.ts:55-63` and `test/export-lifecycle.test.ts:120-137`, "which is no stream": only a run of another build can have such a position, but the code only refuses it. The empty `stream` means "not started" and is today's default.
+- `export-format.ts:15`, `EXPORT_FORMAT = 4`: a number that only lets a Restore refuse a mismatch.
+- `export-slice.ts:49-53`, `resumedCursor`: tells the start of a table from a stopped position, because the column cannot be empty.
+- `export-state.ts:54` and `export-changes.ts:76`, `changes_from`: an Export can start while a Daily copy runs and the log already holds changes.
+- `export-removal.ts:52-76`, removal of stray files under an expired Export: a slice that was paused can still write after the removal.
+- `export-removal.ts:84-96`, "retired" Exports: these held a post that X made the owner remove.
+- `export-run.ts:71-77`, failures that read as `none`: an Export the owner stopped.
+- `daily-copy.ts:40` and `LATE_UPLOAD_MS`: a bucket can store an upload after it answered the DELETE.
+- `export-refused-records.ts` and the fields `refusedRecords` and `refusedItems`: GitHub descriptions are stored without the limit that a Restore has, so a current library can hold such a row.
+- `test/export-refused-records.test.ts:111-148`, Item id below 1: refuses a forged zip.
+- Index `exports_state`: the change triggers and the hourly cleaning look up runs by state.
+- Defaults of `stream`, `cursor`, `entries`, `data_bytes`, `dir_bytes`, `tail_bytes` and `parts` in `exports`: `openedRun` relies on them for every new run.
+- `export-run.ts:34`, `unfinished === null`: the value is really empty while the Export runs.
+- `export-start.ts`, `replaced`: a new Export replaces the ready one today.
+
+## Files
+- /home/user/ts-src/src/features/backup/core/copy-bucket.ts: read
+- /home/user/ts-src/src/features/backup/core/copy-upload.ts: read
+- /home/user/ts-src/src/features/backup/core/crc32.ts: read
+- /home/user/ts-src/web/src/settings/daily-copy-api.ts: read
+- /home/user/ts-src/src/core/contract/daily-copy-contract.ts: read
+- /home/user/ts-src/test/daily-copy-races.test.ts: read
+- /home/user/ts-src/src/features/backup/http/daily-copy-route.ts: read
+- /home/user/ts-src/src/features/backup/core/daily-copy-rules.ts: read
+- /home/user/ts-src/src/features/backup/core/daily-copy-status.ts: read
+- /home/user/ts-src/web/src/settings/daily-copy-text.ts: read
+- /home/user/ts-src/test/daily-copy.test.ts: read
+- /home/user/ts-src/src/features/backup/core/daily-copy.ts: read
+- /home/user/ts-src/web/src/settings/export-api.ts: read
+- /home/user/ts-src/src/features/backup/core/export-change-files.ts: read
+- /home/user/ts-src/src/features/backup/core/export-change-records.ts: read
+- /home/user/ts-src/test/export-change-run.ts: read
+- /home/user/ts-src/src/features/backup/core/export-change-slice.ts: read
+- /home/user/ts-src/test/export-changes.test.ts: read
+- /home/user/ts-src/src/features/backup/core/export-changes.ts: read
+- /home/user/ts-src/src/features/backup/core/export-checkpoint.ts: read
+- /home/user/ts-src/test/export-cleanup.test.ts: read
+- /home/user/ts-src/src/features/backup/core/export-cleanup.ts: read
+- /home/user/ts-src/src/core/contract/export-contract.ts: read
+- /home/user/ts-src/src/features/backup/core/export-download.ts: read
+- /home/user/ts-src/src/features/backup/core/export-format.ts: read
+- /home/user/ts-src/src/features/backup/core/export-items.ts: read
+- /home/user/ts-src/src/features/backup/core/export-job.ts: read
+- /home/user/ts-src/test/export-lifecycle.test.ts: read
+- /home/user/ts-src/src/features/backup/core/export-pages.ts: read
+- /home/user/ts-src/src/features/backup/core/export-record-files.ts: read
+- /home/user/ts-src/src/features/backup/core/export-record-line.ts: read
+- /home/user/ts-src/src/features/backup/core/export-records.ts: read
+- /home/user/ts-src/src/features/backup/core/export-refusal.ts: read
+- /home/user/ts-src/test/export-refused-records.test.ts: read
+- /home/user/ts-src/src/features/backup/core/export-refused-records.ts: read
+- /home/user/ts-src/src/core/export-runs/export-removal.ts: read
+- /home/user/ts-src/src/features/backup/http/export-routes.ts: read
+- /home/user/ts-src/test/export-run-states.test.ts: read
+- /home/user/ts-src/src/features/backup/core/export-run.ts: read
+- /home/user/ts-src/test/export-secrets.test.ts: read
+- /home/user/ts-src/src/features/backup/core/export-slice.ts: read
+- /home/user/ts-src/test/export-slices.test.ts: read
+- /home/user/ts-src/src/features/backup/core/export-start.ts: read
+- /home/user/ts-src/src/core/export-runs/export-state.ts: read
+- /home/user/ts-src/src/core/schema/export-tables.ts: read

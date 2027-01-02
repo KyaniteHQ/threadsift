@@ -1,0 +1,209 @@
+<!-- nearest known entries: T08-11, T06-3, T10-13 -->
+### P01-2 A migration refuses while a Restore is unfinished
+- Kind: removal, my choice
+- What / which older thing it serves: A rule that tells the author of each migration that changes library rows to start with an insert into `guards`, so that a Restore of the previous build blocks the start of the new one. It serves only the meeting of two builds.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; the statements are line 1 of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`, which go with the chain of migrations.
+- Proof: The guard fires only when a newer build migrates a database in which the previous build left a Restore. An empty database has no row in `restores`, so the baseline never needs it. The owner loses the automatic stop: an update over a half-done Restore would then convert part of a library. Instead he finishes or cancels the Restore before an update. If P01-1 is removed and this rule is kept, its `failed` and `wrote = 1` branch is dead too.
+- Needs a step first: finish or cancel an unfinished Restore before each update.
+
+<!-- nearest known entries: T08-1, T08-1, T07-2 -->
+### P01-13 Advice to restore an old zip with its old build
+- Kind: removal, my choice
+- What / which older thing it serves: Sentences that lead the owner from an Export of an older build over that build to the new one.
+- Places: `web/src/settings/restore-text.ts:106` ("Restore it with the release that made it, then update that instance."); `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library (steps)."). The same advice for one named image (`sha-0bc2eac0…`) is in `docs/guides/self-hosting.md:167`, outside this share; that sentence is a plain removal.
+- Proof: The advice works only when a later build converts the database of the earlier one. The refusal and its code stay; "made by another release of Threadsift. Nothing was restored." says enough. He loses a hint on how to rescue an old backup, and has to take a new Export or Daily copy after each update that changes the database.
+- Needs a step first: take a fresh Export after his Instances are converted, and prove that it restores, before the old zips lose their guide.
+
+<!-- nearest known entries: T08-6, T11-2, T09-2 -->
+### P02-10 The parameter `starting` of `clearedAtStart`
+- Kind: removal
+- What / which older thing it serves: before #1127 the clearing ran under the condition of the Start. Now the guard in front of the batch decides.
+- Places: `src/features/backup/core/restore-start-clearing.ts:16-24`; its one caller `src/features/backup/core/restore-start.ts:40` passes the constant condition `true`. The same constant is the only value that reaches the parameter `when` of `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112`) and `tidyingsCleared` (`src/core/digest-state/tidying-rows.ts:123`).
+- Proof: commit 47cd2d3c replaced `clearedAtStart(db, starting)` with a call that passes the constant `true` and left the parameter. No other caller exists. The deletes themselves are needed.
+- Needs a step first: none.
+
+<!-- nearest known entries: T08-3, T14-4, T15-1 -->
+### P15-2 Doc sentence that explains itself by the removed Pins
+- Kind: removal
+- What / which older thing it serves: "There is no table of old names, because that would be the removed Pins." It refers to a feature that no longer exists (removed in f83b25e0).
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`, last sentence only
+- Proof: No code or other doc of today has Pins (outside changelog and history). The two sentences before it describe the current behaviour completely.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, T05-1, T08-9 -->
+### P22-10 The guide to run an older build on a newer database
+- Kind: removal, my choice
+- What / which older thing it serves: a return to an older build after a migration: which schema changes break it, and how to undo a schema with a hand-written rollback file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:181` (last two sentences), `:190-192`, `:73` (the sentence about `--rollback`), and "the rollback floor" in `:141`. It keeps alive the option `--rollback` of `tools/checks/migration-dry-run.ts:20,76,88,104` and the code for it in `tools/checks/migration-compare.ts:177-209`.
+- Proof: the repository holds no rollback file, and nothing in the gate or a workflow passes `--rollback`. Today's build never reads a schema newer than its own. He loses a tested way back after a bad migration; what remains is the copy of the database made before the update, or D1 Time Travel. Keep those two sentences of `:190`, the two rollback commands (`:183-188`), `:193` and "Copying a container's database file".
+- Needs a step first: none
+
+<!-- nearest known entries: T08-7, T08-9, T05-1 -->
+### P22-12 "Before you update" in the release notes
+- Kind: removal, my choice
+- What / which older thing it serves: the rule tells every author to write migrations, the rollback floor, manual steps and the expected Extension and bot versions for somebody who comes from an older build.
+- Places: `docs/architecture/ci-releases-and-rollback.md:141` (the list in the first sentence), `:181` (the sentence that refers to it).
+- Proof: the first release has no earlier release to update from. Nothing reads the heading: `tools/release-changelog.ts` copies the notes whole. He loses the place where his own manual steps are written down until 1.0.0, and the habit that users need after it.
+- Needs a step first: carry out the manual steps that the current section of `CHANGELOG.md` lists.
+
+<!-- nearest known entries: T08-10, T05-4, T01-5 -->
+### P24-5 Doc section "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: The section describes the minutes in which the previous Worker serves the migrated database, and ends with "Until v1.0.0 a migration need not avoid that", which announces the duty for later.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: It changes nothing that today's build does. In the window, writes of the old Worker to a dropped or renamed table, to a new NOT NULL column or against a new foreign key fail; the owner accepts a short downtime. If one sentence is to remain, it is that one.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, T05-1, T05-2 -->
+### P27-4 Migration dry run
+- Kind: removal, my choice
+- What: a hand-run tool that applies newer migrations to a copy of an older database and compares the rows, or checks a rollback to an older schema.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts` (with `--seed`/`seeded`, `--rollback`/`rolledBack`/`sequencesOf`), `docs/architecture/ci-releases-and-rollback.md:71-80,192`.
+- Proof: nothing of the running app imports it, and after one baseline there is no older schema to compare. He loses the rehearsal for the first migration after the baseline. The rollback half only serves returning to an older build and can go alone.
+- Needs a step first: none, if P27-2 is done.
+
+<!-- nearest known entries: T08-7, T02-1, T14-1 -->
+### P30-1 CHANGELOG, Unreleased: instructions for converting a library of an earlier build
+- Kind: removal
+- What / which older thing it serves: sentences under "Before you update" that only tell the owner of a library from an earlier build how this update converts it, and how a failed conversion looks. They describe the migrations after `0000_library.sql`, which become one baseline.
+- Places: `CHANGELOG.md:14` ("The update converts the library at the first start ... through the build that made it"), `CHANGELOG.md:15` (whole entry, `guards_restore`), `CHANGELOG.md:28` ("A token that held `add` and `digest` holds ... after the update. A token with `digest` but without `add` loses it"), `CHANGELOG.md:31` ("A thread that you saved becomes a Link-only Item", "The update also deletes the session of a connected Reddit account", "An agent token that holds the `reddit` scope stops working", "an older one cannot save a Reddit page"), `CHANGELOG.md:30` ("An Item you started or read counts as opened"), `CHANGELOG.md:25` ("A merge that was still running when you update stops where it is"), `CHANGELOG.md:38`; later in the section also `CHANGELOG.md:78` ("Items you saved before keep their Key points until their next Digest").
+- Proof: the conversion they describe is only in the later migrations. The stop message of line 15 comes from the first statement of `migrations/0002_one_digest.sql`, `0006_tidy.sql` and `0007_agent_change.sql`, which put the value 2 into `guards`. With one baseline over an empty database no statement converts anything, so the sentences become false; line 9 of the same section already says that the release starts with an empty library. They are in "Unreleased", so they are not the history of a release. This entry does not cover the plain notes about what is new or gone.
+- Needs a step first: update every Instance and convert its data once, then make the migrations one baseline. Until then line 15 is a real instruction for the owner's own Instances.
+
+<!-- nearest known entries: T08-12, T08-12, T08-7 -->
+### P30-6 Glossary: words to avoid that only name removed features
+- Kind: removal
+- What / which older thing it serves: four entries in the "Avoid" lists are the names of earlier features or layouts, kept so that nobody uses the old name: the Proposals page, the Read state, and the Sheet and the pane in which an Item opened.
+- Places: `GLOSSARY.md:107` ("Proposals"), `GLOSSARY.md:171` ("Read state", and "Started", which was a view), `GLOSSARY.md:143` ("Sheet, Reader pane")
+- Proof: none of them exists in today's product: an Item opens on a page of its own at every width, and Proposals, Read state and the Started view are gone (`CHANGELOG.md:17,25,30,84`). "Proposals" entered the list in d33f7b97, after the feature was removed; "Started, Done, Read state" took their present place in 0bc2eac0, which removed them. No tool or test reads the Avoid lists (only the rule in `PRODUCT.md:36` refers to them). The plain synonyms beside them ("Read", "Unread", "merge", "Cleanup", "Detail view") stay, because someone can still choose them by themselves. The value of this removal is small.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-11, T01-3, T10-13 -->
+### Q1-4 The migration chain 0000 to 0008
+- Kind: removal
+- What / which older thing it serves: eight steps that convert databases of earlier builds: removed Reddit threads and Digest fields, `digest` scope to `change`, `read_to_end` to `opened`, rebuilt tables, refusals while a Restore is open, ending of running Exports.
+- Places: `migrations/0000_library.sql` to `0008_highlight_note.sql`, `migrations/meta`; `test/one-digest-migration.test.ts`, `test/highlight-note-migration.test.ts`; the rule on the first four statements in `docs/architecture/database-and-search.md`, Migrations, and the matching bullet in `docs/architecture/export-backup-and-restore.md`, Restore.
+- Proof: on an empty database every UPDATE, DELETE, `guards` insert and rebuild in 0001-0008 touches no row. I applied all nine to an empty SQLite file: the result is a plain schema that one file can create. The runner, and first rows that a migration inserts for new Instances, stay.
+- Needs a step first: update every Instance to this build, finish or cancel open Restores, then move each database over (mark the baseline as applied, or Export from the old and Restore into the new build). A zip of an older migration name is refused afterwards, so make new Exports and a new Daily copy.
+
+<!-- nearest known entries: T08-10, T05-4, T08-10 -->
+### Q10-23 Doc section "Deploying beside the previous release"
+- Kind: removal
+- What: it explains how the previous Worker meets the migrated database, and then says that no migration has to avoid it.
+- Places: `docs/architecture/database-and-search.md`, the section of that name (lines 44-46)
+- Proof: nothing follows from it until v1.0.0. What fails in those minutes are writes of the old Worker. One sentence on the short downtime is enough.
+- Needs a step first: none.
+
+<!-- nearest known entries: T08-12, T08-12, T08-3 -->
+### Q10-25 Words about removed features in current docs
+- Kind: removal
+- What: small remains that explain today's rule by a gone feature.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); `GLOSSARY.md:107` (_Avoid_ "Proposals"); `GLOSSARY.md:171` (_Avoid_ "Read state")
+- Proof: Pins (#1435), Proposals (#1435) and Read state are gone. The rule on line 34 itself is current and needs another reason.
+- Needs a step first: none.
+
+<!-- nearest known entries: T08-11, T10-13, T05-3 -->
+### Q10-26 The guard at the head of each migration
+- Kind: removal, my choice
+- What: every data migration first refuses to run during an unfinished Restore. The rule protects a conversion from rows of an old zip.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; "Migrations" in `docs/architecture/database-and-search.md` (the four opening statements); `migrations/0008_highlight_note.sql`
+- Proof: a baseline on an empty database meets no Restore. He loses protection for later migrations: he would have to finish or cancel a Restore by hand before an update.
+- Needs a step first: Q10-1.
+
+<!-- nearest known entries: T08-2, T05-14, R1-T30-1 -->
+### Q13-7 Passkeys left by a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: says what to do after a rollback to a build that does not know passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` (whole bullet).
+- Proof: every build from today on has passkeys and removes them with a new owner key (`:22`). Only the named older build can leave them behind.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-3, T15-1, T14-4 -->
+### Q13-8 "That would be the removed Pins"
+- Kind: removal
+- What / which older thing it serves: explains today's behaviour by a feature that is gone.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` (last sentence).
+- Proof: no Pin exists in code, schema or glossary. The two sentences before it already state the behaviour.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-1, T07-2, T01-1 -->
+### Q13-9 Steps to bring back a zip from before one Digest form
+- Kind: removal
+- What / which older thing it serves: tells how to start the image `sha-0bc2eac0...`, or deploy that commit, to restore a zip that only that build reads and then convert it.
+- Places: `docs/guides/self-hosting.md:167` (from "The last build that restores" to "deploy the new release to the same Worker"); `docs/architecture/export-backup-and-restore.md:36` (the sentence with the link "steps"); `CHANGELOG.md:14` ("An older zip still comes back").
+- Proof: it serves one particular older build and its zips. Today's Restore refuses them with `other-release`.
+- Needs a step first: the owner checks the Daily copy bucket and his own folders for zips he still wants, brings them through that build, and makes a fresh Export on today's build. Once the migrations become one baseline, this path ends for good.
+
+<!-- nearest known entries: T08-1, T05-5, T07-2 -->
+### Q13-10 Convert an old library by updating it
+- Kind: removal, my choice
+- What / which older thing it serves: the docs describe the general way to keep old Exports useful: restore them with the build that made them, then update.
+- Places: `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library"); `docs/guides/self-hosting.md:167` ("note which version you run, and restore first and update afterwards").
+- Proof: it depends on a chain of migrations. Under "every schema change starts with an empty library" it has no case.
+- Needs a step first: none. He loses the only documented way back to a library from a zip made before a schema change.
+
+<!-- nearest known entries: T08-10, T05-4, T01-5 -->
+### Q13-14 "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: names what the previous Worker cannot do on a migrated database, and says that until v1.0.0 nobody has to avoid it.
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: it describes only the minutes in which an older Worker meets a newer schema. No code depends on it.
+- Needs a step first: none. In those minutes writes of the old Worker can fail. The owner can accept that short downtime.
+
+<!-- nearest known entries: T08-9, T05-1, T08-9 -->
+### Q13-16 Rollback chapter for schema changes
+- Kind: removal, my choice
+- What / which older thing it serves: how to run an older build again after a newer one migrated the database, with rollback files and by undoing a schema.
+- Places: `docs/architecture/ci-releases-and-rollback.md:181` (last sentence, "names the oldest build that works with the newest migrations"), `:190`, `:191`, `:192`; `:141` ("the rollback floor" in the contents of "Before you update").
+- Proof: no tracked rollback file exists, and with one baseline there is no older schema to return to. The two commands that send traffic back (`:183-188`) and the live demo bullet serve a failed deploy today and stay.
+- Needs a step first: none. He loses the written recovery from a bad migration (Time Travel and the copy of the database file). Keeping one sentence on those two is enough.
+
+<!-- nearest known entries: T08-7, T26-3, T08-4 -->
+### Q13-20 "Before you update" and the comparisons with earlier builds in the changelog
+- Kind: removal, my choice
+- What / which older thing it serves: `CHANGELOG.md` has one section, `## Unreleased`, and no released entry. Its update notes and the many "Before, ..." sentences address owners of unreleased development builds.
+- Places: `CHANGELOG.md:5` to the heading `### Added`; the sentences "Before, ..." and "no longer" under Changed and Fixed. They also contradict each other: `:9` says the release starts with an empty library and nothing can move to it, `:14` says the update converts the library.
+- Proof: it is no past entry but the text that `tools/release.ts` will publish as the notes of v1.0.0. Nobody can update to v1.0.0 from a published stable release, because none exists.
+- Needs a step first: the owner's own Instances run today's build. He loses his own list of what changed since November, which git keeps.
+
+<!-- nearest known entries: T08-9, T05-1, T05-2 -->
+### Q13-28 Dry run and comparison of a migration
+- Kind: removal, my choice
+- What / which older thing it serves: a tool that applies pending migrations to a copy of an existing database and compares both, with rollback files.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts` (whole files); `docs/architecture/ci-releases-and-rollback.md:71-77`, and the links to it at `:192`.
+- Proof: no script in `package.json`, no workflow, no test and no other module uses either file. With one baseline nothing is pending on an existing database. Smaller part if it stays: `--rollback` with `rolledBack`, `runInTransaction` and `sequencesOf`, because no rollback file exists.
+- Needs a step first: none. He loses the check of a later migration against his real data, useful for the one change of roadmap item 1, so remove it after that.
+
+<!-- nearest known entries: T08-9, T08-9, T05-6 -->
+### Q6-19 Instructions and dry run for going back to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: How to run an older build on a migrated database, with hand-written rollback files and a "rollback floor" in the changelog.
+- Places: `docs/architecture/ci-releases-and-rollback.md:118,141,179-193`; `docs/architecture/database-and-search.md:44-46`; `docs/architecture/decisions-and-evidence.md:95`; `tools/checks/migration-dry-run.ts` (`--rollback`) with `tools/checks/migration-compare.ts:177-209`.
+- Proof: Only an older build needs any of it. The automatic return in `tools/live-deploy.sh` is separate and stays, because it protects today's deploy.
+- What he loses: The checked way to undo a schema without losing later data. What remains is a Restore of an Export into the build that made it, or a volume backup.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, T08-9, T08-7 -->
+### Q8-17 Guide for running an older build on a newer database
+- Kind: removal, my choice
+- What: the rollback text and tools let an older build work on a database that a newer one migrated.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-193`, the phrase "the rollback floor" at `:141`, and the sentence "names the oldest build that works with the newest migrations" at `:181`; `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release"); `docs/architecture/decisions-and-evidence.md:95`; the `--rollback` path of `tools/checks/migration-dry-run.ts` and `tools/checks/migration-compare.ts:177-210`
+- Proof: no runtime code reads any of it. What he loses: written steps for undoing a schema by hand. The steps for putting a database copy back, and the automatic rollback in `tools/live-deploy.sh` (only to a deployment made after the newest migration), are current and stay.
+- Needs a step first: none.
+
+<!-- nearest known entries: T08-9, T05-14, T08-9 -->
+### Q9-14 Instructions for running beside or going back to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: Documentation for a previous Worker on a migrated database, for rollback to an older build on a newer schema, and for passkeys under a build from before passkeys.
+- Places: `docs/architecture/database-and-search.md:44-46`; `docs/architecture/ci-releases-and-rollback.md:118` (older or newer names), `:141` ("Before you update" names the oldest build that works) and `:179-194` (Rollback); `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: The passkey line serves only builds from before #1442 and is a plain removal. The rest is general advice about mixed versions: without it he loses the steps for going back, and recovers with the Export or database copy made before the update. Copying a container's database file (the next heading) stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, T05-1, T05-2 -->
+### Q9-24 Dry run and comparison tool for migrations
+- Kind: removal, my choice
+- What / which older thing it serves: A tool that runs a migration on a copy of a real library, compares rows and tests a rollback file; its `--rollback` half serves an older build only.
+- Places: `tools/checks/migration-dry-run.ts`; `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:62-77,192`
+- Proof: Nothing of the running product uses it. He loses the check of a conversion on real data, so keep it until the owner's databases are on the new baseline. The `--rollback` part can go at once.
+- Needs a step first: finish the baseline conversion (Q9-9)
+

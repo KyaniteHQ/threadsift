@@ -1,0 +1,75 @@
+### T25-11 Cutting a stored GitHub wait that is more than an hour ahead
+- Verdict: stays
+- Merged from: S18-8
+- What it is, and which older thing it serves: `cooldownUntil` (`src/features/github/core/github-cooldown.ts:30-47`) shortens a stored wait to one hour. c245565b (10 November 2026, #194) says that this ends rows stored before that commit.
+- Proof: a current case needs it. The wait is stored as a clock time. If the clock of a home server runs ahead by days when GitHub limits it, and is then set right, the stored time is days ahead. `startCooldown` only raises the time (`:87`), and no sweep deletes the row. Without the cut, every GitHub link waits until that time or until the owner saves or removes the token. With it, the wait ends within an hour. The limit when the time is stored (`src/features/github/core/github-rate-limit.ts:52`) does not help, because it uses the same wrong clock.
+- What you tried to save it: this case was the only one found. Today's code with a steady clock never stores more than an hour. No test covers the cut.
+
+### T25-15 Taking unassigned characters out of Topic and Tag names
+- Verdict: stays
+- Merged from: S50-7
+- What it is, and which older thing it serves: `\p{Cn}` in `DROPPED_FROM_NAME` (`src/core/contract/digest-text.ts:26`) removes characters that the runtime's Unicode version does not know. It looks like a precaution for a later build.
+- Proof: a current case needs it, with one and the same build. The key of a name uses the runtime's own Unicode tables (`normalize("NFKC")`, `src/core/contract/catalog-key.ts:7`), and Restore refuses a name whose key does not match (`src/features/backup/core/restore-rules.ts:49`). Cloudflare updates its runtime without a new deployment of Threadsift, while the container keeps the Unicode version of its Node. So the two install targets can differ, and a deployed Worker can change under its stored names. Then a character that was unassigned when it was saved could get another key, and a backup from one target would be refused on the other.
+- What you tried to save it: I compared the unassigned characters of Node 26.15 with those of the workerd in this repository (1.20261217.1). Today both give the same 814,730 characters, so nothing differs right now. The comparison says nothing about which version Cloudflare runs next. That Cloudflare changes its runtime by itself is knowledge about the platform, not something the repository states.
+
+### T25-16 `storedReplies` looks for the newest thread that has comments
+- Verdict: stays
+- Merged from: S09-14
+- What it is, and which older thing it serves: when Threadsift counts the stored replies of an X post, it takes the newest thread that still has a comment, not simply the newest thread (`commented`, `src/features/item/core/stored-x-replies.ts:29-30`). It looks like support for an old reader that could store a thread without replies.
+- Proof: today's build reaches the case and needs it. I ran it: (1) save an X post with reply A and a Digest that keeps A, (2) save it again with only reply B, on an Instance without an AI Provider, so the first Digest stays, (3) X reports B gone. The newest thread is then empty, and the older one still holds A, which the Digest uses. The count is 1, and a save without replies is refused with "the thread has fewer replies than the saved one, so the saved one was kept". With the plain newest thread the count would be 0, and that save would replace the thread.
+- What you tried to save it: not applicable, the first case tried held.
+
+### R2-T25-1 `excerpt` and `description` in every Item answer
+- Verdict: stays
+- Merged from: P23-8
+- What it is, and which older thing it serves: the first words of a post or article, and the description of a repository, in each Item answer. The finder thought that no screen has read them since the six Styles came (5218ebc4, 2026-12-24, #1140). That is wrong.
+- Places, all unchanged: `src/core/contract/item-wire.ts:72-73`; `src/features/item/core/item-view-columns.ts:13`, `:23-24`; `src/features/item/core/cover-excerpt.ts`; `src/features/item/core/cover-sources.ts`; `src/core/contract/cover-text.ts`; `web/src/frame/ItemArt.tsx:59-73`; `test/x-cover-excerpt.test.ts`; `test/restore-run.test.ts:121`; `docs/architecture/speed.md:37`.
+- Proof: `coverTextOf` (`src/core/contract/cover-text.ts:24-31`) reads both fields. `Cover` in `web/src/frame/ItemArt.tsx:59-73` calls it and shows the words as a quotation in place of a picture. `ItemArt` is used in each row of the library (`web/src/library/ItemRow.tsx:59`) and in `web/src/library/WallPeek.tsx:24`. The finder searched only in `web/src`, `extension` and `bot`, and the reader is in `src/core/contract`. 5218ebc4 did not drop the reader, it brought `coverTextOf` in.
+- What would break without it: with card images on, an Item without a picture, or with a picture that does not load, shows only the sign of its Source where its first words stand today.
+- What you tried to save it: not needed. Both fields are used: `description` is the second choice, for a repository without a picture that has no text of its own to quote.
+- Step first: none
+- Rough lines that go: 0
+
+### R2-T25-2 The guide's paragraph for npm 12
+- Verdict: stays
+- Merged from: P15-11
+- What it is, and which older thing it serves: `docs/guides/providers.md:60` tells the owner to allow the install script of Claude Code "On npm 12". It serves no older Threadsift.
+- Places: `docs/guides/providers.md:60`: keep.
+- Proof: the image of today has npm 11. Its digest in `Containerfile:1` is Node 26.15.1 (read from the public registry), and the Node release list names npm 11.21.3 for that version. But an owner can have npm 12 in the same container today:
+  - npm 11.21.3 itself tells its user to run `npm install -g npm@<latest>` when a newer version exists (`lib/cli/update-notifier.js:62` of npm). The latest version is 12.2.3.
+  - `Containerfile` sets `NPM_CONFIG_PREFIX=/data/cli` and puts `/data/cli/bin` first in `PATH`. So that command installs npm 12 into the volume, and every later `npm` is that one, also after an update of the image.
+  - `@anthropic-ai/claude-code` has a `postinstall` script, so the setting matters for it.
+- What would break without it: after that npm update the install of Claude Code skips its script, and the guide no longer says what to do. That npm 12 skips the script is the guide's statement; it was not run.
+- What you tried to save it: not needed.
+- Step first: none
+- Goes before or with: nothing. When a later image brings npm 12 itself, only the words "On npm 12" lose their use.
+- Rough lines that go: 0
+
+### R3-T25-5 Other spellings of a link in the check of a Grok Bot answer against X
+- Verdict: stays
+- Merged from: P35-9
+- What it is, and which older thing it serves: Threadsift compares each text that the Grok Bot sends with what X shows. It accepts a link as its `t.co` address, as the words X shows for it, or as the address it leads to. It accepts a link to a photo also as `pic.x.com/…`. The finder asks whether only the removed reader with the Grok command line needed this.
+- Places, all unchanged: `src/features/x/core/x-oembed.ts:110-130` (`withoutMedia`, `agrees`), `resolutionsNeeded`; `src/features/x/core/x-verify.ts` (`resolution`, `resolvedAll` and their use in `checkedPost`); `src/features/x/core/x-verify-state.ts:58-60` (`costOf`); `test/x-oembed-rules.test.ts`, `test/x-oembed-fixtures.ts` (`BAND_TEXT`, `BAND_RESOLVED`).
+- Proof:
+  - The check was not made for the command line alone. 793c7533 (2026-11-14, #335) says: "The check against X is a job step on both routes", and names the Grok Bot as the second one. The Grok Bot is still a reader of today.
+  - A language model types these texts into a file by hand (`bot/skills/threadsift/SKILL.md:66`). X's answer holds all the spellings for it: the same skill asks for `entities`, and names `display_url` and `expanded_url` (`:74`). So a text with the address or the shown words in place of the `t.co` link is varied input of today, even though the skill asks for a verbatim copy.
+- What would break without it: such a text would be rejected although it says what X shows. A reply or a quoted post would then be dropped, and for the post itself the whole read would be refused. The test "verifies the text of recorded posts" holds such a case (`BAND` with `BAND_TEXT`).
+- What you tried to save the finder's side: a bot that always copies exactly needs only the `t.co` form. The repository holds no recorded bot answer that shows how often it does not. But the input comes from outside, and the code does not recognise an old form.
+- Step first: none
+- Rough lines that go: 0
+
+### R3-T25-6 The version of Claude Code that the recommended model needs
+- Verdict: stays
+- Merged from: Q2-25
+- What it is, and which older thing it serves: at its start the container asks `claude --version` and offers the recommended choice, Sonnet 5.6, only from 2.1.354 on. The finder took it for support of an older program.
+- Places, all unchanged: `src/targets/node/claude-code.ts:43-58` (`VERSION_OUTPUT`, `VERSION_UNKNOWN`, `supportsSonnet56`), `:127`, `:226-233` (`recommendationOf`), `:260`; `test/cli-sign-in.test.ts:51-74`; `docs/guides/providers.md:19` and `:58`; `CHANGELOG.md:80`.
+- Proof: Claude Code is an outside program that the owner installs and updates by himself, in the volume `/data/cli` (`Containerfile:22`). An update of Threadsift's image does not touch it. So today's build can meet any version of it. b7638678 (2026-12-25, #1193) gives the reason: Sonnet 5.6 needs Claude Code 2.1.354. The check holds back a choice that the installed program cannot run; it does not serve an older Threadsift.
+- What would break without it: with an older Claude Code, Settings would offer the recommended choice, and Verify and each Digest would ask for a model that this version does not support. Today the choice falls back to the program's own defaults, and Settings says so. The failure itself was not run.
+- What you tried to save the finder's side: a new install of today gets the newest version from npm, so it always passes. But nothing updates it afterwards, and the check also covers a program that gives no readable version.
+- Step first: none
+- Rough lines that go: 0
+
+### R7-T25-1 The optional last input of `sentAiTask`
+- Verdict: stays. Merged from: U2-37
+- Class C, tidying only. The one product call (`src/features/ai/core/bot-task-send.ts:102`) always passes `claim`, which is `undefined` for a verification (`src/features/ai/core/bot-verify-task.ts:26`). So `claim?: SQL` at `src/core/ai-tasks/ai-task-lifecycle.ts:96` would only become `claim: SQL | undefined`, and nothing goes away. The change to R1-T29-2 in `v5/T29.md` already left it out on purpose.
+

@@ -1,0 +1,199 @@
+### R5-T07-1 Missing captures in the documentation checker
+- Verdict: stays (an independent judge: Missing captures in the documentation checker: Mandatory captures still have potentially undefined indexed reads under `tsconfig.json:12`. String conversions replace the defaults.)
+- Merged from: Q14-41
+- What it is, and which older thing it serves: Five empty-string alternatives for mandatory captures. No older format.
+- Places:
+  - `tools/checks/doc-refs.ts:77` (`linkRefs`): use `String(match[1])` for the link.
+  - `tools/checks/doc-refs.ts:146` (`SPAN`): map to `String(match[1])`.
+  - `tools/checks/doc-refs.ts:158` (`PAIR`): read positions 1 and 2 as strings without defaults.
+  - `tools/checks/doc-refs.ts:170` (`REPOSITORY_LINK`): decode the first capture directly as a string.
+- Proof: The four expressions at lines 14-16 and 22-23 require one or more characters in each group. Only the separator in PAIR varies. The checker dates to 6b807cb8 (#423, 2026-11-15), current loops to 5a4f4fcb (#1430, 2026-12-29).
+- What you tried to save it: Empty delimiters or incomplete Markdown produce no match. Fenced text bypasses the relevant loops. Optional named groups in the path parser are separate.
+- Must keep working, and how to check it: Exercised all four expressions, including a parenthesized repository path and both PAIR captures. Run `check:doc-refs` in a checkout for the Git-backed path checks. The disposable copy had no Git metadata.
+- Step first: none
+- Goes before or with: independent of T27's path exemptions.
+- Rough lines that go: five defaults on four lines, no net saving required.
+
+### R5-T07-2 Empty cursor on a full Node file page
+- Verdict: stays (an independent judge: Empty cursor on a full Node file page: Overflow guarantees a key, but `at(-1)` remains typed as possibly undefined. Slice and join replace the type accommodation at `src/targets/node/file-store.ts:287`.)
+- Merged from: S02-7, U3-17
+- What it is, and which older thing it serves: An unreachable null cursor inside the overflow branch.
+- Places:
+  - `src/targets/node/file-store.ts:283-287` (`list`): use the last key on overflow, e.g. `page.slice(-1).join("")`. Keep the outer final-page null.
+- Proof: The wrapper at `src/core/kernel/file-store.ts:57-59` passes an integer in 1…1000 (`src/core/contract/file-keys.ts:4,290-295`). `keysFrom` pushes strings at `src/targets/node/file-store.ts:145-156`. More than the limit guarantees a nonempty slice. Original fallback 04829156 (#70, 2026-11-07), current adapter 55a8ad89 (#639, 2026-11-20).
+- What you tried to save it: An empty folder or deletion while scanning may reduce the result. Once returned, the dense array is sliced synchronously. R2 supplies its own cursor.
+- Must keep working, and how to check it: Continue without dropping a key and stop at the end. `test/node-files-page.test.ts` passed.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: one alternative.
+
+### R5-T07-3 Second failure after waiting for a Related question
+- Verdict: stays (an independent judge: Second failure after waiting for a Related question: Changing the predicate to select the narrowing overload at `test/library-fixtures.ts:74-79` only simplifies the test helper.)
+- Merged from: S06-8
+- What it is, and which older thing it serves: A test helper throws for a value its poll cannot return.
+- Places:
+  - `test/bot-task-lifecycle.ts:21-27` (`startedTask`): pass `value => value.kind === "ask"` to infer the narrowing predicate and delete the second throw.
+- Proof: `test/library-fixtures.ts:74-79,108-120` returns the very value that passed the predicate. The guard dates to 5cc6509f (#336, 2026-11-13), the shared poll to a155b0fb (#784, 2026-11-25).
+- What you tried to save it: Timeout fails inside the poll. Another job can invalidate the subsequent start, but cannot change the local prepared result. Keep line 31.
+- Must keep working, and how to check it: `test/bot-task-steps.test.ts` passed with the narrower callback.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: two.
+
+### R5-T07-4 Empty byte input after validating the sealing key
+- Verdict: stays (an independent judge: Empty byte input after validating the sealing key: The 64-digit check guarantees matches. Switching to matchAll and extracting each pair replaces nullable match handling at `src/core/kernel/sealed-secret.ts:26-28`.)
+- Merged from: S11-8
+- What it is, and which older thing it serves: A missing-match alternative for a validated string.
+- Places:
+  - `src/core/kernel/sealed-secret.ts:26-28` (`sealingKey`): feed `configured.matchAll(/../gu)` to `Uint8Array.from` and parse `pair[0]` in base 16.
+- Proof: Lines 4 and 21-24 require 64 hexadecimal characters, giving exactly 32 matches. Introduced in 9bc69921 (#39, 2026-11-06).
+- What you tried to save it: Missing or malformed configuration returns null before conversion. Stored ciphertext never supplies these bytes.
+- Must keep working, and how to check it: Keep the exact key check and authenticated opening. `test/sealed-secret.test.ts` passed.
+- Step first: none
+- Goes before or with: independent of T26-1. No change to stored values.
+- Rough lines that go: one alternative.
+
+### R5-T07-5 Invented table metadata in ZIP test edits
+- Verdict: stays (an independent judge: Invented table metadata in ZIP test edits: The helpers index a string-keyed record at `test/zip-fixtures.ts:170,193-195`. Assertions replace the defaults to narrow the entry.)
+- Merged from: S17-3
+- What it is, and which older thing it serves: Test helpers substitute an empty file list or zero count for a missing table.
+- Places:
+  - `test/zip-fixtures.ts:188-198` (`withRecordLines`): bind and assert the table entry inside the callback, spread it unchanged apart from `rows: entry.rows + lines.length - old.length`. Remove the files override.
+  - `test/zip-fixtures.ts:167-172` (`recordLines`): likewise assert the entry and flatten its files. Keep a real empty files array.
+- Proof: `src/features/backup/core/export-format.ts:185-201` lists even empty tables. `test/zip-fixtures.ts:24-28,183-186` requires files and rows on each entry and the edit requires the actual first file. Edit defaults date to a155b0fb (#784, 2026-11-25).
+- What you tried to save it: Checked all calls in `test/restore-rows.test.ts:62-77`, `test/restore-limits.test.ts:69`, `test/missing-text-fixtures.ts:30-32`, `test/restore-check-variants.ts:27-28`, `test/restore-changes.test.ts:36-37` and `test/restore-run.test.ts:93`. Even chained orphan and duplicate edits preserve the table. The read-only calls request items, notes or highlights, all registered at `src/features/backup/core/backup-tables.ts:28,106,126`. No caller deliberately removes that entry before using the helper.
+- Must keep working, and how to check it: Preserve file paths, other metadata and the row delta. Restore rows, limits and check test files passed with the editor changed. For the parallel reader check restore-changes and restore-run too.
+- Step first: none
+- Goes before or with: independent of T07-1. Spreading the actual entry works with either layout.
+- Rough lines that go: three fallback expressions, roughly neutral after assertions.
+
+### R5-T07-6 Conversation identifiers requested after the root lookup
+- Class: B
+- Verdict: delete now
+- Merged from: S19-11
+- What it is, and which older thing it serves: An unused field requested from X on quote, author and reply reads.
+- Places:
+  - `src/features/x/core/x-api-plan.ts:6-10,18,24` (`POST_FIELDS`): take `conversation_id` out of the shared list. Keep the other fields and expansions.
+  - `src/features/x/core/x-api-plan.ts:102-110` (`lookup`): add it back to `tweet.fields` only for `step === "root"`. Searches at lines 130-140 then inherit the smaller list.
+  - `src/features/x/core/x-api-posts.ts:38` (`ApiPostSchema`): keep optional validation for root and any unsolicited value.
+- Proof: Introduced together in e6f10e3a. A tree search for `conversation_id` found one response read, `src/features/x/core/x-api-map.ts:237-252`, on `reads.root?.data`. Only `rootStep` sets that property. No substitute field is needed on the three later request types. Later pages append to separate arrays at `src/features/x/core/x-api-steps.ts:68-115`.
+- What you tried to save it: Even when a search returns the root again, the original lookup controls the plan. Keep the root comparison at `src/features/x/core/x-api-plan.ts:236` and query operators at lines 172 and 182. Validation still rejects malformed supplied IDs.
+- Must keep working, and how to check it: Check the root versus quote field lists and the conversation searches. The x-api-plan, x-api-map and x-api-room tests passed in the prior review. Check URLs offline.
+- Step first: none
+- Goes before or with: independent of the Bot.
+- Rough lines that go: one field from three request types. The conditional may add a line.
+
+### R5-T07-7 Revocation counter for overlapping token requests
+- Class: A (overlapping revokes allowed by the former Cancel and Ask transitions)
+- Verdict: delete now
+- Merged from: S34-8
+- What it is, and which older thing it serves: Identifiers and stale completion branches from when Cancel could release a pending revoke.
+- Places:
+  - `web/src/settings/TokenList.tsx:31,49-53,61,71` (`useRevoke`): drop the counter and request arguments. Keep id for begin, the API call, failure and removal. Send only next with success. Keep useRef for the separate budget flow.
+  - `web/src/settings/token-revoke.ts:4,10-12,20-22,31-37` (`RevokeFlow`, `RevokeEvent`, `isRevoking`, `reduceRevoke`): drop request, the success id and the helper. Return failed with the sent id or idle with next directly. Keep ask, cancel and begin guards and the UI's `askedId`.
+  - `test/token-revoke-orders.test.ts:45,86,96` (`confirmed`, `MOVES`): pass id on begin and refusal, next on success. Keep the walk's own request numbers for tracking outstanding calls independently at lines 39-50 and 107-112.
+- Proof: 82a6a08c tracked requests. a0b1c2e1 handled two DELETEs after Cancel. 31159479 made ask and cancel inert during revocation. `web/src/base/use-flow.ts:11-17` updates the private ref before rendering. Begin cannot pass again until the sole accepted callback finishes.
+- What you tried to save it: Rapid double press, cancel then confirm, another row, retry after timeout, remount and another tab cannot supply a second completion to this ref. A late server write does not resettle a promise. Only this hook and the order test dispatch these events.
+- Must keep working, and how to check it: The prior review reports `test/token-revoke-orders.test.ts` passed its depth-eight walk, including both outcomes for both tokens. Keep neighbour focus and failure display.
+- Step first: none
+- Goes before or with: change the hook, reducer and test together.
+- Rough lines that go: about ten.
+
+### R5-T07-8 Pending pages in the neighbouring Item test
+- Verdict: stays
+- Merged from: S42-5
+- What it is, and which older thing it serves: Promotion cases went away, but the populated table still exposes accidental changes by today's writers.
+- Places:
+  - `test/item-writers-neighbour.test.ts:29-32,196,212-216` (`FULL` and the two comparisons): retain populated pending pages. Removing the preparatory delete alone would be test tidying.
+  - `test/x-withdraw-fixtures.ts:36-51` (`itemRows`): keep the snapshot of every table with item_id.
+- Proof: c991d561 (#1239, 2026-12-25) seeded the table. 623d12bd (#1443, 2026-12-30) removed the cases expecting promotion to remove a page. Today's Topic assignment at lines 81-84 must still leave the neighbouring Item's page intact. A real captured page is stored by `src/features/item/core/captured-page.ts:81-99`.
+- What you tried to save it: The X address and empty object fail real capture rules at `src/core/contract/supplied-page.ts:18-23,31-35`. The test compares storage without parsing that page. It uses the row to detect writes. Making it a realistic page would be separate fixture work.
+- Must keep working, and how to check it: All 14 cases passed. In the copy I deleted Item 3's page just after the Topic write. The neighbouring snapshot failed specifically on the missing pending_pages row. Removing that mutation and omitting only the pre-seed delete passed all 14 cases. An empty table would miss the deletion.
+- Step first: none
+- Goes before or with: independent of removing unused promotion arguments.
+- Rough lines that go: zero.
+
+### R5-T07-9 Missing first or last field after splitting a string
+- Verdict: stays (an independent judge: Missing first or last field after splitting a string: The listed splits produce at least one string, but array types leave these reads potentially undefined. String conversions or different extraction expressions are type-related cleanup.)
+- Merged from: S45-5, S46-2, U3-48
+- What it is, and which older thing it serves: Defaults for a nonexistent first or last field where the separator cannot match the empty string. No historical input needed.
+- Places:
+  - `tools/sample-instance/instance.ts:196-202` (`signIn`): keep status and header checks, use `first.split(";", 1).join("")`.
+  - `test/x-api-room.test.ts:39` (mock lookup id): use `pathname.slice(pathname.lastIndexOf("/") + 1)`.
+  - `test/owed-reads.test.ts:43` (mock lookup id): same slice.
+  - `src/core/contract/addresses.ts:56,76` (`parseIpv6`, `blockOf`): remove defaults for head and text. Keep nullable hex input, tail, extra and length handling.
+  - `src/core/contract/body-text.ts:5` (`mediaTypeOf`): drop the mediaType default, keep the nullable header fallback.
+  - `src/features/item/core/image-download.ts:62` (`decoded`): remove the type default, keep parameter checks.
+  - `src/features/access/core/passkey-challenge.ts:45-47` (`readChallenge`): remove only the nonce default. Preserve seal, expiry and extra-component checks.
+  - `src/features/item/core/cover-excerpt.ts:100` (`firstHighlightLine`): take the first string from splitLines.
+  - `web/src/base/messages.ts:27` (`partsOf`): drop only the before default.
+  - `web/src/settings/ai-text.ts:153` (`signedOutParts`): likewise for before.
+  - `tools/checks/doc-refs.ts:40,51,78,145` (`topLevel`, `isPath`, `linkRefs`, fenced text): remove the path substitute and three first-field defaults.
+  - `tools/checks/writes/stored-state-rules.ts:244` (`readBy`): drop the table default.
+  - `tools/checks/writes/source-writes.ts:625` (`argumentAt`): drop the index default.
+  - `tools/case-folding/build.ts:34` (`mappingsOf`): take the first # field directly as a string, split on semicolon, omit the empty array and from defaults. Keep status and to defaults.
+  - `tools/ui-notes/show-link.ts:85` (`showPort`): slice after the last newline of the trimmed output.
+  - `test/activation-fixture.ts:113` (jar.cookie): preserve the set guard, drop the old cookie substitute.
+  - `test/session-revocation.test.ts:23` (`signedInCookie`): use the first semicolon field as in signIn.
+  - `test/instance-session.ts:21` (`sessionPair`): drop the pair default.
+  - `test/guarded-delete-session.test.ts:42` (cookie name): drop the name default.
+  - `test/short-links-together.test.ts:92` (name): drop only the name default.
+  - `test/digest-prompt.test.ts:109` (catalog): pass the first line directly as a string.
+  - `test/openapi.test.ts:144` (operation): drop only the method default.
+  - `test/credential-states.test.ts:80` (column name): drop only the table default.
+  - `test/bot-script-commands.ts:107` (case block): drop the block default.
+  - `test/highlight-note-box.test.ts:37` (BEFORE): omit the first default only.
+  - `test/sealed-secret.test.ts:54` (tag): omit the first default or let T26-1 remove tag. The same first-position rule applies to iv if it moves there.
+- Proof: A nonempty delimiter with no zero limit always leaves at least one string, even when both input and first field are empty. `src/core/contract/format.ts:24-25` splits only at line endings. `web/src/base/messages.ts:3,27` uses a nonempty marker or an explicit singleton. Where TypeScript needs narrowing, use `String(parts[0])` on these guaranteed strings. A search for split with destructuring, nullish defaults and last-element reads found the parallel sites above.
+- History: addresses c66a93c9 (#16, 2026-11-05), media and image 2ab51b74 (#182, 2026-11-09), cookie 1b02de17 (#1006, 2026-12-11), highlight 0b95c51f (#1171, 2026-12-24), message 5218ebc4 (#1140, 2026-12-24), mock a18fc5a9 (#1326, 2026-12-27), challenge 94d0bedd (#1442, 2026-12-30).
+- What you tried to save it: Empty headers, malformed challenges, leading separators and trailing slashes yield actual empty strings. An absent input, a missing second field, a filtered list or a failed find can still need a fallback. Preserve those.
+- Must keep working, and how to check it: Checked 60 combinations of delimiters and boundary strings and ran `test/x-api-room.test.ts`. Preserve the empty trailing component, challenge rejection, image checks and text after a title.
+- Step first: none
+- Goes before or with: coordinate the seal test with T26-1. Other sites are independent.
+- Rough lines that go: nine original alternatives plus parallel defaults. No net line saving assumed.
+
+### R5-T07-10 Unread module and table on write comparisons
+- Class: B
+- Verdict: delete now
+- Merged from: S50-7
+- What it is, and which older thing it serves: Two private fields copied into each recognized equality and never used.
+- Places:
+  - `tools/checks/writes/comparison-findings.ts:44-49` (`Equality`): drop module and table.
+  - `tools/checks/writes/comparison-findings.ts:83,124` (`equalitiesOf`, `equalitiesIn`): construct `{ column: column.column, value }` for both calls and SQL fragments.
+- Proof: Introduced by 4f09c6d6. The private recursive results reach only the column and value checks at lines 159-175 and the name collection at 277-279. No serialization or external consumer.
+- What you tried to save it: A table is needed to resolve a column and elsewhere to qualify a fence. Keep `columnOf` at `tools/checks/writes/source-writes.ts:325`, its module argument, both type imports, and the separate qualified name logic at lines 51-56 and 185-212. The equality consumers never disambiguate by table.
+- Must keep working, and how to check it: The prior review reports both typecheck and the write checker passed with the two producers narrowed.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: two declarations and two object members per result.
+
+
+None.
+
+### R5-T07-11 Missing names on import and export specifiers
+- Verdict: stays (an independent judge: Missing names on import and export specifiers: A new specialized reader replaces the nullable general key reader at `tools/checks/writes/source-model.ts:178-196` solely to narrow its return type.)
+- Merged from: S51-9
+- What it is, and which older thing it serves: Empty-name substitutes inherited from a reader for arbitrary keys.
+- Places:
+  - `tools/checks/writes/source-model.ts:178-184` (`moduleOf`): read a named import through a function taking `ESTree.ModuleExportName` and returning `key.type === "Identifier" ? key.name : key.value`. Pass name directly to targetOf and packaged.set.
+  - `tools/checks/writes/source-model.ts:191-196` (`moduleOf`): use that same reader for local and outside. Remove both defaults.
+- Proof: 4f09c6d6 (#1391, 2026-12-28) added these sites. The parser imported at lines 3-4 types imported, local and exported as identifier names, identifier references or string literals (installed Oxc declarations, lines 869-871,924-934). Both identifier variants have type Identifier. All three are already recognized by `keyName` at lines 81-85.
+- What you tried to save it: A quoted empty name stays empty. Namespace and default imports take EVERY_NAME, and export-all is separate. Computed keys elsewhere can be unresolved, so keep the nullable general helper.
+- Must keep working, and how to check it: Preserve local aliases, re-exports and package bindings. The typed reader passed typecheck and the write checker.
+- Step first: none
+- Goes before or with: independent of R5-T07-10.
+- Rough lines that go: four alternatives, offset by the typed reader.
+
+### R5-T07-12 Zero delay for a held job
+- Verdict: stays (an independent judge: Zero delay for a held job: The first tuple element exists at `src/core/contract/job-contract.ts:52`. Direct indexing replaces a call typed for arbitrary attempts at `src/core/jobs/job-retry.ts:9-10` to avoid its optional result.)
+- Merged from: U3-6
+- What it is, and which older thing it serves: The fixed first retry can never fall back to immediate execution.
+- Places:
+  - `src/core/jobs/job-engine.ts:5,140` (`attempted`): import `RETRY_DELAYS_MS` from the existing contract import and add `RETRY_DELAYS_MS[0]` directly. Keep the retryDelayMs import for line 153.
+- Proof: The held-off path from 04df7db1 (#842, 2026-11-28) always passes literal zero. `src/core/jobs/job-retry.ts:9-10` indexes the fixed tuple at `src/core/contract/job-contract.ts:52`, whose first delay is 30,000 ms. A tree search found no runtime configuration or writer of that tuple.
+- What you tried to save it: Prior failures, restored jobs and races can change attempts, but that count is preserved separately at line 141. Variable-index retry and exhaustion at lines 153-156 and the X verification job still need their own handling.
+- Must keep working, and how to check it: Keep the 30-second hold and unchanged attempt count. `test/job-queue-calls.test.ts` passed. The fixed delay follows directly from the tuple.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: one alternative.
+

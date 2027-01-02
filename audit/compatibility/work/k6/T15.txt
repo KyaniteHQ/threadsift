@@ -1,0 +1,42 @@
+### R5-T15-1 Second check for failed Extension store reads
+- Verdict: stays (an independent judge: Second check for failed Extension store reads: The throw at `tools/extension-stores.ts:119` excludes failures at runtime, but the callback at `tools/extension-stores.ts:124` still needs to narrow `StoreRead` before reading state. Combining both passes rewrites the selection logic.)
+- Merged from: S19-14
+- What it is, and which older thing it serves: The second pass has a failed-read branch that cannot run. No older store protocol is involved.
+- Places:
+  - `tools/extension-stores.ts:114-126` (`storesToSubmit`): In one loop collect failed messages in `failed: string[]` and, in the success arm when `!read.state.holds`, append `read.state.store` to `stores: Store[]`. Keep the aggregate throw after the loop and return `stores`. Drop the second traversal and its kind test.
+- Proof: Repository search finds one call at `tools/extension-stores.ts:186`. It passes the settled Chrome and Firefox results directly. The union has two variants (`tools/extension-store-status.ts:38-40`). Both results are plain objects created at `:154-169`. Any failure throws at `tools/extension-stores.ts:118-122` before line 124 could see it. Both passes date to 51089814 (#867, 2026-11-28).
+- What you tried to save it: A remote change cannot mutate these snapshots between synchronous passes. TypeScript needs narrowing inside the second callback, so simply removing the predicate there would be wrong. The single loop narrows once. Keep the checks on the independent read after submission and in `reportStores`.
+- Must keep working, and how to check it: All nine pairs of failed, held and unheld results passed locally. Any failure must report every failing store in order and block all uploads. Otherwise return only unheld stores. Dry runs bypass this function.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 3 lines of second traversal, about 0 net.
+
+### R5-T15-2 Missing last line of launcher output
+- Verdict: stays (an independent judge: Missing last line of launcher output: Splitting on a newline always yields an element, but `.at(-1)` still has type `string | undefined` at `tools/ui-notes/show-link.ts:85`. Removing the default requires replacing the extraction logic to pass a string to URL.parse.)
+- Merged from: S21-17
+- What it is, and which older thing it serves: The empty-string default handles an impossible empty array, independent of launcher version.
+- Places:
+  - `tools/ui-notes/show-link.ts:85` (`showPort`): Use `const output = printed.trim()` and `const link = output.slice(output.lastIndexOf("\n") + 1)`. Keep URL parsing and the HTTPS refusal at lines 86–88.
+- Proof: `run` initializes stdout to a string, appends UTF-8 output and resolves it only on success (`tools/ui-notes/show-link.ts:15-18,38-39,47-53`). Splitting even an empty string on a newline produces one element. The last element is always a string. The sole call is `tools/ui-notes/serve.ts:30`. The fallback dates to 1b02de17 (#1006, 2026-12-11).
+- What you tried to save it: Empty or whitespace-only output yields an empty string directly. A failed command rejects before parsing. The slice keeps the string type without asserting that an array element exists.
+- Must keep working, and how to check it: Six local comparisons matched for empty, whitespace, invalid text, a padded URL, CRLF output and multiple lines. With no newline the slice begins at zero. Empty, malformed and non-HTTPS final lines must still throw.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one fallback expression, one extra line for the typed replacement.
+
+### R5-T15-3 Toolbar checks already settled by the library page
+- Class: B
+- Verdict: delete now
+- Merged from: S30-2
+- What it is, and which older thing it serves: The toolbar repeats two checks its parent already made. Both exclusions were present when the checks appeared in 5218ebc4.
+- Places: In `web/src/library/ListTools.tsx:47` remove the `?? 0` default and grouping from `unread`, leaving `list.status === "failed" && view.counts?.total === 0`. In `web/src/library/ListTools.tsx:48` delete `!view.empty &&` from `shown`.
+- Proof: `web/src/library/LibraryPage.tsx:40` returns early on failure without counts. `web/src/library/LibraryPage.tsx:57` skips contents for an empty library. The only path through `web/src/library/LibraryContents.tsx:72` and `web/src/library/LibraryFilters.tsx:34` passes the same view. First-page reads use `web/src/store/api.ts:79` and `src/core/contract/item-route-wire.ts:41`, which require an integer total at `src/core/contract/filter-counts-contract.ts:20`.
+- What you tried to save it: A retry can clear counts at `web/src/store/library.ts:45`, but a subsequent failure then hits the parent’s early return. A failure can also retain a real zero at `web/src/store/library.ts:38`. Failed views have `empty: false` at `web/src/library/use-library-view.ts:87`, so keep the zero test.
+- Must keep working, and how to check it: Verify initial failure shows retry, retained zero hides tools, positive counts keep tools, and an empty library omits contents. Preserve the announcement at `web/src/library/ListTools.tsx:57`.
+- Step first: none
+- Goes before or with: independent of T31’s results ID change.
+- Rough lines that go: two subexpressions, no whole lines.
+
+
+None.
+

@@ -1,0 +1,112 @@
+# Y05
+
+### Y05-1 The rule for a Digest that is ahead of its Item
+- Kind: removal
+- What / which older thing it serves: Every read asks whether `digests.generation <= items.generation`, and the next fetch deletes a Digest that is newer than its Item. Only an Export of a build before 20 December 2026 could make such a pair, because it read the Item row before a refresh and the Digest after it.
+- Places: `src/core/digest-state/digest-stored.ts:23` `coversGeneration`, `:27` `DigestRule`, `:29` `digestOn` (the branch "current"), `:35-49` `generationOfItem`/`currentDigestOf`/`hasCurrentDigest`/`hasAheadDigest`, `:55` `digestGenerationBy` (the parameter `rule`), `:64` `aheadDigestDeletes`. Users: `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search.ts:152` (`placed`), `src/features/item/core/search-rebuilt.ts:125,170,171` (`ahead`), `src/features/catalog/core/filing.ts:41`, `src/features/item/core/thread-generation.ts:8-34`, `src/features/item/core/thread-store.ts:21-42`, `src/features/item/core/item-selection.ts:58`, and each call with "current" or "stored". Keeps it alive: `docs/architecture/module-rules.md:45`, `test/digest-state.test.ts:138-159`, `test/served-reads.test.ts:106,130`, the field `ahead` of `StepReadSchema` in `test/restore-fixtures.ts:120`.
+- Proof: The rule came with 654bde46 (13 December), whose message names that torn Export as the cause. b18827cf (20 December) added `library_changes`. Now an Export ends only when no change is newer than its last pass (`export-changes.ts:76-79`, `export-checkpoint.ts:30-36`), and Restore inserts each row once, in its last state, the Items before their Digests (`survivingRows` in `restore-records.ts`, `RESTORE_ORDER`). Every live writer stores a Digest with the generation of its Item in a guarded batch (`generationCurrent` in `digest-publish.ts:83,120`; `digestCarried`; `itemRedigested`), and `items.generation` only rises. So with empty storage no pair is ahead. Older zips are refused by their migration.
+- What stays: a Digest OLDER than its Item is current behaviour (`hasOlderDigest`; `hasCurrentDigest` becomes `hasDigest`; `publishedGeneration` and the fallback to the latest thread in `readGeneration`). A hand-edited zip can still hold an ahead pair: no check refuses it today either, the rule only hides it. If he wants it refused, that is a new rule of Restore.
+- Needs a step first: yes, on each Instance: `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation`, and the same for `threads`. A library restored from an old Export can hold such rows, and an Export of it carries them on. Repair the rows found (raise `items.generation` to the highest of the two, or refresh the Item) before the code goes. Without that, the next fetch of such an Item can fail on the primary key of `threads` (654bde46).
+
+### Y05-2 A Restore that failed after it wrote records
+- Kind: removal, my choice
+- What / which older thing it serves: The state "failed, and still holds the library" exists only for a Restore that one build began and another build found after an update. It serves no particular old version, but every update in the middle of a Restore.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts:14-23` `afterRelease` (keep the read of the zip, drop the refusal), `src/core/library-hold/restore-hold.ts` `HOLDS_LIBRARY` (the part `failed` and `wrote = 1`), `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176` `holdsLibrary`, `web/src/settings/restore-text.ts` `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel` and its use in `failureLabel`, `web/src/settings/RestoreBlock.tsx:184`, the second half of the `guards` insert in migrations 0002, 0006, 0007 and 0008, `docs/architecture/export-backup-and-restore.md:36,38` ("checks this again before each unit", "or while the newest one failed after it wrote rows"). Tests: `test/restore-holding.test.ts` (whole file), `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between", and "after an update" in the cancel case), `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files"), a part of `test/library-hold.test.ts`.
+- Proof: The move `refuse` has one caller, `refusedUnit`. `checkUnit` calls it in the phase `check`, before any record is written. The only other caller is `verifiedRelease`, for `other-release` and `other-build` alone. The zip passed both checks in the phase `check`, and migration and table list change only with the build, so a later refusal needs another build. Every other failure after the first write ends `paused` or `cancel-failed` (`attemptsExhausted`).
+- What he loses: an update in the middle of a Restore no longer ends at once with its own sentence. `readManifest` and `readRelease` still refuse the zip on the first unit of the new build, so the job fails its attempts and the Restore ends `paused`; it still holds the library and Cancel still works. Instead he finishes or cancels a Restore before he updates. The codes `other-release` and `other-build` stay for the check at the start, and so does the guard for an unfinished Restore.
+- Needs a step first: no Restore in the state `failed` with `wrote = 1` as the newest one: cancel it first.
+
+### Y05-3 `coalesce` around a list that is never null
+- Kind: removal
+- What / which older thing it serves: `linkedTagIds` falls back to `'[]'` for an Item without Tags. It is a dead fallback; I found no older version behind it.
+- Places: `src/core/digest-state/digest-stored.ts:81`
+- Proof: `json_group_array` without `group by` returns `'[]'` over no rows, never null. `tagIdsInOrder` (`:87`) and `linkedTagNames` (`:91`) in the same file, and `leftOutPostList` (`x-post-rows.ts`), do without it.
+- Needs a step first: none
+
+### Y05-4 `revokeTokens` may be left out of an owner key reset
+- Kind: unsure
+- What / which older thing it serves: `revokeTokens` is optional in `POST /api/owner-key/reset`, with "Defaults to false". 15e9d695 (4 December) added the field to a route that already existed, so a tab of the build before it sent none.
+- Places: `src/core/contract/access-wire.ts:43-48`, `src/features/access/http/access-routes.ts:145` (`?? false`); `test/owner-key-reset.test.ts:22,50` (the optional parameter) and `test/passkeys.test.ts:276` send none.
+- Proof: The one caller in the repository, `postReset` in `web/src/data/access-api.ts:98-100`, always sends a boolean, for both forms. No guide shows the call by hand. Unsure, because the route stands in the OpenAPI document and a person may call it with the code alone.
+- Needs a step first: none
+
+### Y05-5 Filters for an X post id on an Item of another Source
+- Kind: unsure
+- What / which older thing it serves: Two lookups of the X check join `items` only to ask for `source = 'x'`, and a test holds an article Item with rows in `x_posts` and `digest_x_posts`. No build is known to have written such rows.
+- Places: `src/features/x/core/x-check-locate.ts` `passages` and `leftOut` (the join and `eq(items.source, "x")`), `test/x-posts.test.ts:343-366`
+- Proof: `x_posts` gets rows only from the posts of a stored X thread, and `digest_x_posts` only from `x_posts` or from the Item's own carried ids (`x-post-rows.ts:33-92`). Only a hand-edited zip can bring the pair, because Restore does not compare these tables with the Source. Unsure, because the filter then protects another Item's text from a removal. The same filter in `replies` stays as long as `thread_comments` can hold another Source.
+- Needs a step first: none
+
+### Y05-6 `awaitsWithdrawal` leaves out the facts of a repository
+- Kind: unsure
+- What / which older thing it serves: 6a78d6a0 (27 December) made an X Item whose post is gone count as finished although it has a row in `github_repos`, "because a Restore gave it the facts of a repository".
+- Places: `test/x-posts.test.ts:201-212`; `src/features/item/core/content-withdraw.ts:92`
+- Proof: `github_repos` is written only by `repositoryWrites`, from a fetched repository (`item-publish.ts:48`), so no X Item of today's build has such a row; a restored one needs a hand-edited zip. Only the test is a candidate: `HOLDS_POST` itself stays, because `x-owed-reads.ts` uses it and it is the simpler condition.
+- Needs a step first: none
+
+### Y05-7 The exception for the old bot addresses, in the doc
+- Kind: removal
+- What / which older thing it serves: The doc explains `BOT_ADDRESSES`, which answers the three old addresses that the installed bot script calls.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (the sentence "One exception stands until the bot's redesign"); the code is `src/http/app.ts:15-22`, the rule `AGENTS.md:46`, the plan `roadmap.md:27`.
+- Proof: The doc says itself that only the installed script calls them. They go together with the map.
+- Needs a step first: move `bot/scripts/threadsift.sh` to the addresses under `/api/v1`, release it, and update his Grok Bot.
+
+### Y05-8 The parameter `buttonClass`
+- Kind: removal
+- What / which older thing it serves: It let two callers ask for the wide button `btn btn-block` of the look before 24 December 2026. 5218ebc4 (the six Styles) set every caller to `btn`.
+- Places: `web/src/frame/RetryRegions.tsx:7,12,16,23,35,44,65,75`; callers `web/src/reader/ReaderNotices.tsx:31,37`, `web/src/reader/ReaderUnread.tsx:22`
+- Proof: All three callers pass `btn`, which is also the default, so the button always has the class `btn`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/targets/worker/migrate.ts` and its table `d1_migrations` with `applied_at`: the migration runner; `tools/live-deploy.sh:54,74` uses the same table and reads `applied_at`. `appliedByAnotherIsolate` is a race of two isolates of one build.
+- `src/features/backup/core/restore-phase.ts:32`: `undoing` is a phase of today's Cancel, and `CopyPhaseSchema` keeps it out of the shown status.
+- `hasOlderDigest` and `readGeneration`: an older Digest stays shown until the new one is ready.
+- `docs/architecture/extension-and-threadsift-bot.md:3`, the three fixed 403 sentences: today's bot script still compares them (`refused_with`, `threadsift.sh:47-60`).
+- `docs/architecture/extension-and-threadsift-bot.md:35-37`: normal updates of the bot, not one old release.
+- `web/src/access/LogWriteSection.tsx`, the status `history`: a code written before this page was loaded again.
+- `src/core/contract/access-wire.ts` `ResetKeyResponseSchema`, the answer without `activateWithinMs`: a configured reset code has no time limit.
+- `web/src/paste/paste-card.ts`: every note, cause and `SavedOutcome` it names has a writer today; `bot-failed` is written in SQL (`x-intake-state.ts:9`).
+- `test/export-cleanup.test.ts`, the state `removing`: a removal that a crash cut off.
+- `src/core/schema/tidying-tables.ts`: each column is read by undo, by the list of runs or by the last undone runs.
+- `web/src/settings/github-text.ts`, "A classic token with no scopes also works": GitHub still issues both kinds.
+- `web/src/reader/ReaderLink.tsx` `data-address`: `post-text.css:80` uses it for right-to-left text.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/guarded-delete.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-check.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/waiting-links.css: read
+- ~/.cache/threadsift-compat/src/web/src/app/Library.tsx: read
+- ~/.cache/threadsift-compat/src/test/library-frame.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/extension-and-threadsift-bot.md: read
+- ~/.cache/threadsift-compat/src/test/export-cleanup.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/sync-crypto.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderLink.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/waiting-api.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/paste-card.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderTokenRefused.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-backup.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/RetryRegions.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-phase.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ServiceLines.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/compose/what-waits.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-holding.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ReadingLanguagePicker.tsx: read
+- ~/.cache/threadsift-compat/src/test/session-revocation.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/remove-folder.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/tidying-tables.ts: read
+- ~/.cache/threadsift-compat/src/smoke/saved-page-flow.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-navigation.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-toggle.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/DemoNotice.tsx: read
+- ~/.cache/threadsift-compat/src/SOURCE_CODE_REVIEW.md: read
+- ~/.cache/threadsift-compat/src/src/targets/worker/migrate.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/LogWriteSection.tsx: read
+- ~/.cache/threadsift-compat/src/src/http/task-credential.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-stored.ts: read
+- ~/.cache/threadsift-compat/src/test/clock-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/CLA.md: read
+- ~/.cache/threadsift-compat/src/test/x-posts.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/github-text.ts: read
+- ~/.cache/threadsift-compat/src/test/owner-key-reset.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Highlights.tsx: read

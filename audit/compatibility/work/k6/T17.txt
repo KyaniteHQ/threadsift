@@ -1,0 +1,78 @@
+### R5-T17-1 Second check of the same installed tag
+- Class: B
+- Verdict: delete after a step
+- Merged from: S06-11
+- What it is, and which older thing it serves: An impossible failure of the local tag check inside the updater. Both checks arrived in d64a5542.
+- Places: At `bot/scripts/threadsift.sh:858` in `followed`, delete only `&& "$installed" =~ $TAG`. Keep the response tag and manifest checks. Regenerate the release files listed under R5-T17-3.
+- Proof: `bot/scripts/threadsift.sh:372-378` validates the exact string printed by `tag_in`. Failure at `bot/scripts/threadsift.sh:478` exits through `stop` at `bot/scripts/threadsift.sh:112`. The sole call at `bot/scripts/threadsift.sh:927` passes that string unchanged as argument four, bound at `bot/scripts/threadsift.sh:857`. Nothing reads the match captures.
+- What you tried to save it: A concurrent update can change the file but cannot change that argument. Keep the locked reread and downgrade check at `bot/scripts/threadsift.sh:785-787`.
+- Must keep working, and how to check it: Run the integrity and downgrade cases at `test/bot-script-events.test.ts:115` and `test/bot-script-events.test.ts:143`. Check malformed VERSION still stops before the request.
+- Step first: Use the normal bot release procedure below. This operand alone needs no data conversion.
+- Goes before or with: R5-T17-3 or the next bot release.
+- Rough lines that go: One operand, no whole lines.
+
+### R5-T17-2 SQL alternatives for a condition list that cannot be empty
+- Verdict: stays (an independent judge: SQL alternatives for a condition list that cannot be empty: Drizzle returns undefined only for zero surviving predicates (`node_modules/drizzle-orm/sql/expressions/conditions.js:26-55`), but both signatures allow undefined at every arity (`node_modules/drizzle-orm/sql/expressions/conditions.d.ts:63,80`). The 29 defaults accommodate those types. Definite SQL results such as `src/features/github/core/github-cooldown.ts:18-19` would need replacement wrappers.)
+- Merged from: S12-9, U3-9
+- What it is, and which older thing it serves: 29 unreachable alternatives in nonempty Drizzle conjunctions and disjunctions. No previous data format is involved.
+- Places: At each listed expression remove just the nullish alternative. Keep every argument in order, including optional ones. Where the type requires definite SQL, use `` sql`${and(...)}` `` or `` sql`${or(...)}` ``, as in the interpolation at `src/features/x/core/x-owed-reads.ts:33`. Avoid casts and non-null assertions (`oxlint.config.ts:87-88`).
+  - `src/features/ai/core/ai-kind.ts:29` (`defineAiKind`): drop false, language is required.
+  - `src/features/ai/core/ai-kind-model.ts:60` (`attemptedTask`): drop false, the declaration supplies that guard.
+  - `src/features/ai/core/bot-task-kind.ts:53` (`preparedFor`): drop the second `chosen`.
+  - `src/features/ai/core/bot-task-rows.ts:96` (`timedOutTask`): drop the second `holds`.
+  - `src/features/ai/core/bot-task-start.ts:92` (`startBotTask`): drop the second `cap`.
+  - `src/core/jobs/job-finish.ts:1,44` (`whileHolding`): import `sql`, drop the second `holding(job)`.
+  - `src/features/backup/core/export-checkpoint.ts:14-18,39` (`atParts`, `sliceHolds`): drop the repeated ID equality and the second `held`. Keep the early return for null `quietAfter`.
+  - `src/features/backup/core/restore-job.ts:1,83,100-103` (`savedUnit`, `handedOver`): import `sql`, drop repeated claim and ID alternatives.
+  - `src/features/github/core/github-cooldown.ts:19` (`cooldownActive`): drop false, keep ID and time.
+  - `src/features/x/core/x-owed-reads.ts:22-28` (`owedXRead`): drop false, keep the kind equality and all exclusions.
+  - `src/core/digest-state/digest-marker.ts:65,79,86` (`markAttemptsSpent`, `keptNotUpdated`, `unusableInput`): drop three false alternatives. Each has a job predicate or explicit SQL.
+  - `src/core/digest-state/digest-opening.ts:19,35-39,45,65,69,73,77,85` (`eligibleDigest`, `owedDigest`, `digestCurrent`, `digestAfterFetch`): drop eight false alternatives. Each includes explicit SQL, equality, negation or the provider predicate.
+  - `src/core/digest-state/digest-source.ts:11` (`hasDigestSource`): drop false, keep both non-null checks and comments.
+  - `src/core/digest-state/digest-stored.ts:32,77` (`digestOn`, `digestStillOwed`): drop both false alternatives, keep the generation and marker rules.
+  - `src/core/digest-state/digest-sweep.ts:31-37` (`openingOwedDigests`): drop false, keep provider and Restore guards.
+  - `src/features/digest/core/digest-retry.ts:61` (`queuedDigest`): drop false, retain Item equality.
+  - `src/features/related/core/related-after-digest.ts:23` (`relatedAfterDigest`): drop false, retain Item equality.
+- Proof: Installed `node_modules/drizzle-orm/sql/expressions/conditions.js:26-55` filters only undefined inputs and returns undefined only for zero survivors. Its declarations at `conditions.d.ts:63,80` include undefined for every arity. The required SQL comes from `src/features/ai/core/ai-settings-revision.ts:17-18`, `src/core/kernel/provider-saved.ts:6-7,14-15`, `src/core/jobs/job-rows.ts:72-73`, `src/features/ai/core/bot-task-start.ts:63-64,76` or the explicit predicates above. A multiline search for `and` and `or` followed by `??` also found the Digest sites. History shows the required predicate already present on introduction, including the cap in e63b5d72 (#372, 2026-11-14), Export in b18827cf (#1092, 2026-12-20), Restore in 302f2835 (#1251, 2026-12-25), claim in 266a07dd (#1253, 2026-12-25) and language in d33f7b97 (#1448, 2026-12-30).
+- What you tried to save it: Verification can lack a job, a declaration can omit its own condition and a Restore can lack a precondition. The cap, language or claim still exists. Losing a race changes SQL truth after construction on both SQLite and D1. Keep `src/features/backup/core/restore-rows.ts:62`, where the spread can be empty for a table without parents.
+- Must keep working, and how to check it: Preserve refusal on lost claims, changed language, full capacity and stale checkpoints. Typecheck and all 130 tests in `test/ai-task-lifecycle.test.ts` passed in the copy. Recheck Export, Restore, Digest, X and GitHub flows when landing.
+- Step first: none
+- Goes before or with: independent. Retain the SQL import in `ai-kind.ts` and the existing import in `bot-task-kind.ts` if T16-1 lands too.
+- Rough lines that go: 29 alternative expressions, about zero net whole lines.
+
+### R5-T17-3 Zero as a published bot release
+- Class: B
+- Verdict: delete after a step
+- Merged from: S20-4
+- What it is, and which older thing it serves: Two validators accept a tag that no release produces. Zero existed as a repository counter before either validator existed.
+- Places:
+  - At `src/core/contract/bot-install-contract.ts:12-14` remove the zero alternative and grouping from `BotReleaseTagSchema`. Retain the prefix, nonzero first digit and nine-digit limit. This covers the release, report, reported state and expected tag at `src/core/contract/bot-install-contract.ts:21,34-36,50,64`.
+  - At `bot/scripts/threadsift.sh:20` set `TAG='^bot-v[1-9][0-9]{0,8}$'`. Keep the checks at `bot/scripts/threadsift.sh:377,394,428,858` subject to R5-T17-1.
+  - Keep `tag_pattern` extraction and pin validation at `tools/bot-release.sh:12,235`. Update the `numbered` message at `tools/bot-release.sh:67` to say “positive whole number with no leading zero”.
+  - Add the note at `bot/CHANGELOG.md:3`. Run `tools/bot-release.sh release` (`tools/bot-release.sh:215-229`) to cut the heading and regenerate the counter at `bot/VERSION:1`, script sum at `bot/SHA256SUMS:3`, skill pins at `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17`, changelog, skill and script hashes at `bot/RELEASE.sha256:1,2,6`, and `EXPECTED_BOT_RELEASE` at `src/features/ai/core/expected-bot-release.ts:1-4`.
+- Proof: f2fc4bc3 seeded the counter at 0. 63814220 advanced it to 1 before d64a5542 introduced the validators. The counter is now 24 and release increments before pinning. Refresh preserves the pin at `tools/bot-release.sh:197-213`. The script reports installed files at `bot/scripts/threadsift.sh:478-481,589`. Missing reports use null at `src/features/ai/core/bot-install.ts:25-32`.
+- What you tried to save it: A fresh install uses the pin. A damaged file or token holder can supply zero, but no current install needs it. The narrower validators reject it as malformed.
+- Must keep working, and how to check it: Check report and answer schemas accept bot-v1, bot-v24 and bot-v999999999 and reject bot-v0, bot-v01 and bot-v1000000000. Run `test/bot-install.test.ts` and `tools/bot-release.sh check`.
+- Step first: Before deploying, check each Instance with `SELECT count(*) FROM threadsift_bot WHERE 'bot-v0' IN (version, skill_version, refused);`. Check each bot's VERSION, state/skill-version, state/refused, skill/SKILL.md and saved chat skill for bot-v0. Repair affected installs with a verified positive release, save its matching skill, clear any zero refusal and run `threadsift.sh update report` with the current bot token. For retired installs reset only affected reports' version, skill_version, refused and reported_at together to NULL (`src/core/schema/threadsift-bot-tables.ts:15-28`). Recheck for zero rows. Follow `bot/README.md:29-36` to publish and verify the tag after landing and before deploying the Instance. Then update the bot and save its staged skill.
+- Goes before or with: The next bot release, shared with R5-T17-1.
+- Rough lines that go: Two regex alternatives, no whole lines.
+
+
+None.
+
+### R5-T17-4 Singleton IDs in complete settings rows
+- Verdict: stays
+- Merged from: U1-16
+- What it is, and which older thing it serves: Projection style only. No standalone unused ID selection or old form.
+- Places:
+  - `src/features/github/core/github-credential.ts:45-52` (`loadGithubAuth`): keep the row lookup and anonymous case.
+  - `src/features/x/core/x-api-token.ts:66-80` (`loadXApi`): keep the lookup for token and limits.
+  - `src/features/ai/core/ai-load.ts:25,38-45` (`readinessOf`, `loadAiConfig`): keep the two settings reads.
+  - `src/features/ai/core/grok-bot-settings.ts:20-23,33-51,84-92` (`SavedGrokBot`, `openedGrokBot`, `loadGrokBot`, `unchangedSince`): keep the row and concurrent-save guard.
+- Proof: The five calls use bare `select()`. Each explicit ID selects row 1. Dropping that operand changes the lookup. The returned ID has no separate expression to remove. A smaller projection would require listing other fields and changing the full-row bot types. Provider parsing already strips extra fields (`src/features/ai/core/provider-row.ts:13-31`).
+- What you tried to save it: The unused returned value is real. Omitting it alone would change only query shape. The singleton keys still support writes such as `provider-row.ts:49` and `x-api-token.ts:136-137`.
+- Must keep working, and how to check it: Read a configured provider, distinguish absent credentials from unreadable ones, and reject a save over changed bot settings.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+

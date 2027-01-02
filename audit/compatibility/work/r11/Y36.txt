@@ -1,0 +1,91 @@
+# Y36
+
+### Y36-1 `pattern` of a form field
+- Kind: removal
+- What: `InputKind.pattern`, its part of the key in `checkedUnder`, and the `pattern` attribute of the input. It served the `https://.+` address field of the removed HTTP Providers.
+- Places: `web/src/kit/FormField.tsx:16`, `:31` (`${kind.pattern ?? ""}`), `:103`
+- Proof: No field kind in `web/` sets `pattern`; the word appears in `web/src` only in these three lines. The only setter was `PUBLIC_URL_KIND = { ...URL_KIND, pattern: "https://.+" }` in `web/src/settings/ai-field-kinds.ts:21`, which commit 6a584e54 (#1439, "keep only Claude Code, Codex and Grok Bot as Providers") deleted. The address field of the Grok Bot uses `type: "url"` without a pattern. The value is always `undefined`, so the attribute is never drawn and the key part is always empty.
+- Needs a step first: none
+
+### Y36-2 Parameter `rule` of `commentReadable` and `covered`
+- Kind: removal
+- What: The parameter lets a caller ask for the "stored" rule, but every caller asks for "current". Origin not linked to an older build; it is a dead branch.
+- Places: `src/features/item/core/thread-store.ts:21` (`covered(rule, ...)`), `:36-41` (`commentReadable(rule = "current", ...)`); the callers that pass the constant: `src/features/item/core/thread-read.ts:51`
+- Proof: All callers are `search-comments.ts:23`, `shown-text.ts:56`, `thread-read.ts:37` (no argument) and `thread-read.ts:51` (`"current"`). `covered` is reached with "stored" only through `commentReadable("stored")`, because `keptByDigest("stored")` returns before it uses `covered` (`thread-store.ts:29-31`). Keep the `itemId` parameter. Keep `rule` on `keptByDigest` (the Export passes "stored", `thread-read.ts:127`) and on `readGeneration` and `digestCoversThread` (`thread-read.ts:116`, `:119`, `:148`).
+- Needs a step first: none
+
+### Y36-3 `reddit` as the source of a stored comment
+- Kind: removal
+- What: The CHECK of `thread_comments` still allows `'reddit'`, for the comments that builds before 1a54df54 (#1438) saved from Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63` (outside the share), `migrations/0000_library.sql:744`; writer in the share: `src/features/item/core/thread-store.ts:103-126` (`commentInsert`)
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sibling table `threads` already allows only `'x'` (`thread-tables.ts:33`). `threadWrites` is the only insert of new thread rows apart from Restore, and only X readers and supplied X threads give it a thread. Pasted Reddit text goes to `items.post_text`, not here. Migration `0002_one_digest.sql:153` deletes the Reddit comments; 71e9f1fc narrowed `threads` but left this CHECK. After the change the CHECK itself refuses such a row.
+- Needs a step first: update every Instance through migration 0002 or later, then change the CHECK in the new baseline
+
+### Y36-4 Column `source` of `threads` and `thread_comments`
+- Kind: unsure
+- What: The column told Reddit threads from X threads. Now it can hold only `'x'`.
+- Places: `src/features/item/core/thread-store.ts:46`, `:52`, `:62` (`Owner.source`), `:90`, `:108` (writes), import of `ThreadSource` at `:5`; outside the share: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`, `src/features/backup/core/backup-tables.ts:36`, and the conditions `source = 'x'` in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`
+- Proof: Once Y36-3 is done every row holds `'x'`, so the three conditions are always true and no query learns anything from the column. What speaks for keeping it: with the composite foreign key to `items(id, source)` it makes the database refuse a thread on an Item that is not from X, and a change of `source` on an Item that has a thread. I found no current write that depends on that refusal, but did not prove that none does. If the column stays, the three conditions can still go.
+- Needs a step first: same as Y36-3, and the library must be converted to the new tables
+
+### Y36-5 A supplied Digest that an X check cannot read is dropped
+- Kind: unsure
+- What: `verificationOf` turns a stored `x_verifications.digest` that fails its schema into "no Digest" and goes on. That helps only a row that another build wrote, or a damaged one.
+- Places: `src/core/x-verifications/x-verification-read.ts:43` with `readSuppliedDigest` (`src/core/digest-state/supplied-digest.ts:26`); test "goes on without a Digest that it cannot read" in `test/x-verifications.test.ts`
+- Proof: One path fills the column: `stored` in `src/features/x/core/x-intake-answer.ts:84` through `queuedVerification` (`x-verify-store.ts:43`); later steps never write it. The Digest there is either the bot's typed answer or the row in `supplied_digests`. Unlike the `unreadable` answer for the thread and the verdicts, this is no refusal: the Digest is silently left out. Unsure, because `suppliedRead` (`supplied-digest.ts:44-56`) returns the `supplied_digests` row without checking it against `SuppliedDigestSchema`, and I did not prove that Restore and every writer keep such a row within that schema. If it goes, answer `unreadable` for such a row, as the function already does for the thread and the verdicts.
+- Needs a step first: let all open X checks finish before the update
+
+### Y36-6 Test of the migration to one Digest form
+- Kind: removal
+- What: The whole file tests the conversion of a library from before `0002_one_digest.sql`: Summaries, Reddit text and comments, `log_entries`, `proposals`, `reading_progress`, `read_to_end`, the Provider `openrouter`.
+- Places: `test/one-digest-migration.test.ts:1-123`; it shares `test/migration-fixtures.ts` (`olderLibrary`, `converted`, `OPEN_RESTORES`, `FAILED_RESTORE`, `assertRefusedWhole`) with `test/highlight-note-migration.test.ts`, `test/tidy-migration.test.ts` and `test/change-scope-migration.test.ts`
+- Proof: `olderLibrary(folder, "0002", ...)` builds a database from the migrations before 0002 and then applies the rest. With one baseline there is no such earlier state and no step to test. An empty Instance never holds these rows. The fixture file goes with the last of the four tests.
+- Needs a step first: convert every Instance with the last build that has the chain of migrations, then make the baseline
+
+## Looked old but stays
+- `src/features/x/core/x-owed-reads.ts:18` `OWES_A_READER` (no note, `not-requested`): today's state of an X link saved with the reader on "auto" and no reader connected (`NO_READER`, `x-reader.ts:37`, and `x-source-reader.ts:71`).
+- `src/features/x/core/x-owed-reads.ts:44` the `else` branch: the choice "auto", or no row in `x_settings`.
+- `src/core/x-verifications/x-verification-read.ts:48` `unreadable`: refuses a damaged thread or verdict; it recognises no particular old form.
+- `src/features/item/core/thread-store.ts:128-147` conflict handlers: a thread that is read again without a change keeps its generation, so the same key is written again.
+- `src/features/item/core/thread-store.ts:67-83` `supersededDeletes`: keeps the thread of the published Digest beside the newer one, a current behaviour.
+- `src/features/backup/core/export-items.ts:199`, `:207` `left-out`: I found no writer in today's build of a key that matches `itemFileOf` but not `parseFileKey` (a name that is too long). Restore accepts such a key from an edited zip (`isRestorableFile`), and an Export must not fail on it for ever.
+- `src/features/item-note/core/note-markdown.ts:54`, `:97-103` escapes for `[[`, `![` and `%%`: the Obsidian copy is gone, but the notes in an Export come from other people's text and are opened in note apps (`docs/architecture/export-backup-and-restore.md:7`, `test/note-hostile-text.test.ts`).
+- `src/features/backup/core/export-items.ts:171` parameter `linkOf`: the change passes of an Export link pictures in other folders (`export-change-files.ts`, `linkFrom`).
+- `src/targets/node/codex-process.ts:16-37` the list of disabled Codex features: Codex is an outside program that the owner installs and updates. I did not check the names against a current Codex.
+- `tools/checks/writes/check-stored-state.ts:56` reads `migrations/*.sql`: works the same with one baseline.
+- `.github/actions/setup-devenv/action.yml` both inputs: both values are in use (`release.yml:51`, `:80` and `extension-stores.yml:26` cache; the others do not).
+- `test/bot-task-orders.ts` the state "stale": a task that the Instance sent again with a new credential, which happens today.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/src/targets/node/codex-process.ts
+- read: ~/.cache/threadsift-compat/src/test/fetch-stand-in.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/writes/comparison-findings.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/writes/check-stored-state.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/HighlightAction.tsx
+- read: ~/.cache/threadsift-compat/src/test/sign-out-menu.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item-note/core/note-markdown.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/thread-store.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-items.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/library-filtering.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/SettingsColumns.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/kit/FormField.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/jobs/job-retry.ts
+- read: ~/.cache/threadsift-compat/src/test/zip-read.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-task-orders.ts
+- read: ~/.cache/threadsift-compat/src/.github/actions/setup-devenv/action.yml
+- read: ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-read.ts
+- read: ~/.cache/threadsift-compat/src/smoke/many-links-flow.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/AiFields.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-state.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/settings.ts
+- read: ~/.cache/threadsift-compat/src/test/x-reply-repeat.test.ts
+- read: ~/.cache/threadsift-compat/src/test/one-digest-migration.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/DescriptionRow.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/data/setting-save.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/whole-count.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/use-settings-action.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/page-look.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/use-placed-popover.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-owed-reads.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/focus-heir.ts
+- read: ~/.cache/threadsift-compat/src/test/token-budget-race.test.ts

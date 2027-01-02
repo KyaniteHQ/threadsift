@@ -1,0 +1,57 @@
+New removals: 1, new places or corrections: 2, new unsure: 0, new stays: 0
+
+## Covered
+Places were compared one by one with the known entry. Where a second entry is named, it holds the remaining place.
+- H03-14 -> T05-4 (`database-and-search.md:44-46`), T05-14 (the passkey line), T05-6 and T05-1 (`ci-releases-and-rollback.md:190-192`)
+- H07-13 -> T01-1 (files, tests, fixtures), T05-3 (the copying advice, also `ci-releases-and-rollback.md:64-69`)
+- H08-13 -> T05-11 (`release.ts:44-68`, `:116-122`, `:164-176`, `release-git.ts:83-113`, the doc line)
+- H12-3 -> T05-3 (`database-and-search.md:34-40`, `export-backup-and-restore.md:38`, `ci-releases-and-rollback.md:64-69`), T05-4 (`:44-46`), T05-2 and T05-1 (the tool and `:71-77`), T05-7 (`AGENTS.md:46`). `database-and-search.md:35`, `:41` and `:42` stay, because they are true for a baseline too
+- P09-18 -> T05-3, T05-2
+- Q1-1 -> T01-1 (also the rewrite of `d1_migrations` and the fresh Export)
+- Q10-20 -> T05-4, T05-14, T05-6, T05-1, and T08-3 for `ai-tasks-and-providers.md:34`
+- Q13-9 -> T05-3, T05-7
+- Q13-12 -> T05-11. Its removal of the whole `patchBaseline` goes too far: the entry keeps the refusal of a patch for a minor version that is not the newest, because nothing else refuses it
+- Q5-7 -> T01-1 (also `migrations/meta/_journal.json`, which gets one entry)
+- U6-17 -> T05-9 (the script, `test/live-deploy.test.ts:135-177`, both doc lines). "or rollback" at `ci-releases-and-rollback.md:137` stays, see the change to T05-6 in `v2/`
+- U6-28 -> T05-3
+- U6-31 -> T05-6, T05-1. Its `:118` and `:141` are lines of `ci-releases-and-rollback.md`, not of `AGENTS.md`; both are listed. No link to `#rollback` exists
+- U6-35 -> T01-1, and T01-2 for "a migration" at `docs/testing.md:25` (T05-7 keeps that word; both are "my choice" about the same rule)
+
+Not covered, handled below: P33-3 (R4-T05-1).
+
+## Changes to known entries
+### CHANGE T05-5
+- From: the disagreement between T05-5 and T07-2 (no raw find)
+- Correct: this is the one edit for both places. It replaces the edits of T05-5, T07-2, T08-1, T01-1 and T10-13 there.
+  - `docs/guides/self-hosting.md:167`: delete three sentences, from "The last build that restores a zip from before the change to one Digest form has the image tag" up to and including "and deploy the new release to the same Worker." Keep the sentence before them whole: "The Instance must run a build with the same database as the one that made the copy, so note which version you run, and restore first and update afterwards." Keep everything from "Give a new Instance the four values only after the Restore" on. T05-5 is right here, T07-2 is not.
+  - `docs/architecture/export-backup-and-restore.md:36`: delete the whole sentence "The build that made it still restores it, and an update then converts that library ([steps](../guides/self-hosting.md#keep-a-daily-copy-in-a-bucket))." T07-2 is right here, T05-5 is not.
+  - The same line, last sentence ("On Cloudflare, take an Export only after the new Worker serves traffic."): delete, as T05-4 says. T07-1 is wrong to keep it: it speaks only of the minutes in which two builds run.
+- Proof:
+  - The history separates the two parts. 51d299ff (#1432, 2026-12-29) wrote the guide paragraph with "so note which version you run, and restore first and update afterwards", before any Digest conversion existed. 71e9f1fc (#1441, 2026-12-30) added the three sentences with the image tag and, in the other doc, the sentence "The build that made it still restores it ...". So the edit gives both paragraphs back the meaning they had before the detour.
+  - T07-2 says that the words in the guide "belong to the same route" and become false with the new baseline. They do not. The detour needs the files `0001` to `0008`. The order "restore first, update afterwards" needs only the migration runner, which stays (`src/targets/node/database.ts:56-72`, `src/targets/worker/migrate.ts:60-71`): it applies every file that is missing in the ledger, also to a filled database. Tried in a throwaway folder with the container's runner: a database that stopped at `0007` started with the full folder and then stood at `0008`. The same database with a new baseline under another name stopped with "table `agent_tokens` already exists". So the order works for each release that adds a migration, and fails only for a zip from before the new baseline.
+  - The words also answer a present refusal. The `latest` image moves by itself (`docs/guides/self-hosting.md:9`), so somebody who replaces a lost server can get a build that refuses his newest good copy with `other-release` (`src/features/backup/core/restore-check.ts:52-57`).
+  - The sentence in `export-backup-and-restore.md` has no such use. Its "steps" are the detour, and its second half is false for every zip that exists today once the baseline is new. The sentence before it, "So a new migration makes every earlier Export unusable by the new build", says what an agent must know.
+- Limit: the words in the guide do help only when two builds are involved. The change to T08-1 in `v2/` therefore calls them "my choice", and that stays true. Recommended: keep them, because they name no old build and keep no code alive. Before v1.0.0, a schema change that rewrites the baseline instead of adding a file breaks the order too, and then a fresh Export is needed after each such change.
+- Verdict: unchanged (delete after a step, the step of T05-5)
+
+### CHANGE T05-4
+- From: the same comparison (no raw find)
+- Add places: `CHANGELOG.md:13`, last words: delete ", on Cloudflare once the new Worker serves requests". It is the same advice as the second place of the entry. It stands under `## Unreleased`, so it is not history yet. "Make a new Export after each update" stays. If the list "Before you update" goes first (T08-7), the line is gone already.
+
+## New entries
+### R4-T05-1 The upload of the core test report after every passing run
+- Verdict: delete now
+- Merged from: P33-3
+- What it is, and which older thing it serves: each of the four core test jobs uploads its JUnit report also when all tests passed. That was for `tools/test-weights.ts`, a deleted tool that split the tests by their measured times.
+- Places:
+  - `.github/workflows/check.yml:62` (`if: always()`): change to `if: failure()`
+  - Stay: the rest of the step (`:61`, `:63-68`), the variable `THREADSIFT_JUNIT_DIR` (`:59-60`) and its use in `vitest.config.ts:8,27,29`. They make the report of a failed run
+- Proof: 4c81e6ad (#737, 2026-11-21) brought the report in, to attach it when the tests fail. 44c6f1dd (#1158, 2026-12-24) changed `failure()` to `always()` and gives the reason: "the JUnit timings upload on every run for tools/test-weights.ts". 157ee3cf (#1169, 2026-12-24) deleted that tool, and the line in `docs/testing.md` that told a person to download `core-tests`, because "no timing table is kept". `git grep -E "download-artifact|core-tests|core\.xml|run download"` finds no reader: the four downloads are all in `release.yml` and take the files of that workflow.
+- What you tried to save it:
+  - A run that hits the time limit is cancelled, and `failure()` is then false. Nothing useful is lost: Vitest writes the report when the run ends, so a run that was cut off has none (`if-no-files-found: warn` covers that today).
+  - A rerun of a failed job still replaces the earlier report, because `overwrite: true` stays.
+  - A person could read the times of a green run. No doc or tool asks for it, and `THREADSIFT_JUNIT_DIR=<folder> pnpm test` writes the same report on any computer.
+- Must keep working, and how to check it: a failed core test leaves the artifact `core-tests-<shard>`. The browser smoke does it the same way (`.github/workflows/gate.yml:130-136`). Not run here, because it needs GitHub.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 whole lines, 1 condition

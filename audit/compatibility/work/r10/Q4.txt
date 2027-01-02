@@ -1,0 +1,129 @@
+# Q4: API bodies, both directions
+
+Read at d87f10a4. Every place was read in the code; no test was run.
+
+### Q4-1 Old addresses of the bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: a map that answers `/api/items`, `/api/items/batch` and `/api/topics` as their `/api/v1` routes. It exists for the installed bot script (commit fc8e5564: "The installed bot script calls three old addresses, so one map answers them").
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `:19` `servedPath`, `:27` `getPath: servedPath`; `src/targets/node/index.ts:7,22` (`servedPath` again in the outer app). Callers of the old addresses: `bot/scripts/threadsift.sh:31-34,37` (`route_of`: check, topics, search, save, bookmarks-send), `smoke/saved-item.ts:24`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`. Kept alive by `AGENTS.md:46` (the sentence "One exception stands"), `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: the web app, the Extension and `skills/threadsift-api` call `/api/v1/...`. Of the product's clients only the bot script uses the three old addresses, and the same routes exist under `/api/v1`. After removal the old addresses answer 404 like any unknown path.
+- Needs a step first: move the script to `/api/v1`, publish that bot release, and check that the owner's Grok Bot reports it. The script in this repository still calls the old addresses, so removing the map alone breaks today's bot too.
+
+### Q4-2 `tidy` sent to the bot as `proposals` (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: translates the kind `tidy` to the old name `proposals`, because the installed skill refuses a kind it does not know (commit d33f7b97).
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`; used in `src/features/ai/core/bot-task-send.ts:62` and `src/features/ai/core/ai-task-read.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:38`; `roadmap.md:27`.
+- Proof: the server has no kind `proposals` of its own; the function renames one value on the way out and nothing else. With a skill that lists `tidy`, the real name does the same work.
+- Needs a step first: the skill must name `tidy` in a new bot release, and the owner must have both the release installed and the new skill saved in the bot's chat. Until then a Tidying through the Grok Bot fails.
+
+### Q4-3 Task kinds in the skill that the server no longer sends
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `topic_proposals` and `disagreement_proposals` are kinds of earlier builds; `proposals` is the old name that Q4-2 still sends.
+- Places: `bot/skills/threadsift/SKILL.md:61`; the kinds of today are in `src/core/compose/bot-kinds.ts`.
+- Proof: the server sends only `digest`, `related_pick`, `tidy` (as `proposals`) and `x_intake`, plus the ping. No code produces the three other names.
+- Needs a step first: none for the three dead names, beyond publishing them with the next bot release. `proposals` goes only together with Q4-2, in the release that adds `tidy`.
+
+### Q4-4 `summary` in a supplied Digest
+- Kind: removal
+- What / which older thing it serves: the Summary left the Digest in 71e9f1fc. The skill's example still sends it, and the commit says "A caller that still sends a `summary` or longer lists is not refused".
+- Places: `bot/skills/threadsift/SKILL.md:121` (example Digest); `src/core/contract/digest-schema.ts:27` `SuppliedDigestSchema`, a plain `z.object` that drops the field silently; `test/library.test.ts:134-138` ("a caller wrote by the old rules"); `roadmap.md:27`.
+- Proof: no field `summary` exists in the schema, the table or any answer, so the value is discarded. The bot writes text that nobody can see. The line in the skill and the old-rules part of the test go. If the schema also becomes a `z.strictObject`, it refuses the field with 400, as `BatchLinkSchema` already does for its unknown keys; that part is the owner's choice, because it refuses every other unknown field too.
+- Needs a step first: none for the skill line and the test. Before making the schema strict: the bot release without `summary` must be installed and its skill saved, otherwise every save with a Digest is refused.
+
+### Q4-5 Old size limits for supplied Key points (12 points of 1200 characters)
+- Kind: removal, my choice
+- What / which older thing it serves: the accepted limits are wider than the form of a Digest (5 points of 200 characters), so that callers who write by the rules from before 71e9f1fc are trimmed and not refused.
+- Places: `src/core/contract/digest-schema.ts:9-16` `ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`; its other users `ReaderDigestSchema` (`:54`) and `src/features/backup/core/restore-digest-cells.ts:27,36`; `test/library.test.ts:134`. The form of today: `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX` in `src/core/contract/digest-text.ts`.
+- Proof: `fittedPoints` (`src/features/digest/core/fitted-digest.ts:42`) cuts every Digest to 5 lines of at most 200 characters before it is stored, so points 6 to 12 and every longer point are never shown, and the answer and a stored Digest row never need the wide limits. He loses this: an agent or bot that sends 6 points gets 400 and no longer a trimmed Digest. `fittedDigest` itself stays, because model answers (`ModelDigestSchema`, no limits) and short posts need it.
+- Needs a step first: state the limits (5 points, 200 characters) in the bot skill and install it. The skill names no limit today, so the current bot can send more.
+
+### Q4-6 Import cursor of the batch route, and `GET /api/imports/{name}`
+- Kind: removal
+- What / which older thing it serves: a named cursor that a batch stores with its links. It was built for the bot's bookmark sync (ac93e6a2) and the old Import page. The bot moved to its own bookmark window in a6bbff8a, and the web app stopped sending a cursor in 623d12bd.
+- Places:
+  - Request and answer: `src/core/contract/batch-wire.ts:17` `import`, `:21` `field: "import"`, `:33` `import` in the answer; `src/features/paste/http/batch-routes.ts` (description, the 429 and 503 texts, `invalidBatch`, `import: pasted.import`); `src/features/paste/core/paste-refusal.ts:35` `BATCH_CUT_SHORT` ("so does the import cursor").
+  - Route: `src/features/paste/http/import-route.ts`.
+  - Core: `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:39,284-291` (`cursor`, `pasteLinksThenSaveCursor`).
+  - Contract: `src/core/contract/import-contract.ts` `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`, `IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`.
+  - Storage: table `imports` in `src/core/schema/import-tables.ts:7`, its Export and Restore entry `src/features/backup/core/backup-tables.ts:151`, "Import cursors" in `src/features/backup/http/restore-route-text.ts:41,71`, `tools/checks/writes/derived-rows.ts:206`, `docs/architecture/export-backup-and-restore.md:44`.
+  - Tests: `test/batch.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/served-reads.test.ts`, `test/restoring.test.ts`, `test/waiting-links.test.ts:548`, `test/restore-limits.test.ts:100`, `test/table-rows.ts:137`.
+- Proof: the web app sends only links and reads only `results` (`web/src/paste/batch-api.ts`). The bot sends `{links}` (`bot/scripts/threadsift.sh:237`). The Extension does not use the batch route, and `skills/threadsift-api` does not mention `import`. 623d12bd says the cursor "stays for the Grok Bot", but the bot uses only `/api/imports/x-bookmarks-marker`, which has its own route, schema and table (`bookmark-window-route.ts`, `bookmark_window`). Those stay, with `BOOKMARK_IMPORT`, `BATCH_LINKS_MAX` and the `BookmarkWindow*` schemas. He loses this: `import` is in the published `/api/v1` document, so an agent of his own that uses it would lose its cursor. `BatchRequestSchema` is a plain `z.object`, so a caller that still sends `import` is not refused and the field is ignored.
+- Needs a step first: confirm that no script or agent of his own sends `import`. Bring the bot to a release after a6bbff8a (the repository has release 24). Dropping the table changes the schema and the Export form, so it belongs to the single-baseline change in `roadmap.md:7`.
+
+### Q4-7 `no-route`: a delete answered 404 by another version
+- Kind: removal
+- What / which older thing it serves: the web app reads 404 from `POST /api/items/{id}/delete` as a server of another build that has no such route.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16,115`; `web/src/store/deletions.ts:65,146`; `web/src/store/library-deletions.ts:32-34`.
+- Proof: today's route never answers 404 (`src/features/item/http/guarded-delete-route.ts` declares 200, 409, 412 and the access refusals; a missing Item is 200 with `gone`). After removal a 404 falls to `default` and becomes `refused`. `deletions.ts:64-65` also uses `no-route` as a guard when there is no sign-in or no Instance time yet. The server sends the time header on every answer (`src/http/response-headers.ts:31`). I did not prove that the sign-in can never be null there, so keep that guard and give it `refused`.
+- Needs a step first: none. During a deploy an open tab of the other build would show the plain failed delete; reload the tab.
+
+### Q4-8 "Another version" message when an answer does not parse
+- Kind: removal, my choice
+- What / which older thing it serves: a message with a Reload button for a tab whose build differs from the server's.
+- Places: `web/src/base/calls.ts:171` (in `parsedBody`); `web/src/base/version-message.ts`; `OTHER_VERSION` in `web/src/base/text.ts:327`; the second caller goes with Q4-7.
+- Proof: both sides of one build use the same schemas from `src/core/contract`, so an answer of the same build parses. An answer that is not JSON fails earlier, at `response.json()`, and never reaches the message. He loses this: after every future update, a tab left open shows a general failure and not "reload". The check itself stays: `parsedBody` still throws.
+- Needs a step first: none.
+
+### Q4-9 Seeding the Instance look from a browser (`/api/settings/look/initialize`)
+- Kind: removal, my choice
+- What / which older thing it serves: until 2c719f20 (#940) Theme and Style lived only in the browser. On its first read a browser sends its cached choices for every setting that the Instance has not stored.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `initializedLook` in `src/features/access/core/instance-look.ts`; `web/src/look/look-api.ts:21` `initializeLook`; `web/src/look/look-queue.ts` `initialized` and the `missing` part of `firstRead`; `test/look-routes.test.ts` is the test file of these routes.
+- Proof: today each pick is kept as a waiting choice (`storeChoice`) and sent with PATCH, again on the next start if it failed (`sendWaiting`), so a pick reaches the Instance without this route. The cache holds a value that the Instance lacks only in narrow cases: a browser from before #940; an Instance set up again with empty storage at the same address; or a browser that could store the cache but not the waiting choice while the PATCH also failed. He loses this: in those cases the page shows the cached look, but other browsers show the default until he picks again.
+- Needs a step first: open Look on each Instance once and pick Theme, Style, Images and Width, so that all four are stored.
+
+### Q4-10 A stored look value that is no longer an option
+- Kind: removal
+- What / which older thing it serves: `storedLook` answers the default for a stored value that this build does not know, so a value written by another build.
+- Places: `src/core/contract/look-contract.ts:55` `storedLook` (the `parsed.success ? ... : default` part); used by `src/features/access/core/instance-look.ts` `lookOf`.
+- Proof: the only writers, `writeLook` and `initializedLook`, get values that the strict `LookValuesSchema` accepted, and a Restore does not bring the look over. So today's build cannot store an unknown value. PATCH keeps refusing invalid ones with 400.
+- Needs a step first: pick a Style again on each Instance if its last pick is from before f2110d1e (24 Dec 2026, which removed the Styles Ink and Reading room), or convert the row. Without the fallback an old value such as `ink` must not remain.
+
+### Q4-11 Second filter over look values that the schema already checked
+- Kind: removal
+- What / which older thing it serves: `knownLook` drops unknown keys and values. After the strict schema it has nothing left to drop; 2c719f20 names "choices from newer clients" as its reason.
+- Places: `src/features/access/http/look-routes.ts:31,41` (`knownLook(c.req.valid("json"))`); `web/src/look/look-queue.ts:45` (around the answer of `initializeLook`, goes with Q4-9).
+- Proof: `LookValuesSchema` is `z.strictObject(...).partial()` over the same options, so a body with an unknown key or value is a 400 before the handler runs. The other uses of `knownLook`, on browser storage and on picks, stay.
+- Needs a step first: none.
+
+### Q4-12 "Unreadable" scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: a stored scope list that this build cannot read, such as a scope of another build, is listed as `{"kind":"unreadable"}` and logged.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` `TokenScopesSchema`, `UNREADABLE_SCOPES`; `src/features/access/core/tokens.ts:43-57` (`scopesOf`, the log line `token-scopes-unreadable`); `src/core/contract/access-wire.ts:102`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248` and `web/src/settings/token-marks.ts:11`; `test/token-scopes.test.ts:255`.
+- Proof: the one insert (`tokens.ts:89`) writes `JSON.stringify` of scopes that `ScopeListSchema` accepted, no update touches the column, and agent tokens are not in an Export. Only a hand edit or another build can store something else; the test makes its cases with a direct SQL update. Keep the check when a token is used: a list that does not parse must still give no rights, by refusal or by error.
+- Needs a step first: start each Instance once on a build with migration `0007_agent_change.sql`, which rewrites the old scope `digest`. Then look at the token list in Settings and revoke any token whose scopes are shown as unreadable.
+
+### Q4-13 `revokeTokens` may be missing in the reset of the owner key
+- Kind: removal
+- What / which older thing it serves: the field came later (15e9d695, #927) as optional with the default false. Only a caller from before it leaves it out.
+- Places: `src/core/contract/access-wire.ts:43-48` `ResetOwnerKeyRequestSchema`; `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); tests that leave it out: `test/owner-key-reset.test.ts:22`, `test/passkeys.test.ts:276`.
+- Proof: the reset screen is the only client and always sends the boolean (`web/src/data/access-api.ts:99-100`, typed `boolean`). No commit states the reason for the optional form; the proof is that no client of today uses it. Afterwards the schema answers 400 to a call without it.
+- Needs a step first: none.
+
+### Q4-14 `dailyBudget` may be missing when a token is created
+- Kind: removal
+- What / which older thing it serves: the field came later (c7e750ab, #341) as optional. Only a caller from before it leaves it out.
+- Places: `src/core/contract/access-wire.ts:86` `CreateTokenRequestSchema`; test callers to check, which may leave it out: `test/agent-token.ts:14`, `test/ai-task-read-http.ts:21`, `test/bot-script-world.ts:39,71`, `test/x-intake-answer.test.ts:23`.
+- Proof: the route takes the owner's session only, and the web app always sends a number or null (`web/src/data/access-api.ts:146`). The default in the core stays, because `createBotToken` uses it. No commit states the reason for the optional form. Afterwards the schema answers 400.
+- Needs a step first: none.
+
+## Looked old but stays
+- Optional `code` in `RestoreErrorSchema`, and the web app's "refused without a code": a 400 from the request check has no code.
+- `other-release` and `other-build`: they refuse a zip of another build and read none.
+- Comment state `older`: a stored Digest that does not cover the current thread, a case of today.
+- Digest failure `interrupted`: a Restore writes it.
+- `quoted` default `[]` in `src/core/contract/x-wire.ts:125,134`, and threads without `images`: agents and the bot send such threads today.
+- Optional `key` in the Grok Bot settings: leaving it out keeps the saved key.
+- `z.never().optional()` fields in `x-wire.ts`: they remove inherited fields from a type and read no old form.
+- `replaces` in the save request: the web app sends it.
+- `GET /api/items/{id}/related-pick` and `/api/items/{id}/status`: the web app calls them (`web/src/store/api.ts:37,46`).
+- Bot update states (`waits`, `ahead`, `skill-waits`, `refused`): the normal update path of the bot, not support for one release.
+- The bot script comparing the text of 403 answers (`refused_with`, `bot/scripts/threadsift.sh:47,57-60`): today's script still reads the sentences, so they must not change before the script reads `scope`.
+
+## Covered
+- Read in full: `src/http`, every `src/features/*/http`, the wire and contract files in `src/core/contract`, every API file of the web app, all Extension code, `bot/scripts/threadsift.sh`, both bot skills, `skills/threadsift-api/SKILL.md`, `roadmap.md`.
+- Response fields: about 85 names searched for a reader in `web/src`; all have one. This is a name search, so for general names (`action`, `key`, `source`, `description`, `width`) a hit may be another field.
+- Status and error codes: about 60 searched for a producer in `src`; all have one. Not searched one by one: `upload-refused`, `download-*`, `over-limit`, the `api-*` Verify codes, and the Restore codes `not-a-zip`, `unsupported-compression`, `crc`, `format` (the search for `format` was malformed).
+- Partial: answer parts that no client reads but that serve no older build are not listed, such as `{id}` in the 202 answers of Restore start, cancel and resume, which the web app ignores.
+- Partial: the commit history was read only for the candidates. For Q4-13 and Q4-14 it gives no reason for the optional form.
+- Left to other angles: old forms in browser storage (`web/src/look/look-storage.ts`), the migrations, rollback to an older build in `docs/architecture/ci-releases-and-rollback.md`, and the reload when a script file of an older build is missing.
+- Not run: tests, the container, the bot, any Instance.

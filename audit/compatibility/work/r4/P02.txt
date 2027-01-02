@@ -1,0 +1,212 @@
+# P02: candidates
+
+### P02-1 Kind name `proposals` for a Tidying (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: The Instance sends its task kind `tidy` to the Grok Bot under the name of the removed Proposals job, because the skill of an installed bot refuses a kind it does not know. It serves only the bot's older skill.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`, `docs/architecture/ai-tasks-and-providers.md:36`, `test/bot-kinds-apply.test.ts:38`, `bot/skills/threadsift/SKILL.md:61` (the kind list also names `topic_overview`, `topic_proposals` and `disagreement_proposals`, which no build sends)
+- Proof: The doc line gives the installed skill as the only reason. Proposals were removed in f83b25e0 (#1435) and `tidy` came in d33f7b97 (#1448). Once the skill in `bot/` lists `tidy`, sending `task.kind` itself does the same work. Roadmap item 3 plans it.
+- Needs a step first: yes. Put `tidy` in the skill, publish that bot release and update the owner's Grok Bot before the Instance stops renaming. Otherwise the bot refuses each Tidying.
+
+### P02-2 `result` and ended rows in `sentRepliesCleared`
+- Kind: removal
+- What / which older thing it serves: When X withdraws a reply, the update also empties `result` of `digest` tasks that already ended. Only builds before d33f7b97 (#1448) kept an answer on an ended task.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28` (the `result` line), the import of `ENDED` at `:6`; `src/core/ai-tasks/ai-task-state.ts:28` (`ENDED`, no other user); `test/ai-task-texts.test.ts:13,66-67,70-75` (the two `ENDED` rows with `result: "words"`)
+- Proof: The update covers only tasks with an `item_id`. Such a task always has a job (`startTask` in `ai-tasks.ts:59-60` and `ownerOf` in `bot-task-start.ts:33` set both, `NO_JOB` sets neither). A task with a job ends only through `completedAiTask`, `failed()` or `abandonedBotTasks`, or through `chargedAiTask` from `reported`, where `reportedAiTask` already set `result: null`. All of these leave `result` null (`ai-task-lifecycle.ts:81,123-127,150,181-186`). `answerWithoutJob` keeps a result, but its task has no Item. So for an ended row the `case` writes null over null, and for any other row it writes the value back. The clearing of `inputs` stays for a task that still waits.
+- Needs a step first: yes, if the owner's `ai_tasks` still holds answers of ended tasks (migration 0002 rewrote them but kept them). The one conversion sets `result = null` where `state in ('done','failed')` and `item_id is not null`, so a withdrawn reply leaves no copy.
+
+### P02-3 `json_valid` guard on `ai_tasks.context` in `readsItem`
+- Kind: removal
+- What / which older thing it serves: `readsItem` tests whether `context` is JSON before it reads it. No write of today's build stores anything there but JSON or null.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31` (the `case when json_valid(...) then ... else 0 end` around the `exists`); `test/ai-task-lifecycle.test.ts:72` (stages the non-JSON `context: "context"`, though no case there calls `readsItem`)
+- Proof: The only writers are `bot-task-kind.ts:34` (`JSON.stringify(context)`), `bot-verify-task.ts:20` (null), `ai-tasks.ts:62` (null) and `moved()` (null at the end). `json_tree(null)` has no rows, so the `exists` alone answers 0 for null. `ai_tasks` is in no Export, so a Restore brings in no text either. The guard came with 190f4993 (#1321), where a sweep over stored rows used the same expression.
+- Needs a step first: none when the owner's open tasks came from a build with JSON contexts. To be safe, let no task be `running` or `reported` at the update.
+
+### P02-4 `refusal: null, status: null` in `completedAiTask`
+- Kind: removal
+- What / which older thing it serves: The completing write clears two columns that are always empty at that point. Origin: 37d4adba (#1276), which moved the older writes as they were.
+- Places: `src/core/ai-tasks/ai-task-lifecycle.ts:184-185`
+- Proof: `complete` starts only from `running` (`COMPLETABLE`, `:24`). Every write of `refusal` or `status` in this module also moves the row to `reported` or `failed` (`failed()`, `reportedAiTask`, `abandonedBotTasks`), no move leads back from those states to `running`, and `openedAiTask` gets neither column from `insertTask`. `result: null` at `:183` stays, because an answered bot task holds a result.
+- Needs a step first: none
+
+### P02-5 Executor `http` in the tests
+- Kind: removal
+- What / which older thing it serves: The tests stage AI tasks of the HTTP Providers, removed in 6a584e54 (#1439). Today's executors are `cli` and `grok-bot` (`ai-task-writes.ts:20-22`).
+- Places: `test/ai-task-lifecycle.test.ts:54` (`MODEL = "http"`), `test/write-order.test.ts:31` (`'http'`, with `state` `done` and a kept `result` and `inputs`, a row that no build writes now)
+- Proof: No source file writes `http` as an executor. Use `cli`; in `write-order.test.ts` also leave out `result` and store `inputs` as `''`. The behaviour that both tests check stays.
+- Needs a step first: none
+
+### P02-6 `not-configured` in `CliSelection`
+- Kind: removal
+- What / which older thing it serves: The type says that choosing a model and effort for a CLI can be refused as `not-configured`. Nothing returns that.
+- Places: `src/core/contract/ai-contract.ts:100`
+- Proof: `CliRunner.resolve` has one implementation, `SlottedCli.resolve` (`src/targets/node/slotted-cli.ts:94-124`). It returns a selection, `model-not-found` or `invalid-effort`. The `not-configured` of a CLI that is signed out comes from `signInRefusal` and `cliRefusal`, which do not use this type.
+- Needs a step first: none
+
+### P02-7 `revision` in the answer of `GET` and `PUT /api/settings/ai`
+- Kind: removal
+- What / which older thing it serves: The AI settings answer carries the revision counter of the settings. No client of today's build reads it.
+- Places: `src/core/contract/ai-settings-contract.ts:111`, `src/features/ai/core/ai-settings.ts:39`
+- Proof: The route is for the owner's session only (`access("owner")`), so its client is the web app. There, no file reads `revision` of the AI view (searched `web/src`, `extension`, `bot`, `smoke` and `tools`). `PUT` takes no revision: the guard uses the one the server loaded itself (`ai-settings.ts:84`). Tests read the table, not the field (`test/grok-bot-provider-fixtures.ts:35`). The column `ai_settings_revision.revision` stays, because `settingsAsLoaded` guards writes with it.
+- Needs a step first: none
+
+### P02-8 `status` of a refusal on the wire and the column `ai_tasks.status`
+- Kind: unsure
+- What / which older thing it serves: A refused save or Verify of the AI settings answers a `status`, and each failed task stores it. Its value was the HTTP status of a Provider; most Providers with one are gone since 6a584e54 (#1439).
+- Places: `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema.status`), `src/core/schema/ai-task-tables.ts:21`, `src/core/ai-tasks/ai-task-lifecycle.ts:54,83,150,185`, `src/features/ai/core/bot-verify-wait.ts:96` (the only reader of the column), `src/features/ai/core/verify-model.ts:42`
+- Proof: The web app builds its text from `reason` and `levels` alone (`refusalText` in `web/src/settings/use-ai-form.ts:38`). The column is read only to fill that unread field. In memory `status` is needed: `retriesAi` asks again after `no-json` only when it is null (`ai-contract.ts:67`), and Claude Code and Codex still give a real status. Open question: whether the owner reads the column by hand to find out why a task failed; no doc says so.
+- Needs a step first: none
+
+### P02-9 Agent tokens with "unreadable" scopes
+- Kind: removal, my choice
+- What / which older thing it serves: The token list has a special state and sentence for a token whose stored scopes are not today's scope names. Such a row comes only from a build with other names (`reddit` left in 1a54df54, `digest` became `change` in fc8e5564) or from a hand edit of the database.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:102` (`TokenSchema` can then use `ScopeListSchema`, like `CreatedTokenSchema`), `src/features/access/core/tokens.ts:43-49,54,222` (`scopesOf`, the log line `token-scopes-unreadable`, `?? []`), `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248`, `web/src/base/access-text.ts:200-201` (`scopesNone`), `test/token-scopes.test.ts:255-284`
+- Proof: `createToken` is the only writer of `scopes` in the code and stores `JSON.stringify` of values that `CreateTokenRequestSchema` checked. `agent_tokens` is in no Export or Restore (said in 84605e5b, #668). So no action of today's build reaches the state. After the removal `ScopeListSchema.parse` still refuses such a row: no wrong access, but a 500 for that token and for the token list. What he loses: after a later change of the scope names without a conversion, the list would fail instead of naming the token to revoke.
+- Needs a step first: yes. Every stored token must hold only `read`, `add`, `change` and `delete` (migration `0007_agent_change.sql:13` converts `digest`); revoke any token that Settings shows as unreadable.
+
+### P02-10 The language column as a custom column type with a hidden check
+- Kind: removal
+- What / which older thing it serves: `language` is declared through `customType`, with its CHECK inside the type text, and with a column default. That form exists so that `ALTER TABLE ... ADD` could put the column into a library that already existed.
+- Places: `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`), `:55` (`.default(DEFAULT_READING_LANGUAGE)`), the import of `customType` at `:2`; `migrations/0002_one_digest.sql:93`; `migrations/0000_library.sql:1612` (the row that the baseline inserts without a language)
+- Proof: 71e9f1fc (#1441) added the column with that one `ALTER TABLE`. In a new baseline the table can be created with a plain `text` column and a `check(...)` in the table's list, like the two other checks at `:58-59`. The default is used only when that column is added to a filled table and when the baseline inserts its row without the column; the code never inserts into this table, only `languageSet` updates it. The rule itself (two lower-case letters) can stay. `digest-tables.ts:22` has the same form for `from_comments`.
+- Needs a step first: part of the new single baseline. The baseline's `INSERT` has to name the language.
+
+### P02-11 Manifest origins that the Extension never has (`content_scripts`)
+- Kind: removal
+- What / which older thing it serves: Before the Extension gives back site access, it reads which origins its manifest requires through content scripts. No build of the Extension ever declared a content script.
+- Places: `extension/lib/access.ts:14` (`content_scripts`), `:18,22` (`scripts`); `extension/store-listing.md:3` (the words "or a content script's `matches`")
+- Proof: `extension/wxt.config.ts:46-58` declares only `optional_host_permissions`. `extension/entrypoints/` holds `background.ts`, `capture.ts` (an unlisted script), the popup and the options page, and no `defineContentScript`; the history of `extension/` has none either. So this half of the set is always empty.
+- Needs a step first: none
+
+### P02-12 Manifest origins that only a check adds (`host_permissions`)
+- Kind: unsure
+- What / which older thing it serves: The other half of the same set reads `host_permissions`. The shipped manifest never had any, so for a user the whole of `requiredOrigins` is empty.
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`), `:48,51`; `tools/extension-chrome-save.ts:40-55` (`grantedCopy`)
+- Proof: The package check in Chrome writes `host_permissions` into a copy of the manifest, because no one can press the browser's permission prompt there. Without `requiredOrigins` the reconcile in that copy would try to remove the origin of the test article. Chrome refuses to remove a required origin, so Save settings would answer "kept" and the check would probably fail (not run here). The code came first (12ade1e9, #327), a month before the check (ad95a08d, #1038), so it was written as a precaution. Removing it needs another way to grant access in the check.
+- Needs a step first: change `tools/extension-chrome-save.ts` in the same commit
+
+### P02-13 `.pick({ scopes: true })` on a schema with one field
+- Kind: removal
+- What / which older thing it serves: The Extension takes the field `scopes` out of a schema that has only that field. It has no effect.
+- Places: `extension/lib/address-check.ts:11` (`HeldScopesSchema`; use `CallerScopesResponseSchema` at `:30`)
+- Proof: `src/core/contract/access-wire.ts:115` declares `z.object({ scopes: ... })` and nothing else. `z.object` drops unknown fields with and without `pick`.
+- Needs a step first: none
+
+### P02-14 `/topics` addresses in the address test
+- Kind: removal
+- What / which older thing it serves: Two rows check that the addresses of the removed Topic pages are no return address.
+- Places: `test/address.test.ts:43-44`
+- Proof: Topic pages left in ccddf067 (#1436). `returnAddress` has no rule for `/topics`: it refuses it like any unknown path, which the row `"/unknown"` (`:45`) already checks. No code in `web/src` builds `/topics`; `src/http/app.ts:16` means the API route.
+- Needs a step first: none
+
+### P02-15 Leftovers of the design prototype
+- Kind: removal
+- What / which older thing it serves: The prototype's tracked files were deleted in d320395e (#1160, 24 December 2026). Ignore rules, a dev-server rule, a test row and sentences in docs still guard its data files.
+- Places: `AGENTS.md:88` (first sentence), `AGENTS.md:56` ("and its `live` mode never edits the prototype's data files"), `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: No file of the repository is under `design/prototype`, and no code, tool or build reads that folder. The rules matter only for files that an older checkout left on the owner's disk. The general rule that fetched content stays out of git has to stay in `AGENTS.md:88`.
+- Needs a step first: yes. The owner moves or deletes `design/prototype/` in his checkouts first. Otherwise his real saves become visible to `git add`, to the image build and to the dev server.
+
+### P02-16 The exception for `BOT_ADDRESSES` in the agents' rules
+- Kind: removal
+- What / which older thing it serves: The rule against old builds exempts three old addresses that the installed bot script calls.
+- Places: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`."); the code is `src/http/app.ts:15-22`, the same sentence stands in `docs/architecture/extension-and-threadsift-bot.md:3`
+- Proof: The sentence only protects the old addresses. Without them it points at nothing. Roadmap item 3 plans the move of the script to `/api/v1`.
+- Needs a step first: yes. Move the bot script to `/api/v1`, publish that bot release and update the owner's Grok Bot.
+
+### P02-17 The rest of that rule: conversions "until v1.0.0"
+- Kind: removal, my choice
+- What / which older thing it serves: The same bullet tells agents that a schema change converts the owner's Instances once, and how to prove it with values "the old build accepted". It makes agents write conversions, and the words "Until v1.0.0" announce that support for older builds starts later.
+- Places: `AGENTS.md:46`; related: `AGENTS.md:12` ("a database migration") and `AGENTS.md:26`
+- Proof: It describes how to work, not a behaviour of the app. What he loses: the rule also protects his own library when he changes the schema, so shorten it only after the last conversion. The part "nothing serves an older build, an older client or an older tab" is the one to keep.
+- Needs a step first: the new baseline and the last conversion of his Instances
+
+### P02-18 The removed Pins in the doc of a Tidying
+- Kind: removal
+- What / which older thing it serves: A sentence explains today's behaviour by a removed feature.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("There is no table of old names, because that would be the removed Pins.")
+- Proof: Pins left in f83b25e0 (#1435). The two sentences before it say all that holds today: an old name can come back, and the next Tidying joins it again.
+- Needs a step first: none
+
+### P02-19 The CSS rule `.pg-col > p`
+- Kind: removal
+- What / which older thing it serves: A rule limits the width of a paragraph that stands directly in a page column. No page has one; it came with the earlier look in cdc7d942 (#887).
+- Places: `web/src/access/access.css:39-41`
+- Proof: `.pg-col` stands in four places. Their direct children are: `Ghosts` (a `span` and `div`s) or the `ol` of `BotSetupSteps` in `BotSetupPage.tsx:27`; a `div.acts` in `Unreachable.tsx:37`; `div.hp-tools`, the `div.empty` of `EmptyState`, an `ol`, `Notice`, `LoadMore` and an `output` in `HighlightsMain.tsx:26`; `SettingsList` and a `main` in `SettingsColumns.tsx:37`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/schema/ai-task-tables.ts:7,30` `release-wake` and `release`, with `abandonedBotTasks(db, keeping)`: they wake an installed bot that is older than the Instance so that it updates itself. That is the normal update of the bot today, because a ping does not start an update in `bot/scripts/threadsift.sh:514`. Roadmap item 3 replaces the sample Digest task by a ping.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:227` the second limit of `expireAiTasks`: it ends a bot task whose job no longer does so.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:82` `case when reported then refusal`: a report that is not yet charged can be given up or superseded, and keeps `bot-error`.
+- `src/core/ai-tasks/ai-task-text.ts:24-30` the emptying of `inputs` of a task that still waits: a withdrawn X reply can be in a prompt that the bot has not read yet.
+- `src/features/ai/core/ai-settings.ts:57` a saved `recommended` may be saved again without a recommendation: an update of the Codex program can drop the recommended model.
+- `web/src/settings/ai-text.ts:51` `recommendationFallback`: same case, shown in the form.
+- `web/src/settings/ai-text.ts:14` "older items that have text but no digest": Items saved before a Provider was chosen.
+- `src/core/contract/ai-contract.ts:67` `no-json` with a status is not retried: Claude Code and Codex report a 400 of their API.
+- `web/src/base/address.ts:95` `refreshed` and `withShare`: the share target of today's web app.
+- `web/src/base/address.ts:102-125` unknown paths and names: they repair any typed address and are tied to no old one.
+- `extension/lib/access.ts:46` `reconcile`: gives back access to the former address after the owner enters another one, and after a failed Save.
+- `src/core/contract/agent-token-contract.ts:20` `DEFAULT_SCOPES`, `:22` `DEFAULT_TOKEN_BUDGET`: defaults of the form and of the API today.
+- `src/features/access/core/agent-token-budget.ts:165` aliases in `possiblyNew`: a link that led to a known Item is no new Item.
+- `test/access.test.ts:72` the Basic header that gets a Bearer challenge: ordinary refusal of a wrong credential.
+- `.github/actions/*`: each input has a caller with another value than its default.
+- `web/src/access/access.css` `.ai-actions`, `.ai-form`, `.reveal*`, `.tok-scope`, `.gh-steps`: their first place moved to Tailwind, but Bot setup, the sign-in pages and the reset page still use them.
+
+## Files
+- `/home/user/ts-src/web/src/access/access.css` read
+- `/home/user/ts-src/test/access.test.ts` read
+- `/home/user/ts-src/extension/lib/access.ts` read
+- `/home/user/ts-src/src/http/access.ts` read
+- `/home/user/ts-src/web/src/settings/AccessActions.tsx` read
+- `/home/user/ts-src/.github/actions/main-head/action.yml` read
+- `/home/user/ts-src/.github/actions/setup-devenv/action.yml` read
+- `/home/user/ts-src/.github/actions/setup-pnpm/action.yml` read
+- `/home/user/ts-src/.github/actions/setup-podman/action.yml` read
+- `/home/user/ts-src/web/src/kit/ActivateKey.tsx` read
+- `/home/user/ts-src/test/activation-fixture.ts` read
+- `/home/user/ts-src/extension/lib/address-check.ts` read
+- `/home/user/ts-src/src/features/item/core/address-conditions.ts` read
+- `/home/user/ts-src/test/address.test.ts` read
+- `/home/user/ts-src/web/src/base/address.ts` read
+- `/home/user/ts-src/src/core/contract/addresses.ts` read
+- `/home/user/ts-src/src/features/paste/core/admission.ts` read
+- `/home/user/ts-src/test/age-groups.test.ts` read
+- `/home/user/ts-src/web/src/library/age-groups.ts` read
+- `/home/user/ts-src/src/features/access/core/agent-token-budget.ts` read
+- `/home/user/ts-src/src/core/contract/agent-token-contract.ts` read
+- `/home/user/ts-src/test/agent-token.ts` read
+- `/home/user/ts-src/AGENTS.md` read
+- `/home/user/ts-src/web/src/data/ai-api.ts` read
+- `/home/user/ts-src/web/src/settings/ai-buttons.ts` read
+- `/home/user/ts-src/src/core/contract/ai-contract.ts` read
+- `/home/user/ts-src/web/src/settings/ai-form-input.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-kind-model.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-kind-publish.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-kind-types.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-kind.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-load.ts` read
+- `/home/user/ts-src/src/features/ai/http/ai-routes.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-run.ts` read
+- `/home/user/ts-src/src/core/kernel/ai-runtime.ts` read
+- `/home/user/ts-src/src/core/contract/ai-settings-contract.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-settings-revision.ts` read
+- `/home/user/ts-src/src/core/schema/ai-settings-tables.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-settings.ts` read
+- `/home/user/ts-src/test/ai-task-lifecycle.test.ts` read
+- `/home/user/ts-src/src/core/ai-tasks/ai-task-lifecycle.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-task-progress.ts` read
+- `/home/user/ts-src/test/ai-task-read-http.ts` read
+- `/home/user/ts-src/test/ai-task-read.test.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-task-read.ts` read
+- `/home/user/ts-src/src/features/ai/http/ai-task-routes.ts` read
+- `/home/user/ts-src/src/core/ai-tasks/ai-task-state.ts` read
+- `/home/user/ts-src/src/core/schema/ai-task-tables.ts` read
+- `/home/user/ts-src/src/core/ai-tasks/ai-task-text.ts` read
+- `/home/user/ts-src/test/ai-task-texts.test.ts` read
+- `/home/user/ts-src/src/features/ai/core/ai-task-writes.ts` read
+- `/home/user/ts-src/docs/architecture/ai-tasks-and-providers.md` read
+- `/home/user/ts-src/src/features/ai/core/ai-tasks.ts` read
+- `/home/user/ts-src/web/src/settings/ai-text.ts` read
+- `/home/user/ts-src/web/src/settings/AiFields.tsx` read
+- `/home/user/ts-src/web/src/settings/AiForm.tsx` read
+- `/home/user/ts-src/web/src/settings/AiModelFields.tsx` read
+- `/home/user/ts-src/web/src/settings/AiNotes.tsx` read

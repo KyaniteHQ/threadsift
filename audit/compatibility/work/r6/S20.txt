@@ -1,0 +1,183 @@
+### S20-1 Filtering validated Look requests
+- Kind: removal
+- Both writes try to salvage recognized keys after validation.
+- Places: src/features/access/http/look-routes.ts:31,41 (knownLook).
+- Proof: src/core/contract/look-contract.ts:31-51 uses the same enums in the strict partial schema and the filter. Unknown keys and obsolete values already fail before either handler (test/look-routes.test.ts:27-40). Pass validated JSON directly. Keep knownLook for mixed browser settings.
+- Needs a step first: none
+
+### S20-2 Default for obsolete stored Look values
+- Kind: unsure
+- An unrecognized stored choice occupies its key with today's default, including for a removed Style.
+- Places: src/core/contract/look-contract.ts:55-63 (storedLook), src/features/access/core/instance-look.ts:11-12.
+- Proof: Only validated writes populate this table and Restore leaves it alone (test/backup-tables.test.ts:34). The old Styles in b18827cf no longer pass. However, the column is unrestricted text (src/core/schema/access-tables.ts:81) and this also recovers from corruption without letting a browser fill that key. Keep validation.
+- Needs a step first: Convert obsolete choices on each Instance and decide whether corrupt values should still yield a default or fail explicitly.
+
+### S20-3 Bot ahead of its Instance
+- Kind: removal, my choice
+- The ahead state describes an older Instance paired with a newer bot.
+- Places: src/core/contract/bot-install-contract.ts:56 (BotStateSchema).
+- Proof: src/features/ai/core/bot-install.ts:36-46 creates it only on a strictly newer reported release. Removing it loses the specific warning in web/src/settings/bot-update-text.ts:44, including for an independently installed newer template. Keep refusal to downgrade (bot/scripts/threadsift.sh:853) and normal update reporting.
+- Needs a step first: Align every Instance and bot and refresh reports. Reject unexpected newer reports without treating them as waiting for an upgrade.
+
+### S20-4 Release zero
+- Kind: unsure
+- The tag grammar explicitly accepts bot-v0 in install reports and expected tags.
+- Places: src/core/contract/bot-install-contract.ts:12-14 (BotReleaseTagSchema).
+- Proof: The changelog starts at bot-v1 (bot/CHANGELOG.md:116) and the publisher increments before pinning (tools/bot-release.sh:220-225). The reporter uses no zero sentinel (bot/scripts/threadsift.sh:478-479,589). But the publisher shares the zero-inclusive script grammar at tools/bot-release.sh:12,67, so zero may be intentional for bootstrap.
+- Needs a step first: Check installed and stored tags and whether release zero is reserved. If excluded, align both validators.
+
+### S20-5 Unused compliance job fields
+- Kind: removal
+- Drop created_at from both requests, name from the single-job GET, and upload_expires_at, download_url and download_expires_at from the list request.
+- Places: src/core/contract/x-compliance-contract.ts:14-15,19-27,85-90 (JOB_FIELDS, listJobsCall, readJobCall).
+- Proof: The schema discards created_at. The list selects by name and active status and adopts only the ID, status and upload path (src/features/x/core/x-check-wire.ts:126-138, src/features/x/core/x-check-batch.ts:19-27,47-57). A later poll reads fresh URLs and expiries by ID without consulting name (src/features/x/core/x-check-step.ts:53-61,99-107,146-154). Keep those fields on polls.
+- Needs a step first: none
+
+### S20-6 Upload without a token
+- Kind: removal
+- Narrow uploadedBatch to OpenBatch and drop the silent null-token return.
+- Places: src/features/x/core/x-check-end.ts:69-76.
+- Proof: Both callers take OpenBatch (src/features/x/core/x-check-batch.ts:30-31,57 and src/features/x/core/x-check-step.ts:93-94,107). The latter checks the token before dispatch at lines 144-154. Timeout cancellation and settlement still need nullable tokens at lines 140-142.
+- Needs a step first: none
+
+### S20-7 Impossible scope combination
+- Kind: removal
+- The second disjunct in inScope can never select all IDs after a non-null bound.
+- Places: src/features/x/core/x-check-ids.ts:43-46.
+- Proof: src/core/schema/x-api-tables.ts:101-102 enforces all exactly when bound is null. EVERY_ID and scopeAfter preserve this equivalence (src/features/x/core/x-check-slice.ts:14-27). Keep the null test and both age ranges.
+- Needs a step first: none
+
+### S20-8 Empty aggregate result
+- Kind: removal
+- storedPostCount substitutes zero for a missing count row.
+- Places: src/features/x/core/x-check-ids.ts:66-71.
+- Proof: The outer ungrouped count(*) with no HAVING always produces one non-null count, including zero over an empty union. A rejected query throws before this fallback. Assert the row exists.
+- Needs a step first: none
+
+### S20-9 Null cursor after a successful manual chunk
+- Kind: removal
+- The progress write permits resetting the cursor after a successful empty lookup.
+- Places: src/features/x/core/x-check-manual.ts:110 (looked.chunk.at(-1) ?? null).
+- Proof: src/features/x/core/x-check-chunk.ts:51-54,70-72 rejects an empty slice and returns the same dense ID slice on success. Assert the last ID. Keep null at the beginning of a run.
+- Needs a step first: none
+
+### S20-10 Missing day on a positive reservation
+- Kind: removal
+- The second early-return condition is impossible after excluding zero.
+- Places: src/features/x/core/x-check-charge.ts:36 (settledReservation).
+- Proof: src/core/schema/x-api-tables.ts:134-135 requires a day for nonzero reservations. Both claims start at zero with no day, and recordedRun writes both fields together (src/features/x/core/x-check-state.ts:155-156). Keep the zero case and assert a day on the remaining path.
+- Needs a step first: none
+
+### S20-11 Full-page minimum in the token guide
+- Kind: removal
+- Remove the claim that Check now stops when it cannot afford the next 100 posts.
+- Places: docs/guides/x-api-token.md:25.
+- Proof: src/features/x/core/x-check-chunk.ts:50-60 uses 100 as a ceiling and fits the chunk to remaining credit. test/x-withdraw-marks.test.ts:199-217 shows one post checked before stopping and resuming. Keep the continuation advice.
+- Needs a step first: none
+
+### S20-12 Duplicate X paste accepts a successful refresh
+- Kind: removal
+- The smoke assertion allows Refreshed in a setup with no X reader.
+- Places: smoke/saved-page-flow.ts:91-93.
+- Proof: smoke/smoke.spec.ts:28-37 pastes on a fresh Instance before supplying a thread or configuring a reader. Auto selects none (src/features/x/core/x-settings.ts:28-32,41), yielding not-requested (src/features/x/core/x-source-reader.ts:69-72, src/features/item/core/settle.ts:86-87). Refreshed requires fetch ok (web/src/paste/paste-card.ts:119-126). Keep Already saved and the actual product refresh case.
+- Needs a step first: none
+
+### S20-13 Unused X fixture options
+- Kind: removal
+- Remove post's createdAt override, searchPage's nextToken and paging builder, and reads' quotes and search size overrides.
+- Places: test/x-api-fixtures.ts:18,33,59,90-97,130-147.
+- Proof: The importing tests x-api-map, x-api-room, x-api-stored, x-paid-read-once, x-removed-copies and owed-reads supply no date override or third page argument. x-check-fixtures imports only absent. Only test/x-api-map.test.ts:76,91,139 uses reads, always starting with no quote lookups and size 100. The quote test sets lookups directly at lines 100-131. Keep the fixed date, empty lookups, size 100 and production pagination.
+- Needs a step first: none
+
+### S20-14 Session fixture accepts missing error bodies
+- Kind: removal
+- The empty-body substitution and optional code outlived broader request tests.
+- Places: test/session-fixtures.ts:13,30 (CodeSchema, sentFromLibrary).
+- Proof: Commit 28bc8046 removed the multi-write helper. The sole remaining call at test/restore-run.test.ts:141-147 requires a 412 with LIBRARY_CHANGED_CODE. Neither an empty response nor a missing code can pass. Parse that response with a required code, keeping the stale-library check.
+- Needs a step first: none
+
+### S20-15 Slot released twice
+- Kind: removal
+- The held flag silently tolerates a second release.
+- Places: src/targets/node/slots.ts:46-53 (grant).
+- Proof: The only product consumers call release from a single finally (src/targets/node/page-reader.ts:75-103) or a single Promise.allSettled continuation in src/targets/node/slots.ts:75-85. Abort removes queued waiters without receiving a release function. Keep the wait for process cleanup.
+- Needs a step first: none
+
+### S20-16 Abort recheck at handover
+- Kind: unsure
+- A waiter already removed on abort is checked for abort again at handover.
+- Places: src/targets/node/slots.ts:23-42.
+- Proof: Normal synchronous abort dispatch splices the waiter before a subsequent release can see it. The callers use composite signals (src/targets/node/page-reader.ts:74, src/targets/node/slotted-cli.ts:161-171). I could not rule out a release during dispatch before this listener runs on every supported Node version.
+- Needs a step first: Verify dispatch and release ordering for composite signals.
+
+### S20-17 Cover extraction defaults with no missing value
+- Kind: removal
+- The code-point zero, missing first line and missing oldest cache key branches have no input.
+- Places: src/features/item/core/cover-excerpt.ts:51,100,126.
+- Proof: The loop bounds end to an existing code unit. splitLines uses a nonempty separator and yields at least one string even for empty text (src/core/contract/format.ts:24-25). At eviction the map has at least 500 string keys. Use assertions where indexing types require them. Keep empty excerpts and the no-paragraph fallback.
+- Needs a step first: none
+
+### S20-18 Fixed test data treated as absent
+- Kind: removal
+- Empty-string substitutes for known quote IDs and smoke paragraphs, plus an unused third quote ID.
+- Places: test/x-api-map.test.ts:88,94,102,106,108,124,127 and smoke/saved-page-flow.ts:32-36,129.
+- Proof: All accesses use indices 0 and 1 of fixed local arrays. The quote test never reads index 2 or links the second quote to it. Fixed tuples preserve all assertions and remove the impossible defaults.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/contract/share-addresses.ts:43-78 — Even after 8e9fe1cb, a current paste of `https://m.youtube.com/watch?t=1&??t=2&?v=abc` keeps the mobile query `??t=2&?v=abc` on the first pass. Re-parsing strips `?t` and reveals v, so the canonical lookup still needs mobile candidates (src/core/contract/links.ts:89-93,224-225 and src/core/kernel/link-naming.ts:69-77). The simpler t=1&?v case needs the second videoId call immediately.
+- src/features/access/core/instance-look.ts:23-30 — A pending-choice storage write can fail while a smaller cache write succeeds and the network save fails. On reload firstRead seeds a missing key without overwriting another tab (web/src/look/use-settings.ts:119-123, web/src/look/look-queue.ts:187-206,225-232). Keep initialize and partial choices.
+- bot/RELEASE.sha256:1-7 — The script still verifies this exact file set and installs update.md (bot/scripts/threadsift.sh:26,800). Regenerate on a bot release. Staged skills can lag during a normal update (lines 802-804).
+- test/bot-bookmark-sync.test.ts:25-65 — Re-added bookmarks, deletion and budget interruption occur within one build. The script chooses the old route at bot/scripts/threadsift.sh:37.
+- tools/readme-images/capture.ts:44-47 — The desktop Contents entry is still a Comments button (web/src/reader/reader-sections.ts:114-115, web/src/reader/ReaderContents.tsx:73-81).
+- design/system/font-faces.ts:3-7 — Marker fonts already load at web/src/main.tsx:2-5, so the no-op entries complete the current style map.
+- src/core/contract/comment-node.ts:21-25 — Current filtered, missing-parent and more rows produce all three stub reasons and the more node (src/core/contract/comment-view.ts:115-155).
+- docs/demo-library.md:10 — Commit fdecfec6 distinguishes reading Reddit post bodies from accepting text by hand. The seed restriction still applies.
+- src/features/x/core/x-check-batch.ts:19-27 — A crash between remote creation and recording the ID can leave a live job to adopt. Keep the name and conflict check.
+- src/features/x/core/x-check-apply.ts:49-71 — A current Digest can reference a post omitted by a later fetch. Refresh eligibility is rechecked at src/features/x/core/x-check-refresh.ts:59-62.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/x-api-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/x-api-map.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-api-plan.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-api-spend.test.ts
+- read ~/.cache/threadsift-compat/src/test/session-fixtures.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/build.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/capture.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/frame.css
+- read ~/.cache/threadsift-compat/src/tools/readme-images/frame.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/produce.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/render.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/views.ts
+- read ~/.cache/threadsift-compat/src/smoke/saved-page-flow.ts
+- read ~/.cache/threadsift-compat/src/bot/RELEASE.sha256
+- read ~/.cache/threadsift-compat/src/src/core/contract/bot-install-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/classified-error.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/json-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/share-addresses.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/page-unreadable.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/slots.ts
+- read ~/.cache/threadsift-compat/src/design/system/font-faces.ts
+- read ~/.cache/threadsift-compat/src/test/bot-bookmark-sync.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/cover-excerpt.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-view-columns.ts
+- read ~/.cache/threadsift-compat/src/docs/guides/x-api-token.md
+- read ~/.cache/threadsift-compat/src/src/core/contract/comment-node.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-attribution.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-author-sources.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/look-contract.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/instance-look.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/http/look-routes.ts
+- read ~/.cache/threadsift-compat/src/docs/demo-library.md
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-compliance-contract.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-credits.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-apply.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-batch.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-charge.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-chunk.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-end.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ids.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-locate.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lookup.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-manual.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ports.ts

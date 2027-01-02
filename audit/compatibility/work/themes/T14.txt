@@ -1,0 +1,324 @@
+# Theme 14 the bot's three old addresses
+
+### S18-3 Three old addresses for the bot script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics`, which only the installed bot script still calls. The Topic list route of this share is one of the three.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27` `getPath`; `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh:31-34,37`; `test/bot-script-links.test.ts:49`; `test/bot-bookmark-sync-harness.ts:31`; `test-worker/built-worker.test.ts:121`; `smoke/saved-item.ts:24`; the exception in `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`.
+- Proof: fc8e5564 (2026-12-30, #1449): "The installed bot script calls three old addresses, so one map answers them." The routes themselves are registered under `/api/v1` (`topic-list-route.ts:19`, `correction-route.ts:37`). In `web/src`, `extension` and `skills` I found no call of the old forms.
+- Must keep working: `/api/v1/items`, `/api/v1/items/batch`, `/api/v1/topics`. An old address then gets the normal 404. With the map gone, `getPath` can go in both apps.
+- Needs a step first: bot. Release and install a script that uses `/api/v1`. Check: `grep -n '"/api/items\|"/api/topics' ~/threadsift/threadsift.sh` on the bot finds nothing.
+- Confidence: high
+
+
+### S21-1 `BOT_ADDRESSES`: three old API addresses for the installed bot script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/...` before routing. The addresses moved on 30 December 2026. The map answers only the bot script, which was not moved with them, both in the repository (bot 24) and as installed on the owner's Grok Bot.
+- Places:
+  - `src/http/app.ts:15-17` `BOT_ADDRESSES`; `src/http/app.ts:19-23` `servedPath`; `src/http/app.ts:27` `getPath: servedPath`; `src/http/app.ts:2` import of `getPath`, unused afterwards.
+  - `src/targets/node/index.ts:7` import and `:22` `getPath: servedPath` of the outer Hono app (becomes `new Hono<{ Bindings: HttpBindings }>()`).
+  - The callers to move first: `bot/scripts/threadsift.sh:31` (check), `:32` (topics), `:33` (search), `:34` (save), `:37` (bookmarks-send). The other templates of `route_of` (`:35`, `:36`, `:38-42`) are current addresses and stay.
+  - What a changed script drags along: `bot/VERSION`, `bot/CHANGELOG.md`, `bot/SHA256SUMS:3`, `bot/RELEASE.sha256:6`, `src/features/ai/core/expected-bot-release.ts` (tag and manifest hash), the tag and hashes in `bot/skills/threadsift-setup/SKILL.md:17` and `bot/skills/threadsift/SKILL.md:188`. `tools/bot-release.sh` and the bot tests check these.
+  - Tests and smoke that use an old address: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121` (written to prove an old address), `smoke/saved-item.ts:24` (every smoke flow that saves through `savedItem` goes through the map).
+  - Rules and docs: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`."), `docs/architecture/extension-and-threadsift-bot.md:3` (the sentence "One exception stands until the bot's redesign: ..."), `roadmap.md:27` (the sentence that plans the drop).
+  - `CHANGELOG.md:27` (still under "Unreleased"): the sentence "`/api/items`, `/api/items/batch` and `/api/topics` answer only until the next Threadsift bot." must then say that they answer 404 too.
+  - Same bot release, outside this share: `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25-27`) sends `tidy` as `proposals` for the same installed skill; its candidate belongs to the share of that file.
+- Proof: `git log -S'BOT_ADDRESSES'` gives one commit, fc8e5564 (30 December 2026, #1449): "The installed bot script calls three old addresses, so one map answers them. The container mounts the API in an outer app that matches paths itself, so both use the map." A search of the whole repository for `/api/items`, `/api/items/batch` and `/api/topics` without `/v1` and without an id finds only the places above. The web app, the Extension (`extension/lib`) and `skills/threadsift-api` do not call them. In a copy of the tree with the lookup switched off, `test/bot-script-links.test.ts` and `test/bot-bookmark-sync.test.ts` failed in 8 of 10 cases, so the bot script in this repository needs its new addresses in the same change or before.
+- Must keep working: check, topics, search, save and bookmark sync of the bot, from the new script; `/api/v1/items`, `/api/v1/items/batch`, `/api/v1/topics`. The other `/api/items/{id}/...` routes of the web app are real routes, not part of the map. Afterwards the three old addresses get what any unknown `/api/*` address gets: 401 without a credential, else 404 (`src/http/app.ts:48`).
+- Needs a step first: yes. Release the bot with the new addresses, let the owner's Grok Bot install it, then deploy the Instance without the map. Without that, the installed bot's check, topics, search, save and bookmarks-send print `failed` or `unauthorized`. Its webhook tasks and the `update` report use other addresses and go on. Read-only check: Settings, Threadsift bot, shows the version that the bot last reported; it must be the release that carries the new addresses. On the Bot's computer: `grep -nE 'template="/api/(items|topics)' ~/threadsift/threadsift.sh` prints nothing. Any private script of the owner that calls these addresses needs the same change.
+- Confidence: high
+
+
+### S34-1 The three old API addresses of the bot script
+- Kind: removal
+- What / which older thing it serves: the script calls `/api/items`, `/api/items/batch` and `/api/topics`, which moved to `/api/v1`. The server keeps a map only for the installed script.
+- Places: `bot/scripts/threadsift.sh:31-34`, `:37` (`route_of`); `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27`; `src/targets/node/index.ts:7`, `:22`; `AGENTS.md:46` (the exception); `docs/architecture/extension-and-threadsift-bot.md:3` (the exception); `roadmap.md:27`. Callers that lean on the map: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`.
+- Proof: fc8e5564 (2026-12-30, #1449) moved the calls and says "The installed bot script calls three old addresses, so one map answers them". The routes themselves are registered only under `/api/v1` (`test/openapi.test.ts:192-207`). `git grep` finds no use of the old addresses in `web/src`.
+- Must keep working: check, topics, search, save and bookmarks-send of the bot; the container and the Worker must both route `/api/v1`. The outer Hono app of the container then needs no `getPath`. The script's other addresses (`/api/ai-tasks/...`, `/api/bot/install`, `/api/imports/x-bookmarks-marker`) are the current ones and stay.
+- Needs a step first: change the script and release the bot, let the owner's Bot install it, then remove the map. Check: Settings, Threadsift bot, shows the new release as "Bot version". `/api/ai-tasks` and `/api/bot/install` do not use the map, so a Bot left behind can still answer a task and update itself. An old address answers 404 afterwards.
+- Confidence: high
+
+
+### S35-3 `BOT_ADDRESSES`: `/api/items`, `/api/items/batch` and `/api/topics`
+- Kind: removal
+- What / which older thing it serves: the three addresses that the bot-v24 script calls. Today's address for agents is `/api/v1`.
+- Places:
+  - `src/http/app.ts:2,15-23,27` (`BOT_ADDRESSES`, `servedPath`, the `getPath` option)
+  - `src/targets/node/index.ts:7,22` (the outer Hono app uses `servedPath` too)
+  - `bot/scripts/threadsift.sh:31-34,37` (five templates; move them to `/api/v1/...`)
+  - tests and tools that use the old addresses: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`. `test/declared-answers.ts:99` calls `app.getPath`, which Hono supplies by default.
+  - rules and docs that exempt it: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`
+- Proof: `git grep` for the three paths in `src`, `web`, `extension`, `smoke`, `test*`, `tools`, `bot` and `docs` finds only the places above. Brought in by fc8e5564 (2026-12-30, #1449).
+- Must keep working: `/api/items/{id}/...` for the web app, which is a separate set of routes. An unknown address then answers 404 from `app.all("/api/*")`.
+- Needs a step first: BOT RELEASE whose script calls `/api/v1`. Until the bot has it, saves, searches, Topics and bookmark sends answer 404 and print `failed`.
+- Confidence: high
+
+
+### S36-1 The three old API addresses for the installed bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are answered from `/api/v1/...` only for the bot script, which still names the addresses from before 30 December 2026.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (the sentence "One exception stands until the bot's redesign"); `AGENTS.md:46` (the same exception); `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27` (`getPath: servedPath`); `src/targets/node/index.ts:7`, `:22` (outer app uses `servedPath`); `bot/scripts/threadsift.sh:31-34`, `:37` (`route_of`: the callers to move); `roadmap.md:27`; tests that use the old addresses: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`. The released hashes change with the script: `bot/SHA256SUMS`, `bot/RELEASE.sha256`, `bot/VERSION`, `bot/CHANGELOG.md`.
+- Proof: `grep BOT_ADDRESSES|servedPath` finds only these users. Commit fc8e5564 (2026-12-30, #1449) brought the map and says "The installed bot script calls three old addresses, so one map answers them." The web app, the Extension and the API document use `/api/v1`.
+- Must keep working: the bot's `check`, `search`, `topics`, `save` and `bookmarks-send`. The other addresses in `route_of` (`/api/imports/...`, `/api/ai-tasks/...`, `/api/bot/install`) are current and are not in the map. Without the map an old address gives the ordinary answer of an unknown path.
+- Needs a step first: yes. Change the five lines of the script to `/api/v1`, release the bot and update the owner's Grok Bot. Read-only check: Settings, Threadsift bot shows that release as the reported bot version. Any home-made script or shortcut of the owner that calls the old addresses must change too; the access log of the Instance would show them.
+- Confidence: high
+
+
+### S43-1 `BOT_ADDRESSES`: three old API addresses for the installed bot script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/...` for the bot script released as bot-v24, which was written before the agents' API moved. Nothing else of today needs them.
+- Places:
+  - Code: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/http/app.ts:27` (`getPath: servedPath`), `src/targets/node/index.ts:7,22` (same `getPath` in the outer container app).
+  - Caller: `bot/scripts/threadsift.sh:31-34,37` (the templates of `check`, `topics`, `search`, `save`, `bookmarks-send`).
+  - Tests of this share that call an old address: `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`. Others: `test/bot-script-links.test.ts:49`, `smoke/saved-item.ts:24`.
+  - Docs that exempt it: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: a search for the three addresses in `src web extension smoke test test-worker tools bot docs skills` finds only the places above. Web and Extension use `/api/v1`. Added by fc8e5564 (2026-12-30, #1449): "The installed bot script calls three old addresses, so one map answers them", and the tests use `/api/v1` "except those of the bot script and one per target that proves an old address".
+- Must keep working: the two targets matching paths the same way. After removal both use Hono's default `getPath`. `/api/items/{id}/status`, `/api/imports/x-bookmarks-marker`, `/api/ai-tasks/...` and `/api/bot/install` are not in the map and stay. An old address then gets the normal 404 from `app.all("/api/*")`.
+- Needs a step first: change the script to `/api/v1`, release the next bot version and let the owner's Grok Bot install it while the Instance still answers the old addresses (`check`, `save`, `search`, `topics` and `bookmarks-send` answer 404 otherwise). `PUT /api/bot/install`, which `update` uses, is not in the map, so a bot left behind can still update itself. Read-only check: Settings, Threadsift bot shows the release the bot runs, or `select version, skill_version, reported_at from threadsift_bot`.
+- Confidence: high
+
+
+### S44-2 The bot's three old API addresses
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers `/api/items`, `/api/items/batch` and `/api/topics` from `/api/v1`, only because the installed bot script (bot-v24) still calls the old addresses.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27` (`getPath`); `src/targets/node/index.ts:7,22` (`servedPath` in the outer app); `bot/scripts/threadsift.sh:31-34,37` (`route_of`: check, topics, search, save, bookmarks-send). Callers of the old addresses that pass only through the map: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`. Text: `AGENTS.md:46` (the sentence "One exception stands ... `BOT_ADDRESSES`"), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md` item 3 ("Move the script to the addresses under `/api/v1` and drop `BOT_ADDRESSES`").
+- Proof: grep for the three exact addresses over `src web extension test test-worker smoke tools bot docs` finds only the callers above; web and Extension use `/api/v1` for them. Commit fc8e5564 (30 December 2026, #1449): "The installed bot script calls three old addresses, so one map answers them."
+- Must keep working: the other unversioned routes such as `/api/items/{id}/note`, `/api/items/{id}/status` and `/api/ai-tasks/{id}` are current addresses of the web app and bot, not aliases. After removal the three addresses fall to `notFound`.
+- Needs a step first: yes. Change `route_of`, release a new bot version, and install it on the Grok Bot before the Instance drops the map; otherwise save, search, topics, check and bookmark sync answer `failed`. Check: Settings shows the reported bot release and skill as the new one (`GET /api/settings/bot-update`).
+- Confidence: high
+
+
+### S56-3 Bot token address in the lost-answer test of the token screen
+- Kind: removal
+- What / which older thing it serves: a test case for the bot token screen that this file no longer has.
+- Places: `test/token-controls.test.ts:23` (`"/api/settings/bot-token"` in the list for `losingAnswersOf`); the plural title `test/token-controls.test.ts:26` ("the screens that create an agent token").
+- Proof: `losingAnswersOf` (`test/hook-page.ts:66-82`) only drops answers of writes to the listed paths. The file draws only `TokensScreen` (`test/screens-tokens.ts`, which renders `TokensSection`) and the hook `useTokenSection`. The only web caller of `/api/settings/bot-token` is `web/src/bot-setup/bot-token-api.ts:5`, reached through `web/src/bot-setup/use-bot-token.ts:8`, and no settings module imports `bot-setup`. 16b3da46 (2026-12-24, #1144) added the address together with a case that drew `BotTokenScreen`; 28bc8046 (2026-12-24, #1162) removed that case and left the address.
+- Must keep working: the lost answer of `POST /api/tokens`. The route `/api/settings/bot-token` is current and stays; `test/bot-install.test.ts` covers it.
+- Needs a step first: none
+- Confidence: high
+
+
+### A6-1 `BOT_ADDRESSES`: three addresses from before `/api/v1`
+- Kind: removal
+- What / which older thing it serves: the installed bot script (bot-v24 and before), which calls `/api/items`, `/api/items/batch` and `/api/topics`. The map turns them into `/api/v1/...`.
+- Places: `src/http/app.ts:2` (`getPath` import), `:13` (`API_V1` import), `:15-17` (`BOT_ADDRESSES`), `:19-23` (`servedPath`), `:27` (`getPath: servedPath`); `src/targets/node/index.ts:7`, `:22` (the outer app needs `servedPath` only for this map). Senders: `bot/scripts/threadsift.sh:31-34`, `:37` (`route_of`). Tests on an old address: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`. Docs: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: `grep` for `/api/items`, `/api/items/batch` and `/api/topics` without `/v1` and without an id over src, web, extension, tools, smoke, skills, bot, docs, test and test-worker finds only the places above. Web, Extension and agent skill use `/api/v1`. In: fc8e5564, 2026-12-30, #1449 ("The installed bot script calls three old addresses, so one map answers them"). The need has not ended: today's script still sends them.
+- Must keep working: `/api/items/{id}/...` (status, opened, text, note, highlights, delete, related-pick) are current addresses of the web app and are not in the map. The bot's other addresses (`/api/imports/x-bookmarks-marker`, `/api/ai-tasks/{id}...`, `/api/bot/install`) are served as they are.
+- Needs a step first: move the five lines of `route_of` to `/api/v1`, release the bot, update the owner's Bot. Check: Settings, Threadsift bot shows that release, or `select version from threadsift_bot`. Afterwards an old script gets the ordinary 401/404 of an unrouted address and prints `unauthorized` or `failed`. A bot that has not moved cannot save or sync, but `update` still works, because its address is not in the map.
+- Confidence: high
+
+
+### C1-12 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: the installed Bot script, which still calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places: `src/http/app.ts:15-27` (`BOT_ADDRESSES`, `servedPath`), `src/targets/node/index.ts:7,22`, `AGENTS.md:46`, `roadmap.md:27`
+- Proof: the web app and the Extension call only the `/api/v1` addresses for these three. fc8e5564 (#1449, 2026-12-30). `AGENTS.md` names it as the one exception until the Bot's redesign. The Bot side belongs to the Bot angle.
+- Must keep working: nothing on the web side needs it.
+- Needs a step first: the Bot release of roadmap item 3 must use `/api/v1`, and the owner's Bot must have installed it. Read-only check: the Bot version in Settings.
+- Confidence: high
+
+
+### C3-1 `BOT_ADDRESSES`: three old addresses for the installed bot script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are mapped to `/api/v1/...` because the bot script (bot-v24) was not moved when the addresses changed.
+- Places:
+  - `src/http/app.ts:2` (`getPath` import), `:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27` (`getPath: servedPath`)
+  - `src/targets/node/index.ts:7`, `:22` (`servedPath` in the outer Hono app)
+  - `bot/scripts/threadsift.sh:31` (check), `:32` (topics), `:33` (search), `:34` (save), `:37` (bookmarks-send): the only product callers of the old addresses
+  - Tests and tools that call an old address: `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`
+  - Docs and rules: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`"), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md:27` ("Move the script to the addresses under /api/v1 and drop `BOT_ADDRESSES`")
+- Proof: `grep` for `"/api/items"`, `"/api/items/batch"`, `"/api/topics"` over src, web, extension, bot, skills, smoke, tools, test: web (`web/src/store/api.ts:71,90`, `web/src/paste/batch-api.ts:23`), Extension (`extension/lib/save-request.ts:43`) and `skills/threadsift-api/SKILL.md:22` already use `/api/v1`. Brought in by fc8e5564 (2026-12-30, #1449): "The installed bot script calls three old addresses, so one map answers them." The need ends when the script changes.
+- Must keep working: `/api/v1/items`, `/items/batch`, `/topics`; `/api/items/{id}/...` routes of the web app, which are real routes and not in the map. Afterwards the three old paths fall to `app.all("/api/*", ...)` and answer like any unknown address.
+- Needs a step first: BOT RELEASE with the five templates changed to `/api/v1/...`. Otherwise check, search, topics, save and bookmark sync of the owner's Bot all fail. Also any private script of his that still uses the old addresses.
+- Confidence: high
+
+
+### D2-11 Old addresses for the bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: the installed bot script, which calls `/api/items`, `/api/items/batch` and `/api/topics`. The current addresses stand under `/api/v1`. This is not dead today; it is listed because it is a pure alias.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27`; `src/targets/node/index.ts:7` and `:22`; the caller `bot/scripts/threadsift.sh:31-34` and `:37`; tests and smoke that use an old address: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`; docs: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`
+- Proof: added by fc8e5564 (2026-12-30, #1449), whose message says that the installed bot script calls three old addresses. The web app and the Extension use `/api/v1`.
+- Must keep working: the bot's `check`, `topics`, `search`, `save` and `bookmarks-send`. Other addresses under `/api/items/{id}/…` are the app's own and are no alias.
+- Needs a step first: a bot release that calls `/api/v1`, installed on the owner's Grok Bot. Read-only check: Settings, Threadsift bot section, shows the bot's version beside the expected release.
+- Confidence: high
+
+
+### H1-1 The three old addresses for the installed bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: the Instance answers `/api/items`, `/api/items/batch` and `/api/topics` as `/api/v1/...`, only because the installed Grok Bot script calls the old addresses.
+- Places:
+  - `src/http/app.ts:2` (`getPath` import), `:15-17` (`BOT_ADDRESSES`), `:19-23` (`servedPath`), `:27` (`getPath: servedPath`)
+  - `src/targets/node/index.ts:7` (import), `:22` (`new Hono({ getPath: servedPath })`)
+  - The calls, which must move in the same step: `bot/scripts/threadsift.sh:31`, `:32`, `:33`, `:34`, `:37`; then `bot/RELEASE.sha256` and `bot/SHA256SUMS` (generated hashes) and a new bot release with an entry in `bot/CHANGELOG.md`
+  - Tests that use an old address: `test/bot-script-links.test.ts:49` (`/api/items`), `test/bot-bookmark-sync-harness.ts:31` (`/api/items?url=`), `test-worker/built-worker.test.ts:121` (`/api/items?q=`), `smoke/saved-item.ts:24` (`POST /api/items`). Move them to `/api/v1`, or they fail with 404.
+  - Docs: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`"), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md:27`
+- Proof: `git grep servedPath` and `git grep BOT_ADDRESSES` show no other use. The web app calls `/api/v1/items/batch` (`web/src/paste/batch-api.ts:23`). Brought in by fc8e5564 (2026-12-30, #1449): "The installed bot script calls three old addresses, so one map answers them."
+- Must keep working: the other `/api/...` addresses that are current and not under v1 (`/api/items/{id}/status`, `/note`, `/highlights`, `/opened`, `/text`, `/delete`, `/api/imports/...`, `/api/ai-tasks/...`, `/api/bot/install`).
+- Needs a step first: publish a bot release whose script calls `/api/v1`, and update the owner's Bot. Check without a change: in the Bot's chat, `grep -n 'template="/api/' ~/threadsift/threadsift.sh` shows no `/api/items` or `/api/topics`; Settings shows the bot's reported release. If the server goes first, `check`, `topics`, `search`, `save` and `bookmarks-send` answer 404 (word `failed`) until the bot is updated, and the bot's own `update` command still works because `/api/bot/install` does not change.
+- Confidence: high
+
+
+### H2-1 Old bot addresses `/api/items`, `/api/items/batch`, `/api/topics`
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` rewrites three unversioned addresses to `/api/v1`, for the script of bot-v24.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/http/app.ts:27` (`getPath`), the `getPath` import in `src/http/app.ts:2`; `src/targets/node/index.ts:7,22`. Bot side: `bot/scripts/threadsift.sh:31-34,37` (`route_of`). Docs: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`. Tests and helpers that call the old addresses: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`.
+- Proof: `git grep` for the three addresses finds only the bot script and those tests; web, Extension and the API skill have none. Added by fc8e5564 (2026-12-30, #1449), which moved the routes. The bot's addresses date from f2fc4bc3 (2026-11-13, #342).
+- Must keep working: `/api/v1/...`; the bot's `check`, `topics`, `search`, `save` and `bookmarks-send`. `/api/imports/x-bookmarks-marker`, `/api/ai-tasks/...` and `/api/bot/install` are not part of the rewrite.
+- Needs a step first: a bot release whose `route_of` uses `/api/v1`. Check: the bot version shown in Settings is that release. Without it search, save and bookmark sync answer 404.
+- Confidence: high
+
+
+### H3-1 `BOT_ADDRESSES`: three old API addresses for the installed bot script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` still answer, as names for `/api/v1/...`, because the released bot script calls them.
+- Places:
+  - Code: `src/http/app.ts:15-17` (map), `:19-23` (`servedPath`), `:27` (`getPath`); `src/targets/node/index.ts:7,22` (the outer app uses `servedPath` only for this map).
+  - Callers: `bot/scripts/threadsift.sh:31-34,37` (check, topics, search, save, bookmarks-send), with the release files `bot/SHA256SUMS`, `bot/RELEASE.sha256`, `bot/VERSION` and `src/features/ai/core/expected-bot-release.ts`.
+  - Tests that use an old address and should move to `/api/v1`: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`.
+  - Docs: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: added by fc8e5564 (2026-12-30, #1449), whose text says the installed script calls three old addresses, so one map answers them. `git grep` for the three addresses finds no caller in `web/`, the Extension or `skills/`.
+- Must keep working: `/api/items/{id}/status`, `/api/items/{id}/note` and the other unversioned subpaths are current routes and are not in the map.
+- Needs a step first: bot. Release a script that calls `/api/v1`, update the installed bot, then remove the map. Check: Settings, Threadsift bot shows the current release. Without it, check, topics, search and save of the bot answer 404.
+- Confidence: high
+
+
+### H4-8 Three old addresses for the bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: the installed Grok Bot script, which calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places: `src/http/app.ts:15-23` `BOT_ADDRESSES`, `servedPath`; `:27` `getPath: servedPath`; `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh:31-34,37`; `test/bot-script-links.test.ts:49` (calls `/api/items`); `AGENTS.md:46` (the exception); `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`
+- Proof: `fc8e5564` (2026-12-30, #1449) moved the routes to `/api/v1` and kept these. The web app and the Extension do not call the three old addresses (search for `/api/items` and `/api/topics` without `v1`).
+- Must keep working: `/api/items/{id}/...`, which are current web routes and are not in the map. After the removal the three addresses answer as any unrouted path.
+- Needs a step first: change the script, release a new bot version, raise `src/features/ai/core/expected-bot-release.ts:1-4` and update the installed bot. Read-only check: Settings shows the bot on the new release (`threadsift_bot.version`).
+- Confidence: high
+
+
+### H5-5 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: the installed bot script, which calls `/api/items`, `/api/topics` and `/api/items/batch` in place of `/api/v1/...`.
+- Places:
+  - `src/http/app.ts:15-23,27` (`BOT_ADDRESSES`, `servedPath`, `getPath`), `src/targets/node/index.ts:7,22` (`servedPath`, `getPath`)
+  - `bot/scripts/threadsift.sh:31,32,33,34,37`
+  - tests that use the old addresses: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`
+  - `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3` (the "one exception" sentences), `roadmap.md:27`
+- Proof: `git grep -E "servedPath|BOT_ADDRESSES"` and `git grep -E "/api/(items|topics|items/batch)"`. The other `/api/items/{id}/...` addresses are the web app's own. Brought in by fc8e5564 (2026-12-30, #1449).
+- Must keep working: `/api/v1/items`, `/api/v1/topics`, `/api/v1/items/batch`, and `/api/items/{id}/...`. Afterwards the old three answer like any unknown address.
+- Needs a step first: a bot release with the new addresses (`bot/VERSION`, `bot/SHA256SUMS`, `bot/RELEASE.sha256` and the expected release in the Instance), installed on the owner's Bot. Until then its search and save commands fail.
+- Confidence: high
+
+
+### H6-1 BOT_ADDRESSES: three API addresses without /v1
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/...` for the installed Grok Bot script (bot-v24).
+- Places:
+  - Code: `src/http/app.ts:15-17` (`BOT_ADDRESSES`), `:19-23` (`servedPath`), `:27` (`getPath: servedPath`), `:2` (import `getPath`); `src/targets/node/index.ts:7` (import), `:22` (`new Hono({ getPath: servedPath })`).
+  - Callers of the old addresses: `bot/scripts/threadsift.sh:31,32,33,34,37`; `smoke/saved-item.ts:24` (`POST /api/items`); `test-worker/built-worker.test.ts:121`; `test/bot-bookmark-sync-harness.ts:31`; `test/bot-script-links.test.ts:49`. These must move to `/api/v1`, or they fail.
+  - Text: `AGENTS.md:46` ("One exception stands..."), `roadmap.md:27`, `docs/architecture/extension-and-threadsift-bot.md:3`. `CHANGELOG.md` line of `/api/v1` says they answer "only until the next Threadsift bot" (still under Unreleased, so correct it with the change).
+  - A bot release also regenerates `bot/SHA256SUMS`, `bot/RELEASE.sha256`, the pins in both `SKILL.md` files and `src/features/ai/core/expected-bot-release.ts` (`tools/bot-release.sh`).
+- Proof: fc8e5564 (2026-12-30, #1449) brought it in. Search `/api/(items|topics)` without a further path segment over src, web, extension, bot, smoke, test, test-worker, tools: only the callers above. Web app, Extension and `skills/threadsift-api` use `/api/v1`. `test/declared-answers.ts:99` calls `app.getPath`, which exists without the option too.
+- Must keep working: `/api/v1/items`, `/items/batch`, `/topics`; the other unversioned routes (`/api/items/{id}/status`, `/note`, `/highlights`, `/opened`, `/text`, `/delete`, `/related-pick`), which are the owner's current web routes; `/api/imports/x-bookmarks-marker`.
+- Needs a step first: release a bot whose script calls `/api/v1`, and let the owner's Bot install it. Check: Settings, Threadsift bot shows that release as the one the bot runs (`select version, skill_version from threadsift_bot`). Without it, check, topics, search, save and bookmark sync answer 404.
+- Confidence: high
+
+
+### H7-1 `BOT_ADDRESSES`, the three old bot addresses
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are answered as `/api/v1/...` only because the released bot script (bot-v24) still calls them.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/http/app.ts:27` (`getPath: servedPath`), `src/targets/node/index.ts:7,22` (the outer app uses it too); `bot/scripts/threadsift.sh:31-34,37` (`route_of`); `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`. Callers of the old three addresses outside the bot: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. Other `/api/items/{id}/...` routes in the search are real unversioned routes and stay.
+- Proof: added by fc8e5564 (2026-12-30, #1449) when the routes moved to `/api/v1`. SR `BOT_ADDRESSES|servedPath` and `api/(items|topics)`: web, Extension and `skills/threadsift-api` do not use the three. AGENTS.md calls it the one standing exception.
+- Must keep working: the bot's `check`, `topics`, `search`, `save`, `bookmarks-send` through `/api/v1`; an unknown path still answers 404 through `unrouted`.
+- Needs a step first: a bot release whose script calls `/api/v1`, installed on the owner's Bot. Check: Settings shows the bot on that release, or `select version from threadsift_bot`.
+- Confidence: high
+
+
+### S61-1 The rule's exception for `BOT_ADDRESSES`, and the three old API addresses behind it
+- Kind: removal
+- What / which older thing it serves: `AGENTS.md` exempts one piece of support from its own rule. That piece answers `/api/items`, `/api/items/batch` and `/api/topics` with the `/api/v1` routes, because the script of the installed bot (bot-v24) still calls the old addresses.
+- Places:
+  - Rule and docs: `AGENTS.md:46` (sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`."), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md:27` ("Move the script ... and drop `BOT_ADDRESSES`"), `CHANGELOG.md:27` (sentence "`/api/items`, `/api/items/batch` and `/api/topics` answer only until the next Threadsift bot").
+  - Code: `src/http/app.ts:15-17` (`BOT_ADDRESSES`), `src/http/app.ts:19-23` (`servedPath`), `src/http/app.ts:27` (`getPath`), `src/targets/node/index.ts:7` and `:22` (the container's outer app uses `servedPath` for the same reason).
+  - Callers to move first: `bot/scripts/threadsift.sh:31-34` and `:37` (`check`, `topics`, `search`, `save`, `bookmarks-send`).
+  - Test tools that lean on the old address: `smoke/saved-item.ts:24` (every smoke that saves an Item), `test-worker/built-worker.test.ts:121` (proves the old address), `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. Change them to `/api/v1/...` in the same step, or they fail.
+- Proof: the only non-test callers of the three bare addresses are the five lines of the bot script. The searches for `"/api/items"`, `/api/items?`, `/api/items/batch` and `/api/topics` found none in `web/`, `extension/` or `skills/`. Added by fc8e5564 (2026-12-30, #1449), whose message says "The installed bot script calls three old addresses, so one map answers them."
+- Must keep working: the owner-only routes that really live under `/api/items/{id}/...` (status, delete, highlights, note, text, related-pick). They are not in the map. The container's outer Hono app and the inner app must still read a path the same way; without the map both use Hono's default.
+- Needs a step first: change the five lines in `bot/scripts/threadsift.sh`, release the bot (bot-v25) and update the owner's Grok Bot. Read-only check: Settings, Threadsift bot, shows the release that the bot runs. Any script of the owner's own that calls the old addresses must move too.
+- Confidence: high
+
+
+### S62-4 Bot compatibility named by roadmap item 3 (`kindForBot`, `BOT_ADDRESSES`, old task kinds)
+- Kind: removal
+- What / which older thing it serves: the installed Grok Bot skill and script, which know the removed task kinds and the addresses from before `/api/v1`.
+- Places: `roadmap.md:27` (the sentences from "Teach the skill the kind `tidy`" to "out of the skill"); `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27`; `src/targets/node/index.ts:7` and `:22`; `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`; `bot/scripts/threadsift.sh:31-34,37`; `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`); `test/bot-kinds-apply.test.ts:27-38`; callers of the old addresses in tests: `smoke/saved-item.ts:24`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`, `test-worker/built-worker.test.ts:121`; docs `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`"), `docs/architecture/ai-tasks-and-providers.md:36`, `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: today's bot script calls `/api/items`, `/api/items/batch` and `/api/topics`, so these three are reachable by today's build only because the script was not moved. The app has no task kind `proposals`: `JOB_KINDS` in `src/core/contract/job-contract.ts:7` holds `tidy`. `ai-tasks-and-providers.md:36` gives the installed skill as the reason. Brought in by d33f7b97 (2026-12-30, #1448) and fc8e5564 (2026-12-30, #1449).
+- Must keep working: the bot must be able to save, search, sync bookmarks and answer a Tidying. The script, the skill and the server change together, not the server alone. `getPath` in both Hono apps returns to the default.
+- Needs a step first: yes. Release the bot with the `/api/v1` addresses and the kind `tidy`, then update the owner's Bot. Check: Settings shows the bot's version beside the expected one.
+- Confidence: high
+
+
+### S63-1 Smoke and Worker tests that call the bot's old addresses (part of the `BOT_ADDRESSES` chain)
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` rewrites `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1/...` for the installed bot script (bot-v24 and older). Two tests use an old address on purpose, one per install target, only to prove this rewrite. All other clients of today's build call `/api/v1`.
+- Places:
+  - In my share: `smoke/saved-item.ts:24` (`savedItem` posts to `/api/items`; used by `smoke/live-reads.ts:32`, `smoke/x-live-flow.ts:140`, `smoke/reader-flows.ts:30` and `readyItem`). Change it to `/api/v1/items`; do not delete the helper.
+  - Same proof for the Worker: `test-worker/built-worker.test.ts:121` (`GET /api/items?q=quokka`; its neighbour with `q=wombat` already uses `/api/v1`).
+  - The rewrite: `src/http/app.ts:2` (`getPath` import), `:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27` (`getPath: servedPath`); `src/targets/node/index.ts:7` and `:22` (the outer app uses `servedPath` too).
+  - The only product caller: `bot/scripts/threadsift.sh:31-34` and `:37` (`route_of`: check, topics, search, save, bookmarks-send). Change to `/api/v1/...`. The bot release files (`bot/RELEASE.sha256`, `bot/SHA256SUMS`, `bot/VERSION`, `bot/CHANGELOG.md`) then change in the normal release step.
+  - Tests of the script that read through an old address: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`.
+  - Docs that exempt it: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`"), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md:27` (plans the move).
+- Proof: commit fc8e5564 (2026-12-30, #1449) moved the agent routes to `/api/v1`. Its message: "The installed bot script calls three old addresses, so one map answers them" and "The tests use the addresses under /api/v1, except those of the bot script and one per target that proves an old address". The diff of that commit moves every other smoke call. Searches: `/api/items` and `/api/topics` without an id over src, web, extension, bot, tools, skills, docs, smoke, test and test-worker. The web app (`web/src/store/api.ts:71,90`, `web/src/paste/batch-api.ts:23`) and the Extension (`extension/lib/save-request.ts:43`) call `/api/v1`.
+- Must keep working: the addresses under `/api/items/{id}/...` (status, opened, text, note, highlights, related-pick, delete). They are current routes of the web app and are not in the map. A Paste through `/api/v1/items` must still be tested on both targets.
+- Needs a step first: the bot. Publish a bot release whose script calls `/api/v1`, and update the owner's Grok Bot, or stop it, before the map goes. Otherwise its check, search, topics, save and bookmark sync get "not found". Read-only check: Bot setup in the app must show the new bot release as installed; the access log should show no request to exactly `/api/items`, `/api/items/batch` or `/api/topics`. Afterwards the general `/api/*` handler (`src/http/app.ts:48`) refuses these addresses.
+- Confidence: high
+
+
+### S63-2 Smoke step waits on the old address of the opened Item
+- Kind: removal (of the old address only; the step itself should be repaired)
+- What / which older thing it serves: `loadsTextCodeBeforeAnyItem` holds back answers of `/api/items...` until the `PostText` file is asked for, to prove that the page asks for the text code before the Item arrives. The Item is now read from `/api/v1/items/{id}`, which the pattern `/\/api\/items/u` does not match. The pattern describes the API from before fc8e5564.
+- Places: `smoke/reader-flows.ts:10` (`itemAnswers`), used at `:18` and `:25`; the caller is `:57`.
+- Proof: the step came with cfde2e19 (2026-12-26, #1311), when the Item was read from `/api/items/{id}`. fc8e5564 (#1449) changed the other smoke addresses but not this one. Today's web client reads the Item with `/api/v1/items/${id}` (`web/src/store/api.ts:41`) and the list with `/api/v1/items` (`:71`). What is left under `/api/items/` is status, opened, text, note, highlights, related-pick and delete, and none of them gives the Reader its text. So the step passes without holding any Item answer.
+- Must keep working: the eager load of the text code (`web/src/reader/post-text-module.tsx:15`). Replace the pattern with one for `/api/v1/items`; do not delete the step for this reason.
+- Needs a step first: none
+- Confidence: high that the pattern is stale (by reading; the browser test was not run). It serves no old client, so it is a leftover, not support.
+
+
+### D1-4 The bot's three old addresses, and the two rules that exempt them
+- Kind: removal
+- What / which older thing it serves: the installed bot script (bot-v24), which calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places:
+  - Code: `src/http/app.ts:15-17` (`BOT_ADDRESSES`), `:19-23` (`servedPath`), `:27` (`getPath: servedPath`), imports `:2` (`getPath`) and `API_V1` stays; `src/targets/node/index.ts:7` and `:22` (outer Hono app uses `servedPath`).
+  - Rules: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`."), `docs/architecture/extension-and-threadsift-bot.md:3` ("One exception stands until the bot's redesign: ..."), `roadmap.md:27` ("Move the script to the addresses under `/api/v1` and drop `BOT_ADDRESSES` ...").
+  - Callers of the old addresses: `bot/scripts/threadsift.sh:31`, `:33`, `:34` (`/api/items`), `:32` (`/api/topics`), `:37` (`/api/items/batch`).
+  - Tests and tools that also use an old address and break with it: `smoke/saved-item.ts:24`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. Move them to `/api/v1/items`.
+  - `CHANGELOG.md:27` tells that the old addresses answer until the next bot.
+- Proof: `served-document.ts` lists only `/api/v1`. `git grep` finds no caller in `web/src`, `extension` or `skills`. In: fc8e5564 (2026-12-30, #1449).
+- Must keep working: `/api/v1/*`. The container mounts `createApp` in an outer app, so check a path there too.
+- Needs a step first: yes. Release and install a bot whose script calls `/api/v1`, then deploy the Instance without the map. Check: Settings, Threadsift bot shows the new version as installed. If the order is turned round, the bot's saves, search and bookmark sync answer 404.
+- Confidence: high
+
+
+### T1-5 `BOT_ADDRESSES`, three addresses for the installed bot script
+- Kind: removal
+- What / which older thing it serves: the Grok Bot script, which still calls `/api/items`, `/api/topics` and `/api/items/batch`.
+- Places:
+  - `src/http/app.ts:2,15-23` (`BOT_ADDRESSES`, `servedPath`), `:27` (`getPath`); `src/targets/node/index.ts:7,22` (`servedPath`)
+  - `bot/scripts/threadsift.sh:31-34,37`
+  - tests that use the old addresses: `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`
+  - docs: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`
+- Proof: a search for these three paths in `test`, `test-worker`, `smoke`, `bot`, `tools`, `extension`, `web` and `src` finds only the lines above. Web and Extension call `/api/v1`. Brought in by fc8e5564 (2026-12-30, #1449).
+- Must keep working: the routes under `/api/v1`, and the other `/api/...` routes that have no `/v1` form (`/api/items/{id}/status`, `/api/imports/x-bookmarks-marker`).
+- Needs a step first: bot. Release a script that calls `/api/v1/...`, install it on the owner's Bot, then drop the map. Afterwards the old addresses answer 404. Check: Settings shows the bot as current on that release.
+- Confidence: high
+
+
+### T2-8 Old addresses and the old Tidying name for installed bots
+- Kind: removal
+- What / which older thing it serves: installed copies of the Threadsift bot. The script in the repository still uses them too.
+- Places:
+  - `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27`
+  - `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`
+  - `bot/scripts/threadsift.sh:31-34,37` (`/api/items`, `/api/topics`, `/api/items/batch`), `bot/skills/threadsift/SKILL.md:61` (kinds `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`)
+  - Tests on the old addresses: `test/request-rights.test.ts:59-62`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`, and `test/openapi.test.ts:112`, which says that none is in the document
+  - Docs: `roadmap.md:27`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: the map rewrites `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1`. It came with fc8e5564 (30 Dec 2026, #1449), `kindForBot` with d33f7b97 (30 Dec 2026, #1448). `BotTaskKinds.work` has only `digest`, `related_pick` and `tidy`, so no current build sends the other kinds that the skill lists. Addresses with an id, such as `/api/items/{id}/status`, are not in the map and are current.
+- Must keep working: `/api/imports`, `/api/ai-tasks` and `/api/bot/install`, which the script calls and the map does not touch, and `getPath` without the map.
+- Needs a step first: release a bot that uses `/api/v1` and knows `tidy`, and update every installed bot. Check: the bot's install page (`GET /api/bot/install`) reports that version on every Instance.
+- Confidence: high
+

@@ -1,0 +1,145 @@
+# H02: history slice 9a49daae to 4b58abf1 (74 commits, 7 to 10 November 2026)
+
+### H02-1 Looking up Items stored under older spellings of an address
+- Kind: removal
+- What / which older thing it serves: Every Paste, Import check, budget check and `url` filter also searches for Items whose stored address is an older spelling (`m.youtube.com`, or a YouTube address with extra query fields). It serves Items saved before #899 (72853412, 1 December) changed the identity rule.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`), `src/core/kernel/link-naming.ts:22-113` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `namingOf`), `link-naming.ts:14` (`addresses` of `Naming`), `link-naming.ts:130` (`firstStored`), `src/features/item/core/captured-page.ts:43` (second half: `identity === parseLink(key).normalizedUrl`). Tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122`.
+- Proof: The commit says: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids". Every write today takes the key from `parseLink` (directly or through `storedLink`, which falls back to it), and `parseLink` rewrites all those YouTube spellings to one. Re-parsing its output gave the same address for 14 awkward inputs I ran. With empty storage only the exact key can match. What must stay is the plain exact lookup, the short-link branch (`alias`) and `YOUTUBE_HOSTS` / `youtubeAddress`.
+- Needs a step first: Only if the owner keeps a library (or an Export) from before 1 December: such Items need their `normalized_url` rewritten once, and two Items with the same new address need merging. Otherwise a Paste would create a second Item.
+
+### H02-2 Second parse of the stored address in `spellingOf`
+- Kind: removal
+- What / which older thing it serves: `spellingOf` runs `parseLink` on the stored `normalizedUrl` before it compares. That only matters for a key stored under an older identity rule (same commit as H02-1).
+- Places: `src/core/contract/link-place.ts:14`; callers in `link-place.ts:47`, `src/features/x/core/x-check-refresh.ts:35`, `x-intake-answer.ts:82`, `x-passage-withdraw.ts:41,49`, `x-reply-drop.ts:61`.
+- Proof: All callers pass an Item row, whose key is already `parseLink` output. `parseLink(originalUrl).normalizedUrl === normalizedUrl` gives the same answer. The comparison itself stays: a short link's `originalUrl` differs from its key.
+- Needs a step first: same as H02-1
+
+### H02-3 CHECK of `thread_comments` still accepts `'reddit'`
+- Kind: removal
+- What / which older thing it serves: Comment rows of Reddit threads, which #1438 (1a54df54) stopped reading and `0002_one_digest.sql` deleted.
+- Places: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`, the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the sister table `threads` already allows only `x` (`thread-tables.ts:33`), and only X readers and a supplied X thread produce comment rows. The docs say it stays only because a migration must not rebuild tables, which a single new baseline makes moot.
+- Needs a step first: new baseline (or a rebuild of `thread_comments`)
+
+### H02-4 `source` column of `threads` and `thread_comments`
+- Kind: removal, my choice
+- What / which older thing it serves: The column told Reddit threads from X threads. Since #1438 it holds the constant `x`.
+- Places: `src/core/schema/thread-tables.ts:23,28-33,41` and the two composite foreign keys; `src/core/schema/item-tables.ts:72` (`items_id_source`, exists for those keys); `item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:45,52,62,90,108` (`Owner.source`); `src/features/item/core/thread-removal.ts:40`; the columns in `src/features/backup/core/backup-tables.ts`.
+- Proof: No read distinguishes two values; `thread-removal.ts:40` filters on the only possible one. The remaining effect is that the database refuses a thread on an Item that is not from X. The writers guarantee that already: `saveThread` refuses a link without a status id (`src/features/paste/core/thread-paste.ts`), and only `xReader` returns a thread. If he wants the database to keep that guard, this stays. A plain foreign key on `items.id` must replace the composite one, because of the cascade.
+- Needs a step first: new baseline; changes the Export layout
+
+### H02-5 Comment ids may hold letters and capitals
+- Kind: removal
+- What / which older thing it serves: Reddit comment ids (base 36), from cc67dbce and 0495dfcb. Comments are X replies now, whose ids are digits.
+- Places: `src/core/contract/comment-id.ts:3-9` (`COMMENT_ID_MAX`, `CommentId` with `[A-Za-z\d]` and `.toLowerCase()`); users `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`, and `src/core/contract/x-wire.ts:9` (`X_STATUS_ID_MAX = COMMENT_ID_MAX`).
+- Proof: Comment rows get their id from `XReply.id`, which is `StatusIdSchema` (`x-wire.ts:11,74`). The other ids are the made-up `more_<n>` rows, which `CommentId` refuses anyway. `StatusIdSchema` can take its place. A wrong id with letters is then refused by the schema instead of by "no such comment".
+- Needs a step first: none
+
+### H02-6 Nested "more" rows and comments without an author
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more" marks inside a branch, and deleted Reddit authors.
+- Places: `src/core/contract/comment-view.ts:115` (`|| shown.has(row.parentId)`) and `:126`; `src/core/contract/comment-node.ts:25` (`parentId` and `depth` of the kind `more`); `comment-node.ts:15` (`author` nullable for the kind `comment`); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/features/source/core/thread-parse.ts:10` (`ParsedThread.author` nullable).
+- Proof: #1438 cut `moreNode` down to one position argument: `parentId: null, depth: 0` always (`src/features/source/core/thread-rows.ts:16-31`), written once at the end of a thread. A reply's `author` is a required string (`thread-parse.ts:38`), and a withdrawn reply loses its whole row (`thread-removal.ts:46`). The database column `author` stays nullable, because the `more` row has none.
+- Needs a step first: none
+
+### H02-7 Reader and Note draw comments of other sources than X
+- Kind: removal
+- What / which older thing it serves: The `u/name` line above a Reddit comment.
+- Places: `web/src/reader/KeptComment.tsx:91-106` (`source` prop, the `source !== "x"` branches, `.cm-author`), `web/src/reader/reader.css:534` (`.cm-author`), the `source` prop passed down through `web/src/reader/Comments.tsx` (`Node`, `Row`, `Replies`, `Thread`), and the `source` parameter of `commentLines` / `commentSection` in `src/features/item-note/core/item-note.ts`.
+- Proof: Only X Items can hold comments (see H02-3 and H02-4), so `source` is always `x` there. The "Author" mark on the post author's replies (`byAuthor`) stays. `handleOf` with Reddit stays for the Item's own author.
+- Needs a step first: none
+
+### H02-8 "removed" and "from a bot" in the texts about left-out comments
+- Kind: removal
+- What / which older thing it serves: The filter for AutoModerator, `[deleted]` and `[removed]`, which #1438 deleted from `comment-filter.ts`.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`), `web/src/reader/reader-text.ts:97` (`ALL_REMOVED`).
+- Proof: `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4`) now drops only an empty body or a short agreement. A reply that X removed is deleted, not marked. Only the words "removed" and "from a bot" go; the two messages stay.
+- Needs a step first: none
+
+### H02-9 Branch for Reddit and other known links in the page reader
+- Kind: removal
+- What / which older thing it serves: Title-only reading of a Reddit, X or GitHub page by the general reader.
+- Places: `src/features/source/core/details.ts:120`, its parameter `link` (`:115`), the `null` in `titleOnly` (`:79`), the argument at `src/features/fetch/core/page-source-reader.ts:36`, and `test/source-rules.test.ts:81`.
+- Proof: `readerOf` (`src/features/fetch/core/source-readers.ts`) gives Reddit, X and GitHub links to their own readers first (`githubReader.takes` is exactly kind `github-repo`, `redditReader.takes` is source `reddit`, `xReader.takes` is any status address). The page reader also returns early for the remaining Reddit and X pages. `parseLink(address).kind` is therefore always `link` at the only caller. `Found.content: null` itself stays, because the Reddit title read uses it.
+- Needs a step first: none
+
+### H02-10 `storeThreadMedia` asks whether the thread is from X
+- Kind: removal
+- What / which older thing it serves: Reddit threads, which had no photos to store.
+- Places: `src/features/item/core/store-media.ts:56` (`|| statusIdOf(job.address) === null`), with the import at `:1`.
+- Proof: The function runs only for content of kind `thread`, which only the X reader returns, for an address that names a status. The `postText === null` half stays.
+- Needs a step first: none
+
+### H02-11 `authors` of a stored thread is optional
+- Kind: removal
+- What / which older thing it serves: Thread kinds without author rows (Reddit).
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`), `src/features/item/core/store-media.ts:62` (`?? []`), `src/features/item/core/x-author-rows.ts:13` (`= []`).
+- Proof: The one builder of a `StoredThread`, `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`), always sets `authors`. Make it required; tests that build a thread by hand may need the field.
+- Needs a step first: none
+
+### H02-12 Delete trigger on `settings`
+- Kind: removal
+- What / which older thing it serves: cdca9772 added three triggers so that writers from before the revision counter also move it.
+- Places: `settings_revision_delete` in `migrations/0000_library.sql:1455` and again `migrations/0002_one_digest.sql:81`.
+- Proof: The only statement in `src` that writes `settings` is the upsert in `src/features/ai/core/provider-row.ts:49`. Nothing deletes the row, and Restore does not touch the table.
+- Needs a step first: new baseline
+
+### H02-13 Insert and update triggers on `settings`
+- Kind: removal, my choice
+- What / which older thing it serves: Same origin as H02-12.
+- Places: `settings_revision_insert`, `settings_revision_update` in `migrations/0000_library.sql:1459,1463` and `migrations/0002_one_digest.sql:85,89`.
+- Proof: They do work today: they are what raises the revision when a Provider is saved. But there is one writer, and the language setting already raises the same counter in code (`languageSet`, `src/features/ai/core/ai-settings-revision.ts:37`). Removal is safe only if the save in `provider-row.ts:49` raises the counter in the same batch; otherwise a job could use old settings unnoticed.
+- Needs a step first: move the increment into the Provider save; new baseline
+
+### H02-14 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The stored reading position, which the app no longer writes or reads.
+- Places: `src/core/schema/item-tables.ts:19-20,30-35,54,66` (column, its CHECK and `items_read_at_end_check`), `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`, the migrations.
+- Proof: No other place in `src` or `web` names it. The docs say: "stays, always null, because a table CHECK names it". `opened` (column `read_to_end`) stays.
+- Needs a step first: new baseline
+
+### H02-15 Tests that send the old `fill` field and a list as `content`
+- Kind: removal
+- What / which older thing it serves: The request of an older Extension for a Reddit thread (`content` as a list, `fill: true`).
+- Places: `test/extension-refusals.test.ts:57-63`, `test/batch.test.ts:197-198`.
+- Proof: Neither field form exists in `save-wire.ts` any more, and today's Extension sends only `url` and `page` (`extension/lib/save-request.ts`, `SaveBody`). The Extension test pins what an old request gets. In the batch test the two entries only stand for "invalid entry", so any invalid entry does the same; keep the test, drop the old shapes.
+- Needs a step first: none
+
+### H02-16 CSS class `field-area`
+- Kind: removal
+- What / which older thing it serves: The large paste field that #1443 (623d12bd) removed.
+- Places: `web/src/frame/page-parts.css:57,70`.
+- Proof: 623d12bd deleted the only `className="field-area ..."`, and a search of the whole repository finds no other use. `.field` in the same rules stays.
+- Needs a step first: none
+
+### H02-17 Highlight status `ambiguous` beside `gone`
+- Kind: unsure
+- What / which older thing it serves: Two reasons for a lost Highlight, from 15075039 (#171). Origin in an older client is not shown.
+- Places: `src/core/contract/highlight-contract.ts:11`, `src/core/contract/highlight-anchor.ts:17-18,89`, `src/core/schema/highlight-tables.ts:20`.
+- Proof: Nothing today treats `ambiguous` differently: the API gives both as `unattached` (`src/features/item/core/highlights.ts:66`), and the Reader shows one sentence for both (`NOT_FOUND`). `gone` is also read by `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38`), together with empty context. So the second value is stored but without effect. That may be plain detail kept on purpose, not a leftover.
+- Needs a step first: new baseline for the CHECK
+
+## Looked old but stays
+- `unsupported-reddit` (`src/core/contract/supplied-page.ts:14,34`): #1438 gave an older Extension as the reason, but any API caller can send a `page` for a Reddit link today, and the refusal protects the rule that no Reddit text is read.
+- `ALIAS_RULE` refusing a share link as an address (`restore-rules.ts:70`): it only refuses, and supports nothing old.
+- `runtime.onInstalled` in `extension/entrypoints/background.ts`: also runs after a first install and a browser update, and gives back access that an interrupted save of the settings left.
+- `placeWithdrawn` and `WITHDRAWN_HINT` (`highlight-places.ts:36-47,140`): used when X withdraws part of a post.
+- Comment stubs `not-saved`, `not-kept` and the one `more` row: X replies can lack a parent or be cut.
+- `isByAuthor` falling back to the handle: pasted threads and the Grok Bot send no author id.
+- Cooldown clamp in `github-cooldown.ts:31`: also needed when the host clock is set back.
+- Clock-moved-back rule in `claimSweep`: a clock step is real.
+- `item_aliases` and `holdsNoRival`: short links and Reddit share links still need them.
+- `SMALL_POLICY` for short links in the fetch job: a normal link can redirect through a short-link host.
+- Fetch results `refused`, `unsupported`, `redirect-limit`: a later refresh can fail after a good opening.
+- Long temporary file names in `parseStoredKey`: a crash today can leave them.
+- `ln -s /data /app/.data` in `Containerfile`: covers an empty `DATA_DIR=` today.
+- `SECTION_TITLES` and `handleOf` for Reddit: Reddit Items have an author and can hold pasted text.
+- AVIF and EXIF sizing, and the `claude` version check: outside files and an installed program vary.
+
+## Covered
+- I read all 74 commit messages in full and checked their renames, removals and migrations against today's tree.
+- Checked in code: links and identity, Paste and save, page/X/Reddit/GitHub readers, threads, comments, Highlights, media, settings revision, jobs schema, Extension save and permission code, comment drawing in the Reader, browser storage names, Containerfile, Renovate and Playwright configuration.
+- Searched the whole repository for words that mark old support, for exports without a user, for unused texts and for unused CSS classes. The export and text search found nothing in `src`, `web` or `extension`.
+- Partial: I did not open every web file (focus, skeleton and paging code) or every page of the docs; there I relied on searches. The design folder and `.impeccable/design.json` were searched only.
+- The migration chain `0000` to `0008` is named only where a candidate touches it.
+- H02-4 and H02-13 were argued from the code; no removal was tried out.

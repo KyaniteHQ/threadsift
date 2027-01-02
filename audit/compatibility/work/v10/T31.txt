@@ -1,0 +1,35 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H02-13 -> T31-20
+- H05-6 -> T31-20
+- H12-38 -> T31-20
+- H12-39 -> R5-T31-951 (`GLOSSARY.md:107`), T08-3 (`docs/architecture/ai-tasks-and-providers.md:34`; it also offers the short sentence that keeps "There is no table of old names."). Note for the report: in k8, T08-12 says `GLOSSARY.md:107`, `:143` and `:171` stay, while R5-T31-951 offers their removal as "my choice". The find brings no new fact on this
+- Q14-10 -> T31-20
+- Q14-12 -> T31-23 (the same 30 names; `design/system/theme.css:9` is its first place, and the range `:9-80` in the find only spans the names)
+- U4-3 -> T31-23
+- U4-9 -> T31-21
+- U4-13 -> T31-8 (the three `word-spacing` lines), R3-T31-3 (the two `letter-spacing: normal` lines: stays, tidying only)
+- U4-21 -> R4-T31-9 (third place)
+- U4-26 -> R4-T31-9 (part), margin of paragraphs at `web/src/library/waiting-links.css:6-8`: stays, tidying only
+- U4-33 -> T31-17
+- U4-37 -> T31-22 (`--btn-bg`, `--read-text`, `--off-edge`), R1-T31-7 (`--ctl-hw`: stays)
+
+## Changes to known entries
+None.
+
+## New entries
+### R9-T31-1 The stand-in font for Literata at weight 480
+- Class: A was claimed (the removed Styles Ink and Reading room), but a Style of today uses it
+- Verdict: stays
+- Merged from: Y46-8
+- What it is, and which older thing it serves: a `@font-face` that gives a system serif the measures of Literata while the real font loads. No rule asks for exactly 480 since f2110d1e (2026-12-24, #1145) removed Ink and Reading room. The browser still picks this face for the quotes of the Style Field.
+- Places:
+  - `design/system/styles/fallback-faces.css:145-155` (`"Literata Fallback"`, weight 480): keep
+- Proof: Field sets `--f-quote` to `"Literata Variable", "Literata Fallback", serif` (`design/system/styles/field.css:61`) and `--w-quote: 500` (`design/system/styles/field.css:69`). `.hp-quote` reads both (`web/src/highlights/highlights-page.css:27`, `:29`). "Literata Fallback" has the weights 400, 480 and 700. For a wanted weight of 500, the matching rules of CSS first look for 500 itself and then for the nearest lighter weight, so 480 wins. Both values of Field were already there in 5218ebc4 (2026-12-24, #1140), which brought the face, so it served Field from the start.
+- What you tried to save it: this is the attempt to prove it dead. (1) No exact user: true, `git grep` finds 480 as a weight only in this face, but matching does not need an exact weight. (2) The 400 face could do the same work: it would be chosen, but its measures differ (`size-adjust` 115.96% against 117.95%), so the stand-in text would be about 1.7% narrower. The values grow from 400 to 480, so 480 is most likely the closer one for 500 as well.
+- Must keep working, and how to check it: in Field, the quotes on the Highlights page should move as little as possible when Literata arrives on a slow first load. Worked out from the rules and the committed values; a measurement in a browser was not possible, because Chromium does not start in this sandbox.
+- Step first: none
+- Goes before or with: none. Measuring the face again at 500 would be tuning, not a removal
+- Rough lines that go: 0
+

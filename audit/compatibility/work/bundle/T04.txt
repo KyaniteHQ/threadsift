@@ -1,0 +1,436 @@
+<!-- from v1/T04.md -->
+### T04-1 The trigger that watches for a deleted AI settings row
+- Verdict: delete after a step
+- Merged from: B2-1
+- What it is, and which older thing it serves: `settings_revision_delete` raises the AI settings revision when the row of `settings` is deleted. Nothing deletes that row. No older version was found that did, so this is dead code, carried from baseline to baseline.
+- Places:
+  - `migrations/0000_library.sql:1455-1457` (`settings_revision_delete`): leave it out of the new baseline.
+  - `migrations/0002_one_digest.sql:81-83` (the same trigger, made again after the rebuild of `settings`): goes with that file.
+  - No other place names it. `tools/checks/writes/derived-rows.ts:165` (`aiSettingsRevision: KEPT_BY_TRIGGERS`) stays, true through the other two triggers. `test/library-change-triggers.test.ts:19` (`ai_settings_revision: ["settings"]`) stays for the same reason.
+  - `test/tidy-opening.test.ts:108` and `test/x-removed-copies.test.ts:370` delete the row by hand to stage "no Provider": keep, they do not need the trigger.
+- Proof: the only writer of `settings` in `src` is `chosenProviderWrite` (`src/features/ai/core/provider-row.ts:49`), an insert with `onConflictDoUpdate`. A search for `.delete(settings)` and `delete from settings` over `src`, `tools`, `test`, `test-worker` and `smoke` finds only the two tests above. The same search through the history of `src` finds nothing. `settings` is not in `BACKUP_TABLES`, so the undo of a Restore (`src/features/backup/core/restore-undo.ts:18-25`) does not empty it. No foreign key points from it to a parent, so no cascade deletes it. Brought in by cdca9772 (2026-11-08, #146), kept by the baselines up to d912940c (2026-12-28, #1400) and by 71e9f1fc (2026-12-30, #1441).
+- What you tried to save it: removing a Provider in Settings (the API can only choose another one); removing the Grok Bot (deletes `grok_bot_settings`, another table); Restore and its undo (table not included); rebuilding the table in a migration (`DROP TABLE` runs no delete trigger). With the trigger gone, the typecheck, both tests above, `library-change-triggers` and `one-digest-migration` pass.
+- Must keep working, and how to check it: a change of Provider or model makes a check that began before it stale. That needs `settings_revision_insert` and `settings_revision_update`, read by `settingsAsLoaded` (`src/features/ai/core/ai-settings-revision.ts:13`). Check: `pnpm exec vitest run test/library-change-triggers.test.ts test/tidy-opening.test.ts test/x-removed-copies.test.ts`.
+- Step first: no data to convert. The one conversion of each real database runs ``DROP TRIGGER IF EXISTS `settings_revision_delete`;``. Read-only check: `select name from sqlite_master where type = 'trigger' and name = 'settings_revision_delete';` gives no row afterwards.
+- Goes before or with: the single baseline.
+- Rough lines that go: 8 (4 in each file)
+
+<!-- from v1/T04.md -->
+### T04-2 Ten update triggers on tables whose rows are never updated
+- Verdict: my choice, delete after a step
+- Merged from: B2-2
+- What it is, and which older thing it serves: eight `library_changes_<table>_update` triggers (`topics`, `tags`, `digest_x_posts`, `item_aliases`, `item_tags`, `pending_pages`, `related_items`, `supplied_digests`) and two `item_revisions_<table>_update` triggers (`item_tags`, `related_items`). Today's build only inserts and deletes rows of these tables. The triggers exist because the generators make insert, update and delete for every table. They serve no known older version.
+- Places:
+  - `migrations/0000_library.sql`: the triggers that start at `:946` (`topics`), `:1012` (`tags`), `:1057` (`digest_x_posts`), `:1181` (`item_aliases`), `:1227` (`item_tags`, change log), `:1243` (`item_tags`, revision), `:1383` (`pending_pages`), `:1422` (`related_items`, change log), `:1435` (`related_items`, revision), `:1472` (`supplied_digests`): leave out of the new baseline.
+  - `src/features/backup/core/library-change-triggers.ts:80-103` (`triggersOf`): make the update trigger only for a table that has one. This needs a new marker for the eight tables, for example on `ChangeSource` (`src/features/backup/core/library-changes.ts:82-86`).
+  - `src/features/backup/core/library-change-triggers.ts:56` (`left = log.sharing === undefined ? ...`): only `item_tags` has `sharing` (`orderedPerItem`, `src/features/backup/core/backup-tables.ts:105`), so this becomes `log.columns`.
+  - `src/features/item/core/item-revision-triggers.ts:30-31` (`PARTS` for `item_tags` and `related_items`): `events: ["insert", "delete"]`. The list already allows this, see `thread_comments` at `:33`.
+  - `test/library-change-triggers.test.ts:63-80` and `:148-160` compare the generators with the database: no edit, but generator and SQL must change together.
+  - `docs/architecture/export-backup-and-restore.md:11`: no edit needed; the tool still writes the right triggers.
+- Proof: a list of every `.update(...)` in `src` holds none of the eight tables. Their inserts are plain or use `onConflictDoNothing` (`src/features/catalog/core/catalog-names.ts:42-43`, `src/features/item/core/captured-page.ts:129`, `src/features/paste/core/short-link-aliases.ts:53`, `src/features/backup/core/restore-rows.ts:98`). Replacements are a delete and an insert (`src/core/digest-state/item-tags.ts:24-40`, `src/core/digest-state/supplied-digest.ts:91-114`, `src/features/related/core/related-write.ts:20`). The only `set null` foreign key on an exported table is `x_authors.picture_media_id` (`src/core/schema/thread-tables.ts:97`), which is another table. Brought in by b18827cf (2026-12-20, #1092), kept by d912940c (#1400).
+- What you tried to save it: a rename of a Tag or Topic (no such write exists; a known key keeps its stored name), Tidy up and corrections (they delete and insert `item_tags`), a new supplied Digest, a second capture of a page, Restore and its undo, cascades. With aborting update triggers on all eight tables, only two hand-written test statements hit one: `test/digest-placed.test.ts:163` (`update tags`) and `test/x-withdraw-rows.test.ts:53` (`update supplied_digests`). Neither runs an Export. With the ten triggers removed from generators and SQL, 14 test files pass, among them `library-change-triggers`, `export-changes`, `tidying`, `correction` and `digest-placed`.
+- Must keep working, and how to check it: all insert and delete triggers of these tables, except those in T04-3. All update triggers of `items`, `digests`, `highlights`, `notes`, `media`, `github_repos`, `imports`, `bookmark_window`, `waiting_links`, `threads`, `thread_comments`, `x_posts`, `x_authors` and `jobs`, because today's code updates those rows. Check: `test/library-change-triggers.test.ts`, `test/export-changes.test.ts`.
+- Step first: no data to convert. The conversion of each real database runs `DROP TRIGGER IF EXISTS` for the ten names. Read-only check: `select name from sqlite_master where type = 'trigger' and name glob '*_update' and tbl_name in ('topics','tags','digest_x_posts','item_aliases','item_tags','pending_pages','related_items','supplied_digests');` gives no row afterwards.
+- Goes before or with: the single baseline; together with T04-3, because both need the same marker in the generator.
+- What you lose (only for "my choice"): a safety net. If later code starts to update such a row and nobody adds the trigger, a running Export misses the change, and for the two revision triggers an open tab does not notice it. No test would fail. The triggers cost nothing while they do not fire, and the generator gains a short list of exceptions. So the gain is small.
+- Rough lines that go: about 55 of SQL; the generator gains about 5
+
+<!-- from v1/T04.md -->
+### T04-3 Seven delete triggers that never matter
+- Verdict: my choice, delete after a step
+- Merged from: B2-3
+- What it is, and which older thing it serves: made by the same generators as T04-2, with no known older version behind them.
+  - `library_changes_tags_delete`, `library_changes_topics_delete`, `library_changes_imports_delete`, `library_changes_bookmark_window_delete`: such rows are deleted only by the undo of a Restore, when no Export can run, so their condition is false.
+  - `library_changes_jobs_delete`: it can fire, but only when an Item is deleted. It then logs the same key as `library_changes_items_delete`.
+  - `item_revisions_notes_delete`, `item_revisions_github_repos_delete`: these rows go only with their Item, or in the undo of a Restore shortly before it.
+- Places:
+  - `migrations/0000_library.sql`: the triggers that start at `:951` (`topics`), `:991` (`bookmark_window`), `:1017` (`tags`), `:1100` (`github_repos`, revision), `:1172` (`imports`), `:1276` (`jobs`), `:1358` (`notes`, revision): leave out of the new baseline.
+  - `migrations/0002_one_digest.sql:58` and `migrations/0006_tidy.sql:54` (`library_changes_jobs_delete` again): go with those files.
+  - `src/features/backup/core/library-change-triggers.ts:97-101` (the delete trigger in `triggersOf`): skip it for the five tables, with the marker of T04-2.
+  - `src/features/item/core/item-revision-triggers.ts:28` and `:35` (`PARTS` for `notes` and `github_repos`): `events: ["insert", "update"]`.
+  - `test/library-change-triggers.test.ts`: no edit; generator and SQL must change together.
+- Proof: no `.delete(...)` of `tags`, `topics`, `imports`, `bookmarkWindow`, `jobs`, `notes` or `githubRepos` in `src`. An emptied Note is saved as an empty body (`src/features/item/core/notes.ts:52`). The one generic delete is `undoUnit` (`src/features/backup/core/restore-undo.ts:58-60`). The start of a Restore ends every running Export in the same batch (`endedExport` in `src/features/backup/core/restore-start-clearing.ts:19`, used at `src/features/backup/core/restore-start.ts:40-43`). Both ways to start an Export go through `heldBatch` or its guard (`src/features/backup/core/export-start.ts:24`, `src/features/backup/core/daily-copy.ts:89`), which refuses while a Restore holds the library, and `cancelling` and `cancel-failed` count as holding (`src/core/schema/restore-tables.ts:28-33`). `exports` and `restores` rows are never deleted, so a job goes only with its Item. Brought in by b18827cf (2026-12-20, #1092).
+- What you tried to save it: a Daily copy that starts during the undo (refused by the guard); an Export that still runs when the Restore starts (ended in that batch); an Item deleted while its job runs during an Export (`library_changes_items_delete` logs the Item); a tab that shows an Item during the undo. In that last case the Note of the Item disappears without a higher revision for the few seconds until the Item itself is gone. Every write is refused during that time, so nothing can be saved on the old revision. With the seven triggers removed, `restore-cancel-traces`, `restore-run`, `restore-deletion`, `export-changes`, `export-lifecycle`, `item-detail-edits` and `library-change-triggers` pass.
+- Must keep working, and how to check it: all other delete triggers. `library_changes_notes_delete` and `library_changes_github_repos_delete` stay, because an Item can be deleted while an Export runs (`test/library-change-triggers.test.ts:83-133`).
+- Step first: no data to convert. The conversion of each real database runs `DROP TRIGGER IF EXISTS` for the seven names. Read-only check: `select name from sqlite_master where type = 'trigger' and name in ('library_changes_tags_delete','library_changes_topics_delete','library_changes_imports_delete','library_changes_bookmark_window_delete','library_changes_jobs_delete','item_revisions_notes_delete','item_revisions_github_repos_delete');` gives no row afterwards.
+- Goes before or with: the single baseline; together with T04-2.
+- What you lose (only for "my choice"): the same safety net as in T04-2. A later feature that deletes a Tag, a Topic, an import cursor or a single Note has to add the trigger again, and no test reminds you. The gain is small.
+- Rough lines that go: about 35 of SQL, counting the two repeats
+
+<!-- from v1/T04.md -->
+### T04-4 The part of the update triggers that handles a changed key
+- Verdict: my choice, delete after a step
+- Merged from: B2-4
+- What it is, and which older thing it serves: the `library_changes` update triggers also log the old key of a row when its key changed (`... json_array(OLD.key) WHERE OLD.key IS NOT NEW.key`). The `item_revisions` ones raise both `OLD.item_id` and `NEW.item_id`. Today only the `generation` in the keys of `threads` and `thread_comments` ever changes. For every other table this part never logs anything. It serves no known older version.
+- Places:
+  - `migrations/0000_library.sql`, one statement each to leave out: `:962` (`items`), `:988` (`bookmark_window`), `:1028` and `:1030` (`digests`), `:1085` (`github_repos`), `:1111` and `:1113` (`highlights`), `:1169` (`imports`), `:1314` and `:1316` (`media`), `:1343` (`notes`), `:1592` (`x_authors`), `:1605` (`x_posts`).
+  - `migrations/0004_waiting_links.sql:26` (`waiting_links`): the same.
+  - The same statements of the tables in T04-2 (`:948`, `:1014`, `:1059`, `:1183`, `:1185`, `:1229`, `:1231`, `:1385`, `:1424`, `:1474`, `:1476`) go with their triggers there.
+  - `migrations/0000_library.sql:975`, `:1044`, `:1045`, `:1097`, `:1126`, `:1330`, `:1355`, `:1536` and `migrations/0002_one_digest.sql:197`: `IN (OLD.x, NEW.x)` becomes `IN (NEW.x)`.
+  - `src/features/backup/core/library-change-triggers.ts:53-59` (`updateStatements`): return the second statement only for `threads` and `thread_comments`.
+  - `src/features/item/core/item-revision-triggers.ts:14` (`ROWS.update`): `["NEW"]`.
+- Proof: apart from `generation` in `threads` and `thread_comments`, the `set` lists of all updates in `src` name no key column: `item-rows.ts:11-42`, `item-withdrawal.ts:51-78`, `highlight-places.ts:83-98`, `highlight-note.ts:67-70`, `thread-removal.ts:29-33` and `:60-74` (all in `src/features/item/core/`), `src/core/digest-state/digest-stored.ts:131-137`, `src/core/digest-state/digest-opening.ts:55-58`, `src/core/waiting-links/waiting-rows.ts`, `src/features/paste/core/bookmark-window.ts:33-39`. The upserts keep the key they conflict on. The upsert of a made picture sets `item_id` and `source_url` to the values it just conflicted on (`src/features/item/core/made-picture.ts:129-132`).
+- What you tried to save it: a corrected Waiting link (an insert and a delete, `waiting-rows.ts:85-95`), a new Digest (a delete and an insert, `digestReplaced`), a changed link of an Item (no write exists). With triggers that abort on a changed key, only one hand-written test statement hit one, in `test/item-withdraw-neighbour.test.ts:142`. That test also shows the exception is real: `generation` moves in `latestThreadMoved` (`src/features/item/core/thread-removal.ts:29-33`), so the mechanism itself has to stay.
+- Must keep working, and how to check it: the old key of `threads` and `thread_comments` (`migrations/0000_library.sql:1507`, `migrations/0002_one_digest.sql:185`), or an Export that runs while a thread moves to a new generation keeps a stale record. Also `moved(...)` for the file keys (`:963` `post_text_key`, `:1317` `file_key`), which really change. Check: `test/export-changes.test.ts`, `test/library-change-triggers.test.ts`.
+- Step first: no data to convert. The conversion of each real database drops and creates the changed update triggers from the new generator output. Check: `test/library-change-triggers.test.ts` compares the text of the triggers in a fresh database; for a real one, compare `select name, sql from sqlite_master where type = 'trigger' order by name` with a fresh database.
+- Goes before or with: the single baseline; after T04-2 and T04-3.
+- What you lose (only for "my choice"): later code that changes a key would leave the old row in a running Export, and no test would fail. One rule for all tables becomes a rule with two exceptions. I would keep this one: it saves about 14 lines of generated SQL, saves no code, and two tables need the mechanism anyway.
+- Rough lines that go: 13 SQL statements beyond T04-2; code stays about the same size
+
+<!-- from v1/T04.md -->
+### T04-5 Printing the triggers of single tables
+- Verdict: my choice, delete now
+- Merged from: B2-8
+- What it is, and which older thing it serves: `node tools/checks/library-change-triggers.ts <table> ...` prints only the triggers of the named tables. That helps when a migration adds or rebuilds one table. A baseline needs the whole list. It serves no particular older version, only later migrations.
+- Places:
+  - `tools/checks/library-change-triggers.ts:4-8`: replace with `const triggers = [...libraryChangeTriggers(), ...itemRevisionTriggers()];`.
+  - `src/features/backup/core/library-change-triggers.ts:105-115` (`libraryChangeTriggers`): no parameter; `return CHANGE_SOURCES.flatMap((source) => triggersOf(source));`. The error at `:111` goes.
+  - `src/features/item/core/item-revision-triggers.ts:107-115` (`itemRevisionTriggers`): no parameter; return the whole list. The filter at `:110-114` goes.
+  - `docs/architecture/export-backup-and-restore.md:11`: keep the sentence. A rebuilt table still needs its triggers, and the tool still prints them; add "copy those of the table".
+- Proof: a search of the whole repository finds two callers of the two functions: this tool and `test/library-change-triggers.test.ts:65` and `:150`, which pass no argument. No script in `package.json` and no workflow runs the tool with table names. The tool and the parameters came with b18827cf (2026-12-20, #1092).
+- What you tried to save it: the single baseline itself (needs the whole list), the rebuild of a table before v1.0.0 (can use the whole list). Nothing at run time calls it.
+- Must keep working, and how to check it: the whole list. `node tools/checks/library-change-triggers.ts` prints it, and `test/library-change-triggers.test.ts` compares it with the database.
+- Step first: none
+- Goes before or with: nothing. It is handy while you write the baseline conversion, so do it last.
+- What you lose (only for "my choice"): the author of a later migration that rebuilds one table picks its two to six triggers out of 94 by hand.
+- Rough lines that go: 12
+
+<!-- from v1/T04.md -->
+### T04-6 Cancelling a Restore in one step after its undo gave up
+- Verdict: delete after a step
+- Merged from: B2-10
+- What it is, and which older thing it serves: the state change `cancel-failed` to `cancelled`. It is a short cancel for a Restore that wrote no record. A Restore only becomes `cancel-failed` when an undo gave up, and an undo starts only for a Restore that did write. So the two conditions never hold together. It is dead code.
+- Places:
+  - `src/features/backup/core/restore-lifecycle.ts:16` and `:27` (`STOPPABLE`, `cancelUnwritten`): `cancelUnwritten` gets its own list `["running", "paused", "failed"]`. `undo` at `:28` keeps all four states.
+  - `migrations/0000_library.sql:1209` (`restores_update_guard`): remove `, 'cancel-failed to cancelled'`. Keep `'cancel-failed to cancelling'`.
+  - `test/restore-lifecycle.test.ts:159` (row "cancel before the first record"): `from: ["running", "paused", "failed"]`. The tests derive the refused changes from this table, so they then prove that the database refuses the change. `STOPPABLE` at `:51` stays for the row at `:165`.
+- Proof: `cancel-failed` is written only by `giveUpUndo`, from `cancelling` (`restore-lifecycle.ts:30`, `:191-193`). `cancelling` is written only by `undoStarted`, whose condition is `wrote = 1` (`:181-189`). `wrote` is written in one place, as `true` (`libraryWritten`, `:225-230`), and a new row starts with 0 (`restores_insert_guard`, `migrations/0000_library.sql:1193-1199`). `unwrittenCancelled` needs `wrote = 0` (`:173-179`). The trigger came with d912940c (2026-12-28, #1400).
+- What you tried to save it: a second Cancel in another tab after the undo gave up (goes to `cancelling` and runs the undo again, unchanged); an undo job that ends late, after its attempts were counted as used up (the end of an undo starts from `cancelling` only, so it changes nothing); a Cancel that races with the first record (decided by `wrote` inside the guarded batch). In a run with triggers that abort on this change and on a `wrote` that goes back to 0, only the hand-staged rows of `test/restore-lifecycle.test.ts` hit them. After the removal the typecheck passes, and so do all 178 tests of that file, `restore-cancel`, `restore-cancel-traces` and `restore-worker` (D1).
+- Must keep working, and how to check it: Cancel of a Restore that is `cancel-failed` starts the undo again and ends `cancelled`; Cancel before the first record answers at once. Check: `test/restore-lifecycle.test.ts`, `test/restore-cancel-traces.test.ts`.
+- Step first: before the update, make sure that no Restore is open. Read-only check: `select id, state, wrote from restores where state in ('uploading','running','paused','cancelling','cancel-failed');` gives no row. The conversion of each real database drops `restores_update_guard` and creates it again from the new baseline.
+- Goes before or with: the single baseline for the SQL; the code can go earlier. Together with T04-7.
+- Rough lines that go: 1 (it is a narrower rule, not less code)
+
+<!-- from v1/T04.md -->
+### T04-7 An undo of a Restore that wrote nothing
+- Verdict: delete after a step
+- Merged from: found while testing B2-10; no raw candidate names it
+- What it is, and which older thing it serves: `undoUnit` ends at once when the Restore wrote no record. It was added for an undo job that a previous release had queued. The commit says so: "An undo job that the previous release queued for such a Restore is still safe after an upgrade."
+- Places:
+  - `src/features/backup/core/restore-undo.ts:48` (`if (!run.wrote) return endedUnit(db, run, { move: "undone" });`): delete. `endedUnit` stays imported, the end of the function uses it.
+- Proof: `undoUnit` runs only in the phase `undoing` (`src/features/backup/core/restore-phase.ts:49-50`). Only `undoStarted` sets that phase, and only when `wrote = 1` (`src/features/backup/core/restore-lifecycle.ts:181-189`). Nothing sets `wrote` back. The check `restores_phase_check` ties the phase to `cancelling` and `cancel-failed` (`src/core/schema/restore-tables.ts:60-63`). Brought in by 1a57abff (2026-11-20, #649), whose own new Cancel already never starts an undo for such a Restore.
+- What you tried to save it: this line protects against deleting a library, so I looked for any way to reach it: a Cancel that races with the first record, a repeated Cancel, a second attempt of the job, a Restore that failed in its check and new Items saved after that. Each goes through the `wrote` condition inside the same batch that starts the undo. With the line removed, the typecheck, `restore-lifecycle`, `restore-cancel`, `restore-cancel-traces` and `restore-worker` pass.
+- Must keep working, and how to check it: a Cancel of a refused Restore leaves later Items alone. That is `unwrittenCancelled` with `wrote = 0` (`restore-lifecycle.ts:173-179`) and `undoStarted` with `wrote = 1`. Check: `test/restore-lifecycle.test.ts:286-296`.
+- Step first: no old undo may be open, because without this line it would empty the library. Read-only check: `select id, state, wrote from restores where state in ('cancelling','cancel-failed') and wrote = 0;` gives no row. If there is one, let the present build finish the Cancel first.
+- Goes before or with: T04-6. It needs no schema change.
+- Rough lines that go: 2
+
+<!-- from v1/T04.md -->
+### T04-8 The second form of the error "one is already open"
+- Verdict: delete now
+- Merged from: S13-2, S15-3, S45-11, S46-5, A2-10, B2-9
+- What it is, and which older thing it serves: two patterns recognise the database's refusal of a second running Export and of a second open Restore. Each also accepts a second wording, `UNIQUE constraint failed: exports.<column>` or `restores.<column>`. The database uses that wording only for a unique index on plain columns. Both indexes have been on an expression since their first commit, so this never matched. It is a dead fallback.
+- Places:
+  - `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`): becomes `/UNIQUE constraint failed: index 'exports_one_live'/u`.
+  - `src/features/backup/core/restore-upload.ts:14` (`ONE_OPEN_RESTORE`): becomes `/UNIQUE constraint failed: index 'restores_one_open'/u`.
+  - No test, tool or doc names the second wording.
+- Proof: `exports_one_live` is on `"copy_url" is null` (`src/core/schema/export-tables.ts:49-51`, `migrations/0001_daily_copy.sql:5`), before that on `1` (`migrations/0000_library.sql:195`). `restores_one_open` is on `1` (`src/core/schema/restore-tables.ts:64-66`, `migrations/0000_library.sql:330`). The only other unique column of either table is the automatic `id`, which neither insert sets (`src/core/export-runs/export-state.ts:46-57`, `src/features/backup/core/restore-lifecycle.ts:84-101`). Brought in by 706087d0 (2026-11-15, #396) for the Export and ee2b375f (2026-11-15, #428) for the Restore.
+- What you tried to save it: D1, which the finders had not tried. A local D1 with all nine migrations answers `D1_ERROR: UNIQUE constraint failed: index 'exports_one_live': SQLITE_CONSTRAINT (...)`, and the same with `'restores_one_open'`, for a single statement and for a batch. The shorter pattern matches both. `test/daily-copy-races.test.ts:249-251` asserts the form for Node's SQLite. After the change the typecheck, `daily-copy-races`, `export-lifecycle`, `restore-upload` and `restore-worker` pass, but none of them reaches the changed patterns.
+- Must keep working, and how to check it: two starts at the same time, for example from two tabs. The second Export start is told that one is running, and the second upload gets `restore-open`. No test sends a second start through these two patterns: `test/daily-copy-races.test.ts:251` checks only the database's message, and `test/restore-holding.test.ts:33-34` gets its 409 from the library hold. So check by hand after the change: with an Export running, `POST /api/export` answers 409; with an upload open on an empty library, a second `POST /api/restore` answers 409 `restore-open`.
+- Step first: none
+- Goes before or with: nothing. If the baseline ever puts one of these indexes on plain columns, the pattern has to change with it.
+- Rough lines that go: 0 (two shorter patterns)
+
+<!-- from v2/T04.md -->
+### R1-T04-1 Rows for fetched pictures that could not be stored
+- Verdict: delete after a step
+- Merged from: P05-11
+- What it is, and which older thing it serves: when a photo or author picture of a page or X post cannot be downloaded, `media` gets a row with `outcome = 'failed'`, the address and no file. The first version of stored pictures used it to keep a failure reason. That reason is gone, and no feature reads the row any more. Extra code exists only to delete these rows again. The same value `failed` on the made picture (`source_url = 'made:codex'`) is in use and stays.
+- Places:
+  - `src/features/item/core/article-images.ts:24-32` (`NO_DETAILS`): delete; only the failed row used its empty values.
+  - `src/features/item/core/article-images.ts:105-132` (`rowOf`): make a row only for a picture that was read. The parameter `fileKey` and the result are then never null.
+  - `src/features/item/core/article-images.ts:135-138` (`Attempt`), `:140-167` (`stored`) and `:190-210` (`withSavedImages`): a failed download gives `row: null`. Let `lost` carry the address, role and position of the picture instead of `true`, and look up the saved picture by that address. Without this change a stored picture is lost when it cannot be loaded again.
+  - `src/features/item/core/withdrawal-read.ts:71` (`passageReads`): only `isNotNull(media.fileKey)`; the import `or` at `:1` goes.
+  - `src/features/x/core/x-passage-writes.ts:2` (import `PHOTO_NOT_SAVED`), `:37` (`parts` in the parameter), `:39` (`unsaved`) and `:42` (`if (key === null) return unsaved`): delete. A null key gives `false`. The constant itself stays, `src/features/item/core/store-media.ts:21` writes the words.
+  - `src/features/item/core/item-rows.ts:39-42` (`namedFilesMissing`): `db.delete(media)` with the same `where`, instead of turning the row into a failed one. This is the other writer of such rows: a Restore whose zip lacks a file.
+  - `test/fetch-image-waits.test.ts:77-84`: expect no rows.
+  - `test/item-writers-neighbour.test.ts:96-98` and `:106-108`: `touched: [REVISED, "media"]`, and "removes" instead of "marks" in the two names.
+  - `test/x-posts.test.ts:131-167`: drop `failedLeft`, the inserted failed row and the second case; expect 0 rows. `:169-185` ("deletes every record of a photo that was not saved..."): delete.
+  - `test/x-removed-copies.test.ts:88` (`"media.source_url"` in `PLACES`): delete. The address of a gone photo is then no longer stored at all.
+  - `test/write-order.test.ts:67-91`: give it a stored picture, or `images: []` and expect `["someone", null, null]`. `test/made-picture.test.ts:269-272` and `:289`: no failed own photo; use `[]` and only the stored row.
+  - `docs/architecture/decisions-and-evidence.md:52`: delete. The line explains only how to delete these rows.
+  - Stays: the column `outcome`, its two values, the CHECK `media_stored_has_file`, `MEDIA_RULE` (`src/features/backup/core/restore-rules.ts:66-68`), `test/table-rows.ts:84-97`, `test/restore-row-rules.test.ts:45`, and every filter `outcome = 'stored'`, because the made picture still has both values.
+- Proof:
+  - Writers of a failed row: `article-images.ts:118`, `item-rows.ts:41`, and `src/features/item/core/made-picture.ts:70` for the made picture.
+  - Readers: every read of `media` for a screen, the API or a file asks for `stored` or for a file key (`src/features/item/core/media-reads.ts:10,29,56`, `media-writes.ts:16,23`, `image-serving.ts:33`, `x-reader-columns.ts:10`, `made-picture.ts:44`). Only `withdrawal-read.ts:71` asks for `failed`, in order to delete. `docs/architecture/decisions-and-evidence.md:52` says it too: "the app shows these rows nowhere".
+  - The words "A photo was not saved." are in the post text (`store-media.ts:21`) and do not come from the row.
+  - History: brought in by 2ab51b74 (2026-11-09, #182) with a reason per row. d912940c (2026-12-28, #1400) removed `media.reason` because it "had no reader". 190f4993 (2026-12-27, #1321) added the deletion on withdrawal.
+- What you tried to save it:
+  - A picture that fails on a later fetch must keep the stored file (`docs/architecture/decisions-and-evidence.md:75`). That reads the stored row, not the failed one, so it works once `lost` carries the address.
+  - A picture that the site refuses must lose its old row. `mediaWrites` deletes every address that is not in the new list (`media-writes.ts:58-61`).
+  - "Do not try a refused picture again": the fetch itself holds that (commit text of d912940c); no later fetch reads the row.
+  - An author whose picture failed: `x_authors.picture_media_id` is then null (`x-author-rows.ts:26-32`) and the Reader shows no picture, as today.
+  - A Restore with a missing file: the foreign key sets `picture_media_id` to null on delete (`src/core/schema/thread-tables.ts:96`). A missing made picture is drawn again with or without the row, because the position stays below the limit of three empty answers (`made-picture.ts:45`).
+  - The made picture counts its empty answers in the failed row (`made-picture.ts:45,131`; `docs/architecture/ai-tasks-and-providers.md:50`). This is real, so that part stays. One small difference: a cut with the words "A photo was not saved." no longer resets this count. Nothing depends on it, and a new Digest or fetch still resets it.
+  - With the code changed in the copy, the typecheck passed. Of 26 test files on media, X removal, Export and Restore, 22 passed. The 6 failing tests in the other 4 files (`fetch-image-waits`, `item-writers-neighbour`, `x-posts`, `x-removed-copies`) only assert that the row exists or that it is deleted.
+- Must keep working, and how to check it: a picture that cannot be loaded again keeps its stored file; an X photo that failed leaves the words in the text; the third empty answer of Codex stops the made picture. Run `test/item-files.test.ts`, `test/fetch-replaced-files.test.ts`, `test/fetch-image-waits.test.ts`, `test/x-author-pictures.test.ts`, `test/made-picture.test.ts`, `test/x-posts.test.ts`, `test/x-removed-copies.test.ts`, `test/item-writers-neighbour.test.ts`, `test/restore-deletion.test.ts`. `test/save-again.test.ts:348` ("keeps the picture of an article that the site no longer sends") covers the first case; it passed in the copy.
+- Step first: delete the old rows on every Instance. Otherwise the address of a photo from a post that X later reports gone would stay, because nothing looks for it any more. Read-only check: `select count(*) from media where outcome = 'failed' and source_url <> 'made:codex';`. Conversion, with the Instance stopped or together with the baseline conversion: `delete from media where outcome = 'failed' and source_url <> 'made:codex';`. Run it after the new build is in place or while nothing fetches, because the old build writes new ones. An Export made before this brings such rows back, so make a fresh Export afterwards, and run the statement again after restoring an older one.
+- Goes before or with: no schema change. The conversion fits into the one for the single baseline (T01-1).
+- Rough lines that go: about 25 of code, 45 of tests, 1 of docs
+
+<!-- from v3/T04.md -->
+### R2-T04-1 Following a group of tables that is spread into `BACKUP_TABLES`, in `check:writes`
+- Verdict: my choice, delete now
+- Merged from: P29-4
+- What it is, and which older thing it serves: `check:writes` reads the names of the backed-up tables from the source of `BACKUP_TABLES`, to demand that each write of them asks whether a Restore holds the library. One branch also follows a whole group of tables spread into that list. The only such group was `...PROPOSAL_TABLES`, the tables of the removed Proposals.
+- Places:
+  - `tools/checks/writes/write-findings.ts:155-166` (`add` in `backupTables`): delete this inner function, with the `else` branch at `:160-164`
+  - `tools/checks/writes/write-findings.ts:168-174` (the loop in `backupTables`): read the properties here, and add the name of each one of the type `Property`. Deleting only the `else` branch leaves the parameter `module` unused, and the type check refuses that.
+  - No test and no doc names it. `test/check-writes.test.ts:24` lists its tables directly.
+- Proof:
+  - Today's `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts:27`) lists every table directly. Spreads stand only inside single entries, such as `item_aliases` at `:29`, and this function does not open those.
+  - 4f09c6d6 (2026-12-28, #1391) brought the branch in, when `...PROPOSAL_TABLES` stood in the list. 71e9f1fc (2026-12-30, #1441) removed that line.
+  - With the function rewritten as above, `check:writes` passes, all 116 tests of the two `check-writes` test files pass, and the type check and the linter find nothing.
+- What you tried to save it: T27-9 keeps shapes that no code has today when an unsafe write would otherwise pass silently. That is so here. I spread a group with the table `notes` into a made-up registry and added an insert that does not ask for the Restore hold. Today the check says that it "can land in a library that a Restore is filling". Without the branch that message is missing, and nothing says so. It is still not "stays": unlike the shapes in T27-9, its one known use was a removed feature, and no code of today reaches it. T27-7 is the same case.
+- Must keep working, and how to check it: a write of a listed table without the hold is refused. `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`
+- Step first: none
+- Goes before or with: nothing. R1-T06-1 and R1-T08-1 change the same file.
+- What you lose (only for "my choice"): if someone later spreads a group of tables into the list again, the check silently stops asking for the Restore hold on those tables. The gain is only a few lines in a tool, so keeping it is also reasonable.
+- Rough lines that go: about 5
+
+<!-- from w6/T04.md -->
+### R5-T04-6 Job-only outcomes in the verification poll
+- Class: A (the verification waiter used to complete an answered task)
+- Verdict: delete now
+- Merged from: Q2-9, S38-10
+- What it is, and which older thing it serves: Before b18827cf a successful callback left verification running with an answer. That commit moved completion into the callback but retained acceptance of this form and added reported, an intermediate failure only jobs use.
+- Places: In `src/features/ai/core/bot-verify-wait.ts:66-73` group the answered and reported inputs in `verifyStage` under one invariant failure. Keep the exhaustive default, applied → answered and failed → failed. Keep both intermediate states in `stateOf` and `stepOf` at `src/features/ai/core/ai-task-progress.ts:13-29,67-90`.
+- Proof: `verifiedByBot` waits for a new id at `src/features/ai/core/bot-verify.ts:24-34`. `VERIFY_OWNER` supplies null jobId at `src/features/ai/core/bot-task-start.ts:40-42,87-90`. Callbacks at `src/features/ai/core/bot-task-rows.ts:68,76` write done or failed in one update via `src/core/ai-tasks/ai-task-lifecycle.ts:27-30,69-76,113-127`.
+- What you tried to save it: A lost timeout race rereads the same autoincrement id at `src/features/ai/core/bot-verify-wait.ts:130` and `src/core/schema/ai-task-tables.ts:12`. It cannot see a partial update.
+- Must keep working, and how to check it: Keep digest parsing, refusal and timeout handling at `src/features/ai/core/bot-verify-wait.ts:122-134`. Check verification with `test/grok-bot-provider-verify.test.ts` and job charge and apply with `test/bot-task-steps.test.ts:28-34`.
+- Step first: none. New verification does not resume a stored task.
+- Goes before or with: independent of T29-8.
+- Rough lines that go: two case aliases replaced by one shared refusal.
+
+<!-- from w6/T04.md -->
+### R5-T04-9 Timeout before any fetcher is named
+- Class: A (the former Reddit thread lookup before plug-in selection)
+- Verdict: delete now
+- Merged from: S13-7
+- What it is, and which older thing it serves: The fetch deadline could expire while waiting for Reddit's `pluginsFirst` database check. Commit 1a54df54 removed that wait and the preceding asynchronous opening step.
+- Places: Delete the pre-claim return in `src/features/fetch/core/plugin-fetch.ts:133` (`pluginPage`). In `src/features/fetch/core/plugin-fetch.ts:33-38` make `failed` take a string and always log the sanitized module and stage.
+- Proof: `attemptFetch` starts the timer after capture at `src/features/fetch/core/fetch-job.ts:26-28`. The only production caller reaches `pluginPage` synchronously with a nonempty list at `src/features/fetch/core/fetch-read.ts:15-17,44-52`. The timer cannot fire between those calls. Remaining failures have a module string from `src/core/kernel/fetcher.ts:19`.
+- What you tried to save it: `isClaimed` calls `claim` directly. Keep the pre-abort check and race in `src/features/fetch/core/plugin-fetch.ts:81-96`. They protect later attempts and even a direct pre-aborted call with a fetcher returns timeout at `src/features/fetch/core/plugin-fetch.ts:53`. No caller passes an empty list to `pluginPage`.
+- Must keep working, and how to check it: Check first claimant and a plug-in ignoring abort in `test/fetch-read.test.ts:235-244,271-278`. Keep timeout handling for matching and fetching at `src/features/fetch/core/plugin-fetch.ts:53-57,112-117`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 5
+
+
+None.
+
+<!-- from w6/T04.md -->
+### R5-T04-16 Second byte unit
+- Class: B
+- Verdict: delete now
+- Merged from: S34-5
+- What it is, and which older thing it serves: An unreachable second choice of B for an out-of-range unit. No older format identified.
+- Places: `web/src/settings/export-text.ts:96` (`scaled`) — delete only `?? "B"` from the interpolation. Keep the tuple at `web/src/settings/export-text.ts:83`.
+- Proof: `web/src/settings/export-text.ts:93-100` starts at index zero and increments by one only below the last index. The interpolation accepts the indexed expression directly without an assertion.
+- What you tried to save it: Rounding may advance the unit, but even an arbitrarily large value stops at TB.
+- Must keep working, and how to check it: Check `byteLabel` with 0, 1024 and 1e30 for B, kB and TB respectively.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+<!-- from w6/T04.md -->
+### R5-T04-18 Recognizing the same running Export after Start
+- Class: A (the running-only rule for a lost Start answer from 31159479, superseded by run identity in 5f5d1273)
+- Verdict: delete now
+- Merged from: S34-7
+- What it is, and which older thing it serves: The old status test survived when Start began comparing Export IDs. Its only distinct effect would be to confirm a running Export with the same ID as the failed one.
+- Places: `web/src/settings/use-backup.ts:84` (`startTask`) — delete the running alternative and retain `now.state !== "none" && now.id !== id`.
+- Proof: `web/src/settings/ExportForm.tsx:151-167` offers Start only from none or failed. The callback captures that render's ID at `web/src/settings/use-backup.ts:119-130` and `web/src/kit/use-settings-action.ts:113-115`. Status reads the actual run at `src/features/backup/core/export-run.ts:52-78`. Only `openedRun` inserts a running row at `src/core/export-runs/export-state.ts:45-67`, with an autoincrement ID at `src/core/schema/export-tables.ts:28`.
+- What you tried to save it: A competing tab can win the insert at `src/features/backup/core/export-start.ts:24-38`. That run still has a different ID. Restore only raises sequence counters at `src/features/backup/core/restore-sequences.ts:17-44`.
+- Must keep working, and how to check it: Check lost replies and unreadable status in `test/lost-answers.test.ts:37-66`. From failed, a different ID confirms Start even after completion. The unchanged failed ID must leave it unconfirmed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+<!-- from w6/T04.md -->
+### R5-T04-21 Discarding incomplete pictures after a complete selection
+- Class: B
+- Verdict: delete now, SQL predicate only
+- Merged from: S37-13
+- What it is, and which older thing it serves: A second file-key filter on stored media excludes no additional row. No older producer identified.
+- Places: `src/features/item/core/media-reads.ts:56` (`storedFilesOfItems`) — delete only `isNotNull(media.fileKey)` and its separating comma. Keep the Item and outcome filters.
+- Proof: `migrations/0000_library.sql:480` (`media_stored_has_file`) requires key, content type and size for stored rows. `src/features/backup/core/restore-rules.ts:66-68` (`MEDIA_RULE`) enforces the same relationship. The predicate does not narrow Drizzle's result type.
+- What you tried to save it: Failed rows can have null keys but are excluded by outcome. A missing physical file does not null a selected key. Even a corrupt null key is still filtered at `src/features/item-note/core/item-files.ts:110-112`.
+- Must keep working, and how to check it: Keep the dimension filters and the import at `src/features/item/core/media-reads.ts:1,30-31`. The proposed changes to `sizedImagesOf` at `src/features/item/core/media-reads.ts:19-23,39-44` and `PlannedRead` and `itemFilePlan` at `src/features/item-note/core/item-files.ts:38-40,110-112` are C. They require replacement projections or narrowing for nullable columns. Keep ownership and missing-file checks. Check `test/item-files.test.ts` and `test/restore-row-rules.test.ts`.
+- Step first: none under the current CHECK. For a converted library, verify that `select id from media where outcome='stored' and (file_key is null or content_type is null or size is null)` returns no rows before accepting it.
+- Goes before or with: independent of T10-1 and R1-T04-1 for this SQL-only cut
+- Rough lines that go: part of 1
+
+<!-- from w6/T04.md -->
+### R5-T04-109 Missing exported cells accepted as SQL null
+- Class: B
+- Verdict: delete now
+- Merged from: S47-3
+- What it is, and which older thing it serves: The test treats an absent exported field as equal to a stored null. No older format identified.
+- Places: `test/exported-rows.ts:68` (`differencesIn`), delete `?? null` and compare `line[column] === row[column]` after the existing exclusion.
+- Proof: `src/features/backup/core/export-pages.ts:161`, `src/features/backup/core/export-pages.ts:191` and `src/features/backup/core/export-pages.ts:245` select declared fields and serialize full and changed rows. `src/features/backup/core/export-record-line.ts:51-55` (`recordOf`) preserves required nulls. The optional extras at `src/features/backup/core/backup-item-table.ts:32` are synthetic fields. The comparison iterates physical columns from `test/exported-rows.ts:49` and skips excluded ones at `test/exported-rows.ts:67-68`. Direct equality accepts unknown values without a cast.
+- What you tried to save it: Deletion arrays remove rows at `test/exported-rows.ts:37`. The altered archive test compares unchanged or freshly exported rows at `test/restore-altered-zip.test.ts:116` and `test/restore-altered-zip.test.ts:175`. Neither case requires treating absence as null.
+- Must keep working, and how to check it: Keep `test/exported-tables.test.ts:113-118` and `test/restore-altered-zip.test.ts:80-86`. Explicit null must match null, a missing required field must differ, and excluded columns must still be ignored.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 expression on one line
+
+
+
+None.
+
+<!-- from w6/T04.md -->
+### R5-T04-113 Empty move set in write diagnostics
+- Class: B
+- Verdict: delete now, only the empty-set branch
+- Merged from: S51-13
+- What it is: The checker handles a column with no matching update after excluding exactly those columns.
+- Places: `tools/checks/writes/tested-findings.ts:223-234` (movesWith), delete `moving.length > 0 &&`. Keep the shared-column test.
+- Proof: `tools/checks/writes/tested-findings.ts:190-198` (unnamed) admits a column only when some change contains it. The sole call at line 234 uses those columns and the filter at line 224 uses the identical predicate on unchanged data.
+- What you tried to save it: Empty updates contribute no columns. The separate empty table name at `tools/checks/writes/tested-findings.ts:138` is C. Removing it requires moving the null check from unnamed at line 183 or adding another narrowing check. Leave that part alone.
+- Must keep working, and how to check it: Run check:writes and check-writes for unguarded writes and columns that always move together.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+<!-- from w6/T04.md -->
+### R5-T04-115 The retry window in a Waiting link backup
+- Class: B
+- Verdict: delete after a step
+- Merged from: S54-9
+- What it is: Export saves the start of an automatic retry window that Restore disables.
+- Places: `src/features/backup/core/backup-tables.ts:164-169` (BACKUP_TABLES.waiting_links), move day_started_at from columns to leftOut. Keep last_tried_at. Remove day_started_at from `test/table-rows.ts:143` (TABLE_ROWS.waiting_links) to match the check at `test/restore-row-rules.test.ts:271-278`.
+- Proof: `src/features/backup/core/restore-rows.ts:65-77` (valueOf, selected) restores omitted next_try_at and claim as null. Both automatic paths in `src/core/waiting-links/waiting-rows.ts:202-231` (dueTries) require a due time. Manual claims preserve a null schedule and supply a null window at lines 55 and 65. A new attempt starts its own window at lines 106-112. The backup field dates to 623d12bd.
+- What you tried to save it: A crashed manual claim leaves no due time. `src/features/paste/core/waiting-sweep.ts:12-14` and `src/features/paste/core/waiting-sweep.ts:51` call dueAgain only for sweep claims, which must still match at `src/core/waiting-links/waiting-rows.ts:244-245`. Keep the live column at `src/core/schema/waiting-link-tables.ts:13` and sample seeding at `tools/sample-instance/seed-waiting-links.ts:22`.
+- Must keep working, and how to check it: Keep `test/waiting-links.test.ts:109-123` checking the restored link, last try and disabled retry. Verify a non-null window restores as null. Run exported-tables and restore-row-rules.
+- Step first: On each Instance finish or cancel open Restores and finish or stop Exports and open Daily copies. Check `SELECT id,state FROM restores WHERE state IN ('uploading','running','paused','cancelling','cancel-failed')` and `SELECT id,state FROM exports WHERE state IN ('running','ready') OR copy_state='open'`. Save needed ready downloads before retiring them. Prevent new runs during the switch. Inventory downloaded and Daily copy ZIPs for day_started_at in manifest tables.waiting_links.columns. Restore needed snapshots in isolation with the matching build, convert the library and re-export with the new build. Make and test fresh backups. No live retry row conversion is needed. `src/features/backup/core/export-format.ts:137-156` changes the layout used at `src/features/backup/core/daily-copy-rules.ts:17`. Keep the mismatch refusal at `src/features/backup/core/restore-check-unit.ts:31-39`, which rejects the old column set.
+- Goes before or with: Coordinate with T01-1 and T07-1 to avoid a second layout change.
+- Rough lines that go: 1 fixture field and 2 changed layout lines
+
+<!-- from w6/T04.md -->
+### R5-T04-119 Using an error code as its message
+- Class: A (Obsidian copy's VaultNoteFailure)
+- Verdict: delete now
+- Merged from: U2-15
+- What it is: The constructor still accepts just a reason, as the removed Vault mirror did.
+- Places: `src/core/contract/classified-error.ts:4` (ClassifiedError), remove `= detail` and require the string message.
+- Proof: 72853412 moved VaultNoteFailure from super(reason) to the shared default. 11b9f845 removed the subclass and its one-argument calls. All 51 current constructions supply a message. The remaining subclasses inherit the constructor at `src/core/kernel/network.ts:81` (NetworkFailure), `src/features/backup/core/zip-read.ts:14` (ZipRefused) and `src/features/backup/core/restore-refusal.ts:6` (RestoreRefused).
+- What you tried to save it: Network timeouts, malformed ZIPs and missing uploads supply explicit messages too.
+- Must keep working, and how to check it: Preserve codes and messages. Typecheck both projects and run zip-directory and restore-upload.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 default expression
+
+<!-- from w6/T04.md -->
+### R5-T04-120 The Grok CLI version probe’s choice of fallback
+- Class: A (removed Grok CLI X reader)
+- Verdict: delete now
+- Merged from: U2-34
+- What it is: The deadline helper still accepts different result types and fallback values for a version probe that no longer exists.
+- Places: At `src/targets/node/cli-process.ts:9` import type SignIn from slotted-cli. At `src/targets/node/cli-process.ts:279-302` (answerWithin), remove the generic and third parameter. Use SignIn for the probe, return and both promises. Use a local `const unanswered: SignIn = "unknown"` and annotate the catch callback return as SignIn to prevent string widening. Keep `src/targets/node/slotted-cli.ts:21` (SignIn) and drop the third argument at `src/targets/node/slotted-cli.ts:143` (signIn). Add SignIn to the type import at `test/cli-sign-in.test.ts:15` and use a pending Promise<SignIn> without the third argument at `test/cli-sign-in.test.ts:157-161`.
+- Proof: 793c7533 generalized the helper. c8dedb30 removed the Grok version probe using null. The sign-in caller and timeout test are the only calls and both pass "unknown".
+- What you tried to save it: Preserve signed-in and signed-out results, shutdown, synchronous throws, rejection reporting and cancellation.
+- Must keep working, and how to check it: Typecheck and run cli-sign-in. Preserve the 15-second deadline at `src/core/contract/request-waits.ts:15` and the before/after assertions at `test/cli-sign-in.test.ts:162-165`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 3 affected signature and argument lines
+
+
+None.
+
+<!-- from w7/T04.md -->
+### R6-T04-1 Item heading vocabulary left over from Highlights
+- Class: A (shared Item and Highlight headings)
+- Verdict: delete now
+- Merged from: U2-121
+- What it is: The outer formatter still accepts a second vocabulary for a screen that switched to separate totals.
+- Places: In `web/src/frame/head-label.ts:57` remove the `words` parameter of `headLabel`. Use `ITEM_HEAD` directly at `web/src/frame/head-label.ts:63` and `web/src/frame/head-label.ts:65`. Drop the first argument in `itemsHeadText` at `web/src/frame/head-label.ts:84`.
+- Proof: c82dc1be shared the formatter. 8a52797d removed the `headLabel(HIGHLIGHTS_HEAD, …)` call and the Highlight one/many templates. 5218ebc4 made the function private. Its sole caller passes `ITEM_HEAD`.
+- What you tried to save it: Keep `HeadWords` and `MatchWords` at `web/src/frame/head-label.ts:32-34`. Filtered Highlights pass their own words directly to `matchLabel` at `web/src/frame/head-label.ts:111-115`. Unfiltered Highlights use `kindTotals` at `web/src/frame/head-label.ts:107`.
+- Must keep working, and how to check it: Check singular and plural Item totals, both Highlight kinds and the search cases at `test/search-page.test.ts:28-32`. Best and close headings return early at `web/src/frame/head-label.ts:78`.
+- Step first: none
+- Goes before or with: independent of the zero-count return at `web/src/frame/head-label.ts:73`.
+- Rough lines that go: one parameter and one argument.
+
+<!-- from w7/T04.md -->
+### R6-T04-2 Backup spinner without a status line
+- Class: B
+- Verdict: delete now
+- Merged from: V07-6
+- What it is: The wrapper has a separate path for a spinner with null text.
+- Places: At `web/src/settings/BackupState.tsx:29` in `BackupState`, delete only `working ||`. Keep the icon condition at `web/src/settings/BackupState.tsx:34`.
+- Proof: The only Export working state is running, which has text in `web/src/settings/ExportForm.tsx:24-29` and `web/src/settings/ExportForm.tsx:98-107`. Restore computes both props together at `web/src/settings/RestoreBlock.tsx:208-214`. Its `statusLine` returns strings for running, cancelling and both progress kinds at `web/src/settings/RestoreBlock.tsx:33-42`.
+- What you tried to save it: Known interrupted uploads can have null text but have no active progress. Local progress only sends checking or sending at `web/src/settings/restore-upload.ts:117`, `web/src/settings/restore-upload.ts:168` and `web/src/settings/restore-upload.ts:178`. Polls cannot split the props within a render. Announcement timing affects visibility to screen readers.
+- Must keep working, and how to check it: Check spinner with text for Export running and each working Restore case, ready text alone, and no wrapper for idle null text. Preserve children and announcements.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one condition.
+
+<!-- from w7/T04.md -->
+### R6-T04-3 Budget insert for a save without a token
+- Class: A (placeholder for the former positional Item insert result tuple)
+- Verdict: delete now
+- Merged from: V40-12
+- What it is: A tokenless save executes an always-successful guard to occupy the first result slot.
+- Places: In `src/features/access/core/agent-token-budget.ts:11` remove the `evenIfOvertaken` import. At `src/features/access/core/agent-token-budget.ts:80` return null from `dailyBudgetGuard` for a null token. At `src/features/access/core/agent-token-budget.ts:105` compute the guard once in `addedWithinBudget` and return `[insert] as const` for null or `[guard, insert] as const` otherwise. Qualify the single and group budget checks at `docs/architecture/database-and-search.md:6` as applying to token saves.
+- Proof: e4123fb5 introduced a fixed pair. Its `insertResults` skipped the budget slot and read the second result. 83222ffb removed that positional contract and e1a328a8 moved the lookup into a named Change. Today `src/features/item/core/item-insert.ts:40-47` spreads the statements and reads the insert by identity via `src/core/kernel/batch-results.ts:15-21`. The literal 1 passes through `src/core/kernel/guards.ts:40-42` unchanged, so `insertGuard` at `src/core/kernel/guards.ts:25-37` counts one row and writes 1, accepted by `src/core/schema/guard-tables.ts:17-26`.
+- What you tried to save it: Pasted and supplied Items use that same insert at `src/features/item/core/pasted-item.ts:109-115` and `src/features/item/core/supplied-publish.ts:100-105`. Keep the duplicate and token checks at `src/features/access/core/agent-token-budget.ts:82-91` and the separate Restore guard and cleanup at `src/core/library-hold/restore-hold.ts:54-69`. Group saves already skip the null-token guard at `src/features/access/core/agent-token-budget.ts:119`.
+- Must keep working, and how to check it: Check owner saves and duplicates, then token-budget and token-budget-race for spent, revoked and available tokens. Verify the token guard still immediately precedes the insert and run check:writes.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one SQL statement per ungrouped tokenless save, about zero net source lines.
+
+<!-- from w7/T04.md -->
+### R6-T04-4 Explicit undefined as an X retry count
+- Class: B
+- Verdict: delete now
+- Merged from: V44-6
+- What it is: The internal Recorded input admits a distinct, unused explicit undefined value.
+- Places: At `src/features/x/core/x-check-state.ts:136` narrow `Recorded.attempts` to `readonly attempts?: number;`.
+- Proof: With `exactOptionalPropertyTypes` enabled at `tsconfig.json:13`, omission remains legal without this union member. The sole supplied count is numeric at `src/features/x/core/x-check-step.ts:33-36`. No cast or replacement is required.
+- What you tried to save it: Calls at `src/features/x/core/x-check-batch.ts:38-40`, `src/features/x/core/x-check-batch.ts:49`, `src/features/x/core/x-check-charge.ts:67` and `src/features/x/core/x-check-manual.ts:172` omit attempts. The balance really can be explicitly undefined. Outside responses never construct Recorded.
+- Must keep working, and how to check it: Typecheck all calls and keep the SQL at `src/features/x/core/x-check-state.ts:154` so omitted counts remain unchanged and a retry increments once.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one union member.
+
+<!-- from w7/T04.md -->
+### R6-T04-5 Second zero for the Export plan size
+- Class: B
+- Verdict: delete now
+- Merged from: V52-12
+- What it is: SQL substitutes zero for a sum that cannot be null.
+- Places: In `plansOfChosen` at `src/features/item-note/core/plan-source.ts:195` remove the outer coalesce and select `bytes: PLAN_BYTES` directly.
+- Proof: 9ff7d4cb added this default and 4689ab3b moved it. The typed SQL expression at `src/features/item-note/core/plan-source.ts:129` already defaults the text length to zero and adds 256 times an ungrouped count of distinct comment IDs at `src/features/item/core/thread-read.ts:124`. SQLite and D1 return zero for an empty count. Neither operand can be null.
+- What you tried to save it: Both `src/features/backup/core/export-items.ts:280` and `src/features/backup/core/export-change-files.ts:113` use the read. Even a vanished Item in the left join gives zero length and zero matching comments. Query errors still propagate.
+- Must keep working, and how to check it: Keep the left join, inner coalesce and ordering. Check export-changes with deletions, null text with one comment (256), and UTF-8 é without comments (2).
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one SQL fallback.
+
+<!-- from v8/T04.md -->
+### R7-T04-1 Second check whether an announcement changed
+- Class: A (the `surface` of an announcement, removed in 5218ebc4)
+- Verdict: delete now
+- Merged from: Y21-11
+- What it is, and which older thing it serves: `advance` queues a message only when its text or its press number changed. `useSpoken` already calls it only in that case. The second check mattered while `advance` was also called for a change of the third value, `surface` (the page or Sheet that held the announcement), with the same text and press. That value is gone.
+- Places:
+  - `web/src/kit/SequencedAnnouncement.tsx:33` (`advance`): `if (text !== "" && (sequence.text !== text || sequence.press !== press)) {` becomes `if (text !== "") {`
+  - Stay: the condition of the caller at `:75` (`useSpoken`), which is now the only check, and `sequence.press !== press` at `:45`, which decides whether the spoken message is cleared.
+- Proof: `advance` is not exported and has one call, `:76`, directly inside `if (sequence.text !== text || sequence.press !== press)` at `:75`, with the same `sequence`, `text` and `press`. So the second half is always true. a7912097 (#950, 2026-12-05) brought both conditions in, and the caller then also had `|| sequence.surface !== surface`. 5218ebc4 (#1140, 2026-12-24) removed `surface` from the caller and from `advance`, and left the inner check.
+- What you tried to save it: a repeated or discarded render of React (both checks read the same values of one render); the updater function in `speak` (`:83-91`), which can see a newer state but does not call `advance`; a Setting that is hidden (`:77-78`, a separate branch without `advance`); the first render (the state starts with the same text and press, so `advance` is not called); a caller elsewhere (none).
+- Must keep working, and how to check it: a changed text or a new press is spoken once, and an unchanged one is not queued again. With the change in a copy, the typecheck of the main `tsconfig.json` and the lint of the file pass, and so do `test/pasted-text-tabs`, `test/highlight-note-box`, `test/restore-check`, `test/github-settings`, `test/token-budget-settings` and `test/x-settings`. None of these tests is written for the order of the announcements, so the proof is the reading above.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+

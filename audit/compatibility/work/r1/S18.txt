@@ -1,0 +1,160 @@
+# S18 findings
+
+### S18-1 The rule for a "Digest ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: a Digest whose `generation` is higher than the one of its Item. It came only from a Restore of a zip whose Export had read the Item row before a refresh and the Digest row after it (Exports built before 20 December 2026). The whole split between `"current"` and `"stored"` Digests exists for it.
+- Places:
+  - The rule: `src/core/digest-state/digest-stored.ts:23` `coversGeneration`, `:27` `DigestRule`, `:29` `digestOn(rule)`, `:35` `generationOfItem` (still used by `hasOlderDigest`), `:39` `currentDigestOf`, `:43` `hasCurrentDigest` (becomes `hasDigest`), `:47` `hasAheadDigest`, `:55` `digestGenerationBy(…, rule)`, `:64` `aheadDigestDeletes`, `:77`.
+  - Special filters: `src/features/catalog/core/filing.ts:9,40,41`; `src/features/item/core/search.ts:11,131,152`; `src/features/item/core/search-rebuilt.ts:17,88,125,129,170,171`; `src/features/item/core/publish-sequence.ts:7,77`; `src/core/digest-state/item-tags.ts:11,18` (the `condition` parameter has no other caller).
+  - Callers that pass or take a rule: `src/features/related/core/related-input.ts:51,73`, `related-after-digest.ts:16`, `related-write.ts:35`; `src/features/item/core/highlights-page.ts:149`, `made-picture.ts:57`, `digest-reads.ts:18,32,66`, `similar-items.ts:25,38`, `item-selection.ts:9,58,70`, `thread-store.ts:21-40,68`, `thread-generation.ts:4-32`, `thread-read.ts:50,51,116,119,127,148`; `src/features/item-note/core/plan-source.ts:50`; `src/core/digest-state/tidying-rows.ts:61`, `digest-opening.ts:69`, `digest-sweep.ts:13,35`; `src/core/compose/owed-reads.ts:43`.
+  - Tests: `test/digest-state.test.ts:76-77,138-158`; `test/served-reads.test.ts:70-116` and `:118-147`.
+  - Tools and docs: `tools/checks/writes/derived-rows.ts:34-35,251,252` (`DIGEST_AHEAD`); `docs/architecture/module-rules.md:45`.
+- Proof:
+  - Brought in by 654bde46 (2026-12-13, #1039). Its message gives the only cause: "when the Export read the Item row before a refresh and the Digest after it". a9df2f67 (2026-12-28, #1402) spread it to more reads.
+  - The cause ended with b18827cf (2026-12-20, #1092, "write every change made while an Export runs into its zip"). Today triggers log each changed row, change passes write it again, and `sliceHolds` (`src/features/backup/core/export-checkpoint.ts:23`) lets the Export finish only when no later change is logged. Restore then takes only the last line of each key (`survivingRows`, `restore-changes.ts:197`) and writes parents before children, so an Item row is never older than its Digest row.
+  - Live writes cannot make one either. I searched for every write of `generation`: `items.generation` only goes up by 1 (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`). A Digest is stored with the number of the Item under the guard `generationCurrent` (`digest-input.ts:54`), and `digestCarried` copies the number of the Item.
+  - Experiment in a copy of the tree: with `coversGeneration` always true, 43 of 46 tests passed in `digest-state`, `served-reads`, `exported-tables`, `restore-changes`, `restore-search`, `tidying` and `export-changes`. The 3 that failed are the three listed above. Two raise `digests.generation` by hand with SQL and one inserts such a row.
+- Must keep working: a Digest that is OLDER than its Item stays shown, and `hasOlderDigest` stays for the Daily check (`x-check-refresh.ts:60`). Note that `keptByDigest("stored")` differs from the other form in more than the ahead rule (it also leaves out the match with the published thread), so decide that one by reading its two callers.
+- Needs a step first: stored data. A library that was once restored from an old zip can still hold such rows. Read-only check: `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation`. If it is above 0, save those links again, or set the Digest's number to the Item's. An altered zip could still bring such a row; Restore does not refuse it today and would not afterwards, and the Digest would then simply be shown.
+- Confidence: high for the cause, medium for the size of the edit. The full suite after the real removal settles it.
+
+### S18-2 A Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which refuses the kind `tidy` because it does not know it. `proposals` is the name of a removed feature.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` `kindForBot`; callers `src/features/ai/core/ai-task-read.ts:7,38` and `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:27,38` (title and assertion); `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; `bot/skills/threadsift/SKILL.md:61`, where `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` are kinds that no build creates now. The kind itself is `TIDY_TASK_KIND`, `src/features/catalog/core/tidy-task.ts:7`.
+- Proof: d33f7b97 (2026-12-30, #1448) added it. The kinds in the skill lost their server side in f83b25e0 (#1435) and ccddf067 (#1436). A search for the four names in `src` finds only `kindForBot`.
+- Must keep working: a Tidying by the Grok Bot. Afterwards the skill lists `digest`, `related_pick`, `tidy` and `x_intake`.
+- Needs a step first: bot. Publish a skill that knows `tidy`, install it and save the skill in a chat turn. Until then the bot answers `unsupported-kind` to each Tidying. Check: the bot's version in Settings is the new release, with no skill waiting.
+- Confidence: high
+
+### S18-3 Three old addresses for the bot script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics`, which only the installed bot script still calls. The Topic list route of this share is one of the three.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27` `getPath`; `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh:31-34,37`; `test/bot-script-links.test.ts:49`; `test/bot-bookmark-sync-harness.ts:31`; `test-worker/built-worker.test.ts:121`; `smoke/saved-item.ts:24`; the exception in `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`.
+- Proof: fc8e5564 (2026-12-30, #1449): "The installed bot script calls three old addresses, so one map answers them." The routes themselves are registered under `/api/v1` (`topic-list-route.ts:19`, `correction-route.ts:37`). In `web/src`, `extension` and `skills` I found no call of the old forms.
+- Must keep working: `/api/v1/items`, `/api/v1/items/batch`, `/api/v1/topics`. An old address then gets the normal 404. With the map gone, `getPath` can go in both apps.
+- Needs a step first: bot. Release and install a script that uses `/api/v1`. Check: `grep -n '"/api/items\|"/api/topics' ~/threadsift/threadsift.sh` on the bot finds nothing.
+- Confidence: high
+
+### S18-4 Wide limits for Key points: 12 points of 1,200 characters
+- Kind: removal
+- What / which older thing it serves: callers and stored Digests from before the short Digest form. The form is at most 5 points of 200 characters. 12 and 1,200 are the limits of the earlier form, kept under new names.
+- Places: `src/core/contract/digest-schema.ts:9` `ACCEPTED_POINTS_MAX`, `:11` `ACCEPTED_POINT_MAX`, `:13-16` `KeyPointsSchema`, used at `:29` (sent by a caller) and `:54` (answer for the Reader); `src/features/backup/core/restore-digest-cells.ts:27` (`digests`) and `:36` (`supplied_digests`); `test/library.test.ts:134-153` ("a Digest that a caller wrote by the old rules without its Summary").
+- Proof: 71e9f1fc (2026-12-30, #1441) replaced `DIGEST_KEY_POINTS_MAX = 12` and `LONG_TEXT_MAX = 1200` by 5 and 200, and moved the old values into the two `ACCEPTED_` constants. Its message: "A caller that still sends a `summary` or longer lists is not refused" and "a stored Digest stays as it is". `0002_one_digest.sql` does not shorten stored points. Every Digest stored today passes `fittedPoints` (`fitted-digest.ts:42-59`), so today's build stores at most 5 lines of at most 200 characters.
+- Must keep working: `fittedPoints` stays, because an AI Provider can answer with too many or too long points (`ModelDigestSchema` has no limit). With the new limits, a caller that sends more gets the normal 400 with the reason. Today such a caller gets its list cut without a word.
+- Needs a step first: stored data and bot. Old rows would fail the Restore rule and the Reader's schema. Check in `digests` and `supplied_digests`: `select count(*) from digests where json_array_length(key_points) > 5 or exists (select 1 from json_each(key_points) where length(value) > 200)`. Shorten those rows once. The bot skill names no limit for `keyPoints` (`bot/skills/threadsift/SKILL.md:114-125`), so add "at most 5, each at most 200 characters" to it first.
+- Confidence: medium. The origin is certain. The owner may prefer to cut the list of a careless agent of today, and then only the two stored-row uses (`:54` and the `digests` cell) can be narrowed.
+
+### S18-5 `summary` in the Digest that a caller sends
+- Kind: removal
+- What / which older thing it serves: the removed Summary of a Digest. The bot skill still teaches it, and a test proves that it is accepted.
+- Places: `bot/skills/threadsift/SKILL.md:121`; `test/library.test.ts:134,138`; `roadmap.md:27`.
+- Proof: the field left the schema and the tables in 71e9f1fc (#1441). No code names it: it is dropped only because `SuppliedDigestSchema` (`digest-schema.ts:27`) is a plain `z.object`, which ignores unknown keys. So there is no source line to delete.
+- Must keep working: a Paste with a Digest. Making the schema strict would refuse the installed bot's X answers, so do that only after the bot step, if at all.
+- Needs a step first: none for the test. The skill line goes with the next bot release.
+- Confidence: high
+
+### S18-6 DEFAULT '[]' on `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: rows that existed when the column was added. SQLite asks for a default when it adds a NOT NULL column to a filled table.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`; the snapshot in `migrations/meta`.
+- Proof: 71e9f1fc (#1441) added the column with `ALTER TABLE`. The only insert of the app is `digestReplaced` (`digest-stored.ts:145`), called from `digest-writes.ts:29` with a type that requires every column. Restore names the column too (`backup-tables.ts:90`). The repository's own rule: "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`).
+- Must keep working: the CHECK that the value is a JSON array.
+- Needs a step first: it changes the schema, so make it part of the new single baseline. No stored value changes. Tests that insert a Digest with raw SQL and no `from_comments` then need the column.
+- Confidence: high
+
+### S18-7 Test for a bot task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: a closed `ai_tasks` row of the removed kind `topic_proposals`.
+- Places: `test/bot-task-route.test.ts:128-141`.
+- Proof: no build creates the kind since f83b25e0 (#1435), and `0002_one_digest.sql` deletes such rows. The test sets the kind by hand. The code it runs has no branch for old kinds: `readableTask` (`ai-task-read.ts:29`) answers `closed` for every closed task before it looks at the kind.
+- Must keep working: 409 for a closed task. The test above it (`:102`) covers the answer, but not the read. So keep this test for the read, without the line that sets the old kind and with a title that does not name a removed kind.
+- Needs a step first: none
+- Confidence: high
+
+### S18-8 Cutting a stored GitHub wait that is more than an hour ahead
+- Kind: unsure
+- What / which older thing it serves: rows of `github_cooldown` that a build before 10 November 2026 stored without the limit of one hour.
+- Places: `src/features/github/core/github-cooldown.ts:30-47` (the ceiling and its write), `:9` (`evenIfOvertaken` import), `:14` (`MAX_COOLDOWN_MS` import).
+- Proof: c245565b (2026-11-10, #194): "`cooldownUntil` cuts a stored time more than an hour ahead and writes the cut back, so a row stored before this change ends within the hour." Today's only writer, `startCooldown` (`github-cooldown.ts:76`), gets its time from `limitedUntil`, which is at most one hour ahead (`github-rate-limit.ts:52,57`). No test covers the cut; a search for `github_cooldown` in `test` finds only shorter waits. The table is not exported (`test/backup-tables.test.ts:59`).
+- Must keep working: the limit of one hour when the wait is stored (`github-rate-limit.ts:52`), and the wait itself.
+- Needs a step first: none. An old row ended long ago.
+- Confidence: medium. One case of today remains: the clock of a home server that ran ahead is set back while a wait is stored. Then GitHub links would wait until the wrong time, or until the owner saves the token again. If the owner accepts that, this is a removal.
+
+### S18-9 Default `private: false` in GitHub's answer
+- Kind: unsure
+- What / which older thing it serves: no older version found. It looks like a fallback that nothing triggers.
+- Places: `src/features/github/core/github-fetch.ts:33` (`.default(false)`); `test/github-answers.test.ts:39-50` (`publicRepository`, from line 39, leaves the field out, so it needs the default).
+- Proof: 5df10b8a (2026-11-08, #120) added it with the token. As far as I know GitHub sends `private` in every answer to `GET /repos/{owner}/{repo}`; I did not check that against GitHub's published description.
+- Must keep working: a private repository is refused (`:42`, `if (answer.private)`). Without the default, an answer that lacks the field becomes `unreadable`, which is the safer side.
+- Needs a step first: none
+- Confidence: low. GitHub's published schema settles whether the field is always there.
+
+## Looked old but stays
+- `digest-schema.ts:36` `language` may be missing or no string: an AI Provider or the bot can leave it out today, and the Digest is then still kept. No commit ties it to an older bot.
+- `digest-schema.ts:30` optional `keptComments` and `digest-publish.ts:114`: agents that send a Digest for an article have no comments to name.
+- `digest-publish.ts:39` `commentsRead: null`: a Digest that a caller wrote read no comments. `owed-reads.ts:43` uses the difference to know that the Provider works.
+- `digest-instructions.ts:16`, the sentence about `reddit`: the owner can paste the text of a Reddit post by hand (fdecfec6, #1447).
+- `digest-model-input.ts:22`, comments only for `x`: X is the only Source with a stored thread.
+- `digest-post-text.ts:41`, text in the row or in a file: long texts go to a file today, short ones stay in the row.
+- `digest-post-text.ts:22-31` and `text-unreadable`: a file store can fail today.
+- `digest-job.ts:16` and `digest-kind.ts:41`, no Item: the owner can delete the Item while the job runs.
+- `digest-prepare.ts:46` `text-empty`: pasted text can be removed while a Digest waits.
+- `digest-publish.ts:121` `supersededTasks`: a caller can send a Digest while the bot still works on a task of the same job.
+- `digest-publish.ts:28` unchecked and checked catalog: the bot answers minutes later, a model at once.
+- `tidy-kind.ts:180` `tidying-stale`: ends a run whose answer went stale, for example after a change of the reading language.
+- `tidy-kind.ts:116` fallbacks in `filedAs`: an Item without a Digest or a Topic is normal.
+- `tidyings.ts:60`, an undo of an undone run answers `undone`: a repeated request after a lost answer.
+- `tidyings.caller` null and `tidied_items.title` null: the app's own Tidying has no caller, and only a Correction changes titles.
+- `tidying-contract.ts` `TidyStepsSchema`: reads the steps that today's build stores, for the notice and for the next question.
+- `topic-list.ts` and its route: agents and the bot read the Topics; the web app does not.
+- `correction-route.ts` 400 and 409: an agent can name an Item without a Digest or with an old revision.
+- `digest-retry.ts:59,76`: a second tab or a fetch can move the Item between the read and the write.
+- `fetch-read.ts:15` and `plugin-fetch.ts:72` `pageHostRefusal`: plug-ins must not read Reddit, X or GitHub links. `unsupported-reddit` was added with an older Extension in mind (1a54df54), but an agent can send a page for a Reddit link today.
+- `page-source-reader.ts:27` `isRedditOrXLink`: an X link that is no post, such as a profile, reaches this reader.
+- `fetch-job.ts:18,22` optional `closing` and `gaveUpNote`: only some readers have them.
+- `plugin-fetch.ts` stages and deadlines: plug-ins are the owner's own code and can fail or hang.
+- `github-api.ts:18` API version `2022-11-28`: the version of GitHub's API, not of Threadsift.
+- `github-api.ts:55-61`, limit from the headers or the body: GitHub sends the two kinds of limit differently.
+- `github-credential.ts:16` `unreadable`: the secret key of the Instance can be changed or missing.
+- `github-fetch.ts:31` default for `topics`: an outside answer, and a repository without Topics is normal.
+- `github-fetch.ts:159` second README request: a renamed repository answers under its new name.
+- `github-cooldown.ts:62` `githubClosing`: the wait can end between the answer and the store of the job.
+
+## Files
+- src/features/catalog/core/filing.ts: read
+- src/features/catalog/core/tidy-kind.ts: read
+- src/features/catalog/core/tidy-rules.ts: read
+- src/features/catalog/core/tidy-task.ts: read
+- src/features/catalog/core/tidyings.ts: read
+- src/features/catalog/core/topic-list.ts: read
+- src/features/catalog/http/correction-route.ts: read
+- src/features/catalog/http/tidying-routes.ts: read
+- src/features/catalog/http/topic-list-route.ts: read
+- src/features/digest/core/digest-input.ts: read
+- src/features/digest/core/digest-instructions.ts: read
+- src/features/digest/core/digest-job.ts: read
+- src/features/digest/core/digest-kind.ts: read
+- src/features/digest/core/digest-model-input.ts: read
+- src/features/digest/core/digest-post-text.ts: read
+- src/features/digest/core/digest-prepare.ts: read
+- src/features/digest/core/digest-prompt.ts: read
+- src/features/digest/core/digest-publish.ts: read
+- src/features/digest/core/digest-retry.ts: read
+- src/features/digest/core/digest-task.ts: read
+- src/features/digest/core/digest-writes.ts: read
+- src/features/digest/core/fitted-digest.ts: read
+- src/features/digest/http/digest-retry-route.ts: read
+- src/features/fetch/core/fetch-job.ts: read
+- src/features/fetch/core/fetch-read.ts: read
+- src/features/fetch/core/fetch-settle.ts: read
+- src/features/fetch/core/page-answer.ts: read
+- src/features/fetch/core/page-source-reader.ts: read
+- src/features/fetch/core/plugin-fetch.ts: read
+- src/features/fetch/core/source-readers.ts: read
+- src/features/github/core/github-api.ts: read
+- src/features/github/core/github-cooldown.ts: read
+- src/features/github/core/github-credential.ts: read
+- src/features/github/core/github-fetch.ts: read
+- src/features/github/core/github-rate-limit.ts: read
+- src/features/github/core/github-reader.ts: read

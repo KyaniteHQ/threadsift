@@ -1,0 +1,26 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T11, hunt round 10
+
+Checked at d87f10a4, by reading the code. Nothing was run. A new search of `src`, `test`, `tools`, `docs` and `web` for every name of the rule (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`, `DIGEST_AHEAD`, and the functions that take the parameter `rule`) found no place that T11-1 in `k8/T11.md` leaves out. The places that the script marks as "in no known entry" are in T11-1, as single lines or narrower ranges.
+
+## Covered
+- H01-1 -> T11-1. It lists `tools/checks/writes/derived-rows.ts:251-252` among the code that goes; the entry is right that these two exemptions stay with a new reason. Its one query is not enough: all three in the entry (`digests`, `threads`, `thread_comments`) are needed.
+- H11-1 -> T11-1. The same remark about `derived-rows.ts:251-252`. `src/features/item/core/thread-store.ts:21-40` is in the entry as `:21-23`, `:25-32` and `:36-41`.
+- Q1-4 -> T11-1. The three files with the parameter `rule` and `test/restore-fixtures.ts:120` are in the entry.
+- Q12-4 -> T11-1. `test/served-reads.test.ts:70-146` is in the entry as its two tests, with the helpers and imports that only they use.
+- Q2-2 -> T11-1. The same remark about `derived-rows.ts:251-252`.
+- U5-6 -> R5-T13-13 (`k8/T13.md`, theme T13). Same test, same two commits (c2c88078, 623d12bd). The find wants to delete all of `test/digest-key-retry.test.ts:44-59`; the entry removes only the trigger and the check of the changed address, and keeps lines 51-54. The entry is right: those lines check that a retry which really queues a Digest (`src/features/digest/core/digest-retry.ts:62-74`) answers 200 with the same Item. That is current behaviour. The other test of the file reaches its Digest job by saving a Provider, not by this route, and `test/token-scopes.test.ts:122,205` uses the route to check scopes.
+- Y05-1 -> T11-1. `generationOfItem` (`src/core/digest-state/digest-stored.ts:35-37`), which lies in one of its ranges, stays, because `hasOlderDigest` uses it. The failure on the primary key of `threads` is in the step of the entry.
+- Y18-5 -> T11-1. Its open point, the two forms of `keptByDigest`, is answered there: the form with `kept = 1` and `covered` stays, and `src/features/item/core/thread-read.ts:127` gets the plain `kept = 1`.
+- Y22-1 -> T11-1. The same remark about `derived-rows.ts:251-252`.
+- Y52-5 -> T11-1. It dates the Exports concerned to before 14 December 2026; the entry is right with 20 December (b18827cf, #1092), the commit that made an Export consistent.
+
+A refusal of such a pair in Restore, which several finds suggest, would be new code. Today such a zip is stored and the Digest hidden, not refused, so the removal loses no refusal (proof of T11-1).
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

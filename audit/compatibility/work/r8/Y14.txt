@@ -1,0 +1,169 @@
+### Y14-1 Delete treats a missing route as a different build
+- Kind: removal
+- Drop the special version warning and suppression of the normal failed-delete notice.
+- Places: web/src/store/library-deletions.ts:5,32–34 (refusedBy), web/src/store/delete-api.ts:51, web/src/store/deletions.ts:64,146, web/src/store/deletion.ts:16,115.
+- Proof: src/features/item/http/guarded-delete-route.ts:48–50,80–97 registers this POST and returns 200 even for an absent Item. A proxy 404 can follow ordinary refusal handling. Missing sign-in or clock data also feeds this warning but neither proves a different build (web/src/base/text.ts:327–328). Keep blocking unsafe presses and rechecking session/library changes.
+- Needs a step first: update Instances and reload old tabs.
+
+### Y14-2 Older stored YouTube watch keys
+- Kind: removal
+- Retire matching previously stored mobile watch keys with a directly recognizable video id and extra parameters on recognized videos. Keep the lookup for keys that can still change on a second parse.
+- Places: src/core/contract/share-addresses.ts:63–77 (storedAddressPaths), src/core/kernel/link-naming.ts:47–81, test/kernel-reads.test.ts:238–275, test/item-list-order.test.ts:124–140.
+- Proof: Commit 72853412 describes reusing older keys. After 8e9fe1cb, lines 45–59 rewrite recognized watch ids to desktop with only v, even after filtering. Tests inject bare mobile keys. In an isolated Node run, today's parseLink on `https://m.youtube.com/watch?t=1&??v=abc` produced `https://m.youtube.com/watch??v=abc`, then `https://youtube.com/watch?v=abc` on reparse. A direct Paste takes one parse (src/features/paste/core/save-link.ts:242). Keep such double-question-mark candidates, including the mobile path, and use reachable fixtures for lookup precedence and deletion races. There is no separate mobile branch safe to delete wholesale.
+- Needs a step first: convert old keys, resolve collisions preserving Item ids, Notes, Highlights and aliases, and verify fresh backups. Prevent old keys returning via Restore (src/features/backup/core/restore-rules.ts:92–101 does not require canonical keys).
+
+### Y14-3 Sample Digest used to wake a bot for updates
+- Kind: removal, my choice
+- Remove the scheduled wake's sample task dependency once the bot checks updates on ping. Keep normal update notification, readiness and publication checks.
+- Places: src/core/compose/tick.ts:11,45 (BOT_TASK_KINDS.sample), src/features/ai/core/bot-release-wake.ts:51–67.
+- Proof: The wake runs only for a lower reported release and sends a verification Digest to trigger update handling (roadmap.md:26). Today's ping exits immediately (bot/scripts/threadsift.sh:497–514). Removing the task alone loses automatic wake-up while bookmarks are paused.
+- Needs a step first: install and verify ping-driven update handling on the owner's bot, drain or retire outstanding release-wake tasks and switch the sender. Keep real verification Digests.
+
+### Y14-4 Re-read the applied migration within one Restore job
+- Kind: removal
+- Drop only the repeated migration query after each saved unit of the same job. Retain the initial read and rejection of incompatible archives.
+- Places: src/features/backup/core/restore-job.ts:45–58,79–91,130–141 (standingReads, savedUnit), src/features/backup/core/restore-check-unit.ts:49–59.
+- Proof: The job reuses one opened zip. The extra read can change its cached release only when the database migration changes under the running job (test/restore-steps.test.ts:99–107). A new job or resumed Restore still needs its own manifest check at src/features/backup/core/restore-check.ts:52.
+- Needs a step first: finish or cancel active and paused Restores and stop the old workers before applying migrations. Otherwise an in-flight job could continue writing under a changed schema.
+
+### Y14-5 Running scheduled check without a job id
+- Kind: removal
+- The silent return for a null job id is unreachable. Narrow the scheduled row type or reject inconsistent data explicitly.
+- Places: src/features/x/core/x-check-step.ts:134–138 (steppedBatch).
+- Proof: src/features/x/core/x-check.ts:18–27 passes only running schedule rows. src/core/schema/x-api-tables.ts:93–97,112–115 rules out null there. src/features/x/core/x-check-state.ts:88–89,151–152 writes the transition and id together. Manual checks use another function.
+- Needs a step first: none.
+
+### Y14-6 Deferred Restore unit
+- Kind: removal
+- Drop the deferred-outcome alternative from Restore's local phase returns and continuation check.
+- Places: src/features/backup/core/restore-job.ts:65–70 (goesOn).
+- Proof: All seven cases at src/features/backup/core/restore-phase.ts:34–50 end, step or wrap a settled unit (src/features/backup/core/restore-unit.ts:94–117,120–150). No Restore phase sets deferredUntil. Keep retries, time checks, continuation checks and other job kinds' deferrals.
+- Needs a step first: none.
+
+### Y14-7 Restore guards that fall back to weaker predicates
+- Kind: removal
+- Remove fallback to holding the job alone and fallback to matching only the Restore id. The optional precondition path is also unused here.
+- Places: src/features/backup/core/restore-job.ts:83,100–103 (savedUnit, handedOver).
+- Proof: Both conjunctions always have a concrete SQL operand (src/core/jobs/job-rows.ts:72–74 and the id equality respectively). Only units with continuation reach savedUnit, and steppedUnit supplies a precondition preserved by snapshotted (src/features/backup/core/restore-unit.ts:94–104,134–149). Retain both full guards.
+- Needs a step first: none.
+
+### Y14-8 Unknown Restore table after registry lookup
+- Kind: removal
+- Remove the second unknown-table paths for non-null scanned streams, deleted keys and the per-Item limit list.
+- Places: src/features/backup/core/restore-check-scan.ts:41–47, src/features/backup/core/restore-changes.ts:44–52,164–168.
+- Proof: src/features/backup/core/restore-check.ts:66–76,96–102,151–161 already rejects unknown tables before scanning. Record positions come from RESTORE_ORDER (src/features/backup/core/restore-record-entries.ts:35–68). RESTORE_TABLES is the registry's own key list (src/features/backup/core/restore-registry.ts:192–200), and rowKeyColumns already throws on an unknown table (src/features/backup/core/library-changes.ts:59–64). Keep non-record entries, unlimited tables and malformed key refusals.
+- Needs a step first: none.
+
+### Y14-9 Missing key after ordinary row validation
+- Kind: removal
+- Drop the null-key fallback for validated ordinary rows and the null-key exemption in heldKey.
+- Places: src/features/backup/core/restore-check-scan.ts:74–81,97–105.
+- Proof: checkedRow requires every declared column and its cell validation (src/features/backup/core/restore-registry.ts:204–227). The tables at src/features/backup/core/backup-tables.ts:27–171 use non-null integer or string keys selected by src/features/backup/core/library-changes.ts:33–57. The only capped table, item_tags, has two required integer keys (src/core/schema/item-tables.ts:104–112). Keep rejecting malformed raw change lines before validation.
+- Needs a step first: none.
+
+### Y14-10 Missing last bind list
+- Kind: removal
+- Remove the silent skip when no list exists to receive a value.
+- Places: src/features/backup/core/restore-changes.ts:74–90 (boundLists).
+- Proof: Initial bytes equals the limit and every size is at least one, so the first iteration pushes a list. No iteration removes one. Empty input never enters the loop.
+- Needs a step first: none.
+
+### Y14-11 Null comment after SQL exclusion
+- Kind: removal
+- Drop the second null-body filter from the candidate mapping.
+- Places: src/features/item/core/thread-selection.ts:60–73 (commentCandidates).
+- Proof: The same SELECT reads the body and requires it to be non-null at line 68. No intervening update can change that returned value. Keep the SQL predicate, since stored bodies can be null.
+- Needs a step first: none.
+
+### Y14-12 Empty highlight action after popover dismissal
+- Kind: removal
+- Drop the empty-row return in RemoveAction.
+- Places: web/src/reader/HighlightAction.tsx:195–207,246–251,266–279.
+- Proof: The only caller already returns null for an empty removal selection. After the multiple-row branch exactly one highlight remains. Keep the outer lost check and dismissal for real concurrent removals.
+- Needs a step first: none.
+
+### Y14-13 Unread group creation flags
+- Kind: removal
+- Stop returning each insert's created flag from queuedGroup. Keep the inserts and single-item results.
+- Places: src/features/item/core/pasted-item.ts:52,58–60,80–83.
+- Proof: The only caller, src/features/paste/core/item-queue.ts:107–139, reads queued jobs and Items and derives added versus known from the guarded run plan. src/features/paste/core/item-save.ts:79–87 guards new and held Items. A single save reads created at src/features/paste/core/item-queue.ts:67–75.
+- Needs a step first: none.
+
+### Y14-14 Empty URL substituted for a missing group position
+- Kind: removal
+- Drop the empty-string lookup fallback.
+- Places: src/features/item/core/pasted-item.ts:57–63,80–83.
+- Proof: Both arrays map the same group. eachOf preserves its order and length (src/core/library-hold/change.ts:60–67) and groupWithinBudget only adds a write (src/features/access/core/agent-token-budget.ts:114–121). An empty URL is never needed. Keep foundItem's missing-row error.
+- Needs a step first: none.
+
+### Y14-15 Zero code point for an empty iterated character
+- Kind: removal
+- Remove the zero substitute in the tag hash.
+- Places: web/src/reader/tag-hue.ts:9–10.
+- Proof: String iteration yields nonempty characters, including isolated surrogates, so index zero exists. An empty key skips the loop. All eight hues have rules (design/system/tokens.css:87–94).
+- Needs a step first: none.
+
+### Y14-16 Unset smoke result after successful polling
+- Kind: removal
+- Remove the two undefined fallbacks on settled in the final assertion.
+- Places: smoke/live-reads.ts:33–46 (pasteAndSettle).
+- Proof: The awaited poll can succeed only by assigning settled and reading its status. A failed read or timeout cannot continue to this assertion. Keep the ready and fetch checks.
+- Needs a step first: none.
+
+## Looked old but stays
+- src/core/contract/share-addresses.ts:47–52,63–77 — current query filtering can reveal a video id immediately or on a later parse. See Y14-2.
+- src/features/ai/core/bot-release-ready.ts:11–30 and src/core/contract/instance-config.ts:15 — checking the expected release hash prevents waking the bot before publication, including with a future ping (test/bot-release-wake.test.ts:122).
+- src/features/paste/http/bookmark-window-route.ts:22,47,71 — the current bot still reads and writes this exact marker address (bot/scripts/threadsift.sh:35–36). The 409 protects concurrent runs.
+- src/features/paste/http/import-route.ts:17–28 — a current batch caller can read a named cursor and use its revision to avoid overwriting another import (src/features/paste/http/batch-routes.ts:41).
+- src/features/paste/http/share-fields.ts:5–15 — GET can prefill without writing and POST can carry partial form data. Both were intentional from commit 9bc35fc5.
+- src/http/derived-refusals.ts:35–40,66–73 — file parameters accept plain strings, while the callback gate answers malformed ids with 401 before validation (test/ai-task-read.test.ts:43–74).
+- src/features/backup/core/restore-check-scan.ts:222 — the final empty scan lets the next unit check persisted changes before entering tables (src/features/backup/core/restore-check-unit.ts:130–147).
+- test/restore-changes.test.ts:35–65 and src/features/backup/core/restore-changes.ts:197–220 — current Export passes record edits and deletions during the same Export. An absent tally is possible when no rows survive (src/features/backup/core/restore-records.ts:128).
+- test/restore-image-objects.test.ts:12–42 — missing zip objects and publication across file windows remain possible in a current Restore.
+- src/features/x/core/x-check-locate.ts:100–140 and src/features/x/core/x-check-apply.ts:48–71 — removed replies may still have marks, and refreshed text can differ from a retained Digest. test/x-withdraw-restore.test.ts:14–63 protects same-build id reuse.
+- extension/lib/change.ts:17–25 and extension/lib/save-port.ts:35–70 — a blank token retains credentials only at the same origin, and closing a popup mid-save still requires badge feedback.
+- docs/architecture/security-model.md:41 — deleting an Item still frees budget under the current count. roadmap.md:8 describes a future change.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-step.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/import-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-author-sources.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/share-fields.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/use-waiting-links.ts
+- read ~/.cache/threadsift-compat/src/test/restore-changes.test.ts
+- read ~/.cache/threadsift-compat/src/src/http/derived-refusals.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/save-port.ts
+- read ~/.cache/threadsift-compat/src/test/restore-image-objects.test.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/copy-destination.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/tick.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-job.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/HighlightAction.tsx
+- read ~/.cache/threadsift-compat/src/src/features/item/core/thread-selection.ts
+- read ~/.cache/threadsift-compat/src/test/ai-task-read.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-spend.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-deletions.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/instance-config.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/field-voice-context.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-scan.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/share-addresses.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/security-model.md
+- read ~/.cache/threadsift-compat/src/web/src/base/filled.ts
+- read ~/.cache/threadsift-compat/src/test/x-daily-check.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-locate.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/bookmark-window-route.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/change.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-apply.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/CopyableSecret.tsx
+- read ~/.cache/threadsift-compat/src/src/features/item/core/pasted-item.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-ready.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-selection-draft.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiSection.tsx
+- read ~/.cache/threadsift-compat/src/test/x-withdraw-restore.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-credential.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-changes.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-job.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/tag-hue.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/time-units.ts
+- read ~/.cache/threadsift-compat/src/smoke/live-reads.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/waiting-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/PrimaryNav.tsx

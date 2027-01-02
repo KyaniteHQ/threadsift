@@ -1,0 +1,167 @@
+### V32-1 Old YouTube keys in lookup tests
+- Kind: removal
+- Remove the stored mobile and extra-query fixtures, oldest-match rule and exact-over-old precedence assertions.
+- Places: test/kernel-reads.test.ts:11,17–19,238–277, especially 246–251 and 265–275.
+- Proof: Commit 72853412 describes preserving pre-normalization duplicates. New saves parse the address (src/features/paste/core/save-link.ts:242, src/features/paste/core/links-held.ts:14). Both fixtures become the same desktop key under src/core/contract/share-addresses.ts:40–55. Only the alternate-key search in src/core/kernel/link-naming.ts:47–98 finds those stored spellings. Keep mobile input and timestamp parsing at test/kernel-reads.test.ts:259–264.
+- Needs a step first: Before retiring the lookup, canonicalize old keys on each Instance, resolve collisions preserving Item data and references, and convert or replace affected Exports.
+
+### V32-2 Independently named Cloudflare database and bucket
+- Kind: removal
+- Drop THREADSIFT_DATABASE and THREADSIFT_BUCKET overrides for resources from earlier deploys. Keep the Worker name override and live isolation.
+- Places: cloudflare.config.ts:20–21,34–35.
+- Proof: CHANGELOG.md:7 ties these to the switch from Wrangler. docs/guides/install-with-an-agent.md:76–95 chooses one Worker name for all resources. Only the update instructions at docs/guides/self-hosting.md:234 prescribe separate names. test/cloudflare-config.test.ts:64–76 exercises both with old resources. Removal also ends deliberate independent naming on a new custom deploy.
+- Needs a step first: Check actual bindings and deploy variables. If they differ, pause writes and transfer and verify D1 and R2 under Worker-derived names before redeploying, or the library will appear empty.
+
+### V32-3 Sample Digest used to wake an older bot
+- Kind: removal
+- Retire the release-wake task purpose and release number when the bot updates on ping. Keep real verification Digests.
+- Places: src/features/ai/core/ai-task-writes.ts:12–18,24.
+- Proof: src/features/ai/core/bot-release-wake.ts:26–43,51–67 checks for an earlier reported version and sends a sample task to trigger an update. bot/scripts/threadsift.sh:497–514 exits on ping. roadmap.md:26 describes the replacement. Settings verification uses VERIFY_OWNER independently at src/features/ai/core/bot-verify.ts:24–34.
+- Needs a step first: Implement update-on-ping, update the installed bot and verify its report, replace the wake dispatch with ping retaining retry control, and settle or convert outstanding release-wake rows before changing the schema.
+
+### V32-4 Non-link fallback in the generic page reader
+- Kind: removal
+- Drop the title-only null-content branch, its Link parameter and the null alternative in titleOnly.
+- Places: src/features/source/core/details.ts:9,79,115,120 and test/source-rules.test.ts:6,81.
+- Proof: src/features/fetch/core/source-readers.ts:7–10 selects dedicated readers first. Reddit and GitHub use parseLink at src/features/reddit/core/reddit-reader.ts:6 and src/features/github/core/github-reader.ts:8. X uses the same status lookup at src/features/x/core/x-source-reader.ts:58. Those exhaust non-link outputs of src/core/contract/links.ts:198–229. The page caller parses the original address even after redirects (src/features/fetch/core/page-source-reader.ts:36). Keep the final page URL check and Reddit's separate null content.
+- Needs a step first: none
+
+### V32-5 Uncallable X details method
+- Kind: removal
+- The reader contract forces a dummy NOT_REQUESTED implementation on X.
+- Places: src/features/source/core/source-reader.ts:21–32 and src/features/x/core/x-source-reader.ts:59.
+- Proof: The only dispatch at src/features/fetch/core/fetch-read.ts:46–52 returns immediately for readers with read. X always implements it. Require either read or details and retain the real no-reader result within X read.
+- Needs a step first: none
+
+### V32-6 Missing thread authors array
+- Kind: removal
+- Remove the optional authors property marker and downstream missing-array defaults.
+- Places: src/features/source/core/stored-thread.ts:20, src/features/x/core/x-thread.ts:185, src/features/item/core/store-media.ts:62 and src/features/item/core/x-author-rows.ts:13.
+- Proof: After 1a54df54 stopped Reddit thread intake, Paste, API and verification all build StoredThread via parseJoinedXThread (src/features/x/core/x-thread.ts:237, src/features/x/core/x-api-stored.ts:40, src/features/x/core/x-verify-thread.ts:20). authorSources always returns an array, even when empty (src/features/x/core/x-author-sources.ts:25).
+- Needs a step first: none
+
+### V32-7 Nullable parsed thread author
+- Kind: removal
+- Narrow the in-memory parsed author to string.
+- Places: src/features/source/core/thread-parse.ts:10 and src/features/x/core/x-thread.ts:148.
+- Proof: The sole parser assigns post.author. XHandle is required at src/core/contract/x-wire.ts:89 and the API refuses a missing handle at src/features/x/core/x-api-map.ts:194–204. Reddit no longer builds ParsedThread (1a54df54). Keep nullable bylines on other content.
+- Needs a step first: none
+
+### V32-8 One-sided author ID fixtures
+- Kind: removal
+- Replace the mixed-ID cases with case-insensitive comparison where both IDs are absent. Keep the ID comparisons.
+- Places: test/source-rules.test.ts:17,47–50 and src/features/source/core/thread-parse.ts:22–27.
+- Proof: API posts and replies both get required author_id (src/features/x/core/x-api-posts.ts:37, src/features/x/core/x-api-map.ts:178,204). Paste and bot forbid both IDs (src/core/contract/x-wire.ts:103,113,122). Ranking copies IDs unchanged (src/features/x/core/x-replies-ranked.ts:105,175). Only the broader stored schema permits a mixture. Keep rejecting invalid stored input safely.
+- Needs a step first: Before narrowing stored reads, finish or convert pending X verifications with mixed IDs. The fixture change alone needs none.
+
+### V32-9 Removed page word-count method
+- Kind: removal
+- Delete the extra words function in the reader mock. Keep the words value returned by the article read.
+- Places: test/source-rules.test.ts:73.
+- Proof: d912940c removed the separate request from src/core/kernel/page-reader.ts:4–14,36–42. src/features/source/core/details.ts:84–89 uses ArticleReading.words directly.
+- Needs a step first: none
+
+### V32-10 Missing settings exception callback
+- Kind: removal
+- Make the callback required and drop the undefined branch. Keep null results and the optional after hook.
+- Places: web/src/settings/LoadedSection.tsx:17,51.
+- Proof: All four callers pass functions at web/src/settings/AiSection.tsx:15, web/src/settings/GithubSection.tsx:56, web/src/settings/GrokBotSection.tsx:39 and web/src/settings/BotUpdateSection.tsx:78. Loading and failed reads never enter this branch.
+- Needs a step first: none
+
+### V32-11 Already consumed Worker response
+- Kind: removal
+- Drop the bodyUsed substitution in wireResponseOf. Keep handling genuinely absent bodies.
+- Places: src/core/kernel/network.ts:56.
+- Proof: The production caller at src/targets/worker/network.ts:13 passes the fresh originFetch result directly. src/targets/shared/origin-fetch.ts:22–45 peeks only at a clone for 530 responses. The path that cancels the original throws and never returns it.
+- Needs a step first: none
+
+### V32-12 Impossible empty key-byte match
+- Kind: removal
+- Drop the empty-array alternative after matching hex pairs.
+- Places: src/core/kernel/sealed-secret.ts:4,22–26.
+- Proof: The preceding expression requires exactly 64 hex characters, so the global two-character match always finds 32 pairs. Keep the invalid-key refusal and the v2 tag check.
+- Needs a step first: none
+
+### V32-13 Second missing-root fallback after X lookup
+- Kind: removal
+- Eliminate the repeated null outcome by carrying the validated root and handle into final assembly.
+- Places: src/features/x/core/x-api-stored.ts:29–31.
+- Proof: src/features/x/core/x-api-plan.ts:230 requires a root lookup first. Failure or no budget without a root ends the fetch directly (src/features/x/core/x-api-steps.ts:54–79,124–134). rootStep already refuses a null thread. Later reads append data and usersOf preserves the first username (src/features/x/core/x-api-map.ts:38–47,60–64,194–197). Reselection reuses the same reads (src/features/x/core/x-api-publish.ts:21–24). Keep the original refusal and validation of newly added replies.
+- Needs a step first: none
+
+### V32-14 Unused Paste logging detail
+- Kind: removal
+- Compute the sanitized logged field only for bot reads. Paste needs the human-readable refusal.
+- Places: src/features/x/core/x-thread.ts:194,201,214,222–225.
+- Proof: src/features/paste/core/thread-paste.ts:46–48 takes only reason. The extra property survives the return at runtime but is absent from ThreadRefusal. src/features/x/core/x-intake-answer.ts:60–63 uses both for the separate bot path.
+- Needs a step first: none
+
+### V32-15 Discarded pre-join thread output
+- Kind: removal
+- Separate validation from building the final thread. The first pass produces a title, reported count, missing-replies marker and full ParsedThread that nobody reads.
+- Places: src/features/x/core/x-thread.ts:142–153,167–168,227–229 and src/features/source/core/thread-parse.ts:75–82.
+- Proof: Both callers inspect only refusal (also src/features/x/core/x-replies-ranked.ts:191–197). The final pass at src/features/x/core/x-thread.ts:176–186 builds the actual nodes and title after joining. Preserve validation of the original tree, including cycles, quotes, text and escaped row sizes before filtering.
+- Needs a step first: none
+
+### V32-16 Retry delay defaults after known results
+- Kind: removal
+- Remove two unreachable zero defaults at callers of retryDelayMs.
+- Places: src/core/jobs/job-retry.ts:9–15, src/core/jobs/job-engine.ts:140 and src/features/x/core/x-verify-job.ts:39–44.
+- Proof: Index zero is 30000 at src/core/contract/job-contract.ts:52. The unavailable branch already returned on isLastAttempt, defined as the same lookup yielding undefined. Keep the immediate retry for available verification slices and the capped stale delay.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/kernel/sealed-secret.ts:7,40,64 accepts only the current tag. web/src/base/settings-text.ts:4 also covers a same-build environment key change.
+- src/core/contract/grok-bot-contract.ts:18 is the live task path used by bot/scripts/threadsift.sh:38–41. The compatibility map at src/http/app.ts:15 is separate.
+- src/core/contract/provider-families.ts:6–12 handles blank custom fields sent by web/src/settings/ai-form-input.ts:11. src/targets/node/claude-models.ts:34–37 supports a failed CLI listing at src/targets/node/claude-code.ts:249–262.
+- src/features/x/core/x-thread.ts:143,180 handles omitted replies and the synthetic more node, which has no reply in the map.
+- test/clock-set-back.test.ts:110–141 uses current file names (src/core/contract/file-keys.ts:217–238). The clock can move back on the same build.
+- tools/checks/lint/preset-adjustments.ts:65 covers both a runtime namespace and a type-only namespace at src/features/backup/core/schema-tables.ts:4 and tools/checks/writes/derived-rows.ts:5.
+- tools/sample-instance/clock.ts:17 guards a real year boundary at web/src/base/saved-label.ts:37–49.
+- src/features/ai/core/bot-provider.ts:25–26 preserves X intake across Provider changes, exercised at test/bot-task-steps.test.ts:108–116.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/source/core/details.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/source-reader.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/stored-thread.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/thread-parse.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/thread-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-stored.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-thread.ts
+- read ~/.cache/threadsift-compat/src/test/clock-set-back.test.ts
+- read ~/.cache/threadsift-compat/src/test/digest-after-fetch.test.ts
+- read ~/.cache/threadsift-compat/src/test/fetch-image-waits.test.ts
+- read ~/.cache/threadsift-compat/src/test/job-endings.test.ts
+- read ~/.cache/threadsift-compat/src/test/kernel-reads.test.ts
+- read ~/.cache/threadsift-compat/src/test/parsers.test.ts
+- read ~/.cache/threadsift-compat/src/test/source-rules.test.ts
+- read ~/.cache/threadsift-compat/src/test/supplied-thread-race.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-stored-replies.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-thread-refusals.test.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/lint/preset-adjustments.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/clock.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/seed-wire.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/settings-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/LoadedSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/SettingIcon.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/credential-reasons.ts
+- read ~/.cache/threadsift-compat/src/cloudflare.config.ts
+- read ~/.cache/threadsift-compat/src/docs/guides/install-with-an-agent.md
+- read ~/.cache/threadsift-compat/src/src/core/contract/grok-bot-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/provider-families.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-waiting.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-retry.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/network.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/ports.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/sealed-secret.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-run.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-writes.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-provider.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/share-trust.ts
+- read ~/.cache/threadsift-compat/src/src/http/method-refusals.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/claude-models.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/settings.ts
+- read ~/.cache/threadsift-compat/src/test-worker/bindings.d.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-steps.test.ts
+- read ~/.cache/threadsift-compat/src/test/fake-model.ts

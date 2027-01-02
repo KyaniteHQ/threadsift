@@ -1,0 +1,36 @@
+# Theme 15, hunt round 3
+
+Checked at d87f10a4. Nothing was run; all points were settled by reading the code and the known entries.
+
+## Covered
+- P27-1 -> T15-3, T13-1
+- P27-3 -> R1-T15-1 (stays; see below)
+- P29-15 -> R1-T15-1 (stays; see below), T15-1, T15-2
+- Q10-7 -> T15-2, T15-3, T13-1
+- Q10-8 -> T15-4, T16-4 (only the old kind goes; the test is the only READ of a closed task)
+- Q11-3 -> T15-2
+- Q11-4 -> T15-3, T13-1, T13-4
+- Q11-20 -> R1-T15-1 (stays; see below)
+- Q4-3 -> T15-2
+- Q4-4 -> T15-3, T13-1
+- Q9-8 -> T15-2
+- Q9-20 -> T15-4, T16-4 (as Q10-8)
+
+P27-3, P29-15 and Q11-20 ask to remove `unsupported-kind` (`bot/skills/threadsift/SKILL.md:62`, `bot/scripts/threadsift.sh:72`) as "my choice". R1-T15-1 stays right. The line refuses a kind that the skill does not know and names no old or new one.
+P29-15 brings one new proposal: let the skill say "any other kind: follow `instructions`", so that it needs neither the list of kinds nor the refusal. That would work for today's kinds, because `digest`, `related_pick` and `tidy` are handled alike (`SKILL.md:61`). But it removes no support for an older version. It replaces a refusal by accepting every kind, also one that needs its own steps as `x_intake` does (`SKILL.md:60`). So it is a change of design, not a removal.
+
+P06-11 leads to the correction below.
+
+## Changes to known entries
+### CHANGE T05-3
+- From: P06-11
+- Add places: none. The entry already lists `docs/architecture/ci-releases-and-rollback.md:64-69`.
+- Correct: "What you lose" names only the ways to lose data. With `ci-releases-and-rollback.md:64-69` the owner also loses facts about D1 that stand nowhere else in the repository:
+  - `:66`: a copy needs free room of about the table with its indexes, and how to read the database's size.
+  - `:67`: the measured time, 500,000 comments in about 6 seconds on local D1. The limit of 30 seconds itself stays in `docs/architecture/database-and-search.md:35`.
+  - `:68`: the order that works for rebuilding a table that others reference, with `PRAGMA defer_foreign_keys = on`. A `__new_` table renamed over the dropped one fails at the commit. A search for `defer_foreign_keys` in `docs`, `src`, `tools` and `AGENTS.md` finds only this line.
+  - `:69`: a table renamed in place keeps its old CHECK names.
+- Verdict: unchanged (my choice, delete after a step)
+
+## New entries
+None.

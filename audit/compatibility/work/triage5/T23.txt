@@ -1,0 +1,152 @@
+<!-- nearest known entries: T23-3, T23-2, T23-5, T23-1; places not in those: none; places in no known entry at all: none -->
+### H02-6 Nested "more" rows and comments without an author
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more" marks inside a branch, and deleted Reddit authors.
+- Places: `src/core/contract/comment-view.ts:115` (`|| shown.has(row.parentId)`) and `:126`; `src/core/contract/comment-node.ts:25` (`parentId` and `depth` of the kind `more`); `comment-node.ts:15` (`author` nullable for the kind `comment`); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/features/source/core/thread-parse.ts:10` (`ParsedThread.author` nullable).
+- Proof: #1438 cut `moreNode` down to one position argument: `parentId: null, depth: 0` always (`src/features/source/core/thread-rows.ts:16-31`), written once at the end of a thread. A reply's `author` is a required string (`thread-parse.ts:38`), and a withdrawn reply loses its whole row (`thread-removal.ts:46`). The database column `author` stays nullable, because the `more` row has none.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-1, T23-2, T31-22, T02-3; places not in those: web/src/reader/KeptComment.tsx:91-106; places in no known entry at all: web/src/reader/KeptComment.tsx:91 -->
+### H02-7 Reader and Note draw comments of other sources than X
+- Kind: removal
+- What / which older thing it serves: The `u/name` line above a Reddit comment.
+- Places: `web/src/reader/KeptComment.tsx:91-106` (`source` prop, the `source !== "x"` branches, `.cm-author`), `web/src/reader/reader.css:534` (`.cm-author`), the `source` prop passed down through `web/src/reader/Comments.tsx` (`Node`, `Row`, `Replies`, `Thread`), and the `source` parameter of `commentLines` / `commentSection` in `src/features/item-note/core/item-note.ts`.
+- Proof: Only X Items can hold comments (see H02-3 and H02-4), so `source` is always `x` there. The "Author" mark on the post author's replies (`byAuthor`) stays. `handleOf` with Reddit stays for the Item's own author.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-5, T02-3, T02-8, T03-1; places not in those: src/features/source/core/thread-parse.ts:8-15, src/features/source/core/thread-parse.ts:30-32, src/features/source/core/thread-parse.ts:43-47; places in no known entry at all: src/features/source/core/thread-parse.ts:8, src/features/source/core/thread-parse.ts:30, src/features/source/core/thread-parse.ts:43 -->
+### H06-17 Thread types split for two Sources
+- Kind: removal, my choice
+- What / which older thing it serves: The base type that the Reddit and the X parser shared. Only X builds threads now.
+- Places: `ParsedThread`, the generic `ThreadParse<Thread>` and `parsing<Thread>` (`src/features/source/core/thread-parse.ts:8-15,30-32,43-47`); `authors?` with its fallback `authors = []` (`src/features/source/core/stored-thread.ts:20`, `src/features/item/core/x-author-rows.ts:13`).
+- Proof: The X parser is the only producer. The path that makes a `StoredThread` always sets `authors` (`src/features/x/core/x-thread.ts:185`). `ParsedThread` still names the X thread before its posts and authors are joined, so only the generality is left over. What he loses: nothing at run time.
+- Needs a step first: none. Tests that build a `StoredThread` without `authors` need the field.
+
+<!-- nearest known entries: T23-1, T23-3, T23-2, T31-22; places not in those: src/features/item-note/core/item-note.ts:114-163, web/src/reader/Comments.tsx:28-70, web/src/reader/KeptComment.tsx:88-110; places in no known entry at all: src/features/item-note/core/item-note.ts:114, web/src/reader/Comments.tsx:28, web/src/reader/KeptComment.tsx:88 -->
+### H07-6 Reader draws the author line of a comment that is not from X
+- Kind: removal
+- What / which older thing it serves: The name line `u/name` above a Reddit comment.
+- Places: `web/src/reader/KeptComment.tsx:88-110` (`source` prop, `source !== "x"`, `handleOf`, `cm-author`); the `source` prop passed through `web/src/reader/Comments.tsx:28-70`; `.cm-author` in `web/src/reader/reader.css:534`. In the Item note, `commentLines`/`commentSection` in `src/features/item-note/core/item-note.ts:114-163` take a `source` that is always `x`.
+- Proof: only X Items hold comments (H07-3), so `source` is always `x` here and the other side is never drawn. `.cm-author` has no other user. `handleOf` itself stays, because `web/src/store/kept-strip.ts` uses it for Reddit Items. The "Author" mark (`byAuthor`) stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-2, T23-1, T23-8, T02-3; places not in those: none; places in no known entry at all: none -->
+### H12-8 Comment without an author
+- Kind: removal
+- What / which older thing it serves: Deleted Reddit comments had no author.
+- Places: `src/core/contract/comment-node.ts` (`author: z.string().nullable()` of kind `comment`), `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`). The null branches of `web/src/reader/reader-text.ts:242` and `src/core/contract/reader-text.ts:30` stay, as Items can lack an author.
+- Proof: A row of kind `comment` comes only from a reply whose author is a required string (`ReplyEntry` in `src/features/source/core/thread-parse.ts`). `x-api-map.ts:161` skips a post without an author. The database column stays nullable, because "more" rows have none; a CHECK can tie the two.
+- Needs a step first: none known. Check real databases for `kind = 'comment' and author is null` first.
+
+<!-- nearest known entries: T23-8, T03-2, T02-8, T02-3; places not in those: none; places in no known entry at all: none -->
+### P01-5 `source` column on `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: The column told Reddit threads from X threads. Only `x` is left, so it holds one constant value.
+- Places: `src/core/schema/thread-tables.ts:23,30-33,41,60-63`; the unique index `items_id_source` in `src/core/schema/item-tables.ts`, which exists for the two foreign keys; readers `src/features/item/core/thread-removal.ts:40` and the `x-check-ids.ts:12` and `x-check-locate.ts:86` files under `src/features/x/core/`.
+- Proof: Only one value is possible. What speaks against removal: the foreign key on item id and source makes the database refuse a thread on an Item that is not from X. That is a rule of today, not of an older build. Removing it loses that guarantee.
+- Needs a step first: the new baseline of P01-1.
+
+<!-- nearest known entries: T23-1, T23-3, T23-2, T31-22; places not in those: src/features/item-note/core/item-note.ts:120-135, web/src/reader/Comments.tsx:28-43, web/src/reader/Comments.tsx:49-65, web/src/reader/Comments.tsx:98-119, web/src/reader/Comments.tsx:153, web/src/reader/KeptComment.tsx:90-112; places in no known entry at all: src/features/item-note/core/item-note.ts:120, web/src/reader/Comments.tsx:28, web/src/reader/Comments.tsx:49, web/src/reader/Comments.tsx:98, web/src/reader/Comments.tsx:153, web/src/reader/KeptComment.tsx:90 -->
+### P03-5 How a comment from Reddit is drawn
+- Kind: removal
+- What / which older thing it serves: the head line with `u/name` above a comment, for comments of Reddit posts.
+- Places: `web/src/reader/KeptComment.tsx:90-112` (`source` prop, `source !== "x"`, `.cm-author`); `web/src/reader/reader.css:534` (`.cm-author`); the prop `source` handed through `web/src/reader/Comments.tsx:28-43,49-65,98-119,153`; `src/features/item-note/core/item-note.ts:120-135` (`source` of `commentLines` and `commentSection`)
+- Proof: Comment nodes come only from `thread_comments`, which only an X Item has (`THREAD_SOURCES`, see P03-3). So `source` is always `x` here, the inner span is never drawn, and the prop has one value. `handleOf` itself stays for the author of the Item, where `u/` is current (`web/src/store/kept-strip.ts:14,37`).
+- Needs a step first: none
+
+<!-- nearest known entries: T23-1, T23-2, T23-3, T31-22; places not in those: src/features/item-note/core/item-note.ts:117-137, web/src/reader/Comments.tsx:47-51, web/src/reader/Comments.tsx:55-69, web/src/reader/Comments.tsx:100-117; places in no known entry at all: src/features/item-note/core/item-note.ts:117, web/src/reader/Comments.tsx:47, web/src/reader/Comments.tsx:55, web/src/reader/Comments.tsx:100 -->
+### P10-5 A saved comment without an author, or from another Source than X
+- Kind: removal
+- What / which older thing it serves: Reddit comments whose writer was deleted, and the line `u/name` above a Reddit comment.
+- Places: `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()`), `web/src/reader/KeptComment.tsx:92,95,103-109` (`source === "x"`, `comment.author !== null`, `cm-author`), `web/src/reader/reader.css:534` (`.cm-author`), the parameter `source` through `web/src/reader/Comments.tsx:28-31,44,47-51,55-69,100-117`, `src/features/item-note/core/item-note.ts:117-137` (`handle === ""`, `source`)
+- Proof: a node of kind `comment` comes from a row that `nodeOf` in `src/features/source/core/thread-parse.ts:49-64` made, and there `author` is a string from `XReply`. The rows with a null author are the "more" rows, which become another kind of node. In the Export, `author` is null only for a comment that is not kept (`src/features/item/core/thread-read.ts:138`), and that becomes a stub. Only X Items have comments (P10-3). `author === null` stays in `repliesToggleLabel` (`web/src/reader/reader-text.ts:242`) for a stub, and in `handleOf` for the author of an Item. `CommentRow.author` and the column stay nullable because of the "more" rows.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-8, T10-10, T23-6, R2-T08-1; places not in those: src/features/x/core/x-check-lease.ts:12, src/features/x/core/x-check-lease.ts:60, src/features/x/core/x-check-lease.ts:68; places in no known entry at all: src/features/x/core/x-check-lease.ts:12, src/features/x/core/x-check-lease.ts:60, src/features/x/core/x-check-lease.ts:68 -->
+### P12-3 The lease of the Daily check asks whether the database has an identity
+- Kind: removal
+- What / which older thing it serves: A second condition on the claim, `exists (select 1 from database_identity)`, and a silent `null` when the row is missing. Both are for a database without the identity row, which no build since the baseline can make.
+- Places: `src/features/x/core/x-check-lease.ts:60` (the `exists`), `:68` (`library === undefined ? null`), import `:12`
+- Proof: The baseline inserts the one row (`migrations/0000_library.sql:1616`), a CHECK allows only id 1, and no code deletes it: the sole writer `libraryRenamed` updates it (`library-identity.ts:54-56`). A database without the migrations fails on the missing table, not on an empty one. So the condition is always true. In a copy without the `exists` all X check, lease, withdrawal and clock tests I ran passed, and so did `check:stored-state` and `check:writes`. The type still needs an answer for "no row": `libraryName(library)` already gives it and throws, as the manual check does (`x-check-manual.ts:38`). That refusal stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-5, R1-T24-1, T02-3, T03-1; places not in those: src/features/x/core/x-thread.ts:148; places in no known entry at all: src/features/x/core/x-thread.ts:148 -->
+### P15-12 Optional authors and a nullable author of a parsed thread
+- Kind: removal
+- What / which older thing it serves: `StoredThread.authors` is optional and `ParsedThread.author` may be null. These are the shapes of Reddit threads, which had no author pictures and could have a deleted author.
+- Places: `src/features/source/core/stored-thread.ts` (`authors?`); `src/features/source/core/thread-parse.ts:10`; defaults at `src/features/item/core/x-author-rows.ts:13` (`authors = []`) and `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`); source of both values `src/features/x/core/x-thread.ts:148,185`
+- Proof: `parseJoinedXThread` is the only producer of a `StoredThread` in `src`, and it always sets `authors`. `parseThread` always sets `author` from `post.author`, which the schema requires (`XHandle`). So both defaults are never used.
+- Needs a step first: none.
+
+<!-- nearest known entries: T23-3, T02-3, T16-3, T29-14; places not in those: web/src/frame/use-list-actions.ts:48, web/src/frame/use-list-actions.ts:143, web/src/store/use-attention.ts:6, web/src/store/use-attention.ts:24, web/src/store/use-return-focus.ts:50; places in no known entry at all: web/src/frame/use-list-actions.ts:48, web/src/frame/use-list-actions.ts:143, web/src/store/use-attention.ts:6, web/src/store/use-attention.ts:24, web/src/store/use-return-focus.ts:50 -->
+### P29-1 Row attention carries `focus`, which is always true
+- Kind: removal
+- What / which older thing it serves: `Attention.focus` told a scroll-only request from a scroll-and-focus request. The scroll-only requests (`attend({ ..., focus: false })` after a save, `focus: !covers`) were removed with the redesign, commit 5218ebc4.
+- Places: `web/src/store/use-attention.ts:6` (field) and `:24` (condition); `web/src/frame/use-list-actions.ts:48` (`attention.focus &&` in `lostRow`) and `:143`; `web/src/store/use-return-focus.ts:50`
+- Proof: `attend` is called in two places only, both with `focus: true`. So both conditions are always true. `Attention` can hold the id alone, the link focus in `useAttention` can run always, and `lostRow` needs only `!readFor(list, query)`. `git log -p -G'attend\(\{' -- web/src` shows every `false` variant leaving.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-3, T30-17, R1-T13-2, R3-T08-1; places not in those: test/x-intake-bodies.ts:25-28, test/x-intake-bodies.ts:30, test/x-intake-bodies.ts:32; places in no known entry at all: test/x-intake-bodies.ts:25, test/x-intake-bodies.ts:30, test/x-intake-bodies.ts:32 -->
+### P30-3 Special replies in `largeThreadOf` that only a deleted test needed
+- Kind: removal
+- What / which older thing it serves: The fixture builds a reply with a missing parent, a blank reply, a nested reply, a reply by the author and a reversed order. They were the cases of the deleted test that checked the exact list of kept replies.
+- Places: `test/x-intake-bodies.ts:25-28` (`entries[0]` to `entries[3]`), `:30` (`entries[99]`), `:32` (`toReversed()`)
+- Proof: Commit 28bc8046 (#1162) deleted the test that asserted the offsets `100, 99, 98, 43 to 4, 1`. The one caller left, `test/x-intake-answer.test.ts:85`, asserts only that the reply with offset 99 is kept because the owner's Digest picked it. That needs the 100 plain replies and `entries[98]` with no likes (`:29`), which stay. No assertion depends on the other five replies or on the order.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-1, T23-2, T31-22, T23-3; places not in those: web/src/reader/Comments.tsx:73; places in no known entry at all: web/src/reader/Comments.tsx:73 -->
+### P32-1 Comments of a source other than X in the Reader
+- Kind: removal
+- What / which older thing it serves: `KeptComment` has a second form for comments whose Item is not from X, with the author written as `u/name`. It served Reddit threads, which the app stopped saving in 1a54df54 (#1438).
+- Places: `web/src/reader/KeptComment.tsx:91` (`source` prop), `:95` (`source === "x" && comment.author !== null`), `:103`-`:110` (`source !== "x" ||`, `cm-author`, `handleOf`); the `source` prop passed down only for it in `web/src/reader/Comments.tsx:28`, `:44`, `:47`-`:52`, `:55`-`:73`, `:100`, `:161`; `web/src/reader/reader.css:534` (`.cm-author`). Same cause outside the share: the `source` parameter of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), comment rows are made only by `src/features/x/core/x-thread.ts` through `threadNodesOf`, and a comment carries its Item's source through a foreign key. So every Item with comments has `source === "x"`. A row of kind `comment` always has an author (`ReplyEntry.author` is a string in `src/features/source/core/thread-parse.ts`); only `more` rows store null, so the null check in `:95` is always true too. What remains is the X byline and the `cm-by` label. `handleOf` itself stays: `web/src/store/kept-strip.ts` uses it for an Item's own author, which can be a Reddit name.
+- Needs a step first: the owner's database must have run migration 0002, which deletes the stored Reddit comments (`migrations/0002_one_digest.sql:153`).
+
+<!-- nearest known entries: T23-4, T03-1, T02-3, T23-3; places not in those: src/features/item-note/core/item-note.ts:128; places in no known entry at all: none -->
+### P34-5 Comment texts that name the dropped Reddit filters
+- Kind: removal
+- What / which older thing it serves: The Reader says that comments were "removed, empty, from a bot or only a short agreement". "Removed" and "from a bot" were the filters for Reddit comments (`[removed]`, `[deleted]`, AutoModerator).
+- Places: `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`), `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`, also written into the Export's Item notes by `src/features/item-note/core/item-note.ts:128`)
+- Proof: `isPlainCodeDrop` in `src/features/source/core/comment-filter.ts:4` now tests only an empty body and a short agreement. Commit 1a54df54 (#1438) deleted `REMOVED_BODY`, `DELETED_BODY` and `BOT_ACCOUNTS` but left the texts. `eligible` is set only from that function (`thread-parse.ts:50`), and a reply that X reports gone is deleted as a row (`xRepliesDropped` in `thread-removal.ts`), so it never becomes such a stub. Only the two words go; the states stay, because an empty X reply or "+1" reaches them.
+- Needs a step first: none for the code. Threads stored by an earlier build can still hold such rows until his library is converted.
+
+<!-- nearest known entries: T23-1, T23-2, T31-22, T02-2; places not in those: web/src/reader/KeptComment.tsx:92-110; places in no known entry at all: web/src/reader/KeptComment.tsx:92 -->
+### P35-4 Author line of a comment that is not from X
+- Kind: removal
+- What / which older thing it serves: `.cm-author` and the branch that draws it served Reddit comments, which Threadsift stored until 1a54df54 (#1438, "save a Reddit link with its title only").
+- Places: `web/src/reader/reader.css:534-539`; outside the share `web/src/reader/KeptComment.tsx:92-110` (`source !== "x"`, `source === "x" ? null : <span className="cm-author">`, the `source` property) and the `source` property that `web/src/reader/Comments.tsx` passes through `Node`, `Row`, `Replies`, `Thread` and `CommentTree` only for it. `handleOf` itself stays for the author of the Item (`web/src/store/kept-strip.ts`).
+- Proof: Comments exist only in a thread, and `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), which also types `threads.source` and `thread_comments.source`. A Reddit Item holds only title, link and the text the owner pastes; article and GitHub Items have no thread. So `source` is always `x` when `KeptComment` runs, and the span is never drawn. The `.cm-head` line stays for the mark "author" on an X comment.
+- Needs a step first: Reddit comments in a library saved before #1438 would lose the name above them. The database check `thread_comments_source_check` still accepts `reddit` (`src/core/schema/thread-tables.ts`), so make sure that no such row is left (`select count(*) from thread_comments where source = 'reddit'`).
+
+<!-- nearest known entries: T23-3, T10-8, R1-T23-1, T23-2; places not in those: web/src/reader/use-comment-pages.ts:18-19, web/src/reader/use-comment-pages.ts:24, web/src/reader/use-comment-pages.ts:30, web/src/reader/use-comment-pages.ts:48, web/src/reader/use-comment-pages.ts:85; places in no known entry at all: web/src/reader/use-comment-pages.ts:18, web/src/reader/use-comment-pages.ts:24, web/src/reader/use-comment-pages.ts:30, web/src/reader/use-comment-pages.ts:48, web/src/reader/use-comment-pages.ts:85 -->
+### P35-5 Second guard for a comment whose parent is missing
+- Kind: removal
+- What / which older thing it serves: The browser puts a comment without a known parent at the top level. It was added in 72853412 (#899) for answers that left the parent out; the server now always sends a placeholder for it.
+- Places: `web/src/reader/use-comment-pages.ts:18-19` (`parentOf` with `positions.has(node.parentId)`; it becomes `node.parentId`), and `parentOf` in the returned object at `:30`, `:48`; its callers at `:24` and `:85`.
+- Proof: Only `commentsViewOf` builds `nodes`. `visibleNodes` (`src/core/contract/comment-view.ts:144-163`) shows every stored ancestor of a readable comment, and for a parent that is not stored it first adds a `stub` with that id and the reason `not-saved`. A `more` row shows only without a parent or below a shown one. So every `parentId` of an answer is the id of another node of the same answer, and the branch to `null` is taken only when `parentId` is already `null`.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-8, T03-3, T02-2, T02-3; places not in those: none; places in no known entry at all: none -->
+### Q1-4 `'reddit'` in `thread_comments_source_check`
+- Kind: removal
+- What / which older thing it serves: it still allows comments of the Reddit threads that earlier builds stored.
+- Places: `src/core/schema/thread-tables.ts`, check `thread_comments_source_check`; `migrations/0000_library.sql`.
+- Proof: the one writer, `threadWrites` (`src/features/item/core/thread-store.ts:149`), first inserts the `threads` row with the same source, and that table refuses everything but `'x'`. A Reddit comment can therefore never be written. Migration 0002 deleted the stored ones. Falls away with Q1-3; on its own it becomes `= 'x'`.
+- Needs a step first: schema change through the baseline.
+
+<!-- nearest known entries: T23-1, T23-2, T31-22, R1-T13-2; places not in those: web/src/reader/KeptComment.tsx:89-113; places in no known entry at all: web/src/reader/KeptComment.tsx:89 -->
+### U3-2 Comments from a source other than X
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, which the app no longer reads (1a54df54, #1438).
+- Places: `web/src/reader/KeptComment.tsx:89-113` (`source === "x" &&`, `source !== "x" ||`, the `cm-author` span); the `source` prop chain in `web/src/reader/Comments.tsx`; `.cm-author` in `web/src/reader/reader.css:534`; `handleOf(source, node.author)` and its empty-handle branch in `src/features/item-note/core/item-note.ts:131-134`.
+- Proof: migration `0002_one_digest.sql` deletes the Reddit comments and limits `threads.source` to `x`. The only writer of comment rows is the X thread path. The `u/` form in `src/core/contract/reader-text.ts:32` stays, because a Reddit Item still shows its own author.
+- Needs a step first: every Instance has run migration 0002.
+
+<!-- nearest known entries: T23-7, R2-T30-7, T02-2, T03-3; places not in those: none; places in no known entry at all: none -->
+### U5-17 Fixtures that show Reddit threads and an old import
+- Kind: removal
+- What / which older thing it serves: Rows of a Reddit post with saved comments, and a saved import position named `reddit`.
+- Places: `test/noted-library.ts:31-35` (Item 1 is a `reddit-post` and owns the comments `c1` and `c2`); `test/restore-row-rules.test.ts:39` (`threads: source ["x", "reddit", ...]`); `test/table-rows.ts` (`imports: { name: "reddit" }`)
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the only import is `x-bookmarks-marker` (`import-contract.ts:9`). Make the Item with the comments the X one, drop `"reddit"` (the unknown value already covers a refused source) and use the live import name. The rows do not keep product code alive.
+- Needs a step first: none
+

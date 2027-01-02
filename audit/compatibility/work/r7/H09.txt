@@ -1,0 +1,112 @@
+### H09-1 YouTube lookup by earlier stored addresses
+- Kind: unsure
+- Commit 72853412 deliberately preferred an exact key, then the lowest Item id under an older spelling. The extra database search now covers YouTube hosts only.
+- Places: `src/core/contract/share-addresses.ts:63` storedAddressPaths, `src/core/kernel/link-naming.ts:14,22,47,85,94,101,130` addresses, matchingAddresses, storedLink, namingOf and firstStored, `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`, `docs/architecture/database-and-search.md:65`.
+- Proof: Normal mobile, short and watch links now converge before insertion (`src/core/contract/links.ts:198,225`). But on `m.youtube.com/watch???v=abc123`, assigning the filtered query without its first question mark strips another delimiter in the URL setter. The first pass leaves `/watch??v=abc123`, a second pass produces the canonical video (`src/core/contract/share-addresses.ts:35,43-59`). Verified the URL setter and v parameter in Node. The fallback can find such a current stored key. Restore also accepts credential-free stored URLs (`src/features/backup/core/restore-cell-schemas.ts:57`). Do not blindly replace all searches with equality.
+- Needs a step first: Establish stable normalization for repeated delimiters and the accepted Restore key rule. Inventory and convert stored keys, preserving every duplicate's data, ids, references, Notes and Highlights, and reconcile collisions explicitly. Then use exact normalized membership for Import and budget, equality for lookups and ordinary parsing for Paste. Keep real short-link aliases.
+
+### H09-2 Fixtures that plant superseded YouTube keys
+- Kind: removal
+- These cases specifically require direct insertion of old mobile video identities and their tie order.
+- Places: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:124-127`.
+- Proof: A plain mobile watch URL with a valid v, even with &z=1, cannot be written as that mobile key by today's parser (`src/core/contract/share-addresses.ts:22,55`). The fixtures bypass it. Keep the current incoming spelling and malformed-query assertions at `test/kernel-reads.test.ts:260,264` and `test/link-identity.test.ts:36-39`.
+- Needs a step first: Complete H09-1's conversion before retiring the old-key expectations. Preserve tests of current lookups.
+
+### H09-3 Custom CLI preferences that Save would refuse
+- Kind: removal
+- The stored and returned custom model and effort fields allow unreadable strings so the owner can replace an older invalid value.
+- Places: `src/core/contract/provider-families.ts:6,19-26`, `src/core/contract/ai-settings-contract.ts:18,26-27,71-74`, `src/features/ai/core/provider-row.ts:15-30`.
+- Proof: Commit 72853412 explicitly kept that read allowance. Save checks raw values with isReadableText before trimming, then writes the parsed input (`src/features/ai/http/ai-routes.ts:53`, `src/features/ai/core/ai-settings.ts:86`). The other writer selects Grok Bot. Share the readable-text restriction with stored and returned preferences. Keep optional model or effort and raw input validation.
+- Needs a step first: Inspect each Instance's custom settings for controls or malformed Unicode and replace invalid preferences through the still-readable Settings screen.
+
+### H09-4 Three unversioned bot route aliases
+- Kind: removal
+- The bot still calls /api/items, /api/items/batch and /api/topics. Both server layers rewrite them.
+- Places: `bot/scripts/threadsift.sh:31-37`, `src/http/app.ts:15-22,27` BOT_ADDRESSES and servedPath, `src/targets/node/index.ts:22`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: All five bot commands map to existing /api/v1 operations. Roadmap item 3 (`roadmap.md:27`) identifies the explicit exception. Remove both getPath overrides and the exception sentences. Unmatched API paths take the ordinary refusal path at `src/http/app.ts:48`. Leave distinct owner subroutes such as /api/items/{id}/status.
+- Needs a step first: Release and install the script with the three versioned paths, refresh pins and template, finish old calls and verify every installed bot before cutting the aliases.
+
+### H09-5 Tidying disguised as proposals
+- Kind: removal
+- The webhook and task read translate tidy to proposals for the installed skill.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` kindForBot, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `test/bot-kinds-apply.test.ts:38`, `bot/skills/threadsift/SKILL.md:61`, `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: The work selector uses the actual kind at `src/features/ai/core/bot-task-kinds.ts:29-33`. Only the two client-facing names differ. The skill lacks tidy and accepts proposals. Use tidy in both messages and the assertion.
+- Needs a step first: Finish or reconcile outstanding callbacks, then update the skill, routines and Instance together.
+
+### H09-6 Removed overview and proposal task instructions
+- Kind: removal
+- The skill still dispatches topic_overview, topic_proposals and disagreement_proposals.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `roadmap.md:27`.
+- Proof: The overview work introduced in 60599b73 and b95917a7 lost its job and subject in `migrations/0002_one_digest.sql:31-38`. Today's task dispatch uses the registered work kinds, intake or sample (`src/features/ai/core/bot-task-kinds.ts:21-42`). Keep generic invalid-kind refusal including the negative case at `test/bot-task-route.test.ts:132`.
+- Needs a step first: Resolve tasks left on old Instances and in bot folders, update installed skills and template. Drop plain proposals together with H09-5.
+
+### H09-7 Bot example sends the retired Digest summary
+- Kind: removal
+- The example still teaches a two-line summary. A test also sends the obsolete field.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/library.test.ts:138`.
+- Proof: `src/core/contract/digest-schema.ts:27-32,52-65` uses key points and comment data. Summary is stripped and never shown. Remove only the obsolete property from the example and test, preserving the long key point case and general handling of extra input.
+- Needs a step first: Refresh released skill hashes, template and installed skill with the bot update.
+
+### H09-8 Reading progress left in the Items table
+- Kind: removal
+- The old percentage column and both CHECKs survive the change to opened, alongside exceptions for the unused column.
+- Places: `src/core/schema/item-tables.ts:19-20,30-32,54,65-66`, `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28-29`, `docs/architecture/database-and-search.md:38`.
+- Proof: `migrations/0002_one_digest.sql:210-218` maps prior progress to opened and clears the column. No current writer or Export restores a percentage. Remove only the progress-specific guidance and exceptions. Keep opened and its revision rule.
+- Needs a step first: Convert any remaining percentages on each Instance. Omit the column and checks in the fresh baseline. Preserve children and counters in the real conversion, since dropping the live Items table cascades. Verify a fresh Export by restoring it.
+
+### H09-9 Impossible held Restore refusal labels
+- Kind: removal
+- The held label switch also handles incomplete-upload, not-a-zip, too-many-entries, unsupported-compression, bad-entry-name, no-manifest, format, unknown-table, unknown-column, missing-column and crc.
+- Places: `web/src/settings/restore-text.ts:138-157,183`, `src/core/contract/restore-contract.ts:269`, `src/features/backup/core/restore-state.ts:176`.
+- Proof: Check refusals happen before any write. After check, only other-release and other-build can become a refusal (`src/features/backup/core/restore-phase.ts:35-50`, `src/features/backup/core/restore-check-unit.ts:106-116,123-150`). Other exceptions propagate. Only the later write sets wrote (`src/features/backup/core/restore-lifecycle.ts:228`). Narrow the held combination or use the shared ordinary label for everything outside the two overrides. Preserve all initial ZIP refusals.
+- Needs a step first: Check existing failed rows before narrowing the wire contract.
+
+### H09-10 Special recovery for an update during Restore
+- Kind: removal, my choice
+- The post-check mismatch path turns two release refusals into a failed run that still blocks the library, with dedicated Cancel-only UI.
+- Places: `src/features/backup/core/restore-check-unit.ts:106-119` verifiedRelease, `src/features/backup/core/restore-phase.ts:14-22`, `src/core/library-hold/restore-hold.ts:20`, `src/features/backup/core/restore-state.ts:176`, `src/core/contract/restore-contract.ts:269`, `src/features/backup/http/restore-route-text.ts:49,71,73`, `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:132-157,183`, `test/restore-holding.test.ts:10`, `test/restore-object-recovery.test.ts:70`, `test/restore-steps.test.ts:106`, `test/library-hold.test.ts:31`.
+- Proof: 5de583c0 and 861bee23 introduced this for a migration between slices. The selected parts are fixed (`src/features/backup/core/restore-source.ts:64`), and today's migration guard already refuses unfinished runs (`migrations/0008_highlight_note.sql:1`). Keep revalidation and fail closed even on damaged storage. If post-check mismatches take the ordinary retry and paused path instead, they retain a hold and cancellation but lose the immediate final diagnosis and may offer a futile resume. Only then remove failed-with-writes handling everywhere. Keep wrote for undo, normal holds and initial incompatible zip detection.
+- Needs a step first: Finish or cancel every outstanding Restore including paused and held failures before changing builds. Wait for undo. Prove a post-check refusal cannot free partially written data before removing any guard.
+
+### H09-11 Recovery instructions tied to a pre-conversion image
+- Kind: removal
+- The guide names a specific pre-one-Digest image and Worker and relies on automatic migration of that restored volume. The UI also directs users through the earlier build.
+- Places: `docs/guides/self-hosting.md:167`, `docs/architecture/export-backup-and-restore.md:36`, `web/src/settings/restore-text.ts:106,133`.
+- Proof: These instructions rely on the conversion chain that the single baseline replaces (`roadmap.md:7`). Keep the same-layout requirement, refusal text, and warning about a new Instance copying an empty library.
+- Needs a step first: Recover any libraries still dependent on old copies with their matching builds, convert once and prove fresh backups restore before retiring the instructions.
+
+### H09-12 Daily copy layout rollover
+- Kind: removal, my choice
+- The layout hash forces a new Daily copy after a migration or Export shape change and invalidates outstanding uploads from another build.
+- Places: `src/features/backup/core/daily-copy-rules.ts:16-17,35`, `src/features/backup/core/export-format.ts:137`, `src/features/backup/core/daily-copy.ts:75,80`, `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`, `docs/architecture/export-backup-and-restore.md:26`, `docs/guides/self-hosting.md:146`.
+- Proof: The build inputs cannot change within one build. Removing their hash loses automatic immediate replacement after a layout change. Keep bucket matching and an explicit current-library marker because Restore clears copyLayout at `src/core/export-runs/export-state.ts:115` and status tests it at `src/features/backup/core/daily-copy-status.ts:44`. Do not remove the migration mismatch refusal in copy-upload.
+- Needs a step first: Finish or stop outstanding copies, preserve the current-library distinction when converting rows, and trigger and verify a fresh copy at each format change.
+
+### H09-13 Optional webRequest detector after permission became fixed
+- Kind: removal
+- The listener silently skips registration when the API is absent.
+- Places: `extension/lib/instance-call.ts:105` watchErrors.
+- Proof: c9415780 first made this optional and then required it. Both manifests now require webRequest (`extension/wxt.config.ts:50`, `docs/architecture/extension-and-threadsift-bot.md:10`). Calls run through the extension's own settings and save code (`extension/lib/address-check.ts:68`, `extension/lib/save-request.ts:43`). Keep NO_WATCH for registration failure at line 124 and unknown errors for missing events.
+- Needs a step first: none.
+
+### H09-14 Manifest content-script origins after the Reddit scripts left
+- Kind: unsure
+- The permission cleanup exempts origins from static content script matches.
+- Places: `extension/lib/access.ts:14,18,22,48-51`.
+- Proof: The current store manifest specifies optional hosts and no static scripts (`extension/wxt.config.ts:46-57`). The old Fill and relay registrations are gone. I could not establish whether WXT injects static scripts during development. Verify both generated dev manifests before dropping this branch. Keep host_permissions because `tools/extension-chrome-save.ts:52` injects them.
+- Needs a step first: Check generated manifests for Chrome and Firefox including development mode.
+
+## Looked old but stays
+- Database identity still separates replacement libraries on one origin. `web/src/data/library-switch.ts:15-19` ignores unqualified fingerprints and clears other databases' current keys. The earlier unqualified Note and reading-place readers from 5165a806 are gone.
+- A failed Reader reload can show an earlier copy in the same build (`web/src/reader/detail-state.ts:3`). React shares the current lib-item transition (`web/src/frame/SharedItem.tsx:6-10`). The medium breakpoint is read dynamically (`web/src/app/bands.ts:7-12`).
+- The bot's two hash lists cover different installation steps (`docs/architecture/extension-and-threadsift-bot.md:29,35-37`). Staging, downgrade refusal, duplicate sends and task credential takeover still protect ordinary installs and retries.
+- The sample Digest still wakes a bot whose bookmark routine is paused (`src/features/ai/core/bot-release-wake.ts:60-67`). The ping in `roadmap.md:26` is future work. Retire the sample mechanism only once a working replacement is installed.
+- The three exact 403 checks in `bot/scripts/threadsift.sh:47,57-60` are consumed by the current script. The bot search skill's missing close-match explanation at line 140 is a missing instruction, not a second result format.
+- Auto and explicit X readers remain distinct (`src/features/x/core/x-reader.ts:67`, `web/src/settings/XReaderChoice.tsx:22`). Claude's fixed list and Codex typed effort still have callers (`web/src/settings/AiModelFields.tsx:109,127-131`).
+- The esbuild override still targets a resolved loader (`pnpm-lock.yaml:4561-4568`). Firefox's minimum enforces consent (`extension/wxt.config.ts:14-15`). The previous Worker deployment warning describes actual sequencing (`tools/live-deploy.sh:54`).
+
+## Covered
+
+Read all 47 full H09 messages, 309e637b through fc169e62, against d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Checked store copy and permissions, Reader, motion, layout and pages, holds and backup, X, Topic jobs, database identity and storage, guides, bot tasks and releases, Provider contracts, image and dependencies, search, URLs, screenshot and measurement tooling and roadmap changes. Cross-checked identifiers from added and removed lines across all 47 commits against current source, including 2,482 declaration names and 190 double-dash names. This is a textual check, not a compiled reachability proof. The old 0015–0019 files and their numbered rollback recipes have already been superseded. The pre-baseline shapes remain in 0000 and the following conversion SQL, notably 0002. Keep the migration runner and current seeds.
+
+Recovered the initial date-as-revision error by selecting the hash column and read the complete message output in batches after truncation. Repeated broad searches with narrower paths and patterns, including web/src/settings instead of absent web/src/ai and a tree-wide progress search instead of a missing test glob. The identifier scan ran inline after a here-document failed. The assigned output folder is outside Git, so path-claims could not inspect it. No repository code, builds, tests, network or live data used. H09-1 and H09-14 state the unresolved boundaries.

@@ -1,0 +1,379 @@
+# U6: tools, checks, configuration and docs
+
+Line numbers are those of `main` at d87f10a4.
+
+## A. Bot addresses, kinds and texts (all need one new bot release)
+
+### U6-1 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: Answers three addresses without `/api/v1` from their present place. Only the bot script up to bot-v24 calls them.
+- Places: `src/http/app.ts:15-28` (`BOT_ADDRESSES`, `servedPath`, `getPath`); `src/targets/node/index.ts:7,22` (`servedPath` as `getPath`); `bot/scripts/threadsift.sh:29` (`route_of`); `AGENTS.md:46` ("One exception stands…"); `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md`, item 3.
+- Proof: The web app and the Extension call these three under `/api/v1`. `route_of` is the only caller of `/api/items`, `/api/items/batch` and `/api/topics`. Afterwards the old addresses get the ordinary unknown-route answer.
+- Needs a step first: release a bot whose `route_of` uses `/api/v1`, and let the owner's bot install it before the Instance drops the map. During the overlap a save, a bookmark send and a topic list from the old script fail.
+
+### U6-2 `kindForBot`
+- Kind: removal
+- What / which older thing it serves: Sends the work kind `tidy` to the bot as `proposals`, its name before Tidying. The installed skill knows only the old name.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; the sentence in `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:31-38`; `roadmap.md`, item 3.
+- Proof: No stored task has the kind `proposals` today, so the function only renames on the way out.
+- Needs a step first: a bot release whose skill lists `tidy`, installed in the owner's bot.
+
+### U6-3 Old kinds in the bot's skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `topic_proposals` and `disagreement_proposals` are AI Tasks of features that were removed. `proposals` goes with U6-2.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `test/bot-task-route.test.ts:132` (uses `topic_proposals` as a sample kind, so give it a current one).
+- Proof: Outside migrations no source file names the three kinds. The work kinds sent to the bot are `digest`, `related_pick` and `tidy`.
+- Needs a step first: same bot release. Put `tidy` in the list.
+
+### U6-4 `summary` in the bot's example Digest
+- Kind: removal
+- What / which older thing it serves: The example shows a field of the earlier Digest form.
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: `SuppliedDigestSchema` in `src/core/contract/digest-schema.ts` has no `summary`; the object schema drops it silently.
+- Needs a step first: same bot release.
+
+### U6-5 A release wakes the bot with a sample Digest task
+- Kind: removal, my choice
+- What / which older thing it serves: The installed script ends at once on a ping and does not look for an update. So the Instance sends a Digest task whose answer is thrown away.
+- Places: `src/features/ai/core/bot-release-wake.ts`; purpose `release-wake` and column `release` in `src/core/schema/ai-task-tables.ts:7,38`; `src/features/ai/core/bot-task-start.ts:44` (`wakeOwner`); `src/features/ai/core/ai-task-writes.ts:14`; `src/core/ai-tasks/ai-task-lifecycle.ts:148`; the call in `src/core/compose/tick.ts:3,45`; `test/bot-release-wake.test.ts`; `bot/README.md:19,29`; `roadmap.md`, item 3.
+- Proof: The roadmap names the ping as the replacement once the bot reports the new version. The ping needs no Task row.
+- Needs a step first: a bot release that runs its update on a ping, installed in the owner's bot. Something must still remember that a release was already announced, or the Instance pings every minute. Without any wake, a bot with paused bookmark sync updates only at its next task. `bot-release-ready.ts` (wait until the tag is readable) stays with the ping.
+
+### U6-6 The script matches the sentences of 403 answers
+- Kind: removal
+- What / which older thing it serves: `refused_with` compares English sentences. Current answers for a missing scope carry `scope`, so only the installed script forces the sentences to stay unchanged.
+- Places: `bot/scripts/threadsift.sh:47,57-60`; `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence); the served texts in `src/core/contract/agent-token-contract.ts:67` and `src/features/ai/http/bot-install-routes.ts:33,99`.
+- Proof: `test/token-scopes.test.ts:210` shows `scope` in the answer. The fourth use, `update:403`, still matches a served sentence that has no scope to read, so it needs a code of its own first.
+- Needs a step first: a bot release that reads `scope` or a code. The script's four outcomes must stay.
+
+### U6-7 Script fallbacks for a computer without `flock` or `timeout`
+- Kind: removal
+- What / which older thing it serves: Installs from before bot-v14, whose setup did not check these tools.
+- Places: `bot/scripts/threadsift.sh:269-275` (`task_locked`, state file `told-no-flock`), `:338` (`command -v flock … || return 0`), `:399` (`command -v timeout … || return 0`).
+- Proof: `bot/setup.md:6` stops setup when `flock` or `timeout` is missing. Bookmark sync (`:573`) and the release install (`:782`) refuse without `flock`. So a bot that installed today's release has both.
+- Needs a step first: same bot release. If a tool disappears later, a task then fails instead of running without order.
+
+### U6-8 `start` ignores a stored bookmark window of a wrong shape
+- Kind: removal
+- What / which older thing it serves: A dead fallback: a stored window that does not fit is treated as "no window" and a full scan begins.
+- Places: `bot/scripts/threadsift.sh:188-189` (the `if`; `valid_page` stays, because `:233` checks X's answer with it).
+- Proof: `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:46`) refuses such a window on save, and Restore applies the same schema (`src/features/backup/core/restore-cell-schemas.ts:34`, `backup-tables.ts:162`). The limits are equal on both sides: 20 pages of 100 ids with at most 30 digits.
+- Needs a step first: same bot release.
+
+### U6-9 States for a bot that is newer than its Instance
+- Kind: removal, my choice
+- What / which older thing it serves: `older <tag>` in the script and `ahead` in Settings exist for an Instance that went back to, or still is, an older build.
+- Places: `bot/scripts/threadsift.sh:409,806,828,853,881-882` (word `older`, `notice-older`, `told-older-*`); `bot/update.md:6`; `bot/skills/threadsift/SKILL.md:43,181`; `bot/skills/threadsift-setup/SKILL.md:23`; `bot/README.md:19` (last clause); `src/features/ai/core/bot-install.ts:41`; `src/core/contract/bot-install-contract.ts:56`; `bot-update-text.ts:44`; the state in `VIEW_TEXT`, `src/features/ai/http/bot-install-routes.ts:36`.
+- Proof: With one Instance that only goes forward, the expected tag never falls. It can be reached only by a rollback, or by two Instances on different builds that share one Bot computer.
+- Needs a step first: none. Loss: after a rollback nobody is told. Keep the refusal to install a lower tag (`settled`), or the bot would downgrade itself. `waits` and `skill-waits` are the ordinary forward update and stay.
+
+### U6-10 `update.md` asks for the Instance URL when no memory holds it
+- Kind: removal, my choice
+- What / which older thing it serves: Bots installed before the Instance URL memory existed (bot-v6).
+- Places: `bot/update.md:3` (all after "`~/threadsift/VERSION`.").
+- Proof: `bot/setup.md` saves the memory at every install. The skill's section "The Instance address" asks the same question when the memory is missing.
+- Needs a step first: same bot release. Loss: a deleted memory is noticed at the next link instead of at the update.
+
+### U6-11 `update.md`: the schedule sentence about existing routines
+- Kind: removal
+- What / which older thing it serves: "only a new install gets the 3-hour schedule from `setup.md`" speaks to bots installed with an earlier default schedule.
+- Places: `bot/update.md:12`, from "an update never changes the schedule" to the end.
+- Proof: The sentence before it already says "Keep the trigger, schedule, and paused state".
+- Needs a step first: same bot release.
+
+### U6-12 Setup skill: warnings about older installed files
+- Kind: removal, my choice
+- What / which older thing it serves: The setup skill of one release meeting files of another release, among them an `update.md` whose wording of the save may be older.
+- Places: `bot/skills/threadsift-setup/SKILL.md:19` (the clause on the installed `update.md`), `:26` ("this template is older than the release installed").
+- Proof: From an empty computer with today's template the files are always those of the pinned release. All of one owner's Bots share the computer, so a template from before a later bot release can still meet newer files.
+- Needs a step first: same bot release. Loss: a second Bot set up from an old template follows mixed texts. Keep the refusal to install over other files.
+
+### U6-13 `bot/README.md`: the account of 2026-12-06
+- Kind: removal
+- What / which older thing it serves: The history of a template that carried the full skill. That template no longer exists.
+- Places: `bot/README.md:9`.
+- Proof: The rule that follows from it is stated in `bot/README.md:5,44` and in `docs/architecture/extension-and-threadsift-bot.md:26`.
+- Needs a step first: none.
+
+### U6-14 Bot doc: sentences about an installed copy of another release
+- Kind: removal, my choice
+- What / which older thing it serves: How an already installed script behaves when the release changes its file list or its skill.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:35` (`RELEASED`), `:37` (second half, "so for a while a new script runs under the previous release's skill").
+- Proof: Both are true today. They matter only for the step from one bot release to the next.
+- Needs a step first: none. Loss: the next person who adds a released file does not learn that the bot must be installed again. I would keep both.
+
+### U6-15 `tools/bot-release.sh`: branches for old tags
+- Kind: removal
+- What / which older thing it serves: Tags before bot-v14 had no `RELEASE.sha256`, tags before bot-v19 had no setup skill, and the first release had no `expected-bot-release.ts`.
+- Places: `tools/bot-release.sh:56` (`printf none`), `:109` (`[[ ! -f "$expected" ]] ||`), `:134` (`2> /dev/null`), `:125` and the one in `expected_written`, `:187` (`mkdir -p` for the folder of `expected-bot-release.ts`). The `mkdir -p` at `:107` makes the temporary folder and stays.
+- Proof: The script reads only the pinned tag (bot-v24) and newer ones. Tags v19 to v24 hold both files, and `expected-bot-release.ts` is tracked. The `-f "$expected"` test inside `check` is a real refusal and stays.
+- Needs a step first: none.
+
+## B. Cloudflare and deploy
+
+### U6-16 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: Instances whose database and bucket got other names before the names followed the Worker's (b51bfc0e, 2026-12-25).
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234` (the paragraph after its first sentence); `test/cloudflare-config.test.ts:65-74` and its case "keeps the database and bucket that an older Instance names".
+- Proof: Today's install gives the database the Worker's name and the bucket that name with `-files`. No current step produces another name.
+- Needs a step first: compare the database and bucket names of each own Worker with its Worker name. Where they differ, make an Export and restore it into an Instance with matching names. Otherwise the next deploy starts with an empty library. Loss: nobody can bind a differently named database.
+
+### U6-17 Rollback half of `tools/live-deploy.sh`
+- Kind: removal, my choice
+- What / which older thing it serves: After a failed live deploy it returns the demo to the previous Worker version.
+- Places: `tools/live-deploy.sh:68-94`, the line that sets `previous` and `version` before the deploy, and the helpers `deployments`, `single_version` and `serving_version`; `test/live-deploy.test.ts:135-175` (keep that a failed deploy or session check fails the run) and the rollback parts of the fake `cf`; `docs/architecture/decisions-and-evidence.md:95` and the last sentence of `:104`; `docs/architecture/ci-releases-and-rollback.md:54` ("`cf` cannot make a rollback depend…") and "or rollback" in `:137`.
+- Proof: It is a general mechanism, not tied to one version. The deploy, the session check and the failure exit work without it. Line 59's message also names the rollback and then needs new words.
+- Needs a step first: none. Loss: a broken deploy stays live until the next good deploy.
+
+### U6-18 Separate `cf d1 migrations apply` in the live deploy
+- Kind: removal, my choice
+- What / which older thing it serves: It runs before the deploy only so that the rollback can compare the time of the last migration.
+- Places: `tools/live-deploy.sh:54` (`cf d1 migrations apply "$database"`); `test/live-deploy.test.ts:102,125`; `docs/architecture/decisions-and-evidence.md:104` (last sentence).
+- Proof: The Worker applies its own migrations before its first request (same line 104), which gives the rollback as the only reason to migrate first. The lookup of the database before it stays, because it stops a deploy that would create an empty one.
+- Needs a step first: U6-17. Loss: a failing migration is then seen in the session check instead of before the deploy.
+
+### U6-19 Dead Wrangler environment names
+- Kind: removal
+- What / which older thing it serves: Settings of Wrangler, which `cf` replaced on 2026-12-25.
+- Places: `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`), `:24` (`WRANGLER_SEND_ERROR_REPORTS`), `:25` (`WRANGLER_SEND_METRICS`).
+- Proof: No installed package reads the first two (searched all of `node_modules/.pnpm`), and Wrangler is not in the lockfile. `cf` reads the third only as the older name of `CF_SEND_TELEMETRY`, which the same file sets.
+- Needs a step first: none.
+
+### U6-20 `d1 execute` in the automation check
+- Kind: removal
+- What / which older thing it serves: The Wrangler command that ran an SQL file against D1.
+- Places: `tools/checks/automation.ts:26`, the alternative `\bd1 execute\b(?=…)(?!…)`. Also change the sample `wrangler d1 migrations apply` in `test/check-automation.test.ts:81` to `cf`.
+- Proof: `cf d1` has no `execute` command, and no test covers this alternative. Loss: the check no longer stops someone who brings Wrangler back.
+- Needs a step first: none.
+
+### U6-21 Advice for a deploy command without `--force`
+- Kind: removal, my choice
+- What / which older thing it serves: A reader who skipped the install step that adds `--force`, or who installed before that step existed.
+- Places: `docs/guides/self-hosting.md:179`.
+- Proof: The install steps in `README.md` tell everyone to change the command.
+- Needs a step first: check that the own Workers Builds command has `--force`. Loss: a user who skipped the step has no explanation of "Aborting the upload operation because of conflicts".
+
+### U6-22 "If your GitHub copy has no update workflow"
+- Kind: unsure
+- What / which older thing it serves: Copies made before the `release` branch held the update workflow (added 3454599e, 2026-11-19).
+- Places: `docs/guides/self-hosting.md:242`, step 3.
+- Proof: Not settled: I could not establish whether a copy that the Deploy to Cloudflare button makes today always keeps `.github/workflows`. If it does, the step goes.
+- Needs a step first: press the button once and look in the new repository.
+
+### U6-23 Roadmap test "Update a copy … to a release with a new migration"
+- Kind: removal, my choice
+- What / which older thing it serves: A proof of the update from one release to a later one.
+- Places: `roadmap.md:42`.
+- Proof: With one baseline there is no second migration to test with before v1.
+- Needs a step first: none. Loss: the migration runner on a button copy stays unproven until the first release after v1.
+
+## C. Migration, Restore and rollback texts and tools
+
+### U6-24 The passage on restoring a zip from before one Digest form
+- Kind: removal
+- What / which older thing it serves: Exports made before migration `0002_one_digest.sql`.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip" to "deploy the new release to the same Worker."
+- Proof: Today's build refuses such a zip (`other-release`). The passage only explains how to run image `sha-0bc2eac…` and convert.
+- Needs a step first: convert every old zip worth keeping, then make a new Export. "The Instance must run a build with the same database…" stays.
+
+### U6-25 "The build that made it still restores it, and an update then converts that library"
+- Kind: removal
+- What / which older thing it serves: Old Exports, by way of an old build.
+- Places: `docs/architecture/export-backup-and-restore.md:36`, that one sentence with its link.
+- Proof: With a single baseline no update converts a library. The refusal before it stays.
+- Needs a step first: U6-24, and the single baseline.
+
+### U6-26 Guard at the start of a converting migration
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore begun by the previous build and unfinished when the new build migrates.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; `docs/architecture/database-and-search.md:34` (names `0008_highlight_note.sql`).
+- Proof: A baseline runs on an empty database, where no Restore or Export is open. The file named in line 34 disappears with the chain.
+- Needs a step first: finish or cancel every Restore, update the own Instances, then make the baseline. Loss: the first migration after v1 needs this rule again. Then write the four statements into the doc.
+
+### U6-27 `items.reading_progress` and the old CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: An always empty column and a CHECK that still names Reddit, kept because rebuilding `items` would trigger cascades.
+- Places: `docs/architecture/database-and-search.md:38` (second sentence); `src/core/schema/item-tables.ts:30,54,66`; `tools/checks/writes/derived-rows.ts:320` (`readingProgress` in `SOURCE_OF_NOTHING`).
+- Proof: The doc itself says the column is always null. A new baseline creates both tables without it.
+- Needs a step first: the single baseline, with the own libraries moved into it.
+
+### U6-28 Traps for rebuilding tables
+- Kind: removal, my choice
+- What / which older thing it serves: Advice for later migrations.
+- Places: `docs/architecture/database-and-search.md:35-42` (without the sentence of U6-27); `docs/architecture/ci-releases-and-rollback.md:64-69` ("A migration that copies a table").
+- Proof: No file of a single baseline copies or rebuilds a table. Line 42 (DEFAULT) and the line on drizzle-kit and `;` also hold for the baseline and stay.
+- Needs a step first: the single baseline. Loss: the first migration after v1 must find these traps again.
+
+### U6-29 "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: The minutes in which the previous Worker writes to the migrated database.
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: It demands nothing ("need not avoid that"). Writes of the previous Worker can fail in those minutes.
+- Needs a step first: none. The owner stops using the Instance until the new Worker answers.
+
+### U6-30 `migration-dry-run.ts` and `migration-compare.ts`
+- Kind: removal, my choice
+- What / which older thing it serves: They rehearse a conversion of an existing database, and with `--rollback` the way back to the older schema.
+- Places: `tools/checks/migration-dry-run.ts`; `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:71-78`.
+- Proof: No script, workflow or test calls them; only that doc section does. Keep them until the owner's last conversion is done.
+- Needs a step first: convert the own Instances. Loss: no rehearsal on a copy for the first migration after v1. The smaller cut is `--rollback` alone.
+
+### U6-31 The Rollback section
+- Kind: removal, my choice
+- What / which older thing it serves: Running an older build on a newer schema, and undoing a schema with a rollback file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-194` (the subsection "Copying a container's database file", `:195`, is a general backup step and stays); the title in line 1; the row in `AGENTS.md:76`; "or a rollback after a newer one migrated" in `:118`; "the rollback floor" in "Before you update", `:141`.
+- Proof: Nothing in the build reads it. Before v1 the owner can restore a copy of the database instead.
+- Needs a step first: none. Loss: no written way back after a bad release. Links to `#rollback` must go too (`node tools/checks/doc-refs.ts` finds them).
+
+### U6-32 "Before you update" in the release steps
+- Kind: removal, my choice
+- What / which older thing it serves: Release notes for people who update from an earlier build, with "Extension and bot versions".
+- Places: `docs/architecture/ci-releases-and-rollback.md:141`, step 1.
+- Proof: v1.0.0 has no earlier release to update from. From v1.1 on the section is the ordinary update note.
+- Needs a step first: none. I would keep it.
+
+### U6-33 Passkeys after a rollback
+- Kind: removal
+- What / which older thing it serves: A build from before passkeys running on a database that holds them.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: Every build from today's `main` removes passkeys with a new owner key (line 22 of the same file). Only an older build leaves them.
+- Needs a step first: none.
+
+### U6-34 The conversion rule in `AGENTS.md`
+- Kind: removal, my choice
+- What / which older thing it serves: It tells agents to convert the owner's Instances and to prove it with the edge values an old build accepted.
+- Places: `AGENTS.md:46` ("a schema change converts the owner's own Instances once", "A conversion loses no saved…", "Prove it with the edge values…"); `AGENTS.md:12` ("a database migration") and `:26`.
+- Proof: The first half ("nothing serves an older build, an older client or an older tab") keeps burden out and must stay. The rest applies only while conversions are still written.
+- Needs a step first: the single baseline. Loss: no stated proof for the first migration after v1.
+
+### U6-35 Tests and fixtures of single migrations
+- Kind: removal
+- What / which older thing it serves: The conversions of `0002`, `0006`, `0007` and `0008`.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (`olderLibrary`, `converted`); `migrations/0001_…` to `0008_…`; "a migration" in `docs/testing.md:25`.
+- Proof: They build an old library and convert it. `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts` test the runner and stay.
+- Needs a step first: the single baseline.
+
+## D. Extension stores
+
+### U6-36 The Chrome service account key
+- Kind: removal
+- What / which older thing it serves: The sign-in from before the short-lived Google token. 51089814 kept it as a fallback.
+- Places: `tools/extension-store-access.ts:13-24` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`, `chromeEmail`, `chromeKey`), `:69-77` (the `kind: "key"` member and the message), `:179-190` and the scope argument of `chromeAuthorization`, with `GoogleTokenSchema`; its callers `tools/extension-chrome-upload.ts:208` and `tools/extension-store-status.ts:77`; `tools/extension-stores.ts:99-100`; `.github/workflows/release.yml:357-358`; `.github/workflows/extension-stores.yml:69-70`; `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback…").
+- Proof: Both workflows make the token in their Google sign-in step, and the submission of 0.9.1 on 2026-12-27 used it. No test names the key variables.
+- Needs a step first: confirm that the variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set. Afterwards delete the two key secrets and the key itself at Google. Loss: no Chrome upload when the Google sign-in fails.
+
+## E. Configuration, lint and ignore lines
+
+### U6-37 `side-tab` exception
+- Kind: removal
+- What / which older thing it serves: A blockquote rule in `design/system/components.css` that is gone since 5218ebc4 (2026-12-24).
+- Places: `.impeccable/config.json:15`, the whole entry.
+- Proof: `design/system` contains no `blockquote`. The entry `cream-palette` still has its case (the Sepia Style) and stays.
+- Needs a step first: none.
+
+### U6-38 `ignorePattern` of `no-inline-comments`
+- Kind: removal
+- What / which older thing it serves: `@vite-ignore` and `__PURE__` comments that left the code (5a4f4fcb, 6a92d1f5).
+- Places: `oxlint.config.ts:82-85`; the rule becomes `"error"`.
+- Proof: I removed the pattern in a copy and ran the lint: no hit. Only files in `patches/` hold such a comment, and they are not linted.
+- Needs a step first: none.
+
+### U6-39 The old design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype`, whose tracked files were deleted in d320395e (2026-12-24). The lines only protect private files that may still lie in the owner's checkouts.
+- Places: `.gitignore:1-2`; `.dockerignore:3`; `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`; `AGENTS.md:56` (the clause on the prototype's data files) and `:88` (the two paths); `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: Git tracks nothing there and no code reads it.
+- Needs a step first: **move or delete `design/prototype/data.json` and `design/prototype/img/` in every checkout.** They hold real saves and other people's posts, and without the ignore lines `git add` would publish them. In `AGENTS.md:88` keep "all fetched content stays out of git".
+
+### U6-40 `PLANNED` in the doc check
+- Kind: removal, my choice
+- What / which older thing it serves: It exempts a doc line that says "not built" from the check that named files exist.
+- Places: `tools/checks/doc-refs.ts:13` and its use.
+- Proof: No Markdown file contains "not built".
+- Needs a step first: none. Loss: a doc cannot name a planned file.
+
+### U6-41 File endings no doc names
+- Kind: removal, my choice
+- What / which older thing it serves: `jsonl`, `edn` and the `c` of `jsonc` in the list of endings. `wrangler.jsonc` is gone; I did not find the origin of the other two.
+- Places: `tools/checks/doc-refs.ts:10` (`FILE_EXTENSION`).
+- Proof: The only doc that names such a file is `CHANGELOG.md`, which this check skips (`NOT_CHECKED`).
+- Needs a step first: none. Loss: nothing today; a later file with such an ending would go unchecked.
+
+## F. Single sentences in docs
+
+### U6-42 "There is no table of old names, because that would be the removed Pins."
+- Kind: removal
+- What / which older thing it serves: Explains today's behaviour by a removed feature.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`, last sentence.
+- Proof: The code has no Pins. The sentences before it say what happens.
+- Needs a step first: none.
+
+### U6-43 "no logger is chosen yet and no lint rule bans `console`"
+- Kind: removal
+- What / which older thing it serves: An earlier state of the repository.
+- Places: `.claude/skills/typescript-best-practices/UPSTREAM.md:21`. Correct or delete the reason.
+- Proof: `oxlint.config.ts` sets `eslint/no-console` to an error today.
+- Needs a step first: none.
+
+### U6-44 Advice against earlier tools
+- Kind: removal
+- What / which older thing it serves: The prek hook shims used earlier, and the earlier size of the home-made checks.
+- Places: `docs/architecture/development-environment.md:14` ("Do not go back to the hook shims of prek…"), `:22` ("once grew to 52,000 lines"; the limit itself stays).
+- Proof: `hooks:install` links the repository's own scripts, so nothing uses the shims.
+- Needs a step first: none. Loss: the reason why nobody should try prek's shims again.
+
+### U6-45 The way back to `oxlint-tsgolint`
+- Kind: removal, my choice
+- What / which older thing it serves: The type checker used before `tsrs`.
+- Places: `docs/architecture/development-environment.md:24` ("put `oxlint-tsgolint` back and take `tsrs` out").
+- Proof: `package.json` does not name `oxlint-tsgolint`; the lockfile only names it as a peer dependency of oxlint.
+- Needs a step first: none. Loss: the written emergency exit when `tsrs` fails on a new TypeScript version.
+
+### U6-46 The Amp pre-setup script
+- Kind: removal
+- What / which older thing it serves: A script once stored in the Amp project settings.
+- Places: `docs/architecture/development-environment.md:74`, the reason "because the one stored there overwrote…". "Leave it empty" can stay.
+- Proof: The sentence is in the past tense and no file of the repository depends on it.
+- Needs a step first: check that the setting is empty.
+
+### U6-47 Roadmap references to the earlier roadmap
+- Kind: removal
+- What / which older thing it serves: The roadmap before its rewrite.
+- Places: `roadmap.md:3` ("The full earlier criteria: `git show 45209431:roadmap.md`"), `:83` ("(items 25 to 31 of the earlier roadmap)").
+- Proof: They point to an old text, not to current work.
+- Needs a step first: copy any criterion still wanted from that commit.
+
+### U6-48 Roadmap text of the bot redesign
+- Kind: removal
+- What / which older thing it serves: The list of old addresses, kinds and the sample wake that the next bot release removes.
+- Places: `roadmap.md`, item 3, the bullets on the ping and on `tidy`, `kindForBot`, `BOT_ADDRESSES`, the four kinds and `summary`.
+- Proof: It is the work order for U6-1 to U6-5.
+- Needs a step first: do U6-1 to U6-5. The four faults named in the same bullet are real bugs, not burden.
+
+## Looked old but stays
+- `update:403` in `bot/scripts/threadsift.sh:59`: the served sentence does end with a period (`bot-install-routes.ts:99`), so the branch works.
+- pnpm `overrides`: each matches a current parent in the lockfile, and its advisory is still open.
+- `allowBuilds`, the patches, the Renovate rules and `projectScopedOptionalPeers`: each has a current package.
+- `.git-blame-ignore-revs`: its commit exists.
+- `.wrangler` ignore lines and `WRANGLER_OUTPUT_FILE_PATH`: `cf`, the Vite plugin and miniflare still use these names.
+- `CLOUDFLARE_CF_FETCH_ENABLED`: miniflare reads it.
+- `MODES.production` in `cloudflare.config.ts`: the default mode of `cf build`.
+- `.pre-commit-config.yaml` ignore line: devenv still writes the file.
+- The other lint exceptions: each had at least one current hit when I removed it in a copy.
+- `tableOwners`, `unnamedTableWrites` and the `unaffected` lists of the checks: each entry has a current write or is policed by the check itself.
+- `drizzle-kit migrate|push` in `automation.ts`: both commands can still be typed.
+- `tools/extension-alone.ts` and the release input `extension_version`: needed for releases of the Extension alone until v1.0.0.
+- `waits` and `skill-waits` of the bot install: the ordinary forward update.
+- `skill_tag` falling back to the installed tag (`threadsift.sh:477`): the normal state after a fresh install.
+- `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once"): current behaviour.
+- `docs/architecture/decisions-and-evidence.md:28` (the Grok CLI is no X reader): a standing decision.
+- `CHANGELOG.md` and `bot/CHANGELOG.md`, also "Before you update": past entries.
+- `/api/v1`: the current API.
+
+## Covered
+- Read: `docs/`, `AGENTS.md`, `GLOSSARY.md`, `DESIGN.md`, `PRODUCT.md`, `README.md`, `roadmap.md`, `SOURCE_CODE_REVIEW.md`, the bot docs, the workflows, the root configuration files, the release and deploy scripts, and the exception lists of the checks.
+- Every backticked name in the docs was compared with the code by script.
+- Every lint exception was removed in a throwaway copy and the lint run again. Every package, script and override was searched for its user.
+- Partial: I read only parts of `bot/skills/threadsift/SKILL.md`. I searched, but did not read in full, `extension/store-listing.md`, `tools/extension-stores.ts`, `tools/extension-store-status.ts`, the tails of the release scripts, the sample instance, the screenshot and image tools, the modules in `tools/checks/writes/`, and the vendored skills in `.claude`. The searches for old-version wording found nothing more there.
+- Places lists: some line numbers of secondary places in U6-2, U6-5, U6-9, U6-17 and U6-36 come from notes made earlier in this run.
+- Not settled: U6-22. Nothing outside the repository was checked: no Cloudflare, Google or GitHub settings.

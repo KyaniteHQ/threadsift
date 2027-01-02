@@ -1,0 +1,90 @@
+<!-- nearest known entries: T04-8, T04-7, T10-7 -->
+### P02-8 The pattern `restores\.` in the "one open Restore" check
+- Kind: removal
+- What / which older thing it serves: the message SQLite gives when a unique index stands on a plain column of `restores`. No such index exists.
+- Places: `src/features/backup/core/restore-upload.ts:14` (`ONE_OPEN_RESTORE`). The twin is `src/features/backup/core/export-start.ts:10` (`exports\.`), outside this share.
+- Proof: the only unique index that an insert can violate is `restores_one_open` on the expression `1` (`src/core/schema/restore-tables.ts:64-66`). SQLite then says `UNIQUE constraint failed: index 'restores_one_open'` (run on Node 26's SQLite with the same index), which is the first alternative. The only other unique key is the `AUTOINCREMENT` id, which `restoreCreated` leaves out.
+- Needs a step first: none.
+
+<!-- nearest known entries: T04-8, T01-1, T09-2 -->
+### P03-2 Second half of the "one live Export" error pattern
+- Kind: removal
+- What / which older thing it serves: `exports\.` matches the message of a unique index on a plain column. `exports_one_live` has always been an index on an expression, so this is a fallback that never applies.
+- Places: `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`); the same form in `src/features/backup/core/restore-upload.ts:14` (`restores\.`; `restores_one_open` is an index on `(1)`)
+- Proof: SQLite names the index, not the column, when a unique index holds an expression. Run on node:sqlite 3.54.1: `UNIQUE constraint failed: index 'exports_one_live'`. The index was on `(1)` in its first commit (706087d0) and is on `copy_url is null` now (`export-tables.ts:49-51`). `exports` has no other unique index, and its `AUTOINCREMENT` id is never given. `test/daily-copy-races.test.ts:249-251` already checks the full index form.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-5, T05-3, T04-2 -->
+### P04-11 `libraryChangeTriggers(tables)`: the triggers of chosen tables
+- Kind: removal, my choice
+- What / which older thing it serves: the parameter prints the triggers of only the named tables, for a later migration that adds or rebuilds a table. It serves no current build.
+- Places: `src/features/backup/core/library-change-triggers.ts:105-115` (parameter, `find`, the error "logs no library change"); the only caller that passes it is `tools/checks/library-change-triggers.ts:3-8`; sentence in `docs/architecture/export-backup-and-restore.md:11`
+- Proof: the test calls it without an argument (`test/library-change-triggers.test.ts:65`) and no product code calls it. Without the parameter it is `CHANGE_SOURCES.flatMap(triggersOf)`. The function itself stays, because the test compares the triggers in the database with it.
+- What he loses: for a migration of one table he has to cut that table's triggers out of the full output. While the schema is written as one fresh baseline, the full output is what is needed.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-5, T01-3, T05-5 -->
+### P13-6 Migrations 0002 and 0006 with their tests
+- Kind: removal
+- What / which older thing it serves: They convert a library of an earlier build: they end its Exports and jobs, drop 19 tables of removed features, delete Reddit text and Summaries, and rebuild `jobs`, `settings` and `threads`.
+- Places: `migrations/0002_one_digest.sql`, `migrations/0006_tidy.sql`; `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, and `test/migration-fixtures.ts` once `test/change-scope-migration.test.ts` and `test/highlight-note-migration.test.ts` go too.
+- Proof: on an empty database they only change what 0000 just made. The final tables, indexes and triggers belong in the one baseline. Carry over the `tidyings` and `tidied_items` tables, the index `tidied_items_item` and the check on `language`.
+- Needs a step first: every Instance has run all migrations of the last build, and its migration record is set to the new baseline.
+
+<!-- nearest known entries: T04-5, T05-3, T04-2 -->
+### P24-10 Triggers for single tables in the trigger printer
+- Kind: removal, my choice
+- What / which older thing it serves: `tools/checks/library-change-triggers.ts` prints the triggers of all tables, or only of the tables named as arguments. The second form exists for a migration that rebuilds or adds a table to an existing database.
+- Places: `tools/checks/library-change-triggers.ts:4-8`; the parameters that only this form uses: `src/features/backup/core/library-change-triggers.ts:105-113`, `src/features/item/core/item-revision-triggers.ts:107-115`
+- Proof: Every other caller passes no argument (`test/library-change-triggers.test.ts:65,150`), and a baseline needs the whole set. What is lost: for a later migration he has to pick the triggers of one table out of the full output. The tool itself stays, because the baseline is written with it.
+- Needs a step first: the new baseline
+
+<!-- nearest known entries: T04-5, T05-3, T04-2 -->
+### P26-4 The selection of tables in the trigger generator
+- Kind: removal, my choice
+- What / which older thing it serves: `itemRevisionTriggers(tables)` can print only the triggers of some tables. It serves the writing of a later migration that adds or rebuilds a table in a database that exists.
+- Places: `src/features/item/core/item-revision-triggers.ts:107-114` (parameter `tables` and the filter); its only caller with an argument is `tools/checks/library-change-triggers.ts:4-8`; `docs/architecture/export-backup-and-restore.md:11`.
+- Proof: no product code calls `itemRevisionTriggers`. `test/library-change-triggers.test.ts` calls it without tables, and a baseline needs all triggers.
+- What he loses: in a later migration he has to pick the triggers of the changed table out of the full list by hand. The generator without arguments stays needed for the baseline and the test.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T04-2, T01-4, T08-5 -->
+### P29-4 Following a spread inside `BACKUP_TABLES`
+- Kind: removal
+- What / which older thing it serves: `backupTables()` also collects the tables of an object that is spread into `BACKUP_TABLES`. That was `...PROPOSAL_TABLES`, the tables of the removed Proposals.
+- Places: `tools/checks/writes/write-findings.ts:160-164` (the `else` branch in `add`)
+- Proof: Today's `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts:27`) has no spread at its top level, only inside single entries, which `add` does not open. The trees of 36a07dc2 and of the commit before 6a584e54 have `...PROPOSAL_TABLES` there; 71e9f1fc removed it. Coverage of today's `src` and of `test/check-writes*.test.ts` never enters the branch, and both pass without it.
+- Needs a step first: none. If someone later spreads a group of tables into the registry again, the check would miss them silently, so the branch has to come back then.
+
+<!-- nearest known entries: R1-T04-2, T01-4, R1-T04-1 -->
+### Q1-22 The alias rule against Reddit share links
+- Kind: removal
+- What / which older thing it serves: Restore refuses an `item_aliases` row whose target `address` is itself a Reddit share link, the form that earlier builds stored when the link did not open.
+- Places: `src/features/backup/core/restore-rules.ts:69-74` (`ALIAS_RULE`) and its import at line 5; `backup-tables.ts:29`; `test/restore-row-rules.test.ts:225-238`.
+- Proof: `recordAlias` is called only with the address where the short link led, and `src/features/paste/core/open-link.ts:128-144` does not call a share link opened while it still points at a share link. Restore takes only zips of its own migration. The rule came with d912940c as the replacement of code that read the old form. Afterwards nothing rejects such a row in a zip edited by hand; a refresh of that Item would fetch the share link. Keep a plain check that `address` is a web address.
+- Needs a step first: on each Instance check that no `item_aliases.address` has the path `/r/<name>/s/<id>`; otherwise the next Export holds it.
+
+<!-- nearest known entries: R1-T04-3, T01-3, T02-3 -->
+### Q13-19 Link to the earlier roadmap
+- Kind: removal
+- What / which older thing it serves: points to criteria of a roadmap that was replaced.
+- Places: `roadmap.md:3` ("The full earlier criteria: `git show 45209431:roadmap.md`"), and `:83` ("items 25 to 31 of the earlier roadmap").
+- Proof: speaks of something gone; no tool reads it.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-1, T10-1, T10-2 -->
+### Q5-6 Trigger `settings_revision_delete`
+- Kind: removal
+- What / which older thing it serves: It raises the AI settings revision when the `settings` row is deleted. No build of today deletes it.
+- Places: `migrations/0000_library.sql:1455`, `migrations/0002_one_digest.sql:81`.
+- Proof: `src` holds no delete on `settings`. The only write is the upsert in `src/features/ai/core/provider-row.ts:49`, served by `settings_revision_insert` and `settings_revision_update`. Settings are not in an Export, so the undo of a Restore does not delete them either. Only tests delete the row with raw SQL (`test/tidy-opening.test.ts:108`, `test/x-removed-copies.test.ts:370`); run both after the removal. I found no commit in which product code deleted the row, so the origin is unknown.
+- Needs a step first: none (one `DROP TRIGGER`), or together with the new baseline.
+
+<!-- nearest known entries: T04-5, T02-6, T04-1 -->
+### Q5-10 Ten UPDATE triggers on tables that are never updated
+- Kind: removal, my choice
+- What / which older thing it serves: Nothing older by proof. They are uniform output of the two trigger generators.
+- Places: `library_changes_topics_update`, `library_changes_tags_update`, `library_changes_digest_x_posts_update`, `library_changes_item_aliases_update`, `library_changes_item_tags_update`, `library_changes_pending_pages_update`, `library_changes_related_items_update`, `library_changes_supplied_digests_update`, `item_revisions_item_tags_update`, `item_revisions_related_items_update`; generators `src/features/backup/core/library-change-triggers.ts` and `src/features/item/core/item-revision-triggers.ts` (`PARTS`).
+- Proof: `src` has no `.update()`, no conflict update and no raw UPDATE for these eight tables, and no foreign key sets a column of them to null. They cost nothing at run time, because they never fire. He loses a safety net: the day someone adds an UPDATE to such a table, an Export that runs meanwhile would miss the change, or an open page would not notice it. I recommend keeping them.
+- Needs a step first: none.
+

@@ -1,0 +1,113 @@
+# Y33
+
+### Y33-1 Migration 0006 as a step of the chain
+- Kind: removal
+- What / which older thing it serves: The whole file changes a database made by an earlier build into the next form: it stops on an open Restore (1), ends Exports of the old layout and their jobs (3, 7), empties `library_changes` (5), rebuilds `jobs` to admit the kind `tidy` (9-56) and drops `catalog_version` (80). Only its end state is current.
+- Places: `migrations/0006_tidy.sql:1-80`. Part of the chain that roadmap item 1 folds into one baseline.
+- Proof: On an empty database, lines 1-7 and 34 match no row, and lines 9-44 and 80 only redo or undo what `migrations/0000_library.sql` and `0002_one_digest.sql` made (`catalog_version` is created at `0000_library.sql:115`, filled at `:1614`, dropped here; no code uses the table). **Keep in the baseline:** the final `jobs` table with its three indexes, the three `library_changes_jobs_*` triggers (46-56), and `tidyings`, `tidied_items` and `tidied_items_item` (58-78) in their form after 0007.
+- Needs a step first: every real database has to be at the last migration, then its migration records are rewritten for the baseline (roadmap item 1).
+
+### Y33-2 CHECK of `jobs.attempt_supplied` hidden in the column type
+- Kind: removal
+- What / which older thing it serves: A custom column type carries the CHECK `jobs_attempt_supplied_check` only because the column was added to an existing table with `ALTER TABLE ... ADD`. A fresh baseline can use a plain `integer` and a normal table `check(...)`, like the other three checks of `jobs`.
+- Places: `migrations/0006_tidy.sql:23`; source `src/core/schema/job-tables.ts:30-33` (`attemptSuppliedColumn`), `:60`.
+- Proof: Commit b18827cf added the column by ALTER, and a note in the same commit says: "Five columns declare their CHECK in the column type: ... `jobs.attempt_supplied`. Moving one of these CHECKs to the table definition requires rebuilding its table." Keep the rule itself and the column: `src/core/jobs/job-engine.ts:109-111` and `src/core/digest-state/digest-marker.ts:58` use it. Only the workaround goes. `copyStateColumn` in `src/core/schema/export-tables.ts:20-23` has the same shape (outside this share, origin not checked).
+- Needs a step first: do it inside the new baseline, so that no table rebuild is needed for it.
+
+### Y33-3 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: They became direct dependencies only so that the former Worker build could alias them by package name. That build is gone.
+- Places: `package.json:36`, `package.json:51` (and their importer entries in `pnpm-lock.yaml`); the doc sentence `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds") describes the removed alias.
+- Proof: No file of the repository imports or names either package except `package.json`, the lock file, the changelog and that sentence. Commit 2effa494 says "Both are direct dependencies now ... so the alias no longer reaches into pnpm's private folder"; commit 3e2dc7b1 (#1219) deleted the alias with the esbuild script, and `vite.config.ts` and `cloudflare.config.ts` have none. `defuddle` lists `turndown` in its own optional dependencies, which lists `domino`, so both stay installed for it. The Extension uses `defuddle` without naming either.
+- Needs a step first: none. I did not run a build without them; `pnpm build` and `pnpm test:worker` should follow the removal.
+
+### Y33-4 `line` in the cursor of the Restore phase `tables`
+- Kind: removal
+- What / which older thing it serves: A running line number that the `tables` phase stores after each unit and that nothing reads. Dead state; no particular older version.
+- Places: `src/features/backup/core/restore-records.ts:34` (`"line"` in `Opened`), `:54`, `:73`, `:165`; `src/core/contract/restore-contract.ts` `CursorSchema.line` and `START_CURSOR.line`.
+- Proof: `CursorSchema` is parsed only at `restore-records.ts:152`. From there `cursor.line` goes to `Opened.line` and back into the next cursor at `:165`, and nowhere else; the place in the file comes from `offset`. It has been so since the first version (ee2b375f). The `line` of `CheckCursorSchema` (`restore-check-contract.ts`) is another field and is needed: `restore-check-scan.ts:155` names the line in a refusal and `:180` counts rows with it.
+- Needs a step first: none. The schema is a plain `z.object`, so it ignores the key in a stored cursor.
+
+### Y33-5 Test entries with the removed fields `fill` and list `content`
+- Kind: removal
+- What / which older thing it serves: The batch test sends `fill: true` and `content` as a list, the form in which an older Extension sent a Reddit thread.
+- Places: `test/batch.test.ts:197-198`. The same pair stands in `test/extension-refusals.test.ts:60-61` (outside this share).
+- Proof: Commit 1a54df54 (#1438) removed `fill` from the request and made `content` a string (`src/core/contract/save-wire.ts:9`). No contract, Extension or bot file names `fill` now. `BatchLinkSchema` (`src/core/contract/batch-wire.ts:8`) is a `strictObject` and refuses any unknown key, so the `fill` row tests nothing of its own. Keep one row with an unknown key, for example `content: "{}"`, because an agent can really send a thread to the wrong route.
+- Needs a step first: none
+
+### Y33-6 Test that the former view `read` is refused
+- Kind: removal
+- What / which older thing it serves: The assertion asks for `view=read`, a view that the library had before the Styles and that is no longer offered.
+- Places: `test/item-views.test.ts:140`.
+- Proof: `ITEM_VIEWS` is `["to-read", "all"]` (`src/core/contract/item-contract.ts:24`), so `read` is refused like any other word. `view=read` came into the tests with 5218ebc4 (#1140), beside a page-address case that turned the saved link `/?view=read` into `/`. The refusal of an unknown view stays and line 141 (`view=`) still proves a 400; if a word is wanted, use one that never was a view.
+- Needs a step first: none
+
+### Y33-7 `entry` of the same cursor, with the check that compares it
+- Kind: unsure
+- What / which older thing it serves: The cursor stores `table`, `start` and `size` of the record file, and each unit works all three out again from the zip and throws when they differ.
+- Places: `src/features/backup/core/restore-records.ts:46-52`, `:67-71`; `EntrySchema` in `src/core/contract/restore-contract.ts`.
+- Proof: The uploaded parts do not change after Start, and the position of a file follows from the manifest and `RESTORE_ORDER` (`restore-record-entries.ts`). So within one build I found no input that makes them differ; an update to a build with another table order during a Restore can. Before 2cb3b796 the stored values were used without a second look at the zip. Against a removal: it is a check that refuses a mismatch, and the cursor still has to say whether its file is finished.
+- Needs a step first: no Restore may be open when the cursor changes its form.
+
+### Y33-8 Script `build:extension`
+- Kind: unsure
+- What / which older thing it serves: A script of the first Extension slice (b5899d57) that builds both browsers without packing them.
+- Places: `package.json:13`.
+- Proof: No workflow, tool, doc or other script names it; `tools/extension-package.ts` uses the scripts `zip` and `zip:firefox`. The owner may still type it by hand, which the repository cannot show. The scripts `build` and `build:firefox` in `extension/package.json` have no other caller in the root scripts.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/store-media.ts:62` `thread.authors ?? []`: `StoredThread.authors` is optional in the type that all Sources share; only the X reader fills it.
+- `src/features/item/core/media-writes.ts:19` `savedImagesOf`: keeps an image that is stored already when today's download of it fails.
+- `src/features/item/core/media-writes.ts:60` `MADE_PICTURE_STORED`: a refresh without a photo keeps the picture that Codex made.
+- `src/features/x/core/x-check-manual.ts:41` the kept `cursor`: a manual check that stopped at the X limit goes on from there.
+- `src/features/x/core/x-check-manual.ts:152` `lease.library !== library`: a Restore can change the library between the claim and the lease.
+- `src/features/backup/core/restore-records.ts:101` `?? 0`: the tally has no such key before the first record is written.
+- `src/features/backup/core/restore-cell-schemas.ts` limits and the address check: they refuse a forged or damaged zip.
+- `src/features/backup/http/restore-route-text.ts` states `paused`, `cancel-failed` and `superseded`: failures and a second tab of today's build reach them.
+- `exports.failure = 'replaced'` (written by `migrations/0006_tidy.sql:3`): `export-state.ts:63`, `export-job.ts:97` and `copy-upload.ts:49` write it today.
+- `jobs_by_item` beside `jobs_one_open_per_item_kind`: the unique index covers only open jobs, and the cascade from `items` needs one for all.
+- `tidied_items.digest_id` without a foreign key: Undo compares it with the Digest of now (`tidying-rows.ts:88`).
+- `src/features/item/core/highlight-note.ts:59` same revision and same body: the repeat of a save whose answer was lost.
+- `src/core/library-hold/library-identity.ts` `ShownLibrary = null`, used by `highlight-note.ts`: seen only in passing, its callers were not traced here.
+- `extension/lib/save-port.ts:13` `unseenFailure` and `popupOpen`: the owner closes the popup during a save, or starts a second one.
+- `tools/checks/lint/require-tsconfigs.ts`: guards against a fault of today's `tsrs` (`development-environment.md:32`).
+- `web/src/library/library-layouts.css`: I looked up its classes and data attributes, and today's components or the settings table set them.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/item-saved-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/test/supplied-thread-race.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-manual.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/running-upload.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/callback-credential.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-layouts.css: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-note.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/save-port.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/EmptyLibrary.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-service-trouble.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/options/main.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SearchField.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cell-schemas.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/instance-clock.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/require-tsconfigs.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-link.ts: read
+- ~/.cache/threadsift-compat/src/package.json: read
+- ~/.cache/threadsift-compat/src/test/export-restore-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/instance.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/media-writes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/made-picture.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/scroll-fades.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/capped.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-chunks.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-crx-verify.ts: read
+- ~/.cache/threadsift-compat/src/test/library-storage.ts: read
+- ~/.cache/threadsift-compat/src/test/batch.test.ts: read
+- ~/.cache/threadsift-compat/src/test/item-views.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/store-media.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-filters.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/http/restore-route-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-finish.ts: read
+- ~/.cache/threadsift-compat/src/test/related-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-records.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0006_tidy.sql: read

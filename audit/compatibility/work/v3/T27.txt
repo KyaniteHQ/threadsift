@@ -1,0 +1,66 @@
+# T27, hunt round 2
+
+Checked against the code at d87f10a4. The three new changes below and the two of `T28.md` were applied together in a throwaway copy, which is deleted again. There `pnpm run typecheck`, Oxlint on the changed folders, `check:stored-state`, `check:writes` and `check:doc-refs` passed. So did `test/stored-state-rules.test.ts` and the nine test files for X passages, X withdrawals and X posts (77 tests together).
+
+## Covered
+- P15-9 -> T27-11 (its doubt is settled there: the tools reference of Claude Code names no `MultiEdit`)
+- P27-9 -> T27-1
+- P28-6 -> T27-2
+- P28-8 -> T27-3
+- P28-9 -> T27-10 (part d; "delete now" stands, the pattern can come back with the first such comment)
+- P28-11 -> T27-12 (stays; the finder saw no effect because no file makes the mistake that the line lets the lint refuse)
+- P29-1 -> T27-6
+- P29-6 -> T27-1
+- P32-7 -> T27-1
+- Q13-30 -> T27-3
+- Q13-31 -> T27-1
+
+Not covered, handled below: P18-10 (R2-T27-1), P29-10 (R2-T27-2), Q14-15 (R2-T27-3).
+
+## Changes to known entries
+None.
+
+## New entries
+### R2-T27-1 The comment about a host that draws the app in a frame or scaled
+- Verdict: delete now (half a sentence; the variable stays)
+- Merged from: P18-10
+- What it is, and which older thing it serves: the comment on the design token `--vh` says that it is `100dvh` "unless a host that draws the app inside a frame or scaled sets it". That host was the Compare page of the deleted design prototype, which drew several copies of the app at a smaller scale.
+- Places:
+  - `design/system/tokens.css:21-22`: becomes "`--vh` is the app's visible height: 100dvh."
+  - Stays: `--vh: 100dvh` (`design/system/tokens.css:70`), all its readers, and `tools/screenshots/measure.ts:29` (`stretchApp`)
+- Proof: a search for `--vh` over the whole repository finds one place that sets it besides the token itself: `stretchApp`, which keeps the height of the window while it makes the app taller for a picture of the full page. It neither frames nor scales the app. The sentence came with the prototype in c26d4c76 (2026-11-04). The prototype's `.pane-scale` rule set `--vh` and scaled the app; d320395e (2026-12-24, #1160) deleted it.
+- What you tried to save it: could the web app itself be drawn in a frame? The only frame in `web/` is the one for official posts inside the app (`web/src/reader/OfficialBox.tsx:57`), and it does not set `--vh`. Is the screenshot tool the "host"? No, as said above.
+- Must keep working, and how to check it: nothing runs differently, only a comment changes.
+- Step first: none
+- Goes before or with: nothing. T31-22 changes other lines of the same comment (`:9-10`).
+- Rough lines that go: 1
+
+### R2-T27-2 The name of a unit in the stored-state check
+- Verdict: delete now
+- Merged from: P29-10
+- What it is, and which older thing it serves: the check notes a `name` for every function and object it reads, and nothing reads that name. It is dead code; no older version is known to be behind it.
+- Places, all in `tools/checks/writes/write-graph.ts`:
+  - `name` in `interface Unit` (`:26`): delete
+  - `name` in the object that `added` builds (`:315`): delete
+  - the parameter `name` of `added` (`:311`), and the argument in its two calls in `unitsOf` (`:291` the last `name`, `:304` `` `${name}.${key}` ``): delete
+  - Stays: the parameter `name` of `unitsOf`, which builds the id
+- Proof: units are found by their id, the key of the map `units`. With the field and the parameter removed, the type check passes, so no reader exists. `check:stored-state` still prints "stored state ok" and `test/stored-state-rules.test.ts` passes. 15868267 (2026-12-28, #1384) brought the check.
+- What you tried to save it: a message that prints the name would need it, but the type check would have found such a reader. The tests build their graph with `writeGraph` and never make a `Unit` by hand.
+- Must keep working, and how to check it: `pnpm run check:stored-state` and `node_modules/.bin/vitest run test/stored-state-rules.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2, and parts of 3
+
+### R2-T27-3 The question whether a picture's address is null when an X passage is removed
+- Verdict: delete now
+- Merged from: Q14-15
+- What it is, and which older thing it serves: `withdrawnPhotos` asks `route !== null` for a value that is never null. It is left over from an earlier line of the same function, `key === null ? null : fileRouteOf(key)`.
+- Places:
+  - `src/features/x/core/x-passage-writes.ts:46`: becomes `return before.includes(route) && !text.includes(route);`
+  - Stays here: the check `key === null` at `:42`. R1-T04-1 changes that one.
+- Proof: `fileRouteOf` (`src/core/contract/file-keys.ts:259-261`) returns a `string`, and throws for a key that is not a picture's file key. It has had this return type since 2ab51b74 (2026-11-09, #182). 190f4993 (2026-12-27, #1321) replaced the line that could give null with the separate check at `:42` and kept the comparison.
+- What you tried to save it: a damaged key in the database. `fileRouteOf` throws for it before the comparison, so the comparison refuses nothing.
+- Must keep working, and how to check it: a photo goes with the X post that held it, and a photo that the remaining text still shows stays. `node_modules/.bin/vitest run test/x-posts.test.ts test/x-removed-copies.test.ts test/x-passage-marks.test.ts` passes without the comparison.
+- Step first: none
+- Goes before or with: R1-T04-1 rewrites the same function. Either order works.
+- Rough lines that go: part of 1

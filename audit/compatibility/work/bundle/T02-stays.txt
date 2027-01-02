@@ -1,0 +1,40 @@
+### T02-6 The default `0` of `highlights.note_revision`
+- Verdict: stays
+- Merged from: H7-13 (its `note_revision` part)
+- What it is, and which older thing it serves: it came with `ALTER TABLE` in `migrations/0008_highlight_note.sql:11`, which makes it look like T02-4.
+- Places: `src/core/schema/highlight-tables.ts:23`: nothing to do
+- Proof: `highlightInsert` (`src/features/item/core/highlight-save.ts:46-60`) leaves the column out. Every new Highlight gets its first note revision from this default. Without it, saving a Highlight fails.
+- Rough lines that go: 0
+
+### R2-T02-2 The sentence that a change to the search folding needs a rebuild of every Item
+- Verdict: stays
+- Merged from: Q13-15 (its part on `:54`)
+- What it is, and which older thing it serves: `docs/architecture/database-and-search.md:54` says that stored search parts keep the form they were written in, so a change to the folding or to the kinds of parts needs a rebuild of every Item. The finder took it for support of older data.
+- Places: `docs/architecture/database-and-search.md:54`: nothing to do
+- Proof: it describes how today's search works. The folded text is stored in `search_parts.folded` (`src/core/schema/search-tables.ts:17`) when an Item is written (for example `src/features/item/core/search-rebuilt.ts:201-203`), and typed words are folded when somebody searches. If someone edits the folding and does not know this, saved Items silently stop matching the words they hold. The sentence keeps no code, state or stored form alive and asks for no support of an older build. T12-1 keeps the like warning about `parseLink` at `:65` for the same reason.
+- What you tried to remove it: it came with the search itself in 058f65f8 (2026-12-30, #1445), not with an older form. No conversion code stands behind it. The rebuild that exists, `searchRebuilt`, is used by a Restore (`src/features/backup/core/restore-search.ts:16`) and is current.
+- Step first: none
+- Rough lines that go: 0
+
+### R3-T02-2 The test that a search part without folded text is refused
+- Verdict: stays
+- Merged from: P25-6
+- What it is, and which older thing it serves: the test tries to store a search part whose folded text (the simplified copy that a search reads) is empty (`null`), and expects a refusal. Until 28 December 2026 the column could be null for rows that an older build had written. The finder asks if the test still serves that time.
+- Places: `test/search-chunks.test.ts:47-68`: nothing to do
+- Proof: the test checks a refusal of today's database: `folded` is NOT NULL (`src/core/schema/search-tables.ts:17`). It does not accept, convert or recognise the old form. If the rule were lost, an Item written without the folded text would not be found by a search, and nothing would say so. d912940c (#1400, 28 December 2026) brought the test in with the commit that ended the old form. The second half of the same test, that a stored part never changes, protects the search index.
+- What you tried to remove it: every writer of today gives the text (`src/features/item/core/search.ts`, `search-highlights.ts`, `search-rebuilt.ts`), so only the test sends null. That makes it a test of a guard, not support for an older build. Whether such a test is worth its lines is a question of test policy (`docs/testing.md:7`), not of this work.
+- Step first: none
+- Rough lines that go: 0
+
+### R7-T02-4 Explicitly undefined `fetchers` and `secretKey` for the test Instance
+- Class: C. Verdict: stays. Merged from: Y42-4 (the rest).
+- Tidying only. `test/instance.ts:37-38` (`StartOptions`): the history shows no caller that passed `undefined`, and the options stay optional either way. Only the spelling of a type would change.
+
+### R7-T02-5 Address and file names on job claims that do not use them
+- Class: C. Verdict: stays. Merged from: Y45-17.
+- Tidying only. At `src/core/jobs/job-outcome.ts:35-49,73-109` the fields would move from the shared claim type into a new type for the two intake kinds, and `itemClaim` would need separate branches. Nothing goes away as a whole: the query at `src/core/jobs/job-engine.ts:117-118` still has to select both names for intake jobs.
+
+### R7-T02-6 A missing first error of a refused X thread
+- Class: C. Verdict: stays. Merged from: Y55-7.
+- Tidying only. Zod always gives at least one issue, but `src/features/x/core/x-thread.ts:205-209` reads it from an array, and under `noUncheckedIndexedAccess` (`tsconfig.json:12`) another check would have to replace the two `?.`. The filter for an empty path is needed.
+

@@ -1,0 +1,46 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H06-19 -> R2-T16-3 (stays: the shared `switch` of `botStep` must answer "apply" for every kind, so nothing goes away)
+- H08-7 -> T30-1
+- Q12-1 -> T01-1 with its CHANGE in k7/T09.md (the test at `test/daily-copy-races.test.ts:221-259`, its helpers, and the checks that stay)
+- Q5-8 -> T04-4 (the same old-key statements; the old keys of `threads` and `thread_comments` stay there too)
+- Q5-9 -> R5-T04-7 and R5-T11-7 (the five fixed columns: stays), T04-4 (the OLD half). `src/features/item/core/item-revision-triggers.ts:47` (`linking`) needs no edit: it prints the rows it is given, and T04-4 changes `ROWS.update` at `:14`.
+- Q5-12 -> T04-3 (names `library_changes_jobs_delete` in all three migrations and the generator). `src/core/jobs/job-close.ts:17` needs no edit.
+- U1-42 -> R6-T04-8 (stays, tidying only). `src/core/kernel/database.ts:35` (`rowById`) is the shared helper that reads a whole row; a narrower read needs a new selection and type.
+- Y05-9 -> T04-8
+- Y07-12 -> R6-T04-17 (stays)
+- Y18-13 -> R6-T04-19 (stays)
+- Y22-12 -> R6-T10-3 (stays: removing the guard gives TS18048)
+- Y23-18 -> R6-T12-9 (stays: removing the default fails the typecheck)
+- Y28-11 -> R5-T04-22 (the undefined entry: stays), R1-T04-1 (deletes `NO_DETAILS` whole, with its `role`)
+- Y40-17 -> R6-T04-19 (stays)
+- Y44-8 -> R5-T04-116, R5-T02-121 and R5-T08-3 (the five zeros), R5-T02-5 and R5-T02-112 (the first repair): all stay
+- Y50-16 -> R5-T04-111 (`:881`, stays), R5-T08-9 (`:937` goes; the array guard at `:948` stays)
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T04-1 Second check whether an announcement changed
+- Class: A (the `surface` of an announcement, removed in 5218ebc4)
+- Verdict: delete now
+- Merged from: Y21-11
+- What it is, and which older thing it serves: `advance` queues a message only when its text or its press number changed. `useSpoken` already calls it only in that case. The second check mattered while `advance` was also called for a change of the third value, `surface` (the page or Sheet that held the announcement), with the same text and press. That value is gone.
+- Places:
+  - `web/src/kit/SequencedAnnouncement.tsx:33` (`advance`): `if (text !== "" && (sequence.text !== text || sequence.press !== press)) {` becomes `if (text !== "") {`
+  - Stay: the condition of the caller at `:75` (`useSpoken`), which is now the only check, and `sequence.press !== press` at `:45`, which decides whether the spoken message is cleared.
+- Proof: `advance` is not exported and has one call, `:76`, directly inside `if (sequence.text !== text || sequence.press !== press)` at `:75`, with the same `sequence`, `text` and `press`. So the second half is always true. a7912097 (#950, 2026-12-05) brought both conditions in, and the caller then also had `|| sequence.surface !== surface`. 5218ebc4 (#1140, 2026-12-24) removed `surface` from the caller and from `advance`, and left the inner check.
+- What you tried to save it: a repeated or discarded render of React (both checks read the same values of one render); the updater function in `speak` (`:83-91`), which can see a newer state but does not call `advance`; a Setting that is hidden (`:77-78`, a separate branch without `advance`); the first render (the state starts with the same text and press, so `advance` is not called); a caller elsewhere (none).
+- Must keep working, and how to check it: a changed text or a new press is spoken once, and an unchanged one is not queued again. With the change in a copy, the typecheck of the main `tsconfig.json` and the lint of the file pass, and so do `test/pasted-text-tabs`, `test/highlight-note-box`, `test/restore-check`, `test/github-settings`, `test/token-budget-settings` and `test/x-settings`. None of these tests is written for the order of the announcements, so the proof is the reading above.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R7-T04-2 Empty context in the sent-task fixture
+- Verdict: stays. Merged from: Y15-5. Class C, tidying only.
+- `test/bot-kinds-fixtures.ts:75` (`sentTask`): `context` is nullable in the row that `test/bot-task-rows.ts:18` reads, so an assertion would have to replace the default.
+
+### R7-T04-3 Ended tasks without an answer time in the step test
+- Verdict: stays. Merged from: Y20-14. Class C, tidying only.
+- `test/bot-task-steps.test.ts:24` checks that `stepOf` starts anew for a task that is done; `stateOf` does not read `answeredAt` there. A more realistic fixture adds a value and removes nothing.

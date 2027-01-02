@@ -1,0 +1,139 @@
+# Share Y07
+
+### Y07-1 `partBytes` in the Restore answers
+- Kind: removal
+- What / which older thing it serves: `POST /api/restore` and the `uploading` state of `GET /api/restore` tell the browser the part size. Since d912940c (2026-12-28) dropped the column `part_bytes`, it is always the constant `RESTORE_PART_BYTES`, so the field can differ only for a tab of another build.
+- Places: `src/features/backup/http/restore-routes.ts:63`, `:99`, `:107`, `:183`; `src/features/backup/http/restore-route-text.ts:93`; `src/core/contract/restore-contract.ts:245`, `:281`, `:283` (the second parameter of `partsOf`); `src/features/backup/core/restore-upload.ts:17`, `:45`; `src/features/backup/core/restore-state.ts:133`; `web/src/settings/restore-upload.ts:31`, `:42`, `:58`, `:79`, `:85`, `:111`, `:113`; `test/restore-fixtures.ts:37`, `test/restore-upload.test.ts:66-77`
+- Proof: The web app and the server share `RESTORE_PART_BYTES` (`src/core/contract/limits.ts:13`). The web app already uses it before it has an answer: `createRestore(file.size, partsOf(file.size))` (`web/src/settings/restore-upload.ts:69`), and the server refuses any other count (`restore-upload.ts:30`). So within one build the field always equals what the browser knows. The commit message of d912940c gives the only reason for it: "because the browser cuts the zip with it". The routes take only the owner session, so no agent token reads the field; their description can name the number, as line 99 already does. A part of the wrong length is still refused with 400 or 413.
+- Needs a step first: none (reload open tabs after the update)
+
+### Y07-2 Chrome sign-in with a stored service account key
+- Kind: removal
+- What / which older thing it serves: The store tools accept a stored private key when no short-lived Google token is given. The doc calls it "only a fallback".
+- Places: `docs/architecture/ci-releases-and-rollback.md:168`; `tools/extension-store-access.ts:23-24`, `:30-32`, `:52`, `:68-75`, `:77`, `:177-200` (with `CHROME_SCOPES`, `GOOGLE_TOKEN_URL`, `GoogleTokenSchema`); `tools/extension-stores.ts:97-105` (`unusedChrome`); `.github/workflows/release.yml:339` (the variable test), `:357-358`; `.github/workflows/extension-stores.yml:53`, `:69-70`
+- Proof: The key is used only when `CHROME_SERVICE_ACCOUNT_ACCESS_TOKEN` is empty (`ChromeSignInSchema` tries the token first). In both workflows that happens only when the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty. When the variable is set and Google's step fails, the job stops there, so the key never helps after a failure. The doc records that the submission of 0.9.1 on 2026-12-27 used the token, so the variable was set then. Both ways came in the same commit (51089814), so this is a dead fallback and no older form. Without the key, `storeAccess` still stops and names the missing token. `encodedJwt` stays for Firefox.
+- Needs a step first: check that the repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set (not visible from the code); afterwards delete the two key secrets and the key in Google Cloud.
+
+### Y07-3 The section "Rollback"
+- Kind: removal, my choice
+- What / which older thing it serves: Steps to run an older build on a newer database: which older build fails on which migration, an undo of a narrowed CHECK, hand-written rollback files.
+- Places: `docs/architecture/ci-releases-and-rollback.md:181` (last two sentences), `:190-192`; the word "rollback" in the title `:1` and in `AGENTS.md:76` stays only if the steps of the next sentence stay
+- Proof: It names no particular build and would help with every future migration, so it is a general mechanism. AGENTS.md:46 says that nothing serves an older build before v1.0.0, and the repository holds no rollback file. Lines 183-188 (give an older Worker version all traffic), 193 (the automatic rollback of the live deploy, `tools/live-deploy.sh:68-97`) and 195-200 (copy of a container's database) serve a failed deploy or a backup today and stay. He loses the written way back after a bad migration; the way that remains is the copy of the database or D1 Time Travel, so keep the sentences of line 190 that describe those two.
+- Needs a step first: none
+
+### Y07-4 The rollback floor and the expected client versions in the release notes rule
+- Kind: removal, my choice
+- What / which older thing it serves: The rule makes agents write, for every release, the oldest build that works with the newest migrations, and which Extension and bot versions the Instance expects.
+- Places: `docs/architecture/ci-releases-and-rollback.md:141` ("the rollback floor", "the Extension and bot versions this Instance expects"), `:181` ('"Before you update" in the changelog names the oldest build ...')
+- Proof: The text only asks for compatibility facts about other builds; no code or check reads them (`rollback floor` occurs only here). Extension, bot and Instance are updated together (d912940c), and the Instance itself shows an outdated bot. He loses a written note of the floor. Migrations and manual steps stay in "Before you update", because a normal update needs them.
+- Needs a step first: none
+
+### Y07-5 The section "Dry run of a migration" and its tool
+- Kind: removal, my choice
+- What / which older thing it serves: It tries pending migrations on a copy of a database that an earlier build made. `--rollback` also tests the way back to the earlier schema.
+- Places: `docs/architecture/ci-releases-and-rollback.md:71-77`, `:192` (the link); `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`
+- Proof: With empty storage and one baseline no migration is pending and the tool has nothing to do. No workflow, script or test calls it; only this doc does. `--seed` needs a migration before the newest one (`migration-dry-run.ts`, `seeded`), which a single baseline does not have. He loses the rehearsal before a later conversion of real data. The part with least use is `--rollback` with `rolledBack`, which falls with Y07-3.
+- Needs a step first: use the tool, if wanted, for the last conversion of his own databases, then remove it.
+
+### Y07-6 The section "A migration that copies a table"
+- Kind: removal, my choice
+- What / which older thing it serves: Advice for rebuilding a filled table in place, which only a database of an earlier build needs.
+- Places: `docs/architecture/ci-releases-and-rollback.md:64-69`
+- Proof: A baseline creates empty tables and copies nothing. The section helps only with a later migration of stored data. He loses measured limits (room, 30 seconds on D1, the `defer_foreign_keys` order) that he would have to find again after v1.
+- Needs a step first: all real databases are on the one baseline.
+
+### Y07-7 The wake of a bot with an older release
+- Kind: removal, my choice
+- What / which older thing it serves: Each minute tick looks for a bot that reported an older release, and sends it a Digest task for a sample text, only so that the bot runs and updates itself.
+- Places: `test/bot-release-wake.test.ts` (whole file); `src/features/ai/core/bot-release-wake.ts`; `src/core/compose/tick.ts:45`; the purpose `release-wake` and the column `ai_tasks.release` (`src/core/schema/ai-task-tables.ts:7`, `:38`); `src/features/ai/core/bot-task-start.ts:46`, `ai-task-writes.ts:14`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`; `test/ai-task-lifecycle.test.ts:287`; the second sentence of `bot/README.md:19`
+- Proof: `checkRelease` acts only when the reported release is below the expected one. With today's build of every part this is never true. It serves no particular old version but every later bot release. `bot/README.md:19` says the bot also updates after its next webhook task or bookmark sync, so without the wake an idle bot only updates later. Item 3 of the roadmap already replaces the thrown-away sample Digest with a ping.
+- Needs a step first: if the ping of roadmap item 3 is to replace it, the Grok Bot has to run a release that looks for an update on a ping.
+
+### Y07-8 The second header with the bot key, `x-automation-key`
+- Kind: unsure
+- What / which older thing it serves: Each call to the Grok Bot's webhook sends the key twice, in `authorization` and in `x-automation-key`. It may be a second path that the webhook never reads.
+- Places: `src/features/ai/core/grok-bot-post.ts:66`; `test/bot-task-credential.test.ts:58`, `:61`
+- Proof: Both headers exist since the first version (11fba7c4, 2026-11-12), and neither that commit nor a doc says why. Nothing in the repository reads either one; only xAI's webhook does. Which of them it needs cannot be read from the code, and the public xAI docs could not be reached from here. If it takes `authorization`, this line is dead; if it takes `x-automation-key`, the other one is.
+- Needs a step first: one Test ping from Settings with each header alone.
+
+### Y07-9 "no logger is chosen yet and no lint rule bans `console`"
+- Kind: removal
+- What / which older thing it serves: A sentence that describes an earlier state of the repository as the reason for a local change to a skill.
+- Places: `.claude/skills/typescript-best-practices/UPSTREAM.md:21`
+- Proof: Written on 2026-11-04 (8403bd82). Today `eslint/no-console` is an error (`tools/checks/lint/preset-adjustments.ts:37`) and `logFailure` is the one logger (`src/core/kernel/failure-log.ts:101`). Both halves are false. The row can stay out of the skill, with the present reason or none.
+- Needs a step first: none
+
+### Y07-10 `"clearTimeout"` in the type `Given`
+- Kind: removal
+- What / which older thing it serves: A name that tests may replace on `window`, left from tests that are gone.
+- Places: `test/react-page.ts:64`
+- Proof: `giveWindow` is called only with `"history"` (`test/library-list.test.ts:71`, `test/pasting-tab.ts:79`) and `"setTimeout"` (`test/opening-reads.test.ts:60`). The last call with `"clearTimeout"` went with e0f70e5e (2026-12-31).
+- Needs a step first: none
+
+### Y07-11 Parameters of test helpers whose callers are gone
+- Kind: removal
+- What / which older thing it serves: Two optional parameters (`secondCandidate`, `attempts`) served tests that 28bc8046 (2026-12-24) deleted. For two more (`reason`, `session`) no caller that passes them was found, now or earlier.
+- Places: `test/bot-task-fixtures.ts:59`, `:65` (`secondCandidate` of `relatedLibrary`); `:207`, `:216` (`attempts` of `openJob`); `:241` (`reason` of `picksFor`); `smoke/library-header.ts:11`, `:13`, `:15` (`session` of `libraryHeader`)
+- Proof: The six calls of `relatedLibrary` pass only the Instance. The two calls of this `openJob` (`test/bot-task-lifecycle.ts:37`, `test/grok-bot-provider-runner.test.ts:35`) pass no attempts; `test/restore-finish.test.ts` has an `openJob` of its own. No call of `picksFor` passes a reason. The one call of the smoke `libraryHeader` is `smoke/saved-item.ts:71`, with the request only.
+- Needs a step first: none
+
+### Y07-12 The cross-check by the newest migration
+- Kind: unsure
+- What / which older thing it serves: Step 5 compares the newest migration of the database with that of a commit, to place an older or newer build.
+- Places: `docs/architecture/ci-releases-and-rollback.md:106-118`
+- Proof: Once the migrations are one baseline again, every build has the same single file name, so the names always match and the step says nothing. The doc itself says that the digest decides. It gets a use again with the first migration after the baseline. Steps 1 to 4 stay, because they answer whether an Instance holds a change.
+- Needs a step first: the one baseline (roadmap item 1)
+
+## Looked old but stays
+- `parts` in the body of `POST /api/restore` (`restore-routes.ts:65`, `:185`): the browser could leave it out, but it only lets the server refuse a count that does not fit its part size.
+- `hasAheadDigest` and the rule `"stored"` (`test/digest-state.test.ts:138`): a Digest can be saved before the text it belongs to is published, in one build.
+- "a Digest of an older text" (`test/digest-state.test.ts:138`): an Item that was refreshed keeps its Digest until the new one lands.
+- `previous` in the X API limits (`test/x-settings.test.ts:27`): a second device of the same build is a real race.
+- `fallsBack` in `web/src/settings/use-ai-fields.ts:26`: the recommendation is missing when the version of the installed CLI cannot be read or is unsuitable.
+- `offered` in `web/src/settings/use-ai-fields.ts:103`: a saved CLI can be missing from the container later.
+- `inSetting ? ... : "reveal-row"` in `web/src/kit/CopyableSecret.tsx:42`: the setup and reset pages use it outside Settings.
+- `Existing = "refresh" | "keep"` (`src/features/paste/core/item-queue.ts:18`): a single Paste refreshes, a batch and the waiting sweep keep.
+- `code = outcome` in `web/src/paste/batch-run.ts:60`: a refused link without a code is a current answer.
+- "replaces the previous selection" (`restore-routes.ts:99`): a part that is sent again after a lost answer.
+- The states `cancel-failed`, `paused` and `superseded` of a Restore: a unit that fails, and a newer Restore, reach them today.
+- The run with `extension_version` before v1.0.0 (`ci-releases-and-rollback.md:157-163`): the normal way to the stores until the first stable tag.
+- "A key that falls back to an older entry" (`ci-releases-and-rollback.md:20`): the reason for a current cache rule.
+- `previewUrls: false` (`ci-releases-and-rollback.md:55`): keeps old Worker versions unreachable, a security rule.
+- "A patch release never carries a migration" (`ci-releases-and-rollback.md:146`): a promise for normal updates by image tag.
+
+## Files
+- `~/.cache/threadsift-compat/src/tools/release-changelog.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-post.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-masthead-fit.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/CopyableSecret.tsx`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/UPSTREAM.md`: read
+- `~/.cache/threadsift-compat/src/test/digest-state.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ListRows.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-github-form.ts`: read
+- `~/.cache/threadsift-compat/src/test/plan-guard.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/restore-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/provider-row.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/library-header.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/search-contract.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/keyed.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/ci-releases-and-rollback.md`: read
+- `~/.cache/threadsift-compat/src/.vscode/settings.json`: read
+- `~/.cache/threadsift-compat/src/test/hook-page.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderColumn.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-ai-fields.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/item-queue.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/batch-run.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/waiting-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyField.tsx`: read
+- `~/.cache/threadsift-compat/src/test/sql-list-types.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-credential.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/react-page.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XSection.tsx`: read
+- `~/.cache/threadsift-compat/src/test/bot-release-wake.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-settings.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/saved-credentials.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/verify-model.ts`: read
+- `~/.cache/threadsift-compat/src/drizzle.config.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-crx-sign.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-credits.ts`: read

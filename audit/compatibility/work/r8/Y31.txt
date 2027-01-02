@@ -1,0 +1,152 @@
+### Y31-1 Reddit in the comment table CHECK
+- Kind: removal
+- Drop only the reddit alternative in thread_comments_source_check. Keep the X constraint and composite foreign key.
+- Places: src/core/schema/thread-tables.ts:41,63
+- Proof: THREAD_SOURCES contains only X (src/core/contract/item-contract.ts:14). Threads and comments take the same owner source (src/features/item/core/thread-store.ts:90,108). migrations/0002_one_digest.sql:153,170,173 deletes Reddit comments and narrows threads but leaves the older comment CHECK from migrations/0000_library.sql:744. Restore already validates the X-only enum via src/features/backup/core/restore-cells.ts:46.
+- Needs a step first: Check each database for remaining Reddit comments and handle old rows and dependent Highlights in the one-time conversion before applying the narrower baseline.
+
+### Y31-2 Reparse an older stored key for a captured page
+- Kind: removal
+- Remove the second comparison in capturesItem. Keep exact equality between the normalized capture address and the stored key, plus URL, host and size checks.
+- Places: src/features/item/core/captured-page.ts:41-43
+- Proof: savePage uses storedLink (src/features/paste/core/page-save.ts:68-78). That returns the current normalized key unless an alternative spelling is already stored (src/core/kernel/link-naming.ts:84-98). Commit 72853412 preserved existing video keys and duplicates. test/kernel-reads.test.ts:242-266 inserts mobile keys directly because today's parser canonicalizes them. The second comparison lets those keys through Export and Restore via src/features/backup/core/restore-rules.ts:27-43. A mismatch should fail capture validation.
+- Needs a step first: Convert noncanonical keys and reconcile collisions without losing Item references, Notes, Highlights or pending captures. Coordinate with removal of alternative stored-key lookup and regenerate affected backups.
+
+### Y31-3 Exception for unversioned bot calls
+- Kind: removal
+- Delete the BOT_ADDRESSES exception sentence.
+- Places: docs/architecture/extension-and-threadsift-bot.md:3
+- Proof: fc8e5564 identifies the installed script as the reason. src/http/app.ts:15-22 maps /api/items, /api/items/batch and /api/topics. The script still calls them at bot/scripts/threadsift.sh:31-37. The versioned routes serve the same requests. Unmatched old paths fall through the API handler at src/http/app.ts:48.
+- Needs a step first: Move the script to the three /api/v1 addresses, update the owner's bot together with the Instance and stop old routine calls during cutover.
+
+### Y31-4 Frozen 403 sentences
+- Kind: removal, my choice
+- Retire the rule freezing three error sentences together with the script's exact-text tests. Scripts that only understand the old prose would lose those distinctions.
+- Places: docs/architecture/extension-and-threadsift-bot.md:3, final sentence
+- Proof: bot/scripts/threadsift.sh:47,57-60 still depends on those strings. Read and delete refusals already carry scope (src/core/contract/error-wire.ts:33-34). The install-report refusal currently supplies only a message (src/features/ai/http/bot-install-routes.ts:99). Once the script uses structured fields, no old script needs to run alongside it. Keep the actual 403s, add-only check success, saved-copy-kept and diagnostic distinctions.
+- Needs a step first: Give the install refusal a machine-readable discriminator, switch the script and tests to that and scope, and install the updated bot before changing wording.
+
+### Y31-5 Unused stored-Digest option on selectItems
+- Kind: removal
+- Remove the rule parameter and pass "current" to digestOn here.
+- Places: src/features/item/core/item-selection.ts:9,55-58,70
+- Proof: All calls pass only db and fields (src/features/item/core/item-selection.ts:75, src/features/item/core/detail-reads.ts:16-21, src/features/item/core/search-rank.ts:60-66). The stored alternative cannot run through this selector. Keep DigestRule elsewhere, including stored thread reads in src/features/item/core/thread-read.ts:114-125.
+- Needs a step first: none
+
+### Y31-6 Explicit null in optional backup cells
+- Kind: removal
+- Stop treating explicit JSON null as omission for open_work, pending_page and pending_page_address. Keep support for omitted fields.
+- Places: src/features/backup/core/restore-registry.ts:223
+- Proof: The only optional fields are listed at src/features/backup/core/backup-item-table.ts:32 and src/core/contract/open-work.ts:5-15. Both export paths use recordOf, which omits null optional cells (src/features/backup/core/export-pages.ts:191,245 and src/features/backup/core/export-record-line.ts:48-56). isAbsent accepts both null and undefined. Checking only for absence lets the string schemas at src/features/backup/core/restore-item-cells.ts:15-17 reject explicit null as format. Keep null handling on nullable database columns.
+- Needs a step first: Check retained archives and unfinished restores for explicit nulls in those three fields, omit them in converted archives or re-export.
+
+### Y31-7 Empty parent list for a missing registry entry
+- Kind: removal
+- Remove the missing-key fallback in ordered.
+- Places: src/features/backup/core/restore-registry.ts:162
+- Proof: buildRegistry creates an array for each key at lines 185-189. Only Object.keys entries and verified own keys enter visit (163,169). A table with no parents already has an empty array.
+- Needs a step first: none
+
+### Y31-8 Missing record substituted during export
+- Kind: removal
+- Drop the empty object alternative in takenFrom.
+- Places: src/features/backup/core/export-record-files.ts:37-43
+- Proof: lines is a synchronous one-to-one map of rows. Every visited index has that exact source record, with no intervening mutation. The page producer maps actual records at src/features/backup/core/export-pages.ts:191. Keep refusedRecord for oversized or invalid rows.
+- Needs a step first: none
+
+### Y31-9 Empty conjunction defaults in Digest writes
+- Kind: removal
+- Remove the three unreachable SQL zero alternatives while retaining each write guard.
+- Places: src/core/digest-state/digest-marker.ts:65,79,86
+- Proof: Drizzle and returns undefined only when all operands are undefined (node_modules/drizzle-orm/sql/expressions/conditions.js:26-36 in this tree). hasOpenJob and hasDigest always return SQL (src/core/jobs/job-rows.ts:50 and src/core/digest-state/digest-stored.ts:19). A false predicate still yields a SQL object. Use definite SQL expressions to preserve typing.
+- Needs a step first: none
+
+### Y31-10 Unused bot test environment override
+- Kind: removal
+- Drop the third parameter of ScriptWorld.opened and use this.env() directly.
+- Places: test/bot-script-world.ts:104-111
+- Proof: Every call in test/bot-script-tasks.test.ts:40-47,64,83,167 supplies only task and kind. Other script helpers still need alternate credentials and addresses.
+- Needs a step first: none
+
+### Y31-11 Bodyless guarded-delete fixture
+- Kind: removal
+- Remove the null default on sent's body parameter.
+- Places: test/guarded-delete-writes.test.ts:28
+- Proof: The only calls at lines 52,61,65 supply Note data, a Highlight or a noteRevision. Even DELETE supplies a body.
+- Needs a step first: none
+
+### Y31-12 Fallback cookie after splitting a string
+- Kind: removal
+- Remove the old cookie alternative after split.
+- Places: test/activation-fixture.ts:113
+- Proof: The guard already excludes missing Set-Cookie. Splitting any string on a literal semicolon produces at least one element, including for an empty string. Preserve the outer guard for responses without cookies.
+- Needs a step first: none
+
+### Y31-13 Zero IDs for fixed-size Related fixtures
+- Kind: removal
+- Drop the destructuring defaults in the fixed-size paste results.
+- Places: test/related-picks.test.ts:112,131,193
+- Proof: others constructs 6, 2 or 1 entries respectively. test/library-fixtures.ts:158-168 appends one ID per entry or throws. No successful call can lack the requested positions. This proof does not cover the separate ranking query at line 155.
+- Needs a step first: none
+
+### Y31-14 Item view fixture substitutions
+- Kind: removal
+- Replace the fallback state, missing insert ID substitutes and optional lookup of the rotating fixture row with definite reads or assertions.
+- Places: test/item-views.test.ts:80,85,96,118,196
+- Proof: Each plain single-row INSERT RETURNING at lines 64-67 and 110-113 returns one ID or fails. stateAt uses nonnegative integers modulo a dense four-element array. filled pushes all 330 rows before reads begin, so the rotating index is always in range. Keep intentional null topics, undated posts and checks on actual page responses.
+- Needs a step first: none
+
+## Looked old but stays
+- web/src/settings/bot-update-text.ts:12-26 and docs/architecture/extension-and-threadsift-bot.md:29,35-37 cover normal verified updates, downgrade refusal and a routine staging a skill until chat can save it (bot/scripts/threadsift.sh:763,802-804).
+- src/core/schema/thread-tables.ts:25,50,53 and src/features/item/core/thread-removal.ts:17-34 serve X reply counts, likes, author identity and reconciliation of current and published generations (src/features/x/core/x-thread.ts:119-152, src/features/item/core/thread-generation.ts:17-28).
+- web/src/store/kept-strip.ts:8 and test/reddit-fixtures.ts:12 still represent Reddit comment links and post metadata. The parser still distinguishes comment URLs (src/core/contract/links.ts:151-156).
+- web/src/library/waiting-links.css:20 can match two notices because src/core/digest-state/tidying-rows.ts:78-81 groups by whether the caller is null.
+- src/features/backup/core/restore-finish.ts:34-39 handles replacement of the current library and work on the target Instance. test/restore-limits.test.ts:37-55 protects current file names built from job IDs at src/core/jobs/job-rows.ts:35-36.
+- tools/extension-alone.ts:11-26 gates the current pre-v1 store upload. extension/store-public-key.pem:1 identifies the current verified Chrome signing key (extension/store-listing.md:42).
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/settings/bot-update-text.ts
+- read ~/.cache/threadsift-compat/src/test/bot-script-world.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/thread-removal.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-types.ts
+- read ~/.cache/threadsift-compat/src/test/guarded-delete-writes.test.ts
+- read ~/.cache/threadsift-compat/src/test/highlight-selector.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/waiting-links.css
+- read ~/.cache/threadsift-compat/src/extension/store-public-key.pem
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-marker.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-key-activation.ts
+- read ~/.cache/threadsift-compat/src/test/related-picks.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-limits.test.ts
+- read ~/.cache/threadsift-compat/src/test/fetch-job-fixture.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/captured-page.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/frame.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/stub-provider.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-finish.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/lint/bound-encryption.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/http/github-routes.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/check-automation.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/SettingsColumns.tsx
+- read ~/.cache/threadsift-compat/src/src/targets/node/codex-check.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/PanelHead.tsx
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-retry.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/loading-filtering.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/extension-and-threadsift-bot.md
+- read ~/.cache/threadsift-compat/src/test/sign-out-all.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-prepare.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/projection-markers.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/kept-strip.ts
+- read ~/.cache/threadsift-compat/src/src/http/unrouted.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/x-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/BackupState.tsx
+- read ~/.cache/threadsift-compat/src/src/core/schema/thread-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/http/x-routes.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/RadioChoice.tsx
+- read ~/.cache/threadsift-compat/src/test/reddit-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-chunk.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-alone.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-selection.ts
+- read ~/.cache/threadsift-compat/src/test/item-views.test.ts
+- read ~/.cache/threadsift-compat/src/test/activation-fixture.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-registry.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-files.ts

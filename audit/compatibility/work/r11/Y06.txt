@@ -1,0 +1,86 @@
+# Y06
+
+### Y06-1 `items.reading_progress`, its two CHECKs and everything that carries them
+- Kind: removal
+- What: the stored reading position of an Item. The feature was removed on 2026-12-30 (0bc2eac0, #1440); the column stayed, always null, only because an existing `items` table could not be rebuilt safely.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`/`MAX`), `:30-33` (`readingProgressColumn`), `:54` (column), `:64-67` (`items_read_at_end_check`). Carried along by `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` stays in it), `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries, so the constant and its filter at `:160`), `docs/architecture/database-and-search.md:38` (the `reading_progress` half of the sentence), `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210-212`.
+- Proof: a search of `src`, `web`, `extension` and `bot` finds no read and no write of the column outside the places above. Migration 0002 sets every value to null. With a null value `items_read_at_end_check` is always true, so neither CHECK refuses anything. The doc line itself says the column stays "always null, because a table CHECK names it". `test/restore-row-rules.test.ts:28-29` says "no code writes the column and no Export holds it".
+- Needs a step first: yes. The column can go only with a rebuild of `items` or with the new single baseline, because a table CHECK names it. The owner's databases have to be moved to that baseline. He takes a fresh Export after it, because Restore refuses an Export of another migration.
+
+### Y06-2 CHECK of `digest_marker` hidden inside a `customType`
+- Kind: removal (of the special form; the rule itself stays)
+- What: `digestMarkerColumn` writes its CHECK into the column type, the form that `ALTER TABLE items ADD digest_marker ...` needed in the old migration 0015. It serves databases that already had an `items` table.
+- Places: `src/core/schema/item-tables.ts:4` (import), `:22-28`, `:53`. `:30-33` is the same form and goes with Y06-1. Outside this share, not proven here, only the same pattern to look at: `ai-settings-tables.ts:46`, `digest-tables.ts:17`, `export-tables.ts:20`, `job-tables.ts:30` (all in `src/core/schema`).
+- Proof: commit b18827cf (#1092), file `migrations/0015_supplied_digests_and_digest_marker.sql`, added the column with exactly this text by `ALTER TABLE`. SQLite cannot add a table CHECK to an existing table, and D1 refuses `ADD CONSTRAINT` (`docs/architecture/database-and-search.md:39`). In a fresh baseline the neighbours show the normal form: `text("digest_marker", { enum: DIGEST_FAILURES })` plus `check("items_digest_marker_check", ...)`, as for `reason` at `:56` and `:63`. It refuses the same values. Keep the constraint name, because `test/restore-row-rules.test.ts` reads the names.
+- Needs a step first: do it together with the new baseline. No stored value changes.
+
+### Y06-3 `entry.back === null` in `arrived`
+- Kind: removal
+- What: a second condition for recognising a history entry that the browser made itself (a click on a `#` link). It matters only for an entry that has `back` but no `at`, which no build of today writes.
+- Places: `web/src/base/route-state.ts:94` (`madeByBrowser`); the only producer of such an entry is the optional `back` of `openTab` in `test/route-history.ts:36-37`.
+- Proof: all history writes go through `written` in `web/src/base/routing.ts:47-54`, which always stores `{ back, at }` together with a numeric `at`. So `entry.at === null` means that the state is null or foreign, and `EntrySchema` (`routing.ts:39-41`) then gives `back: null` too. No older Threadsift build wrote `back` without `at` either: before 5218ebc4 (#1140) the state was `{ from }`. So this is dead code, not a reader of an old form. `entry.at === null && entry.address !== address` gives the same result.
+- Needs a step first: none
+
+### Y06-4 `returnAddress` and the other checks on a `back` read from the history state
+- Kind: unsure
+- What: on every arrival the stored `back` is checked again: it must be a canonical page of the app and no Item. With entries of today's build the check always passes, so in practice it can only catch an entry that a tab kept from a build with other addresses.
+- Places: `web/src/base/route-state.ts:98` (both `isItem(address)` and `returnAddress(entry.back)`), `web/src/base/address.ts:153-157`, `web/src/base/routing.ts:40` (the two inner `.catch(null)`; the outer `.catch` at `:41` handles the null state), `test/address.test.ts` (block "a return address is a canonical page of the app and no Item"), `test/route-state.test.ts:27-28`.
+- Proof so far: every `back` that is written comes from `backFrom` (`route-state.ts:121-123`), which gives `settled(...)` of a page that is no Item, or is copied from `now.back`. Entries of a page that is no Item always get `back: null` (`:180-186`, `:200-217`). Only scripts of the same origin can write the history state.
+- Why unsure: it can also be read as a check that refuses invalid input, which the brief keeps. The test names `//evil.example`, so it was written as protection. If it goes, a tab that still holds an entry of an older build could lead back to an address that no longer exists, which the router then turns into the Library.
+- Needs a step first: close the open Threadsift tabs once after the update.
+
+## Looked old but stays
+- `items.reason` values `timeout` and `network` (`item-tables.ts:56,63`): no literal write exists, but `src/features/item/core/settle.ts:87-90` writes them through `result`.
+- `items_id_source` (`item-tables.ts:72`): looks redundant beside the primary key, but composite foreign keys `(item_id, source)` point to it.
+- `items_posted_at_id` and `items.posted_at`: the sort "posted-newest" uses them.
+- `items.generation`, `items.opened` and `item_revisions.revision` defaults: today's insert (`item-insert.ts:25-36`) and the trigger `item_revisions_items_insert` leave these columns out.
+- `items.added_by_token` without a foreign key: the Daily budget of an agent token reads it.
+- `items.community`: a Reddit link still gets it from oEmbed (`src/features/reddit/core/oembed-details.ts:52`).
+- `guards` numbers 0, 2, 3, 4 (`guard-tables.ts:8-13`): 1 is no removed refusal, it is the value that passes.
+- `imports` beside `bookmark_window`: agents keep their own named cursor in `imports`; the bookmark window of the bot has its own table.
+- `storedReplies`, the branch `else commented` (`stored-x-replies.ts:28-30`): not linked to an older build. Comments can stand at an older generation than the newest thread, because a Digest still covers them. I did not build a run that needs the branch.
+- `SELECTOR_MISMATCH` and its `code` (`highlight-routes.ts:145`): `web/src/data/keeping-api.ts` needs it to tell this 400 from a validation error.
+- `holdsLimits(previous) or holdsLimits(limits)` (`x-api-token.ts:174`): lets a repeated save succeed after a lost answer.
+- `label`, `runs`, `unset.id`, `typedEfforts` and `answeredBy` optional (`ai-settings-contract.ts`): the CLIs and the two Providers really differ.
+- `test/x-left-out-posts.test.ts:106-109` sets a `suffix` by hand: a refresh keeps the context of a Highlight (`placeOf` in `highlight-places.ts`), so the words of a quote that was left out can really stand there.
+- `test/x-short-link-refetch.test.ts:64-67` sets an impossible `start`: a stand-in for a text that cannot be cut. The same path runs today when the post text is in a file (`x-passage-writes.ts`, `before === null`).
+- `test/d1-migrations.test.ts`: it tests the migration runner on D1 and stays with one baseline.
+- `.claude/hooks/lint-fix.sh` and `tools/git-hooks/pre-push.sh`: every branch serves a current case (no `node` on PATH, another worktree, a new or deleted remote branch).
+- `docs/guides/install-with-an-agent.md`: "version 1 is not released yet", "update it instead" and the `.env` with the name and account describe today's install and the normal update.
+
+## Files
+- ~/.cache/threadsift-compat/src/tools/readme-images/frame.css: read
+- ~/.cache/threadsift-compat/src/web/src/base/route-state.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-answer.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed.ts: read
+- ~/.cache/threadsift-compat/src/tools/repository.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/creation-attempt.ts: read
+- ~/.cache/threadsift-compat/src/test/note-orders.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/git-hooks/pre-push.sh: read
+- ~/.cache/threadsift-compat/src/src/core/contract/ai-settings-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/x-left-out-posts.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderContent.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/highlight-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/when-on-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/LookChoices.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/schema/import-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupStep.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-post-text-root.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/NoteBox.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-replies-ranked.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/guard-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-token.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/projection-markers.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/list-paging.ts: read
+- ~/.cache/threadsift-compat/src/docs/guides/install-with-an-agent.md: read
+- ~/.cache/threadsift-compat/src/test/d1-migrations.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/classified-error.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/page-unreadable.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-refresh.ts: read
+- ~/.cache/threadsift-compat/src/test/x-short-link-refetch.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/stored-x-replies.ts: read
+- ~/.cache/threadsift-compat/src/.claude/hooks/lint-fix.sh: read
+- ~/.cache/threadsift-compat/src/src/core/schema/item-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/LoginScreen.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-x-settings.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-kind.ts: read

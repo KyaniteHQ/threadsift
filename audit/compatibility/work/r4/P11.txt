@@ -1,0 +1,123 @@
+# P11
+
+### P11-1 CSS token `--highlight-flash` that nothing reads
+- Kind: removal
+- What / which older thing it serves: the colour of an earlier flash on a Highlight. Its last reader, the theme mapping, was removed, but each Style still sets it.
+- Places: `design/system/styles/field.css:23`; the same token in `design/system/styles/desk.css:24`, `design/system/styles/gallery.css:23`, `design/system/styles/marker.css:24`
+- Proof: `git grep highlight-flash` finds only these four definitions, with no `var(--highlight-flash)` and no built-up name. Commit b3a62fcb removed the last mapping (`--color-highlight-flash: var(--highlight-flash)`) and 5a4f4fcb removed the contrast check that listed it (`READER_WASHES`). The live wash is `--selection`, which stays. Every other token of `field.css` has a reader outside the Style files.
+- Needs a step first: none
+
+### P11-2 Sweep filter that spares files of another build (`isSweptKey`)
+- Kind: removal, my choice
+- What / which older thing it serves: the cleanup of `items/` skips every name that is not a post text or an image of today's form. It does so for an older build that runs after a newer one stored a new kind of file there (rollback).
+- Places: `src/core/compose/file-cleanup.ts:7,73` (`owned`), `src/core/contract/file-keys.ts:145-147` (`isSweptKey`); the reason is taught by the message in `tools/checks/lint/listed-file-deletes.ts` ("a newer build ... such as isSweptKey")
+- Proof: commit 2ab51b74, which added it, wrote in docs/architecture.md: "it leaves every other key under `items/` alone, so a release that stores a new kind of file there keeps its files when an older release is running". Today's only writers under `items/` are `src/features/item/core/post-text-files.ts:25`, `src/features/item/core/article-images.ts:163` and `src/features/item/core/made-picture.ts:75`. All use the `post-` or `img-` form, and a temporary file is judged by its final name, so the filter is always true. Restored files go to `objects/`. What protects a live file is `protectedKeys` (a row names it, or a running job owns it) and then `deleteUnreferenced`; both stay, and so does `finalKeyOf`. `itemFileOf` stays for Export and Restore.
+- What he loses: after a rollback the older build's sweep would delete files of a kind only the newer build knows. A file he put by hand into an `items/<id>/` folder under a valid key name would also be swept.
+- Note: the lint rule `listed-file-deletes` demands such a filter, so the call needs the rule's other form or an exemption like the one at `file-cleanup.ts:77`. The words "a newer build" in its message go too; "a Restore ... or a later write" are real reasons.
+- Needs a step first: none
+
+### P11-3 Second way to sign in to the Chrome Web Store (service account key)
+- Kind: removal
+- What / which older thing it serves: a dead fallback. The stores tool takes either the short-lived Google token or a stored private key, and only the token is in use.
+- Places: `tools/extension-store-access.ts:23-24` (`chromeEmail`, `chromeKey`), `:30-32` (`ChromeSignIn` kind `key`), `:64-77` (`ChromeSignInSchema`, `CHROME_SIGN_IN_NAMES`), `:12-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:52` (`GoogleTokenSchema`), `:177-201` (the key branch and the `scope` parameter of `chromeAuthorization`); `tools/extension-store-error.ts:61-66,75` (`OAuthErrorSchema`, the error form of Google's token address only); `tools/extension-stores.ts:98-105` (`unusedChrome`); `.github/workflows/extension-stores.yml:53` (the `if`), `:69-70`; `.github/workflows/release.yml:339` (the `vars.GCP_WORKLOAD_IDENTITY_PROVIDER` half of the `if`), `:357-358`; `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback")
+- Proof: commit 51089814 added the key "as the fallback". The doc line says that the submission of 0.9.1 on 2026-12-27 used the token. No failure leads to the key: when the Google sign-in step fails, the job stops. Only a repository without the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` reaches it, and both workflows run only in `KyaniteHQ/threadsift`. `encodedJwt` and `issuedNow` stay for Firefox. `JWT_SECONDS` stays too.
+- Needs a step first: check that the environment `extension-stores` (or the repository) has the variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL`. Then delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`, if they exist, and the key in Google Cloud.
+
+### P11-4 Test case that sends the Reddit thread of an old Extension
+- Kind: removal
+- What / which older thing it serves: a Save with `content: ["[]"]` and `fill: true`, the form in which the Extension sent a Reddit thread until commit 1a54df54. The case before it, a Reddit link with a `page`, is also a request only the older Extension made.
+- Places: `test/extension-refusals.test.ts:57-63` with one `"failed"` at `:78`; `:56` with the `"failed"` at `:77`; then `:49` and the import at `:11`
+- Proof: `SaveItemRequestSchema` (`src/core/contract/save-wire.ts:8-14`) has no `fill`, and `content` is one text, so the first body is only a malformed request that no caller of today builds. `fill` occurs nowhere in `src` or `extension` as a field. For a Reddit tab today's Extension sends only the link (`extension/lib/save.ts:56`), so it never meets either refusal. Commit 1a54df54 says of both: the server refuses them "because an installed older Extension still sends them". The server's refusal of a `page` for a Reddit link stays for API callers, and zod still rejects the malformed body with 400.
+- Needs a step first: none
+
+### P11-5 Separate length limit for stored file names
+- Kind: removal
+- What / which older thing it serves: two key patterns, one for names up to 225 characters and one up to 255. They keep a temporary name whole for a file name of 196 to 225 characters, which no build writes.
+- Places: `src/core/contract/file-keys.ts:10-12` (`FOLDER_NAME_MAX`, `FILE_NAME_MAX`), `:49-58` (parameter `nameMax`, `KEY`, `STORED_KEY`), `:196`
+- Proof: commit 657457de, which added the pair, says "No file the app writes comes near it ... are under 50 bytes with 19-digit ids". The names of `exports`, `restores` and `objects` are bounded by the patterns in `ROOTS` (`:16-23`), at most about 50 characters, so with the 30 of the temporary prefix they stay far under 225. So `KEY` and `STORED_KEY` match the same set of real names, and one pattern of 255 does the work of both. The tests for the 225 and 226 byte names are gone. The temporary branch of `parseStoredKey` itself (`:200`) stays: a crashed write leaves `.tmp-...` under `objects/`, `exports/` or `restores/`, which `named` refuses.
+- Needs a step first: none
+
+### P11-6 Leftovers of removed plug-in tests in the fetcher fixtures
+- Kind: removal
+- What / which older thing it serves: the test host `shared.test` and the choice `"calls"` of `recordOf` served plug-in tests that commit 28bc8046 removed (`second.mts`, `held.mts` and others).
+- Places: `test/fetchers/first.mts:4` (`"shared.test"`, then the `Set` is one host); `test/fetcher-record.ts:11` (`name: "asked" | "calls"`, then the parameter has one value)
+- Proof: `shared.test` occurs only at that line. `recordOf` has one caller, `test/fetcher-private-host.test.ts:34`, with `"asked"`. `test/batch.test.ts:9` imports the `calls` of `test/fetchers/batch.mts` directly.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/extension-stores.ts:59-68,178-180` (submit the Extension alone): the way to the stores until `v1.0.0`; no `v*` tag exists yet. It ends by itself at 1.0.0 and can go then.
+- `tools/extension-stores.ts:220-225` and `.github/workflows/extension-stores.yml:35` (no stable tag): today's real state, because the repository has only `bot-v*` tags.
+- `tools/extension-stores.ts:109` (`CHROME_API_VERSION: "v2"`): a setting of the current `wxt submit`, used by the dry run's Chrome sign-in.
+- `tools/extension-stores.ts:32` (`EDGE_`, `OPERA_`): keeps settings of other stores away from `wxt submit`; it serves no older build.
+- `src/core/kernel/fetch-policies.ts:11` (a short link during a fetch): no Item stands under a short link, but a stored address of another site can redirect to one.
+- `src/core/contract/fetch-results.ts:7-16`: each failure is still returned by today's reader (`redirect-stopped` when a site redirects to Reddit or X).
+- `src/core/contract/file-keys.ts:191-201` (temporary names): left by a crashed write on the container.
+- `src/core/contract/file-keys.ts:119-142` (`ceiling`): Restore refuses a job number above its limit in an uploaded Export.
+- `src/core/kernel/failure-log.ts:6-22,75-89`: D1 gives SQLite errors as names in a nested message, Node gives a number.
+- `src/core/stored-files/file-removal.ts:45` (`absent`): a Restore of an Export that says a file is missing.
+- `src/features/item/core/fetch-content.ts:16-31` (`unread`): a refresh that got no text keeps the saved one.
+- `src/features/fetch/core/fetch-read.ts:15`: GitHub and X pages that are no repository or post reach this reader, so the check before a plug-in is live.
+- `src/core/kernel/fetcher.ts:5` (`strict`): refuses a wrong answer of an operator's plug-in.
+- `web/src/base/filters.ts:91-109`: empty and unknown values come from an address typed or edited by hand.
+- `design/system/styles/fallback-faces.css:145-155` (Literata at 480): no Style sets 480 since Ink and Reading room went, but the browser picks this face for the weight 500 of Field's quotes (`--w-quote`).
+
+## Files
+- /home/user/ts-src/test/extension-refusals.test.ts: read
+- /home/user/ts-src/tools/extension-save-target.ts: read
+- /home/user/ts-src/tools/extension-store-access.ts: read
+- /home/user/ts-src/tools/extension-store-error.ts: read
+- /home/user/ts-src/tools/extension-store-status.ts: read
+- /home/user/ts-src/tools/extension-store-tags.ts: read
+- /home/user/ts-src/tools/extension-stores.ts: read
+- /home/user/ts-src/.github/workflows/extension-stores.yml: read
+- /home/user/ts-src/.vscode/extensions.json: read
+- /home/user/ts-src/test/failure-log.test.ts: read
+- /home/user/ts-src/src/core/kernel/failure-log.ts: read
+- /home/user/ts-src/tools/sample-instance/fake-claude.ts: read
+- /home/user/ts-src/test/fake-model.ts: read
+- /home/user/ts-src/design/system/styles/fallback-faces.css: read
+- /home/user/ts-src/src/features/item/core/fetch-content.ts: read
+- /home/user/ts-src/src/core/kernel/fetch-guard.ts: read
+- /home/user/ts-src/test/fetch-image-waits.test.ts: read
+- /home/user/ts-src/test/fetch-job-fixture.ts: read
+- /home/user/ts-src/src/features/fetch/core/fetch-job.ts: read
+- /home/user/ts-src/src/core/kernel/fetch-policies.ts: read
+- /home/user/ts-src/test/fetch-read.test.ts: read
+- /home/user/ts-src/src/features/fetch/core/fetch-read.ts: read
+- /home/user/ts-src/test/fetch-replaced-files.test.ts: read
+- /home/user/ts-src/src/features/item/core/fetch-result.ts: read
+- /home/user/ts-src/src/core/contract/fetch-results.ts: read
+- /home/user/ts-src/src/features/fetch/core/fetch-settle.ts: read
+- /home/user/ts-src/test/fetch-stand-in.ts: read
+- /home/user/ts-src/src/targets/node/fetcher-modules.ts: read
+- /home/user/ts-src/test/fetcher-plugins.test.ts: read
+- /home/user/ts-src/test/fetcher-private-host.test.ts: read
+- /home/user/ts-src/test/fetcher-record.ts: read
+- /home/user/ts-src/src/core/kernel/fetcher.ts: read
+- /home/user/ts-src/docs/architecture/fetchers.md: read
+- /home/user/ts-src/web/src/base/field-voice-context.ts: read
+- /home/user/ts-src/design/system/styles/field.css: read
+- /home/user/ts-src/web/src/kit/FieldAnnouncer.tsx: read
+- /home/user/ts-src/web/src/kit/FieldTop.tsx: read
+- /home/user/ts-src/src/core/compose/file-cleanup.ts: read
+- /home/user/ts-src/src/core/contract/file-keys.ts: read
+- /home/user/ts-src/src/core/stored-files/file-pages.ts: read
+- /home/user/ts-src/src/core/contract/file-references.ts: read
+- /home/user/ts-src/src/core/stored-files/file-removal.ts: read
+- /home/user/ts-src/src/features/item/http/file-routes.ts: read
+- /home/user/ts-src/test/file-store-fixtures.ts: read
+- /home/user/ts-src/src/core/kernel/file-store.ts: read
+- /home/user/ts-src/src/targets/node/file-store.ts: read
+- /home/user/ts-src/src/targets/worker/file-store.ts: read
+- /home/user/ts-src/web/src/paste/FileButton.tsx: read
+- /home/user/ts-src/src/features/catalog/core/filing.ts: read
+- /home/user/ts-src/web/src/base/filled.ts: read
+- /home/user/ts-src/src/core/contract/filter-counts-contract.ts: read
+- /home/user/ts-src/test/filter-counts.test.ts: read
+- /home/user/ts-src/web/src/frame/FilterChips.tsx: read
+- /home/user/ts-src/web/src/frame/FilterDialog.tsx: read
+- /home/user/ts-src/web/src/frame/FilterGroups.tsx: read
+- /home/user/ts-src/web/src/frame/FilterRow.tsx: read
+- /home/user/ts-src/web/src/base/filters.ts: read
+- /home/user/ts-src/web/src/frame/Filters.tsx: read
+- /home/user/ts-src/test/fetchers/first.mts: read

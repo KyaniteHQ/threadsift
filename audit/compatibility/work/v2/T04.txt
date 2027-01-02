@@ -1,0 +1,75 @@
+# Theme 04, hunt round 1
+
+Checked at d87f10a4. P05-11 was carried out in a throwaway copy, since deleted.
+
+## Covered
+- P01-3 -> T01-1 (`0000_library.sql` is replaced as a whole, `0001` to `0008` are deleted as whole files, so every place the candidate names goes with them)
+- P08-7 -> T04-8 (`src/features/backup/core/export-start.ts:10`)
+- P09-10 -> T04-6 (`restore-lifecycle.ts:16,27` and the text in `restores_update_guard`)
+- P09-11 -> T04-8 (both patterns)
+- P24-3 -> T04-5 (the tool, both parameters with their filters, and line 11 of the Export doc. The candidate wants "or a rebuilt one" deleted from that line. The entry keeps it, which is right: SQLite drops the triggers of a table that is rebuilt, whoever rebuilds it.)
+- P28-2 -> T01-1 (names `test/daily-copy-races.test.ts:221-259` and the imports at `:2-4`, and keeps the checks of the live constraints)
+- Q5-11 -> T04-6 (the same two places as P09-10)
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R1-T04-1 Rows for fetched pictures that could not be stored
+- Verdict: delete after a step
+- Merged from: P05-11
+- What it is, and which older thing it serves: when a photo or author picture of a page or X post cannot be downloaded, `media` gets a row with `outcome = 'failed'`, the address and no file. The first version of stored pictures used it to keep a failure reason. That reason is gone, and no feature reads the row any more. Extra code exists only to delete these rows again. The same value `failed` on the made picture (`source_url = 'made:codex'`) is in use and stays.
+- Places:
+  - `src/features/item/core/article-images.ts:24-32` (`NO_DETAILS`): delete; only the failed row used its empty values.
+  - `src/features/item/core/article-images.ts:105-132` (`rowOf`): make a row only for a picture that was read. The parameter `fileKey` and the result are then never null.
+  - `src/features/item/core/article-images.ts:135-138` (`Attempt`), `:140-167` (`stored`) and `:190-210` (`withSavedImages`): a failed download gives `row: null`. Let `lost` carry the address, role and position of the picture instead of `true`, and look up the saved picture by that address. Without this change a stored picture is lost when it cannot be loaded again.
+  - `src/features/item/core/withdrawal-read.ts:71` (`passageReads`): only `isNotNull(media.fileKey)`; the import `or` at `:1` goes.
+  - `src/features/x/core/x-passage-writes.ts:2` (import `PHOTO_NOT_SAVED`), `:37` (`parts` in the parameter), `:39` (`unsaved`) and `:42` (`if (key === null) return unsaved`): delete. A null key gives `false`. The constant itself stays, `src/features/item/core/store-media.ts:21` writes the words.
+  - `src/features/item/core/item-rows.ts:39-42` (`namedFilesMissing`): `db.delete(media)` with the same `where`, instead of turning the row into a failed one. This is the other writer of such rows: a Restore whose zip lacks a file.
+  - `test/fetch-image-waits.test.ts:77-84`: expect no rows.
+  - `test/item-writers-neighbour.test.ts:96-98` and `:106-108`: `touched: [REVISED, "media"]`, and "removes" instead of "marks" in the two names.
+  - `test/x-posts.test.ts:131-167`: drop `failedLeft`, the inserted failed row and the second case; expect 0 rows. `:169-185` ("deletes every record of a photo that was not saved..."): delete.
+  - `test/x-removed-copies.test.ts:88` (`"media.source_url"` in `PLACES`): delete. The address of a gone photo is then no longer stored at all.
+  - `test/write-order.test.ts:67-91`: give it a stored picture, or `images: []` and expect `["someone", null, null]`. `test/made-picture.test.ts:269-272` and `:289`: no failed own photo; use `[]` and only the stored row.
+  - `docs/architecture/decisions-and-evidence.md:52`: delete. The line explains only how to delete these rows.
+  - Stays: the column `outcome`, its two values, the CHECK `media_stored_has_file`, `MEDIA_RULE` (`src/features/backup/core/restore-rules.ts:66-68`), `test/table-rows.ts:84-97`, `test/restore-row-rules.test.ts:45`, and every filter `outcome = 'stored'`, because the made picture still has both values.
+- Proof:
+  - Writers of a failed row: `article-images.ts:118`, `item-rows.ts:41`, and `src/features/item/core/made-picture.ts:70` for the made picture.
+  - Readers: every read of `media` for a screen, the API or a file asks for `stored` or for a file key (`src/features/item/core/media-reads.ts:10,29,56`, `media-writes.ts:16,23`, `image-serving.ts:33`, `x-reader-columns.ts:10`, `made-picture.ts:44`). Only `withdrawal-read.ts:71` asks for `failed`, in order to delete. `docs/architecture/decisions-and-evidence.md:52` says it too: "the app shows these rows nowhere".
+  - The words "A photo was not saved." are in the post text (`store-media.ts:21`) and do not come from the row.
+  - History: brought in by 2ab51b74 (2026-11-09, #182) with a reason per row. d912940c (2026-12-28, #1400) removed `media.reason` because it "had no reader". 190f4993 (2026-12-27, #1321) added the deletion on withdrawal.
+- What you tried to save it:
+  - A picture that fails on a later fetch must keep the stored file (`docs/architecture/decisions-and-evidence.md:75`). That reads the stored row, not the failed one, so it works once `lost` carries the address.
+  - A picture that the site refuses must lose its old row. `mediaWrites` deletes every address that is not in the new list (`media-writes.ts:58-61`).
+  - "Do not try a refused picture again": the fetch itself holds that (commit text of d912940c); no later fetch reads the row.
+  - An author whose picture failed: `x_authors.picture_media_id` is then null (`x-author-rows.ts:26-32`) and the Reader shows no picture, as today.
+  - A Restore with a missing file: the foreign key sets `picture_media_id` to null on delete (`src/core/schema/thread-tables.ts:96`). A missing made picture is drawn again with or without the row, because the position stays below the limit of three empty answers (`made-picture.ts:45`).
+  - The made picture counts its empty answers in the failed row (`made-picture.ts:45,131`; `docs/architecture/ai-tasks-and-providers.md:50`). This is real, so that part stays. One small difference: a cut with the words "A photo was not saved." no longer resets this count. Nothing depends on it, and a new Digest or fetch still resets it.
+  - With the code changed in the copy, the typecheck passed. Of 26 test files on media, X removal, Export and Restore, 22 passed. The 6 failing tests in the other 4 files (`fetch-image-waits`, `item-writers-neighbour`, `x-posts`, `x-removed-copies`) only assert that the row exists or that it is deleted.
+- Must keep working, and how to check it: a picture that cannot be loaded again keeps its stored file; an X photo that failed leaves the words in the text; the third empty answer of Codex stops the made picture. Run `test/item-files.test.ts`, `test/fetch-replaced-files.test.ts`, `test/fetch-image-waits.test.ts`, `test/x-author-pictures.test.ts`, `test/made-picture.test.ts`, `test/x-posts.test.ts`, `test/x-removed-copies.test.ts`, `test/item-writers-neighbour.test.ts`, `test/restore-deletion.test.ts`. `test/save-again.test.ts:348` ("keeps the picture of an article that the site no longer sends") covers the first case; it passed in the copy.
+- Step first: delete the old rows on every Instance. Otherwise the address of a photo from a post that X later reports gone would stay, because nothing looks for it any more. Read-only check: `select count(*) from media where outcome = 'failed' and source_url <> 'made:codex';`. Conversion, with the Instance stopped or together with the baseline conversion: `delete from media where outcome = 'failed' and source_url <> 'made:codex';`. Run it after the new build is in place or while nothing fetches, because the old build writes new ones. An Export made before this brings such rows back, so make a fresh Export afterwards, and run the statement again after restoring an older one.
+- Goes before or with: no schema change. The conversion fits into the one for the single baseline (T01-1).
+- Rough lines that go: about 25 of code, 45 of tests, 1 of docs
+
+### R1-T04-2 The rule that refuses a Reddit share link as the target of a Short link in a Restore
+- Verdict: stays
+- Merged from: Q6-19
+- What it is, and which older thing it serves: `ALIAS_RULE` refuses a row of `item_aliases` whose stored address is itself a Reddit share link (`/r/<name>/s/<id>`). Builds before d912940c could meet such rows and read past them (`aliasAnswers`). d912940c (2026-12-28, #1400) removed that reading and added this refusal.
+- Places: `src/features/backup/core/restore-rules.ts:70-74` (`ALIAS_RULE`), `src/features/backup/core/backup-tables.ts:15,29`, `test/restore-row-rules.test.ts:232-241`: keep all.
+- Proof: it only refuses. There is no message or conversion for an old form. Today's build never writes such a row: `opened` ends in `unsaved` while the address still needs resolving (`src/features/paste/core/open-link.ts:144-148`).
+- What you tried to remove it: nothing else refuses the row, and it would do harm. When the owner pastes the Short link again, `saveItem` takes the stored address and queues a fetch of it (`src/features/paste/core/save-link.ts:260-274`). `parseLink` calls a share link an ordinary web page (`source: "other"`, run here), so `readerOf` would give the Reddit Item to the web page reader instead of the Reddit reader. So an altered or damaged Export would leave a Short link that never refreshes its Item properly.
+- Must keep working, and how to check it: `test/restore-row-rules.test.ts` ("refuses a Short-link alias that ends at another link to resolve").
+- Step first: none
+- Rough lines that go: 0
+
+### R1-T04-3 Two pointers to the earlier roadmap
+- Verdict: stays
+- Merged from: Q13-19, Q9-30
+- What it is, and which older thing it serves: `roadmap.md:3` names the command that shows the longer roadmap of 24 December 2026, and `roadmap.md:83` says that the safety checks are "items 25 to 31 of the earlier roadmap". They point to an older document, not to an older build, its data or its clients.
+- Places: `roadmap.md:3` and `roadmap.md:83`: keep both.
+- Proof: the command works; commit 45209431 is part of the history of `main`. Its items 25 to 31 are the same hosted-product work and say much more than the one sentence at `:83`, for example the measured cost for 100 Instances, which personal fields need a purpose and a deletion, and the order of the paid pilot. That work is not built, so the details are still of use. Brought in by 6a92d1f5 (2026-12-24, #1152).
+- What you tried to remove it: no tool, test or other doc reads the two pointers, so nothing breaks without them. But whoever writes those items would lose the way to the full criteria. They can go with the "Hosted product" section, or once its items hold their own criteria.
+- Must keep working, and how to check it: `git show 45209431:roadmap.md` prints the file.
+- Step first: none
+- Rough lines that go: 0

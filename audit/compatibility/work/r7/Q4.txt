@@ -1,0 +1,248 @@
+### Q4-1 Three unversioned bot addresses
+- Kind: removal
+- What: Retire the rewrites of `/api/items`, `/api/items/batch` and `/api/topics`, including the extra methods they admit, and the standing exception.
+- Places: src/http/app.ts:15 (`BOT_ADDRESSES`, `servedPath`), src/targets/node/index.ts:22, bot/scripts/threadsift.sh:31–37, test/bot-script-links.test.ts:49, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3.
+- Proof: fc8e5564 names the installed script as the reason. The map rewrites paths before method dispatch, so even PATCH items inherits the alias. Web, Extension and agent skill use v1 (web/src/store/api.ts:71, extension/lib/save-request.ts:43, skills/threadsift-api/SKILL.md:22). Keep the distinct owner routes under `/api/items/{id}/...` and normal unrouted refusals.
+- Needs a step first: Move check, topics, search, save and bookmarks-send to v1 and install the script on the owner's Bot before removing both routers' overrides.
+
+### Q4-2 Tidy sent as proposals
+- Kind: removal
+- What: Drop `kindForBot` in the webhook and task read, and replace `proposals` with `tidy` in the bot instructions.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61, test/bot-kinds-apply.test.ts:38.
+- Proof: src/core/compose/bot-kinds.ts:9 registers tidy. The server describes and parses that task with its real kind. Only the name sent to the bot is translated. Today's skill would report unsupported-kind without the coordinated change (line 62).
+- Needs a step first: Quiesce dispatch, settle outstanding tasks and update the installed skill and Instance together. Check the skill itself because the routine can only stage it (docs/architecture/extension-and-threadsift-bot.md:37).
+
+### Q4-3 Extinct bot task kinds
+- Kind: removal
+- What: Remove `topic_overview`, `topic_proposals` and `disagreement_proposals` from the task instructions and the special closed-task fixture for a removed kind.
+- Places: bot/skills/threadsift/SKILL.md:61, test/bot-task-route.test.ts:128–140.
+- Proof: The complete registry at src/core/compose/bot-kinds.ts:9 has only digest, related_pick, tidy, X intake and a Digest sample. The test manufactures a failed topic_proposals row. Keep normal closed-task 409 handling for today's delayed and repeated callbacks and refusal of unsupported input.
+- Needs a step first: Settle any old tasks and pending webhook deliveries, then refresh the installed skill.
+
+### Q4-4 Summary in the X intake example
+- Kind: removal
+- What: Delete the example Digest's `summary` line.
+- Places: bot/skills/threadsift/SKILL.md:121, src/core/contract/x-intake-contract.ts:30, src/core/contract/digest-schema.ts:27.
+- Proof: The supplied Digest accepts title, topic, tags, keyPoints and optional keptComments. The object parser strips the extra key. No summary reaches storage. Keep the general parser and the instruction to copy X text verbatim.
+- Needs a step first: none. Include the corrected example in the bot release.
+
+### Q4-5 Digest callback used to wake a bot for an update
+- Kind: removal
+- What: Retire the release-only sample task and its callback lifecycle once ping wakes the updater.
+- Places: src/features/ai/core/bot-release-wake.ts:24–72, src/features/ai/core/bot-task-start.ts:44, src/features/ai/core/ai-task-writes.ts:14, src/core/compose/tick.ts:45, bot/scripts/threadsift.sh:514, bot/skills/threadsift/SKILL.md:55, roadmap.md:26.
+- Proof: Dispatch requires a reported version below the expected one. The script exits on ping before its update check at bot/scripts/threadsift.sh:960. The throwaway Digest buys a real task completion for that script. Keep the real verification Digest, task-test and release readiness, throttling and duplicate suppression when switching to ping.
+- Needs a step first: Ship and confirm a script and skill that check for updates on ping. Settle existing release-wake work before removing its state.
+
+### Q4-6 Page-version diagnosis on any schema failure
+- Kind: removal, my choice
+- What: Remove the different-version message and Reload action on failed response parsing. This loses the guided recovery when a future deployment changes a schema underneath an open tab.
+- Places: web/src/base/calls.ts:163–172, web/src/base/version-message.ts:5, web/src/base/text.ts:327.
+- Proof: A malformed current response can also reach this code. Only the cross-build explanation and action presume another version. The schema check and thrown parse error still reject invalid responses.
+- Needs a step first: Close old tabs at deployment. Remove the shared message helper after Q4-7.
+
+### Q4-7 Guarded delete against an Instance without the route
+- Kind: removal
+- What: Remove the special 404 to `no-route` mapping, version notice and suppression of the ordinary failure notice. Keep refusal when the sign-in or server time is missing.
+- Places: web/src/store/delete-api.ts:51, web/src/store/deletion.ts:16,115, web/src/store/deletions.ts:64,146, web/src/store/library-deletions.ts:32.
+- Proof: src/features/item/http/guarded-delete-route.ts:78–100 answers 200 gone for a missing Item, including a retry. The current route never uses 404 for this. A proxy 404 can still fail as an ordinary refused delete. Missing sign-in or clock data must still prevent dispatch.
+- Needs a step first: Close old tabs and switch Instance and app together.
+
+### Q4-8 Browser clock fallback after a guarded delete starts
+- Kind: removal
+- What: Drop the fallback from Instance time to local wall time inside a running deletion.
+- Places: web/src/store/deletion.ts:72–73, web/src/store/deletions.ts:64–74, web/src/base/instance-clock.ts:4–13.
+- Proof: A press with no Instance time returns before constructing the deletion. The module's offset starts null and can only be assigned a number, including on later responses. Keep the initial guard and local elapsed-time measurements.
+- Needs a step first: none.
+
+### Q4-9 Omitted revokeTokens on owner reset
+- Kind: removal
+- What: Require the explicit boolean and drop the omission default to false.
+- Places: src/core/contract/access-wire.ts:41–48, src/features/access/http/access-routes.ts:144–145, test/owner-key-reset.test.ts:22.
+- Proof: web/src/data/access-api.ts:99–100 always serializes it, including retries at web/src/data/reset-retry.ts:67–72. This is outside the agent API. A required boolean rejects omissions at the request validator. Keep both true and false.
+- Needs a step first: Refresh owner tabs together with the Instance.
+
+### Q4-10 Omitted dailyBudget on ordinary token creation
+- Kind: removal
+- What: Remove the optional budget and its omission promise on POST /api/tokens only.
+- Places: src/core/contract/access-wire.ts:83–86, src/features/access/http/access-contract.ts:191, src/features/access/core/tokens.ts:75, test/agent-token.ts:12–14.
+- Proof: web/src/settings/use-token-create.ts:68 and web/src/data/access-api.ts:141–146 always send a number or null. tools/extension-save-target.ts:139 also sends it. The separate internal bot creator at src/features/ai/core/bot-install.ts:83 really omits it and needs the default 200. Preserve that default explicitly for the bot and reject missing ordinary budgets with 400.
+- Needs a step first: Refresh owner tabs. No change to stored budgets.
+
+### Q4-11 Reset timer metadata on an available code
+- Kind: removal
+- What: Omit `nextAt` only from the non-null issuedAt arm of the log reset response.
+- Places: src/core/contract/access-wire.ts:53–65, src/features/access/http/access-routes.ts:161,169, src/features/access/http/access-contract.ts:126.
+- Proof: web/src/access/use-log-reset.ts:21–26 consumes nextAt only when issuedAt is null. A new or recent code uses written, issuedAt and useWithinMs. Keep server rate limiting and the spent-code timestamp.
+- Needs a step first: Update the shared schema and reload the app with the Instance.
+
+### Q4-12 Bot setup gets a full token row
+- Kind: removal
+- What: Omit token.id, token.lastUsedAt and token.budget from the dedicated bot-token response.
+- Places: src/features/ai/http/bot-install-routes.ts:62,104–106, src/core/contract/access-wire.ts:96–108, web/src/bot-setup/bot-token-api.ts:5.
+- Proof: web/src/bot-setup/use-bot-token.ts:31–35 forwards only name, scopes and value to web/src/kit/TokenReveal.tsx:14. Ordinary token creation feeds a list as well (web/src/settings/use-token-create.ts:72). Keep the full summary there and the stored bot token association.
+- Needs a step first: Narrow the bot setup parser and response together.
+
+### Q4-13 AI settings revision on the wire
+- Kind: removal
+- What: Drop revision from GET and successful PUT settings views.
+- Places: src/features/ai/core/ai-settings.ts:39, src/core/contract/ai-settings-contract.ts:111, web/src/data/ai-api.ts:25–46.
+- Proof: web/src/settings/use-ai-fields.ts:102 and web/src/settings/use-ai-form.ts:90–133 never use it. PUT takes the choice, and the server loads its own guard at src/features/ai/core/ai-settings.ts:77–84 and src/features/ai/core/bot-provider.ts:42–45. Keep the stored revision and 409.
+- Needs a step first: Update the shared parser and app together.
+
+### Q4-14 AI refusal status on the wire
+- Kind: removal
+- What: Omit the upstream numeric status from AI save and verify refusals.
+- Places: src/core/contract/ai-contract.ts:42–46, src/features/ai/http/ai-routes.ts:108–110,133, src/features/ai/core/verify-model.ts:38–44.
+- Proof: web/src/settings/use-ai-form.ts:38–41,55–61,77–82 uses reason and levels. Preserve internal status because retriesAi distinguishes a no-json response with a status at src/core/contract/ai-contract.ts:66. Keep the HTTP response status itself.
+- Needs a step first: Project the smaller refusal at the HTTP boundary and update its parser.
+
+### Q4-15 Verification-only reasons in the AI save answer
+- Kind: removal
+- What: Narrow the refused arm of AiSaveResponseSchema to model-not-found, invalid-effort and not-configured. Only invalid-effort supplies levels.
+- Places: src/core/contract/ai-settings-contract.ts:118, src/core/contract/ai-contract.ts:18–46, src/features/ai/core/ai-settings.ts:49–101.
+- Proof: src/targets/node/slotted-cli.ts:94–123 resolves a choice locally, then sign-in can fail. Bot preparation returns bot-first with 400, never an execution refusal (src/features/ai/core/bot-provider.ts:35–45). The other reasons still apply to verification or execution.
+- Needs a step first: none.
+
+### Q4-16 X API upstream status on the wire
+- Kind: removal
+- What: Remove status from token save and verify refusals.
+- Places: src/core/contract/x-api-contract.ts:163–178, src/features/x/http/x-api-routes.ts:137,150, src/features/x/core/x-api-token.ts:127,210.
+- Proof: web/src/settings/use-x-token-form.ts:71,123–130 checks for a refusal on save and indexes verify text by reason. Keep the underlying X status in usage accounting (src/features/x/core/x-api-usage.ts:62).
+- Needs a step first: Narrow the response and parser together.
+
+### Q4-17 X token save accepts verification failures
+- Kind: removal
+- What: Limit the save refusal to secret-missing instead of the full X API failure enum.
+- Places: src/core/contract/x-api-contract.ts:163–178, src/features/x/core/x-api-token.ts:123–143.
+- Proof: Saving seals and stores the token and reads settings. Only a missing sealing key returns a refusal. Verification separately calls X at lines 192–214 and needs its own range of reasons.
+- Needs a step first: none.
+
+### Q4-18 GitHub token save accepts verification failures
+- Kind: removal
+- What: Narrow the save refusal to secret-missing and omit its always-null status.
+- Places: src/core/contract/github-contract.ts:27–49, src/features/github/core/github-token.ts:48–68, web/src/settings/use-github-form.ts:43–45.
+- Proof: Save only seals the credential. The other six reasons are verification outcomes. Keep status on verification because web/src/settings/github-text.ts:76 uses it for github-error.
+- Needs a step first: Narrow the parser and save consumer together.
+
+### Q4-19 Pasted Reddit text returns an unused revision
+- Kind: removal
+- What: Remove the successful PUT text body containing itemRevision.
+- Places: src/features/item/http/pasted-text-routes.ts:30–33,56, src/features/item/core/pasted-text.ts:76,129,143, web/src/data/keeping-api.ts:84–101.
+- Proof: sendPastedText uses only status and the Restore refusal. The reader reloads after the change (web/src/reader/PastedText.tsx:142–148). Retain request revision checks, actual revision increments and the response revision for Note and Highlight changes (web/src/store/queries.ts:195–209).
+- Needs a step first: none.
+
+### Q4-20 Highlight removal conflict returns a full Highlight
+- Kind: removal
+- What: Drop target, selector, status and attached start from the Highlight in this 409 only.
+- Places: src/features/item/http/highlight-routes.ts:120,173, src/core/contract/highlight-contract.ts:71–74, web/src/data/keeping-api.ts:73–74.
+- Proof: web/src/reader/Highlights.tsx:155 takes only id and note to reconcile the conflict. Keep full Highlights for creation and Item detail.
+- Needs a step first: Narrow the conflict parser and DropResult type with the server.
+
+### Q4-21 Highlights list saved date
+- Kind: removal
+- What: Drop entries[].item.savedAt and the saved-date promise.
+- Places: src/core/contract/highlights-page-contract.ts:19, src/features/item/core/highlights-page.ts:143,162, src/features/item/http/highlights-page-route.ts:26, test/highlights-page.test.ts:97.
+- Proof: web/src/highlights/HighlightGroups.tsx:17–25 renders color, picture, link, title and Source. Grouping uses Item id (web/src/highlights/highlight-groups.ts:19). Ordering uses the entry date, not this timestamp.
+- Needs a step first: Refresh the app with its narrowed parser.
+
+### Q4-22 Highlights entry date in the response
+- Kind: removal
+- What: Stop serializing entries[].date after pagination.
+- Places: src/core/contract/highlights-page-contract.ts:25, src/features/item/core/highlights-page.ts:164,171–178.
+- Proof: web/src/highlights/highlight-groups.ts:9–23 and web/src/highlights/HighlightEntry.tsx:25–57 use kind, id, Item, text, note and found. The browser sends the opaque next cursor (web/src/store/api.ts:62–67). Keep date for server ordering and formatCursor.
+- Needs a step first: Update the Highlights response parser with the server.
+
+### Q4-23 Highlights thumbnail alternative text
+- Kind: removal
+- What: Omit entries[].item.image.alt on this route only.
+- Places: src/features/item/core/highlights-page.ts:145,161, src/core/contract/highlights-page-contract.ts:18, web/src/highlights/ItemPicture.tsx:9–18.
+- Proof: The thumbnail is decorative and always renders empty alt. Only its URL is read. Keep Item image alt elsewhere, including web/src/reader/ReaderColumn.tsx:36–41.
+- Needs a step first: Narrow just the nested Highlights image schema.
+
+### Q4-24 Restore action id echoes
+- Kind: removal
+- What: Remove the 202 bodies repeating the path id on start, asynchronous cancellation and resume.
+- Places: src/features/backup/http/restore-routes.ts:119,140–141,163–164,228,254,274.
+- Proof: web/src/settings/restore-api.ts:63–86 uses success or refusal status and refreshes through separate status reads. Keep 202 versus 204 for queued versus completed work, and id and partBytes on 201 creation because upload uses both (web/src/settings/restore-upload.ts:79–85).
+- Needs a step first: none.
+
+### Q4-25 Restore actions accept status-only failure codes
+- Kind: removal
+- What: Split immediate Restore error codes from asynchronous zip check failures. Drop the client's optional-code success path followed by a missing-code throw.
+- Places: src/core/contract/restore-contract.ts:122–160, src/features/backup/http/restore-routes.ts:120–128,167, web/src/settings/restore-api.ts:24–29, web/src/settings/restore-text.ts:93–120.
+- Proof: Create, part and start only pass library-not-empty, restore-open, not-uploading, incomplete-upload or too-many-entries to refusalOf (src/features/backup/http/restore-routes.ts:183–238). Resume's own 400 is incomplete-upload. Keep generic uncoded validation errors including invalid path parameters, rejected by the client's required-code parser, and the full failure map for GET status.
+- Needs a step first: none.
+
+### Q4-26 Unread Restore cancel and resume reason codes
+- Kind: removal
+- What: Remove the extra machine codes finished, superseded and not-resumable on these 409s, and incomplete-upload on resume's 400 only.
+- Places: src/features/backup/http/restore-route-text.ts:56–69,88, src/features/backup/http/restore-routes.ts:149–151,167–172,258–282.
+- Proof: web/src/settings/restore-api.ts:75–86 tolerates the statuses and reads no body for either action. Keep the refusals, HTTP statuses, descriptive errors and incomplete-upload for start.
+- Needs a step first: none.
+
+### Q4-27 Named Import cursors after the Import screen disappeared
+- Kind: unsure
+- What: The generic GET /api/imports/{name}, batch import input, import result, import field errors and cursor persistence have no caller among the four clients. This may still be a deliberate scripting feature.
+- Places: src/features/paste/http/import-route.ts:15, src/core/contract/import-contract.ts:11–38, src/core/contract/batch-wire.ts:17–33, src/features/paste/core/batch-paste.ts:284–288, src/features/paste/core/import-cursor.ts:24–65, test/batch.test.ts:26,170.
+- Proof: 623d12bd says the web stopped sending cursors and kept them for the bot. But bot/scripts/threadsift.sh:35–37,203,237 uses only the dedicated bookmark window and sends links alone. web/src/paste/batch-api.ts:23–30 reads results alone. The contrary evidence is decisive against automatic deletion: v1 still advertises unconditional, insert-only and guarded writes at src/features/paste/http/batch-routes.ts:41, and guarded updates need updatedAt from the separate GET even though src/http/served-document.ts:88 filters that GET out.
+- Needs a step first: Confirm whether the public scripting capability stays. If retired, settle imports and preserve or convert the owner's named cursors before changing storage, Restore and Export. Keep x-bookmarks-marker and its revision guard.
+
+### Q4-28 Related Item source
+- Kind: unsure
+- What: The web reader no longer uses related[].source.
+- Places: src/features/item/core/digest-reads.ts:27, src/core/contract/related-contract.ts:10, web/src/reader/Related.tsx:14–19.
+- Proof: The Reader uses id, title and reason only. The agent skill reads full detail including related (skills/threadsift-api/SKILL.md:42), so the source can inform a present-day agent even without an explicit property lookup. No proof this is solely for an older caller.
+- Needs a step first: Establish whether agents should still receive Source on related entries before dropping it.
+
+### Q4-29 Decimal strings in bot webhook taskId
+- Kind: unsure
+- What: task-open accepts canonical positive decimal strings alongside JSON integers.
+- Places: bot/scripts/threadsift.sh:500–509, src/features/ai/core/bot-task-send.ts:60–66, bot/skills/threadsift/SKILL.md:52–54.
+- Proof: The Instance serializes a numeric id and the skill asks for the body unchanged. The external routine and model mediate the event, so the repository alone cannot show whether a current delivery can stringify it. Keep hostile-input checks in test/bot-script-events.test.ts:26–39.
+- Needs a step first: Verify the event representation delivered through the current routine before narrowing.
+
+### Q4-30 Full Item on a deadline too far ahead
+- Kind: removal
+- What: Omit the Item payload specifically for TOO_EARLY_CODE in a guarded delete 409.
+- Places: src/features/item/http/guarded-delete-route.ts:60–62,88–97, src/core/contract/guarded-delete-contract.ts:30–33, web/src/store/delete-api.ts:21–30.
+- Proof: The client returns refused for this code and never forwards the Item. It does forward the Item on changed and too-late so the cache can update (web/src/store/library-deletions.ts:54–56). Keep server-side checks for existence and revision before classifying a deadline (src/core/compose/guarded-delete.ts:64–67).
+- Needs a step first: Update the 409 union with the server and reload tabs.
+
+### Q4-31 Error sentences sent to the task result route
+- Kind: removal
+- What: Remove the three sentence expansions and the unused text of a bot failure. Keep the explicit failure signal and validation.
+- Places: bot/scripts/threadsift.sh:70–76,634–635,649–650, src/features/ai/http/ai-task-routes.ts:50–52,87, src/features/ai/core/bot-answer.ts:18–21,48–52.
+- Proof: The server checks error length, then records only the task and job ids. reportedWrites at src/features/ai/core/bot-task-rows.ts:71–76 marks failure and wakes the job without using the sentence. The bot can send the existing reason word directly, with unknown words still rejected. Keep the separate HTTP error messages the bot reads.
+- Needs a step first: Update the installed script and align the result validator after outstanding callbacks settle.
+
+### Q4-32 Missing quoted list on bot intake
+- Kind: unsure
+- What: The bot-only X intake parser fills in an absent post.quoted with an empty list.
+- Places: src/core/contract/x-wire.ts:125, src/features/x/core/x-thread.ts:218–219, src/features/x/core/x-intake-answer.ts:60, bot/skills/threadsift/SKILL.md:73.
+- Proof: The skill explicitly requires an empty array when there are no quotes. bot/CHANGELOG.md:82 describes the earlier answer without quoted posts. Unlike the public Paste parser at src/core/contract/x-wire.ts:134, this path is only for a bot, but a current model may omit the field despite the instruction. A required array would reject such answers and consume a retry.
+- Needs a step first: Verify whether omission is intentional tolerance for today's model and settle older outstanding intake callbacks before tightening it.
+
+## Looked old but stays
+
+- The three exact 403 messages remain live protocol for check, topics, search, bookmarks-cursor, save and update (bot/scripts/threadsift.sh:47–60). The script checks error text directly. A coordinated rewrite would need a way to distinguish the bot-token-only rejection as well as missing scopes.
+- The bot's skill version can lag the script during a current automatic update. The routine cannot save a skill (docs/architecture/extension-and-threadsift-bot.md:37). Keep reports, refusal checks and staged updates.
+- The X thread images default is needed for photo-free posts, replies and direct save. The public Paste content example also permits omitted quoted chains (src/features/paste/http/save-route-text.ts:9, bot/skills/threadsift/SKILL.md:73–74,137).
+- Saved Item url is consumed by extension/lib/save-request.ts:22 and bot/scripts/threadsift.sh:896. The web uses item. Optional counts and search fields distinguish later pages and searches.
+- The guarded and ordinary delete routes serve different callers. Keep the delete outcome validation and retry-safe gone answer, and check sign-in, library and deadline even in a single build.
+- The Look initialization request serves current per-key first writes (web/src/look/look-queue.ts:199). The two reset activation responses distinguish configured and log codes (src/features/access/http/access-contract.ts:138).
+- Restore mismatch checks reject unsupported archives (src/features/backup/core/restore-check.ts:52, src/features/backup/core/restore-check-unit.ts:34). Keep the checks and cancellation of partial restores. The upload part size is read on creation and resumption.
+- A CLI recommendation can disappear after a probe failure with the same build (src/targets/node/claude-code.ts:259–260). The saved recommended choice can fall back to CLI defaults.
+
+## Covered
+
+Static inspection at d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Enumerated all 90 createRoute declarations via src/http/routes.ts:39 and the feature HTTP modules. Compared request and response schemas, optional fields, defaults, unions, explicit status branches and shared refusal handling with web requests, Extension save and scopes, bot script and skill, and the agent skill including its OpenAPI discovery path.
+
+- Access 24 — session, setup, login, owner key changes, reset and activation, logout, tokens and scopes, passkeys, Look.
+- AI 16 — settings, language, verification, task read and result, install, token, update, webhook settings and tests, address.
+- Backup 11 — Daily copy, Export lifecycle and zip, Restore creation, status, binary parts, start, cancel and resume.
+- Catalog 4 and Digest 1 — corrections, Topics, Tidyings, Undo and Digest retry.
+- GitHub 4 and X 9 — credentials, verification, reader, limits, check and task intake.
+- Item 14 — list, status, detail, related pick, opened, both deletes, text, files, Notes and Highlights.
+- Paste 7 — single, batch, generic cursor, bookmark window and Waiting links. Also Share GET and POST at src/features/paste/http/share-routes.ts:80 and the OpenAPI GET and fallback handlers at src/http/app.ts:40–50.
+
+Used source searches and direct tracing, including the shared status derivation, client adapters and downstream uses. No runtime requests, owner data or generated OpenAPI snapshot. Arbitrary agent choices and externally mediated bot events cannot be enumerated. Shared error schemas sometimes admit more than one route emits. I did not prove every combination of nested provider, job and Restore states or every possible dynamic field read. An initial here-document failed on read-only temporary storage and was rerun inline. Unmatched related and Highlights filename globs were replaced with symbol searches.

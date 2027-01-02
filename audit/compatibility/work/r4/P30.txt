@@ -1,0 +1,176 @@
+# P30
+
+### P30-1 The root attribute `data-sort`
+- Kind: removal
+- What / which older thing it serves: the list's sort order is written as `data-sort` on the app's root on every render. No stylesheet, script, test or tool reads that attribute. Commit 8a450418 (#1005) added the attribute together with the sort orders.
+- Places: `design/system/tokens.css:4` (comment that lists it), `design/system/settings-table.ts:52` (`SORT.attribute`), `design/system/settings.ts:79-81` (`rootAttributes` maps all `SETTINGS`, `SORT` included), spread on the root in `web/src/app/App.tsx:45`.
+- Proof: a search for `data-sort` in the whole tree finds only the table row and the comment in tokens.css. The sort itself works from the setting's value, not from the attribute. Without it `rootAttributes` can map `LOOK_ROWS`, and `attribute` can leave the `SORT` row. The setting, its options and its storage stay. Origin is not an older build; it is a value sent that nobody uses.
+- Needs a step first: none
+
+### P30-2 The negative half of `topicColor`
+- Kind: removal
+- What / which older thing it serves: `((topicId % 8) + 8) % 8` gives a colour to a Topic with a negative id. Such an id could come from a Restore when #1140 (5218ebc4) wrote this.
+- Places: `src/core/contract/topic-color.ts:14-16`
+- Proof: 5218ebc4 had the test `test/topic-color-restore.test.ts` ("a Topic whose number is negative in a Restore", ids -1, -8, -9). That test is gone. Today `topics.id` is AUTOINCREMENT (`src/core/schema/catalog-tables.ts:7`), no code of the product inserts its own id except Restore, and Restore refuses a primary key below 1 (`src/features/backup/core/restore-cells.ts:41`, `cell >= 1 && cell <= RESTORE_ID_LIMIT`). `items.topic_id` is a foreign key to `topics.id`. So `topicId % TOPIC_COLORS` gives the same result for every reachable id.
+- Needs a step first: none in normal use. The owner can check `select count(*) from topics where id < 1` in each Instance; it must be 0.
+
+### P30-3 `failed` in `useAnnouncement`
+- Kind: removal
+- What / which older thing it serves: the announcer of the library page could announce a failure for the removed Read state ("could not mark as read"). 8a450418 (#1005) removed the Read state and left the field at a constant.
+- Places: `web/src/kit/use-announcement.ts:5,8,11`; its only user is `web/src/app/LibraryScreen.tsx:42,56`
+- Proof: both writes set `failed: false`, and no other code can set the state. Before 8a450418 the same hook wrote `setAnnouncement({ text, failed })` from `toggleRead`. The hook can keep one string, and `LibraryScreen` passes `failed={false}` or the prop becomes optional. The type `Announcement` and the assertive branch of `web/src/kit/Announcement.tsx` stay, because `FieldAnnouncer.tsx:40` and `SequencedAnnouncement.tsx:102` pass their own `failed`.
+- Needs a step first: none
+
+### P30-4 Daily budget that a create request leaves out
+- Kind: removal
+- What / which older thing it serves: `dailyBudget` is optional in `POST /api/tokens` and then becomes 200. It came with the budget itself (c7e750ab, #341), when `scopes` also had a default; d912940c (#1400) made `scopes` required and left this one.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`), the sentence "it defaults to" in `src/features/access/http/access-contract.ts:191`, `src/features/access/http/access-routes.ts:177-179`. In the share: `src/features/access/core/tokens.ts:75`.
+- Proof: the route takes only the owner's session, and its only product caller always sends the field as a number or null (`web/src/data/access-api.ts:141-146`, filled from `web/src/settings/use-token-create.ts:68`; `parseBudget` in `web/src/settings/token-budget.ts:5` returns one of the two). The form fills in 200 itself (`web/src/settings/BudgetField.tsx:18`). Only test helpers leave it out (`test/agent-token.ts:14`, `test/ai-task-read-http.ts:21`, `test/bot-script-world.ts:39,71`, and the refused requests in `test/token-scopes.test.ts:217`). After the removal the schema answers 400 to a request without the field.
+- Keep: `DEFAULT_TOKEN_BUDGET` and the default inside `createToken`, because `createBotToken` (`src/features/ai/core/bot-install.ts:83`) passes no budget. It could also name the constant itself.
+- Needs a step first: none, unless the owner has a script that creates tokens with his session.
+
+### P30-5 The state "unreadable scopes" of an agent token
+- Kind: removal
+- What / which older thing it serves: a stored scope list with a name that this build does not know, or text that is not a list. Only a build with other scope names, or a hand edit, can leave such a row.
+- Places: `src/features/access/core/tokens.ts:43-49,54,222`; `src/core/contract/agent-token-contract.ts:13-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts` (`TokenSchema.scopes`); `web/src/settings/TokenRow.tsx:248-250`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:241-286`
+- Proof: `createToken` is the only writer of `agent_tokens.scopes` and stores a list that `ScopeListSchema.min(1)` checked. No route changes it later. `agent_tokens` is not part of an Export or a Restore (84605e5b says so, and no file under `src/features/backup` names it). The only other writer is `migrations/0007_agent_change.sql:13`, which renames `digest` to `change` and deliberately leaves a list it does not know. Starting with empty storage, no action, crash or race reaches the state. Its own answer shape, log line `token-scopes-unreadable`, sentence and test serve rows of another build.
+- What stays: the strict parse. An invalid value must still give no right. `scopesOf` can return an empty list on a failed parse, as it did before b18827cf (#1092): each call then answers the 403 of a token that lacks the scope, and the row can still be revoked. Do not let the parse throw in `listTokens`, because then the whole list answers 500 (that was the bug of #668).
+- Needs a step first: on each Instance, check in Settings that no token shows "This token has no access because its scopes can't be read"; revoke one that does. Migration 0007 must have run.
+
+### P30-6 Test title for a request without scopes
+- Kind: removal
+- What / which older thing it serves: `scopes?.join(" and ") ?? "no scopes in its request"` named the case of a request that left `scopes` out. The case went with d912940c (#1400), which made the field required.
+- Places: `test/token-scopes.test.ts:163`
+- Proof: the row type at lines 56-59 says `scopes: Array<string>`, and all eight rows set it. d912940c changed `scopes?:` to `scopes:` and the row `{ allowed: ... }` to one with scopes, and left the title. `scopes.join(" and ")` is enough.
+- Needs a step first: none
+
+### P30-7 Bot update asks for the Instance URL memory
+- Kind: removal
+- What / which older thing it serves: step 1 of "update threadsift" checks for the memory of the Instance address and asks the owner for it. It was added for bots installed before bot-v6, which had no such memory (4cd508a7, #425).
+- Places: `bot/update.md:3`, from "Then check your memories" to "at the next link it saves"
+- Proof: `bot/CHANGELOG.md:90` (bot-v6) gives the reason: "A bot without the memory, or with a note in its place, asks for the address on the first link it saves and in later 'update threadsift' runs". Today `bot/setup.md:20` (step 9) saves the memory on every install. Nothing in the update uses it: the script has its own address. A memory that is missing for a current reason (setup stopped before step 9, memory deleted, another Bot on the shared computer) is asked for where it is needed, in "The Instance address" of `bot/skills/threadsift/SKILL.md:128-131` ("No memory, or `bad-input`: ask the owner"). d912940c already removed the half about "a note that says where the address is stored".
+- Keep: "Installed version: `~/threadsift/VERSION`".
+- Needs a step first: none. A bot without the memory asks at its next saved link.
+
+### P30-8 "only a new install gets the 3-hour schedule"
+- Kind: removal
+- What / which older thing it serves: the end of step 4 of the bot update explains that bots installed before bot-v3 keep their older schedule (c4239e49, #355).
+- Places: `bot/update.md:12`, the words "and only a new install gets the 3-hour schedule from `setup.md`"
+- Proof: `bot/CHANGELOG.md:106` (bot-v3) introduced the 3-hour schedule with "a new install runs the sync every 3 hours while an installed bot keeps the schedule of its routine". Every install of today starts at 3 hours (`bot/setup.md:17`, step 8), so there is no second, older schedule to tell apart.
+- Keep: "Keep the trigger, schedule, and paused state: an update never changes the schedule of a routine the owner already has", because the owner can change or pause the routine himself.
+- Needs a step first: none
+
+### P30-9 The word `older <tag>` in the bot update
+- Kind: removal, my choice
+- What / which older thing it serves: a bot that is newer than its Instance, so two builds side by side. The word, its chat line and its one-time alert exist only for that.
+- Places: `bot/update.md:6` and the last sentence of `bot/update.md:4` ("It never moves the bot back to an older release"). The code is outside the share: `bot/scripts/threadsift.sh:850-854` (`settled`), `:880-883`, `:409`, `:828`, and the same word in both skills.
+- Proof: an Instance names one release, and with today's build of every part that is the installed one, so the result is `current`. Only an Instance that was rolled back, or a bot template newer than the Instance, gives a lower tag. The check that refuses to install a lower release stays; it can answer an existing word such as `failed`.
+- What the owner loses: the bot no longer says why nothing was installed after he rolls an Instance back or runs Instances of two builds.
+- Needs a step first: update the Instance before the bot.
+
+### P30-10 Library names in `tsconfig.json` that TypeScript keeps for old configurations
+- Kind: removal
+- What / which older thing it serves: `dom.iterable` and `dom.asynciterable` served TypeScript versions whose `dom` library had no iterators. Commit 5844c4d4 (#788) listed them beside `dom`.
+- Places: `tsconfig.json:4`
+- Proof: in the pinned TypeScript 7.1.2 both files hold no declaration, only "This file's contents are now included in the main types file. The file has been left for backward compatibility." A test file with `for...of` on `FormData` and a `NodeList`, and `for await` on a `ReadableStream`, type-checks with `--lib es2024,esnext.typedarrays,dom`. `esnext.typedarrays` is needed for `Uint8Array.toBase64` (without it error TS2550). Its file is now named `lib.es2026.typedarrays.d.ts`, and `es2026.typedarrays` gives the same result, so the `esnext` name is an alias; changing it is optional.
+- Needs a step first: none
+
+### P30-11 Guide step for a GitHub copy without the update workflow
+- Kind: unsure
+- What / which older thing it serves: step 3 of the Cloudflare update guide tells the owner of a copy to add `update-from-upstream.yml` by hand. A copy made before 0b41303f (#566) lacks the file.
+- Places: `docs/guides/self-hosting.md:242` (found through `.github/workflows/update-from-upstream.yml`)
+- Proof: the `release` branch of today holds the workflow, so a full copy of it has the file. The sentence came with 3454599e (#615), which published the deploy button. Not established: whether Cloudflare's deploy button leaves out files under `.github/workflows` when it makes the copy. If it does, the step is current behaviour and stays.
+- Needs a step first: make one copy with the button and look for the file. The workflow itself stays, because it is the normal way to update such a copy.
+
+## Looked old but stays
+- `src/core/contract/time-units.ts:17-19` `isLongAgo`, second half (`at > now + spanMs`): a clock that was set back is real on today's build.
+- `src/core/digest-state/tidying-rows.ts:17-24,46` runs undone long ago, kept after 7 days: the next Tidying tells the AI not to make them again.
+- `src/core/schema/tidying-tables.ts:34` nullable `digest_id`: an Item can have Topic and Tags without a Digest (the "No Digest any more" case in the fixtures).
+- `src/core/schema/tidying-tables.ts:41` index `tidied_items_item`: used by `tidiedItemDropped`, by the "later Tidying" check in `goingBack`, and by the cascade from `items`.
+- `src/core/schema/tidying-tables.ts:13,35` `caller` and `title`: added by migration 0007, but they carry the Corrections of agents, which are current.
+- `src/features/catalog/core/tidyings.ts:60` Undo of a Tidying that is already undone answers 200: a retry after a lost answer.
+- `web/src/settings/use-ai-fields.ts:24-27,103` no recommendation and a saved Provider that is not offered: the installed CLI may not know the recommended model, and a CLI may be missing on the target.
+- `web/src/settings/token-marks.ts` and `use-backup.ts` `lostAnswer`: an answer lost on the way.
+- `web/src/kit/TokenReveal.tsx` two sets of classes: Settings and the Bot setup page really differ.
+- `web/src/frame/TopicLink.tsx:8` default class `rd-topic`: the Reader uses it.
+- `web/src/settings/TokenRow.tsx` "token from a failed attempt": a create whose answer was lost.
+- `design/system/tokens.css:76` `[data-theme="system"]`: the app resolves it itself, but the Extension's popup and options pages set it.
+- `design/system/tokens.css:21-22,70` `--vh` set by a host: `tools/screenshots/measure.ts:29` does that.
+- `design/system/tokens.css:122` `--bp-*`: read by `web/src/app/bands.ts:12`.
+- `bot/update.md:5,7-9` `current`, `installed`, `refused`, `waits`, `forbidden`, and "The earlier token still works for everything else": all reachable today; the last when the owner presses Create token twice.
+- `bot/update.md:11,13` staged skill, version memory and changelog: the normal update of the bot.
+- `.github/workflows/update-from-upstream.yml`: the normal update path of a Cloudflare copy.
+- `test/typing.ts:2-6` `attachEvent` and `detachEvent`: React's own fallback in the test DOM, not support for an old browser.
+- `src/http/token-scopes.ts` the `visitor` kind: the demo is current.
+- `.claude/skills/*/UPSTREAM.md`: say where vendored text comes from and how to update it.
+
+## Files
+- /home/user/ts-src/src/features/catalog/core/tidy-rules.ts: read
+- /home/user/ts-src/src/features/catalog/core/tidy-task.ts: read
+- /home/user/ts-src/web/src/store/tidying-api.ts: read
+- /home/user/ts-src/src/core/contract/tidying-contract.ts: read
+- /home/user/ts-src/test/tidying-fixtures.ts: read
+- /home/user/ts-src/src/features/catalog/http/tidying-routes.ts: read
+- /home/user/ts-src/src/core/digest-state/tidying-rows.ts: read
+- /home/user/ts-src/src/core/schema/tidying-tables.ts: read
+- /home/user/ts-src/test/tidying.test.ts: read
+- /home/user/ts-src/src/features/catalog/core/tidyings.ts: read
+- /home/user/ts-src/src/core/contract/time-units.ts: read
+- /home/user/ts-src/test/token-budget-fixtures.ts: read
+- /home/user/ts-src/test/token-budget-paths.test.ts: read
+- /home/user/ts-src/test/token-budget-race.test.ts: read
+- /home/user/ts-src/test/token-budget-settings.test.ts: read
+- /home/user/ts-src/test/token-budget.test.ts: read
+- /home/user/ts-src/web/src/settings/token-budget.ts: read
+- /home/user/ts-src/test/token-controls.test.ts: read
+- /home/user/ts-src/web/src/settings/token-kinds.ts: read
+- /home/user/ts-src/test/token-list.test.ts: read
+- /home/user/ts-src/web/src/settings/token-marks.ts: read
+- /home/user/ts-src/test/token-revoke-orders.test.ts: read
+- /home/user/ts-src/web/src/settings/token-revoke.ts: read
+- /home/user/ts-src/test/token-scopes.test.ts: read
+- /home/user/ts-src/src/http/token-scopes.ts: read
+- /home/user/ts-src/test/token-use.test.ts: read
+- /home/user/ts-src/web/src/settings/TokenForm.tsx: read
+- /home/user/ts-src/web/src/settings/TokenFormFields.tsx: read
+- /home/user/ts-src/web/src/settings/TokenList.tsx: read
+- /home/user/ts-src/web/src/kit/TokenReveal.tsx: read
+- /home/user/ts-src/web/src/settings/TokenRow.tsx: read
+- /home/user/ts-src/design/system/tokens.css: read
+- /home/user/ts-src/src/features/access/core/tokens.ts: read
+- /home/user/ts-src/web/src/settings/TokensSection.tsx: read
+- /home/user/ts-src/web/src/kit/Tooltip.tsx: read
+- /home/user/ts-src/src/core/contract/topic-color.ts: read
+- /home/user/ts-src/test/topic-fixtures.ts: read
+- /home/user/ts-src/src/core/contract/topic-list-contract.ts: read
+- /home/user/ts-src/src/features/catalog/http/topic-list-route.ts: read
+- /home/user/ts-src/test/topic-list.test.ts: read
+- /home/user/ts-src/src/features/catalog/core/topic-list.ts: read
+- /home/user/ts-src/web/src/frame/TopicLink.tsx: read
+- /home/user/ts-src/web/src/base/topmost-modal.ts: read
+- /home/user/ts-src/src/core/contract/tree-nodes.ts: read
+- /home/user/ts-src/extension/tsconfig.json: read
+- /home/user/ts-src/tsconfig.json: read
+- /home/user/ts-src/test/typing.ts: read
+- /home/user/ts-src/web/src/app/ui-notes.tsx: read
+- /home/user/ts-src/web/src/base/unavailable.ts: read
+- /home/user/ts-src/web/src/frame/Unreachable.tsx: read
+- /home/user/ts-src/src/targets/node/unread-body.ts: read
+- /home/user/ts-src/src/http/unrouted.ts: read
+- /home/user/ts-src/test/until.ts: read
+- /home/user/ts-src/.github/workflows/update-from-upstream.yml: read
+- /home/user/ts-src/bot/update.md: read
+- /home/user/ts-src/.claude/skills/codebase-design/UPSTREAM.md: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/UPSTREAM.md: read
+- /home/user/ts-src/.claude/skills/ub-mode/UPSTREAM.md: read
+- /home/user/ts-src/web/src/kit/use-activation.ts: read
+- /home/user/ts-src/web/src/settings/use-ai-fields.ts: read
+- /home/user/ts-src/web/src/settings/use-ai-form.ts: read
+- /home/user/ts-src/web/src/kit/use-announcement.ts: read
+- /home/user/ts-src/web/src/kit/use-arrival-focus.ts: read
+- /home/user/ts-src/web/src/app/use-arrival.ts: read
+- /home/user/ts-src/web/src/store/use-attended-row.ts: read
+- /home/user/ts-src/web/src/store/use-attention.ts: read
+- /home/user/ts-src/web/src/settings/use-backup.ts: read
+- /home/user/ts-src/web/src/bot-setup/use-bot-token.ts: read
+- /home/user/ts-src/web/src/paste/use-card-actions.ts: read

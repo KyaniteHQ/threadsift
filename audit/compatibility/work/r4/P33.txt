@@ -1,0 +1,116 @@
+# P33: X API reader, its settings and the Daily check
+
+The server modules of this share came with #845 (28 Nov 2026) and #963 (6 Dec 2026) and were cleaned by #1399, #1400 and #1416. What is left over comes mostly from the saved Reddit comments that #1438 removed.
+
+### P33-1 `status` in the refusal answers of the X API settings
+- Kind: removal
+- What / which older thing it serves: the field `status` (the HTTP status X gave) in the answers of `POST /api/settings/x-api/verify` and, always `null`, of `PUT /api/settings/x-api`. No client reads it. No link to an older version was found: the web app has not read it since the field came in with e6f10e3a (#845).
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), `:180-184` (parameter `status` of `refusedXApi`); `src/features/x/core/x-api-token.ts:208` and `:210` (pass it).
+- Proof: both routes are owner-only, and the web app is the only client of today's build (`web/src/settings/x-api.ts:43-45`, `:72-78`). `web/src/settings/use-x-token-form.ts:71` only asks whether `kind` is there, and `:127-129` reads `kind`, `balanceUsd` and `reason`. Extension, bot, smoke and tests do not read it. Without it the screen says the same, because every text comes from `reason` (`web/src/base/x-api-text.ts:148`).
+- Keep: `status` inside the server type `XApiAnswer`. `src/features/x/core/x-api-usage.ts:62` logs it. `XApiAnswer` takes its refused form from `XApiRefused` (`src/features/x/core/x-api-answer.ts:38-41`), so the internal type needs its own `status` after the removal.
+- Same pattern outside this share, not checked to the end: `src/core/contract/github-contract.ts:30`, `src/core/contract/ai-contract.ts:45`.
+- Needs a step first: none
+
+### P33-2 Optional `authors` of a stored thread
+- Kind: removal
+- What / which older thing it serves: `authors?` and its two empty defaults served threads without X authors, that is the saved Reddit comments of #930 to #1438.
+- Places: `src/features/item/core/x-author-rows.ts:13` (`{ authors = [] }`); `src/features/source/core/stored-thread.ts:20` (`authors?`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`)
+- Proof: the field came in with 7112e979 (#930), when one `StoredThread` type stood for Reddit and X. 1a54df54 (#1438) removed `RedditThread` and the Reddit threads. Today one function makes a `StoredThread`, `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`), and it always sets `authors` (`:185`). The paste (`thread-paste.ts:46` through `parseXThread`), the Grok Bot (`x-verify-thread.ts:20`) and the X API (`x-api-stored.ts:40`) all go through it. The field is never read back from storage in this form. Make it required; an empty list stays possible and keeps its meaning.
+- Needs a step first: none
+
+### P33-3 The filter on the source `x` in every read of the thread comments
+- Kind: removal
+- What / which older thing it serves: `thread_comments.source = 'x'` told X replies from the Reddit comments that an earlier build stored in the same table.
+- Places: `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; outside this share `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`). The CHECK that still allows `reddit`: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), also `migrations/0000_library.sql:744`.
+- Proof: today only `threadWrites` inserts comments (`src/features/item/core/thread-store.ts:103-125`), and it writes the `threads` row of the same Item in the same batch, whose CHECK allows only `x` (`thread-tables.ts:33`). Its only input is a `StoredThread`, which only X produces. `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), so the CHECK with `reddit` in it is the last place that knows the old value. #1438 and `migrations/0002_one_digest.sql:153` deleted the Reddit rows. The filter `kind = 'comment'` beside it stays, because `more` rows exist.
+- Order: narrow the CHECK to `x` in the same change, as `threads` has it. It then refuses a hostile Export with other rows, which the filter only skips today.
+- Needs a step first: his databases must have run `0002_one_digest.sql`, which deletes the Reddit comments; the new baseline needs that anyway.
+
+### P33-4 The join to Items that keeps marked Reddit comments out of the Daily check
+- Kind: removal
+- What / which older thing it serves: `markedXReplies` joins `items` and asks for `source = 'x'`, so that a Highlight on a Reddit comment does not send a Reddit id to X. Only an earlier build could save such a Highlight.
+- Places: `src/features/item/core/withdrawal-read.ts:217-223`, used by `src/features/x/core/x-check-ids.ts:13` and `src/features/x/core/x-check-locate.ts:101`
+- Proof: a Highlight gets a `comment_id` only after `readableBody` found that comment in `thread_comments` (`src/features/item/core/highlights.ts:131`, `thread-read.ts:22-41`), and that table holds only X replies now (P33-3). So with data of today's build, `comment_id is not null` alone names the X replies. Not checked: whether Restore refuses a forged Export whose Highlight on another Item names a comment.
+- Needs a step first: yes. `migrations/0002_one_digest.sql:149` marks the Highlights on Reddit Items as `gone` but leaves their `comment_id`. Without the filter those ids would be counted, paid for and sent to X. He must first delete these Highlights or set their `comment_id` to null, in the conversion and before a fresh Export. Setting it to null turns them into Highlights of the post text, so deleting loses the quoted words and nulling keeps them.
+
+### P33-5 The column `source` in `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: the column told Reddit threads from X threads. Now it can hold only `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:33`, `:41`, `:60-63`; the index `items_id_source` that exists only as the target of these foreign keys, `src/core/schema/item-tables.ts:72`; writers `src/features/item/core/thread-store.ts:45`, `:52`, `:62`, `:90`, `:108`; Export columns `src/features/backup/core/backup-tables.ts:36`, `:41`; `THREAD_SOURCES` and `ThreadSource`, `src/core/contract/item-contract.ts:14-16`
+- Proof so far: no query reads either column except the filters of P33-3. No screen, API answer or Digest uses it.
+- Why unsure: the foreign key on (`item_id`, `source`) together with the CHECK makes the database refuse a thread on an Item that is not from X, for example from a forged Export at Restore. Today's code never produces that, so the question is only whether he wants to keep this refusal. If not, the two columns, both checks and the index go, and a plain foreign key on `item_id` stays.
+- Needs a step first: none beyond the one of P33-3
+
+## Looked old but stays
+
+- `src/features/x/core/x-check-batch.ts:82-83` and `x-check-manual.ts:139-140`, `reservedMicros: 0` and `reservedDay: null` in each claim: always these values, since #963. They reset the one reused row per trigger, so the written values are needed; that they travel as `Claim` fields is only style.
+- `src/features/x/core/x-api-posts.ts:9`, `twitter.com` in `STATUS_LINK`: X itself returns such links in the text of posts today.
+- `src/features/x/core/x-api-posts.ts:134-145`, `posts`, `topics`, `calls`, `polls`, `places` in the counted `includes`: an outside service's answer. An unknown key makes the strict object fail, and the request then counts its worst case.
+- `src/features/x/core/x-api-posts.ts:84-90` and `x-check-lookup.ts:28`, `resource_id ?? value`: both name the post in X's problem answers, not in an older form of ours.
+- `src/features/x/core/x-api-map.ts:249-251`, defaults for `conversation_id` and `public_metrics`: optional fields of X's answer.
+- `src/features/x/core/x-check-ids.ts:11` and `x-check-locate.ts:126-132`, `digest_x_posts`: a Digest stays shown until the next one after a refresh, and may hold words of a post the Item no longer shows.
+- `src/features/x/core/x-check-refresh.ts:60`, `hasOlderDigest`: the same case, a Digest of an earlier generation of the Item, not of an earlier build.
+- `src/features/x/core/x-check-locate.ts:100-109`, marked replies (apart from the filter in P33-4): a Highlight can hold a reply that a later read no longer stores.
+- `x-check-slice.ts:10-27` and the slices `old` and `recent`: the age of a post, used when X does not finish one job for all posts.
+- `src/features/x/core/x-check-slice.ts:39`, `row.startedAt > now + DAY_MS`: a clock that was set back.
+- `src/features/x/core/x-check-batch.ts:19-28`, adopting a listed job: a crash between creating the job at X and storing its id, then a 409 from X.
+- `src/core/schema/x-api-tables.ts:72`, state `claimed`: every scheduled run is in it until X gives a job id.
+- `src/features/x/core/x-check-manual.ts:40-44` and `previousRun`: Check now continues after `over-limit`, and two tabs can press it at once.
+- `src/features/x/core/x-check-locate.ts:41`, `:86`-`:116`, `:131`, `items.source = 'x'` beside `x_posts`, `digest_x_posts` and an X address: always true, but these tables never held anything from Reddit, so the condition serves no older form. Only style.
+- `src/features/x/core/x-check-lease.ts:54`, ending lease rows older than 16 minutes: a process that died with the lease.
+- `src/features/x/core/x-check-lease.ts:60`, `:68` and `x-check-manual.ts:38`, `:51`, a missing `database_identity` row: the baseline always writes it, so these refuse an invalid database and convert nothing (from c3acc90f, the guard against a replaced library).
+- `src/features/x/core/x-api-token.ts:113-121`, waking X reads and the owed reads on save and removal: Items saved today without a reader, and reads that wait for money or a rate limit.
+- `src/features/x/core/x-api-token.ts:174`, limits that already equal the request: a repeat of a save whose answer was lost.
+- `src/features/x/core/x-api-steps.ts:131-132` and `api-not-repeated`: a paid read that failed after X may have billed it.
+- `src/features/x/core/x-api-spend.ts:25`, the columns `posts` and `users`: the room once running reads settle (`x-api-send.ts:95`) and the daily usage log need them.
+- `src/features/x/core/x-api-usage.ts`: the paid daily usage read ends only in a log line, but it compares today's own counter with X's.
+- `web/src/base/x-api-text.ts`: every key of `X_API_TEXT` has a reader and every notice key has a code path that can produce it. "saved copy" means the last read of the Item.
+- `docs/guides/x-api-token.md`: describes only today's behaviour, and its links into other guides resolve.
+
+## Files
+
+- `/home/user/ts-src/src/features/x/core/x-api-map.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-metered.ts`: read
+- `/home/user/ts-src/test/x-api-plan.test.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-plan.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-posts.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-publish.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-read.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-request.ts`: read
+- `/home/user/ts-src/test/x-api-room.test.ts`: read
+- `/home/user/ts-src/src/features/x/http/x-api-routes.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-send.ts`: read
+- `/home/user/ts-src/test/x-api-spend.test.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-spend.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-steps.ts`: read
+- `/home/user/ts-src/test/x-api-stored.test.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-stored.ts`: read
+- `/home/user/ts-src/src/core/schema/x-api-tables.ts`: read
+- `/home/user/ts-src/web/src/base/x-api-text.ts`: read
+- `/home/user/ts-src/docs/guides/x-api-token.md`: read
+- `/home/user/ts-src/src/features/x/core/x-api-token.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-usage.ts`: read
+- `/home/user/ts-src/web/src/settings/x-api.ts`: read
+- `/home/user/ts-src/src/core/contract/x-attribution.ts`: read
+- `/home/user/ts-src/test/x-author-pictures.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/x-author-rows.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-author-sources.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-author-thread.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-blocks.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-apply.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-batch.ts`: read
+- `/home/user/ts-src/test/x-check-charge.test.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-charge.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-chunk.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-end.ts`: read
+- `/home/user/ts-src/test/x-check-fixtures.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-ids.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-lease.ts`: read
+- `/home/user/ts-src/web/src/settings/x-check-line.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-locate.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-lookup.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-manual.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-ports.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-refresh.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-slice.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-check-spend.ts`: read

@@ -1,0 +1,31 @@
+## Kept
+
+
+
+
+## Changes kept
+
+
+
+
+## Tidying only
+- R6-T08-1 Non-call exits in the write checker: Dispatch already proves a call at `tools/checks/writes/tested-findings.ts:428-429,629-635,715-729`. The five guards narrow broad `Node` parameters for TypeScript to allow access to `callee` or `arguments`. Removing them requires moving that narrowing into five signatures and rewriting the live non-call check in `memberAnswered` at `tools/checks/writes/tested-findings.ts:1017-1022`.
+- R6-T08-2 Rechecking an object pattern in the write checker: `taken` passes only object patterns at `tools/checks/writes/tested-findings.ts:960-962`. The guard at `tools/checks/writes/tested-findings.ts:973` narrows `Node` for `pattern.properties` at line 985. Replacing it with an `ObjectPattern` parameter at line 967 only changes where TypeScript enforces the same constraint.
+
+
+
+## Wrong
+
+
+
+
+## Changes dropped
+
+
+
+
+## Covered
+R6-T08-1, R6-T08-2 (judged). R6-T08-3, R6-T08-4, R6-T08-5, R6-T08-6, R6-T08-7, R6-T08-8, R6-T08-9, R6-T08-10, R6-T08-11, R6-T08-12, R6-T08-13, R6-T08-14, R6-T08-15 (already marked stays, excluded from counts).
+
+R6-T08-16, R6-T08-17, R6-T08-18, R6-T08-19, R6-T08-20, R6-T08-21, R6-T08-22, R6-T08-23, R6-T08-24, R6-T08-25, R6-T08-26, R6-T08-27, R6-T08-28, R6-T08-29 — all 14 marked “stays” and excluded from judging. No CHANGE entries.
+

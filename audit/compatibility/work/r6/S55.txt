@@ -1,0 +1,151 @@
+### S55-1 Reddit comment exception on pasted-text removal
+- Kind: removal
+- Only the exception for comment targets and the synthetic surviving reply in the test serve saved Reddit threads. Keep removal of the pasted text's Highlights, search rows and generated picture.
+- Places: src/features/item/core/pasted-text.ts:101 `postHighlightsDropped`, test/pasted-text.test.ts:256-259,270-275, src/features/item/core/item-withdrawal.ts:44-45.
+- Proof: migrations/0002_one_digest.sql:149 kept the old Highlights as gone with their comment ids intact. Today's Reddit reader gets metadata only (docs/architecture/fetchers.md:33), pasted text supplies no nodes (pasted-text.ts:96), and a comment Highlight requires a readable comment at its generation (src/features/item/core/highlights.ts:155-166). Even a saved Reddit comment is the Item's own text. The test inserts the otherwise impossible reply directly.
+- Needs a step first: Find Reddit Highlights with comment ids on every Instance and preserve their quotes, notes and provenance separately in the one-time conversion. Verify none remain exposed to a wider delete, including through restorable copies. Do not silently discard them.
+
+### S55-2 Unread revision in the pasted-text success response
+- Kind: removal
+- The owner-only PUT computes and sends `itemRevision` even though the Reader reloads the detail.
+- Places: src/features/item/http/pasted-text-routes.ts:21,30-32,56 `RevisedItemSchema`, src/features/item/core/pasted-text.ts:31,76,129,143 `StoredText`, `revised`.
+- Proof: web/src/data/keeping-api.ts:84-101 `sendPastedText` reads status alone. Both callers reload (web/src/reader/PastedText.tsx:46-55,142-147). The endpoint is outside the agent API. Drop the response-only revision read and field, retaining the incoming revision, equality shortcut, conflict guard and shared schema for Highlight writes.
+- Needs a step first: none.
+
+### S55-3 Pasted-text rebuild callback
+- Kind: removal
+- The recursive retry closure passed by the manual edit path never runs.
+- Places: src/features/item/core/pasted-text.ts:107 `textOutcome`, src/features/item/core/publish-sequence.ts:104,123-126.
+- Proof: `storedSequence` only stores the callback as `precondition.rebuild`. The sole consumer here passes only writes and the SQL condition to commit, then re-reads on conflict (pasted-text.ts:122-138). No job receives this outcome. Keep rebuilding for actual job callers and keep the manual write's SQL guard.
+- Needs a step first: none.
+
+### S55-4 Separate search vocabulary migration
+- Kind: removal
+- Fold the standalone migration into the baseline.
+- Places: migrations/0005_search_vocab.sql:1.
+- Proof: Only the upgrade step disappears. The virtual table itself supplies terms and document frequencies to src/features/item/core/search-near.ts:78-96 for spelling repairs.
+- Needs a step first: Finish or cancel outstanding Restores, back up and convert each library and migration ledger to the new baseline with its search index populated. Make fresh Exports under the new layout.
+
+### S55-5 Search result without a match
+- Kind: removal
+- The search-only row silently hides a missing `match`.
+- Places: web/src/library/RowMatch.tsx:25.
+- Proof: web/src/library/ListRows.tsx:78 and web/src/library/ItemRow.tsx:56 only choose this component with search words. src/features/item/core/item-search.ts:50-56,67,81-84 always attaches a match to those rows and returns no next page. web/src/store/list-state.ts:34 preserves it across status refreshes. Enforce that pairing when reading search results. Ordinary listings still lack matches and a valid snippet can still be null.
+- Needs a step first: none.
+
+### S55-6 Invented empty URL for an extra batch result
+- Kind: removal
+- `batch[at] ?? ""` silently treats a surplus response as a sent blank address.
+- Places: web/src/paste/batch-run.ts:60-61.
+- Proof: src/features/paste/core/batch-paste.ts:218-259,273-284 consumes entries in order and reinserts each unsaved position once. Group writes map the run one for one (src/features/paste/core/item-queue.ts:131), and src/features/paste/http/batch-routes.ts:87 maps the entries. Reject an inconsistent result count as malformed. Keep `code = outcome` for current successes and plain refusals.
+- Needs a step first: none.
+
+### S55-7 Missing cells in spelling distance
+- Kind: removal
+- The zero substitutes for missing dynamic-programming cells and the final distance are unreachable.
+- Places: src/features/item/core/search-near.ts:36-40,50 `errorsBetween`.
+- Proof: The initial row and every completed row have held length plus one cells. Each iteration has already appended through the current column. The swap reads two rows back only from the second row and second column onward. Even an empty input leaves a last cell.
+- Needs a step first: none.
+
+### S55-8 Missing spelling candidate initials
+- Kind: removal
+- Neither empty-string default in the destructuring can apply.
+- Places: src/features/item/core/search-near.ts:79 `candidateQuery`.
+- Proof: Lines 20-25,103,120 pass only terms of four or more code points. String iteration takes code points even for supplementary letters.
+- Needs a step first: none.
+
+### S55-9 Missing spelling query result
+- Kind: removal
+- The empty array for an absent batch slot cannot represent a query that found no words.
+- Places: src/features/item/core/search-near.ts:109 `repairsOf`.
+- Proof: Lines 103-107 batch exactly one select per term after handling zero terms. A successful batch supplies one row array per select, including an empty array for zero rows. A failed batch rejects before the map. Retain the distinct missing-map-key case at line 123 for terms deliberately excluded from repair.
+- Needs a step first: none.
+
+### S55-10 Missing best repair
+- Kind: removal
+- The optional access to the first result cannot short-circuit.
+- Places: src/features/item/core/search-near.ts:66 `near[0]?.cost`.
+- Proof: The callback runs over the first five entries of the same dense sorted array built at lines 56-65. An empty array runs no callback.
+- Needs a step first: none.
+
+### S55-11 Missing single search term after repair
+- Kind: removal
+- The optional lookup of the first group cannot encounter an absent group.
+- Places: src/features/item/core/search-near.ts:128 `looked[0]?.[0]`.
+- Proof: The left operand requires one term. Lines 122-126 map that term to either a nonempty repair list or a singleton. Keep the unchanged-word check to avoid repeating an exact search.
+- Needs a step first: none.
+
+### S55-12 Missing words inside a complete marking window
+- Kind: removal
+- The missing-entry paths for recent words and their keys are unreachable after the window size check. The zero floor on the maximum is also redundant.
+- Places: src/core/contract/search-marks.ts:25,27,30,37 `startOf`, `hits`.
+- Proof: Line 34 excludes zero terms. Each term splits into at least one word (src/core/contract/search-terms.ts:61-68). The dense window at lines 40-42 has enough entries after line 22, so every index through its last entry exists. Keep the short-window and no-match returns.
+- Needs a step first: none.
+
+### S55-13 Empty X retry predicate
+- Kind: removal
+- The `sql` zero fallback after `and` cannot be selected.
+- Places: src/features/x/core/x-owed-reads.ts:21-28 `owedXRead`.
+- Proof: Drizzle's empty conjunction case requires no defined conditions. This one always has at least the fixed Item kind equality and the post, spend and open-job exclusions. A query matching no rows still has a predicate.
+- Needs a step first: none.
+
+### S55-14 Clearing already indexed rows in a Restore step
+- Kind: unsure
+- This delete could be left from the background fill that rebuilt partially indexed libraries.
+- Places: src/features/item/core/search-rebuilt.ts:272 `searchRebuilt`, test/restore-search.test.ts:142-156.
+- Proof: fdecfec6 removed `fillSearch`. The remaining production caller advances by Item id (src/features/backup/core/restore-search.ts:16-27) with writes and cursor committed together (src/features/backup/core/restore-unit.ts:95-103). Restore starts with empty Items and derives search parts (src/features/backup/core/backup-item-table.ts:33-37). The stale-row test injects them directly. I could not rule out an independent writer populating parts ahead of the cursor during a hold. Keep the revision guard for concurrent deletes.
+- Needs a step first: Trace every write allowed during a Restore for inserts into search parts, including interrupted runs. Keep the delete if any can prepopulate an unprocessed Item. Finish or cancel in-flight Restores first.
+
+## Looked old but stays
+- src/features/x/core/x-owed-reads.ts:18,44 and test/official-box.test.ts:37-38 cover both automatic selection with no reader and explicit selection of an unconfigured bot (src/features/x/core/x-reader.ts:37-43,66-86).
+- src/core/compose/owed-reads.ts:43,54-86 and test/owed-reads.test.ts:324-329 distinguish a Provider recovery from a supplied Digest and limit repeated paid requests after real failures.
+- web/src/library/waiting-text.ts:47 can see both timestamps null after restoring an unopened link (docs/architecture/export-backup-and-restore.md:50).
+- src/core/contract/pasted-text-contract.ts:13 allows undefined source because a thread settlement omits source (src/features/item/core/settle.ts:47-52, src/features/item/core/publish-sequence.ts:113).
+- src/features/item/core/pasted-text.ts:76 and test/pasted-text-tabs.test.ts:75-111 cover retries and concurrent edits within one build.
+- web/src/kit/confirm-flow.ts:19 handles token changes during bulk revocation (web/src/settings/use-tokens.ts:88). web/src/kit/ConfirmAction.tsx:71 also serves a form in web/src/settings/PasskeyRemoval.tsx:61.
+- web/src/library/RowMatch.tsx:7,30 can show a previous Digest title match when a fresher cached Item loses its Digest but retains an original title (web/src/store/list-state.ts:32-34).
+- src/features/item/core/search-rebuilt.ts:125,170-171 keeps ahead-of-Item Digest metadata out of restored search results (test/served-reads.test.ts:118). Lines 199-204 handle oversized JSON even today (test/search.test.ts:196-204).
+- src/core/contract/search-contract.ts:46 and src/features/item/core/item-search.ts:31-38 allow a null snippet for a long body or a hit lost in Markdown projection.
+
+## Files
+- read web/src/library/waiting-text.ts
+- read web/src/paste/FileButton.tsx
+- read web/src/paste/batch-api.ts
+- read web/src/paste/batch-run.ts
+- read web/src/paste/many-text.ts
+- read web/src/paste/use-many-links.ts
+- read web/src/paste/use-paste-field.ts
+- read web/src/store/waiting-api.ts
+- read migrations/0005_search_vocab.sql
+- read src/core/contract/search-contract.ts
+- read src/core/contract/search-marks.ts
+- read src/features/item/core/item-search.ts
+- read src/features/item/core/search-comments.ts
+- read src/features/item/core/search-link.ts
+- read src/features/item/core/search-near.ts
+- read src/features/item/core/search-part-facts.ts
+- read src/features/item/core/search-rank.ts
+- read src/features/item/core/search-rebuilt.ts
+- read test/search-marks.test.ts
+- read test/search-page.test.ts
+- read test/search.test.ts
+- read web/src/app/use-search-key.ts
+- read web/src/library/Marked.tsx
+- read web/src/library/RowMatch.tsx
+- read src/core/compose/owed-reads.ts
+- read src/core/compose/what-waits.ts
+- read src/core/contract/official-box.ts
+- read src/core/contract/pasted-text-contract.ts
+- read src/features/item/core/pasted-text.ts
+- read src/features/item/http/pasted-text-routes.ts
+- read src/features/x/core/x-owed-reads.ts
+- read src/features/x/core/x-service-trouble.ts
+- read test/official-box.test.ts
+- read test/owed-reads.test.ts
+- read test/pasted-text-tabs.test.ts
+- read test/pasted-text.test.ts
+- read web/src/base/blur-on-escape.ts
+- read web/src/kit/ConfirmAction.tsx
+- read web/src/kit/confirm-flow.ts
+- read web/src/library/ServiceLines.tsx
+- read web/src/library/service-text.ts

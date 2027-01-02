@@ -1,0 +1,144 @@
+# Y12 · Threadsift d87f10a4
+
+### Y12-1 SavedPosition export after Topic pages
+- Kind: removal
+- Drop only the export of the saved-date position type.
+- Places: src/core/contract/item-cursor.ts:7,13,20
+- Proof: ccddf067 removed parseSavedCursor and the Topic page imports. The remaining SavedPosition uses are local to ItemCursor and CursorRow. Keep both of those exports, including CursorRow for web/src/store/list-order.ts:2.
+- Needs a step first: none
+
+### Y12-2 Surplus X compliance job fields
+- Kind: removal
+- Stop requesting created_at on both GETs, name on the single-job GET, and upload_expires_at, download_url and download_expires_at on the list GET.
+- Places: src/core/contract/x-compliance-contract.ts:14-26,85-90 (JOB_FIELDS, listJobsCall, readJobCall)
+- Proof: The schema discards created_at. Only activeOwnJob checks name (src/features/x/core/x-check-wire.ts:126-138). Adoption takes only an active job's id, status and upload path after that filter (src/features/x/core/x-check-batch.ts:19-27,49-57). Only the separate poll consumes the expiry times and download URL (src/features/x/core/x-check-step.ts:53-55,99,146-154). Keep the URL origin checks.
+- Needs a step first: none
+
+### Y12-3 Null media branches after SQL filtering
+- Kind: removal
+- Remove the empty-array alternative in sizedImagesOf and the redundant fileKey predicate in storedFilesOfItems. Preserve the width and height predicates and express the non-null results in the types.
+- Places: src/features/item/core/media-reads.ts:29-31,39-43,56
+- Proof: The only input comes from sizedImageRows through src/features/item/core/detail-reads.ts:33 and src/features/item/core/item-detail.ts:69. SQL already excludes either missing dimension. Both reads require stored, which requires a key, content type and size under src/core/schema/media-tables.ts:38-39 and src/features/backup/core/restore-rules.ts:66-68. Keep checks for missing file objects.
+- Needs a step first: none
+
+### Y12-4 Release file mode substitute
+- Kind: removal
+- The 100644 alternative in commitRelease cannot initialize a new file.
+- Places: tools/release-publish.ts:30-31
+- Proof: git returns a string (tools/release-git.ts:38,49-50). Splitting even empty output on a space yields a first string, never undefined. The plan reads each edited file from the base first (tools/release.ts:100-107,113-126). Keep the actual mode.
+- Needs a step first: none
+
+### Y12-5 Planned documentation bypass
+- Kind: removal
+- Retire the “not built” exception to path checks.
+- Places: tools/checks/doc-refs.ts:13,152
+- Proof: 6b807cb8 introduced it for planned Cloudflare deploy files. 3f025dee removed the last matching prose. A case-insensitive search including hidden Markdown files in the scoped tree found no use. Removing the bypass makes future lines with this phrase undergo ordinary reference checks.
+- Needs a step first: none
+
+### Y12-6 Impossible empty defaults in the reference checker
+- Kind: removal
+- Drop fallback values for guaranteed split elements and mandatory successful captures.
+- Places: tools/checks/doc-refs.ts:40,51,77-78,145-146,158,170
+- Proof: Each split uses a nonempty string or a separator that consumes at least one character, with no zero limit. Even empty input supplies element zero. LINK, SPAN, PAIR and REPOSITORY_LINK require every captured group (lines 14-16,22-23). Keep the handling of an unsuccessful PATH_SPAN match at line 63.
+- Needs a step first: none
+
+### Y12-7 Test-only deadline override
+- Kind: removal
+- Remove the sixth parameter of appliedUnderLease and keep the 20-second deadline inside the helper.
+- Places: test/x-lease-apply.ts:47,55
+- Proof: 28bc8046 removed the tests passing an expired or custom deadline. The longest remaining call supplies five arguments (test/x-withdraw-restore.test.ts:52). The production check still needs its deadline.
+- Needs a step first: none
+
+### Y12-8 Download time override for deleted test cases
+- Kind: removal
+- Use now as downloadedAt in this fixture and pass the existing run directly after now.
+- Places: test/x-lease-apply.ts:45-46,56
+- Proof: The sole explicit fourth argument is another Date.now() in test/x-withdraw-restore.test.ts:52 for a delete. Only refresh uses that timestamp (src/features/x/core/x-check-apply.ts:166-176). Every refresh fixture already takes the default. Keep the separate real download timestamp in production.
+- Needs a step first: none
+
+### Y12-9 Restore suite still claims a removed assertion
+- Kind: removal
+- Remove “and anchors Highlights again in the restored text” from the suite description.
+- Places: test/restore-rows.test.ts:20
+- Proof: 28bc8046 deleted the Highlight placement case. The remaining cases drop the highlighted Item or check missing text (lines 64-112). Placement itself stays covered at test/restore-highlights.test.ts:33.
+- Needs a step first: none
+
+### Y12-10 Synthetic mouse release during sample seeding
+- Kind: removal
+- Drop the extra mouseup dispatch after selecting the passage.
+- Places: tools/sample-instance/seed-highlights.ts:40
+- Proof: No web handler listens for mouseup or onMouseUp. watchSelection listens for selectionchange and pointer events (web/src/reader/use-selection-draft.ts:26-51). This sequence sends no pointerdown, so line 39 already schedules the read. A synthetic mouseup does not dispatch pointerup.
+- Needs a step first: none
+
+### Y12-11 Unused highlight flash token
+- Kind: removal
+- Remove --highlight-flash from Field together with its siblings in the other Styles.
+- Places: design/system/styles/field.css:23
+- Proof: b3a62fcb removed the Tailwind color mapping. The only remaining references are declarations here and in design/system/styles/desk.css:24, gallery.css:23 and marker.css:24. Preserve --highlight, --on-highlight and --selection.
+- Needs a step first: none
+
+### Y12-12 Sort attribute with no styling consumer
+- Kind: removal
+- Remove data-sort from the root attribute list and emission only. Keep the sort setting, persistence and queries.
+- Places: design/system/tokens.css:3-5, design/system/settings-table.ts:49-59, design/system/settings.ts:80
+- Proof: No selector, dataset read or test uses the sort attribute. The masthead observer reacts to any root mutation but measures only geometry (web/src/frame/use-masthead-fit.ts:29-51). List order comes directly from settings.sort (web/src/app/Library.tsx:39, web/src/main.tsx:30).
+- Needs a step first: none
+
+### Y12-13 Item target on the replace event
+- Kind: removal
+- Remove the branch preserving now.back for an Item destination in the explicit replace event.
+- Places: web/src/base/route-state.ts:43,200-204
+- Proof: The only caller of this action redirects visitors from owner-only pages to LIBRARY_PATH (web/src/app/App.tsx:28-39, web/src/base/routing.ts:131-133). That path is / (web/src/base/address.ts:9). Keep the visit guard and the independent Item history writes for step and openedItem.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/core/contract/item-cursor.ts:30-46,57-64 emits all three accepted cursor forms, including the unprefixed newest sort and undated posts.
+- src/features/backup/core/restore-rewrites.ts:53-55 handles current open work. The provider sweep opens a Digest without clearing key-refused (src/core/compose/owed-reads.ts:38-44,68-82, src/core/digest-state/digest-sweep.ts:70-71). Both size calculation and insertion use the rewrite.
+- test/cloudflare-config.test.ts:64-77 also covers a new install with custom resource names and isolates the live demo from those settings (cloudflare.config.ts:20-21, docs/guides/self-hosting.md:234).
+- src/features/paste/core/short-link-aliases.ts:46-48 stores the resolved address used when saving the same short link again (src/features/paste/core/save-link.ts:259-270).
+- src/features/ai/core/bot-step.ts:32,153 rejects unreadable context through src/features/ai/core/bot-task-kind.ts:22-26. Resend, wait and expiry cover current interrupted sends and late answers.
+- test/official-box.test.ts:38 exercises a current no-reader state (src/features/x/core/x-reader.ts:40, web/src/reader/official-box.ts:48).
+- design/system/tokens.css:76 still applies to Extension pages and Style tiles even when the main theme resolves to light or dark (extension/entrypoints/popup/index.html:2, web/src/look/StyleTiles.tsx:19).
+- web/src/library/library.css:115,128 handles both disabled forms because web/src/frame/use-off-choice.ts:11-12 keeps a focused choice focusable.
+- web/src/base/route-state.ts:92-110 handles a fresh browser entry or in-page navigation without app history state. web/src/store/known-items.ts:17-22 handles same-build responses arriving out of order.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/test/made-picture.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-cursor.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-usage.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/case-folding.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-compliance-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-note.ts — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/rig.ts — read
+- ~/.cache/threadsift-compat/src/tools/release-publish.ts — read
+- ~/.cache/threadsift-compat/src/tools/checks/doc-refs.ts — read
+- ~/.cache/threadsift-compat/src/.codex/config.toml — read
+- ~/.cache/threadsift-compat/src/test/restore-check.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/early-reads.ts — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/scratch.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/topic-list.ts — read
+- ~/.cache/threadsift-compat/src/test/x-lease-apply.ts — read
+- ~/.cache/threadsift-compat/src/test/cloudflare-config.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/frame/SignOut.tsx — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/media-reads.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/shared/settings.ts — read
+- ~/.cache/threadsift-compat/src/tools/readme-images/shrink.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-rows.ts — read
+- ~/.cache/threadsift-compat/src/extension/package.json — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-step.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/short-link-aliases.ts — read
+- ~/.cache/threadsift-compat/src/web/src/library/library.css — read
+- ~/.cache/threadsift-compat/src/design/system/tokens.css — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed-highlights.ts — read
+- ~/.cache/threadsift-compat/src/tools/extension-crx-sign.ts — read
+- ~/.cache/threadsift-compat/src/test/official-box.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/route-state.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-refusal.ts — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-provider.ts — read
+- ~/.cache/threadsift-compat/src/design/system/styles/field.css — read
+- ~/.cache/threadsift-compat/src/web/src/store/known-items.ts — read
+- ~/.cache/threadsift-compat/src/vite.config.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-rows.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-rewrites.ts — read

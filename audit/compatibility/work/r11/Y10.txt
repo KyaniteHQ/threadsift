@@ -1,0 +1,93 @@
+# Y10
+
+### Y10-1 Lookup of YouTube Items stored in an older spelling
+- Kind: removal
+- What / which older thing it serves: Every read of an Item by address also searches for Items whose stored `normalized_url` is another spelling of the same YouTube address (any query, or the host `m.youtube.com`) and prefers the exact or oldest one. It serves rows saved before #899 (72853412, 2026-12-01), when `parseLink` began to fold these spellings into one.
+- Places: `src/core/kernel/link-naming.ts:20` (`held`), `:22-34` (`storedAddressesRead`), `:47-83` (`matchingAddresses`: `paths`, `candidates`, the `parseLink(key)` branch), `:85-99` (`addressesOf`, `storedLink`), `:106-112` and `:14` (`stored`, `addresses` of `Naming`), `:130-135` (`firstStored`); `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`). Callers that stay with an exact match on `parseLink(address).normalizedUrl`: `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`. Tests that exist only for it: `test/kernel-reads.test.ts:238-277`, `test/item-list-order.test.ts:121-145`; both put the old spellings into the table by hand.
+- Proof: The links that these callers hand to an insert come from `parseLink` or `storedLink`, `itemInsert` (`src/features/item/core/item-insert.ts:26`) is the only insert outside Restore, and I found no update that sets `normalized_url`. `parseLink` writes a watch link as `https://youtube.com/watch?v=<id>` and drops share parameters, so today's build stores one spelling for each video. A throwaway fuzz of 200,000 generated addresses without a doubled `?` found no stored form that `parseLink` changes again. The commit introduced the function together with the folding ("Four YouTube identities became one"); its GitHub half is already gone.
+- Corner for the checker: a malformed address with a doubled `?` (`https://m.youtube.com/shorts/abc??&v=c`) is stored in a form that `parseLink` shortens once more, and today the lookup happens to join the two forms on YouTube hosts only. The same flaw on every other host has no such help, so this is not its purpose.
+- What stays: the short-link half (`aliasedItemsRead`, `Naming` kind `alias`), `needsResolving`, and `youtubeAddress`.
+- Needs a step first: yes. Rewrite every `items.normalized_url` on a YouTube host to `parseLink(...)` of itself in the one-time conversion, and merge or delete Items that then collide (the column is unique). Otherwise such an Item is saved a second time and is not found by its link.
+
+### Y10-2 Fixtures of the migration tests
+- Kind: removal
+- What / which older thing it serves: The file builds a database as an older build left it and runs the later migrations over it. Its only users are the four tests of the migrations 0002, 0006, 0007 and 0008.
+- Places: `test/migration-fixtures.ts:1-85` (whole file: `olderLibrary`, `converted`, `everything`, `reading`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`); users `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`.
+- Proof: `git grep` finds no other importer. With one baseline there is no migration to stop before (`name < next`) and no older library to convert. An empty database never holds the rows these scripts insert.
+- Needs a step first: every Instance has run all present migrations; then remove it together with the chain.
+
+### Y10-3 `authors` of a stored thread is optional
+- Kind: removal (of the `?` and its two defaults; the field stays)
+- What / which older thing it serves: The optional mark let a Reddit thread, which had no author pictures, share the type with an X thread (added in 7112e979, #930). Reddit threads are no longer read since 1a54df54 (#1438, "save a Reddit link with its title only").
+- Places: `src/features/source/core/stored-thread.ts:20`; defaults `src/features/item/core/x-author-rows.ts:13` (`authors = []`), `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`).
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`) is the only producer of a `StoredThread` and always sets `authors`; its callers are `x-api-stored.ts:40`, `x-verify-thread.ts:20` and `x-thread.ts:237`. The other parser, `parseXThreadValue`, returns the plain `ParsedThread`. The value is never read back from storage, so no old row can lack it.
+- Needs a step first: none
+
+### Y10-4 An answered bot task that fails as `no-json`
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: `"no-json"` in `ENDS_AN_ANSWERED_TASK` lets a task that already holds an accepted Grok Bot answer fail, so that the job asks again. In practice that answer was accepted by a build with another answer schema or another context shape.
+- Places: `src/core/ai-tasks/ai-task-lifecycle.ts:63` (the entry `"no-json"`; `"stale"` stays) and `:203`; the caller `src/features/ai/core/bot-task-apply.ts:19-23`; `test/ai-task-lifecycle.test.ts:170`.
+- Proof: The answer route runs `answerOf` with the same declaration and the same stored `context` before it stores the normalized result (`src/features/ai/core/bot-answer.ts:53-60`), and `answerOf` depends on nothing else. The Digest and Related schemas only trim, drop invisible characters and check, and `tidySchema` changes nothing, so their own output passes again. Every other `no-json` comes from an unanswered task, which the move `refuse` already takes.
+- If removed: keep the refusal itself (the throw), because it also stops a corrupt row. Without the entry such a task is not failed at once; the job spends its tries and `giveUpAnswered` closes it.
+- Needs a step first: no answered Grok Bot task is open when he updates (let the queue run empty, or stop the Instance after it has).
+
+## Looked old but stays
+- `src/core/ai-tasks/ai-task-lifecycle.ts:148` `release-wake` kept when another Provider is chosen: part of the normal way the bot updates itself (`bot-release-wake.ts`); it goes only if the owner drops that whole mechanism.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:227` expiry a day after the deadline: reached today when an Instance was stopped for longer than that.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:126` `coalesce(sent_at, now)`: the bot can report an error before the 2xx of the send is recorded.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:153` `answerRefused` beside `answerRefusedForResend`: Verify's task has no job, and `bot-verify-wait.ts` reads the count for `rejected-answer`.
+- `src/features/ai/core/ai-settings.ts:57` a saved `recommended` may be saved again without a recommendation: the installed Claude Code is the owner's and can be older than 2.1.354.
+- `src/targets/node/claude-code.ts:48-57,249` version check and `DOCUMENTED_MODELS`: outside program, any version, or no answer to the model request.
+- `src/targets/node/claude-code.ts:59-65` defaults and `catch` in `EnvelopeSchema`: output of an outside program.
+- `src/features/x/core/x-passage-highlights.ts:137,170` `start === null`: a Highlight that lost its place is a current state (`highlights_start_when_attached`).
+- `src/features/x/core/x-passage-highlights.ts:125` `heldBySource`: reached by footnotes and link references (`decisions-and-evidence.md:48`).
+- `src/features/x/core/x-intake-state.ts:9,13` the task kind in both reads: looks always true for a `fetch` job, but it is only a second check and serves no older form.
+- `src/features/x/core/x-source-reader.ts:22` `paidReadLost`: a crash between paying for a read and storing it.
+- `src/features/item/core/text-compared.ts:27` `held`: read in `fetch-content.ts:26`.
+- `src/features/item/core/text-compared.ts:78` `generation > 0`: an Item whose first content is not published yet.
+- `src/features/item/core/text-compared.ts:47` `stableText`: the file name of a picture holds the try that stored it, so equal texts differ today.
+- `web/src/access/use-log-reset.ts:17` `history` with `UNKNOWN_DEADLINE`: a reload of the same tab, from `sessionStorage`.
+- `web/src/access/ResetScreen.tsx:70` `deadline === null`: the answer to a configured reset code has no time limit.
+- `src/features/paste/core/paste-outcome.ts:12` optional `code`: the refusals for a long link and for two contents carry none.
+- `src/features/item/http/delete-item-route.ts:33` 412 for a changed library: a tab or client that read the library before a Restore.
+- `tools/sample-instance/signed-in-page.ts:78,87` the look is written to the Instance and to the browser: today's web app keeps both.
+- `test/related-jobs.test.ts:78` no pick for the other Item: states today's rule (#1164), not the removed one.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-lifecycle.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-highlights.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/stored-thread.ts: read
+- ~/.cache/threadsift-compat/src/test/migration-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-state.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenFormFields.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-tokens.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-map.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/resolved-elsewhere.case.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/log.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Icon.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-publish.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListTools.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/passkeys.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/ResetScreen.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/paste-outcome.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/slotted-cli.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/loopback.ts: read
+- ~/.cache/threadsift-compat/src/test/related-jobs.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/signed-in-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/use-log-reset.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-kinds-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/search-page.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/ConfiguredResetForm.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-source-reader.ts: read
+- ~/.cache/threadsift-compat/src/test/session-unreachable.test.ts: read
+- ~/.cache/threadsift-compat/src/test/loopback-server.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/link-naming.ts: read
+- ~/.cache/threadsift-compat/src/src/http/bearer.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app.css: read
+- ~/.cache/threadsift-compat/src/src/targets/node/claude-code.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-kind.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/body-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/text-compared.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/delete-item-route.ts: read

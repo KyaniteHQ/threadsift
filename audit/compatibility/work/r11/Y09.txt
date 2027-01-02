@@ -1,0 +1,111 @@
+# Share Y09
+
+### Y09-1 stored Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: `highlights.status` stores two different ways of being lost, `gone` and `ambiguous`. The difference only fed the field `reason` ("gone" / "ambiguous") of the old Highlight answer, which is gone.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18` and `:89` (`Anchor`, `anchorIn`), `src/core/schema/highlight-tables.ts:20`
+- Proof: Commit 15075039 introduced both values with `HIGHLIGHT_REASONS` and `reason: row.status` in `highlightOf`; d912940c removed `reason` and `HIGHLIGHT_REASONS` and kept the value. Today every reader asks only whether the status is `attached` (`src/features/item/core/highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34`, `src/features/item-note/core/item-files.ts:83`). The one reader of `gone` is `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38`), which also needs an empty prefix, an empty suffix and `hint > 0`; a tie never writes that form, because an empty context means that the quote was the whole text, and then `hint` is 0. What stays: a tie must still leave the Highlight without a place, so `anchorIn` answers `gone` there. No behaviour changes.
+- Needs a step first: set `status = 'gone'` where it is `ambiguous` in every real database, then make a fresh Export. Restore takes its allowed values from this list (`src/features/backup/core/restore-cells.ts:58`), so afterwards it refuses an older Export that holds `ambiguous`.
+
+### Y09-2 `sendBotTask` checks a description that it does not send
+- Kind: removal
+- What / which older thing it serves: `webhookBodyOf` calls `kind.describe(task.context ?? "")` only to see whether it is null, and then ends the task as `refused`. It is left from the webhook body that carried `instructions` and `schema`; today's body has only `taskId`, `kind` and `callbackToken`.
+- Places: `src/features/ai/core/bot-task-send.ts:54-67` (the null answer), `:88` (the `refused` branch), `:73` and `:78` (the parameter `kind`, which has no other use); callers `src/features/ai/core/bot-step.ts` (`sentOutcome`), `src/features/ai/core/bot-verify-task.ts:26`, `test/x-intake-fixtures.ts:65`
+- Proof: Commit 5cc6509f built the body from `described.instructions`; f2fc4bc3 took that out and kept the check. Nothing of today's build makes it null. A new task's context was serialised from a typed value of the same build just before. A resend first passes `kind.current(task.context)` in `botStep`, which is `sql` of `0` for a context that does not parse (`src/features/ai/core/bot-task-kind.ts`, `currentOf`), so it ends as lost before the send. The sample task uses `taskAnswering`, whose `describe` never answers null. Only a context that another build wrote could fail, and `currentOf` catches that one too. Keep the entry `refused` in `REFUSAL_OF_RESULT`: `connectionOf` and the network still give it.
+- Needs a step first: none
+
+### Y09-3 `kindForBot` in the webhook body
+- Kind: removal
+- What / which older thing it serves: The body names a Tidying `proposals`, because the skill of the installed Grok Bot refuses the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-send.ts:10`, `:62`; the function is `src/features/ai/core/bot-task-kinds.ts:25`, its second use `src/features/ai/core/ai-task-read.ts:38`, its reason `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: The document gives the installed older skill as the only reason, and roadmap item 3 plans the removal. No kind `proposals` exists in today's `src`.
+- Needs a step first: release a bot whose skill knows `tidy`, and update the owner's Grok Bot to it.
+
+### Y09-4 kind checks on the tasks of one job
+- Kind: removal
+- What / which older thing it serves: `hasRunningTask` and `latestTaskTimedOut` compare the kind of the task with a `kind` that is always `X_INTAKE_TASK`. No older version is known; the condition is always true.
+- Places: `src/features/ai/core/bot-task-rows.ts:37-41` and `:43-47` (parameter `kind`, `task.kind === kind`, `aiTasks.kind = kind`); only callers `src/features/x/core/x-intake-state.ts:9` and `:13`
+- Proof: Both look up tasks by `job_id`. `jobs.id` is AUTOINCREMENT (`src/core/schema/job-tables.ts`), so an id is never used again, and a job never changes its kind. Both callers pass a fetch job (`x-reader.ts:98`, `x-source-reader.ts:74`), and the only task that a fetch job starts is the X intake task (`xIntakeKind.attempt` in `x-source-reader.ts`). `failureOfLastTask` (`src/core/digest-state/digest-marker.ts:42`) reads the last task of a job without such a check. Keep the executor check in `latestTask`: the owner can change the Provider while a Digest job is open, and that job then has tasks of both executors.
+- Needs a step first: none
+
+### Y09-5 classes of the deleted design prototype in the screenshot check
+- Kind: removal
+- What / which older thing it serves: `savedText` names `.prose` and `.cm-text`, which no page of the web app has. `.cm-text` was a class of the prototype kit under `design/prototype`, deleted in d320395e.
+- Places: `tools/screenshots/measure.ts:42`
+- Proof: `git grep` finds neither class in `web/`, `design/` or the text projection, and `git log -S'cm-text' -- web` is empty, so the web app never had it. Saved text is drawn in `.md` (`web/src/reader/PostText.tsx:55`). Only `blockquote` still matches, so removing the two changes no measurement. Whether `.md` should take their place is a separate question.
+- Needs a step first: none
+
+### Y09-6 `delete from grok_bot_settings` before the first save
+- Kind: removal
+- What / which older thing it serves: The line emptied what an earlier test of the same file had saved. Those tests are gone, and the file now has one test on a new Instance.
+- Places: `test/grok-bot-provider-save.test.ts:23`
+- Proof: `beforeAll` starts an empty Instance, sets it up and saves another Provider; none of these writes `grok_bot_settings`, and no migration inserts a row there. The statement deletes nothing.
+- Needs a step first: none
+
+### Y09-7 roles that no page has in the screenshot check
+- Kind: unsure
+- What / which older thing it serves: `controls` looks for `[role='button']`, `[role='tab']`, `[role='switch']` and `[role='radio']`. The web app writes none of them and uses native buttons and inputs.
+- Places: `tools/screenshots/measure.ts:40`
+- Proof: `git log -S` finds `role="tab"`, `role="switch"`, `role="radio"` and `role="button"` in no commit of `web/` or `extension/`, and the app takes only dialog, menu, tooltip and the CSP provider from Base UI. Unsure, because a check for touch targets may name them on purpose for a control that comes later; they serve no older version.
+- Needs a step first: none
+
+## Looked old but stays
+- `Containerfile:26` link `/app/.data` to `/data`: an empty `DATA_DIR=` falls back to `.data` in the app folder (`src/targets/node/environment.ts:20`, commit 7451bfcd), a current way to start the container.
+- `Containerfile:5`, `:35` `patches` and `extension/package.json`: the frozen install needs the whole workspace and the drizzle-orm patch.
+- `bot/RELEASE.sha256`: the list that the bot's `update` checks today (`bot/scripts/threadsift.sh:25`, `:790`), with `CHANGELOG.md`, which the script installs and reads (`:800`, `:845`).
+- `src/features/item/core/highlight-places.ts` `gone` with `WITHDRAWN_HINT`: marks a passage that X made Threadsift remove, so it is not found again.
+- `HighlightSchema.selector.prefix` and `suffix`: `web/src/reader/HighlightAction.tsx:149` shows them around the quote.
+- `HighlightsViewSchema.revisions`: `web/src/reader/use-selection-draft.ts:13` needs them to save a Highlight.
+- `src/features/ai/core/bot-task-rows.ts:60`, `task.jobId === null`: the sample task and the release wake have no job.
+- `src/core/schema/waiting-link-tables.ts` all columns and the index: `dueTries`, the daily budget of a token and the line "last tried" use them (`src/core/waiting-links/waiting-rows.ts:199`, `web/src/library/waiting-text.ts:42`).
+- `src/core/schema/related-tables.ts` `related_items_related`: serves the foreign key when the other Item is deleted.
+- `src/features/paste/core/page-save.ts` link checks after `pageLinkRefusal`: the address known for the link, or that of a saved Item, can be longer than the one sent.
+- `src/features/backup/core/zip-read.ts` and `restore-check-scan.ts` refusals: they reject a damaged or forged zip. `pass` is the number of a pass in today's Export, not a format number.
+- `web/src/settings/export-text.ts` `NO_RESTORE` and `CONTAINER_ONLY`: the file limits of the two install targets differ, and an Export has no limit of its own.
+- `web/src/settings/XLimitForm.tsx` `previous`: finds a change made in another tab.
+- `tools/git-hooks/install-hooks.sh` `ours`: the hook's store path changes with every edit of the script, so it must know its own earlier link.
+- `src/core/compose/sweep.ts` `WHILE_RESTORING`: a Restore that runs now.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/settings/export-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/WaitText.tsx`: read
+- `~/.cache/threadsift-compat/src/test/opening-reads.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/use-highlights-page.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/highlight-contract.ts`: read
+- `~/.cache/threadsift-compat/src/bot/RELEASE.sha256`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/last-cleanup.case.ts`: read
+- `~/.cache/threadsift-compat/src/Containerfile`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/settings-load-types.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasting-tab.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/sweep.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/use-configured-reset.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/LibraryProviders.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-activation.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-rows.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XLimitForm.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/zip-read.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-removal.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-send.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-save.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/item-view.ts`: read
+- `~/.cache/threadsift-compat/src/test/record-lines.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/measure.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/page-save.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/guarded-delete.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/place-popover.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsList.tsx`: read
+- `~/.cache/threadsift-compat/src/test/related-items.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-load-more-focus.ts`: read
+- `~/.cache/threadsift-compat/src/test/sweep.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/related-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/digest-placed.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/waiting-link-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetch-replaced-files.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/field-voice-context.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SwapText.tsx`: read
+- `~/.cache/threadsift-compat/src/test/token-use.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-scan.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-read.ts`: read
+- `~/.cache/threadsift-compat/src/tools/git-hooks/install-hooks.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/OfficialBox.tsx`: read

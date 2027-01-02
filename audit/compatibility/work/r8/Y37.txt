@@ -1,0 +1,122 @@
+### Y37-1 Sample Digest as a bot update signal
+- Kind: removal
+- The release wake tests drive a sample Digest task because the installed script exits on ping without checking for an update.
+- Places: test/bot-release-wake.test.ts:23,68–69,74–129, especially BOT_TASK_KINDS.sample.
+- Proof: src/features/ai/core/bot-release-wake.ts:58–67 only dispatches below the expected release. bot/scripts/threadsift.sh:514 exits on ping while :960 checks for updates after task completion. Roadmap item 3 (roadmap.md:26) identifies the discarded answer. Keep ordinary release checks, hash verification, deduplication, retry and no-wake tests, exercising ping instead. Keep real Verify tasks.
+- Needs a step first: Teach the bot to check for updates on ping, install it and confirm its report on every Instance. Settle outstanding release tasks before dropping their handling. An unconverted bot would miss the automatic update.
+
+### Y37-2 Duplicate X identifiers in stored task context
+- Kind: removal
+- Drop both statusId and url from IntakeContextSchema and the context writer only. Keep both in the bot input.
+- Places: src/core/contract/x-intake-contract.ts:24–25, src/features/x/core/x-intake.ts:45.
+- Proof: The two copies date to f2fc4bc3. The context readers in src/features/ai/core/bot-task-kind.ts:85–93 use only the generation and item ID for freshness and language for instructions (src/features/x/core/x-intake-writes.ts:28–32, src/features/x/core/x-intake.ts:22–25). The callback derives the ID from the live Item at src/features/x/core/x-intake-answer.ts:56,68. The separate input at x-intake.ts:46 serves the instructions and bot/skills/threadsift/SKILL.md:66.
+- Needs a step first: none. The context object parser ignores extra properties on pending tasks.
+
+### Y37-3 Missing heading level
+- Kind: removal
+- The undefined-level branch silently drops headings that the selector cannot return.
+- Places: web/src/reader/post-headings.ts:21–25,98–101.
+- Proof: DRAWN and LEVEL_OF derive from the same h4, h5 and h6 keys. The Reader queries only those tags at :92–97 and reads their local names synchronously. Keep the empty-title omission, footnote exclusion and absent-post handling.
+- Needs a step first: none.
+
+### Y37-4 Second fallback for a change page cursor
+- Kind: removal
+- Drop the fallback to the previous offset in tableRecords, narrowing the changed-page result accordingly.
+- Places: src/features/backup/core/export-change-records.ts:17,26,38–42.
+- Proof: The change cursor starts numeric (src/core/contract/export-contract.ts:91, src/features/backup/core/export-changes.ts:79–85). src/features/backup/core/export-pages.ts:172–181 already returns a number or the supplied offset and :229–250 passes it through. An empty page is also done. Keep nullable initial offsets for ordinary table reads.
+- Needs a step first: none.
+
+### Y37-5 Literal X note on exhausted fetches
+- Kind: removal
+- The plain XReadNote arm is unused on gaveUpFetch and its private failedFetch helper.
+- Places: src/features/item/core/fetch-result.ts:47,63.
+- Proof: src/features/fetch/core/fetch-job.ts:22 passes only SQL or null per src/features/source/core/source-reader.ts:34 and src/features/x/core/x-source-reader.ts:74. The rate-limit path passes null at fetch-result.ts:57. Keep literals on withdrawnFetch, which receives bot-unavailable at src/features/x/core/x-intake-writes.ts:66.
+- Needs a step first: none.
+
+### Y37-6 Missing migration row in the test helper
+- Kind: removal
+- The optional first row, undefined result type and caller's undefined check model an impossible successful query.
+- Places: test/instance-database.ts:114,192–193, test/restore-worker-fixtures.ts:16–17.
+- Proof: MAX without grouping returns one row even for an empty table. In that case the name is null and MigrationSchema already rejects it in rows at :176. Keep the latest name and its validation to seed the Worker fixture at test/restore-worker-fixtures.ts:25.
+- Needs a step first: none.
+
+### Y37-7 Empty session cookie fallback
+- Kind: removal
+- Remove the unreachable empty-string alternative after splitting Set-Cookie.
+- Places: tools/sample-instance/instance.ts:196–202.
+- Proof: The preceding check throws for a missing first header. Splitting any string on a literal semicolon without a limit always produces a first string, even for an empty header.
+- Needs a step first: none.
+
+### Y37-8 Sample server setup-code line filter
+- Kind: removal
+- The sample launcher filters generated setup announcements from its stderr tail.
+- Places: tools/sample-instance/instance.ts:90–95,109,130,148–160.
+- Proof: The launcher always supplies SETUP_CODE at :234–235, passed through src/targets/shared/settings.ts:50 and src/targets/node/ports.ts:43. src/targets/node/setup-code.ts:10–22 returns that configured value without printing. Even the generated announcement uses stdout, which this launcher ignores. Keep secrets out of diagnostics.
+- Needs a step first: none.
+
+### Y37-9 Restore creation timestamp as a second identity
+- Kind: unsure
+- The stored creation time appears to serve only comparisons against a previously read upload with the same ID.
+- Places: src/core/schema/restore-tables.ts:38,50, src/features/backup/core/restore-lifecycle.ts:77,97,105,118,143.
+- Proof: Restore IDs autoincrement and the current lifecycle never rewrites createdAt. test/restore-lifecycle.test.ts:308–324 fabricates a changed timestamp. Unlike partManifest, which changes during concurrent uploads, the timestamp could distinguish a reused ID after an external database rewind. I could not establish whether an in-flight request can span that operation on both targets. Preserve the state and manifest guards.
+- Needs a step first: Confirm whether database replacement can overlap requests. If excluded, finish or cancel open Restores and stop writers before omitting the column in the baseline conversion.
+
+## Looked old but stays
+- web/src/base/routing.ts:39–50 handles browser-created entries without state. The old from field removed in 5218ebc4 is not interpreted.
+- design/system/settings.ts:40–50 merges partial browser choices written today by web/src/look/look-storage.ts:46–54.
+- web/src/settings/token-marks.ts:11 excludes corrupt scopes surfaced by src/features/access/core/tokens.ts:43–54.
+- src/features/x/core/x-settings.ts:41 supplies auto before the first settings row is inserted at :52–54.
+- src/features/x/http/x-intake-route.ts:20,32,37 and src/core/contract/x-intake-contract.ts:11,31 serve current optional Digests and repeated callbacks. The intake path is distinct from the three aliases in src/http/app.ts:15–17.
+- src/features/item/core/x-author-rows.ts:13 clears any previous authors for a thread without author metadata. X supplies authors at src/features/x/core/x-thread.ts:185 and Reddit shares the thread writer.
+- src/features/item/core/shown-text.ts:30–40 handles both storage forms. Normal files exceed the Restore anchor limit, but src/features/backup/core/restore-rules.ts:99 permits file-backed rows without a minimum file size, so a short restored file can still supply text.
+- src/core/schema/restore-tables.ts:64–66,91–95 enforce uniqueness and support key ranges and per-run cleanup at src/core/stored-files/item-file-objects.ts:47,91–92,203.
+- src/features/backup/core/restore-parts.ts:42–51,67,72 handles abandoned uploads, temporary files, repeated part uploads and paused runs past the resume window at src/features/backup/core/restore-lifecycle.ts:82,148–169.
+- tools/sample-instance/seed-tidying.ts:17,24 mirrors current agent corrections at src/features/catalog/core/correction.ts:26,120.
+- web/src/library/library-marker.css:69 and design/system/styles/stroke-6.svg:1 serve the visitor flag at web/src/app/App.tsx:45 and the Marker palette at design/system/styles/marker.css:176.
+
+## Files
+- read test/network-guard-cases/local-answers.case.ts
+- read web/src/settings/ai-buttons.ts
+- read tools/checks/check.ts
+- read src/features/ai/core/callback-credential.ts
+- read src/features/item/core/fetch-result.ts
+- read web/src/settings/XReaderChoice.tsx
+- read web/src/reader/post-headings.ts
+- read src/features/x/core/x-settings.ts
+- read design/system/styles/stroke-6.svg
+- read web/src/data/item-text.ts
+- read src/features/x/http/x-intake-route.ts
+- read src/core/contract/revised-item.ts
+- read tools/sample-instance/seed-types.ts
+- read tools/repository.ts
+- read web/src/settings/token-marks.ts
+- read .claude/skills/typescript-best-practices/LICENSE
+- read test/instance-database.ts
+- read web/src/base/routing.ts
+- read src/core/schema/restore-tables.ts
+- read web/src/kit/use-activation.ts
+- read tools/sample-instance/seed-tidying.ts
+- read tools/checks/writes/write-rules.ts
+- read tools/sample-instance/instance.ts
+- read src/features/x/core/x-derived-withdraw.ts
+- read src/features/item/core/x-author-rows.ts
+- read .claude/hooks/lint-fix.sh
+- read src/core/kernel/markdown-images.ts
+- read web/src/access/ConfiguredResetForm.tsx
+- read web/src/reader/highlights-context.ts
+- read src/features/item/core/holds-content.ts
+- read design/system/settings.ts
+- read src/features/backup/core/export-change-records.ts
+- read src/features/item/core/revision-raised.ts
+- read test/plan-guard.ts
+- read src/features/item/core/shown-text.ts
+- read web/src/library/library-marker.css
+- read src/features/backup/core/restore-parts.ts
+- read .claude/skills/codebase-design/SKILL.md
+- read test/bot-release-wake.test.ts
+- read tools/sample-instance/resources.ts
+- read src/core/contract/x-intake-contract.ts
+- read src/core/kernel/page-unreadable.ts
+- read test/cli-process-ends.test.ts
+- read devenv.yaml
+- read src/features/fetch/core/source-readers.ts

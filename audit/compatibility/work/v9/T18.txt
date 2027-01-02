@@ -1,0 +1,37 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 18, hunt round 8
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository for the table `imports`, each symbol of the cursor, the address `/api/imports` and the words "import cursor". Nothing was run. The searches find no place that T18-1 lacks. The places that the script calls unknown are wider ranges around lines that the entry lists one by one, or wrong lines.
+
+## Covered
+- H03-11 -> T18-1
+- H04-12 -> T18-1 (says "unsure"; the check in step 2 of the entry answers its question)
+- H04-13 -> T18-2 (says "unsure"; see the note below)
+- H10-15 -> T18-1
+- H12-14 -> T18-1
+- Q10-17 -> T18-1 (`batch-wire.ts:15-34` and `batch-paste.ts:262-305` are wide ranges; only the lines in the entry go)
+- Q11-6 -> T18-1 (its `import-contract.ts:66` is `BookmarkWindowState`, which stays; the right line is `:64`)
+- Q14-19 -> T18-3 (`ItemList`, `HighlightsPage`) and T18-1 (`ImportState`)
+- U1-1 -> T18-1 (`batch-routes.ts:50` does not change; the text of the 400 is at `:51`)
+- Y03-2 -> T18-1 (says "unsure"; same answer as H04-12)
+- Y03-3 -> T18-4 (address, constant, word `cursor`) and T18-1 (reserved name); see the note below
+- Y04-4 -> T18-1 (says "unsure"; same answer as H04-12)
+- Y12-1 -> T18-1 (of `test/token-budget.test.ts:66-113` and `test/token-scopes.test.ts:84-183` only the lines in the entry go; the rest tests the budget and the scopes)
+- Y23-2 -> T18-1
+- Y28-2 -> T18-1
+- Y42-11 -> T30-12 (all four places are there: `test/item-writers-neighbour.test.ts:42`, `:48`, `:189` with `:196`, `:209`)
+- Y50-5 -> T18-4 (address and words) and T18-1 (reserved name); see the note below
+
+Note on H04-13, which is unsure because the condition could also be a plain check of an outside answer. It refuses nothing: it goes on with an empty window (`bot/scripts/threadsift.sh:187-189`). T18-2 and its change in k6 already weigh this, also for a window damaged by hand, and keep "delete now".
+
+Note on Y03-3 and Y50-5, which call the address `/api/imports/x-bookmarks-marker` a removal or "unsure". T18-4 ("stays") is right: it is the only address of the window (`src/features/paste/http/bookmark-window-route.ts:22`), and today's bot reads and writes there (`bot/scripts/threadsift.sh:35-36`). A new address would only rename it. The refusal of the reserved name (`src/core/contract/import-contract.ts:17-19`) goes with T18-1. The constant `BOOKMARK_IMPORT` stays, because the route builds its address from it. The line `bookmark-window-route.ts:138` of Y03-3 does not exist; the file has 76 lines.
+
+Note on the finds that call the cursor a plain removal. The verdict of T18-1 stays "my choice, delete after a step", because the field works for an outside caller that reads `/api/v1/openapi.json`. None of them brings a new fact.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,38 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H03-4 -> T15-4, T16-4. Keep the closed read with a current failed task.
+- H03-5 -> T15-3 as corrected in v2, T13-1. The parser at `test/bot-skills-examples.ts:44` stays.
+- H04-5 -> T15-4, T16-4. The adjacent case at `test/bot-task-route.test.ts:101-126` covers answers only. Keep the read at line 136.
+- H05-12 -> T15-4, T16-4.
+- H10-8 -> T15-3 as corrected in v2, T13-1, T01-1. The baseline excludes the old data operations in migration 0002 at lines 95–161 and 204–222.
+- H12-4 -> T01-1.
+- H12-5 -> T01-1, T01-3. The baseline replaces the original DDL and drops the migration fixture and retired sequence entries.
+- Q10-3 -> T15-4, T16-4.
+- Q10-9 -> T15-3 as corrected in v2, T13-1.
+- Q2-17 -> T15-2, T01-1, T15-4, R1-T15-1. Keep the generic refusal at `bot/skills/threadsift/SKILL.md:62`.
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T15-1 Bot test suite title
+- Class: C. Verdict: stays. Merged from: V04-13. Tidying only. Commit 28bc8046 (#1162) removed the script and OpenAPI comparisons. Renaming `test/bot-skills.test.ts:8` only changes the label for the current example and heredoc checks at lines 11–39. T13-1 covers the example’s Summary.
+
+### R6-T15-2 Immediate cancellation of a UI notes command
+- Class: B
+- Verdict: delete now
+- Merged from: V23-5
+- What it is, and which older thing it serves: The private launcher checks for cancellation before attaching its listener. No older version is involved.
+- Places:
+  - `tools/ui-notes/show-link.ts:45-46` (`run`): delete line 45 and the leading `else` on line 46. Always attach the one-shot abort listener.
+- Proof: Commit 8a01648e (#1392, 2026-12-28) added the branch. All four calls are in this file. Lines 58, 66 and 69 create a fresh 30-second timeout as the last argument. Lines 74–76 combine a fresh timeout with a new controller. The Promise executor at line 16 runs synchronously. Repository searches for `show-link`, `showPort` and `tailnetHost` found only `tools/ui-notes/serve.ts:8,16,30` as an importer and caller. Neither export accepts a signal.
+- What you tried to save it: Even a slow synchronous spawn cannot dispatch the timeout before listener registration. Cleanup cannot abort earlier either. The call to `run` returns before `held.own` receives the callback at lines 78–83. `tools/sample-instance/resources.ts:27-36` saves it for later release. Spawn errors and child exits retain their own handlers.
+- Must keep working, and how to check it: Keep group termination, forced kill after the grace period and listener removal at lines 20–36 and 48–49. In a disposable copy with only this branch removed, both TypeScript projects passed `pnpm --config.verify-deps-before-run=false run typecheck` (linked dependencies). With mocked spawn and kill, immediate resource release during publication and a zero-delay timeout during host lookup each sent SIGTERM to the child group and the failed commands rejected. No live link was published.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one line and one `else`.
+
+### R6-T15-3 Default property in the write checker
+- Class: C. Verdict: stays. Merged from: V27-8. Tidying only. The inputs at `tools/checks/writes/tested-findings.ts:609,790,803` contain a dot, but `tsconfig.json:11-12` leaves the second split element possibly undefined. Removing the default at line 809 produced TS2345 at line 814 in `key.includes(property)`. Restoring it cleared the error.
+

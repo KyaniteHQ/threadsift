@@ -1,0 +1,91 @@
+## Covered
+- P01-7 -> T02-2 (same thing as T03-3)
+- P01-10 -> T02-4
+- P02-2 -> T02-2
+- P04-7 -> T02-4 (its "7 test inserts" are all in the entry, which lists 8 live test files)
+- P06-3 -> T02-2 (the migration, its test and the snapshot also in T01-1)
+- P06-4 -> T02-3 for the three filters on `thread_comments`; T03-4 for the joins on `items` (see the changes below)
+- P08-2 -> T02-1
+- P17-4 -> T02-3 for `thread-removal.ts:40`; T03-4 for `withdrawal-read.ts:221-222` (see the changes below)
+- P23-7 -> T02-2
+- P29-2 -> T02-4 (its line `guarded-delete-writes.test.ts:84` is wrong, `:73-79` in the entry is right)
+- P30-8 -> T02-1
+- P31-2 -> T02-1
+- P33-4 -> T02-1
+- P34-3 -> T02-3
+- P35-1 -> T02-2
+- P35-2 -> T02-3
+- P35-11 -> T03-4 (`passages` and `leftOut`; known verdict "stays" is right, its named test holds the case)
+- Q1-2 -> T02-1 (its way over "by restoring a fresh Export" does not work, as the shared step of T02 says)
+- Q1-3 -> T02-2
+- Q1-4 -> T03-2 (every place is there; see the change to T02-8)
+- Q1-7 -> T02-5
+- Q10-4 -> T02-2
+- Q10-16 -> T02-4, T02-5 and T02-6
+- Q14-7 -> T02-3
+- Q14-9 -> T02-1
+- Q5-1 -> T02-1
+- Q5-2 -> T02-2
+- Q5-5 -> T01-1 (dead seeds `0000_library.sql:1614` and `:1618`, `search_vocab`, the two seed rows and the ledger step are all there)
+- Q5-8 -> T02-5
+- Q6-8 -> T02-1 (its way over by "a fresh Export" does not work, as above)
+- Q6-10 -> T02-4 and T02-5
+- Q7-7 -> T02-2
+- Q9-3 -> T02-2
+
+P34-2, P07-2, P30-3 and P35-3 are under the changes. P38-5 is a new entry.
+
+## Changes to known entries
+### CHANGE T02-2
+- From: P34-2
+- Add places: none
+- Correct: the edit of `test/restore-row-rules.test.ts:40` (add `"reddit"`) is optional, not needed. `UNKNOWN` in the same list already makes the CHECK refuse a row, which is all that the test asks. P34-2 wants the opposite, `"reddit"` out of `:39` (`threads`). That is also optional: it tests a refusal and supports nothing old. Without it all 46 tests of the file pass (run in a copy). Choose one form for both lines. The shortest is `["x", UNKNOWN]` in both, which leaves `:40` as it is.
+
+### CHANGE T02-3
+- From: P06-4, P07-2, P17-4, P30-3, P35-3, P35-11
+- Add places: none
+- Correct: the entry says that the filters `items.source = 'x'` at `x-check-locate.ts:116`, `:131` and `withdrawal-read.ts:222` stay because they "read Items of all sources". That reason is too short. Today's writers create such rows only for X Items, so with an unedited library these three are always true, as the finders say. They stay for the reason in T03-4: a Restore accepts such rows on any Item. `x-check-locate.ts:41` (`rootItemsOf`) is a plain condition on Items and is not in question.
+
+### CHANGE T03-4
+- From: P06-4, P07-2, P17-4, P30-3, P35-3 (these five ask for the removal of the join in `markedXReplies`), P35-11
+- Add places: callers of `markedXReplies`: `src/features/x/core/x-check-ids.ts:13` (`storedIds`) and `src/features/x/core/x-check-locate.ts:101` (`repliesOrMarked`): nothing to do
+- Correct: nothing in it is wrong. Checked again, because five finders and T23-6 disagree with it. More proof for the join in `markedXReplies` alone:
+  - Restore takes a Highlight that has a `comment_id` whatever the Source of its Item. `HIGHLIGHT_RULE` (`src/features/backup/core/restore-rules.ts:63-64`) looks only at `status` and `start`, and the only parent of the table is `items.id`. `lineVerdict` gave "valid" for such a row.
+  - In a copy, an article got a `gone` Highlight with the comment id `1000000000000000097`, and X then reported that id deleted. With the join: 0 removed, all rows of the article unchanged. Without the join, and with the two other joins still there: 1 removed, **the Highlight was deleted** and the revision of the article went up.
+  - The existing test `test/x-posts.test.ts:343` does not cover this join: it plants rows in `x_posts` and `digest_x_posts`, but no Highlight. It passes without the join in `markedXReplies`. So a green test run does not show that this join can go.
+- The verdict "stays" is right.
+
+### CHANGE T23-6
+- From: P06-4, P07-2, P17-4, P30-3, P35-3
+- Add places: none
+- Correct: take the place `src/features/item/core/withdrawal-read.ts:221-222` (`markedXReplies`) out of the list. The join and `eq(items.source, "x")` stay, see T03-4. The entry looked only at the app's own writers ("outside a Restore only `saveHighlight` inserts a Highlight") and did not test a Restore of an edited zip. In "Step first", the reason "and the X check would ask X for Reddit ids" falls away, because the join prevents that. The other reason for the step stays: without it, removing a pasted text would silently delete the Highlights on old Reddit comments.
+- Verdict changes to: no change for the rest of the entry (`postHighlightsDropped`, its caller and its test)
+
+### CHANGE T02-8
+- From: Q1-4
+- Add places: none, the full list is in T03-2
+- Correct: the entry keeps the columns because the double foreign key refuses a thread or comment on an Item that is not from X, and asks what would refuse that zip afterwards. T03-2 answers this: one condition in `parentsPresent` (`src/features/backup/core/restore-rows.ts:50`) on the Source of the Item. That function already builds the "parent exists" condition of each restored row, so the refusal fits there. T03-2 reports that its probe with this condition dropped the forged rows as today. I read the code but did not run that probe again.
+- Verdict changes to: my choice, delete after a step. Merge T02-8 into T03-2, so that the report does not say "stays" and "my choice" for the same columns. What is lost is in T03-2: the database itself no longer refuses such a row, only Restore does.
+
+### CHANGE T02-1, T02-2, T02-3, T02-4, T02-7 (duplicates for the final report)
+- From: comparison while settling this round
+- Correct: these describe the same things as entries of other themes: T02-1 = T01-4, T02-2 = T03-3, T02-3 = T03-1, T02-4 = T01-5, T02-7 = T01-6. Print each once. No verdict differs.
+
+## New entries
+### R1-T02-1 Two test file patterns taken over from the earlier test runner
+- Verdict: my choice, delete now
+- Merged from: P38-5
+- What it is, and which older thing it serves: the core tests take files named `*.test.*`, and also `*-test.*`, `*_test.*` and `test-*.*`. The last two patterns repeat the default names of Node's own test runner, which ran the core tests until 24 December 2026. No test file uses such a name.
+- Places:
+  - `vitest.config.ts:13` (`include`): change to `["**/*.test.*"]`
+- Proof:
+  - `vitest list --filesOnly` gives the same 280 files with and without the two patterns (run in a copy).
+  - `git ls-files` finds four files with such names: `src/features/ai/core/grok-bot-task-test.ts`, `tools/checks/test-network-guard.ts`, `tools/test-passed-per-file.ts` and `tools/test-scratch.ts`. None is a test, and none is in reach, because `dir` is `test` (`vitest.config.ts:12`).
+  - A search for the patterns over the whole repository finds only this line. `docs/testing.md:29` names only `test/<file>.test.ts`, and the Worker tests take only `*.test.ts` (`vitest.worker.config.ts:35`).
+  - 157ee3cf (24 December 2026, #1169) brought them in. It deleted `tools/test-shards.ts`, whose `NODE_DEFAULT_TEST_FILES` held `test-*` and `*[._-]test`.
+- What you tried to save it: the same commit has the line "test: find every file name that says it is a test". So the patterns were also meant as a guard against a wrongly named file. That is a real but only future use, which is why this is "my choice". No current file, tool or platform needs it. The guard also works against you: a helper in `test/` named `test-something.ts` would be run as a test and fail.
+- Must keep working, and how to check it: all core tests are still found. `pnpm exec vitest list --filesOnly` must give the same number of files before and after.
+- Step first: none
+- Goes before or with: nothing
+- What you lose (only for "my choice"): if someone names a new test `foo_test.ts`, `foo-test.ts` or `test-foo.ts`, it is not run, and nothing says so.
+- Rough lines that go: part of 1 line

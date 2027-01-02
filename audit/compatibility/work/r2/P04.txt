@@ -1,0 +1,135 @@
+# P04 candidates (commit d87f10a4)
+
+### P04-1 The rule for a Digest that is "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: Libraries restored from an Export made before the change passes existed. Such an Export could read an Item before a refresh and its Digest after it, so the Digest carried a higher `generation` than the Item.
+- Places: `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27-33` (`DigestRule`, `digestOn`), `:39-49` (`currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`), `:55-74` (the `rule` of `digestGenerationBy`, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:7,77`; `src/features/item/core/search-rebuilt.ts:17,125,170-171` (`ahead`); `src/features/item/core/search.ts:131,152`; `src/features/catalog/core/filing.ts:41`; the `rule: DigestRule` parameters in `src/features/item/core/thread-store.ts:20-42`, `thread-generation.ts:10-30`, `item-selection.ts:58`; the callers of `digestOn("current")`; tests `test/served-reads.test.ts:70,118`, `test/digest-state.test.ts:139-156`, `test/restore-fixtures.ts:120` (`ahead`); `docs/architecture/module-rules.md:45`.
+- Proof: Commit 654bde46 (13 December, #1039) gives the torn Export as the only source. b18827cf (20 December, #1092) added `library_changes`: an Export now ends only after a pass with no new change (`export-changes.ts`, `quiet`, guarded by `sliceHolds(db, run, slice.quietAfter)` in `export-job.ts:56`), and Restore keeps the last pass of each row (`restore-changes.ts`, `survivingRows`). So Item and Digest agree. In normal use a Digest is written only while `items.generation` equals its own (`generationCurrent`, `digest-input.ts`), `digestCarried` copies the Item's number, and the Item's number only rises. The tests make the state with a hand-written `update digests set generation = generation + 1`. Afterwards `hasCurrentDigest` is `hasDigest`, and "current" and "stored" mean the same join.
+- Take care: keep `hasOlderDigest` (used by the X check) and the thread test `generation in (published generation)`. The parameterless form of `keptByDigest` and `commentReadable` should be the stricter one that readers get today. Restore does not refuse an "ahead" row in a hand-edited zip, before or after; a check there would be a new refusal, not support.
+- Needs a step first: on each Instance count `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation`, and the same for `threads` and `thread_comments`. If any is not 0, make those Digests again or set the numbers equal in the one-time conversion.
+
+### P04-2 The "unreadable" state of a stored X verification
+- Kind: removal
+- What / which older thing it serves: A row of `x_verifications` that an older build wrote in another form while its check was still running, for example a post without `images`.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-49` (`StoredVerification` kind `unreadable`, `safeParse`, and the `null` that `readSuppliedDigest` gives for a Digest it cannot read); `src/core/digest-state/supplied-digest.ts:26` (`readSuppliedDigest`, no other caller); `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`; `test/x-verifications.test.ts:96-` (two cases, one of them a thread without `images`).
+- Proof: The only writers are `verificationStarted` and `verificationAdvanced`, with typed values that this build has parsed or built. The table is not in `BACKUP_TABLES`, so no Restore brings a row. Nothing of today's build writes a row that the schemas refuse.
+- What refuses such a row afterwards: the same schemas, by throwing. The job then fails, and after its last attempt `exhausted` runs `unreadableWrites`, which ends the check with the note `x-unconfirmed`. Only the special quiet end goes.
+- Needs a step first: let running X checks end before the update (`select count(*) from x_verifications` is 0).
+
+### P04-3 Clearing the answer of AI tasks that already ended
+- Kind: removal
+- What / which older thing it serves: Rows of `ai_tasks` that ended before 30 December (#1448), when an ended Digest task still kept its answer in `result`.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28` (`case when ENDED then null`); `src/core/ai-tasks/ai-task-state.ts:28` (`ENDED`, no other use); `test/ai-task-texts.test.ts`, the two rows `{ ...ENDED, result: "words" }`.
+- Proof: The statement covers only Digest tasks with an `item_id`. Those belong to a job (`ownerOf` in `bot-task-start.ts`). Each way such a task ends goes through `moved` with `result: null` (`failed`, `completedAiTask`, `abandonedBotTasks`), so the case writes null over null. A task that ends with an answer (`answerWithoutJob`) is a Provider test and has no Item. d33f7b97 (#1448) removed `endedResult`, which had kept answers.
+- Take care: keep the rest of `sentRepliesCleared`. It still empties the text of an unanswered Grok Bot task made for an earlier generation, which can hold a quoted post that X has removed.
+- Needs a step first: in the one-time conversion run `update ai_tasks set inputs = '', result = null, context = null where state in ('done', 'failed')`, because old rows can hold words of removed posts. Run it when no Provider test is open.
+
+### P04-4 `json_valid` guard on the `context` of an AI task
+- Kind: removal
+- What / which older thing it serves: A stored `context` that is not JSON. No known build wrote one; the guard only protects against an unknown stored form.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31` (`readsItem`: `case when json_valid(...) then ... else 0 end`).
+- Proof: `context` has two sources: `JSON.stringify(context)` (`src/features/ai/core/bot-task-kind.ts:34`) and `null` (`bot-verify-task.ts:20`, `ai-tasks.ts:62`). `json_tree(null)` gives no row, so `exists` is already 0 for null. `ai_tasks` is not restored. Introduced with 190f4993 (#1321), without a reason for non-JSON text.
+- Needs a step first: none (open tasks of the owner's Instance hold JSON or null too).
+
+### P04-5 Layout hash of a Daily copy (`copy_layout`)
+- Kind: removal, my choice
+- What / which older thing it serves: Copies that an earlier build made. The hash of the newest migration, `EXPORT_FORMAT` and the backup columns makes a build start a new copy right after an update and give up a copy that another build began.
+- Places: `src/core/export-runs/export-state.ts:43,70-75` (`copyLayout`) and `:112-117` (`copiesNoLongerCurrent`); `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`), `:29-40` (`copyIsCurrent`); `daily-copy.ts:75,80`; `export-format.ts:137` (`buildLayout`); `src/core/schema/export-tables.ts:22,44`; `docs/architecture/export-backup-and-restore.md:26`; `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187-203`.
+- Proof: Within one build the hash is constant, so the comparison only separates builds. The column has one current use besides that: the start of a Restore sets it to `''`, so that copies of the previous library no longer count (`restore-start-clearing.ts:20`, `daily-copy-status.ts:44`, `daily-copy.ts:75`).
+- What must stay: a plain mark for "of the library before the Restore", for example a yes/no column, and the test that the copy belongs to the configured bucket.
+- What he loses: after an update with a new migration, the next Daily copy that the new build can restore comes up to 24 hours later instead of at once. An Export half made by the old build would be finished by the new one, so the migration must keep ending open Exports, as `0008_highlight_note.sql` does.
+- Needs a step first: none.
+
+### P04-6 `DATABASE_IS_OF_THIS_BUILD` in the Daily copy
+- Kind: removal
+- What / which older thing it serves: The minutes of a Cloudflare deploy in which the old Worker runs on a database that the new build has already migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14`; `daily-copy.ts:73`; `copy-upload.ts:48`; `docs/architecture/module-rules.md` (export-runs, "and the newest migration is that of the build"); `test/daily-copy-races.test.ts`, "by a build that is older than the database".
+- Proof: A build runs on its own newest migration except in that overlap, so `NEWEST_APPLIED = NEWEST_MIGRATION` is always true. What would fail in those minutes: the old Worker could start a copy, or count one as good, that the new build cannot restore. `NEWEST_APPLIED` itself stays, because Restore uses it to refuse a zip of another migration.
+- Needs a step first: at an update with a migration, stop the Instance or pause its cron first, or accept one unusable copy until the next day.
+
+### P04-7 `DEFAULT '[]'` on `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The Digests that existed when `migrations/0002_one_digest.sql:206` added the column; `ALTER TABLE ADD ... NOT NULL` needs a default for them.
+- Places: `src/core/schema/digest-tables.ts` (`fromComments ... .default('[]')`); `migrations/0002_one_digest.sql:206`; 7 test inserts into `digests` that leave the column out.
+- Proof: The one insert of the app is `digestReplaced` (`digest-stored.ts:139`), and `digestStored` always passes `fromComments` (`...lines`, `digest-publish.ts`). Restore requires the column (`backup-tables.ts:90`). The repository's own rule says to give a default only when an insert leaves the column out (`docs/architecture/database-and-search.md`, Migrations).
+- Needs a step first: none; do it in the new baseline.
+
+### P04-8 The minute sweep that opens Digests for the Grok Bot
+- Kind: unsure
+- What / which older thing it serves: Items that a build before #365 (7b1f9810, 14 November) left without a Digest job while Grok Bot was the Provider. The commit says that it "also repairs Items an older release left without a job after a rollback".
+- Places: `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:60-64`, and the `limit` branch `:21-51`; `test/digest-state.test.ts:78-95`; `tools/checks/writes/derived-rows.ts:400`.
+- Proof so far: Every normal path opens the job in its own batch today: a fetch (`digestAfterFetch`), a save of the Provider or the bot and the end of a Restore (`requeuingDigests`, without a limit). A CLI Provider has no such sweep. But one path of today can leave an Item with text, no Digest, no marker and no job: `gaveUpFetch` closes the Digest job (`src/features/item/core/fetch-result.ts`, `closeMatchingJobs`), and a later read that ends in a final failure sets `reason` to null without opening a Digest (`settle.ts`, `settledSequence`). For the Grok Bot this sweep repairs that; for a CLI Provider nothing does.
+- What would settle it: a test of that path. If it is real, open the Digest there for both Providers, and then the sweep goes.
+- Needs a step first: one save of the AI settings, which opens every Digest still missing.
+
+### P04-9 The one-day limit for AI tasks of the Grok Bot
+- Kind: unsure
+- What / which older thing it serves: A Grok Bot task whose job no longer looks after it. No older build is named as the cause.
+- Places: `src/core/ai-tasks/ai-task-lifecycle.ts:45` (`ABANDONED_AFTER_MS`), `:227` (second branch of `expireAiTasks`).
+- Proof so far: A task of a job is ended by the job at its deadline (`stepOf` "expire"), when the job closes (`closeJob` with `givenUpTasks`, `closeMatchingJobs`, `closeIntakeJobs`) or with its Item (cascade). I found no path of today that leaves one open for a day while the app runs. After a stop of more than a day this branch can end the task shortly before its job would, with the same result. I did not prove that every way to close a job covers its tasks: `closeRunJobs` and `closeVerifyJob` do not, but those kinds have no AI task.
+- Needs a step first: none.
+
+## Looked old but stays
+- `src/core/digest-state/digest-stored.ts:51` `hasOlderDigest`: a refetch raises the Item's generation while the old Digest stays; the X check asks for exactly that.
+- `src/core/digest-state/digest-opening.ts:48` `digestCarried`: a refetch that changes the thread but not what the Digest covers keeps the Digest.
+- `src/core/digest-state/digest-sweep.ts:74` `requeuingDigests`: opens the Digests that waited for a Provider; a feature of today.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:143` `abandonedBotTasks`: a changed address or key of the bot ends its open tasks.
+- `src/core/ai-tasks/ai-task-text.ts:16` `sentRepliesCleared`: still needed for an open task of an earlier generation (see P04-3).
+- `src/core/compose/tick.ts:45` `wakeBotForRelease` and `src/core/compose/bot-kinds.ts:16` `sample`: the present way in which the bot learns of its next version; roadmap item 3 replaces it with a ping.
+- `src/core/stored-files/item-file-objects.ts:32` `resolvedFile`, the plain `items/` key: files fetched after a Restore, or without any Restore, use it.
+- `src/core/export-runs/export-state.ts:26` `retiredExports`, `export-removal.ts:84`: an X post was removed; not an old Export form.
+- `src/core/export-runs/export-removal.ts:30` `expiredKeys`: a late part of an Export job that lost its claim.
+- `src/core/library-hold/library-identity.ts:10` `ShownLibrary` null: agent tokens are exempt by the owner's decision; an owner request without the header is sent `""` and refused.
+- `src/core/compose/owed-reads.ts:43` `commentsRead` is not null: tells an AI Digest from one that a caller sent.
+- `src/core/jobs/job-engine.ts:181` `claimsAbandoned`: a container that restarts takes back its own running jobs.
+- `src/core/compose/file-cleanup.ts:73` `finalKeyOf`: temporary files of a crashed write on Node.
+- `src/core/jobs/job-outcome.ts:69` `misfit`: refuses a row that does not fit its kind; supports no old form.
+
+## Files
+- read: /home/user/ts-src/src/core/ai-tasks/ai-task-lifecycle.ts
+- read: /home/user/ts-src/src/core/ai-tasks/ai-task-state.ts
+- read: /home/user/ts-src/src/core/ai-tasks/ai-task-text.ts
+- read: /home/user/ts-src/src/core/compose/bot-kinds.ts
+- read: /home/user/ts-src/src/core/compose/delete-item.ts
+- read: /home/user/ts-src/src/core/compose/file-cleanup.ts
+- read: /home/user/ts-src/src/core/compose/guarded-delete.ts
+- read: /home/user/ts-src/src/core/compose/job-handlers.ts
+- read: /home/user/ts-src/src/core/compose/jobs.ts
+- read: /home/user/ts-src/src/core/compose/owed-reads.ts
+- read: /home/user/ts-src/src/core/compose/sweep-cleanups.ts
+- read: /home/user/ts-src/src/core/compose/sweep.ts
+- read: /home/user/ts-src/src/core/compose/tick.ts
+- read: /home/user/ts-src/src/core/compose/what-waits.ts
+- read: /home/user/ts-src/src/core/digest-state/digest-marker.ts
+- read: /home/user/ts-src/src/core/digest-state/digest-opening.ts
+- read: /home/user/ts-src/src/core/digest-state/digest-source.ts
+- read: /home/user/ts-src/src/core/digest-state/digest-stored.ts
+- read: /home/user/ts-src/src/core/digest-state/digest-sweep.ts
+- read: /home/user/ts-src/src/core/digest-state/digest-waiting.ts
+- read: /home/user/ts-src/src/core/digest-state/digest-withdraw.ts
+- read: /home/user/ts-src/src/core/digest-state/item-tags.ts
+- read: /home/user/ts-src/src/core/digest-state/supplied-digest.ts
+- read: /home/user/ts-src/src/core/digest-state/tidy-opening.ts
+- read: /home/user/ts-src/src/core/digest-state/tidying-rows.ts
+- read: /home/user/ts-src/src/core/export-runs/export-removal.ts
+- read: /home/user/ts-src/src/core/export-runs/export-state.ts
+- read: /home/user/ts-src/src/core/jobs/item-status.ts
+- read: /home/user/ts-src/src/core/jobs/job-close.ts
+- read: /home/user/ts-src/src/core/jobs/job-engine.ts
+- read: /home/user/ts-src/src/core/jobs/job-finish.ts
+- read: /home/user/ts-src/src/core/jobs/job-outcome.ts
+- read: /home/user/ts-src/src/core/jobs/job-retry.ts
+- read: /home/user/ts-src/src/core/jobs/job-rows.ts
+- read: /home/user/ts-src/src/core/jobs/job-spec.ts
+- read: /home/user/ts-src/src/core/jobs/job-waiting.ts
+- read: /home/user/ts-src/src/core/jobs/scheduled-run.ts
+- read: /home/user/ts-src/src/core/library-hold/change.ts
+- read: /home/user/ts-src/src/core/library-hold/library-identity.ts
+- read: /home/user/ts-src/src/core/library-hold/restore-hold.ts
+- read: /home/user/ts-src/src/core/stored-files/file-pages.ts
+- read: /home/user/ts-src/src/core/stored-files/file-removal.ts
+- read: /home/user/ts-src/src/core/stored-files/item-file-objects.ts
+- read: /home/user/ts-src/src/core/waiting-links/waiting-rows.ts
+- read: /home/user/ts-src/src/core/waiting-links/waiting-tries.ts
+- read: /home/user/ts-src/src/core/x-verifications/x-verification-read.ts
+- read: /home/user/ts-src/src/core/x-verifications/x-verification-rows.ts

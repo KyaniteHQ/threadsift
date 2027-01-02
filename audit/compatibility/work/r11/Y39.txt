@@ -1,0 +1,114 @@
+# Finder Y39
+
+### Y39-1 `empty` bearer state that nobody tells apart
+- Kind: removal
+- What / which older thing it serves: `bearerOf` answers `empty` for an empty `Authorization` header and `malformed` for any other unusable one. The two had different `WWW-Authenticate` values (`Bearer realm=""` and `Bearer error="invalid_request"`), copied from Hono's `bearerAuth`.
+- Places: `src/features/access/core/bearer.ts:14` (`Bearer`), `:18` (`PresentedToken`), `:31` (the early return)
+- Proof: commit 4699b0cb added both kinds with a challenge for each; 8eb99b56 gave every 401 one challenge. The only readers today are `src/http/bearer.ts:25` (`kind === "unknown"` or the one other answer), `src/http/access-steps.ts:50`, `src/http/task-credential.ts:24` and `:37`, `src/features/ai/core/callback-credential.ts:39` (all ask only for `"token"`). No other place in `src/http`, `src/features/access`, `src/features/ai/core` or `src/features/x/http` names `"empty"` or `"malformed"`. Without line 31 both grammars already turn `""` into `malformed`, with the same 401.
+- Needs a step first: none
+
+### Y39-2 Second, stricter bearer grammar for the task callback
+- Kind: unsure
+- What / which older thing it serves: The task routes parse `Authorization` with `EXACT` (`Bearer `, one non-space run), all other routes with `laxValue`. The commit that joined the two parsers kept the second one only so that the answers stayed as before.
+- Places: `src/features/access/core/bearer.ts:9` (`EXACT`), `:11` (`Grammar`), `:30`, `:33`, `:41`, `:43`; the callers that pass `"callback"`: `src/features/ai/core/callback-credential.ts:37`, `src/http/task-credential.ts:24`, `:37`
+- Proof: commit 4699b0cb: "the callback grammar is `Bearer ` and one non-space run, as before, so the token lookup runs for the same requests". The earlier regular expression was `BEARER_CALLBACK` / `BEARER`. `callback-credential.ts:39` still tests the value with `CREDENTIAL` (`tst_...`) and compares its digest, so one grammar admits no wrong credential. The bot sends `Bearer <token>` (`bot/scripts/threadsift.sh:684`), which both accept.
+- Why unsure: the strict form accepts nothing old, it only refuses more. With one grammar the task routes would also take `bearer tst_...` and several spaces, and a value with characters outside the token alphabet would get the challenge `Bearer` in place of `Bearer error="invalid_token"`.
+- Needs a step first: none
+
+### Y39-3 Shape check of the Restore fingerprint keys in the browser
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` skips keys under `threadsift.restore.` that have no database part, a part that is not a whole number, or extra parts. It is what is left of the parser that also read the older keys without a database (`<prefix><id>`).
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:15` (`id`, `...rest`), `:17-19` (the condition); reader `web/src/data/library-switch.ts:16-18`
+- Proof: the only writer is `keyOf` (`library-entries.ts:22`), called with the database name and a numeric Restore id. The name is `lower(hex(randomblob(16)))` (`src/core/schema/access-tables.ts`, `NEW_DATABASE_IDENTITY`), never empty and without a dot. So every key of today's build passes the check. In 7b20cceb the same lines read `parts.length === 1 ? [null, parts[0]]`, and d912940c removed that older form but kept the check around it. The prefix test on line 13 stays, because other `threadsift.` keys share the storage. The part before the first dot is then the database.
+- Effect: a leftover old-form key is now skipped at a library change and stays until sign-out (`forget` removes by prefix). Without the check it goes at the next library change.
+- Needs a step first: none
+
+### Y39-4 Column default of the reading language
+- Kind: removal
+- What / which older thing it serves: `DEFAULT 'en'` on `ai_settings_revision.language` filled the existing row when `0002_one_digest.sql` added the column to databases that already had it.
+- Places: `src/core/schema/ai-settings-tables.ts:55` (`.default(DEFAULT_READING_LANGUAGE)`), import `:11`; constant `src/core/contract/reading-language.ts:35`; `migrations/0002_one_digest.sql:93`; the row `migrations/0000_library.sql:1612`, which names no language
+- Proof: the table has one row, and only the migration inserts it. The app only updates it (`languageSet`, `src/features/ai/core/ai-settings-revision.ts:37`), and the Export and Restore table list marks it as a Provider choice that is not copied (`test/backup-tables.test.ts:46`). In one baseline the insert can write `'en'` itself.
+- What stays: the first language `en` as a value, and the constant for the sample task (`src/core/compose/bot-kinds.ts:16`).
+- Also: `languageColumn` (`ai-settings-tables.ts`, just above the table) writes its CHECK inside the column type, the form that `ALTER TABLE ... ADD` needs. In a baseline it can be a normal table check. The rule itself stays.
+- Needs a step first: part of the one baseline of the migrations. `test/restore-worker-fixtures.ts:26` inserts the row without a language and has to name one.
+
+### Y39-5 `0003_passkeys.sql` as a step of its own
+- Kind: removal
+- What / which older thing it serves: one link of the chain of migrations; it adds two tables to databases made before passkeys.
+- Places: `migrations/0003_passkeys.sql:1-15`
+- Proof: an empty database needs only the end state. Both tables and the unique index belong to current sign-in (`src/features/access/core/passkeys.ts`) and move into the baseline.
+- Needs a step first: the single baseline of roadmap item 1, with the migration records of each real database rewritten.
+
+### Y39-6 "not built" exemption of the doc check
+- Kind: removal
+- What / which older thing it serves: a doc line that says "not built" may name a path that does not exist. It served the earlier spec and architecture pages with their "Not built" lists.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`), `:152` (`PLANNED.test(text) ? [] : refs`)
+- Proof: no tracked Markdown file holds "not built" in any case today (`git grep -i 'not built' -- '*.md'` finds nothing), so the condition is always false. The commit that added the check (6b807cb8) describes the exemption; the last commits that touch such lines are the doc trims up to 3f025dee. No rule in `docs/` or AGENTS.md was found that offers the phrase.
+- What he loses: a future doc line can no longer name a planned path by saying "not built".
+- Needs a step first: none
+
+### Y39-7 `null` half of a check on a row that is never `null`
+- Kind: removal
+- What / which older thing it serves: none found; a dead condition in a test.
+- Places: `test/clock-set-back.test.ts:101` (`row !== undefined && row !== null`)
+- Proof: `checkRow` returns `Promise<CheckRow | undefined>` (`src/features/x/core/x-check-state.ts`, `checkRead(...).then(([row]) => row)`), so `row !== null` is always true.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/access/core/bearer.ts:21` `laxValue`: agents that call the API send varied headers, and the scheme name is case-insensitive.
+- `src/features/access/core/owner.ts:77` `spentResetCodeIn`: today's owner can leave a used reset code in the configuration.
+- `src/features/backup/core/export-zip.ts:65` `storedZip` answers `null`: a ready Export always has a generation, so it never happens, but it narrows an array read and links to no older form.
+- `src/features/backup/core/restore-files.ts:90` `parseFileKey(key) === null`: a foreign zip can name a key that fits the file pattern but is too long for the store.
+- `src/features/item/core/withdrawal-read.ts:171` `older`: a Digest of an earlier fetch of the same Item, while the new one is open.
+- `src/features/item/core/withdrawal-read.ts:113`, `:200` `selectDistinct`: one Item holds several thread generations at once today.
+- `src/core/contract/article-embed-links.ts:8`, `:29` (`/v/`, `/embed/Tweet.html`): forms that web pages still contain.
+- `src/targets/shared/origin-fetch.ts:4` status 530: Cloudflare's current answer for an origin it cannot reach.
+- `extension/lib/save-state-facts.ts:39`: each state has a current producer in `extension/lib/save.ts`, `save-request.ts` or `refusal.ts`.
+- `src/core/contract/github-contract.ts:15`: each refusal is produced in `src/features/github/core/github-token.ts`, and the web app shows status and counts.
+- `web/src/base/clock-deadline.ts:7` `UNKNOWN_DEADLINE`: a reload after a reset code was written, in the same build.
+- `web/src/paste/use-page-paste.ts:16` `NO_QUEUE`: the page field has no queue, the list has one (`web/src/frame/use-list-actions.ts:89`).
+- `test/route-state.test.ts:26` `/?refreshed=4`: the Share route still sends it (`src/features/paste/http/share-routes.ts:46`).
+- `test/route-state.test.ts:27-28`: the history entry check refuses foreign return addresses, it reads no old form.
+- `tools/checks/doc-refs.ts:8` `UPSTREAM`: three such files exist under `.claude/skills/`.
+- `extension/entrypoints/options/index.html:5` `manifest.open_in_tab`: a build setting of WXT.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/owner.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/ChangeOwnerKeyForm.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/reader/ReaderContents.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/bearer.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/doc-refs.ts
+- read: ~/.cache/threadsift-compat/src/extension/entrypoints/options/settings-section.ts
+- read: ~/.cache/threadsift-compat/src/test/x-api-spend.test.ts
+- read: ~/.cache/threadsift-compat/src/docs/related-items.md
+- read: ~/.cache/threadsift-compat/src/web/src/library/Marked.tsx
+- read: ~/.cache/threadsift-compat/src/extension/entrypoints/options/index.html
+- read: ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-token-api.ts
+- read: ~/.cache/threadsift-compat/src/test/item-polling.test.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/shared/origin-fetch.ts
+- read: ~/.cache/threadsift-compat/src/test/library-hold.test.ts
+- read: ~/.cache/threadsift-compat/src/test/x-verify-stored-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-files.ts
+- read: ~/.cache/threadsift-compat/src/test/route-state.test.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/SKILL.md
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/withdrawal-read.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/digest/core/digest-retry.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/github-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/data/library-entries.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/article-embed-links.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/reading-language.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/ReaderMore.tsx
+- read: ~/.cache/threadsift-compat/src/test/made-picture.test.ts
+- read: ~/.cache/threadsift-compat/src/migrations/0003_passkeys.sql
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/core/correction.ts
+- read: ~/.cache/threadsift-compat/src/web/src/paste/use-page-paste.ts
+- read: ~/.cache/threadsift-compat/src/.github/workflows/check.yml
+- read: ~/.cache/threadsift-compat/src/test/clock-set-back.test.ts
+- read: ~/.cache/threadsift-compat/src/smoke/restore-flow.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/clock-deadline.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-zip.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-refusal.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/known-items.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/save-state-facts.ts
+- read: ~/.cache/threadsift-compat/src/tools/extension-save-target.ts

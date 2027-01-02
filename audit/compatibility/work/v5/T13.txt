@@ -1,0 +1,71 @@
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 13, hunt round 4
+
+Checked at d87f10a4. The two new entries were applied together in a throwaway copy, now deleted: `pnpm run typecheck`, the lint of the changed files, `check:stored-state` and 777 tests in 100 files (Restore, Export, bot, X, AI tasks, comments, Reader) passed.
+
+## Covered
+- H01-16 -> T13-2 (stored Digests), T13-3 (sent Digests)
+- H04-5 -> T13-2, T13-3
+- H06-7 -> T13-2, T13-3, T13-1; its `test/related-picks.test.ts:19` -> CHANGE T13-2 in `v2/T13.md` and R1-T13-1
+- H12-12 -> T13-2, T13-3, T13-1, T13-4
+- P03-1 -> T13-2, T13-3, T13-1
+- Q10-5 -> T13-2, T13-3, T13-1, T13-4
+- Q12-2 -> T13-2, T13-3, T13-1
+- Q13-23 -> T12-1 (`docs/architecture/database-and-search.md:65`), R2-T13-1 (`:54`, stays)
+- U5-6 -> T13-2, T13-3, T13-1
+
+The script calls `src/core/contract/digest-schema.ts:9-16` a place in no known entry. It is in T13-2 and T13-3, which write it as `:9,11` and `:13-16`.
+
+H04-5, H06-7, H12-12, P03-1, Q10-5, Q12-2 and U5-6 want to refuse a longer list from a caller. None brings a new argument against T13-3 ("stays"): the bot still reads the limits 12 and 1,200 in the JSON schema of its X link task, so a bot that sends 6 points follows today's instructions.
+
+H04-21 and U1-6 are the new entries.
+
+## Changes to known entries
+None.
+
+## New entries
+### R4-T13-1 The reason "older" for comments that are shown without a Digest
+- Verdict: delete now
+- Merged from: H04-21
+- What it is, and which older thing it serves: when no Digest covers a saved thread, the Reader shows the comments with a line that says why. One of the five reasons is "Showing comments without the digest because it was made from earlier text." It is for an Item that holds a Digest, while the thread that this Digest was made from is not stored. Today a Digest and its thread are always stored under the same number, so no Item gets there. Commit 2b9ec70d (2026-11-14, #366) brought it in, when Reddit threads were also stored. The commit that ended the need was not traced.
+- Places:
+  - `src/core/contract/comment-view.ts:8` (`UnfilteredCauseSchema`): delete `"older"`
+  - `src/core/contract/comment-view.ts:73` (`ThreadReport.digest.stored`): delete
+  - `src/core/contract/comment-view.ts:86` (`causeOf`): drop `stored`; `:89` with the blank line after it: delete
+  - `src/features/item/core/item-detail.ts:57` (`stored: stored !== undefined`): delete. The variable `stored` stays, because `readerDigest(stored)` uses it
+  - `src/features/item/core/thread-read.ts:163` (`keptNodesOfItem`): delete `stored: published,`
+  - `web/src/reader/reader-text.ts:93` (`UNFILTERED_NOTES.older`): delete
+  - `test/comment-view.test.ts:133,136` (`causeOf`): drop the parameter `stored` and its use; `:145`: delete `stored: false,`
+  - `test/comment-view.test.ts:157` (title): remove "before an older stored one"; `:160-164`: the calls become `causeOf("pending")`, `causeOf("failed")`, `causeOf("none")`, `causeOf("none", false)`; `:166`: delete `"older"`
+  - No change: `src/features/item/http/item-detail-route.ts:32` describes `unfiltered` without its reasons. No other file of the web app, the Extension, the bot or the skills names the value.
+- Proof:
+  - `causeOf` runs only for the view `unfiltered`, which needs `published` to be false (`standingOf`, `comment-view.ts:172-181`). `published` means that a thread row has the number of the Digest (`digestCoversThread`, `src/features/item/core/thread-generation.ts:30-35`). So the reason needs a Digest without a thread row of its number, beside comments of another number.
+  - Only X Items have threads. Their text and their thread are written in one batch (`publishFetched`, `src/features/item/core/item-publish.ts:53-107`; `src/features/item/core/supplied-publish.ts:49-88`). A page cannot be sent for an X address (`pageHostRefusal`, `src/core/contract/supplied-page.ts:31-35`), and pasted text is for Reddit only (`src/features/item/core/pasted-text.ts:74`). So an X Item has no Digest source without a thread.
+  - A newer thread is stored beside the one of the Digest, never in its place: `supersededDeletes` spares the number of the stored Digest (`src/features/item/core/thread-store.ts:67-83`). `digestCarried` moves the Digest only to a number whose thread was written just before. A new Digest deletes the threads of other numbers and keeps its own (`selectionWrites`, `thread-selection.ts:69-95`).
+  - Each write that removes or renumbers threads deletes the Digest in the same batch: `contentWithdrawn` (`src/features/x/core/x-check-withdraw.ts:48-50`) and `itemRedigested` (`src/features/x/core/x-redigest.ts:17-18`).
+  - Ran: a query at the end of every test Instance in 103 test files (688 tests: saves, X threads and withdrawals, Digests, Highlights, Restore, the bot). It looked for an Item with comments and a Digest but no thread row of the Digest's number. It found none, while 40 Instances held a Digest with its thread. In another run (317 tests in 62 files), an error thrown for an `unfiltered` view with a stored Digest fired only in the unit test that builds the state by hand.
+- What you tried to save it:
+  - The finder's reason is different and weaker: that a marker or an open job always comes first. That does not hold. The outcome is "none" while a fetch is open (`DIGEST_ACTIVITY`, `src/core/digest-state/digest-stored.ts:96`), so a link pasted again during a Digest of a newer thread has an older Digest and the outcome "none". But the Reader then shows the thread of the older Digest as `kept`, because that thread is still stored.
+  - A Digest that is ahead of its Item, which T11-1 treats: the rule `current` hides it, and T11-1 shows that today's build makes none.
+  - A zip altered by hand: Restore compares no two tables here, so it can bring such a pair. Nothing is refused today either. Afterwards the line says "Showing comments without a digest."
+- Must keep working, and how to check it: the other four reasons, and the thread of an older Digest that stays shown until the new one is ready. Run `pnpm run typecheck`, `test/comment-view.test.ts`, `test/save-again.test.ts` and the `test/x-*.test.ts` files.
+- Step first: none. To see whether an old row exists: `select d.item_id from digests d where exists (select 1 from thread_comments c where c.item_id = d.item_id) and not exists (select 1 from threads t where t.item_id = d.item_id and t.generation = d.generation);`. If it lists an Item, nothing breaks. Its line only gives a less exact reason until the next Digest.
+- Goes before or with: independent. T11-1 edits `thread-read.ts` and `thread-generation.ts` too; either can come first.
+- Rough lines that go: 5 in the code, 2 in the test
+
+### R4-T13-2 The list of open posts in the progress of an X check
+- Verdict: delete now
+- Merged from: U1-6
+- What it is, and which older thing it serves: `progressOf` says how far the check of an X thread is. For `asking` it also returns the list `pending` of posts that X has not confirmed yet. The product never reads that list. No older version is known behind it.
+- Places:
+  - `src/features/x/core/x-verify-state.ts:14` (`Progress`): becomes `| { readonly kind: "asking" }`
+  - `src/features/x/core/x-verify-state.ts:95,97` (`progressOf`): becomes `if (unjudged(posts, judgedSoFar).length > 0) return { kind: "asking" };`. `posts` stays, because the counts below use it
+  - `test/x-verify.test.ts:45-51`: check `progressOf(CHAIN, judged).kind`, and compare the ids of `sliceOf(CHAIN, judged)` with `[SECOND, THIRD]`; `:7`: import `sliceOf`
+  - Stay: `unjudged`, `postsOf`, and the local `pending` in `sliceOf` (`:66`)
+- Proof: `progressOf` has three callers, `src/features/x/core/x-verify-job.ts:29` and `:66` and `src/features/x/core/x-verify-publish.ts:38`. Each reads only `kind` for `asking`. The posts of the next slice come from `sliceOf` (`src/features/x/core/x-verify.ts:186`), which works out its own list. `Ending` in `x-verify-publish.ts:24` leaves `asking` out.
+- What you tried to save it: a log line or a message that counts the open posts. There is none; `x-verify-slice` reports `requests`, `judged` and `unavailable`. The test loses nothing, because `sliceOf` gives the same two posts in the same order.
+- Must keep working, and how to check it: a thread is shown only when every post was judged. Run `pnpm run typecheck`, `test/x-verify.test.ts` and the other `test/x-*.test.ts` files.
+- Step first: none
+- Goes before or with: nothing. It does no harm if it stays.
+- Rough lines that go: 1

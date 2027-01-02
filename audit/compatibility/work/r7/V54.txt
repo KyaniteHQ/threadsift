@@ -1,0 +1,125 @@
+### V54-1 Upgrade tests for 0006
+- Kind: removal
+- The whole file checks conversion from the pre-Tidying jobs table, including an artificial 'bot' wait, an open Export, a deleted high job id and Restore blockers.
+- Places: test/tidy-migration.test.ts:16 NEXT, :18 LIBRARY, :31 conversion, :61 refusal cases.
+- Proof: Both tests require a database built strictly before 0006. A fresh baseline has no jobs table to rebuild or earlier runs to terminate. The current wait name is 'grok-bot' (src/core/contract/job-contract.ts:60). Keep the runner and fresh-install checks.
+- Needs a step first: With owner approval, check each Instance for unfinished Restores and Exports, resolve them, stop writers, convert and verify data and migration records once, and prove a new Export restores before retiring old copies (roadmap.md:7).
+
+### V54-2 Screenshot info owner key
+- Kind: unsure
+- The screenshot server writes a sample owner key and the shooter requires it even though it authenticates by cookie.
+- Places: tools/screenshots/serve.ts:37 seededInfo, tools/screenshots/info.ts:11 InfoSchema.
+- Proof: tools/screenshots/shoot.ts:64,105-107,175 uses ids, base and cookie or a signed-out session. The layout-check instructions at .claude/skills/layout-check/SKILL.md:26-30 use the cookie. Commit ea72726c deliberately exposed the key, so manual sign-in after signing out could still need it. Keep the separate tools/ui-notes/serve.ts:26 key export.
+- Needs a step first: Confirm whether manual screenshot sessions use the key. If unused, drop both the field and requirement together.
+
+### V54-3 Retired post target in projection fixture
+- Kind: removal
+- Replace the fixture's literal "post" with POST_KEY.
+- Places: test/reader-text.test.ts:172, web/src/reader/highlight-target.ts:8,16.
+- Proof: de5a7793 changed the post key from "post" to "#post" because bare comment ids can be "post". OriginalPost passes POST_KEY (web/src/reader/OriginalPost.tsx:41). The fixture renders a post but tests only projection with no spans, so the wrong key passes. Preserve "post" as a possible comment id and as the API target kind.
+- Needs a step first: none
+
+### V54-4 Second X paste accepts an impossible refresh
+- Kind: removal
+- Drop the Refreshed alternative from this smoke assertion.
+- Places: smoke/saved-page-flow.ts:80-93 pasteXLink.
+- Proof: smoke/smoke.spec.ts:26-37 uses a fresh Instance with neither X reader configured, before submitting any thread. Both pastes send only the link. The no-reader result is not-requested (src/features/x/core/x-source-reader.ts:61-72), while web/src/paste/paste-card.ts:119-126 requires fetch ok for Refreshed. Keep Already saved here and both outcomes in the product.
+- Needs a step first: none
+
+### V54-5 Unread revision after pasting or clearing text
+- Kind: removal
+- The owner PUT text route sends itemRevision on success, including retries, but its caller ignores the body.
+- Places: web/src/data/keeping-api.ts:84-101 sendPastedText, src/features/item/http/pasted-text-routes.ts:31,56, src/features/item/core/pasted-text.ts:31,76,129,143.
+- Proof: Both callers reload (web/src/reader/PastedText.tsx:46-54,142-145). Neither takes the returned revision. Remove the response-only revision, preserving the missing-row check in src/features/item/core/item-revision-read.ts:22, the request revision guard at src/features/item/core/pasted-text.ts:78,132 and identical-text retry. Keep success status 200 as checked in test/pasted-text.test.ts:190-196.
+- Needs a step first: none
+
+### V54-6 Whole Highlight in a failed deletion
+- Kind: removal
+- The owner DELETE conflict returns target, selector, status and attached start that the Reader never applies.
+- Places: web/src/data/keeping-api.ts:56-58,73-74 dropHighlight, web/src/reader/Highlights.tsx:154-157 useRemove, src/core/contract/highlight-contract.ts:71, src/features/item/http/highlight-routes.ts:121-122,173.
+- Proof: The sole consumer updates only id and note. The request already names the id. src/features/item/core/highlight-removal.ts:51-57 constructs a full Highlight and test/highlight-note.test.ts:158 pins that response. Narrow the conflict contract and assertion to the current note including revision, retaining the 409 refusal, error and conflict UI. Successful creation still uses a full Highlight.
+- Needs a step first: Deploy client and server together and reload open tabs. The existing parser expects the full object.
+
+### V54-7 Unreachable saving arm in typedAttempt
+- Kind: removal
+- The helper handles typing during a save after the reducer has already excluded it.
+- Places: web/src/reader/note-state.ts:82-98,115-118.
+- Proof: The only caller returns state first for saving. Pass the narrowed attempt to the helper so the exhaustive switch remains checked. Keep the outer guard, including for typing simulated by test/note-orders.test.ts:94-99.
+- Needs a step first: none
+
+### V54-8 Terminal check after null conflict check
+- Kind: removal
+- Remove only the final isOver condition in take-newer.
+- Places: web/src/reader/note-state.ts:124.
+- Proof: Both terminal answers clear newer at :69-72. Reads cannot restore it while terminal (:104), and typing preserves it. Thus the first null test already covers both cases. Keep isOver for saving eligibility and reads.
+- Needs a step first: none
+
+### V54-9 Empty remove row fallback
+- Kind: removal
+- RemoveAction has a second empty-list return.
+- Places: web/src/reader/HighlightAction.tsx:195-207,251-266,279.
+- Proof: Popover returns null for an empty removal before rendering its sole RemoveAction. Keep that parent check and the dismissal effect. Express nonempty rows at the child boundary so its single-row path needs no further fallback.
+- Needs a step first: none
+
+### V54-10 Unused test request log output
+- Kind: removal
+- The opened helper returns the raw sent array as well as a counter.
+- Places: test/highlight-note-box.test.ts:118-120,165-166.
+- Proof: All callers in this file take only count, notes, writtenElsewhere or afterAnswer. Keep the local array used by count. The GET fallback at :120 also serves no current write in this fixture, since web/src/base/calls.ts:103,135 supplies an explicit method and the assertions count only DELETE and PUT.
+- Needs a step first: none
+
+### V54-11 Unused observer stub
+- Kind: removal
+- Drop WATCHER.unobserve from the popup test double.
+- Places: test/popup-page.ts:11,36-38.
+- Proof: Only test/highlight-note-box.test.ts:76 uses popupPage. The popover observes and disconnects (web/src/reader/use-placed-popover.ts:29-34,44-48). No web source calls unobserve.
+- Needs a step first: none
+
+### V54-12 Empty strings for fixed fixture elements
+- Kind: removal
+- Two fixture destructurings silently substitute empty strings for positions always present.
+- Places: smoke/saved-page-flow.ts:32-36,129 PARAGRAPHS, test/highlight-note-box.test.ts:37 BEFORE and AFTER.
+- Proof: The smoke array has two literal sentences followed by filler. test/passage-fixtures.ts:8-12 surrounds the supplied separator with two fixed strings, so splitting always gives both parts. Use a tuple or assert presence to preserve type narrowing.
+- Needs a step first: none
+
+### V54-13 Optional dispatch of fixed test actions
+- Kind: removal
+- The optional calls in press treat missing action functions as a second way to decline a step.
+- Places: test/note-orders.test.ts:93-108,151-152.
+- Proof: ACTIONS.send always defines both keys and is never mutated. Preserve the null result from an ineligible Keep mine, the subsequent Save attempt and its possible null result. Only the missing-function paths and trailing null coalescing are dead.
+- Needs a step first: none
+
+## Looked old but stays
+- test/x-passage-marks.test.ts:34 and test/x-withdraw-item.ts:81 cover current Markdown re-projection and shared post ids across Items. The latter is called by test/item-reads-neighbour.test.ts:54 and test/item-withdraw-neighbour.test.ts:142.
+- tools/checks/writes/derived-rows.ts:101,223 keeps a current verification wait (src/features/x/core/x-verify-job.ts:45) and retries after a provider change (src/core/digest-state/digest-sweep.ts:71-78).
+- web/src/data/keeping-api.ts:71,120-130 handles another tab deleting a Highlight and a Restore changing the library. Note conflicts and lost answers still occur on one build.
+- web/src/reader/Highlights.tsx:219,272-297 keeps the editor alive across a missing row and supports visitors without editing. web/src/reader/ReaderMine.tsx:33-37 varies Note visibility by viewer.
+- web/src/reader/highlight-ids.ts:12 can receive a list entry without data-highlights through web/src/reader/HighlightList.tsx:36 and web/src/reader/HighlightAction.tsx:36.
+- web/src/reader/place-popover.ts:56,79 allows the test popover outside the Reader (test/highlight-note-box.test.ts:58-72). A range can also lose visible rectangles when a mark is redrawn.
+- web/src/reader/highlights-context.ts:81 has both initial states in use by web/src/reader/Comments.tsx:102 and web/src/reader/CodeBlock.tsx:53.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/tidy-migration.test.ts — read
+- ~/.cache/threadsift-compat/src/test/x-passage-marks.test.ts — read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-item.ts — read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/derived-rows.ts — read
+- ~/.cache/threadsift-compat/src/tools/screenshots/info.ts — read
+- ~/.cache/threadsift-compat/src/tools/screenshots/serve.ts — read
+- ~/.cache/threadsift-compat/src/smoke/saved-page-flow.ts — read
+- ~/.cache/threadsift-compat/src/test/highlight-note-box.test.ts — read
+- ~/.cache/threadsift-compat/src/test/note-orders.test.ts — read
+- ~/.cache/threadsift-compat/src/test/popup-page.ts — read
+- ~/.cache/threadsift-compat/src/test/reader-text.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/data/keeping-api.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/HighlightAction.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/HighlightList.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/HighlightNote.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/Highlights.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/NoteBox.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderContent.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/SelectionActions.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-ids.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-target.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlights-context.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/note-state.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/place-popover.ts — read

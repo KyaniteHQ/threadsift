@@ -1,0 +1,84 @@
+New removals: 2, new places or corrections: 1, new unsure: 0, new stays: 3
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted. There the two new removals and the change were made together. Both type checks, lint on the four changed files and `check:writes` passed. So did 17 affected test files (188 tests), among them check-writes, codex-outcome, item-saved-rules and the GitHub, token and Claude files.
+
+## Covered
+- H02-5 -> T23-1 (with its change about `.cm-head`)
+- H02-9 -> T23-3 (the question about restored markers is answered there: a marker below a hidden reply then shows, and nothing fails)
+- H02-10 -> T23-7 (with its change, which lists the unmatched ids from agents and the detached Highlights), T23-6
+- H07-5 -> T23-1 (title of the storage test), T23-7 and T23-2 (ids and authors of the test rows)
+- H08-10 -> T23-7
+- H11-4 -> T23-8
+- H12-6 -> T23-1
+- Q12-10 -> T23-1 (`item-note.ts`, `Comments.tsx`, `KeptComment.tsx` and the format test), T23-2 and T23-7 (`test/noted-library.ts:33-34`). The notes of `test/noted-library.ts` still hang on a Reddit Item in a database without foreign keys. Nothing reads that as Reddit after T23-1, so no further change is needed.
+- Q14-35 -> R6-T29-1 (Around), R5-T12-2 (HeldLinks), R5-T29-4 (Opened), R5-T23-6 as changed in `k7/T29.md` (Refusal)
+- Q14-38 -> R5-T22-2 (Texts, Call), R5-T30-4 (StubProvider); for Named, isDatabase and raises see the change to R5-T23-6 below
+- U1-38 -> R6-T23-4 (stays, tidying only)
+- U3-46 -> R5-T23-119 (stays)
+- Y18-10 -> R5-T23-104 (stays)
+- Y20-1 -> T23-8, and T03-2 for `THREAD_SOURCES`
+- Y32-9 -> R5-T23-17 (stays)
+- Y44-9 -> R5-T23-4 and R5-T23-119 (both stay)
+- Y46-1 -> T01-1 (the whole migration file and which of its statements no baseline takes over), T20-1 (scope conversion), R5-T23-120
+- Y53-1 -> T23-1
+- Y55-4 -> R5-T23-15 (stays)
+- U5-22, the `kept` part -> R5-T23-14; the rest is R7-T23-3 below
+
+## Changes to known entries
+
+### CHANGE R5-T23-6
+- From: Q14-38
+- Add places:
+  - `tools/checks/writes/source-model.ts:30` (`Named`): delete only `export`. Keep the type for lines 215, 255, 279 and 293.
+  - `tools/checks/writes/source-writes.ts:92` (`isDatabase`): delete only `export`. Keep the function for lines 573, 588, 843, 923, 953 and 1004.
+  - `tools/checks/writes/source-writes.ts:160` (`raises`): delete only `export`. Keep the function for line 471.
+- Correct: the change in `k7/T29.md` already turned the other three exports of this entry into removals and left these three alone without a reason of their own. They are the same case as `Texts` and `Call` in R5-T22-2. All imports from the two files, in `tools/checks/writes/` and in `test/check-writes.test.ts:8` and `test/check-writes-guards.test.ts:3-5`, take other names. `isDatabase` in `tools/checks/lint/state-owner.ts:113` is a separate function. Ran: type checks, lint, `check:writes` and both check-writes test files passed.
+- Verdict changes to: delete now for these three as well. Class B: no file imports them.
+
+## New entries
+
+### R7-T23-1 Turning a successful JSON parse without a value into null
+- Class: A (the JSON helper of the CLI Providers, merged into the common one in 5c7f0651)
+- Verdict: delete now
+- Merged from: H02-17
+- What it is, and which older thing it serves: `parsedJson` returns the parsed data, or null when the text or its shape is wrong. It also turns a successful result of `undefined` into null. That part comes from the old CLI helper, which wrote `schema.safeParse(JSON.parse(text)).data ?? null`. There `undefined` was the sign of a failed parse. Today the test of `success` does that job.
+- Places:
+  - `src/core/kernel/parsed-json.ts:11` (`parsedJson`): becomes `return result?.success === true ? result.data : null;`
+- Proof:
+  - JSON has no `undefined`, so only a schema that turns a valid value into `undefined` could reach the default. I looked at every call in `src` (`git grep "parsedJson("`). Each passes an object, array or record schema, a transform that returns an object (`src/features/github/core/github-fetch.ts:35`), `z.json()` (`src/features/ai/core/bot-task-apply.ts:16`) or `z.unknown()` (`src/targets/node/codex-protocol.ts:156`). None gives `undefined`.
+  - 5c7f0651 (2026-11-08, #162) joined the GitHub helper, which had no such default, with the CLI helper. Its message says that the null is kept "as the CLI copy did".
+- What you tried to save it: the text `null` (the data is null, with or without the default); damaged text or a wrong shape (`success` is false or the result is null, so the last branch answers); an optional field that is missing (the object around it is still there).
+- Must keep working, and how to check it: null for damaged text and for a wrong shape. `src/core/contract/json-text.ts` and `tools/answer-json.ts`, which has its own `parsedJson`, stay as they are. Run `pnpm run typecheck` and `test/codex-outcome.test.ts`. Ran: passed, and no type had to change.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 (one default)
+
+### R7-T23-2 A fixed X note for a fetch that gave up
+- Class: B
+- Verdict: delete now
+- Merged from: Y37-5
+- What it is, and which older thing it serves: two functions accept the X note of a failed fetch as a fixed word, as an SQL expression or as null. Nobody passes a fixed word. No older caller was found that did.
+- Places:
+  - `src/features/item/core/fetch-result.ts:47` (`failedFetch`, `xNote`): take out `XReadNote |`, so that `SQL<XReadNote | null> | null` is left
+  - `src/features/item/core/fetch-result.ts:63` (`gaveUpFetch`, `xNote`): the same. Run the formatter afterwards, because the parameters may then fit on one line.
+- Proof:
+  - `failedFetch` is private and has two callers: `rateLimitedFetch` passes null (`:57`), and `gaveUpFetch` passes on its own value (`:68`).
+  - `gaveUpFetch` has one caller in `src`, `src/features/fetch/core/fetch-job.ts:22`. It passes the answer of `gaveUpNote` or null. `gaveUpNote` is typed as SQL (`src/features/source/core/source-reader.ts:34`), and its only maker is `src/features/x/core/x-source-reader.ts:74`. The tests pass null (`test/item-saved-rules.test.ts:82,90`).
+  - The type came with 1d8694be (2026-11-14, #361). Its two callers already passed `botFailureNote(job.id)` and null.
+- What you tried to save it: the fixed note `bot-unavailable`. It goes through `withdrawnFetch` (`src/features/x/core/x-intake-writes.ts:66`), a different function with its own type.
+- Must keep working, and how to check it: the import of `XReadNote` and `withdrawnFetch` at `fetch-result.ts:16-26` stay (T24-1 as changed in `v3/T24.md` narrows that one on its own). Run `pnpm run typecheck`, `test/item-saved-rules.test.ts` and `test/item-withdraw-neighbour.test.ts`. Ran: passed.
+- Step first: none
+- Goes before or with: independent of T24-1
+- Rough lines that go: 0 (two parts of a type)
+
+### R7-T23-3 Titles in test Items that have no Digest
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U5-22. With `noDigest`, `title` is never sent (`test/library-fixtures.ts:179-189`, used at `test/restore-rows.test.ts:37` and `test/related-picks.test.ts:204`). To drop the unused titles, the one `Fixture` type has to become two variants.
+
+### R7-T23-4 The text `{}` as the tally of an Export in tests
+- Verdict: stays
+- Class C, stays (tidying only). Merged from Y16-13. The column is required, so another value would have to stand there (`test/export-run-states.test.ts:48`; the same filler is at `test/clock-set-back.test.ts:119`, `test/daily-copy-races.test.ts:228`, `test/export-cleanup.test.ts:33,72`, `test/library-change-triggers.test.ts:107` and `test/x-withdraw-order.test.ts:57`). It is no old form that code still accepts: `tallyOf` refused `{}` also before d912940c dropped the column's default.
+
+### R7-T23-5 An empty name for a library without an identity
+- Verdict: stays
+- Class C, stays (tidying only). Merged from Y22-13. The row always exists, as R4-T23-1 shows, but `src/core/waiting-links/waiting-rows.ts:66` needs a string from an indexed read. Using `libraryName` there puts another check in its place. Today an empty name matches no library, so the save is refused.

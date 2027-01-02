@@ -1,0 +1,26 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# T29: results of hunt round 10
+
+Checked against the code at d87f10a4. "Tried in a copy" means: changed in a throwaway copy, now deleted, and type-checked there. No test files were run.
+
+## Covered
+- U2-6 -> R1-T29-2 (`bearerOf`, `partJson`, `callOk`, `activateOwnerKey`, `markPlugins`), R5-T29-3 (`parsedOrNull`, which goes as a whole), R5-T23-117 (`through = []` of `asksFor`, `tools/checks/writes/source-writes.ts:1049`), R7-T29-2 (stays: `also?` of `whileHolding`, `written` and `credentials`, `signal?` of `parsedOrGone`) and R7-T31-2 (stays: `masthead?`). R1-T29-2 also says why the defaults of `deferredDue`, `cliRefusalText` and `verifiedText` stay: they get `undefined` today. What is left, `taken?` in two functions, is R9-T29-1 below.
+- U3-7 -> T16-2 (it lists every line of the branch, the imports, the row in the state table and the test event; the verdict "my choice, delete after a step" holds)
+- Y05-5 -> R5-T29-106 (same 11 values). `web/src/settings/restore-api.ts:18,24-30` and `src/features/backup/http/restore-routes.ts:121` need no edit, because they use the narrowed type and schema. Line 167 is changed by R5-T29-103. Tried in a copy: the two edits of R5-T29-106 bring no type error.
+- Y05-8 -> T29-14 (stays, with its change of round 3: the login redirect needs the GET, and the link in the address is a feature of the first commit). `method === "POST"` at `src/features/paste/http/share-trust.ts:9` is what keeps a GET from saving, so it stays too. The find's line 32 does not exist in that file.
+- Y08-9 -> T29-10 and T29-11 (both "delete now"). The columns at `src/core/schema/access-tables.ts:45,78` are no places to change: a request field that becomes required does not change what is stored. The advice to keep the default in `createToken` is answered by T29-11, which gives the bot's token its budget at `src/features/ai/core/bot-install.ts:85`.
+- Y13-5 -> T29-10
+- Y14-7 -> T29-16 (stays: part of the documented answer of `GET /api/v1/items/{id}`). The import of `SOURCES` at `src/core/contract/related-contract.ts:3` stays with the field.
+- Y42-9 -> R2-T29-3 (stays: the stricter reading serves no older build, and merging the two would be tidying only). `test/bot-task-route.test.ts:49-78` tests today's 401 answers and stays.
+- Y50-8 -> T29-11 (`DEFAULT_TOKEN_BUDGET` at `src/core/contract/agent-token-contract.ts:22` stays there too, for the bot's token and the form)
+- Y53-3 -> R1-T29-2 (both lines of `markPlugins` are listed)
+
+## Changes to known entries
+None.
+
+## New entries
+### R9-T29-1 The optional `taken` snapshot of `anchoredOutcomeAt` and `anchoredOnKeptComments`
+- Class: C. Verdict: stays. Merged from: U2-6 (its `taken?`). Places: `src/features/item/core/highlight-anchoring.ts:113`, `src/features/item/core/highlight-publish.ts:51`.
+- Tidying only: callers pass a value whose type allows `undefined`, so `?` would only become `| undefined`. In `anchoredOutcomeAt` the `?` is also needed once T30-15 is done: `anchoredOutcome` then calls it without a snapshot (`highlight-publish.ts:38-43`), and a copy with both changes fails the type check there.
+

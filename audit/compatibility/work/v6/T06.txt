@@ -1,0 +1,144 @@
+New removals: 6, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H06-4 -> T06-1 (v4 change at `restore-lifecycle.ts:82`). The caller at `src/features/backup/core/restore-state.ts:62` still needs the shared eligibility test. The open slot prevents superseding a paused run.
+- H06-5 -> T06-1. Keep the newest check for an unwritten failure and the stale-id test at `test/restore-lifecycle.test.ts:299-302`. The held failure and the undo at lines 304–305 go together.
+- H07-7 -> T06-1 and T06-2, including the v4 correction to discard the promise reset. A retry opens a new zip.
+- H07-8 -> T06-1. Upload writes require uploading and use versioned keys (`src/features/backup/core/restore-upload.ts:67-73`). Even external replacement with a valid different manifest still hits the release check on reopening. Without the special translation at `src/features/backup/core/restore-check-unit.ts:106-119` the error goes through retries to paused, retaining the hold and Cancel. No special failed state is required.
+- H08-19 -> T06-2. The loss is the specific overlap during a deploy. Finish or cancel Restores and stop old runners before migration. Keep one read per attempt.
+- H09-11 -> T06-1. The entire held switch goes. Keep ordinary failed projection and validation at `src/features/backup/core/restore-state.ts:170-175` and `src/core/contract/restore-contract.ts:265-268`.
+- Q12-2 -> T01-1 and T06-3. Replace the container rollback proof independently when retiring the whole fixture.
+- Q12-3 -> T01-1 and T06-3. Preserve job ids and sequence during conversion.
+- Q4-31 -> T06-1. All eleven alternatives disappear with the held switch. Initial refusals stay.
+- Q5-12 -> T06-4 (also T04-6 and T04-7). Retain retry through cancelling and check for unwritten undo rows as in v2.
+- S43-4 -> T06-4. `test/restore-lifecycle.test.ts:213,229` derive the cases from the move lists. Neither requires another edit.
+- S56-2 -> T01-1, T06-3 and T10-13. Fold the nullable columns into the baseline and preserve their current null meanings.
+- U5-3 -> T01-1 and T06-3.
+- U5-5 -> T01-1 and T06-3. Current Highlight note operations stay.
+
+## Changes to known entries
+None.
+
+## New entries
+
+Checked on d87f10a4. In a disposable copy with the six removals, the second raised-column check omitted for comparison and two expected counts adjusted, `pnpm --config.verifyDepsBeforeRun=false run typecheck` passed using linked dependencies. Both `check-writes.ts` and `check-stored-state.ts` passed. Single-file Vitest runs passed for `digest-model` (8), `grok-bot-provider-runner` (2), `restore-highlights` (1), `restore-steps` (4), `restore-cancel` (1), `check-writes` (115) and `openapi` (3). These were local tests. No deployed Instance or installed client was inspected.
+
+### R5-T06-1 Restore progress counts outside the tables phase
+- Verdict: delete now
+- Merged from: Q4-29
+- What it is, and which older thing it serves: Unused counts sent on every running status outside table copying. No specific older client identified.
+- Places:
+  - `src/core/contract/restore-contract.ts:237-254` (`RestoreStatusSchema`): use a union with two running variants. Require counts for literal `tables` and omit them for `CopyPhaseSchema.exclude(["tables"])`. Two alternatives with the same state cannot share a state-only discriminator.
+  - `src/features/backup/core/restore-state.ts:138-146` (`runningStatus`): parse phase once and add `countsOf(run).restored` only for tables.
+  - `src/features/backup/http/restore-route-text.ts:71` (`STATUS_DESCRIPTION`): limit running counts to tables. Line 73 describes Start.
+- Proof: The running shape dates to ee2b375f (#428, 2026-11-15), with the current count schema in d912940c (#1400, 2026-12-28). A tree search for `.restored`, `restored:` and `RestoreStatus` finds running progress read only under the tables condition at `web/src/settings/RestoreBlock.tsx:93`. Done independently reads totals at line 64.
+- What you tried to save it: A refresh or a second tab gets the current phase and renders the same branch. The owner route at `src/features/backup/http/restore-routes.ts:76-80,220` derives its schema from the shared contract. No bot, Extension or agent consumer found. Stored tallies still drive record handling at `src/features/backup/core/restore-records.ts:101-117`.
+- Must keep working, and how to check it: Poll GET /api/restore through check, tables, files and done. Require counts during tables and final totals at done. Keep phase validation and the full done schema. See the Restore and OpenAPI runs above.
+- Step first: none. Ship the web parser and server together and reload older tabs.
+- Goes before or with: R5-T06-2 and T06-1 share the status schema and description.
+- Rough lines that go: 2 unconditional fields. Splitting the schema adds lines.
+
+### R5-T06-2 Library flags while another Restore cannot start
+- Verdict: delete now
+- Merged from: Q4-30
+- What it is, and which older thing it serves: Unused status fields inherited from a shared library shape.
+- Places:
+  - `src/core/contract/restore-contract.ts:223-227,248-257` (`Library`, `RestoreStatusSchema`): keep only `database` of the three library fields for running, cancelling and cancel-failed. Keep `database` and `libraryEmpty` for paused.
+  - `src/features/backup/core/restore-state.ts:93` (`LibraryState`): pick the three keys from the none variant. Keep the consistent batch at lines 98–117.
+  - `src/features/backup/core/restore-state.ts:141,165,167,169` (`runningStatus`, `restoreStatus`): send the selected keys instead of spreading the full library.
+  - `web/src/settings/RestoreBlock.tsx:202` (`RestoreBlock`): narrow with `"libraryEmpty" in view` and `"onlyWaitingLinks" in view` before reading each flag.
+  - `src/features/backup/http/restore-route-text.ts:71` (`STATUS_DESCRIPTION`): specify where each flag appears.
+- Proof: Empty-library reporting came with ee2b375f (#428, 2026-11-15), Waiting links with 623d12bd (#1443, 2026-12-30). Searching both keys finds the picker and Waiting links notice gated by `takesZip` at `web/src/settings/RestoreBlock.tsx:176-191,206,228-231`. It returns false for all four states.
+- What you tried to save it: Paused guidance reads emptiness at `web/src/settings/restore-text.ts:167-171`. Cancelled text needs it at `RestoreBlock.tsx:46`. Reloading an upload can offer the picker. Keep those, every database identity, and server-side eligibility checks even when another tab changes the library.
+- Must keep working, and how to check it: Check paused guidance before and after writes, cancellation, and the picker on an empty library versus a Waiting links notice. See the Restore and OpenAPI runs above.
+- Step first: none. Update the web parser and server together and reload older tabs.
+- Goes before or with: R5-T06-1 and T06-1.
+- Rough lines that go: 7 field occurrences on the wire, no net source saving expected.
+
+### R5-T06-3 Counting the last failure on a closed job
+- Verdict: delete now
+- Merged from: S36-12
+- What it is, and which older thing it serves: A closing write records an extra failure after the retry decision. Only test expectations consume that final increment.
+- Places:
+  - `src/core/jobs/job-outcome.ts:144` (`SettledOutcome`): remove `failedAttempt`.
+  - `src/features/digest/core/digest-post-text.ts:26-31` (`unreadableText`): return the guarded marker outcome directly.
+  - `src/features/fetch/core/fetch-settle.ts:9` (`rateLimitGaveUp`): keep just the writes.
+  - `src/features/ai/core/guarded-outcome.ts:115` (`refusalOutcome`): return `outcome`. Keep the retry decision above.
+  - `src/core/jobs/job-finish.ts:73,80,91,124,131,210` (`finish`, `exhaust`, `writeOutcome`): remove the attempts arguments, property and arithmetic. Retain the stale-input requeue at line 138.
+  - `src/core/jobs/job-engine.ts:130,156` (`exhaust` calls): drop argument four in both cases.
+  - `src/core/jobs/job-close.ts:28,33` (`closeJob`): remove the parameter and set `CLOSED_JOB` alone. Leave the last live count stored.
+  - `test/digest-model.test.ts:100-115` (busy Provider): expect 2 on done or assert the counter only while queued. Keep the provider-down marker on the third failure.
+  - `test/grok-bot-provider-runner.test.ts:85-87` (gave up): expect done with 2 or assert just done here. Keep both retry assertions.
+- Proof: 4f94e1c5 (#25, 2026-11-06) recorded attempts at closure. 924acf47 (#85, 2026-11-07) added `failedAttempt`. Searches for attempts, outcome flags, closure calls, SQL and file keys show claims select queued or expired running rows (`src/core/jobs/job-engine.ts:56-62`). The job is already done when this value becomes visible. Bulk closure already leaves attempts alone (`src/core/jobs/job-close.ts:39-40`).
+- What you tried to save it: A late runner must still match running and the claim (`src/core/jobs/job-rows.ts:73`). File cleanup protects running attempts only (`src/core/compose/file-cleanup.ts:38-41`). Tidy compares task count while executing (`src/features/catalog/core/tidy-kind.ts:180`). Export watches closure (`src/features/backup/core/library-changes.ts:108-113`) and jobs are excluded from backups. No terminal diagnostic reader found. Direct SQL inspection would see 2 instead of 3 after a third ordinary failure.
+- Must keep working, and how to check it: The unadjusted busy-Provider test failed solely on done count 2 versus 3. Queued counts 1 and 2, final marker and closure matched. Both adjusted suites passed. Keep retry and reclaim increments, logs, file naming and atomic claim checks.
+- Step first: none. Existing terminal values need no rewrite.
+- Goes before or with: all producers and closure callers together.
+- Rough lines that go: about 13.
+
+### R5-T06-4 Repeated paused condition in Resume
+- Verdict: stays
+- Merged from: S43-6
+- What it is, and which older thing it serves: Small duplication in composed SQL. No separate fallback or older state.
+- Places:
+  - `src/features/backup/core/restore-lifecycle.ts:51-69,82,156-170` (`movable`, `KEPT_FOR_RESUME`, release and resume): keep the shared checks apart from the newest condition already in T06-1.
+  - `src/features/backup/core/restore-state.ts:62` (`keepsEveryPart`): keep.
+- Proof: The shared predicate also runs alone. A stale paused view can meet cancellation or a sweep before the parts check. The move itself must require paused when it commits.
+- What you tried to save it: In the combined SQL the duplicate conjunct has no independent effect. Factoring age and state differently only rearranges live checks.
+- Must keep working, and how to check it: Keep expiry, released parts and stale-state refusals in `test/restore-lifecycle.test.ts`.
+- Step first: none
+- Goes before or with: independent of the T06-1 simplification.
+- Rough lines that go: 0
+
+### R5-T06-5 Empty table name in a claim diagnostic
+- Verdict: delete now
+- Merged from: S50-8
+- What it is, and which older thing it serves: Impossible empty-name fallback in one write-check message.
+- Places:
+  - `tools/checks/writes/claim-findings.ts:89,99` (`forgottenRow`): include `write.table === null` in the early return for type narrowing and use `write.table.variable` directly.
+- Proof: `fencesOf` at lines 155–161 filters out every fence without a table. Line 89 exits on zero fences. `tools/checks/writes/source-writes.ts:18` requires a string variable. The checker originated in 4f09c6d6 (#1391, 2026-12-28).
+- What you tried to save it: Unresolved source tables produce no fence. The earlier-read message at line 76 has no such prerequisite and keeps its fallback.
+- Must keep working, and how to check it: Preserve diagnostics for missing claims. The write checker and all 115 write-check tests passed.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one fallback expression
+
+### R5-T06-6 Second check for an increasing column
+- Verdict: stays
+- Merged from: S50-9
+- What it is, and which older thing it serves: Small duplication only in the comparison checker from 4f09c6d6 (#1391, 2026-12-28).
+- Places:
+  - `tools/checks/writes/comparison-findings.ts:133-145,148-175` (`risingNames`, `returningValues`): no compatibility edit.
+- Proof: Both passes visit the same calls. If the matching changed column rises, its name is already in the set. The second test duplicates that exclusion.
+- What you tried to save it: A counter increment must avoid the warning about returning to an earlier value. A different write raising the same name is also excluded by the first check. The second check introduces no alternative action, data or behavior.
+- Must keep working, and how to check it: Preserve the distinction between rising counters and values that can recur. Omitting the duplicate for comparison passed the checker and 115 tests. This is only a simplification.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T06-7 Unread fields on equality results
+- Verdict: delete now
+- Merged from: U1-13
+- What it is, and which older thing it serves: Private checker results carry two fields with no reader.
+- Places:
+  - `tools/checks/writes/comparison-findings.ts:45-46` (`Equality`): remove module and table.
+  - `tools/checks/writes/comparison-findings.ts:83,124` (`equalitiesOf`, `equalitiesIn`): construct `{ column: column.column, value }` in both paths.
+- Proof: Search for Equality and both private methods finds only recursive forwarding and the consumers at lines 159–179 and 274–281. They read column and value. The diagnostic uses the condition's module. Introduced with 4f09c6d6 (#1391, 2026-12-28).
+- What you tried to save it: Cross-module aliases and SQL templates require module during lookup. Table identity still matters in `nameOf`, fences and repeated-key checks. Keep both on their original inputs and keep the type imports.
+- Must keep working, and how to check it: Preserve key and repeated-value diagnostics for SQL and calls. Typecheck, checker and 115 tests passed.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2 declarations and 2 pairs of result fields
+
+### R5-T06-8 Reusing the previous Highlight cursor for an empty group
+- Verdict: delete now
+- Merged from: U3-16
+- What it is, and which older thing it serves: A dead fallback would save the previous cursor if a processed group had no last Item.
+- Places:
+  - `src/features/backup/core/restore-highlights.ts:67` (`anchored`): read the last owner's id. Narrow the tail with an explicit invariant error if undefined instead of silently reusing the cursor.
+- Proof: The only caller at lines 81–87 sends a nonempty ordered query result. Lines 54–55 slice from a valid index in groups of eight (`src/core/contract/restore-contract.ts:81`). Even the last short slice contains its first owner. The fallback came with 302f2835 (#1251, 2026-12-25).
+- What you tried to save it: Concurrent deletion or missing text can change the anchoring result but cannot shrink the local slice. The byte limit breaks after the cursor advances. An empty query goes straight to finish.
+- Must keep working, and how to check it: Preserve the phase and snapshot retry from R3-T06-3. With the invariant check, `test/restore-highlights.test.ts:33-61` passed across both byte and Item limits.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one fallback expression

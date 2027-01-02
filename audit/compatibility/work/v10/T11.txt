@@ -1,0 +1,23 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T11, hunt round 9
+
+Checked at d87f10a4, by reading the code. Nothing was run. "The entry" is T11-1 as it stands in `k8/T11.md`. Every use in the repository of the names that go (`digestOn`, `DigestRule`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`, `readGeneration`, `keptByDigest`, `commentReadable`, `DIGEST_AHEAD`, `LINKED_COLUMNS`, `StepReadSchema` and the others) was searched and compared with its places. What is not listed there is either an import that stays or a call that already uses the default rule, so it needs no edit. The places that the script marks as "in no known entry" are in the entry as single functions instead of one wide range.
+
+## Covered
+- H11-1 -> T11-1. It lists `tools/checks/writes/derived-rows.ts:251-252` among the code that goes. The entry is right that these two exemptions stay with a new reason.
+- Q1-6 -> T11-1. Its failure of a later Paste on a key of the thread tables is in the entry's step, and the refusal in Restore is named as an optional new check in the known text (v1, v2).
+- Q12-11 -> T11-1. The same two remarks as for Q1-6.
+- Y22-1 -> T11-1. Every user it lists is in the entry.
+- Y26-1 -> T11-1. The parameter `also` in `src/features/item/core/search.ts` and the `alsoReads` reasons (`tools/checks/writes/derived-rows.ts:373-375`) are in the entry. So are its queries for `threads` and `thread_comments`. For `:251-252` see H11-1.
+- Y38-1 -> T11-1. `"generation"` in `LINKED_COLUMNS`, the trigger in `migrations/0000_library.sql:978` and the field `ahead` in `test/restore-fixtures.ts:120` are in the entry. `source` stays in that list (R8-T04-1).
+- Y40-1 -> T11-1. Its places in `src/features/related/core/related-input.ts:51,73` are in the entry.
+
+Most finds of this round name only the query on `digests`. All three queries of the entry are needed, and they have to be run before the code goes.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

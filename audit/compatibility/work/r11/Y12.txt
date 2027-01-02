@@ -1,0 +1,106 @@
+# Finder 11, share Y12
+
+Main source of finds: commit 1a54df54 (30 December 2026, "save a Reddit link with its title only") ended Reddit comments. Comments now come only from X (`src/core/contract/item-contract.ts:14` `THREAD_SOURCES = ["x"]`; `src/features/source/core/thread-parse.ts` is called only from `src/features/x/core/x-thread.ts`).
+
+### Y12-1 Inline CHECK in the column type of `jobs.attempt_supplied`
+- Kind: removal
+- What / which older thing it serves: `attemptSuppliedColumn` is a `customType` whose SQL type text smuggles in a named constraint. It has that shape only because the column was once appended to an existing `jobs` table with `ALTER TABLE ... ADD`. The rule itself (only a Digest job holds the id of a supplied Digest) stays, as a normal `check()` beside the other three.
+- Places: `src/core/schema/job-tables.ts:28-33` (`DIGEST`, `attemptSuppliedColumn`), `:60`, import `customType` `:5`; the same text in `migrations/0000_library.sql:403`, `migrations/0002_one_digest.sql:27` and later table rebuilds.
+- Proof: `git show d912940c^:migrations/0015_supplied_digests_and_digest_marker.sql` line 16 is ``ALTER TABLE `jobs` ADD `attempt_supplied` integer constraint jobs_attempt_supplied_check check (...)``. Since the baseline d912940c the table is created whole, so a plain `integer("attempt_supplied")` plus `check("jobs_attempt_supplied_check", ...)` refuses the same rows. Same pattern, outside this share and with origins not checked here: `src/core/schema/item-tables.ts:22,30`, `digest-tables.ts:17`, `export-tables.ts:20`, `ai-settings-tables.ts:46`.
+- Needs a step first: it changes the schema text, so do it inside the new single baseline.
+
+### Y12-2 "removed" and "from a bot" in the texts about dropped comments
+- Kind: removal
+- What / which older thing it serves: two texts name four reasons for leaving out a comment. Two of them, "removed" and "from a bot", were the Reddit filter (`[removed]`, `[deleted]`, AutoModerator).
+- Places: `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`), `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`, also written into the Markdown note by `src/features/item-note/core/item-note.ts`). Fixture that outlived the filter: the reply by `AutoModerator` in `test/x-thread-fixtures.ts:60` (today an ordinary eligible reply; any other name does).
+- Proof: 1a54df54 deleted `isRemovedBody` and `BOT_ACCOUNTS` from `src/features/source/core/comment-filter.ts`. What is left is `body.trim() === "" || AGREEMENT_ONLY.test(body)`, the only source of `eligible: false` for a comment (`thread-parse.ts` `nodeOf`). So only "empty" and "only a short agreement" can be true. A reply that X reports gone is deleted as a row, not marked.
+- Needs a step first: none
+
+### Y12-3 A "more" node that has a parent and a depth
+- Kind: removal
+- What / which older thing it serves: Reddit had "load more replies" nodes anywhere in the tree. Today's only one is a single last node at the top level that says further replies were not saved.
+- Places: `src/core/contract/comment-view.ts:115` (the part `row.parentId === null || shown.has(row.parentId)`, always true), `:126` (copies `parentId` and `depth`); wire form `src/core/contract/comment-node.ts:25` (`...Place` for `more`).
+- Proof: `moreNode(position)` in `src/features/source/core/thread-rows.ts` always writes `parentId: null, depth: 0`, and `threadNodesOf` appends at most one. 1a54df54 removed its parameters `parentId` and `depth` and the type `MoreEntry`. The rule becomes `row.kind === "more"`. The kind `more` itself stays (shown for X when replies are missing, `test/x-verify-job.test.ts:77`). The web tree reads `parentId` and `depth` from every node kind, so dropping them from the wire form of `more` needs a constant there; dropping only the condition needs nothing.
+- Needs a step first: none for a library on migration 0002 or later, which deletes all rows with `source = 'reddit'` (`migrations/0002_one_digest.sql:153`); otherwise run that migration first.
+
+### Y12-4 A shown comment without an author, and comments of a source other than X
+- Kind: removal
+- What / which older thing it serves: Reddit comments could have a deleted author, and were drawn with a `u/name` head instead of the X byline.
+- Places: `src/core/contract/comment-node.ts` (`author: z.string().nullable()` of kind `comment`), `src/core/contract/comment-view.ts:63,137`; the readers of it: `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`), `:95-108` (every `source !== "x"` branch, the `cm-author` span, the prop `source`), the prop `source` passed down through `web/src/reader/Comments.tsx`, `src/features/item-note/core/item-note.ts` `commentLines` (`handle === ""`, `source`), `src/features/item/core/content-withdraw.ts:60` and `AuthorsShown.replies[].author: string | null`. Test row `test/comment-view.test.ts:127` (`author: null`).
+- Proof: `ReplyEntry.author` is `string` and comes from `XHandle` (`src/core/contract/x-wire.ts:76`, at least one character). Only `moreNode` stores a null author, and it never becomes a `comment` node. `keptRowsOfItems` blanks the author only of rows that are not kept, and those become stubs. No code sets the author of a stored comment to null. A thread can belong only to an X Item (`threads_source_check` plus the foreign key on `items(id, source)`).
+- Careful: the column `thread_comments.author` and `CommentRow.author` stay nullable for the `more` row, so `nodeOf` needs a narrowing. `repliesToggleLabel(null)` and its text "Replies" (`web/src/reader/reader-text.ts:186,242`) STAY: the fold button of a stub passes null (`Comments.tsx` `FoldButton`). `handleOf` stays for the author of an Item.
+- Same origin, outside this share: `src/core/schema/thread-tables.ts:63` still allows `'reddit'` in `thread_comments_source_check`.
+- Needs a step first: as Y12-3
+
+### Y12-5 Clearing the Digest of a captured page when an X thread is saved
+- Kind: removal
+- What / which older thing it serves: `staleDigestCleared(db, at.where, null)` drops the supplied Digest when the Item holds a captured page that the thread replaces. Only a Reddit Item could hold a page and then get a thread.
+- Places: `src/features/item/core/supplied-publish.ts:76`, import `:21`; then the parameter `replacement: string | null` in `src/features/item/core/settle.ts:115-126` becomes `string` (its other caller, `pasted-item.ts:133`, always passes a page).
+- Proof: `threadSupplied` has one caller, `src/features/paste/core/thread-paste.ts` `saveThread`, which refuses every link without an X status id, so the Item's key is always `https://x.com/i/status/...`. A row in `pending_pages` is written only by `pageCaptured` (from `queuedPage`, from `savePage`) and by `pagesRestored`. `savePage` refuses X hosts (`pageRefusal`, `unsupported-x`), and `parseLink` gives an X key only for an X host; the key reuse in `storedLink` covers only YouTube. Restore accepts a page only when `capturesItem` holds, which needs a non-X address with the same identity. So `held is not null` is never true here. Until 1a54df54 `saveThread` also took Reddit threads, and `pageHostRefusal` let Reddit post links take a page.
+- Keep: `readingStopped` on the next line; its closing of open fetch and verify jobs and its `verificationDropped` are needed for X. Its `pageDiscarded` is shared with pages.
+- Needs a step first: none
+
+### Y12-6 Finding Items stored under an older spelling of a YouTube link (outside this share, found while tracing Y12-5)
+- Kind: removal
+- What / which older thing it serves: rows saved before 72853412 (1 December 2026) gave YouTube watch, mobile and short links one key. Every link lookup also searches `m.youtube.com` and other query forms of the same video and prefers the oldest match.
+- Places: `src/core/contract/share-addresses.ts:63-80` (`storedAddressPaths`), `src/core/kernel/link-naming.ts` (`matchingAddresses`, `addressesOf`, `storedLink`, `storedAddresses`, `storedAddressesRead`, the list `addresses` of `Naming` and `firstStored`), `src/features/item/core/captured-page.ts:45` (`|| identity === parseLink(key).normalizedUrl`), `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl)` around a stored key), tests `test/kernel-reads.test.ts:238-275`, doc sentence "Existing duplicates stay" in `docs/architecture/database-and-search.md:65` and the "every stored spelling" line in `docs/architecture/speed.md:35`.
+- Proof: the commit says "When only older spellings exist, reuse the lowest matching Item id" and "Keep stored keys and aliases intact". Today each Item key comes from `parseLink`, or from `storedLink`, which returns an existing key. I ran `parseLink` twice over 16 YouTube forms (short, mobile, music, playlist, odd ids, encoded keys); the second pass never changed the key. So with empty storage a key that differs from its own `parseLink` cannot arise, and an exact match on `normalized_url` finds the same Item. The alias lookup for short links in the same file is a current feature and stays.
+- Needs a step first: yes. In his library, rewrite each `items.normalized_url` and `item_aliases.normalized_url` that differs from `parseLink` of itself, and merge Items that then share a key, without losing a Note, Highlight or Digest. Otherwise saving such a video again makes a second Item.
+
+## Looked old but stays
+- `vitest.config.ts:13` patterns `*[-_]test.*` and `test-*.*`: match no file today, but 157ee3cf added them on purpose so that a misnamed test still runs.
+- `vitest.config.ts:8` `THREADSIFT_JUNIT_DIR`: set in `.github/workflows/check.yml:60`.
+- `supplied-publish.ts:69` `postTextKey: null`: X text is normally inline, but a fetch stores it through `placePostText` after `store-media.ts` rewrote its picture addresses, and I did not prove that this can never pass the inline limit.
+- `supplied-publish.ts:78` `fetchedMediaDropped`: an X Item that was fetched before has pictures, and a made picture must survive.
+- `comment-view.ts` cause `older` with its text "made from earlier text": a fetch that changes an X thread leaves the Digest of the earlier one.
+- `comment-view.ts:155` stub `not-saved`: X sends replies whose parent is missing (`x-thread.ts` `walk`).
+- `reader-text.ts:20` `READER_STALE`, "earlier copy": a failed reload in today's web app.
+- `case-folding-table.ts`: a generated Unicode table that gives every runtime the same Topic and Tag keys; not an old form.
+- `name-identity.test.ts:53` "a later Unicode release": container, Cloudflare and browser can hold different Unicode versions in one build.
+- `own-origin.ts:8` `http` beside `https`: a container on a home network is reached over http.
+- `item-files.test.ts:57` `image/jpg`: pages really declare it.
+- `job-tables.ts:81` `jobs_by_item` beside the unique index: the unique one is partial, and the foreign key needs a full one.
+- `job-tables.ts:95-97` three cursors of `file_cleaning`: each is read and written by `file-cleanup.ts`.
+- `x-check-apply.ts:70` `editedDigested`: an edited post that the Reader no longer shows but the stored Digest used.
+- `x-api-answer.ts:16-23` two problem types and the IP text: answers of the X API.
+- `x-settings-contract.ts:21` `auto.because`: read by `XReaderChoice.tsx`.
+- `restore-route-text.ts:19` `dropped`: my reading is that rows can change while an Export reads page after page; I did not trace that in full.
+- `restore-route-text.ts:41` "Import cursors" and "bookmark window": tables that the current bot import writes.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/reader/reader-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/case-folding-table.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/use-session-view.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/LibraryScreen.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/access-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/guarded-delete-route.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/revision-findings.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/change.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/json-text.ts: read
+- ~/.cache/threadsift-compat/src/test/item-files.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/sending-context.ts: read
+- ~/.cache/threadsift-compat/src/test/name-identity.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/supplied-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/plugin-fetch.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/own-origin.ts: read
+- ~/.cache/threadsift-compat/src/test/correction.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-apply.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/job-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/http/restore-route-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/comment-view.ts: read
+- ~/.cache/threadsift-compat/src/vitest.config.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/log-recovery.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SwapButton.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-filters.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/official-box.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-refusal.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/picture-request.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-answer.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/ports.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-polling.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-off-choice.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderDigest.tsx: read
+- ~/.cache/threadsift-compat/src/test/restore-cancel-traces.test.ts: read
+- ~/.cache/threadsift-compat/src/test/kept-globals.ts: read
+- ~/.cache/threadsift-compat/src/test/item-opened.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-settings-contract.ts: read

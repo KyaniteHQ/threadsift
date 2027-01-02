@@ -1,0 +1,19 @@
+## Kept
+None.
+
+## Changes kept
+None.
+
+## Tidying only
+- R10-T23-1 A second name, `posts`, for the included posts in the cost count of the X API: not A, because both names came in together in e6f10e3a (2026-11-28, #845), so no older form of Threadsift is behind it. Not B, because B needs proof that it is dead and there is none: the input is what X sends, and nothing in the repository shows that X never sends `includes.posts`. What the code shows is a tolerance for an outside answer. `CountedSchema` (`src/features/x/core/x-api-posts.ts:132-145`) is a closed list (`strictObject`) of the kinds X may include. Besides `posts` it also accepts `polls`, `places`, `topics` and `calls`, which no request of today asks for (`expansions` in `src/features/x/core/x-api-plan.ts:10-30`), so an answer with such a key still gets an exact count. If X did send `posts`, removing the name would make `resourcesOf` (`x-api-posts.ts:156-168`) return null and `chargeOf` (`src/features/x/core/x-api-metered.ts:55-57`) count the request's worst case: never too low, but the owner's limits would be reached too early. Gain if it is dead: 1 line and a shorter expression.
+  - Not established: whether X's public API reference names `posts` in the schema `Expansions`. I tried `docs.x.com` and `raw.githubusercontent.com`; the sandbox refused both hosts ("user denied"), and I looked for no other source. If the owner finds that the schema names only `tweets`, the name is dead (B): delete `x-api-posts.ts:137` and read only `includes?.tweets` at `x-api-posts.ts:163-165`. Keep `strictObject`.
+
+## Wrong
+None.
+
+## Changes dropped
+None (the file lists no changes).
+
+## Covered
+R10-T23-1
+

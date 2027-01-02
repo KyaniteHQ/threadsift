@@ -1,0 +1,30 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 3
+
+Checked at d87f10a4 by reading the code, its history and the known entries.
+
+## Covered
+- Q13-13 -> T05-9 (script, tests and both docs; its `ci-releases-and-rollback.md:179-192` is T05-6 and T05-1, its `:141` is T05-6)
+- Q14-23 -> R3-T31-5 (`smoke/x-live-flow.ts:86`, delete now)
+- U3-37 -> R5-T05-6 (`src/core/contract/links.ts:194`), R5-T23-123 (`:135`); both stay, because the indexed reads need a string
+- U6-17 -> T05-14 (`one-codebase-two-install-targets.md:33`), T08-4 (`docs/testing.md:92`)
+- U6-27 -> T05-9, and T05-6 and T05-1 for `ci-releases-and-rollback.md:181-192`
+- Y04-5 -> T05-6 (`decisions-and-evidence.md:95`), T05-9 (`:104`), T05-10 (`:100` and `:104`)
+- Y22-16 -> T05-11, which deletes the end of `check` (`tools/release.ts:164-176`) whole. While that code stays, the check at `:172` stays too: `patchBaseline` returns an optional tag, so the type asks for it
+
+U6-26, Y15-7 and Y25-10 are new stays.
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T05-1 The wording about docs-only changes
+- Class: C. Verdict: stays. Merged from: U6-26.
+- Tidying only. `docs/architecture/ci-releases-and-rollback.md:8` names the job `docs`, which exists and is current (`.github/workflows/gate.yml:76-86`). It already ran the general check when 4c81e6ad (#737) brought it in, so the words are no leftover of a former docs check. `AGENTS.md:18` is only less exact than `:8`, which says when the full gate runs. `tools/docs-skip.sh:6` is the list that both uses of the script need.
+
+### R7-T05-2 Text addresses in the record of the bot's requests
+- Class: C. Verdict: stays. Merged from: Y15-7.
+- Tidying only. `test/bot-task-orders.ts:180` narrows the input of `Instance.fetch`, which accepts a `Request` or a text (`test/instance.ts:173`). Without the line `input.url` fails the type check, so an assertion would have to replace it.
+
+### R7-T05-3 The window height for a comment outside the Reader
+- Class: C. Verdict: stays. Merged from: Y25-10.
+- Tidying only. Every attached comment stands in `.reader-slot` (`web/src/reader/ReaderPane.tsx:46`), but `closest` at `web/src/reader/comment-fold.ts:16` can return null by type, so another check or value would have to replace `?.clientHeight ?? innerHeight`.

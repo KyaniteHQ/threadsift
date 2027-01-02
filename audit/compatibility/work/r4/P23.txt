@@ -1,0 +1,205 @@
+# P23: Restore (contract, check, lifecycle, records, route text, tests)
+
+### P23-1 A Restore that ends `failed` after it wrote records
+- Kind: removal
+- What / which older thing it serves: the ending for a Restore that an older build started and a newer build picked up. It carries its own hold on the library, its own API field, its own Cancel path and its own screen texts.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`, `checked.kind === "refused"`); `src/core/library-hold/restore-hold.ts:20` (`or (state = 'failed' and wrote = 1)`); `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176` (`holdsLibrary`); `src/features/backup/core/restore-lifecycle.ts:16,28` (`failed` as a start of `undo`); `src/features/backup/core/restore-upload.ts:20,33` (`restoreGuard` in `createRestore`, whose only extra case over the index `restores_one_open` is this one); `migrations/0000_library.sql` trigger `restores_update_guard` (`'failed to cancelling'`) and the same `failed`/`wrote` clause in the first line of `0002`, `0006`, `0007`, `0008`; `src/features/backup/http/restore-route-text.ts:49,71,73` (sentences on `holdsLibrary` and "it failed after it wrote records"); `src/features/backup/http/restore-routes.ts` cancel 202 text; `web/src/settings/restore-text.ts` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`); `web/src/settings/RestoreBlock.tsx:184`; tests `test/restore-holding.test.ts` (whole file), `test/restore-object-recovery.test.ts:70-81`, `test/restore-fixtures.ts:208-216` (`wrote`, `"other-release"`), `test/restore-check.test.ts:47`; `docs/architecture/export-backup-and-restore.md` ("checks this again before each unit").
+- Proof: `wrote` becomes 1 only in the phase `tables` or later. `refuse` is the only move from `running` to `failed`, and after the check only `verifiedRelease` makes it, for `other-release` and `other-build` alone. Every other refusal there is thrown and ends in `paused`. The same zip already passed both comparisons in `check`, so they can only differ when the build or the migration changed in between. Commit 5de583c0 (#844) names that case: "A Restore that a newer migration ended with `other-release` past the check".
+- What rejects it afterwards: `readManifest` and `tableOfOtherBuild` still throw inside `releaseFor`. The job then fails 3 times, the Restore is `paused`, and Cancel undoes it.
+- Needs a step first: finish or cancel every Restore before the update, also a failed one that still holds the library.
+
+### P23-2 The migration is read again after every Restore unit
+- Kind: removal
+- What / which older thing it serves: a migration that is applied while a Restore job of the previous build is still running (the deploy overlap on Cloudflare).
+- Places: `src/features/backup/core/restore-job.ts:34,45-59,79-91,111-117` (`Standing.migration`, `migrationRead` in `standingReads`, `StandingRows`); `src/features/backup/core/restore-check-unit.ts:22,49,55` (`releaseFor(migration)`, `held?.migration === migration`).
+- Proof: an `OpenedZip` lives for one job attempt (`zipOf`, `restore-job.ts:137`). Inside one attempt the migration can change only when another build migrates the database meanwhile, because the container migrates before it serves. One read at the start of the attempt is enough for the comparison in `readManifest`, and the cached release then needs no key.
+- What would fail in those minutes: a few units of the old build write under the new schema. The owner finishes or cancels the Restore before he updates. Today's migrations already refuse to run during an unfinished Restore (first line of `0008_highlight_note.sql`).
+- Needs a step first: none
+
+### P23-3 `openedZip` forgets a failed read
+- Kind: removal
+- What / which older thing it serves: a dead fallback. It clears the cached release when its promise rejects, so that a later call reads again.
+- Places: `src/features/backup/core/restore-check-unit.ts:62-65`
+- Proof: each unit calls `releaseFor` once. A rejection either ends the attempt (it is thrown out of `attemptUnits`) or becomes a refusal without continuation, so `goesOn` stops. The next attempt makes a new `OpenedZip` (`restore-job.ts:132-137`). No second call ever sees the rejected promise.
+- Needs a step first: none
+
+### P23-4 The manifest is parsed twice, first only for its `migration`
+- Kind: removal, my choice
+- What / which older thing it serves: a zip whose manifest has the shape of another release. The loose first parse lets such a zip get the code `other-release` instead of `format`.
+- Places: `src/features/backup/core/restore-check.ts:24,50-59` (`ReleaseSchema`); `test/restore-check-variants.ts:119-130`
+- Proof: every manifest of today's build passes `ManifestSchema` (`export-format.ts:34-46`), which holds `migration` too, so one parse and the same comparison give the same result for a zip of this shape.
+- What he loses: a zip with another manifest shape is refused with `format` and its general text, not with the advice to use the release that made it. The refusal stays, and so does `other-release` for a manifest of today's shape.
+- Needs a step first: none
+
+### P23-5 `migration` may be null
+- Kind: removal
+- What / which older thing it serves: an Export from a database without any applied migration, which no build makes.
+- Places: `src/features/backup/core/restore-check.ts:24,39,52` (`nullable()`, `running: string | null`, `migration === null ||`); `src/features/backup/core/restore-check-unit.ts:22,28,49,74,98`; `src/features/backup/core/restore-job.ts:34,54,58`; source in `src/features/backup/core/export-format.ts:37,161,200`; `test/zip-fixtures.ts:26`
+- Proof: `select max(name) from d1_migrations` is null only on an empty table, and the tables that an Export or a Restore reads exist only after a migration was recorded there. With a plain string a null in a hostile manifest is refused by the schema as `format`.
+- Needs a step first: none
+
+### P23-6 The "release before this one" in the variants test
+- Kind: removal
+- What / which older thing it serves: the test builds a zip of a particular older build, with `format: 3` and the migration `0001_daily_copy.sql`.
+- Places: `test/restore-check-variants.ts:119-130`
+- Proof: `EXPORT_FORMAT` is 4 and `0001_daily_copy.sql` is a file of the chain that the single baseline replaces. The refusal needs only any other migration name. `format: 3` is there to prove the two-step parse of P23-4.
+- Needs a step first: none
+
+### P23-7 `other-build` and the column lists in the manifest
+- Kind: removal, my choice
+- What / which older thing it serves: a zip of another build that has the same newest migration but backs up other columns. The lists `columns` and `optional` of each table are written into every zip for this comparison alone.
+- Places: `src/features/backup/core/restore-check-unit.ts:32-39`, `:116`; `src/core/contract/restore-contract.ts:131`; `src/features/backup/core/export-format.ts:29-30,149-159,193` (`tableOfOtherBuild`, `sameNames`); `web/src/settings/restore-text.ts` (`"other-build"`, `OTHER_BUILD_HELD`); `test/restore-check-variants.ts:42-54,137-146` (`withTableLayout`).
+- Proof: today's build writes both lists from `BACKUP_TABLES` and compares them with the same constant, so they are equal for each of its own zips. Nothing else reads the two fields.
+- What he loses: a clear early refusal. A row with a column this build lacks is still refused (`columnsVerdict`, `restore-registry.ts:204-208`), and so is a row without a required column. Only a zip that lacks a purely `optional` field would pass. `buildLayout` for the Daily copy is a separate use.
+- Needs a step first: none
+
+### P23-8 Three refusal codes that describe a zip of another version
+- Kind: unsure
+- What / which older thing it serves: `unknown-table`, `unknown-column` and `missing-column` tell the owner that the zip "holds a field this instance doesn't recognize". After the migration and the layout matched, only an edited zip reaches them.
+- Places: `src/core/contract/restore-contract.ts:132-134`; `src/features/backup/core/restore-check.ts:71-76,97-102,128-133`; `src/features/backup/core/restore-registry.ts:202-208`; `web/src/settings/restore-text.ts` (three texts); `test/restore-check-variants.ts:131-135`
+- Proof: `readRelease` refuses another migration and other column lists before `checkedTables` and any row check run, so no zip of any real build gets here. The checks themselves must stay, because they reject an edited zip. Whether the three separate codes are wanted for that, or `format` is enough, cannot be read from the code. If P23-7 is removed, `unknown-column` and `missing-column` become the only refusals of a zip with other columns.
+- Needs a step first: none
+
+### P23-9 `supersededTasks` at the end of a Restore (`oldTasks`)
+- Kind: removal
+- What / which older thing it serves: AI tasks that came back from the zip. Since d912940c a zip holds no `ai_tasks`.
+- Places: `src/features/backup/core/restore-finish.ts:3,35`
+- Proof: 5edeb461 (#998) added the line when `ai_tasks` was in the backup list (`backup-tables.ts:164` at that commit). It is not in `BACKUP_TABLES` today. The start deletes every AI task in the same batch that takes the hold (`restore-start-clearing.ts:18`), and the only insert, `openedAiTask`, runs through `heldBatch` (`src/features/ai/core/ai-task-writes.ts:38`), which the hold refuses. So no open task can exist at the finish.
+- Needs a step first: none
+
+### P23-10 `line` in the cursor of the `tables` phase
+- Kind: removal
+- What / which older thing it serves: no reader at all. The line number is counted, saved and read back, and nothing uses it.
+- Places: `src/core/contract/restore-contract.ts:175,181` (`CursorSchema`, `START_CURSOR`); `src/features/backup/core/restore-records.ts:34,54,73,165`
+- Proof: in `tablesUnit` the value only goes from `cursor.line` to `next.line`. `offset` alone places the next read, and it grows with every unit, so the comparison of cursors in `stillAt` and `unitFence` does not need `line` either. The `line` of `CheckCursorSchema` is another field and is needed, for the row count and the error text.
+- Needs a step first: finish or cancel a running Restore (an unknown key in an old cursor is ignored, so this is only a precaution)
+
+### P23-11 The record file's `table`, `start` and `size` in the cursor
+- Kind: removal
+- What / which older thing it serves: a Restore that continues under a build with another table order. The stored description is compared with what the zip holds at that place.
+- Places: `src/core/contract/restore-contract.ts:168,173` (`EntrySchema`, `entry`); `src/features/backup/core/restore-records.ts:34-37,46-55,65-74,156,163`
+- Proof: the position follows from the manifest, the zip and `RESTORE_ORDER` (`restore-record-entries.ts:35-56`). The parts of a started Restore never change, because every part key is versioned and the trigger `restores_update_guard` freezes `part_manifest`. So inside one build the same position always names the same file, and "The cursor names another record file than the zip holds at its place" cannot be thrown. The stored values also save no read, because `opened` reads the local header on each unit anyway. Something in the cursor must still say "this file is begun", such as `offset`, plus moving to `file + 1` at its end.
+- Needs a step first: finish or cancel a running Restore
+
+### P23-12 `restores.created_at` and the comparisons with it
+- Kind: removal
+- What / which older thing it serves: a second identity check behind the id. Its only other reader was the status field `createdAt`, which an earlier release dropped (CHANGELOG: "The status of an Export or a Restore drops `createdAt` and `finishedAt`").
+- Places: `src/core/schema/restore-tables.ts:50`; `src/features/backup/core/restore-lifecycle.ts:77,97,105,118,143` (`sameUpload`, `restoreCreated`, `partSelected`, `uploadCancelled`); `migrations/0000_library.sql` table `restores`; `test/restore-lifecycle.test.ts:313,322`; `test/restore-fixtures.ts:182`; `test/restore-upload.test.ts:79` (`updated_at > created_at`); three more test inserts (`test/migration-fixtures.ts:59`, `test/tidy-opening.test.ts:112`, `test/x-withdraw-fixtures.ts:12`)
+- Proof: `id` is `AUTOINCREMENT`, no code updates `created_at`, and no code in `src` or `migrations` deletes a row of `restores`. So two reads with the same id always have the same `created_at` and the comparison is always true. The real race, a part that is replaced, is caught by `part_manifest`, and the state is checked by `movable`. All other uses of `run.createdAt` in the backup module belong to `exports`.
+- Needs a step first: none (the column goes with the new baseline)
+
+### P23-13 `parts_released = 1` on a refused start
+- Kind: removal
+- What / which older thing it serves: a mark that nobody reads on a `failed` Restore. It came with 47cd2d3c (#1127), the release that prepared the change of the upload layout.
+- Places: `src/features/backup/core/restore-lifecycle.ts:59,137`; `migrations/0000_library.sql:1217` (trigger line `OLD.state = 'uploading' AND NEW.state = 'failed' AND NEW.parts_released = 0`); `test/restore-lifecycle.test.ts:107,251,255`
+- Proof: the column is read in three places, `KEPT_FOR_RESUME`, `unresumablePartsReleased` and `holdingParts` (`restore-parts.ts:43`), and each asks for `paused`. `failed` never goes back to `paused`. The other way to `failed`, `refuse` during the check, leaves the column 0, and its parts are deleted in the same way. The column itself stays for `paused`.
+- Needs a step first: none (the trigger changes with the new baseline)
+
+### P23-14 "Newest Restore" as a condition of the hold, of Resume and of the undo
+- Kind: removal
+- What / which older thing it serves: a Restore that holds the library although a newer one exists. Only builds before 5de583c0 (#844), where a second upload could follow a held failure, could make one.
+- Places: `src/core/library-hold/restore-hold.ts:20` (`and ${NEWEST_RESTORE}`); `src/features/backup/core/restore-lifecycle.ts:82` (`movable("resume", NEWEST_RESTORE)`), `:186` (`undoStarted`); `test/restore-lifecycle.test.ts:304-305`; the same clause in the first line of `0002`, `0006`, `0007`, `0008`
+- Proof: the unique index `restores_one_open` allows one row in `uploading`, `running`, `paused`, `cancelling` or `cancel-failed`, and `createRestore` runs behind `restoreGuard`, which also refuses after a failure that wrote records. So no row can follow one that holds the library, and a holding row is always the newest. Keep the condition in `unwrittenCancelled` (`:177`) and `isNewestRestore` in Cancel and Resume: a tab can still send the id of an old `failed` Restore that wrote nothing.
+- Needs a step first: none
+
+### P23-15 The owner comparison in `restorable`
+- Kind: removal
+- What / which older thing it serves: a second check behind the one on each record. It once protected against rows that the check let through.
+- Places: `src/features/backup/core/restore-file-window.ts:42` (`file.itemId !== String(owner)`)
+- Proof: the rows come from `NAMED_FILES`, so from `items.post_text_key` and `media.file_key`. During a Restore every such row comes from the zip, and `validFileReference` (`restore-registry.ts:210-215`) already refused each record whose key names another Item, before the first write. The hold keeps other writers out. `restorableFileOf` stays there for the file's kind and byte limit, and `parseFileKey` stays because it rejects an overlong name that the first check lets through.
+- Needs a step first: none
+
+### P23-16 `partBytes` in the answers and as a parameter of `partsOf`
+- Kind: removal, my choice
+- What / which older thing it serves: a client whose own part size differs from that of the Instance, such as a tab of another build.
+- Places: `src/core/contract/restore-contract.ts:245,281,283-284`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/http/restore-routes.ts` (201, 204 and 413 texts, `partBytes: created.partBytes`); `src/features/backup/http/restore-route-text.ts:93`; `web/src/settings/restore-upload.ts:31,42,79-86,111-113`; `test/restore-fixtures.ts:37-43`
+- Proof: the value is always the constant `RESTORE_PART_BYTES`. The web app already depends on that constant before any answer: `createRestore(file.size, partsOf(file.size))` uses the default, and another size gives 400 `wrong-parts`. So for the same build the sent value adds nothing. No document outside the OpenAPI text names it.
+- What he loses: a script that uploads with the owner's session would read the size from the OpenAPI text instead of from the answer.
+- Needs a step first: none
+
+### P23-17 A Restore refusal without a `code`
+- Kind: removal
+- What / which older thing it serves: refusals from before 9b0b8b6e (#667), which "name[d] each refused Restore answer". Since then every refusal that the web app reads carries a code.
+- Places: `src/core/contract/restore-contract.ts:151` (`.optional()`); `web/src/settings/restore-api.ts:27` (throw "refused without a code"); `src/features/backup/http/restore-routes.ts` (400 of start and of resume answer with the loose `RestoreErrorSchema`, all others with `restoreAnswerSchema`)
+- Proof: `refusalOf` is called for 409 of create and part and for 400 and 409 of start. `LIBRARY_HOLDS_RECORDS`, `restore-open`, `PAST_UPLOAD`, `PARTS_MISSING` and `TOO_MANY_ENTRIES` all hold a code. The resume 400 is `PARTS_GONE`, also with a code. An answer without one still fails afterwards, in `parsedBody`.
+- Needs a step first: none
+
+### P23-18 404 as a fine answer to Cancel in the web app
+- Kind: unsure
+- What / which older thing it serves: the Cancel of a Restore that the Instance does not know.
+- Places: `web/src/settings/restore-api.ts:77` (`tolerates: [404, 409]`)
+- Proof: the id always comes from `GET /api/restore` of the same Instance, and rows of `restores` are never deleted, so 404 needs a database that was replaced behind an open tab. `resumeRestore` and `startRestore` do not tolerate it. It dates from the first version (380f90d0). Whether a replaced database counts as a current case is the owner's call. Without the 404 the tab shows "Couldn't confirm whether the restore was cancelled" and reads the status again.
+- Needs a step first: none
+
+### P23-19 "generation" and "version" in the names of the Restore fixtures
+- Kind: removal
+- What / which older thing it serves: the file layout with `generation_files` and `generation-*` phases, which f3a71059 (#1165) and d912940c (#1400) deleted. Only names are left.
+- Places: `test/restore-generation-fixtures.ts` (file name, `restoredVersion`) and its importers, in this share `test/restore-cancel-traces.test.ts:19`, `restore-changes.test.ts:9`, `restore-deletion.test.ts:6`, `restore-finish.test.ts:11`, `restore-highlights.test.ts:15`, `restore-image-objects.test.ts:9`, `restore-lifecycle.test.ts:36`, `restore-limits.test.ts:16`, `restore-object-recovery.test.ts:15`; the title "refuses a migration change before resuming versioned files" in `test/restore-object-recovery.test.ts:70`
+- Proof: the file holds general helpers (`fresh`, `savedText`, `savedX`, one finished Restore) and no generation or version of a file. Both names came with 47cd2d3c (#1127), when the two layouts stood side by side.
+- Needs a step first: none
+
+## Looked old but stays
+- `other-release` (`restore-check.ts:52`): a plain refusal of a zip that does not match. It stays with the migration name in the manifest.
+- `digest_marker: failedWhen(..., ["key-refused"])` (`restore-rewrites.ts:55`): an Item can hold `key-refused` and an open Digest job today, because `owed-reads.ts` queues it without clearing the marker. (It treats `provider-down` and `model-unusable` differently, which is a question of behaviour, not of age.)
+- The optional cells `open_work`, `pending_page`, `pending_page_address`: written only for an Item with open work.
+- Record files with 0 rows (`holdsRows`, `entry.size === 0` in `restore-check.ts:136`): today's Export writes one empty file for each empty table (`export-record-files.ts:111-114`).
+- `isFolderEntry`: our Export writes no folder entries, but an owner who unpacks a zip and packs it again without compression has them.
+- `too-many-entries` at Start and again in the check: the two install targets differ, and Start gives the answer at once.
+- `superseded` for Resume and Cancel: a second tab of the same build can send the id of an earlier Restore.
+- `wrote` beside the `RENAMED_TALLY` count: one says that an undo is needed, the other that the library already has its new name.
+- `libraryRenamed` at the first rows and again at the finish: a page opened during the Restore must not write into the finished library.
+- `inPage` in `restore-fingerprint.ts`: serves a browser that refuses `localStorage`.
+- `UndoCursor.units`: no one reads the number, but it makes each undo step a different cursor, which `stillAt` compares.
+- The start value of `restores.phase` (`upload`) and the double step in `stagedRestore`: both follow from today's triggers.
+- "Import cursors" and "bookmark window of the Threadsift bot" in the route texts: both tables are in use and must be empty before a Restore.
+- `jobKeyWrites`: file names hold job ids and `jobs` is not exported.
+
+## Files
+- /home/user/ts-src/web/src/settings/restore-api.ts: read
+- /home/user/ts-src/test/restore-cancel-traces.test.ts: read
+- /home/user/ts-src/test/restore-cancel.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-cancel.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-cell-schemas.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-cells.ts: read
+- /home/user/ts-src/test/restore-changes.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-changes.ts: read
+- /home/user/ts-src/src/core/contract/restore-check-contract.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-check-scan.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-check-unit.ts: read
+- /home/user/ts-src/test/restore-check-variants.ts: read
+- /home/user/ts-src/test/restore-check.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-check.ts: read
+- /home/user/ts-src/web/src/settings/restore-context.tsx: read
+- /home/user/ts-src/src/core/contract/restore-contract.ts: read
+- /home/user/ts-src/test/restore-deletion.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-digest-cells.ts: read
+- /home/user/ts-src/test/restore-file-cleanup.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-file-window.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-files.ts: read
+- /home/user/ts-src/web/src/settings/restore-fingerprint.ts: read
+- /home/user/ts-src/test/restore-finish.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-finish.ts: read
+- /home/user/ts-src/test/restore-fixtures.ts: read
+- /home/user/ts-src/smoke/restore-flow.ts: read
+- /home/user/ts-src/test/restore-generation-fixtures.ts: read
+- /home/user/ts-src/test/restore-highlights.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-highlights.ts: read
+- /home/user/ts-src/src/core/library-hold/restore-hold.ts: read
+- /home/user/ts-src/test/restore-holding.test.ts: read
+- /home/user/ts-src/test/restore-image-objects.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-item-cells.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-job.ts: read
+- /home/user/ts-src/test/restore-lifecycle.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-lifecycle.ts: read
+- /home/user/ts-src/test/restore-limits.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-lines.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-manifest.ts: read
+- /home/user/ts-src/test/restore-object-recovery.test.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-parts.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-phase.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-record-entries.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-records.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-refusal.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-registry.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-rewrites.ts: read
+- /home/user/ts-src/src/features/backup/http/restore-route-text.ts: read

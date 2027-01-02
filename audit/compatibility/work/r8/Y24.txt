@@ -1,0 +1,154 @@
+### Y24-1 Stored YouTube spellings
+- Kind: removal
+- Retire matching previously saved mobile and extra-query video keys and ranking exact then oldest alternate.
+- Places: src/core/kernel/link-naming.ts:14 Naming.addresses, :22 storedAddressesRead, :36 storedAddresses, :47 matchingAddresses, :85 addressesOf, :94 storedLink, :101 namingOf, :130 firstStored, :135 namedItem.
+- Proof: Commit 72853412 explicitly preserved older keys and duplicates. Today src/core/contract/links.ts:224 and src/core/contract/share-addresses.ts:43-60 canonicalize recognized videos to youtube.com/watch?v=ID, including IDs exposed by filtering since 8e9fe1cb. test/kernel-reads.test.ts:242-275 inserts alternate rows directly. Keep exact membership for Import and budgets, short-link aliases at :116 and :137, and current input normalization.
+- Needs a step first: Stop writers, canonicalize stored identities and dependent references, resolve collisions preserving IDs, notes, highlights and aliases, and address Y24-2 before dropping the entire scan.
+
+### Y24-2 Repeated query delimiters in current URLs
+- Kind: unsure
+- The general reparse inside the old-address lookup can still match a key produced today.
+- Places: src/core/kernel/link-naming.ts:54-61, :75-77 matchingAddresses.
+- Proof: For m.youtube.com/watch???v=abc, src/core/contract/links.ts:89-93 preserves the query delimiter plus two literal question marks. src/core/contract/share-addresses.ts:35-52 assigns the filtered string beginning with two question marks to URL.search, which consumes one delimiter. The resulting watch??v=abc can become a recognized video on the next parse. src/features/paste/core/save-link.ts:242 uses the pasted URL for a direct save. Whether the opening service accepts such a URL is external.
+- Needs a step first: Verify this through save and lookup and ensure current keys normalize consistently before eliminating alternate path matching.
+
+### Y24-3 Empty best-address bucket
+- Kind: removal
+- The undefined-best branch silently skips an empty bucket.
+- Places: src/core/kernel/link-naming.ts:31 storedAddressesRead.
+- Proof: matchingAddresses starts with an empty map and its only insertions at :71 and :77 always include key. A missing match produces no entry. The separate default at :91 is reachable.
+- Needs a step first: none.
+
+### Y24-4 Different-version notification on JSON mismatch
+- Kind: removal
+- Drop the old-tab explanation and reload action on schema failure.
+- Places: web/src/base/calls.ts:7, :171 parsedBody, web/src/base/version-message.ts:5, web/src/base/text.ts:327.
+- Proof: The schema check and thrown error at :167-172 already reject malformed answers. Only the extra message assumes a page from a different build. The second caller is web/src/store/library-deletions.ts:33.
+- Needs a step first: Reload open tabs with the new Instance. Mixed versions lose the specific reload prompt.
+
+### Y24-5 Restore via the previous release
+- Kind: removal
+- Remove the directions to restore in the producing release and then upgrade.
+- Places: web/src/settings/restore-text.ts:106 REFUSAL_TEXT and :133 OTHER_RELEASE_HELD, final sentence in each.
+- Proof: The advice depends on an upgrade path from that release. src/features/backup/core/restore-check.ts:52-55 still refuses an incompatible migration. Keep the refusal and the cancellation directions wherever the library is held.
+- Needs a step first: Recover needed old archives through matching builds, convert once and verify fresh exports restore before retiring that route.
+
+### Y24-6 Special messages for a release change partway through Restore
+- Kind: removal
+- Two held mismatch messages serve a Restore started under another schema.
+- Places: web/src/settings/restore-text.ts:132-143 OTHER_RELEASE_HELD, OTHER_BUILD_HELD, heldRefusalLabel and :183 failureLabel.
+- Proof: src/features/backup/core/restore-phase.ts:35-48 checks before copying. The same stored zip and build have already passed both checks before writing. test/restore-object-recovery.test.ts:70-76 explicitly changes migrations mid-run. Keep initial refusals, revalidation against bad input and a generic held-library warning with cancellation if storage is damaged or replaced.
+- Needs a step first: Complete or cancel every open or held Restore before switching builds. Stop new restores during deployment.
+
+### Y24-7 Other held refusal labels
+- Kind: removal
+- The held dispatcher also accepts eleven initial validation errors from incomplete-upload through crc, excluding the two mismatches.
+- Places: web/src/settings/restore-text.ts:144-155 heldRefusalLabel.
+- Proof: src/features/backup/core/restore-check-unit.ts:116-118 rethrows every other error after checking. Only checkUnit at :122-154 can reach refusedUnit for these codes, before library writes. Keep ordinary REFUSAL_TEXT entries for failed validation.
+- Needs a step first: Resolve previously held runs and narrow the held-state contract together with its consumer.
+
+### Y24-8 Missing token during X upload
+- Kind: removal
+- Narrow uploadedBatch to OpenBatch and remove its silent null-token return.
+- Places: src/features/x/core/x-check-end.ts:69-76.
+- Proof: Both callers require OpenBatch at src/features/x/core/x-check-batch.ts:30-31,57 and src/features/x/core/x-check-step.ts:93-94,107. Token presence is checked at :69 and :144 of those files respectively. Cancellation and settlement still need nullable tokens because timeout occurs before the latter check at :140.
+- Needs a step first: none.
+
+### Y24-9 Second holding expression
+- Kind: removal
+- The right side of the nullish fallback in whileHolding cannot run.
+- Places: src/core/jobs/job-finish.ts:44.
+- Proof: src/core/jobs/job-rows.ts:72-73 always returns an SQL expression even when the claim is lost. Drizzle's and has at least that one defined operand. Keep the claim check and optional second condition.
+- Needs a step first: none.
+
+### Y24-10 Missing due row after requeue
+- Kind: removal
+- Remove the fallback to the requested until value when the saved due time is absent.
+- Places: src/core/jobs/job-finish.ts:169-196 queueLater.
+- Proof: src/core/kernel/guards.ts:101-116 puts the holding guard, update and read in one batch. Lost claims return at :188. Deferred writes and closing hooks do not delete the claimed job, and src/core/schema/job-tables.ts:61 requires nextAttemptAt. Keep the saved-time read because deferredDue can move it earlier. An invalid batch result should fail explicitly.
+- Needs a step first: none.
+
+### Y24-11 Row retry without a target
+- Kind: removal
+- The list retry callback has a branch that focuses the row but queues nothing.
+- Places: web/src/frame/use-list-actions.ts:139-145 tryAgain.
+- Proof: web/src/library/ItemRowParts.tsx:44-47,66-69 only invokes it for the captured item with non-null retry. web/src/paste/use-paste.ts:36-45 maps both allowed values to targets. Carry that narrowing through the callback. Other callers of retryTargetOf need separate checks.
+- Needs a step first: none.
+
+### Y24-12 Missing countdown on a live reset code
+- Kind: removal
+- Remove the countdown === null alternative after the spent check.
+- Places: web/src/access/LogWriteSection.tsx:16-19 spokenLines and :35-38.
+- Proof: Null and history statuses have returned. Written and recent have a deadline at web/src/access/use-log-reset.ts:26. web/src/kit/use-countdown.ts:72 returns null only for a null deadline. Unknown time is a distinct phase. Keep the spent path.
+- Needs a step first: none.
+
+### Y24-13 Help text code selector
+- Kind: removal
+- The inline code styling under .fld-help has no current target.
+- Places: design/system/components.css:43.
+- Proof: Setup code spans are under .door-help at web/src/access/CodeStep.tsx:55-62. Current .fld-help consumers render plain help, countdown or hint text, while command code has its own container at web/src/kit/Command.tsx:35.
+- Needs a step first: none.
+
+### Y24-14 Look panel third-level heading
+- Kind: removal
+- Remove only .st-pop h3 from the grouped margin rule.
+- Places: design/system/components.css:64.
+- Proof: The panel at web/src/look/LookPanel.tsx:63-78 uses h2 in web/src/kit/PanelHead.tsx:15,30 and spans for group labels in web/src/look/StyleGroup.tsx:49. No h3 is rendered in its choices or footer.
+- Needs a step first: none.
+
+### Y24-15 Modal without tiles
+- Kind: removal
+- The 85% modal max-height is always superseded by the tile rule. Apply tile sizing directly to this modal.
+- Places: design/system/components.css:61-62.
+- Proof: The only st-pop dialog at web/src/look/LookPanel.tsx:63-74 unconditionally mounts StyleTiles. web/src/look/StyleTiles.tsx:47 and web/src/look/StyleGroup.tsx:54 always supply st-tiles. Keep nonmodal sizing and other modal declarations.
+- Needs a step first: none.
+
+## Looked old but stays
+- web/src/reader/official-box.ts:48 handles today's no-reader route at src/features/x/core/x-reader.ts:37,73 and src/features/x/core/x-source-reader.ts:71.
+- web/src/settings/restore-fingerprint.ts:14 and web/src/settings/running-upload.ts:35 cover unavailable browser storage and same-page upload changes.
+- src/features/paste/http/save-route.ts:86 returns the path used by extension/lib/save-request.ts:22.
+- src/features/ai/core/provider-row.ts:26 accepts model-only or effort-only custom choices under src/core/contract/provider-families.ts:23-30.
+- src/features/ai/core/verify-model.ts:60 reports Claude model usage, absent for Codex and Grok Bot per src/core/contract/ai-settings-contract.ts:133.
+- test/hostile-text.ts:27-33 exercises untrusted Markdown in current Export notes at test/note-hostile-text.test.ts:144,201 despite removal of the Obsidian copy.
+- test/list-filters-and-counts.test.ts:34-44 uses both current cursor forms from src/core/contract/item-cursor.ts:59-63.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-finish.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/reader-sections.ts
+- read ~/.cache/threadsift-compat/src/src/http/response-headers.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-end.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/restore-text.ts
+- read ~/.cache/threadsift-compat/src/test/demo-jobs.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/official-box.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-list-actions.ts
+- read ~/.cache/threadsift-compat/src/design/system/components.css
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderBar.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiFields.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/running-upload.ts
+- read ~/.cache/threadsift-compat/src/test/list-filters-and-counts.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/calls.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-state.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-publish.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-filters.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/item-polling.ts
+- read ~/.cache/threadsift-compat/src/test/token-budget-paths.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/restore-fingerprint.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-chrome-settings.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/verify-model.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-stored.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/link-naming.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-copy-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/bot-kinds.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/item-focus.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-package.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/ports.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/provided.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/provider-row.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/save-route.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/Unreachable.tsx
+- read ~/.cache/threadsift-compat/src/test/x-oembed-cut.test.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/seeded.ts
+- read ~/.cache/threadsift-compat/src/src/http/bearer.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/LogWriteSection.tsx
+- read ~/.cache/threadsift-compat/src/test/hostile-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/Related.tsx

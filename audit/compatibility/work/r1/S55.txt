@@ -1,0 +1,103 @@
+# S55
+
+### S55-1 Migration tests that build an older library and convert it
+- Kind: removal
+- What / which older thing it serves: `tidy-migration.test.ts` builds a database with the migrations before `0006`, fills it, opens it with today's build and checks the conversion. It serves only databases made by the build before 30 December 2026. The three sibling tests and their fixtures do the same for `0002`, `0007` and `0008`.
+- Places: `test/tidy-migration.test.ts:1-63` (whole file; in this share); `test/migration-fixtures.ts:1-85` (whole file: `olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`); `test/one-digest-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/change-scope-migration.test.ts` (whole files). What they test: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`, whose content folds into one baseline. In `0006_tidy.sql` the data steps are the insert into `guards`, the end of open Exports, the emptying of `library_changes`, and the copy of `jobs` to `__new_jobs`.
+- Proof: `git grep migration-fixtures` finds only these four tests. A new Instance runs the files on empty tables, so every `INSERT ... SELECT`, `UPDATE` and `DELETE` of library rows changes nothing there. Added by d33f7b97 (2026-12-30, #1448) for `0006`. d912940c (2026-12-28, #1400) removed the same kind of builders when it made the previous baseline. Roadmap item 1 (`roadmap.md:7`) plans the next one.
+- Must keep working: the migration runner; the tables `tidyings` and `tidied_items` and the job kind `tidy`, which go into the baseline; `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts`, which run on an empty database. `test/tidying.test.ts`, `tidy-opening.test.ts` and `tidy-rules.test.ts` cover the feature itself.
+- Needs a step first: yes. Every Instance of the owner has to run a build that holds `0000` to `0008` before the baseline replaces them, and its migration ledger must then be rewritten (`roadmap.md:7`). Read-only check on each database: `select name from d1_migrations order by name` must end with `0008_highlight_note.sql`.
+- Confidence: high
+
+### S55-2 `reddit` in the source CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit posts, which Threadsift stored until 71e9f1fc. The CHECK stayed only because the conversion did not rebuild tables that existing databases hold.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`; should follow `THREAD_SOURCES`, as `threads_source_check` in line 33 does); `migrations/0000_library.sql:744`; the entry `thread_comments_source_check` in `migrations/meta/0008_snapshot.json`; the end of the sentence in `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit").
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and it is the enum of the column (`thread-tables.ts:41`). The only insert, `commentInsert` in `src/features/item/core/thread-store.ts`, runs beside `headerInsert`, whose table already allows only `x`. Text pasted for a Reddit Item goes to `items.post_text` (`src/features/item/core/pasted-text.ts:91`), not to comments. 71e9f1fc (2026-12-30, #1441) took `reddit` out of `THREAD_SOURCES`, deleted the stored rows in `0002_one_digest.sql` and wrote the two-value list into the schema by hand.
+- Must keep working: X replies; Restore still refuses a row with another source. The CHECK then also refuses `reddit`.
+- Needs a step first: stored data. A new baseline or a rebuild of the table changes the CHECK. Read-only check: `select count(*) from thread_comments where source <> 'x'` must be 0.
+- Confidence: high
+
+### S55-3 Column `source` in `threads` and `thread_comments`, with its keys and filters
+- Kind: unsure
+- What / which older thing it serves: it told the comments of Reddit from those of X. Since 71e9f1fc only X has them, so the column always holds `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/core/schema/item-tables.ts:72` (`items_id_source`, which exists only for the two composite foreign keys); `src/features/item/core/thread-store.ts:5`, `:90`, `:108` and the `source` field of `Owner`, `ownerOfItem` and `ownerOf` there; the filters that are always true: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts` (`threads` and `thread_comments` columns); `test/table-rows.ts:52`, `:58`; `test/restore-row-rules.test.ts:39`; `docs/architecture/database-and-search.md:64`; `migrations/0000_library.sql:59`, `:744` and the snapshot.
+- Proof: no code writes another value (see S55-2), so no query result depends on the three filters. What the column still does: the composite key (`item_id`, `source`) to `items`, together with the CHECK, makes the database refuse a thread on an Item that is not from X, and refuse a change of `items.source` while a thread exists. No reachable write that relies on this refusal was found, but not every path was traced.
+- Must keep working: deleting an Item still deletes its threads and comments, so a plain foreign key on `item_id` with `on delete cascade` has to replace the composite one.
+- Needs a step first: same schema change as S55-2. The Export layout changes too, so earlier Exports can no longer be restored.
+- Confidence: medium. It is settled by a decision whether the database itself should refuse a thread on an Item of another Source. The three `= 'x'` filters can go even if the column stays.
+
+### S55-4 `words` in the page reader of `source-rules.test.ts`
+- Kind: removal
+- What / which older thing it serves: the method `PageReader.words`, which counted the words of a page's Markdown and no longer exists.
+- Places: `test/source-rules.test.ts:73` (`words: () => Promise.resolve(words)`). The field `words` in line 60 stays, because it belongs to `ArticleReading`.
+- Proof: `PageReader` in `src/core/kernel/page-reader.ts` has only `maxHtmlBytes`, `readablePart`, `title`, `article` and `page`, and nothing in `src` calls `.words(`. The fake got the method in fa2ba507 (2026-12-26, #1291), when the interface had it. d912940c (2026-12-28, #1400) removed the request kind `words`.
+- Must keep working: the other methods of the fake reader.
+- Needs a step first: none
+- Confidence: high
+
+### S55-5 DEFAULT `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: Digest rows stored before the column existed. `ALTER TABLE ... ADD ... NOT NULL` needed a default for them.
+- Places: `src/core/schema/digest-tables.ts:36-38` (the `.default(...)` call); `migrations/0002_one_digest.sql:206`; `migrations/meta/0008_snapshot.json:427`. Only tests leave the value out, and they need it added: `test/tidy-opening.test.ts:33` (this share), `test/digest-placed.test.ts:28`, `test/digest-state.test.ts:49`, `test/guarded-delete-writes.test.ts:73`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`; also `test/tidy-migration.test.ts:22`, which goes with S55-1.
+- Proof: the only insert in `src` is `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`). Its only caller, `src/features/digest/core/digest-writes.ts:29`, passes a stored Digest that always has `fromComments`: a caller's Digest gets `[]` in `digest-publish.ts:108`. Restore writes the column from the Export (`backup-tables.ts:90`). The repository's own rule says "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`). Added by 71e9f1fc (2026-12-30, #1441).
+- Must keep working: the CHECK that the value is a JSON array, and NOT NULL. The type of `digests.$inferInsert` then requires the field.
+- Needs a step first: none for the data, because every row already holds a value. The schema change belongs in the new baseline.
+- Confidence: high
+
+### S55-6 Column `items.reading_progress`, always null
+- Kind: removal
+- What / which older thing it serves: reading progress, a removed feature. Found while following `table-rows.ts`, which cannot hold the column because it is left out of the Export.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` stays); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38` (the half sentence about the column); `migrations/0000_library.sql:48`, `:55`; `migrations/0002_one_digest.sql:210-212`; `migrations/meta/0008_snapshot.json:1408`, `:1506`.
+- Proof: `git grep -n "readingProgress\|reading_progress"` finds no read and no write in `src` or `web` beyond the schema, the left-out list and the trigger list. The doc line says that it stays "always null, because a table CHECK names it", so only because an existing `items` table cannot be rebuilt. 71e9f1fc (2026-12-30, #1441) emptied it.
+- Must keep working: `items.opened`, and the triggers that treat a change of `opened` as no change of content.
+- Needs a step first: stored data. The new baseline has to leave the column out, and the owner's databases need a conversion that does not run the cascades of `items`. Read-only check: `select count(*) from items where reading_progress is not null` must be 0.
+- Confidence: high
+
+## Looked old but stays
+- `test/share.test.ts:71` a share without `Sec-Fetch-Site` or `Origin`: checks that an untrusted request is refused, not that an old browser is served.
+- `/?link=`, `/?saved=` and `/?refreshed=` in `test/share.test.ts`: `shareAddress` writes them today and the web app reads them (`share-address.ts`, `web/src/base/address.ts`).
+- `GET /share` (`src/features/paste/http/share-routes.ts:80`): the first commit (9bc35fc5) defined it beside POST for any arrival that is not a trusted share, and the manifest has used POST since then, so it serves no older manifest.
+- `test/source-rules.test.ts:47` replies told apart by name when an account id is missing: X threads read by the Grok Bot or sent through the API carry no `authorId` (`NO_AUTHOR_ID` in `x-wire.ts`), only the X API reader does.
+- `test/statement-plans.ts:29` `UNKNOWN_HERE`: reached today by a statement on a test's own table (`older` in `test/tidying.test.ts:133`). Running the four migration tests did not reach it.
+- `test/table-rows.ts` `comments_read: null`: a Digest sent by a caller has no count (`digest-publish.ts:112`).
+- `test/table-rows.ts` `note_revision` and its DEFAULT 0: `highlightInsert` leaves the column out, so every new Highlight uses the default.
+- `test/table-rows.ts` `item_aliases.address`: `link-naming.ts:123` reads it when a short link is pasted again.
+- `test/table-rows.ts` `post_text_key`, `digest_marker`, `x_note`, `picture_media_id`, `reported`, `hint`: each has a write and a read in today's features.
+- `test/table-rows.ts:137` `imports.name` = `reddit`: the name is free text that the caller of `/api/imports/{name}` chooses.
+- `stale_requeues` in `sweep.test.ts` and `tidy-opening.test.ts`: counts Digest attempts whose basis changed while they ran (`job-finish.ts:267`), a race within one build.
+- `test/sweep.test.ts` "lost jobs": a job that is due but whose queue message was lost, for example after a crash.
+- `test/sweep.test.ts:73` files that no Item names: a fetch that failed or was stopped leaves them.
+- `test/short-link-alias.test.ts` "kept short link": a short link pasted again must reach the same Item.
+- `test/sign-out-forgets.test.ts` fingerprint of a Restore and the sign-out in another tab: resuming an upload, and two tabs of one build.
+- `test/tidying-fixtures.ts:32` optional `undone`: `tidyInput` leaves it out when nothing was undone.
+- `test/tidying-fixtures.ts:100` "No Digest any more": the fixture deletes the Digest to cover an Item that has a Topic and no Digest.
+- `test/tidy-rules.test.ts` "undone" steps: the owner's Undo of a Tidying, for 7 days.
+- `test/state-owner-lint.test.ts` file names and `test/stored-state-rules.test.ts` rules: the named files exist, and both checks run in today's gate.
+- `test/short-link-hops.test.ts` Reddit `/s/` links: Reddit's app makes them today.
+
+## Files
+- test/share.test.ts: read
+- test/short-link-alias.test.ts: read
+- test/short-link-fixtures.ts: read
+- test/short-link-hops.test.ts: read
+- test/short-links-together.test.ts: read
+- test/shown-messages.ts: read
+- test/sign-out-all.test.ts: read
+- test/sign-out-forgets.test.ts: read
+- test/sign-out-menu.test.ts: read
+- test/source-rules.test.ts: read
+- test/sql-list-types.test.ts: read
+- test/state-owner-lint.test.ts: read
+- test/statement-plans.test.ts: read
+- test/statement-plans.ts: read
+- test/stepped-clock.ts: read
+- test/stored-state-rules.test.ts: read
+- test/supplied-digest-fixtures.ts: read
+- test/supplied-thread-race.test.ts: read
+- test/sweep.test.ts: read
+- test/table-rows.ts: read
+- test/tidy-migration.test.ts: read
+- test/tidy-opening.test.ts: read
+- test/tidy-rules.test.ts: read
+- test/tidying-fixtures.ts: read

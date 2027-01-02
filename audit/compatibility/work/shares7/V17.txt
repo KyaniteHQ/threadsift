@@ -1,0 +1,2 @@
+bot/skills/threadsift/SKILL.md
+bot/update.md

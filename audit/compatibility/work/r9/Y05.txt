@@ -1,0 +1,134 @@
+# Y05
+
+### Y05-1 Delete refusal `no-route`
+- Kind: removal
+- What / which older thing it serves: a delete from a tab that is answered 404 because the Instance is of a build without `POST /api/items/{id}/delete`, or whose answers lack the `threadsift-now` header or `signIn`. The tab then shows "This page is from a different version".
+- Places: `web/src/store/library-deletions.ts:5,32-34`; `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16,115`; `web/src/store/deletions.ts:64-68` (`refused("no-route")`) and `:146` (silences the message for this refusal)
+- Proof: the route of today (`src/features/item/http/guarded-delete-route.ts:48-69,82-106`) answers a missing Item with 200 `gone` and otherwise 401, 403, 409 or 412. A 404 on `/api/*` comes only from the catch-all for unknown routes (`src/http/app.ts:48`). The second trigger cannot happen either: the Instance sets `threadsift-now` on its API answers (`src/http/response-headers.ts:30-32`), a page is drawn only after `GET /api/session`, and `signIn` is null only for a demo visitor (`web/src/data/database-context.ts:58`), who gets no delete control. After the removal a 404 falls into `default` and reads as `refused`. The null check at `deletions.ts:64` is still needed for the types; it can return false without a message.
+- Needs a step first: none (reload open tabs after the update)
+
+### Y05-2 Message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: a tab of one build that reads an answer of another build.
+- Places: in the share `web/src/store/library-deletions.ts:5,33`; the rest `web/src/base/version-message.ts:1-9`, `web/src/base/calls.ts:7,171`, `web/src/base/text.ts:327-330` (`OTHER_VERSION`)
+- Proof: it has two callers, Y05-1 and a 2xx JSON answer that fails its schema (`calls.ts:163-173`). Page and Instance of one build share the schemas of `src/core/contract`, so only another build gives such an answer. The check itself stays: `parsedBody` still throws, and each caller shows its own failure.
+- Needs a step first: none (reload open tabs after the update)
+
+### Y05-3 Token scopes shown as `{ kind: "unreadable" }`
+- Kind: removal
+- What / which older thing it serves: a stored scope list with a name this build does not know, or in another form. It gets a state of its own on the wire, a log event and a text in Settings.
+- Places: `src/features/access/core/tokens.ts:13,46,54` (`UNREADABLE_SCOPES`, `token-scopes-unreadable`), `:65-67` (`createdOf` exists to put a plain list back over that union); `src/core/contract/agent-token-contract.ts:11-18`; `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200-201` (`scopesNone`); `test/token-scopes.test.ts:255-286`
+- Proof: `createToken` (`tokens.ts:84,94`) is the only writer in `src`. It stores `JSON.stringify` of values that passed `ScopeListSchema` or come from `botTokenScopes`. Tokens are in no Export, so a Restore brings none. The other writer is migration `0007_agent_change.sql:13`, which renames the scope `digest`. Commit 84605e5b (#668) added the tolerant read for "a JSON object, a list with an unknown name, or text that is not JSON". Keep the closed refusal: `verifyToken` (`tokens.ts:222`) must still give no scopes, or refuse, when the text does not parse, and the list must not answer 500 for a damaged row (an empty list is enough).
+- Needs a step first: every Instance has applied migration 0007, so that no token still holds `digest`; otherwise revoke and recreate that token
+
+### Y05-4 Restore refusals `unknown-column` and `missing-column`
+- Kind: removal
+- What / which older thing it serves: separate codes and texts for a record with a column more or less than this build has, which was how the zip of another build showed itself before the manifest named its columns.
+- Places: in the share `src/features/backup/core/restore-check-scan.ts:59-63` (passes the verdict on as the code); `src/features/backup/core/restore-registry.ts:202-208,217-220`; `src/core/contract/restore-contract.ts:133-134`; `web/src/settings/restore-text.ts:111-113,152-153`; `test/record-lines.test.ts:42-43`; `test/restore-check-variants.ts:132-137`
+- Proof: the codes date from ee2b375f (#428). Since b18827cf (#1092) `tableOfOtherBuild` compares the columns that the manifest names with those of the build and refuses with `other-build` before any record is read (`restore-check-unit.ts:34-39`). So a record reaches `columnsVerdict` only when its manifest already claims this build's columns, and a mismatch there is a damaged or forged zip, the same case as `format`. Only the distinction goes: keep the check and let it answer `format`. `export-refused-records.ts:34` asks only for `"valid"`.
+- Needs a step first: no Restore row with one of the two codes is left in `restores.failure` (cancel or clear such a failed Restore, or convert the value to `format`), because the code is read back from there
+
+### Y05-5 A new Daily copy at once after an update (`copy_layout` as a hash)
+- Kind: removal, my choice
+- What / which older thing it serves: a copy made by a build with another migration, Export format or column list does not count as today's copy. It helps with every future schema change and serves no particular version.
+- Places: in the share `test/daily-copy.test.ts:78` (title, "after an update of the database") and `:97-99` (`'of the build before'`); `src/features/backup/core/daily-copy-rules.ts:16-18,35`; `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy.ts:72-75`; `docs/architecture/export-backup-and-restore.md:26`; `test/daily-copy-races.test.ts:193`
+- Proof: within one build the hash is a constant, so the comparison can differ only from a row of another build or from the empty value. The empty value is current behaviour and must stay in some form: the start of a Restore sets it (`src/core/export-runs/export-state.ts:112-117`), and `daily-copy-status.ts:44`, the due rule and `copyIsCurrent` read it. One flag "made before the last Restore" would do. What he loses: after an update with a migration, the first copy that the new build can restore comes up to a day later.
+- Needs a step first: none; the column change belongs in the new baseline
+
+### Y05-6 `DATABASE_IS_OF_THIS_BUILD` and `NEWEST_MIGRATION`
+- Kind: removal
+- What / which older thing it serves: the overlap of a deploy on Cloudflare, when a Worker of one build runs on a database that another build migrated.
+- Places: in the share `test/daily-copy.test.ts:9,36-46` (the test of the journal name); `src/features/backup/core/daily-copy-rules.ts:4,12-14`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48`
+- Proof: it compares the newest applied migration with the newest one in the build. The container applies every pending file before it serves (`src/targets/node/database.ts:222-226`), so both are equal there. On Cloudflare they differ only between the migration and the switch of traffic. Without it, a copy finished in those minutes by the previous Worker could be marked good although the new build cannot restore it. `NEWEST_MIGRATION` is also an input of the hash of Y05-5, so the constant, the journal import and the test go only with both. Restore's own check of the migration (`restore-check.ts`, `other-release`) is separate and stays.
+- Needs a step first: none; on Cloudflare he deploys while no Daily copy runs, or takes an Export afterwards
+
+### Y05-7 `attempt_supplied` as a custom column type with its CHECK inside
+- Kind: removal
+- What / which older thing it serves: the form that `ALTER TABLE ... ADD COLUMN` needed to add a column with a CHECK to an existing `jobs` table without a rebuild.
+- Places: `src/core/schema/job-tables.ts:5` (`customType`), `:28` (`DIGEST`, used only there), `:30-33,60`
+- Proof: every other rule of `jobs` is a `check()` in the table (`job-tables.ts:66-77`) and builds its lists with `listed`/`literal`. This one is a hand-written SQL string inside the type name and maps no value (no `toDriver` or `fromDriver`). The rule is current (only a Digest job holds a supplied id) and stays as a normal `check("jobs_attempt_supplied_check", ...)` with `integer("attempt_supplied")`. Only the form goes, and only together with the new baseline. Origin: b18827cf, `migrations/0015_supplied_digests_and_digest_marker.sql:16`, `ALTER TABLE jobs ADD attempt_supplied ... constraint ... check`.
+- Needs a step first: the new single baseline
+
+### Y05-8 `language` as a custom column type with its CHECK inside
+- Kind: removal
+- What / which older thing it serves: the same form, for the column that migration 0002 added to the existing table `ai_settings_revision`.
+- Places: `src/core/schema/ai-settings-tables.ts:2` (`customType`), `:46-48,55`; `migrations/0002_one_digest.sql:93`
+- Proof: the line in 0002 is an `ALTER TABLE ... ADD` with the constraint in the column. In a baseline the column is `text("language", { enum: ... })` with a table `check`, as `cli_choice` and `provider` have in the same file. The rule stays.
+- Needs a step first: the new single baseline
+
+### Y05-9 DEFAULT 'en' of `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: the row that existed before the column. SQLite adds a NOT NULL column to a filled table only with a default.
+- Places: `src/core/schema/ai-settings-tables.ts:11,55`; `migrations/0002_one_digest.sql:93`; `migrations/0000_library.sql:1612` (the seed insert without a language)
+- Proof: the seed of the migration is the only insert into this table; the app only updates it (`src/features/ai/core/ai-settings-revision.ts:37-41`). With one baseline the seed names `'en'` itself, and the default serves no insert. The repository's own rule says so: "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`). `DEFAULT_READING_LANGUAGE` keeps its other use in `src/core/compose/bot-kinds.ts:16`.
+- Needs a step first: the new single baseline, whose seed names the language
+
+### Y05-10 `language glob '[a-z][a-z]'` in place of the list of languages
+- Kind: unsure
+- What / which older thing it serves: possibly a later build. The CHECK takes any two letters, so a new language needs no migration.
+- Places: `src/core/schema/ai-settings-tables.ts:47`; the list is `src/core/contract/reading-language.ts:3-16`
+- Proof: every other enum column in the file is checked against its exact list (`:30,33`), and today's writer takes only the 12 values of `ReadingLanguageSchema`. I found no commit text that gives the reason for the looser rule. If it is meant for later languages, it is a "my choice" mechanism; what he loses with the exact list is a table rebuild for each new language.
+- Needs a step first: the new single baseline
+
+### Y05-11 `dailyBudget` may be missing when a token is created
+- Kind: unsure
+- What / which older thing it serves: a caller of `POST /api/tokens` that does not know the Daily budget.
+- Places: in the share `src/features/access/core/tokens.ts:75` (the default); `src/core/contract/access-wire.ts:86` (`.optional()`); `src/features/access/http/access-contract.ts:191` (the sentence on the default)
+- Proof: the web app always sends the field (`web/src/data/access-api.ts:141-147`), and so does `tools/extension-save-target.ts:142`. Agent tokens cannot call the route. In the repository only tests leave the field out (`test/agent-token.ts:14-18`). But c7e750ab (#341) describes the default as the rule for a request that names no budget, so an owner's own script with a session may rely on it. The default value itself stays in any case: `createBotToken` (`src/features/ai/core/bot-install.ts:83`) passes no budget.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/store/library-deletions.ts:28-31` `signed-in-again`, `library-changed`: another tab signs in again, or a Restore replaces the library, within one build.
+- `src/http/openapi.ts:89` "or named none": describes a refusal of a request without the header; it supports no old client.
+- `smoke/smoke.spec.ts:65` "a tab that read the earlier library is refused": a stale tab of the same build after a Restore.
+- `src/core/contract/image-type.ts:22` `image/jpg`: websites send this wrong type today.
+- `src/features/github/core/github-api.ts:18` `2022-11-28`: the version of GitHub's API, not one of Threadsift.
+- `src/features/backup/core/restore-check-scan.ts:236-256` `rowsMatch`: refuses a zip whose records do not match its manifest.
+- `src/features/backup/core/restore-check-scan.ts:97,174` records with and without a `pass`: an Export writes change passes when the library changes while it runs.
+- `src/core/schema/job-tables.ts:91-100` three cursors of `file_cleaning`: `items/`, `objects/` and the mapping table are all in use (fetched files, restored files, abandoned mappings).
+- `src/features/x/core/x-withdraw-files.ts:14` `copiesOf`: a file brought back by a Restore lies under `objects/`, a fetched one under `items/`.
+- `src/core/schema/job-tables.ts:78-82`: all three indexes serve a query, a foreign key or the one-open-job rule.
+- `src/core/schema/ai-settings-tables.ts:31-42`: the checks separate the CLI Providers from the Grok Bot, and both exist.
+- `src/core/contract/highlight-anchor.ts:85-89` `hint` and `ambiguous`: a quote that occurs more than once in a text that changed.
+- `web/src/look/look-early.ts:8-16` waiting choices: a Look choice that the Instance has not taken yet, for example while it was unreachable.
+- `web/src/settings/saved-ai-fields.ts:12-20` empty fields: no Provider chosen, Grok Bot, or a preset choice without a model.
+- `tools/checks/writes/comparison-findings.ts:324-368`: the thread tables are keyed by `generation` today (`src/core/schema/thread-tables.ts:28,57`).
+- `docs/architecture/web-app.md:11` the `vendor` chunk: caching across releases is about speed; no older build is served.
+- `docs/architecture/web-app.md:13` reload after a failed lazy chunk: a lost connection triggers it within one build.
+
+## Files
+- ~/.cache/threadsift-compat/src/smoke/smoke.spec.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-withdraw-files.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlight-anchor.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/RowMatch.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/HighlightList.tsx: read
+- ~/.cache/threadsift-compat/src/test/react-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/repository-asked.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/popup/main.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/tokens.ts: read
+- ~/.cache/threadsift-compat/src/src/http/openapi.ts: read
+- ~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-tries.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/library-deletions.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/saved-ai-fields.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-early.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/comparison-findings.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/arabic.json: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Masthead.tsx: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/settings.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/web-app.md: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-input.ts: read
+- ~/.cache/threadsift-compat/src/test/daily-copy.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/dev-server.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/cli-process.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/StartStep.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-media-only.json: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-credits.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/image-type.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/job-tables.ts: read
+- ~/.cache/threadsift-compat/src/tools/remove-folder.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-masthead-fit.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-scan.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/ai-settings-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/WithBreaks.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-api.ts: read

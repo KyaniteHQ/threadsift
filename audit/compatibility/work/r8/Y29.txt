@@ -1,0 +1,158 @@
+### Y29-1 Reddit Fill fixture
+- Kind: removal
+- Retire the old Extension Fill payload from the generic bad-request case.
+- Places: test/extension-refusals.test.ts:57–63,77
+- Proof: 1a54df54 replaced a thread fixture with a string array but left `fill: true`. extension/lib/save.ts:56 sends only the Reddit URL. src/core/contract/save-wire.ts:8–14 ignores fill and rejects array content because it requires a string. Preserve the generic uncoded 400 → failed check with ordinary malformed input.
+- Needs a step first: none
+
+### Y29-2 Extension sending Reddit page text
+- Kind: removal
+- Drop the Extension-specific expectation for the retired Reddit page fallback.
+- Places: test/extension-refusals.test.ts:11,49,56,76
+- Proof: This was the thread-kept case before 1a54df54. extension/lib/save.ts:41–66 bypasses capture for Reddit and checks that a captured page has the original origin. The server still rejects a page supplied by any API caller at src/features/paste/core/page-save.ts:56. Keep that contract and generic failure handling.
+- Needs a step first: none for the test. Update installed Extensions before retiring any handling for older senders.
+
+### Y29-3 Reddit session recorder
+- Kind: removal
+- Remove the unread cookie field in the mock server's request log.
+- Places: test/outside-server.ts:10,34
+- Proof: 3496d3b6 added it for a Reddit session assertion removed by 1a54df54. No outside-server consumer reads cookies or compares a nonempty array of full request objects. Keep authorization for test/github-answers.test.ts:148,347.
+- Needs a step first: none
+
+### Y29-4 Fake origin without a header
+- Kind: removal
+- The empty origin fallback in the loopback fixture is unreachable through its network.
+- Places: test/outside-server.ts:29,47–49
+- Proof: The fixture exposes no server URL. Its request wrapper always sets x-asked-origin, delegates both convenience methods through it and disables redirect following. A missing header should fail the fixture instead of fabricating a relative URL.
+- Needs a step first: none
+
+### Y29-5 Topic overview answer override
+- Kind: removal
+- Remove the optional model answer in readAndDigested and use repeating directly.
+- Places: test/x-removed-copies.test.ts:197,201
+- Proof: ccddf067 added the override to suppress a reply in a later Digest while an older Topic overview retained it. 71e9f1fc deleted that case. Both surviving calls at lines 368 and 400 pass only t.
+- Needs a step first: none
+
+### Y29-6 Optional attempt count
+- Kind: removal
+- Remove the two-argument requeued form, null binding and SQL coalesce.
+- Places: test/job-fixtures.ts:34–38
+- Proof: 28bc8046 removed calls that preserved the count by omission. test/bot-kinds-fixtures.ts:56 supplies zero or the claimed count and test/x-intake-giveup.test.ts:25 supplies MAX_ATTEMPTS. Those are the only calls.
+- Needs a step first: none
+
+### Y29-7 CLI fixture for signalled exits and stdout
+- Kind: removal
+- Drop the local finished helper's null exit code option and third parameter. Keep stdout as an empty string on ExitedEnd.
+- Places: test/cli-sign-in.test.ts:21–25,34–43
+- Proof: c8dedb30 removed the Grok CLI examples and 28bc8046 removed the remaining null and custom stdout calls. Every case supplies a numeric code and stderr only. src/targets/node/codex-protocol.ts:225 reads those two fields. Real processes can still end by signal.
+- Needs a step first: none
+
+### Y29-8 X fixture timestamp override
+- Kind: removal
+- Drop the unused createdAt option and retain its fixed value as created_at.
+- Places: test/x-api-fixtures.ts:18,33,59
+- Proof: None of the post callers in test/x-api-map.test.ts:28, test/x-api-room.test.ts:41, test/x-api-stored.test.ts:15, test/x-paid-read-once.test.ts:65, test/owed-reads.test.ts:28 or test/x-removed-copies.test.ts:123 provides a different timestamp.
+- Needs a step first: none
+
+### Y29-9 X fixture pagination
+- Kind: removal
+- Drop searchPage's third argument and conditional meta.next_token construction.
+- Places: test/x-api-fixtures.ts:90–97
+- Proof: test/x-api-map.test.ts:143,151 and test/x-removed-copies.test.ts:120 supply data or data and users. test/x-api-room.test.ts:36, test/owed-reads.test.ts:45 and test/x-paid-read-once.test.ts:64,95,176 supply empty arrays. No caller sends a token. Keep real X pagination.
+- Needs a step first: none
+
+### Y29-10 Unused quote lookup builder
+- Kind: removal
+- Drop reads' quotes option and mapping, leaving quoteLookups empty initially.
+- Places: test/x-api-fixtures.ts:130,133,143
+- Proof: test/x-api-map.test.ts:76,91,139 are the only calls. The quote cases set both quotesAsked and quoteLookups directly at lines 102–112 and 124–130. Keep post's independent quoted reference.
+- Needs a step first: none
+
+### Y29-11 Search size override
+- Kind: removal
+- Drop the optional size input in reads, keeping size 100 on its resulting search rows.
+- Places: test/x-api-fixtures.ts:135,144–147
+- Proof: Only test/x-api-map.test.ts:139–161 supplies searches. Neither entry sets size. minLikes varies and stays.
+- Needs a step first: none
+
+### Y29-12 Related pick's duplicate source revision
+- Kind: removal
+- Stop storing the source Digest ID a second time as input_revision for related_pick only.
+- Places: src/features/related/core/related-kind.ts:40–46
+- Proof: versionsHold checks the source and candidates in context at src/features/related/core/related-input.ts:42–57. The separate column is read for Digest cleanup and X intake at src/core/ai-tasks/ai-task-text.ts:22–30 and src/features/x/core/x-intake-writes.ts:36. 28bc8046 removed the Related assertion. test/related-pick-tasks.ts:11,20 still selects it but test/related-jobs.test.ts:65–68 only checks state and refusal.
+- Needs a step first: Allow absence for Related in the shared task writers and schema during the baseline conversion (src/core/schema/ai-task-tables.ts:15 requires a value today). Preserve active task context and revisions for kinds that read them.
+
+### Y29-13 Second null check on comment Highlights
+- Kind: removal
+- Eliminate the impossible null arm of commentId in the marked reply filter.
+- Places: src/features/x/core/x-reply-drop.ts:34–36
+- Proof: src/features/item/core/withdrawal-read.ts:38–44,111 returns held rows only under SQL IS NOT NULL on commentId. Narrow that projection for TypeScript. Keep the gone-set test and the path for Highlights whose reply has disappeared.
+- Needs a step first: none
+
+### Y29-14 Last section falling back to first
+- Kind: removal
+- The end-of-scroll branch cannot need the first section as a substitute for a missing last section.
+- Places: web/src/reader/use-section-in-view.ts:32–36
+- Proof: The empty case already returned. web/src/reader/ReaderContents.tsx:33–43,102–103 creates a dense flatMap array of pairs for each measurement. Keep the separate first-section fallback at line 43 when no heading has crossed the reading line.
+- Needs a step first: none
+
+### Y29-15 Null file list
+- Kind: removal
+- The empty array substitute for a null files property is unreachable on these file inputs.
+- Places: web/src/kit/use-file-picker.ts:16
+- Proof: Both handlers belong to fixed input type=file elements at web/src/paste/FileButton.tsx:38–43 and web/src/settings/RestoreBlock.tsx:165–170. An empty selection gives an empty FileList. Keep the undefined first-file check and reset for selecting the same file again.
+- Needs a step first: none
+
+### Y29-16 Trigger name missing from a successful match
+- Kind: removal
+- Drop the empty string default for the captured table name.
+- Places: test/library-change-triggers.test.ts:15–16,39
+- Proof: Every alternative of TRIGGER_WRITE ends in the same mandatory nonempty word capture. matchAll returns only successful matches. A statement that fails to match never enters the mapper.
+- Needs a step first: none
+
+## Looked old but stays
+- Containerfile:26 maps the default .data directory back to the volume when DATA_DIR is blank (7451bfcd, src/targets/node/environment.ts:20).
+- tools/extension-store-access.ts:64–75 supports two current sign-in methods wired by .github/workflows/extension-stores.yml:58–70 and .github/workflows/release.yml:344–358.
+- test/check-automation.test.ts:78–125 protects the current build-before-live-migration rule even with one baseline.
+- web/src/settings/ExportForm.tsx:58–59 covers exporting again after Restore carries pending input without reopening jobs (src/features/backup/core/restore-rows.ts:122–149, restore-rewrites.ts:18–42).
+- src/features/x/core/x-reply-drop.ts:57 handles thread generations of one build when redigesting (src/features/item/core/thread-removal.ts:17–34).
+- src/features/digest/core/digest-kind.ts:63–64 tracks current-generation cleanup and catalog races. The bot and model publication paths differ at lines 90–93.
+- test/x-thread-storage.test.ts:135 exercises caller-supplied keptComments, distinct from model-generated fromComments.
+- test/waiting-links.test.ts:398–433 protects overlapping corrections and Restores in the same running build.
+- web/src/reader/XPostByline.tsx:84–86 uses hidden post text to set automatic direction for the handle.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/waiting-links.test.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-store-access.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-reading.ts
+- read ~/.cache/threadsift-compat/src/tools/theme-script.ts
+- read ~/.cache/threadsift-compat/src/test/extension-refusals.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/ResetInstructions.tsx
+- read ~/.cache/threadsift-compat/src/src/features/related/core/related-kind.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/replaced-content.ts
+- read ~/.cache/threadsift-compat/src/test/x-api-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/cli-sign-in.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-kind.ts
+- read ~/.cache/threadsift-compat/src/test/x-oembed/long-whole-links.json
+- read ~/.cache/threadsift-compat/src/test/library-change-triggers.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-thread-storage.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/ExportForm.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-file-picker.ts
+- read ~/.cache/threadsift-compat/src/test/check-automation.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-removed-copies.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/LoadedSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/PartsProvider.tsx
+- read ~/.cache/threadsift-compat/src/web/src/access/StartStep.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/catalog-key.ts
+- read ~/.cache/threadsift-compat/src/test/job-fixtures.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/XPostByline.tsx
+- read ~/.cache/threadsift-compat/src/test/database-connection.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-drop.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/messages.css
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-section-in-view.ts
+- read ~/.cache/threadsift-compat/src/test/fitted-digest.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/use-latest.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/unread-body.ts
+- read ~/.cache/threadsift-compat/src/design/system/font-faces.ts
+- read ~/.cache/threadsift-compat/src/test/outside-server.ts
+- read ~/.cache/threadsift-compat/src/Containerfile

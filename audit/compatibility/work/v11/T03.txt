@@ -1,0 +1,24 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-21 -> R3-T03-1 (stays). The places it adds, `plain-text.ts:3-13` and `related-task.ts:3-20`, hold the same rule; `PickSchema` at `related-task.ts:20` is still the only caller of `plainText`. Its history (#251, overviews gone with #1436) is already in the v4 text of the entry. The ban checks what an AI Provider sends today.
+- H06-2 -> T03-2 (columns, keys, types, writers, Export columns, docs, tests), T03-1 (three filters). The index `items_id_source` stays, see the note below.
+- H12-19 -> T03-2, T03-1
+- Q1-3 -> T03-2, T03-1
+- Q5-1 -> T01-1 (all nine migration files, `_journal.json`, and `0008_snapshot.json`, which is generated again as a whole, so its lines 4, 6 and 7 are no separate places)
+- Q5-7 -> T03-2, T03-1. Its open question, the refusal of an altered zip, is answered there: a condition in Restore takes it over.
+- Y05-5 -> T03-4 (stays). It names the same joins in `passages` and `leftOut` and the same test, `test/x-posts.test.ts:343`. The case that needs them is a Restore of an edited zip, which accepts such rows on an Item of any Source; without the joins an article loses its text. The test stays with the joins.
+- Y05-6 -> T03-5 (stays). The test at `test/x-posts.test.ts:201-212` is the one the entry relies on: a Restore of an edited zip can put repository facts on an X Item, and with `HOLDS_CONTENT` its removal would never finish. The find itself says that `HOLDS_POST` stays, so its test stays too.
+- Y20-1 -> T03-2, T03-1. It says that only a refusal in the database is lost; T03-2 shows that Restore needs its own condition in its place.
+- Y36-4 -> T03-2, T03-1. Its open question, whether a current write depends on the refusal, is answered there: only Restore does.
+
+Note on the index: H06-2, H12-19, Q1-3, Q5-7 and Y20-1 want `items_id_source` removed or call it useful only for the foreign keys. T03-2 already decides this: the index stays, because it serves the count by Source and the X check. The finds bring no new measurement. T03-2 also corrects the reason given in `docs/architecture/database-and-search.md:64`.
+
+Checked for this round: a search of the tree for `THREAD_SOURCES`, `ThreadSource`, `items_id_source`, `threadComments.source` and raw SQL on the two thread tables found no place that T03-1, T03-2 or T01-1 leaves out. Nothing was run; the measurements and test runs are those of the known entries.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

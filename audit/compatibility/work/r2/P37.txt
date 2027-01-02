@@ -1,0 +1,116 @@
+# P37 candidates
+
+### P37-1 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: Two deploy variables that point a Worker at a database and a bucket with other names than the Worker's. They serve Workers first deployed from `wrangler.jsonc` / `cloudflare.names.json`, where an owner chose the names freely.
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234` (whole paragraph); `test/cloudflare-config.test.ts:64-69` (the test; values `old-library`, `old-files`) and the two stubs at `:73-74`; `CHANGELOG.md` first "Before you update" bullet (history).
+- Proof: Today's config always creates and finds the resources as `<worker>` and `<worker>-files`, on the button (README.md:99 tells the owner to choose a name that is free for all of them) and from a checkout (`CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`). So from an empty account no deploy gives other names. The variables arrived in b51bfc0e, which deleted `cloudflare.names.json`; 10a9d8e9 had introduced that file to take over "the names from your Wrangler configuration". After removal lines 20-21 become `name` and `${name}-files`; a wrong name is not refused, the deploy makes an empty database.
+- Needs a step first: For each of his own Cloudflare Instances, look under Bindings whether the D1 database is called like the Worker and the bucket like the Worker plus `-files`. If not, Export there, deploy a Worker whose resources have the standard names, Restore, before the variables go. The live demo already ignores them.
+
+### P37-2 The exemption for `BOT_ADDRESSES` in the agent rules
+- Kind: removal
+- What / which older thing it serves: The sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`" exempts the rewrite of `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1`, kept for the bot script of release bot-v24.
+- Places: `AGENTS.md:46`; same exemption in `docs/architecture/extension-and-threadsift-bot.md:3`; code `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`); callers `bot/scripts/threadsift.sh:31-37`; plan `roadmap.md:27`.
+- Proof: The web app and the Extension do not call these three addresses; only the bot script does, plus test helpers that must move too (`smoke/saved-item.ts:24`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`), and the served API document lists `/api/v1`. fc8e5564 moved the API and added the map for the installed bot. When the script calls `/api/v1/...`, map, `getPath` hook and both sentences have no reader; the old addresses then answer 404 like any unknown `/api/` path.
+- Needs a step first: Change the paths in `bot/scripts/threadsift.sh`, release the bot, and update his own Grok Bot to it before the Instance loses the map.
+
+### P37-3 The rule that schema changes convert old data
+- Kind: removal, my choice
+- What / which older thing it serves: The rest of the same rule tells agents that "a schema change converts the owner's own Instances once" and to prove a conversion "with the edge values the old build accepted". It makes every agent write conversion code for data of an earlier build.
+- Places: `AGENTS.md:46` (first, third and fourth sentence)
+- Proof: It governs only data that an earlier build stored; a fresh Instance never runs a conversion. The part "nothing serves an older build, an older client or an older tab ... no code stays that reads the old form" is the rule against burden and stays. What he loses: the written duty that a later schema change carries his library over without losing an Item, Digest, Note or Highlight. If he wants to keep changing the schema before v1.0.0 with his real library in place, keep it, or say instead that he converts by hand outside the repository.
+- Needs a step first: his own Instances converted once and the single baseline in place (roadmap item 1).
+
+### P37-4 Rules and ignores for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype/`, the static mock-up from before the app existed. Its tracked files were deleted in d320395e ("delete the tracked files of the old design prototype").
+- Places: `.gitignore:1-2`; `AGENTS.md:88` (first sentence) and `AGENTS.md:56` ("and its `live` mode never edits the prototype's data files"); further `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: Nothing in the tree creates, reads or draws from `design/prototype`; `git ls-files design` holds only `design/system`. The entries only guard untracked leftovers (`data.json`, `img/`) that may still lie in his main checkout. The general rule "all fetched content stays out of git" in the same sentence stays.
+- Needs a step first: On his development machine move or delete `design/prototype/data.json` and `design/prototype/img/` in every checkout. They hold his real saves; without the ignore lines `git add` would take them into a public repository, and the dev server would serve them.
+
+### P37-5 The `side-tab` waiver for `components.css`
+- Kind: removal
+- What / which older thing it serves: A waiver for the `.md blockquote` rule from the time when `design/system/components.css` held it. The look rewrite 5218ebc4 took that rule out of the file.
+- Places: `.impeccable/config.json:14-20`
+- Proof: `design/system/components.css` has no `blockquote`, no `.md` rule and no one-sided inline border today; the saved text's rules are in `web/src/reader/post-text.css`, which the entry does not name. So the waiver can match only a future real fault. The `cream-palette` entry beside it stays (Sepia is a current Theme).
+- Needs a step first: none
+
+### P37-6 The devenv task `image:build`
+- Kind: removal
+- What / which older thing it serves: The task built the image for the publish job when CI ran through Nix. 44c6f1dd moved the gate off Nix and replaced `devenv tasks run image:build` with a direct call.
+- Places: `devenv.nix:175-180`
+- Proof: No workflow, script, task or doc names `image:build` (`git grep`). The gate calls `tools/image-build.sh localhost/threadsift:publish` (`.github/workflows/gate.yml:293`) and a release builds with `docker/build-push-action`. The tag `localhost/threadsift:publish-$slot` is used nowhere else. Local image builds use `container:build`. `tools/image-build.sh` stays.
+- Needs a step first: none
+
+### P37-7 Creating a release-files folder that always exists
+- Kind: removal
+- What / which older thing it serves: `mkdir -p "$RUNNER_TEMP/release-files"` in the publish step, from 55f99ef2, when "No job adds a file to that folder yet" and a release had no files.
+- Places: `.github/workflows/release.yml:268`
+- Proof: The job needs `extension`, whose upload has `if-no-files-found: error`, and downloads `extension-files` into exactly this folder in an earlier step (`:198-201`); a failed download ends the job before this line. `tools/release-plan.ts` always names three files. The comparison at `:269` stays and still refuses a wrong set.
+- Needs a step first: none
+
+### P37-8 Chrome sign-in with a stored service-account key
+- Kind: removal
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store with a long-lived key, beside the one-hour token from workload identity. The doc calls it "only a fallback". Its origin is the same commit as the token (51089814), so it is a dead fallback, not an older form.
+- Places: `.github/workflows/release.yml:357-358` and the condition `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` at `:339`; the same in `.github/workflows/extension-stores.yml:53,69-70`; `tools/extension-store-access.ts` (`chromeEmail`, `chromeKey`, `ChromeSignIn` kind `key`, the second member of `ChromeSignInSchema`, `CHROME_SIGN_IN_NAMES`, the JWT exchange in `chromeAuthorization`, `GoogleTokenSchema`, `GOOGLE_TOKEN_URL`); `tools/extension-stores.ts:98-102` (`unusedChrome`); `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback").
+- Proof: `ChromeSignInSchema` takes the token first, and the token step runs whenever the variable is set. When that step fails, the job fails; it never falls through to the key. So the key is reachable only with the variable empty, and the submission of 0.9.1 on 2026-12-27 used the token (same doc line). Without a token `storeAccess` still refuses with the name of the missing value. `encodedJwt` stays for Firefox.
+- Needs a step first: Check that the repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set, then delete the two `CHROME_SERVICE_ACCOUNT_*` key secrets and the key in Google Cloud.
+
+### P37-9 Update instructions in the Unreleased notes
+- Kind: removal, my choice
+- What / which older thing it serves: `## Unreleased` is not a past entry: it becomes the text of the first release. Its "Before you update" part and most of "Changed" and "Fixed" tell users of earlier builds what breaks and what to do first.
+- Places: `CHANGELOG.md`, `### Before you update` under `## Unreleased` (all bullets), and the "Breaking" / "Before, ..." / "Update a script that reads ..." sentences below; the rule that demands them, `docs/architecture/ci-releases-and-rollback.md:141` ("migrations, the rollback floor, manual steps, the Extension and bot versions"); `tools/release-changelog.ts` publishes the section as it stands.
+- Proof: No release of the app exists (the repository has only `bot-v*` tags), so no reader of v1.0.0 updates from anything. Several bullets speak of things only a former build had: the Restore that must be finished "in the previous build", `PASSWORD_RESET_CODE`, `GROK_HOME`, `THREADSIFT_OPENROUTER_MAX_PRICE_ZERO`, the `digest` scope, the place reached in an Item. Current facts among them (secrets of 32 characters, the write-ahead log files, `THREADSIFT_PUBLIC_ORIGIN`, pictures by Codex) are for the guides. What he loses: his own list of what changed for his Instances and scripts; Git history keeps it.
+- Needs a step first: update his own Instances, Extension, bot and scripts first, because these notes are his instructions for it.
+
+### P37-10 Names of removed features among the glossary's Avoid words
+- Kind: unsure
+- What / which older thing it serves: Some Avoid words are not synonyms a writer would pick but names of parts that are gone: `Proposals` (removed in f83b25e0), `Started`, `Read state` (0bc2eac0), `Reader pane`, `Sheet` (5218ebc4).
+- Places: `GLOSSARY.md:107`, `:171`, `:143`
+- Proof: No code or screen of today has these features; the bot's old kind `proposals` is the only live use of the first. But the list also has a present use, to stop agents from bringing a word back, and `Read`, `Unread`, `Done` are natural wrong words for Opened. Nothing depends on the lines.
+- Needs a step first: none
+
+## Looked old but stays
+- `keep_bindings` in `cloudflare.config.ts:9,46-50`: keeps `THREADSIFT_PUBLIC_ORIGIN` and secrets an owner set in the dashboard through every deploy.
+- `MODES` with `production` in `cloudflare.config.ts:7`: a normal build mode name, refuses unknown ones; not tied to an older build.
+- `ln -s /data /app/.data` in `Containerfile:26`: `DATA_DIR=` set empty falls back to `/app/.data` today (7451bfcd).
+- `.wrangler/` in `.gitignore:21`: the installed `cf` still writes temporary files to `.wrangler/tmp`.
+- `extension_version` and "refused once a stable release exists" in `release.yml:12-15`: the current way to submit the Extension before v1.0.0; the check is a refusal. It has no use after v1.0.0.
+- `git show-ref` around the release-branch check, `release.yml:189-191`: lets a stable release create the branch when it is absent.
+- Deleting an existing draft and accepting a published GitHub Release, `release.yml:277-290`: reruns of a failed publish job.
+- The "newer tag" question and "stay" decisions, `release.yml:322-327`: a race between two releases, or a patch of an older line.
+- `.github/workflows/update-from-upstream.yml` as a whole: the normal update of a copy made by the Deploy button. The guide's "If your GitHub copy has no update workflow" stays too: on 2026-11-19 the button made a new copy without workflow files (3454599e).
+- `UPDATE_TOKEN`, `concurrency`, closing an empty update pull request: retries and withdrawn releases of today.
+- `THREADSIFT_RESET_CODE_IN_LOG` and `SETUP_CODE` in README: current sign-in features.
+- `AGENTS.md:12,14,26`, migration rules: they serve the runner that stays.
+- `AGENTS.md:45`, a write accepts its own first try: a timed-out call of the same build.
+- "To read", "older", "Reset look", "Short-link alias" in GLOSSARY.md: current features.
+- `<!-- impeccable:product-schema 1 -->` in PRODUCT.md and `schemaVersion` / fingerprint in `.impeccable/design.json`: format marks of an outside tool.
+- `.amp/` lines in `.gitignore`: a current development setup (`.agents/setup`).
+- `COPY`/`LABEL` version and the exact pnpm check in `Containerfile`: checked by the release tool, not an older form.
+
+## Files
+- /home/user/ts-src/.github/workflows/release.yml: read
+- /home/user/ts-src/.github/workflows/update-from-upstream.yml: read
+- /home/user/ts-src/.gitignore: read
+- /home/user/ts-src/.impeccable/config.json: read
+- /home/user/ts-src/.impeccable/design.json: read
+- /home/user/ts-src/.mcp.json: read
+- /home/user/ts-src/.node-version: read
+- /home/user/ts-src/.oxfmtrc.json: read
+- /home/user/ts-src/.vscode/extensions.json: read
+- /home/user/ts-src/.vscode/settings.json: read
+- /home/user/ts-src/AGENTS.md: read
+- /home/user/ts-src/CHANGELOG.md: read
+- /home/user/ts-src/CLA.md: read
+- /home/user/ts-src/Containerfile: read
+- /home/user/ts-src/DESIGN.md: read
+- /home/user/ts-src/GLOSSARY.md: read
+- /home/user/ts-src/PRODUCT.md: read
+- /home/user/ts-src/README.md: read
+- /home/user/ts-src/SOURCE_CODE_REVIEW.md: read
+- /home/user/ts-src/cloudflare.config.ts: read
+- /home/user/ts-src/devenv.nix: read
+- /home/user/ts-src/devenv.yaml: read
+- /home/user/ts-src/drizzle.config.ts: read
+- /home/user/ts-src/index.html: read

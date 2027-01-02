@@ -1,0 +1,111 @@
+# P36
+
+Paths are relative to `/home/user/ts-src`.
+
+### P36-1 "This page is from a different version of Threadsift" message
+- Kind: removal
+- What / which older thing it serves: a banner with a Reload button for a browser tab whose build differs from the build of the Instance that answers. Its text names that case itself.
+- Places: `web/src/base/version-message.ts:5` `showOtherVersion` (whole file); `web/src/base/text.ts:327` `OTHER_VERSION`; callers `web/src/base/calls.ts:171` in `parsedBody` and `web/src/store/library-deletions.ts:33`.
+- Proof: `parsedBody` shows it only when an answer with an accepted status is valid JSON of the wrong shape. Page and server of one build share the schemas of `src/core/contract`, so only another build (or a plain bug) gives that. A proxy's HTML page fails earlier, in `response.json()`, and an error status is thrown in `callOk`. The refusal stays: keep `throw body.error`, so the caller shows its normal failure. Keep `reloadPage` in `module-unavailable.ts`; a lazy chunk that did not load uses it, also in the same build. P36-2 and P36-3 remove the other caller.
+- Needs a step first: none. In the minutes after an update an open old tab shows ordinary failures until it is reloaded, so the owner reloads his tabs.
+
+### P36-2 Delete refusal "no-route" for a 404
+- Kind: removal
+- What / which older thing it serves: a tab that sends the guarded delete to an Instance that does not have that route yet, or has it no longer.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16` (`Refusal`) and `:115`; `web/src/store/deletions.ts:146` (silences the "Couldn't delete" message for this refusal); `web/src/store/library-deletions.ts:32-34`.
+- Proof: today's route `POST /api/items/{id}/delete` (`src/features/item/http/guarded-delete-route.ts:73-107`) never answers 404: an Item that is missing answers 200 with `gone`, and its other answers are 200, 401, 409 and 412 besides the shared access refusals. So only a server without the route gives 404. Afterwards a 404, for example from a proxy, falls into the `default` branch as `refused`, and the owner sees "Couldn't delete" with the Delete button.
+- Needs a step first: none
+
+### P36-3 Delete guard for an Instance that sends no time header
+- Kind: removal
+- What / which older thing it serves: an Instance from before the `threadsift-now` header. A press of Delete is then refused with the "different version" message.
+- Places: `web/src/store/deletions.ts:64-68` (`this.calls.instanceNow() === null` and `refused("no-route")`).
+- Proof: `applyClock` sets the header on every gated API answer (`src/http/access.ts:173`, `src/http/response-headers.ts:30`), and the page reads `/api/session` before it can draw an Item (`web/src/base/calls.ts:137` hears the header). So in today's build the value is never null when Delete can be pressed. `signIn === null` in the same condition is null only for a visitor of the demo or outside a sign-in, where no Delete is offered; keep a plain `return false` for the type, without the message. If a null time remains in the type, `web/src/store/deletion.ts:73` (`?? this.calls.now()`) already covers it; see P36-4.
+- Needs a step first: none
+
+### P36-4 Browser clock as second source of the Instance's time
+- Kind: removal
+- What / which older thing it serves: the same Instance without the time header. It is a dead fallback behind the guard of P36-3.
+- Places: `web/src/store/deletion.ts:72-74` (`instanceNow() ?? now()`).
+- Proof: a `Deletion` is built only in `web/src/store/deletions.ts:74`, after the guard at `:64` refused a null time, and `web/src/base/instance-clock.ts` never sets the value back to null. So the right side of `??` cannot run. Remove only one of P36-3's time check and this fallback, or make `instanceNow` non-null and remove both; the other one then carries the type.
+- Needs a step first: none
+
+### P36-5 `X-Frame-Options: DENY` beside `frame-ancestors 'none'`
+- Kind: removal
+- What / which older thing it serves: browsers without CSP `frame-ancestors`. It is not tied to an older Threadsift, but it is a second path that no supported browser takes.
+- Places: `src/http/web-headers.ts:36`; same pair in `src/http/response-headers.ts:18` (stored files and Export downloads). `smoke/document-checks.ts` follows `DOCUMENT_HEADERS` by itself.
+- Proof: both answers also carry an enforced `frame-ancestors 'none'` (`web-headers.ts:16`, `response-headers.ts:17`), and the HTML standard makes a browser ignore `X-Frame-Options` when such a policy is present. The styles of the app need far newer browsers (`:has()`, cascade layers, nesting). Commit 1e87b51d added it from a general header guide and names no browser. What is lost: a line that some security scanners look for.
+- Needs a step first: none
+
+### P36-6 `vendor` chunk kept stable across releases
+- Kind: removal, my choice
+- What / which older thing it serves: the browser cache filled by an earlier build, so that the next release can reuse it.
+- Places: `docs/architecture/web-app.md:11`; `vite.web.config.ts` group `vendor` in `codeSplitting.groups`.
+- Proof: commit 10bee11d, "keep unchanged packages cached after a release", made it, and the only reason written down is "a release that changes only app code leaves its address, and the browser's copy, as they are". With one build and empty caches the group changes no behaviour, only how the files are cut. What he loses: after each release the browser loads the packages of the first page again. It costs four lines and no compatibility code, so keeping it is reasonable. I did not measure the first load without the group.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/targets/node/web-routes.ts:38` redirect of `/index.html`: the container gives the same answer as Cloudflare's asset server (`smoke/document-checks.ts` checks 307 on both targets); no old address of the app.
+- `src/targets/node/web-routes.ts:47` `/_headers`: one web build serves both targets, so the container's files hold Cloudflare's `_headers`; the route gives the page instead of that file.
+- `src/http/web-headers.ts:24` year-long cache of hashed assets: normal caching within one build.
+- `web/src/app/zod-jitless.ts` and `docs/architecture/web-app.md:5`: needed by today's Content-Security-Policy.
+- `docs/architecture/web-app.md:13` reload after a lazy chunk failed: a lost network connection triggers it in the same build.
+- `web/src/store/use-opened.ts:12` `item.opened`: current state of an Item, and a second tab can have set it.
+- `web/src/store/use-deletion.ts:32` `gone(visit)` and the `library-changed` and `signed-in-again` refusals: a Restore or a new sign-in in another tab of the same build.
+- `web/src/kit/use-countdown.ts:12` `NOT_KNOWN` and phase `unknown`: the device slept or its clock jumped (`web/src/base/clock-deadline.ts`).
+- `web/src/paste/use-shown-card.ts:18` always `change: "added"`: a shared link that was already saved (`refreshed`) goes straight to its Item (`web/src/base/address.ts:95`), so only new ones arrive here.
+- `web/src/paste/use-paste.ts:79` `known` shown as `refreshed`: Try again on a saved Item; current wording choice.
+- `web/src/store/view-text.ts:19` empty text for View `all`: the exhaustive record needs the key; an empty library has its own screen.
+- `src/core/compose/what-waits.ts:24` filter on known causes: the queries already select only these causes; the filter narrows the type of a text column and recognises no old value.
+- `web/src/kit/use-load-more-focus.ts:12` `MOVES_FOCUS`: a mark nobody reads at run time, but its type makes `LoadMore` accept only a press that moves the focus (#1379).
+- `web/src/base/use-form.ts`, `web/src/kit/use-settings-action.ts`, `web/src/kit/use-panel.ts`: each optional parameter and field has a caller today.
+- `web/src/base/wait-text.ts` with `WAITING`: reason `x-verify` is written by `src/features/x/core/x-verify-job.ts:45`.
+- `src/core/contract/zod-reasons.ts`: "no accepted form fits" serves today's unions of input, not an old form.
+- `test/write-order.test.ts`: all three cases run current batches; "the old text" there is the text of the same Item before a new paste.
+- `web/src/settings/use-settings-load.ts:14` read `botUpdate`: the setting that shows the installed Threadsift Bot; the rules about older bot versions sit outside this share.
+
+## Files
+- `/home/user/ts-src/web/src/kit/use-copy-text.ts`: read
+- `/home/user/ts-src/web/src/kit/use-countdown.ts`: read
+- `/home/user/ts-src/web/src/store/use-deletion.ts`: read
+- `/home/user/ts-src/web/src/base/use-escape-dismissal.ts`: read
+- `/home/user/ts-src/web/src/kit/use-file-picker.ts`: read
+- `/home/user/ts-src/web/src/base/use-flow.ts`: read
+- `/home/user/ts-src/web/src/kit/use-focus-new-rows.ts`: read
+- `/home/user/ts-src/web/src/base/use-form.ts`: read
+- `/home/user/ts-src/web/src/base/use-hidden-result.ts`: read
+- `/home/user/ts-src/web/src/store/use-hidden.ts`: read
+- `/home/user/ts-src/web/src/kit/use-key-activation.ts`: read
+- `/home/user/ts-src/web/src/base/use-latest.ts`: read
+- `/home/user/ts-src/web/src/kit/use-load-more-focus.ts`: read
+- `/home/user/ts-src/web/src/frame/use-masthead-fit.ts`: read
+- `/home/user/ts-src/web/src/store/use-navigation.ts`: read
+- `/home/user/ts-src/web/src/frame/use-off-choice.ts`: read
+- `/home/user/ts-src/web/src/store/use-opened.ts`: read
+- `/home/user/ts-src/web/src/kit/use-panel.ts`: read
+- `/home/user/ts-src/web/src/paste/use-paste-field.ts`: read
+- `/home/user/ts-src/web/src/paste/use-paste.ts`: read
+- `/home/user/ts-src/web/src/base/use-polling.ts`: read
+- `/home/user/ts-src/web/src/paste/use-pressed.ts`: read
+- `/home/user/ts-src/web/src/store/use-return-focus.ts`: read
+- `/home/user/ts-src/web/src/app/use-revealed.ts`: read
+- `/home/user/ts-src/web/src/app/use-root.ts`: read
+- `/home/user/ts-src/web/src/kit/use-say-once.ts`: read
+- `/home/user/ts-src/web/src/settings/use-setting-arrival.ts`: read
+- `/home/user/ts-src/web/src/kit/use-settings-action.ts`: read
+- `/home/user/ts-src/web/src/settings/use-settings-load.ts`: read
+- `/home/user/ts-src/web/src/paste/use-shown-card.ts`: read
+- `/home/user/ts-src/web/src/base/use-ticket.ts`: read
+- `/home/user/ts-src/web/src/base/use-toggle.ts`: read
+- `/home/user/ts-src/web/src/base/version-message.ts`: read
+- `/home/user/ts-src/web/src/store/view-text.ts`: read
+- `/home/user/ts-src/web/src/base/wait-text.ts`: read
+- `/home/user/ts-src/docs/architecture/web-app.md`: read
+- `/home/user/ts-src/src/http/web-headers.ts`: read
+- `/home/user/ts-src/src/targets/node/web-routes.ts`: read
+- `/home/user/ts-src/src/core/compose/what-waits.ts`: read
+- `/home/user/ts-src/src/core/contract/whole-count.ts`: read
+- `/home/user/ts-src/web/src/base/write-deadlines.ts`: read
+- `/home/user/ts-src/test/write-order.test.ts`: read
+- `/home/user/ts-src/web/src/app/zod-jitless.ts`: read
+- `/home/user/ts-src/src/core/contract/zod-reasons.ts`: read

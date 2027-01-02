@@ -1,0 +1,149 @@
+### S36-1 Caller task in the X withdrawal fixture
+- Kind: removal
+- Replace the completed caller task with a current task that can hold text. Keep the four order comparisons.
+- Places: test/x-withdraw-order.test.ts:54 (LINKED)
+- Proof: src/features/ai/core/ai-task-writes.ts:20 admits CLI and Grok Bot. Caller Digests go directly to publication at src/features/digest/core/digest-job.ts:20. A completed work Digest clears inputs and result (src/core/ai-tasks/ai-task-lifecycle.ts:75,182). An answered running bot task awaiting its job can still hold a result.
+- Needs a step first: none
+
+### S36-2 Default for Digests without comment lines
+- Kind: removal
+- Drop the SQL default for from_comments. Retain the required array and validation.
+- Places: src/core/schema/digest-tables.ts:36-38, src/core/digest-state/digest-stored.ts:141 (inferred optional insert field)
+- Proof: migrations/0002_one_digest.sql:206 added this default over existing rows in 71e9f1fc. Publication always supplies lines, even for caller Digests (src/features/digest/core/digest-publish.ts:64,81,108 and src/features/digest/core/fitted-digest.ts:91). Restore includes the field at src/features/backup/core/backup-tables.ts:90 and validates it at src/features/backup/core/restore-digest-cells.ts:28.
+- Needs a step first: Carry existing arrays into the baseline, supplying [] for any pre-column rows. Make fixture inserts such as test/topic-fixtures.ts:18 explicit.
+
+### S36-3 Release wake sample task
+- Kind: removal
+- Retire the release-wake purpose, release column and their equivalence check when replacing the sample task with a ping. Keep work and verify.
+- Places: src/core/schema/ai-task-tables.ts:7,29-30,36-39
+- Proof: Only a lower reported bot release triggers this dispatch (src/features/ai/core/bot-release-wake.ts:50-66). Only wakeOwner supplies a release (src/features/ai/core/bot-task-start.ts:42-46). Real verification still needs the sample parser at src/features/ai/core/bot-task-kinds.ts:30.
+- Needs a step first: Implement ping update checks and update the owner's bot as in roadmap.md:26-28 or lose automatic update notification. Verify its report, settle outstanding wake tasks and exclude their rows from the new constraint. Preserve dispatch throttling for pings if needed.
+
+### S36-4 Unused input revision values
+- Kind: removal
+- Remove the synthetic revision 1 for verification and release samples, the source Digest ID for related picks and the maximum Digest ID for tidying. Relax the blanket NOT NULL for these tasks.
+- Places: src/core/schema/ai-task-tables.ts:15
+- Proof: Readers use this field for Digest reply withdrawal and X intake (src/core/ai-tasks/ai-task-text.ts:22-30, src/features/x/core/x-intake-writes.ts:36). Related picks check versions in context (src/features/related/core/related-input.ts:54), and tidying checks the submitted set and recomputes writes (src/features/catalog/core/tidy-kind.ts:147,203-205). The extra values at src/features/related/core/related-kind.ts:46, src/features/ai/core/bot-verify-task.ts:19 and src/features/ai/core/verify-model.ts:33 have no such reader.
+- Needs a step first: Preserve real Item generations in the baseline. Adjust the insertion types to distinguish task purposes.
+
+### S36-5 Unreachable last-task refusal arms
+- Kind: removal
+- Exclude bot-busy and invalid-effort from the SQL mapping for a persisted Digest task. Keep live refusal responses and immediate CLI selection error handling.
+- Places: src/core/digest-state/digest-marker.ts:42-47 (failureOfLastTask)
+- Proof: This query selects by job ID. Bot capacity produces bot-busy at src/features/ai/core/bot-verify.ts:32 only when no verification task was created. Invalid effort comes from CLI selection at src/targets/node/slotted-cli.ts:121 before startTask (src/features/ai/core/ai-tasks.ts:120-122). Neither writes such a refusal on a Digest job. Unknown values fall through to gave-up.
+- Needs a step first: Settle old Digest jobs or verify their last tasks do not depend on these mappings.
+
+### S36-6 Empty tag aggregate fallback
+- Kind: removal
+- Remove the coalesce around json_group_array in linkedTagIds.
+- Places: src/core/digest-state/digest-stored.ts:81
+- Proof: A local SQLite 3.54.1 check of json_group_array(x) and its IS NULL on zero rows returned [] and 0. Keep the ordering used at src/features/related/core/related-input.ts:70.
+- Needs a step first: none
+
+### S36-7 Unreachable Drizzle condition defaults
+- Kind: removal
+- Remove the fallback SQL zero expressions and the second holding(job) fallback while preserving the full conditions and their types.
+- Places: src/core/digest-state/digest-marker.ts:65,79,86, src/core/digest-state/digest-opening.ts:19,39,45,65,69,73,77,85, src/core/digest-state/digest-source.ts:11, src/core/digest-state/digest-stored.ts:32,77, src/core/digest-state/digest-sweep.ts:37, src/core/jobs/job-finish.ts:44
+- Proof: Installed Drizzle sql/expressions/conditions.js:26-55 returns undefined only when all operands are undefined. Every listed call has an unconditional SQL operand, including holding(job) at src/core/jobs/job-rows.ts:73. False SQL predicates still produce SQL objects.
+- Needs a step first: none
+
+### S36-8 Job engine with no input columns
+- Kind: removal
+- Remove the empty whens SQL-null alternative in inputCase.
+- Places: src/core/jobs/job-engine.ts:27-35,49-50
+- Proof: src/core/compose/job-handlers.ts:10 includes digest. DIGEST_INPUT supplies both version and supplied columns (src/features/digest/core/digest-job.ts:32, src/features/digest/core/digest-input.ts:47-51). Even test/job-endings.test.ts:105 spreads that declaration. Keep the implicit CASE null for individual kinds without inputs.
+- Needs a step first: none
+
+### S36-9 Immediate retry if first delay is missing
+- Kind: removal
+- Remove the zero-delay fallback in the Restore hold branch.
+- Places: src/core/jobs/job-engine.ts:140, src/core/jobs/job-retry.ts:9
+- Proof: src/core/contract/job-contract.ts:52 fixes element zero at 30,000 ms. Only dynamic indexes can exhaust that tuple. Keep the hold retry and exhaustion path.
+- Needs a step first: none
+
+### S36-10 Requeue with no saved due time
+- Kind: removal
+- Remove the fallback to until when the guarded read yields no row. Keep reading the actual deadline for early wakeups.
+- Places: src/core/jobs/job-finish.ts:169-196
+- Proof: The guard requires the running row (src/core/jobs/job-rows.ts:72). Guard, update and select share one batch (src/core/kernel/guards.ts:102-119). Closing callbacks for digest and fetch do not delete the deferred job, and next_attempt_at is required (src/core/schema/job-tables.ts:61). A lost claim returns before the read result is used. Treat an invalid batch result as an error.
+- Needs a step first: none
+
+### S36-11 Empty sequence of Changes
+- Kind: removal
+- Remove the empty-first-step defaults in sequence.
+- Places: src/core/library-hold/change.ts:70-76
+- Proof: Call sites supply named, nonempty steps, including queuedSteps which always returns created and queued (src/features/item/core/pasted-item.ts:59,109-117). Dynamic collections use eachOf. A step can have zero writes but still has both arrays.
+- Needs a step first: none
+
+### S36-12 Terminal job attempt accounting
+- Kind: unsure
+- The final increment through failedAttempt and the count saved on closure appear to serve historical inspection and tests.
+- Places: src/core/jobs/job-outcome.ts:144, src/core/jobs/job-finish.ts:73,91,124,131,210, src/core/jobs/job-close.ts:28,33
+- Proof: Claims select queued or running rows (src/core/jobs/job-engine.ts:56-62). The Export trigger tracks only the transition to done (src/features/backup/core/library-changes.ts:108-113). test/grok-bot-provider-runner.test.ts:87 checks three attempts on a done row. I found no production reader of the final count. Keep live retry counts, claims, file naming and atomic closure.
+- Needs a step first: Confirm whether the terminal count is a required diagnostic.
+
+### S36-13 Duplicate Digest eligibility inside a bounded sweep
+- Kind: removal
+- Remove the second eligibility test only for the already filtered bounded selection.
+- Places: src/core/digest-state/digest-sweep.ts:39-52, src/core/digest-state/digest-opening.ts:18-26
+- Proof: The ID subquery checks source and absence of an open Digest before the limit. openingDigest adds the same checks to the outer selection in that same INSERT SELECT (src/core/jobs/job-rows.ts:139-161). No intervening request can change those Items. Keep eligibility before the limit and for the unbounded provider path.
+- Needs a step first: none
+
+## Looked old but stays
+- src/targets/worker/migrate.ts:18-70 and test-worker/migrate.test.ts:12 handle concurrent initial requests on empty D1. test/d1-migrations.test.ts:11 checks the live command against empty storage. All work with a single baseline.
+- vite.web.config.ts:16-23 and test/dev-server-files.test.ts:12 keep ignored local data private. The prototype files are still listed at .gitignore:1-2.
+- src/core/library-hold/library-identity.ts:16-33 permits token principals without a shown library (src/http/route-input.ts:21-22). Session requests without the header get an empty string instead.
+- src/core/schema/access-tables.ts:28 records an identity change across resumable Restore batches (src/features/backup/core/restore-records.ts:101-116).
+- src/core/schema/item-tables.ts:72 backs composite thread foreign keys (src/core/schema/thread-tables.ts:31,61).
+- src/core/schema/ai-settings-tables.ts:55 initializes the language on a fresh migration chain (migrations/0000_library.sql:1612 and migrations/0002_one_digest.sql:93). Preserve initialization in the baseline.
+- src/core/schema/export-tables.ts:44 distinguishes copies after a current Restore as well as schema changes. src/core/export-runs/export-state.ts:115 explicitly writes an empty layout.
+- src/core/digest-state/digest-stored.ts:47-73 protects against a restored Digest ahead of its Item (test/served-reads.test.ts:118). Older retained Digests also participate in X withdrawals.
+- src/core/digest-state/supplied-digest.ts:94 accepts caller omission of keptComments under src/core/contract/digest-schema.ts:29. A supplied Digest can arrive during an active claim, requiring attemptSupplied.
+- src/core/jobs/job-engine.ts:181 recovers same-build crashes. src/core/schema/job-tables.ts:95-97 tracks three active cleanup scans (src/core/compose/file-cleanup.ts:66-91).
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/x-withdraw-item.ts
+- read ~/.cache/threadsift-compat/src/test/x-withdraw-order.test.ts
+- read ~/.cache/threadsift-compat/src/index.html
+- read ~/.cache/threadsift-compat/src/smoke/worker-server.ts
+- read ~/.cache/threadsift-compat/src/src/targets/worker/migrate.ts
+- read ~/.cache/threadsift-compat/src/test-worker/migrate.test.ts
+- read ~/.cache/threadsift-compat/src/test/d1-migrations.test.ts
+- read ~/.cache/threadsift-compat/src/test/dev-server-files.test.ts
+- read ~/.cache/threadsift-compat/src/vite.web.config.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-marker.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-opening.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-source.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-stored.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-sweep.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-waiting.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/supplied-digest.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/item-status.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-close.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-engine.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-finish.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-outcome.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-retry.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-rows.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-spec.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-waiting.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/scheduled-run.ts
+- read ~/.cache/threadsift-compat/src/src/core/library-hold/change.ts
+- read ~/.cache/threadsift-compat/src/src/core/library-hold/library-identity.ts
+- read ~/.cache/threadsift-compat/src/src/core/library-hold/restore-hold.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/access-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/ai-settings-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/ai-task-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/alias-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/catalog-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/digest-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/export-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/github-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/grok-bot-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/guard-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/highlight-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/import-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/item-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/job-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/library-change-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/media-tables.ts

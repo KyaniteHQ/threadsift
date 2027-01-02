@@ -1,0 +1,91 @@
+# Y25
+
+### Y25-1 `side-tab` exemption in the Impeccable config
+- Kind: removal
+- What / which older thing it serves: an `ignoreValues` entry that waives the rule `side-tab` in `design/system/components.css` for "the .md blockquote rule". That rule was part of an earlier stylesheet.
+- Places: `.impeccable/config.json:14-20`
+- Proof: `design/system/components.css` has no `blockquote` rule and no left or inline-start border. Commit 5218ebc4 (#1140) already had none there. The quote is now styled in `web/src/reader/post-text.css:70-76`, with a padding and no stripe, and the entry does not name that file. So the entry matches nothing. The next entry (`cream-palette`) names Sepia, which still exists, and stays.
+- Needs a step first: none
+
+### Y25-2 Message "This page is from a different version of Threadsift."
+- Kind: removal, my choice
+- What / which older thing it serves: tells a tab that another build loaded to reload. It serves only a tab left open across an update or a rollback.
+- Places: `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/version-message.ts` (whole file); `web/src/base/calls.ts:171` (in `parsedBody`); the refusal `no-route`: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:65,146`, `web/src/store/library-deletions.ts:32-34`
+- Proof: `parsedBody` shows it when a JSON answer does not fit the schema, and server and page of one build share that schema. `no-route` stands for a 404 of `POST /api/items/{id}/delete`, which this build always registers (`src/features/item/http/guarded-delete-route.ts`) and which answers 200 `gone` for a missing Item. The local use at `deletions.ts:64` needs a page without a signed-in owner or without the Instance's time header, and only the owner deletes. I read that guard but did not test it, so keep a silent `return false` there for the types.
+- What rejects afterwards: `parsedBody` still throws `body.error`, and each screen shows its own load or save failure. A 404 to a delete falls to `refused`.
+- What he loses: the hint to reload in a tab that stayed open over any later update.
+- Needs a step first: reload every open tab after the update
+
+### Y25-3 `copy_layout` as a fingerprint of the build
+- Kind: removal, my choice
+- What / which older thing it serves: each Daily copy stores a hash of newest migration, `EXPORT_FORMAT` and columns. The comparison makes a copy or a running copy of another build not count.
+- Places: `src/core/export-runs/export-state.ts:43,70-76` (`CopyColumns`, `openedCopy`); also `src/features/backup/core/daily-copy-rules.ts:16-18,35` (`currentLayout`), `src/features/backup/core/daily-copy.ts:75,80`, `buildLayout` in `src/features/backup/core/export-format.ts`, `src/core/schema/export-tables.ts:22,44`, `test/daily-copy.test.ts:97-99`, `test/daily-copy-races.test.ts` ("is not finished by another build than the one that started it"), `docs/architecture/export-backup-and-restore.md:26`
+- Proof: inside one build `currentLayout` is a constant, so `copyLayout = currentLayout` can only differ for a row of another build or for the value `""`. Commit 51d299ff gives the reason: a new copy "at once when the newest migration or the exported columns differ".
+- Keep: the second meaning of the column. `copiesNoLongerCurrent` (`export-state.ts:112-117`) empties it when a Restore starts, because older copies hold another library, and `daily-copy-status.ts:44` and the due condition read that. A flag for "of this library" is enough. The bucket check (`inBucket`) stays too.
+- What he loses: after an update that changes the schema, the next copy comes up to a day later, and until then the newest copy fits only the earlier build.
+- Needs a step first: none (the column change belongs in the new baseline)
+
+### Y25-4 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: a Bot with a newer release than the Instance expects, so an Instance that was rolled back or not yet updated.
+- Places: `src/core/contract/bot-install-contract.ts:56`; also `src/features/ai/core/bot-install.ts:40-42`, `web/src/settings/bot-update-text.ts:25-26,44-45`, `test/bot-install.test.ts:57`
+- Proof: the Bot installs the release that its Instance expects, and only a newer one. With today's build of both parts the two tags are equal, or the Bot is behind until its update ran. A higher number needs a Bot that followed a newer build.
+- Keep: `unreported`, `waits`, `skill-waits`, `refused` and `current`. They are steps of the normal update of the Bot. `releaseNumber` stays, because `bot-release-wake.ts` uses it.
+- What he loses: the right sentence in Settings in that case. Without the branch the state falls to `waits` or `refused`, which calls the Bot "on an older release".
+- Needs a step first: update the Instance and the Bot to the same release
+
+### Y25-5 Doc sentence on a rollback to an older version
+- Kind: removal, my choice
+- What / which older thing it serves: a test record that an older Worker version kept working on the same migrations and that going forward again kept everything.
+- Places: `docs/architecture/decisions-and-evidence.md:95`
+- Proof: it describes no behaviour of the current build, only that two builds can share one database. No other file refers to this line.
+- What he loses: the evidence for the general rollback steps in `docs/architecture/ci-releases-and-rollback.md`. If those steps stay, this line can stay with them.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/export-runs/export-state.ts:112` `copiesNoLongerCurrent`: a Restore replaces the library today, so copies made before it are of another library.
+- `src/core/export-runs/export-state.ts:26-41` `x-post-removed`: a withdrawal of an X post retires the Exports that hold it.
+- `web/src/base/text.ts:307` Digest failure `gave-up`: written in SQL when the last task has no refusal (`src/core/digest-state/digest-marker.ts:47`).
+- `web/src/base/text.ts:308` Digest failure `interrupted`: written by Restore for a Digest that was open at the Export (`src/features/backup/core/restore-rewrites.ts:55`).
+- `bot-failed` and `bot-timed-out` in `test/owed-reads.test.ts`: written in SQL by `src/features/x/core/x-intake-state.ts:9`.
+- `test/owed-reads.test.ts:225` an X Item with no note and `not-requested`: today's reader choice `auto` with no reader gives exactly this (`NO_READER` in `src/features/x/core/x-reader.ts`).
+- `test/pasted-text.test.ts:261` `made:codex`: the address of today's made pictures (`src/features/item/core/media-removal.ts:8`).
+- `test/x-paid-read-once.test.ts:261` `previous` in the limits: guards against two tabs of the same build.
+- `src/features/backup/core/export-records.ts:19` `optional` fields: open work and waiting pages that only some Items have today.
+- `src/core/contract/filter-counts-contract.ts` `count`, covered by `test/filter-counts.test.ts`: the app shows no counts, but it disables or hides choices with 0 (`web/src/frame/FilterGroups.tsx:36,99`).
+- `src/core/contract/item-image.ts:22` `sourceUrl`: read by `web/src/reader/StoredPicture.tsx:86`.
+- `src/targets/node/job-loop.ts:53` `abandonRunning`: a container that was killed leaves running jobs.
+- `test/bot-kinds-fixtures.ts:45` `staleRequeues`: set by `test/bot-kinds-stale.test.ts` for a current counter.
+- `tools/checks/table-owners.json`: every table except `sqliteSequence` (SQLite's own) is in the schema, and every file it names exists.
+- `docs/architecture/decisions-and-evidence.md:43` "delete row 1 of `x_checks`": about a copied database file, not an older build.
+- `docs/architecture/decisions-and-evidence.md:84` the kept `env`: Cloudflare reuses an isolate after a change of bindings alone.
+- `docs/architecture/decisions-and-evidence.md:104` `d1_migrations`: the migration runner stays. The sentence on the live deploy goes only if its automatic rollback goes.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/owed-reads.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/bot-install-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-paid-read-once.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/note-writes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/MoreTopics.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-records.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasted-text.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-image.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-controls.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-kinds-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/smart-faces.css`: read
+- `~/.cache/threadsift-compat/src/test/filter-counts.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-restore.test.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/one-at-a-time.ts`: read
+- `~/.cache/threadsift-compat/src/.impeccable/config.json`: read
+- `~/.cache/threadsift-compat/src/web/src/app/MessageStack.tsx`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/decisions-and-evidence.md`: read
+- `~/.cache/threadsift-compat/src/test/x-passage-race.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/build.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/export-runs/export-state.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SwapText.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-apply.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/text.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/log-recovery.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/table-owners.json`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/job-loop.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/views.ts`: read

@@ -1,0 +1,124 @@
+# P13: Digest, supplied Digest, Tidying
+
+### P13-1 Key points are accepted in the size of the old Digest (12 points of 1,200 characters)
+- Kind: removal
+- What / which older thing it serves: `KeyPointsSchema` takes 12 points of 1,200 characters, while a Digest has at most 5 of 200 since #1441. The wide limits are the old `DIGEST_KEY_POINTS_MAX = 12` and `LONG_TEXT_MAX = 1200`, renamed `ACCEPTED_…`, so that an old caller and Digests stored before #1441 still pass.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`), used at `:29` (caller), `:54` (answer to the Reader) and `src/features/backup/core/restore-digest-cells.ts:27,36` (Restore); `test/library.test.ts:134-142` ("a caller wrote by the old rules"); `test/related-picks.test.ts:19,181` (12 points of 1,200 as the worst case).
+- Proof: commit 71e9f1fc says "A caller that still sends a `summary` or longer lists is not refused". Every Digest that today's build stores passes `fittedPoints` (`src/features/digest/core/fitted-digest.ts:42-59`), which keeps 5 lines of 200 code points at most, so the wide limits at `:54` and `restore-digest-cells.ts:27` can only match rows from before #1441. For a caller they only let in points that the app then cuts without saying so. Model answers do not use this schema (`ModelDigestSchema`, `:38`), so their variation is unaffected.
+- After it: the schema uses `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX`, and refuses more. Count code points as `isLine` does (`fitted-digest.ts:38`), not `.max(200)`: a stored line of 200 emoji has 400 UTF-16 units and would be refused. `fittedDigest` stays for the model and for the rule about short posts.
+- Needs a step first: (1) cut the Key points of the stored Digests and of waiting `supplied_digests` to 5 lines of 200, because `migrations/0002_one_digest.sql` left them as they were. Otherwise the Reader's answer and a Restore refuse those Items. (2) Tell the bot the limits: `bot/skills/threadsift/SKILL.md:114` names none for `keyPoints`, so release and install the skill first.
+
+### P13-2 The old `summary` of a caller's Digest
+- Kind: removal
+- What / which older thing it serves: The Bot's skill still teaches the `summary` field that #1441 removed, and a test holds the Instance to taking it from a caller "by the old rules".
+- Places: `bot/skills/threadsift/SKILL.md:121`; `test/library.test.ts:134,138`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`; `z.object` drops the unknown key and nothing reads it. So the Bot writes text that is thrown away on every save. No special code recognises the field, so only the example and the test go.
+- Needs a step first: none
+
+### P13-3 The rule for a Digest that is "ahead" of its Item
+- Kind: removal
+- What / which older thing it serves: A whole set of conditions treats a Digest whose `generation` is higher than its Item's as not current. Only an Export made before the change log of 20 December 2026 (#1092) could produce one, by reading the Item before a refresh and the Digest after it.
+- Places: `src/core/digest-state/digest-stored.ts:23-25` (`coversGeneration`), `:27-33` (`DigestRule`, the two forms of `digestOn`), `:35-45`, `:47-49` (`hasAheadDigest`), `:55-62`, `:64-74` (`aheadDigestDeletes`); the optional `condition` of `itemTagsRemoved` (`src/core/digest-state/item-tags.ts:11,18`), which only `aheadDigestDeletes` passes; `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/search.ts:130-132,152` (`hasDigestToIndex`, `placed`); `src/features/item/core/search-rebuilt.ts:125,170-171`; `src/features/catalog/core/filing.ts:41`; the `rule` parameters in `src/features/item/core/thread-generation.ts:10,21,30`, `thread-store.ts:21-43`, `thread-read.ts:116-148`, `item-selection.ts:58`; every `digestOn("current")`; `docs/architecture/module-rules.md:45`; `test/digest-state.test.ts:138-158`; `test/served-reads.test.ts:105-118` and its test "keeps a restored Digest ahead of its Item out of AI tasks until replaced".
+- Proof: 654bde46 (13 December) gives one cause: "when the Export read the Item row before a refresh and the Digest after it". Since b18827cf (20 December) triggers log each change of `items` and `digests` while an Export runs (`migrations/0000_library.sql:955-966,1021-1033`), change passes write the rows again, and an Export ends only when no change is left (`src/features/backup/core/export-changes.ts`, `advanced` and `quiet`). Restore takes the last pass of each row (`restore-changes.ts`, `survivingRows`). So a zip holds one state of the library. In the live database no write can do it either: `items.generation` is only raised (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`), and a Digest gets the Item's present number (`digest-publish.ts:83` under `generationCurrent`, `digest-opening.ts:57`). The tests make the state with a hand-written `update digests set generation = generation + 1`. Restore refuses zips of an earlier migration.
+- What stays: `digests.generation` and `hasOlderDigest` (`<`), because a Digest of an older text is shown until the next one. `digestStillOwed` becomes "no Digest, or a marker". `digestCoversThread` and `publishedGeneration` keep their comparison with the thread. Check `keptByDigest` and `commentReadable` by themselves: their two rules differ in more than this (`kept = 1` against `kept = 1` and covered).
+- Needs a step first: make sure that no Digest in his library is ahead. `select count(*) from digests join items on items.id = item_id where digests.generation > items.generation` must give 0; delete such Digests, or refresh the Items with today's build. A library restored from a zip made before 20 December can hold some, and a refresh after the removal would then fail on the key of `threads`.
+
+### P13-4 The sweep opens missing Digests only for the Grok Bot
+- Kind: unsure
+- What / which older thing it serves: Each sweep opens up to 20 Digest jobs for Items with text, no Digest, no failure and no open job while the Grok Bot is the Provider. It came with the fix for Items that an older build had saved without a job (7b1f9810, 14 November: "it also repairs Items an older release left without a job after a rollback").
+- Places: `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:60-64`, and with it the parameter `limit` and its branch at `:22,26,40-51`; `test/digest-state.test.ts:29,79-95`; `holdsNoRestore` at `:36` is also used by the other callers, so judge it apart.
+- Proof so far: today every normal path opens the job itself: a stored text (`digest-opening.ts:61-90`), a save of a Provider or of the Bot (`requeuingDigests` in `ai-settings.ts:112`, `grok-bot-settings.ts:140`), the end of a Restore (`restore-finish.ts:20`), a withdrawal by X (`x-redigest.ts:15`), and a job that ends without a Digest sets a marker. CLI Providers have no such sweep, so the product does not count on it.
+- Why unsure: one narrow path of today's build still seems to reach it. An Item with stored text fails its next fetch with `gave-up`, which sets `reason`. The owner saves the Bot meanwhile, and `NOT_FAILED` (`digest-sweep.ts:33`) leaves the Item out. A later fetch ends without text and clears `reason` (`src/features/item/core/settle.ts:87-90`), and `digestAfterFetch` is not called (`item-publish.ts:77`). The Item then has text, no Digest and no failure, and only this sweep opens one. This is read from the code, not run. With a CLI Provider the same Item stays without a Digest.
+- Needs a step first: decide whether that path matters. If it does, open the Digest where `reason` is cleared, for every Provider, and remove the sweep part. `expireAiTasks` and `openingTidying` in the same batch stay. Before the removal run one sweep with today's build, or save the Bot once, so that no Item is left without a job.
+
+### P13-5 `digests.from_comments`: a default that no write uses, and a check written for ADD COLUMN
+- Kind: removal
+- What / which older thing it serves: `DEFAULT '[]'` gave the rows of old Digests a value when migration 0002 added the column. The custom column type writes its CHECK inside the column for the same reason, because SQLite's ADD COLUMN cannot add a table constraint.
+- Places: `src/core/schema/digest-tables.ts:36-38` (`.default(sql`'[]'`)`), `:21-22` (the constraint inside `dataType`); `migrations/0002_one_digest.sql:206`. The same inline form stands in `jobs.attempt_supplied` and `ai_settings_revision.language` (`migrations/0002_one_digest.sql:27,93`).
+- Proof: the one insert of today's build is `digestReplaced`, which always gets the lines (`src/features/digest/core/digest-publish.ts:78-85`, `digest-writes.ts:16`); a Restore writes every listed column (`backup-tables.ts`). Only test fixtures leave the column out (such as `test/digest-state.test.ts:49-55`, `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/topic-fixtures.ts:18`). The check itself stays, as a `check(…)` beside `digests_key_points_check`; `toDriver` and the parsing `fromDriver` stay too.
+- Needs a step first: none beyond the new single baseline; do it there, and add the column to the fixtures.
+
+### P13-6 Migrations 0002 and 0006 with their tests
+- Kind: removal
+- What / which older thing it serves: They convert a library of an earlier build: they end its Exports and jobs, drop 19 tables of removed features, delete Reddit text and Summaries, and rebuild `jobs`, `settings` and `threads`.
+- Places: `migrations/0002_one_digest.sql`, `migrations/0006_tidy.sql`; `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, and `test/migration-fixtures.ts` once `test/change-scope-migration.test.ts` and `test/highlight-note-migration.test.ts` go too.
+- Proof: on an empty database they only change what 0000 just made. The final tables, indexes and triggers belong in the one baseline. Carry over the `tidyings` and `tidied_items` tables, the index `tidied_items_item` and the check on `language`.
+- Needs a step first: every Instance has run all migrations of the last build, and its migration record is set to the new baseline.
+
+### P13-7 A Tidying goes to the Bot under the name of the removed Proposals
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy` to `proposals`, because the installed skill refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts` (`kindForBot`) and its callers; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27` (plans it).
+- Proof: no task of today's build has the kind `proposals`; `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts:10-19`) holds `digest`, `related_pick`, `tidy` and the X intake. The doc line names the installed skill as the only reason.
+- Needs a step first: a Bot release whose skill and script know `tidy`, installed on his Bot.
+
+## Looked old but stays
+- `"interrupted"` in `digest-failure.ts:17`: today's Restore writes it for a Digest that was open when the Export was made (`restore-rewrites.ts:55`).
+- `"text-too-long"` and `too-large` (`digest-prompt.ts:54`, `digest-prepare.ts:22`): the title of a page that the Extension sends has no length limit (`supplied-page.ts:20`).
+- `requeuingDigests` with a null marker or `provider-unset`: Items saved before the first Provider was chosen.
+- `ModelDigestSchema.language` turns a missing or wrong value into `""` (`digest-schema.ts:36`): models answer loosely today, and the Digest is then treated as one of another language.
+- `keptComments` optional and `comments_read` null: callers may leave the first out, and a caller's Digest has no count, which `owed-reads.ts:43` uses to tell it from a Provider's.
+- `KEPT_COMMENTS_MAX`, `SHORT_TEXT_MAX`: limits that only refuse.
+- `readSuppliedDigest` answering null, and "unreadable" for a stored X verification: a guard against a damaged row, with no old form in it.
+- `hasOlderDigest`, `digestCarried`: an Item whose text changed shows its older Digest until the next one, or keeps it.
+- `placedDigest.knownAt` and "an older catalog": a race between an AI call and other writes of the same build.
+- `tidying-stale` (`tidy-kind.ts:180`): an answer that went stale, for example after a change of the reading language.
+- `tools/image-digest.sh:14`, "denied" and "unauthorized": what a registry answers for an image that does not exist yet. The release workflow uses it.
+- `topicKey === null` and `tags` undefined in `ReaderDigest.tsx`: the head is drawn from a list row before the detail arrives.
+
+## Files
+- `/home/user/ts-src/web/src/reader/use-note.ts`: read
+- `/home/user/ts-src/migrations/0002_one_digest.sql`: read
+- `/home/user/ts-src/migrations/0006_tidy.sql`: read
+- `/home/user/ts-src/web/src/reader/ReaderDigest.tsx`: read
+- `/home/user/ts-src/web/src/settings/ReadingLanguagePicker.tsx`: read
+- `/home/user/ts-src/test/digest-after-fetch.test.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-failure.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-fields.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-input.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-instructions.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-job.ts`: read
+- `/home/user/ts-src/test/digest-key-retry.test.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-kind.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-marker.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-model-input.ts`: read
+- `/home/user/ts-src/test/digest-model.test.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-opening.ts`: read
+- `/home/user/ts-src/test/digest-placed.test.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/digest-placed.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-post-text.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-prepare.ts`: read
+- `/home/user/ts-src/test/digest-prompt.test.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-prompt.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-publish.ts`: read
+- `/home/user/ts-src/src/features/item/core/digest-reads.ts`: read
+- `/home/user/ts-src/src/features/digest/http/digest-retry-route.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-retry.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-schema.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-source.ts`: read
+- `/home/user/ts-src/test/digest-state.test.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-stored.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-sweep.ts`: read
+- `/home/user/ts-src/src/core/schema/digest-tables.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-task.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-text.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-waiting.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-withdraw.ts`: read
+- `/home/user/ts-src/test/digest-withdrawn-wait.test.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-writes.ts`: read
+- `/home/user/ts-src/test/fitted-digest.test.ts`: read
+- `/home/user/ts-src/src/features/digest/core/fitted-digest.ts`: read
+- `/home/user/ts-src/tools/image-digest.sh`: read
+- `/home/user/ts-src/src/core/digest-state/item-tags.ts`: read
+- `/home/user/ts-src/test/one-digest-migration.test.ts`: read
+- `/home/user/ts-src/src/core/contract/reading-language.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-after-digest.ts`: read
+- `/home/user/ts-src/tools/sample-instance/seed-tidying.ts`: read
+- `/home/user/ts-src/test/supplied-digest-fixtures.ts`: read
+- `/home/user/ts-src/src/core/schema/supplied-digest-tables.ts`: read
+- `/home/user/ts-src/src/core/digest-state/supplied-digest.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/tidy-kind.ts`: read
+- `/home/user/ts-src/test/tidy-migration.test.ts`: read
+- `/home/user/ts-src/test/tidy-opening.test.ts`: read
+- `/home/user/ts-src/src/core/digest-state/tidy-opening.ts`: read
+- `/home/user/ts-src/test/tidy-rules.test.ts`: read

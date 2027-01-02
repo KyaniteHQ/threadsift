@@ -1,0 +1,65 @@
+New removals: 3, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H06-7 -> T07-3, T07-4 (including its correction in v2), T26-2. Keep the format check and compare migrations on valid manifests.
+- U6-26 -> R1-T26-1. The failed-deploy startup profile still uses `.wrangler`. Keep both exclusions.
+- V24-17 -> R1-T26-1. The failure path answers the question left open by normal builds.
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R6-T26-1 Missing Restore run in the removal test
+- Class: C. Verdict: stays. Merged from: V10-18. Reason: tidying only.
+- `test/run-objects-removal.test.ts:10,18-19` always gets one aggregate row or rejects a null maximum. Checked indexing (`tsconfig.json:12`) still needs a guard or assertion before reading the first row. No test case goes away.
+
+### R6-T26-2 Selecting ZIP64 by directory size alone
+- Class: B
+- Verdict: delete now
+- Merged from: V11-10
+- What it is, and which older thing it serves: An independent trigger for a wide archive ending that the Export writer cannot reach.
+- Places:
+  - `src/features/backup/core/zip.ts:164-169` (`needsZip64`): drop `directorySize` from the destructuring and the last comparison. Keep the entry count and offset comparisons.
+  - `src/features/backup/core/export-zip.ts:25-32` and `src/features/backup/core/zip.ts:161,184,187,194`: keep the size calculation, argument and encoded fields.
+- Proof: Added in 706087d0 (#396, 2026-11-15). With both other tests false there are at most 65,534 entries and every local header precedes the 32-bit limit. Each directory record costs 46 bytes plus the UTF-8 name, with no offset extension (`src/features/backup/core/zip.ts:4-6,32,106-108,150-152`). Even allowing 1,024 bytes per name gives only 70,121,380 bytes against 4,294,967,295. Root, manifest, table and change paths use fixed labels, dates, known tables and numbers (`src/features/backup/core/export-format.ts:50-72,208`). Note slugs stop at 240 bytes (`src/features/item-note/core/item-note.ts:25,177-198`). Item keys have at most 16 owner digits and under 255 ASCII filename bytes (`src/core/contract/canonical-number.ts:3`, `src/core/contract/file-keys.ts:10-12,47-56,241-245`).
+- What you tried to save it: Restored or malformed keys cannot supply long names. The initial plan checks ownership via parseFileKey (`src/features/item-note/core/item-files.ts:59-60,102-115`), and changed files pass `src/features/backup/core/export-items.ts:197-199`. Resumption checkpoints entries and both byte totals together (`src/features/backup/core/export-checkpoint.ts:48-51`). The only other endOfArchive calls use packed test directories (`test/zip-directory.test.ts:47,100`, `test/zip-fixtures.ts:107`).
+- Must keep working, and how to check it: Keep uploaded ZIP size detection at `src/features/backup/core/zip-directory.ts:77`. Check classic archives, large counts and wide offsets with `test/zip-directory.test.ts`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 comparison and one destructured name
+
+### R6-T26-3 Undefined Export cell
+- Class: C. Verdict: stays. Merged from: V19-17. Reason: tidying only.
+- `src/features/backup/core/export-pages.ts:30-36,116-121,173,191,245` validates the values and preserves SQL nulls. Under `tsconfig.json:12`, deleting `?? null` leaves a possibly undefined indexed read. Switching to entries rewrites the loop to satisfy the type.
+
+### R6-T26-4 Early return for an unseen bot state
+- Class: B
+- Verdict: delete now
+- Merged from: V21-15
+- What it is, and which older thing it serves: The test walk treats a route to an unknown vertex as a route to untried work.
+- Places:
+  - `test/bot-task-orders.ts:324` (`towardsUntried`): delete only `|| !seen.has(state)`.
+  - `test/bot-task-orders.ts:321,350`: keep the destructuring defaults because Map.get can return undefined by type and replacing them with an assertion is tidying only. Keep the actual first-visit creation at 350.
+- Proof: The walk and exit arrived together in 7201a96f (#1396, 2026-12-28). The sole caller inserts the start before searching. Each recorded destination is LOST, skipped at line 327, or inserted by the next recursive call before another search (`test/bot-task-orders.ts:348-361`). Nothing deletes a vertex.
+- What you tried to save it: The state getter reads disk twice across the recursive call. It uses sorted filenames, discarding timestamps and content (`test/bot-task-orders.ts:140-145`, `test/bot-script-commands.ts:149-166`). Both reads follow the awaited operation with no intervening yield or file change. A thrown operation stops traversal. A reset retains the map and registers its own start (`test/bot-task-orders.ts:364-370`).
+- Must keep working, and how to check it: Keep the queue, cycle prevention and return for an untried operation. `test/bot-script-tasks.test.ts:91` invokes the coverage check at `test/bot-task-orders.ts:379-386`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R6-T26-5 Null failure lists in the network guard report
+- Class: B
+- Verdict: delete now
+- Merged from: V25-3
+- What it is, and which older thing it serves: The test accepts a second JSON shape that its only reporter never emits.
+- Places:
+  - `test/network-guard.test.ts:21` (`ReportSchema`): remove `.nullable()` from the failureMessages array.
+  - `test/network-guard.test.ts:51` (`said`): remove `?? []`. Keep the separate file message.
+- Proof: Both arrived in 58525a68 (#1376, 2026-12-28). The test invokes local Vitest for a fresh temporary report (`test/network-guard.test.ts:12-13,26-31,42-48`, `test/network-guard-cases/vitest.config.ts:12`). The pinned 5.1.2 reporter (`package.json:85`, installed `node_modules/vitest/dist/chunks/cli-api.9v9AxcPO.js:10318`) maps errors to an array or supplies an empty array. Repository search finds only these two failureMessages references.
+- What you tried to save it: Missing results and skipped assertions take the empty array. File-level cleanup errors use message independently. A missing or truncated report fails reading or parsing. A malformed null list should fail schema validation.
+- Must keep working, and how to check it: Run `test/network-guard.test.ts` and check that caught refusals and cleanup failures still identify the host through the combined messages.
+- Step first: none
+- Goes before or with: both edits together
+- Rough lines that go: parts of 2
+

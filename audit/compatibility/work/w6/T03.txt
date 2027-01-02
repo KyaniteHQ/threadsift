@@ -1,0 +1,34 @@
+A: 0, B: 1, C: 5, wrong: 0, changes kept: 0, changes dropped: 0
+
+## Kept
+### R5-T03-4 Generation rows without a kept value
+- Class: B
+- Verdict: delete now
+- Merged from: S38-16
+- What it is, and which older thing it serves: The test parser accepts a missing `kept` field. Commit `eed7706e` introduced that allowance alongside a query that always supplies the field.
+- Places: At `test/item-withdraw-neighbour.test.ts:128` remove only `.optional()` from `Generations.kept`.
+- Proof: The sole use at `test/item-withdraw-neighbour.test.ts:198-202` parses a two-column UNION ALL. The first SELECT supplies the non-null `threadComments.kept` column from `src/core/schema/thread-tables.ts:54`. The second supplies zero in the same position. The `rows` helper at `test/instance-database.ts:168-176` parses each result directly.
+- What you tried to save it: Even if only the second SELECT returns rows, SQLite takes the result names from the first. The equality assertion already rejects a missing field.
+- Must keep working, and how to check it: Run `test/item-withdraw-neighbour.test.ts` and preserve the Digest case at line 196 expecting three rows with generation 9 and kept 0. The inferred type narrows only at that assertion.
+- Step first: none
+- Goes before or with: independent of the T03-2 fixture edits at lines 35-37.
+- Rough lines that go: one modifier.
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T03-1 Second null check on a reply Highlight: SQL excludes null at `src/features/item/core/withdrawal-read.ts:43`, but `src/core/schema/highlight-tables.ts:14` declares nullable text. Removing the guard at `src/features/x/core/x-reply-drop.ts:35` requires a new typed projection for the string set lookup.
+- R5-T03-2 Page keys checked against their own object: The filter at `web/src/base/pages.ts:55` narrows `Object.keys` from strings to page names for indexing at lines 60 and 73. The proposed tuple and record constraint replace that typing work. The filter never distinguished retired Topic keys.
+- R5-T03-3 Unknown level on a selected heading: The selector and map share the same tags at `web/src/reader/post-headings.ts:21-25`. Removing the guard at line 101 requires replacing the map lookup and promising a narrower DOM element type at lines 92-93.
+- R5-T03-5 Synthetic counts when the count query returns no row: The outer SELECT at `src/features/item/core/stored-x-replies.ts:41-43` always returns one row on success, but `tsconfig.json:12` makes the destructured value possibly undefined. The proposed throw replaces the default at line 45 to satisfy the return type.
+- R5-T03-6 Empty conjunction in the X retry query: The fixed equality at `src/features/x/core/x-owed-reads.ts:23` prevents an empty conjunction, but Drizzle declares `and` as returning `SQL | undefined`. Removing line 28’s fallback requires another wrapper to meet `Service.owed` at `src/core/compose/owed-reads.ts:25,33`.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T03-1 (S23-3), R5-T03-2 (S26-12), R5-T03-3 (S32-9), R5-T03-4 (S38-16), R5-T03-5 (S44-6), R5-T03-6 (S55-13), R5-T03-7 (U2-37, stays, excluded). H11-3 was a coverage note only.

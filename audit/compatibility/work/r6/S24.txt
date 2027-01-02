@@ -1,0 +1,152 @@
+### S24-1 Unreachable whole-text fallback
+- Kind: removal
+- Drop the final `?? []` and `kept = text` rescue in the hard cut. Keep the hard cut itself.
+- Places: src/core/contract/shortened.ts:9, shortened
+- Proof: Line 6 already returned every string with at most N Unicode code points. The exact N dot-all match must therefore have element zero, even across newlines. Calls use 40, 1024, 120 or 600 (src/core/contract/cover-text.ts:7, src/core/contract/limits.ts:24, src/core/contract/search-marks.ts:6, src/features/item/core/item-search.ts:15).
+- Needs a step first: none
+
+### S24-2 Empty cookie substitute after owner admission
+- Kind: removal
+- Remove the synthetic empty session ID. Carry the admitted ID or fail closed if missing.
+- Places: src/features/item/http/guarded-delete-route.ts:33,51,71, registerGuardedDeleteRoute
+- Proof: src/http/access-steps.ts:45-70 refuses tokens on owner routes and requires ownerHasSession, which requires the same request cookie to be defined (src/http/session-cookie.ts:32-35). Demo rejects this POST (src/http/access.ts:149-151). Expiry during the call changes database state, never the incoming header. Keep both sign-in comparison and live-session SQL.
+- Needs a step first: none
+
+### S24-3 Item attached to too-early refusal
+- Kind: removal
+- Only the too-early 409 can lose its Item payload. Keep the deadline check, refusal and code.
+- Places: src/core/contract/guarded-delete-contract.ts:32, src/features/item/http/guarded-delete-route.ts:62,90-95, test/guarded-delete.test.ts:48
+- Proof: web/src/store/delete-api.ts:18-29 validates the Item then discards it for too-early. Only changed and too-late carry it to web/src/store/library-deletions.ts:54. This owner POST is outside the agent API (CHANGELOG.md:27). Keep the read deciding refusal precedence at src/core/compose/guarded-delete.ts:51-66.
+- Needs a step first: finish pending deletes and reload tabs with the new schema together with the Instance. An older parser would treat the refusal as a lost answer.
+
+### S24-4 Distinct wire outcomes for successful guarded deletes
+- Kind: unsure
+- The page needs confirmed absence, but may not need to distinguish deleted from gone.
+- Places: src/core/contract/guarded-delete-contract.ts:28, src/features/item/http/guarded-delete-route.ts:56-58,81-83, test/guarded-delete.test.ts:15-23,62, test/guarded-delete-session.test.ts:52
+- Proof: web/src/store/delete-api.ts:45-48 validates both and maps both to gone. The UI distinguishes a retry by its own doubt flag (web/src/store/deletions.ts:132-137). Both answers genuinely occur and docs/architecture/web-app.md:56 and CHANGELOG.md:68 specify repeat behavior. No earlier-only consumer established. Preserve positive validation and the separate agent DELETE's missing-Item 404.
+- Needs a step first: confirm whether the owner endpoint promises that distinction independently. If collapsing, finish outstanding deletes and update tabs together.
+
+### S24-5 Version warning on a guarded delete
+- Kind: removal
+- Remove the special 404 interpretation and different-version message for this POST. Keep the refusal when the time or sign-in is unavailable.
+- Places: src/features/item/http/guarded-delete-route.ts:54-65,81-87, web/src/store/delete-api.ts:51, web/src/store/deletions.ts:64-65,146, web/src/store/library-deletions.ts:32, web/src/base/text.ts:328
+- Proof: Even an absent Item yields 200 gone (test/guarded-delete.test.ts:23). Only a missing route suggests an Instance without the new endpoint. A proxy 404 can still happen and goes through the generic refusal at web/src/store/delete-api.ts:57-60. Keep the normal failed or uncertain notice and never retry with an unguarded DELETE.
+- Needs a step first: settle deletes, close old tabs and serve the matching app with each updated Instance.
+
+### S24-6 Device clock fallback after a successful time check
+- Kind: removal
+- Drop the second clock source for calculating guarded delete deadlines.
+- Places: src/core/contract/guarded-delete-contract.ts:21-23, web/src/store/deletion.ts:72-73, test/delete-answers.test.ts:68-82
+- Proof: web/src/store/deletions.ts:62-73 checks for non-null Instance time before constructing Deletion. The supplied clock (web/src/store/library-deletions.ts:58) never goes back to null once set (web/src/base/instance-clock.ts:4-14). Keep the device clock for elapsed waits and the skew test.
+- Needs a step first: none
+
+### S24-7 General delete answer helper left by removed tests
+- Kind: removal
+- Retire deleteAnswer's optional press and outcome/code/status alternatives. Assert success through deletePress directly.
+- Places: test/guarded-delete-fixtures.ts:51-55, test/guarded-delete-session.test.ts:52
+- Proof: 28bc8046 removed the callers passing revisions and deadlines and expecting refusal codes. The sole call now expects deleted with no overrides. Keep deletePress and its refusal fields for test/guarded-delete.test.ts:44-59.
+- Needs a step first: none
+
+### S24-8 Activation outage and delayed response controls
+- Kind: removal
+- Remove down, checked, sent, the simulated session outage and configurable gate. Stop returning current from owner.
+- Places: test/activation-fixture.ts:72,75-80,97-108,121-126
+- Proof: 28bc8046 removed the tests configuring the gate and outage and reading the counters. test/owner-key-lost-answer.test.ts:17-22,45-49 takes only instance and fresh and uses quiet(0) or quiet(1). Keep current locally for key issuance, the lost response and cookie jar. A resolved promise still yields a turn, so preserve that timing if needed.
+- Needs a step first: none
+
+### S24-9 Lost bot-token response in agent token tests
+- Kind: removal
+- Drop only /api/settings/bot-token from the intercepted writes.
+- Places: test/token-controls.test.ts:23, test/hook-page.ts:66-72
+- Proof: 28bc8046 removed the Bot setup case. The remaining creation goes through web/src/settings/use-token-create.ts:68 and web/src/data/access-api.ts:146 to /api/tokens. The bulk case restores answers before any writes. The real Bot setup endpoint remains used by web/src/bot-setup/bot-token-api.ts:5.
+- Needs a step first: none
+
+### S24-10 Timer option left after polling changes
+- Kind: removal
+- Remove clearTimeout from the Given union only.
+- Places: test/react-page.ts:64
+- Proof: 0bc2eac0 and e0f70e5e removed the reading-tab and polling calls. The remaining giveWindow calls use history (test/pasting-tab.ts:79, test/library-list.test.ts:71) or setTimeout (test/opening-reads.test.ts:60). test/deleting-page.ts:58 supplies its own cancel method.
+- Needs a step first: none
+
+### S24-11 Impossible cookie split defaults
+- Kind: removal
+- Drop the empty name and previous cookie alternatives after splitting strings.
+- Places: test/guarded-delete-session.test.ts:42, test/activation-fixture.ts:113
+- Proof: String split with either literal delimiter and no limit always supplies element zero, including for an empty string. Keep the undefined Set-Cookie guard before splitting.
+- Needs a step first: none
+
+### S24-12 Fallback states and IDs in list paging fixtures
+- Kind: removal
+- Drop the backup state, missing Topic and Tag ID substitutes and missing stored-sample alternative.
+- Places: test/item-views.test.ts:80,85,96,118,196-198
+- Proof: stateAt receives nonnegative integer indices modulo the four-element array at line 46. filled completes 330 pushes before sampling modulo 330. Each plain single-row INSERT RETURNING at lines 64-67 and 110-113 supplies an ID or fails. Assert the fixture rows exist instead of substituting null or zero. Keep deliberate null Topics and missing posted dates.
+- Needs a step first: none
+
+### S24-13 Owner fixture with no sign-in
+- Kind: removal
+- Fold the two owner fixtures into the one with a sign-in string.
+- Places: test/react-page.ts:13-24, test/pasting-tab.ts:83, test/settings-frame.ts:40
+- Proof: web/src/data/database-context.ts:46-59 gives null only to visitors. src/core/contract/access-wire.ts:26-29 requires a string for every signed-in owner. The two forms date to 5218ebc4. The paste scenario needs the string and the other fixture users do not test missing sign-in. Keep real demo nulls.
+- Needs a step first: none
+
+### S24-14 Unread status text in the Note probe
+- Kind: removal
+- Remove the draft, saving and failed text rendered beside the test textarea.
+- Places: test/note-page.ts:30-40
+- Proof: The sole user test/note-late-save.test.ts:78-99,109-121 reads the hook through beforeEffects and lastDrawn, never the paragraph. Keep the field ref, hook observations and conflict checks. test/note-refused-save.test.ts:122 reads text from a different screen.
+- Needs a step first: none
+
+## Looked old but stays
+- test/address.test.ts:40-44 and test/route-state.test.ts:26 cover current share redirects (src/features/paste/http/share-routes.ts:46) and generic rejection of noncanonical paths. ccddf067 moved former Topic paths into refusal cases. web/src/base/address.ts:153 has no special Topic handling.
+- test/look-routes.test.ts:27-53 checks strict rejection and filling missing settings. A current pending entry can exceed storage quota while the shorter cache write succeeds and the network write fails. On reopening, web/src/look/use-settings.ts:121-122 and web/src/look/look-queue.ts:192-205 allow recovery without overwriting another device.
+- src/core/contract/digest-fields.ts:6-14 feeds search matches, Topic links, list placement and artwork (web/src/library/RowMatch.tsx:30, web/src/library/ItemRowLines.tsx:80, web/src/store/library-items.ts:28, web/src/library/ItemRow.tsx:49).
+- test/x-check-fixtures.ts:128 and test/x-withdraw-marks.test.ts:174-215 exercise concurrent limit edits and resumable checks. web/src/settings/XLimitForm.tsx:88 sends previous today.
+- test/sign-out-forgets.test.ts:77 and test/list-copies.test.ts:18 cover same-build late answers and revision races.
+- test-worker/bindings.d.ts:1-16 is used by test-worker/instance.ts:20-38 and test-worker/built-worker.test.ts:119,142 independently of migration history.
+
+## Files
+- read `~/.cache/threadsift-compat/src/src/core/contract/cover-text.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/digest-fields.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/guarded-delete-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/shortened.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/topic-color.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/http/guarded-delete-route.ts`
+- read `~/.cache/threadsift-compat/src/test/address.test.ts`
+- read `~/.cache/threadsift-compat/src/test/browser-storage.ts`
+- read `~/.cache/threadsift-compat/src/test/delete-answers.test.ts`
+- read `~/.cache/threadsift-compat/src/test/deleting-page.ts`
+- read `~/.cache/threadsift-compat/src/test/guarded-delete-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/guarded-delete-session.test.ts`
+- read `~/.cache/threadsift-compat/src/test/guarded-delete-writes.test.ts`
+- read `~/.cache/threadsift-compat/src/test/guarded-delete.test.ts`
+- read `~/.cache/threadsift-compat/src/test/item-views.test.ts`
+- read `~/.cache/threadsift-compat/src/test/kept-globals.ts`
+- read `~/.cache/threadsift-compat/src/test/list-copies.test.ts`
+- read `~/.cache/threadsift-compat/src/test/look-routes.test.ts`
+- read `~/.cache/threadsift-compat/src/test/note-late-save.test.ts`
+- read `~/.cache/threadsift-compat/src/test/note-page.ts`
+- read `~/.cache/threadsift-compat/src/test/page-paste.test.ts`
+- read `~/.cache/threadsift-compat/src/test/pasting-tab.ts`
+- read `~/.cache/threadsift-compat/src/test/react-page.ts`
+- read `~/.cache/threadsift-compat/src/test/reading-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/route-history.ts`
+- read `~/.cache/threadsift-compat/src/test/route-state.test.ts`
+- read `~/.cache/threadsift-compat/src/test/shown-messages.ts`
+- read `~/.cache/threadsift-compat/src/test/sign-out-forgets.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-check-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/x-withdraw-marks.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/readme-images/shrink.ts`
+- read `~/.cache/threadsift-compat/src/tools/system-css.ts`
+- read `~/.cache/threadsift-compat/src/web/src/app.css`
+- read `~/.cache/threadsift-compat/src/test/activation-fixture.ts`
+- read `~/.cache/threadsift-compat/src/test/hook-page.ts`
+- read `~/.cache/threadsift-compat/src/test/owner-key-lost-answer.test.ts`
+- read `~/.cache/threadsift-compat/src/test/screens-owner.ts`
+- read `~/.cache/threadsift-compat/src/test/screens-tokens.ts`
+- read `~/.cache/threadsift-compat/src/test/settings-frame.ts`
+- read `~/.cache/threadsift-compat/src/test/sign-out-all.test.ts`
+- read `~/.cache/threadsift-compat/src/test/sign-out-menu.test.ts`
+- read `~/.cache/threadsift-compat/src/test/token-controls.test.ts`
+- read `~/.cache/threadsift-compat/src/test/typing.ts`
+- read `~/.cache/threadsift-compat/src/test/until.ts`
+- read `~/.cache/threadsift-compat/src/test-worker/bindings.d.ts`

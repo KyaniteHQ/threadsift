@@ -1,0 +1,141 @@
+# P13: candidates
+
+### P13-1 Stored Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: The split of "not attached" into `gone` and `ambiguous` was shown by earlier builds as the reason of a lost Highlight. The API has answered only `attached` or `unattached` since the one-baseline change, so the second word is stored for nobody.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`); `src/core/contract/highlight-anchor.ts:18,89` (`Anchor`, `anchorIn`); through the enum `src/core/schema/highlight-tables.ts:20`; `test/restore-row-rules.test.ts:60`
+- Proof: Commit d912940c removed `HIGHLIGHT_REASONS` from the wire. Every reader of `highlights.status` asks only "is it `attached`?": `highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34`, `item-note/core/item-files.ts:86`. `highlight-anchoring.ts:72-80` only compares the value with the one just read. The one reader of `gone` is `placeWithdrawn` (`highlight-places.ts:38-40`). It also needs both contexts empty and `hint > 0`. An `ambiguous` post row cannot have that: both contexts are empty only when the passage is the whole text, and then its hint is 0. So `anchorIn` can answer `gone` in both cases. Keep the branch itself: a passage that stands twice with equal context must still end unattached.
+- Needs a step first: convert stored rows once (`status = 'gone'` where it is `ambiguous`) in the owner's Instances, and take a new Export afterwards. A Restore then refuses the value through the enum.
+
+### P13-2 `date` of an entry of the Highlights page
+- Kind: removal
+- What / which older thing it serves: The field fed the `<time>` line that the Highlights page showed for each entry. The redesign of 24 December removed that line.
+- Places: `src/core/contract/highlights-page-contract.ts:25` (`Shared.date`); `src/features/item/core/highlights-page.ts:164`; `test/highlights-paging.test.ts:20`
+- Proof: Commit 5218ebc4 deleted the only reader (`entry.date` in the old `HighlightEntry.tsx`). No file in `web/src/highlights` or `web/src/store` reads it now. The bot, the Extension and `skills/threadsift-api` do not call `/api/highlights`, and the served API document lists only `/api/v1` (`test/openapi.test.ts`). The server needs the date of the last row for `formatCursor` and for the order, but it can take it from the row before the answer is built. So only the field in the answer goes. `PageCursor.date`, `entry_date` and the order stay.
+- Needs a step first: none
+
+### P13-3 `savedAt` of the Item in an entry of the Highlights page
+- Kind: removal
+- What / which older thing it serves: It fed the saved date that the old Highlights page showed beside each Item.
+- Places: `src/core/contract/highlights-page-contract.ts:19`; `src/features/item/core/highlights-page.ts:143,162`; the words "saved date" in `src/features/item/http/highlights-page-route.ts:26`; `test/highlights-page.test.ts:72,97-98`; `test/highlights-paging.test.ts:27`
+- Proof: Commit 5218ebc4 removed the readers (`<SavedTime savedAt={item.savedAt} />`). `HighlightGroups.tsx` reads only `id`, `title`, `image`, `source` and `topicColor`. The order and the cursor use the date of the entry, not this one. No other client calls the route (see P13-2).
+- Needs a step first: none
+
+### P13-4 CSS rule for the picture overlay of the removed Style Ink
+- Kind: removal
+- What / which older thing it serves: `.app .bones .it-pic::after { content: none }` switched off a coloured layer that the Style "Ink" laid over every picture.
+- Places: `web/src/highlights/highlights-page.css:162-164`
+- Proof: The layer was `[data-style="ink"] :is(.it-pic, .rd-pic)::after` in `page-parts.css` (5218ebc4). Commit f2110d1e removed that Style. This is now the only rule in `web/src` and `design` that names `.it-pic::after`. A pseudo-element without `content` is not drawn, so the rule changes nothing.
+- Needs a step first: none
+
+### P13-5 `outcome` in the answer of the guarded delete
+- Kind: removal
+- What / which older thing it serves: The 200 answer tells `deleted` from `gone`, and no client uses the difference.
+- Places: `src/core/contract/guarded-delete-contract.ts:28` (`GuardedDeleteResponseSchema`); `src/features/item/http/guarded-delete-route.ts:56-59,81-83`; `src/core/compose/guarded-delete.ts:27,49,64`; reader `web/src/store/delete-api.ts:45-48`; `test/guarded-delete-fixtures.ts:19,51-55`, `test/guarded-delete.test.ts`, `test/guarded-delete-session.test.ts:52`
+- Proof: The web app is the only caller of `POST /api/items/{id}/delete`. It parses the body, drops it and answers `{ kind: "gone" }` for both values. Whether the message "deleted" shows depends on `doubted` (`deletion.ts`), not on this field. A repeat must still be a success, so the 200 for an Item that is already gone stays. The origin of the field is not an older client as far as the history shows: it is an answer nobody reads.
+- Needs a step first: none
+
+### P13-6 `no-route`: the delete of a page whose Instance lacks the guarded delete
+- Kind: removal
+- What / which older thing it serves: A 404 from `POST /api/items/{id}/delete`, or a missing sign-in name or time header, is read as "this Instance runs another version", with its own refusal and message. It serves a page that talks to an older build.
+- Places (the route is in this share, the client is not): `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16,115`; `web/src/store/deletions.ts:62-68,146`; `web/src/store/library-deletions.ts:32-34`
+- Proof: Today's route never answers 404. `guarded-delete-route.ts:80-101` maps an absent Item to 200 `gone`, and its other answers are 400, 401, 403, 409, 412 or 5xx. The only 404 of the server for such a path is the catch-all for an unknown API route (`src/http/app.ts:48`). Each answer carries `threadsift-now` (`src/http/response-headers.ts:31`) and a signed-in session always carries `signIn`. Without the case, a 404 falls into `default` and ends as `refused`, so the Item comes back with the message "failed". The null checks in `press` must stay for the types, but can answer `refused`. `showOtherVersion` itself has another caller (`web/src/base/calls.ts:171`) and is not judged here.
+- Needs a step first: none. In the minutes of a deploy, a new page that reaches the old Worker would show a plain failed delete. Reloading the page is enough.
+
+### P13-7 `hint > 0` in `placeWithdrawn` accepts marks of an older form
+- Kind: unsure
+- What / which older thing it serves: Today a withdrawn place is always written with `hint` 1. The looser test `hint > 0` also recognises rows from before commit 6a78d6a0, which emptied the contexts but kept the original hint.
+- Places: `src/features/item/core/highlight-places.ts:39`
+- Proof: `reanchoredPost` (`highlight-places.ts:140`) is the only writer of `gone` with two empty contexts and a hint above 0, and it writes `WITHDRAWN_HINT`. Migration 0002 writes 1 too. The other source of two empty contexts is a Highlight of a whole text, whose hint is 0. So `hint === WITHDRAWN_HINT` does the same for today's rows. Neither the commit nor a comment says that the wider test was meant for older rows, hence unsure. The mark itself is current behaviour: a Highlight on a cut X post must not attach again.
+- Needs a step first: set `hint = 1` once on rows with `status = 'gone'`, no `comment_id`, empty `prefix` and `suffix` and `hint > 1`. Otherwise such a row can attach again at the next refresh.
+
+### P13-8 Restore anchors every Highlight again
+- Kind: unsure
+- What / which older thing it serves: The phase `highlights` of a Restore finds the place of each Highlight again in the restored text. It may only matter for an Export from a build that projected Markdown to text differently.
+- Places: `src/features/item/core/highlight-restored.ts` (whole file); `src/features/backup/core/restore-highlights.ts`; `src/features/backup/core/restore-phase.ts:45-46`; the phase name in the contract, a trigger of `migrations/0000_library.sql:1212` and the text in `src/features/backup/http/restore-route-text.ts:13`; tests `test/x-posts.test.ts:251`, `test/item-reads-neighbour.test.ts:155-212`
+- Proof: An Export holds `status`, `start`, `prefix`, `suffix` and `hint` beside the text they were computed from, and `library_changes` brings later changes into the same Export. `restore-check.ts:52` refuses an Export whose last migration differs, but two builds with the same migration can still project differently. For an Export of the same build I found no case where the result changes. A missing text file is skipped ("withheld"). What keeps this unsure: `restore-records.ts:138-141` can drop single rows, so a comment can be missing while its Highlight stays. Only this phase then marks the Highlight as no longer found. Whether an undamaged Export of today's build can lose a comment row that way is not established.
+- Needs a step first: if it goes, take a new Export with the final build and do not restore an earlier one.
+
+### P13-9 Test of migration 0008
+- Kind: removal
+- What / which older thing it serves: The file checks only that `0008_highlight_note.sql` converts a library of the build before it. It goes with the chain of migrations (roadmap item 1).
+- Places: `test/highlight-note-migration.test.ts` (whole file); its helper `test/migration-fixtures.ts`, shared with `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts` and `test/change-scope-migration.test.ts`
+- Proof: `olderLibrary` builds a database from the migrations before 0008 and `converted` runs the rest. With one baseline no such database exists. The behaviour of the note on a Highlight has its own tests in `test/highlight-note.test.ts`.
+- Needs a step first: every Instance of the owner has run migration 0008.
+
+### P13-10 `cron` of the scheduled handler
+- Kind: removal
+- What / which older thing it serves: `ScheduledController` and the parameter `_controller` carry the cron expression through two files, and no code has ever read it. Dead code, not tied to an older version.
+- Places: `src/targets/worker/handlers.ts:25-27,70`; `src/targets/worker/index.ts:1,9-10`; the argument in `test-worker/built-worker.test.ts:142` and its type in `test-worker/bindings.d.ts:13`
+- Proof: `cloudflare.config.ts:44` has one schedule, so there is nothing to tell apart, and `scheduled` uses only `env`. Cloudflare passes the controller by position, so `index.ts` must keep an unused first parameter. Only the type, its field and the pass-on to `handlers.ts` can go.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/schema/highlight-tables.ts:27` index `highlights_created_at`: the page query walks it, also after a cursor (checked with EXPLAIN QUERY PLAN on a reduced copy of the query).
+- `src/core/schema/highlight-tables.ts:23` default 0 of `note_revision`: `highlightInsert` (`highlight-save.ts:51`) leaves the column out.
+- `highlights.hint` beside `start`: `start` is null once a passage is lost, and the hint then decides between equal places when the text comes back.
+- `highlight-places.ts:36-48` the withdrawn mark itself: keeps a Highlight on a cut X post from attaching again.
+- `topicColor` and `data-topic` on `.hp-group`: the Style Marker draws the stroke under the quote from it (`design/system/styles/marker.css:151-191`).
+- `src/core/kernel/guards.ts:11` optional `: SQLITE_…` in the pattern: D1 adds it to the message, `node:sqlite` does not.
+- `src/core/kernel/guards.ts:40` `evenIfOvertaken` returns its argument: it marks a deliberate write for a check, not an old path.
+- `src/targets/worker/handlers.ts:55-61` a Queue message that does not parse is acknowledged: this refuses invalid input and recognises no old form.
+- `test/guarded-delete-fixtures.ts:65` `_cf_*`: `everyRow` also runs on local D1 through `test/item-opened.test.ts`.
+- `src/http/head-body.ts`: releases the body of every HEAD answer today.
+- `src/core/contract/highlights-page-wire.ts:25` optional `counts`: today's further pages leave it out.
+- `test/guarded-delete.test.ts:46` "an older revision" and the stale revisions of notes: a second tab or device of the same build.
+- `SELECTOR_MISMATCH`: the web app reads the code (`web/src/data/keeping-api.ts:46`).
+
+## Files
+- /home/user/ts-src/test/guarded-delete-fixtures.ts: read
+- /home/user/ts-src/src/features/item/http/guarded-delete-route.ts: read
+- /home/user/ts-src/test/guarded-delete-session.test.ts: read
+- /home/user/ts-src/test/guarded-delete-writes.test.ts: read
+- /home/user/ts-src/test/guarded-delete.test.ts: read
+- /home/user/ts-src/src/core/compose/guarded-delete.ts: read
+- /home/user/ts-src/src/features/ai/core/guarded-outcome.ts: read
+- /home/user/ts-src/src/core/kernel/guards.ts: read
+- /home/user/ts-src/src/targets/worker/handlers.ts: read
+- /home/user/ts-src/tools/sample-instance/hard-items.ts: read
+- /home/user/ts-src/src/http/head-body.ts: read
+- /home/user/ts-src/web/src/frame/head-label.ts: read
+- /home/user/ts-src/web/src/data/held-activation.ts: read
+- /home/user/ts-src/test/held-timers.ts: read
+- /home/user/ts-src/web/src/kit/HelpTip.tsx: read
+- /home/user/ts-src/test/highlight-anchor.test.ts: read
+- /home/user/ts-src/src/core/contract/highlight-anchor.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-anchoring.ts: read
+- /home/user/ts-src/src/core/contract/highlight-contract.ts: read
+- /home/user/ts-src/web/src/reader/highlight-draft.ts: read
+- /home/user/ts-src/web/src/highlights/highlight-groups.ts: read
+- /home/user/ts-src/web/src/reader/highlight-ids.ts: read
+- /home/user/ts-src/web/src/reader/highlight-marks.ts: read
+- /home/user/ts-src/test/highlight-note-box.test.ts: read
+- /home/user/ts-src/test/highlight-note-migration.test.ts: read
+- /home/user/ts-src/test/highlight-note.test.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-note.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-places.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-publish.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-removal.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-restored.ts: read
+- /home/user/ts-src/src/features/item/http/highlight-routes.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-save.ts: read
+- /home/user/ts-src/test/highlight-selector.ts: read
+- /home/user/ts-src/src/core/schema/highlight-tables.ts: read
+- /home/user/ts-src/web/src/reader/highlight-target.ts: read
+- /home/user/ts-src/web/src/reader/HighlightAction.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightEntry.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightGroups.tsx: read
+- /home/user/ts-src/web/src/reader/HighlightList.tsx: read
+- /home/user/ts-src/web/src/reader/HighlightNote.tsx: read
+- /home/user/ts-src/web/src/reader/highlights-context.ts: read
+- /home/user/ts-src/src/core/contract/highlights-page-contract.ts: read
+- /home/user/ts-src/test/highlights-page-fixtures.ts: read
+- /home/user/ts-src/src/features/item/http/highlights-page-route.ts: read
+- /home/user/ts-src/test/highlights-page-size.test.ts: read
+- /home/user/ts-src/web/src/base/highlights-page-text.ts: read
+- /home/user/ts-src/src/core/contract/highlights-page-wire.ts: read
+- /home/user/ts-src/web/src/highlights/highlights-page.css: read
+- /home/user/ts-src/test/highlights-page.test.ts: read
+- /home/user/ts-src/src/features/item/core/highlights-page.ts: read
+- /home/user/ts-src/test/highlights-paging.test.ts: read
+- /home/user/ts-src/src/features/item/core/highlights.ts: read

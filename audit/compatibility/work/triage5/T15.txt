@@ -1,0 +1,48 @@
+<!-- nearest known entries: T15-2, T01-3, R1-T25-3, T24-2; places not in those: migrations/0000_library.sql:115, migrations/0000_library.sql:265-290, migrations/0000_library.sql:408-417, migrations/0000_library.sql:431-457, migrations/0000_library.sql:536-548, migrations/0000_library.sql:550-560, migrations/0000_library.sql:622, migrations/0000_library.sql:681-686, migrations/0000_library.sql:754-760, migrations/0000_library.sql:799, migrations/0002_one_digest.sql:115-145, migrations/0006_tidy.sql:80, migrations/0007_agent_change.sql:6, migrations/0007_agent_change.sql:7, test/daily-copy-races.test.ts:221; places in no known entry at all: migrations/0002_one_digest.sql:115, migrations/0006_tidy.sql:80, migrations/0007_agent_change.sql:7 -->
+### H03-2 The migration chain for the tables and kinds that this period added and later builds removed
+- Kind: removal (into one baseline)
+- What / which older thing it serves: `0000_library.sql` still creates Proposals, Pins, the Log, Topic pages, Reddit settings, the OpenRouter connect table, `catalog_version` and the HTTP Provider columns. `0002` and `0006` drop them again, and `0002`, `0006`, `0007` and `0008` convert the rows of older libraries.
+- Places: `migrations/0000_library.sql:115,265-290,408-417,431-457,536-548,550-560,622,681-686,754-760,799`, its `library_changes` triggers from 995, and the seeds at 1614-1628; `migrations/0002_one_digest.sql:38,97,107,115-145`; `migrations/0006_tidy.sql:80`; `migrations/0007_agent_change.sql` (the `digest` scope becomes `change`); the preamble of four statements in 0002, 0006, 0007 and 0008. Tests only for it: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`, and the last case of `test/daily-copy-races.test.ts:221`.
+- Proof: On an empty database every one of these conversions touches no row, and the dropped tables are gone before the app starts. Nothing in `src/` names them. The runner (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`) and `test/d1-migrations.test.ts` stay.
+- Needs a step first: every real database must be at 0008, then its `d1_migrations` rows are rewritten to the new baseline, after a fresh Export or a copy of the database file. Roadmap item 1 plans this.
+
+<!-- nearest known entries: T15-4, T16-4, T14-4, T30-18; places not in those: none; places in no known entry at all: none -->
+### H03-12 The test for a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: A task row that an older build left with the kind `topic_proposals`.
+- Places: `test/bot-task-route.test.ts:127-140`.
+- Proof: Today's build writes no such kind, and 0002 deletes the old rows. The answer 409 comes from the check for closed tasks, which the test just before it (`[409, 409, 409]`) covers with today's kinds. No product code goes.
+- Needs a step first: none
+
+<!-- nearest known entries: T15-2, T24-2, T16-5, T05-7; places not in those: none; places in no known entry at all: none -->
+### H08-16 Old kinds in the first migrations
+- Kind: removal
+- What / which older thing it serves: The migration chain creates and later converts what the features of this slice stored, such as `topic_overview` jobs and proposals.
+- Places: `migrations/0000_library.sql:408-409` and the later files of the chain; the conversion of `x_verifications.digest` in `migrations/0002_one_digest.sql:105`; the tests of single migrations, such as `test/change-scope-migration.test.ts` and `test/migration-fixtures.ts`.
+- Proof: Today's schema has none of these kinds. This is item 1 of `roadmap.md` (one new baseline), named here only because the slice created the kinds.
+- Needs a step first: His Instances run all migrations up to 0008 and take the new baseline.
+
+<!-- nearest known entries: T15-4, T16-4, T14-4, T16-1; places not in those: none; places in no known entry at all: none -->
+### Q10-14 Test for a closed task of a removed kind
+- Kind: removal
+- What / which older thing it serves: A bot that answers a `topic_proposals` task from before Proposals were removed.
+- Places: `test/bot-task-route.test.ts:129-143`.
+- Proof: No build of today writes another kind into `ai_tasks`, and 0002 deletes the old ones. The test is the only thing to remove; the 409 for a closed task and the `unsupported` outcome serve today's kinds.
+- Needs a step first: none
+
+<!-- nearest known entries: T15-1, T14-4, R1-T14-1, T16-1; places not in those: test/bot-kinds-apply.test.ts:31-38; places in no known entry at all: test/bot-kinds-apply.test.ts:31 -->
+### U6-2 `kindForBot`
+- Kind: removal
+- What / which older thing it serves: Sends the work kind `tidy` to the bot as `proposals`, its name before Tidying. The installed skill knows only the old name.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; the sentence in `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:31-38`; `roadmap.md`, item 3.
+- Proof: No stored task has the kind `proposals` today, so the function only renames on the way out.
+- Needs a step first: a bot release whose skill lists `tidy`, installed in the owner's bot.
+
+<!-- nearest known entries: T15-3, T08-7, T14-1, T15-2; places not in those: none; places in no known entry at all: none -->
+### U6-48 Roadmap text of the bot redesign
+- Kind: removal
+- What / which older thing it serves: The list of old addresses, kinds and the sample wake that the next bot release removes.
+- Places: `roadmap.md`, item 3, the bullets on the ping and on `tidy`, `kindForBot`, `BOT_ADDRESSES`, the four kinds and `summary`.
+- Proof: It is the work order for U6-1 to U6-5.
+- Needs a step first: do U6-1 to U6-5. The four faults named in the same bullet are real bugs, not burden.
+

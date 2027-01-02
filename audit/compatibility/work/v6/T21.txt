@@ -1,0 +1,267 @@
+New removals: 15, new places or corrections: 0, new unsure: 0, new stays: 4
+
+## Covered
+- Q3-13 -> T21-4 as changed in v2, including the schema at `src/core/contract/look-contract.ts:32-49` and the call at `web/src/look/look-queue.ts:45`. T21-2 removes the entire initialization path if chosen.
+- S02-4 -> R1-T21-1. The checks around the await at `src/targets/node/page-reader.ts:80-88` stay. The one at :112 goes.
+- S31-16 -> T21-4 as changed in v2. The response parser and catch stay if initialization stays.
+
+## Changes to known entries
+None. The v5 note on T21-5 rightly keeps recognition of unrelated storage events and clears. R5-T21-3 concerns only the invented operation.
+
+## New entries
+
+Checked d87f10a4 across source, tests, tools and docs. Dates below are in 2026. No earlier format was established for these branches. Line counts describe the code removed before replacements.
+
+### R5-T21-1 Missing X settings snapshot
+- Verdict: delete now
+- Merged from: Q14-31
+- What it is, and which older thing it serves: an impossible SQL NULL substitute.
+- Places:
+  - `src/features/x/core/x-reader.ts:54-57` (`changedSinceNow`): use `seen.settings` directly after asserting the row exists. Keep the SQL comparison.
+- Proof: :52-55 selects one outer JSON array from one constant row on both targets. SQLite returned one string, `[null,null,null]`, with all three subqueries empty. The snapshot feeds route selection at :100-107. Introduced in 15868267 (#1384, Dec 28).
+- What you tried to save it: a concurrent deletion changes array members. A failed query rejects before the fallback. Neither produces a missing row.
+- Must keep working, and how to check it: compare snapshots before and after a settings change and with all three tables empty.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T21-2 Missing text before a Unicode comment
+- Verdict: delete now
+- Merged from: Q14-49
+- What it is, and which older thing it serves: optional chaining and an empty array for an impossible split result.
+- Places:
+  - `tools/case-folding/build.ts:34` (`mappingsOf`): use `line.replace(/#.*$/su, "").split(";")` instead of the two splits with a fallback. Keep field handling for incomplete lines.
+- Proof: :33 iterates strings. Splitting even an empty string on a literal hash gives a first string. Only the C and F rows at :37-39 enter the tables. c9d3e59e (#161, Nov 8).
+- What you tried to save it: an initial hash yields an empty string. Missing later fields are possible, especially for comments.
+- Must keep working, and how to check it: compare C, F, blank and comment-only input locally. Leave the download, checksum and generated table alone.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T21-3 Pending setting name without an operation
+- Verdict: delete now
+- Merged from: Q3-11, S31-15
+- What it is, and which older thing it serves: treating a bare setting name in a storage event as a pending pick.
+- Places:
+  - `web/src/look/look-storage.ts:90-92` (`choiceNamed`): remove the empty string default and return null when operation is undefined or empty. Keep the prefix, key, null and value checks.
+- Proof: :73-85,105-116 writes and removes names with a dot and a time-random pair. Even `tools/screenshots/session.ts:26` uses that writer. The test at `test/opening-reads.test.ts:213` supplies both parts. History for this prefix starts with 5218ebc4 (#1140, Dec 24).
+- What you tried to save it: :98 already skips bare names on reload. Arbitrary events reach `web/src/look/look-queue.ts:122-128,138-139` and can suppress adoption without a real pick. Both consumers already ignore null. A real deletion still has the full key.
+- Must keep working, and how to check it: round-trip a generated pick and send its removal between tabs. Check a bare key and a clear return null. Keep T21-5.
+- Step first: none. This changes event recognition only. No stored key is deleted. To inspect malformed names use `Object.keys(localStorage).filter(k => /^threadsift\.look-pending\.(theme|style|images|width)\.?$/u.test(k))`. Re-select any desired value through Look.
+- Goes before or with: independent of T21-2
+- Rough lines that go: part of 1
+
+### R5-T21-4 Second abort check during process creation
+- Verdict: delete now
+- Merged from: S03-8
+- What it is, and which older thing it serves: a duplicate already-stopped path on the container.
+- Places:
+  - `src/targets/node/cli-process.ts:122-123` (`Execution.run`): delete the first branch and register the listener unconditionally there.
+- Proof: :210-226 checks first, constructs the child and calls run synchronously. :81-121 installs stream handlers without invoking an abort callback. `src/targets/node/slots.ts:66-68` only pushes a promise. Product callers at `src/targets/node/claude-code.ts:219-220` and `src/targets/node/codex-process.ts:119-127` pass ordinary data. 8a01648e (#1392, Dec 28).
+- What you tried to save it: a slow spawn can cross a deadline, but the timer cannot execute in that stack. Spawn failures follow the separate throw or missing-pid paths. No signal is passed to spawn.
+- Must keep working, and how to check it: retain :210, the abort listener and its removal at :192. All three running-child abort cases in `test/cli-process-ends.test.ts` passed. See verification below.
+- Step first: none
+- Goes before or with: independent of the failed-start guard
+- Rough lines that go: 1
+
+### R5-T21-5 Owner fixtures
+- Verdict: stays
+- Merged from: S24-13
+- What it is, and which older thing it serves: test fixture tidying only. No old session is accepted.
+- Places:
+  - `test/react-page.ts:13-24` (`DATABASE`, `SIGNED_IN`): keep both fixtures for this audit.
+  - `test/pasting-tab.ts:11,83` and `test/settings-frame.ts:10,40`: keep the supplied contexts.
+- Proof: the wire requires a string at `src/core/contract/access-wire.ts:29`. The real provider at `web/src/data/database-context.ts:54-59` derives null for visitors. The two test objects from 5218ebc4 (#1140, Dec 24) bypass that provider.
+- What you tried to save it: `test/library-frame.ts:23`, `test/restore-visits.test.ts:55` and `test/reader-text.test.ts:62` also consume DATABASE. Consolidation would change test inputs without removing a compatibility path. The paste scenario needs its sign-in.
+- Must keep working, and how to check it: preserve signed-in paste and visitor nulls. Check the paste and session tests.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T21-6 Keeping a visible page through a session recheck
+- Verdict: stays
+- Merged from: S28-18
+- What it is, and which older thing it serves: keep mounted content through a same-build transition from demo to signed-in.
+- Places:
+  - `web/src/frame/PageFrame.tsx:41-47,68-70` (`useShownLook`, `Page`): keep initial gating and the latch.
+- Proof: c93c3c4e (#1043, Dec 13) added the latch. Since 5218ebc4 (#1140, Dec 24), `web/src/look/use-instance-look.ts:12-14,38-40,50` can go from ready to waiting when ownership changes. `src/features/access/http/access-routes.ts:84-88` selects demo by configuration. With the same database, the reducer kept mount 1 in an actual demo → unauthorized → signed-in probe (`web/src/data/session-state.ts:63-76,99-101`).
+- What you tried to save it: switch off demo with Highlights open. A next-page request sent before sign-in can return 401 after another tab obtains a cookie. The recheck then sees the owner (`web/src/base/calls.ts:129-139`, `web/src/app/use-session-view.ts:187-198`). Existing entries survive a paging failure (`web/src/highlights/use-highlights-page.ts:26-39`). The key at `web/src/app/Screen.tsx:71` is unchanged. Without the latch the frame unmounts its contents and loses focus while Look starts.
+- Must keep working, and how to check it: delay the Look read in that race and check focus and visible content. A fresh owner page must still wait.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T21-7 Owner text as a visitor default
+- Verdict: delete now
+- Merged from: S29-5
+- What it is, and which older thing it serves: a missing demo message on a visitor-visible empty state.
+- Places:
+  - `web/src/kit/EmptyState.tsx:1,8,10-11,15` (`EmptyState`): drop useVisitor and demoLine, render line.
+  - `web/src/highlights/HighlightsBody.tsx:7,14-15,23-27` (`LoadedEntries`): import and call useVisitor unconditionally and choose the existing visitor or owner string for line.
+- Proof: the only other caller, `web/src/library/ListBody.tsx:28,48-49`, excludes visitors with the same context. Fallback in b18827cf (#1092, Dec 20). A further caller without demoLine disappeared with the Log in b2670498 (#1437, Dec 30).
+- What you tried to save it: zero entries and all hidden both reach the same Highlights call. Context changes rerender the caller.
+- Must keep working, and how to check it: view empty Highlights in both modes and check that only owners get the provider prompt in Library.
+- Step first: none
+- Goes before or with: change both components together
+- Rough lines that go: 4
+
+### R5-T21-8 In-progress activation results
+- Verdict: delete now
+- Merged from: S29-14
+- What it is, and which older thing it serves: three impossible members of a private result type.
+- Places:
+  - `web/src/kit/use-activation.ts:9-13` (`Activation`, `Ended`, `activationAfter`): share a failure union of unconfirmed, changed and expired. Ended adds done and stopped to that union. Keep ready, sending and waiting in Activation only. Return the failure union from activationAfter.
+- Proof: :64-87 returns stopped, done or one of the three failures. :19-23,47-58,89-98 consume or forward that result. 16b3da46 (#1144, Dec 24).
+- What you tried to save it: a joined request shares the promise. Waiting only sets UI state. Cancellation returns stopped and still maps to other.
+- Must keep working, and how to check it: typecheck and verify waiting, expiry and retry after an unconfirmed answer.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 3 type alternatives, no runtime lines
+
+### R5-T21-9 Library paste controls without a provider
+- Verdict: delete now
+- Merged from: S30-6
+- What it is, and which older thing it serves: silently hiding Library controls when their context is absent.
+- Places:
+  - `web/src/library/LibraryPaste.tsx:10,25-27,31-33` (`PasteContext`, `LibraryPasteBox`, `LibraryWaitingLinks`): read the context through one required-context hook that throws on null. Drop both silent null returns.
+- Proof: `web/src/app/Library.tsx:19-22` wraps both descendants. `web/src/library/LibraryPage.tsx:54-56` owns the waiting list and empty view. The two boxes at `web/src/library/LibraryMasthead.tsx:16` and `web/src/library/EmptyLibrary.tsx:15` are under the same provider. 623d12bd (#1443) and fdecfec6 (#1447), Dec 30.
+- What you tried to save it: `web/src/library/use-library-paste.ts:26-58` returns an object even with no links. Search suppresses the call itself. The LibraryPage in `test/pasting-tab.ts:40` is a local component.
+- Must keep working, and how to check it: check empty Library, masthead paste, search, visitor mode, service warnings and waiting links.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2 conditional expressions
+
+### R5-T21-10 Empty removal action
+- Verdict: delete now
+- Merged from: S31-6
+- What it is, and which older thing it serves: a second blank result for a vanished highlight.
+- Places:
+  - `web/src/reader/HighlightAction.tsx:191-207,246-266,279` (`RemoveAction`, `Popover`): narrow rows to a nonempty tuple in the outer lost check and pass it to RemoveAction. Drop the inner undefined ternary. Keep dismissal and the multiple-row branch.
+- Proof: :247 filters into a dense array. :251,266 reject zero rows for remove before the only call at :279. At :207 exactly one remains. a155b0fb (#784, Nov 25).
+- What you tried to save it: another removal causes a new render and the outer check runs again. The previous array is never spliced.
+- Must keep working, and how to check it: test one mark, overlapping marks and removal in another tab while open. Keep the disconnected-anchor effect at :254.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T21-11 Substitute random word
+- Verdict: delete now
+- Merged from: S31-14
+- What it is, and which older thing it serves: zero for an absent random component.
+- Places:
+  - `web/src/look/look-storage.ts:84` (`choiceAfter`): destructure `[random]` without a default.
+- Proof: getRandomValues fills the supplied one-word Uint32Array or throws. :85 stringifies the word. Both `web/src/look/look-queue.ts:227` and `tools/screenshots/session.ts:26` use this producer. 5218ebc4 (#1140, Dec 24).
+- What you tried to save it: actual zero is present. A missing API throws before destructuring in either browser.
+- Must keep working, and how to check it: generate and read a choice, including a zero suffix. Keep time and tie ordering.
+- Step first: none
+- Goes before or with: independent of R5-T21-3
+- Rough lines that go: part of 1
+
+### R5-T21-12 Second Markdown wait
+- Verdict: delete now
+- Merged from: S32-4
+- What it is, and which older thing it serves: a second suspense path after module readiness.
+- Places:
+  - `web/src/reader/post-text-module.tsx:13-27,36` (`PostTextView`): use the loaded export directly with an invariant check for narrowing. Keep the eager import, readiness promise and React use in useTextReady.
+- Proof: `web/src/reader/ReaderBody.tsx:37-38,59` renders content only after success when Markdown is needed. `web/src/reader/ReaderOriginal.tsx:47-48,72,90` uses the same post predicate as the gate. The only consumers are `web/src/reader/OriginalPost.tsx:38` and `web/src/reader/KeptComment.tsx:71`. cfde2e19 (#1311, Dec 26).
+- What you tried to save it: comment-only items count too. `web/src/reader/Comments.tsx:31,171-174,190-199` uses the same nodes, and `web/src/reader/reader-sections.ts:67-74` excludes absent comments. The import assigns loaded before readiness resolves and never resets it. Failure selects TEXT_FAILED.
+- Must keep working, and how to check it: check slow and rejected imports, comment-only items and an item without Markdown. Keep reload on failure.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T21-13 Empty children after matching two blocks
+- Verdict: delete now
+- Merged from: S32-14
+- What it is, and which older thing it serves: a second empty child array in the lead-picture rewrite.
+- Places:
+  - `web/src/reader/lead-picture.ts:10-14,45-55` (`shownIn`, `rehypeLeadPicture`): use one local children array for filtering and mapping, e.g. extract the visible-child predicate and filter `tree.children ?? []` once at the root. Keep leaf handling.
+- Proof: two visible blocks must survive :47 before :55 runs. The plugin at `web/src/reader/highlight-marks.ts:179` receives the same tree throughout. 5218ebc4 (#1140, Dec 24).
+- What you tried to save it: a leaf, whitespace or one picture exits before rewriting. Caption and projection checks do not replace the root.
+- Must keep working, and how to check it: verify a leading picture followed by prose gets the class and a caption does not. Preserve whitespace nodes in the output.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T21-14 Missing settings arguments in the sample browser
+- Verdict: delete now
+- Merged from: S45-9
+- What it is, and which older thing it serves: two empty strings for missing Playwright arguments.
+- Places:
+  - `tools/sample-instance/signed-in-page.ts:83-87` (`addInitScript`): pass the pair as const and use `localStorage.setItem(key, value)`.
+- Proof: the only script invocation supplies `design/system/settings.ts:28` and the serialized Settings object from :75. 520bbf5f (#1300, Dec 26).
+- What you tried to save it: no navigation changes the argument pair. A serialization exception prevents registration. Refused storage is a separate error.
+- Must keep working, and how to check it: verify the sample page opens with the chosen look and the cache contains the same JSON.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: parts of 1
+
+### R5-T21-15 Second screenshot theme default
+- Verdict: delete now
+- Merged from: S52-9
+- What it is, and which older thing it serves: a second choice of theme inside shoot.
+- Places:
+  - `tools/screenshots/shoot.ts:97-104,171` (`theme`, `shoot`): capture the narrowed theme in a const after validation and use it directly in settings. Keep DEFAULTS for choose.
+- Proof: :51 supplies light. :100-102 throws on invalid input before :234-261 dispatches any work. The only shoot call is :243. 4cf0345f (#1247, Dec 25).
+- What you tried to save it: missing, empty and unknown CLI options either select light or fail validation. Concurrent workers read the same constant.
+- Must keep working, and how to check it: check omitted theme, explicit dark and an invalid id before browser work.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T21-16 Omitted post text in a search update
+- Verdict: delete now
+- Merged from: U2-13
+- What it is, and which older thing it serves: a never-used omission of the postText key only.
+- Places:
+  - `src/features/item/core/search.ts:105-109` (`FetchedTexts`): remove the question mark on postText only. Keep string, null and undefined. Leave title, author and community optional.
+- Proof: all fetchedPartWrites calls supply postText. `src/features/item/core/publish-sequence.ts:84` passes the optional value explicitly. `src/features/item/core/item-withdrawal.ts:115-119,134-138` passes a non-null cut. `test/file-store-fixtures.ts:36-44` passes only postText. 058f65f8 (#1445, Dec 30).
+- What you tried to save it: the file fixture refutes the proposed title change. It updates text without touching title. An absent fetch body can still pass undefined and skip the write at `src/features/item/core/search.ts:97`.
+- Must keep working, and how to check it: typecheck all callers and check that undefined skips, null clears and a file move preserves the title index.
+- Step first: none
+- Goes before or with: independent of T11's digest changes
+- Rough lines that go: 1 optional marker
+
+### R5-T21-17 Inferred collection results
+- Verdict: stays
+- Merged from: U2-32
+- What it is, and which older thing it serves: naming or style only.
+- Places:
+  - `web/src/look/look-queue.ts:110,150` (`keep`, `change`): retain the mutation expressions.
+- Proof: :260,269 discard the return values. The native set and add calls inherently return their collections. No separate return statement, branch or legacy type exists. 5218ebc4 (#1140, Dec 24).
+- What you tried to save it: replacing the arrows with blocks would still execute both calls. Removing the calls would lose a failed save or let the initial read overwrite a newer pick.
+- Must keep working, and how to check it: pick while a read is pending, then retry a failed save.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T21-18 Successful PATCH response
+- Verdict: stays
+- Merged from: U2-44
+- What it is, and which older thing it serves: naming or style only. The wrapper passes through the existing promise.
+- Places:
+  - `web/src/look/look-api.ts:28-30` (`saveLook`): keep returning callOk.
+- Proof: `web/src/look/look-queue.ts:34-40` awaits success or rejection. `web/src/base/calls.ts:148-162` checks the HTTP result. No extra body is parsed or maintained for an old reader. 5122ec31 (#1389, Dec 28).
+- What you tried to save it: dropping the return would report success before the request settles. Awaiting just to discard the value adds a wrapper without removing behaviour.
+- Must keep working, and how to check it: force PATCH to fail and check that the choice stays pending.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T21-19 Missing last Reader section
+- Verdict: delete now
+- Merged from: U3-26
+- What it is, and which older thing it serves: substituting the first section at the bottom of a nonempty list.
+- Places:
+  - `web/src/reader/use-section-in-view.ts:32-36` (`sectionAt`): bind last alongside first, narrow both in the empty-list return and use last[0] at the bottom. Keep :43.
+- Proof: the sole locator at `web/src/reader/ReaderContents.tsx:33-43,102-103` flatMaps missing elements to no entries and present ones to pairs. No sparse tail is possible. 5218ebc4 (#1140, Dec 24).
+- What you tried to save it: removing a DOM section cannot shorten the local array during measurement. Above the first heading findLast can genuinely miss.
+- Must keep working, and how to check it: check no sections, one, missing headings, above the first and scrolled to the bottom.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+## Verification
+- In a disposable copy, trial edits for all 15 removals passed `pnpm --config.verify-deps-before-run=false run typecheck` with linked dependencies. The trial used explicit invariant throws for the snapshot, waiting links, single highlight and Markdown. It guarded absent root children early. The sibling paste box and alternative tuple/predicate formulations above were checked by tracing callers only.
+- Vitest used local scratch, disabled caches and an empty interface list because the sandbox denied network interface enumeration. The external network guard remained enabled. Opening reads passed 12 tests, Reader text 3 and Highlight note box 9. The search filename filter unexpectedly selected two files (28 tests passed), exceeding the single-file limit. Two runs also overlapped while the CLI run was pending.
+- The CLI file passed 6 of 9 with the trial edit and 6 of 9 after restoring the original CLI source. Both runs failed the same two stdout cases and the over-cap timeout. The three targeted cancellation cases passed again with the edit. The full CLI file remains unverified on an unrestricted host. No browser, live service or external download was used.

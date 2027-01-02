@@ -1,0 +1,208 @@
+<!-- nearest known entries: T28-8, T19-5, T19-11 -->
+### P13-4 Guard against a second release of a slot
+- Kind: removal
+- What / which older thing it serves: No older version; a dead guard for a caller that never existed.
+- Places: `src/targets/node/slots.ts:47-52` (`held` in `Slots.grant`).
+- Proof: Both callers release exactly once: `inSlot` (`slots.ts:84`, one `then(release)`) and `PageThreads.ask` (`page-reader.ts:102-104`, one `finally`). The commit that added it, 6d71d048, says that the callers of that time already "release once, in a finally", and it showed the fault only with a script. No test of the repository releases twice. `grant` can then return `() => { this.pass(); }`.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-3, T05-13, T21-3 -->
+### P13-6 A child process that reports an error although it has started
+- Kind: removal
+- What / which older thing it serves: No older version; a branch that no use of the child can reach.
+- Places: `src/targets/node/cli-process.ts:175` (`Execution.failedToStart`, `if (this.child.pid !== undefined) return`).
+- Proof: Node emits `error` on a child for a failed start, a failed `child.kill()`, a failed message or an abort through the `signal` option. This class signals with `process.kill(-pid)` (`:46`), opens no message channel and passes no `signal` to `spawn` (`:87-93`). So `error` comes only after a failed start, and then there is no `pid`. The listener itself stays: without it a missing program would end the Instance. From reading the code and Node's documentation, not from a run.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-2, T28-3, T28-1 -->
+### P21-1 `onInstalled` access clean-up in the Extension
+- Kind: removal
+- What / which older thing it serves: After each update of the Extension the worker compares the hosts it holds with the stored address and gives the rest back. That serves an installed older Extension that held reddit.com for Fill and Connect Reddit.
+- Places: `extension/entrypoints/background.ts:14-16` (`browser.runtime.onInstalled.addListener`). `reconcileAccess` and the `onStartup` listener at `:11-13` stay.
+- Proof: On a first install the Extension holds no host, because every host is optional (`extension/wxt.config.ts:51`), so the call finds nothing to drop. The only other events are an update of the Extension and an update of the browser, and neither adds a host. The Reddit requests went in commit 1a54df54, whose message says "The Extension asks for no access to reddit.com and gives back what it holds when it updates". Today only Save settings requests a host (`extension/lib/settings.ts:110`), and the worker reconciles in that same change (`extension/lib/change.ts:48`). A Save cut short by a crash or a closed worker is repaired by `onStartup` at the next browser start and by the next Save.
+- Needs a step first: update the installed Extension to today's build once (this listener then gives reddit.com back), or check in the browser's extension settings that it holds only the Threadsift host. `onStartup` also drops it at the next browser start.
+
+<!-- nearest known entries: T28-1, T28-3, T28-2 -->
+### P21-2 Hosts that the manifest requires (`requiredOrigins`)
+- Kind: removal
+- What / which older thing it serves: The clean-up spares hosts named in `host_permissions` or `content_scripts` of the manifest. No manifest of today's build has either key; the code is a dead guard from commit 12ade1e9.
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`), `:48` and `:51` (`required`), the `zod` import `:2`; `extension/store-listing.md:3` (the words on a "required host permission (of `host_permissions` or a content script's `matches`)" and the sentence "A required host permission needs a heading ... of its own").
+- Proof: `extension/wxt.config.ts:46-58` writes only `permissions` and `optional_host_permissions`. Both entry points besides the pages are the background worker and `capture.ts`, an unlisted script that adds no `content_scripts`. So the set is always empty in the Chrome and Firefox builds. The store listing has no such heading. The one place where the set is not empty is a check tool, which edits a copy of the built manifest: `tools/extension-chrome-save.ts:42-55` (`grantedCopy`) writes `host_permissions` for the Instance and `article.test`.
+- Needs a step first: change `tools/extension-chrome-save.ts` in the same change. Without the guard the worker tries to remove the required host `article.test`, the browser refuses, and "Save settings" there reads `checkWorks` plus `accessNotRemoved`, so the check fails (`:107`). No data or client depends on it.
+
+<!-- nearest known entries: T28-3, T28-2, T28-1 -->
+### P21-3 Branch for a browser without `webRequest`
+- Kind: removal
+- What / which older thing it serves: `watchErrors` returns `NO_WATCH` when the browser object has no `webRequest`. That was possible only in the first draft of the feature, where `webRequest` was an optional permission.
+- Places: `extension/lib/instance-call.ts:105`. `NO_WATCH` at `:56-59` stays, because the `catch` at `:120-125` uses it.
+- Proof: `webRequest` is a fixed permission in both builds (`extension/wxt.config.ts:50`), so the API exists whenever the worker runs, in Chrome and in Firefox 140 or newer (`strict_min_version`, `:14`). Commit c9415780 brought the line and, in its own second part, "`webRequest` moves to the fixed permissions". No test loads this module without the API: the tests import only `extension/lib/refusal.ts` and `instance-origin.ts`.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-6, T30-10, T28-12 -->
+### P21-4 Test requests that only an older Extension sent
+- Kind: removal
+- What / which older thing it serves: Two cases of the refusal test send what the older Extension sent from a Reddit tab: a `page` for a Reddit link, and `content: ["[]"]` with `fill: true`.
+- Places: `test/extension-refusals.test.ts:56-63`, the two `"failed"` at `:77-78`, and `reddit` at `:49` with the import at `:11`.
+- Proof: Today's Extension sends a Reddit link alone (`extension/lib/save.ts:56`) and checks that the captured page has the origin of the tab (`:62`), so it never sends a page for Reddit. It never sends `content` or `fill` (`SaveBody`, `extension/lib/save-request.ts:12`). No schema has `fill` any more, and `content` is one text (`src/core/contract/save-wire.ts:9`). Commit 1a54df54 rewrote these lines and gives the reason: "an installed older Extension still sends them". The server's refusal of a Reddit `page` (`src/core/contract/supplied-page.ts:34`) stays for agents that call the API; a server test should cover it, not a test of the Extension.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-9, T28-11, T28-10 -->
+### P23-19 Chrome sign-in with the private key of the service account
+- Kind: removal
+- What / which older thing it serves: a second way to sign in to the Chrome Web Store, called "only a fallback" in the doc, beside the short-lived token.
+- Places: `tools/extension-store-access.ts:23-24`, `:32`, `:67-75` (second member of `ChromeSignInSchema`), `:77`, and the JWT signing for `kind: "key"`; `tools/extension-stores.ts:97-101` (`unusedChrome`), `.github/workflows/release.yml:357-358`, `.github/workflows/extension-stores.yml:69-70`, `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: the token comes first in the union, so the key is used only when the token is empty. The Google step runs whenever `GCP_WORKLOAD_IDENTITY_PROVIDER` is set and has no `continue-on-error`, so a failure of the token stops the job and never reaches the key. The doc records that the real submission of 0.9.1 used the token. So with the present settings no failure can trigger the second path. Without a token the tool then refuses with its message about missing names.
+- Needs a step first: confirm in the repository settings that the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, then delete the two secrets and the key at Google.
+
+<!-- nearest known entries: T28-9, T28-11, T28-10 -->
+### P25-6 second Chrome sign-in with a stored service account key
+- Kind: unsure
+- What / which older thing it serves: The store tools can sign in with a stored private key when the short-lived Google token is absent. It is a second path beside the one the workflows use, and serves no older build that I could find.
+- Places: `tools/extension-store-access.ts` `ACCESS_NAMES.chromeEmail` and `chromeKey`, the `kind: "key"` member of `ChromeSignIn`, the second member of `ChromeSignInSchema`, `CHROME_SIGN_IN_NAMES`, `chromeAuthorization` after its first line; `tools/extension-stores.ts` `submitEnv`; `.github/workflows/release.yml:357-358`; `.github/workflows/extension-stores.yml:69-70`; `docs/architecture/ci-releases-and-rollback.md:168` "The key secrets are only a fallback". My share holds only the caller, `tools/extension-chrome-upload.ts` in `publishChromeCrx`.
+- Proof: Both paths came in the same commit (51089814). The token step runs only when the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, and the doc says that the submission of 0.9.1 used the token. When that step fails the job stops, so the key is used only in a repository where the variable is empty. I cannot see the repository's variables and secrets.
+- Needs a step first: check that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set, then delete the two key secrets and the key in Google Cloud.
+
+<!-- nearest known entries: T28-9, T28-10, T28-11 -->
+### P26-4 Chrome sign-in with a service account key
+- Kind: removal
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store, with a stored private key, beside the short-lived token of the Google sign-in step. The docs call it "only a fallback".
+- Places: `tools/extension-store-access.ts:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24` (`chromeEmail`, `chromeKey`), `:30-32` (`ChromeSignIn` kind `key`), `:52` (`GoogleTokenSchema`), `:64-75` (the union), `:77` (second half of the message), `:177-201` (all of `chromeAuthorization` but the token line, with its `scope` argument; callers `tools/extension-store-status.ts:77` and `tools/extension-chrome-upload.ts:208`); `tools/extension-stores.ts:98-102` and `:104` (`unusedChrome`); `tools/extension-store-error.ts:61-66` (`OAuthErrorSchema`, the error form of the Google token address; check that no Chrome API answer uses it); `.github/workflows/release.yml:339` (the `vars... != ''` condition), `:357-358`; `.github/workflows/extension-stores.yml:53` (the same condition) and the two key lines of its last step; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: The key is read only when the token is absent (`z.union` takes the token first). The token is absent only when `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty: when the variable is set and the Google step fails, the job stops before the store step. Per the same doc line, the submission of 0.9.1 on 2026-12-27 used the token, so the variable is set. Both ways arrived together in 51089814 (#867), so this is a dead fallback and not support for an older build. Without the key, a missing token still stops at `storeAccess` with the missing name.
+- Needs a step first: confirm that the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set for the environment `extension-stores`; then delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`
+
+<!-- nearest known entries: T28-7, T30-10, T13-4 -->
+### P27-17 The removed field `fill` in a test
+- Kind: removal
+- What / which older thing it serves: `fill` was a field of the single save until 1a54df54, and the batch refused it by name in its description.
+- Places: `test/batch.test.ts:198`.
+- Proof: No schema in `src` has `fill`; the strict entry schema (`batch-wire.ts:9`) refuses it like any unknown key, and the row above (`content`) covers that.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-9, T28-11, T28-8 -->
+### P36-11 Second Chrome Web Store sign-in with a stored key
+- Kind: unsure
+- What / which older thing it serves: The store workflows can sign in to Chrome with a stored service account key when there is no short-lived token. The docs call these secrets "only a fallback".
+- Places: `.github/workflows/extension-stores.yml:69-70` and the same two lines of the `stores` job in `.github/workflows/release.yml`; `tools/extension-store-access.ts` (`ACCESS_NAMES.chromeEmail`, `chromeKey`, the second arm of `ChromeSignInSchema`, the kind `key` of `ChromeSignIn`, `CHROME_SCOPES`, `GOOGLE_TOKEN_URL`, the RS256 part of `chromeAuthorization`); `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: While the repository variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, the token step runs (`extension-stores.yml:53`), a failure of it fails the job, and the schema takes the token first. So the key is never used, and the submission of 0.9.1 on 27 December 2026 used the token. It is unsure because the variable cannot be seen from the repository, both ways came in one commit (51089814, #867), and a run by hand outside GitHub could use the key.
+- Needs a step first: check that the variable is set in GitHub, then delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`
+
+<!-- nearest known entries: T28-9, T28-10, T28-11 -->
+### P37-8 Chrome sign-in with a stored service-account key
+- Kind: removal
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store with a long-lived key, beside the one-hour token from workload identity. The doc calls it "only a fallback". Its origin is the same commit as the token (51089814), so it is a dead fallback, not an older form.
+- Places: `.github/workflows/release.yml:357-358` and the condition `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` at `:339`; the same in `.github/workflows/extension-stores.yml:53,69-70`; `tools/extension-store-access.ts` (`chromeEmail`, `chromeKey`, `ChromeSignIn` kind `key`, the second member of `ChromeSignInSchema`, `CHROME_SIGN_IN_NAMES`, the JWT exchange in `chromeAuthorization`, `GoogleTokenSchema`, `GOOGLE_TOKEN_URL`); `tools/extension-stores.ts:98-102` (`unusedChrome`); `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback").
+- Proof: `ChromeSignInSchema` takes the token first, and the token step runs whenever the variable is set. When that step fails, the job fails; it never falls through to the key. So the key is reachable only with the variable empty, and the submission of 0.9.1 on 2026-12-27 used the token (same doc line). Without a token `storeAccess` still refuses with the name of the missing value. `encodedJwt` stays for Firefox.
+- Needs a step first: Check that the repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set, then delete the two `CHROME_SERVICE_ACCOUNT_*` key secrets and the key in Google Cloud.
+
+<!-- nearest known entries: T28-12, T28-6, T30-10 -->
+### Q10-19 Extension text for a refused Reddit page
+- Kind: unsure
+- What / which older thing it serves: Extensions that sent a page for a Reddit link.
+- Places: `extension/lib/refusal.ts:41`.
+- Proof: `extension/lib/save.ts:56` sends only the address for a Reddit link, so today's Extension should never get `unsupported-reddit`. The refusal is in the shared list `PAGE_REFUSALS`, which the switch must cover, so the case can go only if the Extension handles that value with its general text. I did not establish whether a redirect or a short link can still lead to it. The refusal on the server stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-3, T28-2, T28-1 -->
+### Q11-20 `"webRequest" in browser`
+- Kind: removal
+- What / which older thing it serves: The Extension works without `webRequest`, from the time when that permission was optional.
+- Places: `extension/lib/instance-call.ts:105`.
+- Proof: `webRequest` is a fixed permission in the manifest of both browsers (`extension/wxt.config.ts:50`), so the API is always there in the worker, the only caller. Commit c9415780 first asked for it as an optional permission and moved it to the fixed ones in the same change, and the check stayed. `NO_WATCH` itself stays for the `catch` at `:120`.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-1, T28-2, T28-3 -->
+### Q11-21 Required origins of the manifest
+- Kind: removal
+- What / which older thing it serves: The clean-up of host access spares hosts that the manifest itself requires. The manifest names none, neither in `host_permissions` nor in `content_scripts`.
+- Places: `extension/lib/access.ts:12-23` `ManifestSchema`, `requiredOrigins`, and its use at `:48,51`; the clause on required host permissions and `matches` in `extension/store-listing.md:3`.
+- Proof: `extension/wxt.config.ts:47-52` sets only `optional_host_permissions`, and no entrypoint is a content script (`background`, `capture` as an unlisted script, `options`, `popup`). So the set is always empty in a shipped build. The part for `content_scripts` is dead everywhere. The part for `host_permissions` is reached only by the package check, which writes that key into a copy (`tools/extension-chrome-save.ts:52`).
+- Needs a step first: none for `content_scripts`. For `host_permissions` the package check needs another look first: without the exception the worker tries to remove the check's own required host, the browser refuses, and the "Save settings" step no longer shows the text it expects.
+
+<!-- nearest known entries: T28-9, T28-11, T28-10 -->
+### Q11-22 Second sign-in to the Chrome Web Store
+- Kind: unsure
+- What / which older thing it serves: The store tools can sign in with a stored service-account key when there is no short-lived token. The doc calls the key "only a fallback".
+- Places: `tools/extension-store-access.ts:23-24,30-32,64-75,177-201` (kind `key`), `tools/extension-stores.ts:98-102`; `.github/workflows/extension-stores.yml` and `.github/workflows/release.yml` (`CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL`, `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`, the `if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''`); `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: Both ways came in one commit (51089814), so neither is an older form. The doc says the submission of 0.9.1 used the token. With `GCP_WORKLOAD_IDENTITY_PROVIDER` set, a failed Google step stops the job before the key could help, so the key works only when that variable is empty. Whether it is set cannot be seen from the repository.
+- Needs a step first: check in the repository settings that `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, then delete the two key secrets.
+
+<!-- nearest known entries: T28-9, T28-10, T28-11 -->
+### Q13-11 The key beside the token for the Chrome Web Store
+- Kind: removal
+- What / which older thing it serves: a second sign-in with a long-lived service account key, from before the token sign-in was proven.
+- Places: `tools/extension-store-access.ts:23-24,32,68-74,77,181-200` (and `GOOGLE_TOKEN_URL`, `GoogleTokenSchema`, `CHROME_SCOPES` when unused); `tools/extension-stores.ts:98-102`; `.github/workflows/release.yml:339,357-358`; `.github/workflows/extension-stores.yml:53,69-70`; `docs/architecture/ci-releases-and-rollback.md:168` (last two sentences)
+- Proof: both workflows take the token whenever `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, and `ChromeSignInSchema` prefers it. Commit 51089814 added the key "as the fallback"; line 168 records that the real submission of 0.9.1 on 2026-12-27 used the token. A wrong token does not fall through to the key, so the key helps only with the variable unset. Afterwards `storeAccess` stops with the name of the missing token. `encodedJwt` and `issuedNow` stay if the Firefox sign-in uses them.
+- Needs a step first: see in the repository settings that the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set (I could not read it). Afterwards delete the two key secrets and revoke the key at Google.
+
+<!-- nearest known entries: T28-5, T24-4, T28-12 -->
+### Q3-8 Extension settings with an address but no token, or an empty token
+- Kind: removal
+- What / which older thing it serves: storage written by the first Extension, which could store the address alone (`storeOrigin` in b5899d57, gone since 12ade1e9).
+- Places: `extension/lib/credentials.ts:10` `StoredSchema` with two separately optional fields; `token !== ""` at `loadConfig` and `loadConfigView`; the independent pair `origin` and `hasToken` in `extension/lib/state.ts` `ConfigViewSchema`.
+- Proof: `storeConfig` is the only writer and always sets both fields. `extension/lib/settings.ts` sends an empty token as `null`, and `change.ts` then writes nothing. So storage holds both or none. What stays: the empty storage of a new install, and the parse that turns unreadable storage into "nothing stored".
+- Needs a step first: press Save settings once with address and token in his installed Extension, if its settings page does not show "A token is saved".
+
+<!-- nearest known entries: T28-3, T28-2, T28-1 -->
+### Q3-9 `"webRequest" in browser`
+- Kind: removal
+- What / which older thing it serves: the time when `webRequest` was an optional permission that the owner could refuse (c9415780).
+- Places: `extension/lib/instance-call.ts:105`.
+- Proof: `extension/wxt.config.ts:50` lists `webRequest` among the required permissions, so the namespace is always there in Chrome and Firefox. `NO_WATCH` stays, because the `catch` around `addListener` uses it.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-1, T26-8, T28-2 -->
+### Q3-10 Content scripts counted as required hosts
+- Kind: removal
+- What / which older thing it serves: no content script is in the manifest. The Extension's Reddit scripts are gone since 1a54df54.
+- Places: `extension/lib/access.ts:14` `content_scripts` in `ManifestSchema`, and the `scripts` part of `requiredOrigins`.
+- Proof: no entrypoint defines a content script (`background.ts`, `capture.ts` as an unlisted script, `options`, `popup`), and `wxt.config.ts` adds none. Do not remove the `host_permissions` part on this ground alone: the store package has none, but the Save check `tools/extension-chrome-save.ts:52` builds a copy that has them, and the browser does not let an extension remove a required host.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-2, T28-12, T28-3 -->
+### Q3-11 Giving back hosts when the Extension is updated
+- Kind: unsure
+- What / which older thing it serves: 1a54df54 says "The Extension asks for no access to reddit.com and gives back what it holds when it updates."
+- Places: `extension/entrypoints/background.ts`, the `onInstalled` listener.
+- Proof: at a first install nothing is held, so it acts only after an update of the Extension or the browser. The listener is older than the Reddit removal (12ade1e9), which wanted to repair a Save that was cut off between the permission prompt and the write. An update or reload of the Extension in that moment is the only current case, and `onStartup` repairs it at the next browser start, as does the next Save. `onStartup` stays.
+- Needs a step first: update the installed Extension once with the listener in place, or remove reddit.com in the browser's extension settings.
+
+<!-- nearest known entries: T28-1, T28-5, T28-6 -->
+### Q6-12 `requiredOrigins` in the Extension
+- Kind: removal
+- What / which older thing it serves: The clean-up of host access spares origins that the manifest itself demands. Only the earlier Extension with its Reddit Fill had such origins (added by 12ade1e9).
+- Places: `extension/lib/access.ts:12-24` (`ManifestSchema`, `requiredOrigins`), `:48` and the second condition of `stale`.
+- Proof: `extension/wxt.config.ts` declares only `optional_host_permissions`, and no entrypoint is a content script, so the set is empty in every build that `extension/package.json` makes. I read the config and did not open a built manifest.
+- Needs a step first: none. Only `wxt dev` adds host access, for its own server (`wxt` 0.21.5, `manifest.mjs`); the repository has no script for it.
+
+<!-- nearest known entries: T28-3, T28-2, T28-1 -->
+### Q6-13 `"webRequest" in browser`
+- Kind: removal
+- What / which older thing it serves: A second path for an Extension without the `webRequest` permission. I found no older build that it names; it is a dead fallback.
+- Places: `extension/lib/instance-call.ts:105`. `NO_WATCH` stays, because the `catch` below returns it.
+- Proof: `webRequest` is a fixed permission (`extension/wxt.config.ts:50`), so Chrome and Firefox 140 or newer always provide it. The guard came with c9415780. Not tried in a browser.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-9, T28-11, T28-10 -->
+### Q8-17 Chrome sign-in with a service account key
+- Kind: removal
+- What / which older thing it serves: the first sign-in of the store upload (51089814, #867). The short-lived Google token replaced it.
+- Places: `tools/extension-store-access.ts:23-24` (`chromeEmail`, `chromeKey`), the `key` branch of `ChromeSignIn` and `ChromeSignInSchema` (lines 62-77), the key part of `chromeAuthorization` with `GOOGLE_TOKEN_URL`, `tools/extension-stores.ts:99-100`, `.github/workflows/release.yml:357-358`, `.github/workflows/extension-stores.yml:69-70`, the `if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` on the Google step, `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: the schema takes the token first, and the docs say that the submission of 0.9.1 on 2026-12-27 used the token and that the key secrets are "only a fallback". When the Google step fails, the job stops before the fallback, so the key is used only if the variable is unset.
+- Needs a step first: confirm in the repository settings that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set (I could not see them). Then delete the two secrets and revoke the key.
+
+<!-- nearest known entries: T28-11, T28-10, T28-8 -->
+### Q9-23 Store upload of the Extension alone, before 1.0.0
+- Kind: removal
+- What / which older thing it serves: The time before the first stable release. The tool refuses it from 1.0.0 on.
+- Places: `tools/extension-alone.ts`; `tools/extension-stores.ts:5,178-180` (`refuseUploadAlone`); input `extension_version` in `.github/workflows/release.yml:12-15,353`; `test/extension-alone.test.ts`; `docs/architecture/ci-releases-and-rollback.md:157-163`.
+- Proof: `refusalAlone` refuses version 1.0.0 and above and every version once a stable tag exists, so after `v1.0.0` no input can pass.
+- Needs a step first: yes. Wait until `v1.0.0` is tagged, or decide that the Extension gets no further upload before it.
+
+<!-- nearest known entries: T28-9, T28-10, T28-8 -->
+### Q9-26 Chrome sign-in with a service account key
+- Kind: removal, my choice
+- What / which older thing it serves: A second way to sign in to the Chrome store, beside the short-lived token. It came as a fallback in 51089814, and the real submission of 0.9.1 used the token.
+- Places: `tools/extension-store-access.ts:23-24,35,66-73`, and the key branch of `chromeAuthorization`; `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY` in `.github/workflows/release.yml:358` and `.github/workflows/extension-stores.yml:69-70`; the sentence "The key secrets are only a fallback" in `docs/architecture/ci-releases-and-rollback.md`.
+- Proof: The step "Google sign-in" always gives the token first, and the union takes it first. Lost: a way in when Google's workload identity fails. This is a fallback more than a compatibility layer, so it is listed only for your decision.
+- Needs a step first: delete the two secrets in the environment `extension-stores`.
+

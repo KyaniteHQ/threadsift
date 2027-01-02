@@ -1,0 +1,209 @@
+### T14-1 The three old API addresses for the bot script (`BOT_ADDRESSES`)
+- Verdict: delete after a step
+- Class: A
+- What it is: The server rewrites exactly `/api/items`, `/api/items/batch` and `/api/topics` to the same paths under `/api/v1` before it looks for a route. The addresses moved on 30 December 2026. Only the bot script still calls the old ones, in the repository and as installed on the Grok Bot.
+- Places:
+  - `src/http/app.ts:2` (import of `getPath`): delete
+  - `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`): delete, with the blank line after it
+  - `src/http/app.ts:27` (`getPath: servedPath`): delete the option; the import of `API_V1` in line 13 stays for line 40
+  - `src/targets/node/index.ts:7` (import): only `createApp`
+  - `src/targets/node/index.ts:22` (`app`): `new Hono<{ Bindings: HttpBindings }>()`
+  - `bot/scripts/threadsift.sh:31` (`check` in `route_of`): `/api/v1/items`
+  - `bot/scripts/threadsift.sh:32` (`topics`): `/api/v1/topics`
+  - `bot/scripts/threadsift.sh:33` (`search`): `/api/v1/items`
+  - `bot/scripts/threadsift.sh:34` (`save`): `/api/v1/items`
+  - `bot/scripts/threadsift.sh:37` (`bookmarks-send`): `/api/v1/items/batch`; the other addresses in lines 35-42 are current and stay
+  - `bot/CHANGELOG.md:3` (`## Unreleased`): add a line for the release, then run `tools/bot-release.sh release`. It writes `bot/VERSION`, the release heading in `bot/CHANGELOG.md`, `bot/SHA256SUMS`, `bot/RELEASE.sha256`, the pins in `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17`, and `src/features/ai/core/expected-bot-release.ts`. Edit none of these by hand
+  - `test/request-rights.test.ts:59` (`paths`): `["/api/v1/items", "/api/highlights"]`. The test builds the address from parts, so a search for `/api/items` misses it
+  - `test/request-rights.test.ts:62`: send `${path}?cursor=damaged`
+  - `test/bot-script-links.test.ts:49`: `/api/v1/items`
+  - `test/bot-bookmark-sync-harness.ts:31`: `/api/v1/items?url=`
+  - `test-worker/built-worker.test.ts:121`: `/api/v1/items?q=quokka`
+  - `smoke/saved-item.ts:24` (`savedItem`): `/api/v1/items`. Nearly all browser smoke steps and the live checks use this function, and they all fail with 404 if the line is forgotten
+  - `AGENTS.md:46`: delete the sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`."
+  - `docs/architecture/extension-and-threadsift-bot.md:3`: delete the sentence that starts "One exception stands until the bot's redesign:"
+  - `roadmap.md:27`: delete the sentence "Move the script to the addresses under `/api/v1` and drop `BOT_ADDRESSES`, which answers its three old ones."
+  - `CHANGELOG.md:27`: delete "`/api/items`, `/api/items/batch` and `/api/topics` answer only until the next Threadsift bot." and add the three to the list of addresses that answer 404 now
+  - `CHANGELOG.md:40`: "This release expects bot-v24" names the new release; the release script does not change this line. If T08-7 (the update notes among the unreleased notes) removes the line, nothing is left to do here
+- Proof: The only product callers are the five lines of the script. The web app, the Extension (`extension/lib/save-request.ts:43`) and the skill `skills/threadsift-api` use `/api/v1`. Searches over the whole repository for the three addresses without a further part, for addresses built from parts, and for `BOT_ADDRESSES`, `servedPath` and `getPath` found only the places above. fc8e5564 (#1449, 30 December 2026) brought the map in, and its message gives the installed script as the only reason. Without the map the container routes the addresses under `/api/v1` normally, the Worker calls `createApp` directly (`src/targets/worker/handlers.ts:47`), and the three old addresses answer 401 or 404 like any unknown one. Ran in a copy with all code, script and test places changed: typecheck and all bot, Grok Bot, rights, route and API document tests pass, except `test/bot-release.test.ts`, which waits for the release command.
+- Must keep working: The bot's `check`, `topics`, `search`, `save` and `bookmarks-send` (`test/bot-bookmark-sync.test.ts`, `test/bot-script-links.test.ts`, `test/bot-script-tasks.test.ts`, `test/bot-script-events.test.ts`). The routes that are not in the map stay: `/api/items/{id}/…` of the web app, `/api/imports/x-bookmarks-marker`, `/api/ai-tasks/…`, `/api/bot/install`. The tests of the built Worker and the browser smoke were not run; run `pnpm run test:worker` and the smoke once.
+- Step first: The installed bot must have the new script, and it installs only the release that its Instance expects. So the Instance that expects the new bot release must be deployed first. Order without a gap, two deploys: (1) change the script, run `tools/bot-release.sh release`, merge, push the new bot tag; (2) deploy an Instance that expects this release and STILL has the map; (3) say "update threadsift" in the Bot's chat; (4) check, read-only: Settings, Threadsift bot, shows the new release, or `select version, skill_version, reported_at from threadsift_bot;`, and on the Bot's computer `grep -nE 'template="/api/(items|topics)' ~/threadsift/threadsift.sh` prints nothing; (5) deploy the Instance without the map. Order with one deploy and a short gap: push the bot tag, deploy the Instance with the new expected release and without the map, and say "update threadsift" at once. Until then the five commands print `failed`; the update itself works, because `/api/bot/install` is not in the map. A private script of yours that calls one of the three addresses must change too. The five test and smoke places need no step and can change at once.
+- Goes with: T14-4 (the old task names for the bot) and R1-T14-1 (the task kind in the webhook) belong in the same bot release, so that you update the bot once. All three can use the order with two deploys.
+- Lines: 12 in `src`, 3 sentences in rules and docs; about 12 lines change
+- Newest main: still there, moved: `bot/scripts/threadsift.sh:30`, `:31`, `:32`, `:33`, `:36`, `test/bot-script-links.test.ts:143`, `test-worker/built-worker.test.ts:123`, `roadmap.md:18`, `CHANGELOG.md:41`; the other places have the same lines. Main already released bot-v25 (ba61cd60, #1489), and that script still calls the old addresses, so the step needs the release after it. `CHANGELOG.md:41` still says bot-v24.
+
+### T14-2 The bot token address in the test of the token screen
+- Verdict: delete now
+- Class: A
+- What it is: A test makes the answers of two addresses get lost. The second, `/api/settings/bot-token`, belonged to a case for a Bot setup screen that is gone.
+- Places:
+  - `test/token-controls.test.ts:23` (`lost`): the list becomes `["/api/tokens"]`
+  - `test/token-controls.test.ts:26` (title): "the screen that creates an agent token"
+- Proof: The file draws only `TokensScreen` and the hook `useTokenSection`. The address is called only by `web/src/bot-setup/bot-token-api.ts:5`, for the Bot setup page. 16b3da46 (#1144) added it with a case that drew that screen, and 28bc8046 (#1162) removed the case, both on 24 December 2026. `losingAnswersOf` (`test/hook-page.ts:66-82`) acts only when a listed address is written to, and no case writes to this one. Ran in a copy: the test passes.
+- Must keep working: The lost answer of `POST /api/tokens` (`test/token-controls.test.ts`). The route itself is current and stays, with `test/bot-install.test.ts:22` and `test/bot-release-wake.test.ts:54`.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+- Newest main: still there, same lines
+
+### T14-3 The old Item address in a smoke step of the Reader
+- Verdict: delete now
+- Class: A
+- What it is: A browser smoke step holds back the Item's answer until the page has asked for the code that shows texts. It still holds the address that gave the Item before 30 December 2026, so it holds nothing that matters and can pass without checking anything. Replace the address; the step stays.
+- Places:
+  - `smoke/reader-flows.ts:10` (`itemAnswers` in `loadsTextCodeBeforeAnyItem`): change `/\/api\/items/u` to `/\/api\/v1\/items/u`
+- Proof: The page reads the Item from `/api/v1/items/{id}` and the list from `/api/v1/items` (`web/src/store/api.ts:41`), which the old pattern does not match (checked in Node). It still matches `/api/items/{id}/status` and other routes, and none of them carries the text. cfde2e19 (#1311, 26 December 2026) brought the step in; fc8e5564 (#1449, 30 December) moved the address and missed this pattern.
+- Must keep working: The early load of the text code (`web/src/reader/post-text-module.tsx:15`). Run the browser smoke once after the change. It was not run here, so a pass with the new pattern is unproven.
+- Step first: none
+- Goes with: none. It does not depend on T14-1 (the three old API addresses).
+- Lines: 0 (one line changes)
+- Newest main: still there, same lines
+
+### T14-4 The old task names between the Instance and the bot (`kindForBot`)
+- Verdict: delete after a step
+- Class: A
+- What it is: A Tidying is stored as the kind `tidy`. On the way to the Grok Bot, and only there, it is called `proposals`, the name of a removed feature, because the installed skill lists `proposals` and refuses `tidy`. The skill also lists `topic_overview`, `topic_proposals` and `disagreement_proposals`, the tasks of the removed Topic pages and Proposals, which no build of today sends.
+- Places:
+  - `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`): delete, with the blank line after it
+  - `src/features/ai/core/ai-task-read.ts:7` (import): only `describerOf`
+  - `src/features/ai/core/ai-task-read.ts:38` (`readableTask`): `kind: task.kind`
+  - `src/features/ai/core/bot-task-send.ts:10` (import of `kindForBot`): delete
+  - `src/features/ai/core/bot-task-send.ts:62` (`webhookBodyOf`): `kind: task.kind`; with R1-T14-1 the line goes
+  - `bot/skills/threadsift/SKILL.md:61`: the list becomes `digest`, `related_pick`, `tidy`; the rest of the line stays. For the order without a gap the first release lists `proposals` too
+  - `bot/CHANGELOG.md:3` (`## Unreleased`): add a line, then run `tools/bot-release.sh release`, which writes the release files named in T14-1
+  - `test/bot-kinds-apply.test.ts:27` (title): "sends a Tidying to the bot and applies the answer"
+  - `test/bot-kinds-apply.test.ts:38`: expect `"tidy"`
+  - `test/bot-task-route.test.ts:128` (title): "answers 409 to a read of a closed task, so the bot cleans up". Do NOT delete the case: it is the only one that reads a closed task
+  - `test/bot-task-route.test.ts:132`: delete `kind = 'topic_proposals', ` from the SQL. This and the next two places need no step
+  - `test/bot-task-route.test.ts:137`: delete the late answer, because lines 101-126 already cover an answer to a closed task
+  - `test/bot-task-route.test.ts:139`: `assert.equal(read.status, 409);`
+  - `docs/architecture/ai-tasks-and-providers.md:36`: delete the line
+  - `roadmap.md:27`: delete the sentence "Teach the skill the kind `tidy` and drop `kindForBot`, which sends it as `proposals` now." and, in the sentence that starts "Take the kinds", the part on the four kinds
+- Proof: `kindForBot` has only the two users above and changes the one value `tidy`. `JOB_KINDS` (`src/core/contract/job-contract.ts:7`) and the kinds for the bot (`src/core/compose/bot-kinds.ts:9-17`) hold none of the four old names. Nothing reads the sent name back: the bot answers by task id, and the Instance looks the kind up in its own row (`src/features/ai/core/bot-answer.ts:44`). The script accepts every name of small letters and underscores (`bot/scripts/threadsift.sh:507,552,722`), so only lines 61-62 of the skill decide, and they treat all kinds of line 61 alike. Tasks of an old kind were deleted by `migrations/0002_one_digest.sql:97`. f2fc4bc3 (#342, 13 November 2026) began the list, f83b25e0 (#1435) removed Proposals and ccddf067 (#1436) the Topic pages, and d33f7b97 (#1448) brought `kindForBot` in, all three on 30 December. Ran in a copy with the code and test places changed: typecheck, `test/bot-kinds-apply.test.ts`, `test/bot-task-route.test.ts` and `test/ai-task-read.test.ts` pass.
+- Must keep working: A Tidying by the Grok Bot is answered and applied (`test/bot-kinds-apply.test.ts`); a closed task answers 409 to a read and to an answer (`test/bot-task-route.test.ts`); the skill still refuses an unknown kind with `task-error <taskId> unsupported-kind` (`bot/skills/threadsift/SKILL.md:62`). Run `test/bot-skills.test.ts` and `tools/bot-release.sh check`. On the real bot, the next Tidying ends without `bot-error`.
+- Step first: The Bot must have SAVED a skill that lists `tidy`. It installs only the release that the Instance expects, and it saves a skill only in its chat, so say "update threadsift" there. Two orders work. (A) Without a gap, two bot releases and two deploys: release a bot whose skill lists both `tidy` and `proposals`; push its tag; deploy an Instance that expects it and still has `kindForBot`; say "update threadsift"; run the check; deploy the Instance without `kindForBot`; take `proposals` out of the skill in any later bot release. The names `topic_overview`, `topic_proposals` and `disagreement_proposals` can go in the first release. (B) One release with a short gap: put the new skill (`digest`, `related_pick`, `tidy`) and the removal of `kindForBot` in one Instance release, push the bot tag before you deploy it, and say "update threadsift" right after. A Tidying that starts in between is refused with `unsupported-kind`. It changes no Item, is tried at most 3 times, and the Instance tidies again after 5 new Digests and a day at the earliest. Read-only check for both: `select version, skill_version from threadsift_bot;` shows the new release in BOTH columns, or Settings, Threadsift bot, no longer says "still uses the older skill". `version` alone proves nothing, because the script is installed before the skill. No stored data needs a conversion.
+- Goes with: T14-1 (the three old API addresses), R1-T14-1 (the task kind in the webhook) and T15-3 with T13-1 (the `summary` in the skill's example Digest) belong in the same bot release. Order A fits all of them. This entry includes T15-1 (the Instance renames a Tidying), T15-2 (four removed task kinds in the skill), T15-4 and T16-4 (the old kind in the test of a closed task).
+- Lines: about 12
+- Newest main: still there, moved: `docs/architecture/ai-tasks-and-providers.md:38`, `roadmap.md:18`; the other places have the same lines. New place: `test/double-fire/outside.ts:222` (`answerFor`) and `:241` (`modelAnswer`) use the name `proposals`; change both to `tidy`, otherwise the double-fire tests answer a Tidying with a Digest. bot-v25 (ba61cd60, #1489) still has the old list, so the step needs the release after it.
+
+### R1-T14-1 The task kind in the webhook that wakes the bot
+- Verdict: delete after a step
+- Class: B
+- What it is: For each task the Instance posts `{taskId, kind, callbackToken}` to the Grok Bot. The bot's script checks the form of `kind` and throws it away. The kind it works by comes from the task that it reads from the Instance next. Already the first script did so.
+- Places:
+  - `src/core/contract/grok-bot-contract.ts:175` (`WebhookBody.kind`): delete
+  - `src/features/ai/core/bot-task-send.ts:62` (`webhookBodyOf`): delete the line, with the import in line 10
+  - `src/features/ai/core/ai-kind-types.ts:74` (`SentTask`): drop `"kind"`
+  - `src/features/ai/core/bot-task-start.ts:50` (`StartedTask`): drop `"kind"`
+  - `src/features/ai/core/bot-task-start.ts:96` (`startBotTask`): drop `kind`
+  - `src/features/ai/core/bot-task-start.ts:100` (`startBotTask`): drop `kind` from `task`; lines 20 and 81, which store the kind in the row, stay
+  - `bot/scripts/threadsift.sh:505`: `if not isinstance(token, str):`
+  - `bot/scripts/threadsift.sh:507`: delete the last test, ` and re.fullmatch(r"[a-z][a-z_]{0,39}", kind)`
+  - `bot/scripts/threadsift.sh:509`: `print(task, token)`
+  - `bot/scripts/threadsift.sh:515`: `read -r id token <<< "$parsed"`
+  - `bot/skills/threadsift/SKILL.md:52`: `{taskId, callbackToken}`; say that a ping is `{kind: "ping"}`
+  - `bot/CHANGELOG.md:3` (`## Unreleased`): add a line, then run `tools/bot-release.sh release`, as in T14-1
+  - `test/bot-script-events.test.ts:31-32` (`HOSTILE_EVENTS`): delete the two events with a hostile kind
+  - `test/bot-script-events.test.ts:26-30` (`HOSTILE_EVENTS`): take `kind` out
+  - `test/bot-script-events.test.ts:33-38` (`HOSTILE_EVENTS`): take `kind` out
+  - `test/bot-script-events.test.ts:276`: `world.eventOf(task)`
+  - `test/bot-script-commands.ts:87`: take `kind` out
+  - `test/bot-script-world.ts:99-109` (`eventOf`, `opened`): drop the parameter `kind`
+  - `test/bot-script-links.test.ts:219`: `world.eventOf(task)`
+  - `test/bot-script-tasks.test.ts:40-42`: drop the last argument of `world.opened`
+  - `test/bot-script-tasks.test.ts:47`: the same
+  - `test/bot-script-tasks.test.ts:64`: the same
+  - `test/bot-script-tasks.test.ts:83`: the same
+  - `test/bot-script-tasks.test.ts:167`: the same
+  - `test/bot-task-orders.ts:215`: `this.world.eventOf(task)`
+- Proof: `webhookBodyOf` is the only writer, and the only reader of `kind` on a sent or started task. The script reads the third word into `_` (`bot/scripts/threadsift.sh:515`); the answer `ok <taskId> <kind>` and the later commands use the task read from the Instance (`:552,933,939`). Searches for `callbackToken`, `WebhookBody` and `GROK_BOT_PING_KIND` find no other reader, and the live check (`smoke/x-live-flow.ts:25`) reads only the other two fields. 5cc6509f (#336) and f2fc4bc3 (#342), both 13 November 2026, brought it in. Ran in a copy with all places except the skill and the release files changed: typecheck and all tests of the bot script, the bot tasks and the Grok Bot pass, except `test/bot-release.test.ts`, which waits for the release command.
+- Must keep working: A ping prints `ping` (`bot/scripts/threadsift.sh:496-499`, `GROK_BOT_PING_KIND`, `src/features/ai/core/grok-bot-ping.ts:11`); each task opens; an event with a wrong task id or token is refused. The `kind` of the task that the bot reads stays (`src/features/ai/core/ai-task-read.ts:12,38`). Run `test/bot-script-events.test.ts`, `test/bot-script-tasks.test.ts`, `test/bot-task-credential.test.ts` and `test/grok-bot-provider-runner.test.ts`.
+- Step first: The installed script must accept an event without the field. Today's script answers `bad-input`, and the task then waits for its deadline of one hour. Release the bot with the changed script, deploy an Instance that expects this release and still sends the field, say "update threadsift" in the Bot's chat, check with `select version from threadsift_bot;` that the new release runs, and only then deploy the Instance without the field. No stored data is involved.
+- Goes with: the bot release of T14-1 (the three old API addresses), in its order with two deploys. T14-4 (the old task names for the bot) changes the same line of `src/features/ai/core/bot-task-send.ts`. T16-1 and R2-T17-1 drop other fields from the same two types, `SentTask` and `StartedTask`.
+- Lines: 3 in `src`, 2 in tests; about 30 lines change
+- Newest main: still there, moved: `src/core/contract/grok-bot-contract.ts:177`, `bot/scripts/threadsift.sh:542`, `:544`, `:546`, `:552`, `test/bot-script-links.test.ts:357`; the other places have the same lines. New places: `test/double-fire/outside.ts:36` (`BotTaskSchema`: drop `kind`, or the double-fire tests refuse the event) and `test/double-fire/facts.ts:40` (`NO_TASK`: drop `kind`).
+
+### R5-T14-2 A type export of the bot tests that nothing imports
+- Verdict: delete now
+- Class: B
+- What it is: The type `Names` is exported, but only its own file uses it.
+- Places:
+  - `test/bot-script-commands.ts:8` (`Names`): remove only the word `export`
+- Proof: The importers of the file (`test/bot-script-contract.test.ts:18`, `test/bot-script-tasks.test.ts:14`, `test/bot-task-orders.ts:8-9`) do not take `Names`. 7201a96f (#1396, 28 December 2026) brought the export in. Ran in a copy: typecheck passes.
+- Must keep working: The constants and functions of the file still use the type. Run `pnpm run typecheck`.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one word)
+- Newest main: still there, same lines
+
+### R5-T14-5 The case "this is no Item" when the Reader looks for its place
+- Verdict: delete now
+- Class: B
+- What it is: `placeAt` first asks whether the address is an Item, and answers "no place" if not. Only the open Reader calls it, and the Reader is drawn only for the address of an Item.
+- Places:
+  - `web/src/base/address.ts:185` (`placeAt`): `return placeIn(partsOf(address).search);`
+- Proof: The only call is `web/src/reader/place-arrival.ts:34`, used from `web/src/reader/ReaderPane.tsx:32`. `web/src/app/Library.tsx:23-24` draws that part only when an Item is open, and the open id comes from the same route through the same test (`web/src/library/use-library-view.ts:57`, `web/src/base/routing.ts:154-166`, `web/src/base/address.ts:149-150`). The page and the hook read the same drawn route, so a change of address during drawing makes no difference. 5218ebc4 (#1140, 24 December 2026) brought the case in. Ran in a copy: typecheck and `test/address.test.ts` pass.
+- Must keep working: Links to a Note or a Highlight, an address without a place or with a wrong one (`placeIn`, `web/src/base/place.ts:15`), and going back. The other uses of `isItem` stay.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+- Newest main: still there, moved: `web/src/base/address.ts:189`
+
+### R5-T14-7 Reading the AI settings without a way to stop the read
+- Verdict: delete now
+- Class: A
+- What it is: The stop signal of `fetchAiSettings` may be left out. That served one call, a refresh when the page came back, which is gone.
+- Places:
+  - `web/src/data/ai-api.ts:25` (`fetchAiSettings`): `signal: AbortSignal` without the question mark
+- Proof: a0b1c2e1 (#374, 14 November 2026) made the signal optional for a call without it, and f1a13651 (#519, 17 November) removed that call. The only use today is `web/src/settings/settings-reads.ts:19`, which always gets a signal (`web/src/settings/settings-reads.ts:30-34`, `web/src/settings/use-settings-load.ts:39`). Ran in a copy: typecheck passes.
+- Must keep working: Leaving Settings stops the read. The similar argument of `fetchTokens` stays, because `web/src/settings/use-tokens.ts:46` calls it without one.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one character)
+- Newest main: still there, same lines. A second use, `web/src/settings/AiSection.tsx:16`, always passes a signal too (`web/src/settings/use-fresh-part.ts:7`).
+
+### R5-T14-8 A change of Item inside one open Reader
+- Verdict: delete now
+- Class: B
+- What it is: The Reader reads its Item again when the Item leaves the list. The hook for it also handles that its Item changes to another one, but each Item gets its own Reader, so this never happens.
+- Places:
+  - `web/src/reader/use-item-detail.ts:55` (`useListDrop`): drop the parameter `id`
+  - `web/src/reader/use-item-detail.ts:56-67` (`useListDrop`): keep only `listed` in the ref. In the effect: return when `listed` is null; remember the last value, store the new one, and read again when it went from true to false. Dependencies: `[listed, reread]`
+  - `web/src/reader/use-item-detail.ts:136` (call): `useListDrop(listed, reload)`
+- Proof: `web/src/reader/ReaderPane.tsx:45-48` gives the part above the Reader the Item id as its key, so another id makes a new hook. `web/src/reader/Reader.tsx:109` passes the same Item. The only other user, `test/item-detail-edits.test.ts:55-59`, keeps one Item. 684311e6 (#1040, 13 December 2026) brought it in. Ran in a copy: typecheck, lint and `test/item-detail-edits.test.ts` pass.
+- Must keep working: The steps true, unknown, false cause exactly one new read, so the last known value must survive an unknown one. Opening another Item causes none. Check by hand: open an Item in a filtered list and change it so that it leaves the list.
+- Step first: none
+- Goes with: none. The key in `web/src/reader/ReaderPane.tsx:45-48` must stay.
+- Lines: 3
+- Newest main: still there, same lines
+
+### R5-T14-9 A counter for late answers when the budget of a token is saved
+- Verdict: delete now
+- Class: B
+- What it is: Each save of a token's Daily budget gets a number, so that the answer to an older save can be ignored. While one save runs, no second one can start and nothing can end it, so there is never an older answer.
+- Places:
+  - `web/src/settings/TokenList.tsx:83` (`requests` in `useBudget`): delete; the one in line 31 belongs to revoking and stays
+  - `web/src/settings/TokenList.tsx:101-105` (`saveBudget`): only `if (!send({ kind: "begin", id })) return;` stays
+  - `web/src/settings/TokenList.tsx:112` (`saveBudget`): `send({ kind: "refuse", id });`
+  - `web/src/settings/TokenList.tsx:118` (`saveBudget`): `send({ kind: "saved", id });` and then `changed(token);` without a condition
+  - `web/src/settings/token-budget.ts:18` (`BudgetFlow`): drop `request`
+  - `web/src/settings/token-budget.ts:24-26` (`BudgetEvent`): drop `request` from the three events
+  - `web/src/settings/token-budget.ts:36-38` (`isSaving`): delete, with the blank line after it
+  - `web/src/settings/token-budget.ts:48` (`reduceBudget`): drop `request`
+  - `web/src/settings/token-budget.ts:51` (`reduceBudget`): `return { kind: "failed", id: event.id };`
+  - `web/src/settings/token-budget.ts:53` (`reduceBudget`): `return { kind: "idle", focus: event.id };`
+- Proof: Only `useBudget` uses this reducer. `web/src/base/use-flow.ts:8-17` changes the state at once, and edit, cancel and begin do nothing while a save runs (`web/src/settings/token-budget.ts:42-49`). So only the one awaited call ends the save, once. Another tab or a new drawing of the page has its own state. c7e750ab (#341, 13 November 2026) brought the counter in. Ran in a copy: typecheck and all tests whose names start with `token-` pass.
+- Must keep working: After a save the focus is on the row; a refused save can be tried again and reads the list again; edit, cancel and a second save do nothing during a save (`test/token-list.test.ts`, `test/token-budget-settings.test.ts`).
+- Step first: none
+- Goes with: none; change both files together
+- Lines: about 9
+- Newest main: still there, moved: `web/src/settings/TokenList.tsx:84`, `:102-106`, `:113`, `:119`; `web/src/settings/token-budget.ts` has the same lines
+
+## Stays
+- R7-T14-1 A result that may be missing in the live read check: `smoke/live-reads.ts:46`. Tidying only. The two `settled?.` are there for the type checker, which cannot see that the value is set inside the poll.
+## Notes
+- T14-4 is the main entry for T15-1, T15-2, T15-4 and T16-4. T15-4 and T16-4 differ in one line: T16-4 sends `valid()` as the late answer in `test/bot-task-route.test.ts:137`, T15-4 drops the late answer. Both are right; this file follows T15-4.
+- An earlier version of T14-4 deleted the whole case `test/bot-task-route.test.ts:128-141`. That was wrong, because it is the only test that reads a closed task.
+- T14-1: the title line of the test in `test/request-rights.test.ts` is 58 and the list of paths is 59. The place to change is 59, with 62.
+- The bot release after bot-v25 can carry T14-1, T14-4, R1-T14-1, T13-1 and T15-3 at once. One plan for all: bot release with the addresses under `/api/v1`, an event without `kind` accepted, a skill with `tidy` and still `proposals`, and no `summary`; deploy an Instance that expects it and keeps the map, `kindForBot` and the field; "update threadsift" in the Bot's chat; check both columns of `threadsift_bot`; deploy the Instance without the three. `proposals` leaves the skill with any later bot release.
+- On the newest main nothing was run for this theme; places were compared and searched by symbol.

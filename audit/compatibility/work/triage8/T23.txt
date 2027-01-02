@@ -1,0 +1,192 @@
+<!-- nearest known entries: T23-1, T23-3, T23-2, T31-22; places not in those: web/src/reader/KeptComment.tsx:89-108; places in no known entry at all: web/src/reader/KeptComment.tsx:89 -->
+### H02-5 Non-X comment byline
+- Kind: removal
+- Remove the non-X handle span, .cm-author styles, source branches and source prop passed through the comment tree.
+- Places: `web/src/reader/KeptComment.tsx:89-108`, `web/src/reader/Comments.tsx:28,44,58,67,69,100,113,117,161`, `web/src/reader/reader.css:534`.
+- Proof: `src/features/item/core/thread-read.ts:68,90` needs a thread header to return a tree. Only X headers can exist (0002 line 170). Keep the nullable author check, XPostByline, byAuthor label and header, and the general handle formatter for posts.
+- Needs a step first: Convert old threads and reload old clients.
+
+<!-- nearest known entries: T23-3, T02-8, T03-2, R2-T23-3; places not in those: src/features/backup/core/backup-tables.ts:37-57; places in no known entry at all: none -->
+### H02-9 Nested more markers
+- Kind: unsure
+- The visibility rule for a more marker under a shown parent appears to serve Reddit pagination.
+- Places: `src/core/contract/comment-view.ts:115`, `src/features/source/core/thread-rows.ts:16-28`, `src/features/source/core/thread-parse.ts:82`, `src/features/backup/core/backup-tables.ts:37-57`.
+- Proof: X supplies a thread-wide remainder (`src/features/x/core/x-thread.ts:142-152`). moreNode makes a root with null parent and depth zero. An altered Restore may still supply a parent. Dropping the condition alone could expose markers below hidden replies.
+- Needs a step first: Verify stored markers and enforce the root invariant on Restore before simplifying. Keep root markers.
+
+<!-- nearest known entries: T23-7, R6-T13-2, T23-1, T13-3; places not in those: none; places in no known entry at all: none -->
+### H02-10 Reddit comment ID alphabet and case folding
+- Kind: unsure
+- The alphanumeric allowance and lowercase transform in CommentId survive the Reddit selection protocol. Separate actual reply identities from untrusted agent suggestions.
+- Places: `src/core/contract/comment-id.ts:5-9`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`, `src/core/contract/digest-schema.ts:19,25`, `test/item-note-format.test.ts:55,127`.
+- Proof: 0495dfcb admitted letter IDs. StatusIdSchema and X reply validation in `src/core/contract/x-wire.ts:9-14,73` accept decimal IDs only. Letters cannot identify a live reply, but rejecting a whole Digest instead of ignoring an unknown suggestion could change current behavior. 0002 line 149 marks old Highlights gone without erasing comment_id, still returned by `src/features/item/core/highlights.ts:48`.
+- Needs a step first: Preserve detached Highlights, original identities, quotes and notes through Export and Restore without reattaching them to post text. Verify current handling of unmatched agent IDs before narrowing shared validation.
+
+<!-- nearest known entries: T23-7, T29-8, R5-T30-9, R5-T07-2; places not in those: src/core/contract/json-text.ts:3; places in no known entry at all: src/core/contract/json-text.ts:3 -->
+### H02-17 Successful JSON parse yielding undefined
+- Kind: removal
+- Remove the successful-result null coalescing carried over from the combined CLI and GitHub helper.
+- Places: `src/core/kernel/parsed-json.ts:11`, `src/core/contract/json-text.ts:3`, `src/targets/node/codex-protocol.ts:156`.
+- Proof: 5c7f0651 unified the helpers. JSON cannot encode undefined, and the current top-level schemas do not transform a successful parse to undefined. Even z.unknown() returns the parsed JSON value. A literal null remains null. Keep null on parse and schema failures.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-7, R4-T13-1, T30-17, T23-2; places not in those: none; places in no known entry at all: none -->
+### H07-5 Test remnants of shared Reddit and X thread storage
+- Kind: removal
+- Remove the Reddit comparison from the X suite name and use realistic numeric reply IDs for current successful examples.
+- Places: test/x-thread-storage.test.ts:20, test/table-rows.ts:58-61,103, test/noted-library.ts:34, test/restore-row-rules.test.ts:53, test/comment-view.test.ts:120,143, test/pasted-text.test.ts:257.
+- Proof: The storage test exercises X only. The valid X fixtures still use c1, c2 or letters where src/core/contract/x-wire.ts:11 requires decimal IDs. Preserve the assertions, including missing parents and gone marks. Separately keep old-row examples only for the one-time conversion.
+- Needs a step first: none.
+
+<!-- nearest known entries: T23-7, R6-T13-2, T02-8, T03-2; places not in those: none; places in no known entry at all: none -->
+### H08-10 Case folding of comment targets
+- Kind: unsure
+- c41ba5df folded letter case for Reddit ids.
+- Places: src/core/contract/comment-id.ts:5–9 CommentId, src/core/contract/digest-schema.ts:19,25, src/core/contract/highlight-contract.ts:15, src/features/backup/core/backup-tables.ts:37.
+- Proof: Live X reply ids are numeric (src/core/contract/x-wire.ts:11,74). Synthetic more_N rows are gaps (src/features/source/core/thread-rows.ts:18). Folding cannot change a live reply id, but Restore can admit text ids and old detached Highlights can retain them. Whether a restored letter id needs case-insensitive matching remains unresolved. Keep input validation and independent Reddit URL normalization.
+- Needs a step first: settle Restore's accepted ids and inventory saved references before converting them together.
+
+<!-- nearest known entries: T23-8, T03-2, T02-3, T02-2; places not in those: none; places in no known entry at all: none -->
+### H11-4 Reddit branch of the thread comment CHECK
+- Kind: removal
+- Narrow thread_comments_source_check to X. Remove the associated exception alongside reading progress.
+- Places: migrations/0000_library.sql:744, migrations/0002_one_digest.sql:153,170–173, src/core/schema/thread-tables.ts:41,63, docs/architecture/database-and-search.md:38. Once narrowed, the source tests at src/features/item/core/thread-removal.ts:40, src/features/x/core/x-check-ids.ts:12 and src/features/x/core/x-check-locate.ts:86 are constant.
+- Proof: 0002 removed Reddit comments and rebuilt only the header with an X-only check. Header and comments take the same source (src/features/item/core/thread-store.ts:90,108). THREAD_SOURCES is X alone (src/core/contract/item-contract.ts:14), also enforced by Restore (src/features/backup/core/restore-cells.ts:55–61). Keep the source column for the composite foreign key and reject Reddit in the database too.
+- Needs a step first: verify all retained comments are X after the one-time conversion. Preserve any unconverted data before narrowing the check.
+
+<!-- nearest known entries: T23-1, T23-2, T31-22, R4-T31-12; places not in those: web/src/reader/KeptComment.tsx:89-106; places in no known entry at all: web/src/reader/KeptComment.tsx:89 -->
+### H12-6 Non-X reply markup
+- Kind: removal
+- Remove the alternate author display, its source plumbing and .cm-author rule.
+- Places: `web/src/reader/KeptComment.tsx:89-106`, `web/src/reader/Comments.tsx:28,44,58,100,161`, `web/src/reader/reader.css:534`.
+- Proof: Only X has threads. `src/features/item/core/thread-read.ts:68,90` supplies no comments without a thread. Preserve missing-author handling on X and Reddit handles on actual Items.
+- Needs a step first: Verify H12-5 and refresh old tabs.
+
+<!-- nearest known entries: T23-1, R2-T30-7, T23-2, R5-T23-2; places not in those: src/features/item-note/core/item-note.ts:117-148; places in no known entry at all: none -->
+### Q12-10 Reddit attribution in a stored comment tree
+- Kind: removal
+- Replace the Reddit tree and u/someone expectation with an X tree. Remove source selection passed solely to render stored comment handles in notes, the reader and kept comments.
+- Places: `test/item-note-format.test.ts:15,60,105-139`, `test/noted-library.ts:31-35,117`, `src/features/item-note/core/item-note.ts:117-148,171`, `web/src/reader/Comments.tsx:31,161`, `web/src/reader/KeptComment.tsx:106`.
+- Proof: The fixture combines X rows and a Reddit Item outside normal integrity enforcement. Note planning requires a thread (`src/features/item-note/core/plan-source.ts:108`), which only X stores. Keep Reddit attribution for posts in `src/core/contract/reader-text.ts:29-32` and `web/src/store/kept-strip.ts:14,37`, and pasted Reddit content at `src/features/item/core/pasted-text.ts:74,91`.
+- Needs a step first: Q12-9 and refresh open readers.
+
+<!-- nearest known entries: R5-T23-6, R5-T12-2, R5-T29-4, R6-T29-1; places not in those: none; places in no known entry at all: none -->
+### Q14-35 Local declarations in paste
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/paste/core/item-queue.ts:42` Around, `src/features/paste/core/links-held.ts:9` HeldLinks, `src/features/paste/core/open-link.ts:43` Opened, `src/features/paste/core/thread-requirements.ts:13` Refusal
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T23-6, R5-T22-2, R5-T30-4, R5-T10-113; places not in those: none; places in no known entry at all: none -->
+### Q14-38 Local declarations in tools
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `tools/checks/automation.ts:6` Texts, `tools/checks/writes/source-model.ts:30` Named, `tools/checks/writes/source-writes.ts:92` isDatabase, `tools/checks/writes/source-writes.ts:160` raises, `tools/checks/writes/write-graph.ts:20` Call, `tools/sample-instance/stub-provider.ts:20` StubProvider
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T23-4, R5-T23-3, R5-T10-18, R5-T04-108; places not in those: none; places in no known entry at all: none -->
+### U1-38 X check results carry unused run details
+- Kind: removal
+- Omit `id` and `downloadedAt` from `checkRead`. Narrow `endedRun` to the seven reported fields and the three reservation fields.
+- Places: src/features/x/core/x-check-state.ts:54,244
+- Proof: Fencing uses trigger and run at lines 61–66. The download time comes from the guarded stamp at lines 172–176. The end report at src/features/x/core/x-check-end.ts:30–39 needs trigger, slice, ids, looked, removed, refreshed and reason. Settlement at src/features/x/core/x-check-charge.ts:33 needs balanceMicros, reservedMicros and reservedDay. The manual path at src/features/x/core/x-check-manual.ts:77–81 only reports.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T23-119, R5-T02-5, R5-T02-4, R5-T02-112; places not in those: none; places in no known entry at all: none -->
+### U3-46 Missing repair inputs
+- Kind: removal
+- First cost, first two letters, batch results and the sole term use absent-value paths.
+- Places: src/features/item/core/search-near.ts:66,79,109,128
+- Proof: The callback only runs with nonempty near. Lines 119-121 require a repair allowance, hence at least four code points at 22. Successful batches have one result per term. The final length-one test guarantees looked[0]. Keep the empty repair-query shortcut at 105.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T23-14, R5-T04-13, T30-17, R1-T24-1; places not in those: test/related-picks.test.ts:204; places in no known entry at all: test/related-picks.test.ts:204 -->
+### U5-22 Unused supplied Digest switches
+- Kind: removal
+- Remove the `kept` override and avoid requiring dummy Digest titles when `noDigest` is true.
+- Places: test/library-fixtures.ts:42–51,179–189, test/restore-rows.test.ts:37, test/related-picks.test.ts:204
+- Proof: No `paste` or `pasteInOrder` fixture supplies `kept`. Retain the empty list or omit it, as `keptComments` is optional. `noDigest` omits the entire Digest, and the page takes `pageTitle`, so these titles never reach the request. Real Kept comment coverage sends its own list at test/x-thread-storage.test.ts:130–135.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T23-14, T07-1, R2-T12-1, R5-T05-17; places not in those: test/export-run-states.test.ts:48; places in no known entry at all: test/export-run-states.test.ts:48 -->
+### Y16-13 Former empty Export tally in the state fixture
+- Kind: removal
+- The fixture supplies the removed database default "{}" by hand.
+- Places: test/export-run-states.test.ts:48.
+- Proof: d912940c dropped that column default and inserted its exact value here. openedExport writes JSON.stringify(NO_TALLY) (src/core/export-runs/export-state.ts:53) and tallyOf rejects an empty object (src/core/contract/export-contract.ts:113-131). The fixture only exercises state transitions, so use the current initializer as at test/export-run-states.test.ts:31. Keep the transition tests.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T23-104, R5-T02-113, R5-T04-122, R5-T05-4; places not in those: web/src/reader/highlight-draft.ts:14-17, web/src/reader/highlight-draft.ts:40-46; places in no known entry at all: web/src/reader/highlight-draft.ts:14, web/src/reader/highlight-draft.ts:40 -->
+### Y18-10 Missing data-target after matching the attribute
+- Kind: removal
+- Remove the empty-string substitute for a missing dataset target in draftOf.
+- Places: web/src/reader/highlight-draft.ts:14-17,40-46
+- Proof: BODY_SELECTOR requires .md[data-target] (web/src/reader/highlight-target.ts:6). Both endpoints must match the same body synchronously. An empty attribute already yields a string. Keep targetOfKey validation for invalid values.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-8, T02-3, T03-1, T03-2; places not in those: none; places in no known entry at all: none -->
+### Y20-1 Reddit comment storage after the X-only switch
+- Kind: removal
+- The comment table still accepts Reddit rows. Three filters still distinguish them from X rows.
+- Places: src/core/contract/item-contract.ts:14–18 (`THREAD_SOURCES`, `ThreadSource`), src/core/schema/thread-tables.ts:41,63, src/features/item/core/thread-removal.ts:40, src/features/x/core/x-check-locate.ts:86, src/features/x/core/x-check-ids.ts:12.
+- Proof: 1a54df54 stopped ingesting Reddit threads. migrations/0002_one_digest.sql:153 deletes those comments, yet the SQL check still lists Reddit. Match the X-only header check at src/core/schema/thread-tables.ts:33 before removing the three constant source predicates. Keep the composite foreign keys and X-only checks that reject a mismatched Item, including on Restore.
+- Needs a step first: Stop writers, preserve the owner's library, reconcile any remaining Reddit rows and their Highlights, verify conversion on every Instance, and validate a fresh Export and Restore under the narrower baseline.
+
+<!-- nearest known entries: R4-T23-1, R5-T10-101, T01-3, T23-8; places not in those: src/core/waiting-links/waiting-rows.ts:66; places in no known entry at all: src/core/waiting-links/waiting-rows.ts:66 -->
+### Y22-13 Empty library identity
+- Kind: removal
+- Replace the synthetic empty string in tryBegun with the existing required identity read.
+- Places: src/core/waiting-links/waiting-rows.ts:66
+- Proof: migrations/0000_library.sql:1616 seeds the row and src/core/library-hold/library-identity.ts:54–55 changes it in place. libraryName at line 37 rejects an uninitialized database. Preserve failure on missing identity and the sweep’s deliberate null, which has different semantics.
+- Needs a step first: Verify each converted database retains its identity row.
+
+<!-- nearest known entries: R5-T23-17, R5-T12-3, R5-T14-3, R5-T27-3; places not in those: web/src/access/use-configured-reset.ts:40; places in no known entry at all: web/src/access/use-configured-reset.ts:40 -->
+### Y32-9 Unused configured-reset return fields
+- Kind: removal
+- Stop exposing renew and busy to the form through the two spreads. Keep renewal and the submit guard inside the hook.
+- Places: web/src/access/use-configured-reset.ts:40,82,87,102
+- Proof: useSubmit returns busy and onSubmit (web/src/base/use-form.ts:145-156). The only consumer, web/src/access/ConfiguredResetForm.tsx:15-52, derives busy from attempt and uses onSubmit, revokeBox, toggleOwn, generated, own and ownCode. Only useRun calls renew after reset-used.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-3, R3-T10-3, R5-T04-103, R5-T12-5; places not in those: src/features/item/core/fetch-result.ts:47; places in no known entry at all: src/features/item/core/fetch-result.ts:47 -->
+### Y37-5 Literal X note on exhausted fetches
+- Kind: removal
+- The plain XReadNote arm is unused on gaveUpFetch and its private failedFetch helper.
+- Places: src/features/item/core/fetch-result.ts:47,63.
+- Proof: src/features/fetch/core/fetch-job.ts:22 passes only SQL or null per src/features/source/core/source-reader.ts:34 and src/features/x/core/x-source-reader.ts:74. The rate-limit path passes null at fetch-result.ts:57. Keep literals on withdrawnFetch, which receives bot-unavailable at src/features/x/core/x-intake-writes.ts:66.
+- Needs a step first: none.
+
+<!-- nearest known entries: R5-T23-119, R5-T02-4, R5-T04-117, R5-T02-113; places not in those: none; places in no known entry at all: none -->
+### Y44-9 Missing batch and first search results
+- Kind: removal
+- Remove the substitute candidate array at line 109 and optional accesses on the single-term result at line 128.
+- Places: src/features/item/core/search-near.ts:103-109,122-128
+- Proof: One query per term yields one result array per successful batch slot, including empty arrays (src/targets/node/database.ts:119-132 and the D1 batch contract). A missing slot should fail. With one term, looked has one nonempty list by line 125. Keep the missing map entry fallback at line 123 since short and held terms skip repair.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T23-120, T09-2, T06-3, T20-1; places not in those: none; places in no known entry at all: none -->
+### Y46-1 Agent change migration
+- Kind: removal
+- Fold the two columns into the baseline. Retire this upgrade's Restore interlock, Export invalidation, change-log reset, job cleanup and scope conversion.
+- Places: migrations/0007_agent_change.sql:1,3,5,7,9,11,13
+- Proof: A fresh baseline has no prior runs, change rows or digest-scoped tokens. Commit fc8e5564 explains the privilege mapping and agent corrections. Keep nullable caller and title for automated Tidying (src/features/catalog/core/tidy-kind.ts:138-142).
+- Needs a step first: With owner approval, stop writers, resolve blocking Restores, finish or retire affected Exports and jobs and convert each database once. For recognized scope arrays convert digest to change only alongside add, otherwise drop digest. Reconcile migration records and verify a fresh Export restores before discarding earlier backups (roadmap.md:7).
+
+<!-- nearest known entries: T23-1, T23-3, T23-2, R5-T24-9; places not in those: web/src/reader/Comments.tsx:28-51, web/src/reader/Comments.tsx:113-117, web/src/reader/KeptComment.tsx:89-109; places in no known entry at all: web/src/reader/Comments.tsx:28, web/src/reader/Comments.tsx:113, web/src/reader/KeptComment.tsx:89 -->
+### Y53-1 Non-X comment header
+- Kind: removal
+- Drop the former Reddit byline, source tests, source prop chain and cm-author style. Keep the X byline, cm-head and the byAuthor badge.
+- Places: web/src/reader/KeptComment.tsx:5-6,89-109, web/src/reader/Comments.tsx:28-51,67-69,113-117,161, web/src/reader/reader.css:534
+- Proof: 71e9f1fc left only X in src/core/contract/item-contract.ts:14. The foreign key and CHECK in src/core/schema/thread-tables.ts:29-33 require an X Item for a thread. Even a stray Reddit comment row cannot produce a Reader comment without that thread (src/features/item/core/thread-generation.ts:19-26 and src/features/item/core/thread-read.ts:91-99). The X badge still has a smoke assertion at smoke/reader-flows.ts:56.
+- Needs a step first: Back up and convert any remaining Reddit threads on each Instance as in migrations/0002_one_digest.sql:153-170. Refresh open Readers.
+
+<!-- nearest known entries: R5-T23-15, R4-T31-10, R3-T06-3, R5-T13-14; places not in those: src/features/item/core/search-chunks.ts:45; places in no known entry at all: src/features/item/core/search-chunks.ts:45 -->
+### Y55-4 Note exemption from splitting
+- Kind: removal
+- Drop only the note comparison in splitsInChunks.
+- Places: src/features/item/core/search-chunks.ts:45–47,70–77.
+- Proof: Save and Restore enforce 10,000 code points (src/core/contract/note-contract.ts:7–24, src/features/backup/core/restore-cell-schemas.ts:24,63). Both index the Note alone (src/features/item/core/notes.ts:75–77, src/features/item/core/search-rebuilt.ts:173,196). At most 40,000 bytes always take the identical small-body branch. Keep the Highlight exception because the quote alone can reach 750,000 bytes (src/core/contract/highlight-contract.ts:18).
+- Needs a step first: Check existing Instances for over-limit Notes before rebuilding search. Preserve any such text in the one-time conversion.
+

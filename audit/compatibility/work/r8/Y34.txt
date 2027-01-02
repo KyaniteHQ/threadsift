@@ -1,0 +1,149 @@
+### Y34-1 Default for a retired Instance Look value
+- Kind: removal
+- An unrecognized stored value for a shared key counts as an explicit choice of today's default.
+- Places: src/core/contract/look-contract.ts:55–62 `storedLook`.
+- Proof: Commit 2c719f20 explicitly preserves choices from newer clients during initialization. The substitution blocks a browser from filling that key as missing (web/src/look/look-queue.ts:193–200). Both current writers require strict enums (src/features/access/http/look-routes.ts:29–41), and Restore leaves Look alone (test/look-routes.test.ts:55). Keep validation and reject corrupt values. Absent keys remain legitimate.
+- Needs a step first: Inspect each Instance's instance_look, convert retired values to current choices and update open clients.
+
+### Y34-2 Second Look validation on already parsed input
+- Kind: removal
+- The invalid-value branch of `knownLook` cannot discard a supplied JSON value after the route has validated it.
+- Places: src/core/contract/look-contract.ts:38–50, src/features/access/http/look-routes.ts:31,41.
+- Proof: Both handlers take `c.req.valid("json")` from the same strict partial enum object. Pass that object through directly. Keep request rejection and the helper for untrusted browser storage and filtering browser-only keys.
+- Needs a step first: none
+
+### Y34-3 Unwritten cancellation of a failed undo
+- Kind: removal
+- The lifecycle tests require a direct move from cancel-failed to cancelled without undo.
+- Places: test/restore-lifecycle.test.ts:51,158–161,213,225–232,244–262, src/features/backup/core/restore-lifecycle.ts:27, migrations/0000_library.sql:1209.
+- Proof: Only cancelling can become cancel-failed. Entry to cancelling requires wrote=1 and no production write resets it (src/features/backup/core/restore-lifecycle.ts:28–30,173–193,225–229). The test stages wrote=false via test/restore-fixtures.ts:191–205. Exclude cancel-failed only from short cancellation, refuse that direct SQL transition and retain retry through cancelling.
+- Needs a step first: Finish or resolve open Restores with the installed build and check for inconsistent cancel-failed rows before replacing the trigger.
+
+### Y34-4 Missing session after owner admission
+- Kind: removal
+- Logout skips ending a session if its cookie is absent. Four other handlers substitute an empty ID.
+- Places: src/features/access/http/access-routes.ts:114–118,139,179,186,206.
+- Proof: All five use owner gates (src/features/access/http/access-contract.ts:105–110,148–152,182–186,222–239). Bearers cannot pass, demo writes are refused, and admission requires the same request cookie (src/http/access-steps.ts:44–69, src/http/session-cookie.ts:32–35). Carry the admitted ID through. Keep the 401 gate and database checks for concurrent revocation, which cannot erase an incoming header.
+- Needs a step first: none
+
+### Y34-5 Reset with no token decision
+- Kind: unsure
+- The reset route treats omission of revokeTokens as false.
+- Places: src/features/access/http/access-routes.ts:144–145, src/core/contract/access-wire.ts:41–48.
+- Proof: Both current forms send a boolean through web/src/data/access-api.ts:98–105. Only tests omit it in the repository, including test/passkeys.test.ts:276. The schema describes the default and test/owner-key-reset.test.ts:63 explicitly promises it. A current manual caller could rely on that promise. If the owner route is web-only, require a boolean and test explicit false.
+- Needs a step first: Confirm whether direct reset requests without this field are supported today.
+
+### Y34-6 Token creation without dailyBudget
+- Kind: unsure
+- The owner token route accepts a missing daily limit.
+- Places: src/features/access/http/access-routes.ts:176–180, src/core/contract/access-wire.ts:83–87.
+- Proof: web/src/data/access-api.ts:141–146 and tools/extension-save-target.ts:139–145 supply it. The route documents omission as a default (src/features/access/http/access-contract.ts:191), so direct owner callers may use it. The internal default in src/features/access/core/tokens.ts:75 is independently needed by src/features/ai/core/bot-install.ts:78–86. Keep explicit null for unlimited.
+- Needs a step first: Confirm whether direct owner scripts can rely on omission before requiring the field on this route.
+
+### Y34-7 Next reset time alongside a usable code
+- Kind: removal
+- Omit nextAt from the new and recent usable-code answers only.
+- Places: src/features/access/http/access-routes.ts:161,169, src/core/contract/access-wire.ts:53–60.
+- Proof: web/src/access/use-log-reset.ts:20–26 reads nextAt only when issuedAt is null. Otherwise the countdown uses useWithinMs and the message uses issuedAt and written. Keep the spent answer at line 168 and the server's rate limit. Adjust the response schema and description at src/features/access/http/access-contract.ts:126.
+- Needs a step first: Update the web app with the Instance and reload reset tabs whose parser requires nextAt.
+
+### Y34-8 Unused bot setup token fields
+- Kind: removal
+- The bot-specific creation answer includes token.id, token.lastUsedAt and token.budget solely through the full token response.
+- Places: web/src/bot-setup/use-bot-token.ts:31–35, web/src/bot-setup/bot-token-api.ts:5, src/features/ai/http/bot-install-routes.ts:63,104–106.
+- Proof: The only product caller passes name, scopes and value to web/src/kit/TokenReveal.tsx:14–36. No list is updated on this screen. Narrow this response and its parser only. Keep the stored ID binding and the ordinary token list and creation summaries (web/src/settings/use-tokens.ts:23–27).
+- Needs a step first: Update the bot setup page with the Instance and reload open setup tabs before shrinking the response.
+
+### Y34-9 Model picker measurement attribute
+- Kind: removal
+- The data-choice label attribute survived its browser measurement.
+- Places: web/src/settings/ChoiceList.tsx:91.
+- Proof: Commit 6a584e54 removed the query counting [data-choice] rows. The attribute has no remaining selector or dataset reader. The checked-row scroll uses input:checked and closest("label") at line 32.
+- Needs a step first: none
+
+### Y34-10 First radio fallback on a picker error
+- Kind: removal
+- The error effect tries the first radio when no radio is checked.
+- Places: web/src/settings/ChoiceList.tsx:42–46,53–57.
+- Proof: Effort always passes null error. Model passes an error only in list mode, which includes the empty option and every listed value (web/src/settings/AiModelFields.tsx:44–46,91–110,143–152). The only error requires a blank model and effort (web/src/settings/ai-form-input.ts:15–22, web/src/settings/use-ai-form.ts:121–123). A typed model gets its own field error. Keep focus on the checked radio.
+- Needs a step first: none
+
+### Y34-11 Default rule inside publishedGeneration
+- Kind: removal
+- The inner helper allows omission of the Digest rule.
+- Places: src/features/item/core/thread-generation.ts:10,23,32.
+- Proof: Both local calls and the sole external call (src/features/item/core/thread-store.ts:22) pass a rule. Keep the outer defaults and both rules, including stored for thread reads at src/features/item/core/thread-read.ts:116–119.
+- Needs a step first: none
+
+### Y34-12 Highlight offset fallbacks
+- Kind: removal
+- Neither end of an intersecting cut can fall past the node's value. The empty text fallback for a projected non-image node is likewise unreachable.
+- Places: web/src/reader/highlight-marks.ts:27,31–39.
+- Proof: src/core/contract/text-projection.ts:99–108,168–170,254–269 builds pieces only from actual characters and merges contiguous indices. Missing text produces no piece. Image text comes from the same function both times. Clipping bounds each offset by the piece length, so src/core/contract/code-points.ts:15–25 cannot return null here. Keep general out-of-range handling for other callers.
+- Needs a step first: none
+
+### Y34-13 Missing previous edge or rewritten root
+- Kind: removal
+- The zero edge substitute and original-tree substitute are unreachable.
+- Places: web/src/reader/highlight-marks.ts:81,167.
+- Proof: The dense sorted edges array is mapped from its second element, so each predecessor exists. The Markdown root has no projected cut of its own and rewrite returns a singleton for every node without cuts (lines 141–155). Preserve actual slicing and gap handling.
+- Needs a step first: none
+
+### Y34-14 Omitted highlight plugin arguments
+- Kind: removal
+- markPlugins permits omitted quotes and defaults headPicture to null.
+- Places: web/src/reader/highlight-marks.ts:174–175.
+- Proof: web/src/reader/PostText.tsx:27,48 always supplies both, already defaulting the picture. Keep explicit null for absent pictures and allow undefined as a supplied quotes value from web/src/reader/PostTextComponents.tsx:165–170.
+- Needs a step first: none
+
+### Y34-15 Missing table defaults in zip tests
+- Kind: removal
+- recordLines substitutes an empty file list. withRecordLines fabricates an empty list and zero prior rows when table metadata is missing.
+- Places: test/zip-fixtures.ts:170,194–195.
+- Proof: src/features/backup/core/export-format.ts:186–201 emits every backup table even when empty. These callers read existing tables or mutate existing records (test/restore-changes.test.ts:36–37, test/restore-rows.test.ts:62–80, test/restore-check-variants.ts:28). Assert table presence as test/restore-check-variants.ts:48–50 does. Keep empty arrays for present empty tables.
+- Needs a step first: none
+
+### Y34-16 Nullable migration in the export fixture
+- Kind: removal
+- The fixture accepts null as the migration of an exported zip.
+- Places: test/zip-fixtures.ts:26.
+- Proof: Both runners record named migrations before operating (src/targets/node/database.ts:63–70, src/targets/worker/migrate.ts:46,65–67). A normal populated ledger gives a name at src/features/backup/core/export-format.ts:161–164,200. A missing ledger entry signals a broken export. Require a string in the fixture and retain the actual mismatch and null refusal at src/features/backup/core/restore-check.ts:52.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/core/compose/owed-reads.ts:43,57–83 retries current service failures. Supplied Digests have null commentsRead, unlike a provider result with zero submitted comments (src/features/digest/core/digest-publish.ts:112, src/features/digest/core/digest-kind.ts:90).
+- src/features/item/core/thread-generation.ts:25 shows a saved thread before a Digest exists. Superseded generations can also coexist during refresh (src/features/item/core/thread-store.ts:70–85).
+- web/src/library/ListRows.tsx:45–51 can refill after local deletion hides the loaded rows while a cursor remains (web/src/store/list-state.ts:60–78).
+- web/src/settings/AccessActions.tsx:24 handles a session expiring during sign-out. Line 45 can receive one token (web/src/settings/TokensSection.tsx:71).
+- src/features/backup/core/library-changes.ts:43–52 needs the unique index for item_tags (src/core/schema/item-tables.ts:112). Shared order and item touches cover actual Export changes.
+- tools/checks/table-owners.json:63,78 both apply. The schema graph tracks sqliteSequence, while the lint rule only resolves schema imports and restore-sequences declares it locally (tools/checks/lint/state-owner.ts:44–56).
+- src/core/contract/setup-code.ts:8–10 distinguishes initial setup from recovery. Both configured variables remain in use.
+- test/x-oembed/reply-long-whole.json:5 is a current outside-service fixture exercised by test/x-oembed-rules.test.ts:31.
+- .github/actions/setup-pnpm/action.yml:4–6,32 supports uncached installs requested by .github/workflows/check.yml:29 and .github/workflows/gate.yml:228.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/test/correction.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-model-input.ts — read
+- ~/.cache/threadsift-compat/src/web/src/library/ListRows.tsx — read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-read.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/AccessActions.tsx — read
+- ~/.cache/threadsift-compat/src/src/features/access/http/access-routes.ts — read
+- ~/.cache/threadsift-compat/src/src/core/compose/owed-reads.ts — read
+- ~/.cache/threadsift-compat/src/test/zip-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/test/fetcher-private-host.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/use-bot-token.ts — read
+- ~/.cache/threadsift-compat/src/test/fake-model.ts — read
+- ~/.cache/threadsift-compat/src/.github/actions/setup-pnpm/action.yml — read
+- ~/.cache/threadsift-compat/src/src/core/contract/look-contract.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-lifecycle.test.ts — read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-long-whole.json — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/library-changes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-generation.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/setup-code.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/ChoiceList.tsx — read
+- ~/.cache/threadsift-compat/src/tools/checks/table-owners.json — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-x-token-form.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-marks.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-dismissal.ts — read

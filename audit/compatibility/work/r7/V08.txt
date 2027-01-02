@@ -1,0 +1,127 @@
+# V08 at d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### V08-1 Automatic rollback to a previous Worker
+- Kind: removal, my choice
+- On a failed publish or session check the job tries to return all traffic to an earlier build. Removal loses automatic recovery even on code-only deploys.
+- Places: tools/live-deploy.sh:19–32,49,59,65,68–94 (deployment history, migration time, rollback and verification).
+- Proof: Commit 5266bb0e added this specifically to resume the previous deployment. The version snapshot, history checks and ledger timestamp only guard that action. Keep the missing-database stop, build, migration, deploy, failure status and new session check at lines 34–63. A failed deploy can already have gone live.
+- Needs a step first: Prepare to take a failed deployment offline and deploy a corrected build. For an incompatible baseline stop requests and background writers before line 54 or the previous Worker can still write against the changed schema.
+
+### V08-2 Scheduled manifest probe for an older Bot
+- Kind: removal, my choice
+- The Instance downloads the release manifest solely to decide whether to wake a Bot reporting a lower version. Removing this wake mechanism loses proactive updates for an idle Bot.
+- Places: src/features/ai/core/bot-release-ready.ts:9–31 (`releasePublished`, `botReachesRelease`).
+- Proof: The only caller at src/features/ai/core/bot-release-wake.ts:54–67 requires a lower reported release, then sends a sample Digest. Commit d64a5542 introduced forward updates. The current script exits on ping at bot/scripts/threadsift.sh:514. If retaining scheduled updates per roadmap.md:26, keep the publication check even if the wake changes to ping.
+- Needs a step first: Update the owner's Bot and verify its report against each Instance, then settle any outstanding release-wake tasks before retiring their state. Preserve manifest verification during installs.
+
+### V08-3 Unreadable GitHub credential carries unused ciphertext
+- Kind: removal
+- Drop only `sealed` from the unreadable result and narrow the request and cooldown types to the variants that reach them.
+- Places: src/features/github/core/github-credential.ts:16,31–34,52 (`GithubAuth`, `credentialCurrent`, `loadGithubAuth`).
+- Proof: Settings reads only the kind at src/features/github/core/github-token.ts:45. All paths into `requestApi` exclude unreadable credentials first at src/features/github/core/github-token.ts:103, src/features/github/core/github-fetch.ts:131 and src/features/github/core/repository-asked.ts:13. Only a token needs its ciphertext for the cooldown race check at src/features/github/core/github-cooldown.ts:81. Keep the sealed database column and unreadable refusals.
+- Needs a step first: none
+
+### V08-4 Unreachable short-header result on an exact ZIP read
+- Kind: removal
+- Drop the nullable start handling specific to the exact read, including the null arm in `checkedEnd` once its callers pass numbers.
+- Places: src/features/backup/core/zip-read.ts:43–48,128–133 (`checkedEnd`, `entrySpan`).
+- Proof: At offset zero the request covers the fixed header and entire UTF-8 name. `bytesAt` rejects a short read at line 66 via src/core/kernel/capped.ts:72. Both lengths use TextEncoder (src/core/contract/encoding.ts:9 and zip-read.ts:87,98). Neither null return at lines 90 and 105 is possible here. Keep both for partial regions in `spanIn`, plus identity and end checks for corrupt entries. Other `checkedEnd` calls pass numbers at line 147 and src/features/backup/core/zip-directory.ts:258.
+- Needs a step first: none
+
+### V08-5 Unread end of the exact ZIP span
+- Kind: removal
+- Return just the data start from `entrySpan`.
+- Places: src/features/backup/core/zip-read.ts:124–135,158.
+- Proof: Every caller extracts only `.start` at line 158, src/features/backup/core/restore-check-scan.ts:225 and src/features/backup/core/restore-records.ts:48,69. Keep upper bound validation and the separate `spanIn` result whose end is consumed at line 191 and restore-check-scan.ts:194.
+- Needs a step first: none
+
+### V08-6 Zero floor on a positive ZIP window
+- Kind: removal
+- The zero alternative of `Math.max(end - extent.from, 0)` cannot win.
+- Places: src/features/backup/core/zip-read.ts:181–185,210–214 (`entriesBytes`).
+- Proof: Empty windows already return at line 210. Each accepted header precedes the directory by at least the fixed header length under src/features/backup/core/zip-directory.ts:249–260. The extent adds positive header room, so both candidates for the minimum at line 212 exceed the earliest header. Keep the directory cap.
+- Needs a step first: none
+
+### V08-7 Staging the previous expected Bot module
+- Kind: removal
+- The build copies the previous generated module into its temporary directory without using its contents.
+- Places: tools/bot-release.sh:109 (`building`).
+- Proof: Both callers overwrite the staged file through `expected_written` at lines 188,212,227 before `installed` copies it back at line 126. The generator at lines 181–184 reads current pins and manifest only. Keep the independent check of the committed module at line 247.
+- Needs a step first: none
+
+### V08-8 Second rejection of a Related pick without a question
+- Kind: removal
+- The fixture's “nothing to ask” exception cannot fire.
+- Places: test/bot-task-lifecycle.ts:21–27 (`startedTask`).
+- Proof: test/library-fixtures.ts:110–116 returns only a value satisfying the supplied predicate, here `kind === "ask"`, and fails on timeout. Use the predicate overload at line 74 to narrow the returned type. Keep the separate task-start check at line 31.
+- Needs a step first: none
+
+### V08-9 Second missing-claim failure
+- Kind: removal
+- The “was not claimed” assertion can never diagnose a missing claim after the ID assertion.
+- Places: test/grok-bot-provider-walk.ts:25–31 (`claimedAgain`).
+- Proof: A null result makes line 27 compare undefined to the existing job's numeric primary key (src/core/schema/job-tables.ts:50), throwing before line 29. Assert presence first for type narrowing and then compare IDs directly, dropping the optional chain.
+- Needs a step first: none
+
+## Looked old but stays
+
+- test/d1-migrations.test.ts:11 and src/targets/worker/handlers.ts:32 exercise or apply even a single baseline on empty D1. The Worker also covers installs outside the live deploy.
+- .github/workflows/update-from-upstream.yml:47–86 updates any current independent copy from the release tree. tools/tested-tree.sh:58 checks a rerun of the same gate.
+- tools/bot-release.sh:17–36 generates two live lists. The setup and main skills check the three bootstrap files, while bot/scripts/threadsift.sh:25–26 expects the seven release files. Line 56 makes a missing manifest fail comparison.
+- src/features/ai/core/grok-bot-ping.ts:13 serves the owner's connection test at src/features/ai/http/grok-bot-routes.ts:159 independently of scheduled updates.
+- src/http/task-credential.ts:60 covers an earlier send of the same task after a retry. The callback hash check at src/features/ai/core/callback-credential.ts:47–49 rejects stale credentials.
+- src/features/backup/core/restore-check.ts:24–59 rejects mismatches before full parsing. Neither a null migration nor another release can proceed.
+- src/features/backup/core/zip-read.ts:221 can still fetch an individual entry when extra local header bytes exceed the window allowance at line 165.
+- src/core/schema/library-change-tables.ts:10 supports table-specific sequence ranges at src/features/backup/core/export-pages.ts:137. Restore uses the pass at src/features/backup/core/restore-changes.ts:188.
+- src/core/schema/grok-bot-tables.ts:10 also guards concurrent edits at src/features/ai/core/grok-bot-settings.ts:92 and reader changes at src/features/x/core/x-reader.ts:52.
+- src/features/fetch/core/page-source-reader.ts:27 protects X links without status IDs, which src/features/x/core/x-source-reader.ts:58 leaves unclaimed.
+- src/features/item/core/image-serving.ts:39 handles unpublished or absent Restore files under src/core/stored-files/item-file-objects.ts:32–39.
+- web/src/kit/QuoteText.tsx:9,19 renders the current stored picture marker from src/core/contract/reader-url.ts:18 with styling imported by web/src/app.css:22.
+
+## Files
+
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ports.ts
+- read ~/.cache/threadsift-compat/src/test/given-element.ts
+- read ~/.cache/threadsift-compat/src/tools/live-deploy.sh
+- read ~/.cache/threadsift-compat/src/index.html
+- read ~/.cache/threadsift-compat/src/src/targets/worker/handlers.ts
+- read ~/.cache/threadsift-compat/src/test/d1-migrations.test.ts
+- read ~/.cache/threadsift-compat/src/test/dev-server-files.test.ts
+- read ~/.cache/threadsift-compat/src/tools/tested-tree.sh
+- read ~/.cache/threadsift-compat/src/tools/theme-script.ts
+- read ~/.cache/threadsift-compat/src/tools/worker-headers.ts
+- read ~/.cache/threadsift-compat/src/vite.config.ts
+- read ~/.cache/threadsift-compat/src/vite.web.config.ts
+- read ~/.cache/threadsift-compat/src/drizzle.config.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/item-title.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/alias-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/github-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/grok-bot-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/library-change-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/pending-page-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/related-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/x-settings-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/x-verification-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-credential.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-revision-read.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-lifecycle.ts
+- read ~/.cache/threadsift-compat/src/test/grok-bot-provider-walk.ts
+- read ~/.cache/threadsift-compat/src/test/x-verify-stored-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/http/task-credential.ts
+- read ~/.cache/threadsift-compat/src/.github/workflows/update-from-upstream.yml
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/page-source-reader.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-reader.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/image-serving.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-author-sources.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-withdraw.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-redigest.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-ready.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ping.ts
+- read ~/.cache/threadsift-compat/src/tools/bot-release.sh
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-download.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-refusal.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/schema-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/zip-read.ts
+- read ~/.cache/threadsift-compat/src/test/pasting-tab.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/QuoteText.tsx

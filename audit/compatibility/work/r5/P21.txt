@@ -1,0 +1,129 @@
+# P21
+
+### P21-1 The rule for a Digest "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: a Digest (or thread) whose `generation` is higher than that of its Item. Only a zip made before 20 December 2026 could hold one, because that Export read the Item before a refresh and the Digest after it.
+- Places: in the share `src/features/catalog/core/filing.ts:9,41` (`not(hasAheadDigest(items.id))`) and `digestOn("stored")` at `:40`. The chain: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasAheadDigest`, the `rule` of `digestGenerationBy`, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:7,77`; `src/features/item/core/search.ts:131,152-160`; `src/features/item/core/search-rebuilt.ts:17,125,170-171`; the `rule` parameters in `src/features/item/core/{thread-generation,thread-store,thread-read,item-selection,digest-reads}.ts`; `docs/architecture/module-rules.md:45`; `test/digest-state.test.ts:138-158`; `test/served-reads.test.ts:72-115,118-145`.
+- Proof: commit 654bde46 (13 December, #1039) added the rule and names the torn Export as its only cause. Commit b18827cf (20 December, #1092) then made an Export repeat changed rows in passes and end only when nothing changed since the last pass (`src/features/backup/core/export-changes.ts:72-80`, and the guard `quiet` in `src/features/backup/core/export-checkpoint.ts:30-39`). A Restore takes only a zip of the same migration, so a zip from before that commit is refused. Inside one Instance nothing can make such a row: a Digest is stored with `item.generation` under `generationCurrent` (`digest-input.ts:54-58`, `digest-publish.ts:83,120`), `digestCarried` copies the Item's number, and every writer of `items.generation` adds 1 (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`). So "current" and "stored" always name the same row, and `hasAheadDigest` is always false. An OLDER Digest stays a real state (`hasOlderDigest`, `digestCarried`, the comparison of generations in threads): do not remove that. What is lost: a hand-edited zip with such a row would show its Digest. If that matters, a refusal in Restore is the place for it.
+- Needs a step first: in each Instance check that `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation` is 0, and the same for `threads` and `thread_comments`. A row found there came from a Restore of an old zip; fetch that Item again with today's build.
+
+### P21-2 `digests.from_comments` has a default and its own column type
+- Kind: removal
+- What / which older thing it serves: `DEFAULT '[]'` filled the rows that existed when migration 0002 added the column. The CHECK inside `dataType` is there because `ALTER TABLE ... ADD` cannot add a table CHECK.
+- Places: `src/core/schema/digest-tables.ts:17-25` (`fromCommentsColumn`) and `:36-38`; `migrations/0002_one_digest.sql:206`. In the share `test/guarded-delete-writes.test.ts:73-79` leans on the default; so do the raw inserts in `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/x-posts.test.ts:350`, `test/topic-fixtures.ts:18`, `test/tidying.test.ts:133` and the insert at `test/digest-state.test.ts:49`.
+- Proof: the one insert of the app is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), and `digestWrites` always gives it `fromComments` (`src/features/digest/core/digest-publish.ts:78-85`, `...lines`). Restore reads the column from the zip, where it is always written (`backup-tables.ts:90`). So only tests use the default. In the new baseline the column can be `notNull()` without a default, with a table CHECK `jsonArray(table.fromComments)` like `key_points` beside it. Keep the CHECK itself, and keep the parse on read if the owner wants it: that is a check, not support.
+- Needs a step first: the single baseline (roadmap item 1). The tests must then name the column.
+
+### P21-3 A Tidying goes to the Grok Bot under the name of a removed task, `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed older bot skill, which refuses a task kind it does not know.
+- Places: the kind is `TIDY_TASK_KIND` in `src/features/catalog/core/tidy-task.ts:7` and `tidy-kind.ts:175`. It is renamed in `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), used in `ai-task-read.ts:7,38` and `bot-task-send.ts:10,62`. Kept alive by `docs/architecture/ai-tasks-and-providers.md:36`, `test/bot-kinds-apply.test.ts:38` and the list in `bot/skills/threadsift/SKILL.md:61`, which also names other kinds that are gone (`topic_overview`, `topic_proposals`, `disagreement_proposals`).
+- Proof: the doc line gives the installed skill as the only reason. No other code reads the name `proposals`. With today's skill naming `tidy`, `task.kind` can be sent as it is.
+- Needs a step first: put `tidy` in the list of the skill in place of the gone kinds, then update the Grok Bot before the Instance sends `tidy`. An open Tidying task is asked for again or ends by its deadline.
+
+### P21-4 `inputRevision` of a Tidying (also of Related and Verify)
+- Kind: removal
+- What / which older thing it serves: a number that every AI kind has to give and that is stored in `ai_tasks.input_revision`. For these kinds nothing reads it; I found no older build that did.
+- Places: in the share `src/features/catalog/core/tidy-kind.ts:205` (`Math.max(...digestIds)`). The same dead value in `src/features/related/core/related-kind.ts:46`, `src/features/ai/core/verify-model.ts:33` and `bot-verify-task.ts:19` (constant 1). Carried by `ai-kind-types.ts:21`, `bot-task-kind.ts:32-34`, `ai-kind-model.ts:56`, `ai-tasks.ts:48-56,83,122`, `bot-task-start.ts:20,83`, `ai-task-writes.ts:29`.
+- Proof: the column has two readers. `src/core/ai-tasks/ai-task-text.ts:22` works only on tasks with `kind = 'digest'` (`:30`), and `src/features/x/core/x-intake-writes.ts:36` only on the X read task. The bot is not sent the number, and `web`, `bot`, `extension`, `smoke` and `tools` do not name it. Staleness of a Tidying is decided by `startsWhile`, `filedAs` and the revisions, and of a Related pick by `versionsHold`. So these values can go and the column can be nullable. Keep the value of `digest-kind.ts:63` and `x-intake.ts:47`.
+- Needs a step first: none for the code. Making the column nullable belongs in the new baseline.
+
+### P21-5 `private` of a GitHub answer may be missing
+- Kind: removal
+- What / which older thing it serves: a default for an answer without `private`. GitHub always sends the field; only our own fixture leaves it out.
+- Places: `src/features/github/core/github-fetch.ts:33` (`z.boolean().default(false)`); in the share `test/github-answers.test.ts:39-50` (`publicRepository` has no `private`).
+- Proof: GitHub's public REST schema lists `private` as a required field of a repository (from memory of the public documentation, not looked up in this run), and the app asks only `api.github.com`. Without the default an answer that lacks the field is refused, where today it counts as public. The fixture then needs `private: false`. Commit 5df10b8a (#120) added both, with no note of an answer that lacks it.
+- Needs a step first: none
+
+### P21-6 The tag `v2.` in front of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: a format number. It is 2 only because a first form without a bound purpose existed before 5edeb461 (#998); today's build writes and opens one form.
+- Places: `src/core/kernel/sealed-secret.ts:7,38-42,64`; in the share `test/grok-bot.test.ts:34` and `test/github-answers.test.ts:335`.
+- Proof: `partsOf` only compares the tag with the one constant. A value of another form or with another purpose also fails without it, because AES-GCM refuses it and `open` returns null. What he loses: a later change of the form could not tell the two apart by a tag. Leaving it as it is, also in number, does no harm.
+- Needs a step first: save the Grok Bot key, the GitHub token and the X API token again after the change, or cut `v2.` from the stored values.
+
+### P21-7 Leftovers in the fetcher fixtures
+- Kind: removal
+- What / which older thing it serves: the host `shared.test` and the record `calls` belonged to plug-in tests that were removed (28bc8046, #1162).
+- Places: `test/fetchers/first.mts:4` (`"shared.test"` in `HOSTS`); `test/fetcher-record.ts:11` (`"calls"` in the type of `name`).
+- Proof: no test names `shared.test` any more; the case of two plug-ins that claim one link now uses `claiming()` in `test/fetch-read.test.ts:235`. The only call of `recordOf` passes `"asked"` (`test/fetcher-private-host.test.ts:34`); `test/batch.test.ts:9` imports `calls` directly. `HOSTS` becomes one comparison.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/digest/core/digest-model-input.ts:22` `item.source === "x"`: only X has stored replies now (`THREAD_SOURCES`), so for other Items the read would be empty. The condition saves that read.
+- `src/features/catalog/core/tidy-kind.ts:180` `tidying-stale`: a Tidying whose answer went stale, for example by a change of the language, is claimed again without a counted attempt; this stops a second AI call.
+- `src/features/digest/core/digest-publish.ts:128` `staleRequeues`: two Digests that change the names at the same time.
+- `src/features/digest/core/digest-job.ts:16` and `digest-kind.ts:41` (`item === undefined`): the Item was deleted while its job ran.
+- `src/features/digest/core/digest-job.ts:35` `owedDigest`: a caller sends a second Digest while the first is being stored.
+- `src/core/contract/digest-schema.ts:30` optional `keptComments`, used in `digest-publish.ts:114`: agents send a Digest without it today.
+- `src/features/catalog/core/catalog-names.ts:25` `where 1`: SQLite needs it between a select and `ON CONFLICT`.
+- `digestOn` with an older Digest, `digestCarried`: a refresh that changes the text leaves the old Digest until the new one is stored.
+- `topics` with a default in `github-fetch.ts:31`: GitHub's schema marks the field as optional (from memory, not looked up).
+- `test/guarded-delete-session.test.ts:67` `DELETE /api/v1/items/{id}`: the address for agents, beside the guarded delete of the web app.
+- `test/guarded-delete-fixtures.ts:65` `_cf_*`: tables of Cloudflare D1 itself.
+- `test/guard-lint.test.ts` `bound-encryption`: refuses new unbound encryption, and supports no old form.
+- "an older revision", "an older Item" in the tests of the guarded delete and the Digest: a stale tab of the same build and a real state.
+
+## Files
+- `/home/user/ts-src/src/features/catalog/core/catalog-names.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/catalog.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/correction.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/digest-placed.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/filing.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/tidy-kind.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/tidy-rules.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/tidy-task.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/tidyings.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/topic-list.ts`: read
+- `/home/user/ts-src/src/features/catalog/http/correction-route.ts`: read
+- `/home/user/ts-src/test/fetch-image-waits.test.ts`: read
+- `/home/user/ts-src/test/fetch-job-fixture.ts`: read
+- `/home/user/ts-src/test/fetch-read.test.ts`: read
+- `/home/user/ts-src/test/fetch-replaced-files.test.ts`: read
+- `/home/user/ts-src/test/fetch-stand-in.ts`: read
+- `/home/user/ts-src/test/fetcher-plugins.test.ts`: read
+- `/home/user/ts-src/test/fetcher-private-host.test.ts`: read
+- `/home/user/ts-src/test/fetcher-record.ts`: read
+- `/home/user/ts-src/test/fetchers/batch.mts`: read
+- `/home/user/ts-src/test/fetchers/first.mts`: read
+- `/home/user/ts-src/test/fetchers/flaky.mts`: read
+- `/home/user/ts-src/test/fetchers/private-host.mts`: read
+- `/home/user/ts-src/test/fetchers/words.mts`: read
+- `/home/user/ts-src/test/file-store-fixtures.ts`: read
+- `/home/user/ts-src/test/filter-counts.test.ts`: read
+- `/home/user/ts-src/test/fitted-digest.test.ts`: read
+- `/home/user/ts-src/test/github-answers.test.ts`: read
+- `/home/user/ts-src/test/github-settings.test.ts`: read
+- `/home/user/ts-src/test/given-element.ts`: read
+- `/home/user/ts-src/test/grok-bot-fixtures.ts`: read
+- `/home/user/ts-src/src/features/catalog/http/tidying-routes.ts`: read
+- `/home/user/ts-src/src/features/catalog/http/topic-list-route.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-input.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-instructions.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-job.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-kind.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-model-input.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-post-text.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-prepare.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-prompt.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-publish.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-retry.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-task.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-writes.ts`: read
+- `/home/user/ts-src/src/features/digest/core/fitted-digest.ts`: read
+- `/home/user/ts-src/src/features/digest/http/digest-retry-route.ts`: read
+- `/home/user/ts-src/src/features/fetch/core/fetch-job.ts`: read
+- `/home/user/ts-src/src/features/fetch/core/fetch-read.ts`: read
+- `/home/user/ts-src/src/features/fetch/core/fetch-settle.ts`: read
+- `/home/user/ts-src/src/features/fetch/core/page-answer.ts`: read
+- `/home/user/ts-src/test/grok-bot-network.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-fixtures.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-runner.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-save.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-verify.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-walk.ts`: read
+- `/home/user/ts-src/test/grok-bot.test.ts`: read
+- `/home/user/ts-src/test/guard-lint.test.ts`: read
+- `/home/user/ts-src/test/guarded-delete-fixtures.ts`: read
+- `/home/user/ts-src/test/guarded-delete-session.test.ts`: read
+- `/home/user/ts-src/test/guarded-delete-writes.test.ts`: read

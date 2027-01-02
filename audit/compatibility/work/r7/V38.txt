@@ -1,0 +1,128 @@
+### V38-1 Pre-passkey rollback warning
+- Kind: removal
+- The final passkey bullet explains how to recover from changing keys on a build that predates passkeys.
+- Places: docs/architecture/access-owner-login-agent-tokens.md:24
+- Proof: 94d0bedd added passkeys. Change and reset now both delete them during activation (src/features/access/core/owner-keys.ts:227-236). Keep the database snapshot warning at line 22.
+- Needs a step first: If an Instance underwent that rollback and key change, remove the surviving passkeys and enroll trusted devices again before retiring the instructions.
+
+### V38-2 Pre-Digest backup conversion
+- Kind: removal
+- Drop the three sentences from “The last build” through “the same Worker” directing owners through 0bc2eac0.
+- Places: docs/guides/self-hosting.md:167
+- Proof: 71e9f1fc added these steps for zips from before the single Digest format. A fresh export already has today's format. Keep migration and field refusals at src/features/backup/core/restore-check.ts:52 and src/features/backup/core/restore-check-unit.ts:36.
+- Needs a step first: Identify old backups still needed, restore each in isolation with its matching build and convert through the applicable migrations before replacing the chain. Retain originals until fresh exports restore successfully.
+
+### V38-3 General restore-first upgrade advice
+- Kind: removal, my choice
+- Drop the instruction to note the running version and restore first, then update. Keep the same-database requirement and the empty-copy warning.
+- Places: docs/guides/self-hosting.md:167
+- Proof: This is a general way to carry older zips forward via a matching intermediate build. Today's restore refuses mismatches (src/features/backup/core/restore-check.ts:52). Dropping this advice loses a recovery procedure for future incompatible backups.
+- Needs a step first: Cover required historical backups as in V38-2 and verify a restorable copy per updated Instance.
+
+### V38-4 Immediate Daily copy on schema change
+- Kind: removal, my choice
+- The last sentence promises a new copy immediately on a database-changing update.
+- Places: docs/guides/self-hosting.md:146
+- Proof: src/features/backup/core/daily-copy-rules.ts:12-18 includes the migration in the layout. src/features/backup/core/daily-copy.ts:75-80 makes a previous layout's recent copy ineligible to delay another. This only matters across builds. Dropping that trigger loses immediate replacement of incompatible backups. Keep the schedule, bucket and library separation and refusal of mismatched restores.
+- Needs a step first: Verify fresh copies after conversion and coordinate the sentence with the scheduling change. Otherwise keep it accurate.
+
+### V38-5 Separate passkey migration
+- Kind: removal
+- Fold both tables and the credential uniqueness index into the single baseline. Retire only the separate file.
+- Places: migrations/0003_passkeys.sql:1-15
+- Proof: src/core/schema/access-tables.ts:56-69 and registration and login at src/features/access/core/passkeys.ts:105-117,155-200 still require these objects. Only incremental upgrades need a separate migration (roadmap.md:7).
+- Needs a step first: With owner approval, back up and stop writes to each Instance, apply remaining conversions, verify schema equivalence and reconcile migration records with the baseline. Preserve credentials and spent challenges. Verify a fresh Export restores before retiring old copies.
+
+### V38-6 Unused Reader comment count class
+- Kind: removal
+- Remove only the rd-count class, retaining the span and label.
+- Places: web/src/reader/ReaderColumn.tsx:31 ReaderMeta
+- Proof: 5218ebc4 moved this class from a paragraph to the current span. The only tracked occurrence of rd-count is this assignment, including searches of design/system, web, smoke and tools.
+- Needs a step first: none
+
+### V38-7 Retry check on a ready Digest notice
+- Kind: removal
+- The second conjunct of withRetry cannot turn a ready notice into a non-retryable one.
+- Places: web/src/reader/ReaderColumn.tsx:127 Agent
+- Proof: Lines 93-98 and 123 require pending or failed. A ready Item can only have failed in that pair, always with digest or paste retry (src/core/contract/shown-status.ts:41-51,83-91 and src/core/contract/item-wire.ts:76). The note and retry read the same Item even during a detail refresh. Keep the ready check and the distinct wait decision at line 114.
+- Needs a step first: none
+
+### V38-8 Topic name without a key
+- Kind: removal
+- ReaderFiled separately handles a non-null name with a null key by hiding the link.
+- Places: web/src/reader/ReaderDigest.tsx:22-26 and web/src/reader/ReaderColumn.tsx:85
+- Proof: Both fields come from the same Item and the same topics row in one statement (src/core/digest-state/digest-stored.ts:100-109). Both columns are required (src/core/schema/catalog-tables.ts:6-9). A missing row gives two nulls. Represent them as a pair and reject inconsistent wire data before rendering. Keep tags without a Topic.
+- Needs a step first: Coordinate paired typing and validation with the client.
+
+### V38-9 Verify task with no saved provider
+- Kind: removal
+- The null result inside useVerify for an undefined provider cannot execute.
+- Places: web/src/settings/use-ai-form.ts:98-115,141,156-161
+- Proof: Missing settings yield a non-null unavailable message. The same render passes that reason and the task to useAction. The run callback in web/src/kit/use-settings-action.ts:79-92 returns before invoking the task in this case. Keep the unavailable message and server refusals for concurrent changes.
+- Needs a step first: none
+
+### V38-10 Unread AI settings revision on the wire
+- Kind: removal
+- The form receives a revision on load and save that it never reads or sends back.
+- Places: web/src/settings/AiForm.tsx:15-29, web/src/settings/use-ai-form.ts:127-141, src/features/ai/core/ai-settings.ts:39, src/core/contract/ai-settings-contract.ts:111
+- Proof: web/src/settings/use-ai-fields.ts:102 takes the settings and provider options, and web/src/settings/ai-form-input.ts:7-12 builds the save without revision. No settings consumer uses that field. The smoke check at smoke/live.spec.ts:95-103 reads settings. Keep the internal revision used for concurrent writes at src/features/ai/core/ai-settings.ts:84.
+- Needs a step first: Update the response parser with the server and reload existing tabs that require the field.
+
+### V38-11 Next write time while a reset code is available
+- Kind: removal
+- Drop nextAt only from answers with a numeric issuedAt, including reuse of a recent live code. Narrow the API description accordingly.
+- Places: src/core/contract/access-wire.ts:57, src/features/access/http/access-contract.ts:126, src/features/access/http/access-routes.ts:161,169
+- Proof: web/src/access/use-log-reset.ts:21-26 reads nextAt only when issuedAt is null and otherwise uses written, issuedAt and useWithinMs. Only the spent message needs the timestamp (web/src/base/reset-messages.ts:30). The new-write computation at src/features/access/core/log-recovery.ts:110 has no other consumer. Keep the rate limit and the spent branch at src/core/contract/access-wire.ts:63.
+- Needs a step first: Update both ends and reload old reset tabs whose parser requires nextAt.
+
+### V38-12 Implicit decision to keep agent tokens on reset
+- Kind: unsure
+- The reset body accepts omission of revokeTokens and treats it as false.
+- Places: src/core/contract/access-wire.ts:43-48, src/features/access/http/access-routes.ts:144-145
+- Proof: Both current forms send an explicit boolean through web/src/data/access-api.ts:99-105. Omission was accepted when 15e9d695 added the option to password reset, and survives the replacement by owner keys. test/owner-key-reset.test.ts:22-26 and test/passkeys.test.ts:276 omit it. The schema documents a default, so direct owner API clients may intentionally rely on it. Confirm whether omission is a supported convenience before requiring the boolean.
+- Needs a step first: If removed, update direct reset scripts and fixtures to state the choice. Keep the unchecked UI default.
+
+### V38-13 Implicit daily budget on token creation
+- Kind: unsure
+- Token creation accepts an omitted dailyBudget separately from explicit unlimited or numeric limits.
+- Places: src/core/contract/access-wire.ts:86, src/features/access/http/access-contract.ts:191, src/features/access/core/tokens.ts:75
+- Proof: web/src/settings/use-token-create.ts:68, web/src/data/access-api.ts:146 and tools/extension-save-target.ts:139-143 all supply it. c7e750ab introduced a deliberate default when adding budgets to the preexisting route. It is still documented for direct API callers. Confirm whether that use remains intended. Keep null, numeric limits and the UI's default value.
+- Needs a step first: If requiring the field, update callers and fixtures that omit it before switching. Existing token rows need no change.
+
+## Looked old but stays
+- docs/guides/self-hosting.md:179,234,242 covers a skipped deploy flag, nonstandard resource names and a GitHub copy missing a workflow. These can arise independently of build age. The button instructions already covered a missing workflow in 3454599e.
+- src/features/access/core/owner-keys.ts:286 retries login after a committed activation loses its response. The timed and untimed replies at src/core/contract/access-wire.ts:70-73 serve log and configured recovery.
+- src/core/schema/access-tables.ts:28 marks a Restore that changed database identity (src/features/backup/core/restore-lifecycle.ts:228 and src/features/backup/core/restore-records.ts:101). A current tab can still hold the previous identity.
+- src/features/access/core/own-origin.ts:8 handles TLS termination and direct HTTP. Passkeys still check the saved origin and the configured public origin.
+- web/src/reader/ReaderDigest.tsx:16 covers loading without detail (web/src/reader/Reader.tsx:35-42). Empty Digest sections can result from fitting or a supplied Digest (src/features/digest/core/fitted-digest.ts:90-91 and src/features/digest/core/digest-publish.ts:108-112).
+- web/src/settings/AiProviderFields.tsx:69-72 handles a changed CLI catalog (src/targets/node/codex-cli.ts:75). The st-sel class still has rules at design/system/components.css:38,78-79.
+- web/src/settings/use-ai-form.ts:67-70 handles Codex and Grok Bot without Claude's model list (src/core/contract/ai-settings-contract.ts:128-133).
+
+## Files
+- read `~/.cache/threadsift-compat/src/web/src/library/library-marker.css`
+- read `~/.cache/threadsift-compat/src/web/src/reader/ReaderColumn.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/reader/ReaderDigest.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/reader/reader-sections.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/AiForm.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/settings/AiOutcome.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/settings/AiProviderFields.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/settings/ReadingLanguagePicker.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/settings/use-ai-form.ts`
+- read `~/.cache/threadsift-compat/src/docs/architecture/access-owner-login-agent-tokens.md`
+- read `~/.cache/threadsift-compat/src/docs/guides/self-hosting.md`
+- read `~/.cache/threadsift-compat/src/migrations/0003_passkeys.sql`
+- read `~/.cache/threadsift-compat/src/smoke/passkey-flow.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/access-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/access-wire.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/addresses.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/passkey-wire.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/setup-code.ts`
+- read `~/.cache/threadsift-compat/src/src/core/schema/access-tables.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/access-refusal.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/own-origin.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/owner-keys.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/owner.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/passkey-challenge.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/passkey-site.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/passkeys.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/http/access-contract.ts`

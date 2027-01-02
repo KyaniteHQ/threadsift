@@ -1,0 +1,170 @@
+# P23
+
+### P23-1 `items.reading_progress`, a column that is always null
+- Kind: removal
+- What / which older thing it serves: It held the reading position that #1440 (0bc2eac0) removed. The migration could not drop it, because a table CHECK names it and `items` must not be rebuilt in a chain.
+- Places: `migrations/0000_library.sql:48` (column with `items_reading_progress_check`), `:55` (`items_read_at_end_check`); `src/core/schema/item-tables.ts:19-20` (READING_PROGRESS_MIN/MAX), `:30-33`, `:54`, `:64-67`; `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29` (both NOT_COMPARED entries); `docs/architecture/database-and-search.md:38`
+- Proof: No statement in `src/` reads or writes it. `database-and-search.md:38` says "So `items.reading_progress` stays, always null, because a table CHECK names it", and the test says "no code writes the column and no Export holds it". Both CHECKs are always true for a null. In a new single baseline the column, both CHECKs and the exceptions have no reason; `opened` stays.
+- Needs a step first: none in code; goes with the new baseline, which his database has to be moved to
+
+### P23-2 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: Stored comments of Reddit posts, which #1438 (1a54df54) removed.
+- Places: `migrations/0000_library.sql:744` (`thread_comments_source_check`); `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `test/restore-row-rules.test.ts` (GROUPS `thread_comments: [{ source: ["x", UNKNOWN] }]` leaves `reddit` out on purpose); `docs/architecture/database-and-search.md:38` (last half sentence)
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the sibling table `threads` already checks `source = 'x'`, and `0002_one_digest.sql` deletes the Reddit rows. The doc gives the cost of a rebuild as the only reason. With `source = 'x'` the CHECK still refuses anything else.
+- Needs a step first: none; goes with the new baseline
+
+### P23-3 `source` columns of `threads` and `thread_comments`, with the index `items_id_source`
+- Kind: removal
+- What / which older thing it serves: They told Reddit threads from X threads (#685, 4a79c3ab). Only X threads exist now, so the column holds one constant.
+- Places: `migrations/0000_library.sql:59` (`items_id_source`), the `source` columns, both source CHECKs and both composite foreign keys of `thread_comments` and `threads`; `src/core/schema/item-tables.ts:72`; `src/core/schema/thread-tables.ts` (both tables); `src/core/contract/item-contract.ts:14-16` (THREAD_SOURCES, ThreadSource); `src/features/item/core/thread-store.ts` (`Owner.source`, `ownerOfItem`, `ownerOf`, `headerInsert`, `commentInsert`); always-true filters `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; `src/features/backup/core/backup-tables.ts:36` and the `thread_comments` list below it; `docs/architecture/database-and-search.md:64`
+- Proof: Every row is `'x'` by CHECK (`threads`) and by the only writer (an X read). `items_id_source` serves no query: `id` is the primary key, and the doc says it stays only because "the composite foreign keys of the thread tables need it". A plain foreign key `item_id` to `items(id)` with cascade keeps the delete behaviour. One thing is lost: the composite key also refuses a thread row on an Item that is not from X, which only a hand-made Export or a bug could bring. If he wants that refusal, Restore can check it.
+- Needs a step first: take a new Export after the change, because the table layout in the Export changes
+
+### P23-4 Start rows in `sqlite_sequence`
+- Kind: removal
+- What / which older thing it serves: The baseline copied the nine zero counters that table rebuilds in the 28 older migrations happened to leave behind (#1400 "builds the schema and the first rows of the 28 migrations before it, compared object by object"). Four of the named tables and `pins` no longer exist.
+- Places: `migrations/0000_library.sql:1620-1629`; the clean-up of the dropped names in `migrations/0002_one_digest.sql:147`
+- Proof: SQLite creates the row at the first insert into an AUTOINCREMENT table. `items`, `highlights`, `topics`, `tags`, `jobs` and `tidyings` have no start row and work. The one writer, `raised` in `src/features/backup/core/restore-sequences.ts:17-36`, inserts the row when it is absent, and the Export manifest takes only the rows that exist (`export-format.ts:184`, schema is a free record). I ran all migrations with and without the statement: same schema, and the first `agent_tokens` id is 1 in both.
+- Needs a step first: none. Do not write the statement into the new baseline
+
+### P23-5 Objects that 0000 creates only for later files to drop
+- Kind: removal
+- What / which older thing it serves: The chain of migrations as a whole. 0000 still builds the Log, Proposals, Pins, Topic pages, the Obsidian copy, the Reddit account, the OpenRouter connection, `catalog_version` and the old Provider columns, which 0002 to 0006 drop or rebuild.
+- Places: `migrations/0000_library.sql` (all of it), `migrations/0005_search_vocab.sql` (one statement that belongs into the baseline)
+- Proof: Running all nine files on an empty database leaves none of these objects. The final schema, with P23-1 to P23-4 taken out, is the new baseline. `search_vocab` itself is current: `src/features/item/core/search-near.ts` reads it for close matches.
+- Needs a step first: the owner's databases must be moved to the new baseline's ledger (roadmap item 1)
+
+### P23-6 A place in the tree for the "more" mark of a thread
+- Kind: removal
+- What / which older thing it serves: Reddit threads had a "more comments" mark under any comment. An X thread has at most one such mark, always at the end of the top level.
+- Places: `src/core/contract/comment-view.ts:114-118` (`row.parentId === null || shown.has(row.parentId)`) and `:126` (copies `parentId` and `depth`); `src/core/contract/comment-node.ts:25` (the `parentId` and `depth` of `more` are always null and 0)
+- Proof: The only maker is `moreNode` (`src/features/source/core/thread-rows.ts:16-30`), which sets `parentId: null` and `depth: 0`, called once by `threadNodesOf` (`thread-parse.ts`). So the second half of the condition never runs. It came with stored Reddit threads (#109, cc67dbce). The mark itself stays, because an X read with missing replies shows it. The client reads `node.depth` and `node.parentId` of every kind, so the smallest change is to drop the second half of the condition.
+- Needs a step first: none
+
+### P23-7 Comments without an author, and comments of a Source other than X
+- Kind: removal
+- What / which older thing it serves: Reddit comments in the Reader, among them those of deleted accounts.
+- Places: `web/src/reader/KeptComment.tsx:95` (`source === "x" && comment.author !== null`), `:102-108` (`source !== "x"`, `cm-author` with `handleOf`), the prop `source` that `web/src/reader/Comments.tsx` hands down through `CommentTree`, `Thread`, `Replies`, `Row` and `Node`; `src/core/contract/comment-node.ts` (`author: z.string().nullable()` of `comment`); `repliesToggleLabel` keeps its null case, because a stub has no author
+- Proof: Comments come from `thread_comments`, whose rows belong to X Items only (P23-3). Every X reply has an author: `ReplyEntry.author` is a `string` and `x-wire.ts:76` requires a handle. The column is null only in the "more" row. A row whose author is hidden (`thread-read.ts`, `keptRowsOfItems`) is not readable and becomes a `stub`, not a `comment`. So the author line with `cm-author` is never drawn and the null test is always false.
+- Needs a step first: the Reddit comments in his database must be gone, which `0002_one_digest.sql` did if it ran
+
+### P23-8 `excerpt` and `description` in every Item answer
+- Kind: unsure
+- What / which older thing it serves: They filled the Cover of a Grid card without a picture (#924, 76c40453). The new Styles (#1140, 5218ebc4) dropped that Cover.
+- Places: `src/core/contract/item-wire.ts:72-73`; `src/features/item/core/item-view-columns.ts:13`, `:23-24`; `coverExcerpt`, `coverExcerptOfPair` and its cache in `src/features/item/core/cover-excerpt.ts`; `src/features/item/core/cover-sources.ts`
+- Proof: No file in `web/src`, `extension/` or `bot/` reads `item.excerpt` or `item.description`; the repository description in the Reader comes from `repository` of the detail. `git log -S'excerpt' -- web/src` ends with #1140. The CHANGELOG already removed other fields "that the web app, the Extension and the Threadsift bot do not read". Unsure only because `GET /api/v1/items` is also the address for the owner's own agents, and the two fields carry no description there. `firstHighlightLine` in the same file stays, because the list row shows it.
+- Needs a step first: he confirms that no agent or script of his reads the two fields
+
+### P23-9 Sentence about Grid cards in the API text of `highlightLine`
+- Kind: removal
+- What / which older thing it serves: The Grid view before #1140.
+- Places: `src/core/contract/item-wire.ts:19`, last sentence of HIGHLIGHT_LINE_DESCRIPTION ("Grid cards share the title cell height, ..."); the name `COVER_CHARACTERS` at `:17` is from the same Cover
+- Proof: No other file of `src/`, `web/`, `design/` or `docs/` speaks of a Grid card. The sentence explains the layout of a screen that no longer exists to readers of the API document.
+- Needs a step first: none
+
+### P23-10 `id="results"` above the library list
+- Kind: removal
+- What / which older thing it serves: The label of the list region of the former list head, from before the new Styles (#1140).
+- Places: `web/src/frame/ListParts.tsx:5` (RESULTS_ID), `web/src/library/ListTools.tsx:7`, `:32`
+- Proof: Nothing names it: no `aria-labelledby`, `aria-describedby`, link, script, style or test uses `RESULTS_ID` or `#results` besides these lines. The hidden paragraph with the count stays, only its id and the constant go.
+- Needs a step first: none
+
+### P23-11 `data-choice` on a radio row
+- Kind: removal
+- What / which older thing it serves: A hook for a style or script of an earlier Provider picker; its last users went in the changes around #1439 (6a584e54).
+- Places: `web/src/settings/ChoiceList.tsx:91`
+- Proof: The attribute occurs once in the whole repository. No stylesheet, script, test or smoke run selects it.
+- Needs a step first: none
+
+### P23-12 Cancel of a failed undo as if nothing was written
+- Kind: removal
+- What / which older thing it serves: A path that no state reaches: from `cancel-failed` straight to `cancelled`, and an undo of a Restore that wrote nothing. Not linked to an older version with certainty; dead code in the sense of the brief.
+- Places: `migrations/0000_library.sql:1209` (`restores_update_guard`, the pair `'cancel-failed to cancelled'`); `src/features/backup/core/restore-lifecycle.ts:16` and `:27` (`cancelUnwritten.from` shares STOPPABLE, which holds `cancel-failed`); `src/features/backup/core/restore-undo.ts:48` (`if (!run.wrote) return endedUnit(... "undone")`)
+- Proof: `cancelling` is entered only by `undoStarted`, which needs `wrote = 1`, and `cancel-failed` only from `cancelling`. `libraryWritten` is the only writer of `wrote` and sets it to true; nothing sets it back, and a new row starts as 0. So `wrote = 0` never meets `cancel-failed` or an undo job. A cancel of a `cancel-failed` Restore goes through `undo` (`cancel-failed to cancelling`), which stays.
+- Needs a step first: none
+
+### P23-13 Kind `release-wake`, which wakes the bot with a throw-away Digest
+- Kind: removal
+- What / which older thing it serves: Installed bot releases that look for an update only after they answered a task, not at a ping. So the Instance sends them a sample Digest whose answer is thrown away.
+- Places: `migrations/0000_library.sql` (`ai_tasks.purpose`, `ai_tasks.release`, `ai_tasks_purpose_check`); `src/core/schema/ai-task-tables.ts:7`, `:31-38`; `src/features/ai/core/bot-release-wake.ts`; `src/core/ai-tasks/ai-task-lifecycle.ts:148`; `src/features/ai/core/ai-task-writes.ts:14`; `src/features/ai/core/bot-task-start.ts:46`; `src/core/compose/tick.ts` (wakeBotForRelease)
+- Proof: Roadmap item 3 says that once the bot's script looks for an update at a ping, "a release sends the ping instead of a Digest task for a sample text whose answer is thrown away". The purposes `work` and `verify` stay. This is not dead today: the bot of this commit still needs the task, so the column and the purpose go only together with the bot change.
+- Needs a step first: publish a bot release that checks for updates at a ping, and update his Bot to it
+
+### P23-14 Named import cursors next to the bookmark window
+- Kind: unsure
+- What / which older thing it serves: The cursor of the bookmark sync before #911 (a6bbff8a), when the bot sent `import` with a batch. Today's bot keeps its place in `bookmark_window`.
+- Places: table `imports` in `migrations/0000_library.sql`; `src/core/schema/import-tables.ts:7-11`; `src/core/contract/import-contract.ts` (ImportNameSchema with its reserved name, GuardedImportSchema, UnguardedImportSchema, ImportStateSchema); `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts` (`GET /api/imports/{name}`); `import` in the request and answer of `src/core/contract/batch-wire.ts:17`, `:33`; `src/features/paste/core/batch-paste.ts:266-288`; `imports` in `src/features/backup/core/backup-tables.ts:151`; its three triggers; `test/batch.test.ts`, `test/restoring.test.ts`, `test/token-budget.test.ts`
+- Proof: The script calls only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), and neither the web app nor the Extension sends `import`. So no client of this repository writes a row of `imports`. The read route also did not move to `/api/v1` with the calls for agents (#1449). Unsure because `import` is an accepted field of `POST /api/v1/items/batch`, which an agent or script of the owner can use.
+- Needs a step first: he confirms that no script of his stores a cursor; his Bot runs a release with the bookmark window
+
+### P23-15 A patch release refuses a migration
+- Kind: removal, my choice
+- What / which older thing it serves: Instances that follow an image tag such as `1.4`, so that a patch never changes their database and can be rolled back. No stable release and no follower exists.
+- Places: `tools/release.ts` `patchBaseline`, `refuseMigrations`, the use in `planRelease` (with `fetchMissing`) and the second half of `check`; `beforeFirstStable` in `tools/release-versions.ts:85-88`, used in `tools/release.ts` only to keep that check quiet before v1; `fetchTag` and `migrationChanges` in `tools/release-git.ts`; `docs/architecture/ci-releases-and-rollback.md:146`
+- Proof: It acts only when a stable tag exists, and none does (`git tag` holds only `bot-v*` tags), so today it never refuses anything. What he loses: the promise that a patch is safe to install and to undo without a database change. It is a rule for future releases, not support for a past one, so keeping it is reasonable.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/release.ts:81-88` "no stable release exists yet": it decides the number of the first release, which is still ahead.
+- `tools/release-versions.ts` release candidates, `packageFile` and the image label: each has a current file or tag.
+- `src/core/jobs/scheduled-run.ts`: all four task names and all helpers have current callers.
+- `items.kind` `reddit-comment`: a link to one Reddit comment still makes it (`links.ts:153`), and the row shows "Saved comment".
+- `items.reason` values `timeout` and `network`: `settle` still writes them through `isRetryable`.
+- `digest_marker` `interrupted`: a Restore writes it for a Digest that was open during the Export.
+- `thread_comments.score`, `depth`, `parent_id`, `eligible`: X replies use them for the order, the tree and the dropped replies.
+- `guards` values 0, 2, 3 and 4: every kind of refusal has a caller; the missing 1 is the value that passes.
+- Indexes `highlights_created_at`, `notes_updated_at`, `exports_state`: EXPLAIN QUERY PLAN shows that the Highlights page and the change triggers use them.
+- `search_parts_write_once`: it refuses a wrong write of today's code, because the word index would go out of step.
+- `restores_insert_guard` and the other pairs of `restores_update_guard`: each pair is a current move.
+- `age-groups.ts` "Older", `data-topic="none"`, ghost rows, `reload-failed`: current screens.
+- `worker-adapters.test.ts` delay of 7 days cut to one day: it is the limit of the Cloudflare queue.
+- `web/src/base/serial-queue.ts`: it orders quick changes of the look and of Highlights in one tab.
+
+## Files
+- read: /home/user/ts-src/tools/release-versions.ts
+- read: /home/user/ts-src/tools/release.ts
+- read: /home/user/ts-src/src/core/jobs/scheduled-run.ts
+- read: /home/user/ts-src/web/src/base/serial-queue.ts
+- read: /home/user/ts-src/vitest.worker.config.ts
+- read: /home/user/ts-src/test/worker-adapters.test.ts
+- read: /home/user/ts-src/tools/worker-headers.ts
+- read: /home/user/ts-src/smoke/worker-server.ts
+- read: /home/user/ts-src/migrations/0000_library.sql
+- read: /home/user/ts-src/migrations/0005_search_vocab.sql
+- read: /home/user/ts-src/web/src/settings/ChoiceList.tsx
+- read: /home/user/ts-src/web/src/library/EmptyLibrary.tsx
+- read: /home/user/ts-src/web/src/library/EmptyResult.tsx
+- read: /home/user/ts-src/web/src/frame/FilterChips.tsx
+- read: /home/user/ts-src/web/src/frame/FilterDialog.tsx
+- read: /home/user/ts-src/web/src/frame/FilterGroups.tsx
+- read: /home/user/ts-src/web/src/frame/FilterRow.tsx
+- read: /home/user/ts-src/web/src/frame/Filters.tsx
+- read: /home/user/ts-src/web/src/library/ItemGroups.tsx
+- read: /home/user/ts-src/web/src/library/ItemRow.tsx
+- read: /home/user/ts-src/web/src/library/ItemRowLines.tsx
+- read: /home/user/ts-src/web/src/library/ItemRowParts.tsx
+- read: /home/user/ts-src/web/src/library/ItemRowTitle.tsx
+- read: /home/user/ts-src/web/src/app/Library.tsx
+- read: /home/user/ts-src/web/src/library/LibraryContents.tsx
+- read: /home/user/ts-src/web/src/library/LibraryFilters.tsx
+- read: /home/user/ts-src/web/src/library/LibraryMasthead.tsx
+- read: /home/user/ts-src/web/src/library/LibraryPaste.tsx
+- read: /home/user/ts-src/web/src/app/LibraryScreen.tsx
+- read: /home/user/ts-src/web/src/library/ListBody.tsx
+- read: /home/user/ts-src/web/src/frame/ListParts.tsx
+- read: /home/user/ts-src/web/src/library/ListRows.tsx
+- read: /home/user/ts-src/web/src/library/ListTools.tsx
+- read: /home/user/ts-src/web/src/frame/LoadingFilters.tsx
+- read: /home/user/ts-src/web/src/library/LoadingLibrary.tsx
+- read: /home/user/ts-src/web/src/library/Marked.tsx
+- read: /home/user/ts-src/web/src/library/RowMatch.tsx
+- read: /home/user/ts-src/web/src/kit/SearchField.tsx
+- read: /home/user/ts-src/web/src/library/ServiceLines.tsx
+- read: /home/user/ts-src/web/src/settings/SettingsList.tsx
+- read: /home/user/ts-src/web/src/library/SkipButton.tsx
+- read: /home/user/ts-src/web/src/library/SortSelect.tsx
+- read: /home/user/ts-src/web/src/library/Tidied.tsx
+- read: /home/user/ts-src/web/src/library/WallPeek.tsx
+- read: /home/user/ts-src/web/src/library/WithBreaks.tsx
+- read: /home/user/ts-src/web/src/library/age-groups.ts

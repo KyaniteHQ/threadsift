@@ -1,0 +1,123 @@
+# Y04
+
+Read at commit d87f10a4. "Baseline step" below means: make a fresh Export, prove that it restores, then rebuild the Instance's database on the new single baseline (roadmap item 1). Every real database has run `0000` already, so editing its text changes only new databases.
+
+### Y04-1 Objects that `0000_library.sql` creates and a later migration drops or rebuilds
+- Kind: removal
+- What / which older thing it serves: The file builds the schema of 28 December; `0002`, `0004` and `0006` then take parts of it away. A new database creates and drops them for nothing, and only a database made between those migrations needs the steps.
+- Places: in `migrations/0000_library.sql`:
+  - dropped tables: `catalog_version` :115, `disagreement_pins` :158, `proposals` :265, `highlight_lost_proposals` :278, `items_disagree_proposals` :368, `log_entries` :431, `log_start` :459, `merge_runs` :487, `mirror_files` :498, `mirror_notes` :508, `openrouter_connect_transactions` :536, `overview_gap_proposals` :550, `pins` :585, `reddit_account` :603, `reddit_settings` :622, `tag_merge_proposals` :708, `topic_checks` :775, `topic_merge_proposals` :781, `topic_pages` :799, `vault_settings` :808, each with its indexes and triggers, and the seed rows :1614 and :1618
+  - dropped columns: `items.resurfaced_on` :49 with its index :71, `database_identity.no_older_on` :124, `digests.summary` :140, `supplied_digests.summary` :699
+  - renamed column: `items.read_to_end` :50, now `opened`
+  - rebuilt tables: `jobs` :388 (`topic_id`, four job kinds, two indexes :415 and :417), `settings` :672 (`base_url`, `sealed_key`, HTTP and Workers AI checks), `threads` :749 (`archived_at`, `linked_url`, `post_link`, Source `reddit`)
+  - rebuilt index: `exports_one_live` :195
+- Proof: `migrations/0002_one_digest.sql:13-220`, `0006_tidy.sql:9-80` and `0001_daily_copy.sql:1-5` drop or replace each of them, and no table file in `src/core/schema/` declares them.
+- Needs a step first: baseline step.
+
+### Y04-2 `items.reading_progress` and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: The stored reading position, which `0002` emptied when `opened` replaced it. The column is always NULL.
+- Places: `migrations/0000_library.sql:48` (column and `items_reading_progress_check`), `:55` (`items_read_at_end_check`); `src/core/schema/item-tables.ts:27-33`, `:54`, `:64-67`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` stays there); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`); the sentence in `docs/architecture/database-and-search.md:38`
+- Proof: No code in `src/` or `web/` reads or writes `readingProgress`. `0002_one_digest.sql:212` sets it to NULL everywhere. The doc says that it stays only because a migration must not rebuild `items`, and a new baseline rebuilds nothing. `items_read_at_end_check` is always true while the column is NULL.
+- Needs a step first: baseline step. An Export does not hold the column, so nothing is lost.
+
+### Y04-3 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: Stored Reddit comments, which ended with "save a Reddit link with its title only".
+- Places: `migrations/0000_library.sql:744`; `src/core/schema/thread-tables.ts:63` (the literal list `["reddit", "x"]`; the sibling at `:33` already uses `THREAD_SOURCES`); the end of `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts:40`, which leaves `reddit` out of its values because of this gap (`:39` has it for `threads`)
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `0002_one_digest.sql:153` deletes every Reddit row. The only inserts are `src/features/item/core/thread-store.ts:104` and Restore. With the narrow CHECK the database itself refuses such a row.
+- Needs a step first: baseline step.
+
+### Y04-4 The filter `thread_comments.source = 'x'` in three queries
+- Kind: removal
+- What / which older thing it serves: It kept Reddit comments out of the X check and out of X removals while both Sources shared the table.
+- Places: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`
+- Proof: Every row is an X row (see Y04-3), so the condition is always true. The condition `kind = 'comment'` beside it stays, because it leaves out the "more" row.
+- Needs a step first: none beyond `0002`, which already deleted the Reddit rows. Best done together with Y04-3.
+
+### Y04-5 Seed rows in `sqlite_sequence`
+- Kind: removal
+- What / which older thing it serves: Nine counters at 0. They copy what the table rebuilds of the older migration chain left behind, so that the baseline of #1400 equalled the chain before it.
+- Places: `migrations/0000_library.sql:1619-1629`
+- Proof: SQLite adds the row itself at the first insert. On a throwaway database built without the statement, the first `agent_tokens` id was 1, the same as with it. Most AUTOINCREMENT tables (`items`, `topics`, `tags`, `highlights`, `exports`) never had a seed row, so Export and Restore already handle a missing one: `src/features/backup/core/export-format.ts:177-184` lists only the rows that exist, and `raised` in `src/features/backup/core/restore-sequences.ts:17-37` inserts a missing one. Five of the nine names (`disagreement_pins`, `log_entries`, `mirror_notes`, `pins`, `proposals`) belong to dropped tables, and `0002:147` deletes those rows again. Rebuilds in b18827cf carried these counters; d912940c wrote them into the baseline, whose message says it was compared object by object with the 28 migrations before it.
+- Needs a step first: none for new databases. Do it with the baseline step.
+
+### Y04-6 Trigger `settings_revision_delete`
+- Kind: removal
+- What / which older thing it serves: It raises the revision of the AI settings when the row in `settings` is deleted. Nothing deletes that row.
+- Places: `migrations/0000_library.sql:1455-1457`, created again in `migrations/0002_one_digest.sql:81-83`
+- Proof: The only statements on `settings` in `src/` are the read in `src/features/ai/core/ai-load.ts:38` and the upsert in `src/features/ai/core/provider-row.ts:49`. There is no raw SQL delete, no foreign key into the table, and Restore does not write it (it is not in `BACKUP_TABLES`). A search of the history of `src/` for `delete(settings)` finds nothing either. The insert and update triggers stay: the upsert fires them.
+- Needs a step first: baseline step (or a migration with `DROP TRIGGER`).
+
+### Y04-7 Triggers `item_revisions_item_tags_update` and `item_revisions_related_items_update`
+- Kind: removal
+- What / which older thing it serves: They raise an Item's revision when a row in `item_tags` or `related_items` is updated in place. Merging two Tags did that for `item_tags` until Proposals were removed (f83b25e0).
+- Places: `migrations/0000_library.sql:1243-1245`, `:1435-1437`; `src/features/item/core/item-revision-triggers.ts:30-31` (`events: EVERY_EVENT` becomes insert and delete, as `thread_comments` at `:33` already names only its event)
+- Proof: No code updates either table. `item_tags` is written only in `src/core/digest-state/item-tags.ts:14-30` and `related_items` only in `src/features/related/core/related-write.ts:20-21` and `related-links-dropped.ts:14`, always as delete and insert. Restore inserts with `onConflictDoNothing` (`src/features/backup/core/restore-rows.ts:98`). Their foreign keys only cascade or refuse, so none of them updates a row. `git log -S"update(itemTags)"` ends at f83b25e0.
+- Needs a step first: baseline step.
+
+### Y04-8 `library_changes_*_update` on tables whose rows are never updated
+- Kind: unsure
+- What / which older thing it serves: They note a changed row for a running Export. For `topics`, `tags`, `item_aliases`, `item_tags`, `related_items`, `supplied_digests`, `digest_x_posts` and `pending_pages` no code updates a row, so these eight never fire.
+- Places: `migrations/0000_library.sql:946`, `:1012`, `:1057`, `:1181`, `:1227`, `:1383`, `:1422`, `:1472`; generator `src/features/backup/core/library-change-triggers.ts:80-103`
+- Proof: There is no `.update(...)`, `onConflictDoUpdate` or `SET NULL` foreign key on these tables in `src/`. `x_authors` is not in the list, because `ON DELETE set null` of its picture updates it. Unsure because the generator gives each exported table the same three triggers as a safety net, and the origin is not an older build, except for `item_tags` (see Y04-7). Without them a later in-place update would be missing from a running Export without an error.
+- Needs a step first: baseline step.
+
+### Y04-9 Column default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `ALTER TABLE ... ADD ... NOT NULL` needed a default for the Digests that existed before `0002`.
+- Places: `src/core/schema/digest-tables.ts:36-38`, `migrations/0002_one_digest.sql:206` (outside this share; the baseline `digests` at `0000:136` takes the column over)
+- Proof: The one insert (`src/core/digest-state/digest-stored.ts:145`) is called only from `src/features/digest/core/digest-writes.ts:29`, whose input type requires every column, and Restore requires the column of each row (`src/features/backup/core/backup-tables.ts`, `digests`). The repository's own rule says to give a default only when an insert leaves the column out (`docs/architecture/database-and-search.md`, Migrations). NOT NULL then refuses a forgotten value. Tests that insert without the column must name it: `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`.
+- Needs a step first: baseline step.
+
+### Y04-10 Class name `gh-steps`
+- Kind: removal
+- What / which older thing it serves: The class was made for the setup guide of the GitHub token (5df10b8a) and reused by the owner key reset. Only the reset still uses it. This is a rename; the style itself is needed.
+- Places: `web/src/access/ResetInstructions.tsx:25`, `web/src/access/access.css:167`, `:174`
+- Proof: A search for `gh-` in `web/src` and `design` finds only these three places.
+- Needs a step first: none.
+
+### Y04-11 Refusal code `unsupported-reddit` as an answer
+- Kind: unsure
+- What / which older thing it serves: #1438 added the code "because an installed older Extension still sends" a `page` for a Reddit link. Today's Extension sends such a link without a page.
+- Places: `extension/lib/refusal.ts:41` (the case that maps it to "failed"); `src/core/contract/supplied-page.ts:14`, `:34`; the name in `src/features/paste/http/save-route-text.ts:12`
+- Proof: The commit message of 1a54df54 gives the reason. `extension/lib/save.ts:56` returns before the capture for each Reddit tab, so the Extension never gets this code, and the web app only compares `gone` and `refused-host` (`web/src/store/api.ts:98-102`). Unsure because the API documents the code for agents, which can send a `page` for a Reddit link today. The refusal itself stays in any case: `pageHostRefusal` also keeps plug-ins away from Reddit (`src/features/fetch/core/fetch-read.ts:15`, `plugin-fetch.ts:72`). Without the code the answer would still be 400 with the sentence `NOT_A_PAGE_LINK`.
+- Needs a step first: install today's Extension.
+
+### Y04-12 Test requests in the form of the old Reddit fill
+- Kind: removal
+- What / which older thing it serves: `content` as a list together with `fill: true` is how the older Extension filled a Reddit Item. Both forms ended with 1a54df54.
+- Places: `test/extension-refusals.test.ts:57-63` with its expected second `"failed"`; `test/batch.test.ts:197-198` (both outside this share, found from `refusal.ts`)
+- Proof: No schema in `src/` has the field `fill`, and `content` is one string (`src/core/contract/save-wire.ts:9`). The first test now gets the general schema error, the second the general refusal of an unknown field. If the batch test should keep a case for an unknown field and for a wrong type, use neutral ones.
+- Needs a step first: none.
+
+## Looked old but stays
+- `thread_comments.source`, `threads.source` and the index `items_id_source` (`0000:59`, `:728`, `:751`): the Source has one value now, but the composite foreign key refuses a thread on an Item that is not from X, for example from a forged Export.
+- `thread_comments.score`: holds the likes of an X reply and orders the comments for the Digest (`thread-selection.ts:71`).
+- Comment kind `more` and its NULL author and body: `moreNode` writes it when replies are missing.
+- `items.community` and the two Reddit kinds: a Reddit link still gets its title, author and community from the embed service.
+- `highlights_created_at` and `notes_updated_at`: the query plan of the Highlights page uses both.
+- `exports_state`, `ai_tasks_executor_state`, `item_file_objects_run`, `jobs_by_item`, `library_changes_table_seq`: the query plans of current queries use them.
+- `ai_settings_revision` seed row (`0000:1612`) and `database_identity` seed row (`:1616`): a new database needs both.
+- Restore triggers `restores_insert_guard` and `restores_update_guard`: they refuse invalid states and recognise no old form.
+- `media.outcome = 'failed'`, `digest_marker` `interrupted` and `gave-up`, `reason` `rate-limited`: current code writes each.
+- `PlacedText.columns` may be null (`post-text-files.ts:8`): `TEXT_UNCHANGED` in `fetch-content.ts:18` uses it.
+- `delete-refused` in `extension/lib/refusal.ts:55`: a token without the delete right gets it today when a Save would replace a stored page.
+- `unknown-token` and `too-large` in the switch of `refusedState` (`refusal.ts:39-40`): the shared code list holds them and the switch has to be complete.
+- `unsupported-github`, `unsupported-x` and `unsupported-short` in `refusal.ts:34-37`: today's Extension sends a page for such a tab and shows the reason.
+- `reads` and `stopped` in `ApiRead` (`x-api-stored.ts:16-17`): `x-api-publish.ts` ranks the same reads again when the stored replies changed.
+- `/index.html` 307 and `/robots.txt` 404 in `smoke/document-checks.ts:15-16`: they check today's answers of both targets.
+
+## Files
+- `~/.cache/threadsift-compat/src/migrations/0000_library.sql`: read
+- `~/.cache/threadsift-compat/src/web/src/access/ResetInstructions.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/post-text-files.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-stored-replies.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/shown.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-task.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/shown-face.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupSteps.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-thread-refusals.test.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/document-checks.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/refusal.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-stored.ts`: read

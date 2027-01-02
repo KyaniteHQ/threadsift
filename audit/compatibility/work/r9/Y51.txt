@@ -1,0 +1,97 @@
+# Share Y51
+
+### Y51-1 `items.reading_progress` and the two CHECKs that the Restore test skips
+- Kind: removal
+- What / which older thing it serves: The column of the removed reading-progress feature, always NULL, with the CHECKs `items_reading_progress_check` and `items_read_at_end_check`. It survives only because the migration for earlier libraries could not rebuild `items`.
+- Places: in the share `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`) and its only use in the filter at `:160`. Chain: `src/core/schema/item-tables.ts:19-20` (min and max), `:30-33` (`readingProgressColumn`), `:54`, `:64-67`; `src/features/item/core/item-revision-triggers.ts:8` (name in `READING_COLUMNS`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:55`.
+- Proof: A search for `readingProgress|reading_progress` finds no write and no read of the value in `src`, `web` or `extension`, only the places above. The test says it too: "no code writes the column and no Export holds it". Commit 71e9f1fc gives the reason: "D1 can drop no column that has a check of its own, so `items.reading_progress` stays and is empty". A new single baseline has no such limit. When both CHECKs go, `NOT_COMPARED` is empty, so the constant goes and `declared` becomes `names`.
+- Needs a step first: yes. The column goes with the new baseline (roadmap item 1), and the owner converts his databases once.
+
+### Y51-2 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: `thread_comments_source_check` accepts `reddit`, from when Reddit comments were stored. Only X threads are stored now.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); in the share `test/restore-row-rules.test.ts:40`, where the `thread_comments` group leaves `reddit` out while the `threads` group at `:39` has it; second half of the sentence `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). Every comment row copies the Source of its Item and is written beside a `threads` row in the same batch (`src/features/item/core/thread-store.ts`, `threadWrites`), and `threads_source_check` already takes only `x` (`thread-tables.ts:33`). Commit 71e9f1fc replaced `listed(THREAD_SOURCES)` with the literal list when it cut `THREAD_SOURCES`, and its doc line says the CHECK "still names Reddit". With the CHECK on `x` alone, the database refuses a Reddit row, and the test can use `["x", "reddit", UNKNOWN]` in both groups.
+- Needs a step first: yes, the same new baseline as Y51-1. `migrations/0002_one_digest.sql:153` deletes the Reddit rows, so each database has to be past that migration.
+
+### Y51-3 `source` of `threads` and `thread_comments` has one possible value
+- Kind: unsure
+- What / which older thing it serves: The two columns told Reddit threads from X threads. Since 71e9f1fc every row holds `x`.
+- Places: `src/core/schema/thread-tables.ts:23,33,41,63` and both composite foreign keys; `src/core/contract/item-contract.ts:14-16`; always-true filters `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; unique index `items_id_source` (`src/core/schema/item-tables.ts:72`, needed only by those foreign keys, `docs/architecture/database-and-search.md:64`); `src/features/backup/core/backup-tables.ts:36` and the `source` of `thread_comments` below it; in the share `test/restore-row-rules.test.ts:39-40`.
+- Proof: The three filters cannot exclude a row that today's build writes, so they are dead once Y51-2 is done. The columns are less clear: with the foreign key on (`item_id`, `source`) they make the database refuse a thread on an Item that is not an X post. I found no current writer that needs this refusal, but I did not prove that none does, and Restore also relies on table rules. The owner can drop the filters alone and keep the columns.
+- Needs a step first: for the filters, Y51-2. For the columns, the new baseline and a fresh Export, because the Export layout changes.
+
+### Y51-4 Default for a missing `post.quoted` in an answer of the Grok Bot
+- Kind: removal
+- What / which older thing it serves: `XBotThreadSchema` reads a thread without `quoted` as a thread that quotes nothing. This serves a bot from before bot-v8, which did not know the field.
+- Places: `src/core/contract/x-wire.ts:125`, only the `.default([])` of `quoted` in `XBotThreadSchema`.
+- Proof: Commit 80193886 added the field and says: "it defaults to empty, so a Paste, a bot answer or a check stored before it reads as before". The bot learned the field one day later in 9b0f384e (bot-v8). Today's skill always sends it: "Send `"quoted": []` when the post quotes nothing" (`bot/skills/threadsift/SKILL.md:73`). Only the bot's `x_intake` answer uses this schema (`src/features/x/core/x-thread.ts:218`, `src/features/x/core/x-intake-answer.ts:60`). `XThreadSchema` sets its own `quoted`, so a Paste does not change. Afterwards the strict schema answers `invalid` with the field named, and the skill fixes its answer once. What is lost: a bot that forgets the field against its instructions gets that refusal instead of a silent "quotes nothing". Tests that send the bot path a thread from `test/x-thread-fixtures.ts:34` (`thread()`, which has no `quoted`) need the field.
+- Needs a step first: yes, the owner's Bot runs the current release of its files and skill.
+
+### Y51-5 Second filter on the photo addresses of a stored thread
+- Kind: removal
+- What / which older thing it serves: `StoredPhotoUrls` runs `onlyXImages` again each time a waiting X check is read from `x_verifications`. It can change only a row that was stored under other photo rules.
+- Places: `src/core/contract/x-wire.ts:40-42` (`PhotoUrls`, `StoredPhotoUrls`), used at `:65`, `:82`, `:95`. The transform stays in `WirePhotoUrls` (`:44`).
+- Proof: `x_verifications.thread` has two sources, and both filter first: the bot's answer through `WirePhotoUrls`, and the X API through `photosOf` (`src/features/x/core/x-api-map.ts:82`, used at `:137`, `:184`, `:209`). Later steps only keep a list or empty it (`src/features/x/core/x-replies-ranked.ts:179`), and `verificationAdvanced` writes back what was read. `onlyXImages` (`src/core/contract/x-images.ts:41`) gives its own output back unchanged. No Export holds the table, so Restore cannot fill it. A plain `z.array(z.string()).readonly()` reads every row of today's build. The download has its own check of the address (commit cc91bdfd).
+- Needs a step first: yes, let the waiting X checks finish on the current build, or confirm that `x_verifications` is empty.
+
+### Y51-6 `callback_hash is not null` when a Verify waits for its task
+- Kind: removal
+- What / which older thing it serves: `readTask` reads the Verify task only when it has a callback hash. The condition kept a Verify from taking an AI task that a Restore had brought back under the same id, from when the Export held `ai_tasks`.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81`, with the imports `and` and `isNotNull` at `:1` when nothing else uses them.
+- Proof: Commit a9a050a2 added it for "a callback hash, which a restored task never does [have]". No backup table is `ai_tasks` any more: a search for it in `src/features/backup` finds only the delete at the start of a Restore and the end of superseded tasks. The awaited id always comes from `startBotTask`, which always stores a hash (`src/features/ai/core/bot-task-start.ts:88`), and no code sets the hash back to NULL. Another task cannot get the id: it is AUTOINCREMENT, Restore only raises counters, with `max()`, and only those of backup tables (`src/features/backup/core/restore-sequences.ts:17-45`). The check `task === null` at `:120` stays, because a Restore that starts during a Verify deletes the row.
+- Needs a step first: none
+
+### Y51-7 Unused icon `search`
+- Kind: removal
+- What / which older thing it serves: The drawing of the search icon from the look before the six Styles. Nothing shows it.
+- Places: `web/src/kit/Icon.tsx:20`
+- Proof: `Icon` takes its name only as a literal key of `PATHS` (`:35`), and no file in `web/src` or `extension` passes `search`; the only quoted `"search"` strings are an input type, an `enterKeyHint` and a field name (`web/src/kit/SearchField.tsx:55,59`, `web/src/store/view-text.ts:44`). The last use of `name="search"` went in 5218ebc4 ("replace the look with six Styles and redo every page").
+- Needs a step first: none
+
+## Looked old but stays
+- `test/bot-release-wake.test.ts` and the wake for a newer bot release: this is how today's Bot learns of any release. Roadmap item 3 replaces the sample Digest task with a ping, but only once the Bot looks for an update on a ping.
+- `bot/RELEASE.sha256`: the manifest of the current release. The Instance compares it before a wake, and `tools/bot-release.sh` writes and checks it.
+- `src/core/contract/x-wire.ts:134` `.default([])` of `quoted` in `XThreadSchema`: the API text for `content` (`src/features/paste/http/save-route-text.ts:9`) does not name `quoted`, so a caller that follows it leaves the field out.
+- `src/core/contract/x-wire.ts:44,48` defaults of `images`: the skill leaves `images` out for a post with no photo, and a Paste must not send photos.
+- `src/core/contract/x-wire.ts:101-103,119` fields typed `never`: they refuse fields that only the X API reader may fill.
+- `src/core/contract/x-wire.ts` optional `authorId`, `displayName`, `profileImageUrl`, `leftOut` of a stored thread: the X API reader fills the first three and the bot cannot. `leftOut` is written only when replies were left out.
+- `src/http/task-credential.ts:12,29` the 403 for a session or an agent token: a caller that uses the wrong credential today gets it.
+- `test/access.test.ts:72-83` a `Basic` header: an unsupported scheme that any caller can send. No earlier sign-in is involved.
+- `src/features/ai/core/bot-verify-wait.ts:94` `unreachable` for an unknown refusal: a Verify whose task ends as `abandoned` or `stale` reaches it, for example when the Provider changes meanwhile.
+- `src/features/ai/core/bot-verify-wait.ts:102` `no-json`: the null case of parsing a stored answer. I did not find an input that reaches it, but the parser can return null and the code needs an answer for that.
+- `src/core/jobs/job-outcome.ts:69` `misfit`: refuses a job row without the subject of its kind.
+- `tools/extension-chrome-upload.ts:112-137` cancelling the review of an older version: the normal case of two releases close together.
+- `src/targets/node/codex-process.ts:16` the disabled features: they turn off tools of the installed Codex CLI.
+- `tools/checks/writes/source-writes.ts:74-81` names such as `tx`, `store` and `execute`: `src` uses no `tx` now, but the list tells a check which names to treat as a database in future code. It serves no older build.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/bot-release-wake.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-file-cleanup.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/task-credential.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/provider-families.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-wait.ts: read
+- ~/.cache/threadsift-compat/src/test/access.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-row-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-outcome.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/waiting-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/admission.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsPage.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Icon.tsx: read
+- ~/.cache/threadsift-compat/src/.github/workflows/check.yml: read
+- ~/.cache/threadsift-compat/src/web/src/reader/tag-hue.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/address-conditions.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-wire.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/ListParts.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/schema/schema.ts: read
+- ~/.cache/threadsift-compat/src/bot/RELEASE.sha256: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-page-paste.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-upload.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/tidy-opening.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/error-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-state.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/source-writes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/batches.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-process.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-highlight-panel.ts: read

@@ -1,0 +1,154 @@
+# S33: web paste card (part), Extension
+
+### S33-1 The Extension's reconcile of host access on install and update
+- Kind: removal
+- What / which older thing it serves: `runtime.onInstalled` runs `reconcileAccess` after a first install, an Extension update and a browser update. A first install holds no optional host, so there is nothing to drop. What it does after an update is give back hosts that the previous build still holds, for example reddit.com. The commit that dropped Reddit says so: "The Extension asks for no access to reddit.com and gives back what it holds when it updates."
+- Places: `extension/entrypoints/background.ts:14-16` (the `onInstalled` listener). `onStartup` at lines 11-13 and `reconcileAccess` in `extension/lib/access.ts:61` stay. No test, tool or doc names the listener (`grep -rn onInstalled` finds only this place outside node_modules).
+- Proof: grants are created only by `requestAccess` (`extension/lib/settings.ts:108`). Each later change message reconciles (`extension/lib/change.ts:48`). A Save that is cut short between the grant and the message leaves a stale host, and `onStartup` drops it at the next browser start. Brought in by 12ade1e9 (2026-11-13, #327), whose message says of a cut-short Save: "leaves its new host granted until the next browser start or extension update", so the update is only a second, earlier chance. 1a54df54 (2026-12-30, #1438) is the last commit that relies on it for an old build's grants.
+- Must keep working: a Save cut short after the grant is still repaired by `onStartup` and by the next Save. After the removal a leftover host can stay until the browser restarts, even when an update or a reload of the Extension comes first.
+- Needs a step first: install today's build once and restart the browser (or press Save settings), so the reddit.com access of an older build is given back. Read-only check: the browser's page for the Extension lists only the Threadsift host under site access, or `chrome.permissions.getAll()` in the worker's console names only that host.
+- Confidence: medium. The one same-build effect is the earlier repair of a cut-short Save when the Extension is reloaded or the browser updates without `onStartup`. The owner decides whether that counts.
+
+### S33-2 `content_scripts` in the Extension's manifest reader
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` collects the hosts of static content scripts, so that `reconcile` does not try to drop them. The removed Reddit parts were the Extension's only content scripts (`fill.ts`, `relay.ts`). Today's manifest declares none.
+- Places: `extension/lib/access.ts:14` (schema field), `extension/lib/access.ts:18` (`content_scripts: scripts`), `extension/lib/access.ts:22` (the `scripts` part of the set); the words "or a content script's `matches`" in `extension/store-listing.md:3`.
+- Proof: `extension/wxt.config.ts:47-54` builds the manifest with no content script, and `extension/entrypoints/` holds only `background`, `capture` (an unlisted script), `options` and `popup`, so WXT adds none. `grep -rn content_scripts` outside node_modules finds only `access.ts`. Field from 12ade1e9 (2026-11-13, #327); the content scripts went with 1a54df54 (2026-12-30, #1438).
+- Must keep working: dropping stale optional hosts. The `host_permissions` half is a separate question, see S33-3.
+- Needs a step first: none
+- Confidence: high
+
+### S33-3 `host_permissions` in the Extension's manifest reader (`requiredOrigins`)
+- Kind: unsure
+- What / which older thing it serves: a guard for hosts that the manifest requires. The manifest requires none: all hosts are optional. In a shipped build the set is always empty.
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`), `:48` and `:51` (its use), and the `z` import at `:2`; the required-host sentences in `extension/store-listing.md:3`. Kept alive by `tools/extension-chrome-save.ts:41-55` (`grantedCopy`).
+- Proof: `extension/wxt.config.ts:47-54` sets only `optional_host_permissions`. Not dead for the tools: the packaging check runs a copy of the built Extension whose manifest gets `host_permissions` for the Instance and for the article host (`tools/extension-chrome-save.ts:50-52`). Without the guard, `reconcile` would call `permissions.remove` on the article host. Browsers refuse to remove a required host, so `access` becomes `kept`, the page adds `TEXT.accessNotRemoved`, and `configure` (expects exactly `TEXT.checkWorks`) fails. WXT's dev mode also adds a required host, but no script here starts it.
+- Must keep working: `pnpm run package:extension`, which release and check workflows run.
+- Needs a step first: change how the packaging check grants its hosts, then remove the guard; otherwise keep it.
+- Confidence: high that no shipped build uses it; not run in a browser. The owner's choice whether a guard only for the packaging check is worth keeping.
+
+### S33-4 The branch for a browser without `webRequest`
+- Kind: removal
+- What / which older thing it serves: `if (!("webRequest" in browser)) return NO_WATCH;` served the first form of the address check, in which `webRequest` was an optional permission that the owner might not have granted. It is now a fixed permission in both manifests, so the API is always there.
+- Places: `extension/lib/instance-call.ts:105`. `NO_WATCH` (`:56-59`) stays, because the `catch` at `:120-125` returns it when the browser refuses a listener.
+- Proof: `extension/wxt.config.ts:50` lists `webRequest` under `permissions` for Chrome and Firefox. The message of c9415780 (2026-11-27, #822) holds both steps: first "`webRequest` is an optional permission, asked with the Instance's host at Save settings", then "`webRequest` moves to the fixed permissions". `docs/architecture/extension-and-threadsift-bot.md:10` says the same. No test loads `instance-call.ts` without it (`grep -rn webRequest` over the repository).
+- Must keep working: a refused listener still leaves the call without a cause and does not fail it.
+- Needs a step first: none
+- Confidence: high
+
+### S33-5 Picking the one field of the scopes answer
+- Kind: removal
+- What / which older thing it serves: `HeldScopesSchema = CallerScopesResponseSchema.pick({ scopes: true })` obeyed a lint rule that made the Extension pick the fields it reads, "so that an answer of another build still parsed". The answer has only the field `scopes`, so the pick gives the same schema again.
+- Places: `extension/lib/address-check.ts:11` (the constant) and `:30` (its use, which becomes `CallerScopesResponseSchema.safeParse(json)`).
+- Proof: `src/core/contract/access-wire.ts` defines `CallerScopesResponseSchema` as `z.object({ scopes })` and nothing else. The pick came with the rule in 9a7f5831 (2026-12-28, #1387), which replaced `CallerScopesResponseSchema.safeParse(json)`. d912940c (2026-12-28, #1400) removed the rule `threadsift/picked-answer-fields` with the quoted reason; `grep -rn picked-answer` finds nothing today.
+- Must keep working: the address check reads the scopes; another body is still "not an instance".
+- Needs a step first: none
+- Confidence: high
+
+### S33-6 Picking `url` from the answer to a Save
+- Kind: unsure
+- What / which older thing it serves: `SavedItemResponseSchema.pick({ url: true })` reads the address and does not check `item`. With an Instance of another build, a changed `item` would still count as saved. It also simply reads only what the popup needs.
+- Places: `extension/lib/save-request.ts:10` (`SavedSchema`) and `:18` (its use).
+- Proof: from 85d48f90 (2026-11-21, #686), "narrowed with pick where the Extension needs a subset", so it is older than the lint rule of S33-5 and was not written for other builds.
+- Must keep working: a Save answers `saved` with a link to the Item.
+- Needs a step first: none
+- Confidence: low that it is burden. Recommendation: keep, because checking a field that nobody reads adds only a way to fail.
+
+### S33-7 Test entries in the form of the older Extension
+- Kind: removal
+- What / which older thing it serves: a Save with `content` as a list and `fill: true`. That was how an Extension before 1a54df54 sent a Reddit thread. Neither form exists now: `content` is one text and `fill` is no field.
+- Places: `test/extension-refusals.test.ts:57-63` (the request) and one of the two `"failed"` entries in the expected list at `:71-79`. Also `test/batch.test.ts:198` (`fill: true` as an invalid batch entry), where `fill` now stands only for any unknown field.
+- Proof: `src/core/contract/save-wire.ts:8-14` has `content: z.string().optional()` and no `fill`. Today's Extension sends only `url` and `page` (`extension/lib/save-request.ts:12`). The first entry was kept by 1a54df54 (2026-12-30, #1438), whose message explains the list as what "the older Extension sends" and then ends it: "`content` is one text again."
+- Must keep working: the test of a refused `page` for a Reddit link (`:56`) and the batch test that an invalid entry saves nothing. In the batch test, keep an entry with an unknown field, under a neutral name.
+- Needs a step first: none. A request of the old form is still refused with 400 by the schema.
+- Confidence: high for `extension-refusals.test.ts`; medium for `batch.test.ts`, which guards a current rule with an old name.
+
+### S33-8 The refusal code `unsupported-reddit`
+- Kind: unsure
+- What / which older thing it serves: the separate `code` for a `page` sent with a Reddit link. The commit names the reason: "because an installed older Extension still sends them". Today's Extension sends a Reddit tab without a page, and turns this code into the same `failed` state as no code at all.
+- Places: `src/core/contract/supplied-page.ts:14` (enum value) and `:34` (what returns it); `extension/lib/refusal.ts:41`; `src/features/paste/http/save-route-text.ts:12` (API text). The value also reaches `src/core/contract/save-wire.ts` and `extension/lib/refusal.ts:9` through `PAGE_REFUSALS`.
+- Proof: no client in the repository tells the code apart: `extension/lib/save.ts:56` sends `{ url }` alone for a Reddit link, and `web/src/store/api.ts` (`saveLink`) reads only `gone` and `refused-host`. Quoted commit: 1a54df54 (2026-12-30, #1438).
+- Must keep working: the refusal itself. `pageHostRefusal` must still return something for a Reddit link, because `src/features/fetch/core/fetch-read.ts:15` and `src/features/fetch/core/plugin-fetch.ts:72` use it to keep plug-ins away from Reddit, and `src/features/item/core/captured-page.ts:27` uses `pageRefusal`. Without the code the answer is still 400 with the sentence "page: only a link to an article or another web page takes a page".
+- Needs a step first: none
+- Confidence: low that it should go. Agents that call the API can send a `page` for a Reddit link today, and the API text documents the code beside its X and GitHub siblings. Recommendation: keep.
+
+### S33-9 The notices "This post couldn't be read" for an X post without a reason
+- Kind: unsure
+- What / which older thing it serves: `x-unreadable` and `x-kept` show only when an X Item has `fetch` `unreadable` and no `x_note`. Every current X failure that writes `unreadable` stores a note, except one: a stored X verification that no longer parses.
+- Places: `web/src/paste/paste-card.ts:106-108`; `web/src/base/x-text.ts:47` (`XNoticeKey`), `:67-68` (texts); on the server the default `note: WithdrawnNote = null` in `src/features/x/core/x-verify-publish.ts` (`withdrawn`), its two calls without a note there (`rebuilt`) and in `src/features/x/core/x-verify-job.ts` (`attemptVerification`), and `WithdrawnNote` in `src/features/x/core/x-verify-store.ts`.
+- Proof: writers of `unreadable` for X: `x-api-answer.ts:87` and `:99`, `x-api-publish.ts:47` and the calls of `withdrawn` in `published` and `ended` all carry a note. Only the two calls for `stored.kind === "unreadable"` do not. Today's build writes the verification with the schema that reads it back, so the row is unreadable only when it is damaged or was written by a build with another form. The texts began as the general notice of the first X reader (793c7533, 2026-11-14, #335).
+- Must keep working: a verification row that does not parse still ends its job, and the Item still shows a reason. If the two texts go, give this case an existing note such as `x-unconfirmed`; otherwise `noteOf` would show the website text "Saved without a title...".
+- Needs a step first: when an old library is converted, end open X verifications first. Read-only check: `select count(*) from x_verifications`.
+- Confidence: medium on reachability; low that it is burden, because damaged rows are a refusal that stays. The Restore path was not traced.
+
+## Looked old but stays
+- `extension/entrypoints/background.ts:11-13` `onStartup`: repairs a Save that was cut short between the browser's grant and the message to the worker.
+- `extension/lib/access.ts:32-44` and the state `kept`: a browser can refuse to remove access today.
+- `extension/lib/credentials.ts:30` `"setAccessLevel" in browser.storage.local`: chooses by browser, for a supported browser without this call; it names no older build.
+- `extension/lib/credentials.ts:9-22` and `:38-51` (optional keys, failed parse, empty token, address checked again): the first run has no keys, and the rest refuses damaged storage. A key `fill` left in the owner's browser by an older build is read by nothing here.
+- `extension/entrypoints/pages.css:95-103` `@supports (position-area)`: the manifest accepts Firefox from 140, and this is the layout for a supported browser without anchor positioning.
+- `extension/lib/worker-ports.ts:23-36` (checks of `sender`): refuses a port from a script that runs inside a web page; `capture.js` runs there today.
+- `extension/lib/refusal.ts:7-11` optional `code` and `scope`: a 400 for a wrong body has no code, and only a 403 has a scope.
+- `extension/lib/refusal.ts:38-42` cases `unknown-token` and `too-large` under status 400: needed for the complete switch over the shared code list.
+- `extension/lib/refusal.ts:55` `delete-refused`: `src/features/paste/core/paste-refusal.ts` answers it when a page would replace stored text and the token lacks Delete.
+- `extension/lib/refusal.ts:34-37` codes for short, GitHub and X links: the Extension sends a page for such tabs today, and the Instance refuses it.
+- `extension/lib/address-check.ts:56-62` `not-instance`: any other website can answer at a mistyped address.
+- `extension/lib/save-state-facts.ts:52` `saved-link`: a Save from a Reddit tab today.
+- `extension/lib/instance-call.ts:12-24` the two error tables: Chrome and Firefox name errors differently.
+- `extension/lib/capture-page.ts:8-15` `data-src`, `data-lazy-src` and the like: attributes of web pages, not of an older build.
+- `extension/lib/settings.ts` `new-address-token` and `extension/lib/change.ts:25` `token-needed`: the stored token never goes to a new address, also when two settings tabs race.
+- `extension/package.json` version `0.9.2`: the stores accept only a rising version.
+- `extension/lib/text.ts`: every text is used (each key searched).
+- `web/src/paste/use-page-paste.ts:64` and `use-shown-card.ts:46` (`refreshed`, `saved`): the share route answers both, and `web/src/base/address.ts` (`libraryForm`) opens the Item for `?refreshed=`.
+- `web/src/paste/paste-card.ts:51-73` the fetch causes: each is written by a current fetch path (each name searched in `src`).
+- `web/src/paste/paste-card.ts:166` `x-fewer-replies`: both X readers write it when a new read holds fewer replies.
+- `web/src/paste/paste-card.ts:110` `title-kept`: a second fetch of a saved Item can fail today.
+- `web/src/paste/use-paste.ts:79` `known` shown as `refreshed`: a Try again or a queued Paste whose answer came while the fetch still ran.
+- `web/src/paste/paste.css`: every class, data attribute and Style name in it is drawn by a current component.
+
+## Files
+- web/src/paste/paste-card.ts: read
+- web/src/paste/paste.css: read
+- web/src/paste/shown-face.ts: read
+- web/src/paste/shown.ts: read
+- web/src/paste/use-card-actions.ts: read
+- web/src/paste/use-many-links.ts: read
+- web/src/paste/use-page-paste.ts: read
+- web/src/paste/use-paste-field.ts: read
+- web/src/paste/use-paste.ts: read
+- web/src/paste/use-pressed.ts: read
+- web/src/paste/use-shown-card.ts: read
+- extension/.gitignore: read
+- extension/entrypoints/background.ts: read
+- extension/entrypoints/capture.ts: read
+- extension/entrypoints/options/index.html: read
+- extension/entrypoints/options/main.ts: read
+- extension/entrypoints/options/settings-section.ts: read
+- extension/entrypoints/pages.css: read
+- extension/entrypoints/popup/index.html: read
+- extension/entrypoints/popup/main.ts: read
+- extension/lib/access.ts: read
+- extension/lib/address-check.ts: read
+- extension/lib/capture-page.ts: read
+- extension/lib/change.ts: read
+- extension/lib/config.ts: read
+- extension/lib/credentials.ts: read
+- extension/lib/gecko-id.ts: read
+- extension/lib/instance-call.ts: read
+- extension/lib/instance-origin.ts: read
+- extension/lib/log.ts: read
+- extension/lib/newest-request.ts: read
+- extension/lib/one-at-a-time.ts: read
+- extension/lib/page-look.ts: read
+- extension/lib/ports.ts: read
+- extension/lib/refusal.ts: read
+- extension/lib/save-port.ts: read
+- extension/lib/save-request.ts: read
+- extension/lib/save-state-facts.ts: read
+- extension/lib/save.ts: read
+- extension/lib/settings.ts: read
+- extension/lib/state.ts: read
+- extension/lib/tab-result.ts: read
+- extension/lib/text.ts: read
+- extension/lib/worker-ports.ts: read
+- extension/package.json: read

@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# T08, hunt round 7
+
+Checked at d87f10a4.
+
+## Covered
+- H08-6 -> T10-4 (`restore-finish.ts:3,35`). `restore-start.ts:40`, `restore-start-clearing.ts:18` and `ai-task-lifecycle.ts:233` are its proof and stay; T08-6 with its CHANGE in v2 has the exemption text that depends on it
+- H12-19 -> T08-2 (also T05-14). `migrations/0003_passkeys.sql` only creates the current table and goes with the chain (T01-1)
+- U3-49 -> R5-T08-1 (stays) for `web/src/reader/highlight-marks.ts:103-104`; its `:167` is R7-T08-1 below
+- Y17-10 -> T08-7 (`CHANGELOG.md:5-44`, all five places), with its CHANGE in v3 for the sentence in `:32`; the owner's order of steps is there too
+- Y50-14 -> R6-T08-1 (stays: `tested-findings.ts:80,470,505,650,738`), R6-T08-2 (stays: `:973`), R5-T08-13 and R5-T27-13 (`:439`), R5-T27-10 (`:121`)
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R7-T08-1 The whole tree in place of a missing rewritten root
+- Class: C. Verdict: stays, tidying only. Merged from: U3-49 (its `:167`).
+- `rewrite` always returns one root at `web/src/reader/highlight-marks.ts:167`, but its type is an array, so the first element is possibly undefined (`tsconfig.json:12`). Dropping `?? tree` needs an assertion or a separate function for the root.

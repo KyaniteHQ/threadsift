@@ -1,0 +1,12 @@
+test/item-file-places.test.ts
+web/src/kit/use-arrival-focus.ts
+src/features/backup/core/export-format.ts
+src/core/contract/pasted-text-contract.ts
+smoke/access-flow.ts
+design/system/theme.css
+web/src/access/LogResetForm.tsx
+src/core/schema/catalog-tables.ts
+src/core/contract/import-list.ts
+src/features/x/core/x-check-locate.ts
+src/features/x/core/x-author-sources.ts
+src/features/ai/core/bot-release-wake.ts

@@ -1,0 +1,146 @@
+### Y19-1 Retired reading progress
+- Kind: removal
+- Drop the unused Item column, its range constants, custom type, inline check and the table check tying 100 percent to opening. Keep `opened`.
+- Places: src/core/schema/item-tables.ts:19-20,30-33,54,64-67 (`readingProgressColumn`, `items_read_at_end_check`).
+- Proof: 71e9f1fc retired progress. migrations/0002_one_digest.sql:210-212 marks Items with progress as read and clears progress. No current writer sets it. src/features/backup/core/backup-item-table.ts:31 omits it and test/restore-row-rules.test.ts:28-29 exempts both checks. docs/architecture/database-and-search.md:38 explains the sole reason for retaining it.
+- Needs a step first: With owner approval, preserve the conversion to opened on every existing database, including partially read Items. Stop writers and finish outstanding Export and Restore runs. Copy into the fresh baseline without cascading deletes from the old Items table. Verify dependent rows and a fresh Export and Restore before retiring the old copy.
+
+### Y19-2 Rollback to a build before passkeys
+- Kind: removal
+- Retire the instruction to remove passkeys after changing keys on a rolled-back build.
+- Places: docs/architecture/access-owner-login-agent-tokens.md:24.
+- Proof: 94d0bedd explicitly describes the older build's omission. Both current change and reset call `removeAllPasskeys` in src/features/access/core/owner-keys.ts:234. Keep line 22 about restoring a database file, which can still bring credentials back.
+- Needs a step first: Check whether any Instance underwent that rollback and key change. If so, complete the documented cleanup there first.
+
+### Y19-3 Reveal a Library row without focusing it
+- Kind: removal
+- Remove the `focus` flag and false branch from non-null attention requests.
+- Places: web/src/store/use-attention.ts:6,24-26, web/src/frame/use-list-actions.ts:48.
+- Proof: 5218ebc4 removed callers that could request a reveal alone. Both remaining producers, web/src/store/use-return-focus.ts:50 and web/src/frame/use-list-actions.ts:143, set true. Keep the ID match, reload wait, focus, second reveal after fonts load and null for no request.
+- Needs a step first: none.
+
+### Y19-4 Reader retry button style override
+- Kind: removal
+- Remove `buttonClass` from the region and button props and keep the class `btn`.
+- Places: web/src/frame/RetryRegions.tsx:7,12,16,23,35,44,65,75.
+- Proof: 5218ebc4 replaced the old `btn btn-block` variant. web/src/reader/ReaderNotices.tsx:31,37 and web/src/reader/ReaderUnread.tsx:22 pass exactly the default. HighlightList.tsx:106 and ReaderNote.tsx:67,139 in that folder omit the prop. The region's own class and the busy and null retry cases still vary.
+- Needs a step first: none.
+
+### Y19-5 Screenshot info carries the owner key
+- Kind: unsure
+- The screenshot server writes a credential which the screenshot runner only validates.
+- Places: tools/screenshots/serve.ts:37, tools/screenshots/info.ts:11.
+- Proof: ea72726c added the field and schema together. tools/screenshots/shoot.ts:63-65,105-107,175 and tools/screenshots/session.ts:12-19 use base, cookie, IDs and the empty Instance. The documented layout workflow uses a cookie too. An ad hoc check of a screen requiring fresh owner proof could still need the key.
+- Needs a step first: Confirm whether the owner uses this file for manual key entry. If unused, remove the schema requirement with the writer and restart the scratch server.
+
+### Y19-6 Omitted daily budget on the owner token route
+- Kind: removal
+- Retire the omitted-field form of token creation and its description. Keep explicit null for unlimited and the default amount for the UI and Bot.
+- Places: src/features/access/http/access-contract.ts:27,186,191, src/core/contract/access-wire.ts:86.
+- Proof: web/src/data/access-api.ts:141-146 always sends a number or null, as does tools/extension-save-target.ts:139-143. This owner route is outside the served agent contract (src/http/served-document.ts:84-89). test/agent-token.ts:12 permits omission. The internal call in src/features/ai/core/bot-install.ts:83 still relies on src/features/access/core/tokens.ts:75.
+- Needs a step first: Update owner clients and test requests and close old tabs. Require the field in the request schema so omissions fail validation.
+
+### Y19-7 Omitted token decision on owner reset
+- Kind: removal
+- Retire the form that supplies only the reset code and implicitly keeps tokens.
+- Places: src/features/access/http/access-contract.ts:134, src/core/contract/access-wire.ts:43-48, src/features/access/http/access-routes.ts:144-145.
+- Proof: 15e9d695 added the choice. Both configured and log resets read an explicit boolean (web/src/access/use-configured-reset.ts:59 and web/src/access/use-log-reset.ts:82-83). web/src/data/access-api.ts:99-100 sends it in both cases. test/owner-key-reset.test.ts:22-26,50-51 still allows omission. Keep both boolean outcomes.
+- Needs a step first: Finish ongoing resets and update tabs and test callers. Require the boolean so an incomplete request fails validation.
+
+### Y19-8 Next log write time when a usable code exists
+- Kind: removal
+- Omit `nextAt` only from responses with a non-null `issuedAt`. Narrow the response description accordingly.
+- Places: src/features/access/http/access-contract.ts:126, src/core/contract/access-wire.ts:57, src/features/access/http/access-routes.ts:161,169.
+- Proof: web/src/access/use-log-reset.ts:21-26 reads the next time exclusively when no code remains. Otherwise the screen uses the issue time and relative lifetime. Keep the spent response at src/features/access/http/access-routes.ts:168 and the rate limit in core.
+- Needs a step first: Update the shared response parser and reload old reset tabs together with the Instance.
+
+### Y19-9 Export deduplicates already distinct operations
+- Kind: removal
+- Drop only the second deduplication in `openOperationsCell`.
+- Places: src/core/contract/open-work.ts:32.
+- Proof: src/core/jobs/job-rows.ts:68-69 already selects distinct job kinds. src/features/backup/core/export-records.ts:23-26 and export-pages.ts:151,191,245 in that folder use that selector for normal and changed rows. No kind contains a comma. Keep deterministic sorting and the independent rejection of duplicates in uploaded data at lines 21-29.
+- Needs a step first: none.
+
+### Y19-10 Fractional SQLite value sizing
+- Kind: removal
+- The fractional-number fallback in `numberBytes` cannot run on a validated record.
+- Places: src/features/backup/core/restore-row-size.ts:20.
+- Proof: Both callers validate rows first (src/features/backup/core/export-refused-records.ts:32-35 and src/features/backup/core/restore-check-scan.ts:97-115). restore-cells.ts:36-49 in that folder accepts only whole numeric values, including boolean 0 and 1. Numeric overrides are whole counts, literal 1, integer positions and safe integer Digest IDs (restore-cell-schemas.ts:31-44, restore-digest-cells.ts:25-29, src/core/contract/digest-schema.ts:46-50). Rewrites produce text or null. Keep the final eight-byte case for large integers and the input checks.
+- Needs a step first: none.
+
+### Y19-11 CRC table and input zero fallbacks
+- Kind: removal
+- The four missing-element alternatives in the CRC implementation cannot supply a byte or word.
+- Places: src/features/backup/core/crc32.ts:24,26,34,57.
+- Proof: The table loop starts at 256, the previous lane exists, and the 256-entry first table uses a masked index. Calls at lines 46-53,57 use lanes 0 through 7 with the same byte mask in a 2,048-entry table. The tail loop reads strictly below the current length. Keep the initial CRC default and incremental CRC. tsconfig.json:12 requires handling possibly undefined indexed reads, so use bounded reads such as DataView if removing these.
+- Needs a step first: none.
+
+### Y19-12 Empty session cookie fallback in the revocation fixture
+- Kind: removal
+- Drop the missing-first-element alternative after splitting the verified cookie.
+- Places: test/session-revocation.test.ts:23.
+- Proof: Lines 18-21 assert the string exists and contains cookie attributes. Splitting any string on a literal semicolon without a count limit always yields a first string, even when empty. Use a string operation with a definite return type and keep the cookie checks.
+- Needs a step first: none.
+
+### Y19-13 Missing quote IDs in fixed test data
+- Kind: removal
+- Drop the empty-string alternatives for the first two IDs in the quote-chain test.
+- Places: test/x-api-map.test.ts:94,102,106,108,124,127.
+- Proof: Line 88 constructs the same three-element literal every time and nothing changes its contents. A constant tuple makes those indexes definite. Keep the missing expansion response at line 127, which tests an outside service.
+- Needs a step first: none.
+
+## Looked old but stays
+- src/core/schema/item-tables.ts:72 backs composite foreign keys in src/core/schema/thread-tables.ts:31,61. Lines 73-76 serve list order, Topic references and file lookups.
+- src/core/schema/waiting-link-tables.ts:24 serves the due-time scan and ordering in src/core/waiting-links/waiting-rows.ts:202-212. Both token attribution columns still support today's budget.
+- src/core/schema/media-tables.ts:7-9 and src/core/stored-files/file-removal.ts:45 cover failed photos, author pictures and missing files in a current Restore.
+- src/features/x/core/x-check-refresh.ts:59-61 has both callers in x-check-apply.ts:169-173. The older Digest is saved content.
+- src/core/contract/open-work.ts:5-15 and src/features/backup/core/restore-row-size.ts:49 cover jobs and captured Extension pages still pending when an Export runs.
+- src/features/backup/core/zip.ts:106,164-197 covers ordinary and large archives. test/zip-directory.test.ts:29-76 exercises count and offset independently. Restore size limits do not cap Export.
+- tools/release-plan.ts:64-105 handles ordinary release candidates, releases on different lines and moving tags. The previous tag supplies release notes.
+- test/share.test.ts:65-110 covers current untrusted requests. test/page-paste.test.ts:74 includes the URL the Extension uses at extension/lib/save-request.ts:22.
+- docs/architecture/access-owner-login-agent-tokens.md:29 describes propagation of a changed secret within one build.
+- design/system/styles/stroke-1.svg:1 is still referenced by design/system/styles/marker.css:156.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/access/http/access-contract.ts
+- read ~/.cache/threadsift-compat/src/test/x-thread-refusals.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/PasteBox.tsx
+- read ~/.cache/threadsift-compat/src/src/http/session-cookie.ts
+- read ~/.cache/threadsift-compat/src/test/x-api-plan.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/job-handlers.ts
+- read ~/.cache/threadsift-compat/src/test/link-opening.test.ts
+- read ~/.cache/threadsift-compat/src/.dev.vars.example
+- read ~/.cache/threadsift-compat/src/web/src/store/use-attention.ts
+- read ~/.cache/threadsift-compat/src/src/core/stored-files/file-removal.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/serve.ts
+- read ~/.cache/threadsift-compat/src/test/share.test.ts
+- read ~/.cache/threadsift-compat/src/test/short-link-fixtures.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/LookChoices.tsx
+- read ~/.cache/threadsift-compat/src/test/saved-credentials.ts
+- read ~/.cache/threadsift-compat/src/test/export-changes.test.ts
+- read ~/.cache/threadsift-compat/src/test/restoring-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/waiting-link-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/open-work.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/media-tables.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/TokenFormFields.tsx
+- read ~/.cache/threadsift-compat/src/docs/architecture/access-owner-login-agent-tokens.md
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-row-size.ts
+- read ~/.cache/threadsift-compat/src/test/supplied-digest-fixtures.ts
+- read ~/.cache/threadsift-compat/src/tools/release-plan.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/item-tables.ts
+- read ~/.cache/threadsift-compat/src/test/x-api-map.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-refresh.ts
+- read ~/.cache/threadsift-compat/src/src/http/head-body.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/crc32.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/zip.ts
+- read ~/.cache/threadsift-compat/src/test/page-paste.test.ts
+- read ~/.cache/threadsift-compat/src/src/targets/worker/ports.ts
+- read ~/.cache/threadsift-compat/src/test/session-revocation.test.ts
+- read ~/.cache/threadsift-compat/src/design/system/styles/stroke-1.svg
+- read ~/.cache/threadsift-compat/src/web/src/frame/RetryRegions.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/FieldAnnouncer.tsx
+- read ~/.cache/threadsift-compat/src/test-worker/outside.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/parsed-json.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/CheckOption.tsx
+- read ~/.cache/threadsift-compat/src/test/until.ts
+- read ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/SKILL.md

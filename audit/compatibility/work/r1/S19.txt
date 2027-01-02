@@ -1,0 +1,163 @@
+# S19: github, paste, reddit and related modules
+
+### S19-1 The named import cursor (`import` of the batch call, `GET /api/imports/{name}`, table `imports`)
+- Kind: removal
+- What / which older thing it serves: a named progress marker that a caller stores with a batch. It served the Import page of the web app (removed 30 December, #1443) and the bookmark sync of the bot up to bot-v23 (`x-bookmarks` cursors; removed in bot-v24, #1400). Today's web app sends only `{links}`, and today's bot sends only `{links}` and keeps its position in the separate table `bookmark_window`. Commit 623d12bd says "The web app sends no cursor any more ... The cursor stays for the Grok Bot", but d912940c had already taken `body["import"]` out of the bot script two days earlier, so that reason was wrong when it was written.
+- Places:
+  - Contract: `src/core/contract/import-contract.ts:5` `IMPORT_NAME_MAX`, `:7` `IMPORT_CURSOR_MAX`, `:11-19` `ImportNameSchema` (with the refinement that reserves the bookmark name), `:21-23` `StoredCursorSchema`, `:25-30` `GuardedImportSchema`, `:32-36` `UnguardedImportSchema`, `:38` `ImportWriteSchema`, `:64` `ImportStateSchema`, `:68` `ImportWrite`, `:70` `StoredCursor`, `:72` `ImportState`. `src/core/contract/batch-wire.ts:4` import, `:17` request field `import`, `:21` the literal `"import"` in `field`, `:33` answer field `import` (always sent, null today).
+  - Code: `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:3`, `:22`, `:38-40` (`BatchDone.import`), `:262-303` (`cursor` parameter, `:284-288`, name `pasteLinksThenSaveCursor`); `src/features/paste/http/import-route.ts` (whole file) and its registration in `src/http/routes.ts:31`, `:59`; `src/features/paste/http/batch-routes.ts:12-13`, `:41` (the sentences on `import`, `previous` and "The answer holds the cursor stored now"), `:46`, `:51`, `:54`, `:62`, `:71`, `:75`, `:92`; `src/features/paste/core/paste-refusal.ts:36` ("and so does the import cursor").
+  - Table: `src/core/schema/import-tables.ts:7-11`, `src/core/schema/schema.ts:30`, `src/features/backup/core/backup-tables.ts:151-156`, `migrations/0000_library.sql:289-293` and the triggers `library_changes_imports_insert`, `_update`, `_delete` at `:1163-1175`, `migrations/meta/0008_snapshot.json:1012`, `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`.
+  - Docs: `docs/architecture/export-backup-and-restore.md:44` ("such as the import cursor").
+  - Tests: `test/batch.test.ts:6`, `:8`, `:25-50`, `:77`, `:84` and the cases at `:161-179`, `:181-190` and `:192-219` (keep the parts on links and digests); `test/restoring.test.ts:5`, `:26-45`; `test/token-budget.test.ts:66-86`, `:89-117`; `test/token-scopes.test.ts:116-121`, `:182-185`; `test/waiting-links.test.ts:132`, `:174`, `:187`, `:533-549` (the last one tests only the cursor; import of the function at `:10`); `test/restore-limits.test.ts:100-128` (uses `imports` as its row of free length, so it needs another table); `test/restore-row-rules.test.ts:85`; `test/table-rows.ts:137`; `test/openapi.test.ts:199`; `test/served-reads.test.ts:28`.
+- Proof: `git grep` for `/api/imports`, `previousUpdatedAt`, `ImportWrite`, `ImportState`, `"import"` over `web/src`, `extension`, `bot`, `skills`, `smoke` and `tools`. The only client hits are the two bookmark calls to `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which `bookmark-window-route.ts` answers. `web/src/paste/batch-api.ts:23` sends `batchOf(links)` = `{links}` (`src/core/contract/import-list.ts:33`), and `:30` reads only `results`. `bot/scripts/threadsift.sh:237` builds `{"links": ...}` only. The guide for agents (`skills/threadsift-api/SKILL.md`) names neither `import` nor the read, and the read has no address under `/api/v1`, the fixed API for agents (#1449). It came in with ac93e6a2 (11 November, #234), got web use in 548aec19 (#247), lost the bot in d912940c (28 December, #1400) and the web app in 623d12bd (30 December, #1443).
+- Must keep working: a batch without `import` (web paste box, bot, agents); `/api/imports/x-bookmarks-marker` with GET and PUT, `bookmark_window`, `BOOKMARK_IMPORT`, `BATCH_LINKS_MAX` and the bookmark schemas in the same contract file; the library check inside the batch (`trying.library`), which `knownEntries` and the saves use without the cursor. `BatchRequestSchema` is a plain `z.object`, so after the removal a sent `import` is ignored silently, not refused; make it `z.strictObject` if a refusal is wanted.
+- Needs a step first: update the Grok Bot to bot-v24 or newer, because an older script still sends `import` and reads `/api/imports/{name}`. Existing rows can be dropped. Read-only check: `select name, updated_at from imports` (rows named `list-...` come from the old Import page, `x-bookmarks...` from an old bot). The table goes with the new baseline, and it changes the Export format, so an Export made before cannot be restored after.
+- Confidence: high that no part of today's build uses it. The remaining question is only whether the owner wants the documented `import` field for his own scripts.
+
+### S19-2 The import write without a guard (`previous` left out)
+- Kind: removal
+- What / which older thing it serves: a batch `import` of only `{name, cursor}`, which overwrites the stored cursor without a check. It served the bookmark sync of the bot before bot-v24. Part of S19-1; listed on its own in case S19-1 is refused.
+- Places: `src/core/contract/import-contract.ts:35` (`.optional()` on `previous`), `src/features/paste/core/import-cursor.ts:33` (`onConflictDoUpdate` branch) and `:62` (`previous === undefined`); tests that send this form: `test/batch.test.ts:77`, `:205`, `test/restoring.test.ts:28`, `:35`, `test/token-budget.test.ts:76`, `:101`, `test/token-scopes.test.ts:116-120`, `test/waiting-links.test.ts:132`, `:174`.
+- Proof: the message of 418af93a (28 November, #876) says that a request without `previous` writes with no guard "and that the X bookmark sync of the Threadsift bot sends that form as the only writer of its cursors". d912940c took that writer out. No other sender: searches of S19-1.
+- Must keep working: nothing in today's clients.
+- Needs a step first: the bot at bot-v24 or newer (as S19-1)
+- Confidence: high
+
+### S19-3 Looking up an Item under an older YouTube address
+- Kind: removal
+- What / which older thing it serves: Items saved before 1 December 2026, whose `normalized_url` still has the form that `parseLink` gave then (`m.youtube.com/watch?v=...`, extra query parameters). The lookup searches a range of stored addresses, parses each row again and picks "the best" of several.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`.
+  - `src/core/kernel/link-naming.ts:7` import, `:14` `addresses` in `Naming`, `:20` `held`, `:22-43` `storedAddressesRead` and `storedAddresses`, `:45-83` `StoredKeys` and `matchingAddresses`, `:85-92` `addressesOf`, `:94-99` `storedLink` (becomes `parseLink`), `:106-113` in `namingOf`, `:130-135` `firstStored` and its use in `namedItem` (becomes one comparison).
+  - Callers: `src/features/paste/core/links-held.ts:3`, `:21`, `:27`, `:30`, `:35-41` (becomes a plain read of the held addresses); `src/features/paste/core/save-link.ts:10`, `:98`, `:242`; `src/features/paste/core/page-save.ts:13`, `:68`, and the first argument of `storedLinkRefusal` at `:71`, which `pageLinkRefusal` (`:38-42`) has already checked for the parsed address; `src/features/access/core/agent-token-budget.ts:13`, `:164` (becomes a count of exact addresses); `src/features/item/core/item-filters.ts:19-20`, `:63`, `:95`.
+  - The same tolerance elsewhere: `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`) and `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl).normalizedUrl` instead of `normalizedUrl`).
+  - Doc: `docs/architecture/speed.md:35` ("every stored spelling of the address, best first").
+  - Tests: `test/kernel-reads.test.ts:11`, `:238-277`; `test/item-list-order.test.ts:122-147`.
+- Proof: it came in with 72853412 (1 December, #899): "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". d912940c (#1400) cut it to "only the spellings a Paste can store" and justified the rest with one address that a Paste could then still store, `https://m.youtube.com/watch?t=1&?v=abc123`. The next day 8e9fe1cb (#1424) made `youtubeAddress` turn exactly that address into the normal one, and the test sentence "a Paste can store the mobile address" became "dropping the timestamp reveals the video id". The lookup stayed. The remaining tests insert the old rows by hand.
+  - Every stored `normalized_url` comes from `parseLink`. I sent 3 million random links on 25 hosts, and 2 million more on YouTube hosts only, through it twice. No link outside the YouTube hosts changed on a second read. On YouTube hosts a second read changed only links with a doubled `?`, or a `&` before a `?` or `&`, in the query, such as `youtube.com/watch???v=abc`, which is stored as `youtube.com/watch??v=abc`.
+  - In a throwaway copy I made `storedAddressPaths` return an empty list, which switches the lookup off. `link-identity`, `batch`, `waiting-links` and `token-budget` tests passed. Only the two cases in `kernel-reads` and the one in `item-list-order` named above failed.
+- Must keep working: finding an Item by its exact parsed address, and by a short link through `item_aliases` (`aliasedItemsRead`, the `alias` form of `Naming`), including `HeldLink.address`. What today's build loses: an address with a doubled `?` and the same address typed correctly become two Items instead of one. Pasting the same malformed address again still finds its Item, because the exact address is compared.
+- Needs a step first: convert the stored rows once by running `parseLink` over `items.normalized_url`; where two rows get the same address, the owner chooses one, because the column is unique. Read-only check for likely rows: `select id, normalized_url from items where normalized_url like '%youtube.com/%' or normalized_url like '%youtu.be/%'`, then compare each with `parseLink` of itself. The same comparison over all Items also finds old GitHub root links with a query and old Spotify links with `si`, for which #1400 already removed the lookup.
+- Confidence: high for old data as the reason; medium-high for removing all of it, because of the malformed addresses above
+
+### S19-4 "finds its short link failing again" in the description of `revision`
+- Kind: removal
+- What / which older thing it serves: Items that stood under a short link that did not open (read note `unresolved`). Such Items no longer exist.
+- Places: `src/core/contract/item-wire.ts:53`, the words "or finds its short link failing again" (served in `/api/v1/openapi.json`).
+- Proof: 623d12bd (30 December, #1443): "An Item never stands under a short link any more, so the read note `unresolved` and the code that renamed such an Item are gone". It deleted `src/features/paste/core/unresolved-save.ts` and left this sentence. The only remaining caller of `revisionRaisedAt` is `aliasRaised` (`src/features/paste/core/short-link-aliases.ts:27`), which raises the revision only when the short link is not stored yet. `git grep "failing again"` finds only this line.
+- Must keep working: the first half of the sentence ("A Paste that stores a short link for the Item").
+- Needs a step first: none
+- Confidence: high
+
+### S19-5 The bot's tolerance for a stored bookmark window in another form
+- Kind: removal
+- What / which older thing it serves: the stored value `-`, which stood for an empty window in the first form of the marker (bot-v16 and the Instance of 3 December). When the stored pages do not have today's form, the script silently starts with an empty window.
+- Places: `bot/scripts/threadsift.sh:188` (the condition; `old = pages` can stand alone), with `:181` as its default. After an edit: `bot/RELEASE.sha256`, `bot/SHA256SUMS`, `bot/VERSION`, `bot/CHANGELOG.md` by the release tool.
+- Proof: the only writer is `PUT /api/imports/x-bookmarks-marker`, whose body is checked by `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:46-50`): 1 to 20 pages of 1 to 100 ids of 1 to 30 digits, the same limits as the script's (`:166-167`, `:177-178`). The table repeats the form in the CHECK `bookmark_window_pages` (`src/core/schema/import-tables.ts:22-30`), and a Restore checks it with `BOOKMARK_WINDOW_CELLS`. So the condition is always true for what the Instance answers. The line came in with a6bbff8a (3 December, #911), whose schema also allowed `-` (`^(?:-|...)$`). b18827cf (20 December, #1092) dropped `-` and gave the window its own table.
+- Must keep working: `valid_page` itself, because `send` (`:233`) checks the page that the model wrote with it; the empty window on `none` (404).
+- Needs a step first: none on the Instance, because the CHECK already excludes other values. It is a bot release, so the owner's bot changes with it.
+- Confidence: medium. As a check of outside input it could stay, but then it should stop the run as line 186 does, not go on with an empty window.
+
+### S19-6 "marker" names and texts of the bookmark window
+- Kind: removal, my choice
+- What / which older thing it serves: the time when the bookmark position was one named row ("marker") among the import cursors. It now has its own table and routes, but keeps the old address, the old wire name `cursor` for the pages, and texts that contrast it with the old way.
+- Places: `src/core/contract/import-contract.ts:9` (`"x-bookmarks-marker"`, `BOOKMARK_IMPORT`), `:55`, `:60`; `src/features/paste/core/bookmark-window.ts:21` (renames `pages` to `cursor`); `src/features/paste/http/bookmark-window-route.ts:22`, `:47` ("without sending any links", "The cursor holds"), `:51` ("without saving any Items"), `:71` ("Another run replaced the bookmark marker"); `bot/scripts/threadsift.sh:35-36`, `:186-187`, `:203`, `:903`; tests `test/bookmark-window.test.ts:8`, `:21-22`, `:27-37`, `test/bot-bookmark-sync-harness.ts:28`, `test/openapi.test.ts:198`, `:205`, `test/served-reads.test.ts:27`.
+- Proof: a6bbff8a (#911) stored the window as an `imports` row, whose name made the address and whose column made the word `cursor`; b18827cf (#1092) moved it to `bookmark_window`.
+- Must keep working: the bookmark sync. Only the names go; the behaviour is current.
+- Needs a step first: change the bot script in the same step and update the owner's bot, because the installed script calls the old address. Until then its sync answers `failed`.
+- Confidence: medium. It is a rename and not dead code; it loses nothing.
+
+### S19-7 `field` in the 400 answer of the batch
+- Kind: unsure
+- What / which older thing it serves: the old Import page, which turned `field` into "The instance refused line {line}".
+- Places: `src/core/contract/batch-wire.ts:20-22` `BatchInvalidSchema`, `src/features/paste/http/batch-routes.ts:6`, `:50-51`, `:59-65` `invalidBatch`, `:97` (without it the common 400 answer applies); `test/batch.test.ts:5`, `:212-214`.
+- Proof: the reader was `web/src/import/import-api.ts` (`faultOf(field ...)`), deleted in 623d12bd. Today `web/src/paste/batch-api.ts:28` keeps only the status, the bot prints the body to its error output, and the agent guide does not name the field. `error` names the same place already, for example `links.1.url: ...` (`src/core/contract/zod-reasons.ts`; the test asserts `^links\.1`).
+- Must keep working: a 400 that names the bad link.
+- Needs a step first: none
+- Confidence: medium that it is burden. The API is documented for any agent, and the index is useful to one. The owner's answer to "may an agent rely on `field`?" settles it.
+
+### S19-8 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: nothing older that I can name; no part of today's build sends it.
+- Places: `src/features/paste/http/share-routes.ts:80` (`"GET"`), `src/features/paste/http/share-fields.ts:10-12`, `src/features/paste/http/share-trust.ts:9` (`method === "POST"`), `smoke/document-checks.ts:17`, `test/openapi.test.ts:124`.
+- Proof: the manifest declares a POST and has done so since its first version (`web/public/manifest.webmanifest:22-27`, 9bc35fc5). No link, doc or script in the repository opens `/share?...`. The first commit names GET as an arrival that "opens the library with the link in the paste box".
+- Must keep working: the POST from the installed app, and a prefilled box for an untrusted POST.
+- Needs a step first: none known; a bookmarklet or phone shortcut of the owner that opens `/share?url=...` would stop working.
+- Confidence: low. Without the GET the address answers like any other unknown one, so opening it by hand or reloading it would show an error page instead of the library.
+
+### S19-9 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: unsure
+- What / which older thing it serves: a stored `original_url` that is not an address. No writer of today's build makes one.
+- Places: `src/core/contract/link-place.ts:13`.
+- Proof: every write takes a checked address (`SaveItemRequestSchema.url`, `src/core/contract/save-wire.ts:12`; `src/features/item/core/item-insert.ts:31` runs `new URL` on it). `communityOf` in the same file (`:31`) parses `originalUrl` without this guard. The guard came in with ba5ef770 (8 November, #155).
+- Must keep working: the fall back to `normalizedUrl` when the two addresses name different things, which happens today when an Item was saved through a short link.
+- Needs a step first: none
+- Confidence: low. A Restore does not check `original_url` (`ITEM_CELLS` in `src/features/backup/core/restore-item-cells.ts` has no entry), so a damaged Export can bring such a value. If the Restore checked it, the guard would be dead.
+
+## Looked old but stays
+- `src/features/github/core/github-token.ts:103` and `github-credential.ts` `unreadable`: the owner changes the sealing key, or it is missing; current state of the settings page.
+- `src/features/github/core/repository-asked.ts:13`: a private repository answers 404 to a request without a token; asked again with the saved token.
+- `src/features/paste/core/item-queue.ts:18` `Existing` `"keep"` and `"refresh"`: a batch leaves a held Item alone, a single Paste fetches it again.
+- `src/features/paste/core/item-held.ts:22` `holdsShortAddress`, `item-save.ts:91` `LONG_SAVED_LINK`, `page-save.ts:34`: an Item saved today by a very long link, then a page sent for a shorter way to write it.
+- `src/features/paste/core/short-link-aliases.ts` and `item_aliases`: a Paste through `t.co`, `bit.ly` or a Reddit share link stores the short address today.
+- `src/features/paste/core/save-link.ts:163` `settledElsewhere`, `overtaken`, `waitingLinkReplaced`: two requests, a removal or a Restore during the opening of a link.
+- `replaces` in the save body: the web app sends it when the owner corrects a Waiting link (`web/src/store/api.ts:89`).
+- `content` in the save body and `thread-paste.ts`: the bot's `save` sends an X thread (`bot/scripts/threadsift.sh:665`).
+- `thread-requirements.ts` `FEWER_REPLIES`: a second Paste of a thread with fewer replies.
+- `needs-delete` and `only-without-content`: an agent token without the delete right sends content for an Item that has some.
+- `digest` in a batch entry: no part of the build sends it, but it is the same documented option as in the single save, for agents that call the API.
+- `src/features/paste/core/open-link.ts:29` `LINK_POLICY` and `UNREACHED_STATUSES`: answers of outside sites and Cloudflare.
+- `open-link.ts:126` `isClaimed`: fetcher plug-ins of the container.
+- `open-link.ts:144` second Reddit share link: a share link can lead to another one.
+- `waiting-sweep.ts` and the state `unopened`: a batch that ran out of time or requests.
+- `paste-refusal.ts` codes `gone`, `waiting`, `overtaken`, `refused-host`, `budget-spent`: read by the web app, the bot or the Extension today.
+- `share-fields.ts:5` the file branch: a multipart POST from outside; the field counts as empty.
+- `share-fields.ts:14-22` catch: a POST body that cannot be decoded.
+- `share-routes.ts:67` `invalid` for shared text without a link: a phone shares plain text.
+- `oembed-details.ts:15-16` optional `author_name` and `html`: Reddit's answer varies.
+- `related-after-digest.ts:16` `firstOfText`: a second Digest of the same text keeps the Related Items.
+- `related-kind.ts:45` `basis: undefined`: the shared AI kind asks for it; the Digest kind uses it.
+- `related-input.ts` `VersionSchema`, `versionsHold`: an Item changes while the Provider answers.
+- `related-prepare.ts` `absent`: the Digest is deleted while its job waits.
+- `bookmark-window.ts` 409 `stale`: two bookmark runs at once.
+- `src/core/contract/links.ts` repeated `www.`, trailing dots and `.git`: ways to write a link that arrive today.
+
+## Files
+- read `src/features/github/core/github-token.ts`
+- read `src/features/github/core/repository-asked.ts`
+- read `src/features/github/http/github-routes.ts`
+- read `src/features/paste/core/admission.ts`
+- read `src/features/paste/core/batch-paste.ts`
+- read `src/features/paste/core/bookmark-window.ts`
+- read `src/features/paste/core/import-cursor.ts`
+- read `src/features/paste/core/item-held.ts`
+- read `src/features/paste/core/item-queue.ts`
+- read `src/features/paste/core/item-save.ts`
+- read `src/features/paste/core/links-held.ts`
+- read `src/features/paste/core/open-link.ts`
+- read `src/features/paste/core/page-save.ts`
+- read `src/features/paste/core/paste-outcome.ts`
+- read `src/features/paste/core/paste-refusal.ts`
+- read `src/features/paste/core/paste.ts`
+- read `src/features/paste/core/save-link.ts`
+- read `src/features/paste/core/short-link-aliases.ts`
+- read `src/features/paste/core/thread-paste.ts`
+- read `src/features/paste/core/thread-requirements.ts`
+- read `src/features/paste/core/waiting-sweep.ts`
+- read `src/features/paste/http/batch-routes.ts`
+- read `src/features/paste/http/bookmark-window-route.ts`
+- read `src/features/paste/http/import-route.ts`
+- read `src/features/paste/http/save-route-text.ts`
+- read `src/features/paste/http/save-route.ts`
+- read `src/features/paste/http/share-fields.ts`
+- read `src/features/paste/http/share-routes.ts`
+- read `src/features/paste/http/share-trust.ts`
+- read `src/features/paste/http/waiting-routes.ts`
+- read `src/features/reddit/core/oembed-details.ts`
+- read `src/features/reddit/core/reddit-reader.ts`
+- read `src/features/related/core/related-after-digest.ts`
+- read `src/features/related/core/related-candidates.ts`
+- read `src/features/related/core/related-input.ts`
+- read `src/features/related/core/related-kind.ts`
+- read `src/features/related/core/related-links-dropped.ts`
+- read `src/features/related/core/related-prepare.ts`

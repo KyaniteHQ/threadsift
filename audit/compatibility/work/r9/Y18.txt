@@ -1,0 +1,97 @@
+# Y18
+
+### Y18-1 The "Digest ahead of its Item" state
+- Kind: removal
+- What / which older thing it serves: a Digest whose `generation` is higher than its Item's. Only a library restored from an Export that read `items` before a refresh and `digests` after it can hold one; Exports did that until 14 December 2026.
+- Places:
+  - In this share: `src/features/item/core/search.ts:130-132` (`hasDigestToIndex`), `:152` (`placed`), and the guards at `:157-160`; `src/features/item/core/similar-items.ts:25,38` (`hasCurrentDigest`, where "has a Digest" is enough); `src/features/item/core/digest-reads.ts:18,32,66` (`digestOn("current")` against `digestOn("stored")`).
+  - The root: `src/core/digest-state/digest-stored.ts:23-73` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`).
+  - Users outside the share: `src/features/item/core/publish-sequence.ts:77`; `src/features/catalog/core/filing.ts:41`; `src/features/item/core/search-rebuilt.ts:125,170-171`; the `DigestRule` parameters in `src/features/item/core/thread-generation.ts`, `thread-store.ts`, `thread-read.ts` and `item-selection.ts:58`; the `condition` parameter of `src/core/digest-state/item-tags.ts:11` (its only caller with a condition is `aheadDigestDeletes`).
+  - What keeps it alive: `tools/checks/writes/derived-rows.ts:34-35,251-252` (`DIGEST_AHEAD`); `docs/architecture/module-rules.md:45`; `test/served-reads.test.ts:70-116,118-153`; the `ahead` cases in `test/digest-state.test.ts`.
+- Proof:
+  - Origin: commit 654bde46 (#1039, 13 December) gives the torn Export as the only cause. Commit 7091034e (#1048, 14 December) then added the passes that write changed rows again.
+  - Export today: it ends only when no row of `library_changes` is newer than its last pass (`src/features/backup/core/export-checkpoint.ts:22-39`, `export-changes.ts:76-79`), and Restore keeps only the last pass of each row (`restore-changes.ts:197-221`). So a restored library is the library of one moment.
+  - Normal writes: the only insert of a Digest in `src` takes the Item's own generation (`src/features/digest/core/digest-publish.ts:83`, `digest-writes.ts:29`) under a guard that it is still current (`digest-publish.ts:120`; the other caller is `digest-kind.ts:80`). `digestCarried` copies the Item's number. Every write to an existing `items.generation` adds 1 (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`).
+  - The tests make the state by hand with `update digests set generation = generation + 1`.
+- Keep: the comparison with an OLDER Digest (`hasOlderDigest`, `digest-opening.ts:69`), and "has a Digest" itself. An older Digest is normal after a refresh.
+- Open point: Restore has no rule that compares the two numbers, so a zip edited by hand could still bring the state in. If that matters, refuse it in Restore.
+- Needs a step first: on each Instance, look for Items with `digests.generation > items.generation`, because a library restored from an early Export can still hold them. Digest or fetch those Items again BEFORE the removal. Without `aheadDigestDeletes` their next fetch can fail on the primary key of `threads` (said in 654bde46).
+
+### Y18-2 The `also` condition on the search parts of a Digest
+- Kind: removal (goes with Y18-1, but is dead by itself too)
+- What / which older thing it serves: `written` and `writtenChunks` take an extra condition, so that the parts of a Digest are skipped when the stored Digest is not current.
+- Places: `src/features/item/core/search.ts:71,77,86,88` (parameter `also`), `:130-132`, `:151-152`, `:157-160`
+- Proof: only `digestPartWrites` passes `also`. In `src` only `keptSelection` calls it (`src/features/item/core/thread-selection.ts:106`), and `digestWrites` runs that after `digestReplaced` in one `sequence` (`src/features/digest/core/digest-writes.ts:27-41`). The Digest was then just stored with the Item's generation, so both conditions are always true. The direct call in `test/item-writers-neighbour.test.ts:142` is a test only.
+- Needs a step first: none
+
+### Y18-3 `status` in the refusals of the X API settings
+- Kind: removal (of the answer field only)
+- What / which older thing it serves: the HTTP status that X gave, sent in the answers of "Save" and "Verify token". No older reader was found in the history; it is an answer field that no client reads.
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), `:180-185` (`refusedXApi`); `src/features/x/core/x-api-token.ts:208,210`
+- Proof: the web app is the only client. It shows `VERIFY_REFUSALS[result.reason]` (`web/src/settings/use-x-token-form.ts:129`) and, for a save, only looks whether `kind` is there. The only other reader is the assertion in `test-worker/built-worker.test.ts:165`.
+- Keep: the status inside the server. `src/features/x/core/x-api-usage.ts:62` logs it, and `XApiAnswer` (`x-api-answer.ts:41`) borrows this schema's type, so it needs its own type first. GitHub's `status` is another case: `web/src/settings/github-text.ts:76` uses it.
+- Needs a step first: none
+
+### Y18-4 Nine of the ten refusal reasons in the answer to saving the X API token
+- Kind: removal
+- What / which older thing it serves: `XApiSaveResponseSchema` accepts every `X_API_REFUSALS` reason, but a save can only be refused with `secret-missing`. No older build that sent the others was found; the two answers simply share one schema.
+- Places: `src/core/contract/x-api-contract.ts:163-169,178`; `src/features/x/core/x-api-token.ts:126` (return type)
+- Proof: `saveXApiToken` has one refusal (`x-api-token.ts:127`) and does not call X. The web app shows the text for the missing secret for any refusal (`use-x-token-form.ts`, `"kind" in result`). The Grok Bot contract already has the narrow form (`src/core/contract/grok-bot-contract.ts:67-70`).
+- Keep: the full list for "Verify token", for `X_CHECK_FAILURES` and for `XApiAnswer`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/x-api-contract.ts:71-73` `previous` and the 409: a second tab or device of the same build. `test/x-settings.test.ts:48` (400 without `previous`) tests plain validation; the field was optional until d912940c.
+- `src/core/contract/x-api-contract.ts:98` row state `claimed`: a scheduled check holds it before its job at X exists; the view shows it as `running`.
+- `src/core/contract/x-api-contract.ts:148` `today: { micros }`: what d912940c left of a larger object. The web app reads it, so only the shape is odd.
+- `src/core/contract/x-read-note.ts`: every note has a writer today; `bot-timed-out` and `bot-failed` come from SQL in `src/features/x/core/x-intake-state.ts:9`.
+- `src/core/contract/search-contract.ts:43-47` `text: null`: a part over 50,000 characters (`search-rank.ts`).
+- `src/features/item/core/search.ts:120-125` a `community` of null is not written: a fetch that learns no community must not delete the one from the link.
+- `src/features/ai/core/grok-bot-settings.ts:108-112` a save without `key`: the form sends it when only the saved address stands there.
+- `src/core/stored-files/file-pages.ts:61-63` an empty page with a cursor: object storage may answer so.
+- `tools/extension-package.ts:148` a package version longer than the manifest's: release candidates (`-rc.1`).
+- `test/extension-alone.test.ts`: the upload of the Extension alone is today's way until v1.0.0. It serves no older build.
+- `test/d1-migrations.test.ts`: the runner stays, and the test also fits one baseline.
+- `design/system/styles/fallback-faces.css:145-155` Literata 480: no Style asks for 480, but font matching picks this face for the quote weight 500 of Field (`field.css:69`).
+- `web/src/frame/SourceSign.tsx:9` the `link` icon: source `other`.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/core/contract/x-api-contract.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SourceSign.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/checks/check-screens.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/ui-notes.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/similar-items.ts`: read
+- `~/.cache/threadsift-compat/src/test/file-store-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasted-text-tabs.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/extension-alone.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-spec.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/search-contract.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-package.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-read-note.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/hard-items.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-skills-examples.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-token-create.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-settings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsList.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-joined-post.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-settings.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/saved-credentials.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/verify-model.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/digest-reads.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/src/http/unrouted.ts`: read
+- `~/.cache/threadsift-compat/src/test/job-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XSection.tsx`: read
+- `~/.cache/threadsift-compat/src/test/note-page.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/note-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/stored-files/file-pages.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/saved-page-flow.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/github-api.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/fallback-faces.css`: read
+- `~/.cache/threadsift-compat/src/.node-version`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokenForm.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-task.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/sessions.ts`: read
+- `~/.cache/threadsift-compat/src/test/d1-migrations.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-provider.ts`: read

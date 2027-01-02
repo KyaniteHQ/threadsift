@@ -1,0 +1,62 @@
+# Task: settle the finds of a hunt round for one theme
+
+First read `@WORK@/pc/BRIEF.md` in full (why, what counts, limits; it binds you). Your prompt names a theme `Txx`, the raw folder, the known folders and the prefix for new ids. All are below `@WORK@/`.
+
+- Known entries of your theme: `Txx.md` in each known folder (v1, v2, ...). They were tested against the code. A section `CHANGE <id>` in a later folder corrects the entry of that id in an earlier folder and wins over it. New entries of later rounds have ids such as `R1-Txx-1`. `known.txt` lists all entries with their first verdict. When a raw find may belong to another theme, search all known folders by path and symbol before you call anything new.
+- Raw finds: `Txx.md` in the raw folder. You found none of them. Their claims, line numbers and searches can be wrong. A script has already set aside the finds whose every place lies inside one known entry. What is left names at least one place outside. The comment above each find tells which places are not in the nearest known entries, and which are in no known entry at all. Start with those places. The comment is made by a script and can be wrong (a symbol without a line, a wider range, a line a little further away).
+Output of one command can be cut, so page through every file.
+
+For EVERY raw find decide one of these:
+1. **Covered**: a known entry has the same thing and lists every place that has to change. Also a find that a known entry already judged as "stays", when it brings no new fact.
+2. **New place or correction** for a known entry. Count strictly: it counts only when someone who deletes by the known entry (with its changes) would leave this place wrong, dead or failing, or would break something. Open the code and verify it yourself. "Line 41 rather than 42" is no change.
+3. **New thing**: no known entry has it. Do the full refutation below, collect every place yourself, give a verdict and write the entry. Also when the verdict is "stays" or "unsure". Merge duplicates. A new removal has to survive a real attempt to refute it. Style, naming, a small duplication, tidying a test, or a check that refuses bad input are "stays".
+When a find contradicts a known verdict, look at the code again and decide which is right, with the concrete case.
+
+## The refutation
+2. For each thing, try hard to prove the finders WRONG: look for a user action, retry, crash, race (two tabs, two jobs, Worker isolates of the same build), outside service, hostile or corrupt input, or supported platform (container AND Cloudflare D1, Chrome AND Firefox) of TODAY'S build that needs it. Follow writers, readers, Restore, the demo, the sample library, tools and docs. Where the answer depends on behaviour you can run, run it (a copy, single test files, a throwaway SQLite database). Remove the thing in the copy and run `pnpm run typecheck` and the affected test files when that settles it.
+3. If it survives: collect EVERY place, by your own searches over the whole repository (code, SQL, types, routes, UI text, CSS, tests, fixtures, tools, lint and check lists, docs, AGENTS.md, skills, README, generated files). Open each place and check the line number and the symbol. Say for each place what to do (delete, or simplify to what).
+4. Keep only part of a thing where only part is burden, and say exactly which part stays.
+
+
+To run something, copy the tree without `node_modules` into `exp/` in your own folder and link `node_modules` from `@SRC@`. Delete it afterwards.
+
+## The output: `out.md` in your own folder
+First line: `New removals: n, new places or corrections: n, new unsure: n, new stays: n`. Then:
+```
+## Covered
+- <raw id> -> <known id> (one line each)
+## Changes to known entries
+### CHANGE <known id>
+- From: <raw ids>
+- Add places: `path:line` (`symbol`): what to do
+- Correct: <what in the entry is wrong, and what is right, with the code that shows it>
+- Verdict changes to: <only if it does, with the reason>
+## New entries
+### <round prefix>-Txx-1 <short name in plain words>
+(the full format below; "Merged from" holds the raw ids)
+```
+Every raw id of your file must appear. New ids: `<prefix>-Txx-1`, and so on.
+
+## The format of a new entry
+```
+### Txx-1 <short name in plain words>
+- Verdict: delete now | delete after a step | my choice, delete now | my choice, delete after a step | unsure | stays
+- Merged from: <raw ids>
+- What it is, and which older thing it serves:
+- Places: a list, one per line: `path:line` or `path:line-line` (`symbol`): what to do
+- Proof: why no current behaviour needs it: who creates it, who reads it, the code (path:line) and the searches that show it; commits (hash, PR, date) that brought it in and that ended the need, where history has them
+- What you tried to save it: the counter-arguments you tested and why each failed
+- Must keep working, and how to check it:
+- Step first: none | the step in full. For stored data: the read-only check (SQL or command) that shows whether any is left, and what the conversion has to do. For the bot or the Extension: an order of updates that works at every point, or a one-time reinstall
+- Goes before or with: other things by name (schema changes, the bot release, ...)
+- What you lose (only for "my choice"):
+- Missing fact (only for "unsure"): the exact fact, and how the owner can get it
+- Rough lines that go:
+```
+Rules for the verdict:
+- "stays" needs the concrete current case that would break. "It is defensive" is not a case, but refusing invalid, corrupt, hostile or incompatible input is; then the refusal stays and only a special recognition of an OLD form goes.
+- "unsure" only where a fact is missing that is not in the repository or its history. If the code can decide it, decide it.
+- A thing that is only dead code (proven unreachable or unused) is a removal, also when no older version is behind it. General code quality, a merely clumsy name or a refactoring without anything that goes away is NOT a removal: mark it "stays" with the reason "naming or style only".
+- "my choice" is for a mechanism that serves no particular old version but would help with future changes.
+
+Your final answer is one or two lines: counts of covered, changed and new (with verdicts), and anything unfinished.

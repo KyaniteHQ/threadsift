@@ -1,0 +1,156 @@
+# P09
+
+Read at commit d87f10a4, by reading and searching only; no test was run.
+
+### P09-1 Digest with a higher generation than its Item ("ahead Digest")
+- Kind: removal
+- What / which older thing it serves: An Export of a build before 20 December 2026 could read an Item's row before a refresh and its Digest after it, so a Restore held a Digest newer than its Item. Two rules ("current" and "stored"), a cleanup and a lint exemption exist only for such rows.
+- Places:
+  - `src/core/digest-state/digest-stored.ts:23-25` `coversGeneration`, `:27-33` `DigestRule` and the parameter of `digestOn`, `:39-45` `currentDigestOf` / `hasCurrentDigest` (becomes `hasDigest`), `:47-49` `hasAheadDigest`, `:55-62` rule parameter of `digestGenerationBy`, `:64-74` `aheadDigestDeletes`
+  - `src/core/digest-state/digest-opening.ts:69`, `src/core/digest-state/digest-sweep.ts:35`, `src/core/digest-state/tidying-rows.ts:61`, `src/features/item/core/digest-reads.ts:18,32,66`
+  - Users outside the share: `src/features/item/core/publish-sequence.ts:77`, `thread-generation.ts:10,21,30`, `thread-store.ts:21-40,68`, `thread-read.ts:50-51,116-148`, `item-selection.ts:58`, `search.ts:131,152`, `search-rebuilt.ts:88,125,129`, `similar-items.ts:38`, `highlights-page.ts:149`, `made-picture.ts:57` (all in `src/features/item/core/`); `src/features/catalog/core/filing.ts:40-41`; `src/features/item-note/core/plan-source.ts:50`; `src/features/related/core/related-write.ts:35`, `related-after-digest.ts:16`, `related-input.ts:73`; `src/core/compose/owed-reads.ts:43`
+  - `tools/checks/writes/derived-rows.ts:34-35,251-252` `DIGEST_AHEAD`; `docs/architecture/module-rules.md:45`
+  - Tests: `test/digest-state.test.ts:76,138-158`; `test/served-reads.test.ts:70,118` (they raise the generation by hand in SQL)
+- Proof: The code came with 654bde46 (#1039) for that Export fault. b18827cf (#1092) removed the cause: every change made during an Export is recorded in `library_changes` and written in a later pass, and the run ends only when `sliceHolds` (`src/features/backup/core/export-checkpoint.ts:22-40`) finds no further change; Restore takes the last version of each row. A zip of an older build is refused. In today's build `items.generation` only rises, a Digest is written only for the Item's present generation (`digestReplaced` under `generationCurrent`), and `digestCarried` (`src/core/digest-state/digest-opening.ts:48`) sets it to the Item's. So "current" and "stored" select the same rows. Restore does not compare the two generations, so a hand-altered zip could still bring one; it would then be shown as an ordinary Digest.
+- Needs a step first: On each Instance run `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation`. If rows exist, set their generation to the Item's or have those Digests made again. Keep `hasOlderDigest` and the column `digests.generation`: a Digest of an older text stays shown while the new one is pending.
+
+### P09-2 Wide Key point limits (12 points of 1,200 characters)
+- Kind: removal for the reading and `digests` Restore side; removal, my choice for what callers send
+- What / which older thing it serves: Digests stored before the limit became 5 points of 200 characters, and callers that still send the longer form.
+- Places: `src/core/contract/digest-schema.ts:9-16` `ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`, and `:54` `ReaderDigestSchema`; `src/features/backup/core/restore-digest-cells.ts:27` (`digests`) and `:36` (`supplied_digests`), outside the share; new limits in `src/core/contract/digest-text.ts:9,13`
+- Proof: 71e9f1fc (#1441) kept the old maximums and says that a stored Digest stays as it is and that a caller with longer lists is not refused. Every Digest that today's build stores passes `fittedDigest`, which trims to 5 points of 200 characters, so the wide reading limits serve only older rows. On the caller side he loses tolerance: an agent that sends 6 points or a long one would have its save refused instead of trimmed. The bot skill still shows the old `summary` field (`bot/skills/threadsift/SKILL.md:114-125`) and names no point limit; that unknown field is dropped without special code.
+- Needs a step first: Trim or remake stored Digests that exceed 5 points of 200 characters. Otherwise their Items fail to load and an Export of them fails to restore. For the caller side, state the limit in the skill first.
+
+### P09-3 Default and inline constraint of `digests.from_comments`
+- Kind: removal (with the new single baseline)
+- What / which older thing it serves: Rows that existed before the column was added with `ALTER TABLE`.
+- Places: `src/core/schema/digest-tables.ts:17-25` (constraint text inside the `customType` data type), `:36-38` `.default('[]')`; `migrations/0002_one_digest.sql:206`
+- Proof: The default filled existing rows, and the constraint sits in the data type so that the table needed no rebuild. Today's only production insert (`src/features/digest/core/digest-publish.ts:77-86`) and Restore both name the column. Only tests rely on the default (`test/digest-state.test.ts:49`, `test/made-picture.test.ts:151`; collect the rest). In a baseline it becomes a normal `check`, as for `key_points`. The conversion between text and list in the same `customType` stays.
+- Needs a step first: the new baseline migration. The same inline form is outside the share in `export-tables.ts:22`, `ai-settings-tables.ts:47`, `item-tables.ts:27,32` and `job-tables.ts:32`.
+
+### P09-4 Sweep that opens missing Digests for the Grok Bot
+- Kind: unsure
+- What / which older thing it serves: 7b1f9810 (#365) says it also repairs Items that an older release left without a job after a rollback.
+- Places: `src/core/digest-state/digest-sweep.ts:16` `OWED_DIGESTS_PER_SWEEP`, `:18-54` the `limit` branch of `openingOwedDigests`, `:60-64` in `sweepDigests`; test `test/digest-state.test.ts:79-95`
+- Proof: Incomplete. Today every usual path opens the job itself: a fetch, a paste, saving a Provider or the Grok Bot, and the end of a Restore. By reading, one current case seems to depend on the sweep: an Item with stored text and no Digest has a failed refetch when the Grok Bot is chosen, so it is skipped, and a later refetch ends without new text and clears that failure without opening a Digest (`settle.ts:87-90`). I did not run this case. With a CLI Provider such an Item stays without a Digest already.
+- Needs a step first: Test that case. If it is real, open the Digest where the failure is cleared, then remove the sweep part. The expiry of AI tasks and the opening of Tidyings in the same function stay.
+
+### P09-5 `.wrangler` in the ignore files
+- Kind: removal
+- What / which older thing it serves: The working folder of Wrangler, which the repository no longer uses.
+- Places: `.dockerignore:20`; `.gitignore:21` (outside the share)
+- Proof: 13e91943 and 5ab47c6f (#1269) replaced Wrangler with cf, whose folder here is `.cloudflare` (`playwright.config.ts:73,99`, `vitest.worker.config.ts:12`). No repository file writes or names `.wrangler`. In the installed cf 1.4.0 the only hit is the path `.wrangler/deploy/config.json`, which looks like a read; I did not run cf to confirm that it never writes there.
+- Needs a step first: Delete leftover `.wrangler` folders in checkouts, or they appear as untracked files and enter the Docker build context.
+
+### P09-6 "not built" exemption in the document check
+- Kind: removal
+- What / which older thing it serves: Earlier documents that described planned files with the words "not built".
+- Places: `tools/checks/doc-refs.ts:13` `PLANNED`, `:152` its use
+- Proof: No tracked `.md` file contains "not built" in any letter case. The exemption can now only hide a broken reference.
+- Needs a step first: none
+
+### P09-7 Rule that a migration refuses while an older build's Restore is unfinished
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore that the previous build started and did not finish before the update.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; the inserts into `guards` in the migrations (outside the share)
+- Proof: An Instance with empty storage never has such a Restore. He loses the protection if he updates in the middle of one: the migration would then change a half-restored library. Instead he finishes or cancels the Restore before the update.
+- Needs a step first: No Instance has an unfinished or failed Restore.
+
+### P09-8 Document text about carrying a library between builds
+- Kind: removal
+- What / which older thing it serves: Restoring an old zip with the build that made it and then updating, and taking an Export during a Cloudflare deploy.
+- Places: `docs/architecture/export-backup-and-restore.md:36` (from "So a new migration makes every earlier Export unusable…" to the end of the line, and the linked steps in `docs/guides/self-hosting.md`, outside the share)
+- Proof: The text guides the use of an older build; nothing in the code reads it. The refusals `other-release` and `other-build` stay, with one sentence that says so. He loses the written way to recover an older zip.
+- Needs a step first: Take a new Export with today's build on each Instance, so that no older zip is the only copy.
+
+### P09-9 New Daily copy at once after an update, and the check that the database is of this build
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` marks a Daily copy made by a build with another layout. `DATABASE_IS_OF_THIS_BUILD` stops an old process from finishing an upload after the new build's migration.
+- Places: `docs/architecture/export-backup-and-restore.md:26`; outside the share, in `src/features/backup/core/`: `daily-copy-rules.ts` (`currentLayout`, `DATABASE_IS_OF_THIS_BUILD`), `export-format.ts:137-141` `buildLayout`, `daily-copy.ts:69-81`, `copy-upload.ts`; column `copy_layout` in `export-tables.ts`
+- Proof: With one build the layout never changes and no second process runs. Without the hash, the first usable copy after an update comes up to a day later. Without the database check, an old process that overlaps the update can store a copy that the new build refuses; he stops the Instance before updating instead.
+- Needs a step first: The start of a Restore empties the same column to mark copies as outdated (`copiesNoLongerCurrent`, `daily-copy-status.ts:44`). That is current behaviour and needs another marker if the column goes.
+
+### P09-10 Expected bot release
+- Kind: removal, my choice
+- What / which older thing it serves: An installed Grok Bot on an older release, which is recognised and woken so that it updates.
+- Places: `src/features/ai/core/expected-bot-release.ts:1-4`; outside the share `src/features/ai/core/bot-install.ts:18,51,53,112`, `bot-release-ready.ts`, `bot-release-wake.ts`, `tools/bot-release.sh`
+- Proof: A bot installed today has the expected release, so the older state arises only after the next bot release. He loses the automatic bot update and the notice that the bot is outdated; he would reinstall the bot by hand. The roadmap already plans to replace the wake with a ping.
+- Needs a step first: The installed bot is on the current release.
+
+## Looked old but stays
+- `src/core/contract/digest-schema.ts:36` `ModelDigestSchema.language` preprocess: accepts an AI answer without a language code; such answers vary today. I found no proof that it serves an older bot.
+- `commentsRead` empty: every Digest a caller sends has none. `keptComments` optional: callers may leave it out.
+- `hasOlderDigest`, `digestCarried`, `digests.generation`: a Digest of an older text of the same Item, a current state.
+- `digests.created_at`: read by the opening of Tidyings and by `owed-reads.ts`.
+- Digest markers `interrupted` and `text-*`: all are written today and have texts in the web app.
+- Export states and failures in `src/core/contract/export-contract.ts` (`removing`, `expired`, `cancelled`, `replaced`, `x-post-removed`, `copy-*`): written and read today.
+- `suppliedDigests`, `pendingPages`, `openItems`: read by the Export form or by the Restore check.
+- Column defaults in `exports`: `openedRun` relies on them.
+- `docs/architecture/export-backup-and-restore.md:39` refusal of ids below 1: a refusal. Only the wording "No build gives" could become "Threadsift never gives".
+- `web/src/data/entered-library.ts:41` `"locks" in navigator`: missing on plain HTTP addresses. The handling of a time in the future covers clock changes.
+- `src/targets/node/environment.ts` empty variables count as unset: documented container behaviour.
+- `.dockerignore` `.cloudflare`, `.output`, `.impeccable`: in use today.
+- `tools/checks/doc-refs.ts` exemption for `UPSTREAM.md`: three such files exist.
+- `patches/drizzle-orm@0.45.4.patch`: for speed.
+- `src/features/digest/core/digest-model-input.ts` test for source `x`: only X has threads, and it saves a query.
+- Digest instruction about Reddit text copied by hand: the current paste feature.
+
+## Files
+- `/home/user/ts-src/src/features/digest/core/digest-kind.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-marker.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-model-input.ts`: read
+- `/home/user/ts-src/test/digest-model.test.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-opening.ts`: read
+- `/home/user/ts-src/test/digest-placed.test.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/digest-placed.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-post-text.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-prepare.ts`: read
+- `/home/user/ts-src/test/digest-prompt.test.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-prompt.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-publish.ts`: read
+- `/home/user/ts-src/src/features/item/core/digest-reads.ts`: read
+- `/home/user/ts-src/src/features/digest/http/digest-retry-route.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-retry.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-schema.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-source.ts`: read
+- `/home/user/ts-src/test/digest-state.test.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-stored.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-sweep.ts`: read
+- `/home/user/ts-src/src/core/schema/digest-tables.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-task.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-text.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-waiting.ts`: read
+- `/home/user/ts-src/src/core/digest-state/digest-withdraw.ts`: read
+- `/home/user/ts-src/test/digest-withdrawn-wait.test.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-writes.ts`: read
+- `/home/user/ts-src/tools/checks/doc-refs.ts`: read
+- `/home/user/ts-src/.dockerignore`: read
+- `/home/user/ts-src/tools/docs-skip.sh`: read
+- `/home/user/ts-src/smoke/document-checks.ts`: read
+- `/home/user/ts-src/src/http/document-path.ts`: read
+- `/home/user/ts-src/web/src/reader/dom-projection.ts`: read
+- `/home/user/ts-src/web/src/access/door.css`: read
+- `/home/user/ts-src/patches/drizzle-orm@0.45.4.patch`: read
+- `/home/user/ts-src/drizzle.config.ts`: read
+- `/home/user/ts-src/web/src/base/early-reads.ts`: read
+- `/home/user/ts-src/web/src/library/EmptyLibrary.tsx`: read
+- `/home/user/ts-src/web/src/library/EmptyResult.tsx`: read
+- `/home/user/ts-src/web/src/kit/EmptyState.tsx`: read
+- `/home/user/ts-src/src/core/contract/encoding.ts`: read
+- `/home/user/ts-src/web/src/data/entered-library.ts`: read
+- `/home/user/ts-src/src/targets/node/environment.ts`: read
+- `/home/user/ts-src/.envrc`: read
+- `/home/user/ts-src/src/core/contract/error-wire.ts`: read
+- `/home/user/ts-src/src/features/ai/core/expected-bot-release.ts`: read
+- `/home/user/ts-src/web/src/settings/export-api.ts`: read
+- `/home/user/ts-src/docs/architecture/export-backup-and-restore.md`: read
+- `/home/user/ts-src/src/features/backup/core/export-change-files.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-change-records.ts`: read
+- `/home/user/ts-src/test/export-change-run.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-change-slice.ts`: read
+- `/home/user/ts-src/test/export-changes.test.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-changes.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-checkpoint.ts`: read
+- `/home/user/ts-src/test/export-cleanup.test.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-cleanup.ts`: read
+- `/home/user/ts-src/src/core/contract/export-contract.ts`: read

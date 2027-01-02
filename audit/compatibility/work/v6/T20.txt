@@ -1,0 +1,46 @@
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-19 -> T20-1 (including v2 CHANGE), T01-1. The inventory already catches `[]`. The digest-only example is `test/change-scope-migration.test.ts:18`. The migration ends at :13. No distinct empty-grant branch exists to remove. A damaged list must still yield zero rights at `src/features/access/core/tokens.ts:222` and a listable row at :54. Adding a minimum to the shared schema at `src/core/contract/agent-token-contract.ts:9` would reject that row after T20-1. Keep the minimum on issuance at `src/core/contract/access-wire.ts:85`. Deduplication at `tokens.ts:84` preserves at least one grant there and for both Bot lists at `src/core/contract/bot-install-contract.ts:29-31`. Revoke obsolete empty grants or explicitly choose replacement rights.
+- H03-20 -> T20-2. The fallback describes the test at `test/token-scopes.test.ts:163`. It does not construct the request.
+- Q11-10 -> T01-1, T20-1. The entire migration goes after conversion. Keep `src/core/contract/agent-token-contract.ts:5-10,62-64` for current scope names and the Add plus Change requirement when sending a Digest.
+- Q12-4 -> T01-1, T20-1. The whole matrix goes with 0007. Keep refusal tests at `test/token-scopes.test.ts:241-286`.
+- Q14-38 -> T20-2. All eight rows at `test/token-scopes.test.ts:56-71` supply scopes to the loop at :197.
+- U5-4 -> T01-1. The whole of `test/change-scope-migration.test.ts` is listed there.
+
+## Changes to known entries
+None.
+
+## New entries
+### R5-T20-1 Explicit GET in the store request type
+- Verdict: delete now
+- Merged from: S19-15
+- What it is, and which older thing it serves: An unused way to specify a read in an internal TypeScript interface. No older caller identified.
+- Places:
+  - `tools/extension-store-access.ts:46` (`StoreCall.method`): narrow to `readonly method?: "POST";`. Keep the GET defaults at :134 and :145.
+- Proof: 51089814 (#867, 2026-11-28) introduced the union. Searching for `StoreCall` and all imports of `extension-store-access` finds only internal callers. Chrome status at `tools/extension-chrome-item.ts:66-73` and Firefox add-on and version at `tools/extension-store-status.ts:103-118` omit method. Upload, cancel and publish use POST via `tools/extension-chrome-upload.ts:68-89,135,161,179`. The Google exchange at `tools/extension-store-access.ts:187-191` also specifies POST.
+- What you tried to save it: A missing Firefox version and a store failure still need GET in the actual request and diagnostic. Neither supplies a method from outside. No runtime branch or supported HTTP method disappears.
+- Must keep working, and how to check it: Run `pnpm run typecheck` (includes tools at `tsconfig.json:32`). Check that omitted methods still send and report GET and uploads still send POST.
+- Step first: none
+- Goes before or with: independent of T28-9, which removes the Google exchange.
+- Rough lines that go: 0, one union member.
+
+### R5-T20-2 Empty session ID after the owner check
+- Verdict: delete now
+- Merged from: S38-15
+- What it is, and which older thing it serves: Nine owner-only handlers substitute an empty string if the request cookie is absent. Logout similarly skips ending the session. These alternatives are unreachable. No older caller identified.
+- Places:
+  - `src/http/session-cookie.ts:18-20,32-35` (`sessionIdOf`, `ownerHasSession`): keep optional cookie parsing and admission. Expose the checked ID to owner handlers through typed request context. Keep it private to the server.
+  - `src/http/access-steps.ts:63-69` (`credentials`): bind that same checked ID on success. Keep refusal for missing or invalid credentials. Leave the boolean check available for other callers.
+  - `src/features/ai/http/bot-install-routes.ts:19,104` (`tokenRoute`): use the checked ID for Bot creation and drop the optional reader import.
+  - `src/features/access/http/access-routes.ts:114-118,139,179,186,206` (logout, change owner key, create token, change budget, revoke token): end the admitted session unconditionally on logout and replace the four empty defaults with the checked ID. Keep the optional read at :67 for anonymous session status.
+  - `src/features/access/http/passkey-routes.ts:19,131,141,149` (challenge, add, remove): use the checked ID and drop only the optional reader import.
+  - `src/features/item/http/guarded-delete-route.ts:30,71` (`guardedDeleteRoute`): use the checked ID for both the sign-in comparison and delete. Drop the optional reader import.
+- Proof: 5edeb461 (#998, 2026-12-10) added the Bot fallback. The route at `src/features/ai/http/bot-install-routes.ts:28,55-59` installs owner middleware through `src/http/openapi.ts:55`. The same requirement applies at `src/features/access/http/access-contract.ts:108,151,185,225,237`, `src/features/access/http/passkey-routes.ts:32,52,66,80` and `src/features/item/http/guarded-delete-route.ts:33,51`. Tracing all uses of `sessionIdOf` shows these handlers run only after admission at `src/http/access.ts:131-140`. Bearers fail owner access and the cookie must be defined and live (`src/http/access-steps.ts:45-69`). Each handler rereads the same request header.
+- What you tried to save it: Demo refuses these writes at `src/http/access.ts:149-154`. A missing cookie fails admission. Another tab, expiry or another Worker can invalidate a session in storage but cannot remove the cookie from this request. Neither target needs a fabricated credential.
+- Must keep working, and how to check it: Keep the live write guard at `src/features/access/core/tokens.ts:99-105` and equivalent revocation checks. Verify 401 without a session, 403 for a valid bearer, 201 for owner Bot creation and refusal if logout wins the write race. Check `test/bot-install.test.ts`, `test/session-revocation.test.ts`, `test/passkeys.test.ts` and `test/guarded-delete-session.test.ts` individually.
+- Step first: none
+- Goes before or with: expose the checked ID with the handler changes. Independent of scope conversion.
+- Rough lines that go: nine default expressions and the logout conditional, partly offset by passing the ID through context.
+
+Checked by source, caller and history inspection. No runtime tests or typecheck run.

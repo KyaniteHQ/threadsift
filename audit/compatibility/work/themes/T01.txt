@@ -1,0 +1,408 @@
+# Theme 01 migration chain
+
+### S01-1 The chain of nine migrations instead of one baseline
+- Kind: removal
+- What / which older thing it serves: `0000` creates 20 tables that later files drop for good, and `0001` to `0008` alter, convert and rebuild what `0000` made. Only a database made by a build between 28 and 30 December 2026 needs that. An empty database needs the end state only. The runner stays.
+- Places:
+  - `migrations/0000_library.sql:1-1629`, `migrations/0001_daily_copy.sql:1-5` and `migrations/0002_one_digest.sql` to `migrations/0008_highlight_note.sql` (whole files), to be replaced by one `0000_library.sql`; `migrations/meta/_journal.json` (nine entries become one); `migrations/meta/0008_snapshot.json` (generate again as `0000_snapshot.json`).
+  - Tables that exist in `0000` only to be dropped: `catalog_version` (`0006`), and in `0002` `tag_merge_proposals`, `topic_merge_proposals`, `highlight_lost_proposals`, `overview_gap_proposals`, `items_disagree_proposals`, `merge_runs`, `proposals`, `pins`, `disagreement_pins`, `topic_pages`, `topic_checks`, `log_entries`, `log_start`, `vault_settings`, `mirror_notes`, `mirror_files`, `reddit_account`, `reddit_settings`, `openrouter_connect_transactions`; also their indexes, their `library_changes_*` and `*_proposals_gone` triggers, and the seed rows at `migrations/0000_library.sql:1614` (`catalog_version`) and `:1618` (`log_start`).
+  - Columns that exist in `0000` only to be dropped or renamed in `0002`: `digests.summary`, `supplied_digests.summary`, `items.resurfaced_on` with its index, `items.read_to_end` (renamed to `opened`), `database_identity.no_older_on`, `threads.archived_at`, `threads.linked_url`, `threads.post_link`, `jobs.topic_id`, `settings.base_url`, `settings.sealed_key`.
+  - `0001:1` and `0001:5` drop and recreate the index `exports_one_live`; `0002` and `0006` both rebuild `jobs`.
+  - Data conversions, all without effect on an empty database: the four opening statements of `0002`, `0006`, `0007`, `0008` and the three of `0004` (refuse during a Restore, end open Exports, empty `library_changes`, close Export jobs); the Reddit, Summary, job, AI task and reading progress conversions of `0002`; the rewrite of the agent token right `digest` to `change` in `0007`.
+  - Tests that check only the conversions: `test/one-digest-migration.test.ts` (123 lines), `test/tidy-migration.test.ts` (63), `test/highlight-note-migration.test.ts` (64), `test/change-scope-migration.test.ts` (41) and their helper `test/migration-fixtures.ts` (85, imported by those four only).
+  - Docs: `docs/architecture/database-and-search.md:34` (names the first four statements of `0008_highlight_note.sql`, which will not exist), `docs/architecture/export-backup-and-restore.md:38` (the insert into `guards` that opens a migration), roadmap item 1 at `roadmap.md:7`. `CHANGELOG.md:15` (a Restore that blocks the update) is in the unreleased notes and describes the same guard.
+- Proof: built an equivalent single file from the end state in a throwaway copy, with S01-2 to S01-4 included, and cut the journal to one entry. These files then passed: `d1-migrations`, `restore-run`, `restore-row-rules`, `backup-tables`, `library-change-triggers`, `daily-copy`, `export-changes`, `search`, `item-opened`, `x-thread-storage`, `item-writers-neighbour`, `stored-state-rules`, `check-writes`. `digest-placed` and `tidying` failed only on the missing default of S01-4. The four conversion tests above cannot run without the chain and were not run. Brought in by d912940c (#1400), 51d299ff (#1432), 71e9f1fc (#1441), 94d0bedd (#1442), 623d12bd (#1443), 058f65f8 (#1445), d33f7b97 (#1448), fc8e5564 (#1449), ea72726c (#1451).
+- Must keep working:
+  - The runners `src/targets/worker/migrate.ts` and `applyMigrations` in `src/targets/node/database.ts`, the ledger `d1_migrations`, `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts`.
+  - The CHECK `guards_restore` (value 2 in `guards`): every guarded write uses it while a Restore runs (`src/core/library-hold/restore-hold.ts`), not only migrations.
+  - The seed rows of `ai_settings_revision` (`0000:1612`) and `database_identity` (`0000:1616`). `UninitializedDatabase` is thrown without the identity row. The column default `'en'` of `ai_settings_revision.language` must stay as long as the seed row omits the language.
+  - The triggers and virtual tables that Drizzle does not generate: `restores_insert_guard`, `restores_update_guard`, `search_words`, `search_vocab`, the three `search_parts_*`, the three `settings_revision_*`, and all `library_changes_*` and `item_revisions_*` that still have a table.
+- Needs a step first: yes, for every Instance with data.
+  - Finish or cancel each Restore and take a fresh Export. The Export of the current build is refused by the new one whenever the newest migration name differs (`other-release`), so it is a fallback for the current build only.
+  - Convert each database once and rewrite its ledger. If the new file keeps the name `0000_library.sql`, the runner counts it as applied and changes nothing. The ledger then still ends at `0008_highlight_note.sql`, so `NEWEST_APPLIED` (`src/features/backup/core/export-format.ts:161`) never equals the name in the build, and `DATABASE_IS_OF_THIS_BUILD` (`src/features/backup/core/daily-copy-rules.ts:14`) is false. With any other name the file fails on `CREATE TABLE`.
+  - Read-only check: `SELECT name FROM d1_migrations ORDER BY name` shows which files a database has; `SELECT count(*) FROM restores WHERE state IN ('uploading','running','paused','cancelling','cancel-failed') OR (state = 'failed' AND wrote = 1 AND id = (SELECT max(id) FROM restores))` must be 0.
+- Confidence: high
+
+
+### S02-1 The chain of nine migrations, in place of one baseline
+- Kind: removal
+- What / which older thing it serves: `0000` to `0008` build tables that no code uses any more, then rename, rebuild, empty and drop them. Only a database made by an older build needs those steps. A new database needs only the final schema and its seed rows.
+- Places:
+  - `migrations/0000_library.sql`: the whole file becomes the new baseline. It creates objects that later files drop: `catalog_version`, `disagreement_pins`, `proposals`, `merge_runs`, `pins`, `topic_pages`, `topic_checks`, `log_entries`, `log_start`, `vault_settings`, `mirror_notes`, `mirror_files`, `reddit_account`, `reddit_settings`, `openrouter_connect_transactions`, `items.resurfaced_on`, `digests.summary`. `0002:109-145` and `0006:80` hold the full list of drops.
+  - `migrations/0001_daily_copy.sql`: whole file. Its three columns and its index belong in the baseline.
+  - `migrations/0002_one_digest.sql`: whole file. Line 1 refuses during a Restore; 3 ends open Exports; 5-11 and 93-107 clean up jobs, tasks, X verifications and scheduled runs; 13-60 rebuild `jobs`; 62-91 rebuild settings; 109-145 drop; 147 cleans `sqlite_sequence`; 149-161 delete Reddit threads, text and Digests; 163-202 rebuild `threads`; 204-220 change columns, of which 210-218 turn `read_to_end` and `reading_progress` into `opened`; 222 optimizes the search table.
+  - `migrations/0003_passkeys.sql`, `0004_waiting_links.sql`, `0005_search_vocab.sql`: whole files. Their new tables belong in the baseline. `0004:1-5` is the header for a database in use.
+  - `migrations/0006_tidy.sql`: whole file. Lines 1-7 are that header, 9-56 rebuild `jobs` a second time, 80 drops `catalog_version`.
+  - `migrations/0007_agent_change.sql`: whole file. Line 13 turns the token scope `digest` into `change`.
+  - `migrations/0008_highlight_note.sql`: whole file. Lines 1-7 are the header.
+  - `migrations/meta/_journal.json` (nine entries, one is left) and `migrations/meta/0008_snapshot.json` (becomes the baseline's snapshot).
+  - Tests that only prove a conversion, whole files: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (imported by those four only).
+  - `test/daily-copy-races.test.ts:221` to the end of that test ("adds the copy to a database that holds an Export and its jobs, and lets one Export of each kind live"). It applies 0000 and 0001 by name. Keep its assertions on `exports_one_live` and `exports_copy_check` against the baseline.
+  - `test/restore-check-variants.ts:121-130` ("a manifest of the release before this one", format 3, `0001_daily_copy.sql`). Keep the case, because the refusal stays. Use an invented migration name.
+  - `docs/architecture/database-and-search.md:34` names `0008_highlight_note.sql`; `:38` describes the leftovers.
+  - `roadmap.md:7-14`: item 1 describes this job. It also lists other schema changes for the same change, and a gate check that fails on more than one snapshot.
+  - `CHANGELOG.md`: past entries stay. The change itself needs a "Before you update" note under Unreleased.
+- Proof: the throwaway database shows the final schema without the dropped tables, and seed rows only in `ai_settings_revision`, `database_identity` and `sqlite_sequence`. `git grep migration-fixtures` finds the four tests only. Brought in by d912940c (2026-12-28, #1400), then 51d299ff (#1432), 71e9f1fc (#1441), 94d0bedd (#1442), 623d12bd (#1443), 058f65f8 (#1445), d33f7b97 (#1448), fc8e5564 (#1449), ea72726c (#1451). The same squash was done before in 0f6ab1cb (#533) and c1269568 (#1003). `roadmap.md:7` says the code "serves no older build".
+- Must keep working:
+  - The runners `src/targets/node/database.ts:49-73` and `src/targets/worker/migrate.ts`, the table `d1_migrations`, `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`, `test/library-change-triggers.test.ts`.
+  - In the baseline: the seed row of `ai_settings_revision` (id 1, language `en`), the random row of `database_identity`, every trigger, the FTS5 tables and `search_vocab`.
+- Needs a step first: yes, and the order matters.
+  1. On every Instance (container and Cloudflare) run `SELECT name FROM d1_migrations ORDER BY name`. All nine names through `0008_highlight_note.sql` must be there. If not, update that Instance with today's build first.
+  2. Run `SELECT id, state, wrote FROM restores ORDER BY id DESC LIMIT 1`. No Restore may be unfinished.
+  3. Stop the Instance and keep a copy of the database.
+  4. Rewrite its `d1_migrations` so that it holds only the baseline's name. If the baseline's name is missing, the runner applies the file and fails with "table already exists". If the old rows stay beside a baseline named `0000_...`, `max(name)` still answers `0008_highlight_note.sql` (`export-format.ts:161`). The database then looks like one of another build: no Daily copy starts, and its Exports are refused as `other-release`.
+  5. If the baseline also carries S02-2, S02-3 or S02-4, the existing tables do not change by themselves. Convert them, or move the library over with an Export and a Restore that the new build accepts.
+  6. Every earlier Export and Daily copy stops being restorable. Make a new Export and restore it into an empty Instance before you delete an old one.
+- Confidence: high that the chain is only history. The conversion of the owner's databases is not written or tested.
+
+
+### S13-12 Test of the step from migration 0000 to 0001
+- Kind: removal
+- What / which older thing it serves: a database that holds an Export from before the Daily copy.
+- Places: `test/daily-copy-races.test.ts:221-259`, "adds the copy to a database that holds an Export and its jobs, and lets one Export of each kind live": the two `apply(...)` calls of single migrations and the assertion that the old Export got null copy columns. `migrations/0001_daily_copy.sql` goes with the chain.
+- Proof: the test runs `0000_library.sql`, inserts an Export and a job, and runs `0001_daily_copy.sql`. 51d299ff (2026-12-29, #1432) added both.
+- Must keep working: the second half tests current rules of the schema, one live run of each kind and `exports_copy_check`. Keep it on the new baseline.
+- Needs a step first: none beyond the new baseline
+- Confidence: high
+
+
+### S36-7 The four opening statements of a migration, and the rule that asks for them
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore, an Export or a list of changes that an older build left open when the newer build converts the database.
+- Places: docs `docs/architecture/export-backup-and-restore.md:38` and `docs/architecture/database-and-search.md:34`; the statements at the top of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql` (all four), and the last three of them in `0004_waiting_links.sql`; tests `test/migration-fixtures.ts:58-90` (`UNFINISHED_RESTORE`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`) with their users `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/change-scope-migration.test.ts`.
+- Proof: a fresh database has no rows in `restores`, `exports`, `library_changes` and `jobs`, so on empty storage each statement changes nothing. They act only on what an earlier build stored. The commits that brought the insert into `guards`: 71e9f1fc, d33f7b97, fc8e5564, ea72726c (all 2026-12-30).
+- Must keep working: the table `guards` and its CHECK `guards_restore`, which every write of today uses (`restoreGuard`). The migration runner.
+- What the owner loses: the refusal to convert a half-restored library. He has to look himself before each conversion.
+- Needs a step first: the SQL goes with the new single baseline. Before it, no Restore may be open and no Export may run: `select id, state, wrote from restores order by id desc limit 1` and `select id, state from exports where state = 'running'`.
+- Confidence: high for the SQL and its tests, medium for the doc rule, because the next conversion of the owner's own Instances can still use it once.
+
+
+### S44-1 Test of migration 0007 and the older-library fixtures
+- Kind: removal
+- What / which older thing it serves: `test/change-scope-migration.test.ts` proves that agent tokens stored with the scope name `digest`, written before 30 December 2026, become `change`. Today's scopes are `read`, `add`, `change`, `delete`; nothing writes `digest`. The test and its fixture exist only for the chain of migrations.
+- Places: `test/change-scope-migration.test.ts:1-41` (whole file); `migrations/0007_agent_change.sql` last statement (the `UPDATE agent_tokens`), and its `guards`, `exports`, `library_changes` and `jobs` statements, which protect a conversion of existing rows; the two `ALTER TABLE` lines (`tidyings.caller`, `tidied_items.title`) belong in the baseline. Its helper `test/migration-fixtures.ts:1-85` (`olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`) has only four users, all conversion tests: this one, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`. Doc rule that asks for such migrations: `docs/architecture/export-backup-and-restore.md:38`. Rule that asks for conversions and their proof: `AGENTS.md:46` ("a schema change converts the owner's own Instances once", "Prove it with the edge values the old build accepted").
+- Proof: `src/core/contract/agent-token-contract.ts:5` holds the four current scopes. `grep -rn migration-fixtures test` lists exactly the four files. Commit fc8e5564 (30 December 2026, #1449) renamed the scope and added test and migration; its message says "The scope digest becomes change".
+- Must keep working: the migration runners (`src/targets/node/database.ts` `applyMigrations`, `src/targets/worker/migrate.ts`); a fresh database gets all columns; a stored scope list that cannot be read still answers `{ "kind": "unreadable" }` (`agent-token-contract.ts:11-18`), which today refuses corrupt data. An unconverted `digest` token would land there.
+- Needs a step first: yes. Every real database must have applied all migrations through 0008 before the chain is replaced, and its ledger `d1_migrations` must be rewritten for the single baseline. Read-only checks: `select name from d1_migrations order by id` ends with `0008_highlight_note.sql`; `select id, name from agent_tokens where scopes like '%"digest"%'` returns nothing. An Export made before the change cannot be restored after it.
+- Confidence: high
+
+
+### S45-1 Test that applies migration 0001 on top of 0000
+- Kind: removal
+- What / which older thing it serves: a database made by a build from before the Daily copy (only `0000_library.sql` applied) that holds an Export and its job. With one baseline there is no such step.
+- Places: `test/daily-copy-races.test.ts:221-259` (the whole last test), with the imports only it uses: `readFileSync` `:2`, `join` `:3`, `DatabaseSync` `:4`. The migration itself: `migrations/0001_daily_copy.sql:1-5`.
+- Proof: the test reads both files by name, inserts an old row between them and checks that its new columns are null. Brought in by 51d299ff (2026-12-29, #1432: "Its new columns are empty for the Exports that exist"). Starting from empty storage no `exports` row exists before the last migration has run.
+- Must keep working: two current rules that only this test covers (search for `exports_one_live|exports_copy_check` in `test/` finds no other test): one live run of each kind (`src/core/schema/export-tables.ts:49-51`) and the CHECK `exports_copy_check` (`:22`). Keep lines 248-258 as a test on the full schema (`instanceDatabase()`). `test/export-run-states.test.ts` covers only two Exports of the owner.
+- Needs a step first: fold the migrations into one baseline (roadmap item 1); until then the test still passes and protects the owner's own databases. Check: `select name from d1_migrations order by id` on each database.
+- Confidence: high
+
+
+### S46-9 Test that adds the Daily copy to an older database
+- Kind: removal
+- What / which older thing it serves: the step from migration 0000 to 0001, on a database that already holds an Export and its job.
+- Places: `test/daily-copy-races.test.ts:221-259` (outside this share), with the imports `:2-4` that only it uses
+- Proof: it applies `0000_library.sql`, inserts an Export, applies `0001_daily_copy.sql` and compares the row. With one baseline there is no such step.
+- Must keep working: its other half has value for today's schema: one live run of each kind (`exports_one_live`) and `exports_copy_check`. Move those assertions to a database made from the baseline.
+- Needs a step first: the single baseline (roadmap item 1)
+- Confidence: high
+
+
+### S48-1 Migration 0008 (note on a Highlight) and the test of its conversion
+- Kind: removal
+- What / which older thing it serves: `0008_highlight_note.sql` only turns a database of the build before 30 December 2026 (migration 0007) into today's. `test/highlight-note-migration.test.ts` builds such an older database, runs the conversion and checks that Highlights of that time get no note, that an open Export of the older build is ended, and that the conversion refuses during a Restore that the older build began. Starting from empty storage, no user action reaches any of this.
+- Places:
+  - `test/highlight-note-migration.test.ts:1-64` (whole file).
+  - `migrations/0008_highlight_note.sql:1-11`. The two columns `highlights.note` and `highlights.note_revision` move into the `CREATE TABLE highlights` of the baseline; the four statements before them (guard, end of open Exports, emptying `library_changes`, closing Export jobs) go.
+  - The rest of the same chain, which has to be folded in the same change: `migrations/0001_daily_copy.sql` to `0007_agent_change.sql`, `migrations/meta/_journal.json:16-65` (tags 0001 to 0008), `migrations/meta/0008_snapshot.json` (replaced by the snapshot of the baseline).
+  - Shared fixture, used only by the migration tests: `test/migration-fixtures.ts` (whole file: `olderLibrary`, `converted`, `reading`, `everything`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`).
+  - Sister tests: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts` (whole files), and the case "adds the copy to a database that holds an Export and its jobs…" in `test/daily-copy-races.test.ts` (starts at line 221, applies 0000 and 0001 by name at 232 and 237). That case also asserts that one Export of each kind may live; keep that half on the current schema if no other test has it.
+  - Docs: `docs/architecture/database-and-search.md:34` tells agents to open a migration with the first four statements of `0008_highlight_note.sql`, a file that goes. `roadmap.md:7-14` (item 1) plans the baseline.
+- Proof: `git grep` for `migration-fixtures`, `olderLibrary`, `converted(`, `OPEN_RESTORES` finds only the four migration tests. The columns are used today by `src/features/item/core/highlight-note.ts:69`, `src/features/item/core/highlights.ts:53-55,97` and the Export (`src/features/backup/core/backup-tables.ts:106-125`), so only the way they arrive is burden. Brought in by ea72726c (2026-12-30, #1451). An earlier baseline was made by d912940c (2026-12-28, #1400), and CHANGELOG.md:9 calls it "an empty library".
+- Must keep working: the migration runners (`src/targets/node/database.ts:49-73`, `src/targets/worker/migrate.ts`), `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`, the columns and their defaults, the `guards` table with its `restore` refusal (used at run time by `src/core/library-hold/restore-hold.ts`), the Export failure `replaced` (also written by `src/core/export-runs/export-state.ts:63`, `src/features/backup/core/copy-upload.ts:49`, `export-job.ts:97`), and `latestMigration` in `test/instance-database.ts:192` (feeds `test/restore-worker-fixtures.ts:16`).
+- Needs a step first: every real database must be at 0008, and its ledger must then be rewritten to the baseline's one name. Read-only check: `select max(name) from d1_migrations` answers `0008_highlight_note.sql`. The rewrite matters: the runner skips a file whose name is already in the ledger, and `NEWEST_APPLIED` (`src/features/backup/core/export-format.ts:161`) takes `max(name)`. If the baseline keeps the name `0000_library.sql` and the rows 0001 to 0008 stay, `DATABASE_IS_OF_THIS_BUILD` (`daily-copy-rules.ts:14`) is false from then on. If the baseline has a new name and the old rows stay, the runner tries to create tables that exist, and the Instance does not start. Take a fresh Export afterwards, because Exports of the old migration name can no longer be restored.
+- Confidence: high for the test and the conversion statements; the ledger step was read from the code, not tried.
+
+
+### S50-2 Migration chain tests and their shared fixtures
+- Kind: removal
+- What / which older thing it serves: `test/migration-fixtures.ts` builds a database of an earlier build from the first files of `migrations/`, fills it with old rows and converts it. Only the four tests of the files `0002`, `0006`, `0007` and `0008` use it. With one baseline, no earlier database exists.
+- Places:
+  - `test/migration-fixtures.ts:1-85` (whole file: `olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`).
+  - `test/one-digest-migration.test.ts` (whole), `test/tidy-migration.test.ts` (whole), `test/change-scope-migration.test.ts` (whole), `test/highlight-note-migration.test.ts` (whole).
+  - What they test: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql` and `migrations/meta/_journal.json` entries 1 to 8, which go into one new `0000_library.sql` with one snapshot (`migrations/meta/0008_snapshot.json` is the newest now).
+  - Docs: `docs/architecture/database-and-search.md:34` ("Open a migration with the first four statements of `0008_highlight_note.sql`") names a file that goes. `roadmap.md` item 1, "Finish the one baseline of the migrations".
+- Proof: `grep -rn "migration-fixtures" test test-worker tools docs` finds only these four tests. `NEXT` in each names one file of the chain (`one-digest:17`, `tidy:16`, `highlight-note:16`, `change-scope:10`). Commits: b538b343 (2026-12-29, #1431), d33f7b97 (2026-12-30, #1448) and ea72726c (2026-12-30, #1451) touch the fixture file; 71e9f1fc (#1441) adds `0002`.
+- Must keep working: the migration runner and its two tests that apply all files to an empty database, `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts`. The CHECK `guards_restore` stays, because `src/core/library-hold/restore-hold.ts` uses the guards table in normal writes.
+- Needs a step first: every real database must have all nine files applied, and its rows in `d1_migrations` must then be rewritten for the new baseline. A fresh Export has to restore before an old one is thrown away. Read-only check: `select name from d1_migrations order by id` ends with `0008_highlight_note.sql`.
+- Confidence: high.
+
+
+### S51-1 Tests that convert a library of an older schema
+- Kind: removal
+- What / which older thing it serves: the four tests that build a database from the migrations before 0002, 0006, 0007 or 0008, fill it with rows of that older schema and run the later migrations. They test only the conversion of data that an earlier build stored (Summaries, Reddit threads, OpenRouter settings, `proposals`, `log_entries`, scope `digest`, open Exports). The brief wants the chain replaced by one baseline; then no file 0002 to 0008 exists and these tests have no subject.
+- Places: `test/one-digest-migration.test.ts:1-123` (this share, whole file; `LIBRARY`, `LATER_RESTORE`, three tests); `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts` (whole files); `test/migration-fixtures.ts:1-85` (whole file: `olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`; only these four tests import it). The code under test: `migrations/0002_one_digest.sql:1-221`, `migrations/0006_tidy.sql`, `migrations/0007_agent_change.sql`, `migrations/0008_highlight_note.sql`. The doc rule that asks for the refusing first statement: `docs/architecture/export-backup-and-restore.md:38`. The rule that asks for conversion proofs: `AGENTS.md:46` (last two sentences).
+- Proof: `grep -rln "migration-fixtures\|olderLibrary"` gives exactly the four tests and the fixture. The inserts in `test/one-digest-migration.test.ts:19-40` use columns and tables that today's schema lacks (`reading_progress`, `read_to_end`, `digests.summary`, `settings.base_url`, `log_entries`, `proposals`). An empty database runs the same SQL over no rows, so the conversions reach nothing today. Brought in by 71e9f1fc (2026-12-30, #1441), extended by d33f7b97 (#1448), fc8e5564 (#1449) and ea72726c (#1451), all 2026-12-30.
+- Must keep working: a fresh database gets the whole schema on both targets (`test/d1-migrations.test.ts` and every test that opens an Instance); the runner `applyMigrations` in `src/targets/node/database.ts` with its transaction per file; the `guards_restore` CHECK, which current writes use through `src/core/kernel/guards.ts`; the Restore's refusal of a zip of another migration.
+- Needs a step first: yes. Update every Instance to today's build (0008 applied), with no unfinished Restore and no newest Restore that failed after it wrote rows, or 0002 refuses. Then rewrite the records in `d1_migrations` for the baseline (roadmap item 1). Read-only check on each database: `SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1` must answer `0008_highlight_note.sql`.
+- Confidence: high
+
+
+### S55-1 Migration tests that build an older library and convert it
+- Kind: removal
+- What / which older thing it serves: `tidy-migration.test.ts` builds a database with the migrations before `0006`, fills it, opens it with today's build and checks the conversion. It serves only databases made by the build before 30 December 2026. The three sibling tests and their fixtures do the same for `0002`, `0007` and `0008`.
+- Places: `test/tidy-migration.test.ts:1-63` (whole file; in this share); `test/migration-fixtures.ts:1-85` (whole file: `olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`); `test/one-digest-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/change-scope-migration.test.ts` (whole files). What they test: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`, whose content folds into one baseline. In `0006_tidy.sql` the data steps are the insert into `guards`, the end of open Exports, the emptying of `library_changes`, and the copy of `jobs` to `__new_jobs`.
+- Proof: `git grep migration-fixtures` finds only these four tests. A new Instance runs the files on empty tables, so every `INSERT ... SELECT`, `UPDATE` and `DELETE` of library rows changes nothing there. Added by d33f7b97 (2026-12-30, #1448) for `0006`. d912940c (2026-12-28, #1400) removed the same kind of builders when it made the previous baseline. Roadmap item 1 (`roadmap.md:7`) plans the next one.
+- Must keep working: the migration runner; the tables `tidyings` and `tidied_items` and the job kind `tidy`, which go into the baseline; `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts`, which run on an empty database. `test/tidying.test.ts`, `tidy-opening.test.ts` and `tidy-rules.test.ts` cover the feature itself.
+- Needs a step first: yes. Every Instance of the owner has to run a build that holds `0000` to `0008` before the baseline replaces them, and its migration ledger must then be rewritten (`roadmap.md:7`). Read-only check on each database: `select name from d1_migrations order by name` must end with `0008_highlight_note.sql`.
+- Confidence: high
+
+
+### S37-15 Rule that every migration needs an interruption test
+- Kind: removal, my choice
+- What / which older thing it serves: conversions of data from an earlier build. The testing rules ask for tests of them as a standing part of the suite.
+- Places: `docs/testing.md:25` ("a migration") and `:7` ("migrations"); `AGENTS.md:60` ("migrations")
+- Proof: `AGENTS.md:46` says that until v1.0.0 a schema change converts the owner's own Instances once and that no code stays that reads the old form. The standing rule makes agents keep a test for each conversion, such as `test/daily-copy-races.test.ts:219` for `0001_daily_copy.sql`.
+- Must keep working: tests of the migration runner, which stays, and proof of a conversion on a copy of the data before the owner runs it.
+- What he loses: a conversion after v1 would have no rule that asks for a lasting test.
+- Needs a step first: land the one baseline first, because the conversions in `migrations/` still run on his Instances until then.
+- Confidence: medium
+
+
+### S62-8 Roadmap text that plans for a populated old database
+- Kind: removal
+- What / which older thing it serves: the conversion of databases made by earlier builds.
+- Places: `roadmap.md:14`, the clause "both targets migrate a populated database"; `roadmap.md:7`, the clauses about rewriting the migration records of real databases, once the owner has converted his.
+- Proof: after the single baseline a fresh Instance starts from `migrations/0000_*`, and only the owner's existing databases are populated under the nine files of today.
+- Must keep working: the five open changes in the list, and the migration runner. The owner still needs the step "a fresh Export restores before the old one is thrown away" for his own data.
+- Needs a step first: yes, convert the owner's Instances. The text goes with the item when it is done.
+- Confidence: medium. It is a plan, not support in code, and it disappears by itself when item 1 is finished.
+
+
+### A4-5 The opening statements of migrations: end Exports, refuse during a Restore
+- Kind: removal
+- What / which older thing it serves: Exports, Restores and `library_changes` rows that the build before the update left open.
+- Places: statements 1-4 of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`; statements 1-3 of `0004_waiting_links.sql` (it has no Restore guard); the rules in `docs/architecture/database-and-search.md` section "Migrations" (first bullet, "Open a migration with the first four statements of `0008_highlight_note.sql`") and `docs/architecture/export-backup-and-restore.md:38`; tests `test/migration-fixtures.ts:58-74` onward (`UNFINISHED_RESTORE`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`), `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`; `test/daily-copy-races.test.ts:221` onward ("adds the copy to a database that holds an Export and its jobs").
+- Proof: on an empty database these statements touch no row. They run once, at an update. The statements came with 71e9f1fc (2026-12-30, #1441), 623d12bd (2026-12-30, #1443), d33f7b97 (2026-12-30, #1448), ea72726c (2026-12-30, #1451).
+- Must keep working: the CHECK `guards_restore` and the value 2 stay: `restoreGuard` uses them for every write during a Restore. The final part of `test/daily-copy-races.test.ts:221` ("lets one Export of each kind live") tests today's unique index and should move to a test on the current schema.
+- Needs a step first: go with one new baseline. Before it, let Export and Restore end, then convert or restore. Check: `select 'export', state from exports where state in ('running','ready') union all select 'restore', state from restores where state not in ('done','cancelled')`.
+- Confidence: high. The two documentation rules protect every FUTURE migration. If he keeps migrating a live library after the new baseline, keep them.
+
+
+### B1-1 Migration chain 0000 to 0008 -> one baseline
+- Kind: removal
+- What / which older thing it serves: databases made by the builds between #1400 and #1451. A new database runs the whole chain only to create things and then drop, convert or rebuild them.
+- Places:
+  - `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`; `migrations/meta/_journal.json` (9 entries -> 1); `migrations/meta/0008_snapshot.json` (generated).
+  - 0000 creates tables that a later file drops: tag_merge_proposals, topic_merge_proposals, highlight_lost_proposals, overview_gap_proposals, items_disagree_proposals, merge_runs, proposals, pins, disagreement_pins, topic_pages, topic_checks, log_entries, log_start, vault_settings, mirror_notes, mirror_files, reddit_account, reddit_settings, openrouter_connect_transactions (dropped in `0002_one_digest.sql:109-145`) and catalog_version (dropped in `0006_tidy.sql:80`), with their indexes and triggers. It also seeds catalog_version and log_start (`0000_library.sql:1612-1629`).
+  - Statements that only convert or end old rows: `0002_one_digest.sql:1-11` (Restore guard, open Exports ended, `library_changes` emptied, jobs), `:95-107` (settings revision, AI tasks, `$.summary` cut out, scheduled_runs), `:147-161` (sqlite_sequence, Reddit text, comments and Digests), `:210-212` (`read_to_end`, `reading_progress`); `0004_waiting_links.sql:1-7`; `0006_tidy.sql:1-7`; `0007_agent_change.sql:1-7` and `:13` (token scope `digest` -> `change`); `0008_highlight_note.sql:1-7`.
+  - Shape changes that a baseline folds in: `0001_daily_copy.sql:1-5`; `0002_one_digest.sql:13-93` (jobs and settings rebuilt, language added), `:163-201` (threads rebuilt), `:204-208` and `:214-220` (columns dropped, added, renamed); `0006_tidy.sql:9-50` (jobs rebuilt again); the `ALTER TABLE ... ADD` lines of 0007 and 0008.
+  - `roadmap.md:7-14` plans this baseline.
+- Proof: the final schema equals the TypeScript schema (see Method), so no file holds a shape the code lacks. Commits: baseline d912940c (2026-12-28, #1400); 51d299ff (2026-12-29, #1432); 71e9f1fc (#1441), 94d0bedd (#1442), 623d12bd (#1443), 058f65f8 (#1445), d33f7b97 (#1448), fc8e5564 (#1449), ea72726c (#1451), all 2026-12-30. Earlier squash: c1269568 (2026-12-10, #1003).
+- Must keep working: both runners (`src/targets/worker/migrate.ts`, `src/targets/node/database.ts:49 applyMigrations`), `cf d1 migrations apply` in `tools/live-deploy.sh:54`, and `NEWEST_MIGRATION`/`NEWEST_APPLIED`, which the Export manifest and Restore use to refuse another build. A drizzle-kit baseline lacks these, so write them by hand: all 102 triggers, the FTS5 tables `search_words` and `search_vocab`, the seed rows `ai_settings_revision (1, 0)` and `database_identity`, and the whole `bookmark_window` CHECK. The new file name must sort as the newest name in the ledger (`max(name)`).
+- Needs a step first: yes, on every real database, with each Instance stopped.
+  - Bring it to 0008, then make its ledger name only the baseline. Read-only check: `select name from d1_migrations order by id`.
+  - A ledger rewrite does not change the tables. If B1-3, B1-4, B1-5 or B1-6 goes into the baseline, an existing database keeps the old columns and CHECKs until it is rebuilt by hand. Compare `select type, name, sql from sqlite_master order by 1, 2` with a fresh database.
+  - An Export made before the baseline does not restore after it (`other-release`), so it cannot carry the data over unchanged. Make a new Export after the change and restore it into an empty Instance before the old one is thrown away.
+- Confidence: high for the chain. The conversion of the live D1 database (no DROP CONSTRAINT, `items` cannot be rebuilt in place because of its cascades) still needs a tested design.
+
+
+### B1-2 Tests that only prove a conversion
+- Kind: removal
+- What / which older thing it serves: they fill a database of an earlier migration and run the next one.
+- Places: `test/one-digest-migration.test.ts` (123 lines), `test/tidy-migration.test.ts` (63), `test/change-scope-migration.test.ts` (41), `test/highlight-note-migration.test.ts` (64), `test/migration-fixtures.ts` (85, imported only by those four), and in `test/daily-copy-races.test.ts:221-259` the test "adds the copy to a database that holds an Export and its jobs, and lets one Export of each kind live", which runs 0000 and 0001 by file name.
+- Proof: `grep -rn migration-fixtures test tools` finds only the four tests. `grep -rn "0000_library\|0001_daily" test tools` finds that test and `test/restore-check-variants.ts:127`, which only needs any name other than the current one and stays.
+- Must keep working: the second half of the daily-copy-races test checks current rules (`exports_one_live`, `exports_copy_check`). Run it on the baseline. Runner tests stay: `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`, `test/node-database-crash.test.ts`.
+- Needs a step first: the same as B1-1.
+- Confidence: high
+
+
+### B2-7 Index and trigger statements of the migrations that a single baseline drops
+- Kind: removal
+- What / which older thing it serves: databases of builds before each migration. The final schema needs each statement once.
+- Places:
+  - Created in `migrations/0000_library.sql` for tables or columns that are gone. Indexes: `:71`, `:172`, `:174`, `:274`, `:276`, `:287`, `:382`, `:384`, `:386`, `:415`, `:417`, `:453`, `:455`, `:457`, `:519`, `:548`, `:559`, `:597`, `:599`, `:601`, `:720`, `:722`, `:724`, `:793`, `:795`, `:797`. Triggers: `:995-1004` catalog_version, `:1066-1075` disagreement_pins, `:1133-1159` proposals and highlight_lost_proposals, `:1251-1264` items_disagree_proposals, `:1280-1302` log_entries and log_start, `:1362-1375` overview_gap_proposals, `:1392-1414` pins and reddit_settings, `:1484-1497` tag_merge_proposals, `:1543-1582` topic_checks, topic_merge_proposals and topic_pages.
+  - Dropped and made again: `exports_one_live` in `0001_daily_copy.sql:1` and `:5`. The three `jobs` indexes and three `library_changes_jobs_*` triggers in `0002_one_digest.sql:44-61` and `0006_tidy.sql:40-57`. `settings_revision_*` in `0002:81-92`. The six `threads` triggers in `0002:179-203`. `DROP INDEX items_resurfaced_on` in `0002:214`. `INSERT INTO search_words ... 'optimize'` in `0002:222`, a one-time tidy of the word index after its mass delete.
+  - Emptying the change log: `DELETE FROM library_changes` in `0002`, `0004`, `0006`, `0007` and `0008`.
+  - Tests: `test/daily-copy-races.test.ts:221-262` (applies `0000` and then `0001`), `test/migration-fixtures.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`.
+  - Docs: `docs/architecture/database-and-search.md:34` (the opening four statements of `0008`) needs a new source or goes. Lines `:36-39` are advice for later rebuilds, not for an old build.
+- Proof: comparison of every `CREATE` and `DROP` of an index or trigger in the nine files with `sqlite_master` of the final database.
+- Must keep working: the runner (`applyMigrations`, `src/targets/node/database.ts`, and `src/targets/worker/migrate.ts`). drizzle-kit writes no trigger, no FTS5 table and no `fts5vocab` table, so the baseline must carry by hand: the triggers that `tools/checks/library-change-triggers.ts` prints, `restores_insert_guard`, `restores_update_guard`, `search_parts_words_insert`, `search_parts_words_delete`, `search_parts_write_once`, `settings_revision_insert`, `settings_revision_update`, `search_words` and `search_vocab`. The first rows of `ai_settings_revision` (`0000:1612`), `database_identity` (`:1616`) and the needed names in `sqlite_sequence` (`:1620`) also stay; those of `catalog_version` (`:1614`) and `log_start` (`:1618`) go.
+- Needs a step first: each database must already hold all nine migrations, and its `d1_migrations` rows must then name the new baseline, or the runner tries to create the tables again. Read-only check: `select name from d1_migrations order by id` ends with `0008_highlight_note.sql`. Take a fresh Export and restore it before the old one goes, as item 1 of the roadmap says.
+- Confidence: high
+
+
+### H1-10 The chain of nine migrations and what tests and explains the steps between them
+- Kind: removal
+- What / which older thing it serves: databases of the builds between 2026-12-28 and 2026-12-30. A fresh database needs one file only.
+- Places:
+  - `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/_journal.json`, `migrations/meta/0008_snapshot.json`: one new file and its snapshot instead.
+  - Statements in them that only convert: `0002_one_digest.sql:1-11`, `:36-38`, `:75`, `:95-107`, `:147-161`, `:173`, `:210-222`; `0004_waiting_links.sql` (first three statements); `0006_tidy.sql:1-7`, `:32-34`; `0007_agent_change.sql` (first four statements and the last `UPDATE agent_tokens`, which turns the scope `digest` into `change`); `0008_highlight_note.sql` (first four statements)
+  - Tests of single steps: `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/tidy-migration.test.ts` and their helper `test/migration-fixtures.ts`, whole files
+  - Docs: `docs/architecture/database-and-search.md:34` names `0008_highlight_note.sql` as the model for the first four statements, so give the statements in the doc or drop the rule; `:38`; `docs/guides/self-hosting.md:167` (see H1-13)
+  - `roadmap.md:7-14` (item 1)
+- Proof: I applied all nine files to an empty database without an error. Every `UPDATE`, `DELETE` and `INSERT ... SELECT` above works on rows an empty database does not have. History: the chain began again at d912940c (#1400), then #1432, #1441, #1442, #1443, #1445, #1448, #1449, #1451.
+- Must keep working:
+  - Both runners (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`), the `d1_migrations` ledger, `cf d1 migrations apply` in `tools/live-deploy.sh:54`, and `test/d1-migrations.test.ts`.
+  - The seed rows of `ai_settings_revision` and `database_identity` (`migrations/0000_library.sql:1612`, `:1616`) and the `sqlite_sequence` rows of tables that still exist (`:1620-1629`: `agent_tokens`, `digests`, `media`, `supplied_digests`). The seeds of gone tables go: `catalog_version` (`:1614`), `log_start` (`:1618`), and the names `disagreement_pins`, `log_entries`, `mirror_notes`, `pins`, `proposals` in `:1620-1629`.
+  - The virtual tables and all triggers, which drizzle-kit does not write.
+  - `guards_restore` (`src/core/schema/guard-tables.ts:8`) and the Export failure `replaced`: today's code uses both (`src/core/library-hold/restore-hold.ts:41`, `src/core/export-runs/export-state.ts:63`).
+  - Export and Restore compare the newest migration name, so a new baseline makes every zip made before it unusable.
+- Needs a step first: each existing Instance (live, home server) needs its ledger rewritten to the new single file after its schema was made equal, or a fresh database filled by a Restore. An old zip cannot fill it, because the migration differs, so the copying itself must be planned. It needs the owner's yes (roadmap item 1). Check: `SELECT name FROM d1_migrations ORDER BY id;` ends with `0008_highlight_note.sql` on every Instance before the change, and holds the one new name after it.
+- Confidence: high
+
+
+### H2-13 The migration chain 0000 to 0008, its conversions and their tests
+- Kind: removal
+- What / which older thing it serves: databases of earlier builds.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql` with `migrations/meta/`, to be replaced by one file. Conversions: 0002 (Digests, jobs, proposals, reading state), 0006 (rebuild of `jobs`), 0007 (`digest` scope to `change`), and the four opening statements of 0006, 0007 and 0008. Tests: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`, the case from `test/daily-copy-races.test.ts:221` that applies 0000 and then 0001 (its check that one Export of each kind can live is current and has to move to the final schema). Names of old files: `test/restore-check-variants.ts:126-127`, `docs/architecture/database-and-search.md:34`. Rule texts: `roadmap.md:7`, and the conversion sentences of `AGENTS.md:46`.
+- Proof: an empty database needs only the final schema. The same was done by 0f6ab1cb (2026-11-17, #533), c1269568 (2026-12-10, #1003) and d912940c (2026-12-28, #1400).
+- Must keep working: the runners (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`, `cf d1 migrations apply`), all triggers, seed rows, `NEWEST_MIGRATION`, `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`.
+- Needs a step first: every real database must have run 0008 and then get its `d1_migrations` rows rewritten, or start empty. Otherwise the start fails with "table already exists". Check: `select name from d1_migrations order by name`. Every earlier Export becomes unusable, so make a new one afterwards.
+- Confidence: high
+
+
+### H3-15 The migration chain, its conversions and their tests
+- Kind: removal
+- What / which older thing it serves: databases made by older builds. A new Instance needs only the final schema.
+- Places:
+  - `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/_journal.json`, `migrations/meta/0008_snapshot.json`: replace by one baseline.
+  - Converting parts: `migrations/0002_one_digest.sql` (first statements; rebuild and copy of `jobs` and settings, about lines 36-79; 93-107; drops 109-145; 147-161; Reddit threads 173-177; 204-222), `migrations/0006_tidy.sql` (rebuild of `jobs`, `DROP TABLE catalog_version`), `migrations/0007_agent_change.sql` (scope `digest` to `change`), and the opening statements of 0002, 0006, 0007 and 0008.
+  - Tests only for conversions: `test/migration-fixtures.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`.
+  - Docs: `docs/architecture/database-and-search.md:34,38` (rules about 0008's opening and `items`), `:44-46` ("Deploying beside the previous release"), `docs/architecture/export-backup-and-restore.md:38`, `roadmap.md:7`, `AGENTS.md:46`.
+- Proof: d912940c (2026-12-28, #1400) made one baseline; nine files exist again since #1432 to #1449. I built the final schema from the files in memory: 56 tables, with old names only in H3-7 and H3-8.
+- Must keep working: the migration runner (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`), `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts`; the seed rows such as `migrations/0000_library.sql:1612`; the Export failure `replaced`, which today's code writes too.
+- Needs a step first: every real database must be at 0008, then its `d1_migrations` records must be rewritten to the baseline, with a fresh Export restored first as a test. Check: `select name from d1_migrations order by id` ends with `0008_highlight_note.sql`. Older Exports cannot be restored afterwards.
+- Confidence: high
+
+
+### H4-4 The migration chain 0001 to 0008 and its conversions
+- Kind: removal
+- What / which older thing it serves: databases of builds between the baseline of 2026-12-28 and today.
+- Places:
+  - `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`, folded into a new `migrations/0000_library.sql`; `migrations/meta/_journal.json`, `migrations/meta/0008_snapshot.json`
+  - The conversion statements inside them: `0002_one_digest.sql:1-11,36-42,75-79,95-161,173-177,204-222`; `0004_waiting_links.sql:1-5`; `0006_tidy.sql:1-7,32-38,80`; `0007_agent_change.sql:1-7,13` (scope `digest` to `change`); `0008_highlight_note.sql:1-7`
+  - Tests: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`, and the test in `test/daily-copy-races.test.ts` that applies `0000_library.sql` and then `0001_daily_copy.sql` (around `:215-255`, second file at `:237`)
+  - `test/restore-check-variants.ts:127` names `0001_daily_copy.sql` as the other release. Any other name works, so change it.
+  - Docs: `docs/architecture/database-and-search.md:34` points to the first four statements of `0008_highlight_note.sql`; `:38`
+  - `roadmap.md:7-14` (item 1)
+- Proof: `c1269568` (2026-12-10, #1003) and `d912940c` (2026-12-28, #1400) did the same squash before. Files 0001 to 0008 came with #1432, #1441, #1442, #1443, #1445, #1448, #1449 and #1451. An empty database gets the same final schema from one file.
+- Must keep working: both runners (`src/targets/node/database.ts:49-78`, `src/targets/worker/migrate.ts`), `test/d1-migrations.test.ts`, `NEWEST_MIGRATION` in `src/features/backup/core/daily-copy-rules.ts:12` (reads the journal), seed rows and FTS setup that only a later file adds (for example `0002_one_digest.sql:222`, `0005_search_vocab.sql`), and all triggers.
+- Needs a step first: yes. Bring every real database to 0008 with today's build and finish or cancel any Restore. Then rewrite its `d1_migrations` rows to the one new name, or make a fresh Export and restore it into a new Instance. An Export made before the new baseline is refused by the new build with `other-release`. Read-only check: `select name from d1_migrations order by name`.
+- Confidence: high
+
+
+### H5-7 Migration chain `0001` to `0008`
+- Kind: removal
+- What / which older thing it serves: databases made by earlier builds. A new database needs one baseline.
+- Places:
+  - `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/_journal.json`, `migrations/meta/0008_snapshot.json`. Most converting statements: `0002` (Reddit, removed Providers, Proposals, reading progress, Summaries), `0006` (rebuild of `jobs`, `catalog_version`), `0007:13` (token scope `digest` to `change`), and the four opening statements of `0002`, `0004`, `0006`, `0007`, `0008`
+  - tests that go: `test/migration-fixtures.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`; `test/daily-copy-races.test.ts:228-240` applies `0000_library.sql` and `0001_daily_copy.sql` by name to prove the conversion
+  - rules: `AGENTS.md:46` ("a schema change converts the owner's own Instances once ... Prove it with the edge values the old build accepted"), `docs/architecture/database-and-search.md:34,38` (names `0008_highlight_note.sql`), `docs/architecture/export-backup-and-restore.md:38`, `roadmap.md:7`
+- Proof: the statements above act only on rows that today's build cannot write. The chain began again at d912940c (2026-12-28, #1400); all of `0001` to `0008` came after it.
+- Must keep working: the runner (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`), its tests (`test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`), and `NEWEST_MIGRATION` (`src/features/backup/core/daily-copy-rules.ts:12`), which follows the journal. The seed rows at the end of `0000_library.sql` (around `:1612`) must be in the baseline in their final form.
+- Needs a step first: yes, on every Instance he keeps. The table `d1_migrations` of an existing database already names `0000_library.sql`, so a baseline of the same name is skipped there and one of another name fails on existing tables. An Export of today's build is refused after the change (`other-release`), so Export and Restore alone does not carry the library over. Either he starts with an empty library, or he brings the existing database to exactly the baseline schema once by hand (including H5-1, H5-2, H5-8) and rewrites `d1_migrations`. Copy the database first. Check: `select name from d1_migrations order by id`.
+- Confidence: high that it serves only older databases; the way to carry his library over is his decision.
+
+
+### H6-8 Migrations 0001 to 0008, their conversions and their tests
+- Kind: removal
+- What / which older thing it serves: databases that builds between d912940c (#1400) and ea72726c (#1451) created.
+- Places:
+  - `migrations/0000_library.sql` (rewrite as the one baseline), `0001_daily_copy.sql`, `0002_one_digest.sql` (deletes and converts Reddit threads, Summaries, removed features' tables; `read_to_end` to `opened`), `0003_passkeys.sql`, `0004_waiting_links.sql`, `0005_search_vocab.sql`, `0006_tidy.sql` (rebuild of `jobs`, drop of `catalog_version`), `0007_agent_change.sql` (scope `digest` to `change`), `0008_highlight_note.sql`; `migrations/meta/_journal.json`, `migrations/meta/0008_snapshot.json`.
+  - Tests that only prove a conversion: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, their only helper `test/migration-fixtures.ts`, and in `test/daily-copy-races.test.ts` the last case "adds the copy to a database that holds an Export and its jobs" (from line 221). That case also proves that one Export of each kind can be live; keep this half on a fresh database.
+  - Schema forms that exist because ALTER TABLE ADD needed them: CHECKs hidden in `customType` columns: `src/core/schema/item-tables.ts:22-28` (`items_digest_marker_check`), `digest-tables.ts:17-26` (`digests_from_comments_check`), `ai-settings-tables.ts:45-47` (`ai_settings_language_check`), `export-tables.ts:17-23` (`exports_copy_check`), `job-tables.ts:32-35` (`jobs_attempt_supplied_check`). They become ordinary `check(...)` entries; the rules themselves stay. The default of `digests.from_comments` (`digest-tables.ts:38`) is not needed: the one insert (`src/core/digest-state/digest-stored.ts:145`) always gets the value from its caller; drop it and let the type prove it.
+  - Docs: `docs/architecture/database-and-search.md:32-42` (the opening four statements of 0008, the snapshot rule, "Never rebuild items"), `docs/architecture/export-backup-and-restore.md:36,38`, `docs/guides/self-hosting.md` "Bring a copy back" (the image tag `sha-0bc2eac0...` that converts an older zip), `roadmap.md` item 1, and the "Before you update" lines under `## Unreleased` in `CHANGELOG.md` about converting the library and an unfinished Restore.
+- Proof: applied all nine files to an empty database in memory: every table that results is declared in `src/core/schema`, so nothing but H6-6 and H6-7 is left over in the final schema. The four preambles (`guards`, `exports`, `library_changes`, `jobs`) do nothing on an empty database.
+- Must keep working: the runners `src/targets/node/database.ts:49-77` and `src/targets/worker/migrate.ts`, with `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`, `test/node-database-crash.test.ts`; the seed rows of the baseline (`ai_settings_revision`, `database_identity`); every trigger and index of the final schema; the defaults an insert relies on: `highlights.note_revision` (`src/features/item/core/highlight-save.ts:51` leaves it out) and, unless the seed names it, `ai_settings_revision.language`.
+- Needs a step first: yes. Every real database (the owner's Instances and the live demo) must be on 0008 and then have its `d1_migrations` rows rewritten to the new baseline, or start empty and Restore a fresh Export made by the build that has the new migration name. Read-only check for each: `select name from d1_migrations order by id` ends with `0008_highlight_note.sql`. Rewriting only the records leaves the old physical column and CHECKs of H6-6 and H6-7 in place, so compare `sqlite_master` with a fresh database. An Export made before the change is refused with `other-release`.
+- Confidence: high
+
+
+### H7-12 The migration chain 0000 to 0008 and all that only it keeps
+- Kind: removal (the migration runner stays)
+- What / which older thing it serves: databases of earlier unreleased builds. It holds the only remains of the Obsidian copy, Proposals, Pins, Topic pages, the Log, the removed Providers and Reddit threads.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/`.
+  - Tables that 0000 makes and 0002 drops: `proposals`, `tag_merge_proposals`, `topic_merge_proposals`, `highlight_lost_proposals`, `overview_gap_proposals`, `items_disagree_proposals`, `merge_runs`, `pins`, `disagreement_pins`, `topic_pages`, `topic_checks`, `log_entries`, `log_start`, `vault_settings`, `mirror_notes`, `mirror_files`, `reddit_account`, `reddit_settings`, `openrouter_connect_transactions`, with their triggers. `catalog_version` goes in 0006.
+  - Conversions: `migrations/0002_one_digest.sql:38,93-135,206-218`, the token scopes in 0007.
+  - The opening statements repeated in 0002, 0006, 0007 and 0008 (stop at a Restore, end Exports, empty `library_changes`).
+  - Tests: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`.
+  - Docs: `docs/architecture/database-and-search.md:34-38`; `docs/architecture/export-backup-and-restore.md` (the rule that a migration changing library rows starts with an insert into `guards`); `roadmap.md` item 1.
+- Proof: removing commits 11b9f845 (#1434), f83b25e0 (#1435), ccddf067 (#1436), b2670498 (#1437), 1a54df54 (#1438), 6a584e54 (#1439). I ran the chain on an empty database and dumped the schema: none of these tables is left. SR of their names finds migrations and migration tests only.
+- Must keep working: a fresh install on both targets; the ledger `d1_migrations`; the triggers and seed rows of the final schema.
+- Needs a step first: yes, for every Instance: update it to the last build of the chain, then make a new database from the baseline. `other-release` refuses an Export across the change, because the newest migration differs, so the owner needs a one-time path (a rewritten ledger row, or data copied by hand). Check: `select name from d1_migrations order by id`.
+- Confidence: high
+
+
+### T1-2 The migration chain 0001-0008 and the tests that build an older library
+- Kind: removal
+- What / which older thing it serves: libraries of earlier builds. Four tests make a database that stops at an earlier migration, fill it with rows of removed features and convert it.
+- Places:
+  - `migrations/0000_library.sql` to `0008_highlight_note.sql`, `migrations/meta/` (to become one baseline of the final schema)
+  - tests: `test/migration-fixtures.ts` (whole, 85 lines), `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/tidy-migration.test.ts`, `test/daily-copy-races.test.ts:221-262` (applies 0000 and 0001 by name)
+  - a file name of the chain in a fixture: `test/restore-check-variants.ts:127` (`0001_daily_copy.sql`, stands for "another migration"; use any other name)
+  - docs: `docs/architecture/database-and-search.md:34` (names `0008_highlight_note.sql` as the model for a new migration), `roadmap.md:7-14`
+- Proof: on empty storage the converting statements of 0002-0008 (deletes of Reddit text, `json_remove` of `$.summary`, scope `digest` to `change`, table rebuilds) touch no row. Tests came with 71e9f1fc (#1441), d33f7b97 (#1448), fc8e5564 (#1449), ea72726c (#1451), all 2026-12-30. `d912940c` (2026-12-28, #1400) made one baseline before.
+- Must keep working: the runners `src/targets/node/database.ts:49` `applyMigrations` and `src/targets/worker/migrate.ts`, the ledger `d1_migrations`, `test-worker/migrate.test.ts`, `test/d1-migrations.test.ts`, `tools/checks/migration-dry-run.ts` and `migration-compare.ts`, the rules for the next migration (guard on Restore, end open Exports). Move two sets of assertions to the final schema instead of deleting them: `exports_one_live` and `exports_copy_check` at the end of `daily-copy-races.test.ts`. The baseline must keep the seed rows, triggers and the `search_vocab` table that later files add.
+- Needs a step first: stored data. Every real database must have applied 0008, then its `d1_migrations` rows must be rewritten to the new baseline, or the new build tries to create existing tables and does not start. Every older Export becomes impossible to restore, so take and test-restore a fresh one. Check: `select name from d1_migrations order by id`.
+- Confidence: high
+
+
+### T2-1 The chain of migrations 0001 to 0008 and the tests that build an older library
+- Kind: removal
+- What / which older thing it serves: databases that an earlier build created. A new Instance needs only the final schema.
+- Places:
+  - `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`. `0000_library.sql` is to be regenerated as the one baseline.
+  - `migrations/meta/_journal.json`, `migrations/meta/0008_snapshot.json`
+  - Statements in them with no use on an empty database: the opening `INSERT INTO guards` of `0002:1`, `0006:1`, `0007:1`, `0008:1`, with the statements after it that end open Exports and their jobs and empty `library_changes`; the Reddit, Digest and reading conversions in `0002_one_digest.sql` (for example `:210`, `:212`); the scope change `digest` to `change` in `0007_agent_change.sql`.
+  - Tests: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/migration-fixtures.ts` (`olderLibrary` :17, `converted`, `OPEN_RESTORES` :67, `UNFINISHED_RESTORE`, `FAILED_RESTORE`, `assertRefusedWhole`)
+  - Docs: `roadmap.md:7`, `docs/architecture/database-and-search.md:34-40`, `docs/architecture/export-backup-and-restore.md:38`. The last two are also rules for future migrations, so the owner decides how much of them stays.
+- Proof: `olderLibrary` copies only the migrations before the tested one, fills them with old rows and then runs the rest. No other code reaches the conversions: on an empty database they touch no row. Search: `migration-fixtures|olderLibrary|OPEN_RESTORES` in `test`, `guards` in `migrations`. The previous baseline came with d912940c (28 Dec 2026, #1400); 0002 to 0008 came after it.
+- Must keep working: the runners (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`), `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`, the triggers and rows that the migrations create (dump the final schema and compare), and the `guards` table with its CHECKs, which current writes use.
+- Needs a step first: every Instance runs the last build with all nine migrations, takes a fresh Export, and then has its migration records rewritten to the one baseline. An Export from before cannot be restored afterwards. Check on each database: `select name from d1_migrations order by id` lists all nine.
+- Confidence: high
+
+
+### D1-6 Migration notes that a single baseline makes untrue
+- Kind: removal
+- What / which older thing it serves: files 0001 to 0008 and the database that earlier builds left.
+- Places:
+  - `docs/architecture/database-and-search.md:34` (names `0008_highlight_note.sql`), `:38` ("So `items.reading_progress` stays, always null, because a table CHECK names it, and the CHECK of `thread_comments` still names Reddit").
+  - The column that sentence defends: `src/core/schema/item-tables.ts:30-32` (`readingProgressColumn`), `:54`, `:66` (CHECK), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`, `migrations/meta/0008_snapshot.json:1408-1410,1508`.
+  - `roadmap.md:7` (item 1, "The code holds several migrations") once done.
+  - Tests that only run the chain: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`, and in `test/daily-copy-races.test.ts:221-262` the case "adds the copy to a database that holds an Export and its jobs" (it applies `0000_library.sql` and `0001_daily_copy.sql` by name, so it breaks; keep its three checks of `exports_one_live` and `exports_copy_check` on a fresh database).
+  - `test/restore-check-variants.ts:127` uses the name `0001_daily_copy.sql` in a forged manifest. Any other name does the same; the refusal case stays.
+- Proof: `git grep` for `reading_progress|readingProgress` shows no code that writes or reads the value apart from the CHECK and the exclusions; `restore-row-rules.test.ts:28` itself says "no code writes the column and no Export holds it". The reason for keeping it is only that a rebuild of `items` on an existing database is dangerous (71e9f1fc, 2026-12-30, #1441).
+- Must keep working: `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts` and `tools/checks/writes/check-stored-state.ts:56` read every file of `migrations/`, so they work with one file. Lines 35 to 37 and 39 to 42 of the doc are general SQLite and D1 facts; see D1-7.
+- Needs a step first: yes, the one of the baseline: fresh Export or a rewrite of the ledger of each real database. A database with the old ledger or tables does not start on a new baseline.
+- Confidence: high. The schema and the files belong to the database angle; listed here because the docs keep them alive.
+
+
+### S01-5 Seed rows in sqlite_sequence
+- Kind: removal
+- What / which older thing it serves: nothing current. The nine rows with 0 repeat what table rebuilds of the 28 migrations before the baseline left behind. d912940c compared the new baseline with them object by object. Five of the nine tables no longer exist: `disagreement_pins`, `log_entries`, `mirror_notes`, `pins` and `proposals`.
+- Places: `migrations/0000_library.sql:1619-1629`; `migrations/0002_one_digest.sql:147` (deletes the rows of dropped tables).
+- Proof: SQLite adds the row at the first insert into an `AUTOINCREMENT` table. The baseline seeds only some of those tables and leaves out `items`, `topics`, `tags`, `highlights` and `jobs`, which work without one. The Export takes whatever rows exist (`src/features/backup/core/export-format.ts:179-202`), and Restore updates a row or inserts a missing one (`src/features/backup/core/restore-sequences.ts:18-37`). With the statement removed in a throwaway copy, these pass: `restore-run`, `restore-limits`, `restore-cancel`, `restore-cancel-traces`, `restore-finish`, `restore-steps`, `export-slices`, `backup-tables`, `library-hold`, `exported-tables` and three migration tests.
+- Must keep working: `restore-sequences.ts` and the `sequences` of the Export manifest, which keep ids of deleted rows from being given out again.
+- Needs a step first: none. Rows in existing databases are real counters and must not be deleted.
+- Confidence: high on the lack of effect, medium on the exact origin
+
+
+### S02-5 Seed rows for `sqlite_sequence`
+- Kind: removal
+- What / which older thing it serves: `0000` copies the counters that the 29 squashed migrations before it left behind. Five of the tables no longer exist.
+- Places: `migrations/0000_library.sql:1620-1629` (`agent_tokens`, `digests`, `media`, `supplied_digests`, and the dropped `disagreement_pins`, `log_entries`, `mirror_notes`, `pins`, `proposals`); `migrations/0002_one_digest.sql:147`, which deletes the dropped ones again.
+- Proof: SQLite creates the counter of an AUTOINCREMENT table at its first insert, so a row at 0 changes nothing. `restore-sequences.ts` inserts a counter when it is missing, and `export-format.ts` lists only those that exist. The message of c1269568 says that the rows are what the old chain leaves. d912940c (#1400) carried them on.
+- Must keep working: the real counters of an existing library. Without them a deleted id is given out again. Keep `restore-sequences.ts` and the counters in the Export.
+- Needs a step first: none for a new database. When you convert an existing one, keep its `sqlite_sequence` rows. Do not carry the seeds into the baseline of S02-1.
+- Confidence: medium-high. A new database without the seeds that passes the Export and Restore tests would settle it.
+
+
+### B1-8 Zero rows seeded into `sqlite_sequence`
+- Kind: removal
+- What / which older thing it serves: tables that older migrations rebuilt. The seeds made a fresh database match a converted one.
+- Places: `migrations/0000_library.sql:1620-1629`: agent_tokens, digests, disagreement_pins, log_entries, media, mirror_notes, pins, proposals, supplied_digests. Five of the nine tables no longer exist; `migrations/0002_one_digest.sql:147` deletes their rows.
+- Proof: SQLite makes the row at the first insert; on the migrated throwaway database, with `sqlite_sequence` emptied, inserts into items and digests created their rows with 1. Restore also makes a missing row (`src/features/backup/core/restore-sequences.ts:17-37`, `raised`). The Export takes the rows that are there (`src/features/backup/core/export-format.ts:176-184`). The seeds came through the squashes c1269568 (#1003) and d912940c (#1400).
+- Must keep working: ids of deleted rows are not given out again. Real databases keep their real counters; never empty this table there.
+- Needs a step first: none
+- Confidence: high for the five dropped tables, medium for the other four; a run of `test/backup-tables.test.ts` and the Export tests on the baseline settles those.
+

@@ -1,0 +1,203 @@
+### T13-2 Room for the old, longer Key points when a stored Digest is read or restored
+- Verdict: delete after a step
+- Class: A
+- What it is: The web app and Restore accept a finished Digest with up to 12 Key points of 1,200 characters each. Today's build never stores more than 5 points of 200 characters in `digests`. Only a Digest that a build from before 30 December 2026 stored needs the extra room. The same wide limits stay for a Digest that a caller sends (T13-3), so one schema has to become two.
+- Places:
+  - `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`): keep these limits, with the trimming, under a new name such as `SentPointsSchema`, only for a Digest that a caller sends. Let `KeyPointsSchema` mean the stored form: at most `DIGEST_KEY_POINTS_MAX` texts, each not empty, equal to its own `trim()` and with `codePointCount(text) <= DIGEST_LINE_CHARACTERS_MAX`. It must refuse padding and not trim it, because Restore stores the original text of the cell
+  - `src/core/contract/digest-schema.ts:29` (`SuppliedDigestSchema.keyPoints`): use `SentPointsSchema`
+  - `src/core/contract/digest-schema.ts:54` (`ReaderDigestSchema.keyPoints`): no edit; it gets the narrow schema
+  - `src/features/backup/core/restore-digest-cells.ts:27` (`DIGEST_CELLS.key_points`): no edit; it gets the narrow schema
+  - `src/features/backup/core/restore-digest-cells.ts:6` (import): add `SentPointsSchema`
+  - `src/features/backup/core/restore-digest-cells.ts:36` (`SUPPLIED_DIGEST_CELLS.key_points`): use `SentPointsSchema`, because this table holds the list as the caller sent it
+- Proof: Apart from Restore, the only place in `src` that inserts into `digests` is `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`), fed by `digestStored` (`src/features/digest/core/digest-publish.ts:64-84`). `fittedPoints` (`src/features/digest/core/fitted-digest.ts:42-59`) trims each line, drops a line over 200 code points and keeps the first 5. This holds for a Provider, the Grok Bot and a caller, on the container and on Cloudflare. 71e9f1fc (#1441, 30 December 2026) lowered the limits from 12 and 1,200, moved the old numbers into the `ACCEPTED_` constants and says "a stored Digest stays as it is". `migrations/0002_one_digest.sql` does not shorten the Key points it keeps. A plain `.max(200)` would be wrong, because it counts UTF-16 units and would refuse a valid line of emoji. `jsonCell` (`src/features/backup/core/restore-digest-cells.ts:14-16`) throws the result of the schema away, which is why the narrow schema must not trim. An earlier form of this change, with a narrow schema that still trimmed, passed the typecheck and the tests for Restore rows and limits, the library, withdrawn X posts, Related Items and Item notes in a copy.
+- Must keep working: Restore of a fresh Export, and the Reader with a Digest of 5 full lines. Run `pnpm run typecheck`, `test/restore-row-rules.test.ts`, `test/restore-rows.test.ts`, `test/library.test.ts` and `test/x-withdraw-restore.test.ts`. Try by hand: 200 emoji are accepted, 201 characters are refused, a padded line is refused in a stored Digest, and six points in a sent Digest are still cut and not refused.
+- Step first: Shorten the long stored Digests on every Instance. Otherwise the web app cannot read the answer for such an Item, and Restore refuses its row. 1. Stop new saves, let a running Restore finish, and make a backup that you have tested. 2. Read, without changing anything: `SELECT item_id, key_points FROM digests ORDER BY item_id`. 3. Check the rows in JavaScript, not with SQL `length`, which stops at a NUL character. `JSON.parse` each list. Note apart each value that is not valid JSON, not a list or holds something other than texts. Then list each row with more than 5 points, or with a text `s` for which `s !== s.trim() || !s || Array.from(s).length > 200`. An empty list is fine. 4. For each listed row trim the padding, and decide yourself which points to keep or shorten; dropping every long line could empty a Digest. Never delete the Digest. 5. Write each new list with a bound value, `UPDATE digests SET key_points = ? WHERE item_id = ?`, and repeat steps 2 and 3 until nothing is listed. 6. Rebuild the search index, because `search_parts` still holds the old lines; a Restore does this (`src/features/backup/core/restore-search.ts:16`). 7. Make a new Export and a new Daily copy. An older one can hold long rows, also in its change records, and would be refused. "Digest again" does not help: `POST /api/v1/items/{id}/digest` leaves an Item alone whose Digest did not fail (`src/features/digest/http/digest-retry-route.ts:32`).
+- Goes with: T13-3 (longer Key point lists in a sent Digest, which stays) sets the limits of `SentPointsSchema`. R1-T13-1 (the size check for a Related Items question) can only go after this entry or with it, and its test is the one that writes 12 long points by SQL.
+- Lines: none on balance. The tolerance goes, but the file grows by about 10 lines. Once the rows are converted, leaving the wide limits does no harm except that R1-T13-1 must then stay, so this is not urgent.
+- Newest main: still there, moved: `src/core/contract/digest-schema.ts:14-21` (limits and schema), `src/core/contract/digest-schema.ts:34` (sent Digest, now with a description: put `SentPointsSchema` before `.describe`), `src/core/contract/digest-schema.ts:63` (`ReaderDigestSchema`), `src/features/backup/core/restore-digest-cells.ts:28` and `:39`; the import `:6` is the same. The new baseline checks only that `key_points` is a JSON list, so a converted library can still hold long rows.
+
+### R1-T13-1 The size check that leaves candidates out of a Related Items question
+- Verdict: delete after a step
+- Class: A
+- What it is: When the app asks the AI to pick Related Items, it adds the candidates one by one and leaves out each one that would make the question larger than 300,000 bytes. That mattered when the limit was 14,000 bytes and a Digest had a long Summary and long Key points. With today's short Digests the largest possible question stays below the limit, so the check never leaves anything out.
+- Places:
+  - `src/features/related/core/related-input.ts:132-140` (`pickPrompt`): replace the loop and the return by `return candidates.length === 0 ? { kind: "empty" } : { kind: "ask", input: promptJson(source, candidates), sent: candidates };`. The case `empty` stays
+  - `src/features/related/core/related-input.ts:5` (import `fitsAiInput`): delete
+  - `src/core/contract/ai-contract.ts:134-136` (`fitsAiInput`): delete; `pickPrompt` is its only user. `AI_INPUT_BYTES` (line 125) and `utf8Length` stay, others use them
+  - `test/related-picks.test.ts:169-189` (test "can be a candidate with a short Digest behind longer ones that fill the question"): delete. It writes 12 Key points of 1,200 characters by SQL, which no build since 30 December 2026 stores. `pasteInOrder` stays, line 86 uses it
+  - `test/related-picks.test.ts:18-19` (`LONG_ONES`, `LONG_POINTS`): delete
+- Proof: The question holds one source and at most 20 candidates (`CANDIDATES_MAX`, `src/features/related/core/related-input.ts:90`). Each of these 21 Items brings a title, a Topic and up to 3 Tags of at most 240 UTF-16 units each (`src/core/contract/digest-text.ts:5-13,37-41`) and at most 5 Key points of 200 characters. Even if every character took the 6 bytes of a JSON escape and each Item needed 200 more bytes for its keys and marks, this is about 281,500 bytes, below the limit of 300,000 (`src/core/contract/ai-contract.ts:125`). The loop compared with a limit of 14,000 bytes (a155b0fb, #784, 25 November 2026). 71e9f1fc (#1441, 30 December 2026) raised the limit to 300,000, shortened the Digest and removed the two refusals beside the loop, with the reason "because a stored Digest cannot reach it". The loop has the same reason to go and was left. A search for `fitsAiInput` in `src`, `web`, `test` and `tools` finds the definition and this one use. In a copy with the change the typecheck and the rest of `test/related-picks.test.ts` passed. The proof holds only once stored Key points are bounded without trimming: today one "a" followed by 310,000 spaces passes the Restore check, and the raw text would go into the question.
+- Must keep working: Picking Related Items, also with no candidate (the test "are none when no other Item has a Digest"). Run `pnpm run typecheck` and `test/related-picks.test.ts`.
+- Step first: Do T13-2 with its step first: convert the long stored Digests and narrow the Restore rule, in the form that refuses padding. Then check on each Instance, read-only, that the other parts are bounded too. `SELECT item_id FROM item_tags GROUP BY item_id HAVING count(*) > 3` must give no row. Read the titles in `digests` and the names in `topics` and `tags`, and check that none is longer than 240 UTF-16 units (`text.length` in JavaScript). Check the same in the stored Undo data of Tidyings (`src/core/schema/tidying-tables.ts:26-37`), because an Undo can write old titles and Tag lists back (`src/features/catalog/core/tidyings.ts:64-71`). Correct what you find before the check goes.
+- Goes with: T13-2 (room for the old, longer Key points), before this or together with it, because only T13-2 bounds the size of a stored Digest.
+- Lines: about 12 in the code, 24 in the test
+- Newest main: still there, moved: `src/core/contract/ai-contract.ts:136-138` (`fitsAiInput`). `src/features/related/core/related-input.ts:5,132-140` and `test/related-picks.test.ts:18-19,169-189` have the same lines.
+
+### R1-T13-2 Room for 2,000 Kept comments in a sent Digest
+- Verdict: delete after a step
+- Class: A
+- What it is: A caller names in `keptComments` the replies that its Digest wants to keep, and may send 2,000 ids. The number was chosen for Reddit threads, which the app no longer stores. Only X threads have comments today, and a thread has at most 500 replies. A limit stays, because it refuses an oversized list; only its own, larger number goes.
+- Places:
+  - `src/core/contract/digest-schema.ts:7` (`KEPT_COMMENTS_MAX`): delete the constant
+  - `src/core/contract/digest-schema.ts:25` (`SuppliedCommentIdsSchema`): use `.max(X_REPLIES_MAX)`, and import `X_REPLIES_MAX` from `./limits.ts` (500, `src/core/contract/limits.ts:29`)
+- Proof: The number came with cc67dbce (#109, 8 November 2026), "store a Reddit thread sent with a Paste and the caller's Kept comments". X threads came later with their own limit of 500 (37c1f6b0, #303, 12 November 2026). 71e9f1fc (#1441, 30 December 2026) removed the stored Reddit comments. `repliesArrayOf` (`src/core/contract/x-wire.ts:50-52`) refuses a sent or stored thread with more than 500 replies, and a thread from the X API stays below that. The ids are used only to look up replies of that thread (`src/features/x/core/x-replies-ranked.ts:136-137`, `src/features/digest/core/digest-publish.ts:56-70`), so more than 500 would need repeated or invented ids. `SUPPLIED_DIGEST_CELLS.kept_comments` (`src/features/backup/core/restore-digest-cells.ts:37`) and the JSON schema that the Grok Bot gets with an X link (`src/features/x/core/x-intake.ts:25`) follow the schema by themselves. No test or doc names the 2,000; the "2,000" in the files of the bot is a number of bookmarks. Ran in a copy of the audited commit: typecheck, lint and the tests for X threads, X link answers, Restore rows and the library pass.
+- Must keep working: A sent Digest that names kept replies, and the answer 400 for an oversized list. Run `test/x-thread-storage.test.ts`, `test/x-intake-answer.test.ts` and `test/restore-row-rules.test.ts`.
+- Step first: Check on each Instance, read-only, that no stored list is longer; none is expected. `select item_id from supplied_digests where json_array_length(kept_comments) > 500;` must give no row; otherwise cut that list to the ids of stored comments, or a later Restore refuses the row. Also make the change only while no X check is open: `select count(*) from x_verifications;` gives 0. Otherwise a waiting check with a longer list would lose its Digest, or, once T24-2 is done, would end as `x-unconfirmed`.
+- Goes with: none. T13-2 (room for the old, longer Key points) edits the same file. T24-2 (a waiting X check goes on without a Digest that it cannot read) needs the same empty `x_verifications`.
+- Lines: 2
+- Newest main: still there, moved: `src/core/contract/digest-schema.ts:12` (constant) and `src/core/contract/digest-schema.ts:30` (`SuppliedCommentIdsSchema`)
+
+### R4-T13-1 The reason "older" for comments that are shown without a Digest
+- Verdict: delete now
+- Class: B
+- What it is: When no Digest covers a saved thread, the Reader shows the comments with a line that says why. One of the five reasons is "Showing comments without the digest because it was made from earlier text." It is for an Item that holds a Digest while the thread of this Digest is not stored. Today a Digest and its thread are always stored under the same number, so no Item gets there. 2b9ec70d (#366, 14 November 2026) brought it in, when Reddit threads were also stored. Which commit ended the need was not traced.
+- Places:
+  - `src/core/contract/comment-view.ts:8` (`UnfilteredCauseSchema`): delete `"older"`
+  - `src/core/contract/comment-view.ts:73` (`ThreadReport.digest.stored`): delete
+  - `src/core/contract/comment-view.ts:86` (`causeOf`): drop `stored`
+  - `src/core/contract/comment-view.ts:89-90` (`causeOf`): delete the line and the blank line after it
+  - `src/features/item/core/item-detail.ts:57` (`stored: stored !== undefined`): delete; the variable `stored` stays, `readerDigest(stored)` uses it
+  - `src/features/item/core/thread-read.ts:163` (`keptNodesOfItem`): delete `stored: published,`
+  - `web/src/reader/reader-text.ts:93` (`UNFILTERED_NOTES.older`): delete
+  - `test/comment-view.test.ts:133` (`causeOf`): drop the parameter `stored`
+  - `test/comment-view.test.ts:136` (`causeOf`): drop `stored`
+  - `test/comment-view.test.ts:145` (the digest of the first test): delete `stored: false,`
+  - `test/comment-view.test.ts:157` (title): delete ", a running or failed Digest before an older stored one"
+  - `test/comment-view.test.ts:160-164` (calls): become `causeOf("pending")`, `causeOf("failed")`, `causeOf("none")` and `causeOf("none", false)`
+  - `test/comment-view.test.ts:166` (expected list): delete `"older"`
+- Proof: `causeOf` runs only for the view `unfiltered`, which needs `published` to be false (`standingOf`, `src/core/contract/comment-view.ts:172-181`). `published` means that a thread row has the number of the Digest (`digestCoversThread`, `src/features/item/core/thread-generation.ts:28-33`). So the reason needs a Digest without a thread row of its number, beside comments of another number. Only X Items have threads, and their text and thread are written in one batch (`src/features/item/core/item-publish.ts:53-107`, `src/features/item/core/supplied-publish.ts:49-88`). A page cannot be sent for an X address, and pasted text is for Reddit only, so an X Item has no Digest source without a thread. A newer thread is stored beside the one of the Digest, never in its place (`supersededDeletes`, `src/features/item/core/thread-store.ts:67-83`). `digestCarried` moves the Digest only to a number whose thread was written just before. A new Digest deletes the threads of other numbers and keeps its own (`selectionWrites` in `src/features/item/core/thread-selection.ts`). Each write that removes or renumbers threads deletes the Digest in the same batch (`src/features/x/core/x-check-withdraw.ts:48-50`, `src/features/x/core/x-redigest.ts:17-18`). Ran: a query at the end of every test Instance in 103 test files (688 tests) found no such Item, while 40 Instances held a Digest with its thread. In another run (317 tests in 62 files) an error thrown for this state fired only in the unit test that builds it by hand. `src/features/item/http/item-detail-route.ts:32` describes `unfiltered` without its reasons, and no other file of the web app, the Extension, the bot or the skills names the value.
+- Must keep working: The other four reasons, and the thread of an older Digest that stays shown until the new one is ready. Run `pnpm run typecheck`, `test/comment-view.test.ts`, `test/save-again.test.ts` and the `test/x-*.test.ts` files.
+- Step first: none. If a converted library or a zip altered by hand holds such an Item, nothing breaks: its line only says "Showing comments without a digest." until the next Digest.
+- Goes with: none. T11-1 (the special handling of a Digest that is ahead of its Item) edits `src/features/item/core/thread-read.ts` and `src/features/item/core/thread-generation.ts` too; either can come first.
+- Lines: 6 in the code, 2 in the test
+- Newest main: still there, moved: `src/features/item/core/thread-read.ts:157` (`notedNodesOfItem`, the new name of `keptNodesOfItem`) and `web/src/reader/reader-text.ts:119`. `src/core/contract/comment-view.ts:8,73,86,89-90`, `src/features/item/core/item-detail.ts:57` and `test/comment-view.test.ts:133-166` have the same lines. The writes named above still delete the Digest together with its thread there (read, not run).
+
+### R4-T13-2 The list of open posts in the progress of an X check
+- Verdict: delete now
+- Class: B
+- What it is: `progressOf` says how far the check of an X thread is. For `asking` it also returns the list `pending` of posts that X has not confirmed yet. Only one test reads that list. No older version is known behind it.
+- Places:
+  - `src/features/x/core/x-verify-state.ts:14` (`Progress`): becomes `| { readonly kind: "asking" }`
+  - `src/features/x/core/x-verify-state.ts:95-97` (`progressOf`): becomes `if (unjudged(posts, judgedSoFar).length > 0) return { kind: "asking" };`; `posts` (line 94) stays, the counts below use it
+  - `test/x-verify.test.ts:45-51` (the first test): check `progressOf(CHAIN, judged).kind`, and compare the ids of `sliceOf(CHAIN, judged)` with `[SECOND, THIRD]`
+  - `test/x-verify.test.ts:7` (import): add `sliceOf`
+- Proof: `progressOf` has three callers, `src/features/x/core/x-verify-job.ts:29`, `src/features/x/core/x-verify-job.ts:66` and `src/features/x/core/x-verify-publish.ts:38`, and each reads only `kind` for `asking`. The posts of the next slice come from `sliceOf`, which works out its own list (`src/features/x/core/x-verify-state.ts:66`). The log line `x-verify-slice` reports `requests`, `judged` and `unavailable`, not the open posts. Ran in a copy of the audited commit: typecheck, lint and `test/x-verify.test.ts` pass with these edits.
+- Must keep working: A thread is shown only when every post was judged. Run `pnpm run typecheck`, `test/x-verify.test.ts` and the other `test/x-*.test.ts` files.
+- Step first: none
+- Goes with: none. R5-T13-1 (resuming an X check that already has a final verdict) removes two of the three callers; either can come first.
+- Lines: 1
+- Newest main: still there, moved: `src/features/x/core/x-verify-state.ts:93-95` (`progressOf`). `src/features/x/core/x-verify-state.ts:14` and `test/x-verify.test.ts:7,45-51` have the same lines.
+
+### R5-T13-1 Resuming an X check that already has a final verdict
+- Verdict: delete now
+- Class: B
+- What it is: When the job of an X check starts, and when a publication has to be tried again, the code first looks whether the stored verdicts are already complete, and then publishes or refuses at once. No code stores a complete set of verdicts: each step stores its progress only while posts are still open, and a complete result is published in the same step.
+- Places:
+  - `src/features/x/core/x-verify-job.ts:65-70` (`attemptVerification`): becomes `return slice(ports, job, stored.verification);`. The imports of `progressOf` and `ended` stay, `slice` uses them
+  - `src/features/x/core/x-verify-publish.ts:37-42` (`rebuilt`): becomes `return { writes: [], continuation: [reopened(ports.db, job.itemId, job.address)] };`
+  - `src/features/x/core/x-verify-publish.ts:11` (import `progressOf`): delete; the type import of `Progress` in line 12 stays
+- Proof: 793c7533 (#335, 14 November 2026) brought both in. A check starts with verdicts only for replies without a possible parent, so the post itself is always open (`startingJudged`, `src/features/x/core/x-verify-state.ts:85-89`; a reply with the id of the post is refused, `src/features/x/core/x-thread.ts:29`). The only later write, `savedProgress` in `src/features/x/core/x-verify-job.ts:47`, runs after line 37 has ended the check for every result other than `asking`, and it stores the same thread and verdicts that were just found to be open. A search for `verificationStarted` and `verificationAdvanced` finds no other writer. A Restore brings no X check, because the table is not part of an Export. A crash leaves the last open progress. A competing write removes or restarts the check, but never stores a complete one. Ran in a copy of the audited commit: with only these edits the typecheck and the lint pass, and so do `x-verify`, `x-verify-job`, `x-verifications`, `x-intake-*` and `bot-kinds-stale` with unchanged fixtures. Their fixtures plant complete verdicts by hand, and `slice` handles these too: it has nothing to ask, finds the check complete and ends it. So no fixture has to change, and no stored row can get stuck.
+- Must keep working: The last real slice publishes or refuses; a publication whose guard failed is tried again; a missing or unreadable row ends as today (`src/features/x/core/x-verify-job.ts:57-63`, `src/features/x/core/x-verify-publish.ts:33-35`). Run `pnpm run typecheck` and the tests named under Proof.
+- Step first: none
+- Goes with: none. T24-1 (the gentle ending for a waiting X check whose stored thread or verdicts cannot be read) and R4-T24-1 (the number `revision` of a waiting X check) edit the same two functions; either order works.
+- Lines: 10
+- Newest main: still there, moved: `src/features/x/core/x-verify-publish.ts:41-46` (`rebuilt`) and `src/features/x/core/x-verify-publish.ts:15` (import). `src/features/x/core/x-verify-job.ts:65-70` has the same lines. The writers of the verdicts are the same there (read, not run).
+
+### R5-T13-3 The public type of a published thread
+- Verdict: delete now
+- Class: A
+- What it is: The type `SuppliedThread` is exported so that the code for a Paste could pick out the result of a stored Reddit thread. Reddit threads are no longer stored, and no other file names the type.
+- Places:
+  - `src/features/item/core/supplied-publish.ts:89` (`SuppliedThread`): delete only the word `export`
+- Proof: c991d561 (#1239, 25 December 2026) exported it. 1a54df54 (#1438, 30 December 2026) removed the import and its use when a Reddit link came to bring only its title. All other uses are in the same file (lines 98 and 110). No test or tool names it. Ran in a copy of the audited commit: typecheck and lint pass.
+- Must keep working: `threadSupplied` returns the same value. Run `pnpm run typecheck`.
+- Step first: none
+- Goes with: none
+- Lines: one word
+- Newest main: still there, same lines
+
+### R5-T13-9 The second copy of the id of a choice in the Look panel
+- Verdict: delete now
+- Class: B
+- What it is: `RadioChoice` takes the property `inputValue` and writes it into the `value` of the radio button in the page. Nothing reads that value: a click passes the property `value` on.
+- Places:
+  - `web/src/kit/RadioChoice.tsx:12` (`inputValue`): delete
+  - `web/src/kit/RadioChoice.tsx:22` (`inputValue` in the type): delete
+  - `web/src/kit/RadioChoice.tsx:37` (`value={inputValue}`): delete
+  - `web/src/look/LookChoices.tsx:31` (`inputValue={option.id}`): delete; `value={option.id}` in line 28 stays
+- Proof: c82dc1be (#513, 17 November 2026) brought it in. `web/src/look/LookChoices.tsx` is the only caller that passes it, with the same id as `value`; the Obsidian settings were the other one, until 11b9f845 (#1434, 29 December 2026). `choose` calls `pick(value)` (`web/src/kit/RadioChoice.tsx:26-28`), `checked` comes from the settings (`web/src/look/look-row.ts:35`), the focus uses `data-focus-key`, and the browser groups the buttons by `name`. No form sends the panel (`web/src/look/LookPanel.tsx:74`), and no selector in `web`, `test`, `tools` or `extension` reads the value. Ran in a copy of the audited commit: typecheck and lint pass.
+- Must keep working: Choosing in the Look panel by mouse and with the arrow keys, also after closing and opening it, and the saved settings. Check it by hand. The separate `StyleInput` is not touched.
+- Step first: none
+- Goes with: none
+- Lines: 4
+- Newest main: still there, same lines
+
+### R5-T13-10 The empty heading for a library without Items
+- Verdict: delete now
+- Class: B
+- What it is: `itemsHeadText` returns an empty text when the library has no Item. The component that calls it is not drawn for an empty library.
+- Places:
+  - `web/src/frame/head-label.ts:73` (`itemsHeadText`): delete the line `if (list.counts.total === 0) return "";` and the blank line after it
+- Proof: 5218ebc4 (#1140, 24 December 2026) brought it in. The only product call is `web/src/library/ListTools.tsx:46`, and only for a loaded list (`readFor`, `web/src/store/list-state.ts:40-42`). For such a list a total of zero sets `empty` from the same data (`web/src/library/use-library-view.ts:87`), and then `web/src/library/LibraryPage.tsx:57` does not draw `LibraryContents`, which holds the toolbar. A search without a match in a library with Items has a total above zero and still gets its count. The test caller, `test/search-page.test.ts:15`, passes a total of 3. Ran in a copy of the audited commit: typecheck, lint and `test/search-page.test.ts` pass.
+- Must keep working: The heading for a full list, a filtered list and a search without a match. Run `pnpm run typecheck` and `test/search-page.test.ts`, and open an empty library once. `highlightsHeadText` is another function and stays.
+- Step first: none
+- Goes with: none. R5-T31-11 (empty Library heading) is the same line.
+- Lines: 2
+- Newest main: still there, same lines
+
+### R5-T13-13 The address that changes while a Digest is retried, in a test
+- Verdict: delete now
+- Class: A
+- What it is: A test changes the address of an Item by a database trigger while its Digest is being retried. It copies what an earlier build did when it turned a saved short link into the address it leads to. Today the address is found before the Item is saved, and no code changes it afterwards.
+- Places:
+  - `test/digest-key-retry.test.ts:44` (title): drop "when the address of the Item changes meanwhile"
+  - `test/digest-key-retry.test.ts:45` (slug `"renamed"`): use a neutral one, for example `"retried"`
+  - `test/digest-key-retry.test.ts:47-50` (trigger `renamed`, with the blank line after it): delete
+  - `test/digest-key-retry.test.ts:55-58` (the check of the changed address): delete; the checks in lines 51-54 (answer 200 and the same Item) stay
+- Proof: c2c88078 (#1313, 26 December 2026) brought the case in. 623d12bd (#1443, 30 December 2026) removed the change of an address in place. Since then the destination is found before the save (`src/features/paste/core/save-link.ts:242`), and a search for writes of `normalizedUrl` and `normalized_url` finds no change of a stored address. The retry reads the Item by its id inside its batch (`src/features/digest/core/digest-retry.ts:62-74`). Ran in a copy of the audited commit: typecheck, lint and the changed file pass.
+- Must keep working: A retry answers 200 with the same Item, and the other test of the file (a wrong key, line 28). Run `test/digest-key-retry.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 8
+- Newest main: still there, same lines
+
+### R5-T13-14 The size of a number with a fraction in a Restore
+- Verdict: delete now
+- Class: B
+- What it is: The function that works out how many bytes a number takes in a database row has a case for a number with a fraction. Each cell is checked before its size is worked out, and no column accepts such a number.
+- Places:
+  - `src/features/backup/core/restore-row-size.ts:20` (`numberBytes`): delete the line; lines 19, 21 and 22 stay, with the 8 bytes for a large whole number
+- Proof: 72ac10db (#1428, 29 December 2026) brought it in. `fitsRecord` has two callers, `src/features/backup/core/export-refused-records.ts:34-35` and `src/features/backup/core/restore-check-scan.ts:59-65,97-117`, and both check the cells first. The check covers every column (`src/features/backup/core/restore-registry.ts:204-225`) and accepts only whole numbers, 0 or 1, and texts (`src/features/backup/core/restore-cells.ts:39-49`); the special rules in `src/features/backup/core/restore-cell-schemas.ts:26-44` and `src/features/backup/core/restore-digest-cells.ts:25-29` ask for whole numbers too. So a hostile number with a fraction is refused before its size is asked for. Numbers inside a JSON text count as text. Ran in a copy of the audited commit: typecheck, lint, `test/restore-limits.test.ts` and `test/restore-rows.test.ts` pass.
+- Must keep working: The refusal of a row that is too long, and large and negative whole numbers. Run `pnpm run typecheck`, `test/restore-limits.test.ts` and `test/restore-rows.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 1
+- Newest main: still there, same lines. The baseline has no column for numbers with a fraction.
+
+### R6-T13-1 The lower limit of zero for a measured X charge
+- Verdict: delete now
+- Class: A
+- What it is: The app measures what a check of X posts cost by the balance before and after it. When credit was bought during a check, the old calculation gave a negative cost, and a lower limit of zero caught that. Today a balance that rose is handled two lines earlier, so the result can no longer be negative.
+- Places:
+  - `src/features/x/core/x-check-charge.ts:28` (`chargedMicros`): `Math.max(0, measured)` becomes `measured`; the early return in lines 22-24 and the upper limit stay
+- Proof: 337c131f (#963) brought the limit in. 7609c2a7 sent a balance that rose to the early return, which charges the whole reservation. After it, `row.balanceMicros - after` is zero or more, and the calculation adds 200,000 micros (`X_API_USAGE_READ_MICROS`, `src/core/contract/x-api-contract.ts:19`). Negative balances, spending at the same time and late readings cannot change this order. Ran in a copy of the audited commit: typecheck, lint and `test/x-check-charge.test.ts` pass.
+- Must keep working: The cases of a balance that fell, stayed and rose in `test/x-check-charge.test.ts:26`. A missing reading, or a fall larger than the reservation, still releases nothing.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+- Newest main: still there, moved: `src/features/x/core/x-check-charge.ts:35`
+
+## Stays
+- T13-3 Longer Key point lists in a Digest that a caller sends, cut instead of refused: `src/core/contract/digest-schema.ts:9-16,27-31`, `src/features/backup/core/restore-digest-cells.ts:36`. The callers are language models of today, and the JSON schema that goes with an X link task allows 12 points of 1,200 characters. A Bot that writes 6 points loses the extra one today; with narrow limits its whole answer, thread included, would be refused. T13-2 must not narrow this.
+- T13-4 Unknown fields in a sent Digest are ignored without a word: `src/core/contract/digest-schema.ts:27-31`. No line recognises the old field `summary`; the whole save route ignores unknown fields. A strict schema would add a refusal and remove nothing, and a model that adds a field of its own would lose its save.
+- R2-T13-1 The doc sentence "a change to the folding … needs a rebuild of every Item": `docs/architecture/database-and-search.md:54`. It says how today's index works and asks for no code that reads an old form. Without it someone could change `folded`, and a search would silently miss every Item stored before. It is the same as R2-T02-2.
+- R2-T13-2 `commentsRead` is left out of the Item answer instead of sent as null: `src/features/item/core/item-detail.ts:14-27`, `src/core/contract/digest-schema.ts:53`, `web/src/reader/reader-text.ts:77-78`. Tidying only. A Digest that a caller sends has no count today, and a missing field says so. Writing null instead would be another spelling of the same state.
+- R7-T13-1 The post's own id in the set that finds repeated reply ids: `src/features/x/core/x-thread.ts:26`. Tidying only. The set starts with the id of the post, and a reply with that id is already refused by its own line 29. Both lines came together in 37c1f6b0 (#303), so nothing older is behind it, and it is a harmless repetition of one check.
+- R7-T13-2 The comment id beside each line "From the comments" in the Item answer: `src/core/contract/digest-schema.ts:19,55`, `src/features/item/core/digest-reads.ts:14`. Agents read this documented answer, and only the id tells them which comment a line comes from.
+## Notes
+- T13-1 (`summary` in the bot's example Digest and in one test) is the same thing as T15-3 (the `summary` in the skill's example Digest), which is the main entry. T15-3 as it stood in the input does NOT list the test part, so it needs these places too: `test/library.test.ts:138` (delete `summary: "A line.\nAnother.", ` and keep the 12 points), `test/library.test.ts:134` (title: replace "that a caller wrote by the old rules without its Summary, cut to the lines the Reader shows" by "that a caller sent with too many and too long Key points, cut to the lines the Reader shows") and `test/library.test.ts:136` (address `old-rules`: rename to `long-points`). They are on the same lines on the newest main, can go at any time without the bot release, and the test passed without the `summary` in a copy. The other places are `bot/skills/threadsift/SKILL.md:121` (same line on the newest main) and `roadmap.md:27` (newest main `:18`).
+- R5-T13-10 and R5-T31-11 (empty Library heading) are the same line, `web/src/frame/head-label.ts:73`. One of them should become a note.
+- R5-T13-1 was simplified. The input asked to replace both branches by a refusal, to rewrite the test fixtures and to wait until no X check is open. A run showed that plainly removing the branches keeps the behaviour, also for complete verdicts planted by hand, so none of that is needed.
+- R7-T13-1 came in as "delete now" and was moved to the stays as tidying only.
+- T13-2: the SQL check and the SQL `UPDATE` of the first version were replaced, because SQL `length` stops at a NUL character and dropping long lines can empty a Digest.
+- All checks marked "Ran in a copy of the audited commit" were run with the small edits of this file and of R5-T11-4 and R5-T11-5 together. T13-2, R1-T13-1 and R4-T13-1 were not among them; their runs are from the earlier work. Nothing was run on the newest main.

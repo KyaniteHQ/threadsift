@@ -1,0 +1,24 @@
+## Kept
+
+
+## Changes kept
+### CHANGE T06-4
+- From: H06-2, Q2-22, V22-1. Apply once to T06-4 and its duplicate T04-7, together with T04-6.
+- Correct: At `src/features/backup/core/restore-undo.ts:48` replace only the successful unwritten ending of `undoUnit` with a throw on `!run.wrote`. Keep the guard ahead of `nextTable`, the unscoped row deletes and file removal at `src/features/backup/core/restore-undo.ts:52-68`. Keep the real completion at `src/features/backup/core/restore-undo.ts:70-72`.
+- Proof: At `src/features/backup/core/restore-lifecycle.ts:27-30,182-192,225-229` only `undoStarted` enters cancelling, guarded by wrote=1. Only cancelling can become cancel-failed, and no application move resets wrote. Even after the last row is deleted the flag stays true. The checks at `migrations/0000_library.sql:309-330,1193-1220` allow running to enter cancelling with phase undoing and wrote=0, then cancel-failed. The fixture at `test/restore-fixtures.ts:189-205` constructs these inconsistent rows. They require safe handling.
+- Add places: At `src/features/backup/core/restore-lifecycle.ts:16,27-28,173-188` exclude cancel-failed from cancelUnwritten alone. Preserve the written undo retry. Remove only 'cancel-failed to cancelled' from `restores_update_guard` at `migrations/0000_library.sql:1209` in the new baseline. At `src/features/backup/core/restore-cancel.ts:72-78,97-100` have `settledByCancel` reject unwritten cancel-failed after the superseded check. Otherwise both guarded moves fail and Cancel recurses indefinitely. A repeat during cancelling already returns undoing without recursion.
+- Tests: Split the independent STOPPABLE expectations at `test/restore-lifecycle.test.ts:51,158-168` the same way. CASES and CHANGES at `test/restore-lifecycle.test.ts:203-221,225-231,244-262` then follow automatically. Leaving the SQL edge would fail the database refusal test. With a seeded library and valid undo cursor, verify that the unwritten cancelling job and Cancel on unwritten cancel-failed reject without deleting rows or files or looping.
+- Step first: On each Instance before switching builds, require zero rows from `select id,state,wrote from restores where state in ('cancelling','cancel-failed') and wrote=0;` Resolve matches on the previous build and verify library contents. Finish or cancel outstanding Restores as in T06-1.
+
+## Tidying only
+
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+CHANGE T06-4 kept. R6-T06-1, R6-T06-2, R6-T06-3 already marked stays and excluded from counts.
+

@@ -1,0 +1,50 @@
+# Theme 01, hunt round 3
+
+Checked at d87f10a4, by reading the code and by comparing each place with the entries.
+
+## Covered
+- P01-3 -> T01-4, T02-1
+- P01-8 -> T01-3
+- P07-6 -> T01-4, T02-1
+- P08-5 -> T01-4, T02-1 (both list `tools/checks/writes/derived-rows.ts:320`)
+- P09-3 -> T01-5, T02-4 (the default); T01-6, T02-7 (the form of the CHECK: stays, style only)
+- P15-5 -> T01-6, T02-7
+- P16-7 -> T01-6, T02-7
+- P24-11 -> T01-4, T02-1
+- P24-14 -> T01-1 (`roadmap.md:7-14`); T14-1, T14-4, T15-1, T15-2 and T15-3 (the sentences of `roadmap.md:27`)
+- P29-16 -> T01-1
+- P29-17 -> T01-2, T05-7 (`docs/testing.md:25` goes). Its other line, "migrations" at `docs/testing.md:7`, stays as both entries say: a new Instance needs a runner that is tested.
+- Q1-1 -> T01-4, T02-1
+- Q1-5 -> T01-5, T02-4
+- Q10-2 -> T01-4, T02-1
+- Q12-2 -> T01-4, T02-1
+- Q13-5 -> T01-2, T06-3, T08-11, T10-13 (the rules); T01-4 and T02-2 (the two leftovers at `database-and-search.md:38`); T01-1 (`CHANGELOG.md:15`)
+- Q13-22, its parts on item 1 -> T01-1 (`roadmap.md:7`, `:14`). Its part on item 5 is the new entry R3-T01-1. The pointers to the earlier roadmap -> R1-T04-3
+- Q5-2 -> T01-4, T02-1 (its second way, a new Instance filled from an Export, works only in the order of the v2 changes to T01-1 and T01-4)
+- Q5-6 -> T01-6, T02-7
+- Q6-1 -> T01-4, T02-1
+- Q6-18 -> T01-1
+- Q7-15 -> T01-6, T02-7 (the form); T01-5, T02-4 (the default of `from_comments`). It says that the default of `language` stays because the seed row relies on it. T02-5 answers that: the seed in the new baseline names `'en'`, and then the default can go. T02-6 agrees that the default of `note_revision` stays.
+- Q8-2 -> T01-4, T02-1
+- Q8-14 -> T01-1
+- Q9-1 -> T01-1, T01-2
+- Q9-3 -> T01-4, T02-1
+- Q9-5 -> T01-6, T02-7 (the form); T01-5, T02-4 (the default)
+
+Five more candidates of this round (P15-5, P16-7, Q5-6, Q7-15, Q9-5) call the CHECKs inside column types a removal. Each also says that the rules stay and only move. So "stays (naming or style only)" is still right.
+
+## Changes to known entries
+None from this file. T02.md of this round changes T11-1, and that change adds one trigger to the conversion step of T01-1.
+
+## New entries
+### R3-T01-1 The roadmap's test of an update with a new migration
+- Verdict: stays
+- Merged from: Q13-22 (its part on item 5)
+- What it is, and which older thing it serves: item 5 of the roadmap asks for one trial before v1.0.0: take a copy that the Deploy to Cloudflare button made, and update it to a release that has a new migration. The finder reads it as support for earlier builds.
+- Places: `roadmap.md:42` (first point of item 5): nothing to do
+- Proof: it tests the normal way to update an Instance on Cloudflare, which the brief keeps, together with the migration runner (`src/targets/worker/migrate.ts`). The line itself says why it is open: the install and an update with the same code are proven, an update with a migration is not. It names no particular old build and keeps no code, state or stored form alive. It came with the button itself in b6177b6d (#1226, 25 December 2026).
+- What you tried to remove it: the finder says that the test needs a later release, which cannot exist at v1.0.0. It does not need a published one: any later commit with a migration is enough for a trial. If the line goes, the first update with a schema change after the release is the first time that this path runs.
+- Must keep working, and how to check it: -
+- Step first: none
+- Goes before or with: do the trial after the new baseline (T01-1), with a copy that was made from it. A copy made before it has the nine old names in its ledger and is refused, as T01-1 describes.
+- Rough lines that go: 0

@@ -1,0 +1,173 @@
+# P08
+
+### P08-1 Lookup of Items under addresses an older build stored
+- Kind: removal
+- What / which older thing it serves: `namingOf` and `storedLink` look for Items whose stored key an older link rule wrote, such as `m.youtube.com/watch?v=…&z=1`. Today's `parseLink` turns every such address into one key before it is stored.
+- Places: `src/features/item/core/item-filters.ts:19,31,63,95` (the `url` filter gets a `Naming` with a list of `addresses` instead of one key); source of it `src/core/kernel/link-naming.ts:28-129` (`storedAddressesRead`, `matchingAddresses`, `addressesOf`, `storedLink`, `firstStored`) and `src/core/contract/share-addresses.ts:65` (`storedAddressPaths`); tests `test/item-list-order.test.ts:122-146`, `test/kernel-reads.test.ts:239-280`.
+- Proof: every new Item gets `link.normalizedUrl` from `parseLink`. I ran `parseLink` twice on nine YouTube forms (watch, mobile, short link, music, playlist, embed, shorts, channel): the second run never changed the key, so today's build stores no second spelling. Commit 72853412 gives the reason: "When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact so Restore preserves Item ids". Afterwards the filter compares `items.normalized_url` with the one parsed key. The `alias` branch (short links in `item_aliases`) is current and stays.
+- Needs a step first: convert each stored `normalized_url` whose `parseLink(key).normalizedUrl` differs, and decide what to do with Items that then share a key. An Export with the old keys must be made again after that.
+
+### P08-2 `reading_progress` in the revision triggers
+- Kind: removal
+- What / which older thing it serves: the set `READING_COLUMNS` leaves the column `reading_progress` out of the update trigger. The column belonged to the removed Read state and is always null.
+- Places: `src/features/item/core/item-revision-triggers.ts:8,84`; column and its two CHECKs `src/core/schema/item-tables.ts:19-33,54,64-67`; `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: no code writes or reads the column (search over src, web, extension, tools). `test/restore-row-rules.test.ts:28` says so itself, and the doc says it stays only because a table CHECK names it. Once it is gone, `opened` is the only name left to leave out.
+- Needs a step first: part of the new baseline of the migrations (the table `items` is rebuilt); the owner's databases get the same change.
+
+### P08-3 `savedAt` of the Item in an entry of the Highlights page
+- Kind: removal
+- What / which older thing it serves: `GET /api/highlights` sends the saved date of the Item with every entry. The Highlights page before the six Styles had a use for it.
+- Places: `src/features/item/core/highlights-page.ts:143,162`; `src/core/contract/highlights-page-contract.ts:19`; the words "saved date" in `src/features/item/http/highlights-page-route.ts:26`; `test/highlights-page.test.ts:97-98`.
+- Proof: the web page reads only `id`, `source`, `title`, `topicColor` and `image` of `entry.item` (`web/src/highlights/HighlightGroups.tsx:17-26`, `highlight-groups.ts:21`). The Extension and the bot script do not call the route. The sort and the cursor use `date`, not `savedAt`. CHANGELOG.md:37 states the rule that answers carry no field that the web app, the Extension and the bot do not read; this one was missed. An agent with the Read scope can still get `savedAt` from `GET /api/v1/items/{id}`.
+- Needs a step first: none
+
+### P08-4 `date` in the answer of the Highlights page
+- Kind: unsure
+- What / which older thing it serves: each entry also carries `date` on the wire. The web page stopped showing it with the six Styles (commit 5218ebc4, which removed the last `.date` from web/src).
+- Places: `src/core/contract/highlights-page-contract.ts:25` (`Shared.date`), `src/features/item/core/highlights-page.ts:164`.
+- Proof: no file under `web/src` reads `.date` of an entry. The server itself needs the value for the order and for `formatCursor` (`highlights-page.ts:119-128,175`), so only the field in the answer could go, not the column of the query. The route's text documents the date as the meaning of the order, so an agent that lists Highlights may want it.
+- Needs a step first: none
+
+### P08-5 The Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: a Highlight that lost its place is stored as `gone` or `ambiguous`. The difference fed the API field `reason`, which was removed.
+- Places: `src/core/contract/highlight-contract.ts:11`, `src/core/contract/highlight-anchor.ts:18,87-89`, column `src/core/schema/highlight-tables.ts:20`; collapsed in `src/features/item/core/highlights.ts:66`.
+- Proof: commit d912940c ("drop support for older builds") removed `reason: z.enum(HIGHLIGHT_REASONS)` from the answer. Since then every reader asks only whether the status is `attached`: `highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts` (`HIGHLIGHTED_COMMENT`). The only code that names `gone` is `placeWithdrawn` (`highlight-places.ts:38-40`). It also needs an empty prefix, an empty suffix and a hint above 0, which only the withdrawal of a passage writes. A later fetch tries both kinds again in the same way (`anchorNear`). So a tie can return `gone`. The rule that a tie finds no place stays. Without the value, Restore refuses a record with `ambiguous` by its enum.
+- Needs a step first: set stored `ambiguous` rows to `gone`, then make a new Export, because older zips can hold the value.
+
+### P08-6 Parameter `rule` of `selectItems`
+- Kind: removal
+- What / which older thing it serves: dead code. It let the Vault mirror read an Item with the rule `stored`.
+- Places: `src/features/item/core/item-selection.ts:9,58,70`.
+- Proof: the three callers pass two arguments (`item-selection.ts:75`, `detail-reads.ts:16`, `search-rank.ts:60`), so the value is always `current`. Commit 654bde46 added the parameter for the Item notes, and f1fc6bac moved that last caller to its own query. `digestOn("current")` takes its place. `DigestRule` and its other uses stay (`plan-source.ts:50`, `thread-read.ts:116,148`).
+- Needs a step first: none
+
+### P08-7 Required origins of the Extension manifest
+- Kind: removal
+- What / which older thing it serves: the Extension reads `host_permissions` and `content_scripts` of its own manifest, so that it does not try to give back a required host. The manifest has neither.
+- Places: `extension/lib/access.ts:12-24,48,51` (`ManifestSchema`, `requiredOrigins`, `required`), with the manifest in `extension/wxt.config.ts:46-58` as the proof.
+- Proof: `extension/wxt.config.ts` declares only `optional_host_permissions`. The entrypoints are `background`, `capture` (an unlisted script), `options` and `popup`, so WXT adds no content script either. `requiredOrigins()` is always empty in the build that ships. The Reddit scripts went with commit 1a54df54. Only `tools/extension-chrome-save.ts:50-52` writes `host_permissions` into a test copy of the manifest. There the worker would then try to drop them, which the browser refuses and the code logs, so run `tools/extension-package.ts` after the removal.
+- Needs a step first: none
+
+### P08-8 The rule for required host permissions in the store texts
+- Kind: removal
+- What / which older thing it serves: the page tells the writer how to head a text for a required host permission or a content script's `matches`. No text on the page has such a heading, and the manifest has no such permission.
+- Places: `extension/store-listing.md:3` ("required host permission (of `host_permissions` or a content script's `matches`)" and the sentence "A required host permission needs a heading …").
+- Proof: see P08-7. The rest of line 3, about permissions, optional permissions and optional host permissions, describes the current page. The words "optional permission" also lost their last case when 1a54df54 removed `optional_permissions: ["cookies"]` from the manifest.
+- Needs a step first: none
+
+### P08-9 The Extension's case for `unsupported-reddit`
+- Kind: unsure
+- What / which older thing it serves: the server refuses a `page` for a Reddit link with its own code. Commit 1a54df54 says why: "because an installed older Extension still sends them".
+- Places: `extension/lib/refusal.ts:41`; the value `src/core/contract/supplied-page.ts:14,34`; the sentence in `src/features/paste/http/save-route-text.ts:12`.
+- Proof: today's Extension sends a Reddit tab as `{ url }` only (`extension/lib/save.ts:56`) and never receives the code; the case exists so that the `switch` covers the enum. The web app does not read the code. The refusal itself has to stay, because an agent can send a `page` for a Reddit link, and `fetch-read.ts:15` and `plugin-fetch.ts:72` use the same test to keep plug-ins away from Reddit. Only the separate code could go. The answer would then be the same 400 with the sentence "only a link to an article or another web page takes a page". Unsure, because that code also tells today's agents the reason, as `unsupported-github` does.
+- Needs a step first: none
+
+### P08-10 Test of the body that the older Extension sent
+- Kind: removal
+- What / which older thing it serves: one case sends `content: ["[]"]` with `fill: true` for a Reddit link. That is the thread body of the Extension before commit 1a54df54.
+- Places: `test/extension-refusals.test.ts:57-63` and the matching second `"failed"` in the expected list; `test/batch.test.ts:197-198` sends the same two old fields (`content` as a list, `fill: true`) to the batch route.
+- Proof: `content` is a plain string now (`src/core/contract/save-wire.ts:9`) and no schema knows `fill`. Today's Extension sends neither (`extension/lib/save-request.ts:12`: only `url` and `page`). The server goes on refusing the list as a wrong type.
+- Needs a step first: none
+
+### P08-11 Giving back host access when the Extension updates
+- Kind: removal
+- What / which older thing it serves: `onInstalled` runs `reconcileAccess`, which drops hosts that an earlier build of the Extension was granted. Commit 1a54df54: "gives back what it holds when it updates".
+- Places: `extension/entrypoints/background.ts:14-16` (outside the share; followed from `extension/wxt.config.ts:51`).
+- Proof: on a fresh install the Extension holds no host, because all are optional. Each Save settings reconciles by itself (`extension/lib/change.ts`), and a worker that stops between the grant and the save is repaired by `onStartup` (`background.ts:11-13`), which stays. So the install event matters only for an update from another build. What is lost: after such a stop, an update no longer repairs the access before the next start of the browser.
+- Needs a step first: the owner updates his installed Extension once to a build that still has it, or removes old hosts in the browser's extension settings.
+
+### P08-12 Check for a missing `webRequest`
+- Kind: removal
+- What / which older thing it serves: `watchErrors` returns `NO_WATCH` when the browser object has no `webRequest`. The permission was optional when this was written (commit c9415780: "`webRequest` is an optional permission") and is required now.
+- Places: `extension/lib/instance-call.ts:105` (outside the share; followed from `extension/wxt.config.ts:50` and the `webRequest` texts in `extension/store-listing.md`).
+- Proof: `permissions` in the manifest holds `webRequest` for both browsers, so the API is always there. `NO_WATCH` itself stays, because the `catch` at lines 120-125 uses it when a listener cannot be added.
+- Needs a step first: none
+
+### P08-13 The sentence about Grid cards
+- Kind: removal
+- What / which older thing it serves: the API text of `highlightLine` explains the height of Grid cards. Commit 5218ebc4 removed the Grid ("The Grid, the Layout control and the text covers are gone").
+- Places: `src/core/contract/item-wire.ts:19` (the last sentence of `HIGHLIGHT_LINE_DESCRIPTION`: "Grid cards share the title cell height …"), the text of a column built in `src/features/item/core/item-view-columns.ts:16-20`.
+- Proof: no component, style or doc of today names a Grid layout; the library is one list.
+- Needs a step first: none
+
+### P08-14 Restore repairs rows whose file the zip lacks
+- Kind: unsure
+- What / which older thing it serves: `namedFilesMissing` clears a text key or marks a picture as failed when the zip has no usable entry for it, and Restore counts it as `missingFiles`. No zip of today's Export was found that needs it.
+- Places: `src/features/item/core/item-rows.ts:25-44`; caller `src/features/backup/core/restore-files.ts:86-91`; `restore-file-window.ts:53-67`; `src/core/contract/restore-contract.ts:89,232`; `restore-state.ts:84-88`; `web/src/settings/RestoreBlock.tsx:70-71`, `restore-text.ts:81-84,239`.
+- Proof: today's Export does not end with such a zip: a file that is still named and absent throws `ExportFileMissing` and fails the run (`export-items.ts:166,182`, `export-change-files.ts:149-155`). The tests reach the path with an altered zip or a refused file name. Unsure for two reasons. Accepting a damaged or hand-edited zip with one file less may be wanted behaviour, and no commit ties it to an older Export. Without it Restore would have to refuse such a zip, so the owner would lose the rest of that library.
+- Needs a step first: none
+
+## Looked old but stays
+- `excerpt` in `item-view-columns.ts:24`: no file under web/src names it, but `src/core/contract/cover-text.ts:26` reads it for the Cover that `web/src/frame/ItemArt.tsx` shows.
+- `prefix` and `suffix` of a Highlight in the answer: `web/src/reader/HighlightAction.tsx:149` reads them.
+- `placeWithdrawn` and the empty prefix and suffix (`item-withdrawal.ts:137`, `highlight-places.ts`): X can report a quoted post gone today, and a withdrawn passage must not find a new place.
+- `readAgainOnce` with `textLost` (`item-detail.ts:61,87`): a refresh can delete the text file between the two reads.
+- `unavailable` in `post-text.ts:19`: refuses a corrupt or foreign file key.
+- `NEVER_SAVED` and a Note with a null body (`notes.ts:29`): an Item without a Note, and a cleared Note that keeps its revision.
+- Parameter `tables` of `itemRevisionTriggers` (`item-revision-triggers.ts:107`): `tools/checks/library-change-triggers.ts` prints the triggers of one table for a normal future schema change.
+- `zipSources: false` (`wxt.config.ts:41`) and `--mv3` (`extension/package.json:9,13`): WXT 0.21.5 would otherwise write a source zip for Firefox and use manifest version 2 (`resolve-config.mjs:44,195`).
+- `readerColumns`, `item-opened.ts`, `instance`/`token` as optional in the Extension's storage: an empty storage is the first start.
+- `delete-refused` in the Extension: a token without Delete meets an Item whose page would be replaced.
+- `code` and `scope` as optional in `refusal.ts:9-10`: many refusals of today carry neither, and another server can answer at the address.
+- `bot/CHANGELOG.md`: history, also where entries speak of old Instances. Its `## Unreleased` heading is read by `tools/bot-release.sh:218`, and the bot reads the file after a normal update.
+- `extension/store-public-key.pem` and the Verified CRX text: today's release signs with it.
+
+## Files
+- /home/user/ts-src/src/features/item/core/highlight-save.ts: read
+- /home/user/ts-src/src/features/item/core/highlights-page.ts: read
+- /home/user/ts-src/src/features/item/core/highlights.ts: read
+- /home/user/ts-src/src/features/item/core/holds-content.ts: read
+- /home/user/ts-src/src/features/item/core/image-download.ts: read
+- /home/user/ts-src/src/features/item/core/image-serving.ts: read
+- /home/user/ts-src/src/features/item/core/item-detail.ts: read
+- /home/user/ts-src/src/features/item/core/item-filters.ts: read
+- /home/user/ts-src/src/features/item/core/item-insert.ts: read
+- /home/user/ts-src/src/features/item/core/item-opened.ts: read
+- /home/user/ts-src/src/features/item/core/item-publish.ts: read
+- /home/user/ts-src/src/features/item/core/item-reading.ts: read
+- /home/user/ts-src/src/features/item/core/item-revision-read.ts: read
+- /home/user/ts-src/src/features/item/core/item-revision-triggers.ts: read
+- /home/user/ts-src/src/features/item/core/item-rows.ts: read
+- /home/user/ts-src/extension/lib/instance-origin.ts: read
+- /home/user/ts-src/extension/lib/log.ts: read
+- /home/user/ts-src/extension/lib/newest-request.ts: read
+- /home/user/ts-src/extension/lib/one-at-a-time.ts: read
+- /home/user/ts-src/extension/lib/page-look.ts: read
+- /home/user/ts-src/extension/lib/ports.ts: read
+- /home/user/ts-src/extension/lib/refusal.ts: read
+- /home/user/ts-src/extension/lib/save-port.ts: read
+- /home/user/ts-src/extension/lib/save-request.ts: read
+- /home/user/ts-src/extension/lib/save-state-facts.ts: read
+- /home/user/ts-src/extension/lib/save.ts: read
+- /home/user/ts-src/extension/lib/settings.ts: read
+- /home/user/ts-src/extension/lib/state.ts: read
+- /home/user/ts-src/extension/lib/tab-result.ts: read
+- /home/user/ts-src/extension/lib/text.ts: read
+- /home/user/ts-src/extension/lib/worker-ports.ts: read
+- /home/user/ts-src/extension/package.json: read
+- /home/user/ts-src/extension/store-listing.md: read
+- /home/user/ts-src/extension/store-public-key.pem: read
+- /home/user/ts-src/extension/tsconfig.json: read
+- /home/user/ts-src/src/features/item/core/item-search.ts: read
+- /home/user/ts-src/src/features/item/core/item-selection.ts: read
+- /home/user/ts-src/src/features/item/core/item-view-columns.ts: read
+- /home/user/ts-src/src/features/item/core/item-withdrawal.ts: read
+- /home/user/ts-src/src/features/item/core/made-picture.ts: read
+- /home/user/ts-src/src/features/item/core/media-reads.ts: read
+- /home/user/ts-src/src/features/item/core/media-removal.ts: read
+- /home/user/ts-src/src/features/item/core/media-writes.ts: read
+- /home/user/ts-src/src/features/item/core/notes.ts: read
+- /home/user/ts-src/src/features/item/core/pasted-item.ts: read
+- /home/user/ts-src/src/features/item/core/pasted-text.ts: read
+- /home/user/ts-src/src/features/item/core/picture-request.ts: read
+- /home/user/ts-src/src/features/item/core/post-text-files.ts: read
+- /home/user/ts-src/src/features/item/core/post-text.ts: read
+- /home/user/ts-src/src/features/item/core/publish-sequence.ts: read
+- /home/user/ts-src/src/features/item/core/replaced-content.ts: read
+- /home/user/ts-src/src/features/item/core/repositories.ts: read
+- /home/user/ts-src/src/features/item/core/revision-raised.ts: read
+- /home/user/ts-src/src/features/item/core/search-chunks.ts: read
+- /home/user/ts-src/src/features/item/core/search-comments.ts: read
+- /home/user/ts-src/extension/wxt.config.ts: read
+- /home/user/ts-src/bot/CHANGELOG.md: read

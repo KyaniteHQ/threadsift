@@ -1,0 +1,130 @@
+# S58: X tests (x-posts to x-withdraw-order) and the code they reach
+
+### S58-1 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit posts that builds before #1438 stored. Today only X Items have threads (`THREAD_SOURCES = ["x"]`), and `threads` already allows only `x`.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `migrations/0000_library.sql:744` (and `:759`, the old check of `threads`, replaced in `migrations/0002_one_digest.sql:170`); `migrations/0002_one_digest.sql:153` (deletes the Reddit rows but leaves the CHECK); `migrations/meta/0008_snapshot.json:2834`. `test/restore-row-rules.test.ts:39-40` compares `reddit` for `threads` but leaves it out for `thread_comments`, so the test hides the difference; add it when the CHECK is narrowed.
+- Proof: the only writer is `commentInsert` (`src/features/item/core/thread-store.ts:103`), called through `threadWrites` for a parsed X thread; its source is that of the Item. The other writer is Restore, whose tables come from an Export of these rows. #1438 (1a54df54, 2026-12-30) removed every reader of Reddit comments, and #1441 (71e9f1fc, 2026-12-30) deleted the stored rows, narrowed `threads` and wrote the literal list `["reddit", "x"]` here. I ran all migrations on an empty database: the final table still says `in ('reddit', 'x')`.
+- Must keep working: a row with any source other than `x` is refused, also from a Restore.
+- Needs a step first: every Instance must have run migration 0002. Read-only check: `select count(*) from thread_comments where source <> 'x'` must be 0. Do it in the new baseline, because SQLite has to rebuild the table to change a CHECK.
+- Confidence: high
+
+### S58-2 the column `source` of `threads` and `thread_comments`, and what exists only for it
+- Kind: removal
+- What / which older thing it serves: it told Reddit threads and X threads apart. Since #1438 and #1441 it can hold one value, `x`.
+- Places:
+  - Schema: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; the unique index `items_id_source` in `src/core/schema/item-tables.ts:72`, needed only as the target of the two composite foreign keys (`docs/architecture/database-and-search.md:64` says so and tells agents to keep it).
+  - Contract: `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`.
+  - Writes: `Owner.source` and its uses in `src/features/item/core/thread-store.ts:5`, `:45`, `:52`, `:62`, `:90`, `:108`.
+  - Filters that are always true: `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`.
+  - Backup: `src/features/backup/core/backup-tables.ts:36` and `:41`.
+  - Tests: `test/x-removed-copies.test.ts:414` (`where source = 'x'`), `test/planted-row.ts:31` (still needed for `items`), `test/item-withdraw-neighbour.test.ts:35-37`, `test/item-reads-neighbour.test.ts:27-29`, `test/item-saved-rules.test.ts:48`, `test/bot-kinds-apply.test.ts:116`, `test/restore-row-rules.test.ts:39-40`, `test/one-digest-migration.test.ts:27-28` (goes with the migrations).
+  - Generated and history: `migrations/0000_library.sql:59`, `:744`, `:759`, `migrations/0002_one_digest.sql:156-172`, `migrations/meta/0008_snapshot.json:1458`, `:2816-2835`, `:2874-2893`.
+- Proof: search for `threadComments.source`, `threads.source` and `Owner.source` over `src`, `web`, `extension` and `tools` gives only the lines above. No screen, API answer, Digest input or search reads the column. It was needed while both Sources had threads, which ended with #1438 (1a54df54) and #1441 (71e9f1fc), both 2026-12-30.
+- Must keep working: deleting an Item deletes its thread (a plain foreign key on `item_id` with cascade does that). One effect does depend on the column: the composite foreign key, and `parentsPresent` in `src/features/backup/core/restore-rows.ts`, refuse a thread that an edited Export hangs on an Item that is not from X. If the owner wants that refusal, `RowRule` alone cannot give it, because a rule sees one row; keep the key then and take only the three filters and the `reddit` value.
+- Needs a step first: S58-1's step. An Export made before the change carries the column, so it must not be restored afterwards; take a new Export. Read-only check: `select distinct source from threads union select distinct source from thread_comments` gives only `x`.
+- Confidence: medium. That the value is constant is proven. The refusal of an edited Export is what the owner must weigh.
+
+### S58-3 the join with `items` in `markedXReplies`
+- Kind: unsure
+- What / which older thing it serves: Highlights on Reddit comments. Only a saved comment can be highlighted, and only X Items have comments today, so in new storage every Highlight with a `comment_id` belongs to an X Item. The condition `items.source = 'x'` keeps the old Reddit ones out of the Daily check, which would otherwise ask X about Reddit comment ids.
+- Places: `src/features/item/core/withdrawal-read.ts:217-223` (the `innerJoin` and `eq(items.source, "x")`), used by `src/features/x/core/x-check-ids.ts:13` and `src/features/x/core/x-check-locate.ts:101`. The old rows are kept by `migrations/0002_one_digest.sql:149` (status `gone`, words and `comment_id` stay).
+- Proof: `git log -S` gives 190f4993 (2026-12-27, #1321) as the origin, when Reddit comments could be highlighted. The end of that is 1a54df54 (2026-12-30, #1438).
+- Must keep working: a reply that only a Highlight still names is asked about and removed (`test/x-withdraw-marks.test.ts`, "asks X about a reply that only a Highlight still names").
+- Needs a step first: delete the Highlights on Reddit comments, or clear their `comment_id`. Read-only check: `select count(*) from highlights h join items i on i.id = h.item_id where h.comment_id is not null and i.source <> 'x'` must be 0.
+- Confidence: low. An edited Export can still bring a Highlight with a `comment_id` on another Item, because `HIGHLIGHT_RULE` does not look at the Item. It is settled by whether that input counts.
+
+### S58-4 a stored check of an X thread goes on without a Digest that it cannot read
+- Kind: removal
+- What / which older thing it serves: a `x_verifications.digest` that another build wrote in another form. It is the one lenient branch of this read: an unreadable thread or verdict ends the check, an unreadable Digest is silently dropped and replaced by a new AI call.
+- Places: `src/core/x-verifications/x-verification-read.ts:43` (the `null` answer of `readSuppliedDigest` is taken as "no Digest"), `src/core/digest-state/supplied-digest.ts:26` (`readSuppliedDigest`, no other caller), `test/x-verifications.test.ts`, "goes on without a Digest that it cannot read"; the conversion of old rows in `migrations/0002_one_digest.sql:105`.
+- Proof: the only product writer is `storedIntake` through `queuedVerification` (`src/features/x/core/x-intake-answer.ts`, function `stored`). It writes `JSON.stringify` of a Digest that `SuppliedDigestSchema` just accepted (`src/core/contract/x-intake-contract.ts:31`) or of a typed row of `supplied_digests`. The table is not in `BACKUP_TABLES`, so a Restore writes none. So today's build always reads back what it wrote. The test came with 64b08ffa (2026-12-26, #1304).
+- Must keep working: a `null` Digest means that the caller sent none. A readable Digest is published with the thread. An unreadable value should count as unreadable, like the thread and the verdicts beside it.
+- Needs a step first: no waiting check from an older build. Read-only check: `select count(*) from x_verifications` is 0, or wait until the open `x_verify` jobs ended.
+- Confidence: medium. A damaged database file is the only other way in. Settled by the owner's view on that.
+
+### S58-5 the state "unreadable" of a stored check of an X thread
+- Kind: unsure
+- What / which older thing it serves: a `x_verifications` row whose thread or verdicts have the form of another build. The test names such a form: a post without its picture list, which #1400 stopped reading.
+- Places: `src/core/x-verifications/x-verification-read.ts:27`, `:36-49`; `src/features/x/core/x-verify-job.ts:59-63` (with the log value `stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`; `test/x-verifications.test.ts`, "is unreadable when its stored thread or verdicts are not whole" (the case `imageless`).
+- Proof: the only writers are `verificationStarted` and `verificationAdvanced` with typed values, and the table is in no Export. The state is from 793c7533 (2026-11-14, #335). `imageless` was added in d912940c (2026-12-28, #1400), whose message says "a thread without its picture lists is not readable".
+- Must keep working: a check that cannot go on must end and leave the Item with Try again. Without the state the parse would throw, and the job would end after its attempts through `exhausted` in `x-verify-job.ts` with the note `x-unconfirmed`.
+- Needs a step first: as S58-4.
+- Confidence: low. It refuses damaged data and converts nothing, so by the brief it can stay. The case `imageless` in the test can go in any case, because the cases `{` and `maybe` already cover the refusal.
+
+### S58-6 clearing and fetching a whole Item again because a removed post has no usable place in its text
+- Kind: unsure
+- What / which older thing it serves: rows of `x_posts` with no place or a wrong one. Before #1400 `start` and `length` could be null for rows of older builds. Now both are NOT NULL, and today's build computes them from the text that it stores in the same write.
+- Places: the `null` answers of `spansOf`, `quotedEdit` and `followUpEdits` in `src/features/x/core/x-passage.ts:40`, `:59`, `:70`, `:121`, `:127`, and `cut === null` in `src/features/x/core/x-passage-writes.ts:59`. They lead to `withdrawnPost` with `kind: "refresh"` (`src/features/x/core/x-passage-withdraw.ts:37-45`), `After` and `jobsRestarted` in `src/features/x/core/x-check-withdraw.ts:21-56`, `EmptiedFor` `refetch` in `src/features/item/core/item-withdrawal.ts:48`. Tests: `test/x-short-link-refetch.test.ts:59-87`, `test/x-withdraw-rows.test.ts:129-134` and `:205-210`, `test/x-withdraw-order.test.ts:130`.
+- Proof: d912940c (2026-12-28, #1400) made the columns NOT NULL and says "removing a post never has to guess". The same commit changed the test from `start = null` to the invented value `start = 1000000`. `postRows` (`src/features/item/core/x-post-rows.ts:14`) derives each place from the stored text, and `storeThreadMedia` (`src/features/item/core/store-media.ts`) moves the places with each photo address.
+- Must keep working: when X reports a post gone, its words must go. One current case needs the refetch itself: `post_text` is null because the text is in a file. A joined text is cut to `INLINE_TEXT_BYTES`, but replacing photo addresses after that can make it longer, and `placePostText` (`src/features/item/core/post-text-files.ts`) then writes a file. So `before === null` in `passageWrites` and the path behind it stay, and only the `null` answers of `x-passage.ts` are in question.
+- Needs a step first: none known. Read-only check: `select count(*) from x_posts p join items i on i.id = p.item_id where p.start + p.length > length(i.post_text)` must be 0.
+- Confidence: low. An edited Export can hold a wrong place, because `X_POST_RULE` does not compare it with the text. It is settled by whether Restore should refuse that instead.
+
+### S58-7 test title "an X thread is stored like a Reddit thread"
+- Kind: removal
+- What / which older thing it serves: it explains X threads by the storage of Reddit threads, which no longer exists.
+- Places: `test/x-thread-storage.test.ts:20` (reword to "an X thread is stored, read in the Reader and rebuilt by a newer Paste"; the tests under it stay).
+- Proof: the title is from 37c1f6b0 (2026-11-12, #303); Reddit threads ended with 1a54df54 (2026-12-30, #1438). A search for "like a Reddit" and "Reddit thread" outside the changelogs finds no other place.
+- Must keep working: the tests of the block.
+- Needs a step first: none
+- Confidence: high
+
+### S58-8 the reply by `AutoModerator` in the X fixture
+- Kind: removal
+- What / which older thing it serves: AutoModerator is Reddit's moderation bot. It is in the fixture of an X thread as an ordinary reply, and no code treats that name in a special way.
+- Places: `test/x-thread-fixtures.ts:59-63` (rename the author and its text; keep the reply, because `test/x-thread-storage.test.ts` counts 6 replies and lists its id).
+- Proof: `grep -ri automoderator` over the repository without the changelogs gives only this line. `git log -S AutoModerator` ends with 1a54df54 (2026-12-30, #1438), which removed the Reddit places.
+- Must keep working: the fixture has six replies in the same order.
+- Needs a step first: none
+- Confidence: high that nothing depends on the name; it is only a leftover in a fixture.
+
+### S58-9 `sequence` and `lease` in the column filter of the withdrawal order test
+- Kind: removal
+- What / which older thing it serves: columns of removed tables, such as `mirror_notes.sequence` of the Obsidian copy.
+- Places: `test/x-withdraw-order.test.ts:30` (`VARIES`: the alternatives `sequence` and `lease`).
+- Proof: I ran all migrations on an empty database and matched the pattern with each column of each table that the test compares. `expires`, `until`, `callback_hash`, `deadline` and `sealed_` each match a column; `sequence` and `lease` match none. `library_changes`, which the test leaves out by name, is not compared. The filter came with e1a328a8 (2026-12-25, #1218); the tables of the Obsidian copy went with 11b9f845 (#1434) and 71e9f1fc (#1441).
+- Must keep working: the test compares all columns whose value does not depend on the time or on chance.
+- Needs a step first: none
+- Confidence: high
+
+## Looked old but stays
+- `test/x-settings.test.ts`, "saved from an older screen": a second device or a stale tab of the same build really can overwrite the limits; the 400 without `previous` is a plain refusal.
+- `test/x-posts.test.ts`, "an Item that a Restore gave the facts of a repository", with `HOLDS_POST` apart from `HOLDS_CONTENT` (`src/features/item/core/holds-content.ts`): an edited Export can hold such rows, and without the split the Daily check would remove that Item on each run (6a78d6a0, #1324).
+- `test/x-posts.test.ts`, "leaves an Item of another Source alone", with `items.source = 'x'` in `x-check-locate.ts:116` and `:131`: also about rows from an edited Export; it protects an Item that is not from X.
+- `repeatsRemoved` takes a list of Digests although an Item has one: the second is the Digest that a caller sent and that is not published yet (`withdrawal-read.ts`, `replyWithdrawalRead`).
+- Threads in two generations (`latestGeneration`, `latestThreadMoved`, `olderThreads`, `hasOlderDigest`): a new read keeps the thread of the published Digest until the next Digest replaces it.
+- `heldBySource` beside the quicker way in `x-passage-highlights.ts`: a footnote or a link reference makes the parts project differently from the whole text.
+- Highlight status `gone`, and Highlights without a place: a refresh with other words and a removal by the Daily check make them today.
+- `restoredHighlightsAnchored`: every Restore runs it.
+- `isByAuthor` compares the name when an author id is missing: threads from the Grok Bot and from a Paste carry no ids.
+- `readApiThread` and `readFetchedThread`: the X API reader publishes at once, the Grok Bot reader stores the thread first and needs the size limit.
+- Default empty picture and quote lists in `XThreadSchema`: callers of the API leave them out today, as `authored()` does.
+- Verdicts `…-without-recipients`, `tail-unverified` and the key prefix `no-photos:`: the check of each reply writes them today.
+- `x_verifications.revision` and the job reopened in `rebuilt`: a newer answer can replace the thread while X is asked.
+- The "Restore holds the library" fixture `libraryHeld` and the phases it writes: the current first phases of a Restore.
+- `x_checks` slices `old` and `recent`, state `claimed`, `cursor`, `attempts`, `reserved_*`: the Daily check splits after a failure, continues over ticks and releases what it did not spend.
+- Reader waits `x-api-budget` and `x-api-rate`, and `bot-not-set-up`: today's readers set them.
+- `originalUrl` with a `t.co` address: a short link is still a way to save a post.
+
+## Files
+- test/x-posts.test.ts: read
+- test/x-reader-waits.test.ts: read
+- test/x-removed-copies.test.ts: read
+- test/x-replies-ranked.test.ts: read
+- test/x-reply-repeat.test.ts: read
+- test/x-settings.test.ts: read
+- test/x-short-link-refetch.test.ts: read
+- test/x-stored-replies.test.ts: read
+- test/x-thread-client.ts: read
+- test/x-thread-fixtures.ts: read
+- test/x-thread-refusals.test.ts: read
+- test/x-thread-storage.test.ts: read
+- test/x-verifications.test.ts: read
+- test/x-verify-job.test.ts: read
+- test/x-verify-stored-fixtures.ts: read
+- test/x-verify.test.ts: read
+- test/x-withdraw-fixtures.ts: read
+- test/x-withdraw-item.ts: read
+- test/x-withdraw-marks.test.ts: read
+- test/x-withdraw-order.test.ts: read

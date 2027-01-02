@@ -1,0 +1,128 @@
+# Y41
+
+### Y41-1 "different version" message when an answer does not parse
+- Kind: removal
+- What / which older thing it serves: `parsedBody` shows "This page is from a different version of Threadsift. Reload" when an answer fails its schema. It serves a browser tab of another build than the Instance.
+- Places: `web/src/base/calls.ts:7`, `:171` (`showOtherVersion()` in `parsedBody`); `web/src/base/version-message.ts:5` (whole file); `web/src/base/text.ts:327` (`OTHER_VERSION`); second caller in Y41-2
+- Proof: Server and web app share the same Zod schemas from `src/core/contract`, so an answer of the same build parses. Only a tab of another build gets here, or a bug, for which the text would be wrong. AGENTS.md:46 says nothing serves an older tab.
+- What rejects afterwards: `throw body.error` on the next line stays, so each caller shows its normal failure.
+- Needs a step first: none (reload open tabs after an update)
+
+### Y41-2 `no-route` refusal of a delete
+- Kind: removal
+- What / which older thing it serves: The browser reads a 404 to `POST /api/items/{id}/delete` as "this Instance has no such route" and shows the message of Y41-1. It serves a tab that is newer or older than its Instance.
+- Places: `web/src/store/delete-api.ts:51` (`case 404`), `web/src/store/deletion.ts:16` and `:115`, `web/src/store/deletions.ts:65` and `:146` (`silence` after `no-route`), `web/src/store/library-deletions.ts:5`, `:32`
+- Proof: `src/features/item/http/guarded-delete-route.ts:54-95` declares 200, 409, 412 and the access refusals. An Item that is not there gets 200 `gone`, so today's route answers no 404. The 404 in `test/guarded-delete-session.test.ts:69` belongs to another route, `DELETE /api/v1/items/{id}`. Afterwards a 404 falls into the `default` branch (`refused`).
+- The use at `deletions.ts:64-65` (no `signIn`, or `instanceNow()` is null) is a guard for missing values. Every API answer carries the time header (`src/http/response-headers.ts:31`), so a null time means an Instance without that header. Keep `return false` for the types and drop only the message.
+- Needs a step first: none
+
+### Y41-3 Two always-true checks that the library has an identity
+- Kind: removal
+- What / which older thing it serves: The claim of the X check lease asks `exists (select 1 from database_identity)`, and the code after it handles `library === undefined`. Origin c3acc90f; no older version is proven, but both are dead.
+- Places: `src/features/x/core/x-check-lease.ts:60` (second half of the condition), `:68` (`library === undefined ? null :`), then the import of `databaseIdentity` at `:12`
+- Proof: `migrations/0000_library.sql:1616` inserts the one row. `src` never deletes or inserts it: the only write is the `update` in `src/core/library-hold/library-identity.ts:55` (`libraryRenamed`). `libraryName` at `library-identity.ts:34` already turns a missing row into an error and can replace the second check.
+- Needs a step first: none (the next baseline must keep the insert)
+
+### Y41-4 "not built" exemption in the doc check
+- Kind: removal
+- What / which older thing it serves: A doc line that says "not built" may name files that do not exist. It served the old roadmap and docs that described planned parts.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`), `:152` (`PLANNED.test(text) ? [] : refs`)
+- Proof: `git grep -i 'not built' -- '*.md'` finds nothing at this commit, so the condition is always false. The last docs with the phrase lost it by 3f025dee and 6a92d1f5 (24 December 2026).
+- Needs a step first: none
+
+### Y41-5 Optional `revokeTokens` in the owner key reset
+- Kind: removal
+- What / which older thing it serves: `revokeTokens` may be missing and then means false. That is the request from before the field existed (added to the existing route by 15e9d695).
+- Places: `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."), `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`), `test/owner-key-reset.test.ts:22`, `:50`, `test/passkeys.test.ts:276` (send none)
+- Proof: The only caller is `web/src/data/access-api.ts:98-101`, which always sends a boolean. No guide, script, bot or Extension file names the route. CHANGELOG.md:36 made four other such fields required for the same reason.
+- Needs a step first: none
+
+### Y41-6 Optional `dailyBudget` in `POST /api/tokens`
+- Kind: unsure
+- What / which older thing it serves: `dailyBudget` may be missing and then means 200. The field was added to an existing route by c7e750ab.
+- Places: `src/core/contract/access-wire.ts:86`; the sentence on the default in `src/features/access/http/access-contract.ts:191`
+- Proof: Both non-test callers send it: `web/src/data/access-api.ts:141-146` and `tools/extension-save-target.ts:139`. Only tests omit it. Unsure, because the default is documented and may be meant as a convenience. The default inside `createToken` (`src/features/access/core/tokens.ts:75`) stays: `src/features/ai/core/bot-install.ts:83` relies on it.
+- Needs a step first: none
+
+### Y41-7 Token scopes of the kind `unreadable`
+- Kind: unsure
+- What / which older thing it serves: A token whose stored scopes are no list of today's names is listed as `{"kind":"unreadable"}`. Known source: a token of an older build, such as one with the removed scope `reddit`, which `migrations/0007_agent_change.sql` leaves alone on purpose.
+- Places: `src/core/contract/access-wire.ts:102-104` (`TokenSchema` and `CreatedTokenSchema` differ only for this), `src/core/contract/agent-token-contract.ts:11-18`, `src/features/access/core/tokens.ts:54`, `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200`, `test/token-scopes.test.ts:255`
+- Proof: Today's only insert writes `JSON.stringify` of parsed scopes (`tokens.ts:94`), and tokens are in no Export, so today's build cannot create the state. Unsure, because refusing such a value must stay, and the list needs some answer for it: before 84605e5b one bad row made the whole list answer 500 and blocked revoking.
+- Needs a step first: revoke every token that Settings shows with unreadable scopes
+
+### Y41-8 Export warning about records that Restore refuses
+- Kind: unsure
+- What / which older thing it serves: The Export counts records that Restore would refuse and names up to five Items. The roadmap text that 581dbaf8 removed gives the reason: a Note, repository description or Highlight quote over the limit "which an older build saved and Restore refuses".
+- Places: `test/export-refused-records.test.ts:22-56`, `:83-108`; `src/core/contract/export-contract.ts:169-172`; `src/features/backup/core/export-refused-records.ts`; `src/features/backup/core/export-run.ts:47-48`; `src/features/backup/core/copy-upload.ts:26`; `web/src/settings/ExportForm.tsx:72-82`; `web/src/settings/export-text.ts:33`
+- Proof: Notes and Highlight quotes cannot pass the limit today: `SaveNoteRequestSchema` and `CreateHighlightRequestSchema` use the same rules as Restore (`restore-cell-schemas.ts:24-31`). The test makes them with raw SQL. One current path is open: `src/features/github/core/github-fetch.ts:27` stores GitHub's description without a limit, while Restore takes 10,000 code points (`restore-cell-schemas.ts:15`, `:48`). I did not rule out other oversized rows on the container.
+- If it goes, limit the description where it is fetched. The refusals in Restore stay. The `oversizeLabel` test (`:150`) and the id test (`:111`) are separate and stay.
+- Needs a step first: make an Export on each Instance and check that it reports no refused records
+
+### Y41-9 Test cases for the removed Topic pages
+- Kind: removal
+- What / which older thing it serves: `/topics` and `/topics/web%2Edev` are tested as refused return addresses. They were pages until ccddf067 removed Topic pages.
+- Places: `test/address.test.ts:43-44` (outside my share; tests `web/src/base/address.ts:153`)
+- Proof: `address.ts` has no topic path. Both take the same branch as `/unknown` at `test/address.test.ts:45`, which covers any address that is no page.
+- Needs a step first: none
+
+### Y41-10 `edn` among the file extensions of the doc check
+- Kind: unsure
+- What / which older thing it serves: The doc check treats a path that ends in `.edn` as a file. I found no origin.
+- Places: `tools/checks/doc-refs.ts:10`
+- Proof: No tracked file has this extension and no doc outside the changelogs names one in backticks. Unsure, because the list is a general guess at what looks like a file; `ico` and `jsx` match no tracked file either.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/checks/writes/derived-rows.ts:34` `DIGEST_AHEAD`: 654bde46 explains it with an Export that reads the Item before a refresh and the Digest after it, a race and not an old form.
+- `tools/checks/writes/derived-rows.ts:358` `posts`, `users`: no screen shows them, but the daily usage log compares them with X's own count (`src/features/x/core/x-api-usage.ts:58-68`).
+- `tools/checks/writes/derived-rows.ts:46` `KEPT_BY_TRIGGERS` beside the equal `OWN_FACTS`: compared by identity in `check-stored-state.ts:107`.
+- `tools/checks/writes/derived-rows.ts:146`, `:223` "old retry time", "old connection": mean the state before the owner's change.
+- `src/targets/worker/file-store.ts:61` skips names outside the key grammar: hides foreign objects in the bucket; the container does the same (`src/targets/node/file-store.ts:121`).
+- `src/core/contract/access-wire.ts:53-73` unions with and without `activateWithinMs` or `issuedAt`: a reset code from the log and one from the configuration differ today.
+- `src/features/x/core/x-api-plan.ts:236` `postedAt === null`: X may leave out `created_at`.
+- `src/features/paste/core/page-save.ts:71`, `:83` repeated length checks: they look at different addresses (typed, stored, short link of the Item).
+- `test/export-refused-records.test.ts:111` id below 1: a refusal of a forged zip.
+- `tools/image-build.sh:9-10`, `:21-23` label and three variables: used by `devenv.nix:30` and `.github/workflows/gate.yml:118`, `:291-292`.
+- `src/targets/node/web-routes.ts:38`, `:47` `/index.html` and `/_headers`: I found no older build behind them; the Cloudflare build emits a `_headers` file (`tools/worker-headers.ts:22`).
+- `web/src/base/address.ts:95` `refreshed`: written today by `shareAddress`.
+
+## Files
+- ~/.cache/threadsift-compat/src/design/system/font-faces.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/focus-watch.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-reading.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/state-owner.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-tokens.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/reading-language.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/setting-save.ts: read
+- ~/.cache/threadsift-compat/src/tools/image-build.sh: read
+- ~/.cache/threadsift-compat/src/test/x-reader-waits.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lease.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/worker/file-store.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/calls.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/page-save.ts: read
+- ~/.cache/threadsift-compat/src/test/run-objects-removal.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-plan.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/blur-on-escape.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-task-test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/doc-refs.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-finish.ts: read
+- ~/.cache/threadsift-compat/src/test/export-refused-records.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/access-wire.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/require-tsconfigs.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/pasted-item.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/body-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-links-dropped.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-stored.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/derived-rows.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/x-api.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-3-sepia.svg: read
+- ~/.cache/threadsift-compat/src/test/highlights-page.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-charge.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/tidied-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-buttons.ts: read
+- ~/.cache/threadsift-compat/src/test/x-reply-repeat.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/address.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/web-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/instant.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-pressed.ts: read

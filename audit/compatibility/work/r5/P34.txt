@@ -1,0 +1,119 @@
+# P34
+
+### P34-1 Unreleased changelog written as an upgrade from earlier builds
+- Kind: removal, my choice
+- What / which older thing it serves: The only section of the root changelog is `## Unreleased`, and its "Before you update" list (38 entries) tells the owner of an earlier build what breaks, what to rename, which Restore to finish and which older clients fail. No release was ever cut from it, so these are the notes of v1.0.0, whose readers have no earlier build.
+- Places: `CHANGELOG.md:5-44` (Before you update); the same "Before, ..." and "**Breaking:**" comparisons run through `CHANGELOG.md:76-178`. Rule that asks for it: `docs/architecture/ci-releases-and-rollback.md:141` and `:181`.
+- Proof: `git tag` holds only `bot-v*`, no `v*`; `grep '^## '` finds one heading. `tools/release-changelog.ts` only needs the heading and some text, not this list. Line 9 (the library starts empty, nothing can move) and line 14 (the update converts the library) even contradict each other. Loss: the written record of the breaking changes, which `git log` also has. Facts in it that are true for a new install too (the WAL files at line 12, the 32 character minimum of the codes at line 39, `THREADSIFT_PUBLIC_ORIGIN` at line 42, the pictures by Codex at line 44) should stay in the guides. If "past entries are history" is meant to cover this section, leave it.
+- Needs a step first: the owner updates his own Instances, Extension and bot, because he is the one reader these steps have.
+
+### P34-2 Unreleased notes about parts that no longer exist
+- Kind: removal
+- What / which older thing it serves: Single entries repair or compare features that were added and removed again before any release, so they describe nothing in today's build.
+- Places: `CHANGELOG.md:156` (the `search` tool of the removed MCP connection), `:164` (the lease of a GitHub destination, part of the removed Obsidian copy), `:176` (the place you reached in an Item, removed with Reading progress), `:95` (compares the views with "the earlier Read state").
+- Proof: line 20 of the same file says `/mcp` is gone, line 21 says the GitHub copy is gone (#1434), line 30 says reading progress is gone (#1440). For line 156 only the words naming the tool are dead; the Item list and the Highlights page still exist.
+- Needs a step first: none
+
+### P34-3 `BOT_ADDRESSES` exception in the agent rules
+- Kind: removal
+- What / which older thing it serves: The sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`" exempts the three old bot addresses from the rule that nothing serves an older client.
+- Places: `AGENTS.md:46`; the same promise in `CHANGELOG.md:27` ("answer only until the next Threadsift bot"); the code is `src/http/app.ts:15-23`; `roadmap.md:27`.
+- Proof: the map only rewrites `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1`. The sentence has no subject once the map is gone.
+- Needs a step first: a bot release whose script calls `/api/v1`, installed on his Grok Bot; then remove the map and the sentence together.
+
+### P34-4 Agent rule on how to convert old stored values
+- Kind: removal, my choice
+- What / which older thing it serves: The same rule tells agents that a schema change "converts the owner's own Instances once" and to prove a conversion "with the edge values the old build accepted: empty, maximum length, a leading NUL, a lone surrogate, Unicode whitespace". It steers agents to write more conversion code and tests for the forms of old builds.
+- Places: `AGENTS.md:46` (second half of the first sentence and the last two sentences)
+- Proof: it describes only the move from an earlier build's data to a later one's; no behaviour of a fresh Instance depends on it. Loss: the next schema change before v1.0.0 has no written method that protects his real library, so keep it if he still plans such changes (roadmap item 1 does). The part "nothing serves an older build, an older client or an older tab" stays.
+- Needs a step first: the single baseline of roadmap item 1 is done and his data is converted.
+
+### P34-5 Comment texts that name the dropped Reddit filters
+- Kind: removal
+- What / which older thing it serves: The Reader says that comments were "removed, empty, from a bot or only a short agreement". "Removed" and "from a bot" were the filters for Reddit comments (`[removed]`, `[deleted]`, AutoModerator).
+- Places: `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`), `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`, also written into the Export's Item notes by `src/features/item-note/core/item-note.ts:128`)
+- Proof: `isPlainCodeDrop` in `src/features/source/core/comment-filter.ts:4` now tests only an empty body and a short agreement. Commit 1a54df54 (#1438) deleted `REMOVED_BODY`, `DELETED_BODY` and `BOT_ACCOUNTS` but left the texts. `eligible` is set only from that function (`thread-parse.ts:50`), and a reply that X reports gone is deleted as a row (`xRepliesDropped` in `thread-removal.ts`), so it never becomes such a stub. Only the two words go; the states stay, because an empty X reply or "+1" reaches them.
+- Needs a step first: none for the code. Threads stored by an earlier build can still hold such rows until his library is converted.
+
+### P34-6 `--btn-bg` and its override in the Reader
+- Kind: removal
+- What / which older thing it serves: The token gives each Style its own resting fill of a button. Only removed Styles used another value: the early borrowed Styles (`var(--surface)`) and Reading room (`var(--surface-2)`).
+- Places: `web/src/reader/reader-layouts.css:44`; `design/system/styles/marker.css:51`, `desk.css:48`, `field.css:50`, `gallery.css:47`; its one reader `.btn` in `design/system/components.css:17`; `.impeccable/design.json:340`
+- Proof: all four Styles and the Reader override set `transparent`, so the override changes nothing and the token is a constant. Commit 086f5bd0 (#910) deleted the first other value, f2110d1e (#1145) removed Reading room, the last one that differed. `--button-rest: transparent` in `.btn` gives the same result.
+- Needs a step first: none
+
+### P34-7 `--acc-lift` in the design sidecar and the button
+- Kind: removal
+- What / which older thing it serves: A brightness filter on the accent button's hover that only the early borrowed Styles, now removed, switched on (`brightness(1.07)`).
+- Places: `.impeccable/design.json:348` (`filter: var(--acc-lift)`), `design/system/components.css:25`, `design/system/tokens.css:71`. Its neighbour `--off-edge: dashed` (`tokens.css:71`, read in `components.css:29`) is the same case: only those same Styles set `solid`.
+- Proof: each token is declared once, with `none` and `dashed`, and no Style or setting overrides it. 1a314ba4 (#816) added the two values for two looks, and 086f5bd0 (#910) deleted the block that differed.
+- Needs a step first: none
+
+### P34-8 `-webkit-mask-image` beside `mask-image`
+- Kind: removal
+- What / which older thing it serves: The prefixed copy serves only browsers from before December 2023 (Chrome and Edge under 120).
+- Places: `web/src/reader/post-text.css:145`; the same pair in `web/src/reader/reader.css:568`
+- Proof: `AGENTS.md:56` sets the browser target to Baseline Widely available. Unprefixed `mask-image` became Baseline in December 2023 and so Widely available in June 2026. Every browser of the target reads line 146, which has the same value. Without either line a browser only loses the fade of a folded code block. Vite's own build target still starts at Chrome 111, so its CSS step may print the prefix by itself; the line in the source is not needed for that either. The browser dates are from general knowledge, not looked up. `-webkit-box-decoration-break` at line 204 is another case and stays, because Safari needs it.
+- Needs a step first: none
+
+### P34-9 Rules about the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: Two rules protect the data files of `design/prototype`, the page drawings that came before the web app.
+- Places: `AGENTS.md:56` ("and its `live` mode never edits the prototype's data files"), `AGENTS.md:88` (first sentence, its half about the prototype). Same leftover: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `docs/architecture/development-environment.md:65`.
+- Proof: `git ls-files design/prototype` is empty; commit d320395e (#1160) "delete the tracked files of the old design prototype". Nothing in the repository reads or writes the folder. The rule that fetched content stays out of git stays.
+- Needs a step first: the owner deletes `design/prototype/` from his checkouts, or moves it out. Until then the ignore lines keep his real saves out of a public repository, so they go last.
+
+### P34-10 `.claude/skills/**` in the formatter's ignore list
+- Kind: removal
+- What / which older thing it serves: It kept oxfmt away from the scripts of the vendored Impeccable skill.
+- Places: `.oxfmtrc.json:5`
+- Proof: `git ls-files .claude/skills` now lists only `.md` files, which `**/*.md` in the same list already ignores, and three `LICENSE` files, which oxfmt does not format. Commit 5a4f4fcb (#1430) deleted the vendored copy in favour of the installed plugin.
+- Needs a step first: none
+
+### P34-11 Glossary words to avoid that only named removed features
+- Kind: removal
+- What / which older thing it serves: Some Avoid words are the names of features or layouts that are gone, kept so that nobody uses them for the new ones.
+- Places: `GLOSSARY.md:107` ("Proposals"), `GLOSSARY.md:143` ("Sheet, Reader pane"), `GLOSSARY.md:171` ("Unread, Started, Done, Read state"), `GLOSSARY.md:175` ("Read filter")
+- Proof: Proposals went with #1435; the pane and the Sheet of the Reader with the one-page Reader of #1140; Read state, the Started view and the Read filter with #1005, #1140 and #1440. Nothing in `tools/` reads the Avoid lists. An ordinary synonym such as "Read" for Opened still guides new text and can stay, so this removes single words, not the lists.
+- Needs a step first: none; the bot's skill still says `proposals` as a task kind until its next release (`roadmap.md:27`).
+
+## Looked old but stays
+- `Containerfile:26` `ln -s /data /app/.data`: an empty `DATA_DIR` counts as unset (`withoutEmpty` in `src/targets/node/environment.ts`), and the default folder must then still be the volume (#674).
+- `Containerfile:39` version label: `tools/release.ts` keeps it equal to the package version.
+- `web/src/reader/reader-text.ts:93` `older`: a refresh with changed text leaves today's Digest behind the new text, so the cause is reached.
+- `web/src/reader/reader-text.ts:58,67,144` "a restore replaced the library after this page loaded": a stale tab of the same build.
+- `web/src/reader/reader-text.ts:77` `read === undefined`: a Digest that a caller sends with a Paste stores no count (`publishedByCaller`).
+- `web/src/reader/post-headings.ts:27-90` HTML names and tag reader: the Markdown tree still draws raw HTML of a README or article as text, so a heading can hold tags.
+- `web/src/reader/post-text.css:204` `-webkit-box-decoration-break`: Safari.
+- `web/src/reader/reader-sections.ts:74` `removed`: a thread whose every X reply is empty or "+1".
+- `.impeccable/design.json` and `PRODUCT.md:3`: read by the installed Impeccable plugin (`.claude/settings.json`). The sidecar's fingerprint no longer matches `DESIGN.md`, which is staleness, not support for an older build.
+- `design/system/*.css` in `.oxfmtrc.json:5`: these files are still laid out by hand, several declarations on a line.
+- `GLOSSARY.md:63` Short-link alias, `:71` Pasted text: both are current Reddit behaviour.
+- `GLOSSARY.md:51` Import of X bookmarks: the Grok Bot does it today.
+- `PRODUCT.md:39` the HTTP status of a refused batch: `REJECTED` in `web/src/paste/many-text.ts:28`.
+- `DESIGN.md:18` and `--ok`: equal to the text colour in every Style, but it is the named status role that `tone-ok` and the Extension use.
+- `AGENTS.md:12,26` rules for a migration and for deleting saved data: they protect his real library.
+
+## Files
+- /home/user/ts-src/.impeccable/design.json: read
+- /home/user/ts-src/.mcp.json: read
+- /home/user/ts-src/.node-version: read
+- /home/user/ts-src/.oxfmtrc.json: read
+- /home/user/ts-src/.vscode/extensions.json: read
+- /home/user/ts-src/.vscode/settings.json: read
+- /home/user/ts-src/AGENTS.md: read
+- /home/user/ts-src/CHANGELOG.md: read
+- /home/user/ts-src/CLA.md: read
+- /home/user/ts-src/Containerfile: read
+- /home/user/ts-src/DESIGN.md: read
+- /home/user/ts-src/GLOSSARY.md: read
+- /home/user/ts-src/PRODUCT.md: read
+- /home/user/ts-src/web/src/reader/place-popover.ts: read
+- /home/user/ts-src/web/src/reader/post-direction.ts: read
+- /home/user/ts-src/web/src/reader/post-headings.ts: read
+- /home/user/ts-src/web/src/reader/post-text-module.tsx: read
+- /home/user/ts-src/web/src/reader/post-text.css: read
+- /home/user/ts-src/web/src/reader/reader-layouts.css: read
+- /home/user/ts-src/web/src/reader/reader-sections.ts: read
+- /home/user/ts-src/web/src/reader/reader-text.ts: read
+- /home/user/ts-src/web/src/reader/reader-title.ts: read

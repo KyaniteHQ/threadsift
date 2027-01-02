@@ -1,0 +1,24 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 15, hunt round 7
+
+Checked at d87f10a4 by reading the code and the known entries. Nothing was run.
+
+## Covered
+- H02-13 -> T15-3, T13-1 (`test/library.test.ts:134-138` is in T13-1; `test/bot-skills-examples.ts` needs no change)
+- H04-4 -> T15-4, T16-4 (only the old kind goes; the case stays, because it is the only READ of a closed task)
+- H04-5 -> T15-3, T13-1 (`roadmap.md:27` is in both)
+- H05-7 -> T15-3, T13-1
+- H05-14 -> T15-2 (skill), T15-4 and T16-4 (test), T01-1 (`migrations/0002_one_digest.sql:97`). Its list omits `proposals`, which leaves the skill with T15-1
+- H06-15 -> T15-4, T16-4
+- H09-18 -> T15-4, T16-4
+- Q12-2 -> T01-1 (it deletes `migrations/0002_one_digest.sql` and `test/one-digest-migration.test.ts` as whole files, and asks for a small replacement of the case that a failed migration changes nothing)
+- Q12-17 -> T15-4, T16-4 (test), T01-1 (migration)
+- Q2-2 -> T01-1 (it deletes `0002_one_digest.sql` and `0006_tidy.sql` as whole files; every statement the find names converts stored rows, and its part of `0006` only copies the jobs table)
+- Y50-17 -> R6-T15-3 (stays, tidying only: without the default at `tools/checks/writes/tested-findings.ts:809` the type check fails at `:814`; the find brings no new fact)
+
+## Changes to known entries
+None.
+
+## New entries
+None.

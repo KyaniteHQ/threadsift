@@ -1,0 +1,181 @@
+### Y04-1 Progress column exemption
+- Kind: removal
+- Drop the sentence requiring the unused reading progress column to stay.
+- Places: docs/architecture/database-and-search.md:38, second sentence.
+- Proof: 0bc2eac0 replaced progress with opened. migrations/0002_one_digest.sql:210-212 converts and clears progress, and src/features/backup/core/backup-item-table.ts:31 omits it. Keep the cascade warning for in-place rebuilds.
+- Needs a step first: preserve opened marks from remaining progress during conversion. Omit the column and dependent checks from the baseline.
+
+### Y04-2 Reddit exception in the comment CHECK
+- Kind: removal
+- Drop the same sentence's exception for Reddit comments.
+- Places: docs/architecture/database-and-search.md:38, last clause.
+- Proof: migrations/0002_one_digest.sql:153 deletes those comments. Only X creates threads (src/core/contract/item-contract.ts:14, src/core/schema/thread-tables.ts:33), despite the broader CHECK at src/core/schema/thread-tables.ts:63. A Reddit Paste changes post text only (src/features/item/core/pasted-text.ts:91-96).
+- Needs a step first: account for remaining Reddit comments in the owner's conversion. Require X in the baseline CHECK and keep the composite foreign key.
+
+### Y04-3 Copy the upgrade preamble into each migration
+- Kind: removal, my choice
+- Retire the rule copying four statements from the old chain. This loses automatic Restore blocking and Export invalidation on later schema changes.
+- Places: docs/architecture/database-and-search.md:34.
+- Proof: migrations/0008_highlight_note.sql:1-7 only deals with runs and change logs predating a schema change. No such jobs or rows exist on a fresh baseline. Keep the migration runner and ordinary Restore and Export safeguards.
+- Needs a step first: stop new work, finish or safely resolve Restores, Exports and pending Daily copies on each Instance, then stop writers. Verify a fresh Export restores after conversion before retiring old backups.
+
+### Y04-4 Release overlap rule
+- Kind: removal
+- Retire the v1 cutoff for tolerating incompatible writes by the preceding Worker.
+- Places: docs/architecture/database-and-search.md:44-46.
+- Proof: tools/live-deploy.sh:53-56 applies D1 changes before traffic switches. Only the previous build needs compatible tables, defaults or keys during this interval. Keep the operational warning while this order exists.
+- Needs a step first: quiesce requests, scheduled and queue writers before conversion and resume on the new Worker. Otherwise old writes can fail against the changed schema.
+
+### Y04-5 Rollback to an earlier Worker
+- Kind: removal, my choice
+- Retire the rollback evidence and rollback-only rationale for applying migrations before upload if giving up automatic recovery to a previous build.
+- Places: docs/architecture/decisions-and-evidence.md:95,104 (last sentence), :100 (upload ordering if changed).
+- Proof: tools/live-deploy.sh:68-94 uses the migration timestamp to restrict restoring a previous deployment after a failed deploy or session check. The Worker already migrates on startup (:104). Retain startup migration, the shared ledger, build checks and health check. The observation at :95 is historical evidence only.
+- Needs a step first: arrange forward recovery for a failed release and coordinate the live script change. Keep the timestamp safety check while automatic rollback exists.
+
+### Y04-6 HTTP model fixture
+- Kind: removal
+- Replace the retired HTTP executor value with cli in the lifecycle matrix. Keep the model versus bot tests.
+- Places: test/ai-task-lifecycle.test.ts:54,151,200,273,285.
+- Proof: 6a584e54 removed HTTP Providers. src/features/ai/core/ai-task-writes.ts:20-22 allows only cli and the bot. src/features/ai/core/ai-tasks.ts:58 writes cli. The predicates at src/core/ai-tasks/ai-task-lifecycle.ts:24,144,225 only need a current non-bot executor here.
+- Needs a step first: none.
+
+### Y04-7 Sample Digest release wake exception
+- Kind: removal
+- Retire the test that changing Provider spares a release-wake Digest task and the release-only fixture fields.
+- Places: test/ai-task-lifecycle.test.ts:59,287-289.
+- Proof: src/core/ai-tasks/ai-task-lifecycle.ts:148 exempts these tasks. src/features/ai/core/bot-release-wake.ts:50-67 dispatches a sample only for a lower reported release. roadmap.md:24-26 describes the ping replacement. Jobless success and failure still matter for Verify (src/features/ai/core/bot-task-start.ts:42).
+- Needs a step first: implement update-on-ping, update the owner's bot and verify its version, settle outstanding wakes and use ping for future releases. Today's bot still needs the sample to trigger an update.
+
+### Y04-8 Impossible quote offset fallback
+- Kind: removal
+- Drop the zero substitute for a missing quote start.
+- Places: src/features/x/core/x-joined-post.ts:229, joinedWhole.
+- Proof: blockOf pushes one start for every quote at :100-105, before adding any optional note. The same array goes to blockOf at :208 and map at :224. No quote index can be absent from starts. Preserve actual offsets, including a real zero.
+- Needs a step first: none.
+
+### Y04-9 Full text branch in the overflow cutter
+- Kind: removal
+- Drop the kept !== text test inside cutAt.
+- Places: src/features/x/core/x-joined-post.ts:160,171-172.
+- Proof: The only call subtracts a strictly positive overflow from the encoded text size. prefixWithin in src/core/contract/encoding.ts:19-22 therefore consumes fewer units, even if the room clamps to zero. Keep word and link checks.
+- Needs a step first: none.
+
+### Y04-10 Verification queue accepts API-only author data
+- Kind: removal
+- Retire displayName and profileImageUrl on queued root, quote and reply records and authorId on queued roots and replies. Preserve them on the direct X API path.
+- Places: src/core/x-verifications/x-verification-read.ts:36, test/x-picture-fixtures.ts:17-43, src/core/contract/x-wire.ts:54-96.
+- Proof: The sole producer parses XBotThreadSchema, which forbids all three fields (src/core/contract/x-wire.ts:101-126, src/features/x/core/x-intake-answer.ts:60-85, src/features/x/core/x-intake-writes.ts:56). Ranking copies identity and adds leftOut, verification changes reply text only (src/features/x/core/x-replies-ranked.ts:93-111,170-174, src/features/x/core/x-verify.ts:206-218). The API supplies identities directly via src/features/x/core/x-api-map.ts:134,178-179,204-205 and src/features/x/core/x-api-stored.ts:40. The picture fixture injects names into the queue artificially.
+- Needs a step first: drain or convert existing verifications and seed picture tests via API data or published author rows. Use a strict queue schema, retaining leftOut, numeric dates and unreadable-row handling.
+
+### Y04-11 Two unused paste action cases
+- Kind: removal
+- Remove the stop and dismiss input arms of WITHOUT_OPEN if narrowing its input to Item faces.
+- Places: web/src/paste/shown-face.ts:11-12,29-33.
+- Proof: Only a shown Item can have a hiding entry. web/src/paste/paste-card.ts:219,236,251,255-265 produces open, open-retry, none or retry for an Item. Stop and dismiss inputs come from many or notice at :280,295,317. Keep dismiss as the output for open and keep the sending race behavior.
+- Needs a step first: none.
+
+### Y04-12 Empty metadata default and unused literal kind
+- Kind: removal
+- Retire the empty-object default on partJson and the plain string kind alternative of jsonPartColumns.
+- Places: src/features/item/core/search.ts:54,59.
+- Proof: Both callers always supply metadata and an SQL expression extracting k (src/features/item/core/search-link.ts:21,26,31 and src/features/item/core/search-rebuilt.ts:188,197). Keep undefined for the optional Highlight id and the string kind on partColumns, used at search.ts:75.
+- Needs a step first: none.
+
+### Y04-13 Second Digest generation checks during publication
+- Kind: removal
+- Drop the no-current-Digest and ahead-Digest exclusions from this specific write and the optional extra SQL condition carried for them.
+- Places: src/features/item/core/search.ts:71,77,86-88,130-132,151-160.
+- Proof: The only production call is src/features/item/core/thread-selection.ts:106. src/features/digest/core/digest-writes.ts:27-39 inserts the replacement before indexing, with the same generation (src/features/digest/core/digest-publish.ts:59,83,87). Caller and AI writes both guard generation equality before the atomic batch (src/features/digest/core/digest-publish.ts:120, src/features/digest/core/digest-kind.ts:33, src/features/ai/core/ai-kind-publish.ts:18-19, src/features/digest/core/digest-input.ts:57,65). A failed insert aborts. Keep independent checks when rebuilding from stored data.
+- Needs a step first: none.
+
+### Y04-14 Missing owner after finding Highlights
+- Kind: removal
+- Remove the second null-owner alternatives in the two Restore display helpers.
+- Places: src/features/item/core/highlight-restored.ts:20,39.
+- Proof: No snapshot is supplied at :62-72. src/features/item/core/highlight-anchoring.ts:60-62,115 gives a missing Item an empty Highlights array even after a deletion race. Then wanted is false and commentIdsOf returns no ids (src/features/item/core/highlight-publish.ts:26-28), so neither null check can fire. Narrow once before both helpers. Keep checks for text withheld or lost after the snapshot.
+- Needs a step first: none.
+
+### Y04-15 Old Reddit comment bylines in Markdown
+- Kind: removal
+- Remove source selection for comment handles in Item notes. Keep the Item source in front matter and the Reddit post text headings.
+- Places: src/features/item-note/core/item-note.ts:119,131,141,148,171, test/item-note-format.test.ts:105-131.
+- Proof: src/features/item-note/core/plan-source.ts:107-108 only includes comments with a thread. src/features/item/core/thread-read.ts:115-118 and src/core/schema/thread-tables.ts:29-33 require that thread to belong to an X Item. Thus neither the Reddit nor generic byline at src/core/contract/reader-text.ts:32-34 is reachable from this call. Use X in the full note fixture.
+- Needs a step first: complete the Reddit thread conversion on every library (Y04-2).
+
+### Y04-16 Authorless kept comment
+- Kind: unsure
+- The empty-handle branch of the Markdown comment renderer has no ordinary X writer.
+- Places: src/features/item-note/core/item-note.ts:134, test/item-note-format.test.ts:167.
+- Proof: src/features/source/core/thread-parse.ts:38,58 stores an author for comments. Only kept rows become full comments in src/features/item/core/thread-read.ts:138,160. However src/core/schema/thread-tables.ts:48 permits null, and src/features/backup/core/backup-tables.ts:37-57 does not require an author specifically for kept comments. A restored row may still need the omission.
+- Needs a step first: establish whether authorless kept comments are valid Restore input and check existing rows before tightening. Keep handling for stubs and more.
+
+### Y04-17 Obsidian title aliases
+- Kind: unsure
+- YAML aliases originated in the removed vault workflow, but may be useful to people opening current Markdown exports.
+- Places: src/features/item-note/core/item-note.ts:71-73, test/item-note-format.test.ts:14.
+- Proof: f08217b5 introduced aliases for vault notes. 11b9f845 removed mirroring and explicitly kept Markdown Export. Restore checks note headers and CRC only (docs/architecture/export-backup-and-restore.md:46). The heading collapses whitespace and escapes Markdown, so the alias also preserves a raw title.
+- Needs a step first: confirm whether exported notes should retain title lookup and raw title metadata.
+
+### Y04-18 Digestless Related Item fixture
+- Kind: unsure
+- The fixture inserts a pair pointing at an article without a Digest to force the fetched-title fallback.
+- Places: test/related-items.test.ts:23-27,36,43,53.
+- Proof: Picks require current Digests (src/features/related/core/related-input.ts:50-57,60-74). A Restore can still admit the pair because src/core/schema/related-tables.ts:20-26 references Items and src/features/backup/core/restore-rules.ts:60-61 checks ids and reason only. src/features/item/core/digest-reads.ts:26-32 uses a left join. No proof that every restored or partially restored pair has a visible Digest.
+- Needs a step first: verify that invariant through Restore and existing libraries before retiring this case. Keep order, cascade and gap coverage.
+
+### Y04-19 Empty-array substitutes for fixed test inputs
+- Kind: removal
+- Drop both nullish alternatives when spreading the two fixed fixtures.
+- Places: test/tidying.test.ts:47,216.
+- Proof: WHOLE.tags is an array at :20-23 and CLIMATE.topics is present at :136. Only the broad Wanted annotation makes those fields look optional. Keep the actual optional fields for partial requests (test/tidying-fixtures.ts:47-62).
+- Needs a step first: none.
+
+## Looked old but stays
+- src/core/schema/import-tables.ts:7-32 stores two live protocols. Named batch cursors and the bot bookmark window each use updatedAt for conflicting writes (src/features/paste/core/import-cursor.ts:41-43 and src/features/paste/core/bookmark-window.ts:35-37).
+- src/features/x/core/x-joined-post.ts:139-146 handles a quote that oEmbed reveals but the bot omitted (src/features/x/core/x-quote-link.ts:39-46).
+- src/features/item-note/core/item-note.ts:126 still renders more for missing X replies (src/features/x/core/x-thread.ts:142-152 and src/features/source/core/thread-parse.ts:82).
+- src/features/ai/core/grok-bot-task-test.ts:47 and jobless Verify handling serve the owner's task test even after release wakes change (src/features/ai/http/grok-bot-routes.ts:163).
+- src/core/digest-state/tidying-rows.ts:17-23,45-46 retains up to three undone AI runs so the next Tidying avoids repeating them (test/tidying.test.ts:114-126).
+- src/features/backup/core/schema-tables.ts:8 filters real non-table exports including UninitializedDatabase (src/core/schema/schema.ts:48).
+- docs/architecture/database-and-search.md:64 correctly keeps items_id_source for composite foreign keys (src/core/schema/thread-tables.ts:29-32,59-62).
+- docs/architecture/decisions-and-evidence.md:84 covers same-code binding changes, which can reuse an isolate.
+- tools/test-scratch.ts:18-38 cleans folders that an interrupted current test run can leave.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-read.ts
+- read ~/.cache/threadsift-compat/src/test/x-oembed.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/shown-face.ts
+- read ~/.cache/threadsift-compat/src/test/search-page.test.ts
+- read ~/.cache/threadsift-compat/src/test/tidying.test.ts
+- read ~/.cache/threadsift-compat/src/test/related-items.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-joined-post.ts
+- read ~/.cache/threadsift-compat/src/test/fetchers/words.mts
+- read ~/.cache/threadsift-compat/src/test-worker/instance.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/schema-tables.ts
+- read ~/.cache/threadsift-compat/src/test/origin-fetch.test.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/database-and-search.md
+- read ~/.cache/threadsift-compat/src/tools/social-preview/card.css
+- read ~/.cache/threadsift-compat/src/web/src/data/setting-save.ts
+- read ~/.cache/threadsift-compat/src/test/ai-task-lifecycle.test.ts
+- read ~/.cache/threadsift-compat/src/tools/test-scratch.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/SavedToggle.tsx
+- read ~/.cache/threadsift-compat/src/src/http/access.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderLink.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/Filters.tsx
+- read ~/.cache/threadsift-compat/src/src/features/item/core/search.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/decisions-and-evidence.md
+- read ~/.cache/threadsift-compat/src/tools/system-css.ts
+- read ~/.cache/threadsift-compat/src/tools/remove-folder.ts
+- read ~/.cache/threadsift-compat/src/test/x-picture-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/capacity.ts
+- read ~/.cache/threadsift-compat/src/design/system/styles/stroke-0.svg
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-restored.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/TopicLink.tsx
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/tidying-rows.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/sweep-cleanups.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/schema-checks.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-task-test.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/import-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/encoding.ts
+- read ~/.cache/threadsift-compat/src/src/features/item-note/core/item-note.ts

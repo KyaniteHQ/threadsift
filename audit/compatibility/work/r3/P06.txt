@@ -1,0 +1,173 @@
+# P06: bot, Grok Bot, Extension files and their tools
+
+### P06-1 The three unversioned addresses in the bot script
+- Kind: removal
+- What / which older thing it serves: `save`, `search`, `check`, `topics` and `bookmarks-send` still call `/api/items`, `/api/items/batch` and `/api/topics`. The Instance keeps an address map (`BOT_ADDRESSES`) only for these calls.
+- Places: `bot/scripts/threadsift.sh:31-34,37` (`route_of`); `docs/architecture/extension-and-threadsift-bot.md:3` (the sentence "One exception stands until the bot's redesign..."); outside the share `src/http/app.ts:15-23`, `AGENTS.md:46`, `roadmap.md:27`
+- Proof: the real routes are under `API_V1` (`src/http/app.ts:15-17`). The map's only user is this script. With `/api/v1/...` in the script, nothing asks for the three old addresses.
+- Needs a step first: release the script with the new addresses and update the owner's Grok Bot, then drop the map.
+
+### P06-2 The bot script works on without `flock` or `timeout`
+- Kind: removal
+- What / which older thing it serves: a bot computer that was set up before setup required these tools. The task commands then run unordered after one notice (`state/told-no-flock`), old tasks are not cleared, and the release report is skipped.
+- Places: `bot/scripts/threadsift.sh:270-275` (`task_locked`), `:338` (`pruned_task`), `:399` (`again`)
+- Proof: today's setup stops when `python3`, `curl`, `sha256sum`, `flock` or `timeout` is missing (`bot/setup.md:6`), and both bootstrap lines run `flock -w 30 9` under `set -e`, so no install of today exists without it. The check for `flock` and this branch arrived in the same commit, eb28253e, when installs without the check existed. The check for `timeout` came with d64a5542. The bookmark commands already stop without `flock` (`:573`), and so does an install (`:782`). Afterwards a missing `flock` makes `lock_task` fail, so a task command prints `failed`. The only loss is unordered work on a computer that loses a tool after setup.
+- Needs a step first: run the setup check of `bot/setup.md:6` once on the owner's bot computer.
+
+### P06-3 A task id sent as text in a webhook event
+- Kind: removal
+- What / which older thing it serves: `task-open` accepts `taskId` as a JSON string as well as a number. No build found in the history sends a string; the branch dates from the first version of the script (f2fc4bc3).
+- Places: `bot/scripts/threadsift.sh:502,504` (`isinstance(task, (int, str))`); test events that use a quoted id in `test/bot-script-events.test.ts:26-32,36`
+- Proof: the only sender builds the body with `taskId: task.id`, a number (`src/features/ai/core/bot-task-send.ts:60-64`, `WebhookBody` in `src/core/contract/grok-bot-contract.ts:173-177`). The skill writes the event body unchanged to the file. Afterwards a string is refused as `bad-input`. The hostile test events at `:27,28,31,32` need a number as id, or they would stop testing the field they are about.
+- Needs a step first: none
+
+### P06-4 The `kind` of a task in the webhook body
+- Kind: removal
+- What / which older thing it serves: each webhook names the task's kind, but the bot takes the kind from `GET /api/ai-tasks/{id}`. The value is only checked for its shape and then thrown away.
+- Places: `src/core/contract/grok-bot-contract.ts:175` (`WebhookBody.kind`); `bot/scripts/threadsift.sh:505,507,509,515` (`read -r id token _`); outside the share `src/features/ai/core/bot-task-send.ts:62`, `bot/skills/threadsift/SKILL.md:52`
+- Proof: `task-open` prints the kind of the answer (`threadsift.sh:933,939`), and the other commands read it from `task.json` (`:552`). Already the first script, f2fc4bc3, did the same. Only the connection test needs the field: `{"kind":"ping"}` from `grok-bot-ping.ts:11` stays, with its check at `:496-499`.
+- Needs a step first: change the script first and update the owner's Grok Bot, because the installed script refuses an event without `kind`.
+
+### P06-5 A stored bookmark window of another form is read as empty
+- Kind: removal
+- What / which older thing it serves: `start` checks the stored pages and silently begins with an empty window when they do not fit. That tolerated a cursor from the time when this name was an ordinary import cursor of any text.
+- Places: `bot/scripts/threadsift.sh:181` (`old` starts empty for `ok` too), `:187-189` (the `if` and its missing else)
+- Proof: today the Instance accepts only such windows: 1 to 20 pages of 1 to 100 ids of 1 to 30 digits (`BookmarkWindowSchema`, `src/core/contract/import-contract.ts:36-48`, used by the save route). Restore applies the same schema (`BOOKMARK_WINDOW_CELLS`, `src/features/backup/core/restore-cell-schemas.ts:34-37`), and the table has a CHECK (`src/core/schema/import-tables.ts:22-30`). The condition is therefore always true for an `ok` answer. `old = []` stays for `none`. `valid_page` stays for the page the bot sends (`:233`). A check that refuses a wrong answer may take its place.
+- Needs a step first: none when the owner's converted database has the CHECK on `bookmark_window`.
+
+### P06-6 The word `older` and its alert
+- Kind: removal, my choice
+- What / which older thing it serves: a bot that runs a newer release than its Instance expects, which needs two different builds. The refusal to move back stays; what goes is the special word, the stored one-time notice and the texts around it.
+- Places: `bot/scripts/threadsift.sh:409` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:828` (`stale_notices_dropped`), `:853`, `:880-883`; `bot/update.md:6`; outside the share `bot/skills/threadsift/SKILL.md:43,181`, `bot/skills/threadsift-setup/SKILL.md:21,23`, the state `ahead` in `src/features/ai/core/bot-install.ts:40-42`, `src/core/contract/bot-install-contract.ts:58` and `web/src/settings/bot-update-text.ts:19-20,44-45`, `test/bot-script-events.test.ts` ("never moves back")
+- Proof: an install takes the release that the Instance names or the one pinned in the same commit, so with one build everywhere the two numbers are equal. Keep `settled`'s comparison (`:853`), so an older release is still not installed. It can then answer an existing word such as `failed`.
+- What he loses: a clear sentence when he rolls an Instance back or connects one bot to an Instance that is behind.
+- Needs a step first: bot release and update of the owner's Grok Bot.
+
+### P06-7 Update step that asks for a missing Instance address memory
+- Kind: removal
+- What / which older thing it serves: a bot installed before bot-v6, whose setup saved no usable address for links (4cd508a7).
+- Places: `bot/update.md:3` (everything from "Then check your memories" to the end of step 1)
+- Proof: today's setup always asks for the address (`bot/setup.md:4`) and saves it as a memory (`bot/setup.md:20`). The skill's section "The Instance address" asks for a missing memory before the next link (`bot/skills/threadsift/SKILL.md:129-131`), and the step itself says so ("the skill asks again at the next link it saves"). An unfinished setup or a deleted memory is therefore covered without this step. The sentence "Installed version: `~/threadsift/VERSION`" stays.
+- Needs a step first: check that the owner's Bot has one Instance URL memory.
+
+### P06-8 Update sentence about the schedule of earlier installs
+- Kind: removal
+- What / which older thing it serves: routines created before the 3-hour schedule. Commit c4239e49 changed the schedule for new installs and wrote this sentence for the existing ones.
+- Places: `bot/update.md:12`, the clause "and only a new install gets the 3-hour schedule from `setup.md`"
+- Proof: every install of today gets that schedule (`bot/setup.md:17`), so there is no second group of installs. Keep "Keep the trigger, schedule, and paused state": an owner can change these himself, and an update must not undo it.
+- Needs a step first: the owner sets the schedule of his own `threadsift-bookmarks` routine to the one he wants.
+
+### P06-9 `SHA256SUMS` kept in the bot's folder
+- Kind: removal
+- What / which older thing it serves: both bootstrap lines move `SHA256SUMS` into `~/threadsift`. The old update compared files with such a list; the script now uses `RELEASE.sha256`.
+- Places: the two bootstrap lines, outside the share: `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17` (`for f in SHA256SUMS setup.md update.md threadsift.sh`). In the share `docs/architecture/extension-and-threadsift-bot.md:29` explains the file in the repository and stays.
+- Proof: no command of `bot/scripts/threadsift.sh` and no step of `bot/setup.md` or `bot/update.md` reads the installed copy. An update does not replace it either (`threadsift.sh:800`), so it goes stale after the first one. The line checks the list inside its private folder before the move, so only the word `SHA256SUMS` in the `for` list goes. `bot/SHA256SUMS` in the repository stays.
+- Needs a step first: none; the owner can delete `~/threadsift/SHA256SUMS`.
+
+### P06-10 A bot refusal `no-json` in Verify and the test task
+- Kind: removal
+- What / which older thing it serves: a finished verification task whose stored answer cannot be read. No older version is known; it is a dead fallback.
+- Places: `src/features/ai/core/bot-verify-wait.ts:29` (enum value), `:99-103` (`answeredDigest`, the `null` side); `src/features/ai/core/grok-bot-task-test.ts:20`
+- Proof: an answer to a task without a job is stored only after the full Digest schema accepted it (`bot-answer.ts` `intakeOf`, `bot-task-answering.ts` `taskAnswering`). That schema contains the fields of `VerifiedDigestSchema` (`READABLE_TEXT`). The same write sets the result and the state `done` (`answerWithoutJob` in `ai-task-lifecycle.ts:28,112-119`). `no-json` is stored only for tasks with a job (`bot-task-apply.ts:20`). A wrong answer is refused earlier and becomes `rejected-answer`, so the result `bad-answer` stays. The type checker then needs a parse that throws in place of the `null` case.
+- Needs a step first: none
+
+### P06-11 The Extension reads `content_scripts` of its own manifest
+- Kind: removal
+- What / which older thing it serves: a manifest that lists content scripts. No such manifest was found in the Git history.
+- Places: `extension/lib/access.ts:14`, `:18` (`content_scripts: scripts`), `:22` (the `scripts` part)
+- Proof: `extension/wxt.config.ts:42-58` declares only `optional_host_permissions`, no entry point defines a content script, and the capture script is unlisted and injected on a click. The set is always empty. The `host_permissions` part stays: the package check adds that key to a copy of the Extension (`tools/extension-chrome-save.ts:50-52`), and the Extension must not try to remove a fixed host there.
+- Needs a step first: none
+
+### P06-12 Reconcile of host access on `onInstalled`
+- Kind: unsure
+- What / which older thing it serves: it runs at the first install, at a browser update and when one Extension version replaces another. Only the last can find leftover host access that `onStartup` does not reach at the same moment.
+- Places: `extension/entrypoints/background.ts:14-16`
+- Proof: at a first install there is nothing to remove, and a browser update restarts the browser, so `onStartup` (`:11-13`) runs as well. Commit 12ade1e9 gives it one current purpose, to repair a Save that was cut short, but names "browser start or extension update" as the moments. Without the listener the repair waits for the next browser start or Save. Open question: whether a browser can leave out `onStartup`. The commit says that `onStartup` was not exercised and rests on the documentation, and that only `onInstalled` was seen working in Firefox.
+- Needs a step first: none
+
+### P06-13 `.pick` of a schema that has only that field
+- Kind: removal
+- What / which older thing it serves: an Instance of another build whose answer to `/api/scopes` has other fields. A lint rule once made the Extension pick the fields it reads for that reason; d912940c ended that rule.
+- Places: `extension/lib/address-check.ts:11` (`HeldScopesSchema`), `:30`
+- Proof: `CallerScopesResponseSchema` is `z.object({ scopes })` and nothing else (`src/core/contract/access-wire.ts:115`), so the pick changes nothing. d912940c says that the Extension may read the whole answer, because both are updated together. Use the contract schema itself. `SavedItemResponseSchema.pick({ url: true })` in `extension/lib/save-request.ts:10` comes from the same rule and lies outside this share.
+- Needs a step first: none
+
+### P06-14 The Grok Bot key sent in two headers
+- Kind: unsure
+- What / which older thing it serves: each webhook carries the key as `Authorization: Bearer` and again as `X-Automation-Key`. One of them may serve nothing.
+- Places: `src/features/ai/core/grok-bot-post.ts:65-66`; `test/bot-task-credential.test.ts:61`
+- Proof: both came with the first version, 11fba7c4, and neither the commit, the docs nor the changelog says which one Grok checks. This cannot be settled from the repository.
+- Needs a step first: the owner reads the header that the routine's panel in Grok names, or sends one Test with a single header.
+
+## Looked old but stays
+- `bot/scripts/threadsift.sh:47,57-60` `refused_with`: today's script needs the three sentences, because it must tell a missing scope apart from other 403 answers. It could read `code` or `scope`, but that is a redesign. The rule in `docs/architecture/extension-and-threadsift-bot.md:3` stays with it.
+- `bot/scripts/threadsift.sh:479` `skill_tag` falls back to the installed release: that is the normal state after `skill-saved`.
+- `bot/scripts/threadsift.sh:481` refused release equal to the installed one: a stop between lines 805 and 806, or the fallback bootstrap line, leaves it.
+- `bot/scripts/threadsift.sh:843-848` `whole`: a fresh install has no changelog and no routine texts until the first `update`.
+- `bot/scripts/threadsift.sh:334-370` pruning of old tasks, locks and part files: crashes and unanswered tasks of today's build leave them.
+- `bot/scripts/threadsift.sh:16` `http://127.0.0.1` and `localhost` in `ORIGIN`: the script's tests run against a local Instance.
+- `skill-staged`, `skill-saved`, `state/skill-version`, the `routines` notice and the columns of `threadsift_bot`: the normal way to update the bot.
+- `src/core/schema/grok-bot-tables.ts:10` `updated_at`: the release wake waits from it (`bot-release-wake.ts:36`).
+- `src/features/ai/core/grok-bot-ready.ts:26` second check of the saved address, with the reason `refused`: it refuses a bad address before the key is sent.
+- `src/features/ai/core/bot-verify-wait.ts:94` unknown refusal becomes `unreachable`: a change of Provider stores `abandoned` while Verify waits.
+- `POST /api/settings/ai/verify` beside `/api/settings/grok-bot/task-test`: two screens use them.
+- `test/grok-bot.test.ts:34` prefix `v2.` of a sealed key: the one form written today, and the tag only lets `partsOf` refuse another.
+- `extension/lib/credentials.ts:10-11,30` optional stored fields and the `setAccessLevel` test: a fresh Extension has no connection, and not every browser has the call.
+- `extension/lib/access.ts:46-59` removal of hosts that are not needed: a changed address or a Save cut short leaves them.
+- `tools/extension-alone.ts` and its test: the current way to send the Extension to the stores before v1.0.0, with no link to an old build.
+- `tools/extension-chrome-upload.ts:124-137` cancelling an older review: the store holds the previous submission in every normal release.
+- `test/check-automation.test.ts:78-125` no migration before the build: it guards the normal deploy.
+- `docs/architecture/extension-and-threadsift-bot.md:35` fixed list of released files: a refusal, with the normal way around it.
+
+## Files
+- `/home/user/ts-src/src/features/ai/core/bot-verify-wait.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-verify.ts`: read
+- `/home/user/ts-src/test/check-automation.test.ts`: read
+- `/home/user/ts-src/tools/checks/check-automation.ts`: read
+- `/home/user/ts-src/src/features/ai/core/expected-bot-release.ts`: read
+- `/home/user/ts-src/docs/architecture/extension-and-threadsift-bot.md`: read
+- `/home/user/ts-src/web/src/grok-bot/grok-bot-api.ts`: read
+- `/home/user/ts-src/src/core/contract/grok-bot-contract.ts`: read
+- `/home/user/ts-src/test/grok-bot-fixtures.ts`: read
+- `/home/user/ts-src/test/grok-bot-network.test.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-ping.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-post.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-fixtures.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-runner.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-save.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-verify.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-walk.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-ready.ts`: read
+- `/home/user/ts-src/src/features/ai/http/grok-bot-routes.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-settings.ts`: read
+- `/home/user/ts-src/src/core/schema/grok-bot-tables.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-task-test.ts`: read
+- `/home/user/ts-src/web/src/grok-bot/grok-bot-text.ts`: read
+- `/home/user/ts-src/test/grok-bot.test.ts`: read
+- `/home/user/ts-src/bot/profile.md`: read
+- `/home/user/ts-src/bot/setup.md`: read
+- `/home/user/ts-src/bot/routines/threadsift-bookmarks.md`: read
+- `/home/user/ts-src/src/core/schema/threadsift-bot-tables.ts`: read
+- `/home/user/ts-src/bot/routines/threadsift-webhook.md`: read
+- `/home/user/ts-src/bot/scripts/threadsift.sh`: read
+- `/home/user/ts-src/bot/update.md`: read
+- `/home/user/ts-src/web/src/bot-setup/use-bot-token.ts`: read
+- `/home/user/ts-src/web/src/grok-bot/use-grok-bot-form.ts`: read
+- `/home/user/ts-src/extension/.gitignore`: read
+- `/home/user/ts-src/extension/lib/access.ts`: read
+- `/home/user/ts-src/extension/lib/address-check.ts`: read
+- `/home/user/ts-src/extension/entrypoints/background.ts`: read
+- `/home/user/ts-src/extension/lib/capture-page.ts`: read
+- `/home/user/ts-src/extension/entrypoints/capture.ts`: read
+- `/home/user/ts-src/extension/lib/change.ts`: read
+- `/home/user/ts-src/extension/lib/config.ts`: read
+- `/home/user/ts-src/extension/lib/credentials.ts`: read
+- `/home/user/ts-src/test/extension-alone.test.ts`: read
+- `/home/user/ts-src/tools/extension-alone.ts`: read
+- `/home/user/ts-src/tools/extension-chrome-check.ts`: read
+- `/home/user/ts-src/tools/extension-chrome-item.ts`: read
+- `/home/user/ts-src/tools/extension-chrome-save.ts`: read
+- `/home/user/ts-src/tools/extension-chrome-settings.ts`: read
+- `/home/user/ts-src/tools/extension-chrome-upload.ts`: read
+- `/home/user/ts-src/tools/extension-crx-sign.ts`: read
+- `/home/user/ts-src/tools/extension-crx-verify.ts`: read

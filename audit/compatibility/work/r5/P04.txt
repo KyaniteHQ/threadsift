@@ -1,0 +1,174 @@
+# P04
+
+### P04-1 Lookup of Items stored under an earlier spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: a Paste, a batch, a page from the Extension, the `url` filter and the token budget look in `items` for rows whose stored address is not what `parseLink` gives today, but turns into it when parsed again. It serves Items saved before YouTube addresses got one identity (commit 72853412, 1 December).
+- Places: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`, with the `m.youtube.com` branch at 72-75); `src/core/kernel/link-naming.ts:22-46` (`storedAddressesRead`, `storedAddresses`), `:47-83` (`matchingAddresses`, the range scan and the second `parseLink(key)`), `:85-99` (`addressesOf`, `storedLink`), `:14` and `:107-112` (`Naming.addresses`), `:130-135` (`firstStored`, `namedItem`). Callers: `src/features/paste/core/links-held.ts:21`, `save-link.ts:98,242`, `page-save.ts:68`, `src/features/item/core/item-filters.ts:63,95`, `src/features/access/core/agent-token-budget.ts:164`. Kept alive by `test/kernel-reads.test.ts:238-277`, `test/item-list-order.test.ts:122-145` and the sentence in `docs/architecture/speed.md:35`.
+- Proof: The changelog of 72853412 states the purpose: "Otherwise they use the oldest Item by id whose stored spelling normalizes to that address. Existing duplicates keep their own Reader, Note and Highlights." Today a new Item is stored under the output of `parseLink`. So another spelling can only be found if `parseLink(parseLink(x))` differs from `parseLink(x)`. 3 million generated addresses over all host rules gave such a difference only on the YouTube hosts, and only when the pasted query holds a doubled `?` or a pair that starts with `?`, such as `https://m.youtube.com/watch???v=abc` (stored as `m.youtube.com/watch??v=abc`). No normal link has that form, and the two tests reach the code only by inserting `m.youtube.com/watch?v=...&z=1` rows directly, which `parseLink` cannot produce. What replaces it: an exact match on `normalized_url`; `storedLink(db, address)` becomes `parseLink(address)`, and `namedItem` compares one address. The aliases of short links stay.
+- Limit of the proof: without the lookup, today's build would save a second Item for such a malformed `??` address. Making `youtubeAddress` (`share-addresses.ts:43-61`) give a settled result in one pass removes even that case.
+- Needs a step first: rewrite every YouTube `items.normalized_url` in the owner's libraries to the output of today's `parseLink`, and merge or delete the duplicates this shows. Otherwise a new Paste of such a video makes a second Item.
+
+### P04-2 `spellingOf` parses the stored address again
+- Kind: removal
+- What / which older thing it serves: `parseLink(normalizedUrl).normalizedUrl` instead of `normalizedUrl`. It lets an Item whose stored address is in an earlier form still count as the same link as its pasted address.
+- Places: `src/core/contract/link-place.ts:14` (right side of the comparison)
+- Proof: `normalized_url` is always written from `parseLink`, and the result of `spellingOf` matters only for X posts (`src/features/x/core/*`) and for the first path segments of X and GitHub addresses in `whereOf`. For X and GitHub, parsing twice gave the same result as parsing once in the same 3 million cases. The second parse came with 72853412, the commit of P04-1. `parseLink(originalUrl).normalizedUrl === normalizedUrl` is enough. The comparison itself stays: a post saved through a short link has an `original_url` that is not the post.
+- Needs a step first: the same address conversion as P04-1.
+
+### P04-3 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: removal
+- What / which older thing it serves: falls back to the normalized address when the stored pasted address is not a URL. No known current writer stores such a value.
+- Places: `src/core/contract/link-place.ts:13`
+- Proof: `src/features/item/core/item-insert.ts:31` writes `original_url` through `itemAddressFor`, which calls `new URL` and throws on anything else. `communityOf` in the same file (`:31`) calls `new URL(originalUrl)` with no guard, and the answer schema requires an HTTP URL (`item-wire.ts:28`), so a row with a bad value already fails elsewhere. The guard dates from ba5ef770 (8 November), which introduced one identity for an X, GitHub or Reddit link together with a step that renamed stored rows.
+- Needs a step first: none, but check that no stored `original_url` fails `new URL`.
+
+### P04-4 A stored Look value that this build does not know becomes the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` parses each row of `instance_look` and replaces an unknown value by the default of its setting. That serves a row such as `style = library` or `broadsheet`, which an earlier build wrote before those Styles were removed, or a row of a newer build after a move back.
+- Places: `src/core/contract/look-contract.ts:55-64`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default` at `:60-61`; used at `src/features/access/core/instance-look.ts:12`
+- Proof: The only writers are `initializedLook` and `writeLook` (`instance-look.ts:23-46`). Both routes accept only `LookValuesSchema`, a strict object of the current enums (`src/features/access/http/look-routes.ts:27,38`). The backup does not carry `instance_look`, so a Restore cannot bring another value. After the removal a strict parse of the rows is enough: an unknown value is then an error instead of a silent default. The case of a missing row (`stored === undefined`, `:59`) stays, because a new Instance has no rows.
+- Needs a step first: on each Instance, save the Look once in Settings or delete rows with a removed Style, so that `instance_look` holds only current values.
+
+### P04-5 Length check on the reset code kept in the tab
+- Kind: removal
+- What / which older thing it serves: `savedResetCode` throws away a kept code shorter than `RESET_CODE_MIN` and makes a new one. Only another build with a shorter code could have left one.
+- Places: `web/src/access/reset-code-memory.ts:29` (`kept.length >= RESET_CODE_MIN`) and the import at `:1`
+- Proof: The only writer of `threadsift.reset-code` is `replaceResetCode` (`:17-22`), which stores 32 random bytes as base64url, always 43 characters. The minimum is 32. The value lives in `sessionStorage`, so it also ends with the tab. `kept ?? replaceResetCode()` does the same for today's build. A wrong code would still be refused by the Instance (`checkConfiguredCode`, `src/core/contract/setup-code.ts:31`). No earlier writer with a shorter code was found in the history, so this is a dead second path and not tied to a known version.
+- Needs a step first: none
+
+### P04-6 The Restore answers tell the browser the part size
+- Kind: removal, my choice
+- What / which older thing it serves: `partBytes` in the answers of `POST /api/restore` and `GET /api/restore`, and the second parameter of `partsOf`. They only matter when the browser tab and the Instance have different part sizes, so when they are different builds.
+- Places: `src/core/contract/restore-contract.ts:245` (`uploading.partBytes`), `:281` (`StartedRestoreSchema.partBytes`), `:283` (parameter `partBytes` with its default); writers `src/features/backup/core/restore-state.ts:133`, `restore-upload.ts:17,45`, `src/features/backup/http/restore-routes.ts:183`; readers `web/src/settings/restore-upload.ts:31,42,58,79,85,111,113`; route texts `restore-routes.ts:63,99,108` and `restore-route-text.ts:93`
+- Proof: The value is always the constant `RESTORE_PART_BYTES` (`limits.ts:13`); the stored column for it went in d912940c. The browser already has the same constant: `partsOf(file.size)` at `restore-upload.ts:69` uses it before any answer arrives, and the Instance refuses the upload with `wrong-parts` when the count differs. So for a tab of the same build the answer adds nothing. The routes are for the signed-in owner only (`access("owner")`), not for agents.
+- What he loses: a later build could not change the part size while a tab of the earlier build is open. Such a tab would be refused with `wrong-parts` or a wrong length, and a reload solves it. The route description would have to name the size in bytes.
+- Needs a step first: none; finish or cancel an open upload before the update.
+
+### P04-7 A sentence about Grid cards in the API description
+- Kind: removal
+- What / which older thing it serves: the description of `highlightLine` says "Grid cards share the title cell height, so a card with no Highlight can have space below its title beside a card with a Highlight." It describes the Grid layout of the earlier web app.
+- Places: `src/core/contract/item-wire.ts:19` (`HIGHLIGHT_LINE_DESCRIPTION`, last sentence), shown in `/api/openapi.json`
+- Proof: `CHANGELOG.md:84` says that the choice between List and Grid is gone (5218ebc4). The shared title height came from a subgrid (bace5e53). No library stylesheet uses `subgrid` any more, and each card of Desk has its own rows (`web/src/library/library-desk.css:46-61`).
+- Needs a step first: none
+
+### P04-8 `status` in the refusals of the X API settings
+- Kind: removal
+- What / which older thing it serves: the answers to "Verify token" and to saving a token carry X's HTTP status beside the reason. Nothing reads it; no older reader was identified.
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), `:180-185` (parameter `status` of `refusedXApi`); passed at `src/features/x/core/x-api-token.ts:208,210`
+- Proof: The routes are for the owner only (`src/features/x/http/x-api-routes.ts:36`), so the web app is the only reader. It uses `result.reason` alone (`web/src/settings/use-x-token-form.ts:129`), and no file under `web/src` reads the status of this answer. Keep `status` on the internal type `XApiAnswer` (`src/features/x/core/x-api-answer.ts:41,47`), because the usage log reads it (`x-api-usage.ts:62`); that type now borrows `XApiRefused` and needs the field itself.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/links.ts:33-88` (`twitter.com`, `mobile.`, repeated `www.`, `.git.git`): people paste these spellings today.
+- `src/core/contract/share-addresses.ts:43-61` second `videoId` call: a current paste such as `watch?t=1&?v=ID` needs it (8e9fe1cb).
+- `src/core/contract/repository-ref.ts:11` and `link-place.ts:55` `withoutGitSuffix`: a deep link keeps `repo.git` in its normalized address.
+- `src/core/contract/link-place.ts:23-36` reading the community from the pasted address: a Reddit Item can have no stored community.
+- `src/core/contract/look-contract.ts:44-53` `knownLook`: drops settings that have no value yet and checks text from browser storage.
+- `src/core/contract/restore-contract.ts:130-134` `other-release`, `other-build`, `unknown-column`, `missing-column`: they refuse an incompatible zip and do not read it.
+- `src/core/contract/restore-contract.ts:278` `parts` in the request: lets the Instance refuse a wrong cut of the zip.
+- `src/core/contract/item-wire.ts:71-73` `language`, `description`, `excerpt`: part of the Item answer for agents; `cover-text.ts` also uses the last two for covers.
+- `src/core/contract/sealed-credential.ts:7` `unreadable`: a changed sealing key gives it today.
+- `src/core/contract/x-api-contract.ts:96-98` two lists of check states: `claimed` is a live state of a scheduled check and is shown as `running`.
+- `src/core/contract/provider-families.ts:6-13` `blankAsUnset`: the form sends an empty text when only a model or only an effort is chosen.
+- `src/core/contract/restore-contract.ts:151` and `save-wire.ts:17` optional `code`: the same answers also report invalid requests, which have no code.
+- `web/src/access/use-log-reset.ts:14-18` state `history`: a reload of the same tab after a code was written.
+- `web/src/access/use-log-reset.ts:90` `activateWithinMs === null`: a configured reset code has no time limit.
+- `web/src/access/access.css:151-165` `.ai-actions`, `.ai-form`: the Bot setup page uses these forms outside Settings.
+- `web/src/library/age-groups.ts:4` "Older" and the slices `old` and `recent` of the X check: current features.
+
+## Files
+- /home/user/ts-src/web/src/library/WaitingLinks.tsx: read
+- /home/user/ts-src/web/src/library/WallPeek.tsx: read
+- /home/user/ts-src/src/core/contract/item-wire.ts: read
+- /home/user/ts-src/src/core/contract/job-contract.ts: read
+- /home/user/ts-src/src/core/contract/json-text.ts: read
+- /home/user/ts-src/src/core/contract/limits.ts: read
+- /home/user/ts-src/src/core/contract/link-place.ts: read
+- /home/user/ts-src/src/core/contract/links.ts: read
+- /home/user/ts-src/src/core/contract/look-contract.ts: read
+- /home/user/ts-src/src/core/contract/note-contract.ts: read
+- /home/user/ts-src/src/core/contract/nothing.ts: read
+- /home/user/ts-src/src/core/contract/official-box.ts: read
+- /home/user/ts-src/src/core/contract/open-work.ts: read
+- /home/user/ts-src/src/core/contract/paging.ts: read
+- /home/user/ts-src/src/core/contract/passkey-wire.ts: read
+- /home/user/ts-src/src/core/contract/pasted-text-contract.ts: read
+- /home/user/ts-src/src/core/contract/pause.ts: read
+- /home/user/ts-src/src/core/contract/plain-text.ts: read
+- /home/user/ts-src/src/core/contract/projection-markers.ts: read
+- /home/user/ts-src/src/core/contract/provider-families.ts: read
+- /home/user/ts-src/src/core/contract/read-outcome.ts: read
+- /home/user/ts-src/src/core/contract/reader-text.ts: read
+- /home/user/ts-src/web/src/library/WithBreaks.tsx: read
+- /home/user/ts-src/web/src/library/age-groups.ts: read
+- /home/user/ts-src/web/src/library/library-desk.css: read
+- /home/user/ts-src/web/src/library/library-field.css: read
+- /home/user/ts-src/web/src/library/library-filtering.ts: read
+- /home/user/ts-src/web/src/library/library-gallery.css: read
+- /home/user/ts-src/web/src/library/library-layouts.css: read
+- /home/user/ts-src/web/src/library/library-marker.css: read
+- /home/user/ts-src/web/src/library/library.css: read
+- /home/user/ts-src/web/src/library/service-text.ts: read
+- /home/user/ts-src/web/src/library/tidied-text.ts: read
+- /home/user/ts-src/web/src/library/use-library-paste.ts: read
+- /home/user/ts-src/web/src/library/use-library-view.ts: read
+- /home/user/ts-src/web/src/library/use-near-end.ts: read
+- /home/user/ts-src/web/src/library/use-waiting-links.ts: read
+- /home/user/ts-src/web/src/library/waiting-links.css: read
+- /home/user/ts-src/web/src/library/waiting-text.ts: read
+- /home/user/ts-src/web/public/icon.svg: read
+- /home/user/ts-src/web/public/manifest.webmanifest: read
+- /home/user/ts-src/web/src/access/CodeStep.tsx: read
+- /home/user/ts-src/src/core/contract/reader-url.ts: read
+- /home/user/ts-src/src/core/contract/reading-language.ts: read
+- /home/user/ts-src/src/core/contract/related-contract.ts: read
+- /home/user/ts-src/src/core/contract/repository-ref.ts: read
+- /home/user/ts-src/src/core/contract/request-waits.ts: read
+- /home/user/ts-src/src/core/contract/restore-check-contract.ts: read
+- /home/user/ts-src/src/core/contract/restore-contract.ts: read
+- /home/user/ts-src/src/core/contract/revised-item.ts: read
+- /home/user/ts-src/src/core/contract/save-wire.ts: read
+- /home/user/ts-src/src/core/contract/sealed-credential.ts: read
+- /home/user/ts-src/src/core/contract/search-contract.ts: read
+- /home/user/ts-src/src/core/contract/search-marks.ts: read
+- /home/user/ts-src/src/core/contract/search-terms.ts: read
+- /home/user/ts-src/src/core/contract/secret-input.ts: read
+- /home/user/ts-src/src/core/contract/setup-code.ts: read
+- /home/user/ts-src/src/core/contract/share-address.ts: read
+- /home/user/ts-src/src/core/contract/share-addresses.ts: read
+- /home/user/ts-src/src/core/contract/shared-link.ts: read
+- /home/user/ts-src/src/core/contract/shortened.ts: read
+- /home/user/ts-src/src/core/contract/shown-status.ts: read
+- /home/user/ts-src/web/src/access/CodeText.tsx: read
+- /home/user/ts-src/web/src/access/ConfiguredResetForm.tsx: read
+- /home/user/ts-src/web/src/access/LogResetForm.tsx: read
+- /home/user/ts-src/web/src/access/LogWriteSection.tsx: read
+- /home/user/ts-src/web/src/access/LoginScreen.tsx: read
+- /home/user/ts-src/web/src/access/PasskeySignIn.tsx: read
+- /home/user/ts-src/web/src/access/ResetInstructions.tsx: read
+- /home/user/ts-src/web/src/access/ResetParts.tsx: read
+- /home/user/ts-src/web/src/access/ResetScreen.tsx: read
+- /home/user/ts-src/web/src/access/SetupScreen.tsx: read
+- /home/user/ts-src/web/src/access/StartStep.tsx: read
+- /home/user/ts-src/web/src/access/access.css: read
+- /home/user/ts-src/web/src/access/door.css: read
+- /home/user/ts-src/web/src/access/reset-code-memory.ts: read
+- /home/user/ts-src/web/src/access/use-configured-reset.ts: read
+- /home/user/ts-src/web/src/access/use-log-reset.ts: read
+- /home/user/ts-src/web/src/access/use-login.ts: read
+- /home/user/ts-src/web/src/app.css: read
+- /home/user/ts-src/web/src/app/App.tsx: read
+- /home/user/ts-src/web/src/app/Library.tsx: read
+- /home/user/ts-src/src/core/contract/supplied-page.ts: read
+- /home/user/ts-src/src/core/contract/sync-crypto.ts: read
+- /home/user/ts-src/src/core/contract/text-projection.ts: read
+- /home/user/ts-src/src/core/contract/thread-refusal.ts: read
+- /home/user/ts-src/src/core/contract/tidying-contract.ts: read
+- /home/user/ts-src/src/core/contract/time-units.ts: read
+- /home/user/ts-src/src/core/contract/topic-color.ts: read
+- /home/user/ts-src/src/core/contract/topic-list-contract.ts: read
+- /home/user/ts-src/src/core/contract/tree-nodes.ts: read
+- /home/user/ts-src/src/core/contract/waiting-contract.ts: read
+- /home/user/ts-src/src/core/contract/whole-count.ts: read
+- /home/user/ts-src/src/core/contract/x-api-contract.ts: read
+- /home/user/ts-src/src/core/contract/x-attribution.ts: read

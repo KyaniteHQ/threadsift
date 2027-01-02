@@ -1,0 +1,188 @@
+# P19
+
+### P19-1 Tidying sent to the bot under the kind `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy` to `proposals`, a kind of a removed feature, because the installed bot skill (bot-v24) refuses `tidy`. It serves only that installed skill.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` `kindForBot`; `src/features/ai/core/bot-task-send.ts:10,62`; `src/features/ai/core/ai-task-read.ts:7,38`; `docs/architecture/ai-tasks-and-providers.md:36`; test `test/bot-kinds-apply.test.ts` (first case: "under the name its installed skill knows", `read.kind === "proposals"`); `bot/skills/threadsift/SKILL.md:61` (the kinds `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`)
+- Proof: no job kind `proposals` exists. The value is only a label that the skill matches against its list, and the same list treats `proposals` like `digest` (follow `instructions`). Added by d33f7b97 for that reason alone. Roadmap item 3 plans it.
+- Needs a step first: the skill must name `tidy` in a new bot release, the Instance must expect that release, and the owner's Grok Bot must have saved the new skill. Otherwise the bot answers each Tidying with `unsupported-kind`.
+
+### P19-2 The check of the callback hash when Verify reads its own task
+- Kind: removal
+- What / which older thing it serves: `isNotNull(aiTasks.callbackHash)` kept Verify from reading a row that a Restore had put under the same id. Exports held `ai_tasks` then; they do not now.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` in `readTask` (with the imports `and`, `isNotNull`)
+- Proof: added by a9a050a2 (#863), when a Restore brought `ai_tasks` rows back. Today `ai_tasks` is `work-in-flight` (`test/backup-tables.test.ts:50`) and not in `BACKUP_TABLES`, so no Restore writes one. The id comes from `startBotTask`, which always stores a hash (`bot-task-start.ts:88`); nothing sets it to null (`credentialRenewed` replaces it) and ids are AUTOINCREMENT. The condition is always true for a row that exists. Keep `task === null`: the start of a Restore deletes the task (`restore-start-clearing.ts:18`).
+- Needs a step first: none
+
+### P19-3 A bot task whose stored `context` cannot be read
+- Kind: removal
+- What / which older thing it serves: every step of a bot task has a path for a `context` that its kind's schema refuses. Only a task that a build with another context schema started can hold one.
+- Places: `src/features/ai/core/bot-task-answering.ts:25` (`| null` of `describe`), `:59` (`"context: unreadable"`), `:84-86`; `src/features/ai/core/bot-task-kind.ts:24-26` (`sql\`0\``), `:90-92`; `src/features/ai/core/ai-task-read.ts` `readableTask` (`described === null`)
+- Proof: all four contexts are written with `JSON.stringify` from a value of the same schema (`digest-kind.ts:19`, `related-kind.ts`, `tidy-kind.ts`, `x-intake-contract.ts:20`), and those schemas hold no limit that the writer does not already meet. The context becomes null only in the write that ends the task (`ai-task-lifecycle.ts` `moved`), and every reader acts only on a running row; the verification sample ignores the context. `ai_tasks` is not restored from a zip. With today's build alone no path is taken. Afterwards parse the context and let a failure throw: the job then fails like any other.
+- Needs a step first: let all open Grok Bot tasks end before the update (or press nothing and stop the Instance while none waits); a task of an older context then no longer ends by itself as stale.
+
+### P19-4 `sendBotTask` asks the kind to describe the task and throws the answer away
+- Kind: removal
+- What / which older thing it serves: the webhook body once carried `instructions`, `input` and `schema`. Since f2fc4bc3 it carries only the id, kind and token, and only the null check of `describe` stayed.
+- Places: `src/features/ai/core/bot-task-send.ts:54-58` `webhookBodyOf` (`string | null`, `kind.describe(...) === null`), `:72,78` (parameter `kind`), `:88` (`result: "refused"`); callers `bot-step.ts:42` (and the `kind` passed only for it) and `bot-verify-task.ts:26` (`kind: taskAnswering(sample)`, import at `:3`)
+- Proof: f2fc4bc3 replaced `described.instructions`, `task.inputs` and `described.schema` in this function and left the guard. `describe` is null only for an unreadable context (P19-3), which the staleness check in `bot-step.ts:151-156` already ends before a resend, and a task just started holds the context just written. The sample's `describe` never answers null.
+- Needs a step first: none beyond P19-3
+
+### P19-5 `inputs` of a started bot task
+- Kind: removal
+- What / which older thing it serves: `StartedTask` still carries the prompt text that an earlier webhook body sent.
+- Places: `src/features/ai/core/bot-task-start.ts:50` (`"inputs"` in `StartedTask`), `:96,100` (`inputs`)
+- Proof: the consumers of `StartedTask` are `sentOutcome` and `resendStep` (`bot-step.ts:39,107`) and `sendBotTask`, whose `SentTask` has only `id`, `kind`, `context` (`ai-kind-types.ts`); `waiting` reads `id`, `deadline`, `context`. No code reads `.inputs` of it. The bot gets the text from the row through `readableTask`. The column and `BotTaskStart.inputs` stay.
+- Needs a step first: none
+
+### P19-6 `unsupported` as an answer of the task read
+- Kind: removal
+- What / which older thing it serves: `GET /api/ai-tasks/{id}` can answer 400 `unsupported-task` for a task whose kind this build does not know or cannot describe. Only a row of an older build (for example `topic_proposals`) is such a task.
+- Places: `src/features/ai/core/bot-task-kinds.ts:35-40` `describerOf` (`| null`); `src/features/ai/core/ai-task-read.ts:22,34`; `src/features/ai/http/ai-task-routes.ts` (400 of `readRoute`, `case "unsupported"` in the read handler)
+- Proof: a Grok Bot task is opened only for `digest`, `related_pick`, `tidy`, the X intake and the sample, and `describerOf` has a describer for each: X intake has `tasks.intake`, a purpose other than `work` has the sample, the rest are in `tasks.work`. An unreadable context is P19-3. Keep `unsupported` on the two routes that take an answer: there a bot can post an X intake task to the result route, or another task to the intake route.
+- Needs a step first: no open task of a removed kind (the same as P19-3)
+
+### P19-7 The executor check before a bot answer is stored
+- Kind: removal
+- What / which older thing it serves: `task.executor !== GROK_BOT_EXECUTOR` refuses an answer to a task that no Grok Bot holds. It is a second check behind the callback credential.
+- Places: `src/features/ai/core/bot-answer.ts:46` (and the import of `GROK_BOT_EXECUTOR`)
+- Proof: the row comes from `callbackTaskOf` (`callback-credential.ts:49`), which needs an equal `callback_hash`. Only `startBotTask` and `credentialRenewed` write a hash, both for Grok Bot tasks; a CLI task is stored with `callbackHash: null` (`ai-tasks.ts:61`), which equals nothing. So the left side is always false. There since 5cc6509f. I found no older build it serves; it is dead. The right side (`kind === null`) stays for an X intake task sent to this route.
+- Needs a step first: none
+
+### P19-8 The text of a bot's error is carried on and never read
+- Kind: removal
+- What / which older thing it serves: `StoredAnswer` holds the `text` of `{ "error": … }` for a log line that no longer has it.
+- Places: `src/features/ai/core/bot-answer.ts:31` (`readonly text: string`); `src/features/ai/http/ai-task-routes.ts:87` (`text: body.error`)
+- Proof: 5cc6509f logged `text: answer.text` in `grok-bot-error`; e06d162f took it out of the log line (`bot-answer.ts:49`). `intakeOf` reads only `answer.kind`. Keep the `error` member in `BotAnswerSchema` with its length limit: the current bot sends it with `task-error`, and it tells the two bodies apart.
+- Needs a step first: none
+
+### P19-9 A stored bot answer that no longer fits its task
+- Kind: removal
+- What / which older thing it serves: when the job applies an answer it parses it a second time and has a path, a refusal and a message for the case that it does not fit. Only an answer that another build stored can fail there.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23` ("The Grok Bot answer no longer fits its task"); `"no-json"` in `ENDS_AN_ANSWERED_TASK`, `src/core/ai-tasks/ai-task-lifecycle.ts:63`; its test `test/ai-task-lifecycle.test.ts:170`
+- Proof: `acceptBotAnswer` stores the parsed value (`bot-task-answering.ts:48`), and the job parses it with the schema built from the same stored context. The schemas of the three kinds accept their own output: `ModelDigestSchema`, `TidyAnswerSchema` and the Related pick only trim, drop invisible characters from a name, or check, so a second pass changes nothing. Nothing else writes `result` on an open task except to null it together with the answer. This `failedAiTask` call is the only one that gives `no-json` to an answered task: a CLI task has no `answered_at`, so `refuse` covers it. The second parse itself stays, because it gives the typed value; a failure should throw.
+- Needs a step first: no answered, unapplied bot task at the update
+
+### P19-10 `no-json` among the stored refusals of a test task
+- Kind: removal
+- What / which older thing it serves: `BotRefusalSchema` reads `no-json` from the row of a verification task, although no such row can hold it.
+- Places: `src/features/ai/core/bot-verify-wait.ts:29`
+- Proof: a verification task has no job, so `bot-task-apply.ts` never runs for it, and that is the only writer of `no-json` on a Grok Bot task (P19-9). The verdict `no-json` itself comes from `answeredDigest` (`:102`), not from the row. Remove it from the schema that reads the row and keep it in the type `BotVerdict`, or leave the one list as it is when the split costs more than it saves. The value serves no older build that I could name.
+- Needs a step first: none
+
+### P19-11 A saved Grok Bot address that the address rule refuses
+- Kind: unsure
+- What / which older thing it serves: each use checks the saved address again and has a state `refused` ("address not allowed") for it. Only an address saved under a looser rule of another build can reach it.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` and the two mappings at `:35-47`; `"refused"` in `GROK_BOT_UNREADY`, `src/core/contract/grok-bot-contract.ts:158`; `src/features/x/core/x-reader.ts:43` (`bot-address-refused`); `src/core/contract/x-read-note.ts:19,52`; `web/src/base/x-text.ts:30,53`; the words "the saved address fails the address rule" in `src/features/ai/http/grok-bot-routes.ts` (two routes)
+- Proof: `saveGrokBot` is the only writer of `grok_bot_settings`; its input passes the same pure function `allowedGrokBotUrl` (`grok-bot-contract.ts:46`), and the table is `secret`, so no Restore fills it. So nothing of today's build gives this state. Unsure only because the line also is a check before a key leaves the Instance, and the brief keeps checks that refuse. If the line stays as a plain refusal, the named state, the X note and its texts can still go. The result `refused` of a send stays: a public name that resolves to a private address gives it (`NetworkFailure`).
+- Needs a step first: save the Grok Bot address once more with today's build, or see that Settings shows it as connected
+
+### P19-12 Other names for the D1 database and the R2 bucket
+- Kind: unsure
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` let a deploy find resources that are not named after the Worker. Earlier builds created such resources (`cloudflare.names.json`, `tools/deploy-worker.ts`).
+- Places: `test/cloudflare-config.test.ts:64-69` and the two `stubEnv` lines at `:73-74`; `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md` ("If yours have other names, name them on every deploy")
+- Proof: b51bfc0e introduced them in the change that started to name every resource after its Worker, and its guide told owners of older copies to set them. Every deploy of today's build creates `<worker>` and `<worker>-files`. The one current case I see is an owner who gives the Worker a new name and wants to keep the library. No text names that case.
+- Needs a step first: read the names under Bindings of each of the owner's Workers. If one differs, move that library with an Export and a Restore first, or the next deploy starts an empty library.
+
+### P19-13 The test that migration 0001 can be added to a filled database
+- Kind: removal
+- What / which older thing it serves: it applies `0000_library.sql`, fills it, applies `0001_daily_copy.sql` and checks that the old Export and its job survive.
+- Places: `test/daily-copy-races.test.ts:221-259` and the imports only it uses (`readFileSync`, `join`, `DatabaseSync`)
+- Proof: the first half proves the conversion of a database of an older build. With one baseline neither file name exists in this form. The second half (one live Export of each kind, `exports_copy_check`) proves current rules: keep it against the single baseline.
+- Needs a step first: the single baseline (roadmap item 1)
+
+### P19-14 The Daily copy knows which build made it
+- Kind: removal, my choice
+- What / which older thing it serves: each copy stores a hash of the newest migration and record layout. A copy of another build counts as no copy, a run that another build started is ended, and a build older than the database starts none.
+- Places: tests `test/daily-copy-races.test.ts:187-203` ("not finished by another build"), `:205-218` ("a build that is older than the database"), `test/daily-copy.test.ts:36-46`, `:97-99` ("after an update of the database"); code `src/features/backup/core/daily-copy-rules.ts:12-18,35`, `daily-copy.ts:74-75` (`DATABASE_IS_OF_THIS_BUILD`, `copyLayout = layout`), `daily-copy.ts:71` (`<> 'replaced'`, for the part that comes from another layout), `export-format.ts` `buildLayout`; `docs/architecture/export-backup-and-restore.md:26`
+- Proof: within one build the hash is a constant and the newest applied migration is always the newest of the build, so these conditions change nothing. Two parts are current and must stay in another form: the empty `copy_layout` that the start of a Restore writes (`copiesNoLongerCurrent`, read in `daily-copy-status.ts:44` and by the due rule) marks copies of another library, and `inBucket` in `runWithCopyCheck` ends a run after a change of bucket.
+- He loses: a new copy at once after an update that changes the database. Until the next daily copy (up to 24 hours) the newest copy is one that only the previous build can restore. A copy that an update cuts in half could also be counted as good, so he would have to stop the Instance only while no copy runs.
+- Needs a step first: none
+
+### P19-15 The bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: Settings has a state of its own for a bot that reports a newer release than the Instance expects. That needs an Instance that is older than its bot.
+- Places: `src/features/ai/core/bot-install.ts:40-42`; `src/core/contract/bot-install-contract.ts` (`z.literal("ahead")`); `web/src/settings/bot-update-text.ts:44`; `test/bot-install.test.ts` (report `ahead`)
+- Proof: a bot installs only the release that the Instance names or the one its setup skill pins, and in one build both are `bot-v24` (`expected-bot-release.ts`, `bot/skills/threadsift-setup/SKILL.md:17`). So only a rolled back Instance, or a template newer than the Instance, reaches it. Without it the state would read `waits` ("an update waits"), which would be wrong for such a pair, so drop it only together with the decision that this pair is not supported.
+- Needs a step first: update the Instance and the bot to the same release
+
+### P19-16 The privacy rule for the removed design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype` was deleted from the repository. Its two private paths are still ignored, denied by the dev server, tested and named in the agent rules.
+- Places: `test/dev-server-files.test.ts:18`; `vite.web.config.ts:21-22`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:88` (the first half of the sentence; "all fetched content stays out of git" stays)
+- Proof: `design/` holds only `system/`; the last files of the prototype went with d320395e. No script or tool writes or reads `design/prototype`. The lines protect only untracked copies that a checkout of an older commit left behind.
+- Needs a step first: delete `design/prototype/` in every checkout of the owner (it holds his real saves), or move it out of the repository. Without the ignore lines a `git add` would publish it.
+
+## Looked old but stays
+- `src/features/ai/core/bot-release-wake.ts`, `bot-release-ready.ts`, `expected-bot-release.ts` and the states `waits`, `refused`, `skill-waits`: the normal way a bot gets its next release; they serve no particular older one. Roadmap item 3 replaces the sample task with a ping.
+- `src/features/ai/core/bot-task-start.ts:60` `lease-lost`: no lease exists any more, but the result is real (the input changed between the read and the insert, `test/bot-kinds-apply.test.ts`). Only the name is old.
+- `src/features/ai/core/bot-verify-wait.ts:94` `"unreachable"` for an unknown refusal: a new address or key saved during a test writes `abandoned`, which is not in the list.
+- `src/features/ai/core/bot-verify-wait.ts:120` `task === null`: the start of a Restore deletes the task during a test.
+- `src/features/ai/core/bot-task-kinds.ts:32` null for an unknown kind: an X intake task posted to the result route gets it.
+- `src/features/ai/core/grok-bot-post.ts:65-66` the key in two headers: an outside service reads it, and both were sent from the first version (11fba7c4). Nothing in the repository says which one Grok reads.
+- `src/features/ai/core/grok-bot-ping.ts` the kind `ping`: the script and skill of today answer it.
+- `src/features/ai/core/provider-row.ts:26` null read as unset: `chosenProviderWrite` stores null for an empty model or effort today.
+- `src/features/ai/core/callback-credential.ts:15` the `tst_` pattern: refuses malformed credentials.
+- `test/copy-bucket-fixtures.ts`, `test/daily-copy-races.test.ts:114` the empty `copy_layout`: the start of a Restore writes it.
+- `test/comment-view.test.ts:142` a parent that was not saved, and the cause `older`: a bot or the X API sends a reply without its parent, and a stored Digest can be older than the thread.
+- `test/cli-sign-in.test.ts:66` Claude Code before 2.1.354: an outside program in any version.
+- `test/codex-surface.test.ts:63` "the check before an update": checks a new Codex release, not an older Threadsift.
+- `test/cloudflare-config.test.ts:24-31` `keep_bindings`: an owner sets `SETUP_CODE` and the sealing key outside the configuration today.
+- `test/d1-migrations.test.ts`: proves the migration runner with the command of the deploy, also with one baseline.
+- `test/clock-set-back.test.ts`: a clock that was set back, not an older build.
+- `test/digest-key-retry.test.ts` "Older": an older Digest of the same Item.
+
+## Files
+- /home/user/ts-src/test/cli-sign-in.test.ts: read
+- /home/user/ts-src/test/clock-fixtures.ts: read
+- /home/user/ts-src/test/clock-set-back.test.ts: read
+- /home/user/ts-src/test/cloudflare-config.test.ts: read
+- /home/user/ts-src/test/codex-fixtures.ts: read
+- /home/user/ts-src/test/codex-outcome.test.ts: read
+- /home/user/ts-src/test/codex-pictures.test.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-answer.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-install.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-provider.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-release-ready.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-release-wake.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-step.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-task-answering.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-task-apply.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-task-kind.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-task-kinds.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-task-rows.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-task-send.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-task-start.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-verify-task.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-verify-wait.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-verify.ts: read
+- /home/user/ts-src/src/features/ai/core/callback-credential.ts: read
+- /home/user/ts-src/src/features/ai/core/expected-bot-release.ts: read
+- /home/user/ts-src/src/features/ai/core/grok-bot-ping.ts: read
+- /home/user/ts-src/src/features/ai/core/grok-bot-post.ts: read
+- /home/user/ts-src/test/codex-surface.test.ts: read
+- /home/user/ts-src/test/comment-view.test.ts: read
+- /home/user/ts-src/test/copy-bucket-fixtures.ts: read
+- /home/user/ts-src/test/correction.test.ts: read
+- /home/user/ts-src/test/credential-states.test.ts: read
+- /home/user/ts-src/test/d1-migrations.test.ts: read
+- /home/user/ts-src/test/daily-copy-races.test.ts: read
+- /home/user/ts-src/test/daily-copy.test.ts: read
+- /home/user/ts-src/test/database-calls.test.ts: read
+- /home/user/ts-src/test/database-calls.ts: read
+- /home/user/ts-src/test/database-connection.ts: read
+- /home/user/ts-src/test/declared-answers.test.ts: read
+- /home/user/ts-src/test/declared-answers.ts: read
+- /home/user/ts-src/test/delete-answers.test.ts: read
+- /home/user/ts-src/test/deleting-page.ts: read
+- /home/user/ts-src/test/demo-jobs.test.ts: read
+- /home/user/ts-src/test/dev-server-files.test.ts: read
+- /home/user/ts-src/test/digest-after-fetch.test.ts: read
+- /home/user/ts-src/test/digest-key-retry.test.ts: read
+- /home/user/ts-src/test/digest-model.test.ts: read
+- /home/user/ts-src/src/features/ai/core/grok-bot-ready.ts: read
+- /home/user/ts-src/src/features/ai/core/grok-bot-settings.ts: read
+- /home/user/ts-src/src/features/ai/core/grok-bot-task-test.ts: read
+- /home/user/ts-src/src/features/ai/core/guarded-outcome.ts: read
+- /home/user/ts-src/src/features/ai/core/provider-row.ts: read
+- /home/user/ts-src/src/features/ai/core/verify-model.ts: read

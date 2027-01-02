@@ -1,0 +1,168 @@
+# P26
+
+### P26-1 Lookup of Items stored under an older YouTube spelling
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` and the range scan in `link-naming.ts` find an Item whose `normalized_url` is another spelling of the same YouTube address (`youtube.com/watch?v=x&list=…`, `m.youtube.com/watch?v=x`). Builds before #899 (1 December 2026) stored those spellings, and until #1424 (29 December) a Paste could still store one of them.
+- Places: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:12-14` and `:107-113` (`Naming.addresses`), `:130-135` (`firstStored`); callers `src/features/paste/core/save-link.ts:98,242`, `page-save.ts:68`, `links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; tests `test/kernel-reads.test.ts:238-277`.
+- Proof: The commit that added it says so: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids" (72853412, #899). #1400 kept it only for "the spellings a Paste can store", and its test proved that with `https://m.youtube.com/watch?t=1&?v=abc123`. #1424 made `parseLink` normalize that address, and turned the assertion from "a Paste can store the mobile address" into the opposite. Every new Item now gets `parseLink(...).normalizedUrl`. I ran `parseLink` twice over 3,234 ordinary combinations of YouTube hosts, paths and queries: the second run never changed the result, so the exact match on `items.normalized_url` always finds the Item. The exact match has to stay, so `storedLink` becomes `parseLink` and the two reads become a plain `among(items.normalizedUrl, keys)`.
+- Limit of the proof: a malformed link in which a query part itself starts with `?` is not stable. `https://m.youtube.com/watch?t=1&??v=abc` is stored as `https://m.youtube.com/watch??v=abc`, and only parsing that again gives the normal address. A YouTube link with an empty last part, such as `https://youtu.be/?t=1&?`, is the same. Without the lookup, such a link and the clean link of the same video can make two Items. If that matters, make `youtubeAddress` stable (strip leading `?` in the filtered query) instead of keeping the scan.
+- Needs a step first: convert the stored `items.normalized_url` of old YouTube Items to the current spelling once, and merge or keep by hand the pairs that become equal (the column is the identity of an Item). Without it, a new Paste of such a video makes a second Item.
+
+### P26-2 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`, for resources named before the `cf` deploy
+- Kind: removal
+- What / which older thing it serves: They let a deploy bind a D1 database and an R2 bucket that do not carry the Worker's name. Only an Instance made while `wrangler.jsonc` or the earlier deploy tool named the resources has such names.
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234` (whole paragraph); `test/cloudflare-config.test.ts:64-81` (values `old-library`, `old-files`).
+- Proof: Today's build names both after the Worker (`name`, `${name}-files`), for the button and for a checkout (`docs/guides/self-hosting.md:177`, `:205`), so a deploy of this build never creates other names. The commit that added the variables (b51bfc0e, #1221) called its test "keeps the database and bucket that an older Instance names". #1400 only reworded that title to "uses the database and bucket that the environment names" and removed the guide section "Move an older GitHub copy to `cf`", the other place that used them. What is lost is the choice to bind an arbitrary existing database.
+- Needs a step first: on each of the owner's Cloudflare Instances, look under **Bindings** whether the database has the Worker's name and the bucket that name with `-files`. If not, move the library to a new Worker with Export and Restore before the variables go, or the next deploy starts with an empty library.
+
+### P26-3 Guide to restore a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: Sentences that send the reader to the image `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41` and to a deploy of that commit, to restore a zip made before #1441 and convert it.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip" to "deploy the new release to the same Worker."
+- Proof: They name one particular older build and need the conversion in `migrations/0002_one_digest.sql`, which goes with the single baseline (roadmap item 1). Added by 71e9f1fc (#1441). The sentence before them stays, because Restore really refuses a zip of another database, and so does the last part about giving a new Instance the four values only after the Restore.
+- Needs a step first: convert or throw away every kept zip and Daily copy from before the change, and make a fresh Export that restores.
+
+### P26-4 A new Daily copy at once after an update that changes the database
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` stores which schema made a copy, so that the first tick of a later build replaces a copy that it cannot restore. It serves no particular old version, but only a change of builds can trigger it.
+- Places: `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once."); `src/features/backup/core/daily-copy-rules.ts:16-18,35` (`currentLayout`, `copyIsCurrent`); `src/features/backup/core/daily-copy.ts:73-80`; `src/features/backup/core/export-job.ts:93-96`; `src/core/schema/export-tables.ts:44`.
+- Proof: Within one build `currentLayout` is a constant (the newest migration and the exported columns), so the comparison is always true for copies of this library and bucket. The commit message says "at once when the newest migration or the exported columns differ from those of the last good copy, because a Restore refuses a zip of another build" (51d299ff, #1432). `copyIsCurrent` also ends a copy that an older build started. One current use hangs on the same column: a Restore sets it to `''` (`src/core/export-runs/export-state.ts:115`) and `daily-copy-status.ts:44` then hides copies made before the Restore. That mark must stay in some form, for example as a flag.
+- He loses: after an update with a migration, up to a day in which no copy in the bucket can be restored by the new build.
+- Needs a step first: none. It changes the schema, so do it with the baseline.
+
+### P26-5 `reading` and `without` in the fixture of served reads
+- Kind: removal
+- What / which older thing it serves: Values for two query parameters of the removed shelf route.
+- Places: `test/served-reads.ts:38-39` (`SEEDED.reading`, `SEEDED.without`).
+- Proof: `SEEDED` is read only by the name of a path or query parameter of a served GET route. At a9df2f67 (#1402), which added the two lines, they were parameters of `src/features/item/http/shelf-routes.ts`. That file is gone and no route in `src` declares a parameter with either name. The list parameters today are `q`, `topic`, `tag`, `source`, `view`, `url`, `sort` and `cursor` (`src/http/route-input.ts`). The other keys of `SEEDED` are still used.
+- Needs a step first: none
+
+### P26-6 The exception for GET routes that answer a HEAD with 405
+- Kind: removal
+- What / which older thing it serves: The HEAD test skips routes whose GET declares a 405. The only such route was the callback of the removed OpenRouter connection.
+- Places: `test/served-routes.test.ts:22` (`RefusesOtherMethods`) and `:154-156` (`answersHead`; use `reads` instead).
+- Proof: No route in `src` declares a 405 any more: the only 405 is the general answer in `src/http/refusals.ts:36`, which the document does not describe. The last declaration went with 6a584e54 (#1439, "keep only Claude Code, Codex and Grok Bot as Providers"), and it came with the OpenRouter callback (cdca9772, 0c2a2740). The filter therefore removes nothing.
+- Needs a step first: none
+
+### P26-7 `MultiEdit` in the lint hook
+- Kind: removal
+- What / which older thing it serves: The name of an edit tool of older Claude Code versions.
+- Places: `.claude/settings.json:29` (`"matcher": "Edit|MultiEdit|Write"`).
+- Proof: Claude Code's current tool list (https://code.claude.com/docs/en/tools-reference.md, read on 1 January 2027) has `Edit`, `Write` and `NotebookEdit` and no `MultiEdit`, so nothing can match that word. `Edit|Write` keeps the hook as it is.
+- Needs a step first: none
+
+### P26-8 The `data-sort` attribute
+- Kind: removal
+- What / which older thing it serves: The app writes the sort order as an attribute on its root element, as it does for the look. Nothing reads it; no older reader was found in the history either.
+- Places: `design/system/settings-table.ts:52` (`attribute: "data-sort"`) and `:53` (`look: false` of the same row); `design/system/settings.ts:79-81` (`rootAttributes` goes over all `SETTINGS`, `LOOK_ROWS` is enough); `design/system/tokens.css:4` (the name in the comment).
+- Proof: No stylesheet, script, test or tool holds `[data-sort` or reads the attribute; `git log -S'[data-sort'` finds no commit that ever did. The sort reaches the list through `settings.sort` (`web/src/app/Library.tsx:39`, `web/src/library/SortSelect.tsx`). `look` of this row is never read, because the only reader filters `LOOK_ROWS` (`web/src/look/use-settings.ts:136`), which does not hold `SORT`.
+- Needs a step first: none
+
+### P26-9 A file as a field of a share
+- Kind: removal
+- What / which older thing it serves: `FieldSchema` turns an uploaded file into an empty text. No build ever asked a phone to share a file here.
+- Places: `src/features/paste/http/share-fields.ts:5` (`z.file().transform(() => "")`).
+- Proof: The manifest sends `application/x-www-form-urlencoded` with three texts (`web/public/manifest.webmanifest:22-27`), and has done so since the first version (9bc35fc5, #84). That encoding cannot carry a file, and no page of the app posts to `/share`. Without the branch, a foreign multipart form with a file fails the schema, `fieldsOf` returns null, and the answer is the existing redirect with `notice=invalid`.
+- Needs a step first: none
+
+### P26-10 Link fields in the address of a `GET /share`
+- Kind: unsure
+- What / which older thing it serves: `GET /share?url=…` opens the library with the link in the paste box. No part of today's build makes such an address.
+- Places: `src/features/paste/http/share-fields.ts:10-12`; `src/features/paste/http/share-routes.ts:80`.
+- Proof: The manifest shares by POST only, since the first version, and no doc names the GET form. The GET route itself has a current case: after a sign-in page of Cloudflare Access, a browser can come back to `/share` with a GET and no fields, and then gets the redirect with `notice=empty`; `smoke/document-checks.ts:17` checks the 303. So only the reading of the query is in doubt. I cannot tell whether the owner uses a bookmark or a phone shortcut with that address.
+- Needs a step first: the owner says whether he has such a bookmark or shortcut.
+
+### P26-11 The named import cursor beside the bookmark window
+- Kind: unsure
+- What / which older thing it serves: A batch may store a text under a name (`import: {name, cursor, previous, previousUpdatedAt}`), and `GET /api/imports/{name}` reads it back. The bot up to `bot-v15` kept its X bookmark position there; since #911 it uses the bookmark window.
+- Places: `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/core/import-cursor.ts` (whole file); `src/core/contract/import-contract.ts:5-7,11-38,64,68-72` (the bookmark parts of the file stay); `import` in `src/core/contract/batch-wire.ts:21,33`, `src/features/paste/core/batch-paste.ts:39` and `src/features/paste/http/batch-routes.ts:41,51,62`; table `imports` in `src/core/schema/import-tables.ts:7` and `src/features/backup/core/backup-tables.ts:151`; in this share `test/served-reads.test.ts:28`.
+- Proof: No client in the repository sends `import` or calls `GET /api/imports/{name}`: the bot's script calls only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`, stored in the separate table `bookmark_window`), and the Extension, the web app and `skills/threadsift-api/SKILL.md` do not name it. a6bbff8a (#911) says "Keep the legacy cursor separate while the new skill is staged" and "Bootstrap from the single-id stop position used by bot-v15". The doubt: the batch route is part of the documented API for agents, and its description offers `import` to any caller. The read side is not under `/api/v1`, so the document for agents does not show it, which suggests a leftover and not a planned feature.
+- Needs a step first: the owner confirms that no agent or script of his sends `import`. The table goes with the baseline.
+
+## Looked old but stays
+- `src/core/contract/share-addresses.ts:45-53`, the second `videoId` call in `youtubeAddress`: needed today, `?t=1&?v=abc` shows its id only after the filter (#1424).
+- `src/core/contract/share-addresses.ts:1-13`, the YouTube and Spotify hosts: links that people paste today.
+- `src/features/paste/core/short-link-aliases.ts` and `item_aliases.address`: a short link pasted again reaches its Item and is fetched at the saved address.
+- `design/system/settings.ts:30-51`, value by value reading of the browser's cache: `cacheChoices` writes partial objects today, and storage can be damaged.
+- `tools/screenshots/session.ts:18-31`, cache and waiting choices together: the waiting choice keeps the Instance's own look from replacing the one that the picture needs.
+- `web/src/kit/SettingsForm.tsx:38,97,108`, classes `ai-form`, `ai-actions`, `fld-help` outside a setting: the Bot setup page uses the same form (`web/src/grok-bot/WebhookForm.tsx`).
+- `src/features/item/core/settle.ts:76,78`, `content === null` and `unread`: a Reddit oEmbed answer and a page too large to read.
+- `src/targets/shared/settings.ts:13-14`, `THREADSIFT_X_API_ORIGIN` and `THREADSIFT_BOT_RELEASE_ORIGIN`: the tests use them to keep calls away from X and GitHub.
+- `test/served-reads.test.ts:27`, `GET /api/imports/x-bookmarks-marker`: the bot's script calls it today (for `/api/imports/x` see P26-11).
+- `test/served-routes.test.ts:87-121`, words of OpenAPI 3.0: they check what the generator writes today.
+- `docs/guides/self-hosting.md:179`, the deploy command without `--force`: an owner can skip step 4 of the README today.
+- `docs/guides/self-hosting.md:242`, a GitHub copy without the update workflow: Cloudflare's button made such a copy of a normal release (3454599e).
+- `docs/guides/self-hosting.md:20-27`, old and new secret key: the owner can change the key in one build.
+- `bot/setup.md:14`, "The template carries no routine, so steps 7 and 8 create both": true of the template that the README publishes now.
+- `bot/setup.md:12`, deleting `alerted-not-configured`: the skill of this release writes that file.
+- `web/src/settings/settings.css:35,59`, `:has(.pg-title)`: always true, but it was so when it was written, so it is style and not a leftover.
+
+## Files
+- docs/guides/self-hosting.md: read
+- src/http/sender.ts: read
+- web/src/kit/sending-context.ts: read
+- tools/sample-instance/sequence.ts: read
+- web/src/kit/SequencedAnnouncement.tsx: read
+- web/src/base/serial-queue.ts: read
+- tools/screenshots/serve.ts: read
+- tools/ui-notes/serve.ts: read
+- src/http/served-document.ts: read
+- test/served-reads.test.ts: read
+- test/served-reads.ts: read
+- test/served-routes.test.ts: read
+- web/src/library/service-text.ts: read
+- web/src/library/ServiceLines.tsx: read
+- src/http/session-cookie.ts: read
+- test/session-first-read.test.ts: read
+- test/session-fixtures.ts: read
+- test/session-revocation.test.ts: read
+- web/src/data/session-state.ts: read
+- test/session-unreachable.test.ts: read
+- tools/screenshots/session.ts: read
+- src/features/access/core/sessions.ts: read
+- web/src/base/setting-context.ts: read
+- web/src/base/setting-exceptions.ts: read
+- web/src/look/setting-ids.ts: read
+- web/src/data/setting-save.ts: read
+- web/src/settings/SettingIcon.tsx: read
+- web/src/kit/SettingParts.tsx: read
+- test/settings-frame.ts: read
+- web/src/settings/settings-load-types.ts: read
+- web/src/settings/settings-reads.ts: read
+- extension/entrypoints/options/settings-section.ts: read
+- design/system/settings-table.ts: read
+- web/src/base/settings-text.ts: read
+- web/src/settings/settings.css: read
+- .claude/settings.json: read
+- .vscode/settings.json: read
+- design/system/settings.ts: read
+- extension/lib/settings.ts: read
+- src/targets/shared/settings.ts: read
+- web/src/settings/SettingsColumns.tsx: read
+- web/src/kit/SettingsForm.tsx: read
+- web/src/settings/SettingsList.tsx: read
+- web/src/settings/SettingsPage.tsx: read
+- web/src/settings/SettingsSection.tsx: read
+- web/src/settings/SettingsSections.tsx: read
+- src/features/item/core/settle.ts: read
+- web/src/kit/SettledAnnouncement.tsx: read
+- .agents/setup: read
+- src/core/contract/setup-code.ts: read
+- src/targets/node/setup-code.ts: read
+- bot/setup.md: read
+- web/src/access/SetupScreen.tsx: read
+- bot/SHA256SUMS: read
+- src/core/contract/share-address.ts: read
+- src/core/contract/share-addresses.ts: read
+- src/features/paste/http/share-fields.ts: read
+- src/features/paste/http/share-routes.ts: read
+- src/features/paste/http/share-trust.ts: read
+- test/share.test.ts: read
+- src/core/contract/shared-link.ts: read
+- web/src/frame/SharedItem.tsx: read
+- tools/screenshots/sheet.ts: read
+- web/src/frame/shell-context.ts: read
+- tools/screenshots/shoot.ts: read
+- test/short-link-alias.test.ts: read
+- src/features/paste/core/short-link-aliases.ts: read
+- test/short-link-fixtures.ts: read

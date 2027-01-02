@@ -1,0 +1,56 @@
+<!-- nearest known entries: T17-2, T19-5, R1-T19-3, R3-T17-1; places not in those: test/bot-script-events.test.ts:143-156; places in no known entry at all: test/bot-script-events.test.ts:143 -->
+### H12-22 Notice that the bot is newer than the Instance
+- Kind: removal, my choice
+- What / which older thing it serves: A bot beside an Instance that expects an older bot release.
+- Places: `bot/scripts/threadsift.sh:409` (kind `older`), `:812`, `:826-833`, `:853`, `:879-883`; `bot/update.md:6`; `bot/skills/threadsift-setup/SKILL.md:21,23`; `bot/skills/threadsift/SKILL.md:43,180-181`; `test/bot-script-events.test.ts:143-156`.
+- Proof: It needs an Instance of an older build. He loses only the message. The refusal to install an older release over a newer one should stay.
+- Needs a step first: A bot release, because the script is installed on the Bot.
+
+<!-- nearest known entries: T17-2, R3-T17-1, T19-5, R1-T19-3; places not in those: test/bot-script-events.test.ts:143-156; places in no known entry at all: test/bot-script-events.test.ts:143 -->
+### P09-11 Bot handling of an Instance that expects an older release
+- Kind: removal, my choice
+- What: a word, a once-only alert, its state files and chat texts for a bot that is newer than the Instance expects, which happens after the Instance was rolled back or when two Instances share the bot's computer.
+- Places: `bot/scripts/threadsift.sh:409` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:828`, `:881-882`; `bot/update.md:6`; `bot/skills/threadsift/SKILL.md:43,181`; `bot/skills/threadsift-setup/SKILL.md:23`; `src/features/ai/core/bot-install.ts:40-42` (state `ahead`); `web/src/settings/bot-update-text.ts:44`; `test/bot-script-events.test.ts:143-156`
+- Proof: with one Instance and one bot of today the two tags are equal. The refusal itself (`settled`, `:853`) stays. Without the rest, `update` can print `current`. He loses the message that explains why the bot did not move back.
+- Needs a step first: none
+
+<!-- nearest known entries: T17-1, R1-T14-1, T14-4, T19-9; places not in those: bot/scripts/threadsift.sh:497-514; places in no known entry at all: bot/scripts/threadsift.sh:497 -->
+### P17-14 The release wake sends a sample Digest task
+- Kind: removal
+- What: to make the bot look for a newer release, the Instance sends it a full sample Digest task and throws the answer away. That serves installed scripts that ask for an update only after an answered task, not after a ping.
+- Places: `test/bot-release-wake.test.ts:7,69` (`BOT_TASK_KINDS.sample`); `src/features/ai/core/bot-release-wake.ts:51-77`; in the script, `bot/scripts/threadsift.sh:497-514` ends a ping without an update.
+- Proof: the wake needs no answer. Item 3 of the roadmap plans the ping. The wake itself is the normal way to update and stays, and so do its waits and the check of the published hash.
+- Needs a step first: release and install a bot script that looks for an update on a ping
+
+<!-- nearest known entries: T17-1, T17-2, T19-10, T21-5; places not in those: threadsift.sh:739; places in no known entry at all: threadsift.sh:739 -->
+### Q11-17 Waiting until the bot tag can be read
+- Kind: removal, my choice
+- What / which older thing it serves: before it wakes the bot, the Instance checks on GitHub that the expected tag exists. This covers an Instance that is deployed before its bot tag is pushed.
+- Places: `src/features/ai/core/bot-release-ready.ts:9-27,30` (`releasePublished`); the setting `THREADSIFT_BOT_RELEASE_ORIGIN` in `src/targets/shared/public-origin.ts:39-48`, `src/targets/shared/settings.ts:14,32,54`, `src/targets/shared/ports.ts:28`, `src/core/contract/instance-config.ts:15`, `test/instance.ts:49,153`; `bot/README.md:29` (last sentences); the 404 answer `waits` in `threadsift.sh:739,875` and `bot/update.md:8`.
+- Proof: The change lands on `main` first and the tag follows (`docs/architecture/extension-and-threadsift-bot.md`, "Release"), so the gap is real. It is only a matter of order: with the tag pushed before the deploy, the check always succeeds. What he loses: when he deploys first, the one wake for that release is used up. The bot then updates after its next ordinary task or bookmark sync, or when he says "update threadsift".
+- Needs a step first: make "push the bot tag, then deploy" the written order.
+
+<!-- nearest known entries: T17-1, T30-4, R1-T25-3, T16-5; places not in those: none; places in no known entry at all: none -->
+### Q12-6 Waking the bot for a new release
+- Kind: removal (named in roadmap item 3)
+- What / which older thing it serves: After an update the Instance sends the bot an empty task so that an older bot fetches the new release.
+- Places: `src/features/ai/core/bot-release-wake.ts`, `bot-release-ready.ts`, `expected-bot-release.ts`, `bot-task-start.ts:46`, `ai-task-writes.ts:14`, `ai-task-lifecycle.ts:148`; `src/core/schema/ai-task-tables.ts:7,30` (purpose `release-wake`, column `release`, its check); `src/core/compose/tick.ts:3`. Tests: `bot-release-wake.test.ts`, `ai-task-lifecycle.test.ts:287`.
+- Proof: With a bot of today's release there is nothing to wake. What he loses: the bot no longer updates on its own soon after a deploy; he updates it by hand or at its next routine.
+- Needs a step first: bring the bot to the current release. The column and the check go with the new baseline (Q12-10).
+
+<!-- nearest known entries: T17-2, R3-T17-1, R1-T19-3, T19-1; places not in those: bot-script-events.test.ts:143; places in no known entry at all: bot-script-events.test.ts:143 -->
+### Q12-7 Update states and self-update of the bot
+- Kind: removal, my choice
+- What / which older thing it serves: The Instance compares the bot's reported release with the expected one, shows the difference and lets the bot install the newer one. It serves a bot that is older, or newer, than the Instance.
+- Places: `src/features/ai/core/bot-install.ts` `stateOf` (`skill-waits`, `ahead`, `refused`, `waits`); `web/src/settings/bot-update-text.ts:12,44`; routes `/api/settings/bot-update` and `/api/bot/install`; `bot/scripts/threadsift.sh:409,480` and its commands `update`, `notice`, `skill-staged`, `skill-saved` with the state files `refused`, `older`, `routines`. Tests: `bot-install.test.ts`, `bot-script-events.test.ts:143` "never moves back to an older release…", `bot-script-links.test.ts` (version `bot-v14`).
+- Proof: With one release on both sides only `unreported` and `current` occur. What he loses: an automatic, checked update, and the sign in Settings that the bot is out of date. He would install each bot release by hand.
+- Needs a step first: bring the bot to the release that no longer has the commands.
+
+<!-- nearest known entries: T17-1, R1-T19-3, T19-5, R1-T25-3; places not in those: src/core/schema/ai-task-tables.ts:28-39; places in no known entry at all: src/core/schema/ai-task-tables.ts:28 -->
+### Q2-15 Waking the Bot for a release with a throw-away Digest
+- Kind: removal
+- What / which older thing it serves: Bot versions that look for an update only after they answered a task, and not on a ping.
+- Places: `src/features/ai/core/bot-release-wake.ts`, `bot-release-ready.ts`, `wakeOwner` in `bot-task-start.ts`, `src/core/compose/tick.ts:45`; purpose `release-wake` and the column `release` (`src/core/schema/ai-task-tables.ts:28-39`); `ai-task-lifecycle.ts` (`abandonedBotTasks`, the exception for `release-wake`)
+- Proof: the result of this task is thrown away; its one effect is that the script runs its update step. Roadmap item 3 replaces it with the ping. What must remain is some way to wake a Bot that reports an older release, unless the owner says "update threadsift" himself.
+- Needs a step first: a Bot release that updates on a ping, installed and reported
+

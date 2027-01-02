@@ -1,0 +1,225 @@
+# H08
+
+### H08-1 Lookups by superseded YouTube keys
+- Kind: removal
+- What: Save, search and budget checks try older stored spellings of a video or other YouTube URL.
+- Places: `src/core/contract/share-addresses.ts:63` storedAddressPaths, `src/core/kernel/link-naming.ts:22` storedAddressesRead, :36 storedAddresses, :47 matchingAddresses, :85 addressesOf, :94 storedLink, :101 namingOf, :130 firstStored. Callers in `src/features/item/core/item-filters.ts:63`, `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98` and :242, `src/features/access/core/agent-token-budget.ts:164`. Fixtures in `test/kernel-reads.test.ts:238`, `test/item-list-order.test.ts:122`.
+- Proof: 72853412 expressly retained old stored keys. Current youtubeAddress at `src/core/contract/share-addresses.ts:43` collapses recognized video addresses to the watch key and filters other queries. The path ranges, mobile variant, reparse of nonmatches and exact-then-lowest-id ranking change the result only with a differently stored spelling. Keep normalization of incoming URLs, exact existence checks, original addresses and actual short-link aliases from 80977852.
+- Needs a step first: inspect and convert stored keys on every Instance offline. Resolve collisions preserving library content, Notes, Highlights and alias targets. Verify normalization round trips and refuse incompatible keys at Restore (`src/features/backup/core/restore-rules.ts:92`), which otherwise can reintroduce them. Make and test new Exports.
+
+### H08-2 Unread identity link
+- Kind: removal
+- What: The identity variant returns a second representation with the preferred stored URL.
+- Places: `src/core/kernel/link-naming.ts:14` Naming, :107–112 namingOf, :134 namedItem.
+- Proof: The filter at `src/features/item/core/item-filters.ts:63` passes the naming through. namedItem reads addresses or shortLink only. The local best and copied link can go independently of H08-1.
+- Needs a step first: none
+
+### H08-3 Second close of an X verification job
+- Kind: removal
+- What: queuedVerification closes the job a second time before opening its replacement.
+- Places: `src/features/x/core/x-verify-store.ts:44`, `src/core/jobs/job-close.ts:83` closeVerifyJob, `test/x-verify-job.test.ts:209`.
+- Proof: aa51d417 required a fresh job for each answer. The sole production caller, storedIntake at `src/features/x/core/x-intake-writes.ts:55`, already runs readingStopped in the same write list. That closes both intake kinds including x_verify (`src/features/item/core/item-reading.ts:20`, `src/core/jobs/job-close.ts:66`, `src/core/contract/job-contract.ts:1`). No job opens between closes. Exercise replacement through the full write list in the test. Keep the first close and fresh job.
+- Needs a step first: none
+
+### H08-4 In-place replacement of X verification data
+- Kind: removal
+- What: verificationStarted can overwrite an existing row and increment its revision.
+- Places: `src/core/x-verifications/x-verification-rows.ts:24`–28, `test/x-verifications.test.ts:82` and :128, `test/x-verify-job.test.ts:216`.
+- Proof: readingStopped also deletes this item's verification at `src/features/item/core/item-reading.ts:13` and :22 immediately before the only insert at `src/features/x/core/x-verify-store.ts:43`. Direct repeated starts in tests skip that delete. A plain insert still rejects an unexpected conflict.
+- Needs a step first: none
+
+### H08-5 X answer revision after replacement moved to jobs
+- Kind: removal
+- What: The verification row carries a version through reads, progress, withdrawal and publication.
+- Places: `src/core/schema/x-verification-tables.ts:10`, `src/core/x-verifications/x-verification-read.ts:14` and :22, `src/core/x-verifications/x-verification-rows.ts:12`, :42 and :51, `src/features/x/core/x-verify-store.ts:52`, `src/features/x/core/x-verify-job.ts:47`, `src/features/x/core/x-verify-publish.ts:24` and :95, `test/x-intake-rows.ts:50`.
+- Proof: H08-4 is the only increment. Each production insertion starts at zero and progress leaves it there. Zero cannot distinguish answers. aa51d417 gives them different jobs and the claim is checked on completion and retry (`src/core/jobs/job-rows.ts:73`, `src/core/jobs/job-finish.ts:87` and :125). Preserve claim, row presence/absence, unreadable-data and reply-count guards. Do not equate missing with version zero.
+- Needs a step first: finish pending verifications and drain claims before dropping the column in the baseline, or carry pending work over with its job intact. Adjust the verification-specific input and exhaustion handling at `src/features/x/core/x-verify-job.ts:75`–77. Keep other jobs' generation checks.
+
+### H08-6 Pending posts returned only to a test
+- Kind: removal
+- What: The asking result exposes the full pending array.
+- Places: `src/features/x/core/x-verify-state.ts:14`, :66 and :97, `test/x-verify.test.ts:48`.
+- Proof: The job and publisher branch on kind. sliceOf calculates the work independently with a request limit. Only the test reads progress.pending. Keep the pending check and test actual slice selection.
+- Needs a step first: none
+
+### H08-7 Starting a verification attempt with a finished verdict
+- Kind: unsure
+- What: An attempt can publish or refuse directly from judgments already stored.
+- Places: `src/features/x/core/x-verify-job.ts:68`, `src/features/x/core/x-verify-state.ts:85`, `test/x-verify-stored-fixtures.ts:44`, `test/x-verify-job.test.ts:60`.
+- Proof: Initial judgments cover impossible replies. The slice at `src/features/x/core/x-verify-job.ts:37` ends immediately on a terminal verdict and :47 persists only unfinished progress. Tests seed completed judgments. Verify that accepted malformed or duplicate post IDs and stored thread changes cannot alter the next verdict before removing the branch. Keep corrupt-input refusal and the separate retry after a failed publish guard.
+- Needs a step first: check those invariants and finish existing verifications.
+
+### H08-8 Three pre-v1 bot addresses
+- Kind: removal
+- What: The server remaps /api/items, /api/items/batch and /api/topics for the installed script.
+- Places: `src/http/app.ts:15`–27 BOT_ADDRESSES, servedPath and getPath, `src/targets/node/index.ts:7` and :22, `bot/scripts/threadsift.sh:31`–37, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: fc8e5564 and `roadmap.md:27` identify the exception. Check, topics, search, save and bookmarks-send can call the same handlers under /api/v1. Remove the exception and both routing adaptations, keeping normal path handling and unrelated private endpoints. Ordinary routing rejects an obsolete address.
+- Needs a step first: pause routines, release and install the matching script and skill with updated hashes on every bot, verify against both targets, then remove the aliases and resume.
+
+### H08-9 Tidy sent as proposals
+- Kind: removal
+- What: Both task notification and task read translate tidy to the installed skill's proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` kindForBot, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`, `bot/skills/threadsift/SKILL.md:61`.
+- Proof: The job contract uses tidy (`src/core/contract/job-contract.ts:24`). The alias changes only what the bot sees. Send tidy on both paths and teach the skill that name as planned at `roadmap.md:27`.
+- Needs a step first: settle outstanding bot work and callbacks and switch the installed skill and Instances together.
+
+### H08-10 Retired bot kinds and closed-task fixture
+- Kind: removal
+- What: The skill also instructs the bot to answer topic_overview, topic_proposals and disagreement_proposals. A test manufactures a closed topic_proposals task.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `test/bot-task-route.test.ts:128`–132.
+- Proof: `migrations/0002_one_digest.sql:38` and :97 remove these jobs and tasks. No current work kind creates them. Test late callbacks with a current closed task and preserve rejection of unknown kinds. The fourth old word proposals goes with H08-9.
+- Needs a step first: clear outstanding old callbacks and update installed skills.
+
+### H08-11 Summary in the bot Digest example
+- Kind: removal
+- What: The example teaches the bot to send the retired summary field.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44`.
+- Proof: SuppliedDigestSchema at `src/core/contract/digest-schema.ts:27` omits it. Parsing the example strips the extra key. `migrations/0002_one_digest.sql:103`–105 and :204–208 remove stored summaries. Keep the instruction against summarizing verbatim X text.
+- Needs a step first: include the corrected example in the installed skill update.
+
+### H08-12 Bot dependence on exact scope sentences
+- Kind: removal
+- What: The script and architecture rule freeze English read and delete refusal messages.
+- Places: `bot/scripts/threadsift.sh:47`, :57–60, `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: Both handlers already distinguish the missing scope in JSON (`src/http/token-scopes.ts:40`, `src/features/paste/core/paste-refusal.ts:130`, `src/core/contract/error-wire.ts:33`). Use that on 403 to preserve add-only check success, diagnostics and saved-copy-kept. The install-token 403 at :59 has a separate meaning and still needs its discriminator. Keep human error messages.
+- Needs a step first: update installed scripts before releasing the two sentences from the rule.
+
+### H08-13 Named Import cursor after the screen changed
+- Kind: unsure
+- What: The optional import object, named cursor endpoint and stored cursors appear to outlive the bundled resumable importer.
+- Places: `src/core/contract/import-contract.ts:25`, `src/features/paste/core/import-cursor.ts:24`, `src/features/paste/http/import-route.ts:17`, `src/features/paste/http/batch-routes.ts:41`, `src/core/schema/import-tables.ts:6`, `test/batch.test.ts:170`, `test/restoring.test.ts:41`, `test/token-budget.test.ts:66`, `src/features/backup/http/restore-route-text.ts:71`.
+- Proof: 681bacbc, 418af93a and 3628005e protected cursor updates. 623d12bd retained them for the bot. Today's web client builds links only (`web/src/paste/batch-api.ts:23`, `src/core/contract/import-list.ts:33`). The bot uses a distinct bookmark window and marker (`bot/scripts/threadsift.sh:35`, :203 and :237). But the public batch contract still offers named imports to independent callers. Removing it would lose their checkpoint and concurrency protection. Keep previous/null/timestamp checks while it exists.
+- Needs a step first: establish whether independent agents still get this API. If retired, preserve or finish saved runs and account for cursor rows in backup, restore, emptiness and budget checks. Keep bookmark windows.
+
+### H08-14 Impossible CSV capture failures
+- Kind: removal
+- What: csvRecords can break on no match or missing groups and supply an empty value when neither capture exists.
+- Places: `src/core/contract/import-list.ts:17` CSV_FIELD and :44–49.
+- Proof: At every loop position the bare alternative consumes through the next separator or end, including malformed quotes and empty cells. The regex always has named groups and one of quoted or bare participates. Keep the bare alternative and missing-column handling.
+- Needs a step first: none
+
+### H08-15 Impossible bookmark capture and entity defaults
+- Kind: removal
+- What: bookmarkedAddresses supplies a missing address and passes an unmapped matched entity through.
+- Places: `src/core/contract/import-list.ts:21`–31 and :95–97.
+- Proof: Each BOOKMARK match includes address even for an empty href. ESCAPED matches exactly the five keys of PLAIN. Other entities never enter the callback.
+- Needs a step first: none
+
+### H08-16 Migration chain and historical conversions
+- Kind: removal
+- What: Fresh installs build obsolete Reddit session, Digest, proposal and weekly work structures before dismantling them.
+- Places: `migrations/0000_library.sql:140`, :265, :408, :614 and :1133, `migrations/0002_one_digest.sql:38`, :97–121, :151 and :204, `migrations/meta/_journal.json:1`, `test/one-digest-migration.test.ts:36`–65.
+- Proof: The old Reddit refusal tracking of db9139f9 and proposal/overview work of 5130fbc6, 7e17053b and 56271dad have no equivalent current writer for those old tables. The migration test starts from the removed schema. Replace 0000 through 0008 and their journal history with the final baseline, including current triggers, constraints and snapshot. Keep the migration runner and fresh-install tests.
+- Needs a step first: follow `roadmap.md:7` with owner approval. Finish or cancel running Restores, drain work, back up every real database and files, convert once and align migration records. Verify a fresh Export restores before retiring any recovery path.
+
+### H08-17 Instructions for pre-Digest recovery
+- Kind: removal
+- What: The guide pins an old container image and explains deploying that commit as a Worker and upgrading the restored database.
+- Places: `docs/guides/self-hosting.md:167`.
+- Proof: The sha-0bc2eac0… route relies on the conversion in H08-16. A new baseline cannot upgrade that database by starting the new image. Keep the same-layout requirement and warning about copying an empty library.
+- Needs a step first: recover or convert any needed pre-change copies while that path works and verify replacements.
+
+### H08-18 Restore-then-upgrade advice
+- Kind: removal
+- What: Both refusal messages and the architecture guide promise conversion by updating the restoring Instance.
+- Places: `web/src/settings/restore-text.ts:106` and :133, `docs/architecture/export-backup-and-restore.md:36`, `docs/guides/self-hosting.md:167`.
+- Proof: After the baseline reset that promise no longer holds for earlier releases. Keep other-release and other-build rejection, how to cancel a held Restore and how to select a compatible zip.
+- Needs a step first: H08-16 and verified replacement backups.
+
+### H08-19 Changing migration during a single Restore turn
+- Kind: removal, my choice
+- What: The worker reads the migration for each unit and can replace a cached release within one turn.
+- Places: `src/features/backup/core/restore-job.ts:48`, :57, :111 and :132, `src/features/backup/core/restore-check-unit.ts:49`–65, `docs/architecture/export-backup-and-restore.md:36`–38, `test/restore-steps.test.ts:90` and :101.
+- Proof: The same OpenedZip lives for one job turn. Only a migration change mid-turn requires another cache key. Reading once per turn loses immediate detection during a rolling update and could let an old worker write after a migration. Keep fresh manifest and layout verification on opening, failed-read retry and run/claim checks per unit.
+- Needs a step first: finish or cancel Restores and stop all workers before migrations, including on Cloudflare. Retain the protection if overlapping execution cannot be excluded.
+
+### H08-20 Held Restore labels for pre-write failures
+- Kind: removal
+- What: heldRefusalLabel handles eleven failures by saying nothing was restored.
+- Places: `web/src/settings/restore-text.ts:144`–155 and :183, `src/core/contract/restore-contract.ts:269`.
+- Proof: `src/features/backup/core/restore-state.ts:176` derives holdsLibrary from wrote. checkUnit at `src/features/backup/core/restore-check-unit.ts:122` runs before record writes. Afterwards verifiedRelease at :116 converts only other-release and other-build into refusals. Other failures throw for retries. Narrow the held combination and retain all ordinary pre-write refusal messages.
+- Needs a step first: check existing failed runs and cancel held ones before narrowing the wire combination.
+
+### H08-21 Automatic Daily copy after a layout change
+- Kind: removal, my choice
+- What: The schedule disregards a recent success or failure in the same bucket when its layout hash differs.
+- Places: `src/features/backup/core/daily-copy.ts:69`–81, `src/features/backup/core/daily-copy-rules.ts:16`, `src/features/backup/core/export-format.ts:137`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: With one build, migration, format and table columns are constant. Removing just this scheduling distinction loses the immediate replacement of an incompatible backup after an update. Keep refusal of mismatched runs before upload, bucket identity and the Restore invalidation at `src/core/export-runs/export-state.ts:115`. A cleared layout after Restore still has to force a new copy.
+- Needs a step first: make and verify a compatible backup on every layout change or accept the delay. Do not drop the shared field while it still guards current behavior.
+
+### H08-22 Missing migration result row
+- Kind: removal
+- What: standingOf falls back to null for an absent result row.
+- Places: `src/features/backup/core/restore-job.ts:58`, `src/features/backup/core/export-format.ts:161`–164.
+- Proof: migrationRead selects from (select 1). The scalar max can itself be null, but a successful query always returns one row. Preserve that nullable name.
+- Needs a step first: none
+
+### H08-23 Missing Restore transaction predicate
+- Kind: removal
+- What: A second holding(job) is supplied if the conjunction is undefined.
+- Places: `src/features/backup/core/restore-job.ts:83`, `src/core/jobs/job-rows.ts:73`.
+- Proof: Drizzle and always receives the first SQL predicate even without a precondition. Only the nullish fallback is dead. Keep both actual fences.
+- Needs a step first: none
+
+### H08-24 Empty single-link settlement
+- Kind: removal
+- What: A missing first result is treated as an overtaken save.
+- Places: `src/features/paste/core/save-link.ts:208`–225 and :235–237.
+- Proof: The caller supplies one link. Every iteration appends a result or returns CLOSED, which the caller handles first. The genuine overtaken case at :192 stays.
+- Needs a step first: none
+
+### H08-25 Missing X reply count row
+- Kind: removal
+- What: A second zero-count answer covers a missing outer row.
+- Places: `src/features/item/core/stored-x-replies.ts:43`–45.
+- Proof: The outer query reads (select 1) without a filter. Absent replies affect scalar counts inside that row. Query errors reject. Keep both counts and the reply-loss checks.
+- Needs a step first: none
+
+### H08-26 Linkless empty screen
+- Kind: removal
+- What: EmptyState still permits an absent or null link and suppresses navigation.
+- Places: `web/src/kit/EmptyState.tsx:9`–16.
+- Proof: The only calls, `web/src/library/ListBody.tsx:49` and `web/src/highlights/HighlightsBody.tsx:23`, always supply ai-settings and library respectively. The heading and demo text still vary.
+- Needs a step first: none
+
+### H08-27 Extension without webRequest
+- Kind: unsure
+- What: The call watcher has a separate no-API path despite a fixed manifest permission.
+- Places: `extension/lib/instance-call.ts:105`, `extension/wxt.config.ts:50`, `extension/store-listing.md:74` and :122.
+- Proof: c9415780 made webRequest fixed for both packages. I could not establish that every supported browser execution context exposes the namespace with that permission. Keep the no-event, registration failure, timeout and unknown-error behavior even if this check goes.
+- Needs a step first: verify namespace availability in the actual Chrome and Firefox call contexts and update installed copies.
+
+### H08-28 Extension scope schema projection
+- Kind: removal
+- What: The address check builds a local subset that drops no fields.
+- Places: `extension/lib/address-check.ts:11` and :30, `src/core/contract/access-wire.ts:115`.
+- Proof: CallerScopesResponseSchema is already exactly the one-field scopes object. The pick accepts the same answers as direct safeParse. Keep validation and the separate URL-only save projection.
+- Needs a step first: none
+
+### H08-29 Empty bundled migration journal
+- Kind: removal
+- What: NEWEST_MIGRATION tolerates a missing last journal entry and constructs undefined.sql.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12`, `migrations/meta/_journal.json:1`.
+- Proof: The imported build artifact contains entries 0000 through 0008 and even a single baseline has one entry. An empty database does not empty this file. Reject a broken build explicitly instead of manufacturing a filename. Keep the actual database comparison.
+- Needs a step first: none
+
+## Looked old but stays
+
+- Short links can still resolve differently on later saves. Preserve alias ownership, conflict checks and exact lookups independently of H08-1.
+- The Extension's old special 404 interpretation has gone. Generic non-Instance failures, host grants across ports, token reset when the origin changes and transport diagnostics cover live cases.
+- Bot install-token rejection, staged file hashes, downgrade prevention, release reruns, store checks and prerelease protections cover present installs and failed updates.
+- X partial progress, stale claims, reply floors and rechecking an answer before publication handle concurrent work in the same build.
+- Settings across tabs, reading position on close, read-state refresh, per-insert token budgets and late batch guards cover current races.
+- Export expiry while Restore holds the library, resume by entry name, cancellation fences, late object cleanup and paused runs with expired parts protect current interruptions.
+- Manifest and layout mismatch refusal remains necessary for incompatible or corrupt uploads. A reopened zip can fail independently of a deployment.
+- Topic links and it-topic styling still render in Item rows. Historical changelogs stay.
+
+## Covered
+
+Checked HEAD d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Read all 54 full commit messages in H08.txt, from 42d1a11d through 556709c2, including intermediate approaches superseded within a commit. Compared removed identifiers with the current tree and followed leads in code, fixtures, SQL, docs and rules.
+
+- Copy, design, deploy, security scope and roadmap through c27680e1 including the reading-place decision. Checked renamed controls, tokens, row/card classes, live deployment and later removal of old screens.
+- Extension, release, link search, provider and X work from c9415780 through 56271dad. Traced address checking, both store packages, CLI probe/update/lock and process handling, release tags, short links, Reddit session and comment IDs, task switching, X verification and retired weekly work. No surviving old CLI updater, OpenRouter navigation or weekly merge implementation identified in the product searches.
+- 04df7db1 through 556709c2 including restore holds, task cleanup, expiry, export checkpoint changes, Import guards, token budget, paged reads, settings and late writes. Checked the current flows against the former states and tests.
+
+Static inspection only. Broad output was truncated in some searches and narrowed for follow-up. The initial temporary heredoc failed and the identifier comparison was rerun inline. The comparison excluded generated metadata, lockfiles, changelogs and audit material and cannot identify every semantic rename. No runtime, browser or owner-state checks. H08-7, H08-13 and H08-27 remain unresolved.

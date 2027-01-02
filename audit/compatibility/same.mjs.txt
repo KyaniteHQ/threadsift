@@ -1,0 +1,19 @@
+// node same.mjs <one.db> <other.db>: the same rows in every table, or the names of the tables that differ.
+import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+const [one, other] = process.argv.slice(2).map((file) => new DatabaseSync(file, { readOnly: true }));
+const tables = (db) => db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'search_*' AND name NOT GLOB '_cf_*' AND name <> 'd1_migrations' ORDER BY name").all().map(({ name }) => name).concat("search_parts");
+const hashOf = (db, table) => {
+  const columns = db.prepare("SELECT name FROM pragma_table_info(?)").all(table).map(({ name }) => `"${name}"`);
+  const hash = createHash("sha256");
+  let rows = 0;
+  for (const row of db.prepare(`SELECT ${columns.map((name) => `typeof(${name}) || hex(${name})`).join(" || '|' || ")} AS line FROM "${table}" ORDER BY ${columns.join()}`).iterate()) { hash.update(`${row.line}\n`); rows += 1; }
+  return `${rows} rows ${hash.digest("hex").slice(0, 16)}`;
+};
+let differ = 0;
+for (const table of new Set([...tables(one), ...tables(other)])) {
+  const [a, b] = [one, other].map((db) => { try { return hashOf(db, table); } catch { return "missing"; } });
+  if (a !== b) { differ += 1; console.log(`DIFFERS ${table}: ${a} / ${b}`); }
+}
+console.log(differ === 0 ? "same rows in every table" : `${differ} tables differ`);
+process.exitCode = differ === 0 ? 0 : 1;

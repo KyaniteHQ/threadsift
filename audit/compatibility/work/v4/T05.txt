@@ -1,0 +1,46 @@
+## Covered
+Places were compared one by one with the known entry. Where a second entry is named, it holds the remaining place.
+- P01-14 -> T05-14
+- P02-17 -> T05-7 (`AGENTS.md:12` and `:26` stay there, with a reason)
+- P05-11 -> T05-10 (the entry ties it to T05-9, because the check guards a step that the rollback needs; in `test/check-automation.test.ts` it keeps `:146-147`)
+- P06-10 -> T05-2, T05-1 (the `--rollback` half)
+- P06-13 -> T05-11
+- P08-7 -> T05-6 (`decisions-and-evidence.md:95`), T05-9 and T05-10 (`:104`)
+- P08-9 -> T26-7 (the raw "unsure" is settled there: no caller, and `container:build` builds the same image through the same script)
+- P17-7 -> T05-9
+- P18-5 -> T05-2, T05-1
+- P19-4 -> T05-14
+- P20-4 -> T05-8 (the entry keeps the try/catch and the schema for stored JSON, because corrupt JSON is a current case)
+- P22-9 -> T05-3
+- P22-10 -> T05-11, which keeps the refusal in `patchBaseline`; for `beforeFirstStable` also R1-T05-3 and the change to T05-11 in `v2/T05.md`
+- P26-3 -> T05-5
+- Q12-1 -> T01-1 (files, tests, the live constraints in `daily-copy-races.test.ts`, the ledger), T05-3 (`database-and-search.md:36`)
+- Q13-6 -> T05-7, T05-3 (`repository-layout.md:15`)
+- Q13-7 -> T05-2, T05-1, T05-3 (`ci-releases-and-rollback.md:64-69`, `database-and-search.md:36-40`). Its "Needs a step first: none" is wrong: both the tool and the recipes serve the one conversion still ahead, as the entries say
+- Q13-9 -> T05-9, T05-10
+- Q13-11 -> T05-14
+- Q13-13 -> T05-14
+- Q13-20 -> R1-T05-2, R1-T05-3 (`FIRST_STABLE`, `beforeFirstStable`), T28-11 (`ci-releases-and-rollback.md:163`)
+- Q13-23 -> T05-8
+- Q5-15 -> T05-4 (`database-and-search.md:44-46`), T05-14
+- Q6-16 -> T05-14
+- Q7-17 -> T05-6, T05-1
+- Q9-25 -> T14-1 (`AGENTS.md:46`, `extension-and-threadsift-bot.md:3`, `roadmap.md:27`), T15-1 (`ai-tasks-and-providers.md:36`, `roadmap.md:27`), T05-3 and T02-1 (`database-and-search.md:38`), T01-1 (`roadmap.md:7-14`), T15-2 and T15-3 (the rest of `roadmap.md:27`), T17-1 (`roadmap.md:26`)
+
+Not covered, handled below: P32-4 (R3-T05-1).
+
+## Changes to known entries
+None.
+
+## New entries
+### R3-T05-1 The spelling `not_found_handling` in the web app doc
+- Verdict: stays (naming or style only)
+- Merged from: P32-4
+- What it is, and which older thing it serves: a doc line says that the Worker configuration leaves `not_found_handling` unset. That is the spelling of the former Wrangler file. In today's `cloudflare.config.ts` the same option is written `notFoundHandling`.
+- Places: `docs/architecture/web-app.md:9`: nothing to delete. If you touch the line anyway, write `notFoundHandling`
+- Proof: nothing goes away with the other spelling, and no code, client or data reads the line. The finder is right about the facts: `git grep -i` finds the name only there, the types of `@cloudflare/vite-plugin` 2.2.3 have `notFoundHandling`, and 3e2dc7b1 (#1219, 2026-12-25) moved the Worker to the new configuration. The line came with d30ec59a (2026-11-04).
+- What you tried to save it: the rule is current. `cloudflare.config.ts` sets only `runWorkerFirst` under `assets`, so the option is unset, and turning on single-page mode would still answer a missing asset with HTML and 200. The old spelling is also not dead: the installed `cf` 1.4.0 still uses `not_found_handling` in its internal asset configuration.
+- Must keep working, and how to check it: as it is
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

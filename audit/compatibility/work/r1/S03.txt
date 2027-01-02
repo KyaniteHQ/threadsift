@@ -1,0 +1,194 @@
+# S03 findings (threadsift at d87f10a4)
+
+Nothing was run except one throwaway script outside the repository (named in S03-11); no test was run. "Searches" are `git grep` over the whole repository. Paths without a line are named where the whole block goes.
+
+### S03-1 Wider accepted Key point limits (12 points of 1200 characters)
+- Kind: removal
+- What / which older thing it serves: callers that still write a Digest by the rules before #1441, and Digests stored under those rules (also in old Exports). Today's rule is 5 points of 200 characters.
+- Places:
+  - `src/core/contract/digest-schema.ts:9` `ACCEPTED_POINTS_MAX`, `:11` `ACCEPTED_POINT_MAX`, `:13-16` `KeyPointsSchema`, used at `:29` (`SuppliedDigestSchema`) and `:54` (`ReaderDigestSchema`)
+  - `src/features/backup/core/restore-digest-cells.ts:27` (`digests.key_points`), `:36` (`supplied_digests.key_points`), import `:6`
+  - reached through `SuppliedDigestSchema` in `src/core/contract/save-wire.ts`, `batch-wire.ts`, `x-intake-contract.ts`, and the OpenAPI document that the server builds from them
+  - test `test/library.test.ts:135-154` "stores a Digest that a caller wrote by the old rules ..." (12 points, the first of 201 characters)
+- Proof: 71e9f1fc (2026-12-30, #1441) cut the limits from 12 / 1200 to `DIGEST_KEY_POINTS_MAX` 5 and `DIGEST_LINE_CHARACTERS_MAX` 200. Its message says "A caller that still sends a `summary` or longer lists is not refused" and "a stored Digest stays as it is". `fittedPoints` in `fitted-digest.ts` (from line 42) cuts every Digest that is stored in `digests`, so today's build never writes a longer one there. Model answers go through `ModelDigestSchema`, which does not use these limits. Search: `ACCEPTED_POINT|KeyPointsSchema`.
+- Must keep working: trimming of AI answers in `fitted-digest.ts` (current outside behaviour); a supplied Digest inside the limits. The 200 limit counts code points (`isLine`), while zod `.max` counts UTF-16 units, so the new cap must count code points or it refuses valid lines with emoji. An agent that sends too much gets 400 instead of a silent cut; the bot's skill does not state the limits, so say them there.
+- Needs a step first: yes, stored data and old Exports. Migration 0002 does not trim `key_points`, and `supplied_digests` holds the list as sent, so longer lists can be stored even by today's build. Trim both tables, then make a fresh Export, because Restore would refuse an older one with longer lists. Check, once for `digests` and once for `supplied_digests`: `select count(*) from digests where json_array_length(key_points) > 5 or exists (select 1 from json_each(key_points) where length(value) > 200)`
+- Confidence: high
+
+### S03-2 `summary` still sent with a supplied Digest
+- Kind: removal (test and bot example); removal, my choice (making the schema strict)
+- What / which older thing it serves: bot-v24 and callers from before the Summary was removed.
+- Places: `bot/skills/threadsift/SKILL.md:121` (`"summary"` in the example Digest), parsed by `test/bot-skills-examples.ts:43`; `test/library.test.ts:139` (`summary: "A line.\nAnother."`); `src/core/contract/digest-schema.ts:27` `SuppliedDigestSchema` drops it silently as a plain `z.object`; `CHANGELOG.md` sentence "`POST /api/v1/items` ignores a `summary` in the Digest you send".
+- Proof: 71e9f1fc (2026-12-30, #1441) removed the field. The schema has no special code for `summary`: zod drops every unknown key. `roadmap.md:27` already plans to take it out of the skill.
+- Must keep working: the bot's saves with a Digest.
+- Needs a step first: for the skill, a new bot release (with its checksum files). A strict schema also needs every bot updated first, because bot-v24 following its example would get 400. Check: the bot's reported release in Settings.
+- Confidence: high for the example and the test. Medium for the strict schema: ignoring unknown keys is a general mechanism, and the owner loses tolerance for extra keys that an agent adds.
+
+### S03-3 Comment ids with letters, and their folding to lower case
+- Kind: removal
+- What / which older thing it serves: Reddit comment ids (base 36). Only X replies are comments now, and their ids are digits.
+- Places:
+  - `src/core/contract/comment-id.ts:5-9` `CommentId` (`/^[A-Za-z\d]+$/u`, `.toLowerCase()`); `COMMENT_ID_MAX` `:3`, borrowed by `src/core/contract/x-wire.ts:4,9` as `X_STATUS_ID_MAX`
+  - users: `src/core/contract/digest-schema.ts:3,19,25`, `src/core/contract/highlight-contract.ts:4,15`, `web/src/reader/highlight-target.ts:2,19`
+  - tests with lettered ids: `test/pasted-text.test.ts:257`, `test/table-rows.ts:61,103`, `test/restore-row-rules.test.ts:53`, `test/comment-view.test.ts:120`, `test/noted-library.ts:34`, `test/one-digest-migration.test.ts:29,33`, `test/highlight-note-migration.test.ts:23`
+- Proof: `THREAD_SOURCES` in `item-contract.ts` is `["x"]`; `x-thread.ts` takes reply ids from `StatusIdSchema`, digits only. The id `more_N` of the "more" node never matched `CommentId`, so nothing current needs letters. Reddit threads ended with 1a54df54 (2026-12-30, #1438); 71e9f1fc removed the `t1_` prefix forms. Replace `CommentId` with the X status id schema.
+- Must keep working: Highlights and Digest lines on X replies; Highlights kept from Reddit comments must not disappear.
+- Needs a step first: yes. Migration 0002 keeps Highlights on Reddit comments with status `gone` and their lettered `comment_id`. `highlightOf` / `targetOf` in `src/features/item/core/highlights.ts` send that id, so a stricter schema would make the Item page fail for them. The owner has to choose their new form (for example no comment target). Checks: `select count(*) from highlights where comment_id glob '*[^0-9]*'`; `select count(*) from digests, json_each(from_comments) where json_extract(value,'$.comment') glob '*[^0-9]*'`; `select count(*) from supplied_digests, json_each(kept_comments) where value glob '*[^0-9]*'`. Old Exports with such ids would be refused.
+- Confidence: high that only Reddit needed it; medium on the size of the data step
+
+### S03-4 A "more" node under a parent comment
+- Kind: removal
+- What / which older thing it serves: Reddit threads, where "more replies" stood under a comment at some depth.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`) and `:126` (copies `parentId`, `depth`); `src/core/contract/comment-node.ts:25` (`more` with `...Place`); `src/features/source/core/thread-rows.ts:16-30` `moreNode`
+- Proof: `moreNode(position)` always writes `parentId: null, depth: 0`, and its only caller is `src/features/source/core/thread-parse.ts:82` (search `moreNode(`). Before 1a54df54 (#1438) it was `moreNode(position, parentId, depth)` for Reddit.
+- Must keep working: the "more" line at the end of an X thread with missing replies. The web app and `item-note.ts` read `parentId` and `depth` from all nodes alike, so dropping the two fields from the answer needs a small change there; removing only the condition does not.
+- Needs a step first: none expected, 0002 deletes the Reddit rows. Check: `select count(*) from thread_comments where kind = 'more' and (parent_id is not null or depth <> 0)`
+- Confidence: high
+
+### S03-5 A shown comment without an author
+- Kind: removal
+- What / which older thing it serves: Reddit comments whose author was deleted.
+- Places: `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()` of kind `comment`); null checks on a shown comment in `web/src/reader/KeptComment.tsx:95` and `src/features/item-note/core/item-note.ts:131,134` (`handle === ""`); test `test/comment-view.test.ts:127`
+- Proof: `src/features/source/core/thread-parse.ts` `nodeOf` copies the author of an X reply, a required handle in `x-wire.ts`. The two updates of `thread_comments` (`thread-removal.ts:30`, `thread-selection.ts:85`) do not touch `author`, and the only insert is `thread-store.ts:104`. Reddit ended with 1a54df54 (#1438).
+- Must keep working: null stays in the column and in `CommentRow` (`comment-view.ts:63`), because `more` rows have none and `keptRowsOfItems` (`thread-read.ts:138`) blanks the author of rows that are not kept. Those become stubs, not comments.
+- Needs a step first: none expected. Check: `select count(*) from thread_comments where kind = 'comment' and author is null`
+- Confidence: medium. The row type cannot show it, so `nodeOf` in `comment-view.ts` needs a narrowing in place of the null.
+
+### S03-6 Drawing a comment that is not from X
+- Kind: removal
+- What / which older thing it serves: Reddit comments in the Reader and in the Markdown note.
+- Places: `web/src/reader/KeptComment.tsx:91-92` (`source` prop), `:95`, `:103-107` (`source !== "x"`, `cm-author`, `handleOf`); the `source` prop passed only for it in `web/src/reader/Comments.tsx:28,31,44,47,51,58,67,69,100,113,117,161`; `.cm-author` in `web/src/reader/reader.css:534-539`; `source` parameter in `src/features/item-note/core/item-note.ts:119,131,141,148,171`
+- Proof: `THREAD_SOURCES` is `["x"]` and the `threads` table checks `source = 'x'`, so only X Items have comments. Reddit ended with 1a54df54 (#1438), and 0002 deletes its stored comments.
+- Must keep working: `.cm-head` and `.cm-by` (the Author label, also used by `smoke/reader-flows.ts:56`); `handleOf` itself, which `web/src/store/kept-strip.ts:14,37` uses for the author of a Reddit Item.
+- Needs a step first: none. Check as in S03-8.
+- Confidence: high
+
+### S03-7 Stub texts that name Reddit's filter reasons
+- Kind: removal
+- What / which older thing it serves: the filter that dropped deleted, removed and bot comments of Reddit.
+- Places: `src/core/contract/reader-text.ts:12` ("This comment was removed, empty, from a bot or only a short agreement."), `web/src/reader/reader-text.ts:97` (`ALL_REMOVED`, "Every saved comment in this thread was removed, empty, from a bot or only a short agreement.")
+- Proof: `comment-filter.ts` now drops only empty text and short agreement. The checks for `[deleted]`, `[removed]` and AutoModerator went in 1a54df54 (#1438). Search: `only a short agreement`.
+- Must keep working: the `dropped` reason and a true sentence for it ("empty or only a short agreement").
+- Needs a step first: none
+- Confidence: high
+
+### S03-8 `reddit` allowed as the source of a stored comment
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), `migrations/0000_library.sql:744`, `migrations/meta/*_snapshot.json` (`0008_snapshot.json:2834`), fixture `test/one-digest-migration.test.ts:29`
+- Proof: every comment needs an X thread (S03-6); the check on `threads` already allows only `x`. 0002 deletes the Reddit rows. Ended by 1a54df54 (#1438) and 71e9f1fc (#1441).
+- Must keep working: X comments.
+- Needs a step first: goes with the new baseline schema. Check: `select count(*) from thread_comments where source = 'reddit'`
+- Confidence: high
+
+### S03-9 The `unreadable` form of a token's scopes
+- Kind: removal, my choice
+- What / which older thing it serves: tokens whose stored scopes hold a name of another build, today a token with the removed `reddit` scope.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:102`, `src/features/access/core/tokens.ts:13,43-54,222`, `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200` `scopesNone`, `test/token-scopes.test.ts:6,241-286`, `CHANGELOG.md` entry
+- Proof: A token is written only with names of the enum (`tokens.ts:94`), and tokens are not in an Export. So from empty storage only damaged or hand-edited text reaches it. 1a54df54 (#1438) says of the `reddit` scope that a token that holds it stops working; migration 0007 leaves such tokens as they are. Brought in by 84605e5b (#668, the list answered 500) and b18827cf (2026-12-20, #1092).
+- Must keep working: scopes that cannot be parsed must give no access and must not break the token list. A plain "no scopes" does both.
+- Needs a step first: revoke or convert tokens with unknown names. Check: `select id, name from agent_tokens where exists (select 1 from json_each(scopes) where value not in ('read','add','change','delete'))`
+- Confidence: medium. The owner loses the message that tells a damaged token from one without scopes.
+
+### S03-10 Bot state `ahead` (the Instance runs an older build than the bot)
+- Kind: removal, my choice
+- What / which older thing it serves: an Instance that was rolled back to an older build.
+- Places: `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, `src/features/ai/http/bot-install-routes.ts:36`, `web/src/settings/bot-update-text.ts:44-45` and its `stateAhead` text, `test/bot-install.test.ts:57`; on the bot's side `bot/scripts/threadsift.sh:853` and the `older` notices at `:409,806,828,880-883`, `bot/update.md:6`, `bot/skills/threadsift/SKILL.md:43,181`, `bot/skills/threadsift-setup/SKILL.md:23`, `bot/CHANGELOG.md:7`, `test/bot-script-events.test.ts:143,156`, `docs/architecture/extension-and-threadsift-bot.md:36`
+- Proof: d64a5542 (2026-11-29, #847) brought it in for "An Instance rolled back to an older build". With only today's build, bot and Instance name the same release.
+- Must keep working: `releaseNumber`, which `src/features/ai/core/bot-release-wake.ts:48` also uses; the states `waits`, `skill-waits` and `refused`, the normal update path.
+- Needs a step first: none for the Instance's side; the bot's side needs a new bot release.
+- Confidence: low. Rollback is a documented operation, and without this state Settings would say that the bot waits for an update that it will never take. Settled by the owner's word on whether he wants rollback supported before v1.0.0.
+
+### S03-11 A model answer without `language` is accepted
+- Kind: unsure
+- What / which older thing it serves: possibly answers written for the instructions before the field existed; possibly careless answers of today's models.
+- Places: `src/core/contract/digest-schema.ts:36`
+- Proof: 71e9f1fc (#1441) added the field together with this `z.preprocess`. The JSON schema sent to the model lists `language` as required, yet a missing or non-text one parses to `""` (checked with a small script on the same expression). Migration 0002 already ends AI tasks that were open, so no old answer can still arrive. No test covers a missing `language`.
+- Must keep working: Digests from Providers that do not hold strictly to the schema.
+- Needs a step first: none
+- Confidence: low. Settled by whether a live Provider ever leaves the field out.
+
+### S03-12 Optional request fields that the only client always sends
+- Kind: unsure
+- What / which older thing it serves: possibly a web app from before the field; more likely convenience for scripts and tests.
+- Places: `src/core/contract/access-wire.ts:43-48` `revokeTokens` with `?? false` in `src/features/access/http/access-routes.ts:145`; `src/core/contract/access-wire.ts:86` `dailyBudget` with the default `DEFAULT_TOKEN_BUDGET` in `src/features/access/core/tokens.ts:75`; tests that leave them out: `test/owner-key-reset.test.ts:22,50` and those that use `createAgentToken`
+- Proof: the web app always sends both (`access-api.ts:98-101,141-146`). `revokeTokens` came with f9abb515, `dailyBudget` with c7e750ab (#341). No commit names an older client as the reason. d912940c (2026-12-28, #1400) removed the like defaults of `scopes` and `read`.
+- Must keep working: the token that the Instance makes for the bot, which uses the default budget inside `tokens.ts`.
+- Needs a step first: none
+- Confidence: low. Settled by the owner: are these defaults meant for scripts?
+
+## Looked old but stays
+
+- `src/core/contract/access-contract.ts` install targets, reset ways and refusal codes: container and Cloudflare are both current, and every code is produced.
+- `src/core/contract/access-wire.ts:53-73` answer unions: reset by log and by configured key, and the first press before a code is written.
+- `agent-token-contract.ts` budgets: written and read today.
+- `ai-contract.ts`, `ai-settings-contract.ts`: every refusal, `levels`, `answeredBy`, `runs`, `typedEfforts` and `source: "fixed"` come from Claude Code, Codex or Grok Bot code and are read by the web app.
+- `article-embed-links.ts` (`youtu.be`, `/v/`, `platform.twitter.com`, Vimeo): web pages of today use these forms.
+- `addresses.ts`, `article-media.ts`, `body-text.ts`, `gfm-markdown.ts`, `image-rules.ts`, `image-size.ts`: outside pages and files of today.
+- `case-folding*.ts`, `catalog-key*.ts`: search and Tag names of today.
+- `comment-view.ts` cause `older`: an X thread read again after its Digest. Stub reasons `not-saved`, `not-kept`, `dropped`: X replies.
+- `digest-schema.ts:53` `commentsRead` optional: a Digest that a caller supplies has none.
+- `digest-schema.ts:30` `keptComments` optional: an agent may leave it out.
+- `digest-failure.ts` `interrupted`: written after a Restore (`restore-rewrites.ts:55`). `gave-up`: the fallback when a Digest job ran out of tries (`digest-marker.ts:47`).
+- `fetch-results.ts` `not-requested` and the other results: produced by the X API and the fetchers.
+- `export-contract.ts`, `daily-copy-contract.ts` states and failures: all produced by today's jobs.
+- `file-keys.ts` roots `items/` and `objects/`: fetched files and restored copies. `.tmp-` names: a crash during a write.
+- `file-keys.ts` `RESTORE_ID_LIMIT`: refuses hostile Exports.
+- `github-owners.ts`: names that GitHub reserves today.
+- `highlight-contract.ts` statuses `gone`, `ambiguous`, `unattached`: the text of an Item changes today as well. An empty prefix and suffix mark a withdrawn X post.
+- `highlights-page-wire.ts` `counts` optional: only the first page carries it.
+- `grok-bot-contract.ts` ping, results and reasons: the webhook test and the bot setup page.
+- `bot-install-contract.ts` `waits`, `skill-waits`, `refused`: the normal bot update.
+- `guarded-delete-contract.ts` and `error-wire.ts` codes: undo of a delete, a wrong clock, a changed Item, a library changed by Restore.
+- `thread_comments.score`: likes of X replies, used for the order in `thread-selection.ts:71`.
+
+## Files
+
+- `src/core/contract/access-contract.ts`: read
+- `src/core/contract/access-wire.ts`: read
+- `src/core/contract/addresses.ts`: read
+- `src/core/contract/agent-token-contract.ts`: read
+- `src/core/contract/ai-contract.ts`: read
+- `src/core/contract/ai-settings-contract.ts`: read
+- `src/core/contract/article-embed-links.ts`: read
+- `src/core/contract/article-media.ts`: read
+- `src/core/contract/batch-wire.ts`: read
+- `src/core/contract/body-text.ts`: read
+- `src/core/contract/bot-install-contract.ts`: read
+- `src/core/contract/canonical-number.ts`: read
+- `src/core/contract/case-folding-table.ts`: read
+- `src/core/contract/case-folding.ts`: read
+- `src/core/contract/catalog-key-limit.ts`: read
+- `src/core/contract/catalog-key.ts`: read
+- `src/core/contract/classified-error.ts`: read
+- `src/core/contract/code-points.ts`: read
+- `src/core/contract/comment-id.ts`: read
+- `src/core/contract/comment-node.ts`: read
+- `src/core/contract/comment-view.ts`: read
+- `src/core/contract/correction-contract.ts`: read
+- `src/core/contract/cover-text.ts`: read
+- `src/core/contract/daily-copy-contract.ts`: read
+- `src/core/contract/deadline.ts`: read
+- `src/core/contract/digest-failure.ts`: read
+- `src/core/contract/digest-fields.ts`: read
+- `src/core/contract/digest-schema.ts`: read
+- `src/core/contract/digest-text.ts`: read
+- `src/core/contract/encoding.ts`: read
+- `src/core/contract/error-wire.ts`: read
+- `src/core/contract/export-contract.ts`: read
+- `src/core/contract/fetch-results.ts`: read
+- `src/core/contract/file-keys.ts`: read
+- `src/core/contract/file-references.ts`: read
+- `src/core/contract/filter-counts-contract.ts`: read
+- `src/core/contract/format.ts`: read
+- `src/core/contract/gfm-markdown.ts`: read
+- `src/core/contract/github-contract.ts`: read
+- `src/core/contract/github-owners.ts`: read
+- `src/core/contract/grok-bot-contract.ts`: read
+- `src/core/contract/guarded-delete-contract.ts`: read
+- `src/core/contract/highlight-anchor.ts`: read
+- `src/core/contract/highlight-contract.ts`: read
+- `src/core/contract/highlights-page-contract.ts`: read
+- `src/core/contract/highlights-page-wire.ts`: read
+- `src/core/contract/image-rules.ts`: read
+- `src/core/contract/image-size.ts`: read

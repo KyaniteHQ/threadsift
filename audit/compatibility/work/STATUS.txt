@@ -1,0 +1,36 @@
+# Where the audit stopped (2027-01-01, 08:10 UTC)
+Paused at Omer's wish: threads work one at a time. Audited commit d87f10a4efd9d31225bddd3fbb5e70bf36aca144.
+
+Done: step 1, step 2 (1,957 files read, 38 skipped), step 3 (22 angles), step 4 for round one (v1/: 275 entries checked by fresh subagents, not yet opened by the main session).
+Step 5, hunt round 1: all 38 file shares and 14 angles are written (r2/). Several angle files name parts they did not finish, in their "Covered" sections.
+
+Next:
+1. Compare r2/ with v1/. Send new things and new places to fresh skeptics (SKEPTIC.md), results in v2/.
+2. Give out the unfinished parts of the angles again.
+3. More hunt rounds (52 agents each) until two in a row are clean, 12 at most.
+4. Main session opens the code of every entry.
+5. Step 6 (known examples and the earlier report), only after step 5.
+6. REPORT.md, with the data procedure.
+The earlier report has not been opened.
+Hunt round 1 settled: v2/ (TRIAGE.md, ids R1-...). Not clean. Next: hunt round 2 (r3/, shares3/).
+Hunt round 2: r3/ (shares3, angles Q1-Q14); then triage into v3/, ids R2-
+Hunt round 2 settled in v3/ (ids R2-): not clean. Next: hunt round 3 (r4/, shares4/, FINDER4.md), triage4/, v4/, ids R3-. Note for the report: R1-T11-1 is 'stays' now (v3/T10.md).
+Round 3 finds complete in r4/. Triage: triage4/ -> v4/ (TRIAGE2.md, known3.txt, prefix R3).
+Round 3 settled in v4/ (ids R3-): not clean. Hunt round 4: r5/, FINDER5.md + shares5/ P01-P36; ANGLES5.md Q1-Q5,Q10-Q14,H01-H12,U1-U6. Then auto-cover script + triage5/ -> v5/, prefix R4.
+Round 4 settled in v5/ (ids R4-): not clean (about 26 removals). T07-2/T05-5 disagreement settled in v5/T05.md.
+2027-01-01 16:25 UTC: Omer wants the subagents to run as GPT-6.3 Astra (medium) on the PC from now on. Round 5 (r6/): jobs in pc/jobs-r6.tsv (28 angles + file shares shares6/S..), brief pc/BRIEF.md, tasks pc/FINDER.md and pc/ANGLES.md, runner pc/run.py.txt. @WORK@ and @SRC@ are placeholders. Then assign2.py r6 triage6 v1..v5 and triage.
+2027-01-01 16:40 UTC: Remote Control session on devbox allowed by Omer and started; it runs pc/jobs-r6.tsv and pushes r6/ to this branch.
+Plan for the end: after the last clean round, agents merge v1..vN per theme into final/Txx.md (entry plus all CHANGE sections), then the main session opens the code for every merged entry. validate.py (main machine) checks each `path:line` and symbol; the 72 hits of 1,377 places were mostly forms the script cannot read, T10-3 `copy-upload.ts:99` is out of range and needs a look; T07 entries use the short forms B/ C/ W/ for folders, write them out.
+Round 5 raw finds: 85 files, 1,634 entries, on the devbox in ~/.cache/threadsift-compat (push waits for Omer's yes, card of 16:52 UTC). Settling (round t6) also runs there: pc/TRIAGE.md, pc/jobs-t6.tsv, results v6/, prefix R5.
+Data procedure notes (2027-01-01 18:50 UTC): migration names at 0000 already used in history: 0000_init, 0000_schema, 0000_baseline, 0000_library. `0000_origin.sql` is free. The steps of all "delete after a step" entries list their read-only checks; the procedure must gather them (open Restore, Export, AI tasks, X checks, X verifications, webhook tasks; stored keys of YouTube links; highlights ambiguous / empty / on non-X comments; media failed rows; thread_comments source; digests ahead of Items and longer than limits; tokens with unreadable scopes; tokens' created_at; settings language; sealed secrets `v2.`; x_note bot-address-refused; copy_layout; ids below 1; dropped columns reading_progress, ai_tasks.status, input_revision, x revision, source columns).
+Round t6 done on devbox: 529 new removals, 37 changes, far more than before; the settlers were generous. Next: batch j6 with pc/JUDGE.md (fresh judges: class A old version, B dead path, C tidying), then push of the judged files (needs Omer's yes).
+2027-01-01 19:17 UTC: Omer chose 'Yes, everything until the audit ends': the devbox session may push audit text files to claude/project-thread-h3mzr1 until the report is done, nothing else. After j6 it starts round r7 (jobs-r7, shares7, FINDER7).
+2027-01-01 20:20 UTC: fifth hunt settled: w6/ holds 192 kept new entries (89 class A = leftover of older version, 103 class B = dead path) and 33 changes; v6/ is the generous version (do not use). From the sixth hunt on pc/pipeline.py.txt runs a whole round on devbox (r7, t7/v7, j7/w7, k6 = known entries of the round before). Loop until two RESULT lines say CLEAN, or hunt round 12. Entries to use for the report: v1..v5, w6, w7, ... with their CHANGE sections.
+2027-01-01 23:00 UTC: Codex plan limit of Omer used up until 8 January 10:44 Istanbul. NO more Codex jobs without Omer's word. Hunt round 6 settled: w7/ (47 kept, 12 changes). Hunt round 7: raw r8/ 82 of 83 jobs, to be pushed by the devbox session. A card asks Omer how to go on; until they answer: settle round 7 with Claude subagents here (known: v1..v5,k6,k7), then consolidate, review, step 6, newest main, report (incomplete by the rule of two clean rounds).
+2027-01-02 00:00 UTC: round 7 settled in v8/ (about 20 kept). NOT clean. bundle/ = entries with their changes, MERGE.md -> final/Txx.md by agents, where.py maps lines to the newest main (/home/user/ts-main, bdcd478c: has its own new baseline 0000_baseline.sql, PR 1595, roadmap says owner's Instances were moved).
+2027-01-02 00:10 UTC: final/ complete (559 entries before merging duplicates, parse.py/chk.py/ovl.py/view.py). Now: main session opens the code of every entry (view.py <file>), merge list in merges.txt.
+Reading all.txt pages (pg.sh N of 28): pages 1-14 opened by main session, places match the code. Edits to make: T14-4 leaves test/bot-task-route.test.ts lines to T16-4.
+All 28 pages of all.txt opened by the main session (2 Jan ~01:00 UTC). Next: merges in fixes.py, step 6, section 3, report.
+merges.py holds all merges and settlements (525 entries left). Step 6 begins: known examples and the earlier report.
+2027-01-02: step 6 clean (no miss). Section 3 written and its scripts tried. gen.py made REPORT.md from merges.py (both stay on the audit machine); candidates.txt maps the search names to entry numbers.
+2027-01-02 06:50 UTC: Omer wants the search rounds 8 to 12 run with Claude agents on their PC (devbox), like the Codex ones. pc/pipeline-claude.py.txt and pc/run-claude.py.txt; k8/ holds every entry of the report and wins over older folders. Results: r9, t9/v9, j9/w9 and so on. Branch was squashed onto main 42315b3e by Omer's wish.

@@ -1,0 +1,4 @@
+### R7-T11-1 Early return after the "ready" assertion in the X check test
+- Verdict: stays. Merged from: Q14-18 (one of its places). Class C, tidying only.
+- `test/x-verify.test.ts:65` (`if (progress.kind !== "ready") return;`) narrows the union for `progress.thread`, because `assert.equal` at `:63` does not. Another narrowing assertion would have to replace it.
+

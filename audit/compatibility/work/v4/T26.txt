@@ -1,0 +1,32 @@
+# T26, hunt round 3
+
+Checked at d87f10a4. No new experiments were needed.
+
+## Covered
+- P05-8 -> T26-4
+- P05-9 -> T26-4 (its open question is answered there: `cf` looks at `WRANGLER_SEND_METRICS` only when `CF_SEND_TELEMETRY` is unset, and line 23 sets that. The build was run without all three lines)
+- Q13-14 -> T26-4
+- P05-10 -> T26-5. It also wants to drop the part `drizzle-kit migrate|push`. That part stays, as T26-5 says: `drizzle-kit` is an installed tool of today, and both commands would change a database before the build
+- Q13-15 -> T26-5
+- P06-8 -> T26-3
+- P26-2 -> T26-3
+- Q13-12 -> T26-3 (`CHANGELOG.md:7` is history and stays)
+- Q2-24 -> T26-3
+- Q9-17 -> T26-3
+- P09-5 -> R1-T26-1 (stays. Its open question was run there: after a deploy that Cloudflare refuses for a slow start, `cf` can still write into `.wrangler`)
+- P10-4 -> R2-T26-1. Its step, a fresh Export because older zips would be refused, is not needed: a zip that lists empty files was restored there after the change
+- Q2-23 -> R2-T26-1 (its "unsure" is the loss that the entry names: a person who opens the zip sees no file for an empty table)
+- P23-4 -> T07-3 (all places. "Delete now" stays right, because only the word for a zip of an older format changes and the refusal remains)
+- P30-11 -> T26-10 (stays. Its open question, whether the button copies workflow files, was answered by the run recorded in 3454599e)
+
+P13-10 is covered by T26-6 except for one place, see below.
+
+## Changes to known entries
+### CHANGE T26-6
+- From: P13-10
+- Add places: `test-worker/bindings.d.ts:13` (the type of `scheduled` with `cron`): stays as it is, like the call at `test-worker/built-worker.test.ts:142` that it describes. The test plays the part of Cloudflare there, and Cloudflare does send a schedule.
+- Correct: nothing
+- Verdict: unchanged (delete now)
+
+## New entries
+None.

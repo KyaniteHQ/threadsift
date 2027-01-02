@@ -1,0 +1,108 @@
+# S53: Restore tests and fixtures, request limits and rights
+
+### S53-1 `items.reading_progress` with its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading progress that "an Item is only new or opened" removed. The column is always NULL and stays only because an existing `items` table cannot be rebuilt on D1.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54` (column), `:64-67` (`items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`"reading_progress"` in `leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `"opened"` stays); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, two entries, both only for this column) and `:160` (the filter that uses it; without entries it does nothing); `docs/architecture/database-and-search.md:38` (the sentence "So `items.reading_progress` stays ..."); `migrations/0000_library.sql:48,55`; `migrations/0002_one_digest.sql:210,212`; `migrations/meta/0008_snapshot.json:1408-1410,1506-1508`; `test/one-digest-migration.test.ts:22`.
+- Proof: `grep -rn "reading_progress\|readingProgress\|read_at_end"` over the repository finds no write and no read of a value outside the migrations and the test of a migration. The test itself says "no code writes the column and no Export holds it". Use ended with 0bc2eac0 (2026-12-30, #1440); 71e9f1fc (2026-12-30, #1441) added `leftOut` and `NOT_COMPARED`.
+- Must keep working: `opened`, and that opening an Item does not raise its revision (`READING_COLUMNS` must keep `opened`). The rule that a CHECK needs a constraint name and a refused example.
+- Needs a step first: the new single baseline of the migrations (roadmap item 1), because the table cannot be rebuilt in place. Convert the owner's databases with it. Read-only check: `select count(*) from items where reading_progress is not null` must be 0 (0002 already sets it to NULL).
+- Confidence: high
+
+### S53-2 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: stored comments of Reddit threads, which no build can fetch any more.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit"); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834-2835`; `test/restore-row-rules.test.ts:40` tries only `["x", UNKNOWN]`, so it silently skips the value on which the CHECK and Restore differ.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the only insert is `commentInsert` in `src/features/item/core/thread-store.ts`, and Restore takes only enum values. Reading of Reddit threads ended with 1a54df54 (2026-12-30, #1438); 71e9f1fc (#1441) cut `THREAD_SOURCES` and `threads_source_check` to X but left this CHECK.
+- Must keep working: the CHECK for `'x'`, unless S53-3 goes too. Reddit links stay Items without a thread, so `SOURCES` and `KINDS` keep Reddit.
+- Needs a step first: the new baseline. Read-only check: `select count(*) from thread_comments where source <> 'x'` must be 0.
+- Confidence: high
+
+### S53-3 The `source` column of `threads` and `thread_comments`, with the index `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: it told a Reddit thread from an X thread in shared tables. Only `'x'` is left, so the column is a constant.
+- Places: `src/core/schema/thread-tables.ts:13,23,29-33,41,59-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`, which only the two composite foreign keys use); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:5,45,52,62,90,108` (`Owner.source` and its writes); `src/features/item/core/thread-removal.ts:40` (`eq(threadComments.source, "x")`, always true); `src/features/backup/core/backup-tables.ts:36,41`; `docs/architecture/database-and-search.md:64`; `test/restore-row-rules.test.ts:39-40`; `test/table-rows.ts:52,58`; inserts in `test/item-withdraw-neighbour.test.ts:35-36,116`, `test/bot-kinds-apply.test.ts`, `test/item-reads-neighbour.test.ts`, `test/item-saved-rules.test.ts`, `test/one-digest-migration.test.ts`; `migrations/0000_library.sql:59,744,759`; `migrations/0002_one_digest.sql:170`; `migrations/meta/0008_snapshot.json:1458,2816,2834,2874,2892`.
+- Proof: 4a79c3ab (2026-11-21, #685) added it because "an X thread and a Reddit thread share" the tables. The only read of the column is `thread-removal.ts:40`. 1a54df54 (#1438) and 71e9f1fc (#1441) ended the second value.
+- Must keep working: a thread goes with its Item (use a plain foreign key on `item_id`). What would be lost: the database refuses a thread under an Item that is not from X, and a Restore drops such a row of a forged or damaged zip.
+- Needs a step first: the new baseline, and a new Export after it, because the record layout changes.
+- Confidence: medium. The owner has to say whether that refusal is wanted as an integrity rule for today's build.
+
+### S53-4 The second release check of a running Restore, and the state "failed but holds the library"
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that one build started and another build, with a newer migration or record layout, continues.
+- Places:
+  - Check: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`); `src/features/backup/core/restore-phase.ts:14-23,38-48` (`afterRelease`; the units still need the read zip, without the special refusal). The migration that `src/features/backup/core/restore-job.ts:34,46-48,54-58` reads again after each saved unit is then needed by the `check` phase only.
+  - Held failure: `src/core/library-hold/restore-hold.ts:20` (`or (state = 'failed' and wrote = 1)`); `src/features/backup/core/restore-lifecycle.ts:16,28` (`failed` as a start of `undo`; it stays for `cancelUnwritten`); `src/features/backup/core/restore-state.ts:176`; `src/core/contract/restore-contract.ts:269` (`holdsLibrary`); `migrations/0000_library.sql:1207` (`'failed to cancelling'`).
+  - Routes text: `src/features/backup/http/restore-route-text.ts:49,71,73`; the 202 text of `cancelRoute` in `src/features/backup/http/restore-routes.ts:142`.
+  - UI: `web/src/settings/restore-text.ts` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`, the `holdsLibrary` branch of `failureLabel` at `:183`); `web/src/settings/RestoreBlock.tsx:184`.
+  - Tests: `test/restore-holding.test.ts` (whole file); `test/restore-object-recovery.test.ts:70-81`; `test/restore-steps.test.ts:99-108`, and only the `d1_migrations` insert at `:90` with "and after an update" in the title at `:85`; `test/library-hold.test.ts:26-45` (the `failed` with `wrote` parts); `test/restore-lifecycle.test.ts:51,163-169,299-306` (`failed` in the undo cases); `test/restore-fixtures.ts:208-216` (`"other-release"` and the parameter `wrote` of `holdLibrary`); `holdsLibrary: false` in `test/restore-check.test.ts:47` and `test/restore-upload.test.ts:126`.
+  - Docs: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:38`; `docs/architecture/database-and-search.md:34`.
+  - Guard at the start of a migration: the first statement of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`, and its test in `test/migration-fixtures.ts:58-73`. They go with the baseline.
+- Proof: the `check` phase compares the release before anything is written. After it, a unit ends `failed` only through `verifiedRelease`, and that turns only `other-release` and `other-build` into a refusal; every other error is thrown, is retried and ends `paused`. Parts of a running Restore cannot change (`restores_update_guard` freezes `part_manifest`). So with one build `failed` with `wrote = 1` is unreachable. The two tests that reach it insert a row `9999_newer.sql` into `d1_migrations` by hand. 4a79c3ab (2026-11-21, #685) says why the check came: a Restore that meets this migration mid-run. 5de583c0 (2026-11-28, #844) and 861bee23 (2026-11-28, #865) added the hold and its texts.
+- Must keep working: the refusal of a zip of another release in the `check` phase; `cancelled` from a `failed` Restore that wrote nothing; the hold while `running`, `paused`, `cancelling` and `cancel-failed`; `wrote`, which still chooses between the short cancel and the undo.
+- What he loses: when he updates in the middle of a Restore, the rest of the zip goes into the changed tables without a refusal. He has to finish or cancel a Restore before each update. Keeping only the re-check, or only the migration guard, is a smaller choice.
+- Needs a step first: finish or cancel any open Restore. Read-only check: `GET /api/restore` shows `none`, `done` or `cancelled`, or `failed` with `holdsLibrary` false.
+- Confidence: high that one build cannot reach it; the choice is the owner's
+
+### S53-5 A separate answer for a zip of an older release
+- Kind: removal, my choice
+- What / which older thing it serves: Exports of earlier builds. The manifest is read twice, first with a loose schema for `migration` alone, so that a manifest in an older format gets `other-release` and not `format`.
+- Places: `src/features/backup/core/restore-check.ts:24,50-57,59` (`ReleaseSchema`, the first `manifestOf`); `web/src/settings/restore-text.ts:105-108` (`other-release` and `other-build`, with the advice "Restore it with the release that made it, then update that instance"); `test/restore-check-variants.ts:119-129` (case "a manifest of the release before this one", with `format: 3` and `0001_daily_copy.sql`, a name that the new baseline removes); `docs/architecture/export-backup-and-restore.md:36` (the sentences on the build that made it); `docs/guides/self-hosting.md:167` (from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker").
+- Proof: `manifestFile` in `src/features/backup/core/export-format.ts` always writes `format` 4 with the running migration. A zip of format 3 without the loose read would fail `ManifestSchema` (`z.literal(EXPORT_FORMAT)`) and end `format`.
+- Must keep working: the refusal itself. Parse once with `ManifestSchema`, then compare `migration` and the column lists. An old format is then refused by `format`, and another migration by the comparison, both before a record is written.
+- What he loses: the advice that names the way back for an old zip. The guide's paragraph is the only description of how to bring back a zip from before 71e9f1fc.
+- Needs a step first: a fresh Export or Daily copy from each converted Instance that is shown to restore, before the guide's paragraph goes.
+- Confidence: medium. The comparison is needed; only the two-step read, the advice and the guide paragraph serve older zips.
+
+### S53-6 Names and titles of removed forms in the Restore tests
+- Kind: removal
+- What / which older thing it serves: words for forms that are gone. Nothing depends on them.
+- Places: `test/restoring.test.ts:115`, the title "refuses a Paste while a failed run that gave up holds the library": the test stages `paused`, and the state `failed` with `gave-up` is gone (`CHANGELOG.md:114`). `test/restore-object-recovery.test.ts:70`, "versioned files", from the time when a Restore could be versioned or not (it goes with S53-4). `test/restore-generation-fixtures.ts` and its helper `restoredVersion` (`:13`), used by 12 other test files: the column `generation_files` that told the two forms apart is gone, and the helper only starts a Restore and waits for `done`.
+- Proof: 47cd2d3c (2026-12-22, #1127) brought the versioned files; d912940c (2026-12-28, #1400) says "A Restore has one form" and removed `generation_files`.
+- Must keep working: the tests themselves.
+- Needs a step first: none
+- Confidence: high for the first title; medium for the names, whose origin is read from the history of the file
+
+## Looked old but stays
+- `src/features/backup/core/restore-finish.ts:39` (`claimingRun` of `TIDY_TASK`), tested in `test/restore-finish.test.ts:87`: without it a Restore of recent Digests starts a Tidying, which is an AI call. "Old Digests" are the restored ones.
+- `src/features/backup/core/restore-rewrites.ts:55` (`key-refused` becomes `interrupted`): `wrong-key` still comes from Claude Code, Codex and the Grok Bot, and a zip can hold an Item with that marker and an open Digest job.
+- `OPEN_WORK_FIELDS` as optional record fields: today's Export writes them only for an Item with open work or a pending page.
+- `resolvedFile` in `src/core/stored-files/item-file-objects.ts:32-40`, which falls back to the plain key: a file saved without a Restore, or after one, lies under `items/`; only restored files lie under `objects/`.
+- `item_file_objects.published` and `absent`: a lost write acknowledgement, a retry and a file that the zip lacks (`test/restore-object-recovery.test.ts`, `test/restore-image-objects.test.ts`).
+- The refusal of another `migration` or column list (`other-release`, `other-build`) in the `check` phase, and `columns` and `optional` in the manifest: they refuse incompatible input.
+- `unknown-table`, `unknown-column`, `missing-column`: a damaged or forged zip whose manifest matches still reaches them.
+- `ALIAS_RULE` and `WAITING_LINK_CELLS`: they refuse a forged row that would make a link resolve twice or keep a password. No older form is accepted.
+- `RESTORE_ROW_BYTES` and `RESTORE_DIRECTORY_ENTRIES` with two values: the container and Cloudflare have different limits.
+- `partBytes` in the upload answers: today's browser cuts the zip with it.
+- DELETE of a cancelled Restore answers 204 again: a retry, and a delete of parts that failed the first time.
+- 412 for an owner's delete that names no library (`test/request-limits.test.ts:86`): it refuses a write after a Restore replaced the library, also from a stale tab of the same build.
+- `web/src/data/reset-retry.ts` (30 seconds of retries): a changed secret takes time to reach a Cloudflare Worker.
+- `thread_comments.score` and the kind `more`: `commentCandidates` sorts by the likes of X replies, and X threads store the place of missing replies.
+- `digests.comments_read` NULL: a Digest that a caller supplies has read no comments.
+- `KINDS` and `SOURCES` with Reddit: a Reddit link is still saved with its title.
+- The several passes of `restore-changes.test.ts`: records that change while an Export runs.
+
+## Files
+- test/request-limits.test.ts: read
+- test/request-rights.test.ts: read
+- test/reset-wait.test.ts: read
+- test/restore-altered-zip.test.ts: read
+- test/restore-cancel-traces.test.ts: read
+- test/restore-cancel.test.ts: read
+- test/restore-changes.test.ts: read
+- test/restore-check-variants.ts: read
+- test/restore-check.test.ts: read
+- test/restore-deletion.test.ts: read
+- test/restore-file-cleanup.test.ts: read
+- test/restore-finish.test.ts: read
+- test/restore-fixtures.ts: read
+- test/restore-generation-fixtures.ts: read
+- test/restore-highlights.test.ts: read
+- test/restore-holding.test.ts: read
+- test/restore-image-objects.test.ts: read
+- test/restore-lifecycle.test.ts: read
+- test/restore-limits.test.ts: read
+- test/restore-object-recovery.test.ts: read
+- test/restore-row-rules.test.ts: read
+- test/restore-rows.test.ts: read
+- test/restore-run.test.ts: read

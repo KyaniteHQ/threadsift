@@ -1,0 +1,219 @@
+# S53
+
+### S53-1 Daily Copy upgrade fixture
+- Kind: removal
+- The test starts with 0000, an existing Export and a queued job, then applies 0001.
+- Places: test/daily-copy-races.test.ts:2-4,221-247
+- Proof: Only the upgrade needs the two SQL files and the assertion about inherited null fields. A fresh baseline can still run the two live Export and malformed copy assertions at lines 248-259.
+- Needs a step first: Convert populated databases once and switch the fixture to the final schema.
+
+### S53-2 One-Digest conversion and its tests
+- Kind: removal
+- Retire 0002 and the tests of upgrading, rolling back a failed conversion and deciding which old Restore blocks it.
+- Places: migrations/0002_one_digest.sql:1-222, test/one-digest-migration.test.ts:1-123
+- Proof: Commit 71e9f1fc describes a one-time transaction. Lines 1-42 retire runs, adjust waits and rebuild jobs, 62-147 convert settings, tasks and obsolete tables, 149-177 strip Reddit data and rebuild threads, and 204-222 convert Digests and reading state and optimize search. Fresh installs need the final schema, indexes, current triggers and runner only. The later jobs definition already supersedes this one at migrations/0006_tidy.sql:9-54.
+- Needs a step first: With owner approval, back up each Instance and its files, resolve open or failed holding Restores, drain work and stop old writers. Apply outstanding conversions once, preserve sequences and retained data, reconcile the migration ledger and verify a fresh Export restores before discarding earlier backups (roadmap.md:7).
+
+### S53-3 Separate passkey migration
+- Kind: removal
+- Fold 0003 into the baseline.
+- Places: migrations/0003_passkeys.sql:1-15
+- Proof: Both tables and the credential uniqueness rule serve current registration, sign-in and challenge replay prevention (src/features/access/core/passkeys.ts:28-31,105,159-192). Only their separate installation step goes.
+- Needs a step first: Reconcile populated databases as in S53-2, retaining passkeys, counters and outstanding spent challenge records.
+
+### S53-4 Reading progress column and checks
+- Kind: removal
+- The migration empties the former resume position but leaves it and two constraints behind.
+- Places: migrations/0002_one_digest.sql:210-218, src/core/schema/item-tables.ts:30-32,54,65-66
+- Proof: Commit 71e9f1fc identifies the D1 column-drop limitation. The only current opening write sets opened (src/features/item/core/item-opened.ts:25-28). The exceptions in src/features/backup/core/backup-item-table.ts:31, src/features/item/core/item-revision-triggers.ts:8 and tools/checks/writes/derived-rows.ts:320 only accommodate the leftover. Remove both items_reading_progress_check and items_read_at_end_check.
+- Needs a step first: Convert any non-null progress to opened before discarding it. Preserve Item ids and dependent rows during baseline conversion. Dropping the populated parent can cascade.
+
+### S53-5 Reddit as a stored comment source
+- Kind: removal
+- Remove the reddit arm of thread_comments_source_check and the now redundant X-only source filters on those rows.
+- Places: migrations/0002_one_digest.sql:153,163-173, migrations/0000_library.sql:744, src/core/schema/thread-tables.ts:63-67
+- Proof: 0002 removes Reddit comments but tightens only threads. THREAD_SOURCES is X alone (src/core/contract/item-contract.ts:14), saveThread requires an X status (src/features/paste/core/thread-paste.ts:41-45), and pasted Reddit text supplies no comment rows. Require X in the comment CHECK so malformed restores still fail. Keep the composite foreign key. Then src/features/x/core/x-check-ids.ts:12, src/features/x/core/x-check-locate.ts:86 and src/features/item/core/thread-removal.ts:40 already have X rows.
+- Needs a step first: Finish the Reddit conversion, preserve detached Highlights and Notes, and check for residual non-X rows including restored data before tightening the constraint.
+
+### S53-6 Empty From the comments backfill default
+- Kind: removal
+- Remove the SQL default and supply explicit empty arrays in fixtures that rely on it.
+- Places: migrations/0002_one_digest.sql:206, test/topic-fixtures.ts:18-19, src/core/schema/digest-tables.ts:36-38
+- Proof: Existing Digests needed a value when the column was added. Both publication paths supply lines (src/features/digest/core/digest-publish.ts:64-84,105-109). Restore includes and validates from_comments (src/features/backup/core/backup-tables.ts:83-96, src/features/backup/core/restore-digest-cells.ts:28). Keep the required column, array check and empty value.
+- Needs a step first: Backfill pre-0002 rows once. Update raw SQL and Drizzle fixtures including test/made-picture.test.ts:151.
+
+### S53-7 Revision trigger for deleting the chosen Provider
+- Kind: removal
+- Drop settings_revision_delete alone.
+- Places: migrations/0002_one_digest.sql:81-83
+- Proof: The singleton has no cascading parent. The product inserts or updates it (src/features/ai/core/provider-row.ts:49). Removing a bot deletes grokBotSettings only when unchosen (src/features/ai/core/grok-bot-settings.ts:150-165). Direct deletes in test/x-removed-copies.test.ts:370 and test/tidy-opening.test.ts:108 simulate no Provider. Keep insert, update and language revision changes.
+- Needs a step first: none
+
+### S53-8 Duplicate Item change on job deletion
+- Kind: removal
+- The jobs delete trigger contributes no independent Export change.
+- Places: migrations/0002_one_digest.sql:28-30,58-60, migrations/0006_tidy.sql:54, src/features/backup/core/library-changes.ts:106-114
+- Proof: Closing a job updates state (src/core/jobs/job-close.ts:17-40). Item jobs disappear by cascade when their Item is deleted, already logged with the same key at migrations/0000_library.sql:966-968. Export and Restore jobs have null item_id and emit nothing. Preserve insert and state-transition logging for open_work and update trigger generation and its parity test (test/library-change-triggers.test.ts:64).
+- Needs a step first: none
+
+### S53-9 Immediate Daily Copy after a layout change
+- Kind: removal, my choice
+- Remove the build fingerprint as a reason to bypass the daily interval and the matching Settings promise.
+- Places: test/daily-copy.test.ts:85,97-99,104-119,276-277, web/src/settings/daily-copy-text.ts:14
+- Proof: Commit 51d299ff and src/features/backup/core/export-format.ts:137-141 tie it to the migration, format and column list. These cannot change within a build. Removing the comparison in src/features/backup/core/daily-copy.ts:69-75 loses automatic immediate replacement of incompatible backups. Retain the same-library marker, bucket comparison, retry and clock handling. Adjust subsequent test counts.
+- Needs a step first: Make and verify a fresh restorable backup at cutover. Preserve the distinction between copies before and after Restore when converting layout values.
+
+### S53-10 Daily Copy overlap between builds
+- Kind: removal, my choice
+- Retire the simulations of another build taking a job and an older build uploading or scheduling against a newer database, with the journal test if its last consumer goes.
+- Places: test/daily-copy-races.test.ts:187-218, test/daily-copy.test.ts:2-3,9,36-46
+- Proof: Only a different build or layout makes these tests fail a copy as replaced. See src/features/backup/core/daily-copy-rules.ts:12-17,30-35, src/features/backup/core/copy-upload.ts:48 and src/features/backup/core/daily-copy.ts:73. Without coordination an old worker could mark an incompatible upload good or start another one. Keep ordinary mismatch rejection for incompatible input, run and bucket guards, and replaced for destination changes (test/daily-copy.test.ts:118-124).
+- Needs a step first: Drain queued and in-flight copies, stop old ticks and workers before migrating, and restart on one build only. Resolve any unfinished runs and outstanding object deletion work.
+
+### S53-11 Missing catalog version fallback
+- Kind: removal
+- Remove the synthetic empty string returned for a missing version row.
+- Places: src/features/catalog/core/catalog.ts:36,42-48,54-58
+- Proof: Both callers use catalogReads (src/features/digest/core/digest-kind.ts:35-46, test/digest-placed.test.ts:96). SELECT from (select 1) returns exactly one row. Both aggregates coalesce to strings, giving even an empty catalog the version |. A failed batch rejects. Assert the invariant and keep the concurrent catalog check.
+- Needs a step first: none
+
+### S53-12 Missing chosen comment size fallback
+- Kind: removal
+- Remove the zero substituted for an absent map entry.
+- Places: src/features/digest/core/fitted-digest.ts:65-67,85-92
+- Proof: chosenComments filters with has on the same local Map that lineAbout immediately reads without mutation or await. Its values are numeric byte lengths (src/features/digest/core/digest-publish.ts:60-68). Carry the length with the chosen id. Keep genuine zero lengths, unknown-id filtering and keeping a chosen comment even when its line is dropped.
+- Needs a step first: none
+
+### S53-13 Optional Daily Copy signal
+- Kind: removal
+- The omitted-signal call form has no caller.
+- Places: web/src/settings/daily-copy-api.ts:4
+- Proof: The only reference registers fetchDailyCopy as a required-signal read (web/src/settings/settings-reads.ts:14-22,30-35). The loader supplies it through web/src/base/loaded.ts:7-12. Keep forwarding the signal.
+- Needs a step first: none
+
+### S53-14 Unused claim clock
+- Kind: removal
+- Remove holdClaim's implicit Date.now() default.
+- Places: test/claim-fixtures.ts:9
+- Proof: The only call supplies NOW explicitly for the sweep (test/sweep.test.ts:39). No remaining fixture calls the two-argument form after the removal of weekly checks in f83b25e0.
+- Needs a step first: none
+
+### S53-15 Zero Items on a listed Topic
+- Kind: removal
+- The response schema advertises zero as a possible count.
+- Places: src/core/contract/topic-list-contract.ts:4, src/features/catalog/core/topic-list.ts:11-13
+- Proof: TOPIC_IN_USE and TOPIC_USES select the same rows within one statement (src/core/kernel/catalog-uses.ts:5-7). An unused Topic is excluded, as test/topic-list.test.ts:43-56 demonstrates. The lower bound can be one. Keep the count for API readers.
+- Needs a step first: none
+
+### S53-16 Blank heading for an empty unfiltered All view
+- Kind: removal
+- The all entry in EMPTY_VIEW cannot supply a heading for an ordinary empty library.
+- Places: web/src/store/view-text.ts:17-20,27-32
+- Proof: Search and filters return earlier. All imposes no opened predicate and the first page and total share a batch (src/features/item/core/item-filters.ts:83-96, src/features/item/core/item-selection.ts:177-183). A zero total bypasses LibraryContents (web/src/library/use-library-view.ts:87, web/src/library/LibraryPage.tsx:54-57). Hiding all rows retains the items for hasRows (web/src/store/list-state.ts:67-77). Keep the To read empty state.
+- Needs a step first: none
+
+### S53-17 Counts on simulated subsequent Highlights pages
+- Kind: removal
+- The paging fixture repeats the first-page counts on every cursor response.
+- Places: test/highlights-paging.test.ts:12-33,73,87-89
+- Proof: src/features/item/core/highlights-page.ts:188-190 omits counts on cursor reads. web/src/store/api.ts:83-87 parses subsequent responses with the page schema, stripping the extra field. Use the page shape for subsequent responses and keep first-page counts and retry coverage.
+- Needs a step first: none
+
+### S53-18 Article with thread comments in the Digest example
+- Kind: removal
+- Replace only the article source in the long example with a source that can have comments.
+- Places: src/features/digest/core/digest-instructions.ts:34-36
+- Proof: modelInput supplies candidates exclusively for X (src/features/digest/core/digest-model-input.ts:21-28). No article can send c7 and c8. Keep the example of selecting a useful comment and rejecting an empty reaction.
+- Needs a step first: none
+
+### S53-19 Empty parts substituted in the sealing test
+- Kind: removal
+- Drop the three empty-string destructuring defaults when splitting a freshly sealed test value.
+- Places: test/sealed-secret.test.ts:54-56
+- Proof: src/core/kernel/sealed-secret.ts:55-65 returns exactly three dot-separated parts or throws. Assert their presence before mutation. Keep the malformed and wrong-tag rejection tests at lines 60-68.
+- Needs a step first: none
+
+### S53-20 Missing PUT path after the PUT was observed
+- Kind: removal
+- Remove the empty path substitute after upload.reached.
+- Places: test/daily-copy-races.test.ts:64-75
+- Proof: test/copy-bucket-fixtures.ts:26-33 appends the request line before invoking the interceptor. Only the matching PUT resolves reached at lines 70-74 and this test never clears the request list. Assert the line exists before extracting the path.
+- Needs a step first: none
+
+### S53-21 Empty cursor on the second Topics request
+- Kind: removal
+- Remove the empty string substituted for a missing first.next in the two-page test.
+- Places: test/topic-list.test.ts:35-48
+- Proof: 52 used Topics and a limit of 51 guarantee a next key (src/features/catalog/core/topic-list.ts:13-16, src/core/contract/paging.ts:3-16). Assert it before the request. A missing cursor here is a failed first page. Keep nullable next for real final pages.
+- Needs a step first: none
+
+### S53-22 Unread ids in prompt name rows
+- Kind: removal
+- Remove the id result field from the two name-only reads, leaving id ordering and the version projection intact.
+- Places: src/features/catalog/core/catalog.ts:21-25,32-36,40-58
+- Proof: The first two results go only to catalogOf, which consumes name alone. The third query obtains its own ids for group_concat. Only the outer name reads can lose the id column. The shared subquery used by idsOf still needs it.
+- Needs a step first: none
+
+## Looked old but stays
+
+- test/daily-copy-races.test.ts:114,131-185 uses the empty layout marker written by Restore today (src/features/backup/core/restore-start-clearing.ts:17-23, src/core/export-runs/export-state.ts:115). It prevents a prior library's backup from counting as current.
+- test/daily-copy-races.test.ts:60-85 and web/src/settings/daily-copy-text.ts:39 cover delayed uploads and failed deletions from the current bucket.
+- test/library-storage.ts:16-18 simulates another live tab using the current key in web/src/data/entered-library.ts:5.
+- test/sealed-secret.test.ts:42-49 binds the current bot key to its destination. The v0 case at line 61 tests rejection only.
+- docs/related-items.md:3-5 matches generation-based link replacement in src/features/related/core/related-after-digest.ts:16-24. Digest ids still identify in-flight picks.
+- test/highlights-paging.test.ts:20-27 and web/src/highlights/ItemPicture.tsx:19 do not display every field. The read-scoped route documents dates and image data for API callers (src/features/item/http/highlights-page-route.ts:15-26), and date drives pagination.
+- test/reddit-link.test.ts:40-46 rejects invalid current Paste inputs. Manually pasted Reddit text still reaches the Digest prompt through src/features/item/http/pasted-text-routes.ts:59.
+- test/codex-surface.test.ts:59-91 checks the external CLI's current tool and instruction exposure.
+- src/features/item/core/item-opened.ts:28-36 supports repeat opens and concurrent deletion. web/src/store/note-writes.ts:13-21 lets a reopened Reader wait for outstanding writes (web/src/store/queries.ts:185).
+- migrations/0002_one_digest.sql:93 supplies the initial English setting for the singleton seeded without language at migrations/0000_library.sql:1612. Preserve that initialization in the baseline.
+- migrations/0002_one_digest.sql:169-170 uses the X-only source to enforce the parent Item's source. The old-key trigger at line 185 covers generation moves in src/features/item/core/thread-removal.ts:33.
+- src/features/digest/core/fitted-digest.ts:23-29 handles file-backed caller Digests (src/features/digest/core/digest-job.ts:21-25). Variable model answers still need trimming and limits.
+- web/src/reader/ReaderDigest.tsx:16-22 receives undefined tags while detail loads (web/src/reader/ReaderColumn.tsx:65,85). Keep the null key guard for the separately nullable wire fields.
+- smoke/passkey-flow.ts:39-79 exercises origin-specific registration and sign-in on localhost, duplicate prevention, verification and removal.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/copy-bucket-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/daily-copy-races.test.ts
+- read ~/.cache/threadsift-compat/src/test/daily-copy.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/DailyCopyBlock.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-text.ts
+- read ~/.cache/threadsift-compat/src/test/library-frame.ts
+- read ~/.cache/threadsift-compat/src/test/library-storage.ts
+- read ~/.cache/threadsift-compat/src/test/sealed-secret.test.ts
+- read ~/.cache/threadsift-compat/src/test/claim-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/passage-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/topic-fixtures.ts
+- read ~/.cache/threadsift-compat/src/docs/related-items.md
+- read ~/.cache/threadsift-compat/src/src/core/contract/topic-list-contract.ts
+- read ~/.cache/threadsift-compat/src/test/highlights-paging.test.ts
+- read ~/.cache/threadsift-compat/src/test/topic-list.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/highlights/ItemPicture.tsx
+- read ~/.cache/threadsift-compat/src/web/src/highlights/LoadingHighlights.tsx
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-budget.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/digest-placed.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/topic-list.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/http/topic-list-route.ts
+- read ~/.cache/threadsift-compat/src/test/reddit-link.test.ts
+- read ~/.cache/threadsift-compat/src/test/codex-surface.test.ts
+- read ~/.cache/threadsift-compat/src/test/fake-model.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/fake-claude.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-opened.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/open-item-route.ts
+- read ~/.cache/threadsift-compat/src/test/item-opened.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/arrival-cancel.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/note-writes.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-opened.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/view-text.ts
+- read ~/.cache/threadsift-compat/src/migrations/0002_one_digest.sql
+- read ~/.cache/threadsift-compat/src/src/core/contract/reading-language.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-instructions.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/fitted-digest.ts
+- read ~/.cache/threadsift-compat/src/test/fitted-digest.test.ts
+- read ~/.cache/threadsift-compat/src/test/one-digest-migration.test.ts
+- read ~/.cache/threadsift-compat/src/test/reddit-fixtures.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderDigest.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/ReadingLanguagePicker.tsx
+- read ~/.cache/threadsift-compat/src/migrations/0003_passkeys.sql
+- read ~/.cache/threadsift-compat/src/smoke/passkey-flow.ts

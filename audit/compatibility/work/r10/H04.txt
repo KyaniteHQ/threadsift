@@ -1,0 +1,136 @@
+# H04: history 2026-11-13 b52a85df to 2026-11-15 91dd3a8f (53 commits), checked against main d87f10a4
+
+### H04-1 Three old bot addresses (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: answers `/api/items`, `/api/items/batch` and `/api/topics` from their place under `/api/v1`, for the bot script that is installed now.
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `src/http/app.ts:19` `servedPath`, `src/http/app.ts:27` (`getPath`), `src/targets/node/index.ts:7` and `:22` (the outer Hono app uses `servedPath` too); `bot/scripts/threadsift.sh` `route_of` (`check`, `topics`, `search`, `save`, `bookmarks-send`); exception sentences in `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`.
+- Proof: the three routes are registered under `/api/v1` only, and the map is the only thing that answers the old paths. Its one caller is the bot script of this repository, which can name the new paths. The docs call it an exception that stands until the bot's redesign.
+- Needs a step first: change the five paths in `route_of`, release the bot, and update the installed bot. Otherwise its `check`, `search`, `topics`, `save` and bookmark sync get 404.
+
+### H04-2 Tidying sent to the bot as `proposals` (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: renames the kind `tidy` to the removed kind `proposals`, because the installed skill refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`, used in `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:38`; `roadmap.md:27`.
+- Proof: no job or task of today's build has the kind `proposals`. The name exists only in this function and in the skill's list (H04-3).
+- Needs a step first: name `tidy` in `bot/skills/threadsift/SKILL.md:61`, release the bot, update the installed bot and let it save the new skill. Otherwise the bot answers each Tidying with `unsupported-kind`.
+
+### H04-3 Removed task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` were task kinds of Topic pages and Proposals, which are gone.
+- Places: `bot/skills/threadsift/SKILL.md:61` (step 4 of the webhook task).
+- Proof: a search of the tree outside migrations and changelogs finds the four names only here, in `kindForBot` (`proposals`), in `roadmap.md:27` and in one test row (H04-5). The Instance sends none of them, except `proposals` through `kindForBot`.
+- Needs a step first: remove `proposals` together with H04-2. The other three need none.
+
+### H04-4 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the Summary, which 71e9f1fc (#1441) removed from every Digest.
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27`) has no `summary`, and its plain `z.object` drops the field silently, so the bot writes text that nothing reads. `test/bot-skills-examples.ts:44` parses the example and passes without the field.
+- Needs a step first: none
+
+### H04-5 Test row of a removed task kind
+- Kind: unsure
+- What / which older thing it serves: a closed `ai_tasks` row with the kind `topic_proposals`, "a kind that is gone".
+- Places: `test/bot-task-route.test.ts:127-139`.
+- Proof: today's build writes no such row; only a library from an older build can hold one. The 409 itself comes from the closed state, which today's kinds need too, so only this case goes and no server code. Unsure, because `botKindOf` (`src/features/ai/core/bot-task-kinds.ts:29`) must still return null for an unknown kind, and I did not check whether another test covers that branch.
+- Needs a step first: none
+
+### H04-6 Reddit branch of a shown comment
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, which showed `u/name` in a plain line in place of the X byline.
+- Places: `web/src/reader/KeptComment.tsx:89-112` (`source !== "x"`, the `cm-author` span, the `handleOf` import, the prop `source`); the prop `source` passed through `web/src/reader/Comments.tsx:28`, `:44`, `:47`, `:58`, `:67`, `:69`, `:100`, `:113`, `:117`, `:161`; CSS `.cm-author` at `web/src/reader/reader.css:534`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `thread_comments` has a foreign key to the Item's source, so a stored comment always belongs to an X Item. `.cm-author` has no other user. `.cm-head` and `.cm-by` stay for the author label. `handleOf` stays for the Item's own author and the Item note.
+- Needs a step first: none
+
+### H04-7 Comment texts that describe the removed Reddit filter
+- Kind: removal
+- What / which older thing it serves: "was removed" and "from a bot" name drops that only the Reddit filter made.
+- Places: `src/core/contract/reader-text.ts:12` `STUB_TEXTS.dropped`; `web/src/reader/reader-text.ts:96-97` `ALL_REMOVED`.
+- Proof: the one filter today is `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4`, used at `src/features/source/core/thread-parse.ts:50`), and it drops only an empty text or a short agreement. Only those two words of each sentence go; the sentences stay.
+- Needs a step first: none
+
+### H04-8 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the percentage of the removed reading progress. The column is always null.
+- Places: `src/core/schema/item-tables.ts:19-20`, `:30-34`, `:54`, `:64-67` (`items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8` `READING_COLUMNS`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48` and `:55`.
+- Proof: no code in `src` writes or reads the value. Migration 0002 set every row to null (`migrations/0002_one_digest.sql:212`), and the column stayed only because `items` cannot be rebuilt in place (71e9f1fc). `READING_COLUMNS` must keep `opened`.
+- Needs a step first: the single new baseline of roadmap item 1, with the owner's library moved to it. An `ALTER TABLE ... DROP COLUMN` is refused, because a table CHECK names the column.
+
+### H04-9 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: stored comments of Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check`; `migrations/0000_library.sql:744`; the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: the column's own type is `THREAD_SOURCES` (only `x`), and the sister CHECK `threads_source_check` (`thread-tables.ts:33`) already allows only `x`. Afterwards the CHECK refuses a `reddit` row.
+- Needs a step first: the new baseline of roadmap item 1, or a migration that rebuilds `thread_comments`. Rows from before migration 0002 must be gone, which that migration did.
+
+### H04-10 Letters and letter case in `CommentId`
+- Kind: removal
+- What / which older thing it serves: Reddit's base-36 comment ids, which ignore case (c41ba5df, #834, says X reply ids are digits).
+- Places: `src/core/contract/comment-id.ts:5` (`[A-Za-z\d]`, `.toLowerCase()`); users `src/core/contract/digest-schema.ts:19` and `:25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`. Fixtures with ids such as `c1` go with it (`test/comment-view.test.ts:120`).
+- Proof: a comment comes only from an X thread, where `StatusIdSchema` (`src/core/contract/x-wire.ts:11`) checks the id. The only other id, `more_<n>`, holds an underscore and already fails `CommentId`. Afterwards an id with letters in a sent Digest or a new Highlight gets the normal 400; today it is accepted and matches no comment.
+- Needs a step first: Highlights on comments of old Reddit threads keep their `comment_id` with letters (migration 0002 only sets them to `gone`). Delete or convert them first, or reading or restoring them can fail.
+
+### H04-11 Sweep that opens owed Digests while Grok Bot is the Provider
+- Kind: removal, my choice
+- What / which older thing it serves: 7b1f9810 (#365) added it for Items that an earlier build had left with no Digest job, and for Items "an older release left without a job after a rollback".
+- Places: `src/core/digest-state/digest-sweep.ts:16` `OWED_DIGESTS_PER_SWEEP`, the `openingOwedDigests` call in `sweepDigests`, and the parameter `limit` with its branch; `test/digest-state.test.ts:79-95`. `expireAiTasks`, `openingTidying`, `requeuingDigests` and `grokBotChosen` stay.
+- Proof: the fault is fixed in `digestAfterFetch` (`src/core/digest-state/digest-opening.ts`), which opens the job for every Provider. Saving the AI settings, saving the Grok Bot and the end of a Restore call `requeuingDigests` themselves (`ai-settings.ts:112`, `grok-bot-settings.ts:140`, `restore-finish.ts:20`). Pasted text, a repeated Digest and a withdrawn X post open their job in the same batch or leave no text. Claude Code and Codex have no such sweep and use the same paths. I read these paths and did not run them.
+- What the owner loses: a net that repairs an Item if a future fault loses its Digest job, for the Grok Bot only.
+- Needs a step first: none, if no Item has text, no Digest, no failure and no open job. Otherwise save the AI settings once, which opens them all.
+
+### H04-12 "Unreadable" scopes of an agent token
+- Kind: removal, my choice
+- What / which older thing it serves: a stored scope list with a word this build does not know. 8205dd7a (#360) began to tolerate it "so the next new scope rolls back safely"; b18827cf (#1092) gave it today's form.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:102`, `src/features/access/core/tokens.ts:43-56`, `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248`, `web/src/base/access-text.ts:200` `scopesNone`, `test/token-scopes.test.ts:240-285`.
+- Proof: today's build writes only values of `SCOPES`, so only another build or a damaged row gives this state. The refusal must stay: at `tokens.ts:222` a list that does not parse counts as no scope, and the call gets 403.
+- What the owner loses: the sentence in Settings that tells him to revoke such a token. The token list needs another answer for a damaged row, or one such row fails the whole list.
+- Needs a step first: revoke every token that Settings shows without readable scopes. Migration 0007 skips a token that holds any other old word, such as `reddit`.
+
+### H04-13 Longer Key points accepted than a Digest keeps
+- Kind: removal, my choice
+- What / which older thing it serves: callers written for the earlier, longer Digest. 71e9f1fc (#1441): "A caller that still sends a `summary` or longer lists is not refused."
+- Places: `src/core/contract/digest-schema.ts:9` `ACCEPTED_POINTS_MAX` (12) and `:11` `ACCEPTED_POINT_MAX` (1200), used by `KeyPointsSchema` at `:13`.
+- Proof: every sent Digest goes through `fittedDigest` (`src/features/digest/core/fitted-digest.ts:42`), which keeps at most 5 points and drops a line over the limit. With the limits of `src/core/contract/digest-text.ts:9` the longer form would be refused with 400.
+- What the owner loses: a program or a bot that writes one point too many gets 400 in place of a shortened Digest. This tolerance also helps today's callers, which is why it is his choice.
+- Needs a step first: `KeyPointsSchema` also checks restored and shown Digests (`src/features/backup/core/restore-digest-cells.ts:27` and `:36`, `digest-schema.ts:54`), so make sure no stored or supplied Digest holds longer points.
+
+### H04-14 Update guide asks for a missing Instance URL
+- Kind: unsure
+- What / which older thing it serves: 4cd508a7 (#425) added it so that a bot updated from `bot-v5` gets the memory that older setups never saved.
+- Places: `bot/update.md:3`, from "Then check your memories" to the end of step 1.
+- Proof: today's setup always saves this memory (`bot/setup.md:20`), and the skill asks for a missing one itself (`bot/skills/threadsift/SKILL.md:128`). Unsure, because a bot can also lose a memory, and then the question comes at the update and not at the next saved link.
+- Needs a step first: check that the owner's bot holds the Instance URL memory.
+
+### H04-15 Passkey sentence about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: a rollback to a build that had no passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: the sentence describes only what an older build leaves behind. No code of today's build belongs to it, and a new owner key removes every passkey by itself (stated in the same section).
+- Needs a step first: none
+
+### H04-16 Migrations 0001 to 0008 and their tests
+- Kind: removal
+- What / which older thing it serves: they convert the owner's library from the baseline to today's form: Reddit texts and the tables of removed features go, old token scopes become `change`, running Exports are stopped.
+- Places: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql` with `migrations/meta`; `migrations/0000_library.sql` still creates the tables of removed features; `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/tidy-migration.test.ts`; `roadmap.md:7`.
+- Proof: an empty database needs only today's schema, so one new baseline gives the same result. The migration runner stays.
+- Needs a step first: both of the owner's Instances must have applied 0008, and their migration ledger or library must be moved to the new baseline. I did not work out that step; H04-8 and H04-9 belong in the same change.
+
+## Looked old but stays
+- `bot/scripts/threadsift.sh:57-60` compares whole 403 sentences: the current script needs them. Once it reads `code` and `scope`, the rule that the sentences must not change can go.
+- `quoted` and `images` with `.default([])` in `src/core/contract/x-wire.ts`: 80193886 (#422) gave `quoted` its default for older Pastes, but any caller today may leave both out, and the skill leaves out `images`.
+- `handleOf` with `u/` in `src/core/contract/reader-text.ts:29`: a Reddit link still gets its author from oEmbed (`src/features/reddit/core/oembed-details.ts:51`).
+- `reddit-post`, `reddit-comment` and `community`: saved Reddit links use them today.
+- `reconcileAccess` at start and install (`extension/entrypoints/background.ts`): it repairs a Save that was cut short. That it also drops host access from an older Extension is a side effect.
+- `requiredOrigins` in `extension/lib/access.ts:17`: the manifest in `extension/wxt.config.ts` declares no required host or content script, so it looks left over from the removed Reddit fill. I did not check whether WXT adds hosts in development.
+- `release-wake` tasks and `bot_install` with the state `unreported`: the normal way the bot updates, and a bot that has not reported yet.
+- `older <tag>` in the bot script and skill: one computer serves all Bots of an owner, so a bot can be newer than one Instance.
+- `thread_comments.score`, `author` null and `more` rows: X likes order the replies, and the `more` row has no author.
+- `closeMatchingJobs`, `stale_requeues`, `answer_refusals`, `X_READ_NOTES`, `WAIT_REASONS`: each value or column I checked has a writer today.
+- Rollback sections and `--rollback` of the migration dry run (`docs/architecture/ci-releases-and-rollback.md:179-195`, `tools/checks/migration-dry-run.ts:76`): general operation, tied to no old form. `docs/architecture/database-and-search.md:44` already says a migration need not serve the previous Worker.
+
+## Covered
+- All 53 commit messages of the slice, read in full. For each rename, removal, replacement and clean-up I searched today's tree for the old names.
+- Read in today's tree: schema files, Digest state and sweep, tokens, comment view and texts, X wire, X reader and X verify code, Extension `lib`, bot script, skill, setup and update guides, the rollback and database docs.
+- No remains in code of: grok CLI, Arctic Shift, the Reddit account, MCP, the Vault, `follow_ups`, `post_link`.
+- Partial: the Digest paths for H04-11 were read and not run. Of `tools/live-deploy.sh` and `tools/checks/migration-compare.ts` I saw only search hits. `oxlint.config.ts`, `smoke/`, `tools/sample-instance`, the Export slice code of #399 and the event names of `failure-log.ts` were not checked for leftovers.
+- No code was run and no test was executed.

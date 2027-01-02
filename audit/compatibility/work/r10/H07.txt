@@ -1,0 +1,112 @@
+# H07: what is left of the commits a155b0fb to 531c9039 (25 to 27 November 2026)
+
+Most of what this slice changed was removed or rewritten later, above all by d912940c (one baseline, 28 December) and 71e9f1fc (#1441, 30 December). H07-1 to H07-6 are what is left of the slice itself. H07-7 to H07-12 were found on the way and lie outside the slice; other angles cover them in more depth.
+
+"Step R" below: in each Instance, convert the `highlights.comment_id` values of Reddit Items, as H07-4 describes.
+
+### H07-1 CHECK of `thread_comments` still accepts `reddit`
+- Kind: removal
+- What / which older thing it serves: The CHECK allows `source = 'reddit'`, the value of stored Reddit comments before #1438 and #1441. Narrow it to `x`, as `threads` already has.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`; the sentence in `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit")
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). `redditReader` returns oEmbed details only and no thread, and the hand-pasted Reddit text writes `nodes: undefined` (`src/features/item/core/pasted-text.ts`, `textOutcome`). `0002_one_digest.sql` deletes every comment row with source `reddit` and narrowed only the CHECK of `threads`. The doc line itself calls it a remainder of not rebuilding the table. Afterwards the CHECK refuses `reddit`.
+- Needs a step first: every Instance has run `0002_one_digest.sql`. The new baseline or a rebuild of `thread_comments` has to carry the change, because D1 cannot alter a CHECK.
+
+### H07-2 `source = 'x'` filters on `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Three queries keep only X rows of a table that once also held Reddit comments.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12` (`storedIds`), `src/features/x/core/x-check-locate.ts:86` (`replies`)
+- Proof: The only writer, `commentInsert` in `src/features/item/core/thread-store.ts:108`, copies the Source of the Item, and only X Items get nodes (see H07-1). So the condition is true for every row. The `kind = 'comment'` condition beside it stays, because `moreNode` writes rows of kind `more`.
+- Needs a step first: every Instance has run `0002_one_digest.sql`, or the Daily check would send Reddit ids to X.
+
+### H07-3 `source` column of `threads` and `thread_comments`, with its composite foreign key and `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: 4a79c3ab (#685) added the column because Reddit and X threads shared the tables "and no column said which Source a row belongs to". de5a7793 in this slice carried it into the renamed tables. Now it holds one value.
+- Places: `src/core/schema/thread-tables.ts:23`, `:33`, `:41`, `:59-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `Owner.source` in `src/features/item/core/thread-store.ts`; `src/features/backup/core/backup-tables.ts:36` and the `source` entry of `thread_comments` there; `docs/architecture/database-and-search.md:64`
+- Proof: No reader needs the value once H07-2 is gone, and `items_id_source` exists only as the parent key of this foreign key (the doc line says so). What makes it unsure: the foreign key with the CHECK also refuses a thread row under an Item that is not from X. The app never writes one, but a forged or damaged Export can hold one, and I found no other Restore rule that refuses it. If the column goes, `item_id` needs its own foreign key with `on delete cascade`, and Restore needs a rule for that case or the owner accepts it.
+- Needs a step first: a new schema, so a fresh Export after it. Do it with the one baseline.
+
+### H07-4 `CommentId` accepts letters and lower-cases them
+- Kind: removal
+- What / which older thing it serves: Reddit's base-36 comment ids. c41ba5df (#834) added `toLowerCase` because Reddit ids ignore case, and says "X reply ids are digits, so they keep their value". The bound of 29 is the length of the old `t1_` form less its prefix (de5a7793).
+- Places: `src/core/contract/comment-id.ts:3-9` (`COMMENT_ID_MAX`, `CommentId`); users `src/core/contract/digest-schema.ts:19` and `:25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`, `src/core/contract/x-wire.ts:9`; test rows with ids such as `c1` in `test/table-rows.ts:61` and `:103`, `test/restore-row-rules.test.ts:53`, `test/noted-library.ts:34`, `test/comment-view.test.ts:120`
+- Proof: A comment that a Digest or Highlight can name is a stored row of kind `comment`, and its id comes from `StatusIdSchema` (`src/core/contract/x-wire.ts`, `StoredReply`). An id with a letter can match no row. `StatusIdSchema` can take the place of `CommentId` and then refuses such an id with 400. `COMMENT_ID_MAX` then belongs to `X_STATUS_ID_MAX`.
+- Needs a step first: Step R. `0002_one_digest.sql` set the Highlights of Reddit Items to `gone` but left their `comment_id`, so the owner's library can hold ids with letters, and the Reader's answer and a Restore would refuse them. Setting `comment_id` to null keeps the Highlight and its note, but makes it a post Highlight: removing the pasted text of that Item (`postHighlightsDropped`) can then delete it, which it does not do today. The owner has to choose between that and another conversion. Then make a new Export.
+
+### H07-5 The join with `items` in `markedXReplies`
+- Kind: removal
+- What / which older thing it serves: It leaves out comment Highlights of Reddit Items, which only a build that stored Reddit comments could make.
+- Places: `src/features/item/core/withdrawal-read.ts:217-223` (`innerJoin(items, ...)`, `eq(items.source, "x")`)
+- Proof: A Highlight on a comment is saved only when the thread holds that comment (`readableBody` in `src/features/item/core/highlights.ts:131`), and only X Items have a thread. With empty storage every row with a `comment_id` is on an X Item.
+- Needs a step first: Step R, or the Daily check would look up Reddit ids at X.
+
+### H07-6 Test remains of Reddit threads
+- Kind: removal
+- What / which older thing it serves: A fixture inserts a Highlight on comment `c1` of a Reddit Item, which today's code cannot write. A test title compares with Reddit threads, which are gone.
+- Places: `test/pasted-text.test.ts:257` with the expectation `["a reply"]` after it; the title in `test/x-thread-storage.test.ts:20` ("an X thread is stored like a Reddit thread")
+- Proof: See H07-4 and H07-5 for why no current action makes such a Highlight. The rest of both tests covers current behaviour and stays.
+- Needs a step first: none for the title. The fixture goes together with Step R, because until then it covers the owner's stored rows.
+
+### H07-7 The chain of migrations and the tests of single steps (outside the slice)
+- Kind: removal
+- What / which older thing it serves: `0001` to `0008` change a database of an earlier build, and `0000` still creates the tables of removed features, such as `proposals`, `pins`, `log_entries` and `reddit_account`. Roadmap item 1 plans one baseline.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`; `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/tidy-migration.test.ts`, `test/migration-fixtures.ts`; the last case of `test/daily-copy-races.test.ts` (from line 221, "adds the copy to a database that holds an Export and its jobs")
+- Proof: An empty Instance needs only the final schema. The four test files convert an `olderLibrary`. In the `daily-copy-races` case, the checks of `exports_one_live` and `exports_copy_check` cover current rules, so keep those and run them on the baseline. The runner, `test/d1-migrations.test.ts` and the refusal `other-release` stay; `test/restore-check-variants.ts:127` only needs another name than `0001_daily_copy.sql`.
+- Needs a step first: every Instance is on `0008`, its migration ledger is rewritten for the baseline, and a fresh Export has been restored before the old one is thrown away (roadmap item 1).
+
+### H07-8 `items.reading_progress` (outside the slice)
+- Kind: removal
+- What / which older thing it serves: The reading position that the app once stored. The column is always null.
+- Places: `src/core/schema/item-tables.ts:19-33`, `:54`, `:66` (the column and the CHECK `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`
+- Proof: A search for `readingProgress` and `reading_progress` finds no writer and no reader, only the places above and the migrations. `0002_one_digest.sql` empties it, and the doc says it stays only because `items` must not be rebuilt.
+- Needs a step first: a way to get the owner's data into a schema without the column. `items` must not be rebuilt in place, because dropping it cascades.
+
+### H07-9 `BOT_ADDRESSES` (outside the slice)
+- Kind: removal
+- What / which older thing it serves: The server answers `/api/items`, `/api/items/batch` and `/api/topics` for the installed bot script; the current addresses are under `/api/v1`.
+- Places: `src/http/app.ts:15-28` (`BOT_ADDRESSES`, `servedPath`), `src/targets/node/index.ts:7` and `:22`; `bot/scripts/threadsift.sh:31-37`; the exception in `AGENTS.md:46` and in `docs/architecture/extension-and-threadsift-bot.md:3`; roadmap item 3
+- Proof: The docs name it as the one standing exception to the rule against old clients. Of today's parts only the bot script calls the three old addresses, and it can call the new ones. Afterwards the old addresses answer 404.
+- Needs a step first: release a bot whose script uses `/api/v1`, and install it on the owner's Grok Bot.
+
+### H07-10 `kindForBot` (outside the slice)
+- Kind: removal
+- What / which older thing it serves: It sends the task kind `tidy` as `proposals`, because the installed skill does not know `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; roadmap item 3
+- Proof: The doc gives the installed skill as the only reason.
+- Needs a step first: release a skill that knows `tidy`, and install it on the owner's Grok Bot.
+
+### H07-11 Removed task kinds and `summary` in the bot skill (outside the slice)
+- Kind: removal
+- What / which older thing it serves: The skill lists `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, and its example Digest still has a `summary`.
+- Places: `bot/skills/threadsift/SKILL.md:61` and `:121`
+- Proof: The job kinds are `fetch`, `digest`, `x_verify`, `related_pick`, `tidy`, `export` and `restore` (`migrations/0006_tidy.sql`, `jobs_values_check`). `proposals` reaches the bot only through H07-10. `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`.
+- Needs a step first: the same bot release as H07-10; `proposals` leaves the skill together with `kindForBot`.
+
+### H07-12 Test of a closed task of a removed kind (outside the slice)
+- Kind: removal
+- What / which older thing it serves: The test sets a task to `topic_proposals`, a kind that f83b25e0 (#1435) removed, and expects 409 so that the bot cleans up.
+- Places: `test/bot-task-route.test.ts:128-140`
+- Proof: No code writes that kind, and `0002_one_digest.sql` deletes such tasks. The general 409 for a closed task has its own case just above it and stays. I did not trace whether `botKindOf` answering null (`src/features/ai/core/bot-task-kinds.ts`) has another current use, so this entry covers the test only.
+- Needs a step first: every Instance has run `0002_one_digest.sql`.
+
+## Looked old but stays
+- `isRedditShareLink`, `needsResolving` and `ALIAS_RULE` (`src/features/backup/core/restore-rules.ts`): share links are pasted today, and the rule refuses a bad alias. The repair of stale aliases (#779) is gone.
+- `SEAL_TAG = "v2"` (`src/core/kernel/sealed-secret.ts`): only refuses another form; no second form is read.
+- The 530 check in `originFetch`, also on Node: a host behind Cloudflare can send that page to either target.
+- `isGenerated` and the projection markers: the Reader and the server still have to project the same text.
+- `placeWithdrawn` in `highlight-places.ts`: the Daily check uses the state too, not only `0002`.
+- Kind `more`, `score`, `depth` and the stub reasons of comments: X threads write and read them.
+- The unfiltered cause `older`: an earlier Digest of the same Item, a current state.
+- `unsupported-reddit` in `extension/lib/refusal.ts`: the switch must cover each code of the contract, and API callers can still get it.
+- Example comments `c1`, `c7` and `c8` in `digest-instructions.ts`: text for the model, not a stored form.
+- `/app/.data` link in the `Containerfile`: 7451bfcd added it for an empty `DATA_DIR`, which counts as unset.
+- `items_read_at_end_check` aside, the indexes `highlights_created_at` and `notes_updated_at`: the Highlights page orders by these dates. I read the columns, not the query plan.
+- PNG and SVG favicons, `packageManager` hash check, `noindex` header, `global_fetch_strictly_public`: current behaviour.
+- `t1_` and the 3,000 character limit in `bot/CHANGELOG.md`: history.
+
+## Covered
+- All 66 commits of `H07.txt`, with their full messages.
+- Checked against today's tree with `git grep`, and by reading the files where a hit looked doubtful: Paste and short links, aliases, guards, jobs and wake-ups, GitHub and Reddit readers, the Reddit session and its HTTP/1.1 client, OpenRouter Connect, the CLI sign-in, sealed secrets and base64, Export and Restore rules, thread tables and comment ids, Highlights and their page, projection markers, reading places, the Extension's save path, the bot release tool and the 20,000 character limit, the Worker build-cost tools, the X API probe, brand and icons, Impeccable and MCP settings, compatibility date, dependency settings, and the docs these commits wrote.
+- No trace found of: the `t1_` prefix in code, `SentCommentId`, `ModelCommentId`, the two stored forms of reading places, the raw socket client, `enable_request_signal`, the build-cost tools, the X API probe task, `property-information`, Schibsted Grotesk, Quarto, the release-age exclusion, and the old table names.
+- Partial: test and smoke helpers of #759 to #766 were searched only by the names and values above, not helper by helper. CSS classes of this slice were not compared one by one (U4 does that). `bot/scripts/threadsift.sh` was read only at the lines my searches hit.
+- Nothing was run: no tests, no throwaway database and no query plans. All proofs come from reading code, schema and history.
+- No search failed. Some output was cut and read again from the saved file; lists limited to the first hits were the Reddit word search and the search for words such as "older" and "previous", so a rare hit there can be missing.

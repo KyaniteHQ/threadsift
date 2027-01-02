@@ -1,0 +1,292 @@
+### Q14-1 Worker dependency aliases
+- Kind: removal
+- Remove direct `turndown` and `@mixmark-io/domino` declarations and the claim that the Worker redirects both.
+- Places: `package.json:36,51`, `docs/architecture/fetchers.md:21`, `pnpm-lock.yaml:220,265`
+- Proof: 3e2dc7b1 removed both Worker aliases. No application or build import remains. Defuddle still requires Turndown and Turndown requires Domino (`pnpm-lock.yaml:6059,7638`), so regenerate the lockfile and retain both transitive packages.
+- Needs a step first: none
+
+### Q14-2 Old textarea selector
+- Kind: removal
+- Drop the `.field-area` arms of the shared field and focus rules.
+- Places: `web/src/frame/page-parts.css:57,70`
+- Proof: 623d12bd removed the `field-area imp-box` textarea. No markup emits this class. Keep `.field` and its input focus selector.
+- Needs a step first: none
+
+### Q14-3 Unused Highlight flash color
+- Kind: removal
+- Remove `--highlight-flash` from all four styles.
+- Places: `design/system/styles/desk.css:24`, `design/system/styles/marker.css:24`, `design/system/styles/gallery.css:23`, `design/system/styles/field.css:23`
+- Proof: b3a62fcb removed its Tailwind alias. Only these definitions remain, with no CSS or script reader.
+- Needs a step first: none
+
+### Q14-4 Unused Tailwind aliases
+- Kind: removal
+- Remove only the 30 mappings listed here. Keep underlying system variables used directly.
+- Places: `design/system/theme.css:9,12,15–16` color acc, ok, highlight, topic · `:18,21,23–25` font brand, read, quote, day, points · `:33,36–38,40–42` text title, display, brand, page, day, quote, points · `:44,46,50–51` leading display, title, read, code · `:52–53,55–57` tracking brand, display, title, day, quote · `:69,71` container pop, help · `:76,79–80` radius card, shadow card and pic
+- Proof: Scanned both `@source` patterns from `web/src/app.css:27–30` with Tailwind Oxide. Among 1,988 candidates none generated CSS using these mappings. Recompiling the original theme with all 30 deleted gave byte-identical utility CSS.
+- Needs a step first: none
+
+### Q14-5 Unused setup helper
+- Kind: removal
+- Delete `signedInInstance`.
+- Places: `test/instance.ts:324–328`
+- Proof: f83b25e0 and 1a54df54 removed callers. No reference remains. Other fixtures still use `preparedInstance`.
+- Needs a step first: none
+
+### Q14-6 Unused comments smoke step
+- Kind: removal
+- Delete the smoke helper and its local `COMMENTS_TITLE` import.
+- Places: `smoke/screen-checks.ts:3,35–38`
+- Proof: 344f84bf removed the two calls. The Reader uses its own `jumpToComments`, and the image tool reads a boolean of that name.
+- Needs a step first: none
+
+### Q14-7 Invalid null path for a photo route
+- Kind: removal
+- Drop only `route !== null` in `withdrawnPhotos`.
+- Places: `src/features/x/core/x-passage-writes.ts:46`
+- Proof: `src/core/contract/file-keys.ts:247,259–260` returns a string or throws on invalid keys. The distinct absent-key branch at line 42 still handles unsaved photos.
+- Needs a step first: none
+
+### Q14-8 Empty edit-distance cells
+- Kind: removal
+- Remove the five `?? 0` substitutes in `errorsBetween`.
+- Places: `src/features/item/core/search-near.ts:30–50`
+- Proof: Each completed row has length held.length + 1 and starts with a number. The current row already has column + 1 values. The swap reads a completed earlier row only after both indices exceed zero. Even the initial row has a last cell.
+- Needs a step first: none
+
+### Q14-9 Manual X check empty cursor
+- Kind: removal
+- Drop the inner `?? null` for a successful chunk.
+- Places: `src/features/x/core/x-check-manual.ts:98–110`
+- Proof: `src/features/x/core/x-check-chunk.ts:51–54,70–72` fails an empty chunk and returns the same nonempty string slice on success.
+- Needs a step first: none
+
+### Q14-10 Empty Node file page with more keys
+- Kind: removal
+- Remove `?? null` on the true side of the cursor ternary.
+- Places: `src/targets/node/file-store.ts:283–287`
+- Proof: `src/core/kernel/file-store.ts:57–59` calls `src/core/contract/file-keys.ts:290–295` to enforce a positive integer limit. When more keys exist, slicing that many keys always yields a last key. Keep the end-of-list null.
+- Needs a step first: none
+
+### Q14-11 Empty full cleanup page
+- Kind: removal
+- Remove the optional last-row read and inner null fallback on a full page.
+- Places: `src/core/stored-files/item-file-objects.ts:177–195`
+- Proof: `src/core/compose/file-cleanup.ts:20,80–84` passes 100 through `src/core/stored-files/file-removal.ts:52–57`. The full page contains 100 rows before filtering. The query requires id greater than the cursor and thus excludes null.
+- Needs a step first: none
+
+### Q14-12 Restore skips pushing a value
+- Kind: removal
+- Remove the optional call path in `boundLists`.
+- Places: `src/features/backup/core/restore-changes.ts:74–90`
+- Proof: Bytes starts at the limit and the first size is at least one, so a list exists before every push. Empty input never enters the loop.
+- Needs a step first: none
+
+### Q14-13 Restore repeats previous anchor cursor
+- Kind: removal
+- Remove the fallback to `last` inside the loop.
+- Places: `src/features/backup/core/restore-highlights.ts:54–67`
+- Proof: Each group starts strictly before the end and takes up to eight owners (`src/core/contract/restore-contract.ts:81`). Only a loop with no iterations needs the initial cursor.
+- Needs a step first: none
+
+### Q14-14 Reader substitutes first section at end
+- Kind: removal
+- Remove `?? first` in `sectionAt`.
+- Places: `web/src/reader/use-section-in-view.ts:31–36`
+- Proof: The first-section guard excludes an empty array. The synchronous calculation uses the same dense section list throughout.
+- Needs a step first: none
+
+### Q14-15 Highlight boundary substitutes
+- Kind: removal
+- Remove the zero fallback for `edges[at]` and the second optional access to `siblings[at]`.
+- Places: `web/src/reader/highlight-marks.ts:77–82,103–104`
+- Proof: The map is over the same dense edges minus the first entry. The preceding text type test guarantees the sibling exists. Keep the optional value check where the node type permits an absent value.
+- Needs a step first: none
+
+### Q14-16 Demo OpenAPI empty paths after assignment
+- Kind: removal
+- Remove the second `?? {}` and optional methods lookup.
+- Places: `src/http/served-document.ts:87–88,97,108`
+- Proof: `Object.fromEntries` has just assigned a concrete object. Its entries are generated path items. Keep the check for an absent operation on that item.
+- Needs a step first: none
+
+### Q14-17 No scopes test title
+- Kind: removal
+- Drop `?.` and the `no scopes in its request` alternative.
+- Places: `test/token-scopes.test.ts:56–71,162–164`
+- Proof: All eight cases require and supply an array. This text cannot describe any case.
+- Needs a step first: none
+
+### Q14-18 Repeated checks after assertions
+- Kind: removal
+- Remove the repeated kind checks, null alternatives and redundant early exits after successful assertions.
+- Places: `test/bot-skills-examples.ts:48–50`, `test/grok-bot-provider-verify.test.ts:43–44`, `test/grok-bot-provider-walk.ts:27–29`, `test/x-oembed-fixtures.ts:20–22`, `test/x-verify.test.ts:47–48,63–65`, `test/x-posts.test.ts:296–297`, `test/x-intake-answer.test.ts:46–47`, `test/restore-run.test.ts:107–108`, `test/served-reads.test.ts:81–86`
+- Proof: The previous strict equality assertion throws before the second check can see the other variant or missing value. Preserve the first assertions and all payload checks.
+- Needs a step first: none
+
+### Q14-19 Synthetic empty fixture IDs
+- Kind: removal
+- Remove the fallback IDs when reading the ends of fixed nonempty fixture sets.
+- Places: `smoke/restore-flow.ts:23–25,69–76`, `test/related-candidates.test.ts:10,28–45,59`, `test/save-again.test.ts:111–131,298–302`
+- Proof: The smoke setup creates more than a page, the related fixture adds 20 neighbours, and each save case seeds at least one request. A rejected setup stops before the lookup.
+- Needs a step first: none
+
+### Q14-20 Empty split result
+- Kind: removal
+- Remove only first-element defaults, or last-element defaults on `.at(-1)`, after splitting on nonempty delimiters.
+- Places: `src/features/item/core/image-download.ts:62`, `src/core/contract/addresses.ts:56,76`, `src/core/contract/body-text.ts:5`, `web/src/settings/ai-text.ts:153`, `web/src/base/messages.ts:27`, `tools/ui-notes/show-link.ts:85`, `tools/checks/doc-refs.ts:40,51,78,145`, `tools/checks/writes/source-writes.ts:625`, `tools/checks/writes/stored-state-rules.ts:244`, `tools/case-folding/build.ts:34`, `tools/sample-instance/instance.ts:202`, `test/owed-reads.test.ts:43`, `test/guarded-delete-session.test.ts:42`, `test/session-revocation.test.ts:23`, `test/activation-fixture.ts:113`, `test/openapi.test.ts:144`, `test/digest-prompt.test.ts:109`, `test/sealed-secret.test.ts:54`, `test/credential-states.test.ts:80`, `test/highlight-note-box.test.ts:37`, `test/instance-session.ts:21`, `test/bot-script-commands.ts:107`, `test/x-api-room.test.ts:39`, `test/short-links-together.test.ts:92`
+- Proof: Even an empty string produces one string for these separators. The alternate `[text]` in messages also has one entry. Keep input normalization and defaults for potentially missing later parts.
+- Needs a step first: none
+
+### Q14-21 Sealing key pair match
+- Kind: removal
+- Remove the empty-array alternative after hex validation.
+- Places: `src/core/kernel/sealed-secret.ts:4,21–28`
+- Proof: The immediately preceding check requires 64 hex digits, so matching pairs cannot return null. Keep validation.
+- Needs a step first: none
+
+### Q14-22 Unreachable lint AST branches
+- Kind: removal
+- Remove the undefined parent test and optional declarator parent access.
+- Places: `tools/checks/lint/listed-file-deletes.ts:38–46,69–76`
+- Proof: An identifier use has a parent or null in the typed tree, and a variable declarator belongs to a declaration. Preserve the null and loop-kind checks.
+- Needs a step first: none
+
+### Q14-23 Missing paragraph text
+- Kind: removal
+- Drop `?? ""` after confirming the paragraph exists.
+- Places: `smoke/x-live-flow.ts:78–86`
+- Proof: The selected element is a paragraph. Its textContent is a string including when empty. Keep the null paragraph case.
+- Needs a step first: none
+
+### Q14-24 Joined X post offsets
+- Kind: removal
+- Drop the zero substitute for a quote start and both slice defaults in the test.
+- Places: `src/features/x/core/x-joined-post.ts:229`, `test/joined-post.test.ts:50`
+- Proof: `blockOf` pushes one offset per quote at lines 100–104, and lines 208–230 use the identical array. Root, quote and follow-up positions all include numeric bounds (`src/features/x/core/x-joined-post.ts:187,229–230`, `src/features/x/core/x-author-thread.ts:144–145`).
+- Needs a step first: none
+
+### Q14-25 Digest test after polling
+- Kind: removal
+- Remove the optional Digest reads.
+- Places: `test/digest-model.test.ts:160,224`
+- Proof: `digestOf` at lines 69–74 waits for a non-null Digest. `test/library-fixtures.ts:108–118` returns only on success and otherwise fails or retries.
+- Needs a step first: none
+
+### Q14-26 Private fixture declarations
+- Kind: removal
+- Drop only the export modifiers.
+- Places: `test/migration-fixtures.ts:47` everything, `test/served-reads.ts:30` SAVED_PAGE, `test/bot-script-commands.ts:8` Names
+- Proof: Only local fixtures refer to these declarations. There is no corresponding import or dynamic lookup.
+- Needs a step first: none
+
+### Q14-27 Local declarations in design
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `design/system/font-faces.ts:5` FACES
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-28 Local declarations in src
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/core/compose/guarded-delete.ts:20` DeletePress, `src/core/contract/item-contract.ts:36` DIGEST_OUTCOMES, `src/core/contract/item-cursor.ts:7` SavedPosition, `src/core/contract/waiting-contract.ts:40` ServiceTroubleSchema, `src/core/kernel/guards.ts:101` guardedWrites, `src/core/waiting-links/waiting-rows.ts:39` Unopened, `src/http/access.ts:69` Gate, `src/http/route-input.ts:35` cursorParam
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-29 Unused contract types
+- Kind: removal
+- Delete these three type aliases. Keep response schemas and the separate web component.
+- Places: `src/core/contract/highlights-page-wire.ts:29` HighlightsPage, `src/core/contract/import-contract.ts:72` ImportState, `src/core/contract/item-route-wire.ts:52` ItemList
+- Proof: Removing their export modifiers produced exactly three unused declarations in the root TypeScript project. Deleting the aliases passed both project checks.
+- Needs a step first: none
+
+### Q14-30 Local declarations in access
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/access/core/owner-keys.ts:43` TimedKey
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-31 Local declarations in ai
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/ai/core/ai-task-writes.ts:24` NewTask, `src/features/ai/core/grok-bot-settings.ts:20` SavedGrokBot
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-32 Local declarations in backup
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/backup/core/export-refusal.ts:6` Refused, `src/features/backup/core/restore-lifecycle.ts:43` Tally
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-33 Local declarations in catalog
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/catalog/core/digest-placed.ts:28` KnownNames
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-34 Local declarations in item
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/item/core/item-selection.ts:97` itemFound, `src/features/item/core/item-selection.ts:106` ORDER, `src/features/item/core/revision-raised.ts:9` revisionRaised, `src/features/item/core/supplied-publish.ts:89` SuppliedThread
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-35 Local declarations in paste
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/paste/core/item-queue.ts:42` Around, `src/features/paste/core/links-held.ts:9` HeldLinks, `src/features/paste/core/open-link.ts:43` Opened, `src/features/paste/core/thread-requirements.ts:13` Refusal
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-36 Local declarations in source
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/source/core/source-reader.ts:15` DetailPorts
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-37 Local declarations in x
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/x/core/x-api-metered.ts:14` Meter, `src/features/x/core/x-api-spend.ts:66` Reservation, `src/features/x/core/x-api-steps.ts:18` Ending, `src/features/x/core/x-check-charge.ts:43` Reserved, `src/features/x/core/x-check-wire.ts:124` Listed, `src/features/x/core/x-check-wire.ts:157` Read, `src/features/x/core/x-check-wire.ts:172` Downloaded, `src/features/x/core/x-oembed.ts:53` Checked, `src/features/x/core/x-paragraph.ts:32` Item, `src/features/x/core/x-passage.ts:8` StoredPost
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-38 Local declarations in tools
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `tools/checks/automation.ts:6` Texts, `tools/checks/writes/source-model.ts:30` Named, `tools/checks/writes/source-writes.ts:92` isDatabase, `tools/checks/writes/source-writes.ts:160` raises, `tools/checks/writes/write-graph.ts:20` Call, `tools/sample-instance/stub-provider.ts:20` StubProvider
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+### Q14-39 Local declarations in web
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `web/src/base/calls.ts:192` parsedOrNull, `web/src/base/route-state.ts:12` Opener, `web/src/base/route-state.ts:32` Write, `web/src/data/keeping-api.ts:56` DropResult, `web/src/data/reset-retry.ts:12` Outcome, `web/src/paste/PasteBox.tsx:21` Paste, `web/src/paste/batch-run.ts:7` Sent, `web/src/paste/batch-run.ts:16` Outcome, `web/src/paste/use-paste.ts:23` Save, `web/src/paste/use-paste.ts:69` shownOf
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `web/src/data/entered-library.ts:41`, `web/src/look/look-queue.ts:212` — Web Locks require a secure context. The web app can be opened over HTTP on a LAN. Keep the passkey capability checks for the same reason.
+- `extension/lib/save-port.ts:35–68`, `src/features/paste/core/open-link.ts:177–191` — callbacks can close the popup or start a request during an await. Type narrowing misses those changes.
+- `tools/check-worker-build.ts:16–28` — a spawn failure can leave output streams null even with UTF-8 encoding.
+- `src/core/kernel/sealed-secret.ts:77` — malformed Base64 can cause SyntaxError through `src/core/contract/encoding.ts:46`.
+- `src/core/contract/access-contract.ts:1` — Cloudflare is selected through array filtering in `src/core/contract/restore-contract.ts:118–119`.
+- `design/system/tokens.css:122` — breakpoint names are constructed at `web/src/app/bands.ts:12`.
+- `web/src/base/x-text.ts:40–45` — the connector text is read through Object.values.
+- `test/fetchers/private-host.mts:3` — the test reads the named export dynamically at `test/fetcher-private-host.test.ts:34`.
+- `tools/sample-instance/fake-claude.ts:38` — the failure answer drives live negative tests, including `test/model-verify.test.ts:54`. Moving it would only reorganize test code.
+- Test-only imports of locally used declarations retain coverage of current behavior. These include itemPlanner, TableLayout, NEWEST_MIGRATION, postDataWithdrawn, Applied, partChanges, candidateDigests, TidyQuestion, tick, claimNextDue, isExternalAddress, HIGHLIGHT_EXACT_BYTES, digestSupplied, pullRequestSecrets, earlyMigrations, privateFilesInImage, LINKS_AT_ONCE and newerCopy.
+- The 104 exhaustive switch defaults flagged by Oxlint are compile-time exhaustiveness checks or explicit error rejection. They supply no alternate successful behavior.
+
+## Covered
+
+- Scanned the repository tree excluding Git metadata and installed dependencies. The inventory included 1,770 code and HTML files outside generated WXT files, 36 stylesheets, 12 shell scripts and two package manifests. Checked named exports against imports, dynamic readers and test references, shell function references, package mentions, selectors, variables, Tailwind utility generation, text keys, literal enum lists, platform probes, catch types and constructor sites.
+- In the disposable copy, both TypeScript projects passed with unreachable code disallowed and unused locals enabled. Type-aware Oxlint flagged 48 conditional sites plus 104 exhaustive defaults in a separate pass. After the export, unused alias and two helper removals, both TypeScript projects passed again. No application suite or remote calls.
+- Partial coverage remains for semantic reachability. Static checks do not prove every branch across calls, CHECK constraints, computed text and enum keys, CSS structure, or every exception flowing to each catch. No complete path-by-path proof for those categories. The standalone tsc command was unavailable on PATH, so the checks used the installed project compiler. The assigned output directory is outside Git, where path-claims could not run.

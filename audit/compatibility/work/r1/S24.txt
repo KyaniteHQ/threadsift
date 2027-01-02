@@ -1,0 +1,128 @@
+# S24: web/src/store (last part) and web/src/kit
+
+The share is almost clean: it is all client code that reads the current API. What is left over are selectors of the shared panel code. They serve panels that the redesign 5218ebc4 (2026-12-24, #1140) replaced: the Instance menu (`OwnerMenu.tsx`, a `dialog.st-pop` with links) and the look settings drawn as `<select>`. Today `LookPanel` is the only `dialog.st-pop`; it is drawn in the masthead and in the Reader bar. None of the candidates touches stored data, the API, the bot or the Extension.
+
+### S24-1 `[role="listbox"]` in the panel selector
+- Kind: removal
+- What / which older thing it serves: a popup list of a Base UI Select. The web app has no such component.
+- Places: `web/src/kit/panel-dom.ts:14` (`PANEL_SELECTOR`, the part `[role="listbox"]`). Its users stay: `web/src/kit/panel-dom.ts:17`, `web/src/kit/use-arrival-focus.ts:22`, `web/src/settings/use-setting-arrival.ts:14`.
+- Proof: `git grep listbox` finds this one line in web, test, tools, docs, design, extension, src and bot. The Base UI imports in `web/src` are only csp-provider, dialog, menu and tooltip, and `listbox` does not occur in the installed code of menu, dialog or tooltip. Both selects of the app (`web/src/kit/PlainSelect.tsx:39`, `web/src/settings/AiProviderFields.tsx:44`) are native `<select>` elements, whose list is no element of the page. The part came in with 5218ebc4 (2026-12-24, #1140). Its message says that Menu, Tooltip, Dialog, Select and Toast wrap Base UI and that Select had no caller yet; the merged commit holds no Select.
+- Must keep working: a new page does not take the focus while a menu, a dialog or the Look panel is open. The other three parts of the selector do that.
+- Needs a step first: none
+- Confidence: high
+
+### S24-2 `FIRST_CONTROL`, the focus target for a panel without a radio button
+- Kind: removal
+- What / which older thing it serves: the Instance menu, a panel that held links and buttons and no radio button.
+- Places: `web/src/kit/panel-dom.ts:22` (`FIRST_CONTROL`), `web/src/kit/panel-dom.ts:128` (its only use, the last `??` in `restoreInto`).
+- Proof: `usePanel` has one caller, `web/src/look/LookPanel.tsx:50`, and `.st-body` stands only at `web/src/look/LookPanel.tsx:72`. That body always holds the radio buttons of every row of `LOOK_ROWS`. One Style is always checked, because `choiceOf` (`web/src/look/look-row.ts`) compares with `look.settings`, whose type allows only listed options, and `cachedValues` (`web/src/look/look-storage.ts`) drops every other stored value. So `FIRST_CHOICE` always matches. `.st-body` holds no `a[href]` and no `button` either: `LookNotes` draws only a `<p>` or an `Alert`, and the Reset button stands in `.st-foot`. The selector came with cdc7d942 (2026-11-29, #887), which added the Instance menu; 45e12e09 (2026-12-08, #986) reworked it. The need ended when 5218ebc4 (2026-12-24, #1140) deleted `web/src/OwnerMenu.tsx` for the Base UI menu.
+- Must keep working: opening the Look panel focuses the checked Style, and a change between popover and sheet keeps the focused control (`data-focus-key`).
+- Needs a step first: none
+- Confidence: high
+
+### S24-3 `select, button, a` in the row measurement of a panel
+- Kind: removal
+- What / which older thing it serves: rows of the old look settings drawn as `<select>` (`SettingsRows.tsx`) and the links and buttons of the Instance menu.
+- Places: `web/src/kit/panel-place.ts:19` (`CONTROLS = "label, select, button, a"`), used at `web/src/kit/panel-place.ts:65` in `sizeRow`. What is left is `"label"`.
+- Proof: `sizeRow` measures the controls inside `.st-body` of the one `dialog.st-pop`. Everything there is a `<label>` with a radio button (`web/src/look/StyleTiles.tsx:16`, `web/src/kit/RadioChoice.tsx:31`) or a note. Before 5218ebc4, `web/src/SettingsRows.tsx:37` drew a `<select>` and `web/src/OwnerMenu.tsx` links in such a body; that commit deleted both files. The list came with 45e12e09 (2026-12-08, #986).
+- Must keep working: the least height of the panel's scroll area (`--pop-row`) is still the tallest label.
+- Needs a step first: none
+- Confidence: high
+
+### S24-4 Styles for a `.st-pop` panel that is not the Look panel
+- Kind: removal
+- What / which older thing it serves: the bottom sheet of a panel without Style tiles (the Instance menu on a phone), and an `h3` in the old settings panel.
+- Places: `design/system/components.css:62`, the condition `:has(.st-tiles)`; `design/system/components.css:61`, the declaration `max-height: max(85%, ...)`, which line 62 always overrides; `design/system/components.css:64`, the part `.st-pop h3`. Merge line 62 into line 61.
+- Proof: the only element with the class `st-pop` is the dialog in `web/src/look/LookPanel.tsx` (`PANEL_CLASS`), and it always holds `.st-tiles` (`web/src/look/StyleTiles.tsx:47`). So line 62 matches whenever line 61 does and has the higher specificity. The panel holds one `h2` (`web/src/kit/PanelHead.tsx`) and no `h3`. The Extension uses neither class. The `h3` part came with 051d5294 (2026-11-05, #18); 5218ebc4 (2026-12-24, #1140) removed the last other panel.
+- Must keep working: the size of the Look sheet on a phone (`min-height: min(90%, 43rem)` and the 90% limit) and the margins of `p` and `h2`.
+- Needs a step first: none
+- Confidence: medium. The rules are proven redundant from the source; a screenshot of the Look sheet at 360 px before and after settles the merge.
+
+## Looked old but stays
+- `web/src/kit/panel-dom.ts:14` `[role="menu"]`, `[role="dialog"]`: the pages menu and the Reader's More menu, and the Base UI dialog (`SheetDialog`).
+- `web/src/kit/panel-dom.ts:193` `holdEnd`, `--pop-end`, optional `masthead`: a Style pick changes the faces and so the masthead's width while the panel is open; the Reader bar draws the same panel without a masthead.
+- `web/src/kit/panel-dom.ts:219` `placed` and the second `keepInWindow`: a panel can mount again while it is open (window band, Reader), before its anchor has a box. It came with the present placement code (#986) and names no older build. I did not reproduce the case.
+- `web/src/kit/panel-place.ts:150` `awaitRoom`: a window resize gives the popover its room back.
+- `inSetting ? ... : ...` in the kit (`SwapButton`, `FormField`, `CheckOption`, `CopyableSecret`, `TokenReveal`, `SettingsForm`, `OwnerKeyReveal`, `FieldTop`): both sides are in use, Settings on one and sign-in, setup, reset, bot setup and the paste field on the other.
+- `web/src/kit/OwnerKeyReveal.tsx` `patient`, `expiry`: the two current ways to reset, by the secret and by the code in the log.
+- `web/src/kit/use-countdown.ts:12` `NOT_KNOWN`: the computer slept or its clock jumped, or the code was written before a reload.
+- `web/src/kit/use-activation.ts` `unconfirmed`, `changed`, `expired`: a lost answer, a second key change, an expired reset.
+- `web/src/kit/confirm-flow.ts:19` `changed`: the tokens changed while the owner confirmed Revoke all (409).
+- `web/src/kit/QuoteText.tsx` and `quote-text.css`: a Highlight over a stored picture without alt text holds U+FFFC today.
+- `web/src/kit/WaitText.tsx` `MAX_TIMEOUT_MS`: the browser's limit for a timer.
+- `web/src/kit/use-load-more-focus.ts:12` `MOVES_FOCUS`: makes the type accept only a press handler that moves the focus.
+- `web/src/kit/use-announcement.ts` `failed: false`: always false here, but `Announcement` needs the field for its other callers. Style, not compatibility.
+- `web/src/kit/Icon.tsx`: every drawing has a user.
+- `web/src/kit/InternalLink.tsx` `id`, `aria-current`: the Settings list and the view links.
+- `web/src/store/view-text.ts:19` `all: ""`: the record needs every view; an empty library shows `EmptyLibrary` instead.
+- `web/src/store/view-text.ts:46` `search.close`: today's search answers with close matches.
+- `web/src/store/use-lookup.ts` `gone`: a link to an Item that was deleted.
+- `web/src/store/use-return-focus.ts` `left.start` and the paste field: focus after steps in the Reader and after the last row is deleted.
+- `web/src/store/use-filters.ts` `typed.visit`: Back while a search text still waits.
+- `web/src/store/waiting-api.ts`: the current Waiting links feature.
+
+## Files
+- web/src/store/use-deletion.ts: read
+- web/src/store/use-filters.ts: read
+- web/src/store/use-hidden.ts: read
+- web/src/store/use-lookup.ts: read
+- web/src/store/use-navigation.ts: read
+- web/src/store/use-open-item.ts: read
+- web/src/store/use-opened.ts: read
+- web/src/store/use-return-focus.ts: read
+- web/src/store/view-text.ts: read
+- web/src/store/waiting-api.ts: read
+- web/src/kit/ActivateKey.tsx: read
+- web/src/kit/Alert.tsx: read
+- web/src/kit/Announcement.tsx: read
+- web/src/kit/AuthShell.tsx: read
+- web/src/kit/CheckOption.tsx: read
+- web/src/kit/Command.tsx: read
+- web/src/kit/ConfirmAction.tsx: read
+- web/src/kit/CopyableSecret.tsx: read
+- web/src/kit/Countdown.tsx: read
+- web/src/kit/DemoNotice.tsx: read
+- web/src/kit/Dialog.tsx: read
+- web/src/kit/EmptyState.tsx: read
+- web/src/kit/FieldAnnouncer.tsx: read
+- web/src/kit/FieldTop.tsx: read
+- web/src/kit/FormField.tsx: read
+- web/src/kit/HelpTip.tsx: read
+- web/src/kit/Icon.tsx: read
+- web/src/kit/InternalLink.tsx: read
+- web/src/kit/LoadMore.tsx: read
+- web/src/kit/OwnerKeyField.tsx: read
+- web/src/kit/OwnerKeyReveal.tsx: read
+- web/src/kit/PanelHead.tsx: read
+- web/src/kit/PlaceLink.tsx: read
+- web/src/kit/PlainSelect.tsx: read
+- web/src/kit/QuoteText.tsx: read
+- web/src/kit/RadioChoice.tsx: read
+- web/src/kit/SearchField.tsx: read
+- web/src/kit/SequencedAnnouncement.tsx: read
+- web/src/kit/SettingParts.tsx: read
+- web/src/kit/SettingsForm.tsx: read
+- web/src/kit/SettledAnnouncement.tsx: read
+- web/src/kit/ShownOwnerKey.tsx: read
+- web/src/kit/SwapButton.tsx: read
+- web/src/kit/SwapText.tsx: read
+- web/src/kit/TokenReveal.tsx: read
+- web/src/kit/Tooltip.tsx: read
+- web/src/kit/WaitText.tsx: read
+- web/src/kit/Wordmark.tsx: read
+- web/src/kit/confirm-flow.ts: read
+- web/src/kit/panel-dismissal.ts: read
+- web/src/kit/panel-dom.ts: read
+- web/src/kit/panel-place.ts: read
+- web/src/kit/quote-text.css: read
+- web/src/kit/sending-context.ts: read
+- web/src/kit/use-activation.ts: read
+- web/src/kit/use-announcement.ts: read
+- web/src/kit/use-arrival-focus.ts: read
+- web/src/kit/use-copy-text.ts: read
+- web/src/kit/use-countdown.ts: read
+- web/src/kit/use-file-picker.ts: read
+- web/src/kit/use-focus-new-rows.ts: read
+- web/src/kit/use-key-activation.ts: read
+- web/src/kit/use-load-more-focus.ts: read
+- web/src/kit/use-panel.ts: read

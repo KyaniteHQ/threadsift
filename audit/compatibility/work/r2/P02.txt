@@ -1,0 +1,243 @@
+# P02: src/core/schema and the first half of src/core/contract
+
+Paths are relative to `/home/user/ts-src`. No test suite was run; the index check used a throwaway database in memory.
+
+### P02-1 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The stored scroll position of an earlier reading feature. Commit 71e9f1fc says it stays only because D1 cannot drop a column that a table CHECK names.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (READING_PROGRESS_MIN, READING_PROGRESS_MAX, `readingProgressColumn`, checks `items_reading_progress_check` and `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (left out of the Export); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql`, `migrations/0002_one_digest.sql:210,212`
+- Proof: No code reads or writes the column; the remaining mentions only exclude it or explain it. Migration 0002 set every value to NULL after it moved the meaning into `read_to_end`, which is the current feature and stays.
+- Needs a step first: his database must be moved onto the new single baseline (P02-15), because D1 cannot drop the column in place.
+
+### P02-2 `thread_comments` still allows source `reddit`
+- Kind: removal
+- What / which older thing it serves: Stored comments of Reddit threads, which the Instance no longer saves.
+- Places: `src/core/schema/thread-tables.ts:63` (`in ('reddit','x')`); `docs/architecture/database-and-search.md:38`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), `threads_source_check` allows only `x`, and migration 0002 deletes every Reddit comment. The check can become `= 'x'`, or go with the column in P02-3.
+- Needs a step first: comes with the new baseline (P02-15).
+
+### P02-3 The `source` column of `threads` and `thread_comments`
+- Kind: removal, my choice
+- What / which older thing it serves: It told Reddit threads from X threads. Only X threads exist now, so the column holds one value.
+- Places: `src/core/schema/thread-tables.ts:23,30-33,41,59-63`; `src/core/schema/item-tables.ts:72` (unique index `items_id_source`, needed only by the two foreign keys); `src/core/contract/item-contract.ts:14-16` (THREAD_SOURCES, ThreadSource); `src/features/item/core/thread-store.ts:90,108`; the `source` columns in `src/features/backup/core/backup-tables.ts`; `docs/architecture/database-and-search.md:64`
+- Proof: The code always writes `x`. One present effect remains: the foreign key on (`id`, `source`) makes the database refuse a thread on an Item that is not from X. He loses that database refusal; the code only creates threads for X Items. A plain foreign key on `item_id` keeps the delete cascade.
+- Needs a step first: comes with the new baseline. The Export layout changes, so take a new Export afterwards.
+
+### P02-4 Wide limits for stored key points: 12 points of 1,200 characters
+- Kind: removal
+- What / which older thing it serves: Digests stored before commit 71e9f1fc, whose limits were these. The commit message says a stored Digest stays as it is.
+- Places: `src/core/contract/digest-schema.ts:9-16` (ACCEPTED_POINTS_MAX, ACCEPTED_POINT_MAX, KeyPointsSchema) as used by ReaderDigestSchema `:54`; `src/features/backup/core/restore-digest-cells.ts:27`
+- Proof: Every Digest stored today passes `src/features/digest/core/fitted-digest.ts`, which keeps at most 5 points (DIGEST_KEY_POINTS_MAX) of at most 200 characters (DIGEST_LINE_CHARACTERS_MAX). Reading and restoring `digests.key_points` can therefore use those limits. This covers only the stored Digest; the Digest a caller sends is P02-5.
+- Needs a step first: make a new Digest for each Item that still holds more or longer points, or cut them in the conversion. Otherwise the Reader answer or a Restore refuses those Items.
+
+### P02-5 Tolerance for old Digests sent by an agent
+- Kind: removal, my choice
+- What / which older thing it serves: A caller written for the earlier Digest form, which sent a `summary` and up to 12 long points. Commit 71e9f1fc says such a caller "is not refused".
+- Places: `src/core/contract/digest-schema.ts:27-31` (SuppliedDigestSchema: not a strict object, wide KeyPointsSchema); `src/features/backup/core/restore-digest-cells.ts:36`; `bot/skills/threadsift/SKILL.md:121` (the example still sends `summary`); `test/related-picks.test.ts:19` (LONG_POINTS)
+- Proof: The extra key `summary` is dropped without a word, and longer lists are accepted and cut by `fittedDigest`. Loss: an agent whose model writes one point too many or too long would get a refusal in place of a cut Digest. That leniency also helps today's agents, which is why it is his choice. A strict object with 5 points refuses the old form with the normal 400.
+- Needs a step first: today's bot skill still sends `summary`, so change the example and release the bot before the object becomes strict.
+
+### P02-6 Limit of 2,000 kept comments
+- Kind: removal
+- What / which older thing it serves: The size of Reddit threads.
+- Places: `src/core/contract/digest-schema.ts:7,25` (KEPT_COMMENTS_MAX, SuppliedCommentIdsSchema)
+- Proof: Only X threads hold comments, and they hold at most X_REPLIES_MAX = 500 replies (`src/core/contract/limits.ts:29`, `src/core/contract/x-wire.ts:51`). The limit itself stays, because it bounds outside input; only its value is old.
+- Needs a step first: none
+
+### P02-7 Comment ids with letters, lower-cased
+- Kind: removal
+- What / which older thing it serves: Reddit comment ids, which hold letters (commit de5a7793 stored them without `t1_`).
+- Places: `src/core/contract/comment-id.ts:3-9` (CommentId); used in `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`
+- Proof: Stored comments come only from X, and their ids pass the digits-only StatusIdSchema in `src/core/contract/x-wire.ts`. The letters and `.toLowerCase()` match nothing that today's build stores. Afterwards the schema refuses an id with letters.
+- Needs a step first: Highlights made on Reddit comments still carry such an id (migration 0002 set them to `gone` but kept them). Delete or convert them first, because the answer schema would otherwise refuse their Items.
+
+### P02-8 Branch for a "more" row under a comment
+- Kind: removal
+- What / which older thing it serves: Reddit's "more replies" rows, which hung under any comment.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`); `src/core/contract/comment-node.ts:25` (`parentId` and `depth` of `more`)
+- Proof: The only producer is `moreNode` in `src/features/source/core/thread-rows.ts:18-32`, called once by `threadNodesOf`. It always writes `parentId: null` and `depth: 0`, at the end of the thread. The `more` row itself stays: it tells that X replies are missing.
+- Needs a step first: none (migration 0002 deleted the Reddit rows)
+
+### P02-9 Reader text about bot and removed comments
+- Kind: removal
+- What / which older thing it serves: The filter of Reddit comments, which dropped comments by bots and removed ones.
+- Places: `src/core/contract/reader-text.ts:12` (STUB_TEXTS.dropped); `web/src/reader/reader-text.ts:97`
+- Proof: `isPlainCodeDrop` in `src/features/source/core/comment-filter.ts:4` now drops only an empty reply or a short agreement; commit 1a54df54 took the rest out. A reply removed on X is deleted from the thread and gets no such line. Only the words "removed" and "from a bot" go; the stub reason `dropped` stays.
+- Needs a step first: none
+
+### P02-10 Token scopes "unreadable"
+- Kind: removal
+- What / which older thing it serves: A token row whose scopes another build wrote. Commit b18827cf added the answer `{"kind":"unreadable"}`.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (TokenScopesSchema, UNREADABLE_SCOPES); `src/core/contract/access-wire.ts:102-104` (TokenSchema apart from CreatedTokenSchema); `src/features/access/core/tokens.ts:44-54` (`scopesOf` with `null`); `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248-249` and SETTINGS.scopesNone
+- Proof: Only `createToken` writes the column, from a checked list, and tokens are in no Export. The scope names changed once (`digest` became `change`), and migration 0007 rewrote the stored names. So with today's build only, every stored list is readable. Keep the refusal: a list that cannot be read must give no access, not all access.
+- Needs a step first: his database must have run migration 0007; otherwise revoke the token and create it again.
+
+### P02-11 Column defaults that only an ALTER TABLE needed
+- Kind: removal
+- What / which older thing it serves: Rows that existed before migration 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:36-38` (`from_comments` default `'[]'`); `src/core/schema/ai-settings-tables.ts:55` (`language` default)
+- Proof: `src/core/digest-state/digest-stored.ts:145` always gives `from_comments`, and Restore requires it. `ai_settings_revision` holds one row that the migration inserts, and the app only updates it. `highlights.note_revision` looks the same but its default is used, because `src/features/item/core/highlight-save.ts:51` leaves it out.
+- Needs a step first: comes with the new baseline, whose insert of the one `ai_settings_revision` row must then name the language `en`.
+
+### P02-12 Checks written inside custom column types
+- Kind: removal
+- What / which older thing it serves: Migrations that added a checked column to an existing table, which SQLite allows only with the check inside the column.
+- Places: `src/core/schema/digest-tables.ts:17-25`; `src/core/schema/export-tables.ts:20-23` (copyStateColumn); `src/core/schema/item-tables.ts:22-33`; `src/core/schema/job-tables.ts:30-33`; `src/core/schema/ai-settings-tables.ts:46-48` (languageColumn)
+- Proof: In one baseline each can be an ordinary column with a `check(...)` beside the others. The rules themselves stay. In `digest-tables.ts` the JSON conversion of the column also stays.
+- Needs a step first: comes with the new baseline (P02-15)
+
+### P02-13 Layout stamp of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: Copies made or begun by another build. It makes a new copy directly after an update and ends a copy that the earlier build began.
+- Places: `src/core/schema/export-tables.ts:44` (`copy_layout`); `src/features/backup/core/daily-copy-rules.ts:12-18,28-39` (NEWEST_MIGRATION, DATABASE_IS_OF_THIS_BUILD, currentLayout, copyIsCurrent); `src/features/backup/core/daily-copy.ts:73-80`; `src/features/backup/core/copy-upload.ts:48`; `src/features/backup/core/export-job.ts:93-96`; `src/features/backup/core/export-format.ts:137` (buildLayout); `docs/architecture/export-backup-and-restore.md:26`
+- Proof: With one build the stamp always equals the current layout. Loss: after an update up to a day can pass before the bucket holds a copy that the new build can restore, and a copy begun before the update could go on with mixed content. DATABASE_IS_OF_THIS_BUILD matters only while old code still runs on a migrated database; stop the Instance before an update instead. Two parts are current and stay: the bucket comparison (`inBucket`), and the empty stamp that `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112`) sets after a Restore starts, for which a yes/no column is enough.
+- Needs a step first: comes with the new baseline. Wait until no Daily copy is running.
+
+### P02-14 Waking an older bot after an update
+- Kind: removal, my choice
+- What / which older thing it serves: A Threadsift bot that reported an older release than the Instance expects. The Instance sends it a sample Digest, whose answer it throws away, so that the bot looks for its update.
+- Places: `src/features/ai/core/bot-release-wake.ts` (whole file); `src/core/compose/tick.ts:3`; `src/core/schema/ai-task-tables.ts:7,29-30,36-39` (purpose `release-wake`, column `release`, its check); `src/features/ai/core/ai-task-writes.ts:14`; `src/features/ai/core/bot-task-start.ts:46`; `src/core/ai-tasks/ai-task-lifecycle.ts:148`; `test/bot-release-wake.test.ts`; `test/ai-task-lifecycle.test.ts:287`
+- Proof: It runs only when the reported release is lower than the expected one. Loss: the bot updates at its next own run (a task or a bookmark sync) and not directly after the update. The normal update by report and answer stays. The roadmap plans a ping in its place.
+- Needs a step first: none; the column goes with the new baseline.
+
+### P02-15 The chain of nine migrations
+- Kind: removal
+- What / which older thing it serves: Databases made by earlier schemas, including the statements that convert, delete and rebuild old rows.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql` with `migrations/meta/`; `test/one-digest-migration.test.ts`; the rules under "Migrations" in `docs/architecture/database-and-search.md`
+- Proof: A new Instance needs only the final schema, which one baseline can create. The seed rows of `ai_settings_revision`, `database_identity` and the search tables, the triggers and the migration runner stay. Later schema changes still use the runner.
+- Needs a step first: his own Instance must have run all nine migrations and then be moved onto the baseline. An Export made before that cannot be restored after it.
+
+### P02-16 Named import cursors
+- Kind: unsure
+- What / which older thing it serves: The place where an earlier bot kept its bookmark position before the table `bookmark_window` (commits 681bacbc, a6bbff8a, b18827cf).
+- Places: `src/core/contract/import-contract.ts:5-38,60-72` (ImportNameSchema, StoredCursorSchema, the two write forms, ImportStateSchema); `src/core/contract/batch-wire.ts:4,17` and the `import` fields of its two answers; `src/core/schema/import-tables.ts` (`imports`); `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts` (`GET /api/imports/{name}`); `src/features/paste/core/batch-paste.ts:266,295`; `test/batch.test.ts`, `test/token-budget.test.ts`, `test/restoring.test.ts`
+- Proof: Today's bot uses only `/api/imports/x-bookmarks-marker`, and neither the web app, the Extension nor `skills/threadsift-api/SKILL.md` uses a named cursor. But it is a working public API function, described only in the OpenAPI text, that any script could use. The code cannot show whether he has such a script. If it goes, a script that sends links in batches must keep its own position.
+- Needs a step first: he checks that no script of his sends `import` or reads `GET /api/imports/{name}`.
+
+### P02-17 Bot state "ahead"
+- Kind: removal, my choice
+- What / which older thing it serves: A bot newer than the Instance, which happens only when the Instance runs an older build than the one the bot was updated by.
+- Places: `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `web/src/settings/bot-update-text.ts:44`; the text in `src/features/ai/http/bot-install-routes.ts:36`
+- Proof: The bot installs only the release that its Instance expects, so with one build it is never ahead. Loss: after a return to an older Instance, Settings would show such a bot as waiting for an update it will not install. The states `waits`, `skill-waits`, `refused`, `current` and `unreported` belong to the normal update and stay.
+- Needs a step first: none
+
+### P02-18 File cleanup spares names it does not know
+- Kind: removal, my choice
+- What / which older thing it serves: Files under `items/` that another build wrote under another name.
+- Places: `src/core/contract/file-keys.ts:19` (`items` with `name: null`), `:145-147` (isSweptKey); `src/core/compose/file-cleanup.ts:73`; `tools/checks/lint/listed-file-deletes.ts:109` (the words "a newer build")
+- Proof: Today's build writes only post texts (`post-`) and images (`img-`) under `items/`, so the filter spares nothing of its own. A name pattern for `items`, as the other three folders have, would replace it. Loss: a general protection against deleting an unknown file. The lint rule also protects against races with a Restore and stays; only its words about a newer build are old.
+- Needs a step first: delete files with other names under `items/` by hand if any exist, because a stricter pattern makes their keys invalid.
+
+## Looked old but stays
+- `src/core/schema/guard-tables.ts:8-13` numbers 0, 2, 3, 4: 1 is left out because it is the value that passes (`src/core/kernel/guards.ts:33`).
+- `src/core/contract/import-contract.ts` BOOKMARK_IMPORT as a reserved name: the bookmark route shares the path of the named cursors; it goes only with P02-16.
+- `src/core/contract/comment-view.ts` cause `older`: a refresh can store a newer thread than the one the Digest read.
+- `src/core/contract/digest-failure.ts` `interrupted` and `gave-up`: a Restore of an Export taken during a Digest, and a Digest that ran out of tries.
+- `src/core/contract/digest-schema.ts:36` empty `language` for a missing one: no test or text ties it to an older answer; it saves a Digest when a model leaves the field out.
+- `src/core/contract/highlight-contract.ts:11` `ambiguous` beside `gone`: today's matching writes both, though the Reader shows them alike.
+- `src/core/contract/export-contract.ts` failure `replaced`: a new Export replaces a ready one, and a changed bucket ends a copy.
+- `src/core/contract/item-contract.ts` Reddit source and kinds: Reddit links are still saved, without comments.
+- `src/core/contract/import-list.ts` Netscape bookmark file and `permalink` column: the present export formats of browsers and Reddit.
+- `src/core/contract/image-type.ts` `image/jpg`: sites still send it.
+- `src/core/contract/article-embed-links.ts` `/v/` and `platform.twitter.com` addresses: they still occur in articles.
+- `src/core/contract/access-wire.ts` ResetKeyResponseSchema with two forms: a code from the log has a time limit, a configured one has none.
+- Indexes `exports_state`, `highlights_created_at`, `notes_updated_at`, `items_post_text_key`, `ai_tasks_executor_state`: SQLite's query plan uses each of them for the shape of today's queries.
+- `tidyings.caller`, `tidied_items.title` empty values: they have a present meaning.
+
+## Files
+- `/home/user/ts-src/src/core/schema/access-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/ai-settings-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/ai-task-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/alias-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/catalog-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/change-trigger.ts`: read
+- `/home/user/ts-src/src/core/schema/digest-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/export-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/github-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/grok-bot-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/guard-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/highlight-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/import-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/item-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/job-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/library-change-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/media-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/note-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/pending-page-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/related-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/restore-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/schema-checks.ts`: read
+- `/home/user/ts-src/src/core/schema/schema.ts`: read
+- `/home/user/ts-src/src/core/schema/search-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/supplied-digest-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/thread-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/threadsift-bot-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/tidying-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/waiting-link-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/x-api-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/x-settings-tables.ts`: read
+- `/home/user/ts-src/src/core/schema/x-verification-tables.ts`: read
+- `/home/user/ts-src/src/core/contract/access-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/access-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/addresses.ts`: read
+- `/home/user/ts-src/src/core/contract/agent-token-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/ai-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/ai-settings-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/article-embed-links.ts`: read
+- `/home/user/ts-src/src/core/contract/article-media.ts`: read
+- `/home/user/ts-src/src/core/contract/batch-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/body-text.ts`: read
+- `/home/user/ts-src/src/core/contract/bot-install-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/canonical-number.ts`: read
+- `/home/user/ts-src/src/core/contract/case-folding-table.ts`: read
+- `/home/user/ts-src/src/core/contract/case-folding.ts`: read
+- `/home/user/ts-src/src/core/contract/catalog-key-limit.ts`: read
+- `/home/user/ts-src/src/core/contract/catalog-key.ts`: read
+- `/home/user/ts-src/src/core/contract/classified-error.ts`: read
+- `/home/user/ts-src/src/core/contract/code-points.ts`: read
+- `/home/user/ts-src/src/core/contract/comment-id.ts`: read
+- `/home/user/ts-src/src/core/contract/comment-node.ts`: read
+- `/home/user/ts-src/src/core/contract/comment-view.ts`: read
+- `/home/user/ts-src/src/core/contract/correction-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/cover-text.ts`: read
+- `/home/user/ts-src/src/core/contract/daily-copy-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/deadline.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-failure.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-fields.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-schema.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-text.ts`: read
+- `/home/user/ts-src/src/core/contract/encoding.ts`: read
+- `/home/user/ts-src/src/core/contract/error-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/export-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/fetch-results.ts`: read
+- `/home/user/ts-src/src/core/contract/file-keys.ts`: read
+- `/home/user/ts-src/src/core/contract/file-references.ts`: read
+- `/home/user/ts-src/src/core/contract/filter-counts-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/format.ts`: read
+- `/home/user/ts-src/src/core/contract/gfm-markdown.ts`: read
+- `/home/user/ts-src/src/core/contract/github-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/github-owners.ts`: read
+- `/home/user/ts-src/src/core/contract/grok-bot-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/guarded-delete-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/highlight-anchor.ts`: read
+- `/home/user/ts-src/src/core/contract/highlight-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/highlights-page-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/highlights-page-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/image-rules.ts`: read
+- `/home/user/ts-src/src/core/contract/image-size.ts`: read
+- `/home/user/ts-src/src/core/contract/image-type.ts`: read
+- `/home/user/ts-src/src/core/contract/import-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/import-list.ts`: read
+- `/home/user/ts-src/src/core/contract/instance-config.ts`: read
+- `/home/user/ts-src/src/core/contract/instant.ts`: read
+- `/home/user/ts-src/src/core/contract/item-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/item-cursor.ts`: read
+- `/home/user/ts-src/src/core/contract/item-detail-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/item-image.ts`: read
+- `/home/user/ts-src/src/core/contract/item-path.ts`: read
+- `/home/user/ts-src/src/core/contract/item-route-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/item-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/job-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/json-text.ts`: read
+- `/home/user/ts-src/src/core/contract/limits.ts`: read
+- `/home/user/ts-src/src/core/contract/link-place.ts`: read

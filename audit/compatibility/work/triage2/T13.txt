@@ -1,0 +1,136 @@
+<!-- nearest known entries: T13-2, T13-3, T23-7 -->
+### P02-4 Wide limits for stored key points: 12 points of 1,200 characters
+- Kind: removal
+- What / which older thing it serves: Digests stored before commit 71e9f1fc, whose limits were these. The commit message says a stored Digest stays as it is.
+- Places: `src/core/contract/digest-schema.ts:9-16` (ACCEPTED_POINTS_MAX, ACCEPTED_POINT_MAX, KeyPointsSchema) as used by ReaderDigestSchema `:54`; `src/features/backup/core/restore-digest-cells.ts:27`
+- Proof: Every Digest stored today passes `src/features/digest/core/fitted-digest.ts`, which keeps at most 5 points (DIGEST_KEY_POINTS_MAX) of at most 200 characters (DIGEST_LINE_CHARACTERS_MAX). Reading and restoring `digests.key_points` can therefore use those limits. This covers only the stored Digest; the Digest a caller sends is P02-5.
+- Needs a step first: make a new Digest for each Item that still holds more or longer points, or cut them in the conversion. Otherwise the Reader answer or a Restore refuses those Items.
+
+<!-- nearest known entries: T13-3, T13-2, T15-3 -->
+### P02-5 Tolerance for old Digests sent by an agent
+- Kind: removal, my choice
+- What / which older thing it serves: A caller written for the earlier Digest form, which sent a `summary` and up to 12 long points. Commit 71e9f1fc says such a caller "is not refused".
+- Places: `src/core/contract/digest-schema.ts:27-31` (SuppliedDigestSchema: not a strict object, wide KeyPointsSchema); `src/features/backup/core/restore-digest-cells.ts:36`; `bot/skills/threadsift/SKILL.md:121` (the example still sends `summary`); `test/related-picks.test.ts:19` (LONG_POINTS)
+- Proof: The extra key `summary` is dropped without a word, and longer lists are accepted and cut by `fittedDigest`. Loss: an agent whose model writes one point too many or too long would get a refusal in place of a cut Digest. That leniency also helps today's agents, which is why it is his choice. A strict object with 5 points refuses the old form with the normal 400.
+- Needs a step first: today's bot skill still sends `summary`, so change the example and release the bot before the object becomes strict.
+
+<!-- nearest known entries: T13-3, T13-2, T23-7 -->
+### P02-6 Limit of 2,000 kept comments
+- Kind: removal
+- What / which older thing it serves: The size of Reddit threads.
+- Places: `src/core/contract/digest-schema.ts:7,25` (KEPT_COMMENTS_MAX, SuppliedCommentIdsSchema)
+- Proof: Only X threads hold comments, and they hold at most X_REPLIES_MAX = 500 replies (`src/core/contract/limits.ts:29`, `src/core/contract/x-wire.ts:51`). The limit itself stays, because it bounds outside input; only its value is old.
+- Needs a step first: none
+
+<!-- nearest known entries: T13-1, T15-3, T13-3 -->
+### P11-5 Digest from a caller: `summary` and the old limits of 12 Key points of 1,200 characters are still accepted
+- Kind: removal
+- What / which older thing it serves: `SuppliedDigestSchema` ignores a `summary` and accepts lists as long as the old Digest allowed, for an older bot skill or script.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`) and `:27-31` (`SuppliedDigestSchema`, not strict); users `src/core/contract/save-wire.ts:10`, `src/core/contract/x-intake-contract.ts:31`; `bot/skills/threadsift/SKILL.md:121` (`summary` in the example); `test/library.test.ts:134-158` ("a Digest that a caller wrote by the old rules"); `test/bot-skills-examples.ts:44`
+- Proof: Commit 71e9f1fc: "A caller that still sends a `summary` or longer lists is not refused." Its parent held `DIGEST_KEY_POINTS_MAX = 12` and `LONG_TEXT_MAX = 1200`, exactly the two numbers kept. Today's form is 5 points of 200 characters (`digest-text.ts:9,13`), and `fittedDigest` already cuts everything above that. After the change a strict schema with today's limits answers 400. `fittedDigest` stays: an AI Provider can answer with too much (`ModelDigestSchema` has no limit on purpose), and the rule that points stay shorter than the post needs it. What he loses: an agent that writes 6 points gets a 400 instead of a cut list.
+- Needs a step first: publish and install a bot skill without `summary` and with the limits stated; then P11-6.
+
+<!-- nearest known entries: T13-2, T23-7, T02-4 -->
+### P11-6 Reading stored and exported Digests by the old limits
+- Kind: removal
+- What / which older thing it serves: The same loose `KeyPointsSchema` is the reader's and Restore's rule, so a Digest stored before 30 December with up to 12 points of 1,200 characters still parses.
+- Places: `src/core/contract/digest-schema.ts:52-56` (`ReaderDigestSchema.keyPoints`); `src/features/backup/core/restore-digest-cells.ts:27` (`digests.key_points`) and `:36` (`supplied_digests.key_points`, tied to P11-5)
+- Proof: Every writer of `digests` goes through `digestStored` (`src/features/digest/core/digest-publish.ts:64-88`), which stores the `lines` of `fittedDigest`: at most 5 points of 200 characters. Migration `0002_one_digest.sql:204` dropped only the `summary` column and did not cut stored points, so longer rows can only come from before it.
+- Needs a step first: convert the Digests with more than 5 Key points or a point over 200 characters (cut them as `fittedDigest` does, or make those Digests again), rebuild their search parts, then take a new Export.
+
+<!-- nearest known entries: T13-2, T13-3, T15-3 -->
+### P22-5 Wide limits for a supplied Digest: 12 points of 1,200 characters
+- Kind: unsure
+- What / which older thing it serves: 71e9f1fc says "A caller that still sends `summary` or longer lists is not refused", so the limits kept the callers of the earlier, longer Digest working.
+- Places: `src/core/contract/digest-schema.ts:9,11,13-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`); the real form is `DIGEST_KEY_POINTS_MAX` = 5 in `src/core/contract/digest-text.ts:9`, applied by `src/features/digest/core/fitted-digest.ts:50`; `bot/skills/threadsift/SKILL.md:114-125` tells the bot no limit
+- Proof: the app trims every Digest to 5 points. But the skill names no limit today, and other agents call the API too, so a tolerant limit also has a current effect: an answer with 6 points is trimmed and not refused. Which of the two is wanted is not established.
+- Needs a step first: if tightened, teach the skill the limits and do bot first.
+
+<!-- nearest known entries: T13-2, T13-3, T23-7 -->
+### P27-6 Wider limits for Key points than the Digest has
+- Kind: unsure
+- What / which older thing it serves: 12 points of 1,200 characters are accepted although a Digest keeps 5 of 200. 71e9f1fc says that this is for a caller that still sends longer lists.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`), used for supplied Digests, for the Reader's answer (`:54`) and for Restore (`src/features/backup/core/restore-digest-cells.ts:27,36`); test `test/library.test.ts:133-147`; the cut is in `src/features/digest/core/fitted-digest.ts:50`.
+- Proof: Stored Digests are fitted, so the Reader's answer and `digests.key_points` never need more than 5 points. For supplied Digests the open point is today's bot: its skill names no limit for `keyPoints`, so a model can send 6 today, and a tighter schema would refuse the whole answer. That tolerance of a model is current behaviour until the skill names the limits.
+- Needs a step first: the bot skill states 5 points of 200 characters; stored `supplied_digests` with longer lists are cut once.
+
+<!-- nearest known entries: T13-2, T13-3, T23-7 -->
+### P31-3 Wide limits for Key points (12 points of 1200 characters)
+- Kind: removal
+- What / which older thing it serves: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the exact limits of the build before 71e9f1fc (`DIGEST_KEY_POINTS_MAX = 12`, `LONG_TEXT_MAX = 1200`). They let callers that write "by the old rules" pass, and let Digests stored before the change be read and restored.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`KeyPointsSchema`), used at `:29` (sent Digest), `:54` (Reader answer), `src/features/backup/core/restore-digest-cells.ts:27,36`; the test `test/library.test.ts:134-152`
+- Proof: today's limits are 5 points of 200 characters (`src/core/contract/digest-text.ts:9,13`). Every write of the table `digests` goes through `digestStored` and `fittedDigest` (`src/features/digest/core/digest-publish.ts:64`, `fitted-digest.ts:42-59`), so today's build never stores more. The commit message says "A caller that still sends a `summary` or longer lists is not refused", and `CHANGELOG.md:78` says "Items you saved before keep their Key points until their next Digest". `ModelDigestSchema` has its own unbounded list, so the AI answers do not need the wide limits. Use 5 and 200 in `KeyPointsSchema`. A sent Digest over the limit then gets 400 with the reason, instead of silent trimming. `fittedDigest` stays, because it also applies the rules that depend on the post and trims what the model answers.
+- Needs a step first: shorten or re-make every stored Digest (`digests`, `supplied_digests`) with more than 5 points or a point over 200 characters. Otherwise the Reader's answer and a Restore refuse it.
+
+<!-- nearest known entries: T13-3, T13-1, T15-3 -->
+### P31-4 Test case "a caller wrote by the old rules"
+- Kind: removal
+- What / which older thing it serves: a caller that still sends `summary` and twelve long Key points.
+- Places: `test/library.test.ts:134-145`. The end of the case (`:147-151`, Tags stay when the Digest goes) tests current behaviour, because a refresh deletes a Digest; keep that part under another title.
+- Proof: no client of today's build should send `summary`; no schema of the API has it since 71e9f1fc. The schema drops any unknown field, so there is no code to delete for `summary` itself.
+- Needs a step first: none, together with P31-3
+
+<!-- nearest known entries: T13-1, T13-3, T15-3 -->
+### P35-5 Digest "by the old rules": `summary` ignored and longer lists taken
+- Kind: removal
+- What / which older thing it serves: A caller that still sends the `summary` of the form before #1441, or its longer lists, is accepted and trimmed. The known caller is the bot of the released skill.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX` 12, `ACCEPTED_POINT_MAX` 1200), `:27-31` (`SuppliedDigestSchema` is `z.object`, so it drops an unknown `summary`), `test/library.test.ts:134-155` ("by the old rules without its Summary"), `bot/skills/threadsift/SKILL.md:121`
+- Proof: The commit message of 71e9f1fc says it: "A caller that still sends a `summary` or longer lists is not refused." The app shows at most 5 Key points (`DIGEST_KEY_POINTS_MAX`, `src/core/contract/digest-text.ts:9`), and its own prompt asks for 5. The envelope around the Digest in the bot route is already a `strictObject` (`src/core/contract/x-intake-contract.ts:33`). A strict Digest schema with the current limits then rejects the old form with 400. The trimming in `fitted-digest.ts` stays for answers of a model, which can break the rules today. Keep in mind that agents and the bot are models too: if the owner wants to be lenient about 6 or more points for them, only the silent `summary` goes.
+- Needs a step first: publish the bot skill without `summary` in its example and update the owner's bot, or its saves and X answers get 400.
+
+<!-- nearest known entries: T13-2, T13-3, T23-7 -->
+### Q10-11 Wide limits for Key points
+- Kind: removal
+- What / which older thing it serves: Callers that wrote by the old rules, and Digests stored before the rules changed: 12 points of 1,200 characters, where today's Reader shows 5 of 200.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`); `src/features/backup/core/restore-digest-cells.ts:27,36`; `test/library.test.ts:134-150` ("by the old rules", with `summary`).
+- Proof: Today's limits are `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX` in `src/core/contract/digest-text.ts`, and `fittedDigest` trims each Digest before it is stored. The commit of #1441 says the wide form is accepted so that an old caller is not refused. The model's answer has its own schema, `ModelDigestSchema`, and still needs `fittedDigest`. Afterwards the request schema refuses longer lists with 400.
+- Needs a step first: shorten or make again each stored Digest in `digests` and `supplied_digests` that is over the limits, because the Reader's answer and Restore read them through the same schema. Release a bot skill that states the limits, and check other agents of his.
+
+<!-- nearest known entries: T13-1, T08-12, T08-3 -->
+### Q10-22 Words that name removed features
+- Kind: removal
+- What / which older thing it serves: Readers who know Pins, Proposals and the Summary.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); `GLOSSARY.md:107` (Avoid: `Proposals`); `GLOSSARY.md:123,127` (Avoid: `Summary`, `Comment summary`).
+- Proof: No screen or code uses these names, except `proposals` through Q10-8. The rule that no table of old names exists stays, without the reference.
+- Needs a step first: Q10-8 for the word `Proposals`.
+
+<!-- nearest known entries: T13-2, T15-3, T13-3 -->
+### Q12-8 Key points by the rules before 30 December
+- Kind: removal, my choice
+- What / which older thing it serves: A caller that still writes 6 to 12 Key points of up to 1,200 characters, and stored Digests of that form. Today's Digest has at most 5 points of 200 characters.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`), also used by `src/features/backup/core/restore-digest-cells.ts:27,36`; `test/library.test.ts:134` ("by the old rules"); the `summary` of the example Digest in `bot/skills/threadsift/SKILL.md:121`, which `test/bot-skills-examples.ts:44` accepts
+- Proof: `fittedDigest` (`src/features/digest/core/fitted-digest.ts:42-60`) stores only points within `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX`, for every writer. Commit 71e9f1fc says: "A caller that still sends a `summary` or longer lists is not refused." With the two limits of today in the schema, longer input gets a 400. He loses the silent cut for an agent that writes too much. Keep `fittedDigest`, because model answers also need it, and keep a limit in the schema.
+- Needs a step first: make new Digests for stored rows over the limits (the changelog says older Items "keep their Key points until their next Digest"), or Restore would refuse his next Export. Take the `summary` out of the bot skill.
+
+<!-- nearest known entries: T13-1, T15-3, T13-3 -->
+### Q4-4 `summary` in the bot skill's Digest
+- Kind: removal
+- What / which older thing it serves: The example Digest still holds a `summary`, which Items lost in 71e9f1fc (#1441). It fits only an Instance from before that.
+- Places: `bot/skills/threadsift/SKILL.md:121`. The server side is the tolerance of the unknown key in `SuppliedDigestSchema`, `src/core/contract/digest-schema.ts:27`, promised in `CHANGELOG.md:16` and checked in `test/library.test.ts:138`.
+- Proof: `SuppliedDigestSchema` has no `summary`, and a plain `z.object` drops it unread. So the bot writes a text that nobody stores. The tolerance itself is the general behaviour of these objects and needs no code; only the promise and the test input name the old form.
+- Needs a step first: none for the skill line; it reaches the bot with its next release. Only if the schema is made strict: the bot must run that release first.
+
+<!-- nearest known entries: T13-2, T13-3, T23-7 -->
+### Q4-5 Key points accepted in the old, larger size
+- Kind: removal, my choice
+- What / which older thing it serves: A sent Digest may hold 12 Key points of 1,200 characters, the limits from before 71e9f1fc. That commit says "A caller that still sends a `summary` or longer lists is not refused".
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`), used at `:29` (sent Digest), `:54` (reader answer) and in `src/features/backup/core/restore-digest-cells.ts:27,36`.
+- Proof: The app itself keeps at most 5 points of 200 characters (`DIGEST_KEY_POINTS_MAX`, `DIGEST_LINE_CHARACTERS_MAX`, `fittedPoints` in `src/features/digest/core/fitted-digest.ts:42`) and drops longer ones. With the present limits in the schema, a longer list gets a 400 that names the field. Against removal: an agent or the bot can send 6 points or a long one today, and trimming is kinder than refusing. The bot skill names no limit for points.
+- Needs a step first: The bot skill and the agents' documentation must name the limits. Migration 0002 did not shorten stored `key_points` in `digests` and `supplied_digests`, so rows from before it can exceed the new limits: shorten them, or the reader answer fails in the browser and a Restore refuses the row. An Export with such rows must be made again.
+
+<!-- nearest known entries: T13-1, T14-4, T15-3 -->
+### Q9-9 Removed task kinds and `summary` in the Bot skill
+- Kind: removal
+- What / which older thing it serves: Instances that still sent Topic overviews, Proposals, Topic proposals and Disagreement proposals, and Digests that had a Summary.
+- Places: `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`) and `:121` (`"summary"`); then the released hashes (`bot/RELEASE.sha256`, `bot/VERSION` and the pinned line) through a normal Bot release.
+- Proof: No source file sends the kinds `topic_overview`, `topic_proposals` or `disagreement_proposals`; `proposals` is sent only by Q9-8. `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts`) has no `summary` and drops it silently.
+- Needs a step first: remove `proposals` only in the release that adds `tidy`, and together with Q9-8.
+
+<!-- nearest known entries: T13-2, T13-3, T13-4 -->
+### Q9-31 Wide limits for a Digest that a caller supplies
+- Kind: unsure
+- What / which older thing it serves: 71e9f1fc says that a caller who "still sends a `summary` or longer lists is not refused". So 12 points of 1,200 characters are accepted and then cut to the short form.
+- Places: `src/core/contract/digest-schema.ts:9-16,27-31` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, and the schema that drops unknown fields).
+- Proof: The form that the app keeps is at most 5 Key points. The same leniency also helps today's agents, whose answers often run long, and the same schema reads stored Digests. What would settle it: your decision whether an agent should get a 400 for a Digest that is too long or has an unknown field.
+- Needs a step first: Q9-9 first, because the Bot's example still sends `summary`.
+

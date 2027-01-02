@@ -1,0 +1,10 @@
+CHANGELOG.md
+tools/release-changelog.ts
+tools/release-git.ts
+tools/release-publish.ts
+tools/release-versions.ts
+tools/release.ts
+src/core/kernel/link-naming.ts
+SOURCE_CODE_REVIEW.md
+extension/store-listing.md
+tools/extension-chrome-check.ts

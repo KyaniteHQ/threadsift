@@ -1,0 +1,75 @@
+# P36
+
+### P36-1 Column names of the removed vault mirror in the "varies" pattern
+- Kind: removal
+- What / which older thing it serves: `VARIES` skips the column names `sequence` and `lease` when two libraries are compared. `sequence` was a column of the Obsidian vault queue tables (`mirror_notes`, `mirror_files`); no column named exactly `lease` was found in any schema version searched.
+- Places: `test/x-withdraw-order.test.ts:29-30` (`VARIES`, the alternatives `sequence` and `lease`)
+- Proof: I applied all nine migrations to an empty database and matched every column of every table against the pattern. The other alternatives (`at`, `expires`, `until`, `callback_hash`, `deadline`, `sealed_*`) each match a column; `sequence` and `lease` match none. The vault tables lost their code in 11b9f845 and are dropped by `migrations/0002_one_digest.sql:137-139`. Nothing but this test reads the pattern.
+- Needs a step first: none
+
+### P36-2 Test row of an AI task run by `caller`
+- Kind: removal (replace the value in the fixture by `cli`, keep the row)
+- What / which older thing it serves: the fixture inserts a finished Digest task with `executor = 'caller'`, a kind of task that earlier builds stored for a Digest sent by the caller of the API.
+- Places: `test/x-withdraw-order.test.ts:54`
+- Proof: the only writer of `ai_tasks` takes `"grok-bot"` or `"cli"` (`src/features/ai/core/ai-task-writes.ts:20-22`; callers `ai-tasks.ts:58`, `bot-task-start.ts:85`). No source file writes or compares `'caller'` as an executor (`git grep`). A supplied Digest now lives in `supplied_digests`. The row itself is useful, because it checks that the task of a withdrawn post is deleted; only its value is old.
+- Needs a step first: none
+
+### P36-3 Fallback for an X post whose stored place does not fit the post text
+- Kind: unsure
+- What / which older thing it serves: when the place of a quoted or follow-up post does not fit the text, the Daily check empties the whole Item and fetches it again. The path came with the `x_posts` table in b18827cf, when `start` and `length` could still be null; d912940c made them required and turned the tests from "without a place" into "place outside the text".
+- Places: `src/features/x/core/x-passage.ts:31-41` (`spansOf` returning null), `:54-59` (`startsQuoted` test in `quotedEdit`), `:69-71` (separator test in `followUpEdits`), `:121`, `:127` (null results of `passageCut`); `src/features/x/core/x-passage-writes.ts:59` (`cut === null`); `src/features/x/core/x-joined-post.ts:75-77` (`startsQuoted`, no other caller); tests `test/x-withdraw-rows.test.ts:129-134`, `:147`, `:205-210` and `test/x-short-link-refetch.test.ts:59-87`
+- Proof: today's writers compute the places from the same text they store: `joinedWhole` and `joinedParts` build them (`x-joined-post.ts`, `x-author-thread.ts`), `storeThreadMedia` moves them with the image edits (`src/features/item/core/store-media.ts:83-87`), and a cut writes text and places in one batch. Both tests reach the path only by writing `start = 1000000` into the database. What keeps this unsure: Restore checks only that the numbers are whole (`X_POST_RULE`, `src/features/backup/core/restore-rules.ts:76-92`), so a zip edited by hand can still bring a wrong place. Without the fallback that case would need a refusal in Restore or an error here.
+- Keep in any case: `before === null` in `passageWrites` (`x-passage-writes.ts:96`) and the `refresh` branch it leads to (`x-passage-withdraw.ts:37-45`, `After` in `x-check-withdraw.ts:21-23`). Today's build reaches it when the text is stored as a file (image routes can push it over 1,000,000 bytes) or is empty (a Grok Bot answer may hold an empty post and an empty follow-up).
+- Needs a step first: for every stored X Item, the places must fit the text. A new fetch of the Item, or the one-time conversion, sets them.
+
+### P36-4 `status` in the X API refusal answers
+- Kind: removal
+- What / which older thing it serves: the answers of `PUT /api/settings/x-api` and `POST /api/settings/x-api/verify` carry `status`, the HTTP status X gave. No reader was found; I did not establish that an older web app read it.
+- Places: `src/core/contract/x-api-contract.ts:163-167` (`XApiRefusedSchema`), `:180-186` (`refusedXApi`, parameter `status`); `src/features/x/core/x-api-token.ts:208`, `:210`
+- Proof: both routes are for the owner only, so no agent token reaches them. The web app reads `kind` and, after Verify, `reason` (`web/src/settings/use-x-token-form.ts`, `useTokenSave` and `useVerify`); no test, Extension or bot file reads the field. Keep `status` on the internal `XApiAnswer` (`src/features/x/core/x-api-answer.ts:41-48`), because the usage log writes it (`x-api-usage.ts:62`). The internal type is built from the contract type, so it then needs its own field.
+- Needs a step first: none
+
+### P36-5 Unused `start` handed to `zip64Placement`
+- Kind: removal
+- What / which older thing it serves: the parameter object names `start`, which the function never reads. Its origin is the first version of the reader (ee2b375f), which did not read it either, so it serves no older build.
+- Places: `src/features/backup/core/zip-directory.ts:37` (`start: number` in `tail`), `:78` (`start` in the call)
+- Proof: the body uses only `tail.end` and `tail.bytes` (lines 39-45). The local `start` in `placementOf` (line 64) stays, because `bytesAt` needs it.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/zip-directory.ts:89` (folder entries), `:71` (zip comment), `:135-143` (extra fields and a ZIP64 size): Threadsift's own Export writes none of them except the ZIP64 offset, but an owner can pack a zip again with another tool in store mode.
+- `src/features/backup/core/zip.ts:126-132`, `:164-189` (ZIP64 records): a library past 65,534 entries or 4 GiB needs them today.
+- `src/features/backup/core/zip.ts:64` (year 1980): the zip format cannot hold an earlier date, and a wrong machine clock can give one.
+- `test/zip-fixtures.ts:25-26` (`format`, `migration` nullable): mirrors today's `ManifestSchema`; the numbers only let Restore refuse a mismatch.
+- `test/zip-read.ts`: an independent reader that checks today's Export, not an older reader.
+- `web/src/app/zod-jitless.ts`: today's Content-Security-Policy needs it.
+- `src/core/contract/zod-reasons.ts` (`alternativesAt`, "no accepted form fits"): describes refused input for unions that exist today, such as the intake answer.
+- `web/src/settings/XLimitForm.tsx:88-94` (`previous`, "limits changed"): two open tabs of the same build.
+- `web/src/reader/XPostByline.tsx:52`, `:70` (second check of id and handle): `statusIdOf` and `author` can be null by type, and the link must not be built from an unchecked value; I found no older form behind it.
+- `web/src/reader/XQuote.tsx:34` (`anchor?.tagName !== "a"`): also narrows the type for `textOf`; no older form behind it.
+- `web/src/settings/XReaderChoice.tsx:30`, `:70` (`autoNone` as help and as problem): current states of "Auto".
+- `test/x-withdraw-rows.test.ts:75-108` (a reply that only a Highlight still holds): a later Paste of the same post can leave a reply out while its Highlight stays.
+- `test/x-withdraw-tables.test.ts:12-39`: every table named there exists today.
+
+## Files
+- test/x-withdraw-order.test.ts: read
+- test/x-withdraw-publish.test.ts: read
+- test/x-withdraw-restore.test.ts: read
+- test/x-withdraw-rows.test.ts: read
+- test/x-withdraw-tables.test.ts: read
+- web/src/settings/XCheckPanel.tsx: read
+- web/src/settings/XForms.tsx: read
+- web/src/settings/XLimitForm.tsx: read
+- web/src/reader/XPostByline.tsx: read
+- web/src/reader/XQuote.tsx: read
+- web/src/settings/XReaderChoice.tsx: read
+- web/src/settings/XSection.tsx: read
+- web/src/settings/XTokenForm.tsx: read
+- test/zip-directory.test.ts: read
+- src/features/backup/core/zip-directory.ts: read
+- test/zip-fixtures.ts: read
+- src/features/backup/core/zip-read.ts: read
+- test/zip-read.ts: read
+- src/features/backup/core/zip.ts: read
+- web/src/app/zod-jitless.ts: read
+- src/core/contract/zod-reasons.ts: read

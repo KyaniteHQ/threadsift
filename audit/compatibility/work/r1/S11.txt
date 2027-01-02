@@ -1,0 +1,111 @@
+# S11: the check of stored X posts, the X intake and the X embed answer (`src/features/x/core/x-check*` to `x-part-withdraw.ts`)
+
+This share holds little burden. `d912940c` (28 December 2026, #1400) already removed the old forms here. The three candidates are small, dead values that nothing of today's build reads.
+
+### S11-1 `url` and `statusId` in the stored context of an X link task
+- Kind: removal
+- What / which older thing it serves: an `x_intake` task stores `{ itemId, generation, statusId, url, language }` as JSON in `ai_tasks.context`. Nothing reads `statusId` and `url` back from there. No older reader was found, so this is dead code of unknown purpose, not proven support for an older build. The bot gets the same two values through `input` (`ai_tasks.inputs`), which stays.
+- Places:
+  - `src/core/contract/x-intake-contract.ts:24` (`statusId: z.string()`) and `:25` (`url: z.string()`) in `IntakeContextSchema`.
+  - `src/features/x/core/x-intake.ts:45`: `context: { itemId: job.itemId, generation, statusId, url, language }` loses `statusId, url`.
+  - No test, doc, UI text or generated file names these two context keys.
+- Proof:
+  - Created only at `src/features/x/core/x-intake.ts:45`; stored by `startOf` in `src/features/ai/core/bot-task-kind.ts`.
+  - The parsed context has two readers: `holds: itemAtGeneration` (`src/features/x/core/x-intake.ts:22`, `src/features/x/core/x-intake-writes.ts:28-33`) takes `itemId` and `generation`; `describe` (`src/features/x/core/x-intake.ts:23`) takes `language`. `botOnlyFace.apply` ignores the context.
+  - The raw JSON has one SQL reader, `readsItem` in `src/core/ai-tasks/ai-task-state.ts:31`. It looks for a key named `id` beside a `digest`, which an intake context does not have.
+  - `src/features/x/core/x-intake-answer.ts:56` works out the status id again from `items.normalized_url`, not from the context.
+  - Searches: `IntakeContextSchema`, `context.url`, `context.statusId`, `statusId` over `src/core`, `src/features/ai`, `src/http` and the intake files; `aiTasks.context` and `.context` over `src`. `git log -S'context.statusId'` and `-S'context.url'` find no commit that ever read them. `IntakeContextSchema` first appears in `f2fc4bc3` (13 November 2026, #342) and was touched by `df303f8c` (20 November 2026, #621).
+- Must keep working: `input` keeps `url` and `statusId` (`IntakeInputSchema`, `intakeInputText`); the bot skill reads `input.statusId` (`bot/skills/threadsift/SKILL.md:66`). `itemId`, `generation` and `language` stay in the context. The `statusId === null` test at `src/features/x/core/x-intake.ts:38` stays, because `input` needs the id.
+- Needs a step first: none. The schema is a plain `z.object`, which drops unknown keys, so an open task with the two extra keys still parses. A finished task has no context.
+- Confidence: high
+
+### S11-2 `counts` on a failed end of a check
+- Kind: removal
+- What / which older thing it serves: `Outcome` lets a failed run carry `counts`. No caller has ever passed it. It is a dead optional field, not support for an older build.
+- Places: `src/features/x/core/x-check-state.ts:223`: remove `; readonly counts?: Counts` from the `"failed"` member. `endedRun` at `:239` reads `outcome.counts?.looked`; after the change it must read it only when `outcome.kind === "done"`.
+- Proof:
+  - The only `counts:` in `src/features/x` is `src/features/x/core/x-check-step.ts:89`, with `kind: "done"`.
+  - The failed outcomes come from `failedBatch` (`src/features/x/core/x-check-end.ts:57`), from `read` in `src/features/x/core/x-check-step.ts:151` and from `looked` in `src/features/x/core/x-check-manual.ts:98`. All three have the type `{ kind, reason }`.
+  - In `337c131f` (6 December 2026, #963), which added the check, the only caller with counts was already the `done` one. `16ed2937` (15 December 2026, #1072) shortened `Counts` to `looked` and left the field.
+- Must keep working: `counts` on `"done"`. The batch job sets `looked` to the number of ids when it ends well. A manual check ends with `done` and no counts, because `progressedRun` counted along the way, so the field stays optional there. A failed manual check keeps the `looked` it reached.
+- Needs a step first: none
+- Confidence: high that it is dead. It changes a type only, so the owner may call it code quality.
+
+### S11-3 `created_at` in the fields asked of X's compliance job
+- Kind: removal
+- What / which older thing it serves: the request asks X for the creation time of the job, and nothing reads it. No older reader was found.
+- Places: `src/core/contract/x-compliance-contract.ts:15` (`JOB_FIELDS`): remove `created_at,`. `listJobsCall` and `readJobCall` in the same file use the constant. No test or doc names it.
+- Proof:
+  - `ComplianceJobSchema` in the same file has no `created_at` and is a plain `z.object`, so the value is dropped at parsing. The readers in this share (`x-check-wire.ts`, `x-check-batch.ts`, `x-check-end.ts`, `x-check-step.ts`) use `id`, `status`, `name`, `upload_url`, `upload_expires_at`, `download_url` and `download_expires_at`. The age of a job comes from `x_checks.started_at` (`src/features/x/core/x-check-step.ts:140`).
+  - `git log -S'created_at' -- src/core/contract/x-compliance-contract.ts` gives only `337c131f` (6 December 2026, #963), and its schema did not have the field either.
+- Must keep working: the other five names in `JOB_FIELDS`. `name` finds the Instance's own job after a conflict; the addresses and expiry times drive upload and download.
+- Needs a step first: none
+- Confidence: high that nothing reads it. Not tried against X, because the brief forbids a call.
+
+## Looked old but stays
+
+- `src/features/x/core/x-check-withdraw.ts:21-23, 35-42, 57-61` and `src/features/x/core/x-passage-withdraw.ts:37-46` (`kind: "refresh"`, clear the Item and fetch it again when a gone post cannot be cut out). It once served `x_posts` rows without a place, which `d912940c` ended, but a current case remains: a post and the author's own follow-up that both have no text (video only, read through the X API). I ran `joinedPost` and `parseJoinedXThread` on that input in a copy: the post text is `null` and the follow-up row has place 0 to 0. When X reports that follow-up gone, `passageWrites` returns `null` and this path runs. The path also handles a restored backup whose places do not fit its text. The test `test/x-short-link-refetch.test.ts:59` and the sentence "When a stored place does not fit the text" in `docs/architecture/decisions-and-evidence.md` go with it.
+- `src/features/x/core/x-passage.ts` `spansOf`, `startsQuoted` and the separator check: they refuse stored places that do not match the text, for example from an edited backup. For rows that today's build wrote itself I found no input that fails them, except the case above.
+- `src/features/x/core/x-check-refresh.ts:59-61` `hasOlderDigest`, and `leftOutOf`, `editedDigested` in `x-check-apply.ts` and `x-check-locate.ts`: a refresh can drop a quoted post while the Digest made from the older text is still shown; an edit of that post must then start a new read. "Older" means the Digest's generation, not an older build.
+- `src/features/x/core/x-check-ids.ts:12-13` and `src/features/x/core/x-check-locate.ts:100-109` `markedXReplies`: a Highlight can outlive its reply after a refresh, and the check must still ask X about that reply (test in `test/x-withdraw-marks.test.ts:105`).
+- `src/features/x/core/x-check-ids.ts:12` `kind = 'comment'`: an X thread also stores nodes for replies that are missing.
+- `src/features/x/core/x-check-locate.ts:49` `fetched_at is null`: an X Item saved while no reader was set up has never been fetched, and its post id can be known through another Item that quotes it.
+- `src/features/x/core/x-owed-reads.ts:18` `OWES_A_READER` (no note, `not-requested`): the "auto" reader choice with neither bot nor token gives exactly this today (`NO_READER` in `src/features/x/core/x-reader.ts`).
+- `src/features/x/core/x-owed-reads.ts:43-45` last branch of `xReaderSaved`: the reader choice "auto".
+- `src/features/x/core/x-check-state.ts:49-51` `jobNameOf` and `src/features/x/core/x-check-batch.ts:19-28` `adoptedJob`: X allows one active job; a crash after X created the job and before its id was stored leads to 409, and the stored name finds the job again.
+- `src/features/x/core/x-check-batch.ts:81-83` and `x-check-manual.ts:139-140` `reservedMicros: 0`, `reservedDay: null` in every claim: constants, but they reset the row of the previous run. Passing them as parameters is code quality only.
+- `src/features/x/core/x-check-slice.ts:17-28` slices `old` and `recent`: X can fail or time out on a large job, and the next run splits it.
+- `src/features/x/core/x-check-slice.ts:35, 39` and `CLAIM_STALE_MS`: a crash between claim and job start, and a machine clock that was set back (`test/clock-set-back.test.ts`).
+- `src/features/x/core/x-check-manual.ts:40-41, 162-178` cursor and `continuedManual`: Check now stops at the spend limit or with a killed process and goes on later.
+- `src/features/x/core/x-check-lease.ts:25, 54` clearing of stale lease rows: a process that died with the lease.
+- `src/features/x/core/x-check-state.ts:253` `resetCheckProgress`: a Restore replaces the library.
+- `src/features/x/core/x-check-lookup.ts:28` `resource_id ?? value`, and the optional and nullable fields of `ComplianceJobSchema`: answers of X, which vary today.
+- `src/features/x/core/x-check-view.ts`: every field of `XCheckRunView` and `XCheckView` is read by `web/src/settings/x-check-line.ts`, `web/src/settings/XCheckPanel.tsx` or `web/src/base/x-api-text.ts`.
+- `x_api_spend.posts` and `x_api_spend.users` (beside `check_micros`, which this share writes): the daily usage log line reads them (`src/features/x/core/x-api-usage.ts:58-65`).
+- `src/features/x/core/x-intake-answer.ts:66` `suppliedDigestOf` when the answer has no Digest: the owner's client can save a link with a Digest, and the bot later answers without one (`test/x-intake-answer.test.ts:77`).
+- `src/features/x/core/x-intake-answer.ts:100` `unsupported`: refuses a task of another kind sent to this route.
+- `src/features/x/core/x-intake-answer.ts:43-47` `refused` and `staleIntake`: the Item changed or its job closed while the bot worked.
+- `src/core/contract/x-intake-contract.ts:32` `{ "unavailable": true }`: today's bot skill sends it (`bot/skills/threadsift/SKILL.md:60`).
+- `src/features/x/core/x-intake-state.ts:9` `botFailureNote`: today's failed and timed-out tasks.
+- `src/features/x/core/x-oembed.ts:27` `(?:x|twitter)\.com` in the address of an answer: outside service. All recorded answers in `test/x-oembed/` say `x.com`, so I cannot show that X still answers `twitter.com`. Without the second name such an answer would count as unusable and its post would stay unconfirmed.
+- `src/features/x/core/x-paragraph.ts:11` `pic.twitter.com` beside `pic.x.com`: recorded X answers use both.
+- `src/features/x/core/x-oembed.ts:17, 90-92`: X's own words for a protected post.
+- `src/features/x/core/x-oembed.ts:43, 192-215, 280-291` left-out recipients: the bot's X tools give a reply with its leading handles, and X's embed answer can leave them out.
+- `src/features/x/core/x-joined-post.ts:237-254` `joinedCut`: a joined text over 1,000,000 bytes, which a client may still send.
+- `src/features/x/core/x-joined-post.ts:29-35` first line that is a photo or a quote mark: posts with photos and no words.
+- `spellingOf` in `x-check-refresh.ts`, `x-intake-answer.ts` and `x-passage-withdraw.ts`: an Item saved today keeps the address the owner pasted. The function returns it when it names the same post, and the normalized address for an Item saved through a `t.co` link (`test/x-short-link-refetch.test.ts`).
+
+## Files
+
+- `src/features/x/core/x-check-apply.ts`: read
+- `src/features/x/core/x-check-batch.ts`: read
+- `src/features/x/core/x-check-charge.ts`: read
+- `src/features/x/core/x-check-chunk.ts`: read
+- `src/features/x/core/x-check-end.ts`: read
+- `src/features/x/core/x-check-ids.ts`: read
+- `src/features/x/core/x-check-lease.ts`: read
+- `src/features/x/core/x-check-locate.ts`: read
+- `src/features/x/core/x-check-lookup.ts`: read
+- `src/features/x/core/x-check-manual.ts`: read
+- `src/features/x/core/x-check-ports.ts`: read
+- `src/features/x/core/x-check-refresh.ts`: read
+- `src/features/x/core/x-check-slice.ts`: read
+- `src/features/x/core/x-check-spend.ts`: read
+- `src/features/x/core/x-check-state.ts`: read
+- `src/features/x/core/x-check-step.ts`: read
+- `src/features/x/core/x-check-view.ts`: read
+- `src/features/x/core/x-check-wire.ts`: read
+- `src/features/x/core/x-check-withdraw.ts`: read
+- `src/features/x/core/x-check.ts`: read
+- `src/features/x/core/x-derived-withdraw.ts`: read
+- `src/features/x/core/x-embed-address.ts`: read
+- `src/features/x/core/x-inline-room.ts`: read
+- `src/features/x/core/x-intake-answer.ts`: read
+- `src/features/x/core/x-intake-state.ts`: read
+- `src/features/x/core/x-intake-writes.ts`: read
+- `src/features/x/core/x-intake.ts`: read
+- `src/features/x/core/x-joined-post.ts`: read
+- `src/features/x/core/x-oembed.ts`: read
+- `src/features/x/core/x-owed-reads.ts`: read
+- `src/features/x/core/x-paragraph.ts`: read
+- `src/features/x/core/x-part-withdraw.ts`: read

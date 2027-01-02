@@ -1,0 +1,138 @@
+# Y42
+
+### Y42-1 Test of migration 0008
+- Kind: removal
+- What / which older thing it serves: The whole file builds a library at migration 0007 and converts it with `0008_highlight_note.sql`. It serves only databases made before Highlights had Notes.
+- Places: `test/highlight-note-migration.test.ts:1-64`; helpers `test/migration-fixtures.ts` (`olderLibrary`, `converted`, `assertRefusedWhole`, `OPEN_RESTORES`), shared only with `test/change-scope-migration.test.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`
+- Proof: `olderLibrary` copies only the migrations below `0008` and then runs the rest. With one baseline there is no earlier state to convert. No other test file imports `migration-fixtures.ts`.
+- Needs a step first: every Instance is at the last migration (0008) before the chain becomes one baseline.
+
+### Y42-2 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: The CHECK still takes `'reddit'`, for comment rows of Reddit threads that builds before #1438 saved.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); the column's own type is `THREAD_SOURCES = ["x"]`, `src/core/contract/item-contract.ts:14`; `migrations/0000_library.sql:744`
+- Proof: 71e9f1fc (#1441) narrowed `THREAD_SOURCES` and `threads_source_check` to `x`, but wrote the old list by hand into this CHECK, because its migration did not rebuild `thread_comments`. `migrations/0002_one_digest.sql:153` deletes every `reddit` comment row. The only writer of thread rows is `threadWrites`, and its threads come from X parsers only. With `= 'x'`, as in `threads`, no behaviour is lost.
+- Needs a step first: the database has run migration 0002. The new CHECK comes with the new baseline (or a rebuild of the table).
+
+### Y42-3 Filters `thread_comments.source = 'x'`
+- Kind: removal
+- What / which older thing it serves: Three queries tell X replies from Reddit comments in the same table. Reddit comments no longer exist.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12` (`storedIds`), `src/features/x/core/x-check-locate.ts:86` (`replies`)
+- Proof: After migration 0002 every row has `source = 'x'` (see Y42-2), so the condition is always true. The condition `kind = 'comment'` beside it is needed, because `more` rows have made-up ids.
+- Needs a step first: the database has run migration 0002.
+
+### Y42-4 `source` columns of `threads` and `thread_comments`, with `THREAD_SOURCES`
+- Kind: unsure
+- What / which older thing it serves: The columns were added because X and Reddit threads shared the tables (commit 4a79c3ab, #685). Today they can hold one value only.
+- Places: `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/features/item/core/thread-store.ts:45,52,62,90,108` (`Owner.source`); `src/features/backup/core/backup-tables.ts` (`threads`, `thread_comments`); unique index `items_id_source`, `src/core/schema/item-tables.ts:72`, which exists for the two foreign keys
+- Proof: No reader needs the value apart from the always-true filters of Y42-3. What remains is the foreign key `(item_id, source)` to `items(id, source)`: it refuses a thread under an Item that is not from X, for example from a hand-made zip in a Restore. Not established: whether the owner wants to keep that refusal. A plain foreign key on `item_id` would keep the delete cascade.
+- Needs a step first: Y42-2 and Y42-3. Exports made before the change no longer restore, so make a new Export after it.
+
+### Y42-5 A `more` row with a parent
+- Kind: removal
+- What / which older thing it serves: The branch `shown.has(row.parentId)` shows a "more" marker under a comment. Only Reddit threads had such nested markers (added in cc67dbce, #109).
+- Places: `src/core/contract/comment-view.ts:115` (`shownIds`); kind list `src/core/contract/item-contract.ts:18` (`COMMENT_KINDS`, stays)
+- Proof: The only maker of a `more` row is `moreNode` in `src/features/source/core/thread-rows.ts:16`, which always sets `parentId: null` and `depth: 0`. So `row.parentId === null` is always true for this kind, and `row.kind === "more"` is enough. The marker at the end of an X thread stays as it is.
+- Needs a step first: the database has run migration 0002, which deletes the Reddit comment rows.
+
+### Y42-6 `parentId` and `depth` of the `more` node in the API
+- Kind: unsure
+- What / which older thing it serves: The fields placed the nested Reddit markers. Today they are always `null` and `0`.
+- Places: `src/core/contract/comment-node.ts:25`; `src/core/contract/comment-view.ts:126`
+- Proof: Same maker as Y42-5, so the values are constant. But the web app and the Note writer read `depth` from every node kind in one way (`web/src/reader/Comments.tsx:65`, `src/features/item-note/core/item-note.ts:122`), so the shared shape may be only convenient today. Not established whether anything reads them for `more` in particular.
+- Needs a step first: none
+
+### Y42-7 Placeholder `(No text content)`
+- Kind: removal
+- What / which older thing it serves: The search tools of the Grok CLI returned this text for a post without words. The Grok CLI reader was removed in c8dedb30 (#1002).
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `:59-63` (`withoutPlaceholder`); `src/features/x/core/x-replies-ranked.ts:6,25,171,175,179`
+- Proof: 8fbc3197 (#435) and cc91bdfd (#447) added it for what "the tools return" in the `grok` CLI run. Today threads come from the X API (`x-api-map.ts`, `shownText`) and from the Grok Bot, whose skill copies `text` or `note_tweet` of X API v2 answers verbatim (`bot/skills/threadsift/SKILL.md`, "Fetch an X thread"). Nothing else in the repository, the bot files or the tests names the placeholder. Today it could only match a person who typed exactly these words. The empty-text half of `hasText` (`trimmed !== ""`) stays: photo-only replies are real. The sources are the repository only; no live bot answer was looked at.
+- Needs a step first: the Grok Bot runs the current skill.
+
+### Y42-8 Shape check of Restore fingerprint keys
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` leaves keys alone that are not `threadsift.restore.<database>.<whole id>`. The form without a database was written before 5165a806 (#857).
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-22` (`databaseOfKey`); caller `web/src/data/library-switch.ts:16-18` (`owner !== undefined`)
+- Proof: `keyOf` is the only writer under this prefix and always writes a database name (hex from `NEW_DATABASE_IDENTITY`, so without a dot) and a numeric id. So for a key with the prefix, the empty-name, missing-id, `WHOLE_ID` and `rest` conditions never hold. Keep the prefix test, because other entries share `localStorage`, and the comparison with the current database. Simplest form: remove each key that has the prefix and does not start with the prefix plus the current database name.
+- Needs a step first: none. That form also clears a key left in the old form.
+
+### Y42-9 Second parameter of `partsOf`
+- Kind: removal
+- What / which older thing it serves: `partBytes` lets the browser count parts with a part size other than its own. That can only differ when the server is another build.
+- Places: `src/core/contract/restore-contract.ts:283` (`partsOf`); `web/src/settings/restore-upload.ts:85`
+- Proof: `prepare` first sends `partsOf(file.size)` with its own constant, and the server refuses any other count (`src/features/backup/core/restore-upload.ts:26`). The server always answers `RESTORE_PART_BYTES` (`restore-upload.ts:45`). So in one build the second call repeats the first result. Use the count already sent.
+- Needs a step first: none. A tab of another build is reloaded.
+
+### Y42-10 `partBytes` in the Restore answers
+- Kind: unsure
+- What / which older thing it serves: The server tells the part size, which the web app of the same build already has as `RESTORE_PART_BYTES`.
+- Places: `src/core/contract/restore-contract.ts:245,281`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17,45`; `web/src/settings/restore-upload.ts:31,42,58,79,111,113`
+- Proof: For the web app the value is always its own constant (see Y42-9). But the route descriptions tell a caller to cut the zip by `partBytes` (`src/features/backup/http/restore-routes.ts:63`, `restore-route-text.ts:93`), so a script that follows the API description reads it. Not established whether such a caller counts as a current use.
+- Needs a step first: none
+
+### Y42-11 Unused `script` and `beside` in the writer test
+- Kind: removal
+- What / which older thing it serves: They set up cases for writers that are gone, such as `itemPromoted`, which moved an unfetched Item to another address (removed in #1443).
+- Places: `test/item-writers-neighbour.test.ts` (`Seeded.beside`, `Case.script`, `script ?? ""`, `beside: beside.address`)
+- Proof: At c991d561 (#1239) five cases set `script` and two read `beside`. Today no entry of `CASES` sets `script` and no `change` reads `seeded.beside`. The local variable `beside` that checks the id of the second Item stays.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/restore-registry.ts` `optional`: the open-work fields of an Item are written only while work is open, so today's Exports leave them out of some lines.
+- `src/core/contract/restore-contract.ts` `other-release`, `other-build`, `unknown-column`, `missing-column`: they refuse a zip that does not match; they convert nothing.
+- `src/core/contract/restore-contract.ts` `resumable`, `cancel-failed`, `holdsLibrary`: reached by lost file writes and failed undo steps of the same build.
+- `src/features/x/core/x-replies-ranked.ts` `held`: a refresh must not store fewer replies than the Item holds, also within one build.
+- `src/core/contract/x-wire.ts` optional `authorId` and names, used by `plainReply`: the X API gives them, the Grok Bot and a Paste may not.
+- `src/features/x/core/x-source-reader.ts` `paidReadLost`: a crash after a paid read, in one build.
+- `src/features/access/http/access-routes.ts` `revokeTokens ?? false`: a documented default of the API; the web app always sends the field.
+- `src/features/access/http/access-routes.ts` `GET /api/scopes`: today's Extension calls it to check address and token.
+- `src/core/contract/item-contract.ts` `DEFAULT_VIEW` `all` beside the web app's `to-read`: two current defaults, API and Library.
+- `src/core/contract/item-contract.ts` `reddit-post`, `reddit-comment`: Reddit links are still saved, with their title.
+- `src/core/kernel/public-host.ts` without `own`: the shared transport calls it that way, the container passes its own addresses.
+- `.github/workflows/gate.yml` step `previous`: it asks whether the push before delivered its build; it is part of the normal deploy.
+- `test/node-job-loop.test.ts` "the job that the last process was running": a restart of the same build.
+- `test/restore-object-recovery.test.ts` `9999_newer.sql`: tests the refusal of a mismatch, not support for it.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/bot-script-run.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/page-reader.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-focus-new-rows.ts`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/gate.yml`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seeded.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/restore-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-link.json`: read
+- `~/.cache/threadsift-compat/src/bot/routines/threadsift-bookmarks.md`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/stop-deadline.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-return-focus.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/paste-outcome.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-reader.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/Screen.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-blocks.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/smart-faces.css`: read
+- `~/.cache/threadsift-compat/src/design/system/faces/cutive.css`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-source-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-settle.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/image-rules.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/plural.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryContents.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/credential-reasons.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/instance-clock.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-replies-ranked.ts`: read
+- `~/.cache/threadsift-compat/src/test/model-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-object-recovery.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/access-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/fitted-digest.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-writers-neighbour.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-job-loop.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-attended-row.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlight-note-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsMain.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-cleanup.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/fake-claude.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-registry.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/LoadedSection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/public-host.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/WallPeek.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/data/library-switch.ts`: read

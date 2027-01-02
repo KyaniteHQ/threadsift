@@ -1,0 +1,208 @@
+# S37 findings
+
+Tree: `/home/user/ts-src` at d87f10a4. Nothing was run against a live service. Paths are relative to that tree.
+
+### S37-1 Guide steps for a zip from before the change to one Digest form
+- Kind: removal
+- What / which older thing it serves: three sentences that name a fixed older image, `sha-0bc2eac0...`, to restore a zip made before #1441 and convert the library with today's start. They also give the Cloudflare form of the same detour.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "and deploy the new release to the same Worker."; `docs/architecture/export-backup-and-restore.md:36`: "The build that made it still restores it, and an update then converts that library ([steps](...))".
+- Proof: commit 0bc2eac0 (2026-12-30, #1440) is the build just before 71e9f1fc (2026-12-30, #1441, one Digest form). #1441 added these sentences (`git show 71e9f1fc -- docs/guides/self-hosting.md`). The detour works only while `migrations/0002_one_digest.sql` and later conversions exist, so it dies with the one baseline of roadmap item 1. `git grep 0bc2eac0` finds only this guide line.
+- Must keep working: the rest of the paragraph: download the zip, restore into an empty library, same database as the build that made it, and give a new Instance the four bucket values only after the Restore. Restore itself refuses a zip of another database (`other-release`, `other-build`).
+- Needs a step first: stored data. Before the baseline lands, the owner updates each Instance, makes a new Export or Daily copy with the new build and proves that it restores. Any older zip he still wants must take the detour before that. Read-only check: the dates of the zips in his bucket and downloads against the moment each Instance took #1441.
+- Confidence: high
+
+### S37-2 A Daily copy is counted by the database layout of the build that made it
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` stores a hash of the newest migration, the Export format and the backed-up columns. A copy with another hash does not count as today's copy, so the first minute after an update that changes the database starts a new one. It helps after every future change of the schema, not with one particular old version.
+- Places:
+  - doc: `docs/guides/self-hosting.md:146` (last sentence, "An update that changes the database starts a new copy at once."), `docs/architecture/export-backup-and-restore.md:26`
+  - code: `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`), `:35` (its use in `runWithCopyCheck`), `src/features/backup/core/daily-copy.ts:75` and `:80`, `src/features/backup/core/export-format.ts:137` (`buildLayout`, whose only caller is `currentLayout`), `src/core/export-runs/export-state.ts:43` and `:75`
+  - schema: `src/core/schema/export-tables.ts:22` and `:44`, `migrations/0001_daily_copy.sql:3-4`
+  - tests: `test/daily-copy.test.ts:85` (title) and `:97-99`, `test/daily-copy-races.test.ts:187-204`
+- Proof: brought in by 51d299ff (2026-12-29, #1432). With one build the hash is a constant, so `copy_layout = <layout>` is false only for a row of another build, or for a row that a Restore marked (next line).
+- Must keep working: the start of a Restore empties the field (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112-117`), and `daily-copy-status.ts:44` and `dueCondition` read the empty value to know that a copy holds the replaced library. That is current behaviour, so a plain mark for "copy of the library before a Restore" has to replace the hash. The test on `inBucket` stays too, because the owner can change the bucket.
+- What he loses: after an update that changes the database, the newest copy can be up to a day old and restores only with the previous build, until the next daily copy.
+- Needs a step first: none for the behaviour. The column change belongs in the one baseline.
+- Confidence: high for the facts; whether to drop it is the owner's choice
+
+### S37-3 The Daily copy asks whether the database belongs to this build
+- Kind: removal
+- What / which older thing it serves: deploy overlap and rollback. `DATABASE_IS_OF_THIS_BUILD` compares the newest applied migration with the newest one in the build, so that an older build which still runs beside a newer one, or after a rollback, starts no copy and does not call one good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`), `src/features/backup/core/daily-copy.ts:24` and `:73`, `src/features/backup/core/copy-upload.ts:10` and `:48`, `test/daily-copy-races.test.ts:205-218` ("by a build that is older than the database"). `NEWEST_MIGRATION` is also an input of `currentLayout` (S37-2).
+- Proof: both targets apply their migrations before the first request, job or tick (`docs/architecture/decisions-and-evidence.md:104`), so with one build the two names are always equal. The only test that makes them differ inserts `9999_next.sql` by hand. Brought in by 51d299ff (#1432).
+- Must keep working: the rest of the precondition in `copy-upload.ts:48` (this run, `ready`, `open`) and the ending `replaced`, which a changed run also reaches.
+- What would fail in the overlap: an old Worker isolate could mark a zip `good` that the new build cannot restore. The owner avoids it by letting no copy run while he deploys, and by checking the next copy after an update.
+- Needs a step first: none
+- Confidence: medium. Restore has its own check of the same kind (`other-release`), which refuses input and stays. Settled by a verifier who finds no other way to a differing ledger with one build.
+
+### S37-4 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: unsure
+- What / which older thing it serves: they let a deploy bind a database and a bucket whose names differ from the Worker's. The known origin of such names is an install made with `wrangler.jsonc`, before resources were named after the Worker.
+- Places: `cloudflare.config.ts:20-21`, `docs/guides/self-hosting.md:234` (whole paragraph), `test/cloudflare-config.test.ts:64-69` (names `old-library`, `old-files`) and `:71-77` (the two variables in the live case). `CHANGELOG.md:7` is history.
+- Proof: b51bfc0e (2026-12-25, #1221) introduced them when it named every resource after its Worker. The deleted guide section "Move an older GitHub copy to `cf`" told owners of a Wrangler copy to set exactly these two; d912940c (2026-12-28, #1400) removed that section and kept the variables. Every install path of today's build creates the names the configuration derives (`docs/guides/self-hosting.md:177` and `:205`, README "Deploy on Cloudflare").
+- Current case that may need them: an owner who renames a Worker, or who puts a database back under a new name, because the database and bucket keep their own names. No guide describes either.
+- Must keep working: the names derived from `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, which Workers Builds and named installs use today, and the fixed names of the live demo.
+- Needs a step first: stored data. If an Instance on Cloudflare has other names, removal would start it with an empty library. Read-only check: `pnpm exec cf d1 list` and the Bindings page of each Worker: the database must be named like the Worker and the bucket like it with `-files`.
+- Confidence: medium. Settled by the owner saying whether a renamed Worker must be supported.
+
+### S37-5 Bot release tool: tags from before `RELEASE.sha256` and the setup skill
+- Kind: removal
+- What / which older thing it serves: `manifest_hash_at` answers `none` for a tag without `bot/RELEASE.sha256`, and `setup_skill_at` hides the error of a tag without the setup skill. Only bot-v1 to bot-v13 lack the first and bot-v1 to bot-v18 the second.
+- Places: `tools/bot-release.sh:56` (whole line), `tools/bot-release.sh:134` (only `2> /dev/null`)
+- Proof: I checked all 24 tags with `git cat-file -e`: bot-v14 and later hold the manifest, bot-v19 and later hold the setup skill. The tool compares only with the tag pinned in `SKILL.md`, which `check` holds equal to `bot/VERSION` (24), and `release` only raises that number. The branch came with d64a5542 (2026-11-29, #847), when the newest tag was bot-v13. `setup_skill_at` came with 1fe0492b (2026-12-07, #971), before bot-v19 was tagged.
+- Must keep working: a tag that holds other files is still refused. Without line 56 a tag that lacks the file gives the hash of an empty text, which matches nothing, so `refresh`, `check` and `published` still stop. Git then also prints its own error.
+- Needs a step first: none
+- Confidence: high
+
+### S37-6 Bot release tool: the copy of an existing `expected-bot-release.ts`
+- Kind: removal
+- What / which older thing it serves: none proven; dead code. `building` copies the module into the work folder if it exists, but `refresh` and `release` always call `expected_written`, which makes the folder and overwrites the file, before anything reads it.
+- Places: `tools/bot-release.sh:107` (its folder is also made by `expected_written`, line 187) and `:109`
+- Proof: after `building`, lines 207-213 and 219-228 are the only paths. `expected_module` builds the text from the pinned tag and the manifest hash and never reads the old file.
+- Must keep working: `check` (line 247) still refuses a missing or different module.
+- Needs a step first: none
+- Confidence: high that it is dead; low that it has to do with an older version
+
+### S37-7 Wrangler settings that no installed program reads
+- Kind: removal
+- What / which older thing it serves: environment names of the Wrangler CLI, which built the Worker before `cf`.
+- Places: `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`), `:24` (`WRANGLER_SEND_ERROR_REPORTS`), `:25` (`WRANGLER_SEND_METRICS`)
+- Proof: Wrangler is not installed (no `wrangler` package in `node_modules/.pnpm`). The first two names appear in no script of `cf` 1.4.0, `miniflare` or the `@cloudflare` packages. `cf` does read the third, but only when `CF_SEND_TELEMETRY` is unset, and line 23 sets that one to `false`. 13e91943 (2026-12-25, #1211) changed the command from `wrangler deploy` to `cf deploy` and kept the names.
+- Must keep working: `CF_SEND_TELEMETRY` (line 23). `CLOUDFLARE_CF_FETCH_ENABLED` (line 21) stays, because the installed Miniflare reads it. `WRANGLER_OUTPUT_FILE_PATH` in `tools/live-deploy.sh:56` stays, because `cf` reads it.
+- Needs a step first: none
+- Confidence: high
+
+### S37-8 Automation check knows `d1 execute`
+- Kind: removal
+- What / which older thing it serves: the Wrangler command `wrangler d1 execute --file`. `cf` has no such command.
+- Places: `tools/checks/automation.ts:26`, the middle alternative `\bd1 execute\b(?=[^\n]*--file)(?![^\n]*--local)`; `test/check-automation.test.ts:81` uses `wrangler d1 migrations apply db --remote` as its first example and should name `cf`.
+- Proof: `cf d1 --help` (1.4.0) lists create, delete, edit, get, insights, list, migrations, query, raw, time-travel and undelete, and `cf d1 execute` answers "Unknown command". The repository moved to `cf` in 10a9d8e9 (2026-12-25, #1213). The check came later, in 0d093b4c (2026-12-28, #1390). No other file contains `d1 execute`.
+- Must keep working: `migrations apply` and `drizzle-kit migrate|push`, which the installed tools have.
+- Needs a step first: none
+- Confidence: medium. The alternative also stops somebody who fetches Wrangler with `npx`.
+
+### S37-9 Check that a migration of a real database comes after the build
+- Kind: removal, my choice
+- What / which older thing it serves: the older Worker that keeps running when a build fails after the migration. The message says so: "a failed build leaves the running Worker on a schema it does not know".
+- Places: `tools/checks/automation.ts:12-18` (`RUNS_COMMANDS`), `:20` (`IS_CODE`), `:23-26` (`PLACED_BUILD`, `MIGRATION`), `:99-131` (`commandsOf`, `withoutRemarks`, `unitsOf`, `earlyMigrations`), `:226`; `test/check-automation.test.ts:7`, `:21`, `:27-29`, `:78-125` and the migration cases of `:127-154`; `docs/architecture/development-environment.md:33` ("a migration of a real database before the build").
+- Proof: the only command it can judge is `cf d1 migrations apply` in `tools/live-deploy.sh:54`, after `cf build` in line 53. No `package.json` script runs a migration, so the exemption in line 123 matches nothing today. The Worker applies its own migrations, and the live deploy migrates first only so that its automatic rollback knows the time of the last one (`docs/architecture/decisions-and-evidence.md:104`).
+- What he loses: nothing stops a later edit from migrating the live demo before a build that then fails, and the demo would answer with errors until the next good deploy.
+- Must keep working: the checks for secrets in pull request runs and for private files in the image.
+- Needs a step first: decide first whether `tools/live-deploy.sh` keeps its rollback. If the separate migration step goes with it, this check has no subject left and is a plain removal.
+- Confidence: medium
+
+### S37-10 "A newer build" as a reason in the lint for file deletes
+- Kind: removal
+- What / which older thing it serves: files that a later build wrote and that today's build would find after a rollback.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109`, the words "a newer build"
+- Proof: 7a3cc556 (2026-12-28, #1397) brought the text. The other two reasons in it, a Restore and a later write, are races of one build and justify the rule alone.
+- Must keep working: the rule, its allowed forms and its message without those words.
+- Needs a step first: none
+- Confidence: high for the words
+
+### S37-11 The file cleanup keeps files of a kind it does not know
+- Kind: removal
+- What / which older thing it serves: files under `items/` that a newer release stored, met by an older release after a rollback. `isSweptKey` lets `cleanFiles` pass over a key that is neither a post text nor a picture.
+- Places: `src/core/contract/file-keys.ts:145-147` (`isSweptKey`), `src/core/compose/file-cleanup.ts:7` (import) and `:73` (the filter), `tools/checks/lint/listed-file-deletes.ts:109` (names it as the example)
+- Proof: the commit that made the filter, eaf28d96 (2026-11-09, #181), gives this reason only: "a file of any other kind that a newer release stores there was lost when an older release ran a pass". Today's code writes only post texts and pictures under `items/`, with names from `POST_TEXT_STEM` and `IMAGE_STEM` (`src/core/jobs/job-rows.ts`, `src/features/item/core/made-picture.ts`, `article-images.ts`), and `isSweptKey` accepts both, so with one build the filter keeps nothing back.
+- Must keep working: unnamed post texts and pictures are still deleted, also under their temporary names (`finalKeyOf`), and files that a running job holds are kept. Without the filter, the existing lint exception in `cleanFiles` has to cover `page.keys` too, or the rule has to allow this one place.
+- Needs a step first: none known. The first pass would delete anything else that lies under `items/`. Read-only check: list the files of each Instance under `items/` and look for names that do not start with `post-` or `img-`.
+- Confidence: medium. It also spares a file that a person put into the container's volume, which nobody has named as wanted behaviour.
+
+### S37-12 Testing page: "`pnpm run deploy` past its check of the secrets file"
+- Kind: removal
+- What / which older thing it serves: `tools/deploy-worker.ts`, the deploy tool that took `--secrets-file` and is gone.
+- Places: `docs/testing.md:92`, the bullet "`pnpm run deploy` past its check of the secrets file."
+- Proof: `package.json` has `"deploy": "cf deploy --force"`, which has no such check. b51bfc0e (2026-12-25, #1221) deleted the tool and its test and left the sentence, which 7a339fe0 (#1168) had written.
+- Must keep working: the list may instead say that `pnpm run deploy` itself is proven by hand.
+- Needs a step first: none
+- Confidence: high
+
+### S37-13 Doc check skips lines that say "not built"
+- Kind: removal
+- What / which older thing it serves: docs that described planned files. Later doc rewrites removed all of them.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`) and `:152` (`PLANNED.test(text) ? [] : refs`, which becomes `refs`)
+- Proof: a case-insensitive search for "not built" over all tracked Markdown files finds nothing. 6b807cb8 (2026-11-15, #423) added the exemption for lines about files that did not exist yet.
+- Must keep working: the rest of the check. No line loses an exemption, so its result does not change.
+- Needs a step first: none
+- Confidence: high that it is unused. It is a leftover of a way of writing docs and serves no older build.
+
+### S37-14 File endings in the doc check that no file or reference uses
+- Kind: unsure
+- What / which older thing it serves: `edn`, `jsonl`, `csv` and `ico` in the list of known file endings.
+- Places: `tools/checks/doc-refs.ts:10` (`FILE_EXTENSION`)
+- Proof: `git ls-files` holds no file with these endings. The only Markdown span with one is the bare name `saved_posts.csv`, which `isPath` decides without the list because it has no folder. 6b807cb8 (#423) brought the list.
+- Must keep working: a doc that names a missing file with one of these endings would no longer be reported.
+- Needs a step first: none
+- Confidence: low. It may be a plain list of common endings and not a leftover.
+
+### S37-15 Rule that every migration needs an interruption test
+- Kind: removal, my choice
+- What / which older thing it serves: conversions of data from an earlier build. The testing rules ask for tests of them as a standing part of the suite.
+- Places: `docs/testing.md:25` ("a migration") and `:7` ("migrations"); `AGENTS.md:60` ("migrations")
+- Proof: `AGENTS.md:46` says that until v1.0.0 a schema change converts the owner's own Instances once and that no code stays that reads the old form. The standing rule makes agents keep a test for each conversion, such as `test/daily-copy-races.test.ts:219` for `0001_daily_copy.sql`.
+- Must keep working: tests of the migration runner, which stays, and proof of a conversion on a copy of the data before the owner runs it.
+- What he loses: a conversion after v1 would have no rule that asks for a lasting test.
+- Needs a step first: land the one baseline first, because the conversions in `migrations/` still run on his Instances until then.
+- Confidence: medium
+
+## Looked old but stays
+- `docs/guides/self-hosting.md:19-22` and `:24`, original key and replacement key: an owner can lose or change the key with today's build.
+- `docs/guides/self-hosting.md:28`, code length: refuses weak input.
+- `docs/guides/self-hosting.md:32`, old passkeys on the device: they come from a reset with today's build.
+- `docs/guides/self-hosting.md:46`, moving to another address: a passkey is bound to its address.
+- `docs/guides/self-hosting.md:167`, "the same database as the one that made the copy": describes a refusal of Restore that stays.
+- `docs/guides/self-hosting.md:169`, copies in the old bucket: the owner can change the bucket.
+- `docs/guides/self-hosting.md:177` and `:205`, "uses one that already exists": a failed first deploy is run again.
+- `docs/guides/self-hosting.md:179`, deploy command without `--force`: README step 4 has the owner change Cloudflare's default command, so a new install can miss it.
+- `docs/guides/self-hosting.md:232`, `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`: names a second or differently named Worker today.
+- `docs/guides/self-hosting.md:236-244`, update workflow and `UPDATE_TOKEN`: the normal way to update a copy made with the button.
+- `docs/guides/self-hosting.md:242`, "If your GitHub copy has no update workflow": the button left out the workflow files in the run of 2026-11-19 (3454599e), so a new copy can lack them.
+- `docs/guides/x-api-token.md:22`, X links that wait for a reader: links pasted without a token wait today.
+- `docs/guides/x-api-token.md:25`, both checks lose their progress after a Restore: Restore replaces the library today.
+- `docs/related-items.md`: Digest ids and replaced picks are current rules.
+- `docs/testing.md:58`, "one old X post": the age of the post, which the smoke reads live.
+- `docs/testing.md:90`, "the bot script's update path": the bot's normal update.
+- `docs/testing.md`, "Tests that caught real mistakes": the named test files exist and run today.
+- `tools/answer-json.ts`: used by the extension store tools and the sample Instance.
+- `tools/bot-release.sh:17-20`, `SHA256SUMS` beside `RELEASE.sha256`: the bootstrap line checks three files, and the skill pins the hash of that list, so the list cannot hold the skill.
+- `tools/bot-release.sh:145-179`, `released_commit`: a released tag must never change, and CI clones lack the tags.
+- `tools/build-icons.ts:11-21`: `index.html`, the web manifest and the Extension use every size; 32 px PNG serves browsers without SVG icons.
+- `tools/case-folding/build.ts`: writes `src/core/contract/case-folding-table.ts`, which name matching uses.
+- `tools/check-worker-build.ts:21`: the installed Miniflare reads the name.
+- `tools/checks/check-screens.ts`, `check-size.ts`, `check.ts`, `check-automation.ts`: every page, script and task they name exists.
+- `tools/checks/doc-refs.ts:8`, `UPSTREAM.md`: three skills hold such a file.
+- `tools/checks/doc-refs.ts:22-23`, links to `blob/main`: three web modules link to docs that way.
+- `tools/checks/host-reach.ts`: the guard of every test process.
+- `tools/checks/library-change-triggers.ts`: writes the triggers of a new table and of the next baseline.
+- `tools/checks/lint/bound-encryption.ts`, "opens in every place": the rule refuses unbound encryption in new code and reads no old form.
+- `tools/checks/lint/no-item-insert.ts`, `state-owner.ts`, `syntax.ts`, `index.ts`: guard the writes of today's tables.
+- `tools/checks/lint/preset-adjustments.ts:54-68`: each log file still writes to the console, and both listed modules still import the schema as a namespace.
+- `tools/checks/lint/require-tsconfigs.ts`: needed until `tsrs` reports a broken configuration itself.
+
+## Files
+- docs/guides/self-hosting.md: read
+- docs/guides/x-api-token.md: read
+- docs/related-items.md: read
+- docs/testing.md: read
+- tools/answer-json.ts: read
+- tools/bot-release.sh: read
+- tools/build-icons.ts: read
+- tools/case-folding/build.ts: read
+- tools/check-worker-build.ts: read
+- tools/checks/automation.ts: read
+- tools/checks/check-automation.ts: read
+- tools/checks/check-screens.ts: read
+- tools/checks/check-size.ts: read
+- tools/checks/check.ts: read
+- tools/checks/doc-refs.ts: read
+- tools/checks/host-reach.ts: read
+- tools/checks/library-change-triggers.ts: read
+- tools/checks/lint/bound-encryption.ts: read
+- tools/checks/lint/index.ts: read
+- tools/checks/lint/listed-file-deletes.ts: read
+- tools/checks/lint/no-item-insert.ts: read
+- tools/checks/lint/preset-adjustments.ts: read
+- tools/checks/lint/require-tsconfigs.ts: read
+- tools/checks/lint/state-owner.ts: read
+- tools/checks/lint/syntax.ts: read

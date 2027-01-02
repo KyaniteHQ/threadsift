@@ -1,0 +1,284 @@
+# T30 AI server parts and test leftovers
+
+How this was tested: every "delete now" and "delete after a step" entry below was removed together in a throwaway copy of d87f10a4 (the doc and route sentences excepted). `pnpm run typecheck` and `oxlint` passed. 107 test files passed (all files that an entry names, and the files whose names start with bot, grok-bot, x, ai, digest, highlight, job, node, provider, sealed, thread and similar). The full suite of 280 files was not run. `cf build` and `tools/checks/check-screens.ts` passed too (30 screens, 0 problems). The two packages of T30-19 were removed in a separate build. `oxfmt` wants to reformat some of the edited lines, so run it after the change.
+
+### T30-1 "The task has a callback hash" when Verify reads its own task
+- Verdict: delete now
+- Merged from: S16-7, A3-17 (first half)
+- What it is, and which older thing it serves: Verify reads the task it has just started, and also asks that the task has a callback hash. That protected against a Restore that put a task from the zip under the same id, when an Export still carried `ai_tasks`.
+- Places:
+  - `src/features/ai/core/bot-verify-wait.ts:81` (`readTask`): `.where(eq(aiTasks.id, taskId))`
+  - `src/features/ai/core/bot-verify-wait.ts:1`: import only `eq`
+- Proof: the id comes from `startBotTask`, which always stores a hash (`src/features/ai/core/bot-task-start.ts:85-88`). The only insert without one is a command-line Provider's task (`src/features/ai/core/ai-tasks.ts:58-61`), which Verify never waits for here. Nothing sets the hash to null. Came with a9a050a2 (#863, 2026-11-28); d912940c (#1400, 2026-12-28) took AI tasks out of the Export (`test/backup-tables.test.ts:50` lists the table as left out).
+- What you tried to save it: a Restore during Verify (it cannot insert AI tasks any more); reuse of an id (no code inserts a task with a chosen id); a deleted task (still gives `null`, so `unreachable`).
+- Must keep working, and how to check it: Verify with the Grok Bot: `test/grok-bot-provider-verify.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2 simplified
+
+### T30-2 The executor check on a posted bot answer
+- Verdict: delete now
+- Merged from: S16-8, S17-4
+- What it is, and which older thing it serves: a second check that the answered task belongs to the Grok Bot. No older version is known; it is dead code.
+- Places:
+  - `src/features/ai/core/bot-answer.ts:46` (`intakeOf`): `if (kind === null) return { kind: "unsupported" };`
+  - `src/features/ai/core/bot-answer.ts:4`: delete the import of `GROK_BOT_EXECUTOR`
+  - `test/bot-task-rows.ts:44,47,49` (`insertedTask`): drop the parameter `executor` and write `'grok-bot'` in the SQL
+  - `test/x-intake-answer.test.ts:132`: drop `executor: "grok-bot"`
+- Proof: a task gets there only through `callbackTaskOf`, which matches the hash of the presented credential (`src/features/ai/core/callback-credential.ts:45-50`). Only `startBotTask` stores a hash, always with this executor. The model path stores `null`, which never equals a hash. In place since 5cc6509f (#336, 2026-11-13).
+- What you tried to save it: a hostile caller with a guessed id (the hash refuses it before this line); an X link task posted to the wrong route (`kind === null` refuses it, and stays).
+- Must keep working, and how to check it: a task of another kind still gets 400 `unsupported-task`: `test/x-intake-answer.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 4
+
+### T30-3 The "saved Grok Bot address is not allowed" state
+- Verdict: delete after a step
+- Merged from: S16-9, A3-18
+- What it is, and which older thing it serves: each time the saved webhook address is used, it is checked again against the rule that Save already applied. It could only matter for an address that a build with a laxer rule saved. A note for X Items, a state in Settings and texts exist only for that.
+- Places:
+  - `src/features/ai/core/grok-bot-ready.ts:26` (`connectionOf`) and the import on `:1`: delete
+  - `src/features/ai/core/grok-bot-ready.ts:43-47` (`unreadyAsSave`): delete; without `refused` it only returns its argument
+  - `src/features/ai/core/bot-provider.ts:15,20,39`: use `connection.reason`, and the type `GrokBotUnreadyReason` for `BotFirst.code`
+  - `src/core/contract/grok-bot-contract.ts:158` (`GROK_BOT_UNREADY`): delete `"refused"`. `X_BOT_STATES` (`src/core/contract/x-settings-contract.ts:12`) and the list in the text of `src/features/x/http/x-routes.ts:26` follow by themselves. `GrokBotUnreadySchema.code` (`:165`) can then use `GROK_BOT_UNREADY`.
+  - `src/features/x/core/x-reader.ts:43` (`NOTE_OF_BOT_STATE`): delete the line
+  - `src/core/contract/x-read-note.ts:19` and `:52`: delete `"bot-address-refused"`
+  - `web/src/base/x-text.ts:30` (`BOT_STATES.refused`, missed by both finders) and `:53-54` (`X_NOTICES`): delete
+  - `src/features/ai/http/grok-bot-routes.ts:101` and `:114`: in the meaning of `refused`, delete "the saved address fails the address rule". For `:101` the part about the container's name lookup stays; for `:114` use the same meaning.
+- Proof: `saveGrokBot` is the only writer of `grok_bot_settings` (`src/features/ai/core/grok-bot-settings.ts:128`). Its input passed `allowedGrokBotUrl` (`grok-bot-contract.ts:42-46`), and what it stores is the normalised form of that address. The table is in no Export (`test/backup-tables.test.ts:45`). Rule and second check came together with 11fba7c4 (#304, 2026-11-12); the X note with 1d8694be (#361, 2026-11-14).
+- What you tried to save it: the strongest argument was "a last lock before a secret is sent", for example after someone changed the database. It fails, because the key is sealed together with its address (`secrets.open(row.sealedKey, SEALED_AS.grokBotKey, row.webhookUrl)`, `grok-bot-settings.ts:42`; `docs/architecture/access-owner-login-agent-tokens.md:42`). A changed address makes the key unreadable, and `connectionOf` returns `unreadable` on line 24, before the check. A move between the container and Cloudflare does not carry the row.
+- Must keep working, and how to check it: `refused` stays in `GROK_BOT_RESULTS`, `GrokBotTaskResultSchema` and `web/src/grok-bot/grok-bot-text.ts:46,72`, because on the container a public name can resolve to a private address (`src/targets/node/network.ts:97` and its lookup). `allowedGrokBotUrl` stays for Save. Check with `test/grok-bot-provider-save.test.ts` and a ping in Settings.
+- Step first: on each Instance run `select count(*) from items where x_note = 'bot-address-refused';`. It must be 0, because `ItemSchema` (`src/core/contract/item-wire.ts:56`) no longer accepts the note and the list with such an Item would not load. If it is not 0, run `update items set x_note = 'bot-failed' where x_note = 'bot-address-refused';`, which keeps the Item among those that are read again. Also run `select webhook_url from grok_bot_settings;`: it must be a public `https` address without user name, `?` or `#`; otherwise save the address and key again. Make a new Export afterwards, because an older zip can carry the note.
+- Goes before or with: nothing
+- Rough lines that go: 17
+
+### T30-4 Test rows with executors that no build writes
+- Verdict: delete now
+- Merged from: S16-12, S43-7, S44-7, S56-2
+- What it is, and which older thing it serves: tests insert AI tasks of `http` (Providers called over HTTP) and `caller` (a Digest sent by a caller).
+- Places:
+  - `test/ai-task-lifecycle.test.ts:54` (`MODEL`): `"cli"`; its uses on `:151,200,273,285` stay
+  - `test/write-order.test.ts:31`: executor `'cli'`, `inputs` `''`, `result` `null`
+  - `test/x-withdraw-order.test.ts:54`: executor `'cli'`. Keep its `result` text, because it lets the test see that a withdrawal clears it.
+- Proof: a new task is `grok-bot` or `cli` (`src/features/ai/core/ai-task-writes.ts:20-22`). `http` ended with 6a584e54 (#1439, 2026-12-30), `caller` with 71e9f1fc (#1441, 2026-12-30). The column has no CHECK, so nothing complained.
+- What you tried to save it: that the tests need a third executor. They need only one that is not the bot, and `cli` is one.
+- Must keep working, and how to check it: the three test files; they passed with the change.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 3 changed
+
+### T30-5 The "is this valid JSON" case around the search in a task's context
+- Verdict: delete now
+- Merged from: A3-17 (second half)
+- What it is, and which older thing it serves: `readsItem` finds the open AI tasks that name an Item. It first tests `json_valid(context)`. No older version is known; the test can never be false for a task with a context.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31` (`readsItem`): replace `case when json_valid(context) then exists (...) else 0 end` with the `exists (...)` alone.
+- Proof: the context is `JSON.stringify` output (`src/features/ai/core/bot-task-kind.ts:34`) or null (`ai-tasks.ts:62`, `bot-verify-task.ts:20`, and every ended task, `src/core/ai-tasks/ai-task-lifecycle.ts:75`). For null, `json_tree` gives no rows, so `exists` is 0 (run in SQLite). The table is in no Export. Came with 190f4993 (#1321, 2026-12-27).
+- What you tried to save it: a null context (works); the test that stores the text `context` (`test/ai-task-lifecycle.test.ts:72`) still passes. A context that is no JSON would now fail the whole statement ("malformed JSON") where it was skipped before, but nothing writes one.
+- Must keep working, and how to check it: a withdrawn Item ends the open tasks that name it (`src/core/digest-state/digest-withdraw.ts:21`, `src/core/jobs/job-waiting.ts:138`): the `test/x-*.test.ts` files.
+- Step first: none needed for data written by any known build. A check costs nothing: `select count(*) from ai_tasks where context is not null and not json_valid(context);` must be 0.
+- Goes before or with: nothing
+- Rough lines that go: 1 simplified. The gain is small.
+
+### T30-6 The placeholder "(No text content)" for X posts
+- Verdict: delete after a step
+- Merged from: S12-1, S04-4
+- What it is, and which older thing it serves: the text that the tools of the Grok command-line program printed for a post without words. That reader is gone.
+- Places:
+  - `src/core/contract/x-images.ts:15` (`NO_TEXT`) and `:59-63` (`withoutPlaceholder`): delete
+  - `src/features/x/core/x-replies-ranked.ts:6`: delete the import
+  - `src/features/x/core/x-replies-ranked.ts:22-26` (`hasText`): `return text.trim() !== "";`
+  - `src/features/x/core/x-replies-ranked.ts:171,175,179` (`rankedThread`): use `thread.post` and `reply` as they are
+  - `NO_TEXT` in `src/features/item/core/settle.ts:27` is another constant and stays
+- Proof: the literal occurs once in the whole tree. The X API reader takes the text from X itself. The bot's skill reads with `get_posts_by_id` and `search_posts_all` and copies texts verbatim from X API v2 answers (`bot/skills/threadsift/SKILL.md:66-70`). Brought in by 8fbc3197 (#435, 2026-11-15) and cc91bdfd (#447, 2026-11-16) for the command-line reader, which c8dedb30 (#1002, 2026-12-10) removed.
+- What you tried to save it: the Grok Bot types its answer, so it could invent the phrase. Its instructions ask for verbatim text, and nothing shows that it does. A real post with exactly these words is today wrongly emptied when it has a photo.
+- Must keep working, and how to check it: a reply with an empty text is no candidate; a post with only photos keeps them: the `test/x-*.test.ts` files passed.
+- Step first: check in Settings, Threadsift bot, that the installed bot has the current release. The skill has read through the X API v2 tools since bot-v8 (9b0f384e, #456, 2026-11-16) at the latest. Stored data needs nothing, because the phrase was replaced before a thread was stored.
+- Goes before or with: after any update of the bot
+- Rough lines that go: 15
+
+### T30-7 A model answer without `language` is accepted
+- Verdict: stays
+- Merged from: S03-11
+- What it is, and which older thing it serves: `language` in `ModelDigestSchema` turns a missing or non-text value into `""` (`src/core/contract/digest-schema.ts:36`). It serves no older version: field and leniency came together in 71e9f1fc (#1441), and the instructions travel with every task, so an older bot is asked for the field too.
+- Places: `src/core/contract/digest-schema.ts:36`: leave
+- Proof: the current case is the Grok Bot. It writes its JSON by itself, and nothing on its side enforces the schema (`src/features/ai/core/bot-task-answering.ts:43-52` checks only the arrived answer). Without the leniency a good Digest that lacks this one field would get 400. Today it is stored, and only the shortening rule for short posts in the reading language does not apply (`src/features/digest/core/digest-kind.ts:89`).
+- What you tried to save it: not needed
+- Must keep working, and how to check it: as today. No test covers the case.
+- Step first: none
+- Rough lines that go: 0
+
+### T30-8 The reason "secret" for the Provider settings in the Export test
+- Verdict: delete now
+- Merged from: S01-8
+- What it is, and which older thing it serves: the test says that the table `settings` is left out of the Export because it holds a secret. That was the saved key of a model Provider.
+- Places: `test/backup-tables.test.ts:42`: `settings: "provider-choice"`
+- Proof: the table holds only `provider`, `model`, `effort` and `cli_choice` (`src/core/schema/ai-settings-tables.ts:21-27`). The key column went with 71e9f1fc (#1441).
+- What you tried to save it: whether the value drives behaviour. It does not; the test passes with either word.
+- Must keep working, and how to check it: `test/backup-tables.test.ts`. `"secret"` stays for the GitHub, X API and Grok Bot tables.
+- Step first: none
+- Rough lines that go: 1 changed
+
+### T30-9 Test rows for the removed Topic pages
+- Verdict: delete now
+- Merged from: S22-5, S43-9, A5-10
+- What it is, and which older thing it serves: `/topics` and `/topics/web%2Edev` as refused return addresses. The pages went with ccddf067 (#1436, 2026-12-30).
+- Places: `test/address.test.ts:43-44`: delete
+- Proof: the code has no rule for these addresses, so both take the path of `"/unknown"` (`:45`). The API route `/api/v1/topics` is something else and stays.
+- What you tried to save it: a special case for the encoded dot; there is none.
+- Must keep working, and how to check it: `test/address.test.ts`
+- Step first: none
+- Rough lines that go: 2
+
+### T30-10 The removed field `fill` and the list form of `content` in refusal tests
+- Verdict: delete now
+- Merged from: S43-8, S47-1
+- What it is, and which older thing it serves: an older Extension sent `fill: true` and a list of Reddit thread parts as `content`.
+- Places:
+  - `test/batch.test.ts:198`: delete the entry
+  - `test/extension-refusals.test.ts:60-61`: delete `fill: true` and send a wrong type that was never valid, such as `content: 1`
+- Proof: no schema or client names `fill`; 1a54df54 (#1438, 2026-12-30) removed it. The entry on `test/batch.test.ts:197` already tests a field that a batch link does not know.
+- What you tried to save it: that the Extension test needs the list. With `content: 1` the answer is still a 400 without a code, shown as `"failed"`; the test passed.
+- Must keep working, and how to check it: both test files. `BatchLinkSchema` stays strict.
+- Step first: none
+- Rough lines that go: 2
+
+### T30-11 `keptComments` in the fake model's answer
+- Verdict: delete now
+- Merged from: S46-7
+- What it is, and which older thing it serves: the model once named the Kept comments itself. The fake answer still carries the field.
+- Places: `test/digest-model.test.ts:32-36` (`ANSWER`): spread `DIGEST` without `keptComments`
+- Proof: `ModelDigestSchema` has no such field (`src/core/contract/digest-schema.ts:35-40`) and drops it. The change came with 71e9f1fc (#1441).
+- What you tried to save it: that the test wants to show that an extra field is dropped. Nothing in it says or checks that.
+- Must keep working, and how to check it: `test/digest-model.test.ts`. `DIGEST` on `:22-28` keeps the field, because a caller of the API sends it.
+- Step first: none
+- Rough lines that go: 1
+
+### T30-12 Unused parts of test helpers
+- Verdict: delete now
+- Merged from: S47-3, S52-6, S55-4, S57-1, D2-6
+- What it is, and which older thing it serves: values that only deleted tests used. Most of those tests went with 28bc8046 (#1162, 2026-12-24).
+- Places:
+  - `test/fetcher-record.ts:9-15` (`recordOf`): drop the parameter `name` and read `asked`; `test/fetcher-private-host.test.ts:34`: `recordOf(MODULE)`. The array `calls` in `test/fetchers/batch.mts` stays (`test/batch.test.ts:9`).
+  - `test/fetchers/first.mts:4,7`: drop the host `shared.test`
+  - `test/fetchers/flaky.mts:12`: drop the word `FLAKYMESSAGE`; the rejection stays
+  - `test/grok-bot-provider-fixtures.ts:91,99,101`: drop `caller` from the two results. Keep the objects `{ verdict }` and `{ result }`: an async function that returns the bare promise waits for the verdict first, so the test could not answer the task in between. The `AbortController` stays (`:82-87`).
+  - `test/grok-bot-provider-save.test.ts:23`: delete `delete from grok_bot_settings`
+  - `test/related-pick-tasks.ts:10,11,14,20` and `:38,39,41,52`: read only `state` and `refusal` of a task, and only `state` of a job
+  - `test/source-rules.test.ts:73` (`words` of the fake page reader): delete; `:60` stays
+  - `test/x-intake-rows.ts:27,34` (`supplied`): delete the field and its subquery
+  - `test/instance.ts:324-328` (`signedInInstance`): delete; `preparedInstance` stays (`test/bot-task-fixtures.ts:224`, `test/export-secrets.test.ts:45`)
+- Proof: each name was searched in the whole tree, and typecheck passes without them. `words` left `PageReader` with d912940c (#1400); the last users of `signedInInstance` went with f83b25e0 (#1435) and 1a54df54 (#1438).
+- What you tried to save it: hidden use through `deepEqual` of whole rows: `pickJobs` is compared only with `[]`.
+- Must keep working, and how to check it: the test files that use these helpers; they passed.
+- Step first: none
+- Rough lines that go: 25
+
+### T30-13 `sequence` and `lease` in the column filter of the withdrawal test
+- Verdict: delete now
+- Merged from: S58-9
+- What it is, and which older thing it serves: names of columns in removed tables, such as those of the Obsidian copy.
+- Places: `test/x-withdraw-order.test.ts:30` (`VARIES`): delete `sequence|` and `lease|`
+- Proof: all migrations run on an empty database: `at`, `expires`, `until`, `callback_hash`, `deadline` and `sealed_` match a column of a compared table; `sequence` and `lease` match none. The filter came with e1a328a8 (#1218, 2026-12-25), the copy went with 11b9f845 (#1434, 2026-12-29).
+- What you tried to save it: `library_changes`, which the test leaves out by name anyway.
+- Must keep working, and how to check it: `test/x-withdraw-order.test.ts`
+- Step first: none
+- Rough lines that go: 1 simplified
+
+### T30-14 A session answer without `passkey` in a test
+- Verdict: delete now
+- Merged from: A5-17
+- What it is, and which older thing it serves: the signed-out answer from before sign-in with a passkey, 94d0bedd (#1442, 2026-12-30).
+- Places: `test/opening-reads.test.ts:149`: add `passkey: false`
+- Proof: `SessionStateSchema` requires the field (`src/core/contract/access-wire.ts:21-25`), so the old answer is refused as unreadable and the test does not reach the case that its name gives.
+- What you tried to save it: that the test means an unreadable answer; its name says "signed out".
+- Must keep working, and how to check it: the test passes with the field.
+- Step first: none
+- Rough lines that go: 1 changed
+
+### T30-15 Optional parameters that no product code passes
+- Verdict: delete now
+- Merged from: D2-7
+- What it is, and which older thing it serves: three parameters whose callers are gone.
+- Places:
+  - `src/features/item/core/item-selection.ts:58` (`rule` of `selectItems`): delete; `:70` becomes `digestOn("current")`; delete the type import on `:9`
+  - `src/core/jobs/job-rows.ts:50-51` (`itemId` of `hasOpenJob`): delete. `hasOpenJobOf` keeps its parameter (`src/core/jobs/job-engine.ts:72`).
+  - `src/features/item/core/highlight-publish.ts:34,42` (`taken` of `anchoredOutcome`): delete. The parameter of the same name in `anchoredOnKeptComments` (`:51,68`) stays.
+  - `test/item-writers-neighbour.test.ts:68,73,147` (`reanchored`): drop `seeded`
+- Proof: every call was read. `selectItems` has three (`item-selection.ts:75`, `detail-reads.ts:16`, `search-rank.ts:60`), all without a rule. The last call of `hasOpenJob` with an Item went with 6a584e54 (#1439, 2026-12-30). `anchoredOutcome` has one product caller (`src/features/item/core/highlight-restored.ts:62`), without `taken`.
+- What you tried to save it: the test that passes `taken` wants to prove that Highlights of another Item stay untouched. It still proves that with the Highlights read from the database.
+- Must keep working, and how to check it: typecheck and `test/item-writers-neighbour.test.ts`; both passed.
+- Step first: none
+- Rough lines that go: 8
+
+### T30-16 Dead steps in the sample library tools
+- Verdict: delete now
+- Merged from: S42-2, S42-3
+- What it is, and which older thing it serves: a made-up `mouseup` event that nothing hears, and a keep-alive time from when the sample Instance called the stub AI server directly over HTTP.
+- Places:
+  - `tools/sample-instance/seed-highlights.ts:40`: delete
+  - `tools/sample-instance/stub-provider.ts:67`: delete the option `{ keepAliveTimeout: KEEP_ALIVE_MS }`; `:6`: delete the name from the import. The constant stays for `tools/extension-save-target.ts:56`.
+- Proof: the web app listens to `selectionchange`, `pointerdown`, `pointerup` and `pointercancel` (`web/src/reader/use-selection-draft.ts:48-51`). The stub is called by one new `curl` for each task (`tools/sample-instance/fake-claude.ts:23`). The option came with 8a01648e (#1392, 2026-12-28); 6a584e54 (#1439) removed the HTTP Provider.
+- What you tried to save it: ran `tools/checks/check-screens.ts` without both. It keeps both sample Highlights and answers through the stub: 30 screens, 0 problems.
+- Must keep working, and how to check it: `pnpm run check:screens`
+- Step first: none
+- Rough lines that go: 2
+
+### T30-17 Reddit words in the X thread tests
+- Verdict: stays
+- Merged from: S58-7, S58-8
+- What it is, and which older thing it serves: a test title says that an X thread "is stored like a Reddit thread" (`test/x-thread-storage.test.ts:20`), and a reply in the X fixture is by `AutoModerator` (`test/x-thread-fixtures.ts:59-63`). Reddit threads ended with 1a54df54 (#1438).
+- Places: both optional: reword the title to "an X thread is stored, read in the Reader and rebuilt by a newer Paste"; rename the author and its text
+- Proof: naming or style only. The tests and the reply are needed (the tests count 6 replies), and no code treats the name in a special way, so nothing goes away.
+- What you tried to save it: not needed
+- Must keep working, and how to check it: `test/x-thread-storage.test.ts`
+- Step first: none
+- Rough lines that go: 0
+
+### T30-18 The owner key in the info file of the screenshot server
+- Verdict: unsure
+- Merged from: S42-5
+- What it is, and which older thing it serves: the screenshot server writes the owner key of its made-up library into its info file. No older version is behind it.
+- Places: `tools/screenshots/info.ts:11` (`ownerKey`), `tools/screenshots/serve.ts:37`: delete both, if unused
+- Proof: the one reader of the file, `tools/screenshots/shoot.ts:63`, does not use the key, and `.claude/skills/layout-check/SKILL.md:29` names only the cookie and `base`. ea72726c (#1451, 2026-12-30) added it on purpose, one day before this tree, without a use.
+- What you tried to save it: typecheck and the screen check pass without it. A person or an agent can still read it by hand to sign in or to answer a screen that asks for the key.
+- Must keep working, and how to check it: `Instance.ownerKey` stays, because `tools/ui-notes/serve.ts:26` uses it.
+- Step first: none
+- Missing fact: whether you or your agents take the key from this file by hand. Only you can say. If not, delete it.
+- Rough lines that go: 2
+
+### T30-19 The direct packages `turndown` and `@mixmark-io/domino`
+- Verdict: delete now
+- Merged from: S62-2, D2-3
+- What it is, and which older thing it serves: the earlier Worker build pointed both packages at their Node builds through an alias, which needed them in the project's own dependencies. The alias is gone.
+- Places:
+  - `package.json:36` and `:51`: delete
+  - `pnpm-lock.yaml:220-222` and `:265-267`: go when `pnpm install` rewrites the file. The package entries (`:1352, 4014, 5085, 7638`) stay for `defuddle`.
+  - `docs/architecture/fetchers.md:21`: delete the sentence. The build no longer points them anywhere.
+- Proof: no import, alias or setting names them. Added with 2effa494 (#29, 2026-11-06); the alias went with 3e2dc7b1 (#1219, 2026-12-25). `defuddle` brings `turndown` as an optional dependency, and `turndown` brings `domino`, in the same versions (`pnpm-lock.yaml:6059,7640`).
+- What you tried to save it: built the Worker with and without the two root links: all 22 scripts are identical. The source map shows that the Worker contains `turndown.es.js` and `domino`, so the plugin picks the Node build by itself. The container installs with `--prod` (`Containerfile:34`), which keeps optional dependencies; no install uses `--no-optional`. The image itself was not built.
+- Must keep working, and how to check it: the text of an article is Markdown on both targets: `pnpm run test:worker`, and save one article on the container.
+- Step first: none
+- Goes before or with: run `pnpm install` in the same change, because the install in CI refuses a lock file that does not fit
+- Rough lines that go: 9
+
+### T30-20 Two empty entries in the TypeScript library list
+- Verdict: delete now
+- Merged from: S63-4
+- What it is, and which older thing it serves: `dom.iterable` and `dom.asynciterable` were separate from `dom` in older TypeScript versions.
+- Places: `tsconfig.json:4`: delete both entries
+- Proof: typecheck of both projects passes without them. Added in 5844c4d4 (#788, 2026-11-25).
+- What you tried to save it: loops over DOM collections in `web`; `dom` covers them now.
+- Must keep working, and how to check it: `pnpm run typecheck`
+- Step first: none
+- Rough lines that go: 1 simplified
+
+### T30-21 The flag that hides Node's experimental warnings in tests
+- Verdict: delete now
+- Merged from: S63-5
+- What it is, and which older thing it serves: `--disable-warning=ExperimentalWarning`, probably for Node versions in which `node:sqlite` warned.
+- Places: `vitest.config.ts:16` (`execArgv`): delete
+- Proof: 87 test files ran without the flag on Node 26.15 and printed no such warning. A control test that raises one on purpose did print it, so the output would show it. The repository needs Node 26 (`package.json`, `engines`). Added without a reason in 157ee3cf (#1169, 2026-12-24).
+- What you tried to save it: an experimental interface in the other test files. That was not run; the worst case is a printed line, because a warning fails no test.
+- Must keep working, and how to check it: search the output of one full `pnpm test` for `ExperimentalWarning`. If a line appears, put the flag back.
+- Step first: none
+- Rough lines that go: 1

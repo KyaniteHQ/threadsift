@@ -1,0 +1,105 @@
+New removals: 4, new places or corrections: 0, new unsure: 0, new stays: 5
+
+## Covered
+- H02-1 -> T12-1. `src/features/paste/core/links-held.ts:17` is the short-link alias lookup that stays. The whole-link read at :21 is listed.
+- H02-2 -> T12-1. The replacement identity drops both the preferred Link and its construction.
+- H02-3 -> T12-1. Keep the Restore caller and compare once after conversion.
+- H11-7 -> T12-1. The k6 correction already requires stable repeated-question-mark handling before conversion and covers pending pages and Export.
+- V28-8 -> R5-T12-1. Both substitutes satisfy Drizzle's optional result type. Keep the separate null checkpoint case.
+- V35-9 -> T12-1. The second comparison goes with the stored-key lookup. The call at `src/features/backup/core/restore-rules.ts:36` stays.
+- V40-2 -> T12-1. The entire `storedAddressesRead` goes, including :31.
+
+## Changes to known entries
+None.
+
+## New entries
+
+The four removals together passed `pnpm run typecheck` in a disposable copy with dependency verification disabled for linked modules. For the individual Vitest runs only, the copy used an empty local interface list in `tools/checks/host-reach.ts` because the sandbox denied interface enumeration.
+
+### R6-T12-1 Missing filename after a temporary folder matched
+- Class: B
+- Verdict: delete now
+- Merged from: U3-76
+- What it is, and which older thing it serves: An impossible partial match in temporary file recovery.
+- Places:
+  - `src/core/contract/file-keys.ts:103` (`finalKeyOf`): delete only ` || name === undefined`. Keep the folder test and return the input on a miss.
+  - `src/core/contract/file-keys.ts:178,287` (`storeKeyOf`, `requireFilePrefix`): keep these parts of the find. Removing them fails typecheck at :180 and :287. The prefix owner really is optional at :82.
+- Proof: `TEMPORARY` at :60-63 requires both folder and a nonempty name in the same anchored match. The empty object at :101 supplies neither. The check dates to 924acf47 (#85, 2026-11-07).
+- What you tried to save it: A crashed write can leave a temporary key. A missing suffix fails the entire match. Neither a malformed listing nor a different storage backend can produce just the folder capture.
+- Must keep working, and how to check it: In the copy, `items/1/.tmp-ab-name` became `items/1/name`, while the empty-suffix and ordinary keys stayed intact. Type-aware lint and `test/restore-temporary-parts.test.ts` (1 test) passed.
+- Step first: none
+- Goes before or with: independent of stored-key validation changes.
+- Rough lines that go: one condition on one line.
+
+### R6-T12-2 A source-less inline chunk
+- Class: B
+- Verdict: delete now
+- Merged from: V14-14
+- What it is, and which older thing it serves: Two private types admit a chunk with text but no source node.
+- Places:
+  - `src/core/contract/text-projection.ts:42` (`Chunk.node`): delete ` | null`.
+  - `src/core/contract/text-projection.ts:116` (`collapse.put`): delete ` | null` from the node parameter.
+- Proof: The only object pushes are text or raw nodes at :190-194 and images at :243. The only call at :139 uses that node. The chunk representation dates to cbe7e6f7 (#198, 2026-11-10).
+- What you tried to save it: A line break pushes a null chunk at :242, handled before the call at :131-135. Generated tabs and breaks use nullable Cell.node at :37,95-97. Keep all three cases. Missing text changes the value, never the source.
+- Must keep working, and how to check it: Preserve projected text and Highlight positions across blocks, breaks and images. `test/reader-text.test.ts` passed (3 tests).
+- Step first: none
+- Goes before or with: change both annotations together.
+- Rough lines that go: two union members.
+
+### R6-T12-3 Empty array check after splitting open work
+- Class: B
+- Verdict: delete now
+- Merged from: V15-8
+- What it is, and which older thing it serves: A minimum length rule on a split that always produces at least one element.
+- Places:
+  - `src/core/contract/open-work.ts:27` (`OpenOperationsSchema`): delete `.min(1)` alone.
+- Proof: The only schema use is `src/features/backup/core/restore-item-cells.ts:15`. Every input must pass the string check and comma split at `src/core/contract/open-work.ts:19-23`. No array enters the pipe directly. The rule was redundant from 49a5577f (#1027, 2026-12-12).
+- What you tried to save it: Even an altered zip containing an empty string produces one empty token. The enum at :26 rejects it. Keep the duplicate check at :28.
+- Must keep working, and how to check it: In the copy, `lineVerdict` accepted fetch and fetch,digest and returned format for empty text, fetch,fetch, a trailing comma and an unknown kind. `test/record-lines.test.ts` passed (5 tests).
+- Step first: none
+- Goes before or with: independent of R2-T12-1's writer change.
+- Rough lines that go: 1.
+
+### R6-T12-4 Parentless identifier references in the file deletion lint rule
+- Class: B
+- Verdict: delete now
+- Merged from: V25-13
+- What it is, and which older thing it serves: A widened result type obscures the fact that every returned reference has a parent.
+- Places:
+  - `tools/checks/lint/syntax.ts:95` (`usesOf`): delete the explicit `: Array<ESTree.Node>` return annotation so inference preserves the identifier type.
+  - `tools/checks/lint/listed-file-deletes.ts:41-46` (`pushedInto`): use `parent.type` and delete both parent absence tests. Start the return expression with `nameOf(parent) === "push"` on the same line as return.
+- Proof: The only caller receives only reference identifiers at `tools/checks/lint/syntax.ts:96-98`. Oxlint's installed `@oxlint/plugins/index.d.ts:3435,3453,1511-1517` gives these identifiers a parent. The parentless Program at :1500 cannot be a reference. Introduced in 7a3cc556 (#1397, 2026-12-28).
+- What you tried to save it: Missing bindings produce an empty list. A use outside a member expression still makes call null. Keep the object identity, method name and optional call checks.
+- Must keep working, and how to check it: Preserve tracing of listed keys through pushes. Type-aware lint and `test/guard-lint.test.ts` passed (26 tests).
+- Step first: none
+- Goes before or with: remove the widening and checks together.
+- Rough lines that go: 2 lines and two partial lines.
+
+### R6-T12-5 Explicit null in optional Item fields
+- Class: B
+- Verdict: stays
+- Merged from: Q2-25, V45-6
+- What it is, and which older thing it serves: Restore accepts explicit null as absence on a supplied record. No earlier writer is needed to reach it.
+- Places:
+  - `src/features/backup/core/restore-registry.ts:223` (`lineVerdict`): keep the absence check for the three fields listed at `src/core/contract/open-work.ts:5-14` and `src/features/backup/core/backup-item-table.ts:32`.
+  - `src/features/backup/core/restore-rules.ts:23-24,41-43` (`isAbsent`, pending pair): keep null and omission aligned.
+  - `src/features/backup/core/restore-check-scan.ts:103` and `src/features/backup/core/restore-rows.ts:155` (`openRows`): keep both counts aligned.
+- Proof: A supplied zip can carry null through `src/features/backup/core/restore-lines.ts:13-23,70-71` into `restore-check-scan.ts:59`. An otherwise valid Item with all three extras null returned valid in the copy. Presence-only checks would reject it or count phantom work. The original writer already omitted nulls in 49a5577f (#1027, 2026-12-12, then `src/features/export/core/export-records.ts:139-140`), alongside reader acceptance at then `src/features/restore/core/restore-registry.ts:277-278`.
+- What you tried to save it: Both current Export paths at `src/features/backup/core/export-pages.ts:191,245` omit null extras via `export-record-line.ts:51-54`. That proves what is emitted, not what the external reader can receive. Rejecting explicit null would introduce a stricter input rule.
+- Must keep working, and how to check it: Compare omitted and null extras on a valid Item with zero open work. Keep refusing a page without its address and non-null malformed operations.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: 0.
+
+### R6-T12-6 Fixed table alias in fieldsOf
+- Class: C. Verdict: stays. Merged from: U2-105. Tidying only. `src/features/backup/core/export-pages.ts:38-43,164-165` uses the alias for both qualification and output naming. Inlining paged moves the same value.
+
+### R6-T12-7 Heredoc capture defaults
+- Class: C. Verdict: stays. Merged from: V04-12. Tidying only. Removing the defaults at `test/bot-skills.test.ts:18-19` failed typecheck at :21,30. The indexed captures need narrowing for trim and the delimiter assertion.
+
+### R6-T12-8 Markdown probe root and last child
+- Class: C. Verdict: stays. Merged from: V15-12. Tidying only. Direct reads failed typecheck at `src/features/x/core/x-blocks.ts:43-44` and `test/joined-post.test.ts:82`. The probe text supplies content but the tree type still permits missing children and unchecked indices.
+
+### R6-T12-9 Previous poll time
+- Class: C. Verdict: stays. Merged from: V55-10. Tidying only. The dense timestamp list has a predecessor for each sliced entry, but deleting the default at `test/item-polling.test.ts:56` failed typecheck. A pairwise rewrite replaces the calculation.
+

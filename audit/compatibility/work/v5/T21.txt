@@ -1,0 +1,28 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 21, hunt round 4
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run again.
+
+## Covered
+- H01-8 -> T21-1 (server; its strict parse is the variant that the entry warns against) and T21-5 (browser, which it also wants to keep)
+- H08-8 -> T21-5 (stays)
+- P24-7 -> T21-1 (it proposes the same `knownLook` over the rows)
+- P31-2 -> T21-1 (`web/src/look/look-api.ts:9` needs no change: it checks the answer with `LookValuesSchema`, where each setting may be absent)
+- P32-9 -> T21-1
+- P32-10 -> T21-1 (`test/look-routes.test.ts:29-31`, optional; the title at `:26` stays true with any invented name)
+- Q12-17 -> T21-5 (stays)
+- Q3-8 -> T21-5 (stays: one check would replace another, and one bad value would also reset Sort order and Text size, which only the browser keeps)
+- U3-19 -> T21-5 (stays); its `look-queue.ts:45,199` go with T21-2
+
+Places that the script marks as unknown:
+- `web/src/look/look-storage.ts:88-93` (`choiceNamed`, in H08-8 and Q12-17): T21-5 lists its check of the value (`:92`). The rest stays for the same reason, and has a use today. `look-queue.ts:122,138` passes it the name from any change of the browser's storage. So it has to tell waiting look picks from all other keys, and accept the name `null` of a cleared storage.
+- `design/system/settings.ts:38-58` (Q3-8) and `look-storage.ts:24-36` (U3-19): T21-5 lists the functions there as staying.
+
+P24-7, P31-2 and P32-9 ask for a step before T21-1. None is needed: with `knownLook` over the rows, an unknown row counts as not chosen and the read does not fail. The verdict "delete now" stands.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

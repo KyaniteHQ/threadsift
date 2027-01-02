@@ -1,0 +1,29 @@
+# Task: settle the finds of a hunt round for one theme
+
+First read `/home/user/audit-work/BRIEF.md` in full (why, what counts, limits; it binds you), then `/home/user/audit-work/SKEPTIC.md` (the refutation task, the verdict rules and the entry format). Your prompt names a theme `Txx`, a folder of raw candidates, the folders of known entries and an output file.
+
+- Known entries of your theme: `Txx.md` in each known folder. They were already tested against the code. All known titles and verdicts are in the list file your prompt names; when a raw candidate seems to belong to another theme, open that entry too.
+- Raw candidates of the new round: `Txx.md` in the raw folder. You found none of them; their claims, line numbers and searches can be wrong. The comment "nearest known entries" above each is only a guess by a script.
+Output over about 30,000 characters is cut, so page through every file.
+
+For EVERY raw candidate decide one of these:
+1. **Covered**: a known entry has the same thing and already lists every place the candidate names. Check the places one by one against the entry, do not judge by title. A place that the entry covers by a line range counts.
+2. **New place or correction** for a known entry: a place, step, condition or counter-fact that the entry lacks or has wrong. Open the code and verify it yourself; add nothing that does not hold.
+3. **New thing**: no known entry has it. Do the full refutation of SKEPTIC.md on it (try hard to prove the finder wrong, collect every place yourself, verdict, entry). Also when the verdict is "stays" or "unsure". Merge duplicates.
+When a candidate contradicts a known verdict (known "stays", candidate says removal, or the reverse), look at the code again and decide which is right, with the concrete case.
+
+Write the output file:
+```
+## Covered
+- <raw id> -> <known id> (one line each)
+## Changes to known entries
+### CHANGE <known id>
+- From: <raw ids>
+- Add places: `path:line` (`symbol`): what to do
+- Correct: <what in the entry is wrong, and what is right, with the code that shows it>
+- Verdict changes to: <only if it does, with the reason>
+## New entries
+### <round prefix>-Txx-1 <short name in plain words>
+(the full format of SKEPTIC.md; "Merged from" holds the raw ids)
+```
+Every raw id of your file must appear. Your final answer is one or two lines: counts of covered, changed and new (with verdicts), and anything unfinished.

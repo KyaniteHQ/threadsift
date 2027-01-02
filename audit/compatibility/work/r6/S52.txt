@@ -1,0 +1,162 @@
+### S52-1 Incremental Daily copy migration
+- Kind: removal
+- Fold the three ALTERs and replacement of the single-run index into the baseline.
+- Places: migrations/0001_daily_copy.sql:1-5
+- Proof: The drop undoes the constant-key index at migrations/0000_library.sql:195. Fresh databases need only the final per-kind unique index, copy columns and consistency check (src/core/schema/export-tables.ts:18-51). Keep the runner.
+- Needs a step first: With owner approval, stop writers, preserve backups, convert each real database and reconcile migration records once. Preserve bucket object tracking. Prove a new Export restores before discarding any old backup (roadmap.md:7).
+
+### S52-2 Layout-dependent Daily copy scheduling
+- Kind: removal, my choice
+- The build fingerprint makes a changed migration, Export format or table layout bypass the daily wait and failure cooldown.
+- Places: src/features/backup/core/daily-copy-rules.ts:4-17 currentLayout, src/features/backup/core/daily-copy.ts:69-89 dueCondition and startDueCopy, migrations/0001_daily_copy.sql:3-4 copy_layout
+- Proof: buildLayout uses only build constants (src/features/backup/core/export-format.ts:137-141). Commit 51d299ff and test/daily-copy.test.ts:85-98 identify the automatic replacement after updates. Within a build only Restore changes the marker, to empty (src/core/export-runs/export-state.ts:112-116). Keep a current-library flag for scheduling and src/features/backup/core/daily-copy-status.ts:44. Losing automatic replacement could leave no restorable new copy until the next day.
+- Needs a step first: Mark incompatible and pre-Restore copies as ineligible without losing retention/deletion records. After each incompatible update ensure a fresh copy is made and verified. Keep Restore's mismatch refusal.
+
+### S52-3 Resuming another build's copy
+- Kind: removal
+- Drop the build fingerprint comparison from the per-slice lookup once old work cannot cross deployments.
+- Places: src/features/backup/core/daily-copy-rules.ts:30-38 runWithCopyCheck
+- Proof: test/daily-copy-races.test.ts:187-203 changes the hash to simulate another build. Restore already ends running and ready copies in the batch that clears the marker (src/features/backup/core/restore-start-clearing.ts:16-21). Keep the destination check and replaced outcome at src/features/backup/core/export-job.ts:95-100 for a changed or disabled bucket.
+- Needs a step first: Drain or explicitly end unfinished copies and their jobs on every Instance before switching builds, retaining cleanup of late uploads. Otherwise a new worker could finish a mixed-format zip.
+
+### S52-4 Database migration during Daily copy
+- Kind: removal
+- The migration comparison at scheduling and upload commit protects a running build during a database upgrade.
+- Places: src/features/backup/core/daily-copy-rules.ts:12-14 DATABASE_IS_OF_THIS_BUILD, src/features/backup/core/daily-copy.ts:73, src/features/backup/core/copy-upload.ts:48-49
+- Proof: test/daily-copy-races.test.ts:205-217 inserts a future migration during PUT. Without the comparison the obsolete worker could count a wrong-build copy as good, retire a good one or start another. A fully migrated single build makes no such transition. Keep the ready-run guard against X removal and Restore, and refuse a mismatched database before starting service. NEWEST_MIGRATION still feeds S52-2 if retained.
+- Needs a step first: Stop ticks, workers and uploads before migration, verify the migration record against the deployed build before restarting. Keep the guard if overlapping deployments remain possible.
+
+### S52-5 Missing completion time on a good copy
+- Kind: removal
+- Drop the createdAt substitute for finishedAt in lastGood.
+- Places: src/features/backup/core/daily-copy-status.ts:56
+- Proof: Only exportAdvanced sets ready and it writes finishedAt in that statement (src/core/export-runs/export-state.ts:95). Only a ready copy can become good (src/features/backup/core/copy-upload.ts:48). Expiry preserves the time. Reject inconsistent rows instead of presenting a start time as completion.
+- Needs a step first: Check existing good rows for missing times and resolve any before enforcing the invariant.
+
+### S52-6 Deletion without a bucket address
+- Kind: removal
+- The path that skips DELETE yet calls copyRemoved cannot run.
+- Places: src/features/backup/core/daily-copy.ts:40,54,61-63 deleteOwedCopies
+- Proof: The SELECT requires inBucket, a substr equality on copyUrl (src/features/backup/core/daily-copy-rules.ts:20-22). SQL NULL never satisfies it, even independently of exports_copy_check. Narrow the selected URL type and keep DELETE before marking removal.
+- Needs a step first: none
+
+### S52-7 Unused sample owner key in screenshot metadata
+- Kind: unsure
+- The info file carries and requires an owner key even though screenshot sessions use the cookie.
+- Places: tools/screenshots/info.ts:11, tools/screenshots/serve.ts:37, tools/screenshots/shoot.ts:63-65,104-108
+- Proof: No repository reader uses the serialized key. tools/screenshots/session.ts:13-31 uses base and cookie, as does the layout-check workflow. Commit ea72726c deliberately added the key, so a manual sign-in to inspect the running sample may still use it. Keep the key used to obtain the cookie at tools/sample-instance/instance.ts:189-202.
+- Needs a step first: Confirm whether manual screenshot sessions use this file to sign in.
+
+### S52-8 Stale saved-text selectors
+- Kind: removal
+- Remove .prose and .cm-text from the small-target exception.
+- Places: tools/screenshots/measure.ts:42,110-114
+- Proof: Neither class is emitted in web. PostText uses .md (web/src/reader/PostText.tsx:55), and comments use .cm and .cm-row (web/src/reader/Comments.tsx:65-66,111-112). Keep blockquote and the sentence test.
+- Needs a step first: none
+
+### S52-9 Unreachable theme default
+- Kind: removal
+- The second theme fallback never chooses DEFAULTS.theme.
+- Places: tools/screenshots/shoot.ts:171
+- Proof: The CLI defaults to light at line 51 and throws on an unknown theme at lines 97-102 before shootAll can invoke shoot. Pass the validated value through.
+- Needs a step first: none
+
+### S52-10 First pass target measurements
+- Kind: removal
+- Skip only the initial smallTargets scan.
+- Places: tools/screenshots/shoot.ts:153-162,210-217, tools/screenshots/measure.ts:108
+- Proof: both reads smallTargets exclusively from whole even when growth is skipped. Passing target zero on the first pass already disables the scan. Preserve both passes for the other measurements.
+- Needs a step first: none
+
+### S52-11 Null text of a text node
+- Kind: removal
+- The empty-string substitute for a null textContent is dead.
+- Places: tools/screenshots/measure.ts:137
+- Proof: The left operand requires a DOM TEXT_NODE. Its textContent is the character data string, including when empty. Keep the whitespace test.
+- Needs a step first: none
+
+### S52-12 Unread graph unit name
+- Kind: removal
+- Remove Unit.name, the separate name argument to added and the dotted display name.
+- Places: tools/checks/writes/write-graph.ts:26,291,304,311-315
+- Proof: The graph consumers use the map key for identity and diagnostics (tools/checks/writes/stored-state-rules.ts:86-110,134-161). Neither the graph traversal nor test/stored-state-rules.test.ts reads Unit.name. Keep the qualified id and Target.name.
+- Needs a step first: none
+
+### S52-13 Non-property after property filtering
+- Kind: removal
+- The empty-list arm of memberKeys after filtering is unreachable.
+- Places: tools/checks/writes/write-graph.ts:543-551
+- Proof: chosen keeps only Property nodes and nothing changes them before flatMap. Keep UNKNOWN_COLUMN for zero matches.
+- Needs a step first: none
+
+### S52-14 Missing raw SQL verb
+- Kind: removal
+- Drop the empty verb default and the impossible unknown-operation skip in writtenRaw.
+- Places: tools/checks/writes/write-graph.ts:89-92,642-649
+- Proof: RAW_WRITE requires capture one to be insert, update or delete. Lowercasing gives exactly OPERATIONS. The table name can be absent for interpolation, and ordinary method calls at line 625 still need operation validation.
+- Needs a step first: none
+
+### S52-15 Missing resolved graph definitions
+- Kind: removal
+- Remove fallback handling for a missing module or binding after successful found, and missing units in queried.
+- Places: tools/checks/writes/write-graph.ts:280-283,424-427,507-510,682-686
+- Proof: found returns a target only from a present module with the requested key (lines 353-358). All held bindings get units before traversal (lines 230-250), and use edges reference those ids or added members (305,755). The maps are never pruned. Preserve unresolved target handling, recursion limits and empty dependency sets.
+- Needs a step first: none
+
+### S52-16 Already classified syntax nodes
+- Kind: removal
+- The wrong-node-kind exits and null write fallback inside typed nodesOf loops are unreachable.
+- Places: tools/checks/writes/write-findings.ts:701,735,955,971,986
+- Proof: SourceModel indexes only by node.type and returns exactly that bucket (tools/checks/writes/source-model.ts:228-240). Type the iterator accordingly. Keep isBound, method, initializer and expression checks.
+- Needs a step first: none
+
+### S52-17 Non-member then receiver
+- Kind: removal
+- The fallback that analyzes the whole call in place of its receiver is dead.
+- Places: tools/checks/writes/write-findings.ts:955-958
+- Proof: memberName must already have returned then, which requires a MemberExpression at tools/checks/writes/source-model.ts:87-90.
+- Needs a step first: none
+
+### S52-18 Null columns after the null check
+- Kind: removal
+- Drop the inner empty-list fallback in together.
+- Places: tools/checks/writes/write-findings.ts:302
+- Proof: A null part already returns null before flatMap. The arrays hold only Columns or null. Keep the distinct empty-input behavior.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/backup/core/copy-upload.ts:25 rejects a malformed zip with no generation (export-zip.ts:62-65). Keep corruption refusal.
+- src/features/backup/core/daily-copy.ts:40 and src/features/backup/core/copy-bucket.ts:80 cover late PUTs and lost acknowledgments in one build (51d299ff).
+- src/features/backup/core/daily-copy-status.ts:23-24 handles Restore cancellation and destination changes. All status fields feed web/src/settings/daily-copy-text.ts:41-58.
+- tools/screenshots/measure.ts:34 can measure a failed page without .app because tools/checks/check-screens.ts:82-89 continues after a missing landmark.
+- tools/screenshots/session.ts:24-27 seeds local appearance and pending shared choices for current signed-in windows.
+- test/node-file-cut.test.ts:11-13 uses two current post file keys for overwrite and crash recovery (src/core/contract/file-keys.ts:71).
+- test/export-secrets.test.ts:16-23 lists credential columns empty in this fixture. Current bot callbacks, key rotation, passkeys, reset and X verification still use them.
+- test/redirect-private-host.test.ts:51 uses the current agent API. test/saved-credentials.ts:17 uses the current bot settings endpoint.
+
+## Files
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/write-findings.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/write-graph.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/write-rules.ts
+- read ~/.cache/threadsift-compat/src/tools/repository.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/info.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/measure.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/serve.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/session.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/sheet.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/shoot.ts
+- read ~/.cache/threadsift-compat/src/test/export-secrets.test.ts
+- read ~/.cache/threadsift-compat/src/test/node-file-cut.test.ts
+- read ~/.cache/threadsift-compat/src/test/note-refused-save.test.ts
+- read ~/.cache/threadsift-compat/src/test/redirect-private-host.test.ts
+- read ~/.cache/threadsift-compat/src/test/saved-credentials.ts
+- read ~/.cache/threadsift-compat/src/test/x-daily-check.test.ts
+- read ~/.cache/threadsift-compat/src/migrations/0001_daily_copy.sql
+- read ~/.cache/threadsift-compat/src/src/core/contract/daily-copy-contract.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/copy-bucket.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/copy-upload.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-rules.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-status.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/http/daily-copy-route.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/copy-destination.ts

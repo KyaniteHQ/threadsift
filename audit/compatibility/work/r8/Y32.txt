@@ -1,0 +1,135 @@
+### Y32-1 Optional Markdown component node
+- Kind: removal
+- Drop the missing-node case from WithNode, columnsOf and codePartsOf, including the optional chain on node itself.
+- Places: web/src/reader/PostTextComponents.tsx:22-23,40-43,85-86,105,115,149
+- Proof: WithNode predates the replacement of react-markdown in 029a4b54. The only consumer passes the maps to MarkdownTree (web/src/reader/PostText.tsx:43,57-60). Its PartProps requires node and elementOf always sets it last (web/src/reader/MarkdownTree.tsx:13-14,83-95). Missing descendants are a separate case.
+- Needs a step first: none
+
+### Y32-2 Fetcher fixture's calls export
+- Kind: removal
+- Remove the "calls" alternative and the now constant name parameter from recordOf.
+- Places: test/fetcher-record.ts:9-15
+- Proof: 28bc8046 removed fetcher-deadline.test.ts and fetchers/deadline.mts together with the calls array. The sole remaining call reads "asked" (test/fetcher-private-host.test.ts:10,34). Keep the assertion that a private host never reaches the matcher.
+- Needs a step first: none
+
+### Y32-3 Empty list after a successful fixture parse
+- Kind: removal
+- Drop the empty-array substitute in recordOf when reading the required asked property.
+- Places: test/fetcher-record.ts:15
+- Proof: The same name is required by z.array(z.string()) and read immediately. Missing data throws before the fallback, and an actual empty array passes through unchanged. With Y32-2 use the literal schema key and .asked.
+- Needs a step first: none
+
+### Y32-4 Mandatory regex capture defaults
+- Kind: removal
+- Remove the defaults for language and body in fencesOf and span in spansOf. Keep the optional label case.
+- Places: test/bot-skills-reader.ts:6,44,56
+- Proof: Groups 2 and 4 of FENCE always participate, even for an empty language or body. The backtick pattern requires one or more characters in its capture. matchAll only yields successful matches. Only label can be absent. Preserve type safety under tsconfig.json:12.
+- Needs a step first: none
+
+### Y32-5 Out-of-bounds code point in the cover window
+- Kind: removal
+- Remove windowEnd's zero fallback for an undefined code point.
+- Places: src/features/item/core/cover-excerpt.ts:48-52
+- Proof: end starts at zero and the loop requires end below the string length before every lookup. Even a lone surrogate yields a number.
+- Needs a step first: none
+
+### Y32-6 Missing first line of a Highlight
+- Kind: removal
+- Drop the first-element default in firstHighlightLine.
+- Places: src/features/item/core/cover-excerpt.ts:99-101
+- Proof: splitLines uses a nonempty newline separator without a limit (src/core/contract/format.ts:24-26). Even an entirely trimmed quote splits to one empty string. Express the nonempty result in the type or take the prefix directly.
+- Needs a step first: none
+
+### Y32-7 Missing key in a full excerpt cache
+- Kind: removal
+- Drop the second eviction condition that allows a full cache without an oldest key.
+- Places: src/features/item/core/cover-excerpt.ts:114-127
+- Proof: The private Map only takes string keys from the JSON pair in src/features/item/core/item-view-columns.ts:24. At size 500 or more its first key must exist. Keep the cached-null distinction at line 120.
+- Needs a step first: none
+
+### Y32-8 Empty handler group
+- Kind: removal
+- Drop the first === undefined alternative in problemsOf. Preserve the refusal for an unrecognized first handler.
+- Places: src/http/policy-check.ts:17,22,34-38,47-51
+- Proof: The private function only receives values of handlersByRoute. Each insertion appends a handler, even on first sight of a key. Filtering happens before grouping, so an empty input produces no groups. Keep the separate check for an entirely missing ports middleware.
+- Needs a step first: none
+
+### Y32-9 Unused configured-reset return fields
+- Kind: removal
+- Stop exposing renew and busy to the form through the two spreads. Keep renewal and the submit guard inside the hook.
+- Places: web/src/access/use-configured-reset.ts:40,82,87,102
+- Proof: useSubmit returns busy and onSubmit (web/src/base/use-form.ts:145-156). The only consumer, web/src/access/ConfiguredResetForm.tsx:15-52, derives busy from attempt and uses onSubmit, revokeBox, toggleOwn, generated, own and ownCode. Only useRun calls renew after reset-used.
+- Needs a step first: none
+
+### Y32-10 Extra X fields on later requests
+- Kind: removal
+- Stop requesting conversation_id for author and reply searches and quote lookups, and public_metrics for quote lookups. Keep the conversation_id search operator.
+- Places: src/features/x/core/x-api-plan.ts:6-26,102-109,130-140
+- Proof: Only reads.root.data supplies conversationId and the root reply count (src/features/x/core/x-api-map.ts:237-252). Reply metrics come from search pages at lines 156-185. Later lookups supply quoted posts, whose mapping at lines 126-138 uses neither field. Keep both fields on the root request and validation of outside answers.
+- Needs a step first: none
+
+### Y32-11 Obsolete bot name for a Tidying
+- Kind: removal
+- Keep the share's tidy kind. Remove its translation to proposals on the two outbound paths.
+- Places: src/features/catalog/core/tidy-task.ts:7,29 (current producer), src/features/ai/core/bot-task-kinds.ts:25-27 (alias)
+- Proof: src/features/ai/core/bot-task-send.ts:62 and src/features/ai/core/ai-task-read.ts:38 rename the task for bot/skills/threadsift/SKILL.md:61. The actual instructions and schema already describe tidy. roadmap.md:27 identifies the alias explicitly.
+- Needs a step first: teach and install the updated bot skill, coordinate both Instance paths and finish or reissue outstanding old webhook tasks before resuming work.
+
+## Looked old but stays
+- docs/architecture/repository-layout.md:15 requires conversion of real stored rows. AGENTS.md:46 makes this a one-time owner conversion. Test imports protect current behavior.
+- bot/CHANGELOG.md:5-118 records past releases. The update guide in test/bot-skills-reader.ts:38 still falls under the heredoc check at test/bot-skills.test.ts:17.
+- web/src/settings/restore-upload.ts:42-58,79-85,111-113 uses partBytes for actual slicing on create and resume, explicitly retained by d912940c. web/src/settings/use-restore.ts:256 distinguishes failed from superseded.
+- src/features/backup/http/export-routes.ts:82,115 describes live progress and restore limits (web/src/settings/ExportForm.tsx:41-82 and web/src/settings/export-text.ts:126-157). A second tab can replace an export before deletion.
+- src/core/contract/access-contract.ts:54-66 and test/guarded-delete.test.ts:42-59 protect same-build sign-in, library, revision and clock races. web/src/base/instance-clock.ts:7 reads the clock.
+- web/src/reader/HighlightList.tsx:54-66 handles a lost attachment after content changes. The reload action at line 108 also covers selection module failure (web/src/reader/Highlights.tsx:242-244).
+- src/features/ai/core/bot-verify-task.ts:19 supplies a required task column (src/core/schema/ai-task-tables.ts:15). The value is a placeholder for a sample without an Item. Real X work uses the generation at src/features/x/core/x-intake-writes.ts:36.
+- src/targets/node/codex-pictures.ts:34 handles spawn failure without stdout (src/targets/node/cli-process.ts:40). Missing generated files and unreadable images are current failure paths.
+- test/search-chunks.test.ts:47-68 checks the current folded index and immutability. src/features/item/core/search-comments.ts:35-65 removes stale comment text on current publication and withdrawal.
+- vitest.worker.config.ts:12-16 tracks the Cloudflare output layout and runtime flags. web/src/paste/batch-api.ts:23 uses the active agent API.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/library/use-library-view.ts
+- read ~/.cache/threadsift-compat/src/test/settings-frame.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/repository-layout.md
+- read ~/.cache/threadsift-compat/src/src/core/contract/access-contract.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-task.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-navigation.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/http/export-routes.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/ports.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/HighlightList.tsx
+- read ~/.cache/threadsift-compat/src/test/screens-tokens.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-redigest.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-withdraw.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-highlight-panel.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/restore-upload.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/Library.tsx
+- read ~/.cache/threadsift-compat/src/test/search-chunks.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/PostTextComponents.tsx
+- read ~/.cache/threadsift-compat/src/web/src/access/LogResetForm.tsx
+- read ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsPage.tsx
+- read ~/.cache/threadsift-compat/src/web/src/access/use-configured-reset.ts
+- read ~/.cache/threadsift-compat/src/vitest.worker.config.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/search-comments.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/ActivateKey.tsx
+- read ~/.cache/threadsift-compat/src/web/src/base/creation-attempt.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/github-owners.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/use-root.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/use-near-end.ts
+- read ~/.cache/threadsift-compat/src/web/src/highlights/highlight-groups.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/codex-pictures.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/reading-language.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/cover-excerpt.ts
+- read ~/.cache/threadsift-compat/src/src/http/policy-check.ts
+- read ~/.cache/threadsift-compat/src/test/bot-skills-reader.ts
+- read ~/.cache/threadsift-compat/src/test/given-element.ts
+- read ~/.cache/threadsift-compat/src/test/x-withdraw-tables.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/page.css
+- read ~/.cache/threadsift-compat/src/bot/CHANGELOG.md
+- read ~/.cache/threadsift-compat/src/web/src/paste/batch-api.ts
+- read ~/.cache/threadsift-compat/src/test/fetcher-record.ts
+- read ~/.cache/threadsift-compat/src/test/guarded-delete.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-task.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-plan.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/cover-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/PlaceLink.tsx
+- read ~/.cache/threadsift-compat/src/test/item-opened.test.ts

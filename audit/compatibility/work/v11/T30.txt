@@ -1,0 +1,52 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 3
+
+## Covered
+- U2-16 -> T30-15 (`tools/checks/host-reach.ts:13-14`, `own` of `childNetworkEnvironment`)
+- U5-19 -> T30-12 (`test/instance.ts:324-328`, `signedInInstance`)
+- U5-20 -> T30-12 (`smoke/screen-checks.ts:3,35-38`, `jumpToComments` and its import)
+- U5-21 -> T30-12 (all helper parameters in `test/`; the lines that the script did not find are `test/token-budget-fixtures.ts:30-31` and `test/x-lease-apply.ts:47,49` there), R1-T22-1 (`smoke/library-header.ts:11`, `session`) and T30-15 (`childNetworkEnvironment`)
+- Y04-12 -> T28-6 (`test/extension-refusals.test.ts:57-63,77-78`) and T28-7 (`test/batch.test.ts:197-198`), which win over T30-10
+- Y07-11 -> T30-12 (`secondCandidate`, `attempts`, `reason`) and R1-T22-1 (`session`)
+- Y08-6 -> T30-12 (`test/item-writers-neighbour.test.ts:42,48,189,196,209`)
+- Y19-1 -> T30-3. The place outside the entry, `unreadyAsProvider` (`src/features/ai/core/grok-bot-ready.ts:35-41`), needs no edit: it names only `secret-missing` and `unreadable`, and everything else falls into the last branch, which `not-configured` still needs. The step for stored notes and the new Export are in the entry too.
+- Y29-9 -> T30-12 (`test/x-intake-rows.ts:27,34`, `supplied`)
+- Y34-8 -> T30-3 (same answer for `unreadyAsProvider`; `unreadyAsSave` on lines 43-47 is in the entry)
+
+## Changes to known entries
+None.
+
+## New entries
+### R10-T30-1 The question whether the browser supports passkeys
+- Class: B (claimed)
+- Verdict: stays
+- Merged from: Q14-12
+- What it is, and which older thing it serves: `browserSupportsWebAuthn()` decides whether the sign-in page offers a passkey and whether Settings shows the form or the text "This browser doesn't support passkeys". It serves no older build. R1-T30-1 already keeps the part in Settings; the sign-in page is in no known entry.
+- Places:
+  - `web/src/access/LoginScreen.tsx:24` (`offered`): keep
+  - `web/src/settings/PasskeyPart.tsx:91-95` (`Adding`): keep
+  - `web/src/base/access-text.ts:71-72` (`PASSKEY.unsupported`): keep
+- Proof: The function asks only whether `PublicKeyCredential` exists. Browsers offer that name only on a secure page. The find says that on an insecure address the server already answers that no passkey works. That is wrong for the sign-in page: `originsAt` (`src/features/access/core/own-origin.ts:7-9`) gives both the `https` and the `http` origin of the host, and `passkeyOriginsAt` (`src/features/access/core/passkey-site.ts:11-18`) keeps the `https` one for a host with a name. So `anonymousState` (`src/features/access/core/owner.ts:59-77`) answers `passkey: true` also when the page itself was opened over `http`.
+- What you tried to save it: The attempt was to prove it dead. Concrete case: a passkey was added at `https://name`, and the owner opens `http://name` of the same Instance without a redirect to `https`. Without the check the page offers a passkey button that cannot work, and the focus leaves the field for the owner key. In Settings the page is always secure (R1-T30-1), so there the check matters only in a browser without WebAuthn, such as one where it is switched off. I could not look that up in Mozilla's source, because the network refused it. Both places came with 94d0bedd (#1442, 2026-12-30).
+- Must keep working, and how to check it: on a sign-in page opened over `http` at a host name, only the owner key is offered. Read from the code, not tried in a browser.
+- Step first: none
+- Goes before or with: R1-T30-1 removes only `|| !isSecureContext` at `web/src/settings/PasskeyPart.tsx:89`
+- Rough lines that go: 0
+
+### R10-T30-2 The advice to choose a model "that supports structured JSON output"
+- Class: A (claimed: the Providers with a free API address)
+- Verdict: stays
+- Merged from: Y35-6
+- What it is, and which older thing it serves: the second sentence of the text for the reason `no-json`. It came with the first AI settings (9bc69921, #39, 2026-11-06) and outlived the Providers that 6a584e54 (#1439, 2026-12-30) removed, but it still fits today's two command-line Providers.
+- Places:
+  - `web/src/settings/ai-text.ts:106-107` (`AI_TEXT["no-json"]`): keep
+- Proof: Both Providers ask the model for output by a JSON schema: `--json-schema` (`src/targets/node/claude-code.ts:104`) and `--output-schema` (`src/targets/node/codex-process.ts:86`). The owner can type any model name under Other… (`web/src/settings/AiModelFields.tsx:95,113`), and the server limits only its length (`src/core/contract/ai-settings-contract.ts:36`). When the model service refuses the request with 400 or 422, `apiRefusal` turns it into `no-json` (`src/targets/node/slotted-cli.ts:52-54`, called from `src/targets/node/claude-code.ts`). When the answer does not fit the schema, `claude-code.ts:189` and `codex-protocol.ts:158` give the same reason.
+- What you tried to save it: The find asks whether every model returns the requested form. That fact is not needed: the code accepts any name and has its own paths for a refused request and for an answer in the wrong form. In both cases another model is the useful advice.
+- Must keep working, and how to check it: Verify with a model that does not give the requested form still tells the owner what to do.
+- Step first: none
+- Goes before or with: T29-8 removes `no-json` only from the results of a Grok Bot verification, not this text
+- Rough lines that go: 0
+
+### R10-T30-3 The side file `.impeccable/design.json` with an older fingerprint of DESIGN.md
+- Verdict: stays. Merged from U6-30. Tidying only: `.impeccable/design.json:453-457` (`designMdFingerprint`) does hold the digest of `DESIGN.md` at 3f025dee (#1155, 2026-12-24), but the file itself describes today's design. 5a4f4fcb, 0bc2eac0 and 71e9f1fc (29 and 30 December 2026) edited its content without a new stamp.
+- The `impeccable` skill is in use (`AGENTS.md:56`, `.claude/settings.json:22`), and its live panel draws this file (`live-browser.js` in the last copy of the skill here, the parent of 5a4f4fcb). The old digest needs a new stamp from the skill, not a deletion. The single outdated values in the file are in T31-22 and the other known entries that name it.
+

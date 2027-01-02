@@ -1,0 +1,129 @@
+# P18
+
+### P18-1 Style token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: a colour that each of the four Styles still defines. It served the theme entry `--color-highlight-flash`, which is gone.
+- Places: `design/system/styles/marker.css:24`, `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`, `design/system/styles/gallery.css:23`
+- Proof: `git grep highlight-flash` finds only these four definitions; no `var(--highlight-flash)`, utility class, script, test or doc reads it. Commit b3a62fcb (2026-12-29, #1416) deleted the last reader, `--color-highlight-flash: var(--highlight-flash)`, and left the definitions. Nothing changes on the screen without them.
+- Needs a step first: none
+
+### P18-2 `response.bodyUsed` branch in `wireResponseOf`
+- Kind: removal
+- What / which older thing it serves: a second path that gives an empty body when the body was already read. It served the first Worker adapter (993635ce), whose check for Cloudflare's 530 page read the body of the answer itself.
+- Places: `src/core/kernel/network.ts:56` (`response.bodyUsed ? null : response.body` becomes `response.body`). Keep the null check in `chunksOf` (`:46-50`), because answers without a body exist.
+- Proof: the only caller in the product is `src/targets/worker/network.ts:13`, which passes the answer of `originFetch`. `src/targets/shared/origin-fetch.ts:27` now peeks at `response.clone().body` (since a155b0fb, 2026-11-25). It cancels the original body only on the path that then throws (`:30-37`), so a returned answer always has an unread body. The tests that call `wireResponseOf` (`test/kernel-reads.test.ts:102`, `test/outside-server.ts:53`, `test/provider-change-reopens.test.ts:141`, `test/short-links-together.test.ts:21`, `test/x-verify-job.test.ts:39`) pass fresh answers.
+- Needs a step first: none
+
+### P18-3 `media` rows of fetched pictures that were not saved
+- Kind: removal
+- What / which older thing it serves: each photo or author picture that could not be downloaded, and each picture whose file a Restore does not find, keeps a row with `outcome = 'failed'`. The rows date from the first image store (2ab51b74), where they also held the reason; the reason column is gone and no feature reads the rows.
+- Places: writers `src/features/item/core/article-images.ts:118` (`rowOf`) and `src/features/item/core/item-rows.ts:39-42` (`namedFilesMissing`, which could delete the row). Code that exists only to delete such rows again: `src/features/item/core/withdrawal-read.ts:71` (the `or(... 'failed')` arm), `src/features/x/core/x-passage-writes.ts:39-42` (`unsaved`, `key === null`), the nullable `key` in `src/features/item/core/content-withdraw.ts:136,151`. Tests `test/x-posts.test.ts:131-182`, `test/fetch-image-waits.test.ts:83`, `test/made-picture.test.ts:265-292` (the cases with a failed photo). Doc `docs/architecture/decisions-and-evidence.md:52`.
+- Proof: every read of `media` was traced. The Library picture, the Reader sizes, the Export files, `savedImagesOf` and the made-picture check ask for `stored` (`src/features/item/core/media-reads.ts:10,29,56`, `src/features/item/core/media-writes.ts:23`, `src/features/item/core/made-picture.ts:44`). The file route and the file cleanup ask for a file key, which a failed row lacks. An author's picture is null both for a failed row and for no row (`src/features/item/core/x-reader-columns.ts:10`, a left join). The only reader of a failed photo is the withdrawal of an X post, which reads it to delete it, and the doc says "the app shows these rows nowhere". Without the row, `mediaWrites` still removes an earlier stored row of the same address (`src/features/item/core/media-writes.ts:57-61`), and the words "A photo was not saved." come from `unsaved` in the text, not from the row.
+- Keep: the value `failed` itself and `media_stored_has_file`, because the picture that Codex makes counts its empty answers in a failed row (`src/features/item/core/made-picture.ts:45,70,131`). `withSavedImages` must still see that a download was `lost`, so drop the row only after that step.
+- Needs a step first: delete the existing rows in the one conversion (`outcome = 'failed'` and `source_url <> 'made:codex'`), because the withdrawal would no longer delete the address of a removed X photo.
+
+### P18-4 Helpers for the tests of the migration chain
+- Kind: removal
+- What / which older thing it serves: `olderLibrary` builds a database with only the earlier migrations, and the rest checks its conversion by a later one.
+- Places: `test/migration-fixtures.ts` (whole file). Importers: `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`.
+- Proof: only these four tests import it, and each converts a library of an older build. With one baseline no migration runs over rows that exist. `test-worker/migrate.test.ts` covers the runner and needs none of it.
+- Needs a step first: squash the migrations to one baseline, after the owner has converted his own databases.
+
+### P18-5 Dry run of a migration, with its rollback and seed modes
+- Kind: removal, my choice
+- What / which older thing it serves: a tool that applies pending migrations to a copy of an existing database, compares both, and with `--rollback` checks a file that leads back to the older build. It serves every future change of stored data, and no particular version.
+- Places: `tools/checks/migration-dry-run.ts` (whole file), `tools/checks/migration-compare.ts` (whole file), `docs/architecture/ci-releases-and-rollback.md:71-77` and the link to it at `:192`.
+- Proof: nothing in `package.json`, the workflows, the deploy script or the tests calls it; only that doc names it. On a fresh install there is no pending migration over data. With one baseline `--seed` cannot work either: `seeded` applies all files except the newest (`migration-dry-run.ts:44`), which leaves a database without tables. He loses a ready comparison before a later conversion, and it can be useful for the one conversion still ahead.
+- Needs a step first: do the owner's own conversion first if he wants to check it with this tool.
+
+### P18-6 "the newest migration is that of the build" in the module rules
+- Kind: removal
+- What / which older thing it serves: the last condition of the `copyStored` rule. It stops an older build that still runs beside a newer database from counting its Daily copy as good.
+- Places: `docs/architecture/module-rules.md:54`; the code it describes is `src/features/backup/core/copy-upload.ts:48` and `src/features/backup/core/daily-copy.ts:73` with `DATABASE_IS_OF_THIS_BUILD` (`src/features/backup/core/daily-copy-rules.ts:14`), and the test `test/daily-copy-races.test.ts:205-218`.
+- Proof: each build applies all its migrations before its first request, job or tick (`src/targets/worker/migrate.ts:60-71`, `src/targets/node/database.ts:49-76,226`), so for one build alone the newest applied migration is always its own. The condition is false only when a newer build, or `cf d1 migrations apply` of a newer one in `tools/live-deploy.sh:54`, changed the database under a running older build. The test reaches it only by inserting `9999_next.sql`. In those minutes an old build could mark a copy as good that the new build cannot restore; stopping the Instance before the update avoids it. The newest migration in `buildLayout` and the Restore check that refuses another build are separate and stay.
+- Needs a step first: none in the data. The owner stops the Instance, or lets a running Daily copy end, before he updates.
+
+## Looked old but stays
+- `src/targets/worker/migrate.ts:22-26,50-56`: the ledger and "applied by another isolate" are the migration runner. Two isolates of the same build race on an empty database, and `tools/live-deploy.sh` reads `applied_at`.
+- `test-worker/migrate.test.ts`: covers that race on an empty database.
+- `src/core/schema/note-tables.ts:15` `notes_updated_at`: `EXPLAIN QUERY PLAN` on SQLite 3.54.1 shows that the Highlights page uses it for its order and its cursor.
+- `src/core/schema/media-tables.ts:34-35`: both unique indexes serve the upsert of a refresh and the lookup of a file.
+- `src/core/kernel/markdown-images.ts:119` `withoutImageAttempts`: each refresh today writes new image names, and this keeps an unchanged text equal.
+- `src/features/backup/core/named-files.ts:12` `EMBEDDED_JOB_ID`: a Restore of today's Export must raise the job counter above the numbers in the file names.
+- `test/missing-text-fixtures.ts:21` long keys: an altered zip, not an old one.
+- `web/src/reader/note-state.ts` `newer`, `unansweredRevision`, `replaced`: a second tab, a lost answer and a Restore of the same build.
+- `test/note-conflict.test.ts:36` "old revision": a stale tab of the same build.
+- `web/src/base/module-unavailable.ts` and `web/src/app/ModuleBoundary.tsx`: a code chunk also fails to load when the connection is lost.
+- `src/targets/node/network.ts:25-29` `deflate`: other sites send it today.
+- `src/core/kernel/meta-refresh.ts`: odd refresh tags come from other sites.
+- `web/src/paste/many-text.ts:28` "refused the next links (HTTP ...)": any answer outside the expected ones, such as an ended session.
+- `.mcp.json`: X's docs server for coding agents, in use through `.claude/settings.json:25`.
+
+## Files
+- /home/user/ts-src/web/src/paste/many-text.ts: read
+- /home/user/ts-src/web/src/reader/Mark.tsx: read
+- /home/user/ts-src/src/core/kernel/markdown-escape.ts: read
+- /home/user/ts-src/src/core/kernel/markdown-images.ts: read
+- /home/user/ts-src/test/markdown-tree.test.ts: read
+- /home/user/ts-src/web/src/reader/MarkdownTree.tsx: read
+- /home/user/ts-src/web/src/library/Marked.tsx: read
+- /home/user/ts-src/design/system/styles/marker.css: read
+- /home/user/ts-src/web/src/frame/Masthead.tsx: read
+- /home/user/ts-src/.mcp.json: read
+- /home/user/ts-src/tools/screenshots/measure.ts: read
+- /home/user/ts-src/src/features/item/core/media-reads.ts: read
+- /home/user/ts-src/src/features/item/core/media-removal.ts: read
+- /home/user/ts-src/src/core/schema/media-tables.ts: read
+- /home/user/ts-src/src/features/item/core/media-writes.ts: read
+- /home/user/ts-src/web/src/frame/Menu.tsx: read
+- /home/user/ts-src/web/src/app/message-escape.ts: read
+- /home/user/ts-src/web/src/app/messages.css: read
+- /home/user/ts-src/web/src/base/messages.ts: read
+- /home/user/ts-src/web/src/app/MessageStack.tsx: read
+- /home/user/ts-src/src/core/kernel/meta-refresh.ts: read
+- /home/user/ts-src/src/http/method-refusals.ts: read
+- /home/user/ts-src/test-worker/migrate.test.ts: read
+- /home/user/ts-src/src/targets/worker/migrate.ts: read
+- /home/user/ts-src/tools/checks/migration-compare.ts: read
+- /home/user/ts-src/tools/checks/migration-dry-run.ts: read
+- /home/user/ts-src/test/migration-fixtures.ts: read
+- /home/user/ts-src/test/missing-text-fixtures.ts: read
+- /home/user/ts-src/test/model-verify.test.ts: read
+- /home/user/ts-src/docs/architecture/module-rules.md: read
+- /home/user/ts-src/web/src/base/module-unavailable.ts: read
+- /home/user/ts-src/web/src/app/ModuleBoundary.tsx: read
+- /home/user/ts-src/web/src/frame/MoreTopics.tsx: read
+- /home/user/ts-src/test/name-identity.test.ts: read
+- /home/user/ts-src/src/features/backup/core/named-files.ts: read
+- /home/user/ts-src/web/src/base/navigate-context.ts: read
+- /home/user/ts-src/test/network-guard.test.ts: read
+- /home/user/ts-src/src/targets/shared/network-transport.ts: read
+- /home/user/ts-src/src/core/kernel/network.ts: read
+- /home/user/ts-src/src/targets/node/network.ts: read
+- /home/user/ts-src/src/targets/worker/network.ts: read
+- /home/user/ts-src/extension/lib/newest-request.ts: read
+- /home/user/ts-src/tools/checks/lint/no-item-insert.ts: read
+- /home/user/ts-src/test/node-database-busy.test.ts: read
+- /home/user/ts-src/test/node-database-crash.test.ts: read
+- /home/user/ts-src/test/node-environment.test.ts: read
+- /home/user/ts-src/test/node-file-cut.test.ts: read
+- /home/user/ts-src/test/node-files-page.test.ts: read
+- /home/user/ts-src/test/node-job-loop.test.ts: read
+- /home/user/ts-src/test/node-network-encoding.test.ts: read
+- /home/user/ts-src/.node-version: read
+- /home/user/ts-src/test/note-conflict.test.ts: read
+- /home/user/ts-src/src/core/contract/note-contract.ts: read
+- /home/user/ts-src/test/note-hostile-text.test.ts: read
+- /home/user/ts-src/test/note-late-save.test.ts: read
+- /home/user/ts-src/src/features/item-note/core/note-markdown.ts: read
+- /home/user/ts-src/test/note-orders.test.ts: read
+- /home/user/ts-src/test/note-page.ts: read
+- /home/user/ts-src/test/note-refused-save.test.ts: read
+- /home/user/ts-src/src/features/item/http/note-routes.ts: read
+- /home/user/ts-src/web/src/reader/note-state.ts: read
+- /home/user/ts-src/src/core/schema/note-tables.ts: read
+- /home/user/ts-src/web/src/store/note-writes.ts: read
+- /home/user/ts-src/web/src/reader/NoteBox.tsx: read
+- /home/user/ts-src/test/noted-library.ts: read
+- /home/user/ts-src/src/features/item/core/notes.ts: read
+- /home/user/ts-src/src/core/contract/nothing.ts: read

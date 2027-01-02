@@ -1,0 +1,28 @@
+### R2-T01-1 The CHECK of the reading language accepts any two small letters
+- Verdict: stays
+- Merged from: P14-11
+- What it is, and which older thing it serves: the database accepts any two letters from a to z as the reading language, while the app knows 12 languages. The finder reads this as room for languages of a later build. No older version is behind it.
+- Places (nothing to do): `src/core/schema/ai-settings-tables.ts:47` (`languageColumn`); `migrations/0002_one_digest.sql:93`; `migrations/meta/0008_snapshot.json:91`
+- Proof:
+  - The rule refuses bad values today. On a database made by the nine files, `EN`, `eng`, `English` and an empty text were refused; `tr` and `xx` were accepted.
+  - The exact list is enforced before the write: the route takes `LanguageSettingSchema` (`src/core/contract/ai-settings-contract.ts:116`), an enum (`src/core/contract/reading-language.ts:3-16`), and passes it to `saveReadingLanguage` (`src/features/ai/http/ai-routes.ts:126`). `languageSet` (`src/features/ai/core/ai-settings-revision.ts:37`) is the only code that sets the column. A Restore cannot bring another value, because the table is not exported (`test/backup-tables.test.ts:46`).
+  - There is no branch, stored form, field or text that serves a later language. To write the 12 languages out would add text and take nothing away.
+  - Brought in by 71e9f1fc (#1441, 2026-12-30). Its message gives no reason for the loose form.
+- What you tried to save it: I looked for the opposite, something that goes away with it. The only effect of a stricter rule is that each new language would need a rebuild of the table, because D1 refuses `DROP CONSTRAINT` (`docs/architecture/database-and-search.md:39`). That is more burden, not less.
+- Must keep working, and how to check it: the rule itself, whose loss no test would notice (see the change to T01-6).
+- Step first: none
+- Goes before or with: -. If the owner wants the exact list in the database, the new baseline (T01-1) is the moment for it.
+- Rough lines that go: 0
+
+### R3-T01-1 The roadmap's test of an update with a new migration
+- Verdict: stays
+- Merged from: Q13-22 (its part on item 5)
+- What it is, and which older thing it serves: item 5 of the roadmap asks for one trial before v1.0.0: take a copy that the Deploy to Cloudflare button made, and update it to a release that has a new migration. The finder reads it as support for earlier builds.
+- Places: `roadmap.md:42` (first point of item 5): nothing to do
+- Proof: it tests the normal way to update an Instance on Cloudflare, which the brief keeps, together with the migration runner (`src/targets/worker/migrate.ts`). The line itself says why it is open: the install and an update with the same code are proven, an update with a migration is not. It names no particular old build and keeps no code, state or stored form alive. It came with the button itself in b6177b6d (#1226, 25 December 2026).
+- What you tried to remove it: the finder says that the test needs a later release, which cannot exist at v1.0.0. It does not need a published one: any later commit with a migration is enough for a trial. If the line goes, the first update with a schema change after the release is the first time that this path runs.
+- Must keep working, and how to check it: -
+- Step first: none
+- Goes before or with: do the trial after the new baseline (T01-1), with a copy that was made from it. A copy made before it has the nine old names in its ledger and is refused, as T01-1 describes.
+- Rough lines that go: 0
+

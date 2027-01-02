@@ -1,0 +1,15 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H09-11 -> T19-7 (`tools/bot-release.sh:56`, `manifest_hash_at`: the same line, the same removal)
+- H10-14 -> T19-3 (`bot/update.md:3`; the entry already names what is lost when the memory is missing, and that `bot/skills/threadsift/SKILL.md:131` asks the same question at the next link, so no step is needed first)
+- Q13-7 -> T19-10 (the doc clause goes; the comparison at `bot/scripts/threadsift.sh:47,57-60` stays. The fact the find left open is settled by the code: the `update` refusal at `src/features/ai/http/bot-install-routes.ts:99` is thrown with a sentence only, without a scope. The place `threadsift.sh:403` in the script's comment is a misread `check:403`, not a line)
+- Q13-18 -> T19-7 (`tools/bot-release.sh:107,109,125,134`; the entry decides the doubt: `expected_written` at line 187 makes the folder in the work folder, and `refresh` writes the module anew without reading the old one)
+- Y34-1 -> T19-13 (`src/core/contract/fetch-results.ts:1,3,5,8,10`; the other lines of the range 7-14 do not change)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

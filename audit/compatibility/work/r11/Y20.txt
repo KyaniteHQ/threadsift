@@ -1,0 +1,172 @@
+# Y20
+
+### Y20-1 The `source` column of the thread tables, and the index that exists for it
+- Kind: removal
+- What / which older thing it serves: `threads.source` and `thread_comments.source` told Reddit threads from X threads. Reddit threads are gone, so the column holds `x` in every row.
+- Places: `src/core/contract/item-contract.ts:14` (`THREAD_SOURCES = ["x"]`), `:16` (`ThreadSource`); `src/core/schema/thread-tables.ts:23,28-33,41,57-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`); `src/features/item/core/thread-store.ts:45,52,62,90,108` (`Owner.source`); always-true conditions `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; export columns `source` of `threads` and `thread_comments` in `src/features/backup/core/backup-tables.ts`; doc `docs/architecture/database-and-search.md:64`
+- Proof: `threads_source_check` allows only `x`, and `THREAD_SOURCES` has one value. `migrations/0002_one_digest.sql:153,173` (commit 71e9f1fc) deleted the Reddit rows. The unique index adds nothing for uniqueness, because `id` is the primary key; the doc line gives the composite foreign keys as its only reason. With a plain foreign key `item_id -> items.id` (cascade) both go. What is lost is only the database's refusal of a thread on an Item that is not from X; the X code is the only producer of threads.
+- Needs a step first: a schema change that rebuilds both thread tables (or the new baseline with a one-time conversion of his data). Exports made before it cannot be restored by the new build.
+
+### Y20-2 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The CHECK still admits Reddit comments, which an older build stored. It stayed only because a migration would have had to rebuild the table.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; second half of the sentence in `docs/architecture/database-and-search.md:38`
+- Proof: see Y20-1; the column type is already `THREAD_SOURCES` (`x`), and the composite foreign key plus `threads_source_check` show the intended state. If Y20-1 is done, the CHECK goes as a whole.
+- Needs a step first: as Y20-1
+
+### Y20-3 `items.reading_progress`, always null
+- Kind: removal
+- What / which older thing it serves: The reading place of an older build. The doc itself says it stays, always null, only because a table CHECK names it and `items` must not be rebuilt.
+- Places: `docs/architecture/database-and-search.md:38`; `src/core/schema/item-tables.ts:20,30-33,54,64-67` (column, its CHECK and `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`
+- Proof: no code writes or reads it (the test says "no code writes the column and no Export holds it"); `migrations/0002_one_digest.sql:212` set all values to null. `items_read_at_end_check` is therefore always true.
+- Needs a step first: part of the new baseline with a one-time conversion of his databases, because D1 cannot drop a column that a CHECK names
+
+### Y20-4 Migration 0004
+- Kind: removal
+- What / which older thing it serves: One link of the chain of migrations. Its first three statements end Exports that an older build started (`replaced`), empty `library_changes` and close those jobs.
+- Places: `migrations/0004_waiting_links.sql:1-5` (conversion), `:7-30` (table, index, triggers: move to the baseline)
+- Proof: on empty storage the `UPDATE` and `DELETE` statements touch no row. The table, its index and its triggers are current and belong in the one baseline.
+- Needs a step first: every Instance of his has applied 0000 to 0008, then its `d1_migrations` is set to the new baseline
+
+### Y20-5 Doc rule: open each migration with the four statements of 0008
+- Kind: removal, my choice
+- What / which older thing it serves: Tells agents to write, in every later migration, code that ends Exports of the previous build and refuses while its Restore is unfinished.
+- Places: `docs/architecture/database-and-search.md:34`; the same rule in `docs/architecture/export-backup-and-restore.md:38`
+- Proof: it concerns only runs that an earlier build left open. `0008_highlight_note.sql` goes with the chain, so the reference breaks anyway. He loses the automatic protection: before an update with a migration he must himself make sure that no Export or Restore is unfinished, or the rest of an old zip can meet converted rows.
+- Needs a step first: none (at each update with a migration: finish or cancel Restore and Export, then stop the Instance)
+
+### Y20-6 Doc section "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: Describes the minutes in which the previous Worker serves the migrated database, and says "Until v1.0.0 a migration need not avoid that", which implies a duty to do so later.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: only deploy overlap. In those minutes writes of the old Worker can fail with a 500; nothing in the code depends on the section. If he wants to keep the fact, one sentence "a migration counts as a short downtime" is enough.
+- Needs a step first: none
+
+### Y20-7 Doc: "Existing duplicates stay"
+- Kind: removal
+- What / which older thing it serves: Speaks about Items that were stored under an older rule of `parseLink` or `catalogKey`.
+- Places: `docs/architecture/database-and-search.md:65`, second sentence, first half
+- Proof: under one build's rule `items.normalized_url` is unique, so duplicates can only come from an earlier rule. The warning that a rule change alters stored identity, and that Restore refuses a key that differs from `catalogKey(name)`, is current and stays.
+- Needs a step first: when he converts his data, check for Items that today's `parseLink` maps to one address
+
+### Y20-8 `DATABASE_IS_OF_THIS_BUILD`
+- Kind: removal
+- What / which older thing it serves: Lets a build that is older than its database start no Daily copy and count none as good. That is the old Worker during a deploy.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`, `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`; it builds on `NEWEST_APPLIED` in `src/features/backup/core/export-format.ts:161`; test `test/daily-copy-races.test.ts:206` ("by a build that is older than the database")
+- Proof: both targets apply the migrations of their own build before they do anything (`src/targets/node/database.ts:50-70`, `src/targets/worker/migrate.ts`), so for today's build the condition is always true. It is false only when a newer build has migrated the database while the old one still runs. Without it, such a copy could be marked good although the new build cannot restore it; the next Daily copy replaces it. `NEWEST_APPLIED` itself stays for the manifest and the Restore check.
+- Needs a step first: none (stop the Instance before an update, or ignore a copy made during it)
+
+### Y20-9 `copy_layout` as "made by another build"
+- Kind: removal, my choice
+- What / which older thing it serves: `buildLayout` hashes the newest migration, `EXPORT_FORMAT` and all columns, so that an update makes a new Daily copy at once. It serves every future update, no particular one.
+- Places: `src/features/backup/core/export-format.ts:129-141` (`buildLayout`; `layoutOf` and `TableLayout` are shared with Y20-10), `src/features/backup/core/daily-copy-rules.ts:12,16-18,35`, `src/features/backup/core/daily-copy.ts:75`; doc `docs/architecture/export-backup-and-restore.md:26`
+- Proof: within one build the hash is a constant. One current use remains: the start of a Restore empties the field (`src/core/export-runs/export-state.ts:112-117`, read in `daily-copy-status.ts:44`), so that older copies no longer count for the new library. A plain "of this library" mark is enough for that. He loses: after an update with a migration, up to a day passes before a copy exists that the new build can restore.
+- Needs a step first: none if he accepts the gap; the column change belongs in the baseline
+
+### Y20-10 The column lists in the Export manifest and `other-build`
+- Kind: removal
+- What / which older thing it serves: The manifest names the columns of each table only so that Restore can recognise a zip of another build and say so in its own words.
+- Places: `src/features/backup/core/export-format.ts:29-30` (`columns`, `optional`), `:129-135`, `:143-159` (`sameNames`, `tableOfOtherBuild`), `:193`; `src/features/backup/core/restore-check-unit.ts:6,32-39,116`; code `other-build` in `src/core/contract/restore-contract.ts:131` and `web/src/settings/restore-text.ts:107,142`
+- Proof: nothing else reads the two lists. Commit b18827cf added them to "refuse a zip of another build". A mismatching zip is still refused without them: a different migration by `readManifest` (`restore-check.ts:52`), a row with other fields by `unknown-column` or `missing-column` (`restore-registry.ts`, the function that ends at `:207`). What changes: a zip of the same migration but other columns is refused at its first differing row during the check phase, not at the manifest. The check phase writes no library row.
+- Needs a step first: none (zips made before it still parse, because Zod drops the unknown manifest keys)
+
+### Y20-11 The migration is read again for every unit of a Restore
+- Kind: removal
+- What / which older thing it serves: Notices an update that runs while a Restore job works, so it matters only when the old and the new build overlap.
+- Places: `src/features/backup/core/export-format.ts:163-165` (`migrationRead`), `src/features/backup/core/restore-job.ts` (`standingReads`, `Standing.migration`, `standingOf`, `savedUnit`), the `held.migration` comparison in `src/features/backup/core/restore-check-unit.ts` (`releaseFor`); doc `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"); `test/restore-steps.test.ts:98`, and the part "and after an update" of the test at `:85`; `test/restore-object-recovery.test.ts:70`
+- Proof: a running build never changes its own newest migration, so inside one job the value is constant. Keep one comparison of the zip with the running migration: it refuses a zip of another release at the start, and a job that begins after an update. Only the repetition and the cache key go.
+- Needs a step first: none (finish or cancel a Restore before an update)
+
+### Y20-12 `migration` may be null
+- Kind: removal
+- What / which older thing it serves: A dead state: a database without any applied migration.
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`string | null`), `:200` (`?? null`); `src/features/backup/core/restore-check.ts:24,39,52` (`migration === null ||`); `string | null` in `restore-check-unit.ts` and `restore-job.ts`; `test/zip-fixtures.ts:31`
+- Proof: every table the Export reads is made by a migration, and both runners write the name to `d1_migrations` with it (`src/targets/node/database.ts:70`, `src/targets/worker/migrate.ts:46`). So `max(name)` is never null, and no build writes `"migration": null`. Such a manifest would then be refused by the schema with `format`.
+- Needs a step first: none
+
+### Y20-13 The photo filter on a stored X thread
+- Kind: removal
+- What / which older thing it serves: `StoredPhotoUrls` filters photo addresses again on each read of `x_verifications.thread`: a second check behind the first. Origin not linked to one older form.
+- Places: `src/core/contract/x-wire.ts:40-42,65,82,95`
+- Proof: both producers of a stored thread already apply `onlyXImages`: the bot answer through `WirePhotoUrls`, the X API through `photosOf` (`src/features/x/core/x-api-map.ts:83`). Later steps only empty or shorten the list. `StoredXThreadSchema` is parsed only in `src/core/x-verifications/x-verification-read.ts:36`, that table is not in `BACKUP_TABLES`, and the filter changes nothing when applied twice. `z.array(z.string()).readonly()` is enough there; the wire schemas keep the filter.
+- Needs a step first: none
+
+### Y20-14 `quoted` may be missing in the bot's X answer
+- Kind: unsure
+- What / which older thing it serves: `.default([])` accepted the answers of a bot from before bot-v8, which sent no `quoted`.
+- Places: `src/core/contract/x-wire.ts:125` (`XBotThreadSchema` only, not `:134`)
+- Proof: only the Grok Bot's answer uses this schema (`src/features/x/core/x-intake-answer.ts:60`), and its skill always sends the field: `Send "quoted": [] when the post quotes nothing` (`bot/skills/threadsift/SKILL.md:73`, since 9b0f384e). Open question: a model types the JSON and can forget the field. Today the thread is then saved without its quotes and without a notice; afterwards the answer is `invalid` with the reason, and the bot must send it again.
+- Needs a step first: his bot runs a current release
+
+### Y20-15 The hourly sweep that opens owed Digests
+- Kind: unsure
+- What / which older thing it serves: Opens up to 20 Digest jobs for Items with text, no Digest, no failure marker and no job, while the Grok Bot is the Provider. Commit 7b1f9810 added it for Items stranded by a bug of older builds and names "Items an older release left without a job".
+- Places: `src/core/digest-state/digest-sweep.ts:17` (`OWED_DIGESTS_PER_SWEEP`), the parameters `limit` and `retried` at `:19-30,42-52`, the second entry in `sweepDigests` at `:60-64`; `test/digest-state.test.ts:78-95`. The other two parts of `sweepDigests` (`expireAiTasks`, `openingTidying`) stay.
+- Proof: I found no current way into that state. A fetch and a Paste open the job in the batch that stores the text (`digestAfterFetch`); saving a Provider, saving the bot and the end of a Restore open all owed ones (`requeuingDigests`); a job that ends without a Digest sets a marker (`markDigest`, `markAttemptsSpent`); `gaveUpFetch` sets `reason`, which the sweep skips. No such repair exists for the other Providers, which speaks against a current need. I did not prove every path, so it is not a removal.
+- Needs a step first: let today's build run its hourly round until no such Item is left (20 each hour), or save the AI settings once, which opens all of them
+
+### Y20-16 The `action` address of the settings forms
+- Kind: removal
+- What / which older thing it serves: A dead fallback: where the browser would send the form if no script handled it.
+- Places: `web/src/kit/SettingsForm.tsx:14,21,37`; the callers `web/src/settings/AiForm.tsx:23`, `GithubSection.tsx:28`, `XCheckPanel.tsx:111`, `XLimitForm.tsx:129`, `XTokenForm.tsx:14`, `web/src/grok-bot/WebhookForm.tsx:26`
+- Proof: the form exists only after the script drew it (`web/src/main.tsx:34`, `createRoot`, no server rendering), and `onSubmit` always calls `preventDefault` first. The address could not work either: the settings are saved with `PUT`, and a browser form sends only GET or POST. `X_API_SETTINGS` stays for `x-api.ts`. I make no claim about `method="post"`, which other forms have too.
+- Needs a step first: none
+
+### Y20-17 ZIP64 sizes of a single entry
+- Kind: unsure
+- What / which older thing it serves: The reader accepts an entry whose size stands in a ZIP64 extra field. No build writes one; present since the first Restore (ee2b375f).
+- Places: `src/features/backup/core/zip-directory.ts:108-110,117-129,133,139` (`size` and `packed` placeholders in `zip64Fields` and `located`)
+- Proof: `centralRecord` in `src/features/backup/core/zip.ts` writes the extra field for the offset only, and entries are far below 4 GiB. Only a zip packed again by another tool, without compression, could hold such a field. After a removal the placeholder size 0xFFFFFFFF would be refused by `checkedEnd`. The ZIP64 offset and the ZIP64 end record are current (large libraries) and stay.
+- Needs a step first: none
+
+## Looked old but stays
+- `EXPORT_FORMAT` and `format: z.literal(4)` (`export-format.ts:15,36`): only refuse a mismatch; the number may start at 1 again with the baseline.
+- `migration` in the manifest and `other-release`: the one check that refuses a zip of another schema.
+- `optional` in `BACKUP_TABLES` (`OPEN_WORK_FIELDS`): open work of an Item in today's Export; only its copy in the manifest goes (Y20-10).
+- `storedFileOf` and `changes/<pass>/` paths: written by today's change passes.
+- `tools/live-deploy.sh`, rollback part: the normal deploy undoes its own failed upload; it refuses when a migration ran after the earlier deployment.
+- `hasOpenIntakeTask` before the route choice in `x-reader.ts`: the owner can change the reader while a bot task is open.
+- `WirePhotoUrls` default: the skill leaves `images` out for a post with no photo.
+- `NoPhotoUrls`, and the `quoted` default of `XThreadSchema`: agents that call the API send varied input.
+- `NO_IDENTITY`, `NO_AUTHOR_ID`, `leftOut: never` in `x-wire.ts`: keep a caller from setting fields that only the Instance fills.
+- Optional `displayName`, `profileImageUrl`, `authorId`, `leftOut` in the stored thread: bot threads have none of them.
+- `?` on `XReadReply.replies` (`x-wire.ts:154`): looks left over from the removed Grok CLI reader, but replies of the bot carry no count and pass through the same ranking (`x-intake-answer.ts`, `readFetchedThread`).
+- `COMMENT_ID_MAX = 29` (`comment-id.ts:3`): the number comes from 32 minus the old `t1_` prefix (de5a7793), but today it is a plain limit of input.
+- `EXPECTED_BOT_RELEASE`: the release that today's Instance offers and checks.
+- `requeuingDigests` and `provider-unset`: Items saved before the owner chose a Provider, a current order of steps.
+- The `stack ai-form` and `ai-actions` classes in `SettingsForm.tsx`: the Bot setup page uses `WebhookForm` outside a setting.
+- `waitingFetches`, `wokenProviderRetries`, `wokenTaskJobs` and the rest of `job-waiting.ts`: each has a current caller.
+- `tools/checks/writes/write-graph.ts`: syntax that `src/` does not use today (`export *`) is there so the check does not pass falsely.
+- Migration advice in `database-and-search.md:35-37,39-42`: general traps for any later migration; the runner stays.
+- `.mcp.json`, `.agents/resume`: current tools.
+
+## Files
+- `~/.cache/threadsift-compat/src/tools/checks/writes/write-graph.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-store.ts`: read
+- `~/.cache/threadsift-compat/src/tsconfig.json`: read
+- `~/.cache/threadsift-compat/src/test/x-api-map.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/comment-id.ts`: read
+- `~/.cache/threadsift-compat/src/tools/live-deploy.sh`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/database-and-search.md`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-format.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-waiting.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0004_waiting_links.sql`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/batch-paste.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-wire.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/expected-bot-release.ts`: read
+- `~/.cache/threadsift-compat/src/test/extension-instance-origin.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-sweep.ts`: read
+- `~/.cache/threadsift-compat/src/test/github-settings.test.ts`: read
+- `~/.cache/threadsift-compat/src/.mcp.json`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/zip-directory.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/token-budget.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/clamp.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-chunk.ts`: read
+- `~/.cache/threadsift-compat/src/test/declared-answers.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SettingsForm.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/scroll-fades.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/deadline.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/callback-credential.ts`: read
+- `~/.cache/threadsift-compat/src/.agents/resume`: read
+- `~/.cache/threadsift-compat/src/test/agent-token.ts`: read

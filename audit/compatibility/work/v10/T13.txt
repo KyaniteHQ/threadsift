@@ -1,0 +1,28 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Settled by reading the code at d87f10a4 and the known entries. No test was run.
+
+## Covered
+- H06-16 -> T13-3 (sent lists, stays), T13-2 (stored and restored lists); its test -> T15-3
+- H12-12 -> T13-3 (stays), T13-2
+- Q10-5 -> T13-2 (stored lists), T13-3 (sent lists, stays); its test -> T15-3
+- Q14-4 -> T13-3 (limits, stays), T13-4 (ignored `summary`, stays), T13-2 (stored lists), T15-3 (`bot/skills/threadsift/SKILL.md:121` and the test); waiting X checks -> T24-2
+- Q4-5 -> T13-3 (stays), T13-2; its test -> T15-3
+- Y29-2 -> T13-2; its `test/related-picks.test.ts:19` -> R1-T13-1
+- Y35-1 -> T13-3 (sent lists, stays), T13-2 (stored lists); its test -> T15-3
+- Y46-6 -> T12-1 (`docs/architecture/database-and-search.md:65`, delete "Existing duplicates stay, and"), R2-T13-1 and R2-T02-2 (`:54`, stays)
+
+Notes on the finds that disagree with a known verdict or name an unknown place:
+- H06-16, H12-12, Q10-5, Q14-4, Q4-5 and Y35-1 want to refuse a longer list from a caller. The history they cite is right: 71e9f1fc kept 12 and 1,200 for callers that wrote by the old rules. Today's build needs the room all the same. `src/features/x/core/x-intake.ts:25` sends the bot the JSON schema of `IntakeAnswerSchema`, which allows 12 points of 1,200 characters, and `bot/skills/threadsift/SKILL.md:113-125` names no smaller limit. A bot that writes 6 points follows today's instructions. With narrow limits its whole answer would be refused, thread included. Naming the limits first lowers that risk but does not end it, because a language model can still write one point too many. So T13-3 stays.
+- Q10-5, Y29-2 and Y35-1 are right about `ReaderDigestSchema` and `DIGEST_CELLS`. T13-2 already narrows both and converts the stored rows first.
+- Y29-2 (`SUPPLIED_DIGEST_CELLS`), Q10-5 and Y35-1 (rows of `supplied_digests`): that table holds the list as the caller sent it, so T13-2 rightly gives it the wide `SentPointsSchema`. Its rows need no cut.
+- Q14-4: `src/core/contract/save-wire.ts:10` only uses `SuppliedDigestSchema`. It needs no edit under T13-2 or T13-3.
+- Y29-2: the script's place `test/related-picks.test.ts:12` is only an import of `Listening`. The script took it from the words "12 points".
+- Y46-6: the sentence at `:54` describes how today's index works, and it asks for no code that reads an old form.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

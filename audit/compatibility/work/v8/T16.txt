@@ -1,0 +1,27 @@
+New removals: 0, new places or corrections: 1, new unsure: 0, new stays: 1
+
+Checked at d87f10a4.
+
+## Covered
+- H04-10 -> T16-9 and its CHANGES in v2 and v3, R5-T16-5 (stays). The find could not name a path that needs the sweep; T16-9 ran such paths on an empty database
+- Q12-19 -> T16-5 and its CHANGES in v2, v3 and k6, which hold the code, the tests and the conversion. `test/write-order.test.ts:31` -> T30-4, `test/x-withdraw-order.test.ts:54` -> CHANGE R5-T30-9 in k7, `test/ai-task-lifecycle.test.ts:38` stays (CHANGE T16-5 in k6)
+- Y09-13 -> R5-T16-6, with the change below
+- Y09-15 -> CHANGE R5-T16-6 in `k7/T30.md` (deletes the default `inputs` at `test/ai-task-texts.test.ts:37`). R6-T16-8 in `k7/T16.md` says "stays" for the same line; the CHANGE names the removed test that needed the default, so it wins
+
+## Changes to known entries
+### CHANGE R5-T16-6
+- From: Y09-13
+- Class: A (a removed test case about the link from a Digest to its AI task; d912940c, #1400, 2026-12-28)
+- Add places, all in the helper `task` of `test/ai-task-texts.test.ts`:
+  - `:33`: `await stored.db` in place of `const [row] = await stored.db`
+  - `:45`: delete `.returning({ id: aiTasks.id })`; the statement ends after `.values({...})`
+  - `:46-49`: delete the blank lines, `assert.ok(row !== undefined)` and `return row.id`
+  - The import of `assert` stays (`:72`, `:76`)
+- Correct: the earlier entries leave the returned id alone as tidying. It is a leftover of the same kind as the two that `k7/T30.md` removes. Its only reader was `const unlinked = await task(...)`, used as `taskId: unlinked` in a stored Digest. d912940c removed that case together with the column, and today's seven calls (`:61-67`) ignore the id. The assertion protects nothing: an insert that fails throws, and the comparisons at `:72-76` list all seven rows.
+- Checked in a copy: the typecheck reported nothing for this file, and its test passed.
+- Verdict changes to: delete now, for the returned id too. Step first: none.
+
+## New entries
+### R7-T16-1 Ready Item with a pending Digest in `shownStatus`
+- Class: C. Verdict: stays. Merged from: Y43-2.
+- Tidying only. The pair cannot occur: an open Digest job makes the Item "processing" in the same SELECT (`src/core/jobs/item-status.ts:13`, `src/core/digest-state/digest-stored.ts:96`). But the literal `digestOutcome: "none"` at `src/core/contract/shown-status.ts:88` also serves every ordinary ready Item and narrows the type for `ShownStatusSchema`. The proposal puts a new check in its place, so nothing goes away.

@@ -1,0 +1,185 @@
+### V45-1 Fold the Tidying migration into the baseline
+- Kind: removal
+- Drop the Restore gate, Export invalidation, change-log wipe, job closure, jobs rebuild and sequence copy, and retirement of catalog_version.
+- Places: migrations/0006_tidy.sql:1–7,9–38,40–56,58–80.
+- Proof: d33f7b97 added tidy to existing jobs. Create the final checks, indexes, change triggers and Tidying tables directly. The version is computed from live IDs (src/features/catalog/core/catalog.ts:54–58).
+- Needs a step first: Settle Restores including failed writes and undo, Exports and open copies. Stop writers, back up and convert each database preserving sequence high water marks, reconcile migration records with owner approval and verify a fresh Export restores before retiring old copies (roadmap.md:7).
+
+### V45-2 Send Tidying under its own name
+- Kind: removal
+- Remove the tidy → proposals alias in both webhook and task read.
+- Places: src/features/ai/core/bot-task-kinds.ts:25–27 kindForBot, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38.
+- Proof: src/core/compose/bot-kinds.ts:13 registers tidy. d33f7b97 and docs/architecture/ai-tasks-and-providers.md:36 explain the installed skill constraint. Change test/bot-kinds-apply.test.ts:38 and the architecture sentence.
+- Needs a step first: Drain outstanding webhooks and tasks, pause sends and update the installed skill with every Instance. bot/skills/threadsift/SKILL.md:61–62 otherwise reports unsupported-kind. Keep unknown-kind rejection (roadmap.md:27).
+
+### V45-3 Second AI task cleanup at Restore finish
+- Kind: removal
+- Drop oldTasks from the finish batch.
+- Places: src/features/backup/core/restore-finish.ts:35 supersededTasks, src/features/backup/core/restore-start-clearing.ts:18.
+- Proof: d912940c broadened start cleanup to all tasks. src/features/backup/core/restore-start.ts:36–42 deletes them in the guarded start. All inserts use src/features/ai/core/ai-task-writes.ts:38 and src/core/library-hold/restore-hold.ts:20,49–67, so even verification and release wake cannot insert during the hold. Tasks are outside the restored tables. Finish runs in one batch.
+- Needs a step first: Complete or cancel existing Restores under their original rules.
+
+### V45-4 Undo without any library writes
+- Kind: removal
+- Remove the successful undo shortcut for cancelling with wrote false. Reject an inconsistent persisted state before deletion.
+- Places: src/features/backup/core/restore-undo.ts:48 undoUnit.
+- Proof: src/features/backup/core/restore-lifecycle.ts:28–30,177–187 cancels directly for wrote=0 and enters undoing only for wrote=1. The flag only turns on at :228. src/features/backup/core/restore-phase.ts:49–50 dispatches undo only in that phase.
+- Needs a step first: Settle old cancellation and cancel-failed runs.
+
+### V45-5 Tables cursor line counter
+- Kind: removal
+- Drop line from the tables cursor including initialization, carry and increment.
+- Places: src/features/backup/core/restore-records.ts:34,54,73,165 and src/core/contract/restore-contract.ts:170–181,199,203.
+- Proof: opened locates the next read using file, entry and byte offset alone (:46–72). Each nonempty window advances offset, so cursor comparison still fences concurrent units (src/features/backup/core/restore-unit.ts:72–79). Keep the separate check phase line count for diagnostics and counts in src/features/backup/core/restore-check-scan.ts:155–180.
+- Needs a step first: Settle in-progress Restores or convert their cursors.
+
+### V45-6 Explicit null for omitted Export extras
+- Kind: removal
+- Stop treating explicit null as omission for open_work, pending_page and pending_page_address. Keep omission itself.
+- Places: src/features/backup/core/restore-registry.ts:223 lineVerdict, src/features/backup/core/restore-rows.ts:155 openRows.
+- Proof: Both ordinary and changed records use recordOf (src/features/backup/core/export-pages.ts:191,245), which omits null extras at src/features/backup/core/export-record-line.ts:51–54. These are the only optional cells (src/features/backup/core/backup-item-table.ts:32). Check absence by key and let src/features/backup/core/restore-item-cells.ts:15–17 reject present nulls as format errors. Keep nullable SQL columns.
+- Needs a step first: Finish pending Restores and regenerate older copies needed for Restore.
+
+### V45-7 Empty catalog version fallback
+- Kind: removal
+- Drop the invented empty version when the version read has no row.
+- Places: src/features/catalog/core/catalog.ts:36,48 catalogOf.
+- Proof: src/features/digest/core/digest-kind.ts:35–46 passes the batch result from catalogReads. SELECT from (select 1) always produces one row and :54–58 of catalog.ts coalesces both aggregates, giving even an empty library the version "|". A failed batch rejects. Keep the aggregate coalesces and catalog race check.
+- Needs a step first: none.
+
+### V45-8 Bot-only refusals in model retry decisions
+- Kind: removal
+- Narrow retriesAi to model failures and drop bot-error, bot-busy and refused there.
+- Places: src/core/contract/ai-contract.ts:58–76, src/features/ai/core/guarded-outcome.ts:89–105, src/features/ai/core/ai-kind-model.ts:27.
+- Proof: src/features/ai/core/ai-kind.ts:39–41 separates botStep before the only model caller. src/features/ai/core/ai-tasks.ts:110–126 returns readiness, resolution or execution failures, none of which emits these three. Keep bot verification and send categories. Bot reports and refused sends feed the last-task marker independently (src/core/digest-state/digest-marker.ts:42–47).
+- Needs a step first: none.
+
+### V45-9 CLI selection that reports not-configured
+- Kind: removal
+- Remove only not-configured from the CliSelection refusal union.
+- Places: src/core/contract/ai-contract.ts:98–100.
+- Proof: The shared Claude Code and Codex resolver in src/targets/node/slotted-cli.ts:94–124 returns a selection, model-not-found or invalid-effort. Sign-in refusal is separate at src/features/ai/core/ai-settings.ts:64–66 and execution can still return not-configured.
+- Needs a step first: none.
+
+### V45-10 Claimless credential renewal
+- Kind: removal
+- Require a job claim for renewal. The unguarded form survives in a test.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:103–108 credentialRenewed, test/ai-task-lifecycle.test.ts:328.
+- Proof: src/features/ai/core/bot-task-rows.ts:54 always passes holding(job) for resend. Jobless verification and wake use a new task (src/features/ai/core/bot-verify-task.ts:16–27), so sentAiTask still needs its claimless form.
+- Needs a step first: none.
+
+### V45-11 X intake application after answering
+- Kind: removal
+- Remove separate lostOutcome application for a running, answered X intake. Preserve rejection of inconsistent task state.
+- Places: src/features/ai/core/bot-task-kind.ts:94 botOnlyFace, src/features/ai/core/ai-kind-types.ts:80–84,95, src/core/ai-tasks/ai-task-lifecycle.ts:189–190.
+- Proof: src/features/ai/core/ai-task-progress.ts:74–87 selects apply only for running plus answeredAt. Both X outcomes answer and complete in the same batch (src/features/x/core/x-intake-writes.ts:48–66). Generic answers cannot put intake into that intermediate state (src/features/ai/core/bot-answer.ts:44–46 and src/core/compose/bot-kinds.ts:10–15).
+- Needs a step first: Drain or reconcile old open X intake jobs and tasks.
+
+### V45-12 Unread bot send result fields
+- Kind: removal
+- Drop the returned failure status and the distinction between sent and unchanged at the caller boundary.
+- Places: src/features/ai/core/bot-task-send.ts:18–21,49–51,104.
+- Proof: src/features/ai/core/bot-step.ts:42–46 throws only for failed, reading reason, then waits for either other outcome. src/features/ai/core/bot-verify-task.ts:26 discards the return. Keep the conditional failure write and its row check so a callback winning the race still prevents a throw. Keep send logging.
+- Needs a step first: none.
+
+### V45-13 Provider status stored and echoed to settings
+- Kind: unsure
+- Refusal status is copied to settings responses and ai_tasks.status. No current web decision uses that number, but it may be intentional diagnostic output to an owner using the API.
+- Places: src/core/contract/ai-contract.ts:45, src/features/ai/core/verify-model.ts:42, src/core/ai-tasks/ai-task-lifecycle.ts:54,83,150,185, src/features/ai/core/bot-task-send.ts:45.
+- Proof: web/src/settings/use-ai-form.ts:38–40,56,79–81 uses reason and levels. Stored status feeds src/features/ai/core/bot-verify-wait.ts:96. docs/architecture/ai-tasks-and-providers.md:6 calls status part of the executor result. Preserve the in-memory status for no-json retry (ai-contract.ts:67), since src/targets/node/slotted-cli.ts:38,54 produces both forms.
+- Needs a step first: Confirm whether the owner needs numeric diagnostics, then coordinate schema and web changes and finish open verifications if removed.
+
+### V45-14 Unused revisions for non-reading tasks
+- Kind: removal
+- Drop mandatory inputRevision for model work, verification, release wake, related picks and Tidying. Keep the column for the tasks that compare it.
+- Places: src/features/ai/core/ai-kind-model.ts:56, src/features/ai/core/verify-model.ts:33, src/features/ai/core/ai-kind-types.ts:21, src/features/ai/core/bot-task-kind.ts:32–34.
+- Proof: src/features/x/core/x-intake-writes.ts:36 uses it for X intake. src/core/ai-tasks/ai-task-text.ts:22–30 uses it only for item Digests, and CLI rows already have empty inputs and null result (src/features/ai/core/ai-tasks.ts:53–63). Jobless samples have no Item. Related and tidy guards use context. The non-null constraint at src/core/schema/ai-task-tables.ts:15 forces placeholder values.
+- Needs a step first: Make the field nullable in the baseline, retaining generation for bot Digest and X intake. Settle old tasks before switching writers.
+
+### V45-15 Unreachable SQL guard defaults
+- Kind: removal
+- Drop fallback false predicates and the fallback chosen predicate for nonempty conjunctions.
+- Places: src/core/digest-state/digest-sweep.ts:30–37, src/features/ai/core/ai-kind.ts:29, src/features/ai/core/ai-kind-model.ts:60, src/features/ai/core/bot-task-kind.ts:53.
+- Proof: Drizzle and returns undefined for zero defined operands. These calls always include, respectively, provider SQL and NOT_FAILED, languageHolds (src/features/ai/core/ai-settings-revision.ts:17), the resulting mandatory holds, and grokBotChosen (src/core/kernel/provider-saved.ts:6). Preserve all actual guards including optional startsWhile.
+- Needs a step first: none.
+
+### V45-16 Missing registry and empty undo list fallbacks
+- Kind: removal
+- Remove silent skips for missing specs, missing parent lists and an empty undo table list. Keep real empty-table handling.
+- Places: src/features/backup/core/restore-registry.ts:162, src/features/backup/core/restore-undo.ts:16,24,36, src/features/backup/core/restore-changes.ts:165.
+- Proof: src/features/backup/core/restore-registry.ts:159–196 builds both lists and parents from the same nonempty specs map and only visits registered parents. Every spec has a rebuiltInto array, possibly empty. Missing schema tables already fail initialization. Keep unknown-table rejection for incoming archives and the null perItemMax case.
+- Needs a step first: none.
+
+### V45-17 Foreign key name fallback
+- Kind: removal
+- Remove the fallback to the local column name when a foreign key lacks a corresponding parent column.
+- Places: src/features/backup/core/restore-rows.ts:54 parentsPresent.
+- Proof: src/features/backup/core/restore-registry.ts:140–147 takes both ordered lists from the same schema foreign key, independent of archive contents. Every current reference has paired columns. Reject broken metadata instead of guessing. Keep the parent existence and nullable-key checks.
+- Needs a step first: none.
+
+### V45-18 Constant Restore start condition
+- Kind: removal
+- Drop the alternate conditional clearing interface.
+- Places: src/features/backup/core/restore-start-clearing.ts:16–22 clearedAtStart.
+- Proof: src/features/backup/core/restore-start.ts:36–42 always passes SQL true for every operation. guardedWrite already gates the whole batch on the actual start conditions. Keep that guard and the clearing operations.
+- Needs a step first: none.
+
+### V45-19 Unused refusal options
+- Kind: removal
+- Drop the alternate top-level taskId option and the default empty writes in refusalOutcome.
+- Places: src/features/ai/core/guarded-outcome.ts:96–107.
+- Proof: The only caller, src/features/ai/core/ai-kind-model.ts:27–32, always passes writes, including an explicit empty list when no refusal handler exists. The function always takes taskId from result. Keep the optional settings of guardedOutcome itself.
+- Needs a step first: none.
+
+## Looked old but stays
+- src/core/compose/owed-reads.ts:54–86 and src/core/jobs/scheduled-run.ts:50–52 implement recovery after a current service failure, including the no-candidate release.
+- src/core/digest-state/tidy-opening.ts:28 and src/features/backup/core/restore-finish.ts:39 handle a first run and prevent imported Digests from triggering immediate Tidying.
+- src/core/jobs/job-waiting.ts:62 handles a callback or changed input before deferral. src/core/contract/job-contract.ts:69 is produced by src/features/x/core/x-verify-job.ts:45.
+- src/features/ai/core/ai-task-read.ts:32–34 refuses unknown kinds and corrupt contexts. Verification legitimately has null context (src/features/ai/core/bot-verify-task.ts:20).
+- src/features/ai/core/verify-model.ts:43,60 supplies effort guidance and answering models displayed in web/src/settings/use-ai-form.ts:28–40,79.
+- src/features/backup/core/restore-changes.ts:22–25 supports current changed rows and deletion keys. src/features/backup/core/restore-rows.ts:86 handles single records exceeding the bind budget.
+- src/features/backup/core/restore-undo.ts:50–51 advances the cursor even without changing table, fencing concurrent undo units (src/features/backup/core/restore-unit.ts:72–79).
+- src/features/digest/core/digest-publish.ts:112–114 handles caller Digests. Null commentsRead distinguishes them from provider success in src/core/compose/owed-reads.ts:43.
+
+## Files
+- read ~/.cache/threadsift-compat/src/migrations/0006_tidy.sql
+- read ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-lifecycle.ts
+- read ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-state.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/bot-kinds.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/job-handlers.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/owed-reads.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/ai-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/job-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-sweep.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-withdraw.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/item-tags.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/tidy-opening.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-waiting.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/scheduled-run.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/catalog-uses.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/catalog-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/schema.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-model.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-publish.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-types.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-read.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kind.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kinds.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-send.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/guarded-outcome.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/verify-model.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/backup-table-types.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-changes.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-finish.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-records.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-registry.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-start-clearing.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-undo.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/digest-placed.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/topic-list.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-kind.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-model-input.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-publish.ts

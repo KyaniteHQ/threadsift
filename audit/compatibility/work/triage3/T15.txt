@@ -1,0 +1,89 @@
+<!-- nearest known entries: T15-3, T13-1, T13-3 -->
+### P04-2 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the example Digest carries `summary`, a field of the Digest form before #1441.
+- Places: `bot/skills/threadsift/SKILL.md:121`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) is title, topic, tags, `keyPoints` and `keptComments`. It has no `summary`, and because it is a plain `z.object` the value is dropped unread. So the bot writes a Summary that nobody gets. `test/bot-skills-examples.ts` passes only because unknown fields are ignored. Roadmap item 3 names this.
+- Needs a step first: none (a changed skill needs a new bot release)
+
+<!-- nearest known entries: R1-T15-1, T15-4, T15-1 -->
+### P04-7 The bot's answer for a task kind it does not know
+- Kind: removal, my choice
+- What / which older thing it serves: "Any other kind: `task-error <taskId> unsupported-kind`" serves a bot that is older than its Instance.
+- Places: `bot/skills/threadsift/SKILL.md:62` (first sentence); `bot/scripts/threadsift.sh:72`
+- Proof: after P04-1 the skill names every kind that an Instance of the same release can send (`bot-task-kinds.ts`, the sample Digest and `x_intake`), and `ping` ends earlier in the script. Git and the code give no second sender.
+- What he loses: when the Instance gets a new kind before the bot's skill is saved, the task ends as an error at once. Without the line the bot would use `no-answer`, which the Instance handles the same way (`acceptBotAnswer` ignores the text), or wait for the deadline. Note that a staged skill is saved only at the next chat turn, so a new kind meets an old skill in every such update.
+- Needs a step first: P04-1
+
+<!-- nearest known entries: T15-1, T14-4, T15-2 -->
+### P13-7 A Tidying goes to the Bot under the name of the removed Proposals
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy` to `proposals`, because the installed skill refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts` (`kindForBot`) and its callers; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27` (plans it).
+- Proof: no task of today's build has the kind `proposals`; `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts:10-19`) holds `digest`, `related_pick`, `tidy` and the X intake. The doc line names the installed skill as the only reason.
+- Needs a step first: a Bot release whose skill and script know `tidy`, installed on his Bot.
+
+<!-- nearest known entries: T15-2, R1-T15-1, T14-4 -->
+### Q10-9 Removed kinds in the bot skill
+- Kind: removal
+- What: the skill still names the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`.
+- Places: `bot/skills/threadsift/SKILL.md:61`; the hashes in `bot/RELEASE.sha256`
+- Proof: no job kind of these names exists in `src/`. `proposals` is sent only through Q10-7.
+- Needs a step first: ships in the same bot release as Q10-7.
+
+<!-- nearest known entries: T15-3, T13-1, T14-4 -->
+### Q11-3 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: The example Digest carries the field `summary` from an older Digest shape.
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts`) has no `summary` and silently drops it, so the text the bot writes there is lost. `test/bot-skills-examples.ts` parses the example with that schema and passes only because unknown fields are dropped.
+- Needs a step first: a new bot release; nothing on the Instance.
+
+<!-- nearest known entries: T15-2, R1-T25-3, T14-4 -->
+### Q12-6 Kinds that no longer exist in the bot skill
+- Kind: removal
+- What / which older thing it serves: the skill lists `topic_overview`, `topic_proposals` and `disagreement_proposals`, task kinds of removed features.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: `migrations/0002_one_digest.sql:38,97` removed these jobs and tasks, and `BotTaskKinds.work` (`src/features/ai/core/bot-task-kinds.ts:13`) has no such key, so no build of today sends them. `proposals` goes with Q12-5.
+- Needs a step first: none (goes out with the next bot release)
+
+<!-- nearest known entries: T15-2, T14-4, T15-1 -->
+### Q13-4 Removed task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: the skill names `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, tasks of earlier Instances.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `roadmap.md:27`.
+- Proof: today's Instance sends `digest`, `related_pick`, `x_intake`, `ping`, and a Tidying under the name `proposals` (Q13-3). The other three names have no sender. `proposals` is needed until Q13-3 is done and is then replaced by `tidy`. Any unknown kind is refused by the next bullet (`unsupported-kind`).
+- Needs a step first: a new bot release; `proposals` only together with Q13-3.
+
+<!-- nearest known entries: T15-3, T13-1, T14-4 -->
+### Q13-5 `summary` in the example Digest of the bot skill
+- Kind: removal
+- What / which older thing it serves: the example shows `summary`, a field of the Digest before the change to one Digest form.
+- Places: `bot/skills/threadsift/SKILL.md:121`; `roadmap.md:27`; the sentence in `CHANGELOG.md` that `POST /api/v1/items` ignores a `summary`.
+- Proof: today's Digest has no Summary, and the Instance drops the field, so the bot writes text that nobody reads.
+- Needs a step first: a new bot release. If the server refuses unknown fields later, the skill has to change first.
+
+<!-- nearest known entries: T15-4, T16-4, T14-4 -->
+### Q4-3 Kinds in the bot skill that no Instance sends
+- Kind: removal
+- What / which older thing it serves: step 4 of the skill names `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, which earlier Instances sent.
+- Places: `bot/skills/threadsift/SKILL.md:61`.
+- Proof: today's kinds are `digest`, `related_pick`, `tidy` and `x_intake`. `proposals` arrives only through Q4-2; the other three names appear nowhere in `src` and only as a made-up row in `test/bot-task-route.test.ts:132`. An unknown kind still gets the skill's `unsupported-kind` answer.
+- Needs a step first: none for three of them; `proposals` goes together with Q4-2.
+
+<!-- nearest known entries: T15-3, T13-1, T14-4 -->
+### Q4-4 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the field of a Digest that earlier builds stored.
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts`) has no `summary`, and as a plain `z.object` it drops the field silently. The bot writes text that nobody reads.
+- Needs a step first: none; it ships with the next bot release.
+
+<!-- nearest known entries: T15-4, T16-4, T14-4 -->
+### Q6-12 Test for a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: It proves that the bot can clean up a closed `topic_proposals` task, a kind that no longer exists.
+- Places: `test/bot-task-route.test.ts:129-141`.
+- Proof: No writer makes the kind, and migration 0002:97 deletes such rows. The neighbouring tests cover 409 for a closed task of a current kind.
+- Needs a step first: none
+

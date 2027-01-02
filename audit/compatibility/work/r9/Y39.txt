@@ -1,0 +1,128 @@
+# Y39
+
+### Y39-1 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: the CHECK still allows `'reddit'`. Only builds before #1438 stored Reddit comments.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, a hand-written `["reddit", "x"]` beside an enum with only `"x"`); `migrations/0000_library.sql:744`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the Drizzle column takes that enum, and the sister table already has `= 'x'` (`thread-tables.ts:33`). A Reddit Item stores a title and a pasted text and no thread (`src/features/item/core/pasted-text.ts:96`, `nodes: undefined`). `migrations/0002_one_digest.sql:153` deleted the Reddit rows and rebuilt `threads`, but not `thread_comments`, so its old CHECK stayed and the schema had to repeat it (commit 71e9f1fc). With `= 'x'` the database refuses a forged Reddit comment itself.
+- Needs a step first: every Instance has run migration 0002, which deletes the Reddit rows. The new CHECK comes with the single baseline.
+
+### Y39-2 `source` in `threads` and `thread_comments`, a column with one value
+- Kind: unsure
+- What / which older thing it serves: the column told Reddit threads from X threads (#685). Since #1438 and #1441 it can only hold `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63` (column, composite foreign key, CHECK); `src/core/schema/item-tables.ts:72` (unique index `items_id_source`, which only these two foreign keys use); `src/features/item/core/thread-store.ts:90`, `:108`; always-true conditions in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts:36`, `:41`; `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`
+- Proof: no read needs the value, because every stored row is `x`. One effect remains: the composite foreign key with the CHECK makes the database refuse a thread on an Item that is not from X, also from a forged Export. No other check for that was looked for. If that guard is not wanted, a plain foreign key on `item_id` is enough, and the column, the index and the three conditions go. The three always-true conditions can go in either case.
+- Needs a step first: same as Y39-1
+
+### Y39-3 a stored Look option that no longer exists reads as the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown value of a known key into the default. That serves `instance_look` rows with the removed Styles (`library`, `broadsheet`, `workbench`, `ink`, `reading-room`).
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`); used by `src/features/access/core/instance-look.ts:12`
+- Proof: the only writers of `instance_look` are `writeLook` and `initializedLook`, and both routes parse the body with the strict `LookValuesSchema` first (`src/features/access/http/look-routes.ts`), so today's build stores only current options. An Export does not carry the table (`test/backup-tables.test.ts:34`, `destination-owns`). The docs of 2c719f20 named the purpose: "An obsolete option reads as the default." #1145 left the old rows in place on purpose, so that an earlier release could read them after a rollback. Afterwards the rows can be parsed with `LookValuesSchema` directly.
+- Needs a step first: on each Instance, choose a Style again, then delete the `instance_look` rows whose key is not `theme`, `style`, `images` or `width`, or whose value is not a current option. With a strict parse a leftover row would make `GET /api/settings/look` fail.
+
+### Y39-4 second filter of Look values that are already parsed
+- Kind: removal
+- What / which older thing it serves: `knownLook` drops unknown keys and options, but here it runs on values that a strict schema has just accepted. Origin: 2c719f20 ("preserve shared choices from newer clients during initialization").
+- Places: `src/features/access/http/look-routes.ts:31`, `:41` (`knownLook(c.req.valid("json"))`); `web/src/look/look-queue.ts:45` (`knownLook(await initializeLook(...))`)
+- Proof: `LookValuesSchema` is a partial `z.strictObject` of the same enums that `knownLook` uses, so an unknown key or option already answers 400 (`test/look-routes.test.ts:28-37`). In the browser `parsedFrom(..., LookValuesSchema)` has parsed the answer (`web/src/look/look-api.ts:21`). The other calls of `knownLook` stay: they read browser storage or drop undefined values.
+- Needs a step first: none
+
+### Y39-5 `POST /api/settings/look/initialize`, a browser fills in what the Instance does not hold
+- Kind: unsure
+- What / which older thing it serves: made in 2c719f20, when the Look moved from the browser to the Instance. The docs of that commit say that "a signed-in browser can supply choices for missing rows" after the update.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23` (`initializedLook`); `web/src/look/look-api.ts:21`; `web/src/look/look-queue.ts:43-49`, `:191-201` (`missing`, `filled`); `test/look-routes.test.ts:43-53`
+- Proof: in today's build an owner's pick is kept as a pending choice and sent with `PATCH`, so the cache normally holds nothing that the Instance lacks. Three cases still reach the path: a demo visitor picks a Look, which is only cached because `ownerDatabase` is null (`web/src/app/App.tsx:32`), and later signs in as owner in that browser; an Instance is made anew at the same address; or the browser refused to store the pending choice but took the cache, and the save failed. Nothing in the repository says that any of these is wanted. Without the path, the Instance's Look or the default applies and the owner picks again.
+- Needs a step first: open each Instance once in the browser whose Look should stay, so that its choices are stored
+
+### Y39-6 CSS token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: a colour whose last reference, `--color-highlight-flash` in the Tailwind theme, was removed in b3a62fcb (#1416).
+- Places: `design/system/styles/field.css:23`; also `desk.css:24`, `gallery.css:23`, `marker.css:24` in the same folder
+- Proof: a search of the whole tree for `highlight-flash` finds only these four definitions, and no `var()`, no utility class and no script.
+- Needs a step first: none
+
+### Y39-7 attribute `data-sort` on the app's root
+- Kind: removal
+- What / which older thing it serves: the sort order is written on the root element on every draw, but nothing reads it. Its only reader in the history was a browser test that 344f84bf (#1161) deleted.
+- Places: `design/system/settings-table.ts:52` (`attribute: "data-sort"`); `design/system/settings.ts:75-82` (`rootAttributes` maps every row); `design/system/tokens.css:4` (comment)
+- Proof: a search for `data-sort` finds only the table and the comment, no CSS selector and no script. The sort order itself works through `settings.sort` (`web/src/library/LibraryFilters.tsx:30`). `attribute` has to become optional, or `rootAttributes` has to skip SORT. The stored setting stays.
+- Needs a step first: none
+
+### Y39-8 Chrome sign-in with a service account key
+- Kind: unsure
+- What / which older thing it serves: a second way to sign in to the Chrome Web Store beside the short-lived token. It has been there as "the fallback" since 51089814 (#867).
+- Places: `.github/workflows/extension-stores.yml:53` (the `if`), `:69-70`; `.github/workflows/release.yml:339`, `:357-358`; `tools/extension-store-access.ts:23-24`, `:32`, `:67-75`, `:77`, `:177-201` (the key branch of `chromeAuthorization`, `CHROME_SCOPES`, `GOOGLE_TOKEN_URL`, `GoogleTokenSchema`); `tools/extension-stores.ts:97-102`; `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: the key is read only when the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty. When the token step fails, the job stops before the key could help, so it is no automatic fallback. The guide says that the submission of 0.9.1 used the token. Unsure, because the repository does not show whether the variable is set now, and because an owner could empty it by hand if Google's token exchange broke.
+- Needs a step first: check that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set in the environment `extension-stores`; then delete the two key secrets there and the key at Google
+
+### Y39-9 triggers for chosen tables only
+- Kind: removal, my choice
+- What / which older thing it serves: the parameter `tables` prints only the triggers of tables that a later migration adds or rebuilds. It serves no running code.
+- Places: `src/features/item/core/item-revision-triggers.ts:107-115` (`tables`, `wanted`); `src/features/backup/core/library-change-triggers.ts:105-115` (`tables` and the error "logs no library change"); `tools/checks/library-change-triggers.ts:4-8`; `docs/architecture/export-backup-and-restore.md:11` ("or a rebuilt one")
+- Proof: only the tool passes the argument; the test calls both functions without it (`test/library-change-triggers.test.ts:65`, `:150`). A single baseline needs all triggers at once. The functions and the tool stay, because they write the triggers of the baseline and the test compares them. He loses the short print for one table and has to pick it out of the full list when he writes a later migration.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/item-cursor.ts:60`: the cursor of Newest saved has no prefix, unlike the other two; it is today's only form of that order.
+- `src/core/contract/paging.ts:26`: splitting into one field more than allowed refuses a cursor that is too long.
+- `src/features/item/core/cover-sources.ts:16-20`: "Quoted posts were not saved." is still written by `src/features/x/core/x-joined-post.ts:80`.
+- `src/features/item/core/cover-sources.ts:12`: `coalesce` with the search part serves a post text that is kept in a file today.
+- `src/features/item/core/item-detail.ts:25`: `commentsRead` is null for a Digest sent with a Paste today (`src/features/digest/core/digest-publish.ts:112`).
+- `src/core/schema/thread-tables.ts:50`: `score` holds the likes of an X reply and orders the comments for the Digest.
+- `src/core/schema/thread-tables.ts:47`: kind `more` is written today when X reports more replies than it gave (`src/features/source/core/thread-parse.ts:82`).
+- `design/system/settings.ts:30-47`: unknown values in browser storage fall back per setting; that refuses outside input.
+- `design/system/tokens.css:70`: `--vh` is set from outside by `tools/screenshots/measure.ts:29`.
+- `design/system/tokens.css:122`: `--bp-*` is read by script in `web/src/app/bands.ts:12`.
+- `test/look-routes.test.ts:28`: the removed Style `library` and the key `font` are only samples of refused input.
+- `test/popup-page.ts:75`: `attachEvent` and `detachEvent` are called by React in the test's page, not by an old browser of ours.
+- `test/zip-fixtures.ts:25-26`: `format` and `migration` mirror today's manifest; whether those fields stay belongs to the manifest's own share.
+- `.gitattributes:1`: one snapshot remains after a single baseline, and it is generated.
+
+## Files
+All under `~/.cache/threadsift-compat/src/`.
+- `~/.cache/threadsift-compat/src/design/system/tokens.css`: read
+- `~/.cache/threadsift-compat/src/.gitattributes`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-detail.ts`: read
+- `~/.cache/threadsift-compat/src/test/zip-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/cover-sources.ts`: read
+- `~/.cache/threadsift-compat/src/test/route-state.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-cursor.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderBody.tsx`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/bot/routines/threadsift-webhook.md`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-revision-triggers.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-withdrawal.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/caller.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-bookmark-sync-harness.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/field.css`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/extension-stores.yml`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/digest-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-waiting-links.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/library-change-triggers.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/reading-order.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/setup-code.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/LibraryScreen.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-filters.ts`: read
+- `~/.cache/threadsift-compat/src/test/popup-page.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/many-links-flow.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/settings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsTools.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/search-terms.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/article-extractor.ts`: read
+- `~/.cache/threadsift-compat/src/test/sql-list-types.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/look-routes.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasting-tab.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/thread-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/QuoteText.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-store.ts`: read
+- `~/.cache/threadsift-compat/src/test/deleting-page.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-access.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XTokenForm.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/SortSelect.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightEntry.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/serve.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/item-focus.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/paging.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/pasted-text-routes.ts`: read

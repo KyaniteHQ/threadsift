@@ -1,0 +1,93 @@
+# Q3: writers against readers, browser and Extension
+
+### Q3-1 Extension cleans up host access when it is installed or updated
+- Kind: removal
+- What / which older thing it serves: the `runtime.onInstalled` listener runs `reconcileAccess`. Its one effect that `onStartup` lacks is to give back hosts right after an update, such as the reddit.com access that an Extension before 30 December 2026 held.
+- Places: `extension/entrypoints/background.ts:14-16`. `reconcileAccess` itself, the `onStartup` listener (`:11-13`) and the call in `extension/lib/change.ts:48` stay.
+- Proof: on a first install the Extension holds no optional host, so there is nothing to remove. Within one build a stale host appears only when a Save is cut short between the browser's prompt and the message to the worker. The next Save (`change.ts:48`) and the next browser start (`background.ts:11`) both repair that, and a browser update restarts the browser. Commit 1a54df54 names the update case: "gives back what it holds when it updates". Commit 12ade1e9 added the listener for install, Extension update and browser update. Small loss: a stale host left by a cut-short Save stays until the next browser start or Save, also when the Extension is updated in between.
+- Needs a step first: yes. Update the installed Extension once to a build that still has the listener, or restart the browser once after the update, or remove and reinstall the Extension (which also clears the old stored key `fill`). Then check in the browser's extension settings that only the Threadsift host is held.
+
+### Q3-2 Extension looks for required hosts of content scripts
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` also reads `content_scripts[].matches` of its own manifest, so that hosts of a declared content script are never removed. No build output of today declares one.
+- Places: `extension/lib/access.ts:14` (`ManifestSchema.content_scripts`), `:18` and `:22` (the `scripts` half). Text: `extension/store-listing.md:3` ("or a content script's `matches`").
+- Proof: `extension/entrypoints` holds the background worker, two pages and `capture.ts`, which is a `defineUnlistedScript` and is injected by `scripting.executeScript` (`extension/lib/save.ts:34`). `extension/wxt.config.ts:47-58` adds no content script. The release check `tools/extension-chrome-save.ts:42-55` writes `host_permissions` into its test copy, but no `content_scripts`. The last content scripts (`fill.ts`, `relay.ts`) left with 1a54df54; they were registered for reddit.com and the Instance.
+- Needs a step first: none. Keep the `host_permissions` half: see "Looked old but stays".
+
+### Q3-3 Extension checks whether `webRequest` exists
+- Kind: removal
+- What / which older thing it serves: `if (!("webRequest" in browser)) return NO_WATCH` comes from the first form of the address check, in which `webRequest` was an optional permission that the owner might not have granted.
+- Places: `extension/lib/instance-call.ts:105`. `NO_WATCH` (`:56-59`) stays for the `catch` at `:120-125`.
+- Proof: `webRequest` is a fixed permission (`extension/wxt.config.ts:50`), so Chrome and Firefox from 140 (the minimum of the manifest) always give the worker the API. The message of c9415780 tells both steps: "`webRequest` is an optional permission", later "`webRequest` moves to the fixed permissions". The check was not removed with that move. `docs/architecture/extension-and-threadsift-bot.md`, Permissions, also states that it is fixed.
+- Needs a step first: none
+
+### Q3-4 Extension accepts a stored empty agent token
+- Kind: removal
+- What / which older thing it serves: `token !== ""` treats a stored empty string as "no token". No code of today writes an empty token; origin of such a value unknown.
+- Places: `extension/lib/credentials.ts:42` and `:50`. Kept alive by `tools/extension-chrome-settings.ts:89`, which stores `token: ""` by hand.
+- Proof: the only writer is `storeConfig` (`credentials.ts:24`), called only from `extension/lib/change.ts:18` with a token that is not null. The only sender turns an empty field into null (`extension/lib/settings.ts:137`), and `tokenRefusal` (`:96-106`) decides about a missing one before. With empty storage the key is absent, which `token !== undefined` covers. If the check goes, the tool must clear the storage key instead of writing `""`.
+- Needs a step first: none (open the Extension's settings once; "A token is saved" together with a working Save shows that the stored token is not empty)
+
+### Q3-5 Web app recognises Restore entries with a malformed name
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` returns "no owner" for a localStorage key `threadsift.restore.…` that is not exactly `<database>.<number>`. That tells apart the older key `threadsift.restore.<number>` from before the database was part of the name.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-22` (the `id`, `rest` and empty-database tests and the `undefined` result); `web/src/data/library-switch.ts:15-19` (`owner !== undefined`).
+- Proof: the older key was `threadsift.restore.<Restore id>` (commit message of 5165a806). `writeFingerprint` with `keyOf` (`library-entries.ts:24-34`) is the only writer, and it always writes a database name and a whole number. 5165a806 introduced the function with a separate result for the one-part key; d912940c dropped that result and left the shape test. Today it is enough to remove each key that starts with the prefix and not with `<prefix><current database>.`. Nothing is lost: an old one-part key would then be deleted instead of left behind.
+- Needs a step first: none
+
+### Q3-6 Browser history entries with only half of their fields
+- Kind: removal
+- What / which older thing it serves: `EntrySchema` salvages `back` and `at` one by one, so an entry can have `back` without `at`. Only an entry that another build or other code wrote could look like that; origin unknown.
+- Places: `web/src/base/routing.ts:39-41` (the two inner `.catch(null)` and `.nullable()` of `at`; the outer `.catch` stays); `web/src/base/route-state.ts:103` (`entry.back === null` in `madeByBrowser`). Tests: `test/route-history.ts:36-37` (`openTab` with a `back` but `at: null`), used so in `test/route-state.test.ts:27-28`.
+- Proof: `written` (`routing.ts:47-54`) is the only writer of history state, and it always writes both fields with a number in `at` (`Write` in `route-state.ts:40`). Every other entry comes from the browser (typed address, link to a place in the page) and has the state `null`, which the outer `.catch` turns into two nulls. So `at === null` already means `back === null`. Both fields came together in 5218ebc4; the entries before it held `{ from }`, which the outer `.catch` handles equally. Afterwards an entry of another shape counts as one without state.
+- Needs a step first: none (an old tab at most loses its way back once; close old tabs)
+
+### Q3-7 Instance takes over the look that only a browser holds
+- Kind: removal
+- What / which older thing it serves: on the first read the web app sends cached look values that the Instance lacks to `POST /api/settings/look/initialize`. It moved the look from the time when each browser kept its own (before 2c719f20, 4 December 2026) to the Instance.
+- Places: web: `web/src/look/look-queue.ts:43-49` (`initialized`), `:193-204` (`missing`, `filled`), `web/src/look/look-api.ts:21-26` (`initializeLook`). Server: `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-31` (`initializedLook`). Test: `test/look-routes.test.ts:42-53`.
+- Proof: today a shared value enters the cache only together with a choice that is also stored under `threadsift.look-pending.…` and sent to the Instance until it is accepted (`web/src/look/use-settings.ts:119-122`, `look-queue.ts:220-233`, `:160-179`), or from the Instance's own answer (`use-instance-look.ts:30-33`). `firstRead` sends waiting choices first. So with empty storage at the start, a cached value without a stored one or a waiting choice does not arise in normal use. Two rare cases remain. First, the owner replaces the Instance's database by an empty one at the same address; then the browser's look is copied into it. Second, the browser has room for the cache but not for the waiting choice, and the direct send fails too; then "unsaved" was already shown. Without the code the browser keeps showing its cached look, and the other browsers show the default until the owner picks again.
+- Needs a step first: yes. On each Instance, open the web app once while signed in with the browser whose look should count, before the update, or pick Theme, Style, Card images and Text width once after it.
+
+### Q3-8 Cached look is salvaged value by value
+- Kind: removal
+- What / which older thing it serves: the reader of `threadsift.settings` drops each setting or value it does not know and keeps the others. That serves a cache from another build, such as the Styles and the font, accent, density and layout settings that 5218ebc4 removed.
+- Places: `web/src/look/look-storage.ts:14` (`Cache`), `:24-32` (`cachedValues`); `design/system/settings.ts:38-58` (`storedEntries`, `withKnown` on the stored text). The start script `tools/theme-script.ts:21` looks each value up too, but needs the default for a missing key.
+- Proof: the only writer of the key is `cacheChoices` (`look-storage.ts:46-55`). It gets values from the settings table (`use-settings.ts:117-141`) or from an answer already checked by `LookValuesSchema` (`look-api.ts:9-11`), so a cache of today's build holds only known keys and values, some of them possibly missing. One partial schema over the whole object, with "empty" for anything invalid, covers empty, partial and corrupt storage. What is lost: after a build that removes a value, the whole browser cache (also Sort and Text size) falls back to the default instead of that one value.
+- Needs a step first: none, or pick Sort and Text size again in each browser if they fell back
+
+### Q3-9 `/share` takes its fields from the address of a GET
+- Kind: unsure
+- What / which older thing it serves: `GET /share?title=&text=&url=` fills the paste box. No part of Threadsift creates such an address.
+- Places: `src/features/paste/http/share-routes.ts:80` (`"GET"`), `src/features/paste/http/share-fields.ts:11-13`, `test/openapi.test.ts:124`, `smoke/document-checks.ts:17`.
+- Proof: the manifest sends a POST (`web/public/manifest.webmanifest`, `share_target`) and has done so since 9bc35fc5, so no older version is behind it. No doc, text or skill names the GET. What speaks for it: a GET arrives when a sign-in in front of the Instance, such as Cloudflare Access, turns the POST into a GET, or when the owner opens the address. That needs the route, but not the query fields. I cannot tell whether the owner uses his own bookmark or phone shortcut with it.
+- Needs a step first: ask the owner whether any bookmark or shortcut of his opens `/share?url=…`
+
+## Looked old but stays
+- `host_permissions` half of `requiredOrigins` (`extension/lib/access.ts:13,18,22,48,51`): the product's manifest has no required host, but the release check in Chromium adds two (`tools/extension-chrome-save.ts:49-52`) and expects the text `checkWorks`. Without the filter the Extension would try to remove the article host, and the check would read "kept". It goes only together with another way to grant hosts in that check.
+- `"setAccessLevel" in browser.storage.local` (`extension/lib/credentials.ts:30`): Firefox does not have it (MDN compatibility data 8.1.10 in `node_modules`), and Firefox is a supported target.
+- `onStartup` reconcile (`extension/entrypoints/background.ts:11`): repairs a Save that was cut short between the prompt and the message.
+- `fromOwnPage` (`extension/lib/worker-ports.ts:23-38`): came with the removed relay script (8205dd7a), but refuses a port from the injected capture script's page context; a security check, documented in `extension-and-threadsift-bot.md`.
+- Optional `instance` and `token`, and `{}` for unreadable storage (`extension/lib/credentials.ts:9-22`): a fresh install and corrupt storage.
+- `instanceOrigin(instance)` on each read of the stored address: refuses a bad stored address; no old form is recognised.
+- `unsupported-reddit` in `extension/lib/refusal.ts:41`: never reaches today's Extension, but the shared list of codes must be covered because the server gives it to any API caller that sends a page for a Reddit link. It goes only with the server's code.
+- `SaveStateSchema` with `saving` (`extension/lib/state.ts:20`): the worker never sends it, the popup shows it; one shared type, not an old form.
+- `catch` around the `webRequest` listeners (`extension/lib/instance-call.ts:120`): a browser can refuse a listener; not tied to a version.
+- Error names per browser (`instance-call.ts:12-24`), `GECKO_ID`, the store key and `strict_min_version`: two supported browsers and the current store identity.
+- `"locks" in navigator` (`entered-library.ts:41`, `look-queue.ts:212`): missing on a plain `http://` address, which the container allows.
+- `enteredAt` in the future counts as 0 (`entered-library.ts:11`): a corrected clock.
+- `threadsift.database` with `null`: written at sign-out today and read by other tabs.
+- Deleting Restore entries of another database (`library-switch.ts:12-20`): a Restore gives the library a new database name.
+- `kept.length >= RESET_CODE_MIN` and the whole-number test (`reset-code-memory.ts:29,35`): refuse a damaged stored code; no old form known, and a missing entry needs the second test.
+- `returnAddress(entry.back)` (`route-state.ts:107`): refuses a bad stored address of the way back, covered by a hostile value in `test/route-state.test.ts:28`; written values always pass.
+- Unknown paths open the library, unknown settings names open Settings, unknown filter values are ignored, and a closing slash is dropped (`web/src/base/address.ts`, `filters.ts`): mistyped addresses; no old name is listed any more.
+- `saved`, `refreshed`, `link`, `notice` with all its values, `highlight`, `note`, `view`, `q`, `source`, `topic`, `tag` in addresses: each is written by today's server or web app.
+- `knownLook` on answers and bodies already checked (`look-routes.ts:31,41`, `look-queue.ts:45`): turns the type of the schema into `LookValues`; drops nothing today.
+- Message and reload button when a code chunk does not load (`module-unavailable.ts`, `ModuleBoundary.tsx`): also a lost connection.
+- `pageshow` with `persisted` (`use-settings.ts:60`): the browser's back cache.
+
+## Covered
+- Every use of localStorage, sessionStorage, Web Locks, storage events, history state, `location`, URL parameters, `message` events and the web app manifest in `web/`, `index.html`, `design/system`, `src/http`, `src/core/contract` and the share route. Keys found: `threadsift.settings`, `threadsift.look-pending.<key>.<operation>`, `threadsift.database`, `threadsift.restore.<database>.<id>`, `threadsift.reset-code`, `threadsift.reset-code-written`; locks `threadsift.look`, `threadsift.database`.
+- Not present at all: IndexedDB, BroadcastChannel, service worker, Cache Storage, and any code that reads or clears keys of earlier builds (notes drafts, reading places, pane widths).
+- Every file in `extension/entrypoints` and `extension/lib`, the WXT configuration, `package.json`, the store listing, the Chromium check tools that write Extension storage or the manifest, and the history of each candidate.
+- Partial: the session cookie was only read, not settled (angle Q2). Extension request and answer fields against the server were only followed where a stored or sent browser value led there (angle Q4). Nothing was run; the candidates rest on reading the code, the commits and the installed browser compatibility data.

@@ -1,0 +1,117 @@
+# H11: history slice 0f1f93cc (2026-12-07) to 8430304d (2026-12-14)
+
+Most older-build support that this slice added went with d912940c (#1400) and the feature removals after it. What is left:
+
+### H11-1 The rule for a Digest that is newer than its Item
+- Kind: removal
+- What / which older thing it serves: The "current" Digest rule, `hasAheadDigest` and `aheadDigestDeletes` hide, skip and delete a Digest whose `generation` is higher than the one of its Item. They serve libraries restored from older Exports, which could read the Item before a refresh and its Digest after it (654bde46, #1039; extended by a9df2f67, #1402).
+- Places:
+  - `src/core/digest-state/digest-stored.ts:23` `coversGeneration`, `:27` `DigestRule`, `:29` `digestOn(rule)`, `:39` `currentDigestOf`, `:43` `hasCurrentDigest` (becomes `hasDigest`), `:47` `hasAheadDigest`, `:55` `digestGenerationBy(rule)`, `:64` `aheadDigestDeletes`, `:76` `digestStillOwed`; `digest-opening.ts:69`, `digest-sweep.ts:35`, `tidying-rows.ts:61`
+  - `src/core/compose/owed-reads.ts:43`; `src/features/catalog/core/filing.ts:40-41`; `src/features/item-note/core/plan-source.ts:50`; `src/features/related/core/related-after-digest.ts:16`, `related-input.ts:51,73`, `related-write.ts:35`
+  - `src/features/item/core/`: `thread-generation.ts:10,21,30`, `thread-store.ts:21-40,68`, `thread-read.ts:50,116,119,127,148`, `item-selection.ts:58,70`, `digest-reads.ts:18,32,66`, `highlights-page.ts:149`, `made-picture.ts:57`, `publish-sequence.ts:77`, `search.ts:131,152`, `search-rebuilt.ts:88,125,129,170-171`, `similar-items.ts:25,38`
+  - `tools/checks/writes/derived-rows.ts:34,251-252` `DIGEST_AHEAD`; `docs/architecture/module-rules.md:45`
+  - tests `test/digest-state.test.ts:76` and the case at `:135-157`; `test/served-reads.test.ts:70,118`. They make the state with a raw `update digests set generation = generation + 1`.
+- Proof: Today's build cannot make the state. A Digest is written with the generation of its Item under a guard (`digest-publish.ts:83,120`), and the generation of an Item only rises (`publish-sequence.ts:80`, `item-withdrawal.ts:60`). An Export ends only when its last pass logged no change (`export-changes.ts` `advanced`/`quiet`, `export-checkpoint.ts` `sliceHolds`), and Restore inserts only the last version of each row (`restore-changes.ts` `survivingRows`). So "current" and "stored" always choose the same rows. Established by reading, not by a test run.
+- Stays: `hasOlderDigest` (`digest-stored.ts:51`), and every read of a Digest that is OLDER than the text. That happens today when a refresh waits for its new Digest.
+- Afterwards: nothing refuses such a pair in a hand-made zip, because Restore does not compare the two numbers. If he wants a refusal, it belongs in the Restore check.
+- Needs a step first: on each Instance, count `digests` joined to `items` where `digests.generation > items.generation`, and the same for `threads`. If there are any, paste those Items again before the update. Then take a fresh Export.
+
+### H11-2 Looking up Items under older spellings of their address
+- Kind: removal
+- What / which older thing it serves: For a YouTube link, every lookup also scans all stored addresses with the same path (and `m.youtube.com`) and compares them after parsing them again. It serves Items saved under earlier address rules (72853412, #899: "When only older spellings exist, reuse the lowest matching Item id"; extended by f62944a4, #1028).
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts` `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, the `addresses` list in `Naming` and `namingOf`, `firstStored`, `namedItem` (an exact match is enough); callers `links-held.ts:3,21`, `page-save.ts:68`, `save-link.ts:98,242`, `item-filters.ts:63`; the second comparison in `src/features/item/core/captured-page.ts:43`; the second `parseLink` in `src/core/contract/link-place.ts:14` (`spellingOf` itself stays); `docs/architecture/speed.md:35`; tests `test/kernel-reads.test.ts:238-274`, `test/item-list-order.test.ts:122-145`, which insert the old keys by hand.
+- Proof: Every save stores `parseLink(x).normalizedUrl`, so an exact match finds every Item whose stored address parses to itself. I generated about 8 million addresses. Every GitHub, Reddit, X and other non-YouTube address parsed to itself.
+- One exception in today's build: a YouTube address whose query is only a doubled question mark. `https://www.youtube.com/watch??` is stored as `https://youtube.com/watch?`, which parses to `https://youtube.com/watch`. The same happens with `/shorts/<id>??`, `/playlist??` and `/@name??`. Without the scan, such an Item is still found by the link that was pasted, but not by its stored form or the clean address, so a second Item could be saved. To lose nothing, make `parseLink` drop that empty query in the same change. The random run had 433 such cases in 1.3 million YouTube addresses; I saw only some of them, so other malformed queries may behave the same. None of the links with a `v=` value that I tried was affected.
+- Needs a step first: find Items where `parseLink(normalized_url).normalizedUrl` differs from `normalized_url` and change them once. Where both spellings exist, merge or delete one. Check `item_aliases` and `waiting_links` the same way, then take a fresh Export.
+
+### H11-3 Restore ends all AI tasks when it finishes
+- Kind: removal
+- What / which older thing it serves: The last step of a Restore marks every open AI task as superseded. It was needed while the zip carried running AI tasks (5edeb461, #998); d912940c (#1400) took them out of the Export.
+- Places: `src/features/backup/core/restore-finish.ts:35` `oldTasks` and its `supersededTasks` import at `:3`. The function `supersededTasks` stays, it has other callers.
+- Proof: The start of a Restore deletes all AI tasks (`restore-start-clearing.ts` `deletedTasks`), and today's zip brings none. New tasks are written through `insertTask`, which refuses while a Restore holds the library (`ai-task-writes.ts:33`, `heldBatch`), and release wakes are held as well (`bot-release-wake.ts:59`).
+- Needs a step first: none, except that no Restore is running during the update.
+
+### H11-4 Guard against a stored empty Highlight quote
+- Kind: removal
+- What / which older thing it serves: `anchorIn` returns nothing for an empty `exact`. 5edeb461 (#998) gives the reason: "so a row stored before the check cannot hang a re-anchor".
+- Places: `src/core/contract/highlight-anchor.ts:52` `if (exact === "") return [];`
+- Proof: Both ways in refuse an empty quote: the create route (`highlight-contract.ts` `ExactSchema`) and Restore (`restore-cell-schemas.ts:27`, tested in `test/restore-row-rules.test.ts:252`). The only product caller, `highlight-places.ts:43`, passes stored rows.
+- Needs a step first: check that no row of `highlights` has an empty `exact`, and delete it if there is one. Without the guard such a row makes an endless loop.
+
+### H11-5 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading percentage of older builds. Migration 0002 set it to NULL everywhere, and nothing writes it since.
+- Places: `src/core/schema/item-tables.ts:19-20,30-32,54,65-66` (constants, column type, column, CHECK `items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (the name in `READING_COLUMNS`); `src/features/backup/core/backup-item-table.ts:31` `leftOut`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `migrations/0000_library.sql:48,55`; the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: That doc says the column "stays, always null, because a table CHECK names it", only to avoid a rebuild of `items`. The Export leaves it out, and no code sets it.
+- Needs a step first: the new baseline (H11-7). In place it would need a rebuild of `items`, which the doc forbids.
+
+### H11-6 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Stored Reddit comments of older builds. Migration 0002 deleted them, and `threads` allows only `x`.
+- Places: `src/core/schema/thread-tables.ts:63` `listed(["reddit", "x"])`; the same CHECK in the migrations; the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: The doc gives the avoided rebuild as the only reason. Today's build stores comments only for X.
+- Needs a step first: the new baseline (H11-7).
+
+### H11-7 Migrations 0001 to 0008 and their tests
+- Kind: removal
+- What / which older thing it serves: The steps that bring a database of an earlier build to today's schema.
+- Places: `migrations/0001_daily_copy.sql` to `0008_highlight_note.sql` and `migrations/meta`, replaced by one baseline; `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`.
+- Proof: A new database needs only the final schema. The runner and `test/d1-migrations.test.ts` stay.
+- Needs a step first: bring every Instance to 0008, take an Export that restores, then move the migration ledger of each database to the new baseline.
+
+### H11-8 Checking a schema rollback file
+- Kind: removal, my choice
+- What / which older thing it serves: `--rollback` of the migration dry run tests a file that turns today's schema back so that the previous build can run.
+- Places: `tools/checks/migration-dry-run.ts:17,20,104` and its `rollback` option; `tools/checks/migration-compare.ts:177` `runInTransaction`, `:189` `rolledBack`; `docs/architecture/ci-releases-and-rollback.md:73,190-192`.
+- Proof: The repository holds no rollback file since c1269568 (#1003), and no test or other tool calls the option. He loses a checked way back to the previous schema; a backup or D1 Time Travel remains. The plain dry run and `--seed` are general and can stay.
+- Needs a step first: none
+
+### H11-9 Chrome Web Store sign-in with a service account key
+- Kind: removal, my choice
+- What / which older thing it serves: The first way to sign in to the store (51089814, #867). The short-lived Google token replaced it, and the docs say the key secrets "are only a fallback".
+- Places: `tools/extension-store-access.ts:13-17` `CHROME_SCOPES`, `GOOGLE_TOKEN_URL`, `:23-24`, `:32`, `GoogleTokenSchema`, the second member of `ChromeSignInSchema` (`:68`), the end of `CHROME_SIGN_IN_NAMES` (`:77`), the key branch at `:179-190`; `tools/extension-stores.ts:98-104` `unusedChrome`; `.github/workflows/release.yml:357-358` and `extension-stores.yml:69-70`; the `GCP_WORKLOAD_IDENTITY_PROVIDER != ''` conditions at `release.yml:339` and `extension-stores.yml:53`; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: The doc records that the submission of 0.9.1 on 2026-12-27 used the token. When the Google step fails, the job fails, so the key is used only if the repository variable is empty. He loses store sign-in without workload identity. I could not see the repository variables.
+- Needs a step first: confirm that `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, then delete the two key secrets and the key itself.
+
+### H11-10 Passkeys after a rollback
+- Kind: removal
+- What / which older thing it serves: A doc passage about what a build from before passkeys does with them.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`, from "A build from before passkeys leaves them in the database" through the "After a rollback" advice.
+- Proof: It speaks only about builds older than migration 0003. Nothing in today's build depends on it.
+- Needs a step first: none
+
+### H11-11 Old API addresses for the Bot
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` without `/v1`, for installed Bots.
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `servedPath`; `route_of` in `bot/scripts/threadsift.sh`; the exception at `AGENTS.md:46`.
+- Proof: The routes live under `/api/v1`, and the short addresses are kept for the Bot script. Already planned in `roadmap.md` item 3. The Bot script of TODAY still uses them, so they cannot go alone.
+- Needs a step first: release the Bot with `/api/v1` addresses and update his installed Bot.
+
+### H11-12 Old task name `proposals` for the Bot
+- Kind: removal
+- What / which older thing it serves: The task kind `tidy` is sent to the Bot under its earlier name `proposals`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`; `ai-task-read.ts:7,38`; `bot-task-send.ts:10,62`; `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: The function only translates the name for the Bot. Already planned in `roadmap.md` item 3. Today's Bot still expects the old name.
+- Needs a step first: release the Bot with the kind `tidy` and update his installed Bot.
+
+## Looked old but stays
+- `EXPORT_FORMAT` check, `tableOfOtherBuild`, `RESTORE_ID_LIMIT`, `RESTORE_SEQUENCE_WRITE_LIMIT`, overlap and entry checks of Restore: they only refuse a foreign or hostile zip.
+- `restore-rewrites.ts` `ITEM_REWRITES`, `open_work`, `pending_page`, `unfinishedItems`: today's Export can contain interrupted work.
+- `digests.comments_read` NULL: a Digest sent by a caller has no count (`digest-publish.ts:112`).
+- `hasOlderDigest` and the comment cause `older`: a refresh whose new Digest is still pending.
+- `acrossTabs` without `navigator.locks` (`entered-library.ts:41`, `look-queue.ts:212`): Instances on plain HTTP have no Web Locks.
+- Clamp of `enteredAt`: a clock that was set back.
+- 412 `library-changed` and the `threadsift-database` header: an open tab of the same build after a Restore.
+- Bot states ahead, older and waits: the normal update of the Bot.
+- Overrides and `projectScopedOptionalPeers` in `pnpm-workspace.yaml`: the packages they correct are still in `pnpm-lock.yaml`.
+- Cancel of an older version in Chrome review: every release can meet one.
+- `@supports` for `position-area` and `field-sizing`: browsers, not older builds.
+- `copy_layout` (`export-format.ts:137` `buildLayout`): it makes a fresh Daily copy after an update, and the start of a Restore also resets it. I did not settle whether he would call this compatibility.
+
+## Covered
+- I read the full messages of all 109 commits in `H11.txt` and searched today's tree for the old side of each breaking change, rename, replacement, removal and migration.
+- Confirmed gone, no hits: old Note draft key, v1 secret resealing, `COLUMNS_OF_ANOTHER_BUILD`, `recordsOpenWork`, `item_note_format`, `legacyReadState`, upgrade rehearsal tools, rollback and seed SQL files, Grok CLI reader, `cli_attempts`, `x-reread`, owner password, single-call pick, `undispatched`, `cmd-ph`, `--dot-hit`, `chrome_refusal_check`, readers of Export formats 1 and 2, `no_older_on`, `resurfaced_on`, Today page, MCP.
+- Checks run: only the address checks for H11-2 (generated addresses through `parseLink`). I ran no repository test, lint or build, and tried no removal.
+- Partial: the Places of H11-1 and H11-2 list what text search found; tests that only pass the rule along may be missing. H11-11 and H11-12 were only checked as far as written here, because they are already planned.
+- Not checked: repository variables and secrets (H11-9), and the data of any Instance (H11-1, H11-2, H11-4).
+- No search failed.

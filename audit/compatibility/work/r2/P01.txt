@@ -1,0 +1,137 @@
+# P01: the migrations
+
+Places are `path:line` in `/home/user/ts-src` at d87f10a4. "The baseline" below means one new migration file that creates today's final schema directly. All nine files were applied to an empty in-memory database to compare against.
+
+### P01-1 The chain of nine migrations
+- Kind: removal
+- What: `0001` to `0008` bring a database made by an earlier build up to today. `0000` still creates an older schema so that they have something to change.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/_journal.json` (9 entries), `migrations/meta/0008_snapshot.json`; planned in `roadmap.md` item 1 ("Finish the one baseline of the migrations").
+- Proof: An empty database needs only the final tables, indexes, triggers and seed rows. The real new objects (`passkeys` and its challenge table, `waiting_links`, `search_vocab`, `tidyings`, `tidied_items`, the `copy_*`, `note`, `note_revision`, `caller`, `title`, `language` and `from_comments` columns) move into the baseline. The runners `src/targets/node/database.ts:49` and `src/targets/worker/migrate.ts` stay.
+- Needs a step first: Run today's build on every Instance until `0008` is applied, then take a fresh copy or Export. The runners apply every file name missing from `d1_migrations`, so a renamed baseline would run on a filled database and fail on the existing tables. So each kept database needs its `d1_migrations` rows rewritten to the baseline's name, and any schema difference (P01-6, P01-7, P01-10) applied by hand, or its library brought over another way. Every earlier Export becomes impossible to restore, because Restore compares the migration.
+
+### P01-2 Tables that are created and then dropped
+- Kind: removal
+- What: `0000` creates the storage of removed features: Topic pages, Proposals, Pins, the Log, the vault mirror, the Reddit account, OpenRouter connect and the catalog version. `0002` and `0006` drop it.
+- Places: `migrations/0000_library.sql:115` `catalog_version`, `:158` `disagreement_pins`, `:265` `proposals` with `tag_merge_proposals`, `topic_merge_proposals`, `highlight_lost_proposals`, `overview_gap_proposals` and `items_disagree_proposals`, `:431` `log_entries`, `:459` `log_start`, `:487` `merge_runs`, `:498` `mirror_files`, `:508` `mirror_notes`, `:536` `openrouter_connect_transactions`, `:585` `pins`, `:603` `reddit_account`, `:622` `reddit_settings`, `:775` `topic_checks`, `:799` `topic_pages`, `:808` `vault_settings`, with their indexes and triggers. Seed rows: `catalog_version` (`:1614`) and `log_start` (`:1618`). Drops: `migrations/0002_one_digest.sql:109-145`, `migrations/0006_tidy.sql:80`.
+- Proof: None of these tables exists after the last migration, and `src/core/schema` defines none of them.
+- Needs a step first: with P01-1.
+
+### P01-3 Columns, CHECK branches and indexes that are created and then dropped
+- Kind: removal
+- What: `0000` holds columns of removed features (Digest summary, Today page, Reddit thread facts, OpenAI-style Provider address and key in `settings`, Topic jobs), older names, and older CHECK lists. Later files drop, rename or rebuild them.
+- Places: dropped or renamed in `migrations/0002_one_digest.sql:204` `digests.summary`, `:208` `supplied_digests.summary`, `:214-216` `items_resurfaced_on` and `items.resurfaced_on`, `:218` `read_to_end` to `opened`, `:220` `database_identity.no_older_on`; replaced by the rebuilds of `jobs` (`:13-59`, again in `migrations/0006_tidy.sql:9-57`), `settings` (`:62-91`) and `threads` (`:163-202`). Older `threads` form: `migrations/0000_library.sql:750-761` (`archived_at`, `linked_url`, `post_link`, `threads_reddit_columns`, `'reddit'`). `migrations/0001_daily_copy.sql:1` drops the first `exports_one_live`, and line 5 creates its new form.
+- Proof: The final schema has only the later forms, so creating the earlier ones serves only the chain.
+- Needs a step first: with P01-1.
+
+### P01-4 Statements that convert or delete older rows
+- Kind: removal
+- What: They turn rows of earlier builds into today's form, or delete rows of removed features. On an empty database each one touches no row, or only a seed value.
+- Places, `migrations/0002_one_digest.sql`: `:7` closes the Digest and Related Items jobs of Reddit Items, `:9` and `:11` release the waits `grok-bot` and `reddit-limit`, `:36-38` copy `jobs` and its counter and leave out the removed kinds, `:75` copies `settings` of the Providers that remain, `:95` raises the AI settings revision, `:97` and `:99-105` clear AI tasks of removed kinds, end open ones and strip `summary` from saved answers, `:107` deletes `scheduled_runs` of removed tasks, `:147` cleans `sqlite_sequence`, `:149-161` remove the stored Reddit texts, comments and Digests and mark their Highlights gone, `:173` copies `threads`, `:210` and `:212` turn reading progress into `read_to_end`, `:222` optimizes the search index after the deletes.
+- Other places: `migrations/0006_tidy.sql:32-34` copy `jobs` and its counter; `migrations/0007_agent_change.sql:13` renames the agent token right `digest` to `change`, and drops it from a token that could not add.
+- Proof: Today's build writes only the later forms, and a new Instance has no such rows.
+- Needs a step first: with P01-1. A database that has not applied `0002` to `0008` would keep the old forms, so update it first.
+
+### P01-5 Opening statements that end the previous build's open work
+- Kind: removal
+- What: They stop the migration while a Restore of the previous build is unfinished, end its open Exports with their jobs, and empty `library_changes`.
+- Places: `migrations/0002_one_digest.sql:1-7`, `migrations/0004_waiting_links.sql:1-5` (without the Restore stop), `migrations/0006_tidy.sql:1-7`, `migrations/0007_agent_change.sql:1-7`, `migrations/0008_highlight_note.sql:1-7`. The rule for new migrations: `docs/architecture/database-and-search.md:34` and `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: On an empty database there is no Restore, Export or job. The existing copies go with the chain. The rule in the docs is a general mechanism, so removing that part is the owner's choice: he loses the protection of an open Restore or Export at his next schema change.
+- Needs a step first: with P01-1. Finish or cancel every Restore first.
+
+### P01-6 `items.reading_progress`, always null
+- Kind: removal
+- What: The column held the reading position, a feature that 0bc2eac0 (#1440) and 71e9f1fc (#1441) removed. It stayed only because D1 cannot drop a column that a table CHECK names, and a rebuild of `items` would run its cascades.
+- Places: `migrations/0000_library.sql:48` (column and `items_reading_progress_check`), `:55` (`items_read_at_end_check`); `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67`; `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `test/restore-row-rules.test.ts:28-29`; `tools/checks/writes/derived-rows.ts:320`; `docs/architecture/database-and-search.md:38`.
+- Proof: No code in `src` or `web` reads or writes it. `test/restore-row-rules.test.ts:28` says "no code writes the column and no Export holds it". Both CHECKs hold for null. `opened` stays.
+- Needs a step first: with P01-1. A kept database still has the column, so it needs a rebuild of `items` with its cascades held off, or a new database that the library is brought into.
+
+### P01-7 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What: It allows stored Reddit comments, which `0002` deletes. 71e9f1fc kept the word only to avoid a rebuild.
+- Places: `migrations/0000_library.sql:744` `thread_comments_source_check`; `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sister table `threads` already allows only `x` (`src/core/schema/thread-tables.ts:33`).
+- Needs a step first: with P01-1. `0002` must have run, so that no Reddit row is left. A kept database needs a rebuild of this table only.
+
+### P01-8 Conditions that a stored comment comes from X
+- Kind: removal
+- What: They told X comments from Reddit comments when both were stored.
+- Places: `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`.
+- Proof: Only X threads are written (`src/features/item/core/thread-store.ts:85-125` with `ThreadSource`), so the condition is always true.
+- Needs a step first: `0002` must have run on every database that is kept.
+
+### P01-9 The `source` column of `threads` and `thread_comments`
+- Kind: unsure
+- What: 4a79c3ab (#685) added it when Reddit and X threads were both stored. It can now hold one value.
+- Places: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:90`, `:108`; `src/features/backup/core/backup-tables.ts:36`, `:41`; the index `items_id_source` (`src/core/schema/item-tables.ts:72`, `migrations/0000_library.sql:59`); `docs/architecture/database-and-search.md:64`.
+- Proof: The value carries no information. But the composite foreign key still makes the database refuse a thread on an Item that is not from X, for example from a damaged Export. A plain foreign key to `items(id)` would lose that refusal. Whether the owner wants to keep it cannot be read from the code. The index exists only for these two foreign keys.
+- Needs a step first: with P01-1. It changes the Export columns.
+
+### P01-10 The default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What: SQLite needs a default to add a NOT NULL column to a filled table. It gave the Digests of earlier builds an empty list.
+- Places: `migrations/0002_one_digest.sql:206`; `src/core/schema/digest-tables.ts:36-38`.
+- Proof: Every write today gives the value: `src/core/digest-state/digest-stored.ts:145`, `src/features/digest/core/digest-publish.ts:108`, and Restore, whose column list holds it. `docs/architecture/database-and-search.md:42` allows a default only when an insert leaves the column out.
+- Needs a step first: with P01-1. A kept database keeps the default unless `digests` is rebuilt; it does no harm there.
+
+### P01-11 Seeded counters in `sqlite_sequence`
+- Kind: removal
+- What: The first squash wrote zero counters so that its result equalled the old chain object by object. Five of the nine names belong to tables that no longer exist.
+- Places: `migrations/0000_library.sql:1620-1629`; the clean-up in `migrations/0002_one_digest.sql:147`.
+- Proof: SQLite creates a counter at the first insert. Restore inserts a missing one itself (`raised` in `src/features/backup/core/restore-sequences.ts:17-38`), and Export reads only the ones that exist (`src/features/backup/core/export-format.ts:179`). The remaining four are `agent_tokens`, `digests`, `media` and `supplied_digests`.
+- Needs a step first: with P01-1.
+
+### P01-12 Tests of the conversions
+- Kind: removal
+- What: They build a library of an earlier schema, apply the later files and compare the rows.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, and `test/migration-fixtures.ts`, which only those four import.
+- Proof: They exercise only P01-3 to P01-5. `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts` start from an empty database and stay.
+- Needs a step first: with P01-1.
+
+### P01-13 Dry run of a migration on an existing database
+- Kind: removal, my choice
+- What: A tool applies pending migrations to a copy of an existing database and can check a rollback file.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:64-77` and the rollback steps at `:179-193`; the advice on converting filled tables in `docs/architecture/database-and-search.md:34-41` and on the previous Worker at `:44-46`.
+- Proof: A new Instance never needs it, and no script or CI job runs it. He loses the rehearsal of his next schema change on real data, and it can also help with the step of P01-1.
+- Needs a step first: Move the kept databases to the baseline first, if he wants to rehearse that.
+
+### P01-14 A new Daily copy because the last one is from another build
+- Kind: removal, my choice
+- What: `exports.copy_layout` stores a hash of the newest migration and the Export columns. A copy made by an earlier build then does not count as today's copy.
+- Places: `migrations/0001_daily_copy.sql:3-4`; `src/core/schema/export-tables.ts:22`, `:44`; `src/features/backup/core/daily-copy.ts:75`; `src/features/backup/core/daily-copy-rules.ts:35`; `buildLayout` in `src/features/backup/core/export-format.ts:137`; `test/daily-copy.test.ts:97`; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: With one build the hash never changes. He loses the immediate new copy after an update; until the next daily one, the newest copy would be one that the new build cannot restore. The second use of the field stays needed: the start of a Restore empties it (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112`), and `src/features/backup/core/daily-copy-status.ts:44` reads that. A yes or no value would serve it.
+- Needs a step first: none. With a schema change, do it in P01-1.
+
+### P01-15 Sample Digest task that wakes the Bot for a release
+- Kind: removal
+- What: An installed Bot that reports an older release gets a throwaway Digest task, so that its script looks for an update. `roadmap.md` item 3 replaces it with a ping, once the installed script reacts to one.
+- Places: `migrations/0000_library.sql:91-92` (`ai_tasks.purpose` value `release-wake`, `ai_tasks.release`, `ai_tasks_purpose_check`); `src/core/schema/ai-task-tables.ts:7`, `:30`, `:38`; `src/features/ai/core/bot-release-wake.ts`; `src/features/ai/core/bot-task-start.ts:44-47`; `src/features/ai/core/ai-task-writes.ts:13-18`; `src/core/ai-tasks/ai-task-lifecycle.ts:148`; the call in `src/core/compose/tick.ts:3`; `test/bot-release-wake.test.ts`, `test/ai-task-lifecycle.test.ts`.
+- Proof: The wake runs only while the reported release is lower than the expected one (`REPORTED_RELEASE < RELEASE` in `bot-release-wake.ts`), so a current Bot never gets it. Today it is still the only wake that the published script answers.
+- Needs a step first: Publish the Bot release that looks for an update on a ping, install it, and see it reported. Then replace the task with the ping, or drop the wake.
+
+## Looked old but stays
+- `items.source` and `items.kind` values for Reddit (`migrations/0000_library.sql`): Reddit links are still saved today, only without a fetched thread.
+- `items.community`: written for Reddit Items by the oEmbed reader (`oembed-details.ts:52`).
+- `thread_comments.score`: orders the comments that a Digest reads (`thread-selection.ts:71`).
+- `highlights` in the form `gone` with empty context and hint 1: today's X check writes it when X removes a post (`highlight-places.ts`, `reanchoredPost`).
+- `highlights.note_revision` default 0: the insert in `highlight-save.ts:51` leaves it out.
+- `ai_settings_revision.language` default `'en'`: the seed insert at `migrations/0000_library.sql:1612` leaves it out.
+- `items.generation` and `items.opened` defaults, and those of `exports`, `restores`, `x_api_settings`, `x_api_spend`, `threadsift_bot.auto_install` and `ai_tasks.answer_refusals`: today's inserts leave them out.
+- `tidyings.caller` null and `tidied_items.title` null: they mean the daily Tidying and "title not changed", not older rows.
+- `exports.failure` value `replaced`: today's build writes it (`export-state.ts:63`, `export-job.ts:97`, `copy-upload.ts:49`).
+- `digest_marker` value `key-refused`: a refused Provider key gives it today (`src/core/contract/digest-failure.ts:33`).
+- `guards` value 2: every write of today's build that a Restore must hold back uses it.
+- `imports.updated_at` beside `cursor`: a caller sends it back as `previousUpdatedAt`; the call without it is a documented choice of today's API (`batch-routes.ts:41`).
+- Trigger branches for a changed key: general output of the trigger generators, not made for older rows.
+- `exports_state`, `highlights_created_at`, `notes_updated_at`, `ai_tasks_executor_state`, `jobs_by_item`, `waiting_links_next_try`, `item_file_objects_run` and `item_file_objects_copies`: the query planner picks each for a query shaped like today's.
+- The migration check of Restore (`other-release`, `other-build`): it refuses older Exports and does not support them.
+
+## Files
+- `/home/user/ts-src/migrations/0000_library.sql`: read
+- `/home/user/ts-src/migrations/0001_daily_copy.sql`: read
+- `/home/user/ts-src/migrations/0002_one_digest.sql`: read
+- `/home/user/ts-src/migrations/0003_passkeys.sql`: read
+- `/home/user/ts-src/migrations/0004_waiting_links.sql`: read
+- `/home/user/ts-src/migrations/0005_search_vocab.sql`: read
+- `/home/user/ts-src/migrations/0006_tidy.sql`: read
+- `/home/user/ts-src/migrations/0007_agent_change.sql`: read
+- `/home/user/ts-src/migrations/0008_highlight_note.sql`: read

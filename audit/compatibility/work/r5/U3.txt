@@ -1,0 +1,181 @@
+# U3: conditions that no value of today can reach
+
+### U3-1 Rule for a Digest that is ahead of its Item
+- Kind: removal
+- What / which older thing it serves: every read and several writes compare `digests.generation` with `items.generation` and treat a newer Digest as absent. This serves a library restored from an Export that read the Item before a refresh and its Digest after it.
+- Places: `src/core/digest-state/digest-stored.ts:23-75` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; the `rule` parameter in `thread-generation.ts`, `thread-store.ts:20-41`, `item-selection.ts:58`, `thread-read.ts:116-148`, `digest-reads.ts:66` of `src/features/item/core/`; `search.ts:152` and `search-rebuilt.ts:125,164-166` there; `src/features/catalog/core/filing.ts:40-41`; `src/core/digest-state/tidying-rows.ts:61` and `digest-opening.ts:69`; `src/features/item-note/core/plan-source.ts:50`; `src/features/related/core/related-after-digest.ts:16`; tests `test/served-reads.test.ts:70,118`, `test/digest-state.test.ts:138-160`, `libraryAhead` in `test/restore-fixtures.ts`; `docs/architecture/module-rules.md:45`.
+- Proof: the rule came in 654bde46 (2026-12-13, #1039). Export got change passes later, in b18827cf (2026-12-20, #1092), and `sliceHolds` (`src/features/backup/core/export-checkpoint.ts:22-40`) now ends an Export only when nothing changed after the last pass. `items.generation` only grows, and `digest-publish.ts:83,120` stores a Digest only under the Item's current generation. So a Digest cannot be ahead in the app or in a finished Export of today. Caveat: I did not test a Restore that is still running. Its first-pass rows can hold a newer Digest until the change pass is applied. `hasOlderDigest` and `older` in `withdrawal-read.ts:171` describe a normal state and stay.
+- Needs a step first: on each Instance, look for rows with `digests.generation > items.generation`. Refresh those Items or delete those Digests, then make a new Export and drop Exports made before 2026-12-20.
+
+### U3-2 Comments from a source other than X
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, which the app no longer reads (1a54df54, #1438).
+- Places: `web/src/reader/KeptComment.tsx:89-113` (`source === "x" &&`, `source !== "x" ||`, the `cm-author` span); the `source` prop chain in `web/src/reader/Comments.tsx`; `.cm-author` in `web/src/reader/reader.css:534`; `handleOf(source, node.author)` and its empty-handle branch in `src/features/item-note/core/item-note.ts:131-134`.
+- Proof: migration `0002_one_digest.sql` deletes the Reddit comments and limits `threads.source` to `x`. The only writer of comment rows is the X thread path. The `u/` form in `src/core/contract/reader-text.ts:32` stays, because a Reddit Item still shows its own author.
+- Needs a step first: every Instance has run migration 0002.
+
+### U3-3 Comment without an author
+- Kind: removal
+- What / which older thing it serves: a deleted Reddit author.
+- Places: `src/core/contract/comment-node.ts:16` (`author: z.string().nullable()` of kind `comment`); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`).
+- Proof: `ReplyEntry.author` is a plain string (`src/features/source/core/thread-parse.ts:33-41,57`), and every stored comment is built from it. Only the `more` row has no author, and it is another kind of the union. `repliesToggleLabel(null)` stays for stub and `more` nodes.
+- Needs a step first: same as U3-2.
+
+### U3-4 `more` row under a parent comment
+- Kind: removal
+- What / which older thing it serves: Reddit's "more replies" rows inside a branch.
+- Places: `src/core/contract/comment-view.ts:115`, the part `row.parentId === null || shown.has(row.parentId)`.
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16-31`) is the only producer and always sets `parentId: null` and depth 0.
+- Needs a step first: same as U3-2.
+
+### U3-5 `reddit` in the check of `thread_comments`, and the one-valued `source` columns
+- Kind: removal (the `reddit` value); removal, my choice (the columns)
+- What / which older thing it serves: stored Reddit threads. `threads.source` and `thread_comments.source` can now hold only one value.
+- Places: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`; `THREAD_SOURCES` in `src/core/contract/item-contract.ts:14`; `source` in `src/features/item/core/thread-store.ts:44-64,90,108`; the unique index `items_id_source` and the two-column foreign keys that need it.
+- Proof: `threads_source_check` already allows only `x`, and the writers copy that source into the comments. The columns still have one effect today: the foreign key ensures that a thread belongs to an X Item. That is why dropping them is a choice.
+- Needs a step first: a migration that rebuilds the tables. An Export with the old columns must be replaced by a new one, because Restore checks the columns.
+
+### U3-6 Extension: origins required by the manifest
+- Kind: removal
+- What / which older thing it serves: a manifest with fixed `host_permissions` or `content_scripts`.
+- Places: `extension/lib/access.ts:12-24,49-53` (`ManifestSchema`, `requiredOrigins`, `!required.has(origin)`).
+- Proof: `extension/wxt.config.ts:47-60` declares neither field. `capture.ts` is an unlisted script, so the build adds none, and `extension/package.json` has no development-mode script. The set is always empty.
+- Needs a step first: none
+
+### U3-7 Extension: `"webRequest" in browser`
+- Kind: removal
+- What / which older thing it serves: the time when `webRequest` was an optional permission (c9415780, #822).
+- Places: `extension/lib/instance-call.ts:105`.
+- Proof: `webRequest` is a fixed permission in `extension/wxt.config.ts:50`, so the API is always there in Chrome and Firefox. `NO_WATCH` stays, because the `catch` at line 120 uses it.
+- Needs a step first: none
+
+### U3-8 Extension: clean-up of host access after an update
+- Kind: removal
+- What / which older thing it serves: `onInstalled` runs `reconcileAccess` to give back host access that an older version held (1a54df54).
+- Places: `extension/entrypoints/background.ts`, the `onInstalled` listener.
+- Proof: a fresh install holds no host access, so the listener can only act after an update. Access left by an interrupted change of today's version is still repaired by `onStartup` and by the next settings change.
+- Needs a step first: update the Extension once in every browser of the owner.
+
+### U3-9 `StoredThread.authors` is optional
+- Kind: removal
+- What / which older thing it serves: threads without X authors, that is Reddit threads.
+- Places: `src/features/source/core/stored-thread.ts:20`; `?? []` in `src/features/item/core/store-media.ts:62`; `= []` in `src/features/item/core/x-author-rows.ts:13`.
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:181-200`) is the only producer and always sets `authors`.
+- Needs a step first: none
+
+### U3-10 `ParsedThread.author` can be null
+- Kind: removal
+- What / which older thing it serves: a Reddit post with a deleted author.
+- Places: `src/features/source/core/thread-parse.ts:10`.
+- Proof: the one producer, `parseThread` (`x-thread.ts:148`), sets the string `post.author`. `title` can really be null (`postTitle`) and stays nullable.
+- Needs a step first: none
+
+### U3-11 Counts on a failed X check
+- Kind: removal
+- What / which older thing it serves: a failed check that carries counts; origin unknown.
+- Places: `src/features/x/core/x-check-state.ts:223`.
+- Proof: the only producer that passes `counts` is `x-check-step.ts:89`, with kind `done`.
+- Needs a step first: none
+
+### U3-12 Refusal reason `not-configured` of a CLI selection
+- Kind: removal
+- What / which older thing it serves: origin unknown; no code produces it.
+- Places: `src/core/contract/ai-contract.ts:100` (`CliSelection`).
+- Proof: `select()` in `src/targets/node/slotted-cli.ts:117-124` returns only `model-not-found` and `invalid-effort`. The `not-configured` at line 151 belongs to another function and stays.
+- Needs a step first: none
+
+### U3-13 `pause` without a signal
+- Kind: removal
+- What / which older thing it serves: a caller without an `AbortSignal`; none is left.
+- Places: `src/core/contract/pause.ts:1`, the `| null` and the `?.` on the signal.
+- Proof: the four callers all pass a signal: `bot-verify-wait.ts:132`, `x-api-read.ts:84`, `x-api-send.ts:38`, `web/src/data/reset-retry.ts:61`.
+- Needs a step first: none
+
+### U3-14 `pattern` of a form field
+- Kind: removal
+- What / which older thing it serves: a field with a browser pattern; none is left.
+- Places: `web/src/kit/FormField.tsx:16,31,103`.
+- Proof: no caller in `web/src` sets `pattern`.
+- Needs a step first: none
+
+### U3-15 `itemId` parameter of `hasOpenJob`
+- Kind: removal
+- What / which older thing it serves: a caller that asks for one Item; none is left.
+- Places: `src/core/jobs/job-rows.ts:50`.
+- Proof: no caller passes it.
+- Needs a step first: none
+
+### U3-16 Search for YouTube addresses stored in an older spelling
+- Kind: removal
+- What / which older thing it serves: Items saved before 72853412 (2026-12-01, #899), when YouTube addresses got one spelling.
+- Places: `src/core/contract/share-addresses.ts:63-79` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:20-135` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `Naming.addresses`, `firstStored`); callers `agent-token-budget.ts:164`, `links-held.ts:21`, `save-link.ts:98,242`, `page-save.ts:68`, `item-filters.ts:63`; `identity === parseLink(key).normalizedUrl` in `src/features/item/core/captured-page.ts:43`; the inner `parseLink(normalizedUrl)` in `src/core/contract/link-place.ts:14`.
+- Proof: every writer of `items.normalized_url` goes through `parseLink`, which already gives the one spelling. Only an older row, or a Restore of an older Export, can hold another one. The exact match then finds every Item.
+- Needs a step first: compare every stored YouTube `normalized_url` with `parseLink(...).normalizedUrl`, rewrite the different ones and merge duplicates without losing Notes or Highlights. Then make a new Export.
+
+### U3-17 Stored X verification that cannot be read
+- Kind: removal
+- What / which older thing it serves: an `x_verifications` row written by another build (793c7533, #335).
+- Places: `src/core/x-verifications/x-verification-read.ts:27,35-48`; branches in `src/features/x/core/x-verify-job.ts:59` and `x-verify-publish.ts:35`; the null result of `readSuppliedDigest` at this caller (`src/core/digest-state/supplied-digest.ts:26`); test `test/x-verifications.test.ts:96`.
+- Proof: only `verificationStarted` and `verificationAdvanced` write the row, from typed values of the same schema. The table is not part of an Export.
+- Needs a step first: update while no X check of an Item is waiting. Otherwise that Item needs Try again.
+
+### U3-18 Look values that today's app does not offer, on the server
+- Kind: removal
+- What / which older thing it serves: a theme, Style or width of an older build. The Styles were replaced in 5218ebc4 (#1140).
+- Places: `storedLook`, its fallback to the default, `src/core/contract/look-contract.ts:55-64`, used in `src/features/access/core/instance-look.ts:12`; `knownLook` in `src/features/access/http/look-routes.ts:31,41`.
+- Proof: `instance_look` is written only after the strict `LookValuesSchema` accepted the value, and the table is not in an Export. In the route, `knownLook` runs after that same check, so it never drops anything.
+- Needs a step first: check that `instance_look` holds only today's options, or choose each Look setting once in Settings.
+
+### U3-19 Look values that today's app does not offer, in the browser
+- Kind: removal, my choice
+- What / which older thing it serves: a browser whose `localStorage` was written by an older page.
+- Places: `web/src/look/look-storage.ts:24-36,92` (`cachedValues`, `knownCache`, `knownLook` in `choiceNamed`); `web/src/look/look-queue.ts:45,113,199,206,278`; `web/src/look/use-settings.ts:121`; `withKnown` in `design/system/settings.ts`.
+- Proof: today's page writes only known options. Other values can come only from an older page or from editing the storage by hand. It is also the general check on stored data: without it, `build` in `design/system/settings.ts` would throw on a strange value and the page would not open. A missing key and blocked storage are current cases and must still work.
+- Needs a step first: open the new build once in each browser and choose each Look setting once.
+
+### U3-20 Agent token whose scopes cannot be read
+- Kind: removal
+- What / which older thing it serves: a token stored with scopes of another build (84605e5b, #668). Migration `0007_agent_change.sql:13` also leaves such rows as they are.
+- Places: `src/features/access/core/tokens.ts:43-54,224` (`scopesOf` null, report `token-scopes-unreadable`, `?? UNREADABLE_SCOPES`, `?? []`); `src/core/contract/agent-token-contract.ts:11-18`; `web/src/settings/TokenRow.tsx:248` with `SETTINGS.scopesNone`; `web/src/settings/token-marks.ts:11`; test `test/token-scopes.test.ts:255-283`.
+- Proof: tokens are stored only through `createToken`, from values that `ScopeListSchema` accepted. Tokens are not restored from an Export.
+- Needs a step first: after migration 0007, check `agent_tokens.scopes`. Revoke and make again any token that does not hold a list of `read`, `add`, `change`, `delete`.
+
+### U3-21 Open Grok Bot task written by another build
+- Kind: removal
+- What / which older thing it serves: a deploy between sending a task to the Grok Bot and its answer. The deadline is one hour.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23` ("The Grok Bot answer no longer fits its task"); `bot-task-kind.ts:26` (`parsed === null`) and the null result of its `describe`; `bot-task-answering.ts:59,86`; `ai-task-read.ts:34` and the `unsupported` reading in `src/features/ai/http/ai-task-routes.ts`; `isWorkKind` false in `bot-task-kinds.ts:20-33`; `kind === null` in `bot-answer.ts:46`.
+- Proof: `startOf` writes the context from the same typed value that the schema reads back, and the answer passed the same check when it arrived. The kind comes from the same table of kinds. Tasks without a context are the Verify sample, which ignores it, and CLI tasks, which have no callback. The check of a new answer's body stays, and so does `executor !== GROK_BOT_EXECUTOR`. I proved this by reading, not with a test.
+- Needs a step first: update while no Grok Bot task is open.
+
+### U3-22 Names and addresses for the published bot
+- Kind: removal
+- What / which older thing it serves: the Grok Bot skill that is published now. It knows `tidy` as `proposals` and calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), used in `ai-task-read.ts:38` and `bot-task-send.ts:62`; `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`); the exception in `AGENTS.md` under "Traps".
+- Proof: the app itself uses `tidy` and the `/api/v1` addresses. `AGENTS.md` allows `BOT_ADDRESSES` only until the redesign of the bot. This code is needed until then.
+- Needs a step first: publish a bot skill that uses `tidy` and `/api/v1`, and let the owner's bot install it.
+
+### U3-23 Version check of Claude Code for Sonnet 5.6
+- Kind: removal, my choice
+- What / which older thing it serves: a Claude Code older than 2.1.354 in the container (b7638678, #1193). The app then recommends no model.
+- Places: `src/targets/node/claude-code.ts:45-57,226-234` (`supportsSonnet56`, `claude-version-unknown`, `recommendationOf`).
+- Proof: the image does not contain Claude Code. The owner installs it into the volume (`docs/guides/providers.md:28`), and a new install is newer than that. An old install can still exist, so this is a choice. The web cases without a recommendation stay, because Codex can lack one too (`src/targets/node/codex-cli.ts:74`).
+- Needs a step first: update Claude Code in the container and restart it.
+
+## Looked old but stays
+- `GET /share` (`src/features/paste/http/share-routes.ts`, `share-fields.ts:10`): the manifest uses POST, but 9bc35fc5 (#84) planned GET as an arrival that only fills the paste box.
+- Import cursor without `previous` (`src/core/contract/import-contract.ts:32-36`, `import-cursor.ts:30-34`): the bot uses the bookmark window now, but this is the documented agent API and its first write.
+- `ExportRecordRefused`, `refusedRecords` and `refusedItems` (`export-record-line.ts:34-62`, `export-refused-records.ts`): they keep one row that Restore would refuse, mostly one that is too large, from spoiling an Export.
+- Folder entries and ZIP64 sizes in Restore (`restore-record-entries.ts:15`, `zip-directory.ts:117-143`): our Export writes neither, but a ZIP that another program packed again can hold them.
+- `other-release` and `other-build` refusals of Restore: refusing is not supporting.
+- `unsupported-reddit` (`supplied-page.ts:31-38`, `extension/lib/refusal.ts:41`): the Extension does not send such a page, but another API caller can.
+- `DATABASE_IS_OF_THIS_BUILD` (`daily-copy-rules.ts:14`) and the migration race check (`src/targets/worker/migrate.ts:49-54`): they protect data during a deploy. I did not settle whether the owner wants that protection.
+- `isByAuthor` by handle (`thread-parse.ts:22-28`): threads from the Grok Bot carry no author id.
+- `"setAccessLevel" in browser.storage.local` (`extension/lib/credentials.ts:30`): kept for Firefox; I did not check which Firefox version has it.
+- `"locks" in navigator` (`web/src/data/entered-library.ts:41`, `web/src/look/look-queue.ts:212`): browsers hide it on a plain `http://` address, which a home server can use.
+- `hasOlderDigest`, and `case "github-token"` in `noteOfCause` (`web/src/paste/paste-card.ts:68`): the first is a normal state; the second only completes a `switch` after an earlier return.
+
+## Covered
+- Tools: oxlint type-aware `no-unnecessary-condition` and related rules over `src`, `web/src` and `extension` (11 hits, all false alarms or a spare `?.`). An analysis with the compiler API listed declared union members that no expression assigns. A search listed every string member with three or fewer uses.
+- Read: a listing of every line with `if`, `??`, `?.`, a ternary, `case`, `catch` or a SQL condition, for all of `src` (every feature, `core`, `http`, `targets`), all of `web/src` and the `extension` files. The source around a line was opened where the line did not explain itself, so most of `web/src` was judged from the listing.
+- Partial: a middle part of `tidy-rules.ts` was seen only in cuts. About 15 hits of the union analysis in `web/src` are wider types than needed, such as optional props. I did not trace each one and list none of them as proven.
+- Not done: no tests were run, and no stored data was seen. Each "Needs a step first" about rows is a check to make, not a finding.

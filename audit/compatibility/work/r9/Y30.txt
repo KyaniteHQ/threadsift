@@ -1,0 +1,87 @@
+# Y30
+
+### Y30-1 "This page is from a different version of Threadsift"
+- Kind: removal, my choice
+- What / which older thing it serves: `showOtherVersion` and `OTHER_VERSION` show a message with a Reload button in a tab whose build differs from the server's. It serves only a tab left open across an update.
+- Places: `web/src/base/version-message.ts:1-9` (whole file); callers `web/src/base/calls.ts:7,171` (`parsedBody`) and `web/src/store/library-deletions.ts:5,32-34`; text `web/src/base/text.ts:327-330` (`OTHER_VERSION`).
+- Proof: Within one build the web app and the server use the same Zod schemas (`src/core/contract`), so `parsedBody` has no answer of today's server to refuse; an answer that is not JSON throws earlier, at `response.json()`. The second caller runs only for `no-route` (see Y30-2). Afterwards `parsedBody` still throws `body.error`, so a wrong answer is still rejected and the caller shows its normal failure.
+- What he loses: after each later update an open tab shows a general failure instead of the hint to reload. Keep `reloadPage` in `module-unavailable.ts`, which has other users (`ModuleBoundary.tsx`, `HighlightList.tsx`).
+- Needs a step first: none (reload open tabs after the update)
+
+### Y30-2 The delete outcome `no-route`
+- Kind: removal
+- What / which older thing it serves: A 404 to `POST /api/items/{id}/delete` is read as "this server does not have the route", that is, a server of another build. Its only effect is the message of Y30-1 and the silencing of the ordinary one.
+- Places (found from the caller of `web/src/base/version-message.ts`): `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:64-68,146`, `web/src/store/library-deletions.ts:32-34`.
+- Proof: The route is always registered, and its handler (`src/features/item/http/guarded-delete-route.ts`) declares and returns 200, 409, 412 and the access refusals, never 404: an Item that is absent answers 200 `gone`. Without the case a 404 falls to the `default` of `deleteItem`, which gives `refused`.
+- Keep: the null check in `deletions.ts:64`, because the types of `signIn` and `instanceNow()` allow null; let it report `refused`. In today's build `signIn` is a required field of the signed-in session (`src/core/contract/access-wire.ts:29`), and `NOW_HEADER` is described as a header of every API answer.
+- Needs a step first: none
+
+### Y30-3 `migration === null` in the check of a zip's manifest
+- Kind: removal
+- What / which older thing it serves: A dead condition: it matters only when the running database has no applied migration. I found no older version that needs it; it came with commit b18827cf.
+- Places: `src/features/backup/core/restore-check.ts:52` (first half of the condition). The same impossible null is allowed in `restore-check.ts:24` (`ReleaseSchema`) and `src/features/backup/core/export-format.ts:36` (`migration: z.string().nullable()`) and written by `manifestFile` in that file (`migration?.name ?? null`).
+- Proof: Both runners (`src/targets/node/database.ts` `applyMigrations`, `src/targets/worker/migrate.ts`) record each migration in `d1_migrations`, and the tables of a Restore exist only after one ran, so `running` is a name. A zip that says `null` is then already refused by `migration !== running`. With `z.string()` in the schemas such a zip is refused with `format`. This stays true with one baseline migration.
+- Keep: `migration !== running` itself. `max(name)` has the SQL type `string | null`, so the reading side still has to turn null into an error.
+- Needs a step first: none
+
+### Y30-4 Recognising an Export of another release by name
+- Kind: removal, my choice
+- What / which older thing it serves: The manifest is parsed twice, first only for `migration`, so that a zip of another release gets its own code `other-release` and the advice to restore it with the release that made it and then update. That serves Exports and Daily copies of earlier builds, and a Restore that was running during an update.
+- Places: `src/features/backup/core/restore-check.ts:24` (`ReleaseSchema`), `:50-57` (first parse and refusal). Chain outside the share: `src/core/contract/restore-contract.ts:130`, `src/features/backup/core/restore-check-unit.ts:116`, `web/src/settings/restore-text.ts:105,140` and `OTHER_RELEASE_HELD`, `test/restore-check-variants.ts:119-130` ("a manifest of the release before this one"), `test/restore-steps.test.ts:99`, `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: With only today's build, every Export carries the running migration, so the refusal is never reached. The refusal of a mismatch must stay; only the separate code, texts and first parse are special recognition. Afterwards one parse with `ManifestSchema` plus `migration !== running` refuses with `format`.
+- What he loses: the message that names the cause. Check first that `verifiedRelease` (`restore-check-unit.ts:116`) still ends a Restore that meets the mismatch in a later unit: it catches only `other-release` and `other-build` and throws every other code on.
+- Needs a step first: finish or cancel any Restore, update and convert the library, then take a new Export, because older zips stay unusable
+
+### Y30-5 The refusal code `unknown-table`
+- Kind: removal, my choice
+- What / which older thing it serves: A code and text of its own ("a table this release does not restore") for a zip of a build that has other tables.
+- Places: `src/features/backup/core/restore-check.ts:71-76,97-102,128-133`; `src/core/contract/restore-contract.ts:132`; `web/src/settings/restore-text.ts:109,151`. No test names the code.
+- Proof: `readManifest` has already refused every zip of another migration or another `EXPORT_FORMAT` (`format: z.literal`) before `checkedTables` runs, and today's Export lists exactly the keys of `BACKUP_TABLES` (`manifestFile`). Only a damaged or hostile zip, or one of an unreleased build with the same migration, gets here.
+- Keep: all three checks. They must refuse such input; let them use `format`, as the neighbouring checks do. He loses only the separate sentence in Settings.
+- Needs a step first: none
+
+### Y30-6 "because a Worker on Cloudflare's free plan may make 50"
+- Kind: removal (the sentence); unsure (the lower limit for Cloudflare)
+- What / which older thing it serves: The reason names a platform that Threadsift does not support. The limit of 45 outside requests for each call was chosen for it.
+- Places: `docs/architecture/speed.md:56`; the value `src/core/contract/request-waits.ts:13` (`OPENING_REQUESTS.cloudflare: 45`, against `container: 200`), used in `src/targets/worker/ports.ts:57`.
+- Proof: `docs/architecture/one-codebase-two-install-targets.md:37` says that the Worker needs the paid plan and that the free plan refuses `limits.cpu_ms`; `cloudflare.config.ts:51` sets `cpuMs: 300_000` and `subrequests: 30_000`. So no supported install has the limit of 50. The commit that added the value (623d12bd) gives the free plan as its reason.
+- Keep: some limit for each call; without one, a call with many redirecting links could make far more outside requests. Whether Cloudflare should use 200 as the container does needs a measurement, so the value is unsure.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/restore-check.ts:136` `entry.size === 0 ||`, and `holdsRows` behind `layout`: they came with "read Export format 2" (2cb3b796), but today's Export writes one empty record file for a table without rows (`export-record-files.ts`, `new Uint8Array(0)`).
+- `restore-check.ts:127` `isFolderEntry`: today's Export writes no folder entries, but a zip that the owner unpacked and zipped again without compression can hold them.
+- `restore-check.ts:67,78,83,106-113,142-148`: these refuse damaged or hostile manifests; refusing is not supporting.
+- `test/table-rows.ts`: one row for each table of `BACKUP_TABLES`, and every column is in today's Export; `comments_read: null` is what a supplied Digest stores (`digest-publish.ts:112`).
+- `web/src/store/view-text.ts:19` (empty text for `all`): a filler that the type `Record<ItemView, string>` asks for, not an older state.
+- `web/src/base/pages.ts:60` `?? "library"`: an Item page and an unknown address both count as the Library today.
+- `src/features/paste/http/waiting-routes.ts:50` 204 for a link that no longer waits: a second tab or the minute tick can remove it first.
+- `docs/architecture/speed.md:46` "every stored spelling of the address": one Item has several addresses today (`item_aliases`).
+- `web/src/kit/HelpTip.tsx:8` optional `id`: four callers pass one and the others do not.
+- `tools/extension-files.ts:43-51`: a missing or wrong key file is a current mistake in a release, not an older layout.
+- `.github/actions/setup-pnpm/action.yml:3-6` input `cache`: `check.yml` and `gate.yml` both pass `"false"` today.
+- `design/system/styles/stroke-5.svg`: used by `marker.css:172`.
+- `.impeccable/design.json`: its `digest` is that of DESIGN.md at 3f025dee, so the file is out of date, but I found no removed feature in it; that is upkeep, not compatibility.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-prepare.ts`: read
+- `~/.cache/threadsift-compat/src/test/hook-page.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/waiting-routes.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-files.ts`: read
+- `~/.cache/threadsift-compat/src/test/reddit-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/pages.ts`: read
+- `~/.cache/threadsift-compat/src/test/table-rows.ts`: read
+- `~/.cache/threadsift-compat/src/test/page-paste.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-opened.test.ts`: read
+- `~/.cache/threadsift-compat/src/.impeccable/design.json`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/PageGhost.tsx`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/speed.md`: read
+- `~/.cache/threadsift-compat/src/test/passage-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/version-message.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-hidden-result.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-5.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/store/view-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-check.ts`: read
+- `~/.cache/threadsift-compat/src/.github/actions/setup-pnpm/action.yml`: read
+- `~/.cache/threadsift-compat/src/test/x-check-wire.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/HelpTip.tsx`: read

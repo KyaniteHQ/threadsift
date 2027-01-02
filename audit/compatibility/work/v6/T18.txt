@@ -1,0 +1,27 @@
+New removals: 1, new places or corrections: 1, new unsure: 0, new stays: 0
+
+## Covered
+- H12-15 -> T18-1 including v2. The batch advertises the field, but the named read at `src/features/paste/http/import-route.ts:17` falls outside the v1 document filter at `src/http/served-document.ts:87-89`. The bot calls the fixed window route at `bot/scripts/threadsift.sh:35-36`. Keep the owner script and stored cursor checks before removal.
+- Q14-99 -> T18-3 (`ItemList`)
+- Q14-113 -> T18-1 (`ImportState`, also noted in T18-3)
+
+## Changes to known entries
+### CHANGE T18-2
+- From: H10-13
+- Correct: Both v1 and v2 say a malformed window after the proposed simplification can only end in a 400. In a copy with the proposed `start` change, I supplied 21 single-ID pages (1 through 21) and revision 123, then a new page containing just ID 22. `finish` at `bot/scripts/threadsift.sh:192-204` repacked the IDs into one valid page of 22 IDs, retaining revision 123. A matching revision permits the update at `src/features/paste/core/bookmark-window.ts:35-37`. An empty run sends nothing. Only an invalid outgoing cursor triggers the schema refusal. Do not rely on that refusal to detect a malformed read.
+- Keep “delete now.” Neither PUT (`src/core/contract/import-contract.ts:40-57`) nor Restore (`src/features/backup/core/restore-cell-schemas.ts:36`) can create that input. Silently discarding previous IDs is unnecessary. Keep `bot/scripts/threadsift.sh:706-707` for refusing missing or non-string cursors, the revision check and the empty start on 404. No additional edit there.
+
+## New entries
+### R5-T18-1 Impossible defaults in CSV and bookmark parsing
+- Verdict: delete now
+- Merged from: H08-15, S10-10, U3-47
+- What it is, and which older thing it serves: The parser can appear to stop early, invent an empty value or pass through an unmapped escape. These outcomes have been unreachable since introduction.
+- Places:
+  - `src/core/contract/import-list.ts:44-49` (`csvRecords`): remove the early break and final empty-string substitute. Keep quoted decoding and the bare alternative. In the checked copy a local `matched<T>(value: T | undefined): T` throws on undefined and otherwise returns the value. Use it on `CSV_FIELD.exec(text)?.groups` and on the bare capture only when quoted is absent.
+  - `src/core/contract/import-list.ts:96-98` (`bookmarkedAddresses`): use the same narrowing on `groups?.["address"]` and `PLAIN.get(escaped)`. Drop both substitutes. Keep the expressions and map at lines 17–31. This avoids non-null assertions under `oxlint.config.ts:88` and satisfies `tsconfig.json:12`.
+- Proof: At each position below the string length, the sticky expression at line 17 can consume everything up to the next comma, CR, LF or end as bare text, even if the quoted branch fails. Exactly one field capture participates. Every match at line 21 captures the address, even when empty. Line 23 matches exactly the five keys at lines 26–30. Blame dates the CSV code to 548aec19 (#247, 2026-11-11) and bookmarks to 623d12bd (#1443, 2026-12-30). Repository searches for the private symbols, file and `linksOf` found no other implementation or map writer. Paste and file input enter at `web/src/paste/use-paste-field.ts:19,79,102`.
+- What you tried to save it: The changed copy parsed 19,608 CSV suffixes through length five using delimiters, quotes, ordinary text, an emoji and a lone surrogate without a missing match. An empty href and all five escapes plus `&other;` also worked. Unknown entities bypass the callback. Short rows really can lack a column, so keep line 86. Keep the final row after a trailing comma at line 58 and all three format paths at lines 101–109.
+- Must keep working, and how to check it: In the isolated copy, `pnpm --config.verify-deps-before-run=false run typecheck` passed with linked dependencies. All 9 tests in `test/import-list.test.ts` passed after allowing the test guard to enumerate local interfaces. No fixture or caller changes.
+- Step first: none
+- Goes before or with: independent of T18-1
+- Rough lines that go: three lines and three fallback expressions, offset by the shared narrowing helper.

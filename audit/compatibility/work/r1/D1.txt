@@ -1,0 +1,225 @@
+# D1: release, deploy, tools, docs, rules
+
+Read at `main` d87f10a4. "Chain" below means the migration files 0000 to 0008.
+
+## Candidates
+
+### D1-1 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: a deploy onto a D1 database or R2 bucket whose name differs from the Worker's. Only the deploys with `wrangler.jsonc` (gone since 2026-12-25) could make such an Instance.
+- Places: `cloudflare.config.ts:20` (`database`), `cloudflare.config.ts:21` (`bucket`); after removal use `name` and `${name}-files` directly. `docs/guides/self-hosting.md:234` (whole paragraph). `test/cloudflare-config.test.ts:64-69` (case "uses the database and bucket that the environment names", values `old-library`, `old-files`) and `:73-74` (two stubs in the live demo case; that case then needs only the Worker name). `CHANGELOG.md:7` (the sentence "when yours have other names, give them on each deploy").
+- Proof: today's config names both after the Worker in every mode (`CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, else `threadsift`), and the first deploy creates them under those names (`self-hosting.md:177`). `git grep` for both variables gives only the places above: no workflow, script or devenv task sets them. In: b51bfc0e (2026-12-25, #1221). `wrangler.jsonc` left with 10a9d8e9 (2026-12-25, #1213).
+- Must keep working: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` (Workers Builds and a renamed Worker use it), the `live` names, the explicit names in the config (without one `cf` can bind an empty database, `ci-releases-and-rollback.md:58`).
+- Needs a step first: yes, if one of the owner's Workers uses other names. Read-only check: `pnpm exec cf d1 list` and the bucket list of the account, against the Worker's bindings. If they differ, make an Export, deploy a Worker whose resources have its own name, and Restore. Skipping this makes the next deploy start with an empty library; the old resources stay in the account.
+- Confidence: high for the code. The names in the owner's account were not looked at.
+
+### D1-2 Guide steps for restoring a zip from before the one form of Digest
+- Kind: removal
+- What / which older thing it serves: a Daily copy or Export made before 2026-12-30, restored through the image `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41` and then converted by migration 0002.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker." The rest of the paragraph stays, except "so note which version you run, and restore first and update afterwards" (D1-5). `docs/architecture/export-backup-and-restore.md:36` links to it ("The build that made it still restores it, and an update then converts that library ([steps](...))").
+- Proof: today's Restore refuses such a zip with `other-release`; the step runs an old build and relies on the conversion in the chain. When the chain becomes one baseline, the new image cannot convert that volume and the steps are wrong. In: 71e9f1fc (2026-12-30, #1441).
+- Must keep working: Restore of a zip from the same build, and the refusal of all others. The warning about the four bucket values after a Restore stays.
+- Needs a step first: yes. Update every real Instance, make a fresh Export (and let a fresh Daily copy finish) with the final build, and prove once that it restores. After that, zips from before 2026-12-30 are unusable. Check: the date of the newest good copy in Settings, Backup.
+- Confidence: high
+
+### D1-3 Passkeys left by a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: a rollback to a build older than 2026-12-30 and back.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` (the whole bullet).
+- Proof: today's build removes every passkey with a new owner key (same doc, line 22). Only an older build leaves them. In: 94d0bedd (2026-12-30, #1442).
+- Must keep working: line 22 and its behaviour.
+- Needs a step first: none
+- Confidence: high
+
+### D1-4 The bot's three old addresses, and the two rules that exempt them
+- Kind: removal
+- What / which older thing it serves: the installed bot script (bot-v24), which calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places:
+  - Code: `src/http/app.ts:15-17` (`BOT_ADDRESSES`), `:19-23` (`servedPath`), `:27` (`getPath: servedPath`), imports `:2` (`getPath`) and `API_V1` stays; `src/targets/node/index.ts:7` and `:22` (outer Hono app uses `servedPath`).
+  - Rules: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`."), `docs/architecture/extension-and-threadsift-bot.md:3` ("One exception stands until the bot's redesign: ..."), `roadmap.md:27` ("Move the script to the addresses under `/api/v1` and drop `BOT_ADDRESSES` ...").
+  - Callers of the old addresses: `bot/scripts/threadsift.sh:31`, `:33`, `:34` (`/api/items`), `:32` (`/api/topics`), `:37` (`/api/items/batch`).
+  - Tests and tools that also use an old address and break with it: `smoke/saved-item.ts:24`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. Move them to `/api/v1/items`.
+  - `CHANGELOG.md:27` tells that the old addresses answer until the next bot.
+- Proof: `served-document.ts` lists only `/api/v1`. `git grep` finds no caller in `web/src`, `extension` or `skills`. In: fc8e5564 (2026-12-30, #1449).
+- Must keep working: `/api/v1/*`. The container mounts `createApp` in an outer app, so check a path there too.
+- Needs a step first: yes. Release and install a bot whose script calls `/api/v1`, then deploy the Instance without the map. Check: Settings, Threadsift bot shows the new version as installed. If the order is turned round, the bot's saves, search and bookmark sync answer 404.
+- Confidence: high
+
+### D1-5 Rules that ask for a conversion, for restore-then-update, and for a guard against an old zip
+- Kind: removal, my choice
+- What / which older thing it serves: keeping stored data and zips of an earlier build usable. These sentences tell agents to write more conversions.
+- Places:
+  - `AGENTS.md:46`: "a schema change converts the owner's own Instances once", "A conversion loses no saved Item, Digest, Note or Highlight. Prove it with the edge values the old build accepted: ...".
+  - `AGENTS.md:12` (the words "a database migration") and `AGENTS.md:26` ("a migration that deletes or rewrites saved data").
+  - `docs/architecture/repository-layout.md:15` ("so a change to it needs a migration that converts the stored rows").
+  - `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library") and `:38` (whole bullet: a migration that changes library rows starts with an insert into `guards`).
+  - `docs/architecture/database-and-search.md:34` (open a migration with the first four statements of `0008_highlight_note.sql`).
+  - `docs/guides/self-hosting.md:167` ("so note which version you run, and restore first and update afterwards").
+  - `docs/testing.md:7` and `:25`, `AGENTS.md:60` (the word "migrations" in the list of what tests cover).
+- Proof: each sentence is about data that an earlier build stored. With empty storage and today's build nothing meets it. The guard statements are in `0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql` and `0008_highlight_note.sql` only; `test/migration-fixtures.ts:58-85` and its four users test them. Edge-value sentence: 6a92d1f5 (2026-12-24, #1152). Guards rule: 71e9f1fc (2026-12-30, #1441).
+- Must keep working: the migration runner on both targets, the ledger `d1_migrations`, and Restore's refusals `other-release` and `other-build`. Keep `AGENTS.md:26` in some form if the owner still wants to be asked before saved data is deleted: that is a safety rule, not compatibility.
+- Needs a step first: decide what a schema change does until v1.0.0 instead (new baseline, fresh database). The current rule and a reset rule contradict each other, so replace the sentence instead of only deleting it.
+- Confidence: medium. It is a choice. The owner loses the promise that his library survives a schema change without help; after v1.0.0 users will need these rules again.
+
+### D1-6 Migration notes that a single baseline makes untrue
+- Kind: removal
+- What / which older thing it serves: files 0001 to 0008 and the database that earlier builds left.
+- Places:
+  - `docs/architecture/database-and-search.md:34` (names `0008_highlight_note.sql`), `:38` ("So `items.reading_progress` stays, always null, because a table CHECK names it, and the CHECK of `thread_comments` still names Reddit").
+  - The column that sentence defends: `src/core/schema/item-tables.ts:30-32` (`readingProgressColumn`), `:54`, `:66` (CHECK), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`, `migrations/meta/0008_snapshot.json:1408-1410,1508`.
+  - `roadmap.md:7` (item 1, "The code holds several migrations") once done.
+  - Tests that only run the chain: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`, and in `test/daily-copy-races.test.ts:221-262` the case "adds the copy to a database that holds an Export and its jobs" (it applies `0000_library.sql` and `0001_daily_copy.sql` by name, so it breaks; keep its three checks of `exports_one_live` and `exports_copy_check` on a fresh database).
+  - `test/restore-check-variants.ts:127` uses the name `0001_daily_copy.sql` in a forged manifest. Any other name does the same; the refusal case stays.
+- Proof: `git grep` for `reading_progress|readingProgress` shows no code that writes or reads the value apart from the CHECK and the exclusions; `restore-row-rules.test.ts:28` itself says "no code writes the column and no Export holds it". The reason for keeping it is only that a rebuild of `items` on an existing database is dangerous (71e9f1fc, 2026-12-30, #1441).
+- Must keep working: `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts` and `tools/checks/writes/check-stored-state.ts:56` read every file of `migrations/`, so they work with one file. Lines 35 to 37 and 39 to 42 of the doc are general SQLite and D1 facts; see D1-7.
+- Needs a step first: yes, the one of the baseline: fresh Export or a rewrite of the ledger of each real database. A database with the old ledger or tables does not start on a new baseline.
+- Confidence: high. The schema and the files belong to the database angle; listed here because the docs keep them alive.
+
+### D1-7 Advice and tool for migrating a filled database
+- Kind: removal, my choice
+- What / which older thing it serves: general help for each future conversion of stored rows.
+- Places: `docs/architecture/ci-releases-and-rollback.md:64-69` (A migration that copies a table), `:71-77` (Dry run of a migration); `tools/checks/migration-dry-run.ts` (131 lines) and `tools/checks/migration-compare.ts` (212 lines); `docs/architecture/database-and-search.md:36`, `:37`, `:39`, `:40` (rebuild and conversion facts).
+- Proof: `git grep migration-dry-run` and `migration-compare` find only the two files and the doc: no package script, workflow, hook or test runs them. The two files are in this form since 5a4f4fcb (2026-12-29, #1430); the doc passage was in d912940c (2026-12-28, #1400) too, which dropped support for older builds.
+- Must keep working: `tools/remove-folder.ts` and `tools/repository.ts` have other users. `tools/checks/library-change-triggers.ts` stays. `ci-releases-and-rollback.md:192` links to the dry run, so take D1-8 with it.
+- Needs a step first: use it for the last conversion if one is still planned.
+- Confidence: high that nothing depends on it. The owner loses the rehearsal of a migration on a copy of his library, which he would want again after v1.0.0.
+
+### D1-8 Rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: running an older image or Worker version against a newer database, and undoing a migration.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-193` (Rollback; the bullet on `:193` describes the live demo's deploy and stays), `:141` ("the rollback floor" in "Before you update"), `:118` ("or a rollback after a newer one migrated the database"), `docs/architecture/decisions-and-evidence.md:95` (a dated test of a rollback), `AGENTS.md:76` (the word in the table), the title `:1`. In the tool of D1-7: `--rollback` (`migration-dry-run.ts:20,76,88,104`) and `rolledBack`, `runInTransaction`, `sequencesOf`, `sameText` in `migration-compare.ts`.
+- Proof: no code reads a "rollback floor" or a rollback file: `git ls-files migrations` holds none. The section came in its present form with 7a339fe0 (2026-12-24, #1168); the changelog rule with bef6b4c2 (2026-11-28, #826).
+- Must keep working: `## Copying a container's database file` (`:195-200`) is backup advice and stays; it is linked from `:190`. The rollback inside `tools/live-deploy.sh` stays (see the last section).
+- Needs a step first: none
+- Confidence: medium. The owner loses the written way back after a bad deploy. The two `cf workers deployments` commands (`:183-188`) help without any schema change and could be kept.
+
+### D1-9 "Deploying beside the previous release"
+- Kind: removal, my choice
+- What / which older thing it serves: the minutes in which the previous Worker still serves the migrated database.
+- Places: `docs/architecture/database-and-search.md:44-46`. `docs/architecture/export-backup-and-restore.md:36` last sentence ("On Cloudflare, take an Export only after the new Worker serves traffic").
+- Proof: the text itself says that no migration needs to avoid the overlap until v1.0.0. No code follows from it. First written in 6e3c4333 (2026-12-16, #1073).
+- Must keep working: `tools/live-deploy.sh:54` migrates before it publishes; that order stays.
+- Needs a step first: none. In those minutes writes of the old Worker can fail after a dropped table or column. The owner waits until the deploy ended before he saves anything.
+- Confidence: high that nothing depends on the text. It holds a true warning, so one sentence may be worth keeping.
+
+### D1-10 Notes for updating from builds before v1
+- Kind: removal, my choice
+- What / which older thing it serves: people who update from an unreleased build. Only the owner has one.
+- Places: `CHANGELOG.md:5-45` (`### Before you update` of `## Unreleased`, about 38 bullets, most marked Breaking), and phrases in the other Unreleased parts that compare with an earlier build ("Before, ..."). `docs/architecture/ci-releases-and-rollback.md:141` ("then \"Before you update\" (migrations, the rollback floor, manual steps, ...)") asks agents for more.
+- Proof: `CHANGELOG.md` has one `##` section, `Unreleased` (line 3), so none of this is a published entry. `tools/release.ts` cuts that section into the notes of the stable release, so v1.0.0 would open with it. Several bullets describe steps between two unreleased builds (`:9` the baseline of 2026-12-28, `:14` and `:15` the conversion of 2026-12-30), and a new baseline makes those wrong.
+- Must keep working: the headings that `tools/release.ts` needs (`## Unreleased`), and the bullets that are facts about a new install (for example the minimum length of `SETUP_CODE`, `THREADSIFT_PUBLIC_ORIGIN`), if no guide says them. `bot/CHANGELOG.md:3` has an empty Unreleased part; its other entries are released history and stay.
+- Needs a step first: the owner reads the list once for his own Instances, bot and scripts, then it can go.
+- Confidence: medium. If he counts unreleased notes as history, they stay.
+
+### D1-11 The kind `proposals` for a Tidying, and the dead kinds in the bot's skill
+- Kind: removal
+- What / which older thing it serves: the installed skill (bot-v24), which refuses the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; `test/bot-kinds-apply.test.ts:38`; `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`; add `tidy`) and `:121` (`summary` in the example Digest). `test/bot-task-route.test.ts:129-141` ("a closed task of a kind that is gone") sets `topic_proposals` by hand.
+- Proof: the job kinds of today's build hold no `proposals`; `kindForBot` is the only place in `src` that writes the word. Proposals and Topic overviews left the code and the data with migration `0002_one_digest.sql:97,107` (71e9f1fc, 2026-12-30, #1441). `kindForBot` in: d33f7b97 (2026-12-30, #1448).
+- Must keep working: a Tidying through the Grok Bot, and the 409 for a closed task of a known kind.
+- Needs a step first: yes. Publish and install a bot release whose skill knows `tidy` first, and save the skill in a chat turn (a routine run cannot). Otherwise every Tidying by the bot is refused. Check: Settings shows the new bot version, and `~/threadsift/threadsift.sh skill-staged` prints `none`.
+- Confidence: high
+
+### D1-12 `design/prototype`
+- Kind: removal
+- What / which older thing it serves: the design prototype, deleted from the repository on 2026-12-24.
+- Places: `AGENTS.md:56` ("and its `live` mode never edits the prototype's data files"), `AGENTS.md:88` (first sentence), `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22` (`PRIVATE_FILES`), `test/dev-server-files.test.ts:18`, `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: `git ls-files design/prototype` is empty; d320395e (2026-12-24, #1160) deleted all its files. `git grep prototype` shows only these guards and JavaScript prototypes: nothing creates or reads the two paths.
+- Must keep working: in `AGENTS.md:88` the rule that saved and fetched content stays out of git. The other entries of `PRIVATE_FILES` and of the test.
+- Needs a step first: yes, and it matters: `data.json` and `img/` were never in git and can still lie in the owner's checkouts. They hold real saves. Delete or move them in every checkout first, or removing the ignore lines lets a commit or the dev server publish them. Check in each checkout: `ls design/prototype`.
+- Confidence: high
+
+### D1-13 Fallback for bot tags without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: the tags bot-v1 to bot-v13.
+- Places: `tools/bot-release.sh:56` (the line that prints `none` in `manifest_hash_at`). Callers `:202`, `:242`, `:252`.
+- Proof: I asked each `bot-v*` tag with `git cat-file -e`: bot-v1 to bot-v13 lack the file, bot-v14 to bot-v24 have it. The script asks only for the pinned tag, now bot-v24, and the number only rises. In: d64a5542 (2026-11-29, #847).
+- Must keep working: the check has to fail when the file is missing. Without line 56 `git show` fails inside a pipe under `pipefail`. In the comparisons of `:202`, `:242` and `:252` the exit code of `$(...)` is ignored, but the hash of an empty text differs from the real one, so the check still fails, with the same message and one extra Git error line.
+- Needs a step first: none
+- Confidence: high
+
+### D1-14 Key sign-in to the Chrome Web Store
+- Kind: removal, my choice
+- What / which older thing it serves: sign-in with a stored service account key, kept as a second way beside the short-lived token.
+- Places: `tools/extension-store-access.ts:1` (`createSign`), `:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24`, `:30-32` (`ChromeSignIn`), `:52` (`GoogleTokenSchema`), `:68-74`, `:77` (second half of the text), `:177-202` (all of `chromeAuthorization` but the token line; its `scope` argument goes too); callers `tools/extension-chrome-upload.ts:208`, `tools/extension-store-status.ts:77`; `tools/extension-stores.ts:98-105` (`unusedChrome`); `.github/workflows/release.yml:357-358` and the second half of the condition on `:339`; `.github/workflows/extension-stores.yml:69-70` and the condition on `:53`; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: the doc says "The key secrets are only a fallback. The submission of 0.9.1 on 2026-12-27 used the token." Both ways came together in 51089814 (2026-11-28, #867), so this is a spare way and not an older format. `git grep` finds no test of it.
+- Must keep working: the token path, the Firefox JWT (`encodedJwt`, `issuedNow` stay), and the filter that keeps other stores' variables from `wxt submit` (`OTHER_STORES`).
+- Needs a step first: yes. In the repository settings confirm that the variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set, run the daily status workflow once by hand (it only reads), then remove the two key secrets there and the key in Google Cloud. Today a missing variable falls through to the key; afterwards the job stops and names the missing sign-in.
+- Confidence: high for the places, medium that it belongs in this clean-up. The owner loses a spare way in when Google's token exchange fails.
+
+### D1-15 `release` branch that does not exist yet
+- Kind: removal
+- What / which older thing it serves: the very first run of the release workflow.
+- Places: `.github/workflows/release.yml:189` and `:191` (the `if git show-ref` around the ancestor check on `:190`).
+- Proof: `git ls-remote --heads` on the public repository on 2026-12-31 shows `refs/heads/release`. The README button and `self-hosting.md:242` need the branch, so it cannot go away. In: 17cbeb07 (2026-11-17, #557).
+- Must keep working: the refusal when `release` is not an ancestor of the tagged commit. Without the `if`, a missing branch stops the job, which is the safer answer.
+- Needs a step first: none. The checkout of this job uses `fetch-depth: 0` (`:185`), which fetches every branch, so `origin/release` is there.
+- Confidence: high
+
+### D1-16 Two environment variables of the `wrangler` command
+- Kind: removal
+- What / which older thing it serves: `wrangler deploy --dry-run`, which this script ran before 2026-12-25.
+- Places: `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`), `:24` (`WRANGLER_SEND_ERROR_REPORTS`).
+- Proof: the script runs `cf deploy --dry-run`. A text search of every `.js`, `.mjs` and `.cjs` file of the installed packages finds neither name. The same search finds `WRANGLER_SEND_METRICS` in `cf` 1.4.0, so the search works. No `wrangler` package is installed. In: d32b5833 (2026-12-11, #1004); `cf` came with 10a9d8e9 (2026-12-25, #1213).
+- Must keep working: `:21` `CLOUDFLARE_CF_FETCH_ENABLED`, `:23` `CF_SEND_TELEMETRY`, `:25` `WRANGLER_SEND_METRICS`, and `WRANGLER_OUTPUT_FILE_PATH` in `tools/live-deploy.sh:56`; `cf` reads them.
+- Needs a step first: none
+- Confidence: high
+
+### D1-17 The words of three 403 answers may not change
+- Kind: unsure
+- What / which older thing it serves: the installed bot script, which compares English sentences.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence), `bot/scripts/threadsift.sh:47` (`refused_with`), `:57-60` (its four uses).
+- Proof: `src/core/contract/error-wire.ts:33-35` (`scopeRefusal`) sends `{ error, scope }`, so for the two scope refusals (read, delete) the script could read `scope` today. The third (`src/features/ai/http/bot-install-routes.ts:32-33`, only the token of Bot setup reports the install) is told by its sentence; I found no `code` for it. Rule in: 3f025dee (2026-12-24, #1155).
+- Must keep working: the different words that the script prints for these answers.
+- Needs a step first: yes. A bot release whose script reads `scope`, and a `code` on the third answer, installed before a sentence changes. Do it with D1-4 and D1-11.
+- Confidence: low that this is compatibility code. The rule protects an installed copy from a changed sentence, but today's script needs the sentences too. The owner's decision to change the script settles it.
+
+### D1-18 Texts that name removed things
+- Kind: removal
+- What / which older thing it serves: nothing; readers of today's build cannot know what is meant.
+- Places:
+  - `docs/architecture/ai-tasks-and-providers.md:34`: "because that would be the removed Pins". Pins exist nowhere else. d33f7b97 (2026-12-30, #1448).
+  - `tools/checks/writes/derived-rows.ts:183`: the reason "a merged Restore keeps the tasks of the library it adds to". Restore takes only an empty library (`docs/testing.md:55`), so no merge exists. The exemption itself may still be needed, because `tablesUnit` changes `databaseIdentity` through `libraryRenamed`; run `pnpm run check:stored-state` after a try without it, else write a true reason. 15868267 (2026-12-28, #1384).
+  - `test/check-automation.test.ts:81`: a sample with `wrangler d1 migrations apply`. The other samples use `cf`. The pattern in `tools/checks/automation.ts:25-26` does not depend on the word.
+- Proof: `git grep` for each name; see each line.
+- Must keep working: the rules around these words.
+- Needs a step first: none
+- Confidence: high for the texts, medium for the exemption
+
+## Looked old but stays
+
+- `tools/live-deploy.sh` rollback (`:74-79`) and `test/live-deploy.test.ts`: puts the previous version back when today's deploy fails its check, and refuses to go behind a migration.
+- `docs/architecture/ci-releases-and-rollback.md:85-137`, Which build an Instance runs: normal diagnosis; one clause is in D1-8.
+- `.github/workflows/update-from-upstream.yml` and `self-hosting.md:236-244`: the normal update of a GitHub copy. "If your GitHub copy has no update workflow" stays, because the button's copy can lack workflow files (the text before 764c2ebd, 2026-12-14, said so).
+- `self-hosting.md:179`, a deploy command without `--force`: a person can skip step 4 of the README's button install today (`README.md:105`).
+- "A patch release never carries a migration" (`ci-releases-and-rollback.md:146`) and its check through `tools/release-git.ts`: protects who follows a moving image tag; part of a normal release.
+- `superseded` and the moving image tags in the release workflow: order of two releases that run now.
+- `tools/extension-alone.ts`, `extension_version`, `ci-releases-and-rollback.md:157-163`: the only way to the stores until v1.0.0. It refuses to run once a stable tag exists, so it is dead code after v1.0.0; remove it then.
+- `cancelOlderReview` in `tools/extension-chrome-upload.ts:124`: a pending store review of a lower version is a real state today.
+- `Containerfile:26`, link `/app/.data` to `/data`: an empty `DATA_DIR=` counts as unset and must land on the volume (7451bfcd, 2026-11-20, #674).
+- `.gitignore:21` and `.dockerignore:20`, `.wrangler`: the installed `cf` 1.4.0 still has code that creates `.wrangler/tmp`, and it reads `.wrangler/deploy/config.json`. I did not see a run create the folder.
+- `tools/checks/automation.ts:26`, `d1 execute`: catches a forbidden command in a script. It supports nothing old.
+- `tools/checks/library-change-triggers.ts`: writes the triggers that any new table or a new baseline needs.
+- `tools/checks/table-owners.json`: every listed file and table exists.
+- `docs/architecture/decisions-and-evidence.md:102-104`, Worker migrations: the runner stays.
+- `decisions-and-evidence.md:28`, the Grok CLI is no X reader: an owner's decision about today's readers.
+- `development-environment.md:14`, no return to the hook shims of prek: a decision with its reason; no old hook is supported.
+- `GLOSSARY.md` `_Avoid_` words such as Proposals, Summary, Read state (`:107`, `:123`, `:127`, `:171`): naming guidance for new text.
+- `extension-and-threadsift-bot.md:35-37`, fixed file names, no move back, staged skill: how the current updater works. Whether the bot's `older` answer is still wanted is a question for the bot angle.
+- `extension-and-threadsift-bot.md:20-21`: store rules for version numbers.
+- `docs/architecture/database-and-search.md:65` and `tools/case-folding`: built for the current Unicode version.
+- Restore's `other-release` and `other-build`, and `docs/architecture/export-backup-and-restore.md:26` (`copy_layout`): refusal, and a new copy after a schema change.
+- `pnpm-workspace.yaml` overrides and patches, `renovate` rules: each names a package version in the lockfile.
+- `.git-blame-ignore-revs`, `.gitattributes`: serve Git, not an older build.
+- `.claude/skills/typescript-best-practices/references/patterns.md:294-295` ("don't break old clients", "versioned blob"): general advice in a copied skill. It conflicts with `AGENTS.md:46`, which wins; the owner may cut the two lines.
+- `AGENTS.md:37-45` (late answers, stale tabs, sessions): races inside today's build.
+- `roadmap.md:3`, "The full earlier criteria: `git show 45209431:roadmap.md`", and `:83`: pointers into history.
+- `design/system/styles/fallback-faces.css` and the word fallback in `DESIGN.md`: fonts while the real one loads.
+- `.claude`, `.agents`, `.codex`, `.mcp.json`, `.vscode`, `.impeccable`: name only current tools; every token named in `.impeccable/design.json` exists in the code.
+
+## Covered
+
+- Went through in full: all workflows and actions, git hooks, `Containerfile` and ignore files, `cloudflare.config.ts`, `drizzle.config.ts`, release, bot-release, deploy and store tools, devenv files, renovate, `pnpm-workspace.yaml`, `oxlint.config.ts`, vite, vitest and playwright configs, the checks in `tools/checks/` with their exception lists, all of `docs/`, AGENTS.md, README, GLOSSARY, PRODUCT, DESIGN, SOURCE_CODE_REVIEW, roadmap, the bot's docs and skill, `skills/threadsift-api`, and agent settings.
+- Partial, by word search only: `tools/checks/writes/*-findings.ts`, `write-graph.ts`, `source-*.ts`, `check-screens.ts`, `test-network-guard.ts`; `tools/ui-notes`, `screenshots`, `sample-instance`, `readme-images`, `social-preview`; most of `tools/extension-chrome-*.ts`; `design/system` sources; `extension/store-listing.md`; the bodies of the `codebase-design` and `ub-mode` skills; `CHANGELOG.md` from line 46; `CLA.md` from section 5. `devenv.lock` was not read.
+- Not verifiable here: names of the owner's Cloudflare resources, repository variables and secrets, the installed bot version, files in the owner's checkouts.
+- Failed searches: one search of `cf`'s bundle for `.wrangler` stopped at a pattern limit; an earlier one gave the two places named above. No check, test or tool was run to prove a removal.

@@ -1,0 +1,41 @@
+# Theme 18, hunt round 1
+
+Checked at d87f10a4. Nothing was run; the places were compared by reading the code and by searches over the whole repository.
+
+## Covered
+- P12-2 -> T18-1
+- P22-16 -> T18-2
+- P31-11 -> T18-1 (the reserved name goes with the cursor, and stays if the cursor stays)
+- P34-9 -> T18-1
+- P34-14 -> T18-1 (`test/table-rows.ts:137` is deleted there)
+- Q10-6 -> T18-1
+- Q10-18 -> T18-3 (`ItemList`) and T18-1 (`ImportState`)
+- Q11-5 -> T18-1
+- Q11-6 -> T18-1
+- Q14-13 -> T18-3 (`ItemList`, `HighlightsPage`) and T18-1 (`ImportState`)
+- Q2-7 -> T18-1 (its small choice is the paragraph "If the owner decides to keep the cursor")
+- Q4-7 -> T18-1
+- Q7-10 -> T18-1 (same paragraph)
+- Q7-11 -> T18-1 (two of its places are wrong: `test/import-list.test.ts` uses only `BATCH_LINKS_MAX`, and `restore-cell-schemas.ts` only `BookmarkWindowSchema`; neither changes)
+- Q8-4 -> T18-1
+- Q8-5 -> T18-1 (same paragraph)
+- Q9-10 -> T18-2
+- Q9-11 -> T18-1
+
+P02-16, P22-18, P27-1, P31-10, Q5-13, Q6-11, P27-9 and Q11-17 are in the changes below. All their places are in the entries already.
+
+## Changes to known entries
+### CHANGE T18-1
+- From: P02-16, P22-18, P27-1, P31-10, Q5-13, Q6-11 (all say "unsure", because the API document offers `import` to agents)
+- Correct: the proof says that an agent can store a guarded cursor "but is never told how to read it, or its `updatedAt`, back". That is right only for `updatedAt`. The text of the batch call says "The answer holds the cursor stored now" (`src/features/paste/http/batch-routes.ts:41`). A batch with `previous: null` for a name that exists changes nothing and answers the stored text (`src/features/paste/core/import-cursor.ts:31-32` and `:64-66`). So an agent that reads only `/api/v1/openapi.json` can store a cursor, overwrite it without a check and read it back. What it cannot do from that document is the guarded move, which needs `updatedAt` from `GET /api/imports/{name}`.
+- Verdict: unchanged, "delete after a step". The feature does work for an outside caller, but both clients it was made for are gone and nothing in the repository sends it. The one open question of the six candidates, whether a script of the owner's uses it, is answered by the check in step 2 of the entry: every save with `import` leaves a row with its name and time in `imports`.
+- Add "What you lose": a script of your own could no longer keep its position on the Instance in the same call as its batch. It can keep the position itself. Sending a batch again is safe, because links in the library answer `known`.
+
+### CHANGE T18-2
+- From: P27-9, Q11-17
+- Correct: Q11-17 asks for a step first, that the stored window was saved by bot-v24 or converted. No step is needed. The former migration `0025_bookmark_window.sql` (b18827cf, 20 December 2026) copied the old row only when it had at most 20 pages, 100 ids in each page and 30 digits in each id. The API and a Restore check the same limits. This also answers P27-9, which notes that the CHECK of the table does not limit the ids in each page: no writer, old or new, could store a longer page.
+- Correct: both want the script to stop on a window it cannot read. The simpler line of the entry does not stop at once. A window of another form could only end in a refusal (400) when the run saves its window, as the entry says. An extra check at the start would be a new refusal for a case that cannot happen.
+- Verdict: unchanged
+
+## New entries
+None.

@@ -1,0 +1,131 @@
+## Covered
+Places were compared one by one with the known entry. Where a second entry is named, it holds the remaining place.
+- P01-1 -> T01-1 (the files, the rewrite of `d1_migrations` on each kept database)
+- P01-13 -> T05-2 (tool), T05-1 (rollback half), T05-3 (`database-and-search.md:34-41`), T05-4 (`:44-46`)
+- P09-17 -> T05-5
+- P11-9 -> T05-14
+- P23-15 -> T05-3
+- P23-16 -> T05-2, T05-1
+- P23-17 -> T05-6, T05-1 (`:191-192`), T28-8 ("the Extension ... versions this Instance expects")
+- P23-18 -> T05-9, T05-10 (`decisions-and-evidence.md:104`)
+- P24-1 -> T05-1
+- P24-2 -> T05-2
+- P24-4 -> T05-10
+- P26-1 -> T05-11
+- P26-2 -> T05-9
+- P26-3 -> T05-10 (one place it adds, `ci-releases-and-rollback.md:53`, stays: see the change to T05-10)
+- P28-10 -> T05-10 (the raw "unsure" is settled there: the check stays while the migration step stays)
+- P28-11 -> T05-5
+- P31-14 -> T05-9
+- P36-2 -> T05-8
+- P37-3 -> T05-7
+- Q10-21 -> T05-4 (`database-and-search.md:44-46`), T05-6 and T05-1 (rollback lines), T05-5 (`export-backup-and-restore.md:36`)
+- Q13-3 -> T05-14
+- Q13-8 -> T05-3, T05-7 (`AGENTS.md:46`; `AGENTS.md:26` stays there with a reason), T08-7 and T08-11 (`CHANGELOG.md:15`)
+- Q13-9 -> T05-2, T05-1
+- Q13-16 -> T05-14
+- Q5-12 -> T05-3, T05-2, T05-4
+- Q6-14 -> T05-14
+- Q7-15 -> T05-9
+- Q9-17 -> T05-5
+- Q9-20 -> T05-14
+- Q9-25 -> T05-11
+
+Not covered, handled below: Q13-10 (change to T05-1 and T05-6), P13-2 (R1-T05-1), P25-5 (R1-T05-2), Q9-24 (R1-T05-3, change to T05-11).
+
+## Changes to known entries
+### CHANGE T05-1
+- From: Q13-10
+- Add places:
+  - `docs/architecture/ci-releases-and-rollback.md:181`, last sentence (`"Before you update" in the changelog names the oldest build that works with the newest migrations.`): delete here too, if T05-6 does not delete the whole section
+  - `docs/architecture/ci-releases-and-rollback.md:141` ("the rollback floor, "): delete here too, if T05-6 is not chosen
+- Correct: T05-1 and T05-6 split the guide so that these two places go only with T05-6. They also have to go when the owner keeps the plain way back (`:183-190`), because `CHANGELOG.md` names no such oldest build. T08-9, the same thing in theme 08, already lists both.
+
+### CHANGE T05-6
+- From: Q13-10, Q10-21
+- Add places:
+  - `docs/architecture/ci-releases-and-rollback.md:137` ("A deploy or rollback from the dashboard or the CLI leaves no run."): stays. It tells when the newest gate run does not show what the demo runs, and Cloudflare's dashboard offers a rollback whatever the guide says
+- Correct: nothing. Q13-10 names a smaller cut that fits the advice of the entry: delete `:191-192`, the last sentence of `:181` and "the rollback floor", and keep `:183-190`.
+
+### CHANGE T05-9
+- From: P13-2
+- Add places:
+  - `docs/architecture/ci-releases-and-rollback.md:52` ("A deploy error does not prove that the new version is not live ..."): stays. Line `:136` links to this section for it, and the fact is true without the rollback
+  - After this change nothing reads the column `applied_at` of `d1_migrations` any more: see R1-T05-1
+- Correct: nothing
+
+### CHANGE T05-10
+- From: P26-3
+- Add places:
+  - `docs/architecture/ci-releases-and-rollback.md:53` ("A failed migration rolls back alone. The earlier files of the same run stay applied."): stays. It is equally true when the Worker migrates itself, because `apply` in `src/targets/worker/migrate.ts:43-48` puts each file in a batch of its own
+- Correct: nothing
+
+### CHANGE T05-11
+- From: Q9-24, P25-5
+- Add places: none
+- Correct: the entry says that `beforeFirstStable` (`tools/release-versions.ts:85-88`) stays for `tools/extension-alone.ts:20`. That holds only until v1.0.0 is published. Then `extension-alone.ts` is dead too (R1-T05-2), and the function goes with it. The refusal at `tools/release.ts:82-87`, which the entry uses in its proof, is dead from the same moment (R1-T05-3).
+
+## New entries
+### R1-T05-1 The time of each migration in the ledger (`applied_at`)
+- Verdict: my choice, delete now (only together with T05-9; while T05-9 stays, this stays)
+- Merged from: P13-2 (its rollback part is T05-9, its separate migration step is T05-10)
+- What it is, and which older thing it serves: both targets create the table `d1_migrations` with a column for the time of each migration. Only the live deploy reads it, to decide whether the Worker build from before may come back.
+- Places:
+  - `src/targets/node/database.ts:53` (`applied_at`): delete, with the comma at the end of `:52`
+  - `src/targets/worker/migrate.ts:25` (`applied_at`, in `LEDGER`): delete, with the comma at the end of `:24`
+  - `tools/live-deploy.sh:73-79`: the only reader, goes with T05-9
+  - `docs/architecture/decisions-and-evidence.md:104`, last sentence ("because its rollback must know the time of the last migration"): goes or is reworded with T05-9 or T05-10
+  - Stay: `name` with its `UNIQUE` (`database.ts:52`, `migrate.ts:24`), which refuses the second of two isolates that migrate at once; `id`, by which `cf` sorts (`order by id` also in `test-worker/migrate.test.ts:17`)
+- Proof: `git grep applied_at` finds the two definitions and `live-deploy.sh:74`, nothing else. The app reads only `name` (`database.ts:58`, `migrate.ts:37`, `src/features/backup/core/export-format.ts:161`), and both runners leave the column to its default. The deploy's query came with 5266bb0e (#743, 2026-11-21).
+- What you tried to save it:
+  - The table must fit `cf d1 migrations apply`, which `decisions-and-evidence.md:104` and `CHANGELOG.md:13` allow beside the Worker's own runner. The installed `cf` 1.4.0 creates the same three columns if the table is missing, but it writes only `name` and uses only `name` and `id` of what it reads. Tried on a local D1: after the column was dropped, `cf d1 migrations apply` applied the other eight files without an error.
+  - Tried in a copy without the column: typecheck, `test/d1-migrations.test.ts`, `test/restore-steps.test.ts`, `test/backup-tables.test.ts` and `pnpm run test:worker` pass.
+- Must keep working, and how to check it: two isolates that migrate at once, and a second start that applies nothing: `pnpm run test:worker`, `pnpm test test/d1-migrations.test.ts`.
+- Step first: none. Existing databases keep the column, because the table is made with `IF NOT EXISTS`. It has a default, so inserts go on working.
+- Goes before or with: with or after T05-9, never before it
+- What you lose: a record of when a database was migrated, which helps when you choose the time for D1 Time Travel (`ci-releases-and-rollback.md:190`), and the same table shape as `cf`. My advice is to keep the column: it costs nothing, and a database that `cf` migrates first has it anyway.
+- Rough lines that go: 2
+
+### R1-T05-2 Sending the Extension to the stores alone, before v1.0.0
+- Verdict: delete after a step
+- Merged from: P25-5 (theme 28 of the same round has the same thing as Q9-23)
+- What it is, and which older thing it serves: a manual run of the release workflow can submit only the Extension, at a version below 1.0.0. It serves the time before the first stable release and refuses every call from then on.
+- Places:
+  - `tools/extension-alone.ts:1-27` (`refusalAlone`): delete the file
+  - `test/extension-alone.test.ts:1-34`: delete the file
+  - `tools/extension-stores.ts:5` (import), `:59-68` (`refuseUploadAlone`): delete
+  - `tools/extension-stores.ts:26`: delete `parseVersion` from the import
+  - `tools/extension-stores.ts:29` (`USAGE`): delete "| submit <X.Y.Z>"
+  - `tools/extension-stores.ts:43`: delete ", or with extension_version to submit the Extension alone"
+  - `tools/extension-stores.ts:175-181` (`submit`): rename the parameter `target` to `tag`, and delete `:178-180` (`alone`, `tag`, the call)
+  - `.github/workflows/release.yml:12-15` (input `extension_version`): delete
+  - `.github/workflows/release.yml:353`: `TARGET: ${{ github.ref_name }}`
+  - `.github/workflows/release.yml:8-11` (input `dry_run`): can go as well, because a manual run with it off then only ends in a refusal. Then `:352` is `${{ github.event_name == 'workflow_dispatch' }}`, and `extension-stores.ts:43` says "start the workflow by hand for a sign-in check"
+  - `docs/architecture/ci-releases-and-rollback.md:157-162` (the bullet with its three steps and the paragraph below): delete
+  - `CHANGELOG.md:74`, last sentence ("Before the first stable release, a manual run ... can submit the Extension to the stores alone."): leave it out of the notes of v1.0.0, because nobody can use it from that release on
+  - `tools/release-versions.ts:85-88` (`beforeFirstStable`) and `:10` (`FIRST_STABLE`): delete once R1-T05-3 is done too
+  - Stay: `MAIN_REF` (`release-versions.ts:9`) and the manual run in `tools/extension-crx-sign.ts:107`, which the dry run needs; `Expected.tag` without a value, which the dry run uses too
+- Proof: `extension-alone.ts:20` refuses 1.0.0 and above, and `:23` refuses every version once a stable tag exists. So after the tag `v1.0.0` no input gets through. 132f2f44 (#1369, 2026-12-27) added it and says that "the path closes with the first stable release". Callers: `git grep -E "refusalAlone|extension_version|extension-alone"` finds only the places above.
+- What you tried to save it: today it works and is the only way in the repository to update the Extension in the stores before v1.0.0 (`refuseUpload`, `extension-stores.ts:38-57`, wants a pushed tag). So it cannot go now. After v1.0.0 an update of the Extension alone is not lost, because the tool refuses it already. Tried in a copy without the tool code and the test: typecheck and Oxlint pass, and `submit 0.9.2` is still refused, by `refuseUpload`.
+- Must keep working, and how to check it: the submission for a pushed stable tag, the dry run and the daily status. Start the release workflow by hand on `main` (with `dry_run` on, if the input stays); it uploads nothing. `pnpm run typecheck`.
+- Step first: release v1.0.0 and see it accepted in both stores. Read-only check: `node tools/extension-stores.ts newest` prints `v1.0.0` or a later tag. If you decide that no Extension goes to the stores before v1.0.0, this can go at once; submit any update that your own store-installed Extension still needs first.
+- Goes before or with: R1-T05-3 after the same step; T28-9 changes other lines of `extension-stores.ts`
+- Rough lines that go: 27 of the tool file, 20 in `extension-stores.ts`, 34 of tests, 4 of the workflow, 6 of docs
+
+### R1-T05-3 Release rules for the time without a stable release
+- Verdict: delete after a step
+- Merged from: Q9-24
+- What it is, and which older thing it serves: three special cases in the release tools for version numbers below 1.0.0 and for a repository without a stable tag.
+- Places:
+  - `tools/release.ts:82-87` (`first`: the first stable release must be 1.0.0): delete
+  - `tools/release.ts:164` (`|| beforeFirstStable(app)`): delete. With T05-11 the whole end of `check` (`:164-176`) goes instead
+  - `tools/release.ts:11` and `:16` (imports of `FIRST_STABLE`, `beforeFirstStable`): delete
+  - `tools/release-versions.ts:10` (`FIRST_STABLE`) and `:85-88` (`beforeFirstStable`): delete together with R1-T05-2, which also uses them
+  - `.github/workflows/extension-stores.yml:35` (`if: needs.newest.outputs.tag != ''`): delete. The daily status run skips itself only while no stable tag exists
+  - Stay: the refusals at `tools/release.ts:72-81` (not above the newest tag, or not above the version in `package.json`) and the refusal of a patch without a release of its minor line (`:49-57`)
+- Proof: once a tag `v1.0.0` exists, `first` is always false. `package.json` then carries 1.0.0 or more, because `refuseVersion` accepts only a higher version, so `beforeFirstStable(app)` is always false too. Nothing else uses the two names except `tools/extension-alone.ts`. `FIRST_STABLE` came with bef6b4c2 (#826, 2026-11-28), `beforeFirstStable` with 132f2f44 (#1369, 2026-12-27). The finder mentions tests: there is none for `tools/release.ts`.
+- What you tried to save it: all of it is needed today. No `v*` tag exists and the version is 0.9.2, so without the first rule the command accepts `v0.10.0`, and without the second `check:versions` fails at 0.9.2, because a patch wants a stable release of its line. It is also needed while v1.0.0 itself can still fail: the guide says to delete a failed tag and tag again (`ci-releases-and-rollback.md:147`), and then there is no stable tag for a while. So wait until the release is published, not only tagged. Tried in a copy without `release.ts:82-87` and both names: typecheck and Oxlint pass, and `release.ts v1.0.0 --dry-run` gives the same version changes.
+- Must keep working, and how to check it: `pnpm run check:versions`; `node tools/release.ts v1.0.1 --dry-run` after the release; a dry run with a version that is not above the newest tag is refused.
+- Step first: publish v1.0.0. Read-only check: `gh release view v1.0.0 --repo KyaniteHQ/threadsift --json isDraft,isPrerelease` shows `false` twice.
+- Goes before or with: R1-T05-2 after the same step; T05-11 deletes `release.ts:164-176` whole
+- Rough lines that go: 14

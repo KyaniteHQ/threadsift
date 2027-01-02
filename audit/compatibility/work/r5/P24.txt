@@ -1,0 +1,154 @@
+# P24
+
+### P24-1 `authors` optional on a stored thread, with two empty-list defaults
+- Kind: removal
+- What / which older thing it serves: `StoredThread.authors?` dates from when a thread could come without author profiles (before the X and Reddit thread types were joined). Two readers still fill in an empty list for that form.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`); `src/features/item/core/x-author-rows.ts` `authorWrites` (`{ authors = [] }`)
+- Proof: The only producer of a `StoredThread` is `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`), which always sets `authors: authorSources(...)`. Its callers are `x-api-stored.ts:40`, `x-verify-thread.ts:20` and `readFetchedThread` in `x-thread.ts:237`. `storeThreadMedia` copies the thread with a spread and keeps the field. The one hand-made thread in the tests (`test/write-order.test.ts:61`) sets it too. Make the field required and drop both defaults; no behaviour changes.
+- Needs a step first: none
+
+### P24-2 Check that a thread belongs to an X address
+- Kind: removal
+- What / which older thing it serves: `statusIdOf(job.address) === null` in `storeThreadMedia` skipped the pictures of Reddit threads, which shared this path until 1a54df54 (30 December 2026) removed the reading of Reddit threads.
+- Places: `src/features/item/core/store-media.ts:54` (second half of the condition) and the then unused import of `statusIdOf` at line 1; the thread kind comes from `src/features/source/core/details.ts:28`
+- Proof: Content of kind `thread` is made only by `fetchedThread` (`src/features/item/core/settle.ts:96`). On the path to `storeMedia` its only callers are `x-api-publish.ts:55` and `x-verify-publish.ts:85`, through `settledThread`. The first runs in a job that `xReader.takes` accepted because `statusIdOf(address) !== null`. The second runs in a job whose address is `spellingOf(item)` of an X Item, which by its own comparison parses to the same status link. So the half is always false. Keep the first half, `postText === null`: an X post can have no text.
+- Needs a step first: none
+
+### P24-3 Branch of a page read for a link of another kind than `link`
+- Kind: removal
+- What / which older thing it serves: `detailsOfPage` gives only a title and no content when the link is a post or a repository. That served the time when one page reader also fetched those links (2effa494), before each Source had its own reader (e6696d51).
+- Places: `src/features/source/core/details.ts:120`, the parameter `link` at `:115` with the import of `Link` at `:9`, and `| null` in `titleOnly` at `:79`; argument `parseLink(address)` at `src/features/fetch/core/page-source-reader.ts:36`; argument `parseLink(ADDRESS)` in `test/source-rules.test.ts` `pageRead`
+- Proof: The only product caller is `pageSourceReader`, which `readerOf` picks only when no reader claims the address (`src/features/fetch/core/source-readers.ts:7-11`). `parseLink` returns only the kinds `reddit-post`, `reddit-comment`, `x-post`, `github-repo` and `link`. `redditReader` takes every address whose source is `reddit`, `xReader` every status link and `githubReader` every `github-repo`. What is left is always `link`. A redirect does not matter, because the branch tests the asked address, not `page.url`. The null is then unused in `titleOnly`, because its other callers pass a content. `Found.content` stays nullable: the Reddit title read uses null (`oembed-details.ts`).
+- Needs a step first: none
+
+### P24-4 `details` of the X reader, which nothing can call
+- Kind: removal
+- What / which older thing it serves: `xReader.details` answers "not requested". It fills a field that the interface demands of every reader since e6696d51, although X is read through `read`.
+- Places: `src/features/x/core/x-source-reader.ts:59`; the interface `src/features/source/core/source-reader.ts:21-35` (`details` required, `read?` optional)
+- Proof: `readJob` is the only caller of either function (`src/features/fetch/core/fetch-read.ts:46-52`). It returns `reader.read(...)` whenever `read` is defined, and `xReader` always defines it. Its `details` therefore never runs. Make the interface a choice of one: a reader has `details`, or it has `read`. `NOT_REQUESTED` stays, because `xReader.read` and the page reader use it.
+- Needs a step first: none
+
+### P24-5 Parent and depth of the "more replies" marker
+- Kind: removal
+- What / which older thing it serves: Reddit threads had a "load more" marker below any comment, so the marker carried its parent and its depth. Commit 1a54df54 reduced `moreNode` to one marker at the end, always with parent null and depth 0, but the readers still handle a nested one.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`) and `:126`; `src/core/contract/comment-node.ts:25` (`more` with `...Place`, so `parentId` and `depth` on the wire); maker `src/features/source/core/thread-rows.ts:16-30`
+- Proof: `threadNodesOf` (`src/features/source/core/thread-parse.ts:75-83`) is the only caller of `moreNode` and appends at most one. Every stored `more` row of today's build has `parent_id` null and `depth` 0. So the test in `shownIds` is always true for a `more` row, and its second half never runs. The sent `parentId` and `depth` are constants. `commentLines` (`src/features/item-note/core/item-note.ts`) and the Reader's `use-comment-pages.ts` read them only through the shared shape of all nodes, so the wire part may stay for that shape. The branch in `shownIds` is the sure removal. Keep the marker itself: a partly read X thread makes it.
+- Needs a step first: delete or convert the stored threads of Reddit Items. They can hold nested markers, which would otherwise show although their parent is hidden.
+
+### P24-6 Handing a browser's look to the Instance on first sign-in
+- Kind: removal
+- What / which older thing it serves: Until 2c719f20 (4 December 2026) each browser kept Theme, Style, Card images and Text width only for itself. `POST /api/settings/look/initialize` moves such a browser-only choice to an Instance that holds none.
+- Places: test `test/look-routes.test.ts:43-53`; route `src/features/access/http/look-routes.ts` (the `post` route); `initializedLook` in `src/features/access/core/instance-look.ts`; `initializeLook` in `web/src/look/look-api.ts:21`; `initialized` and the parts `missing` and `filled` of `firstRead` in `web/src/look/look-queue.ts`
+- Proof: The call needs a shared setting that is in the browser's cache (`threadsift.settings`), is not on the Instance and has no waiting choice. Today's build writes a shared setting to the cache in three ways: from the Instance's own answer (`adopt`), after the Instance accepted a choice (`acceptedIntoCache`), or in `commit` of `web/src/look/use-settings.ts:119-125`. `commit` first queues the same choice, which stays in the browser under `threadsift.look-pending.*` until the Instance takes it, and `sendWaiting` sends it at the next start. The look controls stand only on pages that need a session, so nobody picks a look while signed out. With empty storage and today's build the condition cannot arise, except when the browser refuses the waiting entry yet takes the cache entry. Then the choice is already shown as not saved.
+- What is lost: a new, empty Instance at an address where the browser used an earlier Instance no longer takes over that browser's look. It starts with the defaults until he picks one.
+- Needs a step first: open the look settings once on each Instance and check that Theme, Style, Card images and Text width are as he wants them. A value he picks is stored by `PATCH`.
+
+### P24-7 Default for a stored look value that this build does not know
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown stored value, such as the removed Styles `library`, `broadsheet` and `workbench`, into the default. Only an earlier build can have stored one.
+- Places: `src/core/contract/look-contract.ts` `storedLook` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`); caller `lookOf` in `src/features/access/core/instance-look.ts`
+- Proof: `instance_look` is written only by `writeLook` and `initializedLook`, both behind `LookValuesSchema`, a strict object of the current options (`test/look-routes.test.ts:27-41` proves the refusal). A Restore does not write the table (`test/backup-tables.test.ts:34`, `destination-owns`). `knownLook` beside it already drops a value that is not an option, so `knownLook(Object.fromEntries(rows))` can replace the function, and the browser then shows its own default.
+- Needs a step first: on each Instance delete the rows of `instance_look` whose key is not `theme`, `style`, `images` or `width`, or whose value is no current option. Picking a Style, a Theme, a Text width and a Card images value once replaces the values, but leaves rows of removed keys behind.
+
+### P24-8 Helpers that build a library of an earlier schema
+- Kind: removal
+- What / which older thing it serves: The file copies the migrations before a given one, fills that older database and runs the conversion. It serves only the tests of single migrations.
+- Places: `test/migration-fixtures.ts` (whole file: `olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`)
+- Proof: Only `test/one-digest-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/change-scope-migration.test.ts` and `test/tidy-migration.test.ts` import it. All four go with the migrations they test once one baseline is back. `openDatabase` keeps its folder parameter, because `src/targets/node/index.ts:17-20` passes it.
+- Needs a step first: convert his databases with the current chain, then make the one baseline (roadmap item 1)
+
+### P24-9 `words` in the fake page reader of a test
+- Kind: removal
+- What / which older thing it serves: The fake reader still offers `words`, a function the page reader had from aa3de06b until d912940c removed it.
+- Places: `test/source-rules.test.ts`, `readerOf`, the line `words: () => Promise.resolve(words),`
+- Proof: `PageReader` (`src/core/kernel/page-reader.ts`) has `maxHtmlBytes`, `readablePart`, `title`, `article` and `page`, and no `words`. Nothing calls it. The parameter `words` of the helper stays, because the fake article carries it.
+- Needs a step first: none
+
+### P24-10 Unassigned characters dropped from a name for a later Unicode release
+- Kind: unsure
+- What / which older thing it serves: `\p{Cn}` in `DROPPED_FROM_NAME` removes characters that the running Unicode version does not know, so that a later version cannot give a stored Topic or Tag another key.
+- Places: `test/name-identity.test.ts:14` and `:53-58`; `src/core/contract/digest-text.ts:26`
+- Proof: The title of the test names a later release as the reason. On one runtime that never changes, the key of such a name is stable without the rule. A current use is possible: an Export from one install target restored on the other, when their Unicode versions differ, because Restore refuses a key that differs from `catalogKey(name)`. I did not establish whether the two targets differ today. If he removes it, drop only `\p{Cn}` and the second test; the invisible characters stay refused.
+- Needs a step first: none
+
+## Looked old but stays
+- `supportsSonnet56` and `DOCUMENTED_MODELS` (`src/targets/node/claude-code.ts`, `claude-models.ts`): the owner installs Claude Code himself, so its version is outside input, and the fixed list also serves a CLI that does not answer in time.
+- Optional and nullable fields in the schemas for Claude Code and Codex (`claude-code.ts`, `codex-protocol.ts`): answers of outside programs.
+- `reserveCodexHome` accepting entries that are already there and empty (`codex-home.ts`): the reservation of the last start of today's build.
+- `CREATE TABLE IF NOT EXISTS d1_migrations` (`src/targets/node/database.ts`): the migration runner.
+- The refusal of the `get` method in `database.ts`: a guard for the driver's interface, not an old form.
+- `abandonRunning` at the start of the job loop (`job-loop.ts`): a crash of today's build leaves running jobs.
+- `isRedditOrXLink` in `page-source-reader.ts`: no reader claims a subreddit or an X profile.
+- `isByAuthor` comparing names when an account id is missing (`thread-parse.ts`): a thread from the Grok Bot has no account ids.
+- `pathOf` taking both a path and a `file:` address (`fetcher-modules.ts`): two ways the operator may write a plug-in today.
+- The return to the earlier Worker and its migration check (`test/live-deploy.test.ts`, `tools/live-deploy.sh`): part of the normal live deploy after a failed one, for no particular older build. `threadsift-old` in the test is only a second database name.
+- `library`, `plex` and `density` in `test/look-routes.test.ts`: names of removed choices, but the test proves the general refusal of an unknown value and key.
+- `firstOfText` in `related-after-digest.ts`: a second Digest of the same text keeps its Related Items.
+- `noDigestOutcome` and the `absent` read in `related-prepare.ts`: a Digest can go while the pick waits.
+
+## Files
+- /home/user/ts-src/test/link-opening.test.ts: read
+- /home/user/ts-src/test/lint-cases.ts: read
+- /home/user/ts-src/test/list-copies.test.ts: read
+- /home/user/ts-src/src/features/reddit/core/reddit-reader.ts: read
+- /home/user/ts-src/src/features/related/core/related-after-digest.ts: read
+- /home/user/ts-src/src/features/related/core/related-candidates.ts: read
+- /home/user/ts-src/src/features/related/core/related-input.ts: read
+- /home/user/ts-src/src/features/related/core/related-kind.ts: read
+- /home/user/ts-src/src/features/related/core/related-links-dropped.ts: read
+- /home/user/ts-src/src/features/related/core/related-prepare.ts: read
+- /home/user/ts-src/src/features/related/core/related-task.ts: read
+- /home/user/ts-src/src/features/related/core/related-write.ts: read
+- /home/user/ts-src/src/features/source/core/comment-filter.ts: read
+- /home/user/ts-src/src/features/source/core/details.ts: read
+- /home/user/ts-src/src/features/source/core/source-reader.ts: read
+- /home/user/ts-src/src/features/source/core/stored-thread.ts: read
+- /home/user/ts-src/src/features/source/core/thread-parse.ts: read
+- /home/user/ts-src/src/features/source/core/thread-rows.ts: read
+- /home/user/ts-src/src/targets/node/capacity.ts: read
+- /home/user/ts-src/src/targets/node/claude-code.ts: read
+- /home/user/ts-src/src/targets/node/claude-models.ts: read
+- /home/user/ts-src/src/targets/node/cli-capture.ts: read
+- /home/user/ts-src/src/targets/node/cli-process.ts: read
+- /home/user/ts-src/test/list-filters-and-counts.test.ts: read
+- /home/user/ts-src/test/list-fixtures.ts: read
+- /home/user/ts-src/test/live-deploy.test.ts: read
+- /home/user/ts-src/test/look-routes.test.ts: read
+- /home/user/ts-src/test/loopback-server.ts: read
+- /home/user/ts-src/test/lost-answers.test.ts: read
+- /home/user/ts-src/test/made-picture.test.ts: read
+- /home/user/ts-src/test/markdown-tree.test.ts: read
+- /home/user/ts-src/test/migration-fixtures.ts: read
+- /home/user/ts-src/test/missing-text-fixtures.ts: read
+- /home/user/ts-src/test/model-verify.test.ts: read
+- /home/user/ts-src/test/name-identity.test.ts: read
+- /home/user/ts-src/test/network-guard-cases/caught-refusal.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/child-process.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/last-cleanup.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/local-answers.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/resolved-elsewhere.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/vitest.config.ts: read
+- /home/user/ts-src/test/network-guard.test.ts: read
+- /home/user/ts-src/test/node-database-busy.test.ts: read
+- /home/user/ts-src/src/targets/node/codex-boundary.ts: read
+- /home/user/ts-src/src/targets/node/codex-check.ts: read
+- /home/user/ts-src/src/targets/node/codex-cli.ts: read
+- /home/user/ts-src/src/targets/node/codex-home.ts: read
+- /home/user/ts-src/src/targets/node/codex-pictures.ts: read
+- /home/user/ts-src/src/targets/node/codex-process.ts: read
+- /home/user/ts-src/src/targets/node/codex-protocol.ts: read
+- /home/user/ts-src/src/targets/node/database.ts: read
+- /home/user/ts-src/src/targets/node/environment.ts: read
+- /home/user/ts-src/src/targets/node/fetcher-modules.ts: read
+- /home/user/ts-src/src/targets/node/file-store.ts: read
+- /home/user/ts-src/src/targets/node/http-server.ts: read
+- /home/user/ts-src/src/targets/node/index.ts: read
+- /home/user/ts-src/src/targets/node/job-loop.ts: read
+- /home/user/ts-src/src/targets/node/network.ts: read
+- /home/user/ts-src/src/targets/node/operator-code.ts: read
+- /home/user/ts-src/src/targets/node/page-reader-worker.ts: read
+- /home/user/ts-src/src/targets/node/page-reader.ts: read
+- /home/user/ts-src/src/targets/node/ports.ts: read
+- /home/user/ts-src/src/targets/node/setup-code.ts: read
+- /home/user/ts-src/test/node-database-crash.test.ts: read
+- /home/user/ts-src/test/node-environment.test.ts: read

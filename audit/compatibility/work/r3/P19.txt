@@ -1,0 +1,168 @@
+# P19
+
+### P19-1 Coloured dot and hue of a Tag
+- Kind: removal
+- What / which older thing it serves: The dot before a Tag and the colour worked out for it belonged to the look before the Styles of 5218ebc4 (24 December 2026). Today the only place that draws Tags always hides the dot.
+- Places: `web/src/reader/tag-hue.ts:1-14` (`tagHue`, whole file); `web/src/reader/Tags.tsx:3,11` (`data-tag`), `:12` (`<i className="tag-dot" />`); `web/src/reader/reader.css:244-246` (`.rd-filed .tag-dot { display: none }`); `design/system/components.css:52` (`.tag-dot`); `design/system/tokens.css:86-94` (`[data-tag]` rules, `--tag`, `--tag-h`), `:48` (`--tag-c` only, keep `--x-logo`), and the words about them in the comment at `:9-10`.
+- Proof: `<Tags>` has one caller, `web/src/reader/ReaderDigest.tsx:27`, inside `.rd-filed`, and `reader.css:244` hides every dot there for every Style, Theme and width. `--tag` is read only by `.tag-dot`, `--tag-c` and `--tag-h` only by `--tag`, `data-tag` only by the token rules, and `tagHue` only by `Tags.tsx`. The hiding rule came with 5218ebc4. Keep `.tags`, `.tag` and `TopicColorSchema`, which colour Topics and are separate. After the dot is gone, the `gap` in `.tag` has one child left and does nothing either.
+- Needs a step first: none
+
+### P19-2 A captured page matched to an older spelling of the Item's key
+- Kind: removal
+- What / which older thing it serves: `capturesItem` also accepts a page when the stored key only normalizes to the address's key. That serves Items whose `normalized_url` an older build wrote with older rules.
+- Places: `src/features/item/core/captured-page.ts:43`, second half of the condition (`|| identity === parseLink(key).normalizedUrl`); with it `:34` (`!HttpUrlSchema.safeParse(key).success`), which only keeps that `parseLink(key)` from throwing. Callers: `src/features/backup/core/restore-rules.ts:36`, `export-record-line.ts:38`.
+- Proof: f62944a4 names the case in its message ("or to what an older spelling of that key normalizes to"). Today every stored key is an output of `parseLink`, and `parseLink` applied to its own output returns the same text: 152,000 made-up addresses over the special hosts, paths and queries gave no difference. So whenever the second half is true, the first is true too. What stays: the exact comparison, which refuses a page of another Item in Export and Restore.
+- Needs a step first: Convert every `items.normalized_url` that differs from `parseLink` of itself (YouTube addresses saved before 72853412 and 8e9fe1cb, GitHub repository addresses with a query), and merge duplicates. Otherwise an Export with such an Item and a waiting page fails. Make a new Export afterwards, because an older zip can hold old keys.
+
+### P19-3 Finding an Item under an older spelling of its address
+- Kind: removal
+- What / which older thing it serves: The same old keys as P19-2, on the paths of saving, filtering and the Daily budget. Mostly outside this share, listed because the same proof covers it.
+- Places: `src/core/kernel/link-naming.ts:49-98` (`paths`, `candidates`, the `identity` branch of `found`, `addressesOf`, the "best" key in `storedLink`), `:100-113` (`addresses` of `namingOf`), `firstStored`; `src/core/contract/share-addresses.ts` `storedAddressPaths`; `test/kernel-reads.test.ts:238-280` (`MOBILE` stored as a key); `test/item-list-order.test.ts:122-142`; `docs/architecture/speed.md:35`.
+- Proof: 72853412 says "When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact". `storedAddressPaths` returns paths only for YouTube hosts, and for a video the extra one is `m.youtube.com/watch`, a key that today's `parseLink` never gives for a video. `parseLink` is stable on its own output (see P19-2), so the branch for `identity` finds no row that today's build wrote. The tests store such keys by hand. What stays: the exact lookup by `parseLink(address).normalizedUrl` and the short link aliases.
+- Needs a step first: the same conversion of `items.normalized_url` as P19-2. Without it a second Item can be saved for a video that is already in the library.
+
+### P19-4 Second filter over Look values that the schema already checked
+- Kind: removal
+- What / which older thing it serves: `knownLook` drops unknown Styles and keys from an answer or body of a newer or older build (2c719f20: "preserve shared choices from newer clients during initialization"). Behind the strict schema it has nothing left to drop.
+- Places: `web/src/look/look-queue.ts:45` (`knownLook(await initializeLook(...))`); `src/features/access/http/look-routes.ts:31` and `:41` (`knownLook(c.req.valid("json"))`).
+- Proof: `initializeLook` parses with `LookValuesSchema` (`web/src/look/look-api.ts:21-26`), and both routes validate the body with it. That schema is a partial `z.strictObject` of the same enums (`src/core/contract/look-contract.ts:38-40`), so an unknown key or Style is refused before `knownLook` runs, and JSON holds no `undefined`. What rejects such input afterwards: `LookValuesSchema`, with 400 on the server and a failed read in the browser. Keep `knownLook` itself for the values read from localStorage (`look-storage.ts:35,92`) and for picking shared keys (`use-settings.ts:121`, `look-queue.ts:113,206,278`).
+- Needs a step first: none
+
+### P19-5 A browser hands its own Look to an Instance that has none
+- Kind: unsure
+- What / which older thing it serves: The Look lived only in the browser until 2c719f20 (4 December 2026), and this step moved each browser's stored Look to the Instance. In today's build a signed-in pick always goes to the Instance.
+- Places: `web/src/look/look-queue.ts:43-49` (`initialized`), `:187-207` (`missing` and `filled` in `firstRead`), `:134` (`start`, also used by `unchanged`, which stays); `web/src/look/look-api.ts:21-26` (`initializeLook`); route `POST /api/settings/look/initialize` in `src/features/access/http/look-routes.ts:24-32`; `initializedLook` in `src/features/access/core/instance-look.ts`; `test/look-routes.test.ts:43-53`.
+- Proof: A signed-in pick is stored as a waiting choice or kept in memory and then sent with PATCH, so `latest(key)` covers it and `missing` leaves it out. Two cases of today's build still reach the step. A visitor of an Instance in demo mode picks a Look, which stays in the cache only (`web/src/app/App.tsx:32-33` gives `useRoot` no database for a visitor), and then signs in as the owner in the same browser. Or the owner puts an empty Instance at an address where his browser holds a Look. Without the step he picks the Look again once, and until then `firstRead` leaves the cached Look on show in that browser. Whether that is worth the route is the owner's call.
+- Needs a step first: Open each Instance once signed in with the browser whose Look should be kept, or pick the Look again, so that `instance_look` has its four rows.
+
+### P19-6 Names of removed Look settings in the Look test
+- Kind: removal
+- What / which older thing it serves: The test sends the Style `library` and the keys `font: "plex"` and `density: "compact"`, which the old look had and an old tab or script would still send.
+- Places: `test/look-routes.test.ts:27-33` (title "that this release does not have", the three bodies).
+- Proof: `library`, `font` and `density` went with 5218ebc4. No route treats them specially; `LookValuesSchema` refuses every unknown name alike. Refusing stays and so does a test of it, with one made-up Style and one made-up key and without the wording about a release.
+- Needs a step first: none
+
+### P19-7 CSS class `field-area`
+- Kind: removal
+- What / which older thing it serves: The frame of the many-links text area, removed with 623d12bd (30 December 2026).
+- Places: `web/src/frame/page-parts.css:57` (`.field-area` in `:is(.field, .field-area)`), `:70` (`.field-area:focus-visible`).
+- Proof: `git grep field-area` finds only these two lines; no TSX, script, Extension or design file sets the class. Its last element was `className="field-area imp-box"`. Both selectors shrink to the `.field` part.
+- Needs a step first: none
+
+### P19-8 `source` of each Related Item
+- Kind: unsure
+- What / which older thing it serves: The earlier Reader showed the source beside each Related Item. 5218ebc4 removed that, and the field is still read from the database, checked and sent.
+- Places: `src/core/contract/related-contract.ts:3,10`; `src/features/item/core/digest-reads.ts:27` (`source: items.source` in `relatedRows`); `test/related-items.test.ts:45-57` (fourth column of the expectation).
+- Proof: `web/src/reader/Related.tsx` reads only `id`, `title` and `reason`; `use-item-detail.ts:33-35` and `reader-sections.ts:150` read only `id` and the length; the Extension and the bot do not read `related`. Only the test reads it. What keeps it from being a proven removal: `GET /api/v1/items/{id}` is the documented API for agents, and an agent may use the source of a Related Item today.
+- Needs a step first: Decide whether agents should get it. If not, check that no script of the owner reads `related[].source`.
+
+### P19-9 Start of migration 0004: ending old Exports and clearing the change log
+- Kind: removal
+- What / which older thing it serves: Lines 1 to 5 mark running and ready Exports of the earlier build as `replaced`, empty `library_changes` and close their jobs, because those Exports lack the Waiting links.
+- Places: `migrations/0004_waiting_links.sql:1-5`. Lines 7 to 30 (table, index, triggers) are current schema and belong in the new baseline.
+- Proof: On an empty database the three statements touch no row. No other file depends on them. The failure `replaced` itself stays: `src/core/export-runs/export-state.ts:63`, `copy-upload.ts:49` and `export-job.ts:97` set it today.
+- Needs a step first: Bring every Instance to migration 0008, then move its ledger to the new baseline, as for the whole chain.
+
+### P19-10 Unread columns in the test helpers for Related picks
+- Kind: removal
+- What / which older thing it serves: Fields left from tests that 28bc8046 removed.
+- Places: `test/related-pick-tasks.ts:10,11,14` (`id`, `input_revision`, `item_id` in `TaskSchema`) and the same names in the select at `:20`; `:38,39,41` (`id`, `kind`, `attempts` in `JobSchema`) and in the select at `:52`.
+- Proof: The only callers read `state` and `refusal` of a task (`test/related-jobs.test.ts:65-68`) and `state` of a job (`related-jobs.test.ts:12`, `related-picks.test.ts:106`), or compare with an empty list (`related-jobs.test.ts:43,90`). The `order by id` works without selecting `id`.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/look/look-storage.ts:14-36` (`Cache`, `cachedValues`): checks text from localStorage, which can be damaged; it names no earlier form, and a choice missing from the cache is normal.
+- `tools/theme-script.ts:21` and `parseStored`: the fall back to the default serves a first visit with no stored Look.
+- `web/src/look/look-queue.ts:209-218` (`serialQueue` without `navigator.locks`): a container opened over plain HTTP in a home network has no Web Locks.
+- `web/src/look/look-queue.ts:133-156` (`guardFirstRead`) and `removeBefore`: two tabs of one build pick at the same time.
+- `src/features/related/core/related-input.ts:50-58` (`versionsHold`): a Digest changes while the model answers.
+- `test/related-jobs.test.ts:15` "an older Digest" and "An earlier reason" in the Related tests: a Digest from before a Provider was saved and a set from before the next pick, both of today's build.
+- `src/features/item/core/article-images.ts:190-210` (`withSavedImages`): keeps a stored image when a refresh cannot reach its host.
+- `web/src/reader/StoredPicture.tsx:83,86` (`image === undefined`, empty `sourceUrl`): images whose size cannot be read, and images written inline in the page.
+- `src/core/contract/article-embed-links.ts:8` (`/v/` and `/watch/` paths, `platform.twitter.com`): other websites still carry these embeds.
+- `src/features/item/core/captured-page.ts:129` (`onConflictDoNothing`): a Restore step can run again after a crash.
+- `src/core/contract/topic-color.ts:15` (remainder taken twice): plain arithmetic for a number below 0, no older form known.
+- `web/src/reader/post-text.css:145,204` (`-webkit-` forms) and `reader.css:853` (`@supports`): differences between supported browsers.
+- `.github/actions/setup-devenv/action.yml:34` (`restore-keys`): starts from the last package store after a lockfile change, a normal case in CI.
+- `test/related-dropped.test.ts`, `src/features/related/core/related-links-dropped.ts`: withdrawn posts and replaced text are current features.
+
+## Files
+- `/home/user/ts-src/web/src/look/look-queue.ts`: read
+- `/home/user/ts-src/test/look-routes.test.ts`: read
+- `/home/user/ts-src/web/src/look/look-row.ts`: read
+- `/home/user/ts-src/web/src/look/look-storage.ts`: read
+- `/home/user/ts-src/web/src/look/look.ts`: read
+- `/home/user/ts-src/web/src/app/messages.css`: read
+- `/home/user/ts-src/web/src/frame/page-parts.css`: read
+- `/home/user/ts-src/web/src/frame/page.css`: read
+- `/home/user/ts-src/web/src/paste/paste.css`: read
+- `/home/user/ts-src/web/src/reader/post-text.css`: read
+- `/home/user/ts-src/web/src/kit/quote-text.css`: read
+- `/home/user/ts-src/web/src/reader/reader-layouts.css`: read
+- `/home/user/ts-src/web/src/reader/reader.css`: read
+- `/home/user/ts-src/web/src/look/setting-ids.ts`: read
+- `/home/user/ts-src/web/src/settings/settings.css`: read
+- `/home/user/ts-src/web/src/frame/style-parts.ts`: read
+- `/home/user/ts-src/web/src/look/style-pictures.ts`: read
+- `/home/user/ts-src/tools/system-css.ts`: read
+- `/home/user/ts-src/tools/theme-script.ts`: read
+- `/home/user/ts-src/web/src/look/use-instance-look.ts`: read
+- `/home/user/ts-src/web/src/store/use-lookup.ts`: read
+- `/home/user/ts-src/web/src/look/use-save-on-pick.ts`: read
+- `/home/user/ts-src/web/src/look/use-settings.ts`: read
+- `/home/user/ts-src/web/src/library/waiting-links.css`: read
+- `/home/user/ts-src/web/src/frame/MoreTopics.tsx`: read
+- `/home/user/ts-src/web/src/reader/Related.tsx`: read
+- `/home/user/ts-src/web/src/reader/Tags.tsx`: read
+- `/home/user/ts-src/web/src/frame/TopicLink.tsx`: read
+- `/home/user/ts-src/test/related-candidates.test.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-candidates.ts`: read
+- `/home/user/ts-src/src/core/contract/related-contract.ts`: read
+- `/home/user/ts-src/test/related-dropped.test.ts`: read
+- `/home/user/ts-src/test/related-fixtures.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-input.ts`: read
+- `/home/user/ts-src/docs/related-items.md`: read
+- `/home/user/ts-src/test/related-items.test.ts`: read
+- `/home/user/ts-src/test/related-jobs.test.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-kind.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-links-dropped.ts`: read
+- `/home/user/ts-src/test/related-pick-tasks.ts`: read
+- `/home/user/ts-src/test/related-picks.test.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-prepare.ts`: read
+- `/home/user/ts-src/src/core/schema/related-tables.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-task.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-write.ts`: read
+- `/home/user/ts-src/web/src/reader/tag-hue.ts`: read
+- `/home/user/ts-src/src/core/contract/topic-color.ts`: read
+- `/home/user/ts-src/test/topic-fixtures.ts`: read
+- `/home/user/ts-src/src/core/contract/topic-list-contract.ts`: read
+- `/home/user/ts-src/src/features/catalog/http/topic-list-route.ts`: read
+- `/home/user/ts-src/test/topic-list.test.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/topic-list.ts`: read
+- `/home/user/ts-src/test/worker-page-tags.test.ts`: read
+- `/home/user/ts-src/migrations/0004_waiting_links.sql`: read
+- `/home/user/ts-src/web/src/settings/GithubSection.tsx`: read
+- `/home/user/ts-src/web/src/kit/InternalLink.tsx`: read
+- `/home/user/ts-src/web/src/library/LibraryPage.tsx`: read
+- `/home/user/ts-src/web/src/frame/PageFrame.tsx`: read
+- `/home/user/ts-src/web/src/settings/PageGhost.tsx`: read
+- `/home/user/ts-src/web/src/paste/PagePaste.tsx`: read
+- `/home/user/ts-src/web/src/frame/PagesMenu.tsx`: read
+- `/home/user/ts-src/web/src/kit/PlaceLink.tsx`: read
+- `/home/user/ts-src/web/src/reader/ReaderLink.tsx`: read
+- `/home/user/ts-src/web/src/settings/SettingsPage.tsx`: read
+- `/home/user/ts-src/web/src/reader/StoredPicture.tsx`: read
+- `/home/user/ts-src/web/src/library/ViewLinks.tsx`: read
+- `/home/user/ts-src/web/src/library/WaitingLinks.tsx`: read
+- `/home/user/ts-src/.github/actions/main-head/action.yml`: read
+- `/home/user/ts-src/.github/actions/setup-devenv/action.yml`: read
+- `/home/user/ts-src/.github/actions/setup-pnpm/action.yml`: read
+- `/home/user/ts-src/.github/actions/setup-podman/action.yml`: read
+- `/home/user/ts-src/src/core/contract/article-embed-links.ts`: read
+- `/home/user/ts-src/src/features/item/core/article-images.ts`: read
+- `/home/user/ts-src/src/core/contract/article-media.ts`: read
+- `/home/user/ts-src/test/batch-new-links.test.ts`: read
+- `/home/user/ts-src/test/fetchers/batch.mts`: read
+- `/home/user/ts-src/tools/readme-images/build.ts`: read
+- `/home/user/ts-src/tools/readme-images/capture.ts`: read
+- `/home/user/ts-src/src/features/item/core/captured-page.ts`: read

@@ -1,0 +1,13 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Q13-16 -> T08-3 (`docs/architecture/ai-tasks-and-providers.md:34`), R5-T31-951 and T08-12 ("Proposals" at `GLOSSARY.md:107`: may go as "my choice", nothing breaks if it stays), R1-T04-3 (`roadmap.md:3` and `:83`, stay: they lead to details of work that is not built yet). The find brings no new fact against that last verdict. Its order (the glossary word only after the bot kind `proposals`) is a preference: no code, check or bot reads the glossary line.
+- Y06-12 -> T04-2 (all ten update triggers, with `src/features/item/core/item-revision-triggers.ts:30-31`) and T04-3 (the four delete triggers, and three more). The range `:25-37` in the find is the whole list `PARTS`, with `EVERY_EVENT` at `:24`. Only the lines the two entries name change (`:28`, `:30`, `:31`, `:35`); the other tables still use `EVERY_EVENT`. The find says "unsure", but the code decides it, so "my choice" stays right: at d87f10a4 no `.update(...)` or `onConflictDoUpdate` in `src` names one of the eight tables, and the only generic delete is `src/features/backup/core/restore-undo.ts:59`. Its counter-argument, that `test/library-change-triggers.test.ts` asks for three triggers per table, is wrong: the test compares the database with the generator's output and checks only that every exported table has some trigger (`:63-80`). The lost safety net is already under "You lose" in both entries.
+  - History only, no change to a place or verdict: T04-2 says that the ten triggers serve no known older version. For `item_tags` the find is right that there was one: `.update(itemTags)` stood in `src/core/digest-state/item-tags.ts:59` until f83b25e0 (#1435) removed the merges.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,108 @@
+# Y49
+
+### Y49-1 `link.kind !== "link"` branch of `detailsOfPage`
+- Kind: removal
+- What / which older thing it serves: A page fetch for a Reddit, X or GitHub repository link that keeps only the title. It dates from the time when one page fetcher served every kind of link (2effa494, 6 November 2026).
+- Places: `src/features/source/core/details.ts:120` (branch) and `:115` (parameter `link`, used by nothing else); import of `Link` at `:9`; the argument `parseLink(address)` at `src/features/fetch/core/page-source-reader.ts:36` with the import of `parseLink`; `test/source-rules.test.ts:81` (argument and import).
+- Proof: The only caller is `pageSourceReader.details`. `readerOf` (`src/features/fetch/core/source-readers.ts:10`) returns that reader only when no other reader takes the same address. `redditReader` takes every address whose parsed source is `reddit`, `xReader` every one with a status id, `githubReader` every one of kind `github-repo`. `parseLink` returns no other kind besides `link` (it never returns `article`), so the condition is always false. The dispatch came with e6696d51; the check stayed behind it. A redirect does not matter, because `link` is the stored address, not `page.url`; the checks on `page.url` in `isArticleCandidate` stay. `content: null` stays, `oembed-details.ts:53` uses it; `titleOnly` can then take `Content` without `null`.
+- Needs a step first: none
+
+### Y49-2 `focus` of `Attention`
+- Kind: removal
+- What / which older thing it serves: A flag that told a list row to scroll into view without taking the focus. The earlier look used `focus: false`, for instance after a Paste.
+- Places: `web/src/store/use-attention.ts:6` (field), `:24` (condition); writers `web/src/frame/use-list-actions.ts:143` and `web/src/store/use-return-focus.ts:50`.
+- Proof: The only two writers of a non-null `Attention` pass `focus: true`; every other write is `null`. The last writer of `false` went with 5218ebc4 (#1140). So the condition is always true and only its body is needed.
+- Needs a step first: none
+
+### Y49-3 bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: A Settings state for a bot whose release is newer than the one this Instance expects. It serves an Instance older than its bot: one rolled back, or one that runs beside a newer bot template.
+- Places: `src/features/ai/core/bot-install.ts:40-42` and the import of `releaseNumber` at `:6`; `BotStateSchema` in `src/core/contract/bot-install-contract.ts` (`ahead`); `VIEW_TEXT` in `src/features/ai/http/bot-install-routes.ts`; `stateAhead` and its case in `web/src/settings/bot-update-text.ts:19,44`; `test/bot-install.test.ts:42,57`, and the test "compares releases as numbers", whose subject is this comparison.
+- Proof: The bot installs only the release that its Instance names and never goes back, so a bot and an Instance of today's build give `current`, `skill-waits`, `waits` or `refused`. Only an Instance that is older than the bot reaches `ahead`. `releaseNumber` itself stays: `bot-release-wake.ts:48` uses it, and that wake compares the numbers by itself (`REPORTED_RELEASE < RELEASE`), so it sends nothing to a newer bot.
+- What he loses: After a rollback of the Instance, or with a template newer than the Instance, Settings would say "The bot is on an older release. It will update", which is false. If he removes the state, give `waits` a text that only says the releases differ.
+- Needs a step first: none when Instance and bot are on the same release; otherwise update the Instance first
+
+### Y49-4 test option `secondCandidate` of `relatedLibrary`
+- Kind: removal
+- What / which older thing it serves: A variant of the second candidate Item for tests that no longer exist (added in 5130fbc6).
+- Places: `test/bot-task-fixtures.ts:59` and `:65`.
+- Proof: All callers pass the Instance alone (`ai-task-read-http.ts:19`, `bot-script-world.ts:86`, `bot-task-answer.test.ts:18`, `bot-task-credential.test.ts:31`, `bot-task-steps.test.ts:49`, `grok-bot-provider-runner.test.ts:30`). The last caller that passed it went with 28bc8046 (#1162).
+- Needs a step first: none
+
+### Y49-5 test parameter `attempts` of `openJob`
+- Kind: removal
+- What / which older thing it serves: A start count for Related pick jobs in tests that 28bc8046 removed.
+- Places: `test/bot-task-fixtures.ts:207` and its use at `:216`.
+- Proof: The two callers, `test/bot-task-lifecycle.ts:37` and `test/grok-bot-provider-runner.test.ts:35`, pass two arguments. The `openJob` in `test/restore-finish.test.ts` is another function. `attempts` of `queuedJob` and `openJobOfKind` stays, `job-endings.test.ts:123` and others pass it.
+- Needs a step first: none
+
+### Y49-6 test option `staleRequeues` of `queuedJob`
+- Kind: removal
+- What / which older thing it serves: A start value for the count of stale requeues in tests that no longer exist (added in 45c71e6c).
+- Places: `test/bot-task-fixtures.ts:143` (the name in the `Pick`), `:159` and `:170`.
+- Proof: No caller of `queuedJob`, `claimedNew` or `openJobOfKind` passes it. Tests that need a count set it through `counters` of `test/bot-kinds-fixtures.ts:45,68`, which updates the row itself. The column stays and is NOT NULL without a default, so the insert must then write a literal 0.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/targets/worker/migrate.ts` ledger `d1_migrations`: the live deploy runs `cf d1 migrations apply` first and the Worker then reads the same table; the migration runner stays.
+- `src/targets/worker/migrate.ts` "applied by another isolate": two isolates of the same build can start together on a new database.
+- `src/features/ai/core/bot-install.ts` states `waits`, `skill-waits`, `refused` and the setting `autoInstall`: the normal update of the bot, whose skill is saved only at the next request in chat.
+- `src/features/ai/core/ai-task-writes.ts` purpose `release-wake` with `release`: wakes a bot for the normal update. Roadmap item 3 plans to replace the sample Digest task with a ping.
+- `src/features/ai/core/ai-task-writes.ts` executor `cli`: still right, every Provider besides the Grok Bot is a CLI (Claude Code, Codex).
+- `extension/entrypoints/pages.css:95` `margin: auto` before the `@supports (position-area)` block: the manifest allows Firefox from 140 and sets no lowest Chrome version, so a supported browser can lack `position-area`.
+- `extension/entrypoints/pages.css` `height`, `min-height` and `overflow` of `.ext`: they undo rules of `.app`, which both pages carry too.
+- `pnpm-workspace.yaml` overrides, patch and permissions: every named parent version is in the lockfile, and the patch is for speed.
+- `src/features/source/core/details.ts` `community`: Reddit's embed answer still fills it.
+- `src/core/contract/waiting-contract.ts` `lastTriedAt` null: a link that was never tried.
+- `src/features/access/core/access-refusal.ts`: each code is still given by the server.
+- `src/core/schema/related-tables.ts` index `related_items_related`: serves the cascade when the related Item is deleted.
+- `src/core/jobs/job-waiting.ts`: every exported wake has a current caller, and each optional argument is passed by one.
+- `web/src/base/clock-deadline.ts` `UNKNOWN_DEADLINE`: a reset code whose write this tab remembers after a reload.
+- `smoke/reader-items.ts` `oldname`: an X link that holds another handle than the author's present one, which is input X gives today.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-install.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-task-rows.ts
+- read: ~/.cache/threadsift-compat/src/src/features/source/core/details.ts
+- read: ~/.cache/threadsift-compat/src/web/src/paste/use-shown-card.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-settings.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-deletion.test.ts
+- read: ~/.cache/threadsift-compat/src/test/digest-after-fetch.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/PartsProvider.tsx
+- read: ~/.cache/threadsift-compat/src/smoke/reader-items.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/clock-deadline.ts
+- read: ~/.cache/threadsift-compat/src/test/joined-post.test.ts
+- read: ~/.cache/threadsift-compat/src/test/ai-task-texts.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/use-arrival.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/use-opened.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/lint/bound-encryption.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-task-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/use-search-key.ts
+- read: ~/.cache/threadsift-compat/src/test/search.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/catalog-key-limit.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/guarded-delete-contract.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/waiting-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/AuthShell.tsx
+- read: ~/.cache/threadsift-compat/src/test/digest-prompt.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/use-attention.ts
+- read: ~/.cache/threadsift-compat/src/test/guarded-delete-writes.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-writes.ts
+- read: ~/.cache/threadsift-compat/src/test/worker-adapters.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/related-tables.ts
+- read: ~/.cache/threadsift-compat/src/pnpm-workspace.yaml
+- read: ~/.cache/threadsift-compat/src/web/src/reader/PastedText.tsx
+- read: ~/.cache/threadsift-compat/src/test/batch-results.test.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/worker/migrate.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/http/guarded-delete-route.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/fetch-policies.ts
+- read: ~/.cache/threadsift-compat/src/src/core/jobs/job-waiting.ts
+- read: ~/.cache/threadsift-compat/src/test/search-marks.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/EmptyResult.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/BudgetEdit.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/data/keeping-api.ts
+- read: ~/.cache/threadsift-compat/src/design/system/fonts/LICENSE
+- read: ~/.cache/threadsift-compat/src/test/x-oembed-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/extension/entrypoints/pages.css
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/access-refusal.ts
+- read: ~/.cache/threadsift-compat/src/test/highlight-anchor.test.ts

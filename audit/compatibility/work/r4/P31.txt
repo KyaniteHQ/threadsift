@@ -1,0 +1,169 @@
+# P31
+
+### P31-1 The "different version of Threadsift" message
+- Kind: removal, my choice
+- What / which older thing it serves: a browser tab whose code is of another build than the Instance that answers it. It tells the owner to reload.
+- Places: `web/src/base/version-message.ts:1-9` (`showOtherVersion`, the whole file); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/calls.ts:7` and `:171` (`parsedBody`); `web/src/store/library-deletions.ts:5` and `:32-34`.
+- Proof: `parsedBody` calls it only when the JSON of an accepted answer fails the Zod schema. Web app and Instance share those schemas from `src/core/contract`, so an answer of the same build fits; a proxy page or a cut answer fails earlier, in `response.json()`, and shows no such message. The other caller is the dead `no-route` refusal (P31-2). `AGENTS.md:46` says that nothing serves an older tab before v1.0.0. Afterwards `parsedBody` still throws the schema error and each screen shows its normal failure. `reloadPage` in `web/src/base/module-unavailable.ts` stays, because `ModuleBoundary` uses it after a failed chunk load, which a lost connection also causes.
+- What he loses: a tab left open across any later update shows a plain failure instead of the hint to reload.
+- Needs a step first: none (reload open tabs after an update)
+
+### P31-2 The refusal `no-route` of a delete
+- Kind: removal
+- What / which older thing it serves: an Instance of a build that has no `POST /api/items/{id}/delete`.
+- Places: `web/src/store/delete-api.ts:51-52` (`case 404`); `web/src/store/deletion.ts:16` (`Refusal`) and `:115`; `web/src/store/deletions.ts:146` (silences the notice); `web/src/store/library-deletions.ts:32-34`.
+- Proof: today's route never answers 404. `src/features/item/http/guarded-delete-route.ts:71-116` answers a missing Item with 200 `gone`, and its other answers are 401, 409 and 412; a bad id is a 400. The path is always registered, and a demo refuses with 403. The only 404 on a delete is that of another route, `DELETE /api/v1/items/{id}`, which this code does not call. Without the case a 404 falls into `default` and becomes `refused`, which keeps the Item and shows the normal failure.
+- Needs a step first: none
+
+### P31-3 A delete for an Instance that sends no clock
+- Kind: removal
+- What / which older thing it serves: an Instance of a build that does not send the `threadsift-now` header. The web app then refuses the press with the "different version" message.
+- Places: `web/src/store/deletions.ts:64-68` (the half `this.calls.instanceNow() === null` and the call `refused("no-route")`); `web/src/store/deletion.ts:72-74` (`?? this.calls.now()`); the `null` in `web/src/store/deletion.ts:32` and `web/src/base/instance-clock.ts:4,12-14`.
+- Proof: `src/http/access.ts:170-173` calls `applyClock` on every answer behind the access gate, in a demo too. A delete can be pressed only when `signIn` is known, and that value comes from the `/api/session` answer, whose header `web/src/base/calls.ts:137` has read by then. `ahead` never goes back to null. The fallback in `deletion.ts:73` is dead even today, because `press` has already refused the null case. The check `signIn === null` narrows a nullable value and can stay as a silent `return false`. The header, the offset and `notAfter` stay, because a browser clock can be wrong.
+- Needs a step first: none
+
+### P31-4 Look choices copied from a browser to the Instance at the first read
+- Kind: unsure
+- What / which older thing it serves: browsers that kept Theme, Style, Card images and Text width only in `localStorage`, before commit 2c719f20 (#940) moved them to the Instance. It fills each choice that the Instance lacks from the browser's cache.
+- Places: `web/src/look/look-queue.ts:42-48` (`initialized`) and the `missing`/`filled` part of `firstRead`; `web/src/look/look-api.ts` (`initializeLook`); `src/features/access/http/look-routes.ts` (`POST /api/settings/look/initialize`); `src/features/access/core/instance-look.ts` (`initializedLook`); `test/look-routes.test.ts` ("takes from a browser that opens it for the first time ..."). In this share it is reached through `web/src/look/use-instance-look.ts:25-37`.
+- Proof so far: that commit says "Initialize missing choices without replacing a concurrent pick". Today a signed-in pick is stored as a waiting choice and sent by `sendWaiting` until the Instance takes it, and `firstRead` leaves out keys with a waiting choice, so normal use does not need the copy. A Restore keeps the look of the destination. Two rare cases still reach it: a new, empty Instance behind an address whose browser still holds the look of the library before it, and an Instance whose demo mode is switched off after a visitor picked a look in that browser. In both, removal loses only the copy to the Instance; this browser keeps showing its cached look. No doc found says that either case is wanted.
+- Needs a step first: open each Instance once in the browser whose look should win, or pick the look again afterwards
+
+### P31-5 A stored look value of a removed option reads as the default
+- Kind: removal
+- What / which older thing it serves: rows in `instance_look` with an option that a later build dropped, such as the Styles `library`, `broadsheet` and `workbench` (`CHANGELOG.md:10`).
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`).
+- Proof: both writers take only `LookValuesSchema`, a strict object of today's option ids (`src/features/access/http/look-routes.ts`), and an Export or Restore does not carry the table. So with today's build `safeParse` of a stored value cannot fail. `knownLook` in the same file could read the rows, or a plain parse that fails.
+- Needs a step first: on each Instance pick Style, Theme, Text width and Card images once in today's build, so that every row holds a current value. Rows with keys that no longer exist are ignored by the code; delete them in the one conversion.
+
+### P31-6 `partBytes` in the Restore answers
+- Kind: removal, my choice
+- What / which older thing it serves: a web app whose part size differs from that of the Instance, which only another build can have.
+- Places: `web/src/settings/restore-upload.ts:31,42,58,79,85,111-113`; `src/core/contract/restore-contract.ts:245` (`uploading`), `:281` (`StartedRestoreSchema`), `:283` (second parameter of `partsOf`); `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/http/restore-routes.ts:63,99,108,183`; `src/features/backup/http/restore-route-text.ts:93`; `test/restore-upload.test.ts:66-77`; `test/restore-fixtures.ts:37-43`.
+- Proof: both answers always carry the constant `RESTORE_PART_BYTES`, and no column stores a size. The browser already has the constant: `restore-upload.ts:69` counts the parts for the request with it before any answer arrives. Commit d912940c removed the stored `part_bytes` and kept the field "because the browser cuts the zip with it", but the browser can cut with the constant. The checks `wrong-parts` and `wrong-length` stay and refuse a mismatch.
+- What he loses: a script that uploads a zip by hand reads the size from the API description instead of the answer, and a later change of the size breaks an upload from a tab opened before it.
+- Needs a step first: none (finish or cancel an open upload before the update)
+
+### P31-7 `revokeTokens` may be left out of an owner key reset
+- Kind: removal
+- What / which older thing it serves: callers of the reset route from before commit 15e9d695 (#927) added the field.
+- Places: `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."); `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); `test/owner-key-reset.test.ts:22,50` (optional parameter).
+- Proof: the only caller in the repository is the web app, and both of its forms always send a boolean: `web/src/access/use-log-reset.ts:82-83` and `web/src/access/use-configured-reset.ts:59`, through `web/src/data/access-api.ts:98-100`. No doc, script, bot or Extension calls the route.
+- Needs a step first: none
+
+### P31-8 `dailyBudget` may be left out when a token is created
+- Kind: removal
+- What / which older thing it serves: callers of `POST /api/tokens` from before commit c7e750ab (#341) added the field.
+- Places: `src/core/contract/access-wire.ts` (`CreateTokenRequestSchema`, `DailyBudgetSchema.optional()`); `src/features/access/core/tokens.ts:75` (`dailyBudget = DEFAULT_TOKEN_BUDGET`); `src/features/access/http/access-contract.ts:191` ("it defaults to ..."); tests that create a token without it.
+- Proof: the route takes the owner's session only. The web app always sends a number or null: `web/src/settings/use-token-create.ts:62-68` stops when the field cannot be read and `web/src/data/access-api.ts` (`createToken`) has a required parameter. `tools/extension-save-target.ts:139-143` sends it too. `DEFAULT_TOKEN_BUDGET` itself stays, because `web/src/settings/BudgetField.tsx:18` fills the form with it.
+- Needs a step first: none
+
+### P31-9 Inner fallbacks for a history entry without `back` or `at`
+- Kind: removal
+- What / which older thing it serves: a history entry of another shape, such as `{ from }`, which the web app wrote before commit 5218ebc4 (#1140).
+- Places: `web/src/base/routing.ts:39-41` (`EntrySchema`: the two inner `.catch(null)`, and the `.nullable()` of `at`).
+- Proof: `written` at `routing.ts:47-54` is the only code that writes an entry, and it always writes `back` as text or null and `at` as a number. An entry that the browser makes has the state null, and the outer `.catch({ back: null, at: null })` covers that and every other foreign state. Without the inner ones only an entry with one good and one bad field changes, and nothing writes such an entry. The outer `.catch` stays.
+- Needs a step first: none (close tabs opened before the update)
+
+### P31-10 The attribute `data-sort` on the app's root
+- Kind: removal
+- What / which older thing it serves: nothing found. Each render writes it, and no reader exists.
+- Places: `design/system/settings-table.ts` (`SORT`, `attribute: "data-sort"`); `design/system/tokens.css:4` (comment); written by `rootAttributes` in `design/system/settings.ts` through `web/src/look/use-settings.ts:94` and `web/src/app/use-root.ts:16`.
+- Proof: a search of `web`, `design`, `smoke`, `tools`, `test` and `extension` finds the name only in the table and that comment. `git log -S'data-sort' -- design web/src` has one commit, 8a450418 (#1005), which added it, so no stylesheet ever read it. The list takes its order from `settings.sort`. The type `Row.attribute` has to become optional, or `rootAttributes` has to leave SORT out.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/access/reset-code-memory.ts:27` (`kept.length >= RESET_CODE_MIN`): today's build writes only 43 characters, but the line refuses a damaged stored code, which the Instance would refuse too.
+- `web/src/access/use-log-reset.ts:14-18` (`earlierWrite`, status `history`): a code that this tab asked for before a reload.
+- `web/src/access/use-log-reset.ts:90` (`activateWithinMs === null`): an Instance with a configured reset code answers without a time limit.
+- `web/src/settings/use-restore.ts:273-303` (`useUploadOfEarlierVisit`): an upload that still runs after the owner left Settings and came back in the same tab.
+- `web/src/settings/use-restore.ts:151-170` (`useAccept`): a Restore in another tab can switch the library under this one.
+- `web/src/reader/use-item-detail.ts:38-53` (`useAgreement`): a list row and an Item read at different moments, in one build.
+- `web/src/reader/use-item-detail.ts` and `web/src/store/queries.ts` (`itemRevision: null`): the refusal "changed" of a Highlight removal (`web/src/reader/Highlights.tsx:157`) gives no Item revision.
+- `web/src/app/use-session-view.ts:80-90` (`preloaded`): the first session check is a preloaded request, asked at page start.
+- `web/src/look/use-settings.ts:82` and `design/system/settings.ts` (`parseStored` per setting): today's cache can hold only some of the settings.
+- `web/src/look/use-instance-look.ts:45-48` (`queue.current?.`): a demo visitor can pick a look without a queue.
+- `web/src/kit/use-load-more-focus.ts:12` (`MOVES_FOCUS`): a type mark that makes lists pass the right press handler.
+- `web/src/settings/use-settings-load.ts:14` (`botUpdate`) and `bot/VERSION`: the normal update of the bot; the number only goes up, and an installed bot compares it.
+- `src/features/ai/core/verify-model.ts:60` (`answeredBy` only sometimes): only Claude Code names the models that answered.
+- `web/src/reader/use-failed-picture.ts`, `web/src/kit/use-copy-text.ts:32`: real failures of a picture and of the clipboard.
+
+## Files
+- `/home/user/ts-src/web/src/reader/use-comment-pages.ts`: read
+- `/home/user/ts-src/web/src/access/use-configured-reset.ts`: read
+- `/home/user/ts-src/web/src/reader/use-contents.ts`: read
+- `/home/user/ts-src/web/src/kit/use-copy-text.ts`: read
+- `/home/user/ts-src/web/src/kit/use-countdown.ts`: read
+- `/home/user/ts-src/web/src/store/use-deletion.ts`: read
+- `/home/user/ts-src/web/src/base/use-escape-dismissal.ts`: read
+- `/home/user/ts-src/web/src/reader/use-failed-picture.ts`: read
+- `/home/user/ts-src/web/src/kit/use-file-picker.ts`: read
+- `/home/user/ts-src/web/src/store/use-filters.ts`: read
+- `/home/user/ts-src/web/src/base/use-flow.ts`: read
+- `/home/user/ts-src/web/src/reader/use-focus-moved.ts`: read
+- `/home/user/ts-src/web/src/kit/use-focus-new-rows.ts`: read
+- `/home/user/ts-src/web/src/base/use-form.ts`: read
+- `/home/user/ts-src/web/src/settings/use-github-form.ts`: read
+- `/home/user/ts-src/web/src/grok-bot/use-grok-bot-form.ts`: read
+- `/home/user/ts-src/web/src/base/use-hidden-result.ts`: read
+- `/home/user/ts-src/web/src/store/use-hidden.ts`: read
+- `/home/user/ts-src/web/src/reader/use-highlight-panel.ts`: read
+- `/home/user/ts-src/web/src/highlights/use-highlights-page.ts`: read
+- `/home/user/ts-src/web/src/look/use-instance-look.ts`: read
+- `/home/user/ts-src/web/src/reader/use-item-detail.ts`: read
+- `/home/user/ts-src/web/src/kit/use-key-activation.ts`: read
+- `/home/user/ts-src/web/src/base/use-latest.ts`: read
+- `/home/user/ts-src/web/src/library/use-library-paste.ts`: read
+- `/home/user/ts-src/web/src/library/use-library-view.ts`: read
+- `/home/user/ts-src/web/src/frame/use-list-actions.ts`: read
+- `/home/user/ts-src/web/src/kit/use-load-more-focus.ts`: read
+- `/home/user/ts-src/web/src/access/use-log-reset.ts`: read
+- `/home/user/ts-src/web/src/access/use-login.ts`: read
+- `/home/user/ts-src/web/src/store/use-lookup.ts`: read
+- `/home/user/ts-src/web/src/paste/use-many-links.ts`: read
+- `/home/user/ts-src/web/src/frame/use-masthead-fit.ts`: read
+- `/home/user/ts-src/web/src/store/use-navigation.ts`: read
+- `/home/user/ts-src/web/src/library/use-near-end.ts`: read
+- `/home/user/ts-src/web/src/reader/use-note.ts`: read
+- `/home/user/ts-src/web/src/frame/use-off-choice.ts`: read
+- `/home/user/ts-src/web/src/store/use-open-item.ts`: read
+- `/home/user/ts-src/web/src/store/use-opened.ts`: read
+- `/home/user/ts-src/web/src/paste/use-page-paste.ts`: read
+- `/home/user/ts-src/web/src/kit/use-panel.ts`: read
+- `/home/user/ts-src/web/src/paste/use-paste-field.ts`: read
+- `/home/user/ts-src/web/src/paste/use-paste.ts`: read
+- `/home/user/ts-src/web/src/reader/use-placed-popover.ts`: read
+- `/home/user/ts-src/web/src/base/use-polling.ts`: read
+- `/home/user/ts-src/web/src/reader/use-post-text-root.ts`: read
+- `/home/user/ts-src/web/src/paste/use-pressed.ts`: read
+- `/home/user/ts-src/web/src/base/use-read.ts`: read
+- `/home/user/ts-src/web/src/frame/use-reader-controls.ts`: read
+- `/home/user/ts-src/web/src/settings/use-restore.ts`: read
+- `/home/user/ts-src/web/src/store/use-return-focus.ts`: read
+- `/home/user/ts-src/web/src/reader/use-reveal.ts`: read
+- `/home/user/ts-src/web/src/app/use-revealed.ts`: read
+- `/home/user/ts-src/web/src/app/use-root.ts`: read
+- `/home/user/ts-src/web/src/look/use-save-on-pick.ts`: read
+- `/home/user/ts-src/web/src/kit/use-say-once.ts`: read
+- `/home/user/ts-src/web/src/app/use-search-key.ts`: read
+- `/home/user/ts-src/web/src/reader/use-section-in-view.ts`: read
+- `/home/user/ts-src/web/src/reader/use-selection-draft.ts`: read
+- `/home/user/ts-src/web/src/app/use-session-view.ts`: read
+- `/home/user/ts-src/web/src/settings/use-setting-arrival.ts`: read
+- `/home/user/ts-src/web/src/kit/use-settings-action.ts`: read
+- `/home/user/ts-src/web/src/settings/use-settings-load.ts`: read
+- `/home/user/ts-src/web/src/look/use-settings.ts`: read
+- `/home/user/ts-src/web/src/paste/use-shown-card.ts`: read
+- `/home/user/ts-src/web/src/frame/use-sign-out.ts`: read
+- `/home/user/ts-src/web/src/base/use-ticket.ts`: read
+- `/home/user/ts-src/web/src/base/use-toggle.ts`: read
+- `/home/user/ts-src/web/src/settings/use-token-create.ts`: read
+- `/home/user/ts-src/web/src/settings/use-tokens.ts`: read
+- `/home/user/ts-src/web/src/library/use-waiting-links.ts`: read
+- `/home/user/ts-src/web/src/settings/use-x-settings.ts`: read
+- `/home/user/ts-src/web/src/settings/use-x-token-form.ts`: read
+- `/home/user/ts-src/src/features/ai/core/verify-model.ts`: read
+- `/home/user/ts-src/bot/VERSION`: read
+- `/home/user/ts-src/web/src/base/version-message.ts`: read
+- `/home/user/ts-src/web/src/store/view-text.ts`: read
+- `/home/user/ts-src/web/src/library/ViewLinks.tsx`: read

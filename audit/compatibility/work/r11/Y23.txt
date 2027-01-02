@@ -1,0 +1,127 @@
+# Y23
+
+### Y23-1 `reddit` branch of `thread_comments_source_check`
+- Kind: removal
+- What / which older thing it serves: The CHECK still allows comments of Reddit threads, which builds before #1441 (30 December 2026) stored. Only X has threads now.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`, written by hand because `THREAD_SOURCES` no longer holds `reddit`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2836`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only thing that inserts comments is `threadWrites` (`src/features/item/core/thread-store.ts:149-163`), and it inserts the `threads` row with the same source in the same batch, where `threads_source_check` allows only `x`. Commit 71e9f1fc replaced `listed(THREAD_SOURCES)` with the literal list while it narrowed the sibling CHECK, and migration `0002_one_digest.sql:153` deleted the Reddit rows. So the wide list only avoided rebuilding the table. Afterwards the CHECK reads `= 'x'` like the one on `threads`.
+- Needs a step first: all migrations applied on every Instance (0002 deletes the rows); then the CHECK changes with the new baseline, or with a table rebuild.
+
+### Y23-2 Filters `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: They kept Reddit comments out of the X removal and the X Daily check while both Sources stored threads.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`); `src/features/x/core/x-check-ids.ts:12` (`storedIds`); `src/features/x/core/x-check-locate.ts:86` (`replies`)
+- Proof: Every stored comment has source `x` (Y23-1), so each condition is true for every row. The neighbouring `kind = 'comment'` conditions are needed, because X threads store a `more` row (`src/features/source/core/thread-parse.ts:82`). The `items.source = 'x'` conditions at `x-check-locate.ts:41,116,131` are not part of this entry.
+- Needs a step first: same as Y23-1
+
+### Y23-3 `source` column on `threads` and `thread_comments`, with its composite foreign key
+- Kind: unsure
+- What / which older thing it serves: It told Reddit threads from X threads. Now it holds the constant `x`, and the vocabulary around it has one value.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/core/schema/item-tables.ts:72` (`items_id_source`, the unique index that only these two foreign keys reference); `src/features/item/core/thread-store.ts:45,52,62,90,108`; `src/features/backup/core/backup-tables.ts:36,41`
+- Proof: Apart from the always-true filters of Y23-2 nothing reads the column. What speaks for keeping it: with the foreign key to `items(id, source)` it makes the database refuse a thread on an Item that is not from X, which can matter for a hand-made Restore zip. I found no other check that does this. If that refusal is not wanted, the column, the index and the type go, and a plain foreign key on `item_id` stays.
+- Needs a step first: same as Y23-1; the Export columns change, so take a new Export afterwards
+
+### Y23-4 The token state "unreadable scopes"
+- Kind: removal
+- What / which older thing it serves: Agent tokens whose stored scopes hold a name that today's build does not know. The one such name that an earlier build could store and no migration converts is `reddit`, removed in 1a54df54 (#1438).
+- Places: `src/features/access/core/tokens.ts:13,44-49,54` (`UNREADABLE_SCOPES`, the report `token-scopes-unreadable`); `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102`; `src/features/access/http/access-contract.ts:204` (the sentence on `{"kind":"unreadable"}`); `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:241-286`
+- Proof: `createToken` is the only writer of `scopes` and stores a list that passed `ScopeListSchema` (`tokens.ts:84,94`) or comes from `botTokenScopes`. Tokens are not in an Export or a Restore (commit message of 84605e5b). `migrations/0007_agent_change.sql:13` rewrites `digest` to `change`, but skips every token that holds a name other than read, add, digest or delete, so a token with `reddit` stays unreadable. Only such a token or a damaged row reaches the state. Keep the refusal itself: a value that does not parse must still give no scope, as `?? []` at `tokens.ts:222` does. The list then needs no kind of its own and can show an empty scope list.
+- Needs a step first: on each Instance, revoke every token that Settings shows with "This token has no access because its scopes can’t be read", and make a new one where needed
+
+### Y23-5 Service-account key as second Chrome sign-in
+- Kind: removal
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store, added together with the short-lived token as its fallback (51089814, #867). No older version is involved.
+- Places: `.github/workflows/release.yml:357-358` and the condition `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` at `:339`; `.github/workflows/extension-stores.yml` (the same two secrets and the same condition); `tools/extension-store-access.ts:23-24,32,68-77,182-200` (kind `key`, the JWT exchange, `GoogleTokenSchema`, `CHROME_SCOPES`); `tools/extension-stores.ts:98-102` (`unusedChrome`); `docs/architecture/ci-releases-and-rollback.md`, "The key secrets are only a fallback."
+- Proof: Both jobs run only in this repository. With the repository variable set, the Google step gives the token or fails the job, and `ChromeSignInSchema` takes the token first, so the key branch never runs. The docs say that the submission of 0.9.1 on 2026-12-27 used the token. The branch runs only if the variable is empty, or if someone runs the tool by hand with the key. Without it, a missing token still ends in the `sign-in:` error of `storeAccess`.
+- Needs a step first: check that the variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set (the repository does not show them); then delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`, if they exist
+
+### Y23-6 Submitting the Extension alone, before v1.0.0
+- Kind: unsure
+- What / which older thing it serves: The manual store upload of a version below 1.0.0, so that the slow first review ends before v1. It serves the time before the first stable release, not an older build.
+- Places: `.github/workflows/release.yml:12-15` (`extension_version`), `:353` (the `inputs.extension_version` half of `TARGET`), `:362-367`; `tools/extension-alone.ts` (whole file); `tools/extension-stores.ts:29,43,59-68,178,180`; `test/extension-alone.test.ts`; `docs/architecture/ci-releases-and-rollback.md`, "Before `v1.0.0` the Extension can go to the stores alone"
+- Proof: It can still be used today, because no stable tag exists. `refusalAlone` refuses every version from 1.0.0 on and every version once a stable tag exists (`tools/extension-alone.ts:20-25`), so all of it is dead from the v1.0.0 tag on. The docs say both stores have a listing and that 0.9.1 was submitted this way. Keep the input `dry_run`.
+- Needs a step first: tag v1.0.0, or decide that no further version below 1.0.0 goes to the stores
+
+### Y23-7 Former Topic page addresses in the return-address test
+- Kind: removal
+- What / which older thing it serves: The addresses `/topics` and `/topics/web%2Edev` of the Topic pages, removed in ccddf067 (#1436).
+- Places: `test/address.test.ts:43-44`
+- Proof: The same commit moved `/topics/web%2Edev` from the accepted rows to the refused rows and added `/topics`. `web/src/base/address.ts` has no branch for them, so both take the same path through `libraryForm` as `/unknown` at `test/address.test.ts:45`, which stays and covers it.
+- Needs a step first: none
+
+### Y23-8 Generic import cursor (`import` in a batch, `GET /api/imports/{name}`)
+- Kind: unsure
+- What / which older thing it serves: The Import page for lists of links, removed in 623d12bd (#1443), and the bot's earlier bookmark cursor. The bot now uses the bookmark window in a table of its own.
+- Places: in this share only the assertions `test/token-budget.test.ts:66,76,82,89,101,113`. The feature: `src/core/contract/batch-wire.ts:17,33`; `src/core/contract/import-contract.ts:21-38,64`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:39,284-288`; `src/features/paste/http/import-route.ts`; table `imports` in `src/core/schema/import-tables.ts:7`; `src/features/backup/core/backup-tables.ts:151`
+- Proof: 623d12bd deleted the web code that sent `import` in a batch and read `/api/imports/<name>`. The Extension and the web app name neither now, and the bot script calls only the fixed route `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which `bookmark-window-route.ts` serves from `bookmark_window`. The read route is not in the public API document, which lists only `/api/v1` paths (`test/openapi.test.ts:112-119`). What speaks for keeping it: the field `import` is part of the public `POST /api/v1/items/batch`, so an agent can send it today. The owner has to say whether agents should have it. The budget assertions on saved Items and the 429 stay either way.
+- Needs a step first: check that no script of his own sends `import`
+
+### Y23-9 `dailyBudget` may be left out of `POST /api/tokens`
+- Kind: unsure
+- What / which older thing it serves: A request without the field gets the default of 200. I could not show that an older client was the reason.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); `src/features/access/http/access-contract.ts:191` ("it defaults to ...")
+- Proof: Only the owner's session can call the route, and its one client, the web app, always sends the field (`web/src/data/access-api.ts:146`). Only tests leave it out (`test/agent-token.ts:14`). The default in `src/features/access/core/tokens.ts:75` is needed: `createBotToken` passes no budget (`src/features/ai/core/bot-install.ts:83`), and the web form shows the same number.
+- Needs a step first: none
+
+### Y23-10 `more` rows below a comment
+- Kind: removal
+- What / which older thing it serves: A "more replies" row under a particular comment. Today's only such row stands at the end of the whole thread.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`); found from `COMMENT_KINDS` in `src/core/schema/thread-tables.ts:47`
+- Proof: `moreNode` is the only code that makes a `more` row, always with `parentId: null` and `depth: 0` (`src/features/source/core/thread-rows.ts:16-30`), called once in `src/features/source/core/thread-parse.ts:82`. So the second half of the condition never decides, and `row.kind === "more"` is enough. The kind `more` itself stays: an X thread with missing replies stores it (`src/features/x/core/x-thread.ts:142-152`).
+- Needs a step first: same as Y23-1 (rows of old Reddit threads are deleted)
+
+## Looked old but stays
+- `.github/workflows/release.yml:189` `if git show-ref ... origin/release`: no `release` branch exists yet, so the first stable release needs the skip.
+- `.github/workflows/release.yml:218-228,277-290`: a rerun of a failed `publish` job meets its own version tag, draft or published release.
+- `.github/workflows/release.yml:292` empty `NOTES_START_TAG`: the first release has no earlier tag.
+- `src/features/access/core/tokens.ts:205` `lastUsedAt === null`: a new token has not been used yet.
+- `src/features/item/core/fetch-content.ts:16-31` `TEXT_KEPT`: a new read that finds only a link must not drop the text the Item holds.
+- `src/features/digest/core/digest-job.ts:16-20`: the Item can be deleted or lose its text while the job waits.
+- `src/core/schema/supplied-digest-tables.ts:10` `id` beside the unique `item_id`: a replaced Digest gets a new id, which the currency check compares (`digest-input.ts:48-58`).
+- `src/core/schema/thread-tables.ts:102` `x_authors_picture`: serves the foreign key when a picture row is deleted.
+- `src/core/schema/thread-tables.ts:50` `score`: X likes fill it, and the choice of comments for a Digest sorts by it (`thread-selection.ts:71`).
+- `src/features/github/core/github-rate-limit.ts:22` `FALLBACK_DOUBLINGS`: GitHub can send a limit without a time.
+- `src/features/backup/core/crc32.ts:36` `previous = 0`: the Restore check continues a sum across chunks.
+- `web/src/settings/restore-fingerprint.ts:14,31` page memory and `unknown`: browser storage can be refused or cleared, and another browser can continue an upload.
+- `web/src/reader/dom-projection.ts:60` `projectionIgnore`: set by `XPostByline.tsx:81`.
+- `test/address.test.ts:40-41` `/?refreshed=4`, `/?saved=4`: addresses of today's share target, not canonical pages.
+- `test/x-paid-read-once.test.ts:54` Item with `not-requested` and no note: today's route without any reader stores it (`x-source-reader.ts:69-72`).
+- `test/x-paid-read-once.test.ts:261` `previous` in the limits request: guards against a second tab.
+- `patches/drizzle-orm@0.45.4.patch`: speeds up today's pinned version and supports no older one.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/x-paid-read-once.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-run.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/in-order.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/correction-contract.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/WallPeek.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-near-end.ts`: read
+- `~/.cache/threadsift-compat/src/test/address.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryContents.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/crc32.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-rules.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-budget.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/python-zip.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-rate-limit.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-field.css`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/supplied-digest-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/plain-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SearchField.tsx`: read
+- `~/.cache/threadsift-compat/src/patches/drizzle-orm@0.45.4.patch`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/page-answer.ts`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/release.yml`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/UPSTREAM.md`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/dom-projection.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-view-columns.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-job.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/fetch-content.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/thread-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/tokens.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/restore-fingerprint.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/comment-fold.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-near.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-bookmark-sync.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/read-again.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-page.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/LoadMore.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/base/highlights-page-text.ts`: read

@@ -1,0 +1,29 @@
+## Kept
+### R6-T15-2 Immediate cancellation of a UI notes command
+- Class: B
+- Verdict: delete now
+- Merged from: V23-5
+- What it is, and which older thing it serves: The private command launcher handles a signal already aborted at listener registration. No older version is involved.
+- Places: `tools/ui-notes/show-link.ts:45-46` (`run`), delete line 45 and the leading `else` on line 46. Always attach the one-shot abort listener.
+- Proof: Commit 8a01648e introduced the branch. All four calls supply fresh 30-second timeouts at `tools/ui-notes/show-link.ts:58,66,69,76`. Only `showPort` also supplies a controller, created at line 74. Neither export accepts a signal from the sole caller at `tools/ui-notes/serve.ts:8,16,30`.
+- What you tried to save it: Even a slow spawn cannot let the timer callback run during synchronous Promise setup at `tools/ui-notes/show-link.ts:16-46`. The release callback at lines 78–83 cannot abort until after `run` returns its promise to `held.own`. The resource manager stores the callback and schedules release later at `tools/sample-instance/resources.ts:28-36`.
+- Must keep working, and how to check it: Preserve group termination, forced kill and listener cleanup at `tools/ui-notes/show-link.ts:20-36,46,48-49`. The earlier review reported both TypeScript projects passed after deletion and mocked immediate release and zero-delay timeout each sent group SIGTERM and rejected failed commands. This review traced the callers and checked for source checks referencing the branch. The deletion leaves all symbols and types intact.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one line and one `else`.
+
+## Changes kept
+
+
+## Tidying only
+
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+R6-T15-1 (stays), R6-T15-2 (B), R6-T15-3 (stays)
+

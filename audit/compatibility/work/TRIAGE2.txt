@@ -1,0 +1,5 @@
+# How to do a later round of TRIAGE.md
+
+Read `/home/user/audit-work/TRIAGE.md` first. In later rounds the known entries are spread over several folders, `v1/`, `v2/` and so on. For theme Txx read `Txx.md` in each. A section `CHANGE <id>` in a later folder corrects the entry of that id in an earlier folder and wins over it. New entries there have ids such as `R1-Txx-1`. The list file names all entries with their first verdict; search the folders by id or by `path` (`grep -n`) when a candidate may belong to another theme, before you call anything new.
+Most candidates will be covered. Be exact about the rest: a place that no known entry lists (after the changes) counts as new, also a test, doc or changelog line, if it really has to change. Say in the "Changes" section only what is missing or wrong, not what repeats the entry.
+A "new thing" has to survive a real attempt to refute it. Things that are only style, naming, a small duplication or a harmless defensive check that refuses bad input are "stays".

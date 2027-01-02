@@ -1,0 +1,48 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 3
+
+Checked at d87f10a4. R7-T22-1 was made in a throwaway copy (deleted since).
+
+## Covered
+- H12-17 -> T22-3 with its change in k7 (stays: the inner fallback narrows a nullable callback, so removing it needs other code)
+- U3-42 -> R5-T22-11 (stays) for `gfm-markdown.ts:72` and `cover-excerpt.ts:51`; T31-10 deletes the whole file `web/src/reader/tag-hue.ts`
+- Y03-15 -> R5-T22-5
+- Y14-1 -> T22-2 with its change in k7, and T22-1 for the message
+
+Y54-8, Y22-19, Y39-16 and Y53-13 are new entries.
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T22-1 The flag `saving` in the Extension's popup
+- Class: B
+- Verdict: delete now (small)
+- Merged from: Y54-8
+- What it is, and which older thing it serves: `save` returns at once when a save is already running. No press can cause that, because the only button that starts a save is gone by then. No older version is behind it.
+- Places, all in `extension/entrypoints/popup/main.ts`:
+  - `:20` (`let saving = false;`): delete, with the blank line after it
+  - `:65-67` (`save`: the check, the blank line and `saving = true;`): delete
+  - `:77` (`saving = false;`): delete, with the blank line before it
+  - Stay: `show({ kind: "saving" })` at `:68` and the state `saving` in `extension/lib/state.ts` and `extension/lib/save-state-facts.ts` (R1-T22-2 handles its schema). The `saving` state of the settings page is another thing.
+- Proof: `save` has two callers: the start of the page (`:80`) and the button "Try again" (`:49`). Its first step, before any `await`, is `show({ kind: "saving" })`. That state has the action `none` (`extension/lib/save-state-facts.ts:39-44`), so `replaceControls` takes the button out of the page in the same click (`extension/lib/page-look.ts:39-49`). A new button appears only when the answer is shown, and the flag is cleared in the same step. 9a7f5831 (#1387, 2026-12-28) added the flag to "refuse a second save press". The button was already replaced in the same way in that commit, so the flag was dead from the start.
+- What you tried to save it:
+  - A double click, or Enter held down on the button: the first click removes the button and moves the focus to the title. The next one finds no button.
+  - A press before the first save: the page has no button until the first answer.
+  - Two popups at once: each has its own flag, so it never guarded that.
+  - An error of `show` or `ask`: `ask` rejects into the `catch`, which shows `failed`. The flag plays no part.
+- Must keep working, and how to check it: in the copy `pnpm run typecheck`, oxlint on `extension` and `test/extension-refusals.test.ts` passed. No test runs the popup page itself. With the built Extension, save with the Instance stopped and press "Try again" twice quickly: one new save starts.
+- Step first: none
+- Goes before or with: nothing. It can wait for the next Extension build.
+- Rough lines that go: 7
+
+### R7-T22-2 Null and kind checks in the callbacks of the paste card
+- Class: C. Verdict: stays (tidying only). Merged from: Y22-19.
+- `web/src/paste/use-card-actions.ts:15-20,31-34` narrows `Shown | null` for the types. Binding the callbacks where the state is already narrowed moves the code, and nothing goes away as a whole. R5-T22-8 was judged the same way.
+
+### R7-T22-3 Zero for a missing code point in a test message
+- Class: C. Verdict: stays (tidying only). Merged from: Y39-16.
+- `test/name-identity.test.ts:28` (`shown`) needs the default because `codePointAt` can return undefined by its type. R5-T22-11 was judged the same way.
+
+### R7-T22-4 Any length of random part in the name of a temporary file
+- Class: C. Verdict: stays (tidying only). Merged from: Y53-13.
+- `src/core/contract/file-keys.ts:61` accepts `[0-9a-f]+` where the container writes 24 digits. An exact length only tightens the pattern and removes no code. No older length is behind it: 924acf47 (#85, 2026-11-07), which added the pattern, already wrote names from `TEMPORARY_BYTES`.

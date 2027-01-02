@@ -1,0 +1,90 @@
+# Share Y20
+
+### Y20-1 `OWNER_RESET_CODE` in the pattern of `CodeText`
+- Kind: removal
+- What / which older thing it serves: the alternative `OWNER_RESET_CODE` in `CODE_NAMES`. It marked that name as code in the login and reset texts of the screens before the reset without a shell.
+- Places: `web/src/access/CodeText.tsx:3` (`CODE_NAMES`)
+- Proof: `CodeText` has two callers left, `web/src/access/CodeStep.tsx:57` and `:60`. They pass `SETUP.codeWhereContainer` and `SETUP.codeWhereWorker` (`web/src/base/access-text.ts:7-9`), which hold only `SETUP_CODE` and `Setup code:`. The callers that passed `LOGIN.needsKey`, `RESET.container` and `RESET.remove` were deleted in f9abb515 (#997). The texts that name `OWNER_RESET_CODE` today do not go through `CodeText`. `SETUP_CODE` and `Setup code:` stay.
+- Needs a step first: none
+
+### Y20-2 `withoutSetupCode` of the sample Instance
+- Kind: removal
+- What / which older thing it serves: a filter that takes lines with "Setup code" out of the error output of the sample server. It is a dead second guard; no older version is known that needed it.
+- Places: `tools/sample-instance/instance.ts:90-95` (`withoutSetupCode`), its only use in `:160`
+- Proof: two things each rule the line out. `serverEnv` always sets `SETUP_CODE` (`:109`), and `setupCodeOf` prints a code only when none is configured (`src/targets/node/setup-code.ts:17-22`). That print is also `console.log` (`:12`), so it goes to stdout, which `spawnServer` ignores (`:130`); only stderr is read. Both were already so when 00cd0c87 added the filter. After the removal, `:160` uses `stderr` directly.
+- Needs a step first: none
+
+### Y20-3 `statusId` and `url` in the stored context of an X intake task
+- Kind: removal
+- What / which older thing it serves: two fields that are written to `ai_tasks.context` and required when it is read, but that no code uses. Dead data; no older reader was found.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`); written at `src/features/x/core/x-intake.ts:45`
+- Proof: the context has two consumers. `holds: itemAtGeneration` takes `itemId` and `generation` (`src/features/x/core/x-intake-writes.ts:28-33`), and `describe` takes `language` (`src/features/x/core/x-intake.ts:23`). `botOnlyFace` (`src/features/ai/core/bot-task-kind.ts`) passes it nowhere else. The answer path reads the address from the Item (`src/features/x/core/x-intake-answer.ts:56`, `liveIntakeItem`). `readsItem` (`src/core/ai-tasks/ai-task-state.ts:31`) searches the context only for an `id` beside a `digest`. The bot gets `url` and `statusId` from `input` (`intakeInputText`, `x-intake.ts:46`), not from the context: that `IntakeInputSchema` stays, because `bot/skills/threadsift/SKILL.md:66` uses `input.statusId`.
+- Needs a step first: none. The schema is a plain `z.object`, so the context of a task that is still open parses without the two fields in the schema.
+
+### Y20-4 `created_at` in the fields asked of X for a compliance job
+- Kind: removal
+- What / which older thing it serves: the request names a field that Threadsift never reads. Dead since its first commit, not tied to an older version.
+- Places: `src/core/contract/x-compliance-contract.ts:15` (`JOB_FIELDS`)
+- Proof: `ComplianceJobSchema` (`:19-27`) has no `created_at`, so zod drops it from both answers that use `JOB_FIELDS` (`listJobsCall`, `readJobCall`). No code in `src/features/x` reads it. 337c131f (#963) added the request without a reader. The other five names are used: `name` in `activeOwnJob`, the two URLs and the two expiry times in `src/features/x/core/x-check-step.ts` and `x-check-wire.ts`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/save-wire.ts:13` `replaces`: sent by today's web app (`saveLink` in `web/src/store/api.ts`) when the owner fixes the address of a Waiting link.
+- `src/core/contract/save-wire.ts:17` `gone`: `saveLink` reads it to tell a link that does not open from an invalid one.
+- `extension/lib/refusal.ts:38-42`: `unknown-token`, `too-large` and `unsupported-reddit` under status 400 only complete the exhaustive switch over the shared code list; the codes themselves are sent today.
+- `web/src/kit/confirm-flow.ts:10` event `changed`: sent when "revoke all" finds another token list (`web/src/settings/use-tokens.ts:88`).
+- `src/features/backup/core/restore-lines.ts:11-21` `__proto__`: handling of hostile input, not of an older form.
+- `src/features/backup/core/restore-rows.ts:110-137` `first`, `known`: keep the page of a record that was not inserted away from an Item, for a zip that repeats an id. I found no check that refuses such a zip and no link to an older build.
+- `src/features/backup/core/restore-rows.ts:70` `null` for a column outside the backup: needed for columns that a backup leaves out today, such as `waiting_links.claim`.
+- `src/core/digest-state/digest-source.ts:11` `postText` or `postTextKey`: both are current; a long text is stored as a file.
+- `src/features/item/core/fetch-content.ts:20-31` `keepsHeldText`: a new fetch that finds only a link keeps the text the Item holds.
+- `src/core/x-verifications/x-verification-rows.ts:18` `digest`: carries the Digest of a bot answer to the publish step (`src/features/x/core/x-verify-publish.ts:90`).
+- `src/core/contract/x-compliance-contract.ts:22-26` optional and `nullish` fields: the answers of X vary by the status of the job.
+- `test/typing.ts:3-4` `attachEvent`, `detachEvent`: look like Internet Explorer, but serve React's input handling in the test DOM. I judged this from knowledge of React and did not run the test without them.
+
+## Files
+- `~/.cache/threadsift-compat/src/tools/sample-instance/instance.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-intake-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-task.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/save-wire.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-lookup.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/bindings.d.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/StyleGroup.tsx`: read
+- `~/.cache/threadsift-compat/src/test/database-calls.ts`: read
+- `~/.cache/threadsift-compat/src/test/library-change-triggers.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-lines.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/token-revoke.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/fetch-content.ts`: read
+- `~/.cache/threadsift-compat/src/test/statement-plans.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/LoginScreen.tsx`: read
+- `~/.cache/threadsift-compat/src/test/correction.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-view-columns.ts`: read
+- `~/.cache/threadsift-compat/src/test/claim-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/linear-text.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rows.ts`: read
+- `~/.cache/threadsift-compat/src/test/typing.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-0.svg`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/limits.ts`: read
+- `~/.cache/threadsift-compat/src/test/restoring-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokensSection.tsx`: read
+- `~/.cache/threadsift-compat/src/test/batch-new-links.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-tasks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-ticket.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/CodeText.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderOriginal.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-source.ts`: read
+- `~/.cache/threadsift-compat/src/test/session-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/setting-exceptions.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/FieldAnnouncer.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/data/held-activation.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cell-schemas.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/policy-check.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiNotes.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/index.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/confirm-flow.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/batch-results.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/session-cookie.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-compliance-contract.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/refusal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SwapButton.tsx`: read

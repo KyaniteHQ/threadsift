@@ -1,0 +1,126 @@
+# T10 Small dead parts of Export and Restore: round R3
+
+How this was checked: every place was opened at d87f10a4. The removals of R3-T10-1, R3-T10-2 and R3-T10-3 were made together in a throwaway copy, now deleted. The typecheck, the lint of `src/features/backup`, `check:writes` and `check:stored-state` passed there, and so did 38 test files of Export, Restore and the Daily copy (367 tests). After that, T10-5 was made in the same copy, and `restore-limits`, `restore-lifecycle` and `restore-finish` passed. Not run: the Worker (D1) tests, the browser tests and the full lint.
+
+## Covered
+- P02-6 -> R2-T10-3
+- P10-2 -> T10-2 (all places, and the check of stored rows, are there)
+- P10-10 -> T10-3 (with the R2 correction: the place in `copy-upload.ts` is `:25`)
+- P10-13 -> T10-1 (with the R2 change; the two places in Restore are its refusal and stay). Its other way, a stricter `holdsFileReference`, is not needed: Restore already clears such a name from the row.
+- P11-2 -> T10-11 and T10-12 (with the R2 change, which also covers the other form that the lint rule accepts)
+- P14-13 -> T10-1 (same answer about `holdsFileReference` as P10-13)
+- P16-6 -> T10-10
+- P17-6 -> T10-12 for the words, T10-11 for the filter. The open question about other writers under `items/` is answered in T10-11: there are only two kinds.
+- P23-9 -> T10-4 (with the R1 change)
+- P23-10 -> T10-6
+- P23-11 -> T10-14 (stays, with the R2 change). Its argument, that one build always finds the same file at one position, holds only while the stored bytes are intact. The start is read again from the zip in every step, and this comparison is what notices a damaged header after the check phase.
+- P23-12 -> T10-7
+- P23-16 -> T10-8
+- P24-10 -> T10-8
+- P30-3 -> R2-T10-5
+- P31-6 -> T10-8
+- Q1-12 -> T10-17 (stays; no new fact)
+- Q10-21 -> T10-1
+- Q2-4 -> T10-6
+- Q2-5 -> T10-14 (stays; same answer as P23-11)
+- Q2-16 -> T10-1 (same answer about a stricter check as P10-13)
+- Q2-18 -> T10-7
+- Q3-9 -> T10-10
+- Q8-10 -> T10-10
+
+With a change below: P24-12. New: P10-3, P23-15, P24-8, P36-5, Q3-18, Q10-11.
+
+## Changes to known entries
+
+### CHANGE T10-5
+- From: P24-12
+- Add places: none
+- Correct: P24-12 asks whether the other source, `mappedJobId` (`src/core/stored-files/item-file-objects.ts:207-210`), could go instead, and leaves it unsure. It is the one that stays. The phase `files` writes a row in `item_file_objects` for every stored name that the file store can hold, and those rows stay when the owner deletes an Item during the Restore. The names in `items` and `media` can disappear at that moment. So `mappedJobId` is never lower than `EMBEDDED_JOB_ID`, but the reverse is not true.
+- Correct, "Must keep working": add `test/restore-limits.test.ts:36-54` ("gives no later job a number that a restored file already has in its name"). It is the direct test of this behaviour. P24-12 says it covers `EMBEDDED_JOB_ID`, but it also passes with only `mappedJobId`. I ran it.
+- Verdict changes to: no change (delete now)
+
+### CHANGE R2-T10-5
+- From: no raw candidate. Found while checking P30-3.
+- Correct: this entry and R2-T05-2 are the same thing with the same places. Count it once in the report. R2-T05-2 has the fuller proof.
+- Verdict changes to: no change (delete now)
+
+## New entries
+
+### R3-T10-1 Topics and Tags are exported before the other tables
+- Verdict: delete after a step
+- Merged from: P10-3
+- What it is, and which older thing it serves: an Export reads the tables in the order of `BACKUP_TABLES`, except that `topics` and `tags` are moved to the front. The order has been there since the first Export. Nothing of today depends on it.
+- Places:
+  - `src/features/backup/core/export-records.ts:17` (`FIRST_TABLES`): delete
+  - `src/features/backup/core/export-records.ts:43-44` (in `STREAMS`): both lines become `...Object.keys(BACKUP_TABLES),`
+- Proof: `STREAMS` is used only in `src/features/backup/core/export-slice.ts`, which needs only that the tables come before `item-files` and `changes`. Restore finds its own order from the foreign keys (`RESTORE_ORDER`, `src/features/backup/core/restore-registry.ts`, used in `restore-record-entries.ts:35`). The manifest and the change passes already use the plain order of `BACKUP_TABLES` (`export-format.ts:138`, `:185`; `export-change-records.ts:10`). In: 706087d0 (#396, 2026-11-15), whose design text says "the order is not a parent order; a restore derives that from the foreign keys". It gives no reason for putting these two first.
+- What you tried to save it:
+  - A Topic or Tag that is created, renamed or deleted while the Export runs: triggers log each change, and the change passes write those rows again, whatever the order was.
+  - The calls per slice on Cloudflare: the first call still reads 12 tables ahead. The Export tests, also those that count calls, pass.
+- Must keep working, and how to check it: a complete Export that restores. Tests: `test/export-slices.test.ts`, `test/export-changes.test.ts`, `test/exported-tables.test.ts`, `test/restore-run.test.ts`.
+- Step first: let a running Export or Daily copy end, or cancel it, before the update. The saved position is the name of a table. An Export that had stopped in `topics` or `tags` would go on after them in the new order and leave out the tables from `items` to `related_items` without a word. (Read from `streamPosition`, `export-slice.ts:55-63`; not run.) Check: `select id, stream from exports where state = 'running';` must give no row.
+- Goes before or with: nothing. T10-2 edits `export-slice.ts`, which uses this list.
+- Rough lines that go: 3
+
+### R3-T10-2 The mark "parts released" on a Restore whose Start was refused
+- Verdict: delete after a step
+- Merged from: P24-8
+- What it is, and which older thing it serves: when Start refuses a zip with too many entries, it also sets `parts_released`, and a trigger demands that. Nothing reads the mark on a failed Restore. No older version was found that read it either; it came in this form with the column.
+- Places:
+  - `src/features/backup/core/restore-lifecycle.ts:137` (`startRefused`): `{ failure }`
+  - `src/features/backup/core/restore-lifecycle.ts:59` (`MoveSetting`): drop `| "partsReleased"`
+  - `migrations/0000_library.sql:1217` (`restores_update_guard`): leave the line `OR (OLD.state = 'uploading' AND NEW.state = 'failed' AND NEW.parts_released = 0)` out of the new baseline
+  - `test/restore-lifecycle.test.ts:107`: drop `partsReleased: true`
+  - `test/restore-lifecycle.test.ts:251` and `:256`: drop `parts_released = ?` and its value. The value is there only to satisfy the trigger.
+- What stays: the column, its other lines in both triggers, and its use for a `paused` Restore (`unresumablePartsReleased`, `KEPT_FOR_RESUME`). There it stops a Resume while the cleanup deletes the parts.
+- Proof: the readers are `KEPT_FOR_RESUME` (`restore-lifecycle.ts:82`), `unresumablePartsReleased` (`:156-167`) and `holdingParts` (`src/features/backup/core/restore-parts.ts:43`). Each also asks for the state `paused`, and neither `MOVES` nor the trigger lets a Restore go from `failed` to `paused`. In: 47cd2d3c (#1127, 2026-12-22), where the three readers already asked for `paused`.
+- What you tried to save it:
+  - A crash between the refusal and `removeParts` (`restore-start-clearing.ts:39-42`): the cleanup still finds the parts, because it spares only the parts of `uploading`, `running` and `paused` Restores.
+  - A second tab that sends a part or presses Start at that moment: both ask for the state `uploading`.
+  - A Restore that fails in the check phase never sets the mark, and its parts are cleaned up all the same.
+- Must keep working, and how to check it: a zip with too many entries is refused, its parts go, and a new upload can start. Tests: `test/restore-lifecycle.test.ts`, `test/restore-limits.test.ts`, `test/restore-upload.test.ts`.
+- Step first: each Instance must have the new trigger before or together with the new code. With the old trigger, the changed code cannot refuse a Start: the database aborts the write. Read-only check: `select sql from sqlite_master where name = 'restores_update_guard';` must not hold `NEW.parts_released = 0`. Stored rows need no conversion.
+- Goes before or with: the single new baseline. T04-6 and T06-1 change the same trigger.
+- Rough lines that go: 1, and a word in four places
+
+### R3-T10-3 An unused value handed to the reader of large zips
+- Verdict: delete now (small; behaviour does not change)
+- Merged from: P36-5
+- What it is, and which older thing it serves: `zip64Placement` takes `start` and never reads it. No older version is behind it; it is dead code since the first zip reader.
+- Places:
+  - `src/features/backup/core/zip-directory.ts:37` (`tail`): drop `; start: number`
+  - `src/features/backup/core/zip-directory.ts:78`: `zip64Placement(source, { bytes, end })`
+- Proof: the body (`:39-58`) uses only `tail.end` and `tail.bytes`. In: ee2b375f (#428, 2026-11-15). The typecheck passes without it.
+- What you tried to save it: a place in the zip that should be counted from `start`. The position of the end record comes from the locator itself (`:45`) and already counts from the start of the file.
+- Must keep working, and how to check it: the local `start` in `placementOf` (`:64`) stays, because the read needs it. Run `pnpm run typecheck`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 (two words)
+
+### R3-T10-4 The `id` of the installable web app
+- Verdict: my choice, delete now
+- Merged from: Q3-18
+- What it is, and which older thing it serves: `"id": "/"` tells the browser which installed app this is. It matters only if a later build changes `start_url`.
+- Places:
+  - `web/public/manifest.webmanifest:2`: delete
+- Proof: without `id` a browser takes `start_url` as the identity, and that is `/` as well (`:7`). This is the rule of the W3C manifest standard as I know it; I did not look it up again or try it in a browser. No code, test, tool or doc in the repository names the field. In: 9bc35fc5 (#84, 2026-11-07).
+- What you tried to save it: the Share target and the install itself. They use `share_target`, `scope` and `start_url`, not `id`.
+- Must keep working, and how to check it: the app installs and a shared link arrives. By the same rule, an app that is already installed keeps its identity.
+- Step first: none
+- Goes before or with: nothing
+- What you lose: if you change `start_url` one day, browsers treat the installed app as another app, and you install it again. Keeping the line costs nothing, so leaving it is reasonable too.
+- Rough lines that go: 1
+
+### R3-T10-5 The check that a restored file belongs to its Item
+- Verdict: stays
+- Merged from: P23-15
+- What it is: `file.itemId !== String(owner)` in `restorable` (`src/features/backup/core/restore-file-window.ts:42`).
+- Why it stays: it refuses corrupt state and recognises no old form. P23-15 is right that the check phase already refuses a record whose file name points to another Item (`validFileReference`, `src/features/backup/core/restore-registry.ts:210-215`). But only the check phase does that. The phase `tables` reads the records again from the stored parts and does not validate them again (`tablesUnit`, `restore-records.ts:145-172`, which calls no `lineVerdict`). A part that is damaged in between can therefore bring in a name with another Item's number. This line then counts the file as missing. Without it, one Item could get the picture or text of another. This is the same reason as in T10-14 and T10-16. Read from the code, not run.
+- Rough lines that go: 0
+
+### R3-T10-6 `restoreStarted` gets its condition as a parameter
+- Verdict: stays
+- Merged from: Q10-11
+- What it is: the parameter `ready` of `restoreStarted` (`src/features/backup/core/restore-lifecycle.ts:125-134`). The only product caller passes `EMPTY_LIBRARY` (`src/features/backup/core/restore-start.ts:37`).
+- Why it stays: naming or style only. The condition does real work: it refuses a Start when an Item was saved after the first look. Q10-11 is right about the history: until 11b9f845 (#1434) the caller joined it with "the Obsidian copy is idle". But that half is already gone, and nothing else would go away. The condition would only move from one file to another. `EMPTY_LIBRARY` also lives in `restore-state.ts`, which imports from `restore-lifecycle.ts`, so using it there directly would make the two files import each other. R2-T08-1 is different: its condition is always true.
+- Rough lines that go: 0

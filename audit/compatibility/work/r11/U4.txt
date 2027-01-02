@@ -1,0 +1,359 @@
+# U4: CSS and markup
+
+Tree: main at d87f10a4. Findings come from reading the sources and from scripts; no page was rendered. "Always overridden" means: wherever the markup draws the element, a rule of higher specificity, later order or a later layer sets the same property.
+
+## A. No user at all
+
+### U4-1 Tag colours and the tag dot
+- Kind: removal
+- What / which older thing it serves: each Tag still gets a hue, a colour and a dot, from the look before the Styles redo (#1140), when rows and cards showed Tags with a coloured dot.
+- Places: `web/src/reader/reader.css:244-246` (`.rd-filed .tag-dot { display: none }`), `web/src/reader/Tags.tsx:11-12` (`data-tag`, `<i className="tag-dot">`), `web/src/reader/tag-hue.ts:6` (`tagHue`), `design/system/tokens.css:86-94` (`[data-tag]`, `--tag`, `--tag-h`), `tokens.css:48` (`--tag-c`), comment `tokens.css:9-10`, `design/system/components.css:52` (`.tag-dot`), `components.css:50` (`display`, `flex-wrap`, `gap` of `.tags`), `components.css:51` (`gap` of `.tag`)
+- Proof: `Tags` is drawn only by `ReaderFiled` (`web/src/reader/ReaderDigest.tsx`), inside `.rd-filed`, where the dot is hidden in every Style and band. Only `.tag-dot` reads `--tag`, and only `Tags.tsx` calls `tagHue`. `reader.css:202-210` overrides the layout of `.tags`. Keep `max-width` of `.tags`, the rest of `.tag`, and the phone rule `reader.css:247`. DESIGN.md "Styles" says `data-topic` is the number `tagHue` gives; the web app takes that number from the Item (`digestTopicColor`), so the sentence must change too.
+- Needs a step first: none
+
+### U4-2 Token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: the colour of a flash on a Highlight, which no rule draws any more.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`
+- Proof: nothing in the repository reads it. Its last reader, `--color-highlight-flash` in `theme.css`, went in b3a62fcb (#1416).
+- Needs a step first: none
+
+### U4-3 Class `field-area`
+- Kind: removal
+- What / which older thing it serves: the text box of the removed Import page.
+- Places: `web/src/frame/page-parts.css:57`, `:70`
+- Proof: no markup, test or tool has the class. Its only user, `web/src/import/ImportParts.tsx`, went in 623d12bd (#1443).
+- Needs a step first: none
+
+### U4-4 `.app .bones .it-pic::after { content: none }`
+- Kind: removal
+- What / which older thing it serves: it cancelled a pseudo-element on pictures of an older row list.
+- Places: `web/src/highlights/highlights-page.css:162-164`
+- Proof: no rule in any stylesheet creates `.it-pic::after`. ccddf067 (#1436) moved this rule here from `row-list.css` when the Topic pages went.
+- Needs a step first: none
+
+### U4-5 `.pg-col > p`
+- Kind: removal
+- What / which older thing it serves: the width of a plain paragraph directly in a page column, from the first page layout (#887).
+- Places: `web/src/access/access.css:39-41`
+- Proof: the children of `.pg-col` are fixed, and none is a `p`: `SettingsColumns.tsx` (`nav`, `main`), `BotSetupPage.tsx` (Ghosts or `ol`), `HighlightsMain.tsx` (tools, list, notices in a `div`, `output`), `Unreachable.tsx` (`.acts`).
+- Needs a step first: none
+
+### U4-6 `.reader .nt-field + .nt-text`
+- Kind: removal
+- What / which older thing it serves: a read-only text right after a Note field, from #1140.
+- Places: `web/src/reader/reader.css:902` (first half of the selector)
+- Proof: `.nt-text` is drawn after `.rd-h` (`ReaderMine.tsx:13`), in a Highlight panel (`HighlightAction.tsx:89`) and inside `.nt-newer` (`NoteBox.tsx:40`), never right after a `.nt-field`. The second half, `.rd-h + .nt-text`, stays.
+- Needs a step first: none
+
+### U4-7 Selector members `legend`, `h1` and `h3`
+- Kind: removal
+- What / which older thing it serves: elements that no page draws there now.
+- Places: `web/src/frame/frame.css:246` (`legend`), `web/src/library/library.css:22` (`h1`), `design/system/components.css:64` (`.st-pop h3`)
+- Proof: no component draws a `legend`. The `h1` of the Library is in the masthead, outside `.lib`. The Look panel is the only `.st-pop` and draws no `h3`.
+- Needs a step first: none
+
+### U4-8 `[role="listbox"]` in `PANEL_SELECTOR`
+- Kind: removal
+- What / which older thing it serves: a list popup from the page redo of #1140, which also brought a Base UI Select.
+- Places: `web/src/kit/panel-dom.ts:14`
+- Proof: the app imports only `dialog`, `menu`, `tooltip` and `csp-provider` from Base UI, and no markup sets this role. Selects are native (`PlainSelect.tsx`, `AiProviderFields.tsx`).
+- Needs a step first: none
+
+### U4-9 Class names without a rule: `ps-item`, `rd-count`
+- Kind: removal
+- What / which older thing it serves: hooks of the old paste card and the old comment count in the Reader.
+- Places: `web/src/paste/PasteCard.tsx` (`ps-item`), `web/src/reader/ReaderColumn.tsx` (`rd-count`)
+- Proof: no stylesheet, script, smoke flow, tool or test names them. The elements stay; only `className` goes.
+- Needs a step first: none
+
+### U4-10 Root attribute `data-sort`
+- Kind: removal
+- What / which older thing it serves: a hook for CSS that follows the sort order.
+- Places: `design/system/settings-table.ts` (`attribute: "data-sort"` of `SORT`), the word in the comment `design/system/tokens.css:4`
+- Proof: `SORT` has no `onPage`, so the attribute is written only on `.app` (`web/src/app/App.tsx`). No selector, script, smoke flow, test or tool reads it. The sort setting itself is a feature and stays, so `attribute` must become optional for it.
+- Needs a step first: none
+
+### U4-11 30 Tailwind theme names without a user
+- Kind: removal
+- What / which older thing it serves: #1140 gave most tokens a Tailwind name; these have no user today.
+- Places: `design/system/theme.css`, by line: 9 `--color-acc`, 12 `--color-ok`, 15 `--color-highlight`, 16 `--color-topic`, 18 `--font-brand`, 21 `--font-read`, 23 `--font-quote`, 24 `--font-day`, 25 `--font-points`, 33 `--text-title`, 36 `--text-display`, 37 `--text-brand`, 38 `--text-page`, 40 `--text-day`, 41 `--text-quote`, 42 `--text-points`, 44 `--leading-display`, 46 `--leading-title`, 50 `--leading-read`, 51 `--leading-code`, 52 `--tracking-brand`, 53 `--tracking-display`, 55 `--tracking-title`, 56 `--tracking-day`, 57 `--tracking-quote`, 69 `--container-pop`, 71 `--container-help`, 76 `--radius-card`, 79 `--shadow-card`, 80 `--shadow-pic`
+- Proof: I compiled `web/src/app.css` with the repository's Tailwind and the utilities found in its own `@source` files, then again without each line. For these 30 the output is identical. The tokens behind the names stay, because plain CSS reads them.
+- Needs a step first: none
+
+### U4-12 Tailwind variant `narrow`
+- Kind: removal
+- What / which older thing it serves: a variant from #1140 that no component uses.
+- Places: `design/system/theme.css:84`
+- Proof: same test as U4-11. `medium` and `phone` are used.
+- Needs a step first: none
+
+## B. Tokens whose value does nothing
+
+### U4-13 Token `--shadow`
+- Kind: removal
+- What / which older thing it serves: the small shadow of removed Styles.
+- Places: `design/system/styles/desk.css:49`, `field.css:51`, `gallery.css:48`, `marker.css:52`; its one reader `design/system/components.css:31` (`.skip:focus`); the entry "shadow" in `.impeccable/design.json`
+- Proof: all four Styles set `none`, and the skip button (`.btn skip`) has no other shadow to cancel. `--shadow-lg` is the live token.
+- Needs a step first: none
+
+### U4-14 Token `--acc-lift`
+- Kind: removal
+- What / which older thing it serves: a filter on the accent button in removed Styles (#816, #910).
+- Places: `design/system/tokens.css:71`, `design/system/components.css:25` (`filter`), `.impeccable/design.json`
+- Proof: the only definition is `none`, no script sets it, and no other rule puts a filter on `.btn-acc`.
+- Needs a step first: none
+
+### U4-15 Token `--btn-bg`
+- Kind: removal
+- What / which older thing it serves: the button fill of removed Styles.
+- Places: `design/system/styles/desk.css:48`, `field.css:50`, `gallery.css:47`, `marker.css:51`, `web/src/reader/reader-layouts.css:44`; reader `design/system/components.css:17`; `.impeccable/design.json`
+- Proof: all five definitions are `transparent`, so `.btn` can say `--button-rest: transparent`. The same line in `components.css:27`, `web/src/frame/frame.css:110` and `web/src/frame/page-parts.css:10` then repeats the base, because none of those buttons is also a `.btn-acc`.
+- Needs a step first: none
+
+### U4-16 Token `--page-settings` and the width limit of Settings
+- Kind: removal
+- What / which older thing it serves: Settings once had its own width (1120px before #1140); the token is now `--page-max`.
+- Places: `design/system/tokens.css:53`, `web/src/frame/frame.css:243-245`
+- Proof: the limit is `--page-max + 2 * --edge`, and `--edge` is at least `(100% - --page-max) / 2` (`tokens.css:55`), so the limit is never under 100%. In the narrow band it is 1360px in an app under 760px.
+- Needs a step first: none
+
+### U4-17 Alias `--on-topic-quote`
+- Kind: unsure
+- What / which older thing it serves: a separate text colour for covers, from the six Styles of #1140.
+- Places: `design/system/styles/desk.css:40`, `field.css:42`, `gallery.css:39`, `marker.css:43`; reader `web/src/library/library.css:413`
+- Proof: it has the same value as `--on-topic` in every Style, so the cover could read that. Unsure because DESIGN.md lets a component pick a token by its meaning, which can justify an alias.
+- Needs a step first: none
+
+### U4-18 Topic and stroke tokens in Styles that never read them
+- Kind: unsure
+- What / which older thing it serves: values that exist so that every Style sets the same names.
+- Places: `design/system/styles/desk.css:30-38` (`--topic-0` to `--topic-none`), `desk.css:39` (`--on-topic`); `--stroke: none` in `desk.css:56`, `field.css:55`, `gallery.css:52`
+- Proof: in Desk, `--topic` reaches only `.it-cover`, whose background `web/src/library/library-desk.css:13-15` overrides. Every reader of `--stroke` stands under `[data-style="marker"]`. Unsure because DESIGN.md "Styles" has the current rule that all four set the same names.
+- Needs a step first: none
+
+## C. Declarations that another rule always overrides
+
+### U4-19 Look button and panel outside the two bars
+- Kind: removal
+- What / which older thing it serves: a Look button with its own place and lettering.
+- Places: `design/system/components.css:54` (`position` of `.pop-anchor`), `:55` (`padding` of `.look-btn`), `:57` (`font-family`, `font-size`, `font-weight`, `letter-spacing` of `.look-mark`), `:59` (`right: 0` of `.st-pop`); then the undoing rules `web/src/frame/frame.css:102-104` and `web/src/reader/reader.css:130-132`
+- Proof: `LookPanel` is drawn only in `Masthead.tsx` (in `.mh-end`) and `ReaderActions.tsx` (in `.rd-bar`). `frame.css:102-125`, `reader.css:59-70` and `reader.css:117-136` override the first three there. For `right`, `.st-held`, `reader.css:133-136` or `.st-pop:modal` always wins. Keep `line-height` of `.look-mark` and `left: auto` of `.st-pop`, which beats the browser's own dialog rule.
+- Needs a step first: none
+
+### U4-20 `.st-pop:modal` height without Style tiles
+- Kind: removal
+- What / which older thing it serves: other panels that shared the class (#986).
+- Places: `design/system/components.css:61` (`max-height`), the condition `:has(.st-tiles)` in `:62`
+- Proof: the Look panel is the only user of `PANEL_CLASS` (`LookPanel.tsx:63`) and always draws `StyleTiles`, so line 62 always wins. Its two heights can move into line 61.
+- Needs a step first: none
+
+### U4-21 Box of `.st-sel` and its narrow rule
+- Kind: removal
+- What / which older thing it serves: the select before Settings used utilities.
+- Places: `design/system/components.css:78` (`min-height`, `padding`, border width, `border-radius`, `background`), `:79` (whole rule)
+- Proof: the one user, `AiSelect` in `AiProviderFields.tsx`, always adds `SETTING_BOX` (`min-h-target rounded-field border-(length:--field-edge) bg-transparent px-(--field-pad)`), which is in the later layer `utilities`. Border style and colour, width, text colour and font stay.
+- Needs a step first: none
+
+### U4-22 Base look of `.rd-wait-line`
+- Kind: removal
+- What / which older thing it serves: a waiting line outside the Digest wait.
+- Places: `design/system/components.css:105` (`height`, `background`), `:107` (whole rule)
+- Proof: the line is drawn once, inside `.rd-wait` (`ReaderDigest.tsx`), and `web/src/reader/reader.css:404-415` sets height, background and the forced-colours form there. `display` and the animation stay.
+- Needs a step first: none
+
+### U4-23 Italic `.rd-note` and its undoing
+- Kind: removal
+- What / which older thing it serves: Reader notes in italics; DESIGN.md now says "upright, not italic".
+- Places: `design/system/components.css:110` (`font-style`, `font-size`), `web/src/reader/reader.css:308` (`font-style: normal`)
+- Proof: every `.rd-note` is inside `.reader`: in the reader files, and in `AlertRegion` and `StatusRegion` of `RetryRegions.tsx`, which only reader files use. `.reader .rd-note` sets both properties.
+- Needs a step first: none
+
+### U4-24 Base fit of `.pic`
+- Kind: removal
+- What / which older thing it serves: pictures outside the post text.
+- Places: `design/system/components.css:112` (`width`, `height`, `object-fit`, `object-position`)
+- Proof: `.pic` is drawn only by `StoredPicture.tsx`, in `.rd-media` in `.md`, and `web/src/reader/post-text.css:187-194` sets all four. `display` and the dark rule in line 113 stay.
+- Needs a step first: none
+
+### U4-25 Border of `.cmd`
+- Kind: removal
+- What / which older thing it serves: the boxed command of an older page look.
+- Places: `design/system/components.css:47` (`border`), then `web/src/frame/page-parts.css:64-66`
+- Proof: `Command` is used only on the reset screens (`.door`) and the bot setup page (`.pg[data-column="page"]`), and `page-parts.css:64` sets `border: 0` in both.
+- Needs a step first: none
+
+### U4-26 Border and padding of `.tok-scope`
+- Kind: removal
+- What / which older thing it serves: a list of scopes with lines between them.
+- Places: `web/src/access/access.css:97-98`, then `web/src/bot-setup/bot-setup-page.css:60-63`
+- Proof: `.tok-scope` is drawn only in `BotSetupToken.tsx`, inside `.bs-token`, where both are set back to 0.
+- Needs a step first: none
+
+### U4-27 Side padding of `.noresults`
+- Kind: removal
+- What / which older thing it serves: an empty result outside a page or the Library list.
+- Places: `design/system/components.css:117` (the inline part, `var(--s4)`)
+- Proof: `.noresults` is drawn in `.lib` (`library.css:48-53`) or on the Highlights page in `.pg` (`page-parts.css:74-76`), and each sets its inline padding.
+- Needs a step first: none
+
+### U4-28 Forced-colours underline of the current setting
+- Kind: removal
+- What / which older thing it serves: nothing today; it was meant to bring the underline back in Marker and never takes effect.
+- Places: `web/src/settings/settings.css:28-32`
+- Proof: in Marker, line 21 is more specific and keeps `text-decoration: none`. In the other Styles, line 16 already underlines. The owner may prefer to repair it.
+- Needs a step first: none
+
+## D. Declarations that set the value that already holds
+
+### U4-29 `.repo-stats .label`
+- Kind: removal
+- What / which older thing it serves: undid spaced capitals, which labels had in an older look.
+- Places: `web/src/reader/reader.css:437-440` (whole rule)
+- Proof: `.label` has `letter-spacing: 0` (`components.css:16`), and this is the only `text-transform` in the product's stylesheets.
+- Needs a step first: none
+
+### U4-30 Column remains of `.fld`
+- Kind: removal
+- What / which older thing it serves: a field row with room for a second column.
+- Places: `design/system/components.css:39` (`column-gap`), `:40` (whole rule), `:41` (`grid-column: 1`)
+- Proof: `.fld` has one column and no child is placed in another, so its children fill that column without these.
+- Needs a step first: none
+
+### U4-31 `.app[data-bp~="phone"] .ai-form .field input`
+- Kind: removal
+- What / which older thing it serves: a font size that is now a general rule.
+- Places: `web/src/access/access.css:159-161`; then the class `ai-form` in `web/src/kit/SettingsForm.tsx`
+- Proof: `components.css:38` sets the same value for every `.field input` in the phone band. `ai-form` has no other rule, and no test, smoke flow or script names it.
+- Needs a step first: none
+
+### U4-32 Control heights of `.pg[data-column="page"]`
+- Kind: removal
+- What / which older thing it serves: a rule that a later shared one repeats.
+- Places: `web/src/frame/frame.css:252-255`
+- Proof: `page-parts.css:42-44` sets `--ctl-h` and `--field-h` to the same values on the same element.
+- Needs a step first: none
+
+### U4-33 Touch-size rules of scopes and commands
+- Kind: removal
+- What / which older thing it serves: these controls when they were `--ctl-h` (34px) high.
+- Places: `web/src/access/access.css:108-112`, `:145-149`
+- Proof: `.tok-scope-name` and `.cmd-copy` are drawn only on the sign-in and reset screens and the bot setup page. There `--ctl-h` is already `--target`, and `page-parts.css:1-7` gives `.cmd-copy` a `min-height` of `--target`.
+- Needs a step first: none
+
+### U4-34 Title size and `:has(.pg-title)` in Settings
+- Kind: removal
+- What / which older thing it serves: a separate title size and a page head without a title.
+- Places: `web/src/settings/settings.css:10-12` (whole rule), `:has(.pg-title)` in `:35` and `:59`, `background` in `:62`
+- Proof: `.pg-title` already has `--t-page`, and no other size rule reaches Settings. `PageHead` (`PageFrame.tsx`) always draws `h1.pg-title`. `frame.css:257-263` already sets the band background in the narrow band. Without `:has`, the narrow rule still wins by order, and the other rule sets the same colours as `frame.css`.
+- Needs a step first: none
+
+### U4-35 `--acc-ink: inherit` in the notice page head
+- Kind: removal
+- What / which older thing it serves: a link or focus ring in a notice head, which does not exist.
+- Places: `web/src/frame/frame.css:339-341`
+- Proof: `NotLoaded` (`Unreachable.tsx`) draws `PageHead` with a title only, and the title has no focus ring, so nothing in that head reads `--acc-ink`.
+- Needs a step first: none
+
+### U4-36 `text-align: start` in `.rd-orig .md`
+- Kind: removal
+- What / which older thing it serves: undid justified text, from the Justification setting (#932) and the removed Styles (#1145).
+- Places: `web/src/reader/post-text.css:26-28`
+- Proof: no rule sets another `text-align` in the post text, and `start` is the initial value.
+- Needs a step first: none
+
+### U4-37 Repeated Reader gaps in the Styles
+- Kind: removal
+- What / which older thing it serves: gaps that once differed per Style.
+- Places: `web/src/reader/reader-layouts.css:60-62` (Marker, `--rd-lead-gap: var(--s7)`); `--rd-part-gap: var(--s8)` in `:129` (Desk), `:198-200` (Field), `:255` (Gallery)
+- Proof: `.reader` already has `--s7` and `--s8` (`reader.css:16-17`). The only other rule is for the `single` band, which these four exclude.
+- Needs a step first: none
+
+### U4-38 Resets of `.lib .it-title`
+- Kind: removal
+- What / which older thing it serves: undid a clamped title.
+- Places: `web/src/library/library.css:234-236` (`display: block`, `overflow: visible`, `color: inherit`)
+- Proof: the class is only on `h3` elements (`ItemRowTitle.tsx`, `ListParts.tsx`), for which these are the defaults, and no other rule sets a different `display` or `overflow`. `library.css:366` sets the colour of an opened Item itself.
+- Needs a step first: none
+
+### U4-39 Single repeated declarations
+- Kind: removal
+- What / which older thing it serves: leftovers of moved rules; I found no older version behind them.
+- Places and proof, each with the place that already sets the value:
+  - `web/src/library/library-desk.css:3` (`min-width: 0`): `library.css:230`
+  - `web/src/library/library.css:195-197` (`.fl-empty` colour): `components.css:92`
+  - `library.css:111-114` (size of `.src-logo`): `reader.css:121-126`, also `--ic-m`
+  - `web/src/library/waiting-links.css:6-8` (`p { margin: 0 }`): `library.css:22-24`; both blocks are drawn only in `.lib`
+  - `web/src/paste/paste.css:169-171` (colour of `.ps-url`, `.ps-sub`): `.ps` in the same file; afterwards both classes have no rule and can go
+  - `paste.css:192-194` (colour of `.btn-quiet`): `.btn` has the same colour
+  - `web/src/settings/settings.css:13-15` (`.st-list` colour): inherited from `.app`; Gallery sets its own in line 34
+- Needs a step first: none
+
+## E. Variables set where nothing reads them
+
+### U4-40 Control colours on the Gallery wall
+- Kind: removal
+- What / which older thing it serves: controls on the wall, which now shows a picture and a title.
+- Places: `web/src/library/library-gallery.css:21-22` (`--acc`, `--acc-hover`), `web/src/library/library-layouts.css:3-7` (`--muted`, `--ctl-line`, `--line-2`, `--on-acc`, `--warn`)
+- Proof: the selectors cover `.peek` (`WallPeek.tsx`: a picture or cover and a `strong`) and the `h2` and first `p` of the empty Library, both plain text. No rule for these reads the seven names. Keep `--acc-ink` (focus ring of the `h2`) and `--text` (selected text).
+- Needs a step first: none
+
+### U4-41 Warning colour in the Reader head
+- Kind: removal
+- What / which older thing it serves: an error text in the head; errors there now use `.rd-note`.
+- Places: `web/src/reader/reader-layouts.css:39` (`--warn`), `:31` (`--band-warn` of Marker)
+- Proof: the selectors cover `.rd-head` and `.rd-contents`. Nothing drawn there has a class that reads `--warn` (`.fld-err`, `.tone-warn`, `.hp-gone`, the `warn` utilities). `--band-warn` stays for the sign-in screens and Settings.
+- Needs a step first: none
+
+## F. Extension, prefixes and notes
+
+### U4-42 `.ext-hint` without a popover
+- Kind: removal
+- What / which older thing it serves: a hint shown as a line of text.
+- Places: `extension/entrypoints/pages.css:81-83` (whole rule); the `[popover]` in `:85`, `:95` and `:100` is then needless
+- Proof: both hints go through `helpButton`, which sets `popover = "auto"` (`extension/lib/page-look.ts`), so `.ext-hint[popover]` always overrides the colour.
+- Needs a step first: none
+
+### U4-43 `-webkit-mask-image`
+- Kind: removal
+- What / which older thing it serves: browsers before the unprefixed `mask-image`.
+- Places: `web/src/reader/post-text.css:145`, `web/src/reader/reader.css:568`
+- Proof: the next line sets the same unprefixed `mask-image`. As far as I know all engines have it since December 2023, which puts it inside Baseline Widely available; I did not look the date up.
+- Needs a step first: none
+
+### U4-44 DESIGN.md on checked segments
+- Kind: removal
+- What / which older thing it serves: a segment control that is gone.
+- Places: `DESIGN.md:188`
+- Proof: no stylesheet uses `HighlightText`, and `forced-color-adjust` stands only on `.it-dot` and the Highlight marks. A checked Style tile has a `Highlight` border (`components.css:81`).
+- Needs a step first: none
+
+### U4-45 Detector exception "side-tab"
+- Kind: removal
+- What / which older thing it serves: a blockquote rule that left the file.
+- Places: `.impeccable/config.json`, first entry of `detector.ignoreValues`
+- Proof: it exempts `design/system/components.css`, which has no blockquote rule. The one in `post-text.css:70-73` has no side line.
+- Needs a step first: none
+
+## Looked old but stays
+- `--bp-phone` to `--bp-wide`: `web/src/app/bands.ts:12` reads them by a built name.
+- `--model-list-max`, `--settings-form`, `--menu-w`: read by Tailwind utilities in components.
+- `--pop-end`, `--pop-shift`, `--pop-fit`, `--pop-least`, `--pop-row`, `--pop-room`, `--d`: set by script or inline style.
+- `--read-text`, `--ok`, `--scrim`, `--shadow-lg`, `--f-mono`, `--t-label`, `--t-code`: the same in all four Styles, but each has live readers and a visible value.
+- `:root` in `marker.css`: gives the Extension pages and the image tools their values, as they set no `data-style`.
+- `cm-by`: has no rule, but `smoke/reader-flows.ts:56` finds the author mark by it.
+- `.fld-help`, `.reveal`, `.ai-actions` beside utilities: the sign-in screens and the bot setup page use the classes, Settings uses the utilities.
+- `@supports` for `field-sizing`, `position-area` and `text-box`: fallbacks for browsers without these features; the Extension allows Firefox from 140.
+- `-webkit-box-decoration-break`, `-webkit-line-clamp`, the `-webkit-` and `-moz-` progress parts: kept as what current browsers need, from general knowledge.
+- `clip: rect(0 0 0 0)` in `.vh`: old syntax, but it hides the last pixel of the box.
+- `scrollbar-gutter: auto` on inner scroll boxes: the initial value; I found no older version behind it.
+- Stroke files, font faces, icons, keyframes and web icons: each has a user.
+
+## Covered
+- Read in full: every stylesheet in `web`, `design`, `extension` and `tools`, except `fallback-faces.css`, where I checked only families and weights. `src` has no stylesheet.
+- By script: each class, attribute and custom property in CSS against the code; each class and `data-*` name in markup against CSS and the compiled utilities; each token that has one value in all definitions; each theme line and variant, removed and compiled again. The class search matches whole words, so a class whose name is also a common word could hide; I settled those by reading.
+- By reading the tag and class lines of the components in `web/src`, and the Extension pages: whether the structure of each selector is drawn.
+- Partial: overridden and repeated declarations were found by reading, not by a tool that proves the list complete.
+- Partial: nothing was rendered. Compare screenshots in all Styles, Themes and bands after the removals.
+- Partial: `.impeccable/design.json` was searched for token names, not checked value by value.
+- No search failed.

@@ -1,0 +1,157 @@
+# Y48 · Threadsift d87f10a4
+
+### Y48-1 Upgrade fixture for daily copies
+- Kind: removal
+- The test opens a pre-copy library with a live Export and job and carries them across the second migration.
+- Places: test/daily-copy-races.test.ts:2–4,221–247 (apply, opened).
+- Proof: Only this upgrade needs the intermediate schema and checks the old rows. Run the independent uniqueness and copy consistency assertions at lines 248–259 against the new baseline with a current owner Export.
+- Needs a step first: Convert each owner's database once when replacing the migration chain. Finish or cancel outstanding runs first.
+
+### Y48-2 Daily copy handed across layouts
+- Kind: removal, my choice
+- The test changes a live copy to another build's layout and expects replacement before PUT.
+- Places: test/daily-copy-races.test.ts:187–203.
+- Proof: Within one build the hash is fixed (src/features/backup/core/daily-copy-rules.ts:12–17,35). Restore clears it and cancels the copy (src/core/export-runs/export-state.ts:115, src/features/backup/core/restore-start-clearing.ts:19). Removing layout handover loses automatic replacement across format changes. Keep bucket changes, library invalidation and refusal of invalid layouts.
+- Needs a step first: Drain copies, stop old workers before changing layout and arrange a new copy after conversion.
+
+### Y48-3 Migration during a PUT
+- Kind: removal
+- The test simulates a worker surviving a migration and continuing to tick for another day.
+- Places: test/daily-copy-races.test.ts:205–218.
+- Proof: Only the injected future migration changes the database during upload. The build compares its journal with the database at completion and scheduling (src/features/backup/core/copy-upload.ts:48–49, src/features/backup/core/daily-copy.ts:73). Retire the overlap scenario separately from general mismatch refusal. Without the overlap guard a stale worker could mark an incompatible copy good or start another.
+- Needs a step first: Drain uploads and stop the old Instance and scheduled work before migrating. Verify remote cleanup for unfinished copies.
+
+### Y48-4 Restore mismatch after writing
+- Kind: unsure
+- The fixture combines other-release with wrote = true. Replace that specific example with a current post-write failure if deployment is the only way to change the migration mid-run.
+- Places: test/restore-holding.test.ts:10,22.
+- Proof: An initially incompatible zip fails before tables (src/features/backup/core/restore-check.ts:50–59, src/features/backup/core/restore-check-unit.ts:128–147). A later check can fail after deployment, but also potentially if the stored manifest changes between reads (src/features/backup/core/restore-phase.ts:20,34–48). Keep mismatch rejection, the failed-write hold in src/core/library-hold/restore-hold.ts:20 and the Cancel assertions.
+- Needs a step first: Resolve any held Restore before updating. Confirm whether the selected zip can change under a running Restore.
+
+### Y48-5 Reset without an explicit token decision
+- Kind: removal
+- The owner reset route accepts a code alone and supplies false for revocation.
+- Places: src/core/contract/access-wire.ts:41–49 (ResetOwnerKeyRequestSchema).
+- Proof: The web request always includes a boolean (web/src/data/access-api.ts:99–100), including unchecked boxes in web/src/access/use-configured-reset.ts:59 and web/src/access/use-log-reset.ts:82. The omitted form survives in test/owner-key-reset.test.ts:22–26,50–51 and test/passkeys.test.ts:276. Require the field, remove the default at src/features/access/http/access-routes.ts:145 and let validation reject omission. Keep both choices.
+- Needs a step first: Refresh owner tabs and update any local reset script to send the decision explicitly.
+
+### Y48-6 Token creation without a budget field
+- Kind: removal
+- The ordinary owner route still accepts a request without dailyBudget.
+- Places: src/core/contract/access-wire.ts:83–87 (CreateTokenRequestSchema).
+- Proof: Settings sends a number or explicit null (web/src/data/access-api.ts:141–146, web/src/settings/token-budget.ts:5–12). The store tool also sends a budget (tools/extension-save-target.ts:139–142). Require it on the wire and update the documented default at src/features/access/http/access-contract.ts:191. Bot setup genuinely uses the default internally at src/features/ai/core/bot-install.ts:83–86, so pass it explicitly there or retain that internal default.
+- Needs a step first: Reload Settings and supply budgets in any owner scripts. Existing token limits stay unchanged.
+
+### Y48-7 Unused next reset time for a live code
+- Kind: removal
+- Only the spent-code answer needs nextAt in the web client.
+- Places: src/core/contract/access-wire.ts:57 (ResetCodeWrittenResponseSchema).
+- Proof: web/src/access/use-log-reset.ts:21–26 consumes it only with null issuedAt. Written and recent live codes use issuedAt, written and useWithinMs. Trim the two live responses at src/features/access/http/access-routes.ts:161,169 and the corresponding description at src/features/access/http/access-contract.ts:126. Keep the cooldown and line 63.
+- Needs a step first: Reload owner tabs together with the server change so the previous schema does not reject the reply.
+
+### Y48-8 Bot setup receives the whole token summary
+- Kind: removal
+- Only on POST /api/settings/bot-token, the response includes token.id, lastUsedAt and budget that setup does not use.
+- Places: src/core/contract/access-wire.ts:95–109 (TokenFields, CreatedTokenResponseSchema shared by two routes).
+- Proof: src/features/ai/http/bot-install-routes.ts:63,103–106 returns the full result. web/src/bot-setup/bot-token-api.ts:5 parses it and web/src/bot-setup/use-bot-token.ts:33–35 keeps only name, scopes and value. Narrow this route and its tests only. Ordinary creation inserts the summary into Settings (web/src/settings/use-tokens.ts:23–27), and the server still needs the actual token id and budget.
+- Needs a step first: Refresh setup tabs with the new response parser.
+
+### Y48-9 Extra fields on a Highlight removal conflict
+- Kind: removal
+- The owner DELETE conflict returns target, selector, status and attached start alongside the id and note.
+- Places: src/core/contract/highlight-contract.ts:71–74 (HighlightConflictSchema).
+- Proof: src/features/item/http/highlight-routes.ts:173 sends the whole Highlight. web/src/data/keeping-api.ts:56–74 parses it, but web/src/reader/Highlights.tsx:154–158 updates only id and note. Narrow the conflict contract and test/highlight-note.test.ts:158. Keep the conflict error, note revision and full Highlight on successful creation and detail reads.
+- Needs a step first: Refresh Reader tabs with the updated parser.
+
+### Y48-10 Manifest content-script exception
+- Kind: unsure
+- Reconciliation exempts required content-script matches from removal even though the shipped entry points appear to have none.
+- Places: extension/lib/access.ts:14,18–22,51 (requiredOrigins).
+- Proof: extension/wxt.config.ts:46–58 declares optional hosts, and extension/lib/save.ts:32–38 injects capture at runtime. No declarative matches in the Extension sources. Verify generated WXT manifests including development builds before dropping the content_scripts arm. Keep host_permissions because tools/extension-chrome-save.ts:52 injects it, and keep reconciliation for changed Instance addresses.
+- Needs a step first: Check generated manifests for both browsers and development mode.
+
+### Y48-11 Empty stream name on an invalid index
+- Kind: removal
+- Four array lookups substitute the initial stream sentinel for an unreachable missing entry.
+- Places: src/features/backup/core/export-slice.ts:50,78,95,212.
+- Proof: streamPosition at lines 55–63 accepts the real initial empty name or a valid index and rejects unknown streams. STREAMS ends with Item files then changes (src/features/backup/core/export-records.ts:42–47). Each advance adds at most one, fill stops at changes and unfinishedSlice requires an earlier position (lines 110,135,148,242). Require a defined entry at these lookups. Keep the initial sentinel from src/core/schema/export-tables.ts:32 and the zero-row cursor logic.
+- Needs a step first: none.
+
+### Y48-12 Empty successful manual lookup
+- Kind: removal
+- The successful progress write falls back to a null cursor for a nonexistent last id.
+- Places: src/features/x/core/x-check-manual.ts:110 (lookedThrough).
+- Proof: Empty work ends at line 92. src/features/x/core/x-check-chunk.ts:51–54,70–72 rejects an empty chunk and returns the original nonempty slice on success. Use its last id. Keep null at the beginning of a run and the over-limit resume path.
+- Needs a step first: none.
+
+### Y48-13 Empty full object page
+- Kind: removal
+- Only the inner null fallback for a full page is unreachable.
+- Places: src/core/stored-files/item-file-objects.ts:195 (abandonedObjects).
+- Proof: src/core/compose/file-cleanup.ts:20,80–84 supplies 100 via src/core/stored-files/file-removal.ts:52–57. A page of 100 database rows has a last id before the abandoned filter. Keep null on short pages and the separate held result.
+- Needs a step first: none.
+
+### Y48-14 Empty SQL predicate fallbacks
+- Kind: removal
+- The fixed Digest predicates each carry an unreachable false SQL alternative.
+- Places: src/core/digest-state/digest-opening.ts:19,39,45,65,69,73,77,85.
+- Proof: Each and/or here has at least one unconditional SQL expression, including the nested combinations. Drizzle's undefined case for no defined conditions cannot occur. Use a checked nonempty result where the type requires it. Keep all actual guards and the true branch for changed content at line 70.
+- Needs a step first: none.
+
+### Y48-15 Unused id in the X user map
+- Kind: removal
+- The map duplicates its key inside each merged user.
+- Places: src/features/x/core/x-api-map.ts:42,46 (usersOf).
+- Proof: Known at lines 26–34 exposes only username, name and profile image. Updates at lines 47–53 and reads at 92–101 never read the stored id. Keep the raw API id for indexing and author_id for thread identity.
+- Needs a step first: none.
+
+## Looked old but stays
+- test/daily-copy-races.test.ts:114 uses the empty layout written on Restore. Settings excludes those copies at src/features/backup/core/daily-copy-status.ts:44.
+- docs/architecture/speed.md:35 still has a current edge case. For a mobile YouTube watch query `?t=1&??v=abc`, the first filtering leaves `??v=abc` and parsing that spelling again reveals the video. Commit 8e9fe1cb fixes the single extra question mark, not arbitrary repeats (src/core/contract/share-addresses.ts:43–60). Keep current short-link aliases too.
+- src/core/stored-files/item-file-objects.ts:34–39 needs logical keys before Restore, after undo and for fresh files after a completed Restore. Restored objects and missing-file markers protect against stale bytes.
+- web/src/settings/AiProviderFields.tsx:68–72 covers a saved preference when a CLI version probe fails on restart (src/targets/node/claude-code.ts:259–266). Design styles still consume fld and st-sel at design/system/components.css:38–40,78–79.
+- web/src/reader/ReaderBody.tsx:37–56 also handles a failed module download on the same build.
+- src/core/contract/access-wire.ts:70–73 distinguishes timed log recovery from configured codes (src/features/access/http/access-contract.ts:138). Unreadable token scopes still report corruption.
+- extension/lib/save-state-facts.ts:52,66 covers Reddit URL-only saves and replacement of existing page content without delete scope (extension/lib/save.ts:56, src/features/paste/core/page-save.ts:85).
+- src/core/waiting-links/waiting-tries.ts:25 handles currently unopened links (src/core/waiting-links/waiting-rows.ts:105–112).
+- bot/RELEASE.sha256:1–7 authenticates the current release during normal updates (bot/update.md:4). test/extension-alone.test.ts:17–34 exercises the active pre-stable store workflow (tools/extension-stores.ts:5).
+- test/fetchers/private-host.mts:3 exports the recording read dynamically by test/fetcher-private-host.test.ts:34.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-insert.ts
+- read ~/.cache/threadsift-compat/src/test/fetch-read.test.ts
+- read ~/.cache/threadsift-compat/src/test/extension-alone.test.ts
+- read ~/.cache/threadsift-compat/src/test/daily-copy-races.test.ts
+- read ~/.cache/threadsift-compat/src/test/fetchers/private-host.mts
+- read ~/.cache/threadsift-compat/src/src/core/contract/digest-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/highlight-contract.ts
+- read ~/.cache/threadsift-compat/src/test/digest-withdrawn-wait.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-map.ts
+- read ~/.cache/threadsift-compat/src/test/topic-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/paste-refusal.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-slice.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/PasteAnnouncements.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/shared-link.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-manual.ts
+- read ~/.cache/threadsift-compat/src/test/x-intake-giveup.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/stored-files/item-file-objects.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/save-state-facts.ts
+- read ~/.cache/threadsift-compat/src/bot/RELEASE.sha256
+- read ~/.cache/threadsift-compat/src/test/x-intake-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-credits.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/what-waits.ts
+- read ~/.cache/threadsift-compat/src/test/note-page.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderBody.tsx
+- read ~/.cache/threadsift-compat/src/test/restore-holding.test.ts
+- read ~/.cache/threadsift-compat/src/.agents/resume
+- read ~/.cache/threadsift-compat/src/src/core/contract/access-wire.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/speed.md
+- read ~/.cache/threadsift-compat/src/test/token-revoke-orders.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiProviderFields.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/code-points.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-opening.ts
+- read ~/.cache/threadsift-compat/src/test/batch-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-tries.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/newest-request.ts
+- read ~/.cache/threadsift-compat/src/src/core/library-hold/restore-hold.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/access.ts

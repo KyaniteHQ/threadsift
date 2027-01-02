@@ -1,0 +1,72 @@
+# T21, hunt round 2
+
+Checked against the code at d87f10a4. The new removal R2-T21-1 was made in a throwaway copy together with the change of T30-12 and the new entry in `T22.md` (the copy is deleted). `pnpm run typecheck` and oxlint on the touched files passed. No browser was opened.
+
+## Covered
+- P17-2 -> T21-1 (it also offers `knownLook`, the form that T21-1 asks for; rows with removed keys are in the SQL there)
+- P17-3 -> T21-2 (its cases are cases 1 and 3 there)
+- P18-1 -> T21-1
+- P18-2 -> T21-2 (its cases are cases 1 and 2 there)
+- P19-4 -> T21-4 as changed in round 1 (`look-routes.ts:31,41`, `look-queue.ts:45`)
+- P19-5 -> T21-2
+- P19-6 -> T21-1 (`test/look-routes.test.ts:29-31`, optional)
+- Q1-12 -> T21-1
+- Q10-16 -> T21-1
+- Q10-27, the look part -> T21-1 (optional sample names); the bot part is R2-T21-2
+- Q12-23 -> T21-1 (server) and T21-5 (browser, which the raw candidate also wants to keep)
+- Q14-16 -> T21-1
+- Q2-13 -> T21-1
+- Q3-3 -> T21-1
+- Q3-4 -> T21-2 (also its line in `CHANGELOG.md:10`)
+- Q3-5 -> T21-4 as changed in round 1 (the open question there about the type checker is answered by `.exactOptional()`)
+- Q3-6 -> T21-5 (stays: one bad value would also reset Text size and Sort order, and one check only replaces another)
+- Q4-10 -> T21-2 (`test/openapi.test.ts`, which it also names, does not hold the address; nothing to change there)
+- Q4-11 -> T21-1
+- Q4-12 -> T21-4 as changed in round 1
+- Q6-10 -> T21-1
+- Q7-7 -> T21-1
+- Q7-8 -> T21-2
+- Q8-2 -> T21-1
+- Q8-3 -> T21-2
+- Q8-18 -> T21-5 (stays; `design/system/settings.ts` and `tools/theme-script.ts` are listed there)
+- Q9-16 -> T21-2 (its claim that only a cache of another or emptied Instance reaches the route is too narrow: see cases 2 and 3 there)
+- Q9-17 -> T21-1 (server) and T21-5 (browser)
+
+Many of these ask for a step before T21-1, or call it "my choice" because the page could not read its look after a Style is removed later. Both hold only for a strict parse of the rows. T21-1 puts `knownLook` over the rows, so an unknown row counts as not chosen and the read does not fail. The verdict "delete now" without a step stands.
+
+## Changes to known entries
+None.
+
+## New entries
+### R2-T21-1 The setting `pattern` of a form field
+- Verdict: delete now
+- Merged from: P30-5
+- What it is, and which older thing it serves: a text field can carry a regular expression that the browser checks. No field sets one. It served the address field of an AI Provider with an address of its own, which is gone.
+- Places, all in `web/src/kit/FormField.tsx`:
+  - `:16` (`InputKind.pattern`): delete
+  - `:31` (`checkedUnder`): becomes `` return `${kind.type} ${String(kind.required)} ${value}`; ``
+  - `:103` (`pattern={kind.pattern}`): delete
+  - No test, doc, style or smoke flow names it.
+- Proof:
+  - `git grep -nE "\bpattern\b" -- web design smoke` finds only these three lines. Every `kind` object of the callers of `FormField` was listed by its fields; none has a `pattern`.
+  - It came with 9bc69921 (2026-11-06, #39), where `PUBLIC_URL_KIND` set `pattern: "https://.+"`. 6a584e54 (2026-12-30, #1439) removed that constant together with the Provider, and with it the last value.
+- What you tried to save it:
+  - The address field of the Grok Bot (`web/src/grok-bot/GrokBotFields.tsx:13`): it is `type: "url"` without a pattern. The browser's own check of the type stays.
+  - A `kind` that is built at run time: `InputKind` is not exported, and each caller passes a constant or one of two constants.
+  - `checkedUnder` only compares two results of itself, so the missing empty word changes nothing.
+- Must keep working, and how to check it: a required or wrong field is still marked through `:user-invalid`. `pnpm run typecheck`, and by hand: leave the Grok Bot address empty or without `https:` and press Save.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2, and part of a third
+
+### R2-T21-2 The command names `pins`, `pin-send`, `pin-drop`, `pin` and `unpin` in a test of the bot script
+- Verdict: stays (naming or style only)
+- Merged from: Q10-27 (bot part)
+- What it is, and which older thing it serves: a test gives a small made-up script to the helper `commandsIn` and expects these five names back. The names resemble the removed Pins. They are sample text and serve no older bot.
+- Places: `test/bot-script-contract.test.ts:140-161`: keep. Other words would do as well, if you want them gone.
+- Proof: the sample proves that the helper finds a command in each of the forms a shell script can use: a `case` arm, two names in one arm, a comparison, and a second `case`. The next lines use the helper on the real script (`:164`). Nothing would go away with other names.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: `test/bot-script-contract.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

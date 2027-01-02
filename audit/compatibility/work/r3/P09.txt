@@ -1,0 +1,111 @@
+# P09
+
+### P09-1 The Grok CLI's "(No text content)" placeholder
+- Kind: removal
+- What / which older thing it serves: The constant `NO_TEXT = "(No text content)"` and the function `withoutPlaceholder`, which turn that text into an empty text or drop a reply that has it. The text was the placeholder that the Grok CLI's X tool (`x_thread_fetch`) printed for a post with only photos.
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `:59-63` (`withoutPlaceholder`); `src/features/x/core/x-replies-ranked.ts:6` (import), `:25` (`trimmed !== NO_TEXT` in `hasText`), `:171`, `:175`, `:179` (calls in `rankedThread`). No test and no current doc names it.
+- Proof: The constant came with the CLI reader's 80/20 cut (8fbc3197, "a reply the tools return as `(No text content)`") and `withoutPlaceholder` with its photos (cc91bdfd, "has the tool's `(No text content)` placeholder replaced by an empty text"; the probe there uses `XCliThreadSchema`). c8dedb30 (#1002, 10 December 2026) removed the CLI reader and missed this. The two readers left are the X API, whose text comes from `shownText` of the post, and the Grok Bot, whose skill copies X API v2 fields verbatim and sends `""` when nothing is left (`bot/skills/threadsift/SKILL.md`, "Fetch an X thread"). Neither the skill nor its history holds the placeholder. Keep the empty-text half of `hasText` (`trimmed !== ""`): a photo-only reply has an empty text today. Only effect of the removal: a real post whose whole text is "(No text content)" is then kept as written.
+- Needs a step first: none
+
+### P09-2 `created_at` in the fields asked of X for a compliance job
+- Kind: removal
+- What / which older thing it serves: `JOB_FIELDS` asks X for `created_at` of each batch compliance job. No code reads it; no older reader of it was found, so it is dead since its first commit.
+- Places: `src/core/contract/x-compliance-contract.ts:15`
+- Proof: `ComplianceJobSchema` (`:19-27`) has no `created_at`, so Zod strips it from both answers that use `JOB_FIELDS` (`listJobsCall` `:86`, `readJobCall` `:90`). The own job is found by `name` and `status` (`activeOwnJob`, `src/features/x/core/x-check-wire.ts:136`), and the 40-hour limit uses the row's `startedAt` (`x-check-step.ts:140`). The string has been there since 337c131f (#963), whose schema did not read it either. Keep the other five fields, which the schema reads.
+- Needs a step first: none
+
+### P09-3 `statusId` and `url` in the stored context of an X link task
+- Kind: removal
+- What / which older thing it serves: `IntakeContextSchema` requires `statusId` and `url`, and every task stores them in `ai_tasks.context`. Nothing reads them back; they have the shape of the first version (f2fc4bc3), which did not read them either.
+- Places: `src/core/contract/x-intake-contract.ts:24-25`; written at `src/features/x/core/x-intake.ts:45`
+- Proof: The context has two readers, both in `xIntakeKind`: `holds: itemAtGeneration` takes `itemId` and `generation` (`x-intake-writes.ts:28-33`), and `describe` takes `language` (`x-intake.ts:23`). The bot gets the address and the id from `input` (`intakeInputText({ url, statusId })`, `x-intake.ts:46`), a separate column. The answer route takes the id from the Item's `normalizedUrl` (`x-intake-answer.ts:56`). `readsItem` (`src/core/ai-tasks/ai-task-state.ts:31`) looks only for keys named `id` beside a `digest`. Keep `itemId`, `generation`, `language`, and both fields of `IntakeInputSchema`.
+- Needs a step first: none (the schema is a plain `z.object`, so a task stored with the two extra keys still parses)
+
+### P09-4 Unread columns in the X intake test helpers
+- Kind: removal
+- What / which older thing it serves: `itemRow` selects a count named `supplied`, and `verificationRow` parses `thread.leftOut` and `thread.post.replies`. The assertion that read the last two was deleted in 28bc8046 (#1162); no test reads `supplied`.
+- Places: `test/x-intake-rows.ts:27` and the subquery in `:34` (`supplied`); `:44-45` (`leftOut`, `post.replies`)
+- Proof: The callers of `itemRow` (`x-intake-answer`, `x-intake-stale`, `x-verify-job`) read only `reason`, `fetch_result` and `generation`. The callers of `verificationRow` read `thread.replies`, `digest`, `revision` and `judged`. `x-verify-job.test.ts:224` compares two whole rows for equality, which still works on the smaller shape.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/x/core/x-passage-withdraw.ts:36` with the `refresh` form of `After` (`x-check-withdraw.ts:21-23`, `:57-61`): clears and rereads the whole Item when a passage cannot be cut. It looks like an answer to text stored by an older build, but photo links rewritten to longer file routes could push a joined post just below 1,000,000 bytes over the inline limit, so its text lies in a file and `postText` is null (read from the code of `store-media.ts` and `post-text-files.ts`, not run).
+- `src/features/x/core/x-check-state.ts:49` `previous?.jobName ?? ...`: the name is absent on the first run and after a Restore; keeping it lets a run after a crash adopt its own job at X on a 409.
+- `x-check-state.ts:253` `resetCheckProgress`: a Restore replaces the library, so the progress of both checks is void.
+- `x-check-slice.ts` "old" and "recent", `previous`: posts older or newer than a year and the run before this one, not builds.
+- `x-check-slice.ts:39` `startedAt > now + DAY_MS`: a server clock that was set back.
+- `x-check-locate.ts:49` `fetchedAt is null`: an X Item that was never read has no `fetched_at`.
+- `x-check-refresh.ts:60` `hasOlderDigest`: a Digest of an earlier version of the Item's content, made by today's build.
+- `x-check-locate.ts:116`, `:131` `items.source = 'x'` beside `x_posts` and `digest_x_posts`: looks always true, but no older form is served; only a redundant condition.
+- `x-check-batch.ts:81-83` `cursor: null`, `reservedMicros: 0`, `reservedDay: null`: always the same values, but they reset what the previous run left in the row.
+- `x-author-rows.ts:13` `authors = []`: a Reddit thread has no authors list.
+- `x-author-thread.ts:179` `leftOut ?? 0`: the ranking omits the field when it left nothing out.
+- `x-api-usage.ts`: only writes a log line, but it compares X's own count with today's counter; the `posts` and `users` columns feed it.
+- `src/core/contract/x-api-contract.ts` `previous` in the limits write, and the 409 in `web/src/settings/x-api.ts:54`: a second tab of the same build.
+- `web/src/settings/x-api.ts:65-68` 412 and "restoring": a Restore during Check now.
+- `x-intake-answer.ts:100` `unsupported`: refuses a credential of another task kind.
+- `src/core/contract/x-intake-contract.ts:14` `url` beside `statusId` in the input: the bot's skill reads `statusId`, and the task's instructions name `input.url`.
+- `UninitializedDatabase` in `x-check-manual.ts:38`, `:51`: refuses a database without its identity row.
+- `smoke/x-live-flow.ts:116-118` `LiveOwner` "uninitialized" and "created": one run can start with either test.
+
+## Files
+- /home/user/ts-src/src/features/x/core/x-api-token.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-usage.ts: read
+- /home/user/ts-src/web/src/settings/x-api.ts: read
+- /home/user/ts-src/src/core/contract/x-attribution.ts: read
+- /home/user/ts-src/test/x-author-pictures.test.ts: read
+- /home/user/ts-src/src/features/item/core/x-author-rows.ts: read
+- /home/user/ts-src/src/features/x/core/x-author-sources.ts: read
+- /home/user/ts-src/src/features/x/core/x-author-thread.ts: read
+- /home/user/ts-src/src/features/x/core/x-blocks.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-apply.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-batch.ts: read
+- /home/user/ts-src/test/x-check-charge.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-charge.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-chunk.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-end.ts: read
+- /home/user/ts-src/test/x-check-fixtures.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-ids.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-lease.ts: read
+- /home/user/ts-src/web/src/settings/x-check-line.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-locate.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-lookup.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-manual.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-ports.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-refresh.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-slice.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-spend.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-state.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-step.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-view.ts: read
+- /home/user/ts-src/test/x-check-wire.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-wire.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-check.ts: read
+- /home/user/ts-src/src/core/contract/x-compliance-contract.ts: read
+- /home/user/ts-src/test/x-cover-excerpt.test.ts: read
+- /home/user/ts-src/test/x-daily-check.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-derived-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-embed-address.ts: read
+- /home/user/ts-src/src/core/contract/x-images.ts: read
+- /home/user/ts-src/src/features/x/core/x-inline-room.ts: read
+- /home/user/ts-src/test/x-intake-answer.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake-answer.ts: read
+- /home/user/ts-src/test/x-intake-bodies.ts: read
+- /home/user/ts-src/src/features/x/http/x-intake-body.ts: read
+- /home/user/ts-src/src/core/contract/x-intake-contract.ts: read
+- /home/user/ts-src/test/x-intake-fixtures.ts: read
+- /home/user/ts-src/test/x-intake-giveup.test.ts: read
+- /home/user/ts-src/test/x-intake-refused.test.ts: read
+- /home/user/ts-src/src/features/x/http/x-intake-route.ts: read
+- /home/user/ts-src/test/x-intake-rows.ts: read
+- /home/user/ts-src/test/x-intake-stale.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake-state.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake-writes.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake.ts: read
+- /home/user/ts-src/src/features/x/core/x-joined-post.ts: read
+- /home/user/ts-src/test/x-lease-apply.ts: read
+- /home/user/ts-src/test/x-left-out-posts.test.ts: read
+- /home/user/ts-src/smoke/x-live-flow.ts: read
+- /home/user/ts-src/smoke/x-live-thread.json: read
+- /home/user/ts-src/test/x-oembed-cut.test.ts: read

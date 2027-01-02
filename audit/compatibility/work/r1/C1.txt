@@ -1,0 +1,170 @@
+# C1: the server's offers against the web app's uses
+
+All paths are in the repository at d87f10a4. Line numbers are from that commit. No test was run.
+
+### C1-1 "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: tells the person in a tab of one build that the Instance runs another build, and offers Reload.
+- Places:
+  - `web/src/base/version-message.ts:1-9` (`showOtherVersion`, whole file)
+  - `web/src/base/text.ts:327-330` (`OTHER_VERSION`)
+  - `web/src/base/calls.ts:7,171` (import and the call in `parsedBody`)
+  - `web/src/store/library-deletions.ts:5,33` (goes with C1-2)
+  - No test, smoke test, tool or doc names it.
+- Proof: `parsedBody` shows it when an answer does not match the shared Zod schema. Server and web app of one build compile from the same schema in `src/core/contract`, so only another build (or a bug) gets there. Searches over the whole repo: `showOtherVersion`, `OTHER_VERSION`, `different version`. Brought in by 5218ebc4 (2026-12-24, #1140); the text was shortened in 203daa81 (#1200). d912940c (#1400, 2026-12-28) ended the support for older builds.
+- Must keep working: the schema parse and `throw body.error` in `parsedBody`. After the removal the same throw reaches each screen's ordinary failure text ("Couldn't load …"). `reloadPage` in `web/src/base/module-unavailable.ts` stays, because the page-load failure uses it.
+- Needs a step first: none. After an update the owner reloads tabs that were open.
+- What he loses: a schema bug inside one build would show only the ordinary failure text, not this one.
+- Confidence: high
+
+### C1-2 The "no-route" refusal of a delete
+- Kind: removal
+- What / which older thing it serves: a page of today's build that talks to an Instance without `POST /api/items/{id}/delete`, without the sign-in id in the session answer, or without the `threadsift-now` header.
+- Places:
+  - `web/src/store/delete-api.ts:51-52` (`case 404`)
+  - `web/src/store/deletion.ts:16` (`Refusal`), `:115` (`case "no-route"`)
+  - `web/src/store/deletions.ts:64-68` (the `press` guard), `:146` (the silence for a failed "no-route")
+  - `web/src/store/library-deletions.ts:32-34`
+- Proof: the route (`src/features/item/http/guarded-delete-route.ts`) answers 200 `gone` for a missing Item and never 404. `signIn` is a required string for a signed-in session (`src/core/contract/access-wire.ts`, `SessionStateSchema`), and `applyClock` (`src/http/response-headers.ts:30`, called in `src/http/access.ts:173`) puts the header on every gated API answer, so both are known before a delete control can show. `git log -S'"no-route"' -- web/src`: 5218ebc4 (#1140, 2026-12-24), rewritten in 0bc2eac0 (#1440, 2026-12-30).
+- Must keep working: `signIn` is `string | null` in `LibraryDatabase` because the demo has none, and `instanceNow()` is nullable before the first answer. TypeScript still needs a plain guard in `press` (`return false`). A 404 then falls into the `default` branch as `refused`: the Item comes back with the ordinary "failed" message.
+- Needs a step first: none
+- Confidence: high for the 404 branch, the type member and the silence; medium for the `press` guard, where only the reported reason goes, not the check.
+
+### C1-3 A browser's saved look fills a new Instance (`look/initialize`)
+- Kind: removal
+- What / which older thing it serves: browsers that kept Theme and Look only locally, before the Instance kept them.
+- Places:
+  - `src/features/access/http/look-routes.ts:8,24-32` (route), `src/features/access/core/instance-look.ts:23-31` (`initializedLook`)
+  - `web/src/look/look-api.ts:21-26` (`initializeLook`), also the then unused import `post` in line 3
+  - `web/src/look/look-queue.ts:9`, `:43-49` (`initialized`), `:193-204` (`missing`, `filled`, `found` in `firstRead`)
+  - `test/look-routes.test.ts`, the test "takes from a browser that opens it for the first time only what the Instance does not hold"
+  - `CHANGELOG.md:10` names the route; it is history. The change itself needs its own changelog line.
+- Proof: the only caller is `firstRead`, for a key that the browser cache `threadsift.settings` holds and the Instance does not. Today a shared key enters that cache in two ways. `commit` (`web/src/look/use-settings.ts:119`) also queues a PATCH, whose unsent value stays in `threadsift.look-pending.*` and is excluded here by `refused.latest(key) === undefined`. `adopt` (`web/src/look/use-instance-look.ts`) stores values the Instance already has. The Look controls exist only on the library screens, so nothing is chosen before sign-in. From empty storage on both sides the branch is therefore not reached. Brought in by 2c719f20 (#940, 2026-12-04): "Initialize missing choices without replacing a concurrent pick".
+- Must keep working: the pending choices (`sendWaiting`, `sendOnce`), the guard `unchanged()` against a pick made during the first read, GET and PATCH. `test/opening-reads.test.ts` drives `openLookQueue`; run it.
+- Needs a step first: none that protects data. If an Instance has no `instance_look` row, open it once with today's build. Read-only check: `select key, value from instance_look`.
+- What he loses: with a new, empty Instance at an address where this browser used another library, the new Instance no longer takes over that browser's look. The page then still shows the cached value here while other browsers show the default, until he picks one.
+- Confidence: medium. That reinstall case is reachable with one build, so the owner may see it as a feature; the commit that added it describes a fill of missing choices.
+
+### C1-4 `storedLook`: an unknown stored look value becomes the default
+- Kind: removal
+- What / which older thing it serves: rows in `instance_look` written by an earlier build (removed Styles) or by a newer one before a rollback.
+- Places:
+  - `src/core/contract/look-contract.ts:55-65` (`storedLook`)
+  - `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`)
+- Proof: both writers (`writeLook`, `initializedLook`) get values that `LookValuesSchema`, a strict object of today's options, has accepted. A Restore does not write the table (`test/look-routes.test.ts`, "stay as they were through a Restore"). So today's build cannot store an unknown value. The difference from `knownLook` is only that an unknown value counts as present with the default, so that C1-3 does not overwrite it. 2c719f20 (#940): "preserve shared choices from newer clients during initialization"; f2110d1e (#1145, 2026-12-24) kept rows of removed Styles for a rollback.
+- Must keep working: a key without a row stays absent. `knownLook(Object.fromEntries(rows))` does that and drops an unknown value, so the page shows its cached value or the default. `LOOK_SETTINGS[key].default` stays in use elsewhere.
+- Needs a step first: read-only check `select key, value from instance_look`. Every row should be a theme of light, dark, sepia, system; a style of marker, desk, field, gallery; images on, off; or width narrow, medium, wide. For another row, choose the setting again in the web app, or delete a row with an unknown key.
+- Confidence: high
+
+### C1-5 `knownLook` on values that a strict schema has just checked
+- Kind: removal
+- What / which older thing it serves: nothing any more. It drops unknown keys and values, which could arrive from another build only if the schema let them through.
+- Places: `src/features/access/http/look-routes.ts:4,31,41`; `web/src/look/look-queue.ts:45` (goes with C1-3)
+- Proof: `LookValuesSchema` is `z.strictObject(...).partial()` (`look-contract.ts:38-40`). The route has answered 400 for an unknown key or value before the handler runs, and `parsedFrom` has thrown. `knownLook` then returns the same object.
+- Must keep working: a present key with the value `undefined` cannot come out of JSON, so nothing is lost. `knownLook` itself stays: it reads the browser cache and pending choices (`web/src/look/look-storage.ts:35,92`), narrows types (`look-queue.ts:113,199,206,278`, `use-settings.ts:121`) and serves `tools/screenshots/session.ts:26` and `tools/sample-instance/signed-in-page.ts:78`.
+- Needs a step first: none
+- Confidence: high that it has no effect; that it was compatibility code is an inference.
+
+### C1-6 History entries without a whole `{ back, at }`
+- Kind: unsure
+- What / which older thing it serves: `history.state` of a tab from before 5218ebc4, which held `{ from }`, or of any later shape. A browser keeps it through an update.
+- Places: `web/src/base/routing.ts:40` (the two inner `.catch(null)`), `web/src/base/route-state.ts` in `arrived` (`entry.back !== null` while `entry.at === null`)
+- Proof: every write today is `{ back, at }` with a number `at` (`written`, `routing.ts:47-54`), and `git grep` finds no other `pushState` or `replaceState` in `web/src`. An entry the browser makes (typed address, link in the page) has the state `null`, which the outer `.catch({ back: null, at: null })` covers. A half-valid object therefore comes from another build only. All of it came in one commit, 5218ebc4 (#1140), whose message does not name old entries.
+- Must keep working: the outer catch, `at === null` for entries made by the browser, and `returnAddress(entry.back)`. `test/route-history.ts:36-40` (`openTab`) builds entries with `back` set and `at` null, used in `test/route-state.test.ts:27-28`; these need a number for `at`.
+- Needs a step first: none. After the removal an entry of another shape counts as one the browser made: Back in the Reader leads to the library.
+- Confidence: low. The saving is two words, and the inner catches also read as ordinary caution. The owner's word would settle it.
+
+### C1-7 `revision` in the AI settings answer
+- Kind: removal
+- What / which older thing it serves: the web app's OpenRouter connect form and model list of builds before #1439.
+- Places: `src/core/contract/ai-settings-contract.ts:111`; `src/features/ai/core/ai-settings.ts:39`
+- Proof: a find-references run of the TypeScript language service over web, Extension and server for this property finds only the writer. Text search for `revision` in `web/src/settings`, `web/src/data/ai-api.ts`, `smoke` and `tools` finds no read. The tests read the number from the database (`revisionOf` in `test/grok-bot-provider-fixtures.ts`). The route is owner-only and outside `/api/v1`, and `servedDocument` publishes only `/api/v1` paths, so agents have no contract for it. Added in cdca9772 (#146, 2026-11-08) for `web/src/use-connect.ts`, which sent it back when it started an OpenRouter connection. The commit before 6a584e54 (#1439, 2026-12-30, "keep only Claude Code, Codex and Grok Bot as Providers") still had two readers, `web/src/settings/use-connect.ts:45` and `web/src/settings/use-ai-fields.ts:235`; #1439 removed the feature.
+- Must keep working: the column `ai_settings_revision.revision` and `LoadedAi.revision`, which guard saves and running AI tasks (`settingsAsLoaded`).
+- Needs a step first: none
+- Confidence: high
+
+### C1-8 Answer fields that the web app does not read
+- Kind: unsure
+- What / which older thing it serves: possibly earlier layouts of the web app.
+- Places:
+  - `src/core/contract/related-contract.ts:10` (`source` of a Related Item)
+  - `src/core/contract/highlights-page-contract.ts:19` (`item.savedAt`) and `:25` (`date` of an entry)
+- Proof: `web/src/reader/Related.tsx` uses id, title and reason; the files in `web/src/highlights` use neither `date` nor `savedAt`. Same find-references run and text search as C1-7. `test/highlights-page.test.ts:97` and `test/highlights-paging.test.ts:27` use `savedAt`.
+- Must keep working: agents with the scope `read` can call `/api/highlights`, though it is not in the published document, and the Related Items are part of the documented Item answer under `/api/v1`. The documented agent API is current. The `date` of a page cursor (`PageCursor`, line 42) is a separate use and stays.
+- Needs a step first: none
+- Confidence: low as compatibility. Settle it by asking whether an agent uses these fields; `source` in a documented v1 answer should stay unless the owner wants the contract smaller.
+
+### C1-9 Request fields that may be left out though the only caller sends them
+- Kind: unsure
+- What / which older thing it serves: a page or script from before the field existed.
+- Places:
+  - `revokeTokens`: `src/core/contract/access-wire.ts:43-48`, `src/features/access/http/access-routes.ts:145` (`?? false`); `test/owner-key-reset.test.ts:22-26,50` leaves it out
+  - `dailyBudget`: `src/core/contract/access-wire.ts:86`, `src/features/access/core/tokens.ts:75` (`= DEFAULT_TOKEN_BUDGET`), and the OpenAPI text in `src/features/access/http/access-contract.ts`; tests create tokens without it through `test/agent-token.ts`
+- Proof: `web/src/data/access-api.ts:100` always sends `revokeTokens`, and `createToken` there always sends `dailyBudget`. 15e9d695 (#927, 2026-12-04) and c7e750ab (#341, 2026-11-13) added the fields to routes that already existed.
+- Must keep working: a token for the Bot is made without a budget argument and depends on `DEFAULT_TOKEN_BUDGET`, so the constant stays. Without the optional marks, a request that lacks a field gets the schema's 400.
+- Needs a step first: none
+- Confidence: low. Both defaults are described in the route text as behaviour, not as support for an old caller. An owner's script could use them.
+
+### C1-10 `reason: "limits-changed"` in the 409 answer of the X limits
+- Kind: unsure
+- What / which older thing it serves: no client reads the value.
+- Places: `src/core/contract/x-api-contract.ts:155`, `src/features/x/core/x-api-token.ts:185`, `src/features/x/http/x-api-routes.ts:141`, `web/src/settings/XLimitForm.tsx:89` (`"reason" in saved`)
+- Proof: both sides test only that the key is there, to tell the conflict from a saved answer. 2581b855 (#921, 2026-12-04).
+- Must keep working: the 409 itself, which covers a second tab of today's build.
+- Needs a step first: none
+- Confidence: high that it is a working discriminator of today, so probably no finding. Listed because its value is never read.
+
+### C1-11 Tokens whose scopes "can't be read"
+- Kind: removal, my choice
+- What / which older thing it serves: a row in `agent_tokens` with a scope list that today's build does not know: damaged, or from another build.
+- Places:
+  - `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`)
+  - `src/core/contract/access-wire.ts:102` (`TokenSchema`; `CreatedTokenSchema` at `:104` exists only because of the difference)
+  - `src/features/access/core/tokens.ts:13,43-49,54,222`
+  - `src/features/access/http/access-contract.ts:204`
+  - `web/src/base/access-text.ts:200-201` (`scopesNone`), `web/src/settings/TokenRow.tsx:249` and the branch around it
+  - `test/token-scopes.test.ts:255-285`
+- Proof: `createToken` is the only writer and stores `JSON.stringify` of a list that `ScopeListSchema` accepted. `migrations/0007_agent_change.sql:13` turned the old scope `digest` into `change` in each valid list. So today's build never makes such a row. The state came with the scopes in 935ac07e (#311, 2026-11-12), so that the owner sees such a token and revokes it.
+- Must keep working: a token with an unreadable list must never get access. `verifyToken` must still refuse, not throw.
+- Needs a step first: read-only check `select id, name, scopes from agent_tokens`; each list may hold only read, add, change, delete.
+- What he loses: one damaged row would fail the whole token list instead of showing one token to revoke.
+- Confidence: high that today's build cannot create it; I would keep it, because it guards access and costs little.
+
+### C1-12 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: the installed Bot script, which still calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places: `src/http/app.ts:15-27` (`BOT_ADDRESSES`, `servedPath`), `src/targets/node/index.ts:7,22`, `AGENTS.md:46`, `roadmap.md:27`
+- Proof: the web app and the Extension call only the `/api/v1` addresses for these three. fc8e5564 (#1449, 2026-12-30). `AGENTS.md` names it as the one exception until the Bot's redesign. The Bot side belongs to the Bot angle.
+- Must keep working: nothing on the web side needs it.
+- Needs a step first: the Bot release of roadmap item 3 must use `/api/v1`, and the owner's Bot must have installed it. Read-only check: the Bot version in Settings.
+- Confidence: high
+
+## Looked old but stays
+
+- `src/core/contract/item-wire.ts` `excerpt`, `description`: `coverTextOf` feeds `web/src/frame/ItemArt.tsx` (text art of a card without an image).
+- `web/src/reader/reader-text.ts:93` "Showing comments without the digest because it was made from earlier text": the Item's text changed after its Digest and no new Digest has replaced it.
+- `web/src/base/module-unavailable.ts` and the module boundary: a page part fails to load when the network drops.
+- `web/src/look/look-storage.ts` pending choices, cache merges and `parseStored`: failed save, offline, second tab, first visit, a partial or damaged cache.
+- `web/src/look/look-storage.ts:20-24` (Zod check of the cache): it also guards against damaged storage. An old Style in the cache is dropped by the same check, without code of its own.
+- `threadsift-database` header and 412, `signIn`, `notAfter`, `too-early`, `too-late`: Restore, a new sign-in, a second tab and sleep, all with one build.
+- `web/src/store/api.ts` `search = null`, optional `counts` and optional `match`: a list without `q` has no search report; later pages have no counts.
+- `ResetKeyResponseSchema` and `ResetCodeWrittenResponseSchema` unions: a reset from the log has a time limit, one from the configuration has none; the second variant is "a code was used already".
+- `web/src/paste/paste-card.ts:107` `x-kept`, `x-unreadable`: `withdrawn` without a note (`src/features/x/core/x-verify-job.ts:62`, `x-verify-publish.ts:35`) stores `unreadable` with no X note when the stored check cannot be read.
+- `web/src/reader/official-box.ts` `needsXReader` with no note and `not-requested`: the reader choice Auto with no reader ready (`NO_READER` in `src/features/x/core/x-reader.ts`).
+- `digest.commentsRead` optional: a supplied Digest has no count (`src/features/digest/core/digest-publish.ts:112`).
+- Digest failure `interrupted`: written by a Restore (`src/features/backup/core/restore-rewrites.ts:55`).
+- `web/src/settings/use-ai-fields.ts` "recommended" without a recommendation: the CLI program on the Instance changed, not Threadsift.
+- `web/src/settings/use-ai-fields.ts` a saved Provider that is not offered: a library moved between the container and Cloudflare.
+- Tolerated statuses in `web/src/data/{access,ai,keeping}-api.ts`, `web/src/settings/{x-api,export-api,restore-api}.ts` and `web/src/grok-bot/grok-bot-api.ts`: the routes document each of them today, and each covers a repeated call, a second tab or a Restore.
+- Restore refusals `other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column`: they reject; rejecting is not support.
+- Routes that the web app does not call but agents, the Bot or the Extension do: PATCH and DELETE on `/api/v1/items/{id}`, `/api/v1/topics`, `/api/imports/*`, `/api/bot/install`, `/api/ai-tasks/*`, `/api/scopes`, the OpenAPI document.
+
+## Covered
+
+- Routes: every `src/features/*/http/*.ts` and the gate files in `src/http`, matched against every `call`, `callOk`, `parsedFrom` and address in `web/src`. Every address the web app calls exists.
+- Answer and request fields: every property of the Zod schemas in `src/core/contract`, counted by find-references over web, Extension and server. The count can miss a read through a narrowed type, so I searched by name before I called a field unread. Request fields, `error` texts and schemas for storage, agents and the Bot are not listed as unread.
+- Codes and states that the web app has text for, checked by search for a place on the server that produces them: access refusals, fetch results, X read notes, X API refusals and check failures, Digest failures, AI refusals, CLI states, Bot versions, Restore refusals and answer codes, export failures. Each has one, directly or through a mapping function.
+- Browser storage and history: `threadsift.settings`, `threadsift.look-pending.*`, `threadsift.database`, `threadsift.restore.*`, `threadsift.reset-code`, `threadsift.reset-code-written`, `history.state`.
+- Texts in `web/src` that speak of versions, older, earlier or newer.
+- Partial: the export failures, waiting causes and Grok Bot test results were matched by name only, not by following each condition to a reachable input. Component files (`.tsx`) were searched, not all read. The Extension and the Bot were checked only where they share a route or schema with the web app.
+- Not run: any test, and any browser check of the candidates.

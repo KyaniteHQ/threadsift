@@ -1,0 +1,113 @@
+# T08 Docs and changelog about older builds: hunt round 3
+
+Checked at d87f10a4. "Ran" means in a throwaway copy, which is deleted again.
+
+## Covered
+- P01-1 -> T01-1 (all migration files, the seeds, the four conversion tests with their fixtures, `test/daily-copy-races.test.ts:221-259`). `test/d1-migrations.test.ts` stays there as the test of the runner. The finder's step "the ledger must be rewritten" is step 5 and 6 there
+- P02-18 -> T08-3
+- P05-6 -> T08-7 (`CHANGELOG.md:5-44`, the rule at `ci-releases-and-rollback.md:141`), T08-9 (`:181`, last sentence)
+- P05-7 -> T08-7 (`CHANGELOG.md:46-189`; the sentence at `:78` in its CHANGE in v3)
+- P06-9 -> T05-6 and T08-9 for every place (`:118`, `:179-193`); its point about Time Travel leads to a change below
+- P06-12 -> T08-7 (`:141`), T08-9 (`:181`), T28-8 (the Extension version)
+- P07-11 -> T08-10 with its CHANGE in v2, T05-4
+- P09-7 -> T08-11, T10-13
+- P09-8 -> T08-1 with its CHANGE in v2 (the old zip), T05-4 (the Export during a Cloudflare deploy)
+- Q10-4 -> T01-1 (files and tests), T01-2, T05-3 and T08-11 (the doc rules)
+- Q10-17 -> T08-3 (`ai-tasks-and-providers.md:34`), T08-12 (`GLOSSARY.md:107`, stays), T08-2 (the passkey line)
+- Q10-18 -> T08-9, T05-6, T08-10. It says "unsure", but no fact is missing: "my choice" stands for the first two, "delete now" for the third
+- Q13-4 -> T08-1 (all three places)
+- Q13-8 -> T05-6 (`:118`, `:179-190`, `decisions-and-evidence.md:95`), T08-9 (`:141`, `:181`, `:191-192`)
+- Q13-10 -> T08-10 with its CHANGE in v2, T05-4
+- Q13-21 -> T08-7 with its CHANGE in v3
+- Q13-24 -> T08-3
+- Q6-17 -> T08-1
+- Q8-15 -> T08-9, T05-6, T08-10
+- Q9-18 -> T08-1 (all three places)
+- Q9-19 -> T08-7 (the facts it wants kept are judged there)
+
+P06-14, P18-2, P21-12, Q14-2 and Q14-18 are the new entries.
+
+## Changes to known entries
+
+### CHANGE T05-6
+- From: P06-9
+- Add places:
+  - `docs/architecture/ci-releases-and-rollback.md:190`: of this line, the D1 command and its limits stay: `pnpm exec cf d1 time-travel restore <database id> --timestamp <...>`, "Time Travel reaches back 30 days on Workers Paid and 7 on Free, and does not cover the files in R2." Move them into the section "Copying a container's database file" (`:195-200`), which the entry already keeps, and widen its title and link text if needed. Replace "a minute before the migration" by "a minute before the loss".
+- Correct: the entry deletes all of `:179-190` and counts Time Travel as part of what the owner loses. But the command puts data back and starts no older build. It also helps today's build after a lost or wrongly changed D1 database, as the kept container section does for a container. `git grep -i "time.travel"` finds the command only in this line; the one other mention, `docs/architecture/export-backup-and-restore.md:5`, only says what it does not cover. Step 3 of T01-1 also relies on it. The rest of `:190` goes as the entry says, because `:200` already tells how to put a container's copy back.
+- Verdict changes to: no change for the rest of the entry
+
+## New entries
+
+### R3-T08-1 The case of an answer whose body was already read
+- Verdict: delete now
+- Merged from: P18-2
+- What it is, and which older thing it serves: when the Worker passes on an answer of a website, it asks whether the body was read already, and then uses an empty body. The first Worker adapter needed this, because its look for Cloudflare's error page read the body of the answer itself. Today that look reads a copy.
+- Places:
+  - `src/core/kernel/network.ts:56` (`wireResponseOf`): `chunksOf(response.bodyUsed ? null : response.body)` becomes `chunksOf(response.body)`
+  - Stays: the null check in `chunksOf` (`:46-50`), because a 204, a 304 or a redirect can have no body
+- Proof: the one product caller is `src/targets/worker/network.ts:13`, with the answer of `originFetch`. That function peeks only at a 530, and at `response.clone().body` (`src/targets/shared/origin-fetch.ts:27`). It cancels the original body only right before it throws (`:30-37`). So every answer it returns has an unread body. The check came with 993635ce (#32, 2026-11-06), where `firstChunk(response.body)` read the original. a155b0fb (#784, 2026-11-25) replaced that by the clone and left the check. `git grep bodyUsed` finds no other use.
+- What you tried to save it: a 530 that is not Cloudflare's own page. Ran on Node with a local server: a 200, a long 530, a short 530 with other text and an empty 530 all came back with `bodyUsed` false and their whole body, and "error code: 1033" threw. The five test files that call `wireResponseOf` pass a fresh answer each time.
+- Must keep working, and how to check it: a 530 page of Cloudflare counts as an origin that could not be reached (`test-worker/built-worker.test.ts:168`, not run here). Ran with the change: typecheck and lint pass, and so do `test/kernel-reads.test.ts`, `test/origin-fetch.test.ts`, `test/short-links-together.test.ts`, `test/x-verify-job.test.ts` and `test/provider-change-reopens.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 whole lines, 1 condition
+
+### R3-T08-2 The cache kind `private` of a route
+- Verdict: delete now
+- Merged from: Q14-2
+- What it is, and which older thing it serves: a route can choose one of three sets of cache headers. The set `private` was for the sign-in with OpenRouter, which is gone.
+- Places:
+  - `src/http/response-headers.ts:3` (`CacheKind`): drop `| "private"`
+  - `src/http/response-headers.ts:12` (`private: PRIVATE_HEADERS`): delete
+  - Stays: `PRIVATE_HEADERS` (`:5-8`), because the set `file` spreads it (`:14`). Writing its two lines straight into `file` is style only.
+- Proof: a search for `cache:` in `src` finds only `"no-store"`, `"file"` and `null`. The value cannot come from outside, because each route states it in code. 5f9f8fe6 (#640, 2026-11-20) brought the kind in, and 6a584e54 (#1439, 2026-12-30) removed the last `cache: "private"` with the OpenRouter routes.
+- What you tried to save it: the API document prints headers through `cacheHeaderList` (`src/http/openapi.ts:73`), but only for a kind that a route has. `unroutedPlan` (`src/http/unrouted.ts:17`) gives `file` or the kind of a route. Neither reaches `private`.
+- Must keep working, and how to check it: file answers keep `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. Ran with the change: typecheck and lint pass, and so do `test/route-auth.test.ts`, `test/openapi.test.ts`, `test/served-routes.test.ts` and `test/item-files.test.ts`.
+- Step first: none
+- Goes before or with: nothing. R2-T30-4 deletes `:18` of the same file.
+- Rough lines that go: 1, and a part of another
+
+### R3-T08-3 The direct package `typescript`
+- Verdict: my choice, delete now
+- Merged from: Q14-18
+- What it is, and which older thing it serves: the compiler that checked the types before `tsrs`. Nothing in the repository starts or imports it any more. One doc line keeps it as the judge when the two disagree.
+- Places:
+  - `package.json:83` (`"typescript": "7.1.2"`): delete
+  - `pnpm-lock.yaml:356-358` and what hangs on it (`:383`, `:4026`, `:7648`, `:7936`, `:7969`): written anew by `pnpm install`. wxt names `typescript` only as an optional peer.
+  - `docs/architecture/development-environment.md:24`: delete "`tsrs` follows a TypeScript release some days later, so a new `typescript` can be ahead of it." Change "If the two disagree, `typescript` is right: put `oxlint-tsgolint` back and take `tsrs` out, with no other change." to "If `tsrs` is wrong about a type, put `oxlint-tsgolint` back and take `tsrs` out, with no other change."
+- Proof: `typecheck` runs `tsrs` (`package.json:30`), and the lint finds `tsrs` by itself. A search for `tsc` and for an import of `typescript` in scripts, tools, workflows, `devenv.nix` and the editor settings finds nothing. The other hits for the word are names of lint rules and a skill. 939e4796 (#1295, 2026-12-26) moved the check to `tsrs`.
+- What you tried to save it:
+  - wxt may need it. Ran without the package, both links to it removed: typecheck, the whole lint, `wxt prepare`, `wxt build`, the build of the web app and three test files pass.
+  - The way back to `oxlint-tsgolint` may need it. That way puts another package back, and before #1295 both stood side by side. Not run.
+  - A fault in `tsrs` is possible today, and then a second compiler settles who is right. That is a real use, but a person has to start it by hand, and the compiler can be fetched on that day. Hence "my choice" and not "stays".
+- Must keep working, and how to check it: `pnpm install`, `pnpm run typecheck`, `pnpm run lint`, `pnpm run check:extension`.
+- Step first: none
+- Goes before or with: nothing
+- What you lose: a pinned reference compiler in the checkout (`pnpm exec tsc`) for the day when `tsrs` reports something doubtful. Keeping it costs one package and its updates.
+- Rough lines that go: 1, and some of the lock file
+
+### R3-T08-4 The newest migration as a cross-check of the running build
+- Verdict: stays
+- Merged from: P06-14
+- What it is, and which older thing it serves: step 5 of "Which build an Instance runs" compares the newest applied migration with that of a commit. It tells the owner which of today's builds runs, and serves no older one.
+- Places:
+  - `docs/architecture/ci-releases-and-rollback.md:106-118`: stays. Only ", or a rollback after a newer one migrated the database" at `:118` goes, with T05-6.
+- Proof: the steps before it need an image from the registry. Line 97 says that for an image without such an entry "step 2 cannot name its build". An image that somebody built from a checkout has none, and then step 5 is the only sign in this guide.
+- What you tried to save it: the reverse was tried. "With one baseline the comparison always matches" holds only until the first migration after the baseline, and even then a mismatch still shows that the Instance has not moved to the baseline. The guide itself says that a match only bounds the build.
+- Must keep working, and how to check it: after the baseline, the query must return the new name. It does once the ledger is rewritten as T01-1 says.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R3-T08-5 "Settings takes no API key of an AI service"
+- Verdict: stays
+- Merged from: P21-12
+- What it is, and which older thing it serves: a sentence in the guide for Providers. It states a limit of today.
+- Places:
+  - `docs/guides/providers.md:9`, second sentence: stays
+- Proof: the same guide tells how to use an API key of the Claude Console (`:52-54`), which goes into an environment variable of the container. A new reader who has such a key looks for a field in Settings, and this sentence says that there is none. 6a584e54 (#1439) wrote "Threadsift takes no API key of an AI service". a7d7aa01 (#1444, the same day), which brought the environment variable, changed it on purpose to "Settings takes ...".
+- What you tried to save it: not needed. The finder's reading, that it only speaks to someone who knew the old field, fails on that second commit.
+- Must keep working, and how to check it: nothing
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

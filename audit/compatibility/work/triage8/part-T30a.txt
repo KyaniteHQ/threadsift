@@ -1,0 +1,224 @@
+<!-- nearest known entries: T30-4, R5-T30-9, R2-T30-1, R5-T10-131; places not in those: none; places in no known entry at all: none -->
+### H01-9 HTTP executor fixtures
+- Kind: removal
+- Replace historical HTTP executor rows in lifecycle and ordering tests.
+- Places: test/ai-task-lifecycle.test.ts:54,71,151,200,273,285, test/write-order.test.ts:31.
+- Proof: src/features/ai/core/ai-task-writes.ts:20–22 creates cli tasks with dropped text or grok-bot with retained text. Use current rows preserving the tested lifecycle, payload and ordering conditions.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-6, T24-1, T24-8, T18-4; places not in those: docs/architecture/decisions-and-evidence.md:28; places in no known entry at all: docs/architecture/decisions-and-evidence.md:28 -->
+### H05-8 Grok no-text placeholder
+- Kind: unsure
+- Special handling of the literal "(No text content)" may only serve the former CLI.
+- Places: `src/core/contract/x-images.ts:15,59` NO_TEXT, `src/features/x/core/x-replies-ranked.ts:25,171,175,179`, `docs/architecture/decisions-and-evidence.md:28`.
+- Proof: 8fbc3197 and cc91bdfd trace the workaround to Grok. Today's `bot/skills/threadsift/SKILL.md:66-74` specifies empty text and `src/features/x/core/x-api-map.ts:173-212` maps actual post text. A literal post is possible and I could not rule out the current external tool emitting the marker.
+- Needs a step first: Confirm current tool output and check stored material before dropping only the literal exception. Keep real empty and image-only handling.
+
+<!-- nearest known entries: T30-12, R5-T30-4, T02-3, T23-3; places not in those: none; places in no known entry at all: none -->
+### Q10-15 Unused signed-in test factory
+- Kind: removal
+- Remove signedInInstance alone.
+- Places: test/instance.ts:324–328.
+- Proof: f83b25e0 and 1a54df54 removed callers. The only exact identifier in today's tracked source is its definition. Keep preparedInstance and the owner setup code.
+- Needs a step first: none.
+
+<!-- nearest known entries: T30-10, T28-6, T28-7, R5-T23-123; places not in those: none; places in no known entry at all: none -->
+### Q12-14 Reddit list and fill requests
+- Kind: removal
+- Retire the specific old Extension request combining array content with fill. Separate malformed content from unexpected-key tests.
+- Places: `test/extension-refusals.test.ts:56-63`, `test/batch.test.ts:197-198`.
+- Proof: 1a54df54 retired that Reddit path. `src/core/contract/save-wire.ts:8-14` expects string content and `src/core/contract/batch-wire.ts:8` checks the batch shape. Keep general refusal of invalid input. No list adapter is needed.
+- Needs a step first: none for the tests.
+
+<!-- nearest known entries: R2-T30-1, R2-T30-3, R5-T30-9, T30-2; places not in those: test/ai-task-lifecycle.test.ts:132, test/ai-task-texts.test.ts:35-43; places in no known entry at all: test/ai-task-lifecycle.test.ts:132, test/ai-task-texts.test.ts:35 -->
+### Q12-20 Work without a job
+- Kind: removal
+- Replace null-job work fixtures with linked work or real verification and release-wake rows as appropriate.
+- Places: `test/ai-task-lifecycle.test.ts:119,132,207`, `test/ai-task-texts.test.ts:35-43`, `test/bot-task-rows.ts:47`, `test/x-intake-answer.test.ts:130`, `test/grok-bot-provider-fixtures.ts:111`.
+- Proof: The work path supplies the job (`src/features/ai/core/ai-tasks.ts:55-63`). The jobless path at `src/features/ai/core/bot-task-start.ts:33-46` serves verify and release-wake. Keep null-job handling for those purposes and refusal tests for broken references.
+- Needs a step first: none for the fixtures.
+
+<!-- nearest known entries: T30-12, R5-T10-20, R5-T23-14, R5-T23-128; places not in those: none; places in no known entry at all: none -->
+### Q14-5 Unused setup helper
+- Kind: removal
+- Delete `signedInInstance`.
+- Places: `test/instance.ts:324–328`
+- Proof: f83b25e0 and 1a54df54 removed callers. No reference remains. Other fixtures still use `preparedInstance`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R2-T05-2, R5-T10-10, R5-T24-4; places not in those: none; places in no known entry at all: none -->
+### Q14-6 Unused comments smoke step
+- Kind: removal
+- Delete the smoke helper and its local `COMMENTS_TITLE` import.
+- Places: `smoke/screen-checks.ts:3,35–38`
+- Proof: 344f84bf removed the two calls. The Reader uses its own `jumpToComments`, and the image tool reads a boolean of that name.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-7, R5-T04-6, R2-T30-3, T29-8; places not in those: none; places in no known entry at all: none -->
+### Q2-15 Verification result surplus
+- Kind: removal
+- Stop storing language, keyPoints and fromComments for bot verification after validating the answer.
+- Places: `src/features/ai/core/bot-answer.ts:54-60`, `src/features/ai/core/bot-task-rows.ts:68`, `src/features/ai/core/bot-task-answering.ts:48`.
+- Proof: `src/features/ai/core/bot-verify-wait.ts:100` parses only VerifiedDigestSchema at `src/core/contract/ai-settings-contract.ts:120`, which keeps title, topic and tags at `src/core/contract/digest-text.ts:37`. Preserve complete work results for asynchronous application.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T30-2, R1-T25-3, R5-T16-4, T16-3; places not in those: none; places in no known entry at all: none -->
+### U1-28 Job resumption reads unrelated bot task fields
+- Kind: removal
+- Narrow `latestTask` to `id`, `kind`, `state`, `sentAt`, `answeredAt`, `deadline`, `context` and `result`.
+- Places: src/features/ai/core/bot-task-rows.ts:28,38, src/features/ai/core/bot-step.ts:146
+- Proof: `stepOf` at src/features/ai/core/ai-task-progress.ts:68–87 uses state and times. Waiting, resending and charging need id, kind, deadline and context. Application reads result and context at src/features/ai/core/bot-task-apply.ts:15–26. Remove `StartedTask.inputs` as in U1-5. Keep SQL filters and the separate task GET.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-15, T11-1, T24-8, R5-T04-119; places not in those: none; places in no known entry at all: none -->
+### U2-6 Two unused current defaults
+- Kind: removal
+- Only the default initializers on publishedGeneration and keptByDigest are dead.
+- Places: src/features/item/core/thread-generation.ts:10, src/features/item/core/thread-store.ts:26
+- Proof: All three calls to each supply rule. See thread-generation.ts:23,32, thread-store.ts:22,40 and src/features/item/core/thread-read.ts:50,127. Preserve both rule values.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-15, R5-T23-122, R5-T30-5, R1-T22-1; places not in those: none; places in no known entry at all: none -->
+### U2-32 Child network environment override
+- Kind: removal
+- The optional own argument never overrides ownAddresses().
+- Places: tools/checks/host-reach.ts:13
+- Proof: tools/checks/test-network-guard.ts:69 calls it with no arguments. Keep address discovery inside it and separate injection on reachOfHost used by test/network-guard.test.ts:90.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-4, R5-T30-9, R5-T10-131, R2-T30-3; places not in those: test/write-order.test.ts:27; places in no known entry at all: test/write-order.test.ts:27 -->
+### U5-13 HTTP executor in AI task tests
+- Kind: removal
+- Replace `http` with the current non-bot executor in lifecycle cases. Replace the completed HTTP row with a current completed task for X removal.
+- Places: test/ai-task-lifecycle.test.ts:54,151,200,273,285, test/write-order.test.ts:27–36
+- Proof: The write union has only `cli` and Grok Bot (src/features/ai/core/ai-task-writes.ts:21–22, src/features/ai/core/ai-tasks.ts:58). The latter test also fabricates retained input and answer text on a finished task. Keep the non-bot guards and the deletion proof, using cleared text for the finished row (src/core/ai-tasks/ai-task-lifecycle.ts:75–81).
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T02-17, R5-T10-20, R5-T24-11; places not in those: none; places in no known entry at all: none -->
+### U5-16 Orphan signed-in Instance helper
+- Kind: removal
+- Remove `signedInInstance` alone.
+- Places: test/instance.ts:324–328
+- Proof: Repository-wide reference search found only its definition. `preparedInstance` still has callers, including test/bot-task-fixtures.ts:223.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T23-14, R6-T04-5, T04-8; places not in those: none; places in no known entry at all: none -->
+### U5-21 Unused Item and Export wait overrides
+- Kind: removal
+- Remove `deadlineMs` from `settledItem` and `readyExport` only.
+- Places: test/instance.ts:285–290, test/export-restore-fixtures.ts:138–141
+- Proof: All 49 and 18 resolved calls respectively omit it. The nested waits already supply defaults. `stoppedExport` has a real custom deadline at test/export-change-run.ts:58.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T08-17, R5-T23-14, R5-T02-104; places not in those: none; places in no known entry at all: none -->
+### U5-23 Unused second Related Item override
+- Kind: removal
+- Remove `secondCandidate` and its spread from `relatedLibrary`.
+- Places: test/bot-task-fixtures.ts:57–65
+- Proof: All six callers pass only the Instance, including test/ai-task-read-http.ts:19 and test/bot-script-world.ts:86. The spread always supplies an empty object.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T10-20, R1-T25-3, R5-T23-14; places not in those: none; places in no known entry at all: none -->
+### U5-24 Constant bot pick reason
+- Kind: removal
+- Keep the existing reason in the answer and drop the `picksFor` override.
+- Places: test/bot-task-fixtures.ts:241–242
+- Proof: All ten calls pass only the candidate, including the comparison at test/bot-task-route.test.ts:44.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R1-T14-1, R6-T05-4, R2-T21-2; places not in those: none; places in no known entry at all: none -->
+### U5-26 Bot command environment overrides
+- Kind: removal
+- Drop `env` parameters on `opened` and the local task `run` helper. Evaluate the same environment per invocation.
+- Places: test/bot-script-world.ts:104–107, test/bot-script-tasks.test.ts:23–24
+- Proof: The seven `opened` and six local `run` calls use the default. Keep the underlying script runner's environment argument for other tests.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R1-T22-1, R5-T24-11, T23-3; places not in those: none; places in no known entry at all: none -->
+### U5-27 Batch helper headers
+- Kind: removal
+- Remove the extra headers argument of the local `batch`.
+- Places: test/batch.test.ts:22–23
+- Proof: All six calls give just the body. `instance.send` can omit the empty extra headers.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T07-7, R5-T11-9, R5-T24-4; places not in those: none; places in no known entry at all: none -->
+### U5-34 Unused simulated CLI stdout option
+- Kind: removal
+- Make the fake exit record use empty stdout directly.
+- Places: test/cli-sign-in.test.ts:21–24
+- Proof: All five `finished` calls at lines 34–43 vary only exit code and stderr. Keep the separate real stdout test at line 127.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T22-8, R5-T30-7, R5-T01-16; places not in those: none; places in no known entry at all: none -->
+### U5-35 Unused passkey device injection
+- Kind: removal
+- Construct the device inside `added` and remove its optional argument.
+- Places: test/passkeys.test.ts:73
+- Proof: All nine calls use `added()` and need the returned fresh device. Other cases pass their own devices directly to `add`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T02-3, R5-T01-7, R5-T10-20; places not in those: none; places in no known entry at all: none -->
+### U5-41 Unused removal answer override
+- Kind: removal
+- Keep `repeating` as the model answer directly.
+- Places: test/x-removed-copies.test.ts:197
+- Proof: Both `readAndDigested` calls (lines 368 and 400) pass only the test context.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-15, R1-T22-1, R2-T27-2, R5-T08-13; places not in those: none; places in no known entry at all: none -->
+### U5-43 Network guard address override
+- Kind: removal
+- Remove the `own` argument to `childNetworkEnvironment`, keeping the `ownAddresses()` lookup.
+- Places: tools/checks/host-reach.ts:13
+- Proof: The sole caller at tools/checks/test-network-guard.ts:69 passes nothing. Keep test address injection in the separate reach classification helpers.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T02-115, R5-T22-2, T01-5; places not in those: none; places in no known entry at all: none -->
+### U5-47 Unused guarded-write body default
+- Kind: removal
+- Drop the null default on `sent`.
+- Places: test/guarded-delete-writes.test.ts:28
+- Proof: The calls at lines 52,61,65 all supply a Note, Highlight or revision body.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-19, R1-T05-3, T05-14, T25-14; places not in those: pnpm-lock.yaml:6052, vite.config.ts:6; places in no known entry at all: pnpm-lock.yaml:6052, vite.config.ts:6 -->
+### U6-16 Direct Node build aliases and dependencies
+- Kind: removal
+- Drop direct dependencies `@mixmark-io/domino` and `turndown` and the instruction claiming the Worker selects their Node builds.
+- Places: `package.json:36,51`, `docs/architecture/fetchers.md:21`, `vite.config.ts:6–9`, `pnpm-lock.yaml:6052–6059,7638–7640`.
+- Proof: 3e2dc7b1 removed the build script whose aliases referred to those packages. Neither is imported directly or aliased by the current build. Defuddle still requires Turndown which requires Domino transitively.
+- Needs a step first: Regenerate the lockfile and check article extraction in the built Worker, including that it yields Markdown.
+
+<!-- nearest known entries: T30-15, R5-T16-1, R2-T16-1, R5-T23-14; places not in those: src/core/jobs/job-rows.ts:46-51; places in no known entry at all: src/core/jobs/job-rows.ts:46 -->
+### Y03-11 Unused open-job arguments
+- Kind: removal
+- Remove the itemId override on hasOpenJob and the SQLWrapper option on jobIsOpen.
+- Places: `src/core/jobs/job-rows.ts:46-51`.
+- Proof: All hasOpenJob calls use zero arguments or a kind alone, including `src/core/jobs/item-status.ts:13` and `src/core/digest-state/digest-stored.ts:96`. The job engine uses the separate hasOpenJobOf override directly (`src/core/jobs/job-engine.ts:72`), so keep that one. Only `src/features/x/core/x-intake-writes.ts:23,36` calls jobIsOpen, with a number.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T30-201, R5-T29-204, R5-T19-11, R5-T30-7; places not in those: none; places in no known entry at all: none -->
+### Y03-17 Declared-response fallbacks
+- Kind: removal
+- Remove the optional responses field, its empty object default, the empty status list fallback and the unused default-response exception in the test helper.
+- Places: `test/declared-answers.ts:14,33,54-56,73-82`.
+- Proof: The registry already enumerates required responses before generating the document. Demo filtering edits or replaces the response map (`src/http/served-document.ts:96-113`). The route match requires the method in the generated status map. Current registrations and `test/declared-answers.test.ts:6-22` use explicit codes. Require the map at parse time. A future route using OpenAPI default would need that exception restored.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-13, T01-3, T01-5, T02-4; places not in those: test/x-withdraw-order.test.ts:45; places in no known entry at all: test/x-withdraw-order.test.ts:45 -->
+### Y06-9 Obsolete comparison exclusions
+- Kind: removal
+- The withdrawal-order fixture ignores `sequence` and exact `lease` column names.
+- Places: test/x-withdraw-order.test.ts:29–30,45 (`VARIES`).
+- Proof: The two sequence columns at migrations/0000_library.sql:502,509 belonged to mirror tables dropped at migrations/0002_one_digest.sql:137,139. No current table in src/core/schema has a column named `lease` or ending in `_sequence`. The current `lease_until` is covered separately by `until`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T02-21, R5-T08-17, R5-T10-16; places not in those: none; places in no known entry at all: none -->
+### Y09-8 Unused budget fixture overrides
+- Kind: removal
+- Remove the fourth argument, empty object default, spread and associated Json import.
+- Places: test/token-budget-fixtures.ts:3,26–31 (`addLink`).
+- Proof: All calls pass exactly the Instance, token and number in test/token-budget.test.ts:37, test/token-budget-race.test.ts:22, test/token-budget-paths.test.ts:39 and test/token-list.test.ts:48 and their subsequent cases. The supplied content case builds its own request at test/token-budget-paths.test.ts:26.
+- Needs a step first: none
+

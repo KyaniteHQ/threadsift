@@ -1,0 +1,127 @@
+# Y50
+
+### Y50-1 `sentRepliesCleared` clears nothing that matters any more
+- Kind: removal
+- What / which older thing it serves: a second UPDATE that empties the sent text and the result of an Item's Digest tasks when X reports a reply gone. It dates from when ended tasks kept their text (#1123), and its `ENDED` branch now serves only rows written by builds before #1400.
+- Places: `src/core/ai-tasks/ai-task-text.ts:16-31` (`sentRepliesCleared`, with `stillUsable` and the imports `items`, `not`, `ENDED`, `TEXT_DROPPED`); call at `src/features/x/core/x-derived-withdraw.ts:29` and import at `:2`; `src/core/ai-tasks/ai-task-state.ts:28` (`ENDED`, used nowhere else); `test/ai-task-texts.test.ts` (whole file: it tests only this function and builds by hand an ended task that still holds a result). `holdsSentReply` and `sentReply` stay.
+- Proof: In the same batch, `supersededTasks(db, lost)` runs just before it (`x-derived-withdraw.ts:28`). `lost` is `holdsSentReply`: every unanswered Digest task of the Item whose input holds one of the same reply ids, found by the same `sentReply` expression. That ends the task and drops its text, context and result.
+  What the second UPDATE still matches:
+  (a) Ended, answered or reported tasks. Each such move already sets `inputs` to `""` (`moved`, `ai-task-lifecycle.ts`, `TEXT_DROPPED`), and every end of a task with a job has a null `result`. A Digest task with an `item_id` always has a job (`ownerOf`, `bot-task-start.ts:33`; `startTask`, `ai-tasks.ts`), and only tasks without a job end with a result (`answerWithoutJob`).
+  (b) An unanswered task of an older Item generation that does not hold the reply. Emptying its input protects nothing, because the withdrawn words are not in it.
+  The supersede came with #1326, the clearing at each end with #1400. #1400 removed the hourly pass `leftoverTextsCleared` for that reason, but left this one.
+- Needs a step first: AI tasks that a build before #1400 ended may still hold text or a result. Delete the ended rows of `ai_tasks` in the one-time conversion.
+
+### Y50-2 Second parameter of `hasOpenJob`
+- Kind: removal
+- What / which older thing it serves: `itemId?` let the removed Obsidian copy and the removed wait for a caller's Digest ask about a job of another row.
+- Places: `src/core/jobs/job-rows.ts:50-52`. The default in `hasOpenJobOf` (`:63`) stays, and so does its own `itemId`, which `job-engine.ts:72` passes.
+- Proof: all callers pass one argument or none (`digest-marker.ts:35,62,86`, `digest-opening.ts:19`, `digest-stored.ts:96`, `item-status.ts:13`, `digest-input.ts:57`). The last two calls with a second argument, `hasOpenJob(undefined, mirrorNotes.subjectKey)` and `hasOpenJob("fetch", jobs.itemId)`, went with #1434 and #1439.
+- Needs a step first: none
+
+### Y50-3 Optional `itemId` of the job that owns an AI task
+- Kind: removal
+- What / which older thing it serves: `OwningJob` allows a job without an Item, which existed while Topic pages and other library-wide AI work had jobs of their own.
+- Places: `src/features/ai/core/bot-task-start.ts:31` (`itemId?: number`) and `:36` (`job.itemId ?? null`); the type is also used at `src/features/ai/core/ai-tasks.ts:40`. There `owner?.job.itemId ?? null` stays, because a check of the Provider has no owner.
+- Proof: every AI job kind is now about an Item (`JOB_SUBJECT` and `AI_WORK` in `src/core/contract/job-contract.ts`: `digest`, `related_pick` and `tidy` are all `"item"`). The product callers pass a `ClaimedItemJob`, whose `itemId` is a required number (`bot-step.ts:62`, `ai-kind-model.ts:38`, `job-outcome.ts:56`). So `?? null` never applies. `BotOwner.itemId` itself stays nullable for `NO_JOB`. The type can become `JobClaim & { readonly itemId: number }`.
+- Needs a step first: none
+
+### Y50-4 CSS rule `.pg-col > p`
+- Kind: removal
+- What / which older thing it serves: the width of help paragraphs that stood directly in a page column. The rule came with the masthead pages of #887; no page has such a paragraph now.
+- Places: `web/src/access/access.css:39-41`
+- Proof: `pg-col` is set in four files, and none renders a `p` as a direct child. `HighlightsMain.tsx:26` holds `div.hp-tools`, an `output`, and from `HighlightsBody` a `span`, `ol` or `div` (`Ghosts`, `LoadingHighlights`, `EmptyState`, `Notice`, `LoadMore`). `BotSetupPage.tsx:27` holds `Ghosts` or an `ol`. `Unreachable.tsx:37` holds a `div`. `SettingsColumns.tsx:37` holds a `nav` and a `main`.
+- Needs a step first: none
+
+### Y50-5 Shape check on the browser's Restore entries
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` tests that a key `threadsift.restore.*` has exactly a database and a whole number. That told the keys of builds before #857 (`threadsift.restore.<id>`, without a database) from the present ones.
+- Places: used by my share at `web/src/data/library-switch.ts:15-19`; the check is `web/src/data/library-entries.ts:6` (`WHOLE_ID`) and `:15-19`. What remains is the prefix test and the text before the first dot.
+- Proof: `keyOf` (`library-entries.ts:22`) is the only writer under this prefix and always writes `<database>.<id>`, with a hex database name (`NEW_DATABASE_IDENTITY`, `access-tables.ts`) and a numeric id. So the `undefined` of the shape check is never returned for a key of today. #857 added the check beside a branch for one-part keys; #1400 removed that branch ("read only the current browser storage") and kept the check. It guards nothing: its one effect is that a malformed entry is not deleted. The `undefined` for keys of another prefix stays, because it keeps the other `threadsift.*` entries.
+- Needs a step first: none (a leftover one-part key goes at the next sign-out, or earlier once the check is gone)
+
+### Y50-6 Wake of the bot for a release, by a Digest of a sample text
+- Kind: removal
+- What / which older thing it serves: when a new build expects a newer bot release, the Instance sends the bot a Digest task for a sample text and throws the answer away, only because the installed script looks for an update after a task and not after a ping.
+- Places: in my share `src/features/ai/core/bot-task-start.ts:44-47` (`wakeOwner`); the rest of the chain is `src/features/ai/core/bot-release-wake.ts`, `TaskPurpose` in `ai-task-writes.ts:12-14`, the exception in `abandonedBotTasks` (`ai-task-lifecycle.ts:148`), the value `release-wake`, the column `release` and its CHECK in `src/core/schema/ai-task-tables.ts`, and `test/bot-release-wake.test.ts`.
+- Proof: with every part on today's release, `REPORTED_RELEASE < RELEASE` (`bot-release-wake.ts`) is never true. Today's script answers a ping with `said ping; exit 0` (`bot/scripts/threadsift.sh:514`) and runs `update` only after work, so the sample task is a workaround. Roadmap item 3 plans the ping. What is lost if nothing replaces it: an idle bot updates only at its next task or bookmark sync, or when the owner says "update threadsift".
+- Needs a step first: publish a bot release whose ping looks for an update, and let the owner's Bot report that release. Only then drop the wake (or send a ping in its place).
+
+### Y50-7 Bot state "ahead"
+- Kind: removal, my choice
+- What / which older thing it serves: tells the owner that the bot runs a newer release than this Instance expects, so it serves only an Instance that is older than its bot.
+- Places: `web/src/settings/bot-update-text.ts:19-20` (`stateAhead`) and `:44-45`; `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `test/bot-install.test.ts:57`
+- Proof: the bot installs only the release that its Instance names, so with parts of one build the state cannot occur. It needs an Instance that went back, or one that was not updated before the bot was set up from a newer template. He loses the explanation: without the state the page would say that the bot is on an older release, which is wrong in that case. The script's own refusal to move back is not part of this.
+- Needs a step first: none, if the Instance is always updated before the Bot
+
+### Y50-8 `dailyBudget` may be left out when a token is made
+- Kind: unsure
+- What / which older thing it serves: `POST /api/tokens` accepts a request without `dailyBudget` and fills in 200. No sender in the repository leaves it out except tests.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); the sentence "it defaults to" at `src/features/access/http/access-contract.ts:191`, with its import at `:27`. `DEFAULT_TOKEN_BUDGET` (`src/core/contract/agent-token-contract.ts:22`) and the default in `createToken` (`tokens.ts:75`) stay: `createBotToken` and the form's start value need them.
+- Proof: the route takes only the owner's session, so no agent, bot or Extension can call it. The web app always sends the field (`web/src/data/access-api.ts:146`) and so does `tools/extension-save-target.ts:139`. Not proven: that it was kept for an older client. #341 added it with the feature itself, perhaps as plain convenience.
+- Needs a step first: none
+
+### Y50-9 Token scopes `{"kind":"unreadable"}`
+- Kind: unsure
+- What / which older thing it serves: a state of its own in the token list for a token whose stored scopes are not a list of known names, for example a scope name that this build does not have.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts` (`TokenSchema`); `src/features/access/core/tokens.ts:54`; `access-contract.ts` (text of `GET /api/tokens`); `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `test/token-scopes.test.ts`, the test "lists its scopes as unreadable"
+- Proof: `createToken` is the only writer and stores names checked by `ScopeListSchema`, and tokens are in no Export or Restore (#668 says so). So today's build alone never makes such a row; only damage or a changed scope list does. The refusal must stay whatever he decides: `scopesOf` returning null gives the 403, and the list must not fail as a whole, or he could not revoke the token. Unsure because #668 gives a damaged value as a reason too, and that is not an old form. If it goes, such a token can be listed with an empty list of scopes.
+- Needs a step first: if it goes, revoke any token that Settings shows with unreadable scopes
+
+## Looked old but stays
+- `src/features/ai/core/bot-task-start.ts` `lease-lost` and `claim-lost`: a second runner, a changed Item or a changed setting between read and insert reaches both.
+- `src/core/jobs/job-rows.ts` `staleRequeues`, `attemptGeneration`, `attemptSupplied`: today's races between a Digest and a refresh or a caller's Digest.
+- `src/features/x/core/x-api-token.ts` `unreadable` and `secret-missing`: a lost or changed secret key, which the self-hosting guide describes.
+- `src/features/x/core/x-api-token.ts` `previous` in `saveXApiLimits`: a stale tab of the same build.
+- `src/features/x/core/x-check-charge.ts` null `balanceMicros`: the read of X's balance can fail today.
+- `web/src/base/route-state.ts` `madeByBrowser` and entries without `at`: a typed address, a hash link or a bookmark makes them today.
+- `web/src/data/library-switch.ts` deletion of entries of another database: a Restore renames the library (`libraryRenamed`).
+- `src/http/access.ts` `also` and `who` on the gate: `src/http/openapi.ts` reads them for the API description, and Digest Try again uses `also`.
+- `web/src/settings/bot-update-text.ts` `waits`, `skill-waits`, `refused`: steps of the normal bot update.
+- `bot/RELEASE.sha256`: the checksum list of the current release, which `update` and the Instance read.
+- `web/src/access/access.css` `.ai-form`, `.ai-actions`, `.reveal*`, `.tok-scope*`: used outside Settings, on Bot setup and on the sign-in and reset screens.
+- `web/src/grok-bot/GrokBotFields.tsx` branch without `inSetting`: the same form on Bot setup.
+- `test/library-hold.test.ts` `other-release`: an update in the middle of a Restore, and a check that only refuses.
+- `test/item-reads-neighbour.test.ts` thread of generation -1: several generations of a thread are current data.
+- `src/features/digest/core/digest-kind.ts` `unchecked` catalog: the answer of the Grok Bot today.
+- `tools/extension-store-tags.ts` `supersedingTag`: the stores job must not publish over a newer release.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-rows.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-job.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-store-tags.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/XTokenForm.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-token.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Reader.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-charge.ts: read
+- ~/.cache/threadsift-compat/src/test/item-reads-neighbour.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/access.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/library-switch.ts: read
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-start.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/bound-encryption.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/unread-body.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/instance-origin.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/route-state.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-highlights.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-job.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/style-parts.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/access.css: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/open-link.ts: read
+- ~/.cache/threadsift-compat/src/test/guarded-delete-writes.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/public-origin.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/confirm-flow.ts: read
+- ~/.cache/threadsift-compat/src/test/reset-wait.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/GrokBotFields.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-derived-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/bot/RELEASE.sha256: read
+- ~/.cache/threadsift-compat/src/web/src/settings/bot-update-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsBody.tsx: read
+- ~/.cache/threadsift-compat/src/test/library-hold.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/agent-token-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-kind.ts: read
+- ~/.cache/threadsift-compat/src/test/x-replies-ranked.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-restored.ts: read
+- ~/.cache/threadsift-compat/src/smoke/many-links-flow.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-panel.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-highlights.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiFields.tsx: read

@@ -1,0 +1,150 @@
+# Theme 26: seal tag v2, deploy names, Wrangler settings, deploy tools
+
+All experiments ran in a copy of the tree at d87f10a4, which is deleted again. With the code changes of T26-1, 3, 4, 5, 6 and 8 applied together, `pnpm run typecheck` and `tools/checks/check-automation.ts` passed, and so did `cf build` with all 8 tests of `vitest.worker.config.ts`. After the test edits listed here, the 8 affected test files passed (56 tests).
+
+### T26-1 The tag `v2.` in front of a sealed secret
+- Verdict: my choice, delete after a step
+- Merged from: S05-4, S54-4, A3-13, H2-21 (the seal tag half), H4-15, H6-15
+- What it is, and which older thing it serves: a saved Grok Bot key, GitHub token or X API token is stored as `v2.<nonce>.<encrypted text>`. The tag told this form from the earlier `v1`, which was not bound to a purpose. No code reads `v1` any more, so the tag has one possible value. Recommendation: leave it. The gain is a few characters and one constant, and the cost is a conversion of saved secrets.
+- Places:
+  - `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`): delete
+  - `src/core/kernel/sealed-secret.ts:38` (`partsOf`): read `[iv, encrypted, extra]`
+  - `src/core/kernel/sealed-secret.ts:40`: drop `tag !== SEAL_TAG ||`; keep the check of the number of parts
+  - `src/core/kernel/sealed-secret.ts:64` (`seal`): write `${iv}.${encrypted}` without the tag
+  - `test/sealed-secret.test.ts:52-68`: drop "its tag" from the title, the `tag` part of each row and the row `["v0", iv, text]`; keep the other rows
+  - `test/grok-bot.test.ts:34`: drop `&& row.sealed_key.startsWith("v2.")`
+  - `test/github-answers.test.ts:335`: write `'not-sealed-here'` (it also passes unchanged)
+- Proof: `seal` is the only writer and `open` the only reader. The purpose, and for the bot its address, are additional data of AES-GCM (`:33-35`, `:59`, `:73`), so a value of another form, key or purpose fails to decrypt without any tag. 5edeb461 (#998, 2026-12-10) brought the two tags in. d912940c (#1400, 2026-12-28) removed the reading of `v1`.
+- What you tried to save it: hostile or corrupt text. Ten broken values (empty, only dots, wrong characters, a part missing, a part too many, a foreign tag, a changed nonce) gave `null` and never an exception, with the tag and without it. A saved `v2.` value also gave `null` in the new form, and opened once its first three characters were cut off. The tag therefore refuses nothing that would otherwise be accepted.
+- Must keep working, and how to check it: a secret sealed with another key, for another purpose or another bot address opens as `null`, and Settings shows it as unreadable. Run `test/sealed-secret.test.ts`, `test/grok-bot.test.ts`, `test/github-settings.test.ts`, `test/github-answers.test.ts`, `test/x-api-stored.test.ts`.
+- Step first: convert the saved secrets, or save the three again in Settings after the update. Read-only check on each Instance: `select count(*) from github_settings where sealed_token like 'v2.%'`, `select count(*) from x_api_settings where sealed_token like 'v2.%'`, `select count(*) from grok_bot_settings where sealed_key like 'v2.%'`. The conversion, with the Instance stopped and in the same step as the new build: `update github_settings set sealed_token = substr(sealed_token, 4) where sealed_token like 'v2.%'`, and the same for the other two columns. Exports hold no secret, so they are not affected.
+- Goes before or with: the one-time conversion of the database for the new baseline.
+- What you lose (only for "my choice"): a mark by which a later sealed form could be told from today's.
+- Rough lines that go: 5
+
+### T26-2 The format number `EXPORT_FORMAT` in an Export
+- Verdict: stays
+- Merged from: H2-21 (the Export half)
+- What it is, and which older thing it serves: the number 4 in the manifest of an Export. It starts no conversion. Restore refuses any other number.
+- Places: `src/features/backup/core/export-format.ts:15`, `:36`, `:140`, `:199`; `docs/architecture/export-backup-and-restore.md:26`: keep.
+- Proof: `ManifestSchema` (`export-format.ts:36`) makes `manifestOf` answer `format` (`restore-check.ts:26-34`, `:59`). The concrete case is a zip of an incompatible build whose migration name and columns equal those of this build but whose files or values have another meaning. The checks `other-release` (`restore-check.ts:52`) and `other-build` (`tableOfOtherBuild`, `export-format.ts:149`) do not see that. The number is also part of `buildLayout` (`:140`), which brings a new Daily copy at once after a change of the format.
+- What you tried to save it: not needed; it only lets a check refuse a mismatch.
+- Must keep working, and how to check it: `test/restore-check-variants.ts`.
+- Step first: none
+- Goes before or with: counting again from 1 would be naming only. It would also make every earlier zip unusable, which a new baseline does anyway. The variant at `test/restore-check-variants.ts:119-130` imitates "the release before this one" with `0001_daily_copy.sql`; it needs only some other migration name, so change that text when the baseline replaces the file.
+- Rough lines that go: 0
+
+### T26-3 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` at deploy
+- Verdict: my choice, delete after a step
+- Merged from: S37-4, S45-4, A4-8, D1-1, H3-20, H5-16, S62-1
+- What it is, and which older thing it serves: two environment variables that let a Cloudflare deploy use a database or bucket not named after the Worker. They were made for Instances installed before 25 December 2026 with Wrangler, whose names were free.
+- Places:
+  - `cloudflare.config.ts:20-21` (`database`, `bucket`): delete
+  - `cloudflare.config.ts:34-35`: use `name` and `` `${name}-files` ``
+  - `test/cloudflare-config.test.ts:64-69` ("uses the database and bucket that the environment names"): delete
+  - `test/cloudflare-config.test.ts:73-74`: delete the two stubs; the rest of the live demo test stays
+  - `docs/guides/self-hosting.md:234`: keep the first sentence, and say that under another Worker name a deploy starts with an empty library, while the old resources stay in the account and a deploy with the right Worker name finds them again. Delete the bold sentence, the two variables and the `.env` remark
+  - `CHANGELOG.md:7`: history, stays
+- Proof: a search for both names finds only these places; no workflow, script or devenv task sets them. Every install of today names all resources after the Worker (`README.md:99`, `docs/guides/install-with-an-agent.md:87`, `docs/guides/self-hosting.md:177`, `:205`). b51bfc0e (#1221, 2026-12-25) added them; its test was called "keeps the database and bucket that an older Instance names", and its guide section "Move an older GitHub copy to `cf`" told those owners to set them. d912940c (#1400, 2026-12-28) deleted that section and renamed the test, but kept the variables.
+- What you tried to save it: a taken name (the guides solve it with another Worker name); a failed first deploy (the names are fixed, so a repeat finds them); a lost database put back from a backup (it can be created under the Worker's name). One use remains: an owner who renames a Worker, or who wants to attach a database of another name, could keep the library with these variables. No guide offers a rename, and deploying under the old Worker name also finds the data. Whether Cloudflare renames a Worker without other trouble was not tested. That use is why this is your choice and not a plain deletion.
+- Must keep working, and how to check it: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, the explicit names in the configuration (without one, `cf` can bind an empty database, `docs/architecture/ci-releases-and-rollback.md:58`) and the live demo's own names. Run `test/cloudflare-config.test.ts`, then `pnpm run deploy --dry-run`, which lists the names.
+- Step first: for each of your Workers on Cloudflare, open **Settings**, **Bindings** in the dashboard. `DB` must be named exactly like the Worker, and `FILES` like it with `-files`. Also look for the two variables under **Settings**, **Build**. `pnpm exec cf d1 list` shows the databases. If a name differs, do not deploy the change yet: make an Export, deploy the same build under a new Worker name, restore there, and only then update. Otherwise the next deploy starts with an empty library; the old data stays in the account.
+- Goes before or with: do the move before the new baseline, because a Restore needs a build with the same migration.
+- What you lose (only for "my choice"): binding a Worker to a database or bucket with a name of its own, for example after renaming the Worker.
+- Rough lines that go: 12
+
+### T26-4 Three Wrangler settings in the Worker build check
+- Verdict: delete now
+- Merged from: S37-7, D1-16, H1-15 (settings), H7-22 (settings)
+- What it is, and which older thing it serves: environment settings for the `wrangler` command, which this check ran before `cf` replaced it.
+- Places:
+  - `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`): delete
+  - `tools/check-worker-build.ts:24` (`WRANGLER_SEND_ERROR_REPORTS`): delete
+  - `tools/check-worker-build.ts:25` (`WRANGLER_SEND_METRICS`): delete
+- Proof: no installed package contains the first two names, and Wrangler is not installed. `cf` 1.4.0 does contain the third, which is why three finders kept it. But its code reads `CF_SEND_TELEMETRY` first and looks at `WRANGLER_SEND_METRICS` only when that is unset, and line 23 always sets it to `false`. d32b5833 (#1004, 2026-12-11) added the names; 13e91943 (#1211, 2026-12-25) changed the command to `cf`.
+- What you tried to save it: a name put together from parts. The build ran with and without all three lines: both ended with code 0, and the output differed only in build times.
+- Must keep working, and how to check it: `:21` (`CLOUDFLARE_CF_FETCH_ENABLED`, read by Miniflare), `:23` (`CF_SEND_TELEMETRY`), and `WRANGLER_OUTPUT_FILE_PATH` in `tools/live-deploy.sh:56` and `test/live-deploy.test.ts:38-39`, whose name `cf` contains. Run `pnpm run build:worker`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 3
+
+### T26-5 The automation check looks for `d1 execute`
+- Verdict: delete now
+- Merged from: S37-8, H1-15 (test line), H7-22 (test line)
+- What it is, and which older thing it serves: one alternative of a search pattern that refuses a migration before the build. It names the Wrangler command `wrangler d1 execute --file`.
+- Places:
+  - `tools/checks/automation.ts:26` (`MIGRATION`): delete `\bd1 execute\b(?=[^\n]*--file)(?![^\n]*--local)|`
+  - `test/check-automation.test.ts:81`: write `cf d1 migrations apply db`. This is only a sample text; the pattern matches `migrations apply` whatever stands before it
+- Proof: `cf d1 execute` answers "Unknown commands", and the help of `cf d1` lists no such command. No other file of the repository contains `d1 execute`, and no test covers the alternative. The repository moved to `cf` in 10a9d8e9 (#1213, 2026-12-25); the check came with 0d093b4c (#1390, 2026-12-28).
+- What you tried to save it: somebody could write `npx wrangler d1 execute` into a script. Wrangler is not a dependency, so that would first bring back a tool the project removed. The check also does not cover `cf d1 query`, which can run SQL today, so it is no general guard.
+- Must keep working, and how to check it: the refusal of `migrations apply` and `drizzle-kit migrate|push` before a build. Run `test/check-automation.test.ts` and `pnpm run check:automation`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### T26-6 The `cron` field of the Worker's scheduled call
+- Verdict: delete now
+- Merged from: S21-3
+- What it is, and which older thing it serves: a type with one field that no code reads. No older build is behind it. The gain is very small.
+- Places:
+  - `src/targets/worker/handlers.ts:25-27` (`ScheduledController`): delete
+  - `src/targets/worker/handlers.ts:70`: `_controller: unknown`
+  - `src/targets/worker/index.ts:1`: drop the import of `ScheduledController`
+  - `src/targets/worker/index.ts:9`: `controller: unknown`
+  - `test-worker/built-worker.test.ts:142`: stays as it is
+- Proof: `scheduledTick` gets no controller (`handlers.ts:71`), and there is one schedule (`cloudflare.config.ts:44`). The parameter was already unused when 4f94e1c5 (#25, 2026-11-06) added it.
+- What you tried to save it: Cloudflare passes the controller as the first argument, so the parameter has to stay in place for `env` to be the second. Only its type goes.
+- Must keep working, and how to check it: the tick each minute. Typecheck and the built Worker tests (`pnpm run test:worker`) passed with the change.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 4
+
+### T26-7 devenv task `image:build`
+- Verdict: delete now
+- Merged from: S62-5
+- What it is, and which older thing it serves: the task with which the publish job in CI built the image while CI still ran in Nix.
+- Places:
+  - `devenv.nix:175-180` (`"image:build"`): delete
+- Proof: a search for `image:build` finds only this definition. 44c6f1dd (#1158, 2026-12-24) replaced its one call in the gate workflow with `tools/image-build.sh` (`.github/workflows/gate.yml:293` today).
+- What you tried to save it: local use. No doc names it, and `container:build` builds the same image through the same script. 0d093b4c (#1390) touched its image name on 28 December, but added no caller.
+- Must keep working, and how to check it: `checkoutEnv` (used by `containerBuild` and `playwright`), `container:build`, `live:image` and `tools/image-build.sh`. devenv is not installed here, so the change was not evaluated; `devenv tasks run container:build` checks it.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 6
+
+### T26-8 Script `build:extension`
+- Verdict: delete now
+- Merged from: S62-6
+- What it is, and which older thing it serves: a shortcut that builds the unpacked Extension for both browsers. The old gate task and a manual check tool used it.
+- Places:
+  - `package.json:13` (`build:extension`): delete
+- Proof: a search finds no other use. `package:extension` (75df8746, #827, 2026-11-28) runs the Extension's own `zip` scripts (`tools/extension-package.ts`, `BUILD_SCRIPTS`), not this one. The manual check that told people to run it went with 17e8eab6 (#535, 2026-11-17).
+- What you tried to save it: a developer who loads the unpacked Extension. The two commands it joins stay: `pnpm --filter threadsift-extension run build` and `build:firefox`.
+- Must keep working, and how to check it: `pnpm run package:extension` and the scripts in `extension/package.json:7-14`.
+- Step first: none. If you type this command yourself, use the two commands above.
+- Goes before or with: nothing
+- Rough lines that go: 1
+
+### T26-9 Registry errors that mean "no such package"
+- Verdict: stays
+- Merged from: S41-2
+- What it is, and which older thing it serves: `tools/image-digest.sh:14` reads `name unknown`, `requested access to the resource is denied` and `unauthorized` as "no image yet".
+- Places: `tools/image-digest.sh:14`: keep.
+- Proof: with an empty registry, the first publish of today's build asks for an image of a package that does not exist (`.github/workflows/gate.yml:286`). Without these texts the script ends with code 1, the step fails before the build, and the package can never be created by this job. That happens again after the package is deleted or the image gets another name. It serves no older version. Which of the three texts ghcr.io sends for a missing package was not tested.
+- What you tried to save it: not needed. A refused sign-in is not hidden: the login step before it fails, or the push after it does.
+- Must keep working, and how to check it: an empty answer with code 0 for a missing image.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### T26-10 Guide step for a GitHub copy without the update workflow
+- Verdict: stays
+- Merged from: S41-8
+- What it is, and which older thing it serves: step 3 at `docs/guides/self-hosting.md:242`. The finder took it for help with copies made before the workflow existed. That is wrong.
+- Places: `docs/guides/self-hosting.md:242`: keep.
+- Proof: the workflow existed since 0b41303f (#566, 2026-11-18). On 2026-11-19 the Deploy to Cloudflare button still made a copy with no file in `.github/workflows/`, although `.github/actions` was there. 3454599e (#615) recorded that run in `docs/architecture/cloudflare-deploy-button.md`, and until 764c2ebd (#1055) the step itself said that the button's copy can have no workflow files. So a new copy of today can need the step.
+- What you tried to save it: the finder's own open question, whether the button copies workflows, is answered by that recorded run.
+- Must keep working, and how to check it: a new copy can get updates. Roadmap item `roadmap.md:42` tests this path; if the button copies the workflow by then, the step can go.
+- Step first: none
+- Goes before or with: nothing. It would help to put the reason back into the sentence, so that nobody deletes it as old.
+- Rough lines that go: 0

@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 21, hunt round 9
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run.
+
+## Covered
+- H10-7 -> T21-2. Same route and the same chain. `web/src/look/look-queue.ts:133-156` (`guardFirstRead`), which the script names as outside, is already settled there: only `start` in the returned object (line 149) goes, and the constant at line 134 stays because `unchanged` (line 153) compares with it. The find's one case, an empty database at an address the browser already used, is case 1 there. Its "unsure" brings no new fact: T21-2 is "my choice" for that reason, and its step first and loss match the find's. A search for the route, `initializedLook` and `initializeLook` finds no place that T21-2 leaves out.
+- Q2-10 -> T21-1 (server: `storedLook` and its caller) and T21-5 (browser: `cachedValues`, stays). Its strict parse of the rows is the variant T21-1 advises against, because one leftover row would make the read of the look fail. With `knownLook` an unknown value counts as not chosen, so the find's step first is not needed. The check of each cached key stays, because the cache is outside data and incomplete in today's build.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

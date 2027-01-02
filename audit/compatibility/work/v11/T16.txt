@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked against the code at d87f10a4, by reading. Nothing was run or changed.
+
+## Covered
+- H04-17 -> T16-1 (the `unsupported` answer of a read) and T16-4 (the test: only the old kind goes; the test stays, because it is the only one that reads a closed task)
+- H06-9 -> T16-1 and T16-4 (same remark about the test; what he loses is in T16-1)
+- Q1-14 -> T16-1 (`bot-task-answering.ts:59`, `bot-task-kind.ts:23-27,89-93`, `ai-task-read.ts:32-34`), T16-1b (`bot-task-send.ts:58`) and T16-2 (`bot-task-apply.ts:19-23`). Its step, no row in `running` or `reported`, is the check of T16-1
+- Q12-10 -> T16-1 and T16-4 (it proposes to delete the whole test; T16-4 keeps it, as with H04-17)
+- U3-13 -> T16-1 and T16-2
+- Y09-2 -> T16-1b (the same proof and every place: the null answer, the `refused` branch, the parameter `kind` and its type, the three callers, and also the import and the `context` of `SentTask`). `refused` in `REFUSAL_OF_RESULT` is not touched there either
+- Y20-15 -> T16-9 (stays). The finder found no way into the state; there is one. `gaveUpFetch` closes an open Digest job when the Item holds a captured page (`src/features/item/core/fetch-result.ts:60-70`). Pasting the link again clears `reason` and opens only a fetch (`:28-41`). If that read ends without text, `publishFetched` does not call `digestAfterFetch` (`src/features/item/core/item-publish.ts:62,77,82`). The Item then has text, no Digest, no marker and no job, and only the sweep opens one. Round 1 ran this case. The parameters `limit` and `retried` that the find adds serve the same function: `limit` belongs to the sweep and `retried` to `requeuingDigests`
+- Y42-5 -> R2-T16-3 (stays, tidying only). The find is right that no X link task gets there, but it says itself that the type must be split or the step made to throw, so other code would replace it. Its new place, `KindFace.apply` (`src/features/ai/core/ai-kind-types.ts:80`), is the member that every work kind needs (`src/features/ai/core/bot-step.ts:163-164`)
+- Y44-6 -> T16-1 and T16-4. The `null` at `src/features/ai/core/bot-task-kinds.ts:21-23,32` stays, because an X link task posted to `/result` reaches it, as T16-1 says
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,192 @@
+<!-- nearest known entries: T31-6, R5-T21-14, R6-T31-9, R5-T31-19; places not in those: design/system/settings-table.ts:115; places in no known entry at all: design/system/settings-table.ts:115 -->
+### H01-17 Sort as a Look attribute
+- Kind: removal
+- Remove the SORT look flag and unused data-sort output. Keep the sort setting.
+- Places: design/system/settings-table.ts:49–53,115, design/system/settings.ts:75–81, design/system/tokens.css:4, web/src/look/use-settings.ts:136.
+- Proof: The app excludes SORT from Look rows. No selector or dataset.sort reader consumes the attribute. web/src/library/SortSelect.tsx:7–21 and web/src/app/Library.tsx:39 use the setting directly.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-20, R2-T31-2, R1-T31-6, T02-3; places not in those: none; places in no known entry at all: none -->
+### Q14-2 Old textarea selector
+- Kind: removal
+- Drop the `.field-area` arms of the shared field and focus rules.
+- Places: `web/src/frame/page-parts.css:57,70`
+- Proof: 623d12bd removed the `field-area imp-box` textarea. No markup emits this class. Keep `.field` and its input focus selector.
+- Needs a step first: none
+
+<!-- nearest known entries: R3-T31-5, R5-T19-11, R5-T31-6, T29-1; places not in those: none; places in no known entry at all: none -->
+### Q14-16 Demo OpenAPI empty paths after assignment
+- Kind: removal
+- Remove the second `?? {}` and optional methods lookup.
+- Places: `src/http/served-document.ts:87–88,97,108`
+- Proof: `Object.fromEntries` has just assigned a concrete object. Its entries are generated path items. Keep the check for an absent operation on that item.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-4, R5-T31-18, R5-T31-16, R4-T31-6; places not in those: web/src/kit/use-panel.ts:159; places in no known entry at all: web/src/kit/use-panel.ts:159 -->
+### U2-36 Optional masthead argument on usePanel
+- Kind: removal
+- The usePanel masthead argument is never omitted at the call site.
+- Places: web/src/kit/use-panel.ts:159, web/src/look/LookPanel.tsx:46,50
+- Proof: LookPanel passes its masthead value on every call. web/src/reader/ReaderActions.tsx:83 omits the prop upstream, so only change the hook signature to a required position accepting undefined. Keep the optional component prop and layout behavior.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T31-102, R5-T07-2, R5-T10-123, R5-T23-121; places not in those: none; places in no known entry at all: none -->
+### U3-15 Missing list cursors on full pages
+- Kind: removal
+- Successful nonempty pages allow a missing last element.
+- Places: src/core/contract/paging.ts:15, src/core/stored-files/item-file-objects.ts:195, src/targets/node/file-store.ts:287
+- Proof: All pageTail callers use 50 (src/features/catalog/core/topic-list.ts:16, src/features/item/core/highlights-page.ts:172 and item-selection.ts:141). Cleanup passes 100 (src/core/compose/file-cleanup.ts:20,83), other file listings 1000 (src/core/contract/file-keys.ts:4). Each branch already establishes a full positive-size page. Keep null at actual end.
+- Needs a step first: none
+
+<!-- nearest known entries: R3-T31-5, R5-T19-11, R5-T30-201, R5-T31-6; places not in those: none; places in no known entry at all: none -->
+### U3-54 Absent OpenAPI path maps and method records
+- Kind: removal
+- The document is normalized through two empty-map defaults, optional method lookup and optional responses.
+- Places: src/http/served-document.ts:88,97,108,112-113
+- Proof: The installed zod-to-openapi generator initializes pathRefs, assigns a route object per key and supplies responses (dist/index.mjs:1162,1171,1550-1556). The second loop additionally follows Object.fromEntries. Keep the missing-operation check.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-21, R4-T02-2, T02-3, T23-3; places not in those: none; places in no known entry at all: none -->
+### U4-3 Paste title class
+- Kind: removal
+- Drop ps-item, keeping the title paragraph.
+- Places: `web/src/paste/PasteCard.tsx:115`
+- Proof: 5218ebc4 removed its color rule. The paragraph still gets .ps p at `web/src/paste/paste.css:155`. No script selects the class.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-9, T23-3, T23-7, T31-2; places not in those: none; places in no known entry at all: none -->
+### U4-4 Comment count class
+- Kind: removal
+- Drop rd-count, keeping the span and count.
+- Places: `web/src/reader/ReaderColumn.tsx:31`
+- Proof: 5218ebc4 removed the class rule. .rd-meta and its direct-child rule at `web/src/reader/reader.css:203,214` style the count without it.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T31-1, T31-12, R3-T31-3, R4-T31-6; places not in those: web/src/reader/reader.css:299; places in no known entry at all: web/src/reader/reader.css:299 -->
+### U4-35 Reader heading defaults
+- Kind: removal
+- Separate .rd-h from the .empty h2 declarations for weight, tracking and line height. Keep those values on .empty h2.
+- Places: `design/system/components.css:109`, `web/src/reader/reader.css:299`
+- Proof: All .rd-h headings are descendants of .reader, including Contents, Highlights, Notes and Related. The stronger rule sets all three properties.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-7, R4-T31-1, T31-12, R3-T31-3; places not in those: web/src/reader/reader.css:498; places in no known entry at all: web/src/reader/reader.css:498 -->
+### U4-43 Reader list and code defaults
+- Kind: removal
+- Remove the extra list margin and padding resets on .hl-pop-list, word-break:normal on table cells and height:auto on the X logo.
+- Places: `web/src/reader/reader.css:498,783-784`, `web/src/reader/post-text.css:174`
+- Proof: The popover ul at `web/src/reader/HighlightAction.tsx:199` remains a Reader descendant in the top layer and `web/src/reader/reader.css:33-38` resets lists. Tables inherit normal word-break. `web/src/reader/XPostByline.tsx:14` supplies a viewBox with no height. Keep its explicit width.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-10, R1-T31-1, R4-T31-6, T31-12; places not in those: web/src/reader/reader.css:204-209; places in no known entry at all: web/src/reader/reader.css:204 -->
+### U4-51 Tags layout before Reader overrides
+- Kind: removal
+- Drop base .tags display, gap and one copy of flex-wrap. Drop .tag gap with the dot.
+- Places: `design/system/components.css:50-51`, `web/src/reader/reader.css:204-209`
+- Proof: ReaderDigest at `web/src/reader/ReaderDigest.tsx:25-27` always supplies the more specific .rd-filed context. The hidden dot at `web/src/reader/reader.css:244` leaves only text within each tag.
+- Needs a step first: none
+
+<!-- nearest known entries: R4-T31-9, R5-T02-11, T31-15, R5-T06-1; places not in those: none; places in no known entry at all: none -->
+### U4-60 Settings title size
+- Kind: removal
+- Drop the Settings-specific font-size on .pg-title.
+- Places: `web/src/settings/settings.css:10-11`
+- Proof: The shared title at `web/src/frame/frame.css:210-215` has the same size. The alternate title rule at `web/src/frame/frame.css:309` excludes Settings.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T31-111, T31-16, R1-T31-3, R1-T31-6; places not in those: none; places in no known entry at all: none -->
+### U4-62 Library grid row
+- Kind: removal
+- Drop grid-row:2 on .lib.
+- Places: `web/src/library/library.css:3`
+- Proof: The frame child rule at `web/src/frame/frame.css:7-9` already places Library there via `web/src/app/LibraryScreen.tsx:51` and `web/src/app/Library.tsx:21-22,43`. Keep Gallery’s spanning row at `web/src/library/library-gallery.css:37`.
+- Needs a step first: none
+
+<!-- nearest known entries: R4-T31-9, R5-T31-115, R5-T31-8, R5-T31-111; places not in those: none; places in no known entry at all: none -->
+### U4-69 Desk item minimum
+- Kind: removal
+- Drop the repeated min-width:0.
+- Places: `web/src/library/library-desk.css:3`
+- Proof: The same item already gets zero minimum width at `web/src/library/library.css:230`.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T31-111, R4-T31-8, R4-T31-9, R5-T30-108; places not in those: none; places in no known entry at all: none -->
+### U4-70 Desk single-column cover padding
+- Kind: removal
+- Drop --cover-pad on the single-column Desk cover. Keep --cover-size.
+- Places: `web/src/library/library-desk.css:152`
+- Proof: The enclosing item already sets --s1-5 at `web/src/library/library-layouts.css:127`, inherited through `web/src/library/ItemRow.tsx:59` to `web/src/frame/ItemArt.tsx:63`. The other Desk padding at `web/src/library/library-desk.css:118` applies outside single-column mode.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T31-13, T31-16, R1-T31-6, R5-T31-112; places not in those: web/src/library/library-gallery.css:123-129; places in no known entry at all: web/src/library/library-gallery.css:123 -->
+### U4-71 Gallery metadata spacing
+- Kind: removal
+- Drop the outer .it-meta gap and wrapping. Keep the inner .it-facts rules.
+- Places: `web/src/library/library-gallery.css:123-129`
+- Proof: Both `web/src/library/ItemRowLines.tsx:44-45` and `web/src/frame/ListParts.tsx:13-14` give it one flex child. There are no siblings to separate or wrap.
+- Needs a step first: none
+
+<!-- nearest known entries: R4-T31-9, T31-16, R5-T05-1, R5-T21-9; places not in those: none; places in no known entry at all: none -->
+### U4-73 Waiting links paragraph margins
+- Kind: removal
+- Drop the .services and .tidied paragraph margin reset.
+- Places: `web/src/library/waiting-links.css:6-7`
+- Proof: Both sit within Library, including the paste path at `web/src/library/LibraryPaste.tsx:37`. The .lib reset at `web/src/library/library.css:22-23` already covers paragraphs.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T31-113, R6-T31-7, R5-T05-1, R5-T31-114; places not in those: web/src/highlights/highlights-page.css:155-158; places in no known entry at all: web/src/highlights/highlights-page.css:155 -->
+### U4-76 Loading Highlights paragraph display
+- Kind: removal
+- Drop display:block on loading .hp-quote and .hp-item. Keep the margin reset.
+- Places: `web/src/highlights/highlights-page.css:155-158`
+- Proof: LoadingHighlights uses paragraphs at `web/src/highlights/LoadingHighlights.tsx:14,21`. Both already display as blocks.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T31-3, R5-T16-3, R5-T21-14, T31-6; places not in those: extension/lib/worker-ports.ts:45-48; places in no known entry at all: extension/lib/worker-ports.ts:45 -->
+### Y03-16 Ignored access status on token-needed
+- Kind: removal
+- Omit access only from the token-needed worker reply.
+- Places: `extension/lib/settings.ts:76-86`, `extension/lib/worker-ports.ts:45-48`, `extension/lib/state.ts:84-86`, `extension/lib/change.ts:57`.
+- Proof: The settings consumer computes accessKept but discards it on this branch. Only done and failed distinguish the values. Keep permission reconciliation and the token-needed refusal, since a second options page can change the origin.
+- Needs a step first: Update worker and options page together and close old options pages before changing the reply schema.
+
+<!-- nearest known entries: T31-6, R6-T31-9, R5-T31-19, R5-T31-3; places not in those: design/system/settings-table.ts:49-59; places in no known entry at all: design/system/settings-table.ts:49 -->
+### Y12-12 Sort attribute with no styling consumer
+- Kind: removal
+- Remove data-sort from the root attribute list and emission only. Keep the sort setting, persistence and queries.
+- Places: design/system/tokens.css:3-5, design/system/settings-table.ts:49-59, design/system/settings.ts:80
+- Proof: No selector, dataset read or test uses the sort attribute. The masthead observer reacts to any root mutation but measures only geometry (web/src/frame/use-masthead-fit.ts:29-51). List order comes directly from settings.sort (web/src/app/Library.tsx:39, web/src/main.tsx:30).
+- Needs a step first: none
+
+<!-- nearest known entries: T31-21, R4-T02-2, T23-3, R4-T27-3; places not in those: none; places in no known entry at all: none -->
+### Y25-5 Paste title's unused CSS class
+- Kind: removal
+- Remove only className="ps-item".
+- Places: web/src/paste/PasteCard.tsx:115.
+- Proof: The sole tracked occurrence is the producer. web/src/paste/paste.css:155 styles the paragraph via its parent. Keep the title paragraph.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T31-14, T31-10, R5-T10-115, T24-3; places not in those: web/src/library/ItemRowLines.tsx:78; places in no known entry at all: web/src/library/ItemRowLines.tsx:78 -->
+### Y35-12 Topic name without a key
+- Kind: removal
+- Remove the independent missing-key fallback after a non-null name by representing a Topic as a pair or absence at the render boundary.
+- Places: web/src/reader/ReaderDigest.tsx:26, web/src/library/ItemRowLines.tsx:78.
+- Proof: Both scalars come from the same Topic in one statement (src/core/digest-state/digest-stored.ts:100–109), with both columns required (migrations/0000_library.sql:20–24). No browser writer splits them. Preserve handling of no Topic and validation of malformed responses. The current wire type allows both nulls independently (src/core/contract/digest-fields.ts:7–10).
+- Needs a step first: Update clients and reload older tabs before relying on the paired contract.
+
+<!-- nearest known entries: R6-T31-11, R5-T31-103, R5-T04-107, R5-T21-10; places not in those: none; places in no known entry at all: none -->
+### Y42-9 Missing scroller branch in code folding
+- Kind: removal
+- The no-`.sx` case can be eliminated by passing the pre element directly from the mounted ref.
+- Places: web/src/reader/fold.ts:5-8 `exceedsFold`.
+- Proof: The sole caller measures the same div now and after fonts load. Its pre is unconditional and only the button is conditional (web/src/reader/CodeBlock.tsx:13-24,65-79). Detaching the whole div preserves the subtree. Keep the computed-style checks for detached elements.
+- Needs a step first: none.
+
+<!-- nearest known entries: T31-1, R5-T11-3, T01-4, T10-7; places not in those: src/features/item/core/item-revision-triggers.ts:24; places in no known entry at all: src/features/item/core/item-revision-triggers.ts:24 -->
+### Y52-3 Unused tag and related link UPDATE triggers
+- Kind: removal
+- Drop only item_revisions_item_tags_update and item_revisions_related_items_update.
+- Places: src/features/item/core/item-revision-triggers.ts:24,30–31,72–77 PARTS and partTriggers
+- Proof: Both writers delete and insert (src/core/digest-state/item-tags.ts:13–30, src/features/related/core/related-write.ts:19–21). Restore inserts with conflicts ignored (src/features/backup/core/restore-rows.ts:98). The references cascade deletes only (src/core/schema/item-tables.ts:101–114, src/core/schema/related-tables.ts:17–35). No current UPDATE reaches either trigger. Preserve INSERT and DELETE and regenerate the SQL with the generator.
+- Needs a step first: Include the trigger changes in the approved baseline conversion of each database.
+

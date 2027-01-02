@@ -1,0 +1,49 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T16, hunt round 4
+
+Checked against the code at d87f10a4. The new entry was tried in a throwaway copy, now deleted.
+
+## Covered
+- H01-10 -> T16-1, and T16-4 for the test. The `null` of `botKindOf` stays, as T16-1 says.
+- H05-9 -> T16-1, T16-4. Its open question, a context that cannot be parsed, is settled in T16-1: only another build writes one, and a damaged row is still refused because the parse throws.
+- P06-2 -> T16-9 (stays). The path that the finder read but did not run is the second path in CHANGE T16-9 of `v2/T16.md`, where it was run. The places `digest-sweep.ts:18-54` are in the entry and its changes.
+- P20-9 -> T16-3, T30-2. `src/features/ai/http/ai-task-routes.ts:83` is only the caller and does not change.
+- Q1-12 -> T16-1, T16-2
+- Q12-5 -> T16-1, T16-4. Its `kind === null` at `bot-answer.ts:46` and the `null` of `botKindOf` stay: an X link task posted to `/result` reaches them (`test/x-intake-answer.test.ts:139`).
+- Q2-7 -> T16-1, T16-4, T16-3
+- Q2-9 -> T16-5 (`test/ai-task-texts.test.ts:62-72`: the entry names the lines that go, `:13`, `:66-67` and `:70-76`)
+- U3-21 -> T16-1, T16-2. Its `isWorkKind` and `kind === null` stay, as under Q12-5.
+
+H08-4 is the new entry.
+
+## Changes to known entries
+None.
+
+## New entries
+### R4-T16-1 Deleting all AI tasks when a Restore starts
+- Verdict: delete now
+- Merged from: H08-4
+- What it is, and which older thing it serves: the start of a Restore deletes every row of `ai_tasks`. It was added so that a Verify on a fresh Instance could not take the number of a task in the zip. A zip has carried no AI tasks since 28 December 2026.
+- Places:
+  - `src/features/backup/core/restore-start-clearing.ts:18` (`deletedTasks(db, starting)`) and `:4` (its import): delete
+  - Stays: `deletedTasks` itself (`src/core/ai-tasks/ai-task-lifecycle.ts:233-235`), which `src/core/digest-state/digest-withdraw.ts:28` uses. The other four writes of `clearedAtStart` are not judged here.
+  - No test and no doc names this delete.
+- Proof:
+  - Brought in by a9a050a2 (2026-11-28, #863): "the Restore's insert skipped the zip's task with the same id as a repeated key. The restored Digest then named the Verify row." d912940c (2026-12-28, #1400) ended both halves: a Digest no longer names a task, and an Export carries none. The same commit rewrote this line without the old condition and so kept it.
+  - A Restore starts only while `items` is empty (`EMPTY_LIBRARY`, `src/features/backup/core/restore-state.ts:39`, checked again in the batch of the start). `ai_tasks.item_id` deletes the task with its Item (`src/core/schema/ai-task-tables.ts:22`). Every kind of work runs under a job of an Item: a Digest, a pick of Related Items, an X link, and a Tidying, whose job belongs to the newest Item with a Digest (`src/core/digest-state/tidy-opening.ts:36-40`). So the only rows left at the start are Provider tests and the wake for a new bot release. Both are without Item and job (`NO_JOB`, `src/features/ai/core/bot-task-start.ts:40`) and say nothing about the library.
+- What you tried to save it:
+  - A late answer of the bot during the Restore: it can only belong to a Provider test or a release wake, and it changes that one row.
+  - An open row that nobody ends: `expireAiTasks` fails it after its deadline and empties its text. Ran with T10-4 applied too: a Digest task went away with its Item, an open Verify task lived through a whole Restore, and a later sweep ended it with empty `inputs`. Without T10-4 the last step of the Restore ends it.
+  - A new job that gets the number of an old task's job (`latestTask` reads by job): the remaining rows have no job number.
+  - Two rows with the same id: Restore writes no AI task.
+  - Today's delete even costs something small: it forgets that the bot was already woken for this release (`releaseDispatch`, `src/features/ai/core/bot-release-wake.ts:24-36`), so a bot that has not updated yet can be woken again.
+  - Ran without the line: typecheck, lint, `check:stored-state`, `check:writes` and 777 tests in 100 files (Restore, Export, bot, X, AI tasks) pass.
+- Must keep working, and how to check it: a Restore into a fresh Instance on which a Provider was tested. Run `pnpm run typecheck`, `pnpm run check:stored-state`, `pnpm run check:writes`, the `test/restore-*.test.ts` and the `test/bot-*.test.ts` files.
+- Step first: none
+- Goes before or with: independent, but five known entries mention this delete.
+  - T10-4 (closing AI tasks at the end of a Restore) gives this delete as a reason. T10-4 stays right without it, because no task about the library is left. Both together, with its change in `tools/checks/writes/derived-rows.ts:177-185`, passed `check:stored-state` and 371 tests in 43 files.
+  - T08-6 (as changed in `v2/T08.md`) and T11-2 propose the text "the start of the Restore already deleted every AI task" for `derived-rows.ts:183`. That would be false after this removal. Do T10-4, which deletes those lines. If you keep them, write "a Restore starts only in a library without Items, so no open task is about it".
+  - R2-T30-2 names the delete too. It stays right, because the remaining rows have no job number.
+  - R2-T08-1 rewrites the same line `:18`. After this entry only `endedExport` needs the constant there.
+- Rough lines that go: 2

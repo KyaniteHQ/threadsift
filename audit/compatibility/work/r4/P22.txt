@@ -1,0 +1,171 @@
+# P22
+
+Paths are relative to `/home/user/ts-src`, commit d87f10a4. Checked by reading, `grep` and `git log -S`. No tests were run.
+
+### P22-1 `input_revision` of a Related pick
+- Kind: removal
+- What / which older thing it serves: each Related pick stores the id of the source Digest as `input_revision`. It dates from #251 (75b6f1c9); the pick now carries its versions in `context`.
+- Places: `src/features/related/core/related-kind.ts:46`; `test/related-pick-tasks.ts:11,20`; the column `src/core/schema/ai-task-tables.ts:15`. Same unread value in other kinds: `src/features/catalog/core/tidy-kind.ts:205`, `src/features/ai/core/bot-verify-task.ts:19`, `src/features/ai/core/verify-model.ts:33`.
+- Proof: the value has two readers. `src/core/ai-tasks/ai-task-text.ts:22` runs only for `kind = 'digest'` (line 30), and `src/features/x/core/x-intake-writes.ts:36` only for an X read. A pick is checked by `versionsHold` on `context.source` and `context.sent` (`related-input.ts:54`). The test helper selects the column and no test uses it. Keep the value for Digest and X read tasks: both compare it with the Item's generation.
+- Needs a step first: the column is `NOT NULL`, so it must allow null, which belongs in the baseline change
+
+### P22-2 `source` of a Related Item
+- Kind: unsure
+- What / which older thing it serves: `related[].source` in `GET /api/v1/items/{id}` fed the Source label that the Reader showed under each Related Item. #1140 (5218ebc4) deleted that line (`SOURCE_LABELS[entry.source]`).
+- Places: `src/core/contract/related-contract.ts:10`; the read behind `src/features/item/core/item-detail.ts:76`; `test/related-items.test.ts:45-56`
+- Proof: `web/src/reader/Related.tsx` reads only `id`, `title` and `reason`, and `use-item-detail.ts:33-35` only `id`. The Extension does not use it, and the API skill names `related` without its fields. Unsure because the document at `/api/v1/openapi.json` offers the field to any agent, which can also get it by reading the related Item.
+- Needs a step first: none
+
+### P22-3 Test that uses the old bot address `/api/items`
+- Kind: removal
+- What / which older thing it serves: the damaged-cursor test calls `GET /api/items`, which exists only through `BOT_ADDRESSES`, the map for the bot's three old addresses.
+- Places: `test/request-rights.test.ts:59,62`; the map `src/http/app.ts:15-23`; other tests on it: `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`
+- Proof: the list route is `/api/v1/items` (`src/features/item/http/item-routes.ts:26`). Only `/api/highlights` is a real address in this test. When the map goes, `/api/items` answers no list and the test fails. Change the path to `v1/items`; the rule it tests stays.
+- Needs a step first: none for the test; the map itself waits for a bot release that calls `/api/v1`
+
+### P22-4 Request field `fill` in two tests
+- Kind: removal
+- What / which older thing it serves: `fill: true` was the Extension's Reddit Fill, removed with #1438 (1a54df54).
+- Places: `test/extension-refusals.test.ts:61` (found from `extension/lib/refusal.ts`), `test/batch.test.ts:198`
+- Proof: `SaveItemRequestSchema` (`src/core/contract/save-wire.ts:9-15`) has no `fill`, and nothing in `src`, `web` or `extension` sends it. In `extension-refusals` the 400 comes from `content: ["[]"]`, which is not a string, so `fill` adds nothing. In `batch` it stands for any unknown field: replace it with a neutral name if that refusal should stay tested.
+- Needs a step first: none
+
+### P22-5 Length check on the reset code kept in the tab
+- Kind: removal
+- What / which older thing it serves: `savedResetCode` replaces a kept code shorter than 32 characters. No build of today stores one; the origin is #997 (f9abb515).
+- Places: `web/src/access/reset-code-memory.ts:1,29`
+- Proof: only `replaceResetCode` (line 19) writes `threadsift.reset-code`, always with `madeCode()`, 32 random bytes in base64url, which is 43 characters. So `kept.length >= RESET_CODE_MIN` is true for every kept value, and `kept ?? replaceResetCode()` does the same. The server still refuses a short configured code (`src/features/access/core/owner-keys.ts:152`). Keep `RESET_CODE_MIN` there and the `undefined` branch for refused storage.
+- Needs a step first: none
+
+### P22-6 "Reset code is too short" on the log reset screen
+- Kind: removal
+- What / which older thing it serves: a dead branch; no older version is linked to it.
+- Places: `web/src/base/reset-messages.ts:35`
+- Proof: `logFailureText` serves only the way `log`, which needs a `LogRecovery` (`src/features/access/core/owner.ts:54-56`), and only the container makes one (`src/targets/node/setup-code.ts:27`). With a recovery, `resetOwnerKey` answers `wrong-reset-code` and never `reset-short` (`owner-keys.ts:158-162`). After a restart without the log option the code is missing or valid, because the container refuses to start with a short one (`src/targets/node/environment.ts:51-52`). Keep `RESET.short` and line 47: a Worker can hold a short secret. Keep `reset-missing` in `NOT_YET`: that restart can cause it.
+- Needs a step first: none
+
+### P22-7 `X-Frame-Options`
+- Kind: removal
+- What / which older thing it serves: browsers that do not know `frame-ancestors`. None of them is a supported platform.
+- Places: `src/http/response-headers.ts:18`; `src/http/web-headers.ts:36`
+- Proof: both answers already carry `frame-ancestors 'none'` (`response-headers.ts:17`, `web-headers.ts:16`), and a browser that knows it ignores `X-Frame-Options`. The browser target is Baseline Widely available (`AGENTS.md:56`), and no test reads the header. What goes besides: a security scanner that looks only for the old header will complain.
+- Needs a step first: none
+
+### P22-8 Chrome Web Store sign-in with a stored private key
+- Kind: removal
+- What / which older thing it serves: a second sign-in for a repository without Google's keyless sign-in. The docs call the key secrets "only a fallback".
+- Places: `.github/workflows/release.yml:339` (the condition on `GCP_WORKLOAD_IDENTITY_PROVIDER`), `:357-358`; `.github/workflows/extension-stores.yml:53,69-70`; `tools/extension-store-access.ts:23-24,30-32,56-77,177-201` (the key half of `chromeAuthorization`); `tools/extension-stores.ts:98-102`; `docs/architecture/ci-releases-and-rollback.md`, Extension stores
+- Proof: with the variable set, the Google step gives a token or stops the job, because it has no `continue-on-error`. `ChromeSignInSchema` takes the token first. So the key is used only when the variable is empty, and the docs record that the 0.9.1 submission of 2026-12-27 used the token. A failure of keyless sign-in does not reach the key.
+- Needs a step first: check that the repository variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, then delete the two key secrets
+
+### P22-9 Doc rule that asks for a migration that converts stored rows
+- Kind: removal
+- What / which older thing it serves: it tells agents to write a conversion for every change of a stored format, so it produces new support for old data.
+- Places: `docs/architecture/repository-layout.md:15`, the clause "so a change to it needs a migration that converts the stored rows"
+- Proof: added by #1430 (5a4f4fcb). `AGENTS.md:46` already has the rule for a schema change before v1: the owner's own Instances are converted once and no code that reads the old form stays. The rest of the paragraph, which lists the names a refactoring must keep, serves the current code and stays.
+- Needs a step first: none
+
+### P22-10 No migration in a patch release
+- Kind: removal, my choice
+- What / which older thing it serves: future Instances that follow an image tag such as `1.4`. It serves no build of today.
+- Places: `tools/release.ts:44-69` (`patchBaseline`, `refuseMigrations`), `:116-122`, `:164-178`; `tools/release-git.ts:8,83-113` (`MIGRATION_FILES`, `hasCommit`, `fetchTag`, `migrationChanges`); the use of `beforeFirstStable` in `release.ts` (the function stays for `tools/extension-alone.ts:20`); the sentence "A patch release never carries a migration" in `docs/architecture/ci-releases-and-rollback.md`
+- Proof: it cannot run to the end before v1.0.1. `refuseVersion` accepts only 1.0.0 or its candidates as the first release (`release.ts:82-87`), and `check` returns early below 1.0.0. What he loses: the promise that a patch can be rolled back without the database, and the refusal to cut 1.4.1 when the newest stable release is not 1.4.x, unless he keeps that part of `patchBaseline`.
+- Needs a step first: none
+
+### P22-11 Self-update of the bot
+- Kind: removal, my choice
+- What / which older thing it serves: every installed bot that is older than the release its Instance expects. It is a general mechanism and not tied to one version.
+- Places in this share: `bot/README.md:19`, the sentences about waiting Instances in `:29`, `bot/RELEASE.sha256`, `.github/workflows/release.yml:69-70`
+- Proof: the install line of the setup skill does not use `RELEASE.sha256`. It pins `SHA256SUMS` and the skill hash (`bot/skills/threadsift-setup/SKILL.md:17`). `RELEASE.sha256` is read by `update` in `bot/scripts/threadsift.sh:25` and by `src/features/ai/core/bot-release-ready.ts:13`, both for updates. With a bot equal to the Instance no file is installed. The setup skill does call `update` to report the install (`bot/skills/threadsift-setup/SKILL.md:21`), so the report and that step have to change with it. What he loses: after each bot release he has to run the setup again by hand. It is also today's normal way to update the bot, which is a reason to keep it.
+- Needs a step first: bring the bot to the current release before the update path goes
+
+## Looked old but stays
+- `release.yml:12-15` `extension_version` and `tools/extension-alone.ts`: the current way to submit the Extension before v1.0.0. It ends by itself at the first stable tag, so delete it then.
+- `release.yml:322-328` `superseded` and the "stay" decisions of `release-plan.ts:46-78`: two stable tags pushed close together, or a rerun, are a real race of today.
+- `release.yml:277-290`: a rerun finds a draft or a published GitHub Release of the same tag.
+- `release-git.ts:53-70`: an annotated and a lightweight tag both occur.
+- `extension/lib/refusal.ts:41` `unsupported-reddit`: the server sends it to any API caller that adds a page to a Reddit link, and the Extension needs the value to parse the shared list.
+- `extension/lib/refusal.ts:9` optional `code`: a validation error and a scope refusal carry none.
+- `repository-ref.ts:11` `withoutGitSuffix`: `parseLink` strips `.git` only from an address of two parts (the `segments.length === 2` branch of `links.ts`), so a deeper page of `name.git` still needs it.
+- `related-after-digest.ts:16` `firstOfText`: a second Digest of the same text keeps the links.
+- `related_items_related` and `related_items_position`: the first serves the cascade and `linkedWith`, the second keeps positions unique and orders the read.
+- `related-contract.ts:9` nullable `title`: an Item can lose its Digest and have no fetched title.
+- `test/related-picks.test.ts` `OLD`, and "older" in `test/related-jobs.test.ts`: an earlier pick and an earlier Item, both current.
+- `test/record-lines.test.ts:36-44`: `open_work` is left out of today's Export when an Item has no open work.
+- `test/reddit-link.test.ts:18-21`: `content` is still a field for an X thread, and a Reddit link must refuse it.
+- `test/request-limits.test.ts:86-101`: a delete without the library header is refused, which guards against a Restore in between.
+- `refusals.ts:54`: the demo and the bot report throw an `HTTPException` with plain text.
+- `bot/README.md:9`: a dated observation that explains why the template carries only `threadsift-setup`.
+- `README.md:105` `--force`: a change in the Cloudflare dashboard triggers it.
+- `renovate.json`: every named package and `.node-version` exists.
+- `test/x-oembed/reply-*.json`: each file is read by `test/x-oembed*.test.ts`.
+
+## Files
+- `/home/user/ts-src/README.md`: read
+- `/home/user/ts-src/bot/README.md`: read
+- `/home/user/ts-src/test/record-lines.test.ts`: read
+- `/home/user/ts-src/test/reddit-fixtures.ts`: read
+- `/home/user/ts-src/test/reddit-link.test.ts`: read
+- `/home/user/ts-src/src/features/reddit/core/reddit-reader.ts`: read
+- `/home/user/ts-src/test/redirect-private-host.test.ts`: read
+- `/home/user/ts-src/test/refresh-fixtures.ts`: read
+- `/home/user/ts-src/extension/lib/refusal.ts`: read
+- `/home/user/ts-src/src/http/refusals.ts`: read
+- `/home/user/ts-src/test/refused-storage.test.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-after-digest.ts`: read
+- `/home/user/ts-src/test/related-candidates.test.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-candidates.ts`: read
+- `/home/user/ts-src/src/core/contract/related-contract.ts`: read
+- `/home/user/ts-src/test/related-dropped.test.ts`: read
+- `/home/user/ts-src/test/related-fixtures.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-input.ts`: read
+- `/home/user/ts-src/docs/related-items.md`: read
+- `/home/user/ts-src/test/related-items.test.ts`: read
+- `/home/user/ts-src/test/related-jobs.test.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-kind.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-links-dropped.ts`: read
+- `/home/user/ts-src/test/related-pick-tasks.ts`: read
+- `/home/user/ts-src/test/related-picks.test.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-prepare.ts`: read
+- `/home/user/ts-src/src/core/schema/related-tables.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-task.ts`: read
+- `/home/user/ts-src/src/features/related/core/related-write.ts`: read
+- `/home/user/ts-src/web/src/reader/Related.tsx`: read
+- `/home/user/ts-src/tools/release-changelog.ts`: read
+- `/home/user/ts-src/tools/release-git.ts`: read
+- `/home/user/ts-src/tools/release-plan.ts`: read
+- `/home/user/ts-src/tools/release-publish.ts`: read
+- `/home/user/ts-src/tools/release-versions.ts`: read
+- `/home/user/ts-src/bot/RELEASE.sha256`: read
+- `/home/user/ts-src/tools/release.ts`: read
+- `/home/user/ts-src/.github/workflows/release.yml`: read
+- `/home/user/ts-src/web/src/reader/remove-and-refocus.ts`: read
+- `/home/user/ts-src/tools/remove-folder.ts`: read
+- `/home/user/ts-src/tools/readme-images/render.ts`: read
+- `/home/user/ts-src/renovate.json`: read
+- `/home/user/ts-src/src/features/item/core/replaced-content.ts`: read
+- `/home/user/ts-src/test/x-oembed/reply-long-whole.json`: read
+- `/home/user/ts-src/test/x-oembed/reply-media-and-text.json`: read
+- `/home/user/ts-src/test/x-oembed/reply-media-only.json`: read
+- `/home/user/ts-src/test/x-oembed/reply-short.json`: read
+- `/home/user/ts-src/src/features/item/core/repositories.ts`: read
+- `/home/user/ts-src/src/features/github/core/repository-asked.ts`: read
+- `/home/user/ts-src/docs/architecture/repository-layout.md`: read
+- `/home/user/ts-src/src/core/contract/repository-ref.ts`: read
+- `/home/user/ts-src/tools/repository.ts`: read
+- `/home/user/ts-src/web/src/reader/RepositoryBlock.tsx`: read
+- `/home/user/ts-src/test/request-limits.test.ts`: read
+- `/home/user/ts-src/test/request-rights.test.ts`: read
+- `/home/user/ts-src/src/core/contract/request-waits.ts`: read
+- `/home/user/ts-src/tools/checks/lint/require-tsconfigs.ts`: read
+- `/home/user/ts-src/web/src/access/reset-code-memory.ts`: read
+- `/home/user/ts-src/web/src/base/reset-messages.ts`: read
+- `/home/user/ts-src/web/src/data/reset-retry.ts`: read
+- `/home/user/ts-src/test/reset-wait.test.ts`: read
+- `/home/user/ts-src/web/src/access/ResetInstructions.tsx`: read
+- `/home/user/ts-src/web/src/access/ResetParts.tsx`: read
+- `/home/user/ts-src/web/src/access/ResetScreen.tsx`: read
+- `/home/user/ts-src/test/network-guard-cases/resolved-elsewhere.case.ts`: read
+- `/home/user/ts-src/tools/sample-instance/resources.ts`: read
+- `/home/user/ts-src/src/http/response-headers.ts`: read
+- `/home/user/ts-src/test/restore-altered-zip.test.ts`: read

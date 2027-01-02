@@ -1,0 +1,142 @@
+### Y36-1 Generic page reader’s non-link branch
+- Kind: removal
+- Drop the title-only return for a non-link, its Link argument, and the null alternative on titleOnly’s content parameter.
+- Places: src/features/source/core/details.ts:9,79,115,120, src/features/fetch/core/page-source-reader.ts:36, test/source-rules.test.ts:81.
+- Proof: readJob selects by the same original address passed to parseLink (src/features/fetch/core/fetch-read.ts:46–52). readerOf routes Reddit, X posts and GitHub repositories separately (src/features/fetch/core/source-readers.ts:7–10, src/features/github/core/github-reader.ts:8). The page reader also stops Reddit and X hosts at line 27. That exhausts every non-link in src/core/contract/links.ts:198–228. Redirects change page.url only. Keep Found.content nullable for src/features/reddit/core/oembed-details.ts:53.
+- Needs a step first: none.
+
+### Y36-2 GitHub exclusion inside supplied-page processing
+- Kind: removal
+- Only the GitHub half of isArticleAddress is unreachable for supplied pages. Keep the video exclusion and the complete predicate for network pages.
+- Places: src/features/source/core/details.ts:67–72,105–107.
+- Proof: src/core/contract/supplied-page.ts:31–38 refuses every GitHub host. Plugins check this before reading (src/features/fetch/core/fetch-read.ts:15), Paste checks before saving the exact address (src/features/paste/core/page-save.ts:56,77) and Restore checks through capturesItem (src/features/backup/core/restore-rules.ts:36, src/features/item/core/captured-page.ts:22–33). A fetched link can still land on GitHub.
+- Needs a step first: check existing pending_pages for previously admitted GitHub addresses and finish those saves on the existing build before switching.
+
+### Y36-3 Repeat parseability check on a resolved quote
+- Kind: removal
+- Drop only the failed URL.canParse alternative for an address present in the resolution map.
+- Places: src/features/x/core/x-quote-link.ts:16–19.
+- Proof: src/features/x/core/x-verify.ts:73,128 adds only stopped destinations to the map passed to checked at line 164. src/core/kernel/fetch-guard.ts:195 returns the parsed URL’s href. Keep the missing-entry check for unresolved links, the status and self checks and validation at the external redirect boundary.
+- Needs a step first: none.
+
+### Y36-4 Equal screens after a transition
+- Kind: removal
+- The second comparison in useArrival cannot change its answer.
+- Places: web/src/app/use-arrival.ts:11–17.
+- Proof: On initialization previous is loading, so the first comparison fails. Every later assignment requires two different screens and stores that exact pair. No other writer exists.
+- Needs a step first: none.
+
+### Y36-5 Unread filter attributes
+- Kind: removal
+- Remove data-facet="tag" and the topic value emitted by ChoiceGroup.
+- Places: web/src/frame/FilterGroups.tsx:70,158.
+- Proof: The only matching selectors across the tree are for source (web/src/library/library-layouts.css:71,76–77). No script or test reads dataset.facet. Keep the source attribute, facet for the heading and data-topic for the marker.
+- Needs a step first: none.
+
+### Y36-6 Unused Tailwind names
+- Kind: removal
+- Remove the unused utility aliases and custom narrow variant only. Keep the underlying CSS variables and breakpoint.
+- Places: design/system/theme.css:9,12,15–16 (colors acc, ok, highlight, topic), 18,21,23–25 (fonts brand, read, quote, day, points), 33,36–38,40–42 (text sizes title, display, brand, page, day, quote, points), 44,46,50–51 (leading display, title, read, code), 52–53,55–57 (tracking brand, display, title, day, quote), 69,71 (containers pop, help), 76 (radius card), 79–80 (shadows card, pic), 84 (narrow).
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Comparing every alias against those sources found no corresponding utilities or narrow variant uses. Similar names such as btn-acc and it-topic are hand-written CSS (design/system/components.css:24, web/src/library/library.css:345). Tooltip widths use the original variables directly (web/src/kit/Tooltip.tsx:9–10). No stylesheet uses these aliases through @apply.
+- Needs a step first: none.
+
+### Y36-7 Unused Related pick task and job projections
+- Kind: removal
+- Drop id, input_revision and item_id from the task projection and schema, and id, kind and attempts from the job projection and schema. Job ordering is also unobserved.
+- Places: test/related-pick-tasks.ts:9–20,37–42,49–53.
+- Proof: firstPickTask uses state and its sole caller checks state and refusal (test/related-jobs.test.ts:65–68). All pickJobs callers check emptiness, counts or every state (test/related-jobs.test.ts:12,43,90, test/related-picks.test.ts:105–106). Keep the SQL predicates and first task ordering. This says nothing about removing database columns.
+- Needs a step first: none.
+
+### Y36-8 Empty template for a missing Item
+- Kind: removal
+- Remove the fabricated empty JSON object when cloning a long-key Item in the Restore fixture.
+- Places: test/missing-text-fixtures.ts:30.
+- Proof: The sole input comes from a fresh Export with three inline Items, a file Item, a thread and another link (test/restore-rows.test.ts:31–38,111). The first Restore already requires the file Item to survive (test/missing-text-fixtures.ts:110–116). An empty items table would be a broken fixture and should fail explicitly. Keep the missing-file and oversized-key checks.
+- Needs a step first: none.
+
+### Y36-9 Defaults for mandatory heredoc captures
+- Kind: removal
+- Drop the two empty-string defaults for command and delimiter.
+- Places: test/bot-skills.test.ts:18–19.
+- Proof: Both groups participate in every match. The first captures even an empty prefix as a string and the second requires at least one non-space character. The optional dash is outside both groups. Keep the quoted delimiter and command assertions, including txt for same-address (bot/skills/threadsift/SKILL.md:129).
+- Needs a step first: none.
+
+### Y36-10 R2 continuation without a cursor
+- Kind: removal
+- The local BucketListing type allows a truncated listing with no cursor and the adapter treats it as the final page.
+- Places: src/targets/worker/file-store.ts:10–14,62.
+- Proof: The sole production source is the FILES binding (src/targets/worker/ports.ts:62). The [R2 listing contract and pagination example](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#r2objects) provide a continuation cursor when truncated. Express that distinction in the type. If guarding against malformed replies, fail on a missing continuation instead of reporting completion. Keep null for an actual last page.
+- Needs a step first: none.
+
+### Y36-11 Article comments in the Digest example
+- Kind: unsure
+- The long example teaches an article with comments and a selected comment, a combination absent from current requests.
+- Places: src/features/digest/core/digest-instructions.ts:34–36.
+- Proof: src/features/digest/core/digest-model-input.ts:21–24 supplies comments only for X. The example introduced with the short Digest in 71e9f1fc also teaches the only positive fromComments example. That teaching still matters, so the impossible source combination alone is questionable. An X example could preserve the lesson.
+- Needs a step first: none.
+
+### Y36-12 Database and bucket overrides for older Cloudflare names
+- Kind: unsure
+- THREADSIFT_DATABASE and THREADSIFT_BUCKET allow names independent of the Worker after the switch from Wrangler.
+- Places: cloudflare.config.ts:20–21,34–35, test/cloudflare-config.test.ts:64–76, docs/guides/self-hosting.md:234.
+- Proof: b51bfc0e switched to deterministic Worker-derived names. CHANGELOG.md:7 and the update guide describe keeping differently named resources, and tests use old-library and old-files. A fresh checkout can also set either variable to provision a custom name. The tree does not establish whether independent naming is a desired current feature. Keep the Worker name override for Workers Builds and keep dashboard bindings.
+- Needs a step first: decide whether custom naming stays. Before any removal inventory both bindings on each Instance, stop writes and copy and verify any differently named database and bucket under the expected names. Otherwise a deploy can present an empty library.
+
+## Looked old but stays
+- src/features/backup/core/restore-phase.ts:20–22,32–50 and test/restore-object-recovery.test.ts:70–81 reject mismatched migrations or table layouts on resume and allow undo (src/features/backup/core/restore-check.ts:52, src/features/backup/core/restore-check-unit.ts:31–37,116).
+- test/job-endings.test.ts:40,99 covers live lease loss and generation changes. Current stale retries use the counter at src/core/jobs/job-finish.ts:267–269.
+- src/core/contract/sealed-credential.ts:3–13 and web/src/settings/credential-reasons.ts:20–41 distinguish a missing key from a saved secret that a replacement key cannot open (src/features/ai/core/grok-bot-settings.ts:62–68).
+- web/src/reader/use-placed-popover.ts:56 can see a null ref when web/src/reader/HighlightAction.tsx:266 returns null for a lost target.
+- web/src/paste/use-many-links.ts:15,21 takes saved progress on retry (web/src/paste/use-card-actions.ts:18) and starts fresh for a new list.
+- web/src/settings/AiOutcome.tsx:21 handles both successful saves and verifications. Only the latter return a Digest (web/src/settings/use-ai-form.ts:79,133).
+- test/tidying-fixtures.ts:32 allows omitted undone because src/features/catalog/core/tidy-kind.ts:89 omits it when no undo exists.
+- web/src/kit/quote-text.css:1 styles the picture placeholder emitted at web/src/kit/QuoteText.tsx:9.
+- .github/workflows/update-from-upstream.yml:19–86 implements ordinary updates to independent GitHub copies, including closing a redundant update request.
+- tools/extension-chrome-item.ts:28–55,64 reads external store state. Status checks omit the deadline and uploads pass it (tools/extension-store-status.ts:77, tools/extension-chrome-upload.ts:65).
+
+## Files
+- read ~/.cache/threadsift-compat/src/extension/store-listing.md
+- read ~/.cache/threadsift-compat/src/web/src/library/tidied-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-placed-popover.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/instance-origin.ts
+- read ~/.cache/threadsift-compat/src/test/missing-text-fixtures.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/CodeStep.tsx
+- read ~/.cache/threadsift-compat/src/test/note-late-save.test.ts
+- read ~/.cache/threadsift-compat/src/test/hook-page.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-many-links.ts
+- read ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/LICENSE
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-phase.ts
+- read ~/.cache/threadsift-compat/src/test/filter-counts.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/quote-text.css
+- read ~/.cache/threadsift-compat/src/web/src/settings/credential-reasons.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/ChangeOwnerKeyForm.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/use-arrival.ts
+- read ~/.cache/threadsift-compat/src/test/related-pick-tasks.ts
+- read ~/.cache/threadsift-compat/src/test/bot-skills.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ports.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiOutcome.tsx
+- read ~/.cache/threadsift-compat/src/src/features/source/core/details.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-token-create.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/lint/index.ts
+- read ~/.cache/threadsift-compat/src/cloudflare.config.ts
+- read ~/.cache/threadsift-compat/src/smoke/access-flow.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/test-network-guard.ts
+- read ~/.cache/threadsift-compat/src/test/session-unreachable.test.ts
+- read ~/.cache/threadsift-compat/src/.github/workflows/update-from-upstream.yml
+- read ~/.cache/threadsift-compat/src/test/restore-object-recovery.test.ts
+- read ~/.cache/threadsift-compat/src/test/import-list.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/highlights/HighlightGroups.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/FilterGroups.tsx
+- read ~/.cache/threadsift-compat/src/tools/extension-chrome-item.ts
+- read ~/.cache/threadsift-compat/src/src/targets/worker/file-store.ts
+- read ~/.cache/threadsift-compat/src/test/job-endings.test.ts
+- read ~/.cache/threadsift-compat/src/design/system/theme.css
+- read ~/.cache/threadsift-compat/src/src/core/contract/sealed-credential.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-instructions.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/use-ticket.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/seed-wire.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/topmost-modal.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-quote-link.ts
+- read ~/.cache/threadsift-compat/src/test/tidying-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/whole-count.ts

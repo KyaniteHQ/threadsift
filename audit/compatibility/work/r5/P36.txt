@@ -1,0 +1,91 @@
+# P36: smoke (second half), tsconfig, Vite and Vitest configs
+
+### P36-1 The smoke helper saves through the old address `/api/items`
+- Kind: removal
+- What / which older thing it serves: `savedItem` posts to `/api/items`, an address that exists only through the map `BOT_ADDRESSES` for the installed bot script. The app and the other smoke calls use `/api/v1/items`.
+- Places: `smoke/saved-item.ts:24`; map `src/http/app.ts:15-21` (`BOT_ADDRESSES`, `servedPath`). Every smoke and live save goes through the helper: `smoke/saved-item.ts:55` (`readyItem`), `smoke/reader-flows.ts`, `smoke/live-reads.ts`, `smoke/x-live-flow.ts:140`.
+- Proof: Commit fc8e5564 (#1449) moved the calls to `/api/v1`. It says "The installed bot script calls three old addresses, so one map answers them" and that the tests keep the old address in "one per target that proves an old address". The registered route is `/api/v1/items` (`src/features/paste/http/save-route.ts:41`), and the web app calls it (`web/src/store/api.ts`, `saveLink`). Change the line to `/api/v1/items`. If the map is removed first, both smoke tests and the live check fail at their first save with 404.
+- Needs a step first: none for this line. The map itself may go only after the bot script uses `/api/v1` and the owner's Grok Bot is updated.
+
+### P36-2 The smoke's hold on Item answers matches only old addresses
+- Kind: removal (stale pattern to correct; neighbour of P36-1, outside the share)
+- What / which older thing it serves: `loadsTextCodeBeforeAnyItem` holds requests that match `/\/api\/items/u` until the text code is asked for. The list and the detail it was written for have been at `/api/v1/items` since #1449.
+- Places: `smoke/reader-flows.ts:9-31` (`itemAnswers`)
+- Proof: `/api/v1/items/5` does not contain `/api/items`. The Reader reads the detail from `/api/v1/items/${id}` and the list from `/api/v1/items` (`web/src/store/api.ts`, `fetchItemDetail`, `ITEMS_PATH`). So neither is held, and the step no longer proves the order that its name states. Only `/status`, `/opened`, `/related-pick` and similar calls still match. Point the pattern at `/api/v1/items`, or delete the helper. The smoke was not run to check this.
+- Needs a step first: none
+
+### P36-3 `dom.iterable` and `dom.asynciterable` in `lib`
+- Kind: removal
+- What / which older thing it serves: TypeScript versions whose `dom` library did not hold the iterable types.
+- Places: `tsconfig.json:4`
+- Proof: In the installed TypeScript 7.1.2 and tsrs 7.1.0 both files hold only the comment "This file's contents are now included in the main types file. The file has been left for backward compatibility." In a throwaway copy, `tsrs --noEmit -p tsconfig.json` passes with `"lib": ["es2024", "esnext.typedarrays", "dom"]`.
+- Needs a step first: none
+
+### P36-4 `esnext.typedarrays` is the old name of `es2026.typedarrays`
+- Kind: removal (replace the name)
+- What / which older thing it serves: the name from before the base64 and hex methods of `Uint8Array` entered ES2026. The compiler keeps it as an alias.
+- Places: `tsconfig.json:4` (added by 5844c4d4, #788)
+- Proof: The installed compilers have no `lib.esnext.typedarrays.d.ts`. With `--listFiles`, `--lib es2024,esnext.typedarrays` and `--lib es2024,es2026.typedarrays` load the same `lib.es2026.typedarrays.d.ts`. The types themselves are needed (`src/core/contract/encoding.ts` uses the methods), so write `es2026.typedarrays` and do not delete the entry.
+- Needs a step first: none
+
+### P36-5 Dev server rules for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype`, the design mock-up that d320395e (#1160) deleted as "the tracked files of the old design prototype". Its untracked data files were the owner's real saves.
+- Places: `vite.web.config.ts:21-22` (`PRIVATE_FILES`); `test/dev-server-files.test.ts:18`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"); `AGENTS.md:88` (first sentence; keep "all fetched content stay out of git"); `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: No file under `design/prototype` is tracked, and no script, build or tool reads or writes one. The remaining mentions are only these rules, the test for one of them, and the docs. The other entries of `PRIVATE_FILES` cover files that today's build or the owner uses and stay.
+- Needs a step first: On the development machine, delete or move `design/prototype/` with `data.json` and `img/` in every checkout. Otherwise, without the rules, the dev server serves these private saves, Git offers them for a commit in the public repository, and the image build copies them into its context.
+
+### P36-6 The smoke accepts the card title "Refreshed" for a second paste of an X link
+- Kind: removal
+- What / which older thing it serves: an Instance that could read an X post without an owner's setup. The alternative dates from 42d1a11d (#813, 27 November 2026), when the container had the Grok CLI reader, which c8dedb30 (#1002) removed. That this reader was the reason is an inference.
+- Places: `smoke/saved-page-flow.ts:91-93` (`.or(cardTitle(page, CARD_TITLES.refreshed))`)
+- Proof: The card says "Refreshed" only when `item.fetch === "ok"` (`web/src/paste/paste-card.ts`, `savedOutcomeOf`). `pasteXLink` runs on a fresh Instance without an X API key and without a Grok Bot, so the read ends as `not-requested` with `api-not-set-up` (`src/features/x/core/x-api-answer.ts`, `concludedOfRefusal`). The title is then always `CARD_TITLES.unchanged`. Only the alternative in the test goes. The title `refreshed` stays in the app for websites and for X with a reader. The smoke was not run to check this.
+- Needs a step first: none
+
+### P36-7 `--disable-warning=ExperimentalWarning` for the test workers
+- Kind: unsure
+- What / which older thing it serves: Node versions that warn about `node:sqlite` as experimental.
+- Places: `vitest.config.ts:16` (`execArgv`)
+- Proof: On Node 26.15.0, the version in `.node-version`, loading `node:sqlite` gives no warning. Without the line, four test files that use the database, a Restore and worker processes pass and print no warning (`access`, `batch`, `restore-altered-zip`, `node-database-crash`). Nothing else in the repository silences or mentions this warning. Not proven for the other test files: run `pnpm test` once without the line and look for `ExperimentalWarning`.
+- Needs a step first: none
+
+### P36-8 Test file name patterns of Node's own test runner
+- Kind: unsure
+- What / which older thing it serves: `**/*[-_]test.*` and `**/test-*.*` carry over the file names of `node --test`, which ran the tests before 157ee3cf (#1169).
+- Places: `vitest.config.ts:13` (`include`)
+- Proof: No file under `test/` matches either pattern; all tests are `*.test.ts`. The deleted `tools/test-shards.ts` held `NODE_DEFAULT_TEST_FILES` with `test-*` and `*[._-]test`. But the commit also says "find every file name that says it is a test", so the patterns can be a deliberate guard against a new test under a wrong name that would never run. Without them, such a file is skipped silently. Removal is the owner's choice if he does not want that guard.
+- Needs a step first: none
+
+## Looked old but stays
+- `smoke/restore-flow.ts:114-119` "the first tab, which read the earlier library, is refused": a tab of the same build after a Restore, a real race.
+- `smoke/smoke.spec.ts:31` "find the old session refused": a session ended by sign-out, current behaviour.
+- `smoke/saved-page-flow.ts` and `smoke/restore-flow.ts`, `:visible` on texts inside the Reader: React's Suspense hides a body that it already drew and shows a second title beside it (723c5ffa). The Look step that first needed it is gone, the double drawing is not.
+- `smoke/saved-page-flow.ts:68` `input:not([inert] *)`: the library masthead is inert while an Item is open. No step pastes in that state today, but it guards against typing into the covered box.
+- `smoke/saved-page-flow.ts:21` and `:73`, two button names and `.zero`: the paste box of an empty library differs from the one in the masthead.
+- `smoke/x-live-flow.ts:116-128` `LiveOwner` with `uninitialized`: reached when the X test runs alone.
+- `smoke/x-live-flow.ts:95-99` `postedAt: null`, `likes: null`: X's embed gives neither, and the bot contract allows null.
+- `smoke/x-live-flow.ts:156` `content` as a JSON string: today's intake contract.
+- `tsconfig.json:29` `test/**/*.mts`: five fetcher fixtures in `test/fetchers/` have this ending.
+- `vite.web.config.ts:12` `THREADSIFT_API_URL` with a default: set by the devenv dev process; the default serves a direct `vite` run.
+- `vite.web.config.ts:14` `VITE_DENIES`: an own `fs.deny` replaces Vite's default list, so it must be repeated.
+- `vite.web.config.ts:29` `optimizeDeps.entries`: keeps Vite's scan away from the Extension's and a test's HTML files.
+- `vite.web.config.ts:30` exclusion of `DirSelector`: changes how `:dir()` is built for today's browsers, used in `web/src/reader/post-text.css:80`.
+- `vite.web.config.ts:65` `zod-jitless`: still the first import of `web/src/main.tsx`, needed for the Content-Security-Policy.
+- `vite.web.config.ts:80` proxy of `/share`: today's share target of the web app manifest.
+- `vitest.config.ts:8` `THREADSIFT_JUNIT_DIR`: set by the `core` job in `.github/workflows/check.yml`.
+- `vitest.worker.config.ts:22-29` bindings: each is a setting that today's Worker reads (`src/targets/shared/settings.ts`).
+
+## Files
+- /home/user/ts-src/smoke/restore-flow.ts: read
+- /home/user/ts-src/smoke/saved-item.ts: read
+- /home/user/ts-src/smoke/saved-page-flow.ts: read
+- /home/user/ts-src/smoke/screen-checks.ts: read
+- /home/user/ts-src/smoke/smoke.spec.ts: read
+- /home/user/ts-src/smoke/worker-server.ts: read
+- /home/user/ts-src/smoke/x-live-flow.ts: read
+- /home/user/ts-src/smoke/x-live-thread.json: read
+- /home/user/ts-src/tsconfig.json: read
+- /home/user/ts-src/vite.config.ts: read
+- /home/user/ts-src/vite.web.config.ts: read
+- /home/user/ts-src/vitest.config.ts: read
+- /home/user/ts-src/vitest.worker.config.ts: read

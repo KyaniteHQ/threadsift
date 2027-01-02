@@ -1,0 +1,123 @@
+# P29: candidates
+
+All runs named below were made in a throwaway copy of the tree, now deleted.
+
+### P29-1 The rule for pauses in the row of a sealed credential (`undeclaredHolds`)
+- Kind: removal
+- What / which older thing it serves: `undeclaredHolds` refuses a column such as `limitedUntil` or `rateFailures` in a table that also holds a `sealed…` column, unless a derivation ends the pause. Its only subjects were the connected Reddit account (`reddit_account.limited_until`, `busy_until`) and the Vault mirror (`vault_settings.next_attempt_at`, `lease_until`, `rate_failures`), both removed features.
+- Places: `tools/checks/writes/stored-state-rules.ts:287-312` (`CREDENTIAL`, `HELD_BACK`, `undeclaredHolds`); `tools/checks/writes/check-stored-state.ts:18` and `:103`; `test/stored-state-rules.test.ts:6` and the case that ends at `:247`; the words “and a pause in the row of a sealed credential that no relation ends” in `docs/architecture/development-environment.md:31`
+- Proof: Today three tables have a `sealed…` column: `githubSettings` (id, sealedToken), `grokBotSettings` (id, webhookUrl, sealedKey, updatedAt) and `xApiSettings` (id, sealedToken, three limits). None has a column that `HELD_BACK` matches; the only matches in the whole schema are `githubCooldown.until` and `jobs.nextAttemptAt`, which sit in tables without a credential. So the body of the rule never runs on `src`. The rule came with 15868267, whose `reddit-account-tables.ts:13-17` and `vault-tables.ts:21-25` hold exactly the named columns, and the exception `(?!lease|busy)` is there for their `leaseUntil` and `busyUntil`. Both tables are gone since 71e9f1fc. With the rule deleted, `check:stored-state` still prints “stored state ok” and only the rule's own test fails. The GitHub cooldown stays covered by its own derivation in `derived-rows.ts` (`githubCooldown`). What he loses: a warning if a future credential table gets a pause column.
+- Needs a step first: none
+
+### P29-2 Raw SQL writes in the stored-state graph (`RAW_WRITE`, `writtenRaw`)
+- Kind: removal
+- What / which older thing it serves: The graph also reads `insert`, `update` and `delete` inside an `sql` template. The only such write in `src` when it was written was the reseal of secrets sealed by an older build (`src/core/compose/sealed-reseal.ts:95` at 15868267).
+- Places: `tools/checks/writes/write-graph.ts:91-92` (`RAW_WRITE`), `:638-664` (`writtenRaw`), its call in `visit` (`:807`); `test/stored-state-rules.test.ts:85-95` (“follows a write in raw SQL”)
+- Proof: d912940c (“start from one baseline and drop support for older builds”) deleted `sealed-reseal.ts`. No `sql` template in today's `src` holds a write: coverage of the check on today's `src` never enters the loop body, and a run on the tree of 15868267 does. `threadsift/state-owner` already refuses raw SQL writes outside the five modules of `unnamedTableWrites` (`tools/checks/lint/state-owner.ts:135-157`). Without the code both write checks still pass and only this one test fails. `tableNames` stays, because `check-stored-state.ts:70` uses it for triggers.
+- Needs a step first: none. He loses the stale-row check for a raw write that someone later adds to one of the five exempt modules.
+
+### P29-3 Reading the columns of a write from a constant map (`memberKeys`)
+- Kind: removal
+- What / which older thing it serves: It resolves `.set(CONSTANT[key])` to column names. The last such write was `.set(READING_AFTER[by])` in `src/features/item/core/item-text-replaced.ts`, part of Reading progress, which 0bc2eac0 removed.
+- Places: `tools/checks/writes/write-graph.ts:533-554` (`memberKeys`) and `:609` (its call in `keysOf`)
+- Proof: No `.set(` or spread in a write of today's `src` reads a member of a constant. Coverage shows the function unused on today's `src` and used on the tree just before 6a584e54, where `READING_AFTER[by]` still was. Without it the node falls through to `[UNKNOWN_COLUMN]`, the strict answer (“may write any column”), so nothing passes falsely. Both checks and all tests other than those of P29-1 and P29-2 passed with it deleted; no test covers it.
+- Needs a step first: none
+
+### P29-4 Following a spread inside `BACKUP_TABLES`
+- Kind: removal
+- What / which older thing it serves: `backupTables()` also collects the tables of an object that is spread into `BACKUP_TABLES`. That was `...PROPOSAL_TABLES`, the tables of the removed Proposals.
+- Places: `tools/checks/writes/write-findings.ts:160-164` (the `else` branch in `add`)
+- Proof: Today's `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts:27`) has no spread at its top level, only inside single entries, which `add` does not open. The trees of 36a07dc2 and of the commit before 6a584e54 have `...PROPOSAL_TABLES` there; 71e9f1fc removed it. Coverage of today's `src` and of `test/check-writes*.test.ts` never enters the branch, and both pass without it.
+- Needs a step first: none. If someone later spreads a group of tables into the registry again, the check would miss them silently, so the branch has to come back then.
+
+### P29-5 `revision` in the answer of the AI settings
+- Kind: removal
+- What / which older thing it serves: `GET` and `PUT /api/settings/ai` send the settings revision. Only the web form for Providers with a typed key used it: its model list (`useModelList(…, view.revision)`) and the OpenRouter connect (`start({ model, revision })`), both removed in 6a584e54.
+- Places: `src/core/contract/ai-settings-contract.ts:111`; `src/features/ai/core/ai-settings.ts:39`; it reaches the web app as `AiView` (`web/src/settings/AiForm.tsx`, `web/src/settings/AiSection.tsx`)
+- Proof: No file in `web`, `extension`, `bot`, `skills`, `smoke`, `tools` or `test` reads it: `AiForm` and its helpers use `settings`, `providers`, `unavailable`, `signedIn`, `sealingKey`, `recommendations`, `models` and `language`. The save does not send it back; a concurrent save is refused on the server with `loaded.revision` (`ai-settings.ts:84`). After its removal the type check, which also covers `test`, `smoke` and `tools`, named no missing use. The column `ai_settings_revision.revision` and `LoadedAi.revision` stay.
+- Needs a step first: none
+
+### P29-6 The data of the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: d320395e deleted “the tracked files of the old design prototype”. The rules about its two untracked leftovers, `design/prototype/data.json` and `design/prototype/img/`, outlived it.
+- Places: `AGENTS.md:88` (first sentence up to “and all fetched content stay out of git”; keep the rule that fetched content stays out of git), `AGENTS.md:56` (“and its `live` mode never edits the prototype's data files”); `vite.web.config.ts:21-22`; `.gitignore:1-2`; `.dockerignore:3`; `test/dev-server-files.test.ts:18`; “the prototype's data” in `docs/architecture/development-environment.md:65`
+- Proof: Git tracks nothing under `design/prototype`, and no code, tool, test or skill reads either path; every mention only hides them. Today's build never creates them.
+- Needs a step first: yes. Move or delete `design/prototype/` in every checkout on his machines, above all the main checkout. As long as the folder is there, `.gitignore` keeps real saves and other people's posts out of a public repository, and the Vite rule keeps the dev server from serving them.
+
+### P29-7 The exemption of `BOT_ADDRESSES` in the agent rules
+- Kind: removal
+- What / which older thing it serves: The sentence “One exception stands until the bot's redesign: `BOT_ADDRESSES`” protects three unversioned addresses that only the installed older bot script calls.
+- Places: `AGENTS.md:46`; the code it protects is `src/http/app.ts:15-23`, and roadmap item 3 plans its end
+- Proof: The sentence has no other subject than that map, so it goes in the same change.
+- Needs a step first: yes, those of the map: the bot's script moves to `/api/v1`, and his Grok Bot installs that release.
+
+### P29-8 The rule to convert his own Instances at each schema change
+- Kind: removal, my choice
+- What / which older thing it serves: `AGENTS.md:46` tells agents that “a schema change converts the owner's own Instances once” and to prove the conversion “with the edge values the old build accepted”. It makes agents write conversions of old data, one for each change.
+- Places: `AGENTS.md:46` (the words “a schema change converts the owner's own Instances once” and the last two sentences). Connected: `AGENTS.md:26` (“a migration that deletes or rewrites saved data”) and the migration part of `AGENTS.md:12`
+- Proof: With empty storage and one build nothing has an old form. The rule serves only data of an earlier build. Keep the part that forbids code for an older build, client or tab.
+- Needs a step first: yes. Finish his one conversion and the single baseline. What he loses: until v1 a schema change would mean a new library or a conversion that he asks for by hand, and nothing would tell an agent to prove that no Item, Digest, Note or Highlight is lost. If he wants to keep his library through later schema changes, keep the rule.
+
+### P29-9 `failed` in the announcement of the library screen
+- Kind: removal
+- What / which older thing it serves: `useAnnouncement` keeps `{ text, failed }`, and `failed` is always false. It was true only for `READ_FAILED`, when marking an Item read failed; 8a450418 removed Read state.
+- Places: `web/src/kit/use-announcement.ts:5-11`; `web/src/app/LibraryScreen.tsx:42` and `:56`; `web/src/kit/Announcement.tsx:2` and `:8` import the type from there
+- Proof: Both writes of that state set `failed: false` and `announce` takes only a text. The hook can hold the text alone, and `LibraryScreen` can pass `failed={false}`, or use a plain polite output. The property `failed` of `Announcement` itself stays: `FieldAnnouncer.tsx:40` and `SequencedAnnouncement.tsx:104` pass true.
+- Needs a step first: none
+
+### P29-10 `name` of a unit in the write graph
+- Kind: removal
+- What / which older thing it serves: `Unit.name` is set for each function and read by nobody. Its origin is not linked to an older build; it is dead since the callers are named by their id.
+- Places: `tools/checks/writes/write-graph.ts:26` (field) and the parameter and property `name` of `added` (`:311` and its two calls in `unitsOf`)
+- Proof: With the field deleted, the type check reports only that the parameter `name` of `added` is now unused. Neither the rules, `check-stored-state.ts` nor the tests read it.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `vitest.config.ts:13`, the patterns `**/*[-_]test.*` and `**/test-*.*`: no file matches them today, but they run a test file that someone names wrongly (157ee3cf says so), and no older layout used them as a promise.
+- `tools/checks/test-network-guard.ts:74`, `connect.refusedHosts ?? …`: the setup file runs once per test file in one shared process (`isolate: false`), so the second run meets the patched `connect`.
+- `tools/checks/test-network-guard.ts:8`, `X_POST_CHECK`: each saved X thread still asks `publish.x.com` (`x-embed-address.ts`).
+- `tools/test-scratch.ts:18-34`, removal of abandoned folders: a killed test run of today leaves one.
+- `tools/start-check.sh:11`, pull only when the image is absent: the gate tests a local image first and a published digest later.
+- `tools/tested-tree.sh`, including the rerun part: it reuses the result of a pull request of the same tree and serves no older build.
+- `vite.web.config.ts:42`, both `@fontsource/` and `@fontsource-variable/`: `package.json` has packages of both.
+- `vite.web.config.ts:30`, `Features.DirSelector`: the Reader uses `:dir(rtl)` (`web/src/reader/post-text.css:80`).
+- `vite.web.config.ts:14`, `VITE_DENIES`: an own list replaces Vite's default list, so it has to repeat it.
+- `tools/checks/writes/source-writes.ts:79`, the names `tx` and `store` in `DATABASE`: no database handle has these names, now or in the history of `src`, and the check passes without them. They only widen what the check recognises.
+- `tools/checks/writes/write-graph.ts`, `export *`, renamed re-exports and other syntax that `src` does not use today: forms of the language, not of an older build.
+- `tools/checks/writes/stored-state-rules.ts:353`, `mislabelledTriggers`: `itemRevisions`, `aiSettingsRevision` and `libraryChanges` are written by triggers today.
+- `tools/checks/writes/write-findings.ts:67`, `database_identity` in `SAFE_TO_ASK`: a delete asks it now (`src/core/compose/guarded-delete.ts`), because a finished Restore changes it.
+- `web/src/kit/Announcement.tsx:7`, `messageId`: `SequencedAnnouncement` uses it to repeat an equal text.
+- `web/src/settings/AiOutcome.tsx`, `digest` of Verify: today's Verify shows title, topic and tags, and the answer holds only these.
+- `AGENTS.md:18`, “when `main` has a newer commit”: two merges close together, not an older build.
+- `AGENTS.md:80`, “Which build an Instance runs”: a pointer to a doc on current operation.
+
+## Files
+
+All read in full:
+- `/home/user/ts-src/tools/checks/writes/source-writes.ts`: read
+- `/home/user/ts-src/tools/start-check.sh`: read
+- `/home/user/ts-src/tools/checks/writes/stored-state-rules.ts`: read
+- `/home/user/ts-src/tools/checks/lint/syntax.ts`: read
+- `/home/user/ts-src/tools/checks/tables.ts`: read
+- `/home/user/ts-src/tools/checks/test-network-guard.ts`: read
+- `/home/user/ts-src/tools/test-passed-per-file.ts`: read
+- `/home/user/ts-src/tools/test-scratch.ts`: read
+- `/home/user/ts-src/tools/checks/writes/tested-findings.ts`: read
+- `/home/user/ts-src/tools/tested-tree.sh`: read
+- `/home/user/ts-src/tsconfig.json`: read
+- `/home/user/ts-src/vite.config.ts`: read
+- `/home/user/ts-src/vite.web.config.ts`: read
+- `/home/user/ts-src/test/network-guard-cases/vitest.config.ts`: read
+- `/home/user/ts-src/vitest.config.ts`: read
+- `/home/user/ts-src/tools/checks/writes/write-findings.ts`: read
+- `/home/user/ts-src/tools/checks/writes/write-graph.ts`: read
+- `/home/user/ts-src/tools/checks/writes/write-rules.ts`: read
+- `/home/user/ts-src/AGENTS.md`: read
+- `/home/user/ts-src/web/src/kit/ActivateKey.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiFields.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiForm.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiOutcome.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiSection.tsx`: read
+- `/home/user/ts-src/web/src/kit/Alert.tsx`: read
+- `/home/user/ts-src/web/src/kit/Announcement.tsx`: read

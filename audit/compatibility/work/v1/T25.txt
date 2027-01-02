@@ -1,0 +1,211 @@
+# Theme 25: X and source readers, other small parts
+
+How the removals were tested: all "delete" entries below were applied together in one copy of the tree. `pnpm run typecheck` passed after the changes to tests named here, except for `test/bot-script-links.test.ts:181`, see T25-10. Then 62 affected test files ran: 413 of 414 tests passed. The one failure is the case in `test/bot-script-links.test.ts` that T25-10 describes. `pnpm run test:worker` was not run, so the change to `test-worker/built-worker.test.ts` (T25-5) is untested.
+
+### T25-1 Dropping a supplied Digest because of a captured page, when an X thread is pasted
+- Verdict: delete after a step
+- Merged from: S09-13
+- What it is, and which older thing it serves: a statement in the save of a pasted thread that removes the Item's supplied Digest when the Item holds a captured page. It served pasted Reddit threads, whose Item could hold such a page. Only X threads can be pasted now, and an X Item never holds one.
+- Places:
+  - `src/features/item/core/supplied-publish.ts:76` (`staleDigestCleared(db, at.where, null)`): delete the line
+  - `src/features/item/core/supplied-publish.ts:21`: remove `staleDigestCleared` from the import
+  - `src/features/item/core/settle.ts:118` (`replacement: string | null`): make it `string`
+- Proof: the statement acts only where `capturedPageOf(items.id)` is not null (`settle.ts:120-125`). `saveThread` refuses every link without an X status id (`src/features/paste/core/thread-paste.ts:42-44`). A page for an X address is refused by `pageHostRefusal` (`src/core/contract/supplied-page.ts:31-35`), both at a save (`src/features/paste/core/page-save.ts:56`) and at Restore (`takesPage`, `src/features/item/core/captured-page.ts:22-29`, through `capturesItem`). `pageCaptured` is the only writer besides Restore. The only other caller of `staleDigestCleared` is `src/features/item/core/pasted-item.ts:133`, which passes a page. In: f62944a4 (13 December 2026, #1028) and 8405b1ec (25 December 2026, #1195). Need ended: 1a54df54 (30 December 2026, #1438).
+- What you tried to save it: a page pasted under a short link that leads to X (refused, `unsupported-short`); a hostile backup with a page on an X Item (Restore applies the same address rule); a page and a thread sent for one X link at once (the page is refused before any write).
+- Must keep working, and how to check it: a pasted article page still clears an older supplied Digest (`pasted-item.ts:133` stays). `readingStopped` in `supplied-publish.ts:77` stays, because it stops an open fetch. Run `test/supplied-thread-race.test.ts` and the `test/x-thread-*.test.ts` files.
+- Step first: `select count(*) from pending_pages p join items i on i.id = p.item_id where i.source = 'x';` must give 0. If it does not, let the open fetch of those Items end, or delete those `pending_pages` rows.
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### T25-2 `counts` on a failed end of an X check
+- Verdict: delete now
+- Merged from: S11-2
+- What it is, and which older thing it serves: an optional field in a type that no caller has ever filled. Dead code, no older build behind it.
+- Places:
+  - `src/features/x/core/x-check-state.ts:223` (`Outcome`, member `"failed"`): remove `; readonly counts?: Counts`
+  - `src/features/x/core/x-check-state.ts:239` (`endedRun`): read `outcome.counts?.looked` only when `outcome.kind === "done"`
+- Proof: the only `counts:` given to it is in `src/features/x/core/x-check-step.ts:89`, with `kind: "done"`. The failed outcomes are built in `x-check-end.ts:57`, `x-check-batch.ts:26`, `x-check-chunk.ts` and `x-check-wire.ts`, all without counts. `x-check-manual.ts:75` even types its failed outcome without the field. From 337c131f (6 December 2026, #963). The type check passes without it.
+- What you tried to save it: a manual check that fails halfway. It keeps its `looked` through the SQL branch of line 239, not through this field.
+- Must keep working, and how to check it: `counts` on `"done"`; a failed run keeps the `looked` it reached. Run `test/x-daily-check.test.ts` and `pnpm run typecheck`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: less than 1 (a part of a line)
+
+### T25-3 `created_at` in the fields asked of X's compliance job
+- Verdict: delete now
+- Merged from: S11-3
+- What it is, and which older thing it serves: Threadsift asks X for the creation time of the job, and nothing reads it. Dead, no older build behind it.
+- Places: `src/core/contract/x-compliance-contract.ts:15` (`JOB_FIELDS`): remove `created_at,`
+- Proof: `ComplianceJobSchema` (`:19-27` of the same file) has no such field and drops it when it parses. The age of a job comes from `x_checks.started_at`. It came with 337c131f (6 December 2026, #963), whose schema did not have it either.
+- What you tried to save it: a use in a log or in the choice of the job after a conflict. The choice uses `name`, `status` and `id`.
+- Must keep working, and how to check it: the other five names in `JOB_FIELDS`. Run the `test/x-check-*.test.ts` files and `test/x-daily-check.test.ts`. Not tried against X itself.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: less than 1
+
+### T25-4 Refusal reasons that no answer of the X API carries
+- Verdict: delete now
+- Merged from: S10-4
+- What it is, and which older thing it serves: cases for `secret-missing`, `not-configured` and `api-rate-limited` in code that only ever gets refusals made from an answer of X. They exist because the type is too wide. Dead code, no older build behind it.
+- Places:
+  - `src/features/x/core/x-api-answer.ts:91-94` (`concludedOfRefusal`, cases `secret-missing` and `not-configured`): delete
+  - `src/features/x/core/x-api-answer.ts:96` (case `api-rate-limited`): delete
+  - `src/features/x/core/x-api-steps.ts:35-36` (`stoppedNoteOf`, cases `secret-missing` and `not-configured`): delete
+  - `src/features/x/core/x-api-answer.ts:41`, `:47`, `:51`, `:89`: use a narrower reason type, `Exclude<XApiRefusal, "secret-missing" | "not-configured" | "api-rate-limited">`. `Refused` in `x-api-steps.ts:16` follows by itself.
+- Proof: a refused `XApiAnswer` is made only by `answerOf` and `forbiddenReason` (`x-api-answer.ts:51-79`) and in `src/features/x/core/x-api-request.ts` (`UNREACHABLE`, and `api-answer-refused` for a cut body). None gives the three reasons. A rate limit has the kind `limited`, and `failedStep` handles it before it calls `concludedOfRefusal` (`x-api-steps.ts:122-133`). A missing or unreadable token never starts a read (`apiRoute`, `src/features/x/core/x-reader.ts:60-64`). With the narrow type the compiler accepts the switches without these cases, which proves that no caller passes them. From e6f10e3a (28 November 2026, #845).
+- What you tried to save it: a token removed while a read runs (the read keeps the token it started with); a 429 in the middle of a read (`api-rate-limited` in `stoppedNoteOf:31`, which stays).
+- Must keep working, and how to check it: `api-rate-limited` in `stoppedNoteOf` and in `Ending` stays. The notes `api-key-unopened` and `api-not-set-up` stay, because `NOTE_OF_API_STATE` (`x-reader.ts:32-35`) writes them. The three reasons stay in `X_API_REFUSALS`, because Save, Verify and the Daily check answer them. Run `pnpm run typecheck` and the `test/x-api-*.test.ts` files.
+- Step first: none
+- Goes before or with: easiest with T25-5, which changes the same type
+- Rough lines that go: 7, and about 4 come for the narrower type
+
+### T25-5 The HTTP status in the answers of Save and Verify of the X API token
+- Verdict: delete now
+- Merged from: S12-3, S30-2
+- What it is, and which older thing it serves: a refused Save or Verify sends X's HTTP status to the browser, and no screen reads it. A field without a reader. No older client was found that read it.
+- Places:
+  - `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`): delete. `XApiVerifyResultSchema` (`:171-174`) and `XApiSaveResponseSchema` (`:178`) follow.
+  - `src/core/contract/x-api-contract.ts:180-185` (`refusedXApi`): remove the parameter and the field `status`
+  - `src/features/x/core/x-api-token.ts:208` (argument `null`) and `:210` (argument `answer.status`): remove the arguments
+  - `src/features/x/core/x-api-answer.ts:41` (`XApiAnswer`): write out the refused member with its own `status: number | null`, and drop the import of `XApiRefused` at `:4`
+  - `test-worker/built-worker.test.ts:25` (`VerifiedSchema.status`), and the expected `status: 302` and `status: null` in the two cases at the end of that file: remove
+- Proof: the web app reads only `"kind" in result` after Save and `kind`, `balanceUsd` and `reason` after Verify (`web/src/settings/use-x-token-form.ts:71`, `:127-129`). The texts are chosen by reason (`web/src/base/x-api-text.ts`). The routes are open only to the owner's session (`gated(OWNER)`, `src/features/x/http/x-api-routes.ts`), so no agent, bot or Extension reads them. The type check passes without the field. From e6f10e3a (28 November 2026, #845); the form of 2581b855 (4 December 2026, #921) did not read it either.
+- What you tried to save it: the GitHub form, which does read a field of that name (`web/src/settings/github-text.ts`), but it has a contract of its own; the log line of the daily usage read, which uses the internal answer.
+- Must keep working, and how to check it: the internal `status` of `XApiAnswer`, which `src/features/x/core/x-api-usage.ts` logs. Leave the `status` of the GitHub settings alone. Run `pnpm run typecheck`, `test/x-settings.test.ts` and `pnpm run test:worker`.
+- Step first: none. Reload an open settings tab after the update.
+- Goes before or with: T25-4
+- Rough lines that go: 8
+
+### T25-6 Save token accepts ten refusal reasons, and the server gives one
+- Verdict: stays
+- Merged from: S30-3
+- What it is, and which older thing it serves: `XApiSaveResponseSchema` (`src/core/contract/x-api-contract.ts:178`) shares the refusal schema of Verify, although Save can only refuse with `secret-missing` (`src/features/x/core/x-api-token.ts:127`).
+- Proof: naming or style only. The refusal itself is needed on an Instance without a sealing key. Making the type narrower removes no field, no code and no behaviour, and serves no older build.
+- What you tried to save it: not applicable
+
+### T25-7 Clearing and fetching a whole Item when a stored place does not fit the post text
+- Verdict: stays
+- Merged from: S57-2, S58-6, T2-15
+- What it is, and which older thing it serves: when X reports a quoted post or a follow-up gone, `passageCut` cuts it out at its stored place. If the place does not fit, or the text is not in the row, the Item is emptied and fetched again. Rows of older builds without a place used this path until d912940c (28 December 2026, #1400) made the columns NOT NULL.
+- Places: `src/features/x/core/x-passage.ts:40`, `:59`, `:70`, `:121`, `:127`; `src/features/x/core/x-passage-writes.ts:59`, `:96`; `src/features/x/core/x-passage-withdraw.ts:37-45`; the `refresh` parts of `src/features/x/core/x-check-withdraw.ts:21-64`, `:80`; `EmptiedFor` in `src/features/item/core/item-withdrawal.ts:48`; the last sentence of `docs/architecture/decisions-and-evidence.md:47`: keep all
+- Proof: two current cases need it.
+  1. Restore takes a backup whose `x_posts.start` does not fit the text. I ran it: I exported a library with `start = 1000000` for a quoted post and restored it. Restore accepted the row with that start, and the report that the quote is gone ended with `removed 1, refreshed 1` through this path. Without the path that Item either keeps words that X withdrew, or throws at each run of the Daily check.
+  2. The post text can be in a file, so `post_text` is null (`before === null`). The joined text is kept within `INLINE_TEXT_BYTES` before the photos are stored. `storeThreadMedia` then replaces each photo address by a route of this Instance, and `placePostText` writes a file when the result is too long. X's usual photo addresses are longer than the route, but `isXImageUrl` (`src/core/contract/x-images.ts:33`) also takes a very short one, such as `https://pbs.twimg.com/media/a`. This second case comes from reading the code; I did not run it.
+- What you tried to save it: today's own writer never stores a wrong place, so only a changed backup reaches the `null` answers in `x-passage.ts`. That is still input of today, and today nothing refuses it earlier. If Restore compared each place with the text, those `null` answers could go. That would be a new check, not a removal, and case 2 would keep the rest of the path.
+
+### T25-8 `twitter.com` accepted in the address of an oEmbed answer
+- Verdict: unsure
+- Merged from: S57-5
+- What it is, and which older thing it serves: `IdOfUrl` accepts an answer of X that names the post at `twitter.com` beside `x.com`. It serves an older form of X's answer, if X no longer sends it.
+- Places: `src/features/x/core/x-oembed.ts:27` (`IdOfUrl`): change `(?:x|twitter)\.com` to `x\.com`
+- Proof: Threadsift asks only `https://publish.x.com/oembed` (`src/features/x/core/x-embed-address.ts:3`). All 13 recorded answers in `test/x-oembed/*.json` with an address have `x.com`, and no test covers the other host. A web search reports that X's archived developer page shows an example answer with `twitter.com` addresses. It found no complete current example for a single post. Both hosts came with 793c7533 (14 November 2026, #335), and I found no reason.
+- What you tried to save it: X is an outside service whose answers vary. A wrong removal would make a good answer `unusable`: a quote or reply is rejected and a post is given up.
+- Must keep working, and how to check it: links to `twitter.com` that a person pastes (`X_HOSTS`, `src/core/contract/links.ts:33`) and the display of `pic.twitter.com`. Run the `test/x-oembed*.test.ts` files.
+- Step first: get the missing fact
+- Goes before or with: nothing
+- Missing fact (only for "unsure"): whether X still answers any post with a `twitter.com` address in `url`. Ask X for some old and new posts, for example `curl -s "https://publish.x.com/oembed?url=https://x.com/i/status/<post id>"`, and look at `url`. The command is untested, because this work may not contact X. If you do not want to check, keep it: it costs one alternative in a pattern.
+- Rough lines that go: less than 1
+
+### T25-9 The page reader's branch for links that have a reader of their own, and `details` of the X reader
+- Verdict: delete now
+- Merged from: S20-4, S20-5
+- What it is, and which older thing it serves: two leftovers of the time when the general page reader also met Reddit, X and GitHub links. One is a branch in `detailsOfPage` that takes only the title of such a link. The other is a `details` function of the X reader that is never called and exists only because the interface demands it. They can go separately.
+- Places:
+  - `src/features/source/core/details.ts:120` (the branch `link.kind !== "link"`), `:115` (parameter `link`), `:9` (type import `Link`): delete
+  - `src/features/source/core/details.ts:79` (`titleOnly`, `content: Content | null`): make it `Content`
+  - `src/features/fetch/core/page-source-reader.ts:36` (argument `parseLink(address)`) and `:1` (import of `parseLink`): delete
+  - `test/source-rules.test.ts:81` (argument `parseLink(ADDRESS)`) and `:6` (import): delete
+  - `src/features/x/core/x-source-reader.ts:59` (`details`): delete
+  - `src/features/source/core/source-reader.ts:21-39` (`SourceReader`, `ClaimingReader`): make them types that need either `details` or `read`. `src/features/fetch/core/fetch-read.ts:48-52` then compiles unchanged.
+- Proof: `pageSourceReader` is used only when no other reader takes the address (`src/features/fetch/core/source-readers.ts:7-11`). `redditReader`, `xReader` and `githubReader` take exactly the kinds `reddit-post`, `reddit-comment`, `x-post` and `github-repo`, by the same functions that `parseLink` uses (`src/core/contract/links.ts:198-229`). So every address left has the kind `link`. The only call of `.details(` in `src`, `test`, `tools` and `smoke` is `fetch-read.ts:52`, after the return at `:48` for a reader with `read`, and `xReader` has `read`. The branch became unreachable with e6696d51 (25 December 2026, #1184) at the latest. The other route to `details`, `fetchLink`, was deleted by 1a54df54 (30 December 2026, #1438).
+- What you tried to save it: a page that redirects to GitHub or X. The branch looks at the address asked for, not at the last one. `isArticleCandidate` and `stopAt` handle the last one.
+- Must keep working, and how to check it: `isArticleCandidate` stays (video pages, GitHub pages that are no repository). `Found.content: null` stays for Reddit's embed answer. `isRedditOrXLink` in `page-source-reader.ts:27` stays for a Reddit or X address that is no post. `NOT_REQUESTED` stays. Run `pnpm run typecheck`, `test/source-rules.test.ts` and `test/x-reader-waits.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 8; the interface keeps about its length
+
+### T25-10 The limit of 45 outside requests for Cloudflare's free plan
+- Verdict: delete now
+- Merged from: S36-10
+- What it is, and which older thing it serves: when a call saves links, a Worker may make 45 outside requests to open them, and the container 200. The lower number exists only because a Worker on the free plan may make 50. Threadsift cannot run on that plan. It is a dead reason, not an older version.
+- Places:
+  - `src/core/contract/request-waits.ts:13` (`OPENING_REQUESTS`): make it the one number `200`
+  - `src/targets/worker/ports.ts:4`, `:57` and `src/targets/node/ports.ts:1`, `:48` (import and `openingRequestLimit`): delete
+  - `src/targets/shared/ports.ts:11`: remove `"openingRequestLimit"` from the list
+  - `src/core/contract/instance-config.ts:9` (`openingRequestLimit`): delete
+  - `src/features/paste/core/batch-paste.ts:121` and `src/features/paste/core/save-link.ts:275`: use `OPENING_REQUESTS`
+  - `src/features/paste/core/waiting-sweep.ts:19`: use `SWEEP_REQUESTS` alone, and drop `config` at `:11`. The smaller of 20 and 45 or 200 is always 20.
+  - `docs/architecture/speed.md:56`: drop the reason "because a Worker on Cloudflare's free plan may make 50"
+  - `test/bot-script-links.test.ts:180-186`: this case sets the port to 1 so that a post has to wait. It needs another way, see below.
+- Proof: `docs/architecture/one-codebase-two-install-targets.md:37` says that the Worker needs the paid plan and that the free plan refuses a configuration with `limits.cpu_ms`. `cloudflare.config.ts:51` sets `cpuMs: 300_000, subrequests: 30_000`. 623d12bd (30 December 2026, #1443) brought the number and gives only the free plan as the reason.
+- What you tried to save it: Cloudflare's limit on open connections (5 links open at once, whatever this number is); a slow batch (the deadlines of 10 seconds a link and 45 seconds a call bound it); a preview or demo on the free plan (the configuration is the same). The number does have an effect today: from a batch of 100 new links a Worker opens at most 45 and leaves the rest to the minute tick, while the container opens them all if the time allows. So the change makes such a batch faster on Cloudflare.
+- Must keep working, and how to check it: a bound for one call, the three time limits, and the state `unopened`. The code passes the type check. The one test needs rewriting: replacing the constant with a module mock did not reach the code under test. `openedLinks` still takes the limit as a parameter, so a direct test with 1 is possible. A live check on Cloudflare is one batch of about 60 new links.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 9
+
+### T25-11 Cutting a stored GitHub wait that is more than an hour ahead
+- Verdict: stays
+- Merged from: S18-8
+- What it is, and which older thing it serves: `cooldownUntil` (`src/features/github/core/github-cooldown.ts:30-47`) shortens a stored wait to one hour. c245565b (10 November 2026, #194) says that this ends rows stored before that commit.
+- Proof: a current case needs it. The wait is stored as a clock time. If the clock of a home server runs ahead by days when GitHub limits it, and is then set right, the stored time is days ahead. `startCooldown` only raises the time (`:87`), and no sweep deletes the row. Without the cut, every GitHub link waits until that time or until the owner saves or removes the token. With it, the wait ends within an hour. The limit when the time is stored (`src/features/github/core/github-rate-limit.ts:52`) does not help, because it uses the same wrong clock.
+- What you tried to save it: this case was the only one found. Today's code with a steady clock never stores more than an hour. No test covers the cut.
+
+### T25-12 The default `private: false` for an answer of GitHub without that field
+- Verdict: delete now
+- Merged from: S18-9, S47-4
+- What it is, and which older thing it serves: a repository answer that lacks `private` counts as public. GitHub always sends the field, so this is a dead fallback. No older build is behind it.
+- Places:
+  - `src/features/github/core/github-fetch.ts:33`: `z.boolean().default(false)` becomes `z.boolean()`
+  - `test/github-answers.test.ts:39-50` (`publicRepository`): add `private: false`
+- Proof: GitHub's published OpenAPI description for the version that Threadsift asks for (`2022-11-28`, `src/features/github/core/github-api.ts:18`) answers `GET /repos/{owner}/{repo}` with `full-repository`, and `private` is in its list of required fields. I read it on 31 December 2026 in `github/rest-api-description`. From 5df10b8a (8 November 2026, #120). The only input that used the default is the test's own answer.
+- What you tried to save it: a renamed repository (the redirect ends at the same kind of answer); a request without a token (same schema); a damaged answer (it now ends as `unreadable`, which is safer than counting as public).
+- Must keep working, and how to check it: a private repository is refused (`github-fetch.ts:157`). `topics` keeps its default `[]`, because the same description does not list it as required. Run `test/github-answers.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: less than 1
+
+### T25-13 The Highlight status `ambiguous` beside `gone`
+- Verdict: delete after a step
+- Merged from: S08-2, A1-4
+- What it is, and which older thing it serves: the reason why a Highlight has no place, which the API sent as `reason` until 28 December 2026. Both values now mean the same thing: no place in the text.
+- Places:
+  - `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`): remove `"ambiguous"`
+  - `src/core/contract/highlight-anchor.ts:18` (`Anchor`): remove the member
+  - `src/core/contract/highlight-anchor.ts:89` (`anchorIn`): answer `{ status: "gone" }`
+  - `src/core/schema/highlight-tables.ts:20` and `test/restore-row-rules.test.ts:60` use the list and follow by themselves. The database has no CHECK that names the value.
+- Proof: a search for `ambiguous` over the repository finds only the three code places. Every reader asks only for `attached`: `highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39` and `thread-store.ts:34` in `src/features/item/core/`, `src/features/item-note/core/item-files.ts:86` and `src/features/backup/core/restore-rules.ts:64`. `anchorsHold` compares the stored value only with itself. In: 15075039 (9 November 2026, #171). Need ended: d912940c (28 December 2026, #1400), which removed `HIGHLIGHT_REASONS`.
+- What you tried to save it: `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`) treats a `gone` row with empty context and `hint > 0` as withdrawn for ever. An `ambiguous` row that becomes `gone` could fall into that. It does not for a normal row: a Highlight that starts after the first character has a non-empty `prefix`, and one at the start has `hint` 0.
+- Must keep working, and how to check it: a quote that stands at several equally good places still loses its place, and gets it back when the text allows. A withdrawn X passage stays withdrawn. The Highlight, Restore and withdrawal tests passed with the change.
+- Step first: convert the stored rows before the new build runs, because the new build's backup rules no longer know the value: a missed row would count as a refused record in an Export and in the Daily copy. Check with `select count(*) from highlights where status = 'ambiguous'`. Then check that `select count(*) from highlights where status = 'ambiguous' and prefix = '' and suffix = '' and hint > 0` gives 0. Then run `update highlights set status = 'gone' where status = 'ambiguous'`. A backup made before this can hold the value and may be refused, so make a new one afterwards.
+- Goes before or with: the one-time conversion for the new baseline
+- Rough lines that go: 1, and one value
+
+### T25-14 `aliases:` in the front matter of exported Item notes
+- Verdict: unsure
+- Merged from: S07-6
+- What it is, and which older thing it serves: a line that lets Obsidian find a note by its title. It came with the copy of the library in an Obsidian vault, which was removed on 29 December 2026.
+- Places:
+  - `src/features/item-note/core/item-note.ts:71-73` (`frontMatter`): delete
+  - `test/item-note-format.test.ts:14`: delete the line
+- Proof: nothing in the repository reads the line. f08217b5 (18 November 2026, #562) added it with the vault, and 11b9f845 (29 December 2026, #1434) removed the vault. `itemNote` now serves only the Export. The title is also the heading of the note.
+- What you tried to save it: the exported Markdown files are current output for people and other programs, and Obsidian can open them. The file name holds only a short form of the title, so the line still helps there.
+- Must keep working, and how to check it: the other front matter lines. Run `test/item-note-format.test.ts` and `test/note-hostile-text.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Missing fact (only for "unsure"): do you open the Markdown files of an Export in Obsidian and want to find them there by title? If not, delete it. Only the owner can answer.
+- Rough lines that go: 4
+
+### T25-15 Taking unassigned characters out of Topic and Tag names
+- Verdict: stays
+- Merged from: S50-7
+- What it is, and which older thing it serves: `\p{Cn}` in `DROPPED_FROM_NAME` (`src/core/contract/digest-text.ts:26`) removes characters that the runtime's Unicode version does not know. It looks like a precaution for a later build.
+- Proof: a current case needs it, with one and the same build. The key of a name uses the runtime's own Unicode tables (`normalize("NFKC")`, `src/core/contract/catalog-key.ts:7`), and Restore refuses a name whose key does not match (`src/features/backup/core/restore-rules.ts:49`). Cloudflare updates its runtime without a new deployment of Threadsift, while the container keeps the Unicode version of its Node. So the two install targets can differ, and a deployed Worker can change under its stored names. Then a character that was unassigned when it was saved could get another key, and a backup from one target would be refused on the other.
+- What you tried to save it: I compared the unassigned characters of Node 26.15 with those of the workerd in this repository (1.20261217.1). Today both give the same 814,730 characters, so nothing differs right now. The comparison says nothing about which version Cloudflare runs next. That Cloudflare changes its runtime by itself is knowledge about the platform, not something the repository states.
+
+### T25-16 `storedReplies` looks for the newest thread that has comments
+- Verdict: stays
+- Merged from: S09-14
+- What it is, and which older thing it serves: when Threadsift counts the stored replies of an X post, it takes the newest thread that still has a comment, not simply the newest thread (`commented`, `src/features/item/core/stored-x-replies.ts:29-30`). It looks like support for an old reader that could store a thread without replies.
+- Proof: today's build reaches the case and needs it. I ran it: (1) save an X post with reply A and a Digest that keeps A, (2) save it again with only reply B, on an Instance without an AI Provider, so the first Digest stays, (3) X reports B gone. The newest thread is then empty, and the older one still holds A, which the Digest uses. The count is 1, and a save without replies is refused with "the thread has fewer replies than the saved one, so the saved one was kept". With the plain newest thread the count would be 0, and that save would replace the thread.
+- What you tried to save it: not applicable, the first case tried held.

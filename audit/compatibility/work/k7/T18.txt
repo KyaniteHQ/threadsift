@@ -1,0 +1,5 @@
+### R6-T18-1 Markdown capture defaults in the bot tests
+- Verdict: stays
+- Class C, stays (tidying only). Merged from V04-11. The patterns at `test/bot-skills-reader.ts:6,56` guarantee language, body and span at runtime. Only label can be absent.
+- Removing just those three defaults failed `pnpm run typecheck` in a copy with TS2322 at `test/bot-skills-reader.ts:44,56`. Under `tsconfig.json:12`, indexed captures need narrowing to return strings. Restoring the defaults passed both type checks.
+

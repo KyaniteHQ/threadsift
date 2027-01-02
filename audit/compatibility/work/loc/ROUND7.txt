@@ -1,0 +1,7 @@
+# How this batch runs
+Read `/home/user/audit-work/loc/TRIAGE7.md` in full and do it for every raw file your prompt names, with these fixed values:
+- Known folders: v1, v2, v3, v4, v5, k6, k7 below `/home/user/audit-work/`. List of all entries: `known7.txt` there.
+- Raw files: below `/home/user/audit-work/triage8/`. Themes with two parts: use the part named.
+- Instead of `out.md`, write one result per raw file to `/home/user/audit-work/v8/<name>.md` (`T05.md`, `T29a.md`). Your own folder for scratch copies is `/tmp/exp-<name>`; delete it at the end.
+- Prefix for new ids: `R7-Txx`, numbers from 1 (from 101 for a part b).
+Nobody judges after you, so be strict: a new removal must be class A or B, survive your own attempt to refute it, and list every place. Most raw finds are covered or tidying. Do all work in one go, without stopping in between.

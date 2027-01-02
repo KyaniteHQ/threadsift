@@ -1,0 +1,85 @@
+### T31-2 The file name `kept-strip.ts`
+- Verdict: stays
+- Merged from: S23-5
+- What it is, and which older thing it serves: `web/src/store/kept-strip.ts` makes the facts line of a row and of the Reader's head. The finder thought the name belongs to the removed bar that showed the share of kept comments.
+- Places: none to change
+- Proof: naming or style only. "Kept strip" is also still a current term: `GLOSSARY.md:149-150` defines it as the line of an Item with its origin and comment count, and `DESIGN.md:203` has a rule for it. Both exports (`rowFacts`, `readerFacts`) are used, by `web/src/library/ItemRowLines.tsx:8` and `web/src/reader/ReaderColumn.tsx:11`.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: not applicable
+- Step first: none
+- Rough lines that go: 0
+
+### T31-19 Class name `gh-steps`
+- Verdict: stays
+- Merged from: S31-5
+- What it is, and which older thing it serves: made for the GitHub token guide (5df10b8a, 2026-11-08, #120), now the list of reset steps on Cloudflare.
+- Places: none to change (`web/src/access/ResetInstructions.tsx:25`, `web/src/access/access.css:167-176`)
+- Proof: naming or style only. The class and both rules are used today for a Cloudflare Instance whose owner lost the key.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: not applicable
+- Step first: none
+- Rough lines that go: 0
+
+### R1-T31-6 Two `.peek` blocks after each other
+- Verdict: stays
+- Merged from: P19-2
+- What it is, and which older thing it serves: the picture wall of Gallery has its rules in two blocks with the same selector. The first was shared with the removed "Continue reading" shelf until 0bc2eac0 (2026-12-30, #1440).
+- Places: none to change (`web/src/library/library-gallery.css:54-74` and `:75-92`)
+- Proof: naming or style only. Every declaration in both blocks is used by `web/src/library/WallPeek.tsx`. Joining them removes no behaviour and no old form, only a selector line and a bracket. You can join them while you do T31-16, which edits the same file.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: not applicable
+- Step first: none
+- Rough lines that go: 0
+
+### R1-T31-7 The border width `--ctl-hw`, which is the same in all four Styles
+- Verdict: stays
+- Merged from: P36-7 (its part on `--ctl-hw`)
+- What it is, and which older thing it serves: the width of control borders. Each Style sets it, and all four say `1.5px`. Another value, `1px`, went with the removed Styles in f2110d1e (2026-12-24, #1145).
+- Places: none to change (`design/system/styles/marker.css:117`, `desk.css:117`, `field.css:116`, `gallery.css:113`)
+- Proof: unlike the tokens of T31-22, this one still has two values: `web/src/frame/page-parts.css:4` sets it to `0px` for quiet buttons. Four rules read it (`page-parts.css:47`, `web/src/library/library.css:38`, `web/src/reader/reader-layouts.css:121`, `web/src/reader/reader.css:839`). If the variable went, a quiet button on a page or in the Library would get a border width of 1.5px again. Writing the value once in `tokens.css` instead of four times would only be tidier.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: not applicable
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T31-12 The class name `cm-by`
+- Verdict: stays
+- Merged from: U4-16 (its third place)
+- What it is, and which older thing it serves: the class on the "Author" label of a kept comment (`web/src/reader/KeptComment.tsx:108`). No stylesheet names it.
+- Places: none to change
+- Proof: today's browser check finds the label by this class (`smoke/reader-flows.ts:56`). That is a current use, not support for an older look. Finding the label by its text instead would be a rewrite of the check, and T23's change to the same lines keeps the class for the same reason.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: not applicable
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T31-13 Colour roles with the same value in every Style: `--line-2`, `--acc-ink`, `--acc-soft`, `--ok`
+- Verdict: stays
+- Merged from: P32-8
+- What it is, and which older thing it serves: four names that each Style sets to another colour of its own. Before 5218ebc4 (2026-12-24, #1140) they had separate values.
+- Places: none to change
+- Proof: naming or style only for `--line-2` and `--ok`; the other two still have two values.
+  - `--acc-ink` takes the band's colour on coloured parts (`web/src/reader/reader-layouts.css:40`, `web/src/frame/frame.css:258,306`), and `DESIGN.md:141` gives it a role.
+  - `--acc-soft` has its own value on an opened Item in Desk (`web/src/library/library-desk.css:10`).
+  - `--line-2` and `--ok` are read today as the border of floating parts and the colour of a good result, also by the Extension (`extension/entrypoints/pages.css:46`). Replacing them by `--line` and `--text` would take away a name and no behaviour or old form.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: the lines that set `--line-2` on coloured parts do go, with T31-16 and R1-T31-2.
+- Step first: none
+- Rough lines that go: 0
+
+### R7-T31-2 Optional masthead argument of `usePanel`
+- Class: C. Verdict: stays (tidying only). Merged from: U2-36.
+- `web/src/reader/ReaderActions.tsx:83` gives no masthead, so `web/src/look/LookPanel.tsx:50-54` really passes undefined. The change would only write `| undefined` in place of `?` at `web/src/kit/use-panel.ts:159`.
+
+### R7-T31-3 Heading values that the Reader sets again
+- Class: C. Verdict: stays (tidying only). Merged from: U4-35.
+- `.empty h2` still needs the three values at `design/system/components.css:109`, so the shared rule would have to be split in two. Nothing goes away as a whole.
+
+### R7-T31-4 Repeated resets on the Highlight list, table cells and the X logo
+- Class: C. Verdict: stays (tidying only). Merged from: U4-43.
+- `web/src/reader/reader.css:498,783-784` and `web/src/reader/post-text.css:174` repeat an inherited, initial or shared value without effect. History shows no older feature behind them.
+
+### R7-T31-5 Block display of the loading Highlights
+- Class: C. Verdict: stays (tidying only). Merged from: U4-76.
+- `web/src/highlights/highlights-page.css:156` repeats the normal display of a paragraph. Both elements were paragraphs from the start (ccddf067), so it is no leftover.
+

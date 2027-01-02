@@ -1,0 +1,135 @@
+# Y32
+
+### Y32-1 Letters, lower-casing and the limit 29 in `CommentId`
+- Kind: removal
+- What: `CommentId` takes letters and folds them to lower case because Reddit's comment ids are base-36. `COMMENT_ID_MAX = 29` is the old 32-byte limit less Reddit's prefix `t1_`, and the X status id borrows it.
+- Places: `src/core/contract/comment-id.ts:3-9`; users `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `src/core/contract/x-wire.ts:4,9` (`X_STATUS_ID_MAX`), `web/src/reader/highlight-target.ts:19`
+- Proof: Only X threads are stored now: `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` refuses another source. Every X reply id passes `StatusIdSchema`, which is digits only (`x-wire.ts:11-14`). c41ba5df added the folding for Reddit ids and says "X reply ids are digits, so they keep their value". de5a7793 derived 29 from the `t1_` form. 1a54df54 and 71e9f1fc ended Reddit threads. What stays: one digits-only id with a length limit, so `StatusIdSchema` can serve both. Difference afterwards: a caller's Digest that names a comment id with letters is refused, where today the unknown id is dropped.
+- Needs a step first: yes. `migrations/0002_one_digest.sql:149` kept the Highlights on Reddit comments as `gone`, and their `comment_id` can hold letters. The same schema checks Highlight answers, so delete those Highlights or turn them into post Highlights first. Use a new Export afterwards.
+
+### Y32-2 `source = 'x'` in `xRepliesOf`
+- Kind: removal
+- What: The condition kept stored Reddit comments out of the X withdrawal. No other source is left.
+- Places: `src/features/item/core/thread-removal.ts:40`; the same condition in `src/features/x/core/x-check-ids.ts:12` and `src/features/x/core/x-check-locate.ts:86`
+- Proof: The one writer of comment rows copies the Item's source (`src/features/item/core/thread-store.ts:108`), and it always writes a `threads` row in the same batch, whose CHECK allows only `x`. 0002 deleted all Reddit comments (`migrations/0002_one_digest.sql:153`). The condition on `kind = 'comment'` stays, because X threads have `more` rows.
+- Needs a step first: every Instance has run migration 0002. Do it with Y32-3, because until then the CHECK still lets a Restore bring a Reddit comment row.
+
+### Y32-3 `reddit` in the CHECK of `thread_comments`, and the doc sentence about it
+- Kind: removal
+- What: The CHECK still allows comments from Reddit, which an earlier build stored. It is written out by hand because `THREAD_SOURCES` no longer holds `reddit`.
+- Places: `src/core/schema/thread-tables.ts:63` (outside the share, found through `thread-store.ts:108`); `migrations/0000_library.sql:744`; `docs/architecture/database-and-search.md:38`, last clause
+- Proof: See Y32-2. 71e9f1fc narrowed `threads` and left this CHECK only because of how the migration was done. The same CHECK with `x` alone then refuses such a row.
+- Needs a step first: it belongs to the new single baseline (roadmap item 1). Take a new Export afterwards.
+
+### Y32-4 Column `source` of `threads` and `thread_comments`
+- Kind: unsure
+- What: The column told Reddit threads from X threads (4a79c3ab). It now holds one value.
+- Places: `src/features/item/core/thread-store.ts:45,52,62,90,108` (`Owner.source`, both inserts); `src/core/schema/thread-tables.ts:23,41` with both foreign keys; `src/core/schema/item-tables.ts:72` (`items_id_source`, which exists for these keys); `src/features/backup/core/backup-tables.ts:36,41`
+- Proof: With Y32-2 gone I found no read that needs the value. Against removal: the foreign key on (`item_id`, `source`) with the CHECK makes the database refuse a thread on an Item that is not from X, for example from an altered Export. I did not find another check that refuses this. Without the column, Restore needs its own rule, or that refusal is lost.
+- Needs a step first: new baseline and a new Export.
+
+### Y32-5 Parameter `rule` of `commentReadable` and `covered`
+- Kind: removal
+- What: The value `"stored"` of this parameter has no caller left.
+- Places: `src/features/item/core/thread-store.ts:21-22` (`covered`), `:36-40` (`commentReadable`)
+- Proof: All calls in `src` and `test` pass nothing or `"current"`: `search-comments.ts:23`, `shown-text.ts:56`, `thread-read.ts:37,51`. `keptByDigest` returns before `covered` when the rule is `"stored"` (`thread-store.ts:29-31`), so `covered` also sees only `"current"`. `keptByDigest` itself still has a `"stored"` caller (`thread-read.ts:127`), see Y32-6. Dead code; I did not establish which change removed the last caller.
+- Needs a step first: none
+
+### Y32-6 The two rules `"current"` and `"stored"` for a Digest ahead of its Item
+- Kind: removal
+- What: A Digest whose `generation` is higher than its Item's came from an Export that read the Item before a refresh and the Digest after it (654bde46). Exports of today's build cannot hold that state.
+- Places: in the share `src/features/item/core/thread-store.ts:7,21-41,68` (`DigestRule`). Its root is `src/core/digest-state/digest-stored.ts` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`). Further: `src/features/item/core/thread-generation.ts:10,21,30`, `publish-sequence.ts:77`, `search.ts:152`, `search-rebuilt.ts:125`, `item-selection.ts:58`, `src/features/catalog/core/filing.ts:41`; tests `test/served-reads.test.ts:70,118`, `test/digest-state.test.ts:147`; `docs/architecture/module-rules.md:45`
+- Proof: A Digest is stored with the Item's own number under a guard that the number is still current (`src/features/digest/core/digest-publish.ts:83,120`), and `digestCarried` copies the Item's number. Every write I found to `items.generation` only raises it. Since b18827cf an Export logs every change and writes changed rows again, and its last part is saved only when no later change exists (`src/features/backup/core/export-changes.ts`, `export-checkpoint.ts:18-33`). Both tests make the state with SQL by hand. `hasOlderDigest` is a different, real state and stays.
+- Limits of the proof: I read this from the code and did not run it. While a Restore is still writing, the base rows can show the state for a moment until the change records are applied. An Export altered by hand can also hold it, and I found no Restore rule that refuses it. Without the code, such a Digest counts as current, and by 654bde46 the next Paste can fail on the primary key of `threads`. If that matters, let Restore refuse such a row.
+- Needs a step first: on each Instance, check that no row of `digests` has a higher `generation` than its Item (a Restore from before 20 December 2026 can have left one) and fetch or repair those Items.
+
+### Y32-7 Test title "stored like a Reddit thread"
+- Kind: removal
+- What: The title compares with Reddit threads, which are no longer stored.
+- Places: `test/x-thread-storage.test.ts:20`
+- Proof: The words are from 37c1f6b0, when both kinds existed. Since 1a54df54 nothing reads a Reddit thread. Only the comparison goes; the tests cover current behaviour.
+- Needs a step first: none
+
+### Y32-8 `search.json` and `topics.json` as names "the script writes itself"
+- Kind: removal
+- What: Two refused names and a clause of the test title describe file names that the bot script does not write.
+- Places: `test/bot-script-events.test.ts:237` (clause "a name the script writes itself"), `:250`, `:251`
+- Proof: The script writes `tmp/topics-<hex>.json` and `tmp/search-<hex>.json` (`bot/scripts/threadsift.sh:594,598`). Both test names are refused only because they have no hex, which `x.json` at `:249` already covers. The test lines date from 8994525d.
+- Needs a step first: none
+
+### Y32-9 State `ahead`: the bot is newer than this Instance expects
+- Kind: removal, my choice
+- What: The state describes a bot that an Instance of a newer build updated, seen by an Instance of an older build.
+- Places: in the share `test/bot-install.test.ts:35,42,57`; source `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, `web/src/settings/bot-update-text.ts:19,44` (`stateAhead`)
+- Proof: The bot takes its target release from the Instance's answer, so with one build everywhere its version never passes `expected`. Only a rollback of the Instance, or one bot used with two Instances of different builds, reaches it. What he loses: in those cases Settings says "older release, it will update", which is wrong. The normal states `waits`, `skill-waits`, `refused`, `current` and `unreported` stay.
+- Needs a step first: every Instance that the bot talks to runs the same build.
+
+### Y32-10 The bot script's refusal to go back to an older release
+- Kind: removal, my choice
+- What: The script answers `older <tag>` and installs nothing when the Instance expects an older release than the installed one.
+- Places: in the share `test/bot-script-events.test.ts:143-159`; source `bot/scripts/threadsift.sh:880-883` and the notice kind `older` (`:409,806,828`); `docs/architecture/extension-and-threadsift-bot.md:36`; the sentence "It never moves back to an older release" in `web/src/settings/bot-update-text.ts:12`
+- Proof: Same reach as Y32-9: only an Instance of an older build asks for an older release. What he loses: after a rollback of the Instance the bot would install the older release. He may want to keep this as protection against a downgrade, because the checksum alone does not stop an old but genuine release.
+- Needs a step first: a new bot release, installed in his Grok Bot.
+
+## Looked old but stays
+
+- `src/features/item/core/thread-store.ts:128-147` (`onConflictDoUpdate`): a fetch with unchanged text keeps the generation, and `supersededDeletes` leaves the rows that the Digest covers, so the insert meets them.
+- `src/features/item/core/thread-store.ts:112` (`kind`, value `more`): X threads with missing replies get such a row (`thread-parse.ts:82`).
+- `src/features/item/core/thread-store.ts:117` (`score`): holds the likes of X replies and orders the comments for the Digest (`thread-selection.ts:71`).
+- `src/features/item/core/thread-store.ts:92` (`reported`): the comment count that the list and the Reader show.
+- `src/features/item/core/settle.ts:76` (`content === null`): a GitHub, Reddit or X link that gives only a title.
+- `src/core/contract/shown-status.ts:83-88`: an Item that is `ready` has no open job, so the branch only narrows the type.
+- `src/features/paste/http/save-route-text.ts:9,12` (`unsupported-reddit`): refuses a `page` that an agent sends today.
+- `src/core/contract/item-route-wire.ts:43-46`: `counts` is optional because later pages leave it out; agents need `library` for a correction.
+- `src/targets/node/slots.ts:31`: a signal made by `AbortSignal.any` can be aborted before this listener runs.
+- `src/targets/node/slotted-cli.ts:102-105` (no recommendation): Claude Code gives none when its version cannot be read.
+- `src/features/x/core/x-check-wire.ts:72,136`: answers that X's API can give.
+- `test/bot-install.test.ts:80-86` (`bot-v9`): covers the comparison as numbers, which the normal update uses.
+- `web/src/frame/FilterGroups.tsx:20,76` (`key: null`): the choice for any Source (`Filters.tsx:38`).
+- `src/core/compose/sweep.ts:23`: a running Restore is a current state.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/tools/social-preview/card.css`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderMore.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/document-checks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/DescriptionRow.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-store.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/hooks/lint-fix.sh`: read
+- `~/.cache/threadsift-compat/src/test/list-filters-and-counts.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/FilterGroups.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/shown-status.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-check.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SignOut.tsx`: read
+- `~/.cache/threadsift-compat/src/test/bot-install.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/PanelHead.tsx`: read
+- `~/.cache/threadsift-compat/src/test/related-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/extension/package.json`: read
+- `~/.cache/threadsift-compat/src/test/search-page.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/dom-projection.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-crx-verify.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-wire.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/comment-id.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/slots.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupWebhook.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-removal.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-events.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reader.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/Ghosts.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/save-route-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-thread-storage.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-route-wire.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/sweep.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-world.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/slotted-cli.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetchers/batch.mts`: read
+- `~/.cache/threadsift-compat/src/test/restore-search.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/article-media.ts`: read
+- `~/.cache/threadsift-compat/src/tools/start-check.sh`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/settle.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-reveal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/style-parts.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-bookmark-sync.test.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/x-live-thread.json`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-2.svg`: read

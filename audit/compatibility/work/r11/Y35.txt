@@ -1,0 +1,103 @@
+# Y35
+
+### Y35-1 Migration 0007 converts data of earlier builds
+- Kind: removal
+- What / which older thing it serves: The file changes a database that a build before 30 December 2026 made. It belongs to the chain that becomes one baseline again.
+- Places: `migrations/0007_agent_change.sql:1` (refuses while a Restore is open), `:3` (ends running Exports and Exports without a stored copy as `replaced`), `:5` (empties `library_changes`), `:7` (closes jobs of the ended Exports), `:13` (turns the token scope `digest` into `change`, or drops it when the token has no `add`); its test `test/change-scope-migration.test.ts:10`
+- Proof: On an empty database, lines 1 to 7 and 13 match no row. Only `:9` (`tidyings.caller`) and `:11` (`tidied_items.title`) matter to today's schema, and a baseline holds those columns in its CREATE TABLE statements. Keep the Export failure `replaced` itself: today's code writes it in `src/core/export-runs/export-state.ts:63`, `src/features/backup/core/copy-upload.ts:49` and `src/features/backup/core/export-job.ts:97`.
+- Needs a step first: every real Instance must have run all migrations, and its migration records must be rewritten to the new baseline (roadmap item 1). An Export made before the baseline cannot be restored afterwards, so make a fresh one and restore it once.
+
+### Y35-2 Restore clears search rows that cannot exist, and a test that plants them
+- Kind: removal
+- What / which older thing it serves: Each search step of a Restore first deletes the `search_parts` of its Items. No older version could be linked to it; it is a dead second path.
+- Places: `src/features/item/core/search-rebuilt.ts:272` (`db.delete(searchParts)` in `searchRebuilt`); `test/restore-search.test.ts:142-157` ("leaves one part for each text when the index already holds parts of an Item in the step")
+- Proof: `searchRebuilt` has one caller, `src/features/backup/core/restore-search.ts:16`. A Restore starts only in an empty library (`src/features/backup/core/restore-start.ts:65`), and parts leave with their Item (`onDelete: "cascade"`, `src/core/schema/search-tables.ts`), so none are left from before. While it runs, writes of the owner go through `heldBatch` (`src/core/library-hold/restore-hold.ts`, `src/core/library-hold/change.ts:87`), and other jobs are not claimed (`src/core/jobs/job-engine.ts:68`). The phases before `search` are `check`, `tables` and `files` and write no parts. The parts and the new cursor are written in one batch under `stillAt` (`src/features/backup/core/restore-unit.ts`), so a retry never meets its own rows. The test reaches the state only by raw SQL. The other tests of that file (a change after the step read the Item) cover `itemsUnchanged` and stay.
+- Needs a step first: none, but let no Restore be open during the update
+
+### Y35-3 The object `auto` around one field in the X settings answer
+- Kind: unsure
+- What / which older thing it serves: `auto: { because }` is what is left of `auto: { reader, because }`. Commit d912940c removed `reader` from the answer because no screen read it, and the wrapper stayed.
+- Places: `src/features/x/core/x-settings.ts:72-74`; `src/core/contract/x-settings-contract.ts` (`XSettingsViewSchema.auto`); read in `web/src/settings/XReaderChoice.tsx:22` and `:30`
+- Proof: Both readers take only `auto.because`, so a plain field would do the same. It is unsure because this is only a leftover shape: it accepts no old form and costs no behaviour. Keep `AutoReader.reader` inside the server, which `src/features/x/core/x-reader.ts:67` uses.
+- Needs a step first: none; the web app and the Instance ship together
+
+### Y35-4 A patch release may not carry a migration
+- Kind: removal, my choice
+- What / which older thing it serves: No particular old version. The release tool compares the migration files with the newest stable tag, so that an install that follows an image tag such as `1.4` never gets a migration.
+- Places: `tools/release.ts:61-68` (`refuseMigrations`), calls at `:121` and `:171-176`, part of the plan line at `:130`; `fetchMissing` at `:34`, `:118` and `:184` and the `baseline` of `planRelease` serve only this; `tools/release-git.ts` (`MIGRATION_FILES`, `migrationChanges`, `hasCommit`, `fetchTag`); `docs/architecture/ci-releases-and-rollback.md:146`
+- Proof: There is no stable release yet, and `check` returns early before 1.0.0 (`tools/release.ts:164`), so the rule has never had a baseline to compare with. What he loses: the promise that `1.4` can be followed without a schema change, and with it an easy way back between patch releases. `patchBaseline` (`:44-59`) also refuses a patch number that does not follow the newest stable release; that is a check of the version and can stay.
+- Needs a step first: none
+
+### Y35-5 The bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: Settings has its own state and sentence for a bot that is newer than the Instance expects. That happens only beside an older Instance build: after a rollback, or when the bot was updated first.
+- Places: in the share `test/bot-install.test.ts:35`, `:42`, `:57` and the two-digit case `:80-86`; `src/features/ai/core/bot-install.ts:40-42`; `src/core/contract/bot-install-contract.ts:56`; `web/src/settings/bot-update-text.ts` (`stateAhead`, `case "ahead"`); the description in `src/features/ai/http/bot-install-routes.ts:36`
+- Proof: With today's build of both parts the bot reports exactly the expected release, so `ahead` cannot occur. What he loses: without the branch such a bot falls to `waits`, whose text says that it will update, which is false because the bot never moves back. So remove it only if he always updates the Instance first. `releaseNumber` stays, because `src/features/ai/core/bot-release-wake.ts:48` uses it. The states `waits`, `skill-waits` and `refused` belong to the normal update of the bot.
+- Needs a step first: update the Instance before the bot
+
+### Y35-6 Advice to choose a model "that supports structured JSON output"
+- Kind: unsure
+- What / which older thing it serves: The second sentence of the `no-json` text dates from the Providers with a free API address, such as an OpenAI-compatible URL, which commit 6a584e54 removed.
+- Places: `web/src/settings/ai-text.ts:106-107`
+- Proof: The reason `no-json` itself is current: `src/targets/node/codex-protocol.ts` (`readOutcome`) gives it for an answer that does not fit the schema. Only Claude Code and Codex can lead to this text now. It is unsure because the owner can still type any model name under Other…, and it was not established whether each such model returns the requested form.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/release.ts:82-87` and `:164` (`FIRST_STABLE`, `beforeFirstStable`): current until v1.0.0 is tagged, because the version is 0.9.2 and no stable release exists. After that tag both are dead.
+- `tools/checks/library-change-triggers.ts`: prints the triggers that any new or rebuilt backed-up table needs, also in a baseline.
+- `src/http/route-input.ts:22` (`?? ""`): a session that names no library is refused, not served.
+- `src/features/item/core/search-link.ts:37` (`holdsNoRow`): a Paste of a link that is already saved meets the parts of that Item.
+- `src/features/item/core/search-link.ts:20` (`community: null`): a new Reddit link has no stored community yet, so the name comes from its address.
+- `src/targets/worker/file-store.ts:61` (`parseStoredKey` in `list`): skips foreign names in the bucket, as the Node store does for a folder. It knows no earlier key form.
+- `src/features/backup/core/restore-finish.ts:34` (`jobKeyWrites`): `jobs` is not in the backup, so the zip gives no counter for the job numbers in file names.
+- `src/features/backup/core/restore-finish.ts:36`: the second `libraryRenamed` and `resetCheckProgress` also cover a Restore that inserted no row.
+- `src/features/x/core/x-check-state.ts:50` (`previous?.jobName ?? …`): the first check of a database has no row.
+- `src/features/x/core/x-check-state.ts:249` (`balanceForgotten`): runs when the X API token changes today.
+- `web/src/settings/ai-text.ts:51` (`recommendationFallback`) and the two `modelHelp` texts: an installed CLI without the recommended model is a current case.
+- `web/src/look/look-early.ts`: waiting choices and the changed cache come from another tab of the same build.
+- `test/codex-outcome.test.ts:32-39`: messages of the installed Codex CLI, an outside program.
+- `docs/architecture/development-environment.md:14` (prek shims), `:22` (52,000 lines), `:24` (`oxlint-tsgolint`) and `:74` (Amp pre-setup script): reasons and instructions about outside tools, not support for an older Threadsift.
+- `PRODUCT.md:36` ("context stub"): still a term in `GLOSSARY.md:137`.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-limits.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-setting-arrival.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-install.test.ts`: read
+- `~/.cache/threadsift-compat/src/PRODUCT.md`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-settings.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-load.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/PanelHead.tsx`: read
+- `~/.cache/threadsift-compat/src/src/http/route-input.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/x-quote-lines.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/access-flow.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetch-job-fixture.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-search.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-finish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look-early.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/highlights-context.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/LICENSE`: read
+- `~/.cache/threadsift-compat/src/migrations/0007_agent_change.sql`: read
+- `~/.cache/threadsift-compat/src/test/node-database-crash.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-state.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/worker-ports.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/zod-reasons.ts`: read
+- `~/.cache/threadsift-compat/src/test/codex-outcome.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/github-owners.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderBar.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/file-store.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/environment.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/library-change-triggers.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/highlight-marks.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/shrink.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-instructions.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/response-headers.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/development-environment.md`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/batch-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ai-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/source-readers.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-link.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-failed-picture.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SequencedAnnouncement.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/reddit/core/reddit-reader.ts`: read

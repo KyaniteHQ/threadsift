@@ -1,0 +1,42 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Q2-12 (the calls at `src/features/access/http/look-routes.ts:31` and `web/src/look/look-queue.ts:45,199`) -> T21-2
+- Q2-12 (the call at `src/features/access/http/look-routes.ts:41`) -> T21-4. Checked again: without the call the typecheck fails with TS2379 (`exactOptionalPropertyTypes`).
+- Q2-12 (the call at `web/src/look/look-queue.ts:278`) -> new entry R10-T21-1
+- Q2-12 (the calls at `web/src/look/look-queue.ts:113,206`) -> new entry R10-T21-2. The places `look-api.ts:113,199,206,278` in the script's comment are lines of `look-queue.ts`; `look-api.ts` has 30 lines.
+- U3-5 -> T21-1
+- U3-15 -> T21-5 (the cache part, and the same check in `design/system/settings.ts:40-51`) and T21-4 (the route at line 41); `src/features/access/http/look-routes.ts:31` goes with T21-2. The claim "one check of the whole object is enough" is wrong: the first pick stores only its own setting (`web/src/look/look-storage.ts:46-55`), so an incomplete cache is normal today and every missing setting needs its own default.
+- Y01-6 -> T21-1. Its parse that throws is not wanted: T21-1 reads the rows with `knownLook`, so a leftover row does not break the read.
+- Y37-14 -> T21-1
+- Y42-2 -> T21-1 (the same remark as for Y01-6)
+- Y48-5 -> T21-2. Its three narrow cases are the cases 1 to 3 there, and the constant `start` stays there too.
+
+## Changes to known entries
+None.
+
+## New entries
+### R10-T21-1 A filter for known look values around one value that is already known
+- Class: B
+- Verdict: delete now
+- Merged from: Q2-12 (only the call at `web/src/look/look-queue.ts:278`)
+- What it is, and which older thing it serves: `knownLook` drops look values that are not an option of today. Two callers wrap a single value that is always a valid option, so the filter can drop nothing. No older version is behind it.
+- Places:
+  - `web/src/look/look-queue.ts:278` (`pick` in `openLookQueue`): `choose(key, { [key]: values[key] })`. The import of `knownLook` at line 3 stays, because lines 113 and 206 use it.
+  - `tools/screenshots/session.ts:26` (`signedInWith`): `choiceEntry(choiceAfter([], key, { [key]: settings[key] }))`
+  - `tools/screenshots/session.ts:3` (import): drop `knownLook`, keep `sharedKeys`
+- Proof: `pick` of the queue has one caller, `web/src/look/use-instance-look.ts:46`, and that one gets its values only from `commit`, which already passes them through `knownLook` (`web/src/look/use-settings.ts:121`). In the same line 278, `values[key] !== undefined` rules out the missing value, and `key` comes from `sharedKeys`. In the screenshot tool, `settings` is a complete `Settings`, whose values all come from the same `LOOK_SETTINGS` (`design/system/settings-table.ts:34`). Both calls came with 5218ebc4 (#1140, 2026-12-24). Searches: `knownLook`, `openLookQueue`, `useInstanceLook`, `.pick(` and `signedInWith` over the whole repository.
+- What you tried to save it:
+  - The type: in T21-4 the same call is needed for the typecheck. Here it is not: `tsrs --noEmit -p tsconfig.json` passes without the calls, with no cast.
+  - Hostile or old text in the browser's storage: it does not come through here. It enters through `choiceNamed` and `cachedValues` (`web/src/look/look-storage.ts:24-36,92`), which keep their checks.
+  - A pick of a setting that only the browser keeps (sort, size): `web/src/look/use-settings.ts:121` drops it before, and the loop goes over `sharedKeys` only.
+  - A second tab, a retry or a crash: these read the waiting pick from the storage again, through `choiceNamed`.
+- Must keep working, and how to check it: a pick is stored as a waiting choice and sent. With the change at line 278, `test/opening-reads.test.ts`, `test/look-routes.test.ts` and `test/session-first-read.test.ts` passed (20 tests). With all three places changed, the typecheck of `tsconfig.json` and `oxlint` on both files passed. No test calls `pick` of the queue, and the screenshot tool was not run. By hand: pick a Style signed in and reload.
+- Step first: none
+- Goes before or with: none. It touches the same file as T21-2 and T21-3.
+- Rough lines that go: 0, two calls and one import name
+
+### R10-T21-2 `knownLook` around the waiting picks and around the first read: `web/src/look/look-queue.ts:113,206`
+- Verdict: stays
+- Merged from Q2-12. Both calls drop keys whose value is `undefined`, which are normal today: a setting without a waiting pick, and a setting without a row on the Instance. Without the call at line 206, `adopt` would hand `undefined` to `cacheChoices` (`web/src/look/use-instance-look.ts:26-27`, `web/src/look/look-storage.ts:46-55`), and the browser's cached value of that setting would be lost. Without the call at line 113, `{ ...values, ...opened.choices() }` (`web/src/look/use-instance-look.ts:28`) would cover a value of the Instance with `undefined`. The typecheck does not notice either. Another filter would have to take their place, so this is tidying only.
+

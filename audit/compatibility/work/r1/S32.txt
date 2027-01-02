@@ -1,0 +1,140 @@
+# S32: frame, grok-bot, highlights and paste screens
+
+### S32-1 Style reset for a picture shading that no Style draws
+- Kind: removal
+- What / which older thing it serves: `.app .bones .it-pic::after { content: none; }` switches off a pseudo-element in the loading placeholders. The only rule that ever drew it was `.it-cover::after` of the removed Style Ink.
+- Places: `web/src/highlights/highlights-page.css:162-164`. No other place.
+- Proof: a search for `::after` over `web/src` and `design/system` finds no rule whose subject is `.it-pic` or `.it-cover`, nested rules included. Without `content` a pseudo-element is not drawn, so the reset changes nothing. Both rules came with 5218ebc4 (2026-12-24, #1140). f2110d1e (2026-12-24, #1145, "remove the Styles Ink and Reading room") deleted `library-ink.css` with `.it-cover::after` and left the reset, then in `row-list.css`. ccddf067 (2026-12-30, #1436) moved it to its present file.
+- Must keep working: the grey placeholder pictures, which come from `:is(.it-ghost, .bones) .it-pic` in `web/src/library/library.css:625`.
+- Needs a step first: none
+- Confidence: high
+
+### S32-2 CSS for the text area of the removed Import form
+- Kind: removal
+- What / which older thing it serves: the class `field-area`. Its only element was the text area of the Import form (`className="field-area imp-box"`).
+- Places: `web/src/frame/page-parts.css:57` (`:is(.field, .field-area)` becomes `.field`) and `web/src/frame/page-parts.css:70` (drop `.field-area:focus-visible`, keep `.field:has(input:focus-visible)`).
+- Proof: a search for `field-area|fieldArea` over the whole repository finds only these two lines. The three text areas left (`web/src/kit/CopyableSecret.tsx:43`, `web/src/reader/NoteBox.tsx:159`, `web/src/reader/PastedText.tsx:87`) do not use the class. 623d12bd (2026-12-30, #1443) removed the element.
+- Must keep working: the look and the focus line of `.field` on the door and page forms. `:is()` takes the highest specificity in its list, and both entries of line 57 are one class, so nothing shifts there. On line 70 the remaining entry already has the highest specificity.
+- Needs a step first: none
+- Confidence: high
+
+### S32-3 The id `results`, which nothing refers to
+- Kind: removal
+- What / which older thing it serves: `RESULTS_ID` named the result line so that the list could point at it with `aria-labelledby`, in the lists before the redesign.
+- Places: `web/src/frame/ListParts.tsx:5` (the constant), `web/src/library/ListTools.tsx:7` (import) and `:32` (`id={RESULTS_ID}`).
+- Proof: a search for `RESULTS_ID|"results"|#results` over `web/src`, `test`, `smoke`, `tools`, `design/system` and `extension` finds only these three lines and an unrelated type key in `web/src/paste/batch-api.ts:11`. Every `aria-labelledby={RESULTS_ID}` left with 5218ebc4 (2026-12-24, #1140).
+- Must keep working: the hidden paragraph itself (`className="vh"`), which a screen reader reads. Only its id goes.
+- Needs a step first: none
+- Confidence: high. An address ending in `#results` would also use the id; the app writes none.
+
+### S32-4 `buttonClass`, a setting with one value left
+- Kind: removal
+- What / which older thing it serves: `buttonClass` let the Reader ask for `btn btn-block`, a button look from before the redesign. Every caller now passes `btn`, which is also the default.
+- Places: `web/src/frame/RetryRegions.tsx:7,12,16,23,35,44,65,75`; callers `web/src/reader/ReaderNotices.tsx:31,37` and `web/src/reader/ReaderUnread.tsx:22`.
+- Proof: a search for `buttonClass` over `web/src` finds only these lines. a155b0fb (2026-11-25, #784) introduced it with `btn btn-block`; 5218ebc4 (2026-12-24, #1140) changed the callers to `btn`. The other callers of `AlertRegion` (`ReaderNote.tsx:67,139`, `HighlightList.tsx:106`) leave it out.
+- Must keep working: the Retry button with `className="btn"`.
+- Needs a step first: none
+- Confidence: high that no other value exists; it is a leftover of an older look, not support for older data.
+
+### S32-5 The class name `ps-item`, which no style or script uses
+- Kind: removal
+- What / which older thing it serves: `.ps-item` was a rule of the first design prototype.
+- Places: `web/src/paste/PasteCard.tsx:115` (only the `className`; the paragraph stays).
+- Proof: a search for `ps-item` over the whole repository finds only this line. The CSS rule was last in the prototype files that d320395e (2026-12-24, #1160) deleted.
+- Must keep working: the paragraph with the Item's title on the paste card.
+- Needs a step first: none
+- Confidence: high
+
+### S32-6 `date` and `item.savedAt` in the answer of `GET /api/highlights`
+- Kind: unsure
+- What / which older thing it serves: the Highlights page before the redesign printed when each entry was kept and when its Item was saved. Today's page prints neither.
+- Places: `src/core/contract/highlights-page-contract.ts:19` (`savedAt` in `ItemRefSchema`) and `:25` (`date` in `Shared`); `src/features/item/core/highlights-page.ts:143,162` (`savedAt` selected and copied) and `:164` (`date: row.date`); the words "saved date" in the description in `src/features/item/http/highlights-page-route.ts:26`; `test/highlights-page.test.ts:72,97,98`; `test/highlights-paging.test.ts` (lines 20 and 27).
+- Proof: a search for `savedAt|\bdate\b` over `web/src/highlights`, `web/src/frame`, `web/src/data` and `web/src/store/queries.ts` finds no reader. 6d4af5b4 (2026-11-10, #202) brought the fields in with `<time dateTime=... entry.date>` and the saved label; 5218ebc4 (2026-12-24, #1140) removed both from the page. Neither `skills/threadsift-api/SKILL.md` nor the bot's files name `/api/highlights`. Against removal: the route is open to an agent token with the `read` scope (`test/openapi.test.ts`, `tokenRoutes`) and is in the published API description, so an agent of today may read the dates.
+- Must keep working: the order and the cursor. The server builds the cursor from the entry's `date` (`formatCursor` in `pageOf`), so `date` must stay in the row inside the server even if the answer drops it. `savedAt` has no such use.
+- Needs a step first: none in stored data. Check whether an agent or script of the owner reads `/api/highlights`.
+- Confidence: high that the web app reads neither; low on removal. The owner's answer whether agents should see these dates settles it.
+
+## Looked old but stays
+- `web/src/grok-bot/grok-bot-text.ts:46`, result `refused`: on the container a saved name can start to resolve to a private address. The second check of the saved address in `src/features/ai/core/grok-bot-ready.ts:26` only refuses, so it stays too.
+- `web/src/grok-bot/grok-bot-text.ts:22`, state `unreadable`: the owner can change the sealing key of an Instance; the saved key then no longer opens.
+- `web/src/grok-bot/grok-bot-text.ts:20,58-63`, states `none` and `no-sealing-key`: a fresh Instance, and one without a sealing key.
+- `web/src/grok-bot/grok-bot-api.ts:28,56` (`/address`, `/task-test`): the Bot setup page calls both.
+- `web/src/grok-bot/use-grok-bot-form.ts:54`, optional key: saving the same address again needs no new key.
+- `web/src/paste/batch-run.ts:60`, `code = outcome`: today's server sends `code` only with some refusals (`src/features/paste/core/batch-paste.ts`).
+- `web/src/paste/batch-run.ts:23`, `sentTwice`: a lost or late answer of the same build.
+- `web/src/paste/batch-run.ts:49`, `too-long`: one link can be larger than a whole request may be.
+- `web/src/highlights/HighlightEntry.tsx:32`, `found` false: a refresh can remove a kept passage from the text.
+- `web/src/highlights/HighlightGroups.tsx:17,24`, no Topic colour or no title: an Item without a Digest.
+- `web/src/highlights/HighlightGroups.tsx:17`, `data-topic`: the Style Marker picks the stroke under a quote by it (`design/system/styles/marker.css:151`).
+- `web/src/highlights/use-highlights-page.ts:29`, `head` null: the first read is still running or failed.
+- `web/src/highlights/highlights-page.css:113`, `.fl-bones`: `LoadingFilters.tsx` draws it.
+- `web/src/frame/ItemArt.tsx:77`, broken picture falls back to a cover: a stored picture can fail to load.
+- `web/src/frame/frame.css:176,187`, `--mh-line`: `web/src/paste/paste.css:100` reads it.
+- `web/src/frame/frame.css:196`, `--frame-pad`: `design/system/components.css:130` reads it.
+- `web/src/frame/page-parts.css:37`, `.acts > button:not(.btn)`: the help button beside "Create token" in `BotSetupToken.tsx`.
+- `web/src/frame/screens.ts:39`, `demo`: the read-only demo, item 2 of the roadmap.
+- `web/src/frame/screens.ts:63`, `titleOf("")`: the library is open with no Item, or the Item has no title yet.
+- `web/src/frame/style-parts.ts`: all three parts are read, and the four Styles all exist.
+- `web/src/frame/shell-context.ts:8`, `finish(notice?)`: "Sign out everywhere" passes a notice when its session had expired (`AccessActions.tsx:24`).
+- `web/src/frame/use-list-actions.ts:131`, arrival `saved`: a link shared to the installed web app lands there (`src/core/contract/share-address.ts`).
+- `web/src/frame/PrimaryNav.tsx:15`, `aria-current="true"`: an open Item or one setting lies under its page.
+- `web/src/main.tsx:2-5`, the two fonts loaded at once: `design/system/font-faces.ts` maps them for the Style Marker.
+- `web/src/main.tsx:1`, `zod-jitless.ts`: a setting of today's Zod in the browser, no older form.
+
+## Files
+- web/src/frame/ItemArt.tsx: read
+- web/src/frame/ListParts.tsx: read
+- web/src/frame/LoadingFilters.tsx: read
+- web/src/frame/Masthead.tsx: read
+- web/src/frame/Menu.tsx: read
+- web/src/frame/MoreTopics.tsx: read
+- web/src/frame/PageFrame.tsx: read
+- web/src/frame/PagesMenu.tsx: read
+- web/src/frame/PrimaryNav.tsx: read
+- web/src/frame/RetryRegions.tsx: read
+- web/src/frame/SharedItem.tsx: read
+- web/src/frame/SignOut.tsx: read
+- web/src/frame/SourceLogo.tsx: read
+- web/src/frame/SourceMark.tsx: read
+- web/src/frame/SourceSign.tsx: read
+- web/src/frame/TopicLink.tsx: read
+- web/src/frame/Unreachable.tsx: read
+- web/src/frame/frame.css: read
+- web/src/frame/head-label.ts: read
+- web/src/frame/loading-filtering.ts: read
+- web/src/frame/page-parts.css: read
+- web/src/frame/page.css: read
+- web/src/frame/screens.ts: read
+- web/src/frame/shell-context.ts: read
+- web/src/frame/style-parts.ts: read
+- web/src/frame/use-list-actions.ts: read
+- web/src/frame/use-masthead-fit.ts: read
+- web/src/frame/use-off-choice.ts: read
+- web/src/frame/use-reader-controls.ts: read
+- web/src/frame/use-sign-out.ts: read
+- web/src/grok-bot/GrokBotFields.tsx: read
+- web/src/grok-bot/WebhookForm.tsx: read
+- web/src/grok-bot/grok-bot-api.ts: read
+- web/src/grok-bot/grok-bot-text.ts: read
+- web/src/grok-bot/use-grok-bot-form.ts: read
+- web/src/highlights/HighlightEntry.tsx: read
+- web/src/highlights/HighlightGroups.tsx: read
+- web/src/highlights/HighlightsBody.tsx: read
+- web/src/highlights/HighlightsList.tsx: read
+- web/src/highlights/HighlightsMain.tsx: read
+- web/src/highlights/HighlightsPage.tsx: read
+- web/src/highlights/HighlightsTools.tsx: read
+- web/src/highlights/ItemPicture.tsx: read
+- web/src/highlights/LoadingHighlights.tsx: read
+- web/src/highlights/highlight-groups.ts: read
+- web/src/highlights/highlights-page.css: read
+- web/src/highlights/use-highlights-page.ts: read
+- web/src/main.tsx: read
+- web/src/paste/FileButton.tsx: read
+- web/src/paste/PagePaste.tsx: read
+- web/src/paste/PasteAnnouncements.tsx: read
+- web/src/paste/PasteBox.tsx: read
+- web/src/paste/PasteCard.tsx: read
+- web/src/paste/batch-api.ts: read
+- web/src/paste/batch-run.ts: read
+- web/src/paste/many-text.ts: read

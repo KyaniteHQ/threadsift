@@ -1,0 +1,148 @@
+### S40-1 Migration rechecks for Search and Highlights
+- Kind: removal
+- Two phases reopen the archive only to detect changes of build during Restore.
+- Places: src/features/backup/core/restore-phase.ts:43–46 (afterRelease).
+- Proof: c9f74409 added migration checks here. Both callbacks discard the release and use database rows and restored files (src/features/backup/core/restore-search.ts:15, src/features/backup/core/restore-highlights.ts:80). The upload is frozen at Start (migrations/0000_library.sql:1211). Keep initial refusal of incompatible archives and reads required by Tables, Files and Finish. These two phases would also stop retrying incidental failures to read the upload.
+- Needs a step first: Finish or cancel all Restores and stop old workers before changing builds or migrations.
+
+### S40-2 Failure after writing library records
+- Kind: unsure
+- The failed status with a library hold and its cancellation instructions were added for migration during copying.
+- Places: src/features/backup/core/restore-phase.ts:20–22, src/features/backup/core/restore-state.ts:176 (holdsLibrary), src/features/backup/http/restore-route-text.ts:49,71,73, src/features/backup/http/restore-routes.ts:142.
+- Proof: Commit 5de583c0 describes the upgrade case. Start and Check refuse before writes. After Check only migration or layout mismatch causes refusal (src/features/backup/core/restore-check-unit.ts:106–119). Other errors exhaust into pause (src/features/backup/core/restore-lifecycle.ts:191). A replaced stored manifest passing CRC could also cause mismatch. Preserve the hold and undo if any post-write refusal remains, or Cancel could erase new saves.
+- Needs a step first: Cancel failed runs holding the library, finish or cancel open runs, prevent mixed builds and establish safe handling for post-check storage faults.
+
+### S40-3 Undo with no writes
+- Kind: removal
+- The undo worker can declare cancellation complete when wrote is false.
+- Places: src/features/backup/core/restore-undo.ts:48 (undoUnit).
+- Proof: src/features/backup/core/restore-lifecycle.ts:173–188 cancels unwritten runs directly and requires wrote = 1 to enter undo, including retries. The only application update of that flag sets it true at :225–229. Keep synchronous unwritten cancellation and fail closed on inconsistent state before deleting anything.
+- Needs a step first: Resolve existing cancelling or cancel-failed runs on their original build.
+
+### S40-4 Tables cursor line count
+- Kind: removal
+- Tables persists a line number solely to increment it again.
+- Places: src/features/backup/core/restore-records.ts:34,54,73,165 (Opened, opened, tablesUnit).
+- Proof: File position, entry and byte offset determine the next read at :46–74,82. Consumed bytes advance the cursor at :164, enough for the equality guard in src/features/backup/core/restore-unit.ts:77. Drop line from src/core/contract/restore-contract.ts:175,181 too. The distinct Check counter feeds row validation at src/features/backup/core/restore-check-scan.ts:155,180.
+- Needs a step first: Finish or cancel existing Restores before changing stored cursors.
+
+### S40-5 Three echoed Restore IDs
+- Kind: removal
+- Start, asynchronous Cancel and Resume echo the path ID in their 202 bodies.
+- Places: src/features/backup/http/restore-routes.ts:119,141,164,228,254,274.
+- Proof: The owner client checks success or tolerated status alone (web/src/settings/restore-api.ts:63–85). It already follows the upload ID (web/src/settings/restore-upload.ts:167). These routes exclude agents. Keep status codes, the Create response at :183 and status IDs. d912940c removed the corresponding Export body.
+- Needs a step first: Update any owner scripts consuming the echoes alongside the server.
+
+### S40-6 Running counts outside Tables
+- Kind: removal
+- Status sends restored counts during Check, Files, Search, Highlights and Finish.
+- Places: src/features/backup/core/restore-state.ts:144 (runningStatus), src/features/backup/http/restore-route-text.ts:71.
+- Proof: web/src/settings/RestoreBlock.tsx:93 reads running counts only during Tables. Other phases require them only to parse the response (src/core/contract/restore-contract.ts:248–254). Keep Tables progress, stored tallies and Done counts at RestoreBlock.tsx:64–72.
+- Needs a step first: Change the status schema and reload owner tabs with the server update.
+
+### S40-7 Second missing-run answers during Start
+- Kind: removal
+- Two rereads allow a known upload to vanish.
+- Places: src/features/backup/core/restore-start.ts:52,80.
+- Proof: Both follow the successful lookup at :59–61. The lifecycle only inserts and updates runs (src/features/backup/core/restore-lifecycle.ts:61–65,90–100,148–166). Even abandoned uploads become cancelled. No product delete of restores exists. Keep initial 404, state and part-selection race checks. An impossible disappearance can fail as an invariant error.
+- Needs a step first: none
+
+### S40-8 Start cleanup predicate
+- Kind: removal
+- The earlier conditional cleanup still accepts a predicate that is always true.
+- Places: src/features/backup/core/restore-start.ts:39–41, src/features/backup/core/restore-start-clearing.ts:16–22 (starting).
+- Proof: 47cd2d3c replaced the sole argument with SQL true. The guarded batch already conditions all writes on the same upload and empty library (src/features/backup/core/restore-lifecycle.ts:125–133). Remove only the alternative predicate here. Shared task and Export helpers still have scoped callers.
+- Needs a step first: none
+
+### S40-9 Clearing change rows again at Start
+- Kind: removal
+- Start sweeps temporary Restore change rows from a prior run.
+- Places: src/features/backup/core/restore-start-clearing.ts:22.
+- Proof: Only Check writes these rows (src/features/backup/core/restore-check-unit.ts:130–147). Finish, refusal and completed undo clear them in the ending batch (src/features/backup/core/restore-unit.ts:114). Direct cancellation during or after Check clears them at src/features/backup/core/restore-cancel.ts:38–42. A crash leaves the transaction committed or rolled back, and paused or cancelling runs block a new upload (src/core/schema/restore-tables.ts:20–26,64–66).
+- Needs a step first: Finish or cancel active runs, then verify or clear residual restore_changes once on each Instance.
+
+### S40-10 Alternate uniqueness error spelling
+- Kind: unsure
+- The upload conflict matcher accepts a column error starting with restores. as well as a named index error.
+- Places: src/features/backup/core/restore-upload.ts:14,47 (ONE_OPEN_RESTORE).
+- Proof: The open-run constraint indexes the expression 1 (migrations/0000_library.sql:330). The insert supplies no primary key (src/features/backup/core/restore-lifecycle.ts:90–100). No column uniqueness rule represents this conflict. Adapter error formatting remains uncertain. Keep the index match and 409.
+- Needs a step first: Confirm both D1 and container SQLite preserve the named expression-index error on duplicate uploads.
+
+### S40-11 Empty or incomplete undo registry
+- Kind: removal
+- Undo silently skips unknown ordered tables and treats an empty plan as finished.
+- Places: src/features/backup/core/restore-undo.ts:16,24,36, src/features/backup/core/restore-registry.ts:162,175–194.
+- Proof: The order starts from the nonempty specs map and recurses only into its own keys. Each key has a parent array, a spec and a rebuiltInto array, possibly empty (:140–152,185–189). A missing lookup or missing first query is impossible. Keep the normal empty-table result at restore-undo.ts:40 and fail closed on a broken registry.
+- Needs a step first: none
+
+### S40-12 Foreign key name fallback
+- Kind: removal
+- A missing parent column name silently takes the child column name.
+- Places: src/features/backup/core/restore-rows.ts:54 (parentsPresent).
+- Proof: Both arrays come from one declared foreign key at src/features/backup/core/restore-registry.ts:140–147. The composite pairs at src/core/schema/thread-tables.ts:29,59 and single-column references have matching arity. Row data cannot shorten that metadata. Keep parent existence checks and reject inconsistent declarations.
+- Needs a step first: none
+
+### S40-13 ZIP64 tail start
+- Kind: removal
+- The ZIP64 locator receives an unused absolute tail position.
+- Places: src/features/backup/core/zip-directory.ts:37,78 (zip64Placement).
+- Proof: The locator is addressed relative to tail.end at :39 and provides its own absolute record offset at :45–51. Keep the local start for bytesAt at :65.
+- Needs a step first: none
+
+### S40-14 Unused end of a separately read entry
+- Kind: removal
+- The standalone header reader computes and returns an end that no caller reads.
+- Places: src/features/backup/core/zip-read.ts:124–135 (entrySpan).
+- Proof: Only start is used at :158, src/features/backup/core/restore-records.ts:48,69 and src/features/backup/core/restore-check-scan.ts:225. Keep checkedEnd and the separate spanIn end used for region slicing at zip-read.ts:191–193.
+- Needs a step first: none
+
+### S40-15 Unreachable ZIP directory defaults
+- Kind: removal
+- Missing first segment, missing root and missing per-entry limit have fallback values.
+- Places: src/features/backup/core/zip-directory.ts:237,246,256.
+- Proof: checkedName at :94–104 rejects empty names, leading slashes and empty interior segments. sameRoot runs only for nonempty input (:294). The sorted copy at :250–253 contains the very same entry objects used as lookup keys. Keep the actual last-entry directory boundary at :252, empty archive handling and unsafe-name refusals.
+- Needs a step first: none
+
+### S40-16 Singular code expansion label
+- Kind: unsure
+- “Show 1 line” is offered only for a folded block.
+- Places: web/src/reader/reader-text.ts:181,233–235 (FOLD_SHOW_ONE).
+- Proof: web/src/reader/CodeBlock.tsx:56–59,74–77 counts newline-delimited lines. Code preserves whitespace without wrapping (web/src/reader/post-text.css:129–133) and folding needs more than 14 rendered lines (design/system/tokens.css:57, web/src/reader/fold.ts:10–18). The test measures pixels, so unusual browser text sizing or non-LF breaks could defeat that inference. Keep the separate one-line code name.
+- Needs a step first: Check supported rendering with unusual line separators and font overrides.
+
+## Looked old but stays
+- src/features/backup/core/restore-registry.ts:223 and restore-rules.ts:40–43 allow absent open work and captured pages because src/features/backup/core/export-record-line.ts:51–56 omits null optional cells today.
+- src/features/backup/core/restore-rewrites.ts:53–56 marks interrupted work in exports taken during current jobs. src/features/backup/core/restore-row-size.ts:45 also needs the JS rewrite for sizing.
+- src/features/backup/core/restore-record-entries.ts:15 and zip-directory.ts:89 allow explicit directory entries in a repacked current ZIP. A folder is distinct from a record.
+- src/features/backup/core/restore-upload.ts:71–87 versions concurrent replacement parts. The browser uses both part-size responses at web/src/settings/restore-upload.ts:42–58,79–85,111–113.
+- src/features/backup/core/restore-unit.ts:44–59 protects against late file calls and clock steps on Workers (c9f74409). Undo units change the cursor for the guard at :77.
+- src/features/backup/http/export-routes.ts:115 and restore-route-text.ts:66–69 protect against stale actions from a second tab of the same build.
+- web/src/reader/reader-text.ts:20,78,93 covers reload failures, supplied Digests without read counts (src/features/digest/core/digest-publish.ts:112) and earlier text (src/core/contract/comment-view.ts:85–91). Both count labels at web/src/data/item-text.ts:28–34 have producers at comment-view.ts:246–247.
+
+## Files
+- read src/features/backup/core/restore-phase.ts
+- read src/features/backup/core/restore-record-entries.ts
+- read src/features/backup/core/restore-records.ts
+- read src/features/backup/core/restore-refusal.ts
+- read src/features/backup/core/restore-registry.ts
+- read src/features/backup/core/restore-rewrites.ts
+- read src/features/backup/core/restore-rows.ts
+- read src/features/backup/core/restore-rules.ts
+- read src/features/backup/core/restore-search.ts
+- read src/features/backup/core/restore-sequences.ts
+- read src/features/backup/core/restore-source.ts
+- read src/features/backup/core/restore-start-clearing.ts
+- read src/features/backup/core/restore-start.ts
+- read src/features/backup/core/restore-state.ts
+- read src/features/backup/core/restore-undo.ts
+- read src/features/backup/core/restore-unit.ts
+- read src/features/backup/core/restore-upload.ts
+- read src/features/backup/core/schema-tables.ts
+- read src/features/backup/core/zip-directory.ts
+- read src/features/backup/core/zip-read.ts
+- read src/features/backup/core/zip.ts
+- read src/features/backup/http/export-routes.ts
+- read src/features/backup/http/restore-route-text.ts
+- read src/features/backup/http/restore-routes.ts
+- read web/src/data/item-text.ts
+- read web/src/reader/reader-text.ts

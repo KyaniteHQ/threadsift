@@ -1,0 +1,30 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading and searching; no test was run. The places of the nine finds were compared with the newest text of the entries (k8), and the token code, the two docs and the migration reads were opened.
+
+## Covered
+- H06-8 -> T20-1
+- H12-15 -> T20-1
+- Q1-7 -> T20-1
+- Q2-9 -> T20-1
+- Q4-13 -> T20-1
+- Q5-1 -> T01-1 (the chain, its tests, the change of the ledger, the unused file name, unfinished Restores), T06-3 (the rules in `docs/architecture/database-and-search.md:34-40`, `docs/architecture/export-backup-and-restore.md:38` and `docs/architecture/ci-releases-and-rollback.md:64-69`) and T02, T03 (the columns and the CHECK named in `database-and-search.md:38`)
+- Y10-1 -> T20-1
+- Y47-5 -> T20-1
+- Y53-10 -> T20-1
+
+Notes on the token finds:
+- The place that the script calls unknown, `src/features/access/core/tokens.ts:43`, is the first line of `scopesOf`. T20-1 lists it as `:43-49`, with `:54` and `:222` for its two uses.
+- A search for `UNREADABLE_SCOPES`, `TokenScopesSchema`, `scopesNone`, `token-scopes-unreadable`, `CreatedToken` and the JSON form finds no place for this state that T20-1 lacks. Other hits for `"unreadable"` (the Extension settings, GitHub, X) are different states.
+- Q2-9 lets an unknown value throw, which fails the whole list. T20-1 rejects that: `listTokens` maps every row through `summaryOf`, so `scopesOf` has to stay tolerant and return `[]`.
+- H06-8, Q4-13, Y47-5 and Y53-10 say "unsure" because a damaged row also reaches the state. That is settled in T20-1 and is why it is "my choice": the refusal and the working list stay, only the explanation in Settings is lost.
+- A look in Settings, which several finds name as the step, is not enough. Migration 0007 leaves `[]` for a token that held only `digest`, and Settings shows no warning for it. The query in T20-1 finds it.
+
+Note on Q5-1: both of its traps are handled in the step of T01-1. The new file must have a name that no earlier baseline had, and the old rows are deleted from `d1_migrations`, so `NEWEST_APPLIED` (`src/features/backup/core/export-format.ts:161`) and `NEWEST_MIGRATION` (`src/features/backup/core/daily-copy-rules.ts:12`) agree again.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

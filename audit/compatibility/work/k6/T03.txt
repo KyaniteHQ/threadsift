@@ -1,0 +1,97 @@
+### R5-T03-1 Second null check on a reply Highlight
+- Verdict: stays (an independent judge: Second null check on a reply Highlight: SQL excludes null at `src/features/item/core/withdrawal-read.ts:43`, but `src/core/schema/highlight-tables.ts:14` declares nullable text. Removing the guard at `src/features/x/core/x-reply-drop.ts:35` requires a new typed projection for the string set lookup.)
+- Merged from: S23-3
+- What it is, and which older thing it serves: An unreachable null case in the text collected for a withdrawn reply. No older format found.
+- Places:
+  - `src/features/item/core/withdrawal-read.ts:41-43` (`commentReads`): select ``{ ...getTableColumns(highlights), commentId: sql<string>`${highlights.commentId}` }``. Keep IS NOT NULL.
+  - `src/features/x/core/x-reply-drop.ts:34-36` (`attempted`): drop `commentId !== null &&`. Keep the set lookup and all three parts of the text.
+- Proof: The only input is `replyWithdrawalRead` at line 29. Its batch takes held directly from that filtered query and returns it unchanged (`withdrawal-read.ts:106-111,137`). 190f4993 (#1321, 2026-12-27) added the extra check to an already filtered read.
+- What you tried to save it: A post Highlight with a null id belongs to the separate query at lines 60-64. Even a restored null fails the SQL condition. A concurrent edit cannot change a returned row in memory.
+- Must keep working, and how to check it: Retain a Highlight as evidence even when its reply row is gone. Check `test/x-withdraw-marks.test.ts:105` and both Item neighbour files. Keep the Source join of T03-4.
+- Step first: none
+- Goes before or with: independent of T03-1.
+- Rough lines that go: part of one line, one projection changes.
+
+### R5-T03-2 Page keys checked against their own object
+- Verdict: stays (an independent judge: Page keys checked against their own object: The filter at `web/src/base/pages.ts:55` narrows `Object.keys` from strings to page names for indexing at lines 60 and 73. The proposed tuple and record constraint replace that typing work. The filter never distinguished retired Topic keys.)
+- Merged from: S26-12
+- What it is, and which older thing it serves: A filter with no possible rejection, introduced in ccddf067 (#1436, 2026-12-30) when Topic pages went away.
+- Places:
+  - `web/src/base/pages.ts:20-45,55` (`PAGE`, `PAGE_NAMES`): replace the filtered keys with the ordered const tuple library, highlights, bot-setup, settings above PAGE. Use `Record<(typeof PAGE_NAMES)[number], NamedPage & { readonly title: string }>` in the satisfies check so a missing or extra key fails typechecking.
+- Proof: Object.keys gives exactly the enumerable own string keys. PAGE is an ordinary literal. Between enumeration and the synchronous hasOwn calls at lines 51-55 there is no user code that changes it. The tuple keeps the narrow key type without a cast.
+- What you tried to save it: Inherited names never enter Object.keys. Mixed screen names do enter `web/src/frame/screens.ts:28,56`, so keep isPageName there and its definition at lines 51-53.
+- Must keep working, and how to check it: Compare names and order with Object.keys(PAGE), round-trip every path through pageAt, preserve the menu split at lines 73-77 and the screen list in `tools/checks/check-screens.ts:59`.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: one filter expression, no net line saving.
+
+### R5-T03-3 Unknown level on a selected heading
+- Verdict: stays (an independent judge: Unknown level on a selected heading: The selector and map share the same tags at `web/src/reader/post-headings.ts:21-25`. Removing the guard at line 101 requires replacing the map lookup and promising a narrower DOM element type at lines 92-93.)
+- Merged from: S32-9
+- What it is, and which older thing it serves: An unreachable missing map entry, present since 0bb96dd8 (#874, 2026-12-01).
+- Places:
+  - `web/src/reader/post-headings.ts:21,92-93` (`LEVEL_OF`, `postHeadingElements`): replace the Map with a type for the selected elements, `HTMLElement & { readonly localName: HeadingTag }`. Use it for the result elements and querySelectorAll.
+  - `web/src/reader/post-headings.ts:98-101` (`postHeadingsIn`): index HEADING_TAGS by localName and drop only `level === undefined ||`.
+- Proof: Lines 3,21-25 derive both the selector and map from h4, h5, h6. The Reader renders those HTML tags (`web/src/reader/PostTextComponents.tsx:69-78,136-139`). The sole collector call at `web/src/reader/use-post-text-root.ts:28` passes the post, never an arbitrary heading list.
+- What you tried to save it: Other tags and footnote labels cannot match DRAWN. Detaching an element does not change its localName. A matching heading can still have an empty label.
+- Must keep working, and how to check it: For h4, blank h5, h5, h6 expect levels 2,3,4 with indices 0,2,3 for navigation (`web/src/reader/ReaderContents.tsx:24`).
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: one Map and half a condition.
+
+### R5-T03-4 Generation rows without a kept value
+- Class: B
+- Verdict: delete now
+- Merged from: S38-16
+- What it is, and which older thing it serves: The test parser accepts a missing `kept` field. Commit `eed7706e` introduced that allowance alongside a query that always supplies the field.
+- Places: At `test/item-withdraw-neighbour.test.ts:128` remove only `.optional()` from `Generations.kept`.
+- Proof: The sole use at `test/item-withdraw-neighbour.test.ts:198-202` parses a two-column UNION ALL. The first SELECT supplies the non-null `threadComments.kept` column from `src/core/schema/thread-tables.ts:54`. The second supplies zero in the same position. The `rows` helper at `test/instance-database.ts:168-176` parses each result directly.
+- What you tried to save it: Even if only the second SELECT returns rows, SQLite takes the result names from the first. The equality assertion already rejects a missing field.
+- Must keep working, and how to check it: Run `test/item-withdraw-neighbour.test.ts` and preserve the Digest case at line 196 expecting three rows with generation 9 and kept 0. The inferred type narrows only at that assertion.
+- Step first: none
+- Goes before or with: independent of the T03-2 fixture edits at lines 35-37.
+- Rough lines that go: one modifier.
+
+
+None.
+
+### R5-T03-5 Synthetic counts when the count query returns no row
+- Verdict: stays (an independent judge: Synthetic counts when the count query returns no row: The outer SELECT at `src/features/item/core/stored-x-replies.ts:41-43` always returns one row on success, but `tsconfig.json:12` makes the destructured value possibly undefined. The proposed throw replaces the default at line 45 to satisfy the return type.)
+- Merged from: S44-6
+- What it is, and which older thing it serves: A second way of producing zero counts. 05769426 (#1280, 2026-12-26) combined two reads and carried over a zero default.
+- Places:
+  - `src/features/item/core/stored-x-replies.ts:41-45` (`storedReplyCounts`): throw if stored is undefined, then return stored. Keep both scalar counts and the generation selection.
+- Proof: FROM (select 1) produces one row without consulting items. Lines 27-34 put the filters inside scalar counts. In SQLite the actual function returned both zeros with empty tables and propagated an error when x_posts was absent.
+- What you tried to save it: A deleted Item, missing generation or empty Restore can change the counts, never the outer cardinality on SQLite or D1. A rejected await skips the default. An invalid empty adapter response should not authorize replacement of a longer thread.
+- Must keep working, and how to check it: Keep the comparison at lines 53-55 and ranking at `src/features/x/core/x-replies-ranked.ts:195`. Run `test/x-stored-replies.test.ts`.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: one default expression replaced by a failed invariant check.
+
+### R5-T03-6 Empty conjunction in the X retry query
+- Verdict: stays (an independent judge: Empty conjunction in the X retry query: The fixed equality at `src/features/x/core/x-owed-reads.ts:23` prevents an empty conjunction, but Drizzle declares `and` as returning `SQL | undefined`. Removing line 28’s fallback requires another wrapper to meet `Service.owed` at `src/core/compose/owed-reads.ts:25,33`.)
+- Merged from: S55-13
+- What it is, and which older thing it serves: A constant false fallback introduced with owedXRead in fdecfec6 (#1447, 2026-12-30).
+- Places:
+  - `src/features/x/core/x-owed-reads.ts:21-29` (`owedXRead`): interpolate the entire existing and(...) into a sql template as at line 33. Remove the nullish fallback. Keep all operands and the sql import.
+- Proof: Installed Drizzle `sql/expressions/conditions.js:20-21,26-39` returns undefined only after filtering out every operand. The fixed kind equality alone creates SQL. The declaration at `conditions.d.ts:63` still allows undefined, so the template preserves the SQL type required by `src/core/compose/owed-reads.ts:25,33`.
+- What you tried to save it: No matching rows is a database result after predicate construction. No saved setting, job race or spend value can remove the fixed equality. Keep HOLDS_POST per T03-5.
+- Must keep working, and how to check it: Check the sweep and `src/features/x/core/x-service-trouble.ts:28` with `test/owed-reads.test.ts`. Running the revised Drizzle predicate in SQLite selected only the waiting X Item alongside an article. Spend, an open fetch and a stored thread each separately excluded it.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: two wrapper lines and one fallback.
+
+### R5-T03-7 Bot test result extraction
+- Verdict: stays
+- Merged from: U2-37
+- What it is, and which older thing it serves: A shared response helper now used by one current request. Inlining it is a refactor only.
+- Places:
+  - `web/src/base/calls.ts:175-190` (`parsedFrom`, `resultFrom`): keep parsing and extracting result.
+  - `web/src/grok-bot/grok-bot-api.ts:13,48-50` (`testGrokBot`): keep the import and call.
+- Proof: d64a5542 (#847, 2026-11-29) introduced the helper with both callers. 1a54df54 (#1438, 2026-12-30) removed the Reddit caller. The remaining POST validates `src/core/contract/grok-bot-contract.ts:91`. The form compares the extracted value with ok and indexes RESULT_TEXT at `web/src/grok-bot/use-grok-bot-form.ts:99-102`.
+- What you tried to save it: A repository search found only that Bot caller. Returning the parsed object directly breaks the comparison. Moving the extraction to that caller removes no accepted input or dead branch.
+- Must keep working, and how to check it: A successful Bot test shows the success text, other valid results show their own text, malformed results fail parsing.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: 0
+

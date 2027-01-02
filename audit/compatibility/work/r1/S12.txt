@@ -1,0 +1,94 @@
+# S12: X passage, replies, verification and X routes
+
+### S12-1 Placeholder text "(No text content)" of the removed Grok CLI
+- Kind: removal
+- What / which older thing it serves: `(No text content)` is what the Grok CLI's tools (`x_thread_fetch`, `x_keyword_search`) printed for a post without words. The X reader through that CLI is gone since #1002. Both readers of today work from X API v2 posts, where such a post has an empty text or only its media link.
+- Places:
+  - `src/core/contract/x-images.ts:15` `NO_TEXT`; `src/core/contract/x-images.ts:59-63` `withoutPlaceholder`
+  - `src/features/x/core/x-replies-ranked.ts:6` import; `:22-26` `hasText` (only the part `&& trimmed !== NO_TEXT`; the check for an empty text stays); `:171`, `:175` and `:179` the three calls of `withoutPlaceholder` (use `thread.post`, `post.quoted` and `reply` as they are)
+  - No test, doc, tool or bot file names it. `NO_TEXT` in `src/features/item/core/settle.ts:27` is another constant and stays.
+- Proof: Nothing of today's build writes the literal: `grep -rn "No text content"` over the whole tree (without node_modules) finds only `x-images.ts:15`. `src/features/x/core/x-api-map.ts` takes `text` from the X API answer. The bot skill (`bot/skills/threadsift/SKILL.md`, Fetch an X thread) reads with `get_posts_by_id` and `search_posts_all`, copies every text verbatim "from the X API v2 answers" and says: Send `""` when nothing else is left. Brought in by 8fbc3197 (2026-11-15, #435: "a reply the tools return as "(No text content)" is not a candidate") and cc91bdfd (2026-11-16, #447: "has the tool's `(No text content)` placeholder replaced by an empty text"), both for the CLI. The need ended with c8dedb30 (2026-12-10, #1002, removes the Grok CLI X reader).
+- Must keep working: a reply with an empty text is still no candidate; a post with photos and the text `""` still gets the title `@handle` (`postTitle`) and its photos; replies that are not part of the author thread still lose their `images`.
+- Needs a step first: none in stored data. The value is replaced before a thread is stored. The installed bot must run the current skill, which it does when it sends `""`.
+- Confidence: high for the origin and for the X API reader, medium for the bot, because Grok types the thread and could in theory type that phrase by itself. If it did, X's embed check would reject the post, as it does any other wrong text.
+
+### S12-2 Recovery of a waiting X check that this build cannot read
+- Kind: removal, my choice
+- What / which older thing it serves: an `x_verifications` row (a thread that waits for the check against X, with its verdicts and Digest) whose JSON does not fit today's schemas. Only another build writes such a row, for example one from before `images` became required. Today's build writes the three columns from typed values and reads them minutes later.
+- Places:
+  - `src/core/x-verifications/x-verification-read.ts:27` the kind `unreadable`; `:35-48` the two tolerant parses and the `unreadable` answer; `:43` and `readSuppliedDigest` in `src/core/digest-state/supplied-digest.ts:26-28` (a Digest that does not parse becomes null; its only caller is this one)
+  - `src/features/x/core/x-verify-job.ts:59-63` with the log reason `stored-unreadable`
+  - `src/features/x/core/x-verify-publish.ts:35` second branch (in `rebuilt`); `:25` the default `note = null` of `withdrawn`, used only by these branches
+  - `src/features/x/core/x-verify-store.ts:59` `WithdrawnNote = XReadNote | null`: the `null` serves only these branches
+  - Tests: `test/x-verifications.test.ts:96-112` ("is unreadable when its stored thread or verdicts are not whole"; the case `imageless` is the form from before photos) and the test after it, "goes on without a Digest that it cannot read"
+- Proof: the only writers are `verificationStarted` and `verificationAdvanced` (`src/core/x-verifications/x-verification-rows.ts`, named as the one owner in `tools/checks/table-owners.json:74`). They store `JSON.stringify` of an `XThreadValue` that came out of `XBotThreadSchema`, and verdicts built in `x-verdict.ts` from the same list that `StoredJudgedSchema` reads. The Digest comes from `SuppliedDigestSchema`. An Export and a Restore do not carry the table (`test/backup-tables.test.ts:60`, "work-in-flight"). Brought in by 793c7533 (2026-11-14, #335). cc91bdfd (2026-11-16) says that a pending check of its build is refused by the release before it, which is the case this path answers. d912940c (2026-12-28, #1400) ended support for older rows and made `images` required in the stored form.
+- Must keep working: `missing` stays (the Item or its check was removed while the job ran). A damaged row must still end and never be shown. Let the read parse strictly and throw: the job engine then retries, and `exhausted` of `xVerifyHandler` (`src/features/x/core/x-verify-job.ts:77`) ends the Item as `unreadable` with the note `x-unconfirmed` and deletes the row.
+- What the owner loses: an unreadable row ends after the retries instead of at once, and a waiting check whose Digest alone is unreadable no longer goes on without it. A future change of the stored thread form has to wait until no check is open.
+- Needs a step first: let every open check end before the update. Read-only check: `select count(*) from x_verifications;` must give 0.
+- Confidence: high that no row of today's build reaches it. Medium that it should go, because it can also be read as a refusal of corrupt data, which the brief keeps. The owner's answer to that settles it.
+
+### S12-3 `status` in the refusal of an X API token, sent to the browser and read by nobody
+- Kind: removal
+- What / which older thing it serves: no older client found. The HTTP status of X's refusal goes out with every refused Save and Verify of the X API token, and no screen of today's build reads it.
+- Places:
+  - `src/core/contract/x-api-contract.ts:163-167` `status` of `XApiRefusedSchema`, which also shapes `XApiVerifyResultSchema` (`:171-174`) and `XApiSaveResponseSchema` (`:178`); `:182-184` the parameter `status` of `refusedXApi`
+  - `src/features/x/core/x-api-token.ts:208` (the argument `null`) and `:210` (`answer.status`)
+  - Sent by `src/features/x/http/x-api-routes.ts` in `saveRoute` and `verifyRoute`
+  - Test: `test-worker/built-worker.test.ts`, the two cases that expect `status: 302` and `status: null` (`:165`, `:172`), and `:25` of `VerifiedSchema`
+- Proof: the one reader of the answer is `web/src/settings/use-x-token-form.ts:127-129`, which uses `result.kind`, `result.balanceUsd` and `result.reason`. The texts in `web/src/base/x-api-text.ts` (`VERIFY_REFUSALS`) are chosen by reason alone. `/api/settings` is for the owner's session only, so no agent reads it. Brought in by e6f10e3a (2026-11-28, #845); the web form of 2581b855 (2026-12-04, #921) did not read it either.
+- Must keep working: the internal `status` of `XApiAnswer` (`src/features/x/core/x-api-answer.ts:38-41`, typed by `XApiRefused`), because `src/features/x/core/x-api-usage.ts:62` writes it to the log. Give that type its own `status` when the wire type loses it. The GitHub settings have a like-named field that their text does read (`web/src/settings/github-text.ts:63`); leave it.
+- Needs a step first: none
+- Confidence: high that nothing reads it; low that it is a leftover of an older version.
+
+## Looked old but stays
+- `src/features/x/core/x-passage-highlights.ts` `heldBySource`: not a fallback for old rows. A footnote or link reference makes the text of the whole differ from the text of its parts, and `test/x-passage-marks.test.ts` shows it.
+- `src/features/x/core/x-passage.ts` the `null` answers of `spansOf`, `quotedEdit` and `followUpEdits`: they also met rows without a place before #1400, but a restored zip can hold a span that does not fit its text (`X_POST_RULE` in `src/features/backup/core/restore-rules.ts` checks only the shape). The whole post is then withdrawn, so gone words never stay.
+- `src/features/x/core/x-passage-writes.ts` `before === null`: a post and follow-up that both have no words and no photo store no post text.
+- `src/features/x/core/x-passage-writes.ts` `withdrawnPhotos` with `key === null`: a photo whose download failed today.
+- `src/features/x/core/x-passage-withdraw.ts` `leftOut` and `older`: posts that a refresh left out while the Digest of the earlier text still stands.
+- `src/features/x/core/x-reply-drop.ts` `marked` and `olderThreads`: Highlights on, and threads of, an earlier fetch of the same Item.
+- `src/features/x/core/x-quote-link.ts`: X's embed answer shows the link of a quoted post that the bot leaves out.
+- `src/features/x/core/x-reader.ts` `hasOpenIntakeTask`: the owner changes the reader while a task is with the bot.
+- `src/features/x/core/x-settings.ts` `?? "auto"` and the default limits: an Instance where nothing was saved yet has no row.
+- `src/features/x/core/x-reader.ts` `unreadable` and `secret-missing`: the owner changed or removed the sealing key.
+- `src/features/x/core/x-source-reader.ts` `paidReadLost`: a crash after a paid read and before its result was stored.
+- `src/features/x/core/x-verify-state.ts` `startingJudged`: `withAncestors` can keep a reply with an impossible parent as the ancestor of a kept one.
+- `src/features/x/core/x-verify-store.ts` `onConflictDoUpdate` and `closeVerifyJob`: a newer answer replaces a check that is still open.
+- `src/core/contract/x-verdict.ts` the `without-recipients` verdicts: X's embed text leaves out the recipients of a reply today.
+- `src/core/contract/x-wire.ts` defaults for `images` and `quoted` in the answer of the bot: the skill tells the bot to leave `images` out for a post without a photo, and a Paste carries none.
+- `src/core/contract/x-wire.ts` optional `replies` of `XReadReply`: the X API reader fills it, the bot does not, and the ranking uses it.
+- `src/features/x/core/x-thread.ts` two wire schemas: a Paste refuses photos and an empty post, a task answer does not.
+- `src/features/x/http/x-api-routes.ts` 409 with `previous` "or in the request itself": two tabs, and the repeat of a save whose answer was lost.
+- `src/features/x/http/x-routes.ts` `bot` and `auto.because`: `web/src/settings/XReaderChoice.tsx` shows both.
+- `src/features/x/http/x-intake-route.ts` optional `digest`: the bot may answer without one, and the kept Digest of a Paste is used then.
+- `src/features/x/http/x-intake-body.ts` refusal count: Grok can send a malformed answer today.
+- `src/features/x/core/x-service-trouble.ts`: all reasons it counts are written by today's readers.
+
+## Files
+- `src/features/x/core/x-passage-highlights.ts`: read
+- `src/features/x/core/x-passage-withdraw.ts`: read
+- `src/features/x/core/x-passage-writes.ts`: read
+- `src/features/x/core/x-passage.ts`: read
+- `src/features/x/core/x-quote-link.ts`: read
+- `src/features/x/core/x-reader.ts`: read
+- `src/features/x/core/x-redigest.ts`: read
+- `src/features/x/core/x-replies-ranked.ts`: read
+- `src/features/x/core/x-reply-drop.ts`: read
+- `src/features/x/core/x-reply-order.ts`: read
+- `src/features/x/core/x-reply-repeat.ts`: read
+- `src/features/x/core/x-reply-withdraw.ts`: read
+- `src/features/x/core/x-service-trouble.ts`: read
+- `src/features/x/core/x-settings.ts`: read
+- `src/features/x/core/x-source-reader.ts`: read
+- `src/features/x/core/x-thread.ts`: read
+- `src/features/x/core/x-verify-job.ts`: read
+- `src/features/x/core/x-verify-publish.ts`: read
+- `src/features/x/core/x-verify-state.ts`: read
+- `src/features/x/core/x-verify-store.ts`: read
+- `src/features/x/core/x-verify-thread.ts`: read
+- `src/features/x/core/x-verify.ts`: read
+- `src/features/x/core/x-withdraw-files.ts`: read
+- `src/features/x/http/x-api-routes.ts`: read
+- `src/features/x/http/x-intake-body.ts`: read
+- `src/features/x/http/x-intake-route.ts`: read
+- `src/features/x/http/x-routes.ts`: read

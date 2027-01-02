@@ -1,0 +1,118 @@
+New removals: 3, new places or corrections: 0, new unsure: 0, new stays: 12
+
+## Covered
+- H04-7 -> T24-8. A current model can omit an empty list in free text. The fixtures need no edit. Stored checks already require the list.
+- Q14-5 -> T31-20
+- Q14-49 -> R3-T31-5
+- Q2-24 -> R4-T31-11. The registry still builds the checks and needs no change.
+- U3-61 -> R5-T28-1, R5-T31-6, R3-T31-5
+- U3-66 -> R5-T31-23, R5-T21-19
+- U4-4 -> T31-21, T31-9
+- U4-7 -> T31-6 including its v4 change. App spreads the resulting map unchanged.
+- U4-43 -> T31-18
+- U4-49 -> R5-T31-111
+- U4-51 -> R5-T31-111
+- U4-52 -> T31-13. The production build supplies both prefixes.
+- U4-53 -> R5-T31-111, T31-17
+- U4-55 -> R5-T31-111, R4-T31-9
+- U4-57 -> R4-T31-9, R5-T31-111
+- V06-8 -> T31-4 including its v3 change
+- V30-5 -> T31-20
+- V52-4 -> R5-T31-106
+
+## Changes to known entries
+
+None.
+
+## New entries
+
+### R6-T31-1 Session check after a refused delete
+- Class: C. Verdict: stays (tidying only). Merged from: U3-25. At `src/core/compose/guarded-delete.ts:51-63` the unfiltered select returns one row, but Drizzle's array needs narrowing under `tsconfig.json:12` before reading live and late. Keep the signed-out return. The other reads are covered by R5-T08-14, R5-T10-122 and R5-T31-1.
+
+### R6-T31-2 Crop state on a loaded picture
+- Class: C. Verdict: stays (tidying only). Merged from: U4-9. At `web/src/frame/ItemArt.tsx:22-27,47` crop ends pending for a large image. Omitting the attribute only for crop needs another mapping or a new state representation. Keep the pending and whole selectors at `web/src/library/library.css:400-404`.
+
+### R6-T31-3 Plain Extension status
+- Class: C. Verdict: stays (tidying only). Merged from: U4-11. The assignment at `extension/lib/page-look.ts:39` clears an earlier warning when `extension/lib/save-state-facts.ts:42,54` supplies plain. Replacing it with conditional attribute removal adds a branch. Keep assigning after R5-T31-109.
+
+### R6-T31-4 Reader flex sizing
+- Class: C. Verdict: stays (tidying only). Merged from: U4-47. The sizing at `web/src/reader/reader.css:18` is inert on a live section inside the block slot at `:1-12` and `web/src/reader/ReaderPane.tsx:37,46`. Both declarations arrived together in 5218ebc4. Keep flex layout for the children.
+
+### R6-T31-5 Library link underline
+- Class: C. Verdict: stays (tidying only). Merged from: U4-58. R1-T31-3 covers the title. The offset at `web/src/library/library.css:264` loses to the more specific Library anchor rule at `:45-46` on `web/src/library/ItemRowTitle.tsx:35-38`. The underline itself still applies.
+
+### R6-T31-6 Empty Library heading typography
+- Class: C. Verdict: stays (tidying only). Merged from: U4-59. `web/src/library/library.css:444-453,476-480` would need a selector split. The empty heading overrides three properties but uses the rest, and the no-results heading needs all of them.
+
+### R6-T31-7 Loading Highlight group minimum
+- Class: C. Verdict: stays (tidying only). Merged from: U4-60. `web/src/highlights/highlights-page.css:152-154` repeats the automatic zero minimum in a column list at `:1-12,127-147`. T31-17 covers the pseudo-element and R5-T31-113 covers the placeholder Topic.
+
+### R6-T31-8 Extension grid minimum
+- Class: C. Verdict: stays (tidying only). Merged from: U4-61. `extension/entrypoints/pages.css:16` restates the normal block minimum for the grid in both page bodies. Keep the height and overflow overrides of `design/system/components.css:5`. R5-T31-111 covers heading line height.
+
+### R6-T31-9 Images enabled on the app root
+- Class: C. Verdict: stays (tidying only). Merged from: U4-63. `DESIGN.md:136` specifies an attribute for each Look setting. Omitting only on would add a special case to `design/system/settings.ts:75-82`. Keep the row at `design/system/settings-table.ts:109` and the off selectors, including `web/src/library/library-layouts.css:173`.
+
+### R6-T31-10 Focus recovery inside the Look sheet
+- Class: B
+- Verdict: stays
+- Merged from: V06-10
+- What it is, and which older thing it serves: The observer from 45e12e09 (#986, 2026-12-08) can still recover focus when a developer's UI notes toolbar unmounts inside a modal.
+- Places:
+  - `web/src/kit/panel-dom.ts:134-165` (`followFocus`): keep holder tracking, focus listeners, removal observer and cleanup.
+  - `web/src/app/ui-notes.tsx:8-29` (`UiNotes`): keep the route key and modal portal.
+- Proof: In UI notes mode, Back between two fragment entries changes the key even on the same screen. The panel owner at `web/src/frame/Masthead.tsx:23` can stay unchanged. `web/src/base/topmost-modal.ts:3-5` supplies the open sheet. The installed Agentation module (`node_modules/agentation/dist/index.mjs:1182-1204,9607-9618,12164`) appends a portal with a shadow host and removes it on unmount. If a toolbar control had focus, the dialog loses its focused descendant. Without recovery the checked choice does not regain focus.
+- What you tried to save it: The fixed radios and text-only tooltip at `web/src/kit/Tooltip.tsx:49-57` do not require recovery. A mode switch aborts the observer at `web/src/kit/use-panel.ts:122-129`. A keyed portal replacement can happen without either change.
+- Must keep working, and how to check it: In an offline Chromium reproduction with a modal, shadow textarea and the same focus listeners, Back removed the host on currententrychange. The holder was the disconnected host, focus fell to body and the dialog stayed open. This tested the DOM condition in isolation. For an integrated check, focus UI notes inside Look and traverse same-screen history.
+- Step first: none
+- Goes before or with: retain independently of T31-4.
+- Rough lines that go: 0
+
+### R6-T31-11 Code block scroller lookup
+- Class: C. Verdict: stays (tidying only). Merged from: V07-14. `web/src/reader/CodeBlock.tsx:13-23,66-70` always mounts the pre, but `web/src/reader/fold.ts:6-10` must narrow the nullable query result for getComputedStyle. Passing the pre instead requires a different ref.
+
+### R6-T31-12 Unreachable refusal argument on the Bot setup task
+- Class: B
+- Verdict: delete now
+- Merged from: V09-2
+- What it is, and which older thing it serves: A callback captures a refusal reason only when the button cannot invoke it.
+- Places:
+  - `web/src/bot-setup/BotSetupTask.tsx:28` (`BotSetupTask`): remove only `unavailable,` from the useAction options.
+- Proof: The sole press consumer at `:30-43` supplies a hint for every non-null reason. `web/src/kit/SettingsForm.tsx:65-66` sets type button and omits the handler in that case. Both conditions already held in a7ecef79 (#968, 2026-12-07). Enabled calls pass null, the default at `web/src/kit/use-settings-action.ts:105-115`.
+- What you tried to save it: Keyboard activation and scripted clicks cannot submit this button. An earlier enabled callback already captured null. A revision remount at `web/src/bot-setup/BotSetupSteps.tsx:54` supplies no second caller.
+- Must keep working, and how to check it: Keep the block flag, hint, busy state, task errors and shared refusal handling for forms. Check failed loading, unavailable setup and a ready test task. Typecheck passed with the argument removed.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R6-T31-13 Gallery gap beside the former reading bar
+- Class: A (removed reading progress)
+- Verdict: delete now
+- Merged from: V37-16
+- What it is, and which older thing it serves: Gallery spaced the facts apart from the progress indicator.
+- Places:
+  - `web/src/library/library-gallery.css:127` (`.it-meta`): delete the outer gap only.
+- Proof: 5218ebc4 (#1140, 2026-12-24) set the gap and 4cf0345f (#1247, 2026-12-25) tokenized it. 0bc2eac0 (#1440, 2026-12-30) removed the progress sibling and its sizing rule. The only two it-meta producers, `web/src/library/ItemRowLines.tsx:44-63` and `web/src/frame/ListParts.tsx:13-19`, each render one facts paragraph.
+- What you tried to save it: Dates, new labels and multiple facts all sit inside that paragraph. No matching pseudo-element supplies another flex item. Wrapping a single child creates no gap between siblings.
+- Must keep working, and how to check it: Keep `:130-134` including the inner gap at `:133`. Compare wide Gallery skeleton and live rows with long wrapping facts, opened and new.
+- Step first: none
+- Goes before or with: independent of stored reading progress
+- Rough lines that go: 1
+
+### R6-T31-14 Topic name and key in the Reader
+- Class: C. Verdict: stays (tidying only). Merged from: V38-8. The same row supplies both values at `src/core/digest-state/digest-stored.ts:100-109`, but `src/core/contract/digest-fields.ts:7-10` accepts independently nullable fields. Removing the guard at `web/src/reader/ReaderDigest.tsx:22-26` requires paired validation and types. Keep tags without a Topic.
+
+### R6-T31-15 Shadowed Item failure reason
+- Class: B
+- Verdict: delete now
+- Merged from: V47-6
+- What it is, and which older thing it serves: The first reason property never reaches the query builder.
+- Places:
+  - `src/features/item/core/item-selection.ts:39` (`ITEM_FETCHED`): delete `reason: items.reason,`.
+- Proof: 3b698d68 (#638, 2026-11-20) explicitly listed the column after 17bcf772 (#399, 2026-11-15) had supplied the SQL alias at `src/core/jobs/item-status.ts:16`. All uses of ITEM_FETCHED, LISTED_COLUMNS and DETAIL_COLUMNS flow into selectItems at `src/features/item/core/item-selection.ts:44-64,75`, `src/features/item/core/detail-reads.ts:16-17` and `src/features/item/core/search-rank.ts:60-61`. The later status spread replaces reason before Drizzle sees the object.
+- What you tried to save it: Neither ranked results nor detail reads select the raw map separately. A failed Item still gets its actual reason via the alias. The generic constraint at `:55` typechecked without the field.
+- Must keep working, and how to check it: Keep status, the SQL alias and the stored column. Check failed and ready Items through list, search and detail. Typecheck passed with this and R6-T31-12 removed. Vitest matched both search.test.ts and restore-search.test.ts despite a single absolute file filter, exceeding the single-file limit. All 28 tests passed in the copy with local scratch, disk caching off and the test network guard limited to loopback instead of enumerating host interfaces.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+

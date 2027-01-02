@@ -1,0 +1,102 @@
+### V26-1 Rebuild the previous schema for a seed
+- Kind: removal, my choice
+- The CLI builds the predecessor schema, loads old-format SQL and tries the last migration.
+- Places: tools/checks/migration-dry-run.ts:19–20,36–59,75–91,102 (`seeded`, `--seed`, `--migrations`).
+- Proof: Commit 60599b73 introduced this for the overview-job conversion. Line 44 copies all but the last file. With one baseline (roadmap.md:7–12), only the ledger created at src/targets/node/database.ts:49–70 precedes the seed. Removal loses synthetic upgrade rehearsals. The directory override also lets file mode try an alternate migration folder, so keep it if retaining that use.
+- Needs a step first: Finish any seed rehearsals needed for the owner's conversion before retiring the chain.
+
+### V26-2 Compare an upgrade and its reverse on a private copy
+- Kind: removal, my choice
+- File mode rehearses pending migrations against an existing library. Optional rollback SQL checks restoration of the pre-upgrade state.
+- Places: tools/checks/migration-dry-run.ts:14–17,24–34,71–105,108–131 (`snapshotOf`, `dryRun`, `--rollback`, CLI and cleanup).
+- Proof: Lines 95–104 open a second copy with the runner and compare it with the original, optionally after undoing the migration. With the same baseline recorded, src/targets/node/database.ts:58–70 skips it. Removal loses general checks of future conversions and reversals including rows and ledger. Keep the runner and fresh-install checks. Retire shared CLI plumbing only if both modes go.
+- Needs a step first: Preserve any copy checks needed for the owner's one-time conversion. Verify a fresh Export restores before discarding earlier recovery material (roadmap.md:7).
+
+### V26-3 Duplicate missing-source refusal
+- Kind: removal
+- The second “name one database file or one --seed file” error cannot fire.
+- Places: tools/checks/migration-dry-run.ts:93 (`dryRun`).
+- Proof: Lines 82–84 enforce exactly one source. For a supplied path, `present` at 61–69 returns a string or throws, and `seeded` at 36–59 returns a file or throws. Preserve the first refusal and path checks. Narrow the types at source selection if keeping the CLI.
+- Needs a step first: none
+
+### V26-4 Unused module and table on equality records
+- Kind: removal
+- The comparison checker carries both the module and table on every matched equality.
+- Places: tools/checks/writes/comparison-findings.ts:44–49,83,124 (`Equality`, `equalitiesOf`, `equalitiesIn`).
+- Proof: The only terminal consumers at 159–175 and 274–281 use the column name and value or just the name. The keys at 158 come from the write. Keep module and table resolution for identifying columns and other checks, drop just these fields from the records.
+- Needs a step first: none
+
+### V26-5 Impossible missing parameter in argument tracing
+- Kind: removal
+- `givenTo` has an empty-list fallback for a name absent from the owner's parameters.
+- Places: tools/checks/writes/source-model.ts:505–509.
+- Proof: All calls at tools/checks/writes/source-model.ts:559 and tools/checks/writes/source-writes.ts:1065,1081 pass the owner and name of a parameter binding. The sole producer at tools/checks/writes/source-model.ts:301–305 has matched that name with the identical `namesBound` predicate. Keep line 517 for omitted call arguments.
+- Needs a step first: none
+
+### V26-6 Impossible empty write chain
+- Kind: removal
+- The last no-first-step exit in `writeAt` is unreachable.
+- Places: tools/checks/writes/source-writes.ts:571.
+- Proof: `writeOf` at 514–525 passes only an identifier or a call. With no steps, `chainOf` at 99–108 leaves that input as the root. Both possible roots have returned at 536–542 or 544–569. Other root types require at least one step. Preserve type narrowing when restructuring.
+- Needs a step first: none
+
+### V26-7 Missing table name after finding a claim fence
+- Kind: removal
+- `forgottenRow` can never print the empty table-name substitute.
+- Places: tools/checks/writes/claim-findings.ts:99 (`write.table?.variable ?? ""`).
+- Proof: Line 89 returns for zero fences. The filter at 155–161 returns no fences for a null table, and every Table has a variable (tools/checks/writes/source-writes.ts:297–302). This proof does not cover line 76.
+- Needs a step first: none
+
+### V26-8 Missing units in stored-state graph walks
+- Kind: removal
+- The searches silently treat missing graph units as leaves.
+- Places: tools/checks/writes/stored-state-rules.ts:88,94,112,242–243 (`Search.reaches`, `silentCallers`, `readBy`).
+- Proof: Writers start from graph units at 134, makers pass the existence check at 261–267, and the other roots are resolved callees at 189. tools/checks/writes/write-graph.ts:229–257,289–305,348–363,726–735,748–755 creates a unit for each held declaration before visiting bodies, resolves calls and uses to those declarations or known member units, and builds reverse edges from unit IDs. Missing users lists remain possible for roots. Keep rejection of a missing maker.
+- Needs a step first: none
+
+### V26-9 Empty location in the unread deadline diagnostic
+- Kind: removal
+- The checker supplies an empty location for a table absent from the location map.
+- Places: tools/checks/writes/stored-state-rules.ts:383 (`unreadEndTimes`).
+- Proof: It iterates only `tables` at 378. The graph builder sets `tablePlaces` immediately before every `tables` insertion with the same key at tools/checks/writes/write-graph.ts:234–235. Both maps leave together at 261–264. The check and test use that builder (tools/checks/writes/check-stored-state.ts:87, test/stored-state-rules.test.ts:265–269).
+- Needs a step first: none
+
+### V26-10 Defaults for impossible gaps
+- Kind: removal
+- Several internal lookups supply defaults for missing array entries or captures.
+- Places: tools/checks/writes/comparison-findings.ts:116–118 (`part`), tools/checks/writes/source-writes.ts:291,293,625 (`groups`, capture 1, index), tools/checks/writes/stored-state-rules.ts:244 (table).
+- Proof: `sqlAround` maps parser expressions one for one (tools/checks/writes/source-writes.ts:121–128), and the loop bounds cover only those entries. Keep the optional next expression at 119. Every TABLE_KEY match at 85–86 captures either primary or unique, and the nested regex requires its column capture. Both string splits use a literal dot with no limit, so element zero exists even for an empty string. Preserve the optional second element.
+- Needs a step first: none
+
+### V26-11 Rechecking the syntax kind of indexed nodes
+- Kind: removal
+- Several scans include branches for receiving the wrong node type from a single-kind lookup.
+- Places: tools/checks/writes/source-model.ts:322,339–341,357–359, tools/checks/writes/source-writes.ts:195,216–218,1025, tools/checks/writes/comparison-findings.ts:197,207,286,326,343,392,483.
+- Proof: tools/checks/writes/source-model.ts:227–240 indexes each node under its own type and returns only that bucket. `opensDoor` receives only calls at tools/checks/writes/source-writes.ts:1016–1017. Type the lookup by kind before dropping redundant branches. Keep other tests such as callee shape and the mixed scan at tools/checks/writes/comparison-findings.ts:462–476.
+- Needs a step first: none
+
+### V26-12 Empty name after a successful member lookup
+- Kind: removal
+- The member-source walk substitutes an empty name on a second lookup of the same member.
+- Places: tools/checks/writes/source-model.ts:564–566 (`sourcesOf`).
+- Proof: Line 564 requires a non-null name from the pure accessor at 87–91. Traversing the object's sources does not mutate the member. Reuse the checked name, keeping the initial rejection of computed members.
+- Needs a step first: none
+
+## Looked old but stays
+- tools/checks/test-network-guard.ts:8,37 blocks X oEmbed while tolerating the expected failed request from current X verification (src/features/x/core/x-verify.ts:45, docs/testing.md:46).
+- tools/checks/test-network-guard.ts:59–74 reuses a socket wrapper and refusal list across repeated setup in one process (vitest.config.ts:23).
+- tools/checks/writes/check-writes.ts:5 accepts a fixture root for test/check-writes.test.ts:499. package.json:23 uses the default.
+- tools/checks/writes/claim-findings.ts:9,67 and tools/checks/writes/revision-findings.ts:32–45 protect current concurrent writes and delayed answers. The explicit exception still has live callers such as src/features/x/core/x-settings.ts:50.
+- tools/checks/writes/comparison-findings.ts:324–364 checks reads across current thread generations (src/core/schema/thread-tables.ts:24–28). JSON text checks at 452–490 protect current comparisons such as src/core/digest-state/tidying-rows.ts:29.
+- tools/checks/writes/stored-state-rules.ts:164–168,279–283 flag obsolete exemptions themselves. Dropping them would hide stale rules.
+
+## Files
+- read `~/.cache/threadsift-compat/src/tools/checks/migration-dry-run.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/test-network-guard.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/check-writes.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/claim-findings.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/comparison-findings.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/revision-findings.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/source-model.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/source-writes.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/stored-state-rules.ts`

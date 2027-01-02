@@ -1,0 +1,151 @@
+# P20
+
+### P20-1 Looking up an Item under an older spelling of its YouTube address
+- Kind: removal
+- What / which older thing it serves: finds Items whose stored `normalized_url` is a form that an earlier `parseLink` wrote (`youtube.com/watch?v=ID&z=1`, `m.youtube.com/watch?v=ID`). Today's `parseLink` writes one form, `https://youtube.com/watch?v=ID`.
+- Places: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `StoredKeys`, `matchingAddresses`, `addressesOf`, `storedLink`), `:14` and `:106-113` (`Naming.addresses` and the "best" choice in `namingOf`), `:130-132` (`firstStored`, the ordered list of addresses), `:20` (alias `held`); `src/features/paste/core/links-held.ts:21,30,36-40` (`best`, which swaps the computed key for the stored one); callers `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`; tests `test/kernel-reads.test.ts:238-280`, `test/item-list-order.test.ts:122-145`; doc `docs/architecture/speed.md:35` ("every stored spelling of the address, best first").
+- Proof: commit 72853412 (#899) added it with the words "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids". Every save today takes the key from `parseLink`, whose result reads as itself (`test/link-identity.test.ts:49-60`), so an exact match on `normalized_url` finds the Item. `storedAddressPaths` returns nothing for every host except YouTube, so all other hosts already live with the exact match alone. The tests can only reach the code by inserting rows with keys that `parseLink` never returns.
+- What stays: the exact lookup by `normalized_url` and the Short-link alias lookup (`aliasedItemsRead`, `namedItem` for `kind: "alias"`). `held.get(...).normalizedUrl` stays useful for an alias, whose Item has another address than the short link.
+- Caution: a run of 300,000 generated links on a read-only import of `links.ts` found one current exception. Malformed YouTube links with repeated question marks (`https://m.youtube.com/watch???v=ID`, `https://youtube.com/a??si=x&??v=ID`) get a key that changes on a second read. Saving that link and then the clean one would give two Items after the removal. If that matters, the repair belongs in `youtubeAddress`, which should return a form that reads as itself (not tried). Other hosts showed no exception in that run.
+- Needs a step first: convert the library once. Set `normalized_url` of each YouTube Item to what today's `parseLink` returns, and merge or delete Items that then share one address (the column is unique). Otherwise an old Item is no longer found and a new Paste makes a second one. Make a new Export afterwards, because a Restore of an older one brings the old keys back.
+
+### P20-2 Second `parseLink` of an address that is already stored in normal form (`spellingOf`)
+- Kind: removal
+- What / which older thing it serves: `parseLink(normalizedUrl).normalizedUrl` instead of `normalizedUrl`, needed only when the stored key has an older form than today's `parseLink` writes.
+- Places: `src/core/contract/link-place.ts:14`
+- Proof: the first version (ba5ef770, #155) compared with the plain `normalizedUrl`; the second parse came with #899, the commit of P20-1. Today's keys are results of `parseLink` and read as themselves. With keys in today's form both versions give the same answer, except for the malformed YouTube key in P20-1, and `spellingOf` is used only for X posts and for the place line of X and GitHub Items, never for the result of a YouTube link.
+- Needs a step first: the conversion of P20-1.
+
+### P20-3 Second `parseLink` of the stored key when a Restore checks a waiting page (`capturesItem`)
+- Kind: removal
+- What / which older thing it serves: the branch `identity === parseLink(key).normalizedUrl` accepts a page whose Item stands under an older spelling of its address.
+- Places: `src/features/item/core/captured-page.ts:43` (found while following P20-1; called from `src/features/backup/core/restore-rules.ts:36`)
+- Proof: `page-save.ts:68` takes the Item's key from `parseLink` of the same address that is stored with the page, except where `storedLink` swaps in an older spelling (P20-1). So `identity === key` holds for every Export of today's build. A zip that fails this test is refused by the same rule.
+- Needs a step first: P20-1, and a new Export after it.
+
+### P20-4 Two lists of guard failures that keep an old order
+- Kind: removal
+- What / which older thing it serves: `LEADING_GUARD_FAILURES` and `TRAILING_GUARD_FAILURES` exist only so that the served list `FETCH_RESULTS` keeps the order it had before a refactor.
+- Places: `src/core/contract/fetch-results.ts:1-14`
+- Proof: commit a399794a (#653) says it: they "are two lists only so that `FETCH_FAILURES` keeps `redirect-stopped` and `unresolved` between them: the order of the served `FETCH_RESULTS` enum in the OpenAPI document stays the same". Nothing reads an order: `src/core/contract/item-wire.ts:55` and `src/core/schema/item-tables.ts:57` use the values as a set, the column has no CHECK over them, and the texts are keyed by word (`web/src/base/text.ts:61`). One list `GUARD_FAILURES` and `FETCH_FAILURES = [...GUARD_FAILURES, "redirect-stopped", "no-title", "unreadable", "github-token"]` give the same types and accepted values.
+- Needs a step first: none
+
+### P20-5 Host `shared.test` in the first test plug-in
+- Kind: removal
+- What / which older thing it serves: a test in which two plug-ins claimed one link. The second plug-in and the test are gone.
+- Places: `test/fetchers/first.mts:4,7` (`HOSTS`, which becomes a comparison with `first.test`)
+- Proof: `git grep shared.test` finds only this line. Commit 28bc8046 (#1162) deleted `test/fetchers/second.mts` and the test that pasted `https://shared.test/guide`. `test/fetch-read.test.ts:235` covers the order of two plug-ins with its own objects.
+- Needs a step first: none
+
+### P20-6 Name `"calls"` in the test helper `recordOf`
+- Kind: removal
+- What / which older thing it serves: a deleted test read the list `calls` of a plug-in module through this helper.
+- Places: `test/fetcher-record.ts:9-16` (the parameter `name`, the computed schema key and the `?? []` that the computed key needs)
+- Proof: the only call is `recordOf(MODULE, "asked")` in `test/fetcher-private-host.test.ts:34`. The use `recordOf(MODULE, "calls")` went with commit 28bc8046. `test/batch.test.ts:9` imports `calls` of `batch.mts` directly.
+- Needs a step first: none
+
+### P20-7 Words that only deleted plug-in tests looked for
+- Kind: removal
+- What / which older thing it serves: `FLAKYMESSAGE`, `FLAKYMARKER` and `ANYMARKER` are search words in test plug-ins, and no test looks for them any more.
+- Places: `test/fetchers/flaky.mts:12-13`, `test/fetcher-record.ts:30`; the parameter `marker` of `test/fetchers/words.mts:1` stays for `FIRSTMARKER`
+- Proof: `git grep` finds each of the three words only where it is written. `test/fetcher-plugins.test.ts` looks for `FIRSTMARKER` and compares the flaky text with itself. The plug-ins still need some text and some error, so only the words go.
+- Needs a step first: none
+
+### P20-8 Environment name `post-merge` of the live check
+- Kind: removal
+- What / which older thing it serves: the GitHub environment was named for a workflow that is no longer tied to a merge. The live check has started only by hand since commit 1515e091 (#515).
+- Places: `.github/workflows/live-check.yml:14`; `devenv.nix:183` (text of the missing-token error); `docs/architecture/ci-releases-and-rollback.md:12`
+- Proof: `.github/workflows/live-check.yml:3-4` has `workflow_dispatch` as its only trigger. The environment itself is needed, because it holds `CLAUDE_CODE_OAUTH_TOKEN` and admits only `main`. Only the name is left over.
+- Needs a step first: create an environment with the new name in the repository settings, limited to `main`, and store `CLAUDE_CODE_OAUTH_TOKEN` there. Delete the old one after the change.
+
+### P20-9 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: unsure
+- What / which older thing it serves: a stored original address that is no web address. The check came with the data step that renamed stored Items (ba5ef770, #155).
+- Places: `src/core/contract/link-place.ts:13`
+- Proof: today's save writes `itemAddressFor(originalUrl, "owner")` (`src/features/item/core/item-insert.ts:31`), which has already parsed the address, and the web app gets `originalUrl` through `HttpUrlSchema` (`src/core/contract/item-wire.ts:28`). `communityOf` in the same file (`:31`) parses it without a check. Open point: `ITEM_CELLS` (`src/features/backup/core/restore-item-cells.ts:13`) has no check for `original_url`, so an altered zip might still bring such a value in. Checking it there would make this line dead.
+- Needs a step first: none for today's data; check `original_url` at Restore if the line goes
+
+### P20-10 Cutting a stored GitHub wait of more than an hour
+- Kind: unsure
+- What / which older thing it serves: a `github_cooldown` row with a time further than an hour ahead, which builds before commit c245565b (#194) could store.
+- Places: `src/features/github/core/github-cooldown.ts:30-47` (`ceiling` and the update), with `MAX_COOLDOWN_MS` imported at `:14`
+- Proof: the commit says "so a row stored before this change ends within the hour". Every write is now cut to an hour (`src/features/github/core/github-rate-limit.ts:52,57`), so no later build stores a longer one. The same commit names a second cause that still exists: a host clock that is set back after the row was written makes the row look longer than an hour. Without the code, GitHub Items then wait for the size of that clock step, or until the owner saves or removes the token. No test covers either case today.
+- Needs a step first: none (a row from an old build ends by itself or with saving the token)
+
+## Looked old but stays
+- `src/core/contract/links.ts:33,71` `twitter.com` and `mobile.`: people still paste such links.
+- `src/core/contract/links.ts:52,118` the `u`/`user` paths and every `*.reddit.com` host such as `old.reddit.com`: current Reddit addresses.
+- `src/core/contract/image-type.ts:22` `image/jpg`: servers still send this wrong type.
+- `src/core/contract/link-place.ts:50` `first !== "i"`: today's normal form of an X post has no handle.
+- `src/core/contract/link-place.ts:29-35` community taken from the address: needed when Reddit's embed service gives none.
+- `src/core/kernel/link-naming.ts:116-128` and `itemAliases.address`: Short-link aliases are a current feature.
+- `src/features/item/core/image-serving.ts:27` `resolvedFile`: files of a current Restore live at other places.
+- `src/features/item/core/image-serving.ts:37` `row.size === null`: the columns are empty for a picture whose download failed, and the types need it.
+- `src/features/github/core/github-credential.ts:16` `unreadable`: a changed or missing sealing key causes it today.
+- `src/features/github/core/github-fetch.ts:31,33` defaults of `topics` and `private`: tolerance for answers of an outside service.
+- `src/features/github/core/github-api.ts:18` `2022-11-28`: GitHub's own API version header.
+- `src/core/stored-files/file-pages.ts:61` empty page with a cursor: the file store may answer this way.
+- `test/github-answers.test.ts:335` `v2.not-sealed-here`: a value that the current seal format refuses.
+- `web/src/settings/github-text.ts:13` "classic token": GitHub still issues them.
+- `.github/workflows/gate.yml:282-311` lookup of an image of this commit: a rerun of the same commit.
+- `.github/workflows/gate.yml:49-74` "previous" run and "tested" tree: saves CI time, serves no older build.
+- `docs/architecture/fetchers.md:39` "earlier attempt": a retry of the same build.
+
+## Files
+- /home/user/ts-src/.github/workflows/check.yml: read
+- /home/user/ts-src/test/deleting-page.ts: read
+- /home/user/ts-src/src/features/item/core/fetch-content.ts: read
+- /home/user/ts-src/src/core/kernel/fetch-guard.ts: read
+- /home/user/ts-src/test/fetch-image-waits.test.ts: read
+- /home/user/ts-src/test/fetch-job-fixture.ts: read
+- /home/user/ts-src/src/features/fetch/core/fetch-job.ts: read
+- /home/user/ts-src/src/core/kernel/fetch-policies.ts: read
+- /home/user/ts-src/test/fetch-read.test.ts: read
+- /home/user/ts-src/src/features/fetch/core/fetch-read.ts: read
+- /home/user/ts-src/test/fetch-replaced-files.test.ts: read
+- /home/user/ts-src/src/features/item/core/fetch-result.ts: read
+- /home/user/ts-src/src/core/contract/fetch-results.ts: read
+- /home/user/ts-src/src/features/fetch/core/fetch-settle.ts: read
+- /home/user/ts-src/test/fetch-stand-in.ts: read
+- /home/user/ts-src/src/targets/node/fetcher-modules.ts: read
+- /home/user/ts-src/test/fetcher-plugins.test.ts: read
+- /home/user/ts-src/test/fetcher-private-host.test.ts: read
+- /home/user/ts-src/test/fetcher-record.ts: read
+- /home/user/ts-src/src/core/kernel/fetcher.ts: read
+- /home/user/ts-src/docs/architecture/fetchers.md: read
+- /home/user/ts-src/src/core/stored-files/file-pages.ts: read
+- /home/user/ts-src/test/fetchers/first.mts: read
+- /home/user/ts-src/test/fetchers/flaky.mts: read
+- /home/user/ts-src/tools/readme-images/frame.ts: read
+- /home/user/ts-src/.github/workflows/gate.yml: read
+- /home/user/ts-src/test/github-answers.test.ts: read
+- /home/user/ts-src/src/features/github/core/github-api.ts: read
+- /home/user/ts-src/web/src/settings/github-api.ts: read
+- /home/user/ts-src/src/core/contract/github-contract.ts: read
+- /home/user/ts-src/src/features/github/core/github-cooldown.ts: read
+- /home/user/ts-src/src/features/github/core/github-credential.ts: read
+- /home/user/ts-src/src/features/github/core/github-fetch.ts: read
+- /home/user/ts-src/src/features/github/core/github-rate-limit.ts: read
+- /home/user/ts-src/src/features/github/core/github-reader.ts: read
+- /home/user/ts-src/src/features/github/http/github-routes.ts: read
+- /home/user/ts-src/test/github-settings.test.ts: read
+- /home/user/ts-src/src/core/schema/github-tables.ts: read
+- /home/user/ts-src/web/src/settings/github-text.ts: read
+- /home/user/ts-src/test/hook-page.ts: read
+- /home/user/ts-src/tools/image-build.sh: read
+- /home/user/ts-src/src/features/item/core/image-download.ts: read
+- /home/user/ts-src/src/core/contract/image-rules.ts: read
+- /home/user/ts-src/src/features/item/core/image-serving.ts: read
+- /home/user/ts-src/src/core/contract/image-size.ts: read
+- /home/user/ts-src/src/core/contract/image-type.ts: read
+- /home/user/ts-src/src/core/contract/item-image.ts: read
+- /home/user/ts-src/src/core/jobs/job-waiting.ts: read
+- /home/user/ts-src/web/src/app/lazy-pages.tsx: read
+- /home/user/ts-src/web/src/reader/lead-picture.ts: read
+- /home/user/ts-src/test/link-identity.test.ts: read
+- /home/user/ts-src/src/core/kernel/link-naming.ts: read
+- /home/user/ts-src/test/link-opening.test.ts: read
+- /home/user/ts-src/src/core/contract/link-place.ts: read
+- /home/user/ts-src/src/features/paste/core/links-held.ts: read
+- /home/user/ts-src/src/core/contract/links.ts: read
+- /home/user/ts-src/.github/workflows/live-check.yml: read

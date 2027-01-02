@@ -1,0 +1,118 @@
+# Y37
+
+### Y37-1 Outcome for a Restore that an update interrupted
+- Kind: removal
+- What / which older thing it serves: a `failed` Restore that already wrote rows, and its own two texts. It arises only when the Instance is updated to another build while a Restore that the previous build began is running or paused.
+- Places: in the share `web/src/settings/restore-text.ts:132-159` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`) and the `holdsLibrary` branch in `failureLabel` at `:183`. Outside it: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `holdsLibrary` at `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176`, `web/src/settings/RestoreBlock.tsx:184`, the branch `state = 'failed' and wrote = 1` in `src/core/library-hold/restore-hold.ts:20`, `failed` as a source of the move `undo` in `restore-lifecycle.ts:16,184-191`, `test/restore-holding.test.ts`, `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between"), `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files").
+- Proof: the only `move: "refuse"` is in `refusedUnit` (`restore-check-unit.ts:93`). `checkUnit` calls it before any row is written, so `wrote` is 0. After the check only `verifiedRelease` calls it, and only for `other-release` and `other-build`. Both compare the same zip with the running migration and the compiled `BACKUP_TABLES`, and the check phase already passed that comparison, so within one build the result cannot change. Commits 861bee23 and 5de583c0 name the cause: a deploy moved the Restore to a newer migration.
+- What still refuses: keep `zip.releaseFor(migration)` in front of each unit. It throws, the job uses up its attempts and the Restore is `paused`, which holds the library and offers Cancel. Keep the column `wrote`: cancel and `resolvedFile` use it. Keep `failed` in `cancelUnwritten` unless a later step proves that unused too.
+- Needs a step first: finish or cancel any Restore on every Instance before the update. A `failed` Restore that wrote rows must be cancelled with the old build, or the new one no longer holds the library for it.
+
+### Y37-2 Own codes and texts for an Export of another build
+- Kind: removal, my choice
+- What / which older thing it serves: `other-release` and `other-build` recognise a zip that another build made and tell the owner to restore it there and then update. Today's build never makes such a zip.
+- Places: in the share `web/src/settings/restore-text.ts:105-108`. Outside it: `src/core/contract/restore-contract.ts:130-131`, `src/features/backup/core/restore-check.ts:24,50-57` (`ReleaseSchema`, which reads `migration` before the full manifest so that an older manifest gets this code and not `format`), `src/features/backup/core/restore-check-unit.ts:32-39`, `test/restore-check-variants.ts:120-145`, `docs/architecture/export-backup-and-restore.md` (the line with both codes under Restore).
+- Proof: an Export and a Restore of one build have the same migration, `EXPORT_FORMAT` and table layout, so only a zip of another build, or an altered one, gets these codes. Commit 51e113e5 added `other-release` for Exports of other schema versions.
+- What still refuses: the two comparisons stay (`migration !== running`, and `tableOfOtherBuild`) and throw `format`. Do not drop the comparisons.
+- What he loses: the hint which release can restore the zip. With `format` the text says that the zip is not in the export format or is damaged.
+- Needs a step first: none for the codes. An Export he wants to keep must be restored by the build that made it, as today. A stored `restores.failure` of `other-release` or `other-build` no longer parses in `RestoreRefusalSchema` (`restore-state.ts`, state `failed`), so clear such a row in the one-time conversion.
+
+### Y37-3 Second source for the highest restored job id
+- Kind: removal
+- What / which older thing it serves: `EMBEDDED_JOB_ID` reads job ids out of `media.file_key` and `items.post_text_key`. It was the only source before Restores mapped their files in `item_file_objects`, and stayed for a Restore without such rows.
+- Places: in the share `src/features/backup/core/named-files.ts:10-12` (`FOLDER`, `EMBEDDED_JOB_ID`, with the import of `ITEM_FILES_ROOT`). Outside it: `src/features/backup/core/restore-sequences.ts:9,48`, where `max(EMBEDDED_JOB_ID, mappedJobId(restoreId))` becomes `mappedJobId(restoreId)`.
+- Proof: `filesUnit` (`restore-files.ts`) walks every row of `NAMED_FILES` and `restoredFiles` reserves each one in `item_file_objects` under this run, found files and missing ones alike (`absent`). `mappedJobId` (`src/core/stored-files/item-file-objects.ts`) takes the highest id of all those rows, absent ones included, and parses the key in the same way. The check phase refuses a key that is not a file of its Item (`validFileReference` in `restore-registry.ts`), so none is skipped. The library is held meanwhile, so no other file gets a name, and `finishUnit` runs after the files phase. Commit 47cd2d3c added the second source beside the first because that release "reads both layouts"; d912940c left one form of a Restore and forgot this. `test/restore-limits.test.ts` ("gives no later job a number that a restored file already has in its name") covers what must still hold.
+- Needs a step first: finish or cancel any Restore before the update.
+
+### Y37-4 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: Settings says that the bot runs a newer release than the Instance expects. That needs an Instance of an older build beside a newer bot, such as after a rollback.
+- Places: in the share `src/features/ai/core/bot-install.ts:40-42`, with the import of `releaseNumber` at `:6`. Outside it: `src/core/contract/bot-install-contract.ts:56`, `web/src/settings/bot-update-text.ts:19-20,44-45` (`stateAhead`), the words on `ahead` in `src/features/ai/http/bot-install-routes.ts:36`, `test/bot-install.test.ts:57`. Its counterpart in the bot is `bot/scripts/threadsift.sh`: outcome 7 in `settled` and `followed`, the word `older`, and the notices `notice-older` and `told-older-*`.
+- Proof: the setup skill, the bot's skill and `EXPECTED_BOT_RELEASE` all name `bot-v24`, and the bot installs only the release its Instance names. So with today's parts the reported version is never higher. Commit d64a5542 gives the reason: "An Instance rolled back to an older build cannot move the bot back by itself."
+- What he loses: after a rollback, or when one bot release is installed before the Instance is updated, Settings would say `waits` for a newer bot. `releaseNumber` itself stays for `bot-release-wake.ts`. If the bot's half goes too, something must still stop an automatic downgrade, so remove the two halves together or only this one.
+- Needs a step first: update the Instance and the bot to the same release.
+
+### Y37-5 `savedAt` of the Item in a Highlights entry
+- Kind: removal
+- What / which older thing it serves: a field in each entry of `GET /api/highlights` that only an earlier Highlights page showed. No part of today's build reads it.
+- Places: in the share `src/core/contract/highlights-page-contract.ts:19`. Outside it: `src/features/item/core/highlights-page.ts` (`savedAt: items.savedAt` in `pageQuery`, `savedAt: row.savedAt` in `entryOf`), `test/highlights-page.test.ts:97-98`, `test/highlights-paging.test.ts:27`.
+- Proof: the only caller of the route is the web app (`web/src/store/api.ts:84`); neither the docs nor the bot name it. `web/src/highlights` takes `id`, `title`, `source`, `image` and `topicColor` from `entry.item` (`HighlightGroups.tsx`, `HighlightEntry.tsx`, `highlight-groups.ts`) and never `savedAt`. Paging and order use `date`. The last reader was `<SavedTime savedAt={item.savedAt} …>` in `HighlightEntry.tsx`, which 5218ebc4 removed with the old look.
+- Needs a step first: none
+
+### Y37-6 Default for `private` in GitHub's answer
+- Kind: unsure
+- What / which older thing it serves: `.default(false)` accepts a repository answer without the field `private`. No older build is involved; it may be a fallback that no answer triggers.
+- Places: `src/features/github/core/github-fetch.ts:33`; the fixture `publicRepository` in `test/github-answers.test.ts`, which leaves the field out.
+- Proof: added with the token in 5df10b8a. I found no evidence in the repository that GitHub ever leaves it out, and did not check GitHub's documentation. Without the default such an answer would end as `unreadable`.
+- Needs a step first: none
+
+### Y37-7 Stored X check that cannot be read
+- Kind: unsure
+- What / which older thing it serves: the kind `unreadable` of `verificationOf`, and a stored Digest that reads as null, handle a row of `x_verifications` (table in the share) whose JSON does not fit today's schemas. Another build with another thread, verdict or Digest form is the obvious source.
+- Places: table `src/core/schema/x-verification-tables.ts:11-13`. Readers: `src/core/x-verifications/x-verification-read.ts:27,35-48`, `src/features/x/core/x-verify-job.ts` (report `stored-unreadable`), `src/features/x/core/x-verify-publish.ts:35`, `test/x-verifications.test.ts` ("is unreadable when its stored thread or verdicts are not whole", "goes on without a Digest that it cannot read").
+- Proof: the table is not in a backup (`test/backup-tables.test.ts:60`, `work-in-flight`), so no Restore can bring a foreign row. Only `verificationStarted` and `verificationAdvanced` write it, from typed values. Not proven: that every value they write passes the stricter read schemas, and that this is not meant as a plain refusal of corrupt data. If it goes, a parse that throws would use up the attempts, and `exhausted` of `xVerifyHandler` then withdraws the Item.
+- Needs a step first: let the open X checks finish before the update.
+
+## Looked old but stays
+- `bot-install.ts` states `waits`, `skill-waits`, `refused` and `autoInstall`: the normal way the bot updates, which is released apart from the Instance.
+- `bot-install.ts:26-29` null checks: a token was made or the choice saved before the bot's first report.
+- `restore-text.ts` `GAVE_UP_NO_ZIP`, `GAVE_UP_EMPTY_NO_ZIP`: the sweep releases the parts of a paused Restore after a time.
+- `restore-text.ts` `cancelledKept`, `unknownFile`: a library that got Items before the cancel, and an upload continued in another browser.
+- `restore-text.ts` `unknown-table`, `unknown-column`, `missing-column`: refuse an altered zip.
+- `restore-unit.ts` `working`, `stillAt`, `rebuild`: a cancel or a second attempt moves the Restore on between two units.
+- `x-api-text.ts` `partOld`, `partRecent`: "old" means posts older than a year; the daily check splits after X was too slow.
+- `x-api-text.ts` notices and reasons: each code I traced is produced by today's reader or check.
+- `x_verifications.revision`: keeps a step of an overtaken check from writing.
+- `github-fetch.ts` second README request: a renamed repository. `topics` default: an outside answer.
+- `image-serving.ts` checks for null: a failed picture has no file, type or size.
+- `library-change-triggers.ts` parameter `tables`: writes the triggers of one table for a future migration; used by `tools/checks/library-change-triggers.ts`.
+- `serial-queue.ts` in the look queue: browsers give no Web Locks on plain `http`.
+- `place.ts`: both address forms are written today by the Highlights page.
+- `tidying-contract.ts` `caller: null`: a Tidying by the Instance itself.
+- `codex-check.ts`: no import, but the providers guide runs it by hand.
+- `job-claims.test.ts` `stale_requeues`: a current counter for a Digest whose input keeps changing.
+- `tools/screenshots/session.ts` writes the cache and the pending choices: the first draws the page, the second makes the Instance take the look.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-unit.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/codex-check.ts
+- read: ~/.cache/threadsift-compat/src/tools/screenshots/session.ts
+- read: ~/.cache/threadsift-compat/src/.github/actions/main-head/action.yml
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-install.ts
+- read: ~/.cache/threadsift-compat/src/src/features/github/core/github-fetch.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/image-serving.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/named-files.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-contract.ts
+- read: ~/.cache/threadsift-compat/src/test/correction.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/GithubSection.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/look/look-row.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/x-verification-tables.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/x-api-text.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/item-filters.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/WallPeek.tsx
+- read: ~/.cache/threadsift-compat/src/test/network-guard-cases/last-cleanup.case.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/css-length.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/ItemRowTitle.tsx
+- read: ~/.cache/threadsift-compat/src/.github/workflows/extension-stores.yml
+- read: ~/.cache/threadsift-compat/src/test/note-refused-save.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/place.ts
+- read: ~/.cache/threadsift-compat/src/tools/screenshots/sheet.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-end.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/library-change-triggers.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-item-cells.ts
+- read: ~/.cache/threadsift-compat/src/test/link-opening.test.ts
+- read: ~/.cache/threadsift-compat/src/test/held-timers.ts
+- read: ~/.cache/threadsift-compat/src/test/job-claims.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/serial-queue.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed-cut.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/job-queue.ts
+- read: ~/.cache/threadsift-compat/src/test/failure-log.test.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/codex-pictures.ts
+- read: ~/.cache/threadsift-compat/src/src/features/digest/core/digest-model-input.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/reader-url.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/restore-text.ts
+- read: ~/.cache/threadsift-compat/src/design/system/fonts/LICENSE
+- read: ~/.cache/threadsift-compat/src/web/src/reader/arrival-cancel.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/tidying-contract.ts
+- read: ~/.cache/threadsift-compat/src/test/highlights-page-size.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/ReaderBar.tsx

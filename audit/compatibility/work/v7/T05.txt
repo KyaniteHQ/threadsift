@@ -1,0 +1,52 @@
+New removals: 1, new places or corrections: 1, new unsure: 0, new stays: 5
+
+## Covered
+- H05-22 -> T05-14, T08-4
+- H06-21 -> T05-9, R1-T05-1
+- Q14-29 -> R5-T23-123, R5-T05-6 (both stay for typed string inputs)
+- U3-56 -> R5-T23-123, R5-T05-6
+- V04-1 -> T05-8 (the skill link still points to the surviving patterns)
+- V31-13 -> R5-T23-123, R5-T05-6
+- V33-3 -> R5-T05-13
+- V33-6 -> R5-T05-11 (the proposed assertion replaces the narrowing guard)
+- V52-2 -> T05-6, T05-10, T05-9, R1-T05-1
+
+## Changes to known entries
+### CHANGE T05-9
+- From: V28-17
+- Add places: `test/live-deploy.test.ts:143` (pre-publication failure case): remove “and puts nothing back” from the title when dropping rollback. Keep the failed status, attempted publication and missing target checks at lines 146–148.
+- Correct: T05-9 removes the observation of `deployments create` at line 88 and the assertion at line 149. The surviving title would still claim to check that no earlier Worker was reinstated. In the case at lines 135–141 substitute a curl stub returning 500 when removing `HEALTHY_AFTER_ROLLBACK`, since the default at line 52 returns 200.
+
+## New entries
+### R6-T05-1 File mapping flags in full rows
+- Class: C | Verdict: stays | Merged from: U1-18 | Reason: tidying only. `src/core/stored-files/item-file-objects.ts:45,79,201` fetch entire rows. Omitting flags requires new projections and changing the full `Reserved` input at lines 86–89. Publication still checks both flags at lines 89–98 and `src/core/stored-files/file-removal.ts:45` skips absent objects.
+
+### R6-T05-2 Restore cleanup batch size
+- Class: C | Verdict: stays | Merged from: U2-102 | Reason: tidying only. `src/core/stored-files/file-removal.ts:74` passes FILE_LIST_LIMIT to `src/core/stored-files/item-file-objects.ts:199-204`. The query uses it. Inlining moves the limit into the query module.
+
+### R6-T05-3 Polling concurrency
+- Class: C | Verdict: stays | Merged from: U2-114 | Reason: tidying only. `web/src/store/item-polling.ts:11-15,37` uses the caller's limit to initialize free slots. Moving MAX_CONCURRENT_READS into the function keeps the same limiter.
+
+### R6-T05-4 Command selection left from testing the removed Worker deploy tool
+- Class: A (the Node deploy-worker.ts test harness)
+- Verdict: delete now
+- Merged from: U2-160
+- What it is, and which older thing it serves: The fixture accepts an executable and argument list so it can run either the owner's Node deploy tool with a secrets file or the live demo's Bash script. Only the latter survives.
+- Places:
+  - `test/live-deploy.test.ts:47-50` (`deployed`): delete the command and args parameters. Keep folder and options.
+  - `test/live-deploy.test.ts:67` (`spawnSync`): use the literal Bash executable and script argument array from line 121.
+  - `test/live-deploy.test.ts:118` (`live`): change `Parameters<typeof deployed>[3]` to `Parameters<typeof deployed>[1]`.
+  - `test/live-deploy.test.ts:121` (`live`): call `deployed(folder.path, options)`.
+- Proof: 8f0dcbec (#1154, 2026-12-24) introduced the command choice. In the parent of b51bfc0e, `test/deploy-worker.test.ts:150-152,167-169,185-187,204-206` passed process.execPath and deploy-worker.ts, while line 235 passed Bash. b51bfc0e (#1221, 2026-12-25) removed the tool and all four Node calls. The surviving helper is private and the only call is line 121.
+- What you tried to save it: Checked failure simulations, including errors before and after publication. They change the environment and fake programs at lines 63–82. None switches executables. The history distinguishes this from a merely constant fixture parameter.
+- Must keep working, and how to check it: Keep the disposable folder, fake pnpm, curl and sleep, and all deployment assertions. In a copy, pnpm run typecheck passed with workspace dependency verification off for linked modules. All 9 cases in test/live-deploy.test.ts passed with isolated Vitest config and child TMPDIR set to the fixture folder. The sandbox blocked the normal setup's network interface lookup and writes to /tmp.
+- Step first: none
+- Goes before or with: independent of T05-9 and T05-10
+- Rough lines that go: 2 parameters
+
+### R6-T05-5 Cleanup on the deadline wrapper
+- Class: C | Verdict: stays | Merged from: V23-6 | Reason: tidying only. `tools/ui-notes/stop-deadline.ts:20-24` implements Resources. Dropping the forwarding property requires relaxing that contract and the inputs at `tools/sample-instance/seeded.ts:19,36`, `tools/sample-instance/instance.ts:231` and `tools/ui-notes/show-link.ts:73`. Cleanup itself runs on the original registry at `tools/sample-instance/scratch.ts:36-39`.
+
+### R6-T05-6 Placeholder view during URL parsing
+- Class: C | Verdict: stays | Merged from: V42-17 | Reason: tidying only. `web/src/base/filters.ts:100-108` supplies null to satisfy the complete Filters input at line 41. Removing it requires loosening that type. Line 42 still derives the actual view from the second argument and represents the default with null.
+

@@ -1,0 +1,200 @@
+# T30 AI server parts and test leftovers: results of hunt round 2
+
+Checked against the code at d87f10a4. "Tried in a copy" means: changed in a throwaway copy, now deleted. All code changes below except R2-T30-1 were made there together: `pnpm run typecheck` and 102 test files passed (names starting with ai-, x-, bot-, grok-bot, digest, note-, fetcher, item-writers, related, tidy, provider-, job and similar). Then R2-T30-1 was added: typecheck, `check:writes`, `check:stored-state` and 94 test files passed, one of them after a mistake in my own edit of that test was corrected. The full suite, the browser checks and the two builds were not run.
+
+## Covered
+- P05-13 -> T30-2 (executor check, with the test helper) and T30-1 (the callback hash in Verify)
+- P09-1 -> T30-6
+- P10-1 -> T30-3
+- P11-4 -> T30-6
+- P11-9 -> T30-13
+- P12-7 -> T30-16
+- P14-12 -> T30-4
+- P15-13 -> T30-4
+- P19-10 -> T30-12
+- P20-6 -> T30-12
+- P20-7 -> T30-12 (`FLAKYMESSAGE` goes there. `FLAKYMARKER` at `test/fetchers/flaky.mts:13` and `ANYMARKER` at `test/fetcher-record.ts:30` stay: `words()` needs some text, so another word would only be a new name)
+- P22-6 -> T30-15
+- P28-5 -> T30-18 (stays "unsure"; the candidate has no fact that the entry lacks)
+- P33-4 -> T30-19
+- Q10-14 -> T30-3 (`src/features/ai/core/bot-task-send.ts:29` and `grok-bot-task-test.ts` need no edit: a real send still gives `refused`)
+- Q12-24 -> T30-4
+- Q14-4 -> T30-19
+- Q14-9 -> T30-15
+- Q6-18 -> T30-19
+- Q7-15 -> T30-1
+- Q9-6 -> T30-3 (the text in `web/src/grok-bot/grok-bot-text.ts` stays, because a real send still gives `refused`)
+
+Covered in part, with the rest below: P09-4, P14-2, P26-7, P28-4, Q12-15, Q14-12.
+
+## Changes to known entries
+### CHANGE T30-5
+- From: P14-2
+- Add places:
+  - `src/core/ai-tasks/ai-task-state.ts:31` (`readsItem`): two more parts of the same expression are always true. The whole body becomes `exists (select 1 from json_tree(${aiTasks.context}) as named where named.key = 'id' and named.atom = ${itemId})`. So `${OPEN} and` and the `json_type(..., named.path || '.digest') is not null` go too. `OPEN` itself stays, other code uses it.
+  - `docs/architecture/ai-tasks-and-providers.md:13`: "lists that Item in `context` with its `id`"; delete "and `digest`"
+- Correct: why both parts are always true:
+  - The `digest` check: of the four task kinds, only a Related pick and a Tidying have a key `id` in their context, and each such object also has a required `digest` (`src/features/related/core/related-input.ts:19-26`, `src/features/catalog/core/tidy-kind.ts:32-38`). A Digest and an X link task name their Item `itemId` (`digest-kind.ts:56`, `x-intake.ts:45`).
+  - The open check: every move to `done` or `failed` sets the context to null (`src/core/ai-tasks/ai-task-lifecycle.ts:71-75`), and `json_tree` of null has no rows. `supersededTasks` also asks for an open task by itself (`:37`). The other user wakes only jobs that wait for the bot (`src/core/jobs/job-waiting.ts:137-148`).
+- Correct: what you must know for later: a future task kind that puts another thing with a key `id` into its context would be ended by mistake when that number equals the Item's. Today there is none.
+- Correct: step first: still none needed. `select count(*) from ai_tasks where state in ('done','failed') and context is not null;` shows rows that ended before d33f7b97 (#1448, 2026-12-30). If such a row is left, the only effect is that a waiting job may look again early. The check for invalid JSON in the entry then has to cover ended rows too, and it already does.
+- Tried in a copy: the files `digest-placed`, `digest-withdrawn-wait`, `ai-task-lifecycle` and all `x-withdraw-*` pass.
+- Verdict changes to: no change (delete now)
+
+### CHANGE T30-12
+- From: P09-4, P26-7, Q14-12
+- Add places:
+  - `test/x-intake-rows.ts:44-45` (`leftOut`, `post` in `ThreadRepliesSchema`): delete. The readers use only `replies`, `digest`, `revision` and `judged`; the comparison of two rows at `test/x-verify-job.test.ts:224` still works.
+  - `test/item-writers-neighbour.test.ts:42` (`Seeded.beside`) and `:209`: delete. The variable `beside` at `:198-205` stays.
+  - `test/item-writers-neighbour.test.ts:48` (`Case.script`): delete; `:189`: drop `script`; `:196`: `database.script(FULL)`. No case sets a script.
+  - `smoke/screen-checks.ts:35-38` (`jumpToComments`) and the import of `COMMENTS_TITLE` on `:3`: delete. `openReaderMenu` stays, `smoke/delete-flow.ts` uses it. The function of the same name in `web/src/reader/jump-to-comments.ts` stays too.
+- Correct: when the need ended: the last case that read `beside` went with 623d12bd (#1443, 2026-12-30); the `jumpToComments` of the smoke test lost its callers in the cut of 344f84bf (#1161, 2026-12-24) or after it.
+- Tried in a copy: typecheck and the named test files pass. The smoke test was only type-checked.
+- Verdict changes to: no change (delete now)
+
+### CHANGE T30-15
+- From: found while checking P26-7
+- Add places: once `reanchored` no longer takes `seeded`, three more things in `test/item-writers-neighbour.test.ts` have no reader:
+  - `:43` (`Seeded.held`) and `:210`: delete
+  - `:11`: import only `items`; `:12`: delete the import of `HighlightRow`
+  - `:146`: shorten the name to "places the Highlights of an Item again"
+- Tried in a copy: typecheck and the test file pass.
+- Verdict changes to: no change (delete now)
+
+### CHANGE T30-16
+- From: P28-4
+- Add places:
+  - `tools/sample-instance/instance.ts:90-95` (`withoutSetupCode`): delete; `:160`: use `${stderr}`
+- Correct: why it can never match:
+  - The words "Setup code" occur once in `src`, in a `console.log` (`src/targets/node/setup-code.ts:12`). That goes to the normal output, which the sample server throws away (`instance.ts:130`). The function filters the error output.
+  - The sample server always passes `SETUP_CODE` (`:109`), and then no code is made or printed (`setup-code.ts:18-20`).
+  - It came with the first screenshot tool, 00cd0c87 (#882, 2026-11-28).
+- Tried in a copy: the sample Instance starts and answers.
+- Verdict changes to: no change (delete now)
+
+### CHANGE T30-17
+- From: Q12-15
+- Correct: the title at `test/x-thread-storage.test.ts:20` is in the entry and stays "naming only". The Reddit Item with comments in `test/noted-library.ts` is another thing, see R2-T30-7.
+- Verdict changes to: no change (stays)
+
+## New entries
+### R2-T30-1 The number `input_revision` that each AI task stores
+- Verdict: delete after a step
+- Merged from: P05-12, P14-8, P15-5
+- What it is, and which older thing it serves: every AI task must store the version of its input. For a Related pick, a Tidying, both sample tasks and every task of Claude Code or Codex, nothing reads the number. For the Grok Bot's Digest and X link task it repeats the `generation` in the same row's `context`. It is left from the time before tasks had a context (9bc69921, #39, 2026-11-06).
+- Places:
+  - `src/core/schema/ai-task-tables.ts:15` (`inputRevision`): delete
+  - `src/core/ai-tasks/ai-task-text.ts:22` (`sentRepliesCleared`): `json_extract(${aiTasks.context}, '$.generation') = ${generation}`
+  - `src/features/x/core/x-intake-writes.ts:21-26` (`IntakeTask`): drop `"inputRevision"`, add `generation: number`; `:36` (`intakeLive`): `generation: task.generation`
+  - `src/features/x/core/x-intake-answer.ts:37-41` (`intakeTaskOf`): read the context with `parsedJson(IntakeContextSchema, task.context ?? "")`, return null when it is null, and add `generation: context.generation`; import both names
+  - `src/features/ai/core/ai-kind-types.ts:21` (`BotAsk`): delete
+  - `src/features/ai/core/bot-task-start.ts:20` (`BotTaskStart`) and `:83`: remove
+  - `src/features/ai/core/ai-task-writes.ts:29` (`NewTask`): remove
+  - `src/features/ai/core/bot-task-kind.ts:32,34` (`startOf`): remove
+  - `src/features/ai/core/ai-tasks.ts:48,56` (`startTask`): remove; `:81-84` (`TaskInput`): delete; `:90,98,106`: `input: string`; `:122`: drop the argument; `:126`: `text: input`
+  - `src/features/ai/core/ai-kind-model.ts:56`: pass `prepared.input`
+  - `src/features/ai/core/verify-model.ts:33`: pass `VERIFY_INPUT`
+  - `src/features/ai/core/bot-verify-task.ts:19`, `src/features/related/core/related-kind.ts:46`, `src/features/catalog/core/tidy-kind.ts:205`, `src/features/digest/core/digest-kind.ts:63`, `src/features/x/core/x-intake.ts:47`: delete the line
+  - Tests, remove the column and its value: `test/bot-task-rows.ts:47`, `test/write-order.test.ts:31`, `test/digest-placed.test.ts:234-235`, `test/digest-state.test.ts:169`, `test/grok-bot-provider-fixtures.ts:111`, `test/x-withdraw-order.test.ts:54,56`, `test/provider-change-reopens.test.ts:178`, `test/digest-withdrawn-wait.test.ts:44`, `test/ai-task-lifecycle.test.ts:73`, `test/related-pick-tasks.ts:11,20`
+  - `test/ai-task-texts.test.ts:38,63`: give `context: '{"generation":0}'` and `'{"generation":7}'` in its place
+  - `migrations/0000_library.sql:77` and the snapshots in `migrations/meta`: go with the new baseline. Do not edit them.
+- Proof:
+  - A search for `inputRevision` and `input_revision` in the whole tree finds two readers. `sentRepliesCleared` looks only at tasks of the kind `digest`, and `intakeLive` only at X link tasks.
+  - Both kinds store the same number in the context: `digest-kind.ts:55-63` and `x-intake.ts:45-47`.
+  - A Related pick is judged by `versionsHold`, a Tidying by `filedAs`, both from the context.
+  - The table is in no Export (`test/backup-tables.test.ts:50`).
+- What you tried to save it:
+  - A Digest task of Claude Code or Codex has no context, so the comparison gives null. That changes nothing: its `inputs` is empty from the start (`ai-tasks.ts:55`), and for an ended task the whole condition is still false, so its text is still cleared.
+  - An X link task with an unreadable context. It is answered with "closed" then. Today's build always writes a readable one.
+  - The smaller change that the finders propose, a column that may be empty. It keeps a second copy of a number that the row already has, so the column can go whole.
+- Must keep working, and how to check it: a late answer for an older text is refused, and a removed reply leaves the stored texts. Run `test/ai-task-texts.test.ts`, `test/provider-change-reopens.test.ts`, `test/x-intake-stale.test.ts`, `test/x-intake-answer.test.ts`. In a copy without the column they pass, with the 90 other files on AI tasks, X and Digests.
+- Step first: the column leaves the database with the new baseline and the one-time conversion, which does not copy it. No value has to be saved. Let open tasks of the Grok Bot end before the update: `select id, kind from ai_tasks where state in ('running','reported');` should be empty. The code and the schema must change in the same release, because the column refuses an empty value.
+- Goes before or with: the other schema changes (T01-1), best together with R1-T25-3, which removes another column of the same table. T24-4 shortens the same context and keeps `generation`.
+- Rough lines that go: 20
+
+### R2-T30-2 The task kind in the two questions about an X link's bot task
+- Verdict: delete now
+- Merged from: P05-10
+- What it is, and which older thing it serves: two functions find the Grok Bot task of a fetch job by the job's id and then also compare its kind with `x_intake`. The comparison is always true. No older version is known behind it.
+- Places:
+  - `src/features/ai/core/bot-task-rows.ts:37,40` (`hasRunningTask`): drop the parameter `kind` and `task.kind === kind`
+  - `src/features/ai/core/bot-task-rows.ts:43,46` (`latestTaskTimedOut`): drop the parameter and `and ${aiTasks.kind} = ${kind}`
+  - `src/features/x/core/x-intake-state.ts:9,13`: drop the argument; `:3`: delete the import of `X_INTAKE_TASK`
+- Proof: each function has one caller, and both callers pass the id of a fetch job (`x-reader.ts:98`, `x-source-reader.ts:74`). A fetch job starts an AI task only through `xIntakeKind.attempt` (`x-source-reader.ts:64`). A Digest, a Related pick and a Tidying run under their own jobs, and sample tasks have no job. The form is from ebd81628 (#1289, 2026-12-26).
+- What you tried to save it: a Restore that gives an old job id to another job. Its start deletes every AI task (`src/features/backup/core/restore-start-clearing.ts:18`), and no task can begin while it runs. So no task meets a foreign job.
+- Must keep working, and how to check it: a pasted X link waits for the open bot task, and a silent bot gives the note "timed out". The `test/x-intake-*.test.ts` and `test/bot-*.test.ts` files pass without the parameter.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1, and parts of 6
+
+### R2-T30-3 "Has no answer yet" in the first expiry of AI tasks
+- Verdict: delete now
+- Merged from: P14-7
+- What it is, and which older thing it serves: a sweep ends tasks past their deadline that no job of the Grok Bot watches. It leaves out those that already have an answer. Today such a task is never open. It is dead code, with no proven older version behind it.
+- Places:
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:224` (`expireAiTasks`): delete `isNull(aiTasks.answeredAt),`; `:1`: keep the import of `isNull`, the next line uses it
+  - `test/ai-task-lifecycle.test.ts:199` and `:206` (`from` of "a passed deadline of a model" and "... of the bot without a job"): `OPEN`
+- Proof: the branch covers two groups.
+  - Tasks without a job: an answer ends them in the same write (`answeredAiTask`, `:113-120`, uses `answerWithoutJob`, which goes to `done`).
+  - Tasks of Claude Code or Codex: nothing sets `answeredAt` on them. Its two writers are the answers of the Grok Bot (`bot-task-rows.ts:68`, `x-intake-writes.ts:54,64`), and only a task with a callback hash gets there.
+  - The sweep moves only open tasks (`:38`).
+- What you tried to save it: an answered task that waits for its job. It has a job and belongs to the bot, so the next line (`:225`) already leaves it out. The second branch, one day later, stays (T16-8).
+- Must keep working, and how to check it: `test/ai-task-lifecycle.test.ts` passes with the two changed cases.
+- Step first: none. If a row of an older build were open and answered without a job, it would only end earlier.
+- Goes before or with: T30-4 changes the same test
+- Rough lines that go: 1
+
+### R2-T30-4 The header `X-Frame-Options` beside `frame-ancestors 'none'`
+- Verdict: delete now
+- Merged from: P34-7, P36-5
+- What it is, and which older thing it serves: `X-Frame-Options: DENY` stops other pages from showing Threadsift in a frame. The content policy on the same answers already does that. The old header only helps browsers that do not know `frame-ancestors`. It serves no older Threadsift.
+- Places:
+  - `src/http/web-headers.ts:36` (`DOCUMENT_HEADERS`): delete
+  - `src/http/response-headers.ts:18` (`HEADERS.file`): delete
+  - `tools/worker-headers.ts:26`, `src/targets/node/web-routes.ts:27` and `smoke/document-checks.ts:64` read `DOCUMENT_HEADERS` and follow by themselves
+- Proof: both answers that carry the header also carry an enforced `frame-ancestors 'none'` (`web-headers.ts:16,32`, `response-headers.ts:17`). The CSP specification tells a browser that enforces this directive to ignore `X-Frame-Options`. The supported browsers are Baseline Widely available (`AGENTS.md:56`), and the directive is far older than that. Added by 1e87b51d (#479, 2026-11-16) from a general list of headers; the commit names no browser.
+- What you tried to save it: an answer that has the old header but no policy. There is none. What is left is a proxy or browser add-on that strips the content policy and keeps the other header; the repository names no such setup.
+- Must keep working, and how to check it: a page that puts Threadsift, a stored file or an Export download into a frame is refused. In a copy an answer for a stored file still carries the policy. I did not try a frame in a browser. Run the smoke test, which checks the headers of the page.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2. An outside security scanner may complain that the header is missing.
+
+### R2-T30-5 Impeccable switches in the settings for Codex
+- Verdict: unsure
+- Merged from: P15-10
+- What it is, and which older thing it serves: four variables keep the design skill Impeccable from contacting its maker's service. They came for the copy of the skill in this repository, which Codex read through the link `.agents/skills/impeccable`. That copy is gone.
+- Places:
+  - `.codex/config.toml:1-3` (`[shell_environment_policy]`, its `set` line and the empty line): delete, if unused. The server `x-docs` below stays.
+  - `.claude/settings.json:8-11` has the same four and stays, because the plugin is switched on for Claude Code (`:22`)
+- Proof: added with 7073d7dc (#792, 2026-11-26) and 45209431 (#1149, 2026-12-24). 5a4f4fcb (#1430, 2026-12-29) removed the copy. Codex now gets only `layout-check` from the repository.
+- What you tried to save it: `AGENTS.md:56` tells every agent, so also Codex, to load the `impeccable` skill. If it is installed for your user account, Codex runs it in this folder, and the public source of the plugin still reads all four variables. By the repository's own earlier note they matter only when someone is signed in to an Impeccable account.
+- Must keep working, and how to check it: no design data of this project goes to that service.
+- Step first: none
+- Missing fact: whether Codex on your machines has the skill. On each one run `zsh -ic 'ls -d ~/.codex/skills/impeccable ~/.agents/skills/impeccable'` (untested), and look at the list of skills in Codex. If neither has it, delete the lines.
+- Rough lines that go: 3
+
+### R2-T30-6 The ignore line for `hook.pending.json`
+- Verdict: delete now
+- Merged from: P27-11
+- What it is, and which older thing it serves: `.gitignore` names two files of the Impeccable hook. Nothing writes the second one any more.
+- Places:
+  - `.gitignore:12` (`.impeccable/hook.pending.json`): delete
+  - `.gitignore:11` (`.impeccable/hook.cache.json`): stays
+- Proof: the public contract of the plugin says of `hook.pending.json`: "only ever deleted by hook-admin reset; never written" (`docs/CLI-CONTRACT.md` in pbakaus/impeccable, both at commit d2467a4d, which was the last copy here, and on main today). Added with fd7ca2b5 (2026-11-04).
+- What you tried to save it: both lines, because d320395e (#1160) only removed the hooks that this repository set up itself. The plugin is on again since 5a4f4fcb (`.claude/settings.json:22`), it brings its own hooks (`plugin/hooks/hooks.json`), and `.impeccable/config.json` switches them on. They write `hook.cache.json`. So that line has a current use, and only the other one goes.
+- Must keep working, and how to check it: `git status` stays clean after an agent edits a page.
+- Step first: none. If an old `.impeccable/hook.pending.json` still lies in your working copy, delete it: `git status` then no longer hides it.
+- Goes before or with: nothing
+- Rough lines that go: 1
+
+### R2-T30-7 A Reddit Item with comments in the test library for notes
+- Verdict: delete now
+- Merged from: Q12-15 (its second half; the test title is T30-17)
+- What it is, and which older thing it serves: the library that tests hostile text in exported notes gives its comments to a Reddit post. A Reddit Item has no comments since 1a54df54 (#1438, 2026-12-30).
+- Places: `test/noted-library.ts:31` (`ROWS.items`): swap the two kinds, `item(1, "x-post", "x")` and `item(3, "reddit-post", "reddit")`. Then Item 1 fits its comments and its X author, and a Reddit post is still tested.
+- Proof: the comments and the X author in `test/table-rows.ts` belong to Item 1. The mix only works because the helper switches foreign keys off (`test/noted-library.ts:116`).
+- What you tried to save it: that the test needs a comment on Reddit. It needs a note that shows comments, and the X post gives that.
+- Must keep working, and how to check it: `test/note-hostile-text.test.ts` passes after the swap, and it still finds every column that it must show.
+- Step first: none
+- Goes before or with: T23-2 and T23-7 change line 34 of the same file
+- Rough lines that go: 1 changed

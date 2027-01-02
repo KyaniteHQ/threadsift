@@ -1,0 +1,39 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 2
+
+# T26, hunt round 4
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted.
+
+## Covered
+- H12-25 -> R1-T26-1 (stays. Its open question was run there: after a deploy that Cloudflare refuses for a slow start, `cf` can still write into `.wrangler`)
+- P16-5 -> T07-3 (all places. Its smaller step, which keeps the code `other-release` and removes only the first parse, is what T07-3 does. "Delete now" stays right)
+- P16-9 -> R2-T26-1 (all places. Its "unsure" is the loss that the entry names, and its step is not needed: a zip that lists empty files was restored there after the change)
+- P35-7 -> T26-7
+- Q13-4 -> T26-3 (it says "removal"; "my choice" stays right because of the one use the entry names, a renamed Worker)
+- Q2-21 -> T26-3
+- U6-16 -> T26-3
+
+## Changes to known entries
+None.
+
+## New entries
+### R4-T26-1 The JUnit report of the core tests in CI
+- Verdict: stays
+- Merged from: P33-4
+- What it is, and which older thing it serves: each of the four test jobs writes its results into a file and uploads it for 7 days. The finder took it for a leftover of the earlier test runner.
+- Places, all unchanged: `.github/workflows/check.yml:59-68`; `vitest.config.ts:8`, `:27`, `:29`. Only the upload after a run that passed is a separate question: P33-3, in the file of T05.
+- Proof: 4c81e6ad (#737, 2026-11-21) added it to "attach them if check fails", so that a person or an agent can read the failures of a run. 157ee3cf (#1169, 2026-12-24) moved it to Vitest on purpose. A failed run of today's build writes it, and it serves no older version.
+- What would be lost without it: the failures of a run as one file, with the output and the time of each test. Ran: the log of Vitest shows the same message and place of a failure, but not the time of each test.
+- What you tried to save the finder's side: no tool and no doc reads the file. But a report for a person needs no reader in the repository, and this is no second path that can never run. If you never open it, you can delete these lines at any time without a step; that is tidying, not old support.
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T26-2 The record `release-pushed-*` in the release workflow
+- Verdict: stays
+- Merged from: P33-11
+- What it is, and which older thing it serves: before the start check, a release run stores the digest of the image it has just pushed, once per attempt. No later step reads it.
+- Places: `.github/workflows/release.yml:140-144`: keep. The step before it (`:132-139`) stays in any case, because `release-checked-*` uploads the same folder.
+- Proof: 17cbeb07 (#557, 2026-11-17) added it on purpose: "Record pushed digests per attempt before runtime checks and publish from separate checked artifacts". The current case is a release whose start check or smoke fails. The image is then already in the registry without a tag, and this record names it. `release-checked-*` does not exist in that case.
+- What you tried to save the finder's side: the log of the run should show the digest too, so the record is a convenience. That is no reason to call it old: it came with the first form of this workflow and serves today's releases.
+- Step first: none
+- Rough lines that go: 0

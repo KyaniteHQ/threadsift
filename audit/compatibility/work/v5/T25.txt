@@ -1,0 +1,56 @@
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 25, hunt round 4
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted.
+
+## Covered
+- P02-16 -> R1-T25-2 (the answer), R1-T25-3 (the column) and T25-5 (the X API half)
+- P22-4 -> T25-9 (all places; `content: null` stays for Reddit there too)
+- P24-9 -> T30-12 (`test/source-rules.test.ts:73`)
+- P24-10 -> T25-15 (stays. Its open question is answered there: the two install targets give the same characters today, but Cloudflare changes its runtime by itself. The tests `test/name-identity.test.ts:14,53-58` stay with the code)
+- Q12-20 -> T25-15 (stays. "My choice" does not win over that case. The finder names the harm himself: a Restore could refuse the row)
+
+## Changes to known entries
+None.
+
+## New entries
+### R4-T25-1 Dates in the `Retry-After` header
+- Verdict: delete now
+- Merged from: H06-16 (wider: all three date forms, not only the two old ones)
+- What it is, and which older thing it serves: a reader for a wait that a site gives as a date instead of a number of seconds. It was written for several sites. Two of them, Reddit and the AI Providers called over HTTP, are gone since 30 December 2026. GitHub is the only one left, and it gives seconds. A dead fallback.
+- Places:
+  - `src/core/kernel/retry-after.ts:10-77` (`IMF_FIXDATE`, `RFC850_DATE`, `ASCTIME_DATE`, `MONTHS`, `TWO_DIGIT_YEAR_WINDOW`, `CENTURY`, `DigitsSchema`, `DateFieldsSchema`, `twoDigitYearOf`, `httpDateAt`): delete
+  - `src/core/kernel/retry-after.ts:1` (import of `z`): delete
+  - `src/core/kernel/retry-after.ts:79-85` (`retryAfterMs`): without the parameter `now`; `const wait = wholeMillisecondsOf(header?.replaceAll(OUTER_BLANKS, "") ?? "");` and the return as it is
+  - `src/features/github/core/github-rate-limit.ts:34`: `retryAfterMs(value)`
+  - `test/kernel-reads.test.ts:201-215` ("is read from a number of seconds and from each way to write a date"): keep `"300"` and `"soon"`, delete the three dates and the past date
+- Proof:
+  - A search for `retryAfterMs` finds one caller, `retryAfterAt` in `github-rate-limit.ts:33-37`. It is reached only for an answer from `https://api.github.com` (`src/features/github/core/github-api.ts:53`) that says it is a rate limit.
+  - GitHub's page "Rate limits for the REST API" says: "If the `retry-after` response header is present, you should not retry your request until after that many seconds has elapsed." Its page on best practices says the same. Read on 1 January 2027.
+  - History: 9027e347 (#675, 2026-11-20) wrote the reader for GitHub, the Vault mirror and Reddit. 08148083 (#1035, 2026-12-13) added the HTTP Providers. 1a54df54 (#1438) and 6a584e54 (#1439), both 2026-12-30, removed the Reddit and the Provider callers.
+- What you tried to save it:
+  - The HTTP standard (RFC 9110) tells a recipient to accept all three forms. That is a rule for clients of any server; this one talks to a single server that documents its form.
+  - GitHub sends a date after all. Then the header counts as missing. The wait is the reset time if GitHub names one, otherwise 60 seconds, and 120 after the next refusal (`limitedUntil`). Nothing breaks.
+  - A proxy in between: its own answer does not carry GitHub's headers or its message about the secondary limit, so it never gets this far.
+- Must keep working, and how to check it: seconds in `retry-after`, `rateLimitResetAt`, and `OUTER_BLANKS`. Ran with the change: the type check, oxlint on the changed folders, `test/kernel-reads.test.ts`, `test/github-answers.test.ts` and `test/github-settings.test.ts`. All passed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 75, and 10 in the test
+
+### R4-T25-2 The smoke test accepts the card title "Refreshed" for a second paste of an X link
+- Verdict: delete now
+- Merged from: P36-6
+- What it is, and which older thing it serves: the smoke pastes an X link twice and accepts two titles on the card. The second title needs an X post that was read. The container could do that without a setup step in Threadsift only while it had the reader with the Grok command line. That this was the reason is an inference; the commits do not say it.
+- Places:
+  - `smoke/saved-page-flow.ts:91-93` (`pasteXLink`): `await expect(cardTitle(page, CARD_TITLES.unchanged)).toBeVisible();`
+- Proof:
+  - The card says "Refreshed" only when `item.fetch === "ok"` (`web/src/paste/paste-card.ts:123-124`). In this step the Instance is new and has no Grok Bot and no X API token, so `xReader` answers "not requested" (`src/features/x/core/x-reader.ts`, `NO_READER`; `x-source-reader.ts`). There is no other way to read an X link.
+  - `pasteXLink` is used only in `smoke/smoke.spec.ts:36`, not in the live tests.
+  - The line came with 42d1a11d (#813, 2026-11-27). c8dedb30 (#1002, 2026-12-10) removed the command line reader.
+  - Ran: the first smoke test on the target `node` with Chromium passes without the alternative. The container and the Worker were not run; they use the same reader code.
+- What you tried to save it: a read that is still open when the card appears. The card then shows its "reading" state, and afterwards "unchanged".
+- Must keep working, and how to check it: the title `refreshed` in the app, for websites and for X with a reader. Run `devenv tasks run smoke:worker` and `smoke:container`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2

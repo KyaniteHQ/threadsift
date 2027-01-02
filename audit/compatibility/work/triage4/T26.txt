@@ -1,0 +1,130 @@
+<!-- nearest known entries: T26-4, T26-3, T05-9 -->
+### P05-8 Variables for Wrangler in the Worker build check
+- Kind: removal
+- What / which older thing it serves: `WRANGLER_HIDE_BANNER` and `WRANGLER_SEND_ERROR_REPORTS` set up the Wrangler command line, which the check ran before commit 13e91943 moved it to `cf`.
+- Places: `tools/check-worker-build.ts:22,24`
+- Proof: The check starts `pnpm exec cf deploy --dry-run`. In the installed tree no JavaScript file of any package holds either name (searched all of `node_modules/.pnpm`; the only hit is a source map of the Vitest plugin). `CF_SEND_TELEMETRY` (`cf/dist/run-a3983509.mjs`) and `CLOUDFLARE_CF_FETCH_ENABLED` are read by `cf` 1.4.0 and stay.
+- Needs a step first: none
+
+<!-- nearest known entries: T26-4, T05-9, R2-T30-5 -->
+### P05-9 `WRANGLER_SEND_METRICS` in the same check
+- Kind: unsure
+- What / which older thing it serves: the older name of the telemetry switch, set beside `CF_SEND_TELEMETRY`.
+- Places: `tools/check-worker-build.ts:25`
+- Proof: `cf` 1.4.0 names both variables next to each other in `cf/dist/run-a3983509.mjs`. The other three places of the repository that run `cf` set only `CF_SEND_TELEMETRY=false` (`tools/live-deploy.sh:8`, `devenv.nix:105`, `test/d1-migrations.test.ts:28`), which speaks for removal. I did not run the command to prove that the first name alone is enough.
+- Needs a step first: none
+
+<!-- nearest known entries: T26-5, T08-12, T05-7 -->
+### P05-10 Forms of the old command line in the migration check
+- Kind: removal
+- What / which older thing it serves: the pattern `MIGRATION` also finds `d1 execute --file` and `drizzle-kit migrate` or `push`, and the test uses `wrangler d1 migrations apply db --remote`. `d1 execute` is a Wrangler command.
+- Places: `tools/checks/automation.ts:26` (second and third alternative); `test/check-automation.test.ts:81`
+- Proof: `cf` 1.4.0, the only Cloudflare command line that the repository runs, has no `d1 execute` in its command list (`cf/dist/_meta/commands.json` lists `d1 query` and `d1 migrations apply`). No script, workflow or doc uses `d1 execute`, `drizzle-kit migrate` or `drizzle-kit push`; `drizzle-kit` serves only `generate` (`AGENTS.md:14`).
+- Needs a step first: none
+
+<!-- nearest known entries: T26-3, T05-14, T05-9 -->
+### P06-8 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: Two variables that let a deploy use a database and a bucket whose names do not follow the Worker. They serve Workers that an earlier build set up under other names.
+- Places: `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-69` and the stubs at 73-74; `docs/guides/self-hosting.md:234`
+- Proof: Today's build names each resource after its Worker, and `cf deploy` creates them under these names, so an install that starts empty never has others. Before, the names were free: they stood in `wrangler.jsonc` and then in `cloudflare.names.json` (commit 10a9d8e9, #1213). Commit b51bfc0e (#1221) replaced that file by the two variables. The changelog gives the same reason ("when yours have other names, give them on each deploy"), and the guide describes them only under Update. The test calls its values `old-library` and `old-files`. What is lost: a deploy onto an existing database or bucket with a name of its own. The live demo ignores both variables already.
+- Needs a step first: the owner compares the names of the D1 database and the R2 bucket of each of his own Workers with `<worker>` and `<worker>-files`. If one differs, he first moves that Instance with an Export and a Restore. Otherwise the next deploy binds an empty library.
+
+<!-- nearest known entries: T26-3, R1-T26-1, T26-4 -->
+### P09-5 `.wrangler` in the ignore files
+- Kind: removal
+- What / which older thing it serves: The working folder of Wrangler, which the repository no longer uses.
+- Places: `.dockerignore:20`; `.gitignore:21` (outside the share)
+- Proof: 13e91943 and 5ab47c6f (#1269) replaced Wrangler with cf, whose folder here is `.cloudflare` (`playwright.config.ts:73,99`, `vitest.worker.config.ts:12`). No repository file writes or names `.wrangler`. In the installed cf 1.4.0 the only hit is the path `.wrangler/deploy/config.json`, which looks like a read; I did not run cf to confirm that it never writes there.
+- Needs a step first: Delete leftover `.wrangler` folders in checkouts, or they appear as untracked files and enter the Docker build context.
+
+<!-- nearest known entries: R2-T26-1, R1-T10-3, R2-T10-9 -->
+### P10-4 An empty record file for each table without rows
+- Kind: removal
+- What / which older thing it serves: The first Export wrote `records/<table>.1.jsonl` with 0 bytes "so every included table has a file" (706087d0). Nothing of today's build uses these files, and Restore has special cases only to skip them.
+- Places: `src/features/backup/core/export-record-files.ts:55`, `:58-59`, `:68-71` (`finished`, `ended`, `new Uint8Array(0)`); `finished` in `src/features/backup/core/export-slice.ts` (`Progress`, `takeRows`, `startOf`); the exceptions in Restore at `src/features/backup/core/restore-check.ts:136` (`entry.size === 0 ||`) and `src/features/backup/core/restore-record-entries.ts:23`, `:28`, `:43` (`holdsRows`)
+- Proof: The manifest names every table whether or not it has a file (`manifestFile` maps over `BACKUP_TABLES` and uses `{ files: 0, rows: 0 }` by default). Restore asks that the table is named (`restore-check.ts:67`), that the listed files exist and that the row counts match; `files: []` with `rows: 0` passes all three. No test or doc asks for the empty file. A table with files and no rows cannot occur afterwards, so `holdsRows` has nothing left to separate.
+- Needs a step first: if the three Restore exceptions go too, a zip that an earlier build made is refused (`format`). Take a fresh Export after the update. The Export side alone needs nothing.
+
+<!-- nearest known entries: T26-6, R2-T26-2, T14-1 -->
+### P13-10 `cron` of the scheduled handler
+- Kind: removal
+- What / which older thing it serves: `ScheduledController` and the parameter `_controller` carry the cron expression through two files, and no code has ever read it. Dead code, not tied to an older version.
+- Places: `src/targets/worker/handlers.ts:25-27,70`; `src/targets/worker/index.ts:1,9-10`; the argument in `test-worker/built-worker.test.ts:142` and its type in `test-worker/bindings.d.ts:13`
+- Proof: `cloudflare.config.ts:44` has one schedule, so there is nothing to tell apart, and `scheduled` uses only `env`. Cloudflare passes the controller by position, so `index.ts` must keep an unused first parameter. Only the type, its field and the pass-on to `handlers.ts` can go.
+- Needs a step first: none
+
+<!-- nearest known entries: T26-2, T07-4, T07-3 -->
+### P23-4 The manifest is parsed twice, first only for its `migration`
+- Kind: removal, my choice
+- What / which older thing it serves: a zip whose manifest has the shape of another release. The loose first parse lets such a zip get the code `other-release` instead of `format`.
+- Places: `src/features/backup/core/restore-check.ts:24,50-59` (`ReleaseSchema`); `test/restore-check-variants.ts:119-130`
+- Proof: every manifest of today's build passes `ManifestSchema` (`export-format.ts:34-46`), which holds `migration` too, so one parse and the same comparison give the same result for a zip of this shape.
+- What he loses: a zip with another manifest shape is refused with `format` and its general text, not with the advice to use the release that made it. The refusal stays, and so does `other-release` for a manifest of today's shape.
+- Needs a step first: none
+
+<!-- nearest known entries: T26-3, T05-14, R1-T26-2 -->
+### P26-2 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`, for resources named before the `cf` deploy
+- Kind: removal
+- What / which older thing it serves: They let a deploy bind a D1 database and an R2 bucket that do not carry the Worker's name. Only an Instance made while `wrangler.jsonc` or the earlier deploy tool named the resources has such names.
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234` (whole paragraph); `test/cloudflare-config.test.ts:64-81` (values `old-library`, `old-files`).
+- Proof: Today's build names both after the Worker (`name`, `${name}-files`), for the button and for a checkout (`docs/guides/self-hosting.md:177`, `:205`), so a deploy of this build never creates other names. The commit that added the variables (b51bfc0e, #1221) called its test "keeps the database and bucket that an older Instance names". #1400 only reworded that title to "uses the database and bucket that the environment names" and removed the guide section "Move an older GitHub copy to `cf`", the other place that used them. What is lost is the choice to bind an arbitrary existing database.
+- Needs a step first: on each of the owner's Cloudflare Instances, look under **Bindings** whether the database has the Worker's name and the bucket that name with `-files`. If not, move the library to a new Worker with Export and Restore before the variables go, or the next deploy starts with an empty library.
+
+<!-- nearest known entries: T26-10, T05-13, R1-T26-2 -->
+### P30-11 Guide step for a GitHub copy without the update workflow
+- Kind: unsure
+- What / which older thing it serves: step 3 of the Cloudflare update guide tells the owner of a copy to add `update-from-upstream.yml` by hand. A copy made before 0b41303f (#566) lacks the file.
+- Places: `docs/guides/self-hosting.md:242` (found through `.github/workflows/update-from-upstream.yml`)
+- Proof: the `release` branch of today holds the workflow, so a full copy of it has the file. The sentence came with 3454599e (#615), which published the deploy button. Not established: whether Cloudflare's deploy button leaves out files under `.github/workflows` when it makes the copy. If it does, the step is current behaviour and stays.
+- Needs a step first: make one copy with the button and look for the file. The workflow itself stays, because it is the normal way to update such a copy.
+
+<!-- nearest known entries: T26-3, T05-14, T08-4 -->
+### Q13-12 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: two deploy variables for Workers whose database and bucket got their names from the old `wrangler.jsonc` or `cloudflare.names.json`, not from the Worker.
+- Places: `cloudflare.config.ts:20`, `:21`; `docs/guides/self-hosting.md:234` (the whole paragraph); `CHANGELOG.md:7` ("when yours have other names…"); `test/cloudflare-config.test.ts:64` and `:71` (values `old-library`, `old-files`)
+- Proof: b51bfc0e (#1221) added them while deleting `cloudflare.names.json` and `tools/update-names.sh`. Its guide text told owners of an older GitHub copy to read the old names under Bindings. Every install made by today's config gets `<worker>` and `<worker>-files`, and no other place reads the variables.
+- Needs a step first: the owner looks at the bindings `DB` and `FILES` of each of his Workers. If a name differs, he moves that library first. Otherwise the next deploy binds a new, empty library, while the old resources stay in the account. He would also lose the free choice of names, for example to point a Worker at a database created under another name.
+
+<!-- nearest known entries: T26-4, T05-9, T05-10 -->
+### Q13-14 Wrangler's variables in the Worker build check
+- Kind: removal
+- What / which older thing it serves: three environment variables for the `wrangler` command, which 5ab47c6f (#1269) dropped.
+- Places: `tools/check-worker-build.ts:22` `WRANGLER_HIDE_BANNER`, `:24` `WRANGLER_SEND_ERROR_REPORTS`, `:25` `WRANGLER_SEND_METRICS`
+- Proof: I searched the installed `cf` 1.4.0, `miniflare` and the Cloudflare packages. Nothing there reads the first two. `cf` reads `WRANGLER_SEND_METRICS` only when `CF_SEND_TELEMETRY` is unset, and line 23 sets that.
+- Needs a step first: none. `WRANGLER_OUTPUT_FILE_PATH` in `tools/live-deploy.sh:56` is different: `cf` reads it, and it stays.
+
+<!-- nearest known entries: T26-5, T08-12, T05-10 -->
+### Q13-15 Wrangler commands in the check for early migrations
+- Kind: removal
+- What / which older thing it serves: the check also looks for `d1 execute … --file`, and its test uses a `wrangler d1 migrations apply … --remote` line.
+- Places: `tools/checks/automation.ts:26` `MIGRATION`, middle alternative; `test/check-automation.test.ts:81`
+- Proof: nothing in `docs`, `tools` or `test` runs `d1 execute`; the docs use `cf d1 raw` and `cf d1 query`. The command list of the installed `cf` 1.4.0 (`cf d1 --help`) has no `execute`. It is a command of Wrangler, which is gone. The parts `migrations apply` and `drizzle-kit` stay. After removal, a script with the old command fails because `cf` does not know it. The test line becomes the `cf` form.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T26-1, R1-T10-3, T10-1 -->
+### Q2-23 Record files without content for empty tables
+- Kind: unsure
+- What / which older thing it serves: an Export writes an empty `records/<table>.1.jsonl` for a table without rows. The reader has two rules to pass over it. It dates from the first Export (706087d0), before the manifest listed each table with its columns (b18827cf).
+- Places: `src/features/backup/core/export-record-files.ts:59,68-71` (`ended`, `new Uint8Array(0)`, and the argument `finished`); `restore-record-entries.ts:23-28,43` `holdsRows`; `restore-check.ts:136` (`entry.size === 0 ||`).
+- Proof: `files: []` with `rows: 0` passes `checkedManifest`, and Restore never opens the empty file. Missing for a proof: whether the empty file is wanted so that a person who opens the zip sees each table.
+- Needs a step first: none.
+
+<!-- nearest known entries: T26-3, T05-14, T05-9 -->
+### Q2-24 Own names for the Cloudflare database and bucket
+- Kind: removal, my choice
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` point a deploy at a D1 database and an R2 bucket that do not carry the Worker's name. Today's deploy always creates them with that name, so others come from an Instance made before #1221 or by hand.
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234`; `test/cloudflare-config.test.ts:65-74` (the values are `old-library` and `old-files`).
+- Proof: with an empty account neither variable is needed. An owner who prefers other names today would lose the option too.
+- What he loses: an update in place of an Instance with other names; it then has to move by Export and Restore.
+- Needs a step first: check the names that his Cloudflare Instance uses.
+
+<!-- nearest known entries: T26-3, T05-14, T05-9 -->
+### Q9-17 Database and bucket names from the environment
+- Kind: removal, my choice
+- What / which older thing it serves: Instances deployed before #1221, whose D1 and R2 names came from `wrangler.jsonc` and do not follow the Worker's name.
+- Places: `cloudflare.config.ts:20-21` (`THREADSIFT_DATABASE`, `THREADSIFT_BUCKET`); `test/cloudflare-config.test.ts:64-77` (`old-library`, `old-files`); `docs/guides/self-hosting.md:234`; `CHANGELOG.md` Unreleased, first point
+- Proof: Today's deploy always creates `<worker>` and `<worker>-files`. Only resources made by an older deploy, or by hand, have other names. He loses the means to point a new Worker at an existing database of another name.
+- Needs a step first: check the names of his own Cloudflare Instance. With other names the next deploy starts an empty library.
+

@@ -1,0 +1,59 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H01-9 -> T30-4 (the three executor rows); R5-T30-9 keeps the rest of those fixtures as they are
+- H05-8 -> T30-6 (it settles the doubt: the bot copies texts verbatim from X API v2 answers, and the check of the installed bot is its step). The sentence at `docs/architecture/decisions-and-evidence.md:28` records the owner's present decision about the Grok CLI, does not mention the placeholder and stays right after the removal
+- Q10-15 -> T30-12 (`signedInInstance`)
+- Q12-14 -> T28-6 and T28-7 (they win over T30-10)
+- Q14-5 -> T30-12 (`signedInInstance`)
+- Q14-6 -> T30-12, with its change of round 2 (`jumpToComments` and the import)
+- Q2-15 -> R6-T29-3 (stays, tidying only)
+- U2-6 -> T30-15, with its change of round 1 (both defaults)
+- U2-32 -> T30-15, with its change of round 3 (`own` of `childNetworkEnvironment`)
+- U5-13 -> T30-4 (the executor and the cleared texts of the finished row)
+- U5-16 -> T30-12 (`signedInInstance`)
+- U5-21 -> T30-12, with its change of round 4
+- U5-23 -> T30-12, with its change of round 4
+- U5-24 -> T30-12, with its change of round 4
+- U5-26 -> T30-12, with its changes of round 4 (`opened`) and round 5 (`run` in `test/bot-script-tasks.test.ts`)
+- U5-27 -> T30-12, with its change of round 4
+- U5-34 -> T30-12, with its change of round 4
+- U5-35 -> T30-12, with its change of round 4
+- U5-41 -> T30-12, with its change of round 4
+- U5-43 -> T30-15, with its change of round 3
+- U5-47 -> T30-12, with its change in `k6/T22.md` (`sent`)
+- U6-16 -> T30-19. The two extra places need no edit by hand: `vite.config.ts:6-9` holds no alias, and `pnpm-lock.yaml:6052` is the package `defuddle`, which stays
+- Y03-11 -> T30-15 for `itemId` of `hasOpenJob`. The rest, `jobIsOpen`, is R7-T30-1 below
+- Y03-17 -> R5-T30-201 (the optional `responses` and its default) and R5-T29-204 (`default` at line 82; the empty list at line 79 is tidying and stays)
+- Y06-9 -> T30-13. `test/x-withdraw-order.test.ts:45` only uses the expression and needs no edit
+- Y09-8 -> T30-12, with its change of round 4 (`extra` of `addLink` and the `Json` import)
+
+Covered in part, with the rest below: Q12-20 (R5-T30-9 keeps `occupyBot`, `insertedTask` and the wrong-route case), U1-28 (`inputs` of `StartedTask` is R2-T17-1).
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T30-1 A column as the job id of `jobIsOpen`
+- Class: A (the turn queue of the connected Reddit account)
+- Verdict: delete now
+- Merged from: Y03-11 (its `jobIsOpen`)
+- What it is, and which older thing it serves: the function accepts a number or an SQL expression as the id of a job. The expression was the column `queueHead` of the Reddit account. That account and its queue are gone.
+- Places:
+  - `src/core/jobs/job-rows.ts:46` (`jobIsOpen`): `id: number`, so delete `| SQLWrapper`. The import of `SQLWrapper` at `:2` stays, because `:26-28`, `:54`, `:63` and `:68` use it.
+- Proof: a search for `jobIsOpen` in the whole tree finds the definition, one import (`src/features/x/core/x-intake-writes.ts:10`) and one call (`:36`). The call passes `task.jobId`, a `number` by `IntakeTask` (`:21-26`). ee20b5b7 (#356, 2026-11-13) brought the function for a column, f68db11f (#657, 2026-11-20) made it take both forms, and 1a54df54 (#1438, 2026-12-30) deleted the two calls with `redditAccount.queueHead`.
+- What you tried to save it: a caller in tests or tools (none); R2-T30-1, which changes the same call (it changes only the generation and keeps the numeric job id); the neighbours `hasOpenJobOf` and `openItemJobKinds`, which really get a column (`src/core/jobs/job-engine.ts:72`, `src/features/backup/core/export-records.ts:24`) and stay.
+- Must keep working, and how to check it: a bot answer for an X link whose job has ended is refused. Tried in a copy: the type check of the main project, `test/x-intake-answer.test.ts` and `test/x-intake-stale.test.ts` pass.
+- Step first: none
+- Goes before or with: T30-15 changes the function below it
+- Rough lines that go: 0 (one type alternative)
+
+### R7-T30-2 Test tasks without a job
+- Verdict: stays
+- Class C, stays (tidying only). Merged from Q12-20 (`test/ai-task-lifecycle.test.ts:119,132,207`, `test/ai-task-texts.test.ts:35-43`).
+- Tasks without a job are current: Verify starts them (`src/features/ai/core/bot-verify-task.ts:16`). Other field values in these rows would only look more real; no code, branch or case goes away.
+
+### R7-T30-3 Selecting fewer columns for the latest bot task
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U1-28.
+- `src/features/ai/core/bot-task-rows.ts:26-35` (`latestTask`) selects the whole row. Leaving out columns needs a written projection and narrower types in its place, as in R6-T30-1.

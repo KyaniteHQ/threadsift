@@ -1,0 +1,248 @@
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### P02-1 Kind name `proposals` for a Tidying (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: The Instance sends its task kind `tidy` to the Grok Bot under the name of the removed Proposals job, because the skill of an installed bot refuses a kind it does not know. It serves only the bot's older skill.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`, `docs/architecture/ai-tasks-and-providers.md:36`, `test/bot-kinds-apply.test.ts:38`, `bot/skills/threadsift/SKILL.md:61` (the kind list also names `topic_overview`, `topic_proposals` and `disagreement_proposals`, which no build sends)
+- Proof: The doc line gives the installed skill as the only reason. Proposals were removed in f83b25e0 (#1435) and `tidy` came in d33f7b97 (#1448). Once the skill in `bot/` lists `tidy`, sending `task.kind` itself does the same work. Roadmap item 3 plans it.
+- Needs a step first: yes. Put `tidy` in the skill, publish that bot release and update the owner's Grok Bot before the Instance stops renaming. Otherwise the bot refuses each Tidying.
+
+<!-- nearest known entries: T14-1, T05-7, T19-10 -->
+### P02-16 The exception for `BOT_ADDRESSES` in the agents' rules
+- Kind: removal
+- What / which older thing it serves: The rule against old builds exempts three old addresses that the installed bot script calls.
+- Places: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`."); the code is `src/http/app.ts:15-22`, the same sentence stands in `docs/architecture/extension-and-threadsift-bot.md:3`
+- Proof: The sentence only protects the old addresses. Without them it points at nothing. Roadmap item 3 plans the move of the script to `/api/v1`.
+- Needs a step first: yes. Move the bot script to `/api/v1`, publish that bot release and update the owner's Grok Bot.
+
+<!-- nearest known entries: T14-1, T14-1, T22-2 -->
+### P03-1 Old bot addresses in the app (`BOT_ADDRESSES`, `servedPath`)
+- Kind: removal
+- What / which older thing it serves: The map answers `/api/items`, `/api/items/batch` and `/api/topics` as if they were under `/api/v1`. Only the installed bot script asks there; commit fc8e5564 says so.
+- Places: `src/http/app.ts:15-23` and `:27` (`getPath`), `src/targets/node/index.ts:7,22`; the callers in `bot/scripts/threadsift.sh:31-37` (`route_of`); in this share `test/bot-bookmark-sync-harness.ts:31` reads `/api/items?url=`. Also `test/bot-script-links.test.ts:49`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, roadmap item 3.
+- Proof: The web app and the Extension call `/api/v1/...` only. The one real caller, today's script, can name the new addresses itself. Afterwards an old address gets the ordinary 404 of `app.all("/api/*")` (`src/http/app.ts:48`).
+- Needs a step first: move `route_of` to `/api/v1`, make a bot release, and let the owner's Bot install it. Without that the Bot's check, search, topics, save and bookmark sync fail.
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### P03-2 A Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy` to the kind of a removed feature, because the installed skill does not list `tidy`. The test case is named after that.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, used at `bot-task-send.ts:62` and `ai-task-read.ts:38`; `test/bot-kinds-apply.test.ts:27` (title "under the name its installed skill knows") and `:38`; `docs/architecture/ai-tasks-and-providers.md:36`; the kind list in `bot/skills/threadsift/SKILL.md:61`.
+- Proof: The store, the job and `BOT_TASK_KINDS` all say `tidy`. Nothing reads `proposals` back; only the skill's list of kinds needs it.
+- Needs a step first: name `tidy` in the skill, release the bot, and let the Bot save the new skill (it does so at the owner's next chat request, not at the update itself).
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### P04-1 `kindForBot`: a Tidying is called `proposals`
+- Kind: removal
+- What / which older thing it serves: The task kind `tidy` is renamed to `proposals`, a kind that was removed on 30 December. Only the skill of the bot release `bot-v24` needs this, because it refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; callers `src/features/ai/core/bot-task-send.ts:10,62` and `src/features/ai/core/ai-task-read.ts:7,38`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:26,38`; `bot/skills/threadsift/SKILL.md:61` lists the kinds
+- Proof: Added in d33f7b97 together with `tidy`. Nothing in the app reads the renamed word: answers are matched by the stored `ai_tasks.kind`. With a skill that lists `tidy`, `task.kind` can go out as it is. Without that skill the bot answers `task-error ... unsupported-kind`.
+- Needs a step first: a bot release whose skill lists `tidy` (and no longer `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`), installed and its skill saved on the owner's bot
+
+<!-- nearest known entries: R1-T14-1, T19-9, T17-1 -->
+### P04-13 `kind` in the webhook body of a task
+- Kind: unsure
+- What / which older thing it serves: Each webhook names the kind of its task, but the bot takes the kind from the read of the task. It is a rest of the first body, which carried the whole task.
+- Places: `src/core/contract/grok-bot-contract.ts:173-177` (`WebhookBody`), `src/features/ai/core/bot-task-send.ts:62`; `world.eventOf(task, kind)` in `test/bot-script-world.ts:99-102`
+- Proof: The script checks the shape of `kind` and drops it: `read -r id token _` (`threadsift.sh:515`); the printed kind comes from the answer (`:933`). `test/bot-script-tasks.test.ts:40-42` sends the kind `x`, and the script goes on to ask the Instance. Only the separate body `{ "kind": "ping" }` needs the field. Unsure, because the script of today refuses a body without a kind and the bot's model sees the word before it runs the script.
+- Needs a step first: a bot release whose script takes a task without `kind`
+
+<!-- nearest known entries: T14-1, T14-1, T29-1 -->
+### P04-14 Tests that call the old bot addresses
+- Kind: removal
+- What / which older thing it serves: They read `/api/items`, which answers only through `BOT_ADDRESSES`, the map for the addresses that the bot script of `bot-v24` still calls.
+- Places: `test-worker/built-worker.test.ts:121`; `test/bot-script-links.test.ts:49`. The map itself: `src/http/app.ts:15-23`
+- Proof: The route is registered as `/api/v1/items`; the line after the first place uses it. Both calls give the same answer there. `/api/items/{id}/status` in `built-worker.test.ts:113` is a current address and stays.
+- Needs a step first: none for these tests; for the map a bot release that calls `/api/v1`
+
+<!-- nearest known entries: T14-1, T14-1, T29-6 -->
+### P22-3 Test that uses the old bot address `/api/items`
+- Kind: removal
+- What / which older thing it serves: the damaged-cursor test calls `GET /api/items`, which exists only through `BOT_ADDRESSES`, the map for the bot's three old addresses.
+- Places: `test/request-rights.test.ts:59,62`; the map `src/http/app.ts:15-23`; other tests on it: `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`
+- Proof: the list route is `/api/v1/items` (`src/features/item/http/item-routes.ts:26`). Only `/api/highlights` is a real address in this test. When the map goes, `/api/items` answers no list and the test fails. Change the path to `v1/items`; the rule it tests stays.
+- Needs a step first: none for the test; the map itself waits for a bot release that calls `/api/v1`
+
+<!-- nearest known entries: T14-1, T14-1, T18-4 -->
+### P25-5 Smoke test saves through the old bot address
+- Kind: removal
+- What / which older thing it serves: The smoke helper posts to `/api/items`, which works only because `BOT_ADDRESSES` in `src/http/app.ts:15-23` maps three former addresses to `/api/v1`. The web app, the Extension and the API document use `/api/v1/items`.
+- Places: `smoke/saved-item.ts:24`
+- Proof: The route is registered only as `/api/v1/items` (`src/features/paste/http/save-route.ts:41`), and the other calls of the same file already use `/api/v1/items/{id}` (lines 44 and 68). `GET /api/items/{id}/status` in line 48 is a current address and stays. Change this line to `/api/v1/items` together with the mapping, or every smoke flow that saves an Item fails with 404. The bot's own script still uses the old addresses (`bot/scripts/threadsift.sh:31-37`), so it must change first.
+- Needs a step first: none for this line; for the mapping, a bot release with the new addresses must be installed
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### P27-2 Task kinds `topic_overview`, `topic_proposals`, `disagreement_proposals` and, after one change, `proposals` in the bot skill
+- Kind: removal
+- What / which older thing it serves: the kinds of Topic pages (`ccddf067`, #1436) and of Proposals and the weekly check (`f83b25e0`, #1435). `proposals` is today only the disguise of a Tidying for an installed skill that does not know `tidy`.
+- Places: `bot/skills/threadsift/SKILL.md:61`; the other end is `kindForBot`, `src/features/ai/core/bot-task-kinds.ts:25-27`, used in `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; the sentence in `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: today's Instance sends a bot only the kinds of `BotTaskKinds` (`digest`, `related_pick`, `tidy` renamed to `proposals`), the sample Digest and `x_intake`. No code of `src` creates the other three. `proposals` has to become `tidy` in the skill in the same step in which `kindForBot` goes; alone, neither side can go.
+- Needs a step first: for `kindForBot` and `proposals`, release and install a bot whose skill names `tidy`, and let its running tasks end; or stop using the Grok Bot during the update. The three dead kinds need none.
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### Q10-5 `kindForBot`: a Tidying sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: The installed bot skill, which knows the removed kind `proposals` but not `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `ai-task-read.ts:38`; `bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: The doc gives the installed skill as the only reason. With a skill that lists `tidy`, the function returns nothing different that is needed. `roadmap.md:27` names it too.
+- Needs a step first: release a bot whose skill lists `tidy` and install it on the owner's bot (with Q10-6 and Q10-7).
+
+<!-- nearest known entries: T14-1, T26-6, T19-1 -->
+### Q10-6 The three old addresses for the bot
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics`, from before `/api/v1`, for the bot script.
+- Places: `src/http/app.ts:15-25` (`BOT_ADDRESSES`, `servedPath`, `getPath`); `src/targets/node/index.ts:7,22` (`servedPath`); `bot/scripts/threadsift.sh` `route_of` (`check`, `topics`, `search`, `save`, `bookmarks-send`); the tests of these.
+- Proof: The bot script in this repository is the only caller, and it can use the `/api/v1` addresses of the same routes.
+- Needs a step first: as Q10-5: the new script must be installed first.
+
+<!-- nearest known entries: T14-1, T14-1, T18-4 -->
+### Q11-1 Old addresses of the bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: the server answers `/api/items`, `/api/items/batch` and `/api/topics` from their place under `/api/v1`. It serves the installed bot script, which still calls the old addresses.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27` (`getPath`); `src/targets/node/index.ts:7,22` (`getPath: servedPath`); script addresses `bot/scripts/threadsift.sh:31-34,37`. Texts: `AGENTS.md:46` ("One exception stands"), `docs/architecture/extension-and-threadsift-bot.md:3`, item 3 of `roadmap.md`. Tests that use the old addresses: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`.
+- Proof: the web app and the Extension call `/api/v1` for these three. Only the script's five routes use the old form. Afterwards the old addresses answer 404 like any unknown path. The other script addresses (`/api/ai-tasks/...`, `/api/imports/x-bookmarks-marker`, `/api/bot/install`) are the real addresses and stay.
+- Needs a step first: yes. Change the five script addresses to `/api/v1/...`, release the bot, owner's Bot updated. Then remove the server part.
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### Q11-2 Tidying sent to the bot under the name `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames today's kind `tidy` to `proposals`. It serves an installed skill that does not list `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; uses in `src/features/ai/core/bot-task-send.ts:62` and `src/features/ai/core/ai-task-read.ts:38`; `bot/skills/threadsift/SKILL.md:61`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts` (title "under the name its installed skill knows" and the assertion on `"proposals"`).
+- Proof: no stored value and no other client uses `proposals`. The rename exists only on the way to the bot. Without it, a skill that does not list `tidy` answers `unsupported-kind` and each Tidying fails.
+- Needs a step first: yes. Release a skill that lists `tidy` in place of `proposals`, and have the owner's Bot save the new skill. During the switch a Tidying may fail; the owner starts it again.
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### Q12-5 `kindForBot`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill does not know the kind `tidy`, so the Instance sends it as `proposals`, the name of a removed feature.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`; `test/bot-kinds-apply.test.ts:27`; `bot/skills/threadsift/SKILL.md:61` (also `topic_overview`, `topic_proposals`, `disagreement_proposals`, which no build sends now); `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: the Instance itself knows the kind only as `tidy`, in `JOB_KINDS` and in `ai_tasks`. Roadmap item 3 names the same removal. The script accepts any lower-case kind, and only the skill's list matters.
+- Needs a step first: release a bot skill that knows `tidy`, install it, and let open Tidyings finish. Otherwise the bot refuses the task.
+
+<!-- nearest known entries: T14-1, T14-1, T05-7 -->
+### Q12-6 `BOT_ADDRESSES` and the callers that hide behind it
+- Kind: removal
+- What / which older thing it serves: the installed bot script calls `/api/items`, `/api/items/batch` and `/api/topics`. The current addresses are under `/api/v1`.
+- Places: `src/http/app.ts:15-23,27` (`BOT_ADDRESSES`, `servedPath`), `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh:31-37`; the exception in `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`. Repository callers that use the old addresses and must move with it: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`
+- Proof: the web app, the Extension and the API skill use `/api/v1` for these three routes. After removal the ordinary 404 of an unknown `/api` path answers. Addresses such as `/api/items/{id}/status` are separate current routes and stay.
+- Needs a step first: release and install a bot script that calls `/api/v1`. An old script loses save, search, topics, check and bookmarks at once.
+
+<!-- nearest known entries: T14-1, T05-7, T18-1 -->
+### Q13-1 The rule that exempts `BOT_ADDRESSES` from "serves no older client"
+- Kind: removal
+- What / which older thing it serves: AGENTS.md and the bot page state one exception to the rule against compatibility code. It covers three old API addresses that the released bot script still calls. Roadmap item 3 and the changelog repeat it.
+- Places: `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`; `CHANGELOG.md:27` ("answer only until the next Threadsift bot"); the exempted code is `src/http/app.ts:15` `BOT_ADDRESSES`, `servedPath`
+- Proof: `/api/items`, `/api/items/batch` and `/api/topics` were moved to `/api/v1` in fc8e5564 (#1449), which added the map in the same commit, only for the installed script. The web app (`web/src/store/api.ts:71`, `web/src/paste/batch-api.ts:23`) and the Extension (`extension/lib/save-request.ts:43`) already call `/api/v1`. Without the exception sentence the rule forbids the map by itself.
+- Needs a step first: release a bot whose script uses `/api/v1`, update the owner's bot, then remove the map and all four texts together. Before that the bot's save, search and bookmark sync answer 404.
+
+<!-- nearest known entries: T14-4, T15-1, T14-1 -->
+### Q13-2 The doc rule that keeps `kindForBot`
+- Kind: removal
+- What / which older thing it serves: the doc explains that a Tidying goes to the bot under the removed kind name `proposals`, because the installed bot skill does not know `tidy`.
+- Places: `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; code `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`, used at `bot-task-send.ts:62` and `ai-task-read.ts:38`
+- Proof: added in d33f7b97 (#1448) with the new kind `tidy`. Proposals themselves are gone (`CHANGELOG.md:25`). Only the older skill needs the alias.
+- Needs a step first: release a bot skill that knows `tidy` and let the owner's bot save it. Before that, its Tidying tasks are refused.
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### Q2-19 Sending a Tidying to the Bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed Bot skill (`bot-v24`) knows no kind `tidy`, so the Instance renames it.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`; `bot-task-send.ts:10,62`; `ai-task-read.ts:7,38`; `docs/architecture/ai-tasks-and-providers.md:36`; roadmap item 3.
+- Proof: nothing in the Instance reads `proposals`.
+- Needs a step first: a Bot release that knows `tidy`, installed on his Bot.
+
+<!-- nearest known entries: T14-1, T05-7, T08-10 -->
+### Q2-20 Three old addresses for the Bot's script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are answered as the `/api/v1` ones for the installed script.
+- Places: `src/http/app.ts:15-23` `BOT_ADDRESSES`, `servedPath` and its use as `getPath`; the templates in `bot/scripts/threadsift.sh`; the exception in `AGENTS.md:46`; roadmap item 3.
+- Proof: the web app and the Extension use `/api/v1`; AGENTS.md calls it the one exception.
+- Needs a step first: the same Bot release as Q2-19.
+
+<!-- nearest known entries: T14-1, T18-1, T05-7 -->
+### Q4-1 `BOT_ADDRESSES`: three old addresses for the installed bot script
+- Kind: removal
+- What: `/api/items`, `/api/items/batch` and `/api/topics` are answered as their `/api/v1` addresses. Only the bot script up to bot-v24 calls them.
+- Places: `src/http/app.ts:15-27` (`BOT_ADDRESSES`, `servedPath`, `getPath: servedPath`), `src/targets/node/index.ts:7,22` (the outer app uses the same map), `bot/scripts/threadsift.sh:31-37` (`route_of`), `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md` item 3, `test/bot-script-links.test.ts:49`
+- Proof: The web app calls `/api/v1/...` (`web/src/store/api.ts:71`, `web/src/paste/batch-api.ts:23`), so does the Extension (`extension/lib/save-request.ts:43`), and so does the API skill (`ts()` puts `/api/v1` in front). Commit fc8e5564 (#1449) gives the bot script as the only reason. Afterwards an old address gets 404 from `app.all("/api/*")`.
+- Needs a step first: the script in this tree also still uses the old addresses. Change `route_of`, release the bot, install that release in the Grok Bot, then drop the map.
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### Q4-2 `kindForBot`: a Tidying goes out as `proposals`
+- Kind: removal
+- What: renames the kind `tidy` to the removed kind `proposals`, in the webhook body and in `GET /api/ai-tasks/{id}`, because the installed skill refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `bot-task-send.ts:62`, `ai-task-read.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md` item 3
+- Proof: Nothing but the skill text reads the word. The script passes any kind of the right shape through. The skill in this tree does not list `tidy` either, so today the name is needed.
+- Needs a step first: teach the skill `tidy`, release the bot, and confirm that the new skill is saved in the Grok Bot (a staged skill waits for a chat turn), then drop it.
+
+<!-- nearest known entries: R1-T14-1, T19-9, T14-4 -->
+### Q4-14 Bot script: `taskId` as text
+- Kind: unsure
+- What: `task-open` accepts a `taskId` that is a JSON text as well as a number.
+- Places: `bot/scripts/threadsift.sh:502-504`
+- Proof: The Instance always sends a number (`WebhookBody.taskId: number`, `webhookBodyOf` in `bot-task-send.ts:57-66`), also in the first version (f2fc4bc3, #342), and the script accepts only a number in the task answer (`:720`). What I cannot establish: the file is typed by a language model from the webhook body, and the tolerance may be there for a quoted number. No commit text says so.
+- Needs a step first: none
+
+<!-- nearest known entries: T14-4, T29-8, T16-4 -->
+### Q6-12 Test for a bot task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: It stores the retired kind `topic_proposals` by hand and checks the answer 409 to a bot that still holds such a task.
+- Places: `test/bot-task-route.test.ts:128-142`
+- Proof: No job kind with this name exists, and an `ai_tasks` row with it can come only from an older build. That a closed task answers 409 is already covered by the test just before it. Keep the `null` answer of `botKindOf` in `src/features/ai/core/bot-task-kinds.ts:29-33`: an `x_intake` task that is answered on the result route reaches it.
+- Needs a step first: none
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### Q6-13 Old kinds and the old Digest form in the bot's skill, and the kind `proposals`
+- Kind: removal
+- What / which older thing it serves: The skill lists kinds of older Instances, and its example Digest still has `summary`. The Instance renames today's kind `tidy` to `proposals` because the installed skill does not know `tidy`.
+- Places: `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`), `:121` (`"summary"`); `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`) with its uses in `ai-task-read.ts:7,38` and `bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`.
+- Proof: No code makes a task with one of the four kinds except `kindForBot`. Roadmap item 3 plans this.
+- Needs a step first: yes. Publish a bot release whose skill knows `tidy`, and wait until Settings shows that the bot and its skill run it. Without that the bot answers each Tidying with `unsupported-kind`. Changed bot files need new hashes (`bot/SHA256SUMS`, `bot/RELEASE.sha256`, `EXPECTED_BOT_RELEASE`).
+
+<!-- nearest known entries: T14-1, T18-4, T18-1 -->
+### Q6-14 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: Three addresses without `/v1` (`/api/items`, `/api/items/batch`, `/api/topics`) for the installed bot script.
+- Places: `src/http/app.ts:15-23,28` (`BOT_ADDRESSES`, `servedPath`, `getPath`); `src/targets/node/index.ts:7,22` (`servedPath`); `bot/scripts/threadsift.sh:31-34,37` (the old addresses); `AGENTS.md:46` (the exception sentence); `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`.
+- Proof: The web app and the Extension use `/api/v1`. AGENTS.md names this as the one exception until the bot's redesign.
+- Needs a step first: yes. First a bot release whose script uses `/api/v1`, installed and reported in Settings. Before that, removal stops every save, search and bookmark sync of the bot.
+
+<!-- nearest known entries: T14-1, T14-1, T18-4 -->
+### Q7-11 Three API addresses outside `/api/v1`
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/...` for the bot script.
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `:19` `servedPath`, `:27`; `src/targets/node/index.ts:7` and `:22` (`getPath: servedPath`); the exception in `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3`; the templates in `bot/scripts/threadsift.sh:31`, `:32`, `:33`, `:34`, `:37`. Also called by `smoke/saved-item.ts:24`, `test/bot-bookmark-sync-harness.ts:31` and `test/bot-script-links.test.ts:49`, which then need the new address.
+- Proof: The bot script is the only product code that calls them; the web app, the Extension and `src` do not. Afterwards the addresses answer the normal 404.
+- Needs a step first: change the script to `/api/v1`, release the bot (`tools/bot-release.sh release` and the tag) and let the Grok Bot install it.
+
+<!-- nearest known entries: T14-4, T15-1, R1-T14-1 -->
+### Q7-12 Tidying sent to the bot under the kind `proposals`
+- Kind: removal
+- What / which older thing it serves: The installed bot skill does not know the kind `tidy`, so the Instance sends the name of the removed Proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`; `src/features/ai/core/ai-task-read.ts:38`; `src/features/ai/core/bot-task-send.ts:62`; `docs/architecture/ai-tasks-and-providers.md:36`; the kinds of removed features in `bot/skills/threadsift/SKILL.md` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`) and the `summary` in its example Digest.
+- Proof: `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts`) holds `digest`, `related_pick`, `tidy` and the X link read only.
+- Needs a step first: a bot release whose skill accepts `tidy`, installed by the Grok Bot.
+
+<!-- nearest known entries: T14-4, T15-1, T14-1 -->
+### Q8-13 `kindForBot` and `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: the installed Grok Bot skill, which knows a Tidying only as `proposals` and uses three old addresses.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `ai-task-read.ts:38`, `bot-task-send.ts:10`; `docs/architecture/ai-tasks-and-providers.md:36`; the exception in `AGENTS.md:46`; `roadmap.md:27`; the address map in `src/http/app.ts:15-23`.
+- Proof: roadmap item 3 already plans both. Outside that older skill nothing reads the kind `proposals`, whose feature #1435 removed.
+- Needs a step first: release and install a bot whose skill takes `tidy` and whose script uses `/api/v1`.
+
+<!-- nearest known entries: T14-1, T05-7, T26-6 -->
+### Q9-6 Unversioned addresses for the installed bot
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are mapped to `/api/v1` for the installed bot script (#1449).
+- Places: `src/http/app.ts:15-23,28` (`BOT_ADDRESSES`, `servedPath`); `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh:27-34` (`route_of`); `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `CHANGELOG.md` Unreleased
+- Proof: The web app, the Extension and `skills/threadsift-api` call `/api/v1`. Only the script still uses the three. Without the map they answer 404.
+- Needs a step first: change `route_of` to `/api/v1`, release the bot and install it, then drop the map
+
+<!-- nearest known entries: T14-4, T15-1, T08-3 -->
+### Q9-7 `kindForBot` sends a Tidying as `proposals`
+- Kind: removal
+- What / which older thing it serves: The installed skill refuses a kind it does not know, so the new kind `tidy` goes out under the name of a removed feature.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `ai-task-read.ts:7,38`; `bot-task-send.ts` (`webhookBodyOf`); `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: The function has this one effect. The Instance stores and reads the kind as `tidy`.
+- Needs a step first: a bot release whose skill lists `tidy`, installed. Otherwise the bot answers `unsupported-kind` and Tidying fails.
+

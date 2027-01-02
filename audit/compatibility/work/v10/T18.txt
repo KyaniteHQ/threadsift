@@ -1,0 +1,32 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 18, hunt round 9
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository for the table `imports`, every symbol of the cursor, the address `/api/imports` and the words "import cursor". Nothing was run. The searches find no place that T18-1 (k8) lacks. The places that the script calls unknown are wider ranges around lines that the entry lists one by one, or wrong lines.
+
+## Covered
+- H05-2 -> T18-1
+- H08-2 -> T18-1 (`batch-paste.ts:266-295` is a wider range around the lines in the entry)
+- H10-3 -> T18-1 (`tools/checks/table-owners.json:199` does not exist, the file has 83 lines; the find itself names `:23`, and its `:199` is a line of `test/openapi.test.ts`. Both are in the entry. Says "unsure"; see the note)
+- Q11-3 -> T18-1
+- Q14-14 -> T18-3 (`HighlightsPage`, `ItemList`) and T18-1 (`ImportState`)
+- Y01-1 -> T18-1 (two of its statements are wrong, see the note)
+- Y08-5 -> T18-4 (address, field name `cursor`, word "marker") and T18-1 (reserved name); see the note
+- Y08-6 -> T18-1 (says "unsure"; see the note)
+- Y11-2 -> T18-1 (says "unsure"; see the note)
+- Y18-4 -> T18-1 (says "unsure"; see the note)
+- Y18-5 -> T18-1 (reserved name) and T18-4 (address and error text)
+- Y21-1 -> T18-1 (its open question, whether an unknown `import` is refused or ignored, is answered under "Must keep working" of the entry: ignored, unless the schema becomes a `z.strictObject`)
+
+Note on H10-3, Y08-6, Y11-2 and Y18-4, which say "unsure" because the API document offers `import` to agents. The verdict of T18-1, "my choice, delete after a step", already rests on that fact. Step 2 of the entry, the read-only query on `imports`, shows whether a script of the owner's uses it.
+
+Note on Y01-1. It says that the strict request schema would answer 400 to a caller that still sends `import`. `BatchRequestSchema` is a plain `z.object` (`src/core/contract/batch-wire.ts:15-18`); only the link inside it is strict. So the field would be ignored and the links saved, as T18-1 says. It also says that only an older bot used the cursor; the Import page did too, until 623d12bd.
+
+Note on Y08-5 and Y18-5. T18-4 is right that the address stays: it is the only one of the window (`src/features/paste/http/bookmark-window-route.ts:22`), and today's bot reads and writes there (`bot/scripts/threadsift.sh:35-36`). `BOOKMARK_IMPORT`, `BookmarkWindowWrite` and `BookmarkWindowStateSchema` (`src/core/contract/import-contract.ts:9` and `:54-62`) stay with it. Another address, field name or 409 text would be a renaming only. The refusal of the reserved name (`src/core/contract/import-contract.ts:17-19`) goes with T18-1, and stays if the cursor stays.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

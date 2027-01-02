@@ -1,0 +1,109 @@
+# Y47
+
+### Y47-1 The migration `0006_tidy.sql`
+- Kind: removal
+- What / which older thing it serves: One step of the migration chain. It ends open Exports, rebuilds `jobs` for the kind `tidy` and drops `catalog_version`, all of which only a database of an earlier build needs.
+- Places: `migrations/0006_tidy.sql:1-80`; its test `test/tidy-migration.test.ts:16` (`NEXT = "0006"`)
+- Proof: On an empty database, lines 1-7 and 32-34 find no rows, lines 9-38 rebuild a table that `0000_library.sql` and `0002_one_digest.sql` have just created, and line 80 drops a table that nothing in `src` or `test` names. What today's build needs is only the final shape of `jobs`, its indexes and triggers, `tidyings` and `tidied_items`, which one baseline creates directly. Roadmap item 1 plans that baseline.
+- Needs a step first: yes. Bring every Instance to the last migration, then rewrite its migration records to the new baseline. Older Exports can no longer be restored, so take a fresh Export and prove that it restores.
+
+### Y47-2 The CHECK of `jobs.attempt_supplied` written inside the column type
+- Kind: removal (only the special form; the rule itself stays)
+- What / which older thing it serves: `attemptSuppliedColumn` is a `customType` whose SQL type text smuggles in `constraint jobs_attempt_supplied_check check (...)`. That form exists because the column was once added to a filled table with `ALTER TABLE`.
+- Places: `migrations/0006_tidy.sql:23`; `src/core/schema/job-tables.ts:30-33` and `:60`
+- Proof: Commit b18827cf added the column with ``ALTER TABLE `jobs` ADD `attempt_supplied` integer constraint jobs_attempt_supplied_check check (...)``. SQLite can add a CHECK that way, but not as a table constraint. The later baseline and both rebuilds of `jobs` copied the form. In a baseline, a plain `integer("attempt_supplied")` with a `check("jobs_attempt_supplied_check", ...)` next to the three other checks of the table refuses the same rows. Keep the rule: only a `digest` job may hold the value.
+- Needs a step first: do it in the same change as the new baseline, because it changes the stored table SQL.
+
+### Y47-3 Selectors for CSS classes that no longer exist in the screenshot tool
+- Kind: removal
+- What / which older thing it serves: `.prose` and `.cm-text` in `savedText` are names from an earlier design. `.cm-text` was in the design kit of f83eee00; the origin of `.prose` was not traced.
+- Places: `tools/screenshots/measure.ts:42`
+- Proof: `git grep` over `web`, `design`, `extension`, `tools`, `smoke` and the HTML files finds neither class anywhere except on this line; the comment classes of today are `cm-row`, `cm-head`, `cm-fold` and so on (`web/src/reader/KeptComment.tsx`, `Comments.tsx`). Of the list, only `blockquote` can match.
+- Needs a step first: none
+
+### Y47-4 Selectors for ARIA roles that no page uses in the screenshot tool
+- Kind: unsure
+- What / which older thing it serves: `[role='button']`, `[role='tab']`, `[role='switch']` and `[role='radio']` in `controls`. They match nothing today; no earlier use was traced.
+- Places: `tools/screenshots/measure.ts:39-40`
+- Proof: No element in `web/src` has one of these roles: the roles written there are `list`, `listitem`, `group`, `radiogroup`, `img` and `alert`, and the radio groups hold native inputs, which `input` matches. It is unsure because the list may be meant as a general definition of a control, so that the tool also measures one added later.
+- Needs a step first: none
+
+### Y47-5 The state "scopes can't be read" of an agent token
+- Kind: unsure
+- What / which older thing it serves: A token whose stored scopes are not a list of known names gets its own API value `{kind: "unreadable"}` and a sentence in Settings. Besides damaged data, that is a token written by a build with other scope names.
+- Places: `web/src/settings/TokenRow.tsx:248-250`; `web/src/base/access-text.ts:200-201` (`scopesNone`); `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-54`; `test/token-scopes.test.ts` (the last `describe`)
+- Proof: `createToken` is the only writer of `agent_tokens.scopes` in `src`, and it stores a list that `CreateTokenRequestSchema` has checked. Tokens are not part of an Export or a Restore (`test/backup-tables.test.ts:37`, commit 84605e5b). So today's build alone never produces the state. It is unsure because commit 84605e5b gives damaged text as the reason: one such row used to make the whole token list answer 500. If it goes, keep `scopesOf(...) ?? []` in `tokens.ts:222` and use the same in the list: the token is still refused with 403, and the row shows no scopes.
+- Needs a step first: bring every Instance past migration 0007, which renames the scope `digest` to `change`. Then look in Settings for a token with this sentence, and revoke it.
+
+### Y47-6 The dry run of a migration, with its rollback check
+- Kind: removal, my choice
+- What / which older thing it serves: A general tool for every later update of a filled database. It applies the pending migrations to a copy, lists what changed, and can prove that a hand-written SQL file turns the copy back into the older form.
+- Places: `tools/checks/migration-compare.ts:1-212` (for the rollback only: `sequencesOf` `:66-77`, `sameText` `:171-175`, `runInTransaction` `:177-187`, `rolledBack` `:189-212`); `tools/checks/migration-dry-run.ts`; `docs/architecture/ci-releases-and-rollback.md`, "Dry run of a migration"
+- Proof: `migration-compare.ts` is imported only by `migration-dry-run.ts`, and that is named only in the guide: no script, check or workflow runs it. The repository holds no rollback SQL file. With one baseline and no older data there is nothing to compare. He loses a rehearsal of later migrations on a copy of his real library. The smaller choice is to drop only `--rollback`, which serves a return to an older build.
+- Needs a step first: keep it until the conversion to the new baseline is done, because it can rehearse that conversion on a copy.
+
+### Y47-7 Inputs of an X check that always have the same value
+- Kind: removal
+- What / which older thing it serves: `Claim` takes `reservedMicros` and `reservedDay`, but every claim passes `0` and `null`. The outcome `failed` has an optional `counts` that nobody fills. No older version was found behind them; they are dead since the check was added (337c131f).
+- Places: `src/features/x/core/x-check-state.ts:43` (the two names in `Claim`), `:102-103`, `:223` (`counts?` of `failed`); callers `src/features/x/core/x-check-batch.ts:82-83`, `src/features/x/core/x-check-manual.ts:139-140`
+- Proof: These two callers are the only ones of `claimedRun` in `src`. The real reservation comes later through `recordedRun` (`x-check-charge.ts:67`). `counts` is set only for a batch that ended as done (`x-check-step.ts:89`). Keep both columns and write the constants in `claimedRun`, because a new claim has to clear the reservation of the run before it. Keep `counts` on `done`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/x/core/x-check-state.ts:49` `jobNameOf(previous)`: reuses the job name of the last run, so that a batch job left open at X after a crash is found again (`activeOwnJob`).
+- `src/core/contract/x-api-contract.ts:102` slices `old` and `recent`: a batch that failed or timed out is split in two (`x-check-slice.ts`).
+- `src/core/schema/x-api-tables.ts:39-40` `posts`, `users`: the daily usage line compares them with X's own count (`x-api-usage.ts`).
+- `src/core/schema/x-api-tables.ts:21-23` column defaults: `saveXApiLimits` inserts a row with only its id, and `saveXApiToken` one without limits.
+- `src/features/x/core/x-api-token.ts:174` `or(holdsLimits(previous), holdsLimits(limits))`: a repeated save after a lost answer, and a second tab.
+- `src/features/x/core/x-api-usage.ts:20` `.nullish()`: the answer comes from X.
+- `src/core/contract/catalog-key.ts:4` `DOT_AFTER_I`: spelling of the capital İ in names typed today.
+- `web/src/base/filters.ts:97-109` `filtersOf`: unknown or empty values in a typed address are dropped; no old name is recognised.
+- `web/src/look/LookPanel.tsx:46` optional `masthead`: the Reader opens the panel without it (`ReaderActions.tsx:83`).
+- `web/src/settings/TokenRow.tsx:255-259` `tokenFromFailedAttempt`: a token whose creation got no clear answer.
+- `web/src/base/settings-text.ts:4` "an earlier secret key": the owner can change the key of today's build.
+- `src/features/item/core/post-text-files.ts:8` `columns: null`: a fetch that leaves the text as it is (`fetch-content.ts:18`).
+- `migrations/0006_tidy.sql:42` `jobs_by_item`: the cascade from `items` has to find closed jobs too, which the partial unique index leaves out.
+- `src/targets/node/http-server.ts:22-24` the HTTP/1 check: narrows the library's server type; it serves no old version.
+- `test/share.test.ts:71-72` requests without `Sec-Fetch-Site` or `Origin`: they are refused, not supported.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/web/src/base/filters.ts
+- read: ~/.cache/threadsift-compat/src/tools/screenshots/measure.ts
+- read: ~/.cache/threadsift-compat/src/test/loopback-server.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/saved-dates.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-state.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/ItemRow.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-thread.ts
+- read: ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-job.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/x-api-tables.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/item-insert.ts
+- read: ~/.cache/threadsift-compat/src/test/share.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-state.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-usage.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/kept-strip.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/grok-bot-tables.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/catalog-key.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/migration-compare.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/AiForm.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/highlights/HighlightGroups.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/TokenRow.tsx
+- read: ~/.cache/threadsift-compat/src/test/x-oembed/status-403.json
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/cover-excerpt.ts
+- read: ~/.cache/threadsift-compat/src/test/library-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/use-settings-action.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/settings-text.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/Wordmark.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-token.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/use-form.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/http-server.ts
+- read: ~/.cache/threadsift-compat/src/test/plan-guard.ts
+- read: ~/.cache/threadsift-compat/src/web/src/look/LookPanel.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/library/ItemGroups.tsx
+- read: ~/.cache/threadsift-compat/src/test/x-thread-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/paste/many-text.ts
+- read: ~/.cache/threadsift-compat/src/src/http/document-path.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/post-text-files.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/use-escape-dismissal.ts
+- read: ~/.cache/threadsift-compat/src/migrations/0006_tidy.sql
+- read: ~/.cache/threadsift-compat/src/src/features/github/core/github-token.ts
+- read: ~/.cache/threadsift-compat/src/test/x-intake-bodies.ts

@@ -1,0 +1,121 @@
+### V56-1 Guarded delete treats a missing route as another build
+- Kind: removal
+- A 404 suppresses the failed-delete message and offers a version reload for an Instance without the guarded route.
+- Places: web/src/store/deletions.ts:146 (moved), web/src/store/library-deletions.ts:5,32 (refusedBy), web/src/store/delete-api.ts:51, web/src/store/deletion.ts:16,115.
+- Proof: The guarded POST answers 200 even for a missing Item (src/features/item/http/guarded-delete-route.ts:80–83). The 404 in test/guarded-delete-session.test.ts:67 concerns the separate agent DELETE. Unexpected 404s can fall under refused at web/src/store/delete-api.ts:57–60. Keep uncertainty handling after lost answers.
+- Needs a step first: settle pending deletes, update the Instance and reload older tabs.
+
+### V56-2 Version diagnosis before sending a delete
+- Kind: removal
+- Missing sign-in identity or Instance time triggers the same no-route message without a request.
+- Places: web/src/store/deletions.ts:64–67 (press), web/src/store/library-deletions.ts:32–34, web/src/base/text.ts:327.
+- Proof: The signed-in session requires signIn (src/core/contract/access-wire.ts:29) and the Instance sets the time (src/http/response-headers.ts:31). A visitor or stripped header still requires refusal. Keep both null checks and return false with a generic failure. Only the version diagnosis goes. The test clock at test/page-paste.test.ts:53 still matters.
+- Needs a step first: reload old tabs against the current Instance.
+
+### V56-3 Two outcome callbacks left by the former store
+- Kind: removal
+- The distinction between gone and kept in the reload callback interface has lost its consumer.
+- Places: web/src/store/deletions.ts:24–25,85,130,156, web/src/store/library-deletions.ts:54,64–65.
+- Proof: Commit e0f70e5e moved the kept Item update into send. The only createDeletions caller passes items.reload for both. One callback covers all three calls. Keep the separate outcomes, hidden membership, Undo and messages.
+- Needs a step first: none
+
+### V56-4 Hidden map publishes an unused distinction
+- Kind: removal
+- Only tests distinguish waiting from gone in the published map. Keep sending distinct.
+- Places: web/src/store/deletions.ts:7,184–186 (publish), test/page-paste.test.ts:85, test/delete-answers.test.ts:49,63,81.
+- Proof: web/src/paste/shown-face.ts:29–33 and web/src/paste/use-page-paste.ts:34 distinguish only sending from other hidden Items. Other screens check membership (web/src/store/library.ts:78, web/src/reader/use-item-detail.ts:33, web/src/highlights/HighlightsBody.tsx:17). Keep the internal running and gone collections and waiting notice. Test Undo by the successful keep at test/page-paste.test.ts:86–89, and finished deletion by a transition out of sending plus stored state.
+- Needs a step first: none
+
+### V56-5 Resetting list membership across Items within one Reader
+- Kind: removal
+- The id change branch and id tracking in useListDrop cannot run across Items.
+- Places: web/src/reader/use-item-detail.ts:55–67,136.
+- Proof: The only app call is web/src/reader/Reader.tsx:109. Its ancestor is keyed by item.id (web/src/reader/ReaderPane.tsx:45–48), so another id gets a fresh ref. Keep the previous non-null listed value and reread on true to false as intended by 684311e6.
+- Needs a step first: none
+
+### V56-6 Missing copy immediately after keeping it
+- Kind: removal
+- The second knownItem read in take falls back to the incoming copy.
+- Places: web/src/store/library-items.ts:65–72.
+- Proof: keep calls keepItems synchronously on the same client. web/src/store/known-items.ts:25–37 always sets this id, even when an earlier request loses to a newer copy. Query removal waits for a microtask (web/src/store/queries.ts:35). Keep the winning copy and the first lookup's missing case. Only the second read's fallback is dead.
+- Needs a step first: none
+
+### V56-7 First page with no head
+- Kind: removal
+- withNewItem allows a defined infinite list with no first page or with a continuation page first.
+- Places: web/src/store/library-items.ts:33–36,90–92.
+- Proof: web/src/store/queries.ts:92–96,102–107 starts at the empty cursor with a populated head, even for zero Items. Later pages append and there is no page limit or first-page eviction. The only other writer preserves the first head (web/src/store/library-items.ts:44–49). Keep the undefined list check at line 91 while loading and the nullable head for later pages.
+- Needs a step first: none
+
+### V56-8 Empty array default on single paste
+- Kind: removal
+- The default empty string for a missing first link is unreachable.
+- Places: web/src/paste/use-paste.ts:219–225, web/src/paste/use-paste-field.ts:16–22,137–144.
+- Proof: The only takeLinks returns linksTyped, which always returns at least one entry, including a literal empty string for whitespace. Preserve the empty field notice and single invalid text handling. A nonempty tuple type can express the existing guarantee.
+- Needs a step first: none
+
+### V56-9 Invented URL for extra batch results
+- Kind: removal
+- runBatches supplies an empty address for a result beyond the sent array.
+- Places: web/src/paste/batch-run.ts:60–62, web/src/paste/batch-api.ts:30–32.
+- Proof: The Instance processes positions in order, reinserts unsaved positions and maps one result per entry (src/features/paste/core/batch-paste.ts:218–259,273–284, src/features/paste/http/batch-routes.ts:77–94). Only malformed replies can exceed the batch. Reject a length mismatch before consuming results. Keep code = outcome because current successes and some refusals omit code.
+- Needs a step first: none
+
+### V56-10 Former Topic colour algorithm in the design rule
+- Kind: removal
+- The last clause tells designers to derive data-topic from tagHue of the Topic key.
+- Places: DESIGN.md:250.
+- Proof: Commit 5218ebc4 describes replacing the key hash with the Topic id modulo eight. src/core/digest-state/digest-stored.ts:110–111 applies src/core/contract/topic-color.ts:14. web/src/reader/Reader.tsx:111,114 uses that supplied colour or none. tagHue still serves data-tag at web/src/reader/Tags.tsx:11. Keep the eight-colour rule at DESIGN.md:143.
+- Needs a step first: none
+
+### V56-11 Daily copy completion during migration overlap
+- Kind: removal, my choice
+- The last clause of the copyStored rule prevents a running uploader from declaring a good copy after a different build migrates the database.
+- Places: docs/architecture/module-rules.md:54 (only the newest migration clause).
+- Proof: src/features/backup/core/daily-copy.ts:73 already checks the database at start. The repeated comparison at src/features/backup/core/copy-upload.ts:48 covers a migration during the run, demonstrated by test/daily-copy-races.test.ts:205–218. Losing it during overlap could mark an incompatible copy good and retire earlier copies. Keep ready, open, run identity and Restore format refusal.
+- Needs a step first: finish or settle pending copies, stop old runners and prevent any overlap through migration and restart. Keep the guard if migrations can still race uploads.
+
+## Looked old but stays
+
+- web/src/reader/detail-state.ts:3 and web/src/reader/use-item-detail.ts:139–143 distinguish a failed reread with cached content from a retry in progress on the same build.
+- web/src/reader/ReaderBody.tsx:37–56 and docs/architecture/web-app.md:13 handle a failed lazy import even on the current deployment.
+- web/src/store/known-items.ts:17–22 and docs/architecture/web-app.md:52 preserve opened across equal-revision races. Commit 0bc2eac0 explains why.
+- web/src/store/list-state.ts:32 and test/list-copies.test.ts:34 allow a page snapshot before the known observer reflects the cache. This is separate from the synchronous lookup in V56-6.
+- web/src/store/queries.ts:115 stops safely on malformed empty pages with a cursor. Current pageTail requires a last row (src/core/contract/paging.ts:14). Keep the defensive stop or reject inconsistent input at parsing.
+- web/src/store/queries.ts:195–212 accepts null for the current Highlight edit at web/src/reader/Highlights.tsx:157.
+- web/src/store/api.ts:109 and test/page-paste.test.ts:74 require the saved URL that extension/lib/save-request.ts:10 consumes.
+- web/src/store/api.ts:132 serves Fix address at web/src/library/WaitingLinks.tsx:39. The 202 and 409 responses are current at src/features/paste/http/save-route.ts:56–64.
+- test/page-paste.test.ts:62 uses the live Bot setup page (web/src/base/address.ts:12), independent of rewritten bot API addresses.
+- web/src/paste/batch-run.ts:49–56 covers the current byte limit and sequential Stop semantics. test/page-paste.test.ts:115–161 exercises the oversized link and edited field.
+- README.md:98–110 covers fresh installation and normal updates. The missing secret fields concern the external deployment form.
+- docs/architecture/module-rules.md:9,20,44 protect same-batch reads and replacements in current writes.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/reader/Reader.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderBody.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/detail-state.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-item-detail.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/api.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/deletions.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/item-polling.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/known-items.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-deletions.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-items.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-store.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/list-counts.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/list-order.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/list-state.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/queries.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-lookup.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-opened.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/web-app.md
+- read ~/.cache/threadsift-compat/src/test/page-paste.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/batch-run.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/many-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-many-links.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-paste-field.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-paste.ts
+- read ~/.cache/threadsift-compat/src/DESIGN.md
+- read ~/.cache/threadsift-compat/src/README.md
+- read ~/.cache/threadsift-compat/src/docs/architecture/module-rules.md

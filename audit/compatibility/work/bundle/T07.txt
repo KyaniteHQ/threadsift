@@ -1,0 +1,287 @@
+<!-- from v1/T07.md -->
+### T07-1 The refusal `other-build` and the column lists in the Export manifest
+- Verdict: my choice, delete after a step
+- Merged from: S14-2 (its part on `columns`, `optional` and `other-build`), S15-2 (its part on `other-build`), S28-2 (its part on `other-build`), S29-4, A3-6, A4-2
+- What it is, and which older thing it serves: each Export writes, for every table, the names of its columns and optional fields into `threadsift.json`. Restore compares them with its own lists and refuses a difference as `other-build`. This serves only a zip from a build that has the same newest migration but another record layout: a development build between two migrations, or on Cloudflare the previous Worker that writes an Export after the new Worker has migrated the database.
+- Places:
+  - `B/export-format.ts:29-30` (`columns`, `optional` in `TableEntrySchema`): delete
+  - `B/export-format.ts:129` (`TableLayout`): delete the exported type; let `layoutOf` infer its result
+  - `B/export-format.ts:131-141` (`layoutOf`, `buildLayout`): stay as long as the Daily copy hashes the layout (`B/daily-copy-rules.ts:10,17`)
+  - `B/export-format.ts:143-159` (`sameNames`, `tableOfOtherBuild`): delete
+  - `B/export-format.ts:193` (`...layoutOf(table)` in `manifestFile`): delete
+  - `B/restore-check-unit.ts:6` (import), `:32-39` (comparison in `readRelease`): delete
+  - `B/restore-check-unit.ts:116` (`verifiedRelease`): delete `&& refusal?.code !== "other-build"`
+  - `C/restore-contract.ts:131` (`RESTORE_REFUSALS`): delete `"other-build"`. The column type (`src/core/schema/restore-tables.ts:49`) and the API text (`src/features/backup/http/restore-route-text.ts:29`) follow by themselves
+  - `W/restore-text.ts:107-108` (`REFUSAL_TEXT`), `:135-136` (`OTHER_BUILD_HELD`), `:142-143` (case in `heldRefusalLabel`): delete
+  - `test/restore-check-variants.ts:4-5` (imports), `:42-54` (`withTableLayout`), `:137-146` (the variant): delete
+  - `docs/architecture/export-backup-and-restore.md:36`: change "of the same migration and the same record layout (`other-release`, `other-build`)" to "of the same migration (`other-release`)"
+  - `docs/architecture/export-backup-and-restore.md:36`, last sentence ("On Cloudflare, take an Export only after the new Worker serves traffic."): keep. It is what the owner does in place of the check
+  - `CHANGELOG.md:13`: history, stays
+- Proof: `manifestFile` writes the lists from `BACKUP_TABLES` and `tableOfOtherBuild` compares them with the same constant, so one build can never disagree with itself. A search for `tableOfOtherBuild`, `TableLayout`, `layoutOf`, `.columns` and `.optional` finds no other reader of the manifest's lists. Brought in by b18827cf (#1092, 2026-12-20: "name each table's columns in the Export manifest and refuse a zip of another build").
+- What you tried to save it:
+  - A hostile or damaged zip: every row is judged by `lineVerdict` (`B/restore-registry.ts:204-208,217-228`) in the phase `check`, before a record is written. A foreign or missing field in a row is still refused. Wrong lists above correct rows do no harm.
+  - Container and Cloudflare: both take the lists from the same constant, so a zip that moves from one to the other never differs.
+  - The case that is really lost: an `optional` field (`open_work`, `pending_page`, `pending_page_address`, `C/open-work.ts:11-15`) that the other build did not know is simply absent in its rows, and the row check allows that. Only another build can cause it.
+- Must keep working, and how to check it: a zip with a foreign field in a row is refused and the library stays empty: `npx vitest run test/restore-check.test.ts test/restore-altered-zip.test.ts test/record-lines.test.ts`.
+- Step first: the stored-row step above for `other-build`. Zips made before the change still read, because the manifest schema ignores unknown fields. Zips made after it do not restore on an older build, whose schema demands the lists.
+- Goes before or with: best with the new single baseline and its other changes to the Export. The Daily copy's layout hash (`layoutOf`, `buildLayout`, `copy_layout`) is a separate thing; when that goes too, `layoutOf` goes with it.
+- What you lose (only for "my choice"): the exact words "made by a Threadsift release that stores different fields", and the check of the optional fields when you change `BACKUP_TABLES` without a migration.
+- Rough lines that go: 75
+
+[v2/T07.md] ### CHANGE T07-1
+- From: P08-3, P09-4, P32-2
+- Correct: "Goes before or with" lacks T06-1. T06-1 deletes the whole function `verifiedRelease` (`src/features/backup/core/restore-check-unit.ts:102-120`) and `heldRefusalLabel` with both held texts (`web/src/settings/restore-text.ts:132-159`). If T06-1 is done first, the places `restore-check-unit.ts:116` and `restore-text.ts:135-136,142-143` of T07-1 are already gone.
+
+[v3/T07.md] ### CHANGE T07-1
+- From: P01-11, P02-3, P03-9, Q2-18 (found while checking their places; none of them names the line)
+- Add places: `CHANGELOG.md:13`: in the first sentence delete "and the same stored fields"; in the second delete ", and one whose manifest lists other fields for a table with `other-build`". If the whole list "Before you update" goes first (T08-7), this line is gone already.
+- Correct:
+  - The entry says "`CHANGELOG.md:13`: history, stays". It is not history. The only `##` heading of the file is `## Unreleased` (`:3`), so the line would become part of the notes of v1.0.0 and name a code that no build has. It is the same mistake that the change to T06-1 in `v2/` corrects for `:114`.
+  - "What you lose" lacks a second zip that would then be accepted: one of another build with the same migration whose changed table holds no row. The row check has nothing to judge there. It does no harm, because no record is missing or misread.
+
+[v5/T07.md] ### CHANGE T07-1
+- From: the same comparison (no raw find)
+- Correct: the entry keeps the last sentence of `docs/architecture/export-backup-and-restore.md:36` ("On Cloudflare, take an Export only after the new Worker serves traffic.") as "what the owner does in place of the check". T05-4 is right to delete it. An Export of mixed builds can arise only while the old Worker still runs on the migrated database, and that is support for the overlap of two builds. What the owner does instead is in T05-4: start no Export while a deploy runs.
+
+<!-- from v1/T07.md -->
+### T07-2 Directions for bringing an old zip through an old build
+- Verdict: delete after a step
+- Merged from: S14-3 (its part on the guide and texts), S28-2 (its part on the advice), S36-8, S53-5 (its part on the guide and advice), A4-10
+- What it is, and which older thing it serves: sentences that tell the owner to restore an older zip with the build that made it and then update that Instance. The guide even names one image, the last build before the change to one form of Digest.
+- Places:
+  - `docs/guides/self-hosting.md:167`: delete from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41`" up to and including "deploy the new release to the same Worker."
+  - `docs/guides/self-hosting.md:167`, the sentence before it: shorten to "The Instance must run a build with the same database as the one that made the copy." ("so note which version you run, and restore first and update afterwards" belongs to the same route)
+  - `docs/guides/self-hosting.md:167`, from "Give a new Instance the four values only after the Restore": keep. An empty new Instance with the bucket values really uploads an empty copy
+  - `W/restore-text.ts:106` (`other-release`): delete the last sentence, "Restore it with the release that made it, then update that instance."
+  - `W/restore-text.ts:133` (`OTHER_RELEASE_HELD`): delete the last sentence, "To use the zip, restore it with the release that made it, then update that instance." The whole constant goes if the repeated check of the migration goes (see T07-6)
+  - `docs/architecture/export-backup-and-restore.md:36`: delete "The build that made it still restores it, and an update then converts that library ([steps](../guides/self-hosting.md#keep-a-daily-copy-in-a-bucket))." Keep "So a new migration makes every earlier Export unusable by the new build."
+  - `CHANGELOG.md:14` links to the same guide section: history, stays. The heading stays, so the link still works
+- Proof: the refusal comes only when the migration names differ (`B/restore-check.ts:52-57`), and one build has one newest migration. The route works only while the chain `0000` to `0008` converts older libraries. Roadmap item 1 replaces that chain with one baseline, and a new baseline converts nothing, so the sentences then become false. The paragraph with the image tag came with 71e9f1fc (#1441, 2026-12-30); 0bc2eac0 (#1440) is the commit directly before it.
+- What you tried to save it: a Daily copy from the bucket after a disk loss needs an Instance of the same build. That is today's behaviour, and the first sentence and the refusal still say it. Only zips of older builds need the rest.
+- Must keep working, and how to check it: `other-release` still says "This zip was made by another release of Threadsift. Nothing was restored." The link from the changelog must still resolve: `pnpm run check:doc-refs`.
+- Step first: update and convert every Instance, make a fresh Export (and, with a bucket, wait for a new good Daily copy), and restore that Export once into an empty Instance of the new build. Only then throw old zips away. Read-only check for each zip you want to keep: `unzip -p <zip> '*/threadsift.json' | grep -m1 '"migration"'` must name the newest migration of the build you run. A zip with another name has to be restored with its own build and converted BEFORE the chain of migrations goes.
+- Goes before or with: with the new single baseline, not before your last old zip is converted
+- Rough lines that go: 5 long sentences in two docs, 2 sentences in the app
+
+[v3/T07.md] ### CHANGE T07-2
+- From: P02-3 (found while checking its places)
+- Add places: `CHANGELOG.md:14`: delete the last sentence, "An older zip still [comes back](docs/guides/self-hosting.md#keep-a-daily-copy-in-a-bucket) through the build that made it."
+- Correct: the entry says "`CHANGELOG.md:14` ... history, stays". For the same reason as in T07-1 it is not history, and with the chain of migrations gone the sentence is false. T08-1 already lists this deletion and is right. T07-2 and T08-1 remove the same detour, so the report should have them once. The heading "Keep a Daily copy in a bucket" still has to stay: `CHANGELOG.md:54`, `docs/guides/x-api-token.md:25` and `web/src/settings/daily-copy-text.ts:20` link to it too. Keep the line until the step of T07-2 is done, because until then it is the owner's way to bring back an old zip.
+
+[v5/T07.md] ### CHANGE T07-2
+- From: the disagreement between T05-5 and T07-2 (no raw find)
+- Correct: the edit of both doc lines is now in CHANGE T05-5 in `v5/T05.md`, with the proof. In short:
+  - `docs/guides/self-hosting.md:167`: delete only the three sentences from "The last build that restores a zip from before the change to one Digest form" to "and deploy the new release to the same Worker." Do NOT shorten the sentence before them: "so note which version you run, and restore first and update afterwards" stays. It is older than the detour (51d299ff against 71e9f1fc) and works with the migration runner alone.
+  - `docs/architecture/export-backup-and-restore.md:36`: delete the whole sentence "The build that made it still restores it, and an update then converts that library (...)", as T07-2 says.
+- Correct: the reason "a new baseline converts nothing, so the sentences then become false" holds only for zips from before the new baseline. For a zip of a later release that is one migration behind, the advice in `web/src/settings/restore-text.ts:106` and `:133` would be true again. Deleting both sentences there is still fine, because the guide keeps the same advice and the refusal itself stays. The same commit as the detour (71e9f1fc) added both sentences. Before it, `OTHER_RELEASE_HELD` ended with "Press Cancel restore to remove what was written, then restore an export made with this release." That ending is right again, if the text stays (T06-1 deletes it).
+
+<!-- from v1/T07.md -->
+### T07-3 The manifest is read twice so that an older format gets its own message
+- Verdict: delete now
+- Merged from: S14-3 (its part on `ReleaseSchema`), S15-2 (its part on `ReleaseSchema`), S53-5 (its part on `ReleaseSchema`), A4-11
+- What it is, and which older thing it serves: `readManifest` first parses the manifest with a tiny schema that knows only `migration`, compares it, and then parses the same bytes again with the full schema. The first parse matters only for a manifest with another shape, that is Exports of format 3 and below. It makes them answer `other-release` in place of `format`.
+- Places:
+  - `B/restore-check.ts:24` (`ReleaseSchema`) and `:1` (the import of `z`, then unused): delete
+  - `B/restore-check.ts:26-34` (`manifestOf`): drop the generic schema parameter and always use `ManifestSchema`
+  - `B/restore-check.ts:49-59` (`readManifest`): parse once, compare `manifest.migration !== running`, return `manifest`
+  - `test/restore-check-variants.ts:119-130`: delete the line `format: 3`. Keep the variant with another migration name, call it "a manifest of another migration" and use a made-up name such as `9999_other.sql` in place of `0001_daily_copy.sql`
+- Proof: today's writer always writes `format: 4` and the running migration into one manifest (`B/export-format.ts:198-205`). For every manifest that fits `ManifestSchema` the order of parse and comparison makes no difference. `EXPORT_FORMAT` was raised to 3 in b18827cf (#1092) and to 4 in 71e9f1fc (#1441), each time together with new migrations, so the first parse only gives those older zips another word.
+- What you tried to save it: a damaged or hostile manifest is refused by the single parse as `format`, before anything is written. A zip of another migration in today's format still gets `other-release` (run: restore-check passes).
+- Must keep working, and how to check it: `npx vitest run test/restore-check.test.ts`; both the case for `other-release` and the cases for `format` must pass.
+- Step first: none. Consequence: an old zip of format 3 or below is then called "not in the export format, or damaged". It is not damaged, so do not throw one away because of that text before the step of T07-2 is done.
+- Goes before or with: easiest in one edit with T07-4
+- Rough lines that go: 8
+
+<!-- from v1/T07.md -->
+### T07-4 An Export or a job "without any migration"
+- Verdict: delete now
+- Merged from: S13-8, A4-12, T2-13
+- What it is, and which older thing it serves: a dead case. The manifest's `migration` may be null, and Restore carries `string | null` through seven signatures and refuses null as `other-release`. No build that can run writes null.
+- Places:
+  - `B/export-format.ts:37`: `z.string()` without `.nullable()`
+  - `B/export-format.ts:161` (`NEWEST_APPLIED`): type `sql<string>`
+  - `B/export-format.ts:200`: `migration.name` in place of `migration?.name ?? null`. The type checker still wants the missing row handled: throw `UninitializedDatabase("d1_migrations")`, as `B/restore-state.ts:110` does for its own table
+  - `B/restore-check.ts:39` (`running: string`), `:52` (delete `migration === null ||`); `:24` goes with T07-3
+  - `B/restore-check-unit.ts:22`, `:28`, `:49`, `:74`, `:98`: `string` in place of `string | null`. The `| null` at the end of line 49 belongs to `held` and stays
+  - `B/restore-job.ts:34`, `:54`: `string`; `:58`: the same throw in place of `?? null`
+  - `test/zip-fixtures.ts:26`: `z.string()`
+- Proof: both targets apply the migrations before the first request, job or tick, and write each name in the same transaction as its script (`src/targets/node/database.ts:49-73`, `src/targets/worker/migrate.ts:43-71`). So `max(name)` always has a value. The null came from 51e113e5 (#522, 2026-11-17), which refused "null and both-null migrations" by name.
+- What you tried to save it: two Worker isolates that migrate at once: neither serves before `migrate` has returned. A hostile zip with `"migration": null` or no such field: the schema refuses it as `format`. A database whose ledger someone emptied: the build runs the first migration again and fails at its start, so no job is reached.
+- Must keep working, and how to check it: a manifest without a migration is refused; `pnpm run typecheck` and `npx vitest run test/restore-check.test.ts test/restore-steps.test.ts`.
+- Step first: none
+- Goes before or with: T07-3
+- Rough lines that go: no fewer lines, but one dead branch and nine nullable types. This is the smallest item of the theme
+
+[v2/T07.md] ### CHANGE T07-4
+- From: P09-7, P32-3, P33-2, Q2-12
+- Correct: "Goes before or with" lacks T06-2. T06-2 drops `migration` from `Standing`, `StandingRows` and `UnitInput` and the key of the remembered release. If T06-2 is done first, `restore-job.ts:34,54,58` and `restore-check-unit.ts:22,49,74,98` need no type change. What remains is the one read in `attemptUnits` with the throw for a missing row, and a plain `string` wherever the migration is still passed on.
+
+<!-- from v1/T07.md -->
+### T07-5 Three separate codes for an unknown table, an unknown field and a missing field
+- Verdict: my choice, delete after a step
+- Merged from: S14-2 (its part on `unknown-table`, `unknown-column`, `missing-column`), S15-2 (its part on the same three)
+- What it is, and which older thing it serves: `unknown-table`, `unknown-column` and `missing-column` give a zip whose tables or fields differ from this build its own words. The refusals are needed. The three extra words are not, because `format` already covers "a record file in it is damaged".
+- Places:
+  - `C/restore-contract.ts:132-134`: delete the three codes
+  - `B/restore-check.ts:73`, `:99`, `:130`: throw `"format"` in place of `"unknown-table"`. The three checks and their log messages stay
+  - `B/restore-registry.ts:202-208`, `:217-228` (`LineVerdict`, `columnsVerdict`, `lineVerdict`): two results remain, valid or not, so a boolean is enough
+  - `B/restore-check-scan.ts:59-63` and `B/export-refused-records.ts:34`: use that boolean; the scan throws `"format"`
+  - `W/restore-text.ts:109-113` (three texts), `:151-153` (three cases): delete
+  - `test/restore-check-variants.ts:132`: expect `format`; `test/record-lines.test.ts:40-43`: expect the two results; `test/restore-row-rules.test.ts:112,166,170,278,281`: adapt only if `lineVerdict` becomes a boolean
+  - `src/features/backup/http/restore-route-text.ts:29`: follows by itself
+- Proof: an Export of today's build holds exactly the tables and fields that Restore expects (`B/export-format.ts:185-196`), so after the comparison of the migration only a zip of another build with the same migration, or an edited zip, meets these codes. They came with ee2b375f (#428, 2026-11-15), when Restore still accepted zips of older migrations with other fields. 51e113e5 (#522, 2026-11-17) ended that: since then another migration is refused before these checks run.
+- What you tried to save it: no code decides anything by these three words. A search finds only the producers, the texts and the tests; `verifiedRelease` asks only for the two `other-` codes. A hostile zip stays refused in the same phase, before a record is written (run with `format` in their place: tests pass).
+- Must keep working, and how to check it: a zip with an unknown table, unknown field or missing field ends `failed` with an empty library: `npx vitest run test/restore-check.test.ts test/record-lines.test.ts test/restore-altered-zip.test.ts`.
+- Step first: the stored-row step above for the three codes
+- Goes before or with: T07-1. If you delete T07-1 and keep these, `unknown-column` and `missing-column` are what names a zip of another build with the same migration. That is a sensible middle way
+- What you lose (only for "my choice"): the owner sees "isn't in the export format, or a record file in it is damaged" in place of the exact difference. The log line `restore-check-refused` still names the table and the line.
+- Rough lines that go: 15
+
+<!-- from v1/T07.md -->
+### T07-6 The comparison of the migration and its code `other-release`
+- Verdict: stays
+- Merged from: S15-2 (its part on `other-release`), S28-2 (its part on `other-release`)
+- What it is, and which older thing it serves: `B/restore-check.ts:52-57` refuses a zip whose migration is not the running one. The finders wanted to fold the code into `format`.
+- Places: `B/restore-check.ts:52-57`, `C/restore-contract.ts:130`, `W/restore-text.ts:105-106` (first two sentences): keep. Tests `test/restore-check-variants.ts:119-130`, `test/restore-fixtures.ts:211`, `test/restore-holding.test.ts:10,22`, `test/restore-object-recovery.test.ts:75`, `test/restore-steps.test.ts:99-108`, `test/library-hold.test.ts:31`: keep
+- Proof: this is the refusal of an incompatible zip, not support for one. A migration can change what a value means without changing a column name, and then no later check sees the difference. The code works both ways, for older and newer builds, and recognizes no particular old form. As `format`, a good backup would be called damaged, which could make the owner delete it.
+- What you tried to save it: not needed. The parts around it that do serve only old zips go in T07-2 (advice) and T07-3 (first parse).
+- Must keep working, and how to check it: `npx vitest run test/restore-check.test.ts`
+- Step first: none
+- Goes before or with: a neighbour that no raw candidate of this theme lists as a thing of its own: the comparison is REPEATED before each later unit (`verifiedRelease`, `B/restore-check-unit.ts:102-120`; `afterRelease`, `B/restore-phase.ts:14-23`), with the text `OTHER_RELEASE_HELD` (`W/restore-text.ts:132-133,140-141`) and the test `test/restore-steps.test.ts:99-108`. Once the phase `check` has passed, the migration can only change when another build takes over a running Restore. That repetition is burden and belongs to the theme on Restores that an older build started. Only the comparison in the phase `check` is needed by today's build. If the repetition goes, the later units must still open the zip (`zip.releaseFor`).
+- Rough lines that go: 0
+
+[v2/T07.md] ### CHANGE T07-6
+- From: P32-2
+- Correct: nothing in the verdict. P32-2 wants one code `format` for `other-release` too, because no zip of today's build gets it. Checked again: the comparison (`src/features/backup/core/restore-check.ts:52-57`) has to stay as the refusal of an incompatible zip, and P32-2 agrees. Only the word would go. That word recognizes no old form: it is the same for an older and a newer build. The text of `format` says "a record file in it is damaged" (`web/src/settings/restore-text.ts:103-104`), which is false for a good backup of another release. The parts that serve only older zips are already T07-2 and T07-3.
+- Correct: "belongs to the theme on Restores that an older build started" can now name the entry. The repeated comparison, `OTHER_RELEASE_HELD` and the test `test/restore-steps.test.ts:99-108` are T06-1.
+
+<!-- from v1/T07.md -->
+### T07-7 The format number of the Export and the tag `v2` of sealed secrets
+- Verdict: stays
+- Merged from: T2-12
+- What it is, and which older thing it serves: `EXPORT_FORMAT = 4` (`B/export-format.ts:15,36,140,199`) and `SEAL_TAG = "v2"` (`src/core/kernel/sealed-secret.ts:7,40,64`). No code converts or reads another number or tag.
+- Places: keep all, also `test/sealed-secret.test.ts:61`, `test/grok-bot.test.ts:34` and `test/github-answers.test.ts:335`
+- Proof: both only let a check refuse a mismatch, and such a number stays with its check.
+  - Export: the number is needed for a concrete case in the planned baseline. The baseline of d912940c (#1400, 2026-12-28) is named `0000_library.sql` and wrote format 3. If the next single baseline gets the same name, a zip from those days has the same migration name as the new build, and the format number is the first thing that refuses it. So do not set the number back to 1 or 3, or give the new baseline another file name.
+  - Sealed secrets: the tag is the first of the three parts that `partsOf` demands, and a text without it is refused before anything is decrypted. Reading of the old tag `v1` already ended in d912940c. Without the tag, AES-GCM would still refuse a foreign text, but the change would make you enter the Grok Bot key, the GitHub token and the X API token again, and no old form would go away.
+  - Calling them 1 and `v1` would be naming only.
+- What you tried to save it: not needed
+- Must keep working, and how to check it: `npx vitest run test/sealed-secret.test.ts test/restore-check.test.ts`
+- Step first: none
+- Goes before or with: nothing. The use of `EXPORT_FORMAT` in the Daily copy's layout hash (`B/export-format.ts:140`) goes with that hash, if it goes
+- Rough lines that go: 0
+
+[v2/T07.md] ### CHANGE T07-7
+- From: P29-1, Q2-6
+- Correct: the half about the tag `v2` of sealed secrets is wrong there and has to leave T07-7. T26-1 is right and is the only entry for it. T07-7 says the tag belongs to a check that refuses a mismatch. But the tag refuses nothing that would otherwise be accepted. `partsOf` still counts the parts (`src/core/kernel/sealed-secret.ts:38-42`), AES-GCM still checks key, purpose and bot address (`:58-61`, `:73-75`), and `open` turns both kinds of error into `null` (`:76-80`). Tested again in a throwaway copy without the tag: a fresh value opened. Fourteen broken or foreign texts (empty, only dots, wrong characters, a missing or extra part, the prefixes `v0.`, `v1.` and `v2.`, a changed nonce or a space in front) all gave `null`, with no exception. A value sealed by today's build opened after its first three characters were cut off.
+- Correct: also wrong is "the change would make you enter the Grok Bot key, the GitHub token and the X API token again". Cutting the prefix `v2.` in the one-time conversion is enough (SQL in T26-1).
+- Correct: new title "The format number of the Export". The places in `sealed-secret.ts`, `test/sealed-secret.test.ts`, `test/grok-bot.test.ts` and `test/github-answers.test.ts` leave the entry.
+- Verdict changes to: still "stays" for `EXPORT_FORMAT` (the same as T26-2). For the seal tag: "my choice, delete after a step", as T26-1
+
+<!-- from w6/T07.md -->
+### R5-T07-6 Conversation identifiers requested after the root lookup
+- Class: B
+- Verdict: delete now
+- Merged from: S19-11
+- What it is, and which older thing it serves: An unused field requested from X on quote, author and reply reads.
+- Places:
+  - `src/features/x/core/x-api-plan.ts:6-10,18,24` (`POST_FIELDS`): take `conversation_id` out of the shared list. Keep the other fields and expansions.
+  - `src/features/x/core/x-api-plan.ts:102-110` (`lookup`): add it back to `tweet.fields` only for `step === "root"`. Searches at lines 130-140 then inherit the smaller list.
+  - `src/features/x/core/x-api-posts.ts:38` (`ApiPostSchema`): keep optional validation for root and any unsolicited value.
+- Proof: Introduced together in e6f10e3a. A tree search for `conversation_id` found one response read, `src/features/x/core/x-api-map.ts:237-252`, on `reads.root?.data`. Only `rootStep` sets that property. No substitute field is needed on the three later request types. Later pages append to separate arrays at `src/features/x/core/x-api-steps.ts:68-115`.
+- What you tried to save it: Even when a search returns the root again, the original lookup controls the plan. Keep the root comparison at `src/features/x/core/x-api-plan.ts:236` and query operators at lines 172 and 182. Validation still rejects malformed supplied IDs.
+- Must keep working, and how to check it: Check the root versus quote field lists and the conversation searches. The x-api-plan, x-api-map and x-api-room tests passed in the prior review. Check URLs offline.
+- Step first: none
+- Goes before or with: independent of the Bot.
+- Rough lines that go: one field from three request types. The conditional may add a line.
+
+<!-- from w6/T07.md -->
+### R5-T07-7 Revocation counter for overlapping token requests
+- Class: A (overlapping revokes allowed by the former Cancel and Ask transitions)
+- Verdict: delete now
+- Merged from: S34-8
+- What it is, and which older thing it serves: Identifiers and stale completion branches from when Cancel could release a pending revoke.
+- Places:
+  - `web/src/settings/TokenList.tsx:31,49-53,61,71` (`useRevoke`): drop the counter and request arguments. Keep id for begin, the API call, failure and removal. Send only next with success. Keep useRef for the separate budget flow.
+  - `web/src/settings/token-revoke.ts:4,10-12,20-22,31-37` (`RevokeFlow`, `RevokeEvent`, `isRevoking`, `reduceRevoke`): drop request, the success id and the helper. Return failed with the sent id or idle with next directly. Keep ask, cancel and begin guards and the UI's `askedId`.
+  - `test/token-revoke-orders.test.ts:45,86,96` (`confirmed`, `MOVES`): pass id on begin and refusal, next on success. Keep the walk's own request numbers for tracking outstanding calls independently at lines 39-50 and 107-112.
+- Proof: 82a6a08c tracked requests. a0b1c2e1 handled two DELETEs after Cancel. 31159479 made ask and cancel inert during revocation. `web/src/base/use-flow.ts:11-17` updates the private ref before rendering. Begin cannot pass again until the sole accepted callback finishes.
+- What you tried to save it: Rapid double press, cancel then confirm, another row, retry after timeout, remount and another tab cannot supply a second completion to this ref. A late server write does not resettle a promise. Only this hook and the order test dispatch these events.
+- Must keep working, and how to check it: The prior review reports `test/token-revoke-orders.test.ts` passed its depth-eight walk, including both outcomes for both tokens. Keep neighbour focus and failure display.
+- Step first: none
+- Goes before or with: change the hook, reducer and test together.
+- Rough lines that go: about ten.
+
+<!-- from w6/T07.md -->
+### R5-T07-10 Unread module and table on write comparisons
+- Class: B
+- Verdict: delete now
+- Merged from: S50-7
+- What it is, and which older thing it serves: Two private fields copied into each recognized equality and never used.
+- Places:
+  - `tools/checks/writes/comparison-findings.ts:44-49` (`Equality`): drop module and table.
+  - `tools/checks/writes/comparison-findings.ts:83,124` (`equalitiesOf`, `equalitiesIn`): construct `{ column: column.column, value }` for both calls and SQL fragments.
+- Proof: Introduced by 4f09c6d6. The private recursive results reach only the column and value checks at lines 159-175 and the name collection at 277-279. No serialization or external consumer.
+- What you tried to save it: A table is needed to resolve a column and elsewhere to qualify a fence. Keep `columnOf` at `tools/checks/writes/source-writes.ts:325`, its module argument, both type imports, and the separate qualified name logic at lines 51-56 and 185-212. The equality consumers never disambiguate by table.
+- Must keep working, and how to check it: The prior review reports both typecheck and the write checker passed with the two producers narrowed.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: two declarations and two object members per result.
+
+
+None.
+
+<!-- from w7/T07.md -->
+### R6-T07-2 Second check for an absent line number
+- Class: B
+- Verdict: delete now
+- Merged from: V25-9 (the split and required capture defaults stay under R5-T07-9 and R5-T07-1)
+- What it is, and which older thing it serves: An unreachable check for a missing range end, introduced in 5a4f4fcb.
+- Places: `tools/checks/doc-refs.ts:72` (`parsePath`), delete only `|| to === undefined`.
+- Proof: Both callers at `tools/checks/doc-refs.ts:148` and `tools/checks/doc-refs.ts:159` use the destructuring default `to = from` at `tools/checks/doc-refs.ts:63`. When the first operand is false, the end is either captured or set to the defined start. `Number(to)` requires no cast.
+- What you tried to save it: `PATH_SPAN` at `tools/checks/doc-refs.ts:18` accepts a single line and paths without lines. An incomplete range fails to match. Keep the bounds checks in `problemOf` at `tools/checks/doc-refs.ts:107-113`.
+- Must keep working, and how to check it: The earlier isolated parser check reported null lines without a suffix, [7,7] for :7, [7,9] for :7-9, no reference for :7- and unchanged numbers for :0 and :9-7. Typecheck passed there. The full documentation check lacked Git metadata. Verified by inspection here.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one condition on one line
+
+<!-- from w7/T07.md -->
+### R6-T07-4 Missing redirect count in the stepped clock test
+- Class: B
+- Verdict: delete now
+- Merged from: V50-12 (the name default stays under R5-T07-9 and R5-T28-2)
+- What it is, and which older thing it serves: A missing count would send a short link straight to its destination. This fallback dates to 1834cc15.
+- Places: `test/short-links-together.test.ts:92` (stepped clock network mock), change `left = "0"` to `left`. Preserve the explicit zero comparison at `test/short-links-together.test.ts:94`.
+- Proof: All six initial short links at `test/short-links-together.test.ts:102-105` supply a count. Each further short redirect at `test/short-links-together.test.ts:99` supplies the decremented count. Both the comparison and `Number(left)` accept the inferred type.
+- What you tried to save it: Final destinations return at `test/short-links-together.test.ts:90` and aborts throw at `test/short-links-together.test.ts:97`. Plain links at `test/short-links-together.test.ts:110-119` use a separate Instance and mock set up at `test/short-links-together.test.ts:47-54`. Vitest restores mocks at `vitest.config.ts:18`.
+- Must keep working, and how to check it: The earlier run reported typecheck and all three tests in `test/short-links-together.test.ts` passed. Verified by inspection here that explicit zero still redirects immediately and the 11 versus 12 step deadline cases keep their counts alone and in pairs.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one default on one line
+
+<!-- from v8/T07.md -->
+### R7-T07-1 A confirmation that is answered when nothing is pending
+- Class: A (the former race between a 30-second timeout and the late answer of the same delete)
+- Verdict: delete now
+- Merged from: Y42-7
+- What it is, and which older thing it serves: the reducer of the inline confirmation ignores `refuse` and `changed` unless a call is pending. An answer could once arrive after a separate timeout event had already ended the pending state. That event is gone, so an answer now always meets `pending`.
+- Places:
+  - `web/src/kit/confirm-flow.ts:20` (`reduceConfirm`, case `changed`): `return { kind: "asking" };`
+  - `web/src/kit/confirm-flow.ts:28` (`reduceConfirm`, case `refuse`): `return { kind: "failed" };`
+  - Stay: the conditions on `ask`, `cancel` and `confirm` (`:22,24,26`), and the events themselves
+- Proof:
+  - `reduceConfirm` has one user, `useConfirmation` (`web/src/kit/ConfirmAction.tsx:16`). It sends `changed` and `refuse` only from the one `then` of `act()` (`:36-39`), and calls `act()` only after `confirm` was accepted (`:35`).
+  - `useFlow` stores the new state in its ref before `send` returns (`web/src/base/use-flow.ts:13-17`). While `pending`, the cases `ask`, `cancel` and `confirm` return the same state. So nothing leaves `pending` before the promise settles, and it settles once.
+  - `done` (`:29-30`) comes from the same place and never had such a condition.
+  - History: 82a6a08c (#333, 2026-11-13) wrote the condition on `refuse` in `web/src/delete-flow.ts`, with an attempt number and an event `time-out`. c59c543c (#380, 2026-11-15) gave every write a deadline and removed both. 15e9d695 (#927, 2026-12-04) copied the condition to `changed`.
+- What you tried to save it:
+  - Double press, Escape or Cancel during the call: refused by the three conditions that stay.
+  - A retry after a failure: the first promise has settled before `failed` shows, so it cannot send again.
+  - The component goes away during the call (`key={revision}` in `web/src/reader/PastedText.tsx:169`, a sign-out): the next one has its own ref. The old one is still `pending` when its answer comes.
+  - Another tab that changes the tokens: this gives the result `changed` in the normal way (`web/src/settings/use-tokens.ts`), from `pending`.
+  - `web/src/settings/PasskeyRemoval.tsx` uses only the buttons (`Answers`), not this reducer.
+- Must keep working, and how to check it: a refused action shows its failure and can be pressed again, and a changed token list asks again. Ran with the change: the main type check and the lint of `web/src/kit` pass, and so do `test/sign-out-all.test.ts` and `test/pasted-text-tabs.test.ts`. No test covers the result `changed`; check it by hand with Revoke all tokens in two tabs.
+- Step first: none
+- Goes before or with: nothing. R5-T07-7 removes the same kind of leftover from the revoke of one token.
+- Rough lines that go: 0 whole lines, two conditions
+

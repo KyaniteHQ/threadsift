@@ -1,0 +1,145 @@
+# S10: item HTTP routes, X API reader, X author thread
+
+### S10-1 The page's "different version" message and the delete answer `no-route`
+- Kind: removal
+- What / which older thing it serves: a browser tab whose build differs from the build of the Instance: an old tab after an update, or a new page that meets an older Instance without the route `POST /api/items/{id}/delete` or without the header `threadsift-now`.
+- Places:
+  - `web/src/base/version-message.ts:1-9` (`showOtherVersion`, whole file)
+  - `web/src/base/text.ts:327-330` (`OTHER_VERSION`, "This page is from a different version of Threadsift.")
+  - `web/src/base/calls.ts:7` (import) and `:171` (the call in `parsedBody`)
+  - `web/src/store/delete-api.ts:51-52` (`case 404: return { kind: "no-route" }`)
+  - `web/src/store/deletion.ts:16` (`"no-route"` in `Refusal`), `:115` (its case), `:73` (`?? this.calls.now()`, see below)
+  - `web/src/store/deletions.ts:64-68` (`press` refuses with `no-route`) and `:146` (silences the "couldn't delete" message for it)
+  - `web/src/store/library-deletions.ts:5` (import) and `:32-34` (its case)
+  - No test names it now. No doc names it.
+- Proof:
+  - Today's route answers 200 `gone` for an Item that is not there (`src/features/item/http/guarded-delete-route.ts:81-83`), 400 for a malformed id and 401, 403, 409 or 412 otherwise. It never answers 404. Only an Instance that lacks the route does.
+  - Every gated API answer carries `threadsift-now` (`src/http/access.ts:170-173`, `src/http/response-headers.ts:30-32`), and `asked` in `web/src/base/calls.ts:137` hears it from every answer, so `instanceNow()` is null only before the first answer, when no Item is on the screen.
+  - `parsedBody` shows the message when an answer does not match the schema. Server and page import the same schemas from `src/core/contract`, so with one build this means a bug, not a version.
+  - Brought in by 5218ebc4 (2026-12-24, #1140). Its tests modelled the case as `if (this.oldRelease) return { kind: "no-route" }` and expected "This page and Threadsift have different versions."; 28bc8046 (2026-12-24, #1162) deleted those tests. The rule in `AGENTS.md:46` ("nothing serves ... an older tab") ends the need.
+  - Searches: `no-route`, `showOtherVersion`, `OTHER_VERSION`, `different version`, `instanceNow`, `threadsift-now`, over `src web smoke test test-worker tools docs design *.md`.
+- Must keep working:
+  - `parsedBody` still throws on a body that does not match (the check that refuses stays; the caller then shows its ordinary failure).
+  - A 404 to a delete falls into the `default` branch of `deleteItem` and becomes `refused`, so the page keeps the Item and says that it could not delete it.
+  - `press` still returns false when `signIn` is null (the type of a session that is not signed in) and may keep the null check of the clock; only the version message goes.
+  - The clock itself, the header and the 409 codes stay: they serve a device whose clock is wrong and a late or repeated request of the same build.
+  - `reloadPage` in `web/src/base/module-unavailable.ts` stays: `HighlightList.tsx`, `ReaderBody.tsx` and `ModuleBoundary.tsx` use it.
+- Needs a step first: none. After each update the owner reloads his open tabs; an old tab then shows an ordinary error instead of this hint.
+- Confidence: high for `no-route`; high that `parsedBody` shows the message only for a mismatch of builds (or for a bug, or for a proxy that answers foreign JSON with 200, where the text would be wrong anyway).
+
+### S10-2 Agent tokens may still read three routes that are not part of the agents' API
+- Kind: removal
+- What / which older thing it serves: agents and scripts written before the fixed API of #1449, when `/api/openapi.json` described every route. The routes themselves are needed by today's web app; only the `read` scope on them is left over.
+- Places:
+  - `src/features/item/http/item-routes.ts:22` and `:45` (`READER` on `GET /api/items/{id}/status`)
+  - `src/features/item/http/item-detail-route.ts:18` and `:41` (`READER` on `GET /api/items/{id}/related-pick`)
+  - `src/features/item/http/highlights-page-route.ts:15` and `:20` (`READER` on `GET /api/highlights`)
+  - `test/openapi.test.ts:194`, `:196`, `:197` (three entries of `tokenRoutes`)
+  - The two v1 routes in the same files keep `READER`, so those files need a second gate: `access("owner", { demoRead: true })`.
+- Proof:
+  - Callers today: only the web app with the owner's session (`web/src/store/api.ts:37`, `:46`, `:84`), the smoke tests (`smoke/saved-item.ts:48`) and tests.
+  - The bot script calls `/api/items`, `/api/items/batch`, `/api/topics`, `/api/imports/x-bookmarks-marker`, `/api/ai-tasks/...` and `/api/bot/install` (`bot/scripts/threadsift.sh`), none of the three. The Extension calls `/api/v1/items` and `/api/scopes`. `skills/threadsift-api/SKILL.md` names none of the three.
+  - `servedDocument` lists only paths under `/api/v1/` (`src/http/served-document.ts:84-89`), so no agent can learn of them from today's build.
+  - The need ended with fc8e5564 (2026-12-30, #1449): "The calls for agents stand under /api/v1, and /api/v1/openapi.json describes only them."
+  - An agent loses nothing: `GET /api/v1/items/{id}` answers the status, `relatedPending`, the Note and the Highlights.
+- Must keep working: the owner's session and the read-only demo (roadmap item 2) read all three; `demoRead: true` does not depend on the scope (`demoAnswer`, `src/http/access.ts:149-156`). `GET /api/files/items/{id}/{name}` keeps `read`, because the `image` paths in v1 answers point there.
+- Needs a step first: none for the bot and the Extension. The owner checks that no script of his own calls these addresses with a token.
+- Confidence: medium. The facts are proven; whether token access to them is wanted as an unlisted extra is a product choice that no doc or commit states.
+
+### S10-3 Long OpenAPI descriptions on routes that no served document describes
+- Kind: removal
+- What / which older thing it serves: `/api/openapi.json` as it was before #1449, which described every route to agents. The document of today serves only `/api/v1/`, so the prose on all other routes reaches no user, agent or client.
+- Places (in this share; the texts, not the routes):
+  - `src/features/item/http/guarded-delete-route.ts:52`, `:55`, `:58`, `:62`, `:64`
+  - `src/features/item/http/highlight-routes.ts:45`, `:58-84`, `:90-105`, `:111-125`
+  - `src/features/item/http/highlights-page-route.ts:20`, `:26`, `:30`
+  - `src/features/item/http/item-detail-route.ts:41-49` (related-pick only; `:22-34` is v1 and stays)
+  - `src/features/item/http/item-routes.ts:45-53` (status only; `:27-38` is v1 and stays)
+  - `src/features/item/http/note-routes.ts:35-49`
+  - `src/features/item/http/open-item-route.ts:25-34`
+  - `src/features/item/http/pasted-text-routes.ts:26-41`
+  - The same holds for every other route outside `/api/v1`: under `src/features/{access,ai,backup,catalog,github,paste,x}/http/`, and for the `.describe(...)` texts of schemas that only those routes use, such as `src/core/contract/guarded-delete-contract.ts:16-24`.
+  - Helpers that write such prose: `accessNote`, `accessRefusals`, `gated`, `libraryChangedResponse`, `restoringResponse`, `cacheHeaderList` in `src/http/openapi.ts`, and `src/http/derived-refusals.ts`. The v1 routes use some of them too, so check each one before it goes.
+  - The parameter `under` of `servedDocument` (`src/http/served-document.ts:84`) exists only so that tests can read the whole document.
+- Proof: `servedDocument` is called in `src` once, without `under` (`src/http/app.ts:41`). All calls with `"/api/"` are in tests: `test/paged-reads.test.ts:94`, `test/openapi.test.ts:35`, `:121`, `test/declared-answers.ts:47`, `test/served-reads.ts:98`, `test/credential-states.test.ts:33`, `test/served-routes.test.ts:133`, `test/route-auth.test.ts:46`. The need ended with fc8e5564 (2026-12-30, #1449), which cut the document from 970 KB to 73 KB by leaving these routes out. The longest texts came in with 4cc5f0d4 (2026-11-20, #677), whose purpose was the served `/api/openapi.json`.
+- Must keep working: the tests read the declared paths, status codes and schemas of all routes, so the `responses` entries stay. `@hono/zod-openapi` types require a `description` for each response, so a short one (or one shared constant) stays. Input validation comes from the `request` schemas and does not depend on the prose.
+- Needs a step first: none
+- Confidence: medium. That nobody is served these texts is proven. They also work as notes for a developer in a repository that allows no prose comments, and what the owner wants to keep of that is his choice.
+
+### S10-4 Refusal reasons that can never reach the notes of an X API read
+- Kind: removal
+- What / which older thing it serves: no older build that I can name; a dead second path. `concludedOfRefusal` maps `secret-missing`, `not-configured` and `api-rate-limited`, and `stoppedNoteOf` maps `secret-missing` and `not-configured`, but no answer of X carries these reasons.
+- Places:
+  - `src/features/x/core/x-api-answer.ts:91-94` and `:96` (the three cases)
+  - `src/features/x/core/x-api-steps.ts:35-36` (the two cases)
+  - The type that forces them: `XApiRefusal` in `XApiAnswer` (`x-api-answer.ts:41`, `:47`) and `Refused` (`x-api-steps.ts:16`). `XApiRefused` in `src/core/contract/x-api-contract.ts:163-169` is wider because the settings routes really answer those reasons.
+- Proof: reasons of a refused `XApiAnswer` are made only in `answerOf` and `forbiddenReason` (`x-api-answer.ts:51-79`) and in `x-api-request.ts:46` and `:103`. These give `api-key-rejected`, `api-out-of-credits`, `api-not-enrolled`, `api-ip-blocked`, `api-refused`, `api-unreachable` and `api-answer-refused`. A rate limit is `kind: "limited"`, which `failedStep` handles before it calls `concludedOfRefusal` (`x-api-steps.ts:129-133`). A missing or unreadable token never starts a read: `apiRoute` answers a note instead (`src/features/x/core/x-reader.ts:60-64`). The only other call is `concludedOfRefusal("api-answer-refused")` in `x-api-stored.ts:21`. The cases exist since e6f10e3a (2026-11-28, #845). Searched `concludedOfRefusal`, `refusalOf(`, `stoppedNoteOf` in `src` and `test`.
+- Must keep working:
+  - `api-rate-limited` in `stoppedNoteOf` (`x-api-steps.ts:31`) is live, because `failedStep` gives it after a limit in the middle of a read.
+  - The notes `api-key-unopened` and `api-not-set-up` stay: `NOTE_OF_API_STATE` in `x-reader.ts:32-35` writes them.
+  - `secret-missing`, `not-configured` and `api-rate-limited` stay in `X_API_REFUSALS` for the settings answers and the Daily check.
+  - To drop the cases, narrow the type of the reason in `XApiAnswer`; today they satisfy the exhaustive switch.
+- Needs a step first: none
+- Confidence: high that they are unreachable; the link to backward compatibility is absent.
+
+## Looked old but stays
+- `src/http/app.ts:15-23` `BOT_ADDRESSES` and the v1 routes of this share that it reaches: burden, but in another share and in roadmap item 3; no line of this share serves it.
+- `src/features/item/http/guarded-delete-route.ts` beside `DELETE /api/v1/items/{id}`: the first is the page's delete with a revision, sign-in and deadline, the second is the agents' delete. Two callers of today.
+- `guarded-delete-route.ts:45` `too-early`: refuses a deadline over 60 seconds ahead; a check that refuses.
+- `guarded-delete-route.ts:82` `gone`, `highlight-routes.ts:146` `existing`, the "repeat of the save" texts: the page repeats a request that timed out.
+- `highlight-routes.ts:145` `selector-mismatch`: the page reads it (`web/src/data/keeping-api.ts:46`).
+- 409, 412 and 503 answers of the owner writes: a second tab or a Restore during the reading; both exist with one build.
+- `with-counts.ts`: `counts` only on the first page; the web app and agents page through both forms.
+- `highlights-page-route.ts` `found: false`: a refresh removed the quoted passage.
+- `item-routes.ts:42` `/api/items/{id}/status`, `item-detail-route.ts:38` `/related-pick`: the web app polls both.
+- `x-api-answer.ts:16-23` `client-forbidden`, `client-not-enrolled`, `usage-capped`, "client IP not allowed": answers of X.
+- `x-api-posts.ts:9` `twitter.com` and `www.` in `STATUS_LINK`, `:87-88` `resource_id` or `value`, `:137` `includes.posts` beside `tweets`, `:140-143` polls, places, topics, calls, and all optional fields: X sends varied answers; an unknown kind of `includes` makes the charge count the worst case.
+- `x-api-map.ts:249` `conversation_id ?? root.id`, `:251` `reply_count ?? 0`: optional fields of X.
+- `x-api-usage.ts:20` `usage` nullish and `read: "no-data"`: X has no number for the day yet.
+- `x-api-token.ts:49-53` `DEFAULT_LIMITS` and `:68`: a new Instance has no settings row until the first save.
+- `x-api-token.ts:42`, `:80` `unreadable`: `THREADSIFT_SECRET_KEY` was changed or a Restore came from another Instance.
+- `x-api-token.ts:168-174` `previous` limits, and accepting the limits already stored: two tabs, and a repeat after a timeout.
+- `x-api-token.ts:118` `owedReadsDue`: a new token starts the reads that failed for lack of one, on every save.
+- `x-api-spend.ts:41` `itemPaid` with and without `since`: with a day it stops a repeat after a crash in a paid read (`x-source-reader.ts:22-29`); without one it stops the daily retry of any read X may have billed (`x-owed-reads.ts:26`).
+- `x-api-spend.ts:23-30` `posts` and `users` of the day: `roomFor` in `x-api-send.ts:93-96` and the usage report compare them.
+- `x-api-publish.ts:18-29` `reselected`: a supplied Digest changes while the read runs.
+- `x-api-publish.ts:41` fewer replies than stored: a refresh with today's build after X removed or held back replies.
+- `x-api-read.ts:20-22` waits for room: two reads of the same build share one day limit.
+- `x-api-send.ts:36-42` spacing of searches: X's limit of one full-archive search a second.
+- `x-api-request.ts:24-25` `DELETE`, `POST`, `PUT`: the compliance job of the Daily check (`src/core/contract/x-compliance-contract.ts`).
+- `x-author-thread.ts:21-68` loops that watch for a missing parent or a cycle: the Grok Bot's answer can hold both.
+- `x-author-thread.ts:158` `leave-out`: `joinedCut` for a post over the inline limit (`x-joined-post.ts`).
+- `x-author-thread.ts:9` `NOT_SAVED_NOTE`: written today for follow-ups that oEmbed did not confirm; `x-passage.ts:73` reads it back.
+- `x-author-sources.ts` empty names and pictures: a thread read by the Grok Bot carries neither.
+- `x-owed-reads.ts:18` `OWES_A_READER` (outside the share, followed from `itemPaid`): with the reader on `auto` and none set up, today's build stores `not-requested` with a null note (`x-reader.ts:37`, `x-source-reader.ts:69-72`).
+- `x-blocks.ts`: closes code fences and HTML blocks of posts of today.
+- `x-api-credits.ts`, `x-api-metered.ts`, `x-api-plan.ts`, `x-api-stored.ts`: every branch follows an answer of X or a limit the owner sets.
+
+## Files
+- src/features/item/http/guarded-delete-route.ts: read
+- src/features/item/http/highlight-routes.ts: read
+- src/features/item/http/highlights-page-route.ts: read
+- src/features/item/http/item-detail-route.ts: read
+- src/features/item/http/item-routes.ts: read
+- src/features/item/http/note-routes.ts: read
+- src/features/item/http/open-item-route.ts: read
+- src/features/item/http/pasted-text-routes.ts: read
+- src/features/item/http/with-counts.ts: read
+- src/features/x/core/x-api-answer.ts: read
+- src/features/x/core/x-api-credits.ts: read
+- src/features/x/core/x-api-map.ts: read
+- src/features/x/core/x-api-metered.ts: read
+- src/features/x/core/x-api-plan.ts: read
+- src/features/x/core/x-api-posts.ts: read
+- src/features/x/core/x-api-publish.ts: read
+- src/features/x/core/x-api-read.ts: read
+- src/features/x/core/x-api-request.ts: read
+- src/features/x/core/x-api-send.ts: read
+- src/features/x/core/x-api-spend.ts: read
+- src/features/x/core/x-api-steps.ts: read
+- src/features/x/core/x-api-stored.ts: read
+- src/features/x/core/x-api-token.ts: read
+- src/features/x/core/x-api-usage.ts: read
+- src/features/x/core/x-author-sources.ts: read
+- src/features/x/core/x-author-thread.ts: read
+- src/features/x/core/x-blocks.ts: read

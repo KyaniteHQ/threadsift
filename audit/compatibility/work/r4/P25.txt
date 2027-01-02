@@ -1,0 +1,127 @@
+# P25
+
+### P25-1 Lookup of Items stored under an older YouTube address
+- Kind: removal
+- What / which older thing it serves: Every lookup by address also searches for Items whose saved address was written before the YouTube rules of #899 (1 December 2026) and #1424 (29 December 2026), such as `https://m.youtube.com/watch?v=ID&z=1`. Today's build saves that video only as `https://youtube.com/watch?v=ID`.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses` (path candidates, second `parseLink(key)`, "oldest first" order), `:85` `addressesOf`, `:94` `storedLink`, `:101` `namingOf` (`addresses` list), `:130` `firstStored`. Callers in the share: `src/features/paste/core/save-link.ts:98` and `:242`. Other callers: `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. Tests: `test/kernel-reads.test.ts:241-274`, `test/item-list-order.test.ts:122-146`. Doc: `docs/architecture/speed.md:35` ("passes every stored spelling of the address, best first").
+- Proof: Besides a Restore, which copies the addresses of an Export, the only insert of an Item (`src/features/item/core/item-insert.ts:26`) takes `normalizedUrl` from `parseLink` or from an Item that is already stored, and no `update(items)` in `src` changes the column. `parseLink` gives back its own output unchanged: 400,000 random YouTube addresses (all hosts of `YOUTUBE_HOSTS`, http and https, ports, odd queries) gave 0 differences on a second pass. So in a library that today's build filled, a stored address that reads as X is X itself, `matchingAddresses` can find only the exact key, and the column is unique, so "best" and "oldest" never choose. The message of commit 72853412 gives the reason: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids". What stays is an exact match on `parseLink(address).normalizedUrl` and the separate lookup through Short-link aliases. A deletion between the lookup and the list then simply gives an empty list.
+- Needs a step first: rewrite `items.normalized_url` to `parseLink(normalized_url).normalizedUrl` once in each Instance, and merge or delete Items that then share an address. An Export made before that step still holds the old addresses, so make a new Export afterwards. Without it, pasting such a video again creates a second Item.
+
+### P25-2 Second reading of a saved address in two comparisons
+- Kind: removal
+- What / which older thing it serves: Two comparisons run `parseLink` on `normalizedUrl`, which `parseLink` already made. This matters only for the same older addresses as P25-1.
+- Places: `src/core/contract/link-place.ts:14` (`spellingOf`: `parseLink(normalizedUrl).normalizedUrl`); `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`)
+- Proof: `parseLink` returns its own output unchanged (see P25-1), so `parseLink(normalizedUrl).normalizedUrl` equals `normalizedUrl`, and the second half of the `||` is true only when the first half is. The two came with commits 72853412 and f62944a4 ("recover interrupted captures and verify upgrades"). Only the second reading goes. `spellingOf` and `capturesItem` stay, because a pasted short link really differs from the saved address and a Restore must refuse a page that does not belong to its Item.
+- Needs a step first: the same as P25-1
+
+### P25-3 Per-field defaults for a browser history entry
+- Kind: removal
+- What / which older thing it serves: `back` and `at` each fall back to null by themselves. That reads a history entry of another build, such as `{from: "/..."}`, which the web app wrote until #1140 (24 December 2026), in a tab that stayed open or was restored.
+- Places: `web/src/base/routing.ts:40` (`.catch(null)` on `back`; `.nullable().catch(null)` on `at`)
+- Proof: `written` (`web/src/base/routing.ts:47-51`) is the only code that writes the history state, and it always writes both fields: `back` as a string or null, `at` as a whole number (`Write.at` is `number`, `web/src/base/route-state.ts:32`). The browser itself makes entries whose state is null, for the first load and for a link to a `#` part. Those fail the whole object and take the outer `.catch({ back: null, at: null })` in line 41, which stays. An entry of any other shape then also takes the outer default, so the page still opens.
+- Needs a step first: none
+
+### P25-4 Check of the return address that the same build wrote
+- Kind: unsure
+- What / which older thing it serves: On a step back or a reload, `returnAddress` drops a stored `back` that is not a canonical page address. Only another build, whose pages or filters had other addresses, could have written such a value.
+- Places: `web/src/base/route-state.ts:98`; `web/src/base/address.ts` `returnAddress`; `test/address.test.ts` ("a return address is a canonical page of the app and no Item", which still lists the former page `/topics` and `/topics/web%2Edev`). Reached from `web/src/base/routing.ts:44`.
+- Proof: Every `back` that today's build writes comes from `backFrom` (`web/src/base/route-state.ts:121`), so it is `settled(...)` of a page that is no Item, or it is copied from such an entry. `settled` gives back its own output unchanged (300,000 random addresses, 0 differences), so the check always passes. It is listed as unsure because it is also a check that refuses bad input, and the history state is stored outside the code. Without it, an entry from an older build would send Back to an address that `canonical` then turns into the library.
+- Needs a step first: none; reload open tabs after the update
+
+### P25-5 Smoke test saves through the old bot address
+- Kind: removal
+- What / which older thing it serves: The smoke helper posts to `/api/items`, which works only because `BOT_ADDRESSES` in `src/http/app.ts:15-23` maps three former addresses to `/api/v1`. The web app, the Extension and the API document use `/api/v1/items`.
+- Places: `smoke/saved-item.ts:24`
+- Proof: The route is registered only as `/api/v1/items` (`src/features/paste/http/save-route.ts:41`), and the other calls of the same file already use `/api/v1/items/{id}` (lines 44 and 68). `GET /api/items/{id}/status` in line 48 is a current address and stays. Change this line to `/api/v1/items` together with the mapping, or every smoke flow that saves an Item fails with 404. The bot's own script still uses the old addresses (`bot/scripts/threadsift.sh:31-37`), so it must change first.
+- Needs a step first: none for this line; for the mapping, a bot release with the new addresses must be installed
+
+### P25-6 Test that a search part without folded text is refused
+- Kind: unsure
+- What / which older thing it serves: The first half of this test proves that `search_parts.folded` is not null. Until #1400 the column could be null for rows that an older build had written and that waited to be folded (index `search_parts_pending`).
+- Places: `test/search-chunks.test.ts:47` (the title and the `written(null)` case), `:59`
+- Proof: Every writer fills `folded` (`src/features/item/core/search.ts:48` and `:56`, `src/features/item/core/search-highlights.ts:32`, `src/features/item/core/search-rebuilt.ts:203`), the schema types require it (`src/core/schema/search-tables.ts:17`), and only the test sends null. The test arrived in d912940c, the commit that removed the nullable column. The constraint stays. The second half, that a stored part never changes, protects the search index and stays. It is unsure because the first half may be wanted as a plain test of the constraint.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG = "v2"`: nothing reads another tag any more; the number only lets `partsOf` refuse a mismatch. `"v0"` in `test/sealed-secret.test.ts:61` tests that refusal.
+- `src/core/contract/sealed-credential.ts:7` `unreadable`: the owner changes the secret key of the Instance today.
+- `docs/architecture/security-model.md:23` "A POST also refuses a literal private address": the second check (`src/features/ai/core/grok-bot-ready.ts:26`) uses the same rule as Save and no current code stores such an address, but it only refuses, before a credential is sent.
+- `src/core/schema/schema-checks.ts:24` `UninitializedDatabase`: refuses a database without its seed rows.
+- `src/features/item/core/search-rebuilt.ts`: looks like a one-time reindex, but each Restore builds the search with it, because an Export does not hold the search parts.
+- `src/features/item/core/search-rebuilt.ts:199-204` single insert beside the JSON insert: a text with many escaped characters passes the row limit as JSON.
+- `src/features/item/core/search-rank.ts:57` null body of a long part, and `text: null` in `src/core/contract/search-contract.ts:44`: a long match in today's library reaches it.
+- `src/features/item/core/search-link.ts:20` `community: null`: a new Item has no fetched community yet; the fetch writes that part later.
+- `src/features/paste/core/save-link.ts:163` `settledElsewhere`, `rememberedFor` and `holdsNoRival`: two saves at once, and a short link that leads elsewhere by now.
+- `src/features/paste/core/save-link.ts:56` `replaces`: the web app sends it when the owner corrects a Waiting link (`web/src/library/WaitingLinks.tsx:39`).
+- `src/core/jobs/scheduled-run.ts:46` `endedRuns` and `owedReadsDue`: a saved Provider or X token makes the next try due at once.
+- `extension/lib/save-state-facts.ts` and `extension/lib/save-request.ts`: every state has a current cause, and no state tells the owner to update.
+- `test/save-again.test.ts:130` "a short link that died": a short link can die today.
+- `tools/sample-instance/saved-dates.ts`, `seed-tidying.ts`, `seed-waiting-links.ts`: they write rows directly to show dates and states that the API cannot make quickly.
+- `src/http/routes.ts`: it only registers the current routes; the old addresses are in `src/http/app.ts:15`.
+
+## Files
+- /home/user/ts-src/src/http/routes.ts: read
+- /home/user/ts-src/web/src/base/routing.ts: read
+- /home/user/ts-src/web/src/library/RowMatch.tsx: read
+- /home/user/ts-src/test/run-objects-removal.test.ts: read
+- /home/user/ts-src/web/src/settings/running-upload.ts: read
+- /home/user/ts-src/test/save-again.test.ts: read
+- /home/user/ts-src/src/features/paste/core/save-link.ts: read
+- /home/user/ts-src/extension/lib/save-port.ts: read
+- /home/user/ts-src/extension/lib/save-request.ts: read
+- /home/user/ts-src/src/features/paste/http/save-route-text.ts: read
+- /home/user/ts-src/src/features/paste/http/save-route.ts: read
+- /home/user/ts-src/extension/lib/save-state-facts.ts: read
+- /home/user/ts-src/src/core/contract/save-wire.ts: read
+- /home/user/ts-src/extension/lib/save.ts: read
+- /home/user/ts-src/web/src/settings/saved-ai-fields.ts: read
+- /home/user/ts-src/test/saved-credentials.ts: read
+- /home/user/ts-src/tools/sample-instance/saved-dates.ts: read
+- /home/user/ts-src/smoke/saved-item.ts: read
+- /home/user/ts-src/web/src/base/saved-label.ts: read
+- /home/user/ts-src/smoke/saved-page-flow.ts: read
+- /home/user/ts-src/web/src/settings/SavedToggle.tsx: read
+- /home/user/ts-src/src/core/jobs/scheduled-run.ts: read
+- /home/user/ts-src/src/core/schema/schema-checks.ts: read
+- /home/user/ts-src/src/features/backup/core/schema-tables.ts: read
+- /home/user/ts-src/src/core/schema/schema.ts: read
+- /home/user/ts-src/web/src/base/scope-text.ts: read
+- /home/user/ts-src/web/src/settings/ScopePicker.tsx: read
+- /home/user/ts-src/tools/sample-instance/scratch.ts: read
+- /home/user/ts-src/smoke/screen-checks.ts: read
+- /home/user/ts-src/web/src/app/Screen.tsx: read
+- /home/user/ts-src/test/screens-owner.ts: read
+- /home/user/ts-src/test/screens-tokens.ts: read
+- /home/user/ts-src/web/src/frame/screens.ts: read
+- /home/user/ts-src/web/src/reader/scroll-fades.ts: read
+- /home/user/ts-src/src/core/contract/sealed-credential.ts: read
+- /home/user/ts-src/test/sealed-secret.test.ts: read
+- /home/user/ts-src/src/core/kernel/sealed-secret.ts: read
+- /home/user/ts-src/test/search-chunks.test.ts: read
+- /home/user/ts-src/src/features/item/core/search-chunks.ts: read
+- /home/user/ts-src/src/features/item/core/search-comments.ts: read
+- /home/user/ts-src/src/core/contract/search-contract.ts: read
+- /home/user/ts-src/src/features/item/core/search-highlights.ts: read
+- /home/user/ts-src/src/features/item/core/search-link.ts: read
+- /home/user/ts-src/test/search-marks.test.ts: read
+- /home/user/ts-src/src/core/contract/search-marks.ts: read
+- /home/user/ts-src/src/features/item/core/search-near.ts: read
+- /home/user/ts-src/test/search-page.test.ts: read
+- /home/user/ts-src/src/features/item/core/search-part-facts.ts: read
+- /home/user/ts-src/src/features/item/core/search-rank.ts: read
+- /home/user/ts-src/src/features/item/core/search-rebuilt.ts: read
+- /home/user/ts-src/src/core/schema/search-tables.ts: read
+- /home/user/ts-src/src/core/contract/search-terms.ts: read
+- /home/user/ts-src/test/search.test.ts: read
+- /home/user/ts-src/src/features/item/core/search.ts: read
+- /home/user/ts-src/web/src/kit/SearchField.tsx: read
+- /home/user/ts-src/src/core/contract/secret-input.ts: read
+- /home/user/ts-src/docs/architecture/security-model.md: read
+- /home/user/ts-src/tools/sample-instance/seed-highlights.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-tidying.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-types.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-waiting-links.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-wire.ts: read
+- /home/user/ts-src/tools/sample-instance/seed.ts: read
+- /home/user/ts-src/tools/sample-instance/seeded.ts: read
+- /home/user/ts-src/web/src/reader/SelectionActions.tsx: read

@@ -1,0 +1,173 @@
+# P36
+
+### P36-1 Protection of the removed design prototype
+- Kind: removal
+- What / which older thing it serves: The folder `design/prototype` was a clickable prototype filled from local copies of real saves (`data.json`, `img/`). The whole folder left the repository on 24 December 2026, but the rules that hide its data stayed.
+- Places: `.dockerignore:3`; `.gitignore:1-2`; `vite.web.config.ts:21-22` (`PRIVATE_FILES`); `test/dev-server-files.test.ts:18`; `AGENTS.md:88` (first sentence) and `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"); `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: `git ls-files design` lists only `design/system`. Commit d320395e (#1160) deleted the prototype, and no tracked code reads or writes `design/prototype`. The rules therefore only protect files that an old checkout may still hold. In `.dockerignore` the line has no effect on the image either, because `Containerfile:5,17,36` copies named paths and none of them holds the prototype. Keep the general rule in AGENTS.md that fetched content stays out of git, and the other private paths in the config and test.
+- Needs a step first: delete `design/prototype/` (untracked `data.json` and `img/`) in every checkout and worktree. Otherwise the owner's real saves become committable and the dev server serves them.
+
+### P36-2 Rule that tells agents to keep old clients and versioned stored data working
+- Kind: removal
+- What / which older thing it serves: Two examples in the vendored TypeScript skill ask for forward-compatible wire parsing "so forward-compatible changes don't break old clients", and for persisted JSON as a "versioned blob".
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294` and `:295`; record the change in the "Local changes" list of `.claude/skills/typescript-best-practices/UPSTREAM.md:9-22`
+- Proof: They contradict `AGENTS.md:46` ("Until v1.0.0 nothing serves an older build, an older client or an older tab"). The skill loads for every `.ts` and `.tsx` file (`SKILL.md:4`), so it makes agents write more of this burden. Threadsift has no proto or JSON-RPC wire format to which line 294 could apply. In line 295 only "versioned blob" goes; a guarded parse of stored JSON is still right.
+- Needs a step first: none
+
+### P36-3 Default for a stored Style that no longer exists
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown value of an `instance_look` row into the default. It serves rows saved by a build that still had other Styles, such as `ink` and `reading-room`.
+- Places: `src/core/contract/look-contract.ts`, `storedLook` (the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`); its only caller is `lookOf` in `src/features/access/core/instance-look.ts`
+- Proof: The only writers of the table are `writeLook` and `initializedLook`, and both take a body that the strict `LookValuesSchema` accepted (`src/features/access/http/look-routes.ts`). A Restore keeps the rows of the destination (`test/backup-tables.test.ts:34`, "destination-owns"), so a zip brings none in. Commit f2110d1e (#1145) states the purpose: an Instance that saved a removed Style "shows Marker until the owner chooses another Style. The stored row stays, so an earlier build shows the old Style again after a rollback." Afterwards the rows can be read with the plain schema, which refuses an unknown value, or with `knownLook`, which leaves it out. A missing row must stay allowed.
+- Needs a step first: on each Instance, choose a Style, Theme, Card images and Text width once in Settings, or delete rows of `instance_look` whose value is not in `LOOK_SETTINGS`
+
+### P36-4 Token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: The flash colour of a Highlight in the look of 24 December 2026. Nothing draws it any more.
+- Places: `design/system/styles/marker.css:24`, `desk.css:24`, `field.css:23`, `gallery.css:23`
+- Proof: `git grep highlight-flash` finds only these four definitions. Commit b3a62fcb (#1416) removed the theme entry `--color-highlight-flash`, its last reader, and left the definitions.
+- Needs a step first: none
+
+### P36-5 Token `--acc-lift` and the filter that uses it
+- Kind: removal
+- What / which older thing it serves: A brightness change of the accent button on hover, which only an earlier borrowed Style set (`brightness(1.07)`).
+- Places: `design/system/tokens.css:71` (`--acc-lift: none`); `design/system/components.css:25` (`filter: var(--acc-lift)`)
+- Proof: There is one definition, `none`, and no Style or script changes it, so the filter never does anything. Commit 086f5bd0 (#910) removed the last Style that set another value. The hover colour comes from `--button-over` and stays.
+- Needs a step first: none
+
+### P36-6 Token `--shadow`
+- Kind: removal
+- What / which older thing it serves: The small shadow of the look before the current Styles. All four Styles now set it to `none`.
+- Places: `design/system/styles/marker.css:52`, `desk.css:49`, `field.css:51`, `gallery.css:48`; its only reader in the app is `design/system/components.css:31` (`.skip:focus`, `box-shadow: var(--shadow)`); also the sample CSS in `.impeccable/design.json:340`
+- Proof: The value is `none` for every Style, and no Theme or band changes it, so the only `box-shadow` that reads it draws nothing. Real values existed in `design/system/tokens.css` until 5218ebc4 (#1140) replaced the look. `--shadow-lg`, `--card-shadow` and `--pic-shadow` are drawn and stay.
+- Needs a step first: none
+
+### P36-7 Style tokens that only removed Styles set differently
+- Kind: unsure
+- What / which older thing it serves: `--btn-bg`, `--read-text` and `--ctl-hw` have one value in all four Styles. The removed Styles Ink and Reading room were the ones that differed.
+- Places: `--btn-bg: transparent` in `design/system/styles/marker.css:51`, `desk.css:48`, `field.css:50`, `gallery.css:47`, repeated without effect in `web/src/reader/reader-layouts.css:44`, read in `design/system/components.css:17`; `--read-text: var(--text)` in `marker.css:11`, `desk.css:11`, `field.css:10`, `gallery.css:10`; `--ctl-hw: 1.5px` in `marker.css:117`, `desk.css:117`, `field.css:116`, `gallery.css:113`
+- Proof: The diff of f2110d1e (#1145) deletes `--btn-bg: var(--surface-2)`, two other values of `--read-text` and `--ctl-hw: 1px` together with those Styles. The values are drawn today, so only the per-Style choice is left over. It is unsure because DESIGN.md (Styles) wants all Styles to set the same names by meaning, and a direct replacement of `--read-text` needs care: `.rd-head` in `reader-layouts.css:36` redefines `--text` but not `--read-text`.
+- Needs a step first: none
+
+### P36-8 Theme names that no class uses
+- Kind: removal
+- What / which older thing it serves: Entries of the Tailwind theme for which no utility class exists in the code. They are proven dead; no older version is linked, except that `--container-pop` and `--container-help` had classes (`w-pop`, `w-help`) in earlier builds.
+- Places: `design/system/theme.css`: `--color-acc`, `--color-ok`, `--color-highlight`, `--color-topic`, `--font-brand`, `--font-read`, `--font-quote`, `--font-day`, `--font-points`, `--text-title`, `--text-display`, `--text-brand`, `--text-page`, `--text-day`, `--text-quote`, `--text-points`, `--leading-display`, `--leading-title`, `--leading-read`, `--leading-code`, `--tracking-brand`, `--tracking-display`, `--tracking-title`, `--tracking-day`, `--tracking-quote`, `--container-pop`, `--container-help`, `--radius-card`, `--shadow-card`, `--shadow-pic`
+- Proof: A script searched every tracked code file outside docs and tests for each utility that such a name can make (for example `text-title`, `rounded-card`, `bg-topic`) and for each full variable name, and found none. The block is `@theme inline reference`, so it emits no variables of its own; the stylesheets read `--t-title`, `--card-r` and the like directly, and those stay. A comparison of the built CSS before and after would confirm it; I did not run one.
+- Needs a step first: none
+
+### P36-9 Attribute `data-sort` on the app root
+- Kind: removal
+- What / which older thing it serves: The sort order is written on the app root as `data-sort`, but nothing reads it. No older reader was found; it follows from the settings table giving every row an attribute.
+- Places: `design/system/settings-table.ts:52` (`attribute: "data-sort"` of `SORT`); written by `rootAttributes` in `design/system/settings.ts:75`; comment in `design/system/tokens.css:4`
+- Proof: `git grep data-sort` finds only the table row and the comment, and no `[data-sort` selector ever stood in the history. The list reads the order from `look.settings.sort` (`web/src/app/Library.tsx:39`). The other attributes are read. `attribute` is a required field of `Row`, so the removal makes it optional or builds the attributes from `LOOK_ROWS`.
+- Needs a step first: none
+
+### P36-10 Design-check exception for a rule that moved away
+- Kind: removal
+- What / which older thing it serves: The Impeccable detector ignores `side-tab` in `design/system/components.css` because of "the .md blockquote rule". That rule no longer stands in this file.
+- Places: `.impeccable/config.json:14-20` (the entry `side-tab`; the file is outside this share)
+- Proof: `design/system/components.css` holds no `.md` or `blockquote` selector and no border at one side of a card. Commit 5218ebc4 (#1140) took them out, and the blockquote rule now stands in `web/src/reader/post-text.css:70`, which the entry does not name. The entry `cream-palette` is for the Sepia Theme and stays.
+- Needs a step first: none
+
+### P36-11 Second Chrome Web Store sign-in with a stored key
+- Kind: unsure
+- What / which older thing it serves: The store workflows can sign in to Chrome with a stored service account key when there is no short-lived token. The docs call these secrets "only a fallback".
+- Places: `.github/workflows/extension-stores.yml:69-70` and the same two lines of the `stores` job in `.github/workflows/release.yml`; `tools/extension-store-access.ts` (`ACCESS_NAMES.chromeEmail`, `chromeKey`, the second arm of `ChromeSignInSchema`, the kind `key` of `ChromeSignIn`, `CHROME_SCOPES`, `GOOGLE_TOKEN_URL`, the RS256 part of `chromeAuthorization`); `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: While the repository variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, the token step runs (`extension-stores.yml:53`), a failure of it fails the job, and the schema takes the token first. So the key is never used, and the submission of 0.9.1 on 27 December 2026 used the token. It is unsure because the variable cannot be seen from the repository, both ways came in one commit (51089814, #867), and a run by hand outside GitHub could use the key.
+- Needs a step first: check that the variable is set in GitHub, then delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`
+
+### P36-12 Edit hook matches the tool name `MultiEdit`
+- Kind: unsure
+- What / which older thing it serves: The hook that lints after an edit also matches `MultiEdit`, an editing tool of earlier Claude Code versions.
+- Places: `.claude/settings.json:29`
+- Proof: The current Claude Code session in which this audit ran offers `Edit` and `Write` and no `MultiEdit`. It is unsure because this rests on one session and not on Claude Code's documentation. The name has stood there since fd7ca2b5 (4 November 2026).
+- Needs a step first: none
+
+## Looked old but stays
+- `design/system/settings.ts` `withKnown` and `tools/theme-script.ts` falling back to a default: the browser's stored settings are written one choice at a time (`cacheChoices` in `web/src/look/look-storage.ts`), so today's build stores incomplete ones, and browser storage can be damaged.
+- `[data-theme="system"]` in `design/system/tokens.css:76`: the Extension's popup and options page set it.
+- `design/system/tokens.css` `--bp-*`: no CSS reads them, but `web/src/app/bands.ts` does by a built name.
+- `design/system/font-faces.ts` `IN_ENTRY_CSS`: the default Style's fonts are in the entry stylesheet, so the loader has nothing to load.
+- `design/system/styles/fallback-faces.css:145-155` (Literata at weight 480): font matching picks it for the quotes of Field at weight 500.
+- `.app[data-demo]` rules in `components.css`: the read-only demo is a current mode.
+- `test/x-withdraw-rows.test.ts:130` and the quoted post whose place is outside the text: the state is made by hand, but the refetch behind it (`passageCut` answering `null`) guards against damaged positions, which an uploaded Export may also carry, and serves an Item without a post text.
+- `test/x-withdraw-rows.test.ts:75-108`, replies that only a Highlight still holds: a later save of the thread can leave a reply out while its Highlight stays.
+- `test/x-withdraw-publish.test.ts` "older answer" and `"digests"."generation" < "items"."generation"`: a race between two reads of today's build.
+- `test/zip-directory.test.ts`, ZIP64 records and the refusals: large Exports and invalid uploads of today.
+- `.dockerignore:20` `.wrangler`: the `cf` package in use still contains code that names that folder.
+- `.gitattributes`: one baseline still has a snapshot in `migrations/meta`.
+- `.git-blame-ignore-revs`: hides one formatting commit in `git blame` and serves no older build.
+- `.github/workflows/gate.yml` `previous`, `tested`, `published` and `main-head`: reuse of earlier runs, reruns and overtaken pushes of today's workflow.
+- `.github/workflows/extension-stores.yml:35` empty tag: no stable release exists yet.
+- `.claude/skills/layout-check/SKILL.md:51`, "build the old code too": comparing pictures before and after a change is normal work.
+- `.claude/skills/*/UPSTREAM.md`: needed to update the vendored skills.
+- `.agents/setup:32-37`, replacing the tool profile when the pinned source changes: normal update of a development machine.
+
+## Files
+- read: /home/user/ts-src/test/x-withdraw-order.test.ts
+- read: /home/user/ts-src/test/x-withdraw-publish.test.ts
+- read: /home/user/ts-src/test/x-withdraw-restore.test.ts
+- read: /home/user/ts-src/test/x-withdraw-rows.test.ts
+- read: /home/user/ts-src/test/x-withdraw-tables.test.ts
+- read: /home/user/ts-src/test/zip-directory.test.ts
+- read: /home/user/ts-src/test/zip-fixtures.ts
+- read: /home/user/ts-src/test/zip-read.ts
+- read: /home/user/ts-src/design/system/components.css
+- read: /home/user/ts-src/design/system/faces/cutive.css
+- read: /home/user/ts-src/design/system/font-faces.ts
+- read: /home/user/ts-src/design/system/fonts/LICENSE
+- read: /home/user/ts-src/design/system/icon.svg
+- read: /home/user/ts-src/design/system/settings-table.ts
+- read: /home/user/ts-src/design/system/settings.ts
+- read: /home/user/ts-src/design/system/smart-faces.css
+- read: /home/user/ts-src/design/system/styles/desk.css
+- read: /home/user/ts-src/design/system/styles/fallback-faces.css
+- read: /home/user/ts-src/design/system/styles/field.css
+- read: /home/user/ts-src/design/system/styles/gallery.css
+- read: /home/user/ts-src/design/system/styles/marker.css
+- read: /home/user/ts-src/design/system/styles/stroke-0.svg
+- read: /home/user/ts-src/design/system/styles/stroke-1-sepia.svg
+- read: /home/user/ts-src/design/system/styles/stroke-1.svg
+- read: /home/user/ts-src/design/system/styles/stroke-2.svg
+- read: /home/user/ts-src/design/system/styles/stroke-3-sepia.svg
+- read: /home/user/ts-src/design/system/styles/stroke-3.svg
+- read: /home/user/ts-src/design/system/styles/stroke-4.svg
+- read: /home/user/ts-src/design/system/styles/stroke-5.svg
+- read: /home/user/ts-src/design/system/styles/stroke-6.svg
+- read: /home/user/ts-src/design/system/styles/stroke-7.svg
+- read: /home/user/ts-src/design/system/styles/stroke-none.svg
+- read: /home/user/ts-src/design/system/system.css
+- read: /home/user/ts-src/design/system/theme.css
+- read: /home/user/ts-src/design/system/tokens.css
+- read: /home/user/ts-src/.agents/resume
+- read: /home/user/ts-src/.agents/setup
+- read: /home/user/ts-src/.claude/hooks/lint-fix.sh
+- read: /home/user/ts-src/.claude/settings.json
+- read: /home/user/ts-src/.claude/skills/codebase-design/DEEPENING.md
+- read: /home/user/ts-src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md
+- read: /home/user/ts-src/.claude/skills/codebase-design/LICENSE
+- read: /home/user/ts-src/.claude/skills/codebase-design/SKILL.md
+- read: /home/user/ts-src/.claude/skills/codebase-design/UPSTREAM.md
+- read: /home/user/ts-src/.claude/skills/layout-check/SKILL.md
+- read: /home/user/ts-src/.claude/skills/typescript-best-practices/LICENSE
+- read: /home/user/ts-src/.claude/skills/typescript-best-practices/SKILL.md
+- read: /home/user/ts-src/.claude/skills/typescript-best-practices/UPSTREAM.md
+- read: /home/user/ts-src/.claude/skills/typescript-best-practices/references/patterns.md
+- read: /home/user/ts-src/.claude/skills/ub-mode/LICENSE
+- read: /home/user/ts-src/.claude/skills/ub-mode/SKILL.md
+- read: /home/user/ts-src/.claude/skills/ub-mode/UPSTREAM.md
+- read: /home/user/ts-src/.codex/config.toml
+- read: /home/user/ts-src/.dev.vars.example
+- read: /home/user/ts-src/.dockerignore
+- read: /home/user/ts-src/.envrc
+- read: /home/user/ts-src/.git-blame-ignore-revs
+- read: /home/user/ts-src/.gitattributes
+- read: /home/user/ts-src/.github/actions/main-head/action.yml
+- read: /home/user/ts-src/.github/actions/setup-devenv/action.yml
+- read: /home/user/ts-src/.github/actions/setup-pnpm/action.yml
+- read: /home/user/ts-src/.github/actions/setup-podman/action.yml
+- read: /home/user/ts-src/.github/workflows/check.yml
+- read: /home/user/ts-src/.github/workflows/extension-stores.yml
+- read: /home/user/ts-src/.github/workflows/gate.yml
+- read: /home/user/ts-src/.github/workflows/live-check.yml

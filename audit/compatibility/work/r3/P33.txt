@@ -1,0 +1,155 @@
+# P33
+
+### P33-1 Import cursor of the batch call, with its read route and table
+- Kind: unsure
+- What / which older thing it serves: `import: {name, cursor, previous, previousUpdatedAt}` of `POST /api/v1/items/batch`, `GET /api/imports/{name}` and the table `imports`. It was made for two clients that are both gone: the guarded form for the Import page at `/import`, the plain form for the older bot (`x-bookmarks`, `x-bookmarks-all`).
+- Places: `src/core/contract/import-contract.ts:5-7,11-38,64,68-72` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`); all of `src/features/paste/core/import-cursor.ts` and `src/features/paste/http/import-route.ts`; `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/http/batch-routes.ts:43,62,71,92`; `src/features/paste/core/batch-paste.ts:266-295`; `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151`; tests `test/openapi.test.ts:199`, `test/batch.test.ts`, `test/restoring.test.ts:28-41`, `test/token-budget.test.ts:76-113`, `test/waiting-links.test.ts:132,174,187`, `test/token-scopes.test.ts:116-120`; `docs/architecture/export-backup-and-restore.md:44` ("the import cursor")
+- Proof: No part of today's build sends or reads it. The web app sends only links (`web/src/paste/batch-api.ts:23`), and the bot sends only `{"links": ...}` (`bot/scripts/threadsift.sh`, `bookmark_io send`) and keeps its state in `bookmark_window`. Commit d912940c removed `body["import"]` and the names `x-bookmarks` and `x-bookmarks-all` from the bot's script. Commits 681bacbc and 418af93a added `previousUpdatedAt` for the Import screen, which is gone (`CHANGELOG.md:35`). What stays open: the description of the batch route in `/api/v1/openapi.json` still offers `import` to any outside agent, so an agent of the owner could use it. The read route is not in that document, because it lies outside `/api/v1`.
+- Needs a step first: the owner confirms that no script or agent of his own sends `import`. The bot has to be the current one, because an older bot sends it.
+
+### P33-2 Reserved import name and the address and words of the bookmark window
+- Kind: removal
+- What / which older thing it serves: The bookmark window has its own table, but it still has an address among the import cursors, the name `x-bookmarks-marker` and the field `cursor`. They come from the time when the bot's marker was a row of `imports`; the suffix `-marker` kept it apart from the cursor `x-bookmarks` of the older bot.
+- Places: `src/core/contract/import-contract.ts:9` (`BOOKMARK_IMPORT`), `:17-19` (the refusal of the name), `:54-62` (`cursor` in `BookmarkWindowWrite` and `BookmarkWindowStateSchema`); `src/features/paste/http/bookmark-window-route.ts:22` and the text "Another run replaced the bookmark marker"; `src/features/paste/core/bookmark-window.ts:21`; `bot/scripts/threadsift.sh:35-36,203`; `test/openapi.test.ts:198,205`; `test/bookmark-window.test.ts:8`; `test/bot-bookmark-sync-harness.ts:28`
+- Proof: a6bbff8a says "Keep the legacy cursor separate while the new skill is staged", and its script chose between `x-bookmarks` and `x-bookmarks-marker`. b18827cf gave the window its own table. The refusal of the name exists only because the two addresses overlap. The route and the window itself stay, because today's bot reads and writes them at each sync; only the place and the names go. With P33-1 removed the refusal goes at once; without it, it can go as soon as the window has an address of its own.
+- Needs a step first: change the address in the bot's script and in the Instance together, and update the owner's Bot. Until then its sync gets 404.
+
+### P33-3 "This post couldn't be read" notices for an X check row of another form
+- Kind: removal
+- What / which older thing it serves: A running check of an X thread whose stored row does not parse ends with fetch `unreadable` and no note. Only a row in another form, or one damaged by hand, can do that.
+- Places: `web/src/paste/paste-card.ts:106-108`; `web/src/base/x-text.ts:47,67-68` (`x-unreadable`, `x-kept`); `src/core/x-verifications/x-verification-read.ts:27,48` (`kind: "unreadable"`); `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:25,35` (`note = null`); `src/features/x/core/x-verify-store.ts:59` (`WithdrawnNote` with null); `src/features/item/core/fetch-result.ts:20` (null)
+- Proof: The card reaches these lines only for an X Item with fetch `unreadable` and `xNote` null. Every other writer of `unreadable` for an X Item sends a note: `x-api-answer.ts:87,99`, `x-api-publish.ts:47`, and `withdrawn(...)` with `x-answer-refused`, `x-fewer-replies` or `x-unconfirmed` (`x-verify-publish.ts:74,80,114,118`). A plug-in never gets an X address (`pageHostRefusal` in `plugin-fetch.ts`). So the only source is `verificationOf` with a row that fails `StoredXThreadSchema` or `StoredJudgedSchema`. The writers in `src/core/x-verifications` take typed values of the same build, and the table is not in an Export (`backup-tables.ts` has no entry). Keep the parse. Let a row that fails it throw: the job then ends through `exhausted` with `x-unconfirmed` (`x-verify-job.ts:77`), which shows a retry.
+- Needs a step first: let open X checks finish, or expect each of them to end as `x-unconfirmed`. Check that no stored Item has source `x`, `fetch_result` `unreadable` and no `x_note`, or paste its link again; otherwise its card shows the general text for `unreadable`.
+
+### P33-4 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: They became direct dependencies only so that `wrangler.jsonc`, later our own esbuild script, could alias them. That build is gone.
+- Places: `package.json:36,51`; the sentence in `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML."); `pnpm-lock.yaml:220,265`
+- Proof: 2effa494 says "Both are direct dependencies now ... so the alias no longer reaches into pnpm's private folder". 3e2dc7b1 moved to the Cloudflare Vite plugin and deleted the `alias` block. Today no source, config or tool names either package (`git grep -i 'domino\|turndown'` finds only `package.json`, the lock file and that doc line), and neither `vite.config.ts` nor `vite.web.config.ts` has an alias. `defuddle` brings its own `turndown`, which brings `domino` (`pnpm-lock.yaml:6053-6059,7638-7640`). Not run: the Worker build without the two lines. Read one article on the built Worker after the removal.
+- Needs a step first: none
+
+### P33-5 Test rewrites a stored address to one with a password
+- Kind: removal
+- What / which older thing it serves: The demo test puts `https://alice:s3cret@...` into `items.original_url` with SQL, a form that only a build before the demo mode stored.
+- Places: `test/openapi.test.ts:65-66` (the `UPDATE items SET original_url`), and `s3cret` in `:102`
+- Proof: The save already strips the name and the password, as line 63 of the same test checks (`itemAddressFor(..., "owner")` in `item-insert.ts:31`, `page-save.ts:70`, `save-link.ts:122`). a230d510 added "Drop credentials from new Item addresses" and the cleaning of public answers together, so the row in the test stands for an Item saved earlier. The query `token=abc` is in the stored address without the UPDATE, so the check that the demo hides queries still works. The code stays: one function serves the save and the public answer.
+- Needs a step first: none for the test. The owner can check his rows with `select id from items where original_url like '%://%@%'` and look at each hit, because `@` is also normal in a path.
+
+### P33-6 A Daily copy waits while the database has the migrations of another build
+- Kind: removal
+- What / which older thing it serves: The guard `DATABASE_IS_OF_THIS_BUILD` stops an older build that still runs after a newer one migrated the database, or after a rollback.
+- Places: `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build"); `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48`
+- Proof: Both targets apply every pending migration before they answer or run a job (`src/targets/node/database.ts:222-226`, `src/targets/worker/handlers.ts:32`). So the newest applied migration is always that of the running build, unless a newer build has used the same database. In the minutes of a Cloudflare deploy the old Worker could otherwise store a copy under its own layout after the new one migrated. That copy may not restore, and the new build makes its own at once. A database that is older than the build cannot occur.
+- Needs a step first: stop the Instance before an update, or accept one useless copy. Do not roll back onto a migrated database.
+
+### P33-7 Names lose characters that Unicode has not assigned yet
+- Kind: removal, my choice
+- What / which older thing it serves: A Topic or Tag name drops unassigned code points, so that a later build with a newer Unicode version gives a stored name the same key.
+- Places: `test/name-identity.test.ts:14,53-58` (`UNASSIGNED`, "a later Unicode release can give another key"); `src/core/contract/digest-text.ts:26` (`\p{Cn}` in `DROPPED_FROM_NAME`)
+- Proof: Within one build the key of a name never changes, so nothing of today's build depends on this part of the pattern. `\p{Default_Ignorable_Code_Point}` stays, because it removes characters that nobody sees and that would make two equal-looking Topics. What the owner loses: a name with a character newer than the runtime can get a second Topic after a runtime update, and a Restore recomputes the key (`CATALOG_ENTRY_RULE` in `restore-rules.ts`), so a zip made on a runtime with another Unicode version can be refused. That second case can also arise today between the container and Cloudflare.
+- Needs a step first: none
+
+### P33-8 Selectors for the menu that was once a Look-style panel
+- Kind: removal
+- What / which older thing it serves: The panel code still looks for links, selects, a list box and a first button. They served the Instance menu and the settings panel that used the same `<dialog>`; the menu is a Base UI menu now.
+- Places: `web/src/kit/panel-dom.ts:14` (`[role="listbox"]`), `:22,128` (`FIRST_CONTROL`); `web/src/kit/panel-place.ts:19` (`select, button, a` in `CONTROLS`), `:76` (`.st-head`)
+- Proof: `usePanel` has one caller, `web/src/look/LookPanel.tsx:50`, where 45e12e09 also had `OwnerMenu.tsx`. The body of that panel holds only radio choices in labels and plain notes (`StyleTiles.tsx`, `LookChoices.tsx`, `LookNotes.tsx`); its one button is in `.st-foot`, outside `.st-body`. A Style and a Theme are always checked, so `FIRST_CHOICE` always finds its radio and `FIRST_CONTROL` is never asked. No element has the role `listbox`; `PlainSelect.tsx` is a native `select`. `leastOf` runs only from `keepInWindow`, so only for a panel that is not modal, and `PanelHead.tsx:11-34` draws `.st-head` only in a modal one. `[role="menu"]` and `[role="dialog"]` stay, because Base UI sets them.
+- Needs a step first: none
+
+### P33-9 Second removal of repeated job kinds in the Export
+- Kind: removal
+- What / which older thing it serves: `openOperationsCell` removes repeated kinds from a list that cannot repeat one. Not linked to an older version; it came with 49a5577f.
+- Places: `src/core/contract/open-work.ts:31-33`; `src/features/backup/core/export-record-line.ts:8,17,32` (`OpenWorkCell`)
+- Proof: The list is made by `group_concat(distinct ...)` (`src/core/jobs/job-rows.ts:69`), and the unique index `jobs_one_open_per_item_kind` allows one open job of a kind per Item (`src/core/schema/job-tables.ts:78`). So `new Set` never removes anything. The sort only fixes the order in the file. Restore reads the cell as a set: `OpenOperationsSchema` has no order rule, and `restore-rewrites.ts:18` searches for each kind between commas. What goes with the sort is only the same order in each zip. `OpenOperationsSchema` and its check for repeats stay, because they refuse a wrong zip.
+- Needs a step first: none
+
+### P33-10 Exports that nothing uses any more
+- Kind: removal
+- What / which older thing it serves: `signedInInstance` helped tests of features that are gone; the type `ImportState` belongs to the removed Import page.
+- Places: `test/instance.ts:324-328`; `src/core/contract/import-contract.ts:72`
+- Proof: `git grep -w` finds each name only at its own definition. The last uses of `signedInInstance` went with f83b25e0 (Proposals) and 1a54df54 (Reddit comments). `preparedInstance` stays, because other tests call it.
+- Needs a step first: none
+
+## Looked old but stays
+- `GET /share` in `test/openapi.test.ts:124` and `share-trust.ts`: a proxy's sign-in can turn the POST of a phone into a GET, and the route then only fills the box and saves nothing.
+- `title-kept` and "Saved without a title" in `paste-card.ts:91-111`: a refresh of a stored Item can fail, and a page can answer 403 or have no title.
+- `noteOfCause` cases that return null, such as `not-requested`: the switch has to name every cause.
+- `if ("closeAllConnections" in server)` in `http-server.ts:22`: it narrows the library's type for HTTP/1 and refuses HTTP/2.
+- `boxAnswer` takes text and objects in `test/official-box.test.ts`: X and Reddit send both today.
+- 404 and 409 in `keeping-api.ts:51,71`: another tab of the same build removed the Item or the Highlight.
+- `instanceNow()` null in `instance-clock.ts`: no answer has arrived yet, or a proxy answered without the header.
+- `redirect-limit`, `x-ratelimit-*` and the encodings in the network modules: outside sites send them today.
+- "version 1 is not released yet" in `install-with-an-agent.md:15`: true today; it goes with the release (roadmap item 5).
+- `.env` with the Worker's name and the "update it" link in `install-with-an-agent.md:73-91,128`: the normal way to deploy and update.
+- `missing-text-fixtures.ts`: Restore handles a zip that lacks a file, and repairs in bounded steps.
+- `pictures: null` and the lists in `operator-code.ts`: a CLI can be absent on a container today.
+
+## Files
+- /home/user/ts-src/test/held-timers.ts : read
+- /home/user/ts-src/test/hostile-text.ts : read
+- /home/user/ts-src/src/targets/node/http-server.ts : read
+- /home/user/ts-src/src/core/contract/import-contract.ts : read
+- /home/user/ts-src/src/features/paste/core/import-cursor.ts : read
+- /home/user/ts-src/src/features/paste/http/import-route.ts : read
+- /home/user/ts-src/src/core/kernel/in-order.ts : read
+- /home/user/ts-src/index.html : read
+- /home/user/ts-src/src/targets/node/index.ts : read
+- /home/user/ts-src/docs/guides/install-with-an-agent.md : read
+- /home/user/ts-src/web/src/base/instance-clock.ts : read
+- /home/user/ts-src/test/instance.ts : read
+- /home/user/ts-src/src/core/contract/instant.ts : read
+- /home/user/ts-src/test/joined-post.test.ts : read
+- /home/user/ts-src/src/core/kernel/json-arrays.ts : read
+- /home/user/ts-src/src/core/contract/json-text.ts : read
+- /home/user/ts-src/web/src/data/keeping-api.ts : read
+- /home/user/ts-src/test/kept-globals.ts : read
+- /home/user/ts-src/web/src/store/kept-strip.ts : read
+- /home/user/ts-src/web/src/base/keyed.ts : read
+- /home/user/ts-src/test/network-guard-cases/last-cleanup.case.ts : read
+- /home/user/ts-src/src/core/contract/limits.ts : read
+- /home/user/ts-src/test/linear-text.test.ts : read
+- /home/user/ts-src/smoke/live.spec.ts : read
+- /home/user/ts-src/web/src/base/loaded.ts : read
+- /home/user/ts-src/test/network-guard-cases/local-answers.case.ts : read
+- /home/user/ts-src/test/loopback-server.ts : read
+- /home/user/ts-src/test/lost-answers.test.ts : read
+- /home/user/ts-src/web/src/main.tsx : read
+- /home/user/ts-src/web/public/manifest.webmanifest : read
+- /home/user/ts-src/web/src/paste/many-text.ts : read
+- /home/user/ts-src/src/core/kernel/markdown-escape.ts : read
+- /home/user/ts-src/test/markdown-tree.test.ts : read
+- /home/user/ts-src/web/src/app/message-escape.ts : read
+- /home/user/ts-src/web/src/base/messages.ts : read
+- /home/user/ts-src/src/core/kernel/meta-refresh.ts : read
+- /home/user/ts-src/src/http/method-refusals.ts : read
+- /home/user/ts-src/test/missing-text-fixtures.ts : read
+- /home/user/ts-src/docs/architecture/module-rules.md : read
+- /home/user/ts-src/web/src/base/module-unavailable.ts : read
+- /home/user/ts-src/test/name-identity.test.ts : read
+- /home/user/ts-src/web/src/base/navigate-context.ts : read
+- /home/user/ts-src/test/network-guard.test.ts : read
+- /home/user/ts-src/src/targets/shared/network-transport.ts : read
+- /home/user/ts-src/src/core/kernel/network.ts : read
+- /home/user/ts-src/src/targets/node/network.ts : read
+- /home/user/ts-src/test/node-environment.test.ts : read
+- /home/user/ts-src/test/node-file-cut.test.ts : read
+- /home/user/ts-src/test/node-network-encoding.test.ts : read
+- /home/user/ts-src/src/core/contract/nothing.ts : read
+- /home/user/ts-src/test/official-box.test.ts : read
+- /home/user/ts-src/src/core/contract/official-box.ts : read
+- /home/user/ts-src/docs/architecture/one-codebase-two-install-targets.md : read
+- /home/user/ts-src/src/core/contract/open-work.ts : read
+- /home/user/ts-src/test/openapi.test.ts : read
+- /home/user/ts-src/src/http/openapi.ts : read
+- /home/user/ts-src/src/targets/node/operator-code.ts : read
+- /home/user/ts-src/test/outside-server.ts : read
+- /home/user/ts-src/test/own-host-name.ts : read
+- /home/user/ts-src/package.json : read
+- /home/user/ts-src/src/core/contract/paging.ts : read
+- /home/user/ts-src/web/src/kit/panel-dismissal.ts : read
+- /home/user/ts-src/web/src/kit/panel-dom.ts : read
+- /home/user/ts-src/web/src/kit/panel-place.ts : read
+- /home/user/ts-src/src/core/kernel/parsed-json.ts : read
+- /home/user/ts-src/test/parsers.test.ts : read
+- /home/user/ts-src/web/src/paste/paste-card.ts : read
+- /home/user/ts-src/src/features/paste/core/paste-outcome.ts : read

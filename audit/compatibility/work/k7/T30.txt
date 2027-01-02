@@ -1,0 +1,36 @@
+### R6-T30-1 Selecting fewer columns for a callback
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U1-26. `src/features/ai/core/callback-credential.ts:36,45-50` selects a full row. No individual field selections can be deleted. Omitting five values requires a new projection and narrower types through `src/http/task-credential.ts:45`, `src/http/access-steps.ts:13` and the read and answer handlers. T17-1 separately covers release wakes.
+
+### R6-T30-2 Completion value of the Digest wait
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U2-77. `test/provider-change-reopens.test.ts:51-60` directly returns the promise from until. Lines 73, 92, 116 and 128 await it. Discarding the resolved count inside the helper requires an extra async wrapper and removes no operation.
+
+### R6-T30-3 Number of occupied bot slots
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U2-144. `test/grok-bot-provider-fixtures.ts:104-109` uses places as the loop bound. `test/grok-bot-provider-runner.test.ts:33` and `test/grok-bot-provider-verify.test.ts:90` explicitly request full capacity. 01e63c28 replaced the literal 7 with the shared limit. No partial-capacity case was retired.
+
+### R6-T30-4 Item chosen for another fetch
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U2-158. `test/item-writers-neighbour.test.ts:58-59,112,117,122` names Item 1 as the target under three SQL guards. All three calls used 1 from c991d561 onward. Hardcoding it inside the helper only moves the target out of the cases.
+
+New removals: 0, new places or corrections: 2, new unsure: 0, new stays: 2
+
+### R6-T30-101 Explicit number of occupied bot slots
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U5-56. Tidying only. `test/grok-bot-provider-fixtures.ts:104,109` uses the count to create the requested rows. `test/grok-bot-provider-verify.test.ts:90` and `test/grok-bot-provider-runner.test.ts:33` explicitly request full capacity. Moving the constant inside only hides that setup.
+
+### R6-T30-102 Nullable start of a ZIP entry
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: V08-4. Tidying only. `src/features/backup/core/zip-read.ts:128-133` reads exactly the header and name, but `localDataStart` at lines 89-105 also handles partial regions for `spanIn` at lines 143-145. Its nullable result needs narrowing under `tsconfig.json:11`. Deleting the checks at lines 48 and 131 requires a replacement guard, cast or separate parsing contract. Preserve short-read refusal at lines 64-68 and the entry limit check.
+
+### CHANGE R5-T16-6
+- From: U5-34
+- Add places: At `test/ai-task-texts.test.ts:32`, type `task`'s argument as `Partial<typeof aiTasks.$inferInsert> & { inputs: string }`. Remove `inputs: "text"` at `test/ai-task-texts.test.ts:37`. The column is required at `src/core/schema/ai-task-tables.ts:14`. All seven calls at `test/ai-task-texts.test.ts:61-67` supply it, including two explicit empty strings.
+- Correct: d912940c (#1400, 2026-12-28) removed the five calls relying on that default and the `leftoverTextsCleared` assertions expecting "text". 71e9f1fc (#1441, 2026-12-30) removed the Summary withdrawal test comparing whole `texts()` rows. Drop only the read of `context` from `TextSchema` at `test/ai-task-texts.test.ts:11` and the SELECT at `test/ai-task-texts.test.ts:53`. The sole reader at `test/ai-task-texts.test.ts:55` maps only inputs. Preserve any context written for R2-T30-1, the insert assertion at `test/ai-task-texts.test.ts:47` and both withdrawal checks at `test/ai-task-texts.test.ts:72-76`.
+- Verdict changes to: Delete both remnants of removed tests now (A). No data step. Leave the separate return-value suggestion unchanged.
+
+### CHANGE T30-12
+- From: U5-36, V37-8
+- Add places: In the local `jobs` query at `test/related-jobs.test.ts:33-34`, remove `id: z.number()` and select only `kind, state`. Keep `where item_id = ? order by id` and the Item ID binding at `test/related-jobs.test.ts:35`. The assertions at `test/related-jobs.test.ts:38-42` use only job order by kind and the Digest state. SQLite can order by the integer primary key at `src/core/schema/job-tables.ts:50` without returning it.
+- Correct: This unused result field (B) was already unused in 75b6f1c9 (#251). The retry test removed in 28bc8046 obtained IDs from the separate `pickJobs` query at `test/related-pick-tasks.ts:49-54`. Keep the shared projections under their existing entry. No data step.

@@ -1,0 +1,15 @@
+docs/architecture/development-environment.md
+docs/architecture/export-backup-and-restore.md
+docs/architecture/extension-and-threadsift-bot.md
+docs/architecture/fetchers.md
+docs/architecture/jobs-leases-and-the-schedule.md
+docs/architecture/module-rules.md
+docs/architecture/one-codebase-two-install-targets.md
+docs/architecture/repository-layout.md
+docs/architecture/security-model.md
+docs/architecture/speed.md
+docs/architecture/web-app.md
+docs/demo-library.md
+docs/guides/github-token.md
+docs/guides/install-with-an-agent.md
+docs/guides/providers.md

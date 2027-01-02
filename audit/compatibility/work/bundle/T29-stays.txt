@@ -1,0 +1,80 @@
+### T29-15 `field` in the 400 answer of a batch
+- Verdict: stays
+- Merged from: S19-7
+- What it is, and which older thing it serves: the index of the refused link, or `import`. Its reader in the web app, the old Import page, went with 623d12bd (#1443).
+- Places: `src/core/contract/batch-wire.ts:20-22`, `src/features/paste/http/batch-routes.ts:50-51`, `:59-65`, `:97`, `test/batch.test.ts:212-214`: keep
+- Proof: `POST /api/v1/items/batch` belongs to the current API for agents, and today's document describes `field` to them (`batch-routes.ts:51`).
+- What you tried to save it: an agent that sends 100 links learns which one is bad without cutting a number out of the text of `error`. The repository cannot show that no agent uses a documented field.
+- Must keep working, and how to check it: `test/batch.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### T29-16 `source` of a Related Item
+- Verdict: stays
+- Merged from: C1-8 (its `source`)
+- What it is, and which older thing it serves: the web app shows only the title and the reason, but the field is part of `GET /api/v1/items/{id}`.
+- Places: `src/core/contract/related-contract.ts:10`: keep
+- Proof: `src/core/contract/item-detail-wire.ts:33` puts it into the documented answer for agents, and the skill tells them to read `related` (`skills/threadsift-api/SKILL.md`).
+- What you tried to save it: an agent that names a Related Item with its Source needs no second read.
+- Must keep working, and how to check it: the v1 answer
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### T29-17 `reason: "limits-changed"` in the conflict of the X limits
+- Verdict: stays
+- Merged from: C1-10, A6-14 (its `limits-changed`)
+- What it is, and which older thing it serves: the mark that tells a conflict from saved limits. It serves no older version.
+- Places: `src/core/contract/x-api-contract.ts:155`, `src/features/x/core/x-api-token.ts:185`, `src/features/x/http/x-api-routes.ts:141`, `web/src/settings/XLimitForm.tsx:89`: keep
+- Proof: the server chooses 409 by `"reason" in result`, and the form shows the conflict by `"reason" in saved`. Two tabs of today's build that save different limits reach it.
+- What you tried to save it: only the text of the value is unread. Another mark would have to take its place, so nothing goes away: naming or style only.
+- Must keep working, and how to check it: the second tab sees the new limits and a message.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R2-T29-3 The stricter reading of the sign-in header on a task's own routes
+- Verdict: stays
+- Merged from: P16-15
+- What it is, and which older thing it serves: the routes that the Grok Bot calls for one task accept only `Bearer `, one space and the value. All other routes also accept small letters and more than one space. It serves no older build: it accepts less, not more.
+- Places: `src/features/access/core/bearer.ts:9`, `:11`, `:30`, `:33`, `:41`, `:43`; `src/http/task-credential.ts:21`, `:37`; `src/features/ai/core/callback-credential.ts:37`: keep. T29-12 and R1-T29-2 still change `bearer.ts:30-31`.
+- Proof: 4699b0cb (#642, 2026-11-20) put two readers of the header into one file and kept the rule of each. Any caller today can reach the difference, for example with `bearer tst_...`, which is refused.
+- What you tried to save it: no product caller needs the strict form. In a copy with one shared reading, typecheck, `bot-task-route`, `ai-task-read`, `route-auth` and `credential-states` pass. The task is still found only by the hash of its credential, so merging the two would be safe. But nothing for an older version would go away. What is left is a check that refuses oddly written input, and a small duplication. That is a refactoring, not burden in the sense of this report.
+- Must keep working, and how to check it: a wrong or foreign task credential answers 401, and an agent token or the owner's session 403: `test/bot-task-route.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R3-T29-6 A refusal of a Restore without a `code`
+- Verdict: stays
+- Merged from: P23-17
+- What it is, and which older thing it serves: `code` is optional in the schema of a refused Restore call, and the web app stops with an error when it is missing. It serves no older build.
+- Places: `src/core/contract/restore-contract.ts:151`, `web/src/settings/restore-api.ts:27`: keep
+- Proof: the finder says that every refusal carries a code. That is wrong for a 400. An address whose id is not a number is refused with 400 and only an `error` by the general check of the request, on `POST /api/restore/{id}/start` and `/resume`. The Instance compares the described answers with that general answer when it starts (`answerSchema`, `src/http/derived-refusals.ts:98-109`).
+- What you tried to save it: tried to remove it. With `code` required, the Instance does not start: "POST /api/restore/{id}/start lists a 400 whose schema rejects the derived 400 answer". The check in the web app follows from the optional field, because the type would otherwise let `undefined` through. The page never sends a wrong id itself, but a second schema only for the browser would add code.
+- Must keep working, and how to check it: `test/restore-upload.test.ts`, `test/openapi.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R3-T29-7 404 accepted as an answer to Cancel of a Restore
+- Verdict: stays
+- Merged from: P23-18
+- What it is, and which older thing it serves: when the Instance does not know the Restore, the web app treats the cancel as answered and reads the status again. It dates from the first version of Cancel (380f90d0, #457, 2026-11-16) and serves no older build.
+- Places: `web/src/settings/restore-api.ts:77` (`tolerates: [404, 409]`): keep
+- Proof: today's Instance answers 404 for an unknown id (`src/features/backup/core/restore-cancel.ts`, `cancelRestore`; `src/features/backup/http/restore-routes.ts`, `registerCancelRoute`). No code deletes a row of `restores`, so the finder is right that the id must come from a database that was replaced.
+- What you tried to save it: that case exists today. The guide tells the owner to put back an earlier database file, or to use D1 Time Travel (`docs/architecture/ci-releases-and-rollback.md:190`, `:200`). A tab that stayed open then still shows a Restore that the earlier database does not hold. With the 404 accepted, the page reads the status and shows what is true. Without it, the page reaches nearly the same end through its path for a lost answer (`web/src/settings/use-restore.ts`, `end`), and could show "Couldn't confirm whether the restore was cancelled" although nothing is left to cancel. This is one number that handles an answer of today's server.
+- Must keep working, and how to check it: Cancel in a second tab after the Restore ended in the first
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R7-T29-1 Reasons of Related Items that Restore accepts although no pick writes them
+- Class: C. Verdict: stays. Merged from: Q1-13. Tidying only: `RELATED_RULE` (`src/features/backup/core/restore-rules.ts:60-61`) asks for a text that is not empty and names no old form, so nothing can be deleted. The find would add a stricter check.
+- The limits on a pick's reason date from the commit that brought in Related Items (75b6f1c9, #251), so the history shows no older, looser form either.
+
+### R7-T29-2 Optional last parameter whose callers always pass a value that may be undefined
+- Class: C. Verdict: stays. Merged from: U2-35. Tidying only: `src/core/jobs/job-finish.ts:43` (`whileHolding`), `src/http/access-steps.ts:44` (`credentials`), `src/features/item/core/search.ts:67` (`written`), `web/src/base/calls.ts:208` (`parsedOrGone`).
+- The value is really absent today (a job without a precondition, a gate without a second scope, `fetchItem` without a signal), so `also?: X` would only become `also: X | undefined`. No branch, default or behaviour goes.
+

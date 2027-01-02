@@ -1,0 +1,146 @@
+### V05-1 Different-version warning
+- Kind: removal, my choice
+- Drop the diagnosis that the tab runs another build. This loses the specific reload prompt during updates.
+- Places: web/src/base/version-message.ts:5 showOtherVersion, web/src/base/text.ts:327 OTHER_VERSION, web/src/base/calls.ts:171, web/src/store/library-deletions.ts:32.
+- Proof: Introduced in 5218ebc4. Schema mismatch still throws at web/src/base/calls.ts:172. The 404 at web/src/store/delete-api.ts:51 can use ordinary refusal. Keep the missing sign-in or clock guard at web/src/store/deletions.ts:64 with generic feedback, and drop the suppression at line 146 so failure stays visible. Neither a malformed response nor a missing clock establishes a build change.
+- Needs a step first: Finish pending actions, close old tabs and reopen after updating the Instance.
+
+### V05-2 Item destination of the visitor redirect
+- Kind: removal
+- Drop the variable destination and item-specific return address of the replace event.
+- Places: web/src/base/route-state.ts:43,200-204, web/src/base/routing.ts:32,131-133, web/src/app/App.tsx:38.
+- Proof: The sole sender passes LIBRARY_PATH, always "/" (web/src/base/address.ts:9). Thus isItem(address) is always false and back is null. Keep the visit guard and history replacement, including the separate step and gone paths.
+- Needs a step first: none
+
+### V05-3 Partial browser history records
+- Kind: removal
+- Drop independent recovery of one field from a malformed record and acceptance of a stored null index.
+- Places: web/src/base/routing.ts:39-44 EntrySchema, web/src/base/route-state.ts:94-100 madeByBrowser.
+- Proof: Both writers at web/src/base/routing.ts:49-50 store back (nullable) and numeric at together. Browser entries can lack state. The preceding schema used from (5218ebc4), so even it supplies neither field. Reject an incomplete record as a whole with the outer catch. Then a null index already implies null back. Keep the internal null index, URL checks and fragment handling.
+- Needs a step first: Reopen tabs from their URLs if earlier history matters. An incomplete entry loses any surviving return address.
+
+### V05-4 Redundant screen comparison
+- Kind: removal
+- Remove the second comparison from the arrival flag.
+- Places: web/src/app/use-arrival.ts:11-17 useArrival.
+- Proof: Initially previous is loading, which fails the first test. Every later pair comes from the guarded update at line 13, which requires different screens. Keep the loading test and change guard.
+- Needs a step first: none
+
+### V05-5 Owner database identity passed to appearance settings
+- Kind: removal
+- Pass the signed-in flag directly in this call only.
+- Places: web/src/app/App.tsx:32-33 ownerDatabase, web/src/app/use-root.ts:7-10 useRoot.
+- Proof: Commit 5218ebc4 changed useSettings to take a boolean. The only use of this argument is a null check, and signed-in sessions require a string at src/core/contract/access-wire.ts:16,27. Keep database identity for session and library operations.
+- Needs a step first: none
+
+### V05-6 Second Bot Setup failure path
+- Kind: removal
+- Remove the failed argument and outer catch from useRead, together with the duplicate FAILED object.
+- Places: web/src/base/use-read.ts:6,15-21, web/src/bot-setup/BotSetupPage.tsx:11-23.
+- Proof: The Reddit caller disappeared in 1a54df54. The only remaining read awaits two settled calls and returns their results. Each turns even a thrown error into a failed value at web/src/base/loaded.ts:7-16, so neither rejection reaches Promise.all. Keep partial and double failure display and the abort guard.
+- Needs a step first: none
+
+### V05-7 Missing field announcer
+- Kind: removal
+- Remove silent operation without a field voice in the screen tree. Keep the missing-provider check as an invariant.
+- Places: web/src/base/field-voice-context.ts:18-21,30,39,44,48-51, web/src/base/use-form.ts:22,34.
+- Proof: Every ScreenContent sits inside FieldAnnouncer at web/src/app/Screen.tsx:70-72, which provides both functions at web/src/kit/FieldAnnouncer.tsx:35-38. The only nested provider derives its voice from that parent at web/src/settings/SettingsSection.tsx:18-23. Keep muting and retracting messages when a setting hides. The existing provided helper can reject a missing provider.
+- Needs a step first: none
+
+### V05-8 Zero as a disabled timer
+- Kind: removal
+- Drop the numeric zero case from useAfter.
+- Places: web/src/base/use-form.ts:87-94.
+- Proof: Only web/src/kit/use-copy-text.ts:15-16,23,28-31 passes a number. The initial false short-circuits the zero count. A successful copy sets copied and increments the count together in the same React batch. Other callers pass booleans. Keep the numeric dependency to restart the timer on successive copies (2e04d320).
+- Needs a step first: none
+
+### V05-9 Variable initial toggle state
+- Kind: removal
+- Drop the initial argument and start collapsed.
+- Places: web/src/base/use-toggle.ts:3-4, web/src/frame/FilterGroups.tsx:110.
+- Proof: Commit 34bef84c removed the startsOpen caller. TopicGroup is the sole remaining caller and always supplies false. Keep expansion and collapse via MoreTopics.
+- Needs a step first: none
+
+### V05-10 Retry button class override
+- Kind: removal
+- Drop buttonClass from both regions and their internal button. Keep the btn class.
+- Places: web/src/frame/RetryRegions.tsx:7,12,16,23,35,44,65,75.
+- Proof: Commit 5218ebc4 replaced the btn-block overrides. The only explicit values at web/src/reader/ReaderNotices.tsx:31,37 and web/src/reader/ReaderUnread.tsx:22 now equal the default. Keep the separate region className, busy and nullable retry behavior.
+- Needs a step first: none
+
+### V05-11 Filter dialog without a panel
+- Kind: removal
+- Remove the nullable filtering prop and the panel omission inside the dialog.
+- Places: web/src/frame/FilterDialog.tsx:16,46.
+- Proof: Highlights always constructs filtering at web/src/highlights/HighlightsTools.tsx:18-33,64. Library supplies loading filters at web/src/library/LibraryFilters.tsx:28,36. Otherwise null requires absent or zero counts (web/src/library/library-filtering.ts:15). Ready zero is empty (web/src/library/use-library-view.ts:87), and failed missing or zero counts hide the tools (web/src/library/ListTools.tsx:47-55). Guard dialog creation on known data. Keep nullable rail inputs and the separate optional sort control.
+- Needs a step first: none
+
+### V05-12 Unused topic and tag facet attributes
+- Kind: removal
+- Stop emitting data-facet for topic and tag.
+- Places: web/src/frame/FilterGroups.tsx:70,158.
+- Proof: The only selectors in the tree match source at web/src/library/library-layouts.css:71,76-77. No script reads the other values. Keep the source attribute, facet heading lookup and data-topic color marker.
+- Needs a step first: none
+
+### V05-13 Unfilled template tokens
+- Kind: unsure
+- The replacement callback preserves an unknown placeholder verbatim.
+- Places: web/src/base/filled.ts:4, web/src/base/plural.ts:10.
+- Proof: The helper dates to 42d1a11d. Current calls use product templates, and inserted user text is never rescanned. I found no deliberate partial fill, but could not prove every indirect template and value combination, including web/src/settings/AiProviderFields.tsx:73 and web/src/paste/many-text.ts:40,49.
+- Needs a step first: Verify each template's token set against its arguments before dropping the fallback.
+
+## Looked old but stays
+- web/src/access/use-log-reset.ts:14-26,90 keeps a same-tab write across reload (web/src/access/reset-code-memory.ts:31-39). A configured code submitted through the same endpoint can still yield an untimed key (src/features/access/core/owner-keys.ts:120-128,152-156).
+- web/src/base/module-unavailable.ts:3-15 lets the user reload after a same-build chunk fails to download (web/src/app/ModuleBoundary.tsx:37-42).
+- web/src/app/message-escape.ts:4,20-22 respects the current auto popover and Escape-to-undo action (web/src/reader/HighlightAction.tsx:269, web/src/store/deletion-messages.ts:35).
+- web/src/base/route-state.ts:142,154-169 supports a held share prefill and clicks during an undrawn navigation (web/src/paste/use-shown-card.ts:55-61, web/src/base/routing.ts:65-68).
+- web/src/base/unavailable.ts:13-39 distinguishes a live Restore from an unrelated 503. Keep the schema check and generic failure.
+- web/src/frame/FilterChips.tsx:10-11 uses the raw key when a URL selects a tag or topic absent from the returned counts (web/src/base/filters.ts:104-105).
+- web/src/base/place.ts:15-21 handles both current links from web/src/highlights/HighlightEntry.tsx:25,48.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/access/StartStep.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/access/use-log-reset.ts — read
+- ~/.cache/threadsift-compat/src/web/src/app/App.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/app/MessageStack.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/app/PartsProvider.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/app/message-escape.ts — read
+- ~/.cache/threadsift-compat/src/web/src/app/use-arrival.ts — read
+- ~/.cache/threadsift-compat/src/web/src/app/use-revealed.ts — read
+- ~/.cache/threadsift-compat/src/web/src/app/zod-jitless.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/clamp.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/clock-deadline.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/css-length.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/field-voice-context.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/filled.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/focus-watch.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/keyed.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/module-unavailable.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/navigate-context.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/place.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/plural.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/poll-interval.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/provided.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/route-state.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/routing.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/setting-context.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/topmost-modal.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/unavailable.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/use-flow.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/use-form.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/use-hidden-result.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/use-latest.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/use-read.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/use-toggle.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/version-message.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/when-on-page.ts — read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupStep.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTemplate.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterChips.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterDialog.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterGroups.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterRow.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/frame/Ghosts.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/frame/LoadingFilters.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/frame/MoreTopics.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/frame/RetryRegions.tsx — read

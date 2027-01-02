@@ -1,0 +1,128 @@
+A: 3, B: 4, C: 8, wrong: 1, changes kept: 1, changes dropped: 0
+## Kept
+### R5-T28-1 Empty content for a registered response that has content
+- Class: B
+- Verdict: delete now
+- Merged from: Q14-8
+- What it is, and which older thing it serves: an unreachable second empty media map, with no older format involved.
+- Places:
+  - `src/http/served-document.ts:29` (`registeredSchemas`): use `"content" in response ? response.content : {}`.
+- Proof: the source is route registration at :20-28. The response builders provide actual maps, including JSON at `src/http/openapi.ts:30` the image map at `src/features/item/http/file-routes.ts:27` and ZIP at `src/features/backup/http/export-routes.ts:97`. A search of HTTP declarations found no explicit null or undefined map. The fallback dates to 4cc5f0d4 (#677, 2026-11-20).
+- What you tried to save it: bodyless responses and references still take the absent arm. Neither runtime response bodies nor uploaded documents populate the registry.
+- Must keep working, and how to check it: OpenAPI schema and pattern checks in `test/served-routes.test.ts` and `test/openapi.test.ts`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression shortens.
+
+### R5-T28-3 Export of the HTTP gate type
+- Class: A (Reddit account route gates)
+- Verdict: delete now
+- Merged from: Q14-66
+- What it is, and which older thing it serves: the type export served AccountGate in the removed Reddit account routes.
+- Places:
+  - `src/http/access.ts:69` (`Gate`): drop only `export`.
+- Proof: repository-wide word search finds the type only here and in the local signatures at :183,191,195,218. 5f9f8fe6 introduced the export. 1a54df54 removed the last import and AccountGate alias in reddit-account-routes.ts.
+- What you tried to save it: route declarations infer the return type of access. No external import, re-export consumer or published client needs the name. The type still constrains middleware internally.
+- Must keep working, and how to check it: typecheck both projects and run the served route tests.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one keyword.
+
+### R5-T28-7 Unrouted requests in the registered route origin check
+- Class: B
+- Verdict: delete now
+- Merged from: S09-8
+- What it is, and which older thing it serves: a second route to bypass origin checking, unused since the separate unmatched plan.
+- Places:
+  - `src/http/access.ts:90` (`originCheck`): keep only `who === "self"` in the first condition.
+- Proof: 4cc5f0d4 (#677, 2026-11-20) added both paths. `Who` at :60 excludes unrouted from `planOf` at :101-106. The sole other caller, via :95-98 and `src/http/derived-refusals.ts:59,111-123`, inspects registered operations at `src/http/app.ts:36` before :48 adds the catch-all.
+- What you tried to save it: an unknown API route or unsupported method hits `src/http/access.ts:218-231` and `src/http/unrouted.ts:15` directly. Keep their explicit none policy. Later verification at `src/http/app.ts:54` uses handler identity, not this function.
+- Must keep working, and how to check it: served route and OpenAPI tests, including the demo.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one comparison.
+
+### R5-T28-10 A session answer that says loading
+- Class: B
+- Verdict: delete now
+- Merged from: S28-14
+- What it is, and which older thing it serves: the completed check event permits a local pending state that no check returns.
+- Places:
+  - `web/src/data/session-state.ts:25` (`SessionEvent`): use `Session | typeof UNREACHABLE` for answer.view.
+  - `web/src/data/session-state.ts:33`: infer `UNREACHABLE` from the object with `as const` instead of annotating it as View.
+  - `test/session-unreachable.test.ts:18` (`answered`): narrow the parameter to `Exclude<View, { state: "loading" }>` so :22 can construct an answer.
+- Proof: the sole app producer `web/src/app/use-session-view.ts:20-27,43-51` awaits `web/src/data/access-api.ts:74-75`. `src/core/contract/access-wire.ts:18-31` permits setup, demo, signed-out and signed-in. Failures produce unreachable. Current event shape from c93c3c4e (#1043, 2026-12-13), broad constant from 82a6a08c (#333, 2026-11-13).
+- What you tried to save it: abort, malformed JSON and stale answers cannot produce loading. Retain View, LOADING and local transitions at `web/src/data/session-state.ts:4,32,92,109` and the stale-answer rules at :59-77.
+- Must keep working, and how to check it: the submitted trial reports both session-unreachable and session-first-read passed, including retention of an open library.
+- Step first: none
+- Goes before or with: the test helper change
+- Rough lines that go: one type alternative.
+
+### R5-T28-11 Mixed required fields when there are no required fields
+- Class: A (old AI Provider form with variable field lists)
+- Verdict: delete now
+- Merged from: S29-16
+- What it is, and which older thing it serves: general counting left after other forms stopped asking whether any field was required.
+- Places:
+  - `web/src/kit/FormField.tsx:191-196` (`isMixed`): remove. Keep InputKind and RequiredLegend.
+  - `web/src/grok-bot/GrokBotFields.tsx:6,44`: drop that import name and set marked to `!inSetting && !keyRequired`.
+- Proof: the sole call passes exactly two fields. Address is always required (:11-18), and key kind follows keyRequired (:27-29,42). The count is one or two. Generic check introduced in 21027ace (#503, 2026-11-17), variable-list AiFields call removed in 5218ebc4 (#1140, 2026-12-24).
+- What you tried to save it: changing the address can require the key again. Reading keyRequired preserves this, whereas testing whether a key was saved would be wrong. Settings still suppresses the legend.
+- Must keep working, and how to check it: outside Settings the legend appears only for an optional key. All four combinations of inSetting and keyRequired gave the same result in the submitted comparison.
+- Step first: none
+- Goes before or with: change both files together
+- Rough lines that go: 6
+
+### R5-T28-14 Global flag diagnostic for a Unicode-only regular expression
+- Class: B
+- Verdict: delete now
+- Merged from: S48-7
+- What it is, and which older thing it serves: a pattern diagnostic that cannot fire.
+- Places:
+  - `test/served-routes.test.ts:117` (`faultOf`): compile with `Reflect.construct(RegExp, [value, "u"])`, then return null. This keeps compilation without a lint failure for a discarded new expression.
+- Proof: :113 requires a string, and the sole supplied flag is u. No string adds a global flag to that constructor. Introduced by 7a3cc556 (#1397, 2026-12-28). The diagnostic occurs only here. The submitted checks confirmed a malformed bracket still throws and no accepted sample enabled global matching.
+- What you tried to save it: a trailing flag in the serialized text is detected separately at :114. Invalid syntax still throws into :118-120. Keep both checks.
+- Must keep working, and how to check it: run the four served-routes tests. Check that bad syntax still reports the offending pattern.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one unreachable diagnostic.
+
+### R5-T28-15 Omitting the description prop of a choice group
+- Class: A (Obsidian destination selector)
+- Verdict: delete now
+- Merged from: U2-23
+- What it is, and which older thing it serves: the removed Obsidian destination selector omitted this prop altogether.
+- Places:
+  - `web/src/kit/SettingParts.tsx:41` (`Choices`): use `describedBy: string | undefined`. Keep the attribute binding at :47.
+- Proof: 5218ebc4 (#1140, 2026-12-24) included the prop-less Destination call. 11b9f845 (#1434, 2026-12-29) deleted it. All remaining calls supply the key at `web/src/settings/SavedToggle.tsx:42`, `web/src/settings/XReaderChoice.tsx:53` and `web/src/look/LookChoices.tsx:44`.
+- What you tried to save it: no notes in `web/src/look/look-row.ts:55-58` yields undefined, still a permitted value. React can still omit the attribute.
+- Must keep working, and how to check it: typecheck all callers and inspect radio groups with and without a note.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one question mark.
+
+## Changes kept
+### CHANGE R1-T28-1
+- From: S20-16
+- Add places: `src/targets/node/slots.ts:31-37` (`handOver`), delete the aborted branch including its recursive pass. Keep :14, :23-29, :38-42 and :84. Abort still removes a queued waiter. Handover still unregisters its listener.
+- Correct: the earlier entry calls this a real race. In 6d71d048 (#308, 2026-11-12) a script could release synchronously from an earlier abort listener. No current owner can do so. Node 26.15.1's internal `abortSignal` sets dependent flags before dispatch but calls `runAbort` synchronously for the source and dependents. A release must run *within* that dispatch to see a still-queued aborted waiter. The two acquire sites keep release private. `src/targets/node/page-reader.ts:74-103` runs the finally on an async continuation and `src/targets/node/slots.ts:75-85` schedules a promise reaction even with no holds. Neither job completion nor shutdown runs those continuations inside an abort listener. Text and picture calls use fresh composite signals (`src/targets/node/slotted-cli.ts:161-171`, `src/targets/node/codex-cli.ts:156-158`). No listener stops abort propagation. A later abort after a grant cannot be caught here either.
+- Check: in the submitted trial without both guards, six runs varied listener order and when the holder finished relative to abort. Every canceled waiter got null and the next got the slot. Keep cleanup holds and the page reader's post-acquire check. Same verdict, delete now, seven more lines.
+
+## Tidying only
+- R5-T28-2 Missing first or last piece of a split string: Indexed access under `tsconfig.json:12` accounts for the defaults. Slices, regexes, coercions and new fixture exports reimplement string extraction. The few directly droppable destructuring defaults are the same type housekeeping.
+- R5-T28-6 Rejecting an already checked Codex recommendation: `src/targets/node/codex-cli.ts:91-94` narrows the shared resolver’s result. Removing the guard requires duplicating the live configuration logic in `src/targets/node/slotted-cli.ts:94-105`.
+- R5-T28-8 Empty policy handler group: `src/http/policy-check.ts:16-37` needs the guard for indexed array access. Changing the map construction and tuple types restates the grouping invariant.
+- R5-T28-9 Synthetic root on the article server: `tools/extension-save-target.ts:47` handles the broad IncomingMessage type. String coercion or a new guard replaces it.
+- R5-T28-12 Missing cursor after successful page validation: `test/item-list-order.test.ts:61,91,110` repeats the required-field assertion already enforced by `src/core/contract/item-route-wire.ts:34-45`.
+- R5-T28-13 Null text of a sample highlight text node: `tools/sample-instance/seed-highlights.ts:27-30` sees Node’s nullable textContent despite SHOW_TEXT. String coercion merely satisfies that type.
+- R5-T28-16 Zero delay when an unavailable X check has exhausted retries: `src/features/x/core/x-verify-job.ts:39-44` needs narrowing for the separate lookup. Inlining the predicate from `src/core/jobs/job-retry.ts:9-14` reorganizes the same decision and retains the available-slice zero.
+- R5-T28-17 Overridden Marker navigation stroke width: `web/src/frame/frame.css:163-164` repeats a size in one rule. Folding the winning size into the shorthand only restyles the declaration.
+
+## Wrong
+- R5-T28-4 Missing keys in a custom CLI settings submission: Today’s live smoke script sends a model without effort at `smoke/live.spec.ts:93-102` and expects success. The owner PUT at `src/features/ai/http/ai-routes.ts:49-53` accepts this through `src/core/contract/ai-settings-contract.ts:18-28`. Requiring both keys breaks that caller. Editing it to send a blank hides the loss. Model alone is a current choice at `docs/guides/providers.md:21`.
+
+## Changes dropped
+None.
+
+## Covered
+CHANGE R1-T28-1, R5-T28-1, R5-T28-2, R5-T28-3, R5-T28-4, R5-T28-5 (stays, excluded), R5-T28-6, R5-T28-7, R5-T28-8, R5-T28-9, R5-T28-10, R5-T28-11, R5-T28-12, R5-T28-13, R5-T28-14, R5-T28-15, R5-T28-16, R5-T28-17.

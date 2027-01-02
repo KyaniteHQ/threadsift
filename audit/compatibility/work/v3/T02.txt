@@ -1,0 +1,63 @@
+# Theme 02, hunt round 2
+
+Checked at d87f10a4. P29-3 was carried out in a throwaway copy, since deleted.
+
+## Covered
+- P02-11 -> T02-2 (the CHECK, the doc clause and the optional test value)
+- P08-3 -> T02-3 and T03-1 for `thread-removal.ts:40`; T03-4 for `withdrawal-read.ts:222`. The known "stays" for the second place is right: a Restore accepts a Highlight with a comment id on an Item of any Source, and without the filter the X check deletes that Highlight (tested in round 1, see the changes to T03-4 in v2).
+- P11-5 -> T01-1 (`0008_highlight_note.sql`, its test, `docs/architecture/database-and-search.md:34`), T01-2 (the rule), T02-6 (the default of `note_revision` stays)
+- P13-5 -> T02-4 (the default and all four named fixtures), T02-7 and T01-6 (the form of the CHECK: stays, style only)
+- P14-10 -> T02-5 (the default, the seed row `0000_library.sql:1612`, `test/restore-worker-fixtures.ts:26`), T02-7 and T01-6 (the form of the CHECK)
+- P23-2 -> T02-2
+- P26-2 -> T02-1
+- P27-3 -> T01-1
+- Q1-3 -> T02-1
+- Q10-3 -> T02-2
+- Q10-20 -> T02-5
+- Q12-11 -> T02-2
+- Q2-7 -> T02-2
+- Q2-8 -> T02-3
+- Q5-2 -> T02-1
+- Q5-7 -> T02-4
+- Q5-8 -> T02-5
+- Q7-3 -> T02-2
+- Q7-4 -> T03-2 (columns, keys, CHECKs, constant and type), T03-1 (filters). Its question about `items_id_source` is answered in the change to T03-2 in v2: the index stays, because the count by Source and the X check read it.
+- Q9-10 -> T02-4, T02-5
+- Q13-15, its part on `docs/architecture/database-and-search.md:65` -> T12-1, which deletes "Existing duplicates stay, and" and keeps the warning. Its part on `:54` is the new entry R2-T02-2.
+
+P29-3 is the new entry R2-T02-1.
+
+## Changes to known entries
+None.
+
+## New entries
+### R2-T02-1 Reading the columns of a write out of a constant map, in `check:stored-state`
+- Verdict: delete now
+- Merged from: P29-3
+- What it is, and which older thing it serves: `check:stored-state` works out which columns an update changes. `memberKeys` does that for an update of the form `.set(MAP[key])`, where `MAP` is a constant object. The only such write was `.set(READING_AFTER[by])`, part of the reading progress, a feature that is gone.
+- Places:
+  - `tools/checks/writes/write-graph.ts:533-554` (`memberKeys`): delete
+  - `tools/checks/writes/write-graph.ts:609` (its call in `keysOf`): delete the line. The node then reaches the last line of `keysOf`, `return [UNKNOWN_COLUMN]`.
+  - The imports stay: `memberName`, `keyName` and the type `ESTree` have other users.
+  - No test and no doc names it.
+- Proof:
+  - A print statement in `memberKeys` stays silent when the check reads today's `src`. The same statement does print for a made-up write of this form.
+  - 15868267 (2026-12-28, #1384) brought it in. At that time `src/features/item/core/item-text-replaced.ts:12` held `.set(READING_AFTER[by])`. 0bc2eac0 (2026-12-30, #1440) removed that write.
+  - With both places deleted, `check:stored-state` and `check:writes` pass, all 22 tests of `test/stored-state-rules.test.ts` pass, and the type check and the linter find nothing unused.
+- What you tried to save it:
+  - "Without it an unsafe write passes silently", which is why T27-9 keeps similar shapes. Here it does not. I gave the check three made-up writes of this form, with and without `memberKeys`. A write that changes the watched column is refused both times. A write that changes the wrong column of the copy is refused both times. A write that changes only an unwatched column passes today and is refused without it. So the check only gets stricter.
+  - A future write of this form that is right: the check then says "its columns cannot be read here, so it may write any". The author can name the columns in the statement or list the caller as unaffected.
+- Must keep working, and how to check it: `pnpm run check:stored-state`, `node_modules/.bin/vitest run test/stored-state-rules.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 24
+
+### R2-T02-2 The sentence that a change to the search folding needs a rebuild of every Item
+- Verdict: stays
+- Merged from: Q13-15 (its part on `:54`)
+- What it is, and which older thing it serves: `docs/architecture/database-and-search.md:54` says that stored search parts keep the form they were written in, so a change to the folding or to the kinds of parts needs a rebuild of every Item. The finder took it for support of older data.
+- Places: `docs/architecture/database-and-search.md:54`: nothing to do
+- Proof: it describes how today's search works. The folded text is stored in `search_parts.folded` (`src/core/schema/search-tables.ts:17`) when an Item is written (for example `src/features/item/core/search-rebuilt.ts:201-203`), and typed words are folded when somebody searches. If someone edits the folding and does not know this, saved Items silently stop matching the words they hold. The sentence keeps no code, state or stored form alive and asks for no support of an older build. T12-1 keeps the like warning about `parseLink` at `:65` for the same reason.
+- What you tried to remove it: it came with the search itself in 058f65f8 (2026-12-30, #1445), not with an older form. No conversion code stands behind it. The rebuild that exists, `searchRebuilt`, is used by a Restore (`src/features/backup/core/restore-search.ts:16`) and is current.
+- Step first: none
+- Rough lines that go: 0

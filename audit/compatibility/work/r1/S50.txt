@@ -1,0 +1,145 @@
+# S50 findings
+
+### S50-1 Lookup of an Item under older YouTube spellings
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` and the range search built on it find an Item whose `items.normalized_url` was stored before `parseLink` gave YouTube links one address (for example `https://m.youtube.com/watch?v=ID`, or an address that still has a list or time parameter). The oldest such Item then wins over a new one. Today `parseLink` writes one address per video, so an exact match finds every Item that today's build stored.
+- Places:
+  - Code: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`, whole function). `src/core/kernel/link-naming.ts:7` (import), `:22-34` (`paths` in `storedAddressesRead`), `:47-83` (`matchingAddresses`: `candidates`, `paths`, the second pass through `parseLink(key)` at `:75-77`), `:85-92` (`addressesOf`), `:94-99` (`storedLink` becomes `parseLink`), `:14` and `:106-112` (the list `addresses` of `Naming`), `:130-132` (`firstStored` becomes an equality on `normalized_url`), `:135`.
+  - Callers that get simpler: `src/features/paste/core/links-held.ts:3,21,27,30`; `src/features/paste/core/save-link.ts:10,98,242`; `src/features/paste/core/page-save.ts:13,68,71`; `src/features/access/core/agent-token-budget.ts:13,164`; `src/features/item/core/item-filters.ts:19-20,63,95`.
+  - Tests: `test/kernel-reads.test.ts` the constants `VIDEO` and `MOBILE` and the block "the Item that an address names" (both cases insert the old spelling by hand). In this share, `test/link-identity.test.ts:26-59` tests today's rule and stays.
+  - Doc: `docs/architecture/database-and-search.md:65`, "Existing duplicates stay", describes the same tolerance.
+- Proof:
+  - Origin: 72853412 (2026-12-01, #899): "Prefer the current key. When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids, Notes and Highlights, including existing duplicates."
+  - d912940c (2026-12-28, #1400, "drop support for older builds") removed the GitHub, Spotify and `youtu.be` spellings and kept `m.youtube.com`. The reason stood in the test: "a Paste can store the mobile address", through `m.youtube.com/watch?t=1&?v=ID`.
+  - 8e9fe1cb (2026-12-29, #1424) fixed exactly that Paste, so it now stores `youtube.com/watch?v=ID`. The need ended there. The test was changed to say so, but the lookup stayed.
+  - Run: I called today's `parseLink` on 6 YouTube hosts times 16 path shapes. Each result reads as itself, so `parseLink(stored) = stored` and only the exact branch can match.
+  - Run: 600,000 random YouTube addresses gave 3,395 results that do not read as themselves. The 15 that were printed all have stray question marks (`/watch??`, `/playlist??&v=...`), and none of the 15 names a playable video.
+- Must keep working: one Item per video for `youtu.be`, `m.`, `www.` and timestamp links (done by `youtubeAddress`); the alias lookup for short links (`aliasedItemsRead`, `item_aliases`); the exact lookup for a batch and for the Daily budget.
+- Needs a step first: stored data. Convert each Item whose stored address is not what `parseLink` gives now, and merge or remove a duplicate by hand. Read-only check on a copy of the database: `select id, normalized_url from items where normalized_url glob 'https://m.youtube.com/watch[?]*' or normalized_url glob 'https://youtu.be/*' or normalized_url glob 'https://youtube.com/watch[?]*&*'`. For certainty, print each `items.normalized_url` that differs from `parseLink(normalized_url).normalizedUrl`. Without this step, an old Item stays readable, but a new Paste of its video makes a second Item.
+- Confidence: high. The only loss with today's build alone: a malformed link such as `youtube.com/watch/??` and its form without the second question mark can become two Items. Links of every other site already behave that way when `parseLink` does not read its own result back, because the lookup covers YouTube hosts only.
+
+### S50-2 Migration chain tests and their shared fixtures
+- Kind: removal
+- What / which older thing it serves: `test/migration-fixtures.ts` builds a database of an earlier build from the first files of `migrations/`, fills it with old rows and converts it. Only the four tests of the files `0002`, `0006`, `0007` and `0008` use it. With one baseline, no earlier database exists.
+- Places:
+  - `test/migration-fixtures.ts:1-85` (whole file: `olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`).
+  - `test/one-digest-migration.test.ts` (whole), `test/tidy-migration.test.ts` (whole), `test/change-scope-migration.test.ts` (whole), `test/highlight-note-migration.test.ts` (whole).
+  - What they test: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql` and `migrations/meta/_journal.json` entries 1 to 8, which go into one new `0000_library.sql` with one snapshot (`migrations/meta/0008_snapshot.json` is the newest now).
+  - Docs: `docs/architecture/database-and-search.md:34` ("Open a migration with the first four statements of `0008_highlight_note.sql`") names a file that goes. `roadmap.md` item 1, "Finish the one baseline of the migrations".
+- Proof: `grep -rn "migration-fixtures" test test-worker tools docs` finds only these four tests. `NEXT` in each names one file of the chain (`one-digest:17`, `tidy:16`, `highlight-note:16`, `change-scope:10`). Commits: b538b343 (2026-12-29, #1431), d33f7b97 (2026-12-30, #1448) and ea72726c (2026-12-30, #1451) touch the fixture file; 71e9f1fc (#1441) adds `0002`.
+- Must keep working: the migration runner and its two tests that apply all files to an empty database, `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts`. The CHECK `guards_restore` stays, because `src/core/library-hold/restore-hold.ts` uses the guards table in normal writes.
+- Needs a step first: every real database must have all nine files applied, and its rows in `d1_migrations` must then be rewritten for the new baseline. A fresh Export has to restore before an old one is thrown away. Read-only check: `select name from d1_migrations order by id` ends with `0008_highlight_note.sql`.
+- Confidence: high.
+
+### S50-3 Limits of a stored Digest that fit only the old form
+- Kind: removal
+- What / which older thing it serves: a stored Digest may hold 12 Key points of 1,200 characters. Those were the limits before 30 December. Today's build stores at most 5 points of at most 200 characters, because every answer goes through `fittedDigest`.
+- Places: `src/core/contract/digest-schema.ts:9` (`ACCEPTED_POINTS_MAX`), `:11` (`ACCEPTED_POINT_MAX`), `:13-16` (`KeyPointsSchema`) as used at `:54` (`ReaderDigestSchema`) and in `src/features/backup/core/restore-digest-cells.ts:27` (`DIGEST_CELLS.key_points`). The uses for a sent Digest (`digest-schema.ts:29`, `restore-digest-cells.ts:36`) belong to S50-4. Text that promises it: `CHANGELOG.md`, section Unreleased, Changed: "Items you saved before keep their Key points until their next Digest" (Unreleased, but changelog history).
+- Proof:
+  - Writer: `src/features/digest/core/digest-publish.ts:64-83` takes `...lines` from `fittedDigest`, which cuts with `DIGEST_KEY_POINTS_MAX = 5` and `DIGEST_LINE_CHARACTERS_MAX = 200` (`src/core/contract/digest-text.ts:9,13`; `src/features/digest/core/fitted-digest.ts:38-59`). It counts code points, so a new limit must count code points too, not `.max(200)`.
+  - The parent of 71e9f1fc has `DIGEST_KEY_POINTS_MAX = 12` and `LONG_TEXT_MAX = 1200` in `digest-text.ts`. 71e9f1fc (2026-12-30, #1441) moved the same two numbers to `ACCEPTED_*` and lowered the real limits.
+  - `migrations/0002_one_digest.sql` keeps the stored Digests of Items that are not Reddit posts; `test/one-digest-migration.test.ts:81` shows the row unchanged.
+- Must keep working: Restore and the Reader still refuse a list that is not text, holds an empty line or is over the limit.
+- Needs a step first: stored data. Shorten each old Digest once by today's rule, or make it again. Read-only check: `select item_id from digests where json_array_length(key_points) > 5 or exists (select 1 from json_each(key_points) where length(value) > 200)`. Without this step the web app cannot read the page of such an Item, and its row fails a Restore. An Export made before the step has the same rows.
+- Confidence: high for the origin; medium for the gain, because only two numbers change.
+
+### S50-4 Digest sent by a caller "by the old rules"
+- Kind: removal
+- What / which older thing it serves: a caller (the installed bot skill, a script) that still sends a `summary`, up to 12 points or points of up to 1,200 characters. The Instance accepts the save, drops the Summary and cuts the points.
+- Places:
+  - Code: `src/core/contract/digest-schema.ts:9-16` and `:27-31` (`SuppliedDigestSchema` with the wide `KeyPointsSchema`), `src/features/backup/core/restore-digest-cells.ts:36` (`SUPPLIED_DIGEST_CELLS.key_points`). There is no code that names `summary`; `z.object` drops every unknown field.
+  - Bot: `bot/skills/threadsift/SKILL.md:121`, the `"summary"` line of the example Digest. `roadmap.md` item 3 plans its removal.
+  - Test: `test/library.test.ts:134-152` (the case "stores a Digest that a caller wrote by the old rules without its Summary ..."). Its last part, which deletes the Digest row and expects the Tags to stay, tests current behaviour, so move it to another case.
+- Proof: 71e9f1fc (2026-12-30, #1441): "A caller that still sends a `summary` or longer lists is not refused." It also added the test. `CHANGELOG.md`, Before you update: "`POST /api/items` ignores a `summary` in the Digest you send, stores its Key points only as far as the new limits allow". Search for `summary` in `src/core/contract`, `skills` and `bot/skills`: only the bot's example sends one. `skills/threadsift-api/SKILL.md` states no Key point limit.
+- Must keep working: the cut by the length of the post in `fittedPoints`, which also applies to a model's answer (`ModelDigestSchema` has no limit and stays so, because a model overshoots today). Over the new limit, `POST /api/v1/items` answers 400.
+- Needs a step first: the bot. Its installed skill must no longer send `summary` or long points. Then convert `supplied_digests` as in S50-3: `select item_id from supplied_digests where json_array_length(key_points) > 5 or exists (select 1 from json_each(key_points) where length(value) > 200)`.
+- Confidence: high for the test case and the `summary` line; medium for the limits. An agent of today can also write a point of 210 characters, and then a lower limit refuses the whole save where the app now drops one line. If the owner wants that tolerance, keep the wide limit for `SuppliedDigestSchema` only and delete the words "by the old rules" and the Summary from the test.
+
+### S50-5 Stored Look values of removed Styles
+- Kind: removal
+- What / which older thing it serves: rows in `instance_look` that an older build wrote: the Styles `library`, `broadsheet`, `workbench`, `ink` and `reading-room`, and the keys `font`, `accent`, `density`, `hyphenation` and `justify`. `storedLook` replaces an unknown value with the default and skips an unknown key.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default` at `:60-61`), its only caller `src/features/access/core/instance-look.ts:3,11-13`. After the removal, `knownLook` or `LookValuesSchema.parse` can read the rows. The values in the test `test/look-routes.test.ts:27-41` (`style: "library"`, `font: "plex"`, `density: "compact"`) are names of removed choices; the refusal stays, so any invented name does.
+- Proof: 5218ebc4 (2026-12-24, #1140): "The stored rows of removed values stay in the database, so an earlier release shows its own look again after a rollback." f2110d1e (2026-12-24, #1145) removed Ink and Reading room. Today's only writers are `initializedLook` and `writeLook` (`instance-look.ts:23-42`), behind `LookValuesSchema`, a strict object of the current options (`look-routes.ts:29,39`). `test/backup-tables.test.ts:34` lists the table as `destination-owns`, so no Restore writes it.
+- Must keep working: a setting that has no row stays absent in the answer, so the browser can tell "never set" from "default".
+- Needs a step first: stored data. Delete the old rows. Read-only check: `select key, value from instance_look where key not in ('theme','style','images','width') or (key = 'style' and value not in ('marker','desk','field','gallery'))`. If the branch goes first, `knownLook` would treat such a row as never set, and `LookValuesSchema.parse` would fail the read.
+- Confidence: high. The four Styles are a trial and one stays in the end (`docs/architecture/decisions-and-evidence.md:16`), so the same rows appear again when Styles go. Convert them in that change.
+
+### S50-6 Route that fills the Instance's Look from a browser
+- Kind: unsure
+- What / which older thing it serves: `POST /api/settings/look/initialize`. When the look moved from each browser to the Instance, this route took the choices a browser already had. Today every pick goes to the Instance at once, or waits in `threadsift.look-pending.*` and is sent later.
+- Places: `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `web/src/look/look-api.ts:21-26` (`initializeLook`), `web/src/look/look-queue.ts:9` (import), `:43-49` (`initialized`), `:193-204` (`missing` and `filled` in `firstRead`), test `test/look-routes.test.ts:43-53`.
+- Proof: 2c719f20 (2026-12-04, #940): "Initialize missing choices without replacing a concurrent pick." Before that commit the look lived only in the browser. Writers of the cache today: `cacheChoices` in `use-settings.ts:122` (beside the queue), in `use-instance-look.ts:27` (values the Instance answered) and in `look-queue.ts:66` (values the Instance accepted). `firstRead` skips a setting with a waiting choice (`refused.latest(key) === undefined`). So a cached value that the Instance lacks and that is not waiting needs one of two things: a look from before #940, or an Instance whose database was replaced by an empty one under the same address.
+- Must keep working: a waiting choice is sent after a failed save (`sendWaiting`), and the Instance's value wins over the browser's cache.
+- Needs a step first: open each of the owner's browsers once with today's build, or accept that a browser with an older look takes the Instance's look. Read-only check: `GET /api/settings/look` shows the four settings he chose.
+- Confidence: medium. The one current case is a new empty database under an address that a browser already knows: today the look comes back from the browser, afterwards the default shows until he picks again. The owner decides whether that is worth a route.
+
+### S50-7 Unassigned characters taken out of Topic and Tag names
+- Kind: unsure
+- What / which older thing it serves: a later build. `\p{Cn}` in `DROPPED_FROM_NAME` drops each character that the runtime's Unicode version does not know, so that a later version cannot give a stored name another key.
+- Places: `src/core/contract/digest-text.ts:26` (the part `\p{Cn}` only), `test/name-identity.test.ts:8-14` (`BLOCK`, `BLOCKS` and `UNASSIGNED`; the first two are shared with the case before it) and `:53-58` ("keeps no character in a name that a later Unicode release can give another key").
+- Proof: b18827cf (2026-12-20, #1092), under "check a stored Topic or Tag key against its name". `catalogKey` normalizes with the runtime's own tables (`src/core/contract/catalog-key.ts:7`), and Restore refuses a key that differs from `catalogKey(name)` (`src/features/backup/core/restore-rules.ts:49`).
+- Must keep working: `\p{Default_Ignorable_Code_Point}`, which removes characters nobody sees, and its test at `:46-51`.
+- Needs a step first: none.
+- Confidence: low. There can be a current case: an Export of a container restores on Cloudflare, where the runtime can have another Unicode version than Node 26 (17.0). To settle it, compare `/\p{Cn}/u` on both runtimes. If they always agree, this is a removal, my choice: he would lose the protection for names with new characters after a runtime update.
+
+### S50-8 Automatic return to the earlier Worker after a failed live deploy
+- Kind: removal, my choice
+- What / which older thing it serves: the previous build of the live demo. When the new Worker does not answer, the deploy job puts the version before it back, but only when no migration ran since that version was deployed. It serves no particular old version and would help with every future deploy.
+- Places: `tools/live-deploy.sh:19-32` (`deployments`, `single_version`, `serving_version`), `:49` (`previous`, `version`), `:59` ("rollback was skipped" in the message), `:65`, `:68-94`. The part about migrations is `:73-79`. Tests: `test/live-deploy.test.ts:12-13,18-20,24-32` (parts of the fake), `:45`, `:53-55,74,78,88`, `:135-177`. Doc: `docs/architecture/ci-releases-and-rollback.md:193` ("The live demo. The deploy job rolls back by itself ...").
+- Proof: 5266bb0e (2026-11-21, #743), "ci: restore the previous live Worker when rollback is safe". Called only from `.github/workflows/gate.yml:234`.
+- Must keep working: the lookup of the database before the build (`:45-47`), the build before the migration, the migration before the deploy, the `/api/session` check and the red job on failure.
+- Needs a step first: none.
+- Confidence: medium that he wants it gone. What reaches it is current: a broken new build or a deploy that fails after it went live. What he loses: the live demo stays down until the next deploy, or until he puts the earlier version back by hand. The normal deploy does not need it.
+
+## Looked old but stays
+- `test/live-deploy.test.ts:23` `threadsift-old`: a second database in the fake answer, which proves that the script picks the database by its exact name.
+- `test/live-deploy.test.ts:93-133`: order of build, migration and deploy, and the stop when the database is missing. Normal deploy.
+- `test/library-list.test.ts` "older answer", "older read": two reads of one build that answer in the wrong order.
+- `test/list-copies.test.ts`, `newerCopy`: two copies of one Item in one tab, with different revisions.
+- `test/library-storage.ts:16-18` `noteLibraryAsAnotherTab`: writes the form that `markEntered` writes today (`web/src/data/entered-library.ts`); a second tab of the same build is a real race.
+- `test/list-fixtures.ts:9-45`: I checked `digestTitle`, `digestTopicKey`, `digestTopicColor`, `digestOutcome`, `digestFailure`, `highlightLine`, `linkOnly`, `xNote`, `commentCount`, `stars`, `language`, `description` and `excerpt`. The web app reads each, `excerpt` and `description` through `coverTextOf` in `web/src/frame/ItemArt.tsx:60`.
+- `test/list-fixtures.ts:48` `providerSaved`: `ListBody.tsx:48` and `EmptyLibrary.tsx` read it.
+- `test/list-filters-and-counts.test.ts` cursors `1700000000000.42` and `posted.none.7`: `formatCursor` writes both forms today, one for each sort order.
+- `SavedItemResponseSchema.url`: the Extension reads it (`extension/lib/save-request.ts:10`), the web app reads `item`.
+- `test/library.test.ts` pastes `twitter.com` and `mobile.x.com`; `test/link-identity.test.ts` uses `old.reddit.com`, `/i/web/status/` and `.git.git`: people still paste such addresses.
+- `m.youtube.com/watch?t=1&?v=ID` in `test/link-identity.test.ts:38`: a malformed link that can be pasted today; `youtubeAddress` reads it a second time.
+- `test/link-opening.test.ts`: statuses, embed services and the request limit are answers of outside sites today.
+- `test/look-routes.test.ts:27-41`: the refusal of an unknown Style or setting. Only the names used are old (S50-5).
+- `test/look-routes.test.ts:55-80`, look kept through a Restore: Restore never writes `instance_look`.
+- `cachedValues` in `web/src/look/look-storage.ts:24-32`: drops an unreadable cache entry. It is the check of browser storage and names no old form.
+- `test/lost-answers.test.ts`: a write whose answer was lost, in one build.
+- `test/made-picture.test.ts`: `made:codex`, `position = 1000`, `stale_requeues` and `generation` are written and read today (`made-picture.ts`, `job-retry.ts`, `digest-kind.ts:64`).
+- `test/missing-text-fixtures.ts`: `post_text_key` beside `post_text` is the current split between long and short text; a zip without a text file is damaged input.
+- `test/model-verify.test.ts`: `refusal` of `ai_tasks` is today's reason for a refused login.
+- `bot-release.invalid` in `test/network-guard.test.ts:100`: the reserved address that `test/instance.ts:49` gives every test Instance.
+- `test/name-identity.test.ts:60-65`: case folding of today's names.
+- `test/linear-text.test.ts`, `test/lint-cases.ts`, `test/loopback-server.ts`, `test/markdown-tree.test.ts`, `test/network-guard-cases/*`: they test rules and tools of today; nothing in them names an earlier form.
+
+## Files
+- test/library-list.test.ts: read
+- test/library-storage.ts: read
+- test/library.test.ts: read
+- test/linear-text.test.ts: read
+- test/link-identity.test.ts: read
+- test/link-opening.test.ts: read
+- test/lint-cases.ts: read
+- test/list-copies.test.ts: read
+- test/list-filters-and-counts.test.ts: read
+- test/list-fixtures.ts: read
+- test/live-deploy.test.ts: read
+- test/look-routes.test.ts: read
+- test/loopback-server.ts: read
+- test/lost-answers.test.ts: read
+- test/made-picture.test.ts: read
+- test/markdown-tree.test.ts: read
+- test/migration-fixtures.ts: read
+- test/missing-text-fixtures.ts: read
+- test/model-verify.test.ts: read
+- test/name-identity.test.ts: read
+- test/network-guard-cases/caught-refusal.case.ts: read
+- test/network-guard-cases/child-process.case.ts: read
+- test/network-guard-cases/last-cleanup.case.ts: read
+- test/network-guard-cases/local-answers.case.ts: read
+- test/network-guard-cases/resolved-elsewhere.case.ts: read
+- test/network-guard-cases/vitest.config.ts: read
+- test/network-guard.test.ts: read

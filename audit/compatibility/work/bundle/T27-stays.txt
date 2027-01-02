@@ -1,0 +1,71 @@
+### T27-4 File endings in the doc check that no file has
+- Verdict: stays
+- Merged from: S37-14
+- What it is, and which older thing it serves: `edn`, `jsonl`, `csv` and `ico` in `FILE_EXTENSION` (`tools/checks/doc-refs.ts:10`). No older thing: the history holds no file with these endings.
+- Proof: the list decides what counts as a file reference, so it refuses wrong input. Tested: a README line that names `made/up.csv` and `made/up.edn` fails the check today. The first folder of these paths does not exist, so only the ending marks them as files, and without the entry the wrong reference would pass.
+- What you tried to save it: not needed, the test above is the case.
+- Rough lines that go: 0
+
+### T27-8 The deprecated `where` of an upsert in the write check
+- Verdict: stays
+- Merged from: S39-5
+- What it is, and which older thing it serves: `"where"` in the list at `tools/checks/writes/tested-findings.ts:247`. It serves no older Threadsift.
+- Proof: the installed drizzle still accepts and runs this spelling (`node_modules/drizzle-orm/sqlite-core/query-builders/insert.js:126`), only marked as deprecated. The entry lets the check read the condition of an upsert that is written that way. Without it the check would not see the column that such a condition names.
+- What you tried to save it: no upsert in `src` uses the word today; all three with a condition use `setWhere`. I did not find an example where the result of `check:writes` changes. It stays because it reads a form that today's library accepts, and it never belonged to an older version.
+- Rough lines that go: 0
+
+### T27-9 Names and shapes in `source-writes.ts` that no code has today
+- Verdict: stays
+- Merged from: S39-6
+- What it is, and which older thing it serves: four ways to write code that `check:writes` recognises (`tools/checks/writes/source-writes.ts:77` `execute`, `:79` `tx`, `store`, `database`, `:81` with `:758-759` `LIST_STEP`, `:480-494` with `:438` `typedColumns`). No older version used them.
+- Proof: the check exists to refuse unsafe new code, and these are ordinary ways to write it. I gave the check small examples of unsafe writes, with and without the four parts:
+  - Without `tx`, `store` and `database`, an unsafe `tx.insert(...)`, `tx.update(...)` or `tx.delete(...)` on a table that the check cannot name passes silently. The same write through `db` is refused.
+  - Without `execute`, an unsafe update that a plain function ends with `.execute()` passes silently.
+  - Without `LIST_STEP`, an unsafe update in `db.batch([...].filter(Boolean))` passes silently.
+  - Without `typedColumns`, the report no longer names the column that a typed parameter changes.
+- What you tried to save it: not needed, the examples are the cases.
+- Rough lines that go: 0
+
+### T27-12 The Node setting for config files and tools in the lint
+- Verdict: stays
+- Merged from: S62-7 (its second half, `oxlint.config.ts:112`)
+- What it is, and which older thing it serves: `env: { node: true }` for `*.config.ts` and `tools/**`. The finder said that it has no effect. That is wrong.
+- Proof: it tells the rule `eslint/no-global-assign` which names belong to Node. Tested with a file in `tools/` that assigns to `process` and `Buffer`: with the line, the lint refuses both; without it, the lint and its type check accept both.
+- What you tried to save it: not needed, the test is the case. The lint of today's tree passes without the line only because no file makes that mistake.
+- Rough lines that go: 0
+
+### R1-T27-1 The doc check skips files named `UPSTREAM.md`
+- Verdict: stays
+- Merged from: P24-9
+- What it is, and which older thing it serves: `check:doc-refs` does not check the notes that say where a copied skill comes from. The finder said that no file of that name is left. That is wrong.
+- Places: `tools/checks/doc-refs.ts:8` (`UPSTREAM` in `NOT_CHECKED`): keep
+- Proof: three such files are tracked: `.claude/skills/codebase-design/UPSTREAM.md`, `.claude/skills/typescript-best-practices/UPSTREAM.md` and `.claude/skills/ub-mode/UPSTREAM.md`. They name paths in the repositories they were copied from. I removed the word in a copy and ran the check: it failed with "3 broken doc references", such as `.claude/skills/codebase-design/UPSTREAM.md:3: skills/engineering/codebase-design/ does not exist`. With the word it passes. 5a4f4fcb (#1430, 2026-12-29) deleted only the note of the Impeccable skill.
+- What you tried to save it: not needed, the failing check is the case.
+- Must keep working, and how to check it: `pnpm run check:doc-refs`
+- Step first: none
+- Goes before or with: nothing. It can go only when no copied skill with such a note is left.
+- Rough lines that go: 0
+
+### R4-T27-2 `.gitignore` exceptions for two Impeccable files that are not there
+- Verdict: stays
+- Merged from: H07-11
+- What it is, and which older thing it serves: `.gitignore` ignores the folders `.impeccable/live/` and `.impeccable/critique/`, but not the two files in them that belong in Git. Neither file exists in the repository, and none ever did. They serve no older thing.
+- Places: `.gitignore:14` (`!.impeccable/live/config.json`) and `.gitignore:16` (`!.impeccable/critique/ignore.md`): keep
+- Proof: the plugin is switched on (`.claude/settings.json:22`), and `AGENTS.md:56` names its `live` mode. The plugin's public source on its main branch today still uses both files. Its contract (`docs/CLI-CONTRACT.md`) lists `.impeccable/live/config.json` as written at the first setup of `live`. Its `critique` instructions read `.impeccable/critique/ignore.md`. Its `init` instructions, in the last copy that this repository held, tell the user to commit both.
+- What you tried to save it: the concrete case is the first use of `live` here. It writes the settings file, and without the exception Git would hide it, so another checkout would not get it.
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Rough lines that go: 0
+
+### R7-T27-2 Missing table argument in the write check's test
+- Class: C. Verdict: stays. Merged from: Y11-12.
+- Tidying only. Without `table === undefined` at `test/check-writes-guards.test.ts:120` the type check fails at :129, because an indexed argument can be undefined.
+
+### R7-T27-3 Null revision value in the write check's test
+- Class: C. Verdict: stays. Merged from: Y11-13.
+- Tidying only. Without the null case at `test/check-writes-guards.test.ts:147` the type check fails there. A type predicate would have to be written in its place.
+
+### R7-T27-4 Missing text node in the Highlight test
+- Class: C. Verdict: stays. Merged from: Y18-15.
+- Tidying only. Without `node?.` and `?? ""` at `test/highlight-anchor.test.ts:167` the type check fails, because `firstChild` and `textContent` can be null in the DOM types. An assertion would replace them.
+

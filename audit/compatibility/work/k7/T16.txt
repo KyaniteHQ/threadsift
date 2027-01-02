@@ -1,0 +1,36 @@
+### R6-T16-1 Passkey verification switch
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U2-48. Tidying only. `smoke/passkey-flow.ts:31-32,65,68` forwards the browser command promise so verification changes finish before sign-in. Discarding its resolved value inside the helper would require another await.
+
+### R6-T16-2 Seeding held links
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U2-58. Tidying only. `test/batch-new-links.test.ts:57,141,163,189` awaits the batch before testing repetition, deletion and budget changes. Swallowing the response inside the wrapper removes no operation.
+
+### R6-T16-3 Waiting for the GitHub cooldown
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U2-68. Tidying only. `test/github-answers.test.ts:133-134,202` delays the README response until storage contains one cooldown. The count comes from the same poll the test awaits.
+
+### R6-T16-4 Entering the test library
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U2-70. Tidying only. `test/library-storage.ts:11-12,25` and `test/sign-out-forgets.test.ts:73` await the database switch. Discarding its value inside the wrapper would only change how it forwards completion.
+
+### R6-T16-5 Waiting for a Digest title
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U2-75. Tidying only. `test/pasted-text.test.ts:90-95,120,161,192,221,236` uses the title as the poll condition. All five callers need the poll to finish and can ignore its value.
+
+### R6-T16-6 Waiting for model calls
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U2-76. Tidying only. `test/pasted-text.test.ts:149-154,158,168` waits for the first and second held requests before changing the text. The count is already needed by the poll.
+
+### R6-T16-7 Clicking sign-out controls
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U2-81. Tidying only. `test/sign-out-all.test.ts:19-22,41,44,48` dispatches the click each time. Suppressing its implicit return would only change the arrow function body.
+
+### R6-T16-8 Default task input in the withdrawal test
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: V36-14. Tidying only. All seven calls at `test/ai-task-texts.test.ts:61-67` override line 37. Removing it requires changing the partial argument at line 32 to guarantee the required input at `src/core/schema/ai-task-tables.ts:14`. R5-T16-6 already covers the returned ID and context projection.
+
+### CHANGE R5-T30-9
+- From: V37-4
+- Correct: Limit “Keep the withdrawal sentinel” to the period before T16-5. In `test/x-withdraw-order.test.ts:54` (`LINKED`), keep the completed Digest row and follow T30-4 for the executor. With T16-5 set `inputs` to `''` and `result` to SQL `null`, as v3 already specifies for the result. Leave the running task at `test/x-withdraw-order.test.ts:56` alone. No verdict change.
+- Proof: The sentinel dates to e1a328a8 (#1218). For completed Item work, `moved` and `completedAiTask` at `src/core/ai-tasks/ai-task-lifecycle.ts:69-76,181-187` blank inputs via `TEXT_DROPPED` at `src/core/ai-tasks/ai-task-state.ts:12` and clear the result. Jobless Bot answers can retain a result, but their owners have no Item (`src/features/ai/core/bot-task-start.ts:33-47`, `src/core/ai-tasks/ai-task-lifecycle.ts:113-119`). Whole withdrawal deletes the Item’s tasks at `src/core/digest-state/digest-withdraw.ts:28`. For reply withdrawal, excluding ended rows from `sentRepliesCleared` at `src/core/ai-tasks/ai-task-text.ts:24-30` would leave both artificial values intact. The case at `test/x-withdraw-order.test.ts:131-135,143-150` compares both orders and checks Export failure without asserting sentinel removal. Keep those assertions and the wake and supersede writes at `src/features/x/core/x-derived-withdraw.ts:27-28`.

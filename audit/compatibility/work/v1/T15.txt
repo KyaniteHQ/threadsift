@@ -1,0 +1,85 @@
+# T15 Bot task kinds: a Tidying sent as `proposals`, removed kinds in the skill
+
+Checked at d87f10a4. In a throwaway copy all four things below were removed together: `pnpm run typecheck` passed, and so did `test/bot-kinds-apply.test.ts`, `test/bot-task-route.test.ts`, `test/bot-skills.test.ts` and `test/ai-task-read.test.ts` (17 tests). `tools/bot-release.sh release` and then `check` also passed there.
+
+### T15-1 The Instance renames a Tidying to `proposals` for the bot (`kindForBot`)
+- Verdict: delete after a step
+- Merged from: S16-2, S17-6, S18-2, S34-2, S35-1, S36-2, S43-2, S44-4, A3-3, A6-2, C3-2, D1-11, D2-12, H1-2, H2-2, H3-2, H4-9, H5-4, H6-2, H7-2, T1-6
+- What it is, and which older thing it serves: a Tidying is stored as the kind `tidy`. On the way to the Grok Bot, and only there, it is called `proposals`, the name of a removed feature. The skill of bot-v24 lists `proposals` and not `tidy`, and refuses a kind that it does not list. The rename serves only that installed skill.
+- Places:
+  - `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`): delete, with the blank line after it. Everything else in the file stays.
+  - `src/features/ai/core/ai-task-read.ts:7`: import only `describerOf`.
+  - `src/features/ai/core/ai-task-read.ts:38`: `kind: task.kind`.
+  - `src/features/ai/core/bot-task-send.ts:10`: delete the import.
+  - `src/features/ai/core/bot-task-send.ts:62`: `kind: task.kind`.
+  - `test/bot-kinds-apply.test.ts:27`: rename the test, for example "sends a Tidying to the bot and applies the answer".
+  - `test/bot-kinds-apply.test.ts:38`: expect `"tidy"`. The rest of the test stays, because it covers a Tidying by the bot.
+  - `docs/architecture/ai-tasks-and-providers.md:36`: delete the line.
+  - `roadmap.md:27`: delete the sentence "Teach the skill the kind `tidy` and drop `kindForBot`, which sends it as `proposals` now."
+  - `bot/skills/threadsift/SKILL.md:61`: add `tidy` (same line as T15-2).
+- Proof: `git grep kindForBot` finds only the places above. `kindForBot` changes the one value `tidy`, and no job kind `proposals` exists (`src/core/contract/job-contract.ts:7`, `src/core/compose/bot-kinds.ts:9-17`). Nothing reads the name back: the bot answers by task id, and the Instance looks the kind up in its own row (`src/features/ai/core/bot-answer.ts:44`). The bot's script accepts every kind that matches `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh:507`, `:552`, `:722`), so only `SKILL.md:61-62` refuses `tidy`. The feature Proposals ended with f83b25e0 (#1435, 2026-12-30). The rename came with d33f7b97 (#1448, 2026-12-30).
+- What you tried to save it:
+  - The bot could need the word to choose how to work. It does not: `SKILL.md:61` treats all kinds of that line alike and follows `instructions`.
+  - The script could compare the kind of the webhook with the kind of the task read. It does not, and both places change together anyway.
+  - A task could be open while the Instance is updated. It is then announced as `proposals` and read as `tidy`. The script takes the kind from the read, so only the skill decides, as for a new task.
+- Must keep working, and how to check it: a Tidying by the Grok Bot, and the refusal `task-error <taskId> unsupported-kind` for an unknown kind (`SKILL.md:62`, `bot/scripts/threadsift.sh:72`). Run `test/bot-kinds-apply.test.ts`, `test/ai-task-read.test.ts` and `test/bot-skills.test.ts`. On the real bot, the next Tidying ends without `bot-error`.
+- Step first: the owner's bot needs a saved skill that lists `tidy`. The bot installs only the release that the Instance names, so the two updates depend on each other. There are two ways:
+  - Recommended, one release: put this change and the new skill (T15-2) in the same Instance release, and push the bot tag before that release, as `bot/README.md` says. Right after the update, tell the bot "update threadsift" in its chat. That installs the script and saves the skill in the same turn. If a Tidying starts before that, the bot refuses it. The Instance tries at most 3 times, changes no Item, and tidies again after 5 new Digests and a day at the earliest (`docs/architecture/ai-tasks-and-providers.md:30`, `docs/architecture/jobs-leases-and-the-schedule.md:12`).
+  - Without any gap, two releases: first a bot release whose skill lists both `tidy` and `proposals`, with `kindForBot` still in the Instance. When Settings shows the bot as current, remove `kindForBot`, and take `proposals` out of the skill in the next bot release.
+  - Read-only check that the skill is saved: Settings, Threadsift bot, no longer says "still uses the older skill", or `select version, skill_version from threadsift_bot;` shows the new release in BOTH columns. `version` alone does not prove it, because the script is installed before the skill. No stored data needs a conversion.
+- Goes before or with: with T15-2 and T15-3 in the planned bot release, together with the bot's move to the addresses under `/api/v1`.
+- Rough lines that go: 6 of code, 1 of docs, 1 sentence of the roadmap
+
+### T15-2 Four removed task kinds in the bot's skill
+- Verdict: delete after a step
+- Merged from: S16-2, S17-6, S18-2, S34-2, S35-1, S36-2, S43-2, S44-4, A3-3, A6-3, C3-3, D1-11, D2-12, H2-3, H3-3, H4-9, H5-6, H6-3, H7-3, T1-6
+- What it is, and which older thing it serves: the skill lists `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, the tasks of the removed Topic pages and Proposals. Only an Instance from before 30 December 2026 sends three of them. `proposals` still arrives, but only through T15-1.
+- Places:
+  - `bot/skills/threadsift/SKILL.md:61`: the list becomes `digest`, `related_pick`, `tidy`. The rest of the line stays.
+  - `roadmap.md:27`: in the sentence "Take the kinds ... out of the skill", delete the part on the four kinds. The whole sentence goes together with T15-3.
+  - `bot/CHANGELOG.md:3`: add a line for the new release under `## Unreleased`. Past entries stay.
+  - Written by `tools/bot-release.sh release`, never by hand: `bot/VERSION`, `bot/RELEASE.sha256`, the pins in `bot/skills/threadsift/SKILL.md` and `bot/skills/threadsift-setup/SKILL.md:17`, the new heading in `bot/CHANGELOG.md`, and `src/features/ai/core/expected-bot-release.ts`. `bot/SHA256SUMS` stays the same when only the skill changes.
+  - Not here: `migrations/0000_library.sql:408-409,417`, `migrations/0002_one_digest.sql:38,97,107` and `test/one-digest-migration.test.ts` also name these kinds. They go with the single baseline of migrations.
+- Proof: the Instance sends the bot only `digest`, `related_pick` and `tidy` (`src/core/compose/bot-kinds.ts:9-14`), `x_intake`, and the `ping`. `git grep` for the four names in `src`, `web`, `extension` and `tools` finds only the literal in `kindForBot`. The skill got its first such kind with f2fc4bc3 (#342, 2026-11-13). The features ended with f83b25e0 (#1435, Proposals) and ccddf067 (#1436, Topic pages), both 2026-12-30.
+- What you tried to save it: a stored open task of an old kind could still reach the bot. Migration 0002 deletes such tasks (`migrations/0002_one_digest.sql:97`), and the Instance could not describe one anyway: `describerOf` finds no kind and the read answers 400. Someone else's older Instance could use the bot, but no such Instance exists.
+- Must keep working, and how to check it: `digest`, `related_pick`, `tidy` and `x_intake`, and line 62, "Any other kind: `task-error <taskId> unsupported-kind`", which rejects the four names afterwards. Run `test/bot-skills.test.ts` and `tools/bot-release.sh check`.
+- Step first: a bot release, published and installed as in T15-1. `proposals` may leave the skill only in the same release as T15-1 or later. The other three names can leave in any bot release.
+- Goes before or with: T15-1, T15-3
+- Rough lines that go: 0 whole lines (4 names in one line), 1 sentence of the roadmap
+
+### T15-3 The `summary` in the skill's example Digest
+- Verdict: delete after a step
+- Merged from: S43-2, D1-11, H4-9, H5-6
+- What it is, and which older thing it serves: the example Digest in the skill still holds a `summary`. The Instance stored that field until 30 December 2026. Today the bot writes it for nothing with each X post.
+- Places:
+  - `bot/skills/threadsift/SKILL.md:121`: delete the line.
+  - `roadmap.md:27`: delete "and the `summary` of its example Digest".
+  - The generated release files, as in T15-2.
+  - Not this: "summary" at `SKILL.md:68` is ordinary prose and stays.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`, and a plain `z.object` drops unknown fields, so nothing can read it. 71e9f1fc (#1441, 2026-12-30) removed the Summary. The example came with f2fc4bc3 (#342).
+- What you tried to save it: `test/bot-skills-examples.ts:44` and `:60` parse this example. They pass without the field.
+- Must keep working, and how to check it: the bot's Digest of an X post. Run `test/bot-skills.test.ts`.
+- Step first: a bot release, as in T15-2. The order does not matter, because today's Instance accepts a Digest with and without the field.
+- Goes before or with: T15-2. The test of a caller's Digest "by the old rules" (`test/library.test.ts:134-138`) also sends a `summary`. It belongs to what the API accepts from callers and is not judged here.
+- Rough lines that go: 1
+
+### T15-4 The test for a closed task "of a kind that is gone"
+- Verdict: delete now (the old kind only; the check of a closed task stays)
+- Merged from: S34-2, S35-1 (which points to S35-17), S36-2, A6-3, D1-11, H4-9, H5-6, H7-3 (which points to H7-11)
+- What it is, and which older thing it serves: the test writes the removed kind `topic_proposals` into a task by hand. Only a build from before 30 December 2026 could have stored such a task.
+- Places:
+  - `test/bot-task-route.test.ts:128`: rename, for example "answers 409 to a read of a closed task".
+  - `test/bot-task-route.test.ts:132`: delete `kind = 'topic_proposals', ` from the SQL.
+  - `test/bot-task-route.test.ts:137` and `:139`: the late answer may go, because `:101-126` already covers an answer to a failed task. Then expect only `read.status` to be 409.
+- Proof: no code creates the kind (searches in T15-2), and migration 0002 deleted the stored ones. The test came with f83b25e0 (#1435), whose message gives the old kind as its reason.
+- What you tried to save it: deleting the whole test, as some finders propose, loses something. It is the only test that READS a closed task: `test/ai-task-read.test.ts` reads only open tasks and wrong credentials. A closed read happens today when a webhook run starts after the deadline. With the old kind taken out, the test passes.
+- Must keep working, and how to check it: the 409 for a read and for an answer of a closed task (`src/features/ai/core/ai-task-read.ts:30`, `src/features/ai/core/bot-answer.ts:42`). The script treats it as done and removes the credential. Run `test/bot-task-route.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2 to 3
+
+## Looked at and stays
+- `src/features/ai/core/ai-task-read.ts:32-34` and `src/features/ai/core/bot-answer.ts:46` (the answer `unsupported`): they serve no old kind in particular. An `x_intake` task sent to the result route has no entry in `work` and is refused there, and `describe` can refuse an unreadable context.
+- `bot/skills/threadsift/SKILL.md:62` and `bot/scripts/threadsift.sh:72` (`unsupported-kind`): a refusal of an unknown kind.
+- The check of the state before the kind in `ai-task-read.ts:30` and `bot-answer.ts:42`: f83b25e0 chose this order for removed kinds, but the check itself closes late answers of every current kind. Another order would remove nothing.
+- `docs/architecture/extension-and-threadsift-bot.md:3` ("One exception stands"): it speaks only of `BOT_ADDRESSES` and never named `kindForBot`, so T15-1 changes nothing there.

@@ -1,0 +1,188 @@
+# P10
+
+### P10-1 Digest "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: everything that tells a "current" Digest from a "stored" one, and deletes, hides or skips a Digest whose `generation` is higher than that of its Item. Such rows came only from a library restored from an old Export, which read the Item before a refresh and the Digest after it.
+- Places: `src/core/digest-state/digest-stored.ts:23-62` (`coversGeneration`, `DigestRule`, `digestOn(rule)`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy(rule)`), `:64-74` `aheadDigestDeletes`; `src/core/digest-state/digest-opening.ts:69`; `src/core/digest-state/tidying-rows.ts:61`; `src/features/item/core/publish-sequence.ts:7,77`; `src/features/item/core/search.ts:130-132` (`hasDigestToIndex`), `:151-152,157-160` (`current`, `placed`); `src/features/item/core/search-rebuilt.ts:88,125,129,170-171`; `src/features/item/core/thread-generation.ts:5,10,21,30`; `src/features/item/core/thread-store.ts:21-41,68`; `src/features/item/core/thread-read.ts:50-51,115-122,127,148`; `src/features/item/core/item-selection.ts:58,70`; `digest-reads.ts:18,32,66`, `highlights-page.ts:149`, `made-picture.ts:57`, `similar-items.ts:25,38`; `src/features/related/core/related-input.ts:51,73`; `src/features/related/core/related-after-digest.ts:16`; `src/features/catalog/core/filing.ts:40-41`; `src/features/item-note/core/plan-source.ts:50`; `src/core/compose/owed-reads.ts:43`; `docs/architecture/module-rules.md:45`; tests `test/digest-state.test.ts:76-77,138-158`, `test/served-reads.test.ts:16,70-116,118-end`.
+- Proof: commit 654bde46 (13 December 2026) states the only cause: "the Export read the Item row before a refresh and the Digest after it". Since b18827cf (20 December) triggers log every change of `items` and `digests` while an Export runs (`migrations/0000_library.sql:955-966,1021-1033`), change passes write the changed rows again, and a run ends only when no change came after the last pass (`src/features/backup/core/export-changes.ts:57-87`, `export-checkpoint.ts:35-36`). So a finished Export of today holds both rows of one moment, and an Export from before that date is refused as `other-release`. No other write makes such a row: a Digest is stored with the generation of its Item under the guard `generationCurrent` (`src/features/digest/core/digest-publish.ts:83,120`), `digestCarried` copies the raised number (`digest-opening.ts:48-59`), and `items.generation` only rises. The tests make the state by hand with `update digests set generation = generation + 1`.
+  After the removal `hasCurrentDigest` is `hasDigest`, `digestOn` is a plain join, and the search parts of a Digest need no condition. Keep: `hasOlderDigest`, the comparison of a thread's generation with that of the Digest (`publishedGeneration`, `digestCoversThread`, `covered` in `thread-store.ts`), because a thread newer than its Digest is a daily state. Only a hand-edited zip could still bring such a Digest; it would then simply be shown.
+- Needs a step first: on each Instance check that `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation` gives 0. If not, paste or refresh those Items (or delete their Digests and Tags) first.
+
+### P10-2 The unused parameter `rule` of `selectItems`
+- Kind: removal
+- What / which older thing it serves: the parameter let the former Obsidian copy and the Export ask for the "stored" Digest through this function. Both are gone from here.
+- Places: `src/features/item/core/item-selection.ts:9,58,70`
+- Proof: the two callers (`item-selection.ts:75`, `src/features/item/core/detail-reads.ts:16`) pass no rule, so it is always "current". It can go even if P10-1 is not taken.
+- Needs a step first: none
+
+### P10-3 The source of a stored comment, and "reddit" in its CHECK
+- Kind: removal (the branch `'reddit'` and the condition), removal, my choice (the two columns)
+- What / which older thing it serves: threads and comments of Reddit posts, which no build stores since 1a54df54 (30 December 2026).
+- Places: `src/core/schema/thread-tables.ts:63` (CHECK `in ('reddit', 'x')`), `migrations/0000_library.sql:744`; `src/features/item/core/thread-removal.ts:40` (`source = 'x'` in `xRepliesOf`); the columns `threads.source` and `thread_comments.source` with `THREAD_SOURCES`/`ThreadSource`: `thread-tables.ts:23,29-33,41,59-62`, `src/core/contract/item-contract.ts:14-16`, `src/features/item/core/thread-store.ts:5,45,52,62,90,108`, `src/features/backup/core/backup-tables.ts:36` and the entry of `thread_comments` below it; the unique index `items_id_source` (`migrations/0000_library.sql:59`), which only these two foreign keys use; `test/restore-row-rules.test.ts:39`.
+- Proof: the only writer of both tables is `threadWrites`, and its only callers give an X thread (`x-thread.ts:171-188`). `migrations/0002_one_digest.sql:153` already deleted every Reddit comment, and `THREAD_SOURCES` is `["x"]`. So the condition in `xRepliesOf` is always true. The columns hold one value; no query chooses by them except that condition. What they still do is make the database refuse a thread under an Item that is not from X, and a change of such an Item's Source. If the owner wants to keep that guard, narrow the CHECK to `= 'x'` as in `threads`; if not, drop both columns and the index and use a plain foreign key to `items.id`.
+- Needs a step first: the change of the schema belongs into the new single baseline; Exports made before it cannot be restored afterwards.
+
+### P10-4 "more" rows below a comment
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more comments" stubs, which had a parent comment and a depth.
+- Places: `src/core/contract/comment-view.ts:115` (`|| shown.has(row.parentId)`; the first half is then always true), `:126` (`parentId`, `depth` of the node), `src/core/contract/comment-node.ts:25` (`...Place` on `more`), `src/features/source/core/thread-rows.ts:16-30` (fixed `parentId: null`, `depth: 0`)
+- Proof: `moreNode` is the only maker of such a row, and since 1a54df54 it takes only a position and always gives `parentId: null` and `depth: 0`; before, it took both from Reddit's tree. `threadNodesOf` adds at most one, at the end (`thread-parse.ts:82`). The note "Further replies weren’t saved." itself is needed for X: `missing` in `x-thread.ts:142-144`. In the condition only `row.kind === "more"` has to stay. Dropping the two wire fields is optional, because the comment tree of the Reader reads `parentId` and `depth` of every node alike.
+- Needs a step first: none
+
+### P10-5 A saved comment without an author, or from another Source than X
+- Kind: removal
+- What / which older thing it serves: Reddit comments whose writer was deleted, and the line `u/name` above a Reddit comment.
+- Places: `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()`), `web/src/reader/KeptComment.tsx:92,95,103-109` (`source === "x"`, `comment.author !== null`, `cm-author`), `web/src/reader/reader.css:534` (`.cm-author`), the parameter `source` through `web/src/reader/Comments.tsx:28-31,44,47-51,55-69,100-117`, `src/features/item-note/core/item-note.ts:117-137` (`handle === ""`, `source`)
+- Proof: a node of kind `comment` comes from a row that `nodeOf` in `src/features/source/core/thread-parse.ts:49-64` made, and there `author` is a string from `XReply`. The rows with a null author are the "more" rows, which become another kind of node. In the Export, `author` is null only for a comment that is not kept (`src/features/item/core/thread-read.ts:138`), and that becomes a stub. Only X Items have comments (P10-3). `author === null` stays in `repliesToggleLabel` (`web/src/reader/reader-text.ts:242`) for a stub, and in `handleOf` for the author of an Item. `CommentRow.author` and the column stay nullable because of the "more" rows.
+- Needs a step first: none
+
+### P10-6 Two reasons in the text for a dropped comment
+- Kind: removal
+- What / which older thing it serves: "This comment was removed, empty, from a bot or only a short agreement." The words "removed" and "from a bot" describe Reddit's `[removed]`/`[deleted]` bodies and AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12`; `web/src/reader/reader-text.ts:97` ("Every saved comment in this thread was removed, empty, from a bot or only a short agreement.")
+- Proof: the only rule that drops a comment is `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:1-6`): an empty text or a bare agreement. 1a54df54 removed `BOT_ACCOUNTS` and `isRemovedBody` and left the sentence.
+- Needs a step first: none
+
+### P10-7 Comment ids with letters
+- Kind: removal
+- What / which older thing it serves: Reddit's ids in base 36, such as `k3x9ab`, also typed with capitals.
+- Places: `src/core/contract/comment-id.ts:3-9` (`[A-Za-z\d]+`, `.toLowerCase()`); users `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`, `src/core/contract/x-wire.ts:9` (takes its length limit from there)
+- Proof: every stored comment is an X reply whose id passed `StatusIdSchema` (digits only, `x-wire.ts:11-14`). An id with a letter can name no comment of today. `StatusIdSchema` can take the place of `CommentId` everywhere, and the limit of 29 moves to `x-wire.ts`. An id with a letter is then refused as invalid instead of being looked up and not found. For the answer of a model check that one wrong id still loses only what it loses today (`digest-schema.ts:19`).
+- Needs a step first: none for the library after `0002_one_digest.sql`; a Highlight on a Reddit comment would have to be gone too (`select count(*) from highlights where comment_id glob '*[^0-9]*'` gives 0).
+
+### P10-8 Optional `authors` of a stored thread
+- Kind: removal
+- What / which older thing it serves: threads that had no author list, the Reddit ones and those read before author pictures existed.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`), `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`), `src/features/item/core/x-author-rows.ts:13` (`authors = []`)
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`) is the only maker of a `StoredThread` and always sets `authors`. The value is never stored in this form. Make the field required and drop both defaults.
+- Needs a step first: none
+
+### P10-9 The check for an X address when the pictures of a thread are stored
+- Kind: removal
+- What / which older thing it serves: it separated X threads from Reddit threads; until 1a54df54 the line read `thread.source !== "x" || postText === null || statusIdOf(job.address) === null`.
+- Places: `src/features/item/core/store-media.ts:56` (`statusIdOf(job.address) === null`) and its import in `:1`
+- Proof: a thread reaches `storeMedia` only through `settledThread`, which has two callers. `x-api-publish.ts:55` runs after `x-api-read.ts:99` took the status id from the job's address. `x-verify-publish.ts:85` runs in an `x_verify` job, whose address is `spellingOf(item)` of an Item whose address passed `statusIdOf` (`x-intake-answer.ts:56,76`); `spellingOf` (`link-place.ts:9-17`) gives an address that parses to the same post. So the condition is never true. `postText === null` stays.
+- Needs a step first: none
+
+### P10-10 Names of a database and a bucket from an older deploy
+- Kind: removal
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` let a deploy find resources that the deploy before b51bfc0e (25 December 2026) had named freely.
+- Places: `cloudflare.config.ts:20-21`, `test/cloudflare-config.test.ts:64-69,73-74`, `docs/guides/self-hosting.md:234` (from "If yours have other names" to the end)
+- Proof: today every path names all resources after the Worker: the button, the checkout, and a Worker with another name through `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`. No install of today's build can have another name for its database or bucket. CHANGELOG.md:7 introduces the two variables for copies made before that release, and the test calls the values `old-library` and `old-files`. The first sentence of line 234, and the rule of names, stay.
+- Needs a step first: on Cloudflare the owner's database must be called like the Worker and the bucket like the Worker with `-files`. If not, deploy a new Worker under a new name and move the library with an Export and a Restore. Otherwise the Worker starts with an empty library.
+
+### P10-11 The last build that restores an old zip
+- Kind: removal
+- What / which older thing it serves: zips from before the change to one Digest form.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before" to "deploy the new release to the same Worker."
+- Proof: the passage names the image `sha-0bc2eac…` and its steps only for such a zip (71e9f1fc). Today's build makes none.
+- Needs a step first: make a new Export, and a new Daily copy, of each library with the new build, and prove that the Export restores, before the old zips are thrown away.
+
+### P10-12 "An update then converts that library", and Exports during a deploy
+- Kind: removal
+- What / which older thing it serves: advice to restore an old zip with an old build and let the update convert it, and the minutes on Cloudflare in which the old Worker still answers.
+- Places: `docs/architecture/export-backup-and-restore.md:36`, the last three sentences ("So a new migration makes every earlier Export unusable …", "The build that made it still restores it, and an update then converts that library …", "On Cloudflare, take an Export only after the new Worker serves traffic."). Keep the first sentence.
+- Proof: the first sentence already says that a zip of another build is refused, which is the whole behaviour. With one baseline there is no conversion at an update. In the minutes of a deploy the old Worker could make an Export that the new one refuses; the owner makes a new one.
+- Needs a step first: none
+
+### P10-13 The guard at the head of each data migration
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that an older build left unfinished when the new build starts.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; `migrations/0002_one_digest.sql:1`, `0006_tidy.sql:1`, `0007_agent_change.sql:1`, `0008_highlight_note.sql:1`; rules that ask for it in other docs or checks
+- Proof: on an empty database `restores` has no row, so each statement inserts nothing. The four statements go with the chain of migrations. The rule is general: it protects each later conversion. Without it a later migration could convert the rows of a half-restored library, and the rest of the zip or its cancel would then meet rows in another form. The owner can instead finish or cancel a Restore before he updates. The `guards` table itself stays; all guarded batches use it.
+- Needs a step first: finish or cancel every Restore before the update.
+
+### P10-14 A new Daily copy at once after an update
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout`, a hash of the newest migration, the Export format and the exported columns. It tells a copy of an earlier build from one of this build.
+- Places: `src/features/backup/core/export-format.ts:137-141` (`buildLayout`), `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`), `:30-41` (`copyIsCurrent`, the part about the layout), `src/features/backup/core/daily-copy.ts:75,80`, `src/core/export-runs/export-state.ts:43,70-76,115`, `src/core/schema/export-tables.ts:22,44`, `src/features/backup/core/daily-copy-status.ts:44`, `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`, `docs/architecture/export-backup-and-restore.md:26`, `docs/guides/self-hosting.md:146` (last sentence)
+- Proof: one build has one layout, so for copies made by it the comparison is always true (51d299ff gives the reason: "because a Restore refuses a zip of another build"). What he loses: after an update that changes the database, the first restorable copy comes up to a day later instead of at once. One current use must survive: the start of a Restore sets the field to `''`, so that copies of the library from before do not count as today's or last good copy (`export-state.ts:115`, `daily-copy-status.ts:44`). That needs only a yes or no. The comparison of the bucket in `copyIsCurrent` stays too, for a change of bucket while a copy runs.
+- Needs a step first: none; take an Export by hand after each update that changes the database.
+
+### P10-15 Daily copies while an old Worker meets a newer database
+- Kind: removal
+- What / which older thing it serves: the minutes in which an old Worker still runs its tick or a job after the new one has migrated the database.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14` (`DATABASE_IS_OF_THIS_BUILD`), used in `src/features/backup/core/daily-copy.ts:73` and `src/features/backup/core/copy-upload.ts:48`; `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build")
+- Proof: both targets apply their migrations before they answer or run a job, so for the one build that runs the newest applied migration is always its own. Only an older build beside a newer database gives another value. In those minutes an old Worker could start a copy, or mark one good, that the new build cannot restore; the next day replaces it. `NEWEST_APPLIED` stays for the manifest and for the check of a Restore.
+- Needs a step first: none; the owner lets no Daily copy run during a deploy, or checks in Settings that a copy from after it is good.
+
+### P10-16 The migration is read again for each unit of a Restore
+- Kind: unsure
+- What / which older thing it serves: a database that a newer build migrates while a Restore job of the old build is between two units.
+- Places: `src/features/backup/core/restore-check-unit.ts:44-70` (`releaseFor(migration)`, `held.migration === migration`), `:98,109-119`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:37` ("and the migration for the next unit")
+- Proof: inside one running build the migration cannot change, so the comparison with the kept value always holds. But a job that starts again after a crash or an update opens the zip anew, and its refusal as `other-release` is an ordinary check of a mismatch that stays. Not established: whether the value can come from one read at the start of a job without one more database call, and whether the guard of a unit needs it for another reason.
+- Needs a step first: finish or cancel every Restore before an update.
+
+### P10-17 Rule: a change of a table converts the stored rows
+- Kind: removal, my choice
+- What / which older thing it serves: libraries stored by an earlier build.
+- Places: `docs/architecture/repository-layout.md:15`, the sentence "The file that defines the columns of a table, with their checks, is the stored format, so a change to it needs a migration that converts the stored rows."
+- Proof: it tells an agent that rewrites a module to write a conversion each time. Nothing of today's build needs that sentence. What he loses is the reminder that his own library must be converted once when the schema changes; `AGENTS.md:46` says that already. The list of what a rewrite must keep (names, routes, kinds of job, names of files) guards behaviour during a rewrite and stays.
+- Needs a step first: none
+
+### P10-18 The exception for three old bot addresses
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers the addresses that the installed bot script still calls.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3`, "One exception stands until the bot's redesign: …"; the same exception in `AGENTS.md:46` and item 3 of `roadmap.md`
+- Proof: the sentence itself says so. The rest of the paragraph ("Until v1.0.0 no route, field or command stays for an older copy") can stay as the rule.
+- Needs a step first: move the script of the bot to the addresses under `/api/v1` and install that release in the Grok Bot.
+
+### P10-19 A GitHub copy without the update workflow
+- Kind: unsure
+- What / which older thing it serves: possibly a copy that the button made before the workflow existed.
+- Places: `docs/guides/self-hosting.md:242`, "If your GitHub copy has no update workflow, copy the update workflow from the `release` branch …"
+- Proof: the `release` branch holds `.github/workflows/update-from-upstream.yml`, so a full copy has it. The step came with the first verified button (3454599e). Not established: whether Cloudflare's button leaves workflow files out of the copy it makes today, for lack of the GitHub right to write workflows. If it does, the step is needed for each new install. One look at a fresh copy decides it.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/stored-x-replies.ts:29-30`: counting the newest generation that holds a comment, and not simply the newest one. Today the Daily check can remove every reply of the newest thread while the older thread that the Digest covers stays shown.
+- `src/features/item/core/thread-generation.ts` (`publishedGeneration`, `readGeneration`) and `digestCarried`: a thread that is newer than its Digest is normal between a refresh and the new Digest.
+- `src/features/item/core/thread-store.ts` `REFRESHED_HEADER`, `REFRESHED_COMMENT`: a refresh with the same content keeps its generation and writes over its own rows.
+- `src/features/item/core/shown-text.ts:30-38`, `post_text` beside `post_text_key`: a short text stands in the row, a long one in a file.
+- `src/features/item/core/supplied-publish.ts:69` `postTextKey: null` and `staleDigestCleared(…, null)`: a supplied thread can replace content that stood in a file, or a captured page that waits.
+- `src/features/item/core/text-compared.ts:78` `generation > 0`: the first fetch of a new Item that finds no text.
+- `src/features/item/core/thread-view-columns.ts`, `commentsReported` nullable: the bot may not know the number of replies.
+- `src/core/contract/comment-view.ts:154-157`, the stub "not-saved": an X reply whose parent was not read.
+- `src/core/contract/comment-view.ts:180`, the filter `removed`: a thread in which every reply is empty or a bare agreement.
+- `src/features/item/core/settle.ts:78` `kind: "unread"` and the fetch state `not-requested`: a page that is too large, and an X link without a reader.
+- `docs/architecture/export-backup-and-restore.md:39`, ids below 1: a plain refusal of bad input. Only the words "No build gives" could become "The app gives no".
+- `docs/architecture/export-backup-and-restore.md:13`, no `INSERT OR REPLACE`: today's change log needs it.
+- `docs/architecture/extension-and-threadsift-bot.md:3`, the three 403 sentences that the script matches: the script of today's own release reads them (`bot/scripts/threadsift.sh:57-60`). They go when the script reads `code` and `scope`.
+- `docs/architecture/extension-and-threadsift-bot.md:32-37`, the release of the bot, the fixed file names, no way back to an older release: the normal way the bot is updated, and a refusal.
+- `docs/guides/self-hosting.md:179` `--force`: an owner of today who skips step 4 of the README meets this error.
+- `docs/guides/self-hosting.md:234` `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`: a Worker with another name is a choice of a new install.
+- `docs/guides/self-hosting.md:46`, passkeys after a move, and `:19-24`, the lost secret key: current events.
+- `docs/architecture/development-environment.md:22`, the 52,000 lines, `:14` the hook shims, `:75` the two odd lines: history that gives the reason for a rule that holds today.
+- `docs/architecture/fetchers.md:29`, the stored address of an alias: a short link can lead elsewhere at any time.
+
+## Files
+- src/features/item/core/search.ts: read
+- src/features/item/core/settle.ts: read
+- src/features/item/core/shown-text.ts: read
+- src/features/item/core/similar-items.ts: read
+- src/features/item/core/store-media.ts: read
+- src/features/item/core/stored-x-replies.ts: read
+- src/features/item/core/supplied-publish.ts: read
+- src/features/item/core/text-compared.ts: read
+- src/features/item/core/thread-generation.ts: read
+- src/features/item/core/thread-read.ts: read
+- src/features/item/core/thread-removal.ts: read
+- src/features/item/core/thread-selection.ts: read
+- src/features/item/core/thread-store.ts: read
+- src/features/item/core/thread-view-columns.ts: read
+- docs/architecture/development-environment.md: read
+- docs/architecture/export-backup-and-restore.md: read
+- docs/architecture/extension-and-threadsift-bot.md: read
+- docs/architecture/fetchers.md: read
+- docs/architecture/jobs-leases-and-the-schedule.md: read
+- docs/architecture/module-rules.md: read
+- docs/architecture/one-codebase-two-install-targets.md: read
+- docs/architecture/repository-layout.md: read
+- docs/architecture/security-model.md: read
+- docs/architecture/speed.md: read
+- docs/architecture/web-app.md: read
+- docs/demo-library.md: read
+- docs/guides/github-token.md: read
+- docs/guides/install-with-an-agent.md: read
+- docs/guides/providers.md: read
+- docs/guides/self-hosting.md: read

@@ -1,0 +1,96 @@
+## Covered
+- P05-18 -> T31-18
+- P12-2 -> T31-17
+- P16-6 -> R1-T31-4
+- P16-8 -> T31-17
+- P16-10 -> T31-12
+- P16-13 -> T31-10 (its place `DESIGN.md:250`)
+- P16-14 -> T27-10 (part a)
+- P17-5 -> T31-22
+- P17-6 -> T31-22
+- P17-7 -> T31-22
+- P17-8 -> T31-22
+- P17-9 -> T31-22
+- P18-8 -> T31-6
+- P18-9 -> T31-23 (the variant `narrow` is in its change in `v2/T31.md`)
+- P19-7 -> T31-20
+- P23-10 -> T31-21
+- P23-11 -> T31-14
+- P25-6 -> T31-9
+- P28-7 -> T27-10 (part a)
+- P30-3 -> T31-21
+- P30-4 -> T31-21
+- Q10-21 -> T31-20
+- Q13-32 -> T31-20
+- Q14-1 -> T31-20
+- Q14-2 -> T31-22
+- Q14-3 -> T31-23
+- Q14-11 -> T31-13
+- Q14-13 -> T31-21 (`ps-item`), T31-9 (`rd-count`), T31-14 (`data-choice`)
+- Q14-14 -> T31-6
+- Q7-18 -> T31-20 and T31-22
+- Q9-20 -> T31-22, T31-20, T18-1 (`ImportState`) and T18-3 (`ItemList`)
+
+P19-1 and P33-8 are covered except for one place each, see below.
+
+## Changes to known entries
+### CHANGE T31-10
+- From: P19-1 (the rest of it is covered)
+- Add places: `design/system/components.css:51` (`.tag`): remove `gap: var(--s1);`. The rest of the rule stays.
+- Correct: nothing in the entry is wrong. The gap stood between the dot and the name. Without the dot, a `.tag` has one child, the `<bdi>` (`web/src/reader/Tags.tsx:13`), so the gap has no effect. No other element has the class `tag`. The gap of `.tags` on `:50` stands between the Tags and stays.
+- Verdict changes to: unchanged (delete now)
+
+### CHANGE T31-4
+- From: P33-8 (its `[role="listbox"]` is T31-3; its `FIRST_CONTROL` and `CONTROLS` are in T31-4)
+- Add places: `web/src/kit/panel-place.ts:76` (`leastOf`): change `".st-head, .st-foot"` to `".st-foot"`
+- Correct: nothing in the entry is wrong. `leastOf` is called only in `keepInWindow` (`panel-place.ts:124`), and `showPanel` calls that only when the panel is not modal (`web/src/kit/panel-dom.ts:237,243`). `PanelHead` draws `.st-head` only in a modal panel (`web/src/kit/PanelHead.tsx:11-34`), from the same `modal` value (`web/src/look/LookPanel.tsx:50,66`). When the popover changes to a sheet, the old form's listeners and its waiting frame are cancelled (`use-panel.ts`, `useShownAs`; `panel-place.ts`, `onEachChange`), so no late call sees the head. The selector never matched there: 45e12e09 (2026-12-08, #986) added it when `PanelHead` already worked this way. It is dead code, not support for an older panel. The type check, `oxlint` on `web` and `design`, and `build:web` pass with the change; the panel was not opened in a browser.
+- Must keep working: the smallest height of the popover counts the foot and one row. `.st-head` stays in `PanelHead.tsx:14` and `design/system/components.css:65`.
+- Verdict changes to: unchanged (delete now)
+
+## New entries
+
+**How R2-T31-1 and R2-T31-2 were tested.** Both were made at once in a copy. `pnpm run typecheck`, `oxlint` on `web` and `design`, `oxfmt --check` on `web/src/kit` and `web/src/access`, and `build:web` pass. The pages were not drawn in a browser; the proof that they look the same is the code.
+
+### R2-T31-1 The look of code inside a help line
+- Verdict: delete now
+- Merged from: P16-7
+- What it is, and which older thing it serves: a rule for `<code>` in a small help text. It served the setup screen of the earlier look, which showed `SETUP_CODE` in such a line.
+- Places:
+  - `design/system/components.css:43` (`.fld-help code`): delete the line
+- Proof: every element with the class `fld-help` is a `<p>` that holds only plain text: `web/src/access/ConfiguredResetForm.tsx:25`, `web/src/access/ResetInstructions.tsx:14,39`, `web/src/access/ResetParts.tsx:92`, `web/src/kit/CheckOption.tsx:13` (its `hint` is a string), `web/src/kit/Countdown.tsx:16`, `web/src/kit/FormField.tsx:198`, `web/src/kit/SettingsForm.tsx:108` and `web/src/kit/ShownOwnerKey.tsx:31`. A `<code>` is drawn in only five files (`CodeText.tsx`, `Command.tsx`, `CodeBlock.tsx`, `PostTextComponents.tsx`, `AiNotes.tsx`), and none of them draws it inside such a line. 4ab54feb (2026-11-05, #20) added the rule. 5218ebc4 (2026-12-24, #1140) took the class off the setup step (`CodeStep.tsx`), which was the last user.
+- What you tried to save it: the reset instructions, whose texts name `OWNER_RESET_CODE`. They draw the name as plain text, or in a `Command` beside the help line. The Extension uses neither the class nor this rule.
+- Must keep working, and how to check it: `.fld-help` on `:42` stays. `SETUP_CODE` in the first setup step keeps its look, which comes from other rules.
+- Step first: none
+- Goes before or with: R1-T31-4 changes the same setup text, but neither needs the other
+- Rough lines that go: 1
+
+### R2-T31-2 The second phone text size for the fields of a form, and the class `ai-form`
+- Verdict: delete now
+- Merged from: P16-9
+- What it is, and which older thing it serves: on a phone, form fields need text of a certain size. The first AI settings page had its own rule for that. The general rule for all fields now says the same, and the class `ai-form` has no other use.
+- Places:
+  - `web/src/access/access.css:159-161` (`.app[data-bp~="phone"] .ai-form .field input`): delete
+  - `web/src/kit/SettingsForm.tsx:38`: change `"stack ai-form"` to `"stack"`
+- Proof: `design/system/components.css:38` gives every `.field input` on a phone the same value, `max(var(--t-floor), var(--t-body))`. It is in the same layer. The only other rules that set the text size of such a field are `.field input` (`:35`) and `.field input.mono` (`:46`), and both are less specific, so the general rule wins without this one. The class is set only for a form outside Settings, which today is the webhook form on the Bot setup page (`web/src/bot-setup/BotSetupWebhook.tsx:11`). No stylesheet, script, test or tool names it elsewhere. 9bc69921 (2026-11-06, #39) added the rule. 5218ebc4 (2026-12-24, #1140) took the class off the forms in Settings.
+- What you tried to save it: a field in the code face, such as an address or a key. `.field input.mono` loses against the general phone rule, so its size on a phone does not change. The rules in `web/src/frame/page-parts.css:45-57` change the text size of buttons, labels and help, not of fields.
+- Must keep working, and how to check it: the class `ai-actions` (`access.css:151-165`) and the class `stack` stay. Open Bot setup at phone width: the address and key fields keep their text size, and an iPhone does not zoom in when you tap them.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 3, and part of 1
+
+### R2-T31-3 Two design rules for buttons and choices that are gone
+- Verdict: delete now
+- Merged from: P16-11, P16-12
+- What it is, and which older thing it serves: two sentences in `DESIGN.md` that describe controls of the look before the current Styles. One says that the danger button shows its press with an inner ring. The other says that a checked segment uses `Highlight` and `HighlightText` in forced colours.
+- Places:
+  - `DESIGN.md:187` ("The danger button shows its press with an inner ring, ..."): delete
+  - `DESIGN.md:188` ("In forced colours a checked segment uses ..."): delete
+- Proof:
+  - 5218ebc4 (2026-12-24, #1140) deleted the ring (`.btn-danger:active`) and the forced-colours rules of the segment (`.st-b:has(:checked)`) and of the filter chips (`.fl-chip`, `.fl-row`).
+  - The danger button of today (`DANGER_BUTTON`, `web/src/kit/SwapButton.tsx:10-11`) is a `.btn` with a border and text in the warning colour. A press gives it the general press fill (`design/system/components.css:23`) and no ring.
+  - `HighlightText` stands nowhere else in the repository. The two places with `forced-color-adjust: none` are the dot of a Library row (`web/src/library/library.css:388`) and a marked Highlight (`web/src/reader/post-text.css:209`). A checked Style tile gets a double border (`components.css:81`), and a checked choice is underlined (`CHOICE`, `web/src/kit/SettingParts.tsx:32-33`).
+- What you tried to save it: reading the two sentences as rules that the code should still follow. The segment does not exist any more, so its rule has no subject. The danger button does exist, but the rule gives a reason from its old drawing. If you want the ring back for contrast, that is a new change to the button and not a reason to keep a sentence that is wrong today.
+- Must keep working, and how to check it: the two rules above them (`DESIGN.md:185-186`) stay. No code changes.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2

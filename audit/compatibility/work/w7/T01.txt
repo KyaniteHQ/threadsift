@@ -1,0 +1,35 @@
+## Kept
+### R6-T01-3 Zero floor on the ZIP read length
+- Class: B
+- Verdict: delete now
+- Merged from: V08-6
+- What it is, and which older thing it serves: The zero alternative in `Math.max` never wins for a nonempty window. It dates to b0980376 and serves no older format.
+- Places: `src/features/backup/core/zip-read.ts:214` (`entriesBytes`) remove only the `Math.max(…, 0)` wrapper around `end - extent.from`. Keep the empty return at line 210 and directory cap at line 212.
+- Proof: The sole caller, `putWindow` in `src/features/backup/core/restore-files.ts:46-50,79-92`, gets entries from the same directory through `lastWritten` and `fileWindow` in `src/features/backup/core/restore-file-window.ts:23-32,51-74`. `restoredFiles` changes only the key at `src/core/stored-files/item-file-objects.ts:118-126`. In `src/features/backup/core/zip-directory.ts:249-260,292-294`, `limited` checks each header and payload against the next header or directory start. `checkedEnd` in `src/features/backup/core/zip-read.ts:43-51` rejects overlap. Even a zero-byte file needs a 30-byte header (`src/features/backup/core/zip.ts:30`). Both the directory offset and the upper bound from `extentWith` (`src/features/backup/core/zip-read.ts:165,181-185`) therefore exceed the minimum header offset. Their minimum does too.
+- What you tried to save it: A window with only missing files returns before subtraction. Truncation after parsing cannot alter those offsets. Keep exact reads, header and CRC checks and the separate read for entries outside the buffer at `src/features/backup/core/zip-read.ts:59-70,89-111,188-195,221`.
+- Must keep working, and how to check it: The earlier reviewer reported that removing only the floor passed `pnpm --config.verifyDepsBeforeRun=false run typecheck`, six cases in `test/restore-run.test.ts` including file recovery and four in `test/zip-directory.test.ts`. That run used cached tools offline and stubbed network-interface enumeration for test setup. This review verified the bounds by inspection.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression
+
+## Changes kept
+### CHANGE T01-1
+- From: Q10-14
+- Add places: none. This corrects the order of operations in step 1.
+- Correct: Before the first update, inspect each database and compare `d1_migrations.name` in `id` order with the tags in `migrations/meta/_journal.json:9-65` plus `.sql`. Advance only a verified prefix of this chain through d87f10a4. Check the actual schema too. A populated database predating `0000_library` needs a separately rehearsed conversion. Replaying `migrations/0000_library.sql:1` collides with existing tables (`CHANGELOG.md:9`). Stop on unexplained differences. Never record unapplied work as complete.
+- Before changing live data, rehearse on copies and obtain the owner's approval for data changes and the ledger rewrite (`roadmap.md:7`). Inventory access to retired services before losing settings. Removing local records does not revoke issuer credentials. Review revocation separately with the owner.
+- On the matching old build, resolve open Restores including the latest failed Restore if it wrote rows. Settle Exports and jobs. Stop writers, including Worker traffic, queues and scheduled ticks. Before applying pending SQL, preserve displaced content and take a recoverable database and file-store copy together. Include any remaining WAL and SHM files on the stopped container (`CHANGELOG.md:12`). On Cloudflare preserve a D1 recovery point and matching bucket contents.
+- Why it matters: `applyMigrations` at `src/targets/node/database.ts:49-72,222-226` and `migrate` at `src/targets/worker/migrate.ts:34-48,60-68` apply missing filenames, one transaction or batch per file. Earlier files can commit before a later refusal. `migrations/0002_one_digest.sql:1-7` blocks unfinished Restores through `migrations/0000_library.sql:241` and otherwise invalidates some Exports. `migrations/0002_one_digest.sql:75-79,109-145,149-161,204-208` removes provider settings, retired feature data, Reddit content and Summary text (`CHANGELOG.md:13-15`). A backup at step 3 alone comes too late. Verify surviving records, files, counters and grants after conversion and again before switching baselines. Retain the old copies until a fresh Export restores successfully.
+
+## Tidying only
+
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+T01-1 (CHANGE from Q10-14), R6-T01-3 (V08-6)
+

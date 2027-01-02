@@ -1,0 +1,182 @@
+# Q12 — Tests traced back to their writers
+
+### Q12-1 Daily copy upgrade from the original Export table
+- Kind: removal
+- Retire the two-stage schema setup and preservation assertion. Keep the two uniqueness failures and the invalid copy-state check on a current database.
+- Places: test/daily-copy-races.test.ts:221–258, migrations/0001_daily_copy.sql:1–5.
+- Proof: Only the test stops at 0000, opens an Export with a queued job and adds the copy columns afterwards. A baseline can start with those columns and the partial unique index. The two kinds still run together at test/daily-copy-races.test.ts:87.
+- Needs a step first: For this and Q12-2 through Q12-6, check each Instance's migration records, finish or cancel Restore, settle Exports and Daily copies and quiesce writers and queues. With owner approval, convert populated databases once, verify data, job numbers and migration records on both targets and prove a fresh Export restores before retiring previous backups (roadmap.md:7).
+
+### Q12-2 Library from before one Digest
+- Kind: removal
+- Retire the entire 0002 conversion suite, including its rollback, failed Restore and later Restore fixtures.
+- Places: test/one-digest-migration.test.ts:17–123, migrations/0002_one_digest.sql:1,101,149–170,204–212.
+- Proof: The setup requires Reddit threads, summaries, reading progress, OpenRouter settings, Log entries, Proposals and their jobs. The assertions cover converting those rows or aborting that exact conversion, including deliberately dropping items_resurfaced_on. Commit 71e9f1fc describes the one-time change. Preserve the edge-text cases in the owner's conversion proof.
+- Needs a step first: Q12-1, including checking affected Reddit records and preserving Notes and Highlights.
+
+### Q12-3 Pre-Tidying job table
+- Kind: removal
+- Retire the pre-0006 job rebuild test and its Restore refusal cases.
+- Places: test/tidy-migration.test.ts:16–63, migrations/0006_tidy.sql:1–46.
+- Proof: The test deletes job 9 to exercise sequence preservation across a table rebuild, carries a literal bot wait and closes an Export. A baseline creates the final job table directly. Current waits use grok-bot (src/core/contract/job-contract.ts:60).
+- Needs a step first: Q12-1, including reconciling pending waits and the jobs sequence.
+
+### Q12-4 Digest scope conversion matrix
+- Kind: removal
+- Retire SCOPES and its 0007 conversion test, including malformed lists.
+- Places: test/change-scope-migration.test.ts:10–41, migrations/0007_agent_change.sql:13.
+- Proof: The matrix checks when the former digest right becomes change or disappears and when invalid lists pass through untouched. Current creation offers read, add, change and delete (src/core/contract/agent-token-contract.ts:5). Keep unreadable-token denial at test/token-scopes.test.ts:241.
+- Needs a step first: Q12-1. Verify grants individually, including digest without add, without broadening access.
+
+### Q12-5 Highlights from before notes
+- Kind: removal
+- Retire the pre-0008 Highlight snapshot, deleted high id, open Export and Restore refusal tests.
+- Places: test/highlight-note-migration.test.ts:16–64, migrations/0008_highlight_note.sql:1–11.
+- Proof: Only this conversion adds note and note_revision to existing Highlights. Keep the fields and initial empty-note semantics for new Highlights, along with current revision conflict tests at test/highlight-note.test.ts:103.
+- Needs a step first: Q12-1. Verify exact text, context, note revisions and sequence across conversion.
+
+### Q12-6 Partial migration directory and synthetic old Restores
+- Kind: removal
+- Retire test/migration-fixtures.ts as a unit, including olderLibrary, reading, everything, converted, FAILED_RESTORE, OPEN_RESTORES and assertRefusedWhole.
+- Places: test/migration-fixtures.ts:17–82, test/one-digest-migration.test.ts:15, test/tidy-migration.test.ts:14, test/change-scope-migration.test.ts:8, test/highlight-note-migration.test.ts:14.
+- Proof: Those four importers are the only users. The helper copies a prefix of the SQL chain and reopens that database against the rest. Empty-install and concurrent first-request tests use separate setup.
+- Needs a step first: Finish Q12-2 through Q12-5.
+
+### Q12-7 Reading progress exemptions
+- Kind: removal
+- Remove both NOT_COMPARED entries and the filter around declared checks with the unused column and its two constraints.
+- Places: test/restore-row-rules.test.ts:27–30,157–160, src/core/schema/item-tables.ts:30–32,54,65–66, src/features/backup/core/backup-item-table.ts:31, src/features/item/core/item-revision-triggers.ts:8.
+- Proof: migrations/0002_one_digest.sql:210–212 transfers progress to read_to_end and clears it. Commit 71e9f1fc explains the D1 limitation. The test deliberately exempts the orphan checks from Restore parity. Keep opened and the added_by_token exclusion.
+- Needs a step first: Verify progress was converted on every Instance before rebuilding items, preserving dependent rows and opened values.
+
+### Q12-8 Reddit comments still allowed by one database check
+- Kind: removal
+- Remove reddit from thread_comments_source_check. The parity matrix tests reddit against threads but skips it against thread_comments.
+- Places: test/restore-row-rules.test.ts:39–40, test/one-digest-migration.test.ts:27–29, src/core/schema/thread-tables.ts:22,33,40,63.
+- Proof: THREAD_SOURCES is X alone (src/core/contract/item-contract.ts:14). The header and comment writes use the same source (src/features/item/core/thread-store.ts:90,108), and Restore checks the enum (src/features/backup/core/restore-cells.ts:46–58). Only the SQL comment check still accepts a Reddit Item as parent. Exercise rejection in both matrix rows after tightening.
+- Needs a step first: Check the deletion at migrations/0002_one_digest.sql:153 ran and reconcile any remaining Reddit comments and dependent Highlights before the new check.
+
+### Q12-9 Reddit thread in an exported Item note
+- Kind: removal
+- Move the full comment example to X, including its expected handle. Align the hostile-text fixture's thread and comments with an X Item.
+- Places: test/item-note-format.test.ts:15,60,105–136, test/noted-library.ts:30–36,116, test/table-rows.ts:50–67, src/features/item-note/core/item-note.ts:117–148.
+- Proof: The example renders u/someone in a Reddit reply. The second fixture puts X rows on Reddit Item 1 with foreign keys disabled. Only X has current threads (Q12-8). Keep Reddit post bylines, pasted text, comment escaping, nesting and the hostile-text check at test/note-hostile-text.test.ts:144.
+- Needs a step first: None for the fixtures. Check Q12-8 before narrowing comment-specific rendering.
+
+### Q12-10 Tests still calling bot aliases
+- Kind: removal
+- Switch the direct calls to /api/v1/items and retire the three path rewrites with the script's old route templates.
+- Places: test-worker/built-worker.test.ts:121, smoke/saved-item.ts:24, test/bot-script-links.test.ts:49, test/bot-bookmark-sync-harness.ts:31, bot/scripts/threadsift.sh:31–37, src/http/app.ts:15–27, src/targets/node/index.ts:22.
+- Proof: The Worker search even pairs an unversioned hit with a versioned miss. Search, Save, Topics and batch already have canonical endpoints (test/openapi.test.ts:114–118). The old paths would fall through normal routing. Keep private routes such as /api/items/{id}/status.
+- Needs a step first: Move check, topics, search, save and bookmarks-send to v1, update every installed bot and coordinate the cutover with all Instances (roadmap.md:27).
+
+### Q12-11 Tidying sent as proposals
+- Kind: removal
+- Replace the old kind assertion and test description, then remove kindForBot from webhook and task read.
+- Places: test/bot-kinds-apply.test.ts:27–38, src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61.
+- Proof: The very job the test creates is tidy. Only the skill needs the translation. The registry at src/core/compose/bot-kinds.ts:9–16 also has no topic_overview, topic_proposals or disagreement_proposals. Keep the test's application and context cleanup assertions.
+- Needs a step first: Teach and install the new skill, finish or reconcile queued events and local task files under the old kind, then switch both ends together.
+
+### Q12-12 Callback for a removed task kind
+- Kind: removal
+- Retire the topic_proposals row and merges answer. Use a closed current task for the GET assertion.
+- Places: test/bot-task-route.test.ts:128–140, src/features/ai/core/ai-task-read.ts:30, src/features/ai/core/bot-answer.ts:44–47.
+- Proof: No current producer in src/core/compose/bot-kinds.ts:9–16 emits that kind. Both operations check closure before dispatch. Current failed, late and answered tasks still need 409 (test/bot-task-route.test.ts:106–125). There is no dedicated production alias to delete here.
+- Needs a step first: None for the test. Preserve normal closed-task handling.
+
+### Q12-13 Release wake disguised as a Digest
+- Kind: removal
+- Retire the sample Digest transport of a release wake, its release-wake task purpose, per-task release number and special abandonment exception once a ping triggers updates.
+- Places: test/bot-release-wake.test.ts:23,73–80, test/ai-task-lifecycle.test.ts:287, src/features/ai/core/bot-release-wake.ts:24–68, src/features/ai/core/bot-task-start.ts:44–47, src/core/schema/ai-task-tables.ts:7,28–38, src/core/ai-tasks/ai-task-lifecycle.ts:148.
+- Proof: Only a behind-version report triggers this sample. Its answer has no reader waiting for a Digest. Actual Provider verification consumes the answer at src/features/ai/core/bot-verify-wait.ts:100. Keep verification and port release readiness, deduplication and retry coverage to the ping if retaining automatic updates.
+- Needs a step first: As roadmap.md:26 specifies, install a ping-aware bot and verify its version report. Drain or reconcile pending wakes and retain any needed retry state before dropping task columns.
+
+### Q12-14 Summary in the caller and skill examples
+- Kind: removal
+- Remove the explicit summary input and old-rules promise, including the skill example read through the tests.
+- Places: test/library.test.ts:134–151, test/bot-skills-examples.ts:41–44,74–77, bot/skills/threadsift/SKILL.md:121.
+- Proof: SuppliedDigestSchema at src/core/contract/digest-schema.ts:27–31 strips unknown properties. The test can assert current Digest output and retained Tags without a Summary. No dedicated summary reader or new rejection rule is needed.
+- Needs a step first: Update the installed skill example along with Q12-11.
+
+### Q12-15 Former supplied Key point limits
+- Kind: unsure
+- The caller case insists on accepting 12 points including a 201-character line, then showing five. Separate this compatibility promise from current model output fitting.
+- Places: test/library.test.ts:134–145, src/core/contract/digest-schema.ts:9–16,27–31, src/features/backup/core/restore-digest-cells.ts:27,36, src/features/digest/core/fitted-digest.ts:39–58.
+- Proof: Commit 71e9f1fc explicitly preserves longer old lists. Current output limits are five lines of 200 code points (src/core/contract/digest-text.ts:9–13). However, today's public caller can send longer lists and digestSupplied stores them before fitting (src/core/digest-state/supplied-digest.ts:91–108). Tightening input would remove an observable API capability. Resolve whether today's agents should still get fitting for excess input. Keep fitting for model replies either way.
+- Needs a step first: If retiring the larger limits, review pending supplied and stored Digests, including old migrated rows and non-BMP characters, and convert without losing saved content before narrowing Restore.
+
+### Q12-16 Finished Item tasks with retained answers
+- Kind: removal
+- Remove the ended-result CASE from sentRepliesCleared and its ENDED constant after reconciling historical rows. Retire the two result-bearing done Item fixtures and their corresponding expectations.
+- Places: test/ai-task-texts.test.ts:13,65–76, test/write-order.test.ts:31, test/x-withdraw-order.test.ts:54, src/core/ai-tasks/ai-task-text.ts:16–30, src/core/ai-tasks/ai-task-state.ts:28.
+- Proof: Item work has a job. Only jobless verification and wake tasks can finish directly with an answer, and they have no Item (src/features/ai/core/bot-task-start.ts:33–47). Job answers stay running until completion clears result. Failure, report and abandonment clear it too (src/core/ai-tasks/ai-task-lifecycle.ts:27–32,79–85,113–130,150,181–187). Keep clearing withdrawn inputs and preserving live answers. Test completed work with null result and use a running answered job for retained text.
+- Needs a step first: Check and safely clear historical ended Item task inputs, context and results, including copies of withdrawn posts. Exclude live work and jobless verification.
+
+### Q12-17 Obsolete task executors and impossible callback stages
+- Kind: removal
+- Replace http and caller with real executor states. Remove sent, reported and callback-answered model histories from positive cases. Use x_intake in the exemption case.
+- Places: test/ai-task-lifecycle.test.ts:34–39,54,149–153,198–202,273,285–288, test/write-order.test.ts:31, test/x-withdraw-order.test.ts:54, test/digest-state.test.ts:169.
+- Proof: NewTask allows cli or grok-bot only (src/features/ai/core/ai-task-writes.ts:20–26). CLI starts without input text, callback hash or context (src/features/ai/core/ai-tasks.ts:51–64). Only the bot takes callbacks. The current intake spelling is at src/core/contract/x-intake-contract.ts:8. Keep non-bot completion, expiry, provider change and deletion tests with reachable rows.
+- Needs a step first: None for fixtures. These tests establish no special production reader for either former executor.
+
+### Q12-18 Incomplete stored work contexts
+- Kind: removal
+- Replace the two reduced contexts used as saved tasks in the Digest withdrawal test. Fill in missing context on waiting work, use verification purpose for jobless bot occupancy and give the wrong-route related pick a real job.
+- Places: test/digest-placed.test.ts:214–237, test/provider-change-reopens.test.ts:178, test/digest-withdrawn-wait.test.ts:44, test/grok-bot-provider-fixtures.ts:111, test/bot-task-rows.ts:47.
+- Proof: Related picks require language, tagIds and topicId (src/features/related/core/related-kind.ts:12–17,39–43, src/features/related/core/related-input.ts:19–24). Tidying requires topics, tags and complete sent versions (src/features/catalog/core/tidy-kind.ts:32–47). Work starts with serialized context and an owning job (src/features/ai/core/bot-task-kind.ts:34, src/features/ai/core/bot-task-start.ts:33–42). Keep the withdrawal predicate at src/core/ai-tasks/ai-task-state.ts:30 and current wrong-route rejection.
+- Needs a step first: None. Fixture substitutions only.
+
+### Q12-19 Daily copy layout changes across builds
+- Kind: removal, my choice
+- Retire the arbitrary previous and next build layouts and automatic re-copy solely because the layout hash changed. Keep an explicit marker for copies from before a Restore.
+- Places: test/daily-copy.test.ts:97–100, test/daily-copy-races.test.ts:187–203, src/features/backup/core/daily-copy-rules.ts:16–18,35, src/features/backup/core/export-format.ts:137–141, src/features/backup/core/daily-copy.ts:69–87.
+- Proof: For one build the migration, format and table lists are constants. The hash never changes between valid copies. Restore does write an empty marker (src/core/export-runs/export-state.ts:115), used at src/features/backup/core/daily-copy-status.ts:44. Keep that distinction, bucket changes and refusal of mismatched databases. Removing the hash loses immediate replacement after future layout changes.
+- Needs a step first: Settle active uploads, distinguish prior-library copies and verify a restorable new copy on each configured Instance. Repeat that check after any future incompatible change.
+
+### Q12-20 Simulated upgrade during Cancel
+- Kind: removal
+- Drop the synthetic migration and after-update promise from the cancellation test only.
+- Places: test/restore-steps.test.ts:85–96, src/features/backup/core/restore-phase.ts:49–50.
+- Proof: Undo uses the run and its fence without reading the uploaded zip or matching the release. Loss of parts and cancellation after writes still matter. The migration injection adds only an overlap scenario. Separate mismatch rejection tests should remain.
+- Needs a step first: None for the test. Resolve outstanding Restores before any schema change.
+
+### Q12-21 Nonexistent Highlight status
+- Kind: removal
+- Replace lost with gone in the pagination seed.
+- Places: test/paged-reads.test.ts:49–50, src/core/contract/highlight-contract.ts:11, src/core/contract/highlight-anchor.ts:68–89.
+- Proof: Only attached, gone and ambiguous are written. The SQL check at src/core/schema/highlight-tables.ts:30 checks start presence, so lost slips through. The test reads next and query plans, neither of which needs a fourth status.
+- Needs a step first: None. Keep pagination coverage.
+
+### Q12-22 Media and restored object names outside the writer format
+- Kind: removal
+- Replace bare a.png through d.webp and old-a.png or old-b.png in fixtures portraying successful storage. Keep the distinct owners, keys and file roles.
+- Places: test/item-reads-neighbour.test.ts:22,31,35, test/item-writers-neighbour.test.ts:33–36,97,107, test/item-withdraw-neighbour.test.ts:29–32,94,176, test/made-picture.test.ts:170,289, test/item-file-places.test.ts:110–118, test/restore-file-cleanup.test.ts:16.
+- Proof: Fetch builds img-ID-attempt-position names (src/core/jobs/job-rows.ts:36), generated pictures use the same shape (src/features/item/core/made-picture.ts:72–73), and Restore validates that pattern (src/core/contract/file-keys.ts:77–79,130). The tests exercise ownership, cleanup or replacement. No alternative production filename parser is needed.
+- Needs a step first: None for fixture values. Keep untrusted path refusal and stray-file cleanup.
+
+### Q12-23 Hundreds of Tags on one Item
+- Kind: removal
+- Replace the impossible single-Item catalog setup with the same vocabulary spread over Items.
+- Places: test/digest-placed.test.ts:200–211, src/core/contract/digest-text.ts:7,41, src/features/backup/core/backup-tables.ts:105.
+- Proof: The fixture assigns all 700 new Tags to Item 3. Digests permit three per Item and Restore enforces that limit (test/restore-limits.test.ts:21–34). The catalog can still exceed the prompt budget across many Items. Keep the version assertions.
+- Needs a step first: None.
+
+## Looked old but stays
+
+- test-worker/migrate.test.ts:12, test/d1-migrations.test.ts:11 and test/backup-tables.test.ts:123 exercise fresh installs, concurrency and schema completeness for any baseline.
+- test/restore-check-variants.ts:120–147 deliberately supplies a mismatched release and layout. src/features/backup/core/restore-check.ts:50–59 rejects mismatches before parsing format 4. No format 3 reader.
+- test/restore-steps.test.ts:99, test/restore-object-recovery.test.ts:70, test/restore-holding.test.ts:22 and test/library-hold.test.ts:31 protect mismatch refusal and containment of partially written data. Keep verifiedRelease and cancellation.
+- test/daily-copy-races.test.ts:205 and test/daily-copy.test.ts:36 protect refusal to start or certify a copy against the wrong database, including during upload (src/features/backup/core/copy-upload.ts:48).
+- test/live-deploy.test.ts:124–175 exercises generic deployment recovery and refuses rollback across a migration. test/extension-alone.test.ts:17 checks current pre-release store policy.
+- test/bot-install.test.ts:48–86 and test/bot-script-events.test.ts:114–158 use example release numbers for update, integrity and downgrade checks. test/bot-script-contract.test.ts:141–161 invents pin commands to test the parser.
+- test/batch.test.ts:197–198 and test/extension-refusals.test.ts:59–61 send arrays and fill as malformed inputs. No special old-message handling. test/batch.test.ts:161 tests distinct conditional import writes documented at src/features/paste/http/batch-routes.ts:41.
+- test/restore-finish.test.ts:87–108 covers today's interrupted work and pending Extension page. test/record-lines.test.ts:36 checks optional open-work fields, which depend on what was running at Export.
+- test/item-reads-neighbour.test.ts:27 and test/item-withdraw-neighbour.test.ts:35 use -1 to distinguish generations. A published Digest can still refer to another generation (src/features/item/core/thread-generation.ts:8–16). No special negative-generation reader.
+- test/source-rules.test.ts:28–48 covers X replies with and without account IDs. The more node is still emitted for incomplete X threads (src/features/x/core/x-thread.ts:152).
+- test/session-first-read.test.ts:89, test/opening-reads.test.ts:213 and smoke/restore-flow.ts:114 model current storage, clock changes and concurrent tabs.
+
+## Covered
+
+At d87f10a4efd9d31225bddd3fbb5e70bf36aca144 I enumerated all 475 files under test (421), test-worker (5), smoke (20) and tools/sample-instance (29). I scanned all 468 text files for migration and version references, old features, SQL writes, stored and wire fields, paths, states and fixture literals, compared names against product sources, and followed candidate matches through writers and consumers. The seven JPEG fixtures were checked by filename and signature only. The JSON and HTML captures are external X responses or thread input.
+
+This was a static scan with focused source reads. I did not reconstruct every computed object or prove every combination of fields through execution. No tests, deployments or live data checks ran. A read-only shell blocked a here-document and several guessed feature paths missed. I reran the analysis inline and located the sources by symbol. The truncated broad history-word search was followed by narrower searches and the independent literal and SQL scans.

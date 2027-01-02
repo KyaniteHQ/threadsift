@@ -1,0 +1,34 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H12-14 -> T28-6 (`test/extension-refusals.test.ts`) and T28-7 (`test/batch.test.ts:198`)
+- Y10-1 -> T28-6 (`test/extension-refusals.test.ts`) and T28-7 (`test/batch.test.ts:197-198`)
+- Q10-15 -> T24-1 (the state `unreadable`, both callers) and T24-2 (the null of `readSuppliedDigest`). T24-1 also settles the doubt of the find: every thread the bot schema accepted was read back in the same form.
+- Q11-16 -> T28-1 (with the change of `tools/extension-chrome-save.ts:92`; `grantedCopy` stays)
+- U3-13 -> T28-1 (the find says "Step first: none" and misses that `tools/extension-chrome-save.ts:92` must change in the same commit, which the entry has)
+- Y34-6 -> T28-1 (the same place in the check tool; the entry has the tested change)
+- Y01-7 -> T28-2 (my choice, delete after a step; `onStartup` and the call in `extension/lib/change.ts` stay, as the find says)
+
+## Changes to known entries
+None.
+
+## New entries
+### R9-T28-1 The check that the ids of a clicked Highlight mark are whole numbers
+- Class: B
+- Verdict: delete now
+- Merged from: Y04-8
+- What it is, and which older thing it serves: when a person clicks a Highlight in the Reader or presses Enter on it, `removePanelOf` opens the box for that Highlight only if every id in the mark's `data-highlights` is a whole number. The app writes that attribute itself, always from whole numbers, so the check is never false. No older version is behind it.
+- Places:
+  - `web/src/reader/use-highlight-panel.ts:26` (`removePanelOf`): delete only ` || !ids.every((id) => Number.isInteger(id))`. The tests `mark === null` and `key === undefined` stay.
+- Proof: a search for `data-highlights`, `dataHighlights` and `idsAttribute` finds two places that create the value, `web/src/reader/highlight-marks.ts:69` and `:122`. Both use `idsAttribute` (`web/src/reader/highlight-ids.ts:3-5`), which joins with the same separator that `highlightIds` (`:7-9`) splits at. `Mark.tsx`, `CodeBlock.tsx`, `StoredPicture.tsx` and `PostTextComponents.tsx:82` only pass the value on. The ids are `item.id` of the Highlights from the server (`web/src/reader/highlight-target.ts:51`), and the contract has `z.number().int().positive()` (`src/core/contract/highlight-contract.ts:51`). The check came with the first version of the feature, cbe7e6f7 (#198, 2026-11-10), in the click handler itself.
+- What you tried to save it:
+  - A post that brings its own `<mark data-highlights="x">`: no. Raw HTML in Markdown stays a node without a tag name, and `childrenOf` draws it as text (`web/src/reader/MarkdownTree.tsx:70-77`). The repository has no `rehype-raw`, `dangerouslySetInnerHTML` or `innerHTML` in `web` or `src`.
+  - A mark without the attribute: no. `markOf` selects only `mark[data-highlights]` (`:15`). An empty value would give the id 0, which is a whole number, so the check would not refuse it either.
+  - A new Highlight that is not stored yet: no. Only Highlights of the view from the server become marks, and the draft of a selection is a panel of its own.
+  - "It is a refusal of bad input": no outside input reaches the attribute. The other reader of the same ids, `web/src/reader/HighlightAction.tsx:27`, has no such check.
+  - Run in a throwaway copy without the check: the root type check (`tsconfig.json`), oxlint on the changed file and `test/highlight-note-box.test.ts` (9 tests) pass. No browser was used, so the click itself was not run.
+- Must keep working, and how to check it: in the Reader, click a Highlight in the text, in a code block and on a picture, and press Enter on a focused one. The box for that Highlight opens each time. A click on plain text closes it. Run `pnpm run typecheck` and `pnpm exec vitest run test/highlight-note-box.test.ts`.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 0 (one condition)
+

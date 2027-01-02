@@ -1,0 +1,53 @@
+## Covered
+- P02-13 -> T01-4, T02-1
+- P15-12 -> T01-1
+- P23-1 -> T01-4, T02-1
+- P23-4 -> T01-3
+- P23-5 -> T01-1 (the whole files, `0005_search_vocab.sql` included, whose table goes into the baseline)
+- P24-7 -> T01-4, T02-1; the part on `thread_comments` -> T02-2, T03-3, T23-8
+- P24-8 -> T01-2 (the wish to keep "Never rebuild `items`" is in its "What you lose")
+- P34-5 -> T01-1 (`roadmap.md:7-14`)
+- Q1-7 -> T01-5, T02-4
+- Q10-1 -> T01-1, T01-2
+- Q10-2 -> T01-4, T02-1
+- Q10-19 -> T01-5, T02-4
+- Q12-1 -> T01-1
+- Q12-10 -> T01-4, T02-1
+- Q13-11 -> T01-1 (`CHANGELOG.md:15`), T01-2, T06-3, T08-11, T10-13
+- Q13-13 -> T01-4, T02-1, T02-2
+- Q2-9 -> T01-1
+- Q2-11 -> T01-5, T02-4
+- Q5-1 -> T01-1, T01-2 (its second way, "take an Export with today's build, start from an empty database and Restore", fails with `other-release`, see the v2 change to T01-1)
+- Q6-15 -> T01-1, T01-2 (its order "fresh Export, then rewrite the record" gives an Export that the new build refuses; the order in T01-1 is right)
+- Q6-16 -> T01-4, T02-1
+- Q7-2 -> T01-4, T02-1
+- Q7-5 -> T01-5, T02-4, T02-5, T02-6
+- Q8-13 -> T01-1; `tools/checks/migration-compare.ts` -> T05-1, T05-2
+- Q8-15 -> T01-5, T02-4, T02-5 (`test/restore-worker-fixtures.ts:26` belongs to the language column, T02-5, not to `digests`)
+- Q9-1 -> T01-4, T02-1
+
+Raw ids with a change below: P03-3, P22-1, P26-3, Q10-18, Q2-10. Raw id with a new entry: P14-11.
+
+## Changes to known entries
+### CHANGE T01-6
+- From: P03-3, P22-1, P26-3, Q10-18, Q2-10
+- Add places: none; all five name the same columns
+- Correct: "Must keep working, and how to check it" names only `test/restore-row-rules.test.ts`. That test runs over the exported tables (`TABLES`, `:153`), so it covers two of the five rules: `digest_marker` and `from_comments`. `exports`, `jobs` and `ai_settings_revision` are not exported (`test/backup-tables.test.ts:46`, `:49`, `:51`). `exports_copy_check` is covered by `test/daily-copy-races.test.ts:258`. No test names or refuses a row through `jobs_attempt_supplied_check` or `ai_settings_language_check` (`grep -rn "attempt_supplied\|language_check" test test-worker` finds nothing). So if the owner moves these two into a `check(...)`, compare the text in `sqlite_master` by hand, because no test fails when one is lost. The same applies to T02-7, whose proof says that this test compares each rule with Restore.
+- Verdict changes to: no change. Five more candidates call it a removal. Each of them also says that the rule stays and only its spelling moves. Nothing that is stored, read or refused goes away, so "naming or style only" holds.
+
+## New entries
+### R2-T01-1 The CHECK of the reading language accepts any two small letters
+- Verdict: stays
+- Merged from: P14-11
+- What it is, and which older thing it serves: the database accepts any two letters from a to z as the reading language, while the app knows 12 languages. The finder reads this as room for languages of a later build. No older version is behind it.
+- Places (nothing to do): `src/core/schema/ai-settings-tables.ts:47` (`languageColumn`); `migrations/0002_one_digest.sql:93`; `migrations/meta/0008_snapshot.json:91`
+- Proof:
+  - The rule refuses bad values today. On a database made by the nine files, `EN`, `eng`, `English` and an empty text were refused; `tr` and `xx` were accepted.
+  - The exact list is enforced before the write: the route takes `LanguageSettingSchema` (`src/core/contract/ai-settings-contract.ts:116`), an enum (`src/core/contract/reading-language.ts:3-16`), and passes it to `saveReadingLanguage` (`src/features/ai/http/ai-routes.ts:126`). `languageSet` (`src/features/ai/core/ai-settings-revision.ts:37`) is the only code that sets the column. A Restore cannot bring another value, because the table is not exported (`test/backup-tables.test.ts:46`).
+  - There is no branch, stored form, field or text that serves a later language. To write the 12 languages out would add text and take nothing away.
+  - Brought in by 71e9f1fc (#1441, 2026-12-30). Its message gives no reason for the loose form.
+- What you tried to save it: I looked for the opposite, something that goes away with it. The only effect of a stricter rule is that each new language would need a rebuild of the table, because D1 refuses `DROP CONSTRAINT` (`docs/architecture/database-and-search.md:39`). That is more burden, not less.
+- Must keep working, and how to check it: the rule itself, whose loss no test would notice (see the change to T01-6).
+- Step first: none
+- Goes before or with: -. If the owner wants the exact list in the database, the new baseline (T01-1) is the moment for it.
+- Rough lines that go: 0

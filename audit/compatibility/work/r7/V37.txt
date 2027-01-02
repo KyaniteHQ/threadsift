@@ -1,0 +1,162 @@
+### V37-1 AI settings revision on the wire
+- Kind: removal
+- Drop only the response field `revision` on GET and successful PUT of AI settings.
+- Places: `web/src/data/ai-api.ts:21,26,30,46` (AiView and response parsing), `src/core/contract/ai-settings-contract.ts:111`, `src/features/ai/core/ai-settings.ts:39`.
+- Proof: 6a584e54 removed the web consumers that keyed the model list and started an OpenRouter connection with this revision. The remaining fields and save code at `web/src/settings/use-ai-fields.ts:102` and `web/src/settings/use-ai-form.ts:119` never consult it. Keep the database revision and concurrent-save guard at `src/features/ai/core/ai-settings.ts:84`.
+- Needs a step first: update the web bundle with the server and reload open tabs. Old parsers require the field.
+
+### V37-2 Optional signal on the AI settings read
+- Kind: removal
+- Remove the no-signal option on `fetchAiSettings`.
+- Places: `web/src/data/ai-api.ts:25`.
+- Proof: Its only registration is `web/src/settings/settings-reads.ts:19`. The loader requires a signal, creates it at `web/src/settings/use-settings-load.ts:37` and passes it through `web/src/base/loaded.ts:12`. Keep cancellation.
+- Needs a step first: none
+
+### V37-3 Retired AI task forms in X withdrawal tests
+- Kind: removal
+- Replace the completed `http` and `caller` Digest tasks containing prompt and answer text with current task rows. Keep the deletion and order assertions.
+- Places: `test/write-order.test.ts:31`, `test/x-withdraw-order.test.ts:54`.
+- Proof: `src/features/ai/core/ai-task-writes.ts:20` admits only CLI and Grok Bot. CLI starts with empty inputs and completion clears inputs and result (`src/features/ai/core/ai-tasks.ts:55`, `src/core/ai-tasks/ai-task-lifecycle.ts:75,181`). See c5a5c3d5 and 6a584e54. Use a pending Bot task where the test needs live text.
+- Needs a step first: none for fixtures
+
+### V37-4 Clearing text from completed Item Digest tasks
+- Kind: removal
+- The withdrawal fixture keeps alive cleanup of already ended Digest tasks in `sentRepliesCleared`. Exclude ended rows and remove the result rewrite for them.
+- Places: `test/x-withdraw-order.test.ts:54,132`, `src/features/x/core/x-derived-withdraw.ts:26`, `src/core/ai-tasks/ai-task-text.ts:16-30`.
+- Proof: 17cc57c1 cleared retained copies before c5a5c3d5 changed text retention. Item tasks have jobs, so an answered Bot task with a result is still running. Completion or failure clears it (`src/core/ai-tasks/ai-task-lifecycle.ts:75,81,113,181`). The direct-to-done Bot path has no Item (`src/features/ai/core/bot-task-start.ts:35-40`). Keep withdrawal of active copies and the wake and supersede steps.
+- Needs a step first: stop work and scrub any retained inputs and results on ended Item Digest tasks in each Instance once. Preserve pending answers.
+
+### V37-5 Obsolete column exclusions in the withdrawal comparison
+- Kind: removal
+- Remove `sequence` and exact `lease` from VARIES.
+- Places: `test/x-withdraw-order.test.ts:30,45`.
+- Proof: The two sequence columns in `migrations/0000_library.sql:502,509` belonged to the mirror tables dropped at `migrations/0002_one_digest.sql:137,139`. No current schema column is named lease. The old lease_claim and lease_until never matched exact lease either. Keep the actual time exclusions such as claim_expires.
+- Needs a step first: none
+
+### V37-6 Restore cancellation helper left by removed cases
+- Kind: removal
+- Drop the optional action suffix and variable method, the suite title's resume and undo claim, and the unused long-file prerequisite.
+- Places: `test/restore-cancel.test.ts:6,10,19,32-33,41,44`.
+- Proof: 71e9f1fc removed the remaining start calls. Both helper calls now DELETE the bare upload. Only part storage, repeat cancellation and opening another upload are observed. The archive is never unpacked. The discarded firstLongText result only confirms the fixture map has an entry (`test/export-restore-fixtures.ts:46`). Keep a one-part upload.
+- Needs a step first: none
+
+### V37-7 Specific pre-conversion Export fixture
+- Kind: removal
+- Replace the “release before this one” wording and literal migration and format pair with a synthetic mismatched migration and incompatible format. Keep the expected refusal.
+- Places: `test/restore-check-variants.ts:120-128`.
+- Proof: 71e9f1fc named 0001_daily_copy.sql and format 3 for the conversion to format 4. The tree now has migrations through 0006. `src/features/backup/core/restore-check.ts:50-59` rejects any different migration before parsing the format. Neither old literal participates in that decision. Preserve the test that migration mismatch takes precedence.
+- Needs a step first: none
+
+### V37-8 Surplus Related task and job projections
+- Kind: removal
+- Remove task id, input_revision and item_id from the projected fields and validators, job id, kind and attempts from pickJobs, and id from the local jobs projection. Keep the SQL predicates and ordering by id.
+- Places: `test/related-pick-tasks.ts:9-20,37-52`, `test/related-jobs.test.ts:33-34`.
+- Proof: 28bc8046 removed assertions using task.input_revision and job attempts. The remaining consumers check task state and refusal, job states or empty arrays (`test/related-jobs.test.ts:12,43,65-76,90`, `test/related-picks.test.ts:105-106`). Only the local jobs query also needs kind for its order assertion.
+- Needs a step first: none
+
+### V37-9 Impossible Related fixture ID defaults
+- Kind: removal
+- Remove the fallback to the source Item and the zero IDs for missing neighbours and pick inputs. Assert presence where TypeScript needs narrowing.
+- Places: `test/related-candidates.test.ts:59,75`, `test/related-picks.test.ts:112,131,155,193`.
+- Proof: `test/library-fixtures.ts:158-168` appends one ID per successful paste or throws. These callers build 20 neighbours or request exactly 6, 2 or 1 others. The reranking test starts with 21 matching candidates and requires the selected ID to belong to them at line 165. A missing candidate is a failed setup.
+- Needs a step first: none
+
+### V37-10 Old stored Key point sizes in the Related test
+- Kind: unsure
+- The test directly writes 12 points of 1,200 characters into each Digest to replace the former long Summary scenario.
+- Places: `test/related-picks.test.ts:18-19,169-188`.
+- Proof: 71e9f1fc introduced this SQL bypass. Normal publication limits stored points to five of 200 characters (`src/features/digest/core/fitted-digest.ts:38-50`). Migration 0002 drops summary without refitting non-Reddit points. Restore still admits these arrays via `src/features/backup/core/restore-digest-cells.ts:27` and `src/core/contract/digest-schema.ts:9-16`. Keep the size guard at `src/features/related/core/related-input.ts:135` while accepted Restore data can fill the prompt. The open question is whether the test should exercise that Restore boundary or retire the oversized form with it.
+- Needs a step first: before narrowing stored limits, inventory and convert oversized Digests without losing saved content and verify fresh Exports restore. Distinguish pending supplied Digests from published ones.
+
+### V37-11 Reddit fixture still owns the thread
+- Kind: removal
+- Move the kept comments and their Digest to the X Item in the hostile-text fixture. Keep Reddit coverage for manually pasted text.
+- Places: `test/noted-library.ts:31-36`, `test/table-rows.ts:50-58,98-103`.
+- Proof: Item 1 is Reddit but owns the X thread and both comments. 1a54df54 removed Reddit thread intake. Only X supplies comment candidates (`src/features/digest/core/digest-model-input.ts:21-24`). Swapping the X and Reddit fixture IDs keeps the hostile author, body and From the comments probes at `test/note-hostile-text.test.ts:22-33`. Preserve separate hostile or inconsistent Restore coverage.
+- Needs a step first: none
+
+### V37-12 Empty X post list in author picture setup
+- Kind: removal
+- Replace the synthetic thread without a root post with a current root placement. Keep the failed picture and the author-link assertion.
+- Places: `test/write-order.test.ts:52-61`.
+- Proof: Both normal and shortened joins include rootPost (`src/features/x/core/x-joined-post.ts:222-223,253`). `src/features/x/core/x-thread.ts:171-186` passes the placements to publication. The test only needs an author and the same-batch media write.
+- Needs a step first: none
+
+### V37-13 Unreachable fallbacks for X follow-ups
+- Kind: removal
+- Remove optional access and empty ID defaults on both parts, and the empty text fallback after the exact text assertion.
+- Places: `test/x-posts.test.ts:291,297,300,307`.
+- Proof: Lines 283-286 construct a fixed pair of replies with string IDs (`test/x-thread-fixtures.ts:18-29`). The joined text has already been asserted equal to a string at line 296. A tuple or named replies preserves the same checks.
+- Needs a step first: none
+
+### V37-14 Defaults for records and bytes guaranteed by the Export fixture
+- Kind: removal
+- Replace the fabricated empty objects, empty first line, empty items file list, zero byte and missing part name defaults with explicit setup assertions.
+- Places: `test/restore-changes.test.ts:36-37`, `test/restore-check-variants.ts:28,102,116`, `test/restore-cancel.test.ts:40`.
+- Proof: `test/export-restore-fixtures.ts:56-70,105-115` creates an Item with a Topic, Highlight and Note. The mutations start with a fresh Export, and entryMatching asserts note presence (`test/zip-fixtures.ts:80`). A missing row or byte would invalidate the mutation. The cancellation test already asserts exactly one key. Keep the absent restored Highlight tally default because zero records can skip tallying (`src/features/backup/core/restore-records.ts:128`).
+- Needs a step first: none
+
+### V37-15 Loading placeholder group class
+- Kind: removal
+- Remove only the ghost wrapper's `it-group` class.
+- Places: `web/src/frame/ListParts.tsx:42`.
+- Proof: The only matching style requires two adjacent groups (`web/src/library/library-desk.css:38`). LoadingItems creates one inside its own items container. Real groups at `web/src/library/ItemGroups.tsx:59` can be adjacent and keep the class.
+- Needs a step first: none
+
+### V37-16 Gallery spacing for a removed reading bar
+- Kind: removal
+- Remove the outer `.it-meta` flex gap. Keep the gap and wrapping on `.it-facts`.
+- Places: `web/src/library/library-gallery.css:127,133`.
+- Proof: 0bc2eac0 removed ReadingBar and ReadingValue. Both real and ghost metadata now have exactly one child (`web/src/library/ItemRowLines.tsx:44-63`, `web/src/frame/ListParts.tsx:13-19`). No pair of outer flex items can use the gap.
+- Needs a step first: none
+
+### V37-17 Unused Gallery accent overrides
+- Kind: removal
+- Remove the local `--acc` and `--acc-hover` overrides on peek and the empty heading and first paragraph.
+- Places: `web/src/library/library-gallery.css:20-23`.
+- Proof: `web/src/library/WallPeek.tsx:23-26` holds artwork and plain text. `web/src/library/EmptyLibrary.tsx:10-19` puts interactive controls outside those text elements. No descendant uses the button accent properties in `design/system/components.css:24-26`. Keep `--acc-ink` for focus-visible on the focusable heading (line 15 of components.css).
+- Needs a step first: none
+
+## Looked old but stays
+- `test/restore-object-recovery.test.ts:70` checks refusal on a changed migration during resume and safe undo. It never resumes incompatible files.
+- `test/restore-changes.test.ts:40` tests successive passes of a single live Export, including deletion.
+- `test/x-posts.test.ts:150,203,343` uses normal items/ file keys and defends against inconsistent rows from a Restore. Restored object reservations coexist with normal file storage.
+- `test/related-jobs.test.ts:26` checks a Digest saved before Provider setup in the same build. The first Digest of new text controls scheduling at `src/features/related/core/related-after-digest.ts:16-24`.
+- `tools/checks/tables.ts:9`, `tools/checks/lint/state-owner.ts:168` and `tools/checks/writes/check-stored-state.ts:56` enforce current ownership and inspect actual triggers even after a squash. 71e9f1fc removed the empty-owner exceptions.
+- `tools/sample-instance/seed-types.ts:9` distinguishes caller-supplied Digests from stub model answers. Both paths are used in `tools/sample-instance/library-x.ts:158-263`.
+- `web/src/library/ItemRowLines.tsx:19` needs the saved date for undated sources. The Topic null checks also guard separately nullable wire fields.
+- `web/src/library/WallPeek.tsx:20` handles a ready but empty result and no attended row. Its Topic color paints the cover at `web/src/library/library.css:412`.
+
+## Files
+- read `~/.cache/threadsift-compat/src/test/noted-library.ts`
+- read `~/.cache/threadsift-compat/src/test/reddit-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/related-candidates.test.ts`
+- read `~/.cache/threadsift-compat/src/test/related-jobs.test.ts`
+- read `~/.cache/threadsift-compat/src/test/related-pick-tasks.ts`
+- read `~/.cache/threadsift-compat/src/test/related-picks.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-cancel.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-changes.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-check-variants.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-object-recovery.test.ts`
+- read `~/.cache/threadsift-compat/src/test/supplied-digest-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/topic-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/write-order.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-posts.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-reply-repeat.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-withdraw-order.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/lint/state-owner.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/tables.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/check-stored-state.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/hard-items.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/library-articles.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/library-x.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/seed-types.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/seeded.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/stub-provider.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/saved-label.ts`
+- read `~/.cache/threadsift-compat/src/web/src/data/ai-api.ts`
+- read `~/.cache/threadsift-compat/src/web/src/frame/ListParts.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/library/ItemRowLines.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/library/WallPeek.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/library/library-field.css`
+- read `~/.cache/threadsift-compat/src/web/src/library/library-gallery.css`

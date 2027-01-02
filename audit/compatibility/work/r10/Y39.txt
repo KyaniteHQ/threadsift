@@ -1,0 +1,116 @@
+# Y39: candidates
+
+### Y39-1 Lookup of Items stored under other spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Commit 72853412 (1 December 2026) changed the saved address of YouTube links and added a search for Items "when only older spellings exist", so that rows of earlier builds were still found. Commit d912940c (28 December) narrowed it to "only the spellings a Paste can store", and 8e9fe1cb (29 December) then made the one named spelling canonical as well.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`
+  - `src/core/kernel/link-naming.ts:20-114` `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `namingOf`, and the list `addresses` of `Naming`; `firstStored` and `namedItem` at 130-138 become one equality
+  - callers: `src/features/access/core/agent-token-budget.ts:164` (`possiblyNew`), `src/features/paste/core/links-held.ts:21-40`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/item/core/item-filters.ts:63`
+  - tests: `test/kernel-reads.test.ts:238-277` (the whole `describe`, with `VIDEO`, `MOBILE` and the imports only it uses), `test/item-list-order.test.ts:122-127` and the rest of that test
+  - doc: `docs/architecture/speed.md:35` ("passes every stored spelling of the address, best first")
+- Proof: The normal writers put `parseLink(...).normalizedUrl` into `items.normalized_url` (`save-link.ts:242`, `batch-paste.ts:126`, `thread-paste.ts:51`, `page-save.ts:68`). `parseLink` turns every watch, mobile and `youtu.be` form into `https://youtube.com/watch?v=ID` and drops `t` and `list` (`share-addresses.ts:43-61`). The tests have to insert `https://m.youtube.com/watch?v=abc123` straight into the table, because no Paste stores it. What stays is an equality on `normalized_url`. The short-link half (`aliasedItemsRead`, `itemAliases`, `Naming` kind `alias`) is current behaviour.
+- Exception found: `parseLink` is not idempotent for a YouTube address with a stray second `?`. `https://youtube.com/@a??` is saved as `https://youtube.com/@a?`, which itself parses to `https://youtube.com/@a`. In 300,000 random addresses over 11 hosts, 22,456 parsed differently the second time. All of them held `??` or `&?`, and the samples printed, one for each host that failed, were all YouTube hosts. For such a typo today's build would lose the match between the two spellings and could keep two Items. Making `youtubeAddress` idempotent in the same change closes that.
+- Needs a step first: yes. Convert the owner's rows once: for each Item on a YouTube host, set `normalized_url` to `parseLink(normalized_url).normalizedUrl`. Two Items that come to the same address collide with the unique index, so he has to merge or choose between them first, without losing a Note or a Highlight. Then make a new Export, because a Restore of an earlier one brings the old spellings back.
+
+### Y39-2 Second parse of an address that is already normalized
+- Kind: removal (goes with Y39-1)
+- What / which older thing it serves: Two comparisons parse `normalizedUrl` again, so that an Item stored under an older spelling still matches. 72853412 changed `=== normalizedUrl` into `=== parseLink(normalizedUrl).normalizedUrl` in `spellingOf`.
+- Places: `src/core/contract/link-place.ts:14` (`spellingOf`), `src/features/item/core/captured-page.ts`, last line of `capturesItem` (`|| identity === parseLink(key).normalizedUrl`)
+- Proof: For a row that today's build stores, `parseLink(key).normalizedUrl === key`, apart from the stray `?` of Y39-1. The comparison of the parsed `originalUrl` with `normalizedUrl` stays, because the two really differ for an Item saved from a short link. In `capturesItem` the first comparison, `identity === key`, stays and still refuses a page of another address in a Restore.
+- Needs a step first: the conversion of Y39-1.
+
+### Y39-3 Wire state `unreadable` for the scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: The token list can answer `{"kind":"unreadable"}` in place of a list of scopes, and the web app has a sentence for it. Only a row whose scope names another build wrote, or a row edited by hand, can reach it.
+- Places:
+  - `src/features/access/core/tokens.ts:54` (`?? UNREADABLE_SCOPES`), `:65-67` `createdOf`, which exists only to put the plain list back over that union
+  - `src/core/contract/agent-token-contract.ts:11-18` `TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`
+  - `src/core/contract/access-wire.ts:102-104`: `TokenSchema` and `CreatedTokenSchema` become one
+  - `src/features/access/http/access-contract.ts:204` (the words in brackets)
+  - `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200` `scopesNone`
+  - `test/token-scopes.test.ts`, the last `describe` ("stored scopes that the instance does not know")
+- Proof: `createToken` (`tokens.ts:84-94`) is the only code in `src` that writes the column, with `JSON.stringify` of names that `ScopeListSchema` has checked, or with the fixed scopes of the bot token. Commit 84605e5b says that `agent_tokens` is part of no Export or Restore. Migration `0007_agent_change.sql:13` already rewrites the former scope `digest`. No current action, retry or race gives a value that `ScopeListSchema` refuses.
+- What stays: the refusal. `verifyToken` (`tokens.ts:222`) must go on treating a value it cannot parse as no scopes, which answers 403, with the log line `token-scopes-unreadable`. The list can show the same empty list, so that one bad row does not break it.
+- Needs a step first: every Instance has run migration 0007, or the single baseline that replaces it. Revoke any token that Settings shows as unreadable.
+
+### Y39-4 `URL.canParse` in `spellingOf`
+- Kind: unsure
+- What / which older thing it serves: A fallback to `normalizedUrl` for an Item whose `original_url` is no URL. Its origin is ba5ef770 (8 November 2026), the commit whose data step renamed stored Items; no source says which value it was meant for.
+- Places: `src/core/contract/link-place.ts:13`
+- Proof: `itemInsert` passes the value through `itemAddressFor`, which calls `new URL` and throws on anything else (`src/features/item/core/item-insert.ts:31`, `link-place.ts:70`). `communityOf` in the same file calls `new URL(originalUrl)` without a guard for Reddit (`link-place.ts:31`). It is unsure because a Restore does not check the column: `ITEM_CELLS` (`src/features/backup/core/restore-item-cells.ts:13-18`) has no entry for `original_url`. So only a damaged or hand-made Export can reach the guard, and without it such an Item would make the callers of `spellingOf` throw.
+- Needs a step first: none known
+
+### Y39-5 Optional `dailyBudget` when a token is created over HTTP
+- Kind: unsure
+- What / which older thing it serves: `POST /api/tokens` accepts a body without `dailyBudget` and uses 200. The field came with c7e750ab, after the route, so a caller from before it kept working.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`), `src/features/access/http/access-contract.ts:191` ("it defaults to")
+- Proof: The route takes only the owner's session, and the web app always sends the field (`web/src/data/access-api.ts:144-146`). In the repository only tests leave it out (`test/agent-token.ts:9-18`). It is unsure because the default is documented and a script with an owner session may rely on it today. The default inside `createToken` (`src/features/access/core/tokens.ts:75`) stays in either case, because `createBotToken` passes no budget (`src/features/ai/core/bot-install.ts:83-95`).
+- Needs a step first: none
+
+### Y39-6 Icon `search`
+- Kind: removal
+- What / which older thing it serves: The magnifier of the former search field. Commit 5218ebc4 (24 December 2026, the redo of every page) removed its only `<Icon name="search">` and left the drawing.
+- Places: `web/src/kit/Icon.tsx:20`
+- Proof: `Icon` takes its name from the keys of `PATHS`. No file under `web/src` passes `search`: the fixed names do not include it, and the computed ones come from `ReaderActions.tsx:14-15` (`up`, `down`), `Comments.tsx:95` (`plus`, `minus`), `SourceSign.tsx:9` (`article`, `link`), `ItemRowParts.tsx:35` (`warn`, `refresh`, `spin`) and `paste-card.ts:38` (`spin`, `check`, `refresh`, `warn`). `SearchField.tsx` draws only `close`.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/features/access/core/agent-token-budget.ts:165-171`, the alias lookup in `possiblyNew`: a short link that is already saved must not use up the Daily budget.
+- `src/features/access/core/agent-token-budget.ts:46-60`, counting today's Items from `items`: a current limit. Roadmap item 1 replaces it with a stored count.
+- `src/features/paste/core/item-queue.ts:84`, the kinds `held` and `repeated`: a link the library holds, and one named twice in the same batch.
+- `web/src/look/use-settings.ts:30` and `:82`, `readCache() ?? null`: a browser that refuses storage answers `undefined`.
+- `web/src/look/use-settings.ts:58-75`, `pageshow` and `storage`: another tab of the same build, and a page that comes back from the browser's cache.
+- `src/features/item/core/supplied-publish.ts:69`, `postTextKey: null`: a refresh can replace a text that was stored as a file.
+- `src/features/x/http/x-api-routes.ts:93-96`, the 409 with `previous`: two tabs of today's build.
+- `web/src/reader/NoteBox.tsx`, the "newer" and "replaced" states: a second tab, and a Restore.
+- `test/kernel-reads.test.ts:200-215`, three ways to write a date in `Retry-After`: other sites send them today.
+- `test/official-box.test.ts`, messages both as text and as an object: the boxes of X and Reddit are outside services.
+- `test/guarded-delete-fixtures.ts:65`, the names `_cf_*`: tables that D1 makes itself. Both tests that use the helper run on SQLite, so the condition has no effect there, but it serves no older build.
+- `web/src/store/kept-strip.ts`: the file name fits its content badly, but both of its functions are used. Naming only.
+- `docs/architecture/one-codebase-two-install-targets.md:32`, `.dev.vars.example`: the install page of Cloudflare reads it today.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/test/x-thread-client.ts: read
+- ~/.cache/threadsift-compat/src/test/age-groups.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/SignOut.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-api-routes.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-package.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/use-settings.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/DescriptionRow.tsx: read
+- ~/.cache/threadsift-compat/src/test/guarded-delete-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/NoteBox.tsx: read
+- ~/.cache/threadsift-compat/src/docs/architecture/fetchers.md: read
+- ~/.cache/threadsift-compat/src/web/src/settings/bot-update-api.ts: read
+- ~/.cache/threadsift-compat/src/.envrc: read
+- ~/.cache/threadsift-compat/src/src/targets/node/ports.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ItemRowParts.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/library/ItemGroups.tsx: read
+- ~/.cache/threadsift-compat/src/test/kernel-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/tokens.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/kept-strip.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/frame.ts: read
+- ~/.cache/threadsift-compat/src/test/paged-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/agent-token-budget.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/open-item-route.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/nothing.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Icon.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/compose/bot-kinds.ts: read
+- ~/.cache/threadsift-compat/src/tools/git-hooks/pre-commit.sh: read
+- ~/.cache/threadsift-compat/src/test/official-box.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/filled.ts: read
+- ~/.cache/threadsift-compat/src/test/screens-tokens.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/place-popover.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/item-queue.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-x-settings.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-load-more-focus.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/one-codebase-two-install-targets.md: read
+- ~/.cache/threadsift-compat/src/test/token-revoke-orders.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/lead-picture.ts: read
+- ~/.cache/threadsift-compat/src/tools/remove-folder.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/secret-input.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/supplied-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/file-store.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify.ts: read

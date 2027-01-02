@@ -1,0 +1,113 @@
+# Q1: writers against readers, database
+
+### Q1-1 Chain of migrations 0001 to 0008
+- Kind: removal
+- What / which older thing it serves: Eight migrations after the baseline `0000_library.sql` change the schema and convert the rows of databases made by earlier builds. The baseline also creates about 20 tables that `0002` drops again.
+- Places: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`; `migrations/meta/_journal.json`; data conversions in `0002_one_digest.sql` lines 1-11, 38, 75, 95-107, 147-161, 173, 210-218, 222, `0004_waiting_links.sql:1-5`, `0006_tidy.sql:1-7,34,80`, `0007_agent_change.sql:1-13`, `0008_highlight_note.sql:1-7`; tests `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`; the rules for writing a conversion in `docs/architecture/database-and-search.md` ("Migrations"); `roadmap.md:7`
+- Proof: On an empty database every `UPDATE`, `DELETE` and copy in these files meets no row; only the final schema matters. I built that schema from all nine files and compared it with `migrations/meta/0008_snapshot.json`: same tables, columns, NULL rules, defaults and named indexes (the snapshot does not hold the full-text tables). The new baseline must keep what the snapshot does not hold: triggers, `search_words`, `search_vocab`, and the seed rows of `ai_settings_revision` (id 1, language 'en') and `database_identity`. The runner stays.
+- Needs a step first: update every Instance to this commit, so that 0008 is applied. Make the baseline together with Q1-2 to Q1-4 and Q1-8. Move each real database to the new schema and rewrite its `d1_migrations` records. Take a fresh Export under the new baseline and check that it restores before the old data is thrown away: an Export of the old chain is refused.
+
+### Q1-2 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading position of builds before #1440. It is always NULL now.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (CHECK `items_read_at_end_check`); CHECK `items_reading_progress_check` in the column type; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`); `docs/architecture/database-and-search.md:38`
+- Proof: No code in `src/` or `web/src/` reads or writes it outside the places above; each of those only declares, leaves out or excludes it. 0bc2eac0 (#1440) ended reading progress. The docs say it stays only because a table CHECK names it and `items` must not be rebuilt; a baseline has no such limit. `opened` stays, also in `READING_COLUMNS`.
+- Needs a step first: `0002` must have run (it sets `opened` from the old value). Real databases need the new table form, without the cascades of a plain `DROP TABLE items`.
+
+### Q1-3 Source 'reddit' in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Stored Reddit comments of builds before #1438.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, `listed(["reddit", "x"])`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834`; half a sentence in `docs/architecture/database-and-search.md:38`
+- Proof: `THREAD_SOURCES` is `["x"]`, so no typed write can store 'reddit', and `threads` already accepts only 'x'. `0002_one_digest.sql:153` deletes the old rows. The CHECK should read `= 'x'` like the one of `threads`; it then also refuses a forged row.
+- Needs a step first: `0002` must have run.
+
+### Q1-4 Columns `threads.source` and `thread_comments.source`
+- Kind: unsure
+- What / which older thing it serves: They told Reddit threads from X threads. Since #1438 both can only hold 'x'.
+- Places: `src/core/schema/thread-tables.ts:23,33,41` and the composite foreign keys; unique index `items_id_source` (`src/core/schema/item-tables.ts:72`); `src/features/item/core/thread-removal.ts:40`; `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts:36,41`; `docs/architecture/database-and-search.md:64`
+- Proof: The value is constant, and every condition on it is always true. One effect is current: with the composite key (`item_id`, `source`) the database refuses a thread on an Item that is not from X, for example from a forged Export. If they go, the keys become `item_id` to `items.id`, the index goes, and Restore needs its own check if that refusal is wanted. I did not establish whether another Restore rule already refuses it.
+- Needs a step first: Q1-3.
+
+### Q1-5 Search for Items stored under older YouTube addresses
+- Kind: removal
+- What / which older thing it serves: Items saved before 72853412 (#899) under keys such as `m.youtube.com/watch?v=..&t=..`. Every lookup of a YouTube link also searches these spellings and prefers the current key, then the oldest Item.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `Naming.addresses`, `firstStored`); callers `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`, `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`; tests in `test/kernel-reads.test.ts:242` onward and `test/item-list-order.test.ts`
+- Proof: Writers store the key of `parseLink`, and that is the current YouTube form. I ran `parseLink` twice on 3,864 YouTube spellings: the second run never changed the key, so a new Item is always found by exact match. The message of #899 names the purpose: "When only older spellings exist, reuse the lowest matching Item id". What stays: the exact match on `items.normalized_url`, the short link branch (`item_aliases`), and `youtubeAddress`, which makes the key.
+- Needs a step first: in each library, find Items where `parseLink(normalized_url).normalizedUrl` differs from `normalized_url`; rewrite the key, or merge or delete one where the current key exists too. Otherwise a new Paste makes a second Item. Take a fresh Export after it.
+
+### Q1-6 Second comparison in `capturesItem`
+- Kind: removal
+- What / which older thing it serves: It accepts a captured page whose Item has an older form of its key (the same Items as Q1-5).
+- Places: `src/features/item/core/captured-page.ts:31-43` (`identity === parseLink(key).normalizedUrl`); caller `src/features/backup/core/restore-rules.ts:36`
+- Proof: With a current key, `parseLink(key).normalizedUrl` is the key itself, so the first comparison `identity === key` decides alone. I ran this for YouTube only; that is the one host for which `storedAddressPaths` knows older forms. Before the removal, one test over the other hosts should show that `parseLink` keeps its own result.
+- Needs a step first: the step of Q1-5; an Export with an old key and a captured page is refused afterwards.
+
+### Q1-7 State "unreadable" for the scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: Tokens whose stored scopes hold a name that this build does not know, such as scopes of an older build. They are listed as `{"kind":"unreadable"}`.
+- Places: `src/core/contract/agent-token-contract.ts:13-20` (union in `TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-54` (`scopesOf`, event `token-scopes-unreadable`); `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:255`
+- Proof: The only writer, `createToken` (`tokens.ts:84-94`), stores a list of valid `SCOPES`, and `agent_tokens` is in no Export or Restore. So only another build or a hand edit gives another value. What rejects it afterwards: `parsedJson(ScopeListSchema, ..) ?? []` at `tokens.ts:222` still gives no scopes, and each call gets 403. The list should use the same `?? []`, not a parse that throws, or one bad row hides the whole token list (#668).
+- Needs a step first: `0007` must have run; then revoke each token that the list shows as unreadable.
+
+### Q1-8 Column defaults that only `ALTER TABLE` needed
+- Kind: removal
+- What / which older thing it serves: `digests.from_comments DEFAULT '[]'` and `ai_settings_revision.language DEFAULT 'en'` filled the rows that existed when `0002` added the columns.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `src/core/schema/ai-settings-tables.ts:55`; `migrations/0002_one_digest.sql:93,206`
+- Proof: The one insert into `digests` (`src/core/digest-state/digest-stored.ts:145`) gets `fromComments` from its callers, and no code inserts into `ai_settings_revision`; its one row is a seed of the baseline, which can name 'en'. The repository's own rule (`docs/architecture/database-and-search.md`, "Migrations") allows a default only when an insert leaves the column out. `DEFAULT_READING_LANGUAGE` stays where other code uses it. After the removal the type check shows any insert that leaves `fromComments` out.
+- Needs a step first: none beyond Q1-1.
+
+### Q1-9 Daily copy: check that the database is of this build
+- Kind: removal
+- What / which older thing it serves: The minutes of a deploy in which the previous build runs on a database that a newer build has migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`; `test/daily-copy-races.test.ts:212`
+- Proof: A build applies its own migrations before its first request, job or tick, so for the only running build the condition is always true. It is false only when another build has added a migration. Without it, the older build could start or finish a copy in those minutes, and that copy would carry the newer migration name with the older build's columns. `NEWEST_APPLIED` stays for the manifest of an Export. The other conditions in both places stay.
+- Needs a step first: none in the data. For each update with a migration, stop the Instance first, or start a new copy afterwards.
+
+### Q1-10 Daily copy: layout hash in `exports.copy_layout`
+- Kind: removal, my choice
+- What / which older thing it serves: A hash of the newest migration, the Export format and the columns. It makes a copy of an earlier build count as not current, so a new one starts at once after an update.
+- Places: `src/core/schema/export-tables.ts:44` and `exports_copy_check`; `src/features/backup/core/daily-copy-rules.ts:12,16-18,35` (`NEWEST_MIGRATION`, `currentLayout`, `copyIsCurrent`); `src/features/backup/core/export-format.ts:137` (`buildLayout`); `src/features/backup/core/daily-copy.ts:75,80`; `src/features/backup/core/export-job.ts:93-98`; `src/core/export-runs/export-state.ts:43,75,115`; `test/daily-copy.test.ts:9,40`
+- Proof: Within one build the hash never changes, so it only compares builds. The owner loses this: after an update that makes earlier Exports impossible to restore, the next copy can come up to a day later, and a copy begun before the update is finished instead of replaced.
+- Keep: the mark `''` that a Restore sets (`copiesNoLongerCurrent`, `export-state.ts:112-117`; read at `src/features/backup/core/daily-copy-status.ts:44` and, through the layout comparison, in `dueCondition`). It says that a copy is of another library. A yes/no column is enough, and both `dueCondition` and `copyIsCurrent` must then test it. The bucket comparison and the failure 'replaced' also stay, for a changed bucket.
+- Needs a step first: none; the column changes with the baseline.
+
+### Q1-11 Unknown stored value of a Look setting
+- Kind: removal
+- What / which older thing it serves: A row of `instance_look` whose value this build does not offer, such as a theme or Style that an older or later build had. It is shown as the default.
+- Places: `src/core/contract/look-contract.ts:55-65` (`storedLook`, `parsed.success ? parsed.data : default`)
+- Proof: The writers `writeLook` and `initializedLook` (`src/features/access/core/instance-look.ts`) take typed `LookValues`, so this build stores only values from `LOOK_SETTINGS`. Afterwards `storedLook` can parse the rows strictly. An unknown value then fails the read, so do the step first.
+- Needs a step first: open Settings, Look, and choose each of Theme, Style, Images and Width once, or delete rows with other values.
+
+### Q1-12 State "unreadable" of a stored X verification
+- Kind: unsure
+- What / which older thing it serves: A row of `x_verifications` whose `thread` or `judged` does not match the schema, such as one stored by an earlier build while its job waited.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-48` (`StoredVerification`); `src/features/x/core/x-verify-job.ts:59-63`; `src/features/x/core/x-verify-publish.ts:35`; log reason `stored-unreadable`
+- Proof: The writers (`x-verification-rows.ts:23`, `savedProgress` in `x-verify-store.ts:49`) store typed values, and the types come from the same schemas, so I found no way for today's build to store an unreadable row. Not proven: the limits that a type does not show, such as the number of replies, on every path that changes the thread between two slices. If it goes, a strict parse fails the job, and its `exhausted` branch ends the Item with `x-unconfirmed`.
+- Needs a step first: let all open `x_verify` jobs end.
+
+## Looked old but stays
+
+- `items.reason` values 'timeout' and 'network': `settle()` still writes them (`src/features/item/core/settle.ts`, `RETRYABLE_CAUSES` in `read-outcome.ts:20`).
+- `ai_tasks.purpose` 'work' and 'verify': `botKindOf` (`src/features/ai/core/bot-task-kinds.ts:30`) uses the difference.
+- `ai_tasks.context` that cannot be parsed: an ended task has its context cleared, so a late answer meets it today.
+- Index `items_id_source`: the composite foreign keys need it, as long as Q1-4 stays.
+- `highlights.note_revision DEFAULT 0`, the defaults of `exports`, `restores`, `x_api_spend`, `items.generation`, `items.opened` and `item_revisions.revision`: today's inserts leave these columns out.
+- `digests.comments_read` NULL: a Digest that a caller supplied.
+- `highlights.status` 'gone' and 'ambiguous': written when a text changes.
+- `thread_comments.kind` 'more', `body` NULL, `eligible` false: current X threads give them.
+- `exports.failure` 'replaced': also written when the bucket of the Daily copy changes or is removed.
+- Restore refusals for another migration or other columns (`tableOfOtherBuild`): they only refuse an incompatible Export.
+- `restored["library-renamed"]` (`RENAMED_TALLY`): "renamed" means the new library identity that a Restore gives, not an old name.
+- `media.width`/`height` NULL, `tidyings.caller` NULL, `x_checks.balance_micros` NULL: results of today's build.
+- `agent_tokens.created_at`: only orders the token list, where `id` would do; no older form is served.
+
+## Covered
+
+- List: every table and column of the schema that results from `0000` to `0008` (built in a local throwaway SQLite), compared with the newest snapshot for columns, NULL rules, defaults and named indexes; every `default(...)`, `enum`, CHECK and index in `src/core/schema`.
+- Each column: its uses in `src/` outside the schema, by name and by Drizzle property, then the code at its writers and readers. Each enum value in a CHECK: searched for a writer.
+- Read in full: `src/core/schema`, migrations `0001` to `0008`, the files that touch the database in `src/core` and in the features access, catalog, ai, digest, github, item-note, paste and related.
+- Read in part: `src/features/item`, `src/features/x` and `src/features/backup`. I read the files that write or read the tables, and searched the rest by name.
+- `migrations/0000_library.sql`: searched by table, trigger, CHECK and seed, not read line by line. The bodies of the `library_changes_*` triggers were not compared with their generator.
+- Indexes: listed, but not each one was checked against a query that uses it.
+- CHECK expressions: the migrations were not compared with `src/core/schema` text by text.
+- No test of the repository was run. No search failed in the end; some long outputs were cut and repeated in smaller parts.

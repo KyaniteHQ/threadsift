@@ -1,0 +1,133 @@
+# S07
+
+### S07-1 Finding Items stored under older spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Items whose `normalized_url` was written by an earlier `parseLink`, before it reduced `m.youtube.com`, extra query parameters and playlist parameters to `https://youtube.com/watch?v=ID`. The code scans for every stored key that starts with the path, parses each key again and picks the best one.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths` (whole function)
+  - `src/core/kernel/link-naming.ts:7` (import), `:14` (`addresses` in `Naming`), `:20` (`held` alias, only for these queries), `:22-34` `storedAddressesRead`, `:36-43` `storedAddresses`, `:45` `StoredKeys`, `:47-83` `matchingAddresses` (range scan at 54-57, re-parse at 75), `:85-92` `addressesOf`, `:94-99` `storedLink`, `:106-112` in `namingOf`, `:130-132` `firstStored`, `:134-135` in `namedItem`. All become an exact lookup of `parseLink(x).normalizedUrl`.
+  - Callers to simplify: `src/features/paste/core/page-save.ts:13,68` (after this, the check of `link.normalizedUrl` at 71 repeats the one at 41; `originalUrl` still needs it), `src/features/paste/core/save-link.ts:10,98,242`, `src/features/paste/core/links-held.ts:3,21,31,38-44` (`best`), `src/features/paste/core/batch-paste.ts:117` (`heldAt`; it must still map a short link to the key of its Item), `src/features/access/core/agent-token-budget.ts:13,164`, `src/features/item/core/item-filters.ts:19,63,95`
+  - `src/features/item/core/captured-page.ts:43` `capturesItem`: the second half, `|| identity === parseLink(key).normalizedUrl`. Also used by Restore at `src/features/backup/core/restore-rules.ts:36`.
+  - `src/core/contract/link-place.ts:14` `spellingOf`: the inner `parseLink(normalizedUrl).normalizedUrl` can be `normalizedUrl`.
+  - Tests: `test/kernel-reads.test.ts:238-277` ("the Item that an address names": both cases; its two `parseLink` assertions describe current parsing and can move to `test/link-identity.test.ts`), `test/item-list-order.test.ts:122-145` ("hold the next Item that an address names when the first is deleted...")
+  - Doc: `docs/architecture/speed.md:35` ("The filter by web address passes every stored spelling of the address, best first...")
+- Proof: Every key written today is the `normalizedUrl` of `parseLink`. `test/link-identity.test.ts:49-60` asserts that a saved address reads as itself. I ran `parseLink(parseLink(x).normalizedUrl)` on 1,500,000 generated addresses with no difference. A second run of 1,500,000 with odd `?v=` pairs found differences only for malformed YouTube addresses with several `?` in a row, such as `https://m.youtube.com/watch;x???v=abc`. Pasting such an address twice still gives the same key both times. Two Items for one video can therefore only come from an older normaliser, apart from that malformed case. Origin: 72853412 (2026-12-01, #899), whose message says "When only older spellings exist, reuse the lowest matching Item id" and "Keep stored keys and aliases intact". The part in `capturesItem` came with f62944a4 (2026-12-13, #1028). Later commits 1196e3e8 (#1180), 884108e5 (#1255) and d912940c (2026-12-28, #1400, "drop support for older builds") only moved or narrowed it.
+- Must keep working: the exact match, the lookup through short links (`aliasedItemsRead`, `needsResolving`, the `alias` kind of `Naming`), the refusal in `capturesItem` of a page that does not belong to its Item, and one statement for the lookup of a batch. The list filter by address must still give an empty list, not all Items, when nothing matches.
+- What is lost: for the malformed addresses above, pasting the stored key itself (rather than the original address) would make a second Item, and a page captured for such an Item could be refused.
+- Needs a step first: yes. The owner's library and any Export he wants to restore may hold old YouTube keys. Read-only check: `select id, normalized_url from items where normalized_url like '%youtube.com/%' or normalized_url like '%youtu.be/%' or normalized_url like '%youtube-nocookie.com/%'`, then compare each key with `parseLink(key).normalizedUrl`. Rewrite the keys that differ, merge an Item when the new key is already taken, then make a new Export. Without this step, pasting such a video again makes a duplicate and the filter by address misses it.
+- Confidence: high
+
+### S07-2 "Unreadable" state of a stored X verification
+- Kind: removal
+- What / which older thing it serves: a row of `x_verifications` that today's schema cannot read, left by a build that stored threads or verdicts in another form.
+- Places: `src/core/x-verifications/x-verification-read.ts:4,6,27,35-36,38,48` (`safeParse`, `parsedJson`, the kind `unreadable`); `src/features/x/core/x-verify-job.ts:59-63` (with the reason `stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`; `src/core/contract/x-verdict.ts:32` `StoredJudgedSchema` (its only user); `src/core/contract/x-wire.ts:85` `StoredXThreadSchema` in its use as a parser (as a type and as the base of `XBotThreadSchema` it stays); test `test/x-verifications.test.ts:96-112`.
+- Proof: The table is work in flight (`test/backup-tables.test.ts:60`), so it is neither exported nor restored. The only writers are the X intake (`src/features/x/core/x-intake-answer.ts:78-86`) and the saving of progress in `src/core/x-verifications/x-verification-rows.ts`. Both write `JSON.stringify` of values that today's stricter `XBotThreadSchema` already accepted, and verdicts of today's enum. The test reaches the state only by changing the row by hand. Origin: 793c7533 (2026-11-14, #335).
+- Must keep working: the kind `missing`, the `revision` guard, `withdrawn` and `unreadableWrites` (other current callers), and `exhausted` at `x-verify-job.ts:77`. After the removal a corrupt row makes the read throw; the job retries and then ends the Item through `exhausted` with the note `x-unconfirmed`. So parse with a schema that throws, or cast.
+- Needs a step first: yes. Let open X checks finish on the current build, or stop the Instance when none is open. Read-only check: `select count(*) from x_verifications` gives 0.
+- Confidence: medium. The code is unreachable from today's build; the open question is whether the owner counts it as refusal of corrupt data, which the brief keeps.
+
+### S07-3 A verification goes on without a supplied Digest that it cannot read
+- Kind: removal
+- What / which older thing it serves: a supplied Digest stored in `x_verifications.digest` in an older form. It is silently dropped and the check goes on.
+- Places: `src/core/digest-state/supplied-digest.ts:26-28` `readSuppliedDigest` (the `null` answer); `src/core/x-verifications/x-verification-read.ts:8,43` (its only user); test `test/x-verifications.test.ts:114-127` ("goes on without a Digest that it cannot read").
+- Proof: The only writer is `JSON.stringify(digest)` at `src/features/x/core/x-intake-answer.ts:84`, with a digest that `SuppliedDigestSchema` accepted (`src/core/contract/x-intake-contract.ts:31`). By reading the schema, its text clean-ups give the same result the second time; I did not test this by running it. `grep readSuppliedDigest` finds no other user. `migrations/0002_one_digest.sql:105` already converts the older form with a summary.
+- Must keep working: `digest: null` when no Digest was supplied.
+- Needs a step first: same as S07-2 (no row in `x_verifications`).
+- Confidence: medium, for the same reason as S07-2.
+
+### S07-4 CHECK on `thread_comments` still allows `reddit`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, which no build stores since Reddit links are saved with their title only.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check` (`listed(["reddit", "x"])`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834-2836`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sibling `threads_source_check` was already rebuilt to `= 'x'` in `migrations/0002_one_digest.sql:170`. 1a54df54 (2026-12-30, #1438) made Reddit title-only. 71e9f1fc (2026-12-30, #1441) deleted the Reddit rows and replaced the shared constant with the literal list, so that this table did not have to be rebuilt.
+- Must keep working: the foreign key `(item_id, source)`, and the refusal of any source other than `x`.
+- Needs a step first: do it in the next single baseline, because SQLite must rebuild the table. Read-only check: `select count(*) from thread_comments where source = 'reddit'` gives 0.
+- Confidence: high
+
+### S07-5 Conditions on `source = 'x'` in thread comments that are always true
+- Kind: unsure
+- What / which older thing it serves: they separated X replies from Reddit comments in the same table.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`. Following the same thought further: the column `source` in `threads` and `thread_comments` (`src/core/schema/thread-tables.ts`, its CHECKs, and the foreign keys to `items(id, source)`) holds one value only.
+- Proof: as S07-4: `THREAD_SOURCES` is `["x"]`, so no other value is written.
+- Must keep working: the foreign key on `(item_id, source)` makes the database refuse a thread on an Item that is not from X. That is a current protection, so the column may stay. The conditions may also help SQLite choose an index; I did not check the query plans.
+- Needs a step first: S07-4 and its check.
+- Confidence: medium that the three conditions have no effect on results; low for the column. The query plans, and the owner's view on the foreign key, would settle it.
+
+### S07-6 `aliases:` line in the front matter of exported Item notes
+- Kind: unsure
+- What / which older thing it serves: the Obsidian copy of the library. Obsidian uses `aliases` to find and link a note by its title.
+- Places: `src/features/item-note/core/item-note.ts:71-73` (`frontMatter`); test `test/item-note-format.test.ts:14`.
+- Proof: Nothing in the repository reads the line (`grep -rni aliases`). f08217b5 (2026-11-18, #562) added it with the mirror to an Obsidian vault, and 11b9f845 (2026-12-29, #1434) removed that mirror. The only caller of `itemNote` now is the Export, `src/features/backup/core/export-items.ts:77`. The title also stands in the body of the note.
+- Must keep working: the rest of the front matter, and all escaping in `note-markdown.ts`.
+- Needs a step first: none
+- Confidence: medium. The owner's answer settles it: does he open exported notes in Obsidian and want to find them by title?
+
+### S07-7 Stored X threads accept fields that no stored thread has
+- Kind: unsure
+- What / which older thing it serves: possibly threads that an earlier reader stored for checking with names and pictures of authors.
+- Places: `src/core/contract/x-wire.ts:54-57` `IDENTITY`, `:62`, `:77-78`, `:90-91` (`displayName`, `profileImageUrl`, `authorId` in `StoredXThreadSchema` and its parts), and the lines that take them away again for the bot: `NO_IDENTITY`, `NO_AUTHOR_ID` and their uses in `WireQuoted`, `WireReply` and `XBotThreadSchema` (about `:101-128`).
+- Proof: Only threads from the Grok Bot are stored in `x_verifications`, and `XBotThreadSchema` forbids these fields. The types derived from the schema (`XPost`, `XReply`, `XQuoted`) are used today by the reader of the X API, which does fill them.
+- Must keep working: the types for the X API reader, and the refusal of these fields from the bot.
+- Needs a step first: same as S07-2.
+- Confidence: low. This is mostly how one schema serves two readers. It matters only if S07-2 removes the parser.
+
+### S07-8 `json_valid` guard around the context of an open AI task
+- Kind: unsure
+- What / which older thing it serves: no known older form; it is a guard that today's writers cannot trigger.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31` `readsItem` (`case when json_valid(...) then ... else 0 end`), used by `src/core/jobs/job-waiting.ts:138` and `src/core/digest-state/digest-withdraw.ts:21`.
+- Proof: `ai_tasks.context` is written only as `JSON.stringify(context)` (`src/features/ai/core/bot-task-kind.ts:34`) or null (`bot-verify-task.ts:20`, `ai-tasks.ts:62`, `ai-task-lifecycle.ts:75`). For null, `json_tree` gives no row, so the result is the same without the guard. The rest of `readsItem` is current: the contexts of Related Items and tidying hold `id` with `digest`.
+- Must keep working: finding open tasks that were sent an Item's Digest.
+- Needs a step first: none known. Read-only check: `select count(*) from ai_tasks where context is not null and not json_valid(context)` gives 0.
+- Confidence: low. Without the guard one corrupt row would make every withdrawal fail, so it can also be seen as protection.
+
+## Looked old but stays
+- `src/core/library-hold/library-identity.ts` `ShownLibrary` null: agent tokens send no library (`src/http/route-input.ts:21-23`); a signed-in owner without the header is refused.
+- `src/features/item-note/core/item-files.ts:102-111` `unstorable`: an altered zip with a very long file key that Restore accepts (`test/restore-altered-zip.test.ts:60`).
+- `src/core/stored-files/item-file-objects.ts` `resolvedFile` cases, `mappedJobId`, `copiesOf`: Restore of an Export from today's build.
+- `src/core/stored-files/file-pages.ts`, `file-removal.ts`: current clean-up of files and Exports.
+- `src/features/item/core/cover-sources.ts` `QUOTES_NOT_SAVED_START`: today's X posts whose quoted posts were not saved (`x-joined-post.ts:80,107-112`).
+- `src/features/item/core/fetch-content.ts` `keepsHeldText`, `TEXT_KEPT`: a refresh that finds only a link keeps the text already held.
+- `src/features/item/core/fetch-result.ts` "unreadable": current failed fetches and withdrawn X posts.
+- `src/features/item/core/content-withdraw.ts` `olderThreads`: one Item can hold several generations of a thread today.
+- `src/features/item/core/article-images.ts` `inline:sha256:` and `savedImages`: pictures inside captured pages.
+- `src/features/item/core/highlight-note.ts`, `highlight-anchoring.ts`: repeated save after a lost answer; new anchoring after a refresh.
+- `src/features/item/core/highlight-places.ts` `WITHDRAWN_HINT`: written today when X withdraws text under a Highlight.
+- `src/features/item/core/detail-reads.ts`, `digest-reads.ts` `commentsRead` null: a Digest supplied by an agent has no count (`digest-publish.ts:112`); the reader shows the count when present (`web/src/reader/reader-sections.ts:84`).
+- `src/features/item/core/digest-reads.ts` `relatedPickPending`: the web app polls it (`web/src/store/api.ts:46`).
+- `src/features/item-note/core/note-markdown.ts` escaping of `[[`, `![`, `%%`: protects against hostile saved text (`test/hostile-text.ts`), also without the Obsidian copy.
+- `src/core/waiting-links/waiting-rows.ts` null day start, null library and missing token: the sweep and revoked tokens.
+- `src/core/jobs/scheduled-run.ts`: every task has a current caller.
+- `src/core/jobs/job-waiting.ts` wait reasons and `wokenBotReaders`: current waits for the budget, limits and the Grok Bot.
+- Comment kind `more` and the stubs `dropped` and `not-saved`: X threads (`x-thread.ts:142-152`).
+- `without-recipients` in `src/core/contract/x-verdict.ts`: a verdict of the current X check.
+- `items.community` and `thread_comments.score`: Reddit titles (`oembed-details.ts:52`) and the order of comments (`thread-selection.ts:71`).
+
+## Files
+- `src/core/jobs/job-waiting.ts`: read
+- `src/core/jobs/scheduled-run.ts`: read
+- `src/core/library-hold/change.ts`: read
+- `src/core/library-hold/library-identity.ts`: read
+- `src/core/library-hold/restore-hold.ts`: read
+- `src/core/stored-files/file-pages.ts`: read
+- `src/core/stored-files/file-removal.ts`: read
+- `src/core/stored-files/item-file-objects.ts`: read
+- `src/core/waiting-links/waiting-rows.ts`: read
+- `src/core/waiting-links/waiting-tries.ts`: read
+- `src/core/x-verifications/x-verification-read.ts`: read
+- `src/core/x-verifications/x-verification-rows.ts`: read
+- `src/features/item-note/core/item-files.ts`: read
+- `src/features/item-note/core/item-note.ts`: read
+- `src/features/item-note/core/note-markdown.ts`: read
+- `src/features/item-note/core/plan-source.ts`: read
+- `src/features/item/core/address-conditions.ts`: read
+- `src/features/item/core/article-images.ts`: read
+- `src/features/item/core/captured-page.ts`: read
+- `src/features/item/core/content-withdraw.ts`: read
+- `src/features/item/core/cover-excerpt.ts`: read
+- `src/features/item/core/cover-sources.ts`: read
+- `src/features/item/core/detail-reads.ts`: read
+- `src/features/item/core/digest-reads.ts`: read
+- `src/features/item/core/fetch-content.ts`: read
+- `src/features/item/core/fetch-result.ts`: read
+- `src/features/item/core/highlight-anchoring.ts`: read
+- `src/features/item/core/highlight-note.ts`: read

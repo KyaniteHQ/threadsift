@@ -1,0 +1,88 @@
+<!-- nearest known entries: T15-3, T13-1, T13-3, R5-T23-9; places not in those: none; places in no known entry at all: none -->
+### H02-13 Summary in the bot example
+- Kind: removal
+- Remove the Summary member from the bot's Digest example and the obsolete Summary input in the library example.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44`, `test/library.test.ts:134-143`.
+- Proof: 71e9f1fc removed Summary. The object parser in `src/core/contract/digest-schema.ts:27` strips extra keys, which lets the bot example pass despite teaching a field the save path never uses. Keep fitting coverage and any deliberate test of unknown keys using a neutral extra field.
+- Needs a step first: Refresh the installed Grok Bot skill with the corrected example.
+
+<!-- nearest known entries: T15-4, T16-4, T14-4, T28-13; places not in those: none; places in no known entry at all: none -->
+### H04-4 Closed task fixture for a vanished kind
+- Kind: removal
+- The route test manufactures a failed `topic_proposals` task and sends a late `merges` answer.
+- Places: `test/bot-task-route.test.ts:128-139`.
+- Proof: H04-3 removes the premise. `src/features/ai/core/ai-task-read.ts:30` and `src/features/ai/core/bot-answer.ts:42` check closure before dispatch. Preserve current late read and answer coverage with a real kind, including the 409 cases at `test/bot-task-route.test.ts:107-125`. Keep rejection of unknown open kinds.
+- Needs a step first: none
+
+<!-- nearest known entries: T15-3, T13-1, R6-T19-2, T14-4; places not in those: none; places in no known entry at all: none -->
+### H04-5 Summary in the bot Digest example
+- Kind: removal
+- Remove the obsolete `summary` member from the example also used to build test answers.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44,61,72`, `roadmap.md:27`.
+- Proof: `src/core/contract/x-intake-contract.ts:31` uses the supplied Digest shape. `src/core/contract/digest-schema.ts:27` strips extra keys, so parsing the example succeeds without consuming that text. See also `src/core/contract/digest-text.ts:37` and the removal of summary search parts at `migrations/0002_one_digest.sql:151`. Keep the example checks and general parsing policy.
+- Needs a step first: none. Include the corrected example in the bot release.
+
+<!-- nearest known entries: T15-3, T13-1, T13-3, R5-T23-9; places not in those: none; places in no known entry at all: none -->
+### H05-7 Summary in caller examples
+- Kind: removal
+- Delete the obsolete summary member from the bot example and old-caller fixture.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44`, `test/library.test.ts:134-151`.
+- Proof: `src/core/contract/digest-schema.ts:27` strips this extra key. The example passes without contributing a summary. Keep current tag and fitting assertions and ordinary handling of unknown fields.
+- Needs a step first: Refresh the installed skill with the corrected example.
+
+<!-- nearest known entries: T15-2, T14-4, T15-4, T16-4; places not in those: none; places in no known entry at all: none -->
+### H05-14 Removed bot task kinds
+- Kind: removal
+- Remove topic_overview, topic_proposals and disagreement_proposals from the skill and the retired topic_proposals example in the closed-task test.
+- Places: `bot/skills/threadsift/SKILL.md:61-62`, `test/bot-task-route.test.ts:128-140`, `migrations/0002_one_digest.sql:97`.
+- Proof: These no longer have live producers in the task registry. A current failed or expired task exercises the same refusal at `src/features/ai/core/ai-task-read.ts:30` and `src/features/ai/core/bot-answer.ts:42`. Keep 409 and unsupported-kind checks.
+- Needs a step first: Settle old deliveries and update the installed skill.
+
+<!-- nearest known entries: T15-4, T14-4, T16-4, T28-12; places not in those: none; places in no known entry at all: none -->
+### H06-15 Closed proposal task fixture
+- Kind: removal
+- Replace the fabricated topic_proposals task and its merge answer.
+- Places: `test/bot-task-route.test.ts:128-140`.
+- Proof: `migrations/0002_one_digest.sql:97` retires old work. A closed current task still tests the 409 race at `src/features/ai/core/bot-answer.ts:42,46`. Keep unsupported-kind refusal at `src/features/ai/core/ai-task-read.ts:30`.
+- Needs a step first: none
+
+<!-- nearest known entries: T15-4, T16-4, T14-4, R5-T03-7; places not in those: none; places in no known entry at all: none -->
+### H09-18 Closed topic proposal fixture
+- Kind: removal
+- Replace the deleted topic_proposals kind in the closed-task route test.
+- Places: `test/bot-task-route.test.ts:128-140`.
+- Proof: H09-17's removed kind has no producer. A closed current task still needs the 409 response.
+- Needs a step first: none
+
+<!-- nearest known entries: T15-2, T01-1, T06-3, T02-4; places not in those: migrations/0002_one_digest.sql:1-11, migrations/0002_one_digest.sql:97-105, migrations/0002_one_digest.sql:109-161, migrations/0002_one_digest.sql:204-218; places in no known entry at all: migrations/0002_one_digest.sql:1, migrations/0002_one_digest.sql:97, migrations/0002_one_digest.sql:109, migrations/0002_one_digest.sql:204 -->
+### Q12-2 One Digest conversion suite
+- Kind: removal
+- Retire LIBRARY, NEXT and the partial-upgrade, refusal, cancellation and supersession cases that exercise 0002.
+- Places: `test/one-digest-migration.test.ts:17-122`, `migrations/0002_one_digest.sql:1-11,38,97-105,109-161,204-218`.
+- Proof: These build stored Reddit threads, old provider settings, Log, Proposals, old jobs, summaries and reading progress. The migration itself removes or translates those forms. A fresh schema never runs its data conversion or its late failure rollback.
+- Needs a step first: baseline step, accounting for owner content before destructive conversions.
+
+<!-- nearest known entries: T15-4, T16-4, T14-4, T15-2; places not in those: migrations/0002_one_digest.sql:97-105; places in no known entry at all: migrations/0002_one_digest.sql:97 -->
+### Q12-17 Closed Topic Proposals callback
+- Kind: removal
+- Replace the closed topic_proposals row and merges answer with an ended current task.
+- Places: `test/bot-task-route.test.ts:128-140`, `migrations/0002_one_digest.sql:97-105`.
+- Proof: f83b25e0 and the deletion of prior tasks explain this case. Today's registry cannot start it. The generic closed-task conflict at `src/features/ai/core/ai-task-read.ts:30` and `src/features/ai/core/bot-answer.ts:42` still protects late deliveries.
+- Needs a step first: none for the fixture.
+
+<!-- nearest known entries: T15-2, T01-1, R6-T10-107, R1-T25-3; places not in those: migrations/0002_one_digest.sql:7-11, migrations/0006_tidy.sql:32-38; places in no known entry at all: migrations/0002_one_digest.sql:7, migrations/0006_tidy.sql:32 -->
+### Q2-2 Former job kinds, waits and clocks
+- Kind: removal
+- Remove the Reddit job closure and reddit-limit reset, forced early grok-bot retry, topic_overview and three proposal kind filters, and five proposal schedule deletions.
+- Places: `migrations/0002_one_digest.sql:7-11,38,97,107`, `migrations/0006_tidy.sql:32-38`.
+- Proof: The seven kinds and five waits in `src/core/contract/job-contract.ts:7,59-71` cannot seed the removed values. Real grok-bot waits still need their own deadlines. The second jobs rebuild only introduces tidy.
+- Needs a step first: Q2-1, accounting for old queued deliveries and outstanding callbacks.
+
+<!-- nearest known entries: R6-T15-3, R5-T04-112, R5-T04-113, R5-T04-124; places not in those: tools/checks/writes/tested-findings.ts:809; places in no known entry at all: tools/checks/writes/tested-findings.ts:809 -->
+### Y50-17 Undotted column fallback
+- Kind: removal
+- Drop the empty property default in beyondKeys when passing structured names.
+- Places: tools/checks/writes/tested-findings.ts:809.
+- Proof: Filtered names must contain a dot at line 782. The other caller at line 609 gets names from columnsOf, which formats them with a dot at lines 580–585 and 831. An absent second part cannot arise.
+- Needs a step first: none.
+

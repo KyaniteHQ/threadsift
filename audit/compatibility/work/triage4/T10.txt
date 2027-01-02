@@ -1,0 +1,255 @@
+<!-- nearest known entries: R2-T10-3, T30-14, R1-T25-2 -->
+### P02-6 `not-configured` in `CliSelection`
+- Kind: removal
+- What / which older thing it serves: The type says that choosing a model and effort for a CLI can be refused as `not-configured`. Nothing returns that.
+- Places: `src/core/contract/ai-contract.ts:100`
+- Proof: `CliRunner.resolve` has one implementation, `SlottedCli.resolve` (`src/targets/node/slotted-cli.ts:94-124`). It returns a selection, `model-not-found` or `invalid-effort`. The `not-configured` of a CLI that is signed out comes from `signInRefusal` and `cliRefusal`, which do not use this type.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-2, T31-1, T08-11 -->
+### P10-2 First page of a table without a lower bound, for ids of 0 or less
+- Kind: removal
+- What / which older thing it serves: `after: null` differs from 0 only so that rows with `rowid` 0 or below are read. Commit 7091034e names the reason: "such as a stored image a format 1 Restore brought back with media id 0".
+- Places: `src/features/backup/core/export-pages.ts:104` (`after: number | null`), `:127` (`bounds`), `:137` (`after ?? from`), `:216`; `src/features/backup/core/export-slice.ts:49-53` (`resumedCursor`), `:234`, and the nullable `cursor` at `:35`, `:78`, `:97`, `:111`, `:127`, `:136`, `:213`
+- Proof: Every id that today's build gives starts at 1 (autoincrement, or a check `id = 1`), and a rowid that SQLite picks starts at 1. Restore refuses a primary key below 1 (`restore-cells.ts:41`), and `docs/architecture/export-backup-and-restore.md:39` says "No build gives an Item such an id". So `where rowid > 0` reads the same rows. The start of a table is then simply cursor 0, and the read-ahead can test for that. `resumedCursor`, which looks in the tally whether the table gave a row yet, has no other purpose. Nothing tests it.
+- Needs a step first: the owner checks that no exported table holds a row with `rowid < 1` (the count is one query for each table). Otherwise such a row would silently miss in his next Export.
+
+<!-- nearest known entries: T10-6, R1-T10-3, R2-T10-9 -->
+### P10-3 `topics` and `tags` are read before the other tables
+- Kind: removal
+- What / which older thing it serves: The first Export (706087d0, #396) fixed this order when nothing logged the changes made while it ran.
+- Places: `src/features/backup/core/export-records.ts:17` (`FIRST_TABLES`), `:42-47` (`STREAMS`)
+- Proof: The design text of 706087d0 already said "the order is not a parent order; a restore derives that from the foreign keys". `RESTORE_ORDER` (`restore-registry.ts`) still does that from the schema, and the change passes write every row again that changed meanwhile, in any order (`export-change-records.ts:10` walks `BACKUP_TABLES` directly). `STREAMS` is used only in `export-slice.ts`, which needs just the record tables before `item-files` and `changes`. `[...Object.keys(BACKUP_TABLES), ITEM_FILES_STREAM, CHANGES_STREAM]` does the same.
+- Needs a step first: none (the saved position is a name, not a number; an Export that runs during the update would skip or repeat tables, so stop it first)
+
+<!-- nearest known entries: T10-3, T10-3, R1-T12-1 -->
+### P10-10 A ready Export without a stored slice
+- Kind: removal
+- What / which older thing it serves: `storedZip` answers null when a run has no `generations`, and two callers treat that as "no such Export" or "copy not restorable". Only a row that another build finished, or a damaged one, can be `ready` like that.
+- Places: `src/features/backup/core/export-zip.ts:61`, `:65`; `src/features/backup/core/export-run.ts:119` (`stored === null ?`); `src/features/backup/core/copy-upload.ts:25` (`zip === null ||`)
+- Proof: `exportAdvanced` is the only write that makes a run `ready`. It gets its tally from `attemptSlice` (`export-job.ts:79-83`), which always adds the generation of the slice it commits, so a ready run has at least one. An impossible row should throw, as `readyStatus` in the same file does for a missing count (`export-run.ts:34-36`).
+- Needs a step first: none (Exports live 24 hours)
+
+<!-- nearest known entries: T10-1, T10-1, T10-5 -->
+### P10-13 File names that fit the pattern but are too long
+- Kind: unsure
+- What / which older thing it serves: An Export silently leaves out a stored file whose key matches the Item file pattern but is longer than a file name may be, or matches no pattern (b18827cf).
+- Places: `src/features/backup/core/export-items.ts:189`, `:199`, `:207` (`left-out`); `src/features/item-note/core/item-files.ts:102-104` (`unstorable`); related: `src/features/backup/core/restore-file-window.ts:44`, `src/features/backup/core/restore-files.ts:90`
+- Proof: Today's writers build a key from a job id, an attempt and a position, which never comes near 255 characters, and the stores refuse a longer name. `file === null` cannot happen for a named file: Restore accepts only keys that match the pattern (`holdsFileReference`). But that check does not test the length, so a hand-made zip can still bring in a row with an overlong key, which these branches then tolerate. If `holdsFileReference` refused such a key, all of them could go. The size cut (`cut`) is a separate guard and not part of this.
+- Needs a step first: none known
+
+<!-- nearest known entries: T10-11, R2-T10-2, T10-11 -->
+### P11-2 Sweep filter that spares files of another build (`isSweptKey`)
+- Kind: removal, my choice
+- What / which older thing it serves: the cleanup of `items/` skips every name that is not a post text or an image of today's form. It does so for an older build that runs after a newer one stored a new kind of file there (rollback).
+- Places: `src/core/compose/file-cleanup.ts:7,73` (`owned`), `src/core/contract/file-keys.ts:145-147` (`isSweptKey`); the reason is taught by the message in `tools/checks/lint/listed-file-deletes.ts` ("a newer build ... such as isSweptKey")
+- Proof: commit 2ab51b74, which added it, wrote in docs/architecture.md: "it leaves every other key under `items/` alone, so a release that stores a new kind of file there keeps its files when an older release is running". Today's only writers under `items/` are `src/features/item/core/post-text-files.ts:25`, `src/features/item/core/article-images.ts:163` and `src/features/item/core/made-picture.ts:75`. All use the `post-` or `img-` form, and a temporary file is judged by its final name, so the filter is always true. Restored files go to `objects/`. What protects a live file is `protectedKeys` (a row names it, or a running job owns it) and then `deleteUnreferenced`; both stay, and so does `finalKeyOf`. `itemFileOf` stays for Export and Restore.
+- What he loses: after a rollback the older build's sweep would delete files of a kind only the newer build knows. A file he put by hand into an `items/<id>/` folder under a valid key name would also be swept.
+- Note: the lint rule `listed-file-deletes` demands such a filter, so the call needs the rule's other form or an exemption like the one at `file-cleanup.ts:77`. The words "a newer build" in its message go too; "a Restore ... or a later write" are real reasons.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-1, R2-T10-2, T10-5 -->
+### P14-13 `unstorable` file keys in the plan of an Item's files
+- Kind: unsure
+- What / which older thing it serves: A row that names a file with a name too long for the store is treated as if it named none. No build here writes such a name; it came with the Restore and Export hardening (#899 to #1092), and its second user, the Obsidian copy, is gone (#1434).
+- Places: `src/features/item-note/core/item-files.ts:102-104,111`; the same rule in `src/features/backup/core/export-items.ts:199`, `src/features/backup/core/restore-files.ts:90`, `src/features/backup/core/restore-file-window.ts:44`; the looser check that lets the row in: `holdsFileReference` in `src/core/contract/file-references.ts:29-39`.
+- Proof: A key passes `isRestorableFile` and fails `parseFileKey` only when its run of digits makes the name longer than about 226 characters (`src/core/contract/file-keys.ts:12-14,80-91`). This build makes names of a job id, a generation and a position, so never. Only a hand-made Export reaches it, because Restore accepts the row and leaves the file out. If `holdsFileReference` also required `parseFileKey`, Restore would refuse that zip and all four places could go. This is a tolerance of hostile input, not support for a known older build, so the owner may also keep it.
+- Needs a step first: none if Restore refuses first; the owner's own rows cannot hold such a key.
+
+<!-- nearest known entries: T10-10, T07-4, T08-6 -->
+### P16-6 Browser entries under the Restore prefix in an unknown form are spared
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` checks the exact shape `<database>.<whole id>` and returns `undefined` for anything else, so that entering a library leaves entries of another build's shape alone. It is what remains of #857 (5165a806), which told the keys "in the forms it writes" from the older keys without a database.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-20`; `web/src/data/library-switch.ts:15-19` (`owner !== undefined`).
+- Proof: The only writer of the prefix is `writeFingerprint` through `keyOf` (`web/src/data/library-entries.ts:22-33`), with a database name and a numeric id, so every branch that returns `undefined` for a prefixed key is unreachable. Keys without the prefix still need to be skipped. What remains is: remove a key that has the prefix and does not start with `threadsift.restore.<database>.`.
+- Needs a step first: none. Any old entry in the owner's browser is removed by the simpler rule.
+
+<!-- nearest known entries: T10-11, T10-12, T10-11 -->
+### P17-6 Lint message that protects files of "a newer build"
+- Kind: removal, my choice
+- What / which older thing it serves: The message of the rule `listed-file-deletes` gives "a newer build" as one reason why a listing can hold a file that must not be deleted. That is the case of an older build that runs after a newer one.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109` (the words "a newer build"). Linked code outside this share: `isSweptKey` in `src/core/contract/file-keys.ts:145-147` and its filter in `src/core/compose/file-cleanup.ts:73`.
+- Proof: The other two reasons in the message, a Restore and a later write, are current, so the rule stays and only these words go. The filter `isSweptKey` spares files under `items/` that are neither a post text nor an image. I found no writer of another kind in today's build, so its effect seems to be to spare the files of another build; I did not trace every caller of the file store, so treat the filter as unsure.
+- What he loses: if he drops the filter too, a build that runs after a rollback would delete files of a kind that only the newer build knows.
+- Needs a step first: none for the words. For the filter: look whether `items/` holds files of other names.
+
+<!-- nearest known entries: T10-4, T08-6, R2-T10-9 -->
+### P23-9 `supersededTasks` at the end of a Restore (`oldTasks`)
+- Kind: removal
+- What / which older thing it serves: AI tasks that came back from the zip. Since d912940c a zip holds no `ai_tasks`.
+- Places: `src/features/backup/core/restore-finish.ts:3,35`
+- Proof: 5edeb461 (#998) added the line when `ai_tasks` was in the backup list (`backup-tables.ts:164` at that commit). It is not in `BACKUP_TABLES` today. The start deletes every AI task in the same batch that takes the hold (`restore-start-clearing.ts:18`), and the only insert, `openedAiTask`, runs through `heldBatch` (`src/features/ai/core/ai-task-writes.ts:38`), which the hold refuses. So no open task can exist at the finish.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-6, T10-14, T10-14 -->
+### P23-10 `line` in the cursor of the `tables` phase
+- Kind: removal
+- What / which older thing it serves: no reader at all. The line number is counted, saved and read back, and nothing uses it.
+- Places: `src/core/contract/restore-contract.ts:175,181` (`CursorSchema`, `START_CURSOR`); `src/features/backup/core/restore-records.ts:34,54,73,165`
+- Proof: in `tablesUnit` the value only goes from `cursor.line` to `next.line`. `offset` alone places the next read, and it grows with every unit, so the comparison of cursors in `stillAt` and `unitFence` does not need `line` either. The `line` of `CheckCursorSchema` is another field and is needed, for the row count and the error text.
+- Needs a step first: finish or cancel a running Restore (an unknown key in an old cursor is ignored, so this is only a precaution)
+
+<!-- nearest known entries: T10-14, T10-6, T10-14 -->
+### P23-11 The record file's `table`, `start` and `size` in the cursor
+- Kind: removal
+- What / which older thing it serves: a Restore that continues under a build with another table order. The stored description is compared with what the zip holds at that place.
+- Places: `src/core/contract/restore-contract.ts:168,173` (`EntrySchema`, `entry`); `src/features/backup/core/restore-records.ts:34-37,46-55,65-74,156,163`
+- Proof: the position follows from the manifest, the zip and `RESTORE_ORDER` (`restore-record-entries.ts:35-56`). The parts of a started Restore never change, because every part key is versioned and the trigger `restores_update_guard` freezes `part_manifest`. So inside one build the same position always names the same file, and "The cursor names another record file than the zip holds at its place" cannot be thrown. The stored values also save no read, because `opened` reads the local header on each unit anyway. Something in the cursor must still say "this file is begun", such as `offset`, plus moving to `file + 1` at its end.
+- Needs a step first: finish or cancel a running Restore
+
+<!-- nearest known entries: T10-7, T10-8, T10-19 -->
+### P23-12 `restores.created_at` and the comparisons with it
+- Kind: removal
+- What / which older thing it serves: a second identity check behind the id. Its only other reader was the status field `createdAt`, which an earlier release dropped (CHANGELOG: "The status of an Export or a Restore drops `createdAt` and `finishedAt`").
+- Places: `src/core/schema/restore-tables.ts:50`; `src/features/backup/core/restore-lifecycle.ts:77,97,105,118,143` (`sameUpload`, `restoreCreated`, `partSelected`, `uploadCancelled`); `migrations/0000_library.sql` table `restores`; `test/restore-lifecycle.test.ts:313,322`; `test/restore-fixtures.ts:182`; `test/restore-upload.test.ts:79` (`updated_at > created_at`); three more test inserts (`test/migration-fixtures.ts:59`, `test/tidy-opening.test.ts:112`, `test/x-withdraw-fixtures.ts:12`)
+- Proof: `id` is `AUTOINCREMENT`, no code updates `created_at`, and no code in `src` or `migrations` deletes a row of `restores`. So two reads with the same id always have the same `created_at` and the comparison is always true. The real race, a part that is replaced, is caught by `part_manifest`, and the state is checked by `movable`. All other uses of `run.createdAt` in the backup module belong to `exports`.
+- Needs a step first: none (the column goes with the new baseline)
+
+<!-- nearest known entries: T10-1, R2-T10-2, T07-1 -->
+### P23-15 The owner comparison in `restorable`
+- Kind: removal
+- What / which older thing it serves: a second check behind the one on each record. It once protected against rows that the check let through.
+- Places: `src/features/backup/core/restore-file-window.ts:42` (`file.itemId !== String(owner)`)
+- Proof: the rows come from `NAMED_FILES`, so from `items.post_text_key` and `media.file_key`. During a Restore every such row comes from the zip, and `validFileReference` (`restore-registry.ts:210-215`) already refused each record whose key names another Item, before the first write. The hold keeps other writers out. `restorableFileOf` stays there for the file's kind and byte limit, and `parseFileKey` stays because it rejects an overlong name that the first check lets through.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-8, T06-1, T10-19 -->
+### P23-16 `partBytes` in the answers and as a parameter of `partsOf`
+- Kind: removal, my choice
+- What / which older thing it serves: a client whose own part size differs from that of the Instance, such as a tab of another build.
+- Places: `src/core/contract/restore-contract.ts:245,281,283-284`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/http/restore-routes.ts` (201, 204 and 413 texts, `partBytes: created.partBytes`); `src/features/backup/http/restore-route-text.ts:93`; `web/src/settings/restore-upload.ts:31,42,79-86,111-113`; `test/restore-fixtures.ts:37-43`
+- Proof: the value is always the constant `RESTORE_PART_BYTES`. The web app already depends on that constant before any answer: `createRestore(file.size, partsOf(file.size))` uses the default, and another size gives 400 `wrong-parts`. So for the same build the sent value adds nothing. No document outside the OpenAPI text names it.
+- What he loses: a script that uploads with the owner's session would read the size from the OpenAPI text instead of from the answer.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-7, T04-6, T10-4 -->
+### P24-8 `parts_released` set on a refused Start
+- Kind: removal
+- What / which older thing it serves: Start marks the parts of a refused Restore as released, and a trigger demands it. Nothing reads that mark on a `failed` Restore.
+- Places: `src/features/backup/core/restore-lifecycle.ts:137` (`partsReleased: true`), `:59` (`partsReleased` in `MoveSetting`); the line `OLD.state = 'uploading' AND NEW.state = 'failed' AND NEW.parts_released = 0` in `restores_update_guard` (`migrations/0000_library.sql:1217`); `test/restore-lifecycle.test.ts:107`
+- Proof: The column has three readers: `KEPT_FOR_RESUME`, `unresumablePartsReleased` (both in `restore-lifecycle.ts`) and `holdingParts` (`restore-parts.ts:43`). Each also requires the state `paused`, and no move leads from `failed` to `paused`. The sweep deletes parts of a `failed` Restore because of its state. A Restore that fails in the check phase does not set the mark either.
+- What stays: the column and its use for `paused`, where it stops a Resume while the sweep deletes the parts.
+- Needs a step first: none; the trigger changes with the new baseline.
+
+<!-- nearest known entries: T10-8, T10-19, T06-1 -->
+### P24-10 `partBytes` in the answers of the Restore API
+- Kind: removal, my choice
+- What / which older thing it serves: The server tells the client the part size, so that a page of one build could upload to a server with another part size. Within one build both sides import the same constant `RESTORE_PART_BYTES`.
+- Places: `src/core/contract/restore-contract.ts:245,281,283` (status field, `StartedRestoreSchema`, second parameter of `partsOf`); `src/features/backup/core/restore-upload.ts:17,45`, `src/features/backup/core/restore-state.ts:133`; `src/features/backup/http/restore-routes.ts:63,99,108,183`, `src/features/backup/http/restore-route-text.ts:93`; `web/src/settings/restore-upload.ts:31,42,58,79,85,111-113`; `test/restore-upload.test.ts:66-77`
+- Proof: The web app already calls `partsOf(file.size)` with its own constant before it knows the answer (`web/src/settings/restore-upload.ts:69`), and the server refuses any other count with 400. So a page with another part size works only when both sizes happen to give the same count. The server stores no part size either, so it does not help an upload that crosses an update. The routes take only an owner session, so no agent token uses them.
+- What he loses: a script of his own that uses an owner session has to know the part size; the OpenAPI text can name the number.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-5, T10-7, R1-T04-2 -->
+### P24-12 Job numbers read from the file mapping of a Restore
+- Kind: unsure
+- What / which older thing it serves: At the end a Restore raises the job counter above the job numbers in the file names. It reads them twice: from the names that Items and pictures hold (`EMBEDDED_JOB_ID`) and from `item_file_objects` (`mappedJobId`). Commit 47cd2d3c added the second while the old and the new file layout were both supported.
+- Places: `src/features/backup/core/restore-sequences.ts:47-51`, `src/core/stored-files/item-file-objects.ts:207-210` (`mappedJobId`)
+- Proof: The mapping is filled from the same names (`NAMED_FILES`, `src/features/backup/core/restore-files.ts:28-35`), so normally the second read adds nothing. The sets can differ when the owner deletes an Item during the Restore, but a later job cannot use that Item's folder, because Item ids are not reused. Not proven: whether any write during the hold can drop a picture's row and keep its Item. `EMBEDDED_JOB_ID` stays; `test/restore-limits.test.ts` covers it.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T10-5, R2-T05-2, T06-1 -->
+### P30-3 `failed` in `useAnnouncement`
+- Kind: removal
+- What / which older thing it serves: the announcer of the library page could announce a failure for the removed Read state ("could not mark as read"). 8a450418 (#1005) removed the Read state and left the field at a constant.
+- Places: `web/src/kit/use-announcement.ts:5,8,11`; its only user is `web/src/app/LibraryScreen.tsx:42,56`
+- Proof: both writes set `failed: false`, and no other code can set the state. Before 8a450418 the same hook wrote `setAnnouncement({ text, failed })` from `toggleRead`. The hook can keep one string, and `LibraryScreen` passes `failed={false}` or the prop becomes optional. The type `Announcement` and the assertive branch of `web/src/kit/Announcement.tsx` stay, because `FieldAnnouncer.tsx:40` and `SequencedAnnouncement.tsx:102` pass their own `failed`.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-8, T10-19, T06-1 -->
+### P31-6 `partBytes` in the Restore answers
+- Kind: removal, my choice
+- What / which older thing it serves: a web app whose part size differs from that of the Instance, which only another build can have.
+- Places: `web/src/settings/restore-upload.ts:31,42,58,79,85,111-113`; `src/core/contract/restore-contract.ts:245` (`uploading`), `:281` (`StartedRestoreSchema`), `:283` (second parameter of `partsOf`); `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/http/restore-routes.ts:63,99,108,183`; `src/features/backup/http/restore-route-text.ts:93`; `test/restore-upload.test.ts:66-77`; `test/restore-fixtures.ts:37-43`.
+- Proof: both answers always carry the constant `RESTORE_PART_BYTES`, and no column stores a size. The browser already has the constant: `restore-upload.ts:69` counts the parts for the request with it before any answer arrives. Commit d912940c removed the stored `part_bytes` and kept the field "because the browser cuts the zip with it", but the browser can cut with the constant. The checks `wrong-parts` and `wrong-length` stay and refuse a mismatch.
+- What he loses: a script that uploads a zip by hand reads the size from the API description instead of the answer, and a later change of the size breaks an upload from a tab opened before it.
+- Needs a step first: none (finish or cancel an open upload before the update)
+
+<!-- nearest known entries: R1-T10-3, T10-6, R1-T29-2 -->
+### P36-5 Unused `start` handed to `zip64Placement`
+- Kind: removal
+- What / which older thing it serves: the parameter object names `start`, which the function never reads. Its origin is the first version of the reader (ee2b375f), which did not read it either, so it serves no older build.
+- Places: `src/features/backup/core/zip-directory.ts:37` (`start: number` in `tail`), `:78` (`start` in the call)
+- Proof: the body uses only `tail.end` and `tail.bytes` (lines 39-45). The local `start` in `placementOf` (line 64) stays, because `bytesAt` needs it.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-17, T10-3, T10-1 -->
+### Q1-12 Fallback for a good Daily copy without `finished_at`
+- Kind: removal
+- What / which older thing it serves: No build that I could name; it is a dead branch.
+- Places: `src/features/backup/core/daily-copy-status.ts:56` (`good.finishedAt ?? good.createdAt`)
+- Proof: A copy can become `good` only after its run is `ready`, and `exportAdvanced` sets `ready` and `finishedAt` in one update (`src/core/export-runs/export-state.ts:95`). The type is nullable, so the line then needs a check that throws.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-7, R2-T08-1, T08-6 -->
+### Q10-11 `restoreStarted` takes its condition as a parameter
+- Kind: removal, my choice
+- What / which older thing it serves: The condition once joined "library is empty" with "the vault is idle" (#1434).
+- Places: `src/features/backup/core/restore-lifecycle.ts:125-134` (`ready`); `restore-start.ts:37`; `test/restore-lifecycle.test.ts:100,318,323-324`.
+- Proof: The only product caller passes `EMPTY_LIBRARY`. The tests pass other values. The condition itself stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-1, R1-T24-1, T02-3 -->
+### Q10-21 `unstorable` file keys in the notes
+- Kind: unsure
+- What / which older thing it serves: A stored file whose key is too long for a file name.
+- Places: `src/features/item-note/core/item-files.ts:102-112`; `test/item-files.test.ts`.
+- Proof: Today's build writes only short keys, so only a hand-made zip seems to bring one. I did not prove that every writer of a key is that short.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-6, T10-14, T10-14 -->
+### Q2-4 `line` in the cursor of the Restore phase `tables`
+- Kind: removal
+- What / which older thing it serves: the number of lines already read is written, parsed and added up, and nothing uses it. Left over from the first Restore (ee2b375f), whose error messages and passes needed it.
+- Places: `src/core/contract/restore-contract.ts:175` (`CursorSchema.line`), `:181` (`START_CURSOR`); `src/features/backup/core/restore-records.ts:34,54,73,165`.
+- Proof: a grep of `.line` in `src/features/backup` gives only `restore-records.ts:54,165`, where it is passed on, and `restore-check-scan.ts`, which has its own cursor (`CheckCursorSchema.line`, used for messages and row counts). `offset` alone moves the cursor and makes each step differ.
+- Needs a step first: none (an open Restore of the previous build still parses, because the schema is not strict).
+
+<!-- nearest known entries: T10-6, T10-14, T10-14 -->
+### Q2-5 `entry` in the same cursor, compared with the zip again
+- Kind: removal
+- What / which older thing it serves: the cursor stores the table, start and size of the record file beside its position, and `opened` throws "The cursor names another record file than the zip holds at its place" when they differ. They can differ only when another build orders the record files differently in the middle of a Restore.
+- Places: `src/core/contract/restore-contract.ts` `EntrySchema`, `CursorSchema.entry`; `src/features/backup/core/restore-records.ts:36-76` `opened`. It came with 2cb3b796, which added the second Export format.
+- Proof: the selected parts are frozen after Start (`part_manifest` changes only in `uploading`) and the order comes from the manifest and `RESTORE_ORDER`, so within one build the position gives the same table, start and size. No test covers the error. The position, the offset and one value that says "file begun" are enough.
+- Needs a step first: no Restore may be open when he updates.
+
+<!-- nearest known entries: T10-1, T10-5, T10-2 -->
+### Q2-16 File names that Restore accepts and the file store cannot hold
+- Kind: removal
+- What / which older thing it serves: `isRestorableFile` takes post text and image names with any number of digits, and several places then ask `parseFileKey(key) === null` to leave out a name that is too long to store. 7091034e added this for "a stored post text or image whose key the file store cannot hold", when a format 1 zip could leave such a name in the library.
+- Places: `src/features/item-note/core/item-files.ts:102-113` (`unstorable`); `src/features/backup/core/export-items.ts:199`; `restore-file-window.ts:44`; `restore-files.ts:90`; patterns `POST_TEXT` and `IMAGE` in `src/core/contract/file-keys.ts`.
+- Proof: today's names are `post-<job>-<attempt>.md` and `img-<id>-<number>-<position>.<type>`, far under the limit of `FILE_NAME_MAX`. Only an invented zip can hold a longer one. When the check of a Restore refuses such a name as `format` (through `holdsFileReference` in `src/core/contract/file-references.ts`), the later special cases have no input.
+- Needs a step first: bound the digits in the two patterns, so that the refusal is in one place.
+
+<!-- nearest known entries: T10-7, T04-8, T04-7 -->
+### Q2-18 The creation time of a Restore as part of its identity
+- Kind: removal
+- What / which older thing it serves: `sameUpload`, `partSelected` and `uploadCancelled` compare `restores.created_at` beside the id. It came with 47cd2d3c, which had to tell versioned and older uploads apart.
+- Places: `src/features/backup/core/restore-lifecycle.ts:77,105,118,143`; with them column `restores.created_at` (`:97`), which has no other reader.
+- Proof: the id is `AUTOINCREMENT`, no statement deletes a row of `restores`, and nothing changes `created_at`. Equal ids therefore always have equal times. I cannot prove the old purpose; the comparison is dead in any case.
+- Needs a step first: none (the column goes with the next schema change).
+
+<!-- nearest known entries: T10-10, T21-5, T30-20 -->
+### Q3-9 Key forms of `threadsift.restore.*` that no build writes
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` takes a key apart and returns `undefined` for other shapes, and `entering` then leaves those keys alone. Commit 5165a806 added it to tell the older `threadsift.restore.<id>` from `threadsift.restore.<database>.<id>`.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-20` (`databaseOfKey`), `web/src/data/library-switch.ts:15-19`
+- Proof: `keyOf` (`library-entries.ts:22-24`) is the only writer, with a non-empty database name without a dot and a numeric id. So every key is either of the current database or of another one. A switch can remove every key that starts with the prefix and not with the prefix plus the current database, which needs no parsing.
+- Needs a step first: none. Older keys then go at the next switch, and they already go at sign-out (`isLibraryEntry`).
+
+<!-- nearest known entries: T10-8, T28-2, T28-4 -->
+### Q3-18 `id` in the web app manifest
+- Kind: removal, my choice
+- What / which older thing it serves: `"id": "/"` keeps the installed app the same app if `start_url` changes one day.
+- Places: `web/public/manifest.webmanifest:2`
+- Proof: Without `id` the browser uses `start_url`, which is also `/`, so today nothing changes. He loses the protection: after a later change of `start_url`, an installed app would count as another app.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-10, R1-T31-3, T10-8 -->
+### Q8-10 Library entries in the browser with another key form
+- Kind: removal
+- What / which older thing it serves: keys from before #857 (5165a806), which named no database. That commit deleted "the older keys without a database".
+- Places: `web/src/data/library-entries.ts:7` `WHOLE_ID`, `:12-20` `databaseOfKey` (the `undefined` result for an odd form); `web/src/data/library-switch.ts:16-18` (`owner !== undefined`).
+- Proof: `keyOf` is the only writer of `threadsift.restore.` and always writes `<database>.<id>`. So every key under the prefix has an owner, and "starts with the prefix but not with `<prefix><database>.`" is enough to delete the entries of another library. Sign-out already deletes by prefix alone.
+- Needs a step first: none; an old key would also be deleted by the simpler rule.
+

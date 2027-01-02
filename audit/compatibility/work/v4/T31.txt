@@ -1,0 +1,139 @@
+## Covered
+- P02-19 -> T31-17
+- P06-6 -> R1-T31-4
+- P06-7 -> T31-14
+- P07-14 -> T31-5
+- P08-6 -> T31-22
+- P11-1 -> T31-22
+- P12-1 -> T31-22
+- P13-4 -> T31-17
+- P18-1 -> T31-22
+- P19-2 -> T31-20
+- P19-6 -> T31-3
+- P21-5 -> T31-10
+- P21-6 -> T31-7
+- P21-9 -> T31-9
+- P21-10 -> T31-11
+- P24-13 -> T31-21
+- P30-1 -> T31-6
+- P31-10 -> T31-6
+- Q10-15 -> T31-20
+- Q10-16 -> T31-22
+- Q14-5 -> T31-20
+- Q14-6 -> T31-22
+- Q14-7 -> T31-23 (the same 30 names)
+- Q14-11 -> T31-13
+- Q3-17 -> T31-6
+- Q6-7 -> T31-20
+- Q6-8 -> T31-22
+- Q7-16 -> T31-20
+- Q8-11 -> T31-20
+- Q9-21 -> T31-22
+- Q9-22 -> T31-20
+- Q9-23 -> T31-23 (24 of its 30 names)
+
+P16-9, P21-7, P26-8 and P30-2 are covered except for one point each, see below.
+
+## Changes to known entries
+### CHANGE T31-1
+- From: P30-2
+- Add places: none
+- Correct: the entry says "No older version is known" and "Step first: none". Both are wrong. The calculation was written for a Topic with a negative id that a Restore had brought in. 5218ebc4 (2026-12-24, #1140) added it together with `test/topic-color-restore.test.ts`, whose case "gives a Topic whose number is negative in a Restore one of the eight colours in every answer" used the ids -1, -2, -8 and -9. 28bc8046 (2026-12-24, #1162) deleted that test. Until 581dbaf8 (2026-12-26, #1317) Restore checked only the upper limit of an id. That commit added `cell >= 1` (today `src/features/backup/core/restore-cells.ts:41`). So a library that was restored before 26 December can still hold such a Topic. For one with a negative id that is not a multiple of 8, the shorter formula gives a negative colour. `TopicColorSchema` allows only 0 to 7, in the Item, in the filter counts and on the Highlights page (`src/core/contract/digest-fields.ts:14`, `filter-counts-contract.ts:12`, `highlights-page-contract.ts:17`).
+- Verdict changes to: delete after a step
+- Step first: run `select count(*) from topics where id < 1` on each Instance. It must give 0. This is one of the 20 checks that T10-2 already asks for, so one run settles both. A Topic below 1 needs a new id, also in `items.topic_id`, before the change.
+- Goes before or with: after the check of T10-2
+
+### CHANGE T31-6
+- From: P26-8
+- Add places:
+  - `design/system/settings-table.ts:53` (`look: false` of `SORT`): delete. Nothing reads it. The only reader of `look` filters `LOOK_ROWS`, which does not hold `SORT` (`web/src/look/use-settings.ts:136`).
+  - `design/system/settings-table.ts:18` (`Row.look`): make it optional (`look?:`)
+  - `web/src/look/use-settings.ts:136`: write `({ look }) => look === true`, or the lint rule `strict-boolean-expressions` fails
+- Correct: the typecheck does not guard `rootAttributes` (`design/system/settings.ts:75-82`). If `attribute` becomes optional and this function is left as it is, `tsrs` reports only `use-settings.ts:49,52`, and the app root would get an attribute named `undefined`. So the skip there must not be forgotten. With `flatMap` there and a skip in `usePageAttributes`, `pnpm run typecheck` and `test/look-routes.test.ts` pass.
+- Verdict changes to: unchanged (delete now). The `look` part is optional; it only removes a value that nobody reads.
+
+### CHANGE T31-16
+- From: P16-9 (its place `web/src/library/library-gallery.css:22` is covered)
+- Add places: none. `web/src/access/door.css:10` (`--acc-hover`) **stays**.
+- Correct: nothing in the entry is wrong. The candidate says that nobody reads `--acc-hover`, but it searched only `web/` and `extension/`. `design/system/components.css:24-25` reads it for a hovered `.btn-acc`. Such buttons stand on the sign-in and setup screens, inside `.door` (`web/src/kit/AuthShell.tsx:7`), for example `web/src/access/StartStep.tsx:23`. Without `door.css:10` they would take the hover colour of the page instead of that of the band. In the Gallery Library the coloured parts hold no button, so the entry's removal there is right.
+- Verdict changes to: unchanged (delete now)
+
+### CHANGE T31-8
+- From: P21-7 (its three `word-spacing` lines are covered)
+- Add places: none here. The entry leaves the `letter-spacing: normal` lines of `.md` and `.hl-quote` open; R3-T31-3 below settles them.
+- Verdict changes to: unchanged (delete now)
+
+## New entries
+
+**How R3-T31-1 to R3-T31-5 were tested.** All were made at once in a copy, now deleted. `pnpm run typecheck`, `oxlint` and `oxfmt --check` on the changed folders, `build:web`, and `test/openapi.test.ts` and `test/look-routes.test.ts` pass. The lint gave one error, which belongs to the change of T31-6 above and is described there. The built stylesheets differ only in the deleted rules and lines. The pages were not drawn in a browser, and the live check of X was not run; for those the proof is the code.
+
+### R3-T31-1 The magnifier icon `search`
+- Verdict: delete now
+- Merged from: P14-10
+- What it is, and which older thing it serves: the drawing of a magnifier that stood in the search field of the earlier look.
+- Places:
+  - `web/src/kit/Icon.tsx:20` (`PATHS.search`): delete
+- Proof: `Icon` accepts only the names of `PATHS`, and the typecheck passes without this one. So no use names it, also not through the variables in `ReaderActions.tsx`, `PasteCard.tsx`, `ItemRowParts.tsx` and `SourceSign.tsx`. 0e6a2d3b (2026-11-07, #62) added `name="search"`; 5218ebc4 (2026-12-24, #1140) removed its last use. Every other name in the list has a user.
+- What you tried to save it: the search field of today (`web/src/kit/SearchField.tsx:55,59,70`). Its two values `"search"` are the input type and the key hint of a phone keyboard, and its one icon is `close`. The Extension does not use this component.
+- Must keep working, and how to check it: the other icons; the typecheck names any that is missing.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1
+
+### R3-T31-2 Undoing capital letters in the facts of a GitHub repository
+- Verdict: delete now
+- Merged from: P21-8
+- What it is, and which older thing it serves: labels were once in capitals with wide spacing. The labels of the repository facts (stars, language, licence) undo that, but the general label is no longer drawn so.
+- Places:
+  - `web/src/reader/reader.css:437-440` (`.repo-stats .label`): delete the rule
+- Proof: `.label` has `letter-spacing: 0` and no `text-transform` (`design/system/components.css:16`). The line deleted here is the only `text-transform` in `web`, `design` and `extension`. No other rule for `.label` sets a letter spacing (`page-parts.css:54`, `library.css:192`, `library-layouts.css:31,33,64`). 5218ebc4 (2026-12-24, #1140) changed `.label` from `text-transform: uppercase` to today's form and added this rule in the same commit.
+- What you tried to save it: the four Styles, which set nothing of this on `.label`; inherited capitals, which no element around the facts has.
+- Must keep working, and how to check it: `.repo-stats` and `.repo-stats dd` beside it stay. Open an Item from GitHub: the labels look the same.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 4
+
+### R3-T31-3 Two `letter-spacing: normal` lines in the Reader that reset nothing
+- Verdict: delete now
+- Merged from: P21-7 (its second part)
+- What it is, and which older thing it serves: the post text and a quote in the Highlights list reset their letter spacing to normal, which it already is. No older version is known that needed it. 5218ebc4 (2026-12-24, #1140) wrote both lines, each beside a `word-spacing: 0` that did serve the Style Ink (T31-8).
+- Places:
+  - `web/src/reader/post-text.css:7` (`.md`): delete the line
+  - `web/src/reader/reader.css:627` (`.hl-quote`): delete the line
+  - `web/src/reader/post-text.css:97` (`.il-code`): **stays**, because code can stand in a heading, and headings have a spacing
+- Proof: every `letter-spacing` in `web` and `design` was looked at. All sit on headings, titles, the word mark, the look button, two buttons that inherit it, and quotes of the Highlights page (`.hp-quote`, another class). The utility `tracking-heading` is used only on two headings of Settings. `.md` is drawn once (`web/src/reader/PostText.tsx:55`) and `.hl-quote` three times (`HighlightList.tsx:56,62`, `HighlightAction.tsx:158`), none inside such an element. No rule of their own sets another value either.
+- What you tried to save it: the button around a quote in the Highlights list. A browser already gives a button the normal letter spacing. `docs/architecture/web-app.md:29` warns that any spacing but 0 turns effects of the code face off; the inherited value is 0.
+- Must keep working, and how to check it: `text-align: start` in `.hl-quote` stays, because a button centres its text. `letter-spacing` in `.md` headings (`post-text.css:34`) stays.
+- Step first: none
+- Goes before or with: T31-8 edits the same two rules
+- Rough lines that go: 2
+
+### R3-T31-4 The space between the Highlights list and the Note, which no longer has an effect
+- Verdict: delete now (or repair it, see the note)
+- Merged from: P21-11
+- What it is, and which older thing it serves: two rules for a Note that stands directly after the Highlights list. Since 28 December a message region stands between the two, so the rules match nothing.
+- Places:
+  - `web/src/reader/reader.css:609-611` (`.rd-hl + .rd-nt`): delete
+  - `web/src/reader/reader-layouts.css:347-349` (the exception for Gallery): delete
+- Proof: `.rd-hl` is drawn only in `web/src/reader/HighlightList.tsx:92`. After it, the component always draws `AlertRegion` (`:106-109`), and `AssertiveNote` always gives a `div`, also without a message (`web/src/kit/Alert.tsx:20-28`). The Note follows that `div` (`web/src/reader/ReaderMine.tsx:33-38`). The rules came with 5218ebc4 (2026-12-24, #1140). 5122ec31 (2026-12-28, #1389) moved the region from before the list to after it, so that a message does not push the list down.
+- What you tried to save it: the visitor view of the demo, the empty list and a list that failed. The region is there in each. The other element with the class `rd-nt`, the box for pasted text (`PastedText.tsx:85`), does not stand near the list.
+- Note: this is not support for an older version, and the lost space was probably an oversight. Deleting changes nothing on the screen of today. To get the space back, write `.rd-hl ~ .rd-nt` in both places instead. That is a repair and not part of this clean-up.
+- Must keep working, and how to check it: the order list, message, Note stays.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 6
+
+### R3-T31-5 Three fallbacks for a missing value that is never missing
+- Verdict: delete now (small; behaviour does not change)
+- Merged from: Q14-16
+- What it is, and which older thing it serves: no older version. Each is a second path that no input can reach.
+- Places:
+  - `src/http/served-document.ts:97` (`servedDocument`): `document.paths ?? {}` becomes `document.paths`
+  - `src/http/served-document.ts:108`: `methods?.[method]` becomes `methods[method]`
+  - `smoke/x-live-flow.ts:86` (`shownPost`): `(paragraph.textContent ?? "").trim()` becomes `paragraph.textContent.trim()`
+- Proof: `document.paths` is set from `Object.fromEntries` at `:87-89` of the same function, and nothing changes it before `:97`. `methods` is a value from `Object.entries` of that object, which the API library builds from the app's own routes. `paragraph` is checked for null one line above, and the text of an element is always a string. The typecheck, which runs with `noUncheckedIndexedAccess`, passes without all three.
+- What you tried to save it: an answer of X without text in the paragraph. `linkedom` gives `""` for an empty `<p>` (tried). Hostile input cannot reach the first two, because they read only the app's own routes.
+- Must keep working, and how to check it: `document.paths ?? {}` at `:88` stays; it reads the answer of the library, where the field is optional. So do `operation.responses?.` at `:112-113` and the test for a missing operation at `:109`. `test/openapi.test.ts` passes.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 3

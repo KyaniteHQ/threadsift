@@ -1,0 +1,140 @@
+### V43-1 AI settings revision on the wire
+- Kind: removal
+- Drop the GET and PUT response field revision left by OpenRouter Connect and the former model list.
+- Places: src/features/ai/core/ai-settings.ts:39 aiView, src/core/contract/ai-settings-contract.ts:111.
+- Proof: 6a584e54 removed both web consumers, including the revision sent to start Connect. The present form reads choices at web/src/settings/use-ai-fields.ts:102 and saves without this field at web/src/settings/use-ai-form.ts:127. Internal revisions still guard saves and jobs at src/features/ai/core/ai-settings.ts:84 and src/features/ai/core/ai-tasks.ts:72.
+- Needs a step first: update the shared schema and reload old tabs that require the field.
+
+### V43-2 Unread Reddit text save result
+- Kind: removal
+- The successful PUT returns an unused itemRevision, including a database read solely for that reply.
+- Places: src/features/item/http/pasted-text-routes.ts:30,56, src/features/item/core/pasted-text.ts:31,76,129,143.
+- Proof: web/src/data/keeping-api.ts:84–102 uses only HTTP status. Edit and removal reload detail at web/src/reader/PastedText.tsx:52,142. Keep the input revision, stale-write refusal, identical-text retry and shared response schema for Highlight deletion (web/src/data/keeping-api.ts:77).
+- Needs a step first: none. Keep the success status or update tests asserting 200.
+
+### V43-3 Unused X token refusal status
+- Kind: removal
+- Drop upstream status from token Save and Verify replies only.
+- Places: src/features/x/core/x-api-token.ts:127,192–214, src/core/contract/x-api-contract.ts:163–184, test-worker/built-worker.test.ts:22,165,172.
+- Proof: web/src/settings/use-x-token-form.ts:71,126–129 uses the refusal kind on Save and reason on Verify. The Worker tests assert the field to distinguish 302 from network failure. Keep the redirect and 530 checks, testing exact status at the network boundary. Internal status feeds src/features/x/core/x-api-usage.ts:62.
+- Needs a step first: separate wire and internal types, update web parsing and reload old tabs.
+
+### V43-4 Impossible X token Save reasons
+- Kind: removal
+- Save advertises every X API refusal even though only secret-missing can occur.
+- Places: src/features/x/core/x-api-token.ts:123–142 saveXApiToken, src/core/contract/x-api-contract.ts:178.
+- Proof: Save only seals, writes, wakes jobs and reads settings. It never asks X. The route documents the single refusal at src/features/x/http/x-api-routes.ts:68 and the UI assumes it at web/src/settings/use-x-token-form.ts:71. Keep Verify's separate failures.
+- Needs a step first: none.
+
+### V43-5 Successful X answer treated as refusal
+- Kind: removal
+- The last api-refused fallback in refusalOf can only run for an OK answer.
+- Places: src/features/x/core/x-api-answer.ts:81–84.
+- Proof: src/features/x/core/x-check-lookup.ts:41–49 returns early on OK. The other caller at src/features/x/core/x-check-wire.ts:72–81 returns early for every answered 2xx. Only answered 200 produces OK at src/features/x/core/x-api-request.ts:108 and src/features/x/core/x-api-answer.ts:60. Preserve genuine refusals and limited responses.
+- Needs a step first: none.
+
+### V43-6 Token setup failures after sending an X request
+- Kind: removal
+- Remove secret-missing and not-configured from the transport refusal type and their mappings at both the root and subsequent steps.
+- Places: src/features/x/core/x-api-answer.ts:41,91–94, src/features/x/core/x-api-steps.ts:16–18,35–36.
+- Proof: src/features/x/core/x-reader.ts:60–64 deals with absent or unreadable credentials before dispatch. The run carries the opened token throughout (src/features/x/core/x-api-read.ts:104). Neither answerOf nor the synthetic errors in src/features/x/core/x-api-request.ts:46,103 produce setup reasons. Keep setup notes at src/features/x/core/x-reader.ts:32 and local token checks in Verify.
+- Needs a step first: none.
+
+### V43-7 Rate limit converted to network failure
+- Kind: removal
+- Drop the api-rate-limited case in concludedOfRefusal and exclude it from the transport's refused variant.
+- Places: src/features/x/core/x-api-answer.ts:38–41,69–75,96, src/features/x/core/x-api-steps.ts:16–18.
+- Proof: An ordinary 429 produces limited. Before the root it waits, afterwards it ends with a stopped-read note (src/features/x/core/x-api-steps.ts:122–133,31–32). The only other direct call passes api-answer-refused at src/features/x/core/x-api-stored.ts:21. Keep the explicit rate-limit ending and Verify and check reasons.
+- Needs a step first: none.
+
+### V43-8 Discarded root lookup state
+- Kind: removal
+- The synthetic refused state for a null lookup is never read.
+- Places: src/features/x/core/x-api-steps.ts:70–72 rootStep.
+- Proof: The next condition short-circuits on that same null before evaluating state. Return ANSWER_REFUSED immediately for null and still check rootState for mismatched ids or absent posts (src/features/x/core/x-api-posts.ts:170–178).
+- Needs a step first: none.
+
+### V43-9 Missing batch result treated as a limits conflict
+- Kind: removal
+- The optional call and empty-array fallback in saveXApiLimits serve a guard this caller never sets.
+- Places: src/features/x/core/x-api-token.ts:177–185.
+- Proof: src/core/jobs/job-waiting.ts:160–181 defaults held to SQL 1. Only a failed write guard yields null (src/core/kernel/guards.ts:25–37,109–116). The supplied when controls wakeups only. The named RETURNING statement gives an array and missing batch results throw (src/core/kernel/batch-results.ts:11–21). Keep the real empty-array conflict and previous-limit check.
+- Needs a step first: none.
+
+### V43-10 Two redundant missing-owner branches during Restore
+- Kind: removal
+- Both right-hand snapshot.itemId === null checks are unreachable after their left-hand tests.
+- Places: src/features/item/core/highlight-restored.ts:20,39.
+- Proof: Restore takes its snapshot through src/features/item/core/highlight-anchoring.ts:54–69,115. A missing owner always produces zero Highlights, so !wanted and ids.length === 0 already hold (src/features/item/core/highlight-publish.ts:26). Narrow the snapshot once for typing. Keep handling a later missing row on the separate text read.
+- Needs a step first: none.
+
+### V43-11 Restore distinguishes two kinds of unavailable text
+- Kind: removal
+- Drop the separate no-item result, preserving the missing-row check and returning the same unavailable result as for withheld text.
+- Places: src/features/item/core/shown-text.ts:13–16,28, src/features/item/core/highlight-restored.ts:24.
+- Proof: d912940c removed the separate counts and handling for withheld text. The sole caller now treats every non-text result alike. The byte limit and snapshot guard remain necessary.
+- Needs a step first: none.
+
+### V43-12 Sign-in text split defaults
+- Kind: removal
+- Neither empty-string default in signedOutParts can be used.
+- Places: web/src/settings/ai-text.ts:153.
+- Proof: The two static sentences at web/src/settings/ai-text.ts:133,144 each include exactly one {command}. Both split parts are always strings. Keep the parts for web/src/settings/AiNotes.tsx:11.
+- Needs a step first: none.
+
+### V43-13 Return focus to a link outside the drawn rows
+- Kind: removal
+- Drop the second attempt to focus the same id through a DOM query after the row lookup misses.
+- Places: web/src/store/use-return-focus.ts:55.
+- Proof: The only caller passes the library pane (web/src/frame/use-reader-controls.ts:80, web/src/library/use-library-view.ts:61–67). Inside that pane the only relative Item links are row titles (web/src/library/ItemRowTitle.tsx:40), rendered from the same drawnRows at web/src/library/ListRows.tsx:60,73. Loading and failed lists render none. Keep the other focus targets and the independent layout-effect use at web/src/store/item-focus.ts:34.
+- Needs a step first: none.
+
+### V43-14 Blank heading for an unfiltered All view
+- Kind: unsure
+- The empty-string entry for All appears to have no normal empty-library use.
+- Places: web/src/store/view-text.ts:19,32.
+- Proof: With zero total the page bypasses the list (web/src/library/use-library-view.ts:87, web/src/library/LibraryPage.tsx:57). With all Items hidden locally, web/src/store/list-state.ts:71–77 preserves the rows for the emptiness check. A stale total across multiple page reads could still exceed the rows remaining after concurrent deletions. I could not rule out that race.
+- Needs a step first: check a paged All list with a stale first-page count, an empty last page and all loaded rows locally hidden.
+
+## Looked old but stays
+- src/targets/node/claude-code.ts:48,226–266, test/cli-sign-in.test.ts:65 and web/src/settings/ai-text.ts:51 cover independently installed CLI versions and failed probes. A saved recommendation can become unavailable after a restart (src/features/ai/core/ai-settings.ts:54–60).
+- src/core/compose/sweep.ts:15–23 and src/core/compose/sweep-cleanups.ts:10–12 handle ongoing retries, expiry and Restore. Current service failures populate counts displayed at web/src/library/service-text.ts:31–42.
+- src/core/contract/digest-failure.ts:16–17 covers exhausted jobs without a recorded refusal and current Exports taken mid-job (src/core/digest-state/digest-marker.ts:47, src/features/backup/core/restore-rewrites.ts:55).
+- src/features/ai/core/grok-bot-settings.ts:108 accepts an omitted key on an unchanged address from today's form at web/src/grok-bot/use-grok-bot-form.ts:85–88.
+- src/core/contract/pasted-text-contract.ts:13 allows undefined source because a thread update omits it (src/features/item/core/settle.ts:49–52). Reddit edits pass it explicitly.
+- src/features/item/core/search-link.ts:37 guards repeat inserts. fdecfec6 already removed the historical search backfill.
+- src/features/x/core/x-api-spend.ts:25,41 keeps post and user counts for concurrent reservation estimates and daily logs. The two paid-read windows serve different retry paths at src/features/x/core/x-owed-reads.ts:26 and src/features/x/core/x-source-reader.ts:27.
+- src/features/digest/core/digest-instructions.ts:35–36 uses an illustrative article with comments. Only X currently supplies comments (src/features/digest/core/digest-model-input.ts:21), but the example teaches the current fromComments output.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/store/use-return-focus.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/view-text.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/environment.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/claude-code.ts
+- read ~/.cache/threadsift-compat/src/test/cli-sign-in.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/ai-text.ts
+- read ~/.cache/threadsift-compat/src/PRODUCT.md
+- read ~/.cache/threadsift-compat/src/docs/architecture/fetchers.md
+- read ~/.cache/threadsift-compat/src/docs/demo-library.md
+- read ~/.cache/threadsift-compat/src/docs/guides/x-api-token.md
+- read ~/.cache/threadsift-compat/src/src/core/compose/sweep-cleanups.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/sweep.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/what-waits.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/digest-failure.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/official-box.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/pasted-text-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/waiting-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-read-note.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-settings.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-instructions.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-restored.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/publish-sequence.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/search-link.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/shown-text.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/pasted-text-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-answer.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-read.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-spend.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-steps.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-token.ts

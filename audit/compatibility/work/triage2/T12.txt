@@ -1,0 +1,82 @@
+<!-- nearest known entries: T12-1, T24-5, T02-3 -->
+### P03-1 Lookup of a YouTube Item under other stored spellings
+- Kind: removal
+- What / which older thing it serves: Every lookup of a link also searches the Items stored under another spelling of a YouTube address (`m.youtube.com/watch?...`, or a query that is dropped today), and picks the oldest. It serves Items saved before the present normalisation.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-141` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, the database read in `storedLink`, `addresses` of `Naming`, `firstStored`); callers `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/paste/core/page-save.ts:68`, `src/features/item/core/item-filters.ts:63,95`, `src/features/access/core/agent-token-budget.ts:164`; the second half of the return in `src/features/item/core/captured-page.ts:43` (`identity === parseLink(key).normalizedUrl`); tests `test/kernel-reads.test.ts:237-290` and `test/item-list-order.test.ts:124`; `docs/architecture/speed.md:35`.
+- Proof: Introduced by 72853412 (1 December): "When only older spellings exist, reuse the lowest matching Item id". d912940c (28 December) kept it only for spellings "a Paste can store", with `https://m.youtube.com/watch?t=1&?v=abc123` as the proof case. 8e9fe1cb (29 December) fixed `youtubeAddress`, so that address is now stored as `youtube.com/watch?v=...`, and the test was changed to say so. Every new `items.normalized_url` comes from `parseLink`. I ran `parseLink` over its own output for about 630,000 generated YouTube addresses. The output changed only for queries with two adjacent question marks inside them, such as `?t=1&??v=abc`. An exact match on the normalised address is therefore enough. The exact lookup, `item_aliases` for short links and `needsResolving` stay.
+- What is lost: for a malformed address with `&??`, the stored spelling and the clean spelling can become two Items. A loop or a `?` strip in `youtubeAddress` closes that, if it matters.
+- Needs a step first: yes. In each Instance, find the Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, rewrite them, and merge or delete the pairs that collide. Without it, such an Item is saved a second time when its link is pasted again.
+
+<!-- nearest known entries: T12-1, T12-2, T24-5 -->
+### P05-2 Items stored under an older spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: the search for a saved Item under other keys than `parseLink(address)`. It finds Items that were saved before 1 December 2026 under `m.youtube.com/watch`, `youtu.be`-like or query-carrying keys.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:20-97` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:14` and `:99-113` (`addresses` of an identity `Naming`), `firstStored`; callers `src/features/paste/core/page-save.ts:68`, `save-link.ts:98,242`, `links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`; the inner `parseLink(normalizedUrl)` in `src/core/contract/link-place.ts:15` (`spellingOf`). Tests: `test/kernel-reads.test.ts:238-280`, `test/item-list-order.test.ts:124`.
+- Proof: commit 72853412 says it: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". Today every insert writes `parseLink(...).normalizedUrl` (`item-insert.ts:25-34`), so an exact match on the unique `normalized_url` is enough. A plain lookup by `parseLink(address).normalizedUrl` replaces it, also for the oldest-of-several rule, because two Items cannot share a key.
+  One edge: `parseLink` does not return its own output for YouTube links with a doubled question mark in the query (`https://youtube.com/x???v=z`; checked with 400,000 random links, no other kind failed). Without the range search, `?url=` with such a stored key would miss. If that matters, repeat the query cleaning in `youtubeAddress`.
+- Needs a step first: on each Instance compare every `items.normalized_url` with `parseLink` of it, rename the old ones and delete or merge duplicates. Without that, a Paste of such a video makes a second Item.
+
+<!-- nearest known entries: T12-1, T10-7, T04-6 -->
+### P05-3 Captured page matched against a re-parsed key
+- Kind: removal
+- What / which older thing it serves: the second half of `return identity === key || identity === parseLink(key).normalizedUrl` in `capturesItem`. It accepts a captured page of an Item whose key an older `parseLink` made.
+- Places: `src/features/item/core/captured-page.ts:43`; used by `src/features/backup/core/restore-rules.ts:36` and `export-record-line.ts:38`.
+- Proof: a page is saved only under `storedLink(address)` (`page-save.ts:68`), which is `parseLink(address)` unless P05-2 finds an older key. So with P05-2 gone `identity === key` always holds for today's rows. A page whose link does not match is still refused by the first half.
+- Needs a step first: the key step of P05-2, and no Item with an old key may hold a row in `pending_pages`.
+
+<!-- nearest known entries: T12-1, T12-2, T24-5 -->
+### P08-8 Keys stored under older link rules
+- Kind: removal
+- What / which older thing it serves: Parses a stored `normalized_url` again, for Items whose key was made by an older version of `parseLink`.
+- Places: `src/features/item/core/captured-page.ts:43` (`capturesItem`, second half of the condition); `src/core/contract/link-place.ts:14` (`spellingOf`, `parseLink(normalizedUrl).normalizedUrl`); `docs/architecture/database-and-search.md`, section Identity (existing rows stay after a rule change).
+- Proof: Today's build stores `parseLink(address).normalizedUrl`, and parsing that again gave the same value for all 3120 addresses I generated. So `identity === key` and a direct comparison with `normalizedUrl` are enough. That is a sample and not a formal proof. The condition came with f62944a4.
+- Needs a step first: check once that every stored `normalized_url` equals today's `parseLink` of itself, and convert those that differ. Otherwise such an Item with a waiting page makes his Export fail with `record-refused`.
+
+<!-- nearest known entries: T12-1, T12-2, T24-5 -->
+### P12-1 Lookup of Items stored under an earlier spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: before commit 72853412 (1 December 2026) one video could be stored as `m.youtube.com/watch?v=..`, or with extra query parts such as `&t=` or `&list=`. The code searches for such rows beside the exact key and lets the oldest one stand in for the current key.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:50` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, `:101` `namingOf` (its `addresses` list), `:131` `firstStored`; callers `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/paste/core/page-save.ts:68-71`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; the same tolerance in `src/features/item/core/captured-page.ts:43` (`identity === parseLink(key).normalizedUrl`) and `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl)` on the right side of the comparison in `spellingOf`); tests `test/kernel-reads.test.ts:239-275`, `test/item-list-order.test.ts:122-148`; doc `docs/architecture/speed.md:35`.
+- Proof: every insert writes `items.normalized_url` from `parseLink(..).normalizedUrl` (`queuedSteps` and `queuedPage` in `pasted-item.ts`, `threadSupplied`), and nothing updates that column. `parseLink` gives its own output back unchanged: 400,000 generated YouTube addresses gave no exception. So with today's build an equality on `normalized_url` finds the only possible row. The commit says why the code exists: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids". Both tests must insert such rows by hand. What stays: the exact lookup (`among(items.normalizedUrl, keys)`), the alias branch, and `youtubeAddress`, which makes the current key. `storedLink(db, address)` becomes `parseLink(address)`, and `namedItem` one equality.
+- Needs a step first: yes. In each Instance, find every Item whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`. Give it the current key, or merge it where the current key is already taken by a second Item of the same video. An Export made before that step brings the old keys back.
+
+<!-- nearest known entries: T12-1, T02-8, T03-2 -->
+### P23-20 "Existing duplicates stay" after a change of an identity rule
+- Kind: removal
+- What / which older thing it serves: a doc sentence that accepts rows stored under an older rule of `parseLink` or `catalogKey`.
+- Places: `docs/architecture/database-and-search.md:65` (the words "Existing duplicates stay, and")
+- Proof: with today's rules alone the unique keys allow no duplicate, so the sentence speaks only of rows written by a build with other rules. It also contradicts AGENTS.md, which wants a change of the stored form to convert the owner's Instances once. The rest of the bullet (Restore refuses a wrong key, how the folding table is made) stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T12-1, T24-5, T24-7 -->
+### P30-1 Lookup of Items under other spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Every save, batch, budget count and `url` filter also searches for Items stored under spellings that the address rule no longer produces (`https://m.youtube.com/watch?v=…&z=1`, `https://m.youtube.com/watch?v=…`). It serves Items that builds before the current rule stored.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-114` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, the `addresses` list of `Naming`) and `:130` `firstStored`; callers `src/features/paste/core/links-held.ts:21,30-41`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`. Kept alive by `test/kernel-reads.test.ts:241-277` (block "the Item that an address names"), `test/item-list-order.test.ts:122-142` ("hold the next Item that an address names…") and `docs/architecture/speed.md:35`.
+- Proof: Commit 72853412 (1 December) introduced it for this: "When only older spellings exist, reuse the lowest matching Item id", for "a restored short video address". d912940c (28 December) kept only "the spellings a Paste can store", because the rule then still left `m.youtube.com` when dropping `t` revealed the video id. 8e9fe1cb (29 December) fixed that in `youtubeAddress` (`share-addresses.ts:43-61`), so no save stores such a spelling any more. Every Item address comes from `parseLink`, and Restore takes only an Export of a build with the same migration. Checked by running `parseLink` twice on 147,456 YouTube addresses built from normal and odd parameters: the second run never changed the result. In 1.5 million random malformed addresses it changed only leftovers of stray question marks (`/shorts/a??` is stored as `/shorts/a?`), and never produced an `m.youtube.com` address of a readable video. That malformed case is the one thing lost: `/shorts/a??` and `/shorts/a` become two Items. Other hosts have no such lookup at all. What stays: a plain lookup by `items.normalized_url`, and the short links in `item_aliases`.
+- Needs a step first: in each real library, run the current `parseLink` over `items.normalized_url`, rewrite each address that changes, and join or delete an Item whose new address another Item already holds. Without it a second save of such a video makes a second Item.
+
+<!-- nearest known entries: T12-3, T12-1, T10-7 -->
+### P31-12 Saved address with a name and password in the demo test
+- Kind: removal
+- What / which older thing it serves: Items that a build before a230d510 stored with `user:password@` in `original_url`.
+- Places: `test/openapi.test.ts:65-66` (the `UPDATE` that writes the raw address back), `:102` (`s3cret`)
+- Proof: every save strips the name and password (`src/features/item/core/item-insert.ts:31`), and Restore refuses such an address (`src/features/backup/core/restore-cell-schemas.ts:53`). The test itself proves the strip at `:63`, then puts the raw value back by hand. The case still covers the public view without the `UPDATE`, because the saved address keeps `?token=abc`. `itemAddressFor` keeps its code: the save needs the strip, and the demo needs the removal of the query. `db` is still used at `:77`.
+- Needs a step first: look for `original_url` values with `@` before the host in the owner's databases and strip them once
+
+<!-- nearest known entries: T12-1, T02-3, T24-5 -->
+### Q12-6 Items stored under another spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Items saved before commit 72853412 (1 Dec 2026), when `m.youtube.com` and extra query parts stayed in the stored address. Each lookup still searches for those rows.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts` (`matchingAddresses`:47, `addressesOf`:85, `storedLink`, `storedAddresses`, `storedAddressesRead`, the list `addresses` in `Naming`, `firstStored`:130); callers `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`, `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`; tests `test/kernel-reads.test.ts:238-282`, `test/item-list-order.test.ts:122` (stores two `m.youtube.com` Items); `docs/architecture/speed.md:35` ("every stored spelling of the address")
+- Proof: Items are inserted only in `src/features/item/core/item-insert.ts:26`, under an address that came from `parseLink`. I read 400,000 generated addresses through `parseLink` twice, and the second pass never changed the result. So every row of today's build is found by an exact match. The exact match and the short-link lookup (`aliasedItemsRead`) stay. In `page-save.ts` the length check of the pasted address stays. The commit says: "When only older spellings exist, reuse the lowest matching Item id … Keep stored keys".
+- Needs a step first: find the Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, rewrite the address, and merge by hand where two Items then share one. Then take a new Export, because Restore does not check the form of this column and an older zip would bring the old spelling back.
+
+<!-- nearest known entries: T12-1, T10-1, T10-2 -->
+### Q2-16 Export and Restore refuse or accept captured pages by rules a save already applies
+- Kind: unsure
+- What / which older thing it serves: An Export stops with `record-refused` when a captured page no longer parses or no longer matches its Item's link. `capturesItem` also accepts a page when the stored link, normalised again, equals the address.
+- Places: `src/features/backup/core/export-record-line.ts:19-43,58-63`; `src/features/backup/core/export-refusal.ts`; `record-refused` in `src/core/contract/export-contract.ts:43,54`, `web/src/settings/export-text.ts:75`, `daily-copy-status.ts:19`; `src/features/item/core/captured-page.ts:44` (second half of the `return`).
+- Proof: `savePage` refuses a page over `PAGE_BYTES`, a link over `PAGE_LINK_BYTES` and a host that takes no page, and the schema check runs before the save. Those limits also keep a line under the 8 MiB of a Restore. No test names `record-refused`. f62944a4 explains the matching as "the identity of an Item saved through a short link". I could not prove that no Item of today reaches either branch, because an alias can lead a page to an Item with another stored link. The Restore side is a check of hostile input and stays.
+- Needs a step first: a test that saves a page through every kind of alias and then exports it.
+

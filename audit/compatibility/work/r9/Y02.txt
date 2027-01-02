@@ -1,0 +1,90 @@
+# Y02
+
+### Y02-1 Column `items.reading_progress` with its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading position of the builds before #1440. Today an Item is only new or opened.
+- Places: `migrations/0000_library.sql:48` (`items_reading_progress_check`), `:55` (`items_read_at_end_check`), and the rename of `read_to_end` at `:50` (to `opened` in `migrations/0002_one_digest.sql:218`, conversion at `:210-212`); `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29` (the whole `NOT_COMPARED` list holds only these two); `docs/architecture/database-and-search.md:38`
+- Proof: nothing in `src`, `web`, `bot` or `extension` reads or writes the column. The only mentions outside the schema exclude it from the Export and from the revision trigger. Commit 0bc2eac0 removed the feature, and 0002 set every value to NULL. `items_read_at_end_check` can only fail when the column is 100, so it is always true. The doc says that it stays only because `items` must not be rebuilt in an existing database.
+- Needs a step first: every database must have run 0002 to 0008. The owner's databases then need the one-time move to the new baseline, because D1 cannot drop a column that a table CHECK names.
+
+### Y02-2 Zero rows for `sqlite_sequence` in the baseline
+- Kind: removal
+- What / which older thing it serves: counter rows that table rebuilds in the earlier chains left in an empty database. The squash copied them so that the old and the new database compared equal.
+- Places: `migrations/0000_library.sql:1620-1629`; the clean-up of the dropped names at `migrations/0002_one_digest.sql:147`
+- Proof: commit c1269568 says "the three sqlite_sequence rows that the chain leaves", and d912940c wrote the longer list the same way. SQLite makes the row itself at the first insert into an AUTOINCREMENT table, and a missing row counts as 0. Only 9 tables were listed; `items`, `topics`, `tags`, `highlights`, `passkeys` and `tidyings` work without a seed. The one writer, `raised` in `src/features/backup/core/restore-sequences.ts:17-38`, inserts a missing row itself. The Export lists only the rows it finds (`export-format.ts:184`), and `restore-check.ts:78` requires none. Five of the nine names belong to tables that 0002 drops.
+- Needs a step first: none for the code. Leave the INSERT out when the new baseline is written. `tools/checks/migration-compare.ts` compares these rows, so it will report the difference. Real counters above 0 must be carried over when the owner's data moves.
+
+### Y02-3 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments, which builds before #1441 kept.
+- Places: `migrations/0000_library.sql:744`; `src/core/schema/thread-tables.ts:63` (the literal `["reddit", "x"]`); `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit")
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and the sister table already has `"source" = 'x'` (`thread-tables.ts:33`, `0002:170`). Only an X thread writes comments (`thread-store.ts:103`, parsed in `x-thread.ts`), and `0002:153` deleted the Reddit rows. The branch stayed only because the table was not rebuilt. With `= 'x'` the CHECK itself refuses a Reddit comment from a forged Export. `test/restore-row-rules.test.ts:40` can then list `"reddit"` as its line 39 does.
+- Needs a step first: the owner's databases must have run 0002, then move to the new baseline.
+
+### Y02-4 The filter `thread_comments.source = 'x'` in the reply reads
+- Kind: removal
+- What / which older thing it serves: it kept stored Reddit comments out of the X check and out of X withdrawals.
+- Places: `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; `src/features/item/core/thread-removal.ts:40`
+- Proof: every row is an X row (see Y02-3), so the condition is always true. The filter `kind = 'comment'` beside it stays, because `moreNode` stores rows of kind `more`.
+- Needs a step first: every database must have run 0002. Do Y02-3 in the same change, so that no Reddit row can return.
+
+### Y02-5 The filter `items.source = 'x'` in `markedXReplies`
+- Kind: removal
+- What / which older thing it serves: Highlights on Reddit comments from before #1441. 0002 deleted the comments but kept these Highlights with their `comment_id`.
+- Places: `src/features/item/core/withdrawal-read.ts:217-223` (also its join to `items`), read by `src/features/x/core/x-check-ids.ts:13` and `x-check-locate.ts:101`; `migrations/0002_one_digest.sql:149` sets `status`, `start`, `prefix`, `suffix` and `hint`, but not `comment_id`
+- Proof: a Highlight gets a `comment_id` only for a comment that is stored and readable (`highlight-save.ts:53`, `highlights.ts:131`, `readableBody` in `thread-read.ts:22`). Only X Items have stored comments. So on empty storage `comment_id is not null` already means X.
+- Needs a step first: yes. Set `comment_id` to NULL on, or delete, each Highlight of a Reddit Item that has one, in every database. Otherwise the check sends Reddit comment ids to X. An Export made before that step must not be restored afterwards, because it brings them back.
+
+### Y02-6 `source` on `threads` and `thread_comments`, with the composite foreign keys and `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: it told Reddit threads from X threads (added by 4a79c3ab). One Source is left.
+- Places: `migrations/0000_library.sql:59`, `:728`, `:743-744`, `:751`, `:758-759`; `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/core/schema/item-tables.ts:72`; `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; `Owner.source` in `src/features/item/core/thread-store.ts:45`, `:52`, `:62`, `:90`, `:108`; `src/features/backup/core/backup-tables.ts:36`, `:41`; `docs/architecture/database-and-search.md:64`
+- Proof: after Y02-4 no query reads either column. The write copies `items.source`. What is left is a refusal: the foreign key and the CHECK stop a thread on an Item that is not an X Item, in a forged Export or after a code mistake. I found no current action that runs into it. If it goes, a plain foreign key on `item_id` keeps the cascade, and nothing refuses such a thread unless Restore gets its own rule.
+- Needs a step first: the move to the new baseline, which also changes the Export columns.
+
+### Y02-7 Column CHECKs written through `customType`
+- Kind: removal
+- What / which older thing it serves: `ALTER TABLE ... ADD` on a filled table can only carry a CHECK inside the column type. The helpers exist to write it there. The rules themselves stay.
+- Places in the share: `migrations/0000_library.sql:48`, `:51` (`items_digest_marker_check`), `:403` (`jobs_attempt_supplied_check`), and the same form at `:49` and `:92`. Code: `digestMarkerColumn` and `readingProgressColumn` in `src/core/schema/item-tables.ts:22-33`, `attemptSuppliedColumn` in `src/core/schema/job-tables.ts:30-33`. Later migrations did it again: `copyStateColumn` in `export-tables.ts:20`, `languageColumn` in `ai-settings-tables.ts:46`, and the CHECK text in `fromCommentsColumn` in `digest-tables.ts:17` (its JSON mapping stays).
+- Proof: 0511eadb added `reading_progress`, and b18827cf added `digest_marker` and `attempt_supplied`, each with `ALTER TABLE ... ADD ... constraint ... check`. In a fresh `CREATE TABLE` the normal `check()` of the same schema files gives the same rule, as every other CHECK there does.
+- Needs a step first: the new baseline (roadmap item 1). Keep the constraint names, because `test/restore-row-rules.test.ts` reads them.
+
+### Y02-8 Objects that the baseline creates and a later migration drops or replaces
+- Kind: removal
+- What / which older thing it serves: features removed on 29 and 30 December 2026. They stand in 0000 only because the chain 0001 to 0008 starts from it.
+- Places, all in `migrations/0000_library.sql`. Tables dropped by 0002: `disagreement_pins` 158, `proposals` 265, `highlight_lost_proposals` 278, `items_disagree_proposals` 368, `log_entries` 431, `log_start` 459 and its seed 1618, `merge_runs` 487, `mirror_files` 498, `mirror_notes` 508, `openrouter_connect_transactions` 536, `overview_gap_proposals` 550, `pins` 585, `reddit_account` 603, `reddit_settings` 622, `tag_merge_proposals` 708, `topic_checks` 775, `topic_merge_proposals` 781, `topic_pages` 799, `vault_settings` 808. Dropped by 0006: `catalog_version` 115 and its seed 1614. Their indexes and triggers go too. Rebuilt later: `jobs` 388 with `topic_id`, four job kinds and two indexes (415, 417), `settings` 672 with `base_url` and `sealed_key`, `threads` 749 with `archived_at`, `linked_url` and `post_link`. Columns dropped or renamed: `items.resurfaced_on` 49 with its index 71, `items.read_to_end` 50, `database_identity.no_older_on` 124, `digests.summary` 140, `supplied_digests.summary` 699. Replaced index: `exports_one_live` 195 (by 0001).
+- Proof: I applied 0000 to 0008 to an empty SQLite database. None of these tables and columns is in the result. Outside `migrations/` and the changelog, only `test/one-digest-migration.test.ts` names the dropped tables I searched for.
+- Needs a step first: each real database must have run the whole chain. Then its `d1_migrations` rows are replaced, and a fresh Export has to restore before the old one is thrown away (roadmap item 1).
+
+### Y02-9 `reading` and `without` in the seeded query values
+- Kind: removal
+- What / which older thing it serves: query parameters of `GET /api/shelf`, which #1440 removed.
+- Places: `test/served-reads.ts:38-39` (`SEEDED`)
+- Proof: a9df2f67 added both keys when `shelf-routes.ts:37-38` had these parameters. 0bc2eac0 deleted that route. `servedReads` looks up a key only for a path or query parameter of the served document, and no route has a parameter with either name now (`src/http/route-input.ts:51-84`). The other keys are all in use: `id`, `name` (files and imports), `topic`, `tag`, `url`.
+- Needs a step first: none
+
+## Looked old but stays
+- `thread_comments.score`, `depth`, `by_author`, `eligible` and `kind = 'more'`: X replies fill them, and `thread-selection.ts:71`, the Reader and `x-thread.ts:142` use them.
+- `items.community`: a Reddit link gets it today from `oembed-details.ts:52`, and search, the item note and the API use it.
+- `items.reason` values `timeout` and `network`: `settle.ts` writes them through `isRetryable`.
+- Single-column indexes of 0000 that survive the chain: each that I checked with EXPLAIN serves a query of that shape, or backs a foreign key.
+- `highlights_created_at` and `notes_updated_at`: the merged Highlights page scans both.
+- The moves listed in `restores_update_guard`: they match `MOVES` in `restore-lifecycle.ts:18-31`.
+- The column defaults of `restores`, `exports`, `x_api_settings`, `x_api_spend` and `threadsift_bot`: current inserts leave those columns out.
+- `guards` values 0, 2, 3 and 4: each refusal has a current user; the gap at 1 is the value that passes.
+- `x_api_spend.posts` and `users`: `x-api-usage.ts:64-65` reports them.
+- The `OLD.key IS NOT NEW.key` lines in the `library_changes_*_update` triggers: one generator writes them for every table, and `thread_comments.generation` does change.
+- `slice: "old"` and `belowBound` in `x-check-ids.ts`: old means the age of a post.
+- `failedFetch(..., keepsSupplied = sql\`0\`)` in `fetch-result.ts`: a rate-limited fetch uses the default today.
+- The retry and the `missing` and `stale` answers in `correction.ts`: real races between an agent and the library.
+- `restore-rows.test.ts`: it tests broken zips of today's form, not older ones.
+
+## Files
+- ~/.cache/threadsift-compat/src/migrations/0000_library.sql: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/fetch-result.ts: read
+- ~/.cache/threadsift-compat/src/test/served-reads.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/correction.ts: read
+- ~/.cache/threadsift-compat/src/test/screens-owner.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-rows.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ids.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/screens.ts: read

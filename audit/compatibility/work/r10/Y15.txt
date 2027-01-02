@@ -1,0 +1,96 @@
+# Y15
+
+### Y15-1 `unstorable` file keys in the plan of an Item's files
+- Kind: removal
+- What / which older thing it serves: A third branch of `itemFilePlan` silently leaves out a post text or picture whose key matches the item-file pattern but is too long for the store grammar (name over 225 characters). It came with the first Export rewrite (7091034e), when such a key made the plan `unstorable`. That outcome is gone since 11b9f845; the recognition stayed.
+- Places: `src/features/item-note/core/item-files.ts:102-104` (`unstorable`, `textKey`), `:111` (`unstorable(key, "image")`), imports `:4-5`; `isRestorableFile` (`src/core/contract/file-references.ts:23`) then needs no export. Same test again, outside this share: `src/features/backup/core/export-items.ts:199` (`parseFileKey(key) === null`).
+- Proof: `isRestorableFile` and `parseFileKey` use the same root and owner pattern, so they can only disagree on the length of the name. Every writer builds `post-<job>-<attempt>.md` or `img-<id>-<n>-<position>.<ext>` (`src/core/jobs/job-rows.ts:35-36`, `src/features/item/core/made-picture.ts:72`); commit 657457de, which introduced the limit of 225, states that these names stay under 50 bytes. The only other source is an edited zip, and Restore already clears such a key: `restore-file-window.ts:44` puts it in `missing`, and `namedFilesMissing` (`src/features/item/core/item-rows.ts:30-45`) sets the column to null before the library opens. Afterwards `ownedBy` (`item-files.ts:59-61`) still rejects such a key, because `parseFileKey` returns null for it, and the plan answers `missing`. `postText === null` and `ownedBy` stay.
+- Needs a step first: none
+
+### Y15-2 Ignore rules and agent rule for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: They keep the real saves inside the old design prototype out of git. The prototype's tracked files were deleted in d320395e (24 December 2026).
+- Places: `.gitignore:1-2`. Kept alive by, outside this share: `.dockerignore:3`, `vite.web.config.ts:21-22` (`PRIVATE_FILES`), `AGENTS.md:88` (first sentence up to `design/prototype/img/`; "all fetched content stays out of git" remains valid), `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: `git ls-files design/prototype` is empty and no script, tool, test or stylesheet reads or creates `data.json` or `img/` there. The remaining mentions are only the protections listed above.
+- Needs a step first: yes. The two paths are untracked, so they can still lie in the owner's checkouts. He deletes or moves `design/prototype/` in every checkout first; otherwise the private saves could be committed, served by the dev server or copied into an image build.
+
+### Y15-3 `.wrangler/` ignore rule
+- Kind: unsure
+- What / which older thing it serves: The local state folder of Wrangler, which the repository used before it moved to `cf` (13e91943, 10a9d8e9).
+- Places: `.gitignore:21`; outside this share `.dockerignore:20`.
+- Proof: `wrangler` is in neither `package.json` nor `pnpm-lock.yaml`. Local data lives in `.cloudflare/state` (`docs/architecture/development-environment.md:41`), and the smoke servers use `.cloudflare/smoke` (`playwright.config.ts:73,99`). 13e91943 wrote that a database under `.wrangler/state` "is not found any more". Not proven: that `cf` 1.4.0, `@cloudflare/vite-plugin` 2.2.3 and `@cloudflare/vitest-plugin` 1.13.2 never write a cache to `.wrangler/`; the packages are not in the source tree.
+- Needs a step first: run `cf dev`, a local migration, a build and the Worker tests, and check that no `.wrangler/` appears; delete the old folder in every checkout.
+
+### Y15-4 Theme names that no utility class uses
+- Kind: removal, my choice
+- What / which older thing it serves: 30 entries of the Tailwind theme that only make class names possible (`text-page`, `font-day`, `shadow-card` and so on). No such class exists; nothing links them to a particular older build.
+- Places: `design/system/theme.css`: `--color-acc` `:9`, `--color-ok` `:12`, `--color-highlight` `:15`, `--color-topic` `:16`, `--font-brand` `:18`, `--font-read` `:21`, `--font-quote` `:23`, `--font-day` `:24`, `--font-points` `:25`, `--text-title` `:33`, `--text-display` `:36`, `--text-brand` `:37`, `--text-page` `:38`, `--text-day` `:40`, `--text-quote` `:41`, `--text-points` `:42`, `--leading-display` `:44`, `--leading-title` `:46`, `--leading-read` `:50`, `--leading-code` `:51`, `--tracking-brand` `:52`, `--tracking-display` `:53`, `--tracking-title` `:55`, `--tracking-day` `:56`, `--tracking-quote` `:57`, `--container-pop` `:69`, `--container-help` `:71`, `--radius-card` `:76`, `--shadow-card` `:79`, `--shadow-pic` `:80`.
+- Proof: The block is `@theme inline reference`, so it writes no CSS variable. Tailwind reads classes only from `web/src/**/*.tsx` and `web/src/base/float.ts` (`web/src/app.css:28-29`). No utility with one of these names is there, and no file reads `var(--<name>)`. Names such as `btn-acc`, `it-topic`, `hl-pop` and `fld-help` are own classes, not utilities. The stylesheets use the source variables (`--t-page`, `--card-r`, `--pop-w`), which stay. b3a62fcb, f83b25e0 and 0bc2eac0 already removed other unused entries this way.
+- What he loses: a class such as `text-page` does nothing until its entry is added again (`docs/architecture/web-app.md:17` calls this file the list of names that work).
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item-note/core/item-files.ts:106-108,113-115` (`missing`, `foreign`): a lost post text file is a current failure, and the owner check refuses a corrupt row.
+- `.gitignore:28` (`!/.envrc`): Amp ignores `.env*` today and the Extension package refuses an ignored file (`docs/architecture/development-environment.md:75`).
+- `.gitignore:29-30` (`/.amp/`): Amp orbs are a current environment (`.agents/setup`, `.agents/resume`).
+- `.gitignore:10-19` (`.impeccable/`): the repository dropped its own copy of the skill (5a4f4fcb), but `.claude/settings.json:22` enables the plugin, whose local files these are.
+- `web/src/data/entered-library.ts:11` (a future `enteredAt` becomes 0): a browser clock that was set back.
+- `web/src/data/entered-library.ts:41` (no `navigator.locks`): a container opened over plain http on the home network has no Locks API.
+- `src/core/contract/restore-check-contract.ts` (`CheckCursorSchema`): a running Restore stores and reads this cursor between steps.
+- `src/features/backup/core/export-record-files.ts:42-44` (`refused`): the Export reports rows over the limits that Restore sets today.
+- `src/features/item/core/pasted-item.ts:133` (`staleDigestCleared`): a second, different page for the same link before the first was read.
+- `src/features/item/core/holds-content.ts`: post text inline, in a file, as a thread or as a GitHub repository are four current forms.
+- `src/features/x/core/x-check-refresh.ts:59-61` (`hasOlderDigest`): a Digest older than the present content of its Item is a current state, not one of an older build.
+- `src/features/paste/core/paste.ts:45` (`replaces`): the list of waiting links sends it (`web/src/library/WaitingLinks.tsx:39`).
+- `src/features/ai/http/grok-bot-routes.ts`: today's web app calls all six routes (`web/src/grok-bot/grok-bot-api.ts`, `WebhookForm.tsx:26`).
+- `web/src/kit/ConfirmAction.tsx:13,36` (`"changed"`): the token list changed while "revoke all" was asked.
+- `web/src/reader/highlight-target.ts:43` (`previous`): the index of the last render, kept so that unchanged marks are not drawn again.
+- `tools/image-digest.sh:14`: a commit whose image is not published yet is the normal case in `gate.yml:286`.
+- `design/system/styles/stroke-1-sepia.svg`: used by `design/system/styles/marker.css:188`.
+- `test/d1-migrations.test.ts`: tests the normal deploy command, and works the same with one baseline.
+
+## Files
+- ~/.cache/threadsift-compat/src/tools/sample-instance/rig.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/source-model.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/restore-check-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-deletion.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/ResetInstructions.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SettingParts.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/data/entered-library.ts: read
+- ~/.cache/threadsift-compat/src/test/related-pick-tasks.ts: read
+- ~/.cache/threadsift-compat/src/test/d1-migrations.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/focus-heir.ts: read
+- ~/.cache/threadsift-compat/src/test/digest-after-fetch.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/PostText.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/frame/SharedItem.tsx: read
+- ~/.cache/threadsift-compat/src/design/system/theme.css: read
+- ~/.cache/threadsift-compat/src/tools/checks/host-reach.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListBody.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/item-files.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/note-markdown.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-files.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/capacity.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-placed-popover.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/holds-content.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/pasted-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-target.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/grok-bot-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListRows.tsx: read
+- ~/.cache/threadsift-compat/src/test/short-link-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/TopicLink.tsx: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-1-sepia.svg: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-publish.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/image-digest.sh: read
+- ~/.cache/threadsift-compat/src/test/reddit-link.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/paste.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-whole-links.json: read
+- ~/.cache/threadsift-compat/src/test/markdown-tree.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/library-x.ts: read
+- ~/.cache/threadsift-compat/src/.gitignore: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-refresh.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/pasted-item.ts: read
+- ~/.cache/threadsift-compat/src/test/until.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/App.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/ConfirmAction.tsx: read
+- ~/.cache/threadsift-compat/src/web/public/icon.svg: read

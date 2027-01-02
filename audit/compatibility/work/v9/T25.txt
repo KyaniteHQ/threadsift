@@ -1,0 +1,26 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+Checked at d87f10a4. The Node behaviour in R8-T25-1 was run on Node 26.15.1 with a small local server. Nothing was removed in a copy, and no test was run.
+
+## Covered
+- Y15-3 -> T16-2 (k8), with every place. The part about `answerOf` in the share is in T16-1. Y15-3 says that no step is needed first. T16-2 already names what happens without one (the job fails 3 times and the Digest shows Try again) and gives the check before the update, so its "my choice, delete after a step" stands.
+- Y47-7 -> R1-T25-1 (`reservedMicros` and `reservedDay`, with both callers and also `test/clock-set-back.test.ts:68-69`) and T25-2 (`counts` on `failed`, judged "stays" in k8 as tidying only). The find brings no new fact: `src/features/x/core/x-check-state.ts:239` reads `outcome.counts` for both kinds and would need an extra condition.
+
+## Changes to known entries
+None.
+
+## New entries
+### R8-T25-1 The answer with a single address in the host lookup of the container
+- Class: B was tested and does not hold, because the branch can be reached
+- Verdict: stays
+- Merged from: Y10-8
+- What it is, and which older thing it serves: `globalAddressesOnly` resolves a host name for an outgoing request and refuses private addresses. Node asks such a lookup either for all addresses or for one, and the `else` branch answers the second form. It serves no older Threadsift.
+- Places:
+  - `src/targets/node/network.ts:65` (`first`) and `:67-71` (`if (options.all === true)` and its `else`): keep
+- Proof: With the default settings of Node 26.15.1, `http.request` and `https.request` call the lookup with `all: true`. With `--no-network-family-autoselection`, given on the command line or in `NODE_OPTIONS`, both call it without `all`. A lookup that then still answers with a list makes an `http` request fail with `ERR_INVALID_IP_ADDRESS`; with the single address the same request got status 200. The branch came with c66a93c9 (#16, 2026-11-05).
+- What you tried to save it: The attempt here was to prove it dead. `exchange` (`src/targets/node/network.ts:99-111`) sets only `autoSelectFamilyAttemptTimeout` and not `autoSelectFamily`, so the setting of the Node process decides. The image starts plain `node` (`Containerfile:29`), which reads `NODE_OPTIONS` from the environment of the container. The repository sets or mentions neither, but the option is a normal Node setting that an operator can use today.
+- Must keep working, and how to check it: on a container started with `NODE_OPTIONS=--no-network-family-autoselection`, requests to a host name. Without the branch they would fail.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+

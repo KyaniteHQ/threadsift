@@ -1,0 +1,174 @@
+### H03-1 Three unversioned bot addresses
+- Kind: removal
+- The script still uses /api/items, /api/items/batch and /api/topics. Both servers translate paths.
+- Places: `bot/scripts/threadsift.sh:31-37`, `src/http/app.ts:15-27` BOT_ADDRESSES and servedPath, `src/targets/node/index.ts:7,22` getPath, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: Check, search, save, bookmarks and Topics already have /api/v1 handlers in `src/features/item/http/item-routes.ts:26`, `src/features/paste/http/save-route.ts:41`, `src/features/paste/http/batch-routes.ts:39` and `src/features/catalog/http/topic-list-route.ts:19`. Remove both overrides and guidance exceptions. Normal unmatched routing at `src/http/app.ts:48` handles retired addresses. Leave Item status and Import routes alone.
+- Needs a step first: release the revised script with updated checksums and verify every installation uses the new addresses.
+
+### H03-2 Unversioned test calls
+- Kind: removal
+- Smoke, Worker and bot fixtures perpetuate the alias contract.
+- Places: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`.
+- Proof: The smoke save from ea99975a and Worker query can exercise the same operations through H03-1's versioned routes. Change paths in bot mocks too. Keep result assertions.
+- Needs a step first: coordinate mocks with H03-1.
+
+### H03-3 Tidy disguised as proposals
+- Kind: removal
+- The event and task response use proposals for the installed skill.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` kindForBot, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `bot/skills/threadsift/SKILL.md:61-62`, `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: The job and handler already use tidy at `src/core/contract/job-contract.ts:7` and `src/core/compose/bot-kinds.ts:9-16`. Only the skill allowlist requires translation.
+- Needs a step first: pause dispatch, finish or reissue outstanding calls, install the skill recognizing tidy and switch both wire values together.
+
+### H03-4 Removed wiki tasks
+- Kind: removal
+- The skill still lists topic_overview, topic_proposals and disagreement_proposals. The architecture text also mentions removed Pins.
+- Places: `bot/skills/threadsift/SKILL.md:61-62`, `docs/architecture/ai-tasks-and-providers.md:34`.
+- Proof: 793848fe, 7304780a and 6d43bbb4 introduced the work. The dispatcher at `src/core/compose/bot-kinds.ts:9-16` has none and `migrations/0002_one_digest.sql:38,97,107` retires old state. Keep unknown-kind refusal. Bare proposals has the H03-3 dependency.
+- Needs a step first: settle old bot calls and replace the installed skill.
+
+### H03-5 Closed Proposal callback fixture
+- Kind: removal
+- A test fabricates a failed topic_proposals task and merge answer.
+- Places: `test/bot-task-route.test.ts:128-140`.
+- Proof: f83b25e0 explains the old callback case. Even `migrations/0002_one_digest.sql:38` removes these tasks. Keep closed-task refusal at `src/features/ai/core/ai-task-read.ts:30` and current retry and invalid-answer coverage at `test/bot-task-route.test.ts:103-126`.
+- Needs a step first: none.
+
+### H03-6 Summary in supplied Digests
+- Kind: removal
+- The bot example and library test send the former summary field.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/library.test.ts:134,138` including the test description.
+- Proof: 71e9f1fc explicitly preserved callers sending summary. SuppliedDigestSchema at `src/core/contract/digest-schema.ts:27` discards it as unknown and ReaderDigestSchema at line 52 has no such value. Keep general unknown-key handling and tag retention coverage.
+- Needs a step first: refresh the installed skill.
+
+### H03-7 Published Digest limits
+- Kind: removal
+- Reader and published-row Restore admit 12 points of 1,200 units each.
+- Places: `src/core/contract/digest-schema.ts:9-16,54` KeyPointsSchema, `src/features/backup/core/restore-digest-cells.ts:27`.
+- Proof: 71e9f1fc retained old limits. Publication fits five points of 200 Unicode code points via `src/core/contract/digest-text.ts:9,13`, `src/features/digest/core/digest-publish.ts:64,81,108` and `src/features/digest/core/fitted-digest.ts:39,50,90`. Validate in code points to preserve non-BMP text. `migrations/0002_one_digest.sql:204` does not shorten existing points.
+- Needs a step first: inventory stored Digests and backups, preserve originals and agree how to convert excess text. Separate supplied inputs below.
+
+### H03-8 Extra supplied points
+- Kind: unsure
+- The same limits govern incoming agent Digests and pending stored inputs.
+- Places: `src/core/contract/digest-schema.ts:29`, `src/features/backup/core/restore-digest-cells.ts:36`, `test/library.test.ts:134-145`.
+- Proof: 71e9f1fc names older callers and the test supplies 12 points including an overlong one. Today's agent can also supply too much and get usable points published. Tightening admission would reject the whole request. Model output has its own tolerant parser at `src/core/contract/digest-schema.ts:36`.
+- Needs a step first: settle whether partial acceptance is a current promise and finish or convert pending inputs.
+
+### H03-9 Reddit comment source
+- Kind: removal
+- The comment CHECK still admits reddit and the guide describes the allowance.
+- Places: `src/core/schema/thread-tables.ts:63` thread_comments_source_check, `migrations/0000_library.sql:744`, `docs/architecture/database-and-search.md:38`.
+- Proof: THREAD_SOURCES at `src/core/contract/item-contract.ts:14`, the parent at `src/core/schema/thread-tables.ts:33` and writer at `src/features/item/core/thread-store.ts:104-108` limit threads to X. `migrations/0002_one_digest.sql:153` removes Reddit rows. Keep the composite relationship and Restore refusal in `test/restore-row-rules.test.ts:39-40`.
+- Needs a step first: preserve owner Reddit content and verify conversion and foreign keys before rebuilding.
+
+### H03-10 Single-source filters
+- Kind: removal
+- Three predicates distinguish X from other comment sources.
+- Places: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86` eq(threadComments.source, "x").
+- Proof: After H03-9 every legal row matches. Keep Item identity and kind filters because X writes placeholders too.
+- Needs a step first: H03-9 on every database.
+
+### H03-11 Reddit comment ID grammar
+- Kind: removal
+- CommentId accepts letters and folds case for Reddit base36 references.
+- Places: `src/core/contract/comment-id.ts:5-9`, `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`.
+- Proof: c41ba5df explains the alphabet. Current X IDs use canonical decimal strings at `src/core/contract/x-wire.ts:11-14,74`. Use that validation for new references. Reddit URL handling at `src/core/contract/links.ts:148` remains useful.
+- Needs a step first: preserve and convert detached Highlight references, pending Digest references and backups. `migrations/0002_one_digest.sql:149` leaves IDs on lost Highlights as in `test/one-digest-migration.test.ts:33`, and `src/features/item/core/highlights.ts:48` returns them. Preserve quotes, notes and identity without reattaching them to a post.
+
+### H03-12 Impossible comment examples
+- Kind: removal
+- Digest instructions show c1 on X and c7/c8 on an article. Fixtures also use lettered X IDs.
+- Places: `src/features/digest/core/digest-instructions.ts:31,35-36`, `test/table-rows.ts:61,103`, `test/restore-row-rules.test.ts:53`.
+- Proof: Only X supplies comments to the model at `src/features/digest/core/digest-model-input.ts:22`. Use decimal X IDs and an empty comment list on articles. Keep deliberately invalid refusal cases.
+- Needs a step first: none.
+
+### H03-13 Nested more markers
+- Kind: removal
+- Display admits a more marker below a displayed parent.
+- Places: `src/core/contract/comment-view.ts:115` shown.has(row.parentId), `src/core/contract/comment-node.ts:25` marker placement.
+- Proof: The marker factory at `src/features/source/core/thread-rows.ts:16-23` fixes parent to null and depth to zero. See `src/features/source/core/thread-parse.ts:82` and `src/features/x/core/x-thread.ts:142-152`. Keep the root marker and missing-parent behavior for real replies.
+- Needs a step first: check stored markers, convert historical nesting and enforce root placement on Restore.
+
+### H03-14 Stored threads without author lists
+- Kind: removal
+- StoredThread allows an absent author list and two writers supply empty lists.
+- Places: `src/features/source/core/stored-thread.ts:20` authors?, `src/features/item/core/store-media.ts:62`, `src/features/item/core/x-author-rows.ts:13`.
+- Proof: The X constructor supplies authorSources even for an empty list at `src/features/x/core/x-thread.ts:171-185`. The API path also calls parseJoinedXThread at `src/features/x/core/x-api-stored.ts:39`. This type is transient.
+- Needs a step first: none.
+
+### H03-15 Parsed thread without a post author
+- Kind: removal
+- ParsedThread still permits a null author.
+- Places: `src/features/source/core/thread-parse.ts:10`.
+- Proof: The X wire requires a handle at `src/core/contract/x-wire.ts:16,89` and `src/features/x/core/x-thread.ts:136,148` supplies it. Keep nullable metadata on general Items.
+- Needs a step first: none.
+
+### H03-16 Nine migrations and conversion-only checks
+- Kind: removal
+- Fresh installs recreate retired state and then convert it. Replace 0000 through 0008 with one final baseline.
+- Places: `migrations/meta/_journal.json:9-65`, `migrations/0000_library.sql:140,265,408,622,754`, `migrations/0002_one_digest.sql:1-11,38,75,95-175,204-222`, `migrations/0006_tidy.sql:80`, `docs/architecture/database-and-search.md:34`.
+- Proof: The slice's numbered migrations have already been folded once. The current chain still creates Summary, wiki, archive and linked-page state, closes old runs, requeues work, cleans model settings and converts reading and catalog state. Empty installs have nothing to convert. Retire historical fixtures in `test/migration-fixtures.ts:23`, `test/one-digest-migration.test.ts:20,47`, `test/tidy-migration.test.ts:14` and old migration assumptions in `test/daily-copy-races.test.ts:232,237`. Retain final schema invariants, race coverage and runners at `src/targets/node/database.ts:64` and `src/targets/worker/migrate.ts:19`.
+- Needs a step first: follow `roadmap.md:7`. Stop writes and old runners, settle Restore, Export and queued work, back up each Instance and rehearse conversion on copies. Verify contents, sequences, triggers, migration ledger and fresh Export/Restore on both targets before retiring the chain.
+
+### H03-17 Reading progress column
+- Kind: removal
+- items.reading_progress, its range constants, custom column and two CHECKs survive the move to opened.
+- Places: `src/core/schema/item-tables.ts:19-20,30,54,66`, `migrations/0000_library.sql:48,55`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`.
+- Proof: `migrations/0002_one_digest.sql:210-218` transfers the useful state and clears progress. Only exclusions in backup, revision and test code refer to that column outside the schema and conversion. Remove those entries and the obsolete guide exception.
+- Needs a step first: verify opened on converted Items. Omit progress in the new baseline. Dropping the live items table can cascade through the library.
+
+### H03-18 Default empty From comments
+- Kind: removal
+- The default JSON array on from_comments filled existing Digests when the column arrived.
+- Places: `src/core/schema/digest-tables.ts:36-38`, `migrations/0002_one_digest.sql:206`.
+- Proof: Publication supplies the array through `src/features/digest/core/digest-writes.ts:29` and `src/core/digest-state/digest-stored.ts:145`. Restore carries it in `src/features/backup/core/backup-tables.ts:90`. Make empty arrays explicit in `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18` and `test/x-posts.test.ts:350`. Keep the required column.
+- Needs a step first: populate existing rows before the baseline switch.
+
+### H03-19 Empty stored token scopes
+- Kind: removal
+- A readable token can have no scopes after losing the former digest scope.
+- Places: `src/core/contract/agent-token-contract.ts:5,9-13`, `src/features/access/core/tokens.ts:43,54,84,94,222`, `migrations/0007_agent_change.sql:13,18`, `test/change-scope-migration.test.ts:10-40`.
+- Proof: Scope introduction 935ac07e preceded the digest-only conversion to an empty list. Current issuance requires a selection at `src/core/contract/access-wire.ts:85,104` and bot installation supplies scopes at `src/core/contract/bot-install-contract.ts:29`. Reject empty stored grants. Keep fail-closed empty effective permissions at `src/features/access/core/tokens.ts:115`.
+- Needs a step first: inventory empty grants and have the owner revoke or explicitly replace them. Never infer additional rights.
+
+### H03-20 Scope test's absent selection
+- Kind: removal
+- The request builder handles an omitted scope list.
+- Places: `test/token-scopes.test.ts:163` optional join and fallback.
+- Proof: TOKENS at `test/token-scopes.test.ts:56-71` always passes lists. The shared helper at `test/agent-token.ts:14-17` also supplies explicit scopes. The omission path left in the 214fd4f2 coverage exercises no case.
+- Needs a step first: none.
+
+### H03-21 Sample Digest as a bot update signal
+- Kind: removal
+- A release wakes the installed script with a disposable Digest because ping exits before the update check.
+- Places: `bot/scripts/threadsift.sh:497,514`, `src/features/ai/core/bot-release-wake.ts:26,67`, `src/core/compose/tick.ts:45`, `src/features/ai/core/bot-task-start.ts:44`, `src/features/ai/core/ai-task-writes.ts:14`, `src/core/schema/ai-task-tables.ts:7,30,38`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`.
+- Proof: `roadmap.md:26` identifies the installed script dependency. Once ping checks for updates, the release-wake purpose, per-task release number and discarded-answer path have no consumer. Replace their tests at `test/ai-task-lifecycle.test.ts:287` and `test/bot-release-wake.test.ts:23` with ping coverage. Preserve real sample tasks at `src/features/ai/core/bot-task-kinds.ts:30`, readiness checks and bounded repeat handling.
+- Needs a step first: implement and verify ping-triggered updates, confirm each installation reports that version and resolve outstanding wake tasks. Simply sending ping today would strand updates.
+
+### H03-22 Repeated CLI slot release
+- Kind: removal
+- Slots.grant guards against a second call on the same release closure.
+- Places: `src/targets/node/slots.ts:46-53` held.
+- Proof: 6d71d048 addressed double release in former CLI paths. Current acquire callers release once in the page reader's finally at `src/targets/node/page-reader.ts:75,102-104` or once after all holds settle at `src/targets/node/slots.ts:75,84`. Neither exposes the closure to the work. Retain abort handover and the wait for holds.
+- Needs a step first: none.
+
+### H03-23 Local image build target
+- Kind: unsure
+- The image:build task outlived its use by CI.
+- Places: `devenv.nix:175-179`, `.github/workflows/gate.yml:293`.
+- Proof: c9c1ff2c introduced publishing and 44c6f1dd moved the gate to tools/image-build.sh directly. I found no remaining repository invocation. The task still offers a manual checkout-specific build.
+- Needs a step first: establish whether that manual entry point is wanted. Keep the build script.
+
+## Looked old but stays
+
+- `playwright.config.ts:6` supplies a port for runs without an override in `.github/workflows/gate.yml:126-129` and `.github/workflows/release.yml:157`.
+- `src/core/jobs/item-status.ts:7-14` derives current status from open jobs after d1ce68c8 removed the stored status.
+- `src/features/item/core/thread-selection.ts:71` uses scores to rank current replies.
+- `src/features/catalog/http/topic-list-route.ts:5,19` serves today's catalog despite removal of the wiki Index and Topic pages.
+- `web/src/paste/batch-run.ts:47` uses nextBatch for current multi-batch imports.
+- `bot/scripts/threadsift.sh:57-60` handles a live refusal, including the update route's error at `src/features/ai/http/bot-install-routes.ts:99`.
+- Extension host permission reconciliation handles current settings changes and interrupted saves after the Reddit Fill flow disappeared.
+
+## Covered
+
+Read the full messages of all 81 H03 commits from ea99975a through 58a3885b, including middle ranges reread after clipping. Checked surviving names and behavior at d87f10a4efd9d31225bddd3fbb5e70bf36aca144 across source, web, Extension, bot, SQL, fixtures, smoke and Worker tests, tooling, workflows and guidance. Traced suite and CI replacement, previews, deployment and live checks, MCP, Reddit Fill and archive, fetchers, linked pages, batch and cursor APIs, Import, wiki features and seeds, Related picks, X ingestion, bot settings and delivery, scoped tokens, status transitions, target and HTTP refactors, security headers, fonts, settings, UI state and dependency changes. Followed clipped searches with narrower symbol and path checks. Static history and source inspection only. Owner data, installed clients and external manual usage were unavailable.

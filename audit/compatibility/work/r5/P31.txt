@@ -1,0 +1,142 @@
+# P31
+
+### P31-1 A browser fills the Instance's missing Look settings
+- Kind: removal
+- What / which older thing it serves: After sign-in the browser sends the choices in its local cache for every shared Look setting that the Instance does not hold. This carried the Look over from the builds that kept it only in the browser (shared on the Instance since 2c719f20, #940, 2026-12-04).
+- Places: `web/src/look/look-api.ts:21` `initializeLook`; `web/src/look/look-queue.ts:43` `initialized` and the `missing`/`filled` part of `firstRead` (`look-queue.ts:193-205`); `src/features/access/http/look-routes.ts:24-32` (`POST /api/settings/look/initialize`); `src/features/access/core/instance-look.ts:23` `initializedLook`; `test/look-routes.test.ts` "takes from a browser that opens it for the first time only what the Instance does not hold"
+- Proof: A signed-in pick is stored as a waiting choice, sent with PATCH and kept until the Instance accepts it (`look-queue.ts` `sendWaiting`), and a key with a waiting choice is excluded from `missing`. The other writer of the cache, `adopt`, writes what the Instance answered. Restore leaves `instance_look` alone (`test/look-routes.test.ts`, third test). So with empty storage a cached value without a stored row arises only incidentally: a pick made as a demo visitor in a browser that later signs in as owner at the same address, or a database replaced by an empty one. In both the Instance then shows its defaults until the next pick. No doc names either as a wanted behaviour.
+- Needs a step first: open the Library once, signed in with today's build, in the browser whose Look he wants to keep, so that missing rows are filled. Or pick the Look again afterwards.
+
+### P31-2 Default for a stored Look value that no longer exists
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored value that is not a current option into the default. It serves rows with the removed Styles (`library`, `broadsheet`, `workbench`).
+- Places: `src/core/contract/look-contract.ts` `storedLook` (the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), read by `src/features/access/core/instance-look.ts:12`, shown through `web/src/look/look-api.ts:9`
+- Proof: `instance_look` has two writers, `initializedLook` and `writeLook` in `instance-look.ts`. Both routes check the body with the strict `LookValuesSchema` and again with `knownLook`, so a row always holds a current option. Restore does not write the table. Without the branch, `knownLook` over the rows gives the same answer for every row that today's build writes.
+- Needs a step first: pick Style, Theme, Text width and Card images once each, or delete rows of `instance_look` whose value is no current option.
+
+### P31-3 A stored X check that cannot be read
+- Kind: removal
+- What / which older thing it serves: A row of `x_verifications` whose thread or verdicts do not match today's schema has its own state "unreadable" and its own ending. It was made for a row that another version of the app wrote.
+- Places: `test/x-verifications.test.ts` "is unreadable when its stored thread or verdicts are not whole"; `src/core/x-verifications/x-verification-read.ts:27` (kind `unreadable`) and `:36-48`; `src/features/x/core/x-verify-job.ts:59-63` (log reason `stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`; the default `note = null` of `withdrawn` in `x-verify-publish.ts:26`, which only these two calls use
+- Proof: Until d912940c (#1400) the test was called "is unreadable when another version of the app wrote its thread or its verdicts"; only the title changed. The one way in is `queuedVerification` (`x-verify-store.ts:38`, called by `x-intake-writes.ts:56`), which writes a parsed `XThreadValue` and typed verdicts; `savedProgress` writes the same types. No backup table holds these rows, so a Restore cannot bring one. If the read parses and throws instead, a damaged row still ends: the job fails, is tried again, and `exhausted` in `x-verify-job.ts` gives the thread up with `x-unconfirmed`.
+- Needs a step first: let every open `x_verify` job end (table `x_verifications` empty) before the update.
+
+### P31-4 The test case of a stored X thread without picture lists
+- Kind: removal
+- What / which older thing it serves: The case `imageless` checks that a stored thread from before the lists `images` were required is refused.
+- Places: `test/x-verifications.test.ts`, `const { images: _images, ...bare }`, `imageless` and the entry `{ thread: imageless }`; the expected `revision: 3` becomes 2
+- Proof: The case came with d912940c, which removed the default `[]` for stored threads ("a thread without its picture lists is not readable"). Every thread that is stored now went through the wire schema, which fills `images`. The case `{ thread: "{" }` beside it covers damaged text. It goes with P31-3, but can go alone too.
+- Needs a step first: none
+
+### P31-5 A running X check goes on without a Digest that it cannot read
+- Kind: removal
+- What / which older thing it serves: `readSuppliedDigest` answers null when the Digest stored with an X check does not match today's schema, and the check then goes on without it. Only a row of another build can hold such a Digest.
+- Places: `test/x-verifications.test.ts` "goes on without a Digest that it cannot read"; `src/core/digest-state/supplied-digest.ts:26` `readSuppliedDigest`; `src/core/x-verifications/x-verification-read.ts:43` (only caller)
+- Proof: The column is written once, in `src/features/x/core/x-intake-answer.ts` (`JSON.stringify(digest)`), from a `SuppliedDigest` that a schema or the typed table `supplied_digests` already checked. Nothing else writes it and Restore does not carry it. A plain parse that throws is enough, with the ending described in P31-3. Today the tolerance would lose the caller's Digest without a word.
+- Needs a step first: as P31-3.
+
+### P31-6 The second picture filter on stored X threads
+- Kind: removal
+- What / which older thing it serves: `StoredPhotoUrls` runs `onlyXImages` again each time a stored check is read. It can only change a list that was stored before the filter or under other limits.
+- Places: `src/core/contract/x-wire.ts:40-42` (`PhotoUrls`, `StoredPhotoUrls`) and its three uses in `StoredXThreadSchema`; a plain `z.array(z.string()).readonly()` does for the stored form, the transform stays in `WirePhotoUrls`
+- Proof: `StoredXThreadSchema` parses only `x_verifications.thread` (`x-verification-read.ts:36`). Each thread in it came from the Grok Bot through `XBotThreadSchema`, whose `WirePhotoUrls` applies the same filter, and later steps only empty or keep the lists. The filter gives the same list when it runs twice. X API threads never reach this table and are filtered in `x-api-map.ts:83`.
+- Needs a step first: as P31-3.
+
+### P31-7 Clearing a whole Item because the place of a post does not fit its text
+- Kind: unsure
+- What / which older thing it serves: When the stored place of a quoted post or follow-up does not fit the post text, a removal clears the whole Item and fetches it again. Migration 0020 of b18827cf (#1092) computed places for older Items in SQL and left some empty; this was their way out.
+- Places: `test/x-short-link-refetch.test.ts` "after a removed quote whose place is outside the post text clears the Item" (`update x_posts set start = 1000000`); `src/features/x/core/x-passage.ts` the null results of `spansOf`, `quotedEdit` (`startsQuoted`, in `x-joined-post.ts`), `followUpEdits` and `passageCut`; `x-passage-writes.ts` `cut === null`; `docs/architecture/decisions-and-evidence.md:47`, last sentence
+- Proof: The test read "a removed quote with no place in the post text" and set `start = null` until d912940c made the columns NOT NULL. Today `joinedPost` produces text and places together, `storeThreadMedia` moves the places with each picture edit, `passageCut` moves them with each cut, and text and places are written in one batch, so a misfit cannot arise. What is left is a hand-edited Export: `X_POST_RULE` (`restore-rules.ts:82`) checks the numbers but not whether they fit the text. Whether that safety net for deleted X content should stay is not settled by the code. The branch `before === null` in `passageWrites` must stay in any case: a long post text lies in a file and takes the same path.
+- Needs a step first: refresh any X Item that still has a wrong place from the migration. An Item whose text and places were written by today's build has none.
+
+### P31-8 Look panel: first focus on a link or button
+- Kind: removal
+- What / which older thing it serves: `FIRST_CONTROL` gives the focus to the first link or button of a panel that has no chosen radio button. It was written for the Instance menu (`OwnerMenu.tsx`, cdc7d942, #887), which left this mechanism in 5218ebc4 (#1140).
+- Places: `web/src/kit/panel-dom.ts:22` and `:128`
+- Proof: `usePanel` has one caller, `web/src/look/LookPanel.tsx:50`. Its `.st-body` always holds `StyleTiles`, and `settings.style` is always one of its options (`design/system/settings.ts` `build`), so `FIRST_CHOICE` always finds a checked radio button first. The body holds no link and no button either; Close, Reset and the help button stand outside it.
+- Needs a step first: none
+
+### P31-9 Look panel: row height measured from select, button and link
+- Kind: removal
+- What / which older thing it serves: `CONTROLS` also measures `select`, `button` and `a` in the panel body. They were parts of the earlier Look panel and of the Instance menu (45e12e09, #986).
+- Places: `web/src/kit/panel-place.ts:19`, used in `sizeRow` at `:65`; `"label"` alone is enough
+- Proof: The body of the only panel holds `StyleTiles` and `LookChoices`. Each choice in them is a `label` with a radio input (`StyleTiles.tsx:15`, `kit/RadioChoice.tsx`), and the notes are paragraphs. No element in it matches the other three names.
+- Needs a step first: none
+
+### P31-10 `[role="listbox"]` among the open panels
+- Kind: removal
+- What / which older thing it serves: The selector for an open panel also names a listbox. No part of the web app draws one; origin 5218ebc4 (#1140).
+- Places: `web/src/kit/panel-dom.ts:14` `PANEL_SELECTOR`
+- Proof: `listbox` occurs nowhere else in `web/src`, `design` or `test`. Base UI is used only for dialog, menu, tooltip and the CSP provider, which give `dialog`, `menu` and `tooltip`. Choices use the browser's own `select` (`kit/PlainSelect.tsx`), which has no such attribute for the selector to match.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/look/look-early.ts` and `dropEarlyLook`: the early read of the Look and its drop after a change in another tab are today's start-up race.
+- `web/src/look/look-queue.ts` waiting choices: they serve a failed save, a second tab and a browser without Web Locks.
+- `web/src/kit/SwapButton.tsx` `PAGE_CLASS`, `TokenReveal.tsx`, `ShownOwnerKey.tsx` branches outside a setting: setup, login, reset, bot setup and the Paste box use them.
+- `web/src/kit/panel-dom.ts` `removals` in `followFocus`: the Close button with the focus disappears when a widened window turns the sheet back into a popover.
+- `web/src/kit/use-countdown.ts` phase `unknown`: the clock of the device can jump (`clock-deadline.ts`).
+- `web/src/kit/use-key-activation.ts` `patient` and `waiting`: a new Worker secret takes time to arrive at a reset.
+- `test/x-settings.test.ts` the 400 for limits without `previous`: a plain refusal by the current schema.
+- `test/x-posts.test.ts` the X Item with a row in `github_repos` and the article with rows in `x_posts`: today's build writes neither, but Restore's row rules do not compare these tables with the Source, so an edited Export can bring them in.
+- `test/x-withdraw-marks.test.ts` and `test/x-removed-copies.test.ts`, replies named only by a Highlight: a newer Paste that leaves a reply out produces this state.
+- `src/features/x/core/x-check-state.ts` `jobNameOf`: the first run draws the name of the job, later runs keep it.
+- `src/core/contract/x-wire.ts` the optional `displayName`, `profileImageUrl` and `authorId` in the stored schema: no stored check holds them, but the types of X API threads come from this schema.
+- `evenIfOvertaken`, `revision` and `slice` in the X check tests: two runners and a split compliance job are current cases.
+
+## Files
+- `/home/user/ts-src/test/x-posts.test.ts`: read
+- `/home/user/ts-src/test/x-reader-waits.test.ts`: read
+- `/home/user/ts-src/web/src/kit/ShownOwnerKey.tsx`: read
+- `/home/user/ts-src/web/src/kit/SwapButton.tsx`: read
+- `/home/user/ts-src/web/src/kit/SwapText.tsx`: read
+- `/home/user/ts-src/web/src/kit/TokenReveal.tsx`: read
+- `/home/user/ts-src/web/src/kit/Tooltip.tsx`: read
+- `/home/user/ts-src/web/src/kit/WaitText.tsx`: read
+- `/home/user/ts-src/web/src/kit/Wordmark.tsx`: read
+- `/home/user/ts-src/web/src/kit/confirm-flow.ts`: read
+- `/home/user/ts-src/web/src/kit/panel-dismissal.ts`: read
+- `/home/user/ts-src/web/src/kit/panel-dom.ts`: read
+- `/home/user/ts-src/web/src/kit/panel-place.ts`: read
+- `/home/user/ts-src/web/src/kit/quote-text.css`: read
+- `/home/user/ts-src/web/src/kit/sending-context.ts`: read
+- `/home/user/ts-src/web/src/kit/use-activation.ts`: read
+- `/home/user/ts-src/web/src/kit/use-announcement.ts`: read
+- `/home/user/ts-src/web/src/kit/use-arrival-focus.ts`: read
+- `/home/user/ts-src/web/src/kit/use-copy-text.ts`: read
+- `/home/user/ts-src/web/src/kit/use-countdown.ts`: read
+- `/home/user/ts-src/web/src/kit/use-file-picker.ts`: read
+- `/home/user/ts-src/web/src/kit/use-focus-new-rows.ts`: read
+- `/home/user/ts-src/test/x-removed-copies.test.ts`: read
+- `/home/user/ts-src/test/x-replies-ranked.test.ts`: read
+- `/home/user/ts-src/test/x-reply-repeat.test.ts`: read
+- `/home/user/ts-src/test/x-settings.test.ts`: read
+- `/home/user/ts-src/test/x-short-link-refetch.test.ts`: read
+- `/home/user/ts-src/test/x-stored-replies.test.ts`: read
+- `/home/user/ts-src/test/x-thread-client.ts`: read
+- `/home/user/ts-src/test/x-thread-fixtures.ts`: read
+- `/home/user/ts-src/test/x-thread-refusals.test.ts`: read
+- `/home/user/ts-src/test/x-thread-storage.test.ts`: read
+- `/home/user/ts-src/test/x-verifications.test.ts`: read
+- `/home/user/ts-src/test/x-verify-job.test.ts`: read
+- `/home/user/ts-src/test/x-verify-stored-fixtures.ts`: read
+- `/home/user/ts-src/test/x-verify.test.ts`: read
+- `/home/user/ts-src/test/x-withdraw-fixtures.ts`: read
+- `/home/user/ts-src/test/x-withdraw-item.ts`: read
+- `/home/user/ts-src/test/x-withdraw-marks.test.ts`: read
+- `/home/user/ts-src/test/x-withdraw-order.test.ts`: read
+- `/home/user/ts-src/test/x-withdraw-publish.test.ts`: read
+- `/home/user/ts-src/test/x-withdraw-restore.test.ts`: read
+- `/home/user/ts-src/web/src/kit/use-key-activation.ts`: read
+- `/home/user/ts-src/web/src/kit/use-load-more-focus.ts`: read
+- `/home/user/ts-src/web/src/kit/use-panel.ts`: read
+- `/home/user/ts-src/web/src/kit/use-say-once.ts`: read
+- `/home/user/ts-src/web/src/kit/use-settings-action.ts`: read
+- `/home/user/ts-src/web/src/look/LookChoices.tsx`: read
+- `/home/user/ts-src/web/src/look/LookNotes.tsx`: read
+- `/home/user/ts-src/web/src/look/LookPanel.tsx`: read
+- `/home/user/ts-src/web/src/look/StyleGroup.tsx`: read
+- `/home/user/ts-src/web/src/look/StylePictures.tsx`: read
+- `/home/user/ts-src/web/src/look/StyleTiles.tsx`: read
+- `/home/user/ts-src/web/src/look/look-api.ts`: read
+- `/home/user/ts-src/web/src/look/look-early.ts`: read

@@ -1,0 +1,638 @@
+New removals: 24, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H01-7 -> T31-6. App.tsx spreads the remaining attributes unchanged.
+- H01-8 -> T31-6 (v4 adds the flag and its type).
+- H06-8 -> R4-T31-11. The registry still passes declared rules at restore-registry.ts:97.
+- Q14-40 -> R3-T31-5
+- Q2-16 -> R4-T31-11
+- S02-13 -> T31-6 including v4. LOOK_ROWS and SETTINGS retain their members.
+- S29-9 -> T31-4 including the v3 change to leastOf.
+- S31-13 -> T31-6. The memo and return in use-settings.ts still supply other attributes.
+
+## Changes to known entries
+None. R3-T31-5 already covers the paths half of S15-18. The pattern capture is independent.
+
+## New entries
+
+Checked d87f10a4 in a disposable copy. With the TypeScript fallback changes, both projects passed `pnpm run typecheck`. Seven individual test files passed (34 tests total) under `test/`: openapi, digest-placed, digest-key-retry, look-routes, search-page, markdown-tree and highlights-page. Scratch space and caches were redirected or disabled, the network guard used loopback without enumerating interfaces, and pnpm used linked dependencies with its workspace installation check disabled. These runs do not exercise live D1, installed Extensions or the full UI. Browser evidence below uses a local fixture.
+
+For indexes that TypeScript treats as possibly missing (`tsconfig.json:12`), use a required value or an invariant error in place of silently returning a substitute. The copy used invariant errors where necessary. Avoid postfix non-null assertions (`oxlint.config.ts:88`). Line estimates count the affected fallback, before any type plumbing.
+
+### R5-T31-1 Missing catalog version
+- Verdict: delete now
+- Merged from: Q14-33
+- What it is, and which older thing it serves: An empty string stands in for a missing scalar.
+- Places:
+  - `src/features/catalog/core/catalog.ts:48` (`catalogOf`): Require read and use read.version.
+- Proof: d33f7b97 (#1448, 2026-12-30) reads from (select 1) at :36. Each aggregate coalesces to a string and :54-58 joins them with a pipe. Both callers use this batch (src/features/digest/core/digest-kind.ts:38-46 and test/digest-placed.test.ts:96).
+- What you tried to save it: No names, including after Restore, yield `|`. A failed batch rejects before catalogOf.
+- Must keep working, and how to check it: Run digest-placed and compare the empty scalar with `|`.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: part of 1
+
+### R5-T31-2 Font loader table export
+- Verdict: delete now
+- Merged from: Q14-91
+- What it is, and which older thing it serves: A deleted font check imported the table.
+- Places:
+  - `design/system/font-faces.ts:5` (`FACES`): Drop only export.
+- Proof: 086f5bd0 (#910, 2026-12-03) supplied this table. 5a4f4fcb (#1430, 2026-12-29) removed the external import and Object.entries check. FACES is now local to :28,38.
+- What you tried to save it: tools/social-preview/build.ts:28 declares a different FACES. Startup and Style tiles import loadFaces (web/src/main.tsx:10 and web/src/look/StyleTiles.tsx:3).
+- Must keep working, and how to check it: Typecheck and switch Styles with uncached fonts.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: one keyword
+
+### R5-T31-3 Permission result on a token conflict
+- Verdict: delete after a step
+- Merged from: Q3-2, S03-4, S05-3
+- What it is, and which older thing it serves: The worker sends access even when the options page only reports a missing token for a changed address.
+- Places:
+  - `extension/lib/state.ts:74-90` (`ChangeAnswerSchema`): Export AccessResult inferred from AccessResultSchema. Split failed and token-needed, giving the latter only write and stored.
+  - `extension/lib/access.ts:8` (`type import`): Replace ChangeAnswer with AccessResult.
+  - `extension/lib/access.ts:46` (`reconcile`): Return Promise<AccessResult>.
+  - `extension/lib/access.ts:61` (`reconcileAccess`): Use the same result type.
+  - `extension/lib/change.ts:7` (`imports`): Add AccessResult.
+  - `extension/lib/change.ts:40` (`Applied.access`): Replace ChangeAnswer["access"] with AccessResult.
+  - `extension/lib/change.ts:57` (`changeSettings`): Return the short answer on token-needed and keep access on failed.
+  - `extension/lib/settings.ts:76-86` (`stateOf`): Compare access with kept only inside done and failed.
+- Proof: c9415780 (#822, 2026-11-27) grouped both refusals. The port sends the answer (extension/lib/worker-ports.ts:14), requestChange parses it (settings.ts:51-55), and :83-84 emits only stored and new-address-token. All ChangeAnswer consumers were checked.
+- What you tried to save it: A second tab can change origin between permission grant and write. Keep the recheck at change.ts:25 and reconciliation at :48 even after refusal. Neither grant outcome changes that refusal.
+- Must keep working, and how to check it: Race two options tabs in Chrome and Firefox. Check token prompt, stored origin and permission cleanup, plus both kept-access warnings.
+- Step first: Finish pending saves and close all options tabs in each browser. Update or reload the complete Extension, then reopen settings. An old options schema rejects a shorter reply.
+- Goes before or with: Extension worker and options schema together
+- Rough lines that go: one field and a shared comparison, net growth possible
+
+### R5-T31-4 Former empty Library button label
+- Verdict: delete now
+- Merged from: S02-15
+- What it is, and which older thing it serves: The design example still shows the single-link action.
+- Places:
+  - `.impeccable/design.json:346-347` (`Accent button`): Replace both occurrences of Add a link with Add links.
+- Proof: 0bc2eac0 (#1440, 2026-12-30) supplied the example. 623d12bd (#1443, same date) changed the actual action to Add links (web/src/base/text.ts:262, web/src/paste/PasteBox.tsx:64).
+- What you tried to save it: The description specifies the empty Library. Even a single pasted URL uses that same control. No other literal singular example surfaced.
+- Must keep working, and how to check it: Parse the JSON and compare both strings with the empty page.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: parts of 2
+
+### R5-T31-5 Missing Item after a successful Digest retry
+- Verdict: delete now
+- Merged from: S13-6
+- What it is, and which older thing it serves: The successful batch has an unreachable missing-Item result.
+- Places:
+  - `src/features/digest/core/digest-retry.ts:78-82` (`queuedDigest`): Require the captured row and return answered. Keep enqueueRows.
+- Proof: 04df7db1 (#842, 2026-11-28). The same id must exist at :61-74. src/core/library-hold/restore-hold.ts:63-70 batches the guard and reads. src/core/kernel/guards.ts:25-37 rejects a failed predicate. Opening a job and setting a marker leave the Item in place (src/core/digest-state/digest-opening.ts:22-27 and digest-marker.ts:18-36). src/features/item/core/item-selection.ts:68-71,93-95 uses left joins and the id.
+- What you tried to save it: Neither a competing deletion nor Restore can interleave within that transaction on SQLite or D1. A deletion while enqueueing cannot change the captured row. Keep :37,57,76 for separate reads and refused batches.
+- Must keep working, and how to check it: Run digest-key-retry including the rename trigger. Missing ids still return 404 via src/features/digest/http/digest-retry-route.ts:44.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: part of 1
+
+### R5-T31-6 Missing pattern capture
+- Verdict: delete now
+- Merged from: S15-18 (capture only)
+- What it is, and which older thing it serves: The schema scanner defaults an absent capture to empty text.
+- Places:
+  - `src/http/served-document.ts:56` (`sourcesOf`): Remove the destructuring default. Require capture 1, allowing the empty string.
+- Proof: 4cc5f0d4 (#677, 2026-11-20). JSON_PATTERNS at :14 makes the group mandatory. The repetition is inside it. Only successful matchAll results reach :56.
+- What you tried to save it: Escapes consume characters within the group. Empty patterns capture an actual empty string. Nonmatches supply no result. Keep the first paths check at :88 and flag normalization at :122-128.
+- Must keep working, and how to check it: Run openapi including generated regular expressions and demo responses.
+- Step first: none
+- Goes before or with: R3-T31-5 can be applied independently
+- Rough lines that go: part of 1
+
+### R5-T31-7 Null text in the Chromium save check
+- Verdict: delete now
+- Merged from: S22-13
+- What it is, and which older thing it serves: The tool substitutes empty text for a null locator result.
+- Places:
+  - `tools/extension-chrome-save.ts:74` (`expectText`): Use await status.textContent() directly. Keep the comparison and failure message.
+- Proof: ad95a08d (#1038, 2026-12-13). The two call sites at :92 and :135-138 locate elements by id or class. Element textContent is a string.
+- What you tried to save it: An emptied element gives an empty string. A missing target waits or throws. No caller passes a Document or a fake locator.
+- Must keep working, and how to check it: Check both settings and popup messages, including the timeout at :61-72.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: part of 1
+
+### R5-T31-8 Style tokens with no reader in that Style
+- Verdict: my choice, delete now
+- Merged from: S23-10
+- What it is, and which older thing it serves: Twelve placeholders keep a uniform token list for future components.
+- Places:
+  - `design/system/styles/marker.css:54-55` (`shadows`): Drop both none declarations.
+  - `design/system/styles/marker.css:111` (`--card-r`): Drop zero.
+  - `design/system/styles/desk.css:55-56` (`--pic-shadow and --stroke`): Drop both.
+  - `design/system/styles/field.css:53-55` (`shadows and stroke`): Drop all three.
+  - `design/system/styles/field.css:110` (`--card-r`): Drop zero.
+  - `design/system/styles/gallery.css:50` (`--card-shadow`): Drop none.
+  - `design/system/styles/gallery.css:52` (`--stroke`): Drop none.
+  - `design/system/styles/gallery.css:107` (`--card-r`): Drop zero.
+  - `DESIGN.md:250` (`shared names`): Qualify the common set. Card radius and shadow belong to Desk, picture shadow to Gallery and stroke to Marker. Keep data-topic guidance.
+- Proof: 5218ebc4 (#1140, 2026-12-24). All drawing uses are scoped. Desk uses cards in web/src/library/library-desk.css:1-7, web/src/highlights/highlights-page.css:131-136 and web/src/reader/reader-layouts.css:123-148. Gallery uses picture shadow in web/src/library/library-gallery.css:72 and reader-layouts.css:307. Marker uses stroke in web/src/library/library-marker.css:3, web/src/settings/settings.css:21-24, web/src/frame/frame.css:162-163, highlights-page.css:117-120 and reader-layouts.css:51-53.
+- What you tried to save it: Style switches replace the matching rules. No script reads these values. The aliases at design/system/theme.css:76,79-80 generate no current utility (T31-23). DESIGN.md does promise uniform names, so this is optional.
+- Must keep working, and how to check it: Cycle through all four Styles on Library, Reader, Settings and Highlights. Keep all scoped values, including topic strokes.
+- Step first: none
+- Goes before or with: Coordinate with T31-23 for the unused aliases
+- What you lose: A future shared component will need a fallback or new declarations to use one of these four tokens across Styles.
+- Rough lines that go: 12 plus one sentence revised
+
+### R5-T31-9 Same-screen arrival check
+- Verdict: delete now
+- Merged from: S26-4
+- What it is, and which older thing it serves: The arrival flag compares two screens already known to differ.
+- Places:
+  - `web/src/app/use-arrival.ts:17` (`useArrival`): Return only seen.previous !== "loading".
+- Proof: 4ab54feb (#20, 2026-11-05). Initialization at :11 always fails the first test. The sole update at :13-15 stores a pair only when unequal. App.tsx:42 supplies the screen name.
+- What you tried to save it: A rerender reuses the same pair. Returning to a prior screen compares adjacent screens. A remount starts with loading again.
+- Must keep working, and how to check it: Check initial empty Library and arrival from another screen at web/src/library/use-library-view.ts:87.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: part of 1
+
+### R5-T31-10 Filter sheet without filters
+- Verdict: delete now
+- Merged from: S28-3, S30-3
+- What it is, and which older thing it serves: A nullable input allows a mounted sheet with only sorting or no panel.
+- Places:
+  - `web/src/frame/FilterDialog.tsx:16` (`filtering`): Require Filtering.
+  - `web/src/frame/FilterDialog.tsx:46` (`FilterPanel`): Render unconditionally.
+  - `web/src/library/LibraryFilters.tsx:28-36` (`LibraryTools`): Keep the loading substitute and construct the dialog only when filterDialog and known !== null.
+- Proof: f2110d1e (#1145, 2026-12-24). web/src/library/library-filtering.ts:15-17 supplies choices for positive counts. Loading gets a placeholder. web/src/highlights/HighlightsTools.tsx:18-32,64 always supplies a value.
+- What you tried to save it: web/src/library/LibraryPage.tsx:40,57 excludes failures without counts and empty views (use-library-view.ts:87). A failed list retaining zero can construct JSX today, but ListTools.tsx:47-56 omits those children.
+- Must keep working, and how to check it: Check narrow loading, failure, search without sort and Highlights. Keep nullable FilterRail and independent sort placement.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: parts of 3
+
+### R5-T31-11 Empty Library heading
+- Verdict: delete now
+- Merged from: S28-4
+- What it is, and which older thing it serves: An empty string return for zero total is unreachable.
+- Places:
+  - `web/src/frame/head-label.ts:73` (`itemsHeadText`): Delete the early return.
+- Proof: 5218ebc4 (#1140, 2026-12-24). web/src/library/ListTools.tsx:46 calls only for readFor. web/src/store/list-state.ts:40,84-85 takes ready counts from that list. Zero total makes view.empty (web/src/library/use-library-view.ts:87), omitting LibraryContents and its tools (LibraryPage.tsx:57, LibraryContents.tsx:72).
+- What you tried to save it: A failed retained list fails readFor. Zero matches in a nonempty library still need a count. The other caller, test/search-page.test.ts:15, supplies a positive total.
+- Must keep working, and how to check it: Run search-page. Check empty Library separately from zero matches. Leave highlightsHeadText alone.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2 including space
+
+### R5-T31-12 Tag and Topic facet markers
+- Verdict: delete now
+- Merged from: S28-7
+- What it is, and which older thing it serves: Only the source group needs a facet attribute.
+- Places:
+  - `web/src/frame/FilterGroups.tsx:70` (`ChoiceGroup`): Emit data-facet only for source, otherwise undefined.
+  - `web/src/frame/FilterGroups.tsx:158` (`TagSelect`): Drop data-facet="tag".
+- Proof: 5218ebc4 (#1140, 2026-12-24). The only data-facet consumers are exact source selectors in web/src/library/library-layouts.css:71,76-77. No dataset reader or test uses the other values.
+- What you tried to save it: Topic still needs facet for FILTER_GROUPS at :72 and data-topic for colour at :42. Neither reads the attribute.
+- Must keep working, and how to check it: Check source wrapping, Topic labels and colour, and Tag selection.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: parts of 2
+
+### R5-T31-13 Page padding override for the demo notice
+- Verdict: delete now
+- Merged from: S28-9
+- What it is, and which older thing it serves: A page sets a variable that only an outside notice reads.
+- Places:
+  - `web/src/frame/frame.css:196` (`.pg`): Delete the --frame-pad override.
+- Proof: 5218ebc4 (#1140, 2026-12-24). The only reader is design/system/components.css:130. web/src/app/Screen.tsx:69 places DemoNotice before screen content. web/src/reader/Reader.tsx:115 and web/src/reader/ReaderUnread.tsx:14 mount it in the Reader.
+- What you tried to save it: The panel copy at web/src/kit/PanelHead.tsx:13 belongs to the Reader or Masthead (web/src/reader/ReaderActions.tsx:83, web/src/frame/Masthead.tsx:34). PageFrame.tsx:74-75 makes the header a sibling of .pg.
+- Must keep working, and how to check it: Check demo notices wide and narrow, including modal Look. Keep design/system/tokens.css:55,125.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T31-14 Icon button exception on forms
+- Verdict: delete now
+- Merged from: S28-10
+- What it is, and which older thing it serves: A padding selector excludes an icon button that never appears below these roots.
+- Places:
+  - `web/src/frame/page-parts.css:51` (`.btn`): Remove only the .btn-icon exception from :not, retaining .btn-quiet and :where.
+- Proof: 5218ebc4 (#1140, 2026-12-24). Search found three producers, web/src/app/MessageStack.tsx:62, web/src/paste/FileButton.tsx:30 and web/src/reader/HighlightList.tsx:72. Messages and Reader controls lie outside .door and non-settings .pg.
+- What you tried to save it: The page PasteBox is in PagePaste (web/src/paste/PagePaste.tsx:6) inside the sibling Masthead (web/src/frame/PageFrame.tsx:74-75). The other boxes belong to Library or its loading header.
+- Must keep working, and how to check it: Check sign-in and Bot setup padding and the masthead attachment icon. Keep design/system/components.css:28.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: part of 1
+
+### R5-T31-15 Omitted Masthead children
+- Verdict: delete now
+- Merged from: S28-13
+- What it is, and which older thing it serves: The component supplies null for an omitted child.
+- Places:
+  - `web/src/frame/Masthead.tsx:16-17` (`Masthead`): Remove the default and require children, still accepting null.
+- Proof: 5218ebc4 (#1140, 2026-12-24). The only calls are web/src/library/LoadingLibrary.tsx:10-12, web/src/library/LibraryMasthead.tsx:13-19 and web/src/frame/PageFrame.tsx:74. All supply JSX or explicit null.
+- What you tried to save it: An empty Library or Settings supplies null. A visitor may get an OwnerOnly element that renders nothing. Neither uses a parameter default.
+- Must keep working, and how to check it: Typecheck all three sites and check the empty Library header.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: parts of 2
+
+### R5-T31-16 Look panel without a body
+- Verdict: delete now
+- Merged from: S29-10
+- What it is, and which older thing it serves: Shared panel code skips focus and row measurement for a missing body.
+- Places:
+  - `web/src/kit/panel-dom.ts:117-119` (`restoreInto`): Require the body and restore scroll unconditionally.
+  - `web/src/kit/panel-dom.ts:131` (`restoreInto`): Always reveal focus.
+  - `web/src/kit/panel-dom.ts:171-173` (`followInto`): Require the body and drop the early return.
+  - `web/src/kit/panel-place.ts:61-63` (`sizeRow`): Require the body and drop the early return.
+  - `web/src/kit/panel-place.ts:74-75` (`leastOf`): Use its minimum height without a zero alternative.
+- Proof: 45e12e09 (#986, 2026-12-08) handled multiple panels. Only web/src/look/LookPanel.tsx:49-79 uses usePanel today. The dialog and .st-body mount together for both forms. web/src/kit/use-panel.ts:115-129 calls showPanel in a layout effect.
+- What you tried to save it: Changing choices can remove the focused child, never the entire body while open. Cleanup aborts queued restoration (panel-dom.ts:240-245), disconnects mutation observation and cancels placement frames (panel-place.ts:100-107).
+- Must keep working, and how to check it: Use one required body lookup per module or pass the element. Check scroll and focus across resize, removal of a choice, and switching to a sheet.
+- Step first: none
+- Goes before or with: T31-4 edits nearby selectors
+- Rough lines that go: 4 conditions and one fallback
+
+### R5-T31-17 Required field without a voice provider
+- Verdict: delete now
+- Merged from: S29-15
+- What it is, and which older thing it serves: A missing context silently disables required-field speech.
+- Places:
+  - `web/src/kit/FieldAnnouncer.tsx:45-56` (`useRequiredVoice`): Require the provider once and drop both voice !== null clauses.
+- Proof: 21027ace (#503, 2026-11-17). Only web/src/kit/FormField.tsx:137 calls this hook. web/src/app/Screen.tsx:70-72 wraps all access and library screens with the provider at FieldAnnouncer.tsx:36-41. No standalone test renders a FormField.
+- What you tried to save it: web/src/settings/SettingsSection.tsx:18-23 wraps that same voice. web/src/base/field-voice-context.ts:26-44 silences hidden sections through audible and retains the object. Cleanup closes over the provided value.
+- Must keep working, and how to check it: Check an empty required field, correction, and section hiding. Keep retraction and hidden-section suppression.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: parts of 2
+
+### R5-T31-18 Second placement attempt after opening Look
+- Verdict: delete now
+- Merged from: S29-22
+- What it is, and which older thing it serves: The popover retries a missing layout parent in the next microtask.
+- Places:
+  - `web/src/kit/panel-dom.ts:219` (`showPanel`): Delete placed.
+  - `web/src/kit/panel-dom.ts:237` (`showPanel`): Call keepInWindow once after show and holdEnd.
+  - `web/src/kit/panel-dom.ts:243` (`showPanel`): Delete the retry. Keep the abort check and focus microtask.
+  - `web/src/kit/panel-place.ts:114-117` (`keepInWindow`): Return void. Keep a plain early return for a null parent.
+  - `web/src/kit/panel-place.ts:147` (`keepInWindow`): Delete return true.
+- Proof: 45e12e09 (#986, 2026-12-08). The only caller runs after commit (web/src/kit/use-panel.ts:115-129). The open nonmodal dialog is absolute and flex (design/system/components.css:59-61). Both layouts override .pop-anchor to static. Its parent is .mh-end (web/src/frame/frame.css:95-104) or .rd-bar (web/src/reader/reader.css:47-49,130-135).
+- What you tried to save it: In an offline fixture with these styles, Chromium 159, Firefox 159 and WebKit 27.2 returned the expected parent immediately and one microtask later on first show, immediate modal switch and switch after two frames, in both layouts. Covered mastheads use visibility (frame.css:45-46). Unmount or mode replacement aborts the old effect. No intervening app step supplies a missing box.
+- Must keep working, and how to check it: Check initial fit and squeeze on resize in both positions. Keep the observer, modal awaitRoom and guarded focus restoration.
+- Step first: none
+- Goes before or with: Can accompany the body changes
+- Rough lines that go: about 5
+
+### R5-T31-19 Page attribute with no value
+- Verdict: delete now
+- Merged from: S31-12
+- What it is, and which older thing it serves: The effect skips writing an attribute for a missing value.
+- Places:
+  - `web/src/look/use-settings.ts:46-54` (`usePageAttributes`): Require the resolved value and set the attribute directly. Distinguish this from guarding an optional attribute name in T31-6.
+- Proof: d99cfab7 (#43, 2026-11-06). The argument at :94-99 is rootAttributes. design/system/settings.ts:4,65-82 derives page rows and values from the same table. Only Style and Theme opt in (design/system/settings-table.ts:63,77), both with names.
+- What you tried to save it: Corrupt cache entries go through withKnown and build (settings.ts:16-23,40-50). Device scheme resolution returns a string either way. Removing SORT has no effect on the page rows.
+- Must keep working, and how to check it: Run look-routes and change device theme with a malformed cache. Both document attributes must follow the app.
+- Step first: none
+- Goes before or with: T31-6. Keep a name check if Row.attribute becomes optional
+- Rough lines that go: 2 guard lines
+
+### R5-T31-20 X quote without a Markdown node
+- Verdict: delete now
+- Merged from: S32-3
+- What it is, and which older thing it serves: The quote components still accept missing nodes from the old renderer interface.
+- Places:
+  - `web/src/reader/XQuote.tsx:10-12` (`ElementProps`): Pick node, dir and children from PartProps.
+  - `web/src/reader/XQuote.tsx:32-34` (`QuoteParagraph`): Read node.children?.[0], call quoteAt directly and remove the node-absent disjunct.
+- Proof: b18827cf (#1092, 2026-12-20) predates the renderer change in 029a4b54 (#1271, 2026-12-26). Only web/src/reader/PostTextComponents.tsx:161-162 registers these components. web/src/reader/MarkdownTree.tsx:14,94 requires and passes node after the attributes.
+- What you tried to save it: Ordinary paragraphs, missing anchors, nested quotes and absent attribution are possible. Keep those checks and optional Header context. No direct quote invocation bypasses elementOf.
+- Must keep working, and how to check it: Run markdown-tree and inspect ordinary paragraphs and attributed X quotes. Leave direct link callers alone.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2 lines and parts of 3
+
+### R5-T31-21 Undefined Contents slots
+- Verdict: delete now
+- Merged from: S32-8
+- What it is, and which older thing it serves: Contents tests for holes in a newly mapped array.
+- Places:
+  - `web/src/reader/ReaderContents.tsx:20-31` (`elementsOf`): Prefer returning a single-entry resolver closing over one heading list, so callers need no array index.
+  - `web/src/reader/ReaderContents.tsx:37-42` (`locateEntries`): Resolve each visited entry and skip only null.
+  - `web/src/reader/ReaderContents.tsx:61-65` (`go`): Resolve the clicked entry directly and retain the null check.
+- Proof: 0bb96dd8 (#874, 2026-12-01). The map visits the same entries as flatMap. A click supplies a one-element array. Both DOM lookup paths produce an element or null, including the heading fallback at :28.
+- What you tried to save it: Heading removal before a click can give null, never an absent slot. The separate optional list ref at :86-90 can be absent and stays.
+- Must keep working, and how to check it: Check section and heading navigation while the post changes. Read heading elements once per location pass.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: two undefined branches
+
+### R5-T31-22 Empty Note action row
+- Verdict: delete now
+- Merged from: S33-5
+- What it is, and which older thing it serves: The margin selector tests for an empty container that always has a child.
+- Places:
+  - `web/src/reader/reader.css:865` (`.nt-acts`): Remove :not(:empty). Keep the margin and adjacent message selector.
+- Proof: 5218ebc4 (#1140, 2026-12-24). web/src/reader/NoteBox.tsx:97-108 always renders SettledAnnouncement. web/src/kit/SettledAnnouncement.tsx:28 returns an output element even when silent. All other producers have buttons (NoteBox.tsx:43-52 and web/src/reader/PastedText.tsx:97-110,156-167).
+- What you tried to save it: Hiding both Save and Saved leaves the output. The sticky rule at reader.css:759-764 does not compete for margin.
+- Must keep working, and how to check it: Compare top margins for a clean Note, conflict and pasted text.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: part of 1
+
+### R5-T31-23 Missing heading at a matched index
+- Verdict: delete now
+- Merged from: S33-19
+- What it is, and which older thing it serves: Heading equality permits a missing counterpart despite equal lengths.
+- Places:
+  - `web/src/reader/use-post-text-root.ts:16-19` (`sameHeadings`): Require the matching second entry once and compare all three fields directly.
+- Proof: 0bb96dd8 (#874, 2026-12-01). watchHeadings at :24-33 starts empty then retains only postHeadingsIn outputs. web/src/reader/post-headings.ts:19,96-103 builds dense arrays with flatMap. The length check precedes every.
+- What you tried to save it: DOM changes create another snapshot. A skipped heading can change the stored index, never introduce a hole. Keep comparison of index, level and title.
+- Must keep working, and how to check it: Edit, remove and reorder headings and check Contents updates only on changed snapshots.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: one optional chain
+
+### R5-T31-24 Disabled Reader bar hover exception
+- Verdict: delete now
+- Merged from: S33-20
+- What it is, and which older thing it serves: An old CSS check left a disabled-state exclusion on always-enabled controls.
+- Places:
+  - `web/src/reader/reader.css:77-79` (`.rd-bar hover`): Stop the selector at :hover. Preserve its media query and underline.
+- Proof: 5122ec31 (#1389, 2026-12-28) added the exclusion. 5a4f4fcb (#1430, 2026-12-29) removed the hover check. Producers are web/src/reader/BackControl.tsx:10, ReaderActions.tsx:31,43,77-85, web/src/look/LookPanel.tsx:26-35 and web/src/reader/ReaderMore.tsx:31 via web/src/frame/Menu.tsx:97-113. None sets either disabled state.
+- What you tried to save it: Missing steps and visitor-only omissions remove buttons. Menu actions and Look choices are deeper than the direct-child selectors. Keep general disabled rules in design/system/components.css:22-29.
+- Must keep working, and how to check it: Hover Back, steps, Look, original and More on a desktop. Check first and last Items and visitor mode.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2 and part of 1
+
+New removals: 14, new places or corrections: 5, new unsure: 0, new stays: 2
+
+## Covered
+- U3-50 -> T31-10 (the whole Tag hue function goes)
+- U4-5 -> T31-20 (both selector arms)
+- U4-6 -> T31-21 (`ps-item`) and T31-9 (`rd-count`)
+
+## Changes to known entries
+### CHANGE R3-T31-5
+- From: U3-28
+- Add places: `src/http/served-document.ts:29` (`registeredSchemas`) use `"content" in response ? response.content : {}`. At `:85-88` require paths before filtering. At `:112-113` require responses once before removing 401 and 403 on a public GET. Keep the absent-verb check at `:109`. Lines 97 and 108 are already covered.
+- Correct: the prior entry keeps the last two fallbacks because the library types allow absence. The installed Hono generator calls OpenApiGeneratorV31. In zod-to-openapi 9.1.0, `dist/index.mjs:1162,1171,1538-1550,1757-1760` initializes and returns a paths object and writes a responses map for each operation. Threadsift registers its own routes (`src/http/routes.ts:46`), with content maps or no property (`src/http/openapi.ts:30`), never explicit undefined. No client supplies these objects. Direct deletion fails typechecking at 88,112,113. Throwing on a broken generator invariant passes typechecking and all three `test/openapi.test.ts` cases. No extra check needed at 29. Origins 4cc5f0d4 (#677, 2026-11-20), a230d510 (#926, 2026-12-04), fc8e5564 (#1449, 2026-12-30).
+
+### CHANGE R4-T31-6
+- From: U4-25
+- Add places: `design/system/components.css:54` (`.pop-anchor`) retain only display flex. Delete the static resets in `web/src/frame/frame.css:102-104` and `web/src/reader/reader.css:130-132` together.
+- Correct: the known font and size work stands. The wrapper at `web/src/look/LookPanel.tsx:57` occurs only at `web/src/frame/Masthead.tsx:34` and `web/src/reader/ReaderActions.tsx:83`. Both force static positioning, the initial value. The relative rule dates to cdc7d942 (#887, 2026-11-29), both resets to 5218ebc4 (#1140, 2026-12-24). Keep the bar as the positioning reference and check both popovers.
+
+### CHANGE T31-22
+- From: U4-29
+- Add places: remove only `--button-rest: transparent` from `design/system/components.css:27` (plain), `web/src/frame/page-parts.css:10` (quiet and copy) and `web/src/frame/frame.css:110` (Look and menu).
+- Correct: after the base rule at `design/system/components.css:17` uses transparent, these repeat it. None also gets `.btn-acc` (`web/src/kit/SwapButton.tsx:7-30`, `web/src/kit/CopyableSecret.tsx:55-57`, `web/src/kit/Command.tsx:49`, `web/src/look/LookPanel.tsx:29`, `web/src/frame/PagesMenu.tsx:14`). Keep the accent override at 24, hover mixes and borders. The last different Style went in f2110d1e (#1145, 2026-12-24).
+
+### CHANGE T31-16
+- From: U4-32
+- Add places: `design/system/styles/gallery.css:45` delete Gallery's `--on-band-acc` with the wall declarations. Include this exception in `DESIGN.md:250` with R5-T31-115.
+- Correct: the earlier instruction to retain this token applies only outside Gallery. The only other reads at `web/src/access/door.css:10,12` explicitly exclude Gallery at line 1. Neither the frame nor the Reader nor Settings reads this name. Keep the other Styles' values and the Gallery heading focus colour. The seven wall declarations are already covered.
+
+### CHANGE R1-T31-2
+- From: U4-52
+- Add places: `web/src/reader/reader-layouts.css:35-46` put lines 41,43,45 (`--ctl-line`, `--surface-2`, `--rd-mat`) under the head selector alone. Line 42 already goes for both.
+- Correct: only the head can use the Retry button and picture mat (`web/src/reader/ReaderNote.tsx:144-165`, `web/src/reader/reader.css:271`). Gallery contents has a heading and borderless, backgroundless buttons (`web/src/reader/ReaderContents.tsx:73-81,108-132`, `web/src/reader/reader.css:359-375`). Keep text, muted, focus and background there, including the current entry colour at `web/src/reader/reader-layouts.css:318,329-331`. No net line saving required for the split.
+
+## New entries
+### R5-T31-101 Hiding a completed X check with no time
+- Verdict: delete now
+- Merged from: S35-4
+- What it is, and which older thing it serves: the screen silently treats a broken completion as no run. No older producer identified.
+- Places:
+  - `src/core/contract/x-api-contract.ts:96,119-130` replace the independent enum and nullable time with a discriminated union. Use separate never and running literals with null, done and failed with WholeCount. Share the remaining fields.
+  - `src/features/x/core/x-check-view.ts:21-32` parse the mapped row with that exported schema, preserving claimed as running.
+  - `web/src/settings/x-check-line.ts:70` delete the silent return.
+- Proof: `migrations/0000_library.sql:896` and `src/core/schema/x-api-tables.ts:110-118` enforce this pairing. `src/features/x/core/x-check-state.ts:88-92,235-238` writes it. The guard dates to 5218ebc4 (#1140, 2026-12-24).
+- What you tried to save it: a racing poll can see running or finished, never half a row. Reject corrupt replies in the contract before rendering.
+- Must keep working, and how to check it: the copy accepted null only for never and running and zero only for done and failed in eight schema probes. Typecheck and `test/x-check-wire.test.ts` passed. Keep the never and progress branches at 66-68.
+- Step first: none
+- Goes before or with: contract and view together
+- Rough lines that go: 1 guard and the independent state list, offset by the tighter schema
+
+### R5-T31-102 Missing tails on full database pages
+- Verdict: delete now
+- Merged from: S37-17, U3-37
+- What it is, and which older thing it serves: two cursors silently end a scan if a full page has no last row. No older input needed either.
+- Places:
+  - `src/core/stored-files/item-file-objects.ts:192-195` in abandonedObjects take the required last id of the unfiltered full page. Keep null for short pages and the separate busy return.
+  - `src/core/contract/paging.ts:12-15` in pageTail return null when no extra row exists. Otherwise require the last sliced row and call cursorOf.
+- Proof: `src/core/compose/file-cleanup.ts:20,80-84` passes 100 through `src/core/stored-files/file-removal.ts:57`. The id is explicitly NOT NULL at `migrations/0000_library.sql:333`. All pageTail calls slice dense query results at 50 (`src/features/catalog/core/topic-list.ts:16`, `src/features/item/core/item-selection.ts:141`, `src/features/item/core/highlights-page.ts:172-175`). Origins 47cd2d3c (#1127, 2026-12-22) and 0a1d733b (#648, 2026-11-20).
+- What you tried to save it: filtering can leave no abandoned rows, but never changes the scanned array. Concurrent deletes cannot punch holes in a materialized page. The direct test passes 2, never zero.
+- Must keep working, and how to check it: use invariant errors for missing required rows to narrow the types. The copy passed `test/item-file-places.test.ts`, `test/topic-list.test.ts` and `test/highlights-paging.test.ts`. Preserve the distinction between full and overfull.
+- Step first: none
+- Goes before or with: independent of cursor format changes
+- Rough lines that go: parts of 2
+
+### R5-T31-103 Singular code expansion label
+- Verdict: stays
+- Merged from: S40-16
+- What it is, and which older thing it serves: a folded block can contain one logical line.
+- Places:
+  - `web/src/reader/reader-text.ts:181,233-235` keep FOLD_SHOW_ONE and plural selection.
+- Proof: `web/src/reader/PostTextComponents.tsx:85-108` strips the terminal newline. `web/src/reader/CodeBlock.tsx:56-59,74-77` counts LF but `web/src/reader/fold.ts:10-18` measures rendered height. A reader who forces wrapping of long code through a user stylesheet can exceed the threshold on one line.
+- What you tried to save it: in offline Chromium with the copied CSS, 30 repetitions with CR, U+2028, U+2029 or U+0085 stayed at 56px. With user CSS `pre code {white-space:pre-wrap!important;overflow-wrap:anywhere!important}`, 1,000 repetitions of a word plus space, no LF, measured 992px against 14 × 24 + 32 + 1 = 369px.
+- Must keep working, and how to check it: fold that wrapped fenced line and check “Show 1 line”. Normal unwrapped blocks keep their independent accessible name.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R5-T31-104 Defaults in fixed test data
+- Verdict: stays
+- Merged from: S42-8
+- What it is, and which older thing it serves: test destructuring only. No compatibility behaviour.
+- Places:
+  - `test/export-changes.test.ts:57` leave the five ID bindings.
+  - `test/batch-new-links.test.ts:144` leave the three URL bindings.
+- Proof: the fixtures produce 45 IDs or reject (`test/export-changes.test.ts:13,50-56`, `test/library-fixtures.ts:158-169`) and 60 links (`test/batch-new-links.test.ts:15-21`). No production reader or old fixture depends on those defaults.
+- What you tried to save it: the arrays are variable length in the type system. Replacing their defaults with checked destructuring would only tidy tests, explicitly outside this triage.
+- Must keep working, and how to check it: retain the export and batch assertions and type-safe bindings.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R5-T31-105 Unread IDs and a missing version in the Digest catalog
+- Verdict: delete now
+- Merged from: S53-22, U3-34
+- What it is, and which older thing it serves: the two prompt reads transfer unused IDs, and the version reader invents an empty version. Both date to d33f7b97 (#1448, 2026-12-30).
+- Places:
+  - `src/features/catalog/core/catalog.ts:21-25,32-36` return only name to the caller for the first two reads. Keep the popularity order, ID tie-break, limit and the ID projection used by idsOf at 54-58.
+  - `src/features/catalog/core/catalog.ts:42-50` require the one version row and read its version directly.
+- Proof: `src/features/digest/core/digest-kind.ts:38,46` and `test/digest-placed.test.ts:96` pass these batches straight to catalogOf. It maps only names and takes the version from a separate query over (select 1). Both aggregates coalesce to empty strings. An empty SQLite probe returned the single value `|`.
+- What you tried to save it: changing the shared projection outright breaks group_concat(id). Using separate name projections for the first two results worked. Failed batches reject before catalogOf.
+- Must keep working, and how to check it: `test/digest-placed.test.ts` passed all 12 cases in the copy. Keep the ordered prompt and version comparison on publication.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 3, with a required-row check
+
+### R5-T31-106 Using a normalized key as a displayed spelling
+- Verdict: delete now
+- Merged from: S56-10
+- What it is, and which older thing it serves: a missing Tidying spelling would silently become a comparison key. Introduced in d33f7b97 (#1448, 2026-12-30).
+- Places:
+  - `src/features/catalog/core/tidy-rules.ts:65` in nameOf require the mapped string instead of falling back to key.
+- Proof: lines 61-68 and `src/core/contract/catalog-key.ts:10-18` derive keys and spellings from the same names. Lines 79-87 register every accepted new destination. Steps at 184,198,242 and changes at 261-262 only read those keys.
+- What you tried to save it: duplicates retain a first spelling. Unknown provider IDs are filtered before lookup. Dropping a Tag does not delete a spelling. On retry `src/features/catalog/core/tidy-kind.ts:120-133` rebuilds from one fresh library.
+- Must keep working, and how to check it: keep the filters and first spelling. Required string lookups passed `test/tidy-rules.test.ts` and `test/tidying.test.ts`.
+- Step first: none
+- Goes before or with: independent of the stored references below
+- Rough lines that go: part of 1
+
+### R5-T31-107 Silently losing a missing Topic or Tag during filing
+- Verdict: delete after a step
+- Merged from: S56-11
+- What it is, and which older thing it serves: a dangling reference can silently become an unfiled Item or a shorter Tag list. No legitimate producer identified.
+- Places:
+  - `src/features/catalog/core/filing.ts:61-62` in namedWords preserve actual null topics. Require each non-null Topic and map each Tag to a required name, rejecting broken references.
+  - `src/features/catalog/core/tidy-rules.ts:113-114` in shelf require keys for stored non-null Topic and Tag IDs. Keep the distinct-ID behaviour and the permissive provider lookup at 67-74.
+- Proof: `src/core/schema/item-tables.ts:51,107-109` and `src/core/schema/tidying-tables.ts:36` enforce foreign keys. `src/core/digest-state/tidying-rows.ts:58` snapshots live Tag IDs into JSON. `src/features/catalog/core/filing.ts:25-45` reads complete dictionaries in the same batch used by correction, undo and Tidying (`src/features/catalog/core/correction.ts:83`, `src/features/catalog/core/tidyings.ts:54-66`, `src/features/catalog/core/tidy-kind.ts:52-65`). Origins d33f7b97 and fc8e5564 (#1448 and #1449, 2026-12-30).
+- What you tried to save it: a move hides names without deleting them (`docs/architecture/ai-tasks-and-providers.md:25`). Restore clears undo history at `src/features/backup/core/restore-start-clearing.ts:21`. A stale provider response can still name an unknown ID. That is a different input from the current shelf.
+- Must keep working, and how to check it: the copy passed `test/correction.test.ts`, `test/tidying.test.ts` and `test/tidy-rules.test.ts`. After requiring stored Tag keys too, both Tidying files passed again. A direct shelf probe accepted a known Tag and rejected a missing one before publication. Keep ignoring unknown provider suggestions.
+- Step first: on each Instance check `PRAGMA foreign_key_check` for items, item_tags and tidied_items. Check the non-FK snapshots with `SELECT DISTINCT t.tidying_id,t.item_id FROM tidied_items t, json_each(t.tag_ids) j LEFT JOIN tags g ON g.id=j.value WHERE j.type<>'integer' OR g.id IS NULL`. Malformed JSON also needs repair. If either check finds damage, recover the original referenced names and links from verified data, including the snapshot IDs. Do not silently drop them. Repeat until clean. No conversion for intact rows.
+- Goes before or with: check before changing filing and undo
+- Rough lines that go: 3 fallback expressions, plus the stored use of the permissive Tag lookup
+
+### R5-T31-108 Omitted Masthead children
+- Verdict: delete now
+- Merged from: U2-21
+- What it is, and which older thing it serves: the optional slot defaults to null even though every invocation supplies it. Present since 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `web/src/frame/Masthead.tsx:16-17` use children without a default and require the ReactNode prop.
+- Proof: the only callers are `web/src/frame/PageFrame.tsx:74`, `web/src/library/LibraryMasthead.tsx:13-19` and `web/src/library/LoadingLibrary.tsx:10-12`. All supply an element or explicit null.
+- What you tried to save it: Settings and the empty Library pass null. OwnerOnly hiding its contents does not omit the element.
+- Must keep working, and how to check it: keep nullable children, optional inert and hidden. Typecheck and `test/look-routes.test.ts` passed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 2
+
+### R5-T31-109 Extension success tone with no visible effect
+- Verdict: delete now
+- Merged from: U4-13
+- What it is, and which older thing it serves: a third DOM tone for successful saves and settings checks. The CSS dates to b5899d57 (#188, 2026-11-09).
+- Places:
+  - `extension/lib/page-look.ts:35-39` drop ok from Tone. Keep say assigning the new tone every time.
+  - `extension/entrypoints/options/settings-section.ts:110` send plain for settled success without retained access. Keep warn otherwise.
+  - `extension/lib/save-state-facts.ts:48` use plain for the saved result.
+  - `extension/entrypoints/pages.css:45-47` remove the success selector.
+- Proof: `extension/lib/page-look.ts:1-2` loads the system and page styles. Both roots (`extension/entrypoints/options/index.html:8`, `extension/entrypoints/popup/index.html:7`) inherit Marker text. The form and popup status paragraphs inherit that colour (`extension/entrypoints/options/settings-section.ts:38,245`, `extension/entrypoints/popup/main.ts:27-30,58-60`). `design/system/styles/marker.css:18` makes ok exactly text. Only this selector observes the extra DOM value.
+- What you tried to save it: a warning followed by success must reset the tone. Plain does that. The badge and action are independent. R4-T31-13 keeps the shared semantic token, still read by `design/system/components.css:88`. This removes an entire unused status distinction in the Extension.
+- Must keep working, and how to check it: typecheck passed with both emitters changed. Exercise warning followed by success in both pages and verify text, badge and open action.
+- Step first: none
+- Goes before or with: both emitters, Tone and CSS in one Extension build. No stored or wire value changes.
+- Rough lines that go: 3 and parts of 3
+
+### R5-T31-110 Page inset for a notice outside the page
+- Verdict: delete now
+- Merged from: U4-17
+- What it is, and which older thing it serves: a page-scoped inset without a descendant reader, from 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `web/src/frame/frame.css:196` remove only the .pg declaration of --frame-pad.
+- Proof: only `design/system/components.css:130` reads it. Notice sites are `web/src/app/Screen.tsx:69`, `web/src/reader/Reader.tsx:115`, `web/src/reader/ReaderUnread.tsx:14` and `web/src/kit/PanelHead.tsx:13`.
+- What you tried to save it: Look opens in the Reader or Masthead. The latter is a sibling of .pg (`web/src/frame/PageFrame.tsx:74-75`). Opening a modal does not reparent the notice under .pg.
+- Must keep working, and how to check it: retain `design/system/tokens.css:55,125`. Check demo notice padding on narrow and wide pages.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1
+
+### R5-T31-111 Local declarations already supplied by shared rules
+- Verdict: delete now
+- Merged from: U4-23, U4-38, U4-40, U4-49, U4-50, U4-53, U4-54, U4-57
+- What it is, and which older thing it serves: repeats on controls, icons, rows and Reader sections. R4-T31-9 already covers the Desk minimum and fl-empty. R4-T31-7 covers the st-sel font.
+- Places:
+  - `web/src/access/access.css:65` remove border-box on reveal-value.
+  - `web/src/library/library.css:375` remove border-box on it-dot.
+  - `web/src/library/library.css:3` remove grid-row from .lib.
+  - `web/src/library/library.css:111-114` remove only the filter logo dimensions block.
+  - `web/src/library/library-desk.css:152` remove the single-column cover padding variable. Keep the size.
+  - `web/src/reader/reader.css:121-129` move flex none into the source-logo-only rule at 127. Keep both sizes shared.
+  - `web/src/reader/reader.css:340-343,348` exclude .rel only from min-width, keeping its scroll margin. Delete the base contents align-self.
+  - `web/src/paste/paste.css:22` remove input color inherit.
+  - `web/src/library/library.css:151` remove select color inherit.
+  - `web/src/reader/reader.css:366,368,700,702` remove inherited color and font on rd-toc-link and hl-act. Preserve weight, tracking and state colours.
+  - `extension/entrypoints/pages.css:34` remove the heading line-height.
+- Proof: `design/system/components.css:1,5,7,13` supplies app box sizing, unitless heading inheritance, icon flex and native control inheritance. The Extension headings are direct children at `extension/entrypoints/options/main.ts:15` and `extension/entrypoints/popup/main.ts:26-30`. The Reader controls are buttons (`web/src/reader/ReaderContents.tsx:73-76`, `web/src/reader/SelectionActions.tsx:30-45`, `web/src/reader/HighlightAction.tsx:114-117`). The source logo at `web/src/frame/FilterGroups.tsx:47` gets its size from `web/src/reader/reader.css:121-125`, loaded globally by `web/src/app.css:23`.
+- Proof: `web/src/frame/frame.css:7-10` places both loaded and loading Library directly in row 2 (`web/src/app/LibraryScreen.tsx:50-57`, `web/src/app/Library.tsx:19-23,43`, `web/src/library/LibraryPage.tsx:45`, `web/src/library/LoadingLibrary.tsx:13`). Wide Gallery keeps `web/src/library/library-gallery.css:36-38`. Desk covers inherit from `web/src/library/library-layouts.css:126-127` via `web/src/library/ItemRow.tsx:59`. WallPeek is Gallery only (`web/src/frame/style-parts.ts:17`).
+- Proof: Related is a direct column child (`web/src/reader/Reader.tsx:79-85`, `web/src/reader/ReaderContent.tsx:93`, `web/src/reader/Highlights.tsx:264`), covered by `web/src/reader/reader.css:144-145`. Contents only shows outside wide (`web/src/reader/Reader.tsx:110`, `web/src/reader/use-contents.ts:20-23`, `web/src/reader/ReaderContent.tsx:76`). Below 860px also means below 1200px (`design/system/tokens.css:122`, `web/src/app/bands.ts:18`), so rendered contents gets start or Gallery end from `web/src/reader/reader-layouts.css:4-7,312-318`.
+- What you tried to save it: a forced narrow contents list did change width in Chromium, but the app omits it there. SourceLogo lacks .ic (`web/src/frame/SourceLogo.tsx:20`), so its flex must stay. Keep the wide Desk inset at `web/src/library/library-desk.css:118`.
+- History: most lines came with 5218ebc4 (#1140, 2026-12-24). Reveal sizing came with 4ab54feb (#20, 2026-11-05), Extension heading with b5899d57 (#188, 2026-11-09), Desk inset with 4cf0345f (#1247, 2026-12-25).
+- Must keep working, and how to check it: compare the Library skeleton and live rows, filter icons, Reader navigation, Highlight buttons, reveal field and both Extension pages. The local fixture comparison below found unchanged geometry.
+- Step first: none
+- Goes before or with: keep the common logo rule when removing the filter override. Coordinate with R4-T31-7 and R4-T31-9.
+- Rough lines that go: about 16, allowing for selector splits
+
+### R5-T31-112 Gallery Settings header conditions and colours
+- Verdict: delete now
+- Merged from: U4-30, U4-31
+- What it is, and which older thing it serves: a check for a missing title, two unused header colours and a repeated narrow background. Added in 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `web/src/settings/settings.css:34-41` drop :has(.pg-title) and scope --muted and --warn to the existing wide Gallery .st-list selector alone. Keep text, focus and color shared.
+  - `web/src/settings/settings.css:57-63` drop :has(.pg-title) and background only. Keep both spacing declarations. Lines 10-12 already go under R4-T31-9.
+- Proof: `web/src/settings/SettingsPage.tsx:11-19,29-35` supplies an optional icon and label. `web/src/frame/PageFrame.tsx:28-37` always emits the title, even when visually hidden. `web/src/frame/frame.css:257-262` paints the same narrow band. The Settings rules load later (`web/src/app.css:5,19`) so spacing still wins at equal specificity.
+- What you tried to save it: exceptions and group labels at `web/src/settings/SettingsList.tsx:36,50` need both colours on the list. Neither is in the header.
+- Must keep working, and how to check it: compare Gallery Settings list and detail, including back link, focus and narrow spacing.
+- Step first: none
+- Goes before or with: R4-T31-9
+- Rough lines that go: 1 and parts of 2, offset by the list-only selector
+
+### R5-T31-113 Topic attribute on loading Highlights
+- Verdict: delete now
+- Merged from: U4-33
+- What it is, and which older thing it serves: placeholder groups opt into Topic decoration they suppress. The picture pseudo-element already goes under T31-17.
+- Places:
+  - `web/src/highlights/LoadingHighlights.tsx:13` remove data-topic from the loading list item only.
+- Proof: `design/system/tokens.css:96` and `design/system/styles/marker.css:183-184` set colour and stroke. The only relevant paint at `web/src/highlights/highlights-page.css:117-120` is cancelled at 159-161. The current component dates to ccddf067 (#1436, 2026-12-30).
+- What you tried to save it: enabling images adds an empty span at `web/src/highlights/LoadingHighlights.tsx:6`, never an Item cover. No script reads this attribute there.
+- Must keep working, and how to check it: compare Marker loading placeholders with images on and off. Keep the real attribute at `web/src/highlights/HighlightGroups.tsx:17`.
+- Step first: none
+- Goes before or with: T31-17
+- Rough lines that go: part of 1
+
+### R5-T31-114 Narrow quote sizes that never reach a quote
+- Verdict: delete now
+- Merged from: U4-34
+- What it is, and which older thing it serves: four narrow overrides of the regular Highlights quote size.
+- Places:
+  - `design/system/styles/marker.css:148` remove narrow --t-quote.
+  - `design/system/styles/desk.css:141` remove narrow --t-quote.
+  - `design/system/styles/field.css:148` remove narrow --t-quote.
+  - `design/system/styles/gallery.css:149` remove narrow --t-quote.
+- Proof: only `web/src/highlights/highlights-page.css:28` paints with it, superseded at 148-150 by --t-quote-narrow from `design/system/tokens.css:37`. T31-23 covers the unused alias at `design/system/theme.css:41`. The Styles came with 5218ebc4 (#1140, 2026-12-24). Three current values date to 1bff8d65 (#1383, 2026-12-28).
+- What you tried to save it: Gallery's different number also loses the cascade. Skeleton quotes share the same selector. No class uses text-quote.
+- Must keep working, and how to check it: keep ordinary sizes and compare quotes above and below 760px across Styles.
+- Step first: none
+- Goes before or with: independent of T31-23
+- Rough lines that go: 4
+
+### R5-T31-115 Style tokens for effects that Style never draws
+- Verdict: my choice, delete now
+- Merged from: U4-35, U4-36
+- What it is, and which older thing it serves: the four Styles supply matching sets of names even for effects confined to particular Styles. This convention supports future components. The present sets date to 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `design/system/styles/marker.css:54-55,111` drop card-shadow, pic-shadow and card-r.
+  - `design/system/styles/field.css:53-55,110` drop card-shadow, pic-shadow, stroke and card-r.
+  - `design/system/styles/gallery.css:50,52,107` drop card-shadow, stroke and card-r. Keep pic-shadow.
+  - `design/system/styles/desk.css:30-38,55-56` drop topic-0 through topic-7, topic-none, pic-shadow and stroke. Keep the actual cover text colour.
+  - `DESIGN.md:250` limit the identical-token rule to values shared components consume. Allow Style-specific rules to own their own tokens. Coordinate the remaining Topic sentence with T31-10 and Gallery exception with T31-16.
+- Proof: only Desk uses card values (`web/src/library/library-desk.css:5-7`, `web/src/highlights/highlights-page.css:131-136`, `web/src/reader/reader-layouts.css:146-148`). Only Gallery paints picture shadows (`web/src/library/library-gallery.css:72`, `web/src/reader/reader-layouts.css:307`). Stroke readers all require Marker (`web/src/frame/frame.css:162-163`, `web/src/settings/settings.css:21-24`, `web/src/library/library-marker.css:1-3`, `web/src/highlights/highlights-page.css:117-120`, `web/src/reader/reader-layouts.css:51-53`).
+- What you tried to save it: `web/src/library/library.css:412` paints a Topic cover but Desk overrides it at `web/src/library/library-desk.css:13-14`. Other Topic paint is Marker-only. `tools/readme-images/frame.css:27,35` uses root swatches (`tools/readme-images/frame.ts:39`), and `.impeccable/design.json:372,380` has no Desk selection. Style tiles at `web/src/look/StyleTiles.tsx:15-26` contain no such effect. No generated utility uses the aliases at `design/system/theme.css:16,76,79-80`.
+- Must keep working, and how to check it: check Desk cards and covers, Gallery pictures and Marker strokes with real Topics, no Topic and theme changes. Keep shared Topic assignment in `design/system/tokens.css:96-104`.
+- Step first: none
+- Goes before or with: T31-16, T31-22 and T31-23. T31-22 already substitutes --on-topic for --on-topic-quote.
+- What you lose: a new shared consumer cannot rely on every Style overriding the root defaults. Add its missing values before introducing it.
+- Rough lines that go: 21 and part of the design instruction
+
+### R5-T31-116 Minimum height on an inline Settings link
+- Verdict: delete now
+- Merged from: U4-56
+- What it is, and which older thing it serves: resetting the minimum height of a link after it switches to inline layout. Present since 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `web/src/library/library.css:518` delete only min-height from .zero-ai .fl-link.
+- Proof: `web/src/library/EmptyLibrary.tsx:16-19` puts `web/src/kit/PlaceLink.tsx:15` in a paragraph. Line 517 makes the non-replaced anchor inline, so the minimum from `design/system/components.css:91` does not size it.
+- What you tried to save it: the Library layout positions the paragraph. The link itself is neither a grid nor a flex item. Chromium changed the computed minimum from 0 to 34 or 44px but kept the rectangle.
+- Must keep working, and how to check it: keep display inline, padding, colour and size. Check wrapping in the empty owner Library without a Provider.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1
+
+## Verification scope
+In a disposable copy, both TypeScript projects passed. The ten named test files ran individually with the network guard, local temporary storage and Vitest disk caching disabled. The CSS check used local Chromium fixtures with the copied component styles, four Styles, three theme attributes and four breakpoint combinations. All 48 comparisons preserved element rectangles with Contents hidden where the app omits it. The comparison excluded custom properties, the inline link's inapplicable minimum and hidden Contents alignment. It was not a full app or Firefox run. No owner's data was inspected.

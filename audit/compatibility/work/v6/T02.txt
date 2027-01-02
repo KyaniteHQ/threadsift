@@ -1,0 +1,704 @@
+New removals: 25, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H10-2 -> T01-1, T02-1 (= T01-4). T01-1 replaces both whole migrations and retires the whole old fixture, including the rename at `migrations/0002_one_digest.sql:218` and the read at `test/one-digest-migration.test.ts:54`. Apply 0002 or reproduce its promotion at :210 before discarding percentages. Keep the runner and its atomic failure test.
+
+## Changes to known entries
+None.
+
+## New entries
+
+Checked d87f10a4. Each entry below is independent unless linked. Searches included hidden tracked files, the demo, tests, docs and tools. History dates are in 2026. A fallback described as impossible can be replaced by an invariant check that throws where TypeScript needs narrowing. The project enables checked indexing (`tsconfig.json:12`) and forbids postfix non-null assertions (`oxlint.config.ts:88`). Line estimates count the old alternatives, before any replacement checks.
+
+Verification in a disposable copy with the installed dependencies linked: `pnpm --config.verifyDepsBeforeRun=false run typecheck` passed for app and Extension after the edits. The flag skips pnpm's workspace location check. The single-file search filter also matched restore-search (28 tests combined). Other passing checks included import-list (9), batch-results (1), batch-new-links (7), the mixed agent batch in waiting-links (1), highlights-page (3), reset-wait (4), x-api-map (4), x-verify (4), x-daily-check (3), grok-bot-provider-verify (4), x-short-link-refetch (3) and x-intake-giveup (1).
+
+The sandbox denied interface discovery and local listeners. Test setup used local scratch, loopback-only addresses and, for socket-dependent cases, in-memory fixture handlers. Import tests passed once the fetch spy forwarded to the in-memory handler. The multipart bot case passed the file-byte assertion at `test/bot-script-tasks.test.ts:166` but the separate script could not reach that handler at :167. Miniflare failed to listen with EPERM. An isolated SQLite test of the changed latestMigration returned the 0008 name and rejected an empty ledger. No live D1 or browser run. Checks below describe behavior to preserve, not additional claimed runs.
+
+### R5-T02-1 CSV cells without a match or a capture
+- Verdict: delete now
+- Merged from: H08-14
+- What it is, and which older thing it serves: The list importer can silently stop or invent a blank cell.
+- Places:
+  - `src/core/contract/import-list.ts:44-49` (`csvRecords`): require the match groups and one string capture. Unescape quoted cells, otherwise take the bare capture. Drop the break and final empty default.
+- Proof: `CSV_FIELD` at :17 (548aec19, #247, Nov 11) is sticky. At every position before EOF the bare arm can consume up to a separator or EOF. One named value participates even for an empty cell. The next position comes from the same match (:41-52).
+- What you tried to save it: Malformed quotes fall through to bare text. Commas and CR/LF consume a separator. With throws replacing both fallbacks, `linksOf` accepted 37,449 generated inputs including unmatched quotes, surrogate halves and pairs without hitting either throw.
+- Must keep working, and how to check it: Keep the missing-column default at :86. Check multiline CSV, escaped quotes and missing headers in `test/import-list.test.ts`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 3
+
+### R5-T02-2 Reddit comment counts in two design examples
+- Verdict: delete now
+- Merged from: H12-6
+- What it is, and which older thing it serves: The Library row and Reader head still illustrate the retired Reddit thread.
+- Places:
+  - `.impeccable/design.json:379` (`Library row.html`): remove the span showing 64 comments and 5 kept.
+  - `.impeccable/design.json:387` (`Reader head.html`): remove the same span. Retain the community, author and date.
+- Proof: These are the only two matches for that count. 5218ebc4 (#1140, Dec 24) added them. 1a54df54 (#1438, Dec 30) ended Reddit comment intake. See `PRODUCT.md:26` and the X-only `THREAD_SOURCES` at `src/core/contract/item-contract.ts:14`.
+- What you tried to save it: Pasted text supplies no comment rows. Even restored threads must be X. A current X count still belongs in the shared component description.
+- Must keep working, and how to check it: Parse the JSON and preview the two Reddit examples. Keep real X counts.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: parts of 2
+
+### R5-T02-3 A missing last Reader section
+- Verdict: delete now
+- Merged from: Q14-13
+- What it is, and which older thing it serves: The end-of-scroll case substitutes the first section for a missing last section.
+- Places:
+  - `web/src/reader/use-section-in-view.ts:31-36` (`sectionAt`): after the empty check use the last located pair at the end. Drop `?? first` there.
+- Proof: The only locator, `web/src/reader/ReaderContents.tsx:33-43,102-103`, flatMaps missing DOM elements to zero pairs and present ones to one. The synchronous measurement at `web/src/reader/use-section-in-view.ts:55-58` gets a dense snapshot. 0bb96dd8 (#874, Dec 1).
+- What you tried to save it: A resize or removal can empty the next snapshot, handled at :34. It cannot punch holes in this array.
+- Must keep working, and how to check it: Scroll to the bottom with one and several sections. Keep :43 for a reading line above all headings.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T02-4 Empty prefix letters in spelling repair
+- Verdict: delete now
+- Merged from: Q14-17
+- What it is, and which older thing it serves: Candidate ranking substitutes empty strings for either of two letters.
+- Places:
+  - `src/features/item/core/search-near.ts:79` (`candidateQuery`): destructure both characters without defaults. Require both before :90-95.
+- Proof: Only `repairsOf` (:103) calls it. `closeWords` (:118-121) filters with `errorsAllowed` (:11-25) requiring at least four code points. 058f65f8 (#1445, Dec 30).
+- What you tried to save it: String iteration and `src/core/contract/code-points.ts:3-12` count a surrogate pair once and lone halves individually. Short terms never get this query.
+- Must keep working, and how to check it: Test short terms and misspellings starting with a supplementary character. Preserve the two-letter ranking.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T02-5 Absent first search repair
+- Verdict: delete now
+- Merged from: Q14-18
+- What it is, and which older thing it serves: Two optional reads allow the first element to disappear inside a known nonempty result.
+- Places:
+  - `src/features/item/core/search-near.ts:64-66` (`repairs`): return [] for no best match, then compare against its definite cost.
+  - `src/features/item/core/search-near.ts:122-128` (`closeWords`): compare the first flattened word for a single term. Reuse the flattened array at :131.
+- Proof: The callback runs only over a nonempty prefix. `searchTerms` builds a dense array from a Set (`src/core/contract/search-terms.ts:46-58`), sliced at `src/features/item/core/item-filters.ts:58`. Each map result contains repairs or the original term. 058f65f8 (#1445, Dec 30).
+- What you tried to save it: No candidates is real, but then no prefix callback runs. One unrepaired term still maps to a singleton.
+- Must keep working, and how to check it: Check ties, no close word, and the unchanged single-term null result in search.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: parts of 2
+
+### R5-T02-6 Invented zero reply counts
+- Verdict: delete now
+- Merged from: Q14-29
+- What it is, and which older thing it serves: The comparison with stored replies supplies an all-zero object if no row comes back.
+- Places:
+  - `src/features/item/core/stored-x-replies.ts:41-45` (`storedReplyCounts`): require the single row and return it.
+- Proof: The outer `(select 1)` always supplies one row. Both expressions at :27-34 add scalar counts or zero. Consumers at :53-55 and `src/features/x/core/x-replies-ranked.ts:195` compare the numbers. Current form ebd81628 (#1289, Dec 26).
+- What you tried to save it: A missing generation or deleted Item leaves the counts zero. SQLite returned (0,0) on empty inputs. A failed query throws.
+- Must keep working, and how to check it: Check an empty thread, author follow-ups and a refresh with fewer replies. Keep generation selection.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T02-7 Missing X post count
+- Verdict: delete now
+- Merged from: Q14-30, S20-8
+- What it is, and which older thing it serves: The X settings cost estimate substitutes zero for an absent aggregate.
+- Places:
+  - `src/features/x/core/x-check-ids.ts:66-71` (`storedPostCount`): require the row and read count directly.
+- Proof: `storedIds` (:9-14) supplies a union to ungrouped count(*). `src/features/x/core/x-check-view.ts:40,47-49` uses the result. 337c131f (#963, Dec 6).
+- What you tried to save it: An empty union produced one row containing 0 in SQLite. Duplicate IDs affect the count only. A rejected read skips the return.
+- Must keep working, and how to check it: Check empty and duplicate post IDs and both cost estimates.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T02-8 Missing library totals
+- Verdict: delete now
+- Merged from: Q14-34, S13-13
+- What it is, and which older thing it serves: The first page invents a provider flag and total if the totals row is absent.
+- Places:
+  - `src/features/item/core/item-filters.ts:238-242` (`filterCounts`): require library and return its fields with facetCounts.
+- Proof: `totals` and `countQueries` (:174-188) pair ungrouped count with `providerSet` (`src/core/kernel/provider-saved.ts:14-16`, EXISTS). Both list (`src/features/item/core/item-selection.ts:177-183`) and search (`src/features/item/core/item-search.ts:17-21,55`) include it. 0e6a2d3b (#62, Nov 7), provider 8ea998e1 (#922, Dec 4).
+- What you tried to save it: Empty Items with a saved provider returned (1,0) in SQLite. A missing group can affect facets, never these totals.
+- Must keep working, and how to check it: Check first pages with and without a provider. Preserve absent facet zeros at :220 and null counts on later pages.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T02-9 Missing Highlight and Note counts
+- Verdict: delete now
+- Merged from: Q14-35
+- What it is, and which older thing it serves: Each of two totals defaults a missing row to zero.
+- Places:
+  - `src/features/item/core/highlights-page.ts:192-201` (`highlightsPage`): require both rows and use their count fields.
+- Proof: `entryTotals` (:73-78) gives two ungrouped counts in fixed order. 6d4af5b4 (#202, Nov 10), split totals 8a52797d (#891, Nov 29).
+- What you tried to save it: The WHERE on Note bodies filters before aggregation. SQLite returned one zero even when every body was null. Cursor requests return early (:188-190).
+- Must keep working, and how to check it: Check empty and mixed pages in `test/highlights-page.test.ts`. Keep the sum coalesce at :70.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: parts of 2
+
+### R5-T02-10 Missing fetch options in the reset test
+- Verdict: delete now
+- Merged from: Q14-153
+- What it is, and which older thing it serves: The timeout fixture guards a required argument.
+- Places:
+  - `test/reset-wait.test.ts:89` (fetch stand-in): use `init.signal?.addEventListener`.
+- Proof: `fetchStandIn` at :79 uses `test/fetch-stand-in.ts:5,9-13`, which supplies {} for omitted options. 5f5d1273 (#1327, Dec 27).
+- What you tried to save it: Nonlocal requests bypass this callback. Omitting signal remains possible.
+- Must keep working, and how to check it: Run `test/reset-wait.test.ts` and retain abort handling.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one operator
+
+### R5-T02-11 Unused X check response fields by state
+- Verdict: delete now
+- Merged from: Q4-21
+- What it is, and which older thing it serves: Settings sends every counter, slice, timestamp and reason for both kinds of run in every state. Only the response projection is redundant.
+- Places:
+  - `src/core/contract/x-api-contract.ts:96,119-134` (`XCheckRunViewSchema`): replace the common required shape and state list with two state unions. Infer the shared view type from both. Never needs only state. Include slice for every actual scheduled run. Running needs ids and looked only for manual. Done needs endedAt, ids, removed and refreshed. Failed needs endedAt and reason. Keep nullable end fields as applicable.
+  - `src/features/x/core/x-check-view.ts:10-34,45-46` (`NEVER`, `runViewOf`, `checkView`): emit exactly those shapes. Map claimed to running as today.
+  - `web/src/settings/x-check-line.ts:21-25,27-32,59-72`: narrow progress to running and distinguish scheduled by slice presence. Narrow endedLine to done or failed. Guard slice before indexing PART_TEXT.
+  - `web/src/base/setting-exceptions.ts:33-39` (`xException`): read reason after narrowing scheduled to failed.
+  - `test/x-daily-check.test.ts:50-52,60,63,71,81-82`: assert running alone, done with removed, failed with reason. Keep the actual post and upload assertions.
+- Proof: 337c131f (#963, Dec 6) introduced the uniform view. Settings parses it at `web/src/settings/x-api.ts:27,48,58,69`. Only `web/src/settings/x-check-line.ts:21-74` displays these fields. `web/src/settings/XCheckPanel.tsx:20-31,42,115-116` and `web/src/settings/use-x-settings.ts:65` need state and trigger. No bot, Extension or sample consumes the extras.
+- What you tried to save it: The settings warning really uses the scheduled failure reason. Typechecking uncovered that reader and the test. The scheduled progress copy displays waiting, manual progress shows counts. Never returns no line. Stored progress still drives retries and accounting.
+- Must keep working, and how to check it: Exercise both triggers through never, running, done and failed. Check scheduled slice details, polling, error warnings and the settings OpenAPI schema.
+- Step first: none
+- Goes before or with: Ship server and web together and reload open settings tabs. Keep the database and job state unchanged.
+- Rough lines that go: about 14 field assignments, offset by union definitions
+
+### R5-T02-12 Missing first part in the bot script fixture
+- Verdict: delete now
+- Merged from: S07-15
+- What it is, and which older thing it serves: A zero-part input invents an empty first write.
+- Places:
+  - `test/bot-script-run.ts:145-151` (`madeInParts`): require a readonly tuple with a first string or Uint8Array and a rest of either. Remove the empty default.
+- Proof: The only calls are `made` at :142 with [text] and `test/bot-script-tasks.test.ts:160-164` with three subarrays. 8994525d (#345, Nov 13).
+- What you tried to save it: A zero-byte buffer and empty string are both present parts. No code converts them into zero parts.
+- Must keep working, and how to check it: Check the byte comparison at :166 and single-part writes.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T02-13 Old X verification fixture options
+- Verdict: delete now
+- Merged from: S08-6
+- What it is, and which older thing it serves: Two fixture arguments served deleted tests with different text and reported reply counts.
+- Places:
+  - `test/x-verify.test.ts:14-18,24,31` (`reply`, `thread`): remove text and reported parameters. Assign “a reply” and replies.length directly.
+- Proof: 793c7533 (#335, Nov 14) introduced them. 28bc8046 (#1162, Dec 24) deleted custom text, many and the count override. All calls are local at :38,81-88.
+- What you tried to save it: The rejected-reply test at :73 compares the original length with the number left out. It still starts with three replies. External X counts may be null and their schema stays.
+- Must keep working, and how to check it: Run `test/x-verify.test.ts`.
+- Step first: none
+- Goes before or with: Independent of R4-T13-2 in the same file.
+- Rough lines that go: parts of 4
+
+### R5-T02-14 Second success check in the Verify test
+- Verdict: delete now
+- Merged from: S08-8
+- What it is, and which older thing it serves: A null title alternative follows an assertion that already requires success.
+- Places:
+  - `test/grok-bot-provider-verify.test.ts:43-44`: narrow with assert.ok(verified.kind === "done") and directly compare verified.digest.title.
+- Proof: The strict assert import at :1 throws on any other kind. The awaited value at :41 is read twice synchronously. 53b462e6 (#343, Nov 13).
+- What you tried to save it: A bot refusal fails the first assertion. There is no intervening wait or reread of the job.
+- Must keep working, and how to check it: Keep the returned title and completed task assertions. Run this file.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T02-15 Null alt text with a stored photo key
+- Verdict: delete now
+- Merged from: S11-6
+- What it is, and which older thing it serves: The image formatter synthesizes empty alt text for an inconsistent selection.
+- Places:
+  - `src/core/contract/item-image.ts:14-15` (`itemImageOf`): return null for no image. For a selected key require non-null alt and pass it through unchanged.
+- Proof: `src/features/item/core/media-reads.ts:10-15` selects both using the same FIRST_STORED in one statement. `src/core/schema/media-tables.ts:25` requires alt. Both paths use that selector via `src/features/item/core/item-view-columns.ts:32` and `src/http/item-view.ts:53`, or `src/features/item/core/highlights-page.ts:145,161`. 5218ebc4 (#1140, Dec 24).
+- What you tried to save it: Deleting a photo during the read cannot split a statement snapshot. Empty alt is already a string. A missing file does not null a database column. Restore must satisfy NOT NULL. No schema change or data conversion is needed.
+- Must keep working, and how to check it: Check list and Highlights with no photo, a stored photo with empty alt and a caption. Optional integrity check `SELECT count(*) FROM media WHERE alt IS NULL` should give zero.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T02-16 False fallback in Digest retry
+- Verdict: delete now
+- Merged from: S13-5
+- What it is, and which older thing it serves: A missing SQL conjunction would substitute a constant false guard.
+- Places:
+  - `src/features/digest/core/digest-retry.ts:1,61` (`queuedDigest`): remove and from imports. Build a parenthesized sql template joining the same three interpolated expressions with AND.
+- Proof: Installed `drizzle-orm/sql/expressions/conditions.js:20-40` returns undefined only after filtering out every operand. eq supplies SQL, as do `src/core/jobs/item-status.ts:9` and `src/core/digest-state/digest-stored.ts:76-77`. Current trio b18827cf (#1092, Dec 20).
+- What you tried to save it: A changed Item or competing retry can make the predicate false in SQL, never absent in JS. Preserve both uses at :67,73 and the library guard.
+- Must keep working, and how to check it: Retry an owed Digest, then race completion or failure against retry. Only a still-owed live Item may queue.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 2
+
+### R5-T02-17 Address lookups on the single-result helper
+- Verdict: delete now
+- Merged from: S14-2
+- What it is, and which older thing it serves: The helper still offers lookup by one or many URLs after its last address callers went away.
+- Places:
+  - `src/features/item/core/item-selection.ts:97-104,186-188` (`itemFound`, `getListedItem`): inline the first row of itemRead(db, { id }) into getListedItem and remove itemFound.
+- Proof: b76412ad (#1240, Dec 25) added this helper. 623d12bd (#1443, Dec 30) removed both normalizedUrl callers. Repository search finds only the id call at :187.
+- What you tried to save it: `src/features/paste/core/item-save.ts:34` and `src/features/paste/core/save-link.ts:99,181` use itemRead directly, as do grouped reads. Keep single-URL and id support there.
+- Must keep working, and how to check it: Check a present and deleted id and single-link saves.
+- Step first: none
+- Goes before or with: R5-T02-18 separately narrows the multi-URL reads.
+- Rough lines that go: 8
+
+### R5-T02-18 Full Item rows for batch results
+- Verdict: delete now
+- Merged from: S14-7
+- What it is, and which older thing it serves: The old batch response included a listed Item. Only its normalized URL survives internally for deduplication.
+- Places:
+  - `src/features/item/core/item-selection.ts:80-95` (`ItemKey`, `keyed`, `itemRead`): split the multi-URL arm into a query selecting only items.normalizedUrl with among. Keep LISTED_COLUMNS at :46 for full reads.
+  - `src/features/item/core/pasted-item.ts:17,52,64,78-82` (`queuedGroup`): use that query and a key-only item type for grouped results, retaining job rows and URL matching. Keep queuedItem full.
+  - `src/features/paste/core/item-queue.ts:11,30,86-98,124-138` (`RunEntry`, `knownRead`, `writeRun`): import the new query, narrow known rows, return outcome and normalizedUrl. Preserve foundItem’s failure for missing rows by making it generic over rows with a normalizedUrl.
+  - `src/features/paste/core/batch-paste.ts:20,31,80,166-177,188`: use the narrower RunEntry, project the saved URL, query held keys only, refuse absent keys and read entry.normalizedUrl in runOf.
+- Proof: 6cf88764 (#1308, Dec 26) grouped mixed saves. d912940c (#1400, Dec 28) removed savedView from the route. `src/features/paste/http/batch-routes.ts:87-91` emits only outcome and optional code. The other caller `test/waiting-links.test.ts:539-547` checks a Restore refusal. `src/features/paste/core/item-save.ts:69-88` forwards the inferred result.
+- What you tried to save it: Resolved short links need the actual saved key. A concurrent delete needs the guarded existence read. Keep both and the group budget, order, job enqueue and single-save Item response. All three plural itemRead calls are listed above.
+- Must keep working, and how to check it: Run `test/batch-results.test.ts` and `test/batch-new-links.test.ts` for repeated, held, raced and budget-limited links. Keep the route projection so internal keys never leak.
+- Step first: none
+- Goes before or with: Coordinate with R5-T02-17 and R5-T02-19. T18-1 removes cursor handling independently.
+- Rough lines that go: about 12 replaced, plus all non-key projections in three reads
+
+### R5-T02-19 Already settled batch openings
+- Verdict: delete now
+- Merged from: S14-8
+- What it is, and which older thing it serves: The grouped saver checks for an unsaved link after those links have already been separated.
+- Places:
+  - `src/features/paste/core/batch-paste.ts:27,60-69,97,184,201,213,275`: import Opened. Parameterize NamedLink and Batch by opening type, defaulting to Opening. Narrow the index filter to NamedLink<Opened>, pasteEach to Batch<Opened>, savedEntry to Opened and runOf to the narrowed list. At :201 keep only needsResolving(url).
+- Proof: 623d12bd (#1443, Dec 30) added both stages. `unsavedEntries` (:146-155) saves every unsaved original index. `src/features/paste/core/save-link.ts:210-225` pairs every input or aborts. `pasteAll` (:269-282) excludes all those indices and later splices results back. `src/features/paste/core/open-link.ts:39-45` has exactly two opening kinds.
+- What you tried to save it: An overtaken attempt still gets a pair. A closed library exits before the filter. A failed grouped commit retries only the filtered list. Successful short URLs still require individual resolution. Keep saveOpened’s unsaved path for single saves.
+- Must keep working, and how to check it: Check mixed waiting, refused and saved links, including duplicate URLs at different indices, and Restore during a batch.
+- Step first: none
+- Goes before or with: Can share batch changes with R5-T02-18.
+- Rough lines that go: part of 1 plus type edits
+
+### R5-T02-20 Missing start offset for a quoted post
+- Verdict: delete now
+- Merged from: S15-12
+- What it is, and which older thing it serves: A missing offset silently places a deeper quote at the start of the block.
+- Places:
+  - `src/features/x/core/x-joined-post.ts:224-229` (`joinedWhole`): require the offset at depth and add it to blockStart. Drop the zero default.
+- Proof: `blockOf` (:89-114) pushes one start per quote. The same quotes from fittingQuotes (:126-136) supply both the block at :208 and the map at :224. b18827cf (#1092, Dec 20).
+- What you tried to save it: Rejection and size limits trim the array before both passes. An omission note only appends lines. No quotes means no map callback. The first actual offset is zero.
+- Must keep working, and how to check it: Check nested quotes with and without a cut and withdraw the inner one without touching the root.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T02-21 Requeue without an attempt count
+- Verdict: delete now
+- Merged from: S16-8
+- What it is, and which older thing it serves: A fixture can leave attempts unchanged for two deleted test calls.
+- Places:
+  - `test/job-fixtures.ts:34-38` (`requeued`): require attempts, assign attempts = ? and bind the supplied number.
+- Proof: a155b0fb (#784, Nov 25) added the helper. 28bc8046 (#1162, Dec 24) deleted both two-argument calls. The complete caller list is `test/bot-kinds-fixtures.ts:56` (zero or job.attempts) and `test/x-intake-giveup.test.ts:25` (MAX_ATTEMPTS).
+- What you tried to save it: Resetting to zero is deliberate and remains distinct from using the claimed count. No production retry uses this SQL.
+- Must keep working, and how to check it: Check a bot retry and the X intake give-up test. Keep state, next attempt and claim updates.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: parts of 3
+
+### R5-T02-22 Undefined latest migration in the Worker fixture
+- Verdict: delete now
+- Merged from: S16-14
+- What it is, and which older thing it serves: The test database advertises missing output after a successfully parsed MAX.
+- Places:
+  - `test/instance-database.ts:192-193` (`latestMigration`): return string. Parse the single prepared statement’s get() with MigrationSchema and read name.
+  - `test/restore-worker-fixtures.ts:1,16-17`: remove the now-unused assert import and undefined check. Keep the read and seed at :25.
+- Proof: The only caller builds the Worker schema from a local SQLite database. `rows` at :168-176 parses each row with the required string at :114. a155b0fb (#784, Nov 25).
+- What you tried to save it: In empty SQLite, max(name) returned one row containing NULL, which fails the schema before optional indexing. Missing tables throw. Keep refusal of an invalid name.
+- Must keep working, and how to check it: Seed the current migration and exercise Restore and migration mismatch. Run `test/restore-worker.test.ts` with local listeners available.
+- Step first: none
+- Goes before or with: Coordinate the adjacent seed at :26 with T02-5.
+- Rough lines that go: 2 plus parts of 2
+
+### R5-T02-23 Fetch job state in the short-link fixture
+- Verdict: delete now
+- Merged from: S17-1
+- What it is, and which older thing it serves: The fixture still selects and parses a field for a deleted stale-share assertion.
+- Places:
+  - `test/short-link-fixtures.ts:16,34` (`JobSchema`, `fetchJobsOf`): remove state from the schema and SELECT. Keep address, fetch filter and id ordering.
+- Proof: a155b0fb (#784, Nov 25) added it. d912940c (#1400, Dec 28) deleted the stale.share filter and job.state comparison. `test/x-passage-race.ts:30,64`, `test/x-posts.test.ts:96,127` and `test/x-left-out-posts.test.ts:178,185,192,213` take lengths. `test/x-short-link-refetch.test.ts:39,43-45` uses length and addresses.
+- What you tried to save it: Ordered refetches require addresses even when the count is right. None of these tests validates transitions via this field. Keep actual job state and other job readers.
+- Must keep working, and how to check it: Run `test/x-short-link-refetch.test.ts` and compare the ordered URLs.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: parts of 2
+
+### R5-T02-24 User ID duplicated in an X profile value
+- Verdict: delete now
+- Merged from: S19-12
+- What it is, and which older thing it serves: The merged private profile stores an unread copy of its map key.
+- Places:
+  - `src/features/x/core/x-api-map.ts:26-33,42,46` (`Known`, `usersOf`): share the existing Pick of username, name and profile_image_url with the local Map value type. Delete id: user.id.
+- Proof: 7112e979 (#930, Dec 4) added the merged record. `knownOf` (:59-72) keeps it private. Only `handleOf` and `profileOf` (:92-101) read that map outside the merge. Neither reads or spreads id.
+- What you tried to save it: Duplicate includes merge by input user.id at :44-45. Keep this key and separate author IDs. Omit<..., "id"> lost named property types because the input has an index signature. The explicit Pick typechecked.
+- Must keep working, and how to check it: Run `test/x-api-map.test.ts`, including profile assembly and missing-user behavior.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T02-25 Empty substitute for an unmatched X link key
+- Verdict: delete now
+- Merged from: S19-13
+- What it is, and which older thing it serves: The text renderer invents an empty replacement after matching a key that must exist.
+- Places:
+  - `src/features/x/core/x-api-posts.ts:193-205` (`urlAt`, `replacedOnce`): sort map entries by descending key length, find the matching pair and emit its value. Advance by its key length. Keep the unmatched character path.
+- Proof: 5edeb461 (#998, Dec 10) added the one-pass replacement. The only caller `shownText` (:211-225) builds a local string Map, skips empty keys and duplicates and never changes it during traversal.
+- What you tried to save it: A missing expansion uses the URL. Media and an already shown quote intentionally map to empty strings. Unknown text matches no pair. None requires a fallback after a match.
+- Must keep working, and how to check it: Run `test/x-api-map.test.ts`. Check overlapping URLs, duplicate entities, hidden links and no recursive expansion.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1 plus lookup edits
+
+New removals: 24, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- S29-3 -> R3-T31-1 (its finding that the other glyphs have users). Keep `web/src/kit/Icon.tsx:4`. A successful save or complete batch selects check in `web/src/paste/paste-card.ts:134-141,212,289`. `web/src/paste/PasteCard.tsx:87` renders it dynamically.
+- S53-2 -> T01-1. Retire the conversion and test file with the baseline, retaining replacement coverage of runner rollback at `test/one-digest-migration.test.ts:98-108`.
+- S53-5 -> T02-2 and T02-3. See also T03-2 for the separate choice about the composite key.
+- U4-14 -> R4-T02-2 for both paragraph classes and their colour. Dismiss is separate below.
+- U4-19 -> T31-17 for the Library h1. The legend is separate below.
+
+## Changes to known entries
+None.
+
+## New entries
+
+Checked d87f10a4. All commit dates below are in 2026. I searched v1 through v5 by file and symbol, then traced the current callers and writers. The two cache entries use the installed TanStack Query core 5.109.0 (`package.json:39`). For checked reads below, narrow missing values explicitly where TypeScript requires it. `tsconfig.json:12` checks indexed access and `oxlint.config.ts:87-88` rules out casts and non-null assertions.
+
+I tried the TypeScript changes in a disposable copy. The app and Extension passed `pnpm --config.verify-deps-before-run=false run typecheck` with linked dependencies. The digest and last-page probes are described separately below. The copy used local scratch and limited network interface discovery to loopback. Vitest passed joined-post, highlight-note-box, served-routes, fitted-digest, filter-counts, highlights-page, search-chunks, search, restore-search, x-settings, library-list, list-copies, sign-out-menu, page-paste, reddit-link and github-answers. The search filename filter also selected restore-search in the same run. Page-paste initially hit a blocked loopback bind and passed on rerun. CSS and focus findings are from source inspection only.
+
+### R5-T02-101 Zero as a timer switch
+- Verdict: delete now
+- Merged from: S27-7
+- What it is, and which older thing it serves: `useAfter` treats numeric zero like false.
+- Places:
+  - `web/src/base/use-form.ts:89` (`useAfter`): Drop `|| armed === 0`. Keep `armed` in the effect dependencies.
+- Proof: 2e04d320 (#482, Nov 16) added the count for repeated copies. The only numeric call is `web/src/kit/use-copy-text.ts:23`. It passes false until success sets copied and increments the count together at :28-31.
+- What you tried to save it: The async continuation queues both updates together. Failure and expiry clear copied without resetting the count. All other `useAfter` calls pass booleans.
+- Must keep working, and how to check it: Copy twice within two seconds. The second confirmation must restart the timer.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T02-102 Page wrapping for legends
+- Verdict: delete now
+- Merged from: S28-8, U4-19 (legend only)
+- What it is, and which older thing it serves: The old scopes label was a legend.
+- Places:
+  - `web/src/frame/frame.css:246` (`.pg :is`): Remove only `legend, `.
+- Proof: 5218ebc4 (#1140, Dec 24) removed the scopes legend while adding this group. A tree search finds no legend element in the app.
+- What you tried to save it: `web/src/kit/FormField.tsx:198` emits a paragraph. `web/src/settings/ScopePicker.tsx:62` and `web/src/frame/FilterGroups.tsx:70` use labelled fieldsets.
+- Must keep working, and how to check it: Check long labels and required-field help still receive pretty wrapping.
+- Step first: none
+- Goes before or with: Independent of T31-17.
+- Rough lines that go: part of 1
+
+### R5-T02-103 Menu trigger without a class or with an explicitly undefined label
+- Verdict: delete now
+- Merged from: S28-11
+- What it is, and which older thing it serves: Two unused ways to call the trigger.
+- Places:
+  - `web/src/frame/Menu.tsx:100` (`MenuTrigger`): Remove the empty class default.
+  - `web/src/frame/Menu.tsx:104-105` (`MenuTrigger props`): Use `label?: string` and `className: string`.
+- Proof: 5218ebc4 (#1140, Dec 24) introduced both. `web/src/frame/PagesMenu.tsx:14` now passes a constant label after f83b25e0 (#1435, Dec 30). `web/src/reader/ReaderMore.tsx:31` omits it. Both supply classes.
+- What you tried to save it: No third caller or spread props. Omission stays valid with `exactOptionalPropertyTypes` (`tsconfig.json:13`).
+- Must keep working, and how to check it: Typecheck and open both menus. Preserve the reader ref and accessible names.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 3
+
+### R5-T02-104 Omitting the current page prop
+- Verdict: delete now
+- Merged from: S28-12
+- What it is, and which older thing it serves: The link type also permits omitting the key.
+- Places:
+  - `web/src/frame/Menu.tsx:136` (`MenuLink`): Remove the `?` after `current`. Keep the union including `undefined`.
+- Proof: Since 5218ebc4 (#1140, Dec 24), the only call at `web/src/frame/PagesMenu.tsx:20` supplies `currentOf(page)` for each link.
+- What you tried to save it: A different page yields undefined (`web/src/frame/PrimaryNav.tsx:13-15`). The key is still present.
+- Must keep working, and how to check it: Typecheck. Verify `aria-current` at `web/src/frame/Menu.tsx:153` for a current page, a section and an unrelated page.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: one character
+
+### R5-T02-105 Second masthead focus condition
+- Verdict: delete now
+- Merged from: S30-9
+- What it is, and which older thing it serves: The extra condition could only suppress a refocus request while another panel is open.
+- Places:
+  - `web/src/kit/use-panel.ts:83` (`useMastheadPanels`): Use `refocusOpener: current.refocusOpener`.
+- Proof: 5218ebc4 (#1140, Dec 24). In :46-53, fresh and open states clear the flag. Only closing the named panel can set it, and that sets open to null.
+- What you tried to save it: Late closes preserve state, owner changes reset it and menu transitions never request focus (:62-79). No caller writes `shown` directly.
+- Must keep working, and how to check it: Open Look then Menu without stealing focus. Escape from Look must still restore focus.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T02-106 Batch and notice actions in the Item deletion map
+- Verdict: delete now
+- Merged from: S31-8
+- What it is, and which older thing it serves: Only Items lose their Open action during deletion.
+- Places:
+  - `web/src/paste/shown-face.ts:7-18` (`WITHOUT_OPEN and withoutOpen`): Replace the table with two substitutions, `open` to `dismiss` and `open-retry` to `retry`. Return the face unchanged otherwise.
+- Proof: 5218ebc4 (#1140, Dec 24). At :28-33 only a shown Item can be sending. `web/src/paste/paste-card.ts:219,236,251,255-265,321-329` gives it only open, open-retry, none or retry.
+- What you tried to save it: Even a concurrent batch or notice cannot get a hiding state. Their stop and dismiss actions remain valid in `web/src/paste/PasteCard.tsx:54-78`.
+- Must keep working, and how to check it: Exercise sending, undo, retry and batch stop. Preserve dismiss as an output.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: about 8
+
+### R5-T02-107 Reddit cookie capture in the test server
+- Verdict: delete now
+- Merged from: S35-2
+- What it is, and which older thing it serves: The request log still captures cookies for a deleted Reddit session test.
+- Places:
+  - `test/outside-server.ts:10` (`Asked.cookie`): Delete the field.
+  - `test/outside-server.ts:34` (`asked.push`): Delete the cookie header read.
+- Proof: 3496d3b6 (#1210, Dec 25) added this for `test/reddit-session.test.ts`. 1a54df54 (#1438, Dec 30) removed the feature and test.
+- What you tried to save it: Searched request log reads and whole-array checks. Empty arrays, counts, URL and authorization still matter (`test/reddit-link.test.ts:69`, `test/github-answers.test.ts:148,337,347`). No nonempty record comparison needs cookies.
+- Must keep working, and how to check it: Typecheck and run the Reddit link and GitHub answers files with loopback available. Preserve header forwarding.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R5-T02-108 Absent boundaries in the joined post test
+- Verdict: delete now
+- Merged from: S47-4
+- What it is, and which older thing it serves: Two substitutes for missing positions in constructed posts.
+- Places:
+  - `test/joined-post.test.ts:50` (`joined`): Use `text.slice(start, end)`.
+- Proof: 8a01648e (#1392, Dec 28). `src/features/source/core/stored-thread.ts:10-16` requires numbers. `src/features/x/core/x-joined-post.ts:186-187,222-231,253` constructs roots and quotes and `src/features/x/core/x-author-thread.ts:144-145` supplies follow-up positions.
+- What you tried to save it: Cut roots have an end too. A real zero start passes through. Markdown node positions at :55 are separate.
+- Must keep working, and how to check it: `test/joined-post.test.ts` passed all four cases, including hostile text.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 1
+
+### R5-T02-109 Exclusive integer minimum in sample writes
+- Verdict: delete now
+- Merged from: S48-6
+- What it is, and which older thing it serves: The test generator handles an unused lower bound.
+- Places:
+  - `test/served-routes.test.ts:35` (`ShapeSchema`): Drop `exclusiveMinimum` and its default.
+  - `test/served-routes.test.ts:71` (`sampleOf`): Return `shape.minimum`.
+- Proof: 7a3cc556 (#1397, Dec 28). Instrumented the integer arm to assert absence of the keyword in every sampled write. All four tests passed. `src/core/contract/whole-count.ts:3`, `src/core/contract/highlight-contract.ts:41,46,69`, `src/core/contract/note-contract.ts:23` and `src/core/contract/guarded-delete-contract.ts:16,21` use inclusive zero.
+- What you tried to save it: Path ids are substituted at :235. `notAfter` is supplied at :222. The separate OpenAPI 3.1 keyword refusal at :110-112 stays.
+- Must keep working, and how to check it: Run `test/served-routes.test.ts` and keep the wrong-library refusal for every selected write.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1 plus part of 1
+
+### R5-T02-110 Unknown size for an already selected comment
+- Verdict: delete now
+- Merged from: S53-12
+- What it is, and which older thing it serves: A missing comment is assigned zero bytes after membership has been proved.
+- Places:
+  - `src/features/digest/core/fitted-digest.ts:61-67` (`chosenComments`): Collect known id and byte pairs in insertion order, deduplicate by id and apply the same cap.
+  - `src/features/digest/core/fitted-digest.ts:85-93` (`fittedDigest`): Project ids for `chosen` and pass each retained size to `lineAbout` directly.
+- Proof: 71e9f1fc (#1441, Dec 30). `src/features/digest/core/digest-publish.ts:64-67` builds a local Map of numeric UTF-8 lengths. No mutation or await separates `has` and `get`.
+- What you tried to save it: Unknown ids fail membership. A null body has a real size of zero. Repeated ids and rejected lines must still count toward the chosen limit.
+- Must keep working, and how to check it: `test/fitted-digest.test.ts` passed with an assertion instead of the zero fallback. Keep chosen ids even when no line fits.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: one fallback, no net saving guaranteed
+
+### R5-T02-111 Blank heading for All with stale counts
+- Verdict: stays
+- Merged from: S53-16
+- What it is, and which older thing it serves: The blank text is reachable when the first-page total outlives later deletions.
+- Places:
+  - `web/src/store/view-text.ts:17-20` (`EMPTY_VIEW`): Keep the All case.
+  - `web/src/store/view-text.ts:27-32` (`emptyViewText`): Keep the distinction from To read.
+- Proof: 5218ebc4 (#1140, Dec 24). Start with 51 Items in All. Page one reads 50 and total 51 together (`src/features/item/core/item-selection.ts:177-183`). Another tab deletes the last Item. Fetching the next page separately (:171-175) returns no rows and no next cursor. Hide the 50 loaded Items with deletions pending or reloads failing (`web/src/store/deletions.ts:58-79,180-188`).
+- What you tried to save it: `web/src/store/list-state.ts:67-77` retains rows only when hidden count reaches total. Ran `rowsOf`, `withoutHidden`, `hasRows` and `emptyViewText` with those two pages. Total 50 retained rows, 51 gave false and an empty string. This probes state, not browser timing.
+- Must keep working, and how to check it: At `web/src/library/use-library-view.ts:87`, 51 bypasses the zero-total screen. `web/src/library/ListBody.tsx:34-40` passes All to `web/src/library/EmptyResult.tsx:19`. Replacing it with “Nothing left to read” claims a reading state the user did not select.
+- Step first: none
+- Goes before or with: Independent.
+- Rough lines that go: 0
+
+### R5-T02-112 Absent best spelling repair
+- Verdict: delete now
+- Merged from: S55-10
+- What it is, and which older thing it serves: The comparison allows a missing best candidate inside an iteration over that same array.
+- Places:
+  - `src/features/item/core/search-near.ts:64-66` (`repairs`): Bind `best = near[0]`, return `[]` if absent, then compare with `best.cost`.
+- Proof: 058f65f8 (#1445, Dec 30). Lines 56-62 build a dense sorted array. The callback runs only for entries from its first five.
+- What you tried to save it: No candidates is possible but runs zero callbacks. Equal scores must still select multiple words.
+- Must keep working, and how to check it: Run `test/search.test.ts` with no matches and tied repairs.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: one optional access, no net saving
+
+### R5-T02-113 Missing single search group
+- Verdict: delete now
+- Merged from: S55-11
+- What it is, and which older thing it serves: The only term is treated as if its repair group might be missing.
+- Places:
+  - `src/features/item/core/search-near.ts:128` (`closeWords`): Use `terms.length === 1 && looked.some(group => group[0] === terms[0])`.
+- Proof: 058f65f8 (#1445, Dec 30). `src/features/item/core/item-search.ts:63-76` passes parsed terms. The synchronous map at :122-126 of search-near creates one group per term.
+- What you tried to save it: Missing vocabulary or no repair yields `[term]`. The group exists even if the word was already held.
+- Must keep working, and how to check it: Skip redoing an unchanged single-term search. Allow multiple terms to match partially in `test/search.test.ts`.
+- Step first: none
+- Goes before or with: Can share the search-near change.
+- Rough lines that go: one optional access
+
+### R5-T02-114 Missing first page in saved list data
+- Verdict: delete now
+- Merged from: S57-3
+- What it is, and which older thing it serves: A silent return skips updating a defined cache with no first header.
+- Places:
+  - `web/src/store/library-items.ts:33-36` (`withNewItem`): Require a first page and non-null head, raising an invariant error if either is missing. Keep :37-38 and :90-92.
+- Proof: e0f70e5e (#1453, Dec 31). `web/src/store/queries.ts:87-107` starts at the empty cursor and always builds a header. TanStack Query core `src/infiniteQueryBehavior.ts:84-118` appends pages and fetches at least once on initial load and refetch. The only `LISTS` update at `web/src/store/library-items.ts:46-49,90-92` preserves that header.
+- What you tried to save it: Cancellation and failure may leave undefined data or an older complete page. `web/src/base/list-paging.ts:15-29` creates local empty placeholders outside the cache. No backward paging, hydration or page cap.
+- Must keep working, and how to check it: Save from an empty list and during loading. Preserve duplicate, sort and filter checks. Run `test/library-list.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: one silent escape, about 1 net
+
+### R5-T02-115 Unused request log output and implicit GET
+- Verdict: delete now
+- Merged from: S57-8
+- What it is, and which older thing it serves: The Highlight box fixture exposes an unread list and invents a verb for missing methods.
+- Places:
+  - `test/highlight-note-box.test.ts:118-120` (`opened`): Keep the private array. Assert `init.method` is present and push it directly.
+  - `test/highlight-note-box.test.ts:165` (`opened return`): Delete `sent` only.
+- Proof: c12384c7 (#1452, Dec 31). All destructurings at :192-349 ignore `sent`. `test/hook-page.ts:47-62` forwards init. `web/src/base/calls.ts:79-80,103,131-135` sets the verb including GET.
+- What you tried to save it: Real fetch permits omitted methods. These popup requests supply them. The counter at :166 is read for DELETE and PUT.
+- Must keep working, and how to check it: All nine `test/highlight-note-box.test.ts` cases passed with the assertion.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1 plus part of 1
+
+### R5-T02-116 Initial and failed values for retired Settings and notice loads
+- Verdict: delete now
+- Merged from: U2-39
+- What it is, and which older thing it serves: The general read hook once served screens with different initial and failure values.
+- Places:
+  - `web/src/base/use-read.ts:1-32` (`useRead`): Move the hook into BotSetupPage as a local parameterless hook, then retire the module.
+  - `web/src/bot-setup/BotSetupPage.tsx:3` (`imports`): Replace `useRead` with React state and effect imports.
+  - `web/src/bot-setup/BotSetupPage.tsx:11-23` (`readBotSetup and BotSetupPage`): Start `BotSetupLoad | null` at null, call `readBotSetup`, retain `FAILED` on rejection and use an empty dependency list for the fixed module constants.
+- Proof: 51b1645b (#693, Nov 21) introduced the hook. 1a54df54 (#1438) and 623d12bd (#1443), Dec 30, removed the account and notice callers. Whole-tree search leaves only the Bot setup call.
+- What you tried to save it: Separate failures still matter. `web/src/base/loaded.ts:7-17` settles each request independently. Keep the two results, abort cleanup and both stale-result checks.
+- Must keep working, and how to check it: Typechecked the local hook. Check loading, one failed request and leaving before completion.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: about 6
+
+### R5-T02-117 Starting a filter group expanded
+- Verdict: delete now
+- Merged from: U2-40
+- What it is, and which older thing it serves: Earlier groups could start open.
+- Places:
+  - `web/src/base/use-toggle.ts:3-4` (`useToggle`): Drop `initial` and start at false.
+  - `web/src/frame/FilterGroups.tsx:110` (`toggleAll`): Call `useToggle()`.
+- Proof: 0e6a2d3b (#62, Nov 7) used `startsOpen`. 34bef84c (#1026, Dec 12) removed that call. The sole remaining call passes false.
+- What you tried to save it: A later press flips the existing state at `web/src/base/use-toggle.ts:6-8`. A remount also starts collapsed.
+- Must keep working, and how to check it: Typecheck and expand and collapse a long group.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 3
+
+### R5-T02-118 Omitted keys on the private job completion input
+- Verdict: delete now
+- Merged from: U2-43
+- What it is, and which older thing it serves: Three fields allow absence as well as undefined.
+- Places:
+  - `src/core/jobs/job-finish.ts:81-83` (`finish`): Remove the three `?` markers. Preserve each `| undefined`.
+- Proof: `files` came from 924acf47 (#85, Nov 7), `precondition` from 15075039 (#171, Nov 9) and `continuation` from 843529e9 (#1332, Dec 27). The sole invocation at :208-215 constructs all three keys.
+- What you tried to save it: A retry or job without files can leave values undefined. Keep `SettledOutcome` optionality and :74-76,89-96 defaults and guards.
+- Must keep working, and how to check it: Typecheck all jobs. Preserve continuation order and the lost-claim path.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: three characters
+
+### R5-T02-119 Unknown automatic X reader
+- Verdict: delete now
+- Merged from: U3-4
+- What it is, and which older thing it serves: An exception for a fourth automatic selection.
+- Places:
+  - `src/features/x/core/x-reader.ts:74-75` (`autoRoute`): Remove the default and throw. Retain all three cases.
+- Proof: e6f10e3a (#845, Nov 28). `src/features/x/core/x-settings.ts:24-33` constructs only Bot, API or null from readiness and a token boolean.
+- What you tried to save it: Even corrupt settings cannot enter this switch as raw values. User selection at `src/features/x/core/x-reader.ts:79-91` is separate. A missing key or failed bot still routes via existing cases.
+- Must keep working, and how to check it: Typecheck and `test/x-settings.test.ts` passed. Keep Bot priority, API fallback and no reader.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R5-T02-120 Missing aggregate rows in Library and Highlights
+- Verdict: delete now
+- Merged from: U3-11
+- What it is, and which older thing it serves: Four substitutions invent counts or provider state if a total row is absent.
+- Places:
+  - `src/features/item/core/item-filters.ts:238-242` (`filterCounts`): Require `library` and spread its two fields with `facetCounts(facets)`.
+  - `src/features/item/core/highlights-page.ts:200-201` (`highlightsPage`): Require both totals before reading their counts directly.
+- Proof: `total` came from 0e6a2d3b (#62, Nov 7), `providerSaved` from 8ea998e1 (#922, Dec 4) and entry totals from 8a52797d (#891, Nov 29). Ungrouped COUNT at `src/features/item/core/item-filters.ts:174-180,187-188` and `src/features/item/core/highlights-page.ts:73-77,192-198` always yields one row per query. `src/core/kernel/provider-saved.ts:14-16` uses EXISTS.
+- What you tried to save it: An empty SQLite or D1 table yields zero. A failed batch rejects. Searches also request totals (`src/features/item/core/item-search.ts:17-21,55`). Keep missing grouped facet defaults at item-filters :220 and cursor pages without totals.
+- Must keep working, and how to check it: `test/filter-counts.test.ts` and `test/highlights-page.test.ts` passed with explicit missing-row errors.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: four expressions, about 1 net
+
+### R5-T02-121 Zero substitutes in spelling distance
+- Verdict: delete now
+- Merged from: U3-13
+- What it is, and which older thing it serves: Five matrix reads substitute zero for cells that always exist.
+- Places:
+  - `src/features/item/core/search-near.ts:36-40` (`errorsBetween`): Use checked numeric cell reads for both above cells, current left and the transposition cell.
+  - `src/features/item/core/search-near.ts:50` (`errorsBetween`): Read the checked final cell directly.
+- Proof: 058f65f8 (#1445, Dec 30). Lines 29-34 seed width plus one and push the first cell before iteration. Each :43 push adds one cell. Lines 46-47 rotate complete rows.
+- What you tried to save it: Even an empty word has its boundary cell. The swap requires positive row and column. The row two steps back then exists. Zero distances are real.
+- Must keep working, and how to check it: Run `test/search.test.ts`. Keep transpositions and Unicode code-point splitting. The probe used a checked `.at(index)` helper for all five.
+- Step first: none
+- Goes before or with: Can share the search-near change.
+- Rough lines that go: five substitutions, no net saving guaranteed
+
+### R5-T02-122 Missing last page after a length match
+- Verdict: delete now
+- Merged from: U3-43
+- What it is, and which older thing it serves: The page access tolerates an absent element even when the matched length is positive.
+- Places:
+  - `web/src/store/queries.ts:110` (`listQuery`): Inside the equality branch, take the last page with a checked read and use `items.at(-1)`. Keep optional `loaded?.length`.
+- Proof: e0f70e5e (#1453, Dec 31). At :104-106 `page` starts at zero and next uses the dense page count. Equality requires at least one page. Query core `src/infiniteQueryBehavior.ts:84-118` appends real results.
+- What you tried to save it: Initial load can lack data. A later page may contain zero Items after another tab deletes them, so retain the optional edge at :115.
+- Must keep working, and how to check it: Run `test/library-list.test.ts` and `test/list-copies.test.ts`. The probe extracted items only from the last page with `slice(-1).flatMap`, retaining an empty edge.
+- Step first: none
+- Goes before or with: Same cache invariant as R5-T02-114.
+- Rough lines that go: one optional access
+
+### R5-T02-123 Absent match for a zero-length prefix
+- Verdict: delete now
+- Merged from: U3-45
+- What it is, and which older thing it serves: A regex result can never be null here.
+- Places:
+  - `src/features/item/core/search-chunks.ts:38` (`searchableWord`): Require the match and take `[0]` without the empty-string substitute.
+- Proof: 697c3ed9 (#1075, Dec 16). `WORD_REST` at :10 is anchored at the start, has `*` and uses only `u`. A zero-length match always succeeds.
+- What you tried to save it: Whitespace, empty input, lone surrogates and leading punctuation still allow a match of length zero. Keep ignorable filtering and surrogate-safe cuts.
+- Must keep working, and how to check it: All eight `test/search-chunks.test.ts` cases passed with a checked match.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: one expression, no net saving guaranteed
+
+### R5-T02-124 Repeated Dismiss button colour
+- Verdict: delete now
+- Merged from: U4-14 (Dismiss only)
+- What it is, and which older thing it serves: The quiet button inherits exactly the base button colour.
+- Places:
+  - `web/src/paste/paste.css:192-194` (`.ps-acts .btn-quiet`): Delete only this nested rule.
+- Proof: 5218ebc4 (#1140, Dec 24). The card sets `--text` as its colour at :150. `web/src/paste/PasteCard.tsx:76` always supplies `btn btn-quiet`. `design/system/components.css:17` already applies that colour.
+- What you tried to save it: No disabled state on Dismiss. Hover and active rules at :22-23 change backgrounds. `web/src/frame/page-parts.css:1-30` and `web/src/library/library.css:42-44` do not override the colour.
+- Must keep working, and how to check it: Compare Dismiss in Library and other pages in light and dark, including hover. Keep the action and button classes.
+- Step first: none
+- Goes before or with: Independent of R4-T02-2, which covers both paragraphs.
+- Rough lines that go: 3
+
+### R5-T02-125 Repeated page control heights
+- Verdict: delete now
+- Merged from: U4-18
+- What it is, and which older thing it serves: Two page-specific assignments duplicate the rule for all non-Settings pages.
+- Places:
+  - `web/src/frame/frame.css:252-255` (`.pg[data-column="page"]`): Delete the block.
+- Proof: 5218ebc4 (#1140, Dec 24) introduced the groups. 4cf0345f (#1247, Dec 25) set the large field height. `web/src/frame/page-parts.css:42-44` matches every such page and sets both properties. `web/src/app.css:5,8` loads both in the same layer.
+- What you tried to save it: The general rule has zero specificity, but no other assignment competes on this element. Phone values at `design/system/tokens.css:126` are inherited from the app. Reader overrides are separate.
+- Must keep working, and how to check it: Check page control and field heights on phone and desktop. Preserve Settings and door rules.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 4

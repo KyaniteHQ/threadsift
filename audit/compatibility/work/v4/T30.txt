@@ -1,0 +1,107 @@
+# T30 AI server parts and test leftovers: results of hunt round 3
+
+Checked against the code at d87f10a4. "Tried in a copy" means: changed in a throwaway copy, now deleted. `pnpm run typecheck` passed there with all code changes below together. The test files named at each entry passed. The full suite, the linters, the smoke test and the builds were not run.
+
+## Covered
+- P02-3 -> T30-5 (with its changes of rounds 1 and 2; the text `context` at `test/ai-task-lifecycle.test.ts:72` is answered there and can stay)
+- P02-5 -> T30-4
+- P02-14 -> T30-9
+- P03-10 -> T28-7 (`test/batch.test.ts:197-198`) and T28-6 (`test/extension-refusals.test.ts`), which win over T30-10
+- P04-3 -> T30-1
+- P04-10 -> T30-2
+- P11-6 -> T30-12
+- P12-6 -> T30-3 (its question, whether the second check protects the key, is answered there: the key is sealed together with the address, so a changed address makes it unreadable before the check)
+- P14-11 -> T30-16, with the change of round 2
+- P15-2 -> T30-15
+- P15-9 -> T30-12, with the change of round 2
+- P19-3 -> T30-19
+- P22-1 -> R2-T30-1 (which goes further: the whole column goes, because Digest and X link tasks hold the same number in `context`)
+- P22-4 -> T28-6 and T28-7, as for P03-10
+- P22-7 -> R2-T30-4
+- P27-8 -> T30-12
+- P32-5 -> R2-T30-4 (the point about security scanners is named there)
+- P32-7 -> T30-12, with its change in `v3/T22.md`
+- P34-1 -> T30-6
+- P34-6 -> T30-12
+- P35-1 -> T30-6
+- P36-1 -> T30-13
+- P36-2 -> T30-4
+- Q10-9 -> T30-19
+- Q10-14 -> T30-12
+- Q11-18 -> T28-6 and T28-7, as for P03-10
+- Q14-1 -> T30-19
+- Q14-3 -> T30-15
+- Q14-9 -> T30-12 (`signedInInstance` in round 0, `jumpToComments` in the change of round 2)
+- Q9-26 -> T30-19
+
+Covered in part, with the rest below: P30-10, P35-11, Q10-12, Q14-4, Q14-17.
+
+## Changes to known entries
+### CHANGE T30-15
+- From: Q14-4, Q14-17
+- Add places:
+  - `src/features/item/core/thread-store.ts:21-22` (`covered`): delete the parameter `rule` and write `publishedGeneration(itemId, "current")`. Its calls on `:31` and `:40` become `covered(itemId)`. This belongs to the change of round 1 for `commentReadable` and, like it, is only needed if T11-1 is not done. T11-1 already names these lines.
+  - `tools/checks/host-reach.ts:13-14` (`childNetworkEnvironment`): delete the parameter `own` and use `...ownAddresses()` in the list. Its one call, `tools/checks/test-network-guard.ts`, passes nothing, and it never had another caller since 58525a68 (#1376, 2026-12-28). No older version is behind it.
+- Correct: why `covered` needs no rule: `keptByDigest` reaches it only in the branch where the rule is not `"stored"`, and `commentReadable` is never asked for `"stored"`. `keptByDigest` keeps its own rule, because `thread-read.ts:127` passes `"stored"`.
+- Correct: the parameter `own` of `reachOfAddress` and `reachOfHost` (`host-reach.ts:29,42`) stays. `reachOfHost` passes it on, and `test/network-guard.test.ts:90,94` sets it. Q14-17 would keep `taken` of `anchoredOutcome` as an entrance for tests; the entry already answers that, because the test proves the same with the Highlights read from the database.
+- Tried in a copy: typecheck, `network-guard` and the test files whose names hold `thread` or `comment` pass.
+- Verdict changes to: no change (delete now)
+
+### CHANGE T30-17
+- From: P35-11
+- Add places:
+  - `test/x-thread-fixtures.ts:59-63` (the reply by `AutoModerator` in `authored`): delete
+  - `test/x-thread-storage.test.ts:54` (its id `1000000000000000014`): delete; `:66`: `total: 5`
+  - `test/x-thread-storage.test.ts:20` (title "is stored like a Reddit thread"): reword to "an X thread is stored, read in the Reader and rebuilt by a newer Paste"
+- Correct: the entry says that the reply is needed because the tests count 6 replies. The count only repeats what the fixture holds. The reply was there for a rule that is gone:
+  - It came with 37c1f6b0 (#303, 2026-11-12). That commit's test checked that the reply, as one from a bot account, was not sent to the model.
+  - The list of bot accounts (`BOT_ACCOUNTS` with `automoderator`) went with 1a54df54 (#1438, 2026-12-30). `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4`) looks only at the words now.
+- What was tried to save it: whether the reply is the only example of some case. It is a reply to the post that counts as readable and that no Digest keeps. The order by time is still shown by replies 013 and 011. A readable reply that is not kept is still there with 016. Dropped replies are 013 and 015.
+- Tried in a copy: `x-thread-storage`, `x-thread-refusals`, `x-verify-job`, `token-budget-paths` and the test files that use `x-verify-stored-fixtures` pass without it. These are all users of `authored`.
+- Step first: none
+- Rough lines that go: 6
+- Verdict changes to: delete now
+
+### CHANGE T30-20
+- From: P30-10
+- Correct: the third name in the list, `esnext.typedarrays`, stays. The code needs it for `Uint8Array.toBase64`. TypeScript 7.1.2 has only the file `lib.es2026.typedarrays.d.ts` and accepts the `esnext` name as another name for it. Writing `es2026.typedarrays` is optional and naming only; typecheck passes with it.
+- Verdict changes to: no change (delete now, for the two `dom` entries)
+
+## New entries
+### R3-T30-1 Two parameters whose other value went with a removed feature
+- Verdict: delete now (small; behaviour does not change)
+- Merged from: Q10-12 (its `unusableInput` and `refusedAs`)
+- What it is, and which older thing it serves: two functions take a failure reason, but only one reason is left.
+  - `unusableInput` marks an Item whose text cannot be digested. Its second reason, `provider-unset`, was for the page that a Reddit link post pointed to. Nothing reads such pages any more.
+  - `refusedAs` asks whether an AI task failed for a given reason. Its second reason was `wrong-key`, for a query that is gone.
+- Places:
+  - `src/core/digest-state/digest-marker.ts:83-88` (`unusableInput`): delete the parameter `failure` and write `"text-empty"` in the two calls inside. The import of `DigestFailure` stays, other functions use it.
+  - `src/features/digest/core/digest-prepare.ts:36` (`emptyInput`): `unusableInput(db, item.id)`
+  - `src/features/ai/core/ai-task-progress.ts:49-53` (`refusedAs`, `TIMED_OUT`): delete the function and write the condition into the constant: `` sql`${aiTasks.state} = 'failed' and ${aiTasks.refusal} = 'timeout'` ``
+  - Stays: `refusedAs` in `src/core/schema/guard-tables.ts:15`. It is another function with the same name and gets several values.
+- Proof:
+  - `unusableInput` has one call in the whole tree. c689b7f8 (#966, 2026-12-06) added the parameter for the choice between `text-empty` and `provider-unset`; 1a54df54 (#1438, 2026-12-30) removed that choice and the same parameter of `emptyInput`, but left this one.
+  - `refusedAs` is private to its file and has one call. 90b752c2 (#620, 2026-11-19) brought it with the two reasons `timeout` and `wrong-key`; c689b7f8 (#966, 2026-12-06) removed the query with `wrong-key`.
+- What you tried to save it: a second reason that today's build needs. A text that is too long is marked by `markDigest` (`digest-prepare.ts:30`), a missing Item by `keptNotUpdated` (`digest-job.ts:16`, `digest-kind.ts:42`), and a missing Provider by `digest-opening.ts:84`. None of them goes through `unusableInput`. The reasons themselves all stay.
+- Must keep working, and how to check it: an Item without text shows that there is nothing to digest, and a Grok Bot that stays silent gives "timed out". Tried in a copy: typecheck and the test files whose names start with `digest`, `bot-` and `x-intake` pass.
+- Step first: none
+- Goes before or with: R2-T30-2 changes the query that uses `TIMED_OUT` (`src/features/ai/core/bot-task-rows.ts:46`); the two do not disturb each other
+- Rough lines that go: 4
+
+### R3-T30-2 Functions with one caller or one value that are in use
+- Verdict: stays (naming or style only)
+- Merged from: Q10-12 (its `openItemJob`, `startRefused`, `caseOf` and `plainText`), Q14-17 (its `under`)
+- What it is, and which older thing it serves: the finders list functions that could be written more narrowly. They serve no older version, and all of them run today.
+- Places: leave
+  - `src/core/jobs/job-rows.ts:220` (`openItemJob`)
+  - `src/features/backup/core/restore-lifecycle.ts:136` (`startRefused`)
+  - `src/core/schema/schema-checks.ts:16` (`caseOf`) and `src/core/contract/plain-text.ts:11` (`plainText`)
+  - `src/http/served-document.ts:84` (`under` of `servedDocument`)
+- Proof:
+  - `openItemJob` (ebd81628, #1289) and `startRefused` (2797c46e, #1270) had their one value from the first day. No caller or feature behind them went away.
+  - `caseOf` writes the CHECK that ties the Source of an Item to its kind (`item-tables.ts:70`). `plainText` limits the reason of a Related pick (`related-task.ts:20`). Each lost other callers, but moving its body into the last caller removes no behaviour and no branch.
+  - `under` is set to `"/api/"` by eight calls in seven test files, which check sign-in and declared answers of every route. T29-2 keeps it for that reason.
+- What you tried to save it: not needed
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Rough lines that go: 0

@@ -1,0 +1,90 @@
+# Share Y28
+
+### Y28-1 Old bot addresses
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers `/api/items`, `/api/items/batch` and `/api/topics` from their place under `/api/v1`, for the bot script written before #1449 (fc8e5564). `servedPath` exists only for that lookup.
+- Places: `src/http/app.ts:15` (`BOT_ADDRESSES`), `:19` (`servedPath`), `:28` (`getPath: servedPath`), the import `:2` of `getPath`; the container's second use `src/targets/node/index.ts:7` and `:22`
+- Proof: The only callers of the three short addresses in the repository are the bot script (`bot/scripts/threadsift.sh:31-34`, `:37`) and the tests that read through them (`test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`). The web app uses `/api/v1/...` (`web/src/paste/batch-api.ts:23`). `AGENTS.md:46` calls it the one exception to "nothing serves an older client". Without it both Hono apps use their default `getPath`, and `unrouted` answers the three addresses like any unknown path.
+- Needs a step first: move the five `template=` lines of the bot script and the two tests to `/api/v1`, release the bot files, and update the owner's Grok Bot. The installed script fails on these commands until then.
+
+### Y28-2 `storedLook` turns a retired Look value into the default
+- Kind: removal
+- What / which older thing it serves: A stored `instance_look` value that is no option any more is answered as the default. That serves rows of earlier releases, such as the Styles `library`, `broadsheet`, `workbench` (gone in #1140), `ink` and `reading-room` (gone in #1145).
+- Places: `src/core/contract/look-contract.ts:59-61` (`safeParse` and `: LOOK_SETTINGS[key].default`); used only by `src/features/access/core/instance-look.ts:11-13`
+- Proof: Both writers, `writeLook` and `initializedLook`, get their values from `src/features/access/http/look-routes.ts:31` and `:41`, where the strict `LookValuesSchema` has already refused every unknown value and key. A Restore does not write the table (`test/backup-tables.test.ts:34`, `destination-owns`). So with empty storage no row can fail the parse. What must stay is that a key without a row is left out, because the browser then fills it through `/initialize`. Afterwards a plain parse of the rows (`LookValuesSchema.parse`) refuses an unknown value. No test covers the default.
+- Needs a step first: yes. In each Instance, look at `select key, value from instance_look`. Set a retired value to a current one. If the new code parses whole rows strictly, also delete the rows of the keys retired in #1140 (`font`, `accent`, `density`, `justify`, `hyphenation`), which today's read ignores in silence. Otherwise the Look settings fail to load.
+
+### Y28-3 Filter and words for optional columns that no table has
+- Kind: removal
+- What / which older thing it serves: The test still allows for `optional` names that are real columns of a table. Today `optional` holds only the three computed fields of `items`, so the filter always gives an empty list. Its origin is the time when `optional` was any list of names.
+- Places: `test/backup-tables.test.ts:97-106` (the `optional.filter(...)` part of `listed`), `:10-14` (the import of the three field names), and "optional" in the message at `:112`
+- Proof: The type admits only `OpenWorkField` (`src/features/backup/core/backup-table-types.ts:13`, narrowed from `string` in #1399, 7cef8164). That type is exactly the three names which the filter takes out (`src/core/contract/open-work.ts:11-17`), and the one table with `optional` is `items` (`src/features/backup/core/backup-item-table.ts:32`). `listed` can be `columns.concat(leftOut)`. Keep `optional` in `named` at `:96`: the check for a name in two sets uses it.
+- Needs a step first: none
+
+### Y28-4 Doc rule that a changed table converts the stored rows
+- Kind: removal, my choice
+- What / which older thing it serves: "The file that defines the columns of a table, with their checks, is the stored format, so a change to it needs a migration that converts the stored rows." It tells agents to write a conversion of older data for every schema change.
+- Places: `docs/architecture/repository-layout.md:15`, third sentence; added in #1430 (5a4f4fcb). The same demand in other words is in `AGENTS.md:46`.
+- Proof: The sentence describes no behaviour of today's build. An empty database gets the current columns from the migrations and has no rows to convert. The part that stays true is that the file is the stored format and that a change needs a migration, because the runner stays.
+- Needs a step first: the owner's decision. He loses the standing order to keep his rows at the next schema change, so each change after the one conversion would need its own instruction.
+
+## Looked old but stays
+- `src/core/contract/look-contract.ts:44` `knownLook`: the value check repeats the route's schema, but it also drops undefined values, and it is the only check of a pending choice read from `localStorage` (`web/src/look/look-storage.ts`, `choiceNamed`). It drops invalid storage and knows no old form.
+- `src/features/source/core/thread-parse.ts:22` `isByAuthor` by name: a thread from the Grok Bot may not carry `authorId` (`NO_AUTHOR_ID` in `src/core/contract/x-wire.ts`); only the X API gives one.
+- `src/core/kernel/retry-after.ts:13-17` RFC 850 and asctime dates: forms of the HTTP standard that an outside server may send, not forms of Threadsift.
+- `src/core/contract/import-list.ts:9` columns `permalink` and `url`, the byte order mark and the Netscape file: files of Reddit, browsers and other services that a user pastes today.
+- `src/features/item/core/item-reading.ts:19` `answering`: `src/features/x/core/x-intake-writes.ts:55` and `:65` pass it, so that the task that answers is not superseded.
+- `src/features/item/core/highlights.ts:170` `existing`: a repeated create whose first answer was lost.
+- `src/features/catalog/core/tidy-kind.ts:180` `tidying-stale`: added with Tidying itself (#1448). It ends a job that runs again without a counted attempt.
+- `src/features/ai/core/ai-settings-revision.ts:32` and `UninitializedDatabase`: refuses a database without its seed row.
+- `web/src/base/x-text.ts:49` `X_NOTICES`: every note has a writer in `src/features/x` or `src/features/item`; `bot-timed-out` and `bot-failed` share a text but differ in the retry (`web/src/paste/paste-card.ts:195`).
+- `src/features/paste/http/save-route.ts:72` `content`, `page`, `replaces`: the bot script sends `content`, `page` is the documented way for an agent to supply a page, and `web/src/library/WaitingLinks.tsx:39` sends `replaces`.
+- `test/bookmark-window.test.ts:8` `x-bookmarks-marker`: the current address of the bookmark window, which the bot script calls (`bot/scripts/threadsift.sh:35-36`).
+- `test/backup-tables.test.ts:72` `d1_migrations`: the ledger of the migration runner, which stays.
+- `web/src/library/library.css`: every class in it has a user in `web/src`.
+- `pnpm-workspace.yaml:7-15` overrides and `:27` patch: each names a package version that is in `pnpm-lock.yaml`.
+- `tools/image-digest.sh:14` "not found" answers: the image of a commit that is not pushed yet (`.github/workflows/gate.yml:286`).
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/library/library.css: read
+- ~/.cache/threadsift-compat/src/src/core/contract/look-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderOriginal.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/passkey-site.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/PagePaste.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/item-focus.ts: read
+- ~/.cache/threadsift-compat/src/src/http/app.ts: read
+- ~/.cache/threadsift-compat/src/test/x-thread-client.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings-revision.ts: read
+- ~/.cache/threadsift-compat/src/.claude/settings.json: read
+- ~/.cache/threadsift-compat/src/web/src/base/x-text.ts: read
+- ~/.cache/threadsift-compat/src/skills/threadsift-api/SKILL.md: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlights.ts: read
+- ~/.cache/threadsift-compat/src/test/instance.ts: read
+- ~/.cache/threadsift-compat/src/tools/worker-headers.ts: read
+- ~/.cache/threadsift-compat/src/extension/.gitignore: read
+- ~/.cache/threadsift-compat/src/src/core/contract/pause.ts: read
+- ~/.cache/threadsift-compat/src/pnpm-workspace.yaml: read
+- ~/.cache/threadsift-compat/src/test/network-guard.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/syntax.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/reset-messages.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-form-input.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/retry-after.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-reading.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/import-list.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/repository-layout.md: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-kind.ts: read
+- ~/.cache/threadsift-compat/src/tools/image-digest.sh: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-selection-draft.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-part-facts.ts: read
+- ~/.cache/threadsift-compat/src/test/export-secrets.test.ts: read
+- ~/.cache/threadsift-compat/src/test/backup-tables.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/save-route.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenList.tsx: read
+- ~/.cache/threadsift-compat/src/test/bookmark-window.test.ts: read
+- ~/.cache/threadsift-compat/src/design/system/smart-faces.css: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BackupSection.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-item.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/thread-parse.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/japanese-line-breaks.json: read
+- ~/.cache/threadsift-compat/src/web/src/settings/bot-update-api.ts: read

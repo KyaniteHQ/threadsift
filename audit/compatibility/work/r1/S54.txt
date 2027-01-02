@@ -1,0 +1,123 @@
+# S54
+
+### S54-1 A Digest "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: A Digest is "ahead" when `digests.generation > items.generation`. Only a Restore of an Export that an older build wrote could bring that. Until PR #1092 an Export read its tables in slices and could hold an Item from before a refresh and its Digest from after it. The code hides such a Digest, keeps it out of search, AI tasks and tidying, and deletes it before the next publication. It also carries a second rule (`"stored"` beside `"current"`) through many reads. Without ahead Digests both rules give the same rows.
+- Places:
+  - Rule: `src/core/digest-state/digest-stored.ts:23-25` (`coversGeneration`), `:27-33` (`DigestRule`, `digestOn`), `:35-49` (`generationOfItem`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`), `:55-62` (`digestGenerationBy`), `:64-74` (`aheadDigestDeletes`). `hasOlderDigest` (`:51-53`) stays, and so does `generationOfItem`, which it uses. `hasCurrentDigest` becomes the existing `hasDigest` (`:19`).
+  - Delete before a publication: `src/features/item/core/publish-sequence.ts:7,77`
+  - Search: `src/features/item/core/search.ts:11,130-132,151-152` (`hasDigestToIndex`, `placed`, and the `current`/`placed` conditions in `digestPartWrites`); `src/features/item/core/search-rebuilt.ts:17,88,125,129,170-171` (the `ahead` column)
+  - Tidying: `src/features/catalog/core/filing.ts:9,40-41`
+  - `"current"` callers that become a plain join: `src/features/item/core/made-picture.ts:57`, `digest-reads.ts:18,32`, `highlights-page.ts:149`, `src/core/compose/owed-reads.ts:43`, `src/features/related/core/related-input.ts:51,73`
+  - `"stored"` callers that become a plain join: `src/features/item-note/core/plan-source.ts:50`, `src/core/digest-state/tidying-rows.ts:61`, `src/features/item/core/digest-reads.ts:66`, `src/core/digest-state/digest-opening.ts:69`, `src/features/related/core/related-after-digest.ts:16`
+  - The `rule` parameter: `src/features/item/core/item-selection.ts:9,58,70`; `thread-generation.ts:5,8-13,19-32`; `thread-store.ts:7,21-41,68`; `thread-read.ts:50-51,116,119,127,148`
+  - Checks: `tools/checks/writes/derived-rows.ts:34-35` (`DIGEST_AHEAD`), `:251-252`
+  - Tests: `test/served-reads.test.ts:16-20` (`ABSENT`, `ANY_CASE`), `:34-37`, `:70-115` ("shows no Digest that is ahead of its Item"), `:118-147` ("keeps a restored Digest ahead of its Item out of AI tasks until replaced"); `test/digest-state.test.ts:13-16,76-77,138-158` (keep the "older" and "same" cases); `test/restore-fixtures.ts:119-121` (`StepReadSchema` recognises a search step by the column `ahead`, so it needs another mark, or `test/restore-search.test.ts` and `test/restore-worker.test.ts` see no step)
+  - Doc: `docs/architecture/module-rules.md:45`
+- Proof:
+  - Writers of `digests` today: `digestReplaced` stores the generation of the Item that was read, and `generationCurrent` (`src/features/digest/core/digest-input.ts:54-58`) checks it in the same batch (`digest-publish.ts:83,120`). `digestCarried` (`digest-opening.ts:48-59`) copies the Item's own generation. `digestsRetitled` changes only the title. `digestWithdrawn` deletes. The other writer is Restore. (`grep -rn "digests)" src | grep -E "insert|update|delete"`)
+  - `items.generation` only rises: `+ 1` in `publish-sequence.ts:80`, `item-withdrawal.ts:60` and `content-withdraw.ts:194`.
+  - An Export today ends consistent. Triggers log each change to `library_changes`, change passes write the changed rows again, and the last slice commits only when no change followed (`src/features/backup/core/export-checkpoint.ts:22-41` `sliceHolds`, `export-changes.ts:57-87`). Restore takes only the last version of each row (`restore-changes.ts:197-221` `survivingRows`).
+  - The code says it itself: `derived-rows.ts:35` "exists only after a Restore".
+  - Brought in: 654bde46 (13 December 2026, #1039): "when the Export read the Item row before a refresh and the Digest after it". Extended by a9df2f67 (28 December, #1402) and e53e7dae (29 December, #1426). Need ended: b18827cf (20 December, #1092), "write every change made while an Export runs into its zip". So both extensions came after the need had ended. An Export from before #1092 is refused today (`other-release`).
+  - Both current tests make the state by hand with `update digests set generation = generation + 1`.
+- Must keep working: a Digest that is OLDER than its Item (after a refresh, until the new Digest is stored) is real. It stays shown, `hasOlderDigest` and `withdrawal-read.ts:171` stay, and so does the covered/latest choice in `readGeneration`. In `keptByDigest` and `commentReadable` keep the form that also asks whether the Digest covers the comment's thread, and drop only the generation comparison. `itemTagsRemoved` keeps its other callers.
+- Needs a step first: the owner's library can hold such rows from a Restore made before #1092. Check, read-only: `select d.item_id, i.generation, d.generation from digests d join items i on i.id = d.item_id where d.generation > i.generation;`. Also `select t.item_id from threads t join items i on i.id = t.item_id where t.generation > i.generation;`. If a row comes back, refresh that Item or paste it again with today's build, which deletes the ahead Digest. Then remove the code.
+- Confidence: high for the proof that today's build cannot make one. A hand-edited zip still can, because no check compares the two tables. After the removal its Digest is shown as current. If that must be refused, it belongs in the Restore check, not in every read.
+
+### S54-2 A Restore that fails after it wrote records, because the build changed under it
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that an older build started and a newer build continues. Every unit after the check compares the migration and record layout of the zip with those of the running build again. A mismatch ends the run as `failed` with records in the library, and that state needs its own hold, API field, texts and undo.
+- Places:
+  - Second check: `src/features/backup/core/restore-check-unit.ts:102-119` (`VerifiedRelease`, `verifiedRelease`), `restore-phase.ts:14-23,38-48` (`afterRelease`; the units still need the opened release), `restore-job.ts:23,34,48,52-59,111,117` (reads the migration again with every unit), and the migration-keyed cache in `restore-check-unit.ts:49-68`
+  - Hold: `src/core/library-hold/restore-hold.ts:20`, the part `or (state = 'failed' and wrote = 1)`
+  - Undo from `failed`: `src/features/backup/core/restore-lifecycle.ts:16,28` (`STOPPABLE` for `undo`; `cancelUnwritten` keeps `failed`), trigger `restores_update_guard`, text `'failed to cancelling'`, in `migrations/0000_library.sql:1207`
+  - API: `src/core/contract/restore-contract.ts:269` (`holdsLibrary`), `src/features/backup/core/restore-state.ts:176`; texts in `src/features/backup/http/restore-route-text.ts:49,71,73` and `src/http/openapi.ts:96`
+  - Web: `web/src/settings/RestoreBlock.tsx:184`; `web/src/settings/restore-text.ts:132-160` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `:183`
+  - Tests: `test/restore-steps.test.ts:85-108` (in the case at line 85 only the "after an update" part, line 90; the case at line 99 whole), `test/restore-object-recovery.test.ts:70-81`, `test/restore-holding.test.ts` (whole file), `test/library-hold.test.ts:35-45` (the `failed` and wrote cases), `test/restore-lifecycle.test.ts` (`failed` in the "cancel after the first record" case), `test/restore-fixtures.ts:208-216` (`"other-release"` and `wrote` of `holdLibrary`), `test/restore-upload.test.ts:126` and `test/restore-check.test.ts:47` (`holdsLibrary: false`)
+  - Docs: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"), `:38` (the migration rule for unfinished and failed Restores). The same guard is line 1 of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql` and `0008_highlight_note.sql`, with `test/migration-fixtures.ts:58-74`. Those go with the single baseline.
+- Proof:
+  - `failed` is set in three places. `startRefused` acts before the check. `checkUnit` runs in phase `check`, before the first record, so `wrote = 0`. `verifiedRelease` is the only one that runs later.
+  - `verifiedRelease` passes on only `other-release` and `other-build` and rethrows everything else (`restore-check-unit.ts:116`), and a rethrown error ends as `paused`. The zip parts are fixed at Start and `checkUnit` already compared the same two values. So they can differ later only when `d1_migrations` or the build's own `BACKUP_TABLES` changed in between, which is an update.
+  - The tests reach it only with `insert into d1_migrations ... '9999_newer.sql'` or by writing the row by hand.
+  - Brought in: 5de583c0 (28 November 2026, #844): "A Restore that a newer migration ended with `other-release` past the check"; texts in 861bee23 (#865).
+- Must keep working: the first check at Start refuses a zip of another migration or layout (`restore-check.ts:52`, `readRelease`). `paused` and `cancel-failed` keep holding the library, and Cancel of a paused or running Restore still undoes it. Cancel of a `failed` Restore that wrote nothing stays. `restores.wrote` stays, because `unwrittenCancelled`, `undoStarted`, `undoUnit` and `CURRENT_RUN` (`src/core/stored-files/item-file-objects.ts:26`) read it.
+- What the owner loses: an update in the middle of a Restore is no longer caught. The rest of the old zip would meet the new schema. He must finish or cancel a Restore before each update.
+- Needs a step first: finish or cancel every Restore. Check: `select id, state, wrote, failure from restores where id = (select max(id) from restores);` must not show `uploading`, `running`, `paused`, `cancelling`, `cancel-failed`, or `failed` with `wrote = 1`.
+- Confidence: high that only an update reaches it. It is his choice because it also protects every future update.
+
+### S54-3 Restore leaves out records without a parent and repeated records, and counts them as `dropped`
+- Kind: unsure
+- What / which older thing it serves: Exports from before #1092 read tables in slices, so a record could arrive without its parent. Today's Export cannot write such a zip.
+- Places: `src/features/backup/core/restore-rows.ts:50-63` (`parentsPresent`), `:96`, `:98` (`onConflictDoNothing`); `restore-records.ts:140`; `restore-state.ts:84-88`; `src/core/contract/restore-contract.ts:231`; `src/features/backup/http/restore-route-text.ts:19-20`; `web/src/settings/RestoreBlock.tsx:17,67-68`; `web/src/settings/restore-text.ts` (`DROPPED_ONE`, `DROPPED_MANY`, `droppedLabel` at `:235`). Tests: `test/restore-rows.test.ts:64-90` (altered zip); `test/restore-search.test.ts:71`, `test/restore-run.test.ts:87`, `test/restore-changes.test.ts:57` and `test/restore-altered-zip.test.ts:169-172` only assert zero.
+- Proof: foreign keys hold in the exporting library and the Export is consistent when it ends (see S54-1), so every parent is in the zip. A key that was written twice is in `library_changes`, so only its last version survives. The doc before #1092 named the case: "a `proposals` row and its subject row can land in the zip apart. Restore drops a subject row with no parent" (`git show b18827cf^:docs/architecture/export-backup-and-restore.md`, line 21). But `parentsPresent` came with the first Restore (ee2b375f, 15 November 2026, #428), and its commit does not say that slices were the only reason.
+- Must keep working: `restores.dropped` also stores `missing-files`, which is current: a stored file can be gone. A damaged or edited zip must still end in a clear answer. Without this code an orphan record breaks a foreign key, the unit fails and the Restore ends `paused`. A refusal in the check phase would have to replace it.
+- Needs a step first: none
+- Confidence: medium. What settles it: whether the owner wants an edited zip to be restored in part (keep) or refused (remove).
+
+### S54-4 The version tag `v2` in sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: `v1` was the earlier sealed form without a purpose. The tag told the two forms apart. `v1` is no longer read, so the tag has one value.
+- Places: `src/core/kernel/sealed-secret.ts:7,38-42,64`; tests `test/sealed-secret.test.ts:52-68` (title "its tag", the `"v0"` row, the three-part split), `test/grok-bot.test.ts:34` (`startsWith("v2.")`), `test/github-answers.test.ts:335` (`'v2.not-sealed-here'`)
+- Proof: `seal` is the only writer and always writes `v2`; `open` is the only reader. AES-GCM checks the key, nonce, text and purpose, so any other value already fails to open without the tag, and `open` answers null. The tags came with 5edeb461 (10 December 2026, #998). d912940c (28 December, #1400) removed `LEGACY_SEAL_TAG = "v1"` and kept `v2`.
+- Must keep working: a changed nonce or text, a missing or an extra part, another purpose, another address and another key all still answer null.
+- What the owner loses: a mark by which a later sealed form could be told from today's.
+- Needs a step first: saved secrets carry the prefix and would show as `unreadable`. He strips `v2.` from the stored values once, or saves the GitHub token, the X API token and the Grok Bot key again. Check for the GitHub token: `select count(*) from github_settings where sealed_token like 'v2.%';`, and the same for `sealed_token` of the X API table (`src/core/schema/x-api-tables.ts:20`) and `sealed_key` of the Grok Bot table (`src/core/schema/grok-bot-tables.ts:9`).
+- Confidence: high for the facts. The gain is small. Renaming `v2` to `v1` would need the same step and gain nothing.
+
+## Looked old but stays
+- `src/features/backup/core/restore-check.ts:52` and `tableOfOtherBuild`, first check (`other-release`, `other-build`): refuse an incompatible zip. The manifest's `migration`, `columns` and `optional` exist for that check.
+- `web/src/settings/restore-text.ts:105-108`: says why such a zip is refused. Its advice to restore with the release that made it is only wording.
+- `src/features/backup/core/export-format.ts:15` `EXPORT_FORMAT = 4`: only lets the check refuse, and marks the layout of the Daily copy.
+- `test/restore-steps.test.ts:67-83,110-124`: a lost database answer and the job time limit happen today.
+- `test/restore-temporary-parts.test.ts` `.tmp-` names: the container's file store writes them, and a crash can leave one.
+- `test/restore-upload.test.ts` resume with received parts, same part twice: an interrupted upload or a retry.
+- `test/restoring.test.ts` "old cursor": the cursor of the previous batch, not of an older build.
+- `test/route-auth.test.ts` header `threadsift-now`: `web/src/base/instance-clock.ts` reads it for guarded deletes.
+- `test/route-state.test.ts:26` `/?refreshed=4`: `share-address.ts:39` writes it for a shared link that is already saved.
+- `test/route-state.test.ts:27-28`, `returnAddress`: no code of today writes an Item address or `//host` as `back`, but it is a check of outside input (`history.state`) and refuses. It reads no old form.
+- `web/src/base/route-state.ts:94` `madeByBrowser`: the browser makes entries without state for in-page links.
+- `test/run-objects-removal.test.ts`: the undo of a cancelled Restore.
+- `test/save-again.test.ts` "a thread that is newer than its Digest": a refresh without a new Digest.
+- `test/save-again.test.ts` "a short link that died": Reddit answers differently over time.
+- `test/search-chunks.test.ts:47-68`, trigger `search_parts_write_once` and `folded NOT NULL`: keep the search index equal to its rows. No old form is read.
+- `test/served-reads.test.ts` `REFUSED`, `READ_IN_PARTS`: current routes.
+- `test/served-reads.test.ts:118-147`, the changed-Digest guard (`versionsHold`): a Digest can be replaced while an AI task runs. Only the ahead part goes (S54-1).
+- `test/served-routes.test.ts:87` `KEYWORDS_OF_3_0`: checks the served document against the version it names. It serves no old client.
+- `test/served-routes.test.ts:211` 412 for another library: a stale tab of the same build after a Restore.
+- `test/session-first-read.test.ts`, `test/session-unreachable.test.ts`: a second tab, a clock that was set back, a lost connection.
+- `test/session-revocation.test.ts` "keeps the old owner key": the current key change in two steps.
+- `test/restore-search.test.ts:228` status `gone`: a Highlight whose passage is no longer in the text.
+- `test/restore-worker-fixtures.ts`: copies the newest schema into a local D1; the migration name is the one Restore compares.
+
+## Files
+- test/restore-search.test.ts: read
+- test/restore-steps.test.ts: read
+- test/restore-temporary-parts.test.ts: read
+- test/restore-upload.test.ts: read
+- test/restore-visits.test.ts: read
+- test/restore-worker-fixtures.ts: read
+- test/restore-worker.test.ts: read
+- test/restoring-fixtures.ts: read
+- test/restoring.test.ts: read
+- test/route-auth.test.ts: read
+- test/route-history.ts: read
+- test/route-state.test.ts: read
+- test/run-objects-removal.test.ts: read
+- test/save-again.test.ts: read
+- test/saved-credentials.ts: read
+- test/screens-owner.ts: read
+- test/screens-tokens.ts: read
+- test/sealed-secret.test.ts: read
+- test/search-chunks.test.ts: read
+- test/search-marks.test.ts: read
+- test/search-page.test.ts: read
+- test/search.test.ts: read
+- test/served-reads.test.ts: read
+- test/served-reads.ts: read
+- test/served-routes.test.ts: read
+- test/session-first-read.test.ts: read
+- test/session-fixtures.ts: read
+- test/session-revocation.test.ts: read
+- test/session-unreachable.test.ts: read
+- test/settings-frame.ts: read

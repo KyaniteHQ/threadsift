@@ -1,0 +1,51 @@
+# Theme 13, hunt round 2
+
+Checked at d87f10a4. Nothing was run; all points were settled by reading the code and its history.
+
+## Covered
+- P13-1 -> T13-2 (stored Digests), T13-3 (sent Digests); its `test/related-picks.test.ts:19,181` -> CHANGE T13-2 and R1-T13-1
+- P13-2 -> T13-1, T15-3
+- P24-4 -> T13-1 (the test stays, without `summary` and with another title), T13-2, T13-3. See the note on the Tags below
+- Q10-5 -> T13-2, T13-3
+- Q10-6 -> T13-1, T13-4; its `save-wire.ts:8` and `x-intake-contract.ts:31` are named in T13-4 and T13-1
+- Q12-3 -> T13-2, T13-3
+- Q12-4 -> T13-1, T13-4
+- Q2-6 -> T15-2 (task kinds), T13-1 and T15-3 (`summary`)
+- Q6-3 -> T15-2, T13-1, T15-3, T13-4
+- Q6-4 -> T13-2, T13-3
+- Q8-8 -> T15-2, T13-1, T15-3
+- Q9-4 -> T13-3, T13-4, R1-T13-2 (2,000 Kept comments)
+- P24-9 -> T12-1 for `docs/architecture/database-and-search.md:65`. Its other line, `:54`, is the new entry R2-T13-1
+
+P25-5 is the new entry R2-T13-2.
+
+The candidates that want to refuse long lists or unknown fields from a caller (P13-1, P24-4, Q10-5, Q10-6, Q12-3, Q6-4, Q9-4) bring no new argument against T13-3 and T13-4. The skill (`bot/skills/threadsift/SKILL.md:114`) still names no limit for `keyPoints`, so a Bot that sends 6 points follows today's instructions. P13-1, P24-4, Q12-3 and Q9-4 say themselves that the skill names no limit, and Q6-4 and Q9-4 name the lost tolerance.
+
+Note on the Tags in P24-4: the second half of `test/library.test.ts:134-152` deletes the Digest by SQL and expects the Tags to stay. The finder is right that no action of today deletes a Digest and leaves its Tags (`src/core/digest-state/digest-withdraw.ts:23` and `digest-stored.ts:69` remove both). But an Item with Tags and no Digest is a state of today: a correction of Topic or Tags is allowed for an Item without a Digest, and only a title is refused (`src/features/catalog/core/correction.ts:97`). So this half guards a current read, reached by a shortcut, and T13-1 is right to keep it. When you rename the test, "and shows the Tags of an Item without a Digest" is more exact than "and keeps its Tags when it goes".
+
+## Changes to known entries
+None.
+
+## New entries
+### R2-T13-1 The doc sentence "a change to the folding … needs a rebuild of every Item"
+- Verdict: stays
+- Merged from: P24-9 (its place `docs/architecture/database-and-search.md:54`)
+- What it is, and which older thing it serves: the page on search says "Stored parts keep the form they were written in, so a change to the folding or to the kinds of parts needs a rebuild of every Item." The candidate reads it as a sentence about rows that an earlier rule wrote.
+- Places, unchanged: `docs/architecture/database-and-search.md:54` (second sentence).
+- Proof: the sentence states how today's index works. The write that changes a text stores the folded copy beside it (`src/features/item/core/search.ts:56,75`, `search-highlights.ts:32`, `search-comments.ts:57`), and a search folds the typed words with the same function (`src/core/contract/search-terms.ts`, `folded`). No code recognises or reads an older folding. 058f65f8 (#1445) brought the sentence in, together with one on `fillSearch`, a rebuild of old rows that is gone.
+- What you tried to save it (here: to remove it): it could be a rule that tells agents to write support for old data. It asks for none: it asks for no code that reads an old form and no rule that outlives the change.
+- What breaks without it: someone changes `folded`, all tests pass on empty databases, and a search in the owner's library silently misses every Item that was stored before. T12-1 keeps the same kind of warning at `:65` ("A change to a rule of `parseLink` or `catalogKey` changes the identity of stored rows").
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Rough lines that go: none
+
+### R2-T13-2 `commentsRead` is left out of the Item answer instead of sent as null
+- Verdict: stays (naming or style only)
+- Merged from: P25-5
+- What it is, and which older thing it serves: the column `digests.comments_read` is null when no agent counted the comments it read. The answer of `GET /api/v1/items/{id}` then has no field `commentsRead`. The candidate calls this the form of the former Digest stored as JSON.
+- Places, unchanged: `src/features/item/core/item-detail.ts:14-27` (`StoredRow`, `readerDigest`), `src/core/contract/digest-schema.ts:53` (`commentsRead: WholeCount.optional()`), `web/src/reader/reader-text.ts:77-78` (`commentsReadLabel`).
+- Proof: the origin is as the finder says: b18827cf (2026-12-20, #1092) replaced the stored JSON by columns and kept the form of the answer. But both forms express a state that exists today: a Digest that a caller sends stores null (`src/features/digest/core/digest-publish.ts:112`), and one that an agent makes from comments stores a number (`src/features/digest/core/digest-kind.ts:90`). The web app reads the missing field for that reason. No branch, value or schema here accepts an old form, and no old row or client is needed to reach it.
+- What you tried to save it (here: to remove it): `nullable()` instead of `optional()` would save the helper of about 10 lines. It changes the published answer and serves the same state in another spelling, so it is a refactoring and not the removal of support for an older version.
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Rough lines that go: none

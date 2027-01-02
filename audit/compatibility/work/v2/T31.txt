@@ -1,0 +1,134 @@
+## Covered
+- P15-4 -> T31-3
+- P16-10 -> T31-9
+- P17-8 -> T31-7
+- P17-9 -> T31-10
+- P17-10 -> T31-10 (its place `DESIGN.md:250`)
+- P17-11 -> T31-11
+- P17-13 -> T31-22 (`--btn-bg`)
+- P18-8 -> T31-14
+- P19-1 -> T31-16
+- P19-3 -> T31-17
+- P20-4 -> T31-20
+- P20-5 -> T31-17
+- P20-6 -> T31-18
+- P21-5 -> T31-17
+- P36-4 -> T31-22
+- P36-5 -> T31-22
+- P36-6 -> T31-22 (the candidate names `.impeccable/design.json:340` for `--shadow`; that line does not use it. The right place, `:272-276`, is in the entry)
+- P36-7 -> T31-22 for `--btn-bg` and `--read-text`, which settles its doubt about `.rd-head`; its third token, `--ctl-hw`, is R1-T31-7 below
+- P36-8 -> T31-23
+- P36-9 -> T31-6
+- Q10-17 -> T31-20
+- Q14-10 -> T31-20
+- Q14-11 -> T31-22
+- Q14-14 -> T31-13
+- Q9-27 -> T31-20
+
+## Changes to known entries
+### CHANGE T31-23
+- From: Q14-12 (its 30 names are covered; the variant is new)
+- Add places: `design/system/theme.css:84` (`@custom-variant narrow`): delete the line. The variants `medium` (`:83`) and `phone` (`:85`) stay; `web/src/look/StylePictures.tsx:39`, `web/src/settings/BackupSection.tsx:34` and `web/src/kit/SettingParts.tsx:9,30` use them.
+- Correct: nothing in the entry is wrong. No class in `web/`, `extension/` or `design/` starts with `narrow:`, today or in 5218ebc4 (2026-12-24, #1140), which added the line. The built main stylesheet is byte for byte the same without it. The stylesheets select `[data-bp~="narrow"]` directly, and that stays. The loss is the same as for the 30 names: a new screen that wants `narrow:` first adds the line again.
+- Verdict changes to: unchanged (my choice, delete now). Now 31 lines.
+
+## New entries
+
+**How R1-T31-1 to R1-T31-5 were tested.** All five were made at once in a copy. `pnpm run typecheck` and `build:web` pass. Chrome then drew small hand-written pages with the class names and nesting of the real components, once with the built stylesheet from before and once with the one from after. They showed the Reader's head with all its parts, the Contents, the waiting line, Library rows (normal, opened, loading) and two page headings. This ran in four Styles, three Themes, four widths, and with and without forced colours. Every computed property of 7,584 elements, with their `::before` and `::after`, was equal. Hover was not tested, and the app itself was not started.
+
+### R1-T31-1 The first look of the waiting line, which the Reader always overrides
+- Verdict: delete now
+- Merged from: P17-12
+- What it is, and which older thing it serves: the moving line that shows while a Digest is being made. The design system gives it a height and colours for a second user, the loading line of a field in the settings of the API-key Providers. That user is gone.
+- Places:
+  - `design/system/components.css:105` (`.rd-wait-line`): keep only `display: block;`
+  - `design/system/components.css:107` (the forced-colours rule for `.rd-wait-line`): delete
+- Proof: the class is drawn once, in `DigestWait` (`web/src/reader/ReaderDigest.tsx:69-76`), always inside `.rd-wait`. There `.rd-wait .rd-wait-line` (`web/src/reader/reader.css:404-415`) sets `height` and `background`, also for forced colours. It is in the same layer and more specific, so it always wins. 6a584e54 (2026-12-30, #1439) removed the other user.
+- What you tried to save it: forced colours (the Reader has its own rule); the Extension, the tools and the tests (none names the class).
+- Must keep working, and how to check it: `display: block`, the animation on `:106` and `@keyframes wait-sweep` on `:108`. Open an Item whose Digest is pending: the line still moves.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1, and part of 1
+
+### R1-T31-2 Warning and border colours in the Reader's coloured head
+- Verdict: delete now
+- Merged from: P17-14
+- What it is, and which older thing it serves: the coloured head of the Reader, and the Gallery's contents list, set a colour for warnings and one for quiet borders. Nothing drawn there uses either. No older version is known that did; the lines came with the whole block in 5218ebc4 (2026-12-24, #1140).
+- Places:
+  - `web/src/reader/reader-layouts.css:31` (`--band-warn` of the Marker head): delete
+  - `web/src/reader/reader-layouts.css:39` (`--warn`): delete
+  - `web/src/reader/reader-layouts.css:42` (`--line-2`): delete
+- Proof:
+  - `--warn` is read only by `.fld-err`, `.tone-warn`, the classes `text-warn` and `border-warn`, `highlights-page.css:63` and the Extension's page. `--line-2` is read by a disabled `.btn`, `.cmd`, `.st-pop`, `.pic` in Dark, `access.css:48`, `library.css:535`, `paste.css:146` and the social preview.
+  - The head (`web/src/reader/ReaderColumn.tsx:78-90`) holds the title, the facts, the Topic and Tags, `HeadNote` and the picture. `HeadNote` (`web/src/reader/ReaderNote.tsx:144-165`) draws `.rd-note` texts and one Retry button that is never disabled. The picture is an `img` without the class `pic`. The contents list (`web/src/reader/ReaderContents.tsx`) holds a heading and `.rd-toc-link` buttons.
+  - In the head, `--band-warn` is read only by the `--warn` on `:39`.
+- What you tried to save it: a failed Retry in the head. Its message is a `.rd-note` in the muted colour, and `AlertRegion` gets no retry button there. A Highlight popover and the Look panel are drawn outside the head.
+- Must keep working, and how to check it: the other lines of the block (`--text`, `--muted`, `--acc-ink`, `--ctl-line`, `--surface-2`, `--rd-mat`, `background`) are used; `--btn-bg` on `:44` goes with T31-22. The tokens `--band-warn` in `design/system/styles/*.css` stay for `web/src/access/door.css:13` and `web/src/settings/settings.css:38`.
+- Step first: none
+- Goes before or with: T31-16 removes the same kind of lines in the Library; T31-22 changes `:44` of the same block
+- What you lose: nothing today. A later warning inside the coloured head would have to set its colour again.
+- Rough lines that go: 3
+
+### R1-T31-3 Three lines that reset a row title to what it already is
+- Verdict: delete now
+- Merged from: P19-4
+- What it is, and which older thing it serves: `display: block`, `overflow: visible` and `color: inherit` on the title of a Library row. An `h3` has these values without any rule. The look before 5218ebc4 (2026-12-24, #1140) cut off the title of a bare row (`.it-bare .it-title`); that commit removed the cut and wrote this block. The finder missed `color: inherit`.
+- Places:
+  - `web/src/library/library.css:234-236` (`.lib .it-title`): delete the three declarations; the rest of the rule stays
+- Proof: every `.it-title` is an `h3` (`web/src/library/ItemRowTitle.tsx:34`, `web/src/frame/ListParts.tsx:10`). No other rule sets `display` or `overflow` on it or on an `h3` in the Library. Tailwind's base styles are not loaded (`web/src/app.css:26` loads only the utilities). The one rule that sets its colour, `.it-opened :is(.it-title, .it-from)` (`library.css:366`), comes later and wins with and without the line.
+- What you tried to save it: loading rows, opened rows and the layouts of the four Styles. The Style files change only the margin and the weight.
+- Must keep working, and how to check it: the muted title of an opened Item.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 3
+
+### R1-T31-4 The name `OWNER_RESET_CODE` in the code marker of the setup screen
+- Verdict: delete now
+- Merged from: P20-3
+- What it is, and which older thing it serves: `CodeText` shows variable names in a text as code. It also looks for `OWNER_RESET_CODE`, for the texts of the first reset screen.
+- Places:
+  - `web/src/access/CodeText.tsx:3` (`CODE_NAMES`): change to `/SETUP_CODE|Setup code:/gu`
+- Proof: `CodeText` is used twice, in `web/src/access/CodeStep.tsx:57,60`, with the fixed texts `SETUP.codeWhereContainer` and `SETUP.codeWhereWorker` (`web/src/base/access-text.ts:7-9`). Neither names `OWNER_RESET_CODE`. db6831d1 (2026-12-10, #996) put the name in; f9abb515 (2026-12-10, #997) removed the last texts with it from `CodeText`.
+- What you tried to save it: today's reset texts that name the variable (`access-text.ts:129,132,136,151,178,180`). They are drawn without `CodeText`.
+- Must keep working, and how to check it: `SETUP_CODE` and "Setup code:" still look like code in the first setup step. The variable `OWNER_RESET_CODE` itself is current and stays everywhere else.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R1-T31-5 The focus colour of page headings in Gallery, and the rule that takes it back
+- Verdict: delete now (only the rule that takes it back; the colour itself stays)
+- Merged from: P20-7
+- What it is, and which older thing it serves: in Gallery a page heading stands on a dark band, so its focus outline gets a light colour. A second rule undoes that for the "not loaded" page. Both came with 5218ebc4 (2026-12-24, #1140), when headings also held links.
+- Places:
+  - `web/src/frame/frame.css:339-341` (`> .pg[data-column="notice"] > .pg-head`): delete
+  - `web/src/frame/frame.css:306` (`--acc-ink` in `.pg-head`): **stays**
+- Proof:
+  - The heading of the "not loaded" page (`web/src/frame/Unreachable.tsx:36`) holds only an `h1`, whose outline is off (`frame.css:221-223`). It has no link, and it does not scroll, because `overflow-y: auto` is set only for the column `page` (`:318-328`). So nothing there reads `--acc-ink`. The finder thought this rule has to stay as long as `:306` stays; it does not.
+  - `:306` is needed today. On a wide, very low window the heading of Bot setup or Highlights scrolls, and Chrome then lets the Tab key focus it. Tried at 1400 x 160 pixels: Tab goes to `.pg-head` and draws a solid outline in `rgb(243, 236, 235)` on the band `rgb(70, 50, 56)`. Without the line the outline takes the dark text colour `rgb(51, 38, 42)` and can hardly be seen. At 220 pixels and higher the heading did not scroll.
+- What you tried to save it: the "not loaded" page with forced colours and at all four widths: no computed value changes.
+- Must keep working, and how to check it: `frame.css:258`, the same colour on a narrow screen, where Settings shows its back link.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 3
+
+### R1-T31-6 Two `.peek` blocks after each other
+- Verdict: stays
+- Merged from: P19-2
+- What it is, and which older thing it serves: the picture wall of Gallery has its rules in two blocks with the same selector. The first was shared with the removed "Continue reading" shelf until 0bc2eac0 (2026-12-30, #1440).
+- Places: none to change (`web/src/library/library-gallery.css:54-74` and `:75-92`)
+- Proof: naming or style only. Every declaration in both blocks is used by `web/src/library/WallPeek.tsx`. Joining them removes no behaviour and no old form, only a selector line and a bracket. You can join them while you do T31-16, which edits the same file.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: not applicable
+- Step first: none
+- Rough lines that go: 0
+
+### R1-T31-7 The border width `--ctl-hw`, which is the same in all four Styles
+- Verdict: stays
+- Merged from: P36-7 (its part on `--ctl-hw`)
+- What it is, and which older thing it serves: the width of control borders. Each Style sets it, and all four say `1.5px`. Another value, `1px`, went with the removed Styles in f2110d1e (2026-12-24, #1145).
+- Places: none to change (`design/system/styles/marker.css:117`, `desk.css:117`, `field.css:116`, `gallery.css:113`)
+- Proof: unlike the tokens of T31-22, this one still has two values: `web/src/frame/page-parts.css:4` sets it to `0px` for quiet buttons. Four rules read it (`page-parts.css:47`, `web/src/library/library.css:38`, `web/src/reader/reader-layouts.css:121`, `web/src/reader/reader.css:839`). If the variable went, a quiet button on a page or in the Library would get a border width of 1.5px again. Writing the value once in `tokens.css` instead of four times would only be tidier.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: not applicable
+- Step first: none
+- Rough lines that go: 0

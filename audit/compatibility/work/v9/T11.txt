@@ -1,0 +1,20 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading the code. No test was run in this round. All six finds are the same thing, T11-1 in its newest text (`k8/T11.md`). A new search of `src`, `test`, `tools`, `docs` and `web` for the symbols of T11-1, for the callers of each function that loses a parameter, and for comparisons of `generation` found no place that the entry leaves out. The places that the script marks as "in no known entry" are in T11-1 as single lines or smaller ranges: `digest-stored.ts:23-74` (the parts at 35-37 and 51-53 stay), `thread-generation.ts:5-33`, `thread-store.ts:7,21-41,68`, `thread-read.ts:50-51,116-148`, `test/served-reads.test.ts:118-147` (the file ends at line 147) and `test/digest-state.test.ts` (helper `shown` and the test at 138-158).
+
+## Covered
+- H11-1 -> T11-1. It lists `tools/checks/writes/derived-rows.ts:251-252` among the code that goes. The entry is right that these two exemptions stay with a new reason. In `keptByDigest` and `commentReadable` it keeps the test that the Digest covers the thread, as the entry does.
+- Y01-2 -> T11-1. Its open point (Restore does not refuse a zip altered by hand) is answered there: such a pair is stored and hidden today, not refused, so no refusal is lost.
+- Y18-1 -> T11-1. It has the parameter `condition` of `itemTagsRemoved`, the exemptions in `derived-rows.ts` and the failure of a later fetch on a key of the thread tables; all are in the entry. Same open point as Y01-2.
+- Y26-1 -> T11-1. Same open point as Y01-2.
+- Y32-6 -> T11-1. Its remark that base rows can show the state for a moment while a Restore writes does not hold: `survivingRows` (`src/features/backup/core/restore-changes.ts:197-221`) leaves out an ordinary row that a later pass changed (answered in `v3/T11.md` under P32-1). Same open point as Y01-2.
+- Y53-2 -> T11-1. Its imports and helpers in `test/served-reads.test.ts` are in the entry. Same open point as Y01-2.
+
+The finds name one read-only query for the step. All three queries in T11-1 (`digests`, `threads`, `thread_comments`) are needed.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

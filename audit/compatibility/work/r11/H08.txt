@@ -1,0 +1,128 @@
+# H08: history slice 42d1a11d .. 556709c2 (54 commits, 27 and 28 November 2026)
+
+### H08-1 Lookup of YouTube Items stored under an older spelling
+- Kind: removal
+- What / which older thing it serves: Every save, batch, budget count and `url` filter also searches for YouTube Items whose stored `normalized_url` is not what today's `parseLink` makes of it. Commit 72853412 added it for Items saved before the YouTube rules ("When only older spellings exist, reuse the lowest matching Item id").
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, `:106` and `:112` (`addresses` of `Naming`), `:130` `firstStored`; callers `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`. The same idea, a stored key parsed again: `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl)`) and `src/features/item/core/captured-page.ts:43` (second half of the `||`). `docs/architecture/speed.md:35`; tests `test/kernel-reads.test.ts:238` and following, `test/item-list-order.test.ts:124`.
+- Proof: Saves key an Item by `parseLink`, which turns every readable spelling of a video into `https://youtube.com/watch?v=<id>`, so an exact match on `normalized_url` finds it. d912940c kept the lookup for "only the spellings a Paste can store"; the test then named `m.youtube.com/watch?t=1&?v=...` as that case, and 8e9fe1cb fixed it one day later. The tests now insert the old spelling by hand. I ran `parseLink` twice over about 300,000 generated YouTube addresses: the only keys that change on the second run come from malformed queries with a stray extra `?`, such as `watch???v=abc`. For those the lookup still joins two saves today; stripping the stray `?` in `youtubeAddress` closes that.
+- Needs a step first: yes. In each Instance rewrite `items.normalized_url` of YouTube rows to today's `parseLink` result and join rows that then collide (keep Notes and Highlights), then make a fresh Export. Make `youtubeAddress` stable for the stray `?` in the same change.
+
+### H08-2 CHECK of `thread_comments` still accepts `reddit`
+- Kind: removal
+- What / which older thing it serves: The CHECK allows Reddit comments, which no build since 71e9f1fc stores.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check` (a hand-written `["reddit", "x"]`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and types the column, and the sister table `threads` already checks for X only (`thread-tables.ts:33`). `migrations/0002_one_digest.sql:153` deletes every Reddit comment. The literal only keeps the schema equal to the old table. Use the form of `threads_source_check`; it then refuses a Reddit row.
+- Needs a step first: none beyond the one baseline (roadmap item 1), because SQLite must rebuild the table.
+
+### H08-3 Letters and lower-casing in comment ids
+- Kind: removal
+- What / which older thing it serves: `CommentId` accepts letters and folds them to lower case for Reddit's base-36 comment ids (c41ba5df: "Reddit's base-36 ids ignore case ... X reply ids are digits").
+- Places: `src/core/contract/comment-id.ts:5` (`[A-Za-z\d]`, `.toLowerCase()`); used by `src/core/contract/digest-schema.ts:19` and `:25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`. Tests that use ids with letters.
+- Proof: Only X threads have comments now (H08-2), and an X id is digits only (`src/core/contract/x-wire.ts:13`). An id with a letter can name no stored comment. With a digits-only pattern such input is refused by the schema instead of finding nothing.
+- Needs a step first: check that no `digests` or `highlights` row names a comment id with a letter, because Restore reads `kept_comments` and `from_comments` through this schema (`src/features/backup/core/restore-digest-cells.ts:28`, `:37`).
+
+### H08-4 Verify waits only for a task with a callback hash
+- Kind: removal
+- What / which older thing it serves: `readTask` ignores a task without `callback_hash`, so that a task restored from a zip under the same id is not taken for the Verify answer (a9a050a2).
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` `isNotNull(aiTasks.callbackHash)` (and the import).
+- Proof: An Export carries no AI tasks since d912940c, and `ai_tasks` is in no backup table (`test/backup-tables.test.ts` lists it as work in flight). Ids are AUTOINCREMENT, so no other row takes the id. The waiter only reads tasks that `startBotTask` made, always with a hash (`src/features/ai/core/bot-task-start.ts:88`), and nothing sets the hash to null. After a Restore Start the row is gone, and `task === null` already answers `unreachable`.
+- Needs a step first: none
+
+### H08-5 End of "old tasks" when a Restore finishes
+- Kind: removal
+- What / which older thing it serves: `finishUnit` marks every open AI task stale. No task can exist at that moment; the origin is not proven to be an older build, it is a dead second path.
+- Places: `src/features/backup/core/restore-finish.ts:35` `oldTasks: written([supersededTasks(db, sql`true`)])` and its import.
+- Proof: Start deletes every `ai_tasks` row in the batch that starts the Restore (`src/features/backup/core/restore-start-clearing.ts:18`). The one insert of a task goes through `heldBatch` (`src/features/ai/core/ai-task-writes.ts:38`), which refuses while a Restore is running, paused or being undone. The zip brings no task (H08-4). So the update matches no row.
+- Needs a step first: none
+
+### H08-6 Extension drops old host access when it is installed or updated
+- Kind: removal
+- What / which older thing it serves: `onInstalled` runs `reconcileAccess`, which after an update removes hosts that an older Extension asked for, such as reddit.com for the removed Fill and Connect Reddit.
+- Places: `extension/entrypoints/background.ts:14` (the `onInstalled` listener). Keep `onStartup` at `:11` and the call in `extension/lib/change.ts:48`.
+- Proof: Today's Extension asks for one host only, at Save settings, and the same Save drops the previous one. A crash in between, or a removal the browser refused, is tried again by `onStartup` and by the next Save. A fresh install holds no host. Only an update from a build with other hosts gives `onInstalled` work of its own; what goes is an earlier retry after an update without a browser restart.
+- Needs a step first: update the installed Extension once with this code still in it, or remove reddit.com in the browser's extension settings.
+
+### H08-7 "Required" origins of the Extension's manifest
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` spares hosts that the manifest itself requires. The manifest requires none.
+- Places: `extension/lib/access.ts:12` `ManifestSchema`, `:17` `requiredOrigins`, `:48` and the second half of the filter below it.
+- Proof: `extension/wxt.config.ts:50` sets only `optional_host_permissions`, and the three entrypoints declare no content script (`extension/entrypoints/capture.ts` is an unlisted script). So the set is always empty in both builds. No script of the repository runs WXT's dev mode, which I did not check for hosts it may add.
+- Needs a step first: none
+
+### H08-8 Guard for a browser without `webRequest`
+- Kind: removal
+- What / which older thing it serves: `watchErrors` returns `NO_WATCH` when `webRequest` is missing. It dates from the first form of c9415780, where the permission was optional; the same pull request then made it fixed.
+- Places: `extension/lib/instance-call.ts:105`. `NO_WATCH` at `:56` stays for the `catch` below.
+- Proof: `webRequest` is in `permissions` (`extension/wxt.config.ts:50`), so the background worker, the only caller, always has the API in Chrome and Firefox. `docs/architecture/extension-and-threadsift-bot.md:10` says why it is fixed.
+- Needs a step first: none
+
+### H08-9 Ignore lines, file denials and rule for the deleted prototype
+- Kind: removal
+- What / which older thing it serves: They protect `design/prototype/data.json` and `design/prototype/img/`, the saves behind a prototype that d320395e deleted.
+- Places: `AGENTS.md:88` (first sentence up to "other people's posts"; the rule on fetched content stays), `.gitignore:1` and `:2`, `.dockerignore:3`, `vite.web.config.ts:21` and `:22`, `test/dev-server-files.test.ts:18`.
+- Proof: `git ls-files design` holds only `design/system`, and no code or tool reads or writes the folder.
+- Needs a step first: yes. Delete the untracked `design/prototype/` from every checkout that still has it, because without these lines `git add` would take the private files.
+
+### H08-10 Chrome store sign-in with key secrets
+- Kind: removal
+- What / which older thing it serves: The first sign-in (51089814) could use a service account's private key. The workflow now uses a one-hour token, and the docs call the key "only a fallback".
+- Places: `tools/extension-store-access.ts:23`, `:24`, `:32` (kind `key`), the second member of `ChromeSignInSchema`, the text at `:77` and the code that signs in with the key; `.github/workflows/release.yml:339` (the `vars` condition), `:357`, `:358`; `.github/workflows/extension-stores.yml:53`, `:69`, `:70`; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: The key is used only when `GCP_WORKLOAD_IDENTITY_PROVIDER` is not set. When the token step fails, the job stops, so the key helps with no failure. The docs say that the submission of 0.9.1 used the token. Without the key a missing token still ends in the `sign-in:` error.
+- Needs a step first: check that the variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set for both workflows; then delete the two key secrets and the key in Google Cloud.
+
+### H08-11 Look values that are no option any more, on the Instance
+- Kind: removal, my choice
+- What / which older thing it serves: `storedLook` replaces an unknown stored value with the default, for a row that an older build wrote, such as a removed Style. He loses the silent default the next time an option is removed.
+- Places: `src/core/contract/look-contract.ts:55` `storedLook` (the `parsed.success ? ... : default` branch); `src/features/access/core/instance-look.ts:12`.
+- Proof: Both writers take values that `LookValuesSchema`, a strict object of today's options, has parsed (`src/features/access/http/look-routes.ts:31`, `:41`), and `instance_look` is in no Export. So today's build stores only known values. Afterwards parse the rows with `LookValuesSchema`, which refuses anything else.
+- Needs a step first: read `instance_look` in each Instance and delete rows whose value is no current option.
+
+### H08-12 Look values that are no option any more, in the browser
+- Kind: removal, my choice
+- What / which older thing it serves: The cached look is checked key by key, so a cache of an older build keeps its known keys and loses the others. He loses this soft landing when a later build removes an option.
+- Places: `web/src/look/look-storage.ts:24` `cachedValues` (per-key `safeParse`), `design/system/settings.ts:40` `withKnown` as `parseStored` uses it. A missing key must still fall back, because `cacheChoices` can store only some keys.
+- Proof: `cacheChoices` writes only values from the options list. Today's build therefore never stores an unknown value; a damaged cache can be refused as a whole and read as empty. The Instance then gives the shared settings again, and only text size and sort return to their defaults.
+- Needs a step first: none that loses data; choose text size and sort again in a browser with an old cache.
+
+### H08-13 Named import cursor of a batch
+- Kind: unsure
+- What / which older thing it serves: `import` on `POST /api/v1/items/batch` and `GET /api/imports/{name}` kept the place of the web app's Import page and of the first bookmark sync. Both are gone (623d12bd removed the page, a6bbff8a gave the bot its own bookmark window).
+- Places: `src/core/contract/import-contract.ts:5` `IMPORT_NAME_MAX`, `:11` `ImportNameSchema`, `:25` to `:38`, `:64`; `src/core/contract/batch-wire.ts:17`, `:21`, `:33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:266` to `:295`; `src/features/paste/http/import-route.ts`; the text in `src/features/paste/http/batch-routes.ts:41`; table `imports` (`src/core/schema/import-tables.ts:7`) with its triggers and `src/features/backup/core/backup-tables.ts:151`; the words "the import cursor" in `docs/architecture/export-backup-and-restore.md:44`.
+- Proof: The web app sends only links and reads only `results` (`web/src/paste/batch-api.ts:23`). The bot script uses only `/api/imports/x-bookmarks-marker`, which is the table `bookmark_window`. `skills/threadsift-api/SKILL.md` does not name `import`, and its helper only calls `/api/v1`, where the read route is not. Unsure, because the OpenAPI text still offers the field to any agent that calls the API. If it goes, `bookmark_window` and its route stay; `IMPORT_CURSOR_MAX` has no other user and goes too.
+- Needs a step first: check that no script of his own sends `import`; the rows of `imports` can be dropped.
+
+### H08-14 Answer `partBytes` of a Restore upload
+- Kind: unsure
+- What / which older thing it serves: The Instance tells the browser the part size, which is a constant that the web app's own build also holds. It matters only when the two are of different builds, or for a caller other than the web app.
+- Places: `src/core/contract/restore-contract.ts:245`, `:281`, `:283` (parameter `partBytes`); `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17`, `:45`; `src/features/backup/http/restore-routes.ts:183` and the texts that name the field; `web/src/settings/restore-upload.ts:31` to `:113`.
+- Proof: The value is always `RESTORE_PART_BYTES` (`src/core/contract/limits.ts:13`), and the Instance checks each part against that constant (`partLength`). d912940c kept the field "because the browser cuts the zip with it". Unsure, because the owner can also upload with a script that follows the API description.
+- Needs a step first: none
+
+### H08-15 Stored X verification that cannot be read
+- Kind: unsure
+- What / which older thing it serves: `verificationOf` has a state `unreadable` for a row whose JSON does not fit today's schema, as after a change of its shape.
+- Places: `src/core/x-verifications/x-verification-read.ts:27`, `:40` to `:48`; `src/features/x/core/x-verify-job.ts:59`; `src/features/x/core/x-verify-publish.ts:35`; `test/x-verifications.test.ts:111`.
+- Proof: Today's build writes `thread` and `judged` from typed values (`src/core/x-verifications/x-verification-rows.ts`), and the table is in no Export. So I found no current way to an unreadable row except damage. Without the state a parse error would fail the job, and `exhausted` would end the fetch with `x-unconfirmed` after the last attempt. Unsure, because it also works as a plain refusal of corrupt data.
+- Needs a step first: let open `x_verify` jobs finish.
+
+## Looked old but stays
+- `restore-start-clearing.ts:18` deletes all AI tasks at Start: its first reason (ids of the zip's tasks) is gone, but it ends an open Verify or release wake of the same build.
+- `item_aliases` and the `alias` form of `namingOf`: short links and Reddit share links are pasted today.
+- `capturesItem`, first half: Restore checks a hand-made zip with it.
+- Guard codes 0, 2, 3 and 4 in `guard-tables.ts`: each names a current refusal; the gap at 1 is the passing value.
+- Export `partial` and the files written by name: a slice that ends inside an Item happens today.
+- `KEPT_FOR_RESUME` and the release of parts after 24 hours: current Resume and sweep.
+- `closeVerifyJob` and `x_verifications.revision`: a newer X answer during an open check is a current race.
+- `wokenBotWaits` and its `when`: an input that changes while the Grok Bot works.
+- `setAccessLevel` test in `extension/lib/credentials.ts`: I did not establish that every supported Firefox has it.
+- `"locks" in navigator` in `entered-library.ts`: missing on a container reached over plain http.
+- `beforeFirstStable` and `FIRST_STABLE` in the release tools: they serve the release that is still to come.
+- `token-needed` in the Extension: protects the token when the address changes.
+- `BOT_RELEASE_PREFIX` and the bot's own numbering: the current way the bot updates.
+
+## Covered
+- Read the full message of all 54 commits of the slice (4,640 lines), without a filter.
+- Followed into today's tree: copy script and Interface voice, theme and Style renames, Library tokens and kit, Extension address check, permissions and store listing, grok CLI updater, release plan, release command and store jobs, short links, Reddit session, comment ids, AI settings guard, X verification, CLI runs, Grok Bot waits, Topic and Proposal merges, Restore hold, Start, Resume and files, Export slices and removal, Import cursor, Daily budget guard, OpenRouter form, paged lists, settings in several tabs.
+- Nothing left in the tree of: `tools/copy`, "Match system", the grok CLI updater and its setting, the check for an older Instance, `list-changed`, the reading of Reddit threads in the Extension, the OpenRouter leave handling.
+- Partial: read by search and by the files named above, not line by line over the whole tree. Migrations 0001 to 0008 contain steps that convert old data; roadmap item 1 has them, so they have no entry here. `BOT_ADDRESSES` and `kindForBot` are in roadmap item 3 and came from no commit of this slice.
+- Not checked: whether the two Google variables are set on GitHub (H08-10), and which hosts WXT's dev mode adds (H08-7). No test was run.

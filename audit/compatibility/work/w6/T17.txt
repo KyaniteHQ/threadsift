@@ -1,0 +1,46 @@
+A: 0, B: 2, C: 1, wrong: 0, changes kept: 0, changes dropped: 0
+## Kept
+### R5-T17-1 Second check of the same installed tag
+- Class: B
+- Verdict: delete after a step
+- Merged from: S06-11
+- What it is, and which older thing it serves: An impossible failure of the local tag check inside the updater. Both checks arrived in d64a5542.
+- Places: At `bot/scripts/threadsift.sh:858` in `followed`, delete only `&& "$installed" =~ $TAG`. Keep the response tag and manifest checks. Regenerate the release files listed under R5-T17-3.
+- Proof: `bot/scripts/threadsift.sh:372-378` validates the exact string printed by `tag_in`. Failure at `bot/scripts/threadsift.sh:478` exits through `stop` at `bot/scripts/threadsift.sh:112`. The sole call at `bot/scripts/threadsift.sh:927` passes that string unchanged as argument four, bound at `bot/scripts/threadsift.sh:857`. Nothing reads the match captures.
+- What you tried to save it: A concurrent update can change the file but cannot change that argument. Keep the locked reread and downgrade check at `bot/scripts/threadsift.sh:785-787`.
+- Must keep working, and how to check it: Run the integrity and downgrade cases at `test/bot-script-events.test.ts:115` and `test/bot-script-events.test.ts:143`. Check malformed VERSION still stops before the request.
+- Step first: Use the normal bot release procedure below. This operand alone needs no data conversion.
+- Goes before or with: R5-T17-3 or the next bot release.
+- Rough lines that go: One operand, no whole lines.
+
+### R5-T17-3 Zero as a published bot release
+- Class: B
+- Verdict: delete after a step
+- Merged from: S20-4
+- What it is, and which older thing it serves: Two validators accept a tag that no release produces. Zero existed as a repository counter before either validator existed.
+- Places:
+  - At `src/core/contract/bot-install-contract.ts:12-14` remove the zero alternative and grouping from `BotReleaseTagSchema`. Retain the prefix, nonzero first digit and nine-digit limit. This covers the release, report, reported state and expected tag at `src/core/contract/bot-install-contract.ts:21,34-36,50,64`.
+  - At `bot/scripts/threadsift.sh:20` set `TAG='^bot-v[1-9][0-9]{0,8}$'`. Keep the checks at `bot/scripts/threadsift.sh:377,394,428,858` subject to R5-T17-1.
+  - Keep `tag_pattern` extraction and pin validation at `tools/bot-release.sh:12,235`. Update the `numbered` message at `tools/bot-release.sh:67` to say “positive whole number with no leading zero”.
+  - Add the note at `bot/CHANGELOG.md:3`. Run `tools/bot-release.sh release` (`tools/bot-release.sh:215-229`) to cut the heading and regenerate the counter at `bot/VERSION:1`, script sum at `bot/SHA256SUMS:3`, skill pins at `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17`, changelog, skill and script hashes at `bot/RELEASE.sha256:1,2,6`, and `EXPECTED_BOT_RELEASE` at `src/features/ai/core/expected-bot-release.ts:1-4`.
+- Proof: f2fc4bc3 seeded the counter at 0. 63814220 advanced it to 1 before d64a5542 introduced the validators. The counter is now 24 and release increments before pinning. Refresh preserves the pin at `tools/bot-release.sh:197-213`. The script reports installed files at `bot/scripts/threadsift.sh:478-481,589`. Missing reports use null at `src/features/ai/core/bot-install.ts:25-32`.
+- What you tried to save it: A fresh install uses the pin. A damaged file or token holder can supply zero, but no current install needs it. The narrower validators reject it as malformed.
+- Must keep working, and how to check it: Check report and answer schemas accept bot-v1, bot-v24 and bot-v999999999 and reject bot-v0, bot-v01 and bot-v1000000000. Run `test/bot-install.test.ts` and `tools/bot-release.sh check`.
+- Step first: Before deploying, check each Instance with `SELECT count(*) FROM threadsift_bot WHERE 'bot-v0' IN (version, skill_version, refused);`. Check each bot's VERSION, state/skill-version, state/refused, skill/SKILL.md and saved chat skill for bot-v0. Repair affected installs with a verified positive release, save its matching skill, clear any zero refusal and run `threadsift.sh update report` with the current bot token. For retired installs reset only affected reports' version, skill_version, refused and reported_at together to NULL (`src/core/schema/threadsift-bot-tables.ts:15-28`). Recheck for zero rows. Follow `bot/README.md:29-36` to publish and verify the tag after landing and before deploying the Instance. Then update the bot and save its staged skill.
+- Goes before or with: The next bot release, shared with R5-T17-1.
+- Rough lines that go: Two regex alternatives, no whole lines.
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T17-2 SQL alternatives for a condition list that cannot be empty: Drizzle returns undefined only for zero surviving predicates (`node_modules/drizzle-orm/sql/expressions/conditions.js:26-55`), but both signatures allow undefined at every arity (`node_modules/drizzle-orm/sql/expressions/conditions.d.ts:63,80`). The 29 defaults accommodate those types. Definite SQL results such as `src/features/github/core/github-cooldown.ts:18-19` would need replacement wrappers.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T17-1 (S06-11), R5-T17-2 (S12-9, U3-9), R5-T17-3 (S20-4), R5-T17-4 (U1-16, stays, excluded). Prior mappings unchanged for H03-21, H10-12, H11-13, Q11-5, Q13-6, S35-14 and U6-17.

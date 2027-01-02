@@ -1,0 +1,187 @@
+# V06 · Web interface at d87f10a4
+
+### V06-1 Search glyph
+- Kind: removal
+- Remove the magnifying glass path.
+- Places: web/src/kit/Icon.tsx:20 PATHS.search
+- Proof: 5218ebc4 removed the search Icon. web/src/kit/SearchField.tsx:55–70 uses “search” as input type and hint but draws only “close”. No literal or computed Icon caller selects “search”.
+- Needs a step first: none
+
+### V06-2 Linkless empty state
+- Kind: removal
+- Drop the optional and nullable link, null default and no-link branch.
+- Places: web/src/kit/EmptyState.tsx:9–10,16
+- Proof: ccddf067 removed the Topic empty state without a link. Both survivors supply links at web/src/highlights/HighlightsBody.tsx:23–28 and web/src/library/ListBody.tsx:49. The latter still omits the heading.
+- Needs a step first: none
+
+### V06-3 Missing demo copy fallback
+- Kind: removal
+- Drop the visitor fallback to the owner line. Keep the two distinct messages.
+- Places: web/src/kit/EmptyState.tsx:8–15 demoLine ?? line
+- Proof: web/src/library/ListBody.tsx:48–50 excludes visitors before calling without demoLine. web/src/highlights/HighlightsBody.tsx:23–28 always provides it. Select the visitor line at the Highlights call.
+- Needs a step first: none
+
+### V06-4 Loading filter fields
+- Kind: removal
+- Remove the empty topics and tags, false searching and hasRows, and clearChosen parameter and forwarding from the loading variant only.
+- Places: web/src/frame/loading-filtering.ts:4,9–17 COUNTS and loadingFiltering
+- Proof: web/src/frame/Filters.tsx:84–96 renders only SourceFacet and LoadingFilters while loading. SourceFacet reads sources, filters.source and choose at lines 24–49. web/src/frame/FilterRow.tsx:16 suppresses chips while loading and web/src/frame/FilterDialog.tsx:46 uses the same panel. Narrow the loading type while keeping live source buttons and the busy flag.
+- Needs a step first: none
+
+### V06-5 Listbox focus exclusion
+- Kind: removal
+- Drop only the explicit listbox role from the panel selector.
+- Places: web/src/kit/panel-dom.ts:14–17 PANEL_SELECTOR, web/src/kit/use-arrival-focus.ts:22
+- Proof: No app markup sets that role. The Base UI widgets are menus, dialogs and tooltips. Sort and tag use web/src/kit/PlainSelect.tsx:39, a native select whose implicit semantics do not match an attribute selector.
+- Needs a step first: none
+
+### V06-6 First link or button in a custom panel
+- Kind: removal
+- Remove FIRST_CONTROL and its final focus fallback for the former menu.
+- Places: web/src/kit/panel-dom.ts:22,125–129 restoreInto
+- Proof: 5218ebc4 removed the menu using usePanel and its om-body. The sole remaining body at web/src/look/LookPanel.tsx:72–78 contains only tiles and radio choices with notes. Close, Reset and its help button are outside. No link or button can match even if a checked radio cannot be found.
+- Needs a step first: none
+
+### V06-7 Row measurement for former panel controls
+- Kind: removal
+- Drop select, button and anchor from CONTROLS. The zero-entry case in tallest-row measurement is also obsolete.
+- Places: web/src/kit/panel-place.ts:19,65–66 sizeRow
+- Proof: 45e12e09 sized a Font select and menu links. Today web/src/look/StyleTiles.tsx:15–26 and web/src/kit/RadioChoice.tsx:31–44 always supply labels inside the body. Other controls are outside its query per web/src/look/LookPanel.tsx:66–78. Preserve padding and scrollbar allowance.
+- Needs a step first: none
+
+### V06-8 Nonmodal panel head measurement
+- Kind: removal
+- Remove .st-head from the minimum-height sum. Keep .st-foot.
+- Places: web/src/kit/panel-place.ts:76,124 leastOf, web/src/kit/PanelHead.tsx:11–33
+- Proof: web/src/kit/panel-dom.ts:219–243 runs keepInWindow only for a nonmodal panel, including the deferred retry. Only the modal renders .st-head. Mode changes abort the old observer and pending frame via web/src/kit/use-panel.ts:122–129 and web/src/kit/panel-place.ts:104–107.
+- Needs a step first: none
+
+### V06-9 Bodyless Look panel
+- Kind: removal
+- Remove the no-body mode in scroll restoration, observation and sizing. Pass the required body or assert its presence at the mounted dialog.
+- Places: web/src/kit/panel-dom.ts:117–119,131,171–173 and web/src/kit/panel-place.ts:61–63,74–75
+- Proof: The only usePanel call at web/src/look/LookPanel.tsx:50 mounts dialog and .st-body together at lines 59–79 in both modes. Closing removes the whole dialog and cancels work. The Base UI filter sheet has its own lifecycle.
+- Needs a step first: none
+
+### V06-10 Focus recovery for disappearing controls
+- Kind: unsure
+- The removed-control MutationObserver and holder tracking may have outlived the changing menu and Look rows. Keep focus-key recording for panel remounts.
+- Places: web/src/kit/panel-dom.ts:134–165 followFocus
+- Proof: web/src/look/LookChoices.tsx:56–61 and web/src/look/StyleGroup.tsx:58 render fixed keyed choices. Dynamic notes have no controls. The modal close button disappears on a mode change that also replaces the observer at web/src/kit/use-panel.ts:115–129. A portal descendant might still disappear inside the same open dialog.
+- Needs a step first: check focus during tooltip teardown and modal changes, including the optional portal at web/src/app/ui-notes.tsx:21–29
+
+### V06-11 Settings heading on expired log reset
+- Kind: removal
+- Narrow KeyNotActivated to the log reset h1 and door-title. Remove its heading and className plumbing, including deriving the general reveal heading type from it.
+- Places: web/src/kit/Countdown.tsx:23–37, web/src/kit/OwnerKeyReveal.tsx:24,53–56
+- Proof: Only web/src/access/ResetScreen.tsx:24–32,66–71 passes expiry, with h1 and door-title. Settings supplies h3 at web/src/settings/OwnerKeySection.tsx:55–63 without expiry. Keep both headings on the normal reveal.
+- Needs a step first: none
+
+### V06-12 Nonterminal activation results
+- Kind: removal
+- Exclude ready, sending and waiting from Ended and the result type of activationAfter. Keep them as live UI states.
+- Places: web/src/kit/use-activation.ts:9–22,64–87
+- Proof: activate returns stopped, done or the mapping to expired, changed or unconfirmed. The three intermediate states never resolve the promise. Keep “other” for the stopped, expired and changed outcomes used by web/src/data/held-activation.ts:47–55.
+- Needs a step first: none
+
+### V06-13 Missing field announcement provider
+- Kind: removal
+- Remove silent no-provider alternatives for required fields and one-time reset announcements. Require the provider in these consumers.
+- Places: web/src/kit/FieldAnnouncer.tsx:46–56, web/src/kit/use-say-once.ts:11,19
+- Proof: web/src/app/Screen.tsx:70–72 wraps every screen. web/src/settings/SettingsSection.tsx:17–23 forwards a voice from that provider with muting inside the callback at web/src/base/field-voice-context.ts:34–44. Neither FormField nor the two useSayOnce callers render outside this tree. Keep the null spoken-text check for field errors.
+- Needs a step first: none
+
+### V06-14 Token scope HTML submission attributes
+- Kind: unsure
+- CheckOption forwards name and value only for token scopes. The app does not read them.
+- Places: web/src/kit/CheckOption.tsx:31–32,40–41,57–58, web/src/settings/ScopePicker.tsx:25–38
+- Proof: The callback closes over scope. web/src/base/use-form.ts:148–151 prevents native submission and web/src/settings/use-token-create.ts:43–68 sends selected state. No repository selector reads token-scope. Browser form-state restoration may still use the attributes to distinguish boxes.
+- Needs a step first: verify browser restoration of controlled scope selections before removing the attributes
+
+### V06-15 Empty masthead and absent app ancestor
+- Kind: removal
+- Drop the empty-row result and optional app lookup for a mounted masthead.
+- Places: web/src/frame/use-masthead-fit.ts:11–13,49–51
+- Proof: web/src/frame/Masthead.tsx:27–39 always mounts the trailing mh-end div, even when both its children disappear. web/src/app/App.tsx:45–48 encloses Screen in .app. Masthead is inline in all three callers, including web/src/library/LoadingLibrary.tsx:10. Preserve forced narrow mode and measurement after font and style changes.
+- Needs a step first: none
+
+### V06-16 Page heading outside a page
+- Kind: removal
+- Drop the absent .pg fallback for a mounted heading.
+- Places: web/src/kit/use-arrival-focus.ts:17–20
+- Proof: The only caller is PageHead in web/src/frame/PageFrame.tsx:22–35. PageFrame places it under PageBody’s .pg at lines 57,75,86–89. The other PageHead caller, NotLoaded at web/src/frame/Unreachable.tsx:36, also renders inside Page or PageBody at lines 48–63. Keep readiness, focus ownership and delayed link lookup.
+- Needs a step first: none
+
+### V06-17 Duplicate owner-change render fallbacks
+- Kind: removal
+- Drop the second freshShown and synthetic CLOSED return after scheduling a same-component owner reset. Keep the resets themselves.
+- Places: web/src/kit/use-panel.ts:62,79,101,107–109
+- Proof: Both hooks update their own component during render on an owner mismatch. React retries that render before committing children. The discarded values only feed LookPanel and PagesMenu props in web/src/frame/Masthead.tsx:23–37 or Reader props at web/src/reader/ReaderPane.tsx:33–54. The retry already has the new closed state.
+- Needs a step first: none
+
+### V06-18 Redundant closed-state check for masthead focus
+- Kind: removal
+- The open-state guard on current.refocusOpener cannot change its value.
+- Places: web/src/kit/use-panel.ts:46–53,81–84
+- Proof: freshShown starts false. Every opening clears the flag and only a matching close can set it true, simultaneously setting open to null. A stale close preserves that invariant. Keep the matching-name test so a late dismissal cannot close another panel.
+- Needs a step first: none
+
+## Looked old but stays
+
+- web/src/kit/use-key-activation.ts:45–53 handles both untimed configured resets and timed log resets per src/features/access/core/owner-keys.ts:114–128. Clock disagreement can yield unknown at web/src/base/clock-deadline.ts:19–22.
+- web/src/kit/Countdown.tsx:18 can see ended while a timed activation is sending or unconfirmed. web/src/kit/use-key-activation.ts:23–26 ends locally only from ready.
+- web/src/kit/use-activation.ts:90–94 joins an in-flight save after a lost response. web/src/data/held-activation.ts:47–55 distinguishes joined and independent retries.
+- web/src/kit/use-announcement.ts:8–11 supplies polite Reader messages. The shared failed branch still receives assertive field errors from web/src/base/use-form.ts:34.
+- web/src/kit/use-copy-text.ts:10–11 changes repeated success text for live announcements and line 23 restarts the delay on another press.
+- web/src/kit/use-file-picker.ts:5 supports async Paste at web/src/paste/use-paste-field.ts:96 and synchronous Restore dispatch at web/src/settings/use-restore.ts:319–320.
+- web/src/frame/SourceSign.tsx:9 covers both article and other from src/core/contract/item-contract.ts:1 when cover text is absent.
+- web/src/kit/panel-dom.ts:236–243 handles a temporarily missing offsetParent. The Reader panel can remount during layout changes. Keep both masthead and Reader placement.
+- web/src/kit/use-arrival-focus.ts:24–32 restores a Highlights link after returning from an Item via web/src/base/route-state.ts:158–164,181–185.
+- web/src/frame/use-off-choice.ts:11–15 keeps a focused filter reachable when its count drops to zero during a refresh.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/frame/SharedItem.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/SourceLogo.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/SourceMark.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/SourceSign.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/loading-filtering.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/page.css
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-masthead-fit.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-off-choice.ts
+- read ~/.cache/threadsift-compat/src/web/src/highlights/highlight-groups.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/Alert.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/Announcement.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/AuthShell.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/CheckOption.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/Countdown.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/DemoNotice.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/Dialog.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/EmptyState.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/FieldAnnouncer.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/FieldTop.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/Icon.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/PanelHead.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/PlainSelect.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/SettledAnnouncement.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/ShownOwnerKey.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/WaitText.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/Wordmark.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/panel-dom.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/panel-place.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/quote-text.css
+- read ~/.cache/threadsift-compat/src/web/src/kit/sending-context.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-activation.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-announcement.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-arrival-focus.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-copy-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-file-picker.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-focus-new-rows.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-key-activation.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-panel.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-say-once.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryMasthead.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/SkipButton.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/SortSelect.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/WithBreaks.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/LookNotes.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/LookPanel.tsx

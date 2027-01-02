@@ -1,0 +1,224 @@
+### H12-1 Nine migration stages
+- Kind: removal
+- What: The initial schema still creates retired features before changing it into today’s schema.
+- Places: `migrations/meta/_journal.json:9–65`, `migrations/0000_library.sql:1`, `migrations/0001_daily_copy.sql:1`, `migrations/0003_passkeys.sql:1`, `migrations/0005_search_vocab.sql:1`, `migrations/0008_highlight_note.sql:11`, `roadmap.md:7`
+- Proof: The reset in d912940c precedes #1432–49. One baseline can create the final tables including passkeys, vocabulary, Waiting links, Tidying and Highlight notes, FTS, triggers and seed rows directly. Regenerate the journal and snapshots together. Keep the migration runner and fresh-install checks.
+- Needs a step first: With owner approval back up each database and file store, resolve all Restores including a failed one that wrote rows, finish Exports, drain work and stop old traffic, consumers and ticks. Convert each actual starting schema once, preserve ids, sequence marks, secrets and saved content, verify against a fresh database and replace migration records together. Never drop live `items` in place. Prove a new Export restores before retiring any older copy.
+
+### H12-2 Old Export and job shutdown SQL
+- Kind: removal
+- What: The conversion prefixes close outstanding Exports, erase change logs and retire their jobs.
+- Places: `migrations/0002_one_digest.sql:1–7`, `migrations/0004_waiting_links.sql:1–5`, `migrations/0006_tidy.sql:1–7`, `migrations/0007_agent_change.sql:1–7`, `migrations/0008_highlight_note.sql:1–7`, `docs/architecture/database-and-search.md:34`
+- Proof: A fresh schema has no runs. Remove the instruction to copy the old numbered prefix. Keep refusal to migrate a held library for actual conversions and normal replacement of Exports by another Export (`src/core/export-runs/export-state.ts:63`).
+- Needs a step first: H12-1. Let any bucket upload finish too.
+
+### H12-3 Retired jobs and Providers
+- Kind: removal
+- What: Old waits, claims, job kinds and Provider settings are rewritten solely for pre-#1441 databases.
+- Places: `migrations/0002_one_digest.sql:7–95`, `test/one-digest-migration.test.ts:22`
+- Proof: The SQL finishes Reddit work, wakes Bot jobs, removes `reddit-limit`, copies jobs and settings through replacement tables and advances the AI revision. Fresh installs have no work to wake or settings to filter. Preserve current constraints, indexes and revision triggers.
+- Needs a step first: H12-1. Reconcile pending work and preserve settings for retained Providers. Review retired credentials separately.
+
+### H12-4 Prior AI task and scheduler contents
+- Kind: removal
+- What: The migration retires obsolete kinds and schedules, fails outstanding answers, clears Reddit payloads and strips summary fields.
+- Places: `migrations/0002_one_digest.sql:97–107`
+- Proof: #1435–38 and #1441 removed the producers. Current answers and X verifications do not need a sweep of old JSON. Keep ordinary expiry and retry handling.
+- Needs a step first: H12-1. Settle outstanding Bot tasks, delayed reports and queued work before conversion.
+
+### H12-5 Nineteen dropped tables
+- Kind: removal
+- What: The baseline still builds the old proposal tables, merge runs, pins, Topic pages and checks, Log, Vault and mirrors, Reddit configuration and OpenRouter connections.
+- Places: `migrations/0002_one_digest.sql:109–147`, `test/one-digest-migration.test.ts:47`
+- Proof: The DROP list and sequence cleanup undo the old baseline. #1434–39 removed their product users. Omit their original DDL, indexes and triggers as well as the drops.
+- Needs a step first: H12-1. Inventory, archive and get approval for loss of any retired data. Check former integrations and token grants separately, since dropping local tables does not revoke them.
+
+### H12-6 Reddit thread conversion
+- Kind: removal
+- What: Old Reddit Highlights lose anchors, old search parts and content are removed and the thread table is rebuilt for X.
+- Places: `migrations/0002_one_digest.sql:149–202`, `test/one-digest-migration.test.ts:23–29`
+- Proof: #1438 ended fetched Reddit discussions. #1447 permits pasted text today, so repeating the purge against today’s Reddit Items could destroy current data. Create the final thread schema directly.
+- Needs a step first: H12-1. Apply pre-change cleanup only to identified old rows with approval. Preserve saved Items, Highlights, Notes and later pasted text.
+
+### H12-7 Summary, resurfacing and reading conversion
+- Kind: removal
+- What: Remove the one-time Summary drops, creation of From the comments for old rows, reading progress conversion, resurfacing index and dates, `no_older_on` drop and post-conversion optimize.
+- Places: `migrations/0002_one_digest.sql:151,204–222`, `test/one-digest-migration.test.ts:22,47`
+- Proof: #1440–41 replaced these forms. A fresh database needs `opened` and `from_comments` directly and has no Summary search parts to delete.
+- Needs a step first: H12-1. Carry forward read-to-end or any progress as opened. Preserve old Digests and retain an archive of displaced content.
+
+### H12-8 Tidy transition
+- Kind: removal
+- What: The migration rebuilds jobs and drops the former catalog version table.
+- Places: `migrations/0006_tidy.sql:9–36,80`, `test/tidy-migration.test.ts:16,32`
+- Proof: #1448 supplies the current tables and job definition. Creating the old job table first and copying it buys nothing on an empty install.
+- Needs a step first: H12-1. Carry forward surviving jobs, id marks and undo history.
+
+### H12-9 Digest token scope rewrite
+- Kind: removal
+- What: Old `digest` grants are translated into `change` only in the presence of `add`.
+- Places: `migrations/0007_agent_change.sql:13`, `test/change-scope-migration.test.ts:10–39`
+- Proof: #1449 changed the scope vocabulary. This rewrite only recognizes the old array and cannot be needed to issue a current token.
+- Needs a step first: H12-1. Audit actual grants with the owner before conversion, preserve the add condition and never grant access to malformed rows.
+
+### H12-10 Migration-only fixtures
+- Kind: removal
+- What: Remove the old database constructors and historical transition tests when the one-time conversion is verified.
+- Places: `test/migration-fixtures.ts:17,55,77`, `test/daily-copy-races.test.ts:224–257`, `test/one-digest-migration.test.ts:17`, `test/tidy-migration.test.ts:16`, `test/change-scope-migration.test.ts:10`, `test/highlight-note-migration.test.ts:16,34`
+- Proof: They require the intermediate file boundaries, including `0000_library.sql` followed by `0001_daily_copy.sql`. Move assertions about live CHECKs, defaults, triggers, Restore protection and new writes to current-schema tests. Keep D1 installation tests.
+- Needs a step first: Complete H12-1 and keep the conversion evidence separately.
+
+### H12-11 Reading percentage and its two checks
+- Kind: removal
+- What: Remove `reading_progress`, the custom column, bounds, `items_reading_progress_check`, `items_read_at_end_check` and their exclusions.
+- Places: `src/core/schema/item-tables.ts:19–20,30–32,54,65–66`, `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28–29`, `docs/architecture/database-and-search.md:38`
+- Proof: 0002:210–218 empties it. The remaining users skip it. The architecture note explains the cascade hazard that prevented dropping it. Keep the warning, `opened` and its revision rule.
+- Needs a step first: H12-1 and H12-7. Check for non-null progress before copying into the new schema.
+
+### H12-12 Reddit in the comment CHECK
+- Kind: removal
+- What: Drop only `reddit` from `thread_comments_source_check` and the doc exception.
+- Places: `src/core/schema/thread-tables.ts:33,41,63`, `src/core/contract/item-contract.ts:14`, `src/features/backup/core/restore-cells.ts:58`, `test/restore-row-rules.test.ts:39–40`, `docs/architecture/database-and-search.md:38`
+- Proof: The column enum and parent thread allow X alone, and Restore derives its enum from the column. 0002:153 deletes former Reddit comments. Test rejection of Reddit on both tables after alignment.
+- Needs a step first: H12-6. Check actual comment sources before rebuilding.
+
+### H12-13 Reddit discussion in Markdown fixture
+- Kind: removal
+- What: Replace the Reddit post with an X thread in the note formatter example and expected front matter.
+- Places: `test/item-note-format.test.ts:15–16,33,58,105–107,125`
+- Proof: It pairs a Reddit Item with a discussion and lines from comments. Pasting Reddit post text does not create that thread (`src/core/contract/item-contract.ts:14`). Keep the formatter assertions with a reachable source.
+- Needs a step first: none
+
+### H12-14 Empty From the comments database default
+- Kind: removal
+- What: Remove the SQL default `[]` for `digests.from_comments`.
+- Places: `src/core/schema/digest-tables.ts:36–38`, `migrations/0002_one_digest.sql:206`
+- Proof: It filled preexisting rows. `src/features/digest/core/digest-publish.ts:77–82,108` writes the fitted lines, which include the array even when empty (`src/features/digest/core/fitted-digest.ts:90–92`). Restore takes the cell explicitly (`src/features/backup/core/restore-digest-cells.ts:28`).
+- Needs a step first: H12-1. Populate any missing arrays once.
+
+### H12-15 English column default
+- Kind: removal
+- What: Remove the SQL default for the language of the AI settings singleton once its seed explicitly supplies English.
+- Places: `src/core/schema/ai-settings-tables.ts:55`, `migrations/0000_library.sql:1612`, `migrations/0002_one_digest.sql:93–95`
+- Proof: The old seed precedes the column. The ALTER gives the existing row its language. A combined seed can supply the value directly. Keep the initial English choice and `DEFAULT_READING_LANGUAGE` used by `src/core/compose/bot-kinds.ts:16`.
+- Needs a step first: H12-1. Preserve existing selected languages.
+
+### H12-16 Long Key points from earlier callers
+- Kind: removal
+- What: The supplied Digest accepts 12 points of 1,200 UTF-16 units. The Reader and Restore schemas also accept that larger envelope.
+- Places: `src/core/contract/digest-schema.ts:9–16,29,54`, `src/core/contract/digest-text.ts:9–13`, `src/features/backup/core/restore-digest-cells.ts:27,36`, `test/library.test.ts:134–144`
+- Proof: 71e9f1fc explicitly keeps longer lists for callers using the old rules. Today’s fitter retains at most five points of 200 code points (`src/features/digest/core/fitted-digest.ts:38–50`). Use current limits for supplied and stored points, rejecting excess at validation. Keep model-output fitting, short-post rules and the independent Tag test.
+- Needs a step first: Update the Bot and callers to send bounded points. Inspect both published and pending supplied Digests, task results and retained backups. Resolve over-limit content without silently truncating saved work before tightening readers.
+
+### H12-17 Summary in Bot example
+- Kind: removal
+- What: Remove `summary` from the saved Digest recipe and old caller fixture.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/library.test.ts:134–138`, `roadmap.md:27`
+- Proof: #1441 eliminated the field. `src/core/contract/digest-schema.ts:25–30` strips it as an unknown key. No special alias is needed and the general unknown-field policy need not change.
+- Needs a step first: Release and apply the revised skill, including updated release hashes.
+
+### H12-18 Three unversioned Bot addresses
+- Kind: removal
+- What: Remove `BOT_ADDRESSES` and the path rewrite in both routers. Move check, topics, search, save and bookmarks-send to `/api/v1`.
+- Places: `src/http/app.ts:15–27`, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31–37`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`
+- Proof: fc8e5564 moved the public Items, Items batch and Topics endpoints. The aliases only redirect the installed script internally. Drop both written exceptions. Unknown addresses then receive normal unrouted handling. Preserve `/api/items/{id}/…` owner routes and bookmark marker endpoints.
+- Needs a step first: Publish and install matching script and release metadata on every Bot, verify calls against v1, update any owner scripts and finish active syncs.
+
+### H12-19 Tidying called proposals
+- Kind: removal
+- What: Remove `kindForBot` on dispatch and open. Replace `proposals` with `tidy` in the skill and assertion.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25–26`, `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `bot/skills/threadsift/SKILL.md:61`, `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`
+- Proof: The mapping changes only the wire label of #1448 work for the older skill. #1435 removed actual Proposals. With both ends speaking `tidy`, no consumer needs that translation.
+- Needs a step first: Pause dispatch, settle outstanding tasks, install and save the matching skill in chat and switch both ends before resuming. Script installation alone can leave a staged skill (`bot/skills/threadsift/SKILL.md:180`).
+
+### H12-20 Three obsolete Bot instructions
+- Kind: removal
+- What: Delete `topic_overview`, `topic_proposals` and `disagreement_proposals` from the answering instructions.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `roadmap.md:27`
+- Proof: #1435–36 removed the work. `migrations/0002_one_digest.sql:97,107` removes old tasks and schedules. Unlike `proposals`, none is a translated current kind.
+- Needs a step first: Check outstanding tasks and update installed skills with H12-19.
+
+### H12-21 Closed Proposal fixture
+- Kind: removal
+- What: The route test manufactures a failed `topic_proposals` row from an existing task.
+- Places: `test/bot-task-route.test.ts:128–140`
+- Proof: 0002:97 deletes even closed rows of that kind. The test at `test/bot-task-route.test.ts:109` covers a current timeout. If testing refusal of an unknown kind, use an arbitrary invalid kind and retain rejection.
+- Needs a step first: none
+
+### H12-22 Sample Digest as Bot update notification
+- Kind: removal, my choice
+- What: Replace the synthetic Digest and associated `release-wake` task bookkeeping once updates can be triggered by ping.
+- Places: `src/features/ai/core/bot-release-wake.ts:24–67`, `src/features/ai/core/bot-task-start.ts:44–46`, `src/features/ai/core/ai-task-writes.ts:14`, `src/core/schema/ai-task-tables.ts:7,38`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`, `test/bot-release-wake.test.ts:23`, `test/ai-task-lifecycle.test.ts:287`, `roadmap.md:26`
+- Proof: Today `bot/scripts/threadsift.sh:514` exits on ping while `:960` checks after a task. The result is discarded. Removing this mechanism alone loses prompt updates for idle Bots. Keep Verify, release readiness, bounded retries, duplicate suppression and normal updates.
+- Needs a step first: Ship and verify update-on-ping on every installation first. Confirm the reported version, switch dispatch to ping, settle previous wakes and account for stored release rows before removing their purpose, release column and constraint.
+
+### H12-23 Pinned pre-Digest Restore bridge
+- Kind: removal
+- What: Remove the exact `sha-0bc2eac…` image and procedure for bringing a pre-#1441 zip through it.
+- Places: `docs/guides/self-hosting.md:167`
+- Proof: 71e9f1fc identifies that image as the transition before one Digest form. A fresh baseline cannot perform that historical sequence. Keep how to recover a current bucket copy.
+- Needs a step first: Inventory old local and bucket copies. Recover and convert anything needed with the matching build before retiring the instructions. Verify replacement backups.
+
+### H12-24 Promise to upgrade an old Restore
+- Kind: removal, my choice
+- What: Remove the direction to restore under another release and then update as a general conversion path.
+- Places: `web/src/settings/restore-text.ts:106,133`, `docs/architecture/export-backup-and-restore.md:36`, `docs/guides/self-hosting.md:167`
+- Proof: After consolidation a matching old build may open a zip but the new baseline has no automatic bridge. Losing the advice removes an upgrade recipe, not mismatch protection. Keep `src/features/backup/core/restore-check.ts:50–55`, `src/features/backup/core/restore-check-unit.ts:112–116` and held-library cancellation guidance.
+- Needs a step first: H12-1 and H12-23.
+
+### H12-25 Specific old manifest fixture
+- Kind: removal
+- What: Decouple the mismatch test from the Daily copy release’s migration name and former format.
+- Places: `test/restore-check-variants.ts:120–138`
+- Proof: `src/features/backup/core/restore-check.ts:50–55` compares migration before parsing the remaining layout. Any distinct migration and incompatible body prove refusal order. Preserve that assertion and the separate wrong-layout case.
+- Needs a step first: none
+
+### H12-26 Version-specific Daily copy scheduling
+- Kind: removal, my choice
+- What: Remove the build hash from the decision whether a bucket already got a copy. Preserve the separate indication of a library replaced by Restore.
+- Places: `src/features/backup/core/daily-copy-rules.ts:16–17`, `src/features/backup/core/export-format.ts:137`, `src/features/backup/core/daily-copy.ts:71–80`, `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187–205`, `docs/architecture/export-backup-and-restore.md:26`
+- Proof: 51d299ff compares migration, format and columns to force a fresh copy immediately after an update. Removing this loses automatic replacement before the next daily interval. A same-build Restore independently clears `copy_layout` (`src/core/export-runs/export-state.ts:115`, `src/features/backup/core/daily-copy-status.ts:44`). Retain that distinction, bucket matching and guards refusing incompatible writes. Keep the protection against uploading an incompatible run at `src/features/backup/core/daily-copy-rules.ts:35`.
+- Needs a step first: Stop overlapping builds, finish uploads, preserve cleared versus valid marks and ensure a verified new copy after conversion and future incompatible changes.
+
+### H12-27 Different-version notice
+- Kind: removal
+- What: Remove the specific diagnosis that an older page is talking to another version.
+- Places: `web/src/base/calls.ts:163–171`, `web/src/store/library-deletions.ts:33`, `web/src/base/version-message.ts:5–8`, `web/src/base/text.ts:327–328`
+- Proof: A failed schema parse can occur with a damaged same-build response. It does not identify a build. Keep validation, failure handling and recovery including reload. Only the version-specific explanation and dedicated message identity serve overlapping clients.
+- Needs a step first: Refresh open tabs at cutover after saving edits. Keep same-build stale-write protections.
+
+### H12-28 Reddit page refusal in Extension dispatch
+- Kind: removal
+- What: The Extension names `unsupported-reddit` only to produce the generic failed result.
+- Places: `extension/lib/refusal.ts:9,41–44,51`, `extension/lib/save.ts:41–56`, `src/core/contract/supplied-page.ts:34`
+- Proof: The current Extension skips page capture for Reddit and checks that the captured page still matches. #1438 ended that path. The exhaustive switch still shares the server’s broader enum, so deleting just the case breaks exhaustiveness. A generic failed path can cover it. Keep the server’s refusal for external agents and malformed input.
+- Needs a step first: Update all installed Extensions and preserve generic failure handling.
+
+### H12-29 Forward compatibility guidance
+- Kind: unsure
+- What: Review the instruction to ignore unknown wire fields specifically for older clients.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294`, `AGENTS.md:46`
+- Proof: It recommends accommodating old clients, contrary to the current project rule. Its examples concern proto and JSON-RPC, so applicability of the general reference to Threadsift is unclear. No change to third-party input validation follows from this.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/features/paste/http/batch-routes.ts:41` offers named Import cursors to API callers, including unconditional writes, first-writer wins and guarded advances. The removed Import page and the Bot’s separate window are not their only possible users.
+- `src/core/digest-state/tidying-rows.ts:54–56` deliberately stores a null title when no retitle happened. `src/features/catalog/core/tidy-kind.ts:139–141` still writes null caller for the app’s own AI.
+- `src/features/digest/core/digest-publish.ts:69–70,114` keeps caller-selected replies independently of three lines From the comments. The larger kept-id allowance can affect today’s selection.
+- `src/features/x/core/x-thread.ts:141` still makes X thread placeholders. Keep the comment representation and source foreign keys, including the parent index explained at `docs/architecture/database-and-search.md:64`.
+- `src/core/schema/highlight-tables.ts:23` initializes new Highlight note revisions. The end of the upgrade fixture does not end this use.
+- `src/features/paste/http/save-route-text.ts:12` documents the current refusal of externally supplied Reddit pages. Reddit links and pasted text remain supported.
+- `bot/scripts/threadsift.sh:57–60` distinguishes current read, install-report and delete refusals. An add-only Bot is still a supported setup.
+- `bot/skills/threadsift/SKILL.md:180–182` covers normal staged installation, file verification and downgrade refusal. A current install can encounter a refused or partially applied update.
+- `src/features/backup/core/daily-copy-rules.ts:14` refuses an incompatible database. `src/features/backup/core/restore-check.ts:52` refuses null or mismatched migration names. Neither converts old records.
+- `docs/architecture/export-backup-and-restore.md:40` protects against a same-build tab using an id from before Restore. Keep the library identity check.
+- `docs/architecture/ci-releases-and-rollback.md:51–55` covers concurrent releases, a failed publication and access to live bindings. These are normal deployment protections.
+
+## Covered
+
+Read all 398 full commit messages in H12.txt order, d1f249d3 through d87f10a4 inclusive. Checked the ordered ids against the assignment. Traced historical removals and transitions against d87f10a4efd9d31225bddd3fbb5e70bf36aca144 across product code, contracts, schema and SQL, clients, tests, fixtures, styles, tooling and guidance. Used the current tree to distinguish surviving code from changes superseded within the slice.
+
+- Earlier changes included search backfills and paging, one-call and task state, secret handling, file generations, Export and Restore, web routes, tab handling, styles and reader states. The #1400 reset superseded earlier conversion paths. Searches for old Restore states, the /today redirect, previous reader measures, old search backfills and prior Export fields did not identify additional live bridges.
+- Checked the post-reset removals including MCP, Note drafts, Vault, Proposals, Pins, Topic pages, Index, Log, Reddit discussions, Providers, reading progress, Summary and Import, then later search, Tidy, agent API, token, Bot, Extension and Highlight changes. Distinguished historical changelog entries from active instructions.
+- Some broad search results were cut and were followed by narrower searches. A read-only scratch restriction blocked a heredoc search, replaced by Git searches. A version-test glob missed files and was replaced by a search across tests. The message batches were re-read where necessary without clipping. Static history and reference review only. No live data, installed client, queue, deployment or conversion was inspected or exercised.

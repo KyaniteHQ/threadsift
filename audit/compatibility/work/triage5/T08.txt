@@ -1,0 +1,96 @@
+<!-- nearest known entries: T08-12, T08-3, T14-4, T15-1; places not in those: none; places in no known entry at all: none -->
+### H03-13 Words about removed features
+- Kind: removal
+- What / which older thing it serves: They explain today's build by what an older one had: Pins and Proposals.
+- Places: last sentence of `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); "Proposals" in the avoid list of `GLOSSARY.md:107`; "Read state" in `GLOSSARY.md:171` is the same kind of word.
+- Proof: No screen, table or route has these names. The rule "there is no table of old names" can stand without its history.
+- Needs a step first: none; the avoid word "Proposals" after H03-5.
+
+<!-- nearest known entries: T08-12, T08-3, T14-4, T15-1; places not in those: none; places in no known entry at all: none -->
+### H05-12 Doc words about removed Pins and Proposals
+- Kind: removal
+- What / which older thing it serves: two short phrases explain today's design by a feature that is gone.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); `GLOSSARY.md:107` ("Proposals" in the words to avoid for Tidying).
+- Proof: no Pin or Proposal exists in `src` or `web/src`. The first sentence keeps its fact without the clause. The glossary word only steers away from the old name; it leaves when H05-4 and H05-6 are done.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, R1-T05-1, T05-6, T05-9; places not in those: none; places in no known entry at all: none -->
+### H12-21 Automatic return to the earlier Worker
+- Kind: removal, my choice
+- What / which older thing it serves: After a failed deploy, the script sends all traffic back to the previous version.
+- Places: `tools/live-deploy.sh:69-94`, and the reading of the earlier deployment before it; `test/live-deploy.test.ts`; `docs/architecture/ci-releases-and-rollback.md:118,181-193`; `docs/architecture/decisions-and-evidence.md:95`.
+- Proof: It serves an older build by design. He loses the automatic recovery: a broken deploy then stays live until he deploys a repair.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-3, T28-3, R1-T26-2, R2-T05-1; places not in those: docs/architecture/ai-tasks-and-providers.md:76; places in no known entry at all: docs/architecture/ai-tasks-and-providers.md:76 -->
+### P09-16 "the removed Pins"
+- Kind: removal
+- What: half a sentence explains a missing table with a feature that no longer exists.
+- Places: `docs/architecture/ai-tasks-and-providers.md:76` ("because that would be the removed Pins")
+- Proof: Pins are gone from the code; the rule (an old name can come back, the next Tidying joins it again) is complete without it.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, T05-1, T05-6, T05-2; places not in those: none; places in no known entry at all: none -->
+### P09-20 Running an older build on a newer database
+- Kind: removal, my choice
+- What: the rollback guide handles an older build after a migration: going back to old data, undoing a schema with a rollback file, and deleting the row from `d1_migrations`.
+- Places: `docs/architecture/ci-releases-and-rollback.md:181-193` (without the copy steps at `:195-200`, which any backup needs), `:73` (`--rollback`), `:118` ("or a rollback after a newer one migrated the database"), `:141` ("the rollback floor"); `tools/checks/migration-dry-run.ts:20,76,88,104`; `tools/checks/migration-compare.ts:177-209`; `docs/architecture/decisions-and-evidence.md:95`
+- Proof: the repository holds no rollback file, and nothing calls `--rollback`. He loses the written way back after a bad update; an Export or a copy of the database file made before the update remains. The automatic rollback of the live demo's deploy is a current behaviour and is not part of this.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-11, T06-1, T10-13, R3-T08-4; places not in those: none; places in no known entry at all: none -->
+### P22-5 Test of the Highlight note migration
+- Kind: removal
+- What / which older thing it serves: It builds a library at migration 0007 and checks its conversion to `0008_highlight_note.sql`, including the end of an Export that an older build started.
+- Places: `test/highlight-note-migration.test.ts` (whole file); it shares `olderLibrary`, `converted`, `assertRefusedWhole` and `OPEN_RESTORES` of `test/migration-fixtures.ts` with the other migration tests.
+- Proof: With one baseline an empty database never passes through 0007. Roadmap item 1 plans that baseline. The behaviour of notes is covered by `test/highlight-note.test.ts`.
+- Needs a step first: every real library is on the newest migration and its migration records are converted to the one baseline.
+
+<!-- nearest known entries: T08-11, T01-1, T04-5, T06-3; places not in those: none; places in no known entry at all: none -->
+### P29-7 Test of the migration that added Tidying
+- Kind: removal
+- What / which older thing it serves: It checks that migration `0006_tidy.sql` keeps the jobs of a library from before it, ends an open Export and refuses an open Restore.
+- Places: `test/tidy-migration.test.ts` (whole file); it uses `olderLibrary`, `converted`, `reading`, `OPEN_RESTORES` and `assertRefusedWhole` of `test/migration-fixtures.ts`, which live only for such tests
+- Proof: A new database never holds rows before 0006 runs. With one baseline there is no "older library" to build, and `olderLibrary(folder, "0006", ...)` has no files to take.
+- Needs a step first: bring every Instance to the last migration of the present chain, then replace the chain with one baseline (roadmap item 1)
+
+<!-- nearest known entries: T08-12, T15-2, T15-3, T23-4; places not in those: GLOSSARY.md:175; places in no known entry at all: GLOSSARY.md:175 -->
+### P34-11 Glossary words to avoid that only named removed features
+- Kind: removal
+- What / which older thing it serves: Some Avoid words are the names of features or layouts that are gone, kept so that nobody uses them for the new ones.
+- Places: `GLOSSARY.md:107` ("Proposals"), `GLOSSARY.md:143` ("Sheet, Reader pane"), `GLOSSARY.md:171` ("Unread, Started, Done, Read state"), `GLOSSARY.md:175` ("Read filter")
+- Proof: Proposals went with #1435; the pane and the Sheet of the Reader with the one-page Reader of #1140; Read state, the Started view and the Read filter with #1005, #1140 and #1440. Nothing in `tools/` reads the Avoid lists. An ordinary synonym such as "Read" for Opened still guides new text and can stay, so this removes single words, not the lists.
+- Needs a step first: none; the bot's skill still says `proposals` as a task kind until its next release (`roadmap.md:27`).
+
+<!-- nearest known entries: T08-10, R1-T05-1, T05-9, T05-1; places not in those: tools/live-deploy.sh:49-90; places in no known entry at all: tools/live-deploy.sh:49 -->
+### Q12-19 Putting the earlier Worker back
+- Kind: removal, my choice
+- What / which older thing it serves: The live deploy puts the previous Worker version back when the new one fails, and refuses to do so across a migration. The docs ask that a release can run beside the previous one.
+- Places: `tools/live-deploy.sh:49-90` and the rollback after it; `live-deploy.test.ts`; `docs/architecture/database-and-search.md:44-46` "Deploying beside the previous release"; `docs/architecture/ci-releases-and-rollback.md:181-191`.
+- Proof: It acts only for the previous build. What he loses: after a failed check the site stays broken until he repairs or redeploys it. Without the rule on running side by side, requests and jobs that the old Worker still runs can fail for some minutes during a deploy with a migration; he can stop the Instance first.
+- Needs a step first: none.
+
+<!-- nearest known entries: T08-12, T08-3, T14-4, T15-1; places not in those: none; places in no known entry at all: none -->
+### Q13-17 The names of removed features in the docs
+- Kind: removal
+- What / which older thing it serves: Words that warn against features an older build had: Pins, Proposals, and the read states.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); `GLOSSARY.md:107` (`Proposals`); `GLOSSARY.md:171` ("Read, Unread, Started, Done, Read state").
+- Proof: `git blame` dates all three to the commits that removed the features (`d33f7b97`, `0bc2eac0`). Nothing in the docs explains Pins any more. The rest of line 34, that an old name can come back and is joined again, describes today's behaviour and stays. `Read` and `Unread` are also ordinary wrong words for "opened", so the owner may keep those two.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-7, T20-1, T01-4, T24-2; places not in those: 0002_one_digest.sql:11, 0007_agent_change.sql:6, 0007_agent_change.sql:7, 0007_agent_change.sql:8; places in no known entry at all: 0002_one_digest.sql:11, 0007_agent_change.sql:7, 0007_agent_change.sql:8 -->
+### Q2-17 Migration chain and its conversions of stored values
+- Kind: removal
+- What / which older thing it serves: databases of every earlier build since 2026-12-28.
+- Places: `migrations/0000_library.sql` to `0008_highlight_note.sql`. Conversions of encoded values: `0002_one_digest.sql` (ends Exports, jobs and AI tasks of older builds, removes `summary` from stored `result` and `digest` JSON at `:103-105`, `reddit-limit` at `:11`, `reading_progress` at `:210-212`), `0007_agent_change.sql:13` (scope `digest` to `change`), the `UPDATE exports … 'replaced'` and job endings in `0004`, `0006`, `0007`, `0008`. Guards against an open Restore: first line of `0002`, `0006`, `0007`, `0008`
+- Proof: on an empty database these statements touch no row, and tables and triggers that later files drop again (Topic pages, Proposals, Log, Reddit account) are made for nothing. One file with today's schema and first rows gives the same database. Both runners and the ledger `d1_migrations` stay. Roadmap item 1.
+- Needs a step first: bring every Instance to migration 0008, set its ledger to the new file, take a fresh Export and prove that it restores. Every earlier Export and Daily copy is unusable afterwards.
+
+<!-- nearest known entries: R3-T08-3, T19-10, T05-2, T05-4; places not in those: docs/architecture/development-environment.md:14; places in no known entry at all: docs/architecture/development-environment.md:14 -->
+### U6-44 Advice against earlier tools
+- Kind: removal
+- What / which older thing it serves: The prek hook shims used earlier, and the earlier size of the home-made checks.
+- Places: `docs/architecture/development-environment.md:14` ("Do not go back to the hook shims of prek…"), `:22` ("once grew to 52,000 lines"; the limit itself stays).
+- Proof: `hooks:install` links the repository's own scripts, so nothing uses the shims.
+- Needs a step first: none. Loss: the reason why nobody should try prek's shims again.
+

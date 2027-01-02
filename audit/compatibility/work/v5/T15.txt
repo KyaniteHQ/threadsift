@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 15, hunt round 4
+
+Checked at d87f10a4 by reading the code and the known entries. Nothing was run.
+
+## Covered
+- H03-2 -> T01-1. It names `migrations/0000_library.sql` and the files `0001` to `0008` as a whole, the five test files and `test/daily-copy-races.test.ts:221-259`. Every line the script lists lies in those files.
+- H03-12 -> T15-4, T16-4. Only the old kind goes. The case stays, because it is the only one that READS a closed task; the test before it only posts answers.
+- H08-16 -> T01-1 (`0002_one_digest.sql:105` is in its range `:95-161`)
+- Q10-14 -> T15-4, T16-4 (as H03-12)
+- U6-2 -> T15-1 (it names `test/bot-kinds-apply.test.ts:27` and `:38`, the only two lines of the test that change)
+- U6-48 -> T17-1 (`roadmap.md:26`, the ping), T14-1, T15-1, T15-2 and T15-3 (the sentences of `roadmap.md:27`). The four faults and the sentence on `search.close` in that bullet are open work and stay.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

@@ -1,0 +1,121 @@
+# H07: commits a155b0fb (2026-11-25) to 531c9039 (2026-11-27), read against d87f10a4
+
+### H07-1 Saves find Items stored under older YouTube spellings
+- Kind: removal
+- What / which older thing it serves: Before 72853412 (#899) a YouTube video was stored under the address as typed (`m.youtube.com/watch?...`, extra query). Each save, held-link check and token-budget check still searches those older keys and reuses the lowest Item id.
+- Places: `src/core/contract/share-addresses.ts:63-80` `storedAddressPaths`; `src/core/kernel/link-naming.ts:20-112` (`storedAddressesRead`, `storedAddresses`, `StoredKeys`, `matchingAddresses`, `addressesOf`, `storedLink`, the `addresses` list of `Naming`) and `firstStored` :130; callers `src/features/access/core/agent-token-budget.ts:13,164`, `src/features/paste/core/links-held.ts:3,21`, `src/features/paste/core/page-save.ts:13,68` with `storedLinkRefusal`, `src/features/paste/core/save-link.ts:10,98,242`; test `test/kernel-reads.test.ts:237-270`.
+- Proof: a new Item's `normalized_url` is always `parseLink(...).normalizedUrl`, which already maps every YouTube video form to one key. In a fuzz of 600,000 addresses, `parseLink` of its own result never changed it, so with empty storage the extra spellings match nothing. The commit says it: "When only older spellings exist, reuse the lowest matching Item id". Only the older-spelling lookup goes: the exact match by `normalizedUrl` and the lookup of short-link aliases stay.
+- Needs a step first: rewrite Items stored under an old YouTube spelling to the current key, and merge those that then collide. Otherwise a new save of such a video makes a second Item.
+
+### H07-2 Keys are parsed again, in case the stored key follows an older rule
+- Kind: unsure
+- What / which older thing it serves: Two comparisons run `parseLink` on a stored key before they compare it, which changes something only if the key was made by an older identity rule.
+- Places: `src/features/item/core/captured-page.ts:43` `capturesItem`, second half `identity === parseLink(key).normalizedUrl`; `src/core/contract/link-place.ts:9-17` `spellingOf`, `parseLink(normalizedUrl).normalizedUrl`; the sentence on changed identity rules in `docs/architecture/database-and-search.md:65`.
+- Proof: by the fuzz of H07-1 a key of today's build equals its own `parseLink` result, so both become a plain comparison with the key. Unsure because `capturesItem` also checks Restore rows, where a hand-made key can differ; such a row would then be refused at `src/features/backup/core/restore-rules.ts:36`, and I did not trace each caller's answer.
+- Needs a step first: the same rewrite as H07-1.
+
+### H07-3 `thread_comments` still permits the Source Reddit
+- Kind: removal
+- What / which older thing it serves: The CHECK names `reddit` because Reddit threads were once stored.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check`; `migrations/0000_library.sql:744`; the reason in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the parent table `threads` already checks `= 'x'`, and `migrations/0002_one_digest.sql:153` deleted the Reddit comments. The doc gives the no-rebuild rule as the only reason it stays. Afterwards the CHECK reads `= 'x'` and refuses Reddit itself.
+- Needs a step first: none for the rows. It goes with the single baseline migration.
+
+### H07-4 `source` on `threads` and `thread_comments`
+- Kind: removal, my choice
+- What / which older thing it serves: The column told Reddit threads from X threads (de5a7793, #806). Today it is always `x`.
+- Places: `src/core/schema/thread-tables.ts:23,33,41,63` and the composite foreign keys; unique index `items_id_source` at `src/core/schema/item-tables.ts:72`; `THREAD_SOURCES`/`ThreadSource` at `src/core/contract/item-contract.ts:14-16`; `Owner.source` in `src/features/item/core/thread-store.ts:44-65,90,108`; always-true filters in `thread-removal.ts:40`, `x-check-locate.ts:86`, `x-check-ids.ts:12`; `src/features/backup/core/backup-tables.ts:36,41`.
+- Proof: one possible value, written from the Item and never used to choose anything. What he loses: the foreign key on (item, source) lets the database refuse a thread under an Item that is not from X, for example from a damaged Export. The always-true filters can go even if the column stays.
+- Needs a step first: table rebuild or single baseline. An Export made before it lists the column.
+
+### H07-5 Comment ids accept Reddit's letters and digits
+- Kind: removal
+- What / which older thing it serves: `CommentId` allows letters, lowercases them and caps at 29 characters, which is the shape of a Reddit comment id without its `t1_`.
+- Places: `src/core/contract/comment-id.ts:3-9` `COMMENT_ID_MAX`, `CommentId`; users `digest-schema.ts:19,25`, `highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`; `X_STATUS_ID_MAX = COMMENT_ID_MAX` in `src/core/contract/x-wire.ts:9`.
+- Proof: only X threads have comments, and their ids are X status ids, which are digits (`StatusIdSchema`). de5a7793 derived the 29 from "32 less the prefix". Afterwards `CommentId` is the status id shape, which refuses letters. Keep a length limit.
+- Needs a step first: delete or convert Highlights on former Reddit comments. `migrations/0002_one_digest.sql:149` kept them as `gone` with their `comment_id`, and the answers that list Highlights parse that id.
+
+### H07-6 Reader draws the author line of a comment that is not from X
+- Kind: removal
+- What / which older thing it serves: The name line `u/name` above a Reddit comment.
+- Places: `web/src/reader/KeptComment.tsx:88-110` (`source` prop, `source !== "x"`, `handleOf`, `cm-author`); the `source` prop passed through `web/src/reader/Comments.tsx:28-70`; `.cm-author` in `web/src/reader/reader.css:534`. In the Item note, `commentLines`/`commentSection` in `src/features/item-note/core/item-note.ts:114-163` take a `source` that is always `x`.
+- Proof: only X Items hold comments (H07-3), so `source` is always `x` here and the other side is never drawn. `.cm-author` has no other user. `handleOf` itself stays, because `web/src/store/kept-strip.ts` uses it for Reddit Items. The "Author" mark (`byAuthor`) stays.
+- Needs a step first: none
+
+### H07-7 Comment texts speak of removed and bot comments
+- Kind: removal
+- What / which older thing it serves: The words "removed" and "from a bot" described Reddit's `[removed]` comments and bot accounts.
+- Places: `src/core/contract/reader-text.ts:12` `STUB_TEXTS.dropped`; `web/src/reader/reader-text.ts:96-97` `ALL_REMOVED`.
+- Proof: a comment is dropped only when `isPlainCodeDrop` says so (`src/features/source/core/comment-filter.ts`, used at `thread-parse.ts:50`): the text is empty or only a short agreement. Nothing checks for a bot or a removed comment. Reword to those two reasons, keep the stub.
+- Needs a step first: none
+
+### H07-8 "Further replies" stub placed under a comment
+- Kind: removal
+- What / which older thing it serves: Reddit threads had such stubs below any comment. An X thread gets at most one, at the end and at the top level.
+- Places: `src/core/contract/comment-view.ts:115`, the condition `row.parentId === null || shown.has(row.parentId)`; `parentId` and `depth` of the `more` member in `src/core/contract/comment-node.ts:25`.
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16-30`) is the only maker and always sets `parentId: null`, `depth: 0`; `threadNodesOf` adds one. The condition is always true. The two wire fields may stay, since the tree code reads them for every node.
+- Needs a step first: none
+
+### H07-9 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading position of an earlier Reader. No code writes it.
+- Places: `src/core/schema/item-tables.ts:19-34,54,64-67` (column, custom type, limits, CHECKs `items_reading_progress_check` and `items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `test/restore-row-rules.test.ts:28-31`; `tools/checks/writes/derived-rows.ts:320`; `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`.
+- Proof: the test itself says "no code writes the column and no Export holds it", and the doc says it stays only because `items` is never rebuilt.
+- Needs a step first: table rebuild or single baseline. No data is lost that today's build shows.
+
+### H07-10 Guards for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: They kept the prototype's copy of the owner's real saves out of git, the image and the dev server. `design/` now holds only `system`.
+- Places: `.gitignore:1-2`; `.dockerignore:3`; `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`; `AGENTS.md:56` (the clause on the prototype's data files) and `AGENTS.md:88`; `docs/architecture/development-environment.md:65`.
+- Proof: no tracked file lies under `design/prototype`, and no tool reads or makes one. I did not find which commit deleted it. Keep the rest of the `AGENTS.md:88` rule, that fetched content stays out of git.
+- Needs a step first: delete or move `design/prototype/data.json` and `design/prototype/img/` in every checkout of his. Without the ignore rules they could be committed to a public repository.
+
+### H07-11 `.gitignore` exceptions for Impeccable files that are not there
+- Kind: unsure
+- What / which older thing it serves: Two exceptions keep `.impeccable/live/config.json` and `.impeccable/critique/ignore.md` tracked. Neither is in the repository.
+- Places: `.gitignore:14,16`.
+- Proof: only `.impeccable/config.json` and `.impeccable/design.json` are tracked. Unsure because the plug-in is still in use and may create these files again.
+- Needs a step first: none
+
+### H07-12 Extension looks for fixed host permissions
+- Kind: unsure
+- What / which older thing it serves: `requiredOrigins` was added in 12ade1e9 (#327), when the manifest had fixed hosts for Reddit. It keeps the clean-up of old permissions from removing them.
+- Places: `extension/lib/access.ts:12-25,48-52` `ManifestSchema`, `requiredOrigins`.
+- Proof: `extension/wxt.config.ts:47-52` declares only optional hosts and no entrypoint is a content script, so the set is empty in every released build. Two development cases still fill it: WXT's dev server adds its own host, and `tools/extension-chrome-save.ts:52` writes `host_permissions` into its test copy. Without the code the clean-up would try to remove those and answer `kept`.
+- Needs a step first: none. Run the Chrome save check after it.
+
+### H07-13 Migration chain and the advice for copying tables beside an older release
+- Kind: removal, my choice
+- What / which older thing it serves: Nine migrations carry older databases forward. The docs explain how to copy a table under a running older release, including the 500,000-comment measurement from #806.
+- Places: `migrations/0000_library.sql` to `0008_highlight_note.sql`; `test/tidy-migration.test.ts`, `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`; the migration parts of `docs/architecture/ci-releases-and-rollback.md` and `docs/architecture/database-and-search.md`.
+- Proof: an empty database needs one baseline only; roadmap item 1 plans it. What he loses: advice he needs again once a released version has other users. The general migration runner stays.
+- Needs a step first: bring every Instance to migration 0008, then mark the baseline as applied there.
+
+### H07-14 Test title compares with a Reddit thread
+- Kind: removal
+- What / which older thing it serves: "an X thread is stored like a Reddit thread", though no Reddit thread is stored any more.
+- Places: `test/x-thread-storage.test.ts:20`.
+- Proof: wording only. The test stays.
+- Needs a step first: none
+
+## Looked old but stays
+- `ALIAS_RULE` in `src/features/backup/core/restore-rules.ts`: refuses an invalid alias row; it does not support an old form.
+- Restore refusals `other-release` and `other-build`: refuse other Exports, no conversion.
+- Reader cause `older` ("made from earlier text"): a refresh in today's build causes it.
+- `reconcileAccess` and its stale hosts in the Extension: needed when the owner changes the Instance address.
+- `threads` source case `"reddit"` in `test/restore-row-rules.test.ts:39`: tests that it is refused; goes only with H07-4.
+- `RELATIVE_PERMALINK` and `REDDIT_ORIGIN` in the import list: Reddit's own data export file has that form today.
+- `score` of `thread_comments`: holds an X reply's likes and orders the comments for the Digest.
+- `handleOf` for Reddit: Reddit Items still have an author.
+- `obsidian://` cases in `test/hostile-text.ts` and the export doc: dangerous links in other people's text, not the removed Vault.
+- `fetchers.md:28` "each has its own reader": Reddit still has one, for title and author.
+- `readPrefix`, `AlertRegion`, `StatusRegion`, `escapedJson`, `wakeJob`, `waitingFetches`, `share-address.ts`: all have callers today.
+- `originFetch` handling of Cloudflare's 530, `guards` rows, `readAgainOnce`: for failures of today's platform.
+- Impeccable opt-out settings in `.claude/settings.json` and `.codex/config.toml`: the plug-in is still enabled.
+- `THREADSIFT_OPENROUTER_MAX_PRICE_ZERO`: only in `CHANGELOG.md`, a past entry.
+
+## Covered
+- Read the full message of all 66 commits in the slice, without a filter, and checked the old side of their breaking changes, renames and removals in today's tree.
+- No trace left of: `PlacesSchema`, stale share-link aliases, `t1_` handling, `SentCommentId`/`ModelCommentId`, `attemptPending`, `x-api:probe`, `readThrough`/`samePages`, `packWithinInputCap`, Worker build-cost tools, Vault code, `mayHoldDestination`, `guardedOpenings`, property-information.
+- Ran one fuzz of `parseLink` in a throwaway folder, since deleted: 600,000 addresses, 0 changed on a second pass. No test file was run and no removal was tried out.
+- Partial: callers of `capturesItem` and `spellingOf` were not each traced (H07-2). The nullable `author` of a comment was not settled: new comments always have one, but the column also serves the "Further replies" stub and one read blanks it for comments not kept. The optional X wire fields, such as `displayName`, were not investigated. The Bot script was checked only by search for the names above.

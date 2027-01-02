@@ -1,0 +1,88 @@
+### Q3-1 Static content script origins
+- Kind: removal
+- The worker protects grants named by manifest content scripts.
+- Places: extension/lib/access.ts:14,18,22 (`ManifestSchema`, `requiredOrigins`).
+- Proof: Neither build declares a content script (extension/wxt.config.ts:46). The sole injected script is unlisted (extension/entrypoints/capture.ts:5) and runs via executeScript (extension/lib/save.ts:34). Even the modified Chromium manifest adds only host_permissions (tools/extension-chrome-save.ts:52). Keep that separate check.
+- Needs a step first: none. The worker reads its own manifest.
+
+### Q3-2 Missing webRequest API
+- Kind: removal
+- The worker can skip diagnostics as if webRequest were optional.
+- Places: extension/lib/instance-call.ts:105 (`watchErrors`).
+- Proof: Both builds require it (extension/wxt.config.ts:50). Commit c9415780 moved it from optional to fixed after observing a late grant missed events. Calls run in the background context on both targets. Keep NO_WATCH for actual listener registration failures at extension/lib/instance-call.ts:117 and unknown errors for missing events.
+- Needs a step first: none.
+
+### Q3-3 Saving as a worker answer
+- Kind: removal
+- Exclude the transient `saving` state from valid replies and worker badge outcomes. Keep it in the popup.
+- Places: extension/lib/state.ts:19–44 (`SaveStateSchema`), extension/lib/save-state-facts.ts:40–44, extension/entrypoints/popup/main.ts:68–71.
+- Proof: The popup displays it before connecting. The worker posts one completed result from savePage or disconnects (extension/lib/save-port.ts:39–57, extension/lib/save.ts:55–78, extension/lib/save-request.ts:14–52). A spurious progress answer would consume the only reply. Keep the local text, actions and initial badge clear. The narrowed schema lets ask reject it.
+- Needs a step first: none.
+
+### Q3-4 Access result on token-needed
+- Kind: removal
+- The settings reply sends `access` on a token refusal where the form ignores its value.
+- Places: extension/lib/change.ts:57, extension/lib/state.ts:84–86, extension/lib/settings.ts:78–86.
+- Proof: Both values give exactly the same new-address-token refusal. Only done and failed use the result to select text or tone. Keep reconciliation at extension/lib/change.ts:48 and the origin recheck at line 25 because another tab can change the stored origin during the prompt.
+- Needs a step first: Close old options pages when updating the Extension. Their answer schema requires the field.
+
+### Q3-5 Partial stored credentials
+- Kind: unsure
+- Independent optionals admit an address alone or a token alone. The empty store must still work.
+- Places: extension/lib/credentials.ts:9–25,45–51, extension/lib/access.ts:25–29, tools/extension-chrome-settings.ts:89.
+- Proof: The sole product write sets both keys together and the form sends a blank token as null to reuse the existing pair (extension/lib/settings.ts:137, extension/lib/change.ts:17–25). The Chromium check writes an empty token to change the placeholder while typing. I found no product writer for a half pair, but could not rule out partial loss on browser failure. Rejecting a half pair as unconfigured could cause reconciliation to revoke the remaining address grant. Keep refusal of empty or invalid credentials.
+- Needs a step first: Verify storage failure guarantees on both browsers and check the owner's installed configuration locally. Reconfigure incomplete pairs before narrowing the schema.
+
+### Q3-6 Optional author and publication date on injected results
+- Kind: removal
+- Only the internal capture result inherits unnecessary permission to omit `author` and `published`. Keep both optional on the public page input.
+- Places: extension/lib/save.ts:14,35 (`CapturedSchema`), src/core/contract/supplied-page.ts:21–22.
+- Proof: The sole injected writer sets both fields (extension/lib/capture-page.ts:86–90). The installed Defuddle result declares both strings (dist/types.d.ts:9–10), using empty strings for absent metadata (dist/defuddle.js:254–255). Invalid captures still fail at extension/lib/tab-result.ts:27. Agents can omit these fields and the Instance reads them at src/core/kernel/article.ts:147–155.
+- Needs a step first: none. Injection loads the packaged script for each save.
+
+### Q3-7 Reddit page refusal in the Extension
+- Kind: removal
+- The Extension explicitly parses `unsupported-reddit` only to give the generic failure.
+- Places: extension/lib/refusal.ts:9,41 (`RefusalSchema`, `refusedState`).
+- Proof: Commit 1a54df54 removed Reddit capture. The worker sends only a URL for Reddit and checks that any captured page still has the same origin (extension/lib/save.ts:41–66). Only a supplied page reaches src/features/paste/core/page-save.ts:56. A code outside the Extension's accepted subset already produces null and then failed (extension/lib/config.ts:53–64, extension/lib/refusal.ts:38–51). Keep the server's rejection of supplied Reddit pages for API callers (src/core/contract/supplied-page.ts:34).
+- Needs a step first: none.
+
+### Q3-8 Wrong-status refusal cases
+- Kind: removal
+- The Extension interprets `unknown-token` and `too-large` as possible codes for HTTP 400. Only the generic failure applies there.
+- Places: extension/lib/refusal.ts:39–40,49–57, extension/lib/save-request.ts:37–38.
+- Proof: The save contract assigns those codes to 401 and 413 (src/features/paste/core/paste-refusal.ts:133,159). A 400 with either code can fail ordinary validation and still produce failed. Keep 401 and 413 handling and the token check for GET /api/scopes.
+- Needs a step first: none.
+
+### Q3-9 Pending Look key without an operation
+- Kind: removal
+- The storage event reader invents an empty operation for a bare setting name and discards extra dot-separated components.
+- Places: web/src/look/look-storage.ts:88–92 (`choiceNamed`), web/src/look/look-queue.ts:120–147.
+- Proof: Every write uses the setting followed by a timestamp and random suffix as one operation (web/src/look/look-storage.ts:73–85,105–111, tools/screenshots/session.ts:25). Even removal events carry the complete key. A bare name cannot be enumerated as a pending choice at line 98. Reject malformed names with null before comparing choices or marking the first read changed.
+- Needs a step first: Check pending choices in the owner's browsers and let valid ones sync. Recover any wanted values under malformed keys once before ignoring them.
+
+### Q3-10 Random suffix fallback
+- Kind: removal
+- The pending Look key generator defaults the first random word to zero.
+- Places: web/src/look/look-storage.ts:84 (`choiceAfter`).
+- Proof: The fresh Uint32Array has exactly one element. A successful fill returns that array, including when its value is zero. A thrown error bypasses the default. Keep the random word itself for simultaneous picks.
+- Needs a step first: none.
+
+## Looked old but stays
+- The startup and install listeners repair a grant left by closing options after accepting the prompt but before sending the change (extension/entrypoints/background.ts:11–16, commit 12ade1e9). This also covers browser updates.
+- Required host protection serves the Chromium save check, which injects two required hosts before loading the Extension (tools/extension-chrome-save.ts:42–52). Attempting to remove one could change the settings result.
+- The storage access-level feature check and sender origin guard cover browser differences and untrusted injected contexts (extension/lib/credentials.ts:30, extension/lib/worker-ports.ts:23–36).
+- Delete refusal applies when replacing existing content with a page without Delete scope (src/features/paste/core/page-save.ts:85, src/features/paste/core/paste-refusal.ts:130).
+- Look initialization still recovers a cached pick when storing a pending key fails, the smaller cache write succeeds and the network write fails before reload (web/src/look/use-settings.ts:118–123, web/src/look/look-queue.ts:187–205,224–233). The insert preserves concurrent picks (src/features/access/core/instance-look.ts:23–31).
+- Missing storage, refused access, other-tab sign-out and clock changes differ from previous formats (web/src/base/storage-change.ts:14–16, web/src/data/entered-library.ts:9–12,30–68). A Restore can change the database on this build. Fingerprints guard resumed uploads (web/src/settings/restore-upload.ts:41–56).
+- Both reset keys serve reloads, one for configured resets and one for the log code issue time (web/src/access/use-configured-reset.ts:31, web/src/access/use-log-reset.ts:15).
+- Browser-created entries can have null state. Back addresses and history positions recover the return page and opener across navigation (web/src/base/route-state.ts:92–110). Unknown Topic paths are rejection tests (test/address.test.ts:43–44).
+- GET /share has been a non-writing prefill since the original POST share target (commit 9bc35fc5, src/features/paste/http/share-trust.ts:9). A current external link can use it. Both saved and refreshed redirects have current writers (test/share.test.ts:47–61).
+- A failed lazy import can require reload after a network error on the same release (docs/architecture/web-app.md:13).
+
+## Covered
+- Static writer and reader review at d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Searched tracked source, tools, tests, manifests and docs for storage, messaging, navigation and worker APIs, then followed wrappers and relevant history. No web service worker registration, IndexedDB or BroadcastChannel use found. The Extension has its own background entry.
+- Local storage covered threadsift.database (database, enteredAt), `threadsift.restore.<database>.<id>` (name, size, lastModified), threadsift.settings (theme, style, images, width, sort, size), `threadsift.look-pending.<key>.<operation>` and storage events. Session storage covered threadsift.reset-code and threadsift.reset-code-written.
+- History covered back and at, push, replace, pop, fragment and canonical routing, all settings sections and Item paths. Checked view, q, source, topic, tag, highlight, note, share title/text/url, saved/refreshed/link/notice and all notice values, list sort/cursor, Export id and external embed/link parameters. The Topics cursor is a current agent API parameter (src/features/catalog/http/topic-list-route.ts:13–33).
+- Checked Chrome and Firefox manifest sources, icons, popup, options, background, capture, activeTab, scripting, storage, webRequest, optional HTTPS and loopback HTTP grants, Gecko identity and data declarations, worker lifecycle, both stored fields, storage changes, save/config/settings requests and replies, badges, network and refusal mappings, and web install/share manifest fields.
+- No build, browser run or owner storage inspection. Q3-5 remains uncertain. Initial ignored dependency search was repeated with --no-ignore. Broad search output was bounded and relevant files and symbols checked separately.

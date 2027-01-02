@@ -1,0 +1,37 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 18, hunt round 4
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository for the table `imports`, each symbol of the cursor, the address `/api/imports` and the words "import cursor". Nothing was run. The searches find no place that T18-1 lacks. The places that the script calls unknown are wider ranges around lines that the entry lists one by one, or wrong lines.
+
+## Covered
+- H03-1 -> T18-1
+- H05-7 -> T18-1 (its `batch-wire.ts:27` is a wrong line: it belongs to `results`, which stays)
+- H08-1 -> T18-1 (its `batch-paste.ts:24` and `:37` are wrong lines; the right ones, `:22` and `:38-40`, are in the entry)
+- H10-11 -> T18-4 (address and field name) and T18-1 (reserved name); see the note below
+- H10-12 -> T18-1 (its smaller choice is the paragraph "If the owner decides to keep the cursor")
+- H12-13 -> T18-1 (of `test/batch.test.ts:19-190` and `test/token-budget.test.ts:76-113` only the lines in the entry go; the rest tests the batch and the budget)
+- H12-14 -> T18-3 (`ItemList`) and T18-1 (`ImportState`)
+- P02-12 -> T18-1
+- P03-9 -> T18-1
+- P03-10 -> T18-1 (reserved name). It wants the refusal gone also if the cursor stays. Then it has to stay: a cursor stored under that name could not be read back, because the address answers with the bookmark window
+- P09-13 -> T18-1
+- P22-1 -> T18-1 (its `batch-paste.ts:16` is the import of `budgetAnswered`, which stays; `test/token-scopes.test.ts:116-120` is in the entry as `:116` and `:120`)
+- P23-3 -> T18-1 (says "unsure"; the check in step 2 of the entry answers its question)
+- Q1-13 -> T18-4 (address) and T18-1 (reserved name); see the note below
+- Q10-6 -> T18-1 (`batch-routes.ts:77` does not change)
+- Q11-18 -> T18-1 (says "unsure"; same answer as P23-3)
+- Q14-5 -> T18-3 (`ItemList`, `HighlightsPage`) and T18-1 (`ImportState`)
+- Q14-8 -> T18-1
+- Q2-20 -> T18-1 (its `batch-wire.ts:37` does not exist; the field of the answer is at `:33`)
+- Q4-9 -> T18-1 (the paragraph "If the owner decides to keep the cursor")
+- U1-1 -> T18-1
+- U6-8 -> T18-2 (`bot/scripts/threadsift.sh:233` stays, as the entry says; only the condition at `:187-189` is simplified)
+
+Note on H10-11 and Q1-13, which call the address `/api/imports/x-bookmarks-marker` a removal, while T18-4 says "stays". T18-4 is right: it is the only address of the window, and today's bot reads and writes there (`bot/scripts/threadsift.sh:35-36`). A new address would rename two routes. The only code that goes is the refusal of the reserved name, and T18-1 already removes it.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

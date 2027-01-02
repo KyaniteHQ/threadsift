@@ -1,0 +1,129 @@
+# Y17
+
+### Y17-1 `kindForBot`: a Tidying goes to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed Grok Bot skill, which knows the removed kind `proposals` and not `tidy`. The app renames the kind on the wire and the doc explains it.
+- Places: `docs/architecture/ai-tasks-and-providers.md:36` (the whole bullet); `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`, used at `ai-task-read.ts:38` and `bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:38`; `bot/skills/threadsift/SKILL.md:61` lists the kinds
+- Proof: the only effect of the function is `tidy` to `proposals`. Nothing in `src` creates a task of the kind `proposals` since f83b25e0 (#1435). `roadmap.md:27` plans the same removal.
+- Needs a step first: teach `SKILL.md:61` the kind `tidy`, release the bot files and update the installed Grok Bot. Otherwise the bot answers a Tidying with `unsupported-kind`.
+
+### Y17-2 Test for "a closed task of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: a bot that still holds a task of the removed kind `topic_proposals`, which only an older build could open.
+- Places: `test/bot-task-route.test.ts:128-140`
+- Proof: added by f83b25e0 (#1435), the commit that removed the kind. No code in `src` names `topic_proposals`; the test writes it with raw SQL. The 409 comes from `acceptsAnswer` (`ai-task-read.ts:30`) and `awaitsAnswer` (`bot-answer.ts`), which run before any look at the kind. The test at lines 101-126 covers the 409 of a closed task for the result route. It is the only test of a 409 from the read route, so keep that one case with a current kind and drop the `topic_proposals` part.
+- Needs a step first: none
+
+### Y17-3 A running Restore that meets another build
+- Kind: removal
+- What / which older thing it serves: a Restore that an older build started and that goes on after an update with a new migration or other stored fields. The later phases catch `other-release` and `other-build` again and end the run with a message of its own.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, the `catch` of `verifiedRelease`), and the migration as cache key at `:49-68`; `restore-phase.ts:14-23` `afterRelease`; `restore-job.ts:34,48,58` (the migration is read again for each unit); `web/src/settings/restore-text.ts:132-163,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`); `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between"); `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files"); `test/restore-holding.test.ts` (uses this state as its set-up); `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit")
+- Proof: the phase `check` reads the manifest first, so a zip of another build is refused there, before any row is written. After that the parts of the zip, the newest migration and `BACKUP_TABLES` are constant within one build, so the second comparison cannot fail. Both tests reach it only by inserting `9999_newer.sql` into `d1_migrations`. `wrote` becomes true only after the check (`restore-lifecycle.ts:228`), and `verifiedRelease` is the only place after the check that ends a run as refused. So `heldRefusalLabel` has no other source either.
+- Keep: the refusal in the phase `check` (`readManifest`, `tableOfOtherBuild`, `checkUnit`), the reading of directory and manifest in each job, which the later phases use, and the hold of the library after a failure. If a build did change in the middle, `readRelease` would still throw, and the run would stop after its tries with the general "a step failed" text.
+- Needs a step first: finish or cancel every Restore before an update.
+
+### Y17-4 `link` of `EmptyState` is optional
+- Kind: removal
+- What / which older thing it serves: the empty Topic page, the last caller without a link. ccddf067 (#1436) removed it.
+- Places: `web/src/kit/EmptyState.tsx:9` (`link = null`), `:10` (`link?: Place | null`), `:16` (`link === null ? null :`)
+- Proof: two callers are left, `web/src/highlights/HighlightsBody.tsx:23` (`link="library"`) and `web/src/library/ListBody.tsx:49` (`link="ai-settings"`). Both pass a link, so the null branch never runs. `heading` and `demoLine` stay optional, because `ListBody` passes neither.
+- Needs a step first: none
+
+### Y17-5 Migration `0001_daily_copy.sql`
+- Kind: removal
+- What / which older thing it serves: a database made by the baseline before the Daily copy. It adds three columns and rebuilds an index in an existing `exports` table.
+- Places: `migrations/0001_daily_copy.sql:1-5`; `src/core/schema/export-tables.ts:20-22` (`copyStateColumn`, a custom column type that carries the CHECK as text, in the form that `ALTER TABLE ... ADD` needs)
+- Proof: an empty database needs only the final shape of `exports`. The three columns, the CHECK and the unique index `exports_one_live` are current and move into the one baseline, where the CHECK can be a normal table check. The runner `applyMigrations` (`src/targets/node/database.ts:49`) stays.
+- Needs a step first: the owner's databases have to hold the final schema and get matching rows in `d1_migrations` (roadmap item 1). Take a fresh Export afterwards, because earlier ones are refused.
+
+### Y17-6 "because that would be the removed Pins"
+- Kind: removal
+- What / which older thing it serves: a doc sentence that gives its reason by naming a feature that no longer exists.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`, last sentence
+- Proof: f83b25e0 (#1435) removed Pins, and no other current doc or code mentions them. The rule (no table of old names) is current and can stay without the clause.
+- Needs a step first: none
+
+### Y17-7 Export skips a file whose name the store cannot hold
+- Kind: removal
+- What / which older thing it serves: a record that names a file with a name that is too long for the store, as an earlier Restore could leave it.
+- Places: `src/features/backup/core/export-items.ts:199` (`|| parseFileKey(key) === null`); the same rule in the normal path: `src/features/item-note/core/item-files.ts`, `unstorable` in `itemFilePlan`
+- Proof: `itemFileOf` has already matched the key. `parseFileKey` then fails only for a name over the length limit, which needs about 200 digits. The app builds names from a job id, an attempt and a position (`job-rows.ts:35`, `imageKey`). A forged zip cannot bring one in either: `restorable` (`restore-file-window.ts:44`) counts it as missing, and `namedFilesMissing` clears the name. No Export starts before that, because `export-start.ts` and `daily-copy.ts` write through `heldBatch`.
+- Keep: `file === null` (the type needs it) and the size limit at `:205-207`, because the Markdown of a large captured page has no cap of its own that I could find.
+- Needs a step first: on each Instance, check that no `items.post_text_key` or `media.file_key` holds such a name. An Export and Restore clears them.
+
+### Y17-8 `unsupported` in the read route for tasks
+- Kind: unsure
+- What / which older thing it serves: the answer 400 `unsupported-task` to a bot that reads an open task whose kind this build does not have.
+- Places: `src/features/ai/core/ai-task-read.ts:22,34`; `src/features/ai/http/ai-task-routes.ts:26-29,70-71`; the constant `src/http/task-answer.ts:3`
+- Proof: every bot task of today is a work kind in `BOT_TASK_KINDS`, an X link task or a sample, and `describerOf` covers all three. So the kind part needs a task of an older build. Not settled: `describe` also returns null for a stored `context` that does not parse, which is a check of stored data.
+- Keep in any case: `unsupported` in `answered` (`task-answer.ts:9,17-18`). A bot can send an X link task to `/result`, or another task to `/intake` (`test/x-intake-answer.test.ts:139`).
+- Needs a step first: let open bot tasks end before the update.
+
+### Y17-9 Second check of the executor of an answered task
+- Kind: removal
+- What / which older thing it serves: a dead check; no older form is known.
+- Places: `src/features/ai/core/bot-answer.ts:46` (`task.executor !== GROK_BOT_EXECUTOR ||`). Outside the share; found from `task-answer.ts`.
+- Proof: the route gets its task from `callbackTaskOf`, which matches `callback_hash`. Only Grok Bot tasks get a hash (`bot-step.ts:114`, `bot-task-start.ts:85-88`); a CLI task stores null (`ai-tasks.ts:58-61`).
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/job-contract.ts:69` `"x-verify"`: written by `x-verify-job.ts:45` when X does not answer.
+- `src/features/backup/core/restore-check-unit.ts:32-39` `other-build` in the phase `check`: refuses an incompatible zip, which the owner can upload today.
+- `restore-check-unit.ts` `migration: string | null`: `max(name)` has that type in SQL; `readManifest` refuses null.
+- `src/features/backup/core/export-items.ts:161,176` `readAgainOnce`: a fetch can replace a file between the read of the row and of the file.
+- `src/features/x/core/x-check-lookup.ts:28` `resource_id ?? value`: two fields of X's own error answer.
+- `src/core/kernel/item-title.ts:6`: an Item without a Digest shows the title of its source.
+- `web/src/access/use-log-reset.ts:14-18` "earlier write": a reload of the same tab.
+- `web/src/access/use-log-reset.ts:90` `activateWithinMs === null`: the owner can type the operator's code into the same form.
+- `tools/extension-crx-sign.ts:107` manual run on `main`: today's way to upload the Extension before 1.0.0.
+- `tools/git-hooks/install-hooks.sh:8-10` `ours`: replaces the hook link whenever a hook script changes.
+- `src/targets/node/database.ts:81-88,124-128` column names in a batch: keeps the container to what D1 can return.
+- `src/targets/node/database.ts:167-169` `get`: refuses a call that Drizzle could make.
+- `tools/checks/writes/claim-findings.ts:9` `previous|expected`: matches parameter names of current writes.
+- `test/stored-state-rules.test.ts:201` "does not exist any more": a check of the rule list against the code.
+- `test/x-oembed/status-404.html`: a recorded answer of X, used by `test/x-oembed.test.ts:14`.
+- `web/src/reader/post-direction.ts:12` `quotes?`: undefined for a post without an X attribution (`PostTextComponents.tsx:169`).
+
+## Files
+- read: ~/.cache/threadsift-compat/src/docs/architecture/ai-tasks-and-providers.md
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/loopback.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-unit.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/case-folding.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/github-owners.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/core/correction.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-cancel-traces.test.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed/status-404.html
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/read-again.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/cli-process.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lookup.ts
+- read: ~/.cache/threadsift-compat/src/test/declared-answers.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-records.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/job-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/topmost-modal.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/LibraryScreen.tsx
+- read: ~/.cache/threadsift-compat/src/test/bot-task-route.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/post-direction.ts
+- read: ~/.cache/threadsift-compat/src/src/http/task-answer.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/use-log-reset.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-items.ts
+- read: ~/.cache/threadsift-compat/src/migrations/0001_daily_copy.sql
+- read: ~/.cache/threadsift-compat/src/src/targets/shared/ports.ts
+- read: ~/.cache/threadsift-compat/src/test/stored-state-rules.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/git-hooks/install-hooks.sh
+- read: ~/.cache/threadsift-compat/src/test/own-host-name.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/in-order.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/fetch-result.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/EmptyState.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/article-extractor.ts
+- read: ~/.cache/threadsift-compat/src/devenv.yaml
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/item-title.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/writes/claim-findings.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/slots.ts
+- read: ~/.cache/threadsift-compat/src/tools/extension-crx-sign.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/use-attention.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/worker/ports.ts
+- read: ~/.cache/threadsift-compat/src/test/x-intake-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/canonical-number.ts
+- read: ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTemplate.tsx
+- read: ~/.cache/threadsift-compat/src/src/targets/node/database.ts
+- read: ~/.cache/threadsift-compat/src/test/node-environment.test.ts

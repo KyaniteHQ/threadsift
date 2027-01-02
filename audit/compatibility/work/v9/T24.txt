@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+The script's comment names `src/core/x-verifications/x-verification-read.ts:25` as a place in no known entry. That is wrong: T24-1 (k8) lists `:25-28`, `:33` and `:35-48`, and T24-2 lists `:43`. The places were compared with the code at d87f10a4. Nothing was run again in this round; the runs mentioned below are those recorded in the known entries.
+
+## Covered
+- Q1-12 -> T24-1. Its open question (limits that a type does not show, such as the number of replies, when the thread changes between two slices) is answered in that entry's proof: a later step only shortens reply texts, and 60,000 generated bot threads were read back with the same content.
+- Q2-12 -> T24-1 (thread, verdicts, `stored-unreadable`, the branch in `x-verify-publish.ts:35`) and T24-2 (`readSuppliedDigest`)
+- U3-9 -> T24-1 and T24-2. It asks for a plain removal; the known verdict of T24-1, "my choice, delete after a step", stays, because the branch names no particular older form. It brings no new fact against that.
+- Y37-3 -> T24-1 and T24-2. Its claim that no test writes such a row is wrong: `test/x-verifications.test.ts:96-112` and `:114-126` do, and both entries name them. Its doubt (a refusal of corrupt data) is answered there: the strict parse still refuses a damaged row, and the Item ends with `x-unconfirmed` after three tries.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

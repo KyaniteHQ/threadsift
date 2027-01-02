@@ -1,0 +1,79 @@
+New removals: 1, new places or corrections: 3, new unsure: 0, new stays: 1
+
+How this was checked: every place was opened at d87f10a4. R8-T10-1 and T10-1 were applied together in a throwaway copy. There the typecheck (app and Extension), lint, `check:writes` and `check:stored-state` passed. So did 33 test files: all `test/restor*.test.ts`, `export-changes`, `export-slices`, `export-refused-records`, `export-lifecycle`, `item-files`, `made-picture`, `item-writers-neighbour`, `sweep` and `post-text-file`. `test/restore-worker.test.ts` (D1 and R2) is one of them. It needed a writable configuration folder and passed on the second run. Browser tests were not run.
+
+## Covered
+- Y07-7 -> R4-T10-2 (missing files, stays) and T10-15 (records left out, stays). Both counts can rise above 0 with a zip of today's build. A page text over 8,388,608 bytes is missing after a Restore. An Item that the owner deletes while a Restore runs leaves records without a parent. So `droppedLabel`, `missingFilesLabel` and their texts (`web/src/settings/restore-text.ts:75-85`, `:235-241`) stay too.
+- Y08-10 -> T10-8 (my choice, delete now; every place of the find is in it)
+- Y41-8 -> R4-T10-3 (stays; its v5 text already names the unlimited repository description, the two planted test cases and the places in `ExportForm.tsx`)
+
+With a new entry below: Y01-3, Y36-3.
+
+## Changes to known entries
+### CHANGE T10-1
+- From: Y36-3
+- Add places: `src/core/contract/file-references.ts:23` (`isRestorableFile`): remove the word `export`. Its only importer is `src/features/item-note/core/item-files.ts:4`, which T10-1 deletes. The function stays, because `holdsFileReference` calls it at line 38
+- Correct: "Must keep working" names Restore's refusal of such a name (`src/features/backup/core/restore-file-window.ts:42-44`, `src/features/backup/core/restore-files.ts:90`). Today that is no refusal: the Restore accepts the name, clears it from the row and ends `done` with a missing file. R8-T10-1 replaces this with a real refusal at the check. If only T10-1 is done, those lines must stay. With R8-T10-1, only the comparisons of the Item and of the size stay at `restore-file-window.ts:42-44`.
+- Verdict changes to: no change
+
+### CHANGE T10-5
+- From: Y36-3
+- Correct: "`NAMED_FILES`, `repairBytes` and `mappedJobId` stay" is right for T10-5 alone. With R8-T10-1, `repairBytes` goes too, and `src/features/backup/core/named-files.ts` keeps only `NAMED_FILES`. The sentence in the proof about a name that the file store cannot hold then has no case left, which makes the proof simpler.
+- Verdict changes to: no change
+
+### CHANGE R4-T10-2
+- From: Y36-3
+- Correct: the v5 text lists `repairBytes` (`src/features/backup/core/named-files.ts:16-18`), all of `src/features/backup/core/restore-file-window.ts:36-74` and `test/missing-text-fixtures.ts` as unchanged. The repair of a missing or too large file does stay. The parts that exist only for a name of any length go with R8-T10-1: `repairBytes`, its use at `restore-file-window.ts:56` and `:62-67`, the name check at `:44`, and the second half of the test helper.
+- Verdict changes to: no change (stays)
+
+## New entries
+### R8-T10-1 Restore accepts a file name that is too long for the file store and repairs it
+- Class: A (zips of Export format 1)
+- Verdict: delete after a step
+- Merged from: Y36-3
+- What it is, and which older thing it serves: the patterns for the files of an Item allow any number of digits at the end. So a zip can name a file that no file store can hold. Restore takes such a row, clears the name, counts a missing file and ends `done`. It also measures each name, so that 1,000 very long ones do not make one database value too large. Only format 1 was read so leniently; the check of format 2 refused such a name.
+- Places:
+  - `src/core/contract/file-keys.ts:71` (`POST_TEXT`): `-[0-9]{1,16}` in place of `-[0-9]+`
+  - `src/core/contract/file-keys.ts:78` (`IMAGE`): `-[0-9]{1,16}-[0-9]{1,16}` in place of `-[0-9]+-[0-9]+`
+  - `src/features/backup/core/restore-file-window.ts:1` (import `parseFileKey`): delete
+  - `src/features/backup/core/restore-file-window.ts:3` (import `RESTORE_BIND_BYTES`): delete, keep `RESTORE_FILE_BYTES`
+  - `src/features/backup/core/restore-file-window.ts:6` (import `repairBytes`): delete
+  - `src/features/backup/core/restore-file-window.ts:44` (`restorable`): drop `parseFileKey(key) === null ||`, keep the size check
+  - `src/features/backup/core/restore-file-window.ts:56` (`repair`): delete
+  - `src/features/backup/core/restore-file-window.ts:62-67` (`fileWindow`): keep only `missing.push(row);`
+  - `src/features/backup/core/restore-files.ts:3` (import `parseFileKey`): delete
+  - `src/features/backup/core/restore-files.ts:90` (`missing`): `window.missing.map(({ key }) => key)`
+  - `src/features/backup/core/named-files.ts:3` (import `utf8Length`) and `:6` (import type `NamedFile`): delete
+  - `src/features/backup/core/named-files.ts:14-18` (`pairOf`, `repairBytes`): delete
+  - `test/missing-text-fixtures.ts:5-10` (imports `utf8Length`, `MISSING_FILES`, `RESTORE_BIND_BYTES`, `RESTORE_FILE_ENTRIES`): delete
+  - `test/missing-text-fixtures.ts:14` (import): keep only `rootOf` and `withoutEntry`
+  - `test/missing-text-fixtures.ts:19-47` (`LONG_KEY_IDS`, `longKey`, `PAIR_BYTES`, `DroppedSchema`, `url`, `withLongKeyItems`): delete. `RowSchema` at line 17 stays
+  - `test/missing-text-fixtures.ts:62-83` (`watchedRepairs`, `repairedInBoundUnits`): delete
+  - `test/missing-text-fixtures.ts:100` (call of `watchedRepairs`): delete
+  - `test/missing-text-fixtures.ts:116-118` (second Restore in `missingTextRestored`): delete. The first one, with a file that is really missing, stays
+  - `test/restore-altered-zip.test.ts:181-202` (test "counts a text file as missing when the file store refuses its name"): delete
+  - `test/restore-altered-zip.test.ts:40-60` (`withRows`, `overlong`): delete, only that test uses them
+  - `test/restore-altered-zip.test.ts:5` (import type `z`), `:12` (`RECORDS`, `RowSchema`), `:18` (`TEXT`), `:21` (`linesOf`): delete from the imports
+  - `test/restore-row-rules.test.ts:200-210` (test "refuses a file name whose job id leaves no next id"): no change needed. One more line there with a name of 300 digits would hold the new refusal
+- Proof:
+  - Who writes such names today: `src/core/jobs/job-rows.ts:31-38`, `src/features/item/core/article-images.ts:161` and `src/features/item/core/made-picture.ts:72-73`. They use only ids, attempts and positions, which never need more than 16 digits. `requireFileKey` (`src/core/contract/file-keys.ts:255-257`) refuses to store a longer name than the store can hold.
+  - What refuses such a zip afterwards: `validFileReference` (`src/features/backup/core/restore-registry.ts:210-215`) in the check phase, before anything is written. In the copy a zip with a name of 300 digits and one with names of 2,100 digits both ended `failed` with `format`, and the library was still empty.
+  - Why `repairBytes` goes with it: one step takes at most 1,000 names (`RESTORE_FILE_ENTRIES`, `src/features/backup/core/restore-files.ts:33`). A name then has at most about 90 characters, so a step stays far below the limit of 1,900,000 bytes.
+  - History: 2cb3b796 (#1041, 2026-12-13) brought the measuring, because "a post text name may hold any number of digits". The same commit made the check of format 2 refuse such a name and says "Format 1 keeps its key check". b18827cf (#1092, 2026-12-20) removed the stricter check (`isStorableFile`), kept the lenient one for the one format that was left, and added the test with long names. It also limited Restore to zips of the same migration, so a format 1 zip could no longer come in.
+- What you tried to save it:
+  - A file that the zip really lacks, or a text over the byte limit: still repaired, still counted. The tests for both pass.
+  - A hostile or hand-edited zip: refused instead of half accepted. Nothing of it is written.
+  - A part that is damaged after the check phase: a long name would then reach the files phase and stop the Restore with an error (`src/core/stored-files/item-file-objects.ts:18-24`). That is a refusal too.
+  - Cloudflare D1, which has the limit on the size of one value: `test/restore-worker.test.ts` passes, and the sum above keeps far below it.
+  - v3 judged the stricter check "not needed" (P12-6), because Restore already clears such a name. That was true for T10-1 alone. It did not look at the history and did not count what the clearing costs.
+  - Tidying only? No. Two patterns get a limit, and a function, a counter, two special cases, a test and half a test helper go without anything in their place.
+- Must keep working, and how to check it: a missing text or picture is counted and cleared, and a name of another Item is refused (`restore-file-window.ts:42`). Run `test/restore-rows.test.ts`, `test/restore-altered-zip.test.ts`, `test/restore-row-rules.test.ts`, `test/restore-limits.test.ts`, `test/restore-worker.test.ts` and `test/item-files.test.ts`. Run the formatter on the changed files afterwards.
+- Step first: the same check as for T10-1, on each Instance: `select id, post_text_key from items where length(post_text_key) > 200;` and `select id, file_key from media where length(file_key) > 200;`. Both must give no row. If a row shows up, set that `post_text_key` to null, or set that `media` row to `outcome = 'failed'` with `file_key`, `content_type` and `size` null. Otherwise Restore refuses every Export of that library as a whole, where today it loses only that one file.
+- Goes before or with: T10-1 (the Export's silent skip of such a file), best together, because both need the same check and with both nothing knows such names any more. T10-5 edits the same small file `named-files.ts`. T10-11 and R3-T22-1 change other lines of `file-keys.ts`. Any order works.
+- Rough lines that go: 15 in the code, 110 in the tests
+
+### R8-T10-2 An Export whose saved position names no stream
+- Verdict: stays
+- Merged from: Y01-3
+- `src/features/backup/core/export-slice.ts:55-63` (`streamPosition`) and its test at `test/export-lifecycle.test.ts:120-137`. Only a damaged row, or a run of a build with other tables, can reach the error, and it treats both the same: it refuses. It is no special recognition of an old form; d912940c (#1400, 2026-12-28) removed that (`STREAM_LIST`). Without the line `indexOf` gives -1, and the Export would go on from a position that does not exist instead of ending as `gave-up`. The test holds this refusal and plants the damaged row by hand, as other tests of refusals do. R3-T10-1 (the order of the tables) already names the step for a run that is open during an update.
+

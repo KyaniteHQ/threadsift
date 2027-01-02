@@ -1,0 +1,143 @@
+### R5-T14-1 Explaining search results in bot replies
+- Verdict: stays
+- Merged from: Q13-5
+- What it is, and which older thing it serves: current guidance to explain each result. It omits the distinction between full and close matches.
+- Places:
+  - `bot/skills/threadsift/SKILL.md:140` (search): keep the explanations and links.
+  - `roadmap.md:27` (search.close): keep the open instruction to distinguish close matches.
+- Proof: `bot/scripts/threadsift.sh:912-916` saves the entire response and tests whether items is empty. `src/core/contract/search-contract.ts:25-37` describes both kinds. The roadmap added this work in cb61e7d4 (#1456, 2026-12-31).
+- What you tried to save it: a query with all words present still needs the explanation. A misspelling can return suggestions. The skill never explicitly says to ignore the flag. Teaching it the distinction adds current behavior.
+- Must keep working, and how to check it: compare an all-word hit, a close hit and an empty result.
+- Step first: none
+- Goes before or with: leave the improvement to the planned bot release.
+- Rough lines that go: 0
+
+### R5-T14-2 Unused export of the bot test names
+- Class: B
+- Verdict: delete now
+- Merged from: Q14-77
+- What it is, and which older thing it serves: an unused type export introduced in 7201a96f (#1396, 2026-12-28). No older caller established.
+- Places:
+  - `test/bot-script-commands.ts:8` (`Names`): remove only `export`.
+- Proof: whole-tree searches for Names and bot-script-commands found imports in `test/bot-script-contract.test.ts:18`, `test/bot-script-tasks.test.ts:14` and `test/bot-task-orders.ts:8-9`. None imports Names.
+- What you tried to save it: exported constants and functions still use the local interface at `test/bot-script-commands.ts:13-18,33`. Their callers can infer it.
+- Must keep working, and how to check it: typecheck the command examples and task fixtures.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one keyword
+
+### R5-T14-3 Unused fields in the Bot setup token reply
+- Verdict: stays (an independent judge: Bot setup token reply: The reveal uses only name, scopes and value at `web/src/bot-setup/use-bot-token.ts:35`, but narrowing the shared record at `src/core/contract/access-wire.ts:104-109` requires a new schema and server projection at `src/features/ai/http/bot-install-routes.ts:106`. No retired consumer established.)
+- Merged from: Q4-13
+- What it is, and which older thing it serves: the Bot setup response repeats the ordinary token record, including id, lastUsedAt and budget. No older consumer established.
+- Places:
+  - `src/core/contract/access-wire.ts:104-109` (CreatedTokenResponseSchema): derive BotTokenResponseSchema by extending it with token limited to CreatedTokenSchema.pick({name:true, scopes:true}). Keep value.
+  - `src/features/ai/http/bot-install-routes.ts:5,63,106` (tokenRoute): use the new schema and project the success body with its parse before sending 201.
+  - `web/src/bot-setup/bot-token-api.ts:1,5` (createBotToken): use that schema.
+  - `test/bot-install.test.ts:5,23` (botToken): use that schema.
+  - `test/bot-release-wake.test.ts:8,55` (reported): use that schema.
+- Proof: the route dates to 5edeb461 (#998, 2026-12-10). Searches for the path, createBotToken and CreatedTokenResponseSchema lead to `web/src/bot-setup/use-bot-token.ts:31-35` which reveals only name, scopes and value. The tests take only value.
+- What you tried to save it: the association at `src/features/ai/core/bot-install.ts:83-94` gets the id in SQL. Revocation and budget display use the separate token list. Ordinary creation still adds the full row at `web/src/settings/use-token-create.ts:72`. Keep storage and the shared creator.
+- Must keep working, and how to check it: check both read options, one-time reveal and replacement of install authority. The three bot-install cases passed with the projection.
+- Step first: none
+- Goes before or with: change the web parser and server together. An older open setup page could treat a successful creation as unconfirmed.
+- Rough lines that go: three response properties including the whole budget object. The projection adds a schema.
+
+### R5-T14-4 Owner error codes advertised on plain agent errors
+- Verdict: stays (an independent judge: Owner error codes on plain agent errors: The optional code at `src/core/contract/error-wire.ts:41` still feeds `web/src/data/access-api.ts:35-37`. Separating the public description requires a replacement owner schema and literal narrowing at `src/features/catalog/http/correction-route.ts:86`. The v1 split retired no identified code consumer.)
+- Merged from: Q4-35
+- What it is, and which older thing it serves: the agent document includes owner-only refusal codes in plain errors. The shared optional field dates to 4ab54feb (#20, 2026-11-05), before the v1 split in fc8e5564 (#1449, 2026-12-30).
+- Places:
+  - `src/core/contract/error-wire.ts:39-42` (ErrorResponseSchema): keep error alone. Extend it as OwnerErrorSchema with the existing optional code.
+  - `src/features/access/http/access-contract.ts:28,40` (errorBody): use OwnerErrorSchema.
+  - `web/src/data/access-api.ts:15,35` (safeParse): use OwnerErrorSchema.
+  - `test/access.test.ts:6,40,89` (code assertions): use OwnerErrorSchema.
+  - `test/owner-key-reset.test.ts:10,20` (refusalCode): use OwnerErrorSchema.
+  - `test/passkeys.test.ts:6,57` (refusal parse): use OwnerErrorSchema.
+  - `src/features/catalog/http/correction-route.ts:86` (409): pass the body as const. Narrowing the generic error alone widened code to string in typecheck. The literal item-changed must survive.
+- Proof: searches for ErrorResponseSchema and REFUSAL_CODES trace the public declarations to `src/http/derived-refusals.ts:102`, `src/features/item/http/item-routes.ts:36,53`, `src/features/catalog/http/correction-route.ts:48,51` and `src/core/contract/batch-wire.ts:20`. They inherit the simpler schema automatically. Validation, missing and HTTP exception writers send error alone (`src/http/app.ts:28-29`, `src/http/refusals.ts:23-24,46-54`).
+- What you tried to save it: wrong setup and owner keys do return codes. Keep those, request/scope errors, the explicit save code override at `src/core/contract/save-wire.ts:16-18`, batch field, 409 and 412. Demo refusals have their own schema.
+- Must keep working, and how to check it: typecheck and all three openapi tests passed after preserving the 409 literal. Inspect generated error schemas and verify owner refusals still decode.
+- Step first: none
+- Goes before or with: switch owner parsers together. No wire writer changes.
+- Rough lines that go: one optional property per generic declaration in the generated document. No net source reduction.
+
+### R5-T14-5 Checking for a non-Item route inside Reader arrival
+- Class: B
+- Verdict: delete now
+- Merged from: S26-7
+- What it is, and which older thing it serves: the unreachable non-Item branch in placeAt, added in 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `web/src/base/address.ts:184-185` (placeAt): return `placeIn(partsOf(address).search)`.
+- Proof: the sole call at `web/src/reader/place-arrival.ts:31-34` runs from `web/src/reader/ReaderPane.tsx:32`. The only mount at `web/src/app/Library.tsx:23-24` requires covered, defined by openId at `web/src/library/use-library-view.ts:57`. That id uses itemIdOf(pathOf(address)) at `web/src/base/routing.ts:154-166`, exactly the test at `web/src/base/address.ts:149-150`.
+- What you tried to save it: navigation can change window.location during rendering, but the hook and props use the same drawn route (`web/src/app/Screen.tsx:67-71`, `web/src/app/LibraryScreen.tsx:30`). Even while Item data is missing, the route is an Item.
+- Must keep working, and how to check it: preserve canonicalization, other isItem calls and `web/src/base/place.ts:15` for invalid or absent places. Check direct Note and Highlight links plus back navigation.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one conditional expression
+
+### R5-T14-6 Missing announcer fallback on application screens
+- Verdict: stays (an independent judge: Missing announcer fallback: The nullable context at `web/src/base/field-voice-context.ts:16-21,44-52` needs a replacement guard, and `test/screens-tokens.ts:13` actually renders without a provider through `test/settings-frame.ts:37-49`. Requiring the provider changes the fixture and how absence is handled.)
+- Merged from: S26-11
+- What it is, and which older thing it serves: silent no-provider branches in useVoiceWhile (5218ebc4, #1140, 2026-12-24) and useAnnounceWhile (f9abb515, #997, 2026-12-10). An isolated test omits the provider here.
+- Places:
+  - `web/src/base/field-voice-context.ts:9-21` (useVoiceWhile): import provided from ./provided.ts, require the context with it and return FieldVoice. Read announce and retract directly. Keep the null context default.
+  - `web/src/base/field-voice-context.ts:30,39,44` (useVoiceWhile): call directly and memoize the wrapped voice without returning null.
+  - `web/src/base/field-voice-context.ts:47-52` (useAnnounceWhile): require the context the same way and call announce when active.
+  - `test/screens-tokens.ts:1-5,13` (TokensScreen): import FieldAnnouncer and wrap TokensSection with it.
+- Proof: `web/src/app/Screen.tsx:70-72` wraps every screen with both methods from `web/src/kit/FieldAnnouncer.tsx:35-41`. The sole nested provider at `web/src/settings/SettingsSection.tsx:18,23` wraps that voice. Searches for both hooks, ConfiguredResetForm and OwnerKeyReveal lead to `web/src/access/use-configured-reset.ts:95` and `web/src/kit/use-key-activation.ts:50` under reset, setup or owner settings.
+- What you tried to save it: hiding a section changes audible.current while leaving the provider in place. The fixture at `test/settings-frame.ts:37-49` omits it. Requiring it broke `test/token-controls.test.ts:43`. Wrapping the isolated section restored both tests. No other context consumers need changing for this removal.
+- Must keep working, and how to check it: verify the waiting announcement on reset and activation, suppression and retraction on hiding Settings, and the token screen test.
+- Step first: none
+- Goes before or with: the test wrapper in the same change
+- Rough lines that go: one null branch and six optional accesses, offset by the import and fixture wrapper
+
+### R5-T14-7 AI settings read without a cancellation signal
+- Class: A (former page restoration read)
+- Verdict: delete now
+- Merged from: S27-4
+- What it is, and which older thing it serves: a0b1c2e1 made the signal optional for a page restoration refresh. f1a13651 removed the no-argument call.
+- Places:
+  - `web/src/data/ai-api.ts:25` (fetchAiSettings): require signal: AbortSignal. Keep forwarding it at `web/src/data/ai-api.ts:26`.
+- Proof: searching fetchAiSettings finds only the binding in `web/src/settings/settings-reads.ts:15-19`. The caller at `web/src/settings/use-settings-load.ts:39` supplies the signal through readSetting at `web/src/settings/settings-reads.ts:30-34` and `web/src/base/loaded.ts:12`.
+- What you tried to save it: no separate retry, demo or refresh calls it. The no-argument read in `web/src/settings/use-tokens.ts:46` calls fetchTokens, whose optional argument stays.
+- Must keep working, and how to check it: Typecheck with the required argument and verify cancellation when leaving Settings.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one question mark
+
+### R5-T14-8 Resetting list membership on a different Item within one Reader
+- Class: B
+- Verdict: delete now
+- Merged from: S33-7
+- What it is, and which older thing it serves: the cross-Item reset within useListDrop from 684311e6 (#1040, 2026-12-13). No old stored state involved.
+- Places:
+  - `web/src/reader/use-item-detail.ts:55-67` (useListDrop): drop id from parameters and dependencies. Store listed directly in the ref. For a known value update it and reread only on true to false.
+  - `web/src/reader/use-item-detail.ts:136` (call): pass listed and reload.
+- Proof: `web/src/reader/Reader.tsx:109` receives the same item whose id keys SharedItem above it at `web/src/reader/ReaderPane.tsx:45-48`. Switching ids remounts the hook. The other useItemDetail call, `test/item-detail-edits.test.ts:55-59`, captures one fixed item.
+- What you tried to save it: rapid switches and back navigation either preserve that id or get a new ref. Same-Item list refreshes can pass through unknown membership. Preserve the last known value through null.
+- Must keep working, and how to check it: Check that true to null to false triggers one reread and opening another Item triggers no inherited drop.
+- Step first: none
+- Goes before or with: keep the keyed subtree
+- Rough lines that go: 2 plus id plumbing
+
+### R5-T14-9 Budget save counter that cannot see a stale completion
+- Class: B
+- Verdict: delete now
+- Merged from: S34-9
+- What it is, and which older thing it serves: request numbers and rejected completion branches in the single active budget edit, introduced in c7e750ab (#341, 2026-11-13).
+- Places:
+  - `web/src/settings/TokenList.tsx:83,101-105` (useBudget): drop the counter and request number. Keep the early return when begin is refused.
+  - `web/src/settings/TokenList.tsx:112-118` (saveBudget): send refuse or saved with id alone, reread on failure and call changed(token) after saved unconditionally.
+  - `web/src/settings/token-budget.ts:18,24-26` (BudgetFlow, BudgetEvent): remove request.
+  - `web/src/settings/token-budget.ts:36-38,48,51-53` (isSaving, reduceBudget): delete isSaving, omit request in saving, return failed or idle with the same id or focus directly.
+- Proof: only useBudget calls this reducer. `web/src/base/use-flow.ts:8-17` advances the ref synchronously. Edit, cancel and begin cannot replace saving (`web/src/settings/token-budget.ts:42-49`). Only the one accepted await at `web/src/settings/TokenList.tsx:110` can leave it, once.
+- What you tried to save it: another tab or remount has a separate ref. Revoke and refresh can replace rows but cannot send a budget event. Keep useRef and the separate revoke logic at `web/src/settings/TokenList.tsx:31` and the list's id-based replacement and read guards at `web/src/settings/use-tokens.ts:40-54`.
+- Must keep working, and how to check it: Try two ids. During saving verify edit, cancel and begin leave the state unchanged. Verify success focuses the original row and refusal allows retry. Keep the reread on an uncertain write.
+- Step first: none
+- Goes before or with: change both files together
+- Rough lines that go: about 8 plus request fields
+
+### CHANGE T30-12
+- From: U5-24
+- Add places: `test/bot-script-tasks.test.ts:23-24` (`run`): drop the second parameter and call `world.folder.run(args, world.env())`. Commit 28bc8046 removed the two task-answer calls overriding the server address. All six calls at `test/bot-script-tasks.test.ts:66,70,78,85,98,168` pass only args. The three credential cases at `test/bot-script-tasks.test.ts:40-42` vary event data. Keep environment overrides on the general folder runner. The parallel change to `test/bot-script-world.ts:107,111` concerns the separate task-open helper.

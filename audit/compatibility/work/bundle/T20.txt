@@ -1,0 +1,136 @@
+<!-- from v1/T20.md -->
+### T20-1 The separate "unreadable" state for the scopes of an agent token
+- Verdict: my choice, delete after a step
+- Merged from: S03-9, S17-1, S22-6, S28-3, S29-6, S30-4, S56-4, S61-5, A1-6, A3-11, C1-11, H1-12, H3-6, H5-9, H6-12, H7-10, T2-7
+- What it is, and which older thing it serves: `agent_tokens.scopes` holds a JSON list such as `["read","add"]`. When the stored text is not a list of today's four names, the API answers `{"kind":"unreadable"}` in place of the list, and Settings shows "This token has no access because its scopes can’t be read. Revoke it and create a new one." In practice that is a token from a build with other scope names (`digest`, now `change`, or the removed `reddit`), or one from a newer build after a rollback. A database damaged or edited by hand reaches it too.
+  **Only the special API form, its text and its branches go. The refusal stays:** a list that does not parse gives no rights, and one bad row does not break the token list.
+- Places:
+  - `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`): delete
+  - `src/core/contract/access-wire.ts:13` (import of `TokenScopesSchema`): delete
+  - `src/core/contract/access-wire.ts:95-104` (`TokenFields`, `TokenSchema`, `CreatedTokenSchema`): these exist apart only because of the union. Simplify to one `TokenSchema = z.object({ id, name, lastUsedAt, budget, scopes: ScopeListSchema.readonly() })`
+  - `src/core/contract/access-wire.ts:107` (`CreatedTokenResponseSchema`): use `token: TokenSchema`
+  - `src/core/contract/access-wire.ts:119` (type `CreatedToken`): delete; it is the same as `Token` now
+  - `src/features/access/core/tokens.ts:6,13` (imports of `CreatedToken`, `UNREADABLE_SCOPES`): delete
+  - `src/features/access/core/tokens.ts:43-49` (`scopesOf`): keep it with its log line `token-scopes-unreadable`; return `scopes ?? []` and drop `| null` from the return type
+  - `src/features/access/core/tokens.ts:54` (`summaryOf`): `scopes: scopesOf(row.id, row.scopes)`
+  - `src/features/access/core/tokens.ts:65-67` (`createdOf`): delete; it only put the plain list back into the created token
+  - `src/features/access/core/tokens.ts:82` (`createToken`, return type): `Readonly<Token>`
+  - `src/features/access/core/tokens.ts:112` (`createToken`): `token: summaryOf({ ...token, added: 0 })`
+  - `src/features/access/core/tokens.ts:222` (`verifyToken`): drop `?? []`, because `scopesOf` does it now
+  - `src/features/access/http/access-contract.ts:204` (description of `GET /api/tokens`): delete the words ``(`{"kind":"unreadable"}` when the Instance cannot read them)``
+  - `web/src/settings/TokenRow.tsx:248-252` (`Facts`): keep only `<p className={SETTING_NOTE}>{scopeList(token.scopes)}</p>`
+  - `web/src/settings/TokenRow.tsx:12`: drop the import of `SETTING_PROBLEM`, which this file then does not use (other files do)
+  - `web/src/settings/token-marks.ts:11` (`sameScopes`): delete
+  - `web/src/base/access-text.ts:200-201` (`scopesNone`): delete
+  - `web/src/settings/use-tokens.ts:3,97,132,191`, `web/src/settings/use-token-create.ts:3,32`, `web/src/kit/TokenReveal.tsx:3,14` (`CreatedToken`): use `Token`
+  - `web/src/data/access-api.ts:139,145`: a different, local type that is also called `CreatedToken` (the whole answer with the value); no change
+  - `test/token-scopes.test.ts:6` (import of `UNREADABLE_SCOPES`): delete
+  - `test/token-scopes.test.ts:241-286` (tokens with stored scopes the Instance does not know): keep, because it proves the refusal. Change `:283` to `[[], [], []]` and the title at `:255` to say that the token is listed with no scopes
+  - `CHANGELOG.md:11` (under `## Unreleased`): delete. It announces an answer that the release would then not give, so it is not history yet. The repository has no `v*` tag
+  - `CHANGELOG.md:31`, "An agent token that holds the `reddit` scope stops working": stays, and stays true
+- Proof:
+  - Only `createToken` writes the column (`src/features/access/core/tokens.ts:88-97`), as `JSON.stringify` of a list. It has two sources: a request checked with `ScopeListSchema.min(1)` (`src/core/contract/access-wire.ts:85`) and the fixed lists of `botTokenScopes` (`src/core/contract/bot-install-contract.ts:29-31`, called at `src/features/ai/core/bot-install.ts:85`). `changeBudget` updates only `dailyBudget`, and `verifyToken` only `lastUsedAt`.
+  - No Export or Restore carries tokens: `test/backup-tables.test.ts:37` lists the table as excluded `login-data`, and a search for `agentTokens` in `src/features/backup` finds nothing.
+  - The only other writer is the conversion of `digest` to `change` in `migrations/0007_agent_change.sql:13`. Both targets run the same code.
+  - Only the web app calls `GET /api/tokens` and `PATCH /api/tokens/{id}`; the bot script and the Extension do not.
+  - The test makes the state with a direct `update agent_tokens` (`test/token-scopes.test.ts:244-246`).
+  - History: 935ac07e (#311, 2026-11-12) added the sentence and listed such a token with no scopes. 84605e5b (#668, 2026-11-20) made one tolerant reader, because text that was not JSON made the whole list answer 500. b18827cf (#1092, 2026-12-20) added the form `{"kind":"unreadable"}`. The names it could meet went with 1a54df54 (#1438, `reddit`) and fc8e5564 (#1449, `digest`), both 2026-12-30.
+- What you tried to save it:
+  - Two tabs, two Worker isolates, a crash or a retry: the list is written whole, in one insert, and never changed. No partial value is possible.
+  - Restore, the demo and the sample library: none writes tokens.
+  - Damaged storage: this is real input that must be refused, and it still is. The three bad values of the test (an object, a list with an unknown name, and `[`) still answer the same 403 as a token without the scope, and the list still answers 200. The state adds only an explanation.
+  - It tells "unreadable" from "no scopes": today's build cannot make a token with an empty list, so an empty list in Settings already means that something is wrong.
+  - Several raw candidates propose a strict `ScopeListSchema.parse` instead. **Do not do that.** Tried in the copy, each call with such a token throws and answers 500. By the same path one bad row would fail the whole token list, where the owner revokes tokens. That is the fault that #668 repaired.
+- Must keep working, and how to check it: creating, listing and revoking tokens; the 403 for a bad list; a list that shows all other tokens. Run `pnpm run typecheck` and the four test files named at the top.
+- Step first: on each Instance, find the tokens whose list is not made of today's names. Do this after the last migration has run, or after the one-time conversion that replaces it. This query only reads, and also copes with text that is not JSON (the shorter queries in some raw candidates stop with "malformed JSON"):
+  ```sql
+  select id, name, scopes from agent_tokens
+  where not json_valid(scopes)
+     or json_type(iif(json_valid(scopes), scopes, 'null')) <> 'array'
+     or json_array_length(iif(json_valid(scopes), scopes, '[]')) = 0
+     or exists (select 1 from json_each(iif(json_valid(scopes), scopes, '[]'))
+                where value is null or value not in ('read','add','change','delete'));
+  ```
+  It was tried on a throwaway SQLite database with nine sample values. For each token it lists, create a new one under Settings, put it into the program that uses it (the bot, the Extension or a script), then revoke the old one. An empty list `[]` can be left by migration 0007 from a token that held only `digest`. If a row is missed, nothing breaks: that token has no access already today, and after the removal its row shows an empty line where the scopes stand. It can still be revoked.
+- Goes before or with: after the conversion of `digest` to `change` (`migrations/0007_agent_change.sql:13`) has run on every Instance. That conversion and its test `test/change-scope-migration.test.ts`, whose title at `:26` says "touches no unreadable list", go with the migration chain (theme 1), not here. Server and web app change together in one build.
+- What you lose (only for "my choice"): after a future rename of a scope, a rollback or damage to the database, Settings no longer says why a token has no access. The row shows no scopes, and the reason is only in the log line `token-scopes-unreadable`.
+- Rough lines that go: about 30
+
+[v2/T20.md] ### CHANGE T20-1
+- From: Q8-6, and the step named in P11-1, P14-6, P18-4, P28-12, P34-11, Q1-11, Q10-14, Q12-13, Q2-4, Q4-13, Q9-13
+- Add places: none
+- Correct:
+  - Nothing in the entry is wrong. Add a warning to "Step first": looking in Settings for "its scopes can’t be read" is not enough, and the SQL query of the entry is needed. Migration 0007 turns a token that held only `digest` into `[]` (`test/change-scope-migration.test.ts`, the row `["digest"]`). `[]` passes `ScopeListSchema`, so Settings shows an empty line for it today and not that sentence (`web/src/settings/TokenRow.tsx:248-252`). Such a token has no access either.
+  - Q8-6 says that the changelog entry stays. Deleting `CHANGELOG.md:11` is right: it stands under `## Unreleased`, no `v*` tag exists, and after the removal the sentence would be false. Add to "Goes before or with": the line also goes with T08-7 if the owner clears "Before you update" first.
+- Verdict: unchanged (my choice, delete after a step). Several candidates call it a plain removal. It stays "my choice" because a damaged row also reaches the state today, and its only loss is the explanation in Settings.
+
+[v3/T20.md] ### CHANGE T20-1
+- From: Q6-8
+- Add places: none (two places of Q6-8 are wrong: `tokens.ts:165` is `:222`, and `src/core/contract/access-contract.ts` is `src/features/access/http/access-contract.ts`; the entry has the right ones)
+- Correct: add a commit to the history in "Proof". 8205dd7a (#360, 2026-11-14) made the read drop a scope name that the build does not know, "so the next new scope rolls back safely". So tolerance for the tokens of another build was a stated purpose, before 84605e5b (#668) and b18827cf (#1092) gave it today's form.
+- Verdict: unchanged
+
+<!-- from v1/T20.md -->
+### T20-2 Test title for a token request without scopes
+- Verdict: delete now
+- Merged from: S56-1
+- What it is, and which older thing it serves: the title of a repeated test has a second text, "no scopes in its request", for a row without `scopes`. `POST /api/tokens` once gave such a request default scopes; it now requires `scopes`.
+- Places:
+  - `test/token-scopes.test.ts:163` (`tokenCases`): replace `${scopes?.join(" and ") ?? "no scopes in its request"}` with `${scopes.join(" and ")}`
+- Proof: the type at `test/token-scopes.test.ts:56-59` requires `scopes`, and all eight rows (`:60-70`) give a list. The request schema requires at least one scope (`src/core/contract/access-wire.ts:85`). The text came with 214fd4f2 (#316, 2026-11-12). d912940c (#1400, 2026-12-28) made `scopes` required in the API and in the type of the test, and left this line behind.
+- What you tried to save it: looked for a row without `scopes` and for another user of the text; there is none. The type check passes without it.
+- Must keep working, and how to check it: the eight cases and the refusal of an empty list (`test/token-scopes.test.ts:214-224`). Run `test/token-scopes.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 (one line gets shorter)
+
+[v3/T20.md] ### CHANGE T20-2
+- From: P18-7
+- Add places:
+  - `test/token-scopes.test.ts:226` (the token "listed default"), `:233` and `:236`: delete the line `:226`, the name in the list of `:233` and its expected `["read", "add"]` in `:236`. The case came with 214fd4f2 (#316) to prove the scopes that the server gave a request without `scopes`. The request now requires `scopes`, so the case shows only the default of the test helper `createAgentToken` (`test/agent-token.ts:16`). The tokens "listed two" and "listed change" still prove that the list shows the scopes of each token. The default of the helper stays, because other tests use it.
+- Verdict: unchanged (delete now). The places are independent of each other.
+
+<!-- from v3/T20.md -->
+### R2-T20-1 The creation time of an agent token (`agent_tokens.created_at`)
+- Verdict: delete after a step
+- Merged from: P16-2, P18-6, Q1-18
+- What it is, and which older thing it serves: the token list once carried the time at which each token was made. The answer and the screen no longer have it, but the column is still written. Its only reader is the sort order of the list, which the id gives by itself.
+- Places:
+  - `src/core/schema/access-tables.ts:75` (`agentTokens.createdAt`): delete. `:63` is the same field of `passkeys` and stays, because Settings shows it.
+  - `src/features/access/core/tokens.ts:41` (`SummaryRow`): `Omit<AgentTokenRow, "digest">`
+  - `src/features/access/core/tokens.ts:93` (`createToken`): delete the line
+  - `src/features/access/core/tokens.ts:116-119` (`listTokens`): `.orderBy(desc(agentTokens.id))`
+  - `migrations/0000_library.sql:5` (table `agent_tokens`) and `migrations/meta/0008_snapshot.json:31-37` (`created_at`): gone when the new baseline is generated
+  - `test/change-scope-migration.test.ts:28`, `:32` (the insert that names the column): goes with the file, T01-1
+- Proof:
+  - Only `createToken` writes the column, and only `listTokens` reads it. A search for `agentTokens` and `agent_tokens` over the whole repository finds no other use of this field, also not in `web`, `tools`, `smoke`, `test-worker` or the bot. The answer has no such field (`src/core/contract/access-wire.ts:95-100`). No index, trigger, CHECK or foreign key uses it.
+  - The sort is `created_at desc, id desc`. The id is `AUTOINCREMENT`, so it grows with each token and never comes back. `id desc` is newest first.
+  - No Export or Restore carries the table (`test/backup-tables.test.ts:37`, `login-data`).
+  - History: 4ab54feb (#20, 2026-11-05) added the column. d912940c (#1400, 2026-12-28) took `createdAt` out of the answer; its message says "token rows carry only what a client reads" and "Creation times that no code reads are no longer stored". This one stayed because the sort still named it.
+- What you tried to save it:
+  - Two tokens made in the same millisecond, in two tabs or by two Worker isolates: the id already decides their order today.
+  - A clock that was set back between two tokens: only then do the two orders differ, and the id gives the true one.
+  - A Restore or a copied library that gives tokens new ids: no such path exists for this table.
+  - The daily budget and "last used": they read `daily_budget`, the Items a token added, and `last_used_at`, not this column.
+- Must keep working, and how to check it: the token list shows the newest token first; creating, changing the budget of and revoking a token. Run `pnpm run typecheck` and the six test files named at the top. No test checks the order of the list.
+- Step first: the one-time conversion of each Instance has to drop the column before the new build creates a token: ``ALTER TABLE `agent_tokens` DROP COLUMN `created_at`;``. Tried on a small SQLite table of this shape: the rows, their ids and a foreign key that points to them stay. If the column is left in place, creating a token fails with "NOT NULL constraint failed: agent_tokens.created_at", because the column has no default. Its values need no conversion. Read-only check: `select count(*) from pragma_table_info('agent_tokens') where name = 'created_at';` has to answer 0. Keep the ids, because `threadsift_bot.token_id` points to them.
+- Goes before or with: the new single database baseline and its data conversion (T01-1). The code can sort by id alone at any time; the column and its write go together. T20-1 changes other lines of the same file, and `SummaryRow` stays in both.
+- Rough lines that go: 7
+
+<!-- from w6/T20.md -->
+### R5-T20-1 Explicit GET in the store request type
+- Class: B
+- Verdict: delete now
+- Merged from: S19-15
+- What it is, and which older thing it serves: An unused explicit method value in an internal request type. No older caller identified.
+- Places: `tools/extension-store-access.ts:46` (`StoreCall.method`) delete only `"GET" | `, leaving `readonly method?: "POST";`. Keep the GET defaults in `attempted` at `tools/extension-store-access.ts:134` and `refusal` at `tools/extension-store-access.ts:145`.
+- Proof: The union dates to 51089814. All callers construct requests internally. Chrome status at `tools/extension-chrome-item.ts:66-73` and Firefox add-on and version reads at `tools/extension-store-status.ts:103-118` omit the method. Chrome upload, cancellation and publication use POST through `uploadCall` and `postCall` at `tools/extension-chrome-upload.ts:68-89,135,161,179`. The Google exchange at `tools/extension-store-access.ts:187-191` also specifies POST. No caller supplies explicit GET and removing that type alternative requires no replacement.
+- What you tried to save it: A missing Firefox version or a store refusal still uses the default GET. Neither response supplies the request method.
+- Must keep working, and how to check it: Run `pnpm run typecheck` (tools included at `tsconfig.json:32`). Omitted methods must still send and report GET and uploads must still send POST. Reviewed by source inspection only.
+- Step first: none
+- Goes before or with: independent of T28-9.
+- Rough lines that go: 0, one union member.
+
+
+None.
+

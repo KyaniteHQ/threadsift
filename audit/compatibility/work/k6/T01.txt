@@ -1,0 +1,231 @@
+### R5-T01-1 A Daily copy can assemble the name undefined.sql
+- Verdict: stays (an independent judge: Daily copy migration name — `src/features/backup/core/daily-copy-rules.ts:12` handles the optional result type of `.at(-1)`. The proposed empty-journal assertion replaces that handling.)
+- Merged from: H08-29
+- What it is, and which older thing it serves: An absent last journal entry becomes a filename. This is independent of whether the owner keeps the build checks.
+- Places:
+  - `src/features/backup/core/daily-copy-rules.ts:12` (`NEWEST_MIGRATION`): require the last entry at initialization and use its tag directly. Refuse an empty journal.
+- Proof: The static import at line 4 reads `migrations/meta/_journal.json:9-65` with nine tags. T01-1 leaves one. Neither a fresh database nor a deploy race changes the bundle. Introduced by 51d299ff (#1432, 2026-12-29).
+- What you tried to save it: A database with no applied migration still needs the comparison at line 14. It cannot remove a bundled entry.
+- Must keep working, and how to check it: Keep the real tag for the comparison and layout hash while used. `test/daily-copy.test.ts` passed (17).
+- Step first: none
+- Goes before or with: Skip if T09-1 and T09-2 together remove the constant.
+- Rough lines that go: 1 expression
+
+### R5-T01-2 Finished X checks with no end time or failed checks with no reason
+- Verdict: stays (an independent judge: Finished X checks — `src/core/contract/x-api-contract.ts:119-130` types both fields as nullable independently. Encoding the database constraints at `migrations/0000_library.sql:896-897` requires new schema branches, producer validation and scheduler checks.)
+- Merged from: Q1-12, Q4-22
+- What it is, and which older thing it serves: The scheduler substitutes the epoch or repeats a slice. Settings hides a result or omits its explanation. No valid check needs these alternatives.
+- Places:
+  - `src/features/x/core/x-check-slice.ts:17-22` (`scopeAfter`): require the failed row's reason and test set membership directly.
+  - `src/features/x/core/x-check-slice.ts:37` (`due`): require the failed row's end time instead of using zero. Reject a broken invariant in both functions.
+  - `src/core/contract/x-api-contract.ts:96` (`X_CHECK_STATES`): remove the private list when replacing its sole use.
+  - `src/core/contract/x-api-contract.ts:119-130` (`XCheckRunViewSchema`): share the counts and slice. Use four literal state branches. Both fields are null for never and running, only the reason is null for done, neither is null for failed. Export the schema for the producer.
+  - `src/features/x/core/x-check-view.ts:21-33` (`runViewOf`): parse the projected row with that schema. Keep claimed mapped to running and the absent-row view.
+  - `web/src/settings/x-check-line.ts:27-31,52,70-72` (`endedLine`, `checkLine`): narrow the helper to done or failed, index CHECK_REASONS directly after done returns, drop the null-time exit. Keep progress and never.
+- Proof: `src/features/x/core/x-check-state.ts:84-105,235-241` writes state, time and reason together. `src/core/schema/x-api-tables.ts:116-120` and `migrations/0000_library.sql:896-897` enforce both equivalences. Restore excludes the table (`test/backup-tables.test.ts:61`). See 337c131f (#963, 2026-12-06), 5218ebc4 (#1140, 2026-12-24) and 15868267 (#1384, 2026-12-28).
+- What you tried to save it: A stale claim or competing manual check can change which row is read, never half a row. Reject inconsistent wire data at the schema. A single combined never/running branch failed type narrowing in the copy, four separate branches passed.
+- Must keep working, and how to check it: Hourly retries, old/recent splitting, manual failures and live progress. Of 16 state/time/reason combinations the copy accepted exactly the four above. `test/x-withdraw-marks.test.ts` (13) and `test/openapi.test.ts` (3) passed.
+- Step first: none. No stored shape changes. Optional integrity check on each Instance — `SELECT count(*) FROM x_checks WHERE (state IN ('done','failed')) <> (ended_at IS NOT NULL) OR (state='failed') <> (reason IS NOT NULL)` should give zero. Investigate corruption if it does not.
+- Goes before or with: independent of R4-T10-1, which only touches the running case
+- Rough lines that go: 4 alternatives, with more explicit types
+
+### R5-T01-3 Absent first segment in a zip name containing a slash
+- Verdict: stays (an independent judge: Zip root — `src/features/backup/core/zip-directory.ts:237` defaults an indexed array read under `tsconfig.json:12`. Slicing rewrites how the same root is extracted.)
+- Merged from: Q14-25
+- What it is, and which older thing it serves: An impossible missing segment becomes empty text.
+- Places:
+  - `src/features/backup/core/zip-directory.ts:237` (`sameRoot`): in the slash arm use `name.slice(0, name.indexOf("/"))`. Keep the no-slash arm.
+- Proof: A slash produces at least two elements and `segmentsOf` at lines 86–91 pops at most one. Present since ee2b375f (#428, 2026-11-15).
+- What you tried to save it: A folder entry ending in a slash has a first component. Even a leading slash gives a string and is already refused at lines 96–102.
+- Must keep working, and how to check it: Reject unsafe names, loose files and mixed roots. Retain the empty archive handling at line 294. `test/zip-directory.test.ts` passed (4).
+- Step first: none
+- Goes before or with: independent of R1-T10-3
+- Rough lines that go: 1 fallback
+
+### R5-T01-4 Missing column in a successful key match
+- Verdict: stays (an independent judge: Key match — `tools/checks/writes/source-writes.ts:293` accommodates an indexed regex capture type. Extracting a suffix replaces that capture.)
+- Merged from: Q14-42
+- What it is, and which older thing it serves: A missing capture would add a fictitious empty column.
+- Places:
+  - `tools/checks/writes/source-writes.ts:293` (`declaredTable`): match the whole word-dot-word and take the suffix after the dot, dropping the capture and empty substitute.
+- Proof: Both words require at least one character. Every match has the column. Added by 4f09c6d6 (#1391, 2026-12-28).
+- What you tried to save it: An unfamiliar expression can yield no match. Then the mapping callback never runs.
+- Must keep working, and how to check it: Preserve multi-column order and the other key paths. `test/check-writes.test.ts` passed (115).
+- Step first: none
+- Goes before or with: independent of T27-7
+- Rough lines that go: 1 fallback
+
+### R5-T01-5 Missing first part of a documentation path or span
+- Verdict: stays (an independent judge: Documentation paths — `tools/checks/doc-refs.ts:40,51,78,145` handles unchecked split indices. All four proposals substitute other prefix parsing.)
+- Merged from: Q14-47
+- What it is, and which older thing it serves: Four defaults for a missing first component of a split.
+- Places:
+  - `tools/checks/doc-refs.ts:40` (`topLevel`): take the prefix before the first slash or the whole path.
+  - `tools/checks/doc-refs.ts:51` (`isPath`): use the same prefix without the destructuring default. Keep the test for further components.
+  - `tools/checks/doc-refs.ts:78` (`linkRefs`): strip from the first hash or question mark to the end.
+  - `tools/checks/doc-refs.ts:145` (`isFenced` branch): strip from the first run of two or more whitespace characters to the end before splitting on commas.
+- Proof: All three delimiters consume characters, with no limit on split. Empty input yields one empty string. See 6b807cb8 (#423, 2026-11-15) and 5a4f4fcb (#1430, 2026-12-29).
+- What you tried to save it: Leading separators and fragment-only links give an empty string, which still needs the existing skip at line 79. No guarantee applies to a second part.
+- Must keep working, and how to check it: Prefix replacements with dotAll gave 30 equal results over ten inputs including empty, leading separators and newlines. The full doc checker needs a Git index, excluded from the copy.
+- Step first: none
+- Goes before or with: independent of T27-3
+- Rough lines that go: 4 defaults
+
+### R5-T01-6 Restore actions left after the other test cases went away
+- Class: A (removed Resume, Undo and Start test cases)
+- Verdict: delete now
+- Merged from: S16-11
+- What it is, and which older thing it serves: The cancellation test retains request options and a fixture lookup for removed cases.
+- Places:
+  - `test/restore-cancel.test.ts:6,19` — remove the local import and call of `firstLongText`. Still await `savedLibrary` with both text kinds and export the zip.
+  - `test/restore-cancel.test.ts:10` — limit the suite description to upload cancellation.
+  - `test/restore-cancel.test.ts:32-33,41,44` — make `send` a DELETE helper taking only the id. Drop the action suffix and update both calls.
+- Proof: `28bc8046` removed the Resume assertion comparing restored text and the Undo cases. `71e9f1fc` removed the last POST /start calls. Both remaining helper calls cancel the same upload. The new upload at `test/restore-cancel.test.ts:45` calls the target directly.
+- What you tried to save it: `test/export-restore-fixtures.ts:46-54` checks that long text exists. Keep that helper for readers such as `test/restore-run.test.ts:116`. Cancellation never opens the archive to recover the text.
+- Must keep working, and how to check it: Preserve the one-part upload, immediate cleanup, both 204 responses and next upload in `test/restore-cancel.test.ts:35-45`.
+- Step first: none
+- Goes before or with: independent of product Resume and Undo
+- Rough lines that go: two parameters and one lookup
+
+### R5-T01-7 Unused X lease deadline override
+- Class: A (removed X expiry and reply recovery tests)
+- Verdict: delete now
+- Merged from: S22-12
+- What it is, and which older thing it serves: The sixth argument let tests force an expired or chosen deadline.
+- Places: `test/x-lease-apply.ts:47,49,55` — drop the sixth parameter of `appliedUnderLease`. Compute `const deadline = Date.now() + 20_000` before starting the run and keep passing it to `appliedResults`.
+- Proof: `28bc8046` removed the explicit sixth arguments in the former X passage race and reply recovery tests. Across current callers the longest call is five arguments at `test/x-withdraw-restore.test.ts:52`. The multiline calls at `test/bot-kinds-stale.test.ts:104-108` and `test/x-withdraw-rows.test.ts:256-260` each pass three.
+- What you tried to save it: The fifth argument still reuses an existing run. Preserve the deadline itself and its evaluation before lease acquisition.
+- Must keep working, and how to check it: Typecheck all calls and run `test/x-withdraw-restore.test.ts` for the reused run.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one optional argument
+
+### R5-T01-8 Impossible alternatives in the Item paging fixture
+- Verdict: stays (an independent judge: Item paging fixture — `test/item-views.test.ts:80,85,96,118,196-198` needs narrowing for insert results and array indices. Assertions replace the defaults while the nullable page tail remains.)
+- Merged from: S24-12
+- What it is, and which older thing it serves: The fixture can silently substitute another state, no Topic, Tag zero or a missing sample.
+- Places:
+  - `test/item-views.test.ts:64-67,80,85,110-118` (`filled` and first test): assert returned rows and use their ids. Preserve every fifth Item's intentional null Topic.
+  - `test/item-views.test.ts:95-96` (`stateAt`): require the indexed state.
+  - `test/item-views.test.ts:196-198` (`read`): require the stored sample's id and handle the page tail separately.
+- Proof: Plain single inserts return a row or fail. Lines 44–46 and 70–92 supply dense arrays. Lines 156,191,203 use nonnegative indices and the sample is modulo 330 after all pushes. See 5218ebc4 (#1140, 2026-12-24), b3a62fcb (#1416, 2026-12-29), 0bc2eac0 (#1440) and 058f65f8 (#1445), both 2026-12-30.
+- What you tried to save it: Paging changes database rows, never the stored array. A missing posted date is real and untouched. The fixture cannot guarantee the contents of the response.
+- Must keep working, and how to check it: `test/item-views.test.ts` passed both tests with assertions replacing the substitutes.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 5 fallback expressions
+
+### R5-T01-9 A Digest with key points but no comments field
+- Verdict: stays (an independent judge: Digest projection — `src/features/item-note/core/plan-source.ts:44-50,99-102` handles a real missing left join. Nesting the projection moves null handling to the ORM.)
+- Merged from: S25-11
+- What it is, and which older thing it serves: The Note planner silently discards a half-present Digest.
+- Places:
+  - `src/features/item-note/core/plan-source.ts:44-45` (`plannedItems`): select both Digest columns as one nested digest object.
+  - `src/features/item-note/core/plan-source.ts:99-102` (`readItemPlans`): remove the manual reconstruction. The spread at line 97 carries the nullable object.
+- Proof: Both columns come from the same left join at line 50. Both are required arrays (`src/core/schema/digest-tables.ts:17-24,35-38,45`). The comments decoder rejects non-arrays. The check came with the column in 71e9f1fc (#1441, 2026-12-30).
+- What you tried to save it: A deleted or replaced Digest can leave no match, but a single SELECT cannot see two different versions of its columns. Restore writes through the same constraints. Removing the default in T01-5 preserves NOT NULL.
+- Must keep working, and how to check it: Keep absent Digests null and empty arrays present. The same nested projection is in `src/features/item/core/search-rebuilt.ts:120`. Typecheck, `test/item-note-format.test.ts` (4) and `test/export-changes.test.ts` (4) passed.
+- Step first: none
+- Goes before or with: independent of T01-5
+- Rough lines that go: 4
+
+### R5-T01-10 The shared article address check
+- Verdict: stays
+- Merged from: S38-4
+- What it is, and which older thing it serves: A shared predicate excludes video and GitHub addresses. Splitting it for one caller is a refactoring only.
+- Places:
+  - `src/features/source/core/details.ts:67-72,105,122` (`isArticleAddress`, `isArticleCandidate`, `detailsOfSuppliedPage`, `detailsOfPage`): keep the predicate and both uses.
+- Proof: A fetched HTML page can land on GitHub through a redirect. The final page URL must then yield a link even when the original link was ordinary. Supplied video pages also need the title-only branch. Both rules have shared this predicate since b5899d57 (#188, 2026-11-09).
+- What you tried to save it: The raw observation holds for supplied GitHub pages. `src/features/fetch/core/fetch-read.ts:15-31`, `src/features/paste/core/page-save.ts:56,76-78` and `src/features/backup/core/restore-rules.ts:36` through `src/features/item/core/captured-page.ts:22-35` all reach the refusal at `src/core/contract/supplied-page.ts:31-38`. Changing line 105 to test video alone removes no branch or fallback from the shared function and duplicates part of its rule.
+- Must keep working, and how to check it: Keep refusing GitHub captures and plugins, and classifying fetched destinations. The video-only alternative passed `test/page-paste.test.ts` (3) and `test/fetcher-plugins.test.ts` (2), consistent with the distinction.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T01-11 The shared Export budget check
+- Verdict: stays
+- Merged from: S38-23
+- What it is, and which older thing it serves: A shared check measures bytes and calls. Moving the byte comparison outside it would duplicate that comparison.
+- Places:
+  - `src/features/backup/core/export-change-files.ts:91-96` (`notesStage`): keep the limit and room check.
+  - `src/features/backup/core/export-change-slice.ts:61-62` (`hasRoom`): keep both limits.
+- Proof: `ITEM_CALLS` is two (`src/features/backup/core/export-items.ts:21`). A positive note limit implies at least four calls left. But eight MiB can already be used with calls remaining, so this pause is reachable. The files stage can also exhaust calls before bytes (`export-change-files.ts:169-190`). See b18827cf (#1092, 2026-12-20).
+- What you tried to save it: The call count cannot change between lines 93 and 96 (`export-change-slice.ts:132`). Replacing the call by a byte comparison passed `test/export-changes.test.ts` (4), but eliminates neither the pause nor either part of the shared predicate.
+- Must keep working, and how to check it: Pause before reading the next notes at the byte cap and before another file read at the call cap.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T01-12 Silently skipping a limited Restore row with no key
+- Verdict: stays (an independent judge: Restore tally key — `src/features/backup/core/restore-check-scan.ts:74-81,98-105` takes a nullable key from `keyedRow`. The proposal substitutes an explicit refusal for the null guard to narrow the type.)
+- Merged from: S39-8
+- What it is, and which older thing it serves: A missing key would let a row bypass the per-Item tally.
+- Places:
+  - `src/features/backup/core/restore-check-scan.ts:74-81` (`heldKey`): return an empty list for unlimited tables only. Refuse a missing key on a limited table as a format error and otherwise record the key.
+- Proof: Only item_tags is limited (`src/features/backup/core/backup-tables.ts:105`). Its key consists of two required integers (`src/core/schema/item-tables.ts:103-112`, `src/features/backup/core/library-changes.ts:43-59`). Lines 98–105 of the scan validate the base row before keying it. `restore-registry.ts:217-227` and `src/features/backup/core/restore-cells.ts:21-22,40-41,55-61` require safe integers, which `restore-changes.ts:17-20,38-41` accepts. Added by b18827cf (#1092, 2026-12-20).
+- What you tried to save it: A hostile zip with absent, null, fractional or unsafe ids fails validation first. Change records have a string key or fail at lines 109–115. Deletions bypass the tally at line 121. Keep those refusals and skips.
+- Must keep working, and how to check it: Preserve tag limits across passes, including replacements and deletes. `test/restore-check.test.ts` passed (12).
+- Step first: none
+- Goes before or with: independent of any simplification of lineVerdict
+- Rough lines that go: 1 silent alternative
+
+### R5-T01-13 Traversing a missing unit in the stored-state checker
+- Verdict: stays (an independent judge: Stored-state graph — `tools/checks/writes/stored-state-rules.ts:86-94,109-112,240-243` and `tools/checks/writes/write-graph.ts:280-283` handle possibly undefined Map results. The proposed required lookups add invariant checks in their place.)
+- Merged from: S51-4
+- What it is, and which older thing it serves: A nonexistent graph node silently contributes no uses, readers or findings.
+- Places:
+  - `tools/checks/writes/stored-state-rules.ts:86-94` (`Search.reaches`): require the unit, then test answers and traverse uses directly.
+  - `tools/checks/writes/stored-state-rules.ts:109-112` (`Search.silentCallers`): require the unit. Keep the empty users set for a root.
+  - `tools/checks/writes/stored-state-rules.ts:240-243` (`readBy`): require the unit and traverse uses and mentions directly.
+  - `tools/checks/writes/write-graph.ts:280-283` (`queried`): apply the same change to the query walk. Throw on a broken internal edge in all four walks.
+- Proof: `write-graph.ts:230-257,289-328` registers every held name and method before visiting bodies, then reverses edges from those units. Lines 348–370,726–734,747–755 resolve callees and uses to held names or registered members. Writers start at existing units (`stored-state-rules.ts:134-137`), as do queries (`write-graph.ts:272-275`). See 15868267 (#1384, 2026-12-28) and 5a4f4fcb (#1430, 2026-12-29).
+- What you tried to save it: Missing imports and cycles stop at resolution. An obsolete maker name is a real input, already diagnosed at `stored-state-rules.ts:261-267`. Keep that diagnostic. The command and tests use writeGraph (`tools/checks/writes/check-stored-state.ts:27`, `test/stored-state-rules.test.ts:20,164,206,229`).
+- Must keep working, and how to check it: Keep caller roots, cycle termination and missing-maker reports. `test/stored-state-rules.test.ts` passed (22) with all four lookups required.
+- Step first: none
+- Goes before or with: independent of T27-6
+- Rough lines that go: 7 guards or defaults replaced by required lookups
+
+### R5-T01-14 Unknown byte unit
+- Verdict: stays (an independent judge: Byte unit — `web/src/settings/export-text.ts:83,93-100` bounds the index, but indexed access still admits undefined under `tsconfig.json:12`. The proposed String conversion is type accommodation.)
+- Merged from: U3-25
+- What it is, and which older thing it serves: The formatter substitutes B for an out-of-range unit.
+- Places:
+  - `web/src/settings/export-text.ts:96` (`scaled`): interpolate String(UNITS[unit]) without the substitute.
+- Proof: The dense tuple at line 83 has five entries. The only entry point at line 100 starts at zero. Line 94 increments only below the last index. Introduced by 7df6c9aa (#397, 2026-11-15).
+- What you tried to save it: An extreme byte count changes the value displayed in TB and cannot supply another index.
+- Must keep working, and how to check it: The copy returned 0 B, 999 B, 1.0 kB, 1.0 MB, 1.0 GB, 1.0 TB and 1000.0 TB for 0, 999 and powers of 1000 through 10^15.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 fallback
+
+### R5-T01-15 Media position in the file route test
+- Verdict: stays
+- Merged from: U5-19
+- What it is, and which older thing it serves: Tidying a test projection only. The numeric position still has a reader.
+- Places:
+  - `test/item-files.test.ts:103-107,135-139` (`MediaRowSchema`, `stored`): keep position and its ordering.
+- Proof: The row parser at `test/instance-database.ts:176` checks the returned position is a number. The assertion at line 146 depends on ordering and the requests at lines 152 and 180 consume the key. See a155b0fb (#784, 2026-11-25).
+- What you tried to save it: SQL can sort without projecting the field, but deleting both occurrences also drops validation of a nonnumeric position. There is no retired form or unused fallback here.
+- Must keep working, and how to check it: Preserve the stored image order, row validation and file access checks in this test.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T01-16 Lint instruction for the former Item insert pair
+- Class: A (former guarded pair returned inside the Item insert result)
+- Verdict: delete now
+- Merged from: U6-21
+- What it is, and which older thing it serves: The diagnostic directs callers to commit the old guard and insert pair through `heldBatch`.
+- Places:
+  - `tools/checks/lint/no-item-insert.ts:8` — keep the `itemInsert` requirement in the description and remove the unconditional pairing claim.
+  - `tools/checks/lint/no-item-insert.ts:11` — replace the pair instructions in `messages.door` with “Use itemInsert and commit the complete Change through commit so the Restore guard runs first. For grouped inserts, apply groupWithinBudget to the group.” Keep the explanation of both refusals and the documentation reference.
+- Proof: `e1a328a8` replaced the guarded tuple and insert handle with a Change. `2d7d7609` moved grouped budgeting to the group. Single writes now include waiting-link and search work at `src/features/item/core/item-insert.ts:38-47`. Grouped writes supply those operations at `src/features/item/core/pasted-item.ts:54-76,109-115`.
+- What you tried to save it: `src/core/library-hold/change.ts:80-87` still uses `heldBatch` internally. `src/features/item/core/supplied-publish.ts:100-113` shows how to commit the composed Change.
+- Must keep working, and how to check it: Preserve the lint rule and configuration. `test/guard-lint.test.ts:8-12` checks the message id `door` and direct-insert refusal, leaving the wording free to change.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two obsolete clauses
+
+
+None.
+

@@ -1,0 +1,20 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 15, round 9
+
+Checked at d87f10a4 by reading the code and the known entries. Nothing was run.
+
+All four finds name one test, `test/bot-task-route.test.ts:128-140`. The newest text is T16-4 in k8 (the same thing as T15-4): take the old kind out of the title and of the SQL (`:128`, `:132`), send `valid()` as the late answer (`:137`), and keep the read (`:136`).
+
+## Covered
+- H01-12 -> T16-4, T15-4. It would delete the whole test because "the test above it" covers the 409. That stays wrong: `:101-126` only posts answers, and this test is the only READ of a closed task (`src/features/ai/core/ai-task-read.ts:30`). Only the old kind goes.
+- H05-5 -> T16-4, T15-4 (same conclusion: drop the old kind, keep the read). What it keeps, the `unsupported` result and the null of `botKindOf`, is judged in theme 16.
+- Q12-7 -> T16-4, T15-4. It would delete the whole test; wrong for the same reason as H01-12.
+- Y17-2 -> T16-4, T15-4 (same conclusion: keep the read with a current kind)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

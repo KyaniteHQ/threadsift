@@ -1,0 +1,20 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H05-8 -> T14-4 (`kindForBot`, its two callers, the test, the doc line and the four old kinds in the skill), T15-3 (`summary` in the skill and in `test/library.test.ts:138`), T13-4 (a strict `SuppliedDigestSchema`: stays as it is). The find brings no new fact against T13-4: a strict schema adds a refusal and removes nothing, and the schema names no old field (`src/core/contract/digest-schema.ts:27-31`)
+- H07-9 -> T14-1
+- H08-13 -> T14-1 (addresses), T14-4 (task kinds)
+- H09-10 -> T14-1 (addresses), T14-4 (task kinds)
+- Q11-14 -> T14-1 (`AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, its sentence in `roadmap.md:27`), T14-4 (`docs/architecture/ai-tasks-and-providers.md:36`, its sentences in `roadmap.md:27`), T15-3 (the `summary` words in `roadmap.md:27`)
+- Q12-6 -> T14-1
+
+The script's comments name `src/http/app.ts:15`, `:15-27` and `:15-28` as outside the known entries. T14-1 lists the same code in smaller ranges: line 2 (the import of `getPath`), lines 15-23 (`BOT_ADDRESSES`, `servedPath`) and line 27 (the option). Lines 25, 26 and 28 are the ordinary start of `createApp` and stay.
+
+Searches over the whole repository for the three bare addresses, `BOT_ADDRESSES`, `servedPath` and `kindForBot` found no place that T14-1 and T14-4 lack. Nothing was run, because no find needed it.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

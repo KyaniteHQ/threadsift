@@ -1,0 +1,116 @@
+### S18-1 Unused Link on an identity filter
+- Kind: removal
+- Drop the nested link and the computation of best in namingOf.
+- Places: src/core/kernel/link-naming.ts:14,107,111
+- Proof: 623d12bd removed the Paste consumer of naming.link. The remaining caller at src/features/item/core/item-filters.ts:63,95 passes the result to namedItem, which reads only addresses or shortLink (src/core/kernel/link-naming.ts:134). Keep the parsed key used at line 112.
+- Needs a step first: none
+
+### S18-2 Bare YouTube path in the candidate subquery
+- Kind: removal
+- Remove only the equality to path.value in the alternative-key lookup. Keep the query-string range and outer exact match.
+- Places: src/core/kernel/link-naming.ts:53-57,61,70-77
+- Proof: src/core/contract/share-addresses.ts:63-77 produces the parsed URL minus its query, plus a possible mobile watch path. Reparsing a bare watch path has no video id and leaves it alone. The only queryless video form that could change is a youtu.be/id, already turned into youtube.com/watch?v=id before paths are built (lines 20,43-60 and src/core/contract/links.ts:224-228). A bare path that matches any requested key is already in exact. All others fail the identity test.
+- Needs a step first: none
+
+### S18-3 Empty list of spellings for a found key
+- Kind: removal
+- Drop the best === undefined branch when turning the result into a map.
+- Places: src/core/kernel/link-naming.ts:31,67-80
+- Proof: Both map writes include the row's string key. A miss creates no entry. Type a present list as nonempty. The defaults for a missing entry or an empty addressesOf result still matter.
+- Needs a step first: none
+
+### S18-4 Default Git file mode
+- Kind: removal
+- Drop the fallback to 100644 in commitRelease.
+- Places: tools/release-publish.ts:30-31
+- Proof: Splitting a string on a space always gives a first string, even for empty output. A failed Git call throws (tools/release-git.ts:38-46). The plan reads every edited file from that same base first (tools/release.ts:100-107,124).
+- Needs a step first: none
+
+### S18-5 Missing commit after splitting a tag line
+- Kind: removal
+- Drop the commit !== undefined condition alone.
+- Places: tools/release-git.ts:56-61
+- Proof: Even the empty string splits on a tab to give a first string. An absent or invalid ref still fails the name check. Keep support for Git's peeled tags.
+- Needs a step first: none
+
+### S18-6 Missing first stable constant
+- Kind: removal
+- Drop the silent false case for an unparseable built-in first version in beforeFirstStable.
+- Places: tools/release-versions.ts:10,15-18,85-88
+- Proof: The only input to that parse is the literal 1.0.0, always valid. Use a known Version or the throwing helper at line 94. Keep the comparison for the current 0.9.2 build (package.json:3) and Extension-only uploads (tools/extension-alone.ts:20).
+- Needs a step first: none
+
+### S18-7 Patch check without a baseline
+- Kind: removal
+- Remove the second conditional around fetching and checking the baseline in check, preserving the check itself.
+- Places: tools/release.ts:164,171-176
+- Proof: A zero patch already returned. For any other patch, patchBaseline at lines 44-59 returns a tag or throws. Split out the required lookup. The guard in planRelease at line 117 still handles nonpatch versions.
+- Needs a step first: none
+
+### S18-8 Missing element of a one-element result
+- Kind: removal
+- Remove the redundant undefined alternatives after counting headings and CLI arguments.
+- Places: tools/release-changelog.ts:37,57 and tools/release.ts:204
+- Proof: Both heading lists are dense flatMap results (tools/release-changelog.ts:20-22,52-55). Node parseArgs returns positional strings (tools/release-versions.ts:22-27). Exactly one entry ensures index zero exists. Keep each exact-count rejection and use a type-safe single-element extraction.
+- Needs a step first: none
+
+### S18-9 Patch schema freeze
+- Kind: removal, my choice
+- The release tool compares migration files with a prior stable release to guarantee that following a minor image tag never requires a schema change.
+- Places: tools/release.ts:44-68,116-122,130,164-176,184 and tools/release-git.ts:8,15,83-115
+- Proof: docs/architecture/ci-releases-and-rollback.md:146 states the compatibility promise. Neither installation nor migration execution uses this diff. Dropping it loses that future guarantee. Keep version ordering, remote tag discovery and the same-series rule if desired. Only the migration comparison needs tag commit IDs, peeling, the shallow fetch, fetchMissing and the patch check's pre-stable exemption. S18-7 applies if the policy stays.
+- Needs a step first: retire the no-migration promise for moving minor tags if the owner chooses this.
+
+### S18-10 Pre-baseline update instructions in the pending release
+- Kind: removal
+- Retire directions for a pre-cf GitHub copy, abandoning old volumes or changing Worker identity, reloading older clients, moving off password reset and obsolete Grok CLI settings.
+- Places: CHANGELOG.md:7,9,38-39,43 under Unreleased
+- Proof: These instructions assume an earlier install. They are queued for publication by tools/release-changelog.ts:34-42,88-102. Line 9 describes the d912940c reset, an unsafe instruction for the owner's real library. Keep current resource naming, key requirements, unsaved Note behavior and reader choices. Leave past release history alone.
+- Needs a step first: save open edits, preserve and convert each actual library, verify a fresh Export restores, update settings and clients and reload tabs. Never discard the owner's data to follow line 9.
+
+### S18-11 Migration-specific instructions in the pending release
+- Kind: removal
+- Retire conversion promises, previous-build Restore recovery, old zip directions and old saved-state descriptions for Summaries, Proposals, scopes, reading progress, Reddit and Providers. Include the first tidying after update and retained pre-update Key points.
+- Places: CHANGELOG.md:14-15,25,28,30-32,50,78
+- Proof: migrations/0002_one_digest.sql:1,97-161,204-218 and migrations/0007_agent_change.sql:13 operate on earlier rows. A single fresh baseline has none. Tidying checks actual Digest counts and time (src/core/digest-state/tidy-opening.ts:13-35), with no update event. Keep current feature descriptions and the mismatch refusal at CHANGELOG.md:13.
+- Needs a step first: finish or cancel open Restores on the originating build, preserve backups, check old credentials and scopes, complete the owner's one-time conversion and verify the replacement Export before retiring recovery directions.
+
+### S18-12 Old bot address window
+- Kind: removal
+- Retire the pending notice that three unversioned endpoints answer until the next bot and refresh the expected bot pin when replacing it.
+- Places: CHANGELOG.md:27,40
+- Proof: bot/scripts/threadsift.sh:31-37 still calls those paths through src/http/app.ts:15-22. roadmap.md:27 pairs changing those calls with removing the map. The release-report token rule and current v1 addresses remain relevant.
+- Needs a step first: move the bot to /api/v1 and verify the owner's installed bot has switched before dropping the routes.
+
+### S18-13 Instructions to migrate old callers
+- Kind: removal
+- Retire only pending directives to update old scripts, redirect MCP agents, revoke obsolete Vault or Provider credentials and upgrade an old Reddit Extension. Preserve descriptions of changes as history.
+- Places: CHANGELOG.md:16-17,19-22,24-27,29-33,99,107,109,114
+- Proof: The directives address callers of superseded contracts, including the removed MCP tools (c34b3243), Vault (11b9f845) and reading state (0bc2eac0). The release tool will publish them as current advice (tools/release-plan.ts:118,149). Keep current API limits, errors and instructions such as checking search.close.
+- Needs a step first: check the owner's scripts, replace old calls, update the Extension and handle any remaining dedicated credentials before removing reminders.
+
+### S18-14 Superseded claims in Unreleased
+- Kind: removal
+- Remove references to a live search tool, GitHub destination lease, reading-position retry and running AI tasks in a zip. Remove the blanket claim of no shortcuts.
+- Places: CHANGELOG.md:156,164,176,188,90
+- Proof: These are still in the pending release notes. The MCP search tool, Vault destination and reading position went away in c34b3243, 11b9f845 and 0bc2eac0 respectively. d912940c removed AI tasks from Export (also CHANGELOG.md:120). Ctrl/Cmd+K is active at web/src/app/use-search-key.ts:15. Preserve the remaining search consistency and zip validation notes.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/kernel/link-naming.ts:22-112,130-135 still needs query variants, mobile lookup and preference ordering. 8e9fe1cb fixed `?t=1&?v=abc123`, but a supplied page at `https://m.youtube.com/watch?t=1&??v=abc123` can still store `/watch??v=abc123` on mobile. Filtering assigns `??v=abc123` to URL.search, leaving the parameter named `?v`. Reparsing assigns `?v=abc123`, exposing the id and producing the desktop key (src/core/contract/share-addresses.ts:43-60, src/features/paste/core/page-save.ts:68-78). Vary trailing parameters to create several such keys. The literal mobile keys seeded at test/kernel-reads.test.ts:245-269 predate the fix and could be replaced with these reachable examples.
+- src/core/kernel/link-naming.ts:116-128,137 handles current short links. A repeat save reuses the saved destination even if a redirect changes (src/features/paste/core/save-link.ts:258-271).
+- tools/release-publish.ts:58-81 handles a retry after a push or PR creation. tools/release-changelog.ts:46-47 allows release candidates to use Unreleased notes.
+- tools/extension-chrome-check.ts:97-103 handles both worker startup orders. The default empty host list serves line 181 and tools/extension-chrome-save.ts:191 supplies a test host.
+- SOURCE_CODE_REVIEW.md:42 and extension/store-listing.md:41,54 describe current browser/store differences. Desktop Firefox 140 and the manifest permissions are current at extension/wxt.config.ts:14-15,50-51.
+
+## Files
+- ~/.cache/threadsift-compat/src/CHANGELOG.md — read
+- ~/.cache/threadsift-compat/src/tools/release-changelog.ts — read
+- ~/.cache/threadsift-compat/src/tools/release-git.ts — read
+- ~/.cache/threadsift-compat/src/tools/release-publish.ts — read
+- ~/.cache/threadsift-compat/src/tools/release-versions.ts — read
+- ~/.cache/threadsift-compat/src/tools/release.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/link-naming.ts — read
+- ~/.cache/threadsift-compat/src/SOURCE_CODE_REVIEW.md — read
+- ~/.cache/threadsift-compat/src/extension/store-listing.md — read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-check.ts — read

@@ -1,0 +1,61 @@
+# Theme 28 Extension and store tools: round 2
+
+Checked against the code at d87f10a4. The change to T28-1 and R2-T28-1 were applied in a throwaway copy (deleted). Type check, Oxlint, the formatter and `check:doc-refs` passed. The Extension was not built or opened in a browser in this round.
+
+## Covered
+- P06-11 -> T28-1
+- P06-12 -> T28-2 (its open question is answered there: for an Extension from a store `onStartup` does the same repair at the next browser start; an Extension loaded by hand has only `onInstalled`)
+- P06-13 -> T28-4 (its second place, `extension/lib/save-request.ts:10`, is T28-13, which stays)
+- P07-6 -> T28-6
+- P07-7 -> T28-12
+- P07-8 -> T28-3
+- P07-12 -> T28-9 (the error form of Google's token address is in the change of round 1)
+- P21-4 -> T28-12
+- P21-5 -> T28-9
+- P22-5 -> T28-9
+- P22-13 -> T28-11 (no look at the store dashboards is needed: 0.9.1 was submitted later, and the upload cancels an older review that is still open)
+- P31-6 -> T28-7 (`test/batch.test.ts`) and T28-6 (`test/extension-refusals.test.ts`)
+- Q11-19 -> T28-2
+- Q11-20 -> T28-1
+- Q11-22 -> T28-3
+- Q11-23 -> T28-5 (the check tool needs no change first: it stores an empty token on purpose, and the stricter form reads that as no connection)
+- Q11-24 -> T28-9
+- Q13-18 -> T28-11
+- Q13-22 -> T28-9
+- Q14-6 -> T28-3
+- Q14-7 -> T28-1 (the set is not empty in the test copy of the package check, so the change of `tools/extension-chrome-save.ts:92` belongs to it)
+- Q3-8 -> T28-3
+- Q3-9 -> T28-2
+- Q3-10 -> T28-1
+- Q3-11 -> T28-12
+- Q9-21 -> T28-9 (it calls the key "my choice"; round 1 settled why it is a dead fallback. Its claim that the key came before the token is wrong: both came in 51089814)
+
+Not covered, handled below: Q11-21 (change to T28-1), P07-9 (R2-T28-1).
+
+The three candidates that call the code `unsupported-reddit` unsure (P07-7, P21-4, Q3-11) bring nothing against "stays": an agent can get this documented answer today.
+
+## Changes to known entries
+### CHANGE T28-1
+- From: Q11-21
+- Add places:
+  - `extension/store-listing.md:3`: also delete the words "optional permission, " in "Give each permission, optional permission, data collection permission, ...". "the optional host permissions" in the same sentence stays.
+- Correct: the entry removes only the words about required hosts. The manifest also has no `optional_permissions` (`extension/wxt.config.ts:46-58`), and the page has no heading for one. The last one was `cookies`, for Connect Reddit: 8205dd7a (2026-11-14, #360) brought it, and 1a54df54 (2026-12-30, #1438) removed it from the manifest and its two headings from this page. "data collection permission" stays, because the Firefox manifest declares `websiteContent` and `authenticationInfo` (`extension/wxt.config.ts:16-18`).
+- Verdict: unchanged (delete now)
+
+## New entries
+### R2-T28-1 The colour of a hint that stands open on the Extension's settings page
+- Verdict: delete now
+- Merged from: P07-9
+- What it is, and which older thing it serves: a CSS rule gives a hint muted text. It served the two hints that stood open under the Reddit sections "Fill saved Reddit items" and "Connect Reddit". Both sections are gone. The hints of today open from a "?" button and have their own colours.
+- Places:
+  - `extension/entrypoints/pages.css:81-83` (`.ext-hint`), with the empty line after it: delete
+  - Stay: `.ext-hint[popover]` and the two `:popover-open` rules (`:85-103`)
+- Proof: the class is used for two elements, `addressHint` and `tokenHint` (`extension/entrypoints/options/settings-section.ts:36-37`). Both go through `helpButton` (`:70-73`), which sets `popover = "auto"` (`extension/lib/page-look.ts:26`) while the form is built, before the page shows it. `.ext-hint[popover]` then sets `color` again and is the stronger rule. The open hints `TEXT.fillHint` and `TEXT.redditHint` went with 1a54df54 (2026-12-30, #1438).
+- What you tried to save it:
+  - A browser that does not know popovers: there the hint would stand open and this rule would colour it. Firefox is excluded, because the manifest asks for version 140 (`extension/wxt.config.ts:14`). Chrome has popovers since version 114 (2023). The manifest names no lowest Chrome version, but an older Chrome would lose only the grey of two texts, and its "?" buttons would not work with the rule either.
+  - The popup: it has no hint.
+  - Something that a hint holds and that inherits the colour: a hint holds only text.
+- Must keep working, and how to check it: on the settings page, press "?" beside the address and the token. Each hint opens with light text on a dark ground in the light Theme, as before.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 4

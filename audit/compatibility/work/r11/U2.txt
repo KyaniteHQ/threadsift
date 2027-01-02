@@ -1,0 +1,154 @@
+# U2: parameters, options, defaults, always-present fields, unused results
+
+Tree: `src` at d87f10a4. "Passed by nobody" below means: no call in `src`, `web/src`, `extension`, `tools` or the root configuration, from the resolved signatures of the TypeScript 7 compiler API.
+
+### U2-1 The named import cursor (`import` of a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: removal
+- What / which older thing it serves: an optional `import: {name, cursor, previous, previousUpdatedAt}` in `POST /api/v1/items/batch`, and a route to read it back. Its only client was the Import page, removed in 623d12bd (#1443).
+- Places: `src/core/contract/batch-wire.ts:17` (`import`), `:21` (`field: "import"`), the `import` of `BatchResponseSchema`; `src/core/contract/import-contract.ts` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with its reserved name, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`); `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:284-288` and the `cursor` parameter of `pasteAll` and `pasteLinksThenSaveCursor`; `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/http/batch-routes.ts` (description, 429 and 503 texts, `invalidBatch`); `src/core/schema/import-tables.ts:7`; `src/features/backup/core/backup-tables.ts:151`; `migrations/0000_library.sql:289` and the triggers at 1163-1172; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`; `test/batch.test.ts`, `test/restoring.test.ts:41`, `test/token-budget.test.ts:82,113`, `test/token-scopes.test.ts:183`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`
+- Proof: the web app sends only `{links}` (`batchOf`, `src/core/contract/import-list.ts`; `web/src/paste/batch-api.ts`) and reads only `results`. At 623d12bd^ `web/src/import/import-api.ts` was the one web file that used the cursor; that commit deleted it and says "The web app sends no cursor any more ... The cursor stays for the Grok Bot". The bot does not use it: `bot/scripts/threadsift.sh` sends `{"links": ...}` to the batch and keeps its position only through `/api/imports/x-bookmarks-marker`, which is the separate bookmark window (`bookmark-window-route.ts`, table `bookmark_window`). `skills/threadsift-api/SKILL.md` does not mention it. The read route is outside `/api/v1`, so the document served to agents does not list it.
+- Doubt for the next step: the description of the v1 batch route does offer `import` to agents. An agent of the owner that sends it would lose the stored cursor. No such caller is in the repository.
+- Keep: `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT`, everything named `Bookmark*`, and the table `bookmark_window`.
+- Needs a step first: the owner checks that no script or agent of his own sends `import`. Dropping the table changes the schema and the Export, so it belongs in the new baseline.
+
+### U2-2 `import` without `previousUpdatedAt` (unguarded write)
+- Kind: removal (falls away with U2-1; separate only if U2-1 is kept)
+- What / which older thing it serves: a call that leaves out `previous` overwrites the cursor without a check, the form from before the guard.
+- Places: `src/core/contract/import-contract.ts:35` (`previous: z.null().optional()`, the `optional` part); `src/features/paste/core/import-cursor.ts:30-33` (the `onConflictDoUpdate` branch), `:62` (`if (previous === undefined)`)
+- Proof: 681bacbc (#869) added the guard beside the older form. No client in the tree sends either form. `previous: null` (store only while the name is new) is the current first write and would stay.
+- Needs a step first: as U2-1
+
+### U2-3 Column `items.reading_progress`, always NULL
+- Kind: removal
+- What / which older thing it serves: the reading position of the removed reading progress. 71e9f1fc (#1441) emptied it and kept the column only because D1 cannot drop a column that a table CHECK names.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`
+- Proof: no insert, update or read in `src` names `readingProgress`. `0002_one_digest.sql:212` sets it to NULL, and the docs line says "stays, always null". Both CHECKs are then always true.
+- Needs a step first: the new baseline (a fresh `items` table) and one conversion of his data
+
+### U2-4 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: stored comments of Reddit Items, which 71e9f1fc (#1441) deleted.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit")
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and types the column. The sibling `threads_source_check` already allows only `x` (`thread-tables.ts:33`). `0002_one_digest.sql:153` deletes the Reddit rows. Pasted Reddit text is stored as the post text of the Item (`src/features/item/core/pasted-text.ts:91`), not as comments.
+- Needs a step first: the new baseline
+
+### U2-5 DEFAULT `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: Digest rows from before 0002, which got the new NOT NULL column by `ALTER TABLE ... ADD`.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`
+- Proof: the only product insert is `digestReplaced` (`src/core/digest-state/digest-stored.ts:139`), called by `digestWrites`, whose `stored` is a full `$inferSelect` row (`src/features/digest/core/digest-writes.ts:17`). Restore writes every column of `BACKUP_TABLES.digests`. The repository's own rule says "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md`). Only test inserts leave it out (`test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/digest-placed.test.ts:28`, `test/x-posts.test.ts:350`) and need the column added.
+- Needs a step first: the new baseline
+
+### U2-6 Parameter `itemId` of `hasOpenJob`
+- Kind: removal
+- What / which older thing it serves: the removed Obsidian copy.
+- Places: `src/core/jobs/job-rows.ts:50-52`
+- Proof: none of the 11 calls passes it, in product or tests. Before #1434 `src/core/vault-queue/vault-queue.ts:168` did (`hasOpenJob(undefined, mirrorNotes.subjectKey)`), and `CALLER_DIGEST_READY` in `digest-waiting.ts:13` did; both are gone. Keep the `itemId` of `hasOpenJobOf`: `src/core/jobs/job-engine.ts:72` passes it.
+- Needs a step first: none
+
+### U2-7 Parameter `rule` of `selectItems`
+- Kind: removal
+- What / which older thing it serves: a selection of Items with the Digest of any generation (`"stored"`). No older caller was identified; already before the removals of 29 December no call passed it.
+- Places: `src/features/item/core/item-selection.ts:58`, `:70` (becomes `digestOn("current")`), the type import at `:9`
+- Proof: its three calls (`item-selection.ts:75`, `search-rank.ts:60`, `detail-reads.ts:16`) leave it out, and no test calls it. `DigestRule` itself stays: `digestOn("stored")` is used in `digest-reads.ts:66`, `plan-source.ts:50`, `filing.ts:40` and `tidying-rows.ts:61`.
+- Needs a step first: none
+
+### U2-8 Parameter `taken` of `anchoredOutcome`
+- Kind: removal
+- What / which older thing it serves: nothing known; only a test passes it.
+- Places: `src/features/item/core/highlight-publish.ts:34`, `:42`; `test/item-writers-neighbour.test.ts:69`
+- Proof: the one product call (`src/features/item/core/highlight-restored.ts:62`) leaves it out, also at c34b3243^. Keep the `taken` of `anchoredOutcomeAt` and `anchoredOnKeptComments`, which the Digest publish uses.
+- Needs a step first: none; the test has to seed the snapshot through the database
+
+### U2-9 `BOT_ADDRESSES` and `servedPath`
+- Kind: removal
+- What / which older thing it serves: the installed bot script, which calls `/api/items`, `/api/items/batch` and `/api/topics` from before `/api/v1`.
+- Places: `src/http/app.ts:15-23`, `:27` (option `getPath`); `src/targets/node/index.ts:7`, `:22` (option `getPath`); `bot/scripts/threadsift.sh:31-34`, `:37`; `docs/architecture/extension-and-threadsift-bot.md:3` (the "One exception" sentence); roadmap item 3
+- Proof: the web app, the Extension and the skill call `/api/v1`. fc8e5564 (#1449) says "The installed bot script calls three old addresses, so one map answers them". Afterwards the three addresses answer as unknown routes.
+- Needs a step first: change the script, release it, and update the installed bot
+
+### U2-10 `kindForBot`
+- Kind: removal
+- What / which older thing it serves: the installed skill, which knows the kind `proposals` but not `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; calls in `bot-task-send.ts:62` and `ai-task-read.ts:38`; `bot/skills/threadsift/SKILL.md:61`
+- Proof: it returns its argument for every kind except `tidy`. The server never reads the renamed kind back, because it takes the kind from the stored task. The script accepts any `[a-z][a-z_]{0,39}`.
+- Needs a step first: teach the skill `tidy`, release it, and update the installed bot
+
+### U2-11 Kinds and field of removed features in the bot skill
+- Kind: removal
+- What / which older thing it serves: tasks of an older Instance: `topic_overview`, `topic_proposals`, `disagreement_proposals`, `proposals` (the last one until U2-10 is done), and `summary` in the example Digest.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `:121`
+- Proof: no kind of these names is sent, apart from the `proposals` of `kindForBot`. `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts`) has no `summary` and ignores it.
+- Needs a step first: a bot release, together with U2-10
+
+### U2-12 `exports.copy_layout` as the mark of a build
+- Kind: removal, my choice
+- What / which older thing it serves: after an update that changes the layout, a Daily copy of the older build does not count, so a new one starts at once.
+- Places: `src/features/backup/core/daily-copy-rules.ts:16` (`currentLayout`), `:30-43` (`copyIsCurrent`); `src/features/backup/core/export-format.ts:137` (`buildLayout`); `src/features/backup/core/daily-copy.ts:69-81`; `src/core/export-runs/export-state.ts:70-76` (parameter `layout`); `src/core/schema/export-tables.ts:22,44`; `docs/architecture/export-backup-and-restore.md:26`; `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`
+- Proof: within one build the hash is a constant, because its only parameter is always `NEWEST_MIGRATION`. He loses: after such an update, a copy that the new build can restore comes only at the next due time.
+- Keep: the empty value. The start of a Restore sets `copy_layout` to `''` (`export-state.ts:115`), so that copies of the replaced library do not count (`daily-copy-status.ts:44`). That is current behaviour and needs a flag in place of the hash.
+- Needs a step first: the new baseline, if the column changes
+
+### U2-13 `DATABASE_IS_OF_THIS_BUILD`
+- Kind: removal
+- What / which older thing it serves: deploy overlap. A Daily copy does not start or finish while an older process still runs on a database that a newer build has migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; uses in `daily-copy.ts:73` and `copy-upload.ts:48`
+- Proof: both targets apply every pending migration before they serve, so for one running build the newest applied migration always equals `NEWEST_MIGRATION`. Without the check, an old process in those minutes could upload a copy with the layout of the old build, which the new build cannot restore.
+- Keep: `NEWEST_APPLIED`, which the manifest and the Restore check use to refuse a zip.
+- Needs a step first: none in the data. On an update he stops the Instance first.
+
+### U2-14 Defaults that every caller overrides
+- Kind: removal (proven dead; no older version is linked to them, so this may count as plain code quality)
+- What / which older thing it serves: a default value that no call, product or test, can reach.
+- Places: `src/features/item/core/thread-store.ts:26` (`keptByDigest`, `rule`); `src/features/item/core/thread-generation.ts:10` (`publishedGeneration`, `rule`); `src/features/access/core/bearer.ts:30` (`bearerOf`, `grammar`; keep the one of `presentedToken`); `src/core/contract/classified-error.ts:4` (`message`); `src/features/item/core/search.ts:54` (`partJson`, `also`); `web/src/base/calls.ts:148` (`callOk`, `options`), `:192` (`parsedOrNull`, `options`); `tools/checks/writes/source-writes.ts:1049` (`asksFor`, `through`)
+- Proof: each call passes the argument (3, 3, 3, 51, 2, 17, 1 and 1 calls).
+- Needs a step first: none
+
+### U2-15 Parameters `method` and `absentStatus` of `parsedOrNull`
+- Kind: removal
+- What / which older thing it serves: reads of the removed Import page and Topic pages.
+- Places: `web/src/base/calls.ts:192-202`
+- Proof: its one call left is `parsedOrGone` (`calls.ts:210`), always with `"GET"` and `404`. At c34b3243^ `web/src/import/import-api.ts:41` and `web/src/topics/topic-api.ts:21` called it too. It can merge into `parsedOrGone`.
+- Needs a step first: none
+
+### U2-16 Parameter `own` of `childNetworkEnvironment`
+- Kind: removal (proven dead; no older version is linked to it)
+- What / which older thing it serves: nothing known.
+- Places: `tools/checks/host-reach.ts:13`
+- Proof: the one call (`tools/checks/test-network-guard.ts:69`) passes nothing. Keep the `own` of `reachOfHost` and `reachOfAddress`: `test/network-guard.test.ts` passes it.
+- Needs a step first: none
+
+### U2-17 `language` of a Digest answer may be missing
+- Kind: unsure
+- What / which older thing it serves: a Digest answer without `language`, or with one that is no text, is read as `""` instead of being refused. The installed bot skill never mentions the field and its example lacks it.
+- Places: `src/core/contract/digest-schema.ts:36`
+- Proof: it came with the field itself (71e9f1fc), and the commit gives no reason. The JSON Schema sent with the task requires a string, so an answer that follows the schema never needs it. An AI can still leave a field out today, and then this saves the Digest (only `inReadingLanguage` becomes false) where a refusal would cost another try.
+- Needs a step first: if removed, update the bot skill
+
+## Looked old but stays
+
+- `DigestRule` `"stored"` and `hasOlderDigest`: a refresh raises the generation of an Item today, so an older Digest is a current state.
+- `threads.source` and `thread_comments.source`, always `x`: with the composite foreign key they refuse a thread on an Item of another source.
+- `BackupTable.optional` and `optional` in the manifest: an Item with open work carries these fields today, and the rest is a check that refuses a mismatch.
+- `tableOfOtherBuild`, `EXPORT_FORMAT`, `migration` with null, `other-release`, `other-build`: they only refuse.
+- `countsOf` defaults of 0 for `queued-digests`, `open-recorded`, `missing-files`: today's Restore writes these keys only when it gets that far or finds some.
+- `commentsRead` null or absent: a Digest that a caller supplies has no such count.
+- `z.never().optional()` fields in `x-wire.ts`: they refuse identity fields from the bot that only the X API reader may set.
+- `leftOut`, `authorId`, `displayName`, `profileImageUrl` optional in the stored X thread: the X API reader sets them, the bot's answer does not.
+- Optional fields in the schemas of X, Reddit, GitHub, Claude Code, Codex and the stores: outside services vary.
+- `Scope` in `also` (one user, the Digest retry): a current rule of that route.
+- `under` of `servedDocument`, `environment` of `nodeEnvironment`, `own` of `reachOfHost`: only tests pass them, to test current behaviour.
+- `signal` of `fetchTokens`: the settings reads pass the function as a value.
+- `deadline` of `del` and `patch`, `size` of `pageTail`, `max` of `plainText`, `initial` and `failed` of `useRead`: always the same value now, but the value is in use. Folding them in is style.
+- `autoInstall` "true when the owner never chose", and its column default: the row is also made by the bot token, before any choice.
+- DEFAULT of `ai_settings_revision.language`, `highlights.note_revision`, `items.generation`, and those of `exports`, `restores`, `x_api_*` and `ai_tasks`: a current insert leaves these columns out.
+
+## Covered
+
+- Method: `src` copied to `exp/`. An index over 1,741 files of the main project and 91 of the Extension project held every function and parameter, every call with its resolved signature, every object literal and JSX attribute list with its contextual type, and every reference. Tests, `test-worker`, `smoke` and `tools/sample-instance` counted as tests, all else as product.
+- Lists gone through in full: parameters never passed (9), optional but always passed (30), always the same value (245, of which 11 have more than one call and a plain value), ignored by the callee (36, all an underscore parameter in front of a used one or of a fixed interface), functions whose result nobody uses (98, nearly all effects, hooks and callbacks without a result), `null` or `undefined` allowed but never passed (11 parameters, 29 properties), optional properties never written (88) and always written (32), properties with one value (132), destructuring defaults (157), functions without a product reference (329, nearly all methods of an object that is called through its interface).
+- By hand: every `.optional()`, `.nullish()`, `.default()`, `.catch()` and `preprocess` in `src`, `web/src`, `extension` and `tools`; every column default; for the single-value, never-passed and always-passed functions, the number of calls at four commits since 29 December, to find callers that a removed feature took along.
+- Partial: most entries with one value and one call were settled from the list (a single caller, no older one) and not by opening each file. Properties that no code reads were looked at only for declared types, and the first 150 of that list; the rest is angle U1.
+- Partial: a property that reaches a type through a variable or a spread is not seen as written. Such entries were checked by search when they looked suspicious.
+- Not covered by the compiler: `bot/scripts/threadsift.sh` and the shell tools. Of the bot script only the command table, the request bodies and the task kinds were read, not the parameters of each shell function.
+- No test was run. No search failed.

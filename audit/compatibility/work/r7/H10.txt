@@ -1,0 +1,80 @@
+### H10-1 Retired reading percentage
+- Kind: removal
+- Drop items.reading_progress, its 1–100 constraint and items_read_at_end_check together, including the constants, custom type, exclusions, test exemptions and sentence retaining it.
+- Places: src/core/schema/item-tables.ts:19,30,54,65, migrations/0000_library.sql:48,55, migrations/meta/0008_snapshot.json:1408,1506, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, tools/checks/writes/derived-rows.ts:320, test/restore-row-rules.test.ts:28–29, test/one-digest-migration.test.ts:22, docs/architecture/database-and-search.md:38.
+- Proof: 0511eadb introduced the percentage. migrations/0002_one_digest.sql:210–218 folds it into what becomes opened and clears it. No current writer sets it and Export omits it. The CHECK tying 100 to opened is vacuous. Keep opened and its revision exclusion.
+- Needs a step first: Check every database for remaining percentages, preserve the conversion to opened, then omit the column in the baseline. Copy with child rows intact since dropping the live parent cascades. Verify a fresh Export restores before retiring old copies.
+
+### H10-2 Reddit branch in the X comment constraint
+- Kind: removal
+- Narrow thread_comments_source_check to X. Only then retire the redundant source filters in X checks and removal.
+- Places: src/core/schema/thread-tables.ts:41,63, migrations/0000_library.sql:744, migrations/meta/0008_snapshot.json:2836, src/features/x/core/x-check-ids.ts:12, src/features/x/core/x-check-locate.ts:86, src/features/item/core/thread-removal.ts:40, docs/architecture/database-and-search.md:38, test/restore-row-rules.test.ts:40.
+- Proof: The daily check introduced in 337c131f once had to distinguish Reddit replies. Today THREAD_SOURCES has only X (src/core/contract/item-contract.ts:14), the threads CHECK agrees (src/core/schema/thread-tables.ts:33) and migrations/0002_one_digest.sql:153 removes Reddit comments. Keep the composite Item foreign key. Restore takes the source cell (src/features/backup/core/backup-tables.ts:37), so reject Reddit with the narrower CHECK and test that case.
+- Needs a step first: Verify the Reddit conversion and check for off-source rows on every Instance, including restored data. Preserve any remaining owner material before the baseline change.
+
+### H10-3 Reset without a revocation decision
+- Kind: removal
+- Remove the optional flag, its default in the route and the sentence promising that default. Make reset fixtures send the boolean.
+- Places: src/core/contract/access-wire.ts:43–48, src/features/access/http/access-routes.ts:144–145, test/owner-key-reset.test.ts:22,50,63, test/passkeys.test.ts:276.
+- Proof: 15e9d695 added the choice. Both forms compute a boolean even for an unchecked box (web/src/access/use-log-reset.ts:82, web/src/access/use-configured-reset.ts:59). Retry carries it through web/src/data/reset-retry.ts:72 and the request always sends it (web/src/data/access-api.ts:99). The required boolean rejects omissions with 400. Keep the unchecked UI default and both reset outcomes.
+- Needs a step first: Reload old tabs before resetting.
+
+### H10-4 Filtering already validated Look requests
+- Kind: removal
+- Remove the second pass through knownLook on the two owner writes and on the validated initialize response.
+- Places: src/features/access/http/look-routes.ts:29–31,38–41, web/src/look/look-queue.ts:45, web/src/look/look-api.ts:21–25.
+- Proof: The filtering from 2c719f20 cannot drop a key or value in these JSON objects. LookValuesSchema already uses a strict partial object with the identical keys and enums that knownLook checks (src/core/contract/look-contract.ts:31–51). Invalid client choices already fail with 400 (test/look-routes.test.ts:27). Keep validation and filtering of raw browser storage and mixed local and shared settings.
+- Needs a step first: none.
+
+### H10-5 Unversioned bot calls and their route aliases
+- Kind: removal
+- Move check, search, save, topics and bookmarks-send to the three /api/v1 addresses. Retire BOT_ADDRESSES, servedPath, both router overrides and the standing exceptions.
+- Places: bot/scripts/threadsift.sh:31–37, src/http/app.ts:15–27, src/targets/node/index.ts:7,22, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, roadmap.md:27. Update smoke/saved-item.ts:24, test-worker/built-worker.test.ts:121, test/bot-script-links.test.ts:49 and test/bot-bookmark-sync-harness.ts:31.
+- Proof: The installed script still requires the rewrite today. It maps exactly /api/items, /api/items/batch and /api/topics to the same handlers the current contract uses. The bookmark window has a separate live route (src/features/paste/http/bookmark-window-route.ts:22), so leave it alone. Unmapped obsolete paths go through ordinary routing.
+- Needs a step first: Update all Instances to support v1, release the changed script with regenerated pins, install it and verify the owner’s Bot before withdrawing aliases. Pause sync during any gap.
+
+### H10-6 Tidying disguised as Proposals
+- Kind: removal
+- Remove kindForBot on both task delivery paths and teach the skill tidy. Drop proposals, topic_overview, topic_proposals and disagreement_proposals from the skill.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61–62, test/bot-kinds-apply.test.ts:34–38, docs/architecture/ai-tasks-and-providers.md:36, roadmap.md:27.
+- Proof: The stored work is tidy. Only the skill’s allowlist forces this translation, and the other three removed task names have no producer. Keep the unknown-kind refusal.
+- Needs a step first: Finish outstanding tasks and pause dispatch. Release and save the updated library skill in chat, verify it is enabled, switch both Instance paths and resume. A routine can stage the new skill without activating it (docs/architecture/extension-and-threadsift-bot.md:37).
+
+### H10-7 Closed task of a vanished kind
+- Kind: removal
+- Retire the synthetic topic_proposals case that requires a bot to clean up a task of an earlier build.
+- Places: test/bot-task-route.test.ts:128–132.
+- Proof: It rewrites a task by SQL to manufacture a removed kind. A current failed task still needs the ordinary 409 behavior covered at test/bot-task-route.test.ts:101. Keep closure checks before dispatch (src/features/ai/core/ai-task-read.ts:30) and invalid-kind handling.
+- Needs a step first: none for the test.
+
+### H10-8 Summary in the bot’s supplied Digest
+- Kind: removal
+- Delete the example summary and the old Summary part of the compatibility fixture. Retain the checks on the surviving lines and Tags.
+- Places: bot/skills/threadsift/SKILL.md:121, test/library.test.ts:134–143, roadmap.md:27, migrations/0002_one_digest.sql:103–105,151,204–208.
+- Proof: 71e9f1fc retired Summary. SuppliedDigestSchema (src/core/contract/digest-schema.ts:27) strips the unknown property and the Reader has only Key points and comment lines. The old SQL cleanup belongs in the one-time conversion.
+- Needs a step first: Convert stored task, verification, Digest and search data once, preserving owner records. Regenerate the bot release and activate its new skill.
+
+### H10-9 Old Key point limits
+- Kind: unsure
+- The 12-point, 1,200-character envelope survives for supplied and stored Digests, including Restore.
+- Places: src/core/contract/digest-schema.ts:9–16,29,54, src/features/backup/core/restore-digest-cells.ts:27,36, test/library.test.ts:134–143.
+- Proof: 71e9f1fc explicitly kept longer answers for earlier callers. Publication fits five points of 200 code points (src/features/digest/core/fitted-digest.ts:39–50). However, today’s external Paste and X intake can still supply longer lists (src/core/contract/save-wire.ts:10, src/core/contract/x-intake-contract.ts:31), and src/core/digest-state/supplied-digest.ts:106 stages them before fitting. Narrowing all schemas could reject current staged rows. Check whether wider intake is intentional separately from the published form.
+- Needs a step first: Inspect stored and pending Digests and convert oversized old published rows. Preserve the current fitting rules and count Unicode code points when evaluating a tighter bound.
+
+## Looked old but stays
+
+- The bookmark window, previousUpdatedAt and 404 for a first sync handle moved bookmarks, concurrent runs and a genuinely empty Instance (bot/scripts/threadsift.sh:180–203, src/features/paste/core/bookmark-window.ts:27). d912940c removed the single-ID bootstrap of a6bbff8a.
+- Look initialization can still recover a browser-only choice. A long pending key can exceed the storage quota while the shorter cache write succeeds and the network write fails. A reload can then find a missing server key (web/src/look/look-queue.ts:193–200,218–231, web/src/look/use-settings.ts:121–122, web/src/look/look-storage.ts:46–54). Keep conflict-safe insertion and offline replay.
+- Strict refusal of retired Styles tests invalid input (test/look-routes.test.ts:27). Atkinson Next still supplies Marker (design/system/styles/marker.css:60).
+- Article word counts still decide image extraction for supplied and fetched pages (src/core/kernel/article.ts:84–86,142,154). The stored reading-time count is gone.
+- Paid X writes require all three prior limits (src/core/contract/x-api-contract.ts:72). Spend counters still feed usage reporting (src/features/x/core/x-api-usage.ts:58–66). The old/recent split handles a timed-out X job.
+- Release wake and manifest readiness support ordinary updates when the tag follows main, including paused sync (bot/README.md:19,29, src/features/ai/core/bot-release-wake.ts:58–66). Keep downgrade refusal, staged-skill recovery and integrity checks.
+- The separate setup skill and routine creation address observed template limitations (bot/README.md:9–11). The Settings ping and Bot setup task exercise different paths (bot/setup.md:16).
+- Delete-scope refusal still protects an existing supplied X thread (test/bot-script-links.test.ts:126). Reddit pages can still be refused as supplied pages (src/core/contract/supplied-page.ts:34).
+- Restore migration and layout mismatch checks reject incompatible input (docs/architecture/export-backup-and-restore.md:36). The old optional progress key, combined Topic count and file-wait UI no longer survive.
+
+## Covered
+
+Read the full messages of all 90 H10 commits from 180e0781 through 7083b4b0. Checked the current tree at d87f10a4efd9d31225bddd3fbb5e70bf36aca144 against those changes, including the roadmap rewrites, design and brand replacements, Reader and library UI, Look and browser persistence, access and demo, Import, Extension, X reading and checks, Digest, Export and Restore, bot sync, setup, release, tools and smoke fixtures. Checked later removal history including d912940c and 71e9f1fc. The old Provider comparison record, X API hold and provenance flag, digest_failed, former numbered migrations and old Bot setup instructions for an Instance without the page did not survive the searches.
+
+Static history and reference review only. The first combined message output was cut, so I read the missing span in smaller batches with overlap. A search including the historical docs/spec.md path failed for that path. Current docs and code were searched separately. The assigned output folder is outside Git, so path-claims could not check it. No live data, installed client or queue state was examined.

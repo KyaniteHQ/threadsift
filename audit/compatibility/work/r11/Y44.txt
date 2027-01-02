@@ -1,0 +1,114 @@
+# Y44
+
+### Y44-1 `kindForBot`: a Tidying goes to the bot under the name of a removed kind
+- Kind: removal
+- What / which older thing it serves: `readableTask` and the webhook send the job kind `tidy` as `proposals`. It serves only the Grok Bot's installed skill, which knows the kind of the removed Proposals and refuses `tidy`.
+- Places: `src/features/ai/core/ai-task-read.ts:7`, `:38`; `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10`, `:62`; test `test/bot-kinds-apply.test.ts:38`; doc `docs/architecture/ai-tasks-and-providers.md:36`; skill `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` are old there; `tidy` is missing); `roadmap.md:27` plans the removal
+- Proof: no job kind `proposals` exists (`src/core/contract/job-contract.ts:7`), and the function renames only `tidy`. The doc gives the reason itself: "because its installed skill refuses a kind it does not know". It came with commit d33f7b97. Once the skill names `tidy`, the kind can go out as it is stored.
+- Needs a step first: yes. Publish a bot release whose skill lists `tidy`, and let the owner's Bot install it. Otherwise it answers `unsupported-kind` to every Tidying. Let no Tidying be open during the switch.
+
+### Y44-2 Rules for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: deny rules, a test row, ignore lines and doc sentences for `design/prototype/data.json` and `design/prototype/img/`. They protect the local data of a prototype whose tracked files were deleted.
+- Places: `test/dev-server-files.test.ts:18`; `vite.web.config.ts:21-22`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:88` (first half of the sentence; "all fetched content stay out of git" stays); `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: commit d320395e (24 December, "delete the tracked files of the old design prototype") removed the last tracked files. `git ls-files design/prototype` is empty, and no code, tool or test reads or writes the folder; the only mentions are these rules. The other private paths in the same lists are current and stay.
+- Needs a step first: yes. The owner deletes or moves `design/prototype/` in every checkout of his. The two ignored paths can still hold his real saves, which `git add` or a dev server would otherwise expose.
+
+### Y44-3 Doc line about `turndown` and `domino`, and their two direct dependencies
+- Kind: removal (the doc line), unsure (the dependencies)
+- What / which older thing it serves: the sentence "The Worker build points `turndown` and `domino` at their Node builds" describes the aliases of the earlier own Worker build.
+- Places: `docs/architecture/fetchers.md:21`; `package.json:36` (`@mixmark-io/domino`), `package.json:51` (`turndown`), with their lock entries `pnpm-lock.yaml:220`, `:265`
+- Proof: commit 3e2dc7b1 (Cloudflare Vite plugin) deleted both aliases. No config, tool or source file names either package now; `package.json` and this line are the only mentions outside the lock file and the changelog. `turndown` still reaches the build through `defuddle` (`src/core/kernel/article-extractor.ts:1`), and `turndown` brings `domino` (`pnpm-lock.yaml:7638-7640`), so the direct entries look like leftovers of the aliases. I did not build without them.
+- Needs a step first: none for the line. For the dependencies: remove them, build the Worker and check that an article still comes out as Markdown there.
+
+### Y44-4 Guarded cursor write: `import.previous` with `import.previousUpdatedAt`
+- Kind: unsure (likely removal)
+- What / which older thing it serves: the compare-and-set branch for a generic import cursor. It was made for the web app's Import page, which is gone.
+- Places: `src/features/paste/core/import-cursor.ts:28` (the `+ 1` of `moved`), `:30` and `:36-45`; `src/core/contract/import-contract.ts:25-30`, `:38`; description `src/features/paste/http/batch-routes.ts:41`; `src/features/paste/http/import-route.ts:26`; test `test/batch.test.ts:37-51`, `:161-179`
+- Proof: commit 681bacbc added it because "the Import screen sends the updatedAt of the cursor it read before each batch". Commit 623d12bd deleted `web/src/import/`. Today the web app sends only links (`web/src/paste/batch-api.ts:23`) and so does the bot (`bot/scripts/threadsift.sh:237`). The bot's own `previousUpdatedAt` (`:203`) belongs to the bookmark window, a different table and route. What speaks for keeping it: the description of `POST /api/v1/items/batch` offers it to any agent. But the time it needs comes only from `GET /api/imports/{name}`, which the agents' document (`/api/v1/` only, `src/http/served-document.ts:84`) leaves out.
+- Needs a step first: the owner confirms that no script or agent of his sends `import.previousUpdatedAt`.
+
+### Y44-5 The whole generic import cursor
+- Kind: unsure
+- What / which older thing it serves: the `import` field of a batch, `GET /api/imports/{name}` and the table `imports`. The sender in the product was the removed Import page.
+- Places: `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:284-288`; `src/core/contract/batch-wire.ts:17`, `:21` (`"import"`), `:33`; `src/core/contract/import-contract.ts:5-7`, `:11-38`, `:64`, `:68-72`; `src/features/paste/http/import-route.ts`; `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151-156`; tests `test/batch.test.ts:25-51`, `:77`, `:84`, `:161-190`, `:205`, `:218`
+- Proof: nothing in `web/`, `extension/`, `bot/` or `skills/` sends `import` or reads `/api/imports/{name}`; only tests do. The web app reads only `results` of the answer, so its `import: null` has no reader there. Against removal: `/api/v1/items/batch` documents the field to agents as a place for "a text of yours", which is a feature of today's API that an outside routine may use.
+- Needs a step first: the owner decides whether agents keep this feature. If not, the table goes with the next baseline, and an Export made before that no longer fits. `bookmark_window`, its route and the bot's use of it stay.
+
+### Y44-6 `unsupported` when the bot reads a task
+- Kind: unsure
+- What / which older thing it serves: the 400 `unsupported-task` of `GET /api/ai-tasks/{id}` for an open task whose kind or context this build does not know, which is a task that another build opened.
+- Places: `src/features/ai/core/ai-task-read.ts:22`, `:32-34`; `src/features/ai/http/ai-task-routes.ts` (the 400 of `readRoute` and `case "unsupported"` in its handler); `src/features/ai/core/bot-task-kinds.ts:21-23`, `:32` (the `null`); test `test/bot-task-route.test.ts:128-141` ("a closed task of a kind that is gone", kind `topic_proposals`)
+- Proof: every task of today has a purpose other than `work` (answered by `sample`), a kind of `BotTaskKinds.work`, or `x_intake`, and its context is written by the schema that reads it. So from empty storage only a damaged row reaches the branch. It can count as a plain refusal of an unreadable row, and `kind` is an unchecked text column, so the code needs some answer there. The test serves only the removed kind: commit f83b25e0 added it with the removal of Proposals. The `unsupported` of the two answer routes stays, because a task sent to the wrong route reaches it.
+- Needs a step first: no open bot task of an older build, so let the open tasks end or stop the Instance before the update.
+
+### Y44-7 A stored X check goes on without a Digest it cannot read
+- Kind: unsure
+- What / which older thing it serves: a Digest text in `x_verifications.digest` that does not fit today's schema is dropped silently and the check goes on. Only a row written by a build with another Digest form, or a damaged row, has such a text.
+- Places: test `test/x-verifications.test.ts:114-126`; `src/core/x-verifications/x-verification-read.ts:42`; `src/core/digest-state/supplied-digest.ts:26-28`
+- Proof: `queuedVerification` (`src/features/x/core/x-verify-store.ts`) stores the Digest that the same schema just accepted, so today's build never writes an unreadable one. Unlike the thread and the verdicts, which make the row `unreadable`, this is tolerance and not a refusal. I found no commit that names an older form as the reason. If it goes, let an unreadable Digest make the row `unreadable` like the other two columns.
+- Needs a step first: no X check that an older build started may be open.
+
+## Looked old but stays
+- `GET /share` (`src/features/paste/http/share-routes.ts:80`): the manifest sends only POST, but GET was designed from the first commit (9bc35fc5) as an arrival that writes nothing and fills the paste box, for an address opened by hand or by another site.
+- `test/restore-finish.test.ts:87` "its old Digests start no Tidying": Digests from the Export, not from an old build; `claimingRun` in `restore-finish.ts` is needed for it.
+- `test/x-verifications.test.ts:96-112` (a thread without `images`): an example of a damaged row that is refused as `unreadable`, with no special recognition of an old form.
+- `ShownLibrary = string | null` (`src/core/library-hold/library-identity.ts:10`): `null` is a caller with an agent token (`src/http/route-input.ts:21`), not an old client; an owner call without the header gets 412.
+- `cursorWrite` with `previous` absent or null (`import-cursor.ts:30-34`): two current forms of the API field, as long as Y44-5 stays.
+- `label`, `runs` and `efforts` as optional fields, and the source `fixed` (`AiModelFields.tsx`): Codex and Claude Code can leave them out, and `fixed` is the list when the program names no models.
+- `commentsRead === null` (`src/features/item/core/item-detail.ts:25`): a Digest that a caller supplied has no count (`digest-publish.ts:112`).
+- `task.context ?? ""` (`ai-task-read.ts:32`): the column is null for tasks that need no context.
+- `itemTagsRemoved` without a condition (`item-tags.ts:11`) and `assertPublicHost` without `own` (`public-host.ts:12`): both forms have a caller today.
+- `listed: null` (`use-reader-controls.ts:17`): the list is still loading.
+- `previousRun` and the kept cursor of the X check (`x-check-manual.ts:40-44`): the previous run of the same build, continued after `over-limit`.
+- `wake: NOTHING` and `fetchers: []` (`src/targets/worker/ports.ts:67`, `:79`): the real difference of the Cloudflare target.
+- `docs/private/` in `test/dev-server-files.test.ts:17`: a current private folder (`AGENTS.md:92`).
+- `stroke-5.svg`: the mark of Topic colour 5 (`design/system/styles/marker.css:172`).
+- The class names and data attributes in `library-layouts.css`: components of today set each of them.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/settings/AiModelFields.tsx` read
+- `~/.cache/threadsift-compat/src/src/core/kernel/parsed-json.ts` read
+- `~/.cache/threadsift-compat/src/src/features/source/core/details.ts` read
+- `~/.cache/threadsift-compat/src/test/restore-finish.test.ts` read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-fixtures.ts` read
+- `~/.cache/threadsift-compat/src/src/core/compose/sweep-cleanups.ts` read
+- `~/.cache/threadsift-compat/src/src/core/kernel/database.ts` read
+- `~/.cache/threadsift-compat/src/test/search-marks.test.ts` read
+- `~/.cache/threadsift-compat/src/docs/architecture/fetchers.md` read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-read.ts` read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-detail.ts` read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/item-tags.ts` read
+- `~/.cache/threadsift-compat/src/docs/architecture/security-model.md` read
+- `~/.cache/threadsift-compat/src/test/worker-adapters.test.ts` read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-settings-load.ts` read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-manual.ts` read
+- `~/.cache/threadsift-compat/src/test/request-limits.test.ts` read
+- `~/.cache/threadsift-compat/src/web/src/store/reading-order.ts` read
+- `~/.cache/threadsift-compat/src/web/src/store/use-return-focus.ts` read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-reader-controls.ts` read
+- `~/.cache/threadsift-compat/src/src/core/library-hold/library-identity.ts` read
+- `~/.cache/threadsift-compat/src/test/x-verifications.test.ts` read
+- `~/.cache/threadsift-compat/src/test/zip-directory.test.ts` read
+- `~/.cache/threadsift-compat/src/src/core/kernel/public-host.ts` read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-5.svg` read
+- `~/.cache/threadsift-compat/src/src/core/contract/time-units.ts` read
+- `~/.cache/threadsift-compat/src/tools/answer-json.ts` read
+- `~/.cache/threadsift-compat/src/src/targets/worker/ports.ts` read
+- `~/.cache/threadsift-compat/src/src/core/compose/delete-item.ts` read
+- `~/.cache/threadsift-compat/src/web/src/library/library-layouts.css` read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-passage-writes.ts` read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingsSection.tsx` read
+- `~/.cache/threadsift-compat/src/test/job-endings.test.ts` read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderPane.tsx` read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/import-cursor.ts` read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-key-activation.ts` read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/share-routes.ts` read
+- `~/.cache/threadsift-compat/src/src/core/kernel/batches.ts` read
+- `~/.cache/threadsift-compat/src/test/waiting-fixtures.ts` read
+- `~/.cache/threadsift-compat/src/test/batch.test.ts` read
+- `~/.cache/threadsift-compat/src/web/src/library/SortSelect.tsx` read
+- `~/.cache/threadsift-compat/src/test/bot-skills.test.ts` read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRow.tsx` read
+- `~/.cache/threadsift-compat/src/test/dev-server-files.test.ts` read
+- `~/.cache/threadsift-compat/src/web/src/access/PasskeySignIn.tsx` read

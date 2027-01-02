@@ -1,0 +1,139 @@
+### V27-1 Screenshot exemptions for absent classes
+- Kind: removal
+- Drop `.prose` and `.cm-text` from `savedText`. Keep `blockquote` and the sentence test.
+- Places: tools/screenshots/measure.ts:42,112
+- Proof: Only tools/screenshots/shoot.ts:210,217 enables target checks. Neither class occurs in the current app or shared design system. The former prototype kit used `.cm-text` (removed in d320395e), and 4cf0345f introduced these selectors in the screen tool. Real quotes render at web/src/reader/XQuote.tsx:23.
+- Needs a step first: none
+
+### V27-2 Unread name on every write graph unit
+- Kind: removal
+- Remove `Unit.name` and the name argument of `Reader.added`, including the extra member name construction.
+- Places: tools/checks/writes/write-graph.ts:26,291,304,311,315
+- Proof: The consumers in tools/checks/writes/check-stored-state.ts:27 and test/stored-state-rules.test.ts:20 pass units to rules that use the map key for identification, exemptions and diagnostics (tools/checks/writes/stored-state-rules.ts:102,135,157,180,207,241). No rule reads the separate name. Keep qualified IDs, call names and import targets.
+- Needs a step first: none
+
+### V27-3 Unreachable loop source for awaited writes
+- Kind: removal
+- `listedIn` can never supply an iterable to `startedBy`.
+- Places: tools/checks/writes/write-findings.ts:390,395,434
+- Proof: The positive branch requires a binding in the left declaration of a for-of loop. tools/checks/writes/source-model.ts:152,211,293 only resolves direct block or program declarations, exports and function parameters. It never registers the loop header. Keep array traversal for Promise combinators at tools/checks/writes/write-findings.ts:409.
+- Needs a step first: none
+
+### V27-4 Unreachable loop source for tested rows
+- Kind: removal
+- Remove the for-of fallback for an absent initializer in `boundByDeclaration`.
+- Places: tools/checks/writes/tested-findings.ts:850,864,915–919
+- Proof: Both callers use the declaration returned by `named` at line 840. The same binding lookup as V27-3 cannot supply a loop header. Keep the null result for a declaration without an initializer.
+- Needs a step first: none
+
+### V27-5 Empty moves and absent table after filtering
+- Kind: removal
+- The empty table name in the tested-column message and the zero-move branch in `movesWith` are unreachable.
+- Places: tools/checks/writes/tested-findings.ts:138,227
+- Proof: `unnamed` returns no columns for a null table at lines 182–188. Line 195 requires a matching move from the same immutable list before passing each column to `movesWith` at line 234. Preserve those first checks.
+- Needs a step first: none
+
+### V27-6 Call helpers that never receive other expressions
+- Kind: removal
+- Narrow helper inputs and drop impossible non-call branches. `columnsAsserted` also always starts with an empty environment and zero hops.
+- Places: tools/checks/writes/tested-findings.ts:80,424,439,470,505,650,738
+- Proof: Lines 423–429,629–635,715–729 dispatch only calls to `columnsAsserted`, `columnsOfCallback`, `columnsAnswered`, `chainedResults` and `answeredRows`. Both callback sites require a matching member name (tools/checks/writes/source-model.ts:87). All callers of `passed` at lines 445,654,748,1022 also require a resolved call. Keep recursive depth limits elsewhere.
+- Needs a step first: none
+
+### V27-7 Pattern misses after successful binding
+- Kind: removal
+- The absent parameter, mismatched identifier, absent or null array element and non-object destructuring exits cannot fire.
+- Places: tools/checks/writes/tested-findings.ts:881,937,948,973
+- Proof: tools/checks/writes/source-model.ts:93,152,293 admits a parameter or declarator name only through `namesBound`. Line 878 finds that same parameter and line 945 finds a child containing the same name (holes bind nothing). Assignment patterns preserve the name and line 960 dispatches only object patterns. Keep other unsupported-pattern exits.
+- Needs a step first: none
+
+### V27-8 Missing property after dotted column construction
+- Kind: removal
+- The empty property default in `beyondKeys` cannot be selected.
+- Places: tools/checks/writes/tested-findings.ts:809
+- Proof: For line 609, lines 585 and 831 concatenate table, dot and property. For lines 790 and 803, line 782 already requires a dot. Splitting either input always yields a second string.
+- Needs a step first: none
+
+### V27-9 Wrong node kinds after indexing by kind
+- Kind: removal
+- Drop the second node-kind checks once `nodesOf` exposes its precise result type.
+- Places: tools/checks/writes/tested-findings.ts:121 and tools/checks/writes/write-findings.ts:701,735,955,971,986
+- Proof: tools/checks/writes/source-model.ts:226–240 indexes each node by its actual type. The three function buckets exactly match `isFunction` at line 73. The other loops ask for the very kind they recheck. Keep body, object ownership, method and await tests.
+- Needs a step first: none
+
+### V27-10 Missing receiver after matching a method
+- Kind: removal
+- The non-member paths after a continuation, a `.then` or any named method match cannot run.
+- Places: tools/checks/writes/write-findings.ts:415,958 and tools/checks/writes/write-graph.ts:719
+- Proof: tools/checks/writes/source-model.ts:87 returns a name only for a member expression. The empty substitute at tools/checks/writes/write-findings.ts:406 cannot match the continuation regex. Line 955 already excludes everything except a named then.
+- Needs a step first: none
+
+### V27-11 Null column list after rejecting nulls
+- Kind: removal
+- Drop the empty-array substitute inside `together`'s flatMap.
+- Places: tools/checks/writes/write-findings.ts:302
+- Proof: The preceding `some` returns null for the entire result if any part is null. The inputs are arrays of column lists or null built at lines 199–270. Keep the empty-input distinction at line 300.
+- Needs a step first: none
+
+### V27-12 Missing graph units and disappearing resolved targets
+- Kind: removal
+- The query traversal cannot need empty uses or mentions for a missing unit. The second lookup of a resolved table and missing-module or missing-binding branches for resolved constants are also redundant.
+- Places: tools/checks/writes/write-graph.ts:282–283,519,682–690
+- Proof: Lines 230–249,291–305,328 register each held name and member before traversal. Edges come from registered members or successful `found` lookups (lines 305,355,748–755). Lines 506–519 resolve the same unshadowed name twice against immutable modules. Line 710 passes only `found` results to `constantNames`, which handles null first. Keep unknown identifiers and cycle handling.
+- Needs a step first: none
+
+### V27-13 Non-property after filtering member keys
+- Kind: removal
+- The second non-property arm in `memberKeys` always goes unused.
+- Places: tools/checks/writes/write-graph.ts:550–551
+- Proof: Line 545 admits only properties to `chosen`. Keep the unknown-column result for an empty selection.
+- Needs a step first: none
+
+### V27-14 Empty SQL verb
+- Kind: removal
+- Remove the empty default for the captured write verb.
+- Places: tools/checks/writes/write-graph.ts:642
+- Proof: Every match of `RAW_WRITE` at line 91 includes insert, update or delete in capture one. Capture two may be absent for an interpolated table and still needs its branch.
+- Needs a step first: none
+
+### V27-15 Null content of a text node
+- Kind: removal
+- The empty text substitute after the text-node check is unreachable.
+- Places: tools/screenshots/measure.ts:137
+- Proof: The left operand requires a DOM Text node. Its textContent is its string data even when empty. Keep the whitespace test.
+- Needs a step first: none
+
+### V27-16 Missing single changelog match
+- Kind: removal
+- Only the extra undefined tests for `start` and `only` are dead.
+- Places: tools/release-changelog.ts:37,57
+- Proof: Lines 20–21 and 52–55 flatMap lines into dense arrays of numeric offsets or objects. Exactly one match guarantees a defined first member. Keep both length checks and errors for missing or duplicate headings, and the optional headline.
+- Needs a step first: none
+
+## Looked old but stays
+
+- web/src/look/look-api.ts:21 can recover a first choice when a pending storage entry fails, a smaller cache update fits and the network write fails. See web/src/look/use-settings.ts:121, web/src/look/look-queue.ts:192,231,265 and src/features/access/core/instance-look.ts:23. Insert-on-conflict protects a concurrent choice.
+- tools/screenshots/session.ts:22 seeds both first paint and pending choices for signed-in sessions. The queue sends pending choices before reading the Instance at web/src/look/look-queue.ts:254.
+- tools/screenshots/measure.ts:34 still handles a failed app mount. tools/checks/check-screens.ts:85–89 measures even after the expected landmark times out.
+- tools/readme-images/frame.ts:29 uses automatic and explicit sizing for different current compositions at tools/readme-images/render.ts:32–42.
+- tools/test-scratch.ts:18 cleans up after interrupted current runs. The tmpdir fallback covers absent, small or unwritable shared memory.
+- vitest.config.ts:13 intentionally discovers several test naming patterns (157ee3cf). The JUnit path at line 8 is set by .github/workflows/check.yml:60.
+- test/batch-results.test.ts:35 covers current calls with an extra guard at src/features/item/core/notes.ts:78 and without one at src/features/backup/core/export-start.ts:24.
+- tools/checks/writes/tested-findings.ts:15 recognizes live concurrency columns at src/core/schema/item-tables.ts:52,98. General syntax recognition in the lints also covers new edits under review.
+
+## Files
+- ~/.cache/threadsift-compat/src/tools/checks/writes/tested-findings.ts — read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-findings.ts — read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-graph.ts — read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-rules.ts — read
+- ~/.cache/threadsift-compat/src/tools/readme-images/build.ts — read
+- ~/.cache/threadsift-compat/src/tools/readme-images/frame.ts — read
+- ~/.cache/threadsift-compat/src/tools/release-changelog.ts — read
+- ~/.cache/threadsift-compat/src/tools/repository.ts — read
+- ~/.cache/threadsift-compat/src/tools/screenshots/measure.ts — read
+- ~/.cache/threadsift-compat/src/tools/screenshots/session.ts — read
+- ~/.cache/threadsift-compat/src/tools/screenshots/sheet.ts — read
+- ~/.cache/threadsift-compat/src/tools/test-scratch.ts — read
+- ~/.cache/threadsift-compat/src/vitest.config.ts — read
+- ~/.cache/threadsift-compat/src/web/src/look/look-api.ts — read
+- ~/.cache/threadsift-compat/src/test/batch-results.test.ts — read

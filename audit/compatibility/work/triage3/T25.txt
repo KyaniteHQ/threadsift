@@ -1,0 +1,138 @@
+<!-- nearest known entries: T25-5, T25-6, T29-17 -->
+### P08-10 `status` in the answers of Save token and Verify token
+- Kind: removal
+- What / which older thing it serves: The HTTP status of X's refusal is sent with each refusal, and no client reads it. It has been there since the first version of the reader (e6f10e3a).
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`, also through `XApiSaveResponseSchema` and `XApiVerifyResultSchema`), `:180-185` (`refusedXApi`), `src/features/x/core/x-api-token.ts:208,210`
+- Proof: The web reads only `"kind" in result` for Save (`web/src/settings/use-x-token-form.ts:71`) and `result.reason` for Verify (`:129`). Both routes need the owner's session, so no bot, agent or Extension calls them. Save can only answer `secret-missing` with `status: null`. The field must stay on the internal `XApiRefused` value, because the log of the daily usage read uses it (`src/features/x/core/x-api-usage.ts:62`). Only the field in the answer goes. It shows no link to one older client; it is proven unread.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-16, T02-3, T23-5 -->
+### P08-11 The second way to find the saved replies
+- Kind: unsure
+- What / which older thing it serves: When an X Item has no follow-up posts, the reply count is taken from the newest thread version that has any comment, not from the newest version. The form dates from the store shared with Reddit, when `threads.follow_ups` and the comment rows each had their own newest version.
+- Places: `src/features/item/core/stored-x-replies.ts:28-30` (`commented` and the `case`)
+- Proof: Every publish refuses a thread with fewer replies than the saved one (`fewerXRepliesThanStored`, `holdsAtLeast…`), so a newest version with no comments beside an older one with comments cannot come from a fetch. One current path can make it: the Daily check removes every reply of the newest version by id (`x-reply-drop.ts` without a new Digest), while the older version that the Digest covers keeps others. Then `commented` counts replies that the newest version does not have, whereas the same case with a follow-up post counts the newest version. Which result the owner wants decides it: with `latestGeneration` alone, a later read with no replies would be accepted in that case.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-3, T25-5, T10-7 -->
+### P09-2 `created_at` in the fields asked of X for a compliance job
+- Kind: removal
+- What / which older thing it serves: `JOB_FIELDS` asks X for `created_at` of each batch compliance job. No code reads it; no older reader of it was found, so it is dead since its first commit.
+- Places: `src/core/contract/x-compliance-contract.ts:15`
+- Proof: `ComplianceJobSchema` (`:19-27`) has no `created_at`, so Zod strips it from both answers that use `JOB_FIELDS` (`listJobsCall` `:86`, `readJobCall` `:90`). The own job is found by `name` and `status` (`activeOwnJob`, `src/features/x/core/x-check-wire.ts:136`), and the 40-hour limit uses the row's `startedAt` (`x-check-step.ts:140`). The string has been there since 337c131f (#963), whose schema did not read it either. Keep the other five fields, which the schema reads.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-7, T12-2, T25-7 -->
+### P10-5 Reading the whole X post again when a stored place does not fit its text
+- Kind: unsure
+- What / which older thing it serves: Withdrawing a removed post checks that each stored place (`x_posts` start and end) fits the stored text, and otherwise clears the Item and reads it again. Older rows had guessed or empty places (b18827cf and its migration `0020_x_posts.sql`).
+- Places: `src/features/x/core/x-passage.ts:36-40`, `:54-59`, `:69-71`, `:121`, `:127`; `src/features/x/core/x-passage-writes.ts:59`; `src/features/x/core/x-passage-withdraw.ts:37-45`; `test/x-short-link-refetch.test.ts:59-87` (forces `start = 1000000`); `docs/architecture/decisions-and-evidence.md:47`; similar null branch in `web/src/reader/x-quote-lines.ts:12`.
+- Proof: Today's writers (`postWrites`, `xPostsCut`) always store fitting places. What keeps this unsure: the Restore rule (`restore-rules.ts:82-90`) does not compare places with the text, so an altered Export can bring in a misfit, and then the check prevents a wrong cut in a path that must remove content. The refresh path itself stays in any case, because a post whose remaining text is empty also takes it. If removed, a misfit would have to throw or be refused at Restore.
+- Needs a step first: read again the X Items whose places were stored before the single baseline (d912940c, #1400).
+
+<!-- nearest known entries: T25-13, T03-4, T23-6 -->
+### P11-2 Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: the database stores why a Highlight has no place, `gone` or `ambiguous`. That difference was for the field `reason` of the Highlight answer, which no longer exists.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18,89` (`Anchor`, `anchorIn`), column `src/core/schema/highlight-tables.ts:20`
+- Proof: commit d912940c removed `HIGHLIGHT_REASONS` and `reason: z.enum(HIGHLIGHT_REASONS)` from the answer, because no reader used it. Since then every reader asks only for `attached` or not: `src/features/item/core/highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34`, `src/features/item-note/core/item-files.ts:86`, `restore-rules.ts:64`. One place tests `gone`: `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`). It also needs empty text on both sides and `hint > 0`, and only `reanchoredPost` (same file, line 140) writes that state, always as `gone`; `postAnchor` then keeps it `gone`. So an `ambiguous` row behaves the same when it is stored as `gone`. The tie itself is real and must still end without a place; only its separate name goes. No test names the value.
+- Needs a step first: convert once, `update highlights set status = 'gone' where status = 'ambiguous'`. Take a new Export afterwards, because older ones can hold the value.
+
+<!-- nearest known entries: T25-7, T25-7, T24-5 -->
+### P11-6 A stored place of an X post that does not fit the text
+- Kind: unsure
+- What / which older thing it serves: when `x_posts.start` or `length` does not fit, the whole Item is cleared and fetched again instead of cutting out the one gone post. It was written for Items stored before the table `x_posts`, which had no places.
+- Places: `src/features/x/core/x-passage.ts:32-41` (the null of `spansOf`), `:54-59` (the null of `quotedEdit`, with `startsQuoted`), `:69-71` (the null of `followUpEdits`), `:121,127`; `src/features/x/core/x-passage-writes.ts:59`; kept alive by `test/x-withdraw-rows.test.ts:130-134` and `:205-211` (`misplaced`) and by a sentence in `docs/architecture/decisions-and-evidence.md:47`
+- Proof: until d912940c the doc gave the only reason: "An Item stored before that table has no places, so a gone quoted post or follow-up clears the whole Item". That commit made the columns NOT NULL, said that removing a post "never has to guess", and changed the test from `start = null` to `start = 1000000`, set by SQL. I found no writer that makes a misfit: `postRows` counts both numbers on the text stored with them, `storeMedia` moves them with each picture edit, and `passageCut` moves them with each cut. Why unsure: `X_POST_RULE` (`src/features/backup/core/restore-rules.ts:82`) checks that the numbers are whole but not that they fit the text, so a damaged or edited zip can restore a misfit. The code is then a check of corrupt input. The caller's branch for `null` stays in any case: `passageWrites` also returns null when the text file is missing (`x-passage-writes.ts:96`).
+- Needs a step first: if removed, refresh every X Item whose row came from the old conversion, or start from a library whose places all come from today's build.
+
+<!-- nearest known entries: T25-13, T02-6, T01-4 -->
+### P12-1 The Highlight status `ambiguous` beside `gone`
+- Kind: removal
+- What / which older thing it serves: A Highlight that lost its place is stored as either `gone` (words missing) or `ambiguous` (words found more than once). Only the lost-Highlight Proposals kept that difference, as their `reason`; the reason went in b18827cf (#1092) and the Proposals themselves in f83b25e0 (#1435).
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18` and `:89` (`Anchor`, `anchorIn`), stored through `src/features/item/core/highlight-places.ts:77` (`placeOf`), column `src/core/schema/highlight-tables.ts:20`; the value list is also walked by `test/restore-row-rules.test.ts:60`
+- Proof: Today's build does write `ambiguous`, but nothing tells it from `gone`. Every reader asks only "attached or not": `highlights.ts:66` (answers `unattached` for both), `highlights-page.ts:87` (`found`), `item-files.ts:86` (`found`), `highlight-save.ts:39`, `HIGHLIGHTED_COMMENT`. The Reader text covers both cases in one sentence (`NOT_FOUND`: "missing or appears more than once"). The one place that names `gone`, `placeWithdrawn` (`highlight-places.ts:38`), needs an empty prefix and suffix with `hint` above 0, which only `reanchoredPost` writes, and it writes `gone` itself. `anchorsHold` only compares the stored value with itself. The logic that refuses to guess between two places stays; only the separate stored word goes, so `anchorIn` answers `gone` there. At b18827cf^ `HIGHLIGHT_REASONS = ["gone", "ambiguous"]` was the list of Proposal reasons.
+- Needs a step first: change stored rows from `ambiguous` to `gone` in the one-time conversion (`update highlights set status = 'gone' where status = 'ambiguous'`) and take a new Export. An Export and a Restore judge the column by this list, so a row left behind would be refused. There is no CHECK on the value in the database.
+
+<!-- nearest known entries: T25-14, R1-T25-4, T07-4 -->
+### P12-4 The `aliases` line in the front matter of an Item note
+- Kind: unsure
+- What / which older thing it serves: Each Markdown note in an Export carries `aliases: ["<title>"]`, a property that Obsidian reads. It was added for the copy in an Obsidian vault, which 11b9f845 (#1434) removed.
+- Places: `src/features/item-note/core/item-note.ts:71-73` (`frontMatter`); test text `test/item-note-format.test.ts:14`
+- Proof: The notes of the Export (#398) had no such line. f08217b5 (#562) added it with the reason in its doc: the vault file was named `note-<Item id>.md`, so the alias gave the note its title. Only the vault used names with the id; the Export names the file after the title (`noteFileName`) and puts the title in the `# ` heading. Nothing in the repository reads the line, and Restore does not read the notes. The doubt: an owner who opens an unpacked Export in Obsidian can still find a note by its exact title, because the file name holds only a shortened, lower-case form. No doc or test states that as a wanted feature, and `roadmap.md:93` names an Obsidian copy only among the later ideas that the owner has not promoted.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T25-3, R1-T25-2, T16-5 -->
+### P14-3 `ai_tasks.status` and `status` in the answer for a refused AI
+- Kind: removal
+- What / which older thing it serves: The HTTP status of a refusal, stored on the task and sent to the browser. It is left from the Providers that were called over HTTP (removed in 6a584e54, #1439).
+- Places: column `src/core/schema/ai-task-tables.ts:21`; `Setting` and `Failure.status`, `status:` in `failed`, `completedAiTask`, `abandonedBotTasks` (`src/core/ai-tasks/ai-task-lifecycle.ts:54,57,83,150,185` and the constants `:59,:61`); `AiRefusedSchema.status` on the wire (`src/core/contract/ai-contract.ts:45`, in the answers of `PUT /api/settings/ai` and `POST /api/settings/ai/verify`); `task.status` in `src/features/ai/core/bot-verify-wait.ts:96`; `verify-model.ts:42`; `failedSend` in `bot-task-send.ts`; tests `test/ai-task-lifecycle.test.ts:158-159` and the `status: null` inputs, `test/bot-task-rows.ts`.
+- Proof: The only reader of the column is `refusalOf` in `bot-verify-wait.ts:96`, which puts it into the answer of Verify. No caller uses it there: `refusalText` in `web/src/settings/use-ai-form.ts` takes only `reason` and `levels`, `resultOf` in `grok-bot-task-test.ts` takes only `reason`. No other SQL reads `aiTasks.status`.
+- Stays: the number in memory between a CLI executor and `retriesAi` (`ai-contract.ts:67`): a `no-json` with a status (Claude Code reports 400 or 422) is not tried again. It can stay a field of the internal type only.
+- Needs a step first: none beyond the schema conversion.
+
+<!-- nearest known entries: R1-T25-3, R1-T25-2, T25-5 -->
+### P15-4 `status` of an AI refusal in the answers and in `ai_tasks`
+- Kind: removal
+- What / which older thing it serves: The HTTP status of a refused AI call is stored in `ai_tasks.status`, read back for Verify and sent to the browser, where nothing reads it. No older reader was found; it is dead by use.
+- Places: API field `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema.status`), `src/features/ai/core/verify-model.ts:42`; column `src/core/schema/ai-task-tables.ts:21`; writes in `src/core/ai-tasks/ai-task-lifecycle.ts` (`Failure.status`, `failed`, `abandonedBotTasks`, `completedAiTask`), `src/features/ai/core/guarded-outcome.ts:41`, `src/features/ai/core/bot-task-send.ts:45`; only read `src/features/ai/core/bot-verify-wait.ts:96`
+- Proof: The single reader of the column is `refusalOf`, which passes it into the Verify answer. The web app uses `reason` and `levels` only (`web/src/settings/use-ai-form.ts:38-43`), the test of the Grok Bot uses `verdict.reason` only (`grok-bot-task-test.ts`), and the routes are owner-only. Logs take the status from the live answer (`grok-bot-send`, `grok-bot-ping`), not from the row. KEEP the status in memory: `retriesAi` (`ai-contract.ts:66-67`) decides by it whether `no-json` is tried again, so `AiRefused` needs it as an internal type, not as a wire field or a column. `BotSend.status` (`bot-task-send.ts:51`) is unread as well.
+- Needs a step first: none for the field; the column goes with the new single baseline
+
+<!-- nearest known entries: T25-10, R1-T21-1, T21-3 -->
+### P15-11 Guide paragraph for npm 12
+- Kind: unsure
+- What / which older thing it serves: The guide tells what to do "On npm 12". The container's Node line (26.15) brings npm 11.
+- Places: `docs/guides/providers.md:60`
+- Proof: `.node-version` is 26.15.0, which ships npm 11.21.3 (run locally), and the image is `node:26-slim` by digest (`Containerfile:1`). The npm inside that digest was not inspected. The paragraph is reached only if the image has npm 12 or if the owner installed npm 12 into the volume. It prepares for a later version of an outside program, not for an older Threadsift.
+- Needs a step first: run `npm --version` in the current image. With 11 the paragraph has no reader yet; with 12 its condition "On npm 12" is always true and only the words of the condition go.
+
+<!-- nearest known entries: T25-11, T16-2, T25-8 -->
+### P20-10 Cutting a stored GitHub wait of more than an hour
+- Kind: unsure
+- What / which older thing it serves: a `github_cooldown` row with a time further than an hour ahead, which builds before commit c245565b (#194) could store.
+- Places: `src/features/github/core/github-cooldown.ts:30-47` (`ceiling` and the update), with `MAX_COOLDOWN_MS` imported at `:14`
+- Proof: the commit says "so a row stored before this change ends within the hour". Every write is now cut to an hour (`src/features/github/core/github-rate-limit.ts:52,57`), so no later build stores a longer one. The same commit names a second cause that still exists: a host clock that is set back after the row was written makes the row look longer than an hour. Without the code, GitHub Items then wait for the size of that clock step, or until the owner saves or removes the token. No test covers either case today.
+- Needs a step first: none (a row from an old build ends by itself or with saving the token)
+
+<!-- nearest known entries: T25-12, T28-12, T13-4 -->
+### P23-8 `excerpt` and `description` in every Item answer
+- Kind: unsure
+- What / which older thing it serves: They filled the Cover of a Grid card without a picture (#924, 76c40453). The new Styles (#1140, 5218ebc4) dropped that Cover.
+- Places: `src/core/contract/item-wire.ts:72-73`; `src/features/item/core/item-view-columns.ts:13`, `:23-24`; `coverExcerpt`, `coverExcerptOfPair` and its cache in `src/features/item/core/cover-excerpt.ts`; `src/features/item/core/cover-sources.ts`
+- Proof: No file in `web/src`, `extension/` or `bot/` reads `item.excerpt` or `item.description`; the repository description in the Reader comes from `repository` of the detail. `git log -S'excerpt' -- web/src` ends with #1140. The CHANGELOG already removed other fields "that the web app, the Extension and the Threadsift bot do not read". Unsure only because `GET /api/v1/items` is also the address for the owner's own agents, and the two fields carry no description there. `firstHighlightLine` in the same file stays, because the list row shows it.
+- Needs a step first: he confirms that no agent or script of his reads the two fields
+
+<!-- nearest known entries: T25-9, T02-3, T23-1 -->
+### P32-5 A page reader branch for links that are not plain links
+- Kind: removal
+- What / which older thing it serves: `detailsOfPage` gives only a title, with `content: null`, when `link.kind` is not `link`. It dates from 2effa494 (6 November), when this reader also fetched pages of Reddit, X and GitHub repositories.
+- Places: `src/features/source/core/details.ts:115` (parameter `link`), `:120`; `:79` (`content: Content | null` in `titleOnly`, which then needs no null); `src/features/fetch/core/page-source-reader.ts:1,36` (`parseLink(address)`); `test/source-rules.test.ts:81`.
+- Proof: The one caller is `pageSourceReader`. `readerOf` (`source-readers.ts:7-11`) gives it an address only when no reader claims it: `redditReader` takes every Reddit source, `xReader` every X status and `githubReader` every `github-repo`. The remaining X and Reddit addresses stop before the fetch (`page-source-reader.ts:27`, `isRedditOrXLink`). `parseLink` gives every other address the kind `link` (`links.ts:219`). So the condition is always false. `isGitHubLink` in `isArticleAddress` stays: a page can redirect to GitHub, and other GitHub pages are plain links.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-15, T29-8, R1-T13-1 -->
+### P33-7 Names lose characters that Unicode has not assigned yet
+- Kind: removal, my choice
+- What / which older thing it serves: A Topic or Tag name drops unassigned code points, so that a later build with a newer Unicode version gives a stored name the same key.
+- Places: `test/name-identity.test.ts:14,53-58` (`UNASSIGNED`, "a later Unicode release can give another key"); `src/core/contract/digest-text.ts:26` (`\p{Cn}` in `DROPPED_FROM_NAME`)
+- Proof: Within one build the key of a name never changes, so nothing of today's build depends on this part of the pattern. `\p{Default_Ignorable_Code_Point}` stays, because it removes characters that nobody sees and that would make two equal-looking Topics. What the owner loses: a name with a character newer than the runtime can get a second Topic after a runtime update, and a Restore recomputes the key (`CATALOG_ENTRY_RULE` in `restore-rules.ts`), so a zip made on a runtime with another Unicode version can be refused. That second case can also arise today between the container and Cloudflare.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-13, T02-6, T10-7 -->
+### Q1-23 Highlight status `ambiguous`
+- Kind: unsure
+- What / which older thing it serves: no reader tells `ambiguous` from `gone`; the answer calls both `unattached`. The value once carried a reason to the screen.
+- Places: `src/core/contract/highlight-contract.ts:11`; `src/core/contract/highlight-anchor.ts:18,89`; `test/restore-row-rules.test.ts:60`.
+- Proof: `src/features/item/core/highlights.ts:66` and every query compare only with `attached`. One test needs care: `placeWithdrawn` (`highlight-places.ts:38-40`) takes `gone` with empty context and `hint > 0` as "text removed", so an ambiguous Highlight with empty context would be read as that if the two were joined.
+- Needs a step first: convert `ambiguous` rows if joined
+
+<!-- nearest known entries: T25-11, T16-2, T25-12 -->
+### Q6-7 GitHub cooldown that is cut down when read
+- Kind: removal, my choice
+- What / which older thing it serves: `cooldownUntil` lowers a stored end that is more than an hour away and writes it back. It serves rows stored before the limit existed.
+- Places: `src/features/github/core/github-cooldown.ts:34-49`. No test covers the cut: the row in `test/github-answers.test.ts:295` is within the hour.
+- Proof: c245565b says "so a row stored before this change ends within the hour". Today `rateLimitOf` (`github-rate-limit.ts:52-55`) caps the value before it is stored, so a longer one appears only when the host clock steps back. `MAX_COOLDOWN_MS` stays for the writer.
+- What he loses: After a clock step back, GitHub reads can wait longer than an hour. Saving or removing the GitHub token also ends the wait.
+- Needs a step first: none; a row stored before the change has long ended.
+

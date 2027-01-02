@@ -1,0 +1,131 @@
+# P26: candidates
+
+### P26-1 Finding an Item under an older spelling of its YouTube address
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` and everything behind it look for Items whose stored `normalized_url` is not what today's `parseLink` gives (`m.youtube.com/watch?...`, `youtube.com/watch?...&z=1`), and then reuse the oldest such Item. They serve Items saved before 1 December 2026, when `parseLink` began to reduce every video address to one form.
+- Places: in this share `test/kernel-reads.test.ts:238-277` (the block "the Item that an address names", with `VIDEO` and `MOBILE`) and the imports only it uses (`storedLink`, `instanceDatabase`, `storedItem`, `items`, `parseLink`). Code: `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`; `src/core/kernel/link-naming.ts:12-14` (`addresses` of `Naming`), `:22-46` `storedAddressesRead`/`storedAddresses`, `:50-90` `matchingAddresses`/`addressesOf`, `:94-99` `storedLink`, `:101-114` `namingOf`, `:132-134` `firstStored`. Callers that can use `parseLink(...)` and one exact match: `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/links-held.ts:21-40`, `src/features/access/core/agent-token-budget.ts:164`. Also the second parse in `spellingOf` (`src/core/contract/link-place.ts:14`), `test/item-list-order.test.ts:124` and the sentence on "every stored spelling" in `docs/architecture/speed.md:35`.
+- Proof: every insert into `items` goes through `itemInsert` (`src/features/item/core/item-insert.ts:11`) with a `normalizedUrl` from `parseLink`, so a stored key is already in today's form, and an exact match on the unique column finds it. Commit 72853412 states the purpose: "When only older spellings exist, reuse the lowest matching Item id". Commit d912940c kept the two paths because a Paste of `m.youtube.com/watch?t=1&?v=ID` could then still store the mobile address; commit 8e9fe1cb closed that, and had to turn the expectation in this test from `MOBILE` into `VIDEO`. The test now has to insert the old rows by hand. I ran 286,720 YouTube addresses through `parseLink` twice: the second pass changes the result only when a stray second `?` stands in the query (`watch?t=1&??v=abc` is stored as `watch??v=abc`). Every address without one is stable.
+- What is lost: a malformed link such as `watch?t=1&??v=abc` and the normal link to the same video become two Items instead of one. To keep that too, strip all leading `?` in `parseLink`; no lookup is needed. Keep the lookup through `item_aliases` for short links and the exact match.
+- Needs a step first: rewrite each `items.normalized_url` in the owner's libraries to `parseLink(normalized_url)`, and merge or delete Items that then share one address (the column is unique). A Restore copies `normalized_url` without comparing it with `parseLink`, so he takes a fresh Export after the conversion. Otherwise a Paste of a video saved under an old spelling makes a second Item, and the `url` filter does not find the old one.
+
+### P26-2 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the column of the reading progress that an earlier build stored (added by 0511eadb, feature gone with 71e9f1fc). It is always null.
+- Places: `src/core/schema/item-tables.ts:19-20` `READING_PROGRESS_MIN`/`MAX`, `:30-33` `readingProgressColumn`, `:54` the column, `:64-67` the check `items_read_at_end_check`; `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `"opened"` stays). Elsewhere: `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:27-30` (both `NOT_COMPARED` entries), `test/one-digest-migration.test.ts:22`, `docs/architecture/database-and-search.md:38`, `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210-212`.
+- Proof: no code in `src`, `web`, `extension` or `bot` reads or writes it. `migrations/0002_one_digest.sql:212` set every value to null. The docs say why it is still there: "So `items.reading_progress` stays, always null, because a table CHECK names it", that is, only because the table of an existing database must not be rebuilt. The test says "no code writes the column and no Export holds it". `items_read_at_end_check` can never fail, because null `is not 100`. `opened` and its use are current.
+- Needs a step first: none for the data. The column can only go with the new baseline, because dropping it from an existing database needs a rebuild of `items`.
+
+### P26-3 The CHECK of `digest_marker` written inside the column type
+- Kind: removal
+- What / which older thing it serves: `digestMarkerColumn` is a `customType` whose SQL type text carries a named CHECK. That form exists so that `ALTER TABLE ... ADD` could bring the check into an existing `items` table, which cannot be rebuilt.
+- Places: `src/core/schema/item-tables.ts:22-28`, `:53`; `migrations/0000_library.sql:51`. With P26-2 gone the import of `customType` in that file goes too.
+- Proof: in a table created in one piece, `text("digest_marker", { enum: DIGEST_FAILURES })` with an ordinary `check(...)` in the list at `:61-71` refuses the same values, as `items_reason_check` at `:63` does for its column. Commit b18827cf brought the column into existing databases with `ALTER TABLE items ADD digest_marker text constraint ...` (its `0015_supplied_digests_and_digest_marker.sql`), which is the exact text of the custom type; 0511eadb did the same for `reading_progress`. The check itself stays; only the detour goes.
+- Needs a step first: none for the data. Do it with the new baseline.
+
+### P26-4 The selection of tables in the trigger generator
+- Kind: removal, my choice
+- What / which older thing it serves: `itemRevisionTriggers(tables)` can print only the triggers of some tables. It serves the writing of a later migration that adds or rebuilds a table in a database that exists.
+- Places: `src/features/item/core/item-revision-triggers.ts:107-114` (parameter `tables` and the filter); its only caller with an argument is `tools/checks/library-change-triggers.ts:4-8`; `docs/architecture/export-backup-and-restore.md:11`.
+- Proof: no product code calls `itemRevisionTriggers`. `test/library-change-triggers.test.ts` calls it without tables, and a baseline needs all triggers.
+- What he loses: in a later migration he has to pick the triggers of the changed table out of the full list by hand. The generator without arguments stays needed for the baseline and the test.
+- Needs a step first: none
+
+### P26-5 "or finds its short link failing again" in the description of `revision`
+- Kind: removal
+- What / which older thing it serves: half a sentence of the API description about an Item saved from a short link that did not open. Such Items are no longer made.
+- Places: `src/core/contract/item-wire.ts:53` (the clause "or finds its short link failing again"; the clause "A Paste that stores a short link for the Item" stays)
+- Proof: commit 623d12bd removed `src/features/paste/core/unresolved-save.ts` and its path that raised the revision when the short link failed again. A link that does not open now goes to the waiting links (`saveUnopened`, `src/features/paste/core/save-link.ts:196`) and touches no Item. The only direct raise left is `aliasRaised` (`src/features/paste/core/short-link-aliases.ts:27-33`), which runs only when a short link is stored for the first time.
+- Needs a step first: none
+
+### P26-6 "Grid cards share the title cell height" in the description of `highlightLine`
+- Kind: removal
+- What / which older thing it serves: a sentence of the API description about the Grid view of the old look, which the six Styles replaced.
+- Places: `src/core/contract/item-wire.ts:19` (last sentence of `HIGHLIGHT_LINE_DESCRIPTION`, from "Grid cards share")
+- Proof: the List and Grid views went with commit 5218ebc4 ("replace the look with six Styles"). The glossary, the Look settings and the library's components name no Grid. Aligned card titles came from `subgrid` (commit bace5e53); `subgrid` now stands only in `web/src/frame/frame.css:43`, not in a list of Items. The field itself is current (`web/src/library/ItemRowLines.tsx:67`).
+- Needs a step first: none
+
+### P26-7 Unused `script` and `beside` in the cases of a test
+- Kind: removal
+- What / which older thing it serves: two fixture fields that only the cases of removed features used: the move of an Item from its unresolved short link (`itemPromoted`) and Proposals.
+- Places: `test/item-writers-neighbour.test.ts:42` (`Seeded.beside`), `:48` (`Case.script`), `:189` (`script` in the arguments), `:196` (`script ?? ""`), `:209`. The variable `beside` at `:198-205` stays for its assertions.
+- Proof: no entry of `CASES` (`:79-150`) sets `script`, and no `change` reads `seeded.beside`. Commit 623d12bd removed the last cases that read `beside` (`itemPromoted(db, address, parseLink(beside))`) and the cases with `script: UNFETCHED`; f83b25e0 removed a case with a `script` before that.
+- Needs a step first: none
+
+### P26-8 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: unsure
+- What / which older thing it serves: a check for a stored original address that is no URL. I found no particular older version behind it (it dates from ba5ef770).
+- Places: `src/core/contract/link-place.ts:13` (outside this share; found through `itemInsert`, `src/features/item/core/item-insert.ts:31`)
+- Proof: `itemInsert` is the only insert of an Item from a Paste and calls `itemAddressFor(originalUrl, "owner")`, which runs `new URL(address)` and throws on anything else. But a Restore copies `original_url` without checking it (`ITEM_CELLS`, `src/features/backup/core/restore-item-cells.ts:13-18`), so a hand-made zip can bring in a value that is no URL. The guard then helps little: the API answer parses it as `HttpUrlSchema` (`src/core/contract/item-wire.ts:28`), and `communityOf` in the same file calls `new URL(originalUrl)` without a check.
+- Needs a step first: an old row with an invalid `original_url` has to be corrected first, if one exists.
+
+## Looked old but stays
+- `src/core/compose/owed-reads.ts` (release and claim runs, `digests.commentsRead is not null`): a reader or Provider that is broken today owes reads; a Digest sent by an agent has no `commentsRead` and must not count as a working Provider.
+- `web/src/reader/official-box.ts:48` (`xNote === null` with `fetch === "not-requested"`): today's answer when the X reader is set to automatic and none is set up (`NO_READER`, `src/features/x/core/x-reader.ts:37`).
+- `web/src/reader/official-box.ts:20-36` (`twttr.private.*`, `resize.embed`, an answer as text or as an object): messages that X and Reddit send today.
+- `src/features/paste/core/item-held.ts:22` `holdsShortAddress` and `LONG_SAVED_LINK`: a link Paste has no such length limit, so an Item can hold an original address over 500,000 bytes before a page arrives for it, and the guard covers that race.
+- `src/features/item/core/post-text.ts:46-62` (refused, foreign and missing keys): refuses damaged storage; a missing file is a real failure.
+- `src/features/item/core/item-rows.ts:30` `namedFilesMissing`: a Restore of a zip without one of its files.
+- `test/item-file-places.test.ts` (`resolvedFile`, the copy of the newest Restore): every Restore of today's build puts its files under `objects/`, and files saved later keep their own place.
+- Threads of an older generation (`generation` -1 in `test/item-reads-neighbour.test.ts` and `test/item-withdraw-neighbour.test.ts`): today's build keeps the thread that the stored Digest covers after a new fetch.
+- `itemRevisions` as a table of its own, and the defaults 0 and false of `revision`, `generation` and `opened`: the triggers and `itemInsert` leave these values out.
+- `items_id_source`: the foreign keys of the thread tables need it. `items_post_text_key`: the cleanup of files looks Items up by it.
+- `excerpt`, `description` and `language` of a listed Item: the cover text (`src/core/contract/cover-text.ts:26`) and the facts of a row read them.
+- `fetched_at`, `license`, `topics`, `pushed_at`: the Item note or the repository block shows them.
+- `web/src/store/known-items.ts:17-23` `newerCopy`: two answers of the same build can arrive in the wrong order.
+- `GET /api/v1/items?view=read` in `test/item-views.test.ts:140`: once a real view, but here only an example of a refused value; nothing in the code knows it.
+- `shownLibrary` and the 412 answers in `open-item-route.ts` and `pasted-text-routes.ts`: a tab opened before a Restore of the same build.
+
+## Files
+- `/home/user/ts-src/test/item-file-places.test.ts`: read
+- `/home/user/ts-src/test/item-files.test.ts`: read
+- `/home/user/ts-src/web/src/store/item-focus.ts`: read
+- `/home/user/ts-src/src/features/paste/core/item-held.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-insert.ts`: read
+- `/home/user/ts-src/test/item-opened.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-opened.ts`: read
+- `/home/user/ts-src/src/core/contract/item-path.ts`: read
+- `/home/user/ts-src/test/item-planner.test.ts`: read
+- `/home/user/ts-src/test/item-polling.test.ts`: read
+- `/home/user/ts-src/web/src/store/item-polling.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-publish.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-reading.ts`: read
+- `/home/user/ts-src/test/item-reads-neighbour.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-revision-read.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-revision-triggers.ts`: read
+- `/home/user/ts-src/src/core/contract/item-route-wire.ts`: read
+- `/home/user/ts-src/src/features/item/http/item-routes.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-rows.ts`: read
+- `/home/user/ts-src/src/features/paste/core/item-save.ts`: read
+- `/home/user/ts-src/test/item-saved-rules.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-selection.ts`: read
+- `/home/user/ts-src/src/core/schema/item-tables.ts`: read
+- `/home/user/ts-src/web/src/data/item-text.ts`: read
+- `/home/user/ts-src/src/core/kernel/item-title.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-view-columns.ts`: read
+- `/home/user/ts-src/src/http/item-view.ts`: read
+- `/home/user/ts-src/test/item-views.test.ts`: read
+- `/home/user/ts-src/src/core/contract/item-wire.ts`: read
+- `/home/user/ts-src/test/item-withdraw-neighbour.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-withdrawal.ts`: read
+- `/home/user/ts-src/test/item-writers-neighbour.test.ts`: read
+- `/home/user/ts-src/test/kernel-reads.test.ts`: read
+- `/home/user/ts-src/web/src/store/known-items.ts`: read
+- `/home/user/ts-src/smoke/live-reads.ts`: read
+- `/home/user/ts-src/tools/checks/lint/no-item-insert.ts`: read
+- `/home/user/ts-src/web/src/reader/official-box.ts`: read
+- `/home/user/ts-src/src/features/item/http/open-item-route.ts`: read
+- `/home/user/ts-src/test/opening-reads.test.ts`: read
+- `/home/user/ts-src/web/src/app/opening-reads.ts`: read
+- `/home/user/ts-src/test/owed-reads.test.ts`: read
+- `/home/user/ts-src/src/core/compose/owed-reads.ts`: read
+- `/home/user/ts-src/src/features/item/core/pasted-item.ts`: read
+- `/home/user/ts-src/src/features/item/http/pasted-text-routes.ts`: read
+- `/home/user/ts-src/src/features/item/core/pasted-text.ts`: read
+- `/home/user/ts-src/web/src/reader/place-arrival.ts`: read
+- `/home/user/ts-src/web/src/reader/place-popover.ts`: read
+- `/home/user/ts-src/web/src/reader/post-direction.ts`: read
+- `/home/user/ts-src/web/src/reader/post-headings.ts`: read
+- `/home/user/ts-src/src/features/item/core/post-text-files.ts`: read
+- `/home/user/ts-src/web/src/reader/post-text-module.tsx`: read
+- `/home/user/ts-src/src/features/item/core/post-text.ts`: read
+- `/home/user/ts-src/web/src/store/pressed-item.ts`: read

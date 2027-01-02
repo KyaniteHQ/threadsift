@@ -1,0 +1,129 @@
+# P08
+
+### P08-1 Recognising an Instance without the delete route (`no-route`)
+- Kind: removal
+- What / which older thing it serves: The web app reads a 404 on `POST /api/items/{id}/delete` as "this Instance runs another build", drops the delete message and shows "This page is from a different version of Threadsift." It serves only a tab that is newer than its Instance, or an Instance that no longer has the route.
+- Places: `web/src/store/delete-api.ts:51-52` (case 404); `web/src/store/deletion.ts:16` (`Refusal`), `:115`; `web/src/store/deletions.ts:65` (`refused("no-route")`), `:146` (silences the message); `web/src/store/library-deletions.ts:32-34` (`showOtherVersion`) and its import `:5`
+- Proof: Today's route answers only 200, 409, 412 and the refusals of `access` (`src/features/item/http/guarded-delete-route.ts`); a missing Item is 200 with `gone`, so no 404 exists. After the removal a 404 falls into the `default` branch (`refused`) and the page says "Couldn't delete ...", with Delete offered again. That is also what it should say for a 404 from a proxy. `showOtherVersion` keeps one caller, `web/src/base/calls.ts:171` (an answer that fails its schema), which is outside this share and serves the same mismatch of builds.
+- Needs a step first: none (reload open tabs after the update)
+
+### P08-2 Deleting without having heard the Instance's time
+- Kind: removal
+- What / which older thing it serves: `press` refuses a delete when no answer carried the header `threadsift-now` and reports it as another version, and `Deletion` falls back to the device's clock. Both branches can only meet an Instance from before that header (added with the guarded delete in 5218ebc4).
+- Places: `web/src/store/deletions.ts:64` (`this.calls.instanceNow() === null`); `web/src/store/deletion.ts:32` (type `number | null`), `:72-74` (`?? this.calls.now()`)
+- Proof: Every gated API answer gets the header (`src/http/access.ts:173`), every call of the web app reads it (`web/src/base/calls.ts:137`, early reads included, because they go through `asked`), and a page with a Delete button has read its session first. The value is never set back to null (`web/src/base/instance-clock.ts`). The fallback in `deletion.ts` is dead even on its own: `press` has already refused null. The other half of the condition, `signIn === null`, only narrows the type today (a demo visitor gets no Delete, `web/src/reader/ReaderMore.tsx:65`) and needs a plain `return false` instead of `no-route`. `instanceNow()` itself may stay nullable for its start value; one check or a throw is enough.
+- Needs a step first: none
+
+### P08-3 A Digest "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: A Digest whose `generation` is higher than its Item's. It came only from a Restore of an Export that read the Item before a refresh and the Digest after it (654bde46, #1039, 13 December 2026).
+- Places: in this share `tools/checks/writes/derived-rows.ts:34-35` (`DIGEST_AHEAD`), `:251-252`. The chain: `src/core/digest-state/digest-stored.ts:23-25` (`coversGeneration`), `:27-33` (`DigestRule` and the rule `current`), `:35-49` (`generationOfItem`, `hasAheadDigest`), `:55-73` (`digestGenerationBy` with a rule, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/search.ts:152`; `src/features/item/core/search-rebuilt.ts:125`, `:170-171`; `src/features/catalog/core/filing.ts:41`; the `rule` parameters in `thread-generation.ts`, `thread-store.ts`, `item-selection.ts`; `docs/architecture/module-rules.md:45`; tests `test/digest-state.test.ts:138-158`, `test/served-reads.test.ts:70`, `:118`, `test/restore-fixtures.ts:119-121` (reads the column `ahead` to recognise a search step)
+- Proof: Since b18827cf (#1092, 20 December 2026) triggers log every change during an Export, change passes write the changed rows again, and the Export ends only when nothing changed since the last pass (`src/features/backup/core/export-changes.ts:38-55`, `:75-81`, `export-checkpoint.ts:22-36`). So a finished zip holds the Item and its Digest as of one moment. Restore refuses a zip of another migration, so no zip from before that change can enter. Inside a library no write makes the state: a Digest is stored only under `generationCurrent` (`src/features/digest/core/digest-input.ts:54`), `digestCarried` sets the Item's own number in the same batch, and the number of an Item only rises. The tests make the state by hand with SQL. What stays: the comparison of a Digest's generation with a thread's generation, and `hasOlderDigest`. Only a hand-edited zip could still bring the state in; the guard does not refuse it, it hides the Digest. If that matters, Restore should refuse it.
+- Needs a step first: in each library run `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation`. For each row, refresh the Item or make its Digest again. Then take a fresh Export.
+
+### P08-4 The deleted design prototype
+- Kind: removal
+- What / which older thing it serves: Rules that keep the local files `design/prototype/data.json` and `design/prototype/img/` private. The prototype they belonged to was deleted from the repository in d320395e (#1160, 24 December 2026).
+- Places: `test/dev-server-files.test.ts:18`; `docs/architecture/development-environment.md:65` ("the prototype's data"); `vite.web.config.ts:21-22`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:88` (first sentence) and `AGENTS.md:56` ("its `live` mode never edits the prototype's data files")
+- Proof: No tracked file lies under `design/prototype`, and no code, tool or workflow reads or writes the two paths; the only mentions are the rules above. They can only protect files left over in an old checkout. The sentence "all fetched content stays out of git" is a current rule and stays.
+- Needs a step first: move or delete `design/prototype/` in every checkout of the owner. Without the rules its contents could be committed, served by the dev server or copied into an image.
+
+### P08-5 `readingProgress` in the list of columns nothing follows from
+- Kind: removal
+- What / which older thing it serves: The judgement of the column `items.reading_progress`, which belonged to Reading progress, removed in 0bc2eac0 (#1440).
+- Places: `tools/checks/writes/derived-rows.ts:320`. It goes with the column: `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67`; `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`
+- Proof: No code reads or writes the column. The commit says that the columns of the removed parts keep their rows and checks only so that an Export of an earlier build restores whole. `docs/architecture/decisions-and-evidence.md:19` says that the app does not track how far the owner read. The type of `SOURCE_OF_NOTHING` makes the entry fail to compile once the column is gone, and the check asks for the entry while the column exists, so remove both together.
+- Needs a step first: none for this line; the column goes with the new baseline
+
+### P08-6 The token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: A colour for a Highlight that lights up for a moment. Its last users were the Tailwind name `--color-highlight-flash` in `design/system/theme.css` and the contrast check `tools/check-styles.ts`, both removed on 29 December 2026 (b3a62fcb, 5a4f4fcb).
+- Places: `design/system/styles/desk.css:24`; `design/system/styles/marker.css:24`; `design/system/styles/field.css:23`; `design/system/styles/gallery.css:23`
+- Proof: A search of the whole repository finds only these four definitions: no `var()`, no class name and no script. It is the only token of `desk.css` that nothing outside the Style files uses.
+- Needs a step first: none
+
+### P08-7 Evidence that an older Worker version runs on today's data
+- Kind: removal, my choice
+- What / which older thing it serves: The line "A rollback to an older version with the same migrations kept reading and writing, and opened the saved secrets." It is proof for going back to an older build.
+- Places: `docs/architecture/decisions-and-evidence.md:95`; the related sentence `:104` ("The live deploy still migrates first, because its rollback must know the time of the last migration")
+- Proof: No behaviour of today's build depends on the line; it only promises that two builds can share one database. Line 104 explains a step of the live deploy and is right as long as that deploy can go back by itself. So it goes only together with that rollback. Lost with line 95: the one recorded test that going back works.
+- Needs a step first: decide whether rollback to an earlier build stays supported
+
+### P08-8 "A merged Restore"
+- Kind: removal (wording only)
+- What / which older thing it serves: The reason "a merged Restore keeps the tasks of the library it adds to" speaks of a Restore that adds to an existing library. No such Restore exists.
+- Places: `tools/checks/writes/derived-rows.ts:182-183`
+- Proof: A Restore starts only under `EMPTY_LIBRARY` (`src/features/backup/core/restore-start.ts:35-42`), and nothing in `src` has a merge mode. The exemption itself is needed, because `tablesUnit` renames the library without touching `ai_tasks`. Its true reason is that `clearedAtStart` already deleted the tasks when the Restore started (`restore-start-clearing.ts:16-19`). Keep the entry and correct the sentence.
+- Needs a step first: none
+
+### P08-9 The devenv task `image:build`
+- Kind: unsure
+- What / which older thing it serves: The task built the image for the publishing job while the gate ran in Nix. Since 44c6f1dd (#1158, 24 December 2026) that job calls `tools/image-build.sh` itself.
+- Places: `devenv.nix:175-180`
+- Proof: No workflow, other task, script or doc names `image:build` any more; the docs that told people to run it by hand went in 4f97f244. It still works when typed (`container:build` without the smoke label), so only the owner can say whether he uses it.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/targets/node/database.ts:49-73` (`applyMigrations`, the table `d1_migrations`): the migration runner stays; Export and Restore read the same table.
+- `src/targets/node/database.ts:81-88`, `:124-128`, `:167-169` (`unkeyable`, the refused `get`): keep the container as strict as D1. Two current targets, not an older one.
+- `src/core/contract/deadline.ts:21-35` (32 short waits): a page that holds the thread, measured on today's Worker.
+- `web/src/store/deletion.ts` turns `second` and `last`, and the steps `asleep`, `checking`, `unknown`: lost answers and sleeping tabs of the same build.
+- `DeleteRefusedSchema` codes `too-late`, `too-early`, `signed-in-again`: a late request, a clock that was set back, a second sign-in.
+- `web/src/store/deletions.ts:135` (`processing`): the Item finished its fetch between the press and the delete.
+- `outcome` (`deleted` or `gone`) in the answer of the guarded delete: the web app ignores the difference, but no older client reads it either.
+- `DELETE /api/v1/items/{id}` beside `POST /api/items/{id}/delete`: one for agents with a token, one for the owner's page.
+- `docs/architecture/decisions-and-evidence.md:84` (ports built for each request): Cloudflare reuses an isolate after a change of bindings of the same build.
+- `docs/architecture/decisions-and-evidence.md:16` and `DESIGN.md` (four Styles): a current trial by the owner's decision.
+- `src/core/contract/digest-failure.ts`: every refusal and failure has a current producer (`interrupted` comes from a Restore, `bot-busy` from the Bot check).
+- `src/features/source/core/details.ts:35`, `:63` (`unread`): a page that is too large to read.
+- `test/digest-key-retry.test.ts` ("an older one"): a Digest of an earlier text of the same Item, a feature.
+- `tools/checks/writes/derived-rows.ts:101` (`x-verify` with empty lists): a current wait reason that no stored setting ends.
+- `.impeccable/design.json`: its fingerprint and some rules lag behind `DESIGN.md`, but the installed `impeccable` plugin uses the file. Stale, not compatibility.
+- `docs/architecture/development-environment.md:14`, `:24`, `:74` (prek shims, `oxlint-tsgolint`, the Amp pre-setup script): advice about current tools.
+
+## Files
+
+- `/home/user/ts-src/src/targets/node/database.ts`: read
+- `/home/user/ts-src/src/core/contract/deadline.ts`: read
+- `/home/user/ts-src/docs/architecture/decisions-and-evidence.md`: read
+- `/home/user/ts-src/test/declared-answers.test.ts`: read
+- `/home/user/ts-src/test/declared-answers.ts`: read
+- `/home/user/ts-src/.claude/skills/codebase-design/DEEPENING.md`: read
+- `/home/user/ts-src/test/delete-answers.test.ts`: read
+- `/home/user/ts-src/web/src/store/delete-api.ts`: read
+- `/home/user/ts-src/smoke/delete-flow.ts`: read
+- `/home/user/ts-src/src/features/item/http/delete-item-route.ts`: read
+- `/home/user/ts-src/src/core/compose/delete-item.ts`: read
+- `/home/user/ts-src/web/src/store/delete-text.ts`: read
+- `/home/user/ts-src/test/deleting-page.ts`: read
+- `/home/user/ts-src/web/src/store/deletion-messages.ts`: read
+- `/home/user/ts-src/web/src/store/deletion.ts`: read
+- `/home/user/ts-src/web/src/store/deletions.ts`: read
+- `/home/user/ts-src/test/demo-jobs.test.ts`: read
+- `/home/user/ts-src/docs/demo-library.md`: read
+- `/home/user/ts-src/web/src/kit/DemoNotice.tsx`: read
+- `/home/user/ts-src/src/http/derived-refusals.ts`: read
+- `/home/user/ts-src/tools/checks/writes/derived-rows.ts`: read
+- `/home/user/ts-src/web/src/reader/DescriptionRow.tsx`: read
+- `/home/user/ts-src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md`: read
+- `/home/user/ts-src/.impeccable/design.json`: read
+- `/home/user/ts-src/DESIGN.md`: read
+- `/home/user/ts-src/design/system/styles/desk.css`: read
+- `/home/user/ts-src/src/features/item/core/detail-reads.ts`: read
+- `/home/user/ts-src/web/src/reader/detail-state.ts`: read
+- `/home/user/ts-src/src/features/source/core/details.ts`: read
+- `/home/user/ts-src/test/dev-server-files.test.ts`: read
+- `/home/user/ts-src/tools/ui-notes/dev-server.ts`: read
+- `/home/user/ts-src/.dev.vars.example`: read
+- `/home/user/ts-src/docs/architecture/development-environment.md`: read
+- `/home/user/ts-src/devenv.nix`: read
+- `/home/user/ts-src/devenv.yaml`: read
+- `/home/user/ts-src/web/src/kit/Dialog.tsx`: read
+- `/home/user/ts-src/test/digest-after-fetch.test.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-failure.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-fields.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-input.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-instructions.ts`: read
+- `/home/user/ts-src/src/features/digest/core/digest-job.ts`: read
+- `/home/user/ts-src/test/digest-key-retry.test.ts`: read

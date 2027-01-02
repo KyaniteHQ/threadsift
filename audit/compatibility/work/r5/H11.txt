@@ -1,0 +1,192 @@
+# H11: history 0f1f93cc (7 Dec) to 8430304d (14 Dec 2026)
+
+### H11-1 Older spellings of a saved web address
+- Kind: removal
+- What / which older thing it serves: The lookup of an Item by address also searches YouTube keys that an earlier build saved in another form (`m.youtube.com`, extra query parts). #899 (72853412) added it: "When only older spellings exist, reuse the lowest matching Item id".
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:20-112` `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `Naming.addresses`, `firstStored`; callers `src/features/paste/core/save-link.ts:98,242`, `page-save.ts:68`, `links-held.ts`, `batch-paste.ts:117`, `src/features/item/core/item-filters.ts:95`; `src/core/contract/link-place.ts:9-17` (`parseLink(normalizedUrl)` in `spellingOf`); `test/kernel-reads.test.ts:238-275`; `docs/architecture/speed.md:35`.
+- Proof: Every key the app saves today is `parseLink(...).normalizedUrl`, and a saved key reads as itself (`test/link-identity.test.ts:49`; my run of 300,000 generated addresses, YouTube forms included, found no exception). So `parseLink(stored key)` always equals the stored key and the range search finds nothing more. Left over: one equality on `items.normalized_url`, `parseLink(address)` for `storedLink`, and a plain `normalizedUrl` in `spellingOf`. Aliases of short links (`item_aliases`) are a current feature and stay.
+- Needs a step first: yes. In each real library, look for Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, and rewrite the key (or merge two Items of one video). Otherwise a Paste of that video makes a second Item.
+
+### H11-2 Older key spelling of a captured page
+- Kind: removal
+- What / which older thing it serves: Export and Restore accept a captured page when its address matches the Item's key or "what an older spelling of that key normalizes to" (#1028, f62944a4).
+- Places: `src/features/item/core/captured-page.ts:43`, second half of the `||` in `capturesItem`.
+- Proof: The same fact as H11-1: a key of today normalizes to itself, so the second half equals the first. An address of another Item is still refused by `identity === key`.
+- Needs a step first: the key rewrite of H11-1.
+
+### H11-3 A Digest that is ahead of its Item
+- Kind: removal
+- What / which older thing it serves: A library restored from an Export made before the change passes, which could hold the Item row from before a refresh and its Digest from after it (#1039, 654bde46, 13 Dec). #1092 (b18827cf, 20 Dec) gave the Export change passes, and the zip is now the library at one moment.
+- Places: `src/core/digest-state/digest-stored.ts:23-80` (`coversGeneration`, `DigestRule`, `digestOn(rule)`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy(rule)`, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; `search.ts:131,152`; `search-rebuilt.ts:88,125,129,170-171`; `thread-generation.ts` and `thread-store.ts` (the `rule` parameter and `covered`); `item-selection.ts:58`; `digest-reads.ts`; `thread-read.ts:116-148`; `highlights-page.ts:149`; `made-picture.ts:57`; `src/features/catalog/core/filing.ts:40-41`; `src/core/digest-state/tidying-rows.ts:61`; `src/features/item-note/core/plan-source.ts:50`; `src/features/related/core/related-input.ts:51,73`; `src/core/compose/owed-reads.ts:43`; `test/served-reads.test.ts:70-160`; `test/digest-state.test.ts:76-156`; the `ahead` field in `test/restore-fixtures.ts:120`.
+- Proof: An Item's generation only rises (`generation + 1` in `publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`), and a Digest gets the generation its Item has. The only way to get ahead was a torn Export. Today triggers log every change of `items` and `digests`, passes write changed rows again until nothing is new (`export-changes.ts` `advanced`), and Restore takes the last pass of each row (`survivingRows`). The tests make the state by raising `digests.generation` with SQL. Without the rule, every join is `digests.item_id = items.id`. `hasOlderDigest` (used by `x-check-refresh.ts:60`) and the plain comparison "generation equals" stay.
+- Needs a step first: in each real library, `select count(*) from digests join items on items.id = item_id where digests.generation > items.generation` must be 0. Otherwise fetch those Items again first.
+
+### H11-4 Guard for a Highlight with an empty passage
+- Kind: removal
+- What / which older thing it serves: `if (exact === "") return [];` keeps "a row stored before the check" from hanging the placing of a Highlight (#998, 5edeb461).
+- Places: `src/core/contract/highlight-anchor.ts:52`.
+- Proof: `anchorIn` is the only caller and reads only stored Highlights (`highlight-places.ts:43`). `ExactSchema` (`highlight-contract.ts:20`) refuses an empty passage at the one insert (`highlight-save.ts:51`) and in Restore (`restore-cell-schemas.ts:27`), and nothing else writes the column.
+- Needs a step first: check that no real library holds a Highlight with an empty `exact`, because such a row would loop without end.
+
+### H11-5 A Restore that an update interrupts
+- Kind: removal
+- What / which older thing it serves: A Restore that one build started and another build goes on with. After the check phase, each unit compares the migration and the layout again and can end `failed` with the library still held.
+- Places: `src/features/backup/core/restore-check-unit.ts:96-120` `verifiedRelease`; `restore-phase.ts:15-26` `afterRelease`; the migration read for each unit in `restore-job.ts:48-62` (only the check phase needs it); `failed` with `wrote = 1` in `src/core/library-hold/restore-hold.ts:20`; `failed` in `STOPPABLE` (`restore-lifecycle.ts:16`) for the undo; `holdsLibrary` in `src/core/contract/restore-contract.ts:269`, `restore-state.ts:176`, `http/restore-route-text.ts:71`; `web/src/settings/RestoreBlock.tsx:183-184`; `web/src/settings/restore-text.ts:132-160,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`); `test/restore-holding.test.ts`; `test/restore-steps.test.ts:95-108`; `test/restore-object-recovery.test.ts:69-81`; `test/library-hold.test.ts:25-36`; the words "and checks this again before each unit" in `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: The zip's parts do not change and the migration of the database does not change under one build, so a zip that passed the check passes every later comparison. `refusedUnit` is called only by the check phase, which writes no record, and by `verifiedRelease`. Every other error after the check ends `paused` (`attemptsExhausted`). The tests reach the state only by inserting a row `9999_newer.sql` into `d1_migrations`. The refusal of a zip of another release at the check phase stays, and so does `wrote`, which decides between cancel and undo of a paused run.
+- Needs a step first: no Restore may be open, paused or failed with written records when he updates. Without the check, an update in the middle would go on writing rows of the old form, so he finishes or cancels the Restore before the update.
+
+### H11-6 Daily copy: the check that another build owns the database
+- Kind: removal, my choice
+- What / which older thing it serves: Two builds on one database, during a Cloudflare deploy or after a rollback. The old build then starts no copy and does not call one good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14` `DATABASE_IS_OF_THIS_BUILD`; `daily-copy.ts:73`; `copy-upload.ts:48`; `test/daily-copy-races.test.ts` "is not counted as good ... by a build that is older than the database".
+- Proof: One build applies its own newest migration before it serves, so the condition is always true. `NEWEST_MIGRATION` itself is still used by `currentLayout`.
+- Needs a step first: none. He loses: in the minutes of a deploy, the old Worker could mark a copy as good that the new build cannot restore.
+
+### H11-7 Daily copy: a new copy after an update (`copy_layout` as a hash)
+- Kind: removal, my choice
+- What / which older thing it serves: Copies an earlier build made. The hash makes them not count as today's copy, and ends a copy that another build started.
+- Places: `src/features/backup/core/export-format.ts:137-141` `buildLayout`; `daily-copy-rules.ts:16-18,35` `currentLayout`, `copyIsCurrent`; `daily-copy.ts:75,80`; `export-job.ts:93-96`; `src/core/schema/export-tables.ts:44` `copy_layout`; `test/daily-copy.test.ts:97`; `test/daily-copy-races.test.ts:187-204`; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: With one build the hash never changes. One part is a current behaviour: the start of a Restore empties the column (`export-state.ts:115`), so that copies of the replaced library stop counting (`daily-copy-status.ts:44`). That part needs a mark of its own, for example a yes/no column.
+- Needs a step first: none. He loses: after an update with a migration the next copy comes up to a day later, and until then the bucket holds only copies that the new build refuses.
+
+### H11-8 The chain of migrations
+- Kind: removal
+- What / which older thing it serves: Databases that earlier builds made. Files 0002, 0004, 0006, 0007 and 0008 convert rows, end open Exports and empty `library_changes`; an empty database needs only the final schema.
+- Places: `migrations/0000_library.sql` to `0008_highlight_note.sql`, `migrations/meta/`; roadmap item 1.
+- Proof: On an empty database all conversion statements touch no row. The two runners (`src/targets/node/database.ts` `applyMigrations`, `src/targets/worker/migrate.ts`) stay.
+- Needs a step first: yes. Update every real database to 0008 with the last build that holds the chain, replace its rows in `d1_migrations` with the row of the baseline in the same release, and take a fresh Export afterwards, because earlier Exports become impossible to restore.
+
+### H11-9 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The removed reading progress (#1005, #1021, #1022, removed by #1440). The column is always null and stays only because a migration may not rebuild `items`.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (two CHECKs); `migrations/0000_library.sql:48,55`; `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`.
+- Proof: No code writes or reads it; the test file itself says "no code writes the column and no Export holds it".
+- Needs a step first: goes with the baseline (H11-8). A real database needs the column and both CHECKs taken out while its rows are kept, so move the data into a new database rather than rebuild `items` in place.
+
+### H11-10 `thread_comments` may still come from Reddit
+- Kind: removal
+- What / which older thing it serves: Reddit comments of earlier builds (Reddit text went with #1438).
+- Places: `src/core/schema/thread-tables.ts` `thread_comments_source_check` with `listed(["reddit", "x"])`; `migrations/0000_library.sql`; `docs/architecture/database-and-search.md:38`, last half sentence.
+- Proof: `THREAD_SOURCES` holds only X, and the table `threads` already checks for X alone. Nothing inserts another source.
+- Needs a step first: with the baseline (H11-8); migration 0002 has already deleted the Reddit rows.
+
+### H11-11 Tests of the conversions
+- Kind: removal
+- What / which older thing it serves: Libraries of the builds before migrations 0002, 0006, 0007 and 0008.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (used only by these four).
+- Proof: They build an older schema (`olderLibrary`) and check the conversion. With a baseline there is no older schema to build. `test/d1-migrations.test.ts` applies the files to an empty D1 and stays.
+- Needs a step first: H11-8.
+
+### H11-12 Rules for writing conversions
+- Kind: removal, my choice
+- What / which older thing it serves: The next migration of a populated database: refuse during a Restore, end open Exports, empty `library_changes`, keep counters and triggers in a rebuild.
+- Places: `docs/architecture/database-and-search.md:30-40` (first, third, fourth and fifth bullet); `docs/architecture/export-backup-and-restore.md:38`; `AGENTS.md:46`, the sentences on what a conversion may lose and how to prove it.
+- Proof: They describe only how to convert stored data. The bullet about `items` and `reading_progress` goes with H11-9 and the pointer to `0008_highlight_note.sql` breaks with H11-8. The bullets on D1's limits, NUL characters, the CHECK cut at `;` and DEFAULT also help a new baseline and can stay.
+- Needs a step first: H11-8. He loses the recipe for the first migration after v1.0.0; git keeps it.
+
+### H11-13 Dry run of a migration
+- Kind: removal, my choice
+- What / which older thing it serves: A tool that applies pending migrations to a copy of an older database, and a rollback file that gives it back.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:71-77`.
+- Proof: No part of the app or the gate uses it; it only compares a database before and after a conversion.
+- Needs a step first: use it for the move to the baseline, then delete it. He loses a ready check for the next conversion.
+
+### H11-14 Rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: Running an older image or Worker on a database that a newer build migrated, with hand-written rollback files.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-193` (the section Rollback; the part on copying a database file is a backup method and stays); "the rollback floor" in line 141; `docs/architecture/decisions-and-evidence.md:95`.
+- Proof: No code depends on it. Before v1.0.0 nothing serves an older build (`AGENTS.md:46`).
+- Needs a step first: none. He loses the written steps for going back; he then restores the copy of the database file, or D1 Time Travel, from before the update.
+
+### H11-15 Automatic rollback of the live demo's deploy
+- Kind: removal, my choice
+- What / which older thing it serves: The Worker version before the deploy. The script puts it back when the new one fails `/api/session` and no migration came in between.
+- Places: `tools/live-deploy.sh` (`previous`, `version`, and everything after "The deployed Worker did not pass"); `test/live-deploy.test.ts:135,152`; `docs/architecture/ci-releases-and-rollback.md:192`.
+- Proof: It is a general safety net, not support for one old form. Today's build needs only the deploy and the check.
+- Needs a step first: none. He loses: a failed deploy stays down until he deploys again.
+
+### H11-16 "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: The previous Worker, which serves the migrated database until the new one takes traffic.
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: The section ends with "Until v1.0.0 a migration need not avoid that", so it asks for nothing today.
+- Needs a step first: none. On Cloudflare, writes of the old Worker can fail for a short time during a deploy.
+
+### H11-17 Passkeys after a rollback to a build before passkeys
+- Kind: removal
+- What / which older thing it serves: A build older than migration 0003, whose key change leaves passkeys behind.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: Today's build removes every passkey at a key change (`src/features/access/core/owner-keys.ts` `activationWrites`, `removeAllPasskeys`).
+- Needs a step first: none.
+
+### H11-18 Steps to restore a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: Exports made before migration 0002, through the image tag `sha-0bc2eac0...`.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change" to the Cloudflare sentence after it.
+- Proof: Today's Restore refuses such a zip with `other-release`. The general sentence before it (restore with the same build, then update) explains the refusal and can stay until the baseline; after H11-8 updating such a library from that build no longer works at all.
+- Needs a step first: make a fresh Export and drop any older zip he still wants to keep.
+
+### H11-19 Three old addresses for the bot
+- Kind: removal
+- What / which older thing it serves: The installed bot script, which still calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places: `src/http/app.ts:15-23,31` (`BOT_ADDRESSES`, `servedPath`); `src/targets/node/index.ts:7,22` (`servedPath`); `bot/scripts/threadsift.sh:29-46` `route_of`; `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; roadmap item 3; the tests of the script that call those paths (`test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`).
+- Proof: The same routes are served under `/api/v1`. Only the script uses the old ones. `servedPath` can go back to Hono's default, and the exemption in `AGENTS.md` and the doc goes with it.
+- Needs a step first: yes. Change the three addresses in the script, release it as a new `bot-v` tag, and update the owner's Bot and the template before the Instance drops them.
+
+### H11-20 A Tidying sent to the bot as `proposals`, and the kinds of removed features
+- Kind: removal
+- What / which older thing it serves: The installed bot skill, which does not know `tidy` and still lists `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`; its example Digest still has a `summary`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` `kindForBot`; `ai-task-read.ts:7,38`; `bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:38`; `test/bot-task-route.test.ts:132` (uses `topic_proposals` as a kind); `docs/architecture/ai-tasks-and-providers.md:36`; `bot/skills/threadsift/SKILL.md:61,121`.
+- Proof: Today's work kinds are `digest`, `related_pick` and `tidy`, and the Summary of a Digest is gone (#1441). Once the skill names `tidy`, the translation has no reader.
+- Needs a step first: the same bot release as H11-19.
+
+### H11-21 Second sign-in to the Chrome Web Store
+- Kind: removal, my choice
+- What / which older thing it serves: The sign-in with a stored private key of the service account. The docs call it "only a fallback", and the submission of 0.9.1 used the short-lived token.
+- Places: `tools/extension-store-access.ts:23-24,30-32,68-77,178-205` (`kind: "key"`, `encodedJwt` for Google, `GOOGLE_TOKEN_URL`, `CHROME_SCOPES`, `GoogleTokenSchema`); `tools/extension-stores.ts:98-102`; `.github/workflows/release.yml:357-358`, `.github/workflows/extension-stores.yml:69-70`; the `if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` conditions; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: When the token is there, `ChromeSignInSchema` takes it first and the key is never read. `encodedJwt` is still needed for Firefox.
+- Needs a step first: check that the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, then delete the two secrets from the environment `extension-stores`. He loses a way to submit when Google's token exchange is down.
+
+### H11-22 The first listing 0.9.0
+- Kind: removal
+- What / which older thing it serves: The store listing uploaded by hand before the release workflow.
+- Places: `docs/architecture/ci-releases-and-rollback.md:163`.
+- Proof: 0.9.1 was submitted by the workflow on 27 December (line 168), so the sentence tells only history. The cancel of a pending older review (`tools/extension-chrome-upload.ts` `cancelOlderReview`) is behaviour of the store and stays.
+- Needs a step first: none.
+
+### H11-23 Agent token with unreadable rights
+- Kind: removal, my choice
+- What / which older thing it serves: A stored list of rights that this build does not know, such as one an earlier or later build wrote.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:100-104` (two token schemas instead of one); `src/features/access/core/tokens.ts:43-56` and `createdOf`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `test/token-scopes.test.ts:240-285`.
+- Proof: `createToken` is the only writer and stores a list it has just checked, and no Export or Restore carries tokens. The test writes the bad values with SQL. Without it a strict `parse` fails.
+- Needs a step first: every token in the real databases must hold only `read`, `add`, `change` and `delete` (0007 converted `digest`). He loses: one damaged token would make the whole token list fail, instead of showing that one token as unreadable.
+
+### H11-24 Stored X verification that no longer parses
+- Kind: unsure
+- What / which older thing it serves: A row of `x_verifications` whose saved thread or verdicts do not fit today's schema.
+- Places: `src/core/x-verifications/x-verification-read.ts:26-48` (`kind: "unreadable"`); `src/features/x/core/x-verify-job.ts:59-63`; `x-verify-publish.ts:35`.
+- Proof: The one insert (`x-verification-rows.ts:23`) writes values of the same types, and the rows are not exported, so I found no way for today's build to reach it. I did not prove that every thread that can be written also passes the strict stored schema, so a mismatch inside one build is not excluded.
+- Needs a step first: no X check open at the update. He loses: a row that does not parse would fail its job three times instead of ending at once.
+
+## Looked old but stays
+- `other-release` and `other-build` at the check phase, and the number in `EXPORT_FORMAT`: they refuse a zip that does not fit and convert nothing.
+- `key-refused` replaced by `interrupted` in `restore-rewrites.ts:55`: saving a Provider opens a new Digest job while the mark still stands, and an Export can catch that moment.
+- `digests.comments_read` may be null: a Digest supplied with a Paste still writes null (`digest-publish.ts:112`).
+- `placeWithdrawn` in `highlight-places.ts:38`: marks a Highlight whose X text was withdrawn, written today.
+- `RENAMED_TALLY` beside `restores.wrote`: one says that a record was inserted, the other that the table phase wrote, and they differ when the first rows are dropped.
+- `unitFence` in `restore-unit.ts`: a slow file call of the same build can still overlap the next try.
+- The `locks` check and `crypto.getRandomValues` in the web app: a container on plain HTTP has neither Web Locks nor `randomUUID`.
+- The header `threadsift-database` and its 412: a Restore in another tab replaces the library under today's build.
+- The reset code from the log beside the configured reset code: two ways for two install targets.
+- `older <tag>` in the bot's script and `ahead` in `bot-install.ts`: they refuse to go back to an older bot and read nothing old.
+- Unknown values dropped in `web/src/look/look-storage.ts`: a check of what the browser holds; it knows no old name.
+- The refusal of an Item id below 1 in Restore: it refuses a wrong zip.
+- The `overrides` in `pnpm-workspace.yaml`: each names a package version that the lockfile still holds.
+- `.git-blame-ignore-revs`: for `git blame`, not for an older build.
+- `docs/architecture/decisions-and-evidence.md:28` on the Grok CLI: a decision on why there is no such reader.
+
+## Covered
+- All 109 commit messages of `/home/user/audit-work/angles5/H11.txt` read in full, then searched once more for words on older forms, and each hit checked in today's tree.
+- Settled by search in today's code, tests, tools, docs, CSS and workflows: CRX signing and store upload, Bot setup, list head and Look panel, test and hook set-up, copy script, overviews, Worker startup, owner key and resets, the security batch with the re-sealing of secrets, Grok CLI reader, baseline of 0000, UI notes, Read state and reading progress, Today page, kept counts, Related Items, comment coverage, dependency overrides, read-to-end, open work and pending pages, upgrade rehearsal, smoke, file listing, carried Digests, Note drafts, Extension package check, ahead Digest, Retry-After, Restore fences, Export format 2 and its replaced Items, library identity, Cloudflare limits. Where no entry names one, nothing of the old side was found.
+- Partial: for small visual changes (tooltips, layout shift, image tools) I searched the names of the slice, not every rule of the stylesheets. The place lists of H11-1 and H11-3 name the modules, not each line.
+- Run: one script of my own in `/tmp` against `parseLink`. No test and no build.

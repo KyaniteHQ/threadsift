@@ -1,0 +1,29 @@
+## Kept
+### R6-T27-1 Scope lookup for a non-identifier
+- Class: A (removed lint rules that passed general syntax nodes)
+- Verdict: delete now
+- Merged from: V25-12
+- What it is, and which older thing it serves: The private scope lookup still accepts arbitrary syntax nodes and returns null for non-identifiers. The former tool cleanup rule passed member calls through this path.
+- Places: `tools/checks/lint/syntax.ts:27-29` (`variableOf`) narrow `identifier` to the existing `Name` at `tools/checks/lint/syntax.ts:5` and delete the early return and blank line.
+- Proof: Before 5a4f4fcb, `tools/oxlint/threadsift/rules/tool-cleanup.ts:66-68` (`givenToHolder`) passed the callee even for a member call like `holder.own(...)` to `tools/oxlint/threadsift/shared/bindings.ts:274-275` (`importedModule`), which forwarded it to `variableOf`. That commit removed those callers and made the lookup private. Its only callers now are `tools/checks/lint/syntax.ts:43-44` (`definitionOf`, taking `Name`) and `tools/checks/lint/syntax.ts:95-96` (`usesOf`, taking `BindingIdentifier`). The latter has type tag `Identifier` at `node_modules/@oxlint/plugins/index.d.ts:1519-1525`.
+- What you tried to save it: Keep the identifier checks in `tools/checks/lint/listed-file-deletes.ts:20` (`picksByKind`), `tools/checks/lint/listed-file-deletes.ts:36-38` (`pushedInto`), `tools/checks/lint/listed-file-deletes.ts:67-69` (`sourcesOf`), `tools/checks/lint/state-owner.ts:32` (`importedFrom`), `tools/checks/lint/state-owner.ts:114-117` (`isDatabase`) and `tools/checks/lint/syntax.ts:66-68` (`valueOf`). They already exclude destructuring, member expressions and other non-identifiers. Keep the unresolved-name return at `tools/checks/lint/syntax.ts:40`.
+- Must keep working, and how to check it: Typecheck both projects and run the guard and state-owner lint tests. The earlier isolated check reported both typechecks and 26 guard plus 23 state-owner tests passing with linked dependency verification disabled and an empty interface list for the child proxy. This review verified the call paths by inspection.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+## Changes kept
+
+
+## Tidying only
+
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+R6-T27-1 (V25-12) judged. R6-T27-2 (U2-37), R6-T27-3 (V25-14) and R6-T27-4 (V26-10) already marked stays and excluded from counts.
+

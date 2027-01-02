@@ -1,0 +1,65 @@
+<!-- nearest known entries: T10-1, R3-T06-3, T10-5, T04-8; places not in those: named-files.ts:16, restore-contract.ts:89, restore-contract.ts:232, restore-route-text.ts:21, restore-state.ts:84, restore-text.ts:81-86, restore-text.ts:239, web/src/settings/RestoreBlock.tsx:70; places in no known entry at all: named-files.ts:16, restore-contract.ts:89, restore-contract.ts:232, restore-route-text.ts:21, restore-state.ts:84, restore-text.ts:81, restore-text.ts:239, web/src/settings/RestoreBlock.tsx:70 -->
+### H09-7 A post text or picture that the zip lacks
+- Kind: unsure
+- What: Restore accepts a row whose file is not in the zip, clears the reference and counts it as "missing". The clearing of the post text came with the reader of Export format 2 (2cb3b796 #1041), which is gone.
+- Places: `src/features/backup/core/restore-file-window.ts` (`missing`, `restorable` returning null); `restore-files.ts:87-91`; `src/features/item/core/item-rows.ts:30` `namedFilesMissing`; `named-files.ts:16` `repairBytes`; `MISSING_FILES`, `restore-contract.ts:89`; `missingFiles`, `:232`, `restore-state.ts:84`, `restore-route-text.ts:21`; `web/src/settings/RestoreBlock.tsx:70`, `restore-text.ts:81-86,239`; `test/missing-text-fixtures.ts` with its tests in `test/restore-rows.test.ts`.
+- Proof: today's Export ends `failed` when a named file is missing (`missingFile` in `export-items.ts` and `export-change-files.ts`), so a `ready` zip should hold every file its rows name. I know one exception in the code: `storedRead` leaves out a file over its size limit or with an unreadable name, and I found no writer that stores one. What remains is a zip that somebody edited. Whether to repair or refuse such a zip is his decision.
+- Needs a step first: if it goes, a zip without a named file should be refused in the check phase, not fail in the middle.
+
+<!-- nearest known entries: T10-11, R3-T22-1, T10-12, R2-T04-1; places not in those: src/core/contract/file-keys.ts:184-186; places in no known entry at all: src/core/contract/file-keys.ts:184 -->
+### P03-12 Files under `items/` with a name this build does not write
+- Kind: removal, my choice
+- What / which older thing it serves: the cleanup deletes only names that `isSweptKey` knows, and the root `items` accepts any name (`name: null`) while the three other roots have a pattern. Both spare files that an earlier or a later build put there.
+- Places: `src/core/contract/file-keys.ts:19` (`name: null`), `:145-147` (`isSweptKey`), `:184-186` (the `name !== null` branch of `named`); `src/core/compose/file-cleanup.ts:73`; `tools/checks/lint/listed-file-deletes.ts:107-110` ("a newer build")
+- Proof: The only writers of this root are the post text (`post-<job>-<n>.md`), the images and the made picture (`img-...`): `post-text-files.ts:25`, `article-images.ts:163`, `made-picture.ts:75`. Restore writes under `objects/`. So with today's build alone `isSweptKey` is true for every listed key. The root can take one pattern for these two kinds, and the filter goes. What he loses: after a rollback the cleanup could no longer tell a file of a newer build from a stray one; the check for named and claimed files in `protectedKeys` stays.
+- Needs a step first: files with other old names under `items/` are then no valid keys and are never listed or deleted, so delete them by hand once.
+
+<!-- nearest known entries: T10-1, R3-T06-3, R1-T04-1, T10-5; places not in those: restore-file-window.ts:53-67, restore-state.ts:84-88, restore-text.ts:81-84, restore-text.ts:239, src/core/contract/restore-contract.ts:89, src/core/contract/restore-contract.ts:232, src/features/item/core/item-rows.ts:25-44, web/src/settings/RestoreBlock.tsx:70-71; places in no known entry at all: restore-file-window.ts:53, restore-state.ts:84, restore-text.ts:81, restore-text.ts:239, src/core/contract/restore-contract.ts:89, src/core/contract/restore-contract.ts:232, web/src/settings/RestoreBlock.tsx:70 -->
+### P08-14 Restore repairs rows whose file the zip lacks
+- Kind: unsure
+- What / which older thing it serves: `namedFilesMissing` clears a text key or marks a picture as failed when the zip has no usable entry for it, and Restore counts it as `missingFiles`. No zip of today's Export was found that needs it.
+- Places: `src/features/item/core/item-rows.ts:25-44`; caller `src/features/backup/core/restore-files.ts:86-91`; `restore-file-window.ts:53-67`; `src/core/contract/restore-contract.ts:89,232`; `restore-state.ts:84-88`; `web/src/settings/RestoreBlock.tsx:70-71`, `restore-text.ts:81-84,239`.
+- Proof: today's Export does not end with such a zip: a file that is still named and absent throws `ExportFileMissing` and fails the run (`export-items.ts:166,182`, `export-change-files.ts:149-155`). The tests reach the path with an altered zip or a refused file name. Unsure for two reasons. Accepting a damaged or hand-edited zip with one file less may be wanted behaviour, and no commit ties it to an older Export. Without it Restore would have to refuse such a zip, so the owner would lose the rest of that library.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T10-1, T07-2, T19-10, T29-14; places not in those: src/features/x/core/x-api-spend.ts:25-29; places in no known entry at all: src/features/x/core/x-api-spend.ts:25 -->
+### P12-8 Daily read of X's own usage count, with the columns `posts` and `users`
+- Kind: unsure
+- What / which older thing it serves: Once a UTC day the Instance pays up to 0.20 USD to read X's count of yesterday's posts and writes it in one log line beside its own count. It was the first half of a comparison that was never built.
+- Places: `src/features/x/core/x-api-usage.ts` (whole), `src/core/compose/tick.ts:6,28-30`; columns `x_api_spend.posts` and `.users` with their writes and reads in `src/features/x/core/x-api-spend.ts:25-29,133-134`; sentences in `docs/guides/x-api-token.md:22,27` and `src/features/x/http/x-api-routes.ts:47`
+- Proof: e6f10e3a says "The check that compares the two counts is not built", and nothing was built since. `spentOn(...).posts` and `.users` are read only at `x-api-usage.ts:64-65`; the day limit and the Settings use `micros`. Unsure because the log line is a real effect of today's build that the owner may read, and no older build is behind it. `readXApiUsage` is also the only user of `postsOn` and `UsageSchema`.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-3, R1-T28-1, T29-14, R1-T21-1; places not in those: src/features/x/core/x-check-slice.ts:33; places in no known entry at all: src/features/x/core/x-check-slice.ts:33 -->
+### P13-3 `due` answers for a running check
+- Kind: removal
+- What / which older thing it serves: `if (row.state === "running") return false` can never be reached, because the caller has already left for a running row. No older version is linked to it; it is a second check behind the first, there since 337c131f.
+- Places: `src/features/x/core/x-check-slice.ts:33`
+- Proof: `due` has one caller in `src`, `src/features/x/core/x-check.ts:29`, and line 27 above it returns `steppedBatch(...)` for the same `row` when its state is `running`. The row is not read again in between. The only tests that call `due` (`test/clock-set-back.test.ts:54`, `:157`) pass a `claimed` and a `done` row. The `claimed` branch below stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-7, T10-8, T04-6, T04-8; places not in those: restore-upload.ts:143; places in no known entry at all: restore-upload.ts:143 -->
+### P17-7 `createdAt` as a second proof that a Restore is the same one
+- Kind: removal
+- What: three writes of an upload compare `created_at` besides the id, as if an id could be used again.
+- Places: `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:105,118` (`partSelected`, called at `restore-upload.ts:77`), `:143` (`uploadCancelled`); `test/restore-lifecycle.test.ts:313,322`.
+- Proof: `restores.id` is `PRIMARY KEY AUTOINCREMENT` (`migrations/0000_library.sql:310`), no code deletes a row of `restores`, and the counter writes of a Restore (`restore-sequences.ts`) only raise counters and only for `BACKUP_TABLES` and `jobs`. So an id names one run for the life of the database, and `created_at` is never updated. The comparison of `part_manifest` and `state` in the same conditions does the real work and stays. Added by 47cd2d3c. The one thing it could catch is a request that overlaps a rewind of the whole database by hand (D1 Time Travel). After this, no code reads `restores.created_at` (only `test/restore-upload.test.ts:79`), so the column can go too.
+- Needs a step first: none for the condition; the column goes with the new baseline
+
+<!-- nearest known entries: T10-8, T06-1, T10-19, T10-7; places not in those: test/restore-fixtures.ts:37-43; places in no known entry at all: test/restore-fixtures.ts:37 -->
+### P17-9 The size of a part as an answer of the API
+- Kind: removal, my choice
+- What: `partBytes` in the answer of `POST /api/restore` and in the status `uploading`, with the second parameter of `partsOf`. It comes from the time when each Restore stored its own part size (`part_bytes`, dropped in d912940c), so that an upload begun on one build could go on with another.
+- Places: `src/features/backup/core/restore-upload.ts:17,45`; `restore-state.ts:133`; `src/core/contract/restore-contract.ts:245,281,283`; `src/features/backup/http/restore-routes.ts:183`; `web/src/settings/restore-upload.ts:31,42,58,79,85,111-113`; `test/restore-upload.test.ts:66,75-77`, `test/restore-fixtures.ts:37-43`.
+- Proof: it is always the constant `RESTORE_PART_BYTES`. The web app already has that constant: `createRestore(file.size, partsOf(file.size))` (`web/src/settings/restore-upload.ts:68`) computes the number of parts with it before any answer arrives, and the server refuses another number (`wrong-parts`). The routes take only the owner's session, not an agent token.
+- What he loses: a script that uses the owner's session would read the part size from the OpenAPI text instead. `restore-route-text.ts:93` and the route texts then have to name the size.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-3, R1-T12-1, T04-8, T09-3; places not in those: test/export-refused-records.test.ts:22, test/export-refused-records.test.ts:26-58, test/export-refused-records.test.ts:77-109, web/src/settings/ExportForm.tsx:72; places in no known entry at all: test/export-refused-records.test.ts:22, test/export-refused-records.test.ts:26, test/export-refused-records.test.ts:77, web/src/settings/ExportForm.tsx:72 -->
+### P20-12 an Export counts and names records that Restore would refuse
+- Kind: unsure
+- What / which older thing it serves: `refusedRecords` and `refusedItems` were added in 581dbaf8 (#1317) for the roadmap line "a Note or repository description over 10,000 code points or a Highlight quote over 750,000 bytes, which an older build saved and Restore refuses".
+- Places: `test/export-refused-records.test.ts:22,26-58,77-109` (rows planted by SQL); `src/features/backup/core/export-refused-records.ts`; `src/features/backup/core/export-run.ts` (`readyStatus`); `src/core/contract/export-contract.ts` (`RefusedRecordsSchema`, `REFUSED_ITEMS_SHOWN`, `refused`, `refusedRecords`, `refusedItems`); `src/features/backup/core/copy-upload.ts:26`; `web/src/settings/ExportForm.tsx:72`.
+- Proof: a Note and a Highlight over the limit cannot be saved today, so those two cases are old data. A current case is not excluded: `github-fetch.ts:44` stores the description GitHub answers without a limit, while Restore takes 10,000 code points (`restore-cell-schemas.ts:15,48`); GitHub itself keeps descriptions far shorter. Commit 72ac10db (#1428) also uses the count for rows over the size limit of D1, and a Daily copy is called good only when the count is 0. If he cuts the description when it is fetched, what remains is a guard against a future rule that differs between saving and Restore. Without it such an Export shows as ready and Restore refuses it with `format`.
+- Needs a step first: if removed, take an Export and check that Settings names no Item.
+

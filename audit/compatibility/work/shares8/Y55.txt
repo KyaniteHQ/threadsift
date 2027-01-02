@@ -1,0 +1,10 @@
+smoke/x-live-flow.ts
+test/note-orders.test.ts
+web/src/library/LibraryPage.tsx
+extension/lib/tab-result.ts
+docs/architecture/development-environment.md
+tools/checks/lint/syntax.ts
+src/features/x/core/x-thread.ts
+src/core/contract/sync-crypto.ts
+web/src/store/pressed-item.ts
+src/features/item/core/search-chunks.ts

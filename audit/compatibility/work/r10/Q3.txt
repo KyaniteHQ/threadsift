@@ -1,0 +1,117 @@
+# Q3: writers against readers, browser and Extension
+
+Paths are relative to `~/.cache/threadsift-compat/src` at d87f10a4. Everything below was read, not run.
+
+### Q3-1 Uploading a browser's cached look to an Instance that has no row for it
+- Kind: removal
+- What / which older thing it serves: `POST /api/settings/look/initialize` and the "missing keys" half of the first look read. They move the look that builds before #940 kept only in the browser to the Instance.
+- Places: `web/src/look/look-queue.ts:43-49` (`initialized`), `:193-204` (`missing`, `filled`); `web/src/look/look-api.ts:21-26` (`initializeLook`); `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23-32` (`initializedLook`); `test/look-routes.test.ts:42` ("takes from a browser that opens it for the first time…").
+- Proof: Commit 2c719f20 (#940) created it. Its deploy note says: "The previous build keeps appearance in the browser … Once the new build serves requests, a signed-in browser can supply choices for missing rows." Today a shared key gets into the cache (`threadsift.settings`) in two ways only. `adopt` writes what the Instance answered (`use-instance-look.ts:26`). `commit` writes a pick (`use-settings.ts:119-126`), and the same pick is also queued as `threadsift.look-pending.*`, which stays until the Instance accepts it with PATCH (`sendWaiting`). So a pick never needs this route.
+- What today's build loses: one case can still reach it. If an Instance is replaced by an empty one at the same address, the browser's old cached look is uploaded to it. Without the route, that browser still shows its cached values, but the new Instance and other browsers do not get them until the owner picks again. Keep `guardFirstRead`'s `start`/`unchanged`: they protect a pick made in another tab during the read.
+- Needs a step first: open each Instance once with today's build in the browser whose look should win, or pick the look again afterwards.
+
+### Q3-2 A stored look value that is no longer an option reads as the default (Instance)
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown value in `instance_look` into the default. It serves rows that hold a removed Style, such as `ink`, `reading-room`, `library`, `broadsheet` or `workbench`.
+- Places: `src/core/contract/look-contract.ts:55-64`, the `parsed.success ? parsed.data : LOOK_SETTINGS[key].default` at `:61`.
+- Proof: The only writers are `writeLook` and `initializedLook`, and both take a body that `LookValuesSchema` (strict enums) has checked. The table is not in the Export, and a Restore leaves it alone (`test/backup-tables.test.ts:34`, "destination-owns"). Commit f2110d1e (#1145) states the purpose: "An Instance or a browser that saved one of them shows Marker until the owner chooses another Style. The stored row stays, so an earlier build shows the old Style again after a rollback."
+- Afterwards: parse the rows with the strict schema. A bad value is then refused instead of replaced, either there or by a CHECK in the new baseline. `instance_look` has no CHECK today (`migrations/0000_library.sql:295-298`).
+- Needs a step first: in the one-time data conversion, delete the `instance_look` rows whose key or value is not in `LOOK_SETTINGS`, or pick every look setting again. Rows with removed keys such as `font` or `accent` are ignored today and would stay forever.
+
+### Q3-3 Keeping the still-known part of an old look cache (browser)
+- Kind: removal
+- What / which older thing it serves: `cachedValues` checks each key of `threadsift.settings` separately and drops only the unknown ones. This saves the rest of a cache that an older build wrote with removed Styles, options or keys.
+- Places: `web/src/look/look-storage.ts:14` (`Cache`, a record of unknown), `:24-32` (`cachedValues`), used at `:35` and `:53`.
+- Proof: Today's only writer is `cacheChoices` (`look-storage.ts:46-55`). Its values come from the strict Instance answer or from option ids of the settings table, so each key it writes holds a known option. Commit f2110d1e names the browser case ("a browser that saved one of them shows Marker").
+- Afterwards: one partial schema over `LOOK_SETTINGS` for the whole object. A corrupt cache is refused whole and the defaults apply. Missing keys are normal today (one pick writes one key), so the schema must stay partial. The defaults in `parseStored` (`design/system/settings.ts:40-51`) and in `tools/theme-script.ts:21` must stay too.
+- Needs a step first: none. A browser with an old cache loses its cached sort order and text size once, and the shared look comes back from the Instance.
+
+### Q3-4 Strict parsing of `threadsift.restore.` keys
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` returns `undefined` for a key under the prefix that is not `<database>.<digits>`, and the clean-up then leaves that key in place. It is what remains of the parser that told apart several prefixes and the older keys without a database.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-20` (`databaseOfKey`); `web/src/data/library-switch.ts:15-19`.
+- Proof: The only writer is `keyOf` (`library-entries.ts:22-24`). It always writes `<database>.<number>`, and the database name is 32 hex digits (`lower(hex(randomblob(16)))`, `migrations/0000_library.sql:1616`), so it is never empty and holds no dot. The older form is visible at 7b20cceb in the same file (`parts.length === 1 ? [null, parts[0]] : parts`). #1400 removed that branch but left the shape checks.
+- Afterwards: when a library is entered, remove every key with the prefix that does not start with `threadsift.restore.<current database>.`. This also clears leftovers of old forms, which today stay until sign-out.
+- Needs a step first: none.
+
+### Q3-5 Separate fallbacks for `back` and `at` in the history entry
+- Kind: removal
+- What / which older thing it serves: the inner `.catch(null)` on each field accepts a history entry that has only one of the two fields or has one in another form. Only another build can have written such an entry, and a restored tab can still hold it.
+- Places: `web/src/base/routing.ts:39-41` (`EntrySchema`); `web/src/base/route-state.ts:94`, the `entry.back === null` part of `madeByBrowser`.
+- Proof: All writes go through `written` (`routing.ts:47-54`), which always stores both fields, with `at` a number. `docs/architecture/web-app.md` says "Only `useRouting` writes browser history". The other current input is `history.state === null` (first load, or an entry the browser made for a `#` link), and the outer `.catch({ back: null, at: null })` handles that. So `at === null` always comes with `back === null`.
+- Afterwards: `z.object({ back: z.string().nullable(), at: WholeCount })` with the outer catch. An entry in another form then counts as one without state.
+- Needs a step first: none. In a tab restored from an older build, Back from an Item may lead to the Library.
+
+### Q3-6 Checking the return address of a history entry again
+- Kind: removal
+- What / which older thing it serves: `returnAddress` drops a stored `back` that is not a canonical page of today's app. Only entries of an older build can hold one, such as `/topics` or `/log`, whose pages are gone.
+- Places: `web/src/base/address.ts:153-157` (`returnAddress`); `web/src/base/route-state.ts:98`; `test/address.test.ts:26-51`; `test/route-state.test.ts`, the cases `openTab("/items/4", "/items/2")` and `openTab("/items/4", "//evil.example")`.
+- Proof: `back` is written only from `backFrom` (`route-state.ts:121-123`), which gives `settled(address)` of a page that is no Item, or from a `back` that was already stored. So today's value always passes the check, and the `isItem(address)` condition beside it is always true when `back` is set. Another site cannot write this origin's `history.state`, so the "evil" cases have no source. `opened` also settles the address again when the owner leaves the Item (`:173`).
+- Afterwards: use `entry.back` as it is.
+- Needs a step first: none. Close tabs that an older build opened.
+
+### Q3-7 Rewriting a numbered history entry whose address is not canonical
+- Kind: removal
+- What / which older thing it serves: `arrived` replaces the address of an entry that already has an `at` when `canonical` gives another address. That happens only when the address rules changed after the entry was written.
+- Places: `web/src/base/route-state.ts:108-110`, the `address === entry.address &&` part.
+- Proof: Every write with an `at` stores an address that came from `canonical`, `settled` or `refined`, and `test/address.test.ts` holds that `canonical` gives the same result a second time. Entries that the browser makes itself have no state, so `at` is null and the second half of the condition covers them.
+- Afterwards: the condition is `entry.at !== null`. The `canonical(entry.address)` call stays, because typed and linked addresses need it.
+- Needs a step first: none.
+
+### Q3-8 Extension: clean-up of host access on install and update
+- Kind: removal
+- What / which older thing it serves: the `onInstalled` listener runs `reconcileAccess` when the Extension is updated. It gives back host access that an older Extension held, most recently reddit.com.
+- Places: `extension/entrypoints/background.ts:14-16`.
+- Proof: Commit 1a54df54 (#1438) says: "The Extension asks for no access to reddit.com and gives back what it holds when it updates." A fresh install holds no optional host, so there is nothing to remove. The current case is a settings page that closes between the permission prompt and the save. It is repaired by the next Save (`extension/lib/change.ts:48`) and by `onStartup` (`background.ts:11-13`), which stay.
+- What today's build loses: if an update itself cuts a Save short, the unused access is removed at the next browser start instead of at once.
+- Needs a step first: update the installed Extension to today's version and restart the browser once. Then check in the browser's extension settings that only the Threadsift host is listed.
+
+### Q3-9 Extension: reading required hosts from its own manifest
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` reads `host_permissions` and `content_scripts` from the manifest, so that `reconcile` never tries to remove a required host. The manifest has neither any more: the relay content script went with #1438.
+- Places: `extension/lib/access.ts:12-15` (`ManifestSchema`), `:17-23` (`requiredOrigins`), `:48` and `:51`. Related text: `extension/store-listing.md:3`, the sentences on required host permissions and a content script's `matches`.
+- Proof: `extension/wxt.config.ts:47-58` sets only `permissions` and `optional_host_permissions`, and the entry points are background, popup, options and the unlisted `capture`. 1a54df54 deleted `entrypoints/relay.ts` and `lib/content-scripts.ts`. So the set is always empty in both store builds.
+- Kept alive by: the release check `tools/extension-chrome-save.ts:42-56` (`grantedCopy`) writes `host_permissions` into a test copy of the manifest, with the Instance and `article.test`. Without `requiredOrigins`, the Save in that check would try to remove `article.test`, fail, and show the "couldn’t remove access" text instead of `checkWorks`.
+- Needs a step first: change `grantedCopy` or the text it expects in the same commit.
+
+### Q3-10 Extension: checking whether `webRequest` exists
+- Kind: removal
+- What / which older thing it serves: `if (!("webRequest" in browser)) return NO_WATCH`. It dates from the build in which `webRequest` was an optional permission that the owner could refuse.
+- Places: `extension/lib/instance-call.ts:105`.
+- Proof: Commit c9415780 (#822) added the line and says "`webRequest` is an optional permission, asked with the Instance's host at Save settings". Today it is a fixed permission (`extension/wxt.config.ts:50`, `docs/architecture/extension-and-threadsift-bot.md:10`), so the API is there in Chrome and Firefox. `NO_WATCH` itself stays, because the `catch` at `:120-125` returns it.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- `web/src/data/entered-library.ts:41` and `web/src/look/look-queue.ts:212`, `"locks" in navigator`: Web Locks exist only on a secure page, and the container also answers on plain HTTP.
+- `web/src/data/entered-library.ts:7,11`, `CLOCK_SLACK_MS`: a device clock that is set back is a current case.
+- `web/src/data/library-switch.ts:12-20`: entries of another database are removed because a Restore gives the library a new identity.
+- `threadsift.look-pending.*`: a pick waits there while the Instance does not answer. `choiceNamed` and `storedChoices` ignore an unreadable entry, which is a refusal.
+- `web/src/access/reset-code-memory.ts:29`, `kept.length >= RESET_CODE_MIN`: always true for a code of today's build (43 characters). No older form was found, and it only refuses a damaged value.
+- `knownLook(...)` around values that the strict schema already checked (`look-routes.ts:31,41`, `look-queue.ts:45`): no effect at run time, but it may be what makes the optional types fit. Two of the three calls go with Q3-1.
+- `design/system/settings.ts:30-51` and `tools/theme-script.ts:21`, defaults for missing keys: the cache normally holds only the keys that were picked or answered.
+- `web/src/base/address.ts:95`, `/?refreshed=<id>`: `POST /share` still sends it for a link that is already saved.
+- `/?saved=`, `?link=` and every `notice` value: each has a current writer in `share-routes.ts` or `use-page-paste.ts`.
+- `web/src/base/address.ts:104`, trailing slashes, and unknown paths and settings that lead to the Library or Settings: typed addresses, handled by one general rule.
+- `GET /share` (`share-routes.ts:80`): the manifest has always sent POST, so GET serves no older manifest. Commit 9bc35fc5 handles it on purpose as an untrusted arrival that saves nothing.
+- `GET /index.html` redirect (`src/targets/node/web-routes.ts:38`): it stops the container from serving the page under a second address.
+- `web/src/reader/official-box.ts:19-36`, two message forms and text or object data: X and Reddit really send different messages.
+- `extension/lib/credentials.ts:9-12`, optional `instance` and `token`: both are missing before the first Save.
+- `extension/lib/credentials.ts:30`, `"setAccessLevel" in browser.storage.local`: feature check for Firefox. I did not check which Firefox versions have it.
+- `extension/lib/access.ts`, `reconcileAccess` at browser start and after each Save: a settings page closed after the permission prompt is a current case.
+- `extension/lib/state.ts:20`, `saving`: the worker never sends it, but the popup shows this state and the schema is also its type.
+- `extension/lib/refusal.ts:41`, `unsupported-reddit`: the Extension never sends a page for a Reddit link, but the API answers this code to agents and the shared list makes the case necessary.
+- `extension/entrypoints/pages.css:99-103`, `@supports (position-area…)`: the Extension allows Firefox from 140. I did not check which version added `position-area`.
+
+## Covered
+
+- **localStorage:** `threadsift.settings`, `threadsift.look-pending.*`, `threadsift.database`, `threadsift.restore.*`, with every writer and reader, the theme script, and the tools and tests that write them.
+- **sessionStorage:** `threadsift.reset-code`, `threadsift.reset-code-written`.
+- **Web Locks:** `threadsift.database`, `threadsift.look`.
+- **Not used anywhere in `web/src`:** IndexedDB, BroadcastChannel, Cache Storage, `document.cookie`, service worker (the docs say so too).
+- **History state and addresses:** `routing.ts`, `route-state.ts`, `address.ts`, `filters.ts`, `place.ts`, `pages.ts`, the share addresses, and the page routes of the container.
+- **Web manifest:** every member, and the share target with its route.
+- **window messages:** the official boxes of X and Reddit.
+- **Extension:** every file in `entrypoints` and `lib` except icons: storage keys, the ports `save`, `config` and `settings` with each message field and state, permissions, listeners, manifest and refusal codes. I read the store listing only in part.
+- **History:** the commits that introduced or last changed each candidate, found with `git log -S` and `-G`.
+- **Partial:** I ran no test, build or browser. Whether the browsers behave as described in Q3-8 to Q3-10 comes from the code, the commits and the docs. I did not trace the Worker's own asset routing. The server side of the look was read only as far as Q3-1 and Q3-2 need.

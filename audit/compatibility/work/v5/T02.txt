@@ -1,0 +1,64 @@
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 02, hunt round 4
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted.
+
+## Covered
+- H04-8 -> T02-4, T02-5
+- H06-10 -> T02-4, T02-5 (`ai_tasks.answer_refusals` and `highlights.note_revision` keep their defaults, as it says itself; for the second see T02-6)
+- H11-11 -> T01-1
+- P01-6 -> T02-7 and T01-6 (stays, style only); its `item-tables.ts:19-20` and `:30-33` belong to the reading progress, T02-1. It asks for a removal, but says itself that the rules stay, so only their place in the file would change.
+- P02-5 -> T02-7 and T01-6, for the same reason. `item-tables.ts:53` and `job-tables.ts:60` are the lines that use the two column types, so they too stay as they are.
+- P08-2 -> T02-1
+- P25-1 -> T01-1
+- Q1-2 -> T02-4, T02-5. Its wish for a type that requires the field: the only caller in `src` already passes a type that requires every column (T02-4).
+- Q1-3 -> T03-2, filters in T03-1 and T02-3. The index `items_id_source` stays (change to T03-2 in v2).
+
+New entries: P09-14, U4-15.
+
+## Changes to known entries
+None.
+
+## New entries
+### R4-T02-1 The delete before a Restore writes the search index
+- Verdict: delete now
+- Merged from: P09-14
+- What it is, and which older thing it serves: a Restore builds the search index (`search_parts`) again in steps. Each step first deletes the search parts of its Items. There is never anything to delete. The function also takes any condition for its choice of Items, where the Restore only needs "ids after this one". That freedom served the background fill for libraries from before the wider search, which is gone.
+- Places:
+  - `src/features/item/core/search-rebuilt.ts:271-274` (`searchRebuilt`, `writes`): becomes `writes: partInserts(db, parts),`. The imports stay, other code in the file uses them.
+  - `src/features/item/core/search-rebuilt.ts:84`, `:91`, `:257`, `:259` (`which`): take `after: number` instead of `which: SQL`, and use `gt(items.id, after)` at `:91`. Import `gt` at `:1`.
+  - `src/features/backup/core/restore-search.ts:16`: pass `after`. Delete the imports of `gt` (`:1`) and `items` (`:5`).
+  - `test/reading-fixtures.ts:66-72` (`indexed`): the other caller, which the finder missed. It rebuilds an index that already has rows, so it needs the delete itself: pass `0`, and run `core.db.batch([core.db.delete(searchParts), ...rebuilt.writes])`. Import `searchParts`, and drop the import of `sql`.
+  - `test/restore-search.test.ts:142-159` ("leaves one part for each text when the index already holds parts of an Item in the step"): delete. It plants the rows with raw SQL.
+  - Stays: `holds: itemsUnchanged(rows)`, because the owner can delete an Item or a Highlight while a Restore runs (other cases in the same test file). `filedPartWrites` and its deletes stay too, tidying and Corrections replace existing parts with it.
+- Proof:
+  - At the start the library is empty: `EMPTY_LIBRARY` (`src/features/backup/core/restore-state.ts:24-34`) needs an empty `items`, and it is checked in the batch that starts the run. `search_parts.item_id` is a foreign key to `items` with cascade, so no part can be left over.
+  - No earlier phase writes parts. `search_parts` is not in an Export, it is only listed as `rebuiltInto` (`src/features/backup/core/backup-item-table.ts:37`).
+  - Nothing else can insert one meanwhile. The inserts are in `search.ts`, `search-comments.ts`, `search-highlights.ts`, `search-link.ts` and `search-rebuilt.ts` of `src/features/item/core`. Their callers write through `heldBatch` or `commit`, which refuse while a Restore holds the library, also while it is paused, or through a job.
+  - A step saves its rows and its cursor in one batch, and the batch runs only if the cursor is still the one that was read (`steppedUnit`, `snapshotted` in `restore-unit.ts`). So a repeated step never meets its own rows.
+  - Ran: a count of the rows right before each search step, over 25 test files about Restore, Export and backup. 82 steps found 0 rows. One step found 2, the two rows that the test above plants.
+  - History: 058f65f8 (30 December 2026, #1445) added `search-fill.ts` and the free condition. fdecfec6 (30 December 2026, #1447) deleted the fill, "the owner's Instance and the demo hold no Item without them any more". The delete itself is older than the fill, so it was a precaution there, not a conversion.
+- What you tried to save it:
+  - A job that started before the Restore and ends during it: its write needs its own claimed row in `jobs`. The library had to be empty, and the delete of an Item deletes its jobs, so the claim is gone.
+  - A new job during the Restore: the job engine takes only Export and Restore jobs then (`src/core/jobs/job-engine.ts:68`).
+  - Two workers on the same Restore: only the one that holds the claim and the cursor can save.
+  - Cancel and a new Restore: the undo empties `search_parts` and `items` before a new start is allowed.
+- Must keep working, and how to check it: the search finds every restored Item. Ran: with all changes above, typecheck, lint, `check:stored-state` and `check:writes` pass. 112 test files that name a Restore or use the fixture passed, except the planted test and, until the fixture had its own delete, `test/correction.test.ts` and `test/served-reads.test.ts`. Both pass with it. `test/restore-worker.test.ts` is among the files that passed.
+- Step first: none
+- Goes before or with: T11-1 edits other lines of the same file.
+- Rough lines that go: about 25, most of them the test
+
+### R4-T02-2 The colour of the address and the note on the paste card
+- Verdict: delete now
+- Merged from: U4-15
+- What it is, and which older thing it serves: a CSS rule gives two lines of the paste card the normal text colour. They already have it. In the look before 24 December 2026 both lines were grey.
+- Places:
+  - `web/src/paste/paste.css:169-171` (`.ps :is(.ps-url, .ps-sub)`): delete
+  - `web/src/paste/PasteCard.tsx:116` (`ps-url`), `:118` and `:122` (`ps-sub`): delete the `className`, nothing else names these classes
+- Proof: both lines are `<p>` directly inside `.ps`, which sets `color: var(--text)` (`paste.css:150`), and colour is inherited. I searched every stylesheet in `web/src` for rules that reach a `<p>` there. They are `.ps p` (margin), `.lib :is(...)` and `.lib p` (`library.css:22`, `:32`: margin, wrapping) and `.pg :is(...)` (`frame.css:246`: wrapping). None sets a colour. 5218ebc4 (24 December 2026, #1140) replaced `.ps-url { color: var(--muted) }` and `.ps-sub { color: var(--muted) }` with this rule.
+- What you tried to save it: one of the six Styles, or the card inside the library page, could mute the lines. No rule does.
+- Must keep working, and how to check it: the paste card looks the same. Ran: typecheck, lint and the `test/*paste*` files pass without the rule and the classes. I did not look at it in a browser.
+- Step first: none
+- Goes before or with: T31-21 removes the class `ps-item` at `PasteCard.tsx:115`, one line above
+- Rough lines that go: 3, plus three class names

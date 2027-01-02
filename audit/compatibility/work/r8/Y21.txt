@@ -1,0 +1,143 @@
+### Y21-1 Pre-passkey signed-out session fixture
+- Kind: removal
+- Replace the old response with one containing `passkey: false`. Keep the test for dropping the list.
+- Places: test/opening-reads.test.ts:149,166
+- Proof: 94d0bedd made the boolean required at src/core/contract/access-wire.ts:24. The server supplies it at src/features/access/core/owner.ts:65. With it missing, web/src/data/access-api.ts:75 fails parsing, web/src/app/use-session-view.ts:25-26 returns UNREACHABLE and line 49 drops the list anyway. The request count alone cannot distinguish that from sign-out.
+- Needs a step first: none
+
+### Y21-2 Failed X check with replacement counts
+- Kind: removal
+- Drop counts? from the failed arm of Outcome and make the override in endedRun specific to success.
+- Places: src/features/x/core/x-check-state.ts:223,239
+- Proof: 16ed2937 moved removal and refresh counts into withdrawal batches. Only src/features/x/core/x-check-step.ts:87-90 supplies counts, on success. Failures at src/features/x/core/x-check-end.ts:57, src/features/x/core/x-check-step.ts:151 and src/features/x/core/x-check-manual.ts:73-77 keep the accumulated looked count.
+- Needs a step first: none
+
+### Y21-3 Reservation inputs at claim time
+- Kind: removal
+- Remove the variable reservedMicros and reservedDay inputs to Claim. Keep the explicit zero and null resets on each claim.
+- Places: src/features/x/core/x-check-state.ts:43,102-103
+- Proof: Both callers always pass 0 and null (src/features/x/core/x-check-batch.ts:82-91 and src/features/x/core/x-check-manual.ts:139-144), as does test/clock-set-back.test.ts:67-68. The scheduled reservation is made later and recorded separately at src/features/x/core/x-check-charge.ts:67. Keep the columns for settlement.
+- Needs a step first: none
+
+### Y21-4 Null progress cursor after a successful manual chunk
+- Kind: removal
+- Remove the null alternative from Progress.cursor and its caller's empty-chunk fallback. Keep nullable cursors at claim and completion.
+- Places: src/features/x/core/x-check-state.ts:182,196
+- Proof: The sole progress write at src/features/x/core/x-check-manual.ts:98-113 follows a successful lookup. src/features/x/core/x-check-chunk.ts:51-54,70-72 returns failure for an empty chunk and returns the same nonempty chunk on success. Its final ID exists.
+- Needs a step first: none
+
+### Y21-5 Download time retained on failed checks
+- Kind: removal
+- Clear downloadedAt on either terminal outcome. Only live retries use the original download time.
+- Places: src/features/x/core/x-check-state.ts:241
+- Proof: The only reuse is coalesce on a running row at lines 172-174 to avoid refreshing committed groups again (524f0f32). A replacement claim resets the stamp at line 100. Neither src/features/x/core/x-check-view.ts:24-33 nor src/features/x/core/x-check-end.ts:30-40 reports it. Keep the manual over-limit cursor, which src/features/x/core/x-check-manual.ts:40-41 actually resumes.
+- Needs a step first: none
+
+### Y21-6 Missing byte count for an already selected comment
+- Kind: removal
+- Drop the zero fallback for a missing map entry. Preserve real zero-byte entries.
+- Places: src/features/digest/core/fitted-digest.ts:65-67,85-92
+- Proof: chosenComments admits only keys present in this same map. src/features/digest/core/digest-publish.ts:64-68 constructs it with numeric byte counts. Nothing can mutate it between selection and synchronous lookup. Carry the size with the selected ID to keep the type guarantee.
+- Needs a step first: none
+
+### Y21-7 Empty SQL condition for one changed column
+- Kind: removal
+- Remove the empty-string alternative in moved.
+- Places: src/features/backup/core/library-change-triggers.ts:47-50
+- Proof: A length of one selects this branch. The mapped array has a string at index zero because the source arrays are dense key names or explicit singletons (src/features/backup/core/library-changes.ts:33-52,88-101). Joining the sole expression emits the same SQL. Keep both single and composite key handling.
+- Needs a step first: none
+
+### Y21-8 Missing kept field in withdrawal test
+- Kind: removal
+- Require kept in the Generations fixture schema.
+- Places: test/item-withdraw-neighbour.test.ts:128,199-202
+- Proof: Its sole query projects kept from comments and literal zero in the same position for threads. Even the expected rows require the field. No missing-field result can satisfy this test.
+- Needs a step first: none
+
+### Y21-9 Empty timing samples for absent regex sizes
+- Kind: removal
+- Remove both empty-string fallbacks for short and long in repetitive.
+- Places: test/linear-text.test.ts:221,246-251
+- Proof: The fixed pair of sizes is mapped to two strings for every test input. Constructing each string directly from its tuple element keeps both lengths known under tsconfig.json:12.
+- Needs a step first: none
+
+### Y21-10 Missing redirect counter in the stepped-clock fixture
+- Kind: removal
+- Drop both destructuring defaults in the second short-link mock, retaining the explicit zero hop case.
+- Places: test/short-links-together.test.ts:92-105
+- Proof: Splitting a string on a literal hyphen always yields a first element. All six initial short names include a counter and line 99 emits a counter on every subsequent short hop. Bare names in the other tests use the separate mock at line 53.
+- Needs a step first: none
+
+### Y21-11 Repeated announcement change check
+- Kind: removal
+- Drop the repeated text-or-press change condition inside advance. Keep the nonempty text test.
+- Places: web/src/kit/SequencedAnnouncement.tsx:33,75-76
+- Proof: The only call is behind the identical predicate with the same sequence, text and press. It cannot reach the unchanged branch even on a React rerender.
+- Needs a step first: none
+
+### Y21-12 Child proxy address override
+- Kind: removal
+- Remove the unused argument for supplying a separate address list to childNetworkEnvironment. Keep the system address lookup.
+- Places: tools/checks/host-reach.ts:13-14
+- Proof: The only call at tools/checks/test-network-guard.ts:69 passes no arguments. test/network-guard.test.ts:90-100 injects addresses into reachOfHost, which still needs that option and passes it to reachOfAddress.
+- Needs a step first: none
+
+### Y21-13 Empty masthead measurement
+- Kind: unsure
+- The no-child return appears unreachable in the rendered app. Check detached DOM behaviour before changing it.
+- Places: web/src/frame/use-masthead-fit.ts:11-13
+- Proof: web/src/frame/Masthead.tsx:21,28-39 always renders a final mh-end div, even for visitors. The hook also measures from browser observers and font events at web/src/frame/use-masthead-fit.ts:41-58. I could not rule out a measurement during external DOM changes.
+- Needs a step first: establish whether an externally emptied bar is supported
+
+## Looked old but stays
+- src/http/task-answer.ts:17-22 and test/bot-task-rows.ts:42-52 cover wrong-kind submissions and closed callbacks. A current related_pick sent to X intake is refused at src/features/x/core/x-intake-answer.ts:100.
+- src/core/contract/item-route-wire.ts:10-13 serves two readers. web/src/store/api.ts:109 takes the Item and extension/lib/save-request.ts:10 takes the URL.
+- src/core/contract/item-route-wire.ts:39-45 represents search and first-page-only counts, as described at src/features/item/http/item-routes.ts:33.
+- src/http/route-input.ts:21-22 and smoke/smoke.spec.ts:65 protect against a tab writing after a same-build Restore. Token calls have their own treatment.
+- web/src/access/use-log-reset.ts:14-26,90 handles reopening a reset and the configured code accepted by the same endpoint at src/features/access/core/owner-keys.ts:152-158,178.
+- test/item-reads-neighbour.test.ts:108 and test/item-withdraw-neighbour.test.ts:71 distinguish content generations. src/features/x/core/x-passage-withdraw.ts:47 and src/features/x/core/x-reply-drop.ts:57 use those distinctions during withdrawal.
+- test/restore-deletion.test.ts:17-27 checks cleanup of unpublished retries. src/features/item/core/image-serving.ts:27-39 resolves restored objects and refuses missing images.
+- src/features/backup/core/restore-source.ts:30-35,52-56 rejects incomplete uploads. Missing data can also result from storage failure.
+- docs/architecture/one-codebase-two-install-targets.md:31-33 describes a fresh Cloudflare install, including creating the database before migrations.
+- docs/architecture/jobs-leases-and-the-schedule.md:8-9 describes current attempt keys and stale catalog retries (src/core/jobs/job-rows.ts:31-40 and src/features/digest/core/digest-publish.ts:128).
+- test/opening-reads.test.ts:213 uses today's pending-choice key format from web/src/look/look-storage.ts:73-85. test/sign-out-forgets.test.ts:77-102 covers two current sign-ins.
+
+## Files
+- `docs/architecture/one-codebase-two-install-targets.md` — read
+- `web/src/bot-setup/BotSetupWebhook.tsx` — read
+- `src/http/route-input.ts` — read
+- `tools/sample-instance/seed-waiting-links.ts` — read
+- `docs/architecture/jobs-leases-and-the-schedule.md` — read
+- `src/features/x/core/x-check-state.ts` — read
+- `test/bot-task-rows.ts` — read
+- `web/src/bot-setup/bot-token-api.ts` — read
+- `src/features/backup/core/library-change-triggers.ts` — read
+- `web/src/kit/SequencedAnnouncement.tsx` — read
+- `test/x-oembed/link-and-hashtags.json` — read
+- `web/src/frame/use-masthead-fit.ts` — read
+- `test/linear-text.test.ts` — read
+- `tools/checks/host-reach.ts` — read
+- `web/src/access/use-log-reset.ts` — read
+- `src/features/digest/core/fitted-digest.ts` — read
+- `web/src/settings/github-text.ts` — read
+- `test/tidy-opening.test.ts` — read
+- `src/http/task-answer.ts` — read
+- `web/src/library/library-gallery.css` — read
+- `smoke/smoke.spec.ts` — read
+- `test/fetchers/batch.mts` — read
+- `web/src/highlights/HighlightsBody.tsx` — read
+- `test/short-links-together.test.ts` — read
+- `src/core/contract/item-route-wire.ts` — read
+- `test/item-reads-neighbour.test.ts` — read
+- `test/restore-deletion.test.ts` — read
+- `src/core/contract/note-contract.ts` — read
+- `src/features/digest/core/digest-input.ts` — read
+- `src/targets/shared/crypto.ts` — read
+- `web/src/library/LibraryMasthead.tsx` — read
+- `web/src/library/LibraryFilters.tsx` — read
+- `test/sign-out-forgets.test.ts` — read
+- `test/item-withdraw-neighbour.test.ts` — read
+- `src/features/backup/core/restore-source.ts` — read
+- `web/src/library/Marked.tsx` — read
+- `test/opening-reads.test.ts` — read
+- `src/features/item/core/image-serving.ts` — read

@@ -1,0 +1,23 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# Theme 12, hunt round 7
+
+Checked at d87f10a4 by reading the code and the known entries. Nothing was run.
+
+## Covered
+- H02-19 -> T12-1 (it deletes the tests at `test/kernel-reads.test.ts:238-277` and `test/item-list-order.test.ts:122-142` and `storedAddressPaths`; the links with repeated question marks are in its changes in k6 and v4). The rest of `share-addresses.ts:43-76` handles today's input and stays
+- H09-2 -> T12-1 (`Naming` becomes `{ kind: "identity"; normalizedUrl: string }`, so `link` goes with it). `src/features/item/core/item-filters.ts:95` only passes the `Naming` on to `namedItem` and needs no edit
+- H11-2 -> T12-1 (`src/features/item/core/captured-page.ts:34,43`; the conversion and the waiting pages are in its step and its change in v2)
+- U3-48 -> R5-T12-4 (`:38-39`, stays) and R5-T23-103, R5-T25-6, R5-T04-122 (`:81`, stays). No new fact: both reads still need narrowing for the type checker
+- Y03-12 -> R2-T12-1 (it names `distinct` at `src/core/jobs/job-rows.ts:69`; the unique index stays)
+- Y24-3 -> T12-1 (`storedAddressesRead` goes as a whole)
+- Y39-13 -> R6-T12-5 (stays). No new fact: an explicit null would become a new refusal of supplied zips, and no old form is recognised there. `test/record-lines.test.ts:36-43` stays with it
+- Y54-2 -> T12-1 (test, lookup and conversion). Once the lookup is gone, one address names only one Item, so the race that the test stages has no second Item to fall through to
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T12-1 Export change log for `related_pick` and `tidy` jobs
+- Class: C. Verdict: stays. Merged from: Y03-6. Tidying only.
+- The fact is right: `open_work` lists only `fetch`, `digest` and `x_verify` (`src/core/contract/job-contract.ts:5`), so logging the Item for the two other kinds only makes a running Export read it once more. But nothing goes away: the insert and update triggers stay for the three kinds (`migrations/0006_tidy.sql:46-53` holds their current text) and would need an extra condition, in SQL and in the generator (`src/features/backup/core/library-changes.ts:105-115`).

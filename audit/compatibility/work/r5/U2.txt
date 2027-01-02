@@ -1,0 +1,118 @@
+# U2 Parameters and options
+
+### U2-1 `hasOpenJob` second parameter `itemId`
+- Kind: removal
+- What / which older thing it serves: lets a caller ask about the open Jobs of an Item named by another table's column. Its last users were the Obsidian mirror and the old "a caller's Digest is ready" query.
+- Places: `src/core/jobs/job-rows.ts:50` (`hasOpenJob(kind?, itemId?)`, passed on to `hasOpenJobOf`)
+- Proof: the compiler finds 11 product calls and no test call; none gives the second argument. `hasOpenJob(undefined, mirrorNotes.subjectKey)` went with 11b9f845 (#1434), `hasOpenJob("fetch", jobs.itemId)` with 6a584e54 (#1439). `hasOpenJobOf` keeps its own `itemId`, because `src/core/jobs/job-engine.ts` passes `jobs.itemId`.
+- Needs a step first: none
+
+### U2-2 `selectItems` parameter `rule`
+- Kind: removal
+- What / which older thing it serves: lets a read join the Digest by the "stored" rule instead of "current". The Obsidian mirror read its Items that way.
+- Places: `src/features/item/core/item-selection.ts:55-58,70` (`rule: DigestRule = "current"`, `digestOn(rule)`, and the then unused `DigestRule` import)
+- Proof: the three callers (`item-selection.ts:75`, `detail-reads.ts:16`, `search-rank.ts:60`) and the tests never pass it. f1fc6bac (#1181) removed `itemRead(db, id, "stored")`, which needed it. `DigestRule` and `digestOn("stored")` stay, because `filing.ts:40`, `digest-reads.ts:66`, `plan-source.ts:50` and `tidying-rows.ts:61` use them.
+- Needs a step first: none
+
+### U2-3 `commentReadable` and `covered` parameter `rule`
+- Kind: removal
+- What / which older thing it serves: the "stored" variant of "may this comment be read", used by the Obsidian mirror's thread read.
+- Places: `src/features/item/core/thread-store.ts:21` (`covered`), `:36-40` (`commentReadable`); callers `src/features/item/core/thread-read.ts:37,51`, `src/features/item/core/shown-text.ts:56`
+- Proof: every caller omits the rule or passes the literal `"current"`. f1fc6bac (#1181) removed `threadRows(db, itemId, rule)`, which passed it on. `covered` is reached only with "current", because `keptByDigest` returns before it for "stored". The rule of `keptByDigest` stays: `thread-read.ts:127` passes "stored".
+- Needs a step first: none
+
+### U2-4 `OwningJob.itemId` optional, with its `?? null`
+- Kind: removal
+- What / which older thing it serves: a Job that asks the AI without belonging to an Item, such as the former Proposals and Topic page Jobs.
+- Places: `src/features/ai/core/bot-task-start.ts:31` (`itemId?: number`), `:36` (`job.itemId ?? null`)
+- Proof: all 10 product values of this type have an `itemId`. The Job kinds without an Item that asked the AI went with #1435 (f83b25e0) and #1436. Keep `NO_JOB`'s `itemId: null` (same file) and `owner?.job.itemId ?? null` in `ai-tasks.ts`: a Verify task really has no Job.
+- Needs a step first: none
+
+### U2-5 Form field option `InputKind.pattern`
+- Kind: removal
+- What / which older thing it serves: the `https://.+` pattern on the Base URL field of the former custom HTTP Provider.
+- Places: `web/src/kit/FormField.tsx:16,31,103`
+- Proof: none of the 23 values of `InputKind` sets it. The only one that did, `PUBLIC_URL_KIND`, was removed by 6a584e54 (#1439). On line 31 it only adds an empty text to a key.
+- Needs a step first: none
+
+### U2-6 `Attention.focus`, always true
+- Kind: removal
+- What / which older thing it serves: a request to show a row without focusing it, which the look before #1140 made.
+- Places: `web/src/store/use-attention.ts:6,24`; `web/src/frame/use-list-actions.ts:48,143`; `web/src/store/use-return-focus.ts:50`
+- Proof: the only two producers, `use-list-actions.ts:143` and `use-return-focus.ts:50`, both write `focus: true`. 5218ebc4 (#1140) removed the producers that could give false (`focus: false`, `!covers`, `!fromReader`). The two conditions on it are always true.
+- Needs a step first: none
+
+### U2-7 `failed` in the state of `useAnnouncement`, always false
+- Kind: removal
+- What / which older thing it serves: the announcement of a failed change of the former Read state.
+- Places: `web/src/kit/use-announcement.ts:5,8,11` (`Announcement.failed`); its single user `web/src/app/LibraryScreen.tsx:42,56`
+- Proof: both writes set `failed: false`. 8a450418 (#1005) removed the one that could be true (`setAnnouncement({ text: failed ? READ_FAILED : ..., failed })`). The `failed` property of the `<Announcement>` component stays, because `FieldAnnouncer.tsx` and `SequencedAnnouncement.tsx` pass real values.
+- Needs a step first: none
+
+### U2-8 `anchoredOutcome` parameter `taken`
+- Kind: removal
+- What / which older thing it serves: a highlight snapshot the caller had already read. The product callers that passed it went with #1290 and #1321 (e3c57445, 190f4993).
+- Places: `src/features/item/core/highlight-publish.ts:34,42`; the only remaining user is `test/item-writers-neighbour.test.ts:69`
+- Proof: the one product caller, `src/features/item/core/highlight-restored.ts:62`, omits it. `taken` of `anchoredOutcomeAt` and `anchoredOnKeptComments` stays, because product code passes it there.
+- Needs a step first: none (the one test that passes it must read without it)
+
+### U2-9 `kindForBot` sends `tidy` under the old name `proposals`
+- Kind: removal
+- What / which older thing it serves: an installed bot skill that does not know the task kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`; `src/features/ai/core/bot-task-send.ts:62`; `src/features/ai/core/ai-task-read.ts:38`; the list of kinds in `bot/skills/threadsift/SKILL.md:61`
+- Proof: the function changes only this one value. It came with the tidying feature, d33f7b97 (#1448). The skill lists `proposals` and not `tidy`, so the translation works only for the bot and is needed until the skill changes.
+- Needs a step first: release a bot version whose skill names `tidy`, and install it on the Grok Bot
+
+### U2-10 Defaults and optional markers that no product call uses
+- Kind: removal, my choice
+- What / which older thing it serves: nothing provable as older. These are default values and `?` marks that no product call triggers, mostly small leftovers of moved or changed callers.
+- Places:
+  - `src/features/access/core/bearer.ts:30` `bearerOf` `grammar = "rest"`
+  - `src/features/item/core/thread-generation.ts:10` `publishedGeneration` `rule = "current"`
+  - `src/features/item/core/thread-store.ts:26` `keptByDigest` `rule = "current"`
+  - `src/features/item/core/search.ts:52` `partJson` `also = {}`
+  - `src/features/item/core/withdrawal-read.ts:189` `repliesStored` `passages = []` (two test calls omit it)
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:103` `credentialRenewed` `claim?` (one test call omits it)
+  - `src/features/paste/core/item-queue.ts:43` `Around.guard?` (the one caller, `save-link.ts:82`, always gives it)
+  - `src/http/access.ts:191` `limits?` of the "callback" overload (all three calls give it)
+  - `src/http/served-document.ts:84` `demo = false`
+  - `web/src/base/calls.ts:148,192` `callOk` and `parsedOrNull` `options = {}`
+  - `web/src/data/access-api.ts:90` `activateOwnerKey` `signal?`
+  - `web/src/settings/export-api.ts:12` `fetchExportStatus` `signal?`
+  - `web/src/reader/highlight-marks.ts:175` `markPlugins` `headPicture = null`
+  - `web/src/reader/HighlightNote.tsx:54` `stored(note, itemRevision?)` with the default `null` in `web/src/reader/Highlights.tsx:209` (the one call, `HighlightNote.tsx:67`, always gives the number)
+- Proof: the compiler resolves every call of each, and no product call leaves the argument out. Only the default or the `?` goes; the parameter itself is used.
+- Needs a step first: none
+
+### U2-11 Optional request fields `revokeTokens` and `dailyBudget`, always sent by the web app
+- Kind: unsure
+- What / which older thing it serves: a reset or a new-token request without the field. No older sender is proven: both fields were added as optional when the feature was made (#927, #341).
+- Places: `src/core/contract/access-wire.ts:43,86`; `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`)
+- Proof: the only product senders are `web/src/data/access-api.ts:99,146`, and both types require the value. Both defaults are described in the API text, and tests call both routes without the field. The default in `createToken` itself stays, because the bot's token (`src/features/ai/core/bot-install.ts:83`) is made without a budget value; only the optional mark of the request field is in question.
+- Needs a step first: none
+
+## Looked old but stays
+- `servedDocument` `under` (`src/http/served-document.ts:84`): only tests pass it, to check today's internal routes.
+- `nodeEnvironment` `environment` (`src/targets/node/environment.ts:38`): only tests pass it, as a seam.
+- `fetchTokens` `signal` (`web/src/data/access-api.ts:135`): the direct call omits it, but `settings-reads.ts:26` passes the function on and calls it with a signal.
+- `probe` `read = loginStatusOf` (`src/targets/node/codex-cli.ts:111`): `slotted-cli.ts:143` calls it without the argument.
+- `FetchPolicy.headers(url)` (`src/core/kernel/fetch-guard.ts:35`): `src/features/github/core/github-api.ts` reads the address, so that the token goes only to GitHub.
+- `PageSource` `deadline`: the Worker ignores it, the Node target uses it.
+- `hasOpenJobOf` `itemId`, `digestOn("stored")`, `keptByDigest("stored")`: today's Jobs, filing and Digest reads use them.
+- `ReaderDigestSchema.commentsRead` optional: today's code still stores null for a supplied Digest (`digest-publish.ts:112`).
+- `XThread` `leftOut`, `displayName`, `authorId`: the two present X readers (bot and X API) differ in what they give.
+- `AiSettings` `models.label`, `runs`, `unset`, `typedEfforts`: Claude and Codex lists differ.
+- `ItemOpening.address?: undefined`, `ManualOwner.task?: never`, `CliPreference` `model` and `effort`: type marks that separate today's union members.
+- `editDetail` `itemRevision: null` (`web/src/store/queries.ts:195`): `Highlights.tsx:157` passes null when a note was changed elsewhere.
+- `UnguardedImportSchema.previous` null or absent (`src/core/contract/import-contract.ts`): a choice of the public API for outside agents, not settled here.
+
+## Covered
+- Method: a TypeScript 5.9 compiler program over a scratch copy of main at d87f10a4, with `src`, `web/src`, `extension` and `tools` as product callers. Tests were included as a separate class of callers.
+- Lists made: parameters never passed, parameters always given the same value, defaults never triggered, parameters the callee ignores, optional fields never set, always set or always set to one value, union members never made, functions with no direct call, and results nobody uses.
+- Every line of the short lists was settled: never passed (7), fields never set (36), fields always set (6), defaults never triggered (35), ignored parameters (11), unused results (19), no direct call (45) and union fields (42).
+- Partial, same-value lists: the 73 parameters with one literal or constant value were all settled. So were the 222 fields left after the discriminator and HTTP method fields were filtered out. The 1,389 parameters whose argument is only spelled the same, such as `db`, were filtered by rule and not read one by one.
+- Single callers that pass a constant to a general helper were left out as style. So were parameter types wider than their callers, and results nobody reads from builders, `Map` and `Set`.
+- The optional fields of our own request and response schemas in `src/core/contract` were read by hand, because the compiler cannot see values that come over the network. Query parameters of the public API were treated as an offer to agents, not as unused.
+- `bot/scripts/threadsift.sh` was read by hand for function arguments and option words. Every one is used, except that `inside` accepts several folders and gets one, which is a style matter.
+- Plain JavaScript, CSS and workflow files were not part of the compiler program.
+- No search failed. No tests were run.

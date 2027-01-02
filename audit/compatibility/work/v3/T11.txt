@@ -1,0 +1,24 @@
+# T11, hunt round 2
+
+Checked at d87f10a4, by reading the code.
+
+## Covered
+- P08-1 -> T11-1 (its question about `keptByDigest` is answered there: the form with `kept = 1` and `covered` stays)
+- P13-3 -> T11-1
+- P25-3 -> T11-1
+- P27-1 -> T11-1. The thread files it names under `src/features/thread/core/` are in `src/features/item/core/`, as the entry has them.
+- P28-2 -> T11-1. The two exemptions at `tools/checks/writes/derived-rows.ts:251-252` stay with a new reason, as the entry says.
+- P32-1 -> T11-1. Its remark that a reader can see a newer Digest beside an older text while a Restore writes its tables does not hold, so it is no counter-argument. `survivingRows` (`src/features/backup/core/restore-changes.ts:197-221`) leaves out an ordinary row that a later pass changed, so the older Item row is never stored. The changed rows of a table come before its ordinary rows (`starts`, `src/features/backup/core/restore-record-entries.ts:34-58`).
+- Q1-1 -> T11-1
+- Q2-27 -> T11-1
+- Q9-7 -> T11-1. A check in Restore that refuses such a pair would be new; the entry names it as an option.
+- Q1-21 -> R1-T11-1. Its open question (does the different marker matter after a Restore?) is answered there: with `interrupted` the Item waits for Try again, with the kept cause the daily try takes it up.
+- Q13-29 -> T11-2
+
+The three read-only queries in T11-1 (the third comes from its CHANGE in round 1) are needed. The candidates of this round name only the first.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

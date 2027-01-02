@@ -1,0 +1,131 @@
+# P25
+
+### P25-1 `reddit` in the comment CHECK, and filters on a thread source that is always `x`
+- Kind: removal
+- What: Reddit threads, which no build writes since `1a54df54` (#1438) and `71e9f1fc` (#1441).
+- Places: `src/core/schema/thread-tables.ts` `thread_comments_source_check` (still allows `reddit` and `x`, while the enum is only `x`); `migrations/0000_library.sql:744`; always-true filters in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-locate.ts:86`, `src/features/x/core/x-check-ids.ts:12`. In the share: `src/core/contract/item-contract.ts:14,16` `THREAD_SOURCES`, `ThreadSource`.
+- Proof: `THREAD_SOURCES` is `["x"]`, the `threads` twin of the CHECK accepts only `x`, and `migrations/0002_one_digest.sql:153` deleted the Reddit rows. So no row can carry `reddit`, and a filter on `x` removes nothing.
+- Needs a step first: convert the library to the new schema. A changed migration makes earlier Export zips unusable by the new build.
+
+### P25-2 One-value `source` column of `threads` and `thread_comments`
+- Kind: removal, my choice
+- What: the column told Reddit threads from X threads. Only one value is left.
+- Places: `src/core/contract/item-contract.ts:14,16`; `src/core/schema/thread-tables.ts:23,33,41,63` (columns and composite foreign keys); `src/core/schema/item-tables.ts:72` `items_id_source` (unique index that exists only for those keys, see `docs/architecture/database-and-search.md:64`); `src/features/item/core/thread-store.ts:45,52,62,90,108`; `src/features/backup/core/backup-tables.ts:36,41`; `test/restore-row-rules.test.ts:39-40`.
+- Proof: nothing branches on the value. Its one remaining effect is that the database refuses a thread on an Item that is not from X. A plain foreign key on `item_id` keeps the cascade but loses that refusal, hence "my choice".
+- Needs a step first: convert the library to the new schema; the Export record layout changes too.
+
+### P25-3 Digest that is newer than its Item ("ahead")
+- Kind: removal
+- What: rows from a Restore of an old zip, in which the Export read the Item before a refresh and its Digest after it. Added by `654bde46` (#1039).
+- Places: in the share `src/features/item/core/search.ts:11,130-132,151-160`. Outside: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, the `DigestRule` pair `current`/`stored`, `hasCurrentDigest`, `hasAheadDigest`, `aheadDigestDeletes`) and the callers listed below; `test/digest-state.test.ts:138-158`; `StepReadSchema.ahead` in `test/restore-fixtures.ts`; `docs/architecture/module-rules.md:45`.
+- Callers of the two "ahead" functions: `src/features/catalog/core/filing.ts:41`, `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search-rebuilt.ts:125`.
+- Proof: today's Export logs each change by trigger and repeats change passes. `sliceHolds` (`src/features/backup/core/export-checkpoint.ts:22-41`) ends it only when no later `library_changes` row exists, in the same batch. So a finished zip holds the last state of both rows. In the live library a Digest is saved with the generation of its Item under a guard, and that generation only rises. Read from code, not run. Only a zip altered by hand could still bring such a row, and Restore's row rules do not compare the two generations. If that must be covered, a refusal in Restore is the place.
+- Stays: `hasOlderDigest` and the Digest of an earlier generation, which a normal refresh makes. Without "ahead", `current` and `stored` mean the same.
+- Needs a step first: check the library for rows where `digests.generation` is above `items.generation`. A Restore of an old zip can have left some. Make those Digests again before the update.
+
+### P25-4 Second source for the highest restored job id
+- Kind: removal
+- What: `EMBEDDED_JOB_ID` reads job ids out of file names in the restored rows. It was the only source before `47cd2d3c` (#1127) introduced versioned Restore files.
+- Places: `src/features/backup/core/named-files.ts:10-12`; `src/features/backup/core/restore-sequences.ts:9,48`. In the share: `src/core/stored-files/item-file-objects.ts:207-210` `mappedJobId`, which stays.
+- Proof: the files step visits every row of `NAMED_FILES`. It reserves each name in `item_file_objects`, also when the file is missing, or clears a name it cannot read. So every name left at the finish step is already counted by `mappedJobId`. Read from code, not run.
+- Needs a step first: finish or cancel an open Restore.
+
+### P25-5 `commentsRead` left out instead of null
+- Kind: unsure
+- What: the Item detail answer turns the column's null into a missing field, the form of the former JSON Digest. `b18827cf` (#1092) removed that JSON and kept the answer's shape.
+- Places: `src/features/item/core/item-detail.ts:14-27` (`StoredRow`, `readerDigest`); `src/core/contract/digest-schema.ts:53` (`optional()`).
+- Proof: every stored Digest now has the column, null for a supplied one. The web reader (`web/src/reader/reader-sections.ts` `commentsReadLabel`) only asks whether there is a number. A nullable field would need no conversion. Unsure because the published API answer changes, and a missing field is also a valid form today.
+- Needs a step first: none
+
+### P25-6 Class `rd-count` without a rule
+- Kind: removal
+- What: a class name left from an earlier look of the reader.
+- Places: `web/src/reader/ReaderColumn.tsx:31`
+- Proof: no stylesheet, script or test names it. `git log -S` finds it only in `2b9ec70d` and `5218ebc4`, the new look.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/item-contract.ts:34` failure reasons `timeout` and `network`: `settle.ts:87-90` writes them.
+- `COMMENT_KINDS` `more`: `thread-rows.ts` `moreNode` writes it when X replies are missing.
+- `QUOTES_NOT_SAVED_START` (`cover-sources.ts:16-22`): today's `joinedWhole` still writes the note.
+- Kinds `reddit-post` and `reddit-comment`, and pasted Reddit text: current links and pasted text use them.
+- `DEFAULT_VIEW`: the default of the API, although the web app always sends a view.
+- Cursor without a prefix for `saved-newest` (`item-cursor.ts:31-33`): today's form of the default order.
+- `resolvedFile` falling back to the plain key: files saved without a Restore.
+- Indexes `search_parts_item` and `search_parts_highlight`: used by deletes, the Highlights page and the foreign key.
+- Optional props with defaults in `PostText.tsx`: comments leave them out.
+- Checks of handle, status id and image route in `XPostByline.tsx`: they refuse bad values before these become links.
+- `olderThreads` and `latest` in `content-withdraw.ts`: an Item can hold the thread of its Digest and a newer one.
+- `gone` and deadline codes in `guarded-delete-route.ts`: retries and lost answers of the same build.
+- README on updates and the Cloudflare `--force` step: describe the current way.
+
+## Files
+
+- /home/user/ts-src/src/core/schema/search-tables.ts: read
+- /home/user/ts-src/src/core/contract/search-terms.ts: read
+- /home/user/ts-src/test/search.test.ts: read
+- /home/user/ts-src/src/features/item/core/search.ts: read
+- /home/user/ts-src/web/src/library/service-text.ts: read
+- /home/user/ts-src/test/sql-list-types.test.ts: read
+- /home/user/ts-src/web/src/library/tidied-text.ts: read
+- /home/user/ts-src/web/src/store/use-filters.ts: read
+- /home/user/ts-src/web/src/library/use-library-paste.ts: read
+- /home/user/ts-src/web/src/library/use-library-view.ts: read
+- /home/user/ts-src/web/src/frame/use-list-actions.ts: read
+- /home/user/ts-src/web/src/library/use-near-end.ts: read
+- /home/user/ts-src/web/src/app/use-search-key.ts: read
+- /home/user/ts-src/web/src/reader/BackControl.tsx: read
+- /home/user/ts-src/web/src/reader/CodeBlock.tsx: read
+- /home/user/ts-src/web/src/reader/DescriptionRow.tsx: read
+- /home/user/ts-src/web/src/frame/ItemArt.tsx: read
+- /home/user/ts-src/web/src/reader/Mark.tsx: read
+- /home/user/ts-src/web/src/reader/MarkdownTree.tsx: read
+- /home/user/ts-src/web/src/reader/OfficialBox.tsx: read
+- /home/user/ts-src/web/src/reader/OriginalPost.tsx: read
+- /home/user/ts-src/web/src/reader/PastedText.tsx: read
+- /home/user/ts-src/web/src/reader/PostText.tsx: read
+- /home/user/ts-src/web/src/reader/PostTextComponents.tsx: read
+- /home/user/ts-src/README.md: read
+- /home/user/ts-src/web/src/reader/Reader.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderActions.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderBar.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderBody.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderColumn.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderContent.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderContents.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderMine.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderMore.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderNotices.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderOriginal.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderPane.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderUnread.tsx: read
+- /home/user/ts-src/web/src/reader/RepositoryBlock.tsx: read
+- /home/user/ts-src/web/src/reader/SelectionActions.tsx: read
+- /home/user/ts-src/web/src/frame/SharedItem.tsx: read
+- /home/user/ts-src/web/src/reader/XPostByline.tsx: read
+- /home/user/ts-src/web/src/reader/XQuote.tsx: read
+- /home/user/ts-src/web/src/settings/XReaderChoice.tsx: read
+- /home/user/ts-src/src/features/item/core/address-conditions.ts: read
+- /home/user/ts-src/web/src/reader/arrival-cancel.ts: read
+- /home/user/ts-src/src/features/item/core/content-withdraw.ts: read
+- /home/user/ts-src/src/features/item/core/cover-excerpt.ts: read
+- /home/user/ts-src/src/features/item/core/cover-sources.ts: read
+- /home/user/ts-src/src/features/item/http/delete-item-route.ts: read
+- /home/user/ts-src/src/core/compose/delete-item.ts: read
+- /home/user/ts-src/src/features/item/core/detail-reads.ts: read
+- /home/user/ts-src/web/src/reader/detail-state.ts: read
+- /home/user/ts-src/web/src/reader/dom-projection.ts: read
+- /home/user/ts-src/web/src/base/early-reads.ts: read
+- /home/user/ts-src/src/features/item/http/file-routes.ts: read
+- /home/user/ts-src/web/src/reader/focus-heir.ts: read
+- /home/user/ts-src/web/src/reader/fold.ts: read
+- /home/user/ts-src/src/features/item/http/guarded-delete-route.ts: read
+- /home/user/ts-src/tools/sample-instance/hard-items.ts: read
+- /home/user/ts-src/src/features/item/core/holds-content.ts: read
+- /home/user/ts-src/src/core/contract/item-contract.ts: read
+- /home/user/ts-src/src/core/contract/item-cursor.ts: read
+- /home/user/ts-src/test/item-detail-edits.test.ts: read
+- /home/user/ts-src/src/features/item/http/item-detail-route.ts: read
+- /home/user/ts-src/src/core/contract/item-detail-wire.ts: read
+- /home/user/ts-src/src/features/item/core/item-detail.ts: read
+- /home/user/ts-src/src/core/stored-files/item-file-objects.ts: read

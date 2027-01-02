@@ -1,0 +1,112 @@
+### H07-1 Reddit in the comment table constraint
+- Kind: removal
+- Drop the Reddit alternative in the comment source CHECK and the sentence preserving it.
+- Places: src/core/schema/thread-tables.ts:63 `thread_comments_source_check`, migrations/0000_library.sql:744, docs/architecture/database-and-search.md:38, test/restore-row-rules.test.ts:40.
+- Proof: de5a7793 shared the tables between two sources. Today `THREAD_SOURCES` contains only X (src/core/contract/item-contract.ts:14), the parent CHECK already requires X (src/core/schema/thread-tables.ts:33), and only src/features/x/core/x-thread.ts:152 builds thread nodes. Keep the composite foreign keys, which bind rows to the right kind of Item. Test refusal of Reddit for both tables.
+- Needs a step first: Convert old Reddit libraries once, including the cleanup in migrations/0002_one_digest.sql:149-177. Check for remaining non-X rows before tightening the baseline.
+
+### H07-2 Filters distinguishing X replies from Reddit replies
+- Kind: removal
+- After H07-1 the X source clauses are tautologies.
+- Places: src/features/x/core/x-check-ids.ts:12, src/features/x/core/x-check-locate.ts:86, src/features/item/core/thread-removal.ts:40 `xRepliesOf`.
+- Proof: All three query thread_comments directly. With non-null source constrained to X, they select exactly the same rows without those clauses. Keep the kind tests because src/features/source/core/thread-rows.ts:16 also makes more nodes.
+- Needs a step first: H07-1 on each database.
+
+### H07-3 Letter case in reply IDs
+- Kind: removal
+- Remove the case fold for base-36 Reddit comment IDs. Separate the question of rejecting previously accepted arbitrary IDs from removing the fold.
+- Places: src/core/contract/comment-id.ts:8-9 `CommentId`, src/core/contract/highlight-contract.ts:15, src/core/contract/digest-schema.ts:19,25, web/src/reader/highlight-target.ts:19.
+- Proof: de5a7793 and c41ba5df explain the bare IDs and case handling. Real comment nodes now copy reply.id (src/features/x/core/x-thread.ts:120), which is digit-only through src/core/contract/x-wire.ts:11,74 and src/features/x/core/x-api-posts.ts:35. The more placeholder cannot be highlighted. No letter case can affect a match. Keep the length limit used for X and the distinct Reddit URL parser at src/core/contract/links.ts:137.
+- Needs a step first: Check existing comment targets, including orphaned Reddit Highlights left by migrations/0002_one_digest.sql:149, and preserve their text. Check saved supplied Digests before changing validation.
+
+### H07-4 Non-numeric IDs at the public boundary
+- Kind: unsure
+- The alphanumeric grammar also accepts letter IDs and zero-prefixed numbers that cannot identify an X reply.
+- Places: src/core/contract/comment-id.ts:8, src/core/contract/digest-schema.ts:25, src/features/backup/core/restore-digest-cells.ts:37, src/core/digest-state/supplied-digest.ts:107.
+- Proof: The X producer uses StatusIdSchema, but a caller can supply unmatched picks today. They are stored before selection, and test/x-thread-storage.test.ts:130 exercises ignoring unmatched picks. Tightening to StatusIdSchema could reject an entire otherwise usable submission or Restore. No evidence that clients need this particular spelling for unmatched picks.
+- Needs a step first: Decide whether to retain permissive unmatched picks. If tightening, normalize existing supplied lists and check retained Highlight targets first.
+
+### H07-5 Test remnants of shared Reddit and X thread storage
+- Kind: removal
+- Remove the Reddit comparison from the X suite name and use realistic numeric reply IDs for current successful examples.
+- Places: test/x-thread-storage.test.ts:20, test/table-rows.ts:58-61,103, test/noted-library.ts:34, test/restore-row-rules.test.ts:53, test/comment-view.test.ts:120,143, test/pasted-text.test.ts:257.
+- Proof: The storage test exercises X only. The valid X fixtures still use c1, c2 or letters where src/core/contract/x-wire.ts:11 requires decimal IDs. Preserve the assertions, including missing parents and gone marks. Separately keep old-row examples only for the one-time conversion.
+- Needs a step first: none.
+
+### H07-6 Stored reading percentage and its exceptions
+- Kind: removal
+- The old reading position column, bounds and two CHECKs survive the removal of reading progress.
+- Places: src/core/schema/item-tables.ts:19,30,54,65, migrations/0000_library.sql:48,55, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, tools/checks/writes/derived-rows.ts:320, test/restore-row-rules.test.ts:28-29, docs/architecture/database-and-search.md:38.
+- Proof: The tab-place compatibility reader from a155b0fb is gone. The later database representation lost its writer with 0bc2eac0. Migration 0002 clears it, Export excludes it, and the two test exemptions explicitly say no code writes it. Keep opened and the cascade warning.
+- Needs a step first: Apply migrations/0002_one_digest.sql:210-212 or equivalent once to retain opened state. Remove in a fresh baseline without dropping a live parent table.
+
+### H07-7 Old manifest classification before validation
+- Kind: removal
+- Remove the preliminary migration-only parse that makes a format-3 zip receive a release-specific refusal even when it fails today's manifest schema.
+- Places: src/features/backup/core/restore-check.ts:24,50-59 `ReleaseSchema`, test/restore-check-variants.ts:120-127.
+- Proof: The fixture changes both migration and format. The writer emits 4 and the full schema requires it (src/features/backup/core/export-format.ts:15,36,199). Parse the full manifest once and still compare its migration. Old formats then fail as format, and a valid current format with a different migration still fails as other-release. Keep layout refusal too.
+- Needs a step first: none. This changes only which refusal wins.
+
+### H07-8 Recovery instructions for pre-conversion zips
+- Kind: removal
+- Remove the pinned pre-Digest image, old Worker deployment procedure and advice to restore on an old build and upgrade it.
+- Places: docs/guides/self-hosting.md:167, docs/architecture/export-backup-and-restore.md:36, web/src/settings/restore-text.ts:106,133.
+- Proof: These steps rely on preserving the intervening converters. The current Restore only refuses mismatches (src/features/backup/core/restore-check.ts:52, src/features/backup/core/restore-check-unit.ts:34). Keep the matching-build requirement and the warning about copying an empty library.
+- Needs a step first: Recover any needed historical copies with compatible builds before retiring the chain. Make and test fresh Exports on the replacement baseline.
+
+### H07-9 Mid-job migration tracking
+- Kind: removal
+- Remove the extra migration read after each saved Restore unit and cache invalidation for a different migration within one job.
+- Places: src/features/backup/core/restore-job.ts:45-58,77-89,135, src/features/backup/core/restore-check-unit.ts:49-67, docs/architecture/export-backup-and-restore.md:37, test/restore-steps.test.ts:85-107.
+- Proof: a155b0fb explicitly retained the between-unit deployment check. One job caches the same opened zip and cannot change its own build. Only an external migration changes the cache key. Keep validation when opening the zip, retry on a failed read, the run and claim checks, and undo without the uploaded parts.
+- Needs a step first: Finish or cancel Restores and stop old runners before migration, including scheduled and queue work. Otherwise an old job could continue writing into changed tables.
+
+### H07-10 Unreachable held refusal messages
+- Kind: removal
+- Remove the non-release cases of the held-failure text switch.
+- Places: web/src/settings/restore-text.ts:138-157 `heldRefusalLabel`, src/features/backup/core/restore-state.ts:176.
+- Proof: Only the check phase maps any zip refusal to failed. It precedes the first library write (src/features/backup/core/restore-records.ts:110-119, src/features/backup/core/restore-lifecycle.ts:228). Later phases pass through verifiedRelease, which rethrows everything except other-release and other-build (src/features/backup/core/restore-check-unit.ts:106-119). Thus a held CRC, format, missing manifest or other ordinary refusal cannot arise. Keep all these messages for pre-write refusal and reject invalid state combinations.
+- Needs a step first: Check and settle existing failed Restores holding the library before narrowing the state type.
+
+### H07-11 Restore tests staging an upgrade between units
+- Kind: removal
+- Retire the injected migration change and assertions specifically about interruption by a new build.
+- Places: test/restore-object-recovery.test.ts:70-76, test/restore-steps.test.ts:85-107, test/restore-holding.test.ts:10-26, test/library-hold.test.ts:31.
+- Proof: The first two inject 9999_newer.sql. The others stage the resulting held other-release state. The migration preamble at migrations/0008_highlight_note.sql:1 already refuses an active Restore. Preserve coverage of cancellation with missing parts, held writes and invalid zip refusal independently.
+- Needs a step first: As in H07-9. Preserve coverage of any retained post-write refusal if storage changes between attempts.
+
+### H07-12 Recurring migration preamble
+- Kind: removal, my choice
+- Retire the rule to include the Restore fence, Export invalidation, change-log reset and Export job closure in every new migration.
+- Places: docs/architecture/database-and-search.md:34, docs/architecture/export-backup-and-restore.md:38, migrations/0008_highlight_note.sql:1-7, migrations/0002_one_digest.sql:1-7, migrations/0004_waiting_links.sql:1-5, migrations/0006_tidy.sql:1-7, migrations/0007_agent_change.sql:1-7.
+- Proof: A fresh baseline has no old runs. The recurring preamble protects an upgrade from runs opened by the previous build. Losing it removes automatic protection against mixing records or serving obsolete ready Exports. Keep runtime guards and ordinary same-build Export replacement (src/core/export-runs/export-state.ts:63).
+- Needs a step first: Close or cancel affected work, account for ready downloads and open bucket uploads, quiesce both targets and perform equivalent cleanup once before baselining. Retain the migration runner.
+
+### H07-13 Daily copy deployment overlap
+- Kind: removal
+- Remove the predicates specifically stopping a Worker of the previous release from starting or completing a copy against the migrated database.
+- Places: src/features/backup/core/daily-copy-rules.ts:14 `DATABASE_IS_OF_THIS_BUILD`, src/features/backup/core/daily-copy.ts:73, src/features/backup/core/copy-upload.ts:48, test/daily-copy-races.test.ts:205-214.
+- Proof: The test inserts a newer migration behind the running build. The overlap is described at docs/architecture/database-and-search.md:46. Keep bucket, run state and ownership checks. A general refusal to use an incompatible database can still happen before serving work.
+- Needs a step first: Stop old copy writers and scheduled jobs through the migration and traffic switch. Otherwise a copy could be marked good with the wrong schema.
+
+### H07-14 Daily copy fingerprint across upgrades
+- Kind: removal, my choice
+- Remove the automatic new-copy trigger and in-flight replacement based solely on a different build layout.
+- Places: src/features/backup/core/daily-copy-rules.ts:12-17,30-35, src/features/backup/core/export-format.ts:137-140, src/features/backup/core/daily-copy.ts:75-89, test/daily-copy.test.ts:97, test/daily-copy-races.test.ts:187-198, docs/architecture/export-backup-and-restore.md:26, docs/guides/self-hosting.md:146.
+- Proof: Only an upgrade changes the hash of migration, format and table layouts. Losing this mechanism means an update no longer forces an immediately restorable copy. Keep a current-library marker because Restore clears copyLayout to the empty string (src/core/export-runs/export-state.ts:115) and status excludes these copies (src/features/backup/core/daily-copy-status.ts:44). Keep Restore's own layout checks.
+- Needs a step first: Settle open copies, mark historical layouts separately from the active library and make a verified replacement after conversion.
+
+## Looked old but stays
+
+- src/features/paste/core/save-link.ts:68 still needs holdsNoRival for simultaneous first saves. The stale share-link repair is gone and test/restore-row-rules.test.ts:231 rejects unresolved alias targets.
+- extension/lib/refusal.ts:41 handles the shared refusal enum exhaustively. The Extension sends Reddit links alone (extension/lib/save.ts:56), but other callers can submit a page (src/features/paste/core/page-save.ts:56).
+- src/core/contract/highlights-page-wire.ts:25 and web/src/store/api.ts:62-83 support different first and cursor pages today.
+- src/core/contract/projection-markers.ts:23 and web/src/reader/dom-projection.ts:27 distinguish a generated heading from a user footnote named footnote-label.
+- src/core/kernel/read-again.ts:1 still serves races in Item detail and Export after Vault removal (src/features/item/core/item-detail.ts:85, src/features/backup/core/export-items.ts:161).
+- bot/skills/threadsift/SKILL.md:27 still needs append for text over 20,000 characters. The two checksum lists have distinct current readers in bootstrap and update (docs/architecture/extension-and-threadsift-bot.md:29, bot/scripts/threadsift.sh:790).
+- src/features/backup/core/restore-check-unit.ts:25-41 must still refuse incompatible or damaged input on reopening a stored zip. The refusal alone does not justify removing the post-write library hold or undo.
+- src/core/schema/restore-tables.ts:46 wrote also protects cancellation and file ownership (src/features/backup/core/restore-undo.ts:48, src/core/stored-files/item-file-objects.ts:26).
+
+## Covered
+
+Read all 66 full commit messages from a155b0fb through 531c9039, including the nested changes in #784. Reread clipped ranges. Compared changed declarations and old names with d87f10a4efd9d31225bddd3fbb5e70bf36aca144 across source, tests, configuration, tools, CSS and docs. Traced Extension and Reddit transport, aliases, guards, jobs, Providers, retired wiki and Vault features, Export and Restore, bot bootstrap, Worker settings and benchmark tools, encoding, agent and CI rules, probes, projection, pagination, thread storage, branding and roadmap decisions. The original 0013 migration and t1_ parsers have gone. Replaced an incorrect X parser glob with a full feature directory search. Static review only. No live data, network probes or tests. H07-4 remains uncertain for external callers.

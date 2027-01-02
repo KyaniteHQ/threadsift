@@ -1,0 +1,95 @@
+### S46-1 Second parse of the standalone Extension version
+- Kind: removal
+- Only the repeated parse and its undefined branch are redundant. Keep the upload restrictions.
+- Places: tools/extension-alone.ts:19–20 `refusalAlone`
+- Proof: tools/extension-stores.ts:178–180 calls the standalone path only after the same string passed `parseVersion`. Lines 59–67 pass it through unchanged. Pass the successful parse along with the exact string for the carried-version comparison. Invalid target strings still go through the tag checks at tools/extension-stores.ts:38–51, and RC and stable-release refusals still apply.
+- Needs a step first: none
+
+### S46-2 Missing last URL component
+- Kind: removal
+- The mock X server has an unreachable empty-string fallback for a missing array element.
+- Places: test/x-api-room.test.ts:39 `pathname.split("/").at(-1) ?? ""`
+- Proof: Splitting a string on a nonempty literal without a limit always produces at least one entry. A trailing slash already produces the empty string.
+- Needs a step first: none
+
+### S46-3 Missing regex benchmark samples
+- Kind: removal
+- Both empty-string defaults in `repetitive` are unreachable.
+- Places: test/linear-text.test.ts:221,247–251
+- Proof: The dense pair of sizes maps to two strings. If construction throws it never reaches the defaults. Construct the two samples directly from the pair.
+- Needs a step first: none
+
+### S46-4 Missing sides of a SQL equality
+- Kind: removal
+- Neither `left` nor `right` can use its empty-string default in `isTied`.
+- Places: test/statement-plans.ts:130–136
+- Proof: The only entries are the two permutations of `table` and `row`. Both come from strings captured by `readNames` at test/statement-plans.ts:118–123, which drops absent names. An empty list skips the callback.
+- Needs a step first: none
+
+### S46-5 Missing automation fixture text
+- Kind: removal
+- The fallback that supplies an empty file in `found` cannot run.
+- Places: test/check-automation.test.ts:130–141
+- Proof: tools/checks/automation.ts:216 requests only keys from the supplied map, apart from the two fixed names at line 227. The fixture includes both and every value is a string. The missing-file assertion uses a separate reader.
+- Needs a step first: none
+
+### S46-6 Null Daily check row
+- Kind: removal
+- The second presence check in the clock rollback test cannot fail.
+- Places: test/clock-set-back.test.ts:101 `row !== null`
+- Proof: src/features/x/core/x-check-state.ts:53–58 selects rows from one table and returns the first object or undefined. The first comparison already catches absence.
+- Needs a step first: none
+
+### S46-7 Invalid Highlight offset after checking its position
+- Kind: removal
+- The `-1` fallback for a failed code-point lookup cannot run here.
+- Places: test/x-passage-marks.test.ts:131
+- Proof: Lines 125–128 first require every non-null start to equal the length in code points of a prefix of this same projection, calculated at lines 24–31. src/core/contract/code-points.ts:15–25 returns null only for an offset beyond the text. Keep the substring check.
+- Needs a step first: none
+
+## Looked old but stays
+
+- tools/extension-alone.ts:11 and test/extension-alone.test.ts:17 guard a current pre-v1 submission path. The workflow accepts a version at .github/workflows/release.yml:12,353, and the 0.9.1 fixture just exercises version matching.
+- test/x-api-room.test.ts:17,56 includes `wait_reason` in the last state printed on timeout by test/library-fixtures.ts:96–97.
+- test/x-reader-waits.test.ts:38 covers waits still produced at src/features/x/core/x-api-steps.ts:61,130. Provider changes and X withdrawals can race a current request.
+- web/src/settings/running-upload.ts:29 tracks an upload across visits in one tab. web/src/settings/use-restore.ts:286–296 rejoins it, and test/restore-visits.test.ts:83 exercises that case.
+- tools/extension-chrome-settings.ts:68 tests concurrent options pages using the current storage keys at extension/lib/credentials.ts:18–25.
+- test/bot-script-contract.test.ts:141–160 uses invented pin commands to test the parser. The actual command inventory is checked separately. The mark exception at line 249 matches the early exit at bot/scripts/threadsift.sh:441.
+- test/statement-plans.ts:93 skips unavailable schema objects because test/plan-guard.ts:28 replays statements on a separate fresh database. For example test/bot-task-fixtures.ts:29,131 uses a test-only table.
+- test/paged-reads.test.ts:94 deliberately includes internal lists under /api/ alongside agent routes. The broader order matcher discovers query parameters in the generated document without registering any API alias.
+
+## Files
+
+- read `~/.cache/threadsift-compat/src/test/x-passage-marks.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-reply-repeat.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-withdraw-publish.test.ts`
+- read `~/.cache/threadsift-compat/src/test/worker-page-tags.test.ts`
+- read `~/.cache/threadsift-compat/src/test/provider-change-reopens.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-api-room.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-visits.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/running-upload.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/listeners.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/use-failed-picture.ts`
+- read `~/.cache/threadsift-compat/src/web/src/grok-bot/WebhookForm.tsx`
+- read `~/.cache/threadsift-compat/src/test/extension-alone.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-alone.ts`
+- read `~/.cache/threadsift-compat/src/test/network-guard-cases/caught-refusal.case.ts`
+- read `~/.cache/threadsift-compat/src/test/network-guard-cases/child-process.case.ts`
+- read `~/.cache/threadsift-compat/src/test/network-guard-cases/last-cleanup.case.ts`
+- read `~/.cache/threadsift-compat/src/test/network-guard-cases/local-answers.case.ts`
+- read `~/.cache/threadsift-compat/src/test/network-guard-cases/resolved-elsewhere.case.ts`
+- read `~/.cache/threadsift-compat/src/test/network-guard-cases/vitest.config.ts`
+- read `~/.cache/threadsift-compat/src/test/network-guard.test.ts`
+- read `~/.cache/threadsift-compat/src/test/clock-set-back.test.ts`
+- read `~/.cache/threadsift-compat/src/test/stored-state-rules.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-reader-waits.test.ts`
+- read `~/.cache/threadsift-compat/src/test/refused-storage.test.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-script-contract.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-chrome-settings.ts`
+- read `~/.cache/threadsift-compat/src/test/linear-text.test.ts`
+- read `~/.cache/threadsift-compat/src/test/paged-reads.test.ts`
+- read `~/.cache/threadsift-compat/src/test/plan-guard.ts`
+- read `~/.cache/threadsift-compat/src/test/statement-plans.test.ts`
+- read `~/.cache/threadsift-compat/src/test/statement-plans.ts`
+- read `~/.cache/threadsift-compat/src/test/check-automation.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/answer-json.ts`

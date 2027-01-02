@@ -1,0 +1,56 @@
+New removals: 1, new places or corrections: 2, new unsure: 0, new stays: 3
+
+## Covered
+- H12-27 -> T22-1 and T22-2. The schema error still throws. Reload for an unavailable module remains independent.
+- Q14-31 -> R5-T22-11 (type narrowing stays) and T31-10 (the whole tag-hue file goes).
+- Q4-6 -> T22-1. The notice explicitly diagnoses another build, so the existing verdict stands.
+- U1-6 -> T22-6 with the k6 correction. The original entry includes the deleted case at `src/features/item/http/guarded-delete-route.ts:81`. A 204 confirms success and a stray 200 cannot confirm deletion.
+- U3-4 -> T22-1.
+- U3-54 -> R5-T22-11 and T31-10. The general startsPair helper stays.
+- V05-3 -> T22-4 with v2 and k6 corrections. Require numeric at on input, default the whole record on failure and simplify `web/src/base/route-state.ts:94`. Keep T22-7.
+- V31-3 -> R5-T22-5. The saving renderer at `extension/entrypoints/options/settings-section.ts:171-173` already reads only the text.
+- V44-1 -> T22-1 and T22-2. A 404 becomes refused, never gone.
+- V47-15 -> T22-6 with the k6 correction and R5-T22-3. The owner route has no separate receipt consumer. The page collapses both successes and discards the too-early Item at `web/src/store/delete-api.ts:21-29,45-48`.
+- V56-1 -> T22-2 and T22-1. Preserve the separate agent DELETE 404 and the uncertain-answer retry.
+
+## Changes to known entries
+### CHANGE T22-2
+- From: Q10-19, V56-2
+- Correct: At `web/src/store/deletions.ts:64-68` (press), retain both checks. Use `if (signIn === null || this.calls.instanceNow() === null) return false;`. Remove the no-route diagnosis as planned. No deletion should start without Instance time. Keep the existing refusal handling for requests already sent.
+
+### CHANGE T22-3
+- From: Q10-19, V56-2
+- Correct: Keep `web/src/base/instance-clock.ts:4-14` nullable and the guard at `web/src/store/deletions.ts:64`. Do not initialize ahead from performance.timeOrigin. The contract at `src/core/contract/guarded-delete-contract.ts:13,22` explicitly requires counting from the Instance clock. The Instance sets the header at `src/http/response-headers.ts:31`, but a proxy stripping it throughout a fresh session leaves ahead null. The page accepts the response independently at `web/src/base/calls.ts:137`. With a device 20 seconds fast, the proposed browser default turns the 30-second deadline at `web/src/store/deletion.ts:10,87` into 50 seconds. The 60-second server bound at `src/core/compose/guarded-delete.ts:46` allows that. A delayed request at 40 seconds could delete an Item the page currently refuses to touch.
+- Verdict changes to: stays. The null guard refuses missing input in today's build. After a successful press, ahead never returns to null. The inner fallback at `web/src/store/deletion.ts:72-74` only narrows the nullable callback at line 32. Removing it alone requires replacement narrowing or a different clock interface (class C). Keep the skew test and the time supplied by `test/page-paste.test.ts:53`.
+
+## New entries
+### R6-T22-1 Fixed sample passages
+- Class: C. Verdict: stays (tidying only). Merged from: U2-126
+- `tools/sample-instance/hard-items.ts:36,94` supplies MARKED to `tools/sample-instance/seed.ts:35-42`. The helper iterates that input. There is no alternate branch or default. Hardcoding it moves fixture data away from its article.
+
+### R6-T22-2 Breakpoint index guard
+- Class: C. Verdict: stays (tidying only). Merged from: U3-64, V11-7
+- `web/src/app/bands.ts:7-18` maps and filters the same bands, but `tsconfig.json:12` makes limits[index] possibly undefined. Removing the zero requires different narrowing or a rewrite. This is separate from T22-5's load listener. Neither find shows a stylesheet becoming available between measurements.
+
+### R6-T22-3 Thread node index guard
+- Class: C. Verdict: stays (tidying only). Merged from: V36-5
+- `src/features/item/core/thread-read.ts:188-202` checks equal lengths, but `tsconfig.json:12` still makes nodes[at] possibly undefined. The guard narrows next for the field comparisons. Removing it requires a replacement check, assertion or rewrite.
+
+### R6-T22-4 Separate reload callbacks for deleted and kept Items
+- Class: A (the former library store reconciled kept copies in its own callback)
+- Verdict: delete now
+- Merged from: V56-3
+- What it is, and which older thing it serves: The old store needed a distinct callback to take a returned Item before reloading. The current store updates the Item when the response arrives.
+- Places:
+  - `web/src/store/deletions.ts:24-25` (DeletionOutcome): replace gone and kept with one readonly reload callback taking no arguments.
+  - `web/src/store/deletions.ts:85` (keep): call this.outcome.reload() only after stopWaiting succeeds.
+  - `web/src/store/deletions.ts:130` (moved): call this.outcome.reload() after marking gone and ending the operation.
+  - `web/src/store/deletions.ts:156` (keeps): call this.outcome.reload() between end and tell.
+  - `web/src/store/library-deletions.ts:64-65` (libraryDeletions): supply only `reload: items.reload`.
+- Proof: 5218ebc4 (#1140, 2026-12-24) introduced distinct id and Item callbacks. e0f70e5e (#1453, 2026-12-31) removed the kept argument and moved copy reconciliation into send at `web/src/store/library-deletions.ts:50-56`. Whole-tree searches for createDeletions, DeletionOutcome and both outcome calls find only this wiring and the three calls above. The sole factory caller at line 48 binds the same function twice.
+- What you tried to save it: Undo, a successful retry and a concurrent edit still require different visibility and notices. Only the reload is shared. Both the app at `web/src/store/library-store.ts:35` and the test harness at `test/deleting-page.ts:85-92` supply one reload. No caller receives the outcome through it.
+- Must keep working, and how to check it: Run typecheck and `test/delete-answers.test.ts`. Preserve the reload count and order, Undo, hidden membership, doubtful success messages and items.keep with the request timestamp. Leave pageHides using stopWaiting without a reload.
+- Step first: none
+- Goes before or with: independent of the wire response and no-route changes
+- Rough lines that go: 2 net
+

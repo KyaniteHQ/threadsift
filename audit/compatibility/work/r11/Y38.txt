@@ -1,0 +1,98 @@
+# Y38
+
+Tree: `~/.cache/threadsift-compat/src` at d87f10a4. Paths are relative to it.
+
+### Y38-1 Recognition of a zip of an earlier release ahead of the format check
+- Kind: removal, my choice
+- What / which older thing it serves: Restore reads `migration` alone from the manifest first, with a loose schema, so that a zip of an earlier Export format is named `other-release` and gets the text "Restore it with the release that made it, then update that instance". The variant in this share pins that order with the real previous release (format 3, `0001_daily_copy.sql`).
+- Places: `test/restore-check-variants.ts:120-129` (share); `src/features/backup/core/restore-check.ts:24` `ReleaseSchema`, `:50-57` in `readManifest`; text `web/src/settings/restore-text.ts:105-106` and `OTHER_RELEASE_HELD`
+- Proof: The refusal itself stays, because a zip of another migration must not restore. Only the separate early read and the advice to go back to an older release serve an old zip. With `ManifestSchema` read once, a zip of another format is refused as `format` by `z.literal(EXPORT_FORMAT)`, and a zip of the same format with another `migration` is still refused when `migration` is compared after the parse. Commit 71e9f1fc changed this variant from "a manifest from another migration" (`0000_older.sql`, current format) to the release before it, whose body says "An Export has a new form, so an older zip is refused with `other-release`". `ReleaseSchema` itself is older (present in 6a6d871e). What he loses: after a later format change, an old zip says "isn't in the export format, or a record file in it is damaged" instead of "made by another release".
+- Needs a step first: none for the code. His own older zips and Daily copies are refused before and after; he makes a fresh Export first, as item 1 of the roadmap says.
+
+### Y38-2 Names of a real older release in the `other-release` test variant
+- Kind: removal
+- What / which older thing it serves: If Y38-1 is not done, the variant still describes one particular older build: its title "a manifest of the release before this one", `format: 3` and `0001_daily_copy.sql`. When the migrations become one baseline, that file no longer exists.
+- Places: `test/restore-check-variants.ts:121`, `:126`, `:127`
+- Proof: The current behaviour to test is "the migration of the zip is not the running one". Any other name proves it, as the variant did before 71e9f1fc. `format: 3` is needed only to prove the order of Y38-1. No production code knows the number 3 or this file name (`git grep 0001_daily_copy` finds only this variant, `migrations/meta/_journal.json` and `test/daily-copy-races.test.ts:237`, which tests the conversion from `0000` to `0001` and goes with the chain of migrations).
+- Needs a step first: none
+
+### Y38-3 Query fields of `GET /share`
+- Kind: removal
+- What / which older thing it serves: `fieldsOf` reads `title`, `text` and `url` from the query when the method is not POST. No older sender is known; it is a second path without a sender.
+- Places: `src/features/paste/http/share-fields.ts:10-12`
+- Proof: The only sender of `/share` is the installed app, and `web/public/manifest.webmanifest:22-27` declares a POST form. `git log -G` on the manifest shows one commit (9bc35fc5), so it never declared GET. Nothing in `web`, `extension`, `bot`, `skills`, `README.md` or `docs` builds a `/share?url=` address. A proxy or a login page that turns the POST into a GET drops the form body, so the query is empty then too. The one GET in the checks (`smoke/document-checks.ts:17`) sends no query. The share tests send only POST (`test/share.test.ts:34`). Without the branch a GET without fields has the same outcome: empty fields, then `/?notice=empty`.
+- Needs a step first: none in the repository. If the owner made his own shortcut or bookmark to `/share?url=...`, it stops filling the paste box; `/?link=...` does that directly.
+
+### Y38-4 The GET method of `/share`
+- Kind: unsure
+- What / which older thing it serves: The route answers GET with a redirect to the library, besides the POST that the app sends.
+- Places: `src/features/paste/http/share-routes.ts:80` `app.on(["GET", "POST"], ...)`, the method test in `src/features/paste/http/share-trust.ts:9`, `src/features/paste/http/share-fields.ts:10`, `smoke/document-checks.ts:17`, `test/openapi.test.ts:124`
+- Proof: Commit 9bc35fc5 chose it on purpose ("Every other arrival (GET, another site, ...) writes nothing and answers 303"), so it served no older version. A current case is possible but not proven: an access proxy such as the one in `docs/guides/self-hosting.md:54` sends the browser back with GET after its login, and the redirect then opens the library instead of a 404. If GET goes, the method test in `share-trust.ts` is always true and goes with it.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/features/item/core/highlight-places.ts:36-48` `placeWithdrawn`, `WITHDRAWN_HINT`: written today when a removal of an X passage leaves a Highlight without a proven place (`heldBySource` returns `start: null`), and read at the next refresh so that it is not attached again.
+- `src/features/item/core/highlight-places.ts:89-91` `coalesce` of `prefix`, `suffix` and `hint`: `placeOf` leaves the three out on purpose for a plain refresh, and `reanchoredPost` sets them.
+- `src/features/item/core/highlight-places.ts:43` `row.start ?? row.hint`: a Highlight that is `gone` or `ambiguous` has no `start` today.
+- `src/features/item/core/item-withdrawal.ts:99` `fetched` both optional and nullable: a dropped reply leaves it out, and a passage without a text change gives `null` (`x-reply-drop.ts:53`, `x-passage-writes.ts:85`).
+- `src/features/item/core/item-withdrawal.ts:48` `"refetch"`: an X post whose cut text cannot be proven is emptied and read again today.
+- `src/features/item/core/made-picture.ts:45` the position of a `failed` row: counts the empty answers of today's Codex runs, up to three.
+- `src/features/item/core/made-picture.ts:97` the library name in the try key: a Restore gives the library a new name while the same Item ids return.
+- `src/core/contract/waiting-contract.ts:9` all five states, and the nullable times at `:32-33`: `open-link.ts` writes each state, and an unopened link has no time yet.
+- `src/features/x/core/x-check-view.ts` `NEVER` and every field: a new Instance has no row, and Settings shows the numbers.
+- `src/features/item-note/core/plan-source.ts:50` `digestOn("stored")`: reads the Digest an Item holds while a new one is due, not an old form.
+- `src/features/item-note/core/plan-source.ts:100` the null test on `keyPoints` and `fromComments`: the left join gives null for an Item without a Digest.
+- `src/features/backup/core/zip.ts` ZIP64 parts: an Export over 4 GiB or 65,535 entries.
+- `src/core/contract/text-projection.ts` `raw` nodes and the footnote and `section` cases: today's Markdown parser makes them.
+- `src/core/kernel/file-store.ts:49` `requireStoredKey` beside `requireFileKey`: the looser form accepts the temporary names that today's container writes and a crash can leave.
+- `tools/theme-script.ts:21` the fall back to the default option: an empty or damaged browser storage reaches it on a first visit.
+- `web/src/kit/TokenReveal.tsx:29-44` the classes outside a setting: the bot setup page shows a token without the Settings frame (`BotSetupToken.tsx:57`).
+- `test/library-fixtures.ts:42-53` each optional field: checked for `pageTitle`, `noDigest` and `unsettled`, which tests still set.
+- `test/x-oembed/status-404.html` with its `twitter.com` links: a recording of the answer X gives, used by `test/x-oembed.test.ts:14`.
+- `src/features/backup/core/export-format.ts:15` `EXPORT_FORMAT` (outside the share, asserted by it): it only refuses a mismatch and marks a Daily copy of another layout.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/src/features/item/core/made-picture.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-withdrawal.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/shortened.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-view.ts: read
+- ~/.cache/threadsift-compat/src/test/related-dropped.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-check-variants.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-fields.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-paste.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-walk.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/caller.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/zip.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SettingParts.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/fold.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-quote-link.ts: read
+- ~/.cache/threadsift-compat/src/test/state-owner-lint.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Related.tsx: read
+- ~/.cache/threadsift-compat/src/design/system/system.css: read
+- ~/.cache/threadsift-compat/src/src/core/contract/waiting-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/delete-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/TokenReveal.tsx: read
+- ~/.cache/threadsift-compat/src/tools/theme-script.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/file-store.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTemplate.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/tree-nodes.ts: read
+- ~/.cache/threadsift-compat/src/test/x-api-stored.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/derived-refusals.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/rig.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-settings.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/status-404.html: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/capped.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/WithBreaks.tsx: read
+- ~/.cache/threadsift-compat/src/test/copy-bucket-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/plan-source.ts: read
+- ~/.cache/threadsift-compat/src/test/export-run-states.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-text.ts: read
+- ~/.cache/threadsift-compat/src/test/library-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ScopePicker.tsx: read
+- ~/.cache/threadsift-compat/src/bot/profile.md: read
+- ~/.cache/threadsift-compat/src/src/core/contract/text-projection.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed-waiting-links.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-places.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/secret-input.ts: read

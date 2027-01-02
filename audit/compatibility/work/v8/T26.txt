@@ -1,0 +1,12 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H05-22 -> T26-10 (stays; its correction in v2 also stands: a new copy made with the Cloudflare button can lack the workflow)
+- U6-18 -> R1-T26-1 (stays: a refused deploy of today's `cf` writes `.wrangler/tmp/`)
+- U6-21 -> T26-10 (stays; the recorded button run answers its open question. `.github/workflows/update-from-upstream.yml:1` is the workflow itself and is not changed)
+
+## Changes to known entries
+None.
+
+## New entries
+None.

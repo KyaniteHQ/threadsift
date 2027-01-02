@@ -1,0 +1,100 @@
+# S63: smoke tests (second half), tsconfig, Vite and Vitest configs
+
+### S63-1 Smoke and Worker tests that call the bot's old addresses (part of the `BOT_ADDRESSES` chain)
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` rewrites `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1/...` for the installed bot script (bot-v24 and older). Two tests use an old address on purpose, one per install target, only to prove this rewrite. All other clients of today's build call `/api/v1`.
+- Places:
+  - In my share: `smoke/saved-item.ts:24` (`savedItem` posts to `/api/items`; used by `smoke/live-reads.ts:32`, `smoke/x-live-flow.ts:140`, `smoke/reader-flows.ts:30` and `readyItem`). Change it to `/api/v1/items`; do not delete the helper.
+  - Same proof for the Worker: `test-worker/built-worker.test.ts:121` (`GET /api/items?q=quokka`; its neighbour with `q=wombat` already uses `/api/v1`).
+  - The rewrite: `src/http/app.ts:2` (`getPath` import), `:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27` (`getPath: servedPath`); `src/targets/node/index.ts:7` and `:22` (the outer app uses `servedPath` too).
+  - The only product caller: `bot/scripts/threadsift.sh:31-34` and `:37` (`route_of`: check, topics, search, save, bookmarks-send). Change to `/api/v1/...`. The bot release files (`bot/RELEASE.sha256`, `bot/SHA256SUMS`, `bot/VERSION`, `bot/CHANGELOG.md`) then change in the normal release step.
+  - Tests of the script that read through an old address: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`.
+  - Docs that exempt it: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`"), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md:27` (plans the move).
+- Proof: commit fc8e5564 (2026-12-30, #1449) moved the agent routes to `/api/v1`. Its message: "The installed bot script calls three old addresses, so one map answers them" and "The tests use the addresses under /api/v1, except those of the bot script and one per target that proves an old address". The diff of that commit moves every other smoke call. Searches: `/api/items` and `/api/topics` without an id over src, web, extension, bot, tools, skills, docs, smoke, test and test-worker. The web app (`web/src/store/api.ts:71,90`, `web/src/paste/batch-api.ts:23`) and the Extension (`extension/lib/save-request.ts:43`) call `/api/v1`.
+- Must keep working: the addresses under `/api/items/{id}/...` (status, opened, text, note, highlights, related-pick, delete). They are current routes of the web app and are not in the map. A Paste through `/api/v1/items` must still be tested on both targets.
+- Needs a step first: the bot. Publish a bot release whose script calls `/api/v1`, and update the owner's Grok Bot, or stop it, before the map goes. Otherwise its check, search, topics, save and bookmark sync get "not found". Read-only check: Bot setup in the app must show the new bot release as installed; the access log should show no request to exactly `/api/items`, `/api/items/batch` or `/api/topics`. Afterwards the general `/api/*` handler (`src/http/app.ts:48`) refuses these addresses.
+- Confidence: high
+
+### S63-2 Smoke step waits on the old address of the opened Item
+- Kind: removal (of the old address only; the step itself should be repaired)
+- What / which older thing it serves: `loadsTextCodeBeforeAnyItem` holds back answers of `/api/items...` until the `PostText` file is asked for, to prove that the page asks for the text code before the Item arrives. The Item is now read from `/api/v1/items/{id}`, which the pattern `/\/api\/items/u` does not match. The pattern describes the API from before fc8e5564.
+- Places: `smoke/reader-flows.ts:10` (`itemAnswers`), used at `:18` and `:25`; the caller is `:57`.
+- Proof: the step came with cfde2e19 (2026-12-26, #1311), when the Item was read from `/api/items/{id}`. fc8e5564 (#1449) changed the other smoke addresses but not this one. Today's web client reads the Item with `/api/v1/items/${id}` (`web/src/store/api.ts:41`) and the list with `/api/v1/items` (`:71`). What is left under `/api/items/` is status, opened, text, note, highlights, related-pick and delete, and none of them gives the Reader its text. So the step passes without holding any Item answer.
+- Must keep working: the eager load of the text code (`web/src/reader/post-text-module.tsx:15`). Replace the pattern with one for `/api/v1/items`; do not delete the step for this reason.
+- Needs a step first: none
+- Confidence: high that the pattern is stale (by reading; the browser test was not run). It serves no old client, so it is a leftover, not support.
+
+### S63-3 Protection of the deleted design prototype's data
+- Kind: removal
+- What / which older thing it serves: the design prototype (a static mockup in `design/prototype/`) loaded `data.json` and `img/`, which held the owner's real saves. The mockup was deleted; the rules around its data files stayed. Nothing in the repository makes or reads these files now.
+- Places: `vite.web.config.ts:21-22` (`PRIVATE_FILES`), `test/dev-server-files.test.ts:18`, `.gitignore:1-2`, `.dockerignore:3`, `AGENTS.md:88` (first sentence; keep its rules on fetched content and private host names), `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: d320395e (2026-12-24, #1160) "delete the tracked files of the old design prototype" removed the whole folder. The last reader was `design/prototype/Library.dc.html` (`fetch('./data.json')`, line 400 before that commit), and its README said to place the files by hand. `git ls-files design` now lists only `design/system`. Searches for `design/prototype` and `prototype` over the repository give only the places above and unrelated JavaScript prototypes.
+- Must keep working: the other denied paths (`.dev.vars*`, `.data`, `.cloudflare`, `docs/private`, `.env`) and the test for them. They protect secrets and data that exist today.
+- Needs a step first: yes. The ignored files can still lie in the owner's checkouts. Delete them (or move them out) FIRST; if the rules go while the files exist, `git add` could publish real saves in a public repository, the dev server could serve them and an image build context could hold them. Read-only check in every checkout: `ls design/prototype` must say that it does not exist.
+- Confidence: high for the repository; the owner's checkouts cannot be seen from here
+
+### S63-4 `dom.iterable` and `dom.asynciterable` in the TypeScript library list
+- Kind: removal
+- What / which older thing it serves: older versions of the TypeScript compiler, where these types were separate from `dom`. This is not an older Threadsift, but the entries have no effect with today's compiler.
+- Places: `tsconfig.json:4`. `extension/tsconfig.json` has no such list.
+- Proof: in the installed `typescript` 7.1.2 both library files hold no declaration, only "This file's contents are now included in the main types file. The file has been left for backward compatibility." Added in 5844c4d4 (2026-11-25, #788) together with `esnext.typedarrays`. In a throwaway copy without the two entries, `tsrs --noEmit -p tsconfig.json` ended with exit 0.
+- Must keep working: `es2024`, `esnext.typedarrays` (types of `toBase64` and `fromBase64`, used in `src/core/contract/encoding.ts:42,46`) and `dom` stay.
+- Needs a step first: none
+- Confidence: high
+
+### S63-5 The flag that hides Node's experimental warnings in tests
+- Kind: unsure
+- What / which older thing it serves: probably older Node versions, in which `node:sqlite` printed an ExperimentalWarning. The repository now needs Node 26 or newer (`package.json` `engines`).
+- Places: `vitest.config.ts:16` (`execArgv: ["--disable-warning=ExperimentalWarning"]`). It is the only use of the flag in the repository.
+- Proof: added with the Vitest config in 157ee3cf (2026-12-24, #1169), without a stated reason. On Node 26.15.0, loading `node:sqlite` emits no warning. In a throwaway copy without the line, eight test files passed (node-environment, node-database-busy, node-database-crash, node-job-loop, sealed-secret, dev-server-files, bot-script-links, share); a search of the output of three of them, run with `--trace-warnings`, found no warning, and the ends of the other five outputs showed none.
+- Must keep working: a test run without noise.
+- Needs a step first: none
+- Confidence: medium. One full `pnpm test` without the line, searched for `ExperimentalWarning`, settles it; I did not run the full suite.
+
+## Looked old but stays
+- `smoke/document-checks.ts:16` `/index.html` answers 307: Cloudflare's static files answer so by themselves, and `src/targets/node/web-routes.ts:38` gives the container the same answer. Both are current targets.
+- `smoke/document-checks.ts:17` GET `/share` answers 303: the manifest shares with POST only (since 9bc35fc5, the first version), but GET is in the route from the start, for an address opened directly. It opens the library with the link in the paste box and saves nothing. No earlier share form used GET.
+- `smoke/saved-item.ts:48` `/api/items/{id}/status`, and `/api/items/{id}/delete` watched by the delete flow: current routes of the web app, not aliases.
+- `smoke/saved-item.ts:68` DELETE `/api/v1/items/{id}` beside POST `/api/items/{id}/delete`: the first is the agents' delete, the second is the owner's delete with a deadline and undo.
+- `smoke/reader-items.ts:3` the handle `oldname` in an X link: X accounts change their handle; the saved post is found by its id.
+- `smoke/reader-items.ts:33` author `Someone` beside `someone`: X handles ignore case, and the Author mark must still show.
+- `smoke/restore-flow.ts:114-119` "the first tab, which read the earlier library, is refused" (412): a real race of two tabs of the same build around a Restore.
+- `smoke/access-flow.ts` "session cookie of before the sign out": checks that signing out revokes the session.
+- `smoke/live.spec.ts:33,41` empty `keptComments`: a value of today's Digest input.
+- `smoke/live.spec.ts:61` empty `GITHUB_TOKEN`: the live check also runs without a token.
+- `smoke/x-live-flow.ts:116-133` the owner states `uninitialized` and `created`: the X test may run alone or after a failed first test, on a fresh Instance.
+- `smoke/x-live-flow.ts` `/api/ai-tasks/{id}/intake` with a callback token: today's Grok Bot path for X posts.
+- `smoke/screen-checks.ts:35` `jumpToComments`: unused in smoke, but `tools/readme-images/` uses it.
+- The `:visible` and `:not([inert] *)` selectors in `smoke/saved-page-flow.ts`: the web app keeps a covered, inert library screen (`web/src/library/LibraryPage.tsx:45`, `LibraryMasthead.tsx:13`).
+- `vite.web.config.ts:14` `VITE_DENIES`: repeats Vite's own defaults, because setting `deny` replaces them.
+- `vite.web.config.ts:17` `.dev.vars*`: `cf dev` and the smoke server read secrets from it today.
+- `vite.web.config.ts:30` `Features.DirSelector` excluded: keeps `:dir()` as written, so each text block follows its own direction (4899147c, #943).
+- `vite.web.config.ts:65` `zod-jitless`: `web/src/app/zod-jitless.ts` exists and avoids a Content-Security-Policy violation on every load.
+- `vite.web.config.ts:12` `THREADSIFT_API_URL`: `devenv.nix:101` sets it.
+- `vitest.config.ts:13` the patterns `*[-_]test.*` and `test-*.*`: no file matches today, but 157ee3cf added them on purpose, so that a test file with another name is not skipped silently.
+- `vitest.worker.config.ts` bindings: `THREADSIFT_PUBLIC_ORIGIN` and `THREADSIFT_X_API_ORIGIN` are read in `src/targets/shared/settings.ts`; the four backup names belong to the daily copy (51d299ff, #1432).
+- `tsconfig.json:29` `test/**/*.mts`: matches the five files in `test/fetchers/`.
+
+## Files
+- smoke/document-checks.ts: read
+- smoke/library-header.ts: read
+- smoke/live-reads.ts: read
+- smoke/live.spec.ts: read
+- smoke/many-links-flow.ts: read
+- smoke/passkey-flow.ts: read
+- smoke/places-flow.ts: read
+- smoke/reader-flows.ts: read
+- smoke/reader-items.ts: read
+- smoke/restore-flow.ts: read
+- smoke/saved-item.ts: read
+- smoke/saved-page-flow.ts: read
+- smoke/screen-checks.ts: read
+- smoke/smoke.spec.ts: read
+- smoke/worker-server.ts: read
+- smoke/x-live-flow.ts: read
+- smoke/x-live-thread.json: read
+- tsconfig.json: read
+- vite.config.ts: read
+- vite.web.config.ts: read
+- vitest.config.ts: read
+- vitest.worker.config.ts: read

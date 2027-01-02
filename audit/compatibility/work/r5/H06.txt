@@ -1,0 +1,145 @@
+# H06: 99 commits of 2026-11-19 (#619) to 2026-11-25 (#573)
+
+### H06-1 `items.reading_progress` with its two CHECKs
+- Kind: removal
+- What / which older thing it serves: The column of the removed reading progress. It is always null and was kept only because the migration to #1441 could not rebuild `items`.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN/MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`, keep `opened`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`.
+- Proof: No code in `src` writes or reads the column. The test file says so itself ("no code writes the column and no Export holds it"). The doc names the rebuild ban as the only reason it stays, and a fresh baseline needs no rebuild.
+- Needs a step first: part of the one baseline. Each real database must be moved to it (new database plus a fresh Export and Restore, or an equivalent conversion).
+
+### H06-2 `thread_comments` CHECK still admits `reddit`
+- Kind: removal
+- What / which older thing it serves: Comments of Reddit threads, which the app no longer stores.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql`, `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the same CHECK on `threads` admits only `x`. The composite foreign key needs an Item with the same source, and only the X reader makes a thread. The doc names the rebuild of `items` as the reason it stayed.
+- Needs a step first: the one baseline, as for H06-1. It disappears altogether if H06-3 is taken.
+
+### H06-3 `source` on `threads` and `thread_comments`
+- Kind: removal, my choice
+- What / which older thing it serves: Columns added by 4a79c3ab (#685) to tell an X thread from a Reddit thread. They are now always `x`.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `THREAD_SOURCES`, `ThreadSource` (`src/core/contract/item-contract.ts:14,16`); unique index `items_id_source` (`src/core/schema/item-tables.ts:72`, `migrations/0000_library.sql:59`); `Owner.source`, `ownerOfItem`, `ownerOf`, two selects (`src/features/item/core/thread-store.ts:45,52,62,90,108`); filters that always hold (`src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`); Export columns (`src/features/backup/core/backup-tables.ts:36,41`); the rule on `items_id_source` under Identity in `docs/architecture/database-and-search.md`.
+- Proof: The schema admits one value for `threads`, and every comment is written in the same batch from the same Item. A plain foreign key on `item_id` keeps the cascade. What he loses: the database no longer refuses a thread under an Item that is not from X. That is a general guard against a code fault, not support for anything old.
+- Needs a step first: the one baseline. The Export layout changes, so take a fresh Export afterwards.
+
+### H06-4 Reader branches for comments that are not from X
+- Kind: removal
+- What / which older thing it serves: The byline of Reddit comments.
+- Places: `web/src/reader/KeptComment.tsx:91-92,95,103,105-107`; the `source` prop passed only for it (`web/src/reader/Comments.tsx:28,31,44,47,51,58,67,69,113,117,161`); CSS `.cm-author` (`web/src/reader/reader.css:534-539`, no other user). Also the `source` argument of `commentLines` and `commentSection` (`src/features/item-note/core/item-note.ts`, call `handleOf(source, node.author)`), which can use `"x"`.
+- Proof: A comment can only belong to an Item with source `x` (H06-3), so `source !== "x"` never holds there. `handleOf` with its Reddit branch stays, because `web/src/store/kept-strip.ts:14,37` uses it for the author of any Item.
+- Needs a step first: none (no stored Reddit comments remain after migration 0002).
+
+### H06-5 Comment ids with letters
+- Kind: removal
+- What / which older thing it serves: Reddit's ids of letters and digits, made lowercase.
+- Places: `src/core/contract/comment-id.ts:5-9` (`/^[A-Za-z\d]+$/`, `.toLowerCase()`), and the alias `X_STATUS_ID_MAX = COMMENT_ID_MAX` (`src/core/contract/x-wire.ts:9`). Users: `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`.
+- Proof: Each stored comment is an X reply whose id passes `StatusIdSchema` (digits, no leading zero). The only other ids are `more_<n>`, which this pattern refuses as well. So `CommentId` can be `StatusIdSchema`. An id with letters then gets a 400 instead of naming no comment.
+- Needs a step first: check that no row of `highlights.comment_id` or `digests.from_comments` holds letters, because `FromCommentsSchema` also parses stored rows.
+
+### H06-6 A "more" stub below a comment
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more comments" stubs, which hung below a parent comment (cc67dbce, #109).
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`); `parentId` and `depth` of the `more` node (`src/core/contract/comment-node.ts:25`).
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only maker, and it always writes `parentId: null, depth: 0` at the end of the list. The condition is always true. The stub `not-saved` stays, because an X reply can name a parent that was not saved.
+- Needs a step first: none for the condition. Dropping the two constant wire fields changes the Item answer and is optional, because the tree code reads them for every node alike.
+
+### H06-7 Longer Digests of callers that follow the old rules
+- Kind: removal, my choice
+- What / which older thing it serves: Callers that still send up to 12 Key points of up to 1,200 characters. The Reader shows at most 5 of at most 200, and 71e9f1fc (#1441) says "a caller that still sends a `summary` or longer lists is not refused".
+- Places: `ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema` (`src/core/contract/digest-schema.ts:9-16,29,54`); `src/features/backup/core/restore-digest-cells.ts:27,36`; tests `test/library.test.ts:134` ("wrote by the old rules without its Summary") and `LONG_POINTS` in `test/related-picks.test.ts:19`; the `summary` in the example Digest at `bot/skills/threadsift/SKILL.md:121` (already in roadmap item 3).
+- Proof: Today's limits are `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX` (`src/core/contract/digest-text.ts`). With them in `KeyPointsSchema`, a longer list gets a 400. `fittedPoints` stays, because it also trims the answers of the models (`ModelDigestSchema` has no limit). What he loses: an agent that writes one point too long is refused instead of trimmed. `summary` is ignored only because the object is not strict, so no code goes for it.
+- Needs a step first: the Bot's skill must state the limits, and it does not today. Stored Digests from before #1441 can hold longer points, because migration 0002 does not trim them. `KeyPointsSchema` also checks them in the Reader answer and in a Restore, so shorten or renew those first.
+
+### H06-8 Restore that meets an update halfway
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore started under one build and continued under a build with another migration. It is the only way to the state "failed, but rows were written".
+- Places: `verifiedRelease` (`src/features/backup/core/restore-check-unit.ts:102-120`), `afterRelease` (`src/features/backup/core/restore-phase.ts:14-23`), the migration read with every unit (`standingReads`, `Standing.migration` in `src/features/backup/core/restore-job.ts:32-59,91`) and the cache by migration in `openedZip`; the part `state = 'failed' and wrote = 1` of `HOLDS_LIBRARY` (`src/core/library-hold/restore-hold.ts:20`); `holdsLibrary` (`src/core/contract/restore-contract.ts:269`, `src/features/backup/core/restore-state.ts:176`, `web/src/settings/RestoreBlock.tsx:184`); `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel` (`web/src/settings/restore-text.ts:132-157,183`); text in `src/http/openapi.ts:96` and `src/features/backup/http/restore-route-text.ts`; tests `test/restore-holding.test.ts`, `test/library-hold.test.ts:35`, `test/restore-steps.test.ts:85,99`, `test/restore-object-recovery.test.ts:71`; `docs/architecture/export-backup-and-restore.md` under "Restore" ("checks this again before each unit", "or while the newest one failed after it wrote rows").
+- Proof: `refuse` is the only move from `running` to `failed`, and only `refusedUnit` makes it. `wrote` is set only in the phase `tables` (`restore-records.ts:117`), after the phase `check` is over. From then on only `verifiedRelease` can refuse, and the zip does not change, so only another migration or layout can cause it. Repeated faults lead to `paused`, not `failed`.
+- What stays: the check of `other-release` and `other-build` in the phase `check`, the column `wrote` (Cancel and `CURRENT_RUN` read it), and Cancel of a `failed` Restore that wrote nothing.
+- What he loses: a Restore that is open during an update goes on with rows of the old form, which can fail or mix forms. He has to finish or cancel it before he updates. The guard in the migration preamble (H06-9) covers only migrations that carry it.
+- Needs a step first: no open or failed Restore in any Instance at the update.
+
+### H06-9 Migration chain, its preamble and its tests
+- Kind: removal
+- What / which older thing it serves: Databases of every build before 0008.
+- Places: `migrations/0000_library.sql` to `0008_highlight_note.sql`; the four opening statements (`0008_highlight_note.sql:1-7`); `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (used only by these four); notes in `docs/architecture/database-and-search.md` under "Migrations" that describe the chain.
+- Proof: A new database needs only the end state. Roadmap item 1 already plans the single baseline. The runner and `tools/checks/migration-dry-run.ts` stay for the next migration. The preamble as a rule for later migrations is a general aid and his choice. Export failure `replaced` stays, because today's code writes it (`export-state.ts:63`, `copy-upload.ts:49`, `export-job.ts:97`).
+- Needs a step first: convert each real database and its records in `d1_migrations`, and prove a fresh Export by restoring it.
+
+### H06-10 Column defaults that only an `ALTER TABLE ... ADD` needed
+- Kind: removal
+- What / which older thing it serves: They filled existing rows when the column was added to a filled table.
+- Places: `digests.from_comments` default `'[]'` (`src/core/schema/digest-tables.ts:36-38`, migration `0002_one_digest.sql:206`); `ai_settings_revision.language` default (`src/core/schema/ai-settings-tables.ts:55`, migration `0002_one_digest.sql:93`).
+- Proof: The writer of a Digest passes `typeof digests.$inferSelect` without `id`, so it always gives `from_comments` (`src/features/digest/core/digest-writes.ts:16`), and a Restore names all columns. The project rule says to give a default only when an insert leaves the column out. For `language`, the code only updates the one row; the seed insert in `0000_library.sql:1612` leaves the column out, so the baseline's seed must name `'en'`. `highlights.note_revision` and `ai_tasks.answer_refusals` keep theirs, because inserts leave them out.
+- Needs a step first: part of the one baseline.
+
+### H06-11 Cache kind `private`
+- Kind: removal
+- What / which older thing it serves: Routes that asked for `no-store` with `no-referrer` on their own. None is left.
+- Places: `src/http/response-headers.ts:3` (`"private"` in `CacheKind`), `:12` (`private: PRIVATE_HEADERS`). The constant `PRIVATE_HEADERS` can move into `file`, its only remaining user.
+- Proof: Every `cache:` in `src` is `"no-store"` or `"file"`, and `src/http/unrouted.ts:17` passes on only those. No test names the kind.
+- Needs a step first: none.
+
+### H06-12 Two halves of the guard failures
+- Kind: removal
+- What / which older thing it serves: The served order of the values in the OpenAPI enum from before a399794a (#653), which says it split the list to keep that order.
+- Places: `src/core/contract/fetch-results.ts:1-14` (`LEADING_GUARD_FAILURES`, `TRAILING_GUARD_FAILURES`).
+- Proof: Both lists are used only in this file, and always together. Nothing depends on the place of `redirect-stopped`: the column has no CHECK with this list, and clients compare values. `FETCH_FAILURES` can be `[...GUARD_FAILURES, "redirect-stopped", ...]`.
+- Needs a step first: none.
+
+### H06-13 Daily copy waits until database and build match
+- Kind: removal, my choice
+- What / which older thing it serves: The minutes of a deploy, or a rollback, in which the previous build runs on a database that already has a newer migration.
+- Places: `DATABASE_IS_OF_THIS_BUILD` (`src/features/backup/core/daily-copy-rules.ts:14`), used in `src/features/backup/core/daily-copy.ts:73` and `src/features/backup/core/copy-upload.ts:48`.
+- Proof: A build applies its own migrations before it serves, so the two differ only while an older build still runs. What he loses: in those minutes the old build can upload a copy with the new migration name and the old layout. A later Restore refuses that copy when the table layout differs. He would have to start the next copy after the deploy himself. It is a refusal, so keeping it is reasonable. `copy_layout` stays: it makes the new build take a fresh copy after an update.
+- Needs a step first: none.
+
+### H06-14 Old bot addresses and task kind (known lead, roadmap item 3)
+- Kind: removal
+- What / which older thing it serves: The installed bot script, which calls three addresses without `/v1`, and the installed skill, which does not know the kind `tidy`.
+- Places: `BOT_ADDRESSES`, `servedPath` (`src/http/app.ts:15-23,27`); `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25-27`, users `ai-task-read.ts:38`, `bot-task-send.ts:62`); `test/bot-kinds-apply.test.ts:38`; `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`); `AGENTS.md` ("One exception stands"); `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: The web app, the Extension and the documented API use `/api/v1`. Only the bot needs either mapping.
+- Needs a step first: release a bot version with the new addresses and the kind `tidy`, and have the owner's Bot report it.
+
+### H06-15 Agent token whose scopes cannot be read
+- Kind: unsure
+- What / which older thing it serves: A stored scope list with an unknown name. That can come from a build with other scope names, or from a row changed by hand.
+- Places: `TokenScopesSchema`, `UNREADABLE_SCOPES` (`src/core/contract/agent-token-contract.ts:11-18`); `src/features/access/core/tokens.ts:43-55` (log `token-scopes-unreadable`); text in `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:245-286`.
+- Proof: Today's only writer stores a list that was already checked, and tokens are in no Export. With empty storage and only today's build the state cannot occur. It is also a safe refusal of a damaged row, and the history (b18827cf, #1092) does not tie it to an old form. Without it, one bad row would make the token list fail, or need another refusal.
+- Needs a step first: if removed, check that every stored token has only `read`, `add`, `change`, `delete`.
+
+### H06-16 Two obsolete date forms in `Retry-After`
+- Kind: unsure
+- What / which older thing it serves: Dates in the RFC 850 and asctime forms. 9027e347 (#675) wrote the reader for GitHub, the Vault mirror and Reddit, and two of these are gone.
+- Places: `RFC850_DATE`, `ASCTIME_DATE`, `TWO_DIGIT_YEAR_WINDOW`, `CENTURY`, `twoDigitYearOf`, the two-digit branch (`src/core/kernel/retry-after.ts:13-17,34-36,52-63,66,74`); the test "from each way to write a date" in `test/kernel-reads.test.ts`.
+- Proof: The only caller left is `src/features/github/core/github-rate-limit.ts:34`, and GitHub documents a number of seconds. RFC 9110 tells a recipient to accept all three forms, so this is conformance and not support for an older Threadsift. I could not prove that GitHub or a proxy never sends one. Without them the wait falls back to the normal delay.
+- Needs a step first: none.
+
+### H06-17 Thread types split for two Sources
+- Kind: removal, my choice
+- What / which older thing it serves: The base type that the Reddit and the X parser shared. Only X builds threads now.
+- Places: `ParsedThread`, the generic `ThreadParse<Thread>` and `parsing<Thread>` (`src/features/source/core/thread-parse.ts:8-15,30-32,43-47`); `authors?` with its fallback `authors = []` (`src/features/source/core/stored-thread.ts:20`, `src/features/item/core/x-author-rows.ts:13`).
+- Proof: The X parser is the only producer. The path that makes a `StoredThread` always sets `authors` (`src/features/x/core/x-thread.ts:185`). `ParsedThread` still names the X thread before its posts and authors are joined, so only the generality is left over. What he loses: nothing at run time.
+- Needs a step first: none. Tests that build a `StoredThread` without `authors` need the field.
+
+## Looked old but stays
+- `other-release` and `other-build` at the start of a Restore: they refuse a zip that does not fit.
+- `EXPORT_FORMAT = 4`: a number that only lets a check refuse. It can start at 1 again with the baseline.
+- `STUB_TEXTS["not-saved"]` and its node: an X reply can name a parent that was not saved.
+- Digest comment cause `older`: a Digest of this build is older than a refreshed thread.
+- `thread_comments.score` and `threads.reported`: X likes order the replies, and X gives the reply count.
+- `handleOf` for Reddit, `community`, the Reddit link forms and `isRedditShareLink`: Reddit links are still saved with title, author and community.
+- `FetchPolicy` options (`answerStatus`, `skip`, `follow-refresh`, both size limits) and `network.post`: each has a caller.
+- Export failure `replaced`, also in the due rule of the Daily copy: a new Export replaces a ready one.
+- `optional` columns in the Export layout: open work of an Item, not columns of older zips.
+- Automatic rollback in `tools/live-deploy.sh` and `migration-dry-run.ts --rollback`: general safety of each deploy.
+- Bot states `older` and `waits`, and the delete of their notices: the bot's current self-update.
+- Import cursor without a guard (`previous` absent): a documented way to write, not an old client form that I could prove.
+- `.dockerignore` and `.gitignore` entries for `design/prototype`: the folder is not in git, but `AGENTS.md` says the owner keeps real saves there.
+- `ln -s /data /app/.data` in `Containerfile`: an empty `DATA_DIR` leads there today.
+- Checks for `webRequest` and `setAccessLevel` in the Extension: differences between Chrome and Firefox.
+
+## Covered
+- Read the full messages of all 99 commits in `/home/user/audit-work/angles5/H06.txt`.
+- Checked in today's tree (d87f10a4): the names, columns, helpers, CSS, tests and docs that these commits replaced or removed. I searched for leftovers of the Vault, the Reddit session, Proposals, Topic pages, Pins and reading progress. I read the contracts for links, Items, comments, Digests, Exports, Restores and jobs, the fetch guard, the thread tables, the Restore job, the Daily copy rules, the migrations and the Extension's shared code.
+- Partial: I followed the removed OpenRouter connection only through the cache kinds and route access, not through every Provider file. In the web app I checked the Reader and the settings texts. A search for CSS classes without a user returned none, but it covered only class names at the start of a line. I read workflows and release tools for rollback and version handling, not line by line.
+- I ran no tests and changed nothing. Proofs come from reading code and history.

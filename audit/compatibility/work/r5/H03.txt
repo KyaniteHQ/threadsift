@@ -1,0 +1,141 @@
+# H03: 81 commits, ea99975a to 58a3885b (10 to 13 November 2026)
+
+Read against the tree of d87f10a4. Nothing was built or run; the proofs are reads, greps and `git log -S`.
+
+### H03-1 The named import cursor (`imports` table, `import` of a batch, `GET /api/imports/{name}`)
+- Kind: removal
+- What / which older thing it serves: A caller can store a text under a name while it sends a batch, and read it back. The removed Import screen and the bookmark sync of bot releases up to bot-v23 used it.
+- Places: `src/core/schema/import-tables.ts:7` (`imports`); `src/features/paste/core/import-cursor.ts` (whole file); `src/core/contract/import-contract.ts:5-38,64-72` (`ImportNameSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `StoredCursorSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17,33` (`import`); `src/features/paste/core/batch-paste.ts:39,286`; `src/features/paste/http/batch-routes.ts:41-54`; `src/features/paste/http/import-route.ts` (whole file); the cursor sentence in `src/features/paste/core/paste-refusal.ts:36`; `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json` (`imports`); tests `test/batch.test.ts`, `test/restore-limits.test.ts:100-117`, `test/table-rows.ts:137`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: ac93e6a2 added it and 548aec19 used it for the Import screen. 623d12bd removed that screen and says "The web app sends no cursor any more ... The cursor stays for the Grok Bot". The bot does not use it: today's `bot/scripts/threadsift.sh:237` sends only `links`, and lines 35-36 call only `/api/imports/x-bookmarks-marker`, which has its own table `bookmark_window` and its own route file. The last release whose script holds `body["import"]` is bot-v23; d912940c took it out, and today's release bot-v24 has none. No file in `web/` or `extension/` sends `import` or reads a named cursor, and `skills/threadsift-api/SKILL.md` does not mention it. The only trace outside the code is the OpenAPI text. The guards for two writers (`previous`, `previousUpdatedAt`) go with it. The name refusal for `x-bookmarks-marker` (`BOOKMARK_IMPORT` in `ImportNameSchema`) goes too, but the constant stays for the path of the bookmark window.
+- Needs a step first: the owner confirms that no script of his own sends `import`, and that the installed bot runs bot-v24. The table leaves the Export, so earlier Exports cannot be restored afterwards; take a new one. Best in one change with H03-2.
+
+### H03-2 The migration chain for the tables and kinds that this period added and later builds removed
+- Kind: removal (into one baseline)
+- What / which older thing it serves: `0000_library.sql` still creates Proposals, Pins, the Log, Topic pages, Reddit settings, the OpenRouter connect table, `catalog_version` and the HTTP Provider columns. `0002` and `0006` drop them again, and `0002`, `0006`, `0007` and `0008` convert the rows of older libraries.
+- Places: `migrations/0000_library.sql:115,265-290,408-417,431-457,536-548,550-560,622,681-686,754-760,799`, its `library_changes` triggers from 995, and the seeds at 1614-1628; `migrations/0002_one_digest.sql:38,97,107,115-145`; `migrations/0006_tidy.sql:80`; `migrations/0007_agent_change.sql` (the `digest` scope becomes `change`); the preamble of four statements in 0002, 0006, 0007 and 0008. Tests only for it: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`, and the last case of `test/daily-copy-races.test.ts:221`.
+- Proof: On an empty database every one of these conversions touches no row, and the dropped tables are gone before the app starts. Nothing in `src/` names them. The runner (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`) and `test/d1-migrations.test.ts` stay.
+- Needs a step first: every real database must be at 0008, then its `d1_migrations` rows are rewritten to the new baseline, after a fresh Export or a copy of the database file. Roadmap item 1 plans this.
+
+### H03-3 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading position that older builds stored for each Item. The column is always null now.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`, `readingProgressColumn`, `items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `docs/architecture/database-and-search.md:38`.
+- Proof: No code writes or reads the column; the test itself says "no code writes the column and no Export holds it". The docs give one reason to keep it: an old `items` table cannot be rebuilt safely. A new baseline has no such table. (Added after this period; found while following the schema.)
+- Needs a step first: with H03-2. An existing database keeps the column unless the owner moves to a fresh one, for example by Export and Restore.
+
+### H03-4 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Comments of Reddit threads, which older builds stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); the same CHECK in `migrations/0000_library.sql`; the half sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sister CHECK `threads_source_check` already allows only that. Nothing stores a Reddit comment since 1a54df54. With `THREAD_SOURCES` in the CHECK, the database refuses such a row.
+- Needs a step first: with H03-2.
+
+### H03-5 `kindForBot` and the kind `proposals`
+- Kind: removal
+- What / which older thing it serves: The installed Grok Bot skill, which refuses the kind `tidy`. The Instance sends a Tidying under the name of the removed Proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`); callers `src/features/ai/core/ai-task-read.ts:37` and `webhookBodyOf` in `src/features/ai/core/bot-task-send.ts`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: Only `bot/skills/threadsift/SKILL.md:61` needs the name. That line answers `proposals` exactly as it answers `digest`, so the one change there is the word.
+- Needs a step first: a bot release whose skill knows `tidy`, installed on the owner's bot, its new skill saved in a chat turn. Before that the bot answers `unsupported-kind` and Tidyings through the Grok Bot fail. Roadmap item 3 plans it.
+
+### H03-6 Four kinds of removed features in the bot skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, added from 793848fe to 6d43bbb4. `summary` in the example Digest is the old form of a Digest.
+- Places: `bot/skills/threadsift/SKILL.md:61,121`; then the files that a bot release regenerates (`bot/VERSION`, `bot/RELEASE.sha256`, `bot/SHA256SUMS`).
+- Proof: `BotTaskKinds` and the job kinds of today have no such kind. Only `proposals` is still sent, through H03-5.
+- Needs a step first: none for three kinds and `summary`, except that they reach the owner only with a bot release; `proposals` together with H03-5.
+
+### H03-7 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: The installed bot script, which still calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places: `src/http/app.ts:15-23,27` (`BOT_ADDRESSES`, `servedPath`, `getPath`); `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh:27-42` (`route_of`); the exception in `AGENTS.md:46` and in `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: The web app, the Extension and the agent skill call `/api/v1`. Only `route_of` uses the three old paths. Both Hono apps can then use their default `getPath`.
+- Needs a step first: a bot release that calls `/api/v1`, installed on the owner's bot. Before that its saves, batches and searches answer 404. Roadmap item 3 plans it.
+
+### H03-8 Frozen refusal sentences for the bot script
+- Kind: removal
+- What / which older thing it serves: The installed script compares the text of three 403 answers, so the docs forbid a change of those sentences.
+- Places: `bot/scripts/threadsift.sh:47,57-60` (`refused_with`, `word_of`); the last sentence of `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: The answers already carry `code` and `scope`, and the Extension reads only those (`extension/lib/refusal.ts`). What goes is the rule and the matching, not the answers. Whether the sentence for `update:403` has a `code` of its own was not checked.
+- Needs a step first: the bot release of H03-7 reads `scope`, and the owner installs it.
+
+### H03-9 `UNREADABLE_SCOPES` in the token list
+- Kind: removal
+- What / which older thing it serves: A token row whose scope list another build wrote, such as one with the earlier scope `digest`. The list then shows "unreadable" in place of the scopes.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-58` (`summaryOf`, `createdOf`); `web/src/settings/TokenRow.tsx:249`; `web/src/base/access-text.ts:200` (`scopesNone`); `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:240-285`.
+- Proof: Only `createToken` inserts tokens, always as `JSON.stringify` of scopes that `SCOPES` checked, and no code updates the column. Export and Restore do not hold `agent_tokens`. The security part stays: `verifyToken` must go on giving no scope to a list it cannot parse, and that part of the test stays. The list can then treat such a row as one without scopes, or fail.
+- Needs a step first: migration 0007 has run on every Instance of the owner. A token that 0007 left alone because of an unknown scope must be revoked first.
+
+### H03-10 `requiredOrigins` of the Extension, the part on content scripts
+- Kind: removal
+- What / which older thing it serves: The manifest of older builds, where the scripts that filled a Reddit Item gave required hosts.
+- Places: `extension/lib/access.ts:12-22,48,51` (`content_scripts` in `ManifestSchema`, `scripts` in `requiredOrigins`); "or a content script's `matches`" in `extension/store-listing.md:3`.
+- Proof: 12ade1e9 added it. Its scripts `fill.ts` and `relay.ts` left with 1a54df54. Today's entry points are `background`, `capture` (unlisted), `options` and `popup`, and `extension/wxt.config.ts` names no content script, so the field is never there.
+- Needs a step first: none
+
+### H03-11 `requiredOrigins` of the Extension, the part on `host_permissions`
+- Kind: unsure
+- What / which older thing it serves: As H03-10. The released manifest has only `optional_host_permissions`, so the set is always empty there.
+- Places: `extension/lib/access.ts:13,17-22,48,51`; the words on required host permissions in `extension/store-listing.md:3`.
+- Proof: Two cases outside a release still have the field: WXT adds its dev server as a host permission in dev mode (`wxt/dist/internal/manifest.mjs`, `addHostPermission`), and `tools/extension-chrome-save.ts:52` writes one into its test copy. Without the exception `reconcile` tries to remove them and reports `kept`. Whether the check then fails was not run. An owner's build loses nothing.
+- Needs a step first: run `tools/extension-chrome-save.ts` once without it.
+
+### H03-12 The test for a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: A task row that an older build left with the kind `topic_proposals`.
+- Places: `test/bot-task-route.test.ts:127-140`.
+- Proof: Today's build writes no such kind, and 0002 deletes the old rows. The answer 409 comes from the check for closed tasks, which the test just before it (`[409, 409, 409]`) covers with today's kinds. No product code goes.
+- Needs a step first: none
+
+### H03-13 Words about removed features
+- Kind: removal
+- What / which older thing it serves: They explain today's build by what an older one had: Pins and Proposals.
+- Places: last sentence of `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); "Proposals" in the avoid list of `GLOSSARY.md:107`; "Read state" in `GLOSSARY.md:171` is the same kind of word.
+- Proof: No screen, table or route has these names. The rule "there is no table of old names" can stand without its history.
+- Needs a step first: none; the avoid word "Proposals" after H03-5.
+
+### H03-14 Docs for a build beside an older one
+- Kind: removal, my choice
+- What / which older thing it serves: An old Worker on the new schema, a rollback to an older build, and passkeys that such a build leaves behind.
+- Places: `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release"); `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them"); `docs/architecture/ci-releases-and-rollback.md:190-192` (the older build on a new schema, the narrowed CHECK, the rollback file).
+- Proof: The first section itself says that no migration needs to avoid the break before v1.0.0. The passkey line describes only builds before 0003. The owner loses written steps for a rollback across a migration; he would put back the copy of the database, which the docs describe separately. Stopping the app during an update avoids the overlap.
+- Needs a step first: none
+
+### H03-15 The Daily copy's checks for another build
+- Kind: removal, my choice
+- What / which older thing it serves: A copy run that another build started, an older build on a newer database, and good copies of an older layout. (Added with 51d299ff, outside this period.)
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-18,35` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`); `src/features/backup/core/daily-copy.ts:73-75,80`; `src/features/backup/core/copy-upload.ts:48`; `src/features/backup/core/export-job.ts:93-96` (`copyIsCurrent`); `buildLayout` in `src/features/backup/core/export-format.ts:137`; `test/daily-copy-races.test.ts:187-218`; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: With one build, `DATABASE_IS_OF_THIS_BUILD` is always true and the layout never changes. Two things need care. The column `copy_layout` also carries the mark of a Restore (`''`, `src/core/export-runs/export-state.ts:115`, read in `daily-copy-status.ts:44`), and `copyIsCurrent` also compares the bucket; both uses stay in some form. The owner loses this: after an update with a migration, a new copy starts at once. Without it up to 24 hours pass in which the newest copy cannot be restored by the new build.
+- Needs a step first: none; he can take an Export after each update.
+
+### H03-16 The form tag `v2` of a saved secret
+- Kind: removal, my choice
+- What / which older thing it serves: The tag told the present sealed form from an earlier one (5edeb461). The code that opened the earlier form left with d912940c.
+- Places: `src/core/kernel/sealed-secret.ts:7,40,64` (`SEAL_TAG`); `test/grok-bot.test.ts:34`, `test/github-answers.test.ts:335`, `test/sealed-secret.test.ts:65`.
+- Proof: One form exists. Without the tag an old or damaged value still fails, because AES-GCM checks the value together with its purpose (`boundTo`), and the state becomes `unreadable`. He loses a cheap way to tell a future form apart.
+- Needs a step first: he enters the Grok Bot key, the GitHub token and the X API token again after the change.
+
+## Looked old but stays
+
+- `COMMENT_KINDS` `more`, the stubs and `score`: came with Reddit threads, but the X reader writes them today (`thread-parse.ts`, `moreNode`; `x-thread.ts:126`, likes).
+- `/api/imports/x-bookmarks-marker` and `bookmark_window`: today's bot script reads and writes them.
+- Every `AiRefusal` value, `secret-missing` included, has a producer in today's CLI or Grok Bot code. The HTTP Providers left none behind.
+- `botKindOf` answering null: an X link task reaches it through the answer route (`test/x-intake-answer.test.ts:139`).
+- `release-wake` tasks (`bot-release-wake.ts`): the way today's Instance updates today's bot; roadmap item 3 wants a ping in its place.
+- The header `x-automation-key` beside the bearer key: nothing in the repository shows which one the outside Grok Bot needs.
+- `reconcileAccess` at start and after install: also finishes a Save of the settings that was cut short.
+- Fetcher plug-ins (451aeae6): a feature of the container with its own tests, not an older form.
+- `ln -s /data /app/.data` in `Containerfile`: an empty `DATA_DIR` falls back to `.data` (7451bfcd).
+- `.wrangler` in the ignore files and `WRANGLER_OUTPUT_FILE_PATH`: the installed `cf`, `miniflare` and Cloudflare plug-ins still use the names.
+- `/.amp/in/` and `/.amp/portals/` in `.gitignore`: added back with the present orb setup (0aa6acf4).
+- `design/prototype/*` in the ignore files and `vite.web.config.ts`: keeps the owner's private saves out of git and the dev server (`AGENTS.md:88`).
+- `other-release` and `other-build` in Restore: refuse a zip that does not fit and convert nothing.
+- `pins` and `pin-send` in `test/bot-script-contract.test.ts:143-160`: invented command names that test a parser.
+
+## Covered
+
+- The full messages of all 81 commits. Each subject was followed into `src`, `web`, `extension`, `bot`, `skills`, `migrations`, `test`, `tools`, `docs` and the root files with greps and reads.
+- Searched with no remains outside migrations, changelogs and the places above: Proposals, Pins, overviews, Topic pages, the Index, the Log, the Arctic Shift archive, the Reddit Fill, the MCP endpoint, OpenRouter and other HTTP Providers, PR previews and demo Proposals, the Import screen, the one setup of the old orbs.
+- Read whole: most table modules, the AI task, token, import, Daily copy and sealing code, the Extension's settings code, and the architecture docs on the bot, fetchers, jobs, AI tasks, access, the database and backup.
+- A script listed the exports that no other production file uses. Its hits were helpers of their own module, test seams or tools; no old form was among them. It does not see unused CSS classes or unused fields of a type.
+- Partial: the web screens and CSS were searched by word, not read; `tools/` and the workflows likewise. Unused packages were only sampled. The parts of H03-2 with line ranges were read, not the whole of `0000_library.sql`.
+- No test, build or Extension check was run, so H03-11 stays unsure.

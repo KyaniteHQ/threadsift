@@ -1,0 +1,93 @@
+## Kept
+### R6-T04-1 Item heading vocabulary left over from Highlights
+- Class: A (shared Item and Highlight headings)
+- Verdict: delete now
+- Merged from: U2-121
+- What it is: The outer formatter still accepts a second vocabulary for a screen that switched to separate totals.
+- Places: In `web/src/frame/head-label.ts:57` remove the `words` parameter of `headLabel`. Use `ITEM_HEAD` directly at `web/src/frame/head-label.ts:63` and `web/src/frame/head-label.ts:65`. Drop the first argument in `itemsHeadText` at `web/src/frame/head-label.ts:84`.
+- Proof: c82dc1be shared the formatter. 8a52797d removed the `headLabel(HIGHLIGHTS_HEAD, …)` call and the Highlight one/many templates. 5218ebc4 made the function private. Its sole caller passes `ITEM_HEAD`.
+- What you tried to save it: Keep `HeadWords` and `MatchWords` at `web/src/frame/head-label.ts:32-34`. Filtered Highlights pass their own words directly to `matchLabel` at `web/src/frame/head-label.ts:111-115`. Unfiltered Highlights use `kindTotals` at `web/src/frame/head-label.ts:107`.
+- Must keep working, and how to check it: Check singular and plural Item totals, both Highlight kinds and the search cases at `test/search-page.test.ts:28-32`. Best and close headings return early at `web/src/frame/head-label.ts:78`.
+- Step first: none
+- Goes before or with: independent of the zero-count return at `web/src/frame/head-label.ts:73`.
+- Rough lines that go: one parameter and one argument.
+
+### R6-T04-2 Backup spinner without a status line
+- Class: B
+- Verdict: delete now
+- Merged from: V07-6
+- What it is: The wrapper has a separate path for a spinner with null text.
+- Places: At `web/src/settings/BackupState.tsx:29` in `BackupState`, delete only `working ||`. Keep the icon condition at `web/src/settings/BackupState.tsx:34`.
+- Proof: The only Export working state is running, which has text in `web/src/settings/ExportForm.tsx:24-29` and `web/src/settings/ExportForm.tsx:98-107`. Restore computes both props together at `web/src/settings/RestoreBlock.tsx:208-214`. Its `statusLine` returns strings for running, cancelling and both progress kinds at `web/src/settings/RestoreBlock.tsx:33-42`.
+- What you tried to save it: Known interrupted uploads can have null text but have no active progress. Local progress only sends checking or sending at `web/src/settings/restore-upload.ts:117`, `web/src/settings/restore-upload.ts:168` and `web/src/settings/restore-upload.ts:178`. Polls cannot split the props within a render. Announcement timing affects visibility to screen readers.
+- Must keep working, and how to check it: Check spinner with text for Export running and each working Restore case, ready text alone, and no wrapper for idle null text. Preserve children and announcements.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one condition.
+
+### R6-T04-3 Budget insert for a save without a token
+- Class: A (placeholder for the former positional Item insert result tuple)
+- Verdict: delete now
+- Merged from: V40-12
+- What it is: A tokenless save executes an always-successful guard to occupy the first result slot.
+- Places: In `src/features/access/core/agent-token-budget.ts:11` remove the `evenIfOvertaken` import. At `src/features/access/core/agent-token-budget.ts:80` return null from `dailyBudgetGuard` for a null token. At `src/features/access/core/agent-token-budget.ts:105` compute the guard once in `addedWithinBudget` and return `[insert] as const` for null or `[guard, insert] as const` otherwise. Qualify the single and group budget checks at `docs/architecture/database-and-search.md:6` as applying to token saves.
+- Proof: e4123fb5 introduced a fixed pair. Its `insertResults` skipped the budget slot and read the second result. 83222ffb removed that positional contract and e1a328a8 moved the lookup into a named Change. Today `src/features/item/core/item-insert.ts:40-47` spreads the statements and reads the insert by identity via `src/core/kernel/batch-results.ts:15-21`. The literal 1 passes through `src/core/kernel/guards.ts:40-42` unchanged, so `insertGuard` at `src/core/kernel/guards.ts:25-37` counts one row and writes 1, accepted by `src/core/schema/guard-tables.ts:17-26`.
+- What you tried to save it: Pasted and supplied Items use that same insert at `src/features/item/core/pasted-item.ts:109-115` and `src/features/item/core/supplied-publish.ts:100-105`. Keep the duplicate and token checks at `src/features/access/core/agent-token-budget.ts:82-91` and the separate Restore guard and cleanup at `src/core/library-hold/restore-hold.ts:54-69`. Group saves already skip the null-token guard at `src/features/access/core/agent-token-budget.ts:119`.
+- Must keep working, and how to check it: Check owner saves and duplicates, then token-budget and token-budget-race for spent, revoked and available tokens. Verify the token guard still immediately precedes the insert and run check:writes.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one SQL statement per ungrouped tokenless save, about zero net source lines.
+
+### R6-T04-4 Explicit undefined as an X retry count
+- Class: B
+- Verdict: delete now
+- Merged from: V44-6
+- What it is: The internal Recorded input admits a distinct, unused explicit undefined value.
+- Places: At `src/features/x/core/x-check-state.ts:136` narrow `Recorded.attempts` to `readonly attempts?: number;`.
+- Proof: With `exactOptionalPropertyTypes` enabled at `tsconfig.json:13`, omission remains legal without this union member. The sole supplied count is numeric at `src/features/x/core/x-check-step.ts:33-36`. No cast or replacement is required.
+- What you tried to save it: Calls at `src/features/x/core/x-check-batch.ts:38-40`, `src/features/x/core/x-check-batch.ts:49`, `src/features/x/core/x-check-charge.ts:67` and `src/features/x/core/x-check-manual.ts:172` omit attempts. The balance really can be explicitly undefined. Outside responses never construct Recorded.
+- Must keep working, and how to check it: Typecheck all calls and keep the SQL at `src/features/x/core/x-check-state.ts:154` so omitted counts remain unchanged and a retry increments once.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one union member.
+
+### R6-T04-5 Second zero for the Export plan size
+- Class: B
+- Verdict: delete now
+- Merged from: V52-12
+- What it is: SQL substitutes zero for a sum that cannot be null.
+- Places: In `plansOfChosen` at `src/features/item-note/core/plan-source.ts:195` remove the outer coalesce and select `bytes: PLAN_BYTES` directly.
+- Proof: 9ff7d4cb added this default and 4689ab3b moved it. The typed SQL expression at `src/features/item-note/core/plan-source.ts:129` already defaults the text length to zero and adds 256 times an ungrouped count of distinct comment IDs at `src/features/item/core/thread-read.ts:124`. SQLite and D1 return zero for an empty count. Neither operand can be null.
+- What you tried to save it: Both `src/features/backup/core/export-items.ts:280` and `src/features/backup/core/export-change-files.ts:113` use the read. Even a vanished Item in the left join gives zero length and zero matching comments. Query errors still propagate.
+- Must keep working, and how to check it: Keep the left join, inner coalesce and ordering. Check export-changes with deletions, null text with one comment (256), and UTF-8 é without comments (2).
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one SQL fallback.
+
+
+
+## Changes kept
+
+
+
+
+## Tidying only
+
+
+
+
+## Wrong
+
+
+
+
+## Changes dropped
+
+
+
+
+## Covered
+R6-T04-1, R6-T04-2, R6-T04-3, R6-T04-4, R6-T04-5. Already marked stays and excluded from counts: R6-T04-6, R6-T04-7, R6-T04-8, R6-T04-9, R6-T04-10, R6-T04-11, R6-T04-12, R6-T04-13, R6-T04-14, R6-T04-15.
+
+R6-T04-16, R6-T04-17, R6-T04-18, R6-T04-19 — all four had verdict `stays` and were excluded from judging. No CHANGE entries.
+

@@ -1,0 +1,187 @@
+# P03: files of web/src/settings, web/src/library and src/core/contract
+
+### P03-1 The wide limits for Key points (12 points of 1,200 characters)
+- Kind: removal
+- What / which older thing it serves: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the limits of the Digest form before the short form. They keep two older things valid: a caller that still writes a Digest by the old rules, and Digests stored before the short form.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`KeyPointsSchema`), used at `:29` (`SuppliedDigestSchema`), `:54` (`ReaderDigestSchema`) and `src/features/backup/core/restore-digest-cells.ts:27,36`; `test/library.test.ts:137-158` ("stores a Digest that a caller wrote by the old rules without its Summary"); `bot/skills/threadsift/SKILL.md:121` (the example Digest still sends `summary`)
+- Proof: Commit 71e9f1fc renamed the old `LONG_TEXT_MAX = 1200` and `DIGEST_KEY_POINTS_MAX = 12` to these two constants, set the real maximum to 5 points of 200 characters (`digest-text.ts:9,13`), and says "A caller that still sends a `summary` or longer lists is not refused". `fittedPoints` (`src/features/digest/core/fitted-digest.ts:42-50`) drops every line over 200 characters and keeps 5 before a Digest is stored, and both publish paths go through it (`digest-publish.ts:56`). So no Digest that today's build stores holds more. Model answers use `ModelDigestSchema`, which has no limit, so they do not need these numbers either. Afterwards the schema takes the real limits (count 200 in code points, as `isLine` does) and a longer list in a Paste answers 400. What is lost: an agent that ignores the limits gets a refusal instead of a silent cut.
+- Needs a step first: migration 0002 dropped `summary` but did not shorten `digests.key_points`. Cut the stored `digests.key_points` and `supplied_digests.key_points` to 5 lines of at most 200 characters, or the Reader answer and a Restore refuse those Items. Also remove `summary` from the bot's example and update the bot.
+
+### P03-2 Agent token rights that the Instance cannot read
+- Kind: removal
+- What / which older thing it serves: the state `{ kind: "unreadable" }` in a token's `scopes`. It recognises a stored list of rights that another build wrote, with unknown names or another shape.
+- Places: `web/src/settings/token-marks.ts:11`; `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-54,222` (`scopesOf`, event `token-scopes-unreadable`); `web/src/settings/TokenRow.tsx:248-249`; `test/token-scopes.test.ts:255-286`; text `SETTINGS.scopesNone`
+- Proof: The only writer of `agent_tokens.scopes` is today's create call, which stores a list that `ScopeListSchema` checked. The table is in no Export or Restore (commit 84605e5b says so, and `backup-tables.ts` does not name it). The list names are `read`, `add`, `change`, `delete`; only a build with other names, such as `digest` before migration 0007, leaves something else. Starting empty, nobody reaches the state; the test has to write the row by hand. Afterwards `ScopeListSchema.parse` rejects a damaged row with an error, and `Token.scopes` is a plain list like `CreatedToken.scopes`. What is lost: one damaged row makes the whole token list fail instead of showing one line.
+- Needs a step first: each Instance must have run migration 0007 (`digest` became `change`), or its old tokens must be revoked.
+
+### P03-3 `reddit` as a source of a stored comment
+- Kind: removal
+- What / which older thing it serves: the CHECK of `thread_comments.source` still allows `reddit`, for the comments of Reddit posts that earlier builds stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), `migrations/0000_library.sql:744`; reached from `src/core/contract/item-contract.ts:14` (`THREAD_SOURCES`)
+- Proof: `THREAD_SOURCES` is `["x"]`, the same enum types this column (`thread-tables.ts:41`), and the sibling table already has `= 'x'` (`:33`). Only the X readers build a thread (`src/features/x/core/x-thread.ts`). Migration 0002 line 153 deleted all Reddit comments and narrowed `threads` but did not rebuild this table. The branch allows a value that nothing writes.
+- Needs a step first: none beyond the new baseline; migration 0002 already deleted the rows.
+
+### P03-4 The `source` column of both thread tables
+- Kind: unsure
+- What / which older thing it serves: with one possible value left, `threads.source` and `thread_comments.source` say nothing. They date from the time when a thread came from Reddit or X (commit 4a79c3ab).
+- Places: `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/core/schema/thread-tables.ts:23,28-33,41,58-63`; `src/features/item/core/thread-store.ts:5,50,61-66,90,108`; the index `items_id_source` (`src/core/schema/item-tables.ts:72`); `src/features/backup/core/backup-tables.ts:36,41`; `docs/architecture/database-and-search.md:64`
+- Proof: No query reads either column; the store copies it from the Item, and the Export and Restore carry it along. The one remaining effect is the composite foreign key, which refuses a thread for an Item that is not from X. That is a real integrity rule, also for a hostile Export, so I cannot say that no behaviour needs it. Without it a plain foreign key on `item_id` is enough, and the index `items_id_source` goes too.
+- Needs a step first: part of the new baseline
+
+### P03-5 How a comment from Reddit is drawn
+- Kind: removal
+- What / which older thing it serves: the head line with `u/name` above a comment, for comments of Reddit posts.
+- Places: `web/src/reader/KeptComment.tsx:90-112` (`source` prop, `source !== "x"`, `.cm-author`); `web/src/reader/reader.css:534` (`.cm-author`); the prop `source` handed through `web/src/reader/Comments.tsx:28-43,49-65,98-119,153`; `src/features/item-note/core/item-note.ts:120-135` (`source` of `commentLines` and `commentSection`)
+- Proof: Comment nodes come only from `thread_comments`, which only an X Item has (`THREAD_SOURCES`, see P03-3). So `source` is always `x` here, the inner span is never drawn, and the prop has one value. `handleOf` itself stays for the author of the Item, where `u/` is current (`web/src/store/kept-strip.ts:14,37`).
+- Needs a step first: none
+
+### P03-6 A comment without an author
+- Kind: removal
+- What / which older thing it serves: `author: null` in a node of kind `comment`. It stood for a deleted Reddit account.
+- Places: `src/core/contract/comment-node.ts:15`; `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/features/item-note/core/item-note.ts:131-134` (`handle === ""`); `web/src/reader/Comments.tsx` (`FoldButton`, `repliesToggleLabel(author)` keeps null for a node that is no comment)
+- Proof: A reply always has an author: `XHandle` is a required string in `src/core/contract/x-wire.ts`, and `ReplyEntry.author` is `string` (`src/features/source/core/thread-parse.ts:38`). The row's column is null only for a `more` row, which becomes another node kind. `comment-view.ts:137` passes the column through, so the type needs one narrowing there, as `body ?? ""` has one line below.
+- Needs a step first: none
+
+### P03-7 A "more replies" row below a comment
+- Kind: removal
+- What / which older thing it serves: the condition `row.parentId === null || shown.has(row.parentId)` and the fields `parentId` and `depth` of a `more` node. Reddit answers had such a row below any comment; X threads have one at the end.
+- Places: `src/core/contract/comment-view.ts:114-117,126`; `src/core/contract/comment-node.ts:25`
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16-29`) is the only maker and always writes `parentId: null` and `depth: 0`; its only caller adds it last (`thread-parse.ts:82`). So the second half of the condition never decides. It came with the Reddit threads (commit cc67dbce). Restored rows come from Exports of today's build, which hold the same form.
+- Needs a step first: none
+
+### P03-8 Letters in a comment id
+- Kind: removal
+- What / which older thing it serves: `CommentId` accepts letters and turns them to lower case. Only Reddit ids have letters.
+- Places: `src/core/contract/comment-id.ts:5-9`; used in `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`
+- Proof: Commit c41ba5df added the lower case for Reddit comments. Every comment that today's build stores has an X status id, digits only (`StatusIdSchema`, `src/core/contract/x-wire.ts:12-15`). An id with a letter names no stored comment. After the change the pattern is that of `StatusIdSchema`, and an id with letters answers 400 instead of being ignored or not found.
+- Needs a step first: Highlights on Reddit comments stayed in the owner's library (migration 0002 line 149 only set them to `gone`), and their `comment_id` has letters. The web app checks the Reader answer with this schema, so delete those Highlights or move their words to a Note first.
+
+### P03-9 Named import cursors
+- Kind: removal
+- What / which older thing it serves: a caller stores a text of its own under a name while it sends a batch. The bot used it for its bookmark sync before the bookmark window got its own table (commit b18827cf).
+- Places: `src/core/contract/import-contract.ts:5-7,11-38,64,68-72` (`ImportNameSchema`, `StoredCursorSchema`, both write forms, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts`; `src/features/paste/http/batch-routes.ts:41`; table `imports` (`src/core/schema/import-tables.ts:7-11`, `src/features/backup/core/backup-tables.ts:151`); `test/batch.test.ts`
+- Proof: No part of today's build sends `import` or reads `GET /api/imports/{name}`: the bot's `bookmarks-send` sends links only, and its window goes to `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-37,203`); the web app and the Extension have no call; the skill for agents does not name it. The read route is also outside `/api/v1`, the address for agents, so an agent of the fixed API can store a cursor but is not led to the route that reads it. What is lost: an agent's own script must remember its place itself. The batch description does offer the field to any caller, so this is the point to attack.
+- Needs a step first: the owner checks that no script of his sends `import`, and that his bot runs a release with the bookmark window.
+
+### P03-10 The reserved import name of the bot
+- Kind: removal
+- What / which older thing it serves: `ImportNameSchema` refuses the name `x-bookmarks-marker`. This was the name of the bot's row among the import cursors, and the refusal meets a bot that still sends its window through a batch.
+- Places: `src/core/contract/import-contract.ts:17-19` (and `BOOKMARK_IMPORT`, `:9`, which then only names the path in `bookmark-window-route.ts:22`)
+- Proof: Today's bot calls the window's own route and never sends this name in a batch. A row with the name in `imports` would disturb nothing, because the window lives in `bookmark_window` and its fixed route is registered for that path. The address itself belongs to the move of the bot to `/api/v1`. Goes with P03-9; it is listed alone in case the cursors stay.
+- Needs a step first: the bot runs a release that writes the bookmark window.
+
+### P03-11 A saved Grok Bot address that the rule refuses
+- Kind: removal
+- What / which older thing it serves: each use of the saved address checks it again with `allowedGrokBotUrl` and has its own state `refused`. It can differ from the check at the save only when another build, with another rule, saved the row.
+- Places: `src/core/contract/grok-bot-contract.ts:158` (`GROK_BOT_UNREADY`); `src/features/ai/core/grok-bot-ready.ts:29,42-46` (`connectionOf`, `unreadyAsSave`); `src/core/contract/x-settings-contract.ts:12` (`X_BOT_STATES`); `src/features/x/core/x-reader.ts:43` (`bot-address-refused`); `web/src/base/x-text.ts:30`
+- Proof: `grok_bot_settings` has one writer, `grok-bot-settings.ts:128`, whose input passed the same function (`grok-bot-contract.ts:43-46`), and the table is in no Export. The function looks only at the text, so the same text gives the same answer. Every send still goes through `assertPublicHost` in both network adapters (`src/core/kernel/public-host.ts:13`), which refuses a private host and gives the result `refused` of a ping or a task. That value therefore stays in `GROK_BOT_RESULTS` and `GrokBotTaskResultSchema`. What is lost: a second check of a secret's destination after someone edits the database by hand.
+- Needs a step first: none when his address was saved or saves again under today's rule
+
+### P03-12 Files under `items/` with a name this build does not write
+- Kind: removal, my choice
+- What / which older thing it serves: the cleanup deletes only names that `isSweptKey` knows, and the root `items` accepts any name (`name: null`) while the three other roots have a pattern. Both spare files that an earlier or a later build put there.
+- Places: `src/core/contract/file-keys.ts:19` (`name: null`), `:145-147` (`isSweptKey`), `:184-186` (the `name !== null` branch of `named`); `src/core/compose/file-cleanup.ts:73`; `tools/checks/lint/listed-file-deletes.ts:107-110` ("a newer build")
+- Proof: The only writers of this root are the post text (`post-<job>-<n>.md`), the images and the made picture (`img-...`): `post-text-files.ts:25`, `article-images.ts:163`, `made-picture.ts:75`. Restore writes under `objects/`. So with today's build alone `isSweptKey` is true for every listed key. The root can take one pattern for these two kinds, and the filter goes. What he loses: after a rollback the cleanup could no longer tell a file of a newer build from a stray one; the check for named and claimed files in `protectedKeys` stays.
+- Needs a step first: files with other old names under `items/` are then no valid keys and are never listed or deleted, so delete them by hand once.
+
+## Looked old but stays
+- `comment-view.ts:8,89` cause `older`: a refresh stores a new thread while the Digest of the earlier text stays, for example without a Provider.
+- `comment-view.ts:154-157` stub `not-saved`: an X reply can name a parent that the reader did not return (`x-thread.ts` `walk`).
+- `digest-schema.ts:36` `language` accepts a missing value: a Provider or the Grok Bot can leave the field out today; the Digest is then treated as in another language.
+- `digest-schema.ts:53` `commentsRead` optional: a Digest that the caller wrote has no count.
+- `digest-failure.ts:17` `interrupted`: a Restore of an Item whose Digest was running writes it (`restore-rewrites.ts:55`).
+- `export-contract.ts:10,39-47` states `removing`, `expired` and the failures that are not shown: all are written today by cleanup, Cancel, a new Export, a Restore or the Daily copy.
+- `file-keys.ts:58-63,100-104` names with `.tmp-`: a crash of the container between write and rename leaves one.
+- `file-keys.ts:128` and `file-references.ts:19` the ceiling for job ids: it refuses a hostile Export.
+- `item-cursor.ts:31-36` the cursor of the default sort has no leading word while the others have one: only a shape, no second form is read.
+- `item-cursor.ts:26` negative dates: a post before 1970 is valid input.
+- `image-type.ts:22` `image/jpg`: web servers send it today.
+- `grok-bot-contract.ts:77` `not-found`: the webhook of a deleted routine answers 404.
+- `grok-bot-contract.ts:14` `SETUP_ROUTINES`: both routines are current.
+- `x-check-line.ts:15` `old` and `recent`: slices of the Daily check of X posts, not old data.
+- `use-ai-fields.ts:26,103` the fall back to the CLI's defaults and a saved Provider that is not offered: a Provider has no recommendation, or the container starts without its CLI.
+- `use-restore.ts:273` upload of an earlier visit: the same tab left Settings during an upload.
+- `token-budget.ts:16`, `token-revoke.ts:2` request numbers: late answers in one tab.
+
+## Files
+- `/home/user/ts-src/web/src/settings/token-budget.ts`: read
+- `/home/user/ts-src/web/src/settings/token-kinds.ts`: read
+- `/home/user/ts-src/web/src/settings/token-marks.ts`: read
+- `/home/user/ts-src/src/core/contract/comment-node.ts`: read
+- `/home/user/ts-src/src/core/contract/comment-view.ts`: read
+- `/home/user/ts-src/src/core/contract/correction-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/cover-text.ts`: read
+- `/home/user/ts-src/src/core/contract/daily-copy-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/deadline.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-failure.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-fields.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-schema.ts`: read
+- `/home/user/ts-src/src/core/contract/digest-text.ts`: read
+- `/home/user/ts-src/src/core/contract/encoding.ts`: read
+- `/home/user/ts-src/src/core/contract/error-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/export-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/fetch-results.ts`: read
+- `/home/user/ts-src/src/core/contract/file-keys.ts`: read
+- `/home/user/ts-src/src/core/contract/file-references.ts`: read
+- `/home/user/ts-src/src/core/contract/filter-counts-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/format.ts`: read
+- `/home/user/ts-src/src/core/contract/gfm-markdown.ts`: read
+- `/home/user/ts-src/src/core/contract/github-contract.ts`: read
+- `/home/user/ts-src/web/src/settings/token-revoke.ts`: read
+- `/home/user/ts-src/web/src/settings/use-ai-fields.ts`: read
+- `/home/user/ts-src/web/src/settings/use-ai-form.ts`: read
+- `/home/user/ts-src/web/src/settings/use-backup.ts`: read
+- `/home/user/ts-src/web/src/settings/use-github-form.ts`: read
+- `/home/user/ts-src/web/src/settings/use-restore.ts`: read
+- `/home/user/ts-src/web/src/settings/use-setting-arrival.ts`: read
+- `/home/user/ts-src/web/src/settings/use-settings-load.ts`: read
+- `/home/user/ts-src/web/src/settings/use-token-create.ts`: read
+- `/home/user/ts-src/web/src/settings/use-tokens.ts`: read
+- `/home/user/ts-src/web/src/settings/use-x-settings.ts`: read
+- `/home/user/ts-src/web/src/settings/use-x-token-form.ts`: read
+- `/home/user/ts-src/web/src/settings/x-api-form.ts`: read
+- `/home/user/ts-src/web/src/settings/x-api.ts`: read
+- `/home/user/ts-src/web/src/settings/x-check-line.ts`: read
+- `/home/user/ts-src/web/src/library/EmptyLibrary.tsx`: read
+- `/home/user/ts-src/web/src/library/EmptyResult.tsx`: read
+- `/home/user/ts-src/web/src/library/ItemGroups.tsx`: read
+- `/home/user/ts-src/web/src/library/ItemRow.tsx`: read
+- `/home/user/ts-src/web/src/library/ItemRowLines.tsx`: read
+- `/home/user/ts-src/src/core/contract/github-owners.ts`: read
+- `/home/user/ts-src/src/core/contract/grok-bot-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/guarded-delete-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/highlight-anchor.ts`: read
+- `/home/user/ts-src/src/core/contract/highlight-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/highlights-page-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/highlights-page-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/image-rules.ts`: read
+- `/home/user/ts-src/src/core/contract/image-size.ts`: read
+- `/home/user/ts-src/src/core/contract/image-type.ts`: read
+- `/home/user/ts-src/src/core/contract/import-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/import-list.ts`: read
+- `/home/user/ts-src/src/core/contract/instance-config.ts`: read
+- `/home/user/ts-src/src/core/contract/instant.ts`: read
+- `/home/user/ts-src/src/core/contract/item-contract.ts`: read
+- `/home/user/ts-src/src/core/contract/item-cursor.ts`: read
+- `/home/user/ts-src/src/core/contract/item-detail-wire.ts`: read
+- `/home/user/ts-src/src/core/contract/item-image.ts`: read
+- `/home/user/ts-src/src/core/contract/item-path.ts`: read
+- `/home/user/ts-src/src/core/contract/item-route-wire.ts`: read
+- `/home/user/ts-src/web/src/library/ItemRowParts.tsx`: read
+- `/home/user/ts-src/web/src/library/ItemRowTitle.tsx`: read
+- `/home/user/ts-src/web/src/library/LibraryContents.tsx`: read
+- `/home/user/ts-src/web/src/library/LibraryFilters.tsx`: read
+- `/home/user/ts-src/web/src/library/LibraryMasthead.tsx`: read
+- `/home/user/ts-src/web/src/library/LibraryPage.tsx`: read
+- `/home/user/ts-src/web/src/library/LibraryPaste.tsx`: read
+- `/home/user/ts-src/web/src/library/ListBody.tsx`: read
+- `/home/user/ts-src/web/src/library/ListRows.tsx`: read
+- `/home/user/ts-src/web/src/library/ListTools.tsx`: read
+- `/home/user/ts-src/web/src/library/LoadingLibrary.tsx`: read
+- `/home/user/ts-src/web/src/library/Marked.tsx`: read
+- `/home/user/ts-src/web/src/library/RowMatch.tsx`: read
+- `/home/user/ts-src/web/src/library/ServiceLines.tsx`: read
+- `/home/user/ts-src/web/src/library/SkipButton.tsx`: read
+- `/home/user/ts-src/web/src/library/SortSelect.tsx`: read
+- `/home/user/ts-src/web/src/library/Tidied.tsx`: read
+- `/home/user/ts-src/web/src/library/ViewLinks.tsx`: read

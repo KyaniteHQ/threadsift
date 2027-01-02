@@ -1,0 +1,95 @@
+# H01: history slice 2026-11-04..07 (67 commits), checked against main d87f10a4
+
+### H01-1 Digest "ahead of its Item"
+- Kind: removal
+- What: a rule that hides, skips and deletes a Digest whose `generation` is higher than its Item's. It serves rows from Exports of older builds, which could read an Item before a refresh and its Digest after it (added in 654bde46, 2026-12-13, #1039; extended in e53e7dae, 2026-12-29, #1426).
+- Places:
+  - Core: `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27` (`DigestRule`), `:29` (`digestOn`), `:39` (`currentDigestOf`), `:43` (`hasCurrentDigest`, becomes `hasDigest`), `:47` (`hasAheadDigest`), `:55` (`digestGenerationBy`), `:64` (`aheadDigestDeletes`).
+  - Only for this case: `src/features/item/core/publish-sequence.ts:77`, `src/features/catalog/core/filing.ts:41`, `src/features/item/core/search-rebuilt.ts:125` (`ahead`), `src/features/item/core/search.ts:152` (`placed`).
+  - The `"current" | "stored"` parameter: `src/features/item/core/item-selection.ts:58`, `thread-generation.ts:10,21,30`, `thread-store.ts:21,26,37`, `thread-read.ts:37,50,51,127`, `digest-reads.ts:18,32,66`, `search-rebuilt.ts:88,129`, `search.ts:131`, `highlights-page.ts:149`, `made-picture.ts:57`, `similar-items.ts:38` (all in `src/features/item/core/`); `src/features/related/core/related-input.ts:73`, `related-after-digest.ts:16`, `related-write.ts:35`; `src/core/compose/owed-reads.ts:43`, `src/core/digest-state/digest-stored.ts:77`, `digest-sweep.ts:35`, `digest-opening.ts:69`, `tidying-rows.ts:61`, `src/features/item-note/core/plan-source.ts:50`. In these places the join on the Item id stays and only the rule goes.
+  - Checks, docs, tests: `tools/checks/writes/derived-rows.ts:34,251,252` (`DIGEST_AHEAD`), `docs/architecture/module-rules.md:45`, `test/digest-state.test.ts:75,138`, `test/served-reads.test.ts:70,118`.
+- Proof: an Item's `generation` only rises, and a Digest is written only under a guard on the Item's present generation, so a running Instance cannot make one. An Export now becomes `ready` only if nothing changed after its last change pass (`src/features/backup/core/export-checkpoint.ts` `sliceHolds`, `export-changes.ts` `quiet`; b18827cf, 2026-12-20), and Restore refuses an Export of another migration state. Both tests in `served-reads.test.ts` have to raise `digests.generation` by hand in the database. Read from the code; no build was run with the rule removed.
+- Stays: a Digest that is older than its Item (`hasOlderDigest`, `digest-stored.ts:51`) is a normal state after a refresh, and so are the `thread_comments.generation` comparisons in `thread-generation.ts`.
+- Needs a step first: on each Instance, `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation` must give 0. Otherwise run the Digest of those Items again first. Afterwards nothing rejects such a row in a hand-made zip; it would be shown as a normal Digest.
+
+### H01-2 Agent token scopes that cannot be read
+- Kind: removal
+- What: a token whose stored scopes hold an unknown name is listed as `{"kind":"unreadable"}` and has no access. It serves tokens that an older build stored, today those with the removed scope `reddit`.
+- Places: `src/core/contract/agent-token-contract.ts:11` (`TokenScopesSchema`), `:18` (`UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102`; `src/features/access/core/tokens.ts:43` (`scopesOf`, log event `token-scopes-unreadable`), `:54`, and the `?? []` in `verifyToken`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:241` (the whole `describe` "a token with stored scopes that the instance does not know").
+- Proof: the only writers of `agent_tokens.scopes` are `createToken`, whose scopes are validated with `ScopeListSchema`, and migration 0007. The table is in no Export. 1a54df54 (2026-12-30, #1438) removed `reddit` and says that a token that holds it "stops working"; `migrations/0007_agent_change.sql:13` leaves lists with any other unknown name as they are.
+- After it: a strict parse rejects such a row, so the token list and every call with that token answer 500. That is why the step is needed.
+- Needs a step first: on each Instance, open Settings, revoke every token with the text "This token has no access because its scopes can't be read", and create it again if it is still used.
+
+### H01-3 Look taken over from a browser
+- Kind: removal
+- What: on its first read, the web app sends the look that the browser holds to an Instance that has none stored. It serves browsers that kept the look only for themselves, before it moved into the Instance (2c719f20, 2026-12-04, #940).
+- Places: `web/src/look/look-queue.ts:43` (`initialized`), `:193-204` (`missing`, `filled` in `firstRead`; `found` becomes `stored`), `:134,149,188` (`start` is then needed only inside `unchanged`); `web/src/look/look-api.ts:21` (`initializeLook`); `src/features/access/http/look-routes.ts:24-32` (POST `/api/settings/look/initialize`); `src/features/access/core/instance-look.ts:23` (`initializedLook`); `test/look-routes.test.ts:43`.
+- Proof: today every pick is stored as a waiting choice and sent by `sendWaiting` (`look-queue.ts:160`), and the browser's cache is filled only after the Instance accepted the choice or from the Instance's own answer. So a cached value without an Instance row comes only from an older browser state, or from an address whose database was replaced by an empty one.
+- What today's build loses: in that second case the new Instance starts with the default look instead of this browser's last one.
+- Needs a step first: open each Instance once, signed in, in the browser with the wanted look. GET `/api/settings/look` must then show all four keys.
+
+### H01-4 Fallback for a stored look value that no longer exists
+- Kind: removal
+- What: `storedLook` replaces an unknown stored Style, Theme or other option with the default. It serves rows that name a removed option, such as the Styles removed in f2110d1e and 5218ebc4 (2026-12-24).
+- Places: `src/core/contract/look-contract.ts:55-64` (the `safeParse` and default in `storedLook`), used by `src/features/access/core/instance-look.ts:12`.
+- Proof: `instance_look` is written only through `LookValuesSchema` (`look-routes.ts:29,38`), which refuses an unknown value with 400. So today's build cannot store one.
+- After it: a strict parse rejects such a row and GET `/api/settings/look` fails.
+- Needs a step first: on each Instance compare `select key, value from instance_look` with the options in `design/system/settings.ts`, and pick the setting again where the value is unknown. Every later removal of an option then needs a migration.
+
+### H01-5 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What: both were added in 2effa494 (2026-11-06, #29) so that the Worker build could alias them by name. The aliases went away with the change to the Cloudflare Vite plugin (3e2dc7b1, 2026-12-25).
+- Places: `package.json:36`, `package.json:51`, `docs/architecture/fetchers.md:21` (says that the Worker build points both at their Node builds, which no config does now), then `pnpm-lock.yaml`.
+- Proof: no source, config, test or tool names either package. `defuddle` is the only user and brings `turndown` 7.2.5 as its own optional dependency (`pnpm-lock.yaml:6059`), which brings domino. Not tried with an install or a build.
+- Needs a step first: none. Run the Worker's article test after the removal.
+
+### H01-6 Impeccable waiver for the old quote rule
+- Kind: removal
+- What: an exception of the design detector for the `.md blockquote` rule in `design/system/components.css`.
+- Places: `.impeccable/config.json:14-20` (the entry `side-tab`).
+- Proof: that file has no `.md` or `blockquote` rule and no one-sided border any more; the rule left it in 5218ebc4 (2026-12-24). The Markdown styles are in `web/src/reader/post-text.css`, which the entry does not name.
+- Needs a step first: none
+
+### H01-7 Guards for the deleted design prototype
+- Kind: removal, my choice
+- What: ignore lines, a dev server refusal and rules for `design/prototype/`. d320395e (2026-12-24, #1160) deleted its tracked files.
+- Places: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"), `AGENTS.md:88`, `docs/architecture/development-environment.md:65`.
+- Proof: git tracks no file in that folder, and nothing builds, reads or links it. The lines only protect `data.json` and `img/`, the owner's private saves, in case they still lie in his main checkout.
+- What he loses: with the folder still there, git would offer the private files for a commit, and the dev server and the image build could take them.
+- Needs a step first: move or delete the local `design/prototype/` in every checkout, then remove the lines.
+
+### H01-8 Second reading of the breakpoints on `load`
+- Kind: unsure
+- What: `useBands` reads the `--bp-*` values again on the window's `load` event and accepts that they are missing before. It came in 78ff27b3 (2026-11-05, #22) for an effect that ran before the stylesheet was there.
+- Places: `web/src/app/bands.ts:39-44,48` (`remeasure`), `:10,17,20` (`null` limits).
+- Proof: the built page loads its stylesheet from the head, and module scripts wait for it, so the first reading should succeed. Not proven for the dev server, where Vite adds the CSS through scripts, and not tried in a browser.
+- Needs a step first: open the built app and the dev server without `remeasure` and check the layout at phone width.
+
+### H01-9 `.wrangler` ignore lines
+- Kind: unsure
+- What: ignore lines for the state folder of `wrangler`, which the project does not call any more; local state is now in `.cloudflare/`.
+- Places: `.gitignore:21`, `.dockerignore:20`.
+- Proof: no script, config or dependency in `package.json` names `wrangler`. But the installed `cf` and `@cloudflare/vite-plugin` still contain the path `.wrangler`, and I did not run them to see whether they write it.
+- Needs a step first: run `cf build`, the dev server and a dry-run deploy in a fresh checkout and look for a `.wrangler` folder. Delete old `.wrangler` folders before the lines go.
+
+## Looked old but stays
+- `SEAL_TAG = "v2"` (`src/core/kernel/sealed-secret.ts:7`): only refuses another form, no code reads an older one; removing it would mean saving every secret again.
+- `unreadable` state of the GitHub, X and Grok Bot secrets: a changed `THREADSIFT_SECRET_KEY` causes it today.
+- Tolerant reading of the look in the browser's storage (`knownCache`, `web/src/look/look-storage.ts:34`): storage can hold any text; no old form is recognised.
+- `"locks" in navigator` (`web/src/look/look-queue.ts`): a container opened over plain http has no Web Locks.
+- `/index.html` redirect (`src/targets/node/web-routes.ts:38`): gives the container the same answer as the Worker's assets.
+- `items/` and `objects/` file keys (`src/core/contract/file-keys.ts`): both are written today, `objects/` by Restore.
+- Mobile hosts, short links, meta refresh and `/i/web/status` links: live forms of today's links.
+- AI refusal words in `src/core/contract/ai-contract.ts`: looked for the producers of the less common ones after the HTTP Providers were removed; those checked come from the CLIs, the Grok Bot or the settings.
+- `blankAsUnset` (`src/core/contract/provider-families.ts:6`): an empty model or effort field is normal input.
+- Sweeps that open owed Digests: they serve Items saved before a Provider was set, a present feature.
+- `cream-palette` waiver (`.impeccable/config.json`): Sepia exists. The `hook` block and the `hook.*` lines in `.gitignore` stay too, because the Impeccable plugin is still enabled in `.claude/settings.json`.
+- `wrangler d1 migrations apply` in `test/check-automation.test.ts:81`: sample text for a check that matches any `migrations apply`.
+- Rollback in `tools/live-deploy.sh`: handles a failed deployment of today's build.
+
+## Covered
+- Read the full message of all 67 commits in H01.txt and searched today's tree for what each one replaced, renamed or removed.
+- No trace left of: `CONTEXT.md`, `docs/spec`, the wrangler aliases, scrypt and password login, throttling, pull request copies, Infisical, the MCP server, and the removed CSS classes I looked up.
+- Known from elsewhere, not written up as candidates: `BOT_ADDRESSES` and `kindForBot` (roadmap item 3, exemption in `AGENTS.md:46`) and the migration chain 0000-0008 with its migration tests (roadmap item 1). The HTTP Providers and the OpenRouter tables of this slice survive only in `migrations/0000_library.sql:536,672-687`, where `0002_one_digest.sql` drops them.
+- Partial: the tools, `README.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/testing.md` and `.impeccable/design.json` were searched by keyword, not read in full. Tests were read only where a candidate touches them.
+- Nothing was run: no test, build or browser. All proofs come from the code and the history.

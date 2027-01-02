@@ -1,0 +1,131 @@
+### H01-1 Three unversioned bot addresses
+- Kind: removal
+- The router translates /api/items, /api/items/batch and /api/topics for the old script. Remove the exceptions in AGENTS.md:46 and docs/architecture/extension-and-threadsift-bot.md:3 too.
+- Places: src/http/app.ts:15–27 BOT_ADDRESSES and servedPath, src/targets/node/index.ts:7,22, bot/scripts/threadsift.sh:31–37, smoke/saved-item.ts:24, test/bot-bookmark-sync-harness.ts:31, test/bot-script-links.test.ts:49.
+- Proof: fc8e5564 replaced the d30ec59a addresses with /api/v1 equivalents. Switch check, search, save, topics and bookmarks-send together. Keep owner item subroutes, /items/id UI links and ordinary unmatched API rejection at src/http/app.ts:47–49.
+- Needs a step first: Install the matching bot everywhere and finish outstanding calls.
+
+### H01-2 Frozen 403 wording
+- Kind: removal
+- The script identifies two scope refusals and a wrong installation token by exact sentences. Retire the wording guarantee in docs/architecture/extension-and-threadsift-bot.md:3.
+- Places: bot/scripts/threadsift.sh:47,57–60 refused_with, src/http/token-scopes.ts:36–40, src/core/contract/error-wire.ts:33–34, src/features/ai/http/bot-install-routes.ts:32,99.
+- Proof: Scope errors already identify the missing scope structurally (test/token-scopes.test.ts:210). Installation still relies on prose. Keep refusal, check without Read and the outcome that confirms the saved copy was kept.
+- Needs a step first: Give the installation refusal a machine-readable discriminator, switch the script to structured checks and replace installed scripts before changing messages.
+
+### H01-3 Tidy sent as proposals
+- Kind: removal
+- kindForBot disguises current tidy work as the removed proposals task for older bots.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, test/bot-kinds-apply.test.ts:38, bot/skills/threadsift/SKILL.md:61.
+- Proof: src/core/contract/job-contract.ts:7,23 names the actual task tidy. Only the bot boundary needs the translation (roadmap.md:27). Preserve task validation and application.
+- Needs a step first: Settle outstanding tasks and switch the installed bot and routines to tidy with the server.
+
+### H01-4 Removed wiki task instructions
+- Kind: removal
+- Retire topic_overview, topic_proposals and disagreement_proposals from the bot instructions and the special historical task fixture.
+- Places: bot/skills/threadsift/SKILL.md:61, test/bot-task-route.test.ts:128–140.
+- Proof: 9d1fcf90 removed that work and migrations/0002_one_digest.sql:97 deletes its tasks. The preceding case at test/bot-task-route.test.ts:121 covers closed tasks. Keep generic rejection in src/features/ai/core/ai-task-read.ts:30–34.
+- Needs a step first: Verify conversion on every Instance and replace installed instructions.
+
+### H01-5 Sample digest to wake a released bot
+- Kind: removal
+- A release sends a sample digest because the old script exits from ping before updating. Retire the release-only task and release-wake bookkeeping together.
+- Places: bot/scripts/threadsift.sh:514,960, src/features/ai/core/bot-release-wake.ts:24–67, src/core/compose/tick.ts:3, src/features/ai/core/bot-task-start.ts:44, src/features/ai/core/ai-task-writes.ts:14, src/core/schema/ai-task-tables.ts:7,30,38, src/core/ai-tasks/ai-task-lifecycle.ts:148.
+- Proof: The sample exists to exercise the update path (roadmap.md:26). Once ping updates, a real digest result is unnecessary. Replace sample-specific assertions in test/bot-release-wake.test.ts:15 and test/ai-task-lifecycle.test.ts:287. Preserve Verify, release detection and bounded retries.
+- Needs a step first: Implement and install updating ping everywhere, confirm it wakes the bot and settle release tasks before dropping their CHECK values.
+
+### H01-6 Discarded digest summary
+- Kind: removal
+- Drop summary from bot output instructions and the old supplied-digest example.
+- Places: bot/skills/threadsift/SKILL.md:60,121, test/library.test.ts:134–138.
+- Proof: src/core/contract/x-intake-contract.ts:31 and src/core/contract/digest-schema.ts:27 strip the extra property. No digest uses it. Keep general extra-property behavior and supplied key point coverage.
+- Needs a step first: Refresh installed skill instructions.
+
+### H01-7 Oversized published key points
+- Kind: removal
+- Reader and Restore accept twelve points of 1,200 UTF-16 units each for old published digests.
+- Places: src/core/contract/digest-schema.ts:9–16,54 KeyPointsSchema, src/features/backup/core/restore-digest-cells.ts:27, test/related-picks.test.ts:18–19,169–189.
+- Proof: 71e9f1fc and migrations/0002_one_digest.sql:204–206 removed summary but left existing key_points. src/features/digest/core/digest-publish.ts:64 publishes through src/features/digest/core/fitted-digest.ts:38–50, at most five points of 200 Unicode code points (src/core/contract/digest-text.ts:9–13). The saturation test bypasses publication with SQL. Preserve its stress coverage with current data.
+- Needs a step first: Inventory old points, preserve full content before conversion, rebuild search and make fresh exports. Validate by code points. Separate pending inputs below.
+
+### H01-8 Larger supplied digest inputs
+- Kind: unsure
+- The older twelve by 1,200 allowance also covers caller input and pending X saves.
+- Places: src/core/contract/digest-schema.ts:9–16,27–31, src/core/contract/save-wire.ts:10, src/core/contract/x-intake-contract.ts:31, src/core/digest-state/supplied-digest.ts:94–106, src/features/backup/core/restore-digest-cells.ts:36, test/library.test.ts:134–149.
+- Proof: 71e9f1fc explicitly accommodated longer caller input. A current external agent can still supply it and X verification can persist it before fitting. Published limits alone cannot establish that the wider public input contract is obsolete.
+- Needs a step first: Confirm intended caller allowance and settle pending verifications before narrowing. Keep fitting model output.
+
+### H01-9 HTTP executor fixtures
+- Kind: removal
+- Replace historical HTTP executor rows in lifecycle and ordering tests.
+- Places: test/ai-task-lifecycle.test.ts:54,71,151,200,273,285, test/write-order.test.ts:31.
+- Proof: src/features/ai/core/ai-task-writes.ts:20–22 creates cli tasks with dropped text or grok-bot with retained text. Use current rows preserving the tested lifecycle, payload and ordering conditions.
+- Needs a step first: none
+
+### H01-10 Caller executor fixture
+- Kind: removal
+- Replace the caller task in the X withdrawal ordering test.
+- Places: test/x-withdraw-order.test.ts:54.
+- Proof: 85517be1 removed caller tasks. The writer at src/features/ai/core/ai-task-writes.ts:20–22 supports a current task for the same withdrawal race.
+- Needs a step first: none
+
+### H01-11 Fractional reading progress
+- Kind: removal
+- Retire reading_progress, its bounds, revision bookkeeping, backup mapping, validation fixtures and the explanation of the retained column.
+- Places: src/core/schema/item-tables.ts:18–19,30–33,54,64–67, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, test/restore-row-rules.test.ts:28–29, docs/architecture/database-and-search.md:38 second sentence.
+- Proof: migrations/0002_one_digest.sql:210–218 converted the meaningful state to opened. Copying and validating the fraction no longer drives reading behavior. Preserve opened and revision tracking for live fields.
+- Needs a step first: Verify conversion on every library and preserve dependent rows through the baseline change. Refresh exports.
+
+### H01-12 Reddit thread storage alternative
+- Kind: removal
+- Remove Reddit from thread source constraints and the old schema explanation. Simplify X-only predicates on rows guaranteed to be X after conversion.
+- Places: src/core/schema/thread-tables.ts:41,63, migrations/0000_library.sql:744, docs/architecture/database-and-search.md:38, src/features/item/core/thread-removal.ts:40, src/features/x/core/x-check-ids.ts:12, src/features/x/core/x-check-locate.ts:86.
+- Proof: migrations/0002_one_digest.sql:153,163–173 removes Reddit thread data. src/core/contract/item-contract.ts:14 and src/features/item/core/thread-store.ts:90,108 limit current thread writes to X. Keep source checks on mixed-source items, foreign keys and Reddit intake.
+- Needs a step first: Reconcile any remaining Reddit threads and comments on owner copies, then enforce X-only storage.
+
+### H01-13 Migration history replay
+- Kind: removal
+- Replace the nine migrations from 0000 through 0008 with one current baseline.
+- Places: migrations/0000_library.sql:1, migrations/0002_one_digest.sql:1, roadmap.md:7.
+- Proof: d912940c already replaced the earlier 0000–0015 sequence. Empty installs now recreate and dismantle retired features. Preserve final constraints, triggers, indexes and the migration runner on both targets.
+- Needs a step first: Stop writes, back up and convert every Instance, verify data and align migration ledgers with owner approval before restart. Verify a fresh restore.
+
+### H01-14 Upgrade-only test cases
+- Kind: removal
+- Retire historical upgrade fixtures and assertions with the chain.
+- Places: test/daily-copy-races.test.ts:221–247, test/one-digest-migration.test.ts:17–39, test/tidy-migration.test.ts:16, test/change-scope-migration.test.ts:10, test/highlight-note-migration.test.ts:16, test/migration-fixtures.ts:11.
+- Proof: These cases need intermediate migration states that a single baseline never creates. Preserve final schema invariants, fresh D1 installation, incompatible manifest rejection and the simultaneous copy case at test/daily-copy-races.test.ts:248.
+- Needs a step first: Finish and verify H01-13 conversion.
+
+### H01-15 Unreachable X details fallback
+- Kind: removal
+- Drop the second details path on xReader.
+- Places: src/features/x/core/x-source-reader.ts:59, src/features/source/core/source-reader.ts:21–32, src/features/fetch/core/fetch-read.ts:46–52.
+- Proof: X supplies read, so dispatch returns through it before reaching details. The other lookups in src/features/fetch/core/fetch-job.ts:18,22 handle closing or exhaustion. Keep the live not-requested case at src/features/x/core/x-source-reader.ts:71 and details for readers using it.
+- Needs a step first: none
+
+### H01-16 Side-tab lint waiver
+- Kind: removal
+- Remove the components.css exception for the retired side-tab treatments.
+- Places: .impeccable/config.json:14–20.
+- Proof: d81fa6a7 and 8720203c changed the treatments. The blockquote and open item no longer draw the exempted bars in components.css. See web/src/reader/post-text.css:70 and web/src/library/library.css:386–395.
+- Needs a step first: none
+
+### H01-17 Sort as a Look attribute
+- Kind: removal
+- Remove the SORT look flag and unused data-sort output. Keep the sort setting.
+- Places: design/system/settings-table.ts:49–53,115, design/system/settings.ts:75–81, design/system/tokens.css:4, web/src/look/use-settings.ts:136.
+- Proof: The app excludes SORT from Look rows. No selector or dataset.sort reader consumes the attribute. web/src/library/SortSelect.tsx:7–21 and web/src/app/Library.tsx:39 use the setting directly.
+- Needs a step first: none
+
+## Looked old but stays
+- d320395e removed tracked prototype files. Ignore rules still protect real untracked owner data.
+- NAT64 handling covers current network addresses.
+- Partial local settings and share paths can arise with current clients.
+- The post-job-attempt filename and key index still serve current work.
+- Verify still needs nullable task ownership. Bot and CLI tasks still use status.
+- Missing JSON status and declined outcomes remain possible on current calls.
+- First provider setup can still open jobs. cb5cc7a5 removed old catalog and search sweeps, while Restore still needs rebuilding.
+- The former wrangler.jsonc has given way to cloudflare.config.ts. No separate old PR copy was found in the pinned tree.
+
+## Covered
+Read all 67 H01 commit messages in full, including re-reading clipped sections. Traced removals and replacements against d87f10a4efd9d31225bddd3fbb5e70bf36aca144 across schema and migrations, backup and Restore, source and job handling, API and bot, browser and Extension, design, tests, tooling, deployment and docs. Retried unsupported grep syntax. Static inspection only. No live owner data, queues or client installations checked. H01-8 remains unresolved.

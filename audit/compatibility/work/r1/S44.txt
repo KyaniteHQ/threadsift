@@ -1,0 +1,135 @@
+# S44
+
+### S44-1 Test of migration 0007 and the older-library fixtures
+- Kind: removal
+- What / which older thing it serves: `test/change-scope-migration.test.ts` proves that agent tokens stored with the scope name `digest`, written before 30 December 2026, become `change`. Today's scopes are `read`, `add`, `change`, `delete`; nothing writes `digest`. The test and its fixture exist only for the chain of migrations.
+- Places: `test/change-scope-migration.test.ts:1-41` (whole file); `migrations/0007_agent_change.sql` last statement (the `UPDATE agent_tokens`), and its `guards`, `exports`, `library_changes` and `jobs` statements, which protect a conversion of existing rows; the two `ALTER TABLE` lines (`tidyings.caller`, `tidied_items.title`) belong in the baseline. Its helper `test/migration-fixtures.ts:1-85` (`olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`) has only four users, all conversion tests: this one, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`. Doc rule that asks for such migrations: `docs/architecture/export-backup-and-restore.md:38`. Rule that asks for conversions and their proof: `AGENTS.md:46` ("a schema change converts the owner's own Instances once", "Prove it with the edge values the old build accepted").
+- Proof: `src/core/contract/agent-token-contract.ts:5` holds the four current scopes. `grep -rn migration-fixtures test` lists exactly the four files. Commit fc8e5564 (30 December 2026, #1449) renamed the scope and added test and migration; its message says "The scope digest becomes change".
+- Must keep working: the migration runners (`src/targets/node/database.ts` `applyMigrations`, `src/targets/worker/migrate.ts`); a fresh database gets all columns; a stored scope list that cannot be read still answers `{ "kind": "unreadable" }` (`agent-token-contract.ts:11-18`), which today refuses corrupt data. An unconverted `digest` token would land there.
+- Needs a step first: yes. Every real database must have applied all migrations through 0008 before the chain is replaced, and its ledger `d1_migrations` must be rewritten for the single baseline. Read-only checks: `select name from d1_migrations order by id` ends with `0008_highlight_note.sql`; `select id, name from agent_tokens where scopes like '%"digest"%'` returns nothing. An Export made before the change cannot be restored after it.
+- Confidence: high
+
+### S44-2 The bot's three old API addresses
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers `/api/items`, `/api/items/batch` and `/api/topics` from `/api/v1`, only because the installed bot script (bot-v24) still calls the old addresses.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27` (`getPath`); `src/targets/node/index.ts:7,22` (`servedPath` in the outer app); `bot/scripts/threadsift.sh:31-34,37` (`route_of`: check, topics, search, save, bookmarks-send). Callers of the old addresses that pass only through the map: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`. Text: `AGENTS.md:46` (the sentence "One exception stands ... `BOT_ADDRESSES`"), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md` item 3 ("Move the script to the addresses under `/api/v1` and drop `BOT_ADDRESSES`").
+- Proof: grep for the three exact addresses over `src web extension test test-worker smoke tools bot docs` finds only the callers above; web and Extension use `/api/v1` for them. Commit fc8e5564 (30 December 2026, #1449): "The installed bot script calls three old addresses, so one map answers them."
+- Must keep working: the other unversioned routes such as `/api/items/{id}/note`, `/api/items/{id}/status` and `/api/ai-tasks/{id}` are current addresses of the web app and bot, not aliases. After removal the three addresses fall to `notFound`.
+- Needs a step first: yes. Change `route_of`, release a new bot version, and install it on the Grok Bot before the Instance drops the map; otherwise save, search, topics, check and bookmark sync answer `failed`. Check: Settings shows the reported bot release and skill as the new one (`GET /api/settings/bot-update`).
+- Confidence: high
+
+### S44-3 Test of a closed task whose kind no longer exists
+- Kind: removal
+- What / which older thing it serves: a Grok Bot task of the removed kind `topic_proposals` that an older build sent and that the bot answers after the update.
+- Places: `test/bot-task-route.test.ts:128-140`, and the then unused import `readOf` in line 7.
+- Proof: the test has to rename the kind with SQL, because no code writes `topic_proposals` (grep over `src` finds none). Every kind today's build can start is in `BotTaskKinds` (`src/features/ai/core/bot-task-kinds.ts:14-18`). Added by f83b25e0 (30 December 2026, #1435), whose message says "A closed task of a kind that is gone answered 400 ... The state now comes first for every kind."
+- Must keep working: 409 for a second answer, a late answer and a failed task of a current kind; `test/bot-task-route.test.ts:101-126` covers answers. The order "state before kind" in `ai-task-read.ts:30` and `bot-answer.ts:42` costs nothing and may stay, since a closed task of a current kind needs the state check anyway. This is the only test in `test/bot-task-route.test.ts` or `test/ai-task-read.test.ts` that sees 409 on the read route, so keep that part with a closed `related_pick` task and drop only the renamed kind.
+- Needs a step first: none for the test. For the behaviour, `select count(*) from ai_tasks where kind not in ('digest','related_pick','tidy','x_intake') and purpose = 'work' and state in ('running','reported')` shows open leftovers.
+- Confidence: high
+
+### S44-4 The Tidying is sent to the bot as `proposals`, and the skill knows four removed kinds
+- Kind: removal
+- What / which older thing it serves: the installed skill of the bot, which refuses the kind `tidy`; and older Instances that sent `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`); uses in `src/features/ai/core/ai-task-read.ts:7,38` and `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:27` (test name) and `:38` (assertion); `docs/architecture/ai-tasks-and-providers.md:36`; `bot/skills/threadsift/SKILL.md:61`; `roadmap.md` item 3.
+- Proof: grep over `src` finds none of the four names except the literal in `kindForBot`. `kindForBot` came with d33f7b97 (30 December 2026, #1448). The features behind the four kinds went with f83b25e0 (#1435) and ccddf067 (#1436).
+- Must keep working: a Tidying through the Grok Bot. The skill must list `digest`, `related_pick`, `tidy`. The skill's line "Any other kind: `task-error <taskId> unsupported-kind`" stays as a refusal.
+- Needs a step first: yes. The bot's saved skill must know `tidy` before the Instance sends it, otherwise each Tidying ends as `bot-error`. Check that `GET /api/settings/bot-update` reports state `current` and not `skill-waits`.
+- Confidence: high
+
+### S44-5 `summary` in the bot's example Digest and in one test
+- Kind: removal
+- What / which older thing it serves: the Summary field of a Digest, which ended with the short Digest form. A current Instance drops the field without a word.
+- Places: `bot/skills/threadsift/SKILL.md:121`; read by `test/bot-skills-examples.ts` (`jsonFence("digest")` in `assertExamplesAccepted` and `intakeExample`), which needs no change; `test/library.test.ts:134-154` ("a Digest that a caller wrote by the old rules without its Summary"), the `summary` value and that part of the name; `roadmap.md` item 3 names it.
+- Proof: `src/core/contract/digest-schema.ts:28-32` (`SuppliedDigestSchema`) has no `summary`, and `z.object` strips it. Removed by 71e9f1fc (30 December 2026, #1441).
+- Must keep working: the rest of that library test proves current behaviour, namely the cut to five lines and Tags that outlive the Digest. Do not turn the schema strict in the same step.
+- Needs a step first: none to edit; a changed skill needs a new bot release. If the schema is ever made strict, the bot must have the new skill first.
+- Confidence: high
+
+### S44-6 The script accepts a task id as text
+- Kind: removal
+- What / which older thing it serves: a webhook event whose `taskId` is a JSON string. No version of the Instance is known to have sent one.
+- Places: `bot/scripts/threadsift.sh:502` (`isinstance(task, (int, str))`; the `str(task)` in 504 and the pattern in 507 stay for the range). Tests that use text ids to reach other refusals: `test/bot-script-events.test.ts:26-32,36` in `HOSTILE_EVENTS`; lines 27, 28, 31 and 32 need a number so that they still test the token and the kind.
+- Proof: `src/core/contract/grok-bot-contract.ts:173-177` types `taskId` as number; the only writer is `webhookBodyOf` in `src/features/ai/core/bot-task-send.ts:54-67` with `task.id`, an integer column. The script's answer check already demands a number (`isinstance(body.get("taskId"), int)`). The wide check is there since the first bot, f2fc4bc3 (13 November 2026, #342).
+- Must keep working: refusal of booleans, fractions, zero, leading zeros, paths and more than 16 digits. After removal a text id prints `bad-input`.
+- Needs a step first: none, it ships with the next bot release.
+- Confidence: medium. The bot (a language model) copies the event body into a file. It is told to copy it unchanged, but a model that quotes the number would be refused afterwards. A look at real event files would settle it.
+
+### S44-7 `executor` value `caller` in a test row
+- Kind: removal
+- What / which older thing it serves: rows of `ai_tasks` that an earlier build wrote for a Digest sent by a caller.
+- Places: `test/x-withdraw-order.test.ts:54` (first `insert into ai_tasks` of `LINKED`).
+- Proof: `src/features/ai/core/ai-task-writes.ts:20-22` allows only `grok-bot` and `cli`; grep for `"caller"` in `src` finds only the column of `tidyings`. The code that wrote it (`src/features/digest/core/digest-publish.ts`, `executor: "caller"`) ended with 71e9f1fc (30 December 2026, #1441). The column `executor` has no CHECK, so the row is accepted.
+- Must keep working: the test's point, that the withdrawal of a post clears the result text of an AI task. Use `cli`.
+- Needs a step first: none for the test. Stored rows: `select count(*) from ai_tasks where executor not in ('grok-bot','cli')`.
+- Confidence: medium that the old value has no other purpose in the test; high that no code writes it
+
+### S44-8 Check that no migration runs before the build, with the early migration of the live deploy
+- Kind: removal, my choice
+- What / which older thing it serves: the time in which the older Worker runs on the newer schema. `tools/live-deploy.sh:54` migrates D1 before the new Worker is up, and the check keeps a failed build from leaving the older Worker on that schema.
+- Places: `tools/checks/automation.ts:14-20` (`RUNS_COMMANDS`), `:24-27` (`PLACED_BUILD`, `MIGRATION`), `earlyMigrations` with its helpers `commandsOf`, `withoutRemarks`, `unitsOf`, and its use in `automationProblems`; `test/check-automation.test.ts:7,21,27-29,78-125,144,148-151`, and the word "three" in `:127`; `docs/architecture/development-environment.md:33` ("a migration of a real database before the build"); `tools/live-deploy.sh:54`; `test/live-deploy.test.ts:34,85` and the tests on a failed migration and on the order; `docs/architecture/decisions-and-evidence.md:104` (last sentence) and `:100` ("the deploy uploads after it has applied the live migrations").
+- Proof: the Worker applies its own migrations before its first request (`src/targets/worker/migrate.ts`), so the step in the deploy is not needed for a working Instance. `decisions-and-evidence.md:104` gives the only reason: the rollback "must know the time of the last migration". The order was fixed by 455cf105 (25 December 2026, #1216) and the check added by 0d093b4c (28 December 2026, #1390).
+- Must keep working: the build before the deploy, the check of `/api/session`, the two other parts of `check:automation` (secrets and private files), and a rollback that never crosses a migration.
+- Needs a step first: none. What he loses: a migration that fails today stops the deploy with the older Worker still up; without the step it fails in the new Worker, and the rollback reads the ledger later. If the early migration stays, the check still guards a real failure of a normal deploy and should stay with it.
+- Confidence: low as a removal; it is a trade-off, not dead code
+
+### S44-9 `unsupported-task` on the read of a task
+- Kind: unsure
+- What / which older thing it serves: a running task whose kind this build does not know, or whose stored `context` does not fit today's schema of that kind.
+- Places: `src/features/ai/core/ai-task-read.ts:22,32-34` (`unsupported`); `src/features/ai/http/ai-task-routes.ts:25-28,70-71`; the same case at the send in `src/features/ai/core/bot-task-send.ts:58` (`return null`) and the `body === null` branch below it.
+- Proof: today's build starts only the kinds of `WorkKind`, `x_intake` and the sample task, and `describerOf` returns a describer for each. The context is written by `startOf` in `bot-task-kind.ts` from the typed value and read with the same schema, and is emptied only when the task ends, after which the answer is 409. No test reaches the branch of the read route.
+- Must keep working: `unsupported-task` on the other two routes. An X link task sent to `/result` and a `related_pick` task sent to `/intake` are real mistakes of a client (`test/x-intake-answer.test.ts:127-139`).
+- Needs a step first: no open task from an older build; the query is in S44-3.
+- Confidence: low. It is also a plain refusal of a damaged row, which the brief keeps, and the type of `describe` needs some answer for `null`.
+
+### S44-10 Wide limits for the key points of a supplied Digest
+- Kind: unsure
+- What / which older thing it serves: Digests "by the old rules" with up to 12 points of up to 1200 characters. Today's Digest has at most 5 lines of 200 characters.
+- Places: `src/core/contract/digest-schema.ts:9,11,13-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`), used by `SuppliedDigestSchema` and `ReaderDigestSchema` there and by `src/features/backup/core/restore-digest-cells.ts:27,36`; the cut in `src/features/digest/core/fitted-digest.ts:90`; `test/library.test.ts:134-154`.
+- Proof: `src/core/contract/digest-text.ts:9,13` hold the limits of today, 5 and 200. Before 71e9f1fc (30 December 2026, #1441) `KeyPointsSchema` used the limits of the Digest itself (`DIGEST_KEY_POINTS_MAX`, `LONG_TEXT_MAX`). That commit shortened the Digest and gave the accepted input wide constants of its own, together with the test that says "old rules".
+- Must keep working: a Digest from the bot or an agent that writes a little too much is cut today and not refused. The bot's skill states no limit for `keyPoints`, so a narrow schema alone would refuse its X link answers.
+- Needs a step first: if narrowed, the skill has to name the limits, and stored rows need a check: `select count(*) from digests where json_array_length(key_points) > 5`.
+- Confidence: low. The lenient input may be a wanted behaviour towards agents; the owner's intent would settle it.
+
+## Looked old but stays
+- `test/bot-script-events.test.ts:114-160`, update, `refused` and `older`: the bot and the Instance are updated separately, so following the expected release is the normal way to update; `older` only refuses a move back. The tags bot-v14 to bot-v16 are sample numbers.
+- `test/bot-script-links.test.ts:139-162`, `forbidden` for a token without Read or not made by Bot setup: an owner can make both kinds of token today.
+- `test/bot-script-links.test.ts:126`, `saved-copy-kept`: a token without `delete` that sends a thread again.
+- `test/bot-script-tasks.test.ts`, `task-intake` answers `bad-input`: it is the script's internal name for the intake route, chosen by `task-answer`; the test proves that nobody calls it directly.
+- `test/bot-script-run.ts` `runWithClosedStdin`, the shell tool of the bot can start the script with its input closed.
+- `test/bot-skills-examples.ts` `withoutImages`, `pasteThread`: a Paste refuses photos today, and a bot answer may hold them.
+- `test/bot-skills-reader.ts` `SETUP_SKILL_PATH`: the template carries the setup skill today.
+- `test/bot-task-fixtures.ts` `staleRequeues`, `attemptGeneration`: columns that today's job engine reads and writes.
+- `test/bot-task-fixtures.ts` `keepSentTexts`: a test trigger, needed because today's code empties the text of a failed task.
+- `test/bot-task-answer.test.ts`, `stale`: a Tag that changes while the bot works.
+- `test/bot-task-credential.test.ts`, 401 for the first credential: a resend by today's build.
+- `test/bot-task-steps.test.ts`, state `reported`: the bot reports an error today.
+- `test/bot-task-route.test.ts:101-126`, 409 before any sweep: a late answer before the next tick.
+- `test/bot-task-rows.ts` `insertedTask`: used by `test/x-intake-answer.test.ts:130` for a client that sends a task to the wrong route.
+- `test/bot-task-orders.ts`, `resend`, `twice`, `overtaken`: races between two runs of today's bot.
+- `test/browser-storage.ts` `whileRefusingReads`: a browser that refuses storage; `ownKeys` serves `Object.keys(localStorage)` in `web/src/look/look-storage.ts:96` and `web/src/data/library-switch.ts:7`.
+- `test/check-automation.test.ts:31-76,156-169`, secrets and private files: they guard today's workflows and image.
+- `test/check-automation.test.ts:81`, `wrangler d1 migrations apply`: the pattern matches `migrations apply` from any tool, with no special case for wrangler.
+- `test/check-writes-guards.test.ts`: checks today's writers against races and a running Restore.
+
+## Files
+- test/bot-script-events.test.ts: read
+- test/bot-script-links.test.ts: read
+- test/bot-script-run.ts: read
+- test/bot-script-tasks.test.ts: read
+- test/bot-script-world.ts: read
+- test/bot-skills-examples.ts: read
+- test/bot-skills-reader.ts: read
+- test/bot-skills.test.ts: read
+- test/bot-task-answer.test.ts: read
+- test/bot-task-credential.test.ts: read
+- test/bot-task-fixtures.ts: read
+- test/bot-task-http.ts: read
+- test/bot-task-lifecycle.ts: read
+- test/bot-task-orders.ts: read
+- test/bot-task-route.test.ts: read
+- test/bot-task-rows.ts: read
+- test/bot-task-steps.test.ts: read
+- test/browser-storage.ts: read
+- test/change-scope-migration.test.ts: read
+- test/check-automation.test.ts: read
+- test/check-writes-guards.test.ts: read

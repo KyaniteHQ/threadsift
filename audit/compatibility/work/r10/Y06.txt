@@ -1,0 +1,119 @@
+# Y06
+
+Method: all files read in full. All nine migrations were also applied to a throwaway in-memory database, so "today's schema" below is the real end state and not only what `0000_library.sql` says. Static search of `src`, `web`, `test`, `tools`, `docs` and the Git history for the rest; no test was run.
+
+### Y06-1 `0000_library.sql` as the first link of a chain
+- Kind: removal
+- What / which older thing it serves: The file builds the schema of 28 December 2026 (#1400), which the files 0001 to 0008 then take apart. An empty database creates objects only to drop or rebuild them.
+- Places: `migrations/0000_library.sql`. Dropped later by `0002_one_digest.sql:109-145`, `:204-220` and `0006_tidy.sql`:
+  - tables `catalog_version` (115-119), `disagreement_pins` (158-174), `proposals` (265-276), `highlight_lost_proposals` (278-287), `items_disagree_proposals` (368-386), `log_entries` (431-457), `log_start` (459-463), `merge_runs` (487-496), `mirror_files` (498-506), `mirror_notes` (508-519), `openrouter_connect_transactions` (536-548), `overview_gap_proposals` (550-559), `pins` (585-601), `reddit_account` (603-620), `reddit_settings` (622-627), `tag_merge_proposals` (708-724), `topic_checks` (775-779), `topic_merge_proposals` (781-797), `topic_pages` (799-806), `vault_settings` (808-823), with all their triggers, among them the `*_gone` triggers (1159, 1264, 1375, 1497, 1569)
+  - columns `items.resurfaced_on` with its index (49, 71), `items.read_to_end` (50, renamed to `opened`), `database_identity.no_older_on` (124), `digests.summary` (140), `supplied_digests.summary` (699), `threads.archived_at`, `linked_url`, `post_link` (754-756)
+  - older forms of `jobs` (388-421), `settings` (672-687), `threads` (749-761)
+  - seed rows of dropped tables (1614, 1618)
+- Proof: Only a database that stopped at an earlier migration needs the steps. Roadmap item 1 plans the one baseline.
+- Needs a step first: Every real database has to stand at `0008_highlight_note.sql`, and its `d1_migrations` records have to be rewritten to the new baseline. Any new migration name makes earlier Exports impossible to restore, so a fresh Export has to restore first.
+
+### Y06-2 Zero rows written into `sqlite_sequence`
+- Kind: removal
+- What / which older thing it serves: The baseline seeds the id counters of nine tables with 0. This copies the traces that the 28 squashed migrations left behind after their table rebuilds.
+- Places: `migrations/0000_library.sql:1620-1629`
+- Proof: SQLite makes the row itself at the first insert into an AUTOINCREMENT table. I emptied `sqlite_sequence` in the migrated database, inserted a Topic and an agent token, and both rows appeared. The list is also arbitrary: it leaves out `items`, `jobs`, `topics`, `tags`, `highlights`, `exports`, `restores`, `ai_tasks` and `search_parts`, which work the same way. The only reader and writer in `src` handle a missing row: the Export lists the rows that exist (`src/features/backup/core/export-format.ts:176-184`), and the Restore inserts a missing one (`src/features/backup/core/restore-sequences.ts:17-37`). #1400 says the baseline was "compared object by object" with the old chain, which explains the rows. Five of the nine tables no longer exist.
+- Needs a step first: none for new databases. Existing counters with a value above 0 must be kept in the conversion.
+
+### Y06-3 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Comments of Reddit threads, which the app stored until #1441.
+- Places: `migrations/0000_library.sql:744` (still in force today), `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`, written by hand beside `THREAD_SOURCES`), the sentence in `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit")
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and a comment takes its source from the Item that a `threads` row also names, whose own CHECK allows only `x` (`thread-tables.ts:33`). The only writer is `commentInsert` (`src/features/item/core/thread-store.ts:103-126`), always next to `headerInsert`. `0002_one_digest.sql:153` deleted the stored Reddit comments. Afterwards the narrowed CHECK `source = 'x'` refuses such a row, also one from a forged Export.
+- Needs a step first: the database must have run 0002, otherwise Reddit comments are still in the table.
+
+### Y06-4 Conditions `thread_comments.source = 'x'`
+- Kind: removal
+- What / which older thing it serves: They kept the X check away from Reddit comments in the same table.
+- Places: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`
+- Proof: Every stored comment is from X, see Y06-3, so the condition is always true.
+- Needs a step first: same as Y06-3
+
+### Y06-5 Column `source` of `threads` and `thread_comments`, and the index `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: #685 (4a79c3ab) added the columns because "an X thread and a Reddit thread share" the tables. Today the value is a constant.
+- Places: `migrations/0000_library.sql:59`, `:728`, `:743-744`, `:751`, `:758-759`; `src/core/schema/item-tables.ts:72`; `src/core/schema/thread-tables.ts:23-33`, `:41-63`; `src/features/item/core/thread-store.ts:90`, `:108`; `src/features/backup/core/backup-tables.ts` (columns of both tables); `docs/architecture/database-and-search.md:64`
+- Proof: Besides the conditions of Y06-4, nothing reads the columns. The unique index on `items` (`id`, `source`) exists only as the parent key of the two composite foreign keys, as the doc says. What would be lost: the database no longer refuses a thread under an Item that is not from X, for example from a damaged or forged Export. A plain foreign key on `item_id` would not check that. If this refusal is wanted, the columns stay.
+- Needs a step first: Y06-3. It also changes the columns of an Export.
+
+### Y06-6 `items.reading_progress` and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: The Reading progress that #1440 removed. The column is always null.
+- Places: `migrations/0000_library.sql:48`, `:55` (`items_read_at_end_check`); `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:65-67`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`, where `opened` must stay); `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`); `tools/checks/writes/derived-rows.ts:320`; `docs/architecture/database-and-search.md:38`
+- Proof: No statement in `src` reads or writes the column outside the schema. `0002_one_digest.sql:210-212` moved its meaning to `opened` and emptied it. The doc gives the only reason to keep it: a migration may not rebuild `items`, and D1 cannot drop a column that a table CHECK names. A new baseline does not have that limit.
+- Needs a step first: the existing database has to reach the new schema without a rebuild of `items` that fires its cascades, for example through a fresh database and an Export and Restore.
+
+### Y06-7 Trigger `settings_revision_delete`
+- Kind: removal
+- What / which older thing it serves: It raises the revision when the AI settings row is deleted. No build of today deletes that row. It came with the OpenRouter Connect flow (#146), which is gone.
+- Places: `migrations/0000_library.sql:1455-1457`, made again in `0002_one_digest.sql:81-83`
+- Proof: The only write to `settings` is the upsert in `src/features/ai/core/provider-row.ts:49`, which needs the insert and the update trigger. `git log -G` finds `delete from settings` only in tests. Today two tests do it to reach "no Provider" (`test/tidy-opening.test.ts:108`, `test/x-removed-copies.test.ts:370`). `settings` is in no Export, so the undo of a Restore does not delete it either.
+- Needs a step first: none
+
+### Y06-8 Column DEFAULT `'en'` of `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: `ALTER TABLE ... ADD ... NOT NULL` in 0002 needed a default for the row that the first migration had already seeded.
+- Places: `migrations/0000_library.sql:1612` (the seed without a language), `0002_one_digest.sql:93`, `src/core/schema/ai-settings-tables.ts:55`, `test/restore-worker-fixtures.ts:26`
+- Proof: The seed is the only insert into the table; the app only updates it (`src/features/ai/core/ai-settings-revision.ts:37-41`). When the seed of the new baseline names the language, no insert leaves it out. The repository's own rule allows a default only when an insert does (`database-and-search.md:42`). The start value itself stays.
+- Needs a step first: Y06-1
+
+### Y06-9 `format: 3` and `0001_daily_copy.sql` in the Restore refusal test
+- Kind: removal
+- What / which older thing it serves: The case builds the manifest of one particular earlier build, "the release before this one". Format 3 and that migration were current before #1441.
+- Places: `test/restore-check-variants.ts:119-130`
+- Proof: The refusal `other-release` is a check of a mismatch and stays, and so does a case for it. Any migration name that is not the running one proves it. The old format number adds only that an old manifest form gets this code, see Y06-10. After Y06-1 the named file no longer exists.
+- Needs a step first: none
+
+### Y06-10 First reading of the manifest with `ReleaseSchema`
+- Kind: removal, my choice
+- What / which older thing it serves: The manifest is parsed twice, so that a zip whose manifest has another form is called `other-release` and not `format`. That serves Exports of other builds only.
+- Places: `src/features/backup/core/restore-check.ts:24`, `:50-59`; seen from `test/restore-check-variants.ts:126`
+- Proof: A zip of this build always fits `ManifestSchema`. With one parse and the migration compared afterwards, a zip of another format is still refused before anything is written, by `z.literal(EXPORT_FORMAT)` with the code `format`. The comparison of the migration stays, because it refuses a mismatch.
+- What he loses: after a change of the format, an older Export is called unreadable instead of "from another release".
+- Needs a step first: none
+
+### Y06-11 CSS class `rd-count`
+- Kind: removal
+- What / which older thing it serves: A class name on the number of comments in the Reader, with no rule and no reader.
+- Places: `web/src/reader/ReaderColumn.tsx:31`
+- Proof: `rd-count` stands nowhere else in `web`, `test` or `tools`. In #1140 (5218ebc4), which brought it, it also had no style. Origin in an older version not shown; it is dead. The `<span>` itself stays.
+- Needs a step first: none
+
+### Y06-12 Triggers for changes that no code makes any more
+- Kind: unsure
+- What / which older thing it serves: `UPDATE` triggers on tables whose rows are now only inserted and deleted. Merges of Tags and Topics, removed in #1435, were the last to update `item_tags`.
+- Places: `migrations/0000_library.sql`: `library_changes_*_update` of `topics` (946), `tags` (1012), `digest_x_posts` (1057), `item_aliases` (1181), `item_tags` (1227), `pending_pages` (1383), `related_items` (1422), `supplied_digests` (1472); `item_revisions_item_tags_update` (1243), `item_revisions_related_items_update` (1435). Made by `src/features/backup/core/library-change-triggers.ts` and `src/features/item/core/item-revision-triggers.ts:25-37`. Also `library_changes_*_delete` of `topics` (951), `tags` (1017), `bookmark_window` (991) and `imports` (1172).
+- Proof: `src` holds no `update(...)` and no `onConflictDoUpdate` for the first group, and no foreign key action updates them. For the second group the only delete is the undo of a Restore (`src/features/backup/core/restore-undo.ts:57-61`). What speaks for keeping them: one generator gives each exported table the same three triggers, so a later write cannot be missing from an Export. `test/library-change-triggers.test.ts` asks for exactly that. Dropping them needs exceptions in the generator.
+- Needs a step first: none
+
+## Looked old but stays
+- `migrations/0005_search_vocab.sql`: `search_vocab` lists the stored words for close matches in search; only its place in the chain goes, with Y06-1.
+- `restores_insert_guard` and `restores_update_guard` (0000:1193-1220): each listed change of state has a move in `restore-lifecycle.ts:18-31`.
+- `thread_comments.kind = 'more'`, `score`, `eligible`, `by_author`: X threads write and use all of them (`thread-rows.ts:22`, `x-thread.ts:126`, `thread-parse.ts:50-63`, `stored-x-replies.ts:24`).
+- `x_api_spend.posts` and `users`: no screen shows them, but the daily comparison with X's own count logs them (`x-api-usage.ts:58-67`).
+- `digests.comments_read` may be null: a Digest that a caller supplies has no count (`digest-publish.ts:112`).
+- `items_digest_marker_check` with `interrupted`, `text-unreadable` and `key-refused`: a Restore, a lost text file and the Grok Bot still set them.
+- Indexes `highlights_created_at`, `notes_updated_at`, `items_posted_at_id`, `exports_state`, `jobs_by_item`, `ai_tasks_executor_state`: `EXPLAIN QUERY PLAN` uses each for a simplified form of a current query.
+- DEFAULTs of `exports`, `restores`, `x_api_spend`, `x_api_settings`, `items.generation`, `threadsift_bot.auto_install`: current inserts leave these columns out.
+- `library_changes_x_authors_update`: no code updates the table, but the foreign key action `ON DELETE SET NULL` of the picture does.
+- `settings_revision_insert` and `settings_revision_update`: the upsert of the Provider fires one or the other, and the revision refuses late answers.
+- The refusals `other-release` and `other-build` in `restore-check-variants.ts`: they refuse a mismatch and convert nothing.
+- `whileRefusingReads` in `test/browser-storage.ts`: a browser that refuses storage for a moment is a current failure.
+- `library-changes.ts`, including `ITEM_RECORD_TABLES` and `orderedPerItem`: it records what changes while an Export of this build runs.
+- `library-marker.css`: every class and attribute in it is set by a component of today, `data-demo` by demo mode.
+
+## Files
+- ~/.cache/threadsift-compat/src/migrations/0000_library.sql: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-marker.css: read
+- ~/.cache/threadsift-compat/src/web/src/settings/settings-reads.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-section-in-view.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderColumn.tsx: read
+- ~/.cache/threadsift-compat/src/test/browser-storage.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0005_search_vocab.sql: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/library-changes.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-check-variants.ts: read

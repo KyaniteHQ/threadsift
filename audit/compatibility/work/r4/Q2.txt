@@ -1,0 +1,216 @@
+# Q2: writers against readers, everything encoded (commit d87f10a4)
+
+### Q2-1 Items stored under an older spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: every Paste, batch, budget count and `url` filter also looks for Items whose stored `normalized_url` is a YouTube address that today's `parseLink` would write differently (`m.youtube.com/watch?v=…`, or with `&t=`, `&list=`, `&z=`). Builds before #899 (72853412, 2026-12-01) stored those.
+- Places: `src/core/contract/share-addresses.ts` `storedAddressPaths`; `src/core/kernel/link-naming.ts` `storedAddressesRead`, `matchingAddresses` (the `candidates` SQL and `parseLink(key)`), `addressesOf`, `storedLink`, `namingOf` (`addresses`), `firstStored`; callers `src/features/paste/core/page-save.ts:68`, `save-link.ts:98,242`, `links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl).normalizedUrl`); tests `test/kernel-reads.test.ts:238-270`, `test/item-list-order.test.ts:122-148`; `docs/architecture/speed.md:35`.
+- Proof: today `parseLink` writes one form, so an exact match of `normalized_url` is enough. The tests insert the old spellings straight into the database. I ran `parseLink(parseLink(x))` on 600,000 generated addresses: the only ones not stable were YouTube addresses with a doubled question mark inside the query (`/watch???v=…`, `?t=1&??v=…`). Only that malformed input can make today's build store a second spelling. #1400 dropped the `youtu.be` path and kept the rest "for the spellings a Paste can store".
+- Needs a step first: convert the `normalized_url` of saved YouTube Items once, and decide what happens when two Items become the same address. Let `parseLink` drop all leading `?` of a query, so that its result always reads as itself.
+
+### Q2-2 A captured page whose Item key is not in today's form
+- Kind: removal
+- What / which older thing it serves: `capturesItem` accepts a captured page when the address matches the Item's key, or matches the key after the key is normalized again. The second half serves Items stored with an older key (Q2-1).
+- Places: `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`).
+- Proof: same as Q2-1. Without old keys both comparisons are the same. Commit f62944a4 added it.
+- Needs a step first: the conversion of Q2-1.
+
+### Q2-3 The Restore is checked again for "another build" in every later phase
+- Kind: removal, my choice
+- What / which older thing it serves: after the phase `check` passed, each unit of `tables`, `files`, `search`, `highlights` and `finish` reads the newest migration again and can end as `other-release` or `other-build`. That serves only a Restore that an older build started and a newer one continues.
+- Places: `src/features/backup/core/restore-phase.ts:14` `afterRelease`; `restore-check-unit.ts:98-120` `UnitInput.migration`, `VerifiedRelease`, `verifiedRelease`, and the cache by migration in `releaseFor` (49-66); `restore-job.ts:34,45-58,79-91,111-141` (`migration` in `Standing`, `standingReads`, `standingOf`); texts `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD` and their cases in `web/src/settings/restore-text.ts:132-143`; tests `test/restore-steps.test.ts:99-108`, `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files"), `test/restore-holding.test.ts`, `test/library-hold.test.ts:31`; `docs/architecture/export-backup-and-restore.md:36` ("checks this again before each unit").
+- Proof: migrations run before an Instance serves, and both the zip parts and `BACKUP_TABLES` are fixed within one build, so the answer of the phase `check` cannot change. `search` and `highlights` do not even use the release. The check itself stays in the phase `check`, and `tables`, `files` and `finish` still read the manifest. The migrations also refuse to run while a Restore is unfinished (`guards` in 0002, 0006, 0007, 0008).
+- What he loses: a Restore that an update interrupts is no longer refused by name when the update has a migration without that guard or a changed layout. He finishes or cancels a Restore before he updates.
+- Needs a step first: no Restore may be open when he updates.
+
+### Q2-4 `line` in the cursor of the Restore phase `tables`
+- Kind: removal
+- What / which older thing it serves: the number of lines already read is written, parsed and added up, and nothing uses it. Left over from the first Restore (ee2b375f), whose error messages and passes needed it.
+- Places: `src/core/contract/restore-contract.ts:175` (`CursorSchema.line`), `:181` (`START_CURSOR`); `src/features/backup/core/restore-records.ts:34,54,73,165`.
+- Proof: a grep of `.line` in `src/features/backup` gives only `restore-records.ts:54,165`, where it is passed on, and `restore-check-scan.ts`, which has its own cursor (`CheckCursorSchema.line`, used for messages and row counts). `offset` alone moves the cursor and makes each step differ.
+- Needs a step first: none (an open Restore of the previous build still parses, because the schema is not strict).
+
+### Q2-5 `entry` in the same cursor, compared with the zip again
+- Kind: removal
+- What / which older thing it serves: the cursor stores the table, start and size of the record file beside its position, and `opened` throws "The cursor names another record file than the zip holds at its place" when they differ. They can differ only when another build orders the record files differently in the middle of a Restore.
+- Places: `src/core/contract/restore-contract.ts` `EntrySchema`, `CursorSchema.entry`; `src/features/backup/core/restore-records.ts:36-76` `opened`. It came with 2cb3b796, which added the second Export format.
+- Proof: the selected parts are frozen after Start (`part_manifest` changes only in `uploading`) and the order comes from the manifest and `RESTORE_ORDER`, so within one build the position gives the same table, start and size. No test covers the error. The position, the offset and one value that says "file begun" are enough.
+- Needs a step first: no Restore may be open when he updates.
+
+### Q2-6 A special answer for an older manifest before it is read
+- Kind: removal, my choice
+- What / which older thing it serves: `readManifest` first reads only `migration` from the manifest with a loose schema, so that a zip of an older format gets "made by another release" instead of "not in the export format".
+- Places: `src/features/backup/core/restore-check.ts:24` `ReleaseSchema`, `:50-57`; test row `other-release` in `test/restore-check-variants.ts` ("a manifest of the release before this one", with `format: 3`).
+- Proof: without the early read, `ManifestSchema` (`format: z.literal(4)`) refuses the older zip as `format`, and the comparison of `migration` after it refuses a zip of the same format. Nothing old gets in.
+- What he loses: the sentence that tells him to restore an old zip with the release that made it. The comparison `migration !== running` itself stays as a check.
+- Needs a step first: none.
+
+### Q2-7 Three separate marks for "another build" in the manifest
+- Kind: removal, my choice
+- What / which older thing it serves: the manifest carries `format`, `migration` and the full `columns` and `optional` lists of each table, and Restore compares all three. The lists exist only to name the table in which another build differs (`other-build`).
+- Places: `src/features/backup/core/export-format.ts` `EXPORT_FORMAT`, `TableEntrySchema.columns/optional`, `layoutOf`, `sameNames`, `tableOfOtherBuild:149`; `restore-check-unit.ts:32-40`; code `other-build` in `restore-contract.ts:131`; text in `web/src/settings/restore-text.ts`; test row `other-build` in `test/restore-check-variants.ts`; `docs/architecture/export-backup-and-restore.md:26,36`.
+- Proof: today's build always writes its own lists, so the comparison is true for each of its zips. A record with a field too many or too few is refused anyway as `unknown-column` or `missing-column`, and a schema change has a new migration. One mark is enough.
+- What he loses: when only the record layout changes and neither migration nor `format` does, a zip with an optional field that the other build lacks is found at the first such record, not at the manifest. He must then raise `format` with each such change. `buildLayout` (Q2-8) uses `layoutOf` too.
+- Needs a step first: none.
+
+### Q2-8 The Daily copy is made again and given up when the build changes
+- Kind: removal, my choice
+- What / which older thing it serves: `exports.copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the tables. A good copy of another layout does not count as today's copy, and a running copy of another layout ends as `replaced`.
+- Places: `src/features/backup/core/export-format.ts:137` `buildLayout`; `daily-copy-rules.ts:16` `currentLayout`, `:30` `runWithCopyCheck`; `daily-copy.ts:69-95` `dueCondition`, `startDueCopy`; `export-job.ts:89-97`; column `copy_layout` in `src/core/schema/export-tables.ts:22,44`; tests `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187-195`; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: within one build the hash never changes. One value has a current reader: `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112`) sets it to `''` at the start of a Restore, so that Settings does not show a copy of the other library (`daily-copy-status.ts:44`) and a new copy starts.
+- What he loses: after an update the next copy waits for the normal daily time instead of starting at once. Until then the newest copy is restorable only by the build that made it.
+- Needs a step first: keep a yes or no column for "copy of this library" in place of the hash.
+
+### Q2-9 The check that the database belongs to this build
+- Kind: removal, my choice
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` compares the newest applied migration with the newest one in the code, and no Daily copy starts or becomes `good` when they differ. That happens only while an older process still runs on a database that a newer one migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:4,12,14` (`journal`, `NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`); `daily-copy.ts:73`; `copy-upload.ts:48`; `test/daily-copy.test.ts:9,40`.
+- Proof: both targets apply all migrations before they serve (`src/targets/node/database.ts:49`, `src/targets/worker/migrate.ts`), so in one build the comparison is always true.
+- What fails in those minutes: the old process can finish a copy under the old layout after the migration. He stops the Instance before he updates, or makes a new copy after it. `NEWEST_MIGRATION` is also an input of `buildLayout` (Q2-8).
+- Needs a step first: none.
+
+### Q2-10 `migration: null` in the manifest
+- Kind: removal
+- What / which older thing it serves: a manifest and a running Instance without any migration name, which no build with a migration ledger has.
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`string | null`), `:200` (`?? null`); `restore-check.ts:24,52` (`migration === null ||`); `restore-job.ts:34,54,58` and the `string | null` types in `restore-check-unit.ts`.
+- Proof: `d1_migrations` always has rows before either target serves, so `max(name)` is a name. With `z.string()` a manifest with null is refused as `format`.
+- Needs a step first: none.
+
+### Q2-11 Agent tokens whose stored rights cannot be read
+- Kind: removal
+- What / which older thing it serves: a token row whose `scopes` text is no list of today's four scope names. Such a row comes only from a build with other names or from a hand edit.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema` union, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-56` (`scopesOf`, event `token-scopes-unreadable`) and its use in `verifyToken`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248` with `SETTINGS.scopesNone`; `test/token-scopes.test.ts:270-290`.
+- Proof: the only writer stores `JSON.stringify` of a list that Zod checked, and `agent_tokens` is in no Export. Commit 84605e5b describes only damaged or unknown values. Parse strictly instead: a bad row then gives no access, but also makes the token list answer 500 until the row is gone, which is the case 84605e5b fixed.
+- Needs a step first: check once that each token of his Instances holds only `read`, `add`, `change` and `delete` (a rename of a scope without conversion would show here).
+
+### Q2-12 AI tasks whose stored context or answer another build wrote
+- Kind: removal, my choice
+- What / which older thing it serves: `ai_tasks.context` and `ai_tasks.result` are parsed again at each step, with a quiet way out when they do not fit today's schema. That is the state of a task an earlier build sent to the Grok Bot.
+- Places: `src/features/ai/core/bot-task-kind.ts:24-27` (`parsed === null ? sql\`0\``), `:92`; `bot-task-answering.ts:59` ("context: unreadable"), `:86` and `BotAnswering.describe` returning null (`:25`); `bot-task-send.ts:58,88` (null body sent as `refused`); `ai-task-read.ts:34` (`unsupported` for a null description); `bot-task-apply.ts:18-23` ("The Grok Bot answer no longer fits its task"), with the reason `no-json` in `ENDS_AN_ANSWERED_TASK` (`src/core/ai-tasks/ai-task-lifecycle.ts:63`).
+- Proof: `startOf` writes `JSON.stringify` of a context of the same type, and `parse` stores the normalized result of the same schema that `apply` reads. Tasks are in no Export. So with one build both reads succeed. The first check of an answer from the Bot (`resultOf` in `parse`) stays, and so does `unsupported` for a wrong task kind.
+- What he loses: after a change of a context schema, a task that waits over the update ends with an error and a retry instead of quietly. He lets open AI work finish or presses Try again after the update.
+- Needs a step first: none.
+
+### Q2-13 An X check whose stored thread cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: `x_verifications.thread`, `judged` and `digest` are parsed with a third result `unreadable`, which withdraws the fetch as unreadable. Only a row that another build wrote with other fields gets there.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-49`; `src/features/x/core/x-verify-job.ts:59-63` (log reason `stored-unreadable`); `x-verify-publish.ts:35`; `readSuppliedDigest` returning null (`src/core/digest-state/supplied-digest.ts:22`).
+- Proof: the only writers are `verificationStarted` and `verificationAdvanced` with values of the same types, and the table is in no Export. `unreadableWrites` itself stays for its other callers (`withdrawn`, `exhausted`).
+- What he loses: an X link whose check is open during an update that changes the thread's form fails as a job error and needs Try again.
+- Needs a step first: none.
+
+### Q2-14 A stored Look value that is no longer an option
+- Kind: removal
+- What / which older thing it serves: `storedLook` replaces a stored theme, style, images or width value that this build does not know with the default. That serves a Look saved before an option was renamed or dropped (5218ebc4 replaced the Styles on 2026-12-24).
+- Places: `src/core/contract/look-contract.ts:55-68` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`).
+- Proof: each write goes through `LookValuesSchema`, which takes only today's options, and `instance_look` is in no Export. A strict parse, or the plain value, gives the same result.
+- Needs a step first: make sure that the `instance_look` rows of his Instances hold only today's keys and options.
+
+### Q2-15 `knownLook` filters values that the request schema has checked
+- Kind: removal
+- What / which older thing it serves: it dropped unknown keys and values that a browser of another build sent, when the route took any record (`LookRecord`, removed by #1400).
+- Places: `src/core/contract/look-contract.ts:44-53`; `src/features/access/http/look-routes.ts:31,41`.
+- Proof: both callers pass `c.req.valid("json")` of `LookValuesSchema`, a strict object of the same four enums. An unknown key or value is answered with 400 before, so the filter returns its input (without undefined, which JSON cannot carry).
+- Needs a step first: none.
+
+### Q2-16 File names that Restore accepts and the file store cannot hold
+- Kind: removal
+- What / which older thing it serves: `isRestorableFile` takes post text and image names with any number of digits, and several places then ask `parseFileKey(key) === null` to leave out a name that is too long to store. 7091034e added this for "a stored post text or image whose key the file store cannot hold", when a format 1 zip could leave such a name in the library.
+- Places: `src/features/item-note/core/item-files.ts:102-113` (`unstorable`); `src/features/backup/core/export-items.ts:199`; `restore-file-window.ts:44`; `restore-files.ts:90`; patterns `POST_TEXT` and `IMAGE` in `src/core/contract/file-keys.ts`.
+- Proof: today's names are `post-<job>-<attempt>.md` and `img-<id>-<number>-<position>.<type>`, far under the limit of `FILE_NAME_MAX`. Only an invented zip can hold a longer one. When the check of a Restore refuses such a name as `format` (through `holdsFileReference` in `src/core/contract/file-references.ts`), the later special cases have no input.
+- Needs a step first: bound the digits in the two patterns, so that the refusal is in one place.
+
+### Q2-17 Export refuses a captured page that Restore would not read
+- Kind: removal, my choice
+- What / which older thing it serves: `optionalCell` stops the whole Export with `record-refused` when a stored captured page or its address breaks the rules of a Paste. f62944a4 made it for rows that earlier, looser builds had stored.
+- Places: `src/features/backup/core/export-record-line.ts:19,34-45` (the two checks with "is not a page Restore reads" and "does not match the link of its Item").
+- Proof: `savePage` (`src/features/paste/core/page-save.ts:44-85`) checks the same host rules, link lengths and page size before it stores, and Restore checks them on the way in. So no row of this build fails. The third check, a record over `RESTORE_LINE_BYTES`, and the state `record-refused` are not part of this entry: I did not prove that the size cannot be reached.
+- What he loses: a second guard that would show a future difference between the rules of Paste and Restore at Export time.
+- Needs a step first: export once with today's build; if it ends `ready`, no such row exists.
+
+### Q2-18 The creation time of a Restore as part of its identity
+- Kind: removal
+- What / which older thing it serves: `sameUpload`, `partSelected` and `uploadCancelled` compare `restores.created_at` beside the id. It came with 47cd2d3c, which had to tell versioned and older uploads apart.
+- Places: `src/features/backup/core/restore-lifecycle.ts:77,105,118,143`; with them column `restores.created_at` (`:97`), which has no other reader.
+- Proof: the id is `AUTOINCREMENT`, no statement deletes a row of `restores`, and nothing changes `created_at`. Equal ids therefore always have equal times. I cannot prove the old purpose; the comparison is dead in any case.
+- Needs a step first: none (the column goes with the next schema change).
+
+### Q2-19 Sending a Tidying to the Bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed Bot skill (`bot-v24`) knows no kind `tidy`, so the Instance renames it.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`; `bot-task-send.ts:10,62`; `ai-task-read.ts:7,38`; `docs/architecture/ai-tasks-and-providers.md:36`; roadmap item 3.
+- Proof: nothing in the Instance reads `proposals`.
+- Needs a step first: a Bot release that knows `tidy`, installed on his Bot.
+
+### Q2-20 Three old addresses for the Bot's script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are answered as the `/api/v1` ones for the installed script.
+- Places: `src/http/app.ts:15-23` `BOT_ADDRESSES`, `servedPath` and its use as `getPath`; the templates in `bot/scripts/threadsift.sh`; the exception in `AGENTS.md:46`; roadmap item 3.
+- Proof: the web app and the Extension use `/api/v1`; AGENTS.md calls it the one exception.
+- Needs a step first: the same Bot release as Q2-19.
+
+### Q2-21 The Digest task that wakes an older Bot
+- Kind: removal, my choice
+- What / which older thing it serves: when the Bot reports an older release than the Instance expects, the Instance sends it a Digest of a sample text only to make it start and update. The answer is thrown away.
+- Places: `src/features/ai/core/bot-release-wake.ts`, `bot-release-ready.ts`; `src/core/compose/tick.ts:45`; `wakeOwner` in `bot-task-start.ts:46`; purpose `release-wake` and column `ai_tasks.release` (`src/core/schema/ai-task-tables.ts:7,38`, `ai-task-writes.ts:14`); the exception in `ai-task-lifecycle.ts:148`; `test/bot-release-wake.test.ts`; roadmap item 3, which plans a ping in its place.
+- Proof: `REPORTED_RELEASE < RELEASE` is true only for a Bot of another release. Without it the Bot still learns the expected release from the answer to its own report (`reportBotInstall`).
+- What he loses: an idle Bot updates at its next own run or when he asks it, not minutes after the Instance.
+- Needs a step first: none, or the planned ping.
+
+### Q2-22 The version tag in sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: each saved Bot key, GitHub token and X token starts with `v2.`. The tag told it apart from the first form, whose reader #1400 removed.
+- Places: `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG`, `:40`, `:64`.
+- Proof: only `v2` is written and only `v2` opens. Without the tag, a value of another form still fails in the AES-GCM check and reads as not openable, as with a changed `THREADSIFT_SECRET_KEY`.
+- What he loses: a mark that could start a conversion later.
+- Needs a step first: strip `v2.` from the saved values, or enter the three secrets again. The gain is small.
+
+### Q2-23 Record files without content for empty tables
+- Kind: unsure
+- What / which older thing it serves: an Export writes an empty `records/<table>.1.jsonl` for a table without rows. The reader has two rules to pass over it. It dates from the first Export (706087d0), before the manifest listed each table with its columns (b18827cf).
+- Places: `src/features/backup/core/export-record-files.ts:59,68-71` (`ended`, `new Uint8Array(0)`, and the argument `finished`); `restore-record-entries.ts:23-28,43` `holdsRows`; `restore-check.ts:136` (`entry.size === 0 ||`).
+- Proof: `files: []` with `rows: 0` passes `checkedManifest`, and Restore never opens the empty file. Missing for a proof: whether the empty file is wanted so that a person who opens the zip sees each table.
+- Needs a step first: none.
+
+### Q2-24 Own names for the Cloudflare database and bucket
+- Kind: removal, my choice
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` point a deploy at a D1 database and an R2 bucket that do not carry the Worker's name. Today's deploy always creates them with that name, so others come from an Instance made before #1221 or by hand.
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234`; `test/cloudflare-config.test.ts:65-74` (the values are `old-library` and `old-files`).
+- Proof: with an empty account neither variable is needed. An owner who prefers other names today would lose the option too.
+- What he loses: an update in place of an Instance with other names; it then has to move by Export and Restore.
+- Needs a step first: check the names that his Cloudflare Instance uses.
+
+### Q2-25 The version test for an older Claude Code
+- Kind: removal, my choice
+- What / which older thing it serves: the container asks `claude --version` and offers the recommended model only from 2.1.354 on. An older installed program runs without a recommendation.
+- Places: `src/targets/node/claude-code.ts` `VERSION_OUTPUT`, `supportsSonnet56`, `recommendationOf`, `VERSION_UNKNOWN` and `recommendation: … | undefined`; `test/cli-sign-in.test.ts:66-70`; `docs/guides/providers.md:58` and near it.
+- Proof: the program is installed by the owner under `/data/cli` and is not in the image, so an older one can be there today. It is support for an older external program, not for an older Threadsift.
+- What he loses: with an old Claude Code the recommended model can fail (not tested) instead of being left out.
+- Needs a step first: Claude Code 2.1.354 or later in his container.
+
+## Looked old but stays
+
+- `hasAheadDigest`, `digestOn("current")`, `aheadDigestDeletes`: an Export reads Items and Digests in different slices, so a refresh in between can give a Restore a Digest that is newer than its Item (654bde46).
+- `ITEM_REWRITES.digest_marker` with `["key-refused"]`: an owed Digest is tried again while its marker still stands, so today's Export can meet both.
+- `ALIAS_RULE` (`restore-rules.ts:70`): today `opened` never ends at a Reddit share link, so the rule only refuses invalid input and converts nothing.
+- The item, highlights and search cursors, `UndoCursor.units` and `CheckCursor`: each field is read, or makes one step differ from the last.
+- `RENAMED_TALLY` in `restores.restored` and `copy_layout = ''`: current marks in odd places.
+- `part_manifest`, `objects/<item>/<restore>-<id>`, `item_file_objects`, `resolvedFile`: today's form of a Restore that can be undone.
+- ZIP64 reading and writing: an Export with 65,535 files or 4 GiB needs it. Folder entries in the zip (`isFolderEntry`) come from a zip that a person packed again.
+- `STORED_VERDICTS` names with `-without-recipients` and the prefix `no-photos:` in `judged`: all written today.
+- `ai_tasks.status`: read by the Verify of the Bot (`bot-verify-wait.ts:96`). `ai_tasks.input_revision`: read for `digest` and `x_intake`; for Related Items, Tidying and Verify the value changes nothing, which is no compatibility matter.
+- `highlights.status` `gone` and `ambiguous`: both show as not found, but `gone` with an empty context marks words that X withdrew (`placeWithdrawn`).
+- `BookmarkWindow` under the reserved import name `x-bookmarks-marker`: today's address of the window. The plain import cursor with `previous: null` or without `previous` is a documented API.
+- The ceiling in `cooldownUntil`, the day limits in `due` and `made-picture`: repair after a clock that was wrong.
+- `JobBodySchema.safeParse` of the queue message: a check of outside input; only `{ jobId }` is written.
+- `getCookie(…, "host")`, `tsa_`, `tso_`, `tst_`: one form each, checked against the stored hash.
+- Loose readings of the Codex and Claude output (`nullish`, `.catch`): the format of a program that changes on its own.
+- `d1_migrations` in both targets: the migration runner.
+- `THREADSIFT_X_API_ORIGIN`, `THREADSIFT_BOT_RELEASE_ORIGIN`, `THREADSIFT_RESET_CODE_IN_LOG`, `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, `keep_bindings` and the variables of the tools and smoke tests: each has a current reader.
+
+## Covered
+
+- Settings and JSON columns: `instance_look`, `x_settings`, `x_api_settings`, `github_settings`, `grok_bot_settings`, AI settings, `threadsift_bot`, `x_checks` (each field), `x_verifications`, `supplied_digests`, `pending_pages`, `tidyings` and `tidied_items`, `imports`, `bookmark_window`, `waiting_links`, `scheduled_runs` names, `ai_tasks`, `jobs`, `exports`, `restores`, `media`, `highlights`, `search_parts`.
+- Tokens, cookies and secrets; the cursors of lists, Highlights, Export and Restore; stored file names and folders; Export zip, manifest, record rules, all Restore phases, the Daily copy.
+- The queue message, `cloudflare.config.ts`, the `THREADSIFT_*` names in `src`, tools, workflows and docs.
+- Method: read the code of each form, then `git log -S` for the origin of most candidates. One throwaway script read `links.ts` for the address test in Q2-1. No test was run.
+- Partial: the state files of `bot/scripts/threadsift.sh` were only searched, not read field by field. Of the web app and the Extension I followed only the values named above, not browser storage. The Codex sign-in files and the page reader's messages were read but not traced to their origin. Searches in docs for each candidate are not complete; a later step has to collect those places.

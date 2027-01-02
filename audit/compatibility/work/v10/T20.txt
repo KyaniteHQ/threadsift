@@ -1,0 +1,36 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 20, hunt round 9
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run again.
+
+## Covered
+- H04-12 -> T20-1
+- H06-13 -> T20-1
+- Q1-9 -> T20-1
+- Q12-10 -> T20-1
+- Q14-19 -> T20-1 (its doubt is settled there: the lenient read stays, so one bad row does not break the token list)
+- Q2-11 -> T20-1
+- Q4-12 -> T20-1
+- U3-3 -> T20-1
+- U5-14 -> T20-1 (it deletes the whole `describe` in `test/token-scopes.test.ts`; T20-1 keeps the test with a new title and expectation, because it proves the refusal)
+- Y08-2 -> T20-1 (the column `src/core/schema/access-tables.ts:77` stays, because it holds the scopes of every token)
+- Y13-7 -> T20-1 (same doubt as Q14-19)
+- Y35-9 -> T20-1 (same doubt as Q14-19)
+
+The place that the script marks as unknown, `src/features/access/core/tokens.ts:43-58`, is known. T20-1 lists `scopesOf` (`:43-49`) and `summaryOf` (`:54`). The other lines of that range do not change.
+
+A search for `UNREADABLE_SCOPES`, `TokenScopesSchema`, `scopesNone`, `token-scopes-unreadable`, `scopesOf`, `createdOf`, `CreatedToken` and `"kind" in` finds no place of this state that T20-1 lacks. The functions named `scopesOf` in `src/http/openapi.ts:44` and the kind `unreadable` in `extension/lib/settings.ts:24` are other things.
+
+Q2-11 and U3-3 propose a strict parse that throws, and U5-14 accepts that the whole list then fails. T20-1 rejects that, and still rightly: `listTokens` maps every row through `summaryOf` and `scopesOf` (`src/features/access/core/tokens.ts:115-122`), so one bad row would make the whole token list fail. An empty list for such a row gives no right either.
+
+H04-12, H06-13, Q4-12, U3-3, Y08-2 and Y13-7 name a look in Settings as the step. That misses a token that migration 0007 left with `[]`. The SQL query of T20-1 finds it.
+
+Several finds call this a plain removal. It stays "my choice, delete after a step", because a damaged row also reaches the state today, and its only loss is the explanation in Settings.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

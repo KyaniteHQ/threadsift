@@ -1,0 +1,159 @@
+# Y43
+
+### Y43-1 `spellingOf` normalizes an already normalized address
+- Kind: removal
+- What / which older thing it serves: `parseLink(normalizedUrl).normalizedUrl` instead of plain `normalizedUrl`. It serves Items whose `normalized_url` was written under earlier rules (before 72853412, 1 December 2026).
+- Places: `src/core/contract/link-place.ts:14` (`spellingOf`). The same second try: `src/features/item/core/captured-page.ts:43` (`identity === parseLink(key).normalizedUrl` in `capturesItem`).
+- Proof: every stored key comes from `parseLink` (through `itemInsert`, `src/features/item/core/item-insert.ts:11`), and `parseLink` gives its own output back unchanged. `test/link-identity.test.ts:49` asserts this ("reads as itself"), and my run over about 500,000 distinct outputs found no exception. The comparison was `=== normalizedUrl` until 72853412, whose message says "When only older spellings exist ... Keep stored keys and aliases intact". The comparison itself stays: a short link or Reddit share link has an `originalUrl` that names another address.
+- Needs a step first: convert each `items.normalized_url` that `parseLink` would change today, once. Two Items can then get the same key (the commit kept "existing duplicates"), so decide which one stays without losing Notes or Highlights.
+
+### Y43-2 Lookup of older stored spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: each lookup of a YouTube link also scans `items` for the same path with any query and for `m.youtube.com`. It finds Items saved before 72853412 made one key per video. Found by following Y43-1; outside my share.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:22` (`storedAddressesRead`), `:36` (`storedAddresses`), `:47` (`matchingAddresses`), `:85` (`addressesOf`), `:94` (`storedLink`), `:101` (`namingOf`, the list `addresses`), `:130` (`firstStored`); callers `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/save-link.ts:98` and `:242`; sentence in `docs/architecture/speed.md:35` ("every stored spelling of the address, best first").
+- Proof: `matchingAddresses` uses a row other than the exact key only when `parseLink(key).normalizedUrl` differs from `key`. By the proof of Y43-1 no key of today's build does that. d912940c narrowed the scan to "the spellings a Paste can store", but a Paste stores only the one key. What stays: the exact match on `normalized_url`, and the alias lookup for short links.
+- Needs a step first: the conversion of Y43-1. Without it a second Paste of an old video makes a second Item.
+
+### Y43-3 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: unsure
+- What / which older thing it serves: a fallback for an `original_url` that is no URL. It is there since the data step ba5ef770 (8 November 2026).
+- Places: `src/core/contract/link-place.ts:13`
+- Proof: a Paste stores only an address that `new URL` already read (`itemAddressFor`, `link-place.ts:69`), and `communityOf` in the same file (`:32`) calls `new URL(originalUrl)` without a check for a Reddit Item. Not settled: I found no cell rule for `items.original_url` in Restore (`ITEM_CELLS`, `src/features/backup/core/restore-item-cells.ts:13`), so an edited zip may reach it.
+- Needs a step first: none for data of today's build; check the stored `original_url` values once.
+
+### Y43-4 `DATABASE_IS_OF_THIS_BUILD`
+- Kind: removal
+- What / which older thing it serves: a build that runs on a database which a newer build already migrated starts no Daily copy and counts none as good. This is deploy overlap: `tools/live-deploy.sh:54` migrates D1 before it deploys the Worker.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; uses in `src/features/backup/core/daily-copy.ts:73` (`dueCondition`) and `src/features/backup/core/copy-upload.ts:48` (`precondition`); test `test/daily-copy-races.test.ts` "is not counted as good, and starts no other, by a build that is older than the database".
+- Proof: with one build, the newest row of `d1_migrations` is always the newest entry of that build's journal, so the condition is always true. In `copy-upload.ts` only this half goes; the check that the run is still `ready` and `open` stays, because a Restore or a removed X post can end the run.
+- What fails in those minutes: the old Worker can store a copy whose manifest names the new migration but lists the old columns, and mark it good. Restore refuses it (`other-release` or `other-build`). The owner takes the four copy values away or stops the Instance during a deploy, or makes an Export after it. If Y43-5 stays, the new build makes its own copy at once.
+- Needs a step first: none
+
+### Y43-5 The layout hash of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of newest migration, `EXPORT_FORMAT` and column lists, so that a copy made by another build does not count as today's copy. It serves every future update, no particular old build.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12` (`NEWEST_MIGRATION` and the journal import), `:16` (`currentLayout`), `:35` (the comparison in `runWithCopyCheck`); `src/features/backup/core/export-format.ts:137` (`buildLayout`); `src/features/backup/core/daily-copy.ts:75` and `:80`; `docs/architecture/export-backup-and-restore.md:26`; tests `test/daily-copy.test.ts:97` ("of the build before") and `test/daily-copy-races.test.ts:193` ("of the next build").
+- Proof: one build always computes the same hash, so it only separates builds. 51d299ff gives the reason: a new copy "at once when the newest migration or the exported columns differ".
+- Keep: the empty value. The start of a Restore writes `copy_layout = ''` (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112`), and `daily-copy-status.ts:44`, `dueCondition` and `runWithCopyCheck` need to know that a copy holds the library from before the Restore. A yes/no column is enough. The `inBucket` half of `runWithCopyCheck` also stays (changed bucket).
+- He loses: after an update with a migration, up to a day passes before the bucket holds a copy that the new build can restore.
+- Needs a step first: none beyond the schema change; do it with the single baseline.
+
+### Y43-6 A first, looser read of the manifest to name another release
+- Kind: removal, my choice
+- What / which older thing it serves: Restore parses the manifest twice: first only `migration`, then the whole. The first read lets a zip whose manifest has another shape (format 1 to 3) get `other-release` instead of `format`.
+- Places: in my share `test/restore-check-variants.ts:120` (variant "a manifest of the release before this one", with `format: 3` and `0001_daily_copy.sql`); code `src/features/backup/core/restore-check.ts:24` (`ReleaseSchema`) and its use in `readManifest`.
+- Proof: today's build writes only `format: 4` (`export-format.ts:15`), so its manifests always pass the full `ManifestSchema`, and the order of the reads makes no difference for them. Afterwards `z.literal(EXPORT_FORMAT)` refuses such a zip with `format`. The comparison of `migration` and its code `other-release` stay, as they refuse a zip of the same shape from another migration.
+- He loses: a zip with another manifest shape is then called "not in the export format, or damaged" instead of "made by another release".
+- Needs a step first: bring over any older zip he still wants, with the build that made it.
+
+### Y43-7 The variant names a real older release
+- Kind: removal
+- What / which older thing it serves: the test for `other-release` rebuilds the manifest of the release before 71e9f1fc. If Y43-6 stays, this still goes.
+- Places: `test/restore-check-variants.ts:121`, `:126`, `:127`
+- Proof: any other migration name proves the refusal. `format: 3` is an old form, and `0001_daily_copy.sql` disappears with the single baseline. Keep the variant with an invented migration name and without `format`, so that the refusal itself stays tested.
+- Needs a step first: none
+
+### Y43-8 `POST /api/settings/look/initialize`
+- Kind: unsure
+- What / which older thing it serves: on the first read, a browser sends its cached Look for each setting the Instance has no row for. It came with 2c719f20 (4 December 2026), which moved the Look from the browser (same key `threadsift.settings`) to the Instance, so it lifted the choices that browsers already held.
+- Places: `src/features/access/http/look-routes.ts:24`; `src/features/access/core/instance-look.ts:23` (`initializedLook`); `web/src/look/look-api.ts:21` (`initializeLook`); `web/src/look/look-queue.ts:43` (`initialized`) and `:193` (`missing`, `filled` in `firstRead`); `test/look-routes.test.ts` "takes from a browser that opens it for the first time only what the Instance does not hold".
+- Proof: today a choice is stored as a waiting choice and sent with PATCH until it is accepted (`sendWaiting`), and the shared settings are picked only on the Settings page of a signed-in owner. So a cached value normally has a row. Two cases of today's build still reach it: a new empty database at the same address (a lost volume, then a Restore, which leaves `instance_look` out) takes the Look back from the browser; and a browser that refused to store the waiting choice but stored the cache, and was closed before the PATCH landed. Nothing I read says that either was intended.
+- If removed: in those cases the page shows the browser's cached Look while the Instance holds none, until he picks again. `readLook` and PATCH stay.
+- Needs a step first: open Settings once in the browser with the right Look on each Instance, so that every setting has a row.
+
+### Y43-9 A stored Look value that no option names
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown stored value into the default. That serves rows with the removed Styles `library`, `broadsheet` and `workbench`. Found from `look-routes.ts`; outside my share.
+- Places: `src/core/contract/look-contract.ts:61` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`)
+- Proof: both writers take only `LookValuesSchema`, a strict object of today's options, and Restore never writes `instance_look` (`destination-owns`, `test/backup-tables.test.ts`). So an unknown value can come only from an earlier build or a later one. Afterwards the read should refuse it or skip the row.
+- Needs a step first: delete the `instance_look` rows whose value is no option of today, or pick each setting again.
+
+### Y43-10 The bot script test reads through an old bot address
+- Kind: removal
+- What / which older thing it serves: `idOf` reads `GET /api/items`, which answers only because `BOT_ADDRESSES` maps it to `/api/v1/items`.
+- Places: `test/bot-script-links.test.ts:49`. Same use: `test/bot-bookmark-sync-harness.ts:31`, `smoke/saved-item.ts:24` (`POST /api/items`). The map: `src/http/app.ts:15`.
+- Proof: this is the test's own request, not the script's, and `/api/v1/items` gives the same answer. These callers would fail, or seem to need the map, when roadmap item 3 drops it.
+- Needs a step first: none for these three lines. The map itself waits until the script uses `/api/v1` (`bot/scripts/threadsift.sh:31`) and his Bot runs that release.
+
+### Y43-11 Test rows for the removed Topic pages
+- Kind: removal
+- What / which older thing it serves: `/topics` and `/topics/web%2Edev` as refused return addresses. They were pages until ccddf067 (30 December 2026), which moved them from the accepted to the refused rows.
+- Places: `test/address.test.ts:43`, `:44`
+- Proof: `formOf` (`web/src/base/address.ts`) has no branch for `/topics`; both rows take the same path as `/unknown` in the next row.
+- Needs a step first: none
+
+### Y43-12 The filter on `optional` in the backup table test
+- Kind: removal
+- What / which older thing it serves: the test lets a table list an optional name without a column only if the table is `items` and the name is one of three. It is left from the time when `optional` could also name real columns.
+- Places: `test/backup-tables.test.ts:97` to `:106`, the import at `:10`, and the word "optional" in the message at `:112`
+- Proof: 7cef8164 narrowed the type to `ReadonlyArray<OpenWorkField>` (`src/features/backup/core/backup-table-types.ts:13`) because "Every optional field of an exported Item is computed". Only `ITEMS_TABLE` sets `optional`, to exactly these three names, so the filter always returns an empty list. `listed` is `columns` and `leftOut`. The check for a name in two sets (`named`) can stay. `optional` itself is current: an Export writes open work with it.
+- Needs a step first: none
+
+### Y43-13 `inputCase` for a set of jobs without any input
+- Kind: removal
+- What / which older thing it serves: `whens.length === 0 ? sql\`null\`` handles job specs of which none declares an input. Dead; no older version found (since 974e42de).
+- Places: `src/core/jobs/job-engine.ts:35`
+- Proof: `jobEngine` gets `HANDLERS` (`src/core/compose/jobs.ts:6`), and the tests pass `HANDLERS` or a copy with another `attempt`. `digest` declares `DIGEST_INPUT` with `version` and `supplied` (`src/features/digest/core/digest-job.ts:32`, `digest-input.ts:51`), so neither of the two calls gets an empty list. The `[]` for a single kind without input stays.
+- Needs a step first: none
+
+### Y43-14 `ArticleReadingSchema` checks nothing
+- Kind: removal
+- What / which older thing it serves: a Zod schema from which only a type is taken. It checked the answer of the page reader's thread until dab4b3f3 (17 November 2026) removed both `parse` calls and the export.
+- Places: `src/core/kernel/article.ts:19`; `MarkdownImageSchema` (`src/core/kernel/markdown-images.ts:33`) is exported only for it, and is itself used only for `z.infer` (`:43`).
+- Proof: a search of `src` finds no use of the schema except `z.infer` at `article.ts:28`. Two plain types do the same.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/access/http/look-routes.ts:31`, `:41` `knownLook` after a strict schema: changes nothing at run time, but narrows `undefined` away for `exactOptionalPropertyTypes`; there since the route was made, so code style.
+- `web/src/access/reset-code-memory.ts:29` length check: today's code is always 43 characters, but the check refuses an edited or damaged stored value.
+- `src/features/github/core/github-fetch.ts:31`, `:33` defaults for `topics` and `private`: answers of an outside service.
+- `src/core/contract/link-place.ts:32` community from the address: needed for a Reddit Item without a stored community.
+- `src/core/contract/link-place.ts:69` `itemAddressFor` strips credentials: a pasted address can hold them today.
+- `src/core/jobs/job-engine.ts:181` `claimsAbandoned`: a container restart leaves running claims.
+- `src/http/sender.ts` optional headers: callers that are no browser send neither; the check refuses them.
+- `web/src/settings/BotUpdateSection.tsx` states for a bot on another release: the bot updates apart from the Instance, which is the current update feature.
+- `web/src/bot-setup/bot-setup-text.ts:47` "An earlier token keeps working": the owner can press Create token twice today.
+- `test/bot-script-links.test.ts:156` `bot-v14`: any valid tag; no behaviour of that release is tested.
+- `test/restore-check-variants.ts:138` `other-build`: refuses a mismatch of stored fields.
+- `test/address.test.ts:40`, `:41` `?refreshed=`, `?saved=`: the share target writes them today.
+- `tools/extension-store-tags.ts` `supersedingTag`: a newer tag during a store upload is a race of today's release flow.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/filter-counts.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/reset-code-memory.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenFormFields.tsx: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/sheet.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-apply.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed-waiting-links.ts: read
+- ~/.cache/threadsift-compat/src/test/screens-tokens.ts: read
+- ~/.cache/threadsift-compat/src/test/address.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-check.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-publish.ts: read
+- ~/.cache/threadsift-compat/src/test/x-intake-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-store-tags.ts: read
+- ~/.cache/threadsift-compat/src/test/short-link-alias.test.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-script-links.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/test-passed-per-file.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BotUpdateSection.tsx: read
+- ~/.cache/threadsift-compat/src/test/backup-tables.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsSections.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-engine.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/article.ts: read
+- ~/.cache/threadsift-compat/src/src/http/sender.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/http/look-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/scope-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/note-state.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/link-place.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/reset-retry.ts: read
+- ~/.cache/threadsift-compat/src/playwright.config.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/opening-reads.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-check-variants.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/comment-node.ts: read
+- ~/.cache/threadsift-compat/src/test/export-slices.test.ts: read
+- ~/.cache/threadsift-compat/src/test/highlight-note.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/storage-change.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-rules.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-fetch.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-text.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-tables.test.ts: read
+- ~/.cache/threadsift-compat/src/test/request-limits.test.ts: read

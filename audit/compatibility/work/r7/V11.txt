@@ -1,0 +1,128 @@
+### V11-1 Grok CLI photo placeholder
+- Kind: removal
+- Drop NO_TEXT and withoutPlaceholder on the root, quotes and author follow-ups. The old CLI reader represented absent text with "(No text content)".
+- Places: src/core/contract/x-images.ts:15,59–63 and src/features/x/core/x-replies-ranked.ts:171–179 (rankedThread).
+- Proof: cc91bdfd handled CLI photo output. c8dedb30 removed that reader. The bot copies X API v2 text and explicitly sends "" when only media links remain (bot/skills/threadsift/SKILL.md:66–74). The direct reader replaces links in actual text (src/features/x/core/x-api-posts.ts:211–224). A literal match now can be the author's words. Keep plainReply and the removal of ordinary reply images.
+- Needs a step first: update the owner's bot and finish or re-fetch outstanding answers from any reader that used the placeholder. No rewrite of stored text.
+
+### V11-2 Grok CLI reply exclusion
+- Kind: removal
+- Drop the second comparison in hasText that excludes replies bearing the same sentinel even without images.
+- Places: src/features/x/core/x-replies-ranked.ts:22–25,129,145.
+- Proof: 8fbc3197 names the old tools' reply placeholder. Both current paths in V11-1 send actual text to readApiThread (src/features/x/core/x-api-stored.ts:35 and src/features/x/core/x-intake-answer.ts:68 via readFetchedThread). Keep the trimmed-empty check for ranking and the refresh floor.
+- Needs a step first: same bot and outstanding-answer check as V11-1.
+
+### V11-3 Pending posts returned only to a test
+- Kind: removal
+- Remove the pending array from the asking result of progressOf. Keep detection of pending work.
+- Places: src/features/x/core/x-verify-state.ts:14,95–97 and test/x-verify.test.ts:45–52.
+- Proof: The three consumers branch on kind alone (src/features/x/core/x-verify-job.ts:29–37,66–70 and src/features/x/core/x-verify-publish.ts:38–42). The actual request queue comes from sliceOf at src/features/x/core/x-verify.ts:186. Move the test's remaining-ID assertion to sliceOf with the same judgments.
+- Needs a step first: none.
+
+### V11-4 Oversized first verification request
+- Kind: removal
+- Drop the chosen.length exception to the slice budget.
+- Places: src/features/x/core/x-verify-state.ts:58–59,71–79 (costOf, sliceOf).
+- Proof: With no chosen posts, planned is zero. The root costs 40 and any other post at most 2 + 20 (src/features/x/core/x-oembed.ts:14). Thus total > 40 already implies a nonempty selection. Keep the budget check.
+- Needs a step first: none.
+
+### V11-5 Missing webRequest namespace
+- Kind: removal
+- Drop only the absent-API branch in watchErrors. Keep NO_WATCH for listener registration failure.
+- Places: extension/lib/instance-call.ts:105,117–125.
+- Proof: c9415780 records the switch from optional to fixed permission. Both builds require webRequest (extension/wxt.config.ts:46–56, docs/architecture/extension-and-threadsift-bot.md:10). Calls run in the background context (extension/entrypoints/background.ts:6,18, extension/lib/worker-ports.ts:4). Optional host access affects delivery of events, which the report timeout handles separately.
+- Needs a step first: replace the installed Extension with the fixed-permission build.
+
+### V11-6 Three unreachable false SQL predicates
+- Kind: removal
+- The fallback to SQL zero in markAttemptsSpent, keptNotUpdated and unusableInput cannot fire. Preserve the full WHERE conditions when expressing them as nonoptional SQL.
+- Places: src/core/digest-state/digest-marker.ts:65,79,86.
+- Proof: Installed node_modules/drizzle-orm/sql/expressions/conditions.js:26–40 returns undefined from and only for zero defined operands. Each call has at least one unconditional SQL fragment from hasOpenJob (src/core/jobs/job-rows.ts:50–51,61–65) or hasDigest (src/core/digest-state/digest-stored.ts:19–20).
+- Needs a step first: none.
+
+### V11-7 Missing breakpoint by index
+- Kind: removal
+- Drop only the zero fallback on limits[index] in bandsOf.
+- Places: web/src/app/bands.ts:7–18,28–41.
+- Proof: Both reads map the same dense five-element BANDS array later filtered by index. The only other result is null, handled before indexing. Keep the absent or invalid CSS value handling and load remeasurement.
+- Needs a step first: none.
+
+### V11-8 Missing heading at a matching index
+- Kind: removal
+- The optional access on second[at] in sameHeadings cannot encounter a missing heading.
+- Places: web/src/reader/use-post-text-root.ts:16–19,25–32.
+- Proof: Equal lengths are checked first. Both inputs are the initial empty list or dense arrays built by postHeadingsIn with flatMap (web/src/reader/post-headings.ts:19,96–102). The index comes from every on the first list. Keep the comparison of the headings' own index values, which can skip empty headings.
+- Needs a step first: none.
+
+### V11-9 GitHub save response admits verification-only outcomes
+- Kind: removal
+- Narrow the PUT response to a saved token or secret-missing with null status. The shared schema also accepts none, unreadable, no-sealing-key and verification failures including wrong-token, not-configured, unreachable, timeout, github-error and rate-limited.
+- Places: src/features/github/http/github-routes.ts:35–46,77–79 (saveRoute), src/core/contract/github-contract.ts:46 (GithubSaveResponseSchema), web/src/settings/github-text.ts:63–81 (shared refusalText).
+- Proof: saveGithubToken checks secrets, writes, then returns viewOf("token", ports) without a reread or network request (src/features/github/core/github-token.ts:48–69). With secrets that maps to saved (src/features/github/core/github-credential.ts:18–22, src/core/kernel/sealed-secret.ts:92–96). Keep full GET and verification handling, including both github-error texts at line 76 for malformed answers and HTTP failures.
+- Needs a step first: update Instances before a client starts requiring the narrower response.
+
+### V11-10 Directory size alone selecting ZIP64
+- Kind: removal
+- Only the final directorySize comparison in needsZip64 is redundant for Threadsift Exports. Retain the actual directory size fields and both ZIP formats.
+- Places: src/features/backup/core/zip.ts:164–169 and src/features/backup/core/export-zip.ts:25–32.
+- Proof: If the other tests are false there are at most 65,534 records and no wide offsets. Each record costs 46 bytes plus the name (zip.ts:106–108). Reaching 4,294,967,295 bytes would require average names over 65,000 bytes. Export generates short record and change paths (src/features/backup/core/export-format.ts:50–72), Item notes with a 240-byte slug (src/features/item-note/core/item-note.ts:25,177–180) and bounded file keys (src/core/contract/file-keys.ts:10–12,47–56,241–245, src/features/backup/core/restore-file-window.ts:44). This conclusion applies only to the Export writer. Keep checks on uploaded archives.
+- Needs a step first: none.
+
+## Looked old but stays
+- src/targets/node/web-routes.ts:38,47 — the index redirect dates to initial target parity (d30ec59a), and the _headers route prevents serving the Worker's header rules as a file.
+- src/features/paste/http/import-route.ts:17–26 — a current batch caller can save a named cursor and use its revision for the next conditional save (src/features/paste/http/batch-routes.ts:41). This path is outside the three aliases in src/http/app.ts:15–17.
+- src/http/task-answer.ts:17–22 and src/features/ai/http/ai-task-routes.ts:70–73 — a wrong callback route or unreadable task context still requires refusal. A repeated answer can reach 409 today.
+- src/features/ai/http/grok-bot-routes.ts:93–117 — the ping and sample task test different things. The latter checks actual Digest delivery and callback even after release automation changes.
+- src/features/x/core/x-verify-state.ts:85–88 — ranking can reintroduce an impossible parent via withAncestors on the full map at src/features/x/core/x-replies-ranked.ts:126–140.
+- src/core/contract/x-verdict.ts:5–11,39 — current oEmbed checks can omit recipients on exact or cut matches and reject photos separately (src/features/x/core/x-oembed.ts:235–243,263,286–290).
+- src/features/x/core/x-passage-withdraw.ts:47 — older compares Digest and Item generations within today's library (src/features/item/core/withdrawal-read.ts:171).
+- test/reset-wait.test.ts:22–102 — a configured secret may reach the Instance after the owner submits it (web/src/access/use-configured-reset.ts:61).
+- web/src/app/ModuleBoundary.tsx:37–43 — an unavailable lazy module can follow a network failure within one build.
+- web/src/reader/BackControl.tsx:12 — direct entry can lack a back address (web/src/base/route-state.ts:183,217).
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/database-calls.ts
+- read ~/.cache/threadsift-compat/src/test/database-connection.ts
+- read ~/.cache/threadsift-compat/src/src/features/related/core/related-candidates.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/opening-reads.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/early-reads.ts
+- read ~/.cache/threadsift-compat/src/web/src/main.tsx
+- read ~/.cache/threadsift-compat/src/web/src/store/library-query.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-images.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-withdraw.ts
+- read ~/.cache/threadsift-compat/src/src/targets/worker/page-reader.ts
+- read ~/.cache/threadsift-compat/src/test/worker-page-tags.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/holds-content.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-settle.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/tab-result.ts
+- read ~/.cache/threadsift-compat/src/test/reset-wait.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/ModuleBoundary.tsx
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-marker.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-replies-ranked.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-order.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-state.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/zip.ts
+- read ~/.cache/threadsift-compat/src/src/http/task-answer.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/listeners.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-open-item.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/BackControl.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderUnread.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-failed-picture.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-post-text-root.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/github-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/token-revoke.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/bands.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/instance-call.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-progress.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-task-test.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/http/ai-task-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/http/grok-bot-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/http/github-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/import-route.ts
+- read ~/.cache/threadsift-compat/src/src/http/response-headers.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/web-routes.ts
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupAddress.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/file-references.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-quote-block.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-verdict.ts

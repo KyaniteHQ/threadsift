@@ -1,0 +1,64 @@
+# T22, hunt round 2
+
+Checked against the code at d87f10a4. The change of T30-12 and the new entry were made in a throwaway copy (deleted since). `pnpm run typecheck` and oxlint on the touched files passed, and so did the 16 test files named below.
+
+## Covered
+- P24-1 -> T22-2 and T22-1
+- P24-2 -> T22-2 (`press` without a sign-in) and T22-3 (the null clock and `deletion.ts:73`)
+- P31-5 -> T22-1 and T22-2 (the raw "my choice" does not change the verdict: the message only recognises a page of another build, which the brief names as burden)
+- P31-7 -> T22-4 (`test/address.test.ts:43-44`; the same two rows are T30-9)
+- P32-2 -> T22-2, its related places T22-1
+- P32-3 -> T22-3
+- P34-1 -> T22-4 (it also takes `.nullable()` off `at`; T22-4 keeps it for the type of the outer default)
+- P34-2 -> T22-7 (stays: it refuses any address that is not a page of the app and names no old form. That today's build never writes such a `back` is already in the entry. The raw candidate brings no new fact.)
+- P35-2 -> T22-1
+- P35-3 -> T22-2
+- P36-1 -> T22-1
+- P36-2 -> T22-2
+- P36-3 -> T22-3 and T22-2
+- P36-4 -> T22-3 (which removes both the check and the fallback)
+- Q3-1 -> T22-1
+- Q3-2 -> T22-2 and T22-3 (its open question, whether a demo visitor can reach `press`, is answered in T22-2: the Reader of a demo has no Delete)
+- Q3-7 -> T22-4, with the change of round 1 for `test/route-history.ts` (`:36-37`). The rows `test/route-state.test.ts:27-28` stay unchanged
+- Q3-12 -> R1-T22-2
+- Q4-7 -> T22-2 and T22-3
+- Q4-8 -> T22-1 (the same answer to "my choice" as for P31-5)
+- Q9-15 -> T22-1 and T22-2
+
+## Changes to known entries
+### CHANGE T30-12
+- From: P08-12
+- Add places, all in `test/x-api-fixtures.ts`:
+  - `:130` and `:133` (`quotes` of `reads`): delete. `:143`: `quoteLookups: [],`
+  - `:135` (`size?: number` in `searches`): delete. `:144`: drop `size = 100` from the parameter. `:147`: `size: 100,`
+  - `:90` (`nextToken`, the third parameter of `searchPage`): delete. `:92`: delete, with the blank line after it. `:97`: `meta: { result_count: data.length },`
+  - Run the formatter on the file afterwards: the type in `:134-136` then fits on fewer lines.
+  - Stay: `quotes` of `post` (`:21,34,43`), `minLikes` and `searches` of `reads`. All are used.
+- Proof: `reads` has three calls (`test/x-api-map.test.ts:76,91,139`). None passes `quotes`, and none gives a `size`; the test of the quote chain sets `quoteLookups` itself (`:103`, `:125`). A search through the history of `test/` for a passed `quotes: [` finds none. No call of `searchPage` has a third argument (`test/owed-reads.test.ts:45`, `test/x-api-map.test.ts:143,151`, `test/x-paid-read-once.test.ts:64,95,176`, `test/x-api-room.test.ts:36`, `test/x-removed-copies.test.ts:120`). All three came with e6f10e3a (2026-11-28, #845). No older version is behind them.
+- Must keep working: `x-api-map`, `x-removed-copies`, `x-paid-read-once`, `x-api-room`, `x-api-stored` and `owed-reads` passed with the change.
+- Rough lines that go: 5 more
+- Verdict changes to: no change (delete now)
+
+## New entries
+### R2-T22-1 The two schemas `ArticleReadingSchema` and `MarkdownImageSchema` that nothing checks with
+- Verdict: delete now (small; behaviour does not change)
+- Merged from: P31-8
+- What it is, and which older thing it serves: two Zod schemas describe what the page reader returns. Nothing parses with them any more; they only produce two types. They checked the messages of the container's page reader until 17 November 2026.
+- Places:
+  - `src/core/kernel/article.ts:19-28` (`ArticleReadingSchema` and the type `ArticleReading`): replace by `export interface ArticleReading` with the readonly fields `title: string`, `author: string | null`, `words: number`, `postText: string`, `postedAt: number | null`, `images: ReadonlyArray<MarkdownImage>`
+  - `src/core/kernel/article.ts:16`: import `imagesIn` only, and add `import type { MarkdownImage } from "./markdown-images.ts";`. The import of `z` stays for `PublishedSchema` (`:30`).
+  - `src/core/kernel/markdown-images.ts:33-43` (`MarkdownImageSchema` and the type `MarkdownImage`): replace by `export interface MarkdownImage` with the readonly fields `start: number`, `end: number`, `destination: string`, `alt: string`, `title: string | null`
+  - `src/core/kernel/markdown-images.ts:3` (import of `z`): delete; nothing else in the file uses it
+  - The files that import the two types need no change. No test, tool or doc names the schemas.
+- Proof:
+  - `git grep -E "ArticleReadingSchema|MarkdownImageSchema"` finds only the definitions, the two `z.infer` and the one use of the second schema inside the first. Neither has a `parse` or `safeParse`.
+  - dab4b3f3 (2026-11-17, #524) removed `ArticleReadingSchema.parse` from the container's page reader and `ReplySchema`, which also used it, and took the `export` off. The schema dates from 2effa494 (2026-11-06, #29), the second one from 2ab51b74 (2026-11-09, #182).
+  - It is not a habit of the code to keep schemas only for a type: a search over all schemas whose type is inferred in `src`, `web` and `extension` found no other one without a further use.
+- What you tried to save it:
+  - Messages between the page reader's worker thread and the main thread: both ends come from the same build and use the plain type (`src/core/kernel/page-reader.ts`, `src/targets/node/page-reader.ts:70-72`). Nothing is checked there today, so nothing is lost.
+  - A page that a caller or the Extension sends: `SuppliedPage` has its own schema and is checked before it gets here.
+  - This is close to a mere change of style. It counts as a removal because a check that can never run goes away, and a reader could take it for a real one.
+- Must keep working, and how to check it: `pnpm run typecheck`. With the change these passed: `fetch-image-waits`, `markdown-tree`, `restore-image-objects`, `joined-post`, `linear-text`, `note-hostile-text`, `parsers`, `kernel-reads`, `worker-page-tags` and `source-rules`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 4

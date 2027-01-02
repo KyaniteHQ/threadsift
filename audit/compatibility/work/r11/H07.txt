@@ -1,0 +1,83 @@
+# H07: commits a155b0fb (2026-11-25) to 531c9039 (2026-11-27)
+
+Most of the old sides of this slice are already gone from today's tree (see Covered). What is left comes from the link identity and short-link work that the slice touches, plus one address map.
+
+"Re-key step" below means: with the Instance stopped and after an Export, for every row of `items` compare `normalized_url` with `parseLink(normalized_url).normalizedUrl` of today's build. Where they differ, set the new value. Where another Item already holds the new value, the two are duplicates: the owner must choose or merge them by hand, so that no Note, Highlight or Digest is lost (`items.normalized_url` is UNIQUE). Rewrite the JSON or rows that copy the key, and make a new Export afterwards, because an older zip brings the old keys back. Only YouTube rows are looked up in the old form today, but other rows can be checked with the same query.
+
+### H07-1 Lookup of Items stored under an older YouTube address
+- Kind: removal
+- What / which older thing it serves: Before 72853412 (2026-12-01) `m.youtube.com/watch?v=X`, `youtu.be/X` and watch links with extra parameters each became an Item of their own. That commit gave them one address, left the stored keys as they were, and added a second lookup ("When only older spellings exist, reuse the lowest matching Item id").
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses` (the `candidates` range query and the re-parse of each found key at `:75`), `:85` `addressesOf`, `:94` `storedLink`. Users: `src/features/paste/core/links-held.ts:21,30,36`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`.
+- Proof: Every writer of a new Item takes its key from `parseLink` (directly, or through `storedLink`, which differs from it only when an old row exists). Two ways to write one video therefore already meet in one key, and an exact match on `items.normalized_url` finds it. I ran `parseLink` on its own output for 3,000,000 generated links: it was stable except for YouTube addresses with a doubled `?` that name no video (`http://youtu.be/a/???v` gives `…/??v`, and a second read gives `…/?v`). The same pasted link still gives the same key there, so an exact match also works. What is lost: for such a malformed link only, pasting or filtering by the Item's own saved address would no longer find it. Making `youtubeAddress` strip leading `?` characters closes that. After the removal, `storedLink(db, address)` is `parseLink(address)`, and the budget count and `heldRead` need one exact `among(items.normalizedUrl, keys)` read.
+- Needs a step first: the re-key step. Without it, a Paste of a video saved before 2026-12-01 makes a second Item.
+
+### H07-2 Several addresses for one named Item
+- Kind: removal
+- What / which older thing it serves: The URL filter carries a list of stored addresses, best first, and picks the first that exists. The list has more than one entry only when an Item has an older key (H07-1).
+- Places: `src/core/kernel/link-naming.ts:16` `Naming.addresses`, `:101` `namingOf` (`best`, `addresses`), `firstStored` (the `json_each … order by address.key limit 1` query) and `namedItem`; user `src/features/item/core/item-filters.ts:63`.
+- Proof: `addresses` is `[link.normalizedUrl, ...stored]` without repeats, and `stored` comes only from `addressesOf`. With today's keys it holds that one address, apart from the malformed links named in H07-1. `namedItem` can compare `items.normalized_url` directly, and `namingOf` needs no database read. The `alias` branch stays (short links).
+- Needs a step first: the re-key step.
+
+### H07-3 Second key comparison for a captured page
+- Kind: removal
+- What / which older thing it serves: `identity === parseLink(key).normalizedUrl` accepts a captured page whose Item has a key that today's rules would write differently.
+- Places: `src/features/item/core/captured-page.ts:43` `capturesItem`; reached from `src/features/backup/core/restore-rules.ts:36`.
+- Proof: The address of a captured page and the Item's key both come from `parseLink` of the same link, so `identity === key` holds for every row today's build writes. The other half of the line stays: it is the check that refuses a zip whose page belongs to another Item.
+- Needs a step first: the re-key step and a new Export. An unfinished page on an old-key Item in an older zip is refused afterwards.
+
+### H07-4 Re-parse of the stored key in `spellingOf`
+- Kind: removal
+- What / which older thing it serves: `parseLink(normalizedUrl).normalizedUrl` on the right side reads a stored key as if it could be in an older form.
+- Places: `src/core/contract/link-place.ts:14`.
+- Proof: The stored key is already the output of `parseLink`, so the comparison can be with `normalizedUrl` itself. For the malformed YouTube links of H07-1 the plain comparison is even the more exact one. The comparison itself stays: an Item saved through a short link has an `original_url` that names another address.
+- Needs a step first: the re-key step.
+
+### H07-5 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: unsure
+- What / which older thing it serves: A guard for a saved address that is no URL. I found no older build that wrote one, so this is a dead fallback of unknown origin; it dates from ba5ef770 (2026-11-08), which renamed stored Items to their new address.
+- Places: `src/core/contract/link-place.ts:13`.
+- Proof: `original_url` is written by `src/features/item/core/item-insert.ts:31` through `itemAddressFor`, which calls `new URL(address)` and throws on anything else. The answer schema also demands `HttpUrlSchema` (`src/core/contract/item-wire.ts:28`), and the neighbour `communityOf` (`link-place.ts:31`) parses the same value with no guard. Why unsure: Restore copies `original_url` from the zip (`src/features/backup/core/backup-item-table.ts:14`), and the backup code names no rule for that cell except for a row with a captured page (`restore-rules.ts:30`). An altered zip might therefore bring in a value that is no URL. If so, Restore should refuse it, and this guard can go.
+- Needs a step first: check that every stored `original_url` parses as a URL.
+
+### H07-6 Length check of the stored key before a page is saved
+- Kind: removal
+- What / which older thing it serves: `savePage` checks the length of `link.normalizedUrl` again after `storedLink`, because an older stored key can be longer than the one just computed.
+- Places: `src/features/paste/core/page-save.ts:71`, first argument of `storedLinkRefusal`.
+- Proof: `pageLinkRefusal` (`page-save.ts:38`) has already refused a pasted link whose `parseLink` key is too long; `src/features/paste/core/paste.ts:64` calls it for every Paste with a page. Once `storedLink` equals `parseLink` (H07-1), this argument is the same value. The second argument, `originalUrl`, stays, and so does `LONG_SAVED_LINK`: an Item saved today from a long link with no page can later get a page.
+- Needs a step first: goes together with H07-1.
+
+### H07-7 Tests and doc sentence for older addresses
+- Kind: removal
+- What / which older thing it serves: They keep H07-1 and H07-2 alive.
+- Places: `test/kernel-reads.test.ts:241` `describe("the Item that an address names")` (two cases that store `m.youtube.com` keys; keep the `t=1&?v=` assertion at `:260`, which `test/link-identity.test.ts:38` also covers); `test/item-list-order.test.ts:122` "hold the next Item that an address names when the first is deleted while the list is read"; `docs/architecture/speed.md:35` "passes every stored spelling of the address, best first".
+- Proof: Each case inserts keys with `storedItem(db, { normalizedUrl: MOBILE })` that `parseLink` cannot return: it turns that address into `https://youtube.com/watch?v=abc123`.
+- Needs a step first: none beyond H07-1 and H07-2.
+
+### H07-8 Old bot addresses `/api/items`, `/api/items/batch`, `/api/topics`
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers three addresses from before fc8e5564 (2026-12-30) moved the agent API to `/api/v1`. Its message: "The installed bot script calls three old addresses, so one map answers them."
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `:19` `servedPath`, `:27` `getPath`; `src/targets/node/index.ts:7,22` (the outer app uses `servedPath` only for this map); the exception sentence in `AGENTS.md:46`; `roadmap.md:27`; the tests of the old addresses.
+- Proof: The only caller I found is the bot script, which still sends them in today's tree: `bot/scripts/threadsift.sh:31-34,37`. So it is not dead yet, but the same calls are served under `/api/v1`. Once the script uses those, nothing needs the map.
+- Needs a step first: move the five templates in `bot/scripts/threadsift.sh` to `/api/v1`, release the bot, and update the installed bot before the Instance that drops the map. Otherwise the bot's save, search, topics and batch calls get 404, and so may its automatic update, which runs after those steps.
+
+## Looked old but stays
+
+- `holdsNoRival` and `aliasRaised` (`src/features/paste/core/short-link-aliases.ts`): two first saves of one short link can run at once today. The repair of aliases that ended at a Reddit share link (#779) is gone.
+- `needsResolving(address)` in `settledElsewhere` (`save-link.ts:169`): an opening that failed today still holds the short address.
+- The `write`, `restore`, `outcome` and `budget` codes of `guards`: each is raised by today's code, and the older single check is gone.
+- `refusedBy` with the optional `: SQLITE_…` ending: Node and D1 word the same error differently.
+- `readAgainOnce`: a refresh can replace the post text file between two reads of the Reader or the Export.
+- `originFetch` and the 530 page (`src/targets/shared/origin-fetch.ts`): an answer of Cloudflare, not of an older build. The Reddit session request it once also served is gone.
+- `COMMENT_ID_MAX = 29`: the number comes from the old `t1_` ids (32 less the prefix), but today it only bounds input.
+- `withCounts` and the optional `counts` of the two list routes: today's first page has them and a later page does not.
+- Comment cause `older` (`src/core/contract/comment-view.ts:8`): a Digest that stays from before a refresh, not from an older build.
+- `fromBase64url` and `esnext.typedarrays`: the current native method and its types.
+- `.gitignore` entries for `design/prototype` and `.impeccable/…`: local files of the owner and of the installed design tool.
+
+## Covered
+
+- Read in full: the messages of all 66 commits of the slice (5,007 lines).
+- Searched today's tree for the old side of each breaking change, rename and removal. Nothing is left of: the `t1_` comment ids with `SentCommentId` and `ModelCommentId` (only `bot/CHANGELOG.md`, history), `reddit_threads` and `reddit_comments`, `jobs.attempt_pending`, the object form of the reading places (`PlacesSchema`), the stale share-link alias repair (`aliasAnswers`, `answersFromAlias`, `staleAlias`), the Worker's hand-written HTTP/1.1 client and `redditSession`, `enable_request_signal`, the Worker build-cost tools, the X API probe task, `provider-comparison`, `docs:impact`, the Quarto kit, its faces and `check:faces`, `property-information`, `digestField` and `listedSummary`.
+- Followed by hand: the link identity chain from `parseLink` through Paste, batch, token budget, URL filter, captured page, Restore and X reads; the guard codes; the encoding helpers; the projection markers; the live-region and Load more components; the bot release tool as far as this slice changed it.
+- Ran: one throwaway script (since deleted) that only imported `parseLink`. No repository test was run, and none of the removals was tried in a copy.
+- Partial: the roadmap, X terms and brand commits were checked by searching for their names, not by comparing each sentence of today's docs. I did not check the query plans of `highlights_created_at` and `notes_updated_at` (added in de5a7793); that belongs to Q5. Of today's bot script, skill and setup texts I read only the lines that matched my searches. For H07-8 I did not list every test that uses an old address.

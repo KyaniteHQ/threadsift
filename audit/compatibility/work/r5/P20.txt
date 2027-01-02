@@ -1,0 +1,153 @@
+# P20
+
+### P20-1 `POST /api/settings/look/initialize` and the browser's first-read fill
+- Kind: removal
+- What / which older thing it serves: a route, and the browser step that calls it, copy the look cached in a browser into the Instance when the Instance holds no row for that setting. It carries over the look of browsers from before commit 2c719f20 (#940), when the look was kept only in each browser.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23-31` (`initializedLook`); `web/src/look/look-api.ts` (`initializeLook`); `web/src/look/look-queue.ts:43` (`initialized`), `firstRead` (`missing`, `filled`); `test/look-routes.test.ts` ("takes from a browser that opens it for the first time ...").
+- Proof: today a choice reaches the cache in two ways only. `commit` (`web/src/look/use-settings.ts`) first puts it in `threadsift.look-pending.*`, which `sendWaiting` sends by PATCH until the Instance takes it, also after a reload. `adopt` and `acceptedIntoCache` cache what the Instance already holds. The Look controls exist only on library screens (`Masthead`, `ReaderActions`, `LookSection`), where the queue is open. So with empty storage at the start a cached shared setting has either a row or a pending entry, and `missing` stays empty. One edge remains: the browser refused to store the pending entry, still took the cache entry, and the PATCH failed. Then the page already says "not saved". The deploy note added by #940 states the purpose: "a signed-in browser can supply choices for missing rows".
+- Needs a step first: open each Instance once in the browser whose look he wants to keep, and check that Settings shows that look (or pick it again).
+
+### P20-2 `storedLook` turns a stored value that no longer exists into the default
+- Kind: removal
+- What / which older thing it serves: `parsed.success ? parsed.data : LOOK_SETTINGS[key].default` reads rows that hold a removed Style, such as `library`, `broadsheet` or `workbench`.
+- Places: `src/core/contract/look-contract.ts:55-65` (`storedLook`); `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`).
+- Proof: both writers take `LookValuesSchema` (strict enums), so today's build stores only current options, and the table is not in an Export or a Restore (`test/backup-tables.test.ts`, `instance_look: "destination-owns"`). Commit 5218ebc4 (#1140) left the old rows on purpose: "The stored rows of removed values stay in the database, so an earlier release shows its own look again after a rollback". Afterwards parse the rows with `LookValuesSchema`; a foreign value then fails the read instead of being shown as a default.
+- Needs a step first: delete from `instance_look` every row whose key is not `theme`, `style`, `images` or `width`, or whose value is not a current option (or pick all four settings again and delete the other keys).
+
+### P20-3 second filter `knownLook` behind the strict schema in the look routes
+- Kind: removal
+- What / which older thing it serves: both write routes pass the already validated body through `knownLook`, which drops unknown keys and values. Nothing unknown can pass the schema, so the filter does nothing.
+- Places: `src/features/access/http/look-routes.ts:4,31,41`.
+- Proof: `LookValuesSchema = z.strictObject(...).partial()` (`src/core/contract/look-contract.ts:33-35`) answers 400 for every unknown key or option; `test/look-routes.test.ts` proves it. JSON cannot carry `undefined`. At most a type conversion of optional fields is left. `knownLook` itself stays for the browser.
+- Needs a step first: none
+
+### P20-4 agent tokens whose stored rights cannot be read
+- Kind: removal
+- What / which older thing it serves: `scopesOf` answers null for a stored list that `ScopeListSchema` refuses, and the API and Settings show such a token as `{"kind":"unreadable"}`. It serves tokens that an earlier build stored with a right that is gone (`reddit`, `digest`) or in another form.
+- Places: `src/features/access/core/tokens.ts:43-49` (`scopesOf`, event `token-scopes-unreadable`), `:54`, `:222` (`?? []`); `src/features/access/http/access-contract.ts:204` (text `{"kind":"unreadable"}`); `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts` (`TokenSchema` beside `CreatedTokenSchema`); `web/src/settings/TokenRow.tsx:248-249`; `web/src/base/access-text.ts:200` (`scopesNone`).
+- Proof: the only writer is `createToken`, with `JSON.stringify` of a list that `ScopeListSchema` or `botTokenScopes` produced, and `agent_tokens` is in no Export. Commit 1a54df54 (#1438) relies on this path: "The `reddit` scope of an agent token is no longer read, so a token that holds it stops working". Afterwards `ScopeListSchema.parse(JSON.parse(...))` still refuses a corrupt value (the call fails with 500) and gives no rights. `TokenSchema` and `CreatedTokenSchema` become one.
+- Needs a step first: in Settings, revoke every token that shows "This token has no access because its scopes can't be read" and create it again. One such row would otherwise make the whole token list fail.
+
+### P20-5 column `agent_tokens.created_at`
+- Kind: removal
+- What / which older thing it serves: the creation time was a field of the token answer. Commit d912940c (#1400) removed that field, and the column stayed.
+- Places: `src/features/access/core/tokens.ts:41` (`Omit<... "createdAt">`), `:93` (write), `:117` (`desc(agentTokens.createdAt)`); `src/core/schema/access-tables.ts:75`; `migrations/0000_library.sql:5`.
+- Proof: its only reader is the sort of the token list, which has `desc(agentTokens.id)` behind it. `id` is AUTOINCREMENT and a token is created in one insert, so the id alone gives "newest first" (and stays right when the clock steps back). No answer, screen or Export holds the time. The same commit removed "creation times that no code reads" elsewhere.
+- Needs a step first: none (the column goes with the new baseline)
+
+### P20-6 `revokeTokens` may be missing in `POST /api/owner-key/reset`
+- Kind: removal
+- What / which older thing it serves: the field was added to an existing route in 15e9d695 (#927) as optional with the default false, so a caller that did not know it kept working.
+- Places: `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); `src/core/contract/access-wire.ts` (`ResetOwnerKeyRequestSchema`, `.optional()` and "Defaults to false."); `test/owner-key-reset.test.ts:22-26,50` (calls without it).
+- Proof: the only caller is the web app, and `postReset` (`web/src/data/access-api.ts`) always sends a boolean. No guide, tool or script calls the route. Make the field required; the schema then answers 400 without it.
+- Needs a step first: none
+
+### P20-7 `dailyBudget` may be missing in `POST /api/tokens`
+- Kind: removal
+- What / which older thing it serves: the field was added to an existing route in c7e750ab (#341) as optional with the default 200, so a caller that did not send it kept working.
+- Places: `src/core/contract/access-wire.ts` (`CreateTokenRequestSchema.dailyBudget.optional()`); `src/features/access/http/access-contract.ts:191` ("it defaults to ..."); `test/agent-token.ts:11-18` leaves it out unless a test names it.
+- Proof: the route takes the owner's session only, and the web app always sends a number or null (`web/src/data/access-api.ts:146`, `web/src/settings/use-token-create.ts:68`). The sibling default for `scopes` was removed for the same reason in d912940c. The default inside `createToken` (`src/features/access/core/tokens.ts:75`) stays, because `createBotToken` uses it, or moves there.
+- Needs a step first: none (give the test helper a default in the same commit)
+
+### P20-8 `GET /api/ai-tasks/{id}` answers 400 `unsupported-task`
+- Kind: removal
+- What / which older thing it serves: the answer is for an open bot task whose kind or stored context this build cannot describe, so a task that another build sent, such as one of a removed kind.
+- Places: `src/features/ai/http/ai-task-routes.ts:26-29,70-71`; `src/features/ai/core/ai-task-read.ts:21-23,34` (`unsupported`).
+- Proof: only tasks with a callback credential reach the route, and `startBotTask` (`src/features/ai/core/bot-task-start.ts:67`) is the only insert that sets one. Its kinds are `digest`, `related_pick`, `tidy` (`BOT_TASK_KINDS.work`), `x_intake` and the sample task, and `describerOf` knows all of them. `webhookBodyOf` (`src/features/ai/core/bot-task-send.ts`) sends a task only after `describe(context)` succeeded, so the bot never holds a credential for a task that `describe` refuses. A wrong task of this build cannot arise. Afterwards a null description can throw (500). The same answer on `POST .../result` and `.../intake` stays: a bot can post an X link task to the wrong route (`test/x-intake-answer.test.ts:139`).
+- Needs a step first: let the open Grok Bot tasks end before the update (stop the Instance with none waiting, or let them pass their deadline).
+
+### P20-9 `task.executor !== GROK_BOT_EXECUTOR` when a bot answers
+- Kind: removal
+- What / which older thing it serves: a check that the answered task belongs to the Grok Bot. The refusing side can never be reached; the origin is the first callback commit 5cc6509f (#336).
+- Places: `src/features/ai/core/bot-answer.ts:46`, reached only from `src/features/ai/http/ai-task-routes.ts:83`.
+- Proof: a row is found only by its `callback_hash` (`callback-credential.ts:49`). The two inserts are `startBotTask`, with the executor `grok-bot` and a hash, and `ai-tasks.ts:51`, with `callbackHash: null`. `credentialRenewed` runs only for a bot step. So no row with a hash has another executor. Keep `kind === null`.
+- Needs a step first: none
+
+### P20-10 the Tidying is sent to the bot under its old name `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` to `proposals`, because the installed skill of the Grok Bot refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, used in `ai-task-read.ts:38` (the `kind` that the read route of this share documents) and `bot-task-send.ts:62`; `docs/architecture/ai-tasks-and-providers.md:36`; `bot/skills/threadsift/SKILL.md:61`.
+- Proof: the doc line says so, and item 3 of the roadmap plans it. Bot and Instance only need one common word.
+- Needs a step first: publish a bot release whose skill knows `tidy`, and install it, skill included, on his Grok Bot. Otherwise the bot answers `unsupported-kind`.
+
+### P20-11 a test sends the Save of an old Extension
+- Kind: removal
+- What / which older thing it serves: two rows of the test post a Reddit link with a captured `page`, and with `content: ["[]"], fill: true`. These are the bodies of the Extension from before 1a54df54 (#1438), which removed `fill` and the list form of `content`.
+- Places: `test/extension-refusals.test.ts:49,56-63` and the two expected `"failed"` at `:77-78`.
+- Proof: `SaveItemRequestSchema` (`src/core/contract/save-wire.ts`) has no `fill`, and `content` is a string, so the second row tests only a schema error. Today's Extension sends the bare address of a Reddit link (`extension/lib/save.ts:56`) and never `content`, so neither row is "a refusal of a Save that the Extension shows". The server's refusal of page text for a Reddit link stays, because an agent can send one, but it needs no proof through the Extension.
+- Needs a step first: none
+
+### P20-12 an Export counts and names records that Restore would refuse
+- Kind: unsure
+- What / which older thing it serves: `refusedRecords` and `refusedItems` were added in 581dbaf8 (#1317) for the roadmap line "a Note or repository description over 10,000 code points or a Highlight quote over 750,000 bytes, which an older build saved and Restore refuses".
+- Places: `test/export-refused-records.test.ts:22,26-58,77-109` (rows planted by SQL); `src/features/backup/core/export-refused-records.ts`; `src/features/backup/core/export-run.ts` (`readyStatus`); `src/core/contract/export-contract.ts` (`RefusedRecordsSchema`, `REFUSED_ITEMS_SHOWN`, `refused`, `refusedRecords`, `refusedItems`); `src/features/backup/core/copy-upload.ts:26`; `web/src/settings/ExportForm.tsx:72`.
+- Proof: a Note and a Highlight over the limit cannot be saved today, so those two cases are old data. A current case is not excluded: `github-fetch.ts:44` stores the description GitHub answers without a limit, while Restore takes 10,000 code points (`restore-cell-schemas.ts:15,48`); GitHub itself keeps descriptions far shorter. Commit 72ac10db (#1428) also uses the count for rows over the size limit of D1, and a Daily copy is called good only when the count is 0. If he cuts the description when it is fetched, what remains is a guard against a future rule that differs between saving and Restore. Without it such an Export shows as ready and Restore refuses it with `format`.
+- Needs a step first: if removed, take an Export and check that Settings names no Item.
+
+### P20-13 bot state `ahead`
+- Kind: unsure
+- What / which older thing it serves: Settings says that the bot runs a newer release than the Instance expects. That is an Instance of an older build beside a newer bot.
+- Places: `src/features/ai/http/bot-install-routes.ts:36` (`ahead` in `VIEW_TEXT`); `src/features/ai/core/bot-install.ts:40-42`; `src/core/contract/bot-install-contract.ts:56`; `web/src/settings/bot-update-text.ts` (`stateAhead`, `case "ahead"`); `test/bot-install.test.ts:57`.
+- Proof: with today's build of every part, the bot installs the release the Instance expects or the one pinned in the setup skill, and both are bot-v24, so the state cannot occur. It occurs after a rollback of the Instance, or when one bot computer was updated by a newer Instance. It belongs to the normal bot update, which stays, so it may be wanted. Without it the same bot would be shown as `waits` ("will update"), which would be wrong, so the comparison needs another answer.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/access/core/bearer.ts` two grammars for `Authorization`: the loose one serves any agent of today, the exact one the bot's task credential.
+- `src/features/access/core/owner-keys.ts:286` sign-in with an already active key: the retry after a lost answer.
+- `src/features/access/core/log-recovery.ts` several live codes: two requests more than a minute apart within 15 minutes.
+- `src/features/access/core/passkeys.ts:192` counter 0 and 0: many authenticators of today never count.
+- `src/features/access/http/access-contract.ts:126` "unrouted" text: a real difference between installs of today.
+- `GET /api/session` `spentResetCodeIn`, `signIn`, `noItems`, `resetWay`: each is read by the web app or the delete route.
+- `src/features/ai/http/bot-install-routes.ts` `waits`, `skill-waits`, `refused`, `unreported`: the normal bot update.
+- `src/features/ai/http/grok-bot-routes.ts` `unreadable`: the sealing key was changed.
+- `test/export-lifecycle.test.ts:120` a saved position that is no stream: a check that refuses corrupt state, with no recognition of an old form.
+- `test/export-refused-records.test.ts:111` Item id 0: refuses a forged zip.
+- `test/export-lifecycle.test.ts:86` "an older one that another tab still shows": a race between tabs of one build.
+- `test/digest-state.test.ts:138` "a Digest of an older text": the text was refreshed; a current case.
+- `test/digest-placed.test.ts:167` "accepts an older catalog": the catalog changed while the AI answered.
+- `test/extension-alone.test.ts` with `tools/extension-alone.ts`: a release path of today that closes at 1.0.0; it serves no older build.
+
+## Files
+- /home/user/ts-src/src/features/ai/http/ai-routes.ts: read
+- /home/user/ts-src/src/features/ai/http/ai-task-routes.ts: read
+- /home/user/ts-src/src/features/ai/http/bot-install-routes.ts: read
+- /home/user/ts-src/src/features/ai/http/grok-bot-routes.ts: read
+- /home/user/ts-src/src/features/access/core/access-refusal.ts: read
+- /home/user/ts-src/src/features/access/core/agent-token-budget.ts: read
+- /home/user/ts-src/src/features/access/core/bearer.ts: read
+- /home/user/ts-src/src/features/access/core/caller.ts: read
+- /home/user/ts-src/src/features/access/core/instance-look.ts: read
+- /home/user/ts-src/src/features/access/core/log-recovery.ts: read
+- /home/user/ts-src/src/features/access/core/own-origin.ts: read
+- /home/user/ts-src/src/features/access/core/owner-keys.ts: read
+- /home/user/ts-src/src/features/access/core/owner.ts: read
+- /home/user/ts-src/src/features/access/core/passkey-challenge.ts: read
+- /home/user/ts-src/test/digest-placed.test.ts: read
+- /home/user/ts-src/test/digest-prompt.test.ts: read
+- /home/user/ts-src/test/digest-state.test.ts: read
+- /home/user/ts-src/test/digest-withdrawn-wait.test.ts: read
+- /home/user/ts-src/test/export-change-run.ts: read
+- /home/user/ts-src/test/export-changes.test.ts: read
+- /home/user/ts-src/test/export-cleanup.test.ts: read
+- /home/user/ts-src/test/export-lifecycle.test.ts: read
+- /home/user/ts-src/test/export-refused-records.test.ts: read
+- /home/user/ts-src/test/export-restore-fixtures.ts: read
+- /home/user/ts-src/test/export-run-states.test.ts: read
+- /home/user/ts-src/test/export-secrets.test.ts: read
+- /home/user/ts-src/test/export-slices.test.ts: read
+- /home/user/ts-src/test/exported-rows.ts: read
+- /home/user/ts-src/test/exported-tables.test.ts: read
+- /home/user/ts-src/test/extension-alone.test.ts: read
+- /home/user/ts-src/test/extension-instance-origin.test.ts: read
+- /home/user/ts-src/test/extension-refusals.test.ts: read
+- /home/user/ts-src/test/failure-log.test.ts: read
+- /home/user/ts-src/test/fake-model.ts: read
+- /home/user/ts-src/src/features/access/core/passkey-site.ts: read
+- /home/user/ts-src/src/features/access/core/passkeys.ts: read
+- /home/user/ts-src/src/features/access/core/sessions.ts: read
+- /home/user/ts-src/src/features/access/core/tokens.ts: read
+- /home/user/ts-src/src/features/access/http/access-contract.ts: read
+- /home/user/ts-src/src/features/access/http/access-routes.ts: read
+- /home/user/ts-src/src/features/access/http/look-routes.ts: read
+- /home/user/ts-src/src/features/access/http/passkey-routes.ts: read
+- /home/user/ts-src/src/features/catalog/core/catalog-budget.ts: read

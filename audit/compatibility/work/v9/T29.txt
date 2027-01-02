@@ -1,0 +1,27 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- U1-10 -> T29-16 (the verdict "stays" holds: the field is part of the documented answer of `GET /api/v1/items/{id}`; the find brings no new fact)
+- U2-12 -> R1-T29-2 (`bearerOf`, `repliesStored`, `servedDocument`, both parameters of `markPlugins`; it also says why `= {}` of `deferredDue` stays: `src/core/jobs/job-finish.ts:178` passes `early`, which may be undefined), T30-15 and T11-1 (`publishedGeneration`, `keptByDigest`), R5-T29-3 (`parsedOrNull`, which goes as a whole)
+- Y21-4 -> T29-10 (same field, same edits in schema, route and tests; `src/features/access/http/access-contract.ts:131-134` only names the schema and needs no edit)
+
+## Changes to known entries
+None.
+
+## New entries
+### R8-T29-1 "or comparison run" in the rule about the X API
+- Class: A (the Provider comparison tool, `tools/provider-comparison.ts`)
+- Verdict: delete now
+- Merged from: H07-12
+- What it is, and which older thing it serves: the Spending rule lists the kinds of run that must not call the X API. "Comparison run" was the name of a run of the Provider comparison tool, which is deleted.
+- Places:
+  - `AGENTS.md:84` (section "Spending", first sentence): write "so no test, smoke, gate or workflow calls it". The rest of the paragraph stays.
+- Proof: 8ebc1e50 (#586, 2026-11-18) brought the term into `AGENTS.md` and explained it there as `tools/provider-comparison.ts`. bed6149b (#804, 2026-11-26) repeated it for the X API. 38d6f48d (#1166, 2026-12-24) deleted the five `tools/provider-comparison*.ts` files and the section "Compare Providers" of the testing guide. 6a584e54 (#1439, 2026-12-30) rewrote this sentence to drop Workers AI and kept the words. `git grep -i` for `comparison run` finds only this line outside `CHANGELOG.md`, and `provider-comparison` is found nowhere outside it.
+- What you tried to save it:
+  - Another tool with such a run: `tools/compare-results` (68eedab8, #1315) came later than the term and was deleted in 5a4f4fcb (#1430, 2026-12-29). `tools/checks/writes/comparison-findings.ts` reads source code only.
+  - The comparison of old and new code in `docs/architecture/speed.md:26`, or a one-off script that compares Providers: both are runs by hand, so the next sentence of the rule ("Call it only in a hand run that a check needs", with a cap) still binds them.
+- Must keep working, and how to check it: the ban for tests, smoke, gate and workflows, and the cap for a hand run. Read the paragraph once after the edit.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 (three words)
+

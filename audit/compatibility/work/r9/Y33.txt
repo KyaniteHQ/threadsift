@@ -1,0 +1,99 @@
+# Y33
+
+### Y33-1 Search for Items stored under an earlier YouTube address
+- Kind: removal
+- What / which older thing it serves: Every save, page save, lookup by `url` and Daily budget count also searches for Items whose `normalized_url` is an earlier spelling of the same YouTube video or page (`m.youtube.com/watch?v=…`, or an address with `t`, `list` or another extra parameter). Only builds from before #899 (72853412, 2026-12-01) stored such keys.
+- Places:
+  - `src/core/kernel/link-naming.ts:22-106` (`storedAddressesRead`, `storedAddresses`, `StoredKeys`, `matchingAddresses`, `addressesOf`, `storedLink`), `:14` (`addresses` of `Naming`), `:106-121` (`namingOf`), `:130-135` (`firstStored`, a ranked list that becomes one equality)
+  - `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`)
+  - Callers: `src/features/paste/core/save-link.ts:98,242` (becomes `parseLink(address)` / `parseLink(needsResolving(pasted) ? address : pasted)`), `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/links-held.ts:21,30,36-40`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`
+  - Same purpose: `src/features/item/core/captured-page.ts:43`, the second half `identity === parseLink(key).normalizedUrl` (f62944a4)
+  - Tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122-145`
+- Proof: The commit says it: "Prefer the current key. When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact" (72853412). Today `parseLink` (`src/core/contract/links.ts:224`) gives each of these addresses its one current key before the key is stored, so an exact comparison with `parseLink(...).normalizedUrl` finds every Item that today's build saved. `storedAddressPaths` returns `[]` for every host outside YouTube, so nothing else uses the search. The tests insert the earlier keys by hand.
+- Checked by running `parseLink` twice on 141,750 generated YouTube addresses: the key changed on the second pass only when a query key itself began with `?` (a malformed `watch?t=1&??v=abc`), never for the others. What is lost is only that such a malformed link and its clean form would be two Items.
+- What stays: an exact match on `items.normalized_url`; the whole path of short links (`aliasedItemsRead`, `HeldLink.address`, the `alias` kind of `Naming`).
+- Needs a step first: yes. In each Instance, rewrite every `items.normalized_url` on a YouTube host to `parseLink(normalized_url).normalizedUrl`. Where two Items then share one key, he must choose which to keep, because the column is unique and each can have Notes and Highlights. Also make a fresh Export afterwards: an earlier Export would bring the earlier keys back.
+
+### Y33-2 CSS class `rd-count`
+- Kind: removal
+- What / which older thing it serves: The class on the comment count in the Reader's meta line. Its style rule and its browser test belonged to earlier Reader layouts.
+- Places: `web/src/reader/ReaderColumn.tsx:31` (the `<span>` stays, the `className` goes)
+- Proof: `git grep rd-count` finds only this line. Its CSS rule was deleted in 5218ebc4 (#1140) and the last test that selected it in 344f84bf (#1161). No selector, script or smoke test reads it.
+- Needs a step first: none
+
+### Y33-3 Type `HighlightsPage` of the wire file
+- Kind: removal
+- What / which older thing it serves: An exported type with no user. It served the earlier paging code of the web app.
+- Places: `src/core/contract/highlights-page-wire.ts:29`
+- Proof: `git grep -w HighlightsPage` finds, besides this line, only the React component of the same name. Its last user, `Readonly<HighlightsPage>` in `use-highlights-page.ts`, and the type argument beside it went by b2670498. `HighlightsPageResponseSchema` (line 16) stays: `web/src/store/api.ts:86` parses later pages with it.
+- Needs a step first: none
+
+### Y33-4 Setup skill: the answer `older <tag>`
+- Kind: removal, my choice
+- What / which older thing it serves: The setup skill explains what to do when the Instance expects an earlier bot release than the one installed on the Bot's computer, so a newer bot beside an older Instance.
+- Places: `bot/skills/threadsift-setup/SKILL.md:23` (the bullet), `:21` ("including `older <tag>`"), `:19` ("Neither moves back to an older release."), `:26` (the explanation "otherwise that the Threadsift Instance does not expect this template's release yet, so Threadsift must be updated first")
+- Proof: With today's parts there is one release: the template pins `bot-v24` (`:17`) and the Instance expects `bot-v24` (`src/features/ai/core/expected-bot-release.ts:2`). `settled` in `bot/scripts/threadsift.sh` gives `older` only when the expected number is lower than the installed one, so only an Instance behind its bot reaches it. Without the bullet, the word falls under "`refused <tag>`, `failed` or any other word: say which, and stop" (`:25`).
+- What he loses: the sentence that tells him to update Threadsift first. The refusal to move back is in the script and is not part of this entry. The script's `older` notice and the same bullet in `bot/update.md:6` and `bot/skills/threadsift/SKILL.md` belong to the same chain, outside this share.
+- Needs a step first: update the Instance before the Bot, and publish a new template, because the published one keeps its text.
+
+### Y33-5 Setup skill: a template whose release differs from the installed files
+- Kind: unsure
+- What / which older thing it serves: The path for "threadsift is already installed here", where a Bot added from the template finds another release on the shared computer. It lets a template of one release work beside installed files of another.
+- Places: `bot/skills/threadsift-setup/SKILL.md:14` ("and for another release it installs nothing and step 4 continues with the installed script's own update"), `:17` (the branch `[ "$(cat VERSION)" = "$TAG" ] || { echo "threadsift is already installed here"; exit 1; }`), `:19-26`. The clearest single piece is in `:19`: "and never follow the installed `~/threadsift/update.md`, whose wording of the save may be older than this skill".
+- Proof: With only today's release, `VERSION` is either absent or equal to `TAG`, so this path is not reached. Against removal: the template is published by hand (`bot/README.md`, "Publish the template") while an installed bot updates itself, so the two differ after every bot release until he publishes again. A second Bot added in that time reaches the path. Whether that counts as the normal way to update is the open question.
+- If it goes: the line must still refuse to overwrite another release (that check is a refusal and stays), and the skill would say so and stop.
+- Needs a step first: publish the template again with each bot release.
+
+## Looked old but stays
+- `src/core/contract/highlights-page-wire.ts:25` optional `counts`: the route leaves it out on every page after the first (`with-counts.ts`, #807).
+- `src/features/x/core/x-thread.ts:143` `value.leftOut ?? 0`: today's ranking writes `leftOut` only when it is above 0 (`x-replies-ranked.ts:174`, `x-author-thread.ts:187`).
+- `src/features/x/core/x-thread.ts:192-238` two schemas for an X thread: the bot's answer and a pasted thread really differ (pictures, empty text).
+- `src/features/x/core/x-thread.ts:98-101` replies whose parent is missing: X and callers leave out replies today.
+- `src/features/paste/core/save-link.ts:56-62` `replaces` ignored for an agent token: only the owner's web app corrects a waiting link.
+- `src/features/paste/core/save-link.ts:163-194` `settledElsewhere`: a real race between two saves of one link.
+- `src/core/compose/what-waits.ts:24-26` filter on known causes: both reads already select only these causes, but the column type is wider, so it narrows the type for the answer.
+- `src/features/fetch/core/page-source-reader.ts:27` Reddit and X addresses are not requested: a subreddit or profile link has the kind `link` and reaches this reader.
+- `src/features/ai/http/ai-routes.ts:111` `provider-not-offered`: an API caller can send `claude-code` on Cloudflare.
+- `web/src/settings/use-restore.ts:273` `useUploadOfEarlierVisit`: an earlier visit to the Settings page in the same tab, not an earlier build.
+- `web/src/settings/use-restore.ts:33-36,185-205` `Reconciling` with `id: null`: a lost or overtaken answer of the same build.
+- `test/ai-task-lifecycle.test.ts:287` purpose `release-wake`: part of the normal way the bot updates; roadmap item 3 replaces it with a ping.
+- `test/github-settings.test.ts:88-119` a token that cannot be opened: happens today when the sealing key of the Instance changes.
+- `test/digest-key-retry.test.ts:28` "an older one": an earlier Digest of the same Item, which is current behaviour.
+- `test/tidying.test.ts:276-365` an older name or Tidying: the Undo of today's feature.
+- `tools/build-icons.ts:11-21`: every web file is named in `index.html` or the manifest; the Extension files are the sizes WXT picks up by folder.
+- `web/src/bot-setup/bot-setup-page.css`: every class is still set by a component of the Bot setup page or of `web/src/kit`.
+- `bot/skills/threadsift-setup/SKILL.md:24` the agent token that Bot setup made last: a current rule of the Instance.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/github-settings.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/build-icons.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderPane.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/format.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-anchoring.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/save-link.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/LibraryFilters.tsx: read
+- ~/.cache/threadsift-compat/src/bot/skills/threadsift-setup/SKILL.md: read
+- ~/.cache/threadsift-compat/src/web/src/settings/x-api-form.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/ActivateKey.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/look/StylePictures.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-open-item.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/ai-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/replaced-content.ts: read
+- ~/.cache/threadsift-compat/src/test/fetcher-private-host.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/page-read-timeout.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/link-naming.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-wire.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-file-picker.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/what-waits.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-thread.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/json-arrays.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/page-look.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/page-source-reader.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-restore.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-page.css: read
+- ~/.cache/threadsift-compat/src/test/tidying.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ScopePicker.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderColumn.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-thread-refusals.test.ts: read
+- ~/.cache/threadsift-compat/src/test/ai-task-lifecycle.test.ts: read
+- ~/.cache/threadsift-compat/src/test/digest-key-retry.test.ts: read

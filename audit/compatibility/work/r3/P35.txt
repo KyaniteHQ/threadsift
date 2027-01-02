@@ -1,0 +1,155 @@
+# P35
+
+### P35-1 Lookup of Items stored under an older spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` and the code that uses it find an Item whose `normalized_url` is not the one that `parseLink` gives today. That is the case only for Items saved before commit 72853412 (#899), which made the video id the identity of a YouTube link.
+- Places: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`, with the `m.youtube.com` path); `src/core/kernel/link-naming.ts:22-114` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, the list `addresses` of `Naming`) and `:130-135` (`firstStored`, which becomes `normalized_url = ?`); callers `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/item/core/item-filters.ts:63,95`. The same second reading of a stored key stands in `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`) and `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl)`). Doc: `docs/architecture/speed.md:35`. Tests: `test/kernel-reads.test.ts:238-285`, `test/item-list-order.test.ts:122-145`.
+- Proof: The message of 72853412 says "Keep stored keys and aliases intact so Restore...", and its doc text spoke of "the oldest Item by id whose stored spelling normalizes to that address". Every save takes its key from `parseLink`, and `parseLink` gives its own output back unchanged: 400,000 random well-formed YouTube addresses (6 hosts, 8 paths, 0 to 4 parameters) gave no difference. So with today's build a second spelling of one key is never stored, and the exact comparison finds the same Item. The tests store the other spelling directly through a fixture. Only malformed queries with repeated question marks, such as `/shorts/x???v=abc`, change on a second pass; without this code such a link and its cleaned form could become two Items. Short links do not need it: they go through `item_aliases` (the `alias` kind of `Naming`), which stays.
+- Needs a step first: convert the stored Items once: for each Item whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, write the new key. Where two Items end on one key, the owner keeps one. A zip made before this keeps the old keys, so make a new Export afterwards.
+
+### P35-2 Message "This page is from a different version of Threadsift."
+- Kind: removal
+- What / which older thing it serves: It tells a browser tab of another build to reload, when an answer does not match the schema that the tab knows.
+- Places: `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/version-message.ts` (whole file, message key `version`); `web/src/base/calls.ts:7,171` (the call in `parsedBody`); `web/src/store/library-deletions.ts:5,32`.
+- Proof: Server and web app are built from the same Zod schemas in `src/core/contract`, so an answer of the same build passes `safeParse`. Only an older or newer tab fails it. `parsedBody` still refuses the answer with `throw body.error`, and the caller shows its usual failure, so nothing wrong is accepted. A proxy that answers with an HTML page does not get here, because `response.json()` throws first.
+- Needs a step first: none. After an update, reload open tabs.
+
+### P35-3 Refusal `no-route` of a delete, for a server that lacks the delete route
+- Kind: removal
+- What / which older thing it serves: The web app reads a 404 of `POST /api/items/{id}/delete` as "the server is of a build without this route" and shows the message of P35-2.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16,115`; `web/src/store/deletions.ts:65,146` (with the special `silence`); `web/src/store/library-deletions.ts:31-33`.
+- Proof: The route declares 200, 409, 412 and the access refusals, and no 404 (`src/features/item/http/guarded-delete-route.ts:49-66`); a missing Item answers 200 with `gone`. The commit that added it (5218ebc4) had a test harness with `if (this.oldRelease) return { kind: "no-route" }`. Without the case a 404 falls to `default` and becomes `refused`. `deletions.ts:65` also uses the word when the tab has no sign-in or has not heard the Instance's time. The first is a demo library, and every answer of today's build carries the time, so that guard needs only to return `false` (or `refused("refused")`).
+- Needs a step first: none
+
+### P35-4 How to restore a zip from before the change to one Digest form
+- Kind: removal
+- What / which older thing it serves: Three sentences that name the last image that reads an older Export, and how to convert through it.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker."
+- Proof: They name one old commit (`0bc2eac0...`) and rely on "the start converts the library", a conversion at start that serves only that build's data. Commit 71e9f1fc added them. Restore refuses a zip of another database by itself. The sentence before ("must run a build with the same database") describes that refusal and stays, and so does the advice on the four values after it.
+- Needs a step first: convert every Instance and make a fresh Export or Daily copy from today's build. Older zips in the bucket cannot be restored afterwards without that image.
+
+### P35-5 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` in a deploy
+- Kind: removal, my choice
+- What / which older thing it serves: They point a deploy at a D1 database and an R2 bucket that are not named after the Worker, as Instances from before the deploy with `cf` can have.
+- Places: `docs/guides/self-hosting.md:234`; `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-78` (the fixture values are `old-library` and `old-files`).
+- Proof: Today's deploy creates both resources under the Worker's name (`cloudflare.config.ts:17-22`), so an Instance that began with today's build never needs them. The guide section "Move an older GitHub copy to `cf`", removed in d912940c, told owners to set exactly these two because their older resources had other names. What is lost: the freedom to choose other names, or to keep the data when the Worker gets a new name. Then `name` decides alone.
+- Needs a step first: check the names under **Bindings** of every Cloudflare Instance. If one has other names, move it by Export and Restore into a Worker with matching names first. Without that the next deploy starts with an empty library.
+
+### P35-6 The Daily copy starts again at once after an update that changes the database
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` lets the Instance see that its last good copy was made by a build with another database, and makes a new one without waiting for the next day.
+- Places: `docs/guides/self-hosting.md:146` (last sentence); `src/features/backup/core/daily-copy-rules.ts:16-18,35` (`currentLayout`); `src/features/backup/core/daily-copy.ts:75,80`; `src/core/schema/export-tables.ts:44`.
+- Proof: The layout is a digest of the newest migration's name (`daily-copy-rules.ts:12-17`), so inside one build it always has the same value and the comparison is always true. What is lost: up to a day after each schema change in which the bucket holds only copies that the new build cannot restore. Attention: the empty string in the same column has a current use. `src/core/export-runs/export-state.ts:115` writes it and `daily-copy-status.ts:44` reads it, to tell copies of a library that has been replaced, so that part must stay in some form.
+- Needs a step first: none
+
+### P35-7 The sweep that opens Digests for Items left without one while Grok Bot is the Provider
+- Kind: unsure
+- What / which older thing it serves: The stage `digests` opens at most 20 Digest jobs a run for Items with text, no Digest, no failure marker and no open job, only when Grok Bot is chosen. Commit 7b1f9810 added it for Items that earlier builds had stranded.
+- Places: `src/core/compose/sweep.ts:17` (the stage); `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:39-52` (`limit`, `inArray`), `:60-64`. Test: `test/digest-state.test.ts:79-95`. `expireAiTasks` and `openingTidying` in the same function stay, and so does `requeuingDigests`.
+- Proof: The commit says: "it also repairs Items an older release left without a job". The fault itself is gone, because every publishing of text runs `digestAfterFetch` (`item-publish.ts:77`, `publish-sequence.ts:53`, `x-redigest.ts:15`), and saving a Provider and ending a Restore run `requeuingDigests`. Claude Code and Codex have no such sweep and work without it. Why unsure: one rare path of today exists in the code. Restore marks an Item with text as `gave-up` when its read was open (`restore-rewrites.ts:54`), `requeuingDigests` skips a failed Item, and a retry that fails on the network sets the reason back to null and opens no Digest (`settle.ts:87-93`, `item-publish.ts:84`). Only with Grok Bot the sweep then makes the Digest. I read this path and did not run it.
+- Needs a step first: if removed, let the sweep run until no Item lacks a Digest, or save the Provider once.
+
+### P35-8 Filter for routes that declare 405, in the test of the served routes
+- Kind: removal
+- What / which older thing it serves: The HEAD test leaves out GET routes whose document declares a 405. That was the callback of the OpenRouter connection, which is gone.
+- Places: `test/served-routes.test.ts:22` (`RefusesOtherMethods`) and `:154-156` (`answersHead`, which becomes `reads`).
+- Proof: At 7a3cc556, where the filter was added, `src/features/ai/http/openrouter-routes.ts:64` was the only declaration of a 405. 6a584e54 (#1439) deleted that file. The only 405 left in `src` is the answer to an unrouted method (`src/http/refusals.ts:36`), which no route declares. So the filter never leaves anything out.
+- Needs a step first: none
+
+### P35-9 Exception for `ai-tasks` in the same test
+- Kind: removal
+- What / which older thing it serves: The test of writes after a Restore skips the kind `ai-tasks` by name, from the time when that table was part of the Export.
+- Places: `test/served-routes.test.ts:26` (`ANSWERED_BY_THE_BOT`) and `:228` (first half of the condition).
+- Proof: The second half already skips every kind that is not in `BACKUP_TABLES`. At 7a3cc556 `BACKUP_TABLES` had `ai_tasks`; today it has not (`src/features/backup/core/backup-tables.ts`, and the complete record in `test/table-rows.ts:13-146`). So the first half changes nothing.
+- Needs a step first: none
+
+### P35-10 `failed` in the state of `useAnnouncement`
+- Kind: removal
+- What / which older thing it serves: The state of the library's announcements carries `failed`, which is always `false`. No older version is linked to it; it is a dead branch.
+- Places: `web/src/kit/use-announcement.ts:8,11`; its only user is `web/src/app/LibraryScreen.tsx:42,56`.
+- Proof: Both writes in the hook set `false`, and the setter does not leave the hook. So the assertive half of `Announcement` never speaks for this caller. `FieldAnnouncer` and `SequencedAnnouncement` pass `failed` themselves, so the property of the component `web/src/kit/Announcement.tsx` stays, and the hook can hold the text alone.
+- Needs a step first: none
+
+## Looked old but stays
+- `docs/guides/self-hosting.md:179` (deploy command without `--force`): a person who skips the README's step meets this today.
+- `docs/guides/self-hosting.md:242` ("If your GitHub copy has no update workflow"): an earlier text of the same step said that the copy the button makes can have no workflow files, so it serves new installs too.
+- `docs/guides/self-hosting.md:19-22` and `SECRET_KEY_MISSING` in `web/src/base/settings-text.ts:3`: a lost or replaced secret key is a current case.
+- `docs/guides/self-hosting.md:232`, the advice to name the Worker in `.env`: current behaviour of `cf`.
+- `src/core/contract/share-addresses.ts:47-53`, the second `videoId` call in `youtubeAddress`: dropping `t` can reveal the id in a query such as `?t=1&?v=abc`; it reads a pasted link, not stored data.
+- `src/features/paste/http/share-routes.ts:80`, GET on `/share`: the manifest posts since its first version (9bc35fc5), and the same commit made GET fill the paste box without saving; no older client is behind it.
+- `src/core/contract/share-address.ts`, `saved` and `refreshed` as two parameters: both are written and read today.
+- `wakeBotForRelease` in `src/core/compose/tick.ts:45`: the normal way the installed bot updates itself; roadmap item 3 plans to replace its sample task by a ping.
+- `src/core/compose/sweep.ts:18`, the stages `exports`, `restores` and `files`: crashes, abandoned uploads and replaced files leave strays today.
+- Both roots `items/` and `objects/` in the file sweep and in `test/sweep.test.ts:73-96`: a fetch writes `items/`, a Restore writes `objects/`.
+- `src/http/task-credential.ts:16-31`, the 403 for a session or an agent token: today's bot holds both kinds of credential and can send the wrong one; it is a refusal.
+- `UNSUPPORTED_TASK` in `src/http/task-answer.ts:3`: refuses a task id of another kind; today's tasks have several kinds.
+- `interrupted` and `gave-up` in `DIGEST_FAILURE_CAUSES` (`web/src/base/text.ts:307-308`): written by Restore (`restore-rewrites.ts:55`) and by `failureOfLastTask` (`digest-marker.ts:47`).
+- The "Saved without a title..." texts in `web/src/base/text.ts:59-66`: the read of a saved link can still fail after the opening succeeded, and a refresh can too.
+- `isByAuthor` by name (`src/features/source/core/thread-parse.ts:27`): Grok Bot's answers carry no account id, the X API's do.
+- `slotted-cli.ts:95-110`, a missing recommendation: an installed CLI whose version cannot be read or is too old for the recommended model is a real environment.
+- `isLongAgo` in `src/core/contract/time-units.ts:17`, times in the future: the clock of a machine can be set back.
+- `UNKNOWN_HERE` in `test/statement-plans.ts:29`: tests run statements on tables of their own.
+- `KEYWORDS_OF_3_0` in `test/served-routes.test.ts:87`: checks what the schema generator writes, not an older document.
+
+## Files
+- `docs/guides/self-hosting.md`: read
+- `src/http/sender.ts`: read
+- `web/src/kit/sending-context.ts`: read
+- `src/http/served-document.ts`: read
+- `test/served-routes.test.ts`: read
+- `web/src/base/setting-context.ts`: read
+- `web/src/base/setting-exceptions.ts`: read
+- `web/src/data/setting-save.ts`: read
+- `test/settings-frame.ts`: read
+- `web/src/settings/settings-load-types.ts`: read
+- `web/src/base/settings-text.ts`: read
+- `src/targets/shared/settings.ts`: read
+- `src/core/contract/setup-code.ts`: read
+- `src/targets/node/setup-code.ts`: read
+- `src/core/contract/share-address.ts`: read
+- `src/core/contract/share-addresses.ts`: read
+- `src/features/paste/http/share-fields.ts`: read
+- `src/features/paste/http/share-routes.ts`: read
+- `src/features/paste/http/share-trust.ts`: read
+- `test/share.test.ts`: read
+- `web/src/frame/shell-context.ts`: read
+- `src/core/contract/shortened.ts`: read
+- `web/src/paste/shown-face.ts`: read
+- `test/shown-messages.ts`: read
+- `src/core/contract/shown-status.ts`: read
+- `web/src/paste/shown.ts`: read
+- `src/targets/node/slots.ts`: read
+- `src/targets/node/slotted-cli.ts`: read
+- `smoke/smoke.spec.ts`: read
+- `test/source-rules.test.ts`: read
+- `docs/architecture/speed.md`: read
+- `test/statement-plans.test.ts`: read
+- `test/statement-plans.ts`: read
+- `test/stepped-clock.ts`: read
+- `web/src/base/storage-change.ts`: read
+- `test/stored-state-rules.test.ts`: read
+- `src/core/compose/sweep-cleanups.ts`: read
+- `test/sweep.test.ts`: read
+- `src/core/compose/sweep.ts`: read
+- `src/core/contract/sync-crypto.ts`: read
+- `test/table-rows.ts`: read
+- `src/http/task-answer.ts`: read
+- `src/http/task-credential.ts`: read
+- `docs/testing.md`: read
+- `src/core/contract/text-projection.ts`: read
+- `web/src/base/text.ts`: read
+- `src/core/compose/tick.ts`: read
+- `src/core/contract/time-units.ts`: read
+- `web/src/base/topmost-modal.ts`: read
+- `src/core/contract/tree-nodes.ts`: read
+- `test/typing.ts`: read
+- `web/src/base/unavailable.ts`: read
+- `src/http/unrouted.ts`: read
+- `test/until.ts`: read
+- `web/src/kit/use-activation.ts`: read
+- `web/src/kit/use-announcement.ts`: read
+- `web/src/kit/use-arrival-focus.ts`: read
+- `web/src/app/use-arrival.ts`: read
+- `web/src/store/use-attended-row.ts`: read
+- `web/src/store/use-attention.ts`: read
+- `web/src/paste/use-card-actions.ts`: read

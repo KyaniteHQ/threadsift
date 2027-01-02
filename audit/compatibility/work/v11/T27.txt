@@ -1,0 +1,17 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H01-9 -> R1-T26-1 (stays: the pinned `cf` 1.4.0 still writes `.wrangler/tmp/`, which answers the question the find left open)
+- H08-9 -> T27-1
+- U4-45 -> T27-10 (part a)
+- Y02-4 -> T27-1 (the import lines 1 and 3 of `test/dev-server-files.test.ts` in the script's comment are no places of the find)
+- Y08-7 -> T27-1
+- Y44-2 -> T27-1 (lines 1 and 3 of `vite.web.config.ts` in the script's comment are no places of the find)
+- Y47-6 -> T27-1
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

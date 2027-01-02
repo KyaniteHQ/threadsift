@@ -1,0 +1,26 @@
+# Theme 13, hunt round 3
+
+Checked at d87f10a4. Nothing was run; all points were settled by reading the code and the known entries.
+
+## Covered
+- P09-2 -> T13-2 (stored Digests), T13-3 (sent Digests, `restore-digest-cells.ts:36`), T13-1 (the `summary` in the skill)
+- P16-3 -> T13-2, T13-3
+- P16-4 -> T13-1 (the test stays, with another title and address and without `summary`)
+- P35-8 -> T24-8 (stays; it names `src/core/contract/x-wire.ts:125` and `:134` and the same reason)
+- Q12-8 -> T13-2, T13-3, T13-1, T13-4
+- Q9-9 -> T13-1, T15-3
+- Q9-10 -> T13-1
+- Q9-11 -> T13-3 (Key points), R1-T13-2 (`KEPT_COMMENTS_MAX`)
+
+P09-2, P16-3, Q12-8 and Q9-11 want to refuse a longer list from a caller, against T13-3 ("stays"). I looked at the code again and T13-3 is right:
+- P16-3 says that a caller of today gains nothing from the wide limits. It does. `src/features/x/core/x-intake.ts:25` sends the Grok Bot the JSON schema made from `IntakeAnswerSchema`, so the limits that the bot reads are 12 points and 1,200 characters. Neither the bot skill (`bot/skills/threadsift/SKILL.md:114-124`) nor `skills/threadsift-api/SKILL.md` names a smaller one.
+- A bot that writes 6 points therefore follows today's instructions. `fittedPoints` (`src/features/digest/core/fitted-digest.ts:42-59`) leaves the extra line out. With narrow limits the whole answer would be refused, thread included.
+- P09-2 and Q9-11 name this loss themselves. T13-3 already gives the order of steps if the owner prefers a refusal.
+
+P16-4 would delete the first half of `test/library.test.ts:134-145`. Because T13-3 stays, the cut of a caller's long list stays tested, so only the old wording and `summary` go.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

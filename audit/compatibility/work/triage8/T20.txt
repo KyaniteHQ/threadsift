@@ -1,0 +1,56 @@
+<!-- nearest known entries: T20-1, T08-7, R5-T23-110, R5-T04-119; places not in those: src/core/contract/agent-token-contract.ts:5; places in no known entry at all: src/core/contract/agent-token-contract.ts:5 -->
+### H03-7 Digest scope rewrite
+- Kind: removal
+- What: Retire the one-time agent token rewrite from `digest` to `change` for tokens also holding add, dropping digest otherwise.
+- Places: `migrations/0007_agent_change.sql:13`, `src/core/contract/agent-token-contract.ts:5`.
+- Proof: The older scopes from 935ac07e cannot be issued through `src/core/contract/access-wire.ts:85` and `src/features/access/core/tokens.ts:94`. The current read/add selection default is separate from the removed all-scopes grant.
+- Needs a step first: Check existing grants and convert or reissue affected tokens with intended privileges. Preserve refusal of malformed scopes.
+
+<!-- nearest known entries: T20-1, T08-7, R2-T20-1, T01-1; places not in those: none; places in no known entry at all: none -->
+### Q12-4 Digest scope conversion
+- Kind: removal
+- Retire the fixtures for renaming digest to change with add, stripping digest otherwise and passing malformed values through.
+- Places: `test/change-scope-migration.test.ts:10-40`, `migrations/0007_agent_change.sql:13`.
+- Proof: Today's scope vocabulary excludes digest (`src/core/contract/agent-token-contract.ts:5`). Keep actual authorization and malformed-token refusal.
+- Needs a step first: baseline step and check the resulting rights of each owner's token, including empty scopes.
+
+<!-- nearest known entries: T20-2, R5-T04-12, R6-T25-8, T25-10; places not in those: none; places in no known entry at all: none -->
+### Q14-17 No scopes test title
+- Kind: removal
+- Drop `?.` and the `no scopes in its request` alternative.
+- Places: `test/token-scopes.test.ts:56–71,162–164`
+- Proof: All eight cases require and supply an array. This text cannot describe any case.
+- Needs a step first: none
+
+<!-- nearest known entries: T20-1, T08-7, R2-T20-1, R5-T13-5; places not in those: src/core/contract/agent-token-contract.ts:5; places in no known entry at all: src/core/contract/agent-token-contract.ts:5 -->
+### Q2-5 Agent scope digest
+- Kind: removal
+- Drop the JSON scope remapping from digest to change when add is present and the removal of digest otherwise.
+- Places: `migrations/0007_agent_change.sql:13`, `src/core/contract/agent-token-contract.ts:5`.
+- Proof: Current grants use change directly. Keep scope parsing and rejection of unknown or malformed grants in `src/features/access/core/tokens.ts:44,94,219`.
+- Needs a step first: Verify grants or reissue tokens once. Never infer wider permissions from an old digest-only grant.
+
+<!-- nearest known entries: T20-1, R5-T14-3, T29-2, R1-T19-3; places not in those: none; places in no known entry at all: none -->
+### Y07-7 Bot token creation returns unused details
+- Kind: removal
+- Omit token.id, token.lastUsedAt and token.budget only from POST /api/settings/bot-token.
+- Places: src/features/access/core/tokens.ts:65–66,112, web/src/kit/TokenReveal.tsx:14–20, src/features/ai/http/bot-install-routes.ts:63,104–106
+- Proof: The route passes the full creation result through. Its screen extracts name, scopes and value (web/src/bot-setup/use-bot-token.ts:31–35). Narrow its parser at web/src/bot-setup/bot-token-api.ts:5 and fixtures at test/bot-install.test.ts:23 and test/bot-release-wake.test.ts:55. Ordinary Settings adds the complete token to the list (web/src/settings/use-tokens.ts:191–196), so keep that response and stored budget.
+- Needs a step first: Update the setup page and Instance together and reload setup tabs. The old parser requires the omitted fields.
+
+<!-- nearest known entries: R5-T20-2, R5-T29-1, R5-T01-14, R5-T03-3; places not in those: web/src/kit/use-file-picker.ts:16; places in no known entry at all: web/src/kit/use-file-picker.ts:16 -->
+### Y29-15 Null file list
+- Kind: removal
+- The empty array substitute for a null files property is unreachable on these file inputs.
+- Places: web/src/kit/use-file-picker.ts:16
+- Proof: Both handlers belong to fixed input type=file elements at web/src/paste/FileButton.tsx:38–43 and web/src/settings/RestoreBlock.tsx:165–170. An empty selection gives an empty FileList. Keep the undefined first-file check and reset for selecting the same file again.
+- Needs a step first: none
+
+<!-- nearest known entries: T20-2, T20-1, T29-11, T29-10; places not in those: src/features/access/http/access-routes.ts:176; places in no known entry at all: none -->
+### Y34-6 Token creation without dailyBudget
+- Kind: unsure
+- The owner token route accepts a missing daily limit.
+- Places: src/features/access/http/access-routes.ts:176–180, src/core/contract/access-wire.ts:83–87.
+- Proof: web/src/data/access-api.ts:141–146 and tools/extension-save-target.ts:139–145 supply it. The route documents omission as a default (src/features/access/http/access-contract.ts:191), so direct owner callers may use it. The internal default in src/features/access/core/tokens.ts:75 is independently needed by src/features/ai/core/bot-install.ts:78–86. Keep explicit null for unlimited.
+- Needs a step first: Confirm whether direct owner scripts can rely on omission before requiring the field on this route.
+

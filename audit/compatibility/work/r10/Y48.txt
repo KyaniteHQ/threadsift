@@ -1,0 +1,92 @@
+# Share Y48
+
+### Y48-1 Test of the agent-token scope conversion
+- Kind: removal
+- What / which older thing it serves: the whole file tests only the one-time rewrite of the token right `digest` to `change` by migration `0007`, for tokens that an earlier build stored.
+- Places: `test/change-scope-migration.test.ts:1-41` (`NEXT = "0007"`, `SCOPES`, `olderLibrary`, `converted`); the statement it tests is the last `UPDATE agent_tokens` of `migrations/0007_agent_change.sql`.
+- Proof: the test copies the migrations before `0007`, fills `agent_tokens` with the old right `digest`, and runs the rest. Today's build creates tokens only with the rights in `SCOPES` of `src/core/contract/agent-token-contract.ts`, and a new database has no token row when `0007` runs. With one baseline there is no `0007` to stop before, so the test can neither run nor mean anything.
+- Needs a step first: every real Instance has run migration `0007` and is moved onto the one baseline; then delete the file with the migration.
+
+### Y48-2 `OWNER_RESET_CODE` in the pattern of `CodeText`
+- Kind: removal
+- What / which older thing it serves: one alternative of `CODE_NAMES` marks the name `OWNER_RESET_CODE` as code in a text. It served three texts of the first owner-key screens (#996).
+- Places: `web/src/access/CodeText.tsx:3` (`CODE_NAMES`)
+- Proof: `CodeText` has two callers, `web/src/access/CodeStep.tsx:57` and `:60`, with the constants `SETUP.codeWhereContainer` and `SETUP.codeWhereWorker` (`web/src/base/access-text.ts:8-9`). These hold only `SETUP_CODE` and `Setup code:`. Commit db6831d1 (#996) also passed `LOGIN.needsKey`, `RESET.container` and `RESET.remove`, which named `OWNER_RESET_CODE`; commit f9abb515 (#997) removed those callers and left the alternative. The texts that name `OWNER_RESET_CODE` today are not drawn through `CodeText`. Keep `SETUP_CODE|Setup code:`.
+- Needs a step first: none
+
+### Y48-3 Roadmap item 1: the plan to get rid of the migration chain
+- Kind: removal
+- What / which older thing it serves: the item describes the several migrations, the rewrite of the migration records of existing databases and the fresh Export before it. It is the plan for support that goes away.
+- Places: `roadmap.md:7` (the item and its reasons), `roadmap.md:14` ("both targets migrate a populated database")
+- Proof: both sentences are about databases and Exports that an earlier schema made. Once the baseline is single and the owner's databases are on it, nothing of them is open. The other points under the item (`roadmap.md:8-12`) are features or checks with their own reason; they need a place of their own if the item goes before they are done.
+- Needs a step first: the one baseline is done and the owner's Instances are converted.
+
+### Y48-4 Roadmap item 3: the parts that exist for the installed older bot
+- Kind: removal
+- What / which older thing it serves: the lines plan the end of `kindForBot`, `BOT_ADDRESSES`, four old task kinds and the `summary` of the skill's example Digest, all kept for the installed bot skill and script.
+- Places: `roadmap.md:27`, from "Teach the skill the kind `tidy`" to "out of the skill"; `roadmap.md:26`, the condition "Once the Bot reports that version", which keeps the Digest task for a sample text until the installed bot is newer.
+- Proof: the code it names exists only for the installed bot: `src/features/ai/core/bot-task-kinds.ts:25` sends `tidy` as `proposals`, and `src/http/app.ts:15` answers three old addresses. `docs/architecture/ai-tasks-and-providers.md:36` gives the reason: the installed skill refuses a kind it does not know. When the bot is updated together with the Instance, the code and these lines go in one change, and no waiting stage is needed. The four faults of the script and the `search.close` sentence are current work and stay.
+- Needs a step first: release the changed bot and let the owner update the Grok Bot before the Instance drops the old kind name and addresses.
+
+### Y48-5 A browser fills missing Look settings of the Instance from its own cache
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: on its first read, the web app sends each shared Look value that its cache holds and the Instance lacks to `POST /api/settings/look/initialize`. It came with #940 (2c719f20), which moved the look from the browser to the Instance, and so carried the choices of earlier browsers over.
+- Places: `web/src/look/look-queue.ts:43-49` (`initialized`), `:193-204` (`missing`, `filled`, `found` in `firstRead`), the import at `:9`; the chain is `web/src/look/look-api.ts:21` (`initializeLook`), `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-32` (`initializedLook`) and the test at `test/look-routes.test.ts:43`.
+- Proof: in today's build every pick goes into the pending queue (`choose`, `storeChoice`) as well as the cache, and `sendWaiting` sends it again on the next start, so a normal failed save does not need this path. Other cache values come from the Instance itself (`adopt`). Two cases remain. (a) A new, empty database at the same web address, also before a Restore, because an Export does not carry the look (`test/backup-tables.test.ts:34`, `destination-owns`): the Instance then takes the look from the first browser. Without the path that browser still shows its cached look, but other browsers show the defaults until the owner picks again. (b) The browser refuses the pending entry but accepts the cache write, the save fails and the tab closes. I could not establish that either case is intended. If it goes, `guardFirstRead().start` stays, because `unchanged()` reads it.
+- Needs a step first: open each of the owner's Instances once in the browser whose look should be kept, and check that Settings shows that look in a second browser.
+
+## Looked old but stays
+
+- `src/core/contract/item-cursor.ts:31-33,60`: the cursor of `saved-newest` has no order word, unlike the two later orders. It is the form from before #1005, but today's build writes and reads it for the default order, and there is no second form beside it.
+- `src/features/ai/core/ai-settings.ts:55-60`: a saved choice `recommended` is accepted without a recommendation. The recommendation depends on the version or catalog of the installed CLI (`src/targets/node/claude-code.ts:225`, `src/targets/node/codex-cli.ts:74`), so a changed CLI reaches it.
+- `src/features/x/core/x-intake-answer.ts:100`: `unsupported` answers a bot that posts an X thread for a task of another kind; it refuses wrong input.
+- `src/features/x/core/x-intake-answer.ts:66`: the fallback to the stored Digest serves a caller that sent its own Digest with the link, not an older bot.
+- `src/core/compose/owed-reads.ts:43`: `commentsRead` is null for a Digest that a caller sent (`src/features/digest/core/digest-publish.ts:112`), so the condition tells a working Provider from a caller.
+- `test/digest-state.test.ts:138`: "a Digest of an older text" is an Item whose text was fetched again after its Digest.
+- `test/statement-plans.ts:29,93`: statements on unknown tables are skipped because the guard judges them against a fresh database, while tests also make tables of their own (`test/tidying.test.ts:131`).
+- `web/src/look/look-queue.ts:212-216`: the queue without `navigator.locks` is needed where the browser offers no Web Locks, such as a page served over plain HTTP.
+- `web/src/kit/SettingsForm.tsx:38,97,108`: the classes for a form outside Settings are used by the Bot setup page (`web/src/bot-setup/BotSetupWebhook.tsx:11`).
+- `tools/extension-chrome-upload.ts:124-137`: cancelling the review of an older version is part of every store release.
+- `src/features/backup/core/zip.ts:164-189`: the ZIP64 records are for large Exports, not for an older layout.
+- `roadmap.md:3,83`: the pointers to the earlier roadmap in Git still lead to text that exists (items 25 to 31 at 45209431); they are history.
+- `roadmap.md:42`: updating a copy made by the Deploy button is the normal update, tried with a new migration.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/test/statement-plans.ts`: read
+- `~/.cache/threadsift-compat/src/test/change-scope-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/digest-state.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/catalog-uses.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingIcon.tsx`: read
+- `~/.cache/threadsift-compat/src/.github/actions/setup-podman/action.yml`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-token-create.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-sign-out.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-opening.ts`: read
+- `~/.cache/threadsift-compat/src/roadmap.md`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderMine.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look-queue.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/ai-runtime.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-cursor.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/local-answers.case.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-budget.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/main.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/owed-reads.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/short-link-aliases.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-spend.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-budget-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SourceLogo.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/zip.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/PartsProvider.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-upload.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-items.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SettingsForm.tsx`: read
+- `~/.cache/threadsift-compat/src/test/sign-out-all.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-intake-answer.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/FieldAnnouncer.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingsSections.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/look/StyleGroup.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/access/CodeText.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/request-waits.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/highlight-ids.ts`: read

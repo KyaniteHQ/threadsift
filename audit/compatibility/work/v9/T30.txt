@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-15 -> R1-T26-1 (stays). The open question of the find is answered there: the pinned `cf` 1.4.0 makes a folder `startup-profile` with `worker.cpuprofile` after a deploy refused for slow startup (`node_modules/cf/dist/upload-error-79b56249.mjs:121`); by R1-T26-1 that folder lies in `.wrangler/tmp`. The entry also names old `.wrangler/state` folders.
+- Q14-20 -> T30-12 (both helpers: `test/instance.ts:324-328`, `smoke/screen-checks.ts:35-38` with the import on line 3)
+- U5-21 -> T30-12 (`test/instance.ts:324-328`)
+- U5-22 -> T30-12 (all test helpers except `digested`), T30-15 (`tools/checks/host-reach.ts:13-14`), T11-1 (`test/digest-state.test.ts:47-58`: the whole helper `digested` goes, with its only calls on line 139, so its unused parameter `columns` on line 46 goes with it)
+- Y26-2 -> T30-15 (`src/features/item/core/item-selection.ts:9,58,70`), and T11-1 for the same lines
+- Y53-9 -> T30-3 (delete after a step), which lists the same places and more. The find is only "unsure" because the check might be a last refusal before the key is sent. It is not: the key is sealed with its address as bound data (`src/features/ai/core/grok-bot-settings.ts:44,119`, `src/core/kernel/sealed-secret.ts:59,73`), so an address changed in the database gives `unreadable` (`src/features/ai/core/grok-bot-ready.ts:24`) before the check on line 26. Save, the only writer, refuses `http` and credentials (`src/core/contract/grok-bot-contract.ts:24-46`). The verdict of T30-3 stands.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

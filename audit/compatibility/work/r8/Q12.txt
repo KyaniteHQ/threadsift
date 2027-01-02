@@ -1,0 +1,206 @@
+# Q12 Tests backwards
+
+“Baseline step” below means get the owner's go-ahead per `roadmap.md:7`, stop new work on every Instance, settle jobs, Exports and open or failed Restores (including writes needing resume or cancellation), stop writers and back up. Convert each library and migration ledger once. Compare data, constraints and sequence high-water marks with a fresh baseline and verify a new Export restores before retiring the old path. Keep the migration runner and fresh-install checks.
+
+### Q12-1 Export before Daily copy
+- Kind: removal
+- Retire the queued Export upgrade scenario and its two-stage SQL setup.
+- Places: `test/daily-copy-races.test.ts:221-247` apply, opened, `migrations/0000_library.sql:195`, `migrations/0001_daily_copy.sql:1-5`.
+- Proof: Only the first schema can start an Export before copy columns exist. Run the live Export and copy uniqueness and malformed-state cases at `test/daily-copy-races.test.ts:248-259` on the baseline.
+- Needs a step first: baseline step.
+
+### Q12-2 One Digest conversion suite
+- Kind: removal
+- Retire LIBRARY, NEXT and the partial-upgrade, refusal, cancellation and supersession cases that exercise 0002.
+- Places: `test/one-digest-migration.test.ts:17-122`, `migrations/0002_one_digest.sql:1-11,38,97-105,109-161,204-218`.
+- Proof: These build stored Reddit threads, old provider settings, Log, Proposals, old jobs, summaries and reading progress. The migration itself removes or translates those forms. A fresh schema never runs its data conversion or its late failure rollback.
+- Needs a step first: baseline step, accounting for owner content before destructive conversions.
+
+### Q12-3 Pre-Tidy jobs
+- Kind: removal
+- Drop the pre-0006 jobs rebuild fixture including the old bot wait and migration-specific Export and Restore guards.
+- Places: `test/tidy-migration.test.ts:16-60`, `migrations/0006_tidy.sql:1-38`.
+- Proof: No jobs precede table creation on a fresh install. Even the wait reason at line 26 is now grok-bot (`src/core/contract/job-contract.ts:60`). Sequence preservation here tests copying a populated table.
+- Needs a step first: baseline step.
+
+### Q12-4 Digest scope conversion
+- Kind: removal
+- Retire the fixtures for renaming digest to change with add, stripping digest otherwise and passing malformed values through.
+- Places: `test/change-scope-migration.test.ts:10-40`, `migrations/0007_agent_change.sql:13`.
+- Proof: Today's scope vocabulary excludes digest (`src/core/contract/agent-token-contract.ts:5`). Keep actual authorization and malformed-token refusal.
+- Needs a step first: baseline step and check the resulting rights of each owner's token, including empty scopes.
+
+### Q12-5 Pre-note Highlights
+- Kind: removal
+- Drop the populated Highlights rebuild and associated sequence, Export and Restore migration cases.
+- Places: `test/highlight-note-migration.test.ts:16-63`, `migrations/0008_highlight_note.sql:1-11`.
+- Proof: The fixture needs a table without note and revision. Both exist from first insert on the baseline.
+- Needs a step first: baseline step.
+
+### Q12-6 Prefix migration harness
+- Kind: removal
+- Remove olderLibrary, prefix copying, reading and conversion helpers, FAILED_RESTORE, OPEN_RESTORES and assertRefusedWhole.
+- Places: `test/migration-fixtures.ts:17-84`.
+- Proof: Its importers are the four migration suites Q12-2 through Q12-5. A fresh boot has no prior prefix containing a failed Restore.
+- Needs a step first: complete those conversions and retire those suites.
+
+### Q12-7 Reading progress and Restore parity exemptions
+- Kind: removal
+- Remove reading_progress, both progress and read-at-end CHECKs, revision tracking, Export omission and the two NOT_COMPARED entries.
+- Places: `test/restore-row-rules.test.ts:27-30,160`, `src/core/schema/item-tables.ts:19-20,30-32,54,65-66`, `src/features/item/core/item-revision-triggers.ts:8` READING_COLUMNS, `src/features/backup/core/backup-item-table.ts:31` leftOut.
+- Proof: `migrations/0002_one_digest.sql:210-212` converts the old signal and clears progress. Commit 71e9f1fc explains the D1 column removal constraint. No current reading action sets progress. Keep opened/read state and the separate added_by_token omission.
+- Needs a step first: baseline step, verifying conversion of any remaining progress.
+
+### Q12-8 Default for Digests without from_comments
+- Kind: removal
+- Remove the SQL and schema default only. Give current test inserts explicit empty arrays.
+- Places: `migrations/0002_one_digest.sql:206`, `src/core/schema/digest-tables.ts:36-38`, `test/one-digest-migration.test.ts:57`, `test/digest-placed.test.ts:28`, `test/digest-state.test.ts:49`, `test/guarded-delete-writes.test.ts:73`, `test/made-picture.test.ts:151`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`.
+- Proof: The default supplies existing rows on ALTER. Both publication paths supply the list (`src/features/digest/core/fitted-digest.ts:90-91`, `src/features/digest/core/digest-publish.ts:78-82,108`, `src/features/digest/core/digest-writes.ts:22-35`). Restore checks the cell at `src/features/backup/core/restore-digest-cells.ts:28`.
+- Needs a step first: baseline step and update the partial inserts.
+
+### Q12-9 Reddit comment source
+- Kind: removal
+- Remove reddit from thread_comments_source_check. Add a negative comment-row case alongside the thread case.
+- Places: `test/one-digest-migration.test.ts:28`, `test/restore-row-rules.test.ts:39-40`, `migrations/0000_library.sql:744`, `src/core/schema/thread-tables.ts:33,41,63`.
+- Proof: `migrations/0002_one_digest.sql:153,170` removes Reddit comments and limits parent threads to X. The paired writer at `src/features/item/core/thread-store.ts:90,108` and Restore at `src/features/backup/core/restore-cells.ts:48,58` use the X-only contract (`src/core/contract/item-contract.ts:14`).
+- Needs a step first: check for stray owner rows and preserve associated text and Highlights before the baseline step.
+
+### Q12-10 Reddit attribution in a stored comment tree
+- Kind: removal
+- Replace the Reddit tree and u/someone expectation with an X tree. Remove source selection passed solely to render stored comment handles in notes, the reader and kept comments.
+- Places: `test/item-note-format.test.ts:15,60,105-139`, `test/noted-library.ts:31-35,117`, `src/features/item-note/core/item-note.ts:117-148,171`, `web/src/reader/Comments.tsx:31,161`, `web/src/reader/KeptComment.tsx:106`.
+- Proof: The fixture combines X rows and a Reddit Item outside normal integrity enforcement. Note planning requires a thread (`src/features/item-note/core/plan-source.ts:108`), which only X stores. Keep Reddit attribution for posts in `src/core/contract/reader-text.ts:29-32` and `web/src/store/kept-strip.ts:14,37`, and pasted Reddit content at `src/features/item/core/pasted-text.ts:74,91`.
+- Needs a step first: Q12-9 and refresh open readers.
+
+### Q12-11 Summary in an old supplied Digest
+- Kind: removal
+- Remove the old-caller summary example, its acceptance promise and the bot instruction to supply it. Preserve the independent tag and fitting assertions.
+- Places: `test/library.test.ts:134-152`, `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44,60,74`.
+- Proof: Commit 71e9f1fc deliberately grandfathered the caller. The current schema at `src/core/contract/digest-schema.ts:27-30` strips summary as an unknown key. No special parser needs deleting and general unknown-key behavior can stay.
+- Needs a step first: update installed skill and callers, settle pending submissions.
+
+### Q12-12 Published key point limits
+- Kind: removal
+- Retire the old 12-point, 1,200-character allowance on published Digest reads and published Restore cells.
+- Places: `test/library.test.ts:134-152`, `src/core/contract/digest-schema.ts:9-15,53-54` KeyPointsSchema, `src/features/backup/core/restore-digest-cells.ts:27,36` (split published from supplied).
+- Proof: `src/core/contract/digest-text.ts:9,13` and `src/features/digest/core/fitted-digest.ts:42-50,90` fit publication to five points of 200 code points. Old published rows survived 0002. Count code points as in `test/fitted-digest.test.ts:26-31`.
+- Needs a step first: inventory over-limit published rows and preserve their text during conversion, without silent clipping. Verify new Export and Restore.
+
+### Q12-13 Same allowance on supplied input
+- Kind: unsure
+- The old caller test also enshrines oversized input before fitting.
+- Places: `test/library.test.ts:134-152`, `src/core/contract/digest-schema.ts:13-15,29`, `src/core/digest-state/supplied-digest.ts:106`.
+- Proof: The historical motivation is explicit in 71e9f1fc, but a current agent can send this shape and the pending row stores it before publication. Tightening would reject currently accepted saves. The fixture alone cannot establish whether tolerance for external agents is still intended.
+- Needs a step first: settle the intended input contract and drain or convert pending supplied rows before narrowing. Keep model-output fitting.
+
+### Q12-14 Reddit list and fill requests
+- Kind: removal
+- Retire the specific old Extension request combining array content with fill. Separate malformed content from unexpected-key tests.
+- Places: `test/extension-refusals.test.ts:56-63`, `test/batch.test.ts:197-198`.
+- Proof: 1a54df54 retired that Reddit path. `src/core/contract/save-wire.ts:8-14` expects string content and `src/core/contract/batch-wire.ts:8` checks the batch shape. Keep general refusal of invalid input. No list adapter is needed.
+- Needs a step first: none for the tests.
+
+### Q12-15 Unversioned bot endpoints
+- Kind: removal
+- Retire BOT_ADDRESSES and the servedPath translations for /api/items, /api/items/batch and /api/topics. Move all three to /api/v1 in the script and direct callers.
+- Places: `src/http/app.ts:15-27`, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`.
+- Proof: The four direct calls hit the first alias. The script uses the same mapping for search, save, bookmark submission and topics. They reach the same versioned handlers after translation (`roadmap.md:27`). Keep unrelated unversioned subresources.
+- Needs a step first: stop bot work, update every installed script and caller with the server and verify all three addresses. Old calls would miss the routes.
+
+### Q12-16 Tidy disguised as proposals
+- Kind: removal
+- Drop kindForBot on send and read, change the wire expectation and teach the installed skill tidy. Remove topic_overview, proposals, topic_proposals and disagreement_proposals from its list.
+- Places: `test/bot-kinds-apply.test.ts:38`, `src/features/ai/core/bot-task-kinds.ts:25-26`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `bot/skills/threadsift/SKILL.md:61`.
+- Proof: The work registry at `src/core/compose/bot-kinds.ts:12` and jobs at `src/core/contract/job-contract.ts:7` use tidy. Only the outbound spelling keeps the old bot dispatch working.
+- Needs a step first: settle sent tasks and update installed bot instructions and Instance together. The old list omits tidy.
+
+### Q12-17 Closed Topic Proposals callback
+- Kind: removal
+- Replace the closed topic_proposals row and merges answer with an ended current task.
+- Places: `test/bot-task-route.test.ts:128-140`, `migrations/0002_one_digest.sql:97-105`.
+- Proof: f83b25e0 and the deletion of prior tasks explain this case. Today's registry cannot start it. The generic closed-task conflict at `src/features/ai/core/ai-task-read.ts:30` and `src/features/ai/core/bot-answer.ts:42` still protects late deliveries.
+- Needs a step first: none for the fixture.
+
+### Q12-18 Executors and stages no provider records
+- Kind: removal
+- Replace MODEL=http and caller rows. Exercise CLI at reachable stages and bot callbacks with the bot executor.
+- Places: `test/ai-task-lifecycle.test.ts:54,151,200,273,285`, `test/write-order.test.ts:31`, `test/x-withdraw-order.test.ts:54`.
+- Proof: `src/features/ai/core/ai-task-writes.ts:21-22` and `src/features/ai/core/ai-tasks.ts:55-63` create cli or grok-bot. CLI does not send bot inputs, callback, context or pass through sent, answered and reported. Keep executor discrimination at `src/core/ai-tasks/ai-task-lifecycle.ts:24,144,225`.
+- Needs a step first: none for the fixtures.
+
+### Q12-19 Ended Item answer scrub
+- Kind: removal
+- Remove the result CASE from sentRepliesCleared and its ENDED constant. Retire fixtures with completed Item answers still persisted.
+- Places: `src/core/ai-tasks/ai-task-text.ts:16-30`, `src/core/ai-tasks/ai-task-state.ts:28`, `test/ai-task-texts.test.ts:14,66-76`, `test/ai-task-lifecycle.test.ts:38`, `test/write-order.test.ts:31`, `test/x-withdraw-order.test.ts:54`.
+- Proof: Job completion and failure already clear results (`src/core/ai-tasks/ai-task-lifecycle.ts:75,81,113-128,150,182-190`). Jobless verification can retain an answer but has no matching Item (`src/features/ai/core/bot-task-start.ts:33-46`). Keep the unanswered checks, live answered results and text dropping on withdrawal at `src/features/x/core/x-derived-withdraw.ts:29`.
+- Needs a step first: inspect and scrub any ended Item tasks retaining results or inputs on each Instance. Preserve live tasks and verification results.
+
+### Q12-20 Work without a job
+- Kind: removal
+- Replace null-job work fixtures with linked work or real verification and release-wake rows as appropriate.
+- Places: `test/ai-task-lifecycle.test.ts:119,132,207`, `test/ai-task-texts.test.ts:35-43`, `test/bot-task-rows.ts:47`, `test/x-intake-answer.test.ts:130`, `test/grok-bot-provider-fixtures.ts:111`.
+- Proof: The work path supplies the job (`src/features/ai/core/ai-tasks.ts:55-63`). The jobless path at `src/features/ai/core/bot-task-start.ts:33-46` serves verify and release-wake. Keep null-job handling for those purposes and refusal tests for broken references.
+- Needs a step first: none for the fixtures.
+
+### Q12-21 Fictitious kept intake kind
+- Kind: removal
+- Replace x-intake on both sides of the abandonedBotTasks assertion with X_INTAKE_TASK.
+- Places: `test/ai-task-lifecycle.test.ts:286-288`.
+- Proof: Both arguments agree only inside the test. `src/core/contract/x-intake-contract.ts:8` defines x_intake and `src/features/ai/core/bot-provider.ts:25` preserves precisely that kind. Keep the exception and release-wake case.
+- Needs a step first: none.
+
+### Q12-22 Partial Related and Tidy task contexts
+- Kind: removal
+- Replace the abbreviated persisted JSON in the placement cases with current contexts including language, catalog and placement fields.
+- Places: `test/digest-placed.test.ts:214-237`, `test/ai-task-lifecycle.test.ts:305`.
+- Proof: Related builds source and sent entries with placement information (`src/features/related/core/related-kind.ts:12-16,39-42`, `src/features/related/core/related-input.ts:19-24`). Tidy includes topics, tags and titled Items with placements (`src/features/catalog/core/tidy-kind.ts:33-46,105-111,201`). The id and Digest matching at `src/core/ai-tasks/ai-task-state.ts:31` still applies to full contexts.
+- Needs a step first: none for the fixtures.
+
+### Q12-23 Missing token scopes test label
+- Kind: removal
+- Drop optional chaining and the nullish no-scopes label in the test name.
+- Places: `test/token-scopes.test.ts:163`, `test/agent-token.ts:16`.
+- Proof: Every case at `test/token-scopes.test.ts:57-70` supplies an array and the wire shape requires it (`src/core/contract/access-wire.ts:85`, d912940c). An empty array still joins to a string.
+- Needs a step first: none.
+
+### Q12-24 Automatic Daily copy renewal across layouts
+- Kind: removal, my choice
+- Remove scheduling a new copy solely because a prior build's layout fingerprint differs. This loses automatic replacement of a still recent or unchanged backup on future format or migration changes.
+- Places: `test/daily-copy.test.ts:85,97`, `test/daily-copy-races.test.ts:187-204`, `src/features/backup/core/daily-copy-rules.ts:16-17,35` currentLayout, `src/features/backup/core/export-format.ts:137-140`, `src/features/backup/core/daily-copy.ts:69-80`.
+- Proof: The test writes “of the next build” directly. A single build computes the same fingerprint. Preserve bucket and library identity, including the empty marker written by Restore (`src/core/export-runs/export-state.ts:115`, `src/features/backup/core/daily-copy-status.ts:44`), and checks refusing unsafe uploads or mismatches.
+- Needs a step first: settle copies and stop overlapping workers. Make and verify a new copy after conversion and on future layout changes before relying on scheduled copies.
+
+### Q12-25 Specific old Export in refusal coverage
+- Kind: removal
+- Replace the format 3, 0001_daily_copy.sql combination with a synthetic foreign layout. Preserve refusal before interpreting incompatible tables.
+- Places: `test/restore-check-variants.ts:120-128`, `src/features/backup/core/restore-check.ts:50`.
+- Proof: The check recognizes a mismatch generically. No current Export needs that specific migration name to exercise other-release.
+- Needs a step first: none.
+
+### Q12-26 Restore then upgrade advice
+- Kind: removal
+- Remove the closing direction to restore with the originating release and update that Instance in both mismatch messages.
+- Places: `web/src/settings/restore-text.ts:106,133`, `test/restore-check-variants.ts:120-128`.
+- Proof: After the baseline there is no upgrade chain for the old library this advice creates. Keep mismatch refusal, blocked-save explanation and cancel guidance for interrupted Restore.
+- Needs a step first: identify any needed owner archives, recover them with their originating release and convert before retiring the chain.
+
+### Q12-27 Handwritten stored picture names
+- Kind: removal
+- Replace synthetic successful stored file references such as a.png with generated file keys. Keep deliberate malformed names in refusal tests.
+- Places: `test/made-picture.test.ts:170,289`, `test/item-writers-neighbour.test.ts:34-36,97,107`, `test/item-reads-neighbour.test.ts:22,31,35`, `test/item-withdraw-neighbour.test.ts:29-32,94,176`, `test/item-file-places.test.ts:110-118`, `test/restore-file-cleanup.test.ts:16`.
+- Proof: The job and picture writers (`src/core/jobs/job-rows.ts:36`, `src/features/item/core/made-picture.ts:72-73`) use the key scheme at `src/core/contract/file-keys.ts:77-78,111`. These stand-ins exercise ordinary ordering, adjacency and cleanup. No separate old filename decoder follows from them.
+- Needs a step first: none for fixture changes.
+
+## Looked old but stays
+
+- `test/daily-copy-races.test.ts:114,205-212` covers real Restore invalidation and refusal on a foreign database. Keep `src/features/backup/core/copy-upload.ts:48`.
+- `test/restore-check-variants.ts:56` covers corrupt or hostile archives. Format and migration mismatch refusal remains necessary.
+- `test/bot-script-contract.test.ts:143-160` uses artificial pin names to test the parser. That does not justify removing checksum verification.
+- `test/ai-task-lifecycle.test.ts:287` models a real jobless wake. Keep the jobless branch and verification answer handling.
+- Reddit post attribution, X identity mismatches, hostile URL schemes including Obsidian, stale same-build revisions, retry and concurrent tabs all have current inputs.
+
+## Covered
+
+At d87f10a4efd9d31225bddd3fbb5e70bf36aca144 the four-root inventory comprised 475 files (421 test, 5 test-worker, 20 smoke, 29 tools/sample-instance). Scanned all text files (447 ts, 5 mts, 15 JSON, one HTML) and checked signatures only for seven JPEGs. Compared literals with product names and searched for old features, migration prefixes, row construction, SQL and Drizzle writes (433 matches in 138 files), API references (589 in 158) and discriminating properties (1,150 in 244). Followed candidate matches into contracts, writers, readers, cleanup, migrations and selected history.
+
+Partial coverage. These were repository-wide static searches with manual follow-up, not a line-by-line settlement of every constructed or dynamically generated value. No tests, builds or live Instances run. Retried failed shell here-documents with inline scans, corrected a path glob and split oversized search output. No separate runtime evidence.

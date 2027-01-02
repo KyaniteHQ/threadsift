@@ -1,0 +1,263 @@
+<!-- from v1/T01.md -->
+### T01-1 The chain of nine migrations and everything that proves or explains its steps
+- Verdict: delete after a step
+- Merged from: S01-1, S02-1, S13-12, S44-1, S45-1, S46-9, S48-1, S50-2, S51-1, S55-1, S62-8, B1-1, B1-2, B2-7, H1-10, H2-13, H3-15, H4-4, H5-7, H6-8 (its migrations, tests and docs), H7-12, T1-2, T2-1, D1-6 (its tests and roadmap), S36-7 and A4-5 (their SQL and tests)
+- What it is, and which older thing it serves: `0000` makes tables of removed features; `0001` to `0008` drop, rename, rebuild and convert them. Only a database made by a build of 28 to 30 December 2026 needs the steps. A new database needs the final schema and two seed rows. The migration runner stays.
+- Places:
+  - `migrations/0000_library.sql:1-1629`: replace by one file with the final schema. Give it a name that no earlier baseline had (used so far: `0000_init`, `0000_schema`, `0000_baseline`, `0000_library`), for example `0000_first.sql`. See "Step first" for the reason.
+  - `migrations/0001_daily_copy.sql`, `0002_one_digest.sql`, `0003_passkeys.sql`, `0004_waiting_links.sql`, `0005_search_vocab.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`: delete, whole files. What they add (tables, columns, indexes, triggers, `search_vocab`) goes into the new file.
+  - Of these, no baseline takes over: `0002:1-11`, `:36-38`, `:75`, `:95-161`, `:173`, `:204-222` except the new shape of the columns; `0004:1-5`; `0006:1-7`, `:32-34`, `:80`; `0007:1-7`, `:13`; `0008:1-7`; and in `0000` the seeds of `catalog_version` (`:1614`) and `log_start` (`:1618`).
+  - `migrations/meta/_journal.json`: one entry, with the new name. `migrations/meta/0008_snapshot.json`: becomes `0000_snapshot.json`.
+  - `test/one-digest-migration.test.ts:1-123`, `test/tidy-migration.test.ts:1-63`, `test/change-scope-migration.test.ts:1-41`, `test/highlight-note-migration.test.ts:1-64`, `test/migration-fixtures.ts:1-85`: delete, whole files. One case needs a small replacement, see "Must keep working".
+  - `test/daily-copy-races.test.ts:221-259` (last test): delete the two `apply(...)` calls, the old Export with its job and the check of its empty columns. Keep `opened(...)` and the three `assert.throws` on `instanceDatabase()`, because no other test covers one live run of each kind and `exports_copy_check`. The imports at `:2-4` go.
+  - `test/restore-check-variants.ts:121-127`: keep the refusal `other-release`. Replace the name `0001_daily_copy.sql` by an invented one and the label "a manifest of the release before this one" by "a manifest of another migration".
+  - `docs/architecture/database-and-search.md:34`: names `0008_highlight_note.sql`, which goes. Delete the line, or put the four statements in the doc, see T01-2.
+  - `docs/architecture/export-backup-and-restore.md:36`: delete from "The build that made it still restores it, and an update then converts that library" with its link. It is no longer true.
+  - `docs/guides/self-hosting.md:167`: delete the sentences from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac0…`" to "deploy the new release to the same Worker". The new build cannot convert that volume.
+  - `CHANGELOG.md:9`, `:13-15` (under `## Unreleased`, so not history yet): `:9` names `0000_library.sql` and needs the new name; in `:13` nothing changes; `:14` ("The update converts the library at the first start", the older zip that "comes back") and `:15` (a Restore that blocks the update) describe a conversion that the release no longer holds. Keep only what is true for a new library.
+  - `roadmap.md:7-14` (item 1): goes when it is done, with the clause "both targets migrate a populated database" at `:14` and the sentence on the migration records at `:7`. The other open changes in the list are features and stay until they are done.
+- Proof:
+  - On an empty database each `UPDATE`, `DELETE` and `INSERT ... SELECT` of the chain meets no row of a library. After the chain only `ai_settings_revision` and `database_identity` hold rows, and `sqlite_sequence` holds zeros.
+  - `grep -rn "migration-fixtures\|olderLibrary"` finds the four conversion tests only. `grep -rnE "000[0-9]_[a-z]"` outside `migrations/` finds the places above only.
+  - With the one file these passed in the copy: `restore-run`, `restore-steps`, `restore-limits`, `restore-cancel`, `restore-cancel-traces`, `restore-finish`, `restore-row-rules`, `restore-object-recovery`, `restore-check`, `backup-tables`, `library-change-triggers`, `daily-copy`, `daily-copy-races` (rewritten as above), `export-slices`, `d1-migrations` (real `cf d1 migrations apply --local`), `node-database-crash`, `check-writes`, `stored-state-rules`, `search`, `tidying`, and `test-worker/migrate.test.ts` on the built Worker.
+  - Brought in by d912940c (#1400, 2026-12-28), 51d299ff (#1432, 2026-12-29), and on 2026-12-30 by 71e9f1fc (#1441), 94d0bedd (#1442), 623d12bd (#1443), 058f65f8 (#1445), d33f7b97 (#1448), fc8e5564 (#1449), ea72726c (#1451). The same squash was done in 0f6ab1cb (#533), c1269568 (#1003) and d912940c.
+- What you tried to save it:
+  - "A new Instance needs the steps": no, one file gives an equal schema on `node:sqlite`, on local D1 and in the Worker.
+  - "The insert into `guards` protects a Restore": in a migration it can only meet a Restore that began before the update. During normal use `restoreGuard` (`src/core/library-hold/restore-hold.ts`) does that work and stays.
+  - "The Export failure `replaced` comes from migrations": `src/core/export-runs/export-state.ts:63` and `src/features/backup/core/copy-upload.ts` write it too, so the value stays.
+  - "The tests cover the runner": one does. `test/one-digest-migration.test.ts:98-108` is the only test that a failed migration leaves a container's database whole. That part must be replaced.
+- Must keep working, and how to check it:
+  - Both runners (`src/targets/node/database.ts:49-73`, `src/targets/worker/migrate.ts`), the ledger `d1_migrations`, `cf d1 migrations apply` at `tools/live-deploy.sh:54`, `NEWEST_MIGRATION` (`src/features/backup/core/daily-copy-rules.ts:12`), `NEWEST_APPLIED` (`export-format.ts:161`). Check: `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`, `test/daily-copy.test.ts`.
+  - Whole or not at all: add one small test for the container that opens a database holding a table of the baseline and a row, but no ledger entry for it. It must refuse with "already exists" and change nothing.
+  - drizzle-kit writes no triggers, no FTS5 table, no `search_vocab` and no seed rows. Take the file from a dump of `sqlite_master` (without the shadow tables `search_words_*`), and add the seeds of `ai_settings_revision` (1, 0) and `database_identity` (1, random). Compare the dump with a database of the chain.
+  - The CHECKs of `guards`, all four.
+- Step first: every database you keep must have all nine files applied and must then get the new name in its ledger. An Export cannot carry the library over: the new build refuses the zip with `other-release`.
+  1. Read only, on each Instance. Container: `sqlite3 <DATA_DIR>/threadsift.db "SELECT name FROM d1_migrations ORDER BY name"`. Cloudflare: `pnpm exec cf d1 query <database id> --sql "SELECT name FROM d1_migrations ORDER BY name"`. It must list nine names and end with `0008_highlight_note.sql`. If not, update that Instance to d87f10a4 first.
+  2. Read only: `SELECT count(*) FROM restores WHERE state IN ('uploading','running','paused','cancelling','cancel-failed') OR (state = 'failed' AND wrote = 1 AND id = (SELECT max(id) FROM restores))` must be 0, and `SELECT count(*) FROM exports WHERE state = 'running'` must be 0. Otherwise finish or cancel them in the app.
+  3. Container: stop it and copy the database file with its `-wal` and `-shm` companions. Cloudflare: write down the time, for D1 Time Travel.
+  4. Convert what the new baseline changes beside the chain (see "Goes before or with"). If nothing changes, the tables are already right.
+  5. Container, while it is stopped, in one transaction: `UPDATE d1_migrations SET name = '0000_first.sql' WHERE name = '0008_highlight_note.sql'; DELETE FROM d1_migrations WHERE name <> '0000_first.sql';`. Then start the new build.
+  6. Cloudflare, the live demo included, in an order that works at every point: `INSERT INTO d1_migrations (name) VALUES ('0000_first.sql')`, deploy the new build, then `DELETE FROM d1_migrations WHERE name <> '0000_first.sql'`. Do the insert on the live demo before the merge, because each push to `main` runs the migrations.
+  7. Check: the ledger holds the one name, and the count of `items` is as before. Take a fresh Export and restore it into an empty Instance before you delete an older one.
+  - What happened when I ran these cases with the container's runner on a database of the chain with one Item. New name, ledger untouched: refuses with ``table `agent_tokens` already exists``, nothing changed. Baseline again called `0000_library.sql`, ledger untouched: it STARTS as if all were well, but `max(name)` stays `0008_highlight_note.sql`, so no Daily copy starts and its Exports carry the wrong name. Ledger rewritten: starts, Item kept. New name added beside the old ones: old build and new build both start, but `max(name)` is still `0008…`, so the delete at the end is needed. Old build after the rewrite: refuses, so do not rewrite the ledger of a Worker that still runs the old build.
+  - Not tried: a real remote D1 database.
+- Goes before or with: all other schema removals and the open schema changes of roadmap item 1, in the same new file, because each new migration makes every earlier Export unusable. T01-3, T01-4 and T01-5 belong here.
+- What you lose (only for "my choice"): -
+- Rough lines that go: about 375 of migrations 0001 to 0008, about 680 of `0000`, 376 of tests, 5 of docs
+
+[v2/T01.md] ### CHANGE T01-1
+- From: P34-1, Q9-2, Q13-7, P02-11, Q9-5
+- Add places: none
+- Correct: two points.
+  - The seed `ai_settings_revision` (1, 0) under "Must keep working" is enough only while the column `language` keeps its default. T02-5 drops that default in the same baseline, so the seed must then be ``INSERT INTO `ai_settings_revision` (`id`, `revision`, `language`) VALUES (1, 0, 'en')``. Today `migrations/0000_library.sql:1612` names two columns and `migrations/0002_one_digest.sql:93` adds the third with `DEFAULT 'en'`.
+  - "An Export cannot carry the library over" is true only for an Export made before the ledger is rewritten. After step 6, an Export that the new build makes on the converted database carries the new name, because the manifest takes it from `max(name)` in `d1_migrations` (`NEWEST_APPLIED`, `src/features/backup/core/export-format.ts:161`). Its table and column lists come from the code, not from the database (`layoutOf`, `:131-135`). So it restores into a new, empty Instance of the same build. That gives a second way to reach the exact baseline schema, which matters on Cloudflare (see T01-4). P34-1 and Q9-2 propose to restore without this order, and that fails with `other-release`.
+- Verdict changes to: no change
+
+[w7/T01.md] ### CHANGE T01-1
+- From: Q10-14
+- Add places: none. This corrects the order of operations in step 1.
+- Correct: Before the first update, inspect each database and compare `d1_migrations.name` in `id` order with the tags in `migrations/meta/_journal.json:9-65` plus `.sql`. Advance only a verified prefix of this chain through d87f10a4. Check the actual schema too. A populated database predating `0000_library` needs a separately rehearsed conversion. Replaying `migrations/0000_library.sql:1` collides with existing tables (`CHANGELOG.md:9`). Stop on unexplained differences. Never record unapplied work as complete.
+- Before changing live data, rehearse on copies and obtain the owner's approval for data changes and the ledger rewrite (`roadmap.md:7`). Inventory access to retired services before losing settings. Removing local records does not revoke issuer credentials. Review revocation separately with the owner.
+- On the matching old build, resolve open Restores including the latest failed Restore if it wrote rows. Settle Exports and jobs. Stop writers, including Worker traffic, queues and scheduled ticks. Before applying pending SQL, preserve displaced content and take a recoverable database and file-store copy together. Include any remaining WAL and SHM files on the stopped container (`CHANGELOG.md:12`). On Cloudflare preserve a D1 recovery point and matching bucket contents.
+- Why it matters: `applyMigrations` at `src/targets/node/database.ts:49-72,222-226` and `migrate` at `src/targets/worker/migrate.ts:34-48,60-68` apply missing filenames, one transaction or batch per file. Earlier files can commit before a later refusal. `migrations/0002_one_digest.sql:1-7` blocks unfinished Restores through `migrations/0000_library.sql:241` and otherwise invalidates some Exports. `migrations/0002_one_digest.sql:75-79,109-145,149-161,204-208` removes provider settings, retired feature data, Reddit content and Summary text (`CHANGELOG.md:13-15`). A backup at step 3 alone comes too late. Verify surviving records, files, counters and grants after conversion and again before switching baselines. Retain the old copies until a fresh Export restores successfully.
+
+[w7/T09.md] ### CHANGE T01-1
+- From: Q12-3
+- Correct: In `test/daily-copy-races.test.ts:221-225`, rename the test to describe one live Export of each kind. Replace the migration setup with `using instance = instanceDatabase()` and `const database = databaseOf(instance.file)`. Remove the unused Node imports at `test/daily-copy-races.test.ts:2-4` and import both helpers from `./instance-database.ts` alongside the local imports at `test/daily-copy-races.test.ts:24`. The helpers provide a migrated database and single-statement writes (`test/instance-database.ts:72-100`, `test/instance-database.ts:157-162`).
+- Keep `opened` at `test/daily-copy-races.test.ts:226-230`, adjusting its columns if T09-2 is adopted. Remove the first migration call at `test/daily-copy-races.test.ts:232` and the queued job, second migration and conversion assertion at `test/daily-copy-races.test.ts:234-247`. Keep `opened(1, "")` at `test/daily-copy-races.test.ts:233` as a fresh owner Export before copy 2. Retain the copy, both uniqueness checks, expiry update and invalid copy check at `test/daily-copy-races.test.ts:248-258`.
+- Proof: `exports_one_live` indexes whether the URL is null for running and ready rows (`migrations/0001_daily_copy.sql:5`, `src/core/schema/export-tables.ts:49-51`). Copy 2 occupies only the non-null key. Without owner 1, owner 3 succeeds and the first throw fails. The job plays no role in either constraint. The last throw still tests `exports_copy_check` at `src/core/schema/export-tables.ts:20-23`.
+
+<!-- from v1/T01.md -->
+### T01-2 The standing rules for migrations that convert a library in use
+- Verdict: my choice, delete after a step
+- Merged from: S36-7, S37-15, A4-5 (their doc rules), and the doc places of S44-1, S51-1, H1-10, H2-13, H3-15, H5-7, H6-8, T2-1, B2-7, D1-6
+- What it is, and which older thing it serves: rules that tell agents how to write and test a conversion of data that an earlier build stored. No particular old version is behind them. They work only when a later build meets a filled database.
+- Places:
+  - `docs/architecture/database-and-search.md:34` (first four statements of `0008`): delete. If you keep the rule, write the four statements into the doc, because the file goes.
+  - `docs/architecture/database-and-search.md:36-40` (rebuild keeps the mark in `sqlite_sequence`, rebuild drops triggers, never rebuild `items`, no `DROP CONSTRAINT` on D1, measuring text with a NUL): delete. The second sentence of `:38`, on `reading_progress` and `thread_comments`, goes in any case, with T01-4 and with the CHECK of `thread_comments`.
+  - `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release"): delete, heading included. It describes the overlap of two builds and asks for overlap support from v1.0.0 on.
+  - `docs/architecture/export-backup-and-restore.md:38` (a migration starts with an insert into `guards`): delete.
+  - `AGENTS.md:46`: delete the last two sentences ("A conversion loses no saved Item…", "Prove it with the edge values the old build accepted…"). Keep "Until v1.0.0 nothing serves an older build… no code stays that reads the old form". It forbids burden.
+  - `docs/testing.md:25`: take "a migration," out of the list.
+  - Stay: `docs/architecture/database-and-search.md:35` (one snapshot, whole or not at all, 30 seconds), `:41` and `:42` (true for the baseline too); "migrations" at `docs/testing.md:7` and `AGENTS.md:60`, because a new Instance needs a tested runner; `AGENTS.md:26` (ask the owner before saved data is deleted).
+- Proof: on an empty database the four statements touch no row. Brought in by 71e9f1fc (#1441) and a13ac505 (#1461, 2026-12-31). No code or check reads these lines.
+- What you tried to save it: the insert into `guards` does refuse a real hazard, a half-done Restore that meets converted rows. But that Restore was begun by the build before the update, so today's build alone never gets there.
+- Must keep working, and how to check it: `node tools/checks/doc-refs.ts` exits 0 after the edit.
+- Step first: convert your own databases first (T01-1). Until then these rules protect your library.
+- Goes before or with: after T01-1
+- What you lose: the next schema change on a library in use has no written warning about an unfinished Restore, open Exports, lost triggers, cascades from `items` or the short outage on Cloudflare. If you expect more schema changes before v1.0.0 on Instances you want to keep, keep `:36-40` and `export-backup-and-restore.md:38`, and delete the rest.
+- Rough lines that go: 12
+
+<!-- from v1/T01.md -->
+### T01-3 Zeros seeded into `sqlite_sequence`
+- Verdict: delete now (leave them out of the new baseline; do not edit an applied migration for them alone)
+- Merged from: S01-5, S02-5, B1-8, and the seed notes of B2-7 and H1-10
+- What it is, and which older thing it serves: nine counters at 0 that table rebuilds of earlier chains left behind, copied so that a new database matched a converted one. Five of the tables are gone.
+- Places:
+  - `migrations/0000_library.sql:1619-1629` (the separator and the `INSERT INTO sqlite_sequence`: `agent_tokens`, `digests`, `disagreement_pins`, `log_entries`, `media`, `mirror_notes`, `pins`, `proposals`, `supplied_digests`): leave out of the baseline. Do not carry over the zeros for `jobs` and `library_changes` that the chain leaves either.
+  - `migrations/0002_one_digest.sql:147` (deletes the rows of dropped tables): goes with the file.
+- Proof: SQLite adds the row at the first insert into an `AUTOINCREMENT` table. The Export takes the rows that exist (`src/features/backup/core/export-format.ts:176-184`). `raised` in `src/features/backup/core/restore-sequences.ts:17-39` updates a row or inserts a missing one. The baseline of my copy had no seeds, and all tests listed in T01-1 passed. Brought in by c1269568 (#1003, 2026-12-10) and d912940c (#1400, 2026-12-28).
+- What you tried to save it: Restore into an empty Instance and the first job number after a Restore (`test/restore-limits.test.ts:51`): both work without a seeded row.
+- Must keep working, and how to check it: ids of deleted rows are not given out again. `restore-sequences.ts` and `sequences` in the manifest stay. Check: `test/restore-run.test.ts`, `test/restore-limits.test.ts`, `test/export-slices.test.ts`.
+- Step first: none. In a database in use the rows are real counters, so never delete them there.
+- Goes before or with: T01-1
+- Rough lines that go: 11
+
+<!-- from v1/T01.md -->
+### T01-4 The empty column `items.reading_progress` and its two CHECKs
+- Verdict: delete after a step
+- Merged from: D1-6 (its column and the sentence that defends it)
+- What it is, and which older thing it serves: the reading position that builds before 30 December 2026 stored. Migration `0002` empties it. It stays only because a filled `items` table is hard to rebuild.
+- Places:
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54` (`readingProgress`), `:64-67` (`items_read_at_end_check`): delete
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut`): becomes `["added_by_token"]`
+  - `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`): becomes `["opened"]`
+  - `tools/checks/writes/derived-rows.ts:320`: delete `"readingProgress"`
+  - `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`): both entries go, so the constant and its filter at `:158` go too
+  - `migrations/0000_library.sql:48`, `:55` and `migrations/0002_one_digest.sql:210-212`: leave out of the baseline
+  - `migrations/meta/0008_snapshot.json` (the column and both CHECKs): generated again
+  - `docs/architecture/database-and-search.md:38`, second sentence: delete the part on `items.reading_progress`
+- Proof: `grep -rniE "reading_?progress"` over the repository finds no other place in code. Nothing writes the column, the Export leaves it out, and only its own CHECKs read it. In the copy, with the places above changed and the column gone from the baseline, typecheck, `backup-tables`, `restore-row-rules`, `restore-run`, `library-change-triggers`, `item-opened`, `check-writes` and `stored-state-rules` passed. Brought in by 0511eadb (#967, 2026-12-06), need ended by 71e9f1fc (#1441, 2026-12-30).
+- What you tried to save it: `items_read_at_end_check` also names `opened`, but with an empty `reading_progress` it accepts every row. Restore never gets the column from a zip.
+- Must keep working, and how to check it: `opened`, and opening an Item must not raise its revision (`test/item-opened.test.ts`, `test/library-change-triggers.test.ts`).
+- Step first: T01-1 for each database. Read-only check: `SELECT count(*) FROM items WHERE reading_progress IS NOT NULL` must be 0.
+  - Container: after step 3 of T01-1 run `ALTER TABLE items DROP CONSTRAINT items_read_at_end_check; ALTER TABLE items DROP COLUMN reading_progress;` with a SQLite that knows `DROP CONSTRAINT`. The one in Node 26.15 (3.54.1) does; I ran both statements there on a small database, and `integrity_check` and `foreign_key_check` were clean. An older `sqlite3` program may refuse.
+  - Cloudflare: D1 refuses `DROP CONSTRAINT` (`docs/architecture/database-and-search.md:39`), and a rebuild of `items` deletes the rows that point to it. You can leave the empty column in that database. I ran the new code on a database that still had it: of nine test files only the two that compare the schema with the code failed (`backup-tables`, `restore-row-rules`), while Export and Restore (`restore-run`), opening and the trigger tests passed. That one database then differs from a new one.
+- Goes before or with: T01-1. The CHECK of `thread_comments` that still names `reddit` (`src/core/schema/thread-tables.ts:63`, while `THREAD_SOURCES` at `src/core/contract/item-contract.ts:14` is only `x`) is named in the same doc sentence and is its own change.
+- Rough lines that go: 25
+
+[v2/T01.md] ### CHANGE T01-4
+- From: Q13-7, Q8-18, Q9-2
+- Add places:
+  - `test/one-digest-migration.test.ts:22` (the insert that names `reading_progress`): goes with the file, T01-1
+- Correct: two points.
+  - In `test/restore-row-rules.test.ts` the filter that uses `NOT_COMPARED` is at `:160` (`declared`), not `:158`. Delete `declared` and use `names` at `:180`, as T02-1 says.
+  - For Cloudflare there is a way to lose the column too; leaving it is not the only choice. First convert the ledger and deploy the new build (T01-1). That build works on a database that still has the column. Then take a fresh Export there and restore it into a new, empty Instance made from the baseline. The Export never held the column (`leftOut`, `src/features/backup/core/backup-item-table.ts:31`), and no cascade of `items` runs. Keep the old Instance until the counts of Items, Notes, Highlights and Digests agree. The price: an Export holds no saved secret, owner key, passkey or agent token (`docs/architecture/export-backup-and-restore.md:6`) and only the tables of `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts:27`). So set up the owner, the Provider, the X token, the bucket, the agent tokens, the Extension and the bot again. I read this from the code and did not run it. The same way removes the other differences that only a table rebuild removes (T01-5, T02-2, T02-5).
+- Verdict changes to: no change
+
+<!-- from v1/T01.md -->
+### T01-5 The default of `digests.from_comments`
+- Verdict: delete after a step
+- Merged from: H6-8 (its note on the default)
+- What it is, and which older thing it serves: `DEFAULT '[]'` filled the new column for Digests that existed when `0002` ran. SQLite asks for a default when it adds a NOT NULL column.
+- Places:
+  - `src/core/schema/digest-tables.ts:36-38` (`fromComments`): drop `.default(...)`, and the import of `sql` at `:1`, which nothing else there uses
+  - `migrations/0002_one_digest.sql:206`: the baseline declares the column without the default; `migrations/meta/0008_snapshot.json`: generated again
+  - Tests that leave the value out, add `from_comments` or `fromComments: []`: `test/digest-state.test.ts:49`, `test/guarded-delete-writes.test.ts:73`, `test/made-picture.test.ts:151`, `test/tidy-opening.test.ts:33`, `test/digest-placed.test.ts:28`, `test/x-posts.test.ts:350`, `test/topic-fixtures.ts:18`, `test/tidying.test.ts:133`
+- Proof: the one insert of the app, `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), gets the value from `src/features/digest/core/digest-writes.ts:35`, and Restore writes the column from the zip (`src/features/backup/core/backup-tables.ts:90`). Without the default, typecheck named three test files and no file in `src/`, and the tests that failed were those with raw inserts. The repository's own rule is `docs/architecture/database-and-search.md:42`: a DEFAULT only when an insert leaves the value out. Brought in by 71e9f1fc (#1441, 2026-12-30).
+- What you tried to save it: Restore and the sample library both give the value.
+- Must keep working, and how to check it: `digests_from_comments_check` stays. `pnpm run typecheck`, `test/restore-run.test.ts`, `test/digest-placed.test.ts`.
+- Step first: T01-1. A database that keeps the default works the same, so its rows need no conversion; it then differs from a new one in this one word.
+- Goes before or with: T01-1
+- Rough lines that go: 3 (and about 8 test lines change)
+
+<!-- from v1/T01.md -->
+### T01-6 CHECKs written into column types
+- Verdict: stays (naming or style only)
+- Merged from: H6-8 (its note on `customType`)
+- What it is, and which older thing it serves: five CHECKs stand in the text of a `customType` column, because `ALTER TABLE ... ADD` takes a CHECK only on the column.
+- Places (nothing to do): `src/core/schema/item-tables.ts:22-28` (`digestMarkerColumn`), `src/core/schema/digest-tables.ts:17-25` (`fromCommentsColumn`), `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`), `src/core/schema/export-tables.ts:20-23` (`copyStateColumn`), `src/core/schema/job-tables.ts:30-33` (`attemptSuppliedColumn`). The sixth, `readingProgressColumn`, goes with T01-4.
+- Proof: each rule limits what today's build may store. Only its spelling would change, and `fromCommentsColumn` also reads and writes the JSON.
+- What you tried to save it: not needed. Moving them into `check(...)` removes no rule, and every existing database would then differ in text from a new one.
+- Must keep working, and how to check it: `test/restore-row-rules.test.ts`
+- Step first: none
+- Goes before or with: -
+- Rough lines that go: 0
+
+[v2/T01.md] ### CHANGE T01-6
+- From: P29-3, Q1-8, Q9-6 (also P02-12, Q7-14)
+- Add places: none; the candidates name the same five columns
+- Correct: the reason for this form is recorded in commits, against what Q1-8 says. cb111184 (#955, 2026-12-05) put the CHECK on the column "to keep Drizzle Kit from rebuilding the Items table". c689b7f8 (#966) and 0511eadb (#967), both 2026-12-06, cite the SQLite page on `ALTER TABLE` for it. Today's columns came with b18827cf (#1092: `digest_marker`, `attempt_supplied`), 51d299ff (#1432: `copy_state`) and 71e9f1fc (#1441: `language`, `from_comments`).
+- Verdict changes to: no change. Five candidates call it a removal, three of them "my choice". I looked again: the origin is old, but all five rules are current, and each would be written again as a `check(...)`. `fromCommentsColumn` also stays a custom type for its JSON conversion or needs a `mode: "json"` column. So the change moves text and takes no rule, state or stored form away. If the owner wants one way to write a CHECK, the new baseline is the moment to do it, because a later change needs a rebuild of each table. The next column added to a filled table with a CHECK would need the old form again.
+
+[v3/T01.md] ### CHANGE T01-6
+- From: P03-3, P22-1, P26-3, Q10-18, Q2-10
+- Add places: none; all five name the same columns
+- Correct: "Must keep working, and how to check it" names only `test/restore-row-rules.test.ts`. That test runs over the exported tables (`TABLES`, `:153`), so it covers two of the five rules: `digest_marker` and `from_comments`. `exports`, `jobs` and `ai_settings_revision` are not exported (`test/backup-tables.test.ts:46`, `:49`, `:51`). `exports_copy_check` is covered by `test/daily-copy-races.test.ts:258`. No test names or refuses a row through `jobs_attempt_supplied_check` or `ai_settings_language_check` (`grep -rn "attempt_supplied\|language_check" test test-worker` finds nothing). So if the owner moves these two into a `check(...)`, compare the text in `sqlite_master` by hand, because no test fails when one is lost. The same applies to T02-7, whose proof says that this test compares each rule with Restore.
+- Verdict changes to: no change. Five more candidates call it a removal. Each of them also says that the rule stays and only its spelling moves. Nothing that is stored, read or refused goes away, so "naming or style only" holds.
+
+<!-- from w6/T01.md -->
+### R5-T01-6 Restore actions left after the other test cases went away
+- Class: A (removed Resume, Undo and Start test cases)
+- Verdict: delete now
+- Merged from: S16-11
+- What it is, and which older thing it serves: The cancellation test retains request options and a fixture lookup for removed cases.
+- Places:
+  - `test/restore-cancel.test.ts:6,19` — remove the local import and call of `firstLongText`. Still await `savedLibrary` with both text kinds and export the zip.
+  - `test/restore-cancel.test.ts:10` — limit the suite description to upload cancellation.
+  - `test/restore-cancel.test.ts:32-33,41,44` — make `send` a DELETE helper taking only the id. Drop the action suffix and update both calls.
+- Proof: `28bc8046` removed the Resume assertion comparing restored text and the Undo cases. `71e9f1fc` removed the last POST /start calls. Both remaining helper calls cancel the same upload. The new upload at `test/restore-cancel.test.ts:45` calls the target directly.
+- What you tried to save it: `test/export-restore-fixtures.ts:46-54` checks that long text exists. Keep that helper for readers such as `test/restore-run.test.ts:116`. Cancellation never opens the archive to recover the text.
+- Must keep working, and how to check it: Preserve the one-part upload, immediate cleanup, both 204 responses and next upload in `test/restore-cancel.test.ts:35-45`.
+- Step first: none
+- Goes before or with: independent of product Resume and Undo
+- Rough lines that go: two parameters and one lookup
+
+<!-- from w6/T01.md -->
+### R5-T01-7 Unused X lease deadline override
+- Class: A (removed X expiry and reply recovery tests)
+- Verdict: delete now
+- Merged from: S22-12
+- What it is, and which older thing it serves: The sixth argument let tests force an expired or chosen deadline.
+- Places: `test/x-lease-apply.ts:47,49,55` — drop the sixth parameter of `appliedUnderLease`. Compute `const deadline = Date.now() + 20_000` before starting the run and keep passing it to `appliedResults`.
+- Proof: `28bc8046` removed the explicit sixth arguments in the former X passage race and reply recovery tests. Across current callers the longest call is five arguments at `test/x-withdraw-restore.test.ts:52`. The multiline calls at `test/bot-kinds-stale.test.ts:104-108` and `test/x-withdraw-rows.test.ts:256-260` each pass three.
+- What you tried to save it: The fifth argument still reuses an existing run. Preserve the deadline itself and its evaluation before lease acquisition.
+- Must keep working, and how to check it: Typecheck all calls and run `test/x-withdraw-restore.test.ts` for the reused run.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one optional argument
+
+<!-- from w6/T01.md -->
+### R5-T01-16 Lint instruction for the former Item insert pair
+- Class: A (former guarded pair returned inside the Item insert result)
+- Verdict: delete now
+- Merged from: U6-21
+- What it is, and which older thing it serves: The diagnostic directs callers to commit the old guard and insert pair through `heldBatch`.
+- Places:
+  - `tools/checks/lint/no-item-insert.ts:8` — keep the `itemInsert` requirement in the description and remove the unconditional pairing claim.
+  - `tools/checks/lint/no-item-insert.ts:11` — replace the pair instructions in `messages.door` with “Use itemInsert and commit the complete Change through commit so the Restore guard runs first. For grouped inserts, apply groupWithinBudget to the group.” Keep the explanation of both refusals and the documentation reference.
+- Proof: `e1a328a8` replaced the guarded tuple and insert handle with a Change. `2d7d7609` moved grouped budgeting to the group. Single writes now include waiting-link and search work at `src/features/item/core/item-insert.ts:38-47`. Grouped writes supply those operations at `src/features/item/core/pasted-item.ts:54-76,109-115`.
+- What you tried to save it: `src/core/library-hold/change.ts:80-87` still uses `heldBatch` internally. `src/features/item/core/supplied-publish.ts:100-113` shows how to commit the composed Change.
+- Must keep working, and how to check it: Preserve the lint rule and configuration. `test/guard-lint.test.ts:8-12` checks the message id `door` and direct-insert refusal, leaving the wording free to change.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two obsolete clauses
+
+
+None.
+
+<!-- from w7/T01.md -->
+### R6-T01-3 Zero floor on the ZIP read length
+- Class: B
+- Verdict: delete now
+- Merged from: V08-6
+- What it is, and which older thing it serves: The zero alternative in `Math.max` never wins for a nonempty window. It dates to b0980376 and serves no older format.
+- Places: `src/features/backup/core/zip-read.ts:214` (`entriesBytes`) remove only the `Math.max(…, 0)` wrapper around `end - extent.from`. Keep the empty return at line 210 and directory cap at line 212.
+- Proof: The sole caller, `putWindow` in `src/features/backup/core/restore-files.ts:46-50,79-92`, gets entries from the same directory through `lastWritten` and `fileWindow` in `src/features/backup/core/restore-file-window.ts:23-32,51-74`. `restoredFiles` changes only the key at `src/core/stored-files/item-file-objects.ts:118-126`. In `src/features/backup/core/zip-directory.ts:249-260,292-294`, `limited` checks each header and payload against the next header or directory start. `checkedEnd` in `src/features/backup/core/zip-read.ts:43-51` rejects overlap. Even a zero-byte file needs a 30-byte header (`src/features/backup/core/zip.ts:30`). Both the directory offset and the upper bound from `extentWith` (`src/features/backup/core/zip-read.ts:165,181-185`) therefore exceed the minimum header offset. Their minimum does too.
+- What you tried to save it: A window with only missing files returns before subtraction. Truncation after parsing cannot alter those offsets. Keep exact reads, header and CRC checks and the separate read for entries outside the buffer at `src/features/backup/core/zip-read.ts:59-70,89-111,188-195,221`.
+- Must keep working, and how to check it: The earlier reviewer reported that removing only the floor passed `pnpm --config.verifyDepsBeforeRun=false run typecheck`, six cases in `test/restore-run.test.ts` including file recovery and four in `test/zip-directory.test.ts`. That run used cached tools offline and stubbed network-interface enumeration for test setup. This review verified the bounds by inspection.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression
+
+<!-- from v8/T01.md -->
+### R7-T01-1 The earlier time as an alternative after a Restore fence check
+- Class: B
+- Verdict: delete now
+- Merged from: Y40-10
+- What it is, and which older thing it serves: after a successful check, `unitFence` stores the larger of the old and the new time. The new time is always the larger one. No older version is behind it.
+- Places:
+  - `src/features/backup/core/restore-unit.ts:59` (`unitFence`): `seenAt = Math.max(seenAt, sentAt)` becomes `seenAt = sentAt`. Everything else in the function stays.
+- Proof:
+  - Line 59 is reached only when `sentAt - seenAt >= FENCE_MS` (2000, lines 41-46). So `sentAt` is larger than the `seenAt` of that moment.
+  - `seenAt` is local to one fence and only line 59 changes it. Another value could come in only through a second call during the read at line 48, and no caller overlaps. `src/features/backup/core/restore-job.ts:118` makes one fence for each unit. `src/features/backup/core/restore-phase.ts:41,50` passes it to one of two users. `src/features/backup/core/restore-files.ts:52-63` awaits each call in one promise chain, and `src/features/backup/core/restore-undo.ts:66-68` with `src/core/stored-files/file-removal.ts:78` calls it once. A search for `fence`, `UnitFence` and `beforeDelete` in `src`, `test` and `test-worker` finds no other use of this fence.
+  - 4f09c6d6 (#1391, 2026-12-28) changed the line from `seenAt = sentAt` to today's form. Its message first adds a lint rule against "a shared value set after a wait without another look" and later drops that rule. The line probably served that rule; this link is an inference.
+- What you tried to save it:
+  - Two jobs, a retry or two Worker isolates: each attempt makes its own fence, so they share no `seenAt`.
+  - A clock that goes back: line 44 refuses it before line 59. R6-T25-4 keeps that refusal. Its words "maximum seen time" under "Must keep working" do not need `Math.max` while line 44 stays.
+  - A check in the gate that asks for this form: none today, see the run below.
+- Must keep working, and how to check it: all refusals at lines 39-57. In a copy with only this change, typecheck of the main project, oxlint on the file, `check-writes.ts` and `check-stored-state.ts` passed. So did `test/restore-steps.test.ts`, `test/restore-run.test.ts`, `test/restore-object-recovery.test.ts`, `test/restore-cancel.test.ts` and `test/run-objects-removal.test.ts` (17 tests).
+- Step first: none
+- Goes before or with: independent. Do not combine it with a removal of line 44.
+- Rough lines that go: one expression
+

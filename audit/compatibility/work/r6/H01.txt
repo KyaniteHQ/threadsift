@@ -1,0 +1,132 @@
+### H01-1 Title-only fallback for a non-link
+- Kind: removal
+- The generic page reader still handles a repository or post as a page with only a title.
+- Places: src/features/source/core/details.ts:120 (`detailsOfPage`, its Link parameter at 115 and the null alternative of `titleOnly` at 79), src/features/fetch/core/page-source-reader.ts:36, test/source-rules.test.ts:81.
+- Proof: `parseLink` at src/core/contract/links.ts:198 returns only Reddit, X status, GitHub repository or link classifications. src/features/fetch/core/source-readers.ts:7 and the predicates at src/features/reddit/core/reddit-reader.ts:6, src/features/x/core/x-source-reader.ts:58 and src/features/github/core/github-reader.ts:8 intercept the first three before the generic reader. Its repeated parse uses the original address. Keep the final URL and truncation checks at details.ts:122–130 and nullable content for Reddit oEmbed.
+- Needs a step first: none
+
+### H01-2 X reader's dummy details method
+- Kind: removal
+- The old no-request answer for an X post survives as a mandatory method alongside the real reader.
+- Places: src/features/x/core/x-source-reader.ts:59, src/features/source/core/source-reader.ts:21–37 (`SourceReader`, `ClaimingReader`).
+- Proof: The only dispatch at src/features/fetch/core/fetch-read.ts:44–52 returns from `read` whenever present. X always implements it. Make the two methods alternatives. Keep `NOT_REQUESTED` in the real no-reader path at x-source-reader.ts:71.
+- Needs a step first: none
+
+### H01-3 Direct Turndown dependency
+- Kind: removal
+- The root pin let Wrangler resolve a Node alias outside pnpm's private folder.
+- Places: package.json:51, pnpm-lock.yaml:265.
+- Proof: 2effa494 explains both direct dependencies. 3e2dc7b1 removed the aliases. No application import or build configuration names Turndown now. Defuddle still requires the same version at pnpm-lock.yaml:6059. Retain the transitive dependency.
+- Needs a step first: none
+
+### H01-4 Direct Domino dependency
+- Kind: removal
+- The second pin served the same Worker alias.
+- Places: package.json:36, pnpm-lock.yaml:220.
+- Proof: 3e2dc7b1 removed the explicit Domino entry point. Turndown depends on Domino at pnpm-lock.yaml:7638–7640 and no Threadsift module imports it. Keep that transitive path.
+- Needs a step first: none
+
+### H01-5 Worker alias instruction
+- Kind: removal
+- The fetcher doc still describes explicitly pointing both packages at their Node builds.
+- Places: docs/architecture/fetchers.md:21.
+- Proof: The old configuration removed in 3e2dc7b1 supplied these aliases. vite.config.ts:6–10 and cloudflare.config.ts:25–41 now use the Cloudflare Vite plugin without either override. Retain the requirement that article extraction yield Markdown. The historical Wrangler failure does not establish how the plugin resolves each package today.
+- Needs a step first: none
+
+### H01-6 Side-tab detector waiver
+- Kind: removal
+- The file-wide waiver covered the prototype blockquote and later the forced-colours bar on the open List row (8720203c).
+- Places: .impeccable/config.json:14–20 (`side-tab`).
+- Proof: Neither target is in design/system/components.css any more. The quote is in web/src/reader/post-text.css:70 and opened-row styles in web/src/library/library.css:366–395. The double border at design/system/components.css:81 surrounds the whole chosen tile.
+- Needs a step first: none
+
+### H01-7 Sort copied to the app element
+- Kind: removal
+- The old convention of giving every setting a styling attribute emits an unread `data-sort`.
+- Places: design/system/settings-table.ts:52, design/system/settings.ts:75–81 (`rootAttributes`), design/system/tokens.css:4, web/src/app/App.tsx:45.
+- Proof: No selector, dataset read or tool consumes this attribute. Only Style and Theme are page attributes. The actual ordering comes from settings.sort at web/src/app/Library.tsx:39. Keep the setting, storage and control.
+- Needs a step first: none
+
+### H01-8 Sort's Reset look flag
+- Kind: removal
+- Sort still declares whether Reset look should affect it, although the reset no longer visits it.
+- Places: design/system/settings-table.ts:18,53,90,115, web/src/look/use-settings.ts:136.
+- Proof: The only reset filter iterates LOOK_ROWS. SORT joins only in SETTINGS. Remove the requirement for this flag on SORT alone. Theme still needs its exclusion inside LOOK_ROWS.
+- Needs a step first: none
+
+### H01-9 Missing page attribute fallback
+- Kind: removal
+- The page attribute writer skips a missing value that its only caller cannot supply.
+- Places: web/src/look/use-settings.ts:48–53 (`usePageAttributes`).
+- Proof: The caller at lines 94–99 uses `rootAttributes` from design/system/settings.ts:75, built for all SETTINGS. PAGE_SETTINGS at line 4 is a subset, containing Theme and Style. Even an invalid cache goes through validated defaults. Keep the cache checks.
+- Needs a step first: none
+
+### H01-10 HTTP model in lifecycle tests
+- Kind: removal
+- Retire the HTTP executor literal used as the non-bot case.
+- Places: test/ai-task-lifecycle.test.ts:54,151,200,273,285 (`MODEL`).
+- Proof: The two task writers accept only cli and grok-bot at src/features/ai/core/ai-task-writes.ts:20–25. The completion and expiry predicates at src/core/ai-tasks/ai-task-lifecycle.ts:24,225 distinguish bot from non-bot. Use cli and keep the transition checks.
+- Needs a step first: none
+
+### H01-11 Completed HTTP task fixture
+- Kind: removal
+- Replace the old HTTP Digest task with retained prompt and result in the X withdrawal test.
+- Places: test/write-order.test.ts:31.
+- Proof: The CLI starts with empty inputs at src/features/ai/core/ai-tasks.ts:54–61 and completion clears the result at src/core/ai-tasks/ai-task-lifecycle.ts:181–186. The assertion at test/write-order.test.ts:36 needs an owned task to be deleted, which a current CLI task also proves.
+- Needs a step first: none
+
+### H01-12 Completed caller task fixture
+- Kind: removal
+- The X withdrawal ordering fixture still gives a supplied Digest a completed caller task holding its text, as in 85517be1.
+- Places: test/x-withdraw-order.test.ts:54.
+- Proof: `NewTask` at src/features/ai/core/ai-task-writes.ts:20–30 has no caller executor. Use a current owned task for deletion and a live bot task for any text-removal proof. Keep the pending Related Items case on line 56.
+- Needs a step first: none
+
+### H01-13 Unused task revisions outside Digest and X intake
+- Kind: removal
+- Verify records 1, Related Items records a Digest id, and Tidying records the maximum Digest id to fill the mandatory task revision.
+- Places: src/features/ai/core/verify-model.ts:33, src/features/ai/core/bot-verify-task.ts:19, src/features/related/core/related-kind.ts:46, src/features/catalog/core/tidy-kind.ts:205, src/core/schema/ai-task-tables.ts:15.
+- Proof: The only consumers of the stored revision are Digest text withdrawal at src/core/ai-tasks/ai-task-text.ts:22–30 and X intake at src/features/x/core/x-intake-writes.ts:36. Related Items checks versions in context at related-kind.ts:29,39–41. Tidying checks the actual list at tidy-kind.ts:191–210. Neither needs the extra scalar. Preserve both live uses and the list.
+- Needs a step first: Make the field conditional in the baseline and task inputs. Preserve the generation for active Digest and X intake tasks during conversion.
+
+### H01-14 Incremental migration chain and upgrade tests
+- Kind: removal
+- Fold the nine SQL files and journal entries into one final baseline. The original November numbers have already been reused.
+- Places: migrations/meta/_journal.json:9–65, migrations/0000_library.sql:1 through migrations/0008_highlight_note.sql:1, test/migration-fixtures.ts:17, test/daily-copy-races.test.ts:223–237, test/one-digest-migration.test.ts:49, test/tidy-migration.test.ts:33, test/change-scope-migration.test.ts:29, test/highlight-note-migration.test.ts:35.
+- Proof: A fresh library has no previous rows to convert. The migration-specific seeds and conversion assertions serve intermediate schemas only. Keep the final constraints, triggers, indexes, seed rows, fresh installation tests, both migration runners (src/targets/node/database.ts:50 and src/targets/worker/migrate.ts:22) and Restore mismatch rejection.
+- Needs a step first: Follow roadmap.md:7–12 with owner approval. Back up each Instance, settle outstanding work including Exports and Restores, stop writers, convert and verify data once, align each d1_migrations ledger with the new baseline before starting it, and prove a fresh Export restores before retiring old backups.
+
+### H01-15 HTTP and binding settings in the old baseline
+- Kind: removal
+- Remove the old Provider schema and OpenRouter connection table as part of H01-14.
+- Places: migrations/0000_library.sql:536–548,672–686, migrations/0002_one_digest.sql:62–77,145, test/one-digest-migration.test.ts:36.
+- Proof: The later copy keeps only claude-code, codex and grok-bot. The old base_url, sealed_key, HTTP and Workers AI checks, old effort list, OpenRouter transaction index and explicit drop exist only during upgrade. Keep today's CLI and bot constraints and unrelated secrets.
+- Needs a step first: H01-14. Identify any retired Provider in use and configure a supported replacement before resuming AI work.
+
+### H01-16 Stored catalog counter and change tracking
+- Kind: removal
+- Drop the intermediate catalog_version table, singleton check, initial row, three Export tracking triggers and teardown with H01-14.
+- Places: migrations/0000_library.sql:115–118,995–1005,1614, migrations/0006_tidy.sql:80.
+- Proof: src/features/catalog/core/catalog.ts:57 computes the version from the current catalog. src/features/catalog/core/digest-placed.ts:64 and src/features/digest/core/digest-publish.ts:128 still use that computation and the stale retry cap. No counter is needed.
+- Needs a step first: H01-14, including settling any Export tracking the old table.
+
+### H01-17 Old AI results and search Summary conversion
+- Kind: removal
+- Remove one-time job closure, task and search cleanup for old Proposals, Topic overviews, Reddit content and separate Summaries in the new baseline.
+- Places: migrations/0002_one_digest.sql:7,97–103,151,222, test/one-digest-migration.test.ts:48–49.
+- Proof: These steps edit existing jobs, tasks, JSON and search parts. Empty storage cannot supply any of them. Preserve the search table, FTS triggers and live withdrawal logic. The November search fingerprint and catalog relinking sweeps have already gone.
+- Needs a step first: Run or account for these conversions on every real database before H01-14. Verify preserved Digests, Notes and Highlights and remove any disallowed Reddit content from derived data.
+
+## Looked old but stays
+- The guards on private prototype saves in .gitignore:1–2, .dockerignore:3 and vite.web.config.ts:21–22 protect local files even after d320395e removed tracked examples. AGENTS.md:88 identifies their contents.
+- Partial look settings are current. web/src/look/look-storage.ts:46–54 merges individual choices, and tools/theme-script.ts:21 reads the cache before React.
+- The null fetch field also covers an unfinished first read. src/core/contract/fetch-results.ts:24 and src/features/paste/http/share-routes.ts:46 distinguish shares of known Items from real refreshes.
+- A fresh automatic X configuration can have neither reader. src/features/x/core/x-reader.ts:37,72–79 and src/features/x/core/x-source-reader.ts:71 produce not-requested with no note, used by src/features/x/core/x-owed-reads.ts:18.
+- A shortener can still return a zero-delay HTML refresh. src/features/paste/core/open-link.ts:31 and src/core/kernel/fetch-guard.ts:219 handle that outside response.
+- The status route still feeds web/src/store/api.ts:37. Share arrivals still come from src/features/paste/http/share-routes.ts:42–46,63–88.
+- Saving a Provider can open work for today's Items that arrived without one (docs/architecture/ai-tasks-and-providers.md:7). A task without an Item can be Verify (src/features/ai/core/ai-tasks.ts:59–63).
+- HTTP statuses and key failures still come from Claude Code and bot delivery at src/targets/node/slotted-cli.ts:51–60 and src/features/ai/core/bot-task-send.ts:24–45.
+- Inline and file-backed post text both originate in src/features/item/core/post-text-files.ts:20–28. A null columns object also represents unchanged text at src/features/item/core/fetch-content.ts:18.
+
+## Covered
+Read all 67 full H01 messages from 7286e058 through f51f3c36, including the squashed follow-ups. Checked the current tree at d87f10a4 for the spec and prototype changes, owner access and token flows, link identity and intake, fetch guard and article extraction, jobs, files, Provider settings, task ownership, Digest and catalog publishing, search, Reader, List and Grid, Look storage, Share, release tooling, copy deployments, build and test replacements, design and lint exceptions. Followed surviving names into tests, tools, CSS, docs and migrations. The old PR copy staging schemas, optional AI/R2 staging, password reset variable, old test harness and original task-owner backfill are absent from the current tracked paths checked. The current Worker binds FILES directly at cloudflare.config.ts:35. The first combined message display cut off and was recovered in smaller sections. Broad searches were followed by narrower checks, including the build alias deletion outside the initial Wrangler path. Static inspection only. No live data, external systems or builds used.

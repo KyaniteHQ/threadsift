@@ -1,0 +1,130 @@
+# Y46
+
+Places are `path:line` in `~/.cache/threadsift-compat/src` at d87f10a4.
+
+### Y46-1 The Daily copy's check that the database is of this build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops a build from starting or finishing a Daily copy on a database that a newer build has already migrated. It matters only while the old and the new build run together, or after a rollback to an older build.
+- Places: `src/features/backup/core/daily-copy.ts:24`, `:73` (first term of `dueCondition`); `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/copy-upload.ts:10`, `:48` (last term of `holds`); test `test/daily-copy-races.test.ts:205-217` ("by a build that is older than the database").
+- Proof: both targets apply all migrations of their own build before the first request, job or tick (`src/targets/worker/migrate.ts:60-71`, called per isolate; the Node target does it at its start, `src/targets/node/database.ts:50-70`). So with one build `max(name)` in `d1_migrations` always equals the newest journal entry and the term is always true. The test reaches the other case only by inserting `9999_next.sql` by hand. Commit 51d299ff added it.
+- What stays: the rest of `holds` in `copy-upload.ts:48` (run still `ready`, copy still `open`, same `updated_at`) guards against a Restore or a cancel during the upload. `NEWEST_APPLIED` stays for the manifest and the check of Restore. `NEWEST_MIGRATION` stays only if Y46-2 is not taken.
+- What fails in the overlap: the old build could store a zip with old columns, name the new migration in it and count it as good. The owner stops the Instance before an update, or ignores the copy made in those minutes. If Y46-2 goes too, such a copy also counts as the copy of that day.
+- Needs a step first: none
+
+### Y46-2 The layout hash that starts a new Daily copy after an update
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. A copy of another hash does not count as today's copy, so the first tick after an update that changes one of them makes a new copy at once, and a run that another build opened ends as `replaced`.
+- Places: `src/features/backup/core/daily-copy.ts:69`, `:75`, `:80-81`, `:89` (`layout`); `src/features/backup/core/daily-copy-rules.ts:12`, `:16-18` (`NEWEST_MIGRATION`, `currentLayout`), `:35`; `src/features/backup/core/export-format.ts:137-141` (`buildLayout`, no other caller); `src/core/export-runs/export-state.ts:70-76` (`openedCopy`); `src/core/schema/export-tables.ts:44`; `docs/architecture/export-backup-and-restore.md`, The Daily copy, second bullet; `docs/guides/self-hosting.md:146` (the sentence on an update that changes the database); tests `test/daily-copy.test.ts:36-46`, `:97-99`, `test/daily-copy-races.test.ts:187-201`.
+- Proof: inside one build the hash is a constant, so `copy_layout = currentLayout` can be false only for a row of another build or for the value `""`. The tests reach the first case only by writing "of the build before" and "of the next build" by hand.
+- Keep: the meaning of `""`. The start of a Restore sets it (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112-117`), so that Settings shows no copy of the replaced library (`src/features/backup/core/daily-copy-status.ts:44`) and a new copy starts at once. A yes/no column is enough for that. Restore refuses a zip of another build by its own manifest check, which does not read this column.
+- What he loses: after an update with a migration the next copy waits up to 24 hours, and until then no copy in the bucket can be restored by the new build.
+- Needs a step first: the column changes form, so it belongs in the new baseline; convert the `exports` rows with it.
+
+### Y46-3 Doc: the null column and the Reddit value that stay in the schema
+- Kind: removal
+- What / which older thing it serves: the sentence "So `items.reading_progress` stays, always null, because a table CHECK names it, and the CHECK of `thread_comments` still names Reddit" justifies two leftovers of earlier builds (a stored reading position, and comments of Reddit threads).
+- Places: `docs/architecture/database-and-search.md:38`. What it keeps alive: `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67` (`items_read_at_end_check`); `src/core/schema/thread-tables.ts:63` (`["reddit", "x"]`, while `threads_source_check` at `:33` allows one source); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`.
+- Proof: no code in `src`, `web` or `extension` writes or reads `readingProgress` outside the schema, and an Export leaves it out. `test/restore-row-rules.test.ts:28` says the same: "no code writes the column and no Export holds it". The only reason given is the cost of rebuilding `items` in a migration, which a fresh baseline does not have. Commit 71e9f1fc wrote the sentence.
+- Keep: "Never rebuild `items`: the delete of the old table runs every cascade that hangs on it" is a fact about SQLite and serves any later migration.
+- Needs a step first: the new baseline and the one conversion of his databases.
+
+### Y46-4 Doc: "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: the section describes what breaks for the previous Worker while it still serves the migrated database, and the words "Until v1.0.0 a migration need not avoid that" announce that later migrations must.
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: it is only about two builds on one database. No code, check or other doc refers to the section (`git grep` finds only its heading). Today's rule is already that nothing avoids the window.
+- What the owner does instead: accept a short downtime, or stop the writers before a deploy with a migration.
+- Needs a step first: none
+
+### Y46-5 Doc: the rule that every migration opens with the four statements of `0008_highlight_note.sql`
+- Kind: removal, my choice
+- What / which older thing it serves: the rule makes each later migration refuse while a Restore of the previous build is unfinished, end the Exports that build started and empty its `library_changes`. It tells agents to write more support for runs of an older build.
+- Places: `docs/architecture/database-and-search.md:34`; the same demand in `docs/architecture/export-backup-and-restore.md`, Restore, the bullet "A migration that changes or deletes library rows starts with an insert into `guards`"; the pattern in `migrations/0008_highlight_note.sql:1-7`.
+- Proof: the statements act only on runs that existed before the migration, so a database that starts on today's build never needs them. The named file also disappears with the single baseline, and the rule then points at nothing.
+- What he loses: a later migration would no longer stop by itself during a Restore. He has to finish or cancel Restores and Exports before he updates.
+- Needs a step first: none for the doc. For the baseline itself, finish or cancel every Restore and Export first.
+
+### Y46-6 Doc: sentences about rows that an earlier rule wrote
+- Kind: removal, my choice
+- What / which older thing it serves: "Existing duplicates stay" (rows whose key came from an earlier `parseLink` or `catalogKey`) and "Stored parts keep the form they were written in, so a change to the folding or to the kinds of parts needs a rebuild of every Item" (search rows of an earlier folding).
+- Places: `docs/architecture/database-and-search.md:65` (third sentence part), `:54` (second sentence).
+- Proof: under one build every row is written by the rule that reads it. No code does either thing: the only rebuild of search rows runs for a Restore (`src/features/backup/core/restore-search.ts:16`).
+- Keep: that a Restore refuses a key that differs from `catalogKey(name)`, and that the case folding table is built again when Node moves to a newer Unicode version. Both are current behaviour or a current platform fact.
+- What he loses: a warning to whoever changes one of these rules after there is data.
+- Needs a step first: none
+
+### Y46-7 A patch release that refuses a migration
+- Kind: removal, my choice
+- What / which older thing it serves: no particular build. `patchBaseline`, `refuseMigrations` and the second half of `check` make sure that an Instance that follows an image tag such as `1.4` never meets a migration.
+- Places: `tools/release.ts:44-68`, `:116-122`, `:130` (", a patch of ... with no migration file changed since it"), `:164-176`; `PlanInput.fetchMissing` at `:34`; `tools/release-git.ts` `fetchTag`, `hasCommit`, `migrationChanges`, `MIGRATION_FILES` and `ReleaseTag.commit`, which only these paths use; `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: the repository has no `v*` tag, and `package.json:3` is 0.9.2, so `check` always returns at `:164-166` and `refuseVersion` accepts only 1.0.0 or its candidates. Nothing reaches the code before a release 1.0.1. Commit bef6b4c2 added it for that time.
+- What he loses: after v1.0.0, the promise that `1.4` is safe to follow rests on his care alone. The rest of `tools/release.ts` (one version for all files, no version at or below the newest tag) is the normal way to release and stays.
+- Needs a step first: none
+
+### Y46-8 Fallback face of Literata at weight 480
+- Kind: unsure
+- What / which older thing it serves: 480 was the body weight of the removed Style Ink and a weight of the removed Style Reading room.
+- Places: `design/system/styles/fallback-faces.css:145-155`.
+- Proof: at commit 5218ebc4 the weight 480 stood in `ink.css` (`--w-lede`, `--w-body`), `reading-room.css` (`--dw-soft`, `--w-lede`) and `library-reading-room.css`. Commit f2110d1e removed both Styles and left this face. No rule in `design` or `web/src` asks for 480 now.
+- Why unsure: Field sets quotes in Literata at 500 (`design/system/styles/field.css:61`, `:69`, used at `web/src/highlights/highlights-page.css:26-29`). The browser's weight matching gives 500 the 480 face. Without the block that text would take the metrics of the 400 face while the font loads. So either measure the face again at 500, or delete it and accept a slightly larger shift there.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/features/backup/core/daily-copy.ts:40`, `:55`: a copy that is `open` although its run ended is an upload that failed or was cancelled and may still arrive in the bucket.
+- `src/features/backup/core/daily-copy.ts:71` `failure <> 'replaced'`: today's build writes `replaced` itself when the bucket was changed or removed during a run (`export-job.ts:96-97`), and a return to that bucket then starts a copy at once.
+- `src/features/backup/core/daily-copy-status.ts:56` `finishedAt ?? createdAt` and `daily-copy.ts:94` `url !== null`: never take the second path for a stored copy, but the columns are null for other rows of the same table, so the types need them.
+- `src/features/backup/core/daily-copy-status.ts:16-25`: every listed failure can end a Daily copy today; `cancelled` comes from the start of a Restore.
+- `src/features/ai/core/bot-verify-task.ts`: besides the release wake it serves Verify and the test task of Bot setup. The wake itself is the normal way the bot learns of an update.
+- `src/features/item/core/article-images.ts:190-210` `savedImages`: keeps a picture that is already stored when a refresh of the same Item cannot load it.
+- `src/features/item/core/article-images.ts:47` `pictures?`: articles have no author pictures, X threads have them.
+- `tools/release.ts:82-87`, `:164` `FIRST_STABLE`: the first stable release is still ahead, and the Extension can go to the stores alone before it (`tools/extension-alone.ts:20`).
+- `tools/release.ts:131`: tells the person who releases that the bot keeps its own number, which is true today.
+- `web/src/store/view-text.ts:19` `all: ""`: the type needs a text for each View, and an unfiltered View "All" without rows is the empty library.
+- `extension/lib/config.ts:29` `redirect`: the address check asks for `manual`, the save keeps `error`.
+- `bot/setup.md:14` "The template carries no routine": true of today's template and the reason why setup creates both.
+- `bot/setup.md:12` `alerted-not-configured`: today's skill writes that file (`bot/skills/threadsift/SKILL.md:38`).
+- `test/x-withdraw-marks.test.ts:30-42` `slice`, `ids`, `refreshed`, `reservedMicros`: columns of `x_checks` that the Daily check writes and uses today.
+- `docs/architecture/database-and-search.md:64` `items_id_source`: the composite foreign keys of the thread tables use it (`src/core/schema/thread-tables.ts:29-32`, `:59-62`).
+- `docs/architecture/web-app.md:12` first session read: a Restore in another tab of the same build is a real race.
+
+## Files
+
+All under `~/.cache/threadsift-compat/src/`:
+
+- ~/.cache/threadsift-compat/src/tools/release.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/database-and-search.md: read
+- ~/.cache/threadsift-compat/src/web/src/store/view-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/OwnerKeySection.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenList.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-two-links.json: read
+- ~/.cache/threadsift-compat/src/design/system/styles/fallback-faces.css: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-status.ts: read
+- ~/.cache/threadsift-compat/src/test/guard-lint.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-short.json: read
+- ~/.cache/threadsift-compat/src/web/src/settings/LookSection.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/highlights-page-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-blocks.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-task.ts: read
+- ~/.cache/threadsift-compat/src/test/claim-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-return-focus.ts: read
+- ~/.cache/threadsift-compat/src/bot/setup.md: read
+- ~/.cache/threadsift-compat/src/test/topic-list.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/repository.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/web-app.md: read
+- ~/.cache/threadsift-compat/src/web/src/base/field-voice-context.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-marks.test.ts: read
+- ~/.cache/threadsift-compat/src/test/fitted-digest.test.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/options/settings-section.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-http.ts: read
+- ~/.cache/threadsift-compat/src/test/given-element.ts: read
+- ~/.cache/threadsift-compat/src/tools/worker-headers.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/sweep-cleanups.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderDigest.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/look/LookNotes.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/app/use-root.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-revoke.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/known-items.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/config.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/article-images.ts: read

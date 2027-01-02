@@ -1,0 +1,161 @@
+### Y38-1 Restore through the last two-form Digest build
+- Kind: removal
+- Remove the pinned image and Worker instructions for restoring a zip made before the single Digest format.
+- Places: docs/guides/self-hosting.md:167, from “The last build” through “the same Worker.”
+- Proof: Commit 71e9f1fc added the detour through 0bc2eac0. A fresh Export cannot need that converter. The migration mismatch still fails at src/features/backup/core/restore-check.ts:52.
+- Needs a step first: Recover any needed pre-change zips with the matching build and convert those libraries before retiring that route. Verify a fresh Export restores before discarding any old copy.
+
+### Y38-2 Restore first, then upgrade
+- Kind: removal, my choice
+- Drop the general advice to save a build version and upgrade a restored library through later migrations. Retain the same-database requirement, empty library and bucket precautions.
+- Places: docs/guides/self-hosting.md:167, second sentence after the heading, starting at “so note”.
+- Proof: This is also a recovery strategy for future incompatible backups, separate from the pinned recipe. A single baseline cannot promise automatic conversion on update (roadmap.md:7). Losing the advice means the owner must arrange recovery of incompatible backups separately.
+- Needs a step first: Establish verified, restorable backups for every retained library on the new baseline.
+
+### Y38-3 Daily copy started immediately after a format change
+- Kind: removal, my choice
+- Remove the layout fingerprint as a scheduling key and the promise of an immediate copy after a database update. Preserve a mark for whether a copy belongs to the library after Restore.
+- Places: src/features/backup/core/daily-copy-rules.ts:4,12,16-17 (journal, NEWEST_MIGRATION, currentLayout), docs/guides/self-hosting.md:146 last sentence.
+- Proof: Commit 51d299ff introduced the hash to avoid waiting a day with only incompatible backups. Within one build the inputs at src/features/backup/core/export-format.ts:137 are fixed. The comparison at src/features/backup/core/daily-copy.ts:75 can use library membership instead. Restore clears the mark at src/core/export-runs/export-state.ts:112-116 and Settings reads it at src/features/backup/core/daily-copy-status.ts:44. Keep bucket, retry and age checks. Future format changes lose the automatic early copy.
+- Needs a step first: Finish or stop outstanding copies, distinguish incompatible and pre-Restore rows from usable ones during conversion, and make and verify a new copy. Remove the journal dependency only together with Y38-4 and Y38-5.
+
+### Y38-4 Another build taking over an unfinished Daily copy
+- Kind: removal
+- Drop the other-layout comparison in runWithCopyCheck, retaining rejection for a disabled or changed bucket and invalidated library.
+- Places: src/features/backup/core/daily-copy-rules.ts:30-38, especially line 35.
+- Proof: A different nonempty hash needs a different build (test/daily-copy-races.test.ts:187-200). The same build only opens with its own hash or clears it on Restore. Keep the replacement path at src/features/backup/core/export-job.ts:95-100 for current configuration changes. Without this check a successor could finish an incompatible zip.
+- Needs a step first: Drain or terminate pending copy runs and their jobs on the previous build. Stop its writers before switching.
+
+### Y38-5 Older Worker scheduling or certifying a copy after migration
+- Kind: removal
+- Remove DATABASE_IS_OF_THIS_BUILD from Daily copy scheduling and upload completion when deployment overlap ends.
+- Places: src/features/backup/core/daily-copy-rules.ts:12-14, src/features/backup/core/daily-copy.ts:73, src/features/backup/core/copy-upload.ts:48.
+- Proof: The runner applies this build’s migrations before work (src/targets/worker/migrate.ts:60-70). The older process in test/daily-copy-races.test.ts:205-212 would otherwise open a run or mark an uploaded zip good after another build changed the database. Keep rejection of mismatched Restore input and the upload’s own row and state checks.
+- Needs a step first: Stop old Instances, ticks and queue consumers, settle in-flight uploads and verify the database ledger matches the new baseline before enabling work. Avoid rolling back code alone against a newer database.
+
+### Y38-6 Missing journal tag
+- Kind: removal
+- NEWEST_MIGRATION can construct the literal filename `undefined.sql`.
+- Places: src/features/backup/core/daily-copy-rules.ts:12.
+- Proof: The imported journal is static and starts with a baseline (migrations/meta/_journal.json:4-10). Even the planned squash retains one entry. test/daily-copy.test.ts:36 checks against the actual files. If retaining this lookup, fail on an empty journal.
+- Needs a step first: none.
+
+### Y38-7 Optional signal for the Bot update read
+- Kind: removal
+- Remove the no-argument call form of fetchBotUpdate.
+- Places: web/src/settings/bot-update-api.ts:7.
+- Proof: Its sole registration requires AbortSignal at web/src/settings/settings-reads.ts:14-21,30-34. web/src/settings/use-settings-load.ts:39 passes it and web/src/base/loaded.ts:12 forwards it. Neither the route nor autoInstall depends on an omitted argument.
+- Needs a step first: none.
+
+### Y38-8 Empty tag aggregate fallback
+- Kind: removal
+- Drop the outer coalesce to '[]' in linkedTagIds.
+- Places: src/core/digest-state/digest-stored.ts:81.
+- Proof: SQLite json_group_array returns an empty array for zero rows. The aggregate query has no GROUP BY and always yields one row. Lines 87 and 91 already rely on that behavior. Preserve sorted IDs for the Related Items comparison at src/features/related/core/related-input.ts:51,70.
+- Needs a step first: none.
+
+### Y38-9 Digest predicates falling back to false
+- Kind: removal
+- Remove the two unreachable SQL zero alternatives in digestOn and digestStillOwed.
+- Places: src/core/digest-state/digest-stored.ts:32,77.
+- Proof: Both operands of each and/or are concrete SQL expressions. Drizzle 0.45.4 (package.json:42, installed drizzle-orm/sql/expressions/conditions.js:26-52) returns undefined only when no defined operands remain. Preserve the generation and marker predicates.
+- Needs a step first: none.
+
+### Y38-10 Export guard falling back to the ID or run alone
+- Kind: removal
+- Remove the ID-only alternative in atParts and the held-only alternative after constructing quiet.
+- Places: src/features/backup/core/export-checkpoint.ts:18,39.
+- Proof: Three eq expressions and the pair exists/notExists respectively always give Drizzle defined operands (same implementation as Y38-9). Keep the real quietAfter === null path at line 30 and both checks on the final pass.
+- Needs a step first: none.
+
+### Y38-11 Timeout guard without the job claim
+- Kind: removal
+- Drop the fallback to holds alone in timedOutTask.
+- Places: src/features/ai/core/bot-task-rows.ts:96.
+- Proof: src/core/jobs/job-rows.ts:73 and src/core/ai-tasks/ai-task-lifecycle.ts:138 both return SQL EXISTS expressions even when the eventual query is false. Drizzle cannot return undefined here (Y38-9). Preserve both predicates.
+- Needs a step first: none.
+
+### Y38-12 Null timeout predicate on an existing task
+- Kind: removal
+- Remove the inner coalesce to zero in latestTaskTimedOut. An absent task must still yield SQL NULL.
+- Places: src/features/ai/core/bot-task-rows.ts:46.
+- Proof: UNANSWERED tests non-null state and IS NULL. TIMED_OUT at src/features/ai/core/ai-task-progress.ts:53 can be unknown only for a failed task with no refusal. Failure writes supply a reason, preserve a report’s bot-error, or set abandoned (src/core/ai-tasks/ai-task-lifecycle.ts:79-84,122-132,150). The outer scalar query still distinguishes no task at src/features/x/core/x-intake-state.ts:9.
+- Needs a step first: Check existing failed intake rows for null refusal and resolve any such rows before switching.
+
+### Y38-13 Empty ordered change set
+- Kind: removal
+- Remove sequence’s fallback to empty before and writes arrays when there is no first step.
+- Places: src/core/library-hold/change.ts:71-75.
+- Proof: Every sequence call supplies named steps. Even the computed argument in src/features/item/core/pasted-item.ts:59 comes from queuedSteps returning created and queued at lines 105-115. An empty group maps zero times. Require a first step while retaining support for individual steps with empty arrays.
+- Needs a step first: none.
+
+### Y38-14 Missing X post offsets in the Markdown test
+- Kind: removal
+- Remove both zero defaults in the test’s slice call.
+- Places: test/joined-post.test.ts:50.
+- Proof: PlacedXPost requires numeric start and end at src/features/source/core/stored-thread.ts:15-16. Root, quote and follow-up producers supply both at src/features/x/core/x-joined-post.ts:187,229-230 and src/features/x/core/x-author-thread.ts:144-145. Commit d912940c removed support for unplaced posts.
+- Needs a step first: none.
+
+### Y38-15 Missing parse root in the joined-post test
+- Kind: removal
+- Replace the fallback to an empty list for a missing root or its children with an assertion.
+- Places: test/joined-post.test.ts:78,82.
+- Proof: src/core/kernel/markdown-images.ts:86-89 parses Markdown into a root with children. src/core/contract/tree-nodes.ts:10-14 always visits that root first. Even an empty document has a children array. Keep the recursive leaf default at line 54.
+- Needs a step first: none.
+
+### Y38-16 Unread Export test result
+- Kind: removal
+- Stop returning changes from exportChanging. Keep its local counter.
+- Places: test/export-change-run.ts:62.
+- Proof: test/export-changes.test.ts:65,120,128,140,150 reads tails or status or uses readyEntries, which takes only id and status at test/export-change-run.ts:70. The other callers at test/export-refused-records.test.ts:98, test/exported-tables.test.ts:93 and test/highlight-note.test.ts:240 use only those same fields. The counter still gates the mock at line 43.
+- Needs a step first: none.
+
+## Looked old but stays
+- src/targets/worker/migrate.ts:22-26,50-67 keeps the cf ledger, timestamp for tools/live-deploy.sh:74, same-build isolate race and ordered runner. Squash the SQL chain separately.
+- src/core/digest-state/digest-stored.ts:23-73 protects against inconsistent restored generations (test/served-reads.test.ts:118) and retains older Digests during refresh (src/features/x/core/x-check-refresh.ts:60).
+- src/core/schema/library-change-tables.ts:10,20 supports table and sequence range reads at src/features/backup/core/export-pages.ts:137 and Restore conflict handling at src/features/backup/core/restore-changes.ts:124.
+- src/features/ai/core/bot-task-rows.ts:30,60 distinguishes CLI work and jobless verification (src/features/ai/core/ai-tasks.ts:58 and src/features/ai/core/bot-task-start.ts:40).
+- src/features/x/core/x-check.ts:23,27 resumes current manual and scheduled work after a time limit or interruption.
+- tools/screenshots/session.ts:24-27 seeds the settings cache and pending shared choices, both read by the current web app (web/src/look/look-storage.ts:39,105-110).
+- docs/guides/self-hosting.md:179,234,242 covers a missed deploy flag, custom names selectable on a fresh checkout (cloudflare.config.ts:20-21), and a deploy-button copy missing the workflow (3454599e). None requires an old build.
+- test/item-file-places.test.ts:71-89 covers direct saves, remapped Restore objects and missing files within one build.
+- test/item-detail-edits.test.ts:194,226 and test/pasted-text.test.ts:128,137,186 cover delayed answers, concurrent tabs and retries on one build.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-rules.ts
+- read ~/.cache/threadsift-compat/src/test/token-budget-settings.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/MarkdownTree.tsx
+- read ~/.cache/threadsift-compat/src/test/item-detail-edits.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/bot-update-api.ts
+- read ~/.cache/threadsift-compat/src/docs/guides/self-hosting.md
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-stored.ts
+- read ~/.cache/threadsift-compat/src/src/targets/worker/migrate.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cell-schemas.ts
+- read ~/.cache/threadsift-compat/src/test/x-oembed/status-403.json
+- read ~/.cache/threadsift-compat/src/web/src/library/waiting-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/LoadingFilters.tsx
+- read ~/.cache/threadsift-compat/src/tools/screenshots/session.ts
+- read ~/.cache/threadsift-compat/src/docs/guides/install-with-an-agent.md
+- read ~/.cache/threadsift-compat/src/web/src/library/service-text.ts
+- read ~/.cache/threadsift-compat/src/src/http/method-refusals.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/reader-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/WebhookForm.tsx
+- read ~/.cache/threadsift-compat/src/src/core/schema/library-change-tables.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/SkipButton.tsx
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/passkey-site.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-save.ts
+- read ~/.cache/threadsift-compat/src/test/item-file-places.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-service-trouble.ts
+- read ~/.cache/threadsift-compat/src/test/pasted-text.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/SettingsPage.tsx
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/revision-findings.ts
+- read ~/.cache/threadsift-compat/src/src/targets/worker/page-reader.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/lint/require-tsconfigs.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/serial-queue.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/HelpTip.tsx
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-checkpoint.ts
+- read ~/.cache/threadsift-compat/src/test/export-change-run.ts
+- read ~/.cache/threadsift-compat/src/test/joined-post.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/library-hold/change.ts

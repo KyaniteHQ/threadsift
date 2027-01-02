@@ -1,0 +1,143 @@
+# Y02
+
+Paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y02-1 Migration 0002_one_digest
+- Kind: removal
+- What / which older thing it serves: The whole file converts a library from before 30 December 2026: Reddit texts, Digest summaries, reading progress, removed Providers, Proposals, Pins, Topic pages, the Log, the Vault and the Reddit account. A fresh database only builds those things in 0000 to drop them here.
+- Places: `migrations/0002_one_digest.sql:1-222`, its entry at `migrations/meta/_journal.json:23`, its test `test/one-digest-migration.test.ts`. Pure data conversion or cleanup: lines 1-11, 95-107, 147-161, 210-212, 222. The rest is schema that belongs in the baseline.
+- Proof: On empty storage every UPDATE and DELETE in it on library data matches nothing. The final tables, triggers and indexes are all in the schema files and the newest snapshot, so one baseline gives the same result. Roadmap item 1 plans that baseline.
+- Needs a step first: Update every Instance past this migration (today's build applies it at start), then make the baseline and rewrite the migration records of each database. Make a fresh Export and prove that it restores before throwing the old one away.
+
+### Y02-2 Column default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The default filled the new column for Digests that existed before 0002 added it.
+- Places: `migrations/0002_one_digest.sql:206`; `src/core/schema/digest-tables.ts`, `fromComments ... .default(sql`'[]'`)`
+- Proof: The only insert of a Digest in `src` is `digestReplaced` (`src/core/digest-state/digest-stored.ts`), and it always passes `fromComments`. With the default removed in a copy, the type check finds no error in `src`, only in three tests that leave the field out: `test/digest-state.test.ts:50`, `test/guarded-delete-writes.test.ts:74`, `test/made-picture.test.ts:151`. Tests with raw SQL inserts without the column need it too (for example `test/digest-placed.test.ts:28`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`). I did not run a Restore without the default.
+- Needs a step first: none of its own; do it in the baseline of Y02-1.
+
+### Y02-3 Column default `'en'` of `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: The default filled the new column in the one row that older databases already had.
+- Places: `migrations/0002_one_digest.sql:93`; `src/core/schema/ai-settings-tables.ts:55`; the seed `migrations/0000_library.sql:1612`
+- Proof: No code in `src` inserts into this table; the row comes only from the seed in the migration. Once the baseline seeds `(id, revision, language)` with `'en'`, nothing uses the default. `test/restore-worker-fixtures.ts:26` inserts without the column and has to name it. Keep the constant `DEFAULT_READING_LANGUAGE`: the sample Digest task uses it (`src/core/compose/bot-kinds.ts:16`).
+- Needs a step first: none of its own; the baseline must write the language in the seed, otherwise a fresh install fails.
+
+### Y02-4 CHECKs hidden in column types because of `ALTER TABLE ... ADD`
+- Kind: removal
+- What / which older thing it serves: SQLite cannot add a table CHECK to an existing table, so these CHECKs sit inside the data type of a `customType` column, in the form that `ADD` accepts. That form serves only databases that already had the table.
+- Places: `migrations/0002_one_digest.sql:27`, `:93`, `:206`; `src/core/schema/job-tables.ts` (`attemptSuppliedColumn`); `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`); the constraint text in `fromCommentsColumn` of `src/core/schema/digest-tables.ts`
+- Proof: `b18827cf` added `attempt_supplied` with `ALTER TABLE jobs ADD`, and 0002 added the other two the same way. In a baseline each is a normal column with a `check(...)` in the table's list, like the CHECKs beside it. The rules themselves stay, and so do `toDriver` and `fromDriver` of `fromCommentsColumn`, which today's code uses.
+- Needs a step first: none of its own; do it in the baseline of Y02-1. A later step should look for the same form in the other schema files.
+
+### Y02-5 `authors` is optional in `StoredThread`
+- Kind: removal
+- What / which older thing it serves: The optional field served threads without author sources. Every thread now comes from the X parser, which always sets it; Reddit threads are no longer stored since `1a54df54`.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`); the two defaults for its absence, `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`) and `src/features/item/core/x-author-rows.ts:13` (`authors = []`)
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`) is the only place that builds a `StoredThread`, and it always sets `authors`. With the field required and both defaults removed in a copy, the type check finds no error from it in `src`, `test` or `tools`. I did not establish which earlier thread first lacked the field.
+- Needs a step first: none
+
+### Y02-6 Executor check in `intakeOf`
+- Kind: removal
+- What / which older thing it serves: A second check behind the credential check. Its condition cannot be true for any task that today's build writes.
+- Places: `src/features/ai/core/bot-answer.ts:46` (`task.executor !== GROK_BOT_EXECUTOR`) and its import at `:4`
+- Proof: The route gets its task from `callbackTaskOf` (`src/features/ai/core/callback-credential.ts:45-50`), which finds it only by `callback_hash`. Only `startBotTask` inserts a hash, always with the Grok Bot executor (`src/features/ai/core/bot-task-start.ts:85-88`); a CLI task gets `null` (`src/features/ai/core/ai-tasks.ts:58-61`). Without the check the type check has no error there and `test/bot-task-route.test.ts` passes. Keep `kind === null` and the answer `unsupported`: a bot that posts the answer of an X intake task to this route reaches them.
+- Needs a step first: none
+
+### Y02-7 `EMBEDDED_JOB_ID` in the job counter after a Restore
+- Kind: removal
+- What / which older thing it serves: It reads the highest job id out of the names of the restored files. It was the only source before `47cd2d3c` gave each restored file a row in `item_file_objects`; since then `mappedJobId` reads the same ids there.
+- Places: `src/features/backup/core/restore-sequences.ts:9`, `:48`; `src/features/backup/core/named-files.ts:12` (and `FOLDER` above it, which only it uses)
+- Proof: The files phase walks every named file (`src/features/backup/core/restore-files.ts`, `filesUnit`). Each one is either reserved in `item_file_objects` under the same key, or missing. A missing one loses its name in the row (`namedFilesMissing`, `src/features/item/core/item-rows.ts:30-44`). So at the finish no restored row names a file that the mapping of this run lacks, and `mappedJobId(restoreId)` is at least as high. Keep `mappedJobId`: without it a new job could make a file name that the mapping still sends to a restored file. This is from reading the code; I ran no Restore without it.
+- Needs a step first: none
+
+### Y02-8 `cookie` in the outside server of the tests
+- Kind: removal
+- What / which older thing it serves: It recorded the `reddit_session` cookie of the connected Reddit account, which `1a54df54` removed.
+- Places: `test/outside-server.ts:10`, `:34`
+- Proof: `3496d3b6` added it for the assertion `cookie: reddit_session=...`; that assertion left with `1a54df54`. No test reads it: the type check has no error without it. `authorization` beside it stays, `test/github-answers.test.ts:148` reads it.
+- Needs a step first: none
+
+### Y02-9 `delete from grok_bot_settings` in the Provider test
+- Kind: removal
+- What / which older thing it serves: It cleared what earlier cases of the same `describe` had saved. Only one case is left.
+- Places: `test/grok-bot-provider-save.test.ts:23`
+- Proof: `beforeAll` starts a fresh Instance and saves Claude Code, so the table is empty when the line runs. The test passes without it. This is a leftover of a test, not support for an older build.
+- Needs a step first: none
+
+### Y02-10 The check that a migration runs after the build
+- Kind: removal, my choice
+- What / which older thing it serves: The rule keeps the previous Worker on a schema that it knows when the next build fails. It protects only an older build that is still running.
+- Places: `tools/checks/automation.ts:23-26` (`PLACED_BUILD`, `MIGRATION`), `:99-131` (`commandsOf`, `withoutRemarks`, `unitsOf`, `earlyMigrations`), `:226`, and `RUNS_COMMANDS` at `:12-18`; its cases in `test/check-automation.test.ts`; the sentence in `docs/architecture/development-environment.md:33`
+- Proof: Today's Worker applies its own migrations before its first request. The live deploy migrates first only "because its rollback must know the time of the last migration" (`docs/architecture/decisions-and-evidence.md:104`, `tools/live-deploy.sh:54`). So the check guards a step that only the automatic rollback needs. It goes only together with `cf d1 migrations apply` and the rollback part of `tools/live-deploy.sh`; while that step stays, keep the check. He loses the automatic return to the earlier Worker when a live deploy fails. The other two checks in the file (secrets, private files) stay, and `WORKFLOW` with them.
+- Needs a step first: decide whether the live deploy keeps its automatic rollback
+
+### Y02-11 Zip forms that the Export never writes
+- Kind: unsure
+- What / which older thing it serves: The Restore reader also takes folder entries, 64-bit entry sizes and a comment at the end of the zip. I found no older Export that wrote them; they look like tolerance for a zip that another program packed again.
+- Places: `src/features/backup/core/zip-directory.ts:89` (folder entries), `:117-129` and `:139` (64-bit sizes), `:20` and `:63-81` (search for an end record before a comment); `src/features/backup/core/restore-record-entries.ts:15-17` (`isFolderEntry`), used at `src/features/backup/core/restore-check.ts:127`
+- Proof: The writer makes only file entries, a 64-bit field only for the offset (`src/features/backup/core/zip.ts:102-135`), and no comment (`:172-198`). But an owner who unpacks an Export and packs it again without compression can produce the first form today, and some zip programs the other two. No guide I searched promises that this works. Without these parts such a zip is refused as `bad-entry-name` or `not-a-zip`. The 64-bit offset and the 64-bit end records stay, a large Export needs them.
+- Needs a step first: decide whether a zip that was packed again must restore
+
+### Y02-12 Answer for a task whose stored context does not parse
+- Kind: unsure
+- What / which older thing it serves: A Grok Bot task that an earlier build started, whose stored `context` has another shape than today's schema.
+- Places: reached through `src/features/ai/core/bot-answer.ts:54-56`; the code is outside the share: `src/features/ai/core/bot-task-answering.ts:59` (`context: unreadable`) and the `null` of `describe` in `botAnswering`, which `src/features/ai/core/ai-task-read.ts:32-34` turns into `unsupported`
+- Proof: The context is written with `JSON.stringify` from the same type that is read back (`src/features/ai/core/bot-task-kind.ts:34`), so today's build always reads its own. What is left is a task open during an update, or a damaged row. I did not check whether a value can pass the type and still fail the schema. If it goes, a parse that throws is enough.
+- Needs a step first: let open Grok Bot tasks finish, or stop the Instance, before an update
+
+## Looked old but stays
+- `src/features/ai/core/bot-answer.ts:46` `kind === null`: the answer of an X intake task posted to the wrong route.
+- `src/features/ai/core/bot-answer.ts:54` `task.context ?? ""`: a verification task has no context (`bot-verify-task.ts:20`).
+- `src/features/ai/core/bot-answer.ts:87` `task.jobId === null`: verification and test tasks have no job.
+- `src/core/schema/tidying-tables.ts:13` `caller` null: the Instance's own daily run; a name marks a change by an agent.
+- `src/core/schema/tidying-tables.ts:42` index on `item_id`: used when an Item is deleted and by `tidiedItemDropped`.
+- `src/features/backup/core/restore-sequences.ts:41` check for a known table: refuses odd names in an uploaded manifest.
+- `src/features/backup/core/restore-sequences.ts:23-35` second insert: a fresh database has no counter row until the first insert.
+- `src/features/backup/core/export-change-files.ts:49` null key: only the type allows it, the column is null for an image that was not stored.
+- `src/features/reddit/core/oembed-details.ts:15-16` optional fields: Reddit's answer is outside input.
+- `src/targets/shared/origin-fetch.ts`: Cloudflare's current 530 page.
+- `web/src/settings/use-restore.ts:273` `useUploadOfEarlierVisit`: the owner left Settings and came back during an upload.
+- `web/src/settings/use-restore.ts:158-166` other database name: a Restore replaces the library while a tab is open.
+- `web/src/settings/use-ai-form.ts:28`, `:67` empty lists: `levels` and `answeredBy` are absent for some Providers today.
+- `extension/lib/save-state-facts.ts`: each state is still set by `save.ts`, `save-request.ts`, `refusal.ts` or `instance-call.ts`; `saved-link` is the current Reddit save.
+- `extension/store-public-key.pem`: `tools/extension-files.ts:38` uses it for the signed Chrome upload.
+- `src/features/ai/core/ai-kind-model.ts` optional `refused`, `started`, `startsWhile`: the Digest kind uses the first two, the tidy kind the third.
+- `test/x-oembed/link-and-hashtags.json`: used by `test/x-oembed-fixtures.ts:100`.
+
+## Files
+- read: `~/.cache/threadsift-compat/src/test/restore-upload.test.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/ai/core/bot-answer.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/kit/InternalLink.tsx`
+- read: `~/.cache/threadsift-compat/src/src/features/digest/core/digest-task.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/source/core/stored-thread.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/backup/core/restore-sequences.ts`
+- read: `~/.cache/threadsift-compat/src/test/outside-server.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/library/LibraryMasthead.tsx`
+- read: `~/.cache/threadsift-compat/src/web/src/look/LookPanel.tsx`
+- read: `~/.cache/threadsift-compat/src/web/src/app/ui-notes.tsx`
+- read: `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-model.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/schema/x-settings-tables.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/fetch/core/page-answer.ts`
+- read: `~/.cache/threadsift-compat/src/tools/checks/automation.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/backup/core/zip-directory.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/use-restore.ts`
+- read: `~/.cache/threadsift-compat/src/tools/extension-chrome-save.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/x/core/x-redigest.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/SettingsColumns.tsx`
+- read: `~/.cache/threadsift-compat/src/src/core/schema/tidying-tables.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/paste/batch-api.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/reader/ReaderUnread.tsx`
+- read: `~/.cache/threadsift-compat/src/test-worker/built-worker.test.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/use-ai-form.ts`
+- read: `~/.cache/threadsift-compat/src/src/targets/shared/origin-fetch.ts`
+- read: `~/.cache/threadsift-compat/src/migrations/0002_one_digest.sql`
+- read: `~/.cache/threadsift-compat/src/src/features/reddit/core/oembed-details.ts`
+- read: `~/.cache/threadsift-compat/src/test/job-fixtures.ts`
+- read: `~/.cache/threadsift-compat/src/test/x-daily-check.test.ts`
+- read: `~/.cache/threadsift-compat/src/extension/store-public-key.pem`
+- read: `~/.cache/threadsift-compat/src/test/grok-bot-provider-save.test.ts`
+- read: `~/.cache/threadsift-compat/src/test/x-oembed/link-and-hashtags.json`
+- read: `~/.cache/threadsift-compat/src/test/codex-outcome.test.ts`
+- read: `~/.cache/threadsift-compat/src/extension/lib/save-state-facts.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/backup/core/export-change-files.ts`

@@ -1,0 +1,144 @@
+### Y25-1 Grok CLI photo placeholder
+- Kind: removal
+- Drop special treatment of literal "(No text content)" on posts, quoted posts and author replies with photos.
+- Places: src/core/contract/x-images.ts:15,59–63 NO_TEXT and withoutPlaceholder, src/features/x/core/x-replies-ranked.ts:171,175,179.
+- Proof: The docs removed in 4f97f244 identify this as the CLI's placeholder. c8dedb30 removed that reader. Today's bot sends empty text after removing media links (bot/skills/threadsift/SKILL.md:74) and the API strips those links directly (src/features/x/core/x-api-posts.ts:211–224). A current author could literally write those words, in which case stripping them loses real content.
+- Needs a step first: Finish or reissue any pending CLI reads before retiring their normalization.
+
+### Y25-2 Grok CLI reply exclusion
+- Kind: removal
+- Drop the same sentinel comparison from reply ranking. Keep the empty-text check.
+- Places: src/core/contract/x-images.ts:15, src/features/x/core/x-replies-ranked.ts:6,23–25.
+- Proof: 4f97f244's deleted ranking notes explicitly name the CLI. After c8dedb30 neither current reader produces that sentinel for an empty reply (Y25-1). The comparison also discards a real reply containing exactly that sentence.
+- Needs a step first: Same as Y25-1.
+
+### Y25-3 Saved date on each Highlights item
+- Kind: removal
+- Retire the assertion and test wording that require the Item's saved date on the Highlights list.
+- Places: test/highlights-page.test.ts:72,91–100, src/core/contract/highlights-page-contract.ts:19, src/features/item/core/highlights-page.ts:143,162, src/features/item/http/highlights-page-route.ts:26, test/highlights-paging.test.ts:27.
+- Proof: 5218ebc4 removed the Highlights SavedTime display. The current group uses id, topic color, image, title and source (web/src/highlights/HighlightGroups.tsx:17–25). No in-tree client uses this saved date. Keep the source and id assertions and the actual Item timestamp.
+- Needs a step first: Update the response schema and callers together, reload old tabs and update any owner scripts using this token-readable route.
+
+### Y25-4 Entry date sent beyond Highlights pagination
+- Kind: removal
+- Remove the date from each outgoing entry after generating the cursor. Preserve the newest-first test and cursor date.
+- Places: test/highlights-page.test.ts:72–86, src/core/contract/highlights-page-contract.ts:25, src/features/item/core/highlights-page.ts:164,171–175, test/highlights-paging.test.ts:20.
+- Proof: 5218ebc4 removed the entry time from HighlightEntry. web/src/highlights/HighlightEntry.tsx:18–63 uses the passage, note, location and found flag. The server still sorts and forms the next cursor with the date, so paginate the dated rows before projecting them for the wire.
+- Needs a step first: Coordinate as in Y25-3.
+
+### Y25-5 Paste title's unused CSS class
+- Kind: removal
+- Remove only className="ps-item".
+- Places: web/src/paste/PasteCard.tsx:115.
+- Proof: The sole tracked occurrence is the producer. web/src/paste/paste.css:155 styles the paragraph via its parent. Keep the title paragraph.
+- Needs a step first: none
+
+### Y25-6 Listbox selector
+- Kind: removal
+- Remove the explicit listbox arm of PANEL_SELECTOR.
+- Places: web/src/kit/panel-dom.ts:14.
+- Proof: No web component emits that role. web/src/kit/PlainSelect.tsx:39 and web/src/settings/AiProviderFields.tsx:44 use native selects, whose implicit roles cannot match an attribute selector. Keep menu and dialog for the Base UI popups (web/src/frame/Menu.tsx:122 and web/src/kit/Dialog.tsx:23).
+- Needs a step first: none
+
+### Y25-7 Focus fallback for the former Instance menu
+- Kind: removal
+- Remove FIRST_CONTROL and its final link/button lookup.
+- Places: web/src/kit/panel-dom.ts:22,125–129.
+- Proof: 5218ebc4 removed the navigation menu's .st-body. Only web/src/look/LookPanel.tsx:50,72–78 uses usePanel. Its body contains style and setting radios, with Reset outside the body. Neither a link nor a button can be selected there. Keep keyed and checked-radio focus.
+- Needs a step first: none
+
+### Y25-8 Bodyless Look panel
+- Kind: removal
+- Drop the paths for a mounted panel with no body. Require the body once the panel exists.
+- Places: web/src/kit/panel-dom.ts:117–119,131,171–173.
+- Proof: web/src/look/LookPanel.tsx:59–80 renders dialog and body together unconditionally while open. web/src/kit/use-panel.ts:114–130 installs the effect after commit and aborts it on cleanup. Deferred setup checks abort and focus recovery requires an open dialog. Keep lifecycle checks.
+- Needs a step first: none
+
+### Y25-9 Comment folding without Markdown
+- Kind: removal
+- Remove the two fallbacks to measuring and observing the outer box when it lacks a Markdown child.
+- Places: web/src/reader/comment-fold.ts:12,34.
+- Proof: The only caller renders PostTextView inside that box unconditionally (web/src/reader/KeptComment.tsx:49,65–72). web/src/reader/post-text-module.tsx:36–46 suspends until loaded and web/src/reader/PostText.tsx:55 renders the md root. The layout effect runs after commit. Keep the check for an unmeasurable line height.
+- Needs a step first: none
+
+### Y25-10 Comment outside the Reader
+- Kind: removal
+- Remove the window-height alternative for an attached comment with no reader slot.
+- Places: web/src/reader/comment-fold.ts:16.
+- Proof: web/src/reader/ReaderPane.tsx:46–55 wraps the Reader in the slot. The only path through web/src/reader/ReaderContent.tsx:80, web/src/reader/ReaderOriginal.tsx:99 and web/src/reader/Comments.tsx:31 renders KeptComment inside it. The late fonts callback can still run after unmount (web/src/reader/comment-fold.ts:36–40), so ignore detached measurements safely.
+- Needs a step first: none
+
+### Y25-11 Unread error text in the internal bot answer
+- Kind: removal
+- Drop StoredAnswer's internal error text and the route's copy of body.error. Keep the wire error arm and its validation.
+- Places: src/features/ai/core/bot-answer.ts:31,48–52, src/features/ai/http/ai-task-routes.ts:87.
+- Proof: The sole caller has already validated the nonempty bounded string. Intake checks only the discriminant, logs identifiers and passes the task and time to reportedWrites (src/features/ai/core/bot-task-rows.ts:69–75). No consumer takes the copied string.
+- Needs a step first: none
+
+### Y25-12 Impossible empty Related job condition
+- Kind: removal
+- Remove the zero-SQL fallback while keeping a required SQL predicate.
+- Places: src/features/related/core/related-after-digest.ts:23.
+- Proof: Drizzle's and returns undefined only for zero defined operands (node_modules/drizzle-orm/sql/expressions/conditions.js:26–36). Equality, firstOfText at line 16 and providerSet (src/core/kernel/provider-saved.ts:14–16) all supply SQL even when no row matches. Use a definite conjunction such as onlyWhen (src/core/kernel/sql-expressions.ts:58).
+- Needs a step first: none
+
+### Y25-13 Rehearsing a reverse migration
+- Kind: removal, my choice
+- The optional rollback SQL rehearsal compares the migrated copy after reversal to its former schema, rows, migration ledger and counters.
+- Places: tools/checks/migration-compare.ts:1,16,66–77,171–212, tools/checks/migration-dry-run.ts:104.
+- Proof: Only an explicit rollback file invokes this path. With one baseline there is no prior Threadsift schema to return to. Removing it loses the ability to check a future downgrade script against a copy (docs/architecture/ci-releases-and-rollback.md:73,192). The forward comparison remains useful for baseline conversion and ordinary migration checks.
+- Needs a step first: Finish any rollback rehearsals needed for the owner's conversion, verify the fresh Export restores and retire the optional flag and guide together.
+
+## Looked old but stays
+- src/core/library-hold/library-identity.ts:16–33 allows current agent tokens to omit the library identity. A missing session header becomes an empty string instead (src/http/route-input.ts:21–22).
+- web/src/data/library-entries.ts:4–33 distinguishes current fingerprints across a Restore or sign-out (web/src/data/library-switch.ts:15–18,39).
+- test/x-left-out-posts.test.ts:55–75 exercises successive saves of the same post. A newer Digest or surviving Highlight can change what must be withdrawn.
+- src/features/x/core/x-check-view.ts:25–50 maps a claimed run to active progress. web/src/settings/x-check-line.ts:21–24,40–53,64 and web/src/settings/XCheckPanel.tsx:75–84 use run details and both cost estimates.
+- src/features/ai/core/bot-answer.ts:46,54,73,87 keeps unsupported-task refusal and jobless verification. src/features/ai/core/bot-task-start.ts:40–46 and src/features/ai/core/bot-verify-task.ts:20 create current samples without jobs or context.
+- src/features/ai/core/ai-run.ts:23 permits a failed CLI version probe (src/targets/node/claude-code.ts:259–266).
+- src/core/digest-state/supplied-digest.ts:94 normalizes optional comment IDs on current caller-supplied Digests (src/core/contract/digest-schema.ts:27–31).
+- docs/related-items.md:3–5 and test/bot-task-answer.test.ts:32–52 distinguish stale in-flight picks from retained links after digesting unchanged text.
+- design/system/styles/stroke-3.svg:1 is selected by design/system/styles/marker.css:164.
+- tools/extension-store-error.ts:23–75 handles distinct external store and OAuth responses.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/x-left-out-posts.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/library-hold/library-identity.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/PasteCard.tsx
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-view.ts
+- read ~/.cache/threadsift-compat/src/test/reading-fixtures.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/unavailable.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/loaded.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/capped.ts
+- read ~/.cache/threadsift-compat/src/design/system/styles/stroke-3.svg
+- read ~/.cache/threadsift-compat/src/tools/checks/migration-compare.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/library-entries.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/DailyCopyBlock.tsx
+- read ~/.cache/threadsift-compat/src/test/bot-task-answer.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-two-links.json
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-run.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/supplied-digest.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/provider-saved.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/comment-fold.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/sql-expressions.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/thread-rows.ts
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/GrokBotFields.tsx
+- read ~/.cache/threadsift-compat/src/test/highlights-page.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/panel-dom.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ping.ts
+- read ~/.cache/threadsift-compat/src/test/pasting-tab.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/filters.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/search-part-facts.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/MessageStack.tsx
+- read ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-state.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/PageGhost.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderContent.tsx
+- read ~/.cache/threadsift-compat/src/tools/social-preview/build.ts
+- read ~/.cache/threadsift-compat/src/docs/related-items.md
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-read.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-images.ts
+- read ~/.cache/threadsift-compat/src/src/features/related/core/related-after-digest.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-answer.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-store-error.ts
+- read ~/.cache/threadsift-compat/src/test/token-use.test.ts

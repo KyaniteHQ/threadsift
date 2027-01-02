@@ -1,0 +1,48 @@
+New removals: 0, new places or corrections: 1, new unsure: 0, new stays: 1
+
+# T30 AI server parts and test leftovers: results of hunt round 7, part b
+
+Checked by reading the code at d87f10a4 and the known entries. Nothing was run.
+
+## Covered
+- Y10-8 -> T30-12 (change in v5: `deadlineMs` of `readyExport`)
+- Y18-12 -> T30-12 (change in v5: `device` of `added`)
+- Y21-1 -> T30-14 (`:166` is only the count that the corrected answer then reaches; it needs no edit)
+- Y21-12 -> T30-15 (change in v4: `own` of `childNetworkEnvironment`)
+- Y22-17 -> R5-T30-102 (stays: the check narrows an indexed read; `tools/release.ts:199` only opens the same statement)
+- Y23-17 -> R5-T07-9, R5-T22-1 and R5-T28-2 (stays: the default narrows a split part)
+- Y27-7 -> T30-15 (changes in v2 and v4) and T11-1, which removes the rule as a whole
+- Y29-5 -> T30-12 (change in v5: `answer` of `readAndDigested`)
+- Y29-7 -> T30-12 (change in v5) for `stdout`; the rest is the change below
+- Y29-8 -> T30-12 (change in k6: `createdAt` of `post`)
+- Y29-9 -> T30-12 (change in v3/T22: `nextToken` of `searchPage`)
+- Y29-10 -> T30-12 (change in v3/T22: `quotes` of `reads`)
+- Y29-11 -> T30-12 (change in v3/T22: `size` in `searches`)
+- Y29-12 -> R2-T30-1 (which removes the whole column, also for Related picks and in `test/related-pick-tasks.ts`)
+- Y30-6 -> T30-12 (change in v3: `jumpToComments`)
+- Y30-11 -> T30-12 (`supplied`)
+- Y31-10 -> T30-12 (change in v5: `env` of `opened`)
+- Y31-11 -> T30-12 (change in k6/T22: the null default of `sent`)
+- Y38-15 -> R6-T12-8 (stays: direct reads of the tree root fail the type check)
+- Y41-2 -> T30-12 (change in v5: `headers` of `batch`)
+- Y41-9 -> R5-T30-103 (which leaves these defaults out, because they only satisfy the type of an indexed read)
+- Y41-14 -> T17-1 (which lists the purpose, the release field and the whole wake)
+- Y42-2 -> T30-4 (`test/write-order.test.ts:31`: executor, `inputs` and `result`)
+- Y42-3 -> T30-12 (change in v5: `deadlineMs` of `settledItem`)
+- Y52-21 -> T30-12 (change in v3: `Seeded.beside` and `Case.script`)
+- Y52-23 -> T30-12 (change in k7: `id` in the local `jobs` query)
+- Y55-10 -> R3-T31-5 (`smoke/x-live-flow.ts:86`)
+
+## Changes to known entries
+### CHANGE T30-12
+- From: Y29-7
+- Class: A (the removed test of a probe that a signal killed)
+- Add places: `test/cli-sign-in.test.ts:21` (`code` of `finished`): write `code: number` in place of `code: number | null`. The change in v5 takes `stdout` out of the same line, so edit it once.
+- Proof: the only calls with `null` were the two in "reads a probe that a signal killed as unknown, whatever its output says", and 28bc8046 (#1162, 2026-12-24) deleted that test. The five calls left (`test/cli-sign-in.test.ts:34,35,37,42,43`) pass 0, 1 or 2. A number still fits `ExitedEnd`.
+- Correct: only the fixture changes. A real CLI can still end by a signal, so `code: number | null` in the product and the check `end.code !== null` in `src/targets/node/slotted-cli.ts:26` stay.
+- Verdict changes to: no change (delete now)
+
+## New entries
+### R7-T30-101 The `?.` on the expected answer of a bot read
+- Class: C. Verdict: stays. Merged from: Y33-6. Tidying only.
+- `READS[name]?.says` at `test/bot-script-tasks.test.ts:98` is needed by the type of an indexed read. Without it the checked entry from `:117-118` has to be passed through a new parameter of `writtenBy`, so code moves and nothing goes away.

@@ -1,0 +1,72 @@
+<!-- nearest known entries: T21-1, T21-5, T10-8, T10-11; places not in those: none; places in no known entry at all: none -->
+### H01-8 Look values of another build
+- Kind: removal, my choice
+- What / which older thing it serves: a stored Style or other look value that this build does not know, such as the removed Styles of f2110d1e and 5218ebc4. It is read as the default.
+- Places: `src/core/contract/look-contract.ts:55` `storedLook`; used by `instance-look.ts` `lookOf`; the matching tolerance of the browser cache in `web/src/look/look-storage.ts` `cachedValues`.
+- Proof: PATCH and initialize accept only known values (`LookValuesSchema`), and `instance_look` is written nowhere else, so today's build never stores an unknown value. `storedLook` can become a strict parse. For the browser cache I would keep the check, because local storage can hold anything.
+- Needs a step first: yes. Delete or rewrite rows of `instance_look` with a value or key outside today's options.
+
+<!-- nearest known entries: T21-5, T21-4, T17-1, T31-4; places not in those: web/src/look/look-storage.ts:86-91; places in no known entry at all: web/src/look/look-storage.ts:86 -->
+### H08-8 Known-value filters for the look in the browser
+- Kind: unsure
+- What / which older thing it serves: The cache `threadsift.settings` and the pending choices are read value by value, and an unknown value falls back or is skipped. With one build only, every stored value is known.
+- Places: `web/src/look/look-storage.ts:25-34` (`cachedValues`), `:86-91` (`choiceNamed`); `design/system/settings.ts:31-53` (`storedEntries`, `withKnown`); `tools/theme-script.ts` (the search for the option).
+- Proof: The writers are `cacheChoices` and `storeChoice`, with values from the settings table. Not settled: these readers also handle an absent key, a partly filled cache and broken JSON, and the types need some narrowing, so little code may go.
+- Needs a step first: open each of his browsers once on today's build.
+
+<!-- nearest known entries: T21-1, T21-4, R2-T23-1, T08-6; places not in those: none; places in no known entry at all: none -->
+### P24-7 Default for a stored look value that this build does not know
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown stored value, such as the removed Styles `library`, `broadsheet` and `workbench`, into the default. Only an earlier build can have stored one.
+- Places: `src/core/contract/look-contract.ts` `storedLook` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`); caller `lookOf` in `src/features/access/core/instance-look.ts`
+- Proof: `instance_look` is written only by `writeLook` and `initializedLook`, both behind `LookValuesSchema`, a strict object of the current options (`test/look-routes.test.ts:27-41` proves the refusal). A Restore does not write the table (`test/backup-tables.test.ts:34`, `destination-owns`). `knownLook` beside it already drops a value that is not an option, so `knownLook(Object.fromEntries(rows))` can replace the function, and the browser then shows its own default.
+- Needs a step first: on each Instance delete the rows of `instance_look` whose key is not `theme`, `style`, `images` or `width`, or whose value is no current option. Picking a Style, a Theme, a Text width and a Card images value once replaces the values, but leaves rows of removed keys behind.
+
+<!-- nearest known entries: T21-1, T21-4, T10-9, T30-7; places not in those: web/src/look/look-api.ts:9; places in no known entry at all: web/src/look/look-api.ts:9 -->
+### P31-2 Default for a stored Look value that no longer exists
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored value that is not a current option into the default. It serves rows with the removed Styles (`library`, `broadsheet`, `workbench`).
+- Places: `src/core/contract/look-contract.ts` `storedLook` (the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), read by `src/features/access/core/instance-look.ts:12`, shown through `web/src/look/look-api.ts:9`
+- Proof: `instance_look` has two writers, `initializedLook` and `writeLook` in `instance-look.ts`. Both routes check the body with the strict `LookValuesSchema` and again with `knownLook`, so a row always holds a current option. Restore does not write the table. Without the branch, `knownLook` over the rows gives the same answer for every row that today's build writes.
+- Needs a step first: pick Style, Theme, Text width and Card images once each, or delete rows of `instance_look` whose value is no current option.
+
+<!-- nearest known entries: T21-1, T21-2, T21-4, T21-5; places not in those: none; places in no known entry at all: none -->
+### P32-9 The default for an unknown stored look choice
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored value that is no option of this build into the setting's default. The architecture docs of 2c719f20 (#940) gave the reason: "An obsolete option reads as the default", meaning a Style that a later build removed.
+- Places: `src/core/contract/look-contract.ts:55` (`storedLook`, the `parsed.success ? … : default` branch; outside the share, read while tracing `web/src/look/look-queue.ts`), `src/features/access/core/instance-look.ts:12` (`lookOf`)
+- Proof: both writers (`PATCH /api/settings/look` and `/initialize`) accept only today's options through the strict `LookValuesSchema`, and the table is left out of the Export, so no Restore brings a value. Without the branch `knownLook` can read the rows, and an unknown value counts as not chosen.
+- Needs a step first: on each Instance, pick a Style and a Theme once, or delete rows of `instance_look` whose value or key no longer exists.
+
+<!-- nearest known entries: T21-1, T15-3, T21-4, T29-2; places not in those: none; places in no known entry at all: none -->
+### P32-10 Test cases that name removed look settings
+- Kind: removal
+- What / which older thing it serves: the test sends the former Style `library` and the former keys `font` and `density`.
+- Places: `test/look-routes.test.ts:26` (outside the share)
+- Proof: the refusal is today's strict schema and stays; any unknown Style and key proves it. Only the choice of old names, and with it the wording "that this release does not have", goes.
+- Needs a step first: none
+
+<!-- nearest known entries: T21-5, T21-4, T18-2, T19-9; places not in those: web/src/look/look-storage.ts:88; places in no known entry at all: web/src/look/look-storage.ts:88 -->
+### Q12-17 The same in the browser
+- Kind: unsure
+- What / which older thing it serves: The browser drops cached look values that it does not know, one by one.
+- Places: `web/src/look/look-storage.ts:24` `cachedValues`, `:34` `knownCache`, `:88` `choiceNamed`.
+- Proof: This build writes only known values. But local storage can hold anything, also from another program on the same origin, and some check must stay. Not established: whether a check per value, instead of dropping the whole cache, serves anything but the cache of another build.
+- Needs a step first: none. A browser with an old cache would show the defaults until it reads the Instance.
+
+<!-- nearest known entries: T21-5, T17-1, T31-4, R1-T31-7; places not in those: design/system/settings.ts:38-58; places in no known entry at all: design/system/settings.ts:38 -->
+### Q3-8 Cached look is salvaged value by value
+- Kind: removal
+- What / which older thing it serves: the reader of `threadsift.settings` drops each setting or value it does not know and keeps the others. That serves a cache from another build, such as the Styles and the font, accent, density and layout settings that 5218ebc4 removed.
+- Places: `web/src/look/look-storage.ts:14` (`Cache`), `:24-32` (`cachedValues`); `design/system/settings.ts:38-58` (`storedEntries`, `withKnown` on the stored text). The start script `tools/theme-script.ts:21` looks each value up too, but needs the default for a missing key.
+- Proof: the only writer of the key is `cacheChoices` (`look-storage.ts:46-55`). It gets values from the settings table (`use-settings.ts:117-141`) or from an answer already checked by `LookValuesSchema` (`look-api.ts:9-11`), so a cache of today's build holds only known keys and values, some of them possibly missing. One partial schema over the whole object, with "empty" for anything invalid, covers empty, partial and corrupt storage. What is lost: after a build that removes a value, the whole browser cache (also Sort and Text size) falls back to the default instead of that one value.
+- Needs a step first: none, or pick Sort and Text size again in each browser if they fell back
+
+<!-- nearest known entries: T21-4, T21-5, T21-2, T31-6; places not in those: web/src/look/look-storage.ts:24-36; places in no known entry at all: web/src/look/look-storage.ts:24 -->
+### U3-19 Look values that today's app does not offer, in the browser
+- Kind: removal, my choice
+- What / which older thing it serves: a browser whose `localStorage` was written by an older page.
+- Places: `web/src/look/look-storage.ts:24-36,92` (`cachedValues`, `knownCache`, `knownLook` in `choiceNamed`); `web/src/look/look-queue.ts:45,113,199,206,278`; `web/src/look/use-settings.ts:121`; `withKnown` in `design/system/settings.ts`.
+- Proof: today's page writes only known options. Other values can come only from an older page or from editing the storage by hand. It is also the general check on stored data: without it, `build` in `design/system/settings.ts` would throw on a strange value and the page would not open. A missing key and blocked storage are current cases and must still work.
+- Needs a step first: open the new build once in each browser and choose each Look setting once.
+

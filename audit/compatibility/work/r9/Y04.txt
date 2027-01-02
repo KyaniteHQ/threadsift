@@ -1,0 +1,115 @@
+# Y04: candidates
+
+### Y04-1 Default for a stored look value that this build does not know
+- Kind: removal
+- What / which older thing it serves: `storedLook` replaces a stored value that is no current option with the setting's default. It serves rows of another build, such as the Styles `library`, `broadsheet` and `workbench` that #1140 removed.
+- Places: `src/features/access/core/instance-look.ts:11-13` (`lookOf`); `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`).
+- Proof: `instance_look` has two writers, `initializedLook` and `writeLook` (`instance-look.ts:23,33`), and both get a body that the strict enums of `LookValuesSchema` passed (`look-routes.ts:31,42`), so an unknown value gets 400. A Restore does not write the table (`instance_look: "destination-owns"`, `test/backup-tables.test.ts:34`). No path of today's build stores an unknown value. The branch came with 2c719f20 (#940), whose message names "shared choices from newer clients". The rows can be read with the plain row type or with `knownLook`.
+- Needs a step first: on each Instance, pick a Style, Theme, Images and Width once, or delete rows of `instance_look` whose key or value is not in `LOOK_SETTINGS`. The table has no CHECK, so old rows can still be there.
+
+### Y04-2 `knownLook` around the already checked body of the two look writes
+- Kind: removal
+- What / which older thing it serves: a filter that drops unknown keys and values, behind a schema that already refuses them. Its only possible effect is tolerance for a look of another build.
+- Places: `src/features/access/http/look-routes.ts:31,42` (they feed `instance-look.ts:23,33`).
+- Proof: `LookValuesSchema` is `z.strictObject(...).partial()` with enums (`look-contract.ts:38,40`). Whatever passes `c.req.valid("json")` has only known keys and values, so `knownLook` returns the same object. `LookValuesSchema` refuses the rest with 400. Keep `knownLook` itself: the browser uses it on local storage.
+- Needs a step first: none
+
+### Y04-3 Filling the Instance's look from a browser's cache (`initialize`)
+- Kind: unsure
+- What / which older thing it serves: `POST /api/settings/look/initialize` and `initializedLook` store a browser's cached look where the Instance holds none. It looks like the move from the time when each browser kept its own look (before 2c719f20, 4 December 2026).
+- Places: `src/features/access/core/instance-look.ts:23-31`; route `src/features/access/http/look-routes.ts:24-32`; caller `web/src/look/look-queue.ts` (`initialized`, and `missing`/`filled` in `firstRead`), `web/src/look/look-api.ts:21`; `test/look-routes.test.ts` ("takes from a browser that opens it for the first time").
+- Proof: today every pick is queued for the Instance (`use-settings.ts`, `commit`), and a pick that was not accepted stays as a pending choice, which `firstRead` leaves out. So a cached value without a pending choice normally came from the Instance, which then holds it. One case of today remains: a new or emptied Instance at the same address. A Restore does not carry the look, so the browser's cache gives the new Instance its look. Without the route that browser still shows its cache, but other browsers show the defaults until the next pick. Whether the owner wants that case decides it.
+- Needs a step first: open each Instance once while signed in, in the browser whose look should stay, before the route goes.
+
+### Y04-4 Named import cursors: `import` in the batch call, `GET /api/imports/{name}`, table `imports`
+- Kind: unsure
+- What / which older thing it serves: a cursor under a free name, which the Threadsift bot wrote for its bookmark sync before it had the bookmark window. No part of today's build writes or reads one.
+- Places: `src/core/schema/import-tables.ts:7-11` (`imports`); `test/batch.test.ts` (`importOf`, `moved`, `updatedAt`, the cases at lines 161 and 181, and the `import` parts of the cases at lines 68 and 192); outside the share `src/features/paste/core/import-cursor.ts`, `src/features/paste/http/import-route.ts`, `src/core/contract/import-contract.ts:10-46` (`ImportNameSchema`, both write schemas), `src/core/contract/batch-wire.ts:17,21,33`, `src/features/paste/http/batch-routes.ts:41,62,71`, `src/features/paste/core/batch-paste.ts` (`saveImport`).
+- Proof: `bot/scripts/threadsift.sh` uses only `/api/imports/x-bookmarks-marker` (lines 35-36), which is `bookmark_window`. d912940c (#1400) removed the last line of the script that sent `body["import"]`. `git grep` finds no use in `web/`, `extension/`, `bot/` or `skills/`; only tests use it. Against removal: the description of `POST /api/v1/items/batch` offers `import` to any agent, and fc8e5564 (#1449) rewrote that text when it made the fixed agent API. An outside routine can therefore use it today. The read route is not under `/api/v1`.
+- Needs a step first: check that no routine of the owner sends `import` or reads `/api/imports/<name>`. The table goes with the new baseline and changes the Export.
+- Keep: `bookmark_window` with its checks and its route, which the bot uses.
+
+### Y04-5 GET on `/share`
+- Kind: unsure
+- What / which older thing it serves: `/share` also takes a GET with the fields in the query. No part of today's build sends one.
+- Places: `src/features/paste/http/share-routes.ts:80` (`["GET", "POST"]`); `src/features/paste/http/share-fields.ts` (the branch `c.req.method !== "POST"`); `src/features/paste/http/share-trust.ts` (`c.req.method === "POST"`, always true without GET).
+- Proof: the only sender is the manifest's `share_target`, with `"method": "POST"` (`web/public/manifest.webmanifest:22-27`), and it has been POST since the first version (9bc35fc5, #84). So GET serves no older manifest either. `test/share.test.ts` sends only POST. A GET saves nothing and only puts the link in the paste box. What speaks for it: a hand-made link or bookmark to `/share?url=...`, or a sign-in proxy such as Cloudflare Access that returns to the address with a GET. I found no doc that promises the first and did not test the second.
+- Needs a step first: none
+
+### Y04-6 Rules that guard the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: ignore lines, dev-server refusals and doc sentences for `design/prototype`, whose tracked files d320395e (#1160) deleted on 24 December 2026.
+- Places: `.dockerignore:3`; `docs/architecture/development-environment.md:65` ("the prototype's data"); outside the share `.gitignore:1-2`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88` (first sentence).
+- Proof: `design/` holds only `system/`, and no code or tool writes or reads `design/prototype`. In `.dockerignore` the line has no effect on the image either: the `Containerfile` copies only named paths of `design/system`. Keep the rest of the sentence at line 65 (private docs, `.env` files) and the rule in AGENTS.md that fetched content stays out of git.
+- Needs a step first: yes. AGENTS.md says that `data.json` and `img/` are the owner's real saves, and they are ignored, so they can still lie in his checkouts. Move or delete them in every checkout and worktree before the ignore lines go. Otherwise `git add` can publish them and the dev server can serve them.
+
+### Y04-7 Tests that send the removed field `fill` and the old list form of `content`
+- Kind: removal
+- What / which older thing it serves: `fill: true` was the older Extension's way to fill a Reddit Item, and `content` as a list was its thread form. 1a54df54 (#1438) removed the field `fill`.
+- Places: `test/batch.test.ts:197-198` (two entries of `bad`); outside the share `test/extension-refusals.test.ts:57-63` (`content: ["[]"], fill: true`).
+- Proof: no schema in `src` has `fill`, and `content` is `z.string()` (`src/core/contract/save-wire.ts:9`). In the batch test both entries only show that `BatchLinkSchema`, a strict object, refuses a field it does not have (`batch-wire.ts:8`). Keep that check, because the refusal is current: one entry with the current single-save field, such as `content: "{}"`, proves it. In the Extension test, today's Extension sends neither form.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/features/catalog/core/tidy-rules.ts`, `undone`: steps the owner undid, which a later Tidying must not repeat; not an older form.
+- `src/features/x/core/x-intake-answer.ts:66`, the stored supplied Digest when the answer has none: today a Paste can bring a Digest before the bot reads the thread.
+- `src/features/x/core/x-intake-answer.ts:100`, `unsupported`: refuses an answer for a task of another kind.
+- `src/targets/worker/handlers.ts:58`, a queue message that does not parse is acknowledged and dropped: a refusal, with no recognition of an older form.
+- `src/targets/worker/handlers.ts:25`, `ScheduledController.cron`: nothing reads it, but it describes Cloudflare's argument; general tidiness only.
+- `src/targets/worker/index.ts`, the late import of the handlers: keeps the Worker's start short (77519df1).
+- `src/features/ai/http/bot-install-routes.ts`, `waits`, `ahead`, `skill-waits` and `refused`: the bot installs its releases separately from the Instance, so these are states of the normal update.
+- `src/core/schema/waiting-link-tables.ts`, all columns: `src/core/waiting-links/waiting-rows.ts` writes and reads each one.
+- `src/core/contract/ai-settings-contract.ts`, optional `label`, `runs`, `unset.id`, `unset.efforts`, `typedEfforts` and `answeredBy`: Claude Code and Codex really give different answers.
+- `web/src/data/session-state.ts`, `adopt` and `dropped`: a Restore renames the library while a page is open.
+- `test/x-left-out-posts.test.ts`: a refresh today can drop a quoted post whose words a Highlight still holds.
+- `test/restore-finish.test.ts`, "its old Digests start no Tidying": the Digests of the Export, not of an older build.
+- `.dockerignore`, `**/.wrangler`: the installed `cf` still contains code that names this folder; I did not prove whether any command here creates it.
+- `.dockerignore`, `**/.output`: the Extension build writes it (`tools/extension-files.ts:12`).
+- `docs/architecture/development-environment.md:14,22,24`: warnings about the hook runner, the size of the checks and the type checker; they concern tools, not older builds.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/test/restore-finish.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/item-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/RepositoryBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/.dockerignore`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Reader.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Announcement.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/crypto.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/http/correction-route.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/navigate-context.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/LoadMore.tsx`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/development-environment.md`: read
+- `~/.cache/threadsift-compat/src/test/x-left-out-posts.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/import-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/github-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/handlers.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-rules.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/instance-look.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-intake-answer.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/waiting-link-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/LibraryProviders.tsx`: read
+- `~/.cache/threadsift-compat/src/test/batch.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/route-history.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiSection.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-placed-popover.ts`: read
+- `~/.cache/threadsift-compat/src/tools/worker-headers.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/x-reader-columns.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-many-links.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-selection-draft.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderNote.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/http/bot-install-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/topic-list.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-6.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/data/session-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/index.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-x-token-form.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/gfm-markdown.ts`: read
+- `~/.cache/threadsift-compat/src/test/delete-answers.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-network.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/share-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app.css`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/time-units.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/ai-settings-contract.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiOutcome.tsx`: read

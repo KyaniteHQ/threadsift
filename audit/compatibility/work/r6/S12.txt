@@ -1,0 +1,149 @@
+# S12 · d87f10a4
+
+### S12-1 Tidying sent as proposals
+- Kind: removal
+- The webhook renames a current Tidying for the installed bot skill.
+- Places: src/features/ai/core/bot-task-send.ts:10,62 (webhookBodyOf).
+- Proof: src/features/ai/core/bot-task-kinds.ts:25 maps only tidy to proposals. The script validates then discards the webhook kind after checking for ping (bot/scripts/threadsift.sh:496–515). The actual instruction dispatch uses the task read, which repeats the translation at src/features/ai/core/ai-task-read.ts:38. docs/architecture/ai-tasks-and-providers.md:36 gives the sole reason.
+- Needs a step first: Teach the installed skill tidy (bot/skills/threadsift/SKILL.md:61), finish outstanding proposal-labelled tasks and update both send and read together. Keep the kind field.
+
+### S12-2 Synthetic release Digest
+- Kind: removal
+- wakeOwner creates a jobless AI task just to trigger a bot update check.
+- Places: src/features/ai/core/bot-task-start.ts:44–47 (release-wake).
+- Proof: src/features/ai/core/bot-release-wake.ts:50–67 checks for an earlier reported version, then sends a verification Digest and ignores its answer. The current script exits on ping before checking updates (bot/scripts/threadsift.sh:514). Roadmap item 3 identifies the replacement. Keep ordinary verification, its jobless owner and the work deadline.
+- Needs a step first: Install and verify a bot that checks updates on ping. Replace the release trigger with a ping while retaining retry and duplicate prevention. Drain or retire outstanding wake tasks before dropping their purpose and release data.
+
+### S12-3 AI settings revision on the wire
+- Kind: removal
+- GET and successful PUT still send a counter for the former model list and Connect flow.
+- Places: src/features/ai/core/ai-settings.ts:39 (aiView), src/core/contract/ai-settings-contract.ts:111.
+- Proof: 6a584e54 removed both useModelList(..., view.revision) and the Connect request carrying it. The web client parses the view (web/src/data/ai-api.ts:25) but uses inline models and provider fields (web/src/settings/use-ai-fields.ts:102, web/src/settings/use-ai-form.ts:90–137). Keep the internal revision for concurrent saves and attempts at src/features/ai/core/ai-settings.ts:84 and src/features/ai/core/ai-tasks.ts:72.
+- Needs a step first: Update the shared response parser and reload open settings tabs. Their old parser requires the field.
+
+### S12-4 Missing cookie after owner admission
+- Kind: removal
+- Logout silently skips session deletion for a missing ID. Four other owner handlers substitute an empty ID.
+- Places: src/features/access/http/access-routes.ts:114–118,139,179,186,206.
+- Proof: These routes require owner access (src/features/access/http/access-contract.ts:44,91,108,151,185,225,237). src/http/access-steps.ts:53–69 rejects tokens and requires ownerHasSession, which checks the same immutable request cookie for a defined ID (src/http/session-cookie.ts:18,32). Demo mode refuses these writes (src/http/access.ts:149). Another tab can invalidate the session row but cannot change that cookie header.
+- Needs a step first: none. Carry the admitted ID through or require it at the handler. Keep live-session checks on writes.
+
+### S12-5 Second REST grammar default
+- Kind: removal
+- The inner bearer parser defaults to REST even though every call names the grammar.
+- Places: src/features/access/core/bearer.ts:30 (bearerOf).
+- Proof: Line 43 forwards a resolved grammar from line 41. The two direct uses pass callback explicitly (src/http/task-credential.ts:37, src/features/ai/core/callback-credential.ts:37). Keep both grammars and the outer default used at src/http/access-steps.ts:48.
+- Needs a step first: none.
+
+### S12-6 Work without an Item
+- Kind: removal
+- OwningJob allows an absent Item and ownerOf substitutes null.
+- Places: src/features/ai/core/bot-task-start.ts:31–36, src/features/ai/core/ai-tasks.ts:40,59.
+- Proof: Both work paths take a claimed Item job (src/features/ai/core/bot-step.ts:51,62 and src/features/ai/core/ai-kind-model.ts:38,58). src/core/jobs/job-outcome.ts:37,85–87 requires the ID even for Tidying. A null owner for model verification and the explicit jobless bot owners still need null IDs.
+- Needs a step first: none. Narrow only the work job type and its fallback.
+
+### S12-7 Unused copy of bot input
+- Kind: removal
+- The start result carries the input after insertion.
+- Places: src/features/ai/core/bot-task-start.ts:49–51,96–100 (StartedTask).
+- Proof: src/features/ai/core/bot-step.ts:25–46 uses the deadline, context and ID for waiting. Both it and src/features/ai/core/bot-verify-task.ts:26 send only the fields of SentTask (src/features/ai/core/ai-kind-types.ts:74). The bot obtains input from the database at src/features/ai/core/ai-task-read.ts:38. Preserve the insert at line 82.
+- Needs a step first: none.
+
+### S12-8 Unread failure status in the send result
+- Kind: removal
+- failedSend returns the HTTP status again after recording it.
+- Places: src/features/ai/core/bot-task-send.ts:21,51 (BotSend).
+- Proof: The work caller checks kind and reason only (src/features/ai/core/bot-step.ts:42–46). Verification ignores the return entirely (src/features/ai/core/bot-verify-task.ts:26). Keep the status in the log and task row because src/features/ai/core/bot-verify-wait.ts:96 reads it there.
+- Needs a step first: none.
+
+### S12-9 Empty conjunction fallbacks
+- Kind: removal
+- Five guards supply an alternate expression when Drizzle returns undefined. None has an empty condition list.
+- Places: src/features/ai/core/ai-kind.ts:29, src/features/ai/core/ai-kind-model.ts:60, src/features/ai/core/bot-task-kind.ts:53, src/features/ai/core/bot-task-rows.ts:96, src/features/ai/core/bot-task-start.ts:92.
+- Proof: Installed Drizzle sql/expressions/conditions.js:26–36 returns undefined only if every argument is undefined. Respectively these calls always have languageHolds, the resulting declaration guard, grokBotChosen, the timeout guard, and underCap (src/features/ai/core/ai-settings-revision.ts:17, src/core/kernel/provider-saved.ts:6, src/core/ai-tasks/ai-task-lifecycle.ts:138, src/features/ai/core/bot-task-start.ts:63). SQL evaluating false does not remove a condition.
+- Needs a step first: none. Express a nonempty conjunction without dropping optional conditions or weakening any guard.
+
+### S12-10 Null task checked twice
+- Kind: removal
+- The fallback for a missing latest task is implemented twice.
+- Places: src/features/ai/core/bot-step.ts:146–149.
+- Proof: src/features/ai/core/ai-task-progress.ts:71 returns start for null. Short-circuit the null case before calling a non-null stepOf, retaining start for failed and applied rows at lines 76–78. No distinct null outcome exists.
+- Needs a step first: none.
+
+### S12-11 X intake queued for later application
+- Kind: removal
+- The bot-only face supplies a dummy apply handler for a running task with an answer.
+- Places: src/features/ai/core/bot-task-kind.ts:94, src/features/ai/core/ai-kind-types.ts:80–84,95, src/features/ai/core/bot-step.ts:163.
+- Proof: Only X intake uses this face (src/features/x/core/x-intake.ts:19). Both success paths answer and complete in one guarded batch (src/features/x/core/x-intake-writes.ts:54,64, src/core/ai-tasks/ai-task-lifecycle.ts:189–190). Generic result submission excludes intake (src/core/compose/bot-kinds.ts:9–15, src/features/ai/core/bot-task-kinds.ts:29–32). A crash cannot expose the intermediate state selected at src/features/ai/core/ai-task-progress.ts:24,82. Keep rejection of inconsistent stored states and real deferred application for other kinds.
+- Needs a step first: Check existing running X intake tasks with a non-null answer time and reconcile or requeue any such work before narrowing the state model.
+
+### S12-12 Revision values for tasks with no revision reader
+- Kind: removal
+- Related picks, Tidying and verification supply revision numbers solely to fill the common required column.
+- Places: src/features/ai/core/ai-kind-types.ts:21, src/features/ai/core/ai-kind-model.ts:56, src/features/ai/core/ai-tasks.ts:48,56,83,122, src/features/ai/core/bot-task-kind.ts:32–34, src/features/ai/core/bot-task-start.ts:20,83.
+- Proof: The only production comparisons are X intake generation (src/features/x/core/x-intake-writes.ts:36) and an Item's Digest when clearing replies (src/core/ai-tasks/ai-task-text.ts:22–30). Neither sees the source Digest ID at src/features/related/core/related-kind.ts:46, maximum ID at src/features/catalog/core/tidy-kind.ts:205 or jobless sample constant at src/features/ai/core/verify-model.ts:33 and src/features/ai/core/bot-verify-task.ts:19. Related checks its context via versionsHold at line 29. test/related-pick-tasks.ts:11,20 still projects the number.
+- Needs a step first: Allow absence for these tasks in the baseline (src/core/schema/ai-task-tables.ts:15). Preserve Digest and X generation values on conversion, including in-flight tasks.
+
+### S12-13 Reset request without a token decision
+- Kind: unsure
+- A request containing only a reset code gets the pre-revocation behavior.
+- Places: src/features/access/http/access-routes.ts:144–145, src/core/contract/access-wire.ts:43–48.
+- Proof: 15e9d695 added revocation. Both current reset forms send a boolean through web/src/data/access-api.ts:99–100, including unchecked boxes (web/src/access/use-configured-reset.ts:59, web/src/access/use-log-reset.ts:82). test/owner-key-reset.test.ts:22–26,50 still allows omission. The schema explicitly advertises a default, so direct operator use of a code alone may be intentional.
+- Needs a step first: Confirm whether direct code-only reset is supported. If dropped, require a boolean at validation and retain explicit false.
+
+### S12-14 Token creation without a budget field
+- Kind: unsure
+- The owner route accepts the request shape preceding daily budgets.
+- Places: src/features/access/http/access-routes.ts:177–179, src/features/access/http/access-contract.ts:191, src/features/access/core/tokens.ts:75.
+- Proof: The settings form always sends a limit or null (web/src/settings/use-token-create.ts:68, web/src/data/access-api.ts:144–146). The documented HTTP default survived d912940c, which removed the scopes default. It could be a deliberate direct-caller feature. The internal bot-token path at src/features/ai/core/bot-install.ts:83 genuinely relies on the default.
+- Needs a step first: Confirm direct caller expectations before requiring the HTTP field. Preserve the bot budget and explicit unlimited option.
+
+## Looked old but stays
+
+- src/core/contract/item-route-wire.ts:10–12,22–45 — The Extension takes the URL, the web app takes the Item and distinguishes first pages from continuations, and agents send the library back on corrections (extension/lib/save-request.ts:10, web/src/store/api.ts:77–81,109, skills/threadsift-api/SKILL.md:68).
+- src/core/contract/item-wire.ts:72–74 — Cover text uses excerpt and description at src/core/contract/cover-text.ts:26. Only searches add match data.
+- src/core/contract/save-wire.ts:13,17 — Waiting link edits supply replaces (web/src/library/WaitingLinks.tsx:39). Invalid inputs can lack a refusal code (src/features/paste/core/paste-refusal.ts:99,165).
+- src/http/route-input.ts:22 — Token calls and a missing owner library header deliberately differ. The latter must fail the current library check.
+- src/features/access/core/tokens.ts:54,222 — Unreadable stored scopes are disclosed to the owner and grant no rights.
+- src/features/access/core/sessions.ts:58,65 — A guarded deletion supplies a database clock instead of the default (src/core/compose/guarded-delete.ts:41).
+- src/features/ai/core/ai-settings.ts:55–62 — A previously available CLI recommendation can disappear after a failed version probe on restart with the same build (src/targets/node/claude-code.ts:259–260, src/targets/node/slotted-cli.ts:102–105).
+- src/features/ai/core/bot-task-apply.ts:15–22 — Revalidation rejects corrupt saved context or results. It converts no old format.
+- src/features/ai/core/grok-bot-post.ts:65–66 — Both headers were introduced together for the external routine. No evidence ties either to an earlier Threadsift client.
+- src/features/ai/core/grok-bot-settings.ts:108–111 — Omitting a key reuses the saved secret only for an unchanged address and readable key.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-route-wire.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-wire.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/save-wire.ts
+- read ~/.cache/threadsift-compat/src/src/http/route-input.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/access-refusal.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/agent-token-budget.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/bearer.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/caller.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/own-origin.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/owner.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/sessions.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/tokens.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/http/access-contract.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/http/access-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-model.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-publish.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-types.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-load.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-run.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-tasks.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-provider.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-step.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-answering.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-apply.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kind.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-send.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-start.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/callback-credential.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-post.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ready.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-settings.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/provider-row.ts

@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 1, new unsure: 0, new stays: 0
+
+## Covered
+- H05-15 -> T09-2 (layout in `dueCondition` and the scheduling promise). The separate database and unfinished-copy checks are T09-1 and T09-2 respectively.
+- H07-6 -> T01-1 (journal, SQL, fixtures and conversion tests), T01-2, T08-11 and T10-13 (rules for later migrations). Preserve the runner failure case and live-copy constraints as T01-1 specifies.
+- H12-1 -> T01-1 (all nine files, including passkeys and search vocabulary, plus the whole journal and snapshot), T01-2 (migration instructions).
+- H12-14 -> T09-2 (layout and scheduling), T09-1 (database guard at upload). T09-3 keeps the bucket case.
+- S52-2 -> T09-2 (including the journal import, layout parameter and replacement library mark).
+- S52-3 -> T09-2 with its v2 correction. The per-slice comparison uses the same fingerprint for any future format change. It remains part of the owner's choice. Restore ends the run when it clears the mark at `src/features/backup/core/restore-start-clearing.ts:19-20`. T09-3 keeps rejection after a bucket change.
+- S53-9 -> T09-2 (Settings text, fixture, counts and clock adjustment).
+- S53-10 -> T09-2 (race test lines 187–203 and journal test), T09-1 (lines 205–218). The latter simulates deployment overlap. Its removal still depends on managing that window as described below.
+
+## Changes to known entries
+### CHANGE T09-1
+- From: Q13-18
+- Add places: none. T05-4 and T08-10 as corrected in v2 cover `docs/architecture/database-and-search.md:44-46`. T09-1 already covers `docs/architecture/module-rules.md:54`.
+- Correct: Replace the v2 advice for later Cloudflare migrations. Its last-three-rows query can give a false all-clear. A Restore clears the layout while leaving a recent good copy good (`src/core/export-runs/export-state.ts:112-116`). Once the library reopens, that copy cannot delay a new start. A different bucket has the same effect (`src/features/backup/core/daily-copy-rules.ts:20-21`, `src/features/backup/core/daily-copy.ts:69-90`). In an in-memory SQLite check with one hour-old good copy, the v2 query returned the same row before and after clearing the mark. With the build guard removed, the scheduling predicate changed from false to true. The proposed boolean mark in T09-2 has the same distinction.
+- For later migrations after removing the guard, prevent old ticks from starting copies, let queued and running copies finish with their uploads, then pause old request and queue processing and drain in-flight work before applying SQL. Verify `select count(*) from exports where copy_url is not null and state in ('running','ready');` returns zero while starts are blocked. Keep old writers stopped across `tools/live-deploy.sh:54-56` until the matching Worker serves, including on deploy failure. Resume on that build and make and verify a fresh Export. If overlap cannot be prevented, retain the guard. The initial removal still ships from a build containing the guard, so the verdict stands.
+
+## New entries
+None.

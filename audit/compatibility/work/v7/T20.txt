@@ -1,0 +1,15 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-17 -> T20-1, T01-1. The T20-1 inventory already flags `[]`, including the digest-only case at `test/change-scope-migration.test.ts:18`. T01-1 removes that file and the conversion. Creation already requires a nonempty request (`src/core/contract/access-wire.ts:85`) or a nonempty Bot grant (`src/core/contract/bot-install-contract.ts:29-31`). T20-1 removes the separate creation schema at `access-wire.ts:104`. Its shared response schema must accept `[]` so a damaged row still lists with no rights and can be revoked. Keep the caller response at `:115` too.
+- H03-18 -> T20-2. All eight rows supply scopes (`test/token-scopes.test.ts:56-70`). T20-2 removes the title alternative at `:163`. Its round 2 correction retains the helper default at `test/agent-token.ts:16`. The requirement came with d912940c, not 214fd4f2.
+- H12-9 -> T01-1. Apply the chain on each retained database first. The whole `migrations/0007_agent_change.sql` goes, including the guarded rewrite at `:13` that maps digest to change only alongside add and skips malformed lists.
+- Q12-5 -> T01-1. The whole matrix at `test/change-scope-migration.test.ts:10-41` goes with 0007. T20-1 keeps the current 403 checks at `test/token-scopes.test.ts:255-286`.
+- V19-8 -> T20-1. At `src/features/access/core/tokens.ts:65-67,112` the known edit removes `createdOf` and its unconditional overwrite. The parse at `:54` then supplies the actual response from the insert's returned row (`:94-97`). No discarded result remains. The same reader still serves listing and budget changes at `:121,148`. Keep deduplication at `:84` and verification at `:222`.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

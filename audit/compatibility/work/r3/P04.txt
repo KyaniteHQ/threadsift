@@ -1,0 +1,168 @@
+# P04: candidates
+
+### P04-1 Four task kinds in the bot's skill that no Instance sends
+- Kind: removal
+- What / which older thing it serves: the skill tells the bot how to answer `topic_overview`, `topic_proposals` and `disagreement_proposals`, kinds of Topic pages and Proposals that were removed (#1436, #1435). The fourth, `proposals`, lives only because today's Instance renames its kind `tidy` for the old skill.
+- Places: `bot/skills/threadsift/SKILL.md:61`; for `proposals` also `kindForBot` in `src/features/ai/core/bot-task-kinds.ts:25`, called in `ai-task-read.ts:38` and `bot-task-send.ts:62`; docs sentence `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: `JOB_KINDS` (`src/core/contract/job-contract.ts:5-7`) holds only `digest`, `related_pick`, `tidy` and the intake kinds as work for the bot. Outside the migrations and `roadmap.md`, the three dead words stand only in this skill line. `kindForBot` states its own reason in the doc: the installed skill refuses a kind it does not know. Put `tidy` in the list, then `proposals` and `kindForBot` have no reader. Roadmap item 3 names this.
+- Needs a step first: for the three dead kinds none. For `proposals` and `kindForBot`, release a bot whose skill names `tidy`, update the Instance and the bot together, and save the new skill in the bot's chat.
+
+### P04-2 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the example Digest carries `summary`, a field of the Digest form before #1441.
+- Places: `bot/skills/threadsift/SKILL.md:121`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) is title, topic, tags, `keyPoints` and `keptComments`. It has no `summary`, and because it is a plain `z.object` the value is dropped unread. So the bot writes a Summary that nobody gets. `test/bot-skills-examples.ts` passes only because unknown fields are ignored. Roadmap item 3 names this.
+- Needs a step first: none (a changed skill needs a new bot release)
+
+### P04-3 The test harness of the bookmark sync reads Items at the old bot address
+- Kind: removal
+- What / which older thing it serves: `idOf` calls `/api/items?url=`, which exists only as an alias for the installed bot script (`BOT_ADDRESSES`). The harness is no bot; it is a direct API call of the test.
+- Places: `test/bot-bookmark-sync-harness.ts:31`; the same in `test/bot-script-links.test.ts:49`
+- Proof: no route `GET /api/items` is registered; `src/http/app.ts:15-22` rewrites it to `/api/v1/items`. The harness already uses `/api/v1/items/{id}` for its delete (line 63). These two reads keep the alias alive, and break when it goes. Use `/api/v1/items`.
+- Needs a step first: none
+
+### P04-4 Sentences of the setup skill for an installed `update.md` from before bot-v19
+- Kind: removal
+- What / which older thing it serves: "never follow the installed `~/threadsift/update.md`, whose wording of the save may be older than this skill", and in step 7 "save it with steps 5 and 6 of this skill in place of that guide's step 3". Both guard against the update guide of bot-v14 to bot-v18, which acknowledged a staged skill without waiting for the reported save.
+- Places: `bot/skills/threadsift-setup/SKILL.md:19` (the clause), `bot/skills/threadsift-setup/SKILL.md:30` (the clause)
+- Proof: `git show bot-v18:bot/update.md` step 3 says "Then run ... skill-saved"; from bot-v19 it says "Only after it reports that the save succeeded" and keeps the stage on an error, as `bot/update.md:11` does today. The clause came with #971, which is bot-v19. Today's guide and setup skill agree on the order. The setup skill adds only the readback that the skill is enabled for this Bot; if that is wanted in the guide, put it into `bot/update.md:11` and not into a detour around it. The rest of line 19 is P04-5.
+- Needs a step first: update the bot's computer to a release from bot-v19 on (any current one).
+
+### P04-5 The setup skill's whole branch for installed files of another release
+- Kind: removal, my choice
+- What / which older thing it serves: when `~/threadsift/VERSION` names another release than the template's line, setup installs nothing, asks for the address and the token by itself and runs `update auto` or `update` with its own reading of seven outcomes. This serves only a template that is older or newer than the files on the shared computer.
+- Places: `bot/skills/threadsift-setup/SKILL.md:14` (second half), `:19` to `:26`, in the line `:17` the test `[ "$(cat VERSION)" = "$TAG" ] || { echo "threadsift is already installed here"; exit 1; }`
+- Proof: with one build everywhere the template, the files and the Instance name the same tag (`tools/bot-release.sh check` ties them), so the message cannot print. The same-release path (second Bot on the shared computer, or a save that failed) is real and stays: it is `fresh=` in line 17.
+- What he loses: a second Bot, added from a template that was not published again after a bot release, has to be told "update threadsift" in the first Bot, or the template must be published with each release. Keep a plain refusal for a mismatch ("installed files are of another release") so that nothing is overwritten.
+- Needs a step first: publish the template with the current bot release; same release in the bot's home folder.
+
+### P04-6 "The Instance expects an older release than the bot runs"
+- Kind: removal, my choice
+- What / which older thing it serves: the bot state `ahead`, the word `older <tag>` with its one-time alert, and the texts about them. They describe only a bot that runs beside an older Instance (a rolled back Instance, or a template newer than the Instance).
+- Places: `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `src/features/ai/http/bot-install-routes.ts:36` (the part on `ahead`); `web/src/settings/bot-update-text.ts:19,44`; `test/bot-install.test.ts:57` with `newer`; `bot/skills/threadsift/SKILL.md:43,181`; `bot/skills/threadsift-setup/SKILL.md:21,23`; `bot/update.md:6`; `bot/README.md:19`; `bot/scripts/threadsift.sh:409,806,828,881-882`; `test/bot-script-events.test.ts:152-158`
+- Proof: `bot/VERSION`, the pinned tag and `EXPECTED_BOT_RELEASE` are one number in one commit, and a bot learns a release only from its Instance or its template. So a bot is ahead only when another, older Instance build answers.
+- What he loses: a clear sentence after a rollback of the Instance. The refusal to move back must stay (`settled`, `tag < now`), because without it a rolled back Instance would install older files; it can answer `current` or the same plain word as any other no-op. In Settings the two versions still stand side by side, but `stateOf` needs some state for that row.
+- Needs a step first: Instance and bot on the same release.
+
+### P04-7 The bot's answer for a task kind it does not know
+- Kind: removal, my choice
+- What / which older thing it serves: "Any other kind: `task-error <taskId> unsupported-kind`" serves a bot that is older than its Instance.
+- Places: `bot/skills/threadsift/SKILL.md:62` (first sentence); `bot/scripts/threadsift.sh:72`
+- Proof: after P04-1 the skill names every kind that an Instance of the same release can send (`bot-task-kinds.ts`, the sample Digest and `x_intake`), and `ping` ends earlier in the script. Git and the code give no second sender.
+- What he loses: when the Instance gets a new kind before the bot's skill is saved, the task ends as an error at once. Without the line the bot would use `no-answer`, which the Instance handles the same way (`acceptBotAnswer` ignores the text), or wait for the deadline. Note that a staged skill is saved only at the next chat turn, so a new kind meets an old skill in every such update.
+- Needs a step first: P04-1
+
+### P04-8 The bootstrap lines leave `SHA256SUMS` in the bot's home folder
+- Kind: removal
+- What / which older thing it serves: both bootstrap lines move `SHA256SUMS` to `~/threadsift/SHA256SUMS`. Nothing reads that copy. I found no reader of it; the update guide up to bot-v13 fetched its own list.
+- Places: `bot/skills/threadsift-setup/SKILL.md:17` and `bot/skills/threadsift/SKILL.md:188` (the name `SHA256SUMS` in `for f in SHA256SUMS setup.md update.md threadsift.sh`)
+- Proof: both lines check the list inside the private folder `$s`, before the move. `bot/scripts/threadsift.sh`, `bot/setup.md` and `bot/update.md` never name the file, and an update does not replace it (`RELEASED`, `released()`), so after the first update it is even the list of another release. The file `bot/SHA256SUMS` in the repository stays, because both lines fetch and check it.
+- Needs a step first: none. He can delete `~/threadsift/SHA256SUMS` on the bot's computer.
+
+### P04-9 The bot script's way without `flock`
+- Kind: removal
+- What / which older thing it serves: a bot that was set up before bot-v14, when setup did not ask for `flock`, and whose computer lacks it. The script then runs tasks without the lock and notes `state/told-no-flock`.
+- Places: `bot/scripts/threadsift.sh:270-275` (in `task_locked`), `:338` (in `pruned_task`). Found from the setup skill of this share.
+- Proof: today no install ends without `flock`: both bootstrap lines run `flock -w 30 9` under `set -e` before they fetch a file (`threadsift-setup/SKILL.md:17`, `threadsift/SKILL.md:188`), and `bot/setup.md` step 4 stops when `flock` is missing. The bookmark commands already refuse without it (`:573`), and `skill-saved` uses it unasked (`:431`). bot-v14 in `bot/CHANGELOG.md:57` names both the condition and the new setup check. Afterwards `lock_task` fails and the command prints `failed`.
+- Needs a step first: check once that `command -v flock` answers on the bot's computer. A developer's machine without `flock` could no longer run the script tests of the task commands.
+
+### P04-10 The executor test in the intake of a bot answer
+- Kind: removal
+- What / which older thing it serves: `task.executor !== GROK_BOT_EXECUTOR` refuses an answer for a task that is not the Grok Bot's. No such task can arrive; I found no older version that it served (it is from the first version, #336).
+- Places: `src/features/ai/core/bot-answer.ts:46` (only this half; `kind === null` stays for an X link task sent to `/result`)
+- Proof: the row comes only from `callbackTaskOf`, which needs a matching `callback_hash` (`callback-credential.ts:45-50`). Only tasks inserted with the Grok Bot executor get one (`bot-task-start.ts:85-88`; renewed in `bot-step.ts:114`). The other inserter writes `executor: "cli"` with `callbackHash: null` (`ai-tasks.ts:58-61`).
+- Needs a step first: none
+
+### P04-11 `libraryChangeTriggers(tables)`: the triggers of chosen tables
+- Kind: removal, my choice
+- What / which older thing it serves: the parameter prints the triggers of only the named tables, for a later migration that adds or rebuilds a table. It serves no current build.
+- Places: `src/features/backup/core/library-change-triggers.ts:105-115` (parameter, `find`, the error "logs no library change"); the only caller that passes it is `tools/checks/library-change-triggers.ts:3-8`; sentence in `docs/architecture/export-backup-and-restore.md:11`
+- Proof: the test calls it without an argument (`test/library-change-triggers.test.ts:65`) and no product code calls it. Without the parameter it is `CHANGE_SOURCES.flatMap(triggersOf)`. The function itself stays, because the test compares the triggers in the database with it.
+- What he loses: for a migration of one table he has to cut that table's triggers out of the full output. While the schema is written as one fresh baseline, the full output is what is needed.
+- Needs a step first: none
+
+### P04-12 The check that a real database is migrated only after the build
+- Kind: removal, my choice
+- What / which older thing it serves: `earlyMigrations` protects the Worker that is still running, the earlier build, from a schema it does not know when the new build fails.
+- Places: `tools/checks/automation.ts:23-26` (`PLACED_BUILD`, `MIGRATION`), `:111-131` (`unitsOf`, `earlyMigrations`), `:226`, with `RUNS_COMMANDS`, `commandsOf` and `withoutRemarks`, which only it uses; `test/check-automation.test.ts` block "a migration of a real database" and its `LIVE_JOB`, `MIGRATES`, `IN_WORKFLOW` cases; `docs/architecture/development-environment.md:33`
+- Proof: the message names its only purpose: "a failed build leaves the running Worker on a schema it does not know". The one place that applies migrations to a real database is `tools/live-deploy.sh:54`, which builds in the line before, and the Worker applies the migrations of its own build by itself (`docs/architecture/decisions-and-evidence.md:104`). The forms `d1 execute --file` and `drizzle-kit migrate|push` occur nowhere in the repository's scripts.
+- What he loses: nobody notices when a later edit puts the migration before the build. A failed build would then leave the live Instance broken until the next good deploy. The order in `live-deploy.sh` stays either way, and `test/live-deploy.test.ts:85-87` checks that order for the one script.
+- Needs a step first: none
+
+### P04-13 `update.md` asks for an Instance address that setup already saved
+- Kind: unsure
+- What / which older thing it serves: step 1 of the update guide asks the owner for the address when no memory holds it. This came with bot-v6 for bots that were set up before it.
+- Places: `bot/update.md:3`; the reason in `bot/CHANGELOG.md:90`. The same question in `bot/skills/threadsift/SKILL.md:131` ("No memory") also covers a memory that the owner deleted, so it stays.
+- Proof: today setup asks in step 2 and saves the memory in step 9, and the skill asks again before the next link. So the update step adds only an earlier question. Unsure, because a memory can get lost or setup can stop before step 9.
+- Needs a step first: check that his bot holds the address as a memory.
+
+### P04-14 The zip reader's tolerance for zips that the Export did not write
+- Kind: unsure
+- What / which older thing it serves: no older build. The reader accepts a trailing archive comment, folder entries, extra fields in local headers and 64-bit entry sizes, and no Export writes any of them.
+- Places: `src/features/backup/core/zip-directory.ts:20,63-82` (search of 65,535 bytes for the end record), `:86-92` (trailing slash), `:117-145` (the `size` and `packed` parts of `zip64Fields` and `located`; the offset part is used); `src/features/backup/core/restore-record-entries.ts:15` (`isFolderEntry`)
+- Proof: `packFiles` and `endOfArchive` (`zip.ts`) write no comment, no folder entry and no local extra field, and write only the offset as 64 bits. All of this is from the first Restore (#428). No test, doc or interface text says that a zip packed again is supported; `restore-text.ts` says "Choose the export zip as downloaded". Unsure, because an owner can unpack a zip and store it again with another tool, which works today.
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/README.md:9` and `:11` (events of 2026-12-06): the only recorded reason for two skills and a template without routines, which is today's design.
+- `bot/README.md:23` (tests of 2026-11-25): the reason of today's limit of 20,000 characters.
+- `bot/SHA256SUMS` beside `bot/RELEASE.sha256`: both bootstrap lines use the first, every update the second.
+- `bot/CHANGELOG.md`: history, and installed with each release, because `update.md` step 5 tells the owner what changed.
+- "refuses to replace an install of a newer release" in `bot/skills/threadsift/SKILL.md:186-188`: after an ordinary update the saved skill is one release behind until the next chat turn.
+- Bot states `waits`, `skill-waits`, `refused`, the staged skill and the `routines` notice: the normal way the bot updates.
+- `bot/update.md:12`, which keeps the schedule of a routine: the owner's own schedule must survive an update.
+- `bot/skills/threadsift-setup/SKILL.md:13-14`, files present but skill missing: a second Bot on the shared computer, or a failed save.
+- The unique index as row key in `library-changes.ts:43-52`: `item_tags` has no primary key and uses it.
+- `updates` of the `jobs` source in `library-changes.ts:110`: an Item's open work changes when a job ends or opens.
+- `EMBEDDED_JOB_ID` in `named-files.ts`: restored files keep the job id in their names, and new jobs must not reuse it.
+- `storedZip` returning null in `export-zip.ts:65`: a type guard for an empty list, from the first Export, no old form.
+- `migration` as nullable in `test/zip-fixtures.ts:26`, as in the manifest: `max(name)` is nullable in SQL, and Restore refuses null.
+- ZIP64 end records and 64-bit offsets in `zip.ts` and `zip-directory.ts`: an Export with over 65,534 files or 4 GB writes them.
+- "Run it when no import is active" in `export-text.ts:22`: an Export still ends as `library-busy` when the library keeps changing.
+- `intake.kind === "invalid" && task.jobId === null` and `jobId ?? 0` in `bot-answer.ts`: the test task of Bot setup has no job.
+- `pullRequestSecrets` with `pull_request_target`, and `privateFilesInImage`: they guard secrets today.
+- `method` and `action` of the settings form (`WebhookForm.tsx:26`): native form attributes, no older client.
+
+## Files
+- /home/user/ts-src/web/src/settings/export-text.ts: read
+- /home/user/ts-src/src/features/backup/core/export-zip.ts: read
+- /home/user/ts-src/test/exported-rows.ts: read
+- /home/user/ts-src/test/exported-tables.test.ts: read
+- /home/user/ts-src/src/features/backup/core/library-change-triggers.ts: read
+- /home/user/ts-src/src/features/backup/core/library-changes.ts: read
+- /home/user/ts-src/src/features/backup/core/named-files.ts: read
+- /home/user/ts-src/test/python-zip.ts: read
+- /home/user/ts-src/src/features/backup/core/schema-tables.ts: read
+- /home/user/ts-src/web/src/settings/use-backup.ts: read
+- /home/user/ts-src/test/zip-directory.test.ts: read
+- /home/user/ts-src/src/features/backup/core/zip-directory.ts: read
+- /home/user/ts-src/test/zip-fixtures.ts: read
+- /home/user/ts-src/src/features/backup/core/zip-read.ts: read
+- /home/user/ts-src/test/zip-read.ts: read
+- /home/user/ts-src/src/features/backup/core/zip.ts: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupAddress.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupPage.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupStep.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupSteps.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupTask.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupTemplate.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupToken.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupWebhook.tsx: read
+- /home/user/ts-src/web/src/settings/BotUpdateSection.tsx: read
+- /home/user/ts-src/bot/CHANGELOG.md: read
+- /home/user/ts-src/web/src/grok-bot/GrokBotFields.tsx: read
+- /home/user/ts-src/web/src/settings/GrokBotSection.tsx: read
+- /home/user/ts-src/bot/README.md: read
+- /home/user/ts-src/bot/RELEASE.sha256: read
+- /home/user/ts-src/bot/SHA256SUMS: read
+- /home/user/ts-src/bot/skills/threadsift-setup/SKILL.md: read
+- /home/user/ts-src/bot/skills/threadsift/SKILL.md: read
+- /home/user/ts-src/bot/VERSION: read
+- /home/user/ts-src/web/src/grok-bot/WebhookForm.tsx: read
+- /home/user/ts-src/tools/checks/automation.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-answer.ts: read
+- /home/user/ts-src/test/bot-bookmark-sync-harness.ts: read
+- /home/user/ts-src/test/bot-bookmark-sync.test.ts: read
+- /home/user/ts-src/src/core/contract/bot-install-contract.ts: read
+- /home/user/ts-src/src/features/ai/http/bot-install-routes.ts: read
+- /home/user/ts-src/test/bot-install.test.ts: read

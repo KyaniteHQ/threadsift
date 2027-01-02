@@ -1,0 +1,214 @@
+# Q13: release, deploy, tools, checks, lint, docs, agent files, design
+
+### Q13-1 The exemption for `BOT_ADDRESSES` and the frozen 403 sentences in the rules
+- Kind: removal
+- What / which older thing it serves: Two rule texts exempt one piece from "nothing serves an older client" and order that three refusal sentences never change, for the installed bot script.
+- Places: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`"); `docs/architecture/extension-and-threadsift-bot.md:3` (the same exception, and "`refused_with`, so those sentences must not change"); `roadmap.md:27`. Code they keep alive: `src/http/app.ts:15` and `:22` (`BOT_ADDRESSES`), `bot/scripts/threadsift.sh:47,57-60` (`refused_with`).
+- Proof: The text itself says the map exists only because "the installed bot script" calls the old addresses. The Extension reads `code` and `scope`, as the same line says. Once the script calls `/api/v1` and reads the code, nothing of today's build needs either rule.
+- Needs a step first: release and install a bot whose script uses the `/api/v1` addresses and reads the refusal's `code` and `scope`.
+
+### Q13-2 The doc rule for the kind `proposals`
+- Kind: removal
+- What / which older thing it serves: "The Grok Bot gets a Tidying under the kind `proposals` (`kindForBot`), because its installed skill refuses a kind it does not know."
+- Places: `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; code `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), used in `ai-task-read.ts:38` and `bot-task-send.ts:62`.
+- Proof: The sentence gives the installed older skill as the only reason. The app's own kind is `tidy`.
+- Needs a step first: a bot release whose skill knows `tidy`, installed.
+
+### Q13-3 Bringing back a zip from before the one-Digest change
+- Kind: removal
+- What / which older thing it serves: The guide names one old image tag and one old commit for restoring zips that predate the change to one Digest form, then lets the new build convert that library.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before" up to "deploy the new release to the same Worker"; `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library" with its link).
+- Proof: The tag is commit `0bc2eac0` (2026-12-30), the last before `71e9f1fc`, whose message says "The guide says how the last build before this one brings such a zip over". The recipe also needs the conversion files in `migrations/`. An install with empty storage has no such zip. The remaining advice in line 167 (empty library, same database) stays.
+- Needs a step first: convert every Instance, then take a fresh Export or Daily copy from each and check that it restores. Older zips are then lost for good.
+
+### Q13-4 Own names for the database and the bucket
+- Kind: removal
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` let a deploy find resources named before every resource took the name of its Worker.
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234` (whole paragraph from "If yours have other names"); `test/cloudflare-config.test.ts:64-78` (stubs are called `old-library` and `old-files`).
+- Proof: Commit `b51bfc0e` (2026-12-25) deleted `cloudflare.names.json`, in which an owner chose free names, and added the two variables in the same change. Since then a first deploy always creates `<worker>` and `<worker>-files` (`self-hosting.md:177`), and the button's page cannot set other names. Only a Worker from before that commit, or one whose owner moved to another database by hand, can have different names.
+- Needs a step first: the owner checks that the D1 database and the R2 bucket of each of his Workers have the derived names. If one does not, Export, deploy with the derived names and Restore.
+
+### Q13-5 Note on passkeys after a rollback to a build without passkeys
+- Kind: removal
+- What / which older thing it serves: Tells the owner what to do after running "a build from before passkeys".
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: The whole bullet is about one particular older build. Every build since passkeys removes them on a key change, as line 22 says.
+- Needs a step first: none
+
+### Q13-6 Rule and listing that keep the dead column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The doc excuses an always-null column and a CHECK branch for Reddit comments that are left from older schemas. The stored-state check lists the column too.
+- Places: `docs/architecture/database-and-search.md:38`, second sentence; `tools/checks/writes/derived-rows.ts:320` (`"readingProgress"` in `SOURCE_OF_NOTHING.items`).
+- Proof: The doc says the column is "always null" and stays only "because a table CHECK names it". Commit `71e9f1fc` explains that D1 cannot drop it without rebuilding `items`. A baseline written for an empty database has no such limit. The type of `SOURCE_OF_NOTHING` accepts only real columns, so the entry must go with the column.
+- Needs a step first: the new baseline, loaded through an Export and Restore or another one-time copy, instead of a migration in place.
+
+### Q13-7 "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: The section describes which schema changes break the previous Worker while it still serves the migrated database.
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: The section ends with "Until v1.0.0 a migration need not avoid that", so it asks for nothing today. Without it an agent might miss that writes of the old Worker can fail for a moment during a deploy. The owner accepts that, or stops the Instance first.
+- Needs a step first: none
+
+### Q13-8 Migration openers that protect an older build's unfinished Restore and Export
+- Kind: removal, my choice
+- What / which older thing it serves: Every migration must start with statements that refuse during a Restore, end open Exports and empty `library_changes`. They exist because a run started by the previous build would go on under the new one.
+- Places: `docs/architecture/database-and-search.md:34`; `docs/architecture/export-backup-and-restore.md:38`, with "The Instance then does not start until its previous build has finished or cancelled that Restore".
+- Proof: Only a run that an older build left open can meet a migration, because an empty database has none. The files that carry the statements are old migrations. Giving it up loses this: an update in the middle of a Restore can mix an old zip with converted rows. The owner would finish or cancel a Restore before updating.
+- Needs a step first: the new baseline, because line 34 points at `0008_highlight_note.sql`.
+
+### Q13-9 Rules for writing a migration that converts data in place
+- Kind: removal, my choice
+- What / which older thing it serves: How to rebuild tables, carry `sqlite_sequence`, recreate triggers and measure old text with NULs, all for data that an older build wrote.
+- Places: `docs/architecture/database-and-search.md:36-41` (line 38 first sentence included); `docs/architecture/ci-releases-and-rollback.md:64-69` ("A migration that copies a table"); `AGENTS.md:46`, last two sentences ("A conversion loses no saved Item… Prove it with the edge values the old build accepted"); `docs/architecture/repository-layout.md:15` ("needs a migration that converts the stored rows").
+- Proof: A new database runs plain `CREATE` statements, and none of these lines applies to it. They are general, not tied to one old build. Without them the next conversion of the owner's real library is written without the lessons already learnt, with a risk of lost rows. Line 41 (drizzle-kit cuts a CHECK at `;`) and line 42 (DEFAULT) also apply to a fresh baseline and stay.
+- Needs a step first: do the one-time conversion first.
+
+### Q13-10 Dry run of a migration, with its rollback comparison
+- Kind: removal, my choice
+- What / which older thing it serves: A tool that applies pending migrations to a copy of an existing database and can check that a hand-written rollback file gives the old database back.
+- Places: `tools/checks/migration-dry-run.ts` (131 lines); `tools/checks/migration-compare.ts` (212 lines, imported only by it); `docs/architecture/ci-releases-and-rollback.md:71-77`.
+- Proof: No script in `package.json`, workflow, check or test starts either file; only the doc names them. It needs a database older than the checkout, so with one baseline and an empty database it has nothing to do. Without it the owner cannot rehearse a later conversion on a copy.
+- Needs a step first: use it for the one-time conversion, if that is done by a migration.
+
+### Q13-11 Rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: How to run an older image or Worker on a newer schema, with a rollback file that undoes the schema.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-193`, above all `:190-192`; `:141` ("the rollback floor" in the release notes); `:118` ("or a rollback after a newer one migrated the database"); `docs/architecture/decisions-and-evidence.md:95` (the rollback proven on a test install).
+- Proof: All of it is about an older build on data a newer one wrote. The parts tied to compatibility are the rollback file, the narrowed CHECK and the promise of an "oldest build that works". Without them the owner goes back only by putting back the copy of the database from before the update, or by D1 Time Travel, and loses later writes. That one way (line 190) and the two commands (lines 183-188) are ordinary recovery from a bad deploy and can stay.
+- Needs a step first: none
+
+### Q13-12 The refusal of a migration in a patch release
+- Kind: removal, my choice
+- What / which older thing it serves: The release tool compares migration files with the last stable tag, so that someone who follows an image tag such as `1.4` never gets a schema change.
+- Places: `tools/release.ts:44-68` (`patchBaseline`, `refuseMigrations`), `:116-122`, `:130`, `:164-176`; `tools/release-git.ts:8,83-113` (`MIGRATION_FILES`, `hasCommit`, `fetchTag`, `migrationChanges`); `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: The clone has no stable tag, `check` returns early before the first stable version (`:164`), and the first release must be 1.0.0 (`:82-87`), so this code has never had a case. It protects installs that stay on a minor version, and there is one owner who updates everything. Without it, a later patch release can carry a migration without a warning. `patchBaseline` also refuses a patch of a minor version that is not the newest, and that check would go with it.
+- Needs a step first: none
+
+### Q13-13 Bot releases from before `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: `manifest_hash_at` prints `none` when the pinned bot tag has no `bot/RELEASE.sha256`. Only the tags `bot-v1` to `bot-v13` lack it.
+- Places: `tools/bot-release.sh:56` (`cat-file -e … || { printf none; return 0; }`).
+- Proof: Commit `d64a5542` (2026-11-29) added the file, and `bot-v14` is the first tag that has it; `bot-v14` to `bot-v24` all do. `bot/VERSION` is 24 and only moves forward. Without the branch a tag without the file still fails, because `git show` fails under `pipefail`; only the message differs.
+- Needs a step first: none
+
+### Q13-14 Chrome Web Store sign-in with a private key
+- Kind: removal
+- What / which older thing it serves: A second way to sign in, with a long-lived service account key, beside the short-lived token that the workflows use.
+- Places: `tools/extension-store-access.ts:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24`, `:32`, `:52`, `:68-75`, `:77`, `:177-201`; `tools/extension-stores.ts:98-105` (`unusedChrome`); `.github/workflows/release.yml:339,357-358`; `.github/workflows/extension-stores.yml:53,69-70`; `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback").
+- Proof: The workflow makes the token whenever the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, and `ChromeSignInSchema` takes the token first. The doc records that the submission of 2026-12-27 used it. Both ways came in one commit (`51089814`), so the key is an unused fallback, not an older form. The repository cannot show that the variable is still set.
+- Needs a step first: confirm that the repository variable is set, then delete the two key secrets and the key in Google Cloud.
+
+### Q13-15 Notes on the first store listing and the first token run
+- Kind: removal
+- What / which older thing it serves: Sentences about single past uploads, `0.9.0` by hand and `0.9.1` on 2026-12-27.
+- Places: `docs/architecture/ci-releases-and-rollback.md:163` and the last sentence of `:168`.
+- Proof: The first listing was made, and line 168 records a later version as submitted. The behaviour that line 163 promises, cancelling an older pending review, is general code in `tools/extension-chrome-upload.ts` and does not need the note.
+- Needs a step first: none
+
+### Q13-16 Pointers to the earlier roadmap
+- Kind: removal
+- What / which older thing it serves: The roadmap sends the reader to an older version of itself.
+- Places: `roadmap.md:3` ("The full earlier criteria: `git show 45209431:roadmap.md`") and `:83` ("items 25 to 31 of the earlier roadmap").
+- Proof: The file they name is gone from the tree. Its numbering and features are those of an older product, and the items have since been rewritten. Line 83 lists the safety checks itself, so only the words in brackets go.
+- Needs a step first: none
+
+### Q13-17 The names of removed features in the docs
+- Kind: removal
+- What / which older thing it serves: Words that warn against features an older build had: Pins, Proposals, and the read states.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); `GLOSSARY.md:107` (`Proposals`); `GLOSSARY.md:171` ("Read, Unread, Started, Done, Read state").
+- Proof: `git blame` dates all three to the commits that removed the features (`d33f7b97`, `0bc2eac0`). Nothing in the docs explains Pins any more. The rest of line 34, that an old name can come back and is joined again, describes today's behaviour and stays. `Read` and `Unread` are also ordinary wrong words for "opened", so the owner may keep those two.
+- Needs a step first: none
+
+### Q13-18 Private files of the removed prototype
+- Kind: removal
+- What / which older thing it serves: Ignore entries, dev-server refusals, a test case and an agent rule for `design/prototype/`, which held the first design and the owner's sample saves.
+- Places: `.gitignore:1-2`; `.dockerignore:3`; `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`; `AGENTS.md:88` ("The prototype's `design/prototype/data.json` and `design/prototype/img/` are…").
+- Proof: Commit `d320395e` (2026-12-24) deleted `design/prototype/`; `git ls-files design` shows only `design/system/`. No code writes or reads the folder. The rule that fetched content stays out of git stays, without the two paths.
+- Needs a step first: the owner deletes `design/prototype/` from every checkout that still has the untracked `data.json` and `img/`. Otherwise `git add` could publish his real saves, and the dev server could serve them.
+
+### Q13-19 Design-check exception for a blockquote rule that moved away
+- Kind: removal
+- What / which older thing it serves: The Impeccable configuration waives `side-tab` in `design/system/components.css` for "the .md blockquote rule" of an older stylesheet.
+- Places: `.impeccable/config.json:14-20`.
+- Proof: `design/system/components.css` holds no `blockquote` and no `border-left` or `border-inline-start`. The rule left that file in `5218ebc4` (2026-12-24), is now in `web/src/reader/post-text.css:70`, and draws no side bar. The exception dates from 2026-11-04.
+- Needs a step first: none
+
+### Q13-20 The token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: A colour that all four Styles set and nothing reads.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`.
+- Proof: `git grep highlight-flash` finds only these four definitions. Commit `b3a62fcb` removed its last reader, `--color-highlight-flash` in the theme. No script builds the name from parts, as `web/src/app/bands.ts:12` does for `--bp-*`.
+- Needs a step first: none
+
+### Q13-21 Doc line on what `pnpm run deploy` did before `cf`
+- Kind: removal
+- What / which older thing it serves: "`pnpm run deploy` creates the D1 database before it applies migrations, because provisioning during the Worker deploy comes too late" describes the removed tool `tools/deploy-worker.ts`.
+- Places: `docs/architecture/one-codebase-two-install-targets.md:33`.
+- Proof: The line is from `3f025dee` (2026-12-24). One day later `b51bfc0e` deleted that tool, and the command is now only `cf deploy --force` (`package.json:14`), which applies no migration. The Worker does that itself (`src/targets/worker/migrate.ts:60`, `decisions-and-evidence.md:104`).
+- Needs a step first: none
+
+### Q13-22 A new Daily copy after an update that changes the layout
+- Kind: removal, my choice
+- What / which older thing it serves: The docs side of `copy_layout`, which tells a copy made by an older build from one that today's build can restore.
+- Places: `docs/architecture/export-backup-and-restore.md:26`; `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once"); `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build"). Code: `src/features/backup/core/daily-copy-rules.ts:35`, `daily-copy.ts:75`.
+- Proof: Within one build the layout hash never changes, so comparing it matters only after an update. Without it, up to a day passes after such an update before there is a copy that the new build can restore; the owner can take an Export by hand. The field has a second use: the start of a Restore empties it so that copies of the replaced library stop counting (`export-state.ts:115`, `daily-copy-status.ts:44`). That use must stay in some form.
+- Needs a step first: none
+
+### Q13-23 Rows and search parts made under an older rule
+- Kind: removal, my choice
+- What / which older thing it serves: Advice for rows that an older `parseLink`, `catalogKey` or folding wrote.
+- Places: `docs/architecture/database-and-search.md:65` ("A change to a rule of `parseLink` or `catalogKey` changes the identity of stored rows. Existing duplicates stay, …"); `:54`, last sentence ("Stored parts keep the form they were written in…").
+- Proof: With one rule since the start there are no rows from another. The sentences warn about future changes, so losing them means that an agent can change a rule without converting the stored rows. The clause that a Restore refuses a key that differs from `catalogKey(name)` is a check and stays.
+- Needs a step first: none
+
+### Q13-24 "A newer build" in the message of a lint rule
+- Kind: removal
+- What / which older thing it serves: The message of `listed-file-deletes` gives files written by "a newer build" as one of three reasons, which is the case of two builds running on one storage.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109`, message `listed`.
+- Proof: The other two reasons, a Restore and a later write, happen within one build and fully justify the rule. Only the words "a newer build" go.
+- Needs a step first: none
+
+### Q13-25 Copying the update workflow into a GitHub copy that lacks it
+- Kind: unsure
+- What / which older thing it serves: A step for a GitHub copy made without `.github/workflows/update-from-upstream.yml`, possibly one older than the workflow.
+- Places: `docs/guides/self-hosting.md:242` (from `764c2ebd`, 2026-12-14).
+- Proof: The `release` branch holds the workflow, so a full copy made today has it and would not need the step. Whether Cloudflare's button copies workflow files cannot be read from the repository. If it does not, this step is needed by every new install.
+- Needs a step first: press the button once and look for the file in the new copy.
+
+### Q13-26 Settings of the former tool `wrangler` in the Worker build check
+- Kind: removal
+- What / which older thing it serves: Two environment variables that quieted `wrangler`, which the project replaced by `cf`.
+- Places: `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`) and `:24` (`WRANGLER_SEND_ERROR_REPORTS`).
+- Proof: The check runs `pnpm exec cf deploy --dry-run`. A search of every installed JavaScript file under `node_modules` finds neither name, and `cf` builds no `WRANGLER_` name from parts. `WRANGLER_SEND_METRICS` (`:25`) and `WRANGLER_OUTPUT_FILE_PATH` in `tools/live-deploy.sh:56` are read by `cf` 1.4.0 and stay.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/live-deploy.sh:49,68-94`, the automatic rollback: it undoes this run's own failed deploy, and only to a deployment made after the newest migration.
+- `tools/checks/automation.ts` `earlyMigrations`: it refuses a workflow that migrates before it has built, because a failed build would leave the live Worker on a new schema.
+- `.github/workflows/update-from-upstream.yml`: the normal update of a GitHub copy, for any release.
+- The migration runner and its ledger (`src/targets/worker/migrate.ts`, `src/targets/node/database.ts`): they create the schema in an empty database.
+- `migration-applied-by-another-isolate` in `src/targets/worker/migrate.ts:50-56`: two isolates of one build can start together on an empty database.
+- `tools/extension-alone.ts` and `extension_version` in the release workflow: used until `v1.0.0`; afterwards they are dead and can go.
+- `cancelOlderReview` and `supersedingTag` in the store tools: a pending review or a newer tag is a normal case of the next release.
+- `docs/architecture/development-environment.md:14,74-75` (prek shims, the Amp pre-setup script, two odd lines): traps that an agent can walk into again today.
+- `tools/git-hooks/install-hooks.sh`: recognises only the links that this shell makes itself.
+- `docs/guides/self-hosting.md:179`, deploy command without `--force`: a new owner who skips step 4 of the README install meets this today.
+- `.gitignore:21` and `.dockerignore:20`, `.wrangler`: the installed `cf` still contains that path. `cf` also reads `WRANGLER_OUTPUT_FILE_PATH` and `WRANGLER_SEND_METRICS`.
+- `patches/drizzle-orm@0.45.4.patch`: for speed, not for an older form.
+- pnpm `overrides` and the roadmap lines on `domutils`, `node-forge` and `ws`: the lock file still holds the versions they name.
+- `tools/checks/lint/preset-adjustments.ts` and the `overrides` in `oxlint.config.ts`: every named file exists, and each exception concerns the preset or the file's job, none the compatibility rule.
+- All inline `oxlint-disable` comments and `@ts-expect-error`: their reasons describe today's order of work or types. `reportUnusedDisableDirectives` refuses unused ones.
+- Tailwind names in `design/system/theme.css` that no class uses now (such as `--text-quote`): the complete mapping of today's tokens, with no sign of an older form.
+- `*-fallback` faces in `design/system/styles/fallback-faces.css`: shown while today's fonts load.
+- `PLANNED` in `tools/checks/doc-refs.ts` ("not built"): no doc uses it now, but it is for future docs.
+- `legacyPackages` in `devenv.nix:80`: the name of a Nix output.
+- `.git-blame-ignore-revs`: names an existing commit.
+
+## Covered
+- Method: full list from `git ls-files` outside `src`, `web`, `test`, `migrations`, `extension` and `bot`, plus the config and doc files of those folders. Then word searches (older, previous, earlier, legacy, no longer, fallback, removed, and the names of removed features), and `git log -S` and `git blame` for the candidates.
+- Read: `AGENTS.md`, `roadmap.md`, `README.md`, `GLOSSARY.md`, `PRODUCT.md`, `DESIGN.md`, `SOURCE_CODE_REVIEW.md`, all of `docs/`, `.claude`, `.agents`, `.codex`, `.impeccable`, `.vscode`, `.mcp.json`, all workflows and actions, every root config, and the release, deploy and bot-release tools.
+- `tools/checks`: read the migration, automation, doc, size, network and lint parts, `derived-rows.ts` and `table-owners.json`. The large analysers in `tools/checks/writes/` (`source-model`, `source-writes`, `write-graph`, `write-findings`, `tested-findings`, `comparison-findings`) were only searched by word, not read line by line.
+- `design/system`: CSS properties were checked for a reader and class names for a user by script.
+- Partial: the sample-instance, screenshots, readme-images, social-preview and smoke files, and the rest of `tools/extension-chrome-*.ts`, were partly read and otherwise searched by word. The sample data and `docs/demo-library.md` hold nothing tied to a build.
+- Left to other angles: the code behind Q13-1, Q13-2, Q13-6, Q13-8 and Q13-22, the migration files and their tests, and the texts of the bot's skills and routines.
+- Not checked, because it cannot be seen from the repository: repository variables and secrets (Q13-14), names of the owner's Cloudflare resources (Q13-4), what the Deploy to Cloudflare button copies (Q13-25). `CHANGELOG.md` was left out on purpose. No tests were run, and nothing was copied or changed outside this file.

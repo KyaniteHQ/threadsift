@@ -1,0 +1,25 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Settled by reading the code at d87f10a4, its history and the known entries. No test was run.
+
+## Covered
+- Q4-5 -> T13-4 (stays); the `summary` in the bot's example -> T15-3
+- U5-6 -> T15-3 (the test `test/library.test.ts:134-138`), T13-3 (sent lists, stays), T13-2 (stored lists)
+- Y16-1 -> T13-2; its `test/related-picks.test.ts:19` -> R1-T13-1
+- Y16-2 -> T13-3 (stays)
+- Y37-1 -> T13-2 (stored Digests), T13-3 (sent Digests, stays); its test -> T15-3
+- Y54-3 -> T19-7 (delete `tools/bot-release.sh:56`)
+
+Notes on the finds that disagree with a known verdict or name an unknown place:
+- Q4-5 is right that `BatchLinkSchema` (`src/core/contract/batch-wire.ts:8`) and both forms of `IntakeAnswerSchema` (`src/core/contract/x-intake-contract.ts:30-33`) are strict. The Digest inside them is not. This does not overturn T13-4: no code recognises `summary`, so a strict Digest would add a refusal and remove nothing. An extra field that a model adds to its Digest would then cost the whole save or X answer.
+- U5-6, Y16-2 and Y37-1 want, or consider, narrow limits for a list that a caller sends. T13-3 is still right. `src/features/x/core/x-intake.ts:25` sends the bot the JSON schema made from `IntakeAnswerSchema`, which allows 12 points of 1,200 characters, and `bot/skills/threadsift/SKILL.md:114-124` names no smaller limit. A bot that writes 6 points follows today's instructions, and with narrow limits its whole answer would be refused, thread included.
+- Y16-1: the script's place `test/related-picks.test.ts:12` is only an import of `Listening`. The script took it from the words "12 points".
+- Y37-1: `readSuppliedDigest` (`src/core/digest-state/supplied-digest.ts:26-28`) reads the Digest of a waiting X check as the caller sent it. It uses `SuppliedDigestSchema`, which keeps the wide limits under T13-2 and T13-3, so it needs no edit.
+- Y54-3: the line it describes is `tools/bot-release.sh:56`, not `:72`. Line 72 belongs to `pin_line`, which is current. Checked again: bot-v1 to bot-v13 lack `bot/RELEASE.sha256`, bot-v14 to bot-v24 have it. The callers at `:202`, `:242` and `:252` need no change.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,166 @@
+# P08 (round r2), Threadsift d87f10a4
+
+Paths are relative to `/home/user/ts-src/` except in `## Files`. No test was run. Two facts were checked with throwaway scripts: the SQLite message in P08-7 and the `parseLink` comparison in P08-8.
+
+### P08-1 `source` column of `threads` and `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Tells X threads from Reddit threads. Reddit threads no longer exist, so the column always holds `x`, and the CHECK of `thread_comments` still allows `'reddit'`.
+- Places: `src/core/schema/thread-tables.ts:23,33,41,63` (`threads_source_check`, `thread_comments_source_check`) and the composite foreign keys there on (`item_id`, `source`); `src/core/schema/item-tables.ts:72` (`items_id_source`, needed only by those keys); `src/core/contract/item-contract.ts:14,16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts` (`Owner.source`); `src/features/backup/core/backup-tables.ts:36,41`; always-true conditions `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-locate.ts:86`; docs `docs/architecture/database-and-search.md:38,64`; `test/restore-row-rules.test.ts` (source cases of both tables).
+  - Also always true with fresh storage, because only X Items own these rows: `items.source = 'x'` in `src/features/x/core/x-check-locate.ts:116,131` and `src/features/item/core/withdrawal-read.ts:222`. The last one matters today: migration 0002 left comment Highlights on Reddit Items. Remove it only when those are gone.
+  - Not part of this: `x-check-locate.ts:41` reads all Items and needs its condition.
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171`) is the only producer of a stored thread. 1a54df54 made Reddit posts title-only and 71e9f1fc (migration 0002) deleted the old Reddit thread rows. A plain foreign key on `items(id)` remains. What goes with it: the database no longer refuses a thread row on a non-X Item in a forged zip.
+- Needs a step first: a new baseline or table rebuild, one conversion of his databases, then a fresh Export.
+
+### P08-2 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The former reading position in percent. It is always null now and stays only because a CHECK names it and `items` cannot be rebuilt by a migration.
+- Places: `src/core/schema/item-tables.ts:30-33,54,66` (`readingProgressColumn`, `items_reading_progress_check`, `items_read_at_end_check`, `READING_PROGRESS_MIN/MAX`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`.
+- Proof: No code in `src` or `web` writes or reads the value, no Export holds it, and migration 0002 set it to null everywhere. The doc line says the same.
+- Needs a step first: a new baseline or table rebuild (same step as P08-1). `added_by_token` in the same `leftOut` list is not part of this.
+
+### P08-3 Recognition of a zip from another build (`other-build`)
+- Kind: removal
+- What / which older thing it serves: Compares the column lists in the manifest with those of this build, to give a zip of another build at the same migration its own message.
+- Places: `src/features/backup/core/export-format.ts:29-30,143-159,193` (manifest `columns` and `optional`, `sameNames`, `tableOfOtherBuild`); `src/features/backup/core/restore-check-unit.ts:32-39,116`; `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts:107,135,142-143` (`OTHER_BUILD_HELD`); `test/restore-check-variants.ts:138`; `docs/architecture/export-backup-and-restore.md:36`.
+  - Same purpose, smaller: `src/features/backup/core/restore-check.ts:24,50` reads the manifest twice (`ReleaseSchema` before `ManifestSchema`) so that an older manifest form is called `other-release` and not `format`. One read is enough then.
+- Proof: One build always writes the lists it expects, so the comparison cannot fail for its own zips. Afterwards a differing zip is still refused: `columnsVerdict` in `restore-registry.ts` answers `unknown-column` or `missing-column` per record. The check for an equal migration (`other-release`) stays. Introduced in b18827cf.
+- Needs a step first: none in the database. `columns` and `optional` leave the manifest, so take a fresh Export afterwards.
+
+### P08-4 Second release check before every Restore unit
+- Kind: removal
+- What / which older thing it serves: Deploy overlap: a new build or migration that arrives while a Restore is running.
+- Places: `src/features/backup/core/restore-phase.ts:14-48` (`afterRelease`); `src/features/backup/core/restore-check-unit.ts:22,53-73,106-121` (`verifiedRelease`, `releaseFor` keyed by migration); `src/features/backup/core/restore-job.ts:23,48` and `src/features/backup/core/export-format.ts:163` (`migrationRead` per unit); `web/src/settings/restore-text.ts:132-143` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`); `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:37` ("and the migration").
+- Proof: Within one build neither the migration nor the record layout can change after the check phase accepted the zip. What stays: the first check, and reading manifest and directory once per job attempt, which the units need. If he updates during a Restore, a unit could then write rows of the old layout or fail with a general error.
+- Needs a step first: none. Rule for him: finish or cancel a Restore before updating. Library-changing migrations also refuse while one is unfinished; if that guard goes too (P08-10), the rule is the only protection.
+
+### P08-5 Daily copy stops while the database is newer than the build
+- Kind: removal
+- What / which older thing it serves: Deploy overlap: an older Worker still running beside a database that is already migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48`; the case with "a build that is older than the database" in `test/daily-copy-races.test.ts`. `NEWEST_MIGRATION` (`daily-copy-rules.ts:12`, `test/daily-copy.test.ts:9,40`) then serves only P08-6.
+- Proof: With one build the newest applied migration always equals the newest one in its journal, so the condition is always true. Without it an old Worker could start or finish one copy in the minutes of a deploy, and that copy could count as good although the new build cannot restore it. The next daily copy replaces it.
+- Needs a step first: none.
+
+### P08-6 New Daily copy at once after an update (`copy_layout` as a hash)
+- Kind: removal, my choice
+- What / which older thing it serves: Marks copies made by a build with another database layout, so that they do not count as today's copy.
+- Places: `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy-rules.ts:12,16-18,35` (`NEWEST_MIGRATION`, `currentLayout`); `src/features/backup/core/daily-copy.ts:75,80`; `src/core/export-runs/export-state.ts:43,75,115`; `src/core/schema/export-tables.ts:22,44`; `docs/architecture/export-backup-and-restore.md:26`; `docs/guides/self-hosting.md:146` (last sentence); `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`.
+- Proof: With one build the hash never changes. He loses: after an update with a migration it can take up to 24 hours until the bucket holds a copy that the new build restores. Must stay in some form: the mark "copy of the library before a Restore", which today is the emptied field (`export-state.ts:115`, `daily-copy-status.ts:44`, `test/daily-copy-races.test.ts:114`). A plain flag can carry it. The bucket check `inBucket` also stays.
+- Needs a step first: a schema change for the column, if it becomes a flag.
+
+### P08-7 Dead alternative in `ONE_LIVE_EXPORT`
+- Kind: removal
+- What / which older thing it serves: The regex alternative `exports\.` expects an error text that this index never gives. It serves no known older form; it is a dead fallback.
+- Places: `src/features/backup/core/export-start.ts:10`.
+- Proof: `exports_one_live` is an index on an expression, so SQLite names the index: `UNIQUE constraint failed: index 'exports_one_live'` (checked in an in-memory database with Node's SQLite, not on D1). The only other unique key of the table is its automatic id. The alternative is there since 706087d0.
+- Needs a step first: none.
+
+### P08-8 Keys stored under older link rules
+- Kind: removal
+- What / which older thing it serves: Parses a stored `normalized_url` again, for Items whose key was made by an older version of `parseLink`.
+- Places: `src/features/item/core/captured-page.ts:43` (`capturesItem`, second half of the condition); `src/core/contract/link-place.ts:14` (`spellingOf`, `parseLink(normalizedUrl).normalizedUrl`); `docs/architecture/database-and-search.md`, section Identity (existing rows stay after a rule change).
+- Proof: Today's build stores `parseLink(address).normalizedUrl`, and parsing that again gave the same value for all 3120 addresses I generated. So `identity === key` and a direct comparison with `normalizedUrl` are enough. That is a sample and not a formal proof. The condition came with f62944a4.
+- Needs a step first: check once that every stored `normalized_url` equals today's `parseLink` of itself, and convert those that differ. Otherwise such an Item with a waiting page makes his Export fail with `record-refused`.
+
+### P08-9 Optional `authors` of a stored thread
+- Kind: removal
+- What / which older thing it serves: Threads without author rows, which were the Reddit ones.
+- Places: `src/features/source/core/stored-thread.ts:20`; the defaults in `src/features/item/core/store-media.ts:62` and `src/features/item/core/x-author-rows.ts:13`.
+- Proof: The only producer, `src/features/x/core/x-thread.ts:185`, always sets the field. Test fixtures that build a `StoredThread` may omit it; I did not check them all, and the type check will name them.
+- Needs a step first: none.
+
+### P08-10 Guide and doc text for old zips and the previous release
+- Kind: removal
+- What / which older thing it serves: Explains how to bring back a zip from before a migration, and how migrations behave beside an older build.
+- Places: `docs/guides/self-hosting.md:167` (from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker"); `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it ..."), `:38` (guard insert in migrations); `docs/architecture/database-and-search.md:44` (section "Deploying beside the previous release") and the Migrations section from `:32`, as far as it describes the chain 0001 to 0008.
+- Proof: The text describes other builds only. The sentence in the guide that a zip needs a build with the same database stays true. The Migrations rules become history once a new baseline replaces the chain, and they stay needed for as long as he wants future migrations on a filled database.
+- Needs a step first: he restores or throws away the zips from before the current migration. The migration guards go only with the new baseline.
+
+### P08-11 Unreadable stored X verification
+- Kind: unsure
+- What / which older thing it serves: A row in `x_verifications` that today's schemas refuse, left by another build or damaged.
+- Places: `src/core/x-verifications/x-verification-read.ts:27,48`; `src/features/x/core/x-verify-job.ts:59-60` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`; `test/x-verifications.test.ts:108,111`.
+- Proof: Today's build writes only values its schemas accept, and the table is neither exported nor restored, so only another build or damage reaches it. In the code since 793c7533. Open: whether he wants the immediate, clean withdrawal for damaged data. From reading, a throwing read would use up the job's attempts and then end with `x-unconfirmed`; I did not run that.
+- Needs a step first: no open X verification during the update.
+
+### P08-12 Export stops at a waiting page that Restore would refuse
+- Kind: unsure
+- What / which older thing it serves: Pages from the Extension saved by a build with looser rules.
+- Places: `src/features/backup/core/export-record-line.ts:19,33-43` (`PendingPageCell`, `capturesItsItem`) and the size check at the end of `recordOf`; `ExportRecordRefused`; `src/features/backup/core/export-refusal.ts:6,23-25`; `src/features/backup/core/export-job.ts:75`; `src/features/backup/core/daily-copy-status.ts:19`; `src/core/contract/export-contract.ts:43,54`; `src/features/backup/http/export-routes.ts:82`; `web/src/settings/export-text.ts:75`.
+- Proof: Pages are checked with the same rules when they are saved (`page-save.ts`, `item-held.ts:22`), so page and link checks fail only for older or damaged rows (f62944a4, 7091034e). Open: the size check. A page is at most 1,000,000 bytes and a line may hold 8 MiB, so it looks unreachable, but I did not add up every other field. While that is open, `record-refused` must stay. Restore refuses such a line in any case.
+- Needs a step first: no waiting pages from an older build.
+
+## Looked old but stays
+- `passageCut` returning null and the full refresh after it (`src/features/x/core/x-passage-writes.ts:57`, `x-passage-withdraw.ts:36-47`): a post text kept in a file reaches it today, and a Restore does not check the stored spans, so it keeps the removal of a deleted X post safe.
+- `olderThreads` and `digests.generation < items.generation`: a refresh of today's build keeps the older Digest and its thread until the new one is ready.
+- `EXPORT_FORMAT` and the equality check of the migration in Restore: plain refusal of anything else.
+- `removeOldExports` and the repeated deletion of `open` copies for 24 hours: "old" means expired, and a bucket can store an upload late.
+- `EMBEDDED_JOB_ID` and `NAMED_FILES`: Restore raises the job counter so that new file names cannot meet restored ones.
+- `libraryChangeTriggers(tables)` parameter: used by the tool that generates the triggers for a schema change.
+- `media.outcome = 'failed'` with an empty key: today's downloads fail this way.
+- `storedReplyCounts` (never replace a thread with fewer replies): a rule for today's reads.
+- `hasOpenIntakeTask` in `xRouteOf`: keeps an open Grok Bot task on its route when the X API is switched on.
+- 403 handling in `answerStatus`: protected posts.
+- `resumedCursor`: continues a stopped job of the same build.
+- The two file roots `items/` and `objects/`: both are written today.
+- `exports.stream` default `''`: start value of every Export.
+- `threads.reported`, `thread_comments.score`, `eligible`, `by_author`: all still read (for example `score` in `thread-selection.ts:71`).
+
+## Files
+- `/home/user/ts-src/src/features/x/core/x-passage-writes.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-passage.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-quote-link.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-reader.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-redigest.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-replies-ranked.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-reply-drop.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-reply-order.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-reply-repeat.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-reply-withdraw.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-service-trouble.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-settings.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-source-reader.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-thread.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-verify-job.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-verify-publish.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-verify-state.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-verify-store.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-verify-thread.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-verify.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-withdraw-files.ts`: read
+- `/home/user/ts-src/src/features/x/http/x-api-routes.ts`: read
+- `/home/user/ts-src/src/features/x/http/x-intake-body.ts`: read
+- `/home/user/ts-src/src/features/x/http/x-intake-route.ts`: read
+- `/home/user/ts-src/src/features/x/http/x-routes.ts`: read
+- `/home/user/ts-src/src/features/backup/core/backup-item-table.ts`: read
+- `/home/user/ts-src/src/features/backup/core/backup-table-types.ts`: read
+- `/home/user/ts-src/src/features/backup/core/backup-tables.ts`: read
+- `/home/user/ts-src/src/features/backup/core/copy-bucket.ts`: read
+- `/home/user/ts-src/src/features/backup/core/copy-upload.ts`: read
+- `/home/user/ts-src/src/features/backup/core/crc32.ts`: read
+- `/home/user/ts-src/src/features/backup/core/daily-copy-rules.ts`: read
+- `/home/user/ts-src/src/features/backup/core/daily-copy-status.ts`: read
+- `/home/user/ts-src/src/features/backup/core/daily-copy.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-change-files.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-change-records.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-change-slice.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-changes.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-checkpoint.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-cleanup.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-download.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-format.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-items.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-job.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-pages.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-record-files.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-record-line.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-records.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-refusal.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-refused-records.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-run.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-slice.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-start.ts`: read
+- `/home/user/ts-src/src/features/backup/core/export-zip.ts`: read
+- `/home/user/ts-src/src/features/backup/core/library-change-triggers.ts`: read
+- `/home/user/ts-src/src/features/backup/core/library-changes.ts`: read
+- `/home/user/ts-src/src/features/backup/core/named-files.ts`: read
+- `/home/user/ts-src/src/features/backup/core/restore-cancel.ts`: read

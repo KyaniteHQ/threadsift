@@ -1,0 +1,117 @@
+# Y38
+
+### Y38-1 The rule "a Digest ahead of its Item is not current"
+- Kind: removal
+- What / which older thing it serves: a whole second reading rule for a Digest whose `generation` is higher than its Item's. Only an Export from before #1092 (20 December 2026) could carry such a pair, because it read the Item before a refresh and the Digest after it.
+- Places: in this share `test/served-reads.test.ts:34` (`SHOWN_CURRENT`), `:36` (`relatedShown`), `:70-116`, `:118-147`, and `"generation"` in `LINKED_COLUMNS`, `src/features/item/core/item-revision-triggers.ts:10` (trigger `item_revisions_items_linked`, `migrations/0000_library.sql:978`). The rule itself: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule`, `digestOn("current")`, `hasCurrentDigest`, `hasAheadDigest`, `aheadDigestDeletes`, the `rule` of `digestGenerationBy`). Its users: `src/features/item/core/publish-sequence.ts:77`, `search.ts:152`, `search-rebuilt.ts:125,170-171`, `thread-generation.ts:10,21,30`, `thread-store.ts:21-26`, `item-selection.ts:58`, `src/features/catalog/core/filing.ts:41`; also `tools/checks/writes/derived-rows.ts:34,251-252` (`DIGEST_AHEAD`) and the `ahead` field at `test/restore-fixtures.ts:120`.
+- Proof: commit 654bde46 (#1039, 13 December) gives the only cause: "when the Export read the Item row before a refresh and the Digest after it". Commit b18827cf (#1092, 20 December) removed that cause ("write every change made while an Export runs into its zip"): triggers log each change, `export-changes.ts:64-87` repeats passes until nothing changed, or fails with `ExportLibraryBusy`, and `survivingRows` (`restore-changes.ts:197`) inserts only the last version of a row. Live writes cannot make the pair either: a Digest takes the Item's `generation` under the guard `generationCurrent` (`digest-input.ts:54`) or from the row in the same batch (`digestCarried`), and the Item's number only rises. The tests need raw SQL to build it (`served-reads.test.ts:106,130`). So "current" and "stored" always give the same rows, and `digestOn` becomes the plain join on `item_id`. The `<=` must not become `=`: a Digest OLDER than its Item is normal, and `hasOlderDigest` (`digest-stored.ts:51`) stays. `generation` in `LINKED_COLUMNS` matters only because this rule can hide the title of a Related Item; `title` and `source` stay there.
+- What he loses: a hand-made zip with such a pair would show that Digest instead of hiding it. If he wants it refused, that is a check in Restore, not a rule in every read.
+- Needs a step first: on each Instance, `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation` must give 0; otherwise make those Digests again. The trigger change needs a migration or the new baseline.
+
+### Y38-2 Fixtures for tests of single migrations
+- Kind: removal
+- What / which older thing it serves: builds a database that stops before a given migration and converts it, so it only tests the conversion of older libraries.
+- Places: `test/migration-fixtures.ts:1-85`, the whole file (`olderLibrary`, `reading`, `everything`, `converted`, `UNFINISHED_RESTORE`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`)
+- Proof: only `test/change-scope-migration.test.ts`, `highlight-note-migration.test.ts`, `one-digest-migration.test.ts` and `tidy-migration.test.ts` import it. All four test files `0002` to `0008`, which go when the chain becomes one baseline. With one baseline there is no earlier schema to build.
+- Needs a step first: every database of his is on the newest migration, and the chain is one baseline.
+
+### Y38-3 `[role="listbox"]` in the panel selector
+- Kind: removal
+- What / which older thing it serves: a branch for an open list box. The web app has none.
+- Places: `web/src/kit/panel-dom.ts:14` (`PANEL_SELECTOR`)
+- Proof: this is the only "listbox" in `web/src`, `design/system`, `tools` and `test`. The only parts imported from `@base-ui/react` are csp-provider, tooltip, dialog and menu (`PartsProvider.tsx`, `Tooltip.tsx`, `Dialog.tsx`, `FilterDialog.tsx`, `Menu.tsx`); choices are native selects and radios. The branch came with the redesign 5218ebc4, which has no such part either. `[role="menu"]` and `[role="dialog"]` stay: Base UI sets these roles on its Menu and Dialog popups.
+- Needs a step first: none
+
+### Y38-4 The text "Request refused"
+- Kind: removal
+- What / which older thing it serves: a second text for an `HTTPException` with an empty body. Dead; not linked to an older version.
+- Places: `src/http/refusals.ts:54` (`|| "Request refused"`)
+- Proof: every exception that can arrive has a body. Own code: `bot-install-routes.ts:99` and `token-scopes.ts:24` give a message, `token-scopes.ts:39` gives JSON and returns earlier. Hono 5.0.6, for the parts in use: the validator always sets a message (`validator.js:13,18,41`), `csrf` answers "Forbidden", and `bodyLimit` has its own `onError` (`src/http/access.ts`). `(await refusal.text())` alone is enough.
+- Needs a step first: none
+
+### Y38-5 Retired Look names in a test
+- Kind: removal
+- What / which older thing it serves: the test sends the Style `library` and the keys `font` and `density`, which existed until 5218ebc4 (24 December 2026), to prove that the Instance refuses an older tab's choices.
+- Places: `test/look-routes.test.ts:27-41`, the values in lines 29-31 and "that this release does not have" in the title
+- Proof: the refusal is a plain strict schema (`look-contract.ts:38`, `z.strictObject`) that knows no retired name, and it stays. Any invented Style and key prove the same, so only the old names and the wording go, not the test.
+- Needs a step first: none
+
+### Y38-6 Filling the Instance's Look from a browser's stored choices
+- Kind: unsure
+- What / which older thing it serves: `POST /api/settings/look/initialize` gives the Instance a choice that only the browser holds. It came with 2c719f20 (#940), when the Look moved from the browser to the Instance, and carried the existing browser choices over.
+- Places: in this share `test/look-routes.test.ts:43-53`. The code: `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts` (`initializedLook`), `web/src/look/look-api.ts:21` (`initializeLook`), `web/src/look/look-queue.ts` (`initialized`, and the `missing`/`filled` part of `firstRead`)
+- Proof: a signed-in pick is queued for PATCH and kept as a waiting choice until the Instance takes it, so it does not need this route. The docs of #940 name the older case: "The previous build keeps appearance in the browser ... a signed-in browser can supply choices for missing rows". One path of today's build still reaches it: a demo visitor sees the Look panel (`Masthead.tsx`, outside `OwnerOnly`), and that pick goes only to the browser (`App.tsx:32` passes no database, so `useInstanceLook` has no queue). If the same browser then signs in as the owner, the route saves that pick. Whether that is wanted is his decision. Without the route, `firstRead` adopts only what the Instance holds.
+- Needs a step first: open each Instance once in the browser whose Look he wants to keep, or pick the Look again.
+
+### Y38-7 Chrome sign-in with a stored private key
+- Kind: unsure
+- What / which older thing it serves: a second way to sign in to the Chrome Web Store, beside the short-lived token from Google's workload identity. The doc calls it "only a fallback".
+- Places: `tools/extension-store-access.ts:23-24` (`chromeEmail`, `chromeKey`), `:30-32` (`ChromeSignIn`), `:64-75` (the union), `:77` (its second half), `:182-200` (the key branch), `:13-17` and `:52` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`, `GoogleTokenSchema`); `.github/workflows/release.yml:357-358`, `.github/workflows/extension-stores.yml:69-70`; `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: both ways came in one commit (51089814), so this is no older version's path. The key is used only when the repository variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty, because the token step runs whenever it is set (`release.yml:339`), and a failed token step stops the job instead of trying the key. The doc says that the submission of 0.9.1 used the token. The repository cannot show whether the variable is still set. `encodedJwt` stays for Firefox.
+- Needs a step first: check that the variable is set, then delete the two key secrets and the key in Google Cloud.
+
+### Y38-8 A stored X check that cannot be read
+- Kind: unsure
+- What / which older thing it serves: an `x_verifications` row whose JSON does not fit today's schema ends the Item as unreadable. Today's build writes only rows that fit, so an earlier build's row or a damaged one is left.
+- Places: `src/features/x/core/x-verify-publish.ts:35` and the default `note: WithdrawnNote = null` at `:25`, which only this case uses there; `src/core/x-verifications/x-verification-read.ts:26-28,37-50` (`kind: "unreadable"`); `test/x-verifications.test.ts:96-112`
+- Proof: writer and reader share the types (`x-verification-rows.ts`), and the table is not in `BACKUP_TABLES`, so no zip brings such a row. But it is a general check of stored JSON with no mention of an old form, so it may count as refusing corrupt data. If it went, the parse should throw, and the job would fail after its attempts.
+- Needs a step first: let all open X checks finish.
+
+## Looked old but stays
+- `src/features/access/http/look-routes.ts:31,41` `knownLook(c.req.valid("json"))`: it drops nothing at run time, but it gives the type without `undefined` that `exactOptionalPropertyTypes` asks for.
+- `tools/sample-instance/signed-in-page.ts:78-88`: it sets the Look on the Instance and in the browser, because `sort` and `size` are kept only in the browser.
+- `web/src/settings/PasskeyPart.tsx:65`: a passkey of another origin is current; one Instance can have several addresses.
+- `src/features/backup/core/restore-finish.ts:34-40`: raised counters, ended tasks and queued Digests serve every Restore of today's zip.
+- `src/core/library-hold/restore-hold.ts:20`: a failed Restore that wrote rows still holds the library until it is finished or cancelled.
+- `src/features/item/core/item-revision-triggers.ts:107` `tables`: the tool that writes the triggers for a changed table uses it.
+- `src/features/ai/core/ai-task-progress.ts:63` `resendRequested`: two refused answers bring the task again with a new token; today's bot can cause that.
+- `tools/checks/test-network-guard.ts:8` `X_POST_CHECK`: today's X check asks that host.
+- `tools/release-changelog.ts:46,73`: release candidates are still to come.
+- `index.html:5` preload of `/api/session`: the first read of today's page.
+- `src/http/refusals.ts:31` `libraryChanged`: a tab of the same build after a Restore.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-dom.ts: read
+- ~/.cache/threadsift-compat/src/test/look-routes.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/FieldTop.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/github-api.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/dom-projection.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/signed-in-page.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/test-network-guard.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-revision-triggers.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-6.svg: read
+- ~/.cache/threadsift-compat/src/test/copy-bucket-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-lifecycle.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-changes.ts: read
+- ~/.cache/threadsift-compat/src/src/http/refusals.ts: read
+- ~/.cache/threadsift-compat/src/index.html: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/highlight-groups.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/http/github-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ScopePicker.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Ghosts.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-input.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/highlights-page-route.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/ai-api.ts: read
+- ~/.cache/threadsift-compat/src/test/served-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/show-link.ts: read
+- ~/.cache/threadsift-compat/src/docs/related-items.md: read
+- ~/.cache/threadsift-compat/src/bot/routines/threadsift-webhook.md: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-file-picker.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-progress.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/x-post-rows.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/PasskeyPart.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader-layouts.css: read
+- ~/.cache/threadsift-compat/src/test/node-database-busy.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/release-changelog.ts: read
+- ~/.cache/threadsift-compat/src/test/migration-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/delete-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/LoadComments.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-finish.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-store-access.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/settings-load-types.ts: read
+- ~/.cache/threadsift-compat/src/test/shown-messages.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/tidy-opening.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/OfficialBox.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/library/waiting-links.css: read
+- ~/.cache/threadsift-compat/src/src/core/library-hold/restore-hold.ts: read

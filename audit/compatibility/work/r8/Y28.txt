@@ -1,0 +1,156 @@
+### Y28-1 Tidying sent as proposals
+- Kind: removal
+- Translate tidy to the installed bot's former vocabulary.
+- Places: src/features/ai/core/bot-task-send.ts:10,62 (webhookBodyOf).
+- Proof: src/features/ai/core/bot-task-kinds.ts:25 changes only this kind. The task read repeats it at src/features/ai/core/ai-task-read.ts:38. The allowlist at bot/skills/threadsift/SKILL.md:61 and roadmap.md:27 explain why. Keep the kind field.
+- Needs a step first: Pause dispatch, finish or requeue outstanding work, teach all installed skills tidy and switch both messages together. The old skill would refuse tidy.
+
+### Y28-2 Delete treats 404 as a different build
+- Kind: removal
+- A missing route substitutes a version banner for ordinary failure.
+- Places: web/src/store/delete-api.ts:51-52, web/src/store/deletion.ts:115, web/src/store/deletions.ts:146, web/src/store/library-deletions.ts:32.
+- Proof: src/features/item/http/guarded-delete-route.ts:78-83 returns 200 even for an already missing Item. A proxy 404 can use the normal refusal at delete-api.ts:60. Preserve the refusal on missing clock or sign-in at web/src/store/deletions.ts:64 and the 409 and 412 races.
+- Needs a step first: Update the Instance and reload tabs together. A server lacking this route will otherwise give an ordinary failure.
+
+### Y28-3 Reading progress CHECK exemptions
+- Kind: removal
+- Drop both NOT_COMPARED entries and the filter with the abandoned reading_progress column.
+- Places: test/restore-row-rules.test.ts:27-30,160.
+- Proof: Commit 0bc2eac0 reduced reading state to opened. The two CHECKs survive at src/core/schema/item-tables.ts:30,54,65 because rebuilding items risked cascades (docs/architecture/database-and-search.md:38). Export omits the column at src/features/backup/core/backup-item-table.ts:31. Compare all remaining named checks.
+- Needs a step first: Convert each library to the new baseline preserving opened and dependent rows. Verify a fresh Export restores.
+
+### Y28-4 Migration 0006 fixtures
+- Kind: removal
+- Retire the pre-Tidying library and both upgrade tests.
+- Places: test/tidy-migration.test.ts:1-63 (NEXT, LIBRARY, OPEN_RESTORES).
+- Proof: Both require olderLibrary and a conversion. The old job numbers, deleted high id, interrupted Export and open Restore cases exercise only that transition. A clean baseline never performs it.
+- Needs a step first: Finish open Restores and Exports, stop writers, convert all databases preserving jobs and counters, and check a new Export restores before retiring old copies.
+
+### Y28-5 Empty from_comments SQL default
+- Kind: removal
+- Drop the implicit empty array, keeping explicit empty values, checks and decoder.
+- Places: src/core/schema/digest-tables.ts:36-38, test/tidy-migration.test.ts:22.
+- Proof: migrations/0002_one_digest.sql:206 adds this column to existing rows. Today's publisher always writes fitted lines including fromComments (src/features/digest/core/digest-publish.ts:63-82,110 and src/features/digest/core/fitted-digest.ts:91). Restore names it at src/features/backup/core/backup-tables.ts:90. Fixture inserts still rely on omission, including test/topic-fixtures.ts:18 and test/tidying.test.ts:133.
+- Needs a step first: Populate existing rows once on conversion, retain actual lines and give surviving fixtures explicit arrays.
+
+### Y28-6 Unused Desk flash color
+- Kind: removal
+- Remove --highlight-flash.
+- Places: design/system/styles/desk.css:24.
+- Proof: Commit b3a62fcb removed the var() consumer. The remaining occurrences are declarations in the four styles. Leave --highlight, --on-highlight and --selection intact.
+- Needs a step first: none.
+
+### Y28-7 Retry delay after exhaustion
+- Kind: removal
+- Only the inner zero fallback on retryDelayMs is dead.
+- Places: src/features/x/core/x-verify-job.ts:39-44 (slice).
+- Proof: src/core/jobs/job-retry.ts:9-15 defines isLastAttempt as that exact lookup returning undefined. Unavailable requests with no delay already returned gave-up. Read the delay once and keep immediate continuation when X is available.
+- Needs a step first: none.
+
+### Y28-8 Already completed X verification on job entry
+- Kind: removal
+- The pre-slice branch publishes or refuses directly from a stored terminal verdict. Keep the post-slice decision.
+- Places: src/features/x/core/x-verify-job.ts:66-70 and parallel reread at src/features/x/core/x-verify-publish.ts:38-42.
+- Proof: src/features/x/core/x-verify-store.ts:43 starts with judgments only for impossible replies, never the root (x-verify-state.ts:85, x-thread.ts:29-31). A root judgment is necessary to finish. The only progress write is x-verify-job.ts:47 after line 37 has returned on every terminal decision. Completion removes the row and a replacement starts unjudged. Preserve missing and unreadable handling and refuse inconsistent stored state.
+- Needs a step first: Drain or check outstanding verifications on each Instance. Requeue any saved terminal rows that still need publication.
+
+### Y28-9 Unused bot send result details
+- Kind: removal
+- Remove status from the returned failure and the distinct sent versus unchanged success results.
+- Places: src/features/ai/core/bot-task-send.ts:18-21,49-51,104.
+- Proof: src/features/ai/core/bot-step.ts:42-46 consumes only the failure reason and waits identically otherwise. src/features/ai/core/bot-verify-task.ts:26 discards the return. Keep status in failedAiTask and logging at lines 45 and 98. An overtaken write must still avoid throwing.
+- Needs a step first: none.
+
+### Y28-10 Empty session id after owner authentication
+- Kind: removal
+- Three passkey handlers provide an empty id for a missing cookie after the owner gate.
+- Places: src/features/access/http/passkey-routes.ts:131,141,149.
+- Proof: src/http/access-steps.ts:54-69 refuses bearer access to owner routes and requires ownerHasSession. src/http/session-cookie.ts:32-35 checks that same request cookie for a defined id. Demo writes are refused at src/http/access.ts:151. Pass through the authenticated id or assert its presence. Keep transactional session checks because revocation can race the write.
+- Needs a step first: none.
+
+### Y28-11 Unmatched image after classification
+- Kind: removal
+- Drop the silent undefined-entry path and overwritten default photo role.
+- Places: src/features/item/core/article-images.ts:25,116,260,280-284.
+- Proof: Every image is mapped to a classification before storage, then visited at the same index. The callers at src/features/item/core/store-media.ts:70,110 use local parsed arrays and no storage step changes their length. Every Candidate already carries a role from candidatesOf, overwriting NO_DETAILS.role even on failure. Keep undefined replacements for real leave and unsaved cases.
+- Needs a step first: none.
+
+### Y28-12 Exact ZIP header read treats its buffer as partial
+- Kind: removal
+- Remove the null alternative from entrySpan's dataStart and checkedEnd's input. The exact read also returns an unused end field.
+- Places: src/features/backup/core/zip-read.ts:43-49,124-135.
+- Proof: bytesAt rejects short reads (src/core/kernel/capped.ts:56-71). At offset zero the requested header plus UTF-8 name exactly covers both buffer-shortage returns in localDataStart. A mismatched declared length throws. All other checkedEnd callers supply numbers. Only start is read at zip-read.ts:158, restore-records.ts:48,69 and restore-check-scan.ts:225 in the same directory. Keep spanIn's partial-window handling, signature, name, extra-length bounds and CRC checks.
+- Needs a step first: none.
+
+### Y28-13 Negative ZIP extent length
+- Kind: removal
+- The zero clamp cannot change the bulk read length.
+- Places: src/features/backup/core/zip-read.ts:212-214 (entriesBytes).
+- Proof: src/features/backup/core/zip-directory.ts:250-258 checks every header plus name and nonnegative size against the next offset or directory start. Thus every accepted header precedes directory.offset. extentWith at zip-read.ts:181-185 makes to greater than from. Their clipped end still exceeds from. Keep the empty input case and directory bound.
+- Needs a step first: none.
+
+### Y28-14 Nested more markers
+- Kind: unsure
+- The condition for a more marker below a visible parent may survive from tree-shaped Reddit omissions.
+- Places: src/core/contract/comment-view.ts:115,126.
+- Proof: The X parser appends a root marker with null parent and depth zero (src/features/source/core/thread-parse.ts:82, thread-rows.ts:16-23). Reddit became title-only in 1a54df54. Restore accepts independent kind, parent and depth cells at src/features/backup/core/backup-tables.ts:37-57. A crafted nested marker could change visibility if the condition were simply dropped.
+- Needs a step first: Check existing markers and decide whether Restore must reject or normalize nested markers. Keep root markers and missing-parent stubs for X replies.
+
+### Y28-15 Highlight dates unused by the web UI
+- Kind: unsure
+- The web page consumes neither item.savedAt nor the serialized entry.date.
+- Places: src/core/contract/highlights-page-contract.ts:19,25, src/features/item/core/highlights-page.ts:143,162,164.
+- Proof: web/src/highlights/HighlightGroups.tsx:17-26 and web/src/highlights/HighlightEntry.tsx:18-58 use the other display fields. However src/features/item/http/highlights-page-route.ts:15,26 grants read access and documents dates, and test/highlights-page.test.ts:97 checks savedAt. An agent could use these dates today. Keep the ordering and cursor date regardless.
+- Needs a step first: Establish whether the read API promises these dates to agents independently of the web page before removing either.
+
+## Looked old but stays
+- src/core/contract/comment-view.ts:89 and test/digest-key-retry.test.ts:28 refer to an earlier generation of the same Item. A refresh can retain a Digest while new work waits or fails.
+- src/core/schema/digest-tables.ts:39 permits null for a supplied Digest (src/features/digest/core/digest-publish.ts:112). The unique item index also backs the digest_x_posts foreign key.
+- src/core/contract/grok-bot-contract.ts:39,47 handles partially typed addresses and reusing a saved key at an unchanged URL (web/src/grok-bot/use-grok-bot-form.ts:45,115).
+- src/features/item/core/media-removal.ts:12 preserves generated pictures on refresh. Failed generation rows track retries at src/features/item/core/made-picture.ts:45.
+- src/features/backup/core/restore-lines.ts:17 strips a hostile property from extra cells. test/record-lines.test.ts:27 exercises that input.
+- web/src/reader/NoteBox.tsx:41 handles a second tab clearing a note, and web/src/store/delete-api.ts:53-56 handles changed sign-in, timing and library state.
+- src/core/contract/topic-list-contract.ts:4,10 provides counts and pagination directly to agents at src/features/catalog/http/topic-list-route.ts:19-26.
+- test/restore-row-rules.test.ts:39 uses reddit as a negative example for threads. The stale SQL allowance is on thread_comments at src/core/schema/thread-tables.ts:63.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/frame/head-label.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/topic-list-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-highlights.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/save-route-text.ts — read
+- ~/.cache/threadsift-compat/src/web/src/access/access.css — read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/no-item-insert.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/zip-read.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/fetch-results.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/NoteBox.tsx — read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/ai-routes.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/grok-bot-contract.ts — read
+- ~/.cache/threadsift-compat/src/test/batch-results.test.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/http-server.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-row-rules.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-post-contract.ts — read
+- ~/.cache/threadsift-compat/src/test/tidy-migration.test.ts — read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/caught-refusal.case.ts — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-send.ts — read
+- ~/.cache/threadsift-compat/src/web/src/store/use-return-focus.ts — read
+- ~/.cache/threadsift-compat/src/web/src/store/delete-api.ts — read
+- ~/.cache/threadsift-compat/src/tools/git-hooks/pre-commit.sh — read
+- ~/.cache/threadsift-compat/src/.agents/setup — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/article-images.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-job.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/comment-view.ts — read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupStep.tsx — read
+- ~/.cache/threadsift-compat/src/src/core/schema/digest-tables.ts — read
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-text.ts — read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-settle.ts — read
+- ~/.cache/threadsift-compat/src/test/digest-key-retry.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-lines.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/supplied-page.ts — read
+- ~/.cache/threadsift-compat/src/design/system/styles/desk.css — read
+- ~/.cache/threadsift-compat/src/test/parsers.test.ts — read
+- ~/.cache/threadsift-compat/src/docs/guides/x-api-token.md — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-embed-address.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/FieldTop.tsx — read
+- ~/.cache/threadsift-compat/src/src/features/access/http/passkey-routes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/media-removal.ts — read

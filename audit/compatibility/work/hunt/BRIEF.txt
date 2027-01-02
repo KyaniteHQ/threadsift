@@ -1,0 +1,52 @@
+# Brief: find what exists only for backward compatibility in Threadsift
+
+Repository to read: `/home/user/ts-src` (public repo KyaniteHQ/threadsift, main at commit d87f10a4efd9d31225bddd3fbb5e70bf36aca144, 31 December 2026, full history and tags). Cite places as `path:line` in that tree.
+
+## Why
+Threadsift is greenfield. v1 is unreleased and nobody uses it except its owner. So nothing in it has to serve an older build, older data, an older API caller, an older bot, an older Extension or an older browser tab. All such support is burden, and the owner wants it gone. He does the removals later, from the report this work produces, WITHOUT searching again.
+The only existing copies are the owner's own: his Instances with his real library, his installed Extension and his Grok Bot. He will update every one of them and convert his data once. You cannot see them. So never assume that his stored data is already converted, that a queue is empty or that a client is up to date. When a removal depends on that, still report it and name the step he must do first.
+Two errors matter equally: missing something, and telling him to delete something that is still needed.
+
+## What counts
+Anything that exists only because an earlier version of Threadsift existed, or because a later one might have to live with today's. For example:
+- **Reading old forms:** schemas, unions, optional fields, defaults, prefixes, aliases, key names or enum values that serve only an earlier form.
+- **Converting old data:** backfills, reseals, re-queues, sweeps, startup steps and one-time cleanups, in code, SQL triggers or the browser.
+- **Database leftovers:** tables, columns, indexes, triggers, CHECK branches and defaults that serve no current feature. Also the chain of migrations, which should become one baseline again. The migration runner stays.
+- **Old clients:** API fields, routes, status codes, error texts, bot commands, checksum lists and redirects kept for an older Extension, bot, script, tab or saved link. Check both directions.
+- **States for old runs:** statuses, phases and messages for a job, Export or Restore that an older build started.
+- **Dead fallbacks:** a second path that no current input, failure or platform can trigger, even when you cannot link it to an older version.
+- **Release and deploy:** scripts, workflow steps, settings and guides that exist only to update from, roll back to or run beside a particular older build. The normal way to deploy and update stays.
+- **What keeps it alive:** tests, fixtures, tools, lint exceptions, UI text and docs for any of the above. Also rules in AGENTS.md and docs that tell agents to write more of it or that exempt a piece of it. Past changelog entries are history and stay.
+Leave out general code quality, bugs, performance and style.
+
+## How to tell burden from real behaviour
+Ask two questions of every candidate. Starting with empty storage everywhere and only today's build of every part, can anything reach it: a user action, retry, crash, race, second tab, outside service or supported platform? And if it disappeared, which behaviour would today's build lose?
+- **Keep** only the part that a current behaviour needs. Name the concrete case.
+- **Report** everything whose only effect is to serve another build or its data, even when today's code always runs it, writes it or maintains it. An API field that is sent on every answer but read only by an old client is burden. So is an index that every write updates but that no query, uniqueness rule, foreign key or conflict handler uses.
+- **Follow whole chains.** Copying, exporting, restoring, checking or deleting a value does not show that anyone needs it. Trace each form back to what first creates it and forward to the behaviour that uses it. Old parts can keep each other alive.
+- **Refusing is not supporting.** A check that rejects invalid, corrupt, hostile or incompatible input stays, even when no current code produces such input. Only the special recognition of an old form or an old client goes, such as a message that tells an old Extension to update. Say what rejects that input afterwards.
+- **Deploy overlap is burden:** code that matters only in the minutes when the old and the new build run together. Say what would fail in those minutes, and what the owner does instead, such as stopping the Instance first.
+- **General mechanisms:** some code serves no particular old version but would help with every future change, such as a format number that starts a conversion. Report it as a removal with the extra label "my choice", and say what he loses. A number that only lets a check refuse a mismatch stays with that check.
+- **Unsure** is for candidates where you cannot establish whether a current behaviour needs them. Code that is proven dead is a removal, also when its origin is unknown.
+Words mislead here. "Fallback", "legacy", "older", "v1" and "previous" often name current behaviour: an "older Item" is a feature, `/api/v1` is the current address of the API for agents, the two install targets (container and Cloudflare) really differ, Reddit, X, AI Providers and agents that call the API send varied input today, and a stale tab of the same build is a real race. The worst burden has no such word near it.
+A test that covers the code, or a doc that justifies it, does not prove that it is needed. Look for the reasons in commit messages (`git log -S`, `git log -G`, `git blame`), CHANGELOG.md, bot/CHANGELOG.md, docs/architecture, roadmap.md and the few comments.
+Item 1 of the roadmap plans the next single baseline, and item 3 plans some removals around the bot. Treat both as leads, not as the full list.
+
+## Limits (they bind you)
+- Change nothing in `/home/user/ts-src` or `/home/user/threadsift`; do not open `/home/user/threadsift` at all. No checkout, no commit, no generated files there. If you must run or modify code, copy the tree to `/tmp/exp-<your id>` first (`cp -a`), and delete it afterwards. Node 26.15 is installed. Run at most single test files; other agents share this 4-core machine. No background servers left running.
+- Do not open the branch `docs/compatibility-audit`, any folder named `audit/`, GitHub issues or pull requests, or project memory. Do not contact Threadsift's AI Providers, Reddit, X, the Grok Bot or any running Instance. Use no credentials. Local throwaway databases and public documentation are fine.
+- The repository is public: write no private values.
+- Do the work yourself; spawn no subagents. Message nobody. Read no other file in `/home/user/audit-work` than those your task names.
+- Your file is the deliverable. Your final answer is one or two lines: ids of candidates written and anything you could not finish.
+
+## Format of a candidate (in your output file, Markdown)
+```
+### <ID> <short name>
+- Kind: removal | removal, my choice | unsure
+- What / which older thing it serves (two sentences at most)
+- Places: the main `path:line` with symbols; a later step collects the rest
+- Proof: why nothing of today's build needs it, in a few sentences, with the decisive code places or commit
+- Needs a step first: none | what
+```
+Keep entries short, but report every candidate, however small: one optional schema field, one enum value, one column, one CSS class, one sentence in a doc. A later step tries to prove each one wrong. Report no guess as proven, and nothing that is only general code quality, naming or style.
+End the file with `## Looked old but stays`, one line each, only for doubtful ones.

@@ -1,0 +1,289 @@
+<!-- nearest known entries: T30-5, R2-T30-1, T16-7 -->
+### P02-3 `json_valid` guard on `ai_tasks.context` in `readsItem`
+- Kind: removal
+- What / which older thing it serves: `readsItem` tests whether `context` is JSON before it reads it. No write of today's build stores anything there but JSON or null.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31` (the `case when json_valid(...) then ... else 0 end` around the `exists`); `test/ai-task-lifecycle.test.ts:72` (stages the non-JSON `context: "context"`, though no case there calls `readsItem`)
+- Proof: The only writers are `bot-task-kind.ts:34` (`JSON.stringify(context)`), `bot-verify-task.ts:20` (null), `ai-tasks.ts:62` (null) and `moved()` (null at the end). `json_tree(null)` has no rows, so the `exists` alone answers 0 for null. `ai_tasks` is in no Export, so a Restore brings in no text either. The guard came with 190f4993 (#1321), where a sweep over stored rows used the same expression.
+- Needs a step first: none when the owner's open tasks came from a build with JSON contexts. To be safe, let no task be `running` or `reported` at the update.
+
+<!-- nearest known entries: T30-4, R2-T30-1, T16-5 -->
+### P02-5 Executor `http` in the tests
+- Kind: removal
+- What / which older thing it serves: The tests stage AI tasks of the HTTP Providers, removed in 6a584e54 (#1439). Today's executors are `cli` and `grok-bot` (`ai-task-writes.ts:20-22`).
+- Places: `test/ai-task-lifecycle.test.ts:54` (`MODEL = "http"`), `test/write-order.test.ts:31` (`'http'`, with `state` `done` and a kept `result` and `inputs`, a row that no build writes now)
+- Proof: No source file writes `http` as an executor. Use `cli`; in `write-order.test.ts` also leave out `result` and store `inputs` as `''`. The behaviour that both tests check stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-9, T22-4, T14-1 -->
+### P02-14 `/topics` addresses in the address test
+- Kind: removal
+- What / which older thing it serves: Two rows check that the addresses of the removed Topic pages are no return address.
+- Places: `test/address.test.ts:43-44`
+- Proof: Topic pages left in ccddf067 (#1436). `returnAddress` has no rule for `/topics`: it refuses it like any unknown path, which the row `"/unknown"` (`:45`) already checks. No code in `web/src` builds `/topics`; `src/http/app.ts:16` means the API route.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-10, T28-7, T28-6 -->
+### P03-10 Tests that send the removed fields `fill` and `content` as a list
+- Kind: removal
+- What / which older thing it serves: `fill` asked the Instance to fill a Reddit thread, and `content` was a list of raw answers. Both went when Reddit links began to keep the title only (1a54df54).
+- Places: `test/batch.test.ts:197` (`content: ["{}"]`) and `:198` (`fill: true`); `test/extension-refusals.test.ts:57-63` (`content: ["[]"]`, `fill: true`) with its expected `"failed"`.
+- Proof: No schema in `src` names `fill`; the last one left in 1a54df54. `content` is one text today (`src/core/contract/save-wire.ts:9`), and the Extension sends neither. `BatchLinkSchema` is strict, so the two batch entries are just "an unknown field" in the clothes of old ones. The case "not a link" already proves that a bad entry saves nothing. If a case for an unknown field is wanted, one neutral name is enough.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-1, T16-3, T10-4 -->
+### P04-3 `readTask` also asks for a credential hash
+- Kind: removal
+- What / which older thing it serves: While a Verify waits, it reads its task only when `callback_hash is not null`. This kept it from taking a task that a Restore had put under the same id, when an Export still carried AI tasks.
+- Places: `src/features/ai/core/bot-verify-wait.ts:1,77-84` (`isNotNull(aiTasks.callbackHash)`)
+- Proof: Added in a9a050a2 (#863): "the zip's task with the same id can take its place ... a restored task never [holds a callback hash]". Since d912940c "an Export no longer carries AI tasks", and no file in `src/features/backup` writes `ai_tasks`. The id comes from `startBotTask`, which always sets a hash (`bot-task-start.ts:88`), no write ever clears it, and ids are never reused (`autoIncrement`, `ai-task-tables.ts:12`). So the condition is always true. `task === null` in `waitStep` stays, because a Restore start deletes the tasks (`restore-start-clearing.ts:18`).
+- Needs a step first: none
+
+<!-- nearest known entries: T30-2, T16-3, T16-3 -->
+### P04-10 The executor check behind the credential
+- Kind: removal
+- What / which older thing it serves: The answer route refuses a task whose executor is not the Grok Bot, after the task was already found by its credential. No older version is linked to it; it has been dead since it was written (5cc6509f).
+- Places: `src/features/ai/core/bot-answer.ts:4,46` (`task.executor !== GROK_BOT_EXECUTOR`); the parameter `executor` of the helper `insertedTask`, `test/bot-task-rows.ts:42-51`, whose one caller passes `"grok-bot"` (`test/x-intake-answer.test.ts:130-134`)
+- Proof: `callbackTaskOf` finds a task only by `callback_hash` (`callback-credential.ts:45-50`). Only `startBotTask` and `credentialRenewed` write a hash, both for the Grok Bot; the CLI task is stored with `null` (`ai-tasks.ts:61`). `kind === null` in the same line stays, for an X link task at `/result`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T18-1, R2-T05-1 -->
+### P11-6 Leftovers of removed plug-in tests in the fetcher fixtures
+- Kind: removal
+- What / which older thing it serves: the test host `shared.test` and the choice `"calls"` of `recordOf` served plug-in tests that commit 28bc8046 removed (`second.mts`, `held.mts` and others).
+- Places: `test/fetchers/first.mts:4` (`"shared.test"`, then the `Set` is one host); `test/fetcher-record.ts:11` (`name: "asked" | "calls"`, then the parameter has one value)
+- Proof: `shared.test` occurs only at that line. `recordOf` has one caller, `test/fetcher-private-host.test.ts:34`, with `"asked"`. `test/batch.test.ts:9` imports the `calls` of `test/fetchers/batch.mts` directly.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-3, R2-T16-1, R2-T01-1 -->
+### P12-6 Second check of the saved Grok Bot address, and the state `refused`
+- Kind: unsure
+- What / which older thing it serves: `connectionOf` tests the stored address against the address rule again at each use. This can only fail for an address that a build with a looser rule saved, or that somebody wrote into the database by hand.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26,38-40,43-47`, `src/core/contract/grok-bot-contract.ts:154-161` (`refused` in `GROK_BOT_UNREADY`, and through it in `X_BOT_STATES`, `src/core/contract/x-settings-contract.ts:12`); outside the share the note `bot-address-refused` (`src/features/x/core/x-reader.ts:43`, `src/core/contract/x-read-note.ts:19,52`, `web/src/base/x-text.ts:53`) and the state text in `web/src/base/x-text.ts:30`
+- Proof so far: `PUT /api/settings/grok-bot` is the only writer of the address and refuses it by the same `allowedGrokBotUrl` (`grok-bot-contract.ts:42-46`). The stored form is the `href` of that checked address (`grok-bot-settings.ts:106`), which passes the rule as well. An Export holds no `grok_bot_settings` (`test/backup-tables.test.ts:45`), so a Restore cannot bring one. `docs/architecture/security-model.md:23` says that the address is checked at Save.
+- Why unsure: the check has been there since the first version (11fba7c4) and may be meant as a second safety check before the key is sent. Without it, `Network.post` still refuses a private or local host (`src/targets/shared/network-transport.ts:37`), but not a plain `http` address. The result `refused` of a ping or a task test must stay in any case, because the container returns it when a public name resolves only to private addresses.
+- Needs a step first: save the Grok Bot address and key again on every Instance, so that the stored address has passed today's rule.
+
+<!-- nearest known entries: T30-16, T30-16, T02-3 -->
+### P14-11 `withoutSetupCode` in the sample Instance
+- Kind: removal
+- What / which older thing it serves: A dead filter that keeps a generated setup code out of an error text. It can never meet one.
+- Places: `tools/sample-instance/instance.ts:90-95`, its call at `:160`.
+- Proof: `serverEnv` always sets `SETUP_CODE` (`:109`), and the server prints `Setup code:` only when none is configured (`src/targets/node/setup-code.ts:12,18-22`). The line would also go to stdout by `console.log`, which this tool ignores (`stdio: ["ignore", "ignore", "pipe"]`, `:130`); `stderr` is the only text filtered. `Exit ...` can show `stderr` as it is.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-15, T11-1, R2-T13-2 -->
+### P15-2 The `rule` parameter of `selectItems`
+- Kind: removal
+- What / which older thing it serves: lets a caller ask for the stored instead of the current Digest. No caller does so any more.
+- Places: `src/features/item/core/item-selection.ts:9` (import of `DigestRule`), `:58` (`rule: DigestRule = "current"`), `:70` (`digestOn(rule)`).
+- Proof: the only calls are `item-selection.ts:75`, `detail-reads.ts:16` and `search-rank.ts:60`, and each passes two arguments. The Item notes of the Export, which need the stored rule, have their own query (`plan-source.ts:27-53`). It can go also when P15-1 is not done.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T30-15, T30-15 -->
+### P15-9 Unused `script` and `beside` in the neighbour test
+- Kind: removal
+- What / which older thing it serves: cases of this test for features that are gone. No case sets or reads these fields any more.
+- Places: `test/item-writers-neighbour.test.ts:42` (`Seeded.beside`), `:48` (`Case.script?`), `:189` and `:196` (`script ?? ""`), `:209`.
+- Proof: none of the entries of `CASES` (`:79-150`) has `script`, and none reads `seeded.beside`. 623d12bd (30 December, links that do not open go to a list) removed the cases that did, such as the one for `itemPromoted`. The row `beside` that the test selects at `:198-205` is still checked there and stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-19, R1-T05-3, T05-14 -->
+### P19-3 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: Both were made direct dependencies so that the former Worker build could alias the packages by name to their Node files. That build is gone.
+- Places: `package.json:36` and `:51` (importer entries `pnpm-lock.yaml:220` and `:265`); the sentence `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds") describes the same removed aliases
+- Proof: Commit 2effa494 (#29) says "Both are direct dependencies now" for the aliases in `wrangler.jsonc`. Commit 3e2dc7b1 (#1219) removed the last aliases with the change to the Cloudflare Vite plugin, and `vite.config.ts` and `cloudflare.config.ts` hold none. No file of the repository imports either package. The code still needs them through Defuddle, which installs them itself: `defuddle` names `turndown` 7.2.5 (`pnpm-lock.yaml:6059`), and `turndown` names domino (`:7640`). `turndown` is only an optional dependency of Defuddle, so an install without optional packages would lose it; no install command of the repository leaves them out. Not run: an install and a Worker build without the two entries; `pnpm run test:worker` reads an article and the image build covers the container.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T30-1, T30-12, R2-T30-3 -->
+### P22-1 `input_revision` of a Related pick
+- Kind: removal
+- What / which older thing it serves: each Related pick stores the id of the source Digest as `input_revision`. It dates from #251 (75b6f1c9); the pick now carries its versions in `context`.
+- Places: `src/features/related/core/related-kind.ts:46`; `test/related-pick-tasks.ts:11,20`; the column `src/core/schema/ai-task-tables.ts:15`. Same unread value in other kinds: `src/features/catalog/core/tidy-kind.ts:205`, `src/features/ai/core/bot-verify-task.ts:19`, `src/features/ai/core/verify-model.ts:33`.
+- Proof: the value has two readers. `src/core/ai-tasks/ai-task-text.ts:22` runs only for `kind = 'digest'` (line 30), and `src/features/x/core/x-intake-writes.ts:36` only for an X read. A pick is checked by `versionsHold` on `context.source` and `context.sent` (`related-input.ts:54`). The test helper selects the column and no test uses it. Keep the value for Digest and X read tasks: both compare it with the Item's generation.
+- Needs a step first: the column is `NOT NULL`, so it must allow null, which belongs in the baseline change
+
+<!-- nearest known entries: T30-10, T28-6, T13-4 -->
+### P22-4 Request field `fill` in two tests
+- Kind: removal
+- What / which older thing it serves: `fill: true` was the Extension's Reddit Fill, removed with #1438 (1a54df54).
+- Places: `test/extension-refusals.test.ts:61` (found from `extension/lib/refusal.ts`), `test/batch.test.ts:198`
+- Proof: `SaveItemRequestSchema` (`src/core/contract/save-wire.ts:9-15`) has no `fill`, and nothing in `src`, `web` or `extension` sends it. In `extension-refusals` the 400 comes from `content: ["[]"]`, which is not a string, so `fill` adds nothing. In `batch` it stands for any unknown field: replace it with a neutral name if that refusal should stay tested.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T30-4, R1-T30-1, R2-T30-5 -->
+### P22-7 `X-Frame-Options`
+- Kind: removal
+- What / which older thing it serves: browsers that do not know `frame-ancestors`. None of them is a supported platform.
+- Places: `src/http/response-headers.ts:18`; `src/http/web-headers.ts:36`
+- Proof: both answers already carry `frame-ancestors 'none'` (`response-headers.ts:17`, `web-headers.ts:16`), and a browser that knows it ignores `X-Frame-Options`. The browser target is Baseline Widely available (`AGENTS.md:56`), and no test reads the header. What goes besides: a security scanner that looks only for the old header will complain.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T02-3, T08-8 -->
+### P27-8 `words` method of the fake page reader in a test
+- Kind: removal
+- What / which older thing it serves: `PageReader` had a method `words` until `d912940c` (#1400) removed it from `src/core/kernel/page-reader.ts`.
+- Places: `test/source-rules.test.ts:73` (`words: () => Promise.resolve(words)` in `readerOf`).
+- Proof: `PageReader` (`src/core/kernel/page-reader.ts`) has `maxHtmlBytes`, `readablePart`, `title`, `article` and `page`, and no code of `src` calls `.words(`. The field `words` of the returned reading (`:60`) is another thing and is used (`src/features/source/core/details.ts:89`).
+- Needs a step first: none
+
+<!-- nearest known entries: T30-20, T31-17, R2-T23-1 -->
+### P30-10 Library names in `tsconfig.json` that TypeScript keeps for old configurations
+- Kind: removal
+- What / which older thing it serves: `dom.iterable` and `dom.asynciterable` served TypeScript versions whose `dom` library had no iterators. Commit 5844c4d4 (#788) listed them beside `dom`.
+- Places: `tsconfig.json:4`
+- Proof: in the pinned TypeScript 7.1.2 both files hold no declaration, only "This file's contents are now included in the main types file. The file has been left for backward compatibility." A test file with `for...of` on `FormData` and a `NodeList`, and `for await` on a `ReadableStream`, type-checks with `--lib es2024,esnext.typedarrays,dom`. `esnext.typedarrays` is needed for `Uint8Array.toBase64` (without it error TS2550). Its file is now named `lib.es2026.typedarrays.d.ts`, and `es2026.typedarrays` gives the same result, so the `esnext` name is an alias; changing it is optional.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T30-4, T25-8, T19-11 -->
+### P32-5 `X-Frame-Options` beside `frame-ancestors`
+- Kind: unsure
+- What / which older thing it serves: `X-Frame-Options: DENY` forbids framing for browsers that do not know `frame-ancestors 'none'`, which the same answer sends.
+- Places: `src/http/web-headers.ts:36` (`DOCUMENT_HEADERS`; its twin is `src/http/response-headers.ts:18`)
+- Proof: The CSP specification tells a browser to ignore `X-Frame-Options` when the policy has `frame-ancestors`, and every browser that the build can run in (Vite 8's default target) supports that directive. So the header changes nothing in a supported browser. Unsure because it serves old browsers, not an older Threadsift, and the owner may want it for security scanners.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R1-T22-1, R1-T29-2 -->
+### P32-7 The option `size` of the X API test helper
+- Kind: removal
+- What / which older thing it serves: `reads()` in the fixtures takes a `size` for each search page. No test passes one.
+- Places: `test/x-api-fixtures.ts:135,144` (the type and the default `size = 100`; the value 100 itself goes straight into the object at `:147`)
+- Proof: `reads` is imported only by `test/x-api-map.test.ts`, and its two searches give `step`, `minLikes` and `page`. The option came with 5839febe (#1078) and the history of that test file shows no use. The field `XApiReads.size` in `src` is live (`x-api-map.ts:256-259`).
+- Needs a step first: none
+
+<!-- nearest known entries: T30-6, T24-6, T24-6 -->
+### P34-1 The Grok CLI placeholder "(No text content)"
+- Kind: removal
+- What / which older thing it serves: `NO_TEXT` and `withoutPlaceholder` turn the placeholder text of the Grok CLI tool `x_thread_fetch` into an empty text, and `hasText` leaves such replies out. They serve only the Grok CLI X reader, which is gone.
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `src/core/contract/x-images.ts:59-63` (`withoutPlaceholder`), `src/features/x/core/x-replies-ranked.ts:6,25` (`hasText`), `:171,175,179` (`rankedThread`). No test, doc or bot file names the text.
+- Proof: The placeholder came with 8fbc3197 ("a reply the tools return as '(No text content)'", the CLI route) and cc91bdfd (photo posts of `XCliThreadSchema`). c8dedb30 (2026-12-10, #1002) removed the CLI reader and left this behind. Today two readers reach `rankedThread`. The X API reader builds texts from the API's own `text`/`note_tweet` (`x-api-map.ts:135,180,206`), which has no such words. The Grok Bot copies the same API answers verbatim and sends `""` when nothing is left (`bot/skills/threadsift/SKILL.md:66-74`). Afterwards `hasText` is `text.trim() !== ""`, and the check against X (`judgedAs`, `x-oembed.ts:217`) rejects a post that really arrives with the placeholder. That is a refused root post, or a dropped reply.
+- Needs a step first: none (a waiting `x_verifications` row was already cleaned when it was stored)
+
+<!-- nearest known entries: T30-12, R2-T13-2, T29-8 -->
+### P34-6 Unread `supplied` column in the intake test helper
+- Kind: removal
+- What / which older thing it serves: `itemRow` selects a count of `supplied_digests` under the name `supplied`, which copies the former place of a supplied Digest on the Item.
+- Places: `test/x-intake-rows.ts:27` (`ItemRowSchema`), `:34` (the subquery)
+- Proof: Each use of `itemRow` reads `reason`, `fetch_result` or `generation` (`test/x-intake-answer.test.ts:41-48`, `test/x-intake-stale.test.ts:55-61`, `test/x-verify-job.test.ts:72-74,89-91,136`). None reads `supplied` or compares the whole row. The subquery arrived with b18827cf, which moved supplied Digests to their own table.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-6, T24-1, T23-4 -->
+### P35-1 The placeholder "(No text content)" of the removed Grok CLI reader
+- Kind: removal
+- What / which older thing it serves: The tools `x_thread_fetch` and `x_keyword_search` of the Grok CLI returned this text for a post that holds only photos. The CLI reader was removed on 10 December 2026 (c8dedb30), and its clean-up of leftovers missed this.
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `src/core/contract/x-images.ts:59-63` (`withoutPlaceholder`); `src/features/x/core/x-replies-ranked.ts:6`, `:25` (the part `&& trimmed !== NO_TEXT`), `:171`, `:175`, `:179`
+- Proof: 8fbc3197 added the constant for "a reply the tools return as '(No text content)'", and cc91bdfd added `withoutPlaceholder` for "the tool's `(No text content)` placeholder". Both mean the CLI. Two readers reach `rankedThread` today. The X API reader takes `text` or `note_tweet` from X (`x-api-map.ts`, `shownText`). The Grok Bot copies the same X API v2 fields and sends `""` when nothing is left (`bot/skills/threadsift/SKILL.md`, "Fetch an X thread"). No other place in the source, the bot, the tests or the docs names the text. Today its only effect is that a reply in which a person typed exactly these words is not a candidate, and that a photo post with these words loses them. The check `trimmed !== ""` stays, because an empty text is real.
+- Needs a step first: none (the text is never looked for in stored rows)
+
+<!-- nearest known entries: T30-17, T23-4, T23-1 -->
+### P35-11 Test words and a fixture about stored Reddit threads
+- Kind: removal
+- What / which older thing it serves: Reddit threads with their rule that dropped the comments of AutoModerator. Both left with 1a54df54.
+- Places: `test/x-thread-storage.test.ts:20` ("is stored like a Reddit thread"); `test/x-thread-fixtures.ts:59-63` (the reply by `AutoModerator`) and its id in `test/x-thread-storage.test.ts:54`
+- Proof: No Reddit thread is stored any more, so the title compares with something that does not exist. `BOT_ACCOUNTS`, the list with `automoderator`, is gone, and `isPlainCodeDrop` looks at the words only (`comment-filter.ts`), so the reply tests nothing that another reply does not. If it goes, the total of 6 comments in the storage test becomes 5.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-13, T08-7, T01-3 -->
+### P36-1 Column names of the removed vault mirror in the "varies" pattern
+- Kind: removal
+- What / which older thing it serves: `VARIES` skips the column names `sequence` and `lease` when two libraries are compared. `sequence` was a column of the Obsidian vault queue tables (`mirror_notes`, `mirror_files`); no column named exactly `lease` was found in any schema version searched.
+- Places: `test/x-withdraw-order.test.ts:29-30` (`VARIES`, the alternatives `sequence` and `lease`)
+- Proof: I applied all nine migrations to an empty database and matched every column of every table against the pattern. The other alternatives (`at`, `expires`, `until`, `callback_hash`, `deadline`, `sealed_*`) each match a column; `sequence` and `lease` match none. The vault tables lost their code in 11b9f845 and are dropped by `migrations/0002_one_digest.sql:137-139`. Nothing but this test reads the pattern.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T30-1, T30-4, T30-1 -->
+### P36-2 Test row of an AI task run by `caller`
+- Kind: removal (replace the value in the fixture by `cli`, keep the row)
+- What / which older thing it serves: the fixture inserts a finished Digest task with `executor = 'caller'`, a kind of task that earlier builds stored for a Digest sent by the caller of the API.
+- Places: `test/x-withdraw-order.test.ts:54`
+- Proof: the only writer of `ai_tasks` takes `"grok-bot"` or `"cli"` (`src/features/ai/core/ai-task-writes.ts:20-22`; callers `ai-tasks.ts:58`, `bot-task-start.ts:85`). No source file writes or compares `'caller'` as an executor (`git grep`). A supplied Digest now lives in `supplied_digests`. The row itself is useful, because it checks that the task of a withdrawn post is deleted; only its value is old.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-19, R1-T05-3, T08-4 -->
+### Q10-9 `turndown` and `@mixmark-io/domino` as own packages
+- Kind: removal
+- What / which older thing it serves: The alias entries of the earlier own Worker build (`tools/build-worker.ts`), which #1219 (3e2dc7b1, 25 December) replaced with the Cloudflare Vite plugin.
+- Places: `package.json:36` and `:51`; `pnpm-lock.yaml` entries of the root; `docs/architecture/fetchers.md:21`, a sentence that is no longer true.
+- Proof: No file imports either name, and no build config has an alias now. `defuddle` brings `turndown` as its own optional package, and `turndown` brings `domino`, at the same versions.
+- Needs a step first: none. After the change run the Worker test that reads an article: I did not build the Worker without the two entries.
+
+<!-- nearest known entries: T30-15, T11-1, R1-T04-2 -->
+### Q10-12 Parameters that only one value reaches
+- Kind: removal, my choice
+- What / which older thing it serves: Generality left from removed job kinds, tables and callers.
+- Places:
+  - `src/core/jobs/job-rows.ts:50` `hasOpenJob(kind, itemId)`: nobody passes `itemId`. `hasOpenJobOf` keeps its own.
+  - `src/core/jobs/job-rows.ts:220` `openItemJob(kind)`: always `related_pick`.
+  - `src/core/digest-state/digest-marker.ts:83` `unusableInput(failure)`: always `text-empty`.
+  - `src/features/backup/core/restore-lifecycle.ts:136` `startRefused(failure)`: always `too-many-entries`.
+  - `src/features/ai/core/ai-task-progress.ts:49` `refusedAs(refusal)`: always `timeout`.
+  - `src/features/item/core/highlight-publish.ts:30` `anchoredOutcome`: its optional argument `taken` is never passed.
+  - `src/features/item/core/item-selection.ts:58` `selectItems(rule)`: never passed; goes with Q10-1.
+  - `src/core/schema/schema-checks.ts:16` `caseOf` and `src/core/contract/plain-text.ts:11` `plainText(max)`: one caller each.
+- Proof: All call sites in `src` were listed by name; each has the single value or the single caller given. No behaviour changes.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R2-T21-2, T02-3 -->
+### Q10-14 Test helper `signedInInstance`
+- Kind: removal
+- What / which older thing it serves: A test that #1435 removed.
+- Places: `test/instance.ts:324`.
+- Proof: The name occurs only at its definition.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-10, T28-7, T28-6 -->
+### Q11-18 Tests that send the removed `fill` field
+- Kind: removal
+- What / which older thing it serves: two tests send `fill: true`, the request form of an earlier Extension. Filling was removed in 1a54df54.
+- Places: `test/extension-refusals.test.ts:57-63` with its expected `"failed"`; `test/batch.test.ts:198`.
+- Proof: no product code knows `fill`. Strict request schemas refuse it like any unknown field, and that refusal stays. In the first test the expected list has two `"failed"` entries in a row; remove the second.
+- Needs a step first: none.
+
+<!-- nearest known entries: T30-19, R1-T05-3, T05-14 -->
+### Q14-1 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What: Both were direct dependencies only so that the old wrangler/esbuild build could point an `alias` at their Node builds (77519df1, 2effa494). 3e2dc7b1 (#1219) replaced that build and removed the alias.
+- Places: `package.json:36`, `package.json:51`, the importer entries `pnpm-lock.yaml:220` and `:265`, and the sentence `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds ...").
+- Proof: Nothing in the repository imports or configures either name. `defuddle` brings its own `turndown` (`pnpm-lock.yaml:6059`), which brings `domino` (`:7640`). In a copy I removed both top-level links and ran `cf build`: every Worker bundle file had the same sha256 as before. I did not run the tests without them.
+- Needs a step first: none. Regenerate the lockfile with pnpm.
+
+<!-- nearest known entries: T30-15, R1-T22-1, R1-T29-2 -->
+### Q14-3 Second parameter of `hasOpenJob`
+- Kind: removal
+- What: `itemId?` lets a caller name another Item column. No caller does.
+- Places: `src/core/jobs/job-rows.ts:50`.
+- Proof: The compiler resolves 11 product callers, none with a second argument; no test passes one either. `hasOpenJobOf` (`:61`) keeps its own parameter.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-15, T11-1, T30-15 -->
+### Q14-4 Digest rule parameter of `selectItems` and `commentReadable`
+- Kind: removal
+- What: Both take `rule: DigestRule = "current"`, but the `"stored"` rule never reaches them. In `selectItems` it is left over from 654bde46 (#1039).
+- Places: `src/features/item/core/item-selection.ts:58` (used at `:71`); `src/features/item/core/thread-store.ts:36` (`commentReadable`), and with it the `rule` of `covered` (`:21`).
+- Proof: The callers of `selectItems` (`detail-reads.ts:16`, `search-rank.ts:60`, `item-selection.ts:75`) omit it. `commentReadable` is only called with `"current"` or nothing. `keptByDigest` keeps its rule: `thread-read.ts:127` passes `"stored"`, and that branch does not call `covered`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T30-12, T25-5 -->
+### Q14-9 Test and smoke helpers without a caller
+- Kind: removal
+- What: Two exported helper functions nobody calls.
+- Places: `signedInInstance` (`test/instance.ts:324`), `jumpToComments` (`smoke/screen-checks.ts:35`).
+- Proof: The only other hits for `jumpToComments` are the separate web function (`web/src/reader/jump-to-comments.ts:65`) and a boolean field in `tools/readme-images/views.ts:15`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-15, T29-2, R1-T29-2 -->
+### Q14-17 Parameters only tests pass
+- Kind: removal, my choice
+- What: Product functions with an optional parameter that only a test sets, or nobody.
+- Places: `servedDocument` `under` (`src/http/served-document.ts:84`), `anchoredOutcome` `taken` (`src/features/item/core/highlight-publish.ts:34`), `own` in `tools/checks/host-reach.ts:13` (nobody) and `:42` (tests only).
+- Proof: The one product caller of `servedDocument` (`src/http/app.ts:41`) omits `under`; five test files pass `"/api/"` to see every route. The one product caller of `anchoredOutcome` (`highlight-restored.ts:62`) omits `taken`; only tests pass it. These are test entrances, not compatibility, so the first two are best kept unless the tests get another way in.
+- Needs a step first: change the tests, for all but `host-reach.ts:13`
+
+<!-- nearest known entries: T30-19, R1-T05-3, T05-14 -->
+### Q9-26 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: The aliases of the old Worker build. Wrangler and then esbuild resolved an alias from the project root, so #29 made both packages direct dependencies.
+- Places: `package.json:36,51`; `pnpm-lock.yaml`; `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds")
+- Proof: #1219 (3e2dc7b1) moved the Worker to the Cloudflare Vite plugin and deleted the last alias. No source, config or tool names either package now; `defuddle` brings `turndown`, and that brings `domino`. The doc sentence describes an alias that no longer exists.
+- Needs a step first: none. After the removal build the Worker and run the worker test that reads an article, because a browser build of `turndown` would return raw HTML there. That was not run here.
+

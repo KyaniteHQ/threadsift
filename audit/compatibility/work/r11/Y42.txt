@@ -1,0 +1,112 @@
+# Y42
+
+### Y42-1 Second `knownLook` check behind the strict schema in the Look routes
+- Kind: removal
+- What / which older thing it serves: both Look writes pass the already validated body through `knownLook`, which drops unknown or obsolete values. It came with #940 (2c719f20), whose message names "choices from newer clients" and which let old stored choices move to the Instance.
+- Places: `src/features/access/http/look-routes.ts:4`, `:31`, `:41` (`knownLook(c.req.valid("json"))`)
+- Proof: the request schema is `LookValuesSchema`, a partial `z.strictObject` (`src/core/contract/look-contract.ts:38-40`). It answers 400 for every unknown key and value before the handler runs, and `knownLook` then tests the same keys against the same `instanceChoices.shape`. JSON cannot carry an `undefined` value, so nothing is left to drop. The bad input is still refused by the schema (`test/look-routes.test.ts:27-41`). Keep the function `knownLook` itself: the browser and `tools/` use it.
+- Needs a step first: none
+
+### Y42-2 Stored Look value that is no longer an option is read as the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` replaces a stored value outside today's options with the default. That serves rows of a build with other options (Styles `library`, `broadsheet`, `workbench`, replaced in 5218ebc4).
+- Places: `src/core/contract/look-contract.ts:60-61` (outside the share; reached from `src/features/access/http/look-routes.ts:22` and `:31` through `src/features/access/core/instance-look.ts:11-13`)
+- Proof: the only writers of `instance_look` are `initializedLook` and `writeLook`, both behind the strict schema, and Export and Restore leave the table out. The commit that added it documented the reason: "An obsolete option reads as the default" (2c719f20, `docs/architecture/data-model-outline.md` of that commit). After the removal a bad row should fail the read, not pass through unparsed.
+- Needs a step first: on every Instance, look for rows in `instance_look` whose `key` or `value` is not in `LOOK_SETTINGS` (`src/core/contract/look-contract.ts:13-20`), and delete them or pick the setting again. Otherwise the Look read fails.
+
+### Y42-3 `POST /api/settings/look/initialize`, the upload of a browser's own look
+- Kind: unsure
+- What / which older thing it serves: the first signed-in browser with a cached choice fills the missing rows of the Instance. It was added when the look moved from the browser to the Instance (2c719f20), so that looks kept only in a browser were not lost.
+- Places: `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `web/src/look/look-api.ts:21`, `web/src/look/look-queue.ts:43-49` and `:193-202`, `test/look-routes.test.ts:43-52`
+- Proof: for a signed-in owner of today's build each pick is stored as a pending choice and sent with PATCH (`look-queue.ts:220-272`), also after a reload, so the Instance normally holds whatever the cache holds. I found these current cases that still reach it:
+  - A demo visitor picks a look: `signedIn` is false, so nothing is queued, but `cacheChoices` still writes it (`web/src/look/use-settings.ts:119-123`, `web/src/app/App.tsx:32`). If the owner then signs in with that same browser, `initialize` uploads the visitor's pick.
+  - A new, empty database at the same web address, opened in a browser that used the old one.
+  - A browser where the pending key could not be stored, the cache could, and the PATCH failed.
+
+  Nobody documents any of them as wanted. Without the route the Instance has no row, and that browser goes on showing its cached choice until the next pick.
+- Needs a step first: open the app signed in once in the browser whose look should be kept, and check that `GET /api/settings/look` lists `theme`, `style`, `images` and `width`.
+
+### Y42-4 Version tag `v2` in every sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: the tag told the bound form from the unbound `v1` form (5edeb461). The `v1` branch went in d912940c, so the tag now has one value.
+- Places: `src/core/kernel/sealed-secret.ts:7`, `:38-42`, `:64`; `test/sealed-secret.test.ts` (the `v0` case and the `tag` parts), `test/grok-bot.test.ts:34` (`startsWith("v2.")`), `test/github-answers.test.ts:335`
+- Proof: `seal` writes only `v2` and `partsOf` accepts only `v2`. The tag is not part of the authenticated data (`boundTo`, `:33-35`). Without it AES-GCM with the bound purpose still refuses a value of another form, key, purpose or address, and `open` still returns null. He loses a marker that would help a future change of the sealed form. Counter-argument: today it only makes a check refuse a mismatch, which the brief lets stay with its check.
+- Needs a step first: every stored secret (Grok Bot key, GitHub token, X API token) must lose the `v2.` prefix in the database or be saved again in Settings. Otherwise it reads as `unreadable`.
+
+### Y42-5 `apply` of a task kind that only the Grok Bot answers
+- Kind: removal
+- What / which older thing it serves: a dead branch. `botOnlyFace` carries an `apply` that gives the task up as lost. I found no older form that it served.
+- Places: `src/features/ai/core/bot-task-kind.ts:94`; the shared type `src/features/ai/core/ai-kind-types.ts:80` (`KindFace.apply`); the caller `src/features/ai/core/bot-step.ts:163-164`
+- Proof: `x_intake` is the only such kind (`src/features/x/core/x-intake.ts:19`). The step `apply` needs a task that is `running` with `answered_at` set (`ai-task-progress.ts:24`, `:81`).
+  - The general answer route refuses `x_intake` as `unsupported`, because `botKindOf` knows only work kinds (`bot-task-kinds.ts:29-33`, `bot-answer.ts:44-46`).
+  - The intake route sets answered and done in one batch (`x-intake-writes.ts:54`, `:64`, `answeredAndCompletedAiTask`).
+
+  So no `x_intake` task is ever answered and still running. The type `KindFace` requires the member, so the removal has to split the type or make the impossible step throw. By the same proof the step `charge` cannot happen for this kind, but that code is shared with the work kinds and stays.
+- Needs a step first: none
+
+### Y42-6 Hand-written `-webkit-mask-image`
+- Kind: removal
+- What / which older thing it serves: browsers that know only the prefixed property (Chrome and Edge before 120, Safari before 15.4).
+- Places: `web/src/reader/post-text.css:145`; the same line in `web/src/reader/reader.css:568`
+- Proof: each line repeats the standard `mask-image` on the next line. The production build needs neither copy: `vite.web.config.ts` sets no target, so Vite 8.4.6 minifies the CSS with Lightning CSS for its default target (chrome111, safari16.4). I ran the installed Lightning CSS 1.33.0 with these targets on the unprefixed property alone, and it wrote the prefixed line itself. I did not run a full build. Only the development server would serve the CSS without the prefix, and there only a browser of those old versions loses the fade.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/reader/post-text.css:204` `-webkit-box-decoration-break`: current Safari still needs the prefix, and the development server adds none.
+- `design/system/components.css:56` `@supports (text-box: ...)`: a feature that not every current browser has, not an old form.
+- `design/system/components.css`, `web/src/reader/post-text.css`, `tools/social-preview/card.css`: every class has a user in `web/`, `extension/` or `tools/`.
+- `src/features/ai/core/bot-task-kind.ts:26`, `:92` (context that does not parse): a refusal of unreadable stored input; `context` is also null once a task has ended.
+- `src/core/kernel/sealed-secret.ts:77-78` (null for a value that does not open): a changed secret key or a moved webhook address reaches it today.
+- `src/features/x/core/x-paragraph.ts:11` `pic.(twitter|x).com`: text that X sends; the repository's fixture for today's oEmbed still shows `pic.twitter.com`.
+- `src/features/x/core/x-paragraph.ts:64-71` (`followsDroppedBreak`): works around how X's oEmbed drops a line break, not an older build.
+- `src/features/digest/core/digest-publish.ts:114` `keptComments ?? []`: the field is optional for agents that send a Digest today.
+- `src/features/digest/core/digest-publish.ts:128` (stale requeues): ends a race with a catalog that keeps changing.
+- `src/features/x/http/x-intake-body.ts:27-30`: counts bad answers of the current Grok Bot and triggers the resend.
+- `src/features/x/http/x-routes.ts` answer fields `reader`, `bot`, `auto.because`: the web app's settings schema and texts use them.
+- `bot/SHA256SUMS` beside `bot/RELEASE.sha256`: the first install checks the three files of its command; the full list holds `SKILL.md`, which itself pins the hash of `SHA256SUMS`, so one list cannot do both.
+- `extension/store-public-key.pem`: read by `tools/extension-files.ts:38` for the signed Chrome upload.
+- `web/src/settings/SettingsSections.tsx:21` `BotUpdateSection`: the normal update of the bot, not support for one old release.
+- `web/src/base/instance-clock.ts:7` (missing header): an answer of a proxy in front of the Instance carries no `threadsift-now`.
+- `tools/release-publish.ts:58-66` (branch already pushed): a repeated run of the same release.
+- `.github/actions/setup-pnpm/action.yml` input `cache`: `check.yml:29` and `gate.yml:228` turn it off.
+- `test/node-file-cut.test.ts` `OLD` and `NEW`: two file keys of the current store, not two formats.
+
+## Files
+- ~/.cache/threadsift-compat/src/design/system/components.css: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-routes.ts: read
+- ~/.cache/threadsift-compat/src/extension/store-public-key.pem: read
+- ~/.cache/threadsift-compat/src/bot/SHA256SUMS: read
+- ~/.cache/threadsift-compat/src/test/node-database-busy.test.ts: read
+- ~/.cache/threadsift-compat/src/test/related-pick-tasks.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-two-links.json: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/sealed-secret.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/save-port.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/item-polling.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/http/look-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/post-text.css: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-intake-body.ts: read
+- ~/.cache/threadsift-compat/src/test/save-again.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/poll-interval.ts: read
+- ~/.cache/threadsift-compat/src/test/digest-withdrawn-wait.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-marks.test.ts: read
+- ~/.cache/threadsift-compat/src/test/item-saved-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-ticket.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kind.ts: read
+- ~/.cache/threadsift-compat/src/tools/social-preview/card.css: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-paragraph.ts: read
+- ~/.cache/threadsift-compat/src/tools/release-publish.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterDialog.tsx: read
+- ~/.cache/threadsift-compat/src/tools/extension-package.ts: read
+- ~/.cache/threadsift-compat/src/.github/actions/setup-pnpm/action.yml: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-read.ts: read
+- ~/.cache/threadsift-compat/src/test/node-file-cut.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-records.ts: read
+- ~/.cache/threadsift-compat/src/test/x-api-plan.test.ts: read
+- ~/.cache/threadsift-compat/src/test/export-changes.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/link-and-hashtags.json: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BackupState.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/instance-clock.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/post-direction.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-pressed.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsSections.tsx: read

@@ -1,0 +1,71 @@
+# T08 Docs and changelog about older builds: hunt round 2
+
+Checked at d87f10a4. "Ran" means in a throwaway copy, which is deleted again.
+
+## Covered
+- P01-2 -> T08-11 (also T06-3, which already says that the `failed` and `wrote = 1` half loses its use with T06-1)
+- P01-13 -> T08-1 with its CHANGE in v2 (also T07-2)
+- P15-2 -> T08-3
+- P22-10 -> T08-9 and T05-1 for the tool, `:73`, `:141`, the last sentence of `:181`, `:191`, `:192`; T05-6 for the rest of `:181` and `:190`
+- P22-12 -> T08-7 (`:141`) and T08-9 (`:181`, last sentence)
+- P24-5 -> T08-10 (also T05-4)
+- P27-4 -> T05-2; its `--rollback` half -> T05-1 and T08-9
+- P30-6 -> T08-12 with its CHANGE in v2 (all three lines, all words; "stays" holds: the words steer new text, and `kindForBot` still sends the word `proposals`)
+- Q1-4 -> T01-1; its two doc rules -> T08-11, T10-13, T01-2
+- Q10-23 -> T08-10
+- Q10-25 -> T08-3 (`ai-tasks-and-providers.md:34`), T08-12 (both glossary lines, stay)
+- Q10-26 -> T08-11
+- Q13-7 -> T08-2 (also T05-14)
+- Q13-8 -> T08-3
+- Q13-9 -> T08-1 (all three places)
+- Q13-10 -> T08-1 with its CHANGE in v2 (`self-hosting.md:167`, "so note which version you run ...": my choice there too), T07-2
+- Q13-14 -> T08-10
+- Q13-16 -> T08-9 and T05-6
+- Q13-20 -> T08-7 (the contradiction between `CHANGELOG.md:9` and `:14` included)
+- Q13-28 -> T05-2; its smaller part -> T05-1 and T08-9
+- Q6-19 -> T08-9, T05-6 (`:118`, `:179-190`, `decisions-and-evidence.md:95`), T08-10
+- Q8-17 -> T08-9, T05-6, T08-10
+- Q9-14 -> T08-2 (the passkey line), T08-10, T08-9, T05-6
+- Q9-24 -> T05-2; its `--rollback` half -> T05-1 and T08-9
+
+P30-1 leads to a change below. P02-10 is the new entry.
+
+## Changes to known entries
+
+### CHANGE T08-7
+- From: P30-1
+- Add places: these sentences do not depend on the owner's choice. They describe what the migrations `0002`, `0006` and `0007` do to an older library. Once those files are one baseline (T01-1), no release does it, so the sentences are false and go with T01-1, also when the owner keeps "Before you update". T01-1 itself lists only `CHANGELOG.md:9` and `:13-15`.
+  - `CHANGELOG.md:25`: delete "A merge that you accepted stays, but a new Digest can bring an old name back. A merge that was still running when you update stops where it is."
+  - `CHANGELOG.md:28`: delete the two sentences from "A token that held `add` and `digest` holds" to "so make a new token when a program needs it." (`migrations/0007_agent_change.sql:13`).
+  - `CHANGELOG.md:30`: delete "An Item you started or read counts as opened." (`migrations/0002_one_digest.sql:210`).
+  - `CHANGELOG.md:31`: delete "A thread that you saved becomes a Link-only Item: it keeps its title, Tags, Notes and Highlights, and loses its text, comments and Digest. The update also deletes the session of a connected Reddit account." (`0002_one_digest.sql:141,149-161`).
+  - `CHANGELOG.md:32`: delete "An Instance that used a removed one reads as having no Provider and writes no Digests until you set one up, so delete the API key at the service that issued it." (`0002_one_digest.sql:75` leaves those rows out). P30-1 does not name it.
+  - `CHANGELOG.md:50`: delete ", and the first time soon after you update". A new library gets its first Tidying by the normal rule in `src/core/digest-state/tidy-opening.ts:28`. P30-1 does not name it.
+  - `CHANGELOG.md:78`: delete the last sentence, "Items you saved before keep their Key points until their next Digest." It goes at the latest with T13-2, which shortens the stored Key points. T13-2 calls this line "history, stays"; it is not history, because it stands under `## Unreleased`.
+- Correct: two places of P30-1 describe no conversion. `CHANGELOG.md:38` ("Save each Note you are writing before you update") and the last sentence of `:31` ("Update the Extension ... an older one cannot save a Reddit page") speak to an older tab and an older Extension. They stay part of the choice in T08-7. "An agent token that holds the `reddit` scope stops working" (`:31`) is judged in T20-1, which keeps it.
+- Verdict changes to: no change for the list as a whole. For the sentences above: delete after a step, the step being that every Instance is updated and converted (T01-1). Until then they are the owner's own update guide.
+
+## New entries
+
+### R2-T08-1 A condition that is always true, passed through the clean-up at the start of a Restore
+- Verdict: delete now
+- Merged from: P02-10
+- What it is, and which older thing it serves: `clearedAtStart` takes a condition `starting` and puts it on each of its five writes. Until #1127 that condition decided whether the Restore may start, so a refused Start deleted nothing. Since then a guard in front of the whole batch decides that, and the only caller passes the constant `true`. Two newer functions copied the parameter and never got anything but this constant. The five writes themselves are needed.
+- Places:
+  - `src/features/backup/core/restore-start-clearing.ts:2` (import of `SQLWrapper`): delete
+  - `src/features/backup/core/restore-start-clearing.ts:16` (`starting`): delete the parameter
+  - `src/features/backup/core/restore-start-clearing.ts:18-19` (`deletedTasks`, `endedExport`): pass ``sql`true` `` here. Both functions keep their parameter, because their other callers pass a real condition
+  - `src/features/backup/core/restore-start-clearing.ts:20-21`: `copiesNoLongerCurrent(db)` and `tidyingsCleared(db)`
+  - `src/features/backup/core/restore-start-clearing.ts:22`: `db.delete(restoreChanges)`
+  - `src/features/backup/core/restore-start.ts:1` (import of `sql`) and `:40`: drop `sql`, and call `clearedAtStart(db)`
+  - `src/core/export-runs/export-state.ts:112-117` (`copiesNoLongerCurrent`): delete the parameter `when`; the condition becomes `.where(DAILY_COPY)`
+  - `src/core/digest-state/tidying-rows.ts:2` (import of `SQLWrapper`) and `:123-125` (`tidyingsCleared`): delete the import and the parameter `when`; the body becomes `db.delete(tidyings)`
+- Proof: `git grep -nE "clearedAtStart|copiesNoLongerCurrent|tidyingsCleared"` finds one caller of each in the whole repository, and the chain begins with ``sql`true` `` at `restore-start.ts:40`. 47cd2d3c (#1127, 2026-12-22) replaced `clearedAtStart(db, starting)` with that constant, when it moved the condition into `guardedWrite`. `copiesNoLongerCurrent` came with 51d299ff (#1432, 2026-12-29) and `tidyingsCleared` with d33f7b97 (#1448, 2026-12-30), both after that.
+- What you tried to save it:
+  - A Start that is refused, by a second tab or an Item saved at the same moment, must delete nothing. The guard is the first statement of the same batch (`guardedWrite`, `restore-start.ts:39`), so a refusal undoes the whole batch. The constant protects nothing.
+  - A lint rule or `check:writes` that wants a condition on each delete: neither complains.
+  - "It is only style": a small thing, but a condition goes away that lost its work in #1127, and three functions stop asking for it.
+- Must keep working, and how to check it: a started Restore ends the open Export, marks the older Daily copies, and clears AI tasks, Tidyings and the change list. Ran with the change: `pnpm run typecheck`, `pnpm run lint`, `check:writes` and `check:stored-state` pass, and so do `test/restore-run.test.ts`, `test/restore-steps.test.ts`, `test/daily-copy.test.ts`, `test/daily-copy-races.test.ts`, `test/tidying.test.ts` and `test/export-run-states.test.ts` (65 tests).
+- Step first: none
+- Goes before or with: nothing. T09-2 changes the value that `copiesNoLongerCurrent` writes, and can come before or after.
+- Rough lines that go: 2 whole lines (imports), 3 parameters

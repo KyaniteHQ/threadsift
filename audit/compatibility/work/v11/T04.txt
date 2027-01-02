@@ -1,0 +1,13 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-20 -> R1-T04-2 (the verdict "stays" holds. The place named as unknown, `src/features/backup/core/restore-rules.ts:5`, is only the import that the kept rule uses. The open question about the origin is answered there: d912940c (#1400) removed the reading of such rows, `aliasAnswers`, and added this refusal.)
+- Q1-9 -> R1-T04-2 (the verdict "stays" holds, checked again in the code. The rule refuses a bad row; it has no message or conversion for an old form. Without it, pasting the Short link again makes `saveItem` queue a fetch of the stored address, `src/features/paste/core/save-link.ts:254-274`. `parseLink` gives a share link `source: "other"` (run), so the Reddit reader, `src/features/reddit/core/reddit-reader.ts:6`, does not take it. That an address on `t.co` passes the rule is true, but it only shows that the refusal is narrow, not that it is burden.)
+- U1-4 -> T29-16 (the verdict "stays" holds. `source` is part of the documented answer of `GET /api/v1/items/{id}` through `src/core/contract/item-detail-wire.ts:33`, which agents of today read. The find says itself that an agent would lose it. The import at `src/core/contract/related-contract.ts:3` serves only this field and stays with it. The removed `rel-src` line of the Reader, 5218ebc4 (#1140), was only one of its two readers.)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,55 @@
+## Kept
+### R6-T31-12 Unreachable refusal argument on the Bot setup task
+- Class: B
+- Verdict: delete now
+- Merged from: V09-2
+- What it is, and which older thing it serves: The task callback captures a refusal reason only when the button cannot invoke it.
+- Places: `web/src/bot-setup/BotSetupTask.tsx:28` (`BotSetupTask`), remove only `unavailable,` from the options passed to `useAction`.
+- Proof: The sole consumer at `web/src/bot-setup/BotSetupTask.tsx:30-43` supplies a hint for every non-null reason. `ActionControl` at `web/src/kit/SettingsForm.tsx:65-66` sets the type to button and drops the handler whenever a hint exists. Enabled presses already pass null, the default for this optional argument at `web/src/kit/use-settings-action.ts:102-115`. The two guards coexisted in a7ecef79.
+- What you tried to save it: Keyboard and scripted clicks cannot submit this button. An earlier enabled handler captured null. Remounting at `web/src/bot-setup/BotSetupSteps.tsx:54` adds no caller.
+- Must keep working, and how to check it: Keep the block flag, hint, busy state, task errors and shared refusal handling for forms. Check failed loading, missing key and sending a ready task.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R6-T31-13 Gallery gap beside the former reading bar
+- Class: A (removed reading progress indicator)
+- Verdict: delete now
+- Merged from: V37-16
+- What it is, and which older thing it serves: Gallery spaced the facts apart from the reading progress bar.
+- Places: `web/src/library/library-gallery.css:127` (`.it-meta`), delete only the outer `gap: 0 var(--s4);`.
+- Proof: 0bc2eac0 removed the sibling ReadingBar and ReadingValue from RowMeta and deleted the Gallery progress sizing rule. Both remaining producers, RowMeta at `web/src/library/ItemRowLines.tsx:44-63` and GhostRow at `web/src/frame/ListParts.tsx:13-19`, render a single facts paragraph. No pseudo-element adds another flex item.
+- What you tried to save it: Dates, the new label and wrapping facts all sit inside the paragraph. They cannot create an outer gap.
+- Must keep working, and how to check it: Preserve the inner facts gap at `web/src/library/library-gallery.css:133`. Compare wide Gallery loading rows and new and opened Items with wrapping facts.
+- Step first: none
+- Goes before or with: independent of stored reading progress
+- Rough lines that go: 1
+
+### R6-T31-15 Shadowed Item failure reason
+- Class: B
+- Verdict: delete now
+- Merged from: V47-6
+- What it is, and which older thing it serves: The raw reason field is overwritten before Drizzle receives the selection.
+- Places: `src/features/item/core/item-selection.ts:39` (`ITEM_FETCHED`), delete only `reason: items.reason,`.
+- Proof: The field was already shadowed in 3b698d68. Both column maps at `src/features/item/core/item-selection.ts:44-53` go through `selectItems` at `src/features/item/core/item-selection.ts:55-68`. It spreads `STATUS_VIEW_COLUMNS` last among the two sources of reason, so the SQL alias at `src/core/jobs/item-status.ts:16` always wins. The generic constraint derives from the same map.
+- What you tried to save it: List reads at `src/features/item/core/item-selection.ts:75`, ranked search at `src/features/item/core/search-rank.ts:60-61` and Reader detail at `src/features/item/core/detail-reads.ts:16-17` all use that selection. Removing the earlier key can change projection order, but all three read named fields.
+- Must keep working, and how to check it: Keep the stored column, status calculation and SQL alias. Check failed and ready Items through list, search and detail. The earlier review reported a passing typecheck with this and R6-T31-12 removed. This judgment used source and history only.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+## Changes kept
+None.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R6-T31-1, R6-T31-2, R6-T31-3, R6-T31-4, R6-T31-5, R6-T31-6, R6-T31-7, R6-T31-8, R6-T31-9, R6-T31-11, R6-T31-12, R6-T31-13, R6-T31-14, R6-T31-15. Only 12, 13 and 15 required judgment. All others were marked stays.
+

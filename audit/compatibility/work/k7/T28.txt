@@ -1,0 +1,4 @@
+### R6-T28-1 Empty defaults when deriving OpenAPI refusals
+- Verdict: stays
+- Class C, stays (tidying only). Merged from V21-11. Keep both defaults at `src/http/derived-refusals.ts:38,123`. Zod makes `properties` optional and `handlersByRoute` returns a `ReadonlyMap` whose lookup can yield undefined (`src/http/policy-check.ts:29-32`). Even with today's object schemas and registered routes, strict typing requires narrowing before `Object.values` and before passing the handler array to `derivedTexts` (lines 51, 57–59). Throwing on missing metadata would replace both defaults with new checks.
+

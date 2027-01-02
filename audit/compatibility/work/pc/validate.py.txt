@@ -1,0 +1,33 @@
+# every place of every entry: does path exist, line in range, and does a named symbol in backticks occur within 6 lines
+import re,glob,os,collections
+R='/home/user/ts-src/'
+import subprocess
+files=subprocess.run(['git','-C',R,'ls-files'],capture_output=True,text=True).stdout.split('\n')
+by=collections.defaultdict(list)
+for f in files: by[f.split('/')[-1]].append(f)
+cache={}
+def L(p):
+    if p not in cache: cache[p]=open(R+p,errors='replace').read().split('\n')
+    return cache[p]
+n=bad=0; V=collections.Counter()
+for v in sorted(glob.glob('v[1-9]')):
+  for f in sorted(glob.glob(v+'/T*.md')):
+    for s in re.split(r'(?m)^(?=### )',open(f).read())[1:]:
+      h=s.split('\n')[0]
+      vd=re.search(r'Verdict:\**\s*(.*)',s)
+      if vd: V[re.split(r'[.(,;]| \u2014',vd[1])[0].strip()[:30]]+=1
+      if vd and vd[1].startswith('stays'): continue
+      for l in s.split('\n'):
+        m=re.match(r'\s*[-*] `([\w./@-]+\.\w+):(\d+)(?:-(\d+))?`[^(]{0,3}(?:\(`([^`]+)`)?',l)
+        if not m: continue
+        n+=1; p=m[1]
+        if not os.path.exists(R+p):
+            c=[x for x in by[p.split('/')[-1]] if x.endswith(p)]
+            if len(c)!=1: print('NOFILE',v,h[:50],l[:90]); bad+=1; continue
+            p=c[0]
+        t=L(p); a,b=int(m[2]),int(m[3] or m[2])
+        if b>len(t): print('RANGE',v,h[:50],l[:90]); bad+=1; continue
+        if m[4]:
+            w=max(re.findall(r'[\w-]+',m[4]) or [''],key=len)
+            if w and w.lower() not in '\n'.join(t[max(0,a-7):b+6]).lower(): print('SYM',v,h[:40],'|',l[:110]); bad+=1
+print(n,bad); print(V.most_common())

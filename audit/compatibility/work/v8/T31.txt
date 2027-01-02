@@ -1,0 +1,64 @@
+New removals: 1, new places or corrections: 1, new unsure: 0, new stays: 4
+
+## Covered
+- H01-17 -> T31-6 (with its CHANGE in v4). The extra place `design/system/settings-table.ts:115` (`SETTINGS`) must not change: the sort setting still uses that list, and the entry already makes `rootAttributes` skip a row without an attribute.
+- Q14-2 -> T31-20
+- Q14-16 -> R3-T31-5
+- U3-15 -> R5-T31-102 (stays)
+- U3-54 -> R3-T31-5 (the first `?? {}` and `responses?.` stay there, because the library's types are optional)
+- U4-3 -> T31-21
+- U4-4 -> T31-9
+- U4-51 -> T31-10 with its CHANGE in v3, only for the `gap` of `.tag`. Its `.tags` part is R7-T31-1 below.
+- U4-60 -> R4-T31-9
+- U4-62 -> R5-T31-111 (stays)
+- U4-69 -> R4-T31-9
+- U4-70 -> R5-T31-111 (stays)
+- U4-71 -> R6-T31-13 for the gap. The rest is the change below.
+- U4-73 -> R4-T31-9
+- Y03-16 -> R5-T31-3 (stays). `extension/lib/worker-ports.ts:45-48` only passes the answer on.
+- Y12-12 -> T31-6
+- Y25-5 -> T31-21
+- Y35-12 -> R6-T31-14 (stays). `web/src/library/ItemRowLines.tsx:78` is the same guard against the same independently nullable fields, so it stays for the same reason.
+- Y42-9 -> R6-T31-11 (stays)
+- Y52-3 -> T04-2 (the two revision triggers are in its list, with `PARTS` at `src/features/item/core/item-revision-triggers.ts:30-31`)
+
+## Changes to known entries
+### CHANGE R6-T31-13
+- From: U4-71
+- Add places:
+  - `web/src/library/library-gallery.css:124` (`.it-meta`): delete `display: flex;`
+  - `web/src/library/library-gallery.css:125` (`.it-meta`): delete `flex-wrap: wrap;`
+  - `web/src/library/library-gallery.css:126` (`.it-meta`): delete `align-items: center;`
+- Correct: "delete only the outer gap" is too narrow. All four lines only placed the facts beside the reading bar (`.it-meta > .it-progress { flex: 0 0 120px; }`, removed by 0bc2eac0, #1440). With one child left, the row layout has no purpose. Keep `margin-block-start: var(--s1);` at `:128` and the whole inner `.it-facts` rule at `:130-134`. Checked in Chrome with today's stylesheets and hand-written rows (short, very long and loading) in four Styles, six width bands, three window widths and both text directions. Without all four lines, only the boxes of `.it-meta` and `.it-facts` differ: the facts paragraph, which has no background, fills the row instead of ending after its text. No text, row height or other element moves. Firefox was not tried.
+- Verdict changes to: unchanged (delete now). Rough lines that go: 4
+
+## New entries
+### R7-T31-1 Shared layout of a list of Tags, left from the Library rows and the Log
+- Class: A (Tags on Library rows and in the Log, removed by 5218ebc4, #1140)
+- Verdict: delete now
+- Merged from: U4-51
+- What it is, and which older thing it serves: the base rule `.tags` laid out Tags wherever they were drawn. Today only the Reader's head draws them, and its own rule sets the whole layout.
+- Places:
+  - `design/system/components.css:50` (`.tags`): delete the rule
+- Proof: `<Tags>` has one caller, `web/src/reader/ReaderDigest.tsx:27`, always inside `<p className="rd-filed">`. `.rd-filed .tags` (`web/src/reader/reader.css:202-210`) sets `display`, `flex-wrap`, `gap` and `min-width`. It is in the same layer and more specific, so it always wins over the base rule. The remaining `max-width: 100%` has no effect: the list is an item of a wrapping flex row with `min-width: 0`, so it already shrinks to that row. Before 5218ebc4 (2026-12-24) the class also served `ItemRowLines.tsx:102` and `LogRow.tsx:48`. That commit removed both uses and added the Reader's own rule. No other element, script, test, tool or doc uses the class.
+- What you tried to save it: a Style or width band with another layout (none changes `.rd-filed` except the phone rule at `reader.css:247`, which hides the Tags), a Tag without a Topic, and a very long Tag. In Chrome, with hand-written markup for these cases, four Styles, six width bands, three window widths and both text directions, no box changed when the rule was deleted. Firefox was not tried.
+- Must keep working, and how to check it: `className="tags"` in `web/src/reader/Tags.tsx:9`, the rule `.tag` at `design/system/components.css:51` (without its `gap`, see T31-10) and both rules in `reader.css` stay. Compare the Reader's head with a long Tag, and without a Topic.
+- Step first: none
+- Goes before or with: T31-10, which edits the next two lines. The remark in its CHANGE in v3 that the gap of `.tags` on `:50` stays is wrong: the gap that shows comes from `web/src/reader/reader.css:207`.
+- Rough lines that go: 1
+
+### R7-T31-2 Optional masthead argument of `usePanel`
+- Class: C. Verdict: stays (tidying only). Merged from: U2-36.
+- `web/src/reader/ReaderActions.tsx:83` gives no masthead, so `web/src/look/LookPanel.tsx:50-54` really passes undefined. The change would only write `| undefined` in place of `?` at `web/src/kit/use-panel.ts:159`.
+
+### R7-T31-3 Heading values that the Reader sets again
+- Class: C. Verdict: stays (tidying only). Merged from: U4-35.
+- `.empty h2` still needs the three values at `design/system/components.css:109`, so the shared rule would have to be split in two. Nothing goes away as a whole.
+
+### R7-T31-4 Repeated resets on the Highlight list, table cells and the X logo
+- Class: C. Verdict: stays (tidying only). Merged from: U4-43.
+- `web/src/reader/reader.css:498,783-784` and `web/src/reader/post-text.css:174` repeat an inherited, initial or shared value without effect. History shows no older feature behind them.
+
+### R7-T31-5 Block display of the loading Highlights
+- Class: C. Verdict: stays (tidying only). Merged from: U4-76.
+- `web/src/highlights/highlights-page.css:156` repeats the normal display of a paragraph. Both elements were paragraphs from the start (ccddf067), so it is no leftover.

@@ -1,0 +1,148 @@
+### S45-1 Cursor test depends on a bot alias
+- Kind: removal
+- Replace the Items case with `/api/v1/items?cursor=damaged`. Keep the 400 assertions and `/api/highlights`.
+- Places: test/request-rights.test.ts:59–70
+- Proof: The interpolated `/api/items` reaches the current route at src/features/item/http/item-routes.ts:26 only via src/http/app.ts:15–22. Commit fc8e5564 identifies the installed bot as the reason. Highlights still uses the unversioned route at src/features/item/http/highlights-page-route.ts:19.
+- Needs a step first: none for the test. Update the installed bot script to use the three versioned routes before dropping the map.
+
+### S45-2 Signed-out fixture predates passkeys
+- Kind: removal
+- Replace the old signed-out answer with one including `passkey: false`.
+- Places: test/opening-reads.test.ts:148–150,156–166
+- Proof: Since 94d0bedd the server includes a boolean (src/features/access/core/owner.ts:65–74) and src/core/contract/access-wire.ts:22–24 requires it. The fixture fails parsing at web/src/data/access-api.ts:75. The catch at web/src/app/use-session-view.ts:20–26 produces UNREACHABLE, which also drops the list at line 49 and satisfies the request count without exercising sign-out.
+- Needs a step first: none
+
+### S45-3 Obsolete batch ordering instruction
+- Kind: removal
+- Delete only the sentence about rows read by `itemIds`.
+- Places: docs/architecture/module-rules.md:32
+- Proof: f83b25e0 removed the subquery parameter with Proposals. src/core/jobs/job-close.ts:43–59 takes a scalar `itemId` and an optional condition. Ending tasks before closing their jobs remains necessary.
+- Needs a step first: none
+
+### S45-4 Sample setup code filter on the wrong stream
+- Kind: removal
+- Drop the unused generated-code filter from the child exit diagnostic.
+- Places: tools/sample-instance/instance.ts:90–95,160 (`withoutSetupCode`)
+- Proof: The tool always sets SETUP_CODE at lines 109,234–235. src/targets/shared/settings.ts:50 and src/targets/node/ports.ts:43 pass it to src/targets/node/setup-code.ts:17–22, bypassing generation. Even the generated message at line 12 goes to stdout, ignored by the spawn at lines 128–131. Only stderr is collected.
+- Needs a step first: none
+
+### S45-5 Empty cookie fallback
+- Kind: removal
+- Remove the impossible `?? ""` after splitting the first cookie.
+- Places: tools/sample-instance/instance.ts:202 (`signIn`)
+- Proof: Lines 196–200 already reject a missing first header. Splitting any string on a literal semicolon returns at least one string, even for an empty header. Retain the activation and missing-header checks.
+- Needs a step first: none
+
+### S45-6 Missing sample date target
+- Kind: removal
+- Drop the fallback that binds NULL and silently skips a date adjustment.
+- Places: tools/sample-instance/saved-dates.ts:32
+- Proof: All 12 keys at lines 9–22 match tools/sample-instance/library-articles.ts:3–126 and tools/sample-instance/library-x.ts:163–263. The same map orders the paste at tools/sample-instance/seed.ts:22–26. Every successful paste assigns the parsed id at lines 67–69, and any failure prevents the only call at line 111. Assert a missing key if needed.
+- Needs a step first: none
+
+### S45-7 Untitled sample picture
+- Kind: removal
+- Drop the empty alt text fallback for a named picture with no page or title.
+- Places: tools/sample-instance/seed.ts:60, tools/sample-instance/seed-types.ts:16–18
+- Proof: All seven named pictures have titled pages in tools/sample-instance/library-articles.ts:3–126. Neither tools/sample-instance/library-x.ts:163–263 nor tools/sample-instance/hard-items.ts:57–81 names a picture. Preserve the no-picture branch for the hard page and threads.
+- Needs a step first: none
+
+### S45-8 Unused sequence index
+- Kind: removal
+- Stop passing a second argument to the sample tool callback.
+- Places: tools/sample-instance/sequence.ts:3–5
+- Proof: All callbacks consume one item only. See tools/sample-instance/seed.ts:42,59,114,118, tools/sample-instance/seed-highlights.ts:22, tools/sample-instance/hard-items.ts:86, tools/readme-images/render.ts:28,31 and tools/screenshots/shoot.ts:235,249–251. Keep serial execution.
+- Needs a step first: none
+
+### S45-9 Empty browser settings arguments
+- Kind: removal
+- Remove both empty-string defaults from the Playwright init script.
+- Places: tools/sample-instance/signed-in-page.ts:85–87
+- Proof: The same call supplies a fixed pair. design/system/settings.ts:28 defines the nonempty storage key and the settings object serializes to JSON text. A serialization exception would prevent the call. A typed pair preserves both values.
+- Needs a step first: none
+
+### S45-10 Highlight event without a listener
+- Kind: removal
+- Drop the synthetic mouseup after selecting a passage.
+- Places: tools/sample-instance/seed-highlights.ts:40
+- Proof: web/src/reader/use-selection-draft.ts:26–51 listens for selectionchange and pointer events. This script sends no pointerdown, so line 39 already schedules the read. Dispatching mouseup does not dispatch pointerup and no web/src handler consumes mouseup.
+- Needs a step first: none
+
+### S45-11 Null text of a text node
+- Kind: removal
+- Drop the empty string substitute in the passage search.
+- Places: tools/sample-instance/seed-highlights.ts:27–30
+- Proof: The walker exposes only Text nodes. Their textContent is always a string, including when empty. Narrow to Text or use its data property.
+- Needs a step first: none
+
+### S45-12 Unknown Export table counted as a refused row
+- Kind: removal
+- Replace the impossible missing-spec branch with a required registry lookup. Keep rejection of unknown tables in Restore.
+- Places: src/features/backup/core/export-refused-records.ts:29–35
+- Proof: The initial pass resolves columns before calling takenFrom (src/features/backup/core/export-slice.ts:95–105, src/features/backup/core/export-pages.ts:147–148). Unknown names throw at src/features/backup/core/backup-tables.ts:173–176. Change passes iterate only BACKUP_TABLES keys (src/features/backup/core/export-change-records.ts:10,31–34,52). The same keys build the registry at src/features/backup/core/restore-registry.ts:174–190. Use the invariant in src/features/backup/core/restore-rows.ts:158–163.
+- Needs a step first: none
+
+### S45-13 Missing request signals in test doubles
+- Kind: removal
+- Replace silent missing-signal paths with assertions in the two cancellation tests.
+- Places: test/reset-wait.test.ts:89, test/opening-reads.test.ts:180–181
+- Proof: test/fetch-stand-in.ts:10–14 always supplies init. web/src/base/calls.ts:82–87,129–136 attaches a signal for reads and writes even without a caller signal. Without one the mock promise would never settle. Keep the already-aborted case and abort listeners.
+- Needs a step first: none
+
+## Looked old but stays
+- docs/architecture/module-rules.md:54 requires a mismatch refusal. src/features/backup/core/copy-upload.ts:46–49 prevents a mismatched database from marking a copy good and rotating good copies at src/core/export-runs/export-state.ts:133–144. No older layout is accepted.
+- test/record-lines.test.ts:36–44 checks optional work. src/features/backup/core/export-record-line.ts:49–55 omits absent optional cells today, and src/features/backup/core/export-records.ts:23–27 supplies live work and captured pages.
+- src/features/backup/core/export-refused-records.ts:34–50 and test/export-refused-records.test.ts:83–108 protect against invalid data and size limits. A deletion in a change pass really has a null row and key at src/features/backup/core/export-change-records.ts:30–35.
+- src/http/task-answer.ts:17–22 and src/features/x/http/x-intake-route.ts:32–37 reject wrong-route credentials, invalid answers and repeated callbacks. test/x-intake-answer.test.ts:139 covers the wrong kind. A Digest is optional by current instructions at src/core/contract/x-intake-contract.ts:10–11.
+- src/features/digest/http/digest-retry-route.ts:20–50 returns the Item to agents and needs read access per fc8e5564. A same-build Restore can change the Library during the call.
+- src/features/x/core/x-reply-repeat.ts:35–54 checks direct citations as well as copied words. Even if normal publication marks citations kept, Restore validates from_comments independently of kept (src/features/backup/core/restore-digest-cells.ts:28, src/features/backup/core/backup-tables.ts:54,90). A removed id can still identify a line without eight repeated words.
+- test/x-left-out-posts.test.ts:55–75 saves a thread twice in the same build. A quote absent from the second save can survive in the first Digest or a Highlight.
+- test/reset-wait.test.ts:22–102 covers Cloudflare secret propagation at web/src/access/use-configured-reset.ts:61 and web/src/access/ResetScreen.tsx:81.
+- web/src/look/look-early.ts:8–20 and test/opening-reads.test.ts:192–216 cover another tab or an unsaved choice. web/src/look/look-storage.ts:16,72–87 still writes that key format.
+- tools/sample-instance/clock.ts:17–23 protects the current same-year restriction in web/src/base/saved-label.ts:37–49. The Older group at test/age-groups.test.ts:20 measures saved dates.
+- tools/sample-instance/seed-types.ts:9–11 supports supplied Digests and stub model answers. tools/sample-instance/stub-provider.ts:31–38,63–64 uses the latter to populate comment lines.
+
+## Files
+- `test/session-unreachable.test.ts` — read
+- `test/stepped-clock.ts` — read
+- `tools/sample-instance/clock.ts` — read
+- `tools/sample-instance/instance.ts` — read
+- `tools/sample-instance/library-articles.ts` — read
+- `tools/sample-instance/library-x.ts` — read
+- `tools/sample-instance/loopback.ts` — read
+- `tools/sample-instance/pictures.ts` — read
+- `tools/sample-instance/resources.ts` — read
+- `tools/sample-instance/rig.ts` — read
+- `tools/sample-instance/saved-dates.ts` — read
+- `tools/sample-instance/scratch.ts` — read
+- `tools/sample-instance/seed-highlights.ts` — read
+- `tools/sample-instance/seed-types.ts` — read
+- `tools/sample-instance/seed-wire.ts` — read
+- `tools/sample-instance/seed.ts` — read
+- `tools/sample-instance/seeded.ts` — read
+- `tools/sample-instance/sequence.ts` — read
+- `tools/sample-instance/signed-in-page.ts` — read
+- `tools/sample-instance/stub-provider.ts` — read
+- `test/request-rights.test.ts` — read
+- `test/age-groups.test.ts` — read
+- `test/reset-wait.test.ts` — read
+- `src/features/digest/http/digest-retry-route.ts` — read
+- `src/features/x/http/x-intake-body.ts` — read
+- `src/features/x/http/x-intake-route.ts` — read
+- `src/http/task-answer.ts` — read
+- `docs/architecture/module-rules.md` — read
+- `test/filter-counts.test.ts` — read
+- `test/node-database-crash.test.ts` — read
+- `test/record-lines.test.ts` — read
+- `test/database-calls.test.ts` — read
+- `test/database-calls.ts` — read
+- `test/database-connection.ts` — read
+- `src/features/backup/core/export-refused-records.ts` — read
+- `test/export-refused-records.test.ts` — read
+- `test/opening-reads.test.ts` — read
+- `web/src/app/opening-reads.ts` — read
+- `web/src/base/early-reads.ts` — read
+- `web/src/look/look-early.ts` — read
+- `web/src/store/library-early.ts` — read
+- `src/features/x/core/x-reply-repeat.ts` — read
+- `test/x-left-out-posts.test.ts` — read

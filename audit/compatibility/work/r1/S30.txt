@@ -1,0 +1,128 @@
+# S30: X settings hooks, Library screens and their CSS
+
+### S30-1 Gallery band colours that only the removed "Continue reading" shelf and the removed Summary needed
+- Kind: removal
+- What / which older thing it serves: the CSS rule that recolours the Gallery band still sets variables for a button, a border, a warning and muted text. Those stood in the shelf (`.shelf-lead`) and in the Summary under the peek title. Both features are gone. Today the band holds one picture, one title (`.peek strong`), the heading and the first line of the empty library, all without a control.
+- Places:
+  - `web/src/library/library-gallery.css:21` `--acc` and `:22` `--acc-hover`
+  - `web/src/library/library-layouts.css:3` `--muted`, `:4` `--ctl-line`, `:5` `--line-2`, `:6` `--on-acc`, `:7` `--warn`
+  - The rule at `library-layouts.css:1-10` keeps `--text`, `background` and `color`. The rule at `library-gallery.css:20-24` keeps `--acc-ink`.
+  - The source tokens `--band-ctl-line`, `--band-warn`, `--band-muted`, `--on-band-acc` in `design/system/styles/*.css` stay: `web/src/access/door.css:7-13`, `web/src/frame/frame.css:174-190`, `web/src/reader/reader-layouts.css:38-42` and `web/src/settings/settings.css:37-38` use them.
+- Proof: the selector is `:is(.peek, .zero h2, .zero > p:first-of-type)`. `web/src/library/WallPeek.tsx:22-27` draws `.peek` with `ItemArt` and `<strong>` only. `web/src/library/EmptyLibrary.tsx:10-12` draws `h2` and a first `p` that hold text only (the paste box and `.zero-ai` are siblings, outside the selector). `web/src/frame/ItemArt.tsx` uses `--surface-2`, `--topic` and `--on-topic-quote` (`web/src/frame/page-parts.css:78-92`, `library.css:407-430`); in Gallery none of these is derived from the seven variables (`design/system/styles/gallery.css:37-39`). Commit 5218ebc4 (2026-12-24, #1140) wrote the selector as `:is(.shelf-lead, .peek, ...)`. Commit 0bc2eac0 (2026-12-30, #1440) removed the shelf and its button. Commit 71e9f1fc (2026-12-30, #1441) removed `.peek p { color: var(--muted) }` and the Summary.
+- Must keep working: `--text` (`.zero h2` reads it, `library.css:446`), `--acc-ink` (focus outline of the heading, `design/system/components.css:15`; the heading has `tabIndex={-1}`), `background`, `color`.
+- Needs a step first: none
+- Confidence: high for `--acc-hover`, `--on-acc`, `--warn`, `--line-2`, `--ctl-line`, `--muted`; medium for `--acc` (`accent-color` reads it on `.app` only). A before and after picture of Gallery with items and with an empty library settles it.
+
+### S30-2 `status` in the answer of Verify token and Save token of the X API
+- Kind: removal
+- What / which older thing it serves: a refusal carries X's HTTP status to the browser. No screen reads it. Its two sibling settings differ: the GitHub form does read its own `status` (`web/src/settings/github-text.ts:63-76`).
+- Places:
+  - `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), `:173` (inherited by `XApiVerifyResultSchema`), `:178` (`XApiSaveResponseSchema`), `:180-185` (`refusedXApi`, parameter `status`)
+  - `src/features/x/core/x-api-token.ts:208` (passes `null`) and `:210` (passes `answer.status`)
+  - generated OpenAPI output follows the schema
+- Proof: the only web readers are `web/src/settings/use-x-token-form.ts:71` (tests `"kind" in result`, always shows `copy.missingSecret`) and `:127-129` (reads `kind`, `balanceUsd`, `reason`). `git grep` for `result.status`, `outcome.status`, `refusal.status` in `web/src` has no hit. The routes admit the owner's session only (`gated(OWNER)`, `src/features/x/http/x-api-routes.ts`), so no agent, bot or Extension reads it. Brought in with e6f10e3a (2026-11-28, #845); the first form for it (2581b855, 2026-12-04, #921) reads `reason` alone too. No link to one older client was found: this is a field without a reader.
+- Must keep working: the internal refusal keeps its status. `src/features/x/core/x-api-answer.ts:41` builds its answer type on `XApiRefused`, and `src/features/x/core/x-api-usage.ts:62` uses `answer.status`. So give the internal type its own `status` and take the field from the wire schema.
+- Needs a step first: none
+- Confidence: medium. Settled by compiling without the field and by the owner saying that he does not read it in the raw answer.
+
+### S30-3 Save token accepts ten refusal reasons, and the server can give one
+- Kind: removal
+- What / which older thing it serves: `XApiSaveResponseSchema` takes a refusal with any of the ten `X_API_REFUSALS`. Saving never calls X, so the only refusal is `secret-missing`.
+- Places: `src/core/contract/x-api-contract.ts:178` (the union's second member, which can be `reason: z.literal("secret-missing")`), `src/features/x/core/x-api-token.ts:126` (return type), reader `web/src/settings/use-x-token-form.ts:71`.
+- Proof: `saveXApiToken` (`src/features/x/core/x-api-token.ts:123-146`) has one refusal, `refusedXApi("secret-missing")` at line 127. The reader shows `copy.missingSecret` for every reason. Verify needs the full list (`:185-215`).
+- Must keep working: the refusal of a save on an Instance without a secret key.
+- Needs a step first: none
+- Confidence: high that nine reasons are unreachable here, low that this counts as compatibility and not as a loose type.
+
+### S30-4 Agent token whose stored scopes "can't be read"
+- Kind: removal
+- What / which older thing it serves: a row of `agent_tokens` whose `scopes` text is not a list of today's four scope names. Only another build with other scope names, or a hand edit of the database, can leave one.
+- Places:
+  - `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema` second member, `TokenScopes`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:13`, `:102` (then `TokenSchema` equals `CreatedTokenSchema`, `:104`)
+  - `src/features/access/core/tokens.ts:13`, `:43-49` (`scopesOf` with the log word `token-scopes-unreadable`), `:54`, `:65-67` (`createdOf` exists to narrow the union), `:222` (`?? []`)
+  - `src/features/access/http/access-contract.ts:204` (API text)
+  - `web/src/settings/token-marks.ts:11`, `web/src/settings/TokenRow.tsx:248-249`, `web/src/base/access-text.ts:200-201` (`scopesNone`)
+  - `test/token-scopes.test.ts:6`, `:241-286`
+  - `CHANGELOG.md:11` is history and stays
+- Proof: the only writer is `createToken` (`src/features/access/core/tokens.ts:84-94`), which stores `JSON.stringify` of scopes that `CreateTokenRequestSchema` checked (`access-wire.ts:83-87`). `git grep agentTokens` shows no other write of the column. `agent_tokens` is no part of an Export or a Restore (`test/backup-tables.test.ts:37`), so no foreign text comes in. Added in 84605e5b (2026-11-20, #668), whose cases are a JSON object, an unknown name and text that is not JSON; the `{kind:"unreadable"}` form came with b18827cf (2026-12-20, #1092).
+- Must keep working: a damaged value must never give access. Plain `ScopeListSchema.parse(JSON.parse(...))` still refuses it: the call and the token list then answer 500. That is the price: one damaged row blocks the token list, and the owner can no longer revoke that token there. If he does not want that, keep `scopesOf` with `?? []` and remove only the wire form, the UI text and the branch in `token-marks.ts`.
+- Needs a step first: on each Instance check that no old row is left: `select id, name, scopes from agent_tokens where not json_valid(scopes) or exists (select 1 from json_each(case when json_valid(scopes) then scopes else '[]' end) where value not in ('read','add','change','delete'));` must give no row. Revoke any token it lists.
+- Confidence: medium. Certain that today's build never writes such a value; the open point is whether the owner counts a damaged row as invalid input that deserves its own message.
+
+### S30-5 `h1` in the text reset of the library pane
+- Kind: removal
+- What / which older thing it serves: `.lib :is(h1, h2, h3, p, ul, ol)` resets the margin of an `h1`, and `.lib` never holds one.
+- Places: `web/src/library/library.css:22` (the word `h1`)
+- Proof: `className="lib"` is only in `web/src/library/LibraryPage.tsx:45` and `web/src/library/LoadingLibrary.tsx:13`. `git grep "<h1" -- web/src` finds the sign-in screens, `web/src/frame/PageFrame.tsx:34`, `web/src/frame/Unreachable.tsx:20` and `web/src/kit/Wordmark.tsx:11`; the Masthead and the page frame stand beside `.lib`, never in it. The rule came with 5218ebc4 (2026-12-24, #1140) in this form.
+- Must keep working: the reset for `h2`, `h3`, `p`, `ul`, `ol`.
+- Needs a step first: none
+- Confidence: high that it matches nothing; origin unknown.
+
+## Looked old but stays
+- `web/src/settings/use-x-settings.ts:69-72`: `failed` and `undefined` are the first read that failed and the one that has not arrived.
+- `web/src/settings/use-tokens.ts:33-55`, `:99-118`: a create, a revoke and a read that cross, and a create whose answer was lost, are races of today's build.
+- `web/src/settings/use-x-token-form.ts:20`, `credential-reasons.ts`: `unreadable` is a changed `THREADSIFT_SECRET_KEY`.
+- `web/src/settings/x-api.ts:54-58` (409): two tabs change the limits. `:65-68` (412, restoring): a Restore runs or ended during Check now.
+- `web/src/settings/x-check-line.ts:15`, `:64-68`: `old` and `recent` are the two halves of today's daily check after a timeout (`src/features/x/core/x-check-slice.ts`), not old data. `never` is an Instance that has not checked yet (`x-check-view.ts:10-22`).
+- `web/src/settings/x-check-line.ts:52`, `:70`: null only narrows the wire type; the database checks `x_checks_ended` and `x_checks_failed` tie the columns to the state.
+- `CHECK_REASONS`, `VERIFY_REFUSALS`: each reason has a writer in `src/features/x/core`.
+- `web/src/library/ItemRowLines.tsx:19` (`isDate`): `posted_at` can be any integer in a restored zip (`src/core/contract/x-post-contract.ts:14`, `item-wire.ts:30`), and one beyond the range of `Date` would throw in `toISOString`.
+- `web/src/library/ItemRowLines.tsx:78`: `digestTopic` and `digestTopicKey` are null together for an Item without a Topic (`src/core/digest-state/digest-stored.ts:103-115`).
+- `web/src/library/ItemRowParts.tsx:104-121`: `retry`, `wait`, `xNote` and `github-token` all have writers today.
+- `web/src/library/RowMatch.tsx:5-19`: every `SearchPartKind` is indexed today (`site` in `src/features/item/core/search-link.ts:16`). `match` is absent outside a search.
+- `web/src/library/age-groups.ts:4` ("Older"): the age of an Item, a feature.
+- `web/src/library/Tidied.tsx`, `tidied-text.ts:17`: `caller` null is Threadsift's own tidying, a name is a correction by an agent.
+- `web/src/library/use-waiting-links.ts`, `WaitingLinks.tsx`, `waiting-text.ts`: `lastTriedAt` is null for a link of a batch that nobody opened yet (`src/core/waiting-links/waiting-rows.ts:111`). `replaces` is Fix address.
+- `web/src/library/service-text.ts:42`: `days` 0 is a used-up X credit.
+- `web/src/library/use-library-view.ts:87` (`noItems`): decides the first screen before the counts arrive.
+- `web/src/library/library.css:115` (`:disabled` and `aria-disabled`): `web/src/frame/use-off-choice.ts` uses both, so that a focused choice keeps its focus.
+- All classes in the seven CSS files have a user in `web/src`, and every custom property they read is defined (script over all `.ts`, `.tsx`, `.css`).
+
+## Files
+- web/src/settings/use-tokens.ts: read
+- web/src/settings/use-x-settings.ts: read
+- web/src/settings/use-x-token-form.ts: read
+- web/src/settings/x-api-form.ts: read
+- web/src/settings/x-api.ts: read
+- web/src/settings/x-check-line.ts: read
+- web/src/library/EmptyLibrary.tsx: read
+- web/src/library/EmptyResult.tsx: read
+- web/src/library/ItemGroups.tsx: read
+- web/src/library/ItemRow.tsx: read
+- web/src/library/ItemRowLines.tsx: read
+- web/src/library/ItemRowParts.tsx: read
+- web/src/library/ItemRowTitle.tsx: read
+- web/src/library/LibraryContents.tsx: read
+- web/src/library/LibraryFilters.tsx: read
+- web/src/library/LibraryMasthead.tsx: read
+- web/src/library/LibraryPage.tsx: read
+- web/src/library/LibraryPaste.tsx: read
+- web/src/library/ListBody.tsx: read
+- web/src/library/ListRows.tsx: read
+- web/src/library/ListTools.tsx: read
+- web/src/library/LoadingLibrary.tsx: read
+- web/src/library/Marked.tsx: read
+- web/src/library/RowMatch.tsx: read
+- web/src/library/ServiceLines.tsx: read
+- web/src/library/SkipButton.tsx: read
+- web/src/library/SortSelect.tsx: read
+- web/src/library/Tidied.tsx: read
+- web/src/library/ViewLinks.tsx: read
+- web/src/library/WaitingLinks.tsx: read
+- web/src/library/WallPeek.tsx: read
+- web/src/library/WithBreaks.tsx: read
+- web/src/library/age-groups.ts: read
+- web/src/library/library-desk.css: read
+- web/src/library/library-field.css: read
+- web/src/library/library-filtering.ts: read
+- web/src/library/library-gallery.css: read
+- web/src/library/library-layouts.css: read
+- web/src/library/library-marker.css: read
+- web/src/library/library.css: read
+- web/src/library/service-text.ts: read
+- web/src/library/tidied-text.ts: read
+- web/src/library/use-library-paste.ts: read
+- web/src/library/use-library-view.ts: read
+- web/src/library/use-near-end.ts: read
+- web/src/library/use-waiting-links.ts: read
+- web/src/library/waiting-links.css: read

@@ -1,0 +1,4 @@
+### R7-T14-1 Possibly missing result in the live read check
+- Class: C. Verdict: stays. Merged from: Y14-16.
+- Tidying only. The two `settled?.` at `smoke/live-reads.ts:46` are there for the type checker: without them it reports TS18048 ("'settled' is possibly 'undefined'") twice, because the value is assigned inside the poll's callback.
+

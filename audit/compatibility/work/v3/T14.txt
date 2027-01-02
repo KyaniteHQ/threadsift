@@ -1,0 +1,49 @@
+# Theme 14, hunt round 2
+
+Checked at d87f10a4. I repeated the searches for the three addresses, `BOT_ADDRESSES`, `servedPath`, `kindForBot` and the removed task kinds over the whole repository (migrations left out). They find no place that the known entries lack.
+
+## Covered
+The three old addresses (T14-1, with CHANGE T14-1 on the callers in tests, which can move to `/api/v1` now):
+- P04-3 -> T14-1 (`test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`)
+- P06-1 -> T14-1
+- P22-2 -> T14-1 (`test-worker/built-worker.test.ts:121`)
+- P29-7 -> T14-1 (`AGENTS.md:46`)
+- P30-2 -> T14-1 (`CHANGELOG.md:27`)
+- P31-1 -> T14-1
+- P34-3 -> T14-1 and its CHANGE (`test/request-rights.test.ts:59,62`)
+- Q10-8 -> T14-1
+- Q11-1 -> T14-1
+- Q12-8 -> T14-1
+- Q13-1 -> T14-1
+- Q2-4 -> T14-1 (its lines `src/targets/node/index.ts:9,23` are 7 and 22)
+- Q4-1 -> T14-1
+- Q6-1 -> T14-1
+- Q8-6 -> T14-1
+- Q9-2 -> T14-1
+
+A Tidying sent as `proposals`, and the removed task kinds:
+- P04-1 -> T15-1, T15-2
+- P05-1 -> T15-1, T15-2
+- P14-9 -> T15-1
+- P15-1 -> T15-1, T15-2
+- Q1-13 -> T15-1, T15-2
+- Q10-7 -> T15-1
+- Q11-2 -> T15-1, T15-2; its `test/bot-task-route.test.ts:132` -> T15-4
+- Q12-5 -> T15-1
+- Q13-3 -> T15-1
+- Q2-5 -> T15-1
+- Q4-2 -> T15-1
+- Q6-2 -> T15-1, T15-2
+- Q8-7 -> T15-1
+- Q9-3 -> T15-1, T15-2, T15-3 and T13-1 (`summary`)
+
+The task kind in the webhook:
+- P05-6 -> R1-T14-1
+- P06-4 -> R1-T14-1
+- Q11-26 -> R1-T14-1. The candidate is "unsure" because no older bot is known to have used the field. R1-T14-1 settles that: no reader has used it since the first script, so it is unused data and a removal without an older version behind it.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

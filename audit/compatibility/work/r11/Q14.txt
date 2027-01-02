@@ -1,0 +1,200 @@
+# Q14: dead second paths
+
+All places are in the tree at d87f10a4.
+
+### Q14-1 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: Holds nothing since the Item became only new or opened. It serves only the chain of migrations, which may not rebuild `items`.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (`readingProgressColumn`, `READING_PROGRESS_MIN/MAX`, CHECKs `items_reading_progress_check` and `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`.
+- Proof: No code in `src` writes or reads the value; `migrations/0002_one_digest.sql:212` sets it to null everywhere. The doc says it "stays, always null, because a table CHECK names it", and the test says "no code writes the column and no Export holds it". A new single baseline creates `items` without it, so the reason ends. `opened` and its entry in `READING_COLUMNS` stay.
+- Needs a step first: the new baseline (roadmap item 1); his databases must be moved to the new table form.
+
+### Q14-2 Reddit in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The CHECK accepts `source = 'reddit'`, from the time when Reddit comments were stored.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; `docs/architecture/database-and-search.md:38` (last half of the sentence).
+- Proof: The column's type is `THREAD_SOURCES`, which is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sibling table `threads` already accepts only `x` (`thread-tables.ts:33`). The only insert (`thread-store.ts:103`) gets its nodes from the X readers; the Reddit reader returns details without a thread (`src/features/reddit/core/reddit-reader.ts`). `0002_one_digest.sql:153` deleted the old rows. The doc names the ban on rebuilding as the only reason.
+- Needs a step first: the new baseline. Rows with `reddit` must be gone, which 0002 does.
+
+### Q14-3 Conditions `thread_comments.source = 'x'`
+- Kind: removal
+- What / which older thing it serves: They told X replies from Reddit comments in the same table.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`); `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86` (`replies`).
+- Proof: Same as Q14-2: every row has `x`, so each condition is always true. Without it the same rows are found.
+- Needs a step first: no `reddit` row may be left (migration 0002 applied).
+
+### Q14-4 Columns `threads.source` and `thread_comments.source`
+- Kind: unsure
+- What / which older thing it serves: With one thread source left, both columns hold the constant `x`. They came from the time of two sources.
+- Places: `src/core/schema/thread-tables.ts:23,28-33,41,59-63`; `src/features/item/core/thread-store.ts:52,62,90,108`; `THREAD_SOURCES`, `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; unique index `items_id_source` in `src/core/schema/item-tables.ts:72`, which the composite foreign keys need.
+- Proof: After Q14-3 no query reads either column. What is left is the foreign key to (`items.id`, `items.source`): it makes the database refuse a thread on an Item that is not from X. No current writer tries that, but I did not prove that a hostile Export could not, where the CHECK and the key are the refusal. If the columns go, the keys must point at `items.id` alone.
+- Needs a step first: the new baseline.
+
+### Q14-5 A `more` row under a parent
+- Kind: removal
+- What / which older thing it serves: Reddit had "more comments" nodes below a comment. X has one, at the end and at the top level.
+- Places: `src/core/contract/comment-view.ts:115` (`|| shown.has(row.parentId)`).
+- Proof: The only maker of such a row is `moreNode` (`src/features/source/core/thread-rows.ts:16-30`), called once (`thread-parse.ts:82`), with `parentId: null` and `depth: 0`. So the first half is always true and the second is never asked. The line came with cc67dbce, "store a Reddit thread sent with a Paste". The kind `more` itself stays: X reads report missing replies.
+- Needs a step first: none, if migration 0002 has run.
+
+### Q14-6 DEFAULT of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `DEFAULT '[]'` filled the rows that existed when migration 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`.
+- Proof: The only product insert is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`). I removed the default in a copy and ran the type check: no error in `src`, three in tests (first: `test/digest-state.test.ts:50`). The project's own rule is "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md`). NOT NULL then refuses a row that forgot it.
+- Needs a step first: the new baseline. The tests must name the column.
+
+### Q14-7 DEFAULT of `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: It filled the one existing row when the language was added to a finished table.
+- Places: `src/core/schema/ai-settings-tables.ts:55`; `migrations/0000_library.sql:1612` (seed row without a language); `test/restore-worker-fixtures.ts:26`.
+- Proof: No code inserts into the table (type check without the default: no error); code only updates the row (`src/features/ai/core/ai-settings-revision.ts:39`). Today a new database still needs the default, because the seed INSERT was written before the column. A new baseline can name the language in the seed INSERT, and then nothing uses the default.
+- Needs a step first: the new baseline, with the language in its seed row.
+
+### Q14-8 Fallback for an unknown stored look
+- Kind: removal
+- What / which older thing it serves: `storedLook` shows the default when the Instance holds a Theme, Style, Images or Width that this build does not know, such as the removed Styles Ink and Reading room.
+- Places: `src/core/contract/look-contract.ts:55-64` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), used by `src/features/access/core/instance-look.ts:12`.
+- Proof: Both writers take only values that passed `LookValuesSchema` (`src/features/access/http/look-routes.ts:24,37`), the Export leaves the table out, and no other code writes it. So only another build can have stored an unknown value.
+- Needs a step first: in each Instance, pick the Style once or delete rows of `instance_look` with unknown values. Otherwise reading the look can fail.
+
+### Q14-9 `POST /api/settings/look/initialize`
+- Kind: unsure
+- What / which older thing it serves: A browser hands its cached look to an Instance that has no row yet. It was made when the look moved from the browser to the Instance (2c719f20, 4 December); that commit's "Deploy window" note names exactly this.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `initializedLook` in `src/features/access/core/instance-look.ts:23-32`; `initializeLook` in `web/src/look/look-api.ts:25`; `initialized` and the `missing`/`filled` part of `firstRead` in `web/src/look/look-queue.ts`; `test/look-routes.test.ts:46`.
+- Proof: With today's build a pick is queued in the browser until the Instance took it (`storeChoice`), so a cached value without a row normally cannot arise. Two cases remain: a new or wiped Instance at the same address takes over the browser's look, and a pick that could be cached but not queued because the browser storage was full. If he does not care for these, it can go; the look then starts from the defaults.
+- Needs a step first: open each Instance once in the browser whose look he wants to keep.
+
+### Q14-10 Second queue for browsers without Web Locks
+- Kind: removal
+- What / which older thing it serves: The look queue falls back to an in-tab queue when `navigator.locks` is missing. Dead fallback.
+- Places: `web/src/look/look-queue.ts:6,210,212,216` (`oneAtATime`). `web/src/base/serial-queue.ts` stays, because `web/src/reader/Highlights.tsx:178` uses it.
+- Proof: Web Locks is in every browser of the target (Baseline Widely available) and is missing only on an insecure page. The queue opens only with a signed-in owner (`web/src/app/App.tsx`, `ownerDatabase`; `use-instance-look.ts`, `if (!signedIn) return stop`). The session cookie is `Secure` with the `__Host-` prefix (`src/http/session-cookie.ts:10-16`), so a signed-in page is always HTTPS or loopback, which is a secure context.
+- Needs a step first: none
+
+### Q14-11 `isSecureContext` on the passkey part of Settings
+- Kind: removal
+- What / which older thing it serves: Shows "nowhere" text on an insecure page. Dead condition.
+- Places: `web/src/settings/PasskeyPart.tsx:89` (`|| !isSecureContext`). The text `PASSKEY.nowhere` stays for `!usable`, such as an address that is an IP number.
+- Proof: Settings is for a signed-in owner only, and by the cookie of Q14-10 that page is always a secure context.
+- Needs a step first: none
+
+### Q14-12 "Browser has no passkeys"
+- Kind: unsure
+- What / which older thing it serves: Text and checks for a browser without WebAuthn.
+- Places: `web/src/settings/PasskeyPart.tsx:91-95`; `web/src/base/access-text.ts:71` (`PASSKEY.unsupported`); `web/src/access/LoginScreen.tsx:24`.
+- Proof: WebAuthn is in every browser of the target, and in Settings the page is secure (Q14-11). I could not exclude a browser inside another app that leaves it out. On the sign-in screen the check can also be false on an insecure address, though there the server already answers that no passkey works.
+- Needs a step first: none
+
+### Q14-13 `-webkit-mask-image`
+- Kind: removal
+- What / which older thing it serves: The prefixed twin of `mask-image`, for Chrome and Edge before 120 (December 2023).
+- Places: `web/src/reader/post-text.css:145`; `web/src/reader/reader.css:568`.
+- Proof: The line below each sets the same value without the prefix. That form is in all main browsers since December 2023, so it is Baseline Widely available since June 2026, which is the target in AGENTS.md. I took the dates from memory, not from a page. The other prefixes stay, see the end.
+- Needs a step first: none
+
+### Q14-14 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: Direct dependencies only so that an `alias` of the older Worker build could find them. That build script went with 3e2dc7b1.
+- Places: `package.json:36` and `package.json:51`; `pnpm-lock.yaml`; `docs/architecture/fetchers.md:21`, which still says "The Worker build points `turndown` and `domino` at their Node builds".
+- Proof: No file imports either and no config names them. Defuddle brings its own `turndown`, which brings `domino`. I ran `vite build` in two copies, with and without both packages: all built `.js` files are byte-identical (same hash over all files), including the bundle with the Markdown converter.
+- Needs a step first: none
+
+### Q14-15 `content_scripts` in the Extension's access check
+- Kind: removal
+- What / which older thing it serves: The Extension reads the origins of its content scripts from its own manifest. It came with the Fill feature for Reddit, which is gone.
+- Places: `extension/lib/access.ts:14,18,22` (`ManifestSchema`, `requiredOrigins`).
+- Proof: The manifest (`extension/wxt.config.ts:44-58`) declares none, and no entrypoint is a content script: `capture.ts` is an unlisted script that `scripting` runs. So the list is always empty.
+- Needs a step first: none
+
+### Q14-16 `host_permissions` in the same check
+- Kind: unsure
+- What / which older thing it serves: Same function, for hosts that the manifest requires.
+- Places: `extension/lib/access.ts:13,17-23,48,51`.
+- Proof: The shipped manifest has only `optional_host_permissions`, so the set is always empty for a user. But the Chrome check writes `host_permissions` into its copy (`tools/extension-chrome-save.ts:43-52`), and I did not run that check without the code. If it passes, all of `requiredOrigins` and `ManifestSchema` can go.
+- Needs a step first: run the Chrome check of the package without it.
+
+### Q14-17 Import cursor without a guard
+- Kind: unsure
+- What / which older thing it serves: `import` of a batch call may leave out `previous`, and the cursor is then overwritten without a check. 681bacbc added the guarded form and kept the other for callers that did not send it.
+- Places: `src/core/contract/import-contract.ts:32-38` (`.optional()` in `UnguardedImportSchema`); `src/features/paste/core/import-cursor.ts:30-33` (the `onConflictDoUpdate` branch).
+- Proof: The web page that used named imports went with 623d12bd. In the repository only tests still use the field: the bot uses the bookmark window and the skill `skills/threadsift-api` does not name it. `previous: null` (first write) and the guarded form would be enough. An agent that reads the OpenAPI document may still use the open form, which I cannot see.
+- Needs a step first: check that none of his own scripts sends `import` without `previous`.
+
+### Q14-18 Named import cursors as a whole
+- Kind: unsure
+- What / which older thing it serves: `GET /api/imports/{name}`, the `import` field of the batch call and the table `imports` held the place of the web app's import page, which is gone (623d12bd).
+- Places: `src/features/paste/http/import-route.ts`; `src/features/paste/core/import-cursor.ts`; `src/core/contract/batch-wire.ts:17,21`; `src/core/contract/import-contract.ts`; `src/core/schema/import-tables.ts` (`imports`); `src/features/backup/core/backup-tables.ts:151`. The bookmark window in the same files stays.
+- Proof: No client in the repository reads or writes a named cursor. It is a documented API that an agent could use, so only the owner can say.
+- Needs a step first: his decision.
+
+### Q14-19 CSS class `field-area`
+- Kind: removal
+- What / which older thing it serves: The large text box of the import page.
+- Places: `web/src/frame/page-parts.css:57,70`.
+- Proof: No markup has the class. Its last user, `className="field-area imp-box"`, went with 623d12bd.
+- Needs a step first: none
+
+### Q14-20 Custom property `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: A colour of a flash that no rule draws.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`.
+- Proof: Nothing reads it. Its last reader, `--color-highlight-flash` in `theme.css`, went with b3a62fcb.
+- Needs a step first: none
+
+### Q14-21 CSS class `rd-count` in markup
+- Kind: removal
+- What / which older thing it serves: A class name on the comment count with no rule.
+- Places: `web/src/reader/ReaderColumn.tsx:31`.
+- Proof: No stylesheet, script, test or tool names it. Only the class goes, the count stays. I did not look for the commit that dropped the rule. (`cm-by` in `KeptComment.tsx:108` has no rule either, but `smoke/reader-flows.ts:56` finds the element by it.)
+- Needs a step first: none
+
+### Q14-22 Theme values that no class uses
+- Kind: removal
+- What / which older thing it serves: Names for Tailwind classes that no screen writes. Origin not established for each.
+- Places: `design/system/theme.css:1-80`: `--color-acc`, `--color-ok`, `--color-highlight`, `--color-topic`; `--font-brand`, `--font-read`, `--font-quote`, `--font-day`, `--font-points`; `--text-title`, `--text-display`, `--text-brand`, `--text-page`, `--text-day`, `--text-quote`, `--text-points`; `--leading-display`, `--leading-title`, `--leading-read`, `--leading-code`; `--tracking-brand`, `--tracking-display`, `--tracking-title`, `--tracking-day`, `--tracking-quote`; `--container-pop`, `--container-help`; `--radius-card`; `--shadow-card`, `--shadow-pic`.
+- Proof: A search over `web`, `design`, `extension` and `index.html` finds no class made from them and no `var()` of them, and no class name there is put together from parts (`text-${...}`). The values behind them (`--acc`, `--f-read` and so on) are used and stay. He loses only that a new screen could use the class without adding the line.
+- Needs a step first: none
+
+### Q14-23 Types that nothing uses
+- Kind: removal
+- What / which older thing it serves: Three exported types without a reader.
+- Places: `src/core/contract/highlights-page-wire.ts:29` (`HighlightsPage`); `src/core/contract/import-contract.ts:72` (`ImportState`); `src/core/contract/item-route-wire.ts:52` (`ItemList`).
+- Proof: A search of all tracked files finds only the declaration; the other `HighlightsPage` in `web` is the component. `ImportState` was for the import page, by its name; I did not trace the other two.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `kindForBot` and `BOT_ADDRESSES`: burden for the installed bot, already planned in roadmap item 3; left to the angles on the bot.
+- `if (!("locks" in navigator))` in `web/src/data/entered-library.ts:41`: also runs on the sign-in screen and the demo, which can be open on an insecure address. (The `catch` below it would give the same result.)
+- `"setAccessLevel" in browser.storage.local` in `extension/lib/credentials.ts:30`: I left it, because I did not verify that Firefox 140, the oldest supported one, has it.
+- `@supports` for `text-box`, `position-area` and `field-sizing`; `-webkit-box-decoration-break`; `-webkit-line-clamp` with its box; the progress bar selectors: not in every browser of the target without them.
+- `*-without-recipients` in `src/core/contract/x-verdict.ts`: made by a template string in `storedVerdict`.
+- `older` in `src/core/contract/comment-view.ts`: a Digest made before the newest thread read, a current state.
+- `z.never().optional()` and `NoPhotoUrls` in `src/core/contract/x-wire.ts`: refuse what a bot may not send.
+- Defaults and optional fields in the schemas for GitHub, X, Reddit, Codex and Claude: outside answers.
+- DEFAULT 0 of `item_revisions.revision`: the insert trigger on `items` leaves the column out.
+- All other column defaults: removing each one breaks a product insert in the type check.
+- `flock is missing` branches in `bot/scripts/threadsift.sh:270,338`: setup asks for `flock`, but the computer of the Bot can lose it; not settled here.
+- `choose`, `libraryChangeTriggers`, `itemRevisionTriggers`: used only by tools and tests, and those are current.
+- Exports that only tests import (`claimNextDue`, `tick`, `digestSupplied` and 18 more): each is used inside its own file or by a current test; only the word `export` is for the test.
+- The conditions that the type-aware lint calls needless in `extension/lib/save-port.ts`, `open-link.ts`, `page-reader.ts`, `reset-retry.ts`, `fetch-guard.ts` and `plan-source.ts`: a callback or an await changes the value in between.
+
+## Covered
+
+Complete lists, each entry settled:
+- Exports of every TypeScript file against every import (94 without a product importer), and every file without an importer.
+- Packages of the root `package.json` against imports, configs and CSS; the packages of the Extension; the overrides against the lockfile (each still matches a package there).
+- Column defaults (28): each removed once in a copy, followed by the type check.
+- Tests for browser or runtime features, `@supports` and vendor prefixes in `web`, `extension`, `design` and `src`. No check for an older Node was found.
+- CSS classes, custom properties, keyframes and attribute selectors without a user; Tailwind theme values; class names in markup without a rule (only literal `className` and `*CLASS*` strings).
+- The 48 conditions that `no-unnecessary-condition` reports; unused local names by lint and by the compiler (none).
+
+Partial:
+- String values of enums, unions and Zod schemas in `src`, `web/src` and `extension`: read for every value with at most two producing places, except the icon paths, the command-line flags and the GitHub name list. Values with three or more producing places (about 330) were not settled one by one.
+- `catch` branches (about 150): I read the first lines of each and found none that is surely dead. I did not trace every call to prove that it can throw.
+- Product texts: checked through the keys of constant objects; a text that is stored under a used key but never shown would be missed.
+- CHECK branches: read in the schema files, settled only where a second place excluded a value.
+- `test`, `smoke` and `tools`: only for exports, packages and unused names.
+- The bot script: only its checks for missing commands.
+- No test was run. The Worker builds of Q14-14 ran in copies (`exp/`, `exp2/`). They are deleted except `.mcp.json` and `.vscode/` in each, which the sandbox write-protects.

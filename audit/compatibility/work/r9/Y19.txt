@@ -1,0 +1,148 @@
+# Y19
+
+### Y19-1 `kindForBot` sends a Tidying as `proposals`
+- Kind: removal
+- What / which older thing it serves: The kind `tidy` goes to the Grok Bot under the name of a feature that is gone. It serves only the installed bot skill, which refuses kinds it does not know.
+- Places: `src/features/ai/core/bot-task-send.ts:10,62`; defined at `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`); second use `src/features/ai/core/ai-task-read.ts:7,38`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; kind list in `bot/skills/threadsift/SKILL.md:61`; `roadmap.md:27`
+- Proof: No job kind `proposals` exists (`src/core/contract/job-contract.ts:5-7`), and the server finds a task's schema by its stored kind `tidy`, never by the sent name. The skill treats all these kinds alike ("follow `instructions`"), so the sent name has no other effect. The doc line gives the old installed skill as the only reason.
+- Needs a step first: release a bot skill that lists `tidy` (and no longer lists `proposals`, `topic_overview`, `topic_proposals`, `disagreement_proposals`), and update the owner's Bot to it.
+
+### Y19-2 Null check on the task's instructions before a send
+- Kind: removal
+- What / which older thing it serves: `webhookBodyOf` refuses to send a task whose stored context cannot be read. Only a context that another build wrote could fail, and an earlier check already catches that.
+- Places: `src/features/ai/core/bot-task-send.ts:54-60` (`webhookBodyOf`, line 58), `:88` (`result: "refused"`); the parameter `kind` of `sendBotTask` at `:72,:78` exists only for this check, with its arguments at `src/features/ai/core/bot-step.ts:42` and `src/features/ai/core/bot-verify-task.ts:26`
+- Proof: `sendBotTask` has two callers. The Verify task passes `taskAnswering`, whose `describe` never returns null (`bot-task-answering.ts:72`). `bot-step.ts` sends either a task it started in the same call, with a context just written by `JSON.stringify` (`bot-task-kind.ts:34`), or a resend. A resend first passes `guardHolds(kind.current(context))` at `bot-step.ts:151-156`, and `current` is `sql\`0\`` for an unreadable context (`bot-task-kind.ts:23-27`). The webhook body does not contain the described text.
+- Needs a step first: none
+
+### Y19-3 Branches for a task context that does not parse
+- Kind: unsure
+- What / which older thing it serves: A running Grok Bot task whose `context` has another shape is treated as stale, as unsupported, or as `context: unreadable`. Within one build this can happen only after damage to the database; otherwise it serves a task that an earlier build started, which stays open for at most one hour.
+- Places: reached from `src/features/ai/core/bot-step.ts:32,153` and `src/features/ai/core/bot-answer.ts:54-56`; the branches are `src/features/ai/core/bot-task-kind.ts:26,92` and `src/features/ai/core/bot-task-answering.ts:59,86`
+- Proof: Every work task gets its context from `JSON.stringify` of the typed value of the same kind (`bot-task-kind.ts:34`), and a context becomes null only when the task ends (`ai-task-lifecycle.ts:75`). `ai_tasks` is not in the Export, so Restore cannot bring one in. Open question: whether the rule "a check that rejects corrupt input stays" covers them. If they go, a parse that throws still rejects such a row and the job's retries end it.
+- Needs a step first: if removed, update only while no Grok Bot task is open (all closed, or one hour after the last start).
+
+### Y19-4 Executor check on a bot's answer
+- Kind: removal
+- What / which older thing it serves: `task.executor !== GROK_BOT_EXECUTOR` answers `unsupported` for a task that a CLI runs. No input can reach it, so it is a dead second check.
+- Places: `src/features/ai/core/bot-answer.ts:46` (first half of the condition), import at `:4`
+- Proof: The route gets its task from `callbackTaskOf`, which requires `callback_hash` to equal the digest of the presented token (`callback-credential.ts:49`). CLI tasks are stored with `callbackHash: null` (`ai-tasks.ts:61`), and only `startBotTask` writes a hash, always with the Grok Bot executor (`bot-task-start.ts:85,88`). It dates from the first commit of the callback (5cc6509f). The second half, `kind === null`, stays: a bot that posts an X read to `/result` reaches it.
+- Needs a step first: none
+
+### Y19-5 Test forges an address with credentials, as older rows had
+- Kind: removal
+- What / which older thing it serves: The demo test writes `https://alice:s3cret@...` straight into `items.original_url`. Only builds before a230d510 ("Drop credentials from new Item addresses") stored that form.
+- Places: `test/openapi.test.ts:65-66` (the `UPDATE items SET original_url`) and the `s3cret` half of `:102`. The handle `db` stays for `:77`.
+- Proof: The same test asserts at `:63` that a save drops the credentials. Every insert goes through `itemAddressFor(..., "owner")` (`item-insert.ts:31`), and Restore refuses an address that still has them (`restore-cell-schemas.ts:53`). The `token=abc` half tests current behaviour and holds without the forged row. No production code goes: the lines that clear the credentials in `link-place.ts` are shared with the save.
+- Needs a step first: none for the test. Rows that the owner saved before 4 December 2026 may still hold credentials, and the code goes on dropping them in demo mode.
+
+### Y19-6 Test reads Items at the old bot address
+- Kind: removal
+- What / which older thing it serves: The damaged-cursor test calls `/api/items`, which exists only through `BOT_ADDRESSES`, the alias for the installed bot script.
+- Places: `test/request-rights.test.ts:59,62` (`paths = ["items", "highlights"]` with `/api/${path}`); the alias is `src/http/app.ts:15-23`
+- Proof: The route is `/api/v1/items` (`src/features/item/http/item-routes.ts:26`); `/api/highlights` is a real route. The test does not mean to test the alias, but it fails with 404 once the alias goes. Change it to `v1/items`. Other callers of the alias: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`, `bot/scripts/threadsift.sh:31-37`.
+- Needs a step first: none for the test. The alias itself needs the owner's Bot on a script that uses `/api/v1`.
+
+### Y19-7 A Daily copy of another layout does not count
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, the Export format and the table columns. An update that changes one of them makes a new copy start at once and ends a copy that the earlier build began.
+- Places: `src/features/backup/core/daily-copy.ts:24,75,80-81,89` (`layout`, `currentLayout`); `daily-copy-rules.ts:16-18,30-41` (`currentLayout`, `runWithCopyCheck`); `export-format.ts:137-141` (`buildLayout`); `src/core/export-runs/export-state.ts:70-76,112-117`; column and CHECK in `src/core/schema/export-tables.ts:22,44`; `test/daily-copy.test.ts:97-99`; `test/daily-copy-races.test.ts:183-203`; `docs/architecture/export-backup-and-restore.md:26`
+- Proof: Within one build the hash is constant, so the comparison can differ only for the value `''`. The start of a Restore writes that value (`copiesNoLongerCurrent`, called at `restore-start-clearing.ts:20`), and this part is needed: older copies then hold another library, so Settings must not show them (`daily-copy-status.ts:44`) and a new copy must start. A yes/no column is enough for that. What he loses: after an update with a new migration, the next copy comes up to 24 hours later, and until then no copy in the bucket can be restored by the new build.
+- Needs a step first: none beyond the new baseline, because the column changes.
+
+### Y19-8 The Daily copy waits while the database is newer than the build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops an older build that still runs, or runs again after a rollback, on a database that a newer build has migrated.
+- Places: `src/features/backup/core/daily-copy.ts:24,73`; `daily-copy-rules.ts:12-14`; `copy-upload.ts:10,48`; `test/daily-copy-races.test.ts:205-218`. When Y19-7 goes too, `NEWEST_MIGRATION` and the import of `_journal.json` in `daily-copy-rules.ts:4,12` have no use left.
+- Proof: A build applies all its migrations before it serves, so for the only running build the newest applied name always equals the newest name in its journal. The test has to insert a migration `9999_next.sql` to make the condition false. In the overlap an old process could mark a copy as good whose records have the old columns under the new migration name; Restore would then refuse that zip (`tableOfOtherBuild`, `other-build`).
+- Needs a step first: stop the old container, or wait until the new Worker serves all traffic, before relying on a new copy. Do not run an older build on a newer database.
+
+### Y19-9 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The default filled the column for Digests that existed when migration 0002 added it.
+- Places: `migrations/0002_one_digest.sql:207`; `src/core/schema/digest-tables.ts:36-38`
+- Proof: The one insert into `digests` is `digestReplaced` (`digest-stored.ts:145`), and its only production input requires every column except `id` (`digest-writes.ts:16,22-35`). Restore reads `from_comments` as a listed column (`backup-tables.ts:90`). Nothing relies on the default. `NOT NULL` and the CHECK stay.
+- Needs a step first: part of the new baseline.
+
+### Y19-10 CHECKs hidden inside a column type
+- Kind: removal
+- What / which older thing it serves: Four columns carry their CHECK as text inside a `customType`, the form that `ALTER TABLE ... ADD` needs. A new baseline creates each table whole, so an ordinary table `check()` does the same.
+- Places: `migrations/0002_one_digest.sql:27,94,207`; `src/core/schema/job-tables.ts:30-33` (`attemptSuppliedColumn`), `digest-tables.ts:17-26` (`fromCommentsColumn`, only its constraint; its JSON mapping stays), `ai-settings-tables.ts:46-48` (`languageColumn`), `export-tables.ts:17-23` (`NO_COPY`, `copyStateColumn`)
+- Proof: Each came in with the migration that added the column to an existing table: b18827cf, 71e9f1fc and 51d299ff. SQLite cannot add a table constraint to an existing table, and `docs/architecture/database-and-search.md:39` says the same of D1. Each rule itself is current and has to stay as a table CHECK. `item-tables.ts:22,30` uses the same form and needs the same look.
+- Needs a step first: part of the new baseline.
+
+### Y19-11 Migrations 0002 and 0004
+- Kind: removal
+- What / which older thing it serves: They convert the owner's earlier database: removed tables, Reddit text, old job kinds, the short Digest form, the new table `waiting_links`. They belong to the chain that becomes one baseline.
+- Places: `migrations/0002_one_digest.sql:1-222`, `migrations/0004_waiting_links.sql:1-30`; `test/one-digest-migration.test.ts`
+- Proof: On empty storage every UPDATE, DELETE and DROP in them changes only what migration 0000 has just created. The baseline keeps the end result: `waiting_links` with its index and three triggers, the rebuilt `jobs`, `settings` and `threads` with their triggers, `items.opened`, and `ai_settings_revision.language`. The seed insert at `0000_library.sql:1612` names no language, so the baseline must either name it or keep the default `'en'`.
+- Needs a step first: bring every real database to the newest migration, rewrite its migration records for the baseline, then take a fresh Export and prove that it restores.
+
+### Y19-12 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: The CHECK still allows comments of Reddit threads, which builds before 71e9f1fc stored. This place is outside my share; I found it through migration 0002.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); the rows are deleted by `migrations/0002_one_digest.sql:153`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the column type allows nothing else. The same migration narrowed the CHECK of `threads` to `'x'` (`0002:170`), but it did not rebuild `thread_comments`, so the old value stayed.
+- Needs a step first: run migration 0002 on every real database, then part of the new baseline.
+
+### Y19-13 Colour rule for a negative Topic id
+- Kind: removal
+- What / which older thing it serves: `((id % 8) + 8) % 8` differs from `id % 8` only for a negative id. I found no older version that had such ids; it came in with the new look (5218ebc4).
+- Places: `src/core/contract/topic-color.ts:15`
+- Proof: `topics.id` is an autoincrement key that no code sets by hand, `items.topic_id` is a foreign key to it, and Restore refuses a primary key below 1 (`restore-cells.ts:41`; `topics` declares no rule of its own for its cells, `backup-tables.ts:138-144`). So `topicId % TOPIC_COLORS` gives the same colour for every possible Topic.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/highlight-places.ts:36-48` (`WITHDRAWN_HINT`, `placeWithdrawn`): migration 0002 writes this mark too, but today's removal of X text writes it when a place cannot be proven (`x-passage-highlights.ts:152`), and it keeps the Highlight from attaching again.
+- `src/features/paste/core/item-save.ts:91,104` (`LONG_SAVED_LINK`, `holdsShortAddress`): a link sent alone may be longer than a link sent with a page, so a current Item can hold such an address.
+- `src/features/ai/core/bot-step.ts:32,153` and `bot-answer.ts:54` (`task.context ?? ""`): the column is null for Verify tasks and ended tasks.
+- `src/features/ai/core/bot-answer.ts:49,73,87` (`jobId` null): Verify and release-wake tasks have no job.
+- `src/core/library-hold/restore-hold.ts:20` (`failed` with `wrote = 1`): a Restore of today's build that fails halfway holds the library.
+- `src/features/backup/core/daily-copy.ts:40` (`open` copies of ended runs): a bucket can store an upload after it answered the DELETE.
+- `threads.source` and its CHECK (`migrations/0002_one_digest.sql:165,170`): the column has one value, but the foreign key on (`item_id`, `source`) uses it to keep threads on X Items only.
+- `web/src/base/x-api-text.ts`: every text has a reader, and every `CHECK_REASONS` and `VERIFY_REFUSALS` key has a place in `src/features/x/core` that produces it.
+- `src/core/contract/job-contract.ts:66-72`: each wait reason is set today (`x-verify` at `x-verify-job.ts:45`).
+- `test/openapi.test.ts:198-199,205`: the bookmarks marker has its own routes beside `/api/imports/{name}`.
+- `web/public/manifest.webmanifest:22-27`: the share target is a current feature, not an old address.
+- `tools/extension-store-error.ts`: the three error forms come from Google, Google's OAuth and Mozilla today.
+- `tools/image-digest.sh:14`: an image that is not published yet gives these registry answers today.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/web/src/kit/use-activation.ts
+- read: ~/.cache/threadsift-compat/src/test/request-rights.test.ts
+- read: ~/.cache/threadsift-compat/src/docs/guides/github-token.md
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-step.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/x-api-text.ts
+- read: ~/.cache/threadsift-compat/src/migrations/0004_waiting_links.sql
+- read: ~/.cache/threadsift-compat/src/test/own-host-name.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/BackControl.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/highlight-places.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/topic-color.ts
+- read: ~/.cache/threadsift-compat/src/src/core/library-hold/restore-hold.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/search-comments.ts
+- read: ~/.cache/threadsift-compat/src/web/src/highlights/LoadingHighlights.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/store/known-items.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/ReaderTokenRefused.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-send.ts
+- read: ~/.cache/threadsift-compat/src/tools/readme-images/render.ts
+- read: ~/.cache/threadsift-compat/src/test/openapi.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/list-counts.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/save-port.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/tab-result.ts
+- read: ~/.cache/threadsift-compat/src/src/features/digest/core/digest-prepare.ts
+- read: ~/.cache/threadsift-compat/src/tools/extension-store-error.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-task-steps.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/ui-notes/show-link.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/classified-error.ts
+- read: ~/.cache/threadsift-compat/src/.dev.vars.example
+- read: ~/.cache/threadsift-compat/src/extension/entrypoints/options/settings-section.ts
+- read: ~/.cache/threadsift-compat/src/web/public/manifest.webmanifest
+- read: ~/.cache/threadsift-compat/src/web/src/base/write-deadlines.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/schema-checks.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/LibraryPaste.tsx
+- read: ~/.cache/threadsift-compat/src/tools/docs-skip.sh
+- read: ~/.cache/threadsift-compat/src/src/core/contract/job-contract.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/item-save.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-answer.ts
+- read: ~/.cache/threadsift-compat/src/tools/image-digest.sh
+- read: ~/.cache/threadsift-compat/src/migrations/0002_one_digest.sql
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy.ts

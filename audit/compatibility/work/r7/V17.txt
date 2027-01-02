@@ -1,0 +1,39 @@
+### V17-1 Retired webhook tasks
+- Kind: removal
+- Drop `topic_overview`, `topic_proposals` and `disagreement_proposals` from the kinds the bot answers.
+- Places: bot/skills/threadsift/SKILL.md:61, Webhook task step 4.
+- Proof: f83b25e0 removed Proposals and ccddf067 removed Topic overviews. The complete registry at src/core/compose/bot-kinds.ts:10–16 has Digest, related picks, tidy, X intake and a sample Digest. The only rename is tidy (V17-2). Unknown kinds still get `unsupported-kind` at bot/skills/threadsift/SKILL.md:62.
+- Needs a step first: Check for outstanding deliveries of retired kinds and close or drain them before replacing the live skill.
+
+### V17-2 Tidy sent as proposals
+- Kind: removal
+- Replace `proposals` with `tidy` in the list of tasks answered from their supplied instructions and schema.
+- Places: bot/skills/threadsift/SKILL.md:61, Webhook task step 4.
+- Proof: d33f7b97 added tidy. The registry uses `tidy` at src/core/compose/bot-kinds.ts:13. Only `kindForBot` at src/features/ai/core/bot-task-kinds.ts:25–27 turns it into `proposals`, both for notification (src/features/ai/core/bot-task-send.ts:62) and task retrieval (src/features/ai/core/ai-task-read.ts:38). The script takes the returned kind at bot/scripts/threadsift.sh:933–939. Changing either side alone sends tidy to the unknown-kind handler.
+- Needs a step first: Pause dispatch, finish open tasks including locally saved task files, drop both translations and install and enable the revised live skill on the owner's Bot before resuming. Staging alone leaves the old skill active.
+
+### V17-3 Obsolete summary in the X Digest example
+- Kind: removal
+- Delete the example's `summary` property.
+- Places: bot/skills/threadsift/SKILL.md:121, JSON Digest example.
+- Proof: 71e9f1fc shortened Digests. The webhook answer at line 60 uses src/core/contract/x-intake-contract.ts:31. Its nested object at src/core/contract/digest-schema.ts:27–31 strips unknown fields and accepts title, topic, tags (src/core/contract/digest-text.ts:38–42), key points and optional kept comment IDs. The writer at src/core/digest-state/supplied-digest.ts:94 receives no summary.
+- Needs a step first: none.
+
+### V17-4 Special handling for an Instance behind the Bot
+- Kind: removal, my choice
+- Drop the dedicated `older <tag>` chat continuation and one-time routine alert. Keep the refusal to downgrade.
+- Places: bot/update.md:6, bot/skills/threadsift/SKILL.md:43 (both command results), bot/skills/threadsift/SKILL.md:181 (older alert only).
+- Proof: The expected release at src/features/ai/core/expected-bot-release.ts:2 and bootstrap at bot/skills/threadsift/SKILL.md:188 both pin bot-v24. Only a lower expected number triggers bot/scripts/threadsift.sh:853,880–882. The extra protocol serves mismatched deployments across releases. Removing it loses the specific warning and continuation into skill, routine and version-memory reconciliation despite a mismatch. Preserve the numeric guard, return a generic failure and stop via bot/update.md:10. Preserve the bootstrap guard too.
+- Needs a step first: Align all Instances and the installed Bot, finish pending skill and routine updates and clear any queued older notice. Change the script result and notice producer together with these instructions.
+
+## Looked old but stays
+- bot/update.md:3 and bot/skills/threadsift/SKILL.md:131 recover missing URL memory. Even though bot-v6 introduced this, setup creates routines before saving memory (bot/setup.md:14–20). An interrupted setup can leave it missing today.
+- bot/update.md:9 and bot/skills/threadsift/SKILL.md:182 cover token rotation on one build. Only the latest setup token can report (src/features/ai/http/bot-install-routes.ts:64,99).
+- bot/update.md:11–13 and bot/skills/threadsift/SKILL.md:180–183 support ordinary updates. Routines cannot save skills, prompt edits must preserve owner schedules and the version memory selects the changelog range.
+- bot/skills/threadsift/SKILL.md:37,186–188 recover missing local files. The smaller checksum list verifies that bootstrap without hashing the skill containing its pin (docs/architecture/extension-and-threadsift-bot.md:29).
+- bot/skills/threadsift/SKILL.md:44,55 still handle the Settings connection test independently of release wakeups (bot/setup.md:16).
+- bot/skills/threadsift/SKILL.md:74,137 distinguish an X intake answer from a chat Paste. Replacing saved content can require Delete even with today's setup token (test/bot-script-links.test.ts:126).
+
+## Files
+- read — ~/.cache/threadsift-compat/src/bot/skills/threadsift/SKILL.md
+- read — ~/.cache/threadsift-compat/src/bot/update.md

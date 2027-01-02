@@ -1,0 +1,34 @@
+# Theme 18, hunt round 2
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run again. Every place that the candidates name was compared with the entries.
+
+## Covered
+- P06-5 -> T18-2
+- P23-14 -> T18-1 (says "unsure"; the check in step 2 of the entry answers its question)
+- P27-5 -> T18-1 (same)
+- P31-2 -> T18-1 (its "an agent cannot use the feature from the published description" is corrected in v2)
+- P31-3 -> T18-4 (address) and T18-1 (reserved name); see the note below
+- P33-1 -> T18-1 (says "unsure"; same answer as P23-14)
+- P33-2 -> T18-4 (address and words) and T18-1 (reserved name); see the note below
+- P33-10 -> T30-12 (`signedInInstance`, `test/instance.ts:324-328`) and T18-1 (`ImportState`)
+- Q10-11 -> T18-1 (one of its places is wrong: `restore-cell-schemas.ts` uses only `BookmarkWindowSchema` and does not change)
+- Q10-12 -> T18-1 (the paragraph "If the owner decides to keep the cursor" says the same: drop the absent `previous`, keep `previous: null`)
+- Q11-7 -> T18-2 (v2 already shows that no step is needed)
+- Q11-8 -> T18-1
+- Q11-9 -> T18-4 (address and field name) and T18-1 (reserved name); see the note below
+- Q14-8 -> T18-3 (`ItemList`, `HighlightsPage`) and T18-1 (`ImportState`)
+- Q4-5 -> T18-1
+- Q4-6 -> T18-2
+- Q5-5 -> T18-1
+- Q6-5 -> T18-1
+- Q8-11 -> T18-2
+
+Note on P31-3, P33-2 and Q11-9, which call the address `/api/imports/x-bookmarks-marker` a removal while T18-4 says "stays". I looked at the code again, and T18-4 is right. `src/features/paste/http/bookmark-window-route.ts:22` is the only address of the window, and today's bot reads and writes it there (`bot/scripts/threadsift.sh:35-36`). There is no second address, alias or old answer form. A new address would rename the two routes and take nothing away. The part that does go, the refusal of the reserved name (`src/core/contract/import-contract.ts:17-19`), is in T18-1. If the cursor of T18-1 stays and the window gets another address, that refusal can go too, because the two addresses no longer overlap.
+
+Note on Q10-11, Q11-8, Q4-5 and Q6-5, which say "my choice". The verdict of T18-1 stays "delete after a step": both clients it was made for are gone. What the owner loses is already in the v2 change of T18-1.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

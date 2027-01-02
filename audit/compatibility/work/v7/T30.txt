@@ -1,0 +1,112 @@
+New removals: 0, new places or corrections: 1, new unsure: 0, new stays: 4
+
+## Covered
+- H01-10 -> T30-19 (no aliases in `vite.config.ts:5-10`)
+- H05-1 -> T30-6 (both filters at `src/features/x/core/x-replies-ranked.ts:129,145` still need hasText for empty replies)
+- H05-2 -> T30-6
+- Q10-4 -> T30-12
+- Q12-20 -> T30-4, R5-T30-9, R5-T30-208, R2-T30-1
+- Q12-21 -> R5-T30-9 (the fixture tests nested id and digest lookup at `src/core/ai-tasks/ai-task-state.ts:30-31`, independent of the fuller writer schemas)
+- Q14-3 -> T30-12
+- U2-36 -> R5-T30-206 (polling still needs both reads to settle)
+- U2-43 -> T30-12 (v3/T22 and k6/T30, including the explicit createdAt option removal while retaining the wire date)
+- U2-53 -> T30-12
+- U2-54 -> T30-12
+- U2-56 -> T30-12
+- U2-59 -> T30-12
+- U2-62 -> T30-12
+- U2-63 -> T30-12
+- U2-64 -> T30-12
+- U2-72 -> T30-12
+- U2-74 -> T30-12
+- U2-85 -> T30-12
+- U2-86 -> T30-12
+- U2-98 -> R3-T30-2
+- U2-99 -> R3-T30-1
+- U2-118 -> T30-15
+- U2-152 -> T30-12
+- U2-157 -> T30-12 (k6/T30, excluded as tidying)
+- U2-161 -> T30-12 (k6/T22, excluded as tidying)
+- U2-167 -> T30-12 (k6/T30, excluded as tidying)
+- U5-15 -> T30-12
+- U5-16 -> T30-12
+- U5-18 -> T30-12
+- U5-21 -> T30-12
+
+## Changes to known entries
+### CHANGE T30-12
+- From: U2-129, U2-173
+- Add places:
+  - `smoke/screen-checks.ts:40-43` (`settingEntry`), remove id and use `settingPath("tokens")`. Keep the scoped locator and the SettingId import for setting at line 45.
+  - `smoke/places-flow.ts:72`, use `await settingEntry(page).click()`. The multi-page checks added in 5218ebc4 (#1140) lost their Look, Grok Bot and variable-id calls in 344f84bf (#1161, 2026-12-24).
+  - `test/x-oembed-fixtures.ts:102-103` (`SHORT`), delete the wrapper. Keep REPLY_SHORT and verdict.
+  - `test/x-oembed-rules.test.ts:20,30`, drop the SHORT import and use `verdict("reply-short.json", "3100000000000000016", "quiet_reader", REPLY_SHORT)` alongside the other recorded posts. Keep the assertion. The altered-text cases introduced in 793c7533 (#335) disappeared in 28bc8046 (#1162, 2026-12-24).
+- Whole-tree searches found only these callers of the two exports. Both choices served removed cases. Delete now with the other helper edits. Check Agent tokens navigation and the short reply verdict.
+
+## New entries
+### R6-T30-1 Selecting fewer columns for a callback
+- Class C, stays (tidying only). Merged from U1-26. `src/features/ai/core/callback-credential.ts:36,45-50` selects a full row. No individual field selections can be deleted. Omitting five values requires a new projection and narrower types through `src/http/task-credential.ts:45`, `src/http/access-steps.ts:13` and the read and answer handlers. T17-1 separately covers release wakes.
+
+### R6-T30-2 Completion value of the Digest wait
+- Class C, stays (tidying only). Merged from U2-77. `test/provider-change-reopens.test.ts:51-60` directly returns the promise from until. Lines 73, 92, 116 and 128 await it. Discarding the resolved count inside the helper requires an extra async wrapper and removes no operation.
+
+### R6-T30-3 Number of occupied bot slots
+- Class C, stays (tidying only). Merged from U2-144. `test/grok-bot-provider-fixtures.ts:104-109` uses places as the loop bound. `test/grok-bot-provider-runner.test.ts:33` and `test/grok-bot-provider-verify.test.ts:90` explicitly request full capacity. 01e63c28 replaced the literal 7 with the shared limit. No partial-capacity case was retired.
+
+### R6-T30-4 Item chosen for another fetch
+- Class C, stays (tidying only). Merged from U2-158. `test/item-writers-neighbour.test.ts:58-59,112,117,122` names Item 1 as the target under three SQL guards. All three calls used 1 from c991d561 onward. Hardcoding it inside the helper only moves the target out of the cases.
+
+New removals: 0, new places or corrections: 2, new unsure: 0, new stays: 2
+
+## Covered
+- U5-22 -> T30-12
+- U5-27 -> T30-12
+- U5-29 -> T30-12
+- U5-35 -> T30-12
+- U5-37 -> T30-12
+- U5-40 -> T30-12 (k6 explicitly addresses the same timestamp twice, including its final exclusion as tidying)
+- U5-48 -> T30-12
+- U5-50 -> T30-15
+- V04-8 -> T30-12
+- V11-2 -> T30-6 (both filters at `src/features/x/core/x-replies-ranked.ts:129,145` still need the trimmed-empty check in `hasText`)
+- V13-18 -> T30-12 (same timestamp exclusion)
+- V13-20 -> T30-12
+- V13-21 -> T30-12
+- V21-12 -> T30-12
+- V22-6 -> T30-12
+- V29-13 -> T30-12
+- V32-9 -> T30-12
+- V36-6 -> T30-15
+- V36-11 -> T30-12
+- V37-5 -> T30-13
+- V37-13 -> R5-T30-103
+- V46-4 -> R5-T30-9 (also T30-4 for the executor). Keep the matrix. At `test/ai-task-lifecycle.test.ts:226-228` removing a source stage from a move asserts that the row stays unchanged. Completion and expiry still update those rows under `src/core/ai-tasks/ai-task-lifecycle.ts:24,220-230`.
+- V46-5 -> T30-11
+- V46-6 -> T30-12
+- V46-7 -> T30-12
+- V46-11 -> R2-T30-1
+- V47-13 -> R2-T30-1 (keep `src/features/catalog/core/tidy-kind.ts:191` for the empty check and start guard at lines 193 and 203)
+- V50-11 -> R5-T30-101
+- V53-10 -> T30-12
+- V54-12 -> R5-T30-103 and T30-12 (k6 excludes the Highlight split as tidying)
+- V55-9 -> T30-12
+- V58-3 -> R5-T30-204
+
+## Changes to known entries
+### CHANGE R5-T16-6
+- From: U5-34
+- Add places: `test/ai-task-texts.test.ts:32,37` (`task`), require `inputs` by intersecting the existing partial parameter type with `{ inputs: string }` and delete the default `inputs: "text"`. The column is required at `src/core/schema/ai-task-tables.ts:14`. All seven calls at `test/ai-task-texts.test.ts:61-67` supply it, including both empty strings.
+- Correct: The default served the old `leftoverTextsCleared` test. d912940c (#1400, 2026-12-28) deleted its five calls that omitted inputs and its assertions on the literal "text". The context projection also has a specific former consumer. 71e9f1fc (#1441, 2026-12-30) deleted the Summary withdrawal test comparing `texts()` with whole rows including context. Drop only the projected `context` at `test/ai-task-texts.test.ts:11,53` (`TextSchema`, SELECT). Line 55 maps only inputs and line 76 checks their order and content. Preserve the context written for R2-T30-1, the insert assertion and the withdrawal checks.
+- Verdict changes to: delete now for the default and read projection, both remnants of removed cases (A). No data step. Leave the separate return-value suggestion alone.
+
+### CHANGE T30-12
+- From: U5-36, V37-8
+- Add places: `test/related-jobs.test.ts:33-34` (local `jobs` query), drop `id: z.number()` and select only `kind, state`. Keep `where item_id = ? order by id`. Lines 38-42 compare the kind sequence and the Digest state. No row ID escapes the test. This separate projection was already unused in 75b6f1c9 (#251). The job IDs used by the retry case removed in 28bc8046 came from a different query. The shared projections in `test/related-pick-tasks.ts` are already covered.
+
+## New entries
+### R6-T30-101 Explicit number of occupied bot slots
+- Class: C. Verdict: stays. Merged from: U5-56. Tidying only. `test/grok-bot-provider-fixtures.ts:104,109` uses the count to create the requested rows. `test/grok-bot-provider-verify.test.ts:90` and `test/grok-bot-provider-runner.test.ts:33` explicitly request full capacity. Moving the constant inside only hides that setup.
+
+### R6-T30-102 Nullable start of a ZIP entry
+- Class: C. Verdict: stays. Merged from: V08-4. Tidying only. `src/features/backup/core/zip-read.ts:128-133` reads exactly the header and name, but `localDataStart` at lines 89-105 also handles partial regions for `spanIn` at lines 143-145. Its nullable result needs narrowing under `tsconfig.json:11`. Deleting the checks at lines 48 and 131 requires a replacement guard, cast or separate parsing contract. Preserve short-read refusal at lines 64-68 and the entry limit check.
+

@@ -1,0 +1,72 @@
+<!-- nearest known entries: T07-6, T06-1, T10-18, T07-1; places not in those: test/restore-holding.test.ts:10-26, test/restore-steps.test.ts:85-107; places in no known entry at all: test/restore-holding.test.ts:10, test/restore-steps.test.ts:85 -->
+### H07-11 Restore tests staging an upgrade between units
+- Kind: removal
+- Retire the injected migration change and assertions specifically about interruption by a new build.
+- Places: test/restore-object-recovery.test.ts:70-76, test/restore-steps.test.ts:85-107, test/restore-holding.test.ts:10-26, test/library-hold.test.ts:31.
+- Proof: The first two inject 9999_newer.sql. The others stage the resulting held other-release state. The migration preamble at migrations/0008_highlight_note.sql:1 already refuses an active Restore. Preserve coverage of cancellation with missing parts, held writes and invalid zip refusal independently.
+- Needs a step first: As in H07-9. Preserve coverage of any retained post-write refusal if storage changes between attempts.
+
+<!-- nearest known entries: R5-T07-1, R5-T28-2, R5-T07-9, R5-T01-5; places not in those: none; places in no known entry at all: none -->
+### Y12-6 Impossible empty defaults in the reference checker
+- Kind: removal
+- Drop fallback values for guaranteed split elements and mandatory successful captures.
+- Places: tools/checks/doc-refs.ts:40,51,77-78,145-146,158,170
+- Proof: Each split uses a nonempty string or a separator that consumes at least one character, with no zero limit. Even empty input supplies element zero. LINK, SPAN, PAIR and REPOSITORY_LINK require every captured group (lines 14-16,22-23). Keep the handling of an unsuccessful PATH_SPAN match at line 63.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T07-4, R5-T07-9, R5-T28-2, R5-T26-1; places not in those: test/short-links-together.test.ts:92-105; places in no known entry at all: test/short-links-together.test.ts:92 -->
+### Y21-10 Missing redirect counter in the stepped-clock fixture
+- Kind: removal
+- Drop both destructuring defaults in the second short-link mock, retaining the explicit zero hop case.
+- Places: test/short-links-together.test.ts:92-105
+- Proof: Splitting a string on a literal hyphen always yields a first element. All six initial short names include a counter and line 99 emits a counter on every subsequent short hop. Bare names in the other tests use the separate mock at line 53.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T07-3, R6-T07-1, R6-T08-8, R5-T07-5; places not in those: none; places in no known entry at all: none -->
+### Y22-10 Restore fixture defaults
+- Kind: removal
+- Remove the invented empty first row, empty files array and zero byte in the three mutations. Assert fixture presence instead.
+- Places: test/restore-check-variants.ts:28,102,116,135
+- Proof: test/restore-check.test.ts:22–26,57 starts each variant from a valid populated export. test/export-restore-fixtures.ts:17,67,95–97 supplies actual topics and nonempty note text. The items layout exists even for an empty export. Missing inputs would mean the fixture broke before the intended mutation.
+- Needs a step first: none
+
+<!-- nearest known entries: T07-1, T07-5, R5-T29-106, T06-1; places not in those: none; places in no known entry at all: none -->
+### Y24-7 Other held refusal labels
+- Kind: removal
+- The held dispatcher also accepts eleven initial validation errors from incomplete-upload through crc, excluding the two mismatches.
+- Places: web/src/settings/restore-text.ts:144-155 heldRefusalLabel.
+- Proof: src/features/backup/core/restore-check-unit.ts:116-118 rethrows every other error after checking. Only checkUnit at :122-154 can reach refusedUnit for these codes, before library writes. Keep ordinary REFUSAL_TEXT entries for failed validation.
+- Needs a step first: Resolve previously held runs and narrow the held-state contract together with its consumer.
+
+<!-- nearest known entries: R5-T07-6, R5-T24-8, R1-T13-2, R5-T19-10; places not in those: src/features/x/core/x-api-plan.ts:6-26; places in no known entry at all: src/features/x/core/x-api-plan.ts:6 -->
+### Y32-10 Extra X fields on later requests
+- Kind: removal
+- Stop requesting conversation_id for author and reply searches and quote lookups, and public_metrics for quote lookups. Keep the conversation_id search operator.
+- Places: src/features/x/core/x-api-plan.ts:6-26,102-109,130-140
+- Proof: Only reads.root.data supplies conversationId and the root reply count (src/features/x/core/x-api-map.ts:237-252). Reply metrics come from search pages at lines 156-185. Later lookups supply quoted posts, whose mapping at lines 126-138 uses neither field. Keep both fields on the root request and validation of outside answers.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T07-5, R6-T25-5, R5-T07-9, R5-T28-2; places not in those: none; places in no known entry at all: none -->
+### Y40-16 Unread wait reason and impossible missing path segment
+- Kind: removal
+- Drop the wait_reason projection and schema field, and the empty-string default after splitting pathname.
+- Places: test/x-api-room.test.ts:17,39,56
+- Proof: Checks at lines 78–91 and 109–118 use due_in, state, x_note and fetch_result only. Splitting any pathname on a literal slash always returns at least one element. Keep the real jobs column and the two budget scenarios.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T07-7, R5-T14-9, R5-T29-122, R5-T05-11; places not in those: web/src/settings/TokenList.tsx:49-61; places in no known entry at all: web/src/settings/TokenList.tsx:49 -->
+### Y42-6 Revoke request serial and unreachable completion alternatives
+- Kind: removal
+- Remove the request counter threaded through begin, revoking and refuse, and the fallback to unchanged flow on mismatched refusal or success. Preserve the guards on presses.
+- Places: web/src/settings/token-revoke.ts:4,10-11,20-22,32,35-37 and web/src/settings/TokenList.tsx:31,49-61,71.
+- Proof: `useFlow` updates its ref synchronously (web/src/base/use-flow.ts:13-17). While revoking, ask, cancel and begin cannot move it. Only the single accepted call can send a completion and it sends exactly one for that id. Unmounting gives the next component a different ref. Keep the ordering test at test/token-revoke-orders.test.ts:42-96, which can still track requests internally.
+- Needs a step first: none.
+
+<!-- nearest known entries: R5-T07-7, R5-T14-9, R5-T05-11, R5-T17-1; places not in those: web/src/kit/confirm-flow.ts:19-20; places in no known entry at all: web/src/kit/confirm-flow.ts:19 -->
+### Y42-7 Confirmation completion outside pending
+- Kind: removal
+- The unchanged-flow alternatives on changed and refuse cannot run.
+- Places: web/src/kit/confirm-flow.ts:19-20,27-28.
+- Proof: web/src/kit/ConfirmAction.tsx:31-39 calls the action only after confirm synchronously enters pending (web/src/base/use-flow.ts:13-17). Every press leaves pending unchanged until the promise settles once. Keep both real transitions, including changed for a concurrent token list change (web/src/settings/use-tokens.ts:76-88).
+- Needs a step first: none.
+

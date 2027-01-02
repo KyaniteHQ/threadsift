@@ -1,0 +1,111 @@
+<!-- nearest known entries: T29-11, T20-2, T20-1, T29-10; places not in those: src/features/access/http/access-routes.ts:177-179; places in no known entry at all: src/features/access/http/access-routes.ts:177 -->
+### P02-10 `dailyBudget` may be left out when a token is made
+- Kind: unsure
+- What / which older thing it serves: A request without the field gets the default budget. The web app no longer needs that.
+- Places: `src/core/contract/access-wire.ts:86`, `src/features/access/http/access-routes.ts:177-179`.
+- Proof: The only product caller, `web/src/data/access-api.ts:144-146`, always sends it, and agent tokens cannot call this route. Tests and tools leave it out. No commit ties it to an older client, so it may be plain convenience. The default in `src/features/access/core/tokens.ts:75` stays, because the bot's token uses it.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T29-1, T02-3, T23-3, R2-T13-2; places not in those: src/features/item/core/item-view-columns.ts:16-20; places in no known entry at all: src/features/item/core/item-view-columns.ts:16 -->
+### P08-13 The sentence about Grid cards
+- Kind: removal
+- What / which older thing it serves: the API text of `highlightLine` explains the height of Grid cards. Commit 5218ebc4 removed the Grid ("The Grid, the Layout control and the text covers are gone").
+- Places: `src/core/contract/item-wire.ts:19` (the last sentence of `HIGHLIGHT_LINE_DESCRIPTION`: "Grid cards share the title cell height …"), the text of a column built in `src/features/item/core/item-view-columns.ts:16-20`.
+- Proof: no component, style or doc of today names a Grid layout; the library is one list.
+- Needs a step first: none
+
+<!-- nearest known entries: R3-T29-1, T29-9, T17-2, R1-T15-1; places not in those: none; places in no known entry at all: none -->
+### P09-9 The bot's three error sentences
+- Kind: removal
+- What: `task-error` takes one of three reason words and sends a sentence for it. The Instance no longer keeps or shows the text.
+- Places: `bot/scripts/threadsift.sh:70-77` (`reason_of`), `:633-636`; `bot/skills/threadsift/SKILL.md:41,62`; `src/features/ai/core/bot-answer.ts:20,31` (`error` text), `ERROR_TEXT_MAX` in `src/core/contract/grok-bot-contract.ts:140`
+- Proof: `intakeOf` (`bot-answer.ts:48-52`) looks only at `answer.kind === "error"`; `report` and `reportedWrites` get no text. So one fixed error report has the same effect as three. The report itself stays: it ends a task that the bot cannot answer.
+- Needs a step first: change script, skill and schema together, and update the owner's bot first
+
+<!-- nearest known entries: T29-10, T25-12, T29-11, R3-T29-6; places not in those: test/owner-key-reset.test.ts:22-26; places in no known entry at all: test/owner-key-reset.test.ts:22 -->
+### P20-6 `revokeTokens` may be missing in `POST /api/owner-key/reset`
+- Kind: removal
+- What / which older thing it serves: the field was added to an existing route in 15e9d695 (#927) as optional with the default false, so a caller that did not know it kept working.
+- Places: `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); `src/core/contract/access-wire.ts` (`ResetOwnerKeyRequestSchema`, `.optional()` and "Defaults to false."); `test/owner-key-reset.test.ts:22-26,50` (calls without it).
+- Proof: the only caller is the web app, and `postReset` (`web/src/data/access-api.ts`) always sends a boolean. No guide, tool or script calls the route. Make the field required; the schema then answers 400 without it.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-11, T20-2, T23-3, T29-10; places not in those: test/agent-token.ts:11-18; places in no known entry at all: test/agent-token.ts:11 -->
+### P20-7 `dailyBudget` may be missing in `POST /api/tokens`
+- Kind: removal
+- What / which older thing it serves: the field was added to an existing route in c7e750ab (#341) as optional with the default 200, so a caller that did not send it kept working.
+- Places: `src/core/contract/access-wire.ts` (`CreateTokenRequestSchema.dailyBudget.optional()`); `src/features/access/http/access-contract.ts:191` ("it defaults to ..."); `test/agent-token.ts:11-18` leaves it out unless a test names it.
+- Proof: the route takes the owner's session only, and the web app always sends a number or null (`web/src/data/access-api.ts:146`, `web/src/settings/use-token-create.ts:68`). The sibling default for `scopes` was removed for the same reason in d912940c. The default inside `createToken` (`src/features/access/core/tokens.ts:75`) stays, because `createBotToken` uses it, or moves there.
+- Needs a step first: none (give the test helper a default in the same commit)
+
+<!-- nearest known entries: T29-15, T18-1, T19-10, T25-5; places not in those: src/features/paste/http/batch-routes.ts:6; places in no known entry at all: src/features/paste/http/batch-routes.ts:6 -->
+### P23-4 `field` in the refusal of a batch
+- Kind: unsure (I lean to removal)
+- What / which older thing it serves: a refused batch also answers the index of the refused link as `field`. The removed Import page used it to point at that link (`faultOf` in its `import-api.ts`, deleted by 623d12bd).
+- Places: `src/features/paste/http/batch-routes.ts:6,49-52` and `:59-65` (`invalidBatch`), `:97`; `src/core/contract/batch-wire.ts:20-22` (`BatchInvalidSchema`).
+- Proof: db8f32e4 added the schema for the Import page, and 623d12bd deleted its only reader. Today no file in `web/`, `extension/` or `bot/` reads it, and `web/src/paste/batch-api.ts:28` keeps only the status. The sentence in `error` already names the place, such as `links.3.url: ...`, because `reasonsOf` writes the path. Without the special hook, `defaultHook` in `src/http/app.ts` answers the same 400 with the same `error`.
+- Why not proven: the field is in the published document, so an outside agent can read it.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-10, T29-2, T29-11, R2-T29-3; places not in those: test/owner-key-reset.test.ts:26, test/owner-key-reset.test.ts:58; places in no known entry at all: test/owner-key-reset.test.ts:26, test/owner-key-reset.test.ts:58 -->
+### P25-3 `revokeTokens` may be left out of a reset request
+- Kind: removal
+- What / which older thing it serves: `POST /api/owner-key/reset` accepts a body with only `code` and then assumes `false`. That is the request form from before the choice existed (added in 15e9d695, 4 December 2026, to a reset route that already existed).
+- Places: `test/owner-key-reset.test.ts:22`, `:26`, `:50-51`, `:58` (the only callers that leave it out); `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."); `src/features/access/http/access-routes.ts:145` (`?? false`).
+- Proof: the one caller in the product always sends a boolean: `web/src/data/access-api.ts:99-100` takes `revokeTokens: boolean`, and both reset forms fill it from the checkbox (`web/src/access/use-log-reset.ts:82-83`, `use-configured-reset.ts:59`). No guide, skill, bot script, smoke test or tool names the route. Afterwards the field is a plain `z.boolean()`, a request without it gets the normal 400, and the test sends `false`.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-15, T18-1, T30-12, T25-5; places not in those: none; places in no known entry at all: none -->
+### Q4-10 `field` in the refusal of a batch
+- Kind: removal
+- What / which older thing it serves: a 400 of the batch route names the refused link by index, or `import`. Only the removed Import screen read it.
+- Places: `src/core/contract/batch-wire.ts:20` `BatchInvalidSchema`; `src/features/paste/http/batch-routes.ts:50-53` and `:59-65` `invalidBatch`, `:97` (hook); `test/batch.test.ts:5,212-214`.
+- Proof: db8f32e4 added it "to name what an Import refused", and the web app's last use of the schema left in 623d12bd. No file of the web app, Extension, bot or skill reads `field`. `error` already holds the path, such as `links.1.url`, so an agent loses nothing but a second form of it. Without the hook the app's default hook answers the same 400 with `error`.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-10, T29-2, T29-11, R2-T29-2; places not in those: test/owner-key-reset.test.ts:22-26; places in no known entry at all: test/owner-key-reset.test.ts:22 -->
+### Q4-14 `revokeTokens` may be left out of a reset
+- Kind: removal
+- What / which older thing it serves: the field is optional and counts as false when it is missing. Only a caller that does not know the field leaves it out.
+- Places: `src/core/contract/access-wire.ts:43-48`; `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`). Tests without the field: `test/owner-key-reset.test.ts:22-26,50`, `test/passkeys.test.ts:276`.
+- Proof: the web app is the only product caller of `POST /api/owner-key/reset`, and it always sends the field (`web/src/data/access-api.ts:99-100`). No guide, tool, Extension, bot or skill calls the route. As a required field, a body without it gets 400. I found no commit that names an old caller, so this is a dead default and not a proven leftover.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-16, T11-1, T29-15, T23-1; places not in those: none; places in no known entry at all: none -->
+### U1-4 `source` of a Related Item
+- Kind: unsure
+- What / which older thing it serves: each entry of `related` names the Source of the other Item. The Reader before 24 December printed it under the title.
+- Places: `src/core/contract/related-contract.ts:10` `RelatedEntrySchema.source`; `src/features/item/core/digest-reads.ts:27` `relatedRows`.
+- Proof: the web app's `web/src/reader/Related.tsx` reads `id`, `title` and `reason` only. 5218ebc4 (#1140) deleted `<p className="rel-src">{SOURCE_LABELS[entry.source]}</p>`. What keeps it open: `GET /api/v1/items/{id}` also gives `related` to agents, and the API document describes the field. No skill in the repository mentions it.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T29-2, R2-T29-2, T30-15, T11-1; places not in those: HighlightNote.tsx:67, src/core/ai-tasks/ai-task-lifecycle.ts:103, src/features/item/core/withdrawal-read.ts:189, src/http/access.ts:191, web/src/base/calls.ts:192, web/src/data/access-api.ts:90, web/src/reader/HighlightNote.tsx:54, web/src/reader/Highlights.tsx:209, web/src/settings/export-api.ts:12; places in no known entry at all: HighlightNote.tsx:67, src/core/ai-tasks/ai-task-lifecycle.ts:103, src/features/item/core/withdrawal-read.ts:189, src/http/access.ts:191, web/src/base/calls.ts:192, web/src/data/access-api.ts:90, web/src/reader/HighlightNote.tsx:54, web/src/reader/Highlights.tsx:209, web/src/settings/export-api.ts:12 -->
+### U2-10 Defaults and optional markers that no product call uses
+- Kind: removal, my choice
+- What / which older thing it serves: nothing provable as older. These are default values and `?` marks that no product call triggers, mostly small leftovers of moved or changed callers.
+- Places:
+  - `src/features/access/core/bearer.ts:30` `bearerOf` `grammar = "rest"`
+  - `src/features/item/core/thread-generation.ts:10` `publishedGeneration` `rule = "current"`
+  - `src/features/item/core/thread-store.ts:26` `keptByDigest` `rule = "current"`
+  - `src/features/item/core/search.ts:52` `partJson` `also = {}`
+  - `src/features/item/core/withdrawal-read.ts:189` `repliesStored` `passages = []` (two test calls omit it)
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:103` `credentialRenewed` `claim?` (one test call omits it)
+  - `src/features/paste/core/item-queue.ts:43` `Around.guard?` (the one caller, `save-link.ts:82`, always gives it)
+  - `src/http/access.ts:191` `limits?` of the "callback" overload (all three calls give it)
+  - `src/http/served-document.ts:84` `demo = false`
+  - `web/src/base/calls.ts:148,192` `callOk` and `parsedOrNull` `options = {}`
+  - `web/src/data/access-api.ts:90` `activateOwnerKey` `signal?`
+  - `web/src/settings/export-api.ts:12` `fetchExportStatus` `signal?`
+  - `web/src/reader/highlight-marks.ts:175` `markPlugins` `headPicture = null`
+  - `web/src/reader/HighlightNote.tsx:54` `stored(note, itemRevision?)` with the default `null` in `web/src/reader/Highlights.tsx:209` (the one call, `HighlightNote.tsx:67`, always gives the number)
+- Proof: the compiler resolves every call of each, and no product call leaves the argument out. Only the default or the `?` goes; the parameter itself is used.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-10, T29-11, T20-2, T20-1; places not in those: none; places in no known entry at all: none -->
+### U2-11 Optional request fields `revokeTokens` and `dailyBudget`, always sent by the web app
+- Kind: unsure
+- What / which older thing it serves: a reset or a new-token request without the field. No older sender is proven: both fields were added as optional when the feature was made (#927, #341).
+- Places: `src/core/contract/access-wire.ts:43,86`; `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`)
+- Proof: the only product senders are `web/src/data/access-api.ts:99,146`, and both types require the value. Both defaults are described in the API text, and tests call both routes without the field. The default in `createToken` itself stays, because the bot's token (`src/features/ai/core/bot-install.ts:83`) is made without a budget value; only the optional mark of the request field is in question.
+- Needs a step first: none
+

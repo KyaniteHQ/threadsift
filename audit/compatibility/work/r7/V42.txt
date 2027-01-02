@@ -1,0 +1,186 @@
+### V42-1 Oversized Note exception
+- Kind: removal
+- Notes bypass chunking even for oversized Notes once accepted by Restore.
+- Places: `src/features/item/core/search-chunks.ts:70-77` splitsInChunks
+- Proof: Commit 6e3c4333 accounted for oversized stored Notes. Saves and Restore now cap Notes at 10,000 code points or at most 40,000 UTF-8 bytes (`src/core/contract/note-contract.ts:7-23`, `src/features/backup/core/restore-cell-schemas.ts:24,62`). Up to 500,000 bytes chunked already returns one part or skips blank text (lines 7,45-47). Keep the Highlight exception because 750,000 bytes are allowed and the index requires uniqueness (`src/core/contract/highlight-contract.ts:18`, migrations/0000_library.sql:668).
+- Needs a step first: Check the owner's Notes and backups to carry forward. Preserve and convert oversized Notes losslessly before rebuilding search. Splitting a long Note can separate terms previously matched together.
+
+### V42-2 Fresh digest indexing checks
+- Kind: removal
+- Two predicates skip indexing if the just-published digest is missing or ahead of its Item.
+- Places: `src/features/item/core/search.ts:130-132,151-160` hasDigestToIndex, current, placed and the extra SQL argument at lines 71,86
+- Proof: `src/features/item/core/thread-selection.ts:99-106` runs after replacing the digest in the sequence at `src/features/digest/core/digest-writes.ts:27-39`. Both caller and AI publication guard the same generation written in that batch (`src/features/digest/core/digest-publish.ts:83-90,119-121`, `src/features/digest/core/digest-kind.ts:33,82`, `src/features/ai/core/guarded-outcome.ts:55,72`). Failed insertion aborts the batch. Keep those guards and checks on existing rows in `src/features/item/core/search-rebuilt.ts:125,170`.
+- Needs a step first: none
+
+### V42-3 Search JSON without metadata or with literal kind
+- Kind: removal
+- partJson defaults metadata to an empty object and jsonPartColumns still accepts a constant kind.
+- Places: `src/features/item/core/search.ts:52-59` also default and kind union
+- Proof: Both producers include k plus either u or i. Both readers extract k with SQL (`src/features/item/core/search-link.ts:21-31`, `src/features/item/core/search-rebuilt.ts:188-197`). Commit 058f65f8 widened the literal form. Keep optional h and the literal alternative in partColumns for direct writes at line 75.
+- Needs a step first: none
+
+### V42-4 Group creation result
+- Kind: removal
+- Group saves still return a per-link created flag.
+- Places: `src/features/item/core/pasted-item.ts:52,80-82` queuedGroup and group insert result in `src/features/item/core/item-insert.ts:36-47`
+- Proof: writeRun reads only queued.item and queued.opened and gets the outcome from the run kind (`src/features/paste/core/item-queue.ts:106-137`). Group saves check absence separately (`src/features/paste/core/item-save.ts:76-85`). The budget guard does not consume the flags. Drop the group result and its RETURNING id while retaining the insert, guards and single-save created result.
+- Needs a step first: none
+
+### V42-5 Missing group URL
+- Kind: removal
+- queuedGroup substitutes an empty URL for a missing input.
+- Places: `src/features/item/core/pasted-item.ts:82` normalizedUrls[at]
+- Proof: Lines 58-63 map the same group twice. eachOf reads once per change even for an insert returning no rows (`src/core/library-hold/change.ts:61-69`). Keep the missing Item check because byUrl.get can still miss.
+- Needs a step first: none
+
+### V42-6 Captured page job result
+- Kind: removal
+- queuedPage exposes opened jobs from its intermediate fetch step.
+- Places: `src/features/item/core/pasted-item.ts:130-138` queuedPage sequence, queued result
+- Proof: The page path reads only page.created and independently reads open jobs for the displayed Item (`src/features/paste/core/item-save.ts:28-55,106-118`). sequence evaluates the intermediate reader (`src/core/library-hold/change.ts:70-78`). Keep the writes in order and opened results for queuedItem and queuedGroup.
+- Needs a step first: none
+
+### V42-7 Failed word prefix match
+- Kind: removal
+- searchableWord substitutes an empty word if the regex fails.
+- Places: `src/features/item/core/search-chunks.ts:10,38` WORD_REST.exec
+- Proof: The anchored expression has one zero-or-more repetition and no stateful flag. Even an empty prefix returns a match with element zero.
+- Needs a step first: none
+
+### V42-8 Missing edit distance cells
+- Kind: removal
+- Five defaults assign zero to absent matrix entries.
+- Places: `src/features/item/core/search-near.ts:29-50` errorsBetween
+- Proof: The initial row contains held.length + 1 numbers. Each subsequent row starts with one number and appends one per column, so both above reads and the current left cell exist. The swap check requires both indices positive, making the earlier row and column valid. Even with no iterations the last row has a final cell.
+- Needs a step first: none
+
+### V42-9 Missing repair prefix or list head
+- Kind: removal
+- candidateQuery defaults the first two characters to empty strings. repairs and closeWords allow missing first entries in known nonempty arrays.
+- Places: `src/features/item/core/search-near.ts:66,79,128`
+- Proof: Lines 11,23,120 admit only terms of four or more code points. The sliced array callback runs only when near has a first element. With exactly one term, lines 122-126 always build one nonempty list. Keep the missing map entry fallback for held or short terms.
+- Needs a step first: none
+
+### V42-10 Missing batch slot
+- Kind: removal
+- repairsOf treats a missing query result as no vocabulary matches.
+- Places: `src/features/item/core/search-near.ts:103-109` candidates[at]
+- Proof: Each filtered term contributes one select to the ordered batch. A successful select with no matches supplies an empty array in its own slot. A rejected batch never reaches the map. Keep the empty input return at line 105.
+- Needs a step first: none
+
+### V42-11 Second null comment body filter
+- Kind: removal
+- The comment reader skips a null body again in JavaScript.
+- Places: `src/features/item/core/thread-selection.ts:68,73`
+- Proof: SQL already requires the selected body to be non-null. A concurrent change cannot alter the returned row between that predicate and mapping. Keep the SQL predicate for missing bodies and narrow the projected type.
+- Needs a step first: none
+
+### V42-12 Second null reply anchor filter
+- Kind: removal
+- Reply withdrawal checks commentId for null again.
+- Places: `src/features/x/core/x-reply-drop.ts:34-35`
+- Proof: commentReads selects only non-null commentId values into held (`src/features/item/core/withdrawal-read.ts:41-44,110,137`). Keep the gone membership test including highlights whose reply row has disappeared.
+- Needs a step first: none
+
+### V42-13 Stored reply order during withdrawal
+- Kind: removal
+- The withdrawal snapshot preserves position order among distinct stored reply versions.
+- Places: `src/features/item/core/withdrawal-read.ts:113-120` replyWithdrawalRead orderBy
+- Proof: `src/features/x/core/x-reply-drop.ts:32-49` tests membership and whether any reply was kept. repeatsRemoved compares word groups formed separately per body using sets (`src/features/x/core/x-reply-repeat.ts:19-23`). Neither observes order. Keep the passage sort at line 59 because quoted depth depends on it.
+- Needs a step first: none
+
+### V42-14 Omitted passage exclusions
+- Kind: removal
+- repliesStored supports a three-argument call.
+- Places: `src/features/item/core/withdrawal-read.ts:193` passages default
+- Proof: The live caller always supplies passage IDs (`src/features/x/core/x-reply-drop.ts:70-73`). Only test/item-reads-neighbour.`test.ts:114-115` needs the omitted form. Pass an explicit empty array there and retain count and exclusion coverage.
+- Needs a step first: none
+
+### V42-15 Preloaded snapshot and arbitrary outcome on Restore wrapper
+- Kind: removal
+- anchoredOutcome accepts a caller-provided snapshot and an existing settled outcome.
+- Places: `src/features/item/core/highlight-publish.ts:30-43` anchoredOutcome
+- Proof: The sole production caller supplies empty writes and no snapshot (`src/features/item/core/highlight-restored.ts:62-74`). The injected snapshot in test/item-writers-neighbour.`test.ts:69-74` exercises isolation. Preserve that assertion on the underlying anchoredOutcomeAt. Keep both snapshot modes there and on anchoredOnKeptComments for digest and Item publication.
+- Needs a step first: none
+
+### V42-16 Unconsumed snapshot fields
+- Kind: removal
+- Anchor and withdrawal snapshots copy Highlight createdAt, note and noteRevision. The passage snapshot also returns post postedAt and position.
+- Places: `src/features/item/core/highlight-anchoring.ts:46`, `src/features/item/core/withdrawal-read.ts:41,59,61`
+- Proof: Placement reads the anchor fields (`src/features/item/core/highlight-places.ts:36-67,109-160`, `src/core/contract/highlight-anchor.ts:68`). Passage handling uses ordered ranges, identities, roles and authors (`src/features/x/core/x-passage.ts:45-50`, `src/features/x/core/x-passage-writes.ts:57-69`). Only narrow these projections. Retain the stored columns and ORDER BY position.
+- Needs a step first: none
+
+### V42-17 Discarded view placeholder
+- Kind: removal
+- filtersOf supplies a dummy null view to inView.
+- Places: `web/src/base/filters.ts:41-42,100-108` asked.view
+- Proof: inView reads only q, source, topic and tag from its first parameter. It computes the returned view from the second. Narrow the first parameter and retain null for the actual default view in links.
+- Needs a step first: none
+
+### V42-18 List tools behind earlier empty and failure checks
+- Kind: removal
+- ListTools handles an empty library and a failed list without counts.
+- Places: `web/src/library/ListTools.tsx:47-48` !view.empty and counts?.total fallback
+- Proof: `web/src/library/LibraryPage.tsx:40-41,57` returns early on failure without counts and mounts LibraryContents only when nonempty. The same view passes through `web/src/library/LibraryContents.tsx:72` and `web/src/library/LibraryFilters.tsx:34`. Keep failure with known zero counts because failed lists bypass the empty flag.
+- Needs a step first: none
+
+### V42-19 Empty Item library announcement
+- Kind: removal
+- itemsHeadText returns an empty string for a library containing zero Items.
+- Places: `web/src/frame/head-label.ts:73`
+- Proof: Only `web/src/library/ListTools.tsx:46` calls it, for a ready list. Zero total makes that view empty (`web/src/library/use-library-view.ts:85-86`), so `web/src/library/LibraryPage.tsx:57` never mounts the caller. A filtered list showing zero of a positive total still needs its announcement.
+- Needs a step first: none
+
+### V42-20 Search result without a match
+- Kind: unsure
+- RowMatch hides the excerpt when a search row has no match.
+- Places: `web/src/library/RowMatch.tsx:25`
+- Proof: `web/src/library/ListRows.tsx:78` and `web/src/library/ItemRow.tsx:56` gate this on search. The server attaches matches (`src/features/item/core/item-search.ts:50-56,67`, `src/http/item-view.ts:42-46`) and polling preserves them (`web/src/store/list-state.ts:29-35`). But local insertion uses client-side isFiltered (`web/src/store/library-items.ts:32-49,89-92`, `web/src/base/filters.ts:49-58`). Different Unicode tables could let a browser treat a server search as unfiltered and prepend a saved Item without a match.
+- Needs a step first: Keep until a saved-newest insertion with a query recognized only by the server is ruled out or insertion checks the returned search state.
+
+## Looked old but stays
+- `test/restore-fixtures.ts:211` other-release after writes tests refusing a mismatched manifest while protecting the held library (test/restore-holding.`test.ts:22`, `src/features/backup/core/restore-check-unit.ts:106-119`), even though migrations now block an active Restore.
+- `test/restore-fixtures.ts:119-147` watches search rebuilding during current Restore (`src/features/item/core/search-rebuilt.ts:125,264`).
+- test/x-withdraw-rows.`test.ts:74-107,130` covers orphaned highlights and inconsistent stored rows that still need safe withdrawal.
+- `src/features/item/core/withdrawal-read.ts:171` older digest generations occur between refresh and publication (`src/features/x/core/x-passage-withdraw.ts:47`).
+- `web/src/library/RowMatch.tsx:10` digest-title can describe a retained match after the displayed Item changes (`web/src/store/list-state.ts:29-35`).
+- `web/src/frame/head-label.ts:104` Highlights can still render the ready heading with zero total.
+
+## Files
+- read `src/features/item/core/highlight-anchoring.ts`
+- read `src/features/item/core/highlight-publish.ts`
+- read `src/features/item/core/item-insert.ts`
+- read `src/features/item/core/pasted-item.ts`
+- read `src/features/item/core/search-chunks.ts`
+- read `src/features/item/core/search-comments.ts`
+- read `src/features/item/core/search-near.ts`
+- read `src/features/item/core/search-part-facts.ts`
+- read `src/features/item/core/search-rank.ts`
+- read `src/features/item/core/search.ts`
+- read `src/features/item/core/similar-items.ts`
+- read `src/features/item/core/thread-selection.ts`
+- read `src/features/item/core/withdrawal-read.ts`
+- read `src/features/x/core/x-reply-drop.ts`
+- read `test/restore-fixtures.ts`
+- read `test/search-chunks.test.ts`
+- read `test/search-marks.test.ts`
+- read `test/settings-frame.ts`
+- read `test/x-withdraw-rows.test.ts`
+- read `web/src/app/LibraryScreen.tsx`
+- read `web/src/app/use-search-key.ts`
+- read `web/src/base/filters.ts`
+- read `web/src/frame/head-label.ts`
+- read `web/src/frame/shell-context.ts`
+- read `web/src/kit/SearchField.tsx`
+- read `web/src/library/EmptyResult.tsx`
+- read `web/src/library/ItemGroups.tsx`
+- read `web/src/library/ItemRow.tsx`
+- read `web/src/library/ItemRowTitle.tsx`
+- read `web/src/library/LibraryFilters.tsx`
+- read `web/src/library/ListRows.tsx`
+- read `web/src/library/ListTools.tsx`
+- read `web/src/library/Marked.tsx`
+- read `web/src/library/RowMatch.tsx`
+- read `web/src/library/library-desk.css`
+- read `web/src/library/library-layouts.css`
+- read `web/src/library/library.css`

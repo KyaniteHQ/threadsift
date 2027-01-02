@@ -1,0 +1,73 @@
+<!-- nearest known entries: R1-T26-1, T26-3, T26-4, R2-T30-6; places not in those: none; places in no known entry at all: none -->
+### H12-25 Ignore lines for `.wrangler`
+- Kind: unsure
+- What / which older thing it serves: The working folder of Wrangler, which the repository no longer installs.
+- Places: `.gitignore:21`, `.dockerignore:20`.
+- Proof: The tools here write `.cloudflare`. But the installed `cf`, `miniflare` and Cloudflare Vite plugin still contain the name `.wrangler`, and I did not establish whether a run writes it. Without the lines such a folder could be committed or copied into the image.
+- Needs a step first: Run the Worker build and tests in a clean copy, and see whether the folder appears.
+
+<!-- nearest known entries: T26-2, T07-6, T07-3, T07-4; places not in those: none; places in no known entry at all: none -->
+### P16-5 Separate recognition of a zip from another release
+- Kind: removal, my choice
+- What / which older thing it serves: `readManifest` first parses only `migration` with the loose `ReleaseSchema`, so that a manifest in an older format gets the message `other-release` instead of `format`. The message tells the owner to restore the zip "with the release that made it, then update that instance".
+- Places: `src/features/backup/core/restore-check.ts:24,50-57` (`ReleaseSchema`, the first of two parses), `web/src/settings/restore-text.ts:105-106`, `test/restore-check-variants.ts:118-129` ("a manifest of the release before this one", `format: 3`)
+- Proof: With today's build alone every manifest has format 4 and the running migration. A single parse with `ManifestSchema` followed by the comparison still refuses each other zip, with `format`. The comparison of the migration must stay.
+- Loses: the owner no longer reads why an older Export is refused. This helps after every future migration, so it is his choice. The smaller step is to keep the code `other-release` and only remove the first parse.
+- Needs a step first: make a new Export after the last update, because older zips are refused already today.
+
+<!-- nearest known entries: R2-T26-1, R1-T10-3, R3-T10-1, T07-4; places not in those: src/features/backup/core/export-record-files.ts:58-71; places in no known entry at all: src/features/backup/core/export-record-files.ts:58 -->
+### P16-9 Empty record files of empty tables
+- Kind: unsure
+- What / which older thing it serves: An Export writes a file of 0 bytes, `records/<table>.1.jsonl`, for each table without rows. Restore has code whose only purpose is to pass over these files.
+- Places: write side `src/features/backup/core/export-record-files.ts:58-71` (`ended`, `new Uint8Array(0)`), `src/features/backup/core/export-slice.ts:40,117,179` (`Progress.finished`, used for nothing else); read side `src/features/backup/core/restore-check.ts:136` (`entry.size === 0 ||`), `src/features/backup/core/restore-record-entries.ts:23,28,43` (`holdsRows`)
+- Proof: No code reads such a file. `manifestFile` fills a table without a count with no files and 0 rows, `checkedManifest` accepts an empty `files` list, and `rowsMatch` counts a missing stream as 0. `holdsRows` and the size test came with the reader of format 2 (2cb3b796), which is gone. Unsure because a person or a tool that opens the zip may like one file for each table; I found no doc that promises it.
+- Needs a step first: if both sides go, make a new Export afterwards. A zip with empty files must not be needed any more, or the read side goes later.
+
+<!-- nearest known entries: T26-10, T27-10, T26-7, R1-T05-3; places not in those: .github/workflows/check.yml:59-68, vitest.config.ts:8, vitest.config.ts:27, vitest.config.ts:29; places in no known entry at all: .github/workflows/check.yml:59, vitest.config.ts:8, vitest.config.ts:27, vitest.config.ts:29 -->
+### P33-4 The JUnit report itself
+- Kind: unsure
+- What / which older thing it serves: `THREADSIFT_JUNIT_DIR`, the `junit` reporter and the artifact. They were written for the old shard runner on Node's test runner (4c81e6ad, #737), which Vitest replaced.
+- Places: `.github/workflows/check.yml:59-68`; `vitest.config.ts:8`, `:27`, `:29`
+- Proof: no tool, workflow or doc reads the file. Vitest already prints each failure in the job log. What cannot be shown from the repository is whether the owner or an agent opens the artifact after a failed run. If nobody does, P33-3 becomes part of this removal.
+- Needs a step first: none
+
+<!-- nearest known entries: T26-9, T28-10, T30-18, T05-12; places not in those: .github/workflows/release.yml:140-144; places in no known entry at all: .github/workflows/release.yml:140 -->
+### P33-11 Artifact `release-pushed-*`
+- Kind: unsure
+- What / which older thing it serves: a record of each pushed digest per attempt, made before the start check. Nothing of today's build reads it.
+- Places: `.github/workflows/release.yml:140-144`
+- Proof: `publish` downloads only `release-checked-*`, and no tool or doc names `release-pushed`. 17cbeb07 (#557) added it on purpose, to "retain proof digests", so a person may want it after a failed check, although the job log names the digest too. Nothing ties it to an older version.
+- Needs a step first: none
+
+<!-- nearest known entries: T26-7, R3-T19-1, T26-9, R2-T05-4; places not in those: none; places in no known entry at all: none -->
+### P35-7 devenv task `image:build`
+- Kind: removal
+- What / which older thing it serves: The task built the image for publishing while the gate ran inside Nix.
+- Places: `devenv.nix:175-180`.
+- Proof: No workflow, script or doc runs it. Its one caller was `.github/workflows/gate.yml`, and 44c6f1dd (#1158) replaced `devenv tasks run image:build --show-output` there with `tools/image-build.sh localhost/threadsift:publish` (`gate.yml:293`). The image tag it writes, `localhost/threadsift:publish-$slot`, is read nowhere. `container:build` and `live:image` are used by the smoke and live tasks and stay.
+- Needs a step first: none
+
+<!-- nearest known entries: T26-3, T05-14, T05-5, T07-2; places not in those: test/cloudflare-config.test.ts:64-78; places in no known entry at all: test/cloudflare-config.test.ts:64 -->
+### Q13-4 Own names for the database and the bucket
+- Kind: removal
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` let a deploy find resources named before every resource took the name of its Worker.
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234` (whole paragraph from "If yours have other names"); `test/cloudflare-config.test.ts:64-78` (stubs are called `old-library` and `old-files`).
+- Proof: Commit `b51bfc0e` (2026-12-25) deleted `cloudflare.names.json`, in which an owner chose free names, and added the two variables in the same change. Since then a first deploy always creates `<worker>` and `<worker>-files` (`self-hosting.md:177`), and the button's page cannot set other names. Only a Worker from before that commit, or one whose owner moved to another database by hand, can have different names.
+- Needs a step first: the owner checks that the D1 database and the R2 bucket of each of his Workers have the derived names. If one does not, Export, deploy with the derived names and Restore.
+
+<!-- nearest known entries: T26-3, T05-14, R1-T26-2, T05-5; places not in those: test/cloudflare-config.test.ts:64-80; places in no known entry at all: test/cloudflare-config.test.ts:64 -->
+### Q2-21 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal, my choice
+- What / which older thing it serves: Cloudflare installs whose database and bucket were named in the earlier deploy configuration, before the names followed the Worker (b51bfc0e, #1221).
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234`; `test/cloudflare-config.test.ts:64-80` (`"old-library"`, `"old-files"`)
+- Proof: a new install always gets `<Worker>` and `<Worker>-files`, and no tool or workflow sets the two variables. The guide gives one reason for them: "If yours have other names". Loss: nobody can attach a Worker to a database with another name. `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` stays, because Cloudflare's own builds set it.
+- Needs a step first: check in the Cloudflare dashboard that the owner's database and bucket carry the Worker's name. If not, move the library with an Export and a Restore into a new install first, or a deploy starts with an empty library.
+
+<!-- nearest known entries: T26-3, T05-14, T07-2, T05-5; places not in those: test/cloudflare-config.test.ts:65-74; places in no known entry at all: test/cloudflare-config.test.ts:65 -->
+### U6-16 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: Instances whose database and bucket got other names before the names followed the Worker's (b51bfc0e, 2026-12-25).
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234` (the paragraph after its first sentence); `test/cloudflare-config.test.ts:65-74` and its case "keeps the database and bucket that an older Instance names".
+- Proof: Today's install gives the database the Worker's name and the bucket that name with `-files`. No current step produces another name.
+- Needs a step first: compare the database and bucket names of each own Worker with its Worker name. Where they differ, make an Export and restore it into an Instance with matching names. Otherwise the next deploy starts with an empty library. Loss: nobody can bind a differently named database.
+

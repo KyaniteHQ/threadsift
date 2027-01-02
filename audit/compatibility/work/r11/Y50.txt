@@ -1,0 +1,100 @@
+# Finder 11, share Y50
+
+### Y50-1 `POST /api/settings/look/initialize` and the browser step that fills missing Look rows
+- Kind: removal
+- What / which older thing it serves: before #940 (2c719f20, 2026-12-04) Theme, Style, pictures and Text width lived only in each browser. On the first signed-in read, the browser sends each value it has cached and the Instance has no row for, and the route inserts it without replacing anything.
+- Places: `test/look-routes.test.ts:43` (test "takes from a browser that opens it for the first time only what the Instance does not hold"); `src/features/access/http/look-routes.ts:28`; `src/features/access/core/instance-look.ts` `initializedLook`; `web/src/look/look-api.ts:21` `initializeLook`; `web/src/look/look-queue.ts:43` `initialized` and `missing` / `filled` in `firstRead`. The CHANGELOG line that names the route is history.
+- Proof: the commit's own note says it ("Deploy window. The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows", `git show 2c719f20:docs/architecture/ci-releases-and-rollback.md`, lines 204-210). Today a signed-in pick is stored as a pending choice (`threadsift.look-pending.*`) and sent by `PATCH` (`sendWaiting`, `sendOnce`), also after a reload or an offline start, so a pick does not need this route. From empty storage, a cached value without an Instance row arises only in side cases:
+  - a demo visitor picks a look (no queue, so only the cache is written, `web/src/look/use-settings.ts` `commit`) and the owner later signs in with that same browser;
+  - the Instance at this address was emptied or reinstalled while the browser kept its cache;
+  - a pick was cached but its pending entry could not be stored, and its `PATCH` failed too.
+
+  In all three that browser still shows its cached look without the route, because `firstRead` adopts only keys it found. Only the other browsers show the default until the next pick. I found no doc or current test that asks for one of these cases.
+- Needs a step first: on the browser whose look he wants to keep, open today's build signed in once (this fills the rows), or pick the look again afterwards.
+
+### Y50-2 `storedLook` turns an unknown stored Look value into the default
+- Kind: removal
+- What / which older thing it serves: a Style or other value that an earlier release stored in `instance_look` and today's table of options no longer has (`library`, `broadsheet`, `workbench`, Ink, Reading room).
+- Places: `src/core/contract/look-contract.ts:55` `storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`; its caller `src/features/access/core/instance-look.ts` `lookOf`. Found from `test/look-routes.test.ts`.
+- Proof: the test that came with the Styles change named the purpose: "shows the default for a Style that an earlier release stored and leaves its row, so that release shows it again" (`git show 5218ebc4 -- test/look-routes.test.ts`). That test is gone, the branch stayed. Today both writers take only `LookValuesSchema` (strict, enum values), and a Restore never writes this table (`test/backup-tables.test.ts:34`, "destination-owns"). So no current path stores a value that fails the parse. Afterwards a plain parse of the rows rejects a corrupt value.
+- Needs a step first: pick Style, Theme, pictures and Text width once on each Instance, so that no row holds a former value; otherwise the strict parse fails on it. Rows under former keys (`font`, `density` and so on) are never read and can be deleted.
+
+### Y50-3 `knownLook(...)` behind the strict request schema in both Look write routes
+- Kind: removal
+- What / which older thing it serves: a second filter that drops unknown keys and values. Dead fallback, not tied to an older build: the routes had the strict schema and this filter together from their first commit (2c719f20).
+- Places: `src/features/access/http/look-routes.ts`, `initializedLook(ports, knownLook(c.req.valid("json")))` and `writeLook(ports, knownLook(c.req.valid("json")))`. Found from `test/look-routes.test.ts:27`.
+- Proof: `LookValuesSchema` is `z.strictObject(...).partial()` over the same enums that `knownLook` checks. A request with an unknown key or value is answered 400 before the handler (the test at line 27 proves it), and JSON cannot carry `undefined`. So `knownLook` returns its input unchanged. `knownLook` itself stays for the browser's cache and queue.
+- Needs a step first: none
+
+### Y50-4 The look test refuses former names: Style `library`, setting `font: "plex"`, setting `density: "compact"`
+- Kind: removal
+- What / which older thing it serves: the three refused requests are what a tab of a build before 5218ebc4 (2026-12-24) would send, and the title says "that this release does not have".
+- Places: `test/look-routes.test.ts:27-32`
+- Proof: `library`, `font`, `plex` and `density` were real names until 5218ebc4; the CHANGELOG entry about the 400 lists them. No current source names them as a look setting or option. The refusal (strict schema, nothing kept of a mixed request) is current behaviour and stays tested: use one invented Style and one invented key, and drop "this release" from the title.
+- Needs a step first: none
+
+### Y50-5 The bot script accepts a stored bookmark window that it cannot read
+- Kind: removal
+- What / which older thing it serves: `if len(pages) <= page_limit and all(valid_page(page) ...)` starts with an empty window when the stored text is not a list of pages. The Instance once allowed the text `-` for such a window (regex `^(?:-|...)$`, removed in b18827cf, 2026-12-20).
+- Places: `bot/scripts/threadsift.sh:187-189` (`start`). Counterpart in the share: `src/features/paste/core/bookmark-window.ts:21`.
+- Proof: only `PUT /api/imports/x-bookmarks-marker` and a Restore write `bookmark_window`. Both parse with `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:46`; `BOOKMARK_WINDOW_CELLS` in `restore-cell-schemas.ts`): 1 to 20 pages of 1 to 100 ids of 1 to 30 digits. The script checks the same three limits (line 166), so the condition is always true for what today's Instance answers. Without it the script assigns `old = pages`. `valid_page` stays for the page that the bot read (line 233).
+- Needs a step first: a new bot release, and the Bot updated to it. A row that still holds `-` has to go first (the table's CHECK already forbids one in a database of the current baseline).
+
+### Y50-6 The bookmark window still travels as `cursor` of an import named `x-bookmarks-marker`
+- Kind: unsure
+- What / which older thing it serves: until b18827cf (2026-12-20) the window was a row of `imports`, with a name and a cursor. It now has its own table with a column `pages`, but the address, the reserved name and the field keep the import form.
+- Places: `src/features/paste/core/bookmark-window.ts:21` (`cursor: found.pages`); `src/core/contract/import-contract.ts:9` `BOOKMARK_IMPORT`, `:17` the `refine` that reserves the name, `:55` and `:60` `cursor`; `src/features/paste/http/bookmark-window-route.ts:22` `PATH`, `:71` the error text "Another run replaced the bookmark marker"; `bot/scripts/threadsift.sh:35-36`, `:186`, `:203`.
+- Proof: a6bbff8a (2026-12-03) chose a second name to "keep the legacy cursor separate while the new skill is staged". b18827cf moved the storage and changed no file under `bot/`, so the wire form stayed as the released bot knew it. Unsure because today's bot does use this address and field: changing them is a rename on both sides. What would then disappear is the mapping `cursor: found.pages` and the reserved name, which exists only because the window's address lies inside `/api/imports/{name}`.
+- Needs a step first: a new bot release, and the Bot updated together with the Instance, because the installed script calls the present address.
+
+## Looked old but stays
+- `bot/README.md:9`, `:45`, `:49`: dated experiences (2026-12-06, 2026-12-07) give the reason for today's template and publish steps; they serve no older bot.
+- `bot/README.md:19`: self-update to the release that the Instance expects is the normal way to update the bot.
+- `bot/README.md:29`: "An Instance that starts before the tag is readable waits" is about the publish order of one release.
+- `src/core/schema/grok-bot-tables.ts:10` `updated_at`: `bot-release-wake.ts:36` reads it to forget refused wakes of an earlier Bot address.
+- `src/features/backup/core/restore-file-window.ts:29` `pass`: an Export writes files changed during its run again under `changes/<pass>/`.
+- `src/features/backup/core/restore-file-window.ts:44` `parseFileKey(key) === null` behind `restorableFileOf`: the file patterns do not limit the digits, so a forged zip can hold a name that is too long.
+- `src/features/item/core/settle.ts:79` `found.title === null`: `keepsHeldText` in `fetch-content.ts` makes exactly this form today.
+- `src/features/digest/core/fitted-digest.ts:29` `BEYOND_THE_ROW`: long post text is stored as a file today (`post_text_key`).
+- `src/features/paste/core/bookmark-window.ts:35` `max(now, updated_at + 1)`: two saves in one millisecond, or a clock that goes back.
+- `src/features/backup/core/export-cleanup.ts:7`: clears the change log that a running Export needs, once none runs.
+- `src/core/contract/error-wire.ts:12` `REQUEST_REFUSAL_CODES`: today's Extension reads `refused-host` and `unknown-token`; the save route and the body limit send `too-large`.
+- `src/features/ai/http/ai-routes.ts:113` `recommendation-unavailable`: `ai-settings.ts:59` returns it for a CLI of today.
+- `tools/checks/lint/preset-adjustments.ts:65`: both files still hold a namespace import.
+- `test/link-identity.test.ts:45` `twitter.com`, `old.reddit.com`: addresses that people paste today.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/smoke/passkey-flow.ts
+- read: ~/.cache/threadsift-compat/src/src/features/digest/core/fitted-digest.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/messages.css
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-cleanup.ts
+- read: ~/.cache/threadsift-compat/src/test-worker/outside.ts
+- read: ~/.cache/threadsift-compat/src/src/features/github/core/github-reader.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/error-wire.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/LookSection.tsx
+- read: ~/.cache/threadsift-compat/src/bot/README.md
+- read: ~/.cache/threadsift-compat/src/test/export-slices.test.ts
+- read: ~/.cache/threadsift-compat/src/test/x-reader-waits.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/library-desk.css
+- read: ~/.cache/threadsift-compat/src/test/route-history.ts
+- read: ~/.cache/threadsift-compat/src/test/sign-out-forgets.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/case-folding/build.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/grok-bot-tables.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/seed-wire.ts
+- read: ~/.cache/threadsift-compat/src/design/system/fonts/LICENSE
+- read: ~/.cache/threadsift-compat/src/test/x-oembed/arabic.json
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/repositories.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/http/ai-routes.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/serial-queue.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/topic-list-contract.ts
+- read: ~/.cache/threadsift-compat/src/test/look-routes.test.ts
+- read: ~/.cache/threadsift-compat/src/test/link-identity.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/lint/preset-adjustments.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/settle.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/ports.ts
+- read: ~/.cache/threadsift-compat/src/test/check-writes.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/ui-notes/serve.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/ActivateKey.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-file-window.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/css-length.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/bookmark-window.ts

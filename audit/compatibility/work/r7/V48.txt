@@ -1,0 +1,110 @@
+### V48-1 Three unversioned bot aliases on both routers
+- Kind: removal
+- What: Drop the path rewrite for /api/items, /api/items/batch and /api/topics, including the outer container router override.
+- Places: src/http/app.ts:2,15–23,27 (BOT_ADDRESSES, servedPath, getPath), src/targets/node/index.ts:7,22 (servedPath).
+- Proof: fc8e5564 introduced both overrides solely for the installed bot. The map acts on paths alone, so even PATCH inherits the alias. The versioned handlers stand on their own. Keep the ordinary authenticated catch-all at src/http/app.ts:48, which returns 404 for signed-in requests to those absent paths.
+- Needs a step first: Move check, topics, search, save and bookmarks-send in bot/scripts/threadsift.sh:31–37 to /api/v1, release and install that bot and update any scripts before cutting over every Instance. Otherwise those commands lose their routes. See roadmap.md:27.
+
+### V48-2 Test requests that require the aliases
+- Kind: removal
+- What: Change the Worker search and both bot test Item lookups to /api/v1/items, keeping their query strings and assertions.
+- Places: test-worker/built-worker.test.ts:121 (found), test/bot-bookmark-sync-harness.ts:31 (idOf), test/bot-script-links.test.ts:49 (idOf).
+- Proof: fc8e5564 deliberately retained an old address per target and the bot tests. The Worker already uses the versioned list on line 122. The two helpers independently read back Items and need no routing exception.
+- Needs a step first: none.
+
+### V48-3 Test of the digest-to-change conversion
+- Kind: removal
+- What: Retire the entire 0007 upgrade test, including its legacy scope matrix.
+- Places: test/change-scope-migration.test.ts:8–41 (NEXT, SCOPES, olderLibrary, converted).
+- Proof: migrations/0007_agent_change.sql:11 rewrites earlier lists. Current scope creation uses read, add, change and delete only (src/core/contract/agent-token-contract.ts:5). Malformed rows here test the migration's decision to leave them intact, separate from runtime rejection.
+- Needs a step first: Verify each library has passed 0007 or perform the equivalent conversion once before moving to the baseline. Grant change for digest only with add, otherwise strip digest from valid old lists. Preserve unreadable lists without granting rights.
+
+### V48-4 Obsolete successful credential state
+- Kind: removal
+- What: Remove connected from SAVED_WORDS and compare directly with saved.
+- Places: test/credential-states.test.ts:22,108.
+- Proof: 1a54df54 removed the Reddit account state and 6a584e54 removed the OpenRouter state. No source under src emits connected. The three fixtures at test/saved-credentials.ts:16–21 use the state set at src/core/contract/sealed-credential.ts:3–8.
+- Needs a step first: none.
+
+### V48-5 Extension fixtures for captured Reddit pages and archive fill
+- Kind: removal
+- What: Retire the Reddit page and list-valued content plus fill requests and their paired failed expectations. Retain generic failure coverage with a current invalid request.
+- Places: test/extension-refusals.test.ts:11,49,56–63,77–78.
+- Proof: 1a54df54 left the old payloads after removing thread capture. extension/lib/save.ts:56 sends only the Reddit URL. The list fails string validation at src/core/contract/save-wire.ts:9 before the handler, and the page refusal maps to generic failure at extension/lib/refusal.ts:41. Keep the API's unsupported-page check for agents and test/reddit-link.test.ts:40–46.
+- Needs a step first: none for the fixtures.
+
+### V48-6 Former Reddit fields in batch rejection examples
+- Kind: removal
+- What: Replace the list-valued content and fill examples with a current single-save-only field and an arbitrary unknown key.
+- Places: test/batch.test.ts:197–198.
+- Proof: ac93e6a2 used those examples to exercise strict batch entries. CHANGELOG.md:31 records the retirement of both forms. src/core/contract/batch-wire.ts:8–11 rejects every extra key equally. Keep the 400, entry index and unchanged cursor checks.
+- Needs a step first: none.
+
+### V48-7 Second Add scope check after admission
+- Kind: removal
+- What: Drop only the repeated add requirement in both route bodies. Keep the middleware and require change when a Digest is supplied.
+- Places: src/features/paste/http/save-route.ts:37,74 and src/features/paste/http/batch-routes.ts:35,73 (pasteScopes).
+- Proof: src/http/access-steps.ts:52–58 already checks add against the same principal before either handler runs. src/core/contract/agent-token-contract.ts:62–64 repeats it even without a Digest. No fresh token read occurs in requireScopes (src/http/token-scopes.ts:27–45), so revocation during a request cannot trigger this second add refusal. Keep the later database admission checks.
+- Needs a step first: none.
+
+### V48-8 Unused default demo setting
+- Kind: removal
+- What: Remove the false default for demo, keeping the under default.
+- Places: src/http/served-document.ts:84 (servedDocument).
+- Proof: src/http/app.ts:41 passes the configured boolean. Every test call supplies the boolean too, including test/credential-states.test.ts:33 and test/declared-answers.ts:47. The production call still needs the default /api/v1/ prefix.
+- Needs a step first: none.
+
+### V48-9 Impossible pattern capture and second paths fallback
+- Kind: removal
+- What: Drop the empty-string fallback for the regex capture and the second empty-object fallback for document.paths.
+- Places: src/http/served-document.ts:56,97.
+- Proof: JSON_PATTERNS at line 14 always captures group one on a match, including an empty pattern. Lines 87–89 assign Object.fromEntries before the demo loop. Neither absent value can reach these defaults. Keep regex flag cleanup and the no-pattern case for synthetic apps in test/declared-answers.test.ts:6–23.
+- Needs a step first: none.
+
+### V48-10 Undeclared status escape in the test checker
+- Kind: removal
+- What: Remove the alternative accepting a default response and the empty-list fallback after matching a method.
+- Places: test/declared-answers.ts:74,79,82 (requireDeclared).
+- Proof: No registered route declares a default response. src/http/derived-refusals.ts:77–94 adds numeric statuses only, as does the demo override at src/http/served-document.ts:67–81. The synthetic routes at test/declared-answers.test.ts:6–23 also use numeric keys. The method is checked for membership before lookup and each value was built with Object.keys at test/declared-answers.ts:53–57.
+- Needs a step first: none.
+
+## Looked old but stays
+- test-worker/built-worker.test.ts:113 and test/fetcher-plugins.test.ts:62 use current private status and note endpoints (src/features/item/http/item-routes.ts:44 and src/features/item/http/note-routes.ts:33).
+- test/declared-answers.ts:99 still needs router path decoding for escaped URLs (test/declared-answers.test.ts:62), even after the map goes.
+- test/bot-script-links.test.ts:156 supplies a valid VERSION so update reaches token authorization at bot/scripts/threadsift.sh:478. The test needs no actual v14 implementation.
+- src/features/paste/http/save-route.ts:80,86 serves the owner's replacement of a Waiting link (web/src/library/WaitingLinks.tsx:39) and the Extension's link to the saved Item (extension/lib/save-request.ts:22).
+- src/features/paste/http/batch-routes.ts:41 and test/batch.test.ts:161 support distinct unconditional, insert-only and compare-and-set writes (src/features/paste/core/import-cursor.ts:30–45).
+- src/http/token-scopes.ts:33,60,81 handles the current demo principal defensively. Keep fail-closed behavior even though the present write gates already refuse visitors.
+- test/digest-key-retry.test.ts:28 covers a failed refresh while an earlier Digest is still visible on the same build.
+- test/export-changes.test.ts:118 covers a concurrent edit while the final slice is being written in this build.
+
+## Files
+- read — ~/.cache/threadsift-compat/src/src/features/paste/http/batch-routes.ts
+- read — ~/.cache/threadsift-compat/src/src/features/paste/http/save-route-text.ts
+- read — ~/.cache/threadsift-compat/src/src/features/paste/http/save-route.ts
+- read — ~/.cache/threadsift-compat/src/src/features/paste/http/waiting-routes.ts
+- read — ~/.cache/threadsift-compat/src/src/http/access-steps.ts
+- read — ~/.cache/threadsift-compat/src/src/http/access.ts
+- read — ~/.cache/threadsift-compat/src/src/http/app.ts
+- read — ~/.cache/threadsift-compat/src/src/http/openapi.ts
+- read — ~/.cache/threadsift-compat/src/src/http/refusals.ts
+- read — ~/.cache/threadsift-compat/src/src/http/routes.ts
+- read — ~/.cache/threadsift-compat/src/src/http/served-document.ts
+- read — ~/.cache/threadsift-compat/src/src/http/token-scopes.ts
+- read — ~/.cache/threadsift-compat/src/src/targets/node/index.ts
+- read — ~/.cache/threadsift-compat/src/test-worker/built-worker.test.ts
+- read — ~/.cache/threadsift-compat/src/test/access.test.ts
+- read — ~/.cache/threadsift-compat/src/test/batch-new-links.test.ts
+- read — ~/.cache/threadsift-compat/src/test/batch.test.ts
+- read — ~/.cache/threadsift-compat/src/test/bot-bookmark-sync-harness.ts
+- read — ~/.cache/threadsift-compat/src/test/bot-script-links.test.ts
+- read — ~/.cache/threadsift-compat/src/test/change-scope-migration.test.ts
+- read — ~/.cache/threadsift-compat/src/test/correction.test.ts
+- read — ~/.cache/threadsift-compat/src/test/credential-states.test.ts
+- read — ~/.cache/threadsift-compat/src/test/database-calls.test.ts
+- read — ~/.cache/threadsift-compat/src/test/declared-answers.ts
+- read — ~/.cache/threadsift-compat/src/test/digest-key-retry.test.ts
+- read — ~/.cache/threadsift-compat/src/test/export-changes.test.ts
+- read — ~/.cache/threadsift-compat/src/test/extension-refusals.test.ts
+- read — ~/.cache/threadsift-compat/src/test/fetcher-plugins.test.ts
+- read — ~/.cache/threadsift-compat/src/test/fetcher-private-host.test.ts

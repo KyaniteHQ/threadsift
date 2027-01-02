@@ -1,0 +1,174 @@
+# S25: web/src/kit (2 files), web/src/look, web/src/reader (first half)
+
+### S25-1 Filling the Instance's Look from a browser's cached Look (`/api/settings/look/initialize`)
+- Kind: removal
+- What / which older thing it serves: before #940 the Look lived only in each browser (`localStorage["threadsift.settings"]`). When the Instance got its table `instance_look`, the first signed-in browser of the new build sent its cached choices up for each missing row. That is a one-time move of data from an older build, and it still runs on every signed-in start where a row is missing.
+- Places:
+  - `web/src/look/look-queue.ts:9` (import `initializeLook`), `:43-49` (`initialized`), `:193-204` in `firstRead` (`missing`, `filled`, the spread in `found`; `found` becomes `stored`). `start` stays in the `Guard`, because `unchanged` at `:151-154` compares with it, but `firstRead` no longer needs it.
+  - `web/src/look/look-api.ts:21-26` (`initializeLook`), with the import `post` at `:3`.
+  - `src/features/access/http/look-routes.ts:7` (import `initializedLook`), `:24-32` (the POST route).
+  - `src/features/access/core/instance-look.ts:23-31` (`initializedLook`).
+  - Test: `test/look-routes.test.ts:43-54` ("takes from a browser that opens it for the first time only what the Instance does not hold").
+  - `CHANGELOG.md:10` names the route in a past entry: history, stays. No doc, smoke step or tool names the route (search for `settings/look`, `initializeLook`, `initializedLook` over src, web, test, test-worker, docs, smoke, extension, bot, tools, design).
+- Proof:
+  - Today every pick of a signed-in owner goes into the queue first (`use-settings.ts:119-125` -> `look-queue.ts:257-272`) as a `threadsift.look-pending.*` entry. It is sent with PATCH, stays until the Instance takes it, and is sent again at the next start (`sendWaiting`). So a pick never depends on the cache to reach the Instance.
+  - `instance_look` rows are never deleted: `grep instanceLook src` shows only select, insert and upsert, and a Restore keeps them (`test/restore-run.test.ts:62-71`). So with today's build "cached here, missing on the Instance" does not follow from an owner's pick.
+  - Origin: 2c719f20 (2026-12-04, #940). Its text for `docs/architecture/ci-releases-and-rollback.md` was: "Deploy window. The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows." `decisions-and-evidence.md` said "The first browser that has a stored choice for a setting fills its missing row." Neither sentence is in the docs now. 5218ebc4 / d912940c only adjusted it.
+  - What fresh storage and today's build can still reach (small side effects, no designed feature found for them): (a) on a demo Instance a visitor's pick goes only into the cache (`use-instance-look.ts:23,45-47`: no queue without an owner session), so an owner who tried a Look as a visitor and then signs in on that browser shares it; (b) a new, empty Instance at an address where the same browser used another one; (c) a browser that refuses the new pending entry but still overwrites the cache, and is closed before the direct send ends. Without the route the browser keeps showing its own cached Look in all three cases, and the other browsers show the default until the next pick.
+- Must keep working: the first paint from the cache, the PATCH queue with its waiting and refused choices, following other tabs, `readLook` and its early read, and a value from the Instance winning over an unchanged cache.
+- Needs a step first: once per Instance, the owner opens Settings > Look in the browser with the Look he wants and picks each shared choice once (or makes sure that browser loaded once with today's build). Read-only check: `SELECT key, value FROM instance_look;` shows a row for each of theme, style, images, width that he set. A missing row only means the default.
+- Confidence: medium-high. The origin and the normal flow are proven. Settled if the owner agrees that cases (a) to (c) are not wanted.
+
+### S25-2 A stored Look value that no longer exists reads as the default (`storedLook`)
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` that an older build wrote with an option that is gone, such as Style `library`, `broadsheet` or `workbench`; also rows with a key that is gone (`font`, `accent`, `density`, `justify`, `hyphenation`), which are skipped silently.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`: the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), its only caller `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`). No test covers the branch.
+- Proof: the only writers are `writeLook` and `initializedLook`, both behind `LookValuesSchema` (a strict object of enums, `look-routes.ts:28,38`), so today's build never stores an unknown option. `instance_look` is not in the Export, so a Restore cannot bring one. Origin 2c719f20 (2026-12-04, #940), whose data model text said "An obsolete option reads as the default." The options changed in 5218ebc4 (2026-12-24, #1140).
+- Must keep working: a missing row stays missing in the answer (the browser then keeps its cache or the default). Afterwards an impossible value should be refused by parsing the rows with the schema, not replaced. `LOOK_SETTINGS[...].default` stays for the design system's table.
+- Needs a step first: stored data. Read-only check: `SELECT key, value FROM instance_look WHERE key NOT IN ('theme','style','images','width') OR (key='style' AND value NOT IN ('marker','desk','field','gallery')) OR (key='theme' AND value NOT IN ('light','dark','sepia','system')) OR (key='images' AND value NOT IN ('on','off')) OR (key='width' AND value NOT IN ('narrow','medium','wide'));` Any row: pick that setting again (this overwrites a known key), and delete rows with an unknown key.
+- Confidence: high
+
+### S25-3 Reading each value of the browser's Look cache on its own, so a dropped option loses only itself
+- Kind: removal, my choice
+- What / which older thing it serves: a cache under `threadsift.settings` that another build wrote, with an option or a key that this build does not have. The other valid values in it survive.
+- Places: `web/src/look/look-storage.ts:14` (`Cache`), `:24-32` (`cachedValues`, the check per key). The same tolerance on the paths that only draw: `design/system/settings.ts:46-53` (`withKnown`, used by `parseStored`), `tools/theme-script.ts:21` (`find(...)||find(default)`).
+- Proof: writers of the key today are `cacheChoices` (`look-storage.ts:46-55`) with values from the settings table or from the Instance, and nothing else in `web/src` (`grep STORAGE_KEY`). So an unknown value or key comes only from another build or from a hand edit. The per-key form was `z.record` plus `knownLook` before d912940c (2026-12-28, #1400) and has kept strangers out since then.
+- Must keep working: a missing key, because `cacheChoices` can write a partial cache (one pick into an empty cache), so each key still needs its default. Unreadable JSON must still not break the page. One strict partial schema with "whole cache invalid means empty" does both.
+- What he loses: after a later release drops an option, a browser that had it falls back to the defaults for every setting it keeps for itself (Sort order, Text size) instead of only for that one. The shared ones come back from the Instance.
+- Needs a step first: none that loses more than Text size and Sort order of a browser. Check in the browser console: `localStorage.getItem("threadsift.settings")`.
+- Confidence: medium. It doubles as the check of untrusted storage; only its per-key grain is the burden.
+
+### S25-4 Reddit comments in the comment tree of the Reader and in the exported note
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads that builds before 2026-12-30 saved. No build since #1438 reads or accepts any, and migration 0002 deleted the stored ones.
+- Places:
+  - `web/src/reader/KeptComment.tsx:5-6` (imports), `:89-114`: the prop `source`, the tests `source === "x"` and `source !== "x"`, the author line `:105-107` with `cm-author` and `handleOf`, and `comment.author !== null`. What stays: `XPostByline` always, and the "Author" mark when `byAuthor`.
+  - `web/src/reader/Comments.tsx`: the prop `source` that is passed down only for this: `:28,31` (`Node`), `:44` (`RowProps`), `:47,51` (`Row`), `:58,67,69` (`Replies`), `:100,113,117` (`Thread`), `:161` (`CommentTree`); the import `Item` stays for `item`.
+  - `web/src/reader/reader.css:534-539` (`.cm-author`). `.cm-head` stays for the mark.
+  - `src/features/item-note/core/item-note.ts:117-137` and `:139-154` (`commentLines` and `commentSection` take `source`, `:131` `handleOf(source, node.author)`): only `@name` can occur.
+  - `src/core/contract/comment-node.ts:15`: `author: z.string().nullable()` of the kind `comment`. The author of a shown comment is never null now; only a `more` row has none.
+  - Database: `src/core/schema/thread-tables.ts:63` and `migrations/0000_library.sql:744` (`thread_comments_source_check` in ('reddit','x')), while `threads_source_check` (`thread-tables.ts:33`) already allows only `x`. With one source left the filter `eq(threadComments.source, "x")` in `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`) is always true.
+  - Tests that keep it alive: `test/item-note-format.test.ts:60` and `:105-151` (a Reddit Item with a comment by `u/someone`), `:167` (a comment with author null). `test/one-digest-migration.test.ts:23-29` belongs to migration 0002.
+- Proof: `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`). The only producer of `ThreadNode` rows is `threadNodesOf` (`src/features/source/core/thread-parse.ts:75`), called only by `parseThread` in `src/features/x/core/x-thread.ts:152`, where `author` is a required string. The Reddit reader stores `content: null` (`src/features/reddit/core/oembed-details.ts:53`), and pasted Reddit text writes `nodes: undefined` (`src/features/item/core/pasted-text.ts`, `textOutcome`). Ended by 1a54df54 (2026-12-30, #1438: "Saved threads stay readable, also after an Export and a Restore") and 71e9f1fc (2026-12-30, #1441), whose migration does ``DELETE FROM `thread_comments` WHERE `source` = 'reddit'`` (`migrations/0002_one_digest.sql:153`). Came in with da4cd6a0 (2026-11-08, #154) and 7112e979 (2026-12-04, #930).
+- Must keep working: comments of X posts with byline, "Author" mark, folds and stubs. `handleOf` with its `u/` branch (`src/core/contract/reader-text.ts:29-35`) stays, because rows and the Reader head show a Reddit Item's author (`web/src/store/kept-strip.ts:14,37`). `repliesToggleLabel(null)` stays for a thread that starts with a stub.
+- Needs a step first: every Instance has run migration 0002. Read-only check: `SELECT count(*) FROM thread_comments WHERE source <> 'x';` must be 0. The CHECK changes with the new baseline.
+- Confidence: high
+
+### S25-5 "removed" and "from a bot" in the texts about left out comments
+- Kind: removal
+- What / which older thing it serves: the filter of Reddit comments, which dropped `[deleted]`, `[removed]` and AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`: "This comment was removed, empty, from a bot or only a short agreement."), `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`: "Every saved comment in this thread was removed, empty, from a bot or only a short agreement."). Shown by `web/src/reader/Comments.tsx:25`, `web/src/reader/reader-sections.ts` (`case "removed"`) and `src/features/item-note/core/item-note.ts:128`. The fixture author `AutoModerator` at `test/x-thread-fixtures.ts:60` is a leftover of the same rule.
+- Proof: `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4-6`) now drops only an empty body and an agreement. 1a54df54 (2026-12-30, #1438) removed `DELETED_BODY`, `REMOVED_BODY` and `BOT_ACCOUNTS` from it and left the texts, which are from 42d1a11d (2026-11-27, #813). A reply that X deleted loses its row, so its answers show "wasn't saved", not this text.
+- Must keep working: the stub and the note themselves, with a text such as "This comment was empty or only a short agreement."
+- Needs a step first: none
+- Confidence: high
+
+### S25-6 A "more" row under a comment
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more" entries, which could stand at any depth below any comment.
+- Places: `src/core/contract/comment-view.ts:114-118` (`row.parentId === null || shown.has(row.parentId)`: only the first half can hold), `:126` with `parentId` and `depth` in the node, `src/core/contract/comment-node.ts:25` (`...Place` of the kind `more`).
+- Proof: the only maker of the kind is `moreNode(position)` (`src/features/source/core/thread-rows.ts:16-30`) with `parentId: null, depth: 0`, called once at the end of `threadNodesOf`. 1a54df54 (2026-12-30, #1438) dropped the arguments `parentId` and `depth` and the type `MoreEntry` ("return moreNode(position, entry.parentId, entry.depth)" before). `test/x-verify-job.test.ts:77` covers the one that remains.
+- Must keep working: the last line "Further replies weren't saved." of an X thread. `parentId` and `depth` of the node are also read generically by the tree (`use-comment-pages.ts`, `item-note.ts:121`), so removing the dead half of the condition is enough; the two fields can stay for the shared shape.
+- Needs a step first: none after migration 0002 (same check as S25-4)
+- Confidence: high for the condition, low value for the fields
+
+### S25-7 Letters and upper case in a comment id (`CommentId`)
+- Kind: unsure
+- What / which older thing it serves: Reddit's base 36 comment ids. X ids are digits only.
+- Places: `src/core/contract/comment-id.ts:5-9` (the pattern `[A-Za-z\d]+` and `.toLowerCase()`), used by `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19,25`, `web/src/reader/highlight-target.ts:16-22` (`targetOfKey`). `COMMENT_ID_MAX` stays, because `x-wire.ts:9` takes the length of an X id from it.
+- Proof: comments come only from X (see S25-4), and their ids pass `StatusIdSchema`. The lower case came with c41ba5df (2026-11-28, #834), the bare form with de5a7793 (2026-11-26, #806); the `t1_` prefix went in 71e9f1fc (2026-12-30, #1441).
+- Why unsure: the same schema reads the comment ids that an AI model or the Bot sends (`digest-schema.ts`). An invented id with a letter is now an unknown id among valid ones. With a digits-only pattern the whole answer could be refused instead. And migration 0002 set old Reddit Highlights to `gone` but kept their `comment_id` (`migrations/0002_one_digest.sql:149`), so a narrower pattern in `HighlightSchema` would make the Reader refuse the whole Item.
+- Must keep working: Highlights on X comments, and a Digest answer with a wrong id among right ones.
+- Needs a step first: stored data. Read-only check: `SELECT count(*) FROM highlights WHERE comment_id GLOB '*[^0-9]*';`
+- Confidence: high that no comment has such an id, low that narrowing is worth it. Settled by a test of a model answer with an invented id.
+
+### S25-8 `data-sort` on the app root
+- Kind: removal
+- What / which older thing it serves: nothing found. Every setting of the table is written as an attribute, also Sort order, which no style reads.
+- Places: `design/system/settings-table.ts:52` (`attribute: "data-sort"`, a required field at `:17`), written by `rootAttributes` (`design/system/settings.ts:75-82`) through `web/src/look/use-settings.ts:94` and `web/src/app/App.tsx`; the comment `design/system/tokens.css:4` lists it.
+- Proof: `grep -r data-sort` over the whole tree without node_modules gives only those two lines; no CSS, test, smoke step or tool selects it. Added by 8a450418 (2026-12-11, #1005) beside the since removed `data-layout`; the page always got the sort order from `settings.sort`.
+- Must keep working: the Sort order itself (`settings.sort`) and the five other attributes, which `tokens.css`, the Styles and `reader.css` use.
+- Needs a step first: none
+- Confidence: high that nothing reads it. It is dead output, not proven to be a leftover of an older version.
+
+### S25-9 Class names `.prose` and `.cm-text` in the screen measuring tool
+- Kind: removal
+- What / which older thing it serves: class names of saved text that the app does not have.
+- Places: `tools/screenshots/measure.ts:42` (`savedText = ".prose, .cm-text, blockquote"`).
+- Proof: no `.tsx`, `.ts`, `.css` or `.html` outside this line uses `prose` or `cm-text` as a class (searched web, design, extension, tools, smoke, test). `git log -S'cm-text'`: f83eee00 (2026-11-26, #795) brought it with a prototype, d320395e (2026-12-24, #1160) touched it, 4cf0345f (2026-12-25, #1247) wrote this line. The Reader's saved text is `.md` (`web/src/reader/PostText.tsx:55`).
+- Must keep working: the exception for `blockquote`. If the tool should skip saved text, the name to use is `.md`; that changes what it reports.
+- Needs a step first: none
+- Confidence: high that both names match nothing
+
+### S25-10 The Look queue without Web Locks
+- Kind: removal
+- What / which older thing it serves: a browser without `navigator.locks`. It is a dead fallback, not tied to an older Threadsift.
+- Places: `web/src/look/look-queue.ts:209-218` (`oneAtATime`: the test `"locks" in navigator` and `queue(work)`), `:6` (import `serialQueue`), `:248`. `web/src/base/serial-queue.ts` stays for `web/src/reader/Highlights.tsx:178`.
+- Proof: `navigator.locks` is missing in two cases only: a page that is no secure context, and a browser from before Web Locks (all major engines have them since Safari 15.4, March 2022). The queue opens only for a signed-in owner (`use-instance-look.ts:23`). The session cookie is always `secure: true` (`src/http/session-cookie.ts:13`), so over plain HTTP from another device nobody is signed in, and `localhost` and `127.0.0.1` are secure contexts. A browser from before 2022 cannot run the app: it calls `toSorted` (2023) in this same module chain (`look-storage.ts:102`) and the Styles use `light-dark()` (2024). Came in with the Look queue and was carried through the folder moves.
+- Must keep working: one tab at a time through the lock, with the abort signal as its limit. Tests run on Node, which has `navigator.locks` (`test/session-first-read.test.ts:62` uses it).
+- Needs a step first: none
+- Confidence: medium-high. Unsettled: a browser that accepts a Secure cookie on an insecure origin, or a privacy mode that removes the API. In both the pick would show as not saved.
+
+## Looked old but stays
+- `web/src/data/entered-library.ts:41` (`"locks" in navigator`, not in my share): this one also runs before sign-in, where a page opened over plain HTTP from another device has no Web Locks. Compare S25-10.
+- `web/src/look/look-queue.ts:55-69,160-179`, `look-storage.ts:57-86` (waiting choices, order, "older"): picks from two tabs, a failed PATCH, a pick during a Restore, a closed tab. All of today's build.
+- `web/src/look/look-queue.ts:181-185,220-233` ("refused", "blocked"): a browser whose storage is full or switched off.
+- `web/src/look/look-queue.ts:133-156` (`guardFirstRead`): a pick here or in another tab while the first read runs.
+- `web/src/look/look-early.ts`: the early read of today's opening; dropped when another tab changed the cache.
+- `src/core/contract/look-contract.ts:44-53` (`knownLook`) in the routes and the queue: turns `value | undefined` into a clean partial object and picks the shared keys out of all settings (`use-settings.ts:121`).
+- `src/core/contract/look-contract.ts:41` (all keys optional): one pick sends one key, and a setting that was never picked has no row.
+- `web/src/look/look-row.ts:49` (`row.key !== "size"`): Text size is kept per browser and is never sent.
+- `web/src/look/use-settings.ts:58-75` (`pageshow`, `storage`): the back/forward cache and a second tab.
+- `test/look-routes.test.ts:27-41` (`library`, `plex`, `density` refused with 400): a plain refusal of unknown values; the names are only sample values.
+- `web/src/reader/OfficialBox.tsx`, `official-box.ts`: X and Reddit answer in these forms today, as text or as an object, or not at all.
+- `web/src/reader/OriginalPost.tsx:39-40`, `PostTextComponents.tsx:149-157` (`pasted`): a text the owner pastes into a Reddit Item today is shown as plain text.
+- `web/src/reader/PastedText.tsx`: today's only way to get a Reddit text; "changed", "library-changed" and "restoring" are real answers.
+- `web/src/reader/Highlights.tsx:75-119`, `HighlightAction.tsx`, `HighlightNote.tsx`, `NoteBox.tsx` ("newer", "replaced", "gone", "restoring"): another tab or device, a removed Highlight, a Restore.
+- `web/src/reader/HighlightList.tsx:60-67` (unattached Highlight): the text of an Item changed on a refresh or a new paste.
+- `web/src/reader/Comments.tsx:28-39` and the stub "not-saved": an X reply whose parent X did not return (`x-thread.ts:112-118`).
+- `web/src/reader/reader-text.ts` cause `older`: a Digest is stored, the text changed, and there is no open or failed run (for example no Provider any more).
+- `web/src/reader/reader-text.ts` `commentsReadLabel(undefined)`: a Digest that came with a Paste has no count.
+- `web/src/reader/KeptComment.tsx:108` (`cm-by`): no CSS rule, but `smoke/reader-flows.ts:56` finds the mark by it.
+- `web/src/reader/MarkdownTree.tsx:36-60`: the attributes come from the installed remark and rehype packages (task boxes, table alignment, footnotes, marks).
+- `SECTION_TITLES["reddit-comment"]` "Saved comment": a link to a Reddit comment is still its own kind today.
+- `web/src/kit/use-settings-action.ts`, `use-say-once.ts`: every export, option and branch has a current caller (AI, GitHub, Grok Bot, X, Backup, Bot setup, owner key).
+- Every other CSS class used in the share has a rule or is a Tailwind utility.
+
+## Files
+- web/src/kit/use-say-once.ts: read
+- web/src/kit/use-settings-action.ts: read
+- web/src/look/LookChoices.tsx: read
+- web/src/look/LookNotes.tsx: read
+- web/src/look/LookPanel.tsx: read
+- web/src/look/StyleGroup.tsx: read
+- web/src/look/StylePictures.tsx: read
+- web/src/look/StyleTiles.tsx: read
+- web/src/look/look-api.ts: read
+- web/src/look/look-early.ts: read
+- web/src/look/look-queue.ts: read
+- web/src/look/look-row.ts: read
+- web/src/look/look-storage.ts: read
+- web/src/look/look.ts: read
+- web/src/look/setting-ids.ts: read
+- web/src/look/style-pictures.ts: read
+- web/src/look/use-instance-look.ts: read
+- web/src/look/use-save-on-pick.ts: read
+- web/src/look/use-settings.ts: read
+- web/src/reader/BackControl.tsx: read
+- web/src/reader/CodeBlock.tsx: read
+- web/src/reader/Comments.tsx: read
+- web/src/reader/DescriptionRow.tsx: read
+- web/src/reader/HighlightAction.tsx: read
+- web/src/reader/HighlightList.tsx: read
+- web/src/reader/HighlightNote.tsx: read
+- web/src/reader/Highlights.tsx: read
+- web/src/reader/KeptComment.tsx: read
+- web/src/reader/LoadComments.tsx: read
+- web/src/reader/Mark.tsx: read
+- web/src/reader/MarkdownTree.tsx: read
+- web/src/reader/NoteBox.tsx: read
+- web/src/reader/OfficialBox.tsx: read
+- web/src/reader/OriginalPost.tsx: read
+- web/src/reader/PastedText.tsx: read
+- web/src/reader/PostText.tsx: read
+- web/src/reader/PostTextComponents.tsx: read

@@ -1,0 +1,235 @@
+# Theme 26 seal tag v2, deploy names, Wrangler settings, deploy tools
+
+### S05-4 Format tag `v2` in front of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: the tag was made to tell the bound form `v2` from the older `v1`. `v1` and its resealing went with d912940c (2026-12-28, #1400), so one form exists and the tag tells nothing apart.
+- Places: `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG`, `:38,40` in `partsOf`, `:64` in `seal`; tests `test/grok-bot.test.ts:34` (`startsWith("v2.")`) and `test/github-answers.test.ts:335` (`'v2.not-sealed-here'`).
+- Proof: `git show d912940c -- src/core/kernel/sealed-secret.ts` removes `LEGACY_SEAL_TAG = "v1"` and renames `BOUND_SEAL_TAG`. Without the tag, a value of the wrong shape still fails on its number of parts, and a value sealed in another way fails the AES-GCM check, because the purpose is bound as additional data. Both give `null`, which the screens show as unreadable.
+- Must keep working: a secret sealed with another key, for another purpose or for another bot address opens as `null`.
+- Needs a step first: saved secrets (Grok Bot key, GitHub token, X API token) carry the tag. Save each one again in Settings after the update, or cut the first three characters off the stored values once.
+- What he loses: a later change of the sealed form could not recognise today's values by a number. Keeping the tag costs a few characters and serves as a refusal of a mismatch, so leaving it is equally sound; then only the number 2 is history.
+- Confidence: high on the facts; the choice is the owner's.
+
+
+### S54-4 The version tag `v2` in sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: `v1` was the earlier sealed form without a purpose. The tag told the two forms apart. `v1` is no longer read, so the tag has one value.
+- Places: `src/core/kernel/sealed-secret.ts:7,38-42,64`; tests `test/sealed-secret.test.ts:52-68` (title "its tag", the `"v0"` row, the three-part split), `test/grok-bot.test.ts:34` (`startsWith("v2.")`), `test/github-answers.test.ts:335` (`'v2.not-sealed-here'`)
+- Proof: `seal` is the only writer and always writes `v2`; `open` is the only reader. AES-GCM checks the key, nonce, text and purpose, so any other value already fails to open without the tag, and `open` answers null. The tags came with 5edeb461 (10 December 2026, #998). d912940c (28 December, #1400) removed `LEGACY_SEAL_TAG = "v1"` and kept `v2`.
+- Must keep working: a changed nonce or text, a missing or an extra part, another purpose, another address and another key all still answer null.
+- What the owner loses: a mark by which a later sealed form could be told from today's.
+- Needs a step first: saved secrets carry the prefix and would show as `unreadable`. He strips `v2.` from the stored values once, or saves the GitHub token, the X API token and the Grok Bot key again. Check for the GitHub token: `select count(*) from github_settings where sealed_token like 'v2.%';`, and the same for `sealed_token` of the X API table (`src/core/schema/x-api-tables.ts:20`) and `sealed_key` of the Grok Bot table (`src/core/schema/grok-bot-tables.ts:9`).
+- Confidence: high for the facts. The gain is small. Renaming `v2` to `v1` would need the same step and gain nothing.
+
+
+### A3-13 The tag `v2` in front of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: it tells today's sealed form from an older one (without a bound purpose), and would tell it from a later one.
+- Places: `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG`, `:39-43`, `:64`; `test/grok-bot.test.ts:34` (`startsWith("v2.")`).
+- Proof: one writer, one reader, one value. In by 5edeb461 (2026-12-10, #998); the older form is refused since d912940c (2026-12-28, #1400). Without the tag AES-GCM still refuses any other text: wrong key, wrong purpose or damaged bytes give `null`, shown as `unreadable`.
+- Must keep working: `null` for a value that cannot be opened, because a changed `THREADSIFT_SECRET_KEY` is a current case.
+- Needs a step first: `grok_bot_settings.sealed_key`, `x_api_settings.sealed_token` and the sealed GitHub token (`src/core/schema/github-tables.ts:8`) must lose the `v2.` prefix in a migration, or he saves the three secrets again. Check: `select substr(sealed_key, 1, 3) from grok_bot_settings;` and the same for the other two.
+- Confidence: high on the facts. It gains almost nothing, so I would leave it. He would lose the clean way to change the sealing later.
+
+
+### H2-21 Format numbers: `EXPORT_FORMAT` and the seal tag `v2`
+- Kind: removal, my choice
+- What / which older thing it serves: telling a value of an older format from today's.
+- Places: `src/features/backup/core/export-format.ts:15,36,140,199`, `docs/architecture/export-backup-and-restore.md:26`, `test/restore-check-variants.ts:126`; `src/core/kernel/sealed-secret.ts:7,40,64`.
+- Proof: Restore already refuses another migration (`other-release`) and other columns (`other-build`) before it uses the format (`restore-check.ts:50-58`, `export-format.ts:tableOfOtherBuild`). The number adds one case: a changed meaning with the same migration and columns. The tag came with 5edeb461 (2026-12-10, #998) and only refuses; without it a value of another form fails to decrypt and gives the same "unreadable".
+- Must keep working: a refused foreign zip, and "This instance can't open the saved token".
+- Needs a step first: Exports made before cannot be restored after the format field goes; saved secrets have to be entered again after the tag goes.
+- Confidence: high on the facts. I advise keeping both: they refuse and convert nothing, and the change costs a re-entry of every secret. Counting again from 1 with the baseline is possible for the Export.
+
+
+### H4-15 The format tag `v2` in sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: it told the second sealed form from the first, which had no purpose bound to it.
+- Places: `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG`, `:40` (the check), `:64` (the write); tests that name the form: `test/grok-bot.test.ts:34`, `test/github-answers.test.ts:335`
+- Proof: `5edeb461` (2026-12-10, #998) introduced it with a re-seal of old values, and `d912940c` (2026-12-28, #1400) removed the reading of the first form. One form is left.
+- Must keep working: a value that cannot be opened reads as `unreadable`. AES-GCM refuses a wrong value without the tag.
+- Needs a step first: every saved secret has to be saved again, because the stored text begins with `v2.`. Read-only check: count the rows of `x_api_settings` and `github_settings` whose `sealed_token` begins with `v2.`, and of `grok_bot_settings` whose `sealed_key` does.
+- Confidence: medium. It refuses a foreign form, and refusing is not support. The gain is a few characters, so I would leave it.
+
+
+### H6-15 The version tag of sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: `v2.` in front of a sealed secret tells it from the form before 5edeb461 (2026-12-10, #998), which no build can open.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:40` (the comparison), `:64` (written); `test/sealed-secret.test.ts:65` and its neighbours, `test/grok-bot.test.ts:34`, `test/github-answers.test.ts:335`.
+- Proof: one form is written and one is read. There is no reader of another tag. A value without the tag would fail decryption and read as unreadable in the same way.
+- Must keep working: Grok Bot key, GitHub token and X API token already saved, which carry `v2.`.
+- Needs a step first: every saved secret carries the tag, so dropping it means saving the three again, or it stays. He loses the marker for a later change of form.
+- Confidence: high that it is only a marker; low value
+
+
+### S37-4 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: unsure
+- What / which older thing it serves: they let a deploy bind a database and a bucket whose names differ from the Worker's. The known origin of such names is an install made with `wrangler.jsonc`, before resources were named after the Worker.
+- Places: `cloudflare.config.ts:20-21`, `docs/guides/self-hosting.md:234` (whole paragraph), `test/cloudflare-config.test.ts:64-69` (names `old-library`, `old-files`) and `:71-77` (the two variables in the live case). `CHANGELOG.md:7` is history.
+- Proof: b51bfc0e (2026-12-25, #1221) introduced them when it named every resource after its Worker. The deleted guide section "Move an older GitHub copy to `cf`" told owners of a Wrangler copy to set exactly these two; d912940c (2026-12-28, #1400) removed that section and kept the variables. Every install path of today's build creates the names the configuration derives (`docs/guides/self-hosting.md:177` and `:205`, README "Deploy on Cloudflare").
+- Current case that may need them: an owner who renames a Worker, or who puts a database back under a new name, because the database and bucket keep their own names. No guide describes either.
+- Must keep working: the names derived from `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, which Workers Builds and named installs use today, and the fixed names of the live demo.
+- Needs a step first: stored data. If an Instance on Cloudflare has other names, removal would start it with an empty library. Read-only check: `pnpm exec cf d1 list` and the Bindings page of each Worker: the database must be named like the Worker and the bucket like it with `-files`.
+- Confidence: medium. Settled by the owner saying whether a renamed Worker must be supported.
+
+
+### S45-4 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: Workers whose D1 database and R2 bucket were made by an earlier deploy tool, under names of the owner's own choice (`wrangler.jsonc`, then `cloudflare.names.json`).
+- Places: `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-69`, `:73-74` and the words "whatever the environment names" in `:71`; `docs/guides/self-hosting.md:234` (the paragraph from "**If yours have other names**"). `CHANGELOG.md:7` is history.
+- Proof: a deploy with today's build creates `<worker>` and `<worker>-files` itself (b51bfc0e, 2026-12-25, #1221, "name every resource after its Worker"), so from empty accounts the names always match. The same commit's guide told older copies to set the two variables with the names they read under Bindings ("Move an older GitHub copy to `cf`"); d912940c (2026-12-28, #1400) deleted those steps but left the variables. The test calls its values `old-library` and `old-files`. Search for both names in the whole repository: only the places above.
+- Must keep working: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, which Workers Builds sets and which names a second Worker; the live demo's own names; `keep_bindings`.
+- Needs a step first: check that the owner's Worker uses the standard names. Read-only check: Worker, Settings, Bindings in the Cloudflare dashboard; `DB` must be named like the Worker and `FILES` like it plus `-files`. If not, Export, deploy under a new Worker name and Restore there. Otherwise the next deploy starts with an empty library (the old one stays in the account).
+- Confidence: medium. A person could also use them to point a Worker at a database of any other name; no doc offers that as a feature.
+
+
+### A4-8 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` at deploy
+- Kind: removal, my choice
+- What / which older thing it serves: a Worker whose database and bucket were created under other names, before names followed the Worker.
+- Places: `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-69,73-74` (values "old-library", "old-files"); `docs/guides/self-hosting.md:234` (the whole paragraph after its first sentence).
+- Proof: search over the repository finds no other reader and no workflow that sets them. b51bfc0e (2026-12-25, #1221) replaced the file `cloudflare.names.json`, in which names were free, by names taken from the Worker, and added the two variables in the same commit. An Instance made by today's build always has the default names.
+- Must keep working: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, the names `<worker>` and `<worker>-files`, the fixed names of the live demo.
+- What he loses: pointing a Worker at a database or bucket with a different name, for example one he recovered from a backup under a new name.
+- Needs a step first: YES. If his own resources have other names, the next deploy without these variables starts with an empty library. Check in the checkout: `pnpm exec cf d1 list` and the R2 bucket list must show the Worker's name and that name with `-files` (commands not run here). Otherwise move the library first: Export, deploy with the default names, Restore.
+- Confidence: medium. The names of his own resources settle it.
+
+
+### D1-1 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: a deploy onto a D1 database or R2 bucket whose name differs from the Worker's. Only the deploys with `wrangler.jsonc` (gone since 2026-12-25) could make such an Instance.
+- Places: `cloudflare.config.ts:20` (`database`), `cloudflare.config.ts:21` (`bucket`); after removal use `name` and `${name}-files` directly. `docs/guides/self-hosting.md:234` (whole paragraph). `test/cloudflare-config.test.ts:64-69` (case "uses the database and bucket that the environment names", values `old-library`, `old-files`) and `:73-74` (two stubs in the live demo case; that case then needs only the Worker name). `CHANGELOG.md:7` (the sentence "when yours have other names, give them on each deploy").
+- Proof: today's config names both after the Worker in every mode (`CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, else `threadsift`), and the first deploy creates them under those names (`self-hosting.md:177`). `git grep` for both variables gives only the places above: no workflow, script or devenv task sets them. In: b51bfc0e (2026-12-25, #1221). `wrangler.jsonc` left with 10a9d8e9 (2026-12-25, #1213).
+- Must keep working: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` (Workers Builds and a renamed Worker use it), the `live` names, the explicit names in the config (without one `cf` can bind an empty database, `ci-releases-and-rollback.md:58`).
+- Needs a step first: yes, if one of the owner's Workers uses other names. Read-only check: `pnpm exec cf d1 list` and the bucket list of the account, against the Worker's bindings. If they differ, make an Export, deploy a Worker whose resources have its own name, and Restore. Skipping this makes the next deploy start with an empty library; the old resources stay in the account.
+- Confidence: high for the code. The names in the owner's account were not looked at.
+
+
+### H3-20 Names of databases and buckets that differ from the Worker's name
+- Kind: unsure
+- What / which older thing it serves: Workers deployed before the current naming, whose database and bucket have other names.
+- Places: `cloudflare.config.ts:20-21` (`THREADSIFT_DATABASE`, `THREADSIFT_BUCKET`); `test/cloudflare-config.test.ts:65-66,73-74` (`old-library`, `old-files`); `docs/guides/self-hosting.md:234`.
+- Proof: today's deploy creates both under the Worker's name, so a new Instance never needs the variables. Added by b51bfc0e (2026-12-25, #1221); the guide speaks of "the old resources".
+- Must keep working: a deploy must find the owner's own data. Without the variables, a Worker with other names starts empty.
+- Needs a step first: the owner's Worker. Check: `pnpm exec cf d1 list` and the bucket list show the Worker's name and that name with `-files`. If not, move the data by Export and Restore.
+- Confidence: medium. Someone may also choose own names on purpose; then it is a setting, not compatibility.
+
+
+### H5-16 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: unsure
+- What / which older thing it serves: Cloudflare Instances installed before 2026-12-25, whose database and bucket do not carry the Worker's name.
+- Places: `cloudflare.config.ts:20,21`; `docs/guides/self-hosting.md:234`; `test/cloudflare-config.test.ts:64-79` (`old-library`, `old-files`); the deploy note in `CHANGELOG.md` is past and stays.
+- Proof: today's install always uses the Worker's name. From b51bfc0e (2026-12-25, #1221), which says why.
+- Must keep working: deploys of an Instance with the default names, and the live demo (`live` ignores both variables).
+- Needs a step first: list the D1 databases and R2 buckets of each Cloudflare Instance he keeps. If the names are `<worker>` and `<worker>-files`, nothing uses the variables. If not, removing them starts that Worker with an empty library.
+- Confidence: medium; settled by those names, and by whether he wants to let people attach a database of another name.
+
+
+### S62-1 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` name overrides at deploy
+- Kind: removal
+- What / which older thing it serves: Instances on Cloudflare that were created with Wrangler, whose D1 database or R2 bucket is not named after the Worker. Every install path of today gives all four resources the Worker's name.
+- Places: `cloudflare.config.ts:20` and `:21` (the two `process.env` reads, leaving `database = name` and `bucket = ${name}-files`); `test/cloudflare-config.test.ts:64-69` (test "uses the database and bucket that the environment names") and the two stubs at `:73-74`; `docs/guides/self-hosting.md:234` (the whole paragraph except the rule that names follow the Worker).
+- Proof: nothing in the repository sets the two variables (search `_DATABASE|_BUCKET`); only the config, that test and that guide name them. Added in b51bfc0e (2026-12-25, #1221). Until d912940c (2026-12-28, #1400) the test was titled "keeps the database and bucket that an older Instance names", and `self-hosting.md` had a section "Move an older GitHub copy to `cf`" that told the owner to set them. #1400 deleted the section and renamed the test, but the reads stayed. New installs: `README.md:99` ("The database, bucket and Queue take their names from it") and `docs/guides/install-with-an-agent.md:86-90` ("It names all four"), where a taken name is solved with another Worker name.
+- Must keep working: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` (`cloudflare.config.ts:19`), explicit resource names derived from the Worker, and the separate names of the `live` mode.
+- Needs a step first: yes. If an Instance of the owner has a differently named database or bucket, the next deploy without the override binds a new, empty one. Move that Instance with an Export and a Restore into a freshly deployed one first. Read-only check: in the Cloudflare dashboard, open the Worker's Bindings and compare `DB` with `<Worker>` and `FILES` with `<Worker>-files`; also look for the two names in the build variables under Settings, Build.
+- Confidence: high for the origin, medium that nobody wants it as a free choice. A choice to bind a hand-named database is the only thing lost.
+
+
+### S37-7 Wrangler settings that no installed program reads
+- Kind: removal
+- What / which older thing it serves: environment names of the Wrangler CLI, which built the Worker before `cf`.
+- Places: `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`), `:24` (`WRANGLER_SEND_ERROR_REPORTS`), `:25` (`WRANGLER_SEND_METRICS`)
+- Proof: Wrangler is not installed (no `wrangler` package in `node_modules/.pnpm`). The first two names appear in no script of `cf` 1.4.0, `miniflare` or the `@cloudflare` packages. `cf` does read the third, but only when `CF_SEND_TELEMETRY` is unset, and line 23 sets that one to `false`. 13e91943 (2026-12-25, #1211) changed the command from `wrangler deploy` to `cf deploy` and kept the names.
+- Must keep working: `CF_SEND_TELEMETRY` (line 23). `CLOUDFLARE_CF_FETCH_ENABLED` (line 21) stays, because the installed Miniflare reads it. `WRANGLER_OUTPUT_FILE_PATH` in `tools/live-deploy.sh:56` stays, because `cf` reads it.
+- Needs a step first: none
+- Confidence: high
+
+
+### D1-16 Two environment variables of the `wrangler` command
+- Kind: removal
+- What / which older thing it serves: `wrangler deploy --dry-run`, which this script ran before 2026-12-25.
+- Places: `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`), `:24` (`WRANGLER_SEND_ERROR_REPORTS`).
+- Proof: the script runs `cf deploy --dry-run`. A text search of every `.js`, `.mjs` and `.cjs` file of the installed packages finds neither name. The same search finds `WRANGLER_SEND_METRICS` in `cf` 1.4.0, so the search works. No `wrangler` package is installed. In: d32b5833 (2026-12-11, #1004); `cf` came with 10a9d8e9 (2026-12-25, #1213).
+- Must keep working: `:21` `CLOUDFLARE_CF_FETCH_ENABLED`, `:23` `CF_SEND_TELEMETRY`, `:25` `WRANGLER_SEND_METRICS`, and `WRANGLER_OUTPUT_FILE_PATH` in `tools/live-deploy.sh:56`; `cf` reads them.
+- Needs a step first: none
+- Confidence: high
+
+
+### H1-15 Two Wrangler variables that no installed tool reads
+- Kind: removal
+- What / which older thing it serves: Wrangler, which `cf` replaced.
+- Places: `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`), `:24` (`WRANGLER_SEND_ERROR_REPORTS`). The old command in `test/check-automation.test.ts:81` (`wrangler d1 migrations apply db --remote`) can name `cf d1`; the case after it already does.
+- Proof: a search of the JavaScript files in `node_modules` finds neither name. Set for Wrangler by d32b5833 (2026-12-11, #1004); the build moved to the Cloudflare Vite plugin and `cf` in 3e2dc7b1 (2026-12-25, #1219).
+- Must keep working: `WRANGLER_SEND_METRICS` (`:25`) and `WRANGLER_OUTPUT_FILE_PATH` (`tools/live-deploy.sh:56`, `test/live-deploy.test.ts:38-39`), both read by the installed `cf` 1.4.0. `.wrangler` in `.gitignore:21` and `.dockerignore:20`: `cf` still names a `.wrangler` folder for temporary files.
+- Needs a step first: none
+- Confidence: medium; a tool could build a name from parts. One `pnpm run build:worker` after the removal settles it.
+
+
+### H7-22 Two Wrangler settings that nothing reads
+- Kind: removal
+- What / which older thing it serves: the `wrangler` command, replaced by `cf` in 5ab47c6f (2026-12-26, #1269).
+- Places: `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`), `tools/check-worker-build.ts:24` (`WRANGLER_SEND_ERROR_REPORTS`). The sample line `wrangler d1 migrations apply` in `test/check-automation.test.ts:81` names the old command too.
+- Proof: a text search for both names in all `.js`, `.mjs` and `.cjs` files under the installed `node_modules/.pnpm` finds nothing.
+- Must keep working: `WRANGLER_SEND_METRICS` (same file, line 25) and `WRANGLER_OUTPUT_FILE_PATH` (`tools/live-deploy.sh:56`): `cf` 1.4.0 contains both names, so they stay.
+- Needs a step first: none
+- Confidence: high for the two settings. For the test line: low; no file under `tools/` names `wrangler` in lower case, so the check has no rule of its own for it and the text is only a sample, which could say `cf`.
+
+
+### S37-8 Automation check knows `d1 execute`
+- Kind: removal
+- What / which older thing it serves: the Wrangler command `wrangler d1 execute --file`. `cf` has no such command.
+- Places: `tools/checks/automation.ts:26`, the middle alternative `\bd1 execute\b(?=[^\n]*--file)(?![^\n]*--local)`; `test/check-automation.test.ts:81` uses `wrangler d1 migrations apply db --remote` as its first example and should name `cf`.
+- Proof: `cf d1 --help` (1.4.0) lists create, delete, edit, get, insights, list, migrations, query, raw, time-travel and undelete, and `cf d1 execute` answers "Unknown command". The repository moved to `cf` in 10a9d8e9 (2026-12-25, #1213). The check came later, in 0d093b4c (2026-12-28, #1390). No other file contains `d1 execute`.
+- Must keep working: `migrations apply` and `drizzle-kit migrate|push`, which the installed tools have.
+- Needs a step first: none
+- Confidence: medium. The alternative also stops somebody who fetches Wrangler with `npx`.
+
+
+### S41-2 Registry errors "denied" and "name unknown" read as "no image yet"
+- Kind: removal
+- What / which older thing it serves: the very first publish, when the container package did not exist on ghcr.io.
+- Places: `tools/image-digest.sh:14`, the alternatives `name unknown`, `requested access to the resource is denied` and `unauthorized`. `manifest unknown` and `not found` stay. Callers: `.github/workflows/gate.yml:286`, `:322`, `:324`.
+- Proof: the only commit that touched the text is c9c1ff2c (#290, 2026-11-12), which created the package. All three callers ask for a tag of the existing package `ghcr.io/kyanitehq/threadsift`, after the job has logged in (`gate.yml`, step "Log in to ghcr.io"), and the job runs only in `KyaniteHQ/threadsift`. A missing tag of an existing package is `manifest unknown`. So these alternatives match only a package that does not exist, or a sign-in that fails, and then "no image" is the wrong answer.
+- Must keep working: an empty answer with exit code 0 for a commit without an image, so that the job builds one.
+- Needs a step first: none. If the package is ever deleted, the first publish then fails at this step with the registry's own error.
+- Confidence: medium. That ghcr.io answers `manifest unknown` for a missing tag to a signed-in caller was not tested here; one read with `skopeo inspect --no-tags docker://ghcr.io/kyanitehq/threadsift:none` by a signed-in user settles it.
+
+
+### S41-8 Guide step for a GitHub copy without the update workflow (outside the share, found on the way)
+- Kind: removal
+- What / which older thing it serves: a GitHub copy that the Deploy to Cloudflare button made before `update-from-upstream.yml` existed.
+- Places: `docs/guides/self-hosting.md:242` (step 3 of "An Instance that Cloudflare builds from your own GitHub copy").
+- Proof: a copy made today from the `release` branch or from `main` takes every tracked file, and `.github/workflows/update-from-upstream.yml` is one of them. The sentence came with 764c2ebd (#1055, 2026-12-14).
+- Must keep working: steps 1 and 2 and the paragraph below them, which a new copy needs.
+- Needs a step first: if the owner has such a copy of his own, he looks for the file there: `gh api repos/<owner>/<copy>/contents/.github/workflows/update-from-upstream.yml`. Also check that `git ls-tree -r --name-only origin/release` lists the file.
+- Confidence: medium. Not verified: whether Cloudflare's button copies the folder `.github/workflows`. If it leaves workflows out, the step is needed today.
+
+
+### S21-3 `cron` in the Worker's `ScheduledController`
+- Kind: removal (dead field; it serves no older build that I could find)
+- What / which older thing it serves: the type names the `cron` text of the tick, and the entry passes the controller on, but no code reads it. There is one schedule.
+- Places: `src/targets/worker/handlers.ts:25-27` (interface), `:70` (`_controller`), `src/targets/worker/index.ts:1`, `:9-10` (import, parameter and argument).
+- Proof: `cloudflare.config.ts` has one trigger, `* * * * *`. `git log -S"controller.cron"` finds nothing; the field came with 4f94e1c5 (6 November 2026, #25), already as `_controller`, and moved with 77519df1 (#995).
+- Must keep working: Cloudflare calls `scheduled(controller, env)`, so `env` stays the second parameter and an unused first one must remain; only the interface with its field could become `unknown`. So the gain is one interface.
+- Needs a step first: none
+- Confidence: high that it is unread; low value
+
+
+### S62-5 devenv task `image:build`
+- Kind: removal (proven dead)
+- What / which older thing it serves: the earlier publish job in CI, which ran in Nix.
+- Places: `devenv.nix:175-180`.
+- Proof: no workflow, doc or other task names it. 44c6f1dd (2026-12-24, #1158) replaced `devenv tasks run image:build --show-output` with `tools/image-build.sh` in the gate workflow (`.github/workflows/gate.yml:293` today). The local smoke uses `container:build`.
+- Must keep working: `tools/image-build.sh`, `container:build`, `live:image`.
+- Needs a step first: none
+- Confidence: high that nothing in the repository runs it; the owner may run it by hand.
+
+
+### S62-6 Script `build:extension`
+- Kind: removal (proven dead)
+- What / which older thing it serves: origin is a build command from before `package:extension` made both store zips.
+- Places: `package.json:13`.
+- Proof: the string `build:extension` occurs nowhere else in the tree outside `CHANGELOG.md`. `package:extension` came with 75df8746 (2026-11-28, #827).
+- Must keep working: `pnpm run package:extension`, and the Extension's own `build` and `build:firefox` scripts.
+- Needs a step first: none
+- Confidence: medium: unused in the repository, but a person can type it.
+

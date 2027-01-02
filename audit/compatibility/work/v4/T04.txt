@@ -1,0 +1,21 @@
+# Theme 04, hunt round 3
+
+Checked at d87f10a4, by comparing each named place with the entries and by opening the code for P18-3 and Q5-9.
+
+## Covered
+- P07-9 -> T01-1 (names `test/daily-copy-races.test.ts:221-259` with the imports at `:2-4`, and keeps the checks of the live constraints)
+- P10-9 -> T04-8 (both patterns)
+- P13-9 -> T01-1 (`test/highlight-note-migration.test.ts` and `test/migration-fixtures.ts`, whole files; its step 1 checks that all nine migrations ran)
+- P15-8 -> T04-5
+- P16-8 -> T04-5. It also names `docs/architecture/database-and-search.md:37` (a rebuild drops the triggers). That line does not mention the tool, so it needs no change here; T01-2 decides on it.
+- P18-3 -> R1-T04-1. It also names the type `key: string | null` in `src/features/item/core/content-withdraw.ts:136` and the `?? []` at `:151`. Both can stay: the column `media.file_key` is still nullable because of the made picture, so the query still gives that type.
+- P18-4 -> T01-1
+- P24-7 -> T04-8 (both patterns)
+- Q5-9 -> T04-1, T04-2, T04-3. It names one table more than T04-2, `x_authors`, and is wrong there. Deleting a picture sets `x_authors.picture_media_id` to null through the foreign key (`src/core/schema/thread-tables.ts:96-98`), and SQLite runs the update trigger for that (tried in a throwaway database). A search for `.update(` in the code does not show it. T04-2 keeps this trigger, which is right.
+- Q9-2 -> T01-1 (all five files)
+
+## Changes to known entries
+None.
+
+## New entries
+None.

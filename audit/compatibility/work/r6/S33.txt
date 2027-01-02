@@ -1,0 +1,195 @@
+### S33-1 Invisible tag colors
+- Kind: removal
+- Drop the tag hash, data attribute, decorative dot and its hiding rule together. Keep the tag names and the separate Topic colors.
+- Places: web/src/reader/tag-hue.ts:1-14, web/src/reader/reader.css:244-246, web/src/reader/Tags.tsx:11-12, design/system/tokens.css:86-94, design/system/components.css:52, DESIGN.md:250.
+- Proof: The sole Tags call is inside .rd-filed (web/src/reader/ReaderDigest.tsx:25-27). Its only consumer of --tag is always display:none. Removing just the hiding rule would expose the dots. The design instruction attributing Topic colors to tagHue is stale too. Reader uses item.digestTopicColor at web/src/reader/Reader.tsx:111-114.
+- Needs a step first: none
+
+### S33-2 Non-X comment author
+- Kind: removal
+- The .cm-author rule and the two-child spacing in .cm-head serve stored Reddit comments.
+- Places: web/src/reader/reader.css:524-530,534-539, web/src/reader/KeptComment.tsx:103-109.
+- Proof: 1a54df54 stopped ingesting Reddit comments. Pasting Reddit text supplies no nodes (src/features/item/core/pasted-text.ts:96). The live thread writer is X (src/features/x/core/x-thread.ts:152). X uses XPostByline and at most one by-author label in .cm-head, so keep its color and toggle clearance but drop the gap and wrapping for an author alongside it.
+- Needs a step first: Check all Instances and retained backups for old Reddit threads. Preserve or convert the comments and their annotations before retiring their rendering, and exclude those old rows from subsequent restores.
+
+### S33-3 Highlight list immediately followed by note
+- Kind: removal
+- The adjacent-sibling margin and its layout override never match.
+- Places: web/src/reader/reader.css:609-611, web/src/reader/reader-layouts.css:347.
+- Proof: web/src/reader/ReaderMine.tsx:32-38 puts HighlightList before the note, but web/src/reader/HighlightList.tsx:103-109 always inserts AlertRegion after .rd-hl. Even with no error it renders a div (web/src/frame/RetryRegions.tsx:39-47, web/src/kit/Alert.tsx:19-27). PastedText is in another column.
+- Needs a step first: none
+
+### S33-4 Text immediately after a note field
+- Kind: removal
+- Drop only the .nt-field + .nt-text selector.
+- Places: web/src/reader/reader.css:902.
+- Proof: A textarea precedes actions or refusal messages (web/src/reader/NoteBox.tsx:194-201, web/src/reader/PastedText.tsx:90-97, web/src/reader/HighlightNote.tsx:104-105). Conflict text follows a message inside .nt-newer, highlight text is in a separate popover, and public notes follow .rd-h (web/src/reader/NoteBox.tsx:38-40, web/src/reader/HighlightAction.tsx:209-210, web/src/reader/ReaderMine.tsx:12-13). Keep line 903.
+- Needs a step first: none
+
+### S33-5 Empty note actions
+- Kind: removal
+- The :not(:empty) qualifier on .nt-acts is always true.
+- Places: web/src/reader/reader.css:865.
+- Proof: Even when both visible actions disappear, web/src/reader/NoteBox.tsx:97-108 mounts SettledAnnouncement, which always emits an output (web/src/kit/SettledAnnouncement.tsx:28). The conflict and paste variants always have buttons (web/src/reader/NoteBox.tsx:43, web/src/reader/PastedText.tsx:97,156). Preserve the margin.
+- Needs a step first: none
+
+### S33-6 Null list entry during highlight removal
+- Kind: removal
+- Narrow entry to Element and remove both null alternatives.
+- Places: web/src/reader/remove-and-refocus.ts:11,14-15.
+- Proof: Before ad17ad3f the caller passed closest directly. The sole call now returns before invoking the helper if closest failed (web/src/reader/HighlightList.tsx:30-46, c12384c7). A detached element stays an object. Keep the connectivity and focus checks.
+- Needs a step first: none
+
+### S33-7 Item change inside useListDrop
+- Kind: removal
+- Remove the saved id and the was.id "'!== id reset. Keep the prior list membership across unknown reads.
+- Places: web/src/reader/use-item-detail.ts:55-67,136.
+- Proof: The only caller is web/src/reader/Reader.tsx:109. web/src/reader/ReaderPane.tsx:45-48 keys the entire subtree by that same item.id, so another id gets a fresh ref. The same item can still drop out of the list.
+- Needs a step first: none
+
+### S33-8 Promoting orphan replies to roots
+- Kind: removal
+- Drop the positions.has test and parentOf indirection. Use node.parentId for grouping.
+- Places: web/src/reader/use-comment-pages.ts:18-19,24,30,48,85.
+- Proof: X can return replies to missing posts (src/features/x/core/x-thread.ts:96-104). But src/core/contract/comment-view.ts:144-162,223 inserts a root stub for every missing parent before returning nodes, including for stored threads. src/features/item/core/thread-read.ts:95 and web/src/reader/Comments.tsx:199 carry this result through. Keep the stub and the positions map for navigation.
+- Needs a step first: none
+
+### S33-9 Redundant first root
+- Kind: removal
+- Drop the extra insertion of first.get(null) into rows.
+- Places: web/src/reader/use-comment-pages.ts:67-68.
+- Proof: Page zero starts loaded and pages only grow (lines 102-106). X emits parent-first traversal (src/features/x/core/x-thread.ts:96-114) and missing parents get a preceding stub (src/core/contract/comment-view.ts:152-157). Thus a nonempty current tree starts with a root already in visible, and an empty tree adds nothing. Keep child and sibling placeholders.
+- Needs a step first: Verify or normalize parent-before-child ordering in stored threads and any backups being converted.
+
+### S33-10 Impossible holes in comment pages
+- Kind: removal
+- Remove the undefined-node skip, missing-node lookups and conditional push. Keep the null parent termination and unknown reveal handling.
+- Places: web/src/reader/use-comment-pages.ts:23,61,70,84-90.
+- Proof: The server builds a dense array by push (src/core/contract/comment-view.ts:144-162), validated at line 47. The reverse loop is bounded. Pages are clamped to current length and ancestor, first-child and sibling positions come from this same array. Even stale pages cannot add an invalid index. A post highlight can legitimately have no comment position at line 95.
+- Needs a step first: none
+
+### S33-11 Unlabelled horizontal scroller
+- Kind: removal
+- The empty aria-label fallback and missing parent path have no current producer.
+- Places: web/src/reader/scroll-fades.ts:15-16,34.
+- Proof: Both reads require .sxw > .sx (lines 2,27,39) and run synchronously. The only rendered pairs set data-label on the child (web/src/reader/CodeBlock.tsx:67-68 and web/src/reader/PostTextComponents.tsx:117-118). Keep width detection and removal of attributes for narrow content.
+- Needs a step first: none
+
+### S33-12 Missing last section after a first section
+- Kind: removal
+- Drop the fallback to first at the end of the scroller.
+- Places: web/src/reader/use-section-in-view.ts:36.
+- Proof: web/src/reader/ReaderContents.tsx:34-44 builds dense tuples with flatMap. Line 34 of use-section-in-view already returned for an empty list. Keep the separate first-section fallback above the first heading at line 43.
+- Needs a step first: none
+
+### S33-13 Choice row measurement attribute
+- Kind: removal
+- Remove data-choice on the radio label.
+- Places: web/src/settings/ChoiceList.tsx:91.
+- Proof: d912940c removed the effort row count and 6a584e54 removed the remaining model row count. The attribute has no remaining reader. Scrolling uses input:checked and closest("label") at line 32.
+- Needs a step first: none
+
+### S33-14 First radio fallback on validation failure
+- Kind: removal
+- Drop the unchecked first-input fallback in checkedOrFirst.
+- Places: web/src/settings/ChoiceList.tsx:42-46,57, web/src/settings/AiModelFields.tsx:92-110,151.
+- Proof: Only the model list receives a non-null error. When typed, the error goes to the text field. Otherwise isTyped at lines 44-46 guarantees the value is empty or listed, and the empty option is always present. The only local error is missing custom input (web/src/settings/use-ai-form.ts:121-124). Keep focus on the checked radio.
+- Needs a step first: none
+
+### S33-15 Choice list without help
+- Kind: removal
+- Remove the optional help path and conditional help id for ChoiceList.
+- Places: web/src/settings/ChoiceList.tsx:22,156, web/src/settings/AiModelFields.tsx:34-41,109,150.
+- Proof: The two callers always supply help. Both CLI entries have catalogHelp and modelHelp, so joined always has text even without a recommendation or fixed list (web/src/settings/ai-text.ts:127-148). Effort has a constant hint. Keep AiSelect optional help for web/src/settings/ReadingLanguagePicker.tsx:38.
+- Needs a step first: none
+
+### S33-16 Loaded form without an exception callback
+- Kind: removal
+- Require the exception callback and drop its undefined branch. Keep nullable callback results.
+- Places: web/src/settings/LoadedSection.tsx:17,51.
+- Proof: Every use supplies it (web/src/settings/AiSection.tsx:15, web/src/settings/BotUpdateSection.tsx:78, web/src/settings/GithubSection.tsx:56, web/src/settings/GrokBotSection.tsx:39). The separate after hook is used only for the Grok Bot form.
+- Needs a step first: none
+
+### S33-17 Bot update toggle Restore result
+- Kind: removal
+- Remove the toggle-specific Restoring union and restoring message slot, currently a duplicate of saveFailed.
+- Places: web/src/settings/SavedToggle.tsx:13,28,31, web/src/settings/BotUpdateSection.tsx:19,57-63.
+- Proof: The Reddit toggle disappeared in 1a54df54. The only remaining save uses savedSetting and returns a parsed BotUpdateView or throws (web/src/settings/bot-update-api.ts:11-12, web/src/data/setting-save.ts:7-12). The route writes outside the Restore hold (src/features/ai/http/bot-install-routes.ts:109-111, src/features/ai/core/bot-install.ts:63-76). Keep generic error handling and Restore handling for other callers of useSaveOnPick.
+- Needs a step first: none
+
+### S33-18 Missing model list for an offered CLI
+- Kind: removal
+- Drop the silent omission of custom fields for an offered CLI without a model list.
+- Places: web/src/settings/AiFields.tsx:11-13.
+- Proof: src/features/ai/core/ai-run.ts:14-16,28-32 creates providers and lists from the same runners. Each must supply modelList (src/core/kernel/ai-runtime.ts:14). The selected CLI comes from offered providers (web/src/settings/use-ai-fields.ts:99-121). A stale selection cannot save against a missing runner. src/features/ai/core/ai-settings.ts:75,130-138 rejects that request and reads a successful response from the same ports. Provider changes are disabled during save (web/src/settings/AiForm.tsx:18-24, web/src/settings/AiProviderFields.tsx:38,51).
+- Needs a step first: Keep inconsistent input out by checking the offered CLI keys against the partial map at src/core/contract/ai-settings-contract.ts:103-107. Unoffered providers may still lack lists.
+
+### S33-19 Absent heading at an equal-length index
+- Kind: removal
+- Drop the optional lookup on the second heading in sameHeadings.
+- Places: web/src/reader/use-post-text-root.ts:16-19.
+- Proof: Both operands start empty or come from postHeadingsIn (lines 25-32). web/src/reader/post-headings.ts:96-103 builds dense arrays with flatMap. Equal lengths are checked before every compares matching indices.
+- Needs a step first: none
+
+### S33-20 Disabled reader bar controls
+- Kind: removal
+- The hover exclusion for disabled and aria-disabled controls never applies to this set of buttons and links.
+- Places: web/src/reader/reader.css:77-79.
+- Proof: BackControl (web/src/reader/BackControl.tsx:10), the steps and original link (web/src/reader/ReaderActions.tsx:31,43,78-85), Look (web/src/look/LookPanel.tsx:26-35) and More (web/src/reader/ReaderMore.tsx:31, web/src/frame/Menu.tsx:109) have no disabled state. Unavailable steps and visitor-only omissions remove the trigger entirely. The selectors do not cover buttons inside the settings dialog. Keep the hover underline.
+- Needs a step first: none
+
+## Looked old but stays
+- web/src/reader/use-item-detail.ts:143 keeps a cached copy visible after a failed same-build refresh.
+- web/src/reader/use-reveal.ts:17 includes the visitor'"'s read-only note at web/src/reader/ReaderMine.tsx:11.
+- web/src/reader/reader.css:531 still covers missing X parents and by-author labels. Lines 869-875 style current Reddit paste and removal controls.
+- web/src/settings/AiProviderFields.tsx:69-72 handles a changed CLI installation or failed version probe (src/targets/node/claude-code.ts:259-266).
+- web/src/settings/BotUpdateSection.tsx:25-64 reports fresh installs and normal release updates, including a separate skill update, without accepting any specific older protocol.
+- web/src/settings/ExportForm.tsx:58-59 covers a re-export after Restore retained a captured page without an open fetch (src/features/backup/core/restore-rows.ts:103-149).
+- web/src/settings/RestoreBlock.tsx:86-88,126,184 handles interrupted uploads, missing parts and a failed run that wrote data (src/features/backup/core/restore-state.ts:55-73,165-176).
+
+## Files
+- read web/src/reader/reader.css
+- read web/src/reader/remove-and-refocus.ts
+- read web/src/reader/scroll-fades.ts
+- read web/src/reader/tag-hue.ts
+- read web/src/reader/use-comment-pages.ts
+- read web/src/reader/use-contents.ts
+- read web/src/reader/use-focus-moved.ts
+- read web/src/reader/use-highlight-panel.ts
+- read web/src/reader/use-item-detail.ts
+- read web/src/reader/use-note.ts
+- read web/src/reader/use-post-text-root.ts
+- read web/src/reader/use-reveal.ts
+- read web/src/reader/use-section-in-view.ts
+- read web/src/reader/use-selection-draft.ts
+- read web/src/reader/x-quote-lines.ts
+- read web/src/settings/AccessActions.tsx
+- read web/src/settings/AiFields.tsx
+- read web/src/settings/AiForm.tsx
+- read web/src/settings/AiModelFields.tsx
+- read web/src/settings/AiNotes.tsx
+- read web/src/settings/AiOutcome.tsx
+- read web/src/settings/AiProviderFields.tsx
+- read web/src/settings/AiSection.tsx
+- read web/src/settings/BackupSection.tsx
+- read web/src/settings/BackupState.tsx
+- read web/src/settings/BotUpdateSection.tsx
+- read web/src/settings/BudgetEdit.tsx
+- read web/src/settings/BudgetField.tsx
+- read web/src/settings/ChangeOwnerKeyForm.tsx
+- read web/src/settings/ChoiceList.tsx
+- read web/src/settings/ExportForm.tsx
+- read web/src/settings/GithubSection.tsx
+- read web/src/settings/GrokBotSection.tsx
+- read web/src/settings/LoadedSection.tsx
+- read web/src/settings/LookSection.tsx
+- read web/src/settings/OwnerKeySection.tsx
+- read web/src/settings/PageGhost.tsx
+- read web/src/settings/RestoreBlock.tsx
+- read web/src/settings/SavedToggle.tsx
+- read web/src/settings/ScopePicker.tsx
+- read web/src/settings/SettingIcon.tsx
+- read web/src/settings/SettingsColumns.tsx
+- read web/src/settings/SettingsList.tsx
+- read web/src/settings/SettingsPage.tsx
+- read web/src/settings/SettingsSection.tsx

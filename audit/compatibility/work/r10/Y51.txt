@@ -1,0 +1,83 @@
+# Y51
+
+### Y51-1 A Restore that failed after it wrote records (`failed` with `wrote = 1`, `holdsLibrary`)
+- Kind: removal
+- What: the state of a Restore that one build started and another build continues after an update. A build with another migration, or with other exported columns, ends the run as `failed`, and the run still holds the library until the owner cancels it.
+- Places: in my share `test/restore-fixtures.ts:208-216` (`holdLibrary`: the failure `"other-release"` and the parameter `wrote`; only `test/restore-holding.test.ts:22` passes either). Main code: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `src/core/library-hold/restore-hold.ts:20` (the branch `state = 'failed' and wrote = 1`), `src/features/backup/core/restore-state.ts:176`, `src/core/contract/restore-contract.ts:269`, `src/features/backup/http/restore-route-text.ts:71` (the sentence on `holdsLibrary`), `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:130-161` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`) and `:183`. Kept alive by `test/restore-holding.test.ts` (whole file), `test/library-hold.test.ts:35`, `test/restore-object-recovery.test.ts:70`, `test/restore-steps.test.ts` ("when an update runs in between"), `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:38` ("or while the newest one failed after it wrote rows").
+- Proof: `wrote` is set only by `libraryWritten`, called only from `restore-records.ts:117`, which is phase `tables`. The move `refuse` comes only from `refusedUnit`. Its callers are `checkUnit`, which runs in phase `check` before anything is written, and `verifiedRelease`, which turns only `other-release` and `other-build` into a refusal and rethrows every other one. The zip passed both checks in phase `check`, and neither the running migration nor the exported columns change while one build runs. So only an update in the middle of a Restore reaches the state. Commit 5de583c0 (#844) gives that as its reason: "A Restore that a newer migration ended with `other-release` past the check". `test/restore-steps.test.ts` and `test/restore-object-recovery.test.ts` reach it only by inserting `9999_newer.sql` into `d1_migrations`.
+- Still needed: the two refusals in phase `check`, for an Export of another build; the column `wrote`, which chooses between undo and plain cancel for `paused` and `cancel-failed` and is read elsewhere; reading the manifest in each later unit, because tables, files and finish use it. What rejects afterwards: `releaseFor` still throws the same `RestoreRefused` in a later unit. Without the catch it is an ordinary failed attempt, so after the last attempt the run is `paused`, which also holds the library and can be cancelled (`attemptsExhausted`, `restore-lifecycle.ts:191`).
+- Needs a step first: on each Instance, finish or cancel any open or held Restore before the update. Otherwise a stored `failed` row with `wrote = 1` stops holding the library and leaves half of a Restore in it.
+
+### Y51-2 The Bot state `ahead`
+- Kind: removal, my choice
+- What: Settings has a state and a text of its own for a Bot that is newer than the Instance, so for an older Instance beside a newer Bot.
+- Places: in my share `test/bot-install.test.ts:36,43,58` (`newer` and the `ahead` report; "six reports" in the title at `:49` becomes five). Main code: `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, `web/src/settings/bot-update-text.ts:19-20,44-45`.
+- Proof: the expected release is a constant of the Instance's build (`EXPECTED_BOT_RELEASE`), and the Bot installs only the release that its Instance expects. With today's build of both parts the two are equal. `ahead` needs an Instance that was rolled back or not updated, or a Bot set up from a later release. The state only explains that; no code acts on it, and the release wake asks for `REPORTED_RELEASE < RELEASE` by itself (`bot-release-wake.ts:59`).
+- What he loses: with the branch gone, such a Bot would show as `waits`, whose text says that it is on an older release, which is wrong. So he keeps Instance and Bot in step, or gives `waits` a neutral text. The refusal to move back lives in the Bot's script (`bot/scripts/threadsift.sh:882`) and does not depend on this state. `waits`, `skill-waits`, `refused` and `unreported` belong to the normal update and stay.
+- Needs a step first: update the Instance and the Bot to the same release.
+
+### Y51-3 Test title "a failed run that gave up"
+- Kind: removal (words only)
+- What: the title names the earlier form of a stopped Restore, state `failed` with the failure `gave-up`. Today that run has its own state `paused`.
+- Places: `test/restoring.test.ts:115`, "refuses a Paste while a failed run that gave up holds the library and accepts it after a failure that does not".
+- Proof: the title is from 5193796b (21 November 2026). Commit 5de583c0 describes the form of that time as "`failed` with `gave-up`". Now `RESTORE_STATES` has `paused` (`src/core/schema/restore-tables.ts:7-16`), the move `pause` leads there, and the test itself stages `"paused"` at `:118`. `RESTORE_REFUSALS` has no `gave-up`. The test stays; only the title changes, for example to "while a paused run holds the library". After Y51-1 no failed run holds the library, so the second half becomes "after a failed one".
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/comment-view.ts:8,89` cause `older`: an earlier text of the same Item, not an earlier build. Example: a Digest made before the Item had a thread, no Provider saved, and another fetch open, which makes the outcome `none` (`digest-stored.ts`, `DIGEST_ACTIVITY`).
+- `web/src/settings/use-ai-fields.ts:26-27` `fallsBack`, and the undefined recommendation: the container uses the CLI that the operator installs. A Claude Code whose version is too old or unreadable, or a Codex whose catalog lacks the model, has no recommendation (`claude-code.ts` `recommendationOf`, `codex-cli.ts:74`).
+- `web/src/settings/use-ai-fields.ts:103` `offered`: the saved Provider is missing from the list when its CLI is not installed now, or after a Restore from a container to Cloudflare.
+- `test/bot-install.test.ts:81-87` `bot-v9`: no Bot runs it, but the case proves that releases compare as numbers, which matters again at `bot-v100`.
+- `test/bot-install.test.ts:56` a refusal of an older tag reads as `waits`: part of the normal Bot update, when a new release follows a refused one.
+- `src/features/access/core/owner-keys.ts:286-287` sign-in after no pending key is found: a retry of an activation whose answer was lost.
+- `src/features/x/core/x-api-posts.ts:9,137` `twitter.com` and `includes.posts`: input from X, not from a Threadsift build.
+- `src/core/schema/media-tables.ts:35` index `media_file_key`: no query looks a row up by it, but it is a uniqueness rule (one row for each file).
+- `src/core/contract/item-wire.ts:73` `excerpt`, in the fixture `test/list-fixtures.ts:34`: no file under `web/` names it, but `src/core/contract/cover-text.ts:26` uses it for the Cover of a card.
+- `web/src/access/LogWriteSection.tsx:16` status `history`: a reload in the same browser after a reset code was written.
+- `.agents/setup:32-37` the stored source and the removal of the earlier profile: the normal update of `devenv.lock` in a reused orb.
+- `smoke/document-checks.ts:16-17` `/index.html` 307 and `/share` 303: the current redirect of the document, and the share target of the current web manifest.
+- `test/restoring.test.ts:12-46` "old cursor": the current Import cursor, which the Bot's bookmark sync reads and writes.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/bot-install.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings-revision.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/owner-keys.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/comment-view.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/bindings.d.ts`: read
+- `~/.cache/threadsift-compat/src/.agents/setup`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/shown-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-plan.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/PlaceLink.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-query.ts`: read
+- `~/.cache/threadsift-compat/src/.node-version`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-polling.ts`: read
+- `~/.cache/threadsift-compat/src/test/restoring.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/media-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/bearer.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/access-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-skills.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-posts.ts`: read
+- `~/.cache/threadsift-compat/src/test/session-unreachable.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderActions.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/code-points.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/paste-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderLink.tsx`: read
+- `~/.cache/threadsift-compat/src/smoke/document-checks.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/head-label.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/sql-list-types.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/list-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-ai-fields.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/FileButton.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-publish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XForms.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/x-check-line.ts`: read
+- `~/.cache/threadsift-compat/src/test/instance-session.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-check-wire.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-marker.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XReaderChoice.tsx`: read
+- `~/.cache/threadsift-compat/src/src/http/derived-refusals.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/LogWriteSection.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderNote.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokenForm.tsx`: read

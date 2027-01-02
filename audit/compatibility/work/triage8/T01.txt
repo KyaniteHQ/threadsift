@@ -1,0 +1,144 @@
+<!-- nearest known entries: T01-5, T02-4, R1-T30-2, R6-T13-2; places not in those: none; places in no known entry at all: none -->
+### H03-13 Empty from_comments SQL default
+- Kind: removal
+- What: Drop the SQL default used when adding the required array to existing Digests. Keep the column, array check and explicit empty arrays.
+- Places: `migrations/0002_one_digest.sql:206`, `src/core/schema/digest-tables.ts:36`, `src/features/digest/core/digest-publish.ts:75` and 108.
+- Proof: Current publication supplies the fitted array and stored state requires it at `src/core/digest-state/digest-stored.ts:145`. Restore carries the cell at `src/features/backup/core/backup-tables.ts:90`. Bare SQL fixtures still omit it, including `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18` and `test/x-posts.test.ts:350`.
+- Needs a step first: Populate missing arrays on pre-0002 copies and supply the field in fixture inserts.
+
+<!-- nearest known entries: T01-1, T15-2, T02-1, T01-4; places not in those: migrations/0002_one_digest.sql:7-11, migrations/0002_one_digest.sql:97-107, migrations/0002_one_digest.sql:121-173, migrations/0002_one_digest.sql:210-218; places in no known entry at all: migrations/0002_one_digest.sql:7, migrations/0002_one_digest.sql:97, migrations/0002_one_digest.sql:121, migrations/0002_one_digest.sql:210 -->
+### H04-15 Historical bootstrap and upgrade fixtures
+- Kind: removal
+- Collapse `migrations/0000_library.sql` through `0008_highlight_note.sql` and their snapshot history into one final baseline. Retire tests and helpers specific to intermediate schemas.
+- Places: `migrations/0000_library.sql:265,417,493,536,603,755`, `migrations/0002_one_digest.sql:7-11,38,97-107,121-173,210-218`, `migrations/0008_highlight_note.sql:1-4`, `test/one-digest-migration.test.ts:22,36-39`, `test/migration-fixtures.ts:1`, `test/tidy-migration.test.ts:1`, `test/change-scope-migration.test.ts:1`, `test/highlight-note-migration.test.ts:1`, `roadmap.md:7`.
+- Proof: A fresh library creates and then removes earlier proposal, Reddit account, thread, search and job forms, including the reddit-limit wait reason. It has no previous tasks, Export jobs, library changes or saved text to convert. Preserve final tables, indexes, triggers, migration runner, D1 checks, Restore exclusion and incompatible Export refusal. Update the numbered example at `docs/architecture/database-and-search.md:34`.
+- Needs a step first: Obtain owner approval for the ledger rewrite. Stop writers and workers, settle Restore, Export and copy runs, snapshot each library and files, convert from its actual state and verify IDs, saved content, jobs and migration records on both targets. Prove a fresh Export restores before retiring prior recovery copies (`docs/architecture/export-backup-and-restore.md:38`).
+
+<!-- nearest known entries: T01-5, T02-4, R6-T13-2, R5-T01-9; places not in those: none; places in no known entry at all: none -->
+### H05-4 Empty comments default
+- Kind: removal
+- Drop the SQL default for digests.from_comments. Keep the required JSON array and its CHECK.
+- Places: `src/core/schema/digest-tables.ts:17-22,36-38`, `migrations/0002_one_digest.sql:206`, `test/digest-placed.test.ts:28`, `test/topic-fixtures.ts:18`, `test/tidy-opening.test.ts:33`, `test/x-posts.test.ts:350`.
+- Proof: Adding a required column to existing Digests needed a value. Both publication paths supply it even when empty at `src/features/digest/core/fitted-digest.ts:81-96`, `src/features/digest/core/digest-publish.ts:64` and `src/core/digest-state/digest-stored.ts:145`. Restore requires it at `src/features/backup/core/restore-digest-cells.ts:28`.
+- Needs a step first: Supply arrays in direct fixture inserts and finish the old row conversion.
+
+<!-- nearest known entries: T01-1, T06-3, T09-2, T05-3; places not in those: migrations/0002_one_digest.sql:97-161, migrations/0002_one_digest.sql:204-222; places in no known entry at all: migrations/0002_one_digest.sql:97, migrations/0002_one_digest.sql:204 -->
+### H06-11 Historical library construction and teardown
+- Kind: removal
+- Replace 0000 through 0008 and associated migration metadata with a single current baseline. Retire tests and instructions only for crossing those versions.
+- Places: `migrations/0000_library.sql:265,278,368,1484`, `migrations/0002_one_digest.sql:1,7,93,97-161,204-222`, `docs/architecture/database-and-search.md:34`, `roadmap.md:7-14`.
+- Proof: The earlier slice's numbered migrations have already been superseded. Today's chain still constructs then dismantles old proposal, log, provider, vault and Reddit state and transforms AI jobs and library rows. See `test/one-digest-migration.test.ts:22,36-39,65`, `test/daily-copy-races.test.ts:232,237`, `test/tidy-migration.test.ts:22`, `test/change-scope-migration.test.ts:27`, `test/highlight-note-migration.test.ts:34`, `test/migration-fixtures.ts:77`. Keep final invariants, race coverage and both runners cited in H06-6.
+- Needs a step first: Follow roadmap approval and conversion procedure. Back up, quiesce writes, settle runs and queues, reconcile both ledgers, verify content, counters, budgets, search and foreign keys, and test a fresh Export and Restore before retiring the old path.
+
+<!-- nearest known entries: T01-1, T15-2, T09-2, T06-3; places not in those: migrations/0002_one_digest.sql:1-46, migrations/0002_one_digest.sql:62-107, migrations/0002_one_digest.sql:109-177, migrations/0002_one_digest.sql:204-222, migrations/meta/_journal.json:5-66; places in no known entry at all: migrations/0002_one_digest.sql:1, migrations/0002_one_digest.sql:62, migrations/0002_one_digest.sql:109, migrations/0002_one_digest.sql:204, migrations/meta/_journal.json:5 -->
+### H09-13 Intermediate databases and conversion SQL
+- Kind: removal
+- Replace 0000 through 0008 with a single current baseline and retire upgrade-only seeds, expectations and instructions.
+- Places: `migrations/meta/_journal.json:5-66`, `migrations/0000_library.sql:265,408-419,536,681-686`, `migrations/0002_one_digest.sql:1-46,62-107,109-177,204-222`, `test/one-digest-migration.test.ts:36-65`, `test/daily-copy-races.test.ts:220`, `test/migration-fixtures.ts:17`, `docs/architecture/database-and-search.md:34`, `roadmap.md:7`.
+- Proof: d912940c already replaced the slice's numbered migrations. The new chain still creates then removes old topic/overview jobs, provider choices, proposals, vault, Reddit and log structures. Export cancellation, Grok and Reddit requeues, task and summary cleanup, job rebuilds and thread conversion operate on intermediate state. Keep final constraints, foreign-key indexes, runner, ledger and fresh-install checks.
+- Needs a step first: back up each database and files, quiesce writers and queues, resolve holds and in-flight work, convert real data once and verify final records, identifiers, files and migration bookkeeping before switching.
+
+<!-- nearest known entries: T01-1, T02-1, T01-4, T02-2; places not in those: migrations/0002_one_digest.sql:97-107, migrations/0002_one_digest.sql:141-161, migrations/0002_one_digest.sql:204-218; places in no known entry at all: migrations/0002_one_digest.sql:97, migrations/0002_one_digest.sql:141, migrations/0002_one_digest.sql:204 -->
+### H10-2 One-time library conversions
+- Kind: removal
+- Retire the migration chain that creates the earlier library and then converts it, including the old percentage, Digest, Reddit and bot work fixtures.
+- Places: `migrations/0000_library.sql:48,140,265,603,699,744`, `migrations/0002_one_digest.sql:7,97-107,141-161,204-218`, `test/one-digest-migration.test.ts:22-39,65`, `docs/architecture/database-and-search.md:34` (numbered example).
+- Proof: A baseline can create the final schema of 0000 through 0008 directly. These updates, drops and the test of moving old rows have no input on that path. Keep the runner, current schema tests and protections against migrating during Restore.
+- Needs a step first: Follow `roadmap.md:7`. Stop old writers, resolve open jobs and backups, convert each existing database once with the owner's approval, reconcile the ledgers and prove a new Export restores before retiring old copies.
+
+<!-- nearest known entries: T01-1, T15-2, T09-1, T23-8; places not in those: migrations/0006_tidy.sql:32, migrations/meta/_journal.json:1; places in no known entry at all: migrations/0006_tidy.sql:32, migrations/meta/_journal.json:1 -->
+### Q1-1 Intermediate databases
+- Kind: removal
+- Replace the nine migrations, intermediate snapshots and journal entries with one final baseline. Keep the runner, current triggers, virtual tables, identity and settings seeds.
+- Places: migrations/meta/_journal.json:1, migrations/0000_library.sql:13, migrations/0002_one_digest.sql:36, migrations/0006_tidy.sql:32, roadmap.md:7.
+- Proof: No current process uses intermediate job, provider or thread layouts. Proposal, merge, pin, topic page/check, log, vault, mirror, Reddit account/settings and OpenRouter transaction tables disappear at migrations/0002_one_digest.sql:109–145, both summaries, resurfaced_on, read_to_end and no_older_on at 204–220, catalog_version at migrations/0006_tidy.sql:80. Restore guards, Export retirement, change clearing, queue repairs and scope translation here serve prior builds (migrations/0007_agent_change.sql:1–13, migrations/0008_highlight_note.sql:1–7).
+- Needs a step first: With owner approval, back up each Instance and files, finish or recover Restores, drain or convert jobs, callbacks and copies, stop writers and convert from the actual revision. Preserve ids, dependencies, counters, permissions and files, reconcile migration records and retire incompatible runs. Verify populated upgrades on both targets, FKs, search and a fresh Export restored successfully before retiring old backups. Include the row conversions below.
+
+<!-- nearest known entries: T01-1, T09-2, T06-3, T15-2; places not in those: none; places in no known entry at all: none -->
+### Q10-8 Migration chain and temporary stores
+- Kind: removal
+- Collapse migrations 0000 through 0008 and their snapshots to one baseline. Include only the final schema, triggers, indexes and initial state.
+- Places: migrations/0000_library.sql:1, migrations/0002_one_digest.sql:1–11,38,62–107,109–147,149–218, migrations/0007_agent_change.sql:1, migrations/0008_highlight_note.sql:1, test/migration-fixtures.ts:17, test/one-digest-migration.test.ts:17, test/tidy-migration.test.ts:16, test/change-scope-migration.test.ts:10, test/highlight-note-migration.test.ts:16, test/daily-copy-races.test.ts:232, docs/architecture/database-and-search.md:34, roadmap.md:7.
+- Proof: 0002 already drops vault_settings, mirror_notes, mirror_files, proposals and its five detail tables, pins, disagreement_pins, merge_runs, topic_pages, topic_checks, log_entries, log_start, openrouter_connect_transactions, reddit_account and reddit_settings. It filters jobs and Providers, removes retired tasks and schedules, strips Summary and clears old Reddit content. No current feature needs the creation, indexes, change triggers, seeding or deletion of these tables on a fresh install. Keep both migration runners and current safety checks.
+- Needs a step first: obtain owner approval, back up each Instance, finish or cancel Restore, quiesce writers and queued work, convert populated databases and ledgers once on both targets, preserve ID high-water marks and verify fresh Export/Restore before retiring old copies. Revoke obsolete vault and Provider credentials at their issuers and configure a current Provider where needed.
+
+<!-- nearest known entries: T01-5, T02-4, R6-T13-2, T01-1; places not in those: none; places in no known entry at all: none -->
+### Q12-8 Default for Digests without from_comments
+- Kind: removal
+- Remove the SQL and schema default only. Give current test inserts explicit empty arrays.
+- Places: `migrations/0002_one_digest.sql:206`, `src/core/schema/digest-tables.ts:36-38`, `test/one-digest-migration.test.ts:57`, `test/digest-placed.test.ts:28`, `test/digest-state.test.ts:49`, `test/guarded-delete-writes.test.ts:73`, `test/made-picture.test.ts:151`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`.
+- Proof: The default supplies existing rows on ALTER. Both publication paths supply the list (`src/features/digest/core/fitted-digest.ts:90-91`, `src/features/digest/core/digest-publish.ts:78-82,108`, `src/features/digest/core/digest-writes.ts:22-35`). Restore checks the cell at `src/features/backup/core/restore-digest-cells.ts:28`.
+- Needs a step first: baseline step and update the partial inserts.
+
+<!-- nearest known entries: T01-4, T02-1, R5-T04-7, T01-1; places not in those: migrations/0002_one_digest.sql:210-218; places in no known entry at all: migrations/0002_one_digest.sql:210 -->
+### Q2-6 Reading percentage
+- Kind: removal
+- Retire reading_progress, its constraints and trigger references, backup exclusion and old progress fixtures along with the conversion to opened.
+- Places: `migrations/0002_one_digest.sql:210-218`, `src/core/schema/item-tables.ts:30,54,66`, `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`.
+- Proof: The migration sets opened for any recorded progress and clears the number. Current reading state uses opened. No new percentage enters through Restore either.
+- Needs a step first: Preserve opened for every old non-null percentage before dropping it.
+
+<!-- nearest known entries: T01-1, T02-6, T08-3, T10-13; places not in those: migrations/meta/_journal.json:1; places in no known entry at all: migrations/meta/_journal.json:1 -->
+### Q5-1 Nine migrations for one unreleased schema
+- Kind: removal
+- Replace the chain, intermediate schemas, conversions, migration-specific guards and journal entries with one current baseline and its snapshot.
+- Places: migrations/0000_library.sql:1 through migrations/0008_highlight_note.sql:11, migrations/meta/_journal.json:1, docs/architecture/database-and-search.md:34, roadmap.md:7.
+- Proof: The empty run creates and drops Reddit settings, proposals and other obsolete tables and rebuilds jobs twice. The revision bump in migrations/0002_one_digest.sql:95 invalidates no outstanding settings read on a new install. Keep singleton seeds, FTS, active guards, the runner and mismatch refusal (src/features/backup/core/restore-check.ts:52). Replace the doc's reference to 0008 with the actual precautions.
+- Needs a step first: With owner approval, finish or undo Restores, stop writers and queue consumers, reconcile open work and Exports, back up and convert both targets once including migration records, sequence marks, files, identities and search. Verify populated copies and restore a fresh Export before retiring old backups. Never drop a live parent table under cascades.
+
+<!-- nearest known entries: T01-1, R5-T29-114, R6-T29-103, T05-5; places not in those: none; places in no known entry at all: none -->
+### U5-4 Digest-to-Change scope conversion suite
+- Kind: removal
+- Remove the 0007 token rights matrix and conversion test.
+- Places: test/change-scope-migration.test.ts:10–41, `SCOPES`
+- Proof: The old `digest` right and the malformed examples test only what that SQL rewrite preserves or grants. Current access enforcement is tested separately in test/token-scopes.test.ts:162.
+- Needs a step first: Run and verify the rights conversion on every real database before retiring the chain.
+
+<!-- nearest known entries: T01-1, R6-T23-2, T01-3, T02-4; places not in those: none; places in no known entry at all: none -->
+### U5-5 Highlight note migration suite
+- Kind: removal
+- Retire the pre-note Highlight rows and 0008 conversion tests.
+- Places: test/highlight-note-migration.test.ts:16–64, `LIBRARY`, `HELD`
+- Proof: These compare pre-note rows, sequence and open Export across the addition of note columns. The baseline already has the columns. Keep actual note conflict and removal tests at test/highlight-note.test.ts:103,148.
+- Needs a step first: Resolve Restores and Exports and verify converted Highlights, notes and counters before retiring the chain.
+
+<!-- nearest known entries: T01-1, T06-3, T09-2, T08-3; places not in those: migrations/meta/0008_snapshot.json:1, migrations/meta/_journal.json:5; places in no known entry at all: migrations/meta/0008_snapshot.json:1, migrations/meta/_journal.json:5 -->
+### U6-1 Migration chain and instructions tied to it
+- Kind: removal
+- Replace the nine-step construction of a new library with the final baseline.
+- Places: `migrations/meta/_journal.json:5–65`, `migrations/0000_library.sql:1` through `migrations/0008_highlight_note.sql:1`, `migrations/meta/0008_snapshot.json:1`, `docs/architecture/database-and-search.md:34–35`, `roadmap.md:7–14`.
+- Proof: Empty storage has no rows to backfill or runs to terminate. `test/daily-copy-races.test.ts:232–237` explicitly applies the first two files. Retire that historical case and the instruction to copy 0008's preamble into the baseline. Keep the runner, final triggers and FTS, and safety checks for future migrations of populated databases (`docs/architecture/export-backup-and-restore.md:38`, `test/migration-fixtures.ts:68–72`).
+- Needs a step first: Back up every Instance and its files. Stop intake, settle jobs, Exports, partial Restores including failed ones and pending callbacks, then stop writers and consumers. Convert each database and ledger separately, compare rows, id counters, references, search and token budgets on both targets before switching.
+
+<!-- nearest known entries: T01-1, T08-7, T15-2, R2-T01-1; places not in those: migrations/0002_one_digest.sql:1-11, migrations/0002_one_digest.sql:13-91, migrations/0002_one_digest.sql:93-107, migrations/0002_one_digest.sql:149-202, migrations/0002_one_digest.sql:204-222; places in no known entry at all: migrations/0002_one_digest.sql:1, migrations/0002_one_digest.sql:13, migrations/0002_one_digest.sql:93, migrations/0002_one_digest.sql:149, migrations/0002_one_digest.sql:204 -->
+### Y03-1 One-Digest upgrade
+- Kind: removal
+- Fold the final schema into the new baseline. Retire this migration's transitional schema, data conversion and cleanup.
+- Places: `migrations/0002_one_digest.sql:1-11` Restore guard, Export invalidation, change log and job resets, `:13-91` jobs and settings rebuilds, `:93-107` language, revision, AI tasks, X verifications and schedules, `:109-147` obsolete tables and sequences, `:149-202` Reddit purge and X threads rebuild, `:204-222` summary, comment lines, progress, resurfacing, identity and search optimization.
+- Proof: Commit 71e9f1fc converted the former multi-feature library. A new database has no such records. Even the intermediate jobs CHECK omits today's tidy kind (`src/core/contract/job-contract.ts:7`). Preserve the runner, current constraints, sequence values on conversion, live triggers and initial language.
+- Needs a step first: With owner approval, finish or cancel outstanding Restores, settle Exports and jobs, stop writers, back up and convert each Instance once, verify saved data and rebase migration records. Verify a fresh Export restores before retiring the previous backup (`roadmap.md:7-14`).
+
+<!-- nearest known entries: T01-1, T23-8, T01-5, T02-4; places not in those: migrations/0005_search_vocab.sql:1; places in no known entry at all: migrations/0005_search_vocab.sql:1 -->
+### Y07-1 Separate vocabulary migration
+- Kind: removal
+- Fold the CREATE into the baseline after search_words. Retire only the numbered step.
+- Places: migrations/0005_search_vocab.sql:1
+- Proof: Fresh storage needs the final schema directly. The near-match query reads term and doc from this virtual table at src/features/item/core/search-near.ts:80–87.
+- Needs a step first: Stop writes, back up and convert each populated Instance and its migration ledger once. Verify word and near-match searches on both targets.
+
+<!-- nearest known entries: T01-1, T04-5, T01-3, T05-3; places not in those: migrations/0003_passkeys.sql:1, migrations/0003_passkeys.sql:11, migrations/0003_passkeys.sql:12; places in no known entry at all: migrations/0003_passkeys.sql:1, migrations/0003_passkeys.sql:11, migrations/0003_passkeys.sql:12 -->
+### Y18-1 Separate passkey migration
+- Kind: removal
+- Fold the two tables and unique index into the single baseline. Retire only the separate migration and its journal and snapshot entries.
+- Places: migrations/0003_passkeys.sql:1,11,12
+- Proof: 94d0bedd added only DDL. Credential lookup, counter checks and replay prevention use these objects today (src/features/access/core/passkeys.ts:24,104,161,190).
+- Needs a step first: Obtain owner approval, stop writers, finish or cancel open Exports and Restores, and convert each actual database and ledger once. Preserve credentials, counters, sequences and spent challenges outside the library Export. Verify a fresh Export restores before retiring the previous copy (roadmap.md:7).
+
+<!-- nearest known entries: R6-T01-3, R4-T31-10, R5-T04-103, R5-T26-6; places not in those: src/features/backup/core/restore-unit.ts:59; places in no known entry at all: src/features/backup/core/restore-unit.ts:59 -->
+### Y40-10 Previous clock value after a successful fence
+- Kind: removal
+- Remove the seenAt alternative of Math.max.
+- Places: src/features/backup/core/restore-unit.ts:59 unitFence
+- Proof: Lines 41–46 already throw or return unless sentAt is at least 2000 ms beyond seenAt. src/features/backup/core/restore-files.ts:52–63 serializes calls through a promise chain. Undo calls once before deletion (src/core/stored-files/file-removal.ts:78). Keep the clock and deadline refusals.
+- Needs a step first: none
+

@@ -1,0 +1,177 @@
+### Q13-1 Bot address exception
+- Kind: removal
+- The agent rules shelter three old paths for the installed bot.
+- Places: AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, roadmap.md:27, src/http/app.ts:15–28 (BOT_ADDRESSES and servedPath), src/targets/node/index.ts:22, bot/scripts/threadsift.sh:31–37.
+- Proof: Move check, search, save, topics and bookmarks-send to /api/v1/items, /api/v1/topics and /api/v1/items/batch (fc8e5564). Without the remap ordinary /api/* refusal applies. Keep private routes. Qualify the same doc’s OpenAPI claim since src/http/served-document.ts:84–89 excludes the bot’s marker, callbacks and install report.
+- Needs a step first: Tag and install the new script, update callers, finish pending calls and reload old tabs before removing both routers’ remap.
+
+### Q13-2 Tidying sent as proposals
+- Kind: removal
+- The installed skill expects the deleted feature name.
+- Places: docs/architecture/ai-tasks-and-providers.md:36, roadmap.md:27, bot/skills/threadsift/SKILL.md:61, src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38.
+- Proof: src/core/compose/bot-kinds.ts:10–15 registers tidy. Only kindForBot turns it into proposals on delivery and retrieval.
+- Needs a step first: Settle old tasks, pause wakes and install a skill accepting tidy together with the Instance. Confirm it was saved because a routine can only stage it.
+
+### Q13-3 Three retired task kinds
+- Kind: removal
+- Drop topic_overview, topic_proposals and disagreement_proposals from the bot instructions.
+- Places: bot/skills/threadsift/SKILL.md:61, roadmap.md:27.
+- Proof: f83b25e0 and ccddf067 removed weekly jobs and Topic overviews. Neither the work registry (src/core/compose/bot-kinds.ts:10) nor kindForBot, samples or intake produce them.
+- Needs a step first: Finish old tasks and queued webhook deliveries and update the installed skill.
+
+### Q13-4 Digest example
+- Kind: removal
+- Remove the summary property in the bot’s JSON example.
+- Places: bot/skills/threadsift/SKILL.md:121, roadmap.md:27.
+- Proof: 71e9f1fc removed Summaries. Neither supplied nor model Digests define it (src/core/contract/digest-schema.ts:27–40, src/core/contract/digest-text.ts:38–41). Ordinary unknown-key handling suffices.
+- Needs a step first: none. Refresh hashes and ship the skill with the bot release.
+
+### Q13-5 Old search interpretation
+- Kind: removal
+- Retire advice to describe every returned Item as a match without checking search.close.
+- Places: bot/skills/threadsift/SKILL.md:140, roadmap.md:27.
+- Proof: src/core/contract/search-contract.ts:25–37 allows only close matches when no Item has all words. Keep showing these results but identify them as suggestions.
+- Needs a step first: none. Update the installed skill.
+
+### Q13-6 Throwaway Digest for release wakes
+- Kind: removal
+- Replace the sample task used solely to trigger updates. Keep release notifications and Provider verification.
+- Places: roadmap.md:26, bot/README.md:19,29, bot/skills/threadsift/SKILL.md:44,55,180, bot/scripts/threadsift.sh:514,960, src/features/ai/core/bot-release-wake.ts:24–70, src/features/ai/core/bot-task-start.ts:44, src/core/schema/ai-task-tables.ts:7,30–38, src/core/ai-tasks/ai-task-lifecycle.ts:148, test/bot-release-wake.test.ts:15.
+- Proof: Ping exits before automatic update. checkRelease sends a Digest for a lower reported release to force that path. After ping can check for updates, no AI answer is needed. Preserve release availability checks, dispatch deduplication and retry limits.
+- Needs a step first: Implement ping handling and verify the installed Bot reports that release. Settle old wakes and convert needed dispatch records before retiring release-wake and its release field.
+
+### Q13-7 Old-client advice in the TypeScript skill
+- Kind: removal
+- Drop blanket advice to ignore unknown wire fields to keep older clients working.
+- Places: .claude/skills/typescript-best-practices/references/patterns.md:294.
+- Proof: The stated purpose conflicts with AGENTS.md:46. Preserve boundary checks and tolerance needed by external inputs.
+- Needs a step first: none
+
+### Q13-8 Blanket JSON versioning advice
+- Kind: removal, my choice
+- Remove the unconditional versioned-blob prescription, keeping parse failure handling.
+- Places: .claude/skills/typescript-best-practices/references/patterns.md:295.
+- Proof: It recommends a discriminator even without a mismatch check. Settings use actual choices (design/system/settings.ts:30–54). Removing the instruction loses a ready discriminator for future conversions. Keep explicit mismatch refusals.
+- Needs a step first: none
+
+### Q13-9 Reading-progress exception
+- Kind: removal
+- Retire the directive to keep items.reading_progress and the rules accommodating it.
+- Places: docs/architecture/database-and-search.md:38, tools/checks/writes/derived-rows.ts:320 (SOURCE_OF_NOTHING), src/core/schema/item-tables.ts:30–32,54,66, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, test/restore-row-rules.test.ts:28–29.
+- Proof: migrations/0002_one_digest.sql:210–212 transfers progress to the read mark and clears it. Remove both related checks and exemptions in the baseline. Keep opened and its revision exception and the cascade warning.
+- Needs a step first: Preserve existing opened and started marks during conversion and verify dependent rows. Avoid dropping a referenced live table.
+
+### Q13-10 Reddit comment CHECK exemption
+- Kind: removal
+- Drop the clause retaining Reddit in the thread_comments source constraint. Narrow it to X.
+- Places: docs/architecture/database-and-search.md:38, src/core/schema/thread-tables.ts:41,63, migrations/0000_library.sql:744.
+- Proof: THREAD_SOURCES is X alone (src/core/contract/item-contract.ts:14). migrations/0002_one_digest.sql:153 removes Reddit comments. Current Reddit Items and manually pasted text need no Reddit thread rows (docs/architecture/fetchers.md:33–34).
+- Needs a step first: Reconcile old Reddit data and preserve annotations during authorized conversion. Verify no remaining Reddit comment rows.
+
+### Q13-11 Migration chain and copied transition recipe
+- Kind: removal
+- Retire the rule to copy four statements from 0008 into each migration along with incremental 0000–0008 history.
+- Places: docs/architecture/database-and-search.md:34, docs/architecture/export-backup-and-restore.md:38, migrations/0008_highlight_note.sql:1–7, migrations/meta/_journal.json:1, roadmap.md:7–12.
+- Proof: The template checks a prior Restore, ends prior Exports and jobs and empties library_changes. A fresh baseline lacks even those tables at its start. Keep final schema, seeds, triggers, journal, snapshot, both runners and conversion safeguards.
+- Needs a step first: Obtain approval, back up each Instance, finish or safely cancel outstanding Restores including failed writes, settle Exports and jobs, stop writers and convert data and ledgers once. Verify a fresh Export restores before retiring prior recovery material.
+
+### Q13-12 Pinned pre-Digest recovery procedure
+- Kind: removal
+- Retire sha-0bc2eac0… container and corresponding Worker instructions and the promise of automatic in-place conversion.
+- Places: docs/guides/self-hosting.md:167, docs/architecture/export-backup-and-restore.md:36.
+- Proof: The recipe relies on migrations/0002_one_digest.sql:1 and following conversions. A fresh baseline cannot upgrade that data. Keep matching-layout validation (src/features/backup/core/restore-check.ts:50–55), empty-target and bucket timing advice.
+- Needs a step first: Recover or convert needed archives with matching builds, verify fresh backups and retain recovery materials until confirmed.
+
+### Q13-13 Pre-passkey rollback warning
+- Kind: removal
+- Retire manual passkey purge advice specific to rolling back before passkeys existed.
+- Places: docs/architecture/access-owner-login-agent-tokens.md:24.
+- Proof: 94d0bedd introduced passkeys. Current key activation calls removeAllPasskeys (src/features/access/core/owner-keys.ts:234, src/features/access/core/passkeys.ts:52–53).
+- Needs a step first: Rule out rollback to those builds and resolve any passkeys surviving historical key rotation.
+
+### Q13-14 Retired Cloudflare deployer
+- Kind: removal
+- Remove the claim that pnpm run deploy must create D1 before deployment to migrate it.
+- Places: docs/architecture/one-codebase-two-install-targets.md:33.
+- Proof: b51bfc0e retired the custom deployer. package.json:14 runs cf deploy --force, cloudflare.config.ts:34 declares the binding and src/targets/worker/handlers.ts:32 calls migrate. The separate live job checks for an existing database (tools/live-deploy.sh:45–54).
+- Needs a step first: none
+
+### Q13-15 Nonstandard D1 and R2 names
+- Kind: unsure
+- THREADSIFT_DATABASE and THREADSIFT_BUCKET also bridge installations made by the removed Wrangler deployer.
+- Places: cloudflare.config.ts:20–21, docs/guides/self-hosting.md:234.
+- Proof: d912940c removed the Wrangler transition guide that used both overrides. Standard installs name resources after the Worker (docs/guides/self-hosting.md:177), but checkout installs can choose custom names or reuse existing resources today.
+- Needs a step first: Verify custom naming requirements and all actual bindings. Preserve access to existing data and files or a wrong binding can present an empty library.
+
+### Q13-16 Missing workflow bootstrap
+- Kind: unsure
+- The guide tells an owner to copy the upstream update workflow into an existing GitHub copy that lacks it.
+- Places: docs/guides/self-hosting.md:242, .github/workflows/update-from-upstream.yml:1–19.
+- Proof: Current source already includes it. A copy predating the workflow could need this, but the tree does not establish that every Cloudflare import preserves workflow files.
+- Needs a step first: Check a fresh button-created copy and confirm the workflow exists on owner copies using automatic updates.
+
+### Q13-17 Wrangler directory exclusions
+- Kind: unsure
+- Git and image ignore lists still name .wrangler alongside .cloudflare.
+- Places: .gitignore:21, .dockerignore:20.
+- Proof: 10a9d8e9 retired wrangler.jsonc. Smoke and Worker tests explicitly use .cloudflare (playwright.config.ts:73,99, vitest.worker.config.ts:12). Dependencies could still create .wrangler.
+- Needs a step first: Check a clean cf development, build and test cycle and protect existing local state. Retain exclusions until then.
+
+### Q13-18 Daily copies during deployment overlap
+- Kind: removal
+- Retire the database-versus-running-build guard and its documented requirement only when deployment overlap ends.
+- Places: docs/architecture/module-rules.md:54, docs/architecture/database-and-search.md:44–46, src/features/backup/core/daily-copy-rules.ts:14, src/features/backup/core/daily-copy.ts:73, src/features/backup/core/copy-upload.ts:48, test/daily-copy-races.test.ts:205.
+- Proof: The test injects a future migration while uploading. The guard keeps an old Worker from starting a copy or marking it good against the next schema. tools/live-deploy.sh:54–56 creates this window. Keep ready/open, bucket and library checks.
+- Needs a step first: Stop requests, scheduled and queue writers and drain uploads before migration. Resume only on the matching build and prevent incompatible rollback. Otherwise retain this guard.
+
+### Q13-19 Daily copy layout fingerprint
+- Kind: removal, my choice
+- Remove distinctions between nonempty copy layouts. Preserve the fact that a copy predates a Restore.
+- Places: docs/architecture/export-backup-and-restore.md:26, src/features/backup/core/export-format.ts:137, src/features/backup/core/daily-copy-rules.ts:12–17,35, src/features/backup/core/daily-copy.ts:75, test/daily-copy.test.ts:97, test/daily-copy-races.test.ts:187.
+- Proof: One build produces one hash. Different nonempty hashes force a fresh backup on change and prevent finishing another build’s copy. Losing that automation requires refreshing backups after layout changes. The empty marker remains essential in src/core/export-runs/export-state.ts:115 and src/features/backup/core/daily-copy-status.ts:44.
+- Needs a step first: Prevent overlap, settle open copies, mark incompatible ones stale, preserve retention and verify a restorable copy of each converted library.
+
+### Q13-20 Automatic reactivation of previous live Worker
+- Kind: removal, my choice
+- The deployment records an earlier version and restores it automatically after a failed deploy or health check.
+- Places: tools/live-deploy.sh:19–31,49,68–94, docs/architecture/ci-releases-and-rollback.md:193, docs/architecture/decisions-and-evidence.md:104, .github/workflows/gate.yml:230–234.
+- Proof: 5266bb0e added automatic recovery. Captured deployment, message comparisons, ledger time and restore call exist for this recovery. Removing it loses fast rollback even for compatible schemas. Keep build, database existence, deployment, health checks and failure reporting. Never strip safety checks while retaining rollback.
+- Needs a step first: Choose forward repair or manual recovery for deployment failure and prevent old Workers from continuing against a changed schema.
+
+### Q13-21 Reverse migration tooling and rollback floor
+- Kind: removal, my choice
+- Retire rollback-specific SQL rehearsal and instructions if no earlier binary is a supported recovery target.
+- Places: tools/checks/migration-dry-run.ts:20,76,88,104, tools/checks/migration-compare.ts:177–209, docs/architecture/ci-releases-and-rollback.md:73,141,179–192.
+- Proof: Only --rollback runs rolledBack to prove the old schema, rows, counters and ledger can be recovered. The rollback floor identifies compatible older builds. Removing these loses tested downgrade guidance. Forward migration rehearsals, backup recovery, WAL precautions and release notes remain useful.
+- Needs a step first: Retain a verified recovery route for conversion and confirm downgrades are out of scope.
+
+### Q13-22 Patch-release schema freeze
+- Kind: removal, my choice
+- The release tool enforces migration compatibility with the last stable patch line.
+- Places: tools/release.ts:44–66,116–121,164–175, tools/release-git.ts:105, docs/architecture/ci-releases-and-rollback.md:146.
+- Proof: The migration diff veto protects followers of moving minor image tags from a schema change between patches. Dropping it loses that future guarantee. Keep version ordering, first-release checks, release planning and tag publication.
+- Needs a step first: Decide whether the moving patch channel should still promise migration-free upgrades. Retain enforcement if so.
+
+### Q13-23 First Chrome review scenario
+- Kind: removal
+- Retire the prediction that 0.9.0 review might need cancelling for 1.0.0.
+- Places: docs/architecture/ci-releases-and-rollback.md:163,168.
+- Proof: The same document records the subsequent 0.9.1 submission. tools/extension-chrome-upload.ts:124–135,218 cancels any verified older pending review, independent of those two versions. Keep that general rule and the pre-v1 upload path.
+- Needs a step first: none for generalizing the example. No live store state inferred.
+
+## Looked old but stays
+- tools/checks/automation.ts:126 and test/check-automation.test.ts:79 prevent changing real data before a build that may fail, even during a stopped conversion.
+- src/targets/worker/migrate.ts:66 orders dependent migrations. The runner and lint exception stay even with one baseline.
+- tools/bot-release.sh:17–35,55–57,242–252 and docs/architecture/extension-and-threadsift-bot.md:29,35 protect distinct bootstrap and update file sets. A missing manifest fails comparison.
+- docs/architecture/extension-and-threadsift-bot.md:3,37 and bot/scripts/threadsift.sh:58–59 describe current sentence matching and the host’s staged-skill constraint.
+- docs/guides/self-hosting.md:179 covers a fresh install that leaves the dashboard default unchanged (README.md:105).
+- src/features/backup/core/restore-check-unit.ts:31–37 and src/features/backup/core/restore-phase.ts:35–48 reject mismatched input. Keep refusal and safe handling of interrupted work.
+- design/system/settings.ts:30–54 and tools/theme-script.ts:19 handle missing or damaged browser state and current choices without old Style aliases.
+- docs/architecture/ai-tasks-and-providers.md:34 and GLOSSARY.md:107,171 explain current naming and behaviour. Neither supports Pins or Proposals.
+- .claude/settings.json:20–25 and .mcp.json:5 concern external X documentation, independent of the retired Threadsift MCP connection.
+- .agents/setup:24 and .agents/resume:11 refresh development tools and restore the shell after an orb restart.
+
+## Covered
+At d87f10a4efd9d31225bddd3fbb5e70bf36aca144 I inventoried paths including hidden files. I searched release, deploy, image, update and store workflows and actions, root configs, package and environment files, hooks, tools including checks, lint and its exceptions, design settings and styles, agent files, guides, architecture and root docs, bot, Extension and API skill text. I cross-checked literal check paths and backticked doc names against the tree, followed candidates into code and tests, and used local history and changelogs as evidence. Historical changelog entries are excluded from removals.
+
+Coverage was by text, symbol and history searches with focused reads, not a sentence-by-sentence or rendered asset review. No build, external service, install, live data or store was inspected. A combined search was truncated and repeated in narrower groups. A read-only heredoc failed and was rerun inline. A guessed backup-thread glob missed, then I located the registered tables in src/features/backup/core/backup-tables.ts:36–37. Q13-15 through Q13-17 remain uncertain.

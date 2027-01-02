@@ -1,0 +1,224 @@
+<!-- nearest known entries: T30-12, R5-T23-14, R5-T01-7, R1-T22-1; places not in those: none; places in no known entry at all: none -->
+### Y10-8 Unused readyExport deadline
+- Kind: removal
+- Retire the optional second argument and forward only the instance to stoppedExport.
+- Places: test/export-restore-fixtures.ts:138–141.
+- Proof: Commit 7091034e added the override and 28bc8046 removed the two-minute call. Every current readyExport fixture call passes one argument. Keep stoppedExport's override at line 130 for test/export-change-run.ts:58.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T02-21, R5-T10-20, R5-T11-9; places not in those: none; places in no known entry at all: none -->
+### Y18-12 Optional device injection in the passkey fixture
+- Kind: removal
+- Remove the unused caller-supplied device alternative of added and create the device locally.
+- Places: test/passkeys.test.ts:73-76
+- Proof: All nine calls at lines 111,129,141,148,170,212,233,278,295 omit the argument. Tests needing a specific device use add directly. Keep that lower-level helper.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-14, R5-T22-9, T29-2, R5-T28-10; places not in those: test/opening-reads.test.ts:166; places in no known entry at all: test/opening-reads.test.ts:166 -->
+### Y21-1 Pre-passkey signed-out session fixture
+- Kind: removal
+- Replace the old response with one containing `passkey: false`. Keep the test for dropping the list.
+- Places: test/opening-reads.test.ts:149,166
+- Proof: 94d0bedd made the boolean required at src/core/contract/access-wire.ts:24. The server supplies it at src/features/access/core/owner.ts:65. With it missing, web/src/data/access-api.ts:75 fails parsing, web/src/app/use-session-view.ts:25-26 returns UNREACHABLE and line 49 drops the list anyway. The request count alone cannot distinguish that from sign-out.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-15, R5-T27-20, R5-T21-14, R5-T24-5; places not in those: none; places in no known entry at all: none -->
+### Y21-12 Child proxy address override
+- Kind: removal
+- Remove the unused argument for supplying a separate address list to childNetworkEnvironment. Keep the system address lookup.
+- Places: tools/checks/host-reach.ts:13-14
+- Proof: The only call at tools/checks/test-network-guard.ts:69 passes no arguments. test/network-guard.test.ts:90-100 injects addresses into reachOfHost, which still needs that option and passes it to reachOfAddress.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T30-102, R5-T05-3, R5-T05-7, R5-T07-4; places not in those: tools/release.ts:199; places in no known entry at all: tools/release.ts:199 -->
+### Y22-17 Missing positional after count check
+- Kind: removal
+- The command === undefined alternative is dead after the length test.
+- Places: tools/release.ts:199–206
+- Proof: tools/release-versions.ts:22–27 uses Node parseArgs with string positionals. A single positional supplies a string, including when empty. Keep the count check and tag validation.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T30-1, R5-T22-1, R5-T30-3, R5-T10-130; places not in those: test/instance-session.ts:15; places in no known entry at all: test/instance-session.ts:15 -->
+### Y23-17 Empty cookie pair after matching the session prefix
+- Kind: removal
+- Drop the empty-string fallback for the first split component.
+- Places: test/instance-session.ts:15–23.
+- Proof: A matching header starts with the cookie name and equals sign. Splitting it at semicolons always yields a first string. Keep both no header and an explicitly cleared cookie.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-15, T11-1, T25-13, R2-T23-3; places not in those: src/features/item/core/thread-store.ts:21-31; places in no known entry at all: src/features/item/core/thread-store.ts:21 -->
+### Y27-7 Stored mode on commentReadable
+- Kind: removal
+- Remove the rule parameter of commentReadable and the unused default rule of keptByDigest. Keep explicit stored mode on keptByDigest.
+- Places: src/features/item/core/thread-store.ts:21-31,36-40
+- Proof: All readability queries use current coverage (src/features/item/core/thread-read.ts:37,51, src/features/item/core/search-comments.ts:23, src/features/item/core/shown-text.ts:56). Every keptByDigest call supplies a rule, including the internal call at line 40. The stored read at src/features/item/core/thread-read.ts:127 bypasses commentReadable and uses the kept flag alone. Thus covered can use current generation unconditionally.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T02-3, T10-9, T23-4; places not in those: none; places in no known entry at all: none -->
+### Y29-5 Topic overview answer override
+- Kind: removal
+- Remove the optional model answer in readAndDigested and use repeating directly.
+- Places: test/x-removed-copies.test.ts:197,201
+- Proof: ccddf067 added the override to suppress a reply in a later Digest while an older Topic overview retained it. 71e9f1fc deleted that case. Both surviving calls at lines 368 and 400 pass only t.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T23-14, R5-T04-120, R5-T10-20; places not in those: none; places in no known entry at all: none -->
+### Y29-7 CLI fixture for signalled exits and stdout
+- Kind: removal
+- Drop the local finished helper's null exit code option and third parameter. Keep stdout as an empty string on ExitedEnd.
+- Places: test/cli-sign-in.test.ts:21–25,34–43
+- Proof: c8dedb30 removed the Grok CLI examples and 28bc8046 removed the remaining null and custom stdout calls. Every case supplies a numeric code and stderr only. src/targets/node/codex-protocol.ts:225 reads those two fields. Real processes can still end by signal.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T19-10, R5-T23-14, R5-T23-126; places not in those: none; places in no known entry at all: none -->
+### Y29-8 X fixture timestamp override
+- Kind: removal
+- Drop the unused createdAt option and retain its fixed value as created_at.
+- Places: test/x-api-fixtures.ts:18,33,59
+- Proof: None of the post callers in test/x-api-map.test.ts:28, test/x-api-room.test.ts:41, test/x-api-stored.test.ts:15, test/x-paid-read-once.test.ts:65, test/owed-reads.test.ts:28 or test/x-removed-copies.test.ts:123 provides a different timestamp.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T23-3, R5-T02-21, R5-T08-16; places not in those: none; places in no known entry at all: none -->
+### Y29-9 X fixture pagination
+- Kind: removal
+- Drop searchPage's third argument and conditional meta.next_token construction.
+- Places: test/x-api-fixtures.ts:90–97
+- Proof: test/x-api-map.test.ts:143,151 and test/x-removed-copies.test.ts:120 supply data or data and users. test/x-api-room.test.ts:36, test/owed-reads.test.ts:45 and test/x-paid-read-once.test.ts:64,95,176 supply empty arrays. No caller sends a token. Keep real X pagination.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T05-16, R5-T19-10, R5-T02-20; places not in those: none; places in no known entry at all: none -->
+### Y29-10 Unused quote lookup builder
+- Kind: removal
+- Drop reads' quotes option and mapping, leaving quoteLookups empty initially.
+- Places: test/x-api-fixtures.ts:130,133,143
+- Proof: test/x-api-map.test.ts:76,91,139 are the only calls. The quote cases set both quotesAsked and quoteLookups directly at lines 102–112 and 124–130. Keep post's independent quoted reference.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T05-16, R5-T08-17, R5-T10-130; places not in those: none; places in no known entry at all: none -->
+### Y29-11 Search size override
+- Kind: removal
+- Drop the optional size input in reads, keeping size 100 on its resulting search rows.
+- Places: test/x-api-fixtures.ts:135,144–147
+- Proof: Only test/x-api-map.test.ts:139–161 supplies searches. Neither entry sets size. minLikes varies and stays.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T30-1, T01-4, T10-7, R5-T10-114; places not in those: src/features/related/core/related-kind.ts:40; places in no known entry at all: src/features/related/core/related-kind.ts:40 -->
+### Y29-12 Related pick's duplicate source revision
+- Kind: removal
+- Stop storing the source Digest ID a second time as input_revision for related_pick only.
+- Places: src/features/related/core/related-kind.ts:40–46
+- Proof: versionsHold checks the source and candidates in context at src/features/related/core/related-input.ts:42–57. The separate column is read for Digest cleanup and X intake at src/core/ai-tasks/ai-task-text.ts:22–30 and src/features/x/core/x-intake-writes.ts:36. 28bc8046 removed the Related assertion. test/related-pick-tasks.ts:11,20 still selects it but test/related-jobs.test.ts:65–68 only checks state and refusal.
+- Needs a step first: Allow absence for Related in the shared task writers and schema during the baseline conversion (src/core/schema/ai-task-tables.ts:15 requires a value today). Preserve active task context and revisions for kinds that read them.
+
+<!-- nearest known entries: T30-12, R5-T03-7, R5-T07-11, R5-T10-10; places not in those: none; places in no known entry at all: none -->
+### Y30-6 Unused smoke navigation helper
+- Kind: removal
+- Remove the smoke helper jumpToComments and its COMMENTS_TITLE import.
+- Places: smoke/screen-checks.ts:3,35–38.
+- Proof: 344f84bf removed the callers in reader-arrival-flow and reader-side-flow. No remaining import of screen-checks uses this function. The Reader calls its own implementation (web/src/reader/ReaderMore.tsx:9,26), and tools/readme-images/capture.ts:44 checks a shot option.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R1-T25-3, R2-T30-1, T13-3; places not in those: none; places in no known entry at all: none -->
+### Y30-11 Unused supplied Digest count in the Item fixture
+- Kind: removal
+- Drop the supplied count subquery and schema member from itemRow.
+- Places: test/x-intake-rows.ts:27,34.
+- Proof: test/x-intake-answer.test.ts:41–48, test/x-intake-stale.test.ts:55–60 and test/x-verify-job.test.ts:72–74,89–91,136 use only reason, fetch_result and generation. Counting rows always produces a number regardless of presence. The supplied Digest itself is checked at test/x-intake-answer.test.ts:77–92.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R1-T14-1, R5-T01-7, R5-T10-117; places not in those: none; places in no known entry at all: none -->
+### Y31-10 Unused bot test environment override
+- Kind: removal
+- Drop the third parameter of ScriptWorld.opened and use this.env() directly.
+- Places: test/bot-script-world.ts:104-111
+- Proof: Every call in test/bot-script-tasks.test.ts:40-47,64,83,167 supplies only task and kind. Other script helpers still need alternate credentials and addresses.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T02-115, R5-T02-12, R6-T25-9; places not in those: none; places in no known entry at all: none -->
+### Y31-11 Bodyless guarded-delete fixture
+- Kind: removal
+- Remove the null default on sent's body parameter.
+- Places: test/guarded-delete-writes.test.ts:28
+- Proof: The only calls at lines 52,61,65 supply Note data, a Highlight or a noteRevision. Even DELETE supplies a body.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T10-126, R5-T21-1, R5-T21-14; places not in those: none; places in no known entry at all: none -->
+### Y33-6 Missing bot read expectation after an assertion
+- Kind: removal
+- Remove the undefined alternative in `READS[name]?.says`.
+- Places: `test/bot-script-tasks.test.ts:98` (`writtenBy`).
+- Proof: Both calls at lines 120–121 use the same name just checked by `assert.ok(expected)` at line 118. The local constant table never changes. Pass the checked expectation through and retain the assertion for newly added commands.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T30-110, R5-T08-12, R5-T12-7, R5-T19-1; places not in those: test/joined-post.test.ts:78; places in no known entry at all: test/joined-post.test.ts:78 -->
+### Y38-15 Missing parse root in the joined-post test
+- Kind: removal
+- Replace the fallback to an empty list for a missing root or its children with an assertion.
+- Places: test/joined-post.test.ts:78,82.
+- Proof: src/core/kernel/markdown-images.ts:86-89 parses Markdown into a root with children. src/core/contract/tree-nodes.ts:10-14 always visits that root first. Even an empty document has a children array. Keep the recursive leaf default at line 54.
+- Needs a step first: none.
+
+<!-- nearest known entries: T30-12, T18-1, R1-T22-1, T26-6; places not in those: none; places in no known entry at all: none -->
+### Y41-2 Batch helper headers
+- Kind: removal
+- Drop the local helper's extra headers parameter and forwarding.
+- Places: test/batch.test.ts:22-23 (`batch`)
+- Proof: All calls at lines 35, 38, 80, 106, 186 and 203 supply only a body. The fourth argument at test/instance.ts:222-227 already defaults to the same empty record.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T30-103, R5-T26-8, R5-T10-17, R5-T23-7; places not in those: none; places in no known entry at all: none -->
+### Y41-9 Empty paragraph defaults
+- Kind: removal
+- Drop both empty-string defaults from the saved-page smoke fixture.
+- Places: smoke/saved-page-flow.ts:32-36,129 (`PARAGRAPHS`)
+- Proof: The private array always starts with two literal sentences and is never mutated. Use a constant tuple to retain type safety. Empty strings would weaken the assertions at lines 139, 146 and 150.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-4, T17-1, R5-T30-4, R2-T16-2; places not in those: none; places in no known entry at all: none -->
+### Y41-14 Sample Digest sent to wake an older bot
+- Kind: removal
+- Retire the special release-wake purpose and its release field when the bot can update on a ping.
+- Places: src/features/ai/core/ai-task-writes.ts:12-18,24 (`TaskPurpose`, `NewTask`)
+- Proof: src/features/ai/core/bot-release-wake.ts:47-67 dispatches the sample only for a reported lower release. src/features/ai/core/bot-task-start.ts:46 labels it separately from actual work and verification. roadmap.md:26 identifies the replacement. Removing it alone would strand idle older bots.
+- Needs a step first: implement update on ping and install the new bot and skill everywhere. Confirm the reported version, stop dispatch, drain or close outstanding wakes and reconcile persisted release-wake rows before narrowing the schema. Keep ordinary verification and update delivery.
+
+<!-- nearest known entries: T30-4, R5-T30-9, T16-5, R2-T30-1; places not in those: test/write-order.test.ts:27-36; places in no known entry at all: test/write-order.test.ts:27 -->
+### Y42-2 Completed HTTP task in the X withdrawal fixture
+- Kind: removal
+- Replace the fixture's `http` executor, retained prompt and retained answer with a completed CLI work task (`cli`, empty inputs, null result). Keep the deletion assertions.
+- Places: test/write-order.test.ts:27-36.
+- Proof: d912940c put `http` here when removing the Digest task pointer. The two writers now allow only CLI with empty text or Grok Bot (src/features/ai/core/ai-task-writes.ts:20-25). Completion clears the text and result (src/core/ai-tasks/ai-task-lifecycle.ts:69-76,181-186). Withdrawal deletes by Item id alone (src/core/digest-state/digest-withdraw.ts:28).
+- Needs a step first: none for the fixture.
+
+<!-- nearest known entries: T30-12, R1-T22-1, R5-T23-14, T23-4; places not in those: test/instance.ts:285-291; places in no known entry at all: test/instance.ts:285 -->
+### Y42-3 Test timeout override lost its caller
+- Kind: removal
+- Drop the optional `deadlineMs` argument and its forwarding in `Instance.settledItem`.
+- Places: test/instance.ts:285-291.
+- Proof: 28bc8046 deleted the call with `FETCH_DEADLINE_MS`. Every current call passes only the id. The ordinary timeout still comes from test/library-fixtures.ts:90.
+- Needs a step first: none.
+
+<!-- nearest known entries: T30-12, T30-15, R5-T07-8, R5-T05-15; places not in those: none; places in no known entry at all: none -->
+### Y52-21 Removed Item promotion fixture inputs
+- Kind: removal
+- Drop Case.script, its empty suffix and Seeded.beside with the unused second address.
+- Places: test/item-writers-neighbour.test.ts:42,48,189,196,209
+- Proof: f83b25e0 and 623d12bd removed the cases supplying SQL and the last promotion using the other address. No case at lines 79–150 supplies script or reads beside. Keep FULL, the second id and the untouched-neighbour assertion.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, R5-T11-8, R5-T04-110, R5-T10-4; places not in those: none; places in no known entry at all: none -->
+### Y52-23 Unused job id projection
+- Kind: removal
+- Remove the selected id and its fixture schema field, preserving ORDER BY id.
+- Places: test/related-jobs.test.ts:32–42
+- Proof: The local result is consumed only for the ordered kinds and Digest state. SQLite can order by the unprojected id. The pre-Provider job check still matters for current libraries.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T30-3, R2-T10-4, R5-T04-118, R5-T05-4; places not in those: smoke/x-live-flow.ts:78; places in no known entry at all: smoke/x-live-flow.ts:78 -->
+### Y55-10 Null paragraph text in live smoke
+- Kind: removal
+- Drop the nullish empty-string alternative on textContent.
+- Places: smoke/x-live-flow.ts:78–86.
+- Proof: Missing paragraphs already return null. The selected p is an Element whose installed LinkeDOM getter always returns a string via join, including for no text (package.json:44, node_modules/linkedom/esm/interface/element.js:184–193).
+- Needs a step first: none.
+

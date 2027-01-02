@@ -1,0 +1,36 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 2
+
+# T09 Daily copy: hunt round 7
+
+Checked at d87f10a4 by reading the code. Nothing was run for this theme.
+
+## Covered
+- H05-17 -> T09-1 with its CHANGES (the deploy order around `tools/live-deploy.sh:54-56` is in the later one). Its `test/daily-copy-races.test.ts:187` belongs to T09-2
+- H07-12 -> T10-13, T08-11 with its CHANGE in v2, and T01-2 (the rule at `database-and-search.md:34` and `export-backup-and-restore.md:38`). The statements at the top of `0006` and `0007`, which the script marks as unknown, are in T10-13 and go with the chain, T01-1
+- H07-14 -> T09-2 (`daily-copy-rules.ts:35` is the line of the marked range that changes; `:30-34` stays for the bucket)
+- H08-17 -> T01-1 (whole files, `0003_passkeys.sql` and `0005_search_vocab.sql` included)
+- H12-1 -> T01-1 (`_journal.json` and `0008_snapshot.json` included), T20-1 for the tokens that `0007:13` leaves without scopes
+- H12-20 -> T09-2
+- Q12-24 -> T09-2
+- Q2-1 -> T01-1, T01-2 and T10-13
+- Q2-22 -> T09-2
+- Y38-4 -> T09-2 (the check in `runWithCopyCheck`; v2 answered for P28-5 why it is part of "my choice" and no plain removal)
+
+U1-30 and U3-7 are the new entries.
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T09-1 The status of the Daily copy reads whole rows of `exports`
+- Verdict: stays (class C, tidying only). Merged from: U1-30.
+- `src/features/backup/core/daily-copy-status.ts:27-34` (`newestCopy`) selects all columns of two rows. A narrower read needs a written list of columns in its place, and no column, state or form goes away.
+
+### R7-T09-2 The failure `cancelled` in the problem table of the Daily copy
+- Verdict: stays
+- Merged from: U3-7
+- What it is, and which older thing it serves: `cancelled: null` says that a cancelled copy is no problem to show. It serves today's build.
+- Places: `src/features/backup/core/daily-copy-status.ts:23` (`PROBLEMS`): stays.
+- Proof: the finder says that only `deleteExport` writes `cancelled`. That is wrong. The start of a Restore also writes it: `src/features/backup/core/restore-start-clearing.ts:19` (`clearedAtStart`) calls `endedExport(db, starting, "cancelled")`, and `endedExport` (`src/core/export-runs/export-state.ts:100-110`) ends every running Export and every `ready` Daily copy. The concrete case: a Daily copy runs while the owner starts a Restore into an empty library. That copy is then the newest ended one in the bucket (`daily-copy-status.ts:52`), and `null` keeps Settings from reporting a problem.
+- Step first: none
+- Rough lines that go: 0

@@ -1,0 +1,166 @@
+# P22: Waiting links, jobs, Worker target, CI and release doc, release tools
+
+### P22-1 The CHECK of `jobs.attempt_supplied` lives inside the column type
+- Kind: removal
+- What / which older thing it serves: `attemptSuppliedColumn` is a `customType` whose SQL type text smuggles in `constraint jobs_attempt_supplied_check check (...)`. It serves databases that already had a `jobs` table when the column was added: SQLite can add a column with its own CHECK, but not a table CHECK.
+- Places: `src/core/schema/job-tables.ts:5` (`customType` import), `:28` (`DIGEST`, used only there), `:30-33`, `:60`. The same pattern for the same reason should be checked in `src/core/schema/item-tables.ts:22,30`, `digest-tables.ts:17`, `export-tables.ts:20`, `ai-settings-tables.ts:46`. SQL: `migrations/0000_library.sql:403`, `0002_one_digest.sql:27`, `0006_tidy.sql:23`.
+- Proof: commit b18827cf added it with ``ALTER TABLE `jobs` ADD `attempt_supplied` integer constraint ... check (...)``. Every other rule of this table is a normal `check()` in the same file (`:66-77`). A fresh baseline creates the whole table at once, so a normal `check("jobs_attempt_supplied_check", ...)` with a plain `integer()` column refuses the same rows. The rule itself stays, only the detour goes.
+- Needs a step first: do it inside the one new baseline (roadmap item 1). The stored schema text changes, so the owner's databases are converted with that baseline.
+
+### P22-2 The Worker smoke test reads the library at an old bot address
+- Kind: removal
+- What / which older thing it serves: the test searches with `GET /api/items?q=quokka`. That address exists only through `BOT_ADDRESSES`, for the installed Grok Bot script.
+- Places: `test-worker/built-worker.test.ts:121`. It keeps `src/http/app.ts:15-23` alive. The line after it (`:122`) already uses `/api/v1/items`.
+- Proof: no route is declared at `/api/items`; `servedPath` rewrites it to `/api/v1/items`. The web app and the Extension never call it. When `BOT_ADDRESSES` goes, this test fails although nothing is broken. Change the address to `/api/v1/items`.
+- Needs a step first: none for the test. Removing `BOT_ADDRESSES` itself needs the bot script moved to `/api/v1` and the owner's Bot updated (roadmap item 3).
+
+### P22-3 `wrangler` settings that the `cf` command does not read
+- Kind: removal
+- What / which older thing it serves: `WRANGLER_HIDE_BANNER` and `WRANGLER_SEND_ERROR_REPORTS` quieten the `wrangler` command, which this check ran before the change to `cf`.
+- Places: `tools/check-worker-build.ts:22` and `:24`.
+- Proof: commit d32b5833 set both for `pnpm exec wrangler`; commit 13e91943 changed the command to `cf` and kept them. `wrangler` is not installed any more. In the installed packages neither name occurs in `cf` 1.4.0 or in `@cloudflare/vite-plugin` 2.2.3; they occur only in a source map of the Vitest plug-in. The neighbours stay: `cf` reads `WRANGLER_SEND_METRICS` and `CF_SEND_TELEMETRY`, and miniflare reads `CLOUDFLARE_CF_FETCH_ENABLED`.
+- Needs a step first: none
+
+### P22-4 Units of the upload size that `cf` never prints
+- Kind: removal
+- What / which older thing it serves: the build check accepts `B`, `KiB`, `MiB` and `GiB` in the `Total Upload` line. The table was written for `wrangler` and was carried over to `cf`.
+- Places: `tools/check-worker-build.ts:6` (`UNITS_PER_MIB`), `:7` (the unit group), `:10-13` (the lookup of the unit).
+- Proof: `cf` 1.4.0 builds that line with a fixed unit, `` `${(e/ll).toFixed(2)} KiB / gzip: ...` `` (`dist/upload-error-79b56249.mjs`), whatever the size. So three of the four units cannot occur. A later `cf` that prints another unit makes the pattern miss, and `:33` already fails the build then. The table came with commit 77519df1, when the check ran `wrangler` 4.169.0; whether that version printed other units was not checked.
+- Needs a step first: none
+
+### P22-5 The second way to sign in to the Chrome Web Store
+- Kind: removal
+- What / which older thing it serves: a stored service-account key, kept in case Chrome refused the short-lived token. The doc says "The key secrets are only a fallback".
+- Places: `docs/architecture/ci-releases-and-rollback.md:168`; `tools/extension-store-access.ts:23-24` (names), `:32` (the `key` kind), `:64-75` (the union), `:77` (the message), `:177-204` (`chromeAuthorization` after its first line, with `GOOGLE_TOKEN_URL`, `GoogleTokenSchema`, `CHROME_SCOPES`); `tools/extension-stores.ts:98-102` (`unusedChrome`); `.github/workflows/release.yml:357-358`; `.github/workflows/extension-stores.yml:69-70`. The `if` on `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` in both workflows goes too.
+- Proof: commit 51089814 documented the key as "only when the store refuses the short-lived token". The same doc line records that the submission of 0.9.1 on 2026-12-27 used the token, so the store accepts it. With the variable set, a failed Google step fails the job, so the key is never tried after a failure. It is reached only when the variable is empty. `encodedJwt` stays, because Firefox uses it.
+- Needs a step first: confirm in the environment `extension-stores` that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set, then delete the two key secrets.
+
+### P22-6 `hasOpenJob` takes an Item that no caller passes
+- Kind: removal
+- What / which older thing it serves: the second parameter `itemId` served `CALLER_DIGEST_READY`, part of the removed HTTP Providers.
+- Places: `src/core/jobs/job-rows.ts:50-52`.
+- Proof: a search for a call with two arguments finds only the definition. The last such call, `hasOpenJob("fetch", jobs.itemId)`, was deleted by commit 6a584e54 ("keep only Claude Code, Codex and Grok Bot as Providers"). `hasOpenJobOf` keeps its own Item parameter, because `job-engine.ts:72` passes it.
+- Needs a step first: none
+
+### P22-7 `writeQueued` may run without a condition
+- Kind: removal
+- What / which older thing it serves: `Around.guard` is optional, so a save could be written unconditionally. No path of today's save does that; no older version is known for it.
+- Places: `src/features/paste/core/item-queue.ts:43` (`guard?`).
+- Proof: `writeQueued` has one caller, `src/features/paste/core/save-link.ts:82-83`, and it always passes `guard`. Commit 623d12bd rewrote the save, left this one caller and made the field optional in the same change. Make it required. This is a small dead option, not a behaviour.
+- Needs a step first: none
+
+### P22-8 The rule that a patch release carries no migration, and its check
+- Kind: removal, my choice
+- What / which older thing it serves: people who stay on an older release line, for example with the image tag `1.4`. The release tools compare `migrations/` with the last stable release and refuse a patch that changed it.
+- Places: `docs/architecture/ci-releases-and-rollback.md:146`; `tools/release-git.ts:8` (`MIGRATION_FILES`), `:83-103` (`hasCommit`, `fetchTag`), `:105-113` (`migrationChanges`); `tools/release.ts:44-70` (`patchBaseline`, `refuseMigrations`), `:115-122`, and the end of `check()` from `:163`.
+- Proof: no stable tag exists, so `patchBaseline` has never had a release to compare with, and `check()` returns early before 1.0.0. An Instance applies pending migrations at its start whatever the version number is, so no behaviour of the app needs the rule. He loses the promise that a patch update can be undone by running the older image.
+- Needs a step first: none
+
+### P22-9 Image tags for a release line (`1` and `1.4`)
+- Kind: removal, my choice
+- What / which older thing it serves: Instances that follow an older major or minor line while `latest` has moved on.
+- Places: `tools/release-plan.ts:88-95` (the two `moving(...)` calls with their own `newer(...)`).
+- Proof: the first stable release has not happened, so no such tag was ever published. `tools/release.ts` (`refuseVersion`) refuses a version that is not above the newest tag, so an older line can get no new release anyway. While `1.x` is newest, both tags name the same image as `latest`. He loses the option to pin an Instance to a line, which self-hosting readers may expect. The exact version tag, `latest` and the `newerAny` check stay: a rerun of an older tag's failed job is a real case.
+- Needs a step first: none
+
+### P22-10 The guide to run an older build on a newer database
+- Kind: removal, my choice
+- What / which older thing it serves: a return to an older build after a migration: which schema changes break it, and how to undo a schema with a hand-written rollback file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:181` (last two sentences), `:190-192`, `:73` (the sentence about `--rollback`), and "the rollback floor" in `:141`. It keeps alive the option `--rollback` of `tools/checks/migration-dry-run.ts:20,76,88,104` and the code for it in `tools/checks/migration-compare.ts:177-209`.
+- Proof: the repository holds no rollback file, and nothing in the gate or a workflow passes `--rollback`. Today's build never reads a schema newer than its own. He loses a tested way back after a bad migration; what remains is the copy of the database made before the update, or D1 Time Travel. Keep those two sentences of `:190`, the two rollback commands (`:183-188`), `:193` and "Copying a container's database file".
+- Needs a step first: none
+
+### P22-11 The guide to a migration that rebuilds a table, and the dry run of a migration
+- Kind: removal, my choice
+- What / which older thing it serves: libraries that an earlier build filled, whenever a later change has to convert them.
+- Places: `docs/architecture/ci-releases-and-rollback.md:64-69` and `:71-77`, with `tools/checks/migration-dry-run.ts` and `tools/checks/migration-compare.ts`.
+- Proof: with one baseline an empty database never copies a table and has no rows to compare. Nothing of the running app uses the tool. He loses the recorded traps of D1 and the check that a conversion keeps every row.
+- Needs a step first: convert his own databases to the new baseline first. He may want this tool for exactly that.
+
+### P22-12 "Before you update" in the release notes
+- Kind: removal, my choice
+- What / which older thing it serves: the rule tells every author to write migrations, the rollback floor, manual steps and the expected Extension and bot versions for somebody who comes from an older build.
+- Places: `docs/architecture/ci-releases-and-rollback.md:141` (the list in the first sentence), `:181` (the sentence that refers to it).
+- Proof: the first release has no earlier release to update from. Nothing reads the heading: `tools/release-changelog.ts` copies the notes whole. He loses the place where his own manual steps are written down until 1.0.0, and the habit that users need after it.
+- Needs a step first: carry out the manual steps that the current section of `CHANGELOG.md` lists.
+
+### P22-13 The sentence about the 0.9.0 store listing
+- Kind: unsure
+- What / which older thing it serves: a plan for the first upload of Extension 0.9.0 and its review.
+- Places: `docs/architecture/ci-releases-and-rollback.md:163`.
+- Proof: 0.9.1 was submitted after it (`:168`), and the repository now carries 0.9.2, so the sentence describes an upload that a later one followed. Whether Chrome still reviews a listing cannot be seen from the repository.
+- Needs a step first: look at both store dashboards.
+
+## Looked old but stays
+- `docs/architecture/ci-releases-and-rollback.md:157-162`, the Extension alone below 1.0.0: it is how the Extension is published today; it ends by itself with the first stable tag.
+- `docs/architecture/ci-releases-and-rollback.md:85-137`, "Which build an Instance runs": it finds out what runs now and supports no old build.
+- `docs/architecture/ci-releases-and-rollback.md:193` and the rollback in `tools/live-deploy.sh`: a deploy that fails its check is a current failure.
+- `src/targets/worker/migrate.ts`, the ledger `d1_migrations` with `applied_at`: `cf d1 migrations apply` uses the same table, and the live deploy reads `applied_at`.
+- `src/targets/worker/migrate.ts:50-57`, "applied by another isolate": first requests race on an empty database, and `test-worker/migrate.test.ts` shows it.
+- `src/targets/worker/handlers.ts`, `JobBodySchema.safeParse`: it only refuses a message that is no job.
+- `src/targets/worker/index.ts`, the late import of the handlers: it keeps the Worker's start short.
+- `src/targets/worker/file-store.ts:61`, keys that do not parse are skipped: a foreign object in the bucket would otherwise stop the file cleanup.
+- `src/targets/worker/ports.ts:67`, `wake: NOTHING`: on Cloudflare the queue starts jobs, on Node `wake` does.
+- `src/core/jobs/job-engine.ts:181`, `claimsAbandoned`: a container restart leaves running jobs.
+- `src/core/jobs/job-retry.ts` and `jobs.stale_requeues`: a Digest waits for Topics and Tags that change meanwhile.
+- `src/core/jobs/job-engine.ts`, attempts that start again when the input changed: an edited text or a Digest sent by a caller does this today.
+- `src/core/jobs/job-close.ts:83`, `closeVerifyJob`: a newer X answer replaces an open check.
+- `WAIT_REASONS`, all five: each is written by a current reader and shown by the web app.
+- `jobs_by_item` beside `jobs_one_open_per_item_kind`: the second covers open jobs only; the first serves reads over all jobs of an Item and the cascade from `items`.
+- `file_cleaning` with its three cursors: `src/core/compose/file-cleanup.ts` reads and writes each one.
+- `waiting_links.day_started_at` null and the state `unopened`: a call can end before it opened every link.
+- `src/core/waiting-links/waiting-rows.ts:203`, `dayIsOver`: tries that stop half way would go on for ever.
+- `web/src/base/when-on-page.ts`, the watch on `class`: a folded comment opens by a class change, and a Highlight is then reachable.
+- `tools/release-plan.ts`, "is newer" for `latest`, the branch and the stores: a rerun of an older tag after a newer one.
+- `docs/architecture/jobs-leases-and-the-schedule.md`: every sentence describes current behaviour.
+- `test/waiting-links.test.ts:203`: the SQL builds the state that a call without time to open a link leaves.
+
+## Files
+- /home/user/ts-src/test/waiting-links.test.ts: read
+- /home/user/ts-src/src/features/paste/http/waiting-routes.ts: read
+- /home/user/ts-src/src/core/waiting-links/waiting-rows.ts: read
+- /home/user/ts-src/src/features/paste/core/waiting-sweep.ts: read
+- /home/user/ts-src/web/src/library/waiting-text.ts: read
+- /home/user/ts-src/src/core/waiting-links/waiting-tries.ts: read
+- /home/user/ts-src/web/src/base/when-on-page.ts: read
+- /home/user/ts-src/test/fetchers/words.mts: read
+- /home/user/ts-src/test-worker/bindings.d.ts: read
+- /home/user/ts-src/test-worker/built-worker.test.ts: read
+- /home/user/ts-src/tools/check-worker-build.ts: read
+- /home/user/ts-src/docs/architecture/ci-releases-and-rollback.md: read
+- /home/user/ts-src/test/demo-jobs.test.ts: read
+- /home/user/ts-src/src/targets/worker/file-store.ts: read
+- /home/user/ts-src/src/targets/worker/handlers.ts: read
+- /home/user/ts-src/src/targets/worker/index.ts: read
+- /home/user/ts-src/test-worker/instance.ts: read
+- /home/user/ts-src/src/features/paste/core/item-queue.ts: read
+- /home/user/ts-src/src/core/jobs/item-status.ts: read
+- /home/user/ts-src/test/job-claims.test.ts: read
+- /home/user/ts-src/src/core/jobs/job-close.ts: read
+- /home/user/ts-src/src/core/contract/job-contract.ts: read
+- /home/user/ts-src/test/job-endings.test.ts: read
+- /home/user/ts-src/src/core/jobs/job-engine.ts: read
+- /home/user/ts-src/src/core/jobs/job-finish.ts: read
+- /home/user/ts-src/test/job-fixtures.ts: read
+- /home/user/ts-src/src/core/compose/job-handlers.ts: read
+- /home/user/ts-src/src/targets/node/job-loop.ts: read
+- /home/user/ts-src/src/core/jobs/job-outcome.ts: read
+- /home/user/ts-src/test/job-queue-calls.test.ts: read
+- /home/user/ts-src/src/core/kernel/job-queue.ts: read
+- /home/user/ts-src/src/core/jobs/job-retry.ts: read
+- /home/user/ts-src/src/core/jobs/job-rows.ts: read
+- /home/user/ts-src/src/core/jobs/job-spec.ts: read
+- /home/user/ts-src/src/core/schema/job-tables.ts: read
+- /home/user/ts-src/docs/architecture/jobs-leases-and-the-schedule.md: read
+- /home/user/ts-src/src/core/compose/jobs.ts: read
+- /home/user/ts-src/test-worker/migrate.test.ts: read
+- /home/user/ts-src/src/targets/worker/migrate.ts: read
+- /home/user/ts-src/src/targets/worker/network.ts: read
+- /home/user/ts-src/test/node-job-loop.test.ts: read
+- /home/user/ts-src/test-worker/outside.ts: read
+- /home/user/ts-src/src/targets/worker/own-answers.ts: read
+- /home/user/ts-src/src/targets/worker/ports.ts: read
+- /home/user/ts-src/tools/release-changelog.ts: read
+- /home/user/ts-src/tools/release-git.ts: read
+- /home/user/ts-src/tools/release-plan.ts: read
+- /home/user/ts-src/tools/release-publish.ts: read

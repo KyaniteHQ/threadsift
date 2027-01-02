@@ -1,0 +1,130 @@
+# Y54
+
+### Y54-1 Schedule sentence for installs from before the 3-hour schedule
+- Kind: removal
+- What / which older thing it serves: The second half of step 4, "an update never changes the schedule of a routine the owner already has, and only a new install gets the 3-hour schedule from `setup.md`". It exists for a bot whose bookmark routine was created with the earlier schedule `0 9,13,18 * * 1-5`.
+- Places: `bot/update.md:12`. Keep "Keep the trigger, schedule, and paused state", because the owner can change or pause a routine today.
+- Proof: Commit c4239e49 (#355) changed the schedule in `bot/setup.md` from `0 9,13,18 * * 1-5` to `0 */3 * * *` and added exactly this clause to `bot/update.md` in the same change. Every install by today's `setup.md` step 8 gets the 3-hour schedule, so the contrast "only a new install" has no subject left. The instruction kept before the colon already protects a schedule the owner chose.
+- Needs a step first: give the bookmark routine of the owner's bot the schedule he wants. Change the text in the next bot release, since `bot/update.md` is a hashed file.
+
+### Y54-2 Question for the Instance address inside the update guide
+- Kind: removal
+- What / which older thing it serves: Step 1 of the update asks for the Instance address "when none holds the Instance URL". It was added for a bot set up before bot-v6, whose setup saved no such memory.
+- Places: `bot/update.md:3`, from "Then check your memories" to the end of the step. Keep "Installed version: `~/threadsift/VERSION`".
+- Proof: Commit 4cd508a7 (#425) moved the question into setup (step 2 asks, step 9 saves) and says `update.md` and the skill ask too, "so a bot updated from bot-v5 asks on its first save". Today's `bot/setup.md` always asks for the address and saves the memory. If a memory is lost, or setup stopped early, the skill handles it where the address is used (`bot/skills/threadsift/SKILL.md:131`, "No memory, or `bad-input`: ask the owner"). No step of `update.md` uses the address. What is lost: the question comes at the next saved link, not during an update.
+- Needs a step first: check that the owner's bot holds the Instance URL memory; if not, the skill asks at the next save.
+
+### Y54-3 `none` for a bot tag without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: The first line of `manifest_hash_at` answers `none` when the tagged commit holds no `bot/RELEASE.sha256`. Only tags up to bot-v13 lack that file.
+- Places: `tools/bot-release.sh:72` (`manifest_hash_at`)
+- Proof: The line came with the manifest itself in d64a5542 (#847), when the tag then pinned had none. The Git history shows the file absent at bot-v10 to bot-v13 and present at every tag from bot-v14 to bot-v24. All callers (lines 202, 242, 252) pass the commit of the tag that `SKILL.md` pins now, which is bot-v24, and `release` only counts up. A tag without the file is still refused afterwards: `git show` fails and the digest of its empty output matches no manifest hash, so the comparison fails as it does with `none`.
+- Needs a step first: none
+
+### Y54-4 Copy of the expected-release module that is always overwritten
+- Kind: removal
+- What / which older thing it serves: `building` copies the present `expected-bot-release.ts` into the work folder, with a guard for a checkout that has no such file. Dead code; the guard fits only a tree that does not hold the module yet, and the module has been tracked since d64a5542 (at `src/features/bot/core/` until 52022237).
+- Places: `tools/bot-release.sh:109`
+- Proof: Only the modes `refresh` and `release` call `building`. Both later call `expected_written` (lines 212 and 227), which writes the whole file with `>`, and nothing reads the copy in between: `computed_sums`, `pin`, `setup_pin` and `manifest_written` touch only files under `bot/`. `installed` then copies the newly written file.
+- Needs a step first: none
+
+### Y54-5 `mkdir -p` for the folder of the expected-release module
+- Kind: removal
+- What / which older thing it serves: Two `mkdir -p` calls create a folder that always exists. They fit only a tree from before the module was committed.
+- Places: `tools/bot-release.sh:125` (`installed`, in the checkout) and `tools/bot-release.sh:187` (`expected_written`, in the work folder). Keep line 107, which makes the folder in the fresh work folder.
+- Proof: `src/features/ai/core/` is a tracked folder with many files, so line 125 never creates anything. `expected_written` runs only after `building`, whose line 107 has just made the same folder, so line 187 never does either.
+- Needs a step first: none
+
+### Y54-6 Dev-server rules for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: Two deny patterns keep the dev server from serving `design/prototype/data.json` and `design/prototype/img/`, the private data of a prototype that is no longer in the repository.
+- Places: `vite.web.config.ts:21`, `vite.web.config.ts:22`. The same leftover outside this share: `test/dev-server-files.test.ts:18`, `.gitignore:1`, `.gitignore:2`, `.dockerignore:3`, `AGENTS.md:88` (first sentence up to "other people's posts"; keep the rule that fetched content stays out of git), `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"), `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: Commit d320395e (#1160, "delete the tracked files of the old design prototype") removed every tracked file of `design/prototype`; `git ls-files design/prototype` is empty. No code, tool or doc reads or writes that folder any more; the only mentions left are these guards. The other patterns in `PRIVATE_FILES` name files that today's tools still make or use.
+- Needs a step first: yes. The two paths are ignored by Git, so the owner's checkout can still hold his real saves there. He deletes or moves `design/prototype/` in every checkout before the guards and ignore lines go; otherwise the dev server could serve the files and `git add` could take them.
+
+### Y54-7 Answer `older <tag>` in the update guide
+- Kind: removal, my choice
+- What / which older thing it serves: The guide explains the case that the bot runs a newer release than the Instance expects. That happens only when the Instance is a different, earlier build than the bot.
+- Places: `bot/update.md:6` (the `older <tag>` line) and the last sentence of `bot/update.md:4` ("It never moves the bot back to an older release"). The source is `settled`, `followed`, `noticed` and `told_once older` in `bot/scripts/threadsift.sh:850`, `:880`, `:406`, `:881`; the rule is also in `docs/architecture/extension-and-threadsift-bot.md:36`.
+- Proof: Bot and Instance of one commit name the same tag (`tools/bot-release.sh check` enforces it), so today's pair always gets `current`. The word came with d912940c (#1400) and serves every future mismatch, not one version. What he loses: after he rolls an Instance back, or installs the bot release first, the bot no longer says why it does not update. The refusal to move back may stay as a plain check that ends in `failed`; only the special word, its notice and these sentences go.
+- Needs a step first: update the Instance before or together with the bot.
+
+### Y54-8 State `unreadable` of a stored X verification
+- Kind: unsure
+- What / which older thing it serves: `verificationOf` has a separate answer for a row whose `thread` or `judged` does not fit today's schemas, and two callers then end the Item as unreadable. A row written by another build is the likely way to get one.
+- Places: `src/core/x-verifications/x-verification-read.ts:27`, `:35`, `:38`, `:48`; callers `src/features/x/core/x-verify-job.ts:59` (report `stored-unreadable`) and `src/features/x/core/x-verify-publish.ts` (`rebuilt`).
+- Proof: The only writers are `verificationStarted` and `verificationAdvanced` (`src/core/x-verifications/x-verification-rows.ts`), which store typed values of the same build, and the table is never in an Export (`test/backup-tables.test.ts:60`, "work-in-flight"). No test makes such a row. Against removal: the schema parse itself is a check on stored data, it has been there since the feature began (793c7533, "a row that cannot be read ends the Item as unreadable"), and without this answer a damaged row has to end some other way. I did not prove that every thread the X API reader builds passes `StoredXThreadSchema`.
+- Needs a step first: if it goes, let all open X checks finish, or stop the Instance and clear them, before the update.
+
+### Y54-9 Second header with the Grok Bot key
+- Kind: unsure
+- What / which older thing it serves: Every webhook call sends the key twice, as `authorization: Bearer` and as `x-automation-key`. If the Grok Bot reads only one of them, the other is a dead second path.
+- Places: `src/features/ai/core/grok-bot-post.ts:65`, `:66`; test `test/bot-task-credential.test.ts:61`
+- Proof: Both headers came together in 11fba7c4 (#304), whose message names them without a reason. No public doc of the repository says which one the webhook checks. The answer depends on an outside service, and the verified notes about it (`docs/private/grok-bot/NOTES.md`, named in `AGENTS.md:92`) are not in this tree.
+- Needs a step first: the owner looks in those notes which header the webhook accepts, and drops the other.
+
+## Looked old but stays
+- `src/features/x/core/x-check-refresh.ts:60` `hasOlderDigest`: a Digest made from an earlier generation of the same Item, a current state after a refresh, not an older build.
+- `src/features/x/core/x-check-step.ts:24` `null` and `undefined` in `passed`: X may leave the expiry times out of its answer.
+- `src/features/x/core/x-check-step.ts:138` `jobId === null`: a run is claimed before X has given it a job id.
+- `src/features/x/core/x-paragraph.ts:11` `pic.twitter.com`: X's embed service decides which host it sends; this is outside input.
+- `src/core/schema/ai-task-tables.ts:28` default 0 of `answer_refusals`: `openedAiTask` does not set the column, so each insert uses the default.
+- `src/core/schema/ai-task-tables.ts:33` to `:35`, the three indexes: used by the foreign key to `items`, by the task reads per job, and by the count of bot tasks in flight.
+- `src/core/schema/ai-task-tables.ts:21` `status`: read by `src/features/ai/core/bot-verify-wait.ts` for the refusal it shows.
+- `tools/bot-release.sh:17` and `:24` `SHA256SUMS` beside `RELEASE.sha256`: the skill pins the first, and the second lists the skill, so one file cannot do both.
+- `tools/bot-release.sh:172` peeled tag `^{}`: the script also has to read an annotated tag, which the owner can push any day.
+- `bot/update.md:9` "The earlier token still works for everything else": the owner can press Create token twice with today's build.
+- `bot/update.md:12` comparing the live routine prompts: the normal way a bot release changes a routine.
+- `tools/extension-alone.ts`: a rule for store uploads before the first stable release; it serves no older build.
+- `src/http/access-steps.ts:35` to `:42`: copies of Hono's own lists, used for the API description.
+- `src/http/routes.ts:61` and `:62`, two ways to delete an Item: one for agents under `/api/v1`, one for the web app with its revision check.
+- `web/src/settings/AiModelFields.tsx:35` `modelHelp` as fallback and `:64` unset model without an id: the version check of the program can fail, and then there is no recommendation.
+- `web/src/settings/AiModelFields.tsx:128` `typedEfforts` absent: Codex names no efforts for a model that is typed.
+- `web/src/library/library-filtering.ts:17` `loading: false`: `web/src/frame/loading-filtering.ts:18` gives the same shape with `true`.
+- `src/features/backup/core/restore-digest-cells.ts`: these checks refuse a wrong or forged Export; they convert nothing.
+- `vite.web.config.ts:14` `VITE_DENIES`: setting `fs.deny` replaces Vite's own list, so it has to be repeated.
+- `test/restore-worker-fixtures.ts:25` to `:27`: fills the rows that the migrations make, for a database built from the schema alone.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/item/http/highlights-page-route.ts: read
+- ~/.cache/threadsift-compat/src/extension/.gitignore: read
+- ~/.cache/threadsift-compat/src/tools/extension-alone.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/case-folding-table.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-refresh.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-desk.css: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-bare.json: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-paragraph.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/capture-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-load-more-focus.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/delete-item.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-digest-cells.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-settings.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/deadline.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/creation-attempt.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-step.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsList.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ChangeOwnerKeyForm.tsx: read
+- ~/.cache/threadsift-compat/src/test/digest-withdrawn-wait.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/routes.ts: read
+- ~/.cache/threadsift-compat/src/test/link-opening.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-row-size.ts: read
+- ~/.cache/threadsift-compat/src/vite.web.config.ts: read
+- ~/.cache/threadsift-compat/src/.vscode/settings.json: read
+- ~/.cache/threadsift-compat/src/web/src/data/item-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-post.ts: read
+- ~/.cache/threadsift-compat/src/test/fetcher-plugins.test.ts: read
+- ~/.cache/threadsift-compat/src/smoke/places-flow.ts: read
+- ~/.cache/threadsift-compat/src/src/http/derived-refusals.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-filtering.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiModelFields.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/schema/ai-task-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-worker-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-walk.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-redigest.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-http.ts: read
+- ~/.cache/threadsift-compat/src/test/fetchers/flaky.mts: read
+- ~/.cache/threadsift-compat/src/test/cli-process-ends.test.ts: read
+- ~/.cache/threadsift-compat/src/bot/update.md: read
+- ~/.cache/threadsift-compat/src/tools/bot-release.sh: read
+- ~/.cache/threadsift-compat/src/src/http/access-steps.ts: read
+- ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-read.ts: read

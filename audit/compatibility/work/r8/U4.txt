@@ -1,0 +1,585 @@
+### U4-1 Import textarea selectors
+- Kind: removal
+- Drop both .field-area arms.
+- Places: `web/src/frame/page-parts.css:57,70`
+- Proof: 623d12bd removed the field-area imp-box textarea. The remaining .field input, .nt-field and .reveal-value controls do not emit this class. Keep both .field arms.
+- Needs a step first: none
+
+### U4-2 Model choice test marker
+- Kind: removal
+- Remove data-choice from both kinds of model label.
+- Places: `web/src/settings/ChoiceList.tsx:91`
+- Proof: 6a584e54 removed the model row counter that queried [data-choice]. Current label and focus styling uses inputs, classes and :has. No other selector or script reads it.
+- Needs a step first: none
+
+### U4-3 Paste title class
+- Kind: removal
+- Drop ps-item, keeping the title paragraph.
+- Places: `web/src/paste/PasteCard.tsx:115`
+- Proof: 5218ebc4 removed its color rule. The paragraph still gets .ps p at `web/src/paste/paste.css:155`. No script selects the class.
+- Needs a step first: none
+
+### U4-4 Comment count class
+- Kind: removal
+- Drop rd-count, keeping the span and count.
+- Places: `web/src/reader/ReaderColumn.tsx:31`
+- Proof: 5218ebc4 removed the class rule. .rd-meta and its direct-child rule at `web/src/reader/reader.css:203,214` style the count without it.
+- Needs a step first: none
+
+### U4-5 Search glyph
+- Kind: removal
+- Delete PATHS.search.
+- Places: `web/src/kit/Icon.tsx:20`
+- Proof: 5218ebc4 removed the search icon call. SearchField draws a close icon at `web/src/kit/SearchField.tsx:70`. The other indirect names come from step buttons, comment folds, source signs, Item statuses and paste states, none of which select search.
+- Needs a step first: none
+
+### U4-6 Highlight flash palette
+- Kind: removal
+- Remove --highlight-flash from all four Styles.
+- Places: `design/system/styles/marker.css:24`, `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`, `design/system/styles/gallery.css:23`
+- Proof: b3a62fcb dropped the Tailwind alias. Neither CSS nor script reads these values. The actual marks use --mark-bg and --highlight at `web/src/reader/post-text.css:2,201` and `web/src/library/library.css:304`.
+- Needs a step first: none
+
+### U4-7 Hidden Tag dots and color hashing
+- Kind: removal
+- Remove the i, data-tag, tagHue and its module, .tag-dot styling and hiding, --mark, --tag-c, --tag-h, --tag, all eight hue selectors and the Tag comment. Keep the list and text.
+- Places: `web/src/reader/Tags.tsx:3,11-12`, `web/src/reader/tag-hue.ts:6`, `design/system/components.css:52`, `design/system/tokens.css:9-10,30,48,86-94`, `web/src/reader/reader.css:244`
+- Proof: The only Tags call sits in .rd-filed at `web/src/reader/ReaderDigest.tsx:25-27`. Its dot is always display:none, including on desktop. Nothing else reads the hash or these tokens.
+- Needs a step first: none
+
+### U4-8 Obsolete Topic color instruction
+- Kind: removal
+- Correct the tagHue instruction to use the supplied Topic color or none for catalog Topics.
+- Places: `DESIGN.md:250`
+- Proof: The Tag hash takes a name. Topic colors come from numeric IDs via `src/core/contract/topic-color.ts:14`, `src/core/schema/catalog-tables.ts:12` and `src/core/digest-state/digest-stored.ts:110`. The Settings marker is a separate fixed decoration at `web/src/settings/SettingsList.tsx:32`.
+- Needs a step first: none
+
+### U4-9 Sort attribute
+- Kind: removal
+- Remove the data-sort projection and its mention in the token header. Keep the sort setting, options and persistence.
+- Places: `design/system/settings-table.ts:52`, `design/system/settings.ts:80`, `design/system/tokens.css:4`
+- Proof: Only the app root gets the projection via `web/src/app/use-root.ts:16` and `web/src/app/App.tsx:45`. No selector, dataset read or tool reads it. LibraryTools reads look.settings.sort directly at `web/src/library/LibraryFilters.tsx:31`. Use LOOK_ROWS for the attribute projection.
+- Needs a step first: none
+
+### U4-10 Unused facet values
+- Kind: removal
+- Remove data-facet="tag" and omit data-facet for topic.
+- Places: `web/src/frame/FilterGroups.tsx:70,158`
+- Proof: Only source matches `web/src/library/library-layouts.css:71,76-77`. The label still needs facet and filtering still needs the actual choice. Neither depends on these two DOM values.
+- Needs a step first: none
+
+### U4-11 Unused Tailwind aliases
+- Kind: removal
+- Remove --color-{acc,ok,highlight,topic}, --font-{brand,read,quote,day,points}, --text-{title,display,brand,page,day,quote,points}, --leading-{display,title,read,code}, --tracking-{brand,display,title,day,quote}, --container-{pop,help}, --radius-card and --shadow-{card,pic}.
+- Places: `design/system/theme.css:9,12,15-16,18,21,23-25,33,36-38,40-42,44,46,50-53,55-57,69,71,76,79-80`
+- Proof: None of these 30 inline reference names has a corresponding utility in the two source sets at `web/src/app.css:26-29`. For example `web/src/kit/Tooltip.tsx:9-10` uses raw --pop-w and --help-w. Retain the underlying values where handwritten CSS reads them.
+- Needs a step first: none
+
+### U4-12 Unused narrow variant
+- Kind: removal
+- Remove only @custom-variant narrow.
+- Places: `design/system/theme.css:84`
+- Proof: The Tailwind sources at `web/src/app.css:28-29` use medium: and phone: but never narrow:. The narrow band itself has many direct selectors.
+- Needs a step first: none
+
+### U4-13 Highlight loading picture pseudo-element
+- Kind: removal
+- Drop the .bones .it-pic::after reset.
+- Places: `web/src/highlights/highlights-page.css:162`
+- Proof: There is no generating rule for this pseudo-element. `web/src/highlights/LoadingHighlights.tsx:6` renders an empty span with the skeleton background from `web/src/library/library.css:625`.
+- Needs a step first: none
+
+### U4-14 Loading Topic attribute
+- Kind: removal
+- Remove data-topic="none" from loading Highlight groups only.
+- Places: `web/src/highlights/LoadingHighlights.tsx:13`
+- Proof: The only Topic decoration there is the Marker stroke at `web/src/highlights/highlights-page.css:117-120`, canceled by .app .bones .hp-quote at line 159. The skeleton picture is a plain span. Keep data-topic on real groups.
+- Needs a step first: none
+
+### U4-15 Heading inside the old Look panel
+- Kind: removal
+- Remove .st-pop h3 from the margin reset.
+- Places: `design/system/components.css:64`
+- Proof: `web/src/look/LookPanel.tsx:60-78` renders PanelHead (h2 in both paths at `web/src/kit/PanelHead.tsx:15,30`), StyleTiles, LookChoices and ResetLook. Group labels are spans at `web/src/look/StyleGroup.tsx:49` and `web/src/look/LookChoices.tsx:43`. No h3 is mounted.
+- Needs a step first: none
+
+### U4-16 Code under field help
+- Kind: removal
+- Drop .fld-help code.
+- Places: `design/system/components.css:43`
+- Proof: The code-bearing instructions are plain paragraphs inside .door-help at `web/src/access/CodeStep.tsx:55-61`, styled by `web/src/access/door.css:75`. Other code is in commands, Settings AI notes or Reader text. Current fld-help children are text, time stamps or plain hints.
+- Needs a step first: none
+
+### U4-17 Page column intro paragraph
+- Kind: removal
+- Remove .pg-col > p.
+- Places: `web/src/access/access.css:39`
+- Proof: Direct children are actions at `web/src/frame/Unreachable.tsx:37`, nav and main at `web/src/settings/SettingsColumns.tsx:37`, loading bars or steps at `web/src/bot-setup/BotSetupPage.tsx:27`, and tools, list or wrapped messages and output at `web/src/highlights/HighlightsMain.tsx:26`. The paragraphs sit inside those wrappers.
+- Needs a step first: none
+
+### U4-18 Impossible adjacent Highlight and Note sections
+- Kind: removal
+- Remove both .rd-hl + .rd-nt margin rules.
+- Places: `web/src/reader/reader.css:609`, `web/src/reader/reader-layouts.css:347`
+- Proof: `web/src/reader/ReaderMine.tsx:31` places HighlightList before the Note. `web/src/reader/HighlightList.tsx:92-110` always appends AlertRegion, which emits a div even when empty at `web/src/frame/RetryRegions.tsx:40`. It breaks element adjacency.
+- Needs a step first: none
+
+### U4-19 Obsolete Note field adjacency
+- Kind: removal
+- Drop only the .nt-field + .nt-text arm.
+- Places: `web/src/reader/reader.css:902`
+- Proof: Public Note text follows .rd-h at `web/src/reader/ReaderMine.tsx:12-13`. Conflict text follows .nt-msg inside .nt-newer at `web/src/reader/NoteBox.tsx:38-41`. Highlight note text lives in a separate action popover at `web/src/reader/HighlightAction.tsx:89,185,209`. None follows a textarea.
+- Needs a step first: none
+
+### U4-20 Library h1 reset
+- Kind: removal
+- Remove h1 from the Library margin selector.
+- Places: `web/src/library/library.css:22`
+- Proof: The Library h1 is the masthead wordmark at `web/src/kit/Wordmark.tsx:11`, outside .lib. The Library bodies at `web/src/library/LibraryPage.tsx:45` and `web/src/library/LoadingLibrary.tsx:13` start their own headings at h2.
+- Needs a step first: none
+
+### U4-21 Page legend text wrapping
+- Kind: removal
+- Remove legend from the .pg text-wrap selector.
+- Places: `web/src/frame/frame.css:246`
+- Proof: The fieldsets at `web/src/settings/ScopePicker.tsx:62`, `web/src/settings/BudgetEdit.tsx:52`, `web/src/settings/TokenRow.tsx:64`, `web/src/kit/ConfirmAction.tsx:109` and `web/src/frame/FilterGroups.tsx:70` use labelled elements. No page emits a legend.
+- Needs a step first: none
+
+### U4-22 Redundant panel positioning
+- Kind: removal
+- Remove position:relative on .pop-anchor and both position:static overrides together. Keep display:flex.
+- Places: `design/system/components.css:54`, `web/src/frame/frame.css:102`, `web/src/reader/reader.css:130`
+- Proof: Only LookPanel creates the div at `web/src/look/LookPanel.tsx:57`. Both callers put it under .mh-end or .rd-bar at `web/src/frame/Masthead.tsx:32-34` and `web/src/reader/ReaderActions.tsx:77-83`. A div already has static positioning.
+- Needs a step first: none
+
+### U4-23 Look letter font overrides
+- Kind: removal
+- Remove font-family, font-size, font-weight and letter-spacing from the base .look-mark rule.
+- Places: `design/system/components.css:57`
+- Proof: Both placements override them at `web/src/frame/frame.css:119` and `web/src/reader/reader.css:117`. The Reader resets the full font. Retain the masthead line height and the text-box rule.
+- Needs a step first: none
+
+### U4-24 Look button padding
+- Kind: removal
+- Remove padding:0 from .look-btn.
+- Places: `design/system/components.css:55`
+- Proof: The only button at `web/src/look/LookPanel.tsx:29` is inside .mh-end or .rd-actions > .pop-anchor. `web/src/frame/frame.css:108` and `web/src/reader/reader.css:62` both set padding:0 with greater specificity.
+- Needs a step first: none
+
+### U4-25 Modal height for a panel without tiles
+- Kind: removal
+- Drop only the first modal max-height.
+- Places: `design/system/components.css:61-62`
+- Proof: Every open Look dialog has .st-tiles at `web/src/look/LookPanel.tsx:72-73` and `web/src/look/StyleTiles.tsx:47`. The :has rule always wins for a modal. Preserve the tiled height and nonmodal constraints.
+- Needs a step first: none
+
+### U4-26 Empty live region selector overlap
+- Kind: removal
+- Drop [aria-live="assertive"]:empty from the selector list, leaving the accessibility attributes.
+- Places: `design/system/components.css:45`
+- Proof: `web/src/kit/Alert.tsx:22-23` sets role=alert and assertive together or omits both. The only other live settings are polite or off, including `extension/entrypoints/options/settings-section.ts:154-156`. [role="alert"]:empty still covers these nodes.
+- Needs a step first: none
+
+### U4-27 Inactive accent lift
+- Kind: removal
+- Remove filter:var(--acc-lift) and --acc-lift:none.
+- Places: `design/system/components.css:25`, `design/system/tokens.css:71`
+- Proof: 086f5bd0 removed the brightness variant. None is the initial filter and no other filter targets accent buttons. Keep the hover border.
+- Needs a step first: none
+
+### U4-28 Old disabled edge switch
+- Kind: removal
+- Inline dashed for disabled button borders and drop --off-edge.
+- Places: `design/system/components.css:29`, `design/system/tokens.css:71`
+- Proof: 086f5bd0 removed the solid variant. Only the dashed root value remains. Preserve that border style.
+- Needs a step first: none
+
+### U4-29 Skip button shadow
+- Kind: removal
+- Remove the focus box-shadow and the four --shadow:none definitions.
+- Places: `design/system/components.css:31`, `design/system/styles/marker.css:52`, `design/system/styles/desk.css:49`, `design/system/styles/field.css:51`, `design/system/styles/gallery.css:48`
+- Proof: Only the skip control reads this token. `web/src/library/SkipButton.tsx:18` uses btn skip, without an accent press shadow. No author rule gives it another shadow. Keep --shadow-lg.
+- Needs a step first: none
+
+### U4-30 Plain button rest override
+- Kind: removal
+- Remove the transparent --button-rest from .btn-plain and redundant Reader --btn-bg.
+- Places: `design/system/components.css:27`, `web/src/reader/reader-layouts.css:44`
+- Proof: The base button at `design/system/components.css:17` already uses --btn-bg, transparent across `design/system/styles/marker.css:51`, `design/system/styles/desk.css:48`, `design/system/styles/field.css:50` and `design/system/styles/gallery.css:47`. No plain button also has btn-acc. Retain the transparent border.
+- Needs a step first: none
+
+### U4-31 Unused Style-specific placeholders
+- Kind: unsure
+- Drop --card-r and --card-shadow outside Desk, --pic-shadow outside Gallery and --stroke:none outside Marker.
+- Places: `design/system/styles/marker.css:54-55,111`, `design/system/styles/field.css:53-55,110`, `design/system/styles/gallery.css:50,52,107`, `design/system/styles/desk.css:55-56`, `DESIGN.md:250`
+- Proof: The only card consumers are Desk rules at `web/src/library/library-desk.css:5`, `web/src/highlights/highlights-page.css:133` and `web/src/reader/reader-layouts.css:146`. Picture shadows are Gallery-only at `web/src/library/library-gallery.css:72` and `web/src/reader/reader-layouts.css:307`. Every stroke reader is Marker-only. The uniform token list is a documented design convention.
+- Needs a step first: Resolve whether to retain the uniform token convention in `DESIGN.md:250`. The unused theme aliases can go independently.
+
+### U4-32 Desk Topic palette
+- Kind: unsure
+- Desk declares eight identical Topic colors, --topic-none and --on-topic without a visible consumer.
+- Places: `design/system/styles/desk.css:30-40`, `web/src/library/library-desk.css:13`
+- Proof: Desk replaces the cover background with --bg and sets --on-topic-quote directly to --text. All other --topic and --on-topic uses are Marker-specific. Preserve the quote foreground.
+- Needs a step first: Same uniform token decision at `DESIGN.md:250`.
+
+### U4-33 Unused narrow quote overrides
+- Kind: removal
+- Remove the four narrow --t-quote assignments.
+- Places: `design/system/styles/marker.css:148`, `design/system/styles/desk.css:141`, `design/system/styles/field.css:148`, `design/system/styles/gallery.css:149`
+- Proof: The only rendered use is `web/src/highlights/highlights-page.css:28`. Narrow always uses --t-quote-narrow at line 149 instead. The reference alias --text-quote has no utility. Retain normal-width sizes.
+- Needs a step first: none
+
+### U4-34 No-op scroll gutters
+- Kind: removal
+- Remove scrollbar-gutter:auto from these rules and the corresponding list utility.
+- Places: `design/system/components.css:61,70`, `web/src/app/messages.css:12`, `web/src/paste/paste.css:135`, `web/src/reader/reader.css:356,786`, `web/src/reader/reader-layouts.css:19`, `web/src/base/float.ts:34`
+- Proof: The property starts at auto and does not inherit. The stable rules select different elements, including the outer Reader slot and filter sheet body. Keep those stable rules.
+- Needs a step first: none
+
+### U4-35 Reader heading defaults
+- Kind: removal
+- Separate .rd-h from the .empty h2 declarations for weight, tracking and line height. Keep those values on .empty h2.
+- Places: `design/system/components.css:109`, `web/src/reader/reader.css:299`
+- Proof: All .rd-h headings are descendants of .reader, including Contents, Highlights, Notes and Related. The stronger rule sets all three properties.
+- Needs a step first: none
+
+### U4-36 Reader note type
+- Kind: removal
+- Remove the base italic and meta size on .rd-note, and the cancelling font-style:normal when relying on normal parent text.
+- Places: `design/system/components.css:110`, `web/src/reader/reader.css:307`
+- Proof: All rd-note instances are Reader descendants. Even the shared regions at `web/src/frame/RetryRegions.tsx:43,74` are called only from Reader modules. .reader .rd-note sets normal and inherit. Keep font-size:inherit if needed to defeat another size and retain its width and wrapping.
+- Needs a step first: none
+
+### U4-37 Digest wait line
+- Kind: removal
+- Remove the base height and background and the weaker forced-color background.
+- Places: `design/system/components.css:105,107`, `web/src/reader/reader.css:404,412`
+- Proof: The only line is in .rd-wait at `web/src/reader/ReaderDigest.tsx:71-73`. That more specific rule supplies both properties and its own forced-color background. Keep display, animation and keyframes.
+- Needs a step first: none
+
+### U4-38 Reader gaps repeated by Styles
+- Kind: removal
+- Drop Marker --rd-lead-gap and the Desk, Field and Gallery --rd-part-gap assignments inside non-single layouts.
+- Places: `web/src/reader/reader-layouts.css:61,129,199,255`
+- Proof: `web/src/reader/reader.css:16-17` already sets --s7 and --s8 respectively. The other defaults at lines 28-32 require single, excluded by these selectors. Desk and Gallery still change the lead gap.
+- Needs a step first: none
+
+### U4-39 Desk Related padding
+- Kind: removal
+- Remove the large Desk .rel padding-top override.
+- Places: `web/src/reader/reader-layouts.css:168`
+- Proof: The .rel branch at `web/src/reader/reader.css:336-338` already uses --rd-part-gap, which is --s8 for nonsingle Desk. Keep the common padding.
+- Needs a step first: none
+
+### U4-40 Reader flex item in a block
+- Kind: removal
+- Drop flex:1 0 auto on .reader itself.
+- Places: `web/src/reader/reader.css:18`
+- Proof: `web/src/reader/ReaderPane.tsx:37,46` puts both Reader variants directly in .reader-slot, a fixed block at `web/src/reader/reader.css:1`. The slot is not a flex container. Keep .reader display:flex for its own children.
+- Needs a step first: none
+
+### U4-41 Repeated minimum widths
+- Kind: removal
+- Remove min-width:0 on .rel and .rd-contents align-self:start duplication on nonsingle screens.
+- Places: `web/src/reader/reader.css:340,348`, `web/src/reader/reader-layouts.css:7`
+- Proof: Related is always a direct .rd-col child via `web/src/reader/ReaderContent.tsx:93`, covered at `web/src/reader/reader.css:144`. Contents only renders when !look.wide at `web/src/reader/Reader.tsx:110` and `web/src/reader/use-contents.ts:20-23`, so the shared sticky rule sets start before Gallery sets end. Split the .rel arm to preserve scroll-margin-top.
+- Needs a step first: none
+
+### U4-42 Redundant repository label transform
+- Kind: removal
+- Drop text-transform:none.
+- Places: `web/src/reader/reader.css:439`
+- Proof: The dt at `web/src/reader/DescriptionRow.tsx:4` has .label. There is no other author text-transform declaration to change the normal inherited value.
+- Needs a step first: none
+
+### U4-43 Reader list and code defaults
+- Kind: removal
+- Remove the extra list margin and padding resets on .hl-pop-list, word-break:normal on table cells and height:auto on the X logo.
+- Places: `web/src/reader/reader.css:498,783-784`, `web/src/reader/post-text.css:174`
+- Proof: The popover ul at `web/src/reader/HighlightAction.tsx:199` remains a Reader descendant in the top layer and `web/src/reader/reader.css:33-38` resets lists. Tables inherit normal word-break. `web/src/reader/XPostByline.tsx:14` supplies a viewBox with no height. Keep its explicit width.
+- Needs a step first: none
+
+### U4-44 Unused Reader band colors
+- Kind: removal
+- Remove local --band-warn and --warn on the head and contents.
+- Places: `web/src/reader/reader-layouts.css:31,39`
+- Proof: `web/src/reader/ReaderColumn.tsx:79-89`, `web/src/reader/ReaderNote.tsx:59-68,150` and `web/src/reader/ReaderContents.tsx:108` render titles, metadata, notices, links and navigation. None uses the warning tone. The alert region uses rd-note and regular buttons. Keep global warning colors.
+- Needs a step first: none
+
+### U4-45 Never painted Reader toolbar disabled states
+- Kind: unsure
+- Remove the disabled exclusions from the Reader toolbar hover rule.
+- Places: `web/src/reader/reader.css:75-81`
+- Proof: Back, step, Look, original and menu controls are enabled or absent at `web/src/reader/BackControl.tsx:10`, `web/src/reader/ReaderActions.tsx:77-85`, `web/src/look/LookPanel.tsx:26` and `web/src/frame/Menu.tsx:109`.
+- Needs a step first: Confirm Base UI menu trigger behavior during transitions before removing the exclusions.
+
+### U4-46 Look paragraph reset
+- Kind: removal
+- Drop .st-pop p from the grouped margin reset.
+- Places: `design/system/components.css:64`
+- Proof: LookNotes paragraphs at `web/src/look/LookNotes.tsx:11-13` use m-0 via `web/src/kit/SettingParts.tsx:21,25`. The utilities layer wins at `web/src/app.css:1,26`. Keep h2.
+- Needs a step first: none
+
+### U4-47 Look header block padding
+- Kind: removal
+- Drop padding-block:0.
+- Places: `design/system/components.css:65`
+- Proof: PanelHead uses a div at `web/src/kit/PanelHead.tsx:14` with zero initial padding. Keep padding-inline.
+- Needs a step first: none
+
+### U4-48 Demo notice margin
+- Kind: removal
+- Drop margin:0 on .demo-notice.
+- Places: `design/system/components.css:129`
+- Proof: DemoNotice is a section at `web/src/kit/DemoNotice.tsx:7` with no other margins.
+- Needs a step first: none
+
+### U4-49 Page frame padding token
+- Kind: removal
+- Drop the local --frame-pad override on .pg.
+- Places: `web/src/frame/frame.css:196`
+- Proof: The consumer at `design/system/components.css:130` is DemoNotice. Its placements at `web/src/app/Screen.tsx:69`, `web/src/reader/Reader.tsx:115`, `web/src/reader/ReaderUnread.tsx:14` and `web/src/kit/PanelHead.tsx:13` sit outside the page column, including the masthead at `web/src/frame/PageFrame.tsx:74-75`.
+- Needs a step first: none
+
+### U4-50 Provider select defaults
+- Kind: removal
+- Drop both .st-sel min-heights, horizontal padding, radius, background color and font shorthand. Preserve vertical padding, border style and color, and the phone font size.
+- Places: `design/system/components.css:78-79`
+- Proof: The sole select at `web/src/settings/AiProviderFields.tsx:47` always has SETTING_BOX plus pe-s6. Utilities at `web/src/kit/SettingParts.tsx:17` win via `web/src/app.css:1,26` and `design/system/components.css:13` already inherits the font.
+- Needs a step first: none
+
+### U4-51 Tags layout before Reader overrides
+- Kind: removal
+- Drop base .tags display, gap and one copy of flex-wrap. Drop .tag gap with the dot.
+- Places: `design/system/components.css:50-51`, `web/src/reader/reader.css:204-209`
+- Proof: ReaderDigest at `web/src/reader/ReaderDigest.tsx:25-27` always supplies the more specific .rd-filed context. The hidden dot at `web/src/reader/reader.css:244` leaves only text within each tag.
+- Needs a step first: none
+
+### U4-52 Quiet and masthead button rest colors
+- Kind: removal
+- Drop --button-rest:transparent in both rules.
+- Places: `web/src/frame/page-parts.css:10`, `web/src/frame/frame.css:110`
+- Proof: These non-accent buttons already get transparent via --btn-bg at `design/system/components.css:17` and the four Style declarations in U4-30. Keep --button-over.
+- Needs a step first: none
+
+### U4-53 AI form phone font
+- Kind: removal
+- Drop .ai-form and its single rule. Keep stack.
+- Places: `web/src/access/access.css:159`, `web/src/kit/SettingsForm.tsx:38`
+- Proof: The phone rule at `design/system/components.css:38` gives all .field inputs the same max of floor and body. There is no separate script consumer.
+- Needs a step first: none
+
+### U4-54 Token scope separators
+- Kind: removal
+- Remove padding-block and border-block-end together with their resets.
+- Places: `web/src/access/access.css:97-98`, `web/src/bot-setup/bot-setup-page.css:60-62`
+- Proof: Only BotSetupToken at `web/src/bot-setup/BotSetupToken.tsx:33-37` creates the .tok-scope div, always below .bs-token. The resets restore its initial appearance.
+- Needs a step first: none
+
+### U4-55 Coarse pointer control heights
+- Kind: removal
+- Drop both coarse pointer rules for .tok-scope-name and .cmd-copy.
+- Places: `web/src/access/access.css:108-112,145-149`
+- Proof: CheckOption at `web/src/kit/CheckOption.tsx:13` gets --ctl-h at `web/src/access/access.css:104`. Access and Bot Setup are within .door or a non-settings page, which sets --ctl-h to --target and gives command copy the same minimum height at `web/src/frame/page-parts.css:1-7,42-44`. The app uses horizontal writing mode.
+- Needs a step first: none
+
+### U4-56 Page control size aliases
+- Kind: removal
+- Drop --ctl-h and --field-h on the page column.
+- Places: `web/src/frame/frame.css:252-254`
+- Proof: The page column always matches .pg:not([data-column=settings]) at `web/src/frame/page-parts.css:42-44` with identical values.
+- Needs a step first: none
+
+### U4-57 Repeated box sizing
+- Kind: removal
+- Drop box-sizing:border-box on .reveal-value and .it-dot.
+- Places: `web/src/access/access.css:65`, `web/src/library/library.css:375`
+- Proof: Both are app descendants already covered by `design/system/components.css:1`.
+- Needs a step first: none
+
+### U4-58 Extension hint fallback color
+- Kind: removal
+- Drop muted color on .ext-hint.
+- Places: `extension/entrypoints/pages.css:81-84`
+- Proof: The only hints at `extension/entrypoints/options/settings-section.ts:36-37,70-76` get popover=auto via `extension/lib/page-look.ts:28` before insertion. The [popover] rule at `extension/entrypoints/pages.css:85-93` always wins.
+- Needs a step first: none
+
+### U4-59 Extension main minimum
+- Kind: removal
+- Drop min-height:0 on the Extension main block.
+- Places: `extension/entrypoints/pages.css:16`
+- Proof: The .ext wrapper is a normal block inside body at `extension/entrypoints/pages.css:1-18`. Its automatic minimum already resolves to zero outside grid and flex layout.
+- Needs a step first: none
+
+### U4-60 Settings title size
+- Kind: removal
+- Drop the Settings-specific font-size on .pg-title.
+- Places: `web/src/settings/settings.css:10-11`
+- Proof: The shared title at `web/src/frame/frame.css:210-215` has the same size. The alternate title rule at `web/src/frame/frame.css:309` excludes Settings.
+- Needs a step first: none
+
+### U4-61 Settings title presence guards
+- Kind: removal
+- Drop the two :has(.pg-title) conditions while retaining the winning priority.
+- Places: `web/src/settings/settings.css:35,59`
+- Proof: PageFrame always renders the title at `web/src/frame/PageFrame.tsx:34`. Even a visually hidden title still matches.
+- Needs a step first: none
+
+### U4-62 Library grid row
+- Kind: removal
+- Drop grid-row:2 on .lib.
+- Places: `web/src/library/library.css:3`
+- Proof: The frame child rule at `web/src/frame/frame.css:7-9` already places Library there via `web/src/app/LibraryScreen.tsx:51` and `web/src/app/Library.tsx:21-22,43`. Keep Gallery’s spanning row at `web/src/library/library-gallery.css:37`.
+- Needs a step first: none
+
+### U4-63 Empty filter color
+- Kind: removal
+- Drop the repeated .fl-empty color.
+- Places: `web/src/library/library.css:195-196`
+- Proof: The same selector already sets muted at `design/system/components.css:92` for the message at `web/src/frame/FilterGroups.tsx:132`. Keep the demo variation.
+- Needs a step first: none
+
+### U4-64 Filter source logo size
+- Kind: removal
+- Drop both dimensions on .fl-choice > .src-logo.
+- Places: `web/src/library/library.css:111-113`
+- Proof: The global .src-logo rule at `web/src/reader/reader.css:122-126` supplies the same dimensions. It loads for Library too via `web/src/app.css:23`.
+- Needs a step first: none
+
+### U4-65 Source group wrapping and gap
+- Kind: removal
+- Drop flex-wrap and gap from the rail source override. Keep display:flex.
+- Places: `web/src/library/library-layouts.css:71-74`
+- Proof: The base at `web/src/library/library.css:183-187` already sets both. The intervening grid rule changes display and justify-items only.
+- Needs a step first: none
+
+### U4-66 Source heading justification
+- Kind: removal
+- Remove justify-content:start for the heading branch only.
+- Places: `web/src/library/library-layouts.css:76-79`
+- Proof: The heading at `web/src/frame/FilterGroups.tsx:71` is a text span without flex, grid or columns. Keep its flex basis and the first choice button’s justification.
+- Needs a step first: none
+
+### U4-67 Item title defaults
+- Kind: removal
+- Drop display:block and overflow:visible on .lib .it-title.
+- Places: `web/src/library/library.css:233-235`
+- Proof: The real and loading headings at `web/src/library/ItemRowTitle.tsx:34` and `web/src/frame/ListParts.tsx:10` are h3 elements with these defaults.
+- Needs a step first: none
+
+### U4-68 Item underline offset
+- Kind: removal
+- Drop the .2em offset on .it-open:hover.
+- Places: `web/src/library/library.css:264`
+- Proof: The title link at `web/src/library/ItemRowTitle.tsx:34` is inside .lib. The more specific anchor hover rule at `web/src/library/library.css:45-46` wins with .22em.
+- Needs a step first: none
+
+### U4-69 Desk item minimum
+- Kind: removal
+- Drop the repeated min-width:0.
+- Places: `web/src/library/library-desk.css:3`
+- Proof: The same item already gets zero minimum width at `web/src/library/library.css:230`.
+- Needs a step first: none
+
+### U4-70 Desk single-column cover padding
+- Kind: removal
+- Drop --cover-pad on the single-column Desk cover. Keep --cover-size.
+- Places: `web/src/library/library-desk.css:152`
+- Proof: The enclosing item already sets --s1-5 at `web/src/library/library-layouts.css:127`, inherited through `web/src/library/ItemRow.tsx:59` to `web/src/frame/ItemArt.tsx:63`. The other Desk padding at `web/src/library/library-desk.css:118` applies outside single-column mode.
+- Needs a step first: none
+
+### U4-71 Gallery metadata spacing
+- Kind: removal
+- Drop the outer .it-meta gap and wrapping. Keep the inner .it-facts rules.
+- Places: `web/src/library/library-gallery.css:123-129`
+- Proof: Both `web/src/library/ItemRowLines.tsx:44-45` and `web/src/frame/ListParts.tsx:13-14` give it one flex child. There are no siblings to separate or wrap.
+- Needs a step first: none
+
+### U4-72 Gallery band control colors
+- Kind: removal
+- Drop --acc, --acc-hover, --acc-ink, --muted, --ctl-line, --line-2, --on-acc and --warn from the preview and empty heading group.
+- Places: `web/src/library/library-gallery.css:20-24`, `web/src/library/library-layouts.css:3-7`
+- Proof: The matched content at `web/src/library/WallPeek.tsx:23-26` and `web/src/library/EmptyLibrary.tsx:11-18` is text and ItemArt at `web/src/frame/ItemArt.tsx:44,63`. No controls or descendants consume these local aliases. Keep --text for selection at `design/system/components.css:6`.
+- Needs a step first: none
+
+### U4-73 Waiting links paragraph margins
+- Kind: removal
+- Drop the .services and .tidied paragraph margin reset.
+- Places: `web/src/library/waiting-links.css:6-7`
+- Proof: Both sit within Library, including the paste path at `web/src/library/LibraryPaste.tsx:37`. The .lib reset at `web/src/library/library.css:22-23` already covers paragraphs.
+- Needs a step first: none
+
+### U4-74 Paste detail colors and hooks
+- Kind: removal
+- Drop .ps-url and .ps-sub classes and their shared text color.
+- Places: `web/src/paste/paste.css:169-171`, `web/src/paste/PasteCard.tsx:116,118,122`
+- Proof: These paragraphs inherit the same --text directly from .ps at `web/src/paste/paste.css:150`. No other selector or script uses the classes.
+- Needs a step first: none
+
+### U4-75 Dismiss color
+- Kind: removal
+- Drop the .ps-acts .btn-quiet color override.
+- Places: `web/src/paste/paste.css:192-193`
+- Proof: The dismiss button at `web/src/paste/PasteCard.tsx:76` is always enabled and inherits --text from `web/src/paste/paste.css:150`, exactly the .btn color at `design/system/components.css:17`.
+- Needs a step first: none
+
+### U4-76 Loading Highlights paragraph display
+- Kind: removal
+- Drop display:block on loading .hp-quote and .hp-item. Keep the margin reset.
+- Places: `web/src/highlights/highlights-page.css:155-158`
+- Proof: LoadingHighlights uses paragraphs at `web/src/highlights/LoadingHighlights.tsx:14,21`. Both already display as blocks.
+- Needs a step first: none
+
+### U4-77 Loading Highlights group minimum
+- Kind: removal
+- Drop the zero minimum width on .bones .hp-group.
+- Places: `web/src/highlights/highlights-page.css:152-154`
+- Proof: The li at `web/src/highlights/LoadingHighlights.tsx:13` is in a multicolumn list at `web/src/highlights/highlights-page.css:1-12`. Its automatic minimum is already zero.
+- Needs a step first: none
+
+### U4-78 Masthead stroke size
+- Kind: removal
+- Drop / auto 0.42em from the background shorthand.
+- Places: `web/src/frame/frame.css:163-164`
+- Proof: The very next declaration in the same rule sets both dimensions to 100% and 0.42em.
+- Needs a step first: none
+
+### U4-79 Marker first Topic stroke
+- Kind: removal
+- Drop the Topic 0 assignment of --stroke. Keep stroke-0.svg and the other Topic values.
+- Places: `design/system/styles/marker.css:152`
+- Proof: Marker already supplies that image at `design/system/styles/marker.css:56`. Topic 0 elements inherit directly or through uncolored ancestors, including `web/src/frame/FilterGroups.tsx:42` and `web/src/highlights/HighlightGroups.tsx:17`. No current nested Topic needs to undo a different stroke.
+- Needs a step first: none
+
+### U4-80 Gallery accent foreground
+- Kind: removal
+- Drop Gallery’s --on-band-acc with the unused Library aliases in U4-72.
+- Places: `design/system/styles/gallery.css:45`
+- Proof: Only `web/src/library/library-gallery.css:22` and `web/src/library/library-layouts.css:6` pass it on in Gallery. The live access rule at `web/src/access/door.css:1-13` explicitly excludes Gallery.
+- Needs a step first: none
+
+### U4-81 Gallery Settings heading palette
+- Kind: removal
+- Limit --muted and --warn to the list branch.
+- Places: `web/src/settings/settings.css:34-40`
+- Proof: The heading contains a title and optional back link at `web/src/frame/PageFrame.tsx:27-36` using --acc-ink at `design/system/components.css:91`. Only `web/src/settings/SettingsList.tsx:36,50` uses warning and muted text here.
+- Needs a step first: none
+
+## Looked old but stays
+
+- .cm-by at `web/src/reader/KeptComment.tsx:108` is a live author attribution test hook at `smoke/reader-flows.ts:56`.
+- --bp-* feeds dynamic breakpoint reads at `web/src/app/bands.ts:12`. The screenshot tool also sets --vh at `tools/screenshots/measure.ts:29`.
+- System theme is still an Extension startup state and a Look choice. Both Extension entry documents set it before script runs.
+- lib-item is assigned dynamically for view transitions at `web/src/frame/SharedItem.tsx:6-10`.
+- Filter disabled and aria-disabled paths distinguish focus retention at `web/src/frame/use-off-choice.ts:10`.
+- Gallery’s narrow --t-brand reinstates the base after the overlapping medium rule at `design/system/styles/gallery.css:140-145`.
+- Gallery door wall sizes at `web/src/access/door.css:125-135` override inherited wide settings at some widths.
+- Extension popover margin at `extension/entrypoints/pages.css:95` counters the paragraph reset at `extension/entrypoints/pages.css:37` when position-area is unavailable.
+- The Highlights .hp-from svg rule at `web/src/highlights/highlights-page.css:82` reaches SourceMark at `web/src/highlights/HighlightGroups.tsx:25` even without an ItemPicture.
+
+## Covered
+
+- Main d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Scripted the complete CSS inventory in web, extension, design and src. The 34 files total 5,790 lines. Indexed 3,722 in-block declarations including 937 custom property assignments, 1,029 distinct selector stacks excluding standalone at-rules and keyframe steps, 316 dot names including transition names, 74 attribute forms and 351 property or alias names. Compared definitions and reads across themes, utility classes, inline styles, script writes, tests and tooling.
+- Checked nested scopes, source order, specificity, initial and inherited values, shorthand overlap, component ancestry and sibling order. Included the 73 Tailwind reference entries, three variants, both layers, 26 media blocks, two container queries, three supports blocks, three keyframes, 24 font faces, four palette rules and one registered property.
+- Followed icon uses through the 19 PATHS keys, settings strokes and logos, source marks, X byline, 11 stroke SVGs, four Style pictures and web and Extension icon outputs from `tools/build-icons.ts:9,94`. Checked historical diffs for removed markup and hooks.
+- Static review only. No app build, browser rendering or generated utility stylesheet comparison. Runtime library states and Style token contracts that remain uncertain are marked unsure. Retried the blocked shell here-document in memory and corrected path and search flag errors. No outstanding failed search.

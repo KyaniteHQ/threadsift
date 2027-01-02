@@ -1,0 +1,165 @@
+# P31
+
+### P31-1 Test of the conversion 0002 and its helpers
+- Kind: removal
+- What / which older thing it serves: `test/one-digest-migration.test.ts` builds a library of the build before Digests got one form (Summaries, Proposals, Log, Reddit text, `reading_progress`) and converts it. `test/migration-fixtures.ts` holds the helpers that build an older database for this and three other conversion tests.
+- Places: `test/one-digest-migration.test.ts:1-123` (whole file); `test/migration-fixtures.ts:1-85` (whole file: `olderLibrary`, `converted`, `everything`, `OPEN_RESTORES`, `FAILED_RESTORE`, `assertRefusedWhole`); `migrations/0002_one_digest.sql`; the other users `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`
+- Proof: `olderLibrary` copies the migrations before a given file, so its only input is a database of an older build. An empty database never holds rows when 0002 runs. The four conversion tests are the only importers of the helper file. With one baseline there is no file before the next, so nothing is left to test. The migration runner is covered by tests that do not use this file, such as `test/node-database-crash.test.ts`.
+- Needs a step first: every Instance of the owner has applied all migrations up to 0008, and its migration records are rewritten to the new baseline (roadmap item 1).
+
+### P31-2 Column `items.reading_progress` and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading progress of the build before migration 0002. The conversion could not drop the column, so it stayed.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (`items_reading_progress_check`, `items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`
+- Proof: no code writes or reads the value. `docs/architecture/database-and-search.md:38` says it stays "always null" only because a rebuild of `items` in a migration is unsafe, and the commit message of 71e9f1fc says the same. A new baseline creates the table without it.
+- Needs a step first: rebuild or re-create the owner's databases on the new baseline. Dropping a column that a CHECK names needs a table rebuild on D1.
+
+### P31-3 Wide limits for Key points (12 points of 1200 characters)
+- Kind: removal
+- What / which older thing it serves: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the exact limits of the build before 71e9f1fc (`DIGEST_KEY_POINTS_MAX = 12`, `LONG_TEXT_MAX = 1200`). They let callers that write "by the old rules" pass, and let Digests stored before the change be read and restored.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`KeyPointsSchema`), used at `:29` (sent Digest), `:54` (Reader answer), `src/features/backup/core/restore-digest-cells.ts:27,36`; the test `test/library.test.ts:134-152`
+- Proof: today's limits are 5 points of 200 characters (`src/core/contract/digest-text.ts:9,13`). Every write of the table `digests` goes through `digestStored` and `fittedDigest` (`src/features/digest/core/digest-publish.ts:64`, `fitted-digest.ts:42-59`), so today's build never stores more. The commit message says "A caller that still sends a `summary` or longer lists is not refused", and `CHANGELOG.md:78` says "Items you saved before keep their Key points until their next Digest". `ModelDigestSchema` has its own unbounded list, so the AI answers do not need the wide limits. Use 5 and 200 in `KeyPointsSchema`. A sent Digest over the limit then gets 400 with the reason, instead of silent trimming. `fittedDigest` stays, because it also applies the rules that depend on the post and trims what the model answers.
+- Needs a step first: shorten or re-make every stored Digest (`digests`, `supplied_digests`) with more than 5 points or a point over 200 characters. Otherwise the Reader's answer and a Restore refuse it.
+
+### P31-4 Test case "a caller wrote by the old rules"
+- Kind: removal
+- What / which older thing it serves: a caller that still sends `summary` and twelve long Key points.
+- Places: `test/library.test.ts:134-145`. The end of the case (`:147-151`, Tags stay when the Digest goes) tests current behaviour, because a refresh deletes a Digest; keep that part under another title.
+- Proof: no client of today's build should send `summary`; no schema of the API has it since 71e9f1fc. The schema drops any unknown field, so there is no code to delete for `summary` itself.
+- Needs a step first: none, together with P31-3
+
+### P31-5 `summary` in the bot's example Digest
+- Kind: removal
+- What / which older thing it serves: the Summary of an older Instance.
+- Places: `bot/skills/threadsift/SKILL.md:121`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`, so the Instance throws it away. Roadmap item 3 already names it.
+- Needs a step first: publish the new bot release and update the owner's Bot
+
+### P31-6 Route `POST /api/settings/look/initialize` and the filling of missing Look rows
+- Kind: removal
+- What / which older thing it serves: until 2c719f20 (4 December 2026) the look lived only in each browser. The first browser with such a stored choice fills the Instance's missing rows.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23-31` (`initializedLook`); `web/src/look/look-api.ts:21-26` (`initializeLook`); `web/src/look/look-queue.ts:43-49` (`initialized`), `:193-204` (`missing`, `filled` in `firstRead`); test `test/look-routes.test.ts:43-53`
+- Proof: today a shared choice enters the browser cache in two ways. It comes from the Instance (`use-instance-look.ts:27`), or from a pick, which is also stored as a waiting choice and sent with PATCH until the Instance takes it (`look-queue.ts:220-233,160-179`). Look settings can be picked only in the signed-in app or the demo. So with empty storage a cached value whose row is missing on the Instance does not arise in normal use. The commit's own docs name the purpose: "The previous build keeps appearance in the browser ... Once the new build serves requests, a signed-in browser can supply choices for missing rows". Three corners remain that a check should weigh: a pick that both the browser storage of waiting choices and the network refused, while the cache write worked (the screen already says it is unsaved); a new empty database behind the same address; and a demo Instance that is later switched to normal use. In each the owner picks the setting once more.
+- Needs a step first: none that loses library data. The owner opens Settings once and sees that Theme, Style, pictures and width are as he wants them.
+
+### P31-7 `storedLook` replaces a stored option that no longer exists by the default
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` with a value of an older build, such as the Style `library`, `broadsheet` or `workbench`.
+- Places: `src/core/contract/look-contract.ts:55-64` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`); `src/features/access/core/instance-look.ts:11-13`
+- Proof: the only writers are `writeLook` and `initializedLook`, both behind the strict `LookValuesSchema`. An Export leaves the table out, so a Restore cannot bring a foreign value. So today's build can only store options it knows. The docs of 2c719f20 said "An obsolete option reads as the default". No migration converts these rows: no file in `migrations/0001` to `0008` touches the table. Read the rows with the plain schema instead.
+- Needs a step first: in each database delete the rows of `instance_look` whose key or value today's build does not have (keys `font`, `accent`, `density`, `justify`, `hyphenation`; the three old Styles), or pick the Style again. Without it the plain schema refuses the read.
+
+### P31-8 Second check of Look values behind the strict schema
+- Kind: removal
+- What / which older thing it serves: `knownLook` drops unknown keys and options. In 2c719f20 the client read answers with a loose record ("preserve shared choices from newer clients"), so a build with other options could be on the other side.
+- Places: `src/features/access/http/look-routes.ts:31,41`; `web/src/look/look-queue.ts:45,206`
+- Proof: the bodies and the answers are now parsed with the strict `LookValuesSchema` (`look-routes.ts:29,38`, `look-api.ts:10,22`), which already refuses an unknown key or option. `knownLook` then returns the same values each time. Its uses on browser storage (`look-storage.ts`) and on a pick, which can also hold `sort` or `size` (`use-settings.ts:121`), are separate and stay.
+- Needs a step first: none
+
+### P31-9 Retired Style and setting names in the Look test
+- Kind: removal
+- What / which older thing it serves: `style: "library"`, `font: "plex"` and `density: "compact"` are names of the look that 5218ebc4 removed; the case was written with that removal.
+- Places: `test/look-routes.test.ts:27-37`
+- Proof: `z.strictObject` refuses any unknown key or option, so there is no special recognition of these names. The refusal is current behaviour and stays; one made-up Style and one made-up key test it.
+- Needs a step first: none
+
+### P31-10 Named import cursors: `import` in the batch call, `GET /api/imports/{name}`, table `imports`
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: the cursor that the earlier bot stored with each bookmark batch (`body["import"] = {"name": mode, "cursor": ids[0]}`), removed from the script in d912940c. Today's bot uses its own bookmark window.
+- Places: `src/core/contract/import-contract.ts:5,7,11-38,64,68-72`; `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/http/batch-routes.ts:51,54,62,71,92`; `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:39,284-288`; `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151`; tests `test/batch.test.ts`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/restoring.test.ts`, `test/restore-limits.test.ts:100-126`
+- Proof: no part of today's build sends `import` or reads `/api/imports/{name}`. The bot's request holds only `links` (`bot/scripts/threadsift.sh:237`), and its cursor lives in `bookmark_window` through `/api/imports/x-bookmarks-marker`. The web app, the Extension and `skills/threadsift-api` never name it. What stays open: the batch call is part of the API for agents under `/api/v1`, so an unknown agent could use the field. Against that, the read route is not under `/api/v1` and not in the served document, although the guarded write needs its `updatedAt`. The bookmark window, `BOOKMARK_IMPORT` and its PUT and GET stay in either case.
+- Needs a step first: update the owner's Bot to the current script, and check that no agent or script of his sends `import`
+
+### P31-11 Name reserved for the bookmark window
+- Kind: unsure
+- What / which older thing it serves: `ImportNameSchema` refuses the name `x-bookmarks-marker`, which the bot used as an ordinary import name before b18827cf gave the window its own table.
+- Places: `src/core/contract/import-contract.ts:17-19`
+- Proof: no client of today's build sends any import name. As long as P31-10 stays, the check has one use: `GET` of that name answers the window, so a cursor stored under it could not be read back. It goes with P31-10.
+- Needs a step first: same as P31-10
+
+### P31-12 Saved address with a name and password in the demo test
+- Kind: removal
+- What / which older thing it serves: Items that a build before a230d510 stored with `user:password@` in `original_url`.
+- Places: `test/openapi.test.ts:65-66` (the `UPDATE` that writes the raw address back), `:102` (`s3cret`)
+- Proof: every save strips the name and password (`src/features/item/core/item-insert.ts:31`), and Restore refuses such an address (`src/features/backup/core/restore-cell-schemas.ts:53`). The test itself proves the strip at `:63`, then puts the raw value back by hand. The case still covers the public view without the `UPDATE`, because the saved address keeps `?token=abc`. `itemAddressFor` keeps its code: the save needs the strip, and the demo needs the removal of the query. `db` is still used at `:77`.
+- Needs a step first: look for `original_url` values with `@` before the host in the owner's databases and strip them once
+
+### P31-13 "Grid cards" in the API description of `highlightLine`
+- Kind: removal
+- What / which older thing it serves: the Grid layout of the library, gone since the new look ("the choice between List and Grid is gone", `CHANGELOG.md`).
+- Places: `src/core/contract/item-wire.ts:19`, the last sentence of `HIGHLIGHT_LINE_DESCRIPTION` ("Grid cards share the title cell height, ...")
+- Proof: written in bd7db241 for Grid cards. No Grid layout exists in `web/src` or `design`; this is the only mention left there or in `src`. The sentence is served to agents in `/api/v1/openapi.json`.
+- Needs a step first: none
+
+### P31-14 The live deploy puts an earlier Worker back
+- Kind: removal, my choice
+- What / which older thing it serves: `tools/live-deploy.sh` returns all traffic of the demo to the build before, and first checks that no migration came after it, because "the earlier code may not read the new schema".
+- Places: `tools/live-deploy.sh:49,68-94` (and the helpers `single_version`, `serving_version`); `test/live-deploy.test.ts:16-45` (parts of the stand-in), `:135-141,152-177`; `docs/architecture/ci-releases-and-rollback.md` (section Rollback, "The live demo")
+- Proof: it serves no particular old build. It is a general way to run an older build again, and it helps a real failure of today: a deploy that does not answer. If it goes, a failed deploy of the live demo stays down until the next good deploy or a rollback by hand. The checks that stop a deploy (`:45-47`, build before migration, the `/api/session` check) stay.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/name-identity.test.ts:53-58` and `\p{Cn}` in `digest-text.ts:26`: Node, the Worker and an Export moved between them can have different Unicode versions today, and a Restore refuses a key that differs.
+- `test/live-deploy.test.ts:23` `threadsift-old`: only another database in the list, to test the exact match of the name.
+- `test/openapi.test.ts:191-213` token access to `/api/scopes`, `/api/imports/x-bookmarks-marker`, `/api/bot/install`, `/api/ai-tasks`: used by today's Extension and bot.
+- `test/link-identity.test.ts` `twitter.com`, `old.reddit.com`, `new.reddit.com`: addresses that people paste today.
+- `test/library-hold.test.ts:31` `other-release`: a refusal of a zip that does not fit.
+- `test/library-storage.ts:16` `noteLibraryAsAnotherTab`: a second tab of the same build.
+- `test/note-conflict.test.ts`, `test/note-orders.test.ts`, `test/note-late-save.test.ts`, "older revision", "newer": another tab or device of today's build.
+- `test/node-job-loop.test.ts:117`: a job that the last process was running, after a crash or restart of the same build.
+- `test/node-file-cut.test.ts` `OLD`: a file stored before, not an older build.
+- `test/made-picture.test.ts:134` clock set back: a real event on a host.
+- `test/missing-text-fixtures.ts` `post_text` or `post_text_key`: a long text is stored as a file today, and a zip can lack a file.
+- `test/official-box.test.ts:60-75` object or JSON text: X and Reddit choose the form of their messages.
+- `test/library.test.ts:201-215` `twitter.com` and `mobile.x.com`: links that people paste today.
+- `spellingOf` in `src/core/contract/link-place.ts:8-17`: a pasted short link has another address than the saved one today.
+- `sort` missing from a list query in `test/list-filters-and-counts.test.ts:8`: the first list read of an API caller leaves it out.
+
+## Files
+- /home/user/ts-src/test/library-fixtures.ts: read
+- /home/user/ts-src/test/library-frame.ts: read
+- /home/user/ts-src/test/library-hold.test.ts: read
+- /home/user/ts-src/test/library-list.test.ts: read
+- /home/user/ts-src/test/library-storage.ts: read
+- /home/user/ts-src/test/library.test.ts: read
+- /home/user/ts-src/test/linear-text.test.ts: read
+- /home/user/ts-src/test/link-identity.test.ts: read
+- /home/user/ts-src/test/link-opening.test.ts: read
+- /home/user/ts-src/test/lint-cases.ts: read
+- /home/user/ts-src/test/list-copies.test.ts: read
+- /home/user/ts-src/test/list-filters-and-counts.test.ts: read
+- /home/user/ts-src/test/list-fixtures.ts: read
+- /home/user/ts-src/test/live-deploy.test.ts: read
+- /home/user/ts-src/test/look-routes.test.ts: read
+- /home/user/ts-src/test/loopback-server.ts: read
+- /home/user/ts-src/test/lost-answers.test.ts: read
+- /home/user/ts-src/test/made-picture.test.ts: read
+- /home/user/ts-src/test/markdown-tree.test.ts: read
+- /home/user/ts-src/test/migration-fixtures.ts: read
+- /home/user/ts-src/test/missing-text-fixtures.ts: read
+- /home/user/ts-src/test/model-verify.test.ts: read
+- /home/user/ts-src/test/name-identity.test.ts: read
+- /home/user/ts-src/test/network-guard-cases/caught-refusal.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/child-process.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/last-cleanup.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/local-answers.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/resolved-elsewhere.case.ts: read
+- /home/user/ts-src/test/network-guard-cases/vitest.config.ts: read
+- /home/user/ts-src/test/network-guard.test.ts: read
+- /home/user/ts-src/test/node-database-busy.test.ts: read
+- /home/user/ts-src/test/node-database-crash.test.ts: read
+- /home/user/ts-src/test/node-environment.test.ts: read
+- /home/user/ts-src/test/node-file-cut.test.ts: read
+- /home/user/ts-src/test/node-files-page.test.ts: read
+- /home/user/ts-src/test/node-job-loop.test.ts: read
+- /home/user/ts-src/test/node-network-encoding.test.ts: read
+- /home/user/ts-src/test/note-conflict.test.ts: read
+- /home/user/ts-src/test/note-hostile-text.test.ts: read
+- /home/user/ts-src/test/note-late-save.test.ts: read
+- /home/user/ts-src/test/note-orders.test.ts: read
+- /home/user/ts-src/test/note-page.ts: read
+- /home/user/ts-src/test/note-refused-save.test.ts: read
+- /home/user/ts-src/test/noted-library.ts: read
+- /home/user/ts-src/test/official-box.test.ts: read
+- /home/user/ts-src/test/one-digest-migration.test.ts: read
+- /home/user/ts-src/test/openapi.test.ts: read

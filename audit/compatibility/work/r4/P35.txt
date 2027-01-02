@@ -1,0 +1,147 @@
+# P35
+
+### P35-1 The placeholder "(No text content)" of the removed Grok CLI reader
+- Kind: removal
+- What / which older thing it serves: The tools `x_thread_fetch` and `x_keyword_search` of the Grok CLI returned this text for a post that holds only photos. The CLI reader was removed on 10 December 2026 (c8dedb30), and its clean-up of leftovers missed this.
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `src/core/contract/x-images.ts:59-63` (`withoutPlaceholder`); `src/features/x/core/x-replies-ranked.ts:6`, `:25` (the part `&& trimmed !== NO_TEXT`), `:171`, `:175`, `:179`
+- Proof: 8fbc3197 added the constant for "a reply the tools return as '(No text content)'", and cc91bdfd added `withoutPlaceholder` for "the tool's `(No text content)` placeholder". Both mean the CLI. Two readers reach `rankedThread` today. The X API reader takes `text` or `note_tweet` from X (`x-api-map.ts`, `shownText`). The Grok Bot copies the same X API v2 fields and sends `""` when nothing is left (`bot/skills/threadsift/SKILL.md`, "Fetch an X thread"). No other place in the source, the bot, the tests or the docs names the text. Today its only effect is that a reply in which a person typed exactly these words is not a candidate, and that a photo post with these words loses them. The check `trimmed !== ""` stays, because an empty text is real.
+- Needs a step first: none (the text is never looked for in stored rows)
+
+### P35-2 The "unreadable" state of a stored X check
+- Kind: removal
+- What / which older thing it serves: A row in `x_verifications` whose thread or verdicts another build wrote in another shape. The test said so until d912940c renamed it: "is unreadable when another version of the app wrote its thread or its verdicts".
+- Places: `src/core/x-verifications/x-verification-read.ts:25-28` (`StoredVerification`, kind `unreadable`) and `:35-48`; `src/features/x/core/x-verify-job.ts:59-63` (with the log reason `stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`, and the default `note: WithdrawnNote = null` at `:25`; `src/features/x/core/x-verify-store.ts:59` (the `| null` of `WithdrawnNote`); `test/x-verifications.test.ts:96-112`
+- Proof: Only `verificationStarted` and `verificationAdvanced` write the row, in one statement each, from a typed thread and typed verdicts. The thread comes only from `acceptIntake`, where `XBotThreadSchema` has parsed it, and the output of that schema fits `StoredXThreadSchema`. The table is work in flight and is in no Export (`test/backup-tables.test.ts:60`), so no Restore brings a foreign row. Today's build therefore never reads an unreadable row. The case `imageless` in the test is the exact form that builds before d912940c could leave. Without the state, the read parses and throws on a bad row. The job engine then tries again and ends through `exhausted`, which writes `unreadable` with the note `x-unconfirmed` and deletes the row (`x-verify-job.ts:77`), so a bad row is still refused.
+- Needs a step first: let the open X checks finish before the update (`select count(*) from x_verifications` is 0). A row left behind ends as `x-unconfirmed` after three attempts, and the post can be pasted again.
+
+### P35-3 The notices "x-unreadable" and "x-kept" for an X Item without a note
+- Kind: removal
+- What / which older thing it serves: X Items whose read failed before every failure carried its own note. 793c7533 added both texts when a failed X read had no cause, and 1d8694be added the notes.
+- Places: `web/src/base/x-text.ts:47` (`XNoticeKey`), `:67`, `:68`; `web/src/paste/paste-card.ts:106-108`
+- Proof: The branch needs an X Item with `fetch = 'unreadable'` and `xNote = null`. The writers of `unreadable` for an X post are `concludedOfRefusal` and `NOT_REPEATED` (`x-api-answer.ts:87`, `:99`), `apiPublished` (`x-api-publish.ts:47`) and `unreadableWrites`. All set a note, except the two calls without one in P35-2. An X post reaches no plug-in and no page reader, because `readJob` returns from `reader.read` before both (`fetch-read.ts`), and a supplied page for an X link is refused. Other x.com pages have the Source `other` (`SOURCE_OF_KIND`), so the branch never sees them. So after P35-2 nothing creates the pair, and before it only a row of another build does. `X_COPY_RESULT` stays: the other notes use it.
+- Needs a step first: remove P35-2 with it. Look for old rows with `select id from items where source = 'x' and fetch_result = 'unreadable' and x_note is null`, and paste those links again or set the note `x-unconfirmed`. Without that they show the general text for an unreadable page.
+
+### P35-4 A stored check goes on without a Digest that it cannot read
+- Kind: removal
+- What / which older thing it serves: The `digest` text of an open X check in the form of another build, such as the one with `summary` that migration 0002 rewrites.
+- Places: `src/core/x-verifications/x-verification-read.ts:43`; `src/core/digest-state/supplied-digest.ts:30-32` (`readSuppliedDigest`, its only caller is that line; the `null` answer is the burden, the parse can stay); `test/x-verifications.test.ts:114-126`; `migrations/0002_one_digest.sql:105`
+- Proof: `acceptIntake` is the only writer. It stores `JSON.stringify` of a Digest that `SuppliedDigestSchema` has just parsed, or of the Item's own supplied Digest, which entered through the same schema. Parsing that output again succeeds, because the schema only trims and drops characters that are already gone. The table is not in an Export. So `null` for a text that is present never occurs with today's build. The `null` for a check without a Digest is real and stays.
+- Needs a step first: the same as P35-2, no open X check at the update
+
+### P35-5 The Source filter on thread comments
+- Kind: removal
+- What / which older thing it serves: Reddit threads, which older builds stored in the same tables. Since 1a54df54 nothing stores a Reddit thread, and `THREAD_SOURCES` is `["x"]`.
+- Places: in the share: `test/x-removed-copies.test.ts:414` (`where source = 'x'`). The code it mirrors: `src/features/x/core/x-check-locate.ts:86`, `src/features/x/core/x-check-ids.ts:12`, `src/features/item/core/thread-removal.ts:40`, and the CHECK that still admits `reddit` at `src/core/schema/thread-tables.ts:63`
+- Proof: The column has one possible value today (`item-contract.ts:14`), and the foreign key (`item_id`, `source`) ties a comment to an X Item. So each filter is always true. Migration 0002 deleted the Reddit rows (`migrations/0002_one_digest.sql:153`).
+- Needs a step first: each database has run migration 0002, or `delete from thread_comments where source = 'reddit'` was run once
+
+### P35-6 The column `source` of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: It told Reddit threads from X threads. Now it always holds `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:33`, `:41`, `:63`, and the two foreign keys on (`item_id`, `source`); `src/core/contract/item-contract.ts:14-16`
+- Proof: Once the filters of P35-5 are gone, no query of the X features needs the value. The open question is the foreign key: through it the database refuses a thread for an Item that is not from X, for example from a changed Export. `x_posts` and `x_authors` have no such rule and refer to `items.id` alone. If the owner wants no such refusal, both columns can go in the new baseline.
+- Needs a step first: schema change, together with the one baseline
+
+### P35-7 `details` of the X reader
+- Kind: removal
+- What / which older thing it serves: A second path that no input can trigger. Its origin in an older form is not shown.
+- Places: `src/features/x/core/x-source-reader.ts:59`; the interface that demands it: `src/features/source/core/source-reader.ts:22-27` (`details` beside the optional `read`)
+- Proof: `details` has one caller, `src/features/fetch/core/fetch-read.ts:52`, and `readJob` returns from `reader.read` two statements earlier whenever a reader has one. `xReader` always has one. The constant `NOT_REQUESTED` stays, because `read` uses it. The interface has to become "either `read` or `details`".
+- Needs a step first: none
+
+### P35-8 A bot answer may leave out `post.quoted`
+- Kind: unsure
+- What / which older thing it serves: Bots before bot-v8, which did not know quoted posts. 80193886 says it: "it defaults to empty, so a Paste, a bot answer or a check stored before it reads as before".
+- Places: `src/core/contract/x-wire.ts:125` (`.default([])` in `XBotThreadSchema`)
+- Proof: Today's skill always sends the field ("Send `"quoted": []` when the post quotes nothing"). Without the default an answer that lacks it is refused with the reason, and the bot corrects it once. Unsure, because a language model writes the answer and may forget the field, and then the default saves one round. The same default for a Paste (`:134`) is needed: the API text for `content` (`save-route-text.ts`) does not name `quoted`, so an agent that follows it leaves the field out.
+- Needs a step first: the owner's Grok Bot runs the current skill
+
+### P35-9 Link and media forms that only the Grok CLI wrote, in the check against X
+- Kind: unsure
+- What / which older thing it serves: The check accepts a link in the stored text as its `t.co` address, as the shown text or as the address it leads to, and a media link as `pic.x.com/…` with or without `https://` and `http://`. 793c7533 built this for the texts of the CLI tools.
+- Places: in the share: `src/features/x/core/x-verify.ts:148-156` (the requests for the addresses), `src/features/x/core/x-verify-state.ts:58-60` (the cost of one request for each link). The rules: `src/features/x/core/x-oembed.ts`, `agrees` (`token === display`, `resolved.get(href) === token`), the first `flatMap` of `resolutionsNeeded`, and the `display` forms in `withoutMedia`; `test/x-oembed-fixtures.ts` (`BAND_TEXT`, `BAND_RESOLVED`) and `test/x-oembed-rules.test.ts` (`mediaOnly` with `pic.twitter.com`)
+- Proof: Only a Grok Bot answer goes through this check today. The skill has the bot copy `text` or `note_tweet` of the X API v2 verbatim, and there a link and a media link are `t.co` addresses, so `token === href` would be enough. Unsure, because a language model does the copying, the repository holds no recorded bot answer, and it is not shown that the built-in X tools never expand a link. Needed in any case: following the last `t.co` link of a quoting post, because the skill leaves that link out of the text (`withoutQuoteLink`, and `quoteLink` in `resolutionsNeeded`).
+- Needs a step first: look at the links in a few real bot answers
+
+### P35-10 Name, picture and author id in the stored form of an X check
+- Kind: unsure
+- What / which older thing it serves: `StoredXThreadSchema` accepts `displayName`, `profileImageUrl` and `authorId`, which no stored check holds. Not linked to an older build.
+- Places: `src/core/contract/x-wire.ts:54-57`, `:62`, `:77-78`, `:90-91`, and the counter-rules `NO_IDENTITY` and `NO_AUTHOR_ID` at `:101-103`, `:106`, `:112-113`, `:121-122`
+- Proof: Only bot answers are stored in `x_verifications`, and `XBotThreadSchema` refuses all three fields. Only the X API reader fills them, and it publishes directly, without this table (`x-api-stored.ts`, `x-api-publish.ts`). So the stored schema could refuse them, and the counter-rules would go. The fields must stay in the types `XReply`, `XPost` and `XQuoted`, which are derived from this schema, because the Reader shows the names and pictures. Whether this is burden or only the shape of the code is open.
+- Needs a step first: none
+
+### P35-11 Test words and a fixture about stored Reddit threads
+- Kind: removal
+- What / which older thing it serves: Reddit threads with their rule that dropped the comments of AutoModerator. Both left with 1a54df54.
+- Places: `test/x-thread-storage.test.ts:20` ("is stored like a Reddit thread"); `test/x-thread-fixtures.ts:59-63` (the reply by `AutoModerator`) and its id in `test/x-thread-storage.test.ts:54`
+- Proof: No Reddit thread is stored any more, so the title compares with something that does not exist. `BOT_ACCOUNTS`, the list with `automoderator`, is gone, and `isPlainCodeDrop` looks at the words only (`comment-filter.ts`), so the reply tests nothing that another reply does not. If it goes, the total of 6 comments in the storage test becomes 5.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/x/core/x-reader.ts:98` `hasOpenIntakeTask`: the owner can choose another reader while the bot still holds a task.
+- `src/features/x/core/x-source-reader.ts:22-29` `paidReadLost`: a crash after a paid request, in the same build.
+- `src/core/contract/x-read-note.ts`: each note has a writer today; `bot-timed-out` and `bot-failed` are written in SQL by `botFailureNote`.
+- `src/core/contract/x-verdict.ts` verdicts `…-without-recipients` and keys `no-photos:`: today's check writes and reads them.
+- `src/core/contract/x-wire.ts:44` `images` defaults to empty for the bot: the skill leaves `images` out for a post without a photo.
+- `src/core/contract/x-wire.ts:48` `NoPhotoUrls`: refuses photos in a Paste and supplies the empty list.
+- `src/core/contract/x-wire.ts:154` `replies` on a read reply: first made for the CLI, but the X API reader fills it and the ranking uses it.
+- `src/features/x/core/x-replies-ranked.ts:152-157` the floor `held`: a refresh must not store fewer replies than the Item holds.
+- `src/features/x/core/x-quote-link.ts`: the skill leaves the link of the quoted post out of the text.
+- `src/features/x/core/x-withdraw-files.ts:15-18` `postTextKey` of an X Item: stored picture addresses can push a text at the limit past it, and `placePostText` then files it.
+- `src/features/x/core/x-reply-drop.ts:57` `olderThreads`: an Item can hold two generations of its thread while a new Digest is pending.
+- `test/x-posts.test.ts:201` and `:343`: a repository row or `x_posts` row at the wrong Item can come from a changed Export, not from an older build.
+- `test/x-settings.test.ts:27` "an older screen": two open tabs of the same build.
+
+## Files
+- /home/user/ts-src/test/x-posts.test.ts: read
+- /home/user/ts-src/src/core/contract/x-quote-block.ts: read
+- /home/user/ts-src/web/src/reader/x-quote-lines.ts: read
+- /home/user/ts-src/src/features/x/core/x-quote-link.ts: read
+- /home/user/ts-src/src/core/contract/x-read-note.ts: read
+- /home/user/ts-src/src/features/item/core/x-reader-columns.ts: read
+- /home/user/ts-src/test/x-reader-waits.test.ts: read
+- /home/user/ts-src/src/core/contract/x-reader-wire.ts: read
+- /home/user/ts-src/src/features/x/core/x-reader.ts: read
+- /home/user/ts-src/src/features/x/core/x-redigest.ts: read
+- /home/user/ts-src/test/x-removed-copies.test.ts: read
+- /home/user/ts-src/test/x-replies-ranked.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-replies-ranked.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-drop.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-order.ts: read
+- /home/user/ts-src/test/x-reply-repeat.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-repeat.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-withdraw.ts: read
+- /home/user/ts-src/src/features/x/http/x-routes.ts: read
+- /home/user/ts-src/src/features/x/core/x-service-trouble.ts: read
+- /home/user/ts-src/src/core/contract/x-settings-contract.ts: read
+- /home/user/ts-src/src/core/schema/x-settings-tables.ts: read
+- /home/user/ts-src/test/x-settings.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-settings.ts: read
+- /home/user/ts-src/test/x-short-link-refetch.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-source-reader.ts: read
+- /home/user/ts-src/test/x-stored-replies.test.ts: read
+- /home/user/ts-src/web/src/base/x-text.ts: read
+- /home/user/ts-src/test/x-thread-client.ts: read
+- /home/user/ts-src/test/x-thread-fixtures.ts: read
+- /home/user/ts-src/test/x-thread-refusals.test.ts: read
+- /home/user/ts-src/test/x-thread-storage.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-thread.ts: read
+- /home/user/ts-src/src/core/contract/x-verdict.ts: read
+- /home/user/ts-src/src/core/x-verifications/x-verification-read.ts: read
+- /home/user/ts-src/src/core/x-verifications/x-verification-rows.ts: read
+- /home/user/ts-src/src/core/schema/x-verification-tables.ts: read
+- /home/user/ts-src/test/x-verifications.test.ts: read
+- /home/user/ts-src/test/x-verify-job.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-job.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-publish.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-state.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-store.ts: read
+- /home/user/ts-src/test/x-verify-stored-fixtures.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-thread.ts: read
+- /home/user/ts-src/test/x-verify.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify.ts: read
+- /home/user/ts-src/src/core/contract/x-wire.ts: read
+- /home/user/ts-src/src/features/x/core/x-withdraw-files.ts: read
+- /home/user/ts-src/test/x-withdraw-fixtures.ts: read
+- /home/user/ts-src/test/x-withdraw-item.ts: read
+- /home/user/ts-src/test/x-withdraw-marks.test.ts: read

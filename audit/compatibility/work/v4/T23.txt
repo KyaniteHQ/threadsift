@@ -1,0 +1,46 @@
+# Theme 23, hunt round 3
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted.
+
+## Covered
+- P01-6 -> T23-1
+- P01-7 -> T23-2 (author) and T23-3 (the condition at `comment-view.ts:115`). `parentId` and `depth` of the `more` node stay, as T23-3 explains.
+- P06-1 -> T23-7 (the Highlights that must be converted first are in the steps of T23-6 and T23-7; `restore-digest-cells.ts` follows without a change)
+- P06-2 -> T23-2
+- P06-3 -> T23-1
+- P06-4 -> T23-3
+- P06-5 -> T23-4
+- P07-1 -> T23-1
+- P07-2 -> T23-3
+- P07-3 -> T23-4
+- P07-4 -> T23-2, as changed in `v3/T23.md`. The null test at `content-withdraw.ts:60` and the type at `:44` stay. A filter `kind = 'comment'` in `authorsShownReads` would not remove them by itself, because the column stays nullable and so does its type. The wish for a new refusal in the Restore is no removal; the entry says what such a row does afterwards (nothing fails).
+- P14-1 -> T23-8
+- P14-12 -> T23-1 (the whole Reddit Item in `test/item-note-format.test.ts`; its "From the comments" lines stay when it becomes an X Item, and the headings of a Reddit post and an X post are the same)
+- P15-6 -> T23-8
+- P20-2 -> T23-6
+- P21-1 -> T23-1
+- P21-2 -> T23-2
+- P21-3 -> T23-4
+- P21-4 -> T23-3
+- P28-1 -> T23-5
+- P29-3 -> T23-2, and T23-5 for `thread-parse.ts:10`
+- P29-4 -> T23-1
+- P29-5 -> T23-4
+- P29-6 -> T23-3 (the condition is at `comment-view.ts:115`, not `:113`)
+- P29-8 -> T23-5
+- P33-2 -> T23-5
+- Q1-11 -> T23-3
+- Q10-3 -> T23-8
+- Q5-8 -> T23-3 and T23-2
+- Q9-4 -> T23-8 (the CHECK is at `thread-tables.ts:63`, not `:64`)
+
+## Changes to known entries
+
+### CHANGE R2-T23-3
+- From: P29-7
+- Add places: `src/features/item/core/thread-read.ts:169` (`eligible` in `StoredNode`), `:179` (in `captureAt`) and `:202` (`node.eligible === next.eligible` in `holds`): nothing to do, they stay. The entry does not list these readers of the column.
+- Correct: nothing else. The candidate is right that for rows of today's build the comparison of `body` and `kind` already decides. But a Restore accepts a comment row with a text and `eligible` 0. Ran: `lineVerdict` answers "valid" for it. The Reader hides the text of such a row, unless the Digest kept it or it holds a Highlight (`thread-store.ts:40`). With the comparison, the next read of the same thread sees a difference and replaces the row. Without it, the read counts as unchanged and the comment stays hidden. It is a plain comparison of a stored field, tied to no older form.
+- Verdict changes to: unchanged (stays)
+
+## New entries
+None.

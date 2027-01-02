@@ -1,0 +1,121 @@
+# P20
+
+### P20-1 The ban on brackets, braces and quotation marks in the reason of a Related Item
+- Kind: removal
+- What / which older thing it serves: `plainText()` refuses a reason that holds `[ ] { } "`, and the prompt tells the model to avoid them. The rule came from the overview lines of Topic pages, where the ids of the Items stood in square brackets after each line; those pages are gone.
+- Places: `src/core/contract/plain-text.ts:3` (`PLAIN_TEXT`) and `:11-13` (`plainText`); `src/core/contract/ai-contract.ts:140` (the end of `AI_REASON_RULE`, "without square brackets, braces or quotation marks"); `src/features/related/core/related-task.ts:20`, the only caller
+- Proof: commit 793848fe made the character rule for overview lines ("each ending with the ids of its Items in square brackets"); 75b6f1c9 reused it for the reason ("`plainText` is now the one punctuation rule for the overview line and the pick reason"); ccddf067 removed the overviews on 30 December 2026. Today a reason is stored through JSON (`related-write.ts:17`) and shown only as React text (`web/src/reader/Related.tsx:18-20`). No parser, Markdown or file reads it, and Restore itself takes any reason that is not empty (`restore-rules.ts:61`). The only effect left is that a good answer with a quoted word is refused. Keep `trim`, `min(1)` and `max(AI_REASON_MAX)`. `isReadableText` in the same file stays: it has other callers and would be the natural check for control characters here. A line break would then need no rule either, because the paragraph folds it.
+- Needs a step first: none
+
+### P20-2 The condition that spares Highlights on comments when a pasted Reddit text is removed
+- Kind: removal
+- What / which older thing it serves: taking away the pasted text of a Reddit Item deletes only the Highlights with no `comment_id`. Only a Reddit thread that a build before 30 December 2026 saved can hold a Highlight on a comment.
+- Places: `src/features/item/core/item-withdrawal.ts:44-46` (`postHighlightsDropped`, `isNull(highlights.commentId)`); its only call `src/features/item/core/pasted-text.ts:100-101`; `test/pasted-text.test.ts:256-259` and `:271-275` (plants a Highlight on comment `c1` of a Reddit Item by SQL and expects it to stay)
+- Proof: `storePastedText` refuses every Item that is not from Reddit (`pasted-text.ts:74`). No code of today stores comments for one: `content` is taken only for an X post link (`thread-paste.ts:42-44`), `settledThread` is called only by the two X publishers, the Reddit reader returns a title, and a supplied page for Reddit is refused (`supplied-page.ts:34`). Commit 1a54df54 says "Saved threads stay readable", so the condition serves those. Without it the call is the plain deletion of all Highlights of the Item and their search parts. The test has to lose its planted row and its `["a reply"]` expectation.
+- Needs a step first: yes. Remove the comments of old Reddit Items, or accept that their Highlights go. Find them with `select distinct item_id from thread_comments where source = 'reddit'` and `select h.id from highlights h join items i on i.id = h.item_id where i.source = 'reddit' and h.comment_id is not null`. An Export from before that conversion brings them back.
+
+### P20-3 The fixed name of the smoke container
+- Kind: removal
+- What / which older thing it serves: `--name threadsift-smoke-${port}` let the smoke test reach into its container to check the Obsidian folder mirror. That mirror is gone.
+- Places: `playwright.config.ts:37` (`containerRun`)
+- Proof: 244fcf75 took the first use of the name away and removed the name itself; fc964067 ("mirror to a mounted folder on the container") put it back. A search for `threadsift-smoke` in the whole tree now finds only this line. Playwright stops the container by its process (`exec podman run --rm`, `gracefulShutdown`), and a second run on the same port already fails on `--publish`. Removal loses only a readable name in `podman ps`.
+- Needs a step first: none
+
+### P20-4 Advice to agents to write for old clients and old stored data
+- Kind: removal
+- What / which older thing it serves: the skill tells agents to parse "so forward-compatible changes don't break old clients" and to store JSON as a "versioned blob with a try/catch around the parse". Both are rules for living beside another build.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294` (Wire formats) and `:295` (Persisted JSON)
+- Proof: nothing here uses proto or JSON-RPC, and `ignoreUnknownFields` occurs nowhere else in the tree. Extension and Instance are updated together (d912940c, "let the Extension read a whole answer of its own build"). The rest of the section, "Validate once where data crosses in" and "Don't re-validate", stays.
+- Needs a step first: none
+
+### P20-5 X Items that are unreadable without a note
+- Kind: unsure
+- What / which older thing it serves: a stored X check whose thread or verdicts do not fit today's schema ends on a path of its own (`kind: "unreadable"`), and the web app has two messages for the Item it leaves, "This post couldn't be read" with and without a kept copy. The path came with the Grok CLI reader (793c7533), which was removed in c8dedb30.
+- Places: `web/src/paste/paste-card.ts:106-108`; `web/src/base/x-text.ts:47`, `:67-68` (`x-unreadable`, `x-kept`); `src/core/x-verifications/x-verification-read.ts:27`, `:31-52`; `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:25` (the default `note = null`), `:35`; `src/features/x/core/x-verify-store.ts:59` (`WithdrawnNote`, the `null` in it); `test/x-verifications.test.ts:96-112`
+- Proof: the two messages need an X Item with `fetch = "unreadable"` and no `xNote`. Every other writer of `unreadable` for an X Item gives a note: `x-api-answer.ts:87` and `:99`, `x-api-publish.ts:47`, and the named notes in `x-verify-publish.ts` and `x-verify-job.ts`. Supplied pages and plug-ins are refused for X hosts (`supplied-page.ts:33`, `fetch-read.ts:15`). So the only source is a row of `x_verifications` that fails its schema. Today's build writes each row from a value of the same schema in one statement, deletes it at the end and never exports it. That leaves a row of another build, or damage to the database.
+- Why unsure: the schema check itself refuses bad data and has to stay. Only its own ending is in question. If `verificationOf` simply threw, the job would fail, be tried again and end through `exhausted` with the note `x-unconfirmed`, which has its own message. So today's build would lose a quicker end, not a result.
+- Needs a step first: let every X check finish before the update (`x_verifications` is empty). Items that an older build left in this state keep a general message: `select id from items where source = 'x' and fetch_result = 'unreadable' and x_note is null`. Refresh those.
+
+## Looked old but stays
+- `src/features/access/core/passkeys.ts:25` (`longOver`): spent challenges are kept five minutes past their end on purpose, so that two processes with different clocks cannot accept one twice.
+- `src/features/access/core/passkeys.ts:192`: a counter that stays 0 is what most passkey providers of today send.
+- `src/core/contract/passkey-wire.ts:16`: three algorithms, because devices of today differ.
+- `src/features/access/core/passkey-site.ts`, `passkeys.origin`, "Works only at {host}" and the test name `old.example`: an Instance can be open at several addresses now.
+- `src/features/item/core/settle.ts` `TEXT_KEPT` and `PlacedText.columns: null`: a refresh that finds no text keeps the saved one.
+- `src/features/item/core/post-text-files.ts`: inline text and file are two sizes of today, and `superseded` names files that a refresh replaces.
+- `src/features/item/core/pasted-item.ts:132-134`: a page sent again replaces a captured page that still waits.
+- `src/features/item/core/pasted-text.ts:76`: an equal text answers 200 at any revision, for a retry after a lost answer.
+- `src/features/item/core/pasted-text.ts:101` `madePictureDropped`: Codex makes pictures for a Reddit Item with pasted text.
+- `src/features/item-note/core/plan-source.ts:152-167` (`planAlone`): an Item asked for a second time or outside its group during an Export.
+- `src/features/fetch/core/plugin-fetch.ts:59`: `matches` of a loaded plug-in throws `NetworkFailure` for a host that is not public.
+- `src/features/paste/core/paste-refusal.ts` codes `waiting`, `gone`, `overtaken`: answers of the API for agents of today.
+- `web/src/paste/paste-card.ts:58-69`: `gave-up`, `rate-limited` and `not-requested` complete the switch over causes that exist.
+- `web/src/reader/post-headings.ts:27-90`: a README or a sent text holds raw HTML tags today.
+- `web/src/paste/paste.css`: every class and variable has a user; the styles marker, desk, gallery and field exist.
+- `test/popup-page.ts:75-76` `attachEvent`, `detachEvent`: React calls them in the test DOM; no support for an old browser.
+- `src/core/kernel/ports.ts` and the three target files: each port has an implementation that differs per target or a test double.
+- `pnpm-workspace.yaml`: each override still names a parent that the lockfile holds, and the patch of drizzle-orm is for speed.
+- `playwright.config.ts:12` target `node`: the fast local run in `docs/testing.md`.
+- `src/core/schema/pending-page-tables.ts`: pages that the Extension sends wait here until the fetch job reads them.
+
+## Files
+- `/home/user/ts-src/src/features/access/core/passkey-challenge.ts`: read
+- `/home/user/ts-src/test/passkey-device.ts`: read
+- `/home/user/ts-src/smoke/passkey-flow.ts`: read
+- `/home/user/ts-src/src/features/access/http/passkey-routes.ts`: read
+- `/home/user/ts-src/src/features/access/core/passkey-site.ts`: read
+- `/home/user/ts-src/src/core/contract/passkey-wire.ts`: read
+- `/home/user/ts-src/web/src/settings/PasskeyAdd.tsx`: read
+- `/home/user/ts-src/web/src/settings/PasskeyPart.tsx`: read
+- `/home/user/ts-src/web/src/settings/PasskeyRemoval.tsx`: read
+- `/home/user/ts-src/test/passkeys.test.ts`: read
+- `/home/user/ts-src/src/features/access/core/passkeys.ts`: read
+- `/home/user/ts-src/web/src/access/PasskeySignIn.tsx`: read
+- `/home/user/ts-src/web/src/paste/paste-card.ts`: read
+- `/home/user/ts-src/src/features/paste/core/paste-outcome.ts`: read
+- `/home/user/ts-src/src/features/paste/core/paste-refusal.ts`: read
+- `/home/user/ts-src/web/src/paste/paste.css`: read
+- `/home/user/ts-src/src/features/paste/core/paste.ts`: read
+- `/home/user/ts-src/web/src/paste/PasteAnnouncements.tsx`: read
+- `/home/user/ts-src/web/src/paste/PasteBox.tsx`: read
+- `/home/user/ts-src/web/src/paste/PasteCard.tsx`: read
+- `/home/user/ts-src/src/features/item/core/pasted-item.ts`: read
+- `/home/user/ts-src/src/core/contract/pasted-text-contract.ts`: read
+- `/home/user/ts-src/src/features/item/http/pasted-text-routes.ts`: read
+- `/home/user/ts-src/test/pasted-text-tabs.test.ts`: read
+- `/home/user/ts-src/test/pasted-text.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/pasted-text.ts`: read
+- `/home/user/ts-src/web/src/reader/PastedText.tsx`: read
+- `/home/user/ts-src/test/pasting-tab.ts`: read
+- `/home/user/ts-src/.claude/skills/typescript-best-practices/references/patterns.md`: read
+- `/home/user/ts-src/src/core/contract/pause.ts`: read
+- `/home/user/ts-src/src/core/schema/pending-page-tables.ts`: read
+- `/home/user/ts-src/src/features/item/core/picture-request.ts`: read
+- `/home/user/ts-src/tools/sample-instance/pictures.ts`: read
+- `/home/user/ts-src/web/src/reader/place-arrival.ts`: read
+- `/home/user/ts-src/web/src/reader/place-popover.ts`: read
+- `/home/user/ts-src/web/src/base/place.ts`: read
+- `/home/user/ts-src/web/src/kit/PlaceLink.tsx`: read
+- `/home/user/ts-src/smoke/places-flow.ts`: read
+- `/home/user/ts-src/src/core/contract/plain-text.ts`: read
+- `/home/user/ts-src/web/src/kit/PlainSelect.tsx`: read
+- `/home/user/ts-src/test/plan-guard.ts`: read
+- `/home/user/ts-src/src/features/item-note/core/plan-source.ts`: read
+- `/home/user/ts-src/test/planted-row.ts`: read
+- `/home/user/ts-src/playwright.config.ts`: read
+- `/home/user/ts-src/src/features/fetch/core/plugin-fetch.ts`: read
+- `/home/user/ts-src/web/src/base/plural.ts`: read
+- `/home/user/ts-src/pnpm-workspace.yaml`: read
+- `/home/user/ts-src/src/http/policy-check.ts`: read
+- `/home/user/ts-src/web/src/base/poll-interval.ts`: read
+- `/home/user/ts-src/test/popup-page.ts`: read
+- `/home/user/ts-src/extension/lib/ports.ts`: read
+- `/home/user/ts-src/src/core/kernel/ports.ts`: read
+- `/home/user/ts-src/src/targets/node/ports.ts`: read
+- `/home/user/ts-src/src/targets/shared/ports.ts`: read
+- `/home/user/ts-src/src/targets/worker/ports.ts`: read
+- `/home/user/ts-src/web/src/reader/post-direction.ts`: read
+- `/home/user/ts-src/web/src/reader/post-headings.ts`: read
+- `/home/user/ts-src/test/post-text-file.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/post-text-files.ts`: read
+- `/home/user/ts-src/web/src/reader/post-text-module.tsx`: read

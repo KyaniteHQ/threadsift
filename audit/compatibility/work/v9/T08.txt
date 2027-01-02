@@ -1,0 +1,45 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H05-14 -> T05-1 (the option `--rollback`, `ci-releases-and-rollback.md:73`, `:141`, `:191-192`, `migration-dry-run.ts`, `migration-compare.ts`) and T05-6 (`:118`, `:179-190`, `:193`, `decisions-and-evidence.md:95`, `AGENTS.md:76`). "Copying a container's database file" stays there too.
+- H09-15 -> T01-1 (the migration files and their tests, `test/migration-fixtures.ts`) and T06-3 (the rule at `export-backup-and-restore.md:38` and the guards in the migrations)
+- H12-28 -> T05-2 (the dry run and its section), T06-3 ("A migration that copies a table"), T05-1 and T05-6 ("Rollback"), T05-4 (`database-and-search.md:44-46`)
+- Y31-8 -> T08-8 (`CHANGELOG.md:176`)
+- Y31-9 -> T08-8 (`CHANGELOG.md:156`)
+- Y31-11 -> T08-7 (the whole list, and which facts to keep), T08-7b (single sentences), T01-1 (`CHANGELOG.md:9`, `:14`, `:15`), T14-1 (`CHANGELOG.md:40`, the expected bot release). The find's arguments for keeping the list until the owner has updated are the "Step first" of T08-7.
+
+## Changes to known entries
+None.
+
+## New entries
+### R8-T08-1 The doc line "The Grok CLI is no X reader"
+- Class: A (the Grok CLI reader of X posts, removed on 10 December 2026)
+- Verdict: stays
+- Merged from: Y03-6
+- What it is, and which older thing it serves: a line that says the Grok CLI must not read X posts. An earlier build had such a reader.
+- Places:
+  - `docs/architecture/decisions-and-evidence.md:28`: keep
+- Proof: the reader came with 793c7533 (#335, 2026-11-14) and left with c8dedb30 (#1002, 2026-12-10). The line does not describe the old reader and gives no help to anyone who used it. It states a decision in force, with its reason: the CLI reads X only through a connector that spends X API credit outside the Instance's limits. c8dedb30 gives the same reason.
+- What you tried to save it: not needed, the case is concrete. Grok Bot and the X API are readers of today, so "add the Grok CLI as one more" is an obvious proposal. Outside the two changelogs, a search for "Grok CLI" finds only this line. Without it, only `CHANGELOG.md:43` and the history say why not, and T08-7 may delete that changelog line.
+- Must keep working, and how to check it: nothing depends on the text.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R8-T08-2 The notices that v1 is not released
+- Class: none (it serves no older thing)
+- Verdict: stays
+- Merged from: Y07-9
+- What it is, and which older thing it serves: sentences that warn a reader that there is no release yet. They serve no older build.
+- Places:
+  - `README.md:5`: keep until v1.0.0 is out
+  - `README.md:146` ("the work before the first release"): keep until then
+  - `AGENTS.md:3` ("v1 is not released, so prefer the simple bold change"): keep until then
+  - `docs/guides/install-with-an-agent.md:15` ("Tell the person that version 1 is not released yet"): keep until then
+- Proof: the sentences are true today. `git tag -l 'v*'` is empty. Without them, a new user would take the current state for a finished release.
+- What you tried to save it: not needed. Item 5 of the roadmap (`roadmap.md:45`) already plans their end, but it names only the landing page, the README and AGENTS.md. At the release, change `docs/guides/install-with-an-agent.md:15` as well. This is release work and no burden of today.
+- Must keep working, and how to check it: at the release, `git grep -n -i "not released"` shows what is left.
+- Step first: the release of v1.0.0
+- Goes before or with: item 5 of the roadmap
+- Rough lines that go: 0
+

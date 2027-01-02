@@ -1,0 +1,113 @@
+# Finder 9, share Y38
+
+### Y38-1 Guide sentences that restore a zip from before the change to one Digest form
+- Kind: removal
+- What / which older thing it serves: Names the image `sha-0bc2eac0…` as the last build that restores an Export made before migration `0002_one_digest.sql`, and explains the detour through that image (container) or that commit (Cloudflare).
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker."
+- Proof: The sentences serve only zips of an older build. They were added by commit 71e9f1fc together with the migration. Today's build never writes such a zip, and Restore refuses it through the migration check (`src/features/backup/core/restore-check.ts:52`), which stays. The detour also works only while the chain of migrations exists, so the single baseline breaks it anyway.
+- Needs a step first: Bring back any older zip or Daily copy the owner still wants through that image, update that Instance, and take a fresh Export. Older zips are lost afterwards.
+
+### Y38-2 Guide advice to restore with the build of the zip and update afterwards
+- Kind: removal, my choice
+- What / which older thing it serves: "so note which version you run, and restore first and update afterwards" is the general way to carry an older zip into a newer build. It names no particular build.
+- Places: `docs/guides/self-hosting.md:167` (second clause of the sentence "The Instance must run a build with the same database as the one that made the copy, …"); the same advice in `docs/architecture/export-backup-and-restore.md`, section Restore, first bullet ("The build that made it still restores it, and an update then converts that library").
+- Proof: It matters only when the zip and the running build differ. The first half of the sentence states today's refusal and stays. He loses the documented way to use a zip after an update that adds a migration.
+- Needs a step first: none
+
+### Y38-3 A new Daily copy at once after an update that changes the database
+- Kind: removal, my choice
+- What / which older thing it serves: A stored hash of the newest migration, the Export format and the exported columns makes a good copy of an earlier build not count as today's copy. It serves no particular build.
+- Places: `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once."). Code outside the share: `src/features/backup/core/daily-copy-rules.ts:16` (`currentLayout`) and `:35`, `src/features/backup/core/daily-copy.ts:75`.
+- Proof: With one build everywhere the hash never changes, so the comparison with `currentLayout` always holds. Commit 51d299ff gives the reason: "a Restore refuses a zip of another build". The column `copy_layout` cannot simply go: the start of a Restore sets it to `''` (`src/core/export-runs/export-state.ts:115`) so that copies of the library before the Restore stop counting (`src/features/backup/core/daily-copy-status.ts:44`). That part is current behaviour and would need a plain mark. He loses: after an update with a migration, up to a day without a copy that the new build can restore.
+- Needs a step first: none
+
+### Y38-4 Database and bucket names that differ from the Worker's
+- Kind: unsure
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` let a deploy bind resources whose names do not follow the Worker. They were added for Instances whose names came from `cloudflare.names.json` or `wrangler.jsonc`.
+- Places: `docs/guides/self-hosting.md:234` (whole paragraph). Outside the share: `cloudflare.config.ts:20-21`, `test/cloudflare-config.test.ts:65-74` (fixtures `old-library`, `old-files`).
+- Proof: Commit b51bfc0e removed `cloudflare.names.json`, where an owner could choose the names, and added both variables in the same change. Today's deploy always creates `<Worker>` and `<Worker>-files`, and both install guides use only those names, so a fresh install never needs the variables. What keeps this from being proven: an owner can rename a Worker, or bind a database restored under another name, and then only these variables find the data. No doc describes either case.
+- Needs a step first: Compare the D1 and R2 names under Bindings of each Worker with the Worker's name. If they differ, a deploy without the variables starts with an empty library, so move the data to resources with the expected names first.
+
+### Y38-5 Clearing the text and answer of AI tasks that have already ended
+- Kind: removal
+- What / which older thing it serves: When X removes a reply, `sentRepliesCleared` also rewrites every ended Digest task of the Item and sets its `result` to null. Only rows that an earlier build ended without clearing them can still hold text there.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28` (the `result` expression) and its import of `ENDED` at `:6`; the `where` at `:30` and `stillUsable` at `:22`, which should match only unanswered tasks of an older generation. Test: `test/ai-task-texts.test.ts`, the two `ENDED` rows with the result "words" (and its first task, if `sent` goes too).
+- Proof: Every change of state goes through `moved` (`src/core/ai-tasks/ai-task-lifecycle.ts:69`), which empties `inputs`. Every way for a job's task to end also leaves `result` null: `failed` (`:79`), `completedAiTask` (`:181`), `abandonedBotTasks` (`:150`), and `reportedAiTask` (`:122`) before `charge`. The one end that keeps a result, `answerWithoutJob`, applies to tasks without a job. Those have no Item either (`NO_JOB`, `src/features/ai/core/bot-task-start.ts:40`), so the filter on `itemId` never finds them. CLI tasks store no inputs at all (`src/features/ai/core/ai-task-writes.ts:22`). Commit d912940c removed the hourly pass over leftover texts for the same reason; this branch stayed. Keep: emptying the input of an unanswered task of an older generation, whose post text can hold a removed quoted post. The `not ${sent}` part of `stillUsable` is redundant too, because `supersededTasks(db, lost)` ends exactly those tasks just before in the same batch (`src/features/x/core/x-derived-withdraw.ts:28`).
+- Needs a step first: Ended rows of `ai_tasks` in his database can still hold such text. Clear `inputs` and `result` of all rows in state `done` or `failed` once, or build the database anew through Export and Restore, which carries no AI tasks.
+
+### Y38-6 Test rows of AI tasks with executors and contents that no build writes
+- Kind: removal
+- What / which older thing it serves: Two tests insert an ended Digest task with the executors `http` and `caller` and a kept `result`, the form of earlier builds.
+- Places: outside the share, found with Y38-5: `test/write-order.test.ts:31`, `test/x-withdraw-order.test.ts:54`.
+- Proof: Today's tasks have only the executors `grok-bot` and `cli` (`TextHolder`, `src/features/ai/core/ai-task-writes.ts:20-22`), and an ended task of an Item has `result` null (Y38-5). The tests themselves check current behaviour (a removed post deletes its tasks, and the order of writes), so only the inserted rows need today's form.
+- Needs a step first: none
+
+### Y38-7 "No stored zip" answer for a finished Export
+- Kind: removal
+- What / which older thing it serves: `storedZip` returns null when an Export has no `generations`, and both callers handle that null. No older build could be linked to it; it is a dead fallback.
+- Places: `src/features/backup/core/export-zip.ts:61` (return type) and `:65`. Callers outside the share: `src/features/backup/core/export-run.ts:117-119`, `src/features/backup/core/copy-upload.ts:25` (`zip === null`).
+- Proof: Both callers pass only runs in state `ready` (`export-run.ts:113`, `export-job.ts:100`). A run becomes `ready` only in the checkpoint of its last slice (`src/core/export-runs/export-state.ts:95`), and every slice adds its generation to the tally first (`src/features/backup/core/export-job.ts:82`). So a ready run always has at least one generation. TypeScript still needs the undefined case of `.at(-1)` handled: throw there, as `readyStatus` does for a missing `unfinished` (`export-run.ts:34-36`).
+- Needs a step first: none
+
+### Y38-8 Dry run of a migration, with its seed and rollback options
+- Kind: removal, my choice
+- What / which older thing it serves: The tool applies pending migrations to a copy of an older database and compares both. `--rollback` checks an SQL file that takes the schema back to the build before.
+- Places: `tools/checks/migration-dry-run.ts` (whole file; `--seed` at `:36-59`, `:77`, `:89-91`; `--rollback` at `:76`, `:88`, `:104`). Outside the share: `tools/checks/migration-compare.ts` (whole file, used only by this tool; `rolledBack` at `:189`), `docs/architecture/ci-releases-and-rollback.md:71-77` and the bullet "Undo a schema with a rollback file" at `:192`.
+- Proof: No workflow, script or test runs it; only that doc names it. The seed and rollback options came with one migration, `0016_overview_job_topic` (commit 60599b73), which is gone, and the repository holds no rollback file. With a single baseline `--seed` cannot work: it leaves out the newest migration file (`:44`), so it would run the seed on an empty database. He loses a way to preview a later migration on a copy of his data. Keep it until the baseline work is done if he wants to preview that conversion.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `docs/guides/self-hosting.md:242` "If your GitHub copy has no update workflow": the Deploy to Cloudflare button left out the files in `.github/workflows/` in a real install on 2026-11-19 (commit 3454599e), so a new copy can lack it.
+- `docs/guides/self-hosting.md:179` the deploy command without `--force`: a new owner can skip that step of the README today.
+- `docs/guides/self-hosting.md:169` copies made before a move: a change of bucket or a Restore into a new Instance is a current action.
+- `docs/guides/self-hosting.md:9-13` image tags: the normal way to pick and update a build.
+- `src/features/access/core/owner-keys.ts:286` login with a key that is no longer pending: a retry after the answer to the activation was lost.
+- `src/features/access/core/owner-keys.ts:235` spent reset codes: `OWNER_RESET_CODE` stays set after a reset, so a code must not work twice.
+- `src/core/ai-tasks/ai-task-text.ts:22` the comparison with the Item's generation: a refresh can leave an unanswered task of the generation before.
+- `src/core/schema/search-tables.ts:20-21` both indexes: the delete cascade from `items` and the foreign key to `highlights` use them, and the second also allows one row for each Highlight.
+- `src/core/contract/share-address.ts:10` all notices: `share-routes.ts` sends each of them today.
+- `src/core/contract/zod-reasons.ts:3` reasons for unions: the answer to an X link task is a union today (`x-intake-contract.ts:30`).
+- `src/features/item/core/shown-text.ts:30` post text in the row or in a file: both are current places, chosen by size.
+- `test/item-views.test.ts:140` `view=read` answers 400: a plain refusal of an unknown value, with no special recognition.
+- `web/src/settings/settings.css:73-81` two vendor rules for the progress bar: Chrome, Safari and Firefox need them today.
+- `web/src/paste/PasteBox.tsx:79` origin `queue`: links sent from the list of Waiting links use it.
+- `extension/store-listing.md:43` "Since 2026-12-07 the item is opted in": states the current setting of the store.
+- `.agents/resume:14-21` marker in `.bash_profile`: the script runs at each resume of an orb and must not add the line twice.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/docs/guides/self-hosting.md`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/PasteBox.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/zod-reasons.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-search.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderMine.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/export-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-kind.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-navigation.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/use-bot-token.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/highlight-ids.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-zip.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/jobs-leases-and-the-schedule.md`: read
+- `~/.cache/threadsift-compat/src/test/activation-fixture.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-budget-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/sequence.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/search-marks.ts`: read
+- `~/.cache/threadsift-compat/src/extension/store-listing.md`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/share-address.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/ResetParts.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/unread-body.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/correction-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/operator-code.ts`: read
+- `~/.cache/threadsift-compat/src/test/failure-log.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/search-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-views.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/quote-text.css`: read
+- `~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-text.ts`: read
+- `~/.cache/threadsift-compat/src/.agents/resume`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/settings.css`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-boundary.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/WaitingLinks.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/checks/migration-dry-run.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/shown-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/owner-keys.ts`: read

@@ -1,0 +1,34 @@
+# T24, hunt round 1
+
+Checked at d87f10a4. "Ran" means: in a copy of the tree, deleted afterwards.
+
+## Covered
+- P04-2 -> T24-1 (its `readSuppliedDigest` part: T24-2; its thread without `images`: T24-3)
+- P08-11 -> T24-1. Its open question, how a throwing read ends, was already run for that entry: three tries, then the note `x-unconfirmed`.
+- Q1-12 -> T24-1. Its claim that no test covers the branch is wrong: `test/x-verifications.test.ts:96-112` does, and the entry names it.
+- Q10-20 -> T24-1
+- Q12-14 -> T24-1 and T24-2 (test lines 96 and 114 are in them)
+- Q2-11 -> T24-1 and T24-2
+- Q8-12 -> T24-1
+- P07-4 -> T24-4
+- P35-9 -> T24-4 (the line in `src/features/x/core/x-intake.ts` is 45, not 47)
+- P35-8 -> T24-6. It asks for removal, but the known "stays" is right. Its facts hold: no writer puts the three fields into `x_verifications`, neither today nor in the commit that added them (7112e979, #930, 4 December 2026), which already refused them from the bot. So no older form is behind them. The X API reader fills the fields, and the types `XPost`, `XReply` and `XQuoted` come from this schema. Taking them out of the schema only moves them into types of their own. The refusals for the bot and for a Paste must stay in some form, because a caller must not name an author's picture or id. Nothing goes away as a whole. Naming or style only.
+
+## Changes to known entries
+None.
+
+## New entries
+### R1-T24-1 An X Item whose post text is in a file
+- Verdict: stays
+- Merged from: P35-6
+- What it is, and which older thing it serves: the withdrawal of an X Item also looks for a post text stored as a file, and two writes set the file name to empty. The candidate found almost no way for today's build to store such an X text. It serves no older build.
+- Places, all unchanged: `src/features/x/core/x-withdraw-files.ts:15-18,25,29` (`texts` in `itemFileKeys`); `src/features/item/core/item-withdrawal.ts:55` (`postTextKey: null` in `emptiedItem`); `src/features/item/core/supplied-publish.ts:69` (the same in `suppliedOutcome`) with the optional `postTextKey` in `src/features/item/core/publish-sequence.ts:32`; `test/x-withdraw-fixtures.ts:19-31` (`filedXItem`) and its users `test/x-withdraw-restore.test.ts`, `test/supplied-thread-race.test.ts` and `test/restore-generation-fixtures.ts:38`.
+- Proof: today's build stores such an Item. The size limit is checked before the photos are stored, and storing them can make the text longer (`src/features/item/core/store-media.ts:60-91`). `placePostText` then writes a file (`src/features/item/core/post-text-files.ts:20-30`). Ran, with threads put in as the bot's answer after all posts were confirmed:
+  1. A post text that fills the limit of 1,000,000 bytes, with one photo at `https://pbs.twimg.com/media/a`. The Item ended `ok` with its text in `items/13/post-1-0.md`.
+  2. A long post with a quoted post, and a Markdown picture with a normal photo address whose description has 200 `&` signs. Saving the picture writes each `&` with an escape, so the text grew past the limit and went into `items/15/post-3-0.md`, with two rows in `x_posts`. When X then reported the quoted post gone, the Item was emptied, its file name was cleared, and it was fetched again (`removed: 1, refreshed: 1`).
+  - With a normal photo address and no such description the text got shorter and stayed in the row. So the case is rare, but it is reachable.
+- What breaks without it: without `postTextKey: null` in `emptiedItem`, the Reader would go on showing a text that X reported gone. Without the `texts` read, the file with the withdrawn words would stay until a later cleanup. Without the line in `supplied-publish.ts`, a Paste over such an Item would set both columns, which the CHECK `items_post_text_check` refuses (`src/core/schema/item-tables.ts:62`).
+- A second case: Restore accepts an X Item with its text in a file, which `test/x-withdraw-restore.test.ts` covers.
+- What you tried to save the finder's side: measuring the text again after the photos are stored would close the first case. That is a new check and not a removal, and the Restore case would remain.
+- Step first: none
+- Rough lines that go: 0

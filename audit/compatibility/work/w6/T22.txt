@@ -1,0 +1,134 @@
+A: 2, B: 3, C: 7, wrong: 0, changes kept: 4, changes dropped: 1
+
+## Kept
+
+### R5-T22-2 Five exports with only local users
+- Class: A (retired job tests and replaced Highlight write, with three B exports grouped under the same ID)
+- Verdict: delete now
+- Merged from: Q14-70, Q14-71, Q14-100, Q14-103, Q14-104
+- What it is, and which older thing it serves: Unused module bindings, including exports for deleted tests and an old guarded write caller.
+- Places:
+  - `tools/checks/automation.ts:6` (Texts): remove export.
+  - `tools/checks/writes/write-graph.ts:20` (Call): remove export.
+  - `src/core/compose/guarded-delete.ts:20` (DeletePress): remove export.
+  - `src/core/compose/jobs.ts:8` (dueIds): destructure locally and export only executeClaimed.
+  - `src/core/kernel/guards.ts:101` (guardedWrites): remove export.
+- Proof: Symbol and import searches leave uses in those files at 64/118/174/214, 28, 37, 25 and 114/134 respectively. Texts, Call and DeletePress are B. No former consumer established for these three. Queue destructuring dates to 974e42de (#619, 2026-11-19). 28bc8046 (#1162, 2026-12-24) dropped dueIds imports. a155b0fb (#784, 2026-11-25) exported guardedWrites and ea72726c (#1451, 2026-12-30) removed its remaining external use.
+- What you tried to save it: The web DeletePress comes from deletion.ts at `web/src/store/deletions.ts:3`. Job claims use jobEngine's own dueIds at `test/job-claims.test.ts:26`. No package entry or dynamic consumer requires these names. Keep the declarations.
+- Must keep working, and how to check it: Typecheck all consumers, including tools. Guarded writes and job selection still use the same functions.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: five export modifiers or bindings.
+
+### R5-T22-3 Item sent with a too-early delete refusal
+- Class: B
+- Verdict: delete now
+- Merged from: Q4-26, S24-3
+- What it is, and which older thing it serves: An unused Item payload on one owner-only 409, present since 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `src/core/compose/guarded-delete.ts:26-31,67` (GuardedDelete, deleteItemAt): put TOO_EARLY_CODE among the cases without an Item. Split the last return.
+  - `src/core/contract/guarded-delete-contract.ts:30-33` (DeleteRefusedSchema): accept too-early with error and code like signed-in-again. Keep Item required for changed and too-late.
+  - `src/features/item/http/guarded-delete-route.ts:62,88-97` (409): correct the description and return error and code alone for too-early, before itemView.
+  - `test/guarded-delete.test.ts:48` (REFUSED): remove item from this expected answer only.
+- Proof: The published API filters to /api/v1 at `src/http/app.ts:41` and `src/http/served-document.ts:84-89`. Searching TOO_EARLY_CODE, too-early and DeleteRefusedSchema finds one page reader. `web/src/store/delete-api.ts:18-29` discards the Item before `web/src/store/library-deletions.ts:54` can reconcile it.
+- What you tried to save it: A concurrent edit takes precedence at `src/core/compose/guarded-delete.ts:51-66`. Retain that read, the deadline guard and sign-in and library checks. A doubtful retry still follows `web/src/store/deletion.ts:95-117`.
+- Must keep working, and how to check it: guarded-delete verifies 409, precedence and unchanged tables. delete-answers checks skew and reconciliation. Check that the shared parser accepts the shorter refusal and rejects a too-late reply without an Item.
+- Step first: none for stored state. Let pending deletes settle, close old tabs and serve the page and Instance together. The old parser treats the shorter answer as lost.
+- Goes before or with: coordinate with T22-6 in the shared route.
+- Rough lines that go: one response field and one test field. Splitting the cases adds lines.
+
+### R5-T22-5 Stored settings copied into the busy form
+- Class: B
+- Verdict: delete now
+- Merged from: S05-4
+- What it is, and which older thing it serves: A second, unread reference to the previous settings during Save, from 12ade1e9 (#327, 2026-11-13).
+- Places:
+  - `extension/lib/settings.ts:26` (SettingsState): remove stored only on saving.
+  - `extension/entrypoints/options/settings-section.ts:225` (submitSettings): pass only kind.
+  - `extension/entrypoints/options/settings-section.ts:264` (showLoaded): use `if (!isBusy(current))` before reading stored.
+- Proof: The saving renderer uses only text at 171-173. The form passes current.stored separately at 227. Other stored reads are narrowed to settled states or protected by isBusy at 221.
+- What you tried to save it: A pending load loses its ticket at 224 (`extension/lib/newest-request.ts:1-11`). Loads started while saving defer at 280-290 until after moveSettings at 212-215. Typing at 230-233 only checks a refusal.
+- Must keep working, and how to check it: Typecheck the Extension. Save while another options page changes storage and ensure a typed draft survives the deferred load.
+- Step first: none
+- Goes before or with: independent of popup saving.
+- Rough lines that go: two field occurrences.
+
+### R5-T22-10 Choosing a storage read failure value
+- Class: A (caller-selected success-like fallbacks retired by a86eb9d4)
+- Verdict: delete now
+- Merged from: U2-41
+- What it is, and which older thing it serves: Variation for earlier callers that passed true or an empty array.
+- Places:
+  - `web/src/base/storage-change.ts:1-15` (Distinct, readStorage, storedText): remove Distinct and the second argument and generic. Use `readStorage<Value extends NonNullable<unknown>>(read: () => Value): Value | null`, return null in catch and keep the text wrapper.
+  - `web/src/data/entered-library.ts:23-26` (enteredBefore): remove the null argument.
+  - `web/src/data/library-switch.ts:7` (removeEntriesWhere): remove null, keep the empty list on failure.
+  - `web/src/look/look-early.ts:9` (choicesWait): remove null, keep the true fallback.
+  - `web/src/look/look-queue.ts:52` (waitingChoices): remove null.
+  - `web/src/look/look-storage.ts:25` (cachedValues): remove null, keep the empty cache fallback.
+- Proof: All six readStorage calls pass null. 96be5d9c (#1099, 2026-12-20) introduced the helper. a86eb9d4 (#1385, 2026-12-28) moved fallback decisions to callers while making the failure value distinct.
+- What you tried to save it: Blocked storage and a missing key must remain distinguishable. The wrapped getItem gives undefined on failure and null on a successful miss. Preserve the type restriction against nullable successes.
+- Must keep working, and how to check it: Run refused-storage and opening-reads. Check cache writes still stop on undefined at `web/src/look/look-storage.ts:46-49`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: five plus six arguments.
+
+### R5-T22-12 Missing random word in a Look operation
+- Class: B
+- Verdict: delete now
+- Merged from: U3-27
+- What it is, and which older thing it serves: A default for an absent typed array element since 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `web/src/look/look-storage.ts:84` (choiceAfter): destructure `[random]` without a default.
+- Proof: The immediate input to getRandomValues is a new one-element Uint32Array. A successful call returns that filled array. Line 85 stringifies the value for the operation.
+- What you tried to save it: A genuine zero survives. An unavailable or throwing generator fails before destructuring. No other tab or restored record can resize this local array.
+- Must keep working, and how to check it: Check choiceAfter produces two decimal components. String at `web/src/look/look-storage.ts:85` needs no substitute for the default. Preserve the monotonic time calculation and tie breaking.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of one line.
+
+## Changes kept
+
+### CHANGE T22-4
+- From: Q3-10
+- Correct: Keeping WholeCount.nullable() still accepts `{back:"/highlights", at:null}`. Removing the second check in `web/src/base/route-state.ts:94` assumes a property the parser does not enforce. Write at `web/src/base/route-state.ts:32` requires a number and `web/src/base/routing.ts:47-50` writes it on both paths.
+- Add places: `web/src/base/routing.ts:39-44` (EntrySchema, entryHere): require `back: z.string().nullable(), at: WholeCount`. Use safeParse and supply both nulls on failure outside the schema. Keep the nullable internal Entry, round 1 fixture change and T22-7. At `test/route-history.ts:36-39` (openTab), give entries with a supplied back a numeric at so `test/route-state.test.ts:27-28` still tests invalid return addresses.
+
+### CHANGE T22-6
+- From: S24-4
+- Add places: `docs/architecture/web-app.md:56` (delete settlement): replace “deleted, gone, changed or too late” with “absent, changed or too late”. Update `test/guarded-delete.test.ts:15` to say the repeat also succeeds alongside the known assertion changes.
+- Correct: The doc lists two success answers. No consumer requires the distinction. `web/src/store/delete-api.ts:45-48` returns gone for both and `web/src/store/deletions.ts:127-131` uses local doubt for the notice. Keep the agent DELETE 404 at `test/guarded-delete-session.test.ts:67`. Let pending deletes settle and reload tabs when changing the response. For 204, bypass JSON parsing and remove outcome handling at `test/guarded-delete-fixtures.ts:19,48,51-54`. Update the success assertions at `test/guarded-delete.test.ts:21,23,62` and `test/guarded-delete-session.test.ts:52`.
+
+### CHANGE R1-T22-2
+- From: S03-3, S15-15
+- Correct: Only the worker reads badges, after savePage returns or the catch assigns failed. Closing the popup changes delivery, never the result. The table line came with f900bc6a (#1379, 2026-12-28).
+- Add places:
+  - `extension/lib/state.ts:19-21,44` (SaveStateSchema): do the known schema removal, name the inferred terminal type SaveReply and add saving only to SaveState.
+  - `extension/lib/save.ts:11,55,69` (saveTab, savePage), `extension/lib/save-request.ts:8,14,42` (stateOf, send), `extension/lib/save-port.ts:9,39` (serveSave): use SaveReply for imports, results and the worker variable.
+  - `extension/lib/save-state-facts.ts:28-30,40-45` (SaveStateTable): omit badge only for saving and delete line 43. Keep text, tone and action. Keep `extension/lib/save-port.ts:32,65` for clearing and terminal badges and `extension/entrypoints/popup/main.ts:68-71` for local progress. Verify the revised parser rejects saving and accepts failed.
+
+### CHANGE T30-12
+- From: U5-30, U5-32
+- Add places:
+  - `test/guarded-delete-writes.test.ts:28` (sent): drop the null default. Lines 52,61,65 supply bodies even for DELETE. ea72726c replaced the bodyless Highlight DELETE.
+  - `test/restore-cancel.test.ts:32-33,41,44` (send): accept just id, DELETE the bare Restore path and pass just id twice. Keep the independent POST at 45. 71e9f1fc removed the POST /start cases.
+  - `test/list-fixtures.ts:67-80` (ready): drop next and set it to null in the result. Remove the null argument in `test/reader-steps.test.ts:9` and `test/search-page.test.ts:13`. Keep filters. e0f70e5e removed the cursor-bearing fixtures.
+  - `test/opening-reads.test.ts:36` (standIn): drop the empty object default. All eight calls at 84,95,106,122,132,156,202,211 pass answers.
+- Already covered parts: U5-30's deleteAnswer parameter by the round 4 change to T30-12 and U5-32's libraryHeader by R1-T22-1. Exclude the tabAt edit. Both calls at `test/page-paste.test.ts:62,120` explicitly identify the starting page. Hardcoding it inside `test/pasting-tab.ts:76-77` merely moves the fixture input. 623d12bd changed the page and abeec557 added another use of the same page.
+
+## Tidying only
+- R5-T22-1 Split defaults — `tsconfig.json:12` leaves indexed parts possibly undefined. Replacing split with regex, slicing or joining rewrites extraction to satisfy types.
+- R5-T22-4 R2 put — `src/targets/worker/file-store.ts:27,37` mirrors the [R2 return type](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#bucket-method-definitions). With no precondition null cannot arise, but the result is discarded and no handling path goes away.
+- R5-T22-6 Single X job — `src/features/x/core/x-check-wire.ts:138` still needs indexed access narrowing. The proposed expression just moves the zero-match case.
+- R5-T22-7 Word prefix — `src/features/item/core/search-chunks.ts:10,38` has a nullable RegExp.exec type. Replacing the match with search introduces a different sentinel check.
+- R5-T22-8 Message action — `web/src/base/messages.ts:76-78` uses optional chaining for ShownMessage's optional action. Both callers narrow it already. Removing the guard requires changing the signature and callback wiring.
+- R5-T22-9 Topics cursor — `test/topic-list.test.ts:45-48` substitutes an assertion for narrowing the nullable cursor. No fixture or second request disappears.
+- R5-T22-11 Character reads — `src/core/contract/gfm-markdown.ts:72` and `src/features/item/core/cover-excerpt.ts:51` narrow codePointAt's return type. Changing APIs or moving the same fallback to startsPair is tidying.
+
+## Wrong
+None.
+
+## Changes dropped
+- T22-5 — The extra edit at `web/src/app/bands.ts:7-18` replaces indexed access with paired objects to avoid a type-driven default. It removes no independent behavior. The CSS parse fallback is separate, and this supplies no evidence about remeasurement on load.
+
+## Covered
+Q4-25, T22-6, S24-5, T22-1, T22-2, T22-3, S24-6, T22-4, Q3-10, T22-7, T22-5, Q14-15, S26-5, U3-24, S24-4, R1-T22-2, S03-3, S15-15, T30-12, U5-30, U5-32, R1-T22-1, R5-T22-1, Q14-46, S21-16, S09-12, R5-T22-2, Q14-70, Q14-71, Q14-100, Q14-103, Q14-104, R5-T22-3, Q4-26, S24-3, R5-T22-4, S02-9, R5-T22-5, S05-4, R5-T22-6, S21-10, R5-T22-7, S22-6, R5-T22-8, S26-10, R5-T22-9, S53-21, R5-T22-10, U2-41, R5-T22-11, U3-21, R5-T22-12, U3-27

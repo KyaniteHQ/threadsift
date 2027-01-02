@@ -1,0 +1,191 @@
+### H05-1 Retired Grok CLI reply placeholder
+- Kind: removal
+- Drop the special rejection of a reply whose entire text is `(No text content)`.
+- Places: `src/core/contract/x-images.ts:15` NO_TEXT, `src/features/x/core/x-replies-ranked.ts:22,129,145` hasText, candidates and refresh floor.
+- Proof: 8fbc3197 excluded the CLI tool's sentinel. c8dedb30 removed that reader. Today's API maps real text through shownText at `src/features/x/core/x-api-map.ts:180`, and the bot copies verbatim at `bot/skills/threadsift/SKILL.md:68-74`. The string can be a real reply now. Keep the empty-text check.
+- Needs a step first: finish or retire any pre-removal CLI reads.
+
+### H05-2 Retired Grok CLI photo placeholder
+- Kind: removal
+- Stop erasing that same literal beside photos in a root, quoted post or author follow-up.
+- Places: `src/core/contract/x-images.ts:59` withoutPlaceholder, `src/features/x/core/x-replies-ranked.ts:171-179` rankedThread.
+- Proof: cc91bdfd converted the CLI placeholder before verification. Both current paths share ranking at `src/features/x/core/x-replies-ranked.ts:185-209`. The bot sends empty text explicitly and the API removes media links at `src/features/x/core/x-api-posts.ts:212-221`. Neither needs placeholder conversion. Keep photo filtering for non-author replies.
+- Needs a step first: same as H05-1.
+
+### H05-3 Missing quote list on bot intake
+- Kind: unsure
+- The bot-specific parser still supplies an empty list for the pre-bot-v8 answer.
+- Places: `src/core/contract/x-wire.ts:125` XBotThreadSchema, `src/features/x/core/x-thread.ts:219`, `test/x-thread-fixtures.ts:32`.
+- Proof: 9b0f384e added the list. The skill explicitly requires [] even for no quotes at `bot/skills/threadsift/SKILL.md:73`. A generated answer might still omit it today. Check current bot answers or confirm omission is intentionally tolerated. The independent public Paste default at `src/core/contract/x-wire.ts:134` serves outside callers.
+- Needs a step first: confirm the bot contract, update installed skills and drain outstanding intake tasks before requiring the field. The strict parser would reject omissions.
+
+### H05-4 Reddit comment source in SQLite
+- Kind: removal
+- Narrow the comment CHECK to X and remove the exception for Reddit.
+- Places: `src/core/schema/thread-tables.ts:63` thread_comments_source_check, `docs/architecture/database-and-search.md:38`, `test/restore-row-rules.test.ts:39-40`. The source predicate in `src/features/item/core/thread-removal.ts:40` becomes redundant.
+- Proof: `migrations/0002_one_digest.sql:153,170` removes Reddit comments and makes threads X-only. `src/core/contract/item-contract.ts:14` and `src/features/backup/core/restore-cells.ts:58` limit restored thread sources too. Keep the composite foreign keys tying both tables to the Item's source.
+- Needs a step first: verify and convert existing rows once with the new baseline. Preserve dependent rows and counters.
+
+### H05-5 Non-X comment header in the Reader
+- Kind: removal
+- Remove the plain author span, source tests and forwarding of source solely to KeptComment.
+- Places: `web/src/reader/KeptComment.tsx:89-109`, `web/src/reader/Comments.tsx:28,44,67,100,161`, `web/src/reader/reader.css:534` .cm-author.
+- Proof: `src/features/item/core/thread-read.ts:91-99` gives no comments without a thread. Its composite key and X-only CHECK at `src/core/schema/thread-tables.ts:29-33` exclude every non-X Item. Preserve X attribution, the author marker and handling of missing authors.
+- Needs a step first: finish the Reddit conversion and reload old tabs.
+
+### H05-6 Reddit comments in Markdown Item notes
+- Kind: removal
+- Remove the variable source for comment handles and the test's Reddit discussion. Also drop the claim that X is stored like Reddit.
+- Places: `src/features/item-note/core/item-note.ts:117-131,139-149,171`, `test/item-note-format.test.ts:15,60,105,125`, `test/x-thread-storage.test.ts:20`.
+- Proof: H05-4 leaves only X replies. The test manufactures a Reddit comment and expects u/someone. Exercise Markdown quoting with X instead. Keep Item source for front matter, and handleOf for actual Item bylines at `web/src/store/kept-strip.ts:14,37`.
+- Needs a step first: verify the same conversion as H05-4.
+
+### H05-7 Nested “more” marker
+- Kind: unsure
+- The Reader handles a “more” marker beneath another reply.
+- Places: `src/core/contract/comment-view.ts:115,126`, `src/core/contract/comment-node.ts:25`.
+- Proof: `src/features/source/core/thread-parse.ts:82` appends one marker and `src/features/source/core/thread-rows.ts:16-23` always gives it null parent and depth zero. An edited zip can supply parent and depth separately at `src/features/backup/core/backup-tables.ts:37-55`. The visibility check may still protect that case.
+- Needs a step first: establish whether Restore should reject nested markers, and check existing records. Keep the root marker.
+
+### H05-8 Residual reading percentage
+- Kind: removal
+- Remove reading_progress, its two CHECKs, bounds, custom type and exclusions.
+- Places: `src/core/schema/item-tables.ts:19,30,54,65`, `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28-29`, `docs/architecture/database-and-search.md:38`.
+- Proof: `migrations/0002_one_digest.sql:210-218` transfers progress to the opened flag and clears the old value. The remaining references exclude it or enforce bounds on a value no writer sets. Keep opened.
+- Needs a step first: transfer any remaining readings and verify opened. Use a fresh baseline with verified data transfer. Dropping the live Items table can cascade through the library.
+
+### H05-9 Three unversioned bot addresses
+- Kind: removal
+- Retire the rewrites for /api/items, /api/items/batch and /api/topics, including the path override on both apps.
+- Places: `src/http/app.ts:15-27`, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: The installed script still calls them for check, topics, search, save and bookmarks-send. They map directly to /api/v1. Move the calls in `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31` and `test/bot-script-links.test.ts:49` too. Unmapped paths meet the normal route refusal at `src/http/app.ts:48`.
+- Needs a step first: release, verify and install the updated bot on every copy while the versioned routes work. Coordinate all Instances. Keep separate task, bookmark marker and install endpoints.
+
+### H05-10 Tidying disguised as proposals
+- Kind: removal
+- Send tidy on the webhook and the task read instead of translating it to proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` kindForBot, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `test/bot-kinds-apply.test.ts:34-38`, `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: `src/core/compose/bot-kinds.ts:10-16` registers tidy. The installed skill rejects unknown kinds at `bot/skills/threadsift/SKILL.md:61-62`. Only its vocabulary needs the translation.
+- Needs a step first: finish outstanding tasks, pause delivery and update both the installed skill and Instance together. Check the saved skill, since updating files alone can leave it staged.
+
+### H05-11 Retired bot task dispatch
+- Kind: removal
+- Delete topic_overview, topic_proposals and disagreement_proposals from the skill. Replace proposals with tidy together with H05-10.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `roadmap.md:27`.
+- Proof: The registry at `src/core/compose/bot-kinds.ts:10-16` has none of the retired jobs. The removed overview count fallback from 666544e9 has no current producer or consumer. Keep the unknown-kind refusal.
+- Needs a step first: settle old tasks and install the coordinated bot release.
+
+### H05-12 Old closed Proposal task fixture
+- Kind: removal
+- Remove the deleted kind and merges payload from the closed-task test.
+- Places: `test/bot-task-route.test.ts:128-140`.
+- Proof: The fixture changes a task to topic_proposals solely to prove an old bot cleans up. Closed tasks return before dispatch at `src/features/ai/core/ai-task-read.ts:30` and `src/features/ai/core/bot-answer.ts:42`. Keep both 409 assertions using a current failed task and retain unknown input rejection.
+- Needs a step first: none.
+
+### H05-13 Summary in the bot Digest example
+- Kind: removal
+- Remove the summary member and its sample value.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44,60,76`.
+- Proof: `src/core/contract/digest-schema.ts:27-31` lists no summary. The example test parses before comparing, so the discarded field goes unnoticed. `migrations/0002_one_digest.sql:103-105,204-208` removes it from stored answers and Digests.
+- Needs a step first: ship the revised example with the bot release and regenerate its release hashes.
+
+### H05-14 Frozen read and delete refusal wording
+- Kind: removal
+- Remove the bot's dependence on exact English for missing Read and Delete and the corresponding restriction on changing those sentences.
+- Places: `bot/scripts/threadsift.sh:47,57-58,60`, `docs/architecture/extension-and-threadsift-bot.md:3`, `test/bot-script-links.test.ts:139`.
+- Proof: `src/core/contract/error-wire.ts:33-34` sends scope with error, which the Extension uses at `extension/lib/refusal.ts:55,68`. Preserve the distinct command results and ordinary error text. The install-token 403 at `src/features/ai/http/bot-install-routes.ts:99` has no such scope, so retain that distinction.
+- Needs a step first: move the bot to scope and install it before unfreezing wording.
+
+### H05-15 Repeated migration chain
+- Kind: removal
+- Collapse 0000_library through 0008_highlight_note into one final baseline, including the journal and generated metadata. Retire the old-row conversions and the rule to copy the 0008 preamble into new migrations.
+- Places: `migrations/meta/_journal.json:9-65`, `migrations/0000_library.sql:158,265,408,614`, `migrations/0002_one_digest.sql:1-220`, `migrations/0006_tidy.sql:1-80`, `migrations/0007_agent_change.sql:13`, `migrations/0008_highlight_note.sql:1`, `docs/architecture/database-and-search.md:34`.
+- Proof: As with 0f6ab1cb, a fresh Instance has no prior records. The chain creates and then removes Reddit account, Proposal, Pin, overview, Log and old Provider state. Preserve final constraints, triggers, seeds, search tables, migration runners and same-build isolate coordination.
+- Needs a step first: owner-approved conversion of each populated database and its ledger. Finish or cancel Restores, drain jobs and Exports, stop writers, preserve backups, verify data, files, counters and search, then restore a fresh Export before retiring old copies (`roadmap.md:7-14`).
+
+### H05-16 Upgrade-only tests
+- Kind: removal
+- Retire old migration fixtures and the pre-Daily-copy half of the two-migration test.
+- Places: `test/migration-fixtures.ts:11`, `test/one-digest-migration.test.ts:22`, `test/tidy-migration.test.ts:32`, `test/change-scope-migration.test.ts:27`, `test/highlight-note-migration.test.ts:34`, `test/daily-copy-races.test.ts:221-244`.
+- Proof: These construct prior states and apply an incremental conversion to them. Keep final uniqueness and copy CHECK assertions at `test/daily-copy-races.test.ts:246-259` on the baseline and D1 initialization at `test/d1-migrations.test.ts:11`.
+- Needs a step first: use the conversion evidence through H05-15.
+
+### H05-17 Restore with a retired build
+- Kind: removal
+- Drop the pre-one-Digest image tag and both old-build recovery procedures, including the instruction to restore first then update.
+- Places: `docs/guides/self-hosting.md:167`, `docs/architecture/export-backup-and-restore.md:36`, `web/src/settings/restore-text.ts:106,133`.
+- Proof: These depend on an older executable and the upgrade chain. Keep the mismatch notices and refusal at `src/features/backup/core/restore-check.ts:50-55`, plus the empty-library and bucket precautions.
+- Needs a step first: recover or convert any needed historical backups and verify a restorable current copy for each library.
+
+### H05-18 Mid-Restore migration tracking
+- Kind: removal, my choice
+- Remove the extra migration read after each saved unit and cache invalidation for a migration change inside one job.
+- Places: `src/features/backup/core/restore-job.ts:45-58,79-91`, `src/features/backup/core/restore-check-unit.ts:49-59`, `docs/architecture/export-backup-and-restore.md:36-38`.
+- Proof: The job retains one opened zip at `src/features/backup/core/restore-job.ts:130-139`. Only changing the database schema under it can require a second migration key. This loses detection within that job if an operator migrates under a writer. Keep validation on opening, on a fresh attempt and for altered or incompatible input.
+- Needs a step first: finish or cancel all Restores and stop writers before each migration. Keep the migration refusal for unfinished runs until that is enforced.
+
+### H05-19 Impossible held Restore labels
+- Kind: removal
+- Drop the ordinary pre-write refusal cases in heldRefusalLabel.
+- Places: `web/src/settings/restore-text.ts:139-155,183`, `src/features/backup/core/restore-state.ts:170-176`.
+- Proof: Only a failed run with wrote set holds the library. After check, verifiedRelease converts just other-release and other-build to refused outcomes and rethrows everything else (`src/features/backup/core/restore-check-unit.ts:109-118`, `src/features/backup/core/restore-phase.ts:34-50`). Start and check refusals precede library writes. Preserve ordinary refusal labels for those and cancellation for any partially restored library.
+- Needs a step first: settle existing held runs and reflect the narrower combination in the status contract.
+
+### H05-20 Daily copy during Worker overlap
+- Kind: removal
+- Remove only the two DATABASE_IS_OF_THIS_BUILD predicates that suppress an old Worker's copy start and confirmation against newer D1.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`, `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`, `test/daily-copy-races.test.ts:205-217`, `docs/architecture/module-rules.md:54`.
+- Proof: The test inserts a later migration during PUT. `tools/live-deploy.sh:54-56` creates that window. Without the predicates the outgoing Worker could start or count an unusable copy. Keep the run, bucket, state and timestamp checks for current races.
+- Needs a step first: stop old requests, scheduled and queue work and drain uploads before migrating. Prevent rollback onto a newer schema. Retain the guards while deployment still overlaps.
+
+### H05-21 Daily copy layout fingerprint
+- Kind: removal, my choice
+- Remove the cross-build hash comparison separately from the signal that a Restore replaced the library.
+- Places: `src/features/backup/core/export-format.ts:137`, `src/features/backup/core/daily-copy-rules.ts:12-17,35`, `src/features/backup/core/daily-copy.ts:75`, `test/daily-copy.test.ts:36,97`, `test/daily-copy-races.test.ts:187`, `web/src/settings/daily-copy-text.ts:14`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: With one build the fingerprint is constant. Removing it loses the immediate new copy on format or schema change and refusal to finish a different build's copy. Restore still invalidates previous copies within one build at `src/core/export-runs/export-state.ts:115` and `src/features/backup/core/daily-copy-status.ts:44`. Preserve that distinction.
+- Needs a step first: drain copies, preserve the current-library marker in conversion, and take and verify a fresh copy at each incompatible update.
+
+### H05-22 Obsolete deploy preflight
+- Kind: removal
+- Remove the custom D1 provisioning order and the reference to the deploy script's secrets-file check.
+- Places: `docs/architecture/one-codebase-two-install-targets.md:33`, `docs/testing.md:92`.
+- Proof: e06d162f implemented the preflight. b51bfc0e removed that tool. `package.json:14` now calls cf directly and `src/targets/worker/handlers.ts:32` invokes migrate on startup. Keep the distinct live deploy migration and the warning against real deploys during tests.
+- Needs a step first: none.
+
+### H05-23 Pre-passkey rollback instructions
+- Kind: removal
+- Remove the post-rollback passkey cleanup specific to builds predating passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: The exception requires an owner-key change by a build ignorant of passkeys. The new baseline includes the passkey schema from `migrations/meta/_journal.json:30`. A current install has no reason to switch to that earlier build.
+- Needs a step first: check for previous key changes on rolled-back Instances and revoke any surviving unauthorized passkeys before retiring the warning.
+
+### H05-24 Reintroduced rollback compatibility contract
+- Kind: removal, my choice
+- Drop the obligation to publish a rollback floor and maintain older-schema rollback instructions and optional reverse-SQL comparison.
+- Places: `docs/architecture/ci-releases-and-rollback.md:73,141,181,190-192`, `tools/checks/migration-dry-run.ts:76,88,104`, `tools/checks/migration-compare.ts:177-209`.
+- Proof: 63a1a93a dropped that promise. These parts again serve running an earlier executable after schema changes. Losing them gives up a tested route back across a migration. Keep forward dry runs, transaction rollback, data recovery, and checks that prevent an incompatible live rollback.
+- Needs a step first: establish the verified baseline and forward recovery procedure before retiring rollback instructions.
+
+### H05-25 Generic instruction to accommodate old clients
+- Kind: removal
+- Remove the reason to ignore unknown wire fields specifically to avoid breaking old clients.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294`.
+- Proof: That instruction contradicts `AGENTS.md:46` for Threadsift's own clients. It supplies no reason to reject extra fields from current external APIs.
+- Needs a step first: none.
+
+## Looked old but stays
+- `src/features/backup/core/restore-check.ts:52` and `src/features/backup/core/restore-check-unit.ts:36` reject incompatible inputs. The migration and layout checks themselves stay.
+- `src/features/backup/http/export-routes.ts:115` describes late writes after expiry. 0bc9a4d8 reproduces a same-build pause and crash, so stray cleanup stays.
+- `src/features/source/core/thread-parse.ts:23` compares handles when bot or Paste input lacks IDs. `src/core/contract/comment-view.ts:155` still supplies missing X parents.
+- `src/core/contract/x-wire.ts:44,48,154` permits omitted photos and per-reply counts. The current bot omits both in documented cases, while the X API supplies counts.
+- `src/core/contract/x-verdict.ts:24-29` distinguishes replies with omitted recipients, which X can still return. Legacy emoji sequences in fd4eee87 are real post text.
+- `bot/scripts/threadsift.sh:340-367,949-950` prunes credentials even beside done markers. A crash between marker write and token deletion can produce that pair.
+- `web/src/base/use-form.ts:87` still serves boolean and numeric useAfter callers at `web/src/kit/WaitText.tsx:17` and `web/src/kit/use-copy-text.ts:23`.
+- `src/targets/node/codex-cli.ts:75` checks the installed CLI's capabilities. An unavailable recommendation can occur on today's build.
+- `src/targets/worker/migrate.ts:50-56` handles competing same-build isolates. `tools/live-deploy.sh:74-79` refuses an incompatible rollback. Neither converts old input.
+- `extension/lib/save.ts:56` saves Reddit links. The current settings and badge still use newestRequest at `extension/entrypoints/options/settings-section.ts:52` and `extension/lib/save-port.ts:12`.
+
+## Covered
+Read all 145 full messages from ee2b375f through 3cb8da35, checking the ordered IDs against H05.txt. Checked main d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Traced the Restore, Export, search, token budget, Reddit, Digest, X, bot, Extension, browser, design, lint, dependency, testing, CI, deployment, release, mirror, Provider, catalog and module changes through current sources and supporting files. Also searched removed declarations from the cleanup commits against the current tree. The old refused_job, repairedParent, StoredDigestSchema, budget_slot_day, data-step runner, Topic leases, Fill reader and Vault writer did not survive as current mechanisms.
+
+Static history and source review only. The first large message read was clipped and recovered in batches. Broad searches were narrowed after output limits and missing path globs were replaced with current paths. No commit was skipped. H05-3 and H05-7 remain uncertain. No live data, installed clients or external services were examined.

@@ -1,0 +1,40 @@
+New removals: 0, new places or corrections: 1, new unsure: 0, new stays: 1
+
+Checked at d87f10a4. The script comments call `src/http/app.ts:15` unknown, but T14-1 holds it (`:15-17` and `:19-23`).
+
+## Covered
+- H05-12 -> T14-1 and its CHANGE in v2
+- H06-17 -> T14-1 and its CHANGE in v2
+- H06-21 -> T19-9 (unsure, same missing fact). The unread kind beside the id -> R1-T14-1
+- H09-16 -> T14-1 and its CHANGE in v2
+- H10-4 -> T14-1 and its CHANGE in v2
+- H12-8 -> T14-1 and its CHANGE in v2
+- Q11-1 -> T14-1 and its CHANGE in v2 (the PATCH on an old address goes with the same map; nothing calls it)
+- Q11-2 -> T14-1 (`AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`)
+- Q12-15 -> T14-1 and its CHANGE in v2
+- Q14-26 -> R5-T14-2 (`Names`), R5-T29-4 (`SAVED_PAGE`), T01-1 (`test/migration-fixtures.ts` goes as a whole file, so `everything` at `:47` needs no change of its own)
+- Q2-21 -> T19-9 (unsure, same missing fact)
+- Q4-10 -> R5-T14-3 (stays; no new fact)
+- U1-39 -> R1-T14-1, with the change below
+- Y10-1 -> T15-1, T15-2
+- Y30-2 -> T14-1 and its CHANGE in v2 (`test/request-rights.test.ts:59,62`, can change before the map goes)
+- Y32-11 -> T15-1 (`src/features/catalog/core/tidy-task.ts:7,29` holds the current kind `tidy` and does not change)
+- Y39-8 -> R5-T14-9
+
+## Changes to known entries
+### CHANGE R1-T14-1
+- From: U1-39
+- Class: B
+- Add places, which have no reader once the webhook no longer carries the kind:
+  - `src/features/ai/core/ai-kind-types.ts:74` (`SentTask`): drop `"kind"`
+  - `src/features/ai/core/bot-task-start.ts:50` (`StartedTask`): drop `"kind"`
+  - `src/features/ai/core/bot-task-start.ts:96` and `:100` (`startBotTask`): drop `kind` from the destructuring and from the returned `task`
+  - Stay: `:20` (`BotTaskStart`) and `:81` (`kind: start.kind`), which store the kind in the row
+- Correct: `bot-task-send.ts:62` is the only reader of `kind` on a `SentTask` or a `StartedTask`. `waiting` reads `id`, `deadline` and `context` (`src/features/ai/core/bot-step.ts:25-35`), and `sendVerificationDigest` reads `id` (`src/features/ai/core/bot-verify-task.ts:25-27`). Checked in a copy with these places, `WebhookBody.kind` and `bot-task-send.ts:10,62` removed: the app's typecheck reported nothing for them, and `bot-kinds-apply`, `grok-bot-provider-runner`, `grok-bot-provider-verify`, `x-intake-stale` and `x-intake-answer` passed.
+- Goes with: T16-1 (its send part in v3) drops `"context"` from the same `SentTask`, and R2-T17-1 drops `"inputs"` from the same `StartedTask`. After T16-1 and this entry only `id` is left in `SentTask`.
+- Verdict: unchanged, with the same bot release first
+
+## New entries
+### R7-T14-1 Possibly missing result in the live read check
+- Class: C. Verdict: stays. Merged from: Y14-16.
+- Tidying only. The two `settled?.` at `smoke/live-reads.ts:46` are there for the type checker: without them it reports TS18048 ("'settled' is possibly 'undefined'") twice, because the value is assigned inside the poll's callback.

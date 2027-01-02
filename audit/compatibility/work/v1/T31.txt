@@ -1,0 +1,327 @@
+# T31 web app: CSS, tokens, class names
+
+**How these were tested, for all entries.** In a copy of the tree, every "delete now" and "my choice" change below was made at once.
+- `pnpm run typecheck`, `oxlint`, `oxfmt --check`, `build:web`, `build:extension` and the tests `look-routes`, `topic-list` and `highlight-note-box` pass. The full test suite and the browser smoke were not run.
+- The repository's own seeded screenshot tool (`tools/screenshots/shoot.ts`) took 18 screens before and after, in four Styles, on phone and desktop, in Light, and 7 of the screens in Dark. Every picture matched one of the "before" pictures to within 2 colour steps, except two groups. The `reset` screens show a new random code each time and also differ between two "before" runs. In some Library pictures a lazily loaded thumbnail was missing in one of the runs. The differing area was always the picture column, and three of these were opened and looked at.
+- These pictures do not cover forced colours, an open Highlight popover, or the Sepia Theme. For those the proof is the code alone.
+- The build for the names in `theme.css` (T31-23) was compared separately.
+
+None of these entries touches stored data, the API, the bot or a migration. None needs a step first. They can go in one pull request, in any order.
+
+### T31-1 The colour calculation for a Topic with a negative id
+- Verdict: delete now
+- Merged from: S04-11
+- What it is, and which older thing it serves: a second `+ 8) % 8` that only matters for a negative Topic id. No older version is known; it is dead arithmetic.
+- Places:
+  - `src/core/contract/topic-color.ts:15` (`topicColor`): change to `return topicId % TOPIC_COLORS;`
+- Proof: `topicColor` is called only as a column mapper, on `topics.id` (`src/core/schema/catalog-tables.ts:12`) and `items.topicId` (`src/core/digest-state/digest-stored.ts:110-111`), which references it. SQLite and D1 assign the ids (the one insert, `src/features/catalog/core/catalog-names.ts:42`, gives no id). Restore refuses a primary id below 1 (`src/features/backup/core/restore-cells.ts:41`). Added by 5218ebc4 (2026-12-24, #1140).
+- What you tried to save it: a hostile Restore file (refused, see above); an Item without a Topic (the value is `null`, which drizzle does not pass to the mapper, before and after).
+- Must keep working, and how to check it: colours 0 to 7. `test/topic-list.test.ts` passes.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### T31-2 The file name `kept-strip.ts`
+- Verdict: stays
+- Merged from: S23-5
+- What it is, and which older thing it serves: `web/src/store/kept-strip.ts` makes the facts line of a row and of the Reader's head. The finder thought the name belongs to the removed bar that showed the share of kept comments.
+- Places: none to change
+- Proof: naming or style only. "Kept strip" is also still a current term: `GLOSSARY.md:149-150` defines it as the line of an Item with its origin and comment count, and `DESIGN.md:203` has a rule for it. Both exports (`rowFacts`, `readerFacts`) are used, by `web/src/library/ItemRowLines.tsx:8` and `web/src/reader/ReaderColumn.tsx:11`.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: not applicable
+- Step first: none
+- Rough lines that go: 0
+
+### T31-3 `[role="listbox"]` in the search for an open panel
+- Verdict: delete now
+- Merged from: S24-1
+- What it is, and which older thing it serves: a selector part for a popup list of a Base UI Select. 5218ebc4 (2026-12-24, #1140) added it, but the app never had such a component in a merged state.
+- Places:
+  - `web/src/kit/panel-dom.ts:14` (`PANEL_SELECTOR`): remove `, [role="listbox"]`
+- Proof: `listbox` occurs once in the tracked repository, here. Both selects are native `<select>` elements, whose list is not an element of the page.
+- What you tried to save it: the installed Base UI parts in use (menu, dialog, tooltip) give the roles `menu`, `dialog` and none of `listbox`. A browser extension could inject a listbox, but no behaviour of the app is meant for that.
+- Must keep working, and how to check it: a page that opens does not take the focus from an open menu, dialog or Look panel (`web/src/kit/use-arrival-focus.ts:22`, `web/src/settings/use-setting-arrival.ts:14`, `web/src/kit/panel-dom.ts:17`). The other three parts do that.
+- Step first: none
+- Rough lines that go: part of 1
+
+### T31-4 What the panel code still does for the removed Instance menu and the old settings rows
+- Verdict: delete now
+- Merged from: S24-2, S24-3
+- What it is, and which older thing it serves: `usePanel` once also drew the Instance menu (links and buttons, no radio buttons) and settings rows with a `<select>`. Today it draws only the Look panel.
+- Places:
+  - `web/src/kit/panel-dom.ts:22` (`FIRST_CONTROL`): delete, with the blank line after it
+  - `web/src/kit/panel-dom.ts:125-129` (`restoreInto`): reduce to `(keyed ?? dialog.querySelector<HTMLElement>(FIRST_CHOICE))?.focus({ preventScroll: true });`
+  - `web/src/kit/panel-place.ts:19` (`CONTROLS`): change to `"label"`; its use at `:65` stays
+- Proof: `usePanel` has one caller, `web/src/look/LookPanel.tsx:50`, and `.st-body` is drawn only at `LookPanel.tsx:72`. The body holds `StyleTiles` and `LookChoices`: a `<label>` with a radio button for each option, and notes that are a `<p>` or an `Alert` (`web/src/look/LookNotes.tsx`). It holds no link, button or select; the Reset button and its help button stand in `.st-foot`. `FIRST_CONTROL` came with cdc7d942 (2026-11-29, #887), the list with 45e12e09 (2026-12-08, #986). 5218ebc4 (2026-12-24, #1140) deleted `OwnerMenu.tsx`, `OwnerMenuBody.tsx` and `SettingsRows.tsx`, which ended the need.
+- What you tried to save it: a stored Style that is no longer an option, which would leave no radio button checked. `cachedValues` (`web/src/look/look-storage.ts`) and `withKnown` (`design/system/settings.ts:40-47`) drop unknown values, so one Style is always checked.
+- Must keep working, and how to check it: opening the Look panel focuses the checked Style; changing between popover and sheet keeps the focused control; the panel's scroll area is at least one row high. The `look-panel` screens did not change; press through the focus once by hand.
+- Step first: none
+- Rough lines that go: 5
+
+### T31-5 Sheet rules for a panel that is not the Look panel
+- Verdict: delete now
+- Merged from: S24-4
+- What it is, and which older thing it serves: separate sizes for a bottom sheet without Style tiles (the old Instance menu on a phone), and an `h3` of the old settings panel.
+- Places:
+  - `design/system/components.css:61` (`.st-pop:modal`): replace its `max-height` with `min-height: min(90%, 43rem); max-height: max(90%, min(100%, calc(var(--bar-h) * 4)));`
+  - `design/system/components.css:62` (`.st-pop:modal:has(.st-tiles)`): delete the rule
+  - `design/system/components.css:64`: remove `, .st-pop h3`
+- Proof: `st-pop` is set only in `web/src/look/LookPanel.tsx:63`, on a dialog that always holds `.st-tiles` (`web/src/look/StyleTiles.tsx:47`). So line 62 always applies and always beats line 61. The panel has an `h2` (`web/src/kit/PanelHead.tsx`) and no `h3`. 5218ebc4 (2026-12-24, #1140) removed the last other panel.
+- What you tried to save it: the demo, which adds only a `DemoNotice` to the panel head, and the Extension, which uses neither class.
+- Must keep working, and how to check it: the size of the Look sheet on a phone. `look-panel` on phone is unchanged in all four Styles.
+- Step first: none
+- Rough lines that go: 1
+
+### T31-6 The attribute `data-sort` on the app root
+- Verdict: delete now
+- Merged from: S25-8, S59-2
+- What it is, and which older thing it serves: the page writes the sort order as an attribute that nothing reads. Its last reader was a browser test.
+- Places:
+  - `design/system/settings-table.ts:52` (`SORT`): delete `attribute: "data-sort",`
+  - `design/system/settings-table.ts:16` (`Row.attribute`): make it optional (`attribute?:`)
+  - `design/system/settings.ts:75-82` (`rootAttributes`): skip a row without an attribute, for example with `flatMap`
+  - `web/src/look/use-settings.ts:47-55` (`usePageAttributes`): it must now skip a row whose attribute is undefined, or the typecheck fails. The finders missed this place. If the type is split instead, so that only the look rows have an attribute, this file stays as it is.
+  - `design/system/tokens.css:4`: remove `data-sort, ` from the comment
+- Proof: a search for `data-sort` and `dataset.sort` finds only the definition and the comment. The list gets the order as a value from `settings.sort`. Added by 8a450418 (2026-12-11, #1005); 344f84bf (2026-12-24, #1161) removed the test that read it.
+- What you tried to save it: the theme script (`tools/theme-script.ts`) uses only the rows with `onPage`, which are Style and Theme. The Extension and the screenshot tools do not read it.
+- Must keep working, and how to check it: the sort setting and its storage in the browser, and the attributes `data-style`, `data-theme`, `data-size`, `data-width` and `data-images`. Typecheck, lint and `test/look-routes.test.ts` pass.
+- Step first: none
+- Rough lines that go: 1, with about 6 changed
+
+### T31-7 The rule that undoes justified text in tables and code
+- Verdict: delete now
+- Merged from: S26-4
+- What it is, and which older thing it serves: the removed Look setting "Justification".
+- Places:
+  - `web/src/reader/post-text.css:26-28` (`.rd-orig .md :is(table, .code)`): delete the rule
+- Proof: no rule and no utility class sets another `text-align` on `.md` or on an element around it, so `start` is already inherited. 61c884d4 (2026-12-04, #932) added it with the setting; 5218ebc4 (2026-12-24, #1140) removed the setting and left this.
+- What you tried to save it: Markdown columns with an alignment. They carry an inline style on the cell, which this rule never touched. A header cell is covered by `.md :is(th, td)`.
+- Must keep working, and how to check it: `text-align: start` in `.md :is(th, td)` (`web/src/reader/post-text.css:172`) stays, because browsers centre a `th`.
+- Step first: none
+- Rough lines that go: 3
+
+### T31-8 Three `word-spacing: 0` lines that undo the removed Style Ink
+- Verdict: delete now
+- Merged from: S26-5
+- What it is, and which older thing it serves: Ink spaced the words of the whole Reader through `--body-word-spacing`.
+- Places: delete the line `word-spacing: 0;` at
+  - `web/src/reader/post-text.css:10` (`.md`)
+  - `web/src/reader/reader.css:633` (`.hl-quote`)
+  - `web/src/reader/reader.css:900` (`.nt-text`)
+- Proof: `word-spacing` is set elsewhere only on titles and headings (`--display-word-spacing`), and none of them contains one of these three elements. At 5218ebc4 only Ink had a `--body-word-spacing` other than 0. f2110d1e (2026-12-24, #1145) removed Ink and the variable.
+- What you tried to save it: Desk still sets `--display-word-spacing: -0.01em`, but only on headings.
+- Must keep working, and how to check it: `letter-spacing: normal` on `.il-code` (`post-text.css:97`) must stay. Code can stand in a heading, and `docs/architecture/web-app.md:29` says any letter spacing but 0 turns the effects of the code face off. `letter-spacing: normal` on `.md` and `.hl-quote` is outside this entry.
+- Step first: none
+- Rough lines that go: 3
+
+### T31-9 Class name `rd-count`
+- Verdict: delete now
+- Merged from: S26-6, S27-5, D2-5
+- What it is, and which older thing it serves: the hook for the styled comment count of the look before 5218ebc4, and for a browser test.
+- Places:
+  - `web/src/reader/ReaderColumn.tsx:31`: remove `className="rd-count"`; the `<span>` stays
+- Proof: the only place in the repository. The CSS went with 5218ebc4 (2026-12-24, #1140), the test with 344f84bf (2026-12-24, #1161).
+- What you tried to save it: the smoke steps and the screenshot tools; none uses it.
+- Must keep working, and how to check it: the count itself. `.rd-meta > *` needs the element, not the class.
+- Step first: none
+- Rough lines that go: part of 1
+
+### T31-10 The coloured dot of a Tag and the hue behind it
+- Verdict: delete now
+- Merged from: S27-1, S27-2
+- What it is, and which older thing it serves: earlier looks drew a coloured dot before each Tag. The dot is still built and its hue calculated for every Tag, but it is always hidden. One sentence in DESIGN.md still names the function for Topics, which is wrong today.
+- Places:
+  - `web/src/reader/tag-hue.ts:1-14` (`tagHue`): delete the file
+  - `web/src/reader/Tags.tsx:3`: delete the import; `:11`: remove `data-tag={tagHue(text)}`; `:12`: delete `<i className="tag-dot" />`
+  - `web/src/reader/reader.css:244-246` (`.rd-filed .tag-dot`): delete
+  - `design/system/components.css:52` (`.tag-dot`): delete
+  - `design/system/tokens.css:86-94` (`[data-tag]`, `--tag`, `--tag-h`): delete
+  - `design/system/tokens.css:30`: remove `--mark: 8px;`; `:48`: remove `--tag-c: 0.13;`
+  - `design/system/tokens.css:9-10`: remove `--tag-h` and `--tag` from the comment
+  - `DESIGN.md:250`, last sentence: replace "the number `tagHue` gives for the Topic's key, or `none`" with "the Topic's colour number from the API, or `none`"
+- Proof: `Tags` is drawn only in `web/src/reader/ReaderDigest.tsx:27`, always inside `.rd-filed`, where the dot is `display: none`. `tagHue` has one caller. `--mark`, `--tag`, `--tag-c` and `--tag-h` have no other reader (`--mark-bg` is another name and stays). A Topic's `data-topic` comes from the API (`web/src/reader/Reader.tsx:111`, `web/src/library/ItemRow.tsx:49`, `web/src/library/WallPeek.tsx:23`, `web/src/highlights/HighlightGroups.tsx:17`). The dot goes back to c26d4c76 (2026-11-04); 5218ebc4 (2026-12-24, #1140) hid it and wrote the sentence.
+- What you tried to save it: another Style or the Extension showing the dot. The hiding rule has no Style condition, and the Extension uses neither class.
+- Must keep working, and how to check it: Tag names in the Reader's head with their list roles, and `.tags` hidden on a phone (`reader.css:247`). `catalogKey` has other users and stays. The Reader screens are unchanged.
+- Step first: none
+- Rough lines that go: 30
+
+### T31-11 The selector `.reader .nt-field + .nt-text`
+- Verdict: delete now
+- Merged from: S27-3
+- What it is, and which older thing it serves: a gap for a Note text directly after the Note field. No component draws that. The origin is unknown.
+- Places:
+  - `web/src/reader/reader.css:902`: delete this line; the selector on `:903` keeps the rule
+- Proof: `nt-text` is drawn in `NoteBox.tsx:40` (after a message, inside `.nt-newer`), `HighlightAction.tsx:89` (in the popover) and `ReaderMine.tsx:13` (after a heading). After an `nt-field` come the actions or the refusals (`NoteBox.tsx:154-166`, `PastedText.tsx:90-96`). Added by 5218ebc4 (2026-12-24, #1140).
+- What you tried to save it: the state where a Note was changed elsewhere. The newer text then sits inside `.nt-newer`, not next to the field.
+- Must keep working, and how to check it: the gap above the public Note of the demo (`.rd-h + .nt-text`).
+- Step first: none
+- Rough lines that go: 1
+
+### T31-12 Italic, small notes that the Reader makes upright again
+- Verdict: delete now
+- Merged from: S27-4
+- What it is, and which older thing it serves: the look in which notes were italic and small. A base rule still sets that and a second rule always undoes it.
+- Places (change both rules together):
+  - `design/system/components.css:110` (`.rd-note`): remove `font-size: var(--t-meta); font-style: italic;`
+  - `web/src/reader/reader.css:308` and `:310` (`.reader .rd-note`): remove `font-style: normal;` and `font-size: inherit;`
+  - `DESIGN.md:149`: the sentence "Reader notes are upright, not italic." can stay as a design rule. It keeps nothing alive.
+- Proof: every `.rd-note` stands inside `.reader`: the files of `web/src/reader`, and `AlertRegion` and `StatusRegion` of `web/src/frame/RetryRegions.tsx:43,74`, which only Reader components use. So the second rule always wins. The base style goes back to c26d4c76 (2026-11-04).
+- What you tried to save it: a failed Library list. It uses `RetryNotice`, which draws no `.rd-note`. While an Item loads or failed, `ReaderUnread` still draws `<section className="reader">`.
+- Must keep working, and how to check it: colour and font family in `components.css:110`, width and wrapping in `reader.css:307-313`.
+- Step first: none
+- Rough lines that go: 2, and part of 1
+
+### T31-13 The hand-written `-webkit-mask-image`
+- Verdict: delete now
+- Merged from: S27-6
+- What it is, and which older thing it serves: Chrome before 120 and Safari before 15.4. The build already adds this line for the browsers it targets, so the one in the source does nothing.
+- Places: delete the line at
+  - `web/src/reader/reader.css:568` (`.cm-fold.folded`)
+  - `web/src/reader/post-text.css:145` (`.md .code.folded pre`)
+- Proof: after deleting both, a full `pnpm run build:web` still wrote `-webkit-mask-image` twice, as before.
+- What you tried to save it: old browsers. They get the same built CSS as today. Only the development server may leave the prefix out, which current browsers do not need.
+- Must keep working, and how to check it: `mask-image` on the next line, which fades a folded comment and folded code. The `-webkit-box` and `-webkit-line-clamp` lines stay; they are the working form today. Check with `grep -o webkit-mask-image dist/web/assets/*.css` after a build.
+- Step first: none
+- Rough lines that go: 2
+
+### T31-14 Attribute `data-choice`
+- Verdict: delete now
+- Merged from: S28-6
+- What it is, and which older thing it serves: a hook for the measuring code of the removed model picker for API-key Providers.
+- Places:
+  - `web/src/settings/ChoiceList.tsx:91`: remove `data-choice`
+- Proof: the only place in the repository. 5218ebc4 (2026-12-24, #1140) added it; 6a584e54 (2026-12-30, #1439) removed its reader, `querySelectorAll("[data-choice]")`.
+- What you tried to save it: `useShowChecked` and `checkedOrFirst` in the same file; both look for `input`, not for the attribute.
+- Must keep working, and how to check it: the choice lists in Settings.
+- Step first: none
+- Rough lines that go: part of 1
+
+### T31-15 A rule for forced colours in Settings that never has an effect
+- Verdict: delete now
+- Merged from: S29-7
+- What it is, and which older thing it serves: no older version; it was without effect from its first commit, 5218ebc4 (2026-12-24, #1140).
+- Places:
+  - `web/src/settings/settings.css:28-32`: delete the block
+- Proof: lines 16-20 already underline the same selector everywhere. Only the Marker rule (`:21-27`) removes the underline, and it is more specific than the rule in the media query, so it wins there too.
+- What you tried to save it: a user with forced colours in Marker. The rule does not reach that case, so deleting it changes nothing for them.
+- Must keep working, and how to check it: the underline of the current section in Desk, Field and Gallery.
+- Step first: none
+- Note: the author probably wanted an underline for Marker in forced colours. If you want that, give the rule the selector `[data-style="marker"] [aria-current] > .st-name` instead of deleting it. That is a repair and not part of this clean-up.
+- Rough lines that go: 5
+
+### T31-16 Gallery band colours for the removed "Continue reading" shelf and Summary
+- Verdict: delete now
+- Merged from: S30-1
+- What it is, and which older thing it serves: the coloured band of the Gallery Library still sets colours for a button, an edge, a warning and muted text. Those stood in the removed shelf and in the Summary under the picture.
+- Places:
+  - `web/src/library/library-gallery.css:21-22`: delete `--acc` and `--acc-hover`; `--acc-ink` on `:23` stays
+  - `web/src/library/library-layouts.css:3-7`: delete `--muted`, `--ctl-line`, `--line-2`, `--on-acc` and `--warn`; `--text`, `background` and `color` stay
+- Proof: the rules apply to `.peek`, `.zero h2` and the first paragraph of `.zero`. `web/src/library/WallPeek.tsx:22-27` draws a picture and a title there, and `web/src/library/EmptyLibrary.tsx:11-12` draws text only. Nothing in them, including `ItemArt` and `SourceSign`, reads one of the seven variables. `accent-color` reads `--acc` on `.app` only. 0bc2eac0 (2026-12-30, #1440) removed the shelf; 71e9f1fc (2026-12-30, #1441) removed the Summary.
+- What you tried to save it: the paste box and the AI hint of the empty Library. They are siblings, not children, of the coloured parts. Text selection uses `--acc-soft`, which these rules do not set.
+- Must keep working, and how to check it: `--acc-ink` is the focus outline of the heading in the empty Library. The Gallery Library with Items and without is unchanged in Light and Dark. The source tokens `--band-*` and `--on-band-acc` stay for `door.css`, `frame.css`, `reader-layouts.css` and `settings.css`.
+- Step first: none
+- Rough lines that go: 7
+
+### T31-17 CSS that matches nothing: `h1` in the Library, `.pg-col > p`, and the shading of placeholder pictures
+- Verdict: delete now
+- Merged from: S30-5, S31-4, S32-1
+- What it is, and which older thing it serves: three selectors without an element. `.pg-col > p` served help text on earlier pages. The placeholder rule served the picture shading of the removed Style Ink. For `h1` no origin is known.
+- Places:
+  - `web/src/library/library.css:22`: remove `h1, `
+  - `web/src/access/access.css:39-41` (`.pg-col > p`): delete
+  - `web/src/highlights/highlights-page.css:162-164` (`.app .bones .it-pic::after`): delete
+- Proof:
+  - `.lib` is set in `LibraryPage.tsx:45` and `LoadingLibrary.tsx:13`. The failed Library draws its `h1` in `.pg` instead of `.lib`.
+  - `.pg-col` is set in `Unreachable.tsx:37`, `BotSetupPage.tsx:27`, `SettingsColumns.tsx:37` and `HighlightsMain.tsx:26`. None has a `<p>` as a direct child, also while loading or empty. `SettledAnnouncement` draws an `output`. The rule came with cdc7d942 (2026-11-29, #887).
+  - No other rule draws `::after` on `.it-pic` or `.it-cover`. f2110d1e (2026-12-24, #1145) deleted the one that did, with Ink.
+- What you tried to save it: the loading, empty and failed states of each page, and the demo.
+- Must keep working, and how to check it: the margin reset for `h2, h3, p, ul, ol` in `.lib`; the grey placeholders from `library.css:625`; `--measure-help`, which `.fld-help` uses.
+- Step first: none
+- Rough lines that go: 6
+
+### T31-18 Row spacing of the old scope list in Settings
+- Verdict: delete now
+- Merged from: S31-3
+- What it is, and which older thing it serves: padding and a dividing line for the list of token scopes that Settings had. Bot setup is the only user left and switches both off.
+- Places:
+  - `web/src/access/access.css:97-98` (`.tok-scope`): delete `padding-block` and `border-block-end`
+  - `web/src/bot-setup/bot-setup-page.css:60-63` (`.bs-token .tok-scope`): delete the rule
+- Proof: the class `tok-scope` is set once, in `web/src/bot-setup/BotSetupToken.tsx:36`, always inside `.bs-token`. The more specific rule always wins. 5218ebc4 (2026-12-24, #1140) removed the class from Settings and added the undoing rule.
+- What you tried to save it: `CheckOption` and the reset screen use `tok-scope-name`, another class.
+- Must keep working, and how to check it: `display`, `flex-direction` and `gap` of `.tok-scope`, `.tok-scope .fld-help` and `.tok-scope-name`. The `bot-setup` screens are unchanged.
+- Step first: none
+- Rough lines that go: 6
+
+### T31-19 Class name `gh-steps`
+- Verdict: stays
+- Merged from: S31-5
+- What it is, and which older thing it serves: made for the GitHub token guide (5df10b8a, 2026-11-08, #120), now the list of reset steps on Cloudflare.
+- Places: none to change (`web/src/access/ResetInstructions.tsx:25`, `web/src/access/access.css:167-176`)
+- Proof: naming or style only. The class and both rules are used today for a Cloudflare Instance whose owner lost the key.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: not applicable
+- Step first: none
+- Rough lines that go: 0
+
+### T31-20 Class `field-area` of the removed Import form
+- Verdict: delete now
+- Merged from: S32-2, D2-2, H3-22, H7-21
+- What it is, and which older thing it serves: the look of the large text box on the removed Import page.
+- Places:
+  - `web/src/frame/page-parts.css:57`: `:is(.field, .field-area)` becomes `.field`
+  - `web/src/frame/page-parts.css:70`: `:is(.field:has(input:focus-visible), .field-area:focus-visible)` becomes `.field:has(input:focus-visible)`
+- Proof: no element has the class. 623d12bd (2026-12-30, #1443) deleted the last one (`className="field-area imp-box"`). The three text areas of today use other classes.
+- What you tried to save it: a change of specificity from dropping `:is()`. The remaining selector already had the highest one, so the order of the rules stays.
+- Must keep working, and how to check it: `.field` on the sign-in screens and pages. Those screens are unchanged.
+- Step first: none
+- Rough lines that go: part of 2
+
+### T31-21 Leftover hooks in the components: the id `results`, the setting `buttonClass` and the class `ps-item`
+- Verdict: delete now
+- Merged from: S32-3, S32-4, S32-5
+- What it is, and which older thing it serves: `results` was the target of `aria-labelledby` in the lists before the redesign. `buttonClass` let the Reader ask for the old wide button. `ps-item` was styled only in the design prototype.
+- Places:
+  - `web/src/frame/ListParts.tsx:5` (`RESULTS_ID`): delete; `web/src/library/ListTools.tsx:7`: delete the import; `:32`: remove `id={RESULTS_ID}`
+  - `web/src/frame/RetryRegions.tsx:7,12,16,35,65`: delete `buttonClass`; `:23`: write `className="btn"`; `:44,75`: remove the prop
+  - `web/src/reader/ReaderNotices.tsx:31,37` and `web/src/reader/ReaderUnread.tsx:22`: delete `buttonClass="btn"`
+  - `web/src/paste/PasteCard.tsx:115`: remove `className="ps-item"`; the `<p>` stays
+- Proof: nothing refers to the id; the last `aria-labelledby={RESULTS_ID}` left with 5218ebc4 (2026-12-24, #1140). `buttonClass` came with a155b0fb (2026-11-25, #784); every caller has passed `btn`, its default, since 5218ebc4. The CSS of `ps-item` went with the prototype in d320395e (2026-12-24, #1160).
+- What you tried to save it: an address ending in `#results`. The app writes none.
+- Must keep working, and how to check it: the hidden result line that a screen reader reads, the Retry button and the title on the paste card. Typecheck and lint pass; run `oxfmt` after the edit, because some lines become shorter.
+- Step first: none
+- Rough lines that go: 12
+
+### T31-22 Design tokens that no longer do anything: `--highlight-flash`, `--acc-lift`, `--off-edge`, `--shadow`, `--btn-bg`, `--read-text`
+- Verdict: delete now
+- Merged from: S59-3, D2-1, S59-4, S59-5, S59-6
+- What it is, and which older thing it serves: `--highlight-flash` has no reader. The other five let a Style differ, but only removed Styles did, so each has one value left.
+- Places:
+  - `--highlight-flash`: delete at `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`
+  - `--acc-lift` and `--off-edge`: delete `design/system/tokens.css:71`; in `design/system/components.css:25` delete `filter: var(--acc-lift);`, in `:29` write `border-style: dashed`; in `.impeccable/design.json:348` delete `filter: var(--acc-lift);` (the finders missed this one)
+  - `--shadow`: delete at `design/system/styles/desk.css:49`, `field.css:51`, `gallery.css:48`, `marker.css:52`; delete `box-shadow: var(--shadow);` in `design/system/components.css:31`; delete the entry `shadow` at `.impeccable/design.json:272-276`; at `:280` drop "Each Style sets its own.", because all four Styles now hold the same `--shadow-lg`
+  - `--btn-bg`: delete at `design/system/styles/desk.css:48`, `field.css:50`, `gallery.css:47`, `marker.css:51` and `web/src/reader/reader-layouts.css:44`; write `--button-rest: transparent` in `design/system/components.css:17` and `background: transparent` in `.impeccable/design.json:340`
+  - `--read-text`: delete at `design/system/styles/desk.css:11`, `field.css:10`, `gallery.css:10`, `marker.css:11`; write `var(--text)` in `web/src/reader/post-text.css:4`, `web/src/reader/reader.css:397,536,623,895` and `.impeccable/design.json:396`
+- Proof: the definitions above are the only ones, and no script sets any of them. `--acc-lift` and `--off-edge` came with 1a314ba4 (2026-11-27, #816); 086f5bd0 (2026-12-03, #910) removed the Style that differed. The same commit removed the Styles with a real `--shadow`. f2110d1e (2026-12-24, #1145) removed Ink, the only Style with another `--read-text`, and Reading room, the only one with another `--btn-bg`. b3a62fcb (2026-12-29, #1416) removed the theme name of `--highlight-flash` and left its values.
+- What you tried to save it: `--read-text` is worked out on the app root, while `--text` is set again on some coloured parts, so the two could differ there. The four such places are the sign-in screens (`door.css:6`), the Gallery band (`library-layouts.css:2`), the Reader's head and the Gallery contents list (`reader-layouts.css:37`) and the Settings band (`settings.css:36`). None contains post text, Key points, a comment author, a quote or a Note. The skip button has no other shadow that `none` had to cancel.
+- Must keep working, and how to check it: `--highlight`, `--on-highlight`, `--selection`, `--shadow-lg`, `--card-shadow`, `--pic-shadow`, `--button-rest` and `--acc-hover`. A disabled button keeps its dashed edge.
+- Step first: none
+- Rough lines that go: 20
+
+### T31-23 Thirty names in `theme.css` that no class uses
+- Verdict: my choice, delete now
+- Merged from: S59-7, D2-10
+- What it is, and which older thing it serves: names that Tailwind classes could use and none does. For 28 of them no earlier use was found; `--container-pop` and `--container-help` had one and lost it.
+- Places: `design/system/theme.css`, delete these lines
+  - `:9` `--color-acc`, `:12` `--color-ok`, `:15` `--color-highlight`, `:16` `--color-topic`
+  - `:18` `--font-brand`, `:21` `--font-read`, `:23` `--font-quote`, `:24` `--font-day`, `:25` `--font-points`
+  - `:33` `--text-title`, `:36` `--text-display`, `:37` `--text-brand`, `:38` `--text-page`, `:40` `--text-day`, `:41` `--text-quote`, `:42` `--text-points`
+  - `:44` `--leading-display`, `:46` `--leading-title`, `:50` `--leading-read`, `:51` `--leading-code`
+  - `:52` `--tracking-brand`, `:53` `--tracking-display`, `:55` `--tracking-title`, `:56` `--tracking-day`, `:57` `--tracking-quote`
+  - `:69` `--container-pop`, `:71` `--container-help`
+  - `:76` `--radius-card`, `:79` `--shadow-card`, `:80` `--shadow-pic`
+- Proof: the built stylesheet is byte for byte the same with and without these 30 lines. As a cross-check, each of the other 43 names was removed alone, and each time the built stylesheet changed. So the list is complete and holds nothing that is used.
+- What you tried to save it: class names put together at run time. Tailwind would not see those either, so they could not work today.
+- Must keep working, and how to check it: the tokens behind the names (`--acc`, `--f-read` and so on), which the stylesheets read directly. Compare the built CSS before and after.
+- Step first: none
+- What you lose: `docs/architecture/web-app.md:17` calls this file the list of names that work. A new screen that wants, for example, `text-title` first has to add its line again. Tailwind gives no error for a missing name.
+- Rough lines that go: 30

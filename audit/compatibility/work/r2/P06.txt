@@ -1,0 +1,106 @@
+# P06
+
+### P06-1 Handling of a Digest that is "ahead" of its Item
+- Kind: removal
+- What / which older thing it serves: A Digest whose `generation` is higher than its Item's. Only an Export made before 20 December 2026 could hold that (Item row read before a refresh, Digest row after it), and a Restore then stored it.
+- Places: `src/core/digest-state/digest-stored.ts:23` `coversGeneration`, `:27` `DigestRule`, `:29` `digestOn(rule)`, `:39` `currentDigestOf`, `:43` `hasCurrentDigest`, `:47` `hasAheadDigest`, `:55` `digestGenerationBy(rule)`, `:64` `aheadDigestDeletes`; `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/search.ts:130` `hasDigestToIndex`, `:151-160` (`current`, `placed`); `src/features/item/core/search-rebuilt.ts:125,170-171` (`ahead`); `src/features/catalog/core/filing.ts:41`; the `rule` parameters in `src/features/item/core/thread-generation.ts:10,21,30`, `thread-store.ts:21-41,68`, `thread-read.ts:50-51,116-148`, `item-selection.ts:58`; the "current"/"stored" arguments of `digestOn` in `digest-reads.ts`, `highlights-page.ts`, `made-picture.ts`, `related-input.ts`, `owed-reads.ts`, `plan-source.ts`, `tidying-rows.ts`; `test/digest-state.test.ts:139-157`; `docs/architecture/module-rules.md:45`.
+- Proof: Commit 654bde46 (13 Dec) added it and names this one cause. Since b18827cf (20 Dec) an Export logs every changed row (`library_changes`) and `export-changes.ts` `advanced`/`quiet` ends only when nothing changed after the last pass, and `restore-changes.ts` `survivingRows` keeps only the last version of a row, so a finished Export of today holds matching generations. The other writers cannot make one either: `digestStored` writes `item.generation` under the guard `generationCurrent`, `digestCarried` sets the Item's own number, and an Item's number only rises. In `digestPartWrites` the Digest was inserted earlier in the same batch, so both conditions are always true.
+- What stays: `hasOlderDigest`, `digestCoversThread`, `readGeneration` and the plain owner join. A Digest OLDER than its Item is current behaviour (a refresh whose new Digest failed). `keptByDigest` differs from the plain `kept = 1` also through its "covers this thread" test, so keep that test for the Reader.
+- Afterwards: nothing in Restore refuses a hand-made Export with such a Digest. It would show as the current Digest. A refusal can be added to the Restore check if wanted.
+- Needs a step first: on every Instance, look for `digests` joined to `items` with `digests.generation > items.generation`. Refresh or repair those Items, then make a fresh Export and drop older ones.
+
+### P06-2 Rule parameters that no caller sets
+- Kind: removal
+- What / which older thing it serves: `selectItems(..., rule)` and `commentReadable(rule, ...)` could read by the "stored" rule. That served the file planning of 654bde46, which has its own reads now.
+- Places: `src/features/item/core/item-selection.ts:58,70`; `src/features/item/core/thread-store.ts:36-41`.
+- Proof: All callers of `selectItems` (`detail-reads.ts:16`, `search-rank.ts:60`, `item-selection.ts:75`) pass two arguments. All callers of `commentReadable` pass nothing or `"current"`. Falls away with P06-1, but is dead without it too.
+- Needs a step first: none
+
+### P06-3 'reddit' in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Stored comments of Reddit threads, which builds before 1a54df54 (#1438) saved.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2836`. The delete of the old rows is `migrations/0002_one_digest.sql:153`; its fixture is `test/one-digest-migration.test.ts:23-29`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`item-contract.ts:16`) and the sister CHECK on `threads` was already narrowed to 'x' in migration 0002. The only insert, `commentInsert` in `thread-store.ts:103`, runs right after `headerInsert`, which stores the same Source under the narrower CHECK. Only X readers and an X `content` save make a thread. The narrower CHECK then refuses a Reddit row.
+- Needs a step first: none beyond migration 0002 having run on every database. It belongs in the new baseline.
+
+### P06-4 Filters that keep old Reddit comments and Highlights out of X work
+- Kind: removal
+- What / which older thing it serves: Reddit rows in `thread_comments`, and Highlights on Reddit comments, which migration 0002 left as `gone` with their `comment_id`.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`); `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; `src/features/item/core/withdrawal-read.ts:221-222` (`markedXReplies`: the join to `items` and `source = 'x'`). The same always-true filter stands on tables that never held anything but X rows: `x-check-locate.ts:116,131`.
+- Proof: Today only X Items get comments (see P06-3), and a Highlight takes a `commentId` only when the shown thread has that comment (`highlights.ts`, answer `no-comment`). So with empty storage each filter is always true.
+- Needs a step first: `migrations/0002_one_digest.sql:149` sets Reddit Highlights to `gone` but does not clear `comment_id`. Clear it (or delete these Highlights) on every Instance first, else the Daily check would ask X about Reddit comment ids.
+
+### P06-5 The `source` columns of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: They told a Reddit thread from an X thread in shared tables (4a79c3ab, #685). Now each holds the constant 'x'.
+- Places: `src/core/schema/thread-tables.ts:22,32-39,46,59-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`); `src/features/item/core/thread-store.ts:45,52,62,90,108`; `ThreadSource`/`THREAD_SOURCES` in `src/core/contract/item-contract.ts:16-18`; `src/features/backup/core/backup-tables.ts:36,41`; `docs/architecture/database-and-search.md:64`; `test/table-rows.ts`.
+- Proof: The only readers are the filters of P06-4. `items_id_source` exists only as the parent key of the two composite foreign keys, as the doc line says. What may be a current use: the foreign key refuses a thread under an Item that is not from X, for example from a damaged or hand-made Export. If they go, a plain foreign key on `item_id` keeps the cascade, and that one refusal needs a Restore rule or is lost.
+- Needs a step first: P06-3 and P06-4; schema change for the new baseline, with a fresh Export after it.
+
+### P06-6 A stored thread without `authors`
+- Kind: removal
+- What / which older thing it serves: `authors` is optional and three places have a value for its absence. It dates from when Reddit threads, which had no such list, used the same type.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`); `src/features/item/core/x-author-rows.ts:13` (`authors = []`).
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:182-186`) is the only maker of a `StoredThread`, and it always sets `authors`. The paste, Grok Bot and X API routes all go through it. The value is never stored in this form, so no old data can lack it. Tests that build a thread by hand may need the field.
+- Needs a step first: none
+
+### P06-7 Clearing a captured page's Digest when an X thread is saved
+- Kind: removal
+- What / which older thing it serves: `staleDigestCleared(db, at.where, null)` drops the supplied Digest that came with a captured page. It served Items whose link could take both a page and a thread, which was possible for Reddit.
+- Places: `src/features/item/core/supplied-publish.ts:76`; `src/features/item/core/settle.ts:115-126` (`replacement: string | null` becomes `string`).
+- Proof: `threadSupplied` runs only for a link with an X status id (`thread-paste.ts` `saveThread`). A captured page is refused for every X host (`supplied-page.ts:31` `pageHostRefusal`, checked in `page-save.ts` and, for a Restore, through `capturesItem` -> `takesPage`), and `capturesItem` compares the page address with the Item's. So such an Item never has a `pending_pages` row and the delete never matches. The other caller, `pasted-item.ts:133`, passes a page and stays.
+- Needs a step first: check that no `pending_pages` row belongs to an Item with `source = 'x'`.
+
+### P06-8 Page reading for a link that has its own reader
+- Kind: removal
+- What / which older thing it serves: The branch `if (link.kind !== "link") return titleOnly(..., null)` reads only the title of a GitHub, Reddit or X page. It is from 2effa494 (6 Nov), before these Sources had readers of their own.
+- Places: `src/features/source/core/details.ts:120`, with the `link` parameter of `detailsOfPage` (`:112`), the `| null` of `titleOnly`, and the argument in `src/features/fetch/core/page-source-reader.ts:36`; the argument in `test/source-rules.test.ts:77-83`. Found from `settle.ts:76`.
+- Proof: `parseLink` gives only `reddit-post`, `reddit-comment`, `x-post`, `github-repo` or `link`. `readerOf` (`source-readers.ts:7-10`) gives the first four to the Reddit, X and GitHub readers, so the page reader, the only caller, always gets `link`. `settle.ts:76` (`content === null`) stays, because the Reddit reader answers with it (`oembed-details.ts:53`).
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/stored-x-replies.ts:29-30` second way to pick the generation: X can report every reply of the newest thread gone while the older thread, kept by its Digest, still has one; the count then protects that reply.
+- `src/features/item/core/thread-generation.ts:19` `readGeneration` with two generations: a refresh changed the thread and the new Digest is not there yet or failed.
+- `src/features/item/core/withdrawal-read.ts:171` `older`, and `digest_x_posts` in `x-post-rows.ts`: a refresh left a quoted post out while the Digest still has its words.
+- `src/features/item/core/withdrawal-read.ts:71` failed photos without a file: a photo that could not be downloaded today.
+- `src/features/item/core/thread-store.ts:128-147` conflict updates: a refresh with the same text keeps the generation and updates scores.
+- `src/features/item/core/search-rebuilt.ts` whole rebuild: every Restore builds the search index with it. It converts no old index.
+- `src/features/item/core/settle.ts:78` `unread`: a page that is too large or was cut.
+- `src/features/item/core/shown-text.ts:30-38` text in the row or in a file: long articles go to a file today.
+- `src/features/item/http/highlight-routes.ts:66` answer 200 beside 201: a repeat of the same save.
+- `DELETE /api/v1/items/{id}` beside `POST /api/items/{id}/delete`: the first is for agents, the second for the web app.
+- `/api/items/{id}/status`, `/related-pick`, `/api/highlights`: the web app calls all three.
+
+## Files
+- read: /home/user/ts-src/src/features/item/core/search-part-facts.ts
+- read: /home/user/ts-src/src/features/item/core/search-rank.ts
+- read: /home/user/ts-src/src/features/item/core/search-rebuilt.ts
+- read: /home/user/ts-src/src/features/item/core/search.ts
+- read: /home/user/ts-src/src/features/item/core/settle.ts
+- read: /home/user/ts-src/src/features/item/core/shown-text.ts
+- read: /home/user/ts-src/src/features/item/core/similar-items.ts
+- read: /home/user/ts-src/src/features/item/core/store-media.ts
+- read: /home/user/ts-src/src/features/item/core/stored-x-replies.ts
+- read: /home/user/ts-src/src/features/item/core/supplied-publish.ts
+- read: /home/user/ts-src/src/features/item/core/text-compared.ts
+- read: /home/user/ts-src/src/features/item/core/thread-generation.ts
+- read: /home/user/ts-src/src/features/item/core/thread-read.ts
+- read: /home/user/ts-src/src/features/item/core/thread-removal.ts
+- read: /home/user/ts-src/src/features/item/core/thread-selection.ts
+- read: /home/user/ts-src/src/features/item/core/thread-store.ts
+- read: /home/user/ts-src/src/features/item/core/thread-view-columns.ts
+- read: /home/user/ts-src/src/features/item/core/withdrawal-read.ts
+- read: /home/user/ts-src/src/features/item/core/x-author-rows.ts
+- read: /home/user/ts-src/src/features/item/core/x-post-rows.ts
+- read: /home/user/ts-src/src/features/item/core/x-reader-columns.ts
+- read: /home/user/ts-src/src/features/item/http/delete-item-route.ts
+- read: /home/user/ts-src/src/features/item/http/file-routes.ts
+- read: /home/user/ts-src/src/features/item/http/guarded-delete-route.ts
+- read: /home/user/ts-src/src/features/item/http/highlight-routes.ts
+- read: /home/user/ts-src/src/features/item/http/highlights-page-route.ts
+- read: /home/user/ts-src/src/features/item/http/item-detail-route.ts
+- read: /home/user/ts-src/src/features/item/http/item-routes.ts
+- read: /home/user/ts-src/src/features/item/http/note-routes.ts
+- read: /home/user/ts-src/src/features/item/http/open-item-route.ts
+- read: /home/user/ts-src/src/features/item/http/pasted-text-routes.ts
+- read: /home/user/ts-src/src/features/item/http/with-counts.ts

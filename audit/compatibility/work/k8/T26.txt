@@ -1,0 +1,230 @@
+### T26-1 The tag `v2.` in front of a sealed secret
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: a saved Grok Bot key, GitHub token or X API token is stored as `v2.<nonce>.<encrypted text>`. The tag told this form from the earlier `v1`, which was not bound to a purpose. No code reads `v1` any more, so the tag has one possible value. Recommendation: leave it. The gain is a few characters and one constant, and the cost is a conversion of saved secrets.
+- Places: 
+  - `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`): delete, with the blank line after it
+  - `src/core/kernel/sealed-secret.ts:38` (`partsOf`): `const [iv, encrypted, extra] = value.split(".");`
+  - `src/core/kernel/sealed-secret.ts:40` (`partsOf`): drop `tag !== SEAL_TAG ||`; keep the check of the number of parts
+  - `src/core/kernel/sealed-secret.ts:64` (`seal`): drop `${SEAL_TAG}.` from the text
+  - `test/sealed-secret.test.ts:52-68`: drop "its tag" from the title, the `tag` part of each row and the row `["v0", iv, text]`; keep the other rows
+  - `test/grok-bot.test.ts:34`: drop `&& row.sealed_key.startsWith("v2.")`
+  - `test/github-answers.test.ts:335`: write `'not-sealed-here'` (the test also passes unchanged)
+- Proof: `seal` is the only writer and `open` the only reader. The purpose, and for the bot its address, are additional data of AES-GCM (`src/core/kernel/sealed-secret.ts:33-35`, `:59`, `:73`), so a value of another key, purpose or form fails to decrypt without any tag, and `open` turns that into `null` (`:76-80`). Tried in a copy without the tag: fourteen broken or foreign texts (empty, only dots, wrong characters, a part missing or too many, the prefixes `v0.`, `v1.` and `v2.`, a changed nonce, a space in front) all gave `null` and never an exception. So the tag refuses nothing that would otherwise be accepted. A value sealed by today's build opened after its first three characters were cut off. 5edeb461 (#998, 2026-12-10) brought the two tags in, and d912940c (#1400, 2026-12-28) removed the reading of `v1`.
+- Must keep working: a secret sealed with another key, for another purpose or for another bot address opens as `null`, and Settings shows it as unreadable. Run `test/sealed-secret.test.ts`, `test/grok-bot.test.ts`, `test/github-settings.test.ts`, `test/github-answers.test.ts` and `test/x-api-stored.test.ts`.
+- Step first: either save the three secrets again in Settings after the update, or convert them. Read-only check on each Instance: `select count(*) from github_settings where sealed_token like 'v2.%'`, `select count(*) from x_api_settings where sealed_token like 'v2.%'`, `select count(*) from grok_bot_settings where sealed_key like 'v2.%'`. The conversion runs with the Instance stopped, directly before the new build starts: `update github_settings set sealed_token = substr(sealed_token, 4) where sealed_token like 'v2.%'`, `update x_api_settings set sealed_token = substr(sealed_token, 4) where sealed_token like 'v2.%'`, `update grok_bot_settings set sealed_key = substr(sealed_key, 4) where sealed_key like 'v2.%'`. Exports hold no secret, so they are not affected.
+- Goes with: none. It is easiest when the database is converted or started fresh anyway.
+- You lose: a mark by which a later sealed form could be told from today's.
+- Lines: 5
+
+### T26-3 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` at deploy
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: two environment variables that let a Cloudflare deploy use a database or a bucket that is not named after the Worker. They were made for Instances installed before 25 December 2026 with Wrangler, whose names were free.
+- Places: 
+  - `cloudflare.config.ts:20-21` (`database`, `bucket`): delete
+  - `cloudflare.config.ts:34` (`DB`): `bindings.d1({ name })`
+  - `cloudflare.config.ts:35` (`FILES`): ``bindings.r2({ name: `${name}-files` })``
+  - `test/cloudflare-config.test.ts:64-70` ("uses the database and bucket that the environment names"): delete, with the blank line after it
+  - `test/cloudflare-config.test.ts:73-74` (the two stubs in the live demo test): delete; the rest of that test stays
+  - `docs/guides/self-hosting.md:234`: keep the first sentence. Say that a deploy under another Worker name starts with an empty library, that the old resources stay in the account, and that a deploy with the right Worker name finds them again. Delete the bold sentence, the two variables and the remark about `.env`.
+- Proof: a search for both names finds only these places; no workflow, script or devenv task sets them. Every install of today names all resources after the Worker (`README.md:99`, `docs/guides/install-with-an-agent.md:87`, `docs/guides/self-hosting.md:177`, `:205`). b51bfc0e (#1221, 2026-12-25) added them; its test was called "keeps the database and bucket that an older Instance names", and its guide told owners of older copies to set them. d912940c (#1400, 2026-12-28) deleted that guide section and renamed the test, but kept the variables. A name that is already taken is solved with another Worker name, and a repeated first deploy finds its resources because the names are fixed.
+- Must keep working: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, the explicit names in the configuration (without one, `cf` can bind an empty database, `docs/architecture/ci-releases-and-rollback.md:58`) and the live demo's own names. Run `test/cloudflare-config.test.ts`, which passed with the change, and then `pnpm run deploy --dry-run`, which lists the names.
+- Step first: for each of your Workers on Cloudflare, open Settings, then Bindings, in the dashboard. `DB` must have exactly the name of the Worker, and `FILES` that name with `-files`. Also look for the two variables under Settings, Build. `pnpm exec cf d1 list` shows the databases. If a name differs, do not deploy the change yet: make an Export, deploy the same build under a new Worker name, restore there, and only then update. Otherwise the next deploy starts with an empty library; the old data stays in the account.
+- Goes with: none. The Restore in the step needs a build with the same newest migration as the Export, so do that move with one and the same build.
+- You lose: binding a Worker to a database or a bucket with a name of its own, for example after renaming the Worker. No guide offers that, and whether Cloudflare renames a Worker without other trouble was not tested.
+- Lines: 12
+
+### T26-4 Three Wrangler settings in the Worker build check
+- Verdict: delete now
+- Class: A
+- What it is: environment settings for the `wrangler` command, which this check ran before `cf` replaced it.
+- Places: 
+  - `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`): delete
+  - `tools/check-worker-build.ts:24` (`WRANGLER_SEND_ERROR_REPORTS`): delete
+  - `tools/check-worker-build.ts:25` (`WRANGLER_SEND_METRICS`): delete
+- Proof: no installed package contains the first two names, and Wrangler is not installed. `cf` 1.4.0 contains the third, but it reads `CF_SEND_TELEMETRY` first and looks at `WRANGLER_SEND_METRICS` only when that is unset, and line 23 always sets it to `false`. The build ran with and without the three lines: both ended with code 0, and the output differed only in build times. d32b5833 (#1004, 2026-12-11) added the names; 13e91943 (#1211, 2026-12-25) changed the command to `cf`.
+- Must keep working: `CLOUDFLARE_CF_FETCH_ENABLED` (`:21`) and `CF_SEND_TELEMETRY` (`:23`) stay. So does `WRANGLER_OUTPUT_FILE_PATH` in `tools/live-deploy.sh:56` and `test/live-deploy.test.ts:38-39`, which `cf` reads. Run `pnpm run build:worker`.
+- Step first: none
+- Goes with: none
+- Lines: 3
+
+### T26-5 The automation check looks for `d1 execute`
+- Verdict: delete now
+- Class: A
+- What it is: one alternative of a search pattern that refuses a migration before the build. It names the Wrangler command `wrangler d1 execute --file`.
+- Places: 
+  - `tools/checks/automation.ts:26` (`MIGRATION`): delete `\bd1 execute\b(?=[^\n]*--file)(?![^\n]*--local)|`
+  - `test/check-automation.test.ts:81`: write `cf d1 migrations apply db --remote` in place of `wrangler d1 migrations apply db --remote`. This is only a sample text, and the test passes either way.
+- Proof: `cf d1 execute` answers "Unknown commands", and the help of `cf d1` lists no such command. No other file of the repository contains `d1 execute`, and no test covers the alternative. Wrangler is not a dependency. The check does not cover `cf d1 query`, which can run SQL today, so it is no general guard either. The repository moved to `cf` in 10a9d8e9 (#1213, 2026-12-25); the check came with 0d093b4c (#1390, 2026-12-28).
+- Must keep working: the refusal of `migrations apply` and `drizzle-kit migrate` or `push` before a build. Run `test/check-automation.test.ts`, which passed with the change, and `pnpm run check:automation`.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### T26-7 devenv task `image:build`
+- Verdict: delete now
+- Class: A
+- What it is: the task with which the publish job in CI built the image while CI still ran in Nix.
+- Places: 
+  - `devenv.nix:175-180` (`"image:build"`): delete
+- Proof: a search for `image:build` finds only this definition. 44c6f1dd (#1158, 2026-12-24) replaced its one call in the gate workflow with `tools/image-build.sh`. No doc names it, and `container:build` builds the same image through the same script.
+- Must keep working: `checkoutEnv`, `container:build`, `live:image` and `tools/image-build.sh`. devenv was not installed for the audit, so the change was not evaluated; `devenv tasks run container:build` checks it.
+- Step first: none
+- Goes with: none
+- Lines: 6
+
+### T26-8 Script `build:extension`
+- Verdict: delete now
+- Class: A
+- What it is: a shortcut that builds the unpacked Extension for both browsers. The old gate task and a manual check tool used it.
+- Places: 
+  - `package.json:13` (`build:extension`): delete
+- Proof: a search finds no other use. `package:extension` (75df8746, #827, 2026-11-28) runs the Extension's own `zip` scripts (`tools/extension-package.ts`, `BUILD_SCRIPTS`), not this one. The manual check that told people to run it went with 17e8eab6 (#535, 2026-11-17).
+- Must keep working: `pnpm run package:extension`, and the scripts in `extension/package.json:7-14`. To load the unpacked Extension, use `pnpm --filter threadsift-extension run build` or `build:firefox`.
+- Step first: none
+- Goes with: none
+- Lines: 1
+
+### R2-T26-1 Empty record files in an Export, and the rules that step over them
+- Verdict: my choice, delete now
+- Class: B
+- What it is: for each table without rows the Export writes a file of 0 bytes, such as `records/topics.1.jsonl`. Two conditions in Restore exist only to step over such files. Nothing reads them, and no older version was found as the reason.
+- Places: 
+  - `src/features/backup/core/export-record-files.ts:55` (`recordFiles`): take only `taken`, without `finished`
+  - `src/features/backup/core/export-record-files.ts:58-59` (`ended`, `tables`): delete
+  - `src/features/backup/core/export-record-files.ts:63-64` (the loop): `for (const [table, parts] of takenByTable) {` and `const lines = parts.flatMap((one) => one.lines);`
+  - `src/features/backup/core/export-record-files.ts:68-76` (`written`): delete the constant, and use `entries` at `:73` and `:76`
+  - `src/features/backup/core/export-slice.ts:40` (`Progress.finished`): delete. `BuiltSlice.finished` at `:201` is another field and stays.
+  - `src/features/backup/core/export-slice.ts:117` (`finished: page.done ? ...`): delete
+  - `src/features/backup/core/export-slice.ts:179` (`startOf`, `finished: []`): delete
+  - `src/features/backup/core/restore-check.ts:136` (`checkedEntries`): `layout(entry) !== null` in place of `(entry.size === 0 || layout(entry) !== null)`
+  - `src/features/backup/core/restore-record-entries.ts:23-30` (`holdsRows`, `placed`): delete, with the blank line after them
+  - `src/features/backup/core/restore-record-entries.ts:43` (`starts`): `files: manifest.tables[table]?.files.length ?? 0,`
+  - `src/features/backup/core/restore-record-entries.ts:62` (`recordLayout`): call `recordFileOf` in place of `placed`
+- Proof: the manifest lists every table with its number of rows, also when its list of files is empty (`manifestFile`, `src/features/backup/core/export-format.ts:184-197`), and `checkedManifest` asks only that the table is listed. A table without rows is in `takenByTable` too, because `takeRows` always adds its result (`src/features/backup/core/export-slice.ts:116`). 706087d0 (#396, 2026-11-15) brought the writing in without a reason; 2cb3b796 (#1041, 2026-12-13) brought the stepping over. Tried: a library with no rows at all restores. A zip of today's build that lists empty files still restores after the change, so existing backups of the same migration are not affected. A hostile zip with a wrong row in a table of "0 rows" is still refused. A hidden row that fits the table was not run; `rowsMatch` (`src/features/backup/core/restore-check-scan.ts:236-250`) compares the counts.
+- Must keep working: `isFolderEntry` is not part of this. Run `pnpm run typecheck` and the test files `test/export*.test.ts`, `test/restore-*.test.ts` and `test/daily-copy*.test.ts`; all passed with exactly these edits.
+- Step first: none
+- Goes with: excludes R5-T26-2 (singular file count on a ready Export), because an Export could then hold one file. Easiest together with the other changes to the Export, T07-1 and T07-3.
+- You lose: a person or a script that opens the zip finds no file for an empty table, and has to look into `threadsift.json` to see that the table had no rows. Whether an older build reads the new zip was not tried.
+- Lines: 17
+
+### R5-T26-2 Singular file count on a ready Export
+- Verdict: delete now
+- Class: B
+- What it is: the label of a finished Export has a form for "1 file", but today's Export always holds more than one file.
+- Places: 
+  - `web/src/settings/export-text.ts:50` (`READY_DETAIL`): `const READY_DETAIL = "{count} files, {size}";`
+  - `web/src/settings/export-text.ts:103-109` (`sizedLabel`): delete, with the blank line after it
+  - `web/src/settings/export-text.ts:112` (`progressLabel`): `return plural(entries, PROGRESS.one, PROGRESS.many, { size: byteLabel(bytes) });`
+  - `web/src/settings/export-text.ts:116` (`readyDetailLabel`): `return filled(READY_DETAIL, { count: groupedNumber(entries), size: byteLabel(bytes) });`
+- Proof: an Export writes a record file for every table, also an empty one (`src/features/backup/core/export-record-files.ts:66-76`), and the manifest on top (`src/features/backup/core/export-changes.ts:47-54`). The count adds up over all parts of the Export (`src/features/backup/core/export-checkpoint.ts:48-51`, `src/features/backup/core/export-run.ts:39-45`) before Settings shows it. The count in `test/export-run-states.test.ts:24-32` is made up and never reaches the label.
+- Must keep working: the label of a running Export keeps its singular, because after the first part it can hold one file. `filled`, `plural` and `groupedNumber` are already imported. Typecheck and oxlint passed with the change. Compare both labels with an empty library and a large one.
+- Step first: none
+- Goes with: do this only if R2-T26-1 (empty record files in an Export) is not done. With that change an Export can hold one file, and the singular is needed.
+- Lines: 8
+
+(`R5-T10-107` is now part of R5-T26-2.)
+
+### R5-T26-4 The filter for a second ports middleware in the policy check
+- Verdict: delete now
+- Class: B
+- What it is: at the start of the app, the check of all route policies skips every further handler that is marked as installing the ports. There is only one such handler, and it has already been taken off the list.
+- Places: 
+  - `src/http/policy-check.ts:47` (`verifyPolicies`): `const groups = handlersByRoute(entries);`
+- Proof: only `withPorts` marks a handler (`src/http/access.ts:234-242`), and its only registration is `src/http/app.ts:32`, before all routes and before the check. `const [ports, ...entries]` at `src/http/policy-check.ts:46` already removes it. 5f9f8fe6 (#640, 2026-11-20) skipped it in a loop, and ffbdaa21 (#1102, 2026-12-20) moved the skip into the filter. A stray second registration would then meet the ordinary check, which is stricter.
+- Must keep working: the check that `withPorts` comes first (`src/http/policy-check.ts:50`), and with it `holdsPorts` and its import. Start the app normally and in demo mode; `test/route-auth.test.ts` passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### R5-T26-7 The second check of the folder name at the top of a zip
+- Verdict: delete now
+- Class: B
+- What it is: `recordTableOf` checks again that the name of a zip entry starts with the zip's top folder. Every entry has passed that check before.
+- Places: 
+  - `src/features/backup/core/export-format.ts:124-126` (`recordTableOf`): `return RECORD_NAME.exec(name.slice(prefix.length))?.groups?.["table"] ?? null;`
+- Proof: the only caller, `src/features/backup/core/restore-check.ts:124-125`, passes entries of the same directory. `src/features/backup/core/zip-directory.ts:86-102`, `:235-246` and `:294` accept a directory only when every entry starts with the one top folder and a slash. A hostile zip with several top folders or none fails there with `bad-name`. The helper dates from b15d5eae (#538, 2026-11-17).
+- Must keep working: the refusal in `zip-directory.ts`, and the refusal of an unknown table (`src/features/backup/core/restore-check.ts:127-138`). `test/zip-directory.test.ts` and the Restore tests passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 2
+
+### R6-T26-2 The size of the directory as a reason for a ZIP64 ending
+- Verdict: delete now
+- Class: B
+- What it is: the writer of an Export chooses the large zip ending for many entries, for a far offset, or for a directory of 4 GiB. The third case cannot happen without one of the first two.
+- Places: 
+  - `src/features/backup/core/zip.ts:164` (`needsZip64`): take `directorySize` out of the parameter
+  - `src/features/backup/core/zip.ts:167-168` (`needsZip64`): delete the last comparison and the `||` before it
+- Proof: without the other two cases there are at most 65,534 entries. A directory record costs 46 bytes plus the name (`src/features/backup/core/zip.ts:4-6`, `:32`, `:106-108`, `:150-152`). Even with 1,024 bytes for each name that is 70,121,380 bytes, against a limit of 4,294,967,295. The names are made of fixed words, dates, known tables and numbers; the slug of a Note ends at 240 bytes (`src/features/item-note/core/item-note.ts:25`) and a file name stays below 255 (`src/core/contract/file-keys.ts:10-12`). Restored or malformed keys cannot bring longer ones, because each key is checked first (`src/features/item-note/core/item-files.ts:102-115`). The other callers of `endOfArchive` are tests. 706087d0 (#396, 2026-11-15) brought it in.
+- Must keep working: the field `directorySize` of `ArchiveEnd` and the sizes written at `src/features/backup/core/zip.ts:184`, `:187` and `:194` stay, and so does the reading of uploaded zips (`src/features/backup/core/zip-directory.ts:77`). Run `test/zip-directory.test.ts`; it passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 1
+
+### R6-T26-4 The early return for an unseen state in the walk of the bot test
+- Verdict: delete now
+- Class: B
+- What it is: the walk through all orders of bot commands treats a state that it has not recorded as untried work. Every state is recorded before the search runs, so this never applies.
+- Places: 
+  - `test/bot-task-orders.ts:324` (`towardsUntried`): delete `|| !seen.has(state)`
+- Proof: the only caller records the start before it searches (`test/bot-task-orders.ts:348-354`). Each recorded next state is either `LOST`, which `:327` skips, or is recorded by the next recursive call before another search. Nothing deletes a state from the map. The walk and this exit came together in 7201a96f (#1396, 2026-12-28).
+- Must keep working: the defaults at `test/bot-task-orders.ts:321` stay, because `Map.get` can return undefined by its type. `test/bot-script-tasks.test.ts` passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### R6-T26-5 Null failure lists in the report of the network guard test
+- Verdict: delete now
+- Class: B
+- What it is: the test accepts a second form of the Vitest report, with null in place of a list of failures. The installed reporter never writes that.
+- Places: 
+  - `test/network-guard.test.ts:21` (`ReportSchema`): remove `.nullable()`
+  - `test/network-guard.test.ts:51` (`said`): remove `?? []`
+- Proof: the test runs the local Vitest for a fresh report (`test/network-guard.test.ts:12-13`, `:26-31`). The JSON reporter of the pinned version 5.1.2 maps the errors to a list or writes an empty one. Both pieces came with 58525a68 (#1376, 2026-12-28).
+- Must keep working: caught refusals and cleanup failures still name the host. `test/network-guard.test.ts` passed with the change.
+- Step first: none
+- Goes with: none. Do both edits together.
+- Lines: parts of 2
+
+### T26-2 The format number `EXPORT_FORMAT` in an Export: `src/features/backup/core/export-format.ts
+- Verdict: stays
+- The format number `EXPORT_FORMAT` in an Export: `src/features/backup/core/export-format.ts:15`, `:36`, `:140`, `:199`. Restore refuses any other number, and nothing is converted. It is the only check that stops a zip of a build with the same migration name and columns but another meaning of its files. Do not count again from 1 or 3: a zip of an earlier baseline could then pass this check.
+
+### T26-6 The `cron` field of the Worker's scheduled call: `src/targets/worker/handlers.ts:25-27`, `
+- Verdict: stays
+- The `cron` field of the Worker's scheduled call: `src/targets/worker/handlers.ts:25-27`, `src/targets/worker/handlers.ts:70`, `src/targets/worker/index.ts:1`, `src/targets/worker/index.ts:9`. Tidying only: no code reads the field, but Cloudflare passes this argument, so the parameter stays and its type would only be loosened to `unknown`.
+
+### T26-9 Registry errors that mean "no such package": `tools/image-digest.sh:14`. The first publish
+- Verdict: stays
+- Registry errors that mean "no such package": `tools/image-digest.sh:14`. The first publish into an empty registry, or after the package was deleted, needs them.
+
+### T26-10 Guide step for a GitHub copy without the update workflow: `docs/guides/self-hosting.md:242
+- Verdict: stays
+- Guide step for a GitHub copy without the update workflow: `docs/guides/self-hosting.md:242`. The Deploy to Cloudflare button made a copy without files in `.github/workflows/` in the run that 3454599e (#615, 2026-11-19) recorded, and nothing in the repository says that this has changed. The sentence with that reason got lost in 10a9d8e9 (#1213, 2026-12-25); it would help to put it back. Roadmap item `roadmap.md:42` tests this path.
+
+### R1-T26-1 Ignore lines for the folder `.wrangler`: `.gitignore:21`, `.dockerignore:20`. The pinned `
+- Verdict: stays
+- Ignore lines for the folder `.wrangler`: `.gitignore:21`, `.dockerignore:20`. The pinned `cf` 1.4.0 writes `.wrangler/tmp/startup-profile-…` when Cloudflare refuses a deploy because the Worker starts too slowly.
+
+### R1-T26-2 The guide's help for a deploy command without `--force`: `docs/guides/self-hosting.md:179`
+- Verdict: stays
+- The guide's help for a deploy command without `--force`: `docs/guides/self-hosting.md:179`. A new install of today gets this error when the person misses the step that changes the deploy command.
+
+### R2-T26-2 A queue message without a job id is confirmed and dropped: `src/targets/worker/handlers.ts
+- Verdict: stays
+- A queue message without a job id is confirmed and dropped: `src/targets/worker/handlers.ts:29`, `:55`, `:58`. It checks untyped input from Cloudflare's queue and knows no old form.
+
+### R4-T26-1 The JUnit report of the core tests in CI: `.github/workflows/check.yml:59-68`, `vitest.con
+- Verdict: stays
+- The JUnit report of the core tests in CI: `.github/workflows/check.yml:59-68`, `vitest.config.ts:8`, `:27`, `:29`. A failed run of today writes it for a person to read. The upload after a run that passed is a separate question (P33-3 in the file of T05).
+
+### R4-T26-2 The record `release-pushed-*` in the release workflow: `.github/workflows/release.yml:140-
+- Verdict: stays
+- The record `release-pushed-*` in the release workflow: `.github/workflows/release.yml:140-144`. It names the image that is already in the registry when a release fails its start check.
+
+### R5-T26-10 The discarded first measurement of small targets: `tools/screenshots/shoot.ts:210`. Tidyin
+- Verdict: stays
+- The discarded first measurement of small targets: `tools/screenshots/shoot.ts:210`. Tidying only: it saves one scan for each screen of a tool, and no line goes.
+

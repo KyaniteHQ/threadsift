@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+# run.py <base> <round> <jobs.tsv> <parallel>: runs the jobs with codex exec, resumable. Stops handing out jobs on a usage limit.
+import os,re,subprocess,sys,threading,time,queue,shutil
+base,rnd,jobs,par=os.path.abspath(sys.argv[1]),sys.argv[2],sys.argv[3],int(sys.argv[4])
+W,S=base+'/work',base+'/src'; out=f'{W}/{rnd}'; os.makedirs(out,exist_ok=True)
+q=queue.Queue(); stop=threading.Event(); lock=threading.Lock()
+def log(s):
+    with lock: open(f'{base}/{rnd}.log','a').write(time.strftime('%H:%M:%S ')+s+'\n')
+for l in open(jobs):
+    i,task,what=l.rstrip('\n').split('\t')
+    if not os.path.exists(f'{out}/{i}.md'): q.put((i,task,what))
+def work():
+    while not stop.is_set():
+        try: i,task,what=q.get_nowait()
+        except queue.Empty: return
+        d=f'{base}/run/{rnd}-{i}'; shutil.rmtree(d,ignore_errors=True); os.makedirs(d+'/tmp')
+        p=f'Your brief and limits are in {W}/pc/BRIEF.md (read it in full first; it binds you), your task in {W}/pc/{task}. {what}. Your own folder is {d} (the current directory); write the result to out.md there.'
+        t=time.time()
+        with open(d+'/log.txt','w') as f:
+            r=subprocess.run(['codex','exec','-m','gpt-6.3-astra','-c','model_reasoning_effort="medium"','--sandbox','workspace-write','-c','sandbox_workspace_write.exclude_slash_tmp=true','--disable','memories','--disable','unbounded_connection_retries','--skip-git-repo-check','-C',d,'-o',d+'/last.txt','-'],input=p,text=True,stdout=f,stderr=subprocess.STDOUT,env={**os.environ,'TMPDIR':d+'/tmp'})
+        txt=open(d+'/out.md').read() if os.path.exists(d+'/out.md') else ''
+        ok=r.returncode==0 and re.search(r'(?m)^## (Files|Covered)',txt)
+        if ok: shutil.copy(d+'/out.md',f'{out}/{i}.md'); shutil.rmtree(d+'/exp',ignore_errors=True)
+        tail=open(d+'/log.txt',errors='replace').read()[-3000:]
+        log(f'{i} {"ok" if ok else "FAILED exit "+str(r.returncode)} {int(time.time()-t)}s {len(txt)}B')
+        if not ok and re.search(r'usage limit|rate limit|quota',tail,re.I): log('LIMIT, no new jobs: '+tail[-300:].replace('\n',' ')); stop.set()
+ts=[threading.Thread(target=work) for _ in range(par)]
+[t.start() or time.sleep(3) for t in ts]; [t.join() for t in ts]
+log('END '+str(q.qsize())+' jobs left')

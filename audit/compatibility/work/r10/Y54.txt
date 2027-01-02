@@ -1,0 +1,139 @@
+# Share Y54
+
+### Y54-1 Second normalising of the saved address in `spellingOf`
+- Kind: removal
+- What / which older thing it serves: `parseLink(normalizedUrl).normalizedUrl` instead of `normalizedUrl`. It serves Items whose stored key was written under earlier link rules (YouTube, Spotify and GitHub keys from before 1 December 2026).
+- Places: `src/core/contract/link-place.ts:14`. Same purpose outside the share: `src/features/item/core/captured-page.ts:43` (second half of the `||`) and `src/core/kernel/link-naming.ts:75-77` (`matchingAddresses`, with the path candidates of `storedAddressPaths`).
+- Proof: commit 72853412 changed `=== normalizedUrl` to this form, and its message says why: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". Today every key is the output of `parseLink`, and `parseLink` reads its own output as itself (`test/link-identity.test.ts:50-60`; also run here on 14 addresses of all kinds, all equal). So `=== normalizedUrl` gives the same answer. The comparison with `originalUrl` itself stays: a short or redirecting link really differs from its key.
+- Needs a step first: convert the keys of his stored Items (`items.normalized_url`) to today's `parseLink` form, and join Items that then share a key.
+
+### Y54-2 `URL.canParse(originalUrl)` guard in `spellingOf`
+- Kind: removal
+- What / which older thing it serves: a fallback to the key when the original address is not a URL. No writer stores such an address; origin ba5ef770 / 657457de.
+- Places: `src/core/contract/link-place.ts:13`
+- Proof: every insert passes `itemAddressFor`, which calls `new URL` and throws otherwise (`src/features/item/core/item-insert.ts:31`, `link-place.ts:70`). Restore checks the cell through the same function (`src/features/backup/core/restore-cell-schemas.ts:53`), and the API answer is checked by `HttpUrlSchema` (`src/core/contract/item-wire.ts:28`). `communityOf` in the same file already calls `new URL(originalUrl)` with no guard (line 31).
+- Needs a step first: none (a stored row that is not a URL would already break `communityOf` for Reddit Items; he can check `items.original_url` once)
+
+### Y54-3 Comment author line for Sources other than X
+- Kind: removal
+- What / which older thing it serves: `.cm-author` and the `source !== "x"` branches that draw a comment of a Reddit thread. Reddit threads ended with 1a54df54 (30 December 2026).
+- Places: `web/src/reader/reader.css:534-539`; outside the share `web/src/reader/KeptComment.tsx:103-107` and the `source` prop passed down through `web/src/reader/Comments.tsx` only for it. Same chain in the Markdown file: the `source` parameter of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts` (`handleOf(source, node.author)`).
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), `threads_source_check` allows only that, and `threadNodesOf` has one caller, `src/features/x/core/x-thread.ts:152`. So a comment always belongs to an X Item. `.cm-head` and `.cm-by` stay: they mark a reply by the post's author.
+- Needs a step first: any stored Reddit comments must be gone (the CHECK of `thread_comments` still allows `reddit`, `src/core/schema/thread-tables.ts:63`, itself a leftover that `docs/architecture/database-and-search.md` explains)
+
+### Y54-4 `--frame-pad` on `.pg`
+- Kind: removal
+- What / which older thing it serves: a custom property of the page layout from before the six Styles; the rules that read it inside a page went with 5218ebc4.
+- Places: `web/src/frame/frame.css:196`
+- Proof: the only reader of `--frame-pad` is `.demo-notice` (`design/system/components.css:130`). `DemoNotice` is drawn by `Screen.tsx:69`, `PanelHead.tsx:13` (Look panel, in the masthead or the Reader), `Reader.tsx:115` and `ReaderUnread.tsx:14`, never inside `.pg`. The definitions in `design/system/tokens.css:55,125` stay.
+- Needs a step first: none
+
+### Y54-5 Selector `.reader .nt-field + .nt-text`
+- Kind: removal
+- What / which older thing it serves: a Note text right after the Note field. No such markup exists; origin of the need unknown.
+- Places: `web/src/reader/reader.css:902` (keep line 903, `.rd-h + .nt-text`, used by the public Note)
+- Proof: `.nt-field` is drawn in two places. In `NoteBox.tsx` the next sibling is `.nt-acts` (Note) or an `AssertiveNote.nt-msg` (Highlight note); in `PastedText.tsx` it is `.nt-acts`. `.nt-text` is drawn only in `.nt-newer`, `.hl-note` and `PublicNote`.
+- Needs a step first: none
+
+### Y54-6 Rule `.rd-hl + .rd-nt`
+- Kind: removal
+- What / which older thing it serves: the space between Highlights and the Note, for the earlier order of `HighlightList`, which drew its alert region before the section.
+- Places: `web/src/reader/reader.css:609-611`
+- Proof: `HighlightList` now ends with `AlertRegion` (`web/src/reader/HighlightList.tsx:106`), which always draws a `div` (`web/src/frame/RetryRegions.tsx:33`). So `.rd-nt` never directly follows `.rd-hl`. In 5218ebc4 the region came first and the rule matched. Removing it changes nothing on screen. If he misses the space, that is a layout bug to fix with another selector.
+- Needs a step first: none
+
+### Y54-7 `whens.length === 0` in `inputCase`
+- Kind: removal
+- What / which older thing it serves: a `null` for the case that no job kind declares an input. Dead path, since 974e42de.
+- Places: `src/core/jobs/job-engine.ts:35`
+- Proof: `inputCase` runs twice, for `version` and `supplied`, over all `JOB_KINDS`. The Digest job declares both (`src/features/digest/core/digest-job.ts:32`, `digest-input.ts:48-51`). `jobEngine` is built only from `HANDLERS` (`src/core/compose/jobs.ts:6`), and the tests pass `HANDLERS` too, so the list is never empty.
+- Needs a step first: none
+
+### Y54-8 Answer "The task's kind has nothing to read"
+- Kind: removal
+- What / which older thing it serves: a separate 400 `unsupported-task` on GET of a task, for a kind without instructions. Every kind of today has instructions, so only a task that another build opened gets it.
+- Places: `src/features/ai/http/ai-task-routes.ts:26-29,70-71`; outside the share `src/features/ai/core/ai-task-read.ts:22,34`
+- Proof: a task with a credential is a sample, `digest`, `related_pick`, `tidy` or the X intake, and `describerOf` finds each (`src/features/ai/core/bot-task-kinds.ts`). `describe` gives null only for a context that today's schema cannot read, and the same build writes that context (`bot-task-kind.ts:34`). Afterwards an unreadable task should still be refused, as `closed` (409), which the bot treats as done. The 400 of the result route stays: a bot can post an X intake answer to the wrong address.
+- Needs a step first: let open bot tasks finish or expire before the update
+
+### Y54-9 Migration 0008
+- Kind: removal
+- What / which older thing it serves: one step of the chain that converts older databases. It refuses during an older build's Restore, ends open Exports and adds the two note columns.
+- Places: `migrations/0008_highlight_note.sql:1-11`
+- Proof: a new database needs only the final schema, so `note` and `note_revision` belong in the one baseline (roadmap item 1). Its first four statements matter only to runs of an older build. Kept alive by `test/highlight-note-migration.test.ts` and the rule "Open a migration with the first four statements of `0008_highlight_note.sql`" in `docs/architecture/database-and-search.md:34`.
+- Needs a step first: update every Instance to the last build of the chain, then mark the new baseline as applied there
+
+### Y54-10 Rule that a schema change needs a converting migration
+- Kind: removal, my choice
+- What / which older thing it serves: a sentence that tells agents to write conversions of stored rows for every later schema change.
+- Places: `docs/architecture/repository-layout.md:15` ("is the stored format, so a change to it needs a migration that converts the stored rows")
+- Proof: no current behaviour reads it; it only causes more conversion code. He loses the reminder that his own library must be converted once at each schema change.
+- Needs a step first: none
+
+### Y54-11 Placeholder "(No text content)"
+- Kind: unsure
+- What / which older thing it serves: `NO_TEXT` and `withoutPlaceholder` replace the text that the X search tool of the Grok CLI gave a post without words. That reader was removed in c8dedb30.
+- Places: `src/core/contract/x-images.ts:15,59-63`; outside the share `src/features/x/core/x-replies-ranked.ts:6,25,171,176,179`
+- Proof: 8fbc3197 and cc91bdfd added it for the CLI's tool, and a doc removed by 4f97f244 calls it "the CLI placeholder". The X API reader never yields it. The Grok Bot now reads with built-in X tools (`get_posts_by_id`, `search_posts_all`, `bot/skills/threadsift/SKILL.md:66`), whose described fields are those of the X API. No test and no bot text names the placeholder. Open point: whether those built-in tools ever return it cannot be seen in the repository.
+- Needs a step first: let the bot read one X post that holds only a photo and look at the `text` it sends
+
+### Y54-12 Kind name `proposals` for a Tidying (lead outside the share)
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy` to `proposals` for an installed bot skill that does not know `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, `src/features/ai/core/ai-task-read.ts:38`, `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`, `bot/skills/threadsift/SKILL.md:61` (which also lists the ended kinds `topic_overview`, `topic_proposals`, `disagreement_proposals`)
+- Proof: the doc gives the reason itself: "because its installed skill refuses a kind it does not know". Proposals were removed in f83b25e0. Served through the route of this share, `ai-task-routes.ts:69`.
+- Needs a step first: release a bot skill that lists `tidy` and update his Grok Bot together with the Instance
+
+## Looked old but stays
+- `src/core/contract/link-place.ts:31-35` Reddit branch of `communityOf`: Reddit links are still saved, with their title, and the address gives the community.
+- `src/core/contract/comment-node.ts:25` kind `more`: written today when replies of an X post are missing (`moreNode` in `thread-rows.ts`, `threadNodesOf`).
+- `src/core/contract/comment-node.ts:23` reasons `dropped`, `not-kept`, `not-saved`: all three come from `comment-view.ts:129,155` for X replies.
+- `src/core/jobs/job-engine.ts:181` `claimsAbandoned`: a crash or restart of the same build leaves running jobs.
+- `src/features/x/core/x-check-step.ts:138` `jobId === null`: the CHECK `x_checks_running` already rules it out, but the nullable column makes the type need it.
+- `src/features/x/core/x-check-step.ts:23` null and undefined expiry times: X's answer may leave them out.
+- `src/core/schema/waiting-link-tables.ts` `claim`, `last_tried_at`, `added_by_token` and the index on `next_try_at`: used by the tries, the list and the token budget (`waiting-rows.ts`).
+- `src/features/ai/core/ai-tasks.ts:116` `provider-unavailable`: a Worker has no CLI runner.
+- `src/features/item/core/thread-view-columns.ts` all five columns: read by `commentCountOf`.
+- `extension/lib/capture-page.ts:8-15` lazy-loading attributes: written by today's web pages.
+- `test/x-left-out-posts.test.ts` "newer version of the post", "newer Digest": current states of an edited X post.
+- `test/state-owner-lint.test.ts:4,5,14` example paths: all three files exist.
+- `web/src/base/filters.ts:41,97` normalising of the view: the web app and hand-typed addresses produce it today.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-tasks.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/render.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/waiting-link-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-settle.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-form-input.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/access-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader.css: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-read.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Announcement.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-state.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seeded.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/frame.css: read
+- ~/.cache/threadsift-compat/src/extension/lib/capture-page.ts: read
+- ~/.cache/threadsift-compat/src/test/state-owner-lint.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/github-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Related.tsx: read
+- ~/.cache/threadsift-compat/src/test/item-detail-edits.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/link-place.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/comment-node.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/repository-layout.md: read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/ai-task-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/item-status.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-images.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/page-reader.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/clear-on-escape.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-answer.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/CodeStep.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-engine.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-step.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/filters.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-4.svg: read
+- ~/.cache/threadsift-compat/src/tsconfig.json: read
+- ~/.cache/threadsift-compat/src/test/x-left-out-posts.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-x-token-form.ts: read
+- ~/.cache/threadsift-compat/src/test/redirect-private-host.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-view-columns.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0008_highlight_note.sql: read

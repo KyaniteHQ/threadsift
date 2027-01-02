@@ -1,0 +1,61 @@
+New removals: 1, new places or corrections: 1, new unsure: 0, new stays: 0
+
+# Theme 24, hunt round 4
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted.
+
+## Covered
+- H11-24 -> T24-1 (its open question, whether each thread that can be written also passes the stored schema, was run there with 60,000 threads)
+- Q1-11 -> T24-1
+- Q12-15 -> T24-1 and T24-2
+- Q2-10 -> T24-1 and T24-2. Its claim that no test sets such a row is wrong: `test/x-verifications.test.ts:96-126` does, and both entries name it
+- U3-17 -> T24-1 and T24-2
+- U5-16 -> T24-1 and T24-2 (the test lines 96-112 and 114-126 are in them)
+- P31-4 -> T24-3
+- P13-1 -> T24-4
+- P24-2 -> T24-5 (the condition is in line 56, not 54; `src/features/source/core/details.ts:28` is only the type of the thread content and stays)
+
+## Changes to known entries
+### CHANGE T24-1
+- From: H08-6
+- Correct: under "What stays of it" the entry names the `revision` guard and `unreadableWrites` with its `revision: number | null`. They stay only as far as T24-1 is concerned. They guard against nothing today and go with R4-T24-1 below.
+- Verdict: unchanged
+
+## New entries
+### R4-T24-1 The number `revision` of a waiting X check
+- Verdict: delete after a step
+- Merged from: H08-6
+- What it is, and which older thing it serves: each waiting X check has a number that should rise when a newer answer of the Grok Bot replaces it, so that the job of the older answer changes nothing. Today a newer answer closes the old job, deletes the old row and writes a new one. So the number is always 0, and nothing it guards against can happen. It is left from the reader with the Grok command line, whose own job could replace a row without deleting it first. That reader was removed on 10 December 2026.
+- Places:
+  - `src/core/schema/x-verification-tables.ts:10` (`revision`): delete
+  - `src/core/x-verifications/x-verification-rows.ts:11-13` (`VerificationAt`): delete
+  - `src/core/x-verifications/x-verification-rows.ts:20-28` (`verificationStarted`): a plain insert of `itemId`, `thread`, `digest` and `judged`, without `onConflictDoUpdate`
+  - `src/core/x-verifications/x-verification-rows.ts:33` and `:42` (`verificationAdvanced`): take `itemId: number`, and compare only the Item
+  - `src/core/x-verifications/x-verification-rows.ts:45-52` (`verificationEnded`): delete; its callers use `verificationDropped` (`:54`). `:1`: drop `and` from the import
+  - `src/core/x-verifications/x-verification-read.ts:14`, `:27`, `:42`, `:48` (`revision`): remove the field
+  - `src/core/x-verifications/x-verification-read.ts:20-23` (`VERIFICATION_INPUT`): delete
+  - `src/features/x/core/x-verify-job.ts:6-9` (import of `VERIFICATION_INPUT`) and `:75` (`input`): delete; `:47`: `evenIfOvertaken(savedProgress(ports.db, job.itemId, judged, asked.thread))`; `:62` and `:77`: drop the revision argument
+  - `src/features/x/core/x-verify-publish.ts:24`, `:27`, `:35`, `:74`, `:80`, `:114`, `:118` (`withdrawn` and its calls): drop the revision; `:95`: pass `job.itemId`
+  - `src/features/x/core/x-verify-store.ts:44` (`closeVerifyJob(db, itemId)`) and `:8` (its import): delete
+  - `src/core/jobs/job-close.ts:83-85` (`closeVerifyJob`): delete
+  - `src/features/x/core/x-verify-store.ts:52`, `:56`, `:64` (`revision`): remove; `:69` and `:84`: `evenIfOvertaken(verificationDropped(db, sql`${itemId}`))`; `:75` and `:89` (`address` in `guarded`): `itemId: number`; `:16` and `:19`: change the imports
+  - `test/x-verifications.test.ts:82-94` ("starts again with a higher revision ...") and `:128-135` ("ends only for the revision ..."): delete; `:11`, `:44`, `:57`, `:60`, `:70`, `:75`, `:121`: remove the number. If T24-1 is not done: in the loop at `:100-109` call `verificationDropped` before each `verificationStarted`, and drop `revision: 3` at `:111`. `:138` goes, because the row exists already
+  - `test/x-verify-job.test.ts:203-225` ("does not store the verdicts on a thread that a newer one replaced while X was asked"): delete, or rewrite it as under "Proof"; then `:8`, `:11` and `:31` are unused. The test plants a second answer without the writes that always come before it
+  - `test/x-verify-stored-fixtures.ts:50` (`savedProgress`): drop the `0`
+  - `test/x-intake-rows.ts:50` and `:59` (`revision`): remove from the schema and the select
+  - `migrations/0000_library.sql:928` and the snapshots in `migrations/meta`: go with the new baseline. Do not edit them.
+- What stays of it: the general `input` of a job (`src/core/jobs/job-spec.ts`) and the column `jobs.attempt_generation`. The Digest job uses both (`src/features/digest/core/digest-input.ts:50`).
+- Proof:
+  - `verificationStarted` is called only by `queuedVerification`, and that only by `storedIntake` (`src/features/x/core/x-intake-writes.ts:48-58`). In the same batch `storedIntake` first runs `readingStopped`, which closes the Item's open `fetch` and `x_verify` jobs and deletes the row (`src/features/item/core/item-reading.ts:12-24`, `INTAKE_JOB_KINDS`). So the insert never meets a row, the number is always 0, and `closeVerifyJob` never finds an open job.
+  - Each write of a check job commits only while the job still holds its claim (`holding`, `src/core/jobs/job-rows.ts:72-74`, used in `queueLater`, `finish` and `exhaust` of `job-finish.ts`). A closed job does not.
+  - Ran: a check job was claimed. While it asked X, a second answer came in with the writes of `storedIntake`. With today's code and without the number the result was the same: the newer thread stayed as it was, and its number was 0 in today's code.
+  - History: the number came with 793c7533 (#335, 2026-11-14). aa51d417 (#849, 2026-11-28) closed the old job at a newer answer and says "a job that holds its claim always finds its own revision". The bot's answer already deleted the old row in the same batch then (`closeItemJobs`). The one caller that did not was `src/features/fetch/core/fetch-job.ts` for the command line reader, and c8dedb30 (#1002, 2026-12-10) removed it.
+- What you tried to save it:
+  - Two runners of one job after an expired claim: the second claim raises the attempt count, and `holding` compares it. The number is the same for both, so it does not help there.
+  - A Paste or a withdrawal during the check: both go through `readingStopped` or `readingRestarted`, which close the job and delete the row.
+  - The attempt count, which starts again when the input version changes (`src/core/jobs/job-engine.ts:109`): the version of one check job never changes. Without an input the count just goes on.
+  - The check `check:writes`: it asks for a condition in three places once the number is gone. `evenIfOvertaken` is its own way to say that the write is right anyway, and with it the check passes.
+- Must keep working, and how to check it: a late step of an older check changes nothing. Ran with everything above except the optional rewrite: `pnpm run typecheck`, `check:writes`, `check:stored-state` and oxlint on `src`, and the tests x-verify-job, x-verifications, x-verify, x-intake-answer, x-intake-stale, x-intake-refused, x-intake-giveup, job-endings, write-order, x-withdraw-tables, x-withdraw-order, x-withdraw-publish, item-withdraw-neighbour, item-writers-neighbour, owed-reads, backup-tables, export-secrets, database-calls, digest-withdrawn-wait and restore-run. All passed. The full suite was not run.
+- Step first: the column leaves the database with the new baseline and the one-time conversion, which does not copy it. No value has to be saved. Let open X checks end before the update: `select count(*) from x_verifications;` gives 0. Code and schema change in the same release, because the column refuses an empty value.
+- Goes before or with: the other schema changes (T01-1). Best together with T24-1, which changes the same functions. The change to T30-12 in `v3/T30.md` says that tests read `revision` from `test/x-intake-rows.ts`; that ends here.
+- Rough lines that go: 40 in the product code, 45 in the tests

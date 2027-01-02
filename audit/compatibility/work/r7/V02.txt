@@ -1,0 +1,116 @@
+### V02-1 Default message for errors raised with only a detail
+- Kind: removal
+- Drop the one-argument constructor form left by the removed Obsidian copy.
+- Places: src/core/contract/classified-error.ts:4 (`message = detail`).
+- Proof: 11b9f845 removed VaultNoteFailure and calls such as `super("folder-conflict")`. All remaining subclasses inherit the constructor (src/core/kernel/network.ts:81, src/features/backup/core/zip-read.ts:14, src/features/backup/core/restore-refusal.ts:6). Every construction supplies a message, including the Node timeout at src/targets/node/network.ts:130. Keep the detail and message.
+- Needs a step first: none
+
+### V02-2 Host shared by two test plug-ins
+- Kind: removal
+- Remove `shared.test` from the first plug-in's match set.
+- Places: test/fetchers/first.mts:4 (`HOSTS`).
+- Proof: 28bc8046 removed second.mts and the precedence test that pasted that host. Only this fixture still mentions it. The remaining plug-in test and batch use first.test (test/fetcher-plugins.test.ts:43, test/batch.test.ts:17). Keep that match and test/fetchers/batch.mts:7.
+- Needs a step first: none
+
+### V02-3 Dynamic selection of the calls record
+- Kind: removal
+- Remove the `"calls"` alternative and the resulting field-name argument.
+- Places: test/fetcher-record.ts:11,15 (`recordOf`), test/fetcher-private-host.test.ts:34.
+- Proof: 28bc8046 deleted the caller reading `recordOf(MODULE, "calls")`. The sole remaining caller reads `asked` from test/fetchers/private-host.mts:3. The batch test imports its own calls array directly at test/batch.test.ts:9 and checks it at line 110.
+- Needs a step first: none
+
+### V02-4 Empty list after required array validation
+- Kind: removal
+- Remove the unreachable `?? []` in the fixture reader.
+- Places: test/fetcher-record.ts:15 (`recordOf`).
+- Proof: The computed key is identical in the schema and the lookup. A missing or null array fails parse before the fallback. Reading the required `asked` property directly also removes the computed index's type uncertainty. An actual empty array remains a valid result.
+- Needs a step first: none
+
+### V02-5 Missing first media type segment
+- Kind: removal
+- Drop the destructuring default for an undefined first segment.
+- Places: src/core/contract/body-text.ts:5 (`mediaTypeOf`).
+- Proof: Splitting a string on the nonempty literal semicolon without a limit always yields at least one string, even for empty input or a leading semicolon. Keep the separate null header substitution. A slice up to the first separator or the end preserves the result without an unchecked array lookup.
+- Needs a step first: none
+
+### V02-6 Missing winner in a one-element list
+- Kind: removal
+- Drop the impossible undefined case from the unique-best match check.
+- Places: src/core/contract/highlight-anchor.ts:76-82 (`anchorIn`).
+- Proof: Line 78 builds a dense array by filtering scored objects. If its length is one, its first element exists. Checking that first exists and the second is absent preserves type narrowing. Keep the tie resolution by stored position at lines 85-89.
+- Needs a step first: none
+
+### V02-7 Releasing a slot twice
+- Kind: removal
+- Remove the second-release fallback in the private grant closure.
+- Places: src/targets/node/slots.ts:46-53 (`held`).
+- Proof: The only production owners of a release function call it once in a single finally (src/targets/node/page-reader.ts:75,103) or register it once on one allSettled promise (src/targets/node/slots.ts:75,84). Neither exposes it to the work or the abort listener. A cancelled waiter gets null, never the closure. Keep the handover and the wait for process cleanup.
+- Needs a step first: none
+
+### V02-8 Missing attributes on a selected refresh element
+- Kind: removal
+- Remove the missing-content substitution and missing-http-equiv optional access where the selector already requires both.
+- Places: src/core/kernel/meta-refresh.ts:90-95 (`metaRefreshTarget`).
+- Proof: The same synchronous loop reads both attributes immediately after selecting `meta[http-equiv][content]` from a freshly parsed document. Empty attributes are strings and still need normal parsing. Keep checks for malformed refresh values and other http-equiv values.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/paste/http/share-fields.ts:5-18 handles externally supplied fields. GET prefill and POST save were deliberate together from 9bc35fc5. Multipart requests can supply files even though the installed app posts URL-encoded fields.
+- src/core/contract/highlights-page-wire.ts:25-26 allows cursor pages without counts (src/features/item/core/highlights-page.ts:189). The separate totals feed web/src/frame/head-label.ts:87-107.
+- src/core/contract/highlight-anchor.ts:18,89 retains a distinct ambiguous result. The publication race check compares status at src/features/item/core/highlight-anchoring.ts:76-79 and withdrawal recognizes gone at src/features/item/core/highlight-places.ts:39.
+- src/core/contract/highlight-anchor.ts:52 prevents a nonterminating indexOf loop on corrupt empty quotes.
+- src/core/kernel/meta-refresh.ts:51 handles reachable unquoted relative addresses beginning with u. Its result overlaps the ordinary parse, but the input is current.
+- src/targets/node/slots.ts:31 handles an already aborted signal at handover if abort notification has not reached that waiter.
+- src/core/kernel/public-host.ts:12-19 has callers both with local interfaces and without (src/targets/node/network.ts:97, src/targets/shared/network-transport.ts:37).
+- src/core/contract/image-size.ts:74 handles accepted AVIF images with unknown dimensions (src/core/contract/image-type.ts:77).
+- smoke/x-live-flow.ts:116-127 supports running the X test alone or after setup in smoke/live.spec.ts:24,58. The intake URL at line 154 is still the bot's address at bot/scripts/threadsift.sh:40.
+- src/targets/worker/index.ts:4 defers handler loading for the startup limit (77519df1).
+- design/system/icon.svg:2-3 supplies both classes to tools/build-icons.ts:86-94, which writes web/public/icon.svg.
+- tools/extension-chrome-item.ts:28-55 reads external store state for publication and policy alerts (tools/extension-chrome-upload.ts:105-149, tools/extension-store-status.ts:77-90).
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/core/kernel/meta-refresh.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/page-read-timeout.ts
+- read ~/.cache/threadsift-compat/src/test/fetchers/first.mts
+- read ~/.cache/threadsift-compat/src/test/fetchers/flaky.mts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/caller.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/share-fields.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-path.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/newest-request.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/catalog-key-limit.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/canonical-number.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/log.ts
+- read ~/.cache/threadsift-compat/src/test/related-fixtures.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/gecko-id.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/secret-input.ts
+- read ~/.cache/threadsift-compat/src/tools/docs-skip.sh
+- read ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-wire.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/classified-error.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/json-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/page-unreadable.ts
+- read ~/.cache/threadsift-compat/src/test/own-host-name.ts
+- read ~/.cache/threadsift-compat/src/src/http/unrouted.ts
+- read ~/.cache/threadsift-compat/src/design/system/icon.svg
+- read ~/.cache/threadsift-compat/src/web/public/icon.svg
+- read ~/.cache/threadsift-compat/src/extension/store-public-key.pem
+- read ~/.cache/threadsift-compat/src/tools/git-hooks/pre-commit.sh
+- read ~/.cache/threadsift-compat/src/src/core/kernel/article-extractor.ts
+- read ~/.cache/threadsift-compat/src/src/targets/worker/index.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/reader-url.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/body-text.ts
+- read ~/.cache/threadsift-compat/src/smoke/x-live-flow.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/format.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/highlight-anchor.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/image-size.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/batches.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/capped.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/job-queue.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/public-host.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/cli-capture.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/slots.ts
+- read ~/.cache/threadsift-compat/src/test/fetcher-record.ts
+- read ~/.cache/threadsift-compat/src/test/fetchers/batch.mts
+- read ~/.cache/threadsift-compat/src/test/fetchers/private-host.mts
+- read ~/.cache/threadsift-compat/src/tools/extension-chrome-item.ts
+- read ~/.cache/threadsift-compat/src/.git-blame-ignore-revs
+- read ~/.cache/threadsift-compat/src/.mcp.json

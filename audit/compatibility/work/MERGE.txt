@@ -1,0 +1,44 @@
+# Task: turn the settled entries of a theme into final report entries
+
+First read `/home/user/audit-work/loc/BRIEF.md` in full (why, what counts, limits; it binds you; scratch copies go to `/tmp/exp-<theme>`). Nobody checks completeness after you except by opening single entries, and the owner deletes from your text WITHOUT searching again. Be exact.
+
+Input, for each theme your prompt names, in `/home/user/audit-work/bundle/`:
+- `Txx.md` (or a part `T10a.md`): the entries that may lead to a removal, each followed by its `CHANGE` sections from later rounds. A later change wins over an earlier one and over the entry (order: v1, v2, v3, v4, v5, w6, w7, v8).
+- `Txx-stays.md`: entries that stay (with a part a and b: part a handles them).
+
+Two trees: `/home/user/ts-src` is the audited commit d87f10a4. `/home/user/ts-main` is today's newest main (bdcd478c, 104 commits later: 963 files changed, among them one new schema baseline `migrations/0000_baseline.sql` in place of all migrations). Read only. `python3 /home/user/audit-work/where.py path:line path:line-line ...` prints the code of places at the audited commit and where each line is on the newest main. Use it for every place.
+
+For each entry:
+1. Apply its changes. Open every place at the audited commit: right line, right symbol, right action? Correct what is off. Write folder names in full, no abbreviations such as `B/`.
+2. Ask once more whether it holds: does it serve only an older build, its data, client or form, or is it a leftover of something removed (class A), or a proven dead path or unused thing (class B)? If it is only tidying (class C: other code must be written in its place, types loosened, style, naming, a harmless repetition), move it to the "stays" list with the reason "tidying only". Be strict in both directions: neither drop a real leftover because it is small, nor keep general clean-up.
+3. Look at the newest main. For each place: same, moved, changed or gone. Is the whole thing gone, or did a later change make it needed, or add new places of it (search by symbol)? The verdict speaks about the audited commit; the line "Newest main" says what is left to do today. Main got a new baseline on 2 January 2027, which the owner's databases had to be converted to or start fresh from.
+4. Keep the facts of the entry: the proof, commits, what was tried. Leave out repetitions, the history of the audit, raw ids and round names. Refer to other entries by id and name. Plain English, full sentences, for a reader who was not there.
+
+Write `/home/user/audit-work/final/<name>.md` (the name of the input file), in exactly this form (a script reads it; keep the field names, each field once, one place per line):
+
+```
+### <id> <short name in plain words>
+- Verdict: delete now | delete after a step | my choice, delete now | my choice, delete after a step | unsure
+- Class: A | B
+- What it is: what it is and which older thing it serves (for B: why nothing reaches it)
+- Places:
+  - `path:line` (`symbol`): what to do
+- Proof: who creates the value, who reads it, the searches and code places that show that no current behaviour needs it, the commits that brought it in and that ended the need
+- Must keep working: what, and how to check it (test files, commands, a check by hand)
+- Step first: none | the whole step, with the read-only check for stored data
+- Goes with: none | ids and names of entries that must go before it or together with it, and why
+- You lose: (only for "my choice")
+- Missing fact: (only for "unsure") the exact fact and how the owner gets it
+- Lines: <rough number of lines that go>
+- Newest main: still there, same lines | still there, moved: `path:line` for each place that moved or changed | partly gone: what is left with `path:line` | gone since <commit>, nothing to do | needed again because ...
+```
+Long ranges may stay one place (`path:10-40`). Generated files: name them and the command that makes them again.
+
+After the entries:
+```
+## Stays
+- <id> <name>: `path:line`. <the current behaviour that needs it, one or two sentences>
+## Notes
+- contradictions between entries, duplicates across themes that you noticed (ids), anything unfinished
+```
+Two entries of your input that are the same thing become one; name the merged ids in Notes. Every input id must appear in the file. Final answer: counts (entries, stays, gone on newest main), and contradictions in one or two lines.

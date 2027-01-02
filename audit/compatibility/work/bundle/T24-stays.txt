@@ -1,0 +1,51 @@
+### T24-7 The filter of photo addresses when a stored X thread is read
+- Verdict: stays
+- Merged from: A3-16
+- What it is: `StoredPhotoUrls` (`src/core/contract/x-wire.ts:42`, used in `:65,82,95`) filters the addresses with `onlyXImages`, as the bot's form does before storing (`:44`).
+- Why: it serves no older form. The older thing was the default for a missing list, and d912940c (#1400) already took it out of the stored form. What is left is the shared rule `PhotoUrls` (`:40`), which the bot's form needs, because these addresses become Markdown and are then downloaded. A plain list would replace one line by one line, and nothing would go away. Naming or style only.
+
+### T24-8 A missing `quoted` list and an empty `images` list in an X thread that a caller sends
+- Verdict: stays
+- Merged from: A6-12, C3-17
+- What it is: `.default([])` on `quoted` for the bot (`src/core/contract/x-wire.ts:125`) and for a Paste (`:134`), and `NoPhotoUrls`, which takes a missing or empty `images` in a Paste (`:48,133-136`).
+- The current cases:
+  - An agent that calls `POST /api/v1/items` follows the API text, which lists the fields of `post` without `quoted` or `images` (`src/features/paste/http/save-route-text.ts:9`). Without the defaults every such call gets 400.
+  - The Grok Bot is a language model that types the thread as text. The task's schema describes `content` only as a string (`x-intake-contract.ts:30-33`), so nothing but the skill text (`bot/skills/threadsift/SKILL.md:73`) tells it to send `"quoted": []`. When it forgets the field for a post that quotes nothing, the thread is still saved today. Without the default the answer is refused, and the skill allows one correction.
+  - The empty `images` in a Paste is the same leniency for a caller that writes the list out. A Paste with a photo is still refused.
+- The commit that brought `quoted` in (80193886, #422, 2026-11-15) also named older stored checks as a reason. That part is already gone: the stored form requires the list since d912940c (#1400).
+
+### R1-T24-1 An X Item whose post text is in a file
+- Verdict: stays
+- Merged from: P35-6
+- What it is, and which older thing it serves: the withdrawal of an X Item also looks for a post text stored as a file, and two writes set the file name to empty. The candidate found almost no way for today's build to store such an X text. It serves no older build.
+- Places, all unchanged: `src/features/x/core/x-withdraw-files.ts:15-18,25,29` (`texts` in `itemFileKeys`); `src/features/item/core/item-withdrawal.ts:55` (`postTextKey: null` in `emptiedItem`); `src/features/item/core/supplied-publish.ts:69` (the same in `suppliedOutcome`) with the optional `postTextKey` in `src/features/item/core/publish-sequence.ts:32`; `test/x-withdraw-fixtures.ts:19-31` (`filedXItem`) and its users `test/x-withdraw-restore.test.ts`, `test/supplied-thread-race.test.ts` and `test/restore-generation-fixtures.ts:38`.
+- Proof: today's build stores such an Item. The size limit is checked before the photos are stored, and storing them can make the text longer (`src/features/item/core/store-media.ts:60-91`). `placePostText` then writes a file (`src/features/item/core/post-text-files.ts:20-30`). Ran, with threads put in as the bot's answer after all posts were confirmed:
+  1. A post text that fills the limit of 1,000,000 bytes, with one photo at `https://pbs.twimg.com/media/a`. The Item ended `ok` with its text in `items/13/post-1-0.md`.
+  2. A long post with a quoted post, and a Markdown picture with a normal photo address whose description has 200 `&` signs. Saving the picture writes each `&` with an escape, so the text grew past the limit and went into `items/15/post-3-0.md`, with two rows in `x_posts`. When X then reported the quoted post gone, the Item was emptied, its file name was cleared, and it was fetched again (`removed: 1, refreshed: 1`).
+  - With a normal photo address and no such description the text got shorter and stayed in the row. So the case is rare, but it is reachable.
+- What breaks without it: without `postTextKey: null` in `emptiedItem`, the Reader would go on showing a text that X reported gone. Without the `texts` read, the file with the withdrawn words would stay until a later cleanup. Without the line in `supplied-publish.ts`, a Paste over such an Item would set both columns, which the CHECK `items_post_text_check` refuses (`src/core/schema/item-tables.ts:62`).
+- A second case: Restore accepts an X Item with its text in a file, which `test/x-withdraw-restore.test.ts` covers.
+- What you tried to save the finder's side: measuring the text again after the photos are stored would close the first case. That is a new check and not a removal, and the Restore case would remain.
+- Step first: none
+- Rough lines that go: 0
+
+### R3-T24-1 Full link addresses accepted in the check of a post that the Grok Bot sent
+- Verdict: stays
+- Merged from: P34-7
+- What it is, and which older thing it serves: X shows every link in a post as a short `t.co` address. Before Threadsift stores a thread from the Grok Bot, it compares each text with what X shows. It also accepts a link that is written out as the address behind the `t.co` link, after one question to `t.co`, or written as the text that X displays. The candidate links this to the Grok CLI, a reader that c8dedb30 (#1002, 2026-12-10) removed.
+- Places, all unchanged: `src/features/x/core/x-oembed.ts:129` (`agrees`), `:174-178` (the question per link in `resolutionsNeeded`), `:112` (the written forms of a media link in `withoutMedia`); `test/x-oembed-fixtures.ts:77,93-100`; `test/x-oembed-rules.test.ts:32-33,90-91`
+- Proof that it is no leftover:
+  - 793c7533 (#335, 2026-11-14) brought the check in for two senders at once, the CLI and the Grok Bot. Its message calls it "a job step on both routes". The Grok Bot is a current sender.
+  - The bot is a language model that types each text into a file. Its skill tells it to copy the text verbatim (`bot/skills/threadsift/SKILL.md:66`), which gives the `t.co` form. But the same skill makes it ask for `entities` and read `display_url` and `expanded_url` of each link (`:74`). So both other forms lie in front of it when it types.
+  - Nothing before this check repairs or refuses a written-out link.
+- What breaks without it: ran the check on the recorded post with one link. The `t.co` form is verified. The full address is verified when `t.co` leads to it, and rejected when it cannot be looked up. With `resolved.get(href) === token` removed, that text is rejected and `test/x-oembed-rules.test.ts` fails. A rejected main post ends the whole Item as `x-unconfirmed`, and a rejected reply is dropped. A full address that does not match the `t.co` target is rejected today as well, so the rule lets no false text in.
+- What you tried to remove it: the exact instruction in the skill (a model can miss it; T24-8 keeps the missing `quoted` list for the same reason); the display form alone, because in all recorded answers X displays the `t.co` address itself (X is an outside service and decides that form, and the test at `test/x-oembed-rules.test.ts:60-64` covers a link that it displays in full). How often the bot writes a full address cannot be seen in the repository.
+- What stays in any case: the question to `t.co` for the last link, when the bot left out the link of a quoted post (`:169-172`, `src/features/x/core/x-quote-link.ts:23-39`). The skill tells the bot to leave that link out.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R7-T24-2 The second status test before held text is kept
+- Verdict: stays. Merged from: Y03-14
+- Class C, tidying only. `fetched.status !== "ok"` at `src/features/item/core/fetch-content.ts:26` can never decide, because replaced text exists only for a successful read (`src/features/item/core/settle.ts:63-67`). But the compiler needs it for `fetched.found` at `:28-29`, so other code would have to take its place.
+

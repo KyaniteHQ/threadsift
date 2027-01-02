@@ -1,0 +1,447 @@
+### T05-1 Undoing a schema with a hand-written rollback file
+- Verdict: my choice, delete now
+- Class: A
+- What it is: The option `--rollback` of the migration dry run checks an SQL file that turns a migrated database back, so that an older build can run on it. The guide says how to apply such a file, and two sentences ask the changelog to name the oldest build that still works. No rollback file exists in the repository.
+- Places: 
+  - `tools/checks/migration-dry-run.ts:17` (import of `rolledBack`): delete `rolledBack` from the import
+  - `tools/checks/migration-dry-run.ts:20` (`USAGE`): delete ` [--rollback <sql file>]`
+  - `tools/checks/migration-dry-run.ts:76` (`rollback` in the options): delete
+  - `tools/checks/migration-dry-run.ts:88` (`rollback`): delete
+  - `tools/checks/migration-dry-run.ts:104` (call of `rolledBack`): delete
+  - `tools/checks/migration-compare.ts:1` (import of `readFileSync`): delete, only `runInTransaction` uses it
+  - `tools/checks/migration-compare.ts:16` (`SequenceSchema`): delete, only `sequencesOf` uses it
+  - `tools/checks/migration-compare.ts:66-77` (`sequencesOf`): delete
+  - `tools/checks/migration-compare.ts:171-212` (`sameText`, `runInTransaction`, `rolledBack`): delete
+  - `docs/architecture/ci-releases-and-rollback.md:73` (second sentence, "`--rollback <sql file>` also checks that this file gives the copy back."): delete
+  - `docs/architecture/ci-releases-and-rollback.md:141` ("the rollback floor, "): delete these words
+  - `docs/architecture/ci-releases-and-rollback.md:181` (last sentence, `"Before you update" in the changelog names the oldest build that works with the newest migrations.`): delete, the changelog names no such build
+  - `docs/architecture/ci-releases-and-rollback.md:191` ("A migration narrowed a CHECK"): delete the bullet
+  - `docs/architecture/ci-releases-and-rollback.md:192` ("Undo a schema with a rollback file"): delete the bullet
+- Proof: `rolledBack` has one caller, the option. A search for `migration-dry-run` and `migration-compare` finds only the two files and the guide, and a search for `--rollback` finds only the tool and the guide. No package script, workflow, hook or test passes the option. The last rollback files, `tools/migration-rollback-0016.sql` to `-0028.sql`, were deleted by c1269568 (#1003, 2026-12-10). The tool part came with 60599b73 (#855, 2026-11-28), the guide in its present form with 7a339fe0 (#1168, 2026-12-24). The live deploy's own return to the earlier Worker does not use it, because it never crosses a migration (`tools/live-deploy.sh:73-79`). A failed migration needs no undo, because each file applies whole or not at all on both targets (`src/targets/node/database.ts:67-72`, `src/targets/worker/migrate.ts:43-48`). Tried in a copy: with these parts removed, `pnpm run typecheck` and the linter pass.
+- Must keep working: The dry run without the option, while T05-2 stays. Check with `pnpm run typecheck`, the linter and `node tools/checks/migration-dry-run.ts <copy of a database file>`, which prints the changes. Also `pnpm run check:doc-refs`.
+- Step first: none
+- Goes with: T05-2 (the migration dry run itself), when the whole tool goes. T05-6 (the guide for going back to an older build) removes the rest of the same guide section.
+- You lose: A tested way to undo a schema and still keep what was saved after the migration. The way that remains is the copy of the database from before the update, which loses later writes.
+- Lines: 65 of code, 3 of docs
+
+(`T08-9` is now part of T05-1.)
+
+### T05-2 The migration dry run itself
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: A tool run by hand that applies the pending migrations to a copy of an existing database and prints what changed. It serves no particular old version. It helps with every change of the schema of a filled database.
+- Places: 
+  - `tools/checks/migration-dry-run.ts:1-131`: delete the file
+  - `tools/checks/migration-compare.ts:1-212`: delete the file, only the dry run imports it
+  - `docs/architecture/ci-releases-and-rollback.md:71-77` ("Dry run of a migration"): delete the section
+  - `docs/architecture/ci-releases-and-rollback.md:192` (link to that section): goes with T05-1. If you keep the bullet, remove the link
+- Proof: Nothing automatic uses the tool: no package script, workflow, hook or test names it. A new install has nothing to compare. `check:stored-state` and the tests read `migrations/*.sql` by themselves. `tools/remove-folder.ts` and `tools/repository.ts`, which it imports, have other users and stay. Tried: with a migrations folder that holds only one file, `--seed` stops with "no such table: owner", because it applies every file but the newest before the seed (`tools/checks/migration-dry-run.ts:44`). Tried: with both files deleted, `pnpm run typecheck`, `check:doc-refs` and `check:size` pass.
+- Must keep working: The two migration runners (`src/targets/node/database.ts:49-73`, `src/targets/worker/migrate.ts:60-71`). Check with `pnpm test test/d1-migrations.test.ts` and `pnpm run test:worker`.
+- Step first: Convert your databases to the new single baseline once, or decide to start fresh. The tool can rehearse the conversion on a copy of a container's database only when the conversion is an SQL file in a migrations folder (`--migrations <folder>`). It cannot judge a conversion done by hand: on a database with nothing pending it prints "applied: none", and it never compares with a fresh baseline. Read-only check that a database is converted: `SELECT name FROM d1_migrations ORDER BY name` names only files that exist in `migrations/` of the build.
+- Goes with: After the new single baseline. T05-1 (undoing a schema with a rollback file) goes before it or together with it.
+- You lose: A rehearsal of each later migration on a copy of your real library. You would want that again for the first schema change after v1.0.0. Keeping this tool and deleting only T05-1 is sensible.
+- Lines: 343 of code (278 after T05-1), 7 of docs
+
+### T05-4 Advice for the minutes when the old and the new Worker run together
+- Verdict: delete now
+- Class: A
+- What it is: Three passages about the previous Worker, which serves the migrated database until the new one takes traffic.
+- Places: 
+  - `docs/architecture/database-and-search.md:44-46` (section "Deploying beside the previous release"): delete the heading and the paragraph, with one of the empty lines around them
+  - `docs/architecture/export-backup-and-restore.md:36` (last sentence, "On Cloudflare, take an Export only after the new Worker serves traffic."): delete
+  - `CHANGELOG.md:13` (last words): delete ", on Cloudflare once the new Worker serves requests". "Make a new Export after each update" stays. The line stands under `## Unreleased`, so it is not history yet
+- Proof: The first passage says itself that until v1.0.0 a migration need not avoid the overlap. So it asks for nothing today and only announces a duty to support the overlap later. No code, check or link refers to any of them (searches for `deploying beside`, `previous worker` and `previous release`). The section came with 6e3c4333 (#1073, 2026-12-16), the sentence with 3f025dee (#1155, 2026-12-24). Two isolates of the same build that start at once are a real race, but the code handles it (`src/targets/worker/migrate.ts:49-57`) and these passages do not speak of it. An Export made in the overlap is a zip of mixed builds. Restore refuses a zip of another migration (`other-release`) or another record layout (`other-build`).
+- Must keep working: Nothing depends on the text. The live deploy still migrates first and deploys second. Check with `pnpm run check:doc-refs`.
+- Step first: none. In those minutes a save or a job of the old Worker can fail after a column or table went away. So save nothing and start no Export while a deploy runs, and wait until the new version answers.
+- Goes with: none. If the list "Before you update" in the changelog goes first (T08-7), the third place is gone already.
+- Lines: 4, and parts of 2
+
+(`T08-10` is now part of T05-4.)
+
+### T05-5 The way to restore a zip from before the one Digest form
+- Verdict: delete after a step
+- Class: A
+- What it is: Instructions for Exports and Daily copies made before migration `0002_one_digest.sql`. The guide names the last old image, tells you to restore the zip there and lets the new image convert the library at its start. Two messages of the app and one sentence of the changelog point to the same detour.
+- Places: 
+  - `docs/guides/self-hosting.md:167`: delete three sentences, from "The last build that restores a zip from before the change to one Digest form has the image tag" up to and including "and deploy the new release to the same Worker." Keep the sentence before them whole ("The Instance must run a build with the same database as the one that made the copy, so note which version you run, and restore first and update afterwards."), and keep everything from "Give a new Instance the four values only after the Restore" on
+  - `docs/architecture/export-backup-and-restore.md:36`: delete the whole sentence "The build that made it still restores it, and an update then converts that library ([steps](../guides/self-hosting.md#keep-a-daily-copy-in-a-bucket))."
+  - `CHANGELOG.md:14`: delete the last sentence, "An older zip still [comes back](docs/guides/self-hosting.md#keep-a-daily-copy-in-a-bucket) through the build that made it."
+  - `web/src/settings/restore-text.ts:106` (`other-release`): delete the last sentence, "Restore it with the release that made it, then update that instance."
+  - `web/src/settings/restore-text.ts:133` (`OTHER_RELEASE_HELD`): replace "Press Cancel restore to remove what was written. To use the zip, restore it with the release that made it, then update that instance." by "Press Cancel restore to remove what was written, then restore an export made with this release." This is the ending that the text had before the detour
+- Proof: No build of today writes such a zip, and Restore answers `other-release` for a zip of another migration (`src/features/backup/core/restore-check.ts:52-57`). The image tag `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41` stands only in the guide line. 71e9f1fc (#1441, 2026-12-30) added the three sentences, the sentence in the other doc and both app sentences together with the conversion. The detour needs the files `0001` to `0008`, so it stops working when they become one baseline. The sentence that stays in the guide is older: 51d299ff (#1432, 2026-12-29) wrote it before any Digest conversion existed. It needs only the migration runner, and it answers a present refusal: the image tag `latest` moves by itself, so a server that dies today can have a Daily copy that `latest` refuses tomorrow. Tried with the container's runner: a database that stopped at `0007` started with the full folder and then stood at `0008`, and the same database with a baseline under another name stopped with "table `agent_tokens` already exists". No test holds either app sentence.
+- Must keep working: The refusals `other-release` and `other-build`. Check with `pnpm test test/restore-steps.test.ts`. The heading "Keep a Daily copy in a bucket" stays, because `CHANGELOG.md:54`, `docs/guides/x-api-token.md:25` and `web/src/settings/daily-copy-text.ts:20` link to it. Check with `pnpm run check:doc-refs`.
+- Step first: Give up or convert every older zip, in your folders and in the bucket. After your Instance runs the new baseline, take a new Export (and, with a bucket, wait for a new good Daily copy), restore the Export into an empty throwaway Instance and check it. Only then discard the older zips. Read-only check of a zip: `unzip -p <zip> '*/threadsift.json'` and read the field `migration`. Any name other than that of the newest migration of your build is an old zip.
+- Goes with: With the new single baseline. If T06-1 removes the repeated check during a Restore, the whole constant `OTHER_RELEASE_HELD` goes there. If the list "Before you update" goes first (T08-7), the changelog place is gone already. T05-4 deletes another sentence of `docs/architecture/export-backup-and-restore.md:36`.
+- Lines: 0 whole lines, 7 sentences
+
+(`T07-2` is now part of T05-5.)
+
+(`T08-1` is now part of T05-5.)
+
+### T05-6 The guide for going back to an older build
+- Verdict: my choice, delete now
+- Class: A
+- What it is: Written steps to run an older image or Worker version again, also after a migration. It serves any older build, no particular one.
+- Places: 
+  - `docs/architecture/ci-releases-and-rollback.md:179-190` (section "Rollback"): delete, except for the D1 command in `:190`. Move these parts of it into the section "Copying a container's database file": `pnpm exec cf d1 time-travel restore <database id> --timestamp <a minute before the loss>` and "Time Travel reaches back 30 days on Workers Paid and 7 on Free, and does not cover the files in R2." They put lost data back and start no older build
+  - `docs/architecture/ci-releases-and-rollback.md:193` ("The live demo"): while T05-9 stays, move it to the section "Live demo" (`:49`). With T05-9 it goes
+  - `docs/architecture/ci-releases-and-rollback.md:195` ("Copying a container's database file"): raise the heading to `##` with the same words, because `CHANGELOG.md:14` links to its anchor. The text in `:196-200` stays
+  - `docs/architecture/ci-releases-and-rollback.md:1`: title without "and rollback". Keep the file name, because other files link to it
+  - `docs/architecture/ci-releases-and-rollback.md:118`: delete ", or a rollback after a newer one migrated the database"
+  - `docs/architecture/decisions-and-evidence.md:95` (dated proof that a rollback works): delete the bullet
+  - `AGENTS.md:76`: delete ", rollback" in the first column
+- Proof: It is only text. Neither runner refuses a database that a newer build migrated, and none goes back: both only look for files that are not in the ledger (`src/targets/node/database.ts:63-65`, `src/targets/worker/migrate.ts:65`). A bad update is a real event, and then the two commands at `docs/architecture/ci-releases-and-rollback.md:185-188` or an older image tag help at once if no migration came with it. But all they do is start another build, so they are general help and not a need of today's build. The section has its present form from 7a339fe0 (#1168, 2026-12-24). `docs/architecture/ci-releases-and-rollback.md:137` ("A deploy or rollback from the dashboard or the CLI leaves no run.") stays, because Cloudflare's dashboard offers a rollback whatever the guide says.
+- Must keep working: The link from `CHANGELOG.md:14` to the section on copying the database file. Check with `pnpm run check:doc-refs`.
+- Step first: none
+- Goes with: T05-1 (undoing a schema with a rollback file), which deletes `:191-192`, the last sentence of `:181` and "the rollback floor, " in `:141`. T05-9 for the line `:193`.
+- You lose: The written way back after a bad update. My advice is to keep `:183-190` until v1.0.0 is out and to do only T05-1 now: the lines are short and useful on the day you need them.
+- Lines: 14
+
+### T05-8 Skill advice to keep old clients and versioned data working
+- Verdict: delete now
+- Class: A
+- What it is: Two bullets in the vendored TypeScript skill, which agents load for every `.ts` file. One tells them to accept unknown fields "so forward-compatible changes don't break old clients". The other tells them to store JSON as a "versioned blob".
+- Places: 
+  - `.claude/skills/typescript-best-practices/references/patterns.md:294` ("Wire formats"): delete the bullet
+  - `.claude/skills/typescript-best-practices/references/patterns.md:295` ("Persisted JSON"): simplify to "**Persisted JSON:** a try/catch around the parse, and a schema."
+  - `.claude/skills/typescript-best-practices/UPSTREAM.md:22`: add one line after it to the local changes, so that an update from upstream does not bring the advice back
+- Proof: A search for `ignoreUnknownFields`, `versioned blob` and `old clients` finds only these lines. The repository has no proto. `AGENTS.md:46` says the opposite. The bullets came with the vendored skill in 8403bd82 (2026-11-04) and were not adapted. The answers of Reddit, X and AI Providers do gain fields, and today's readers accept that through Zod, which ignores unknown keys of a plain `z.object`. This bullet gives another reason, old clients. The guard against corrupt JSON in the second bullet is a current need and stays.
+- Must keep working: The rest of the section (`:290-292`, `:296`) stays. No code depends on it.
+- Step first: none
+- Goes with: none
+- Lines: 1
+
+### T05-9 The live demo goes back to its earlier Worker after a failed deploy
+- Verdict: my choice, delete now
+- Class: A
+- What it is: When the new Worker of the live demo does not answer, `tools/live-deploy.sh` sends all traffic back to the Worker version from before, unless a migration came after it. That is always another build, but no particular one.
+- Places: 
+  - `tools/live-deploy.sh:4-6` (`run`, `message`, `worker`): delete, only the rollback reads them
+  - `tools/live-deploy.sh:19-32` (`deployments`, `single_version`, `serving_version`): delete
+  - `tools/live-deploy.sh:49` (`previous`, `version`): delete
+  - `tools/live-deploy.sh:56`: delete ` --message "$message"`
+  - `tools/live-deploy.sh:59`: delete "and rollback was skipped" from the message
+  - `tools/live-deploy.sh:61-94`: replace by two lines, `((deploy_status == 0)) || stop 'cf deploy failed.'` and `check_session || stop 'The deployed Worker did not pass the /api/session check.'`
+  - `test/live-deploy.test.ts:12-14` (`EARLIER`, `OTHER`, `FAILED`): delete
+  - `test/live-deploy.test.ts:18-20` (`deployment` in the fake `pnpm`): delete
+  - `test/live-deploy.test.ts:24-32` (`d1 query`, `deployments create`, `deployments list` in the fake): delete
+  - `test/live-deploy.test.ts:37` (`touch live`): delete
+  - `test/live-deploy.test.ts:45` (`HEALTHY_AFTER_ROLLBACK`): replace by a `curl` that always prints 500, for example `UNHEALTHY`
+  - `test/live-deploy.test.ts:53` (`migratedAt`): delete
+  - `test/live-deploy.test.ts:55` (`otherDeploy`): delete
+  - `test/live-deploy.test.ts:74` (`OTHER_DEPLOY`): delete
+  - `test/live-deploy.test.ts:78` (`MIGRATED_AT`): delete
+  - `test/live-deploy.test.ts:80-81` (the run numbers): delete
+  - `test/live-deploy.test.ts:88` (`restored`): delete
+  - `test/live-deploy.test.ts:90` (returned fields): delete `restored`
+  - `test/live-deploy.test.ts:124` (title of the group): reword, for example "the live deploy fails when the new Worker does not answer"
+  - `test/live-deploy.test.ts:126` (`restored`): delete from the destructuring
+  - `test/live-deploy.test.ts:132` (assertion on `restored`): delete
+  - `test/live-deploy.test.ts:135-141` (the earlier version gets all traffic): keep the case as "fails when the new Worker does not answer", pass the `curl` that prints 500, keep status 1 and look for "did not pass the /api/session check". Delete the two assertions on the restored version
+  - `test/live-deploy.test.ts:143` (title): rename to "fails when the deploy itself fails before the new Worker is live"
+  - `test/live-deploy.test.ts:144` (`restored`): delete from the destructuring. `:146-148` stay
+  - `test/live-deploy.test.ts:149` (assertion on `restored`): delete
+  - `test/live-deploy.test.ts:152-158` (the deploy fails after the new Worker is live): keep status 1 and "cf deploy failed", delete `restored` and its assertion, and reword the title
+  - `test/live-deploy.test.ts:160-177` (two cases on refused rollbacks): delete
+  - `docs/architecture/ci-releases-and-rollback.md:193` ("The live demo"): delete the bullet
+  - `docs/architecture/ci-releases-and-rollback.md:54`: delete ", and `cf` cannot make a rollback depend on the current deployment"
+  - `docs/architecture/decisions-and-evidence.md:104` (last sentence): reword the reason to "so that a failed migration publishes nothing"
+- Proof: The script is called only from `.github/workflows/gate.yml:234`. The rollback came with 5266bb0e (#743, 2026-11-21). It already gives up after every deploy that carries a migration (`tools/live-deploy.sh:73-79`). Its trigger is current, a push to `main` whose Worker does not answer, and it works. So this is not dead code. What it brings back, though, is only ever an earlier build. Tried in a copy with exactly these edits of the script and the test: all 7 cases that remain pass, and `pnpm run typecheck` and the linter pass.
+- Must keep working: A missing database stops the deploy before anything is built (`tools/live-deploy.sh:45-47`). The build comes before the migration (`:53-54`). A failed migration publishes nothing. The job turns red when `/api/session` does not answer 200. Check with `pnpm test test/live-deploy.test.ts`. `docs/architecture/ci-releases-and-rollback.md:52` ("A deploy error does not prove that the new version is not live") stays, because `:136` links to it and it is true without the rollback.
+- Step first: none
+- Goes with: T05-10 (the separate migration step) and R1-T05-1 (the time of each migration in the ledger) can go only if this one goes. T05-6 for the line `:193` of the guide.
+- You lose: A broken push without a migration leaves the live demo down until the next good push or a return by hand. The deployment in Cloudflare's list also no longer carries the number of the GitHub run. My advice is to keep the rollback, because it is part of the normal deploy and costs nothing in the app.
+- Lines: 50 of the script, 50 of the test, 1 of docs
+
+### T05-10 The separate migration step of the live deploy, and the check that it comes after the build
+- Verdict: my choice, delete now
+- Class: A
+- What it is: `tools/live-deploy.sh` migrates the live database before it publishes the Worker, although the Worker migrates by itself. A check in the gate refuses a migration before the build, because "a failed build leaves the running Worker on a schema it does not know". Both protect the earlier Worker.
+- Places: 
+  - `tools/live-deploy.sh:54` (`cf d1 migrations apply`): delete. `:45-47` stay as a test that the database exists, because `cf deploy` would create an empty one. The variable `database` is then not needed, only the check
+  - `test/live-deploy.test.ts:34` (the fake `d1 migrations apply`): delete
+  - `test/live-deploy.test.ts:57` (`brokenMigration`): delete
+  - `test/live-deploy.test.ts:76` (`BROKEN_MIGRATION`): delete
+  - `test/live-deploy.test.ts:85` (`migrated`): delete
+  - `test/live-deploy.test.ts:90` (returned fields): delete `migrated`
+  - `test/live-deploy.test.ts:93-98` (titles and the failed build): say "publishes nothing when the build fails", and delete `migrated` and its assertion
+  - `test/live-deploy.test.ts:102-108` ("publishes nothing when a migration fails"): delete the case
+  - `test/live-deploy.test.ts:125-129` ("applies the D1 migrations first and ..."): delete these words from the title, `migrated` from the destructuring and from the order that is asserted
+  - `tools/checks/automation.ts:12-18` (`RUNS_COMMANDS`): delete. `WORKFLOW` in `:11` stays
+  - `tools/checks/automation.ts:20` (`IS_CODE`): delete
+  - `tools/checks/automation.ts:23-26` (`PLACED_BUILD`, `MIGRATION`): delete
+  - `tools/checks/automation.ts:99-131` (`commandsOf`, `withoutRemarks`, `unitsOf`, `earlyMigrations`): delete
+  - `tools/checks/automation.ts:226` (the call): delete
+  - `test/check-automation.test.ts:7` (import): delete
+  - `test/check-automation.test.ts:21` (`early`): delete
+  - `test/check-automation.test.ts:27-29` (`IN_WORKFLOW`, `LIVE_JOB`, `MIGRATES`): delete
+  - `test/check-automation.test.ts:78-125` ("a migration of a real database"): delete the group
+  - `test/check-automation.test.ts:127` (title): "three" becomes "two"
+  - `test/check-automation.test.ts:130-133` (four sample files): delete, they are not needed any more
+  - `test/check-automation.test.ts:144` (`migrates`): delete
+  - `test/check-automation.test.ts:148-151` (four assertions): delete
+  - `docs/architecture/development-environment.md:33`: "three" becomes "two", delete ", a migration of a real database before the build", and "The last two match text" becomes "The last one matches text"
+  - `docs/architecture/decisions-and-evidence.md:104` (last sentence): delete
+  - `docs/architecture/decisions-and-evidence.md:100`: delete ", and the deploy uploads after it has applied the live migrations"
+  - `test/d1-migrations.test.ts:11` (title): drop "with the command of the live deploy". The test stays, because it proves that D1 accepts the migration files
+  - `.github/workflows/gate.yml:230` (the step name "Migrate the live database and deploy the live Worker"): rename in all three files together, or leave all three
+  - `AGENTS.md:18` (the step name "Migrate the live database and deploy the live Worker"): rename in all three files together, or leave all three
+  - `docs/architecture/ci-releases-and-rollback.md:127` (the step name "Migrate the live database and deploy the live Worker"): rename in all three files together, or leave all three
+- Proof: The Worker applies its migrations before its first request, job or tick (`src/targets/worker/migrate.ts:60-71`), and the Deploy to Cloudflare button runs no other migration. A search for `migrations apply` finds one real use outside tests, `tools/live-deploy.sh:54`, so that line is all the check can judge. The step after the build is from 455cf105 (#1216, 2026-12-25), the check from 0d093b4c (#1390, 2026-12-28). While T05-9 stays, the step is needed: the rollback reads the time of the newest migration once. If the new Worker migrated by itself, one of its isolates could do so after that read and before the return, and the earlier Worker would then stand on a schema it does not know. Tried in a copy: with the edits of `tools/checks/automation.ts` and `test/check-automation.test.ts`, the 6 cases that remain, `check:automation`, typecheck and the linter pass.
+- Must keep working: The other two parts of `check:automation` (secrets in pull request runs, private files in the image): `pnpm test test/check-automation.test.ts`. The Worker's own migration: `pnpm run test:worker`. `docs/architecture/ci-releases-and-rollback.md:53` ("A failed migration rolls back alone ...") stays, because it is equally true when the Worker migrates itself.
+- Step first: none
+- Goes with: Only together with T05-9 (the live demo goes back to its earlier Worker), never before it. While T05-9 stays, this stays.
+- You lose: Today a migration that fails stops the deploy while the demo keeps running. Without the step the new Worker is public and answers with errors until the next push. My advice is to keep both.
+- Lines: 50 of code, 75 of tests
+
+### T05-11 "A patch release never carries a migration"
+- Verdict: my choice, delete now
+- Class: A
+- What it is: The release command compares each patch with the last stable release and refuses one that adds a migration. It serves later Instances that follow an image tag such as `1.4` and may want to go back to the earlier patch.
+- Places: 
+  - `tools/release.ts:61-68` (`refuseMigrations`): delete
+  - `tools/release.ts:44-59` (`patchBaseline`): keep the refusal and return nothing. It also refuses 1.6.5 when the newest stable release is 1.5.0, and nothing else does
+  - `tools/release.ts:116-122` (use of the baseline): only the call of that refusal stays
+  - `tools/release.ts:130`: delete the part that starts with `${baseline === undefined`, which speaks of the patch
+  - `tools/release.ts:34` (`fetchMissing` in `PlanInput`): delete
+  - `tools/release.ts:184` (`fetchMissing`): delete the argument
+  - `tools/release.ts:164-176` (end of `check`): delete, because the release command itself refuses the version. `check` then still compares the three version numbers
+  - `tools/release.ts:5` (`fetchTag`, `migrationChanges`): delete from the import
+  - `tools/release.ts:6` (`ReleaseTag`): delete the import
+  - `tools/release.ts:16` (`beforeFirstStable`): delete from the import
+  - `tools/release.ts:37-42` (`newestTag`): delete, `newest` does the same on plain versions
+  - `tools/release.ts:70-82` (`refuseVersion`): take `ReadonlyArray<Version>` and read `latest` and `tag.rc` directly
+  - `tools/release-git.ts:1` (`spawnSync`): delete from the imports
+  - `tools/release-git.ts:5` (`tagOf`): delete from the imports
+  - `tools/release-git.ts:8` (`MIGRATION_FILES`): delete
+  - `tools/release-git.ts:13-16` (`ReleaseTag`): delete, only the deleted functions read `commit`
+  - `tools/release-git.ts:53-70` (`remoteTags`): return versions, as `localTags` does. `git ls-remote --refs --tags` leaves out the second line of an annotated tag
+  - `tools/release-git.ts:83-88` (`hasCommit`): delete
+  - `tools/release-git.ts:90-103` (`fetchTag`): delete
+  - `tools/release-git.ts:105-113` (`migrationChanges`): delete
+  - `tools/extension-store-tags.ts:25` (`.map((other) => other.version)`): delete
+  - `docs/architecture/ci-releases-and-rollback.md:146` ("A patch release never carries a migration ..."): delete the bullet
+- Proof: No `v*` tag exists, locally or on GitHub (checked on 2026-12-31). While none is stable, `refuseVersion` (`tools/release.ts:82-87`) accepts only 1.0.0, and `check` returns early below 1.0.0 (`:164`). So nothing of this can run before the first patch after v1.0.0. It came with bef6b4c2 (#826, 2026-11-28) and has no test. An Instance that follows `1.4` needs no rule to start, because the runner migrates at the start. Tried in a copy with all of these edits of the tools: `pnpm run typecheck` and the linter pass, and `node tools/release.ts check` gives the same answer. Tried earlier without the edits around `commit`: `release.ts v1.0.0 --dry-run` gives the same answer, and `v1.0.1` is still refused.
+- Must keep working: `pnpm run check:versions`, `node tools/release.ts v1.0.0 --dry-run`, and the refusal of a version that is not above the newest tag. The function `beforeFirstStable` (`tools/release-versions.ts:85-88`) stays for `tools/extension-alone.ts:20` until R1-T05-2 is done.
+- Step first: none
+- Goes with: none. R1-T05-3 (release rules for the time without a stable release) changes `tools/release.ts:164` too. This entry deletes that line whole.
+- You lose: The promise that a user of `1.4` can always go back one patch and can restore his latest Export with the next patch. It costs nothing before v1.0.0, and users would profit from it afterwards.
+- Lines: 95
+
+### T05-13 The release workflow's allowance for a missing `release` branch
+- Verdict: delete now
+- Class: A
+- What it is: A condition for the first run of the release workflow, when the branch `release` did not exist yet.
+- Places: 
+  - `.github/workflows/release.yml:189` (`if git show-ref ...; then`): delete
+  - `.github/workflows/release.yml:190` (`git merge-base --is-ancestor origin/release "$GITHUB_SHA"`): stays, without the indent
+  - `.github/workflows/release.yml:191` (`fi`): delete
+- Proof: The branch exists on GitHub (checked on 2026-12-31: `release` at c416de87, an ancestor of `main`). The README button, `docs/guides/install-with-an-agent.md:52` and `.github/workflows/update-from-upstream.yml:49` need it, so it does not go away. The job checks out with `fetch-depth: 0` (`.github/workflows/release.yml:185`), which fetches every branch. The lines came with 17cbeb07 (#557, 2026-11-17). A copy of the repository on another account never runs this job (`:174`). If somebody deletes the branch by mistake, the job now stops instead of making a new one. That is the better answer, because the check exists to refuse a release that does not follow the last one. Create the branch again and rerun the job.
+- Must keep working: A release whose commit does not contain `release` is refused. Check by hand: `git fetch origin release && git merge-base --is-ancestor origin/release origin/main; echo $?` prints 0.
+- Step first: none
+- Goes with: none
+- Lines: 2
+
+### T05-14 Two doc sentences about builds and commands that are gone
+- Verdict: delete now
+- Class: A
+- What it is: One sentence tells the owner what a build from before passkeys does after a rollback. The other describes an earlier deploy command.
+- Places: 
+  - `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them in the database ..."): delete the bullet
+  - `docs/architecture/one-codebase-two-install-targets.md:33` ("`pnpm run deploy` creates the D1 database before it applies migrations ..."): delete the bullet
+- Proof: The first needs a build older than 94d0bedd (#1442, 2026-12-30) on a database that a newer build migrated. Today's change or reset of the owner key removes every passkey in the same batch as the new key (`activationWrites` in `src/features/access/core/owner-keys.ts`), so no current build leaves one behind. The second is no longer true: `package.json:14` runs `cf deploy --force`, which applies no migration, and the Worker migrates itself. b51bfc0e (#1221, 2026-12-25) removed the script `tools/deploy-worker.ts` that did what the sentence says.
+- Must keep working: The rule in `docs/architecture/access-owner-login-agent-tokens.md:22` stays: a new owner key removes every passkey, and an old copy of the database file brings old passkeys back. Check with `pnpm run check:doc-refs`.
+- Step first: none
+- Goes with: none
+- Lines: 2
+
+(`T08-2` is now part of T05-14.)
+
+### R1-T05-1 The time of each migration in the ledger (`applied_at`)
+- Verdict: my choice, delete now
+- Class: A
+- What it is: Both targets create the table `d1_migrations` with a column for the time of each migration. Only the live deploy reads it, to decide whether the Worker build from before may come back.
+- Places: 
+  - `src/targets/node/database.ts:53` (`applied_at`): delete, with the comma at the end of `:52`
+  - `src/targets/worker/migrate.ts:25` (`applied_at` in `LEDGER`): delete, with the comma at the end of `:24`
+  - `tools/live-deploy.sh:73-79` (the only reader): goes with T05-9
+  - `docs/architecture/decisions-and-evidence.md:104` (last sentence, "because its rollback must know the time of the last migration"): reworded by T05-9 or deleted by T05-10
+- Proof: A search for `applied_at` finds the two definitions and `tools/live-deploy.sh:74`, nothing else. The app reads only `name` (`src/targets/node/database.ts:58`, `src/targets/worker/migrate.ts:37`, `src/features/backup/core/export-format.ts:161`), and both runners leave the column to its default. The deploy's query came with 5266bb0e (#743, 2026-11-21). The command `cf d1 migrations apply`, which may run beside the Worker's own runner, creates the same three columns when the table is missing, but it writes only `name` and uses only `name` and `id`. Tried on a local D1: after the column was dropped, that command applied the other eight files without an error. Tried in a copy without the column: typecheck, `test/d1-migrations.test.ts`, `test/restore-steps.test.ts`, `test/backup-tables.test.ts` and `pnpm run test:worker` pass.
+- Must keep working: Two isolates that migrate at once, and a second start that applies nothing: `pnpm run test:worker` and `pnpm test test/d1-migrations.test.ts`. The column `name` with its `UNIQUE` stays, because it refuses the second of two isolates. The column `id` stays, because `cf` sorts by it.
+- Step first: none. Existing databases keep the column, because the table is made with `IF NOT EXISTS`. It has a default, so inserts go on working.
+- Goes with: Only together with or after T05-9 (the live demo goes back to its earlier Worker), never before it. While T05-9 stays, this stays.
+- You lose: A record of when a database was migrated, which helps when you choose the time for D1 Time Travel, and the same table shape as `cf`. My advice is to keep the column: it costs nothing, and a database that `cf` migrates first has it anyway.
+- Lines: 2
+
+### R1-T05-2 Sending the Extension to the stores alone, before v1.0.0
+- Verdict: delete after a step
+- Class: A
+- What it is: A manual run of the release workflow can submit only the Extension, at a version below 1.0.0. It serves the time before the first stable release and refuses every call from then on.
+- Places: 
+  - `tools/extension-alone.ts:1-27` (`refusalAlone`): delete the file
+  - `test/extension-alone.test.ts:1-34`: delete the file
+  - `tools/extension-stores.ts:5` (import of `refusalAlone`): delete
+  - `tools/extension-stores.ts:26` (`parseVersion`): delete from the import
+  - `tools/extension-stores.ts:29` (`USAGE`): delete "| submit <X.Y.Z> "
+  - `tools/extension-stores.ts:43`: delete ", or with extension_version to submit the Extension alone"
+  - `tools/extension-stores.ts:59-68` (`refuseUploadAlone`): delete
+  - `tools/extension-stores.ts:175-181` (`submit`): rename the parameter `target` to `tag`, use it in `dryRun`, and delete `:178-180` (`alone`, `tag`, the call)
+  - `.github/workflows/release.yml:12-15` (input `extension_version`): delete
+  - `.github/workflows/release.yml:353` (`TARGET`): change to `${{ github.ref_name }}`
+  - `.github/workflows/release.yml:8-11` (input `dry_run`): can go as well, because a manual run with it off then only ends in a refusal. Then `:352` becomes `${{ github.event_name == 'workflow_dispatch' }}`, and `tools/extension-stores.ts:43` says "start the workflow by hand for a sign-in check"
+  - `docs/architecture/ci-releases-and-rollback.md:157-162` (the bullet with its three steps and the paragraph below): delete
+  - `CHANGELOG.md:74` (last sentence, "Before the first stable release, a manual run ... can submit the Extension to the stores alone."): leave it out of the notes of v1.0.0, because nobody can use it from that release on
+  - `tools/release-versions.ts:85-88` (`beforeFirstStable`): delete once R1-T05-3 is done too
+  - `tools/release-versions.ts:10` (`FIRST_STABLE`): delete once R1-T05-3 is done too
+- Proof: `tools/extension-alone.ts:20` refuses 1.0.0 and above, and `:23` refuses every version once a stable tag exists. So after the tag `v1.0.0` no input gets through. 132f2f44 (#1369, 2026-12-27) added it and says that "the path closes with the first stable release". A search for `refusalAlone`, `extension_version` and `extension-alone` finds only the places above. Today it works and is the only way in the repository to update the Extension in the stores before v1.0.0, because `refuseUpload` (`tools/extension-stores.ts:38-57`) wants a pushed tag. So it cannot go now. Tried in a copy without the tool code and the test: typecheck and the linter pass, and `submit 0.9.2` is still refused, by `refuseUpload`.
+- Must keep working: The submission for a pushed stable tag, the dry run and the daily status. Start the release workflow by hand on `main` (with `dry_run` on, if the input stays): it uploads nothing. Run `pnpm run typecheck`. `MAIN_REF` (`tools/release-versions.ts:9`) and the manual run in `tools/extension-crx-sign.ts:107` stay, because the dry run needs them. `Expected` without a tag stays for the same reason.
+- Step first: Release v1.0.0 and see it accepted in both stores. Read-only check: `node tools/extension-stores.ts newest` prints `v1.0.0` or a later tag. If you decide that no Extension goes to the stores before v1.0.0, this can go at once. Then first submit any update that your own store-installed Extension still needs.
+- Goes with: R1-T05-3 (release rules for the time without a stable release) after the same step. T28-9 changes other lines of `tools/extension-stores.ts`.
+- Lines: 27 of the tool file, 20 in `tools/extension-stores.ts`, 34 of tests, 4 of the workflow, 6 of docs
+
+### R1-T05-3 Release rules for the time without a stable release
+- Verdict: delete after a step
+- Class: A
+- What it is: Three special cases in the release tools for version numbers below 1.0.0 and for a repository without a stable tag.
+- Places: 
+  - `tools/release.ts:82-87` (`first`, the first stable release must be 1.0.0): delete
+  - `tools/release.ts:164` (`|| beforeFirstStable(app)`): delete. With T05-11 the whole end of `check` (`:164-176`) goes instead
+  - `tools/release.ts:11` (`FIRST_STABLE`): delete from the import
+  - `tools/release.ts:16` (`beforeFirstStable`): delete from the import
+  - `tools/release-versions.ts:10` (`FIRST_STABLE`): delete together with R1-T05-2, which also uses them
+  - `tools/release-versions.ts:85-88` (`beforeFirstStable`): delete together with R1-T05-2, which also uses them
+  - `.github/workflows/extension-stores.yml:35` (`if: needs.newest.outputs.tag != ''`): delete. The daily status run skips itself only while no stable tag exists
+- Proof: Once a tag `v1.0.0` exists, `first` is always false. `package.json` then carries 1.0.0 or more, because `refuseVersion` accepts only a higher version, so `beforeFirstStable(app)` is always false too. Nothing else uses the two names except `tools/extension-alone.ts`. `FIRST_STABLE` came with bef6b4c2 (#826, 2026-11-28), `beforeFirstStable` with 132f2f44 (#1369, 2026-12-27). All of it is needed today: no `v*` tag exists and the version is 0.9.2, so without the first rule the command accepts `v0.10.0`, and without the second `check:versions` fails at 0.9.2, because a patch wants a stable release of its line. Tried in a copy without `tools/release.ts:82-87` and both names: typecheck and the linter pass, and `release.ts v1.0.0 --dry-run` gives the same version changes.
+- Must keep working: `pnpm run check:versions`, `node tools/release.ts v1.0.1 --dry-run` after the release, and the refusal of a version that is not above the newest tag. The refusals at `tools/release.ts:72-81` and `:49-57` stay.
+- Step first: Publish v1.0.0, not only the tag: when a stable tag fails, the guide says to delete it and tag again (`docs/architecture/ci-releases-and-rollback.md:147`), and then there is no stable tag for a while. Read-only check: `gh release view v1.0.0 --repo KyaniteHQ/threadsift --json isDraft,isPrerelease` shows `false` twice.
+- Goes with: R1-T05-2 (sending the Extension to the stores alone) after the same step. T05-11 deletes `tools/release.ts:164-176` whole.
+- Lines: 14
+
+### R2-T05-1 A doc sentence about the removed parameter `itemIds`
+- Verdict: delete now
+- Class: A
+- What it is: A rule for callers of `closeMatchingJobs`, the function that ends the open jobs of one kind. The rule is about a parameter that went away with Proposals.
+- Places: 
+  - `docs/architecture/module-rules.md:32` (second sentence, "It runs before the rows that its `itemIds` reads are removed."): delete. The first sentence stays
+- Proof: `itemIds` could be a query, so the rows it read had to exist still. f83b25e0 (#1435, 2026-12-30) replaced it by `itemId?: number` (`src/core/jobs/job-close.ts:43-47`) and left the doc. The sentence came with 91e755ba (#1307, 2026-12-26). The rule does not hold for the plain number either: `digestWithdrawn` (`src/core/digest-state/digest-withdraw.ts:15-29`) deletes the Digest and other rows of the Item before it calls the function in the same batch.
+- Must keep working: The order inside the function, tasks first and jobs second (`src/core/jobs/job-close.ts:56-59`). Check with `pnpm run check:doc-refs`.
+- Step first: none
+- Goes with: none
+- Lines: 0 whole lines, 1 sentence
+
+### R2-T05-2 The mark `failed` in the library's spoken messages
+- Verdict: delete now
+- Class: A
+- What it is: `useAnnouncement` holds the text that a screen reader speaks in the library, with a mark that says whether it reports a failure. The mark is always `false`. It served the removed Read state, whose switch could report a failed save.
+- Places: 
+  - `web/src/kit/use-announcement.ts:5` (type `Announcement`): delete
+  - `web/src/kit/use-announcement.ts:8` (state): hold only the text, `useState("")`
+  - `web/src/kit/use-announcement.ts:11`: `setAnnouncement(text)`
+  - `web/src/kit/Announcement.tsx:2` (import of the type): delete
+  - `web/src/kit/Announcement.tsx:8` (properties): write them out, `Readonly<{ text: string; failed: boolean; messageId?: number | undefined }>`
+  - `web/src/app/LibraryScreen.tsx:56`: `<Announcement text={announcement} failed={false} />`
+- Proof: The hook is the only place that sets the state, both times with `false`, and it gives out only `announce(text)`. A search for `useAnnouncement` finds one user, `web/src/app/LibraryScreen.tsx:42`. Before 8a450418 (#1005, 2026-12-11) the hook also had `toggleRead`, which set `failed` after a refused save. That commit removed it and wrote the constant. The component `Announcement` keeps the property `failed` and its assertive half, because `web/src/base/use-form.ts:34` and `web/src/settings/ChoiceList.tsx:55` pass `true` through the field announcer. Tried in a copy with exactly these edits: typecheck and the linter pass.
+- Must keep working: After a Highlight is saved or removed in the Reader, the polite region (`output.vh` in `.frame`) holds the message. Check by hand, and with `test/highlight-note-box.test.ts` and `test/pasted-text-tabs.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 2
+
+(`R2-T10-5` is now part of R2-T05-2.)
+
+### R2-T05-3 The separate `vendor` file that stays in the browser's cache across releases
+- Verdict: my choice, delete now
+- Class: A
+- What it is: The build of the web app puts the packages of the first page into a file of their own. A browser that visited an earlier build can then use its copy again after an update. It serves no particular old build and reads no old form.
+- Places: 
+  - `vite.web.config.ts:66-71` (the group `vendor` in `codeSplitting.groups`): delete
+  - `vite.web.config.ts:65` (`priority: 2` of the group `zod`): can go as well, because it only puts `zod` before `vendor`. The group `zod` itself stays
+  - `docs/architecture/web-app.md:11` ("The `vendor` chunk holds ..."): delete the bullet
+- Proof: 10bee11d (#1157, 2026-12-24) added it to keep packages cached across releases, and the doc names no other reason. A search for `vendor` finds no test, size check or tool that knows the file. Tried in a copy: without the group the JavaScript that the first page loads is 260 KB compressed in place of 258 KB, in one file fewer. So a first visit gains nothing from the group. The gain between two builds is real: today the `vendor` file of 131 KB compressed keeps its name after a change of app code and is not loaded again, because files under `/assets` are cached for a year (`src/http/web-headers.ts:25`).
+- Must keep working: `pnpm run build:web`, and the first page loads. The group `shared` stays.
+- Step first: none
+- Goes with: none
+- You lose: About 131 KB more to load on the first visit after each update that changes only app code. My advice is to keep the group: it is a matter of speed in the normal update, costs six lines of build settings, and no code of the app knows an older build because of it.
+- Lines: 6 of the build settings, 1 of docs
+
+### R4-T05-1 The upload of the core test report after every passing run
+- Verdict: delete now
+- Class: A
+- What it is: Each of the four core test jobs uploads its JUnit report also when all tests passed. That was for `tools/test-weights.ts`, a deleted tool that split the tests by their measured times.
+- Places: 
+  - `.github/workflows/check.yml:62` (`if: always()`): change to `if: failure()`. The rest of the step (`:61`, `:63-68`) and the variable `THREADSIFT_JUNIT_DIR` (`:59-60`, `vitest.config.ts:8,27,29`) stay, because they make the report of a failed run
+- Proof: 4c81e6ad (#737, 2026-11-21) brought the report in, to attach it when the tests fail. 44c6f1dd (#1158, 2026-12-24) changed `failure()` to `always()` and gives the reason: "the JUnit timings upload on every run for tools/test-weights.ts". 157ee3cf (#1169, 2026-12-24) deleted that tool and the line in `docs/testing.md` that told a person to download the report. A search for `download-artifact`, `core-tests`, `core.xml` and `run download` finds no reader: the four downloads are all in `.github/workflows/release.yml` and take files of that workflow. A run that hits the time limit is cancelled, and `failure()` is then false, but Vitest writes the report only when the run ends, so such a run has none.
+- Must keep working: A failed core test leaves the artifact `core-tests-<shard>`. The browser smoke does it the same way (`.github/workflows/gate.yml:130-136`). This was not run, because it needs GitHub. `THREADSIFT_JUNIT_DIR=<folder> pnpm test` writes the same report on any computer.
+- Step first: none
+- Goes with: none
+- Lines: 0 whole lines, 1 condition
+
+### R5-T05-13 Focus on an unchecked radio button after an error
+- Verdict: delete now
+- Class: A
+- What it is: When a model choice has an error and no radio button is checked, the first one gets the focus. That served removed Providers, where a model was required and no button stood for "not set".
+- Places: 
+  - `web/src/settings/ChoiceList.tsx:42-47` (`checkedOrFirst`): delete, with one empty line
+  - `web/src/settings/ChoiceList.tsx:57` (in `useFocusOnError`): change to `list.current.querySelector<HTMLInputElement>("input:checked")?.focus();`
+- Proof: Before 6a584e54 (#1439, 2026-12-30), `useModelRows` added the button for "not set" only for Claude Code and Codex, and `modelRefusal` rejected an empty model for the other Providers. That commit removed those Providers. Today the model list always offers "not set", the listed models and "Other" (`web/src/settings/AiModelFields.tsx:91-98`), and its value always names one of them (`:106`, `:45`), so one button is always checked. A model that is no longer listed counts as typed, and its error goes to the text field (`:110-113`). The second list, Effort, never gets an error (`:151`). Tried in a copy: typecheck and the linter pass.
+- Must keep working: Save an empty custom choice, which fails at `web/src/settings/use-ai-form.ts:121-124`. The checked button for "not set" gets the focus and the error is spoken (`web/src/settings/ChoiceList.tsx:55`). With "Other", the text field gets the focus. Check by hand.
+- Step first: none
+- Goes with: none
+- Lines: 7
+
+### R5-T05-14 Two labels for an Item that is hidden but not being deleted right now
+- Verdict: delete now
+- Class: A
+- What it is: The web app marks an Item with a pending delete as "waiting", "sending" or "gone". Only the removed shelf above the library needed to tell "waiting" from "gone", because it sent the ids of pending deletes.
+- Places: 
+  - `web/src/store/deletions.ts:7` (`Hiding`): narrow to `"hidden" | "sending"`
+  - `web/src/store/deletions.ts:184` (in `publish`): `"waiting"` becomes `"hidden"`
+  - `web/src/store/deletions.ts:186` (in `publish`): `"gone"` becomes `"hidden"`
+  - `test/page-paste.test.ts:85`: expect `"hidden"`
+  - `test/delete-answers.test.ts:46-51`: after `undoWindowEnds()` assert `"sending"` for `other`, then wait for `"hidden"`. The checks of the stored rows stay
+  - `test/delete-answers.test.ts:63`: expect `"hidden"`
+  - `test/delete-answers.test.ts:81`: expect `"hidden"`
+- Proof: 0bc2eac0 (#1440, 2026-12-30) removed `deletingOf`, which picked the waiting ids for the shelf. In the audited commit only `web/src/paste/shown-face.ts:29-33` and `web/src/paste/use-page-paste.ts:34` look at the label, both for "sending". All other readers ask only whether the Item is in the list (`web/src/store/library.ts:78`, `web/src/store/use-deletion.ts:29`, `web/src/highlights/HighlightsBody.tsx:17`, `web/src/paste/use-paste.ts:130`, `web/src/reader/use-item-detail.ts:33-35`). The notices of a delete are a separate type and stay.
+- Must keep working: Undo shows the Item again, a delete under way hides the link to open the Item, and an Item that is missing stays hidden. Check with `pnpm test test/page-paste.test.ts test/delete-answers.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 0 whole lines, 1 label
+
+### R6-T05-4 Choice of the command in the test of the live deploy
+- Verdict: delete now
+- Class: A
+- What it is: The helper of this test takes a program and its arguments, so that it could run two deploy tools: the owner's Node tool `deploy-worker.ts` and the live demo's Bash script. Only the Bash script is left.
+- Places: 
+  - `test/live-deploy.test.ts:48-49` (parameters `command` and `args` of `deployed`): delete. `folder` and the options stay
+  - `test/live-deploy.test.ts:67` (`spawnSync(command, args, ...)`): pass `"bash", [join(REPOSITORY, "tools", "live-deploy.sh")]`
+  - `test/live-deploy.test.ts:118` (`live`): change `Parameters<typeof deployed>[3]` to `Parameters<typeof deployed>[1]`
+  - `test/live-deploy.test.ts:121` (`live`): call `deployed(folder.path, options)`
+- Proof: 8f0dcbec (#1154, 2026-12-24) introduced the choice for two tools. b51bfc0e (#1221, 2026-12-25) deleted the Node tool and all four calls that used it. The only caller left is `test/live-deploy.test.ts:121`. All failure cases vary the fake programs and the environment and run the same Bash command. Tried in a copy with exactly these edits: all 9 cases, typecheck and the linter pass.
+- Must keep working: The throwaway folder, the fake `pnpm`, `curl` and `sleep`, and every assertion. Check with `pnpm test test/live-deploy.test.ts` and `pnpm run typecheck`.
+- Step first: none
+- Goes with: none. It is independent of T05-9 and T05-10, which change other lines of the same file.
+- Lines: 2
+
+### T05-12 The image tags `1` and `1.4`: `tools/release-plan.ts:64-106`. A self-hoster chooses with t
+- Verdict: stays
+- The image tags `1` and `1.4`: `tools/release-plan.ts:64-106`. A self-hoster chooses with the tag how far his Instance updates by itself (`docs/guides/self-hosting.md:9`). The comparison for each line is needed when two releases overlap: a late v1.4.1 must move `1.4` but not `latest`.
+
+### R2-T05-4 The environment name `post-merge` of the live check: `.github/workflows/live-check.yml:14`
+- Verdict: stays
+- The environment name `post-merge` of the live check: `.github/workflows/live-check.yml:14`. The environment is in use and holds the secret of the check. Another name would change nothing else: tidying only.
+
+### R3-T05-1 The spelling `not_found_handling` in the web app doc: `docs/architecture/web-app.md:9`. Th
+- Verdict: stays
+- The spelling `not_found_handling` in the web app doc: `docs/architecture/web-app.md:9`. The rule is current, only the spelling is that of the former configuration file: tidying only.
+
+### R7-T05-1 The wording about docs-only changes: `docs/architecture/ci-releases-and-rollback.md:8`. Th
+- Verdict: stays
+- The wording about docs-only changes: `docs/architecture/ci-releases-and-rollback.md:8`. The job `docs` exists and is current (`.github/workflows/gate.yml:76-86`). `AGENTS.md:18` is only less exact: tidying only.
+
+### R7-T05-2 Text addresses in the record of the bot's requests: `test/bot-task-orders.ts:180`. The lin
+- Verdict: stays
+- Text addresses in the record of the bot's requests: `test/bot-task-orders.ts:180`. The line narrows the input of `Instance.fetch`, which accepts a request or a text (`test/instance.ts:173`). Without it the type check fails: tidying only.
+
+### R7-T05-3 The window height for a comment outside the Reader: `web/src/reader/comment-fold.ts:16`. B
+- Verdict: stays
+- The window height for a comment outside the Reader: `web/src/reader/comment-fold.ts:16`. By type the surrounding element can be missing, so another check would have to replace the value: tidying only.
+

@@ -1,0 +1,183 @@
+### S28-1 Reveal a row without focusing it
+- Kind: removal
+- The old list could scroll to an Item while leaving focus elsewhere. Its Attention.focus flag now only carries true.
+- Places: web/src/frame/use-list-actions.ts:48,143 (lostRow, tryAgain), web/src/frame/use-reader-controls.ts:65,80, web/src/store/use-attention.ts:6,24.
+- Proof: 5218ebc4 removed the false and conditional producers. Retry and Reader return (web/src/store/use-return-focus.ts:50) are the only non-null requests. Keep the query wait, reveal and link focus for every request.
+- Needs a step first: none
+
+### S28-2 Retry a row without a target
+- Kind: removal
+- The list retry callback can nominally focus a row but skip enqueueing it.
+- Places: web/src/frame/use-list-actions.ts:139-145 (tryAgain).
+- Proof: web/src/library/ItemRowParts.tsx:44-47,66-68 builds the button only for non-null retry and captures that same Item. Both possible values yield targets at web/src/paste/use-paste.ts:36-46. Narrow the button input or pass the resolved target. Keep the null case for Items without retry.
+- Needs a step first: none
+
+### S28-3 Filter dialog without a panel
+- Kind: removal
+- The nullable dialog prop allows a sort-only or empty sheet.
+- Places: web/src/frame/FilterDialog.tsx:16,46, web/src/library/LibraryFilters.tsx:28,36.
+- Proof: Highlights always supplies filtering (web/src/highlights/HighlightsTools.tsx:18-32,64). Library supplies loading choices while loading and real choices for positive counts (web/src/library/library-filtering.ts:15-17). Zero totals skip LibraryContents or suppress Tools on failure (web/src/library/use-library-view.ts:87, web/src/library/LibraryPage.tsx:40,57, web/src/library/ListTools.tsx:47-54). Null can reach JSX construction but cannot mount this dialog. Keep nullable rail filtering and independent sort visibility.
+- Needs a step first: none
+
+### S28-4 Empty library heading
+- Kind: removal
+- itemsHeadText has an unreachable zero-total return.
+- Places: web/src/frame/head-label.ts:73.
+- Proof: Only web/src/library/ListTools.tsx:46 calls it in the app, and only for a ready list. Ready counts come from that list (web/src/store/list-state.ts:84-85). A zero total makes the view empty and skips the parent at web/src/library/use-library-view.ts:87 and web/src/library/LibraryPage.tsx:57. Zero matches with a positive total still need the ordinary label.
+- Needs a step first: none
+
+### S28-5 Import text area styling
+- Kind: removal
+- Both .field-area alternatives survived the import box.
+- Places: web/src/frame/page-parts.css:57,70.
+- Proof: 623d12bd removed the field-area imp-box element. Those two selectors are the only remaining occurrences. Keep the field and input focus rules.
+- Needs a step first: none
+
+### S28-6 Retry button class override
+- Kind: removal
+- The old block button needed buttonClass to override the default.
+- Places: web/src/frame/RetryRegions.tsx:7,12,16,23,35,44,65,75.
+- Proof: 5218ebc4 replaced "btn btn-block" with "btn". web/src/reader/ReaderNotices.tsx:31,37 and web/src/reader/ReaderUnread.tsx:22 pass exactly the default. web/src/reader/HighlightList.tsx:106 and web/src/reader/ReaderNote.tsx:67,139 omit the prop. Keep the btn class and busy behavior.
+- Needs a step first: none
+
+### S28-7 Unused facet markers
+- Kind: removal
+- Tag and topic emit unused data-facet values.
+- Places: web/src/frame/FilterGroups.tsx:70,158.
+- Proof: The only readers match source specifically (web/src/library/library-layouts.css:71,76-77). Keep the source marker, the facet for heading text and the topic color attribute.
+- Needs a step first: none
+
+### S28-8 Page legend wrapping
+- Kind: removal
+- The legend arm no longer matches an element.
+- Places: web/src/frame/frame.css:246.
+- Proof: 5218ebc4 removed the scopes legend. The current web tree renders no legend, including RequiredLegend, which renders a paragraph at web/src/kit/FormField.tsx:197-198.
+- Needs a step first: none
+
+### S28-9 Page demo padding
+- Kind: removal
+- The .pg override of --frame-pad has no consumer inside a page.
+- Places: web/src/frame/frame.css:196.
+- Proof: 5218ebc4 removed page padding uses. The remaining reader is the demo notice at design/system/components.css:130. Its mounts are outside the page at web/src/app/Screen.tsx:69, in the Reader at web/src/reader/Reader.tsx:115 and web/src/reader/ReaderUnread.tsx:14, or in a Look panel at web/src/kit/PanelHead.tsx:13. Panels live in the masthead or Reader (web/src/frame/Masthead.tsx:34, web/src/reader/ReaderActions.tsx:83). Keep the global token.
+- Needs a step first: none
+
+### S28-10 Icon button padding exception
+- Kind: removal
+- The .btn-icon exclusion inside the door and non-settings pages is unused.
+- Places: web/src/frame/page-parts.css:51.
+- Proof: The three icon buttons are in the app message stack, paste box and Reader (web/src/app/MessageStack.tsx:62, web/src/paste/FileButton.tsx:30, web/src/reader/HighlightList.tsx:72). The page paste box is in the sibling masthead (web/src/frame/PageFrame.tsx:74-75), and the other paste boxes are in Library. Keep the quiet button exclusion.
+- Needs a step first: none
+
+### S28-11 Menu trigger defaults
+- Kind: removal
+- The missing-class path and explicit undefined label allowance are unused.
+- Places: web/src/frame/Menu.tsx:100,104-105.
+- Proof: web/src/frame/PagesMenu.tsx:14 supplies a class and constant label. web/src/reader/ReaderMore.tsx:31 supplies a class and omits the label. f83b25e0 removed the conditional label that passed undefined. Require the class and keep the label optional.
+- Needs a step first: none
+
+### S28-12 Omitted menu link state
+- Kind: removal
+- MenuLink.current permits omission as well as an explicit undefined value.
+- Places: web/src/frame/Menu.tsx:136.
+- Proof: The sole use at web/src/frame/PagesMenu.tsx:20 always passes currentOf(page). Keep all three results at web/src/frame/PrimaryNav.tsx:13-15, including undefined for a different page. Only the optional property marker is unused.
+- Needs a step first: none
+
+### S28-13 Missing masthead children
+- Kind: removal
+- The default for an omitted child is dead.
+- Places: web/src/frame/Masthead.tsx:16-17.
+- Proof: web/src/library/LoadingLibrary.tsx:10, web/src/library/LibraryMasthead.tsx:13-18 and web/src/frame/PageFrame.tsx:74 all pass an element or explicit null. Null never uses the default.
+- Needs a step first: none
+
+### S28-14 Session check answering loading
+- Kind: removal
+- The answer event admits the local loading state.
+- Places: web/src/data/session-state.ts:25 (SessionEvent), :33 (UNREACHABLE annotation).
+- Proof: The only producer awaits a parsed Session or returns unreachable at web/src/app/use-session-view.ts:21-28,45-51. The response union at src/core/contract/access-wire.ts:20 excludes loading. Narrow only the answer type. Startup and authentication transitions still set loading locally.
+- Needs a step first: none
+
+### S28-15 Extra conflict data forwarded to the Reader
+- Kind: removal
+- The web delete adapter spreads the conflict error and entire Highlight into its internal result.
+- Places: web/src/data/keeping-api.ts:58,74 (DropResult, dropHighlight).
+- Proof: The sole consumer at web/src/reader/Highlights.tsx:141-171 uses only the changed Highlight's id and note. Even the error string is copied despite being absent from the declared result type. Project just the required fields after validation. Keep the server response and conflict validation for API callers.
+- Needs a step first: none
+
+### S28-16 Empty masthead measurement
+- Kind: removal
+- overflows treats an empty bar as fitting.
+- Places: web/src/frame/use-masthead-fit.ts:11-13.
+- Proof: The only observed node at web/src/frame/Masthead.tsx:21,28-39 always ends with the unconditional .mh-end div. Even a visitor without menu or Look controls has that div. The hook measures after commit and disconnects on cleanup (web/src/frame/use-masthead-fit.ts:24-59). Measure the existing end ref directly while mounted.
+- Needs a step first: none
+
+### S28-17 Wide Gallery heading accent
+- Kind: removal
+- The wide non-settings heading assigns an accent for a link it cannot contain, then resets it on notices.
+- Places: web/src/frame/frame.css:306,339-341.
+- Proof: Only narrow Settings passes a back link (web/src/settings/SettingsPage.tsx:25-33). Other heads contain just the title, whose focus outline is suppressed (web/src/frame/PageFrame.tsx:28-37, web/src/frame/frame.css:221-223). The link and focus outline use the accent at design/system/components.css:15,91. Keep the container sizing and narrow Settings link contrast.
+- Needs a step first: none
+
+### S28-18 Remembering readiness across database changes
+- Kind: unsure
+- useShownLook keeps a mounted page visible if Look becomes unready again.
+- Places: web/src/frame/PageFrame.tsx:41-47,68-70.
+- Proof: c93c3c4e introduced the latch with per-database readiness. Since 5218ebc4 readiness depends on sign-in and startup alone (web/src/look/use-instance-look.ts:12-14,38-40,50). Ordinary owner database changes cannot reset it. A demo-to-owner session change with the same database and page still mounted could matter (src/features/access/http/access-routes.ts:86, web/src/data/session-state.ts:69-76, web/src/app/Screen.tsx:71).
+- Needs a step first: establish whether switching demo mode can yield a signed-in session in the same mounted Highlights page. Keep the initial readiness gate.
+
+## Looked old but stays
+- web/src/data/reset-retry.ts:49-63,73,88 handles current Cloudflare secret propagation and cancellation. Configured reset and activation opt in at web/src/access/use-configured-reset.ts:61 and web/src/access/ResetScreen.tsx:81.
+- web/src/data/session-state.ts:43-88,111 guards overlapping session reads, Restore adoption and a late sign-out after another login (web/src/app/use-session-view.ts:59-63,150-165).
+- web/src/data/keeping-api.ts:45-51,71-75,99,125-130 handles current mismatches, repeat deletes and conflicting writes (src/features/item/http/highlight-routes.ts:117-124,141-149,173 and src/features/item/http/note-routes.ts:43-48).
+- web/src/frame/FilterChips.tsx:11 can show an unmatched tag or topic from a current URL (web/src/base/filters.ts:87-104).
+- web/src/frame/SourceSign.tsx:9 distinguishes article and other, both current sources at src/core/contract/item-contract.ts:1.
+- web/src/frame/head-label.ts:105 still clears the Highlights announcement for zero totals since web/src/highlights/HighlightsMain.tsx:29-35 stays mounted.
+- web/src/highlights/HighlightEntry.tsx:26-39 reflects current lost passages and optional notes (src/features/item/core/highlights-page.ts:86-87).
+- web/src/highlights/HighlightsBody.tsx:15-22 can hide pending deletions after navigation because web/src/app/LibraryScreen.tsx:48-56 keeps the store above the page.
+- web/src/highlights/HighlightGroups.tsx:17 uses the neutral Marker stroke for missing topic colors (design/system/styles/marker.css:183, web/src/highlights/highlights-page.css:117-120).
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/data/keeping-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/reset-retry.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/session-state.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/setting-save.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/FilterChips.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/FilterDialog.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/FilterGroups.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/FilterRow.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/Filters.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/Ghosts.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/ItemArt.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/ListParts.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/LoadingFilters.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/Masthead.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/Menu.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/MoreTopics.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/PageFrame.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/PagesMenu.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/PrimaryNav.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/RetryRegions.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/SharedItem.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/SignOut.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/SourceLogo.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/SourceMark.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/SourceSign.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/TopicLink.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/Unreachable.tsx
+- read ~/.cache/threadsift-compat/src/web/src/frame/frame.css
+- read ~/.cache/threadsift-compat/src/web/src/frame/head-label.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/loading-filtering.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/page-parts.css
+- read ~/.cache/threadsift-compat/src/web/src/frame/page.css
+- read ~/.cache/threadsift-compat/src/web/src/frame/screens.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/shell-context.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/style-parts.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-list-actions.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-masthead-fit.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-off-choice.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-reader-controls.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-sign-out.ts
+- read ~/.cache/threadsift-compat/src/web/src/highlights/HighlightEntry.tsx
+- read ~/.cache/threadsift-compat/src/web/src/highlights/HighlightGroups.tsx
+- read ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsBody.tsx
+- read ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsList.tsx
+- read ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsMain.tsx

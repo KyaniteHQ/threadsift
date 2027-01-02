@@ -1,0 +1,93 @@
+# Y50
+
+### Y50-1 Migration 0007 (agent change)
+- Kind: removal
+- What / which older thing it serves: one link of the migration chain. Apart from two ADD COLUMN statements it only converts the data of a database made before #1449 (fc8e5564, 30 December 2026).
+- Places: `migrations/0007_agent_change.sql:1` (refuses while a Restore is unfinished), `:3` (fails running, ready and open Exports as `replaced`), `:5` (empties `library_changes`), `:7` (closes the Export jobs), `:13` (renames the token scope `digest` to `change`). Kept alive by `test/change-scope-migration.test.ts:9` and the entry in `migrations/meta/_journal.json:58`.
+- Proof: on an empty database lines 1, 3, 5, 7 and 13 touch no row. `SCOPES` in `src/core/contract/agent-token-contract.ts:5` has no `digest`, so nothing of today's build writes the form that line 13 rewrites. The columns of lines 9 and 11 stay, inside the new baseline: `tidyings.caller` is NULL for a tidying by the AI task (`src/features/catalog/core/tidy-kind.ts:139`), and an undo reads `tidied_items.title` (`src/features/catalog/core/tidyings.ts:65`). The runner `applyMigrations` (`src/targets/node/database.ts:49`) stays.
+- Needs a step first: every Instance has to run this migration before the chain becomes one baseline. Its migration records are then rewritten, and a fresh Export is taken and restored as a test (roadmap item 1).
+
+### Y50-2 Impeccable exemption for a blockquote rule that is gone
+- Kind: removal
+- What / which older thing it serves: the `side-tab` exemption for `design/system/components.css` excuses the `.md blockquote` quote bar of the look before #1140.
+- Places: `.impeccable/config.json:14-20`
+- Proof: `components.css` holds no `.md` rule. Commit 5218ebc4 (24 December 2026) removed `.md blockquote { ... border-inline-start ... }` from it. The present rule is in `web/src/reader/post-text.css:70` and draws no bar. No `border-left` or `border-inline-start` is left in `design/` or `web/src`. The second exemption (`cream-palette`, Sepia) is still current.
+- Needs a step first: none
+
+### Y50-3 Attribute `data-sort`
+- Kind: removal
+- What / which older thing it serves: the app's root carries the sort order as `data-sort`. No older reader was found either: it came with the sort orders in 8a450418 and seems to exist only because each settings row must name an attribute.
+- Places: `design/system/settings-table.ts:52` (`SORT.attribute`), written by `rootAttributes` in `design/system/settings.ts:75`, named in the comment `design/system/tokens.css:4`
+- Proof: a search of the whole tree for `data-sort` finds only the table row and that comment: no CSS selector, script, test or smoke check. `SORT` has no `onPage`, so neither `usePageAttributes` (`web/src/look/use-settings.ts:48`) nor the theme script (`tools/theme-script.ts:9`) uses its attribute. The setting itself stays. `attribute` is required in `Row` (`design/system/settings-table.ts:16`), so it becomes optional or `rootAttributes` goes over `LOOK_ROWS`.
+- Needs a step first: none
+
+### Y50-4 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: a Grok Bot whose files are newer than the release this Instance expects, so an older Instance beside a newer bot. It serves no particular old version.
+- Places: `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, `web/src/settings/bot-update-text.ts:19` and `:44`, the word `ahead` in `VIEW_TEXT` (`src/features/ai/http/bot-install-routes.ts:36`), `test/bot-install.test.ts:57`. The bot's own half is the word `older` in `bot/scripts/threadsift.sh` (`told_once older`, notices at `:409`, `:806`, `:828`) and in `bot/skills/threadsift/SKILL.md:43`.
+- Proof: with today's build of every part the bot reports the expected release or, during a normal update, an older one. A higher number needs an Instance that was rolled back, or a bot set up from a later template. What he loses: after such a rollback Settings would say `waits` ("It will update on its next task"), which is then wrong. The rule that the bot never installs an older release is a separate check in the script and stays. `releaseNumber` also stays, because `bot-release-wake.ts` uses it.
+- Needs a step first: none for the Instance half; the bot half needs a bot release
+
+### Y50-5 Bookmark window at an Import cursor's address, and the reserved name
+- Kind: unsure
+- What / which older thing it serves: the window was once a row among the Import cursors, named `x-bookmarks-marker`. Since b18827cf (20 December 2026, "keep the bookmark window in a table of its own") it has its own table, but it kept the address, the field name `cursor` and a reserved Import name.
+- Places: `src/features/paste/http/bookmark-window-route.ts:22` (`PATH`), `:71` (the text "bookmark marker"), `src/core/contract/import-contract.ts:9` (`BOOKMARK_IMPORT`) and `:17-19` (the refusal of the name)
+- Proof: today's bot script calls this address (`bot/scripts/threadsift.sh:35-36`), so the route is in use and is no leftover. What looks left over is the shape: the refusal is needed only because the window shares `/api/imports/{name}` with the cursors. With an address of its own, the refusal and the constant would have no purpose. Not established: whether the owner counts an address in current use as burden.
+- Needs a step first: if changed, a bot release with the new address, installed in the same step
+
+## Looked old but stays
+- `src/targets/node/database.ts:49` `applyMigrations`: the runner, which the brief keeps.
+- `src/targets/node/database.ts:167` the refusal of `get`: refuses a misuse by today's code and serves no older build.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:126` `coalesce(sentAt, now)`: the bot can report an error before `sendBotTask` has recorded the send.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:220` second branch of `expireAiTasks`: ends bot tasks with a job, and answered tasks, that nothing finished within a day.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:143` `keeping` and `release-wake`: leaving Grok Bot as Provider keeps the X reads and the wake for a release.
+- `src/core/contract/bot-install-contract.ts:53-58` `unreported`, `waits`, `skill-waits`, `refused`: states of a normal bot install and update.
+- `src/http/route-input.ts:22` `?? ""`: an owner call without the library header is refused, not served.
+- `src/features/item/core/search-link.ts:37` `holdsNoRow`: a repeated paste meets an Item that already has its search parts.
+- `src/features/item-note/core/plan-source.ts:100` null Digest: an Item without a Digest is current.
+- `web/src/app/lazy-pages.tsx:12` `once` and its `ModuleUnavailable`: a code chunk can also fail to load on a broken network.
+- `design/system/settings-table.ts:18` `look`: read by the reset in `web/src/look/use-settings.ts:136`.
+- `test/name-identity.test.ts:53` "a later Unicode release": the runtime's Unicode data can change under the same build, for example on Cloudflare.
+- `src/core/contract/reader-url.ts:13` `STORED_PICTURE_TEXT`: current text of a stored picture in a Highlight.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/web/src/library/waiting-links.css
+- read: ~/.cache/threadsift-compat/src/tools/checks/check.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/LICENSE
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-publish.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/search-link.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/http/bookmark-window-route.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item-note/core/plan-source.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/use-flow.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/github-owners.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-worker.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/writes/tested-findings.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/use-github-form.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/http/open-item-route.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/reader-url.ts
+- read: ~/.cache/threadsift-compat/src/.impeccable/config.json
+- read: ~/.cache/threadsift-compat/src/src/core/library-hold/change.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/address-check.ts
+- read: ~/.cache/threadsift-compat/src/test/waiting-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/shared-link.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/SetupScreen.tsx
+- read: ~/.cache/threadsift-compat/src/test/fetchers/private-host.mts
+- read: ~/.cache/threadsift-compat/src/test/instance-session.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/panel-dismissal.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/topic-list-contract.ts
+- read: ~/.cache/threadsift-compat/src/src/features/source/core/comment-filter.ts
+- read: ~/.cache/threadsift-compat/src/test/name-identity.test.ts
+- read: ~/.cache/threadsift-compat/src/test/lint-cases.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/place-popover.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/bot-install-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/remove-and-refocus.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/use-hidden.ts
+- read: ~/.cache/threadsift-compat/src/design/system/settings-table.ts
+- read: ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-lifecycle.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/lazy-pages.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/digest/core/digest-writes.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/save-request.ts
+- read: ~/.cache/threadsift-compat/src/test/sign-out-forgets.test.ts
+- read: ~/.cache/threadsift-compat/src/migrations/0007_agent_change.sql
+- read: ~/.cache/threadsift-compat/src/src/targets/node/database.ts
+- read: ~/.cache/threadsift-compat/src/src/http/route-input.ts

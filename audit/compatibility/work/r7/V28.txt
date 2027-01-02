@@ -1,0 +1,164 @@
+### V28-1 Daily copy upgrade and populated database test
+- Kind: removal
+- Fold the three columns, CHECK and two-kind unique index into the baseline. Retire the separate upgrade and the fixture carrying an Export and queued job through it.
+- Places: `migrations/0001_daily_copy.sql:1-5`, `test/daily-copy-races.test.ts:221-247` and migration-specific imports at 2-4.
+- Proof: Only the prior schema needs the old index dropped and columns added. Keep both conflict assertions and invalid copy rejection at 248-258 against the new baseline. Keep the migration runner.
+- Needs a step first: Back up each Instance, settle or cancel active runs and jobs, convert databases and reconcile migration ledgers once with owner approval. Verify a fresh Export restores before retiring earlier backups (`roadmap.md:7`).
+
+### V28-2 Inline CHECK for adding a column
+- Kind: unsure
+- The custom type embeds a multi-column CHECK in the added column.
+- Places: `src/core/schema/export-tables.ts:4,16-23,45-48`, `migrations/0001_daily_copy.sql:4`.
+- Proof: Commit 51d299ff added the type and ALTER together. The same schema uses a table check for state. A baseline could do likewise for copies, but I could not confirm whether the generator still needs the custom type.
+- Needs a step first: Verify generated SQL, null coupling, allowed states and constraint name with V28-1.
+
+### V28-3 Automatic fresh copy on layout change
+- Kind: removal, my choice
+- Remove the build hash as a scheduling key. This loses immediate replacement of a recently successful but newly incompatible zip after an update.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-18` currentLayout, `src/features/backup/core/daily-copy.ts:69-89` dueCondition and startDueCopy, `src/core/export-runs/export-state.ts:43,70-75,112-116`, `src/core/schema/export-tables.ts:44`, `src/features/backup/core/daily-copy-status.ts:44`, `test/daily-copy-races.test.ts:114,159-185`.
+- Proof: All hash inputs are fixed within one build (`src/features/backup/core/export-format.ts:137-141`, 51d299ff). Keep a current-library flag. Restore clears it so the previous library neither delays a copy nor appears as last good (`src/features/backup/core/restore-start-clearing.ts:19-20`). Keep bucket comparison and Restore tests.
+- Needs a step first: End old runs, mark incompatible and pre-Restore copies noncurrent, preserve retention and deletion records, and explicitly take and verify a fresh copy after incompatible updates.
+
+### V28-4 Resume a copy under a different build
+- Kind: removal
+- Drop the fingerprint comparison on each job and the test changing the fingerprint between attempts.
+- Places: `src/features/backup/core/daily-copy-rules.ts:30-38` runWithCopyCheck, `src/features/backup/core/export-job.ts:95-100`, `test/daily-copy-races.test.ts:187-203`.
+- Proof: Only a different build or the fixture produces a different nonempty hash. Restore cancels active copies in the batch that clears the field. Keep refusing a disabled or different bucket after configuration changes and keep “replaced” for that case (`test/daily-copy.test.ts:105-124`).
+- Needs a step first: Finish or cancel pending copies and jobs before switching builds. Retain cleanup for late uploads.
+
+### V28-5 Old Worker starting and completing copies against migrated D1
+- Kind: removal
+- Remove the two deploy overlap conditions and the test migrating under a held PUT. During overlap an old Worker could otherwise publish an incompatible copy as good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:4,10-14` DATABASE_IS_OF_THIS_BUILD, `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48-49`, `test/daily-copy-races.test.ts:205-218`.
+- Proof: Both targets apply migrations before normal work (`src/targets/node/database.ts:50-70`, `src/targets/worker/migrate.ts:22-46`). The test injects a future migration. Preserve refusal of incompatible databases and Restore inputs. Keep the upload row, state and claim guards for races. The rebuild's “replaced” write cannot change a row already ended by Restore or withdrawal.
+- Needs a step first: Quiesce requests, ticks, consumers and uploads before migration. Verify the ledger matches and admit only the new build afterwards.
+
+### V28-6 Missing completion time on a good copy
+- Kind: removal
+- Drop the fallback to creation time for lastGood.
+- Places: `src/features/backup/core/daily-copy-status.ts:56`.
+- Proof: exportAdvanced sets ready and finishedAt atomically. Upload requires ready and copyStored preserves finishedAt (`src/core/export-runs/export-state.ts:92-97,133-143`, `src/features/backup/core/copy-upload.ts:48`). Reject inconsistent good rows and retain nullable times for running rows.
+- Needs a step first: Check existing good rows for missing timestamps and reconcile any found.
+
+### V28-7 Null address during bucket cleanup
+- Kind: removal
+- The branch skipping DELETE yet marking removal cannot run on a selected row.
+- Places: `src/features/backup/core/daily-copy.ts:40,51-63`.
+- Proof: inBucket compares a substring of the URL with a non-null prefix (`src/features/backup/core/daily-copy-rules.ts:20-22`). A null URL cannot satisfy it. The CHECK independently requires a URL for both selected states. Narrow the selected type and keep deletion before marking.
+- Needs a step first: none.
+
+### V28-8 Weaker checkpoint fallbacks
+- Kind: removal
+- Drop the id-only alternative in atParts and the held-only alternative after constructing quiet.
+- Places: `src/features/backup/core/export-checkpoint.ts:12-19,30-39`.
+- Proof: Drizzle and returns undefined for no defined conditions. Here three eq expressions and then two existence predicates are always supplied. Preserve all predicates and the explicit quietAfter-null path for intermediate slices.
+- Needs a step first: none.
+
+### V28-9 Column-style live Export conflict
+- Kind: unsure
+- The second regex alternative accepts any uniqueness error naming an exports column.
+- Places: `src/features/backup/core/export-start.ts:10,38` ONE_LIVE_EXPORT.
+- Proof: The key is an expression (`src/core/schema/export-tables.ts:49-51`) and SQLite names its index (`test/daily-copy-races.test.ts:251`). The insert generates its own id. Even 706087d0 used an expression. I could not verify the exact D1 error.
+- Needs a step first: Confirm concurrent starts on D1 report the named index before narrowing the regex. Keep the 409 for actual contention.
+
+### V28-10 Empty substitute for the Export batch
+- Kind: removal
+- Remove the three synthetic empty arrays on null. Keep rejection of a batch missing required rows.
+- Places: `src/features/backup/core/export-start.ts:24-32`.
+- Proof: This call omits the optional write condition. Only a write guard refusal returns null, and this batch inserts just the Restore guard, whose refusal goes to whileOpen (`src/core/library-hold/restore-hold.ts:48-76`, `src/core/kernel/guards.ts:97-99`). The Export writes and openingRunJob add no write guard.
+- Needs a step first: none.
+
+### V28-11 Successful no-op for a missing Export
+- Kind: removal
+- Replace the missing-parent success path with an invariant check.
+- Places: `src/features/backup/core/export-job.ts:89-91`.
+- Proof: openingRunJob selects from the run, and the job has a foreign key with cascading deletion (`src/core/jobs/job-rows.ts:165-181`, `src/core/schema/job-tables.ts:53`). Even cleanup updates the row to expired (`src/core/export-runs/export-state.ts:165-176`). A stale claim can see an ended row, so keep the state check at 103.
+- Needs a step first: Check for orphan jobs and reconcile any before resuming the queue.
+
+### V28-12 Impossible bot refusal report
+- Kind: removal
+- Replace the fixture where the bot says it refused its installed version. Adjust the six-report label if dropping that row.
+- Places: `test/bot-install.test.ts:48,55`.
+- Proof: The script clears exactly that value before serializing the report (`bot/scripts/threadsift.sh:478-481,588-589`). A distinct refused release other than expected still tests that a stale refusal does not block a newer update (`src/features/ai/core/bot-install.ts:44-46`).
+- Needs a step first: none.
+
+### V28-13 Unused X verification fixture options
+- Kind: removal
+- Remove the reply text override and nullable reported count override. Keep the literal reply text and replies.length.
+- Places: `test/x-verify.test.ts:14,18,24,31`.
+- Proof: Commit 28bc8046 removed callers supplying custom text and counts. Both helpers are file-local and all remaining calls at 38 and 81-88 omit both overrides.
+- Needs a step first: none.
+
+### V28-14 Duplicate empty X answer defaults
+- Kind: removal
+- Drop the omitted-answers variants on xAnswering and checkedByX.
+- Places: `test/x-check-fixtures.ts:56,112,118,121-122`.
+- Proof: checkedInstance supplies its own default and forwards it. The other callers pass answers explicitly (`test/x-daily-check.test.ts:33`, `test/x-withdraw-marks.test.ts:282`). Preserve the outer default and individual optional response fields.
+- Needs a step first: none.
+
+### V28-15 Unreachable X verification assertion paths
+- Kind: removal
+- Drop the null alternative after asserting asking and the early return after asserting ready.
+- Places: `test/x-verify.test.ts:47-48,63-65`.
+- Proof: Both strict assertions throw on mismatch. The same local result is read again immediately with no intervening mutation (`src/features/x/core/x-verify-state.ts:91-111`). Keep both state assertions and all payload checks.
+- Needs a step first: none.
+
+### V28-16 Empty strings for missing regex samples
+- Kind: removal
+- Remove both empty-string alternatives for short and long samples.
+- Places: `test/linear-text.test.ts:221,246-251`.
+- Proof: The fixed pair of sizes is mapped to two template strings. Neither element can be missing. Preserve both measurements.
+- Needs a step first: none.
+
+### V28-17 Automatic Worker rollback tests
+- Kind: removal, my choice
+- The rollback simulator and assertions require the previous Worker to take traffic again after failed deployment. Removing that mechanism loses automatic recovery even for a code-only failure.
+- Places: `test/live-deploy.test.ts:12-14,18-32,45,53-55,74,78,88-90,124-177`.
+- Proof: The cases implement a general return to a previous build (`tools/live-deploy.sh:68-94`). Keep build, database, migration, publication and health checks, including detecting a failed deploy after publication. If rollback stays, retain all safeguards against crossing migrations or undoing someone else's deployment.
+- Needs a step first: Arrange to stop traffic and deploy a corrected compatible build on failure before retiring the rollback path.
+
+## Looked old but stays
+- `test/bot-install.test.ts:52-57,80-96` tests the normal updater, including numeric ordering across digit widths and token replacement. The v9 example tests comparison, with no v9-specific reader. The script still uses this route at `bot/scripts/threadsift.sh:42`.
+- `test/x-settings.test.ts:27-60` and `test/x-check-fixtures.ts:128` protect same-build concurrent edits. Missing previous limits are rejected.
+- `test/lost-answers.test.ts:34-112`, `test/token-budget-settings.test.ts:10` and `test/digest-withdrawn-wait.test.ts:24` cover current network, session and withdrawal races.
+- `test/item-file-places.test.ts:71-120` and `test/node-file-cut.test.ts:69-98` distinguish restored, newly saved, abandoned and interrupted writes in one build.
+- `src/core/schema/export-tables.ts:52` exports_state serves running-state trigger probes and cleanup (`src/features/backup/core/library-change-triggers.ts:7`, `src/core/export-runs/export-removal.ts:55-69`).
+- `src/features/backup/core/copy-bucket.ts:80-90` and `src/core/export-runs/export-state.ts:147-162` handle lost PUT replies and late uploads after deletion (`test/daily-copy-races.test.ts:43-85`).
+- `src/features/backup/core/export-run.ts:34-36,117-119` and `src/features/backup/core/copy-upload.ts:25-29` refuse inconsistent completed archives. A running tally legitimately starts empty.
+- `src/core/contract/export-contract.ts:152-179` carries progress, limits, warnings and ids consumed by `web/src/settings/ExportForm.tsx:41-82`, `web/src/settings/export-text.ts:126-157` and `web/src/settings/use-backup.ts:84-119`.
+
+## Files
+- read `~/.cache/threadsift-compat/src/test/bot-install.test.ts`
+- read `~/.cache/threadsift-compat/src/test/digest-withdrawn-wait.test.ts`
+- read `~/.cache/threadsift-compat/src/test/item-file-places.test.ts`
+- read `~/.cache/threadsift-compat/src/test/linear-text.test.ts`
+- read `~/.cache/threadsift-compat/src/test/live-deploy.test.ts`
+- read `~/.cache/threadsift-compat/src/test/lost-answers.test.ts`
+- read `~/.cache/threadsift-compat/src/test/markdown-tree.test.ts`
+- read `~/.cache/threadsift-compat/src/test/node-file-cut.test.ts`
+- read `~/.cache/threadsift-compat/src/test/token-budget-settings.test.ts`
+- read `~/.cache/threadsift-compat/src/test/typing.ts`
+- read `~/.cache/threadsift-compat/src/test/x-check-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/x-daily-check.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-settings.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-verify.test.ts`
+- read `~/.cache/threadsift-compat/src/migrations/0001_daily_copy.sql`
+- read `~/.cache/threadsift-compat/src/src/core/contract/daily-copy-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/export-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/export-runs/export-state.ts`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/database.ts`
+- read `~/.cache/threadsift-compat/src/src/core/schema/export-tables.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/copy-bucket.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/copy-upload.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-rules.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-status.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-checkpoint.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-job.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-run.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-start.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/http/daily-copy-route.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/shared/copy-destination.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/shared/public-origin.ts`
+- read `~/.cache/threadsift-compat/src/test/copy-bucket-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/daily-copy-races.test.ts`

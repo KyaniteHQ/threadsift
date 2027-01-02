@@ -1,0 +1,72 @@
+<!-- nearest known entries: T06-4, T04-6, T06-1, T04-7; places not in those: test/restore-lifecycle.test.ts:67; places in no known entry at all: test/restore-lifecycle.test.ts:67 -->
+### H06-3 Undo of a Restore that never wrote
+- Kind: removal
+- Drop successful undo for wrote=false and cancelUnwritten from cancel-failed. Keep the retry of a failed undo with writes.
+- Places: `src/features/backup/core/restore-undo.ts:48` undoUnit, `src/features/backup/core/restore-lifecycle.ts:16,27-30` STOPPABLE, `test/restore-lifecycle.test.ts:51,67,159,213`.
+- Proof: 1a57abff kept the shortcut for previously queued work. Now `src/features/backup/core/restore-cancel.ts:74-76` cancels unwritten runs directly. The guarded transitions at `src/features/backup/core/restore-lifecycle.ts:177-187,228` require wrote=1 to start undo, never clear it, and only undo can enter cancel-failed. Correct fixtures that stage these phases without writes.
+- Needs a step first: Finish old cancellations and check persisted states. Enforce the invariant or reject impossible states before deletion. Simply falling through could erase a library.
+
+<!-- nearest known entries: T06-2, T07-4, T06-1, R6-T25-4; places not in those: test/restore-steps.test.ts:85-107; places in no known entry at all: test/restore-steps.test.ts:85 -->
+### H07-9 Mid-job migration tracking
+- Kind: removal
+- Remove the extra migration read after each saved Restore unit and cache invalidation for a different migration within one job.
+- Places: src/features/backup/core/restore-job.ts:45-58,77-89,135, src/features/backup/core/restore-check-unit.ts:49-67, docs/architecture/export-backup-and-restore.md:37, test/restore-steps.test.ts:85-107.
+- Proof: a155b0fb explicitly retained the between-unit deployment check. One job caches the same opened zip and cannot change its own build. Only an external migration changes the cache key. Keep validation when opening the zip, retry on a failed read, the run and claim checks, and undo without the uploaded parts.
+- Needs a step first: Finish or cancel Restores and stop old runners before migration, including scheduled and queue work. Otherwise an old job could continue writing into changed tables.
+
+<!-- nearest known entries: T06-1, T07-4, T07-6, T06-2; places not in those: src/features/backup/core/restore-phase.ts:38-49, test/restore-steps.test.ts:85-108; places in no known entry at all: src/features/backup/core/restore-phase.ts:38, test/restore-steps.test.ts:85 -->
+### H09-5 Switching builds during Restore
+- Kind: removal
+- Remove the migration-sensitive cache invalidation, repeated migration reads solely to detect a switch and the special post-check refusal transition for other-release and other-build.
+- Places: `src/features/backup/core/restore-job.ts:45-58` standingReads, `src/features/backup/core/restore-check-unit.ts:49-65,106-119` verifiedRelease, `src/features/backup/core/restore-phase.ts:14-22,38-49` afterRelease, `test/restore-steps.test.ts:85-108`, `test/restore-object-recovery.test.ts:70`, `docs/architecture/export-backup-and-restore.md:36-38`.
+- Proof: 5de583c0 and 861bee23 cover a release changing underneath the run. Parts can be selected only while uploading (`src/features/backup/core/restore-lifecycle.ts:110-120`). After check the same pinned manifest cannot newly disagree with an unchanged build under normal writes. Keep directory and manifest validation, initial rejection at `src/features/backup/core/restore-check.ts:50-55` and `src/features/backup/core/restore-check-unit.ts:32,122`, and fail closed on later damage through the retry/pause path. Keep cancellation coverage independent of the injected change.
+- Needs a step first: finish or cancel all Restores including undo on their original builds. Stop old workers and delivery during conversion and prevent deploy overlap or a new worker could continue a partially written Restore with a different layout.
+
+<!-- nearest known entries: T06-1, T04-6, T06-4, T07-6; places not in those: none; places in no known entry at all: none -->
+### H09-6 Failed Restore holding a written library
+- Kind: removal
+- Remove the failed-and-wrote exception from library holds, undo eligibility and baseline migration guards together with H09-5.
+- Places: `src/core/library-hold/restore-hold.ts:20` HOLDS_LIBRARY, `src/features/backup/core/restore-lifecycle.ts:16,181-191` STOPPABLE, `test/restore-holding.test.ts:10`, `test/restore-fixtures.ts:211`, `test/restore-lifecycle.test.ts:51,164,304`, `test/migration-fixtures.ts:70`.
+- Proof: libraryWritten at `src/features/backup/core/restore-records.ts:117` occurs after check. The refuse move at `src/features/backup/core/restore-check-unit.ts:93,116` only reaches a written run via H09-5. Exhausted retries pause or fail cancellation. Keep wrote, failed before writes, paused, cancel-failed and undo after writes.
+- Needs a step first: resolve every existing written failure by undo before conversion. Remove the post-check producer first and ensure later damage still holds the library.
+
+<!-- nearest known entries: T06-3, T09-2, T01-1, T10-13; places not in those: migrations/0007_agent_change.sql:1-7; places in no known entry at all: migrations/0007_agent_change.sql:1 -->
+### H12-2 Cross-build Export and Restore transitions
+- Kind: removal
+- Retire the migration prelude and instructions to copy it.
+- Places: `migrations/0007_agent_change.sql:1-7`, `migrations/0008_highlight_note.sql:1-7`, `docs/architecture/database-and-search.md:34`, `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: A fresh baseline cannot encounter an earlier Restore, fail open Exports as replaced, clear earlier library changes or close their jobs. Keep same-build holds, cleanup and refusal of incompatible archives.
+- Needs a step first: On the matching build finish or cancel unfinished Restores including the latest failed one that wrote rows. Finish or retire pending Exports, uploads and jobs before conversion. Enforce this offline while both targets are quiescent.
+
+<!-- nearest known entries: T06-3, T02-4, T09-2, R6-T10-102; places not in those: migrations/0006_tidy.sql:1-38, test/tidy-migration.test.ts:16-60; places in no known entry at all: migrations/0006_tidy.sql:1 -->
+### Q12-3 Pre-Tidy jobs
+- Kind: removal
+- Drop the pre-0006 jobs rebuild fixture including the old bot wait and migration-specific Export and Restore guards.
+- Places: `test/tidy-migration.test.ts:16-60`, `migrations/0006_tidy.sql:1-38`.
+- Proof: No jobs precede table creation on a fresh install. Even the wait reason at line 26 is now grok-bot (`src/core/contract/job-contract.ts:60`). Sequence preservation here tests copying a populated table.
+- Needs a step first: baseline step.
+
+<!-- nearest known entries: T06-2, T06-1, T07-4, R6-T25-4; places not in those: none; places in no known entry at all: none -->
+### Q2-29 Mid-job migration changes
+- Kind: removal
+- Drop re-reading the migration for each unit and keying the same opened zip's cached release by a changing migration within a single job invocation.
+- Places: `src/features/backup/core/restore-job.ts:45-58,79,91,139`, `src/features/backup/core/restore-check-unit.ts:49-66`, `test/restore-steps.test.ts:90,101`, `test/restore-object-recovery.test.ts:72`, `docs/architecture/export-backup-and-restore.md:36-38`.
+- Proof: The second cache key only matters if the ledger changes under the running job. Ordinary migrations already block on active Restore at `migrations/0008_highlight_note.sql:1`. Keep fresh verification on each invocation or resume, retry after failed reads, rejection of changed or incompatible files and holds after failed writes. Keep tests of those refusals.
+- Needs a step first: Settle Restores and stop consumers for every upgrade. Otherwise an old invocation could continue applying rows to a changed schema.
+
+<!-- nearest known entries: T06-2, T07-4, T09-1, R6-T04-10; places not in those: src/features/backup/core/restore-job.ts:109-139; places in no known entry at all: src/features/backup/core/restore-job.ts:109 -->
+### U3-67 Repeated migration cache key in one Restore attempt
+- Kind: unsure
+- The per-attempt promise cache allows the running migration to change between units.
+- Places: src/features/backup/core/restore-check-unit.ts:49-64, src/features/backup/core/restore-job.ts:48,109-139
+- Proof: Only a migration or external ledger change could vary this value inside an attempt. The cache is new on the next job attempt. Dropping rechecks loses detection of such a change during a single job. Keep rejection of mismatched zips when opening, including on resume.
+- Needs a step first: Stop attempts before migrating. Verify that every supported recovery path restarts the consumer before relying on a fixed ledger.
+
+<!-- nearest known entries: T06-3, T09-2, T01-1, T05-3; places not in those: migrations/0006_tidy.sql:80; places in no known entry at all: migrations/0006_tidy.sql:80 -->
+### Y22-1 Tidy upgrade
+- Kind: removal
+- Fold the schema into the new baseline. Drop the Restore gate, Export invalidation, change-log purge, job closure, jobs rebuild and sequence transfer, and catalog_version drop.
+- Places: migrations/0006_tidy.sql:1–38,40–78,80
+- Proof: Only a pre-Tidy database has the old jobs CHECK and catalog table or runs to retire. Keep the final jobs constraints, indexes and change triggers and the Tidy tables and index in the baseline. The runner at src/targets/node/index.ts:17 still installs the database.
+- Needs a step first: With owner approval, finish or cancel Restores including undo, settle Exports and copies, stop writes, back up and convert each database and its migration records once, preserving sequence high water marks. Verify a fresh Export restores before discarding old backups (roadmap.md:7–14).
+

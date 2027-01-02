@@ -1,0 +1,114 @@
+# Y02
+
+### Y02-1 Delete answer "no-route" and the message "This page is from a different version of Threadsift."
+- Kind: removal
+- What / which older thing it serves: a tab of one build that talks to an Instance of another build. The refusal `no-route` means "this Instance does not have the delete route yet, or any more", and it shows a message that asks for a reload.
+- Places: `web/src/store/deletions.ts:65` and `:146` (the special `silence` for `no-route`); `web/src/store/delete-api.ts:51-52` (404 -> `no-route`); `web/src/store/deletion.ts:16`, `:115`; `web/src/store/library-deletions.ts:5`, `:32-34`; `web/src/base/version-message.ts` (whole file); `web/src/base/text.ts:327` `OTHER_VERSION`; `web/src/base/calls.ts:7`, `:171` (the second caller, after a 200 whose body does not fit the schema). No test, smoke flow or doc names `no-route` or the text.
+- Proof: POST `/api/items/{id}/delete` declares and returns 200, 409, 412 and the access refusals, never 404: a missing Item answers 200 `gone` (`src/features/item/http/guarded-delete-route.ts:48-110`). The only 404 left is `notFound` for an unknown path (`src/http/refusals.ts:24`), so only an Instance without this route gives it. The two conditions at `deletions.ts:64` that also lead to `no-route` are Y02-2. In `calls.ts:171` today's Instance and today's page share one schema, so a mismatch comes from another build; the `throw body.error` after it stays and still refuses a wrong body. After the removal a 404 (for example from a proxy) falls into the `default` of `delete-api.ts` and is `refused`, which shows "Couldn't delete".
+- Needs a step first: none. In the minutes of an update an open tab shows the ordinary failure instead of the hint; reload open tabs after an update.
+
+### Y02-2 Two answers to "the Instance sent no time" in a delete
+- Kind: removal for the fallback `?? now()`; unsure for the check at the press
+- What / which older thing it serves: `instanceNow()` is null only before any answer carried the header `threadsift-now`, as with an Instance that does not send it. The press refuses that case, and the running delete then has a second path for it.
+- Places: `web/src/store/deletion.ts:72-74` (`this.calls.instanceNow() ?? this.calls.now()`); `web/src/store/deletions.ts:64` (`this.calls.instanceNow() === null`); `web/src/base/instance-clock.ts:4,12`.
+- Proof: a `Deletion` is built only at `deletions.ts:74`, after the null check at `:64`, and `ahead` in `instance-clock.ts` is never set back to null, so the `??` arm cannot run. The check at the press: every row comes from an API answer that went through `asked` in `calls.ts`, which reads the header (`:137`), and today's Instance sets it on API answers (`src/http/response-headers.ts:31`, `applyClock`). I did not prove that no proxy removes the header, so that half is unsure. One of the two has to stay, because the function can return null by type.
+- Needs a step first: none
+
+### Y02-3 `"connected"` in the credential test
+- Kind: removal
+- What / which older thing it serves: `connected` was the saved state of account connections that are gone (the Reddit account and the connected AI Provider).
+- Places: `test/credential-states.test.ts:22` `SAVED_WORDS`, used at `:108`.
+- Proof: no file in `src`, `web/src`, `extension`, `test` or `tools` holds the word `"connected"` apart from this line. A credential has the states `no-sealing-key`, `none`, `saved` and `unreadable` (`src/core/contract/sealed-credential.ts:3-8`). The set came with 7a3cc556; the states left with 1a54df54 (#1438) and 6a584e54 (#1439). The set becomes `settings.get(at) === "saved"`.
+- Needs a step first: none
+
+### Y02-4 Dev-server rules for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: the old design prototype, whose `data.json` and `img/` held real saves. Its tracked files were deleted in d320395e (#1160, 24 December 2026).
+- Places: `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:88` (the first sentence up to "other people's posts"; the rule that fetched content stays out of git stays); `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: `design/` holds only `system/`, and no code, tool or test writes or reads `design/prototype` apart from the test of this rule. The other entries of `PRIVATE_FILES` protect files that exist today and stay.
+- Needs a step first: yes. Git ignores these two paths, so the files can still lie in the owner's checkouts. He deletes `design/prototype/` in every checkout and worktree first; otherwise a dev server could serve his saves and `git add` could take them.
+
+### Y02-5 First parse of the manifest with `ReleaseSchema`
+- Kind: removal, my choice
+- What / which older thing it serves: Restore reads only `migration` from the manifest before it checks the whole manifest. This gives a zip with an older manifest shape the refusal `other-release` instead of `format`.
+- Places: `src/features/backup/core/restore-check.ts:24` `ReleaseSchema`, `:50`, and the generic parameter of `manifestOf` (`:26`) that exists for the two schemas; `test/restore-check-variants.ts`, the case "a manifest of the release before this one" with `format: 3` and `migration: "0001_daily_copy.sql"`.
+- Proof: every zip of today's build passes `ManifestSchema` at once, because `manifestFile` writes the type `Manifest` (`export-format.ts`). One parse with `ManifestSchema` followed by the same comparison of `migration` refuses the same zips. The comparison itself, `format: z.literal(EXPORT_FORMAT)` and the code `other-release` stay: they refuse a mismatch.
+- What he loses: a zip whose manifest has another shape says "isn't in the export format" instead of "was made by another release". A zip of another migration with today's shape still says `other-release`. The test case needs `format` at its current value, or the expected code `format`.
+- Needs a step first: none
+
+### Y02-6 A database or manifest without a migration
+- Kind: removal
+- What / which older thing it serves: `null` as the newest migration, in the running database and in the manifest. Origin unknown: it came with the first Restore (ee2b375f).
+- Places: `src/features/backup/core/restore-check.ts:24` (`.nullable()`), `:39` (`running: string | null`), `:52` (`migration === null ||`); `src/features/backup/core/export-format.ts` (`migration: z.string().nullable()`, `NEWEST_APPLIED` typed `string | null`, `migration?.name ?? null`); `src/features/backup/core/restore-job.ts` `standingOf` and the `migration: string | null` of `restore-check-unit.ts` `UnitInput`.
+- Proof: both targets write the name into `d1_migrations` in the same transaction or batch as the migration itself (`src/targets/node/database.ts:67-71`, `src/targets/worker/migrate.ts` `apply`). An Export or a Restore reads tables that the first migration creates, so at that point the ledger has at least one row and `max(name)` is not null. With a `running` that is never null, a manifest with `migration: null` is refused by `ManifestSchema` or by `!==`.
+- Needs a step first: none
+
+### Y02-7 GET on `/share`
+- Kind: unsure
+- What / which older thing it serves: the manifest declares a POST share target only. A GET with `title`, `text` or `url` opens the library with the link in the paste box and saves nothing.
+- Places: `web/public/manifest.webmanifest:22-27` (`"method": "POST"`); `src/features/paste/http/share-routes.ts` `app.on(["GET", "POST"], ...)`; the GET branch in `src/features/paste/http/share-fields.ts` `fieldsOf` and the method check in `share-trust.ts`; `test/openapi.test.ts:124`; `smoke/document-checks.ts:17`. `test/share.test.ts` has no case for it.
+- Proof: no part of today's build sends a GET to `/share`, and no doc offers it. It came together with the POST in 9bc35fc5 as one of the untrusted arrivals, not for an older build. An address that somebody types or a bookmark he made himself can still reach it. Without it, `/share` needs another answer to a GET, and the smoke check needs another address.
+- Needs a step first: the owner checks that he has no own bookmark or phone shortcut on `/share?url=`
+
+## Looked old but stays
+
+- `src/core/contract/reader-text.ts:41` (`Number.isFinite` in `xStamp`): `StoredPostedAt` is any integer, so a damaged or forged Export can hold a time that `toISOString` refuses.
+- `src/core/contract/highlight-anchor.ts:52` (`exact === ""`): new Highlights cannot be empty, but a restored row can, and the loop would not end.
+- `src/features/backup/core/restore-check.ts:136` (`entry.size === 0 ||`): today's Export writes one empty record file for an empty table (`export-record-files.ts` `recordFiles`), and the layout gives it no place.
+- `src/features/backup/core/restore-check.ts` `unknown-table`: refuses a forged or foreign zip.
+- `src/features/x/core/x-check-lookup.ts:28` (`resource_id ?? value`) and the optional job fields in `x-check-step.ts`: X sends varied answers.
+- `test/source-rules.test.ts:47` (author compared by name without an account id): the X wire has sources without `authorId` today.
+- `src/core/kernel/guards.ts:11` (optional `: SQLITE_...` tail): allows for the error texts of more than one database driver.
+- `index.html:8` (PNG icon beside the SVG icon): for browsers that show no SVG icon, not for an older build.
+- `test/route-auth.test.ts:22` `CALLBACK_NEIGHBOURS` and the check for only `post` on the result route: they keep the public routes narrow; no old address is among them.
+- `test/share.test.ts:71-72` (no `Sec-Fetch-Site` or no `Origin`): refuses an untrusted request.
+- `src/core/contract/job-contract.ts`: every kind, state and wait reason has a writer today.
+- `src/features/access/core/access-refusal.ts`: every code is raised today and is part of the contract.
+
+## Files
+
+- read: ~/.cache/threadsift-compat/src/web/src/frame/Masthead.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-step.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-rules.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lookup.ts
+- read: ~/.cache/threadsift-compat/src/web/src/data/database-context.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/x-reader-wire.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/deletions.ts
+- read: ~/.cache/threadsift-compat/src/web/public/icon.svg
+- read: ~/.cache/threadsift-compat/src/index.html
+- read: ~/.cache/threadsift-compat/src/test/route-auth.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/reader-text.ts
+- read: ~/.cache/threadsift-compat/src/devenv.yaml
+- read: ~/.cache/threadsift-compat/src/test/credential-states.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/readme-images/frame.ts
+- read: ~/.cache/threadsift-compat/src/vite.web.config.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-answering.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/access-refusal.ts
+- read: ~/.cache/threadsift-compat/src/test/source-rules.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/waiting-text.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/guards.ts
+- read: ~/.cache/threadsift-compat/src/smoke/reader-flows.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/limits.ts
+- read: ~/.cache/threadsift-compat/src/tools/ui-notes/look-file.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/token-kinds.ts
+- read: ~/.cache/threadsift-compat/src/web/src/highlights/highlight-groups.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-author-sources.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/fake-claude.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-withdraw-files.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/passkey-challenge.ts
+- read: ~/.cache/threadsift-compat/src/test/share.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/replaced-content.ts
+- read: ~/.cache/threadsift-compat/src/web/public/manifest.webmanifest
+- read: ~/.cache/threadsift-compat/src/web/src/reader/SelectionActions.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/AiProviderFields.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/contract/job-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/BudgetEdit.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/DailyCopyBlock.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/x-api.ts
+- read: ~/.cache/threadsift-compat/src/design/system/styles/stroke-4.svg
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/XForms.tsx
+- read: ~/.cache/threadsift-compat/src/extension/lib/tab-result.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/PagesMenu.tsx
+- read: ~/.cache/threadsift-compat/src/tools/ui-notes/show-link.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/highlight-anchor.ts

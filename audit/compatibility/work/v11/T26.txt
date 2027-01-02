@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H04-20 -> T26-3 (k8 lists `cloudflare.config.ts:20-21`, `:34`, `:35`, the test at `test/cloudflare-config.test.ts:64-70`, the two stubs at `:73-74`, and `docs/guides/self-hosting.md:234`; a search for both names finds no other place)
+- H05-11 -> T26-3
+- H12-13 -> T26-3 (its range `:64-80` runs past the end of the file, which has 78 lines; the live demo test at `:71-77` stays without its two stubs)
+- Q10-15 -> T26-3
+- Q13-5 -> T26-3 (`CHANGELOG.md:7` is in the k9 change to T26-3; "removal" without "my choice" is not right, because the variables can bind any freely named resource today)
+- Y45-7 -> T26-3 (its two open cases, a renamed Worker and a database of another name, are what "You lose" of the entry is about; no guide offers either, so "my choice, delete after a step" stays and "unsure" is not needed)
+- Y03-8 -> T10-1, with its k9 change and R8-T10-1 (its open question is settled: `itemFilePlan` and `storedRead` are reached only from the Export, `src/features/backup/core/export-items.ts:15` and `src/features/backup/core/export-change-files.ts:9,147`. A new Export goes through `heldBatch`, `src/features/backup/core/export-start.ts:24` and `src/features/backup/core/daily-copy.ts:87`, and the start of a Restore ends a running one, `src/features/backup/core/restore-start-clearing.ts:22`. So no reader meets the key between the phases of a Restore)
+- Y38-1 -> T07-3 (the early read `ReleaseSchema`, `manifestOf`, `readManifest` and the variant at `test/restore-check-variants.ts:119-130`) and T05-5 (the advice at `web/src/settings/restore-text.ts:106` and `:133`). Its "Needs a step first: none" does not replace the step of T07-3
+- Y55-3 -> T26-7 (`devenv.nix:175-180`, same proof)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

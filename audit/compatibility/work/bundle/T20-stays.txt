@@ -1,0 +1,4 @@
+### R7-T20-1 The empty list for a file input without `files`
+- Verdict: stays (class C, tidying only). Merged from: Y29-15.
+- `web/src/kit/use-file-picker.ts:16` (`event.target.files ?? []`): the DOM types give `FileList | null`. Without the default the destructuring needs an assertion or another guard in its place.
+

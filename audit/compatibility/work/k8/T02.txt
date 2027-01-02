@@ -1,0 +1,426 @@
+### T02-1 The column for the reading progress of an Item, and its two CHECKs
+- Verdict: delete after a step
+- Class: A
+- What it is: the column `items.reading_progress` held how far the owner had read an Item, in percent. The feature ended on 30 December 2026. The column is always null and stayed only because a filled `items` table cannot be rebuilt in a migration.
+- Places: 
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`): delete
+  - `src/core/schema/item-tables.ts:30-33` (`readingProgressColumn`, with `items_reading_progress_check`): delete. The import `customType` stays, because `digestMarkerColumn` uses it.
+  - `src/core/schema/item-tables.ts:54` (`readingProgress`): delete
+  - `src/core/schema/item-tables.ts:64-67` (`items_read_at_end_check`): delete
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut`): take out `"reading_progress"`, keep `"added_by_token"`
+  - `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`): take out `"reading_progress"`, keep `"opened"`
+  - `tools/checks/writes/derived-rows.ts:320` (`SOURCE_OF_NOTHING.items`): delete the line `"readingProgress"`
+  - `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`): delete, both of its entries are these CHECKs
+  - `test/restore-row-rules.test.ts:160` (`declared`): delete
+  - `test/restore-row-rules.test.ts:180` (`declared.filter`): use `names.filter`
+  - `docs/architecture/database-and-search.md:38`: in the second sentence delete the part on `items.reading_progress`. The first sentence, never rebuild `items`, is a rule for migrations and is judged in T01-2. The last clause, on `thread_comments`, belongs to T03-3.
+  - `migrations/0000_library.sql:48` (the column): leave out of the new baseline
+  - `migrations/0000_library.sql:55` (`items_read_at_end_check`): leave out of the new baseline
+  - `migrations/0002_one_digest.sql:210-212` (the two updates that empty the column): gone with the new baseline
+  - `migrations/meta/0008_snapshot.json:1408-1414` (the column): generated, made again with `pnpm exec drizzle-kit generate`
+  - `migrations/meta/0008_snapshot.json:1506-1509` (the CHECK): generated, made again with the same command
+  - `test/one-digest-migration.test.ts:22`: goes with the whole file, see T01-1
+- Proof: a search for `reading_progress`, `readingProgress`, `READING_PROGRESS` and `read_at_end` over the whole repository gives only these places and the history in `CHANGELOG.md:30`. No code writes a value and no code reads one. Restore cannot write it, because the column is in `leftOut`. No file of the web app, the Extension or the bot names it. `items_read_at_end_check` also names `opened`, but it only refuses the value 100 in a column that is always null. The column came with 0511eadb (6 December 2026, #967), the CHECK belongs to 740da0e2 (12 December 2026, #1021). 0bc2eac0 (30 December 2026, #1440) ended the feature, and 71e9f1fc (30 December 2026, #1441) emptied the column. With the places changed and the column gone from the baseline, the type check and the tests on backup tables, Restore rows, Restore runs, triggers, opening and stored state passed in a copy.
+- Must keep working: `items.opened`, and opening an Item must not raise its Item revision. Run `test/library-change-triggers.test.ts`, `test/item-opened.test.ts`, `test/restore-row-rules.test.ts`, `test/backup-tables.test.ts`, `test/exported-tables.test.ts` and `test/restore-altered-zip.test.ts`.
+- Step first: put every database you keep on the new baseline as T01-1 describes (all nine migrations applied, no open Restore or Export, a copy of the database and its files). Read-only check: `SELECT count(*) FROM items WHERE reading_progress IS NOT NULL` must give 0. Container, while it is stopped: `ALTER TABLE items DROP CONSTRAINT items_read_at_end_check; ALTER TABLE items DROP COLUMN reading_progress;`. This needs a SQLite that knows `DROP CONSTRAINT`; the one in Node 26.15 does, an older `sqlite3` program may refuse. Cloudflare: D1 refuses `DROP CONSTRAINT`, and a rebuild of `items` would delete the rows that point to it. Either leave the empty column there, which the new code tolerates, or make a fresh Export with the new build after the ledger of the migrations is rewritten, and restore it into a new empty Instance. An Export holds no secret, owner key, passkey or agent token, so those must be set up again.
+- Goes with: T01-1 (the chain of migrations becomes one baseline), in the same new file. T03-3 edits the same line of the docs.
+- Lines: 25, without migrations and snapshot
+
+(`T01-4` is now part of T02-1.)
+
+### T02-4 The default of the comment lines of a Digest
+- Verdict: delete after a step
+- Class: A
+- What it is: the column `digests.from_comments` has the default `'[]'`. SQLite needs a default to add a required column to a table that already has rows. This one filled the Digests that were saved before the migration of 30 December 2026.
+- Places: 
+  - `src/core/schema/digest-tables.ts:36-38` (`fromComments`): delete the `.default(...)` call, keep `.notNull()`
+  - `src/core/schema/digest-tables.ts:1` (`sql`): delete the import, nothing else in the file uses it
+  - `migrations/0002_one_digest.sql:206`: the new baseline declares the column without DEFAULT
+  - `migrations/meta/0008_snapshot.json:427-434`: generated, made again with `pnpm exec drizzle-kit generate`
+  - `test/digest-placed.test.ts:28-29`: raw SQL, name `from_comments` and write `'[]'`
+  - `test/tidying.test.ts:133` (`NEW_DIGEST`): the same
+  - `test/tidy-opening.test.ts:33`: the same
+  - `test/topic-fixtures.ts:18-19`: the same
+  - `test/x-posts.test.ts:350`: the same
+  - `test/digest-state.test.ts:50-56` (`digested`): typed insert, add `fromComments: []`
+  - `test/guarded-delete-writes.test.ts:73-79`: the same
+  - `test/made-picture.test.ts:151` (`anotherDigest`): the same
+  - `test/tidy-migration.test.ts:22`: goes with the whole file, see T01-1
+  - `test/one-digest-migration.test.ts:30`: goes with the whole file, see T01-1
+- Proof: the only insert in the product is `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`). Its only caller in `src` is `digestWrites` (`src/features/digest/core/digest-writes.ts:29`), and the type at `:16` requires every column. A Digest that an agent supplies passes `fromComments: []` (`src/features/digest/core/digest-publish.ts:108`). Restore names the column (`src/features/backup/core/backup-tables.ts:90`). Without the default the type check named exactly the three typed test inserts and no file in `src`. The project's own rule is "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`). Brought in by 71e9f1fc (30 December 2026, #1441).
+- Must keep working: the column stays required, and `digests_from_comments_check` stays. Run `pnpm run typecheck`, `test/restore-run.test.ts` and the eight test files above that stay.
+- Step first: at the audited commit, put every database on the new baseline (T01-1). No stored value changes, so there is nothing to count. A database that keeps the default works the same and differs from a new one only in this one word.
+- Goes with: T01-1 (the chain of migrations becomes one baseline), in the same new file.
+- Lines: 3, and about 8 lines of tests change
+
+(`T01-5` is now part of T02-4.)
+
+### T02-5 The default of the reading language
+- Verdict: delete after a step
+- Class: A
+- What it is: the column `ai_settings_revision.language` has the default `'en'`. The language was added to a table that already held its one row, and the default filled that row.
+- Places: 
+  - `src/core/schema/ai-settings-tables.ts:55` (`language`): delete `.default(DEFAULT_READING_LANGUAGE)`, keep `.notNull()`
+  - `src/core/schema/ai-settings-tables.ts:11` (`DEFAULT_READING_LANGUAGE`): delete the import. The constant stays, because `src/core/compose/bot-kinds.ts:16` uses it.
+  - `migrations/0000_library.sql:1612`: in the new baseline the first row must name the language: ``INSERT INTO `ai_settings_revision` (`id`, `revision`, `language`) VALUES (1, 0, 'en');``
+  - `migrations/0002_one_digest.sql:93`: the new baseline declares the column without DEFAULT. The snapshot is generated again with `pnpm exec drizzle-kit generate`.
+  - `test/restore-worker-fixtures.ts:26`: the raw insert must name `language` with `'en'`
+- Proof: no code in `src` inserts into this table. `src/features/ai/core/ai-settings-revision.ts` only reads and updates the one row. On an empty install the row comes from `migrations/0000_library.sql:1612`, before the column exists, and the later migration gives it `en`. So the default works only while a migration adds the column. Brought in by 71e9f1fc (30 December 2026, #1441). The rule at `docs/architecture/database-and-search.md:42` asks for no default where the insert can name the value. In a copy with the changed first row, the type check and the tests on settings, providers, tidying and Restore rows passed. The Worker tests that use `test/restore-worker-fixtures.ts` were not run.
+- Must keep working: English as the first language of a new Instance. On a new empty database `SELECT language FROM ai_settings_revision` must give `en`. If the first row forgets the value, the migration fails at once on NOT NULL, so the mistake cannot pass unseen. Run `pnpm run test:worker` for the fixture.
+- Step first: at the audited commit, put every database on the new baseline (T01-1) and carry over the language you chose. Look at it before and after with `SELECT language FROM ai_settings_revision`. A database that keeps the default works the same.
+- Goes with: T01-1 (the chain of migrations becomes one baseline). Only in the same change as the new baseline, never before it, because the first row needs the default until then.
+- Lines: 2
+
+### R1-T02-1 Two file name patterns from the earlier test runner
+- Verdict: my choice, delete now
+- Class: A
+- What it is: the core tests take files named `*.test.*`, and also `*-test.*`, `*_test.*` and `test-*.*`. The extra patterns repeat the default names of Node's own test runner, which ran the core tests until 24 December 2026. No test file has such a name.
+- Places: 
+  - `vitest.config.ts:13` (`include`): change to `["**/*.test.*"]`
+- Proof: `vitest list --filesOnly` gives the same 280 files with and without the two patterns. Four files in the repository have such names, `src/features/ai/core/grok-bot-task-test.ts`, `tools/checks/test-network-guard.ts`, `tools/test-passed-per-file.ts` and `tools/test-scratch.ts`. None is a test, and none is in reach, because `dir` is `test` (`vitest.config.ts:12`). `docs/testing.md:29` names only `test/<file>.test.ts`, and the Worker tests take only `*.test.ts` (`vitest.worker.config.ts:35`). 157ee3cf (24 December 2026, #1169) brought the patterns in when it deleted `tools/test-shards.ts`, whose list of Node's default names held them.
+- Must keep working: all core tests are still found. `pnpm exec vitest list --filesOnly` must give the same number of files before and after.
+- Step first: none
+- Goes with: none
+- You lose: a guard. If someone names a new test `foo_test.ts`, `foo-test.ts` or `test-foo.ts`, it does not run, and nothing says so. In return, a helper in `test/` with such a name is no longer run as a test.
+- Lines: part of 1
+
+### R2-T02-1 Reading the columns of a write out of a constant map, in the check of stored state
+- Verdict: delete now
+- Class: A
+- What it is: `pnpm run check:stored-state` works out which columns an update changes. `memberKeys` does that for an update of the form `.set(MAP[key])`. The only such write was `.set(READING_AFTER[by])`, part of the reading progress, a feature that is gone.
+- Places: 
+  - `tools/checks/writes/write-graph.ts:533-554` (`memberKeys`): delete, with the empty line after it
+  - `tools/checks/writes/write-graph.ts:609` (`keysOf`): delete the line that calls it. The node then reaches the last line of `keysOf`, `return [UNKNOWN_COLUMN]`. The imports `memberName`, `keyName` and `ESTree` stay, they have other users.
+- Proof: a print statement in `memberKeys` stays silent when the check reads today's `src`, and it prints for a made-up write of this form. 15868267 (28 December 2026, #1384) brought it in, when `src/features/item/core/item-text-replaced.ts` held that write. 0bc2eac0 (30 December 2026, #1440) removed the write. Without it the check only gets stricter: made-up writes that change a watched column are refused with and without it, and a write of this form to an unwatched column passes today and is refused afterwards. The author can then name the columns in the statement.
+- Must keep working: `pnpm run check:stored-state`, `pnpm run check:writes` and `test/stored-state-rules.test.ts`. All pass without it.
+- Step first: none
+- Goes with: none
+- Lines: 23
+
+### R3-T02-1 Two parameters of the removed shelf in the test of all read addresses
+- Verdict: delete now
+- Class: A
+- What it is: a test calls every GET address of the API and fills each parameter from a small table. The rows `reading` and `without` belong to `/api/shelf` ("Continue reading"), a feature that is gone.
+- Places: 
+  - `test/served-reads.ts:38-39` (`SEEDED.reading`, `SEEDED.without`): delete both lines. The other five keys stay.
+- Proof: `SEEDED` is read only by the name of a parameter (`test/served-reads.ts:94`, `:104`), and the names come from the served API document. That document holds the query parameters `q`, `topic`, `tag`, `source`, `view`, `url`, `sort` and `cursor` and the path parameters `id` and `name`. a9df2f67 (28 December 2026, #1402) added the lines for `src/features/item/http/shelf-routes.ts`, and 0bc2eac0 (30 December 2026, #1440) deleted that file.
+- Must keep working: `test/served-reads.test.ts`. It passes without the two lines.
+- Step first: none
+- Goes with: none. The key `name` stays also after T18-1 removes `/api/imports/{name}`, because `/api/files/items/{id}/{name}` uses it.
+- Lines: 2
+
+### R4-T02-1 The delete before a Restore writes the search index
+- Verdict: delete now
+- Class: B
+- What it is: a Restore builds the search index (`search_parts`) again in steps, and each step first deletes the search parts of its Items. There is never anything to delete. The function also takes any condition for its choice of Items, while the Restore only needs "ids after this one". That freedom served the background fill for libraries from before the wider search, which is gone.
+- Places: 
+  - `src/features/item/core/search-rebuilt.ts:271-274` (`searchRebuilt`, `writes`): becomes `writes: partInserts(db, parts),`
+  - `src/features/item/core/search-rebuilt.ts:84` (`idsToIndex`): take `after: number` instead of `which: SQL`
+  - `src/features/item/core/search-rebuilt.ts:91` (`idsToIndex`): becomes `.where(gt(items.id, after))`
+  - `src/features/item/core/search-rebuilt.ts:257` (`searchRebuilt`): take `after: number` instead of `which: SQL`
+  - `src/features/item/core/search-rebuilt.ts:259` (`searchRebuilt`): pass `after`
+  - `src/features/item/core/search-rebuilt.ts:1`: import `gt` too. All other imports stay in use.
+  - `src/features/backup/core/restore-search.ts:16` (`searchUnit`): pass `after` instead of `gt(items.id, after)`
+  - `src/features/backup/core/restore-search.ts:1` (`gt`): delete the import
+  - `src/features/backup/core/restore-search.ts:5` (`items`): delete the import
+  - `test/reading-fixtures.ts:66-72` (`indexed`): this helper rebuilds an index that already has rows, so it needs the delete itself. Pass `0`, check that `rebuilt` is not null, and run `core.db.batch([core.db.delete(searchParts), ...rebuilt.writes])`.
+  - `test/reading-fixtures.ts:3` (`sql`): delete this import
+  - `test/reading-fixtures.ts:6`: import `searchParts` too
+  - `test/restore-search.test.ts:142-157` ("leaves one part for each text when the index already holds parts of an Item in the step"): delete. It plants the rows with raw SQL.
+- Proof: a Restore starts only in an empty library: `EMPTY_LIBRARY` in `src/features/backup/core/restore-state.ts` needs an empty `items`, and it is checked in the batch that starts the run. `search_parts.item_id` points to `items` with cascade, so no part can be left over. No earlier phase writes parts, because `search_parts` is not in an Export (`rebuiltInto` at `src/features/backup/core/backup-item-table.ts:37`). Every other writer goes through `heldBatch` or `commit`, which refuse while a Restore holds the library, or through a job, and only Export and Restore jobs run then (`src/core/jobs/job-engine.ts:68`). A step saves its rows and its cursor in one batch that runs only if the cursor is unchanged, so a repeated step never meets its own rows. A count of the rows before each search step over 25 test files found 0 rows in 82 steps, and 2 rows only in the test that plants them. 058f65f8 (30 December 2026, #1445) added the fill and the free condition, and fdecfec6 (30 December 2026, #1447) deleted the fill.
+- Must keep working: the search finds every restored Item. `holds: itemsUnchanged(rows)` stays, because the owner can delete an Item or a Highlight during a Restore. `filedPartWrites` and its deletes stay, because tidying and Corrections replace existing parts with it. Run `test/restore-search.test.ts`, `test/search.test.ts`, `test/correction.test.ts`, `test/served-reads.test.ts`, `test/restore-worker.test.ts`, `pnpm run check:stored-state` and `pnpm run check:writes`. They passed in a copy with all these edits.
+- Step first: none
+- Goes with: none. T11-1 edits other lines of `src/features/item/core/search-rebuilt.ts`.
+- Lines: 25, most of them the test
+
+### R4-T02-2 The colour of the address and the note on the paste card
+- Verdict: delete now
+- Class: A
+- What it is: a CSS rule gives two lines of the paste card the normal text colour, which they already have. In the look before 24 December 2026 both lines were grey, and this rule replaced the grey.
+- Places: 
+  - `web/src/paste/paste.css:169-171` (`.ps :is(.ps-url, .ps-sub)`): delete
+  - `web/src/paste/PasteCard.tsx:116` (`ps-url`): delete the `className`
+  - `web/src/paste/PasteCard.tsx:118` (`ps-sub`): delete the `className`
+  - `web/src/paste/PasteCard.tsx:122` (`ps-sub`): delete the `className`
+- Proof: each line is a `<p>` directly inside `.ps`, which sets `color: var(--text)` (`web/src/paste/paste.css:150`), and colour is inherited. The other rules that reach a `<p>` there set margins and wrapping only. Nothing else names the two classes. 5218ebc4 (24 December 2026, #1140) replaced `color: var(--muted)` on both with this rule.
+- Must keep working: the paste card looks the same in every Style. Type check, lint and the paste tests pass without the rule. Nobody has looked at it in a browser, so open the card once after a paste.
+- Step first: none
+- Goes with: none. T31-21 removes the class `ps-item` one line above.
+- Lines: 3, and three class names
+
+### R5-T02-2 Comment counts of a Reddit link in two design examples
+- Verdict: delete now
+- Class: A
+- What it is: the design record shows a Reddit link with "64 comments, 5 kept" in the Library row and in the head of the Reader. Since 30 December 2026 a Reddit link has no comments.
+- Places: 
+  - `.impeccable/design.json:379` (Library row, `html`): remove `<span>64 comments, 5 kept</span>` and the space before it. Keep the community.
+  - `.impeccable/design.json:387` (Reader head, `html`): remove the same span. Keep the community, author and date.
+- Proof: 5218ebc4 (24 December 2026, #1140) brought in both examples. Since 1a54df54 (30 December 2026, #1438) a Reddit link brings title, author and community only (`PRODUCT.md:26`). Only X can have a thread (`THREAD_SOURCES` at `src/core/contract/item-contract.ts:14`), and the database enforces it (`threads_source_check` at `src/core/schema/thread-tables.ts:33`). Text that the owner pastes for a Reddit link is stored as the text of the Item, not as comments.
+- Must keep working: the file is still valid JSON. The description at `.impeccable/design.json:386` stays, because X posts have comment counts.
+- Step first: none
+- Goes with: none
+- Lines: parts of 2
+
+(`R5-T23-129` is now part of R5-T02-2.)
+
+### R5-T02-17 Lookups by address in the helper for one Item
+- Verdict: delete now
+- Class: A
+- What it is: `itemFound` reads one Item by id, by address or by a list of addresses. Its callers by address are gone. One caller by id is left, `getListedItem`.
+- Places: 
+  - `src/features/item/core/item-selection.ts:97-104` (`itemFound`): delete
+  - `src/features/item/core/item-selection.ts:186-188` (`getListedItem`): make it `async`, with the body `const [item] = await itemRead(db, { id });` and `return item;`
+- Proof: a search for `itemFound` finds only its definition and the call at `src/features/item/core/item-selection.ts:187`. b76412ad (25 December 2026, #1240) added it, and 623d12bd (30 December 2026, #1443) removed the last two callers by address. The places that still read by address use `itemRead` directly (`src/features/item/core/pasted-item.ts:37`, `src/features/paste/core/item-save.ts:34`, `src/features/paste/core/save-link.ts:99` and `:181`), so `ItemKey` and `itemRead` stay as they are.
+- Must keep working: `GET /api/items/{id}` for an Item that exists and for a deleted one. Run `test/x-cover-excerpt.test.ts`, `test/library.test.ts` and the type check. They pass.
+- Step first: none
+- Goes with: none
+- Lines: 8
+
+### R5-T02-19 A check for unsaved links that were already taken out of the batch
+- Verdict: delete now
+- Class: B
+- What it is: when several links are saved together, `runOf` asks again if a link could not be opened. Those links have already been separated and saved one step earlier, so the answer is always no.
+- Places: 
+  - `src/features/paste/core/batch-paste.ts:201` (`runOf`): delete only `|| each.opening.kind !== "exists"`. Keep `needsResolving(url)`.
+- Proof: `unsavedEntries` (`src/features/paste/core/batch-paste.ts:140-156`) takes every link whose opening is `unsaved`. `saveUnopened` (`src/features/paste/core/save-link.ts:196-226`) returns a pair for each of them or ends the batch. `pasteAll` (`src/features/paste/core/batch-paste.ts:262-289`) passes on only the other links. An opening has exactly two kinds (`src/features/paste/core/open-link.ts:39-41`). 623d12bd (30 December 2026, #1443) added both stages together.
+- Must keep working: a batch with waiting, refused, saved and repeated links, and a Restore during a batch. Run `test/batch-results.test.ts`, `test/batch-new-links.test.ts` and `test/waiting-links.test.ts`. They pass without the condition, and so does the type check.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### R5-T02-21 Setting a job back to the queue without a number of attempts
+- Verdict: delete now
+- Class: A
+- What it is: the test helper `requeued` can leave the number of attempts of a job unchanged. Two deleted test calls needed that.
+- Places: 
+  - `test/job-fixtures.ts:34` (`requeued`): make `attempts` a required `number`
+  - `test/job-fixtures.ts:36` (`requeued`): write `attempts = ?` instead of `attempts = coalesce(?, attempts)`
+  - `test/job-fixtures.ts:37` (`requeued`): pass `attempts` instead of `attempts ?? null`
+- Proof: the two callers, `test/bot-kinds-fixtures.ts:56` and `test/x-intake-giveup.test.ts:25`, both pass a number. a155b0fb (25 November 2026, #784) added the helper, and 28bc8046 (24 December 2026, #1162) deleted both calls without a number.
+- Must keep working: `test/x-intake-giveup.test.ts` and the `test/bot-kinds-*` tests. They pass with the change.
+- Step first: none
+- Goes with: none
+- Lines: parts of 3
+
+### R5-T02-23 The state of a fetch job in the fixture for short links
+- Verdict: delete now
+- Class: A
+- What it is: the helper `fetchJobsOf` still selects and checks the state of each job. Only a deleted test on an outdated share compared it.
+- Places: 
+  - `test/short-link-fixtures.ts:16` (`JobSchema`): remove `state`
+  - `test/short-link-fixtures.ts:34` (`fetchJobsOf`): select only `address`. Keep the filter and the order.
+- Proof: a155b0fb (25 November 2026, #784) added the field, and d912940c (28 December 2026, #1400) deleted the comparison. The callers in `test/x-passage-race.ts`, `test/x-posts.test.ts` and `test/x-left-out-posts.test.ts` take only the length. `test/x-short-link-refetch.test.ts:39-45` takes the length and the addresses.
+- Must keep working: `test/x-short-link-refetch.test.ts` compares the addresses in order. It and the other callers pass.
+- Step first: none
+- Goes with: none
+- Lines: parts of 2
+
+### R5-T02-24 A second copy of the user id in an X profile
+- Verdict: delete now
+- Class: B
+- What it is: while an answer of the X API is read, the profile of each author is kept in a map under the user id. The id is also stored inside the value, and nobody reads it there.
+- Places: 
+  - `src/features/x/core/x-api-map.ts:46` (`usersOf`): delete `id: user.id,`
+  - `src/features/x/core/x-api-map.ts:42` (`known`): give the map the value type that `Known["users"]` has, a `Pick` of `username`, `name` and `profile_image_url`
+  - `src/features/x/core/x-api-map.ts:28-33` (`Known.users`): name that `Pick` once as a type and use it in both places
+- Proof: the map stays inside the file. Only `handleOf` and `profileOf` (`src/features/x/core/x-api-map.ts:92-102`) read it, and they take `username`, `name` and `profile_image_url`. The declared type of `Known.users` has no `id` today. 7112e979 (4 December 2026, #930) brought it in. Do not write `Omit<..., "id">`, which loses the named properties because the type of the input has an index signature.
+- Must keep working: authors that appear twice in an answer are merged by id, and a missing user gives no profile. `test/x-api-map.test.ts` passes.
+- Step first: none
+- Goes with: none
+- Lines: 1
+
+### R5-T02-101 The number zero as a switch for a timer
+- Verdict: delete now
+- Class: B
+- What it is: the hook `useAfter` starts no timer when it gets `false` or `0`. No caller ever gives it `0`.
+- Places: 
+  - `web/src/base/use-form.ts:89` (`useAfter`): delete only `|| armed === 0`. The type `boolean | number` and the dependency list stay.
+- Proof: the only caller that passes a number is `web/src/kit/use-copy-text.ts:23`, with `copied && presses`. It passes `false` until a copy succeeds. A success sets `copied` and raises `presses` in the same step (`:30-31`), and React draws both changes together, so `presses` is at least 1 whenever `copied` is true. Nothing sets `presses` back. All other callers pass booleans. 2e04d320 (16 November 2026, #482) brought it in.
+- Must keep working: copy a token twice within two seconds. The second confirmation must start the time again.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### R5-T02-102 Line wrapping for the captions of field groups
+- Verdict: delete now
+- Class: A
+- What it is: the page style names the element `legend`, the caption of a group of form fields. At the audited commit no screen had one any more. The last was the caption of the rights of a token in Settings.
+- Places: 
+  - `web/src/frame/frame.css:246` (`.pg :is(p, li, legend, label)`): remove `legend, `
+- Proof: a search for `<legend` in the web app finds nothing at the audited commit. Groups are named by reference (`web/src/settings/ScopePicker.tsx:64`, `web/src/frame/FilterGroups.tsx:70`). 5218ebc4 (24 December 2026, #1140) removed the caption and carried the selector into the new stylesheet.
+- Must keep working: wrapping of long labels and paragraphs on the pages.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### R5-T02-103 A menu button without a class or with an undefined label
+- Verdict: delete now
+- Class: A
+- What it is: `MenuTrigger` accepts a label that is explicitly undefined. The Pages menu passed that when it was not compact. It also has an empty default for a missing class, which no caller needs.
+- Places: 
+  - `web/src/frame/Menu.tsx:100` (`className`): remove the default `""`
+  - `web/src/frame/Menu.tsx:104` (`label`): becomes `label?: string`
+  - `web/src/frame/Menu.tsx:105` (`className`): becomes `className: string`
+- Proof: there are two callers. `web/src/frame/PagesMenu.tsx:14` passes `mh-menu` and a fixed label. `web/src/reader/ReaderMore.tsx:31` passes `btn-plain` and leaves the label out, which stays allowed. f83b25e0 (30 December 2026, #1435) replaced the conditional label by the fixed one.
+- Must keep working: both menus open and keep their names for a screen reader. The type check passes.
+- Step first: none
+- Goes with: none. Change the class default and its type together.
+- Lines: parts of 3
+
+### R5-T02-107 Cookies in the log of the test server
+- Verdict: delete now
+- Class: A
+- What it is: the server that plays the outside world in tests writes down the cookie of each request. Only the deleted test of a Reddit session looked at it.
+- Places: 
+  - `test/outside-server.ts:10` (`Asked.cookie`): delete
+  - `test/outside-server.ts:34` (`asked.push`): delete the line that reads the cookie
+- Proof: 3496d3b6 (25 December 2026, #1210) added the field together with the Reddit session test, and 1a54df54 (30 December 2026, #1438) deleted that test. The readers of the log use the number of requests, the address, the authorization or a comparison with an empty list, for example `test/reddit-link.test.ts:69` and `test/github-answers.test.ts:148`. The headers are still passed on at `test/outside-server.ts:45-49`.
+- Must keep working: `test/reddit-link.test.ts` and `test/github-answers.test.ts`. They pass without it.
+- Step first: none
+- Goes with: none
+- Lines: 2
+
+### R5-T02-108 Replacement values for missing positions in the test of joined posts
+- Verdict: delete now
+- Class: B
+- What it is: a test cuts the text of joined X posts at the start and end of each post and uses 0 when a position is missing. A position is never missing.
+- Places: 
+  - `test/joined-post.test.ts:50` (`joined`): write `text.slice(start, end)` without both `?? 0`
+- Proof: the type requires both numbers (`src/features/source/core/stored-thread.ts:15-16`), and the code sets them for every kind of post (`src/features/x/core/x-joined-post.ts:187`, `:222-231`, `src/features/x/core/x-author-thread.ts:144-145`). No stored or outside value reaches this helper. Type check and lint accept the change.
+- Must keep working: `test/joined-post.test.ts` passes. The optional positions of Markdown nodes at `:55` stay.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### R5-T02-109 A bound in the sample requests that no route uses
+- Verdict: delete now
+- Class: B
+- What it is: a test makes a sample body for every route that writes. For whole numbers it also understands `exclusiveMinimum` ("greater than"). No body that it builds has such a bound.
+- Places: 
+  - `test/served-routes.test.ts:35` (`ShapeSchema.exclusiveMinimum`): delete
+  - `test/served-routes.test.ts:71` (`sampleOf`): becomes `return shape.minimum;`
+- Proof: the only input is the API document of the same build (`test/served-routes.test.ts:133`). The whole numbers in its sampled bodies are counts from zero (`src/core/contract/whole-count.ts:3`, used in the contracts of Highlights, Notes and guarded deletes). So the dropped side of `Math.max` is always 0.
+- Must keep working: every route that writes still answers 412 for another library. `test/served-routes.test.ts` passes without it.
+- Step first: none
+- Goes with: none
+- Lines: 1 and part of another
+
+### R5-T02-118 Two fields that the end of a job may leave out
+- Verdict: delete now
+- Class: A
+- What it is: the private function `finish` allows its callers to leave out the files and the condition of a job. Two direct calls for jobs that had used up their attempts did that. They are gone.
+- Places: 
+  - `src/core/jobs/job-finish.ts:81` (`finish`, `files`): remove the `?`, keep `| undefined`
+  - `src/core/jobs/job-finish.ts:82` (`finish`, `precondition`): remove the `?`, keep `| undefined`
+- Proof: the only call is in `writeOutcome` (`src/core/jobs/job-finish.ts:208-215`), and it gives both fields. c245565b (10 November 2026, #194) replaced the two direct calls by `exhaust`. The values can still be undefined, so the default at `:74` and the checks at `:89-96` stay.
+- Must keep working: the type check passes. Run `test/job-claims.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: two characters
+
+### R6-T02-2 Panel values for a drawing that React throws away
+- Verdict: delete now
+- Class: B
+- What it is: when the masthead or the Reader changes its Item, screen or width, two hooks reset their state and also compute a closed view for the current pass. React throws that pass away and draws again with the reset state, so nobody sees the computed view.
+- Places: 
+  - `web/src/kit/use-panel.ts:79-84` (`useMastheadPanels`, `current`): delete `current` and use `shown` in `lookView`
+  - `web/src/kit/use-panel.ts:88` (`useMastheadPanels`, `menu.open`): use `shown.open`
+  - `web/src/kit/use-panel.ts:107-109` (`useHeldPanelState`): becomes `return { view: owned.view, setView, carry: owned.carry };`
+- Proof: the resets at `web/src/kit/use-panel.ts:62` and `:101` set state while the same component is drawn. React then runs the component again before it draws any child. The only callers, `web/src/frame/Masthead.tsx:23` and `web/src/reader/ReaderPane.tsx:33`, only pass the values to children. The type check, and a test that recorded what the children got, passed.
+- Must keep working: both resets, `freshShown`, `freshOwned` and `CLOSED` stay. Check by hand that an open panel closes when you change the Item, the screen or the width, and that it is closed after loading.
+- Step first: none
+- Goes with: none
+- Lines: 4
+
+### R6-T02-3 The picture description in the answer of the Highlights page
+- Verdict: delete now
+- Class: B
+- What it is: `GET /api/highlights` sends the description of each Item's picture. The page shows the picture as decoration with an empty description, so nobody reads the field. Each row costs one extra subquery.
+- Places: 
+  - `src/core/contract/highlights-page-contract.ts:18` (`ItemRefSchema.image`): becomes `ItemImageSchema.pick({ url: true }).nullable()`
+  - `src/features/item/core/highlights-page.ts:145` (`pageQuery`): select `imageKey: IMAGE_VIEW_COLUMNS.imageKey` instead of `...IMAGE_VIEW_COLUMNS`
+  - `src/features/item/core/highlights-page.ts:161` (`entryOf`): becomes `image: row.imageKey === null ? null : { url: fileRouteOf(row.imageKey) }`
+  - `src/features/item/core/highlights-page.ts:11` (`itemImageOf`): replace the import by `fileRouteOf` from `src/core/contract/file-keys.ts`
+- Proof: the web app reads the answer with the shared schema. `web/src/highlights/HighlightGroups.tsx:22` passes the picture to `web/src/highlights/ItemPicture.tsx:6-20`, which uses only `url` and writes `alt=""`. Agents cannot rely on the address, because the published document lists only `/api/v1/` (`src/http/served-document.ts:84-89`). No other reader was found. 5218ebc4 (24 December 2026, #1140) brought in the projection.
+- Must keep working: `itemImageOf` and `IMAGE_VIEW_COLUMNS` stay, because `src/http/item-view.ts:53` sends the description for the Library and the Reader. Run `test/highlights-page.test.ts`, which passes. Check by hand an Item with a picture, one without, and the Look setting that turns pictures off.
+- Step first: none. Nothing stored changes. Reload open tabs after the deploy, because the page of the older build requires the field.
+- Goes with: none. T29-3 changes the same answer and can go in the same change.
+- Lines: about 0 net, one subquery per row and one field
+
+### R7-T02-1 A second check that the target of a short link is an address
+- Verdict: delete now
+- Class: B
+- What it is: when the check of an X post looks for the link of a quoted post, it tests again whether the address behind a `t.co` link can be read as an address. That address always comes from one that was already read.
+- Places: 
+  - `src/features/x/core/x-quote-link.ts:17` (`otherStatusId`): delete only `|| !URL.canParse(address)`. Keep `address === undefined`.
+- Proof: `otherStatusId` has one caller, `withoutQuoteLink` (`src/features/x/core/x-quote-link.ts:29`), which reads the map of resolved links. Only `src/features/x/core/x-verify.ts:112-132` fills that map, with the address of a stopped redirect (`:73`). That is the `href` of a `URL` object (`src/core/kernel/fetch-guard.ts:194-195`). A malformed redirect is refused before such an object exists (`webUrlOf` at `:167`), so the map has no entry for it. About 4.1 million generated addresses could all be read again after they were written out, in Node 26.15; this was not tried in the Worker runtime. 80193886 (15 November 2026, #422) brought in the check.
+- Must keep working: a quoted post whose link the bot left out. `test/x-oembed.test.ts`, `test/x-oembed-rules.test.ts`, `test/x-oembed-cut.test.ts`, `test/x-verify.test.ts` and `test/x-verify-job.test.ts` pass without the check.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### R7-T02-2 The label "ready" for the state of the Grok Bot
+- Verdict: delete now
+- Class: A
+- What it is: the X posts settings once had a row that always showed the state of the Grok Bot, also "ready". Today the state is shown only when the bot is not ready.
+- Places: 
+  - `web/src/base/x-text.ts:26` (`BOT_STATES.ready`): delete the line
+  - `web/src/base/x-text.ts:31` (`BOT_STATES`): `Record<XBotState, string>` becomes `Record<Exclude<XBotState, "ready">, string>`
+- Proof: the only reader, `web/src/settings/XReaderChoice.tsx:32-33`, asks `bot !== "ready"` first. 1d8694be (14 November 2026, #361) brought in the table with the row that showed every state, and 5218ebc4 (24 December 2026, #1140) deleted that row. The type check passes without a cast.
+- Must keep working: the state `ready` itself stays in `X_BOT_STATES` and in the API. In Settings choose Grok Bot while no bot is set up: "Grok Bot: not set up." must still appear.
+- Step first: none
+- Goes with: none. T30-3 deletes `BOT_STATES.refused` in the same table, in either order.
+- Lines: 1
+
+### R7-T02-3 An explicitly undefined reset code for the test Instance
+- Verdict: delete now
+- Class: A
+- What it is: a test option accepts the value `undefined` besides being left out. Only a case in the deleted test of the password reset needed that.
+- Places: 
+  - `test/instance.ts:39` (`StartOptions.resetCode`): delete `| undefined`, keep the `?`
+- Proof: a155b0fb (25 November 2026, #784) added the option together with a case that passed `resetCode: undefined`. db6831d1 (10 December 2026, #996) deleted that test file. The two calls that set the option today pass a text: `test/owner-key-reset.test.ts:30` and `test/passkeys.test.ts:97`.
+- Must keep working: the type check, `test/owner-key-reset.test.ts` and `test/passkeys.test.ts`. They pass.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### T02-6 The default 0 of the note revision of a Highlight: `src/core/schema/highlight-tables.ts:23
+- Verdict: stays
+- The default 0 of the note revision of a Highlight: `src/core/schema/highlight-tables.ts:23`. `highlightInsert` (`src/features/item/core/highlight-save.ts:46-59`) leaves the column out, so every new Highlight gets its first note revision from this default. Without it, saving a Highlight fails.
+
+### T02-7 CHECKs written inside the type of a column: `src/core/schema/item-tables.ts:22-28`, `src/c
+- Verdict: stays
+- CHECKs written inside the type of a column: `src/core/schema/item-tables.ts:22-28`, `src/core/schema/job-tables.ts:30-33`, `src/core/schema/export-tables.ts:20-23`, `src/core/schema/digest-tables.ts:17-25`, `src/core/schema/ai-settings-tables.ts:46-48`. Tidying only. The form is old, because SQLite takes a CHECK on an added column only there, but each rule refuses bad values today, and it would have to be written again in another place. If you move them anyway, compare the SQL by hand: no test at the audited commit names `jobs_attempt_supplied_check` or `ai_settings_language_check`. The sixth of this form goes with T02-1.
+
+### R2-T02-2 The sentence that a change to the search folding needs a rebuild of every Item: `docs/arch
+- Verdict: stays
+- The sentence that a change to the search folding needs a rebuild of every Item: `docs/architecture/database-and-search.md:54`. It describes today's search: the simplified text is stored when an Item is written, and typed words are simplified when somebody searches. Who changes the one without the other makes saved Items impossible to find.
+
+### R3-T02-2 The test that a search part without folded text is refused: `test/search-chunks.test.ts:47
+- Verdict: stays
+- The test that a search part without folded text is refused: `test/search-chunks.test.ts:47-68`. It tests a refusal of today's database (`src/core/schema/search-tables.ts:17`) and accepts no old form. Without that rule an Item could be stored that no search finds.
+
+### R5-T02-18 Full Item rows for the results of a batch: `src/features/item/core/item-selection.ts:80-95
+- Verdict: stays
+- Full Item rows for the results of a batch: `src/features/item/core/item-selection.ts:80-95`, `src/features/item/core/pasted-item.ts:64`, `src/features/paste/core/item-queue.ts:97`, `src/features/paste/core/batch-paste.ts:166`. Tidying only. The answer of a batch no longer shows the Items since d912940c (#1400), and only their address is used inside. But the reads are still needed to see that each Item exists. A narrower read means a new query and generic types in four files, so code is written in its place and nothing goes as a whole.
+
+### R5-T02-119 The error for an unknown automatic reader of X posts: `src/features/x/core/x-reader.ts:74-
+- Verdict: stays
+- The error for an unknown automatic reader of X posts: `src/features/x/core/x-reader.ts:74-75`. Tidying only. No fourth value can reach it, but without the two lines the linter of the project stops with "Expected to return a value at the end of function 'autoRoute'" (`consistent-return`), so another line would have to take their place.
+
+### R6-T02-1 Three unread fields in the result of a job claim: `src/core/jobs/job-engine.ts:115-116`, `
+- Verdict: stays
+- Three unread fields in the result of a job claim: `src/core/jobs/job-engine.ts:115-116`, `src/core/jobs/job-outcome.ts:46`, `src/core/jobs/job-outcome.ts:60`, `test/fetch-job-fixture.ts:14`. Tidying only. No handler reads `state`, `claimExpires` or `waitReason` from the claimed row, but the columns themselves are needed. Leaving them out needs new code in the query and in two types, which is more than the three lines of the test fixture that would go.
+
+### R7-T02-4 Explicitly undefined `fetchers` and `secretKey` for the test Instance: `test/instance.ts:3
+- Verdict: stays
+- Explicitly undefined `fetchers` and `secretKey` for the test Instance: `test/instance.ts:37-38`. Tidying only. No earlier caller explains the spelling, the options stay optional either way, and only the type would change.
+
+### R7-T02-5 Address and file names on job claims that do not use them: `src/core/jobs/job-outcome.ts:3
+- Verdict: stays
+- Address and file names on job claims that do not use them: `src/core/jobs/job-outcome.ts:35-49`, `src/core/jobs/job-outcome.ts:73-109`. Tidying only. The fields would move to another type, and the query at `src/core/jobs/job-engine.ts:117-118` still has to select both names for jobs that fetch.
+
+### R7-T02-6 A missing first error of a refused X thread: `src/features/x/core/x-thread.ts:205-209`. Ti
+- Verdict: stays
+- A missing first error of a refused X thread: `src/features/x/core/x-thread.ts:205-209`. Tidying only. There is always an error, but the strict array rule of the compiler asks for a check, so another one would have to replace it.
+

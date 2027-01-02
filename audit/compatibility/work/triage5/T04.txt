@@ -1,0 +1,16 @@
+<!-- nearest known entries: T04-1, T02-5, T04-2, T04-5; places not in those: migrations/0000_library.sql:1463, migrations/0002_one_digest.sql:89; places in no known entry at all: migrations/0002_one_digest.sql:89 -->
+### H02-13 Insert and update triggers on `settings`
+- Kind: removal, my choice
+- What / which older thing it serves: Same origin as H02-12.
+- Places: `settings_revision_insert`, `settings_revision_update` in `migrations/0000_library.sql:1459,1463` and `migrations/0002_one_digest.sql:85,89`.
+- Proof: They do work today: they are what raises the revision when a Provider is saved. But there is one writer, and the language setting already raises the same counter in code (`languageSet`, `src/features/ai/core/ai-settings-revision.ts:37`). Removal is safe only if the save in `provider-row.ts:49` raises the counter in the same batch; otherwise a job could use old settings unnoticed.
+- Needs a step first: move the increment into the Provider save; new baseline
+
+<!-- nearest known entries: T04-3, T01-3, T08-3, T08-7; places not in those: migrations/0002_one_digest.sql:19, migrations/0002_one_digest.sql:109-145, migrations/0006_tidy.sql:9-56, migrations/0006_tidy.sql:13-60, migrations/0006_tidy.sql:62-91, migrations/0006_tidy.sql:80, migrations/0006_tidy.sql:163-202; places in no known entry at all: migrations/0002_one_digest.sql:19, migrations/0002_one_digest.sql:109, migrations/0006_tidy.sql:9, migrations/0006_tidy.sql:13, migrations/0006_tidy.sql:62, migrations/0006_tidy.sql:80, migrations/0006_tidy.sql:163 -->
+### P01-1 The chain of nine migrations
+- Kind: removal
+- What / which older thing it serves: Nine migration files replay how the schema came to be, so that a database made by an earlier build can be brought forward. A new database needs only the final schema.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`. In them: tables created in 0000 and dropped again (`migrations/0002_one_digest.sql:109-145`, 19 tables; `migrations/0006_tidy.sql:80` `catalog_version`) and whole-table rebuilds (`0002:13-60` jobs, `0002:62-91` AI settings, `0002:163-202` threads, `0006:9-56` jobs again). Kept alive with the chain: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`.
+- Proof: I applied all nine files to an empty database; they only build up to the schema that `src/core/schema/` describes. No runtime code reads a dropped table. One baseline made from today's schema gives a new database the same result.
+- Needs a step first: yes. Every Instance must be on 0008 first. After that its migration ledger must name the new baseline, or the library must move through an Export and a Restore made with the matching builds. An Export names its newest migration, so an Export from before the new baseline is refused by it.
+

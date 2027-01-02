@@ -1,0 +1,26 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H03-19 -> R1-T28-1
+- H06-19 -> T28-4, T28-13
+- H12-28 -> R5-T28-5, T28-12
+- Q11-13 -> T28-6, T28-7
+- Q11-14 -> R5-T28-5, T28-12
+- Q11-15 -> T28-4, T28-13
+- Q12-9 -> T28-6, R5-T28-5, T28-12
+- Q14-43 -> R5-T28-3, R5-T29-4
+- U3-19 -> R5-T28-5
+- U6-24 -> R3-T28-1
+- V02-7 -> R1-T28-1
+- V31-5 -> R5-T28-5, T28-12
+- V31-6 -> T28-12
+- V50-9 -> R5-T28-14
+- V58-10 -> R1-T28-2 (explicitly keeps the PID guard at line 165, passing the PID through callbacks would replace it)
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T28-1 Empty defaults when deriving OpenAPI refusals
+- Class C, stays (tidying only). Merged from V21-11. Keep both defaults at `src/http/derived-refusals.ts:38,123`. Zod makes `properties` optional and `handlersByRoute` returns a `ReadonlyMap` whose lookup can yield undefined (`src/http/policy-check.ts:29-32`). Even with today's object schemas and registered routes, strict typing requires narrowing before `Object.values` and before passing the handler array to `derivedTexts` (lines 51, 57–59). Throwing on missing metadata would replace both defaults with new checks.
+

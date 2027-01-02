@@ -1,0 +1,152 @@
+# H02: history slice of 74 commits
+
+Tree read: `src` at d87f10a4. No code or test was run; every proof is from reading, `rg` and `git`.
+
+### H02-1 The file cleanup spares files of a newer build
+- Kind: removal
+- What / which older thing it serves: The daily file cleanup looks only at post-text and image names under `items/` and leaves every other name alone. Commit eaf28d96 added this so that an older release does not delete "a file of any other kind that a newer release stores there".
+- Places: `src/core/compose/file-cleanup.ts:73` (`owned`, filter with `isSweptKey`), `src/core/contract/file-keys.ts:145` (`isSweptKey`); kept alive by the message of the lint rule at `tools/checks/lint/listed-file-deletes.ts:109` ("a newer build", and the advice to use `isSweptKey`) with its cases in `test/guard-lint.test.ts` from :48. The lint rule itself stays, because it also guards against a Restore and a later write; cleaning a listing without a kind filter then needs its own reasoned exception, as `objects/` already has in the line below.
+- Proof: Today's build writes only two kinds under `items/`: post text (`src/features/item/core/post-text-files.ts:25`) and images (`src/features/item/core/article-images.ts:163`, `src/features/item/core/made-picture.ts:72-75`). All match the patterns in `file-keys.ts`, temporary files included through `finalKeyOf`, so the filter removes nothing from a listing of today's files. Files in use are protected separately by `protectedKeys` and `deleteUnreferenced`. What is lost: after a rollback the older build deletes files of a kind it does not know, and a strange file put by hand under `items/<id>/` is deleted.
+- Needs a step first: none
+
+### H02-2 The CHECK of `thread_comments` still allows Reddit
+- Kind: removal
+- What / which older thing it serves: The list of allowed sources holds `'reddit'` for the comment threads of Reddit posts (cc67dbce, 0495dfcb, da4cd6a0), which 1a54df54 removed.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), `migrations/0000_library.sql:744`, the sentence in `docs/architecture/database-and-search.md:38`
+- Proof: `threads` allows only `'x'` (`thread-tables.ts:33`), and only an X status link can bring a thread (`src/features/paste/core/thread-paste.ts:40-46`, `THREAD_SOURCES = ["x"]`). `migrations/0002_one_digest.sql:153` deleted all Reddit comment rows. The document names the only reason it stayed: a migration cannot change the CHECK without a rebuild.
+- Needs a step first: it changes the stored schema, so do it with the one new baseline (H02-9) or by rebuilding `thread_comments`
+
+### H02-3 The `source` columns of `threads` and `thread_comments`, and what hangs on them
+- Kind: unsure
+- What / which older thing it serves: The column told Reddit threads from X threads. Today it always holds `'x'`.
+- Places: `src/core/schema/thread-tables.ts:23,41` with the composite foreign keys; the unique index `items_id_source` at `src/core/schema/item-tables.ts:72` and `docs/architecture/database-and-search.md:64`; `THREAD_SOURCES`, `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; the copies of `owner.source` in `src/features/item/core/thread-store.ts:90,108`; `source` in the lists of `src/features/backup/core/backup-tables.ts:36-37`
+- Proof: No row can differ, so nothing learns anything from reading the column. But the composite foreign key with the CHECK `= 'x'` also makes the database itself refuse a thread on an Item that is not from X. I cannot establish that the owner can do without that guard. Without the column, a plain foreign key on `item_id` replaces it and only the code keeps the rule.
+- Needs a step first: it changes the stored schema (new baseline) and the columns of an Export, so an Export made before no longer fits; make a new one after
+
+### H02-4 Filters that ask whether a stored comment is from X
+- Kind: removal
+- What / which older thing it serves: Three queries leave out comments of Reddit threads.
+- Places: `eq(threadComments.source, "x")` in `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`) and `src/features/x/core/x-check-locate.ts:86` (`replies`); the raw condition in `src/features/x/core/x-check-ids.ts:12` (`storedIds`)
+- Proof: Every row that today's build writes has the source `'x'` (see H02-2), and migration 0002 deleted the others. The conditions beside them (`kind = 'comment'`, the Item, the ids) do the work.
+- Needs a step first: migration 0002 must have run on each of the owner's databases (today's build does that when it starts or deploys)
+
+### H02-5 Comment display for a Source other than X
+- Kind: removal
+- What / which older thing it serves: The Reader and the exported note can show a comment of another Source with a plain author name. Only Reddit threads had such comments.
+- Places: `web/src/reader/KeptComment.tsx` (`KeptComment`: the `source` prop, both tests of `source`, the `cm-author` span at :106); the `source` prop passed through `web/src/reader/Comments.tsx` (:31, :51, :58, :67, :69, :100, :113, :117, :161); `.cm-author` in `web/src/reader/reader.css:534`; the `source` parameter of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts:117,139`
+- Proof: Comments come only from `thread_comments`, which holds only X replies (H02-2), so `source !== "x"` is never true in `KeptComment`. In the note the parameter is always `"x"`, so `handleOf("x", …)` gives the same text. `handleOf` itself stays: `web/src/store/kept-strip.ts:14,37` uses it for Items of every Source. The case `comment.byAuthor` of the `cm-head` line stays.
+- Needs a step first: none beyond H02-4's
+
+### H02-6 A shown comment without an author
+- Kind: removal
+- What / which older thing it serves: The author of a comment may be null, which was a Reddit comment whose account was deleted.
+- Places: `author: z.string().nullable()` of the kind `comment` in `src/core/contract/comment-node.ts`; `comment.author !== null` in `KeptComment` (`web/src/reader/KeptComment.tsx`); the case `handle === ""` in `src/features/item-note/core/item-note.ts` (`commentLines`, :131-134); null authors in `test/item-note-format.test.ts:147,167`, `test/comment-view.test.ts:127`, `test/note-hostile-text.test.ts:182` (check each: some may be the author of the Item, which stays nullable)
+- Proof: `ReplyEntry.author` is a `string` (`src/features/source/core/thread-parse.ts:35-42`) and `nodeOf` there stores it, so every stored row of the kind `comment` has an author. Only the row of the kind `more` has none (`thread-rows.ts:16`), and that one is never shown as a comment. The database column therefore stays nullable, and `nodeOf` in `comment-view.ts` has to narrow the type.
+- Needs a step first: none beyond H02-4's
+
+### H02-7 "More replies" rows inside a thread
+- Kind: removal
+- What / which older thing it serves: Reddit left a "more comments" mark under any comment. The view still handles such a mark with a parent and a depth.
+- Places: `src/core/contract/comment-view.ts:115` (`|| shown.has(row.parentId)` in `shownIds`); `parentId` and `depth` of the kind `more` in `src/core/contract/comment-node.ts:25` and `comment-view.ts:126`
+- Proof: The only maker of such a row is `moreNode` (`src/features/source/core/thread-rows.ts:16`), called once in `thread-parse.ts:82`: one row at the end, always with `parentId: null` and `depth: 0`. So the second half of the condition is never needed, and a `more` row is always shown. The fields on the wire may stay for a uniform node type; that part is only a simplification.
+- Needs a step first: none beyond H02-4's
+
+### H02-8 Texts and a fixture about removed comments and bots
+- Kind: removal
+- What / which older thing it serves: Two texts say that a comment "was removed, empty, from a bot or only a short agreement". The rules for `[removed]`, `[deleted]` and AutoModerator went with Reddit threads in 1a54df54.
+- Places: `STUB_TEXTS.dropped` in `src/core/contract/reader-text.ts:12`, `ALL_REMOVED` in `web/src/reader/reader-text.ts:96`; the author `AutoModerator` in `test/x-thread-fixtures.ts:60` (only a name now)
+- Proof: `isPlainCodeDrop` in `src/features/source/core/comment-filter.ts` is the only reason for a dropped comment, and it knows only empty text and a short agreement. The words "removed" and "from a bot" describe nothing any more; the rest of both texts stays. `AutoModerator` has no meaning in code; the reply itself may still be counted by tests, so rename it and do not delete it.
+- Needs a step first: none
+
+### H02-9 The chain of migrations 0000 to 0008
+- Kind: removal
+- What / which older thing it serves: The steps bring a database of an earlier build to today's schema. For this slice they still hold, for example, the table `openrouter_connect_transactions`, made in 0000 and dropped in 0002, and the clean-up of Reddit threads.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql` with `migrations/meta/`; the tests `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/change-scope-migration.test.ts`; the sentence on `0008_highlight_note.sql` in `docs/architecture/database-and-search.md`
+- Proof: An empty database needs only the final schema and its first rows. The runner, `test/d1-migrations.test.ts` and the rules for future migrations stay. The new baseline must keep the triggers, first rows and CHECKs that only the later files make, such as `settings_revision_insert`, `_update` and `_delete` from `0002:81-90`.
+- Needs a step first: each database of the owner must be moved by hand: bring it to 0008 with today's build, make an Export, start the new build with an empty database and restore. Whether that Export fits the new build must be checked when the baseline is written, because the columns change with H02-3 and the layout names the newest migration (`src/features/backup/core/daily-copy-rules.ts:4`).
+
+### H02-10 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The column held how far an Item was read, in percent. Nothing writes or shows it any more.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `migrations/0000_library.sql:48,55`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `docs/architecture/database-and-search.md:38`
+- Proof: `migrations/0002_one_digest.sql:212` set it to null everywhere, no code writes it, and the document says it stays, "always null, because a table CHECK names it". Both CHECKs are then always true.
+- Needs a step first: it changes `items`, which must never be rebuilt in place, so only with the new baseline (H02-9)
+
+### H02-11 The refusal code `unsupported-reddit`
+- Kind: unsure
+- What / which older thing it serves: The server refuses a `page` for a Reddit link with its own code. 1a54df54 gives the reason: "because an installed older Extension still sends them".
+- Places: `src/core/contract/supplied-page.ts:14,34`; `extension/lib/refusal.ts:41`; the description in `src/features/paste/http/save-route-text.ts:12`; on the wire through `src/core/contract/save-wire.ts:17`
+- Proof: Today's Extension sends no page for a Reddit link (`extension/lib/save.ts:56`) and shows the code as a plain failure, so the separate code serves no client of this repository. The refusal itself must stay: an agent can send a page for any link, and `pageHostRefusal` also stops a redirect or a plug-in's page that ends at Reddit. I cannot establish whether the owner wants agents to get a code here, as they do for GitHub and X. Without it, the same 400 with its text has no code.
+- Needs a step first: none
+
+### H02-12 Letters in the id of a comment
+- Kind: removal
+- What / which older thing it serves: `CommentId` allows letters and makes them lower case, as the ids of Reddit comments need. X ids have digits only.
+- Places: `src/core/contract/comment-id.ts:5-9` (`[A-Za-z\d]` and `.toLowerCase()`); used in `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19,25`, `web/src/reader/highlight-target.ts:19`
+- Proof: Each comment id that can be marked or named in a Digest is the id of an X reply, and `StatusIdSchema` (`src/core/contract/x-wire.ts:11`) takes only digits without a leading zero. An id with letters finds no comment today; afterwards the schema refuses it with 400. `COMMENT_ID_MAX` stays, because `x-wire.ts:9` uses it. Tests that build ids such as `"c1"` need digits where they pass through this schema.
+- Needs a step first: none for reading. Migration 0002 deleted the Digests of Reddit Items and only marked their Highlights as gone, so old `highlights.comment_id` values with letters can still be stored. I found no code that reads that column through `CommentId`; if the same rule is ever put on the column or on a Restore, the owner must delete those Highlights first.
+
+### H02-13 The Extension drops access when it is installed or updated
+- Kind: unsure
+- What / which older thing it serves: After an update the Extension gives back each site access it does not need. 1a54df54 relies on this to return the access to reddit.com that older versions held.
+- Places: `extension/entrypoints/background.ts:14-16` (`runtime.onInstalled` → `reconcileAccess`)
+- Proof: `reconcileAccess` is older (12ade1e9) and serves today's build: it repairs a Save of the settings that was cut short. It also runs after each Save and at each browser start (`background.ts:11`). So for today's build the listener on install only makes that repair earlier, when the Extension is updated or reloaded while the browser stays open. I cannot establish whether the owner wants that. `reconcileAccess` and the listener on start stay.
+- Needs a step first: start the browser once with today's Extension in every browser that had an older one
+
+### H02-14 Restore refuses an alias that ends at a Reddit share link
+- Kind: unsure
+- What / which older thing it serves: A short link could once be stored as ending at a Reddit share link, which then had to be resolved again. d912940c removed that second step and added this rule, which refuses such a row in a Restore.
+- Places: `src/features/backup/core/restore-rules.ts:70-74` (`ALIAS_RULE`, the part with `isRedditShareLink`), its use in `backup-tables.ts:29`, its test at `test/restore-row-rules.test.ts:230`
+- Proof: Today's `opened` (`src/features/paste/core/open-link.ts`) either resolves a share link further or does not save it, so no Export of today's build holds such a row. But the rule accepts nothing old, it refuses, and it also stops a damaged or hand-made Export. Without it such a row would be restored and its short link would lead to an address that is no post. By the brief's rule on refusals it probably stays. The part that requires `address` to be text stays in any case.
+- Needs a step first: none
+
+### H02-15 The note on passkeys and a build from before them
+- Kind: removal
+- What / which older thing it serves: The document says what to do after a rollback to a build that does not know passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: It describes only the behaviour of an older build; no code belongs to it. What is lost is a security step: after such a rollback and a new owner key, passkeys made under the old key stay valid. Remove the line only when the owner will never go back to a build from before migration 0003.
+- Needs a step first: the decision that no rollback goes behind 0003; the new baseline (H02-9) makes one impossible anyway
+
+### H02-16 The section "Deploying beside the previous release"
+- Kind: removal, my choice
+- What / which older thing it serves: It explains that on Cloudflare the previous Worker uses the migrated database for a moment, and that a migration need not care until v1.0.0.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: No code follows from it today, because it allows the short downtime. Without it the owner loses the explanation of why writes can fail during a deploy, and the reminder that this changes at v1.0.0.
+- Needs a step first: none
+
+### H02-17 Ignore rules for the data of the old prototype
+- Kind: unsure
+- What / which older thing it serves: `design/prototype/` held a prototype of the app. Git tracks no file there any more, but several rules still name its private data.
+- Places: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88`
+- Proof: Nothing in the tree reads the folder. But the files are the owner's real saves and can still lie untracked in a checkout, which I cannot see. If they do, removing the rules would let them be committed to a public repository, put into an image or served by the development server.
+- Needs a step first: delete or move `design/prototype/data.json` and `design/prototype/img/` in every checkout, then remove the rules
+
+## Looked old but stays
+
+- The titles for Reddit kinds in `SECTION_TITLES` (`src/core/contract/reader-text.ts:21-22`): the owner can paste the text of a Reddit post by hand, so such an Item can have text.
+- `items.author` and `items.community` for Reddit: Reddit's embed service fills them today (`src/features/reddit/core/oembed-details.ts`).
+- `requiredOrigins` (`extension/lib/access.ts:17`): the production manifest has no such entries, but `tools/extension-chrome-save.ts:52` adds `host_permissions` to a built copy.
+- The 225-byte limit for new and 255-byte limit for stored file names (`file-keys.ts:10-12,49-58`): it leaves room for the prefix of today's temporary files; no older form found.
+- `finalKeyOf` and the temporary names: today's writes make them.
+- The triggers `settings_revision_*` (`migrations/0002_one_digest.sql:81-90`): added so that older writers raise the revision too, but today's direct writes to `settings` depend on them.
+- The cut in `cooldownUntil` (GitHub cooldown): written partly for rows from before it, but a clock that was set back reaches it today.
+- `claimingRun` and `longAgo` of the scheduled runs: same reason, a clock that was set back.
+- `placeWithdrawn` and `WITHDRAWN_HINT` (`src/features/item/core/highlight-places.ts`): migration 0002 uses the same mark, but the removal of an X post's text writes it today.
+- `thread_comments.score` orders the replies of X, and `threads.reported` holds the number of replies X names.
+- The stub reason `not-saved`: an X reply whose parent was not saved.
+- `null` width or height of a picture: the size could not be read.
+- `item_aliases.address`: the address that a refresh reads.
+- `twitter.com`, `mobile.` and repeated `www.` in `links.ts`: people paste such links today.
+- `ln -s /data /app/.data` (`Containerfile:26`): for an empty or missing `DATA_DIR` in today's image (7451bfcd).
+- The environment of the Claude and Codex command line tools in `Containerfile`: both are Providers today.
+- `setAccessLevel in` in the Extension and `locks in navigator` in the app: differences between today's browsers and plain `http`.
+- The lines on a rollback in `docs/architecture/ci-releases-and-rollback.md`: a general procedure, not for one older build.
+
+## Covered
+
+- The full messages of all 74 commits in the slice, with no keyword filter. For each change I looked for the old side in today's tree.
+- Nothing is left of these: the data steps and the "updating" answer, Connect for OpenRouter, the pull-request copy check, the Extension's fill and its reading of Reddit, `content` as a list, projection versions, the stored last list, the old end-to-end tests, the connected Reddit account.
+- Read in full or in the decisive parts: the schema files, `file-keys`, `file-cleanup`, `links`, `open-link`, `fetch-guard`, the GitHub cooldown, the thread and comment modules, the supplied Digest, the Restore rules, the Extension's access, save and background files, `Containerfile`, `package.json`, and the architecture documents where they name these parts.
+- Partial: migrations 0000, 0002 and 0006 through searches and excerpts, not line by line. Tests and fixtures only through searches, so the lists of tests above are not complete. CSS only for the comment classes (`cm-*`). Unused code in general was not searched for.
+- Not established: what the owner's databases and Exports hold, and whether the prototype's private files still exist in a checkout.
+- No search failed. Some long outputs were cut; I repeated or narrowed those that decided an entry.

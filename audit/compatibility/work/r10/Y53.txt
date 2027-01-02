@@ -1,0 +1,89 @@
+# Finder r10, share Y53
+
+### Y53-1 Grok Bot readiness state "refused" for an already saved address
+- Kind: removal
+- What / which older thing it serves: a second check of the saved bot address on every read, with its own state, Item note and texts. It can only fire for an address that another build saved under a looser address rule (or, later, one that today's build saves before the rule gets stricter).
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` (the check), `:35-47` (`unreadyAsSave` exists only to map `refused`; the last branch of `unreadyAsProvider` then covers only `not-configured`); `src/core/contract/grok-bot-contract.ts:158` (`GROK_BOT_UNREADY` member "refused"), which feeds `X_BOT_STATES` in `src/core/contract/x-settings-contract.ts:12`; `src/features/x/core/x-reader.ts:43`; `src/core/contract/x-read-note.ts:19` and `:52` (`bot-address-refused`); `web/src/base/x-text.ts:30` and `:53`.
+- Proof: The only writer of `grok_bot_settings` is `saveGrokBot` (`src/features/ai/core/grok-bot-settings.ts:97`), behind `GrokBotInputSchema`, which refuses with the same pure function `allowedGrokBotUrl` (`grok-bot-contract.ts:46`; `isRefusedHost` is called there without `own`, so it depends on no configuration). The sealed key is bound to `webhookUrl` as additional data (`src/core/kernel/sealed-secret.ts`, `boundTo`), and line 24 of `grok-bot-ready.ts` already answers `unreadable` when it does not open. So a row that reaches line 26 was sealed for exactly this address by a build that allowed it. An edited address ends at `unreadable`. The table is not in an Export (`test/backup-tables.test.ts:45`, "secret"). `bot-address-refused` has no other producer than `x-reader.ts:43`, and no test reaches the state.
+- What still refuses a bad address: the input schema at save, and for private or local hosts also the network layer at send (`src/core/kernel/public-host.ts:13`). The send itself does not check for `https`; only the save does.
+- Keep: `"refused"` in `GROK_BOT_RESULTS` and `GrokBotTaskResultSchema` (`grok-bot-contract.ts:81`, `:98`) and their texts. `postToGrokBot` returns it when the address resolves to a private host, and `src/features/ai/core/bot-task-send.ts:88` uses it too.
+- Needs a step first: on each Instance, open Settings, Grok Bot, and check that the saved address is accepted (press the ping test, or save address and key again). Set `items.x_note` from `bot-address-refused` to another bot note such as `bot-failed` where it occurs, because `src/core/contract/item-wire.ts:56` parses the note with the enum. Old Exports can carry the note as well.
+
+### Y53-2 `X-Frame-Options: DENY` beside `frame-ancestors 'none'`
+- Kind: removal
+- What / which older thing it serves: browsers that do not know the CSP directive `frame-ancestors`.
+- Places: `src/http/web-headers.ts:36` (`DOCUMENT_HEADERS`); the same pair in `src/http/response-headers.ts:18` (`file`), outside this share.
+- Proof: Both header sets already send `frame-ancestors 'none'` (`web-headers.ts:16`, `response-headers.ts:17`). By the CSP specification a browser that enforces `frame-ancestors` ignores `X-Frame-Options`, so the second header acts only in browsers without CSP level 2. Those cannot run the app: the web code calls `toSorted` and `toReversed` (`web/src/reader/use-comment-pages.ts:36`, `:82`), which came years later. Commit 1e87b51d (#479) added it from a general header checklist and names no browser.
+- What he loses: a line that some header scanners look for; no behaviour in a supported browser.
+- Needs a step first: none
+
+### Y53-3 Defaults of `markPlugins` that no call uses
+- Kind: removal
+- What / which older thing it serves: `quotes?:` and `headPicture = null` stand for callers with two or three arguments, which no longer exist.
+- Places: `web/src/reader/highlight-marks.ts:174` and `:175`
+- Proof: The only call in the repository is `web/src/reader/PostText.tsx:48`, and it passes all four arguments. `null` stays a valid value for both; only the `?` and the `= null` go. Small, and close to plain tidying.
+- Needs a step first: none
+
+### Y53-4 Guide paragraph about npm 12
+- Kind: unsure
+- What / which older thing it serves: a step for an npm that the image does not ship, so it prepares for a later image.
+- Places: `docs/guides/providers.md:60`
+- Proof: The command runs inside the container. `Containerfile:1` pins the Node image by digest; commit eb5dc028 says it is Node 26.15.1, and commit 28681d5d says its npm is 11.21.3. An earlier text of this paragraph said "the image's npm is 11.20.0 and needs no change", and that half was dropped. Unsure, because an owner can install npm 12 himself into `/data/cli`, which stands first on the `PATH` (`Containerfile:22-23`), and then the step is needed. I did not open the image to read its npm version.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/sealed-secret.test.ts:61` (`"v0"`) and the tag `v2` in `src/core/kernel/sealed-secret.ts`: the tag only refuses a mismatch and converts nothing; the test proves that refusal.
+- `notes_updated_at` (`src/core/schema/note-tables.ts:15`): SQLite uses it for the Highlights page, for the order of the first page and for the cursor of the next (checked with EXPLAIN QUERY PLAN on a database built from the migrations).
+- `commentsReadLabel(read: number | undefined)` (`web/src/reader/reader-text.ts:77`): a Digest that a caller supplies has no count today (`publishedByCaller` writes `commentsRead: null`).
+- `UNFILTERED_NOTES.older` (`reader-text.ts:93`): an Item whose text changed after its Digest, not an older build.
+- `READER_STALE` (`reader-text.ts:20`): a failed reload in the same tab.
+- `unreadableWrites` for a stored verification that does not parse (`src/features/x/core/x-verify-store.ts:61`): it refuses a corrupt row, and the same function serves refused, unconfirmed and exhausted checks.
+- `jobNameOf` (`src/features/x/core/x-check-state.ts:49`): `previous` is the earlier run of the same build; the new name is for the first run.
+- `coalesce(downloaded_at, now)` in `stampedDownload` (`x-check-state.ts:172`): a run that applies its results in several steps keeps its first download time.
+- The state `claimed` and `CLAIM_STALE_MS` (`x-check-state.ts:24`, `:116`): a crash between the claim and the job id.
+- `blankAsUnset` (`src/core/contract/provider-families.ts:6`): the settings form sends empty text for an empty field (`web/src/settings/ai-form-input.ts:11`).
+- `key` optional in `GrokBotInputSchema` (`grok-bot-contract.ts:47`): saving the same address without typing the key again.
+- `run.undoneAt !== null` answers `undone` (`src/features/catalog/core/tidyings.ts:60`): a second press or a second tab.
+- `missing` stub handling in `web/src/reader/use-comment-pages.ts:19`: it guards a parent that is not in the list. `comment-view.ts` adds a stub for each missing parent, so this is a guard on input, not an old form.
+- The aliases that Threadsift offers when Claude Code gives no list (`docs/guides/providers.md:24`): the installed program is outside the repository and its start can fail.
+- `THREADSIFT_RESET_CODE_IN_LOG` in `README.md:119`: the current way to reset a lost owner key.
+
+## Files
+- read: `~/.cache/threadsift-compat/src/test/sealed-secret.test.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/frame/FilterRow.tsx`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/grok-bot-contract.ts`
+- read: `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/SKILL.md`
+- read: `~/.cache/threadsift-compat/src/test/tidying.test.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/correction-contract.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/paste/shown.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/PageGhost.tsx`
+- read: `~/.cache/threadsift-compat/src/web/src/base/provided.ts`
+- read: `~/.cache/threadsift-compat/src/src/targets/node/slotted-cli.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/ai/core/provider-row.ts`
+- read: `~/.cache/threadsift-compat/src/README.md`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/provider-families.ts`
+- read: `~/.cache/threadsift-compat/src/test/grok-bot-fixtures.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/paste/PagePaste.tsx`
+- read: `~/.cache/threadsift-compat/src/src/features/x/core/x-check-state.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/AccessActions.tsx`
+- read: `~/.cache/threadsift-compat/src/docs/guides/providers.md`
+- read: `~/.cache/threadsift-compat/src/src/http/web-headers.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/reader/highlight-marks.ts`
+- read: `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/LICENSE`
+- read: `~/.cache/threadsift-compat/src/web/src/reader/reader-text.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/access/StartStep.tsx`
+- read: `~/.cache/threadsift-compat/src/src/core/schema/note-tables.ts`
+- read: `~/.cache/threadsift-compat/src/design/system/system.css`
+- read: `~/.cache/threadsift-compat/src/web/src/kit/quote-text.css`
+- read: `~/.cache/threadsift-compat/src/src/features/item/http/with-counts.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/catalog/core/tidyings.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-store.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-rows.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/SettingsList.tsx`
+- read: `~/.cache/threadsift-compat/src/src/features/backup/core/restore-row-size.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/frame/SourceSign.tsx`
+- read: `~/.cache/threadsift-compat/src/smoke/live-reads.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/reader/use-comment-pages.ts`
+- read: `~/.cache/threadsift-compat/src/src/targets/node/operator-code.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/kit/DemoNotice.tsx`
+- read: `~/.cache/threadsift-compat/src/web/src/base/creation-attempt.ts`

@@ -1,0 +1,176 @@
+# S22: web/src/base (first 56 files)
+
+### S22-1 Message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: the web app recognises that its tab comes from another build than the Instance and offers Reload. It serves only a tab left open across an update or a rollback.
+- Places:
+  - `web/src/base/version-message.ts:1-9` (`showOtherVersion`, the whole file)
+  - `web/src/base/text.ts:327-330` (`OTHER_VERSION`)
+  - `web/src/base/calls.ts:7` (import), `web/src/base/calls.ts:171` (call in `parsedBody`)
+  - `web/src/store/library-deletions.ts:5`, `:32-34` (case `no-route`, see S22-2)
+  - No test, doc, smoke flow or design file names it.
+- Proof: `parsedBody` calls it when a JSON answer fails its contract schema. The page and the server take that schema from the same `src/core/contract` module, so in one build a mismatch needs a bug. The second caller is the `no-route` refusal, which one build cannot produce (S22-2). Searches over the whole tree: `showOtherVersion`, `OTHER_VERSION`, `different version`, `version-message`, `"version"`. Brought in by 5218ebc4 (2026-12-24, #1140), whose body says "A shelf request from a page that the Instance does not serve any more shows the message about versions". The need ended with the rule in `AGENTS.md:46` (nothing serves an older tab).
+- Must keep working: `parsedBody` still refuses the answer and throws `body.error` (`calls.ts:167-172`), so each caller shows its own failure text. `reloadPage` in `module-unavailable.ts` stays: `ModuleBoundary.tsx`, `HighlightList.tsx` and `ReaderBody.tsx` use it when a chunk does not load, also after a network failure.
+- Needs a step first: none in stored data. After an update, reload every open tab.
+- Confidence: high
+
+### S22-2 Delete refusal `no-route`, and the null clock and null sign-in that lead to it
+- Kind: removal
+- What / which older thing it serves: a tab whose Instance is another build: one without `POST /api/items/{id}/delete`, without the header `threadsift-now`, or without `signIn` in the session answer.
+- Places:
+  - `web/src/store/delete-api.ts:51-52` (`case 404: no-route`)
+  - `web/src/store/deletion.ts:16` (`Refusal` member), `:115` (case), `:73` (`?? this.calls.now()`)
+  - `web/src/store/deletions.ts:64-68` (`signIn === null || instanceNow() === null` answers `refused("no-route")`), `:146` (silences the failure message for `no-route` only)
+  - `web/src/store/library-deletions.ts:32-34`
+- Proof:
+  - The route answers 200 with `gone` for an Item that is not there, and otherwise 401, 409 or 412 (`src/features/item/http/guarded-delete-route.ts:54-101`). A demo answers 403 (`src/http/access.ts:149-152`). No path of today's route answers 404.
+  - Every gated answer carries `threadsift-now` (`src/http/access.ts:173`, `response-headers.ts:30-32`; `test/route-auth.test.ts:68` checks it). `web/src/base/instance-clock.ts:4` never goes back to null. The page has read the session and the Item before anyone can press Delete, so the clock is set.
+  - `signIn` is a required string of the `signed-in` state (`src/core/contract/access-wire.ts:29`). It is null only for the demo's visitor (`web/src/data/database-context.ts:58`), who is no owner.
+  - `deletion.ts:73` is a second fallback behind the same guard: a `Deletion` starts only when `instanceNow()` is not null, so `?? now()` never runs.
+  - Brought in by 5218ebc4 (2026-12-24, #1140).
+- Must keep working: a 404 falls to `default` in `delete-api.ts:57-60` and becomes `refused`, which keeps the Item and says that the delete failed. The types still allow null for `signIn` (visitor) and for the clock (before the first answer), so `press` keeps a plain `return false`, or the types get narrower. The refusals `signed-out`, `signed-in-again`, `library-changed` and `refused` stay.
+- Needs a step first: none. Reload open tabs after an update.
+- Confidence: high for the 404, the `no-route` name and `deletion.ts:73`; medium for the null guard in `press`, which can stay as a type guard. A look at whether a demo visitor can reach the Delete control would settle that guard.
+
+### S22-3 Field-by-field repair of the browser's history entry
+- Kind: removal
+- What / which older thing it serves: a history entry `{ back, at }` in which one field is missing or has another form, as another build could have written it.
+- Places: `web/src/base/routing.ts:40` (the inner `.catch(null)` of `back` and the inner `.catch(null)` of `at`)
+- Proof: the only writers of `history.state` in `web/src` are `routing.ts:49-50`, and both always write both fields in the valid form. The searches `history.state`, `pushState` and `replaceState` found otherwise only mocks in `test/library-list.test.ts:71` and `test/pasting-tab.ts:79`. A new tab or a typed address has the state `null`, which the OUTER `.catch({ back: null, at: null })` on line 41 handles. The entry form before 5218ebc4 (2026-12-24, #1140) was `{ from }`; the outer catch would cover it too once the inner ones are gone.
+- Must keep working: the outer `.catch` on line 41, because `history.state` is null for every fresh entry, and `.nullable()`, because `back` is null outside an Item.
+- Needs a step first: none. A tab kept open across the update loses at most its way back and opens the Library.
+- Confidence: medium. Browsers keep what `replaceState` stored, and no other script of the app writes there. An extension of the browser that writes `history.state` would be the only other source, and the outer catch handles it.
+
+### S22-4 Check of the stored back address (`returnAddress`)
+- Kind: unsure
+- What / which older thing it serves: a `back` address in a history entry that this build would not write, such as the address of a page that has been removed.
+- Places: `web/src/base/address.ts:153-157` (`returnAddress`), `web/src/base/route-state.ts:1` and `:98` (its only caller), `test/address.test.ts:6`, `:26-51`, `test/route-state.test.ts:27-28` (entries that name `/items/2` and `//evil.example`)
+- Proof: `back` comes only from `backFrom` (`route-state.ts:121-123`), which returns `settled(address)` of a page that is no Item, or an earlier `back`. `returnAddress` accepts exactly those, so it never refuses what this build wrote. `history.state` can be written only by scripts of the same origin. Brought in by 5218ebc4 (2026-12-24, #1140).
+- Must keep working: the way back from an Item to its list, also after a reload.
+- Needs a step first: none
+- Confidence: low. It can also be read as a check that refuses invalid input, which the brief keeps. What would settle it: whether the owner wants `history.state` treated as untrusted.
+
+### S22-5 Test rows for the removed Topic pages
+- Kind: removal
+- What / which older thing it serves: `/topics` and `/topics/{key}`, the addresses of the Index and the Topic pages, which ccddf067 (2026-12-30, #1436) removed.
+- Places: `test/address.test.ts:43` (`"/topics"`), `test/address.test.ts:44` (`"/topics/web%2Edev"`)
+- Proof: no route or page of these names is in `web/src/base/address.ts:11-41`, and the code has no special case for them. Both rows take the path of any unknown address, which the row `"/unknown"` (`:45`) tests.
+- Must keep working: the row `"/unknown"`.
+- Needs a step first: none
+- Confidence: high that the rows name removed pages; the gain is small.
+
+### S22-6 Agent token whose scopes "can't be read"
+- Kind: removal
+- What / which older thing it serves: an `agent_tokens.scopes` value that this build does not know, such as a scope name of another build (`digest` before migration 0007).
+- Places:
+  - UI: `web/src/base/access-text.ts:200-201` (`SETTINGS.scopesNone`), `web/src/settings/TokenRow.tsx:248-249`
+  - Contract: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:13`, `:102`
+  - Server: `src/features/access/core/tokens.ts:13`, `:43-49` (`scopesOf` with the log event `token-scopes-unreadable`), `:54`, `:222`
+  - API text: `src/features/access/http/access-contract.ts:204`
+  - Tests: `test/token-scopes.test.ts:6` and the block "a token with stored scopes that the instance does not know" up to `:283`
+  - `CHANGELOG.md:11` is history.
+- Proof: `createToken` is the only writer and stores `JSON.stringify` of validated scopes (`tokens.ts:84`, `:94`); the bot's token goes through the same function with `botTokenScopes`. The column is `NOT NULL` without a default (`migrations/0000_library.sql`), and the tables of Export and Restore do not hold it (no `agent_tokens` in `src/features/backup`; the body of 84605e5b says the same). So only a build with another scope list, or a hand edit, leaves an unreadable value. History: 935ac07e (2026-11-12, #311) added the text, 84605e5b (2026-11-20, #668) one tolerant decoder, b18827cf (2026-12-20, #1092) the wire form `{"kind":"unreadable"}`.
+- Must keep working: such a token gets no access. If `scopesOf` parses strictly instead, a bad value makes the call answer 500, and also `GET /api/tokens` for the whole list, which is what 84605e5b fixed. Reading a bad value as `[]` keeps the refusal and the list without the special form.
+- Needs a step first: stored data. After the last migration runs, this read-only query has to return no row: `SELECT id, name, scopes FROM agent_tokens WHERE NOT json_valid(scopes) OR json_type(scopes) <> 'array' OR EXISTS (SELECT 1 FROM json_each(iif(json_valid(scopes), scopes, '[]')) WHERE value NOT IN ('read','add','change','delete'));` Revoke and recreate any token it names.
+- Confidence: medium. The refusal of a corrupt value has to stay; the special form, text and log event for it are what goes.
+
+### S22-7 X notes for a waiting X check whose stored row cannot be read
+- Kind: removal
+- What / which older thing it serves: a row in `x_verifications` that another build stored and this build's schema does not read. Its Item ends with `fetch_result = 'unreadable'` and no `xNote`, and the paste card then shows a text of its own.
+- Places:
+  - UI: `web/src/base/x-text.ts:47` (`"x-unreadable" | "x-kept"` in `XNoticeKey`), `:67-68` (their texts), used through `web/src/base/text.ts:13`, `:35`, `:69`; `web/src/paste/paste-card.ts:106-108`
+  - Server: `src/core/x-verifications/x-verification-read.ts:27`, `:35-48` (kind `unreadable`), `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`), `src/features/x/core/x-verify-publish.ts:35`, `:25` (default `note = null`), `src/features/x/core/x-verify-store.ts:59` (the `null` of `WithdrawnNote`)
+  - No test names either text or `stored-unreadable`.
+- Proof:
+  - An Item has the source `x` only as an X post (`src/core/contract/links.ts:189-190`, `SOURCE_OF_KIND`), and `xReader` takes every such address. Each other writer of `unreadable` for X gives a note: `x-api-answer.ts:87`, `:99`, `x-api-publish.ts:47`, and `withdrawn` with `x-answer-refused`, `x-fewer-replies` or `x-unconfirmed`. A page sent with a link is refused for X (`supplied-page.ts:34`), and so is a fetcher plug-in (`fetch-read.ts:15`).
+  - So "source x, `unreadable`, no note" comes only from the two calls of `withdrawn` without a note, both on `stored.kind === "unreadable"`.
+  - `x_verifications` is work in flight and not part of an Export (`test/backup-tables.test.ts:60`). The bot's thread passes `XBotThreadSchema`, which extends the stored schema, before it is stored.
+  - Brought in by 793c7533 (2026-11-14, #335), when X was read through the grok CLI.
+- Must keep working: the parse of the stored row stays strict. If it throws, the job uses up its tries and `exhausted` ends the Item with `x-unconfirmed` (`x-verify-job.ts:77`), so the owner still sees a reason.
+- Needs a step first: stored data. Let open X checks finish before the update: `SELECT count(*) FROM x_verifications;` should give 0. Items already ended this way show in `SELECT id FROM items WHERE source = 'x' AND fetch_result = 'unreadable' AND x_note IS NULL;`; paste those links again.
+- Confidence: medium. What would settle it: proof that no thread or `judged` map this build stores can fail `StoredXThreadSchema` or `StoredJudgedSchema`. I compared the schemas by reading and ran nothing.
+
+## Looked old but stays
+- `web/src/base/module-unavailable.ts` (`ModuleUnavailable`, `once`): a lazy chunk also fails to load when the network drops, and Chromium does not ask again for a repeated `import()` (`docs/architecture/web-app.md:13`).
+- `web/src/base/address.ts:104` (strips trailing slashes): a person can type `/settings/`; the server serves the page for it.
+- `web/src/base/address.ts:92-100`, `:124` (an unknown address or `x=1` becomes the Library's canonical address): typed or cut links. No removed page has a case of its own.
+- `web/src/base/address.ts:95` (`refreshed` opens the Item) and the `saved`, `link` and `notice` forms: `share-routes.ts` writes all of them today.
+- `web/src/base/address.ts:59-63` (`view: null` on Highlights): a typed `?view=` there has no meaning.
+- `web/src/base/route-state.ts:94-96` (`madeByBrowser`): an in-page link makes an entry with the state null.
+- `web/src/base/calls.ts:104` (`DATABASE_HEADER`): a tab of the same build after a Restore.
+- `web/src/base/calls.ts:192` (`parsedOrNull` is exported and used only in its file): code quality, not compatibility.
+- `web/src/base/instance-clock.ts:9` (ignores an answer without the header): a proxy's own error page has none.
+- `web/src/base/unavailable.ts:18` (`catch` around the 503 body): a proxy or Cloudflare can answer 503 without JSON.
+- `web/src/base/early-reads.ts`: reads started before the page draws, same build.
+- `web/src/base/access-text.ts:176-181` (`SPENT_RESET_CODE`): the owner used the reset code and left it in the configuration.
+- `web/src/base/access-text.ts:116-117` and `reset-messages.ts:16`, `:23` (`history`): a reload of the reset page after a code was written (`use-log-reset.ts:14-18`).
+- `web/src/base/access-text.ts:208` (`tokenFromFailedAttempt`): a create whose answer was lost.
+- `web/src/base/settings-text.ts:3-4` ("an earlier secret key") and `keyUnreadable` in `setting-exceptions.ts:11`: the operator changed `THREADSIFT_SECRET_KEY`.
+- `web/src/base/setting-exceptions.ts:65-67` (`cancel-failed`, `paused`): states that today's Restore lifecycle sets (`restore-lifecycle.ts:23`, `:30`).
+- `web/src/base/setting-exceptions.ts:50-52` (`updateRefused`): the bot reports a release that it refused; roadmap item 3 owns the bot.
+- `web/src/base/text.ts:308` (`interrupted`): Restore marks a Digest that was open at the Export (`restore-rewrites.ts:55`).
+- `web/src/base/text.ts:307` (`gave-up`): tries used up with no AI task refusal (`digest-marker.ts:47`).
+- `web/src/base/text.ts:131-132` (`gave-up`, `rate-limited`): `fetch-result.ts:57`, `:68` write both.
+- `web/src/base/text.ts:142-169` (`WAITING`): each of the five wait reasons has a writer today.
+- `web/src/base/text.ts:98` (`TEXT_OWED`): an X post saved while its reader fails (`paste-card.ts:160-161`).
+- `web/src/base/text.ts:70` (`title-kept`): a second Paste whose read failed.
+- `web/src/base/storage-change.ts` (`catch`): a browser that blocks or fills its storage.
+- `web/src/base/clock-deadline.ts:19-22`: the device slept or its clock was set.
+
+## Files
+- `web/src/base/access-text.ts`: read
+- `web/src/base/address.ts`: read
+- `web/src/base/blur-on-escape.ts`: read
+- `web/src/base/calls.ts`: read
+- `web/src/base/clamp.ts`: read
+- `web/src/base/clear-on-escape.ts`: read
+- `web/src/base/clock-deadline.ts`: read
+- `web/src/base/creation-attempt.ts`: read
+- `web/src/base/css-length.ts`: read
+- `web/src/base/early-reads.ts`: read
+- `web/src/base/field-voice-context.ts`: read
+- `web/src/base/filled.ts`: read
+- `web/src/base/filters.ts`: read
+- `web/src/base/float.ts`: read
+- `web/src/base/focus-watch.ts`: read
+- `web/src/base/highlights-page-text.ts`: read
+- `web/src/base/instance-clock.ts`: read
+- `web/src/base/keyed.ts`: read
+- `web/src/base/list-paging.ts`: read
+- `web/src/base/listeners.ts`: read
+- `web/src/base/loaded.ts`: read
+- `web/src/base/messages.ts`: read
+- `web/src/base/module-unavailable.ts`: read
+- `web/src/base/navigate-context.ts`: read
+- `web/src/base/pages.ts`: read
+- `web/src/base/place.ts`: read
+- `web/src/base/plural.ts`: read
+- `web/src/base/poll-interval.ts`: read
+- `web/src/base/provided.ts`: read
+- `web/src/base/reset-messages.ts`: read
+- `web/src/base/reveal.ts`: read
+- `web/src/base/route-state.ts`: read
+- `web/src/base/routing.ts`: read
+- `web/src/base/saved-label.ts`: read
+- `web/src/base/scope-text.ts`: read
+- `web/src/base/serial-queue.ts`: read
+- `web/src/base/setting-context.ts`: read
+- `web/src/base/setting-exceptions.ts`: read
+- `web/src/base/settings-text.ts`: read
+- `web/src/base/storage-change.ts`: read
+- `web/src/base/text.ts`: read
+- `web/src/base/topmost-modal.ts`: read
+- `web/src/base/unavailable.ts`: read
+- `web/src/base/use-escape-dismissal.ts`: read
+- `web/src/base/use-flow.ts`: read
+- `web/src/base/use-form.ts`: read
+- `web/src/base/use-hidden-result.ts`: read
+- `web/src/base/use-latest.ts`: read
+- `web/src/base/use-polling.ts`: read
+- `web/src/base/use-read.ts`: read
+- `web/src/base/use-ticket.ts`: read
+- `web/src/base/use-toggle.ts`: read
+- `web/src/base/version-message.ts`: read
+- `web/src/base/wait-text.ts`: read
+- `web/src/base/when-on-page.ts`: read
+- `web/src/base/write-deadlines.ts`: read

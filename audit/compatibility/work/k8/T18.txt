@@ -1,0 +1,124 @@
+### T18-1 The named import cursor: `import` in a batch save, `GET /api/imports/{name}` and the table `imports`
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: A caller of the batch save can store a short text of its own under a name (`import: {name, cursor, previous, previousUpdatedAt}`) and read it back later. Two clients used it, and both are gone: the Import page of the web app at `/import`, and the bookmark sync of the Threadsift bot up to bot-v23 (names `x-bookmarks` and `x-bookmarks-all`). The form without `previous`, which overwrites without a check, served only that old bot. Today's bot keeps its bookmark window in the separate table `bookmark_window`, which stays.
+- Places: 
+  - `src/core/contract/import-contract.ts:5` (`IMPORT_NAME_MAX`): delete
+  - `src/core/contract/import-contract.ts:7` (`IMPORT_CURSOR_MAX`): delete
+  - `src/core/contract/import-contract.ts:11-19` (`ImportNameSchema`): delete, with the refusal "This name is reserved for the bookmark window"
+  - `src/core/contract/import-contract.ts:21-38` (`StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`): delete
+  - `src/core/contract/import-contract.ts:64` (`ImportStateSchema`): delete
+  - `src/core/contract/import-contract.ts:68` (`ImportWrite`): delete
+  - `src/core/contract/import-contract.ts:70` (`StoredCursor`): delete
+  - `src/core/contract/import-contract.ts:72` (`ImportState`): delete; nothing uses it already today. Keep `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT` and everything named `Bookmark*` or `BOOKMARK_*`
+  - `src/core/contract/batch-wire.ts:4` (import): keep only `BATCH_LINKS_MAX`
+  - `src/core/contract/batch-wire.ts:17` (request field `import`): delete
+  - `src/core/contract/batch-wire.ts:21` (`field`): becomes `z.number().int().nonnegative().optional()`
+  - `src/core/contract/batch-wire.ts:33` (answer field `import`, always `null` for today's clients): delete
+  - `src/features/paste/core/import-cursor.ts:1-67` (`readImport`, `cursorWrite`, `saveImport`): delete the file
+  - `src/features/paste/http/import-route.ts:1-40` (`registerImportRoute`): delete the file
+  - `src/http/routes.ts:31` (import of `registerImportRoute`): delete
+  - `src/http/routes.ts:59` (`registerImportRoute`): delete
+  - `src/features/paste/core/batch-paste.ts:3` (import of `ImportWrite`, `StoredCursor`): delete
+  - `src/features/paste/core/batch-paste.ts:22` (import of `saveImport`): delete
+  - `src/features/paste/core/batch-paste.ts:38-40` (`BatchDone`): delete
+  - `src/features/paste/core/batch-paste.ts:266` (parameter `cursor` of `pasteAll`): delete
+  - `src/features/paste/core/batch-paste.ts:267` (return type of `pasteAll`): `Entries` in place of `BatchDone`
+  - `src/features/paste/core/batch-paste.ts:284-288` (end of `pasteAll`): replace with `return { kind: "done", entries };`
+  - `src/features/paste/core/batch-paste.ts:291` (`pasteLinksThenSaveCursor`): rename to `pasteLinks`
+  - `src/features/paste/core/batch-paste.ts:295` (parameter `cursor`): delete
+  - `src/features/paste/core/batch-paste.ts:296` (return type): `Entries` in place of `BatchDone`
+  - `src/features/paste/core/batch-paste.ts:301` (call of `pasteAll`): drop the argument `cursor`
+  - `src/features/paste/http/batch-routes.ts:12-13` (imports of `IMPORT_CURSOR_MAX`, `IMPORT_NAME_MAX`): delete
+  - `src/features/paste/http/batch-routes.ts:29` (import): the new name `pasteLinks`
+  - `src/features/paste/http/batch-routes.ts:41` (`description`): delete the sentences from "`import` is optional" to "The answer holds the cursor stored now."
+  - `src/features/paste/http/batch-routes.ts:46` (text of the 429): delete "and the import cursor stays"
+  - `src/features/paste/http/batch-routes.ts:51` (text of the 400): end with "`field` is the index of the link."
+  - `src/features/paste/http/batch-routes.ts:54` (text of the 503): delete "and the import cursor stays"
+  - `src/features/paste/http/batch-routes.ts:62` (`invalidBatch`): delete the line with `field: "import"`
+  - `src/features/paste/http/batch-routes.ts:71` (handler): `const { links } = c.req.valid("json");`
+  - `src/features/paste/http/batch-routes.ts:75` (handler): the new name, no argument `cursor`
+  - `src/features/paste/http/batch-routes.ts:92` (`import: pasted.import`): delete
+  - `src/features/paste/core/paste-refusal.ts:36` (`BATCH_CUT_SHORT`): delete ", and so does the import cursor"
+  - `src/core/schema/import-tables.ts:7-11` (`imports`): delete; `bookmarkWindow` stays
+  - `src/core/schema/schema.ts:30`: export only `bookmarkWindow`
+  - `migrations/0000_library.sql:289-294` (table `imports`): gone with the next baseline
+  - `migrations/0000_library.sql:1163-1175` (triggers `library_changes_imports_insert`, `_update`, `_delete`): gone with the next baseline
+  - `migrations/meta/0008_snapshot.json:1012-1042` (`imports`): generated, gone with the next baseline
+  - `src/features/backup/core/backup-tables.ts:151-156` (`imports`): delete
+  - `src/features/backup/http/restore-route-text.ts:41` (`LIBRARY_NOT_EMPTY`): drop "Import cursors"
+  - `src/features/backup/http/restore-route-text.ts:71` (`STATUS_DESCRIPTION`): say "no Item, Topic, Tag or Waiting link and no bookmark window"
+  - `tools/checks/table-owners.json:23` (`imports`): delete
+  - `tools/checks/writes/derived-rows.ts:206` (`imports: OWN_FACTS`): delete
+  - `docs/architecture/export-backup-and-restore.md:44`: delete "the import cursor," from the examples
+  - `CHANGELOG.md:37` (under "Unreleased"): the last sentence, "`GET /api/imports/{name}` and the batch answer no longer repeat the name", describes a route that will be gone. Replace it with the breaking change
+  - `test/batch.test.ts:6` (import of `ImportStateSchema`): delete
+  - `test/batch.test.ts:8` (import of `atClock`): delete
+  - `test/batch.test.ts:19`: take the cursor out of the title
+  - `test/batch.test.ts:25-32` (`importOf`): delete
+  - `test/batch.test.ts:37-51` (`moved`, `updatedAt`): delete
+  - `test/batch.test.ts:77` (`import`): delete
+  - `test/batch.test.ts:84` (`import`): delete
+  - `test/batch.test.ts:161-190` (two cases about the cursor): delete
+  - `test/batch.test.ts:192`: take the cursor out of the title
+  - `test/batch.test.ts:205` (`import`): delete
+  - `test/batch.test.ts:218`: delete
+  - `test/restoring.test.ts:5` (import of `ImportStateSchema`): delete
+  - `test/restoring.test.ts:12-46` (first `describe`): delete; `test/restoring.test.ts:94-103` still proves the 503 for a batch
+  - `test/token-budget.test.ts:66`: shorten the title
+  - `test/token-budget.test.ts:76` (`import`): delete
+  - `test/token-budget.test.ts:82`: delete
+  - `test/token-budget.test.ts:89`: shorten the title
+  - `test/token-budget.test.ts:101` (`import`): delete
+  - `test/token-budget.test.ts:113`: delete
+  - `test/token-scopes.test.ts:84` (`cursor`): delete
+  - `test/token-scopes.test.ts:116`: drop `import: cursor`
+  - `test/token-scopes.test.ts:120` (`import`): delete
+  - `test/token-scopes.test.ts:182-185`: delete
+  - `test/waiting-links.test.ts:10` (import of `pasteLinksThenSaveCursor`): delete
+  - `test/waiting-links.test.ts:132` (`import`): delete
+  - `test/waiting-links.test.ts:174` (`import`): delete
+  - `test/waiting-links.test.ts:187` (`import`): delete
+  - `test/waiting-links.test.ts:533-549` ("a library that a Restore brought gets no cursor of a batch"): delete
+  - `test/restore-limits.test.ts:99-128`: the case stays, but it uses `imports` only as a place for one huge row. Use `related_items.reason` for the row: paste two Items first, then insert `(1, 2, 0, reason)` with 1,999,991 characters in place of 1,999,992, and use `item_aliases` for the oversized changed record. This version passed
+  - `test/restore-row-rules.test.ts:85` (`imports`): delete
+  - `test/table-rows.ts:137` (`imports`): delete
+  - `test/openapi.test.ts:199` (`GET /api/imports/{name}`): delete
+  - `test/served-reads.test.ts:28` (`GET /api/imports/x`): delete
+- Proof: Apart from a Restore, only the `import` field of `POST /api/v1/items/batch` writes the table. The web app sends `{links}` (`web/src/paste/batch-api.ts:23`, `src/core/contract/import-list.ts:33-35`), the bot sends `{"links": [...]}` (`bot/scripts/threadsift.sh:237`), and the Extension has no batch call. Only `GET /api/imports/{name}` reads the table, and a search for `api/imports` over `web`, `extension`, `skills`, `smoke`, `tools` and `docs` finds nothing. The bot has only the fixed address `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which is served from `bookmark_window`. Nobody reads `import` from the batch answer. Start: ac93e6a2 (#234) and the Import page 548aec19 (#247), both 11 November 2026; the bot used it from c4239e49 (#355, 13 November); 681bacbc (#869, 28 November) added the guarded form for the Import page, and 418af93a (#876) says that the bot sends the form without `previous`. End: a6bbff8a (#911, 3 December) gave the bot its window, d912940c (#1400, 28 December, bot-v24) removed the last `body["import"]` from the script, and 623d12bd (#1443, 30 December) removed the Import page. Its message says "The cursor stays for the Grok Bot", but the bot had stopped using it two days before. The field does work for an outside caller that reads `/api/v1/openapi.json`, which is why this is your choice; `skills/threadsift-api/SKILL.md` never names it. A crash, a retry or a second tab does not need it, because the paste box does not resume from a cursor and a repeated link answers `known`. The saves of a batch have their own check against a Restore in between. The table even does harm: a leftover row counts as library content, so it blocks a Restore into an otherwise empty library, and no screen can delete it. The removals in `src` and `tools` were tried in a scratch copy: the type check then complains only about test files in this list.
+- Must keep working: a batch with links and Digests, its 400 with the index of the bad link, its 429 and 503 (`test/batch.test.ts`, `test/token-budget.test.ts`, `test/restoring.test.ts`, `test/waiting-links.test.ts`); the bookmark window with its 409 (`test/bookmark-window.test.ts`, `test/bot-bookmark-sync.test.ts`); Export and Restore (`test/restore-limits.test.ts`). Afterwards nothing refuses an `import` field: `BatchRequestSchema` is a plain `z.object`, so the field is ignored and the links are saved. Use `z.strictObject` if you want a 400.
+- Step first: 1. Bring the Grok Bot to bot-v24 or later; that release works with the Instance before and after this change. 2. Read-only check on each Instance: `select name, cursor, updated_at from imports;`. Names starting with `list-` come from the old Import page, and `x-bookmarks` and `x-bookmarks-all` from an old bot. Any other name, or an `updated_at` (milliseconds) after 30 December 2026, means that a script of yours still sends `import`; change that script first. 3. The data conversion drops the table and copies nothing from it. 4. Take a new Export afterwards, because an Export or daily copy from before the change cannot be restored into the new build.
+- Goes with: T01-1 (one new migration baseline) and its data conversion, for the table and its triggers. T18-2 is independent.
+- You lose: A script of your own can no longer keep its position on the Instance in the same call as its batch. It can keep the position itself, and sending a batch again is safe. Recommendation: delete it. If you keep it, only the form without `previous` can go (`src/core/contract/import-contract.ts:35`: remove `.optional()`; `src/features/paste/core/import-cursor.ts:33` and `src/features/paste/core/import-cursor.ts:62`), and the reserved name must stay, because a cursor stored under it could not be read back.
+- Lines: 360 (about 200 in `src`, `tools` and SQL, about 130 in tests, 31 in the generated snapshot)
+
+### T18-2 The bot silently treats a stored bookmark window of another form as empty
+- Verdict: delete now
+- Class: A
+- What it is: At the start of a bookmark sync the script checks the window that the Instance returns. If the form is wrong, it goes on with an empty window and says nothing. This served the first form of the window (3 to 20 December 2026), when the value could be `-` for "nothing usable stored".
+- Places: 
+  - `bot/scripts/threadsift.sh:187-189` (`start`): replace the three lines with `old = [page.split(",") for page in stored["cursor"].split(";")]`
+  - `bot/CHANGELOG.md:3`: add the note for the release. `tools/bot-release.sh release` then writes `bot/VERSION`, `bot/SHA256SUMS`, `bot/RELEASE.sha256`, the pins in both skills and `src/features/ai/core/expected-bot-release.ts`
+- Proof: The window has two writers. `PUT /api/imports/x-bookmarks-marker` parses it with `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:40-57`), and a Restore uses the same schema (`src/features/backup/core/restore-cell-schemas.ts:34-37`). The schema allows 1 to 20 pages of 1 to 100 ids of 1 to 30 digits. The script has exactly these limits (`bot/scripts/threadsift.sh:166-167`, `bot/scripts/threadsift.sh:177-178`), so its condition is always true. The CHECK `bookmark_window_pages` also refuses `-`. a6bbff8a (#911, 3 December 2026) added the condition, together with a schema that allowed `-` and a read route that answered `-` for an unreadable value. b18827cf (#1092, 20 December) removed both and gave the window its own table; its migration copied the old row only when it fitted the same limits, so no stored window can have another form. The condition refuses nothing: it forgets up to 2,000 remembered ids and later overwrites the stored window, so deleted Items could come back. Without it, a window damaged by hand would not always be noticed: the script can pack a page that is too long, which the CHECK permits, into valid pages and save it. That needs a direct edit of the database. `test/bot-bookmark-sync.test.ts` passes with the simpler line.
+- Must keep working: a first sync without a window (404, word `none`) starts empty; the check of `updatedAt` stays (`bot/scripts/threadsift.sh:184-186`); `valid_page` stays, because `send` checks the ids that the model wrote with it (`bot/scripts/threadsift.sh:233`); `page_limit` stays. Run `test/bot-bookmark-sync.test.ts`.
+- Step first: none
+- Goes with: the next bot release, best the same one as T17-2 (state `ahead`, word `older`) and R5-T17-3 (zero as a release number). The installed bot keeps working until it takes the release.
+- Lines: 2
+
+### T18-3 Two exported types that nothing uses: `ItemList` and `HighlightsPage`
+- Verdict: delete now
+- Class: B
+- What it is: Types left behind by earlier web code. They serve no older build or data; no file imports them.
+- Places: 
+  - `src/core/contract/item-route-wire.ts:52-53` (`ItemList`): delete
+  - `src/core/contract/highlights-page-wire.ts:29` (`HighlightsPage`): delete
+- Proof: A word search over the whole repository finds only the two declarations. The other hits for `HighlightsPage` are the React component in `web/src/highlights/HighlightsPage.tsx`, which does not import the type. The type check passes without both. e0f70e5e (#1453, 31 December 2026) removed the last use of `ItemList`, and f66e3b3b (#807, 26 November) the last import of the type `HighlightsPage`.
+- Must keep working: `ItemPage`, `HighlightsList`, `ItemListResponseSchema` and `HighlightsPageResponseSchema` are all in use and stay. Run `pnpm run typecheck`.
+- Step first: none
+- Goes with: none
+- Lines: 5
+
+### T18-4 The address `/api/imports/x-bookmarks-marker` and the words "marker" and "cursor" for the 
+- Verdict: stays
+- The address `/api/imports/x-bookmarks-marker` and the words "marker" and "cursor" for the bookmark window: `src/core/contract/import-contract.ts:9`. Today's bot reads and writes its window at exactly this address, and it is the only one (`src/features/paste/http/bookmark-window-route.ts:22`, `bot/scripts/threadsift.sh:35-36`). There is no second path or old form to delete; a change would only rename things. b18827cf kept the address for the installed bot of that time, so you can rename it in a bot release if you like. The installed bot's sync then fails until it runs that release.
+

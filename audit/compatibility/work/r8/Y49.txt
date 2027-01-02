@@ -1,0 +1,144 @@
+### Y49-1 Conversion test for the Digest right
+- Kind: removal
+- The whole test builds a pre-0007 library to check a token rights conversion.
+- Places: test/change-scope-migration.test.ts:8–41 (NEXT, SCOPES and test).
+- Proof: migrations/0007_agent_change.sql:13 rewrites the earlier lists. Current creation takes at least one of read, add, change and delete (src/core/contract/access-wire.ts:85, src/core/contract/agent-token-contract.ts:5). Nothing new grants digest.
+- Needs a step first: convert the owner's lists once with the 0007 rules, including digest-only tokens losing all rights. Retire this test with the chain when baselining both targets. Verify a fresh Export restores before discarding earlier backups (roadmap.md:7).
+
+### Y49-2 Mobile YouTube keys Paste stopped producing
+- Kind: removal
+- Replace the hand-seeded single-question-mark mobile watch keys in both lookup tests. Preserve the parser assertions and precedence coverage.
+- Places: test/kernel-reads.test.ts:246–251,265–274 (oldest, MOBILE as a stored key).
+- Proof: d912940c used a timestamp followed by &?v=abc123 to produce MOBILE. Commit 8e9fe1cb changed that very assertion at test/kernel-reads.test.ts:259–264. MOBILE with or without &z=1 now always rewrites to VIDEO (src/core/contract/share-addresses.ts:43–60). A current substitute is a mobile watch URL ending in ?t=1&??v=abc123 with or without &z=1. Filtering first leaves ??v=abc123, then reparsing that stored spelling reveals the video. Keep the matching path for that case.
+- Needs a step first: none for the fixtures. Do not remove the lookup or rewrite real rows on this evidence.
+
+### Y49-3 Unreachable X reader method
+- Kind: removal
+- Drop the dummy details method and let the reader type express a reader that handles the whole job.
+- Places: src/features/x/core/x-source-reader.ts:59 (xReader.details), src/features/source/core/source-reader.ts:21–32.
+- Proof: src/features/fetch/core/fetch-read.ts:46–52 returns immediately for a reader with read. X always defines read at line 60. The other readerOf calls in src/features/fetch/core/fetch-job.ts:18–22 only ask for closing and gaveUpNote. Keep NOT_REQUESTED for the real no-reader result at line 71.
+- Needs a step first: none.
+
+### Y49-4 Impossible CLI selection refusal
+- Kind: removal
+- Remove only not-configured from CliSelection.
+- Places: src/core/contract/ai-contract.ts:98–100.
+- Proof: Both runners inherit SlottedCli.resolve (src/targets/node/claude-code.ts:116, src/targets/node/codex-cli.ts:56). It returns defaults, a selection, model-not-found or invalid-effort (src/targets/node/slotted-cli.ts:94–124). The sign-in check that can actually produce not-configured runs separately at src/features/ai/core/ai-settings.ts:62–66 and src/targets/node/slotted-cli.ts:151.
+- Needs a step first: none.
+
+### Y49-5 Bot cases in the model retry switch
+- Kind: removal
+- Narrow the retry input and drop bot-error, bot-busy and refused from this switch only.
+- Places: src/core/contract/ai-contract.ts:58–77 (retriesAi), src/features/ai/core/ai-tasks.ts:29 (RefusedTask).
+- Proof: The sole retry call at src/features/ai/core/guarded-outcome.ts:105 comes through src/features/ai/core/ai-kind-model.ts:27,84–97. A ready bot takes botStep instead (src/features/ai/core/ai-kind.ts:39). Failure sources at src/features/ai/core/ai-tasks.ts:110–126,154–169 are readiness, missing runner, selection, CLI execution or unreachable. None supplies those three reasons. Keep them for bot verification and keep secret-missing for an unreadable bot configuration.
+- Needs a step first: none.
+
+### Y49-6 Unused provider status in AI Settings replies
+- Kind: removal
+- Omit nested status from owner Save and Verify refusals. Keep internal status and the HTTP response code.
+- Places: src/core/contract/ai-contract.ts:42–49 (AiRefusedSchema), src/core/contract/ai-settings-contract.ts:118,136, src/features/ai/core/verify-model.ts:42, src/features/ai/http/ai-routes.ts:109–110,131–135.
+- Proof: web/src/data/ai-api.ts:46,74 parses the field but web/src/settings/use-ai-form.ts:38–42,56,80 uses reason and levels only. Bot verification also forwards status (src/features/ai/core/bot-verify-wait.ts:40–48, test/grok-bot-provider-verify.test.ts:75). Project the response at the boundary since retriesAi uses status for no-json at src/core/contract/ai-contract.ts:67.
+- Needs a step first: update response schemas together and reload Settings tabs. Earlier parsers require the field.
+
+### Y49-7 Unused X token refusal status
+- Kind: removal
+- Remove nested status from Save and Verify replies for the X token.
+- Places: src/features/x/core/x-api-token.ts:127,192–214 (saveXApiToken, verifyXApiToken), src/core/contract/x-api-contract.ts:163–184.
+- Proof: web/src/settings/use-x-token-form.ts:69–72,126–129 distinguishes Save refusal by kind and selects Verify text by reason. Shape checks and tests such as test-worker/built-worker.test.ts:25,165–172 require the extra number or null. Preserve redirect and unreachable coverage and keep internal XApiAnswer status for src/features/x/core/x-api-usage.ts:62.
+- Needs a step first: change both ends together and reload old Settings tabs.
+
+### Y49-8 Other X refusal reasons on token Save
+- Kind: removal
+- Narrow the refusal branch for Save to secret-missing.
+- Places: src/features/x/core/x-api-token.ts:126–142, src/core/contract/x-api-contract.ts:178 (XApiSaveResponseSchema).
+- Proof: Save performs no X request. Its only refusal is missing secrets before sealing. Otherwise it returns the settings view or throws. The route at src/features/x/http/x-api-routes.ts:137 returns that result directly. Verify needs the wider set.
+- Needs a step first: none.
+
+### Y49-9 Missing batch result treated as a limit conflict
+- Kind: removal
+- Remove the absent-result fallback in saveXApiLimits while preserving a real empty RETURNING result.
+- Places: src/features/x/core/x-api-token.ts:177–185 (resultOf?.(saving) ?? []).
+- Proof: This call omits held, so src/core/jobs/job-waiting.ts:160,173–175 uses constant true. Only a failed guards_write check yields null (src/core/kernel/guards.ts:25–36,96–116). The batch has no other such guard. A stale limit changes zero rows and already gives an empty array. Preserve nullable results for other callers with a conditional guard.
+- Needs a step first: none.
+
+### Y49-10 Null file keys after SQL excluded them
+- Kind: removal
+- The empty-array branch for a null key in itemFileKeys is unreachable.
+- Places: src/features/x/core/x-withdraw-files.ts:15–22,29.
+- Proof: Both queries filter the selected column with isNotNull in the same statement. A concurrent change can remove a row from the result but cannot return a null key. Narrow the selected types and retain the SQL filters and capturedFiles.
+- Needs a step first: none.
+
+### Y49-11 Screenshot exceptions for absent text classes
+- Kind: removal
+- Remove .prose and .cm-text from savedText.
+- Places: tools/screenshots/measure.ts:42,110–116.
+- Proof: Neither class is emitted by the web tree. web/src/reader/KeptComment.tsx:68–71 wraps PostTextView in .cm-fold and web/src/reader/PostText.tsx:55 emits .md. The blockquote exception still has real matches such as web/src/reader/XQuote.tsx:23.
+- Needs a step first: none.
+
+### Y49-12 Redundant failure in the oEmbed fixture
+- Kind: removal
+- The second non-post failure after the assertion can never fire.
+- Places: test/x-oembed-fixtures.ts:20–22 (postOf).
+- Proof: node:assert/strict equal already throws with the fixture name for every other kind. Keep one assertion that narrows the union, for example assert.ok(answer.kind === "post", name).
+- Needs a step first: none.
+
+### Y49-13 Gallery colors with no matching contents
+- Kind: removal
+- Remove the local overrides of --muted, --ctl-line, --line-2, --on-acc and --warn on the gallery preview and empty introduction.
+- Places: web/src/library/library-layouts.css:3–7.
+- Proof: web/src/library/EmptyLibrary.tsx:10–17 renders plain heading and paragraph text, with the form and link outside the match. web/src/library/WallPeek.tsx:23–26 renders only a strong title and optional ItemArt. Its image and cover use surface and topic colors (web/src/frame/page-parts.css:78–90, web/src/library/library.css:407–420). Keep --text for the heading and selection, the direct colors, and theme variables used elsewhere.
+- Needs a step first: none.
+
+### Y49-14 Patch release migration comparison
+- Kind: removal, my choice
+- The migration diff against a previous stable tag enforces compatibility for future patch releases.
+- Places: tools/release-git.ts:8,105–113 (MIGRATION_FILES, migrationChanges), tools/release.ts:61–68.
+- Proof: The comparison only blocks changed SQL in a patch. It neither runs migrations nor checks the installed database. Removing it loses the safeguard for owners following a floating major.minor image tag documented in docs/architecture/ci-releases-and-rollback.md:146. Keep normal release tag discovery and version ordering.
+- Needs a step first: decide whether to give up that patch guarantee and update the release policy and plan output if so.
+
+## Looked old but stays
+- web/src/settings/TokenRow.tsx:248–252 reports corrupt scopes. An empty converted list is an array, distinct from the unreadable sentinel at src/features/access/core/tokens.ts:43–54.
+- src/core/contract/import-contract.ts:35 distinguishes unconditional upsert from insert-only null and guarded replacement (src/features/paste/core/import-cursor.ts:30–43). The current API documents these choices at src/features/paste/http/batch-routes.ts:41.
+- src/core/contract/import-contract.ts:9,17 reserves the active bookmark endpoint used at bot/scripts/threadsift.sh:35–36 and separate from the three aliases at src/http/app.ts:15–17.
+- src/features/x/core/x-source-reader.ts:49 handles rate waits without a budget predicate, unlike budget waits (src/features/x/core/x-api-steps.ts:62,130).
+- src/core/contract/ai-contract.ts:93 distinguishes successful selection from refusal at src/features/ai/core/ai-tasks.ts:120. Optional answeredBy at line 106 is supplied by Claude Code and omitted by Codex.
+- src/features/backup/core/restore-manifest.ts:15–34 selects current upload attempts. Missing entries mean parts still outstanding.
+- test/note-conflict.test.ts:36,122 and test/x-verify-job.test.ts:203 exercise races in the same build.
+- web/src/base/setting-context.ts:36 serves forms outside Settings, including login through web/src/base/use-form.ts:102.
+- tools/screenshots/measure.ts:34,108,194 also runs when a landmark failed to appear and with zero floors at tools/checks/check-screens.ts:80–89.
+
+## Files
+- read `~/.cache/threadsift-compat/src/src/http/access-steps.ts`
+- read `~/.cache/threadsift-compat/src/test/x-verify-job.test.ts`
+- read `~/.cache/threadsift-compat/src/test/failure-log.test.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/ai-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-source-reader.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/http/x-intake-body.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-withdraw-files.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-reply-repeat.ts`
+- read `~/.cache/threadsift-compat/src/test/request-limits.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyField.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/settings/daily-copy-api.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/TokenRow.tsx`
+- read `~/.cache/threadsift-compat/src/test/change-scope-migration.test.ts`
+- read `~/.cache/threadsift-compat/src/docs/guides/github-token.md`
+- read `~/.cache/threadsift-compat/src/web/src/base/setting-context.ts`
+- read `~/.cache/threadsift-compat/src/tools/release-git.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/claim-findings.ts`
+- read `~/.cache/threadsift-compat/src/test/x-oembed-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/kernel-reads.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/screenshots/measure.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/import-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/media-writes.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-highlights.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-author-pictures.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-api-token.ts`
+- read `~/.cache/threadsift-compat/src/test/note-conflict.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/use-setting-arrival.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/search-marks.ts`
+- read `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/UPSTREAM.md`
+- read `~/.cache/threadsift-compat/src/src/features/catalog/http/correction-route.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-manifest.ts`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/markdown-escape.ts`
+- read `~/.cache/threadsift-compat/src/test/sign-out-menu.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/library/library-layouts.css`

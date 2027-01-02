@@ -1,0 +1,144 @@
+# A2: database columns, second half (tables `library_changes` to `x_verifications`)
+
+All paths are relative to the repository root at d87f10a4. "Baseline" means the single migration that replaces `migrations/0000` to `0008`.
+
+### A2-1 The database still accepts Reddit comments
+- Kind: removal
+- What / which older thing it serves: the CHECK on `thread_comments.source` accepts `'reddit'`. It serves the Reddit comments that builds before 30 Dec 2026 saved.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, and the import of `listed` stays because other CHECKs use it); `migrations/0000_library.sql:744`; `migrations/0002_one_digest.sql:153` (deletes the old rows); `migrations/meta/0008_snapshot.json:2834-2836`; `docs/architecture/database-and-search.md:38` (names this leftover and the reason it could not be migrated); `test/one-digest-migration.test.ts:28-29` (inserts such a row before the migration). `test/restore-row-rules.test.ts:39-40` tries `'reddit'` for `threads` but leaves it out for `thread_comments`, which hides the difference.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only insert is `commentInsert` (`src/features/item/core/thread-store.ts:103`), and only X parsing makes a thread. A Restore already refuses `'reddit'`, because it takes the values from the column's enum. The writers ended with 1a54df54 (30 Dec 2026, #1438). Migration 0002 (71e9f1fc, 30 Dec 2026, #1441) deleted the rows and kept the CHECK only because D1 cannot change a CHECK without a table rebuild. A baseline removes that reason.
+- Must keep working: the CHECK that accepts only `'x'`, if the column stays (see A2-2). It rejects anything else.
+- Needs a step first: the owner's database must be on the baseline. Check: `select count(*) from thread_comments where source <> 'x'` must be 0. Migration 0002 already made it 0.
+- Confidence: high
+
+### A2-2 The `source` column of `threads` and `thread_comments` holds one value
+- Kind: removal, my choice
+- What / which older thing it serves: the column told Reddit threads from X threads. It now always holds `'x'`.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63` (columns, composite foreign keys, CHECKs); `src/core/contract/item-contract.ts:14,16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:5,45,52,62,90,108` (`Owner.source` and both inserts); `src/features/backup/core/backup-tables.ts:36,41` (Export columns); `src/core/schema/item-tables.ts:72` (unique index `items_id_source`, needed only by these foreign keys); `docs/architecture/database-and-search.md:64`; `migrations/0000_library.sql:59`, `migrations/0002_one_digest.sql:170`; tests that write the column: `test/table-rows.ts:52,58`, `test/restore-row-rules.test.ts:39-40`, `test/one-digest-migration.test.ts:28`, `test/item-withdraw-neighbour.test.ts:36-37`, `test/item-reads-neighbour.test.ts:28-29`, `test/bot-kinds-apply.test.ts:116`, `test/x-removed-copies.test.ts:414`. The readers are in A2-3.
+- Proof: 4a79c3ab (21 Nov 2026, #685) added the column when there were two Sources. 1a54df54 (#1438) left one. No screen, answer or prompt reads it.
+- Must keep working: deleting an Item must still delete its thread. A plain foreign key on `item_id` with `on delete cascade` does that, as `x_posts` has.
+- What the owner loses: today the database refuses a thread on an Item that is not from X, also in a Restore of an edited zip. No current code writes such a thread. If he wants that refusal, the column, the foreign keys and the index stay.
+- Needs a step first: the Export layout changes, so he needs a fresh Export after the change. Check: `select source, count(*) from threads group by source`, and the same for `thread_comments`, must show only `x`.
+- Confidence: high that it holds one value; the choice is his
+
+### A2-3 Filters that look for `source = 'x'` where only X rows exist
+- Kind: removal
+- What / which older thing it serves: they kept Reddit comments and Reddit Items out of the check of stored X posts.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`); `src/features/x/core/x-check-ids.ts:12` (`storedIds`); `src/features/x/core/x-check-locate.ts:86` (`replies`), `:115-116` (`passages`, the join on `items` and the filter), `:130-131` (`leftOut`, the same); `src/features/item/core/withdrawal-read.ts:221-222` (`markedXReplies`, the same). `rootItemsOf` in `x-check-locate.ts:41` is not part of this: it searches all Items.
+- Proof: `thread_comments`, `x_posts` and `digest_x_posts` are written only from an X thread (`threadWrites` in `thread-store.ts:149`, `postWrites` in `x-post-rows.ts`). A Highlight gets a `comment_id` only for a comment that the Item has, so only on X Items. The filters came with 190f4993 (27 Dec 2026, #1321) and 8e63e2eb (25 Dec 2026, #1183), while Reddit comments existed. #1438 and migration 0002 ended them.
+- Must keep working: the filter on `kind = 'comment'` stays, because the row that says more replies exist has an id that is no X id.
+- Needs a step first: for `markedXReplies` only. Migration 0002 kept the Highlights on Reddit comments with status `gone`. Without the filter their ids would go to X. Delete them or clear their `comment_id` first. Check: `select count(*) from highlights h join items i on i.id = h.item_id where i.source <> 'x' and h.comment_id is not null` must be 0. The other places need no step.
+- Confidence: high
+
+### A2-4 The Reader draws comments of Items that are not from X
+- Kind: removal
+- What / which older thing it serves: the author line `u/name` of a Reddit comment.
+- Places: `web/src/reader/KeptComment.tsx:6` (import of `handleOf`), `:91-93` (`source`), `:95` (`source === "x"`), `:103` (`source !== "x" ||`), `:105-107` (`cm-author`); `web/src/reader/reader.css:534-539` (`.cm-author`); the `source` property handed down only for this in `web/src/reader/Comments.tsx:28,31,44,47,51,58,67,69,100,113,117,161`, with the `Item["source"]` types there; in the Item note `src/features/item-note/core/item-note.ts:119,131,141,148,171` (`source` of `commentLines` and `commentSection`, where the handle can be written as an X handle); `test/item-note-format.test.ts:105,125-135` (a Reddit Item with a comment).
+- Proof: only X Items have rows in `thread_comments` (A2-1), so `detail.comments.nodes` is empty for every other Item. The branch came with 7112e979 (4 Dec 2026, #930), when it split X from Reddit. #1438 ended Reddit comments.
+- Must keep working: the label for a reply by the post's author (`cm-head` and `cm-by`). `handleOf` in `src/core/contract/reader-text.ts:29` stays with its Reddit branch, because `web/src/store/kept-strip.ts:14,37` shows the author of a Reddit Item.
+- Needs a step first: none. Read-only check: the one of A2-1.
+- Confidence: high
+
+### A2-5 A comment without an author
+- Kind: removal
+- What / which older thing it serves: Reddit comments whose author had deleted the account.
+- Places: `src/core/contract/comment-node.ts:15` (`author` nullable on kind `comment`); `web/src/reader/KeptComment.tsx:95,102` (`comment.author !== null`, else nothing); `src/features/item-note/core/item-note.ts:134` (`handle === ""`); `src/core/contract/comment-view.ts:137` (hands the null on); test values `test/comment-view.test.ts:127`, `test/item-note-format.test.ts:167`, `test/table-rows.ts:65`.
+- Proof: an X reply always has an author: `author: XHandle` is required in `StoredReply` (`src/core/contract/x-wire.ts:76`), `ReplyEntry.author` is a plain string (`src/features/source/core/thread-parse.ts:38`), and `nodeOf` there copies it (`:58`). The only null author written is on the row of kind `more` (`src/features/source/core/thread-rows.ts:23`), which is never drawn as a comment.
+- Must keep working: the column `thread_comments.author` and `CommentRow.author` stay nullable for the `more` row, so the view needs one narrowing at `comment-view.ts:137`. `repliesToggleLabel(null)` (`web/src/reader/reader-text.ts:241`) stays, because the fold button of a stub has no author (`Comments.tsx:85`). `thread-read.ts:138` returns a null author on purpose for a comment that is not Kept, and that row becomes a stub.
+- Needs a step first: none. Check: `select count(*) from thread_comments where kind = 'comment' and author is null` must be 0.
+- Confidence: high
+
+### A2-6 The "more replies" row can sit under a comment
+- Kind: removal
+- What / which older thing it serves: Reddit put "more comments" at any depth below any comment.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`); `:126` and `src/core/contract/comment-node.ts:25` (`parentId` and `depth` of kind `more`); test `test/item-note-format.test.ts:172`.
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only producer. It always writes `parentId: null` and `depth: 0`. `threadNodesOf` (`thread-parse.ts:82`) adds at most one, at the end. 1a54df54 (#1438) removed its `parentId` and `depth` arguments but left the reader. The condition is from cc67dbce (8 Nov 2026, #109), the first Reddit thread.
+- Must keep working: the line "Further replies weren't saved." (`Comments.tsx:34`, `item-note.ts:126`) and `parentId`/`depth` on comments and stubs. The condition becomes `row.kind === "more"`. Dropping the two fields from the wire form is optional: the tree in `web/src/reader/use-comment-pages.ts` and the note read them for every node.
+- Needs a step first: none. Check: `select count(*) from thread_comments where kind = 'more' and (parent_id is not null or depth <> 0)` must be 0.
+- Confidence: high for the condition; medium for the two fields, where keeping one common shape is also reasonable
+
+### A2-7 Comment ids with letters, in any letter case
+- Kind: removal
+- What / which older thing it serves: Reddit's ids, which use letters and ignore case.
+- Places: `src/core/contract/comment-id.ts:5-9` (`CommentId`: `[A-Za-z\d]+`, `toLowerCase`), `:3` (`COMMENT_ID_MAX`, used by `src/core/contract/x-wire.ts:4,9`); users `src/core/contract/highlight-contract.ts:4,15`, `src/core/contract/digest-schema.ts:3,19,25`, `web/src/reader/highlight-target.ts:2,19`. `StatusIdSchema` (`x-wire.ts:11`) already states the X rule and can take its place. Test values with letters: `test/table-rows.ts:61,103`, `test/restore-row-rules.test.ts:53`, `test/noted-library.ts:34`, `test/pasted-text.test.ts:257`, `test/highlight-note-migration.test.ts:23`, `test/comment-view.test.ts:120`.
+- Proof: every stored comment id is a `StatusIdSchema` value, digits only (`x-wire.ts:74`). c41ba5df (28 Nov 2026, #834) added the lower-casing and says "X reply ids are digits, so they keep their value". #1438 ended Reddit ids.
+- Must keep working: an id that names no comment is still refused or ignored. With the X rule, an id with letters is refused by the schema instead of finding no comment. For `keptComments` in a caller's Digest that means an error answer instead of a silently ignored id, so check that this is wanted.
+- Needs a step first: Highlights that survived from Reddit comments still hold ids with letters, and the stricter rule would refuse to show them. Same step and check as A2-3.
+- Confidence: high on the origin; medium on the exact replacement because of the changed answer
+
+### A2-8 A stored X check that "cannot be read"
+- Kind: removal
+- What / which older thing it serves: a row in `x_verifications` that another build wrote in another shape.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-28` (type), `:35-48` (`unreadable` result), `:43` (a Digest that does not parse becomes null); `src/features/x/core/x-verify-job.ts:59-63` (log line `stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35` and the default `note = null` at `:25`; `src/features/x/core/x-verify-store.ts:59` (`WithdrawnNote` with null, needed only by these two paths); `src/core/digest-state/supplied-digest.ts:26-28` (`readSuppliedDigest`, no other caller); tests `test/x-verifications.test.ts:96-112` and `:114-125`.
+- Proof: two functions write the row, `verificationStarted` and `verificationAdvanced` (`src/core/x-verifications/x-verification-rows.ts:15,34`). They write values of the same types that the reader checks: the thread comes out of `XThreadSchema` or `XBotThreadSchema`, which extend the stored schema, and the check only shortens the text of replies (`x-verify.ts`, `checkedThread`); the verdicts come from the same list (`x-verdict.ts:5`); the Digest is the output of the same `SuppliedDigestSchema`. The table is in no Export, so a Restore cannot bring one. The tests make such a row only by editing the database. The branch is from 793c7533 (14 Nov 2026, #335).
+- Must keep working: the parse itself, because it turns the text back into values. A plain `parse` is enough. A row that fails would then throw, the job would retry, and after its last attempt `exhausted` (`x-verify-job.ts:77`) ends the Item as unconfirmed. `exhausted` still passes `attemptGeneration`, which can be null, so that parameter stays. The `missing` result stays: another write can delete the row while the job runs.
+- Needs a step first: let running X checks end before the update. Check: `select count(*) from x_verifications` should be 0.
+- Confidence: medium. The proof is by reading the code; a run with random valid threads through both schemas would settle it.
+
+### A2-9 The line count in the Restore cursor
+- Kind: removal
+- What / which older thing it serves: nothing reads it today. It is only written, carried and checked.
+- Places: `src/core/contract/restore-contract.ts:175` (`line` in `CursorSchema`), `:181` (`START_CURSOR`); `src/features/backup/core/restore-records.ts:34,54,73,165`. Stored in `restores.cursor`.
+- Proof: searched `.line`, `"line"` and SQL that reads the cursor in `src`, `test` and `test-worker`. The place in the zip comes from `offset`. The `line` of the check phase (`src/core/contract/restore-check-contract.ts:20`, `src/features/backup/core/restore-check-scan.ts:155,161,180`) is another cursor and is used for error texts and counts. The field came with ee2b375f (15 Nov 2026, #428).
+- Must keep working: the check phase's own `line`.
+- Needs a step first: no Restore may be open. Zod drops an unknown field, so even an open one would go on. Check: `select state from restores order by id desc limit 1`.
+- Confidence: high that it is unused; its origin is unknown
+
+### A2-10 A second form of the "already one open" database error
+- Kind: removal
+- What / which older thing it serves: SQLite's message for a unique index on plain columns. Both indexes are on the expression `1`.
+- Places: `src/features/backup/core/restore-upload.ts:14` (`|restores\.`), `src/features/backup/core/export-start.ts:10` (`|exports\.`). Indexes: `src/core/schema/restore-tables.ts:64`, `src/core/schema/export-tables.ts:49`.
+- Proof: SQLite names the index when an index holds an expression. A second open row in a throwaway database with the final schema gave `UNIQUE constraint failed: index 'restores_one_open'`. `test/daily-copy-races.test.ts:251` expects the same form for `exports_one_live`. Neither table has another unique rule except its AUTOINCREMENT id, which these inserts leave to the database. From ee2b375f (15 Nov 2026, #428) and 27d67e5e (28 Nov 2026, #870). No older form of the index was found, so this is a dead second path, not a proven leftover.
+- Must keep working: the first alternative, which gives the answers `restore-open` and "an Export is running".
+- Needs a step first: none
+- Confidence: medium. Tested on Node's SQLite only; D1 uses the same engine, and one refused second Restore on D1 would settle it.
+
+### A2-11 `restores.created_at` as a second identity
+- Kind: unsure
+- What / which older thing it serves: unknown. It is compared beside the id, never shown and never exported.
+- Places: `src/core/schema/restore-tables.ts:50`; `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:97` (written), `:105,118` (`partSelected`), `:143` (`uploadCancelled`); tests `test/restore-lifecycle.test.ts:313,322`, `test/restore-upload.test.ts:79`, `test/restore-fixtures.ts:182`.
+- Proof: the id is AUTOINCREMENT, so a deleted id is not given out again, and nothing updates `created_at`. Within one database the comparison can never fail when the id matches. It could differ only when the database under a running request is replaced, for example by putting back a file copy. The column came with ee2b375f (#428); 47cd2d3c (22 Dec 2026, #1127), which also handled uploads of an older layout, was around when the comparison grew.
+- Must keep working: the comparison of `part_manifest` in `sameUpload`, which catches a part that arrived in between.
+- Needs a step first: none
+- Confidence: low. The owner's word on whether a replaced database file must be caught settles it. A creation time is also a normal thing to keep for diagnosis.
+
+## Looked old but stays
+
+- `src/features/item/core/stored-x-replies.ts:28-30`, the choice between two generations: when X withdraws the last reply of the newest copy, the copy that the Digest covers can still hold a different reply, and the count then uses that copy.
+- `src/core/contract/comment-view.ts:154-157`, the stub for a parent that was not saved: the Daily check deletes a reply that X reports gone and leaves the answers to it.
+- `src/core/contract/comment-view.ts:89`, the cause `older`: a refresh stores a new copy while the Digest still covers the earlier one.
+- `comment-view.ts:139` (`body ?? ""`) and `thread-selection.ts:68,73` (body not null): a dropped reply has a null body. These lines only satisfy the type for the replies that pass, and serve no older version.
+- `threads.reported` null: X does not always give a reply count.
+- `x_verifications.digest` null: the Paste or the bot sent no Digest.
+- The five verdicts in `x-verdict.ts:5`: `judgedBy` writes each of them.
+- `media.outcome = 'failed'`: written for a picture that could not be stored, and read to count empty answers and to remove photos of a gone post.
+- `x_authors.display_name` and `picture_media_id` null: the bot sends no name or picture, only the X API does.
+- `src/features/item/core/cover-sources.ts:20` (quotes not saved): a current read can leave out a quoted post and write that note into the text.
+- `src/features/item/core/search-link.ts` and `SEARCH_PART_KINDS`: all 13 kinds have a current writer and weight. The old kind `summary` is gone from the code and is named only in migration 0002.
+- `search_vocab`: read for close matches of a mistyped word (`search-near.ts`).
+- `pagesRestored` with `onConflictDoNothing` (`captured-page.ts:129`): a Restore unit can run again after a crash.
+- `isStoredPage`, `takesPage`, `capturesItem` in the Restore: they reject a damaged or edited zip and recognise no older form.
+- `failedWhen` in `restore-rewrites.ts`: work that was open during a current Export comes back as interrupted.
+- `notes.body` null: a cleared Note keeps its revision, so a late save is refused.
+- `waiting_links.added_by_token` and `next_try_at`: left out of the Export on purpose, used at run time.
+- `x_api_spend.posts` and `users`: read only by the daily log line in `x-api-usage.ts`, which is a current diagnostic.
+- `x_settings.reader` without a row means `auto`: a new library has no row until the owner chooses.
+- `threadsift_bot` version columns null: the bot has not reported yet.
+- `tidyings.caller` null: the app's own AI did the work, not an agent.
+- `restores.parts_released`, `wrote`, all phases and all states: each has a current writer and reader.
+- `restores.cursor` default `{}` and the phase `upload`: an upload that has not started has no cursor.
+- All tasks in `scheduled_runs`: each has a current writer and reader.
+- `library_changes` and `restore_changes`: they carry the changes made while an Export runs.
+- `handleOf` for Reddit (`reader-text.ts:32`): a Reddit Item saved today shows its author.
+
+## Covered
+
+Tables, every column of each, in the final schema built from all nine migrations: library_changes, media, notes, owner, passkeys, pending_owner_keys, pending_pages, related_items, restore_changes, restores, scheduled_runs, search_parts, search_vocab, search_words, sessions, settings, spent_passkey_challenges, spent_reset_codes, supplied_digests, tags, thread_comments, threads, threadsift_bot, tidied_items, tidyings, topics, waiting_links, x_api_item_spend, x_api_settings, x_api_spend, x_authors, x_checks, x_posts, x_settings, x_verifications.
+
+For each: the schema file, the CHECKs and defaults, the writers and readers in `src`, the Export columns, and the Restore cells, rules and rewrites. Also the change-log triggers. Candidates were searched in `src`, `web`, `test`, `test-worker`, `tools`, `smoke`, `docs`, `bot`, `extension` and `migrations`.
+
+- Unused columns: none was found in these tables. `restores.created_at` is the only one that is just compared (A2-11).
+- Partial: the wire schemas of the web app were followed only for the columns behind a candidate. Line numbers in tests list the places that hold the value; a removal may touch more tests that use the same fixtures.
+- Partial: the refusals `other-release` and `other-build` of a Restore were seen to have current producers but were not judged here.
+- No test file was run. The error message in A2-10 was tried on a throwaway database.
+- Failed searches: `git log -S` with the escaped text of the two patterns in A2-10 found nothing; `git blame` gave their commits instead. The commit that first counted replies by two generations was found only through its later refactors.

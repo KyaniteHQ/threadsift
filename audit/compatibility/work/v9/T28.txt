@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H02-11 -> T28-12 (stays: any agent can send a `page` for a Reddit link today and gets this documented code; the `case` in `extension/lib/refusal.ts:41` is needed by the exhaustive `switch`, see also R5-T28-5)
+- H05-25 -> T28-1 (names `extension/lib/access.ts:12-15`, `:17-23`, `:48`, `:50-52`. The open question about development mode does not save it: `extension/package.json:7-13` has only build, prepare and zip scripts)
+- H08-16 -> T28-2 (the listener, with the same step first) and T28-1 (`requiredOrigins`)
+- H12-17 -> T28-1 (also names the check tool: `tools/extension-chrome-save.ts:92`)
+- Q11-19 -> T28-5 (the `token !== ""` tests go. `tools/extension-chrome-settings.ts` has 112 lines, so the raw place `:312` does not exist. The empty token is stored at `:89`, and T28-5 keeps that on purpose as a test of a broken stored value)
+- Q13-27 -> T28-9 (the same step first: check the repository variable. Every code, workflow and doc place of the raw find is listed there)
+- Q3-19 -> T28-5 (`hasToken` and its readers are listed. `extension/entrypoints/options/settings-section.ts:288` only calls `loadSettings` and needs no change)
+- Q3-20 -> T28-13 (`extension/lib/save-request.ts:10`, stays) and T28-4 (`extension/lib/address-check.ts:11`, delete now)
+- Y11-6 -> T28-1 (the changed expectation in `tools/extension-chrome-save.ts:92` is the step it asks for)
+- Y11-7 -> T28-2 (the cut-short Save, the repair by `onStartup` and the step first are all there)
+- Y24-4 -> T28-6 (`test/extension-refusals.test.ts`) and T28-7 (`test/batch.test.ts:197-198`)
+- Y27-5 -> T28-1 (it goes further than the raw find: `host_permissions` goes too, because only the check tool's manifest copy has it, and T28-1 changes the text that tool expects)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

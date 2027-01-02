@@ -1,0 +1,193 @@
+### Y09-1 Historical migration test harness
+- Kind: removal
+- The whole fixture builds and upgrades partial migration chains, including old Restore blockers and atomic refusal snapshots.
+- Places: test/migration-fixtures.ts:11,17,36,47,54,58,61,67,76 (`olderLibrary`, `reading`, `everything`, `converted`, Restore scripts and `assertRefusedWhole`).
+- Proof: Its only importers are test/one-digest-migration.test.ts:15, test/tidy-migration.test.ts:14, test/change-scope-migration.test.ts:8 and test/highlight-note-migration.test.ts:14. Their pre-change schemas disappear with the single baseline. Keep the migration runner and independent tests of live Restore holds.
+- Needs a step first: Keep these proofs through conversion. Resolve unfinished or failed holding Restores, back up and stop writes on each Instance, apply the old chain and verify the new baseline and migration records on both targets with owner approval. Prove a fresh Export restores before retiring old copies (roadmap.md:7).
+
+### Y09-2 Retired design prototype in Docker context exclusions
+- Kind: removal
+- The exclusion covers the old prototype and any private files left beside it.
+- Places: .dockerignore:3 (`design/prototype`).
+- Proof: d320395e removed the tracked prototype. The remaining exclusions for its data and images (.gitignore:1 and vite.web.config.ts:21) and test/dev-server-files.test.ts:18 protect local remnants. No current producer recreates the prototype.
+- Needs a step first: Check every build checkout for ignored data and images and move any private copies outside the build context before dropping this protection.
+
+### Y09-3 Reader comment count class
+- Kind: removal
+- Drop just `rd-count` from the span.
+- Places: web/src/reader/ReaderColumn.tsx:31 (`ReaderMeta`).
+- Proof: 5218ebc4 carried the class from a separate paragraph into the metadata row. The only remaining reference is the class assignment. web/src/reader/reader.css:214 styles all direct children, so retain the span and current count from web/src/store/kept-strip.ts:9.
+- Needs a step first: none
+
+### Y09-4 Loading picture pseudo-element override
+- Kind: removal
+- The loading skeleton suppresses an overlay that no rule creates.
+- Places: web/src/highlights/highlights-page.css:162–164 (`.app .bones .it-pic::after`).
+- Proof: web/src/highlights/LoadingHighlights.tsx:6 renders an empty span. web/src/frame/page-parts.css:78 and web/src/library/library.css:625 paint the picture and skeleton directly. No stylesheet generates an after pseudo-element on this span, so `content: none` has no effect.
+- Needs a step first: none
+
+### Y09-5 Impossible untimed log reset
+- Kind: removal
+- Remove the redundant null check in `!fromLog || recovery === null` by passing the admitted recovery object or null for the timed path. Retain the configured path's activation cleanup.
+- Places: src/features/access/core/owner-keys.ts:114–128,156,178 (`resetKeyAnswer`).
+- Proof: The sole caller derives `fromLog` from `recovery?.admits(...) === true`. The reference cannot turn null during the write. A configured code can still win with recovery enabled, so keep `closeActivation` in that case and keep both response formats.
+- Needs a step first: none
+
+### Y09-6 Omitted revocation choice in reset requests
+- Kind: removal
+- The test helper sends a code alone and relies on an implicit false. Keep the unchecked option and explicit false behavior.
+- Places: test/owner-key-reset.test.ts:22–26,50–58,63,91,182 (`reset`, `issueResetKey` and default wording).
+- Proof: Both web flows supply a boolean (web/src/access/use-configured-reset.ts:59 and web/src/access/use-log-reset.ts:82), serialized at web/src/data/access-api.ts:100. This route is outside the agent API (fc8e5564). Only tests need omission, including test/passkeys.test.ts:276. Send false in those cases and require a boolean at src/core/contract/access-wire.ts:43 so validation rejects omissions before src/features/access/http/access-routes.ts:145.
+- Needs a step first: Reload owner tabs and update any private reset scripts to send the selection.
+
+### Y09-7 Omitted budget in token creation requests
+- Kind: removal
+- Stop using the HTTP default in the agent token fixture. Keep the default amount and the distinct unlimited value.
+- Places: test/agent-token.ts:12–18 (`createAgentToken`).
+- Proof: The Settings client sends a number or null every time (web/src/settings/use-token-create.ts:62–68, web/src/data/access-api.ts:146), as does tools/extension-save-target.ts:142 with a number. This owner route is outside the agent API. Supply the default explicitly in fixtures and require the field at src/core/contract/access-wire.ts:86, updating src/features/access/http/access-contract.ts:191. The internal default at src/features/access/core/tokens.ts:75 still serves bot creation at src/features/ai/core/bot-install.ts:83.
+- Needs a step first: Reload Settings tabs and update any private token creation scripts. Preserve invalid-scope tests by supplying a valid budget (test/token-scopes.test.ts:217).
+
+### Y09-8 Unused budget fixture overrides
+- Kind: removal
+- Remove the fourth argument, empty object default, spread and associated Json import.
+- Places: test/token-budget-fixtures.ts:3,26–31 (`addLink`).
+- Proof: All calls pass exactly the Instance, token and number in test/token-budget.test.ts:37, test/token-budget-race.test.ts:22, test/token-budget-paths.test.ts:39 and test/token-list.test.ts:48 and their subsequent cases. The supplied content case builds its own request at test/token-budget-paths.test.ts:26.
+- Needs a step first: none
+
+### Y09-9 Unused X verification fixture overrides
+- Kind: removal
+- The local reply text and reported reply count parameters no longer vary.
+- Places: test/x-verify.test.ts:14,18,24,31 (`reply`, `thread`).
+- Proof: 28bc8046 removed the callers passing custom text and a different reported count. Lines 38 and 81–88 use two arguments for replies and one for threads. Preserve the literal reply text and use the array length directly.
+- Needs a step first: none
+
+### Y09-10 Verification test fallback after a successful assertion
+- Kind: removal
+- Remove the null alternative for pending IDs and the early return for a non-ready result.
+- Places: test/x-verify.test.ts:47–48,63–65.
+- Proof: Each immediately preceding strict equality assertion throws on the only path that could take the fallback. Preserve the kind assertions and all content checks, using narrowing assertions if needed.
+- Needs a step first: none
+
+### Y09-11 Default X post ID
+- Kind: removal
+- The shared fixture still allows a thread without post fields and an authored thread without a post ID.
+- Places: test/x-thread-fixtures.ts:1,32–39,44,71 (`POST_ID`, `thread`, `authored`).
+- Proof: 28bc8046 removed zero-argument authored cases. All remaining authored calls pass an ID, and all thread calls supply an object with an ID, including test/x-thread-refusals.test.ts:20 and test/x-verify-stored-fixtures.ts:13–16. Require the ID and preserve its position in serialized fixtures.
+- Needs a step first: none
+
+### Y09-12 Default quoted post ID
+- Kind: removal
+- Remove the fallback quote ID and require the second argument.
+- Places: test/x-thread-fixtures.ts:74–80 (`QUOTE_ID`, `withQuote`).
+- Proof: 28bc8046 removed calls using only the thread. Current callers all supply the ID, including test/x-check-fixtures.ts:145 where undefined skips the call. Keep the text default used there and the date default used at test/x-withdraw-item.ts:53.
+- Needs a step first: none
+
+### Y09-13 Obsolete AI task ID result
+- Kind: removal
+- The insertion helper still requests, asserts and returns an ID for a deleted Digest linkage case.
+- Places: test/ai-task-texts.test.ts:33–49 (`task`).
+- Proof: d912940c removed the caller that assigned the returned ID to a Digest. Lines 61–67 await insertions only. The ordered result and input comparisons at lines 70–76 still check all seven rows.
+- Needs a step first: none
+
+### Y09-14 Summary cleanup fixture projection
+- Kind: removal
+- Drop the context column from the test query and decoder, retaining the inputs comparison.
+- Places: test/ai-task-texts.test.ts:11,52–55 (`TextSchema`, `texts`).
+- Proof: 71e9f1fc deleted the Summary withdrawal test that passed and compared context. The surviving helper maps only inputs and no remaining call sets context. Keep the bot’s stored context.
+- Needs a step first: none
+
+### Y09-15 Overwritten AI task input
+- Kind: removal
+- Remove the placeholder input and require inputs from the local helper's caller.
+- Places: test/ai-task-texts.test.ts:32,37,43 (`task`).
+- Proof: Every call at lines 61–67 supplies inputs, including explicit empty strings for ended tasks. The spread always replaces the placeholder.
+- Needs a step first: none
+
+### Y09-16 List fixture paging parameter
+- Kind: removal
+- The local ready-list builder retains a cursor argument for deleted paged cases.
+- Places: test/list-fixtures.ts:67–81 (`ready`).
+- Proof: 28bc8046 dropped cases passing cursors such as `400.4`. Both surviving callers pass null (test/reader-steps.test.ts:9 and test/search-page.test.ts:13). Set next to null in this helper only. Keep the filters override and production paging.
+- Needs a step first: none
+
+### Y09-17 Zero as a disabled timer
+- Kind: removal
+- The zero alternative of the timer guard is unreachable with today's callers.
+- Places: web/src/base/use-form.ts:87–94 (`useAfter`).
+- Proof: The sole numeric caller passes `copied && presses` (web/src/kit/use-copy-text.ts:15–31). It starts false, sets copied true together with incrementing the counter in the same success callback, and never resets the counter. The app uses a batched React root (web/src/main.tsx:34). Other calls supply booleans. Keep false and the changing numeric dependency for repeated Copy presses (2e04d320).
+- Needs a step first: none
+
+### Y09-18 Retry check inside a ready Digest note
+- Kind: removal
+- In the note's retry predicate only the ready status check is needed.
+- Places: web/src/reader/ReaderColumn.tsx:93–98,123–128 (`digestNote`, `Agent`).
+- Proof: A note requires pending or failed. src/core/contract/shown-status.ts:49–51,83–91 permits only a failed Digest among those on a ready Item and always gives it a non-null retry. Keep the status test because a failed Item can have a paste retry in the heading.
+- Needs a step first: none
+
+### Y09-19 Live Worker rollback tests
+- Kind: removal, my choice
+- If dropping general support for reverting to a previous build, retire the tests and fake deployment history dedicated to automatic rollback. This loses automatic service recovery after a failed live release.
+- Places: test/live-deploy.test.ts:12–14,18–32,45,53–55,74–78,88,124–178.
+- Proof: tools/live-deploy.sh:68–94 uses the prior version, migration timestamp and deployment ordering only to restore an earlier Worker safely. It targets any prior release. Keep all those safeguards while rollback exists. Build, migration, target validation, publication failure and session health checks still serve a normal deployment.
+- Needs a step first: Decide to replace automatic rollback with stopping traffic and deploying a corrected build. Change the live workflow and tests together, outside any running deploy.
+
+## Looked old but stays
+
+- test/restore-fixtures.ts:211 uses other-release to stage a hold. A mismatched manifest is refused at src/features/backup/core/restore-check.ts:52, and subsequent units recheck it at src/features/backup/core/restore-phase.ts:20. A changed or corrupted manifest can still fail after writing. Keep refusal and hold protection.
+- test/restore-worker.test.ts:47 and test/node-files-page.test.ts:14 cover current restored objects and direct Item files. src/core/contract/file-keys.ts:35–40 distinguishes both.
+- src/features/item/core/post-text-files.ts:8 supports a null column update for unchanged content (src/features/item/core/fetch-content.ts:18,52). A missing or unreadable file still triggers Digest retries.
+- web/src/data/library-switch.ts:12,37 clears fingerprints after a Restore changes database identity or a sign-out. Today's tabs can overlap.
+- src/features/access/core/owner-keys.ts:286 allows a second activation to sign in after a successful write whose response was lost.
+- src/core/contract/x-verdict.ts:5–11,39 represents current photo rejection and recipient omission, including truncated matches (src/features/x/core/x-oembed.ts:236–263 and src/features/x/core/x-verify.ts:164–174).
+- test/fetch-stand-in.ts:13 passes through absolute URLs for the local server used by test/page-paste.test.ts:116–118 via test/waiting-fixtures.ts:20 and test/outside-server.ts:49.
+- test/statement-plans.ts:93 skips statements unavailable in the fresh plan database. Current tests use local tables such as test/tidying.test.ts:131 and test/statement-plans.test.ts:21.
+- test/list-fixtures.ts:33–34 supplies both cover sources used by src/core/contract/cover-text.ts:26 through web/src/frame/ItemArt.tsx:60.
+- web/src/settings/settings-load-types.ts:24 permits incomplete reads as each section resolves separately (web/src/settings/use-settings-load.ts:30–44). Bot updates still have a current section.
+- src/features/paste/core/thread-requirements.ts:31 distinguishes callers without delete scope from replacements (src/features/paste/http/save-route.ts:81).
+
+## Files
+
+- read `~/.cache/threadsift-compat/src/tools/checks/lint/state-owner.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/place-arrival.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-worker.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-budget.ts`
+- read `~/.cache/threadsift-compat/src/test/migration-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/token-budget-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/use-opened.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/ReaderColumn.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/frame/Masthead.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/data/library-switch.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/post-text-files.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/thread-requirements.ts`
+- read `~/.cache/threadsift-compat/src/tools/readme-images/produce.ts`
+- read `~/.cache/threadsift-compat/src/src/features/digest/core/digest-post-text.ts`
+- read `~/.cache/threadsift-compat/src/test/owner-key-reset.test.ts`
+- read `~/.cache/threadsift-compat/src/web/public/manifest.webmanifest`
+- read `~/.cache/threadsift-compat/src/test/statement-plans.ts`
+- read `~/.cache/threadsift-compat/src/test/x-intake-refused.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-thread-client.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/.dockerignore`
+- read `~/.cache/threadsift-compat/src/web/src/store/tidying-api.ts`
+- read `~/.cache/threadsift-compat/src/test/live-deploy.test.ts`
+- read `~/.cache/threadsift-compat/src/test/node-files-page.test.ts`
+- read `~/.cache/threadsift-compat/src/test/agent-token.ts`
+- read `~/.cache/threadsift-compat/src/test/x-verify.test.ts`
+- read `~/.cache/threadsift-compat/src/test/ai-task-texts.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/owner-keys.ts`
+- read `~/.cache/threadsift-compat/src/web/src/highlights/highlights-page.css`
+- read `~/.cache/threadsift-compat/src/web/src/paste/shown.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/highlight-publish.ts`
+- read `~/.cache/threadsift-compat/src/test/fetch-stand-in.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/nothing.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/format.ts`
+- read `~/.cache/threadsift-compat/src/test/grok-bot-provider-runner.test.ts`
+- read `~/.cache/threadsift-compat/src/test/list-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/settings-load-types.ts`
+- read `~/.cache/threadsift-compat/src/src/http/document-path.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/use-form.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/ReaderMore.tsx`
+- read `~/.cache/threadsift-compat/src/src/targets/node/fetcher-modules.ts`
+- read `~/.cache/threadsift-compat/src/test/x-thread-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/ports.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/x-verdict.ts`

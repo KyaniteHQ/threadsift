@@ -1,0 +1,16 @@
+web/src/kit/OwnerKeyReveal.tsx
+web/src/kit/SwapButton.tsx
+CHANGELOG.md
+web/src/store/deletions.ts
+src/features/catalog/http/tidying-routes.ts
+test/run-objects-removal.test.ts
+src/targets/node/codex-protocol.ts
+web/src/base/access-text.ts
+tools/checks/writes/check-writes.ts
+src/core/contract/comment-node.ts
+web/src/paste/batch-run.ts
+tools/readme-images/render.ts
+web/src/library/library-field.css
+bot/VERSION
+test/zip-read.ts
+src/features/backup/core/copy-upload.ts

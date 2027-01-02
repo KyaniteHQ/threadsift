@@ -1,0 +1,122 @@
+# Y17
+
+### Y17-1 Release check before every unit of a Restore
+- Kind: removal
+- What: after the phase `check` has accepted the zip, each later unit compares the zip's migration and record layout with the running build again. It serves only a Restore that one build started and another build continues.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `:22,49-68` (`releaseFor(migration)` and the `held.migration === migration` key of the cache), `:98` (`UnitInput.migration`); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`); `src/features/backup/core/restore-job.ts:34,48,54,58,111,117` (the migration is read again with each saved unit); `web/src/settings/restore-text.ts:132-143` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, used when the library is already held); `test/restore-steps.test.ts:98-108` and the `9999_newer.sql` line at `:90`; `test/restore-object-recovery.test.ts:69-81`; `test/restore-holding.test.ts:10-22`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: the zip, `BACKUP_TABLES` and the newest row of `d1_migrations` are constant while one build runs, so after `checkUnit` passed, `other-release` and `other-build` cannot occur. Both tests reach them only by inserting a migration `9999_newer.sql` by hand in the middle of a Restore ("when an update runs in between").
+- Keep: the first check in `checkUnit` -> `readManifest` / `tableOfOtherBuild`, which refuses a zip of another build (`restore-check.ts:52`, `restore-check-unit.ts:32-39`). Keep reading directory and manifest for `tables`, `files` and `finish`; those units need `release`, only not the refusal. The migration can be read once for the check. Other errors of `releaseFor` are thrown on today and stay so.
+- Not traced: whether `heldRefusalLabel` needs its two cases for another reason. It is a switch over all refusals, so the cases may have to fall back to `REFUSAL_TEXT`.
+- Needs a step first: finish or cancel any open, paused or failed Restore before the update.
+
+### Y17-2 Delete answer `no-route` (404) in the web app
+- Kind: removal
+- What: a 404 of `POST /api/items/{id}/delete` is read as "this Instance does not have the route" and shows "This page is from a different version of Threadsift." It serves a tab that runs beside an Instance of another build.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16` (enum value), `:115`; `web/src/store/deletions.ts:65`, `:146` (closes the message only for this refusal); `web/src/store/library-deletions.ts:32-34` and its import at `:5`.
+- Proof: today's Instance always has the route (`src/features/item/http/guarded-delete-route.ts:48-50`) and its handler answers 200, 401, 409 or 412, never 404: an Item that is gone is 200 `gone` (`:81-83`). The only general 404 is the one for unrouted addresses (`src/http/app.ts:48`). Without the case, a 404 from anything else falls to `default` and becomes `refused`.
+- `deletions.ts:62-68` uses the same value when `signIn` or the Instance's time is missing. Today's session answer always has `signIn` for an owner (`src/core/contract/access-wire.ts:29`) and `applyClock` sets the time header (`src/http/response-headers.ts:30-32`), so the null checks are only type narrowing for an owner. Keep a plain `return false` there.
+- Related, outside the share: `web/src/base/calls.ts:171` shows the same message when an answer does not fit its schema. If that goes too, `web/src/base/version-message.ts` and `OTHER_VERSION` (`web/src/base/text.ts:327-330`) go.
+- Needs a step first: reload open tabs after the update.
+
+### Y17-3 CSS class `field-area`
+- Kind: removal
+- What: two selectors style a class that no element has any more.
+- Places: `web/src/frame/page-parts.css:57` (`.field-area` in `:is(.field, .field-area)`), `:70` (`.field-area:focus-visible`).
+- Proof: `git grep field-area` finds only these two lines in the whole tree. Its last user, `className="field-area imp-box"`, was deleted in 623d12bd (30 December 2026, "open a link before saving it"). The `.field` halves stay.
+- Needs a step first: none
+
+### Y17-4 Parameter `buttonClass` with one value
+- Kind: removal
+- What: `RetryButton`, `AlertRegion` and `StatusRegion` take a button class, but every caller gives the default `"btn"` or nothing. Origin not established; it is a dead option, not proven to come from an older version.
+- Places: `web/src/frame/RetryRegions.tsx:7,12,16,23,35,44,65,75`; `web/src/reader/ReaderNotices.tsx:31,37`; `web/src/reader/ReaderUnread.tsx:22`.
+- Proof: these are all occurrences of `buttonClass` under `web/`. Writing `className="btn"` in `RetryButton` changes nothing.
+- Needs a step first: none
+
+### Y17-5 Migration `0001_daily_copy.sql`
+- Kind: removal
+- What: step of the chain that adds the three `copy_` columns to `exports` of an older database and builds `exports_one_live` again.
+- Places: `migrations/0001_daily_copy.sql:1-5`.
+- Proof: an empty database needs only the final form of the table in one baseline. Columns, `exports_copy_check` and the unique index themselves serve the Daily copy and stay (`src/core/schema/export-tables.ts`), apart from Y17-7.
+- Needs a step first: convert each real database and its `d1_migrations` rows to the new baseline (roadmap item 1), then take a fresh Export, because a zip of another migration is refused.
+
+### Y17-6 Migration `0008_highlight_note.sql`
+- Kind: removal
+- What: step of the chain that adds `note` and `note_revision` to `highlights`. Its first four statements only protect an older database: they refuse an unfinished Restore, end open Exports and Daily copies with their jobs, and empty `library_changes`.
+- Places: `migrations/0008_highlight_note.sql:1-7` (protection), `:9-11` (columns). Kept alive by `test/highlight-note-migration.test.ts` and by the rules in `docs/architecture/database-and-search.md:34` ("Open a migration with the first four statements of ...") and `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: on an empty database `restores`, `exports`, `jobs` and `library_changes` have no rows, so the four statements do nothing. The two columns belong in the baseline. `DEFAULT 0` of `note_revision` stays: `src/features/item/core/highlight-save.ts:51-58` inserts without it.
+- The two doc rules speak about future migrations of a filled database, so their removal is "my choice". What he loses: the guard against a later migration that meets a half-done Restore or Export.
+- Needs a step first: as Y17-5.
+
+### Y17-7 Layout hash of a Daily copy
+- Kind: removal, my choice
+- What: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the exported columns, so that an update that changes one of them makes a new copy at once and ends a running one as `replaced`.
+- Places: `migrations/0001_daily_copy.sql:3` (column, and its part of the CHECK at `:4`); `src/core/schema/export-tables.ts:22,44`; `src/features/backup/core/daily-copy-rules.ts:12-18` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`), `:30-35` (layout half of `copyIsCurrent`); `src/features/backup/core/daily-copy.ts:73,75,80`; `src/features/backup/core/copy-upload.ts:48` (`DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `docs/architecture/export-backup-and-restore.md`, "The Daily copy", second point.
+- Proof: within one build the hash is one constant and the newest applied migration is always the build's own, so both comparisons are always true. Only another build makes them differ.
+- Keep: the start of a Restore sets the field to `""` (`src/core/export-runs/export-state.ts:112-117`). That marks copies of the library from before the Restore, is read at `daily-copy-status.ts:44`, `daily-copy.ts:75` and `daily-copy-rules.ts:35`, and is current behaviour. A plain flag can carry it. The bucket half of `copyIsCurrent` stays too (the owner changes the bucket).
+- What he loses: after an update with a new layout, the last copy still counts as today's although the new build cannot restore it, for up to a day. He then starts an Export by hand.
+- Needs a step first: let no Daily copy run during the update.
+
+### Y17-8 Automatic rollback of the live deploy
+- Kind: removal, my choice
+- What: after a failed deploy or a failed `/api/session` check, the script sends all traffic back to the Worker version from before. It serves no particular old build, but it keeps an earlier build usable, and only if no migration was applied since.
+- Places: `tools/live-deploy.sh:19-32` (`deployments`, `single_version`, `serving_version`, used only for this), `:49` (`previous`, `version`), `:68-94` (conditions, newest migration time, new deployment, check of the restored version), and the rollback half of the message at `:59`; the rollback cases in `test/live-deploy.test.ts:135-175`; `docs/architecture/ci-releases-and-rollback.md`, "Rollback", last point.
+- Proof: a first deploy never reaches it (`version` is empty). The deploy and its check are the other lines: 1-17, 34-47 and 51-66, which would then end with a plain failure.
+- What he loses: a real current behaviour. A bad build on the live demo would stay up until the next deploy instead of being replaced at once. This is a reason to keep it.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/schema/note-tables.ts:15` `notes_updated_at`: the Highlights page sorts by it. `EXPLAIN QUERY PLAN` on a reduced copy of its query used the index, with and without a cursor.
+- `src/core/schema/highlight-tables.ts:23` default 0 of `note_revision`: a new Highlight is inserted without the field.
+- `src/features/backup/core/restore-check-unit.ts:32-39` `other-build` and `restore-check.ts:52` `other-release` at the first check: they refuse an incompatible zip.
+- `src/core/x-verifications/x-verification-read.ts:46-48` `unreadable`: refuses a stored value that is not whole, and ends the job instead of failing for ever. Only the table definition is in this share.
+- `src/core/contract/article-embed-links.ts:8,29,51` `/v/`, `/embed/Tweet.html`, `platform.twitter.com`: addresses that pages on the web contain today.
+- `src/core/contract/access-contract.ts:64` `too-early`, handled in `web/src/store/delete-api.ts:26`: refuses a deadline too far ahead; the web app needs the case because it shares the schema.
+- `web/src/store/deletion.ts` second and last try, `doubted`, `asleep`: lost answers and sleeping tabs of the same build.
+- `src/core/jobs/scheduled-run.ts:50` `owedReadsDue`: called when a Provider, the Grok Bot or the X token is saved.
+- `src/features/item/core/search-rebuilt.ts`: builds the index during a Restore and after Tidy, not for an older index.
+- `src/features/access/core/agent-token-budget.ts:165-168` `itemAliases`: a link that led to another address is known under both today.
+- `src/features/github/core/github-credential.ts:16` `unreadable`: the sealing key is missing or was changed.
+- `test/related-jobs.test.ts:15` "older Digest" and `test/save-again.test.ts:123` "newer than its Digest": current states of an Item, not of a build.
+- `test/restore-altered-zip.test.ts:123` "a zip that no Export wrote": damaged input, not an old format.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/reader/use-contents.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/note-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/PasteCard.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/live-deploy.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/RetryRegions.tsx`: read
+- `~/.cache/threadsift-compat/src/test/credential-states.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/scheduled-run.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/running-upload.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0001_daily_copy.sql`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-rebuilt.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-service-trouble.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/article-embed-links.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/page-parts.css`: read
+- `~/.cache/threadsift-compat/src/test/restore-altered-zip.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/deletion.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRowParts.tsx`: read
+- `~/.cache/threadsift-compat/src/devenv.nix`: read
+- `~/.cache/threadsift-compat/src/test/save-again.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-limits.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/loopback.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0008_highlight_note.sql`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/environment.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/agent-token-budget.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-unit.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/reader-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-jobs.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/thread-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/GrokBotFields.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/x-verification-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/job-handlers.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-refused.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Mark.tsx`: read
+- `~/.cache/threadsift-compat/src/test/codex-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-credential.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/delete-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-comment-pages.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/SkipButton.tsx`: read
+- `~/.cache/threadsift-compat/src/src/http/item-view.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/shortened.ts`: read

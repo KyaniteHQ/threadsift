@@ -1,0 +1,19 @@
+### R6-T17-1 Unused ciphertext on an unreadable GitHub token
+- Verdict: stays (an independent judge: Unused ciphertext on an unreadable GitHub token: Fetch rejects unreadable credentials before any request (`src/features/github/core/github-fetch.ts:131`), but deleting `sealed` from that variant alone breaks `credentialCurrent` (`src/features/github/core/github-credential.ts:31-34`). The proposal needs a narrower request type and moves the refusal into the callback at `src/features/github/core/github-fetch.ts:183`. This refactors the current cooldown guard introduced in c245565b.)
+- Class: B
+- Merged from: V08-3
+- What it is, and which older thing it serves: The failed token lookup copies ciphertext into a result whose consumers read only its kind. No older format is involved.
+- Places:
+  - `src/features/github/core/github-credential.ts:13-16` (`GithubAuth`): group anonymous and token as exported `RequestAuth`. Define `GithubAuth` as that union plus just `{ readonly kind: "unreadable" }`.
+  - `src/features/github/core/github-credential.ts:52` (`loadGithubAuth`): drop `sealed` from the unreadable result only.
+  - `src/features/github/core/github-credential.ts:31-34` (`credentialCurrent`): take `Readonly<RequestAuth>`. Keep both SQL checks.
+  - `src/features/github/core/github-cooldown.ts:13,79` (`startCooldown`): import and use `RequestAuth` for the argument.
+  - `src/features/github/core/github-api.ts:10,27` (`GithubRun.auth`): import and use the same narrower type.
+  - `src/features/github/core/github-fetch.ts:131,183-185` (`fetchedWith`, `fetchedOfRepository`): move the unreadable return into the credential callback before constructing the run. Use `withCurrentCredential<Fetched>` and return `Promise.resolve({ status: TOKEN_REJECTED })` for that case.
+- Proof: Repository-wide searches for the credential, run, request and cooldown symbols trace the only writer to `loadGithubAuth`. Settings reads kind at `src/features/github/core/github-token.ts:45`. Verification rejects unreadable at `:103`, Paste requires a token at `src/features/github/core/repository-asked.ts:13` and fetch stops before both requests at `src/features/github/core/github-fetch.ts:131-145`. Only `src/features/github/core/github-api.ts:101` starts a cooldown. The field arrived with the guard in c245565b (#194, 2026-11-10), already behind the fetch and verification refusals.
+- What you tried to save it: A token change during a rate-limited request needs the original readable token's ciphertext at `src/features/github/core/github-cooldown.ts:81-91`. The retry reloads credentials at `src/features/github/core/github-credential.ts:60-62` and repeats the refusal if they now fail to open. Neither SQLite nor D1 stores the result object. Backup excludes these settings and cooldowns (`test/backup-tables.test.ts:43,59`). Keep the sealed column, opening step and all refusals.
+- Must keep working, and how to check it: Both type checks passed in a disposable copy. The sandbox denied interface enumeration and loopback listening, so the copy used loopback-only host defaults and served fixtures in process. All 17 tests in `test/github-answers.test.ts` and 3 in `test/github-settings.test.ts` passed. A separate probe replaced the ciphertext with unreadable data during a rate-limit response. It returned `github-token`, made only the original two requests and stored no cooldown.
+- Step first: none
+- Goes before or with: independent of R5-T17-4. The singleton lookup stays.
+- Rough lines that go: Two field occurrences, no net whole lines.
+

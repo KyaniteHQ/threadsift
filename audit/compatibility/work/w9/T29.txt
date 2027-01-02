@@ -1,0 +1,33 @@
+## Kept
+### R8-T29-1 "or comparison run" in the rule about the X API
+- Class: A (the Provider comparison tool, `tools/provider-comparison.ts`, deleted in 38d6f48d)
+- Verdict: delete now
+- Merged from: H07-12
+- What it is, and which older thing it serves: the Spending rule lists the kinds of run that must not call the X API. "Comparison run" was the name of a run of the Provider comparison tool, which is deleted.
+- Places:
+  - `AGENTS.md:84` (section "Spending", first sentence): change "so no test, smoke, gate, workflow or comparison run calls it" to "so no test, smoke, gate or workflow calls it". The rest of the paragraph stays.
+- Proof: 8ebc1e50 (#586, 2026-11-18) brought the term into `AGENTS.md` and explained it there as `tools/provider-comparison.ts`. bed6149b (#804, 2026-11-26) repeated it for the X API. 38d6f48d (#1166, 2026-12-24) ended the need: it deleted the five `tools/provider-comparison*.ts` files and the section "Compare Providers" of `docs/testing.md`. 6a584e54 (#1439, 2026-12-30) rewrote this sentence to drop Workers AI and kept the words. In the whole tree, `git grep -i` finds `comparison run` only on this line and `provider-comparison` nowhere.
+- What was tried to save it:
+  - Another tool with such a run: `tools/compare-results` (68eedab8, #1315) came later than the term and was deleted in 5a4f4fcb (#1430, 2026-12-29). `tools/checks/writes/comparison-findings.ts` belongs to a source check. No tool or smoke names the X API's address.
+  - The comparison of old and new code in `docs/architecture/speed.md:26` came from no such tool and is done by hand. The next sentence of the rule ("Call it only in a hand run that a check needs", with a cap) still binds it.
+  - Checks: nothing in `tools/`, `test/` or the workflows reads this sentence, so the type checker, lint and tests are not affected.
+- Must keep working, and how to check it: the ban for tests, smoke, gate and workflows, and the cap for a hand run. Read the paragraph once after the edit.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 (three words)
+
+## Changes kept
+None.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R8-T29-1 (the file lists no changes to known entries)
+

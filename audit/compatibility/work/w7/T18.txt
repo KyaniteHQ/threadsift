@@ -1,0 +1,18 @@
+## Kept
+
+
+## Changes kept
+
+
+## Tidying only
+
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+R6-T18-1 (merged from V04-11) was marked stays and excluded from judging.
+

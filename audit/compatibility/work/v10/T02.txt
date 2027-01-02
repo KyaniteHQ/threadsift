@@ -1,0 +1,17 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H10-9 -> T01-1 (all nine migration files, `migrations/meta`, the four conversion tests and `test/migration-fixtures.ts` are listed there as whole files. Its steps also cover the record in `d1_migrations` and the fresh Export. It adds that `test/one-digest-migration.test.ts:98-108` needs a small replacement, which the find leaves out)
+- U4-25 -> R4-T02-2 for `web/src/paste/paste.css:169-171` (delete now, with the three class names in `PasteCard.tsx`), and R5-T02-124 for `paste.css:192-194` (stays). The code agrees with the find that the second rule has no effect: `.btn` already sets `color: var(--text)` (`design/system/components.css:17`), and the card sets the same colour (`paste.css:150`). The earlier entry already states this, so it is no new fact. A repeated declaration without effect is tidying only.
+- Y19-4 -> T01-6, T02-7 (stays, `languageColumn`). The import at `src/core/schema/ai-settings-tables.ts:2`, which no entry names, serves only this column type, so it stays with it
+- Y33-2 -> T01-6, T02-7 (stays, `attemptSuppliedColumn`). `migrations/0006_tidy.sql:23` goes with the whole file in T01-1, and the new baseline carries the same CHECK
+- Y52-2 -> T01-6, T02-7 (stays, `digestMarkerColumn` and `attemptSuppliedColumn`). The imports at `src/core/schema/item-tables.ts:4` and `src/core/schema/job-tables.ts:5` stay with them. `readingProgressColumn` goes with T02-1
+
+The last three finds call the column types a removal, against the known verdict. I read the code again and the verdict holds. The finders are right about the origin (`ALTER TABLE ... ADD`), and the CHANGE of T01-6 in v2 already records it. But each rule is current, and each find says itself that the rule stays and is to be written again as a `check(...)`. Other code has to take its place, so it is class C: tidying only. The same CHANGE names the new baseline as the moment to do it, if the owner wants one way to write a CHECK.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

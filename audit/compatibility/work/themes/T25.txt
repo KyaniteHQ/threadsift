@@ -1,0 +1,252 @@
+# Theme 25 X and source readers: other small parts
+
+### S09-13 Dropping a supplied Digest because of a captured page, on a pasted X thread
+- Kind: removal
+- What / which older thing it serves: pasted Reddit threads, whose Item could hold a captured page.
+- Places: `src/features/item/core/supplied-publish.ts:21` (import) and `:76` `staleDigestCleared(db, at.where, null)`; then `replacement: string | null` in `src/features/item/core/settle.ts:118` can be `string`, because the only other caller (`pasted-item.ts:133`) passes a page.
+- Proof: the statement acts only when the Item holds a captured page. The Item here is always an X post (`thread-paste.ts` requires `statusIdOf`), and a page for an X address is refused as `unsupported-x` (`src/core/contract/supplied-page.ts:33`), so it never matches. From f62944a4 (2026-12-13, #1028) and 8405b1ec (#1195); need ended by 1a54df54.
+- Must keep working: a pasted page of an article still clears the older supplied Digest. `readingStopped` stays; it also stops the open fetch.
+- Needs a step first: `select count(*) from pending_pages p join items i on i.id = p.item_id where i.source = 'x';` must give 0.
+- Confidence: medium-high
+
+
+### S09-14 `storedReplies` looks for the newest thread that has comments
+- Kind: unsure
+- What / which older thing it serves: perhaps reads by the old command-line reader, which could store a newer thread without replies (793c7533, 2026-11-14).
+- Places: `src/features/item/core/stored-x-replies.ts:27-30` (`commented`).
+- Proof: today a read with fewer replies than stored is refused, so the newest thread normally has the comments. It can still be reached: X removes the only reply of the newest thread while an older thread, kept by the Digest, holds another one.
+- Must keep working: the refusal of a read with fewer replies.
+- Needs a step first: none
+- Confidence: low. A test that builds that case and compares both answers would settle it.
+
+
+### S11-2 `counts` on a failed end of a check
+- Kind: removal
+- What / which older thing it serves: `Outcome` lets a failed run carry `counts`. No caller has ever passed it. It is a dead optional field, not support for an older build.
+- Places: `src/features/x/core/x-check-state.ts:223`: remove `; readonly counts?: Counts` from the `"failed"` member. `endedRun` at `:239` reads `outcome.counts?.looked`; after the change it must read it only when `outcome.kind === "done"`.
+- Proof:
+  - The only `counts:` in `src/features/x` is `src/features/x/core/x-check-step.ts:89`, with `kind: "done"`.
+  - The failed outcomes come from `failedBatch` (`src/features/x/core/x-check-end.ts:57`), from `read` in `src/features/x/core/x-check-step.ts:151` and from `looked` in `src/features/x/core/x-check-manual.ts:98`. All three have the type `{ kind, reason }`.
+  - In `337c131f` (6 December 2026, #963), which added the check, the only caller with counts was already the `done` one. `16ed2937` (15 December 2026, #1072) shortened `Counts` to `looked` and left the field.
+- Must keep working: `counts` on `"done"`. The batch job sets `looked` to the number of ids when it ends well. A manual check ends with `done` and no counts, because `progressedRun` counted along the way, so the field stays optional there. A failed manual check keeps the `looked` it reached.
+- Needs a step first: none
+- Confidence: high that it is dead. It changes a type only, so the owner may call it code quality.
+
+
+### S11-3 `created_at` in the fields asked of X's compliance job
+- Kind: removal
+- What / which older thing it serves: the request asks X for the creation time of the job, and nothing reads it. No older reader was found.
+- Places: `src/core/contract/x-compliance-contract.ts:15` (`JOB_FIELDS`): remove `created_at,`. `listJobsCall` and `readJobCall` in the same file use the constant. No test or doc names it.
+- Proof:
+  - `ComplianceJobSchema` in the same file has no `created_at` and is a plain `z.object`, so the value is dropped at parsing. The readers in this share (`x-check-wire.ts`, `x-check-batch.ts`, `x-check-end.ts`, `x-check-step.ts`) use `id`, `status`, `name`, `upload_url`, `upload_expires_at`, `download_url` and `download_expires_at`. The age of a job comes from `x_checks.started_at` (`src/features/x/core/x-check-step.ts:140`).
+  - `git log -S'created_at' -- src/core/contract/x-compliance-contract.ts` gives only `337c131f` (6 December 2026, #963), and its schema did not have the field either.
+- Must keep working: the other five names in `JOB_FIELDS`. `name` finds the Instance's own job after a conflict; the addresses and expiry times drive upload and download.
+- Needs a step first: none
+- Confidence: high that nothing reads it. Not tried against X, because the brief forbids a call.
+
+
+### S10-4 Refusal reasons that can never reach the notes of an X API read
+- Kind: removal
+- What / which older thing it serves: no older build that I can name; a dead second path. `concludedOfRefusal` maps `secret-missing`, `not-configured` and `api-rate-limited`, and `stoppedNoteOf` maps `secret-missing` and `not-configured`, but no answer of X carries these reasons.
+- Places:
+  - `src/features/x/core/x-api-answer.ts:91-94` and `:96` (the three cases)
+  - `src/features/x/core/x-api-steps.ts:35-36` (the two cases)
+  - The type that forces them: `XApiRefusal` in `XApiAnswer` (`x-api-answer.ts:41`, `:47`) and `Refused` (`x-api-steps.ts:16`). `XApiRefused` in `src/core/contract/x-api-contract.ts:163-169` is wider because the settings routes really answer those reasons.
+- Proof: reasons of a refused `XApiAnswer` are made only in `answerOf` and `forbiddenReason` (`x-api-answer.ts:51-79`) and in `x-api-request.ts:46` and `:103`. These give `api-key-rejected`, `api-out-of-credits`, `api-not-enrolled`, `api-ip-blocked`, `api-refused`, `api-unreachable` and `api-answer-refused`. A rate limit is `kind: "limited"`, which `failedStep` handles before it calls `concludedOfRefusal` (`x-api-steps.ts:129-133`). A missing or unreadable token never starts a read: `apiRoute` answers a note instead (`src/features/x/core/x-reader.ts:60-64`). The only other call is `concludedOfRefusal("api-answer-refused")` in `x-api-stored.ts:21`. The cases exist since e6f10e3a (2026-11-28, #845). Searched `concludedOfRefusal`, `refusalOf(`, `stoppedNoteOf` in `src` and `test`.
+- Must keep working:
+  - `api-rate-limited` in `stoppedNoteOf` (`x-api-steps.ts:31`) is live, because `failedStep` gives it after a limit in the middle of a read.
+  - The notes `api-key-unopened` and `api-not-set-up` stay: `NOTE_OF_API_STATE` in `x-reader.ts:32-35` writes them.
+  - `secret-missing`, `not-configured` and `api-rate-limited` stay in `X_API_REFUSALS` for the settings answers and the Daily check.
+  - To drop the cases, narrow the type of the reason in `XApiAnswer`; today they satisfy the exhaustive switch.
+- Needs a step first: none
+- Confidence: high that they are unreachable; the link to backward compatibility is absent.
+
+
+### S57-2 Whole-Item clearing when a stored place does not fit the post text
+- Kind: unsure
+- What / which older thing it serves: when X reports a quoted post or a follow-up gone, `passageCut` cuts it out at its stored place. If the place does not fit the text it returns null, and the whole Item is emptied and fetched again. Migration 0020 of an older build (b18827cf, #1092) wrote `x_posts` rows with NULL `start` and `length` for every old follow-up and for each quote it could not find. Those rows took this path. d912940c (#1400) made the two columns NOT NULL and removed the null checks in `spansOf`, but kept the path.
+- Places:
+  - `src/features/x/core/x-passage.ts:33-40` (`spansOf` null), `:56-59` (`quotedEdit`, the `startsQuoted` check), `:69-71` (`followUpEdits`, the separator check), `:118`, `:121`, `:127`; `startsQuoted` in `src/features/x/core/x-joined-post.ts`
+  - `src/features/x/core/x-passage-writes.ts:59`, `:96` and the `| null` return types
+  - `src/features/x/core/x-passage-withdraw.ts:36-45` (the `refresh` branch)
+  - `src/features/x/core/x-check-withdraw.ts:23` (the `refresh` member of `After`), `:33-42` (second half of `jobsRestarted`), `:50` (the `"refetch"` argument), `:57-61` (`countedWithdrawal`), `:80` (the `unmoved` choice)
+  - `src/features/item/core/item-withdrawal.ts:48` (`EmptiedFor`), `:62` (the `xNote` choice in `emptiedItem`); `src/features/item/core/content-withdraw.ts:95`
+  - tests: `test/x-short-link-refetch.test.ts:59`, `test/x-withdraw-rows.test.ts:129-134,147,194,205-210` (`misplaced`), `test/x-withdraw-order.test.ts:130`
+  - doc: `docs/architecture/decisions-and-evidence.md:47`, last sentence
+- Proof: `postRows` (`src/features/item/core/x-post-rows.ts`) stores the places from the text it is saved with. `storeThreadMedia` (`store-media.ts:83`) moves them with each picture edit, and `xPostsCut` moves them after a cut. Both tests reach the path only by writing `start = 1000000` with SQL. `joinedPost` keeps a text with quotes or follow-ups at or below `INLINE_TEXT_BYTES`, so such a text is normally in `post_text`.
+- What could still reach it today: (a) Restore checks each `x_posts` row alone (`start` and `length` are whole numbers), not against the text, so an edited or damaged backup can hold a place that does not fit. (b) A text just under 1,000,000 bytes could grow past the limit if a saved picture's route is longer than its address at X. It would then go to a file and `post_text` would be null. X's usual addresses are longer than the route, so I found no real case.
+- Must keep working: a post that X reports gone must leave the Item. If the path goes, a misfit must still end visibly. A plain throw would stop the Daily check at the same Item on every tick.
+- Needs a step first: check the real library, read-only: `select p.item_id, p.id from x_posts p join items i on i.id = p.item_id where p.role <> 'post' and (i.post_text is null or p.start + p.length > length(i.post_text))`. It shows places outside the text, not a place inside the text that points at the wrong words. Rows it lists should be fetched again first.
+- Confidence: medium that only old rows needed it. Settled by a decision whether a restored backup with a wrong place should be refused by Restore instead.
+
+
+### S58-6 clearing and fetching a whole Item again because a removed post has no usable place in its text
+- Kind: unsure
+- What / which older thing it serves: rows of `x_posts` with no place or a wrong one. Before #1400 `start` and `length` could be null for rows of older builds. Now both are NOT NULL, and today's build computes them from the text that it stores in the same write.
+- Places: the `null` answers of `spansOf`, `quotedEdit` and `followUpEdits` in `src/features/x/core/x-passage.ts:40`, `:59`, `:70`, `:121`, `:127`, and `cut === null` in `src/features/x/core/x-passage-writes.ts:59`. They lead to `withdrawnPost` with `kind: "refresh"` (`src/features/x/core/x-passage-withdraw.ts:37-45`), `After` and `jobsRestarted` in `src/features/x/core/x-check-withdraw.ts:21-56`, `EmptiedFor` `refetch` in `src/features/item/core/item-withdrawal.ts:48`. Tests: `test/x-short-link-refetch.test.ts:59-87`, `test/x-withdraw-rows.test.ts:129-134` and `:205-210`, `test/x-withdraw-order.test.ts:130`.
+- Proof: d912940c (2026-12-28, #1400) made the columns NOT NULL and says "removing a post never has to guess". The same commit changed the test from `start = null` to the invented value `start = 1000000`. `postRows` (`src/features/item/core/x-post-rows.ts:14`) derives each place from the stored text, and `storeThreadMedia` (`src/features/item/core/store-media.ts`) moves the places with each photo address.
+- Must keep working: when X reports a post gone, its words must go. One current case needs the refetch itself: `post_text` is null because the text is in a file. A joined text is cut to `INLINE_TEXT_BYTES`, but replacing photo addresses after that can make it longer, and `placePostText` (`src/features/item/core/post-text-files.ts`) then writes a file. So `before === null` in `passageWrites` and the path behind it stay, and only the `null` answers of `x-passage.ts` are in question.
+- Needs a step first: none known. Read-only check: `select count(*) from x_posts p join items i on i.id = p.item_id where p.start + p.length > length(i.post_text)` must be 0.
+- Confidence: low. An edited Export can hold a wrong place, because `X_POST_RULE` does not compare it with the text. It is settled by whether Restore should refuse that instead.
+
+
+### T2-15 A quoted post whose stored place does not fit the text
+- Kind: unsure
+- What / which older thing it serves: `x_posts` rows from before each row had its place in the text.
+- Places: `src/features/x/core/x-passage.ts` (`spansOf`, `quotedEdit`, `followUpEdits` and `passageCut` answer `null`), `src/features/x/core/x-passage-writes.ts:57-59,96`, `src/features/x/core/x-passage-withdraw.ts:37` (`passage === null` reads the whole post again), `test/x-withdraw-rows.test.ts:207` and `test/x-short-link-refetch.test.ts:59` (plant `start = 1000000`)
+- Proof: today's writer stores the text and the places in one batch. The tests plant a place outside the text. The same branch also takes a post text that is stored as a file, which is current, so it cannot go whole.
+- Must keep working: the full refresh for a long post text in a file.
+- Needs a step first: none known. A check needs the text and the places compared by code.
+- Confidence: low. Settled by a list of every action that changes `post_text` without `x_posts`.
+
+
+### S57-5 `twitter.com` accepted in the address of an oEmbed answer
+- Kind: unsure
+- What / which older thing it serves: not an older Threadsift, but possibly an older form of X's answer. `IdOfUrl` accepts `https://twitter.com/.../status/...` beside `x.com`.
+- Places: `src/features/x/core/x-oembed.ts:27` (`IdOfUrl`), used at `:80`.
+- Proof: the app asks only `https://publish.x.com/oembed` with an `x.com` address (`x-embed-address.ts`). All 13 recorded answers in `test/x-oembed/*.json` have an `x.com` address in `url`, and no test covers the other host. Both hosts are there since the first version (793c7533, 2026-11-14, #335), with no reason in the commit found.
+- Must keep working: the `pic.twitter.com` display in `x-paragraph.ts`, which recorded answers contain; `twitter.com` links that a person pastes (`X_HOSTS` in `src/core/contract/links.ts:33`).
+- Needs a step first: none in stored data. If X did answer with `twitter.com`, the answer would be `unusable`: a reply or quote is rejected and a root post waits and then gives up.
+- Confidence: low. Settled by X's documentation or by live answers, which this work may not request.
+
+
+### S20-4 `detailsOfPage` handles links that have their own reader
+- Kind: removal (dead branch and one parameter)
+- What / which older thing it serves: the time when the page fetcher also read Reddit, X and GitHub links and took only the title.
+- Places: `src/features/source/core/details.ts:120` (`if (link.kind !== "link") return titleOnly(..., null)`), `:115` (parameter `link`), `:9` (type import `Link`), `:79` (`content: Content | null` can become `Content`); `src/features/fetch/core/page-source-reader.ts:36` (`parseLink(address)`) and its import `:1`; `test/source-rules.test.ts:6,81` (the argument).
+- Proof: the only production caller is `pageSourceReader`, reached only as the last choice of `readerOf` (`src/features/fetch/core/source-readers.ts:7-11`). The kinds that `parseLink` can give are `reddit-post`, `reddit-comment`, `x-post`, `github-repo` and `link` (`src/core/contract/links.ts`). `redditReader.takes`, `xReader.takes` and `githubReader.takes` claim all but `link` with the same functions. I ran `parseLink` on six addresses: only those of kind `link` (a plain page, `github.com/settings`, `x.com/a`) stay unclaimed. Branch from `2effa494` (2026-11-06, #29); made unreachable by one reader for each Source, `e6696d51` (2026-12-25, #1184), at the latest.
+- Must keep working: `isArticleCandidate` stays (video pages, GitHub pages that are no repository, answers that are not HTML). `Found.content: null` stays, because Reddit's embed answer uses it (`src/features/reddit/core/oembed-details.ts:53`). `isRedditOrXLink` in `page-source-reader.ts:27` stays: it catches a Reddit or X address that is no post.
+- Needs a step first: none.
+- Confidence: high.
+
+
+### S20-5 `xReader.details` is never called
+- Kind: removal
+- What / which older thing it serves: `fetchLink`, which read the page that a Reddit link post pointed to and could meet an X address there.
+- Places: `src/features/x/core/x-source-reader.ts:59` (`details: () => Promise.resolve(NOT_REQUESTED)`); `src/features/source/core/source-reader.ts:21-39` (the interface that demands `details` beside an optional `read`; make them two alternatives); `src/features/fetch/core/fetch-read.ts:43-52` (the chooser).
+- Proof: search `\.details\(` in src, test, tools, smoke: one call, `fetch-read.ts:52`, after `if (reader.read !== undefined) return reader.read(...)` in `:45`. `xReader` has `read`. The other caller, `fetchLink` (used by `src/features/digest/core/digest-hop.ts:52` for linked pages), was deleted by `1a54df54`.
+- Must keep working: `NOT_REQUESTED` stays (used in the same file and in `page-source-reader.ts:27`); `details` of GitHub, Reddit and pages stays.
+- Needs a step first: none.
+- Confidence: high.
+
+
+### S12-3 `status` in the refusal of an X API token, sent to the browser and read by nobody
+- Kind: removal
+- What / which older thing it serves: no older client found. The HTTP status of X's refusal goes out with every refused Save and Verify of the X API token, and no screen of today's build reads it.
+- Places:
+  - `src/core/contract/x-api-contract.ts:163-167` `status` of `XApiRefusedSchema`, which also shapes `XApiVerifyResultSchema` (`:171-174`) and `XApiSaveResponseSchema` (`:178`); `:182-184` the parameter `status` of `refusedXApi`
+  - `src/features/x/core/x-api-token.ts:208` (the argument `null`) and `:210` (`answer.status`)
+  - Sent by `src/features/x/http/x-api-routes.ts` in `saveRoute` and `verifyRoute`
+  - Test: `test-worker/built-worker.test.ts`, the two cases that expect `status: 302` and `status: null` (`:165`, `:172`), and `:25` of `VerifiedSchema`
+- Proof: the one reader of the answer is `web/src/settings/use-x-token-form.ts:127-129`, which uses `result.kind`, `result.balanceUsd` and `result.reason`. The texts in `web/src/base/x-api-text.ts` (`VERIFY_REFUSALS`) are chosen by reason alone. `/api/settings` is for the owner's session only, so no agent reads it. Brought in by e6f10e3a (2026-11-28, #845); the web form of 2581b855 (2026-12-04, #921) did not read it either.
+- Must keep working: the internal `status` of `XApiAnswer` (`src/features/x/core/x-api-answer.ts:38-41`, typed by `XApiRefused`), because `src/features/x/core/x-api-usage.ts:62` writes it to the log. Give that type its own `status` when the wire type loses it. The GitHub settings have a like-named field that their text does read (`web/src/settings/github-text.ts:63`); leave it.
+- Needs a step first: none
+- Confidence: high that nothing reads it; low that it is a leftover of an older version.
+
+
+### S30-2 `status` in the answer of Verify token and Save token of the X API
+- Kind: removal
+- What / which older thing it serves: a refusal carries X's HTTP status to the browser. No screen reads it. Its two sibling settings differ: the GitHub form does read its own `status` (`web/src/settings/github-text.ts:63-76`).
+- Places:
+  - `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), `:173` (inherited by `XApiVerifyResultSchema`), `:178` (`XApiSaveResponseSchema`), `:180-185` (`refusedXApi`, parameter `status`)
+  - `src/features/x/core/x-api-token.ts:208` (passes `null`) and `:210` (passes `answer.status`)
+  - generated OpenAPI output follows the schema
+- Proof: the only web readers are `web/src/settings/use-x-token-form.ts:71` (tests `"kind" in result`, always shows `copy.missingSecret`) and `:127-129` (reads `kind`, `balanceUsd`, `reason`). `git grep` for `result.status`, `outcome.status`, `refusal.status` in `web/src` has no hit. The routes admit the owner's session only (`gated(OWNER)`, `src/features/x/http/x-api-routes.ts`), so no agent, bot or Extension reads it. Brought in with e6f10e3a (2026-11-28, #845); the first form for it (2581b855, 2026-12-04, #921) reads `reason` alone too. No link to one older client was found: this is a field without a reader.
+- Must keep working: the internal refusal keeps its status. `src/features/x/core/x-api-answer.ts:41` builds its answer type on `XApiRefused`, and `src/features/x/core/x-api-usage.ts:62` uses `answer.status`. So give the internal type its own `status` and take the field from the wire schema.
+- Needs a step first: none
+- Confidence: medium. Settled by compiling without the field and by the owner saying that he does not read it in the raw answer.
+
+
+### S30-3 Save token accepts ten refusal reasons, and the server can give one
+- Kind: removal
+- What / which older thing it serves: `XApiSaveResponseSchema` takes a refusal with any of the ten `X_API_REFUSALS`. Saving never calls X, so the only refusal is `secret-missing`.
+- Places: `src/core/contract/x-api-contract.ts:178` (the union's second member, which can be `reason: z.literal("secret-missing")`), `src/features/x/core/x-api-token.ts:126` (return type), reader `web/src/settings/use-x-token-form.ts:71`.
+- Proof: `saveXApiToken` (`src/features/x/core/x-api-token.ts:123-146`) has one refusal, `refusedXApi("secret-missing")` at line 127. The reader shows `copy.missingSecret` for every reason. Verify needs the full list (`:185-215`).
+- Must keep working: the refusal of a save on an Instance without a secret key.
+- Needs a step first: none
+- Confidence: high that nine reasons are unreachable here, low that this counts as compatibility and not as a loose type.
+
+
+### S18-8 Cutting a stored GitHub wait that is more than an hour ahead
+- Kind: unsure
+- What / which older thing it serves: rows of `github_cooldown` that a build before 10 November 2026 stored without the limit of one hour.
+- Places: `src/features/github/core/github-cooldown.ts:30-47` (the ceiling and its write), `:9` (`evenIfOvertaken` import), `:14` (`MAX_COOLDOWN_MS` import).
+- Proof: c245565b (2026-11-10, #194): "`cooldownUntil` cuts a stored time more than an hour ahead and writes the cut back, so a row stored before this change ends within the hour." Today's only writer, `startCooldown` (`github-cooldown.ts:76`), gets its time from `limitedUntil`, which is at most one hour ahead (`github-rate-limit.ts:52,57`). No test covers the cut; a search for `github_cooldown` in `test` finds only shorter waits. The table is not exported (`test/backup-tables.test.ts:59`).
+- Must keep working: the limit of one hour when the wait is stored (`github-rate-limit.ts:52`), and the wait itself.
+- Needs a step first: none. An old row ended long ago.
+- Confidence: medium. One case of today remains: the clock of a home server that ran ahead is set back while a wait is stored. Then GitHub links would wait until the wrong time, or until the owner saves the token again. If the owner accepts that, this is a removal.
+
+
+### S18-9 Default `private: false` in GitHub's answer
+- Kind: unsure
+- What / which older thing it serves: no older version found. It looks like a fallback that nothing triggers.
+- Places: `src/features/github/core/github-fetch.ts:33` (`.default(false)`); `test/github-answers.test.ts:39-50` (`publicRepository`, from line 39, leaves the field out, so it needs the default).
+- Proof: 5df10b8a (2026-11-08, #120) added it with the token. As far as I know GitHub sends `private` in every answer to `GET /repos/{owner}/{repo}`; I did not check that against GitHub's published description.
+- Must keep working: a private repository is refused (`:42`, `if (answer.private)`). Without the default, an answer that lacks the field becomes `unreadable`, which is the safer side.
+- Needs a step first: none
+- Confidence: low. GitHub's published schema settles whether the field is always there.
+
+
+### S47-4 Default `private: false` for an answer of GitHub without that field
+- Kind: unsure
+- What / which older thing it serves: `private: z.boolean().default(false)` accepts a repository answer that lacks `private` and treats it as public. It is a dead fallback if GitHub always sends the field. No older Threadsift build is involved.
+- Places: `src/features/github/core/github-fetch.ts`, `RepositoryAnswerSchema`, the field `private`; `test/github-answers.test.ts:39-50` (`publicRepository`), whose answer leaves the field out and so is the only known input that uses the default.
+- Proof: the request pins `x-github-api-version: 2022-11-28` (`src/features/github/core/github-api.ts:18`). To my knowledge GitHub's published schema lists `private` as a required field of a repository, but I did not check that against the documentation here. Added by 5df10b8a (2026-11-08, #120) together with the token.
+- Must keep working: a private repository that the token can read is refused (`test/github-answers.test.ts:244`). Without the default, an answer that lacks the field would end as `unreadable`, which is the safer side.
+- Needs a step first: none
+- Confidence: low; GitHub's OpenAPI description of "Get a repository" would settle it. `topics` with its default `[]` in the same schema is a separate case and stays (see below).
+
+
+### S08-2 The Highlight status `ambiguous` beside `gone`
+- Kind: removal
+- What / which older thing it serves: the field `reason` (`gone` or `ambiguous`) that Highlight answers carried until 28 December 2026. Today both values mean the same thing everywhere: the Highlight has no place in the text.
+- Places:
+  - `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`)
+  - `src/core/contract/highlight-anchor.ts:15-18` (`Anchor`) and `:89` (the only code that creates the value)
+  - `src/core/schema/highlight-tables.ts:20` (the column takes its type from the list; no SQL CHECK lists the values)
+  - `test/restore-row-rules.test.ts:60` goes through the list and follows by itself.
+- Proof: created only at `highlight-anchor.ts:89`, stored through `placeOf` (`src/features/item/core/highlight-places.ts:74-80`). Every reader asks only "attached or not": `highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `src/features/item-note/core/item-files.ts:86`, `src/features/backup/core/restore-rules.ts:64`. `anchorsHold` (`highlight-anchoring.ts:75-79`) compares the stored value only with itself. `placeWithdrawn` (`highlight-places.ts:38-40`) asks for `gone`, which `reanchoredPost` always writes for that case (`:140`). `rg ambiguous` over `src`, `web`, `test`, `docs` finds nothing else. It came with 15075039 (9 November 2026, #171) as a `reason` in the answer; d912940c (28 December 2026, #1400) removed `HIGHLIGHT_REASONS` and `reason: row.status`.
+- Must keep working: when a quote stands at several equally good places, the Highlight must still lose its place instead of attaching to a guess. So `anchorIn` keeps that branch and answers `gone` there. The marker of a withdrawn place (`WITHDRAWN_HINT`) stays.
+- Needs a step first: convert stored rows once: `update highlights set status = 'gone' where status = 'ambiguous'`. Read-only check: `select count(*) from highlights where status = 'ambiguous'`. Nothing breaks at once if a row is missed, because no reader tells the two apart. An Export made before can still hold the value.
+- Confidence: medium. That no reader tells them apart is proven. What is open is whether the owner counts a distinction that nobody reads as burden or as a harmless record.
+
+
+### A1-4 `highlights.status = 'ambiguous'`
+- Kind: removal
+- What / which older thing it serves: an earlier view that showed why a Highlight lost its place. Today the value is written and never told apart from `gone`.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18,89` (`Anchor`, `anchorIn`), `src/core/schema/highlight-tables.ts:20`; `test/restore-row-rules.test.ts:60` follows the list
+- Proof: a grep for `"ambiguous"` over the repository gives only those two code files. Readers test only `attached`: `src/features/item/core/highlights.ts:66` (answers `unattached`), `src/features/item/core/highlights-page.ts:87`, `src/features/item/core/highlight-save.ts:39`, `src/features/item-note/core/item-files.ts:86`, `src/features/item/core/thread-store.ts:34`, `src/features/backup/core/restore-rules.ts:64`. The API and the web app know only `attached` and `unattached`. The one test for `gone` is `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`), which also needs an empty prefix, an empty suffix and a hint above 0. Value from 15075039 (2026-11-09, #171).
+- Must keep working: a Highlight whose passage occurs several times stays without a place and is tried again at the next change of the text; `gone` with empty context and hint 1 stays "never look again" (deleted X passages).
+- Needs a step first: stored rows. `select count(*) from highlights where status = 'ambiguous'`; set them to `gone` with the new baseline. Older Exports cannot be restored by the new build in any case. Before the update, `select count(*) from highlights where status = 'ambiguous' and prefix = '' and suffix = '' and hint > 0` must give 0, or such a row would become a withdrawn one.
+- Confidence: high that nothing tells it apart; the origin as an old display is from the commit only.
+
+
+### S07-6 `aliases:` line in the front matter of exported Item notes
+- Kind: unsure
+- What / which older thing it serves: the Obsidian copy of the library. Obsidian uses `aliases` to find and link a note by its title.
+- Places: `src/features/item-note/core/item-note.ts:71-73` (`frontMatter`); test `test/item-note-format.test.ts:14`.
+- Proof: Nothing in the repository reads the line (`grep -rni aliases`). f08217b5 (2026-11-18, #562) added it with the mirror to an Obsidian vault, and 11b9f845 (2026-12-29, #1434) removed that mirror. The only caller of `itemNote` now is the Export, `src/features/backup/core/export-items.ts:77`. The title also stands in the body of the note.
+- Must keep working: the rest of the front matter, and all escaping in `note-markdown.ts`.
+- Needs a step first: none
+- Confidence: medium. The owner's answer settles it: does he open exported notes in Obsidian and want to find them by title?
+
+
+### S50-7 Unassigned characters taken out of Topic and Tag names
+- Kind: unsure
+- What / which older thing it serves: a later build. `\p{Cn}` in `DROPPED_FROM_NAME` drops each character that the runtime's Unicode version does not know, so that a later version cannot give a stored name another key.
+- Places: `src/core/contract/digest-text.ts:26` (the part `\p{Cn}` only), `test/name-identity.test.ts:8-14` (`BLOCK`, `BLOCKS` and `UNASSIGNED`; the first two are shared with the case before it) and `:53-58` ("keeps no character in a name that a later Unicode release can give another key").
+- Proof: b18827cf (2026-12-20, #1092), under "check a stored Topic or Tag key against its name". `catalogKey` normalizes with the runtime's own tables (`src/core/contract/catalog-key.ts:7`), and Restore refuses a key that differs from `catalogKey(name)` (`src/features/backup/core/restore-rules.ts:49`).
+- Must keep working: `\p{Default_Ignorable_Code_Point}`, which removes characters nobody sees, and its test at `:46-51`.
+- Needs a step first: none.
+- Confidence: low. There can be a current case: an Export of a container restores on Cloudflare, where the runtime can have another Unicode version than Node 26 (17.0). To settle it, compare `/\p{Cn}/u` on both runtimes. If they always agree, this is a removal, my choice: he would lose the protection for names with new characters after a runtime update.
+
+
+### S36-10 The limit of 45 outside requests for Cloudflare's free plan
+- Kind: removal
+- What / which older thing it serves: not an older version, but a plan on which the Worker cannot run. It is a dead reason.
+- Places: `docs/architecture/speed.md:56` ("because a Worker on Cloudflare's free plan may make 50"); `src/core/contract/request-waits.ts:13` (`OPENING_REQUESTS.cloudflare`); `src/targets/worker/ports.ts:4`, `:57`; `src/targets/node/ports.ts:1`, `:48`; `src/targets/shared/ports.ts:11` and `src/core/contract/instance-config.ts:9` (`openingRequestLimit`); readers `src/features/paste/core/batch-paste.ts:121`, `src/features/paste/core/save-link.ts:275`, `src/features/paste/core/waiting-sweep.ts:19`; `test/bot-script-links.test.ts:180-182`, which sets the field to 1.
+- Proof: `docs/architecture/one-codebase-two-install-targets.md:37` says that the Worker needs the paid plan and that the free plan refuses its configuration (`limits.cpu_ms`). `cloudflare.config.ts:51` sets `subrequests: 30_000`. The commit that brought the number, 623d12bd (2026-12-30, #1443), gives only this reason: "45 outside requests on Cloudflare, whose free plan allows 50". In `waiting-sweep.ts:19`, `Math.min(20, limit)` is always 20, because the limits are 45 and 200.
+- Must keep working: a bound for one call. The simplest change gives both targets the container's 200 as one constant and drops the field from the ports; the test then needs another way to reach the limit. The deadline of 45 seconds, 5 links at once and 10 seconds for each link stay. So does the state `unopened` for links that a call had no time for.
+- Needs a step first: none
+- Confidence: medium. The free-plan reason is dead for certain. Whether the owner wants a lower number on Cloudflare for another reason is not written anywhere.
+

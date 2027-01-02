@@ -1,0 +1,150 @@
+# P24
+
+### P24-1 Delete refusal `no-route` ("This page is from a different version of Threadsift")
+- Kind: removal
+- What / which older thing it serves: The web app's guarded delete has its own refusal kind for a 404, meaning that the Instance does not know the route because it runs another release than the tab. It ends in the message "This page is from a different version" with a Reload button.
+- Places: `web/src/store/library-deletions.ts:5,32-34` (`refusedBy`); `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16,115` (`Refusal`); `web/src/store/deletions.ts:146`; `web/src/base/version-message.ts`, `web/src/base/text.ts:327` (`OTHER_VERSION`)
+- Proof: `POST /api/items/{id}/delete` of today answers 200, 401, 409, 412 or a refusal of the input (`src/features/item/http/guarded-delete-route.ts`); an Item that is not there is 200 with `gone`, never 404. So only a server without the route answers 404. The kind came with 5218ebc4, whose test double returned it under the name `oldRelease`. After removal a 404 falls into `default` and is the ordinary `refused`, which shows the "failed" message. `showOtherVersion` has one more caller, `parsedBody` in `web/src/base/calls.ts:171`, which reacts to an answer that does not fit the schema; judge the message itself there, and keep the throw.
+- Needs a step first: none (reload open tabs after the update)
+
+### P24-2 Delete is refused when the Instance sent no time or no sign-in
+- Kind: removal
+- What / which older thing it serves: `press` refuses with the same "different version" message when `signIn` is null or no answer has carried the `threadsift-now` header. Both mean a server from before guarded deletes.
+- Places: `web/src/store/deletions.ts:64-68`; `web/src/store/deletion.ts:73` (`instanceNow() ?? now()`); `web/src/base/instance-clock.ts:6-14` (null start); passed on in `web/src/store/library-deletions.ts:58,63`
+- Proof: Every API answer carries the header (`applyClock`, `src/http/access.ts:173`), and the library is shown only after the answer of `GET /api/session`, which goes through `asked` and so through `hearInstanceTime` (`web/src/base/calls.ts:137`). `signIn` is a required string of a signed-in session (`src/core/contract/access-wire.ts:29`); it is null only for a visitor of the demo, for whom the message "different version" is wrong anyway. The types still need some answer for null: return false or throw, without the version message. The second fallback in `Deletion.instanceNow` is dead behind the first check.
+- Needs a step first: none
+
+### P24-3 Strict parsing of the browser's Restore fingerprint keys
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` splits a key and gives `undefined` for one with no database, a non-numeric id or more parts. Such keys were `threadsift.restore.<id>`, the form before 5165a806 (28 November), when the same parser also served Note drafts and other prefixes.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-20` (`databaseOfKey`); `web/src/data/library-switch.ts:15-19` (`owner !== undefined`)
+- Proof: The only writer under the prefix is `keyOf(database, id)` (`library-entries.ts:22`), always with a database and a numeric id, so the `undefined` branches are reached by no key of today. Today an old key without a database is even left in place on a change of library. `removeEntriesWhere((key) => isLibraryEntry(key) && !key.startsWith(PREFIX + database + "."))` does the whole job of `entering`.
+- Needs a step first: none. A leftover old key is harmless and goes at the next sign-out (`forget` removes the whole prefix).
+
+### P24-4 Test "stores a Digest that a caller wrote by the old rules"
+- Kind: removal
+- What / which older thing it serves: The test sends a `summary` and 12 Key points, the Digest form before 71e9f1fc, and demands that it is accepted and cut. It keeps alive the wide limits `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200`, which are the old limits under new names.
+- Places: `test/library.test.ts:134-152`; what it guards: `src/core/contract/digest-schema.ts:9-11,13-16`
+- Proof: 71e9f1fc renamed `DIGEST_KEY_POINTS_MAX` 12 and `LONG_TEXT_MAX` 1200 to the two `ACCEPTED_` constants and says "A caller that still sends a `summary` or longer lists is not refused". Today's rule is 5 points of 200 characters (`src/core/contract/digest-text.ts`). The model's own answers do not use this schema (`ModelDigestSchema` has no limits), so their trimming in `fittedDigest` stays. With the limits set to 5 and 200 a longer list gets 400. The current skill of the bot still shows a `summary` in its example (`bot/skills/threadsift/SKILL.md:121`) and states no limit for Key points. A `summary` is dropped only because Zod drops unknown keys, so no code goes for it. Keep the Tag half of the test only if it gets a path that exists: today every delete of a Digest also removes the Tags (`digestWithdrawn`, `aheadDigestDeletes`) or writes a new Digest, and the state "Tags without a Digest" comes only from a correction of an Item without a Digest or from migration 0002.
+- Needs a step first: update the bot's skill so that it states 5 points of at most 200 characters, and do the same for any own script that sends a Digest. Otherwise such a save is refused.
+
+### P24-5 Doc section "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: The section describes the minutes in which the previous Worker serves the migrated database, and ends with "Until v1.0.0 a migration need not avoid that", which announces the duty for later.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: It changes nothing that today's build does. In the window, writes of the old Worker to a dropped or renamed table, to a new NOT NULL column or against a new foreign key fail; the owner accepts a short downtime. If one sentence is to remain, it is that one.
+- Needs a step first: none
+
+### P24-6 Doc rule: open each migration with the four statements of `0008_highlight_note.sql`
+- Kind: removal, my choice
+- What / which older thing it serves: The rule makes agents write, in every migration, a refusal during a Restore, an end for each open Export with its job, and an emptied `library_changes`. All four handle runs that an older build started.
+- Places: `docs/architecture/database-and-search.md:34` (added by a13ac505); the statements are `migrations/0008_highlight_note.sql:1-7`
+- Proof: On an empty database, which is all a single baseline meets, the four statements touch no row. The file that the rule names disappears with the new baseline, so the sentence becomes untrue then in any case. What is lost: a later migration that changes library rows while a Restore or an Export is open could mix converted and unconverted rows. Instead the owner finishes or cancels both before he updates.
+- Needs a step first: the new baseline (roadmap item 1); before each later update, no open Restore or Export
+
+### P24-7 Doc sentence on `items.reading_progress` and the Reddit CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The sentence explains why an always-null column and a CHECK that names Reddit stay after their features went.
+- Places: `docs/architecture/database-and-search.md:38`, from "So `items.reading_progress` stays"; the column itself: `src/core/schema/item-tables.ts:30-32,54,66`, `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`
+- Proof: No code writes the column, and it is left out of the Export. Migration 0002 set it to null and could not drop it, because D1 drops no column with a CHECK. A new baseline creates the tables without both, and the reason is gone.
+- Needs a step first: the new baseline, with the owner's databases moved to it
+
+### P24-8 Doc advice for rebuilding tables that already hold rows
+- Kind: removal, my choice
+- What / which older thing it serves: Four points say how to change a filled table: carry over `sqlite_sequence`, create the triggers again, never rebuild `items`, no ADD or DROP CONSTRAINT on D1. A fifth says to measure stored text with its NULs replaced.
+- Places: `docs/architecture/database-and-search.md:36-40`
+- Proof: They serve only the conversion of a database that an earlier build filled; a baseline creates empty tables. They are general knowledge for every later migration, so this is a choice. What is lost: an agent can again delete all rows that hang on `items` in a later migration. I would keep "Never rebuild `items`" for that reason. Lines 35, 41 and 42 (snapshot, `;` in a CHECK, DEFAULT) also hold for writing the baseline and stay.
+- Needs a step first: the new baseline
+
+### P24-9 Doc sentences on stored rows that keep an older identity or folding
+- Kind: removal, my choice
+- What / which older thing it serves: "Existing duplicates stay, and a Restore refuses a key that differs" and "Stored parts keep the form they were written in, so a change to the folding or to the kinds of parts needs a rebuild of every Item" are about rows that an earlier rule wrote.
+- Places: `docs/architecture/database-and-search.md:65` (second sentence), `:54` (second sentence)
+- Proof: With one build, every row is written by the same `parseLink`, `catalogKey` and `searchText`, so neither case occurs. The check in `src/features/backup/core/restore-rules.ts:49` refuses a wrong key and stays. No code rebuilds the search of a library apart from Restore (`searchRebuilt` has one caller, `restore-search.ts:16`). What is lost: the warning that a changed rule needs a one-time conversion of the owner's data. A shorter "a change to these rules needs a conversion of stored rows" keeps it.
+- Needs a step first: none
+
+### P24-10 Triggers for single tables in the trigger printer
+- Kind: removal, my choice
+- What / which older thing it serves: `tools/checks/library-change-triggers.ts` prints the triggers of all tables, or only of the tables named as arguments. The second form exists for a migration that rebuilds or adds a table to an existing database.
+- Places: `tools/checks/library-change-triggers.ts:4-8`; the parameters that only this form uses: `src/features/backup/core/library-change-triggers.ts:105-113`, `src/features/item/core/item-revision-triggers.ts:107-115`
+- Proof: Every other caller passes no argument (`test/library-change-triggers.test.ts:65,150`), and a baseline needs the whole set. What is lost: for a later migration he has to pick the triggers of one table out of the full output. The tool itself stays, because the baseline is written with it.
+- Needs a step first: the new baseline
+
+### P24-11 File cleanup spares item files of a kind it does not know, and the lint rule demands that
+- Kind: removal, my choice
+- What / which older thing it serves: `cleanFiles` deletes from `items/` only keys that `isSweptKey` recognises. The lint message gives the reason: a listing "can already hold a file that a Restore, a newer build or a later write put there", and recommends "keep only the keys whose kind this code writes ... such as isSweptKey".
+- Places: `tools/checks/lint/listed-file-deletes.ts:109` (the words "a newer build"; the advice to filter by kind), `:12-23,95` (`asksKind`, `picksByKind`); `src/core/compose/file-cleanup.ts:73`; `src/core/contract/file-keys.ts:145` (`isSweptKey`)
+- Proof: Today's build writes under `items/` only post texts and pictures (`src/core/jobs/job-rows.ts:32-35`, `article-images.ts:161`, `made-picture.ts:72`, and the files of a Restore), and both kinds pass `isSweptKey`, so the filter removes no key of today. Files in use are spared by another check, `protectedKeys`. What is lost: after a rollback, the older build would delete files of a kind that only the newer one knows, and also a file that somebody put there by hand. The rule as a whole stays, because a Restore or a later write of the same build is a real race. The smallest safe change is to strike "a newer build" from the message.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/library-hold/library-identity.ts` `ShownLibrary = null`: null is an agent token, not an old tab; a session without the header becomes `""` and gets 412 (`src/http/route-input.ts:22`).
+- `src/core/library-hold/restore-hold.ts` a failed Restore that wrote rows still holds the library: today's Restore can fail so, and the owner resumes or cancels it.
+- `src/core/schema/library-change-tables.ts` `restore_changes`, `pass` and the index `library_changes_table_seq`: used by the change passes of today's Restore and Export (`restore-changes.ts`, `export-change-files.ts`).
+- `src/core/contract/import-list.ts` relative permalinks, `url` and `permalink` columns, byte order mark, Netscape bookmarks: forms that Reddit, spreadsheets and browsers export today.
+- `src/features/item/core/search-rebuilt.ts` `searchRebuilt`: once also the background fill after an update (058f65f8), now only the search phase of a Restore.
+- `src/features/item/core/item-filters.ts` a Topic or Tag given by name or by key: agents send names, the web app sends keys.
+- `web/src/base/filters.ts` an unknown `view` or `source` becomes the default: any typed address can hold one; no old value is recognised.
+- `web/src/data/entered-library.ts` a time in the future counts as 0: a clock that was set back. `database: null`: signed out in another tab.
+- `web/src/store/list-state.ts`, `web/src/store/known-items.ts` "older answer": races of reads of the same build.
+- `web/src/store/library-deletions.ts` `signed-in-again` and `library-changed`: another tab signed in, or a Restore ended.
+- `test/library-hold.test.ts:31` `other-release`: a sample failure; the refusal of a foreign zip stays.
+- `test/list-filters-and-counts.test.ts` cursors `1700000000000.42` and `posted.none.7`: both are today's forms (`src/core/contract/item-cursor.ts`).
+- `test/library-storage.ts` `sessionStorage`: still used for the reset code (`web/src/access/reset-code-memory.ts`).
+- `test/library-fixtures.ts` `kept`, `noDigest`: today's `keptComments` and a save without a Digest.
+- `docs/architecture/database-and-search.md:28` "a migration over one fails only on D1": about the migration runner, which stays.
+- `docs/demo-library.md` and `tools/sample-instance/library-articles.ts`: only today's fields; the Reddit line states a current rule.
+
+## Files
+- /home/user/ts-src/src/core/library-hold/change.ts: read
+- /home/user/ts-src/docs/architecture/database-and-search.md: read
+- /home/user/ts-src/docs/demo-library.md: read
+- /home/user/ts-src/web/src/data/entered-library.ts: read
+- /home/user/ts-src/src/core/contract/filter-counts-contract.ts: read
+- /home/user/ts-src/test/filter-counts.test.ts: read
+- /home/user/ts-src/web/src/base/filters.ts: read
+- /home/user/ts-src/test/import-list.test.ts: read
+- /home/user/ts-src/src/core/contract/import-list.ts: read
+- /home/user/ts-src/src/features/item/core/item-filters.ts: read
+- /home/user/ts-src/test/item-list-order.test.ts: read
+- /home/user/ts-src/src/features/item/core/item-search.ts: read
+- /home/user/ts-src/tools/sample-instance/library-articles.ts: read
+- /home/user/ts-src/src/core/schema/library-change-tables.ts: read
+- /home/user/ts-src/test/library-change-triggers.test.ts: read
+- /home/user/ts-src/tools/checks/library-change-triggers.ts: read
+- /home/user/ts-src/web/src/store/library-deletions.ts: read
+- /home/user/ts-src/web/src/store/library-early.ts: read
+- /home/user/ts-src/web/src/data/library-entries.ts: read
+- /home/user/ts-src/web/src/library/library-filtering.ts: read
+- /home/user/ts-src/test/library-fixtures.ts: read
+- /home/user/ts-src/test/library-frame.ts: read
+- /home/user/ts-src/smoke/library-header.ts: read
+- /home/user/ts-src/test/library-hold.test.ts: read
+- /home/user/ts-src/src/core/library-hold/library-identity.ts: read
+- /home/user/ts-src/web/src/store/library-items.ts: read
+- /home/user/ts-src/test/library-list.test.ts: read
+- /home/user/ts-src/web/src/store/library-query.ts: read
+- /home/user/ts-src/test/library-storage.ts: read
+- /home/user/ts-src/web/src/store/library-store.ts: read
+- /home/user/ts-src/web/src/data/library-switch.ts: read
+- /home/user/ts-src/test/library.test.ts: read
+- /home/user/ts-src/web/src/store/library.ts: read
+- /home/user/ts-src/test/list-copies.test.ts: read
+- /home/user/ts-src/web/src/store/list-counts.ts: read
+- /home/user/ts-src/test/list-filters-and-counts.test.ts: read
+- /home/user/ts-src/test/list-fixtures.ts: read
+- /home/user/ts-src/web/src/store/list-order.ts: read
+- /home/user/ts-src/web/src/base/list-paging.ts: read
+- /home/user/ts-src/web/src/store/list-state.ts: read
+- /home/user/ts-src/tools/checks/lint/listed-file-deletes.ts: read
+- /home/user/ts-src/web/src/base/listeners.ts: read
+- /home/user/ts-src/web/src/frame/loading-filtering.ts: read
+- /home/user/ts-src/test/search-chunks.test.ts: read
+- /home/user/ts-src/src/features/item/core/search-chunks.ts: read
+- /home/user/ts-src/src/core/contract/search-contract.ts: read
+- /home/user/ts-src/test/search-marks.test.ts: read
+- /home/user/ts-src/src/core/contract/search-marks.ts: read
+- /home/user/ts-src/src/features/item/core/search-near.ts: read
+- /home/user/ts-src/src/features/item/core/search-part-facts.ts: read
+- /home/user/ts-src/src/features/item/core/search-rank.ts: read
+- /home/user/ts-src/src/features/item/core/search-rebuilt.ts: read

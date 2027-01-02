@@ -1,0 +1,129 @@
+# Y48
+
+### Y48-1 Recipe for zips from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: The three sentences from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker". They serve zips made by builds up to commit 0bc2eac0 (30 December 2026).
+- Places: `docs/guides/self-hosting.md:167`
+- Proof: Starting empty, today's build writes only zips of its own format and newest migration. The sentences describe running a named older image only to convert older data. The rule before them ("the same database as the one that made the copy ... restore first and update afterwards") is the refusal of a mismatch and stays. Restore keeps refusing such a zip by itself (`ManifestSchema` and `tableOfOtherBuild` in `src/features/backup/core/export-format.ts:33`, `:149`).
+- Needs a step first: The owner makes a fresh Export or Daily copy with the current build and proves that it restores, before he gives up older zips.
+
+### Y48-2 Agent token scopes that "cannot be read"
+- Kind: removal
+- What / which older thing it serves: A second form of `scopes` in the token list (`{"kind":"unreadable"}`), with its own text in Settings, for a stored list that this build does not know. In practice that is a list written by another build, such as one with the former scope `digest`.
+- Places: `web/src/settings/TokenRow.tsx:248` (`"kind" in token.scopes`, and the import of `SETTING_PROBLEM` if it is then unused); `web/src/base/access-text.ts:200` (`scopesNone`); `src/core/contract/agent-token-contract.ts:11` (`TokenScopesSchema`), `:18` (`UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43`, `:54`; the description at `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:240`; the half about unreadable lists in `test/change-scope-migration.test.ts:26`
+- Proof: The only insert of a token is `tokens.ts:89`. It writes `JSON.stringify` of scopes that `ScopeListSchema.min(1)` has just parsed (`CreateTokenRequestSchema`). Neither update of the table (`tokens.ts:136`, `:208`) sets `scopes`; the second sets only `lastUsedAt`. The test reaches the state only by writing the column with SQL. Migration `0007_agent_change.sql` rewrites `digest` to `change` and leaves lists it does not know alone. Keep the refusal: `verifyToken` must still give an unparsable list no right (`?? []`, `tokens.ts:222`), and the list can show the same empty array.
+- Needs a step first: Every Instance has run migration 0007. In Settings no token shows "This token has no access because its scopes can't be read"; revoke one that does.
+
+### Y48-3 `partBytes` in the Restore answers
+- Kind: removal
+- What / which older thing it serves: The server tells the browser the part size in two answers. This matters only when the web app and the server come from builds with different part sizes.
+- Places: `web/src/settings/restore-upload.ts:31`, `:42`, `:58`, `:79`, `:85`, `:111`, `:113`; `src/core/contract/restore-contract.ts:245`, `:281` (`StartedRestoreSchema`), `:283` (second parameter of `partsOf`); `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17`, `:45`; `src/features/backup/http/restore-routes.ts:63`, `:108`, `:183`; `src/features/backup/http/restore-route-text.ts:93`; `test/restore-fixtures.ts:37`; `test/restore-upload.test.ts:66-77`
+- Proof: The value is always the constant `RESTORE_PART_BYTES`. The browser has already used that same constant before it reads the answer: `restore-upload.ts:69` sends `partsOf(file.size)` with the default size, and the server refuses any other count (`src/features/backup/core/restore-upload.ts:26`). Line 85 then computes the same count again. The size is no longer stored per Restore: commit d912940c dropped the column `part_bytes` and kept the field "because the browser cuts the zip with it", but the browser can import the constant. The server still refuses a part of the wrong length (`wrong-length`) and one over the cap (413).
+- Needs a step first: none for data. Reload open tabs after the update, and finish or cancel an upload that is open.
+
+### Y48-4 Custom names of the D1 database and the R2 bucket
+- Kind: unsure
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` let a deploy bind resources that are not named after the Worker. They came in with commit b51bfc0e, for Instances made with the Wrangler configuration or `cloudflare.names.json`.
+- Places: `docs/guides/self-hosting.md:234`; `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-71`, and the two variables at `:73-74`
+- Proof: Both install paths of today name the resources after the Worker (`cloudflare.config.ts`, README "Deploy on Cloudflare" step 2, guide line 205), so a new Instance never has "other names". Until commit d912940c the test was called "keeps the database and bucket that an older Instance names", and the guide section "Move an older GitHub copy to `cf`" was their main use. That section is gone. What keeps this unsure: an owner could rename a Worker, or point it at a recovered database with another name. No doc describes either case. `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` is a separate variable with a current use and stays.
+- Needs a step first: The owner reads the bindings `DB` and `FILES` of each of his Workers. If a name differs from `<Worker>` or `<Worker>-files`, he must move the data to resources with the standard names. Otherwise the next deploy starts with an empty library.
+
+### Y48-5 Seeding the Instance's look from the browser's cache
+- Kind: unsure
+- What / which older thing it serves: When the Instance holds no value for a look setting but the browser's cache does, the first read sends the cached value to `/api/settings/look/initialize`. It arrived with commit 2c719f20, which moved the look from the browser to the Instance ("Initialize missing choices"), so it carried over choices made before that.
+- Places: in this share the use of `knownCache` for `start` (`web/src/look/look-storage.ts:34`); then `web/src/look/look-queue.ts:43` (`initialized`), `:134`, and the `missing`/`filled` part of `firstRead`; `web/src/look/look-api.ts:21`; `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23`; `test/look-routes.test.ts:43-53`
+- Proof: Today a pick by the owner is first stored as a waiting choice (`threadsift.look-pending.*`) and removed only after the Instance took it (`acceptedIntoCache`). `firstRead` skips a setting that has a waiting choice, so normal picks, retries, crashes and second tabs never use this path. Three narrow cases of today still reach it: the database behind an address is replaced and the same browser signs in again; browser storage refused the waiting entry but took the cache, and the save failed too, so the screen already said "not saved"; a demo visitor's pick, followed by an owner sign-in in the same browser. Without the path such a browser keeps its own look and the Instance keeps the defaults until the next pick. `knownCache` itself stays, because `guardFirstRead` also compares the cache between tabs with it.
+- Needs a step first: The owner opens each Instance once, signed in, in the browser whose look he wants to keep.
+
+### Y48-6 Default for a stored look value that no longer exists
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown stored value into the default. It serves rows of `instance_look` with removed Styles, such as `library` or `broadsheet`. Commit 5218ebc4 left those rows in place on purpose, for a rollback. (Outside this share; found while following `look-storage.ts`.)
+- Places: `src/core/contract/look-contract.ts:55` (`storedLook`, the branch `LOOK_SETTINGS[key].default`)
+- Proof: Rows are written only by `writeLook` and `initializedLook` (`src/features/access/core/instance-look.ts`), and both routes parse the body with the strict `LookValuesSchema` first. A Restore does not write the table (`destination-owns` in `test/backup-tables.test.ts:34`). So every row of a new Instance is valid. Afterwards `knownLook` can read the rows and leave out an invalid value, and the browser then shows its own default.
+- Needs a step first: Delete rows of `instance_look` whose key or value is not in `LOOK_SETTINGS`, or pick Style, Theme, Text width and Card images once in Settings.
+
+### Y48-7 New Daily copy when the build's layout changes
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, the Export format and the exported columns. A copy by another build then does not count, and an update starts a new copy at once.
+- Places: `test/daily-copy.test.ts:85` (the words "after an update of the database"), `:97-99`; the last sentence of `docs/guides/self-hosting.md:146`; `src/features/backup/core/daily-copy-rules.ts:16` (`currentLayout`), `:35`; `buildLayout` in `src/features/backup/core/export-format.ts:137`; `src/features/backup/core/daily-copy.ts:75`; `test/daily-copy-races.test.ts:187-204`; `docs/architecture/export-backup-and-restore.md:26`
+- Proof: One build computes one hash, so within one build the comparison is true for every copy that the start of a Restore did not mark. Only an update changes it. One part is current and must survive in some form: `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112`) empties the field at the start of a Restore, because the older copies then hold another library. A yes/no mark would do that.
+- What he loses: After an update that changes the database, the newest copy in the bucket cannot be restored by the new build for up to a day.
+- Needs a step first: none, apart from the schema change in the next baseline.
+
+### Y48-8 Check that the database is not newer than the build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops the Daily copy of a build that runs on a database a newer build has migrated. That happens in the minutes of a deploy or after a rollback.
+- Places: `test/daily-copy.test.ts:36-46` (the test of `NEWEST_MIGRATION`) and its import at `:9`; `src/features/backup/core/daily-copy-rules.ts:12`, `:14`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`; `test/daily-copy-races.test.ts:206`
+- Proof: Both targets apply every pending migration before they do any work (`openDatabase` in `src/targets/node/database.ts:222`, `build` in `src/targets/worker/handlers.ts:31`). So in a running build the newest applied migration equals the newest one in its journal, and the condition is always true. The covering test has to insert a row `9999_next.sql` by hand. `NEWEST_APPLIED` stays, because the manifest and the Restore check read it. `NEWEST_MIGRATION` goes only together with Y48-7, which also uses it.
+- What fails in the overlap: An older Worker could finish a copy of the migrated database and count it as good. The owner lets no copy run during a deploy, or ignores the copy of that day.
+- Needs a step first: none
+
+### Y48-9 Dry run of a migration, with its rollback check
+- Kind: removal, my choice
+- What / which older thing it serves: A hand tool that applies pending migrations to a copy of a database made by an earlier build. `--seed` builds such an earlier database from all migrations but the last. `--rollback` checks a file that returns the schema to the older build.
+- Places: `tools/checks/migration-dry-run.ts` (whole file; `--seed` at `:36`, `--rollback` at `:88` and `:104`); `tools/checks/migration-compare.ts` (`rolledBack` at `:189`; only this tool imports the module); `docs/architecture/ci-releases-and-rollback.md:71-77`, and "Undo a schema with a rollback file" at `:192`
+- Proof: No workflow, script, hook or test runs it; `git grep migration-dry-run` finds only the doc and the tool itself. With one baseline and no older data there is nothing for it to compare.
+- What he loses: The ready way to try a later migration on a copy of his real library, and to check a rollback file. He may want the first part for his own one-time conversion, so it should go after that, or only `--rollback` should go.
+- Needs a step first: The owner's Instances are converted to the new baseline.
+
+### Y48-10 The Extension reads only `url` from the answer to a save
+- Kind: unsure
+- What / which older thing it serves: `SavedSchema` picks one field, so an answer of an Instance of another build still parses. Commit d912940c dropped the lint rule that demanded such picks for exactly that reason: "The Extension and its Instance are updated together, so the Extension may check the answer against the full schema."
+- Places: `extension/lib/save-request.ts:10`; the same form at `extension/lib/address-check.ts:11`
+- Proof: Between parts of one build, the pick and the full schema accept the same answers. I found no commit that says these two picks were written for another build. A pick also simply says what the code reads, and keeps the parse small. So the link to older builds is the former rule, not the line itself.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/github/core/github-cooldown.ts:30-47`: cutting an overlong cooldown back serves a clock that was set back, not an older limit. `rateLimitOf` caps new ones with the same constant.
+- `web/src/look/look-storage.ts:24` and `:88`: dropping unknown keys and values is the refusal of invalid browser storage. It names no old form.
+- `web/src/look/look-storage.ts:65`: the order by random part settles two tabs that pick in the same microsecond.
+- `web/src/kit/use-countdown.ts:39` (`unknown`): reached today when the device clock jumps (`clock-deadline.ts`) and for a reset code written before this page opened (`use-log-reset.ts:17`).
+- `web/src/settings/restore-upload.ts:44`: another `database` in the status means the library changed under an open tab.
+- `web/src/settings/restore-upload.ts:50`: an `unknown` fingerprint is an upload that another browser started.
+- `web/src/data/keeping-api.ts:71`: 404 as "removed" is the answer to a repeated delete whose first answer was lost, or to a second tab.
+- `src/core/x-verifications/x-verification-rows.ts:47`: `revision: null` comes from `job.attemptGeneration` when a job runs out of attempts.
+- `src/features/backup/core/named-files.ts:12` (`EMBEDDED_JOB_ID`): a Restore must raise the job counter above the ids inside current file names.
+- `src/features/paste/core/paste.ts:25` (`ONE_OF_TWO`): `SaveItemRequestSchema` lets both fields through, so this is the only check.
+- `test/item-file-places.test.ts:110`: `old-a.png` and `old-b.png` are only names of files that no Item uses any more.
+- `test/daily-copy.test.ts:220-281`: "old copies", "replaced" and "leftovers" are copies of the same build that are due for deletion.
+- `src/http/served-document.ts:7`: `/api/v1` is the current address. The parameter `under` has only tests as users, which is no compatibility.
+- `tools/checks/migration-dry-run.ts:92`: the second refusal can never run, but it narrows the type. It goes with Y48-9.
+- `docs/guides/self-hosting.md:179`: a copy whose owner skipped README step 4 still has Cloudflare's default deploy command.
+- `docs/guides/self-hosting.md:242`: the Cloudflare button made a copy without workflow files (recorded in commit 3454599e), so the step is for new installs.
+- `docs/guides/self-hosting.md:169`: copies from before a move are the owner's own files in another bucket, a current situation.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/test/item-file-places.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/github/core/github-cooldown.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/deletion-messages.ts
+- read: ~/.cache/threadsift-compat/src/test/daily-copy.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/http/tidying-routes.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/write-deadlines.ts
+- read: ~/.cache/threadsift-compat/src/web/src/paste/PasteAnnouncements.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/schema/change-trigger.ts
+- read: ~/.cache/threadsift-compat/src/web/src/data/keeping-api.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/TokenRow.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/use-token-create.ts
+- read: ~/.cache/threadsift-compat/src/src/features/source/core/comment-filter.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/named-files.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/paste.ts
+- read: ~/.cache/threadsift-compat/src/docs/guides/self-hosting.md
+- read: ~/.cache/threadsift-compat/src/web/src/look/look-storage.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/InternalLink.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/library/SkipButton.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/restore-upload.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/save-request.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/pending-page-tables.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/migration-dry-run.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/use-countdown.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-embed-address.ts
+- read: ~/.cache/threadsift-compat/src/src/http/served-document.ts
+- read: ~/.cache/threadsift-compat/src/test/x-author-pictures.test.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/slots.ts
+- read: ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-rows.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/SKILL.md
+- read: ~/.cache/threadsift-compat/src/web/src/library/LibraryMasthead.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/highlights/HighlightEntry.tsx
+- read: ~/.cache/threadsift-compat/src/test/x-passage-race.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/encoding.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-metered.ts

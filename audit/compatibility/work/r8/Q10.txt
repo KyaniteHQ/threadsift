@@ -1,0 +1,133 @@
+### Q10-1 Three unversioned bot addresses
+- Kind: removal
+- The bot's check, search, save, topics and bookmarks-send still need the rewrite of /api/items, /api/topics and /api/items/batch.
+- Places: src/http/app.ts:15–27 BOT_ADDRESSES and servedPath, src/targets/node/index.ts:7,22, bot/scripts/threadsift.sh:31–37, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, roadmap.md:27.
+- Proof: fc8e5564 moved all three handlers under /api/v1. The inner and outer routers only substitute those paths. Move smoke/saved-item.ts:24, test-worker/built-worker.test.ts:121, test/bot-script-links.test.ts:49 and test/bot-bookmark-sync-harness.ts:31 too. Unknown API paths already fall through at src/http/app.ts:48. Keep imports, callbacks and owner routes at their actual addresses.
+- Needs a step first: release and install the script with the three v1 paths on every Bot, verify it against each Instance, switch other scripts and remove the two rule exceptions.
+
+### Q10-2 Tidying sent as Proposals
+- Kind: removal
+- Both the webhook and the task read rename tidy to proposals for the installed skill.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61, test/bot-kinds-apply.test.ts:38, docs/architecture/ai-tasks-and-providers.md:36, roadmap.md:27.
+- Proof: src/core/compose/bot-kinds.ts:11–16 registers tidy, not a Proposals handler. The skill uses the supplied instructions and schema. Change both labels to tidy and keep the test of applying the answer.
+- Needs a step first: pause dispatch and settle in-flight tasks, update the saved skill and Instances together and verify the installed skill before resuming.
+
+### Q10-3 Other retired bot task names
+- Kind: removal
+- Drop topic_overview, topic_proposals and disagreement_proposals from the skill's list.
+- Places: bot/skills/threadsift/SKILL.md:61, roadmap.md:27.
+- Proof: f83b25e0 and ccddf067 removed the producers. Unlike proposals in Q10-2 these names have no substitute producer. Migration 0002_one_digest.sql at migrations/0002_one_digest.sql:97 deletes the stored tasks. Keep the refusal of unknown kinds.
+- Needs a step first: retire pending events and credentials for these tasks on every installation and update the skill.
+
+### Q10-4 Closed Proposal callback fixture
+- Kind: removal
+- The test invents a failed topic_proposals task and sends a merges answer.
+- Places: test/bot-task-route.test.ts:128–140.
+- Proof: f83b25e0 added this for old callbacks. Q10-3 rules out a current task. Keep the 409 response and current late-answer coverage at test/bot-task-route.test.ts:113–126, using a current failed task for the GET assertion. Unknown open tasks still need validation.
+- Needs a step first: none.
+
+### Q10-5 Summary in a supplied Digest
+- Kind: removal
+- Remove the Summary from the bot example and the old-rules part of the Paste fixture.
+- Places: bot/skills/threadsift/SKILL.md:121, test/bot-skills-examples.ts:44,76, test/library.test.ts:134–138, roadmap.md:27.
+- Proof: SuppliedDigestSchema at src/core/contract/digest-schema.ts:27 strips unknown properties before the example's parsed comparison. No Summary is stored or displayed. Keep general outside-input parsing, comment selection and the test that Tags outlive the Digest.
+- Needs a step first: update the saved skill with the new release.
+
+### Q10-6 Larger Key point limits
+- Kind: unsure
+- The supplied and stored schemas still accept 12 points of 1,200 UTF-16 units each. The displayed form fits at most five of 200 code points.
+- Places: src/core/contract/digest-schema.ts:9–16,29,54, src/features/backup/core/restore-digest-cells.ts:27,36, test/library.test.ts:134–145.
+- Proof: 71e9f1fc expressly preserves longer lists for callers. But today's outside callers can send them and supplied rows may await fitting. src/features/digest/core/fitted-digest.ts:39–50 filters before slicing. Rejecting the list earlier loses valid later points. Migration 0002 adds from_comments without shortening existing key_points. The old limit on published rows is separable from tolerant input.
+- Needs a step first: check existing Digests, supplied rows, pending X verifications and backups. Decide whether current callers retain clipping. Preserve Unicode code point counting and convert any longer saved values before tightening published reads.
+
+### Q10-7 Sample Digest for a release wake
+- Kind: removal
+- Replace only the update wake that sends a fake Digest because the old script exits on ping. Keep real verification, update checks, throttling and the connection test.
+- Places: src/core/compose/tick.ts:45, src/features/ai/core/bot-release-wake.ts:24,67, src/features/ai/core/bot-task-start.ts:44, src/features/ai/core/ai-task-writes.ts:14, src/core/schema/ai-task-tables.ts:7,38, src/core/ai-tasks/ai-task-lifecycle.ts:148, test/bot-release-wake.test.ts:23, test/ai-task-lifecycle.test.ts:287, roadmap.md:26.
+- Proof: bot/CHANGELOG.md:42 explains the wake when sync is paused. bot/scripts/threadsift.sh:514 skips updating on ping. The sample answer serves no library operation. Once ping checks for updates, the release-wake purpose, release column and special handling of its credentials can go if wake deduplication and retries move with the ping.
+- Needs a step first: install and verify the ping-aware release everywhere, settle old wake tasks and preserve the retry state needed to avoid repeated calls. Otherwise an idle Bot can miss updates.
+
+### Q10-8 Migration chain and temporary stores
+- Kind: removal
+- Collapse migrations 0000 through 0008 and their snapshots to one baseline. Include only the final schema, triggers, indexes and initial state.
+- Places: migrations/0000_library.sql:1, migrations/0002_one_digest.sql:1–11,38,62–107,109–147,149–218, migrations/0007_agent_change.sql:1, migrations/0008_highlight_note.sql:1, test/migration-fixtures.ts:17, test/one-digest-migration.test.ts:17, test/tidy-migration.test.ts:16, test/change-scope-migration.test.ts:10, test/highlight-note-migration.test.ts:16, test/daily-copy-races.test.ts:232, docs/architecture/database-and-search.md:34, roadmap.md:7.
+- Proof: 0002 already drops vault_settings, mirror_notes, mirror_files, proposals and its five detail tables, pins, disagreement_pins, merge_runs, topic_pages, topic_checks, log_entries, log_start, openrouter_connect_transactions, reddit_account and reddit_settings. It filters jobs and Providers, removes retired tasks and schedules, strips Summary and clears old Reddit content. No current feature needs the creation, indexes, change triggers, seeding or deletion of these tables on a fresh install. Keep both migration runners and current safety checks.
+- Needs a step first: obtain owner approval, back up each Instance, finish or cancel Restore, quiesce writers and queued work, convert populated databases and ledgers once on both targets, preserve ID high-water marks and verify fresh Export/Restore before retiring old copies. Revoke obsolete vault and Provider credentials at their issuers and configure a current Provider where needed.
+
+### Q10-9 Reading progress column and exceptions
+- Kind: removal
+- Drop items.reading_progress, its custom type and bounds, items_reading_progress_check and items_read_at_end_check.
+- Places: src/core/schema/item-tables.ts:30–32,54,64–66, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, test/restore-row-rules.test.ts:28–29, docs/architecture/database-and-search.md:38.
+- Proof: migrations/0002_one_digest.sql:210–218 translates progress to opened and clears it. 71e9f1fc kept the empty column because the table CHECK blocked dropping it. Keep opened and its revision exclusion.
+- Needs a step first: convert any earlier progress during Q10-8. Avoid a cascading drop of populated items.
+
+### Q10-10 Reddit branch of the comment source CHECK
+- Kind: removal
+- Narrow thread_comments_source_check to X.
+- Places: src/core/schema/thread-tables.ts:41,63, migrations/0000_library.sql:744, docs/architecture/database-and-search.md:38, test/restore-row-rules.test.ts:40.
+- Proof: THREAD_SOURCES at src/core/contract/item-contract.ts:14 is X only. migrations/0002_one_digest.sql:153,170–173 deletes Reddit comments and restricts threads. A manually pasted Reddit text supplies no comment thread. Keep Reddit Items and rejection of non-X comment sources.
+- Needs a step first: verify conversion of old Reddit threads and comments during Q10-8.
+
+### Q10-11 Backfill default on Digest comment lines
+- Kind: removal
+- Drop only the SQL default of [] on digests.from_comments.
+- Places: migrations/0002_one_digest.sql:206, src/core/schema/digest-tables.ts:36–38, test/topic-fixtures.ts:18, test/digest-placed.test.ts:28, test/digest-state.test.ts:49, test/guarded-delete-writes.test.ts:73, test/tidying.test.ts:133, test/tidy-opening.test.ts:33, test/x-posts.test.ts:350.
+- Proof: The ALTER supplied this for older Digests. Today src/features/digest/core/digest-publish.ts:81,108 supplies lines even for an empty list through src/features/digest/core/digest-writes.ts:29. Restore requires the cell at src/features/backup/core/restore-digest-cells.ts:28. Make fixture inserts explicit. Keep NOT NULL and array validation.
+- Needs a step first: populate the cell for old Digests during conversion.
+
+### Q10-12 Restore via a specific pre-Digest image
+- Kind: removal
+- Remove the instructions to launch sha-0bc2eac… or deploy its Worker and then upgrade the same storage.
+- Places: docs/guides/self-hosting.md:167, docs/architecture/export-backup-and-restore.md:36.
+- Proof: This route depends on the conversion in Q10-8. A current zip restores directly. Keep matching-build checks, the bucket warning and the refusal at src/features/backup/core/restore-check.ts:52.
+- Needs a step first: recover any wanted old copies and verify replacement zips. Remove the promise that an update converts the restored library when retiring the chain.
+
+### Q10-13 Rollback before passkeys
+- Kind: removal
+- The manual passkey cleanup instruction only applies to an owner key changed on a pre-passkey build.
+- Places: docs/architecture/access-owner-login-agent-tokens.md:24.
+- Proof: Current changes remove all passkeys at src/features/access/core/owner-keys.ts:234 and src/features/access/core/passkeys.ts:53. Keep the separate warning about restoring an old database copy.
+- Needs a step first: check for such a past rollback and resolve any surviving registrations with the owner before retiring that rollback target.
+
+### Q10-14 Daily copy scheduling by build layout
+- Kind: removal, my choice
+- The layout fingerprint makes a database or Export change trigger a fresh copy without waiting for the normal interval.
+- Places: src/features/backup/core/export-format.ts:137–140, src/features/backup/core/daily-copy-rules.ts:16,35, src/features/backup/core/daily-copy.ts:69–81, test/daily-copy.test.ts:97, test/daily-copy-races.test.ts:187, docs/architecture/export-backup-and-restore.md:26.
+- Proof: With one build, changes to migration, format and column list cannot occur. Removing the scheduling distinction loses immediate replacement of incompatible backups after future changes. Keep incompatible-run refusal, bucket matching and the same-build Restore reset at src/core/export-runs/export-state.ts:115 and src/features/backup/core/daily-copy-status.ts:44. The whole column cannot simply disappear.
+- Needs a step first: settle open copies, verify new backups and arrange a fresh copy at each breaking update.
+
+### Q10-15 Unused signed-in test factory
+- Kind: removal
+- Remove signedInInstance alone.
+- Places: test/instance.ts:324–328.
+- Proof: f83b25e0 and 1a54df54 removed callers. The only exact identifier in today's tracked source is its definition. Keep preparedInstance and the owner setup code.
+- Needs a step first: none.
+
+### Q10-16 Unused ItemList type
+- Kind: removal
+- Remove the ItemList alias that combined ItemPage with counts and search.
+- Places: src/core/contract/item-route-wire.ts:52–53.
+- Proof: ccddf067 still used this return type. No exact reference remains outside the declaration. ItemListResponseSchema and ItemPage are separate live definitions.
+- Needs a step first: none.
+
+### Q10-17 Leftover public helper declarations
+- Kind: removal
+- Remove only the export modifiers on SavedPosition, cursorParam, parsedOrNull and StubProvider.
+- Places: src/core/contract/item-cursor.ts:7, src/http/route-input.ts:35, web/src/base/calls.ts:192, tools/sample-instance/stub-provider.ts:20.
+- Proof: The Topic, Log, Proposal and Provider diffs removed external uses. All remaining references are local at src/core/contract/item-cursor.ts:13,20, src/http/route-input.ts:73,86, web/src/base/calls.ts:210 and tools/sample-instance/stub-provider.ts:63. Keep the helpers and types for these callers.
+- Needs a step first: none.
+
+## Looked old but stays
+- .mcp.json:5 is the X documentation client. src/targets/node/claude-code.ts:80 restricts Claude tools. Neither serves /mcp.
+- test/hostile-text.ts:30–33 exercises Markdown opened outside Threadsift. Export still emits notes at src/features/item-note/core/item-files.ts:82.
+- test/address.test.ts:43–44 refuses unknown paths. test/bot-script-contract.test.ts:143–160 invents commands to test the parser, not stored Pins.
+- docs/architecture/ai-tasks-and-providers.md:34 explains why a name can recur under current Tidying. roadmap.md:91–93 records scope decisions.
+- src/features/ai/core/ai-load.ts:43 parses a present row. The null case is no selection. Missing secrets still affect Grok Bot at src/features/ai/core/grok-bot-ready.ts:35. CLI login and status failures remain at src/targets/node/slotted-cli.ts:51–54.
+- bot/scripts/threadsift.sh:187–203 can both read and write a one-ID marker. The older-release check at line 853 protects against downgrades. The bootstrap sums and release manifest cover different files per docs/architecture/extension-and-threadsift-bot.md:29–35.
+- bot/scripts/threadsift.sh:60 still distinguishes a denied replacement. src/features/paste/core/paste-refusal.ts:129 returns that refusal today.
+- src/features/backup/core/export-job.ts:95–97 still uses replaced for disabled or changed copy destinations. Restore incompatibility checks and regular deployment recovery remain useful.
+
+## Covered
+Read both changelogs by section and searched all 189 and 118 lines for changed contracts and upgrade paths. Processed the full zero-context patches of c34b3243, 11b9f845, f83b25e0, ccddf067, b2670498 and 6a584e54 programmatically (967 file changes, 40,106 lines including patch headers). Compared changed tokens, paths, quoted strings, selectors, custom properties, declarations and deleted lines with tracked text at d87f10a4, excluding history and generated migration metadata from live matches. Checked SQL separately. Inspected candidate matches and producers by hand. No surviving Threadsift MCP handler, vault writer, empty-owner lint exception or removed page-specific CSS identified.
+
+Coverage limits: the diff pass used automated extraction and focused reading, not a manual line-by-line review of all prose, generated files or generic word matches. Exact identifier matches do not prove absence of computed references. Initial shell heredoc, regex and unmatched file glob searches were replaced with direct Python and directory searches. No runtime, owner data or installed clients inspected.

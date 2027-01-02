@@ -1,0 +1,146 @@
+### Y27-1 Pre-note Highlight conversion test
+- Kind: removal
+- Retire the entire 0008 upgrade suite, including its pre-note rows, deleted high-water ID, running Export and open Restore cases.
+- Places: test/highlight-note-migration.test.ts:16,33,62
+- Proof: The test creates a database from before 0008 and exercises conversion or transactional refusal. A fresh baseline creates note columns directly. Keep live Restore guards and note defaults.
+- Needs a step first: Resolve open Restores and Exports, convert the owner's databases through 0008 and reconcile migration records with the baseline. Verify a fresh Export restores before discarding previous copies (roadmap.md:7).
+
+### Y27-2 Reddit letters and case folding
+- Kind: removal
+- Drop letter handling and lowercasing for actual Highlight targets and published Digest references. Preserve the length limit and validate reply IDs as X status IDs.
+- Places: src/core/contract/comment-id.ts:5-9, src/core/contract/highlight-contract.ts:15, src/core/contract/digest-schema.ts:19, web/src/reader/highlight-target.ts:19
+- Proof: c41ba5df folded case for comments. 1a54df54 and 71e9f1fc retired Reddit threads. Only X supplies threads (src/core/contract/item-contract.ts:14), with decimal reply IDs (src/core/contract/x-wire.ts:11,72). Synthetic more nodes use an underscore and cannot be highlighted (src/features/source/core/thread-rows.ts:16, src/features/item/core/thread-read.ts:36). StatusIdSchema rejects letters, zero and leading zeros. Update c1 restore examples in test/table-rows.ts:103 and test/restore-row-rules.test.ts:53.
+- Needs a step first: Convert any remaining Reddit references and validate stored Highlights and Digest references before narrowing readers. Regenerate affected Exports. Separate caller input below.
+
+### Y27-3 Caller-sent keptComments
+- Kind: unsure
+- The same rule accepts obsolete Reddit IDs in supplied Digests. Tightening it can reject an otherwise usable save.
+- Places: src/core/contract/comment-id.ts:8-9, src/core/contract/digest-schema.ts:25, src/features/backup/core/restore-digest-cells.ts:37
+- Proof: Letters can never match X replies, but callers can send unmatched IDs today. src/features/digest/core/digest-publish.ts:60-70 filters the requested set against actual comments. test/x-thread-storage.test.ts:131 exercises unknown numeric IDs. It is unclear whether tolerating nonnumeric unknowns is also intended. Case folding cannot improve the match.
+- Needs a step first: Settle whether to reject or ignore malformed caller IDs. Check pending supplied Digests and convert their IDs before narrowing Restore.
+
+### Y27-4 Lost-answer mock for a removed Bot screen test
+- Kind: removal
+- Drop only the bot-token path from simulated network failures.
+- Places: test/token-controls.test.ts:23
+- Proof: 28bc8046 removed the BotTokenScreen case. The remaining tests mount TokensSection (test/screens-tokens.ts:9) or restore normal answers before acting (test/token-controls.test.ts:57). Neither posts to the Bot setup endpoint. The actual endpoint remains in use at web/src/bot-setup/bot-token-api.ts:5.
+- Needs a step first: none
+
+### Y27-5 Empty SQL case fallback
+- Kind: removal
+- Drop the zero-branches SQL NULL alternative in inputCase.
+- Places: src/core/jobs/job-engine.ts:35,49-50
+- Proof: Both selectors emit at least the Digest branch. src/core/compose/jobs.ts:6 uses HANDLERS, whose Digest declares version and supplied columns (src/features/digest/core/digest-job.ts:32, src/features/digest/core/digest-input.ts:48-51). Even test/job-endings.test.ts:105 spreads that handler. Missing row values and unmatched kinds still yield SQL NULL.
+- Needs a step first: none
+
+### Y27-6 Immediate retry fallback
+- Kind: removal
+- Remove the zero-delay alternative for a Restore hold.
+- Places: src/core/jobs/job-engine.ts:140
+- Proof: retryDelayMs indexes a fixed tuple (src/core/jobs/job-retry.ts:9-10, src/core/contract/job-contract.ts:52). Index 0 is always 30,000 ms. Keep that delay, the hold handling and the variable-index exhaustion check at line 155.
+- Needs a step first: none
+
+### Y27-7 Stored mode on commentReadable
+- Kind: removal
+- Remove the rule parameter of commentReadable and the unused default rule of keptByDigest. Keep explicit stored mode on keptByDigest.
+- Places: src/features/item/core/thread-store.ts:21-31,36-40
+- Proof: All readability queries use current coverage (src/features/item/core/thread-read.ts:37,51, src/features/item/core/search-comments.ts:23, src/features/item/core/shown-text.ts:56). Every keptByDigest call supplies a rule, including the internal call at line 40. The stored read at src/features/item/core/thread-read.ts:127 bypasses commentReadable and uses the kept flag alone. Thus covered can use current generation unconditionally.
+- Needs a step first: none
+
+### Y27-8 Unread sort attribute
+- Kind: removal
+- Stop emitting data-sort on the app root and drop its mention in the token stylesheet. Keep sort choices and browser storage.
+- Places: design/system/settings-table.ts:52, design/system/settings.ts:80, design/system/tokens.css:4
+- Proof: web/src/app/App.tsx:45 spreads the attribute. No stylesheet selects it and no script reads it. tools/theme-script.ts:9 only processes page settings, which exclude sort. web/src/library/SortSelect.tsx:7-21 uses the key and options directly.
+- Needs a step first: none
+
+### Y27-9 Inline check for adding attempt_supplied
+- Kind: removal
+- Replace the custom SQL type with an ordinary integer and a table CHECK carrying the same constraint.
+- Places: src/core/schema/job-tables.ts:28-33,60
+- Proof: b18827cf added the column with ALTER TABLE ADD and embedded the constraint in its type. A baseline can declare it beside the other checks at line 66. Both the value and digest-only restriction remain necessary (src/core/jobs/job-engine.ts:109-111, src/core/digest-state/digest-marker.ts:58).
+- Needs a step first: Fold into the baseline and verify the snapshot and constraint against converted databases. Preserve pending attempts.
+
+### Y27-10 Initializing shared preferences from a browser
+- Kind: unsure
+- The insert-if-absent endpoint can import choices from before Instance storage. It can also recover a current browser choice.
+- Places: src/features/access/core/instance-look.ts:23-31, src/features/access/http/look-routes.ts:28, web/src/look/look-queue.ts:193-204
+- Proof: 2c719f20 introduced shared storage and protected concurrent picks. Today's client caches choices separately from queuing them (web/src/look/use-settings.ts:120-123). If a pending entry cannot be stored, a cache update can still succeed, and a failed send held only in memory can disappear on reload. With no server value, initialization can then preserve that preference. I could not isolate an old-only path.
+- Needs a step first: Keep unless recovery is covered elsewhere or intentionally dropped. First sync any browser-only settings with each Instance.
+
+### Y27-11 Redundant abort check before posting to a worker
+- Kind: removal
+- Remove only the second pre-send interruption branch inside PageThreads.read.
+- Places: src/targets/node/page-reader.ts:80-86,112
+- Proof: The sole caller checks the combined signal after acquiring a slot. takeWorker synchronously references an idle worker or creates one and attaches listeners. No await or application callback intervenes before read checks that same signal. Keep the earlier post-acquire check, abort listener and post-read check for actual races.
+- Needs a step first: none
+
+### Y27-12 Missing sole matching compliance job
+- Kind: removal
+- Drop the inner null fallback for own[0] only.
+- Places: src/features/x/core/x-check-wire.ts:136-138
+- Proof: Array.filter creates a dense local array and the branch requires length exactly one. ComplianceJobListSchema validates each entry as an object (src/core/contract/x-compliance-contract.ts:19,33). Keep the empty-data fallback and the outer null for zero or multiple matches.
+- Needs a step first: none
+
+### Y27-13 Reddit branch of the thread comment constraint
+- Kind: removal
+- Remove Reddit from the permitted comment sources and retain the composite foreign keys.
+- Places: src/features/item/core/thread-store.ts:90,108, src/core/schema/thread-tables.ts:63
+- Proof: threadWrites inserts a header before its comments with the same owner source. The header CHECK at src/core/schema/thread-tables.ts:33 only permits X. Commit 71e9f1fc removes Reddit thread data. Use the same X-only check for comments so Restore also refuses Reddit rows.
+- Needs a step first: Convert and check existing databases for remaining Reddit comment rows before rebuilding the constraint in the baseline.
+
+## Looked old but stays
+- src/features/item/core/thread-store.ts:90,108 — Both source writes participate in composite foreign keys to Items (src/core/schema/thread-tables.ts:29,59).
+- src/core/schema/job-tables.ts:78-82 — Open-job uniqueness, Item cascades including done jobs, and ordered due scans use different index coverage.
+- src/core/contract/digest-failure.ts:17 — Restore marks interrupted Digest work today (src/features/backup/core/restore-rewrites.ts:55).
+- test/restore-upload.test.ts:75 — The current client slices both new and resumed uploads using partBytes (web/src/settings/restore-upload.ts:79,111).
+- web/src/reader/StoredPicture.tsx:83-90 — A file-shaped Markdown address need not have a sized media row (src/features/item/core/media-reads.ts:27-32). Failed loads still need a link.
+- test/bookmark-window.test.ts:21 and src/features/x/http/x-api-routes.ts:95 — Prior values protect against concurrent updates from current clients.
+- test/link-identity.test.ts:42-46 — Reddit and Twitter host variants are external links still pasteable today.
+- .gitattributes:1 — The single baseline still has a generated snapshot (roadmap.md:12).
+
+## Files
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-check-wire.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-upload.test.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/comment-id.ts`
+- read `~/.cache/threadsift-compat/src/test/highlight-note-migration.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/library/library-filtering.ts`
+- read `~/.cache/threadsift-compat/src/test/token-list.test.ts`
+- read `~/.cache/threadsift-compat/src/src/http/task-credential.ts`
+- read `~/.cache/threadsift-compat/src/test/lint-cases.ts`
+- read `~/.cache/threadsift-compat/src/web/src/frame/PagesMenu.tsx`
+- read `~/.cache/threadsift-compat/src/src/core/compose/sweep.ts`
+- read `~/.cache/threadsift-compat/src/web/src/frame/ListParts.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/frame/Ghosts.tsx`
+- read `~/.cache/threadsift-compat/src/design/system/settings-table.ts`
+- read `~/.cache/threadsift-compat/src/test/token-controls.test.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/page-reader.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/HighlightNote.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/frame/SourceMark.tsx`
+- read `~/.cache/threadsift-compat/src/src/features/x/http/x-api-routes.ts`
+- read `~/.cache/threadsift-compat/src/test/waiting-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/src/core/compose/jobs.ts`
+- read `~/.cache/threadsift-compat/src/src/core/schema/job-tables.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/http/pasted-text-routes.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/highlights-page-text.ts`
+- read `~/.cache/threadsift-compat/src/test/digest-after-fetch.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/related/core/related-task.ts`
+- read `~/.cache/threadsift-compat/src/src/core/jobs/job-engine.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/paste.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/ReaderMine.tsx`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-cleanup.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/deadline.ts`
+- read `~/.cache/threadsift-compat/src/tools/answer-json.ts`
+- read `~/.cache/threadsift-compat/src/test/codex-pictures.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/instance-look.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/thread-store.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/digest-failure.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/item-detail-wire.ts`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-4.svg`
+- read `~/.cache/threadsift-compat/src/test/link-identity.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-withdraw-marks.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/http/file-routes.ts`
+- read `~/.cache/threadsift-compat/src/test/bookmark-window.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/StoredPicture.tsx`
+- read `~/.cache/threadsift-compat/src/src/core/compose/delete-item.ts`
+- read `~/.cache/threadsift-compat/src/.gitattributes`

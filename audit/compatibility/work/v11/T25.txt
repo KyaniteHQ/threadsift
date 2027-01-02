@@ -1,0 +1,13 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Q12-17 -> T25-7 (stays). `spansOf` (`src/features/x/core/x-passage.ts:32-41`) is the function around the listed line 40; both tests are in the changes of v2. The open question is settled there: Restore accepts such a `start`, and this was run.
+- Y12-5 -> T25-1 (delete now). Same statement, import and parameter; `src/features/item/core/settle.ts:118` is the only line to change inside the named range 115-126. The rest of `staleDigestCleared` stays for `src/features/item/core/pasted-item.ts:133`.
+- Y40-3 -> T25-5 (delete now, class B). The entry already removes only the field on the wire and keeps the internal status that `src/features/x/core/x-api-usage.ts:62` logs. That no older reader was found is no reason for "unsure": nothing of today reads the field. The routes at `src/features/x/http/x-api-routes.ts:66` and `:111` use the shared schemas and need no edit.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,136 @@
+### Y44-1 Daily copy build fingerprint
+- Kind: removal, my choice
+- Drop the build-specific content of copy_layout. Keep the indication that a copy predates Restore.
+- Places: src/core/schema/export-tables.ts:22,44 (copyStateColumn, copyLayout), src/features/backup/core/daily-copy-rules.ts:16,35, src/features/backup/core/daily-copy.ts:75, test/daily-copy.test.ts:97, test/daily-copy-races.test.ts:193
+- Proof: Commit 51d299ff explains that a changed migration or exported column list forces a new copy immediately. One build computes one digest. Dropping it loses this upgrade trigger and detection of work begun with another layout. The empty marker remains essential after Restore (src/core/export-runs/export-state.ts:112, src/features/backup/core/daily-copy-status.ts:44). Preserve bucket checks, database mismatch refusal and ZIP validation.
+- Needs a step first: Stop old writers, finish or retire pending copies, distinguish pre-Restore and incompatible rows during conversion and verify a restorable fresh copy before retiring old backups. Repeat the fresh copy step on incompatible updates.
+
+### Y44-2 Reset time sent with usable log codes
+- Kind: removal
+- Omit nextAt when a code was just written or an unspent one is available.
+- Places: src/features/access/core/log-recovery.ts:26,110, src/features/access/http/access-routes.ts:157-169, src/core/contract/access-wire.ts:57,63, src/features/access/http/access-contract.ts:126
+- Proof: The owner screen reads it only when issuedAt is null (web/src/access/use-log-reset.ts:21-26, web/src/base/reset-messages.ts:30). A usable code uses issuedAt and useWithinMs. Keep nextAt for the spent response, including the recent request calculation at log-recovery.ts:98. Update the documented response.
+- Needs a step first: Update the response parser with the server and reload owner tabs.
+
+### Y44-3 Default grammar on the inner bearer parser
+- Kind: removal
+- Remove the default on bearerOf only.
+- Places: src/features/access/core/bearer.ts:30,41,43
+- Proof: presentedToken always passes its resolved grammar. Other callers explicitly pass callback (src/http/task-credential.ts:37, src/features/ai/core/callback-credential.ts:37). Keep both grammars and the outer default used at src/http/access-steps.ts:48.
+- Needs a step first: none
+
+### Y44-4 Optional signals on the two bot reads
+- Kind: removal
+- Require the signal on both fetchGrokBotSettings and fetchGrokBotAddress.
+- Places: web/src/grok-bot/grok-bot-api.ts:24,28
+- Proof: web/src/bot-setup/BotSetupPage.tsx:13-16 and web/src/settings/settings-reads.ts:14-34 go through web/src/base/loaded.ts:7-12, which always supplies an AbortSignal.
+- Needs a step first: none
+
+### Y44-5 Timeout before the first plug-in
+- Kind: removal
+- Drop the pre-aborted entry case and the module-less failure log variant.
+- Places: src/features/fetch/core/plugin-fetch.ts:33-36,133
+- Proof: src/features/fetch/core/fetch-job.ts:27 creates a fresh timeout immediately before readJob. The plug-in path reaches pluginPage synchronously with a nonempty list (src/features/fetch/core/fetch-read.ts:15-17,44-51). A timer cannot fire inside that stack. Every other failed call has a module. Keep beforeDeadline and later timeouts for waits and subsequent claims.
+- Needs a step first: none
+
+### Y44-6 Item failure routed through the fetch outcome
+- Kind: removal
+- Remove the separate reason input and branch from readOutcomeOf, including the reason-only gave-up and rate-limited alternatives in ReadCause and noteOfCause. Keep the actual Item reason and failed status.
+- Places: src/core/contract/read-outcome.ts:6,14,27,32, src/core/contract/shown-status.ts:56,84, web/src/paste/paste-card.ts:55-56,100
+- Proof: A non-null reason makes the status failed (src/core/jobs/item-status.ts:7-16), handled before shownStatus asks for the read outcome. In Paste, failed Items can reach noteOf but reasonOf uses failureTitleOf directly, saved is null without an X note and an X note bypasses noteOfCause (web/src/paste/paste-card.ts:91-110,144-172,240-252). Retry callers use ready Items only (:75-84,190-195,205-219,256-262). Retain reason explicitly in ShownStatusInput and keep fetch timeout/network cases.
+- Needs a step first: none
+
+### Y44-7 Empty prefixes for spelling repairs
+- Kind: removal
+- Remove both empty-string defaults for the first two code points.
+- Places: src/features/item/core/search-near.ts:79
+- Proof: The only input passes errorsAllowed > 0 at line 120. Lines 11,21-25 require at least four code points. Keep the empty batch exit at line 105 for searches with no eligible terms.
+- Needs a step first: none
+
+### Y44-8 Missing cells in spelling distance
+- Kind: removal
+- The five zero substitutes in errorsBetween and the optional best result access in repairs are unreachable.
+- Places: src/features/item/core/search-near.ts:36-40,50,66
+- Proof: Every completed row has held.length + 1 numbers, the current row starts with one and gains one per column, and the swap reads a completed row only after both indices exceed zero. Even the initial row has a last cell. The flatMap callback runs only for a nonempty slice. Express the invariants with checked access under tsconfig.json:12.
+- Needs a step first: none
+
+### Y44-9 Missing batch and first search results
+- Kind: removal
+- Remove the substitute candidate array at line 109 and optional accesses on the single-term result at line 128.
+- Places: src/features/item/core/search-near.ts:103-109,122-128
+- Proof: One query per term yields one result array per successful batch slot, including empty arrays (src/targets/node/database.ts:119-132 and the D1 batch contract). A missing slot should fail. With one term, looked has one nonempty list by line 125. Keep the missing map entry fallback at line 123 since short and held terms skip repair.
+- Needs a step first: none
+
+### Y44-10 Missing split parts in address parsing
+- Kind: removal
+- Drop the head default in parseIpv6 and the text and length defaults in blockOf.
+- Places: src/core/contract/addresses.ts:56,76
+- Proof: Splitting even an empty string on a nonempty separator gives a first element. Every blockOf input at lines 93-117 is a literal containing a slash and a prefix length. Keep rejection of malformed input, including a null result from withHexTail, and optional IPv6 compression.
+- Needs a step first: none
+
+### Y44-11 Wrong AST node types after indexed lookup
+- Kind: removal
+- Remove the alternate node types in the constructor, findMarker and opensDoor by narrowing the indexed result type.
+- Places: tools/checks/writes/source-writes.ts:195,216,218,1016-1025
+- Proof: tools/checks/writes/source-model.ts:227-240 indexes exclusively by node.type. These loops ask for VariableDeclarator or CallExpression respectively. Keep checks for absent initializers, destructuring and missing arguments, and checks on general tree walks.
+- Needs a step first: none
+
+### Y44-12 Impossible empty captures and index in the write checker
+- Kind: removal
+- Remove empty-string substitutes for an unmatched key list, a missing column capture and a missing slot index.
+- Places: tools/checks/writes/source-writes.ts:85-86,291-293,625
+- Proof: Each TABLE_KEY alternative captures either primary or unique, even for an empty list. Every inner match captures a nonempty column. Splitting on a dot always yields a first part and slotOf constructs it from the parameter index at lines 601-613. Keep support for parameters with no member.
+- Needs a step first: none
+
+### Y44-13 Unused default for the write checker's call chain
+- Kind: removal
+- Make the private asksFor through parameter required.
+- Places: tools/checks/writes/source-writes.ts:1049,1073,1085
+- Proof: The only call passes through explicitly, including the empty list resolved by asksAny. Keep the default on asksAny for mayAsk at line 1062.
+- Needs a step first: none
+
+### Y44-14 Missing template segments in the write checker
+- Kind: removal
+- Remove the empty text alternatives for absent quasis in constantCondition and sqlAround.
+- Places: tools/checks/writes/source-writes.ts:117,126-127
+- Proof: A parsed template literal has one more quasi than substitutions, including empty head and tail strings. Even a literal with zero substitutions has quasi zero. Preserve the actual empty strings.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/schema/export-tables.ts:31-52 — openedRun relies on progress defaults (src/core/export-runs/export-state.ts:45-56), cleanup queries by state and time (src/core/export-runs/export-removal.ts:56-68), and the unique index separates manual and daily runs.
+- src/features/backup/core/export-run.ts:34,119 — reject malformed ready runs. Empty generations cannot name a ZIP tail (src/features/backup/core/export-zip.ts:62-65).
+- src/features/backup/core/export-run.ts:97-100 — completion can win a race against cancellation, leaving a ready archive to remove.
+- src/core/contract/job-contract.ts:66 — current waits originate in src/features/github/core/github-fetch.ts:103, src/features/ai/core/bot-step.ts:30, src/features/x/core/x-verify-job.ts:45 and src/features/x/core/x-api-steps.ts:61,130.
+- src/core/contract/x-attribution.ts:10-11 — either a name or stored photo alone qualifies in src/features/item/core/x-reader-columns.ts:10.
+- test/post-text-file.test.ts:50-54 — both storage paths are current at src/features/item/core/post-text-files.ts:21-28.
+- web/src/reader/PastedText.tsx:21-24 — another current tab can change the revision while a draft is open.
+- web/src/base/write-deadlines.ts:27 — one deadline covers both CLI and bot verification. Taking the maximum binds it to both independent limits.
+- .github/workflows/gate.yml:49,230,284 — prior successful checks, normal migrations and reusing a digest for the same commit support routine delivery.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/item/core/search-near.ts
+- read ~/.cache/threadsift-compat/src/test/short-link-hops.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-store.ts
+- read ~/.cache/threadsift-compat/src/test/highlights-page-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/plugin-fetch.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/log-recovery.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-run.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/QuoteText.tsx
+- read ~/.cache/threadsift-compat/src/src/features/access/core/bearer.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/export-tables.ts
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-api.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/read-outcome.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/write-deadlines.ts
+- read ~/.cache/threadsift-compat/src/test/model-verify.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/addresses.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/lint/preset-adjustments.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/css-length.ts
+- read ~/.cache/threadsift-compat/src/.github/workflows/gate.yml
+- read ~/.cache/threadsift-compat/src/CLA.md
+- read ~/.cache/threadsift-compat/src/src/core/contract/job-contract.ts
+- read ~/.cache/threadsift-compat/src/test/popup-page.ts
+- read ~/.cache/threadsift-compat/src/test/post-text-file.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-attribution.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiNotes.tsx
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/source-writes.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/PastedText.tsx

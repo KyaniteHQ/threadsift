@@ -1,0 +1,118 @@
+# Y54
+
+### Y54-1 Test of the conversion of the agent right `digest` to `change`
+- Kind: removal
+- What / which older thing it serves: The whole file tests one statement of migration 0007, which rewrites `agent_tokens.scopes` of a library made before the right was renamed.
+- Places: `test/change-scope-migration.test.ts:1-41` (whole file); it keeps `olderLibrary`, `converted` and `reading` of `test/migration-fixtures.ts` in use, with the three other `*-migration.test.ts` files; the statement is the last one of `migrations/0007_agent_change.sql`
+- Proof: With empty storage no token ever holds `digest`, so the UPDATE matches no row. The test builds the old form itself with `olderLibrary(folder, "0007", …)`. With one baseline there is no "before 0007" to build, so the test cannot run.
+- Needs a step first: every Instance runs all migrations up to 0008 (so its tokens are converted) before the baseline replaces them
+
+### Y54-2 Column `items.reading_progress` in the revision triggers and the backup list
+- Kind: removal
+- What / which older thing it serves: The column held the reading progress that #1440 (0bc2eac0) removed. It stays, always null, only because existing databases cannot rebuild `items`.
+- Places: `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `"opened"` stays), `src/features/backup/core/backup-item-table.ts:31` (`"reading_progress"` in `leftOut`; `"added_by_token"` stays). Outside the share: `src/core/schema/item-tables.ts:30-33,54,64-67` (column, its CHECK and `items_read_at_end_check`), `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28-29`, `docs/architecture/database-and-search.md:38`
+- Proof: A search for `readingProgress|reading_progress` finds no read and no write in `src/` besides the schema and these two lists. `migrations/0002_one_digest.sql:212` sets every value to NULL. `database-and-search.md:38` gives the only reason: "Never rebuild `items` … So `items.reading_progress` stays, always null, because a table CHECK names it". A fresh baseline has no table to rebuild. `items_read_at_end_check` is always true while the column is null.
+- Needs a step first: take the column out in the single baseline; the owner's databases must be at 0008 and then get the new `items` table (the rebuild needs care, because its delete cascades)
+
+### Y54-3 Refusal `no-route` of a delete: a page of another build
+- Kind: removal
+- What / which older thing it serves: The web app reads a 404 of `POST /api/items/{id}/delete` as "this server has no such route" and shows "This page is from a different version of Threadsift." That happens only between a tab and a server of different builds.
+- Places: `web/src/store/library-deletions.ts:5,32-34`; outside the share `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:64-68,146`
+- Proof: The route of today's build declares and gives no 404 (`src/features/item/http/guarded-delete-route.ts:55-71,74-117`): a missing Item answers 200 `gone`, a bad id 400. The only 404 under `/api/*` is the unrouted `notFound` (`src/http/app.ts:48`). The other source is `deletions.ts:64`, when `signIn` or `instanceNow()` is null. `signIn` is a required string of a signed-in session (`access-wire.ts:29`) and null only for a demo visitor. By reading, `instanceNow()` is null only if no answer carried the header `threadsift-now`, which today's server sets on every gated route (`applyClock`, `src/http/access.ts:173`); the early reads of a page load need the same `asked()` in `web/src/base/calls.ts:137`, which hears the header. Afterwards a 404 falls to the `default` of `deleteItem` and ends as `refused`, which keeps the Item and says that the delete failed. The null guard in `press` is still needed for the types and can report `refused`. No test names `no-route`.
+- Needs a step first: none (reload open tabs after the update)
+
+### Y54-4 `tables` parameter of `itemRevisionTriggers`
+- Kind: removal, my choice
+- What / which older thing it serves: It prints the triggers of only some tables, for a later migration that adds or rebuilds a table. It serves no particular old version.
+- Places: `src/features/item/core/item-revision-triggers.ts:107-114` (parameter, `wanted`, filter); outside the share its twin `src/features/backup/core/library-change-triggers.ts:105-107`, the argument branch of `tools/checks/library-change-triggers.ts:4-8`, and "or a rebuilt one" in `docs/architecture/export-backup-and-restore.md:11`
+- Proof: The only caller that passes `tables` is the tool, from its command line. The test calls it without an argument (`test/library-change-triggers.test.ts:150`). A single baseline needs the full list, which the call without an argument gives.
+- Loses: in a future migration that adds or rebuilds one table, he picks that table's triggers out of the full output by hand.
+- Needs a step first: none
+
+### Y54-5 `threadComments.source = 'x'` in the X check
+- Kind: removal
+- What / which older thing it serves: The condition kept the stored comments of Reddit threads out of the X check. Since #1438 (1a54df54) Threadsift stores no Reddit thread.
+- Places: `src/features/x/core/x-check-locate.ts:86` (in `replies`); the same condition outside the share in `src/features/x/core/x-check-ids.ts:12` and `src/features/item/core/thread-removal.ts:40`; related: `'reddit'` in `thread_comments_source_check`, `src/core/schema/thread-tables.ts:63`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` allows only `x`. `migrations/0002_one_digest.sql:153` deletes every `thread_comments` row with the source `reddit`. So the condition is true for every row. `database-and-search.md:38` says that the CHECK of `thread_comments` "still names Reddit" only because of the old table. `kind = 'comment'` in the same place stays, because `more` rows exist today.
+- Needs a step first: every Instance has run migration 0002, otherwise stored Reddit comments would count as X replies
+
+### Y54-6 `created_at` asked from X for a compliance job
+- Kind: removal
+- What / which older thing it serves: A requested answer field that nothing reads. It is a dead request part; I found no older version that read it.
+- Places: `src/core/contract/x-compliance-contract.ts:15` (`created_at` in `JOB_FIELDS`)
+- Proof: `ComplianceJobSchema` (`:19-27`) has no `created_at`, and `z.object` drops unknown keys, so no code can see the value. `readJobCall` and `listJobsCall` are the only users of `JOB_FIELDS`. The other five named fields are in the schema. `git log -S` finds the field list only in the commit that added it (337c131f).
+- Needs a step first: none
+
+### Y54-7 `items.source = 'x'` on rows that only X Items have
+- Kind: unsure
+- What / which older thing it serves: Three reads of the X check also ask that the Item is from X. This looks always true; I did not find an older form that needed it.
+- Places: `src/features/x/core/x-check-locate.ts:41` (`rootItemsOf`), `:115-116` (`passages`, with its join to `items`), `:130-131` (`leftOut`, with its join to `items`)
+- Proof: `x_posts` and `digest_x_posts` are written only in `src/features/item/core/x-post-rows.ts:41,82,111` from a stored thread, and threads exist only for X. An address `https://x.com/i/status/<id>` always parses to the source `x` (`links.ts:186-192`). Open: neither table has a CHECK or foreign key on the source, and I did not prove that Restore refuses such a row for another Item. `x-check-ids.ts:10-11` reads both tables without this condition.
+- Needs a step first: none known
+
+## Looked old but stays
+
+- `src/targets/node/claude-models.ts:17-19,34-37,56,63`: optional fields and `DOCUMENTED_MODELS` serve a Claude Code program that the owner installs, in any version, and a model list that fails or times out.
+- `src/features/ai/core/ai-tasks.ts:58` `executor: "cli"`: one constant value, but `ai_tasks` also holds `grok-bot` rows and code compares against that.
+- `src/core/contract/x-compliance-contract.ts:22-26,33,37-38`: the optional fields are the varied answers of X.
+- `src/features/item/core/search-comments.ts:14-20`: the cut at 100,000 characters is a current limit of the index, not an old form.
+- `src/features/backup/core/backup-table-types.ts:13` `optional`: the Export leaves the open-work fields out when an Item has no open work; no older Export is meant.
+- `src/features/backup/core/restore-lines.ts:17-21`: drops `__proto__` from hostile input.
+- `src/features/source/core/thread-rows.ts:16-30`: `more` rows are made today for an X thread with missing replies.
+- `src/core/contract/links.ts:33,71`: `twitter.com` and `mobile.` addresses are links that people save today.
+- `web/src/store/library-deletions.ts:28-31`: `signed-in-again` and `library-changed` come from a second sign-in and from a Restore in the same build.
+- `web/src/store/api.ts:27` `digest-retried`: the answer of Try again, used by the Paste card.
+- `design/system/tokens.css:21-22,70` `--vh`: the screenshot tool sets it (`tools/screenshots/measure.ts:29`).
+- `design/system/tokens.css:122` `--bp-*`: read by a built name in `web/src/app/bands.ts:12`.
+- `test/provider-change-reopens.test.ts`: "old Provider" is the one that the owner replaces today.
+- `test/access.test.ts:72-83`: a Basic header is refused as any wrong header; no old sign-in is recognised.
+- `test/session-first-read.test.ts:81-109`: a clock that was set back and a second tab, both current.
+- `tools/extension-chrome-item.ts:9`, `tools/extension-store-error.ts:25-75`: states and error forms of the stores today.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/src/targets/node/claude-models.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-tasks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-compliance-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-page-size.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/use-save-on-pick.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-comments.ts`: read
+- `~/.cache/threadsift-compat/src/test/settings-frame.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/tables.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/gecko-id.ts`: read
+- `~/.cache/threadsift-compat/src/test/deleting-page.ts`: read
+- `~/.cache/threadsift-compat/src/test/access.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-skills-examples.ts`: read
+- `~/.cache/threadsift-compat/src/test/provider-change-reopens.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-error.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-revision-triggers.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/backup-table-types.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiOutcome.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SourceMark.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-publish.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-page.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/x-api-form.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SavedToggle.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/github-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/note-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-task-test.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/UPSTREAM.md`: read
+- `~/.cache/threadsift-compat/src/test/session-first-read.test.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/tokens.css`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-locate.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/ai-task-texts.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/backup-item-table.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-deletions.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/Menu.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/api.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/links.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/thread-rows.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-item.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/detail-reads.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-tidying.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/batch-results.ts`: read
+- `~/.cache/threadsift-compat/src/test/change-scope-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-lines.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/views.ts`: read

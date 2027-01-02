@@ -1,0 +1,64 @@
+<!-- nearest known entries: T17-2, R3-T17-1, R5-T17-1, T19-5; places not in those: none; places in no known entry at all: none -->
+### H09-22 Bot ahead of Instance notices
+- Kind: removal, my choice
+- Retire the distinct older-tag notice, its once-per-release memory and the ahead presentation if version skew gets only a generic refusal.
+- Places: `bot/scripts/threadsift.sh:409,806,828,881-882`, `bot/skills/threadsift/SKILL.md:43,181`, `src/features/ai/core/bot-install.ts:40-41`, `web/src/settings/bot-update-text.ts:19,44`, `test/bot-install.test.ts:57`, `test/bot-script-events.test.ts:143`.
+- Proof: Only an Instance expecting an earlier Bot release needs that explanation. Losing it removes the specific warning when a shared installation gets ahead of another Instance. Keep the version comparison and refusal to downgrade, and normal forward update reporting.
+- Needs a step first: align all Instances and shared Bots and update consumers of the status words.
+
+<!-- nearest known entries: T17-1, R2-T17-2, R5-T30-9, T16-5; places not in those: none; places in no known entry at all: none -->
+### Q1-14 Task purpose duplicates existing state
+- Kind: removal
+- Drop ai_tasks.purpose, its enum and paired CHECK after switching the two release tests to release IS [NOT] NULL.
+- Places: src/core/schema/ai-task-tables.ts:7, 29, 37, src/features/ai/core/ai-task-writes.ts:12–18, src/features/ai/core/bot-task-start.ts:33–47.
+- Proof: No reader distinguishes 'work' from 'verify'. Only release-wake is compared (src/features/ai/core/bot-release-wake.ts:26, src/core/ai-tasks/ai-task-lifecycle.ts:148), and the CHECK makes this equivalent to having a release. Preserve the release distinction while dispatch uses it and retain actual verification.
+- Needs a step first: Drain tasks or verify the invariant before copying rows and replacing both predicates.
+
+<!-- nearest known entries: T17-1, T17-2, R1-T14-1, R3-T17-1; places not in those: none; places in no known entry at all: none -->
+### Q13-16 Digest as a bot update signal
+- Kind: removal
+- A synthetic verification task wakes older scripts that exit on ping without checking for an update.
+- Places: roadmap.md:26, src/features/ai/core/bot-release-wake.ts:51–70, src/core/compose/tick.ts:45, bot/scripts/threadsift.sh:514, bot/skills/threadsift/SKILL.md:44,55,180, bot/README.md:19, test/bot-release-wake.test.ts:23
+- Proof: The release check compares reported and expected releases and calls sendVerificationDigest. The current script exits immediately on ping, so switching the signal alone loses updates while bookmark sync is paused. The roadmap explicitly replaces this wake-up with a ping. Keep real verification, connection tests and the normal update trigger.
+- Needs a step first: Ship ping-triggered update checks and verify every installed Bot reports that release. Settle pending wake tasks before retiring the synthetic task path.
+
+<!-- nearest known entries: T17-1, R1-T14-1, T16-5, R5-T30-9; places not in those: none; places in no known entry at all: none -->
+### Q4-5 Sample Digest as update signal
+- Kind: removal
+- A release creates a verification task merely to trigger the installed script’s update check.
+- Places: src/features/ai/core/bot-release-wake.ts:23–72, src/features/ai/core/bot-task-start.ts:44, src/features/ai/core/ai-task-writes.ts:14, src/core/ai-tasks/ai-task-lifecycle.ts:148, bot/scripts/threadsift.sh:497–514,960, roadmap.md:26.
+- Proof: Ping exits before the script reaches its update check. The wake path calls sendVerificationDigest without a user waiting for a Digest. Keep real Verify and task tests.
+- Needs a step first: Ship update-on-ping, confirm its install report, switch wake delivery to ping with dispatch and retry safeguards, then settle release-wake rows before removing the purpose. Otherwise idle bots lose automatic discovery.
+
+<!-- nearest known entries: R5-T17-4, R6-T24-1, R6-T10-5, T24-1; places not in those: none; places in no known entry at all: none -->
+### U1-23 Unused selected keys
+- Kind: removal
+- Remove the returned `id` of file cleanup, GitHub, X and Provider settings, and `itemId` from X verification.
+- Places: src/core/compose/file-cleanup.ts:66, src/features/github/core/github-credential.ts:45, src/features/x/core/x-api-token.ts:66, src/features/ai/core/ai-load.ts:38, src/core/x-verifications/x-verification-read.ts:31
+- Proof: All five queries already filter on the key. The consumers respectively read three cursors, a sealed token, a sealed token and limits, the fields parsed by src/features/ai/core/provider-row.ts:13–31, and the verification payload and revision at lines 35–48. Keep all stored keys.
+- Needs a step first: none
+
+<!-- nearest known entries: T17-2, T17-1, R1-T19-1, R3-T17-1; places not in those: bot/skills/threadsift/SKILL.md:55; places in no known entry at all: none -->
+### U6-12 Release wake by sample Digest
+- Kind: removal
+- Remove the fabricated Digest used to get a bot to check for updates. Revise the ping and update instructions together.
+- Places: `src/features/ai/core/bot-release-wake.ts:51–70` (`sendVerificationDigest`), `test/bot-release-wake.test.ts:23`, `bot/skills/threadsift/SKILL.md:44,55,180`, `bot/setup.md:15`, `bot/README.md:19`, `roadmap.md:26`.
+- Proof: The existing ping path exits before the later update check (`bot/scripts/threadsift.sh:497,514,960`). The release wake needs an update check, never a Digest result. Keep genuine verification tasks and update consent.
+- Needs a step first: First make ping check automatically under the owner's setting and verify installation and wake behavior per U6-7. Finish any sample tasks before switching.
+
+<!-- nearest known entries: T17-2, R3-T17-1, R3-T19-3, R1-T19-3; places not in those: none; places in no known entry at all: none -->
+### U6-31 Mixed bot script and skill releases
+- Kind: removal, my choice
+- Consider retiring the assumption that a newly installed script must work with a previous saved skill.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:37`, `bot/skills/threadsift/SKILL.md:180–188`, `bot/update.md:3`.
+- Proof: An unattended routine can stage files but cannot save a skill. Activating the script ahead of the chat turn creates the overlap. Deferring activation loses immediate unattended use of the new script. Keep the staged download, verification, installation repair and owner consent.
+- Needs a step first: Coordinate the chat save with activation and pause routine work across the change. Verify the shared skill is enabled on each Bot.
+
+<!-- nearest known entries: T17-1, R2-T05-1, R2-T30-1, R5-T10-114; places not in those: src/core/export-runs/export-state.ts:32; places in no known entry at all: src/core/export-runs/export-state.ts:32 -->
+### Y06-13 Superseding AI tasks for Export jobs
+- Kind: removal
+- The Export-only call to `closeMatchingJobs` issues an AI task update with no possible matching task.
+- Places: src/core/jobs/job-close.ts:57, called by src/core/export-runs/export-state.ts:32.
+- Proof: The matching IDs are exclusively Export jobs. src/features/backup/core/export-job.ts:106 handles them without opening AI work and jobs have autoincrement IDs (src/core/schema/job-tables.ts:50). Task ownership comes from an AI job or no job (src/features/ai/core/bot-task-start.ts:31–46, src/features/ai/core/ai-tasks.ts:58–60). Keep closing the Export jobs and superseding tasks for Digest, Tidying and Related Items.
+- Needs a step first: Check for outstanding old jobs with attached tasks and settle those before switching the Export caller.
+

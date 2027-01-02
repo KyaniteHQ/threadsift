@@ -1,0 +1,317 @@
+# Theme 19 bot script, routines and release tool
+
+### S34-6 Running without `flock` or `timeout`
+- Kind: removal
+- What / which older thing it serves: bots set up before bot-v14, whose setup did not ask for `flock` and `timeout`.
+- Places: `bot/scripts/threadsift.sh:270-275` (the `told-no-flock` branch), `:338`, `:399`, `:573`, and `flock` in the list of `:782`. The file `~/threadsift/state/told-no-flock` on the Bot's computer.
+- Proof: eb28253e (2026-11-29, #885) made the locks and added the check to setup in the same change; d64a5542 (2026-11-29, #847) added `timeout` to it. Today no path installs the files without `flock`: both bootstrap lines run `flock -w 30 9` under `set -e` before they download (`bot/skills/threadsift-setup/SKILL.md:17`, `bot/skills/threadsift/SKILL.md:188`), and `released` needs it too. `bot/setup.md:6` stops when either tool is missing. No test covers the branch: `git grep told-no-flock` finds only the script.
+- Must keep working: the lock of a task, the pruning under the lock, the 120-second end of an update. Without the branch a missing `flock` ends in `lock_task` as a failed lock, so the task command prints `failed`, which is a refusal.
+- Needs a step first: none on a Bot that ran today's setup. Check on the Bot's computer: `command -v flock timeout`, and that `~/threadsift/state/told-no-flock` does not exist.
+- Confidence: high for `flock`, medium for `timeout`, because only the setup text and no command enforces it
+
+
+### S35-6 Script branches for a computer without `flock` or `timeout`
+- Kind: removal
+- What / which older thing it serves: a bot set up before the setup check asked for these tools.
+- Places in `bot/scripts/threadsift.sh`: `270-275` (`task_locked`, with the marker file `state/told-no-flock`), `338` (`pruned_task`), `399` (`again`), `573` (bookmark run), `782` (the `for name in ... flock` test in `released`).
+- Proof: `bot/setup.md:6` stops the setup when `python3`, `curl`, `sha256sum`, `flock` or `timeout` is missing, and both bootstrap lines (`SKILL.md:188`, `threadsift-setup/SKILL.md:17`) run `flock`, so no current install gets past them without it. `told-no-flock` came in eb28253e (2026-11-29, #885), whose changelog entry (`bot/CHANGELOG.md:57`) says "When the bot's computer has `flock`" and "The setup check now also asks for `flock`". The `timeout` test came in d64a5542 (2026-11-29, #847). No test covers a computer without them: `git grep flock test` finds only `test/bot-script-run.ts:120` and `test/bot-task-orders.ts:61`, which use it.
+- Must keep working: the locks themselves. Without the branches a missing `flock` ends the command as `failed`, through the exit trap or the lock's own error.
+- Needs a step first: BOT RELEASE. Check on the bot's computer: `command -v flock timeout` prints two paths.
+- Confidence: medium. The vendor could change the image of the Bot's computer later. Lines 573 and 782 only refuse, so they can also stay.
+
+
+### H2-8 `flock` and `timeout` "is missing" branches of the bot script
+- Kind: removal
+- What / which older thing it serves: a bot computer set up before the setup required both programs.
+- Places: `bot/scripts/threadsift.sh:270-275` (with the state file `told-no-flock`), `:338`, `:399`.
+- Proof: `bot/setup.md:6` (step 4) stops the setup when either is missing, since d64a5542 (2026-11-29, #847). The branches came with eb28253e (#885) and #847. The bootstrap line of the setup skill itself runs `flock`. Bookmark commands already stop without it (`:573`), and the update path refuses (`:782`). No test covers the branches (grep for `told-no-flock` in `test`: none).
+- Must keep working: the lock of a task, the deadline of an update.
+- Needs a step first: a bot release. Read-only check on the bot's computer: `command -v flock timeout` prints two paths and `~/threadsift/state/told-no-flock` does not exist.
+- Confidence: medium. A later change of the bot's computer image could remove a program; then the script would fail aloud instead of running unlocked.
+
+
+### C3-7 Script goes on without `flock` and `timeout`
+- Kind: removal
+- What / which older thing it serves: a bot installed before bot-v14, whose setup did not ask for `flock`.
+- Places in `bot/scripts/threadsift.sh`: `:270-275` (`task_locked` without `flock`, notice `state/told-no-flock`), `:338` (`pruned_task`), `:399` (`again` without `timeout`), `:573` (own refusal in the bookmark commands), `:782` (loop over `sha256sum curl mktemp flock` in `released`).
+- Proof: neither install line can finish without `flock`: `bot/skills/threadsift-setup/SKILL.md:17` and `bot/skills/threadsift/SKILL.md:188` both run `flock -w 30 9` under `set -e` before they fetch anything. `bot/setup.md:6` then stops when `python3`, `curl`, `sha256sum`, `flock` or `timeout` is missing. The branch came with eb28253e (2026-11-29, #885), which added `flock` to the setup check in the same change, so it served installs made before. No test covers it (`grep no-flock test` is empty). I ran the script in /tmp with a PATH without `flock` (it also lacked `find` and `rm`, so this is a rough check): `task-open` printed the notice and went on without the lock, so the branch runs. By the install lines it is reachable only on a machine that lost the tool after setup.
+- Must keep working: the lock itself, its 20-second wait and the `failed` word. Without the branch a missing `flock` must still print a status word: `lock_task` then fails and `task_locked` ends in `stop failed`, which is a refusal.
+- Needs a step first: BOT RELEASE. Read-only check in the Bot's shell: `command -v flock timeout`.
+- Confidence: medium. Settled by whether Grok's computer image can lose a tool after setup; nothing in the repository says so.
+
+
+### S34-8 The copy of `SHA256SUMS` in `~/threadsift`
+- Kind: removal
+- What / which older thing it serves: the first bootstrap line downloaded straight into `~/threadsift` and checked the files there, so the list had to lie beside them.
+- Places: `SHA256SUMS` in `for f in SHA256SUMS setup.md update.md threadsift.sh; do mv ...` of `bot/skills/threadsift-setup/SKILL.md:17` and `bot/skills/threadsift/SKILL.md:188`.
+- Proof: the old line is in `git show 63814220:bot/skills/threadsift/SKILL.md` (line 103). 1fe0492b (2026-12-07, #971) moved the check into the private folder and kept the copy. `bot/scripts/threadsift.sh` never names `SHA256SUMS`, and `RELEASED` (`:26`) lacks it, so the first self-update leaves a list that no longer matches. No bot text tells anyone to read it.
+- Must keep working: the download and check of the list in the stage folder, and `bot/SHA256SUMS` in the repository. That list stays apart from `RELEASE.sha256`, because the skill pins its hash and `RELEASE.sha256` holds the hash of the skill.
+- Needs a step first: none. The owner may delete `~/threadsift/SHA256SUMS`.
+- Confidence: high
+
+
+### S34-9 `update.md` asks for an Instance URL memory that is missing
+- Kind: removal
+- What / which older thing it serves: bots installed before bot-v6, which had no such memory.
+- Places: `bot/update.md:3`, everything after "Installed version: `~/threadsift/VERSION`."
+- Proof: 4cd508a7 (2026-11-15, #425) added it, and the entry bot-v6 in `bot/CHANGELOG.md:90` says that a bot without the memory asks "in later "update threadsift" runs". Today `bot/setup.md:4` asks for the address and `:20` saves it.
+- Must keep working: a setup that stopped before step 9, or a memory the owner deleted, still leaves no memory. The skill handles that by itself before each link (`bot/skills/threadsift/SKILL.md:131`), so the update loses nothing.
+- Needs a step first: none. Check: ask the Bot which Instance URL it remembers.
+- Confidence: medium to high
+
+
+### S35-4 The update guide asks for a missing Instance address
+- Kind: removal
+- What / which older thing it serves: a bot from before bot-v6, which never stored the Instance address as a memory.
+- Places: `bot/update.md:3`, everything after "Installed version: `~/threadsift/VERSION`."
+- Proof: added in 4cd508a7 (2026-11-15, #425, bot-v6). `bot/CHANGELOG.md:90` says that "a bot without the memory" is asked "in later 'update threadsift' runs". The other half of that support, a note in place of the address, went in d912940c (2026-12-28, #1400). Every install of today saves the memory in `bot/setup.md:20` (step 9). When the memory is missing for a current reason (setup stopped before step 9, or the owner deleted it), `bot/skills/threadsift/SKILL.md:131` asks the same question before the next link, and `update.md:3` itself says so.
+- Must keep working: the question in `SKILL.md:127-134` and in `setup.md:4`. Steps 2 to 6 of the update do not use the address memory.
+- Needs a step first: BOT RELEASE. Nothing is lost when the owner's bot lacks the memory: it asks at the next saved link.
+- Confidence: high for the origin, medium for the removal, because the question also helps after a deleted memory, only earlier than the skill does.
+
+
+### C3-8 `update.md` step 1 asks for a missing Instance URL memory
+- Kind: removal
+- What / which older thing it serves: a bot set up before bot-v6, which had no such memory.
+- Places: `bot/update.md:3` (everything after "Installed version: `~/threadsift/VERSION`.").
+- Proof: added in 4cd508a7 (2026-11-15, #425). `bot/CHANGELOG.md` for bot-v6 names the reason: "A bot without the memory, or with a note in its place, asks for the address on the first link it saves and in later "update threadsift" runs". Setup of today saves the memory in step 9 (`bot/setup.md:20`). The "note in its place" half was already removed from the skill in bot-v24.
+- Must keep working: the skill's own branch "No memory, or `bad-input`" (`bot/skills/threadsift/SKILL.md:131`), which covers a memory that the owner deleted, a setup that stopped before step 9 and a second Bot. It asks the same question at the next saved link.
+- Needs a step first: BOT RELEASE; the owner's Bot has the memory, or it asks at the next link.
+- Confidence: medium: a deleted memory can reach the step today, but the skill already handles it
+
+
+### H2-23 Bot update asks for the Instance address memory
+- Kind: removal
+- What / which older thing it serves: a bot set up before bot-v6, whose setup saved no such memory.
+- Places: `bot/update.md:3`, from "Then check your memories" to the end of the step.
+- Proof: added by 4cd508a7 (2026-11-15, #425) as bot-v6. `bot/setup.md:20` (step 9) saves the memory, and the skill asks again at the next saved link, as the step itself says.
+- Must keep working: "Installed version", which step 5 compares.
+- Needs a step first: a bot release, and a look in the owner's Bot that the Instance URL memory exists.
+- Confidence: medium. A bot can lose a memory, but the skill covers that.
+
+
+### S34-10 "only a new install gets the 3-hour schedule"
+- Kind: removal
+- What / which older thing it serves: routines from before bot-v3, which had another schedule.
+- Places: `bot/update.md:12`, the words from "an update never changes the schedule" to "from `setup.md`".
+- Proof: c4239e49 (2026-11-13, #355) brought the sentence together with the 3-hour schedule; the entry bot-v3 (`bot/CHANGELOG.md:106`) says "a new install runs the sync every 3 hours while an installed bot keeps the schedule of its routine".
+- Must keep working: "Keep the trigger, schedule, and paused state", because the owner can change the schedule himself.
+- Needs a step first: none
+- Confidence: medium
+
+
+### S35-5 "Only a new install gets the 3-hour schedule"
+- Kind: removal
+- What / which older thing it serves: bots installed before bot-v3, whose bookmark routine had another schedule.
+- Places: `bot/update.md:12`, the part from ": an update never changes the schedule" to the end of the line.
+- Proof: added in c4239e49 (2026-11-13, #355), the change that made the schedule 3 hours. `bot/CHANGELOG.md:106`: "a new install runs the sync every 3 hours while an installed bot keeps the schedule of its routine".
+- Must keep working: "Keep the trigger, schedule, and paused state". The owner can change his own schedule or pause the routine today. `bot/README.md:19` says the same and stays.
+- Needs a step first: none for data. BOT RELEASE carries the text.
+- Confidence: high
+
+
+### C3-9 Schedule sentence for a routine older than bot-v3
+- Kind: removal
+- What / which older thing it serves: bots whose routine still had the first schedule, `0 9,13,18 * * 1-5`.
+- Places: `bot/update.md:12`: ": an update never changes the schedule of a routine the owner already has, and only a new install gets the 3-hour schedule from `setup.md`".
+- Proof: added in c4239e49 (2026-11-13, #355), the commit that changed the schedule in `bot/routines/threadsift-bookmarks.md` from `0 9,13,18 * * 1-5` to `0 */3 * * *`; `bot/CHANGELOG.md` bot-v3 says "an installed bot keeps the schedule of its routine".
+- Must keep working: "Keep the trigger, schedule, and paused state" just before it, because the owner can change his schedule in Grok.
+- Needs a step first: BOT RELEASE
+- Confidence: high for the history; the loss is only words
+
+
+### S34-11 The setup skill's warning about an older installed `update.md`
+- Kind: removal
+- What / which older thing it serves: files of a release before bot-v19, whose update guide acknowledged a skill before the save was reported.
+- Places: `bot/skills/threadsift-setup/SKILL.md:19`, the words "and never follow the installed `~/threadsift/update.md`, whose wording of the save may be older than this skill".
+- Proof: 1fe0492b (2026-12-07, #971) added the warning and fixed that wording in `update.md` in the same change (now `bot/update.md:11`: "Only after it reports that the save succeeded"). Every release since carries the fixed text.
+- Must keep working: the rest of the paragraph. A second Bot on the shared computer with a template of another release is a normal case, because the script updates itself and the template does not.
+- Needs a step first: the shared computer runs bot-v19 or later. Check: `cat ~/threadsift/VERSION`.
+- Confidence: medium. The order in that paragraph (address, token, `check`, then `update`) must stay clear without the warning.
+
+
+### C3-14 Setup beside an install of another release
+- Kind: removal, my choice
+- What / which older thing it serves: a second Bot of the same owner, added from a template that pins another release than the one on the shared computer.
+- Places: `bot/skills/threadsift-setup/SKILL.md:14` ("and for another release ..."), `:17` (branch `threadsift is already installed here`), `:19-26` (all bullets for its words), of which "never follow the installed `~/threadsift/update.md`, whose wording of the save may be older than this skill" at `:19` and "that this template is older than the release installed" at `:26` speak of versions directly; the check `this install is newer than $TAG` in `bot/skills/threadsift/SKILL.md:186`, `:188`; `bot/README.md:11`.
+- Proof: with one build everywhere `VERSION` equals the pinned tag, so the line goes to its "same release" form. Added in 1fe0492b (2026-12-07, #971): "On an install of another release it installs nothing and runs the installed script's update itself".
+- Must keep working: the refusal to overwrite another release (one sentence and stop), the same-release form that fetches only the skill again, and steps 5 to 7.
+- Needs a step first: BOT RELEASE and a newly published template
+- What he loses: the template is not republished with each release, so after the first self-update a second Bot could not finish setup by itself. He would publish the template again first.
+- Confidence: medium
+
+
+### S34-13 A task id sent as text
+- Kind: unsure
+- What / which older thing it serves: a `taskId` that is a string in the webhook event. The Instance sends a number.
+- Places: `bot/scripts/threadsift.sh:502` (`(int, str)`), `:504`; the string ids in `test/bot-script-events.test.ts:26-32`, `:36`.
+- Proof: `webhookBodyOf` (`src/features/ai/core/bot-task-send.ts:60-66`) writes `task.id`, typed `number` (`src/core/contract/grok-bot-contract.ts:174`). The script took both from its first version, f2fc4bc3 (2026-11-13, #342), so no older sender is known.
+- Must keep working: the refusal of every hostile id.
+- Needs a step first: none
+- Confidence: low. The Bot's model types the event into the file, and it might quote the number. Reading a few real event files would settle it.
+
+
+### S44-6 The script accepts a task id as text
+- Kind: removal
+- What / which older thing it serves: a webhook event whose `taskId` is a JSON string. No version of the Instance is known to have sent one.
+- Places: `bot/scripts/threadsift.sh:502` (`isinstance(task, (int, str))`; the `str(task)` in 504 and the pattern in 507 stay for the range). Tests that use text ids to reach other refusals: `test/bot-script-events.test.ts:26-32,36` in `HOSTILE_EVENTS`; lines 27, 28, 31 and 32 need a number so that they still test the token and the kind.
+- Proof: `src/core/contract/grok-bot-contract.ts:173-177` types `taskId` as number; the only writer is `webhookBodyOf` in `src/features/ai/core/bot-task-send.ts:54-67` with `task.id`, an integer column. The script's answer check already demands a number (`isinstance(body.get("taskId"), int)`). The wide check is there since the first bot, f2fc4bc3 (13 November 2026, #342).
+- Must keep working: refusal of booleans, fractions, zero, leading zeros, paths and more than 16 digits. After removal a text id prints `bad-input`.
+- Needs a step first: none, it ships with the next bot release.
+- Confidence: medium. The bot (a language model) copies the event body into a file. It is told to copy it unchanged, but a model that quotes the number would be refused afterwards. A look at real event files would settle it.
+
+
+### C3-10 Task id as text in the webhook event
+- Kind: removal
+- What / which older thing it serves: no build ever sent it; `taskId` is a JSON number.
+- Places: `bot/scripts/threadsift.sh:502` (`(int, str)`), `:504` (`str(task)` stays needed for the pattern check); tests in `test/bot-script-events.test.ts:26-36` that use a text id to carry hostile values.
+- Proof: `WebhookBody.taskId: number` (`src/core/contract/grok-bot-contract.ts:173-177`), written by `webhookBodyOf` (`src/features/ai/core/bot-task-send.ts:60-66`) with `task.id`. In the script since f2fc4bc3 (2026-11-13, #342).
+- Must keep working: refusal of every hostile value. With `int` only, a text id is `bad-input`. Rewrite the hostile events whose `taskId` is text but whose attack is in another field (`:27`, `:28`, `:31`, `:32`) with the number 1, or they pass for the wrong reason.
+- Needs a step first: BOT RELEASE
+- Confidence: medium: the bot's model types the body into the file and could put quotes around the number; the skill says "unchanged"
+
+
+### S34-14 A bot tag without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: tags before bot-v14, which had no such file.
+- Places: `tools/bot-release.sh:56` (`|| { printf none; return 0; }` in `manifest_hash_at`).
+- Proof: d64a5542 (2026-11-29, #847) added the file and this line together. The function is only asked about the tag that `SKILL.md` pins, `bot-v24` now (`:202`, `:242`, `:252`).
+- Must keep working: a mismatch still stops `refresh`, `check` and `published`. Without the line a missing file gives the hash of empty text, which matches nothing.
+- Needs a step first: none
+- Confidence: medium to high
+
+
+### S37-5 Bot release tool: tags from before `RELEASE.sha256` and the setup skill
+- Kind: removal
+- What / which older thing it serves: `manifest_hash_at` answers `none` for a tag without `bot/RELEASE.sha256`, and `setup_skill_at` hides the error of a tag without the setup skill. Only bot-v1 to bot-v13 lack the first and bot-v1 to bot-v18 the second.
+- Places: `tools/bot-release.sh:56` (whole line), `tools/bot-release.sh:134` (only `2> /dev/null`)
+- Proof: I checked all 24 tags with `git cat-file -e`: bot-v14 and later hold the manifest, bot-v19 and later hold the setup skill. The tool compares only with the tag pinned in `SKILL.md`, which `check` holds equal to `bot/VERSION` (24), and `release` only raises that number. The branch came with d64a5542 (2026-11-29, #847), when the newest tag was bot-v13. `setup_skill_at` came with 1fe0492b (2026-12-07, #971), before bot-v19 was tagged.
+- Must keep working: a tag that holds other files is still refused. Without line 56 a tag that lacks the file gives the hash of an empty text, which matches nothing, so `refresh`, `check` and `published` still stop. Git then also prints its own error.
+- Needs a step first: none
+- Confidence: high
+
+
+### S37-6 Bot release tool: the copy of an existing `expected-bot-release.ts`
+- Kind: removal
+- What / which older thing it serves: none proven; dead code. `building` copies the module into the work folder if it exists, but `refresh` and `release` always call `expected_written`, which makes the folder and overwrites the file, before anything reads it.
+- Places: `tools/bot-release.sh:107` (its folder is also made by `expected_written`, line 187) and `:109`
+- Proof: after `building`, lines 207-213 and 219-228 are the only paths. `expected_module` builds the text from the pinned tag and the manifest hash and never reads the old file.
+- Must keep working: `check` (line 247) still refuses a missing or different module.
+- Needs a step first: none
+- Confidence: high that it is dead; low that it has to do with an older version
+
+
+### S41-7 Release output line about the bot's own version number
+- Kind: unsure
+- What / which older thing it serves: a note that the release command leaves `bot/VERSION` and the bot skill's `TAG` alone. The first form of the command (inside #826) wrote both. The first text of the line gave as reason that "an installed bot finds only bot-v tags until its update follows the Instance".
+- Places: `tools/release.ts:28` (`BOT_VERSION_FILE`), `:131`.
+- Proof: `git log -G BOT_VERSION_FILE -- tools` gives bef6b4c2 (#826), 7cef8164 (#1399, changed the reason) and d912940c (#1400, removed the reason). The value is only printed, and no decision reads it.
+- Must keep working: the two lines of the plan output that name the version and the edits.
+- Needs a step first: none.
+- Confidence: low. It is harmless information for the owner, who releases the bot separately; he decides whether he still wants it.
+
+
+### C3-11 Release tool copes with tags that lack today's files
+- Kind: removal
+- What / which older thing it serves: bot tags before bot-v14 (no `RELEASE.sha256`) and before bot-v19 (no setup skill), and the first run that created the expected-release module.
+- Places in `tools/bot-release.sh`: `:56` (`cat-file -e ... || { printf none; return 0; }`), `:134` (`2> /dev/null`), `:107`, `:109` (`[[ ! -f "$expected" ]] ||`), `:125` and `:187` (`mkdir -p` of `src/features/ai/core`), `:244` (`-f "$expected" &&`).
+- Proof: the tool only looks at the tag that `SKILL.md` pins, `bot-v24` or later, and every such tag holds both files (`git ls-tree -r bot-v18 bot` has no setup skill, `bot-v13` no `RELEASE.sha256`). `printf none` came with d64a5542 (2026-11-29, #847), when the pinned tag could still be bot-v13. `expected-bot-release.ts` is committed.
+- Must keep working: each failure must stay a failure. Without `:56`, `git show` fails and `pipefail` ends the tool with an error in place of the comparison text.
+- Needs a step first: none
+- Confidence: high for `:56`; medium for the others (cheap guards, not proven to be about age)
+
+
+### C3-19 Old bot tags `bot-v1` to `bot-v23`
+- Kind: removal, my choice
+- What / which older thing it serves: templates and bots that pin or expect an earlier release; the script and the setup line download from `raw.githubusercontent.com/KyaniteHQ/threadsift/<tag>/bot`.
+- Places: the git tags `bot-v1` .. `bot-v23` on `origin`; no file names them outside `bot/CHANGELOG.md`.
+- Proof: `grep bot-v[0-9]` over the tree finds only bot-v24 in product files. Tests use made-up tags against a stand-in server.
+- Must keep working: the tag of the expected release (`src/features/ai/core/expected-bot-release.ts`), which `tools/bot-release.sh published` and the setup line need.
+- Needs a step first: the published template must pin a kept tag: read `TAG=` in the skill of the template address in `bot/README.md:16`. Each Instance must expect a kept tag: Settings, Threadsift bot, Expected release.
+- What he loses: an old build of the Instance could no longer install its bot. They cost nothing to keep.
+- Confidence: medium
+
+
+### D1-13 Fallback for bot tags without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: the tags bot-v1 to bot-v13.
+- Places: `tools/bot-release.sh:56` (the line that prints `none` in `manifest_hash_at`). Callers `:202`, `:242`, `:252`.
+- Proof: I asked each `bot-v*` tag with `git cat-file -e`: bot-v1 to bot-v13 lack the file, bot-v14 to bot-v24 have it. The script asks only for the pinned tag, now bot-v24, and the number only rises. In: d64a5542 (2026-11-29, #847).
+- Must keep working: the check has to fail when the file is missing. Without line 56 `git show` fails inside a pipe under `pipefail`. In the comparisons of `:202`, `:242` and `:252` the exit code of `$(...)` is ignored, but the hash of an empty text differs from the real one, so the check still fails, with the same message and one extra Git error line.
+- Needs a step first: none
+- Confidence: high
+
+
+### S36-3 The rule that three error sentences "must not change"
+- Kind: removal
+- What / which older thing it serves: the installed bot script compares the text of three 403 answers. Every other client reads `code` and `scope`.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence); `bot/scripts/threadsift.sh:47` (`refused_with`), `:57-60`; the sentences: `src/core/contract/agent-token-contract.ts:67` and `src/features/ai/http/bot-install-routes.ts:32-33`; `test/bot-script-links.test.ts:154`. The assertion of the sentence in `test/token-scopes.test.ts:210` can stay as a test of the answer.
+- Proof: a missing scope already answers `{ error, scope: "read" }` (`test/token-scopes.test.ts:210`), so the script can ask for `scope`. For `update:403` the script only chooses a line for the error output and prints `forbidden` either way, so that comparison can go.
+- Must keep working: `check` answers `ok` for a token without `read`; `save` answers `saved-copy-kept` for a token without `delete`. Both are current cases, because Bot setup makes tokens without these scopes. So change the comparison to `scope`, do not drop the branches.
+- Needs a step first: same bot release as S36-1. Until it is installed, the sentences must stay.
+- Confidence: medium. The sentences themselves serve today's bot script too, so only the rule and the text comparison are burden. It would settle it to read `scope` in the script and run `test/bot-script-links.test.ts`.
+
+
+### D1-17 The words of three 403 answers may not change
+- Kind: unsure
+- What / which older thing it serves: the installed bot script, which compares English sentences.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence), `bot/scripts/threadsift.sh:47` (`refused_with`), `:57-60` (its four uses).
+- Proof: `src/core/contract/error-wire.ts:33-35` (`scopeRefusal`) sends `{ error, scope }`, so for the two scope refusals (read, delete) the script could read `scope` today. The third (`src/features/ai/http/bot-install-routes.ts:32-33`, only the token of Bot setup reports the install) is told by its sentence; I found no `code` for it. Rule in: 3f025dee (2026-12-24, #1155).
+- Must keep working: the different words that the script prints for these answers.
+- Needs a step first: yes. A bot release whose script reads `scope`, and a `code` on the third answer, installed before a sentence changes. Do it with D1-4 and D1-11.
+- Confidence: low that this is compatibility code. The rule protects an installed copy from a changed sentence, but today's script needs the sentences too. The owner's decision to change the script settles it.
+
+
+### H1-6 Refusal sentences frozen for the bot script (`refused_with`)
+- Kind: removal
+- What / which older thing it serves: the script tells three 403 answers apart by their English sentence. The server already sends `scope` with the two scope refusals, so the sentences are frozen only for the installed script.
+- Places:
+  - `bot/scripts/threadsift.sh:47` (`refused_with`), `:57`, `:58`, `:59`, `:60`
+  - `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence: "those sentences must not change")
+  - The sentences: `src/core/contract/agent-token-contract.ts:67` (`lacksScope`), `src/features/ai/http/bot-install-routes.ts:33`. They stay as error texts; only the rule that they may not change goes.
+  - `bot/RELEASE.sha256`, `bot/SHA256SUMS` (generated)
+- Proof: `src/core/contract/error-wire.ts:34` answers `{ error, scope }`. The Extension reads `code` and `scope` (same doc line). `git grep` finds each sentence read by a program only in the script.
+- Must keep working: `check` prints `ok` for a token without Read; `save` prints `saved-copy-kept` for a token without Delete; the hint for the wrong token at `update`. That third refusal carries no `scope`, so give it a `code` first.
+- Needs a step first: a bot release that reads `scope` and `code`; then update the owner's Bot (check as in H1-1).
+- Confidence: medium. The script is also today's build, so this is current code that ties today's server to an installed copy. The owner may see it as part of the bot redesign.
+
+
+### H3-12 The guard failures split in two lists to keep an old order
+- Kind: removal
+- What / which older thing it serves: the order of the enum values in the served API document as it was before a399794a.
+- Places: `src/core/contract/fetch-results.ts:1,3,5,8,10` (`LEADING_GUARD_FAILURES`, `TRAILING_GUARD_FAILURES`).
+- Proof: a399794a (#653) says the split keeps the served order. No CHECK names `fetch_result` and no code depends on the order.
+- Must keep working: the same set of values in `GuardFailure` and `FETCH_RESULTS`.
+- Needs a step first: none
+- Confidence: high
+
+
+### H3-14 The bot script recognises refusals by their English sentence
+- Kind: removal
+- What / which older thing it serves: servers that sent no code with a 403, and the rule that the server's sentences must not change because the installed script compares them.
+- Places: `bot/scripts/threadsift.sh:47` (`refused_with`), `:57-60`; `docs/architecture/extension-and-threadsift-bot.md:3` (the rule about the sentences); server side that already sends the missing scope: `src/core/contract/agent-token-contract.ts:67`; the one 403 without a code: `src/features/ai/http/bot-install-routes.ts:33`.
+- Proof: the script compares `error` with fixed text for the read scope, the delete scope and the bot-install refusal, while the answer for a missing scope holds `scope`.
+- Must keep working: `check`, `topics`, `search`, `save` and `update` of the bot must still tell a missing scope from another 403.
+- Needs a step first: bot. Give the bot-install refusal a code, release a script that reads `scope` and the code, update the installed bot, then drop the rule. Check: Settings, Threadsift bot shows the current release.
+- Confidence: medium. Comparing text is also a plain design choice; the "must not change" rule is what serves the installed copy.
+
+
+### C3-18 The bot reads three English sentences where a code would do
+- Kind: unsure
+- What / which older thing it serves: the script compares `error` texts, so the Instance may not change them.
+- Places: `bot/scripts/threadsift.sh:47` (`refused_with`), `:57`, `:58`, `:59`, `:60`; the sentences `src/core/contract/agent-token-contract.ts:66-68`, `src/features/ai/http/bot-install-routes.ts:32-33`, `:99`; the rule "so those sentences must not change" in `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: a scope refusal already carries `scope` (`scopeRefusal` in `src/core/contract/error-wire.ts`), which the Extension reads. The refusal of the install report has no code.
+- Must keep working: the four outcomes (`ok` for `check` without Read, the two error lines, `saved-copy-kept`).
+- Needs a step first: BOT RELEASE that reads `scope`, and a `code` for the install refusal. Then the rule in the doc goes.
+- Confidence: medium: today's bot needs the sentences, so only the freeze on them is burden
+
+
+### S16-13 The second key header `x-automation-key`
+- Kind: unsure
+- What / which older thing it serves: the POST to the bot's webhook sends the key twice, as `Authorization: Bearer` and as `X-Automation-Key`.
+- Places: `src/features/ai/core/grok-bot-post.ts:66`; `test/bot-task-credential.test.ts:61`.
+- Proof: added with the first ping by 11fba7c4 (2026-11-12, #304), which gives no source for it. The public page on webhook triggers of automations (https://cursor.com/docs/cloud-agent/automations.md, read 2026-12-31; the same host `api2.cursor.sh` as in `test/grok-bot-fixtures.ts:6`) names only `Authorization: Bearer`. No doc in this repository names the second header.
+- Must keep working: the ping and every task send.
+- Needs a step first: send one ping with the Bearer header only, from a build without the line, to the owner's bot. It has to answer `ok`.
+- Confidence: low. Only that live call settles it. I was not allowed to make it.
+

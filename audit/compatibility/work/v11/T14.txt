@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-4 -> T14-1 (`src/http/app.ts:15-23,27` is the same range; the entry also lists the import in line 2, the script, the tests and the smoke helper)
+- Q10-7 -> T14-1 (all its callers and sentences are listed there)
+- Q12-9 -> T14-1 (including `smoke/saved-item.ts:24`)
+- Q13-1 -> T14-1 (the exception in `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3` is listed there)
+- Y01-7 -> T14-1 (the sentence on `BOT_ADDRESSES` in `roadmap.md:27`) and T14-4 (the sentence on `kindForBot` and the old kinds). `roadmap.md:26`, the ping in place of the sample Digest, belongs to T17-1
+- Y52-9 -> T19-9 (still unsure, for the same reason: the Bot's language model writes the event file and could quote the number; the same script line and the same four test events are listed there)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

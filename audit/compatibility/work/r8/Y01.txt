@@ -1,0 +1,138 @@
+### Y01-1 Setup through another release's installed script
+- Kind: removal
+- Drop the setup detour that distrusts the installed update guide, gets credentials and interprets another script's results, including the retry, token advice and older-template messages.
+- Places: bot/skills/threadsift-setup/SKILL.md:14,19–26 (step 3 tail and step 4 mismatch branch).
+- Proof: Line 17 prints that sentinel only for another VERSION. Both it and src/features/ai/core/expected-bot-release.ts:2 pin bot-v24. Commit 1fe0492b distinguishes same-release skill recovery from cross-release updating. Keep refusal to overwrite a mismatch, a generic stop on failure, same-tag re-fetch, staging, readback and normal updates. The current guide waits for a successful save (bot/update.md:11).
+- Needs a step first: Align shared Bot files, saved skill, template and Instances, finishing outstanding installs. Republish through the normal Bot release process.
+
+### Y01-2 Recover an incompatible Export by reinstalling its build
+- Kind: removal
+- Retire the instruction to restore on an earlier build and update to convert its library, including the link for that procedure.
+- Places: docs/architecture/export-backup-and-restore.md:36, sentence beginning “The build that made it”.
+- Proof: A fresh library needs no intermediate build. The single baseline removes the intervening converters (roadmap.md:7). Keep zip refusal at src/features/backup/core/restore-check.ts:52 and src/features/backup/core/restore-check-unit.ts:32–39.
+- Needs a step first: Recover any needed old zips with matching builds, convert the owner's libraries once and prove fresh Exports restore before retiring the old recovery path.
+
+### Y01-3 Migration changing under a running Restore
+- Kind: removal, my choice
+- Drop the per-unit migration reread rule and the Cloudflare warning about exporting between migration and Worker replacement once deployment excludes overlap.
+- Places: docs/architecture/export-backup-and-restore.md:36–37 (“again before each unit”, “On Cloudflare” and “and the migration”).
+- Proof: The job rereads the migration (src/features/backup/core/restore-job.ts:48,58,111–117). The zip cache reuses its result for an unchanged migration (src/features/backup/core/restore-check-unit.ts:49–59). Without concurrent deployment it cannot change mid-job. Keep initial validation, mismatch refusal, run reads and transactional cursor checks.
+- Needs a step first: Finish or cancel Restores, finish Exports, stop traffic and jobs before migration and resume only on the matching build. Otherwise an old Worker could export its own layout under the new migration or continue writing old rows undetected.
+
+### Y01-4 Rule to block conversion on an earlier build's Restore
+- Kind: removal, my choice
+- Retire the standing instruction to start row-changing migrations with a Restore guard and return to the previous build.
+- Places: docs/architecture/export-backup-and-restore.md:38.
+- Proof: The insert in migrations/0006_tidy.sql:1 protects work started before that migration. An empty baseline has no such runs. This loses the automatic stop against converting a partly restored library. Keep live Restore write exclusion and cancel safety.
+- Needs a step first: On each original build resolve unfinished Restores and the latest failed Restore if it wrote rows. Check again with writers stopped before converting.
+
+### Y01-5 Automatically supersede Daily copies after a layout change
+- Kind: removal, my choice
+- Remove the cross-build hash and immediate replacement policy only. Keep the distinction between libraries before and after a Restore.
+- Places: docs/architecture/export-backup-and-restore.md:26, first two sentences.
+- Proof: src/features/backup/core/daily-copy-rules.ts:16–18 hashes build constants. Only a build change varies that hash, while the empty marker has a separate use in src/features/backup/core/daily-copy-status.ts:44 (51d299ff). Without the hash an incompatible copy could suppress today's run after an update. Preserve bucket checks, Restore invalidation, deletion accounting and zip validation.
+- Needs a step first: Drain running copies, invalidate prior layouts during conversion, preserve outstanding bucket cleanup and verify a new good copy. Repeat invalidation manually with future incompatible changes.
+
+### Y01-6 Named batch import cursors
+- Kind: unsure
+- The generic import route, batch input, response cursor and associated API text may survive from the removed Import page and previous bookmark sync.
+- Places: src/http/routes.ts:31,59 (registerImportRoute), src/features/paste/http/batch-routes.ts:41,46,51,54,62,71,75,92.
+- Proof: Commit 623d12bd says cursors stayed for the bot. Yet bot/scripts/threadsift.sh:237 sends only links and lines 35–36,203 use the separate bookmark window. web/src/paste/batch-api.ts:23,30–32 sends links and reads results. GET at src/features/paste/http/import-route.ts:17 supplies the update timestamp outside the published v1 document (src/http/served-document.ts:78–85). However the v1 batch description explicitly offers named checkpoints to scripts, and omission, null and a timestamped previous value have distinct effects (src/features/paste/core/import-cursor.ts:30–45). Confirm whether this standalone API capability is intended before removing it.
+- Needs a step first: If retiring, inventory and preserve the owner's named checkpoints and update any scripts using them. Leave the bookmark window intact.
+
+### Y01-7 Duplicate all-IDs condition
+- Kind: removal
+- Remove the second disjunct checking slice === "all" after bound === null.
+- Places: src/features/x/core/x-check-ids.ts:44 (inScope).
+- Proof: src/core/schema/x-api-tables.ts:101–104 enforces equivalence. EVERY_ID at src/features/x/core/x-check-ids.ts:22 has both values and src/features/x/core/x-check-slice.ts:14–27 only constructs paired values or copies checked rows. Keep both old and recent slices for retries after timeout or failure.
+- Needs a step first: none
+
+### Y01-8 Empty result fallback for COUNT
+- Kind: removal
+- Drop the synthetic zero for a missing count row.
+- Places: src/features/x/core/x-check-ids.ts:66–71 (storedPostCount).
+- Proof: The outer ungrouped count(*) always yields one non-null count, even for an empty union. A rejected query throws before the return. Require the aggregate row, preserving its actual zero.
+- Needs a step first: none
+
+### Y01-9 Missing reservation day after a nonzero charge
+- Kind: removal
+- Drop the second silent return in settledReservation for a positive reservation with no day.
+- Places: src/features/x/core/x-check-charge.ts:36.
+- Proof: The caller passes the ended database row (src/features/x/core/x-check-end.ts:48–53). The reservation CHECK at src/core/schema/x-api-tables.ts:134–135 forbids this combination. Keep the zero-reservation exit and express the non-null invariant for typing or reject a broken row.
+- Needs a step first: none
+
+### Y01-10 Negative measured charge
+- Kind: removal
+- Remove the lower clamp on measured cost.
+- Places: src/features/x/core/x-check-charge.ts:26–28 (chargedMicros).
+- Proof: Line 22 already returns the reservation if either balance is unavailable or the balance rose. The remaining difference is nonnegative and src/core/contract/x-api-contract.ts:19 adds 200,000. Keep the upper cap and the purchased-credit branch (7609c2a7).
+- Needs a step first: none
+
+### Y01-11 Missing link token after counting
+- Kind: removal
+- Eliminate the impossible missing-token alternative in marked, retaining rejection for unequal links.
+- Places: src/features/x/core/x-oembed.ts:148.
+- Proof: Line 121 spreads matchAll into a dense array. Line 140 requires at least one token per anchor in both modes, with no mutation before indexed access. The similar check at line 177 stays because resolutionsNeeded has no such count guard and handles a missing quote link.
+- Needs a step first: none
+
+### Y01-12 Search result without a match
+- Kind: removal
+- Remove the no-match rendering fallback for a search row when the search result type carries the invariant.
+- Places: web/src/library/RowMatch.tsx:25.
+- Proof: web/src/library/ListRows.tsx:78 and web/src/library/ItemRow.tsx:56 select RowMatch only with search words. src/features/item/core/item-search.ts:50–56 sets match on every such row and ends pagination. web/src/store/list-state.ts:34 preserves the page match even on a refreshed Item, and web/src/store/library-items.ts:37 excludes searches from new-row insertion. Keep optional match for ordinary Items and nullable snippet text for Markdown projection.
+- Needs a step first: none
+
+### Y01-13 Empty components fabricated by the sealing test
+- Kind: removal
+- Drop the three empty-string destructuring defaults in the test fixture.
+- Places: test/sealed-secret.test.ts:54.
+- Proof: The test splits only a successful fresh seal. src/core/kernel/sealed-secret.ts:64 always writes three dot-separated components. Assert that shape directly if needed. Keep wrong-tag, truncated, extra-component, address and tamper rejection tests.
+- Needs a step first: none
+
+## Looked old but stays
+- test/grok-bot.test.ts:34 and test/github-answers.test.ts:335 use the current v2 seal and a corrupt value. src/core/kernel/sealed-secret.ts:40 refuses any other tag.
+- bot/skills/threadsift-setup/SKILL.md:13–17,27–30 supports another Bot on the same computer, interrupted setup and ordinary updates. A fresh bootstrap lacks routine files, so an explicit same-tag update can stage a skill again (bot/scripts/threadsift.sh:843–852).
+- src/features/x/core/x-oembed.ts:27,275–290 handles external URLs and recipient mentions on current replies (src/features/x/core/x-verify-state.ts:48–53).
+- src/features/backup/core/backup-table-types.ts:13 covers current unfinished jobs and captured pages (src/features/backup/core/backup-item-table.ts:32).
+- docs/architecture/export-backup-and-restore.md:40 protects same-build tabs when a Restore reuses Item ids.
+- src/features/github/core/github-api.ts:90,104 distinguishes a local cooldown from an actual rate limit for retry accounting (src/features/fetch/core/fetch-settle.ts:17–22). src/core/kernel/retry-after.ts:13–17 accepts external HTTP dates.
+- web/src/reader/PostText.tsx:25–29 defaults serve comments (web/src/reader/KeptComment.tsx:71). web/src/kit/use-load-more-focus.ts:29 brands the callback required by web/src/kit/LoadMore.tsx:21.
+- test/route-auth.test.ts:68 checks the current clock header read by web/src/base/instance-clock.ts:7. The task callbacks are current bot commands (bot/scripts/threadsift.sh:38–41).
+
+## Files
+- read ~/.cache/threadsift-compat/src/design/system/styles/stroke-1-sepia.svg
+- read ~/.cache/threadsift-compat/src/web/src/settings/XCheckPanel.tsx
+- read ~/.cache/threadsift-compat/src/web/src/base/use-flow.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-x-settings.ts
+- read ~/.cache/threadsift-compat/src/test/sealed-secret.test.ts
+- read ~/.cache/threadsift-compat/src/test/token-budget-race.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/sending-context.ts
+- read ~/.cache/threadsift-compat/src/README.md
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ids.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/export-backup-and-restore.md
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/backup-table-types.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-oembed.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-files.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/scope-text.ts
+- read ~/.cache/threadsift-compat/src/.mcp.json
+- read ~/.cache/threadsift-compat/src/src/core/kernel/retry-after.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/json-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/case-folding-table.ts
+- read ~/.cache/threadsift-compat/src/bot/skills/threadsift-setup/SKILL.md
+- read ~/.cache/threadsift-compat/src/web/src/library/RowMatch.tsx
+- read ~/.cache/threadsift-compat/src/src/http/routes.ts
+- read ~/.cache/threadsift-compat/src/test/grok-bot.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/image-rules.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/frame.css
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-charge.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/PostText.tsx
+- read ~/.cache/threadsift-compat/src/test/x-withdraw-publish.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/Announcement.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/official-box.ts
+- read ~/.cache/threadsift-compat/src/test/github-answers.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/batch-routes.ts
+- read ~/.cache/threadsift-compat/src/test/route-auth.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/x-verification-tables.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-load-more-focus.ts
+- read ~/.cache/threadsift-compat/src/test/redirect-private-host.test.ts

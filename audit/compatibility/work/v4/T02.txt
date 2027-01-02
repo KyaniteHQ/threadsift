@@ -1,0 +1,64 @@
+# Theme 02, hunt round 3
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted.
+
+## Covered
+- P01-9 -> T02-4, T01-5
+- P01-10 -> T02-5
+- P02-10 -> T02-5 (the default and the seed row); T02-7, T01-6 (the form of the CHECK: stays, style only)
+- P15-4 -> T02-1, T01-4
+- P19-1 -> T01-1 (the test file and `test/migration-fixtures.ts`, whole files)
+- P29-1 -> T02-2, T03-3
+- P32-2 -> R1-T02-1 (`vitest.config.ts:13`; its doubt, that the patterns may catch a misnamed file later, is the reason for "my choice" there)
+- P35-5 -> T02-3, T03-1 (the filters and `test/x-removed-copies.test.ts:414`); T02-2 (the CHECK)
+- Q1-2 -> T02-2
+- Q1-6 -> T02-5 (it is settled there: the seed is the only insert, so the default goes together with a seed that names `'en'`)
+- Q12-3 -> T02-2 (the edit of `test/restore-row-rules.test.ts:39-40` is optional, see its change in v2)
+- Q12-18 -> T02-4, T01-5
+- Q13-25 -> T12-1 (`docs/architecture/database-and-search.md:65`)
+- Q5-3 -> T02-2
+- Q5-5 -> T02-4, T02-5
+- Q6-19 -> T02-4, T01-5
+- Q7-3 -> T02-2
+- Q8-3 -> T02-2
+
+Under the changes: P15-3. New entries: P25-6, P26-5.
+
+## Changes to known entries
+### CHANGE T11-1
+- From: P15-3
+- Add places:
+  - `src/features/item/core/item-revision-triggers.ts:10` (`LINKED_COLUMNS`): becomes `["title", "source"]`. Lines `:85` and `:95-103` are built from this list and need no edit.
+  - `migrations/0000_library.sql:978` (trigger `item_revisions_items_linked`): in the new baseline (T01-1) it is ``AFTER UPDATE OF `title`, `source` ON `items` WHEN OLD.`title` IS NOT NEW.`title` OR OLD.`source` IS NOT NEW.`source` ``. The body does not change.
+- Correct: the entry says "independent of the schema". That is true for its other places, but not for this one, because the trigger is stored in the database. Do these two places together with the new baseline, and the rest at any time.
+  - What it does: when the `generation` of an Item changes, the trigger raises the revision of every Item that lists it among its Related Items.
+  - Why it is not needed: a Related Item shows only id, title, source and reason (`src/features/item/core/digest-reads.ts:22-35`), and its title comes from its Digest or else from the Item. A change of `items.title` or `items.source` still fires this trigger. Each insert, update or delete of its Digest fires the triggers on `digests`, which raise the same Items (`linked: true`, `item-revision-triggers.ts:29`). The generation alone can change the shown title only through `digests.generation <= items.generation`, when the Digest was ahead. Without ahead Digests this never happens, and today's fetch deletes such a Digest first, which also fires the triggers on `digests`.
+  - Effect of the removal: a refresh that changes only the text of an Item no longer gives a new revision to other Items, whose content did not change.
+  - `"generation"` stays in the trigger `item_revisions_items_update`, which is for the Item itself.
+  - Ran: with both places changed and the rest of T11-1 left as it is, `pnpm run typecheck`, `check:stored-state` and `check:writes` pass, and so do 21 test files (104 tests), among them `library-change-triggers`, which compares the stored triggers with the code, `related-*`, `guarded-delete*`, `served-reads`, `export-changes`, `restore-run` and `x-withdraw-*`.
+- Step first (added): a database that you keep has the old trigger, and a rewritten ledger does not change it. So add two statements to step 4 of T01-1, for the container and for D1: `DROP TRIGGER item_revisions_items_linked;` and then the `CREATE TRIGGER` of the new baseline. I did not run them on a filled database. Read-only check: `SELECT sql FROM sqlite_master WHERE name = 'item_revisions_items_linked'` must not contain `generation`. If it is forgotten, nothing breaks; that database only keeps raising revisions without need.
+- Verdict changes to: no change
+
+## New entries
+### R3-T02-1 The values `reading` and `without` in the test of all read addresses
+- Verdict: delete now
+- Merged from: P26-5
+- What it is, and which older thing it serves: a test calls every GET address of the API and fills each parameter from a small table. Two rows of the table belong to parameters of the shelf address (`/api/shelf`, "Continue reading"), a feature that is gone.
+- Places:
+  - `test/served-reads.ts:38-39` (`SEEDED.reading`, `SEEDED.without`): delete both lines. The other five keys stay.
+- Proof: `SEEDED` is read only by the name of a parameter (`test/served-reads.ts:94`, `:104`), and the names come from the served API document. Ran: a print of all names in that document gives the query parameters `q`, `topic`, `tag`, `source`, `view`, `url`, `sort`, `cursor` and the path parameters `id` and `name`. Without the two lines, typecheck and `test/served-reads.test.ts` pass. a9df2f67 (#1402, 28 December 2026) added the lines for `src/features/item/http/shelf-routes.ts:37-38`. 0bc2eac0 (#1440, 30 December 2026) deleted that file.
+- What you tried to save it: an address that is served only on one target or only in the demo could use the names. A search for both words in `src/http` and in all `src/**/http` files finds them only in sentences, never as a parameter.
+- Must keep working, and how to check it: `node_modules/.bin/vitest run test/served-reads.test.ts`
+- Step first: none
+- Goes before or with: nothing. The key `name` stays also after T18-1 removes `/api/imports/{name}`, because `/api/files/items/{id}/{name}` uses it.
+- Rough lines that go: 2
+
+### R3-T02-2 The test that a search part without folded text is refused
+- Verdict: stays
+- Merged from: P25-6
+- What it is, and which older thing it serves: the test tries to store a search part whose folded text (the simplified copy that a search reads) is empty (`null`), and expects a refusal. Until 28 December 2026 the column could be null for rows that an older build had written. The finder asks if the test still serves that time.
+- Places: `test/search-chunks.test.ts:47-68`: nothing to do
+- Proof: the test checks a refusal of today's database: `folded` is NOT NULL (`src/core/schema/search-tables.ts:17`). It does not accept, convert or recognise the old form. If the rule were lost, an Item written without the folded text would not be found by a search, and nothing would say so. d912940c (#1400, 28 December 2026) brought the test in with the commit that ended the old form. The second half of the same test, that a stored part never changes, protects the search index.
+- What you tried to remove it: every writer of today gives the text (`src/features/item/core/search.ts`, `search-highlights.ts`, `search-rebuilt.ts`), so only the test sends null. That makes it a test of a guard, not support for an older build. Whether such a test is worth its lines is a question of test policy (`docs/testing.md:7`), not of this work.
+- Step first: none
+- Rough lines that go: 0

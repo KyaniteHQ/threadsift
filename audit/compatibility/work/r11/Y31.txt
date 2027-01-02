@@ -1,0 +1,112 @@
+# Share Y31
+
+### Y31-1 Lookup of YouTube Items stored under an older address form
+- Kind: removal
+- What / which older thing it serves: The lookup by web address also searches for "every stored spelling" of a YouTube address and takes the oldest. It serves Items saved before commit 72853412 (#899, 1 December 2026), when one video could be stored under several addresses, and a few saved before 8e9fe1cb (#1424).
+- Places: in this share the sentence `docs/architecture/speed.md:35`. The code: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`), `src/core/kernel/link-naming.ts:22-92` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`), `:94` (`storedLink`), `:101-113` (`namingOf`, the list `addresses`), `:130-135` (`firstStored`, `namedItem`); callers `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`, `src/features/item/core/item-filters.ts:63,95`. Tests: `test/item-list-order.test.ts:122-142`, `test/kernel-reads.test.ts:238-280` (they insert the old rows by hand).
+- Proof: The message of 72853412 says "When only older spellings exist, reuse the lowest matching Item id" and "Keep stored keys and aliases intact". Today every new key comes from `parseLink`, which already turns each YouTube video address into `https://youtube.com/watch?v=<id>` (`links.ts:224-226`, `youtubeAddress`), so a plain equality on `items.normalized_url` finds it. A run of `parseLink` twice over 150,000 generated YouTube addresses with ordinary parameters gave the same key both times in every case. Exception: a malformed query with a stray `?` pair (such as `?list=PL&?`) can change again on a second pass. Pasting the same address still matches exactly; only pasting the stored key itself would miss. Other hosts never had this lookup, so it is not a purpose of it.
+- What stays: the exact lookup, and the separate path for short links (`kind: "alias"`, `item_aliases`).
+- Needs a step first: in each Instance, find Items whose `normalized_url` is a YouTube address and differs from `parseLink` of itself, and rewrite it. Where two Items then get the same address, the owner has to merge them first, because their Notes and Highlights must not be lost. Otherwise a new Paste of that video makes a second Item. An Export made before the conversion brings the old keys back.
+
+### Y31-2 `tidy` is sent to the bot under the name `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` for the installed bot skill, which answers `unsupported-kind` to a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), used in `src/features/ai/core/bot-task-send.ts:62` and `src/features/ai/core/ai-task-read.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; the kind list in `bot/skills/threadsift/SKILL.md:61`.
+- Proof: The doc gives the reason itself: "because its installed skill refuses a kind it does not know". No job kind `proposals` exists in the server any more; the word is only this alias. Roadmap item 3 plans the removal.
+- Needs a step first: yes. The skill in this repository does not know `tidy` either, so today's build still needs the alias. Add `tidy` to the skill, release it, and update the owner's Grok Bot. Then remove the alias.
+
+### Y31-3 Test that sends the removed Reddit thread form
+- Kind: removal
+- What / which older thing it serves: One case sends `content: ["[]"]` and `fill: true` for a Reddit link. That is the request of the older Extension that read Reddit threads.
+- Places: `test/extension-refusals.test.ts:56-63` and its expected value, the second `"failed"` at `:78`.
+- Proof: `SaveItemRequestSchema` (`src/core/contract/save-wire.ts:8-14`) has `content` as one text and no `fill`. 1a54df54 (#1438) removed both, and the changelog lists `fill` as gone. Today's Extension sends neither. The case now only shows that a list fails the schema. The server's refusal of invalid input stays: the schema still answers 400.
+- Related, outside this share: `test/batch.test.ts:197-198` also sends `content: ["{}"]` and `fill: true`, as invalid entries of a batch. The refusal of an invalid entry stays; the first entry (`"not a link"`) already shows it, and any made-up key would do for an unknown one.
+- Needs a step first: none
+
+### Y31-4 The coloured dot of a Tag, which is never shown
+- Kind: removal
+- What / which older thing it serves: Each Tag in the Reader draws a dot in a colour computed from its name, and a rule hides it. It is left from the look before 5218ebc4 (#1140).
+- Places: `web/src/reader/reader.css:244-246` (`.rd-filed .tag-dot { display: none }`); `web/src/reader/Tags.tsx:3,11,12` (`data-tag`, `tagHue`, `<i className="tag-dot" />`); the whole file `web/src/reader/tag-hue.ts`; `design/system/components.css:52` (`.tag-dot`); `design/system/tokens.css:9-10` (comment), `:48` (`--tag-c` only), `:86-94` (`[data-tag]`, `--tag`, `--tag-h`).
+- Proof: `Tags` is drawn in one place, inside `<p className="rd-filed">` (`ReaderDigest.tsx:25-27`), so the hiding rule always applies. No other rule shows `.tag-dot`, and nothing but `.tag-dot` reads `--tag`. Removing the chain changes no pixel. `--mark` (`tokens.css:30`) goes too: `.tag-dot` is its only user.
+- Needs a step first: none
+
+### Y31-5 Hash part of the route in the UI notes tool
+- Kind: removal
+- What / which older thing it serves: The toolbar keeps its notes by path plus `#` part. That fitted the time when a section of Settings had the address `/settings#<section>` (a2cc8b59, #888).
+- Places: `web/src/app/ui-notes.tsx:17` (`+ location.hash`) and `:27` (`useHashLocation`).
+- Proof: Sections of Settings are paths now (`settingPath`, `web/src/base/address.ts`), and `web/src` reads `location.hash` nowhere else. Agentation's README describes the option as meant for apps whose routes live in the fragment. The only `#` links left are in-page links in an Item's text, such as footnotes. There the option only splits the notes of one page. Without it the notes of a page stay together; `key={route}` keeps working with the path.
+- Needs a step first: none. Notes are kept for one launcher link and browser only.
+
+### Y31-6 API description that speaks of Grid cards
+- Kind: removal
+- What / which older thing it serves: The last sentence of the `highlightLine` description explains the gap on "Grid cards". The choice between List and Grid is gone.
+- Places: `src/core/contract/item-wire.ts:19`, the sentence "Grid cards share the title cell height, so a card with no Highlight can have space below its title beside a card with a Highlight."
+- Proof: It came with bd7db241 (#937) for the Grid layout. 5218ebc4 (#1140) removed that layout, and `CHANGELOG.md:84` says "the choice between List and Grid is gone". It is text in the API document, which no code reads, and a caller of the API can do nothing with it.
+- Needs a step first: none
+
+### Y31-7 Selector for a Note text right after a field
+- Kind: removal
+- What / which older thing it serves: `.reader .nt-field + .nt-text` gives space to a text that directly follows a Note field. No such markup exists.
+- Places: `web/src/reader/reader.css:902` (only this selector; `.reader .rd-h + .nt-text` on the next line is used by `PublicNote` in `ReaderMine.tsx`).
+- Proof: `.nt-field` is drawn by `NoteField` and by `PastedText.tsx:90`. What follows is `.nt-acts` (`NoteBox.tsx`, `PastedText.tsx`) or `.nt-msg` (`HighlightNote.tsx` through `Refusals`). The three places with `.nt-text` are a `blockquote` inside `.nt-newer`, a paragraph after `.rd-h`, and the note in the Highlight popover. Origin: 5218ebc4; I did not find a version that used it.
+- Needs a step first: none
+
+### Y31-8 Check that the ids of a mark are whole numbers
+- Kind: removal
+- What / which older thing it serves: `!ids.every((id) => Number.isInteger(id))` can never be true. I could not link it to an older version; it dates from cbe7e6f7 (#198).
+- Places: `web/src/reader/use-highlight-panel.ts:26`.
+- Proof: The ids are read back from `data-highlights`, which only `idsAttribute` writes (`highlight-marks.ts:69,122`), from `MarkSpan.id`, the numeric id of a stored Highlight. Even an empty attribute gives `[0]`, a whole number. The checks for `mark === null` and `key === undefined` stay, because the types need them.
+- Needs a step first: none
+
+### Y31-9 `-webkit-mask-image` beside `mask-image`
+- Kind: unsure
+- What / which older thing it serves: The prefixed line serves browsers without the plain property, as far as I know Chrome and Edge before version 120 (December 2023).
+- Places: `web/src/reader/reader.css:568`; the same pair in `web/src/reader/post-text.css:145`.
+- Proof: The product targets Baseline Widely available (`AGENTS.md:56`), which I believe has included the plain property since mid-2026; I did not look that up. The hand-written line is redundant in the production build in any case: Vite's default target here is `chrome111`, and Lightning CSS with that target adds the prefix by itself (tried with the repository's version 1.33.0). Unsure only because the built app still supports Chrome 111 through that default, so the owner may see the prefix as current support.
+- Needs a step first: none
+
+## Looked old but stays
+- `bot-verify-task.ts` (`sendVerificationDigest` with `holds` and `signal: null`) for the release wake: today's bot script looks for an update only through such a task. Roadmap item 3 replaces it with a ping after a bot release.
+- `bot-step.ts` `charge` and the state `reported`: a current answer of the bot (`task-error`) leads there.
+- `bot-task-kinds.ts:30` `purpose !== "work"`: today's `verify` and `release-wake` tasks.
+- `'v2.not-sealed-here'` in `test/github-answers.test.ts:335`: the tag `v2` (`sealed-secret.ts`) only lets a check refuse a mismatch.
+- `excerpt` and `description` in `ItemSchema`: the web app reads both for the text of a cover (`coverTextOf`, `ItemArt.tsx`).
+- `match` and `levels` as optional fields: present only in a search answer, and only for `invalid-effort`.
+- `next: null` in `item-search.ts:54`: a search has one page, and the list answer needs the field.
+- The index `library_changes_table_seq` and the table `restore_changes`: the change passes of Export and Restore read them.
+- `@supports (field-sizing: content)` in `reader.css`: I kept it as current browser support, because not every supported browser has the property.
+- `.reader .rd-note { font-style: normal }`: overrides the italic of `components.css:110`, which also applies outside the Reader.
+- `inputRevision: 1` in `bot-verify-task.ts:19`: the column is required, and the Digest path reads it (`ai-task-text.ts:22`).
+- "never from its sentence" in the title of `test/extension-refusals.test.ts:29`: states a rule that holds today.
+- "the check before an update" in `test/codex-surface.test.ts:63`: `codex-check.ts` is a current step for a new Codex version (`docs/guides/providers.md:89`).
+
+## Files
+- `web/src/base/clear-on-escape.ts`: read
+- `web/src/app/ui-notes.tsx`: read
+- `test/item-note-format.test.ts`: read
+- `test/codex-surface.test.ts`: read
+- `test/x-lease-apply.ts`: read
+- `web/src/settings/use-ai-form.ts`: read
+- `web/src/reader/reader.css`: read
+- `web/src/base/plural.ts`: read
+- `tools/checks/check-screens.ts`: read
+- `test/github-answers.test.ts`: read
+- `src/features/item/core/item-search.ts`: read
+- `src/features/item/core/search-rebuilt.ts`: read
+- `src/features/ai/core/bot-step.ts`: read
+- `test/highlights-paging.test.ts`: read
+- `.claude/skills/codebase-design/LICENSE`: read
+- `src/features/x/core/x-service-trouble.ts`: read
+- `web/src/library/RowMatch.tsx`: read
+- `src/core/kernel/sql-expressions.ts`: read
+- `web/src/highlights/HighlightGroups.tsx`: read
+- `docs/architecture/speed.md`: read
+- `src/core/schema/library-change-tables.ts`: read
+- `src/core/contract/item-wire.ts`: read
+- `test/extension-refusals.test.ts`: read
+- `test/node-files-page.test.ts`: read
+- `src/features/ai/core/bot-verify-task.ts`: read
+- `web/src/base/unavailable.ts`: read
+- `src/targets/node/cli-process.ts`: read
+- `web/src/reader/use-highlight-panel.ts`: read
+- `src/features/ai/core/bot-task-kinds.ts`: read

@@ -1,0 +1,106 @@
+# Y01
+
+### Y01-1 Named import cursors (`imports` table, `GET /api/imports/{name}`, batch field `import`)
+- Kind: removal
+- What / which older thing it serves: A caller stores a short text under a free name with a batch and reads it back. Only an older Threadsift bot did that (`body["import"] = {"name": mode, "cursor": ids[0]}`); today's bot keeps its position in the bookmark window.
+- Places: in the share `src/features/paste/http/import-route.ts:11-40` (whole file); chain: `src/core/contract/import-contract.ts:5-38,64,68-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, both import schemas, `ImportStateSchema` and types), `src/features/paste/core/import-cursor.ts` (whole file), `src/core/contract/batch-wire.ts:4,17` and the `import` field of the answer, `src/features/paste/core/batch-paste.ts:266-300` (`cursor`, `saveImport`, `import: null`), `src/features/paste/http/batch-routes.ts` (description, `field: "import"`, "the import cursor stays" twice), `src/core/schema/import-tables.ts:7-11` (`imports`), `src/features/backup/core/backup-tables.ts:151-156`, `docs/architecture/export-backup-and-restore.md:44` ("the import cursor"), tests `test/batch.test.ts:26-31`, `test/restoring.test.ts:41-44`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`, `test/token-budget.test.ts:82,113`, `test/token-scopes.test.ts:183`, `test/restore-limits.test.ts:100-126`, `test/restore-row-rules.test.ts:85`, `test/table-rows.ts:137`, `test/waiting-links.test.ts:548`.
+- Proof: The bot's last write of `import` was removed in d912940c (28 December 2026, "drop support for older builds"). Today `bot/scripts/threadsift.sh:35-37` uses only `/api/imports/x-bookmarks-marker` and sends no `import` with a batch. The web app sends `batchOf(links)` without it (`web/src/paste/batch-api.ts`), and the Extension sends no batch. `skills/threadsift-api/SKILL.md:52-60` explains the batch without the field. The read route is outside `/api/v1`. The bookmark window has its own table and route (`bookmark-window-route.ts`, `bookmark_window`) and stays.
+- Weak point for the next step: the batch description in `/api/v1/openapi.json` offers `import` to any agent, so a script of the owner could use it. Nothing in the repository does. Without the field the strict request schema answers 400 to a caller that sends it.
+- Needs a step first: update the Grok Bot to a release after d912940c, and check that no script of his own sends `import`. A zip exported before has an `imports` table, so take a new Export afterwards.
+
+### Y01-2 Reserved name `x-bookmarks-marker` in `ImportNameSchema`
+- Kind: removal
+- What / which older thing it serves: The refusal "This name is reserved for the bookmark window" keeps a named cursor from taking the name under which the bookmark marker was once stored in the same table.
+- Places: `src/core/contract/import-contract.ts:17-19`; it also guards the `name` parameter at `src/features/paste/http/import-route.ts:20`.
+- Proof: Since b18827cf the window has a table of its own, so a cursor of that name could not overwrite it. It goes with Y01-1. Only if Y01-1 is rejected does a small use remain: the window route answers that path first, so a cursor of that name could not be read back.
+- Needs a step first: none beyond Y01-1
+
+### Y01-3 "removed" and "from a bot" in the texts for dropped comments
+- Kind: removal (of these words, not of the texts)
+- What / which older thing it serves: Two texts explain comments that the Reddit thread reader dropped: bodies `[deleted]` and `[removed]`, and the account AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`), `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`, used at `web/src/reader/reader-sections.ts:75`), and the reply by "AutoModerator" in `test/x-thread-fixtures.ts:59-63`, which is an ordinary reply now.
+- Proof: 1a54df54 removed `isRemovedBody` and `BOT_ACCOUNTS` from `src/features/source/core/comment-filter.ts`. The only writer of `eligible` for a comment is `src/features/source/core/thread-parse.ts:50`, and `isPlainCodeDrop` is true only for an empty body or a short agreement. A reply that X removed is deleted or withdrawn and does not get this reason. Keep "empty" and "only a short agreement": an X reply with only a picture, or "+1", still gets the stub.
+- Needs a step first: saved Reddit threads in his library still hold comments dropped for the two old reasons. Delete or convert those Items first, or accept that their stubs then name the wrong reason.
+
+### Y01-4 `content_scripts` in the Extension's required origins
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` also collects the `matches` of the manifest's content scripts. This is a dead path: the manifest has none.
+- Places: `extension/lib/access.ts:14` (schema field) and `:18,:22` (`scripts`, the `flatMap`).
+- Proof: `extension/wxt.config.ts:46-58` declares no content script, and `extension/entrypoints/` holds only background, capture, options and popup. `capture.ts` is injected with `scripting.executeScript` (`extension/lib/save.ts:34`). `defineContentScript` never appeared in the history of `extension/`. Keep the `host_permissions` half: the package check adds that key to a copy of the manifest (`tools/extension-chrome-save.ts:52`), and without the exception the Save there would try to remove a required host and show another text than the one it expects.
+- Needs a step first: none
+
+### Y01-5 A parent for a "more" row
+- Kind: removal
+- What / which older thing it serves: Saved Reddit threads had "more replies" rows under a comment. An X thread has at most one such row, at the end of the top level.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`), `:126` (`parentId` and `depth` of a "more" node), `src/core/contract/comment-node.ts:25` (`...Place`). Found through `STUB_TEXTS.more` (`src/core/contract/reader-text.ts:15`), which stays.
+- Proof: `moreNode(position)` (`src/features/source/core/thread-rows.ts:16-30`) is the only maker of the row and always sets `parentId: null` and `depth: 0`. 1a54df54 removed the form with a parent and a depth (`MoreEntry`). So the second half of the condition is never asked for a row of today's build.
+- Needs a step first: delete or convert saved Reddit threads that hold such rows. Otherwise a "more" row whose parent is hidden would be shown.
+
+### Y01-6 Second check of the saved Grok Bot address (`refused` of `connectionOf`)
+- Kind: unsure
+- What / which older thing it serves: Before each use the saved webhook address is checked again with the rule that the save already applied. Only an address saved under another rule, or changed in the database by hand, can fail it.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` and the mapping at `:46` (`unreadyAsSave`), `src/core/contract/grok-bot-contract.ts:158` (`"refused"` in `GROK_BOT_UNREADY`).
+- Proof: `GrokBotInputSchema` (`grok-bot-contract.ts:43-46`) refuses the same addresses with the same function, `saveGrokBot` is the only writer of `grok_bot_settings` and stores the `href` of an accepted address, and a Restore does not fill the table (`test/backup-tables.test.ts:45` lists it as secret). Unsure because it is a refusal of bad input, not support for an old form, so the brief may keep it. Without it, the network layer still refuses a private host (`src/core/kernel/public-host.ts`). The result `refused` of a test or a send stays in any case, because the network layer gives it too.
+- Needs a step first: save the Grok Bot address once again in Settings
+
+### Y01-7 Extension cleans up host access on `onInstalled`
+- Kind: unsure
+- What / which older thing it serves: The Extension gives back hosts it no longer needs when it is installed or updated. 1a54df54 relies on this to drop the reddit.com access of an older Extension ("gives back what it holds when it updates").
+- Places: `extension/entrypoints/background.ts:14-16`, which calls `reconcileAccess` of `extension/lib/access.ts:61`.
+- Proof: The listener is older than that use (12ade1e9) and also repairs a Save of today's build that was cut short between the grant and the message. `onStartup` (`background.ts:11-13`) and the next Save repair the same case, so without `onInstalled` the extra host stays only until the next browser start. Whether that gap matters is the owner's choice. `reconcileAccess` itself, `onStartup` and the call in `extension/lib/change.ts` stay.
+- Needs a step first: update the installed Extension and start the browser once, so the old reddit.com access is gone
+
+## Looked old but stays
+- `Containerfile:26` `ln -s /data /app/.data`: an empty `DATA_DIR=` today falls back to `.data`, and the link keeps it on the volume (7451bfcd).
+- `.agents/resume:23-25` the 1 MiB file in `/dev/shm`: it keeps tests off a `/dev/shm` that forbids running scripts (`docs/architecture/development-environment.md:75`).
+- `extension/lib/access.ts:13` `host_permissions`: needed by the package check, see Y01-4.
+- `src/features/source/core/comment-filter.ts` empty body and short agreement: X replies reach both.
+- `src/core/contract/reader-text.ts:20-27` `reddit-post`, `reddit-comment`, and `u/` in `handleOf`: a Reddit link is a current source with an author, and the owner can paste its text.
+- `src/features/backup/core/export-slice.ts:49-63` the empty stream name and the null cursor: the start of every Export and of every table.
+- `src/core/digest-state/tidying-rows.ts:11,41-46` undone runs kept after 7 days: the next Tidying reads the last three.
+- `src/features/github/core/github-credential.ts` `unreadable`: the sealing secret can change today.
+- `src/core/compose/guarded-delete.ts` `too early`, `too late`, library and session checks: clock skew, a second tab and a Restore of the same build.
+- `design/system/tokens.css:21-22,70` `--vh` set by a host: `tools/screenshots/measure.ts:29` sets it.
+- `design/system/tokens.css:122` the `--bp-*` values: `web/src/app/bands.ts:12` reads them by a built name.
+- `test/provider-change-reopens.test.ts` "old login", "old Provider": a change of Provider during a running job.
+
+## Files
+- ~/.cache/threadsift-compat/src/design/system/faces/cutive.css: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-view.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-credential.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Mark.tsx: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/child-process.case.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/comment-filter.ts: read
+- ~/.cache/threadsift-compat/src/test/list-filters-and-counts.test.ts: read
+- ~/.cache/threadsift-compat/src/smoke/smoke.spec.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/library.css: read
+- ~/.cache/threadsift-compat/src/design/system/tokens.css: read
+- ~/.cache/threadsift-compat/src/src/core/compose/guarded-delete.ts: read
+- ~/.cache/threadsift-compat/src/Containerfile: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/import-route.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/use-bot-token.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/image-rules.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/caller.ts: read
+- ~/.cache/threadsift-compat/src/test/cli-process-ends.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-stored.ts: read
+- ~/.cache/threadsift-compat/src/test/deleting-page.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/tidying-rows.ts: read
+- ~/.cache/threadsift-compat/src/src/http/item-view.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/http/correction-route.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-slice.ts: read
+- ~/.cache/threadsift-compat/src/test/provider-change-reopens.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/reader-text.ts: read
+- ~/.cache/threadsift-compat/src/test/x-check-charge.test.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/access.ts: read
+- ~/.cache/threadsift-compat/src/smoke/delete-flow.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/PagesMenu.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-reply-repeat.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-arrival-focus.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/lazy-pages.tsx: read
+- ~/.cache/threadsift-compat/src/test/library-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-focus-moved.ts: read
+- ~/.cache/threadsift-compat/src/test/reader-text.test.ts: read
+- ~/.cache/threadsift-compat/src/.agents/resume: read
+- ~/.cache/threadsift-compat/src/test/fetcher-record.ts: read
+- ~/.cache/threadsift-compat/src/test/check-writes-guards.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ready.ts: read

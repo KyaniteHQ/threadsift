@@ -1,0 +1,58 @@
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# T27, hunt round 4
+
+Checked against the code at d87f10a4. R4-T27-1 was applied in a throwaway copy, which is deleted again. The rest was settled by reading, by the history and by the public source of the Impeccable plugin.
+
+## Covered
+- P19-16 -> T27-1 (all places and the same step first)
+- P33-1 -> T27-10 (part a)
+- P34-9 -> T27-1 (all places and the same step first)
+- P36-5 -> T27-1 (all places and the same step first)
+
+Not covered, handled below: P12-4 (R4-T27-1), H07-11 (R4-T27-2), U6-46 (R4-T27-3).
+
+## Changes to known entries
+None.
+
+## New entries
+### R4-T27-1 The case of a missing X API token while post ids are uploaded
+- Verdict: delete now
+- Merged from: P12-4
+- What it is, and which older thing it serves: `uploadedBatch` sends the ids of stored posts to X for the Daily check. It returns without a word when the batch has no X API token. No caller can pass such a batch. It is dead code; no older version is behind it.
+- Places, both in `src/features/x/core/x-check-end.ts`:
+  - `:70` (parameter `batch` of `uploadedBatch`): `Readonly<Batch>` becomes `Readonly<OpenBatch>`
+  - `:76` (`if (token === null) return;`), with the empty line after it: delete
+  - Stays: the same test in `cancelledQuietly` (`:21`) and in `endedBatch` (`:53`), and `token: string | null` in `Batch` (`:13`)
+- Proof: `uploadedBatch` has two callers, `openedBatch` (`src/features/x/core/x-check-batch.ts:57`) and `uploadedAgain` (`src/features/x/core/x-check-step.ts:107`). Both hold an `OpenBatch`, whose token is a string. In the second case `steppedBatch` has already returned when the token is null. The line came with 337c131f (#963, 2026-12-06). 6c6e1ca7 (#1342, 2026-12-27) gave the batch with a token its own type `OpenBatch`, but did not use it here.
+- What you tried to save it:
+  - The owner removes the token while a check runs: the batch keeps the token that was read at the start of the step, so it does not become null here. X then refuses the call, and that refusal is handled below the line.
+  - The token is gone at the next step: `steppedBatch` ends a job that is past its deadline through `failedBatchJob` and otherwise returns. That path reaches `cancelledQuietly` and `endedBatch` without a token, so their tests stay.
+- Must keep working, and how to check it: the Daily check uploads its ids and ends with a reason when X refuses. With the change, `pnpm run typecheck`, Oxlint on `src/features/x` and ten test files for the X checks passed (45 tests, among them `test/x-daily-check.test.ts`, `test/x-check-wire.test.ts` and `test/x-check-charge.test.ts`).
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R4-T27-2 `.gitignore` exceptions for two Impeccable files that are not there
+- Verdict: stays
+- Merged from: H07-11
+- What it is, and which older thing it serves: `.gitignore` ignores the folders `.impeccable/live/` and `.impeccable/critique/`, but not the two files in them that belong in Git. Neither file exists in the repository, and none ever did. They serve no older thing.
+- Places: `.gitignore:14` (`!.impeccable/live/config.json`) and `.gitignore:16` (`!.impeccable/critique/ignore.md`): keep
+- Proof: the plugin is switched on (`.claude/settings.json:22`), and `AGENTS.md:56` names its `live` mode. The plugin's public source on its main branch today still uses both files. Its contract (`docs/CLI-CONTRACT.md`) lists `.impeccable/live/config.json` as written at the first setup of `live`. Its `critique` instructions read `.impeccable/critique/ignore.md`. Its `init` instructions, in the last copy that this repository held, tell the user to commit both.
+- What you tried to save it: the concrete case is the first use of `live` here. It writes the settings file, and without the exception Git would hide it, so another checkout would not get it.
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T27-3 The warning about the script once stored in the Amp settings
+- Verdict: delete after a step
+- Merged from: U6-46
+- What it is, and which older thing it serves: a doc sentence tells the reader to leave the pre-setup script in the Amp project settings empty, "because the one stored there overwrote `.agents/resume`". It speaks of one script, from the time before the repository held the setup of an Amp machine.
+- Places:
+  - `docs/architecture/development-environment.md:74`: delete the sentence "Leave the pre-setup script in the Amp project settings empty, because the one stored there overwrote `.agents/resume`." The rest of the paragraph stays.
+- Proof: 0aa6acf4 (#1134, 2026-12-22) moved the stored script into `.agents/setup` and `.agents/resume`. Its message says to clear the stored one "just before this merges", because it would overwrite the tracked `.agents/resume`. A search for "pre-setup" finds no other place, and no script or check reads that setting.
+- What you tried to save it: the finder would keep the advice and delete only its reason. But the advice has no other reason: a new pre-setup script does no harm unless it writes `.agents/resume`, as the old one did. That `.agents/setup` and `.agents/resume` prepare the machine is said in the sentence before, which stays.
+- Must keep working, and how to check it: a new Amp machine starts with the devenv environment. `pnpm run check:doc-refs`
+- Step first: open the Amp project settings and check that the pre-setup script is empty. If it is not, clear it. The repository cannot show this.
+- Goes before or with: nothing. T27-1 changes line 65 of the same file.
+- Rough lines that go: 1 sentence

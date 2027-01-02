@@ -1,0 +1,100 @@
+# S49: tests from item-list-order to library-hold, and what they keep alive
+
+### S49-1 Lookup of Items that stand under an older spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` and `matchingAddresses` scan for Items whose `normalized_url` is not what `parseLink` gives today (`https://m.youtube.com/watch?v=ID`, the same with more parameters, `/watch` with other parameters). They were added for Items saved before the YouTube rules existed ("When only older spellings exist, reuse the …"). Every paste, page save, batch, budget check and `?url=` filter pays for it on a YouTube address.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`.
+  - `src/core/kernel/link-naming.ts:20` alias `held`, `:22-43` `storedAddressesRead` / `storedAddresses`, `:45-83` `StoredKeys` / `matchingAddresses`, `:85-92` `addressesOf`, `:94-99` `storedLink`, `:101-114` the `addresses` of `namingOf`, `:14` the field in `Naming`, `:130-135` `firstStored`.
+  - Callers that become an exact match on `items.normalizedUrl`: `src/features/paste/core/links-held.ts:21-41` (keep the read, lose the "best" mapping), `src/features/paste/core/save-link.ts:98,242` and `src/features/paste/core/page-save.ts:68` (`parseLink`), `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`.
+  - `src/features/paste/core/page-save.ts:71`: with `parseLink` the `link.normalizedUrl` half repeats what `pageLinkRefusal` at `:38` tests; the `originalUrl` half stays.
+  - Docs: `docs/architecture/speed.md:35` ("passes every stored spelling of the address, best first").
+  - Tests: `test/kernel-reads.test.ts:238-277` (whole describe "the Item that an address names"; the `parseLink` assertion at `:259-263` is also in `test/link-identity.test.ts:38`), `test/item-list-order.test.ts:122-142` (two Items for one address).
+  - Stays: `namingOf` / `namedItem` for short links (`kind: "alias"`), `aliasedItemsRead`, and `YOUTUBE_HOSTS`, `youtubeAddress`, `videoId`.
+- Proof: `items.normalized_url` is written from `parseLink(...).normalizedUrl`, from `storedLink` (that value or one already stored), or by a Restore that copies an Export. So a second spelling can arise only if `parseLink` changes its own output. I ran `parseLink(parseLink(u)) === parseLink(u)` over 370,440 built YouTube addresses and 800,000 random queries: neither spelling in the tests can come out of it, and every address that failed held a doubled question mark (for example a paste of `https://m.youtube.com/watch???v=ID` is stored as `/watch??v=ID`). History: brought in by 72853412 (2026-12-01, #899) for older spellings; d912940c (2026-12-28, #1400) dropped the `youtu.be`, Spotify and GitHub forms and kept this one only because "a Paste can store the mobile address" through `watch?t=1&?v=ID`; 8e9fe1cb (2026-12-29, #1424) fixed exactly that paste, turned the assertion round and left the lookup.
+- Must keep working: one Item per video across `youtu.be`, `m.`, `www.` and `watch` with extra parameters (done by `parseLink`, `test/link-identity.test.ts`); short links through `item_aliases`; the unique key on `normalized_url`. The only thing today's build loses: a pasted YouTube address with a doubled `?` and its clean form could become two Items, and such an Item is not found by `?url=` with its own stored address. To close that too, let `youtubeAddress` strip leading `?` from each pair, so its output reads as itself.
+- Needs a step first: yes, stored data. Rewrite each old `normalized_url` to `parseLink` of it, and merge by hand where the new value already exists. Otherwise a paste of a video saved long ago makes a second Item. Read-only check: `select id, normalized_url from items where normalized_url like 'https://youtu.be/%' or normalized_url like 'https://m.youtube.com/watch%' or (normalized_url like 'https://youtube.com/watch?%' and (normalized_url not like 'https://youtube.com/watch?v=%' or normalized_url like '%&%'));` An exact check runs `parseLink` over every `normalized_url` and lists those that change; that also shows old GitHub and Spotify forms, which today's lookup already misses. An Export taken before the rewrite brings old spellings back.
+- Confidence: high that it serves old rows; medium that he wants no replacement for the doubled `?`
+
+### S49-2 The `reddit` branch of the check on `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, which no build has written since 1a54df54.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json` (`thread_comments_source_check`). Compare `threads_source_check` in the same file at `:33`, which already allows `x` only.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), so the column's own type excludes `reddit`. The only writers are `commentInsert` (`src/features/item/core/thread-store.ts:103`), called for X threads, and Restore. 1a54df54 (2026-12-30, #1438) ended the reading of Reddit threads; 71e9f1fc (2026-12-30, #1441) deleted the rows (`migrations/0002_one_digest.sql:153`), rebuilt `threads` with the narrow check, and wrote the literal list here because it did not rebuild `thread_comments`.
+- Must keep working: the check for `x`. It then also refuses a forged Export with Reddit comments, which today's check admits.
+- Needs a step first: the change needs a table rebuild, so do it in the one new baseline (roadmap item 1). Check: `select count(*) from thread_comments where source <> 'x';` is 0 once `0002_one_digest.sql` ran.
+- Confidence: high
+
+### S49-3 The column `source` on `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: it told Reddit threads from X threads. It now holds `x` in every row.
+- Places: `src/core/schema/thread-tables.ts:13,17,23,29-33,41,59-63`; `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14,16`; `Owner.source` and its writes in `src/features/item/core/thread-store.ts:5,45,52,62,90,108`; the always-true filters `source = 'x'` in `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; `src/features/backup/core/backup-tables.ts:36,41`; the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`, `migrations/0000_library.sql:59`), whose use is to be the target of the two foreign keys; tests that insert the column: `test/item-saved-rules.test.ts:48`, `test/item-withdraw-neighbour.test.ts:35-37`, `test/item-reads-neighbour.test.ts:27-29`, `test/bot-kinds-apply.test.ts:116`, `test/table-rows.ts`.
+- Proof: grep for `threads.source` and `threadComments.source` finds only the three filters above. The one current effect is the foreign key `(item_id, source)` to `items(id, source)` together with the check: the database refuses a thread on an Item that is not from X, also one from a forged Export. A plain foreign key on `item_id` loses only that refusal.
+- Must keep working: deletion of a thread with its Item (cascade); a Restore that refuses a thread on another kind of Item, if he wants that guard (it could be a rule in `restore-rules.ts`).
+- Needs a step first: part of the one new baseline. The three filters can go now, once S49-2 holds.
+- Confidence: high for the three filters; medium for the column. Settled by whether the "thread belongs to an X Item" guard is wanted.
+
+### S49-4 Drawing a comment that is not from X
+- Kind: removal
+- What / which older thing it serves: the comments of saved Reddit threads in the Reader and in the note files of an Export.
+- Places:
+  - `web/src/reader/KeptComment.tsx:91-92,95,103-107`: the prop `source`, the tests on it and `<span className="cm-author">` with `handleOf` (import `:6`, and `Item` at `:5`).
+  - `web/src/reader/Comments.tsx:28,31,44,47,51,58,67,69,100,113,117,161`: `source` handed down only for that.
+  - `web/src/reader/reader.css:534` `.cm-author`.
+  - `src/features/item-note/core/item-note.ts:119,131,141,148,171`: the parameter `source` of `commentLines` and `commentSection`; the handle of a comment is always the X form.
+  - Test: `test/item-note-format.test.ts:60,125-136`, a Reddit Item with comments (`u/someone`), which no build can save.
+- Proof: comments come only from `thread_comments`, whose rows belong to X Items (S49-2, S49-3), so `source` is always `x` here. The branch dates from the time of Reddit threads; 7112e979 (2026-12-04, #930) set X apart, 1a54df54 (#1438) and 71e9f1fc (#1441) ended the other side.
+- Must keep working: the label for a comment by the author of the post (`cm-by`); `handleOf` with `reddit` for the author of an Item (`web/src/store/kept-strip.ts:14,37`); a Reddit Item with a text that the owner pasted, so `SECTION_TITLES` keeps its two Reddit entries.
+- Needs a step first: none beyond `0002_one_digest.sql`. Check as in S49-2.
+- Confidence: high
+
+### S49-5 Text and tests for a Restore that an update interrupts
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that one build started and a build with another migration or record layout meets half-way. Within one build the migration and the manifest cannot change after the first unit.
+- Places: `web/src/settings/restore-text.ts:132-136,139-143` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD` and their cases); `src/features/backup/core/restore-phase.ts:14-23,37-48` (`afterRelease`) and `src/features/backup/core/restore-check-unit.ts:101-120` (`verifiedRelease`), the turning of these two refusals into an end of the run in phases after the check; tests `test/restore-steps.test.ts:85-108` (the two that insert `9999_newer.sql`), `test/restore-object-recovery.test.ts:72-75`, `test/restore-holding.test.ts:10-22`; the staged failure in `test/library-hold.test.ts:31` and `test/restore-fixtures.ts:211`, which can take another code; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: `other-release` compares the manifest with the applied migrations, which the check phase already did for the same zip. In a later phase it can fail only after a new migration was applied; `other-build` only after a new build.
+- Must keep working: the refusal of a zip of another release or layout in the check phase, with its texts at `restore-text.ts:105-109`; reading the manifest in later phases, which need its entries (`tablesUnit`, `filesUnit`, `finishUnit`); the hold of a library after any Restore that failed once it wrote.
+- Needs a step first: rule for him: finish or cancel a Restore before each update. Check: `select id, state, phase from restores where state in ('uploading','running','paused','cancelling','cancel-failed');` is empty.
+- What he loses: a safe stop. Without it an update during a Restore ends in a generic failed step, or writes rows of the old layout into the new schema. The check itself only refuses, so keeping it all is a fair choice.
+- Confidence: medium; settled by whether "refuse a mismatch" covers the re-check in later phases
+
+## Looked old but stays
+- `test/item-list-order.test.ts:101-120`: a cursor of another sort order gets 400; today's list can be asked again in another order.
+- `test/item-list-order.test.ts:69-72`: `counts` is absent on later pages by design, not for an older reader.
+- `test/item-note-format.test.ts` Reddit `community` and `Original post`: a Reddit link still gets its community from the embed service, and the owner can paste its text (`src/features/item/core/pasted-text.ts:91`).
+- `test/item-opened.test.ts`: `opened`, the library header (412) and the 503 during a Restore are current; the 412 guards a stale tab after a Restore.
+- `test/item-views.test.ts` `DEFAULT_VIEW` "all": agents call `/api/v1/items` without `view`. The 400 for `view=read` only tests refusal of an unknown value.
+- `test/item-planner.test.ts`, `test/item-polling.test.ts`, `test/kept-globals.ts`, `test/library-frame.ts`: nothing of an older form.
+- `test/item-saved-rules.test.ts` `post_text` beside `post_text_key`: a long text goes to a file and a short one into the row (`post-text-files.ts:21-28`).
+- `test/item-saved-rules.test.ts` `rate-limited`: `src/features/fetch/core/fetch-settle.ts:9` sets it for a service that stays limited.
+- `test/item-reads-neighbour.test.ts`, `test/item-withdraw-neighbour.test.ts` threads of generation -1, `olderThreads`, `older`: the thread that a stored Digest covers is kept beside a newer read until the next Digest (`thread-generation.ts`).
+- `src/features/paste/core/item-held.ts:22-28` `holdsShortAddress`: the saved `original_url` of an Item can be long today, because it keeps the address as first pasted.
+- `test/job-claims.test.ts`, `test/job-endings.test.ts`: lost claims, lost attempts and `stale_requeues` come from crashes, restarts and texts that change during a run of the same build.
+- `test/kernel-reads.test.ts:200-214`: the three date forms in `Retry-After` are the HTTP standard, sent by outside sites.
+- `test/library-change-triggers.test.ts`: `library_changes` serves an Export while the library changes; `jobs` and `pending_pages` log there because an Item's record carries what they hold; the revision triggers serve the conflict check of the Reader and API.
+- `digests.id` in the same test: Related Items, made pictures and tidying use it to see that a Digest was replaced (`related-input.ts:64`, `made-picture.ts:125`, `tidying-rows.ts:88`).
+- `test/library-hold.test.ts`: the hold after a Restore that failed once it wrote, and the new library name, are current (S49-5 is only about the staged code `other-release`).
+- `test/library-fixtures.ts`, `test/job-fixtures.ts`: every export has a user in `test/`.
+
+## Files
+- test/item-list-order.test.ts: read
+- test/item-note-format.test.ts: read
+- test/item-opened.test.ts: read
+- test/item-planner.test.ts: read
+- test/item-polling.test.ts: read
+- test/item-reads-neighbour.test.ts: read
+- test/item-saved-rules.test.ts: read
+- test/item-views.test.ts: read
+- test/item-withdraw-neighbour.test.ts: read
+- test/item-writers-neighbour.test.ts: read
+- test/job-claims.test.ts: read
+- test/job-endings.test.ts: read
+- test/job-fixtures.ts: read
+- test/job-queue-calls.test.ts: read
+- test/joined-post.test.ts: read
+- test/kept-globals.ts: read
+- test/kernel-reads.test.ts: read
+- test/library-change-triggers.test.ts: read
+- test/library-fixtures.ts: read
+- test/library-frame.ts: read
+- test/library-hold.test.ts: read

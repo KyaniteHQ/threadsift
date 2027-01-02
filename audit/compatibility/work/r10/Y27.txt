@@ -1,0 +1,103 @@
+# Y27: candidates
+
+### Y27-1 The bot name `proposals` for a Tidying
+- Kind: removal
+- What / which older thing it serves: a job of kind `tidy` is sent to the Grok Bot and read by it as `proposals`, only because the skill of the installed Bot refuses a kind it does not know.
+- Places: `test/bot-kinds-apply.test.ts:27` (title "under the name its installed skill knows") and `:36-38` (the read and the assertion `"proposals"`). What they keep alive: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`, used at `src/features/ai/core/bot-task-send.ts:62` and `src/features/ai/core/ai-task-read.ts:38`; `bot/skills/threadsift/SKILL.md:61`; `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: `botKindOf` and the stored task use `tidy`; only the two outgoing places rename it. The doc line gives the installed skill as the only reason, and roadmap item 3 plans to teach the skill `tidy` and drop `kindForBot`. The rest of the test (the answer is applied) tests current behaviour and stays.
+- Needs a step first: the skill in `bot/` has to name `tidy`, and the owner has to update his installed Bot to it.
+
+### Y27-2 `storedLook` turns an unknown stored choice into the default
+- Kind: removal
+- What / which older thing it serves: a row of `instance_look` whose value is no longer an option, such as the removed Styles `ink` and `reading-room`, is answered as the default.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `LOOK_SETTINGS[key].default` at `:61`), called only by `src/features/access/core/instance-look.ts:12`.
+- Proof: the only writers of `instance_look` are `initializedLook` and `writeLook`, and both routes accept only `LookValuesSchema`, a strict object of today's enums (`src/features/access/http/look-routes.ts:29,38`). A Restore does not write the table (`test/look-routes.test.ts`, "stay as they were through a Restore"; no mention of it in `src/features/backup`). So today's build cannot store an unknown value. Commit f2110d1e names the case: an Instance that saved a removed Style "shows Marker until the owner chooses another Style", and the row stays for a rollback. Without the branch `knownLook` can read the rows; it leaves an unknown value out.
+- Needs a step first: on each Instance choose a Style, Theme, width and image setting once, or delete rows of `instance_look` whose value is not in `LOOK_SETTINGS`. An unknown row that remains is read as "not set", and `initialize` does not overwrite it (`onConflictDoNothing`).
+
+### Y27-3 A Restore that fails with another release after it wrote records
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that an older build started and that a build with another migration or record layout picks up. It ends as `failed` but keeps holding the library until the owner cancels it.
+- Places: `test/restore-holding.test.ts:1-45` (the whole file; line 22 stages the state by SQL) and the parameters `"other-release"` and `wrote` of `holdLibrary` in `test/restore-fixtures.ts:208-216`. What the test keeps alive: `verifiedRelease` and its `refused` result (`src/features/backup/core/restore-check-unit.ts:102-120`, `restore-phase.ts:14-23`); the branch `failed and wrote = 1` of `HOLDS_LIBRARY` (`src/core/library-hold/restore-hold.ts:20`); `holdsLibrary` (`src/core/contract/restore-contract.ts:269`, `src/features/backup/core/restore-state.ts:176`, `web/src/settings/RestoreBlock.tsx:184`); `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD` and `heldRefusalLabel` (`web/src/settings/restore-text.ts:132-160,183`); the cases in `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming") and `test/restore-steps.test.ts` ("when an update runs in between"); "and checks this again before each unit" in `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: the move `refuse` has one source, `refusedUnit`, with two callers. `checkUnit` runs in the phase `check`, before any record is written, so there `wrote` is 0. `verifiedRelease` runs in the later phases and compares the same stored zip with the running migration and layout again; that answer changes only when another build took over in between. Both tests that reach it insert a row `9999_newer.sql` into `d1_migrations`. Commit 5de583c0 describes the case as "a Restore that a newer migration ended".
+- What stays: the first check in `checkUnit` still refuses a zip of another release or layout (`other-release`, `other-build`). The column `wrote` stays, because Cancel reads it (`restore-lifecycle.ts:177,186`, `restore-undo.ts:48`). The later phases still need the release they get from `zip.releaseFor`.
+- What he loses: protection when he updates during a running or paused Restore. The new build would then go on writing records of the old form.
+- Needs a step first: no Restore may be running, paused or `failed` with `wrote = 1` on any Instance; finish or cancel it before this update and before every later one.
+
+### Y27-4 The demo test stores an address with a name and password
+- Kind: removal
+- What / which older thing it serves: the test overwrites `items.original_url` with `https://alice:s3cret@...`, a form that only a build before a230d510 could store.
+- Places: `test/openapi.test.ts:65-66` (the `UPDATE`) and the part `s3cret` of the pattern at `:102`. The handle `db` itself stays, because `:77` uses it.
+- Proof: every writer drops the credentials: `src/features/item/core/item-insert.ts:31`, `src/features/paste/core/page-save.ts:70`, and a Restore refuses such a value (`src/features/backup/core/restore-cell-schemas.ts:53`). The test shows this itself at `:63`. Commit a230d510 says "Drop credentials from new Item addresses". The query `token=abc` is in the stored address without the `UPDATE`, so the test of the public view keeps its meaning. No product code goes: the two lines in `itemAddressFor` (`src/core/contract/link-place.ts:69`) also serve the owner path.
+- Needs a step first: none for the test. Rows of his own that still hold credentials are data to clean, not a reason for the test.
+
+### Y27-5 The formatter ignores `.claude/skills/**`
+- Kind: removal
+- What / which older thing it serves: the entry covered vendored skills with scripts and JSON files, such as `.claude/skills/impeccable/scripts/`, which are gone since 5a4f4fcb.
+- Places: `.oxfmtrc.json:5`, the pattern `.claude/skills/**`.
+- Proof: `git ls-files .claude/skills` lists only `.md` files, which `**/*.md` already ignores, and three files `LICENSE` without an extension. Commit 5a4f4fcb removed the scripts and the sibling entry `.agents/skills/impeccable/**`, but not this one. Not run: a format check without the pattern.
+- Needs a step first: none
+
+### Y27-6 The `kind` filter on the newest bot task of a job
+- Kind: unsure
+- What / which older thing it serves: `hasRunningTask` and `latestTaskTimedOut` ask for the kind `x_intake`, as if a fetch job could also own a bot task of another kind. No older form found that did.
+- Places: `src/features/ai/core/bot-task-rows.ts:37-47` (`kind`), passed from `src/features/x/core/x-intake-state.ts:8-14`.
+- Proof: both are called only for the job that reads an X post (`x-reader.ts:98`, `x-source-reader.ts:74`), and job ids are never reused. Bot tasks of a job start only in `bot-step.ts:62`. I did not prove that no other kind of task can start for a fetch job. The filter came with the refactor ebd81628, which names no older data.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/look-contract.ts:44` `knownLook` on a request that the schema already checked: it changes nothing at run time, but it drops `undefined` from the type (`exactOptionalPropertyTypes`), and the browser uses it on stored text.
+- `web/src/access/reset-code-memory.ts:29` `kept.length >= RESET_CODE_MIN`: no build stored a shorter code (same commit f9abb515), so it only refuses a damaged value in the tab's storage.
+- `src/features/x/core/x-thread.ts:143` `value.leftOut ?? 0`: the field is absent when nothing was left out (`x-author-thread.ts:187`).
+- `src/features/x/core/x-thread.ts:144` `post.replies === null`: the bot and a Paste may not know the count.
+- `src/features/item/core/text-compared.ts:78` `item.generation > 0`: a new Item has generation 0 until its first content.
+- `src/features/item/core/text-compared.ts:27` `held`: read by `src/features/item/core/fetch-content.ts:26`.
+- `src/features/ai/core/bot-task-rows.ts:31` the filter on `executor`: a job can also own tasks of executor `cli` when the Provider changes between two attempts.
+- `src/features/ai/core/bot-task-rows.ts:60` `jobId === null`: the verification and the release wake have no job.
+- `src/core/kernel/guards.ts:11` the optional `: SQLITE_...` ending: the error text differs between the two install targets.
+- `test/note-conflict.test.ts:56` "a page two revisions behind" and `test/highlight-note.test.ts` "an older note": stale tabs of the same build.
+- `test/opening-reads.test.ts:140` the session of another Library: a Restore or a reset while a tab is open.
+- `.oxfmtrc.json:5` `design/system/*.css`: matches five files that exist.
+- `design/system/styles/stroke-2.svg`: used by `design/system/styles/marker.css:160`.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRow.tsx`: read
+- `~/.cache/threadsift-compat/src/test/restore-holding.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/openapi.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetchers/flaky.mts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-thread.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/json-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/Tidied.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/japanese-line-breaks.json`: read
+- `~/.cache/threadsift-compat/src/test/opening-reads.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-inline-room.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-conflict.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-author-pictures.test.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-2.svg`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/clock.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-card-actions.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/sequence.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-verify-stored-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-page-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlight-note.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/vitest.config.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-intake-writes.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/look-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-kinds-apply.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/daily-copy-route.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reply-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetchers/private-host.mts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/guards.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-waiting-links.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/pasted-text-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/text-compared.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-prepare.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-prepare.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/screen-checks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-lookup.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-cli.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-rows.ts`: read
+- `~/.cache/threadsift-compat/src/.oxfmtrc.json`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-reader-wire.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/reset-code-memory.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-rows.ts`: read

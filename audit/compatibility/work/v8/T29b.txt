@@ -1,0 +1,66 @@
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Y09-6 -> T29-10 (lines 91 and 182 call the `reset` helper, whose new default `revokeTokens = false` covers them)
+- Y10-14 -> T29-3
+- Y10-15 -> T29-3
+- Y12-1 -> R5-T29-101 (lines 13 and 20 are the local uses that stay)
+- Y17-8 -> R5-T29-117 (stays, tidying; no new fact)
+- Y19-6 -> T29-11
+- Y19-7 -> T29-10
+- Y20-11 -> CHANGE R1-T29-2 in `k6/T23.md`
+- Y20-12 -> CHANGE R1-T29-2 in `k6/T29.md`
+- Y20-13 -> CHANGE R1-T29-2 in `v5/T29.md`
+- Y22-4 -> T29-4
+- Y23-8 -> CHANGE R1-T29-2 in `v5/T29.md`
+- Y24-10 -> R5-T29-202 (stays, tidying; no new fact)
+- Y31-13 -> R6-T29-101 (stays, tidying)
+- Y34-5 -> T29-10 (its doubt about a manual caller is answered there: no guide describes one, and the 400 spends no code)
+- Y34-14 -> CHANGE R1-T29-2 in `k6/T23.md`
+- Y38-7 -> CHANGE R1-T29-2 in `k6/T29.md`
+- Y39-3 -> CHANGE R1-T29-2 in `v5/T29.md`
+- Y41-4 -> CHANGE R1-T29-2 in `k6/T29.md`
+- Y43-5 -> T29-16 (stays: part of the documented answer of `GET /api/v1/items/{id}` for agents; line 3 is only the import of that field's schema)
+- Y44-2 -> R5-T29-107 (the same removal is also R5-T10-12)
+- Y44-4 -> CHANGE R1-T29-2 in `k6/T29.md`
+- Y46-5 -> R2-T29-2
+- Y48-5 -> T29-10
+- Y49-9 -> R5-T29-113 (stays, tidying; no new fact)
+- Y52-4 -> T29-4 (`AiView` and `AiSave` in `web/src/data/ai-api.ts` are inferred from the schema and need no edit)
+- Y53-7 -> R5-T29-201 (stays, tidying; no new fact)
+
+Y20-19 and Y45-14 are the two new entries below.
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T29-101 Early return for an API document without patterns
+- Class: B
+- Verdict: delete now
+- Merged from: Y20-19
+- What it is, and which older thing it serves: `servedDocument` returns early when no registered schema has a pattern. No Instance can be in that state. No older version is behind it; it came with 4cc5f0d4 (#677, 2026-11-20).
+- Places:
+  - `src/http/served-document.ts:124` (`if (sources.length === 0) return text;` in `servedDocument`): delete, with the blank line after it
+- Proof: the one product caller is `src/http/app.ts:41`, with the fully assembled app. `sourcesOf` reads all registered routes, also those outside `/api/v1/`, so neither the path filter nor the demo mode can empty the list. R5-T29-216 measured 11 pattern sources in normal and in demo mode. Routes are registered by code, not by stored data or requests.
+- What you tried to save it: the small synthetic apps of `test/declared-answers.test.ts` do reach the line, which is why R5-T29-216 said to keep it. They do not need it: without sources the expression becomes `"pattern":"()\/[dgimsuvy]+"`, which finds nothing in those documents, so the same text comes back. Tried in a copy without the line: typecheck, oxlint and oxfmt on the file, `declared-answers`, `openapi` and `served-routes` pass.
+- Must keep working, and how to check it: the flags after a pattern are still cut off in `/api/openapi.json`: the three test files above.
+- Step first: none
+- Goes before or with: independent. It replaces the remark "keep the zero-pattern return" in R5-T29-216, whose verdict "stays" for its own subject does not change.
+- Rough lines that go: 2
+
+### R7-T29-102 Grok Bot check in the test for an empty custom choice
+- Class: B
+- Verdict: delete now
+- Merged from: Y45-14
+- What it is, and which older thing it serves: `lacksCustomChoice` first asks that the Provider is not Grok Bot and then that the choice is `custom`. Grok Bot never has the choice `custom`, so the first condition never decides. 6a584e54 (#1439, 2026-12-30) wrote it in place of `isCliProvider(fields.provider)`. No older version needs it.
+- Places:
+  - `web/src/settings/ai-form-input.ts:17` (`provider !== GROK_BOT_PROVIDER &&` in `lacksCustomChoice`): delete
+  - `web/src/settings/ai-form-input.ts:15` (`provider` in the parameter of `lacksCustomChoice`): delete. The formatter then puts the `return` on one line.
+  - Stays: the import of `GROK_BOT_PROVIDER` at `:2` and the branch at `:8` in `settingsInput`. That branch decides the form of the request.
+- Proof: `savedOf` gives Grok Bot `choice: undefined` (`web/src/settings/saved-ai-fields.ts:11-16`). The form starts with that value, and every change of the Provider sets the choice again from `savedOf` (`web/src/settings/use-ai-fields.ts:103-120`). For Grok Bot there is no recommendation, so `preference` becomes `cli-defaults` (`:26-27`). The only other writer of the choice is the picker (`:31-37`), which is not shown for Grok Bot (`web/src/settings/AiFields.tsx:29-34`). The one caller is `web/src/settings/use-ai-form.ts:121`.
+- What you tried to save it: a switch from a CLI with an empty custom choice to Grok Bot. `setProvider` and `setChoice` run in the same event, so no render has one without the other. A saved Provider that is no longer offered gives `null`, and so no choice. A save from another tab does not change the state of this form. Tried in a copy: typecheck, oxlint and oxfmt on the file pass; no test covers this function.
+- Must keep working, and how to check it: in the AI settings choose Claude Code and the custom entry under **Model and effort**, leave model and effort empty and save: "Choose a model or an effort." appears. Then switch to Grok Bot and save: the message is gone and the save is sent.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 5, with the shorter `return`

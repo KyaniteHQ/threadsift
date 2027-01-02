@@ -1,0 +1,170 @@
+<!-- nearest known entries: T08-11, T10-13, T06-3 -->
+### P09-3 Guards against an unfinished Restore at the head of the migrations, and the rule that asks for them
+- Kind: removal, my choice
+- What / which older thing it serves: Four migrations refuse to run while a Restore of the previous build is unfinished. A rule in the docs tells agents to write the same line in each later migration.
+- Places: line 1 of `migrations/0002_one_digest.sql`, `migrations/0006_tidy.sql`, `migrations/0007_agent_change.sql`, `migrations/0008_highlight_note.sql`; `docs/architecture/export-backup-and-restore.md:38` ("A migration that changes or deletes library rows starts with an insert into `guards` ...").
+- Proof: With empty storage no `restores` row exists when a migration runs, so the insert selects nothing. The four lines go with the single baseline. The doc rule serves only later updates of a database with an open Restore.
+- What he loses: A later update that meets a paused Restore converts rows under it. If he removes P09-1 but wants a protection, this one rule is the cheaper one to keep.
+- Needs a step first: Finish or cancel every open Restore; the baseline step of roadmap item 1.
+
+<!-- nearest known entries: T08-1, T07-2, T07-6 -->
+### P09-6 Advice for a zip of another release: "Restore it with the release that made it, then update that instance"
+- Kind: removal, my choice
+- What / which older thing it serves: A person who holds a zip of an older release. The refusal has its own code and text that explain how to bring the old zip forward.
+- Places: `web/src/settings/restore-text.ts:105-106` (`other-release`), `src/core/contract/restore-contract.ts:130`, `core/restore-check.ts:52-57`, `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library"), `docs/guides/self-hosting.md:167` (note which version made the copy).
+- Proof: A zip of today's build always names the running migration. The comparison itself must stay, because rows of another schema can fit the columns and still mean something else, but it can answer `format`. The separate code and the advice serve only another build.
+- What he loses: After v1, the owner of an old Daily copy no longer learns from the message why it is refused.
+- Needs a step first: Make a new Export and a new Daily copy of each library after the last conversion. The older ones cannot be restored.
+
+<!-- nearest known entries: T08-1, T07-2, T05-5 -->
+### P18-9 Advice for a zip or a Restore of an older release
+- Kind: removal
+- What / which older thing it serves: Exports that an earlier build made. The texts tell the owner to go back to that build and then update, and the guide names one exact old image.
+- Places: `web/src/settings/restore-text.ts:105-106` (from "Restore it with the release that made it"); `docs/guides/self-hosting.md:167` (from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker"); `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library").
+- Proof: With one baseline no update converts an older library, so the advice also stops being true: CHANGELOG "Before you update" says that nothing an earlier build stored can move to it. The refusal stays: `readManifest` still answers `other-release` and `tableOfOtherBuild` still answers `other-build`; a plain "This zip was made by another release. Nothing was restored." is enough.
+- Needs a step first: make a fresh Export of every Instance with the final build and prove that it restores. Convert first any older zip he still wants, with the image that the guide names.
+
+<!-- nearest known entries: T08-2, T05-14, T28-11 -->
+### P23-4 Passkeys left behind by a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: a doc bullet tells the owner what to do after a rollback to a build that has no passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: every build that can still be chosen as "today's" has passkeys (`migrations/0003_passkeys.sql`). No code belongs to the bullet. The bullet before it (line 22) already states the current rule that a new owner key removes every passkey.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-1, T07-2, T05-5 -->
+### P23-5 Restoring a zip from before the one-Digest change
+- Kind: removal
+- What / which older thing it serves: the guide names the image `sha-0bc2eac0...` as the last build that restores a zip in the old Digest form, with steps to start it, restore and convert, and a Cloudflare variant.
+- Places: `docs/guides/self-hosting.md:167` (from "The last build that restores a zip" to "deploy the new release to the same Worker"), `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library"), `web/src/settings/restore-text.ts:105` and `OTHER_RELEASE_HELD` (the advice "restore it with the release that made it, then update that instance")
+- Proof: today's build only refuses such a zip (`readManifest` in `src/features/backup/core/restore-check.ts`, code `other-release`) and that refusal stays. The conversion the guide relies on is `migrations/0002_one_digest.sql`, which goes when the migrations become one baseline; after that, the described path no longer works at all. The rest of the paragraph (same database needed, set the four values only after the Restore) describes current behaviour and stays.
+- Needs a step first: update every Instance, make a fresh Export or good Daily copy with the new build, and check that it restores. After that no zip in the old form is worth keeping.
+
+<!-- nearest known entries: T08-10, T05-4, T02-4 -->
+### P23-10 "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: a doc section on which schema changes break the writes of the previous Worker while it still serves the migrated database.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: it describes only the minutes of overlap between two builds, and its own last sentence says that a migration need not avoid the problem. "Until v1.0.0" also announces a compatibility duty that nobody asked for. In those minutes writes of the old Worker fail; that is accepted already.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-3, T15-1, T14-4 -->
+### P23-21 The removed Pins in the Tidying doc
+- Kind: removal
+- What / which older thing it serves: the doc explains the absence of a table of old names with "that would be the removed Pins", a feature that no longer exists.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` (last sentence)
+- Proof: no table, route or code named Pins is left for this meaning; the sentence before it already states the behaviour of today.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-6, T18-2, T27-5 -->
+### P25-3 exemption for a constant condition beside an answer that writes nothing
+- Kind: unsure
+- What / which older thing it serves: `writesNothing` and `isWithoutWrites` accept a member such as ``current: () => sql`1` `` when another member of the same object returns `{ writes: [] }`. No object in `src` has that shape.
+- Places: `tools/checks/writes/write-findings.ts:107-118` `isWithoutWrites`, `:718` (second half of the condition), `:746-758` `writesNothing`; `test/check-writes.test.ts:417-418`
+- Proof: Coverage shows that neither function runs on today's `src`, and `check:writes` passes without them. The nearest historic form is ``current: run.current ?? (() => sql`1`)`` in `src/features/wiki/core/weekly-kind.ts`, which f83b25e0 removed with the weekly check. That form did not reach the exemption either in 4f09c6d6, so I could not establish which kind it was written for. Without it, a future kind of that shape would be refused, and nothing else changes.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-5, T05-10, T27-6 -->
+### P25-4 doc words about a table without an owner
+- Kind: removal
+- What / which older thing it serves: The doc limits the end-time rule to "a table that has an owner". That limit served the tables of removed features, which were listed with an empty owner list until a migration dropped them.
+- Places: `docs/architecture/development-environment.md:31`, the words "in a table that has an owner,"
+- Proof: 11b9f845 added the words together with the empty lists. 71e9f1fc removed the filter `writable` from `check-stored-state.ts`, the lint message `closed`, and made `tools/checks/tables.ts` ask for `Names.min(1)`. Now each table must have an owner and `unreadEndTimes(graph)` judges every table (`check-stored-state.ts:87`), so the limit describes nothing.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-7, T28-8, T08-9 -->
+### P37-9 Update instructions in the Unreleased notes
+- Kind: removal, my choice
+- What / which older thing it serves: `## Unreleased` is not a past entry: it becomes the text of the first release. Its "Before you update" part and most of "Changed" and "Fixed" tell users of earlier builds what breaks and what to do first.
+- Places: `CHANGELOG.md`, `### Before you update` under `## Unreleased` (all bullets), and the "Breaking" / "Before, ..." / "Update a script that reads ..." sentences below; the rule that demands them, `docs/architecture/ci-releases-and-rollback.md:141` ("migrations, the rollback floor, manual steps, the Extension and bot versions"); `tools/release-changelog.ts` publishes the section as it stands.
+- Proof: No release of the app exists (the repository has only `bot-v*` tags), so no reader of v1.0.0 updates from anything. Several bullets speak of things only a former build had: the Restore that must be finished "in the previous build", `PASSWORD_RESET_CODE`, `GROK_HOME`, `THREADSIFT_OPENROUTER_MAX_PRICE_ZERO`, the `digest` scope, the place reached in an Item. Current facts among them (secrets of 32 characters, the write-ahead log files, `THREADSIFT_PUBLIC_ORIGIN`, pictures by Codex) are for the guides. What he loses: his own list of what changed for his Instances and scripts; Git history keeps it.
+- Needs a step first: update his own Instances, Extension, bot and scripts first, because these notes are his instructions for it.
+
+<!-- nearest known entries: T08-12, T25-14, T31-2 -->
+### P37-10 Names of removed features among the glossary's Avoid words
+- Kind: unsure
+- What / which older thing it serves: Some Avoid words are not synonyms a writer would pick but names of parts that are gone: `Proposals` (removed in f83b25e0), `Started`, `Read state` (0bc2eac0), `Reader pane`, `Sheet` (5218ebc4).
+- Places: `GLOSSARY.md:107`, `:171`, `:143`
+- Proof: No code or screen of today has these features; the bot's old kind `proposals` is the only live use of the first. But the list also has a present use, to stop agents from bringing a word back, and `Read`, `Unread`, `Done` are natural wrong words for Opened. Nothing depends on the lines.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-11, T10-13, T08-9 -->
+### Q10-2 Migration rules written for converting live data
+- Kind: removal, my choice
+- What / which older thing it serves: The four opening statements of each migration (refuse during a Restore, end open Exports, empty `library_changes`) and the rules on rebuilds serve databases of an earlier build.
+- Places: `docs/architecture/database-and-search.md:34-42`; `docs/architecture/export-backup-and-restore.md:38`; `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:73`.
+- Proof: With one baseline no file follows these rules. The line on `items.reading_progress` and the Reddit CHECK goes with Q10-3 and Q10-4 in any case. The CHECK `guards_restore` stays: `restoreGuard` uses it in normal writes (`src/core/library-hold/restore-hold.ts:41`). He loses the instructions and the dry run for the next schema change.
+- Needs a step first: Q10-1.
+
+<!-- nearest known entries: T08-1, T07-2, T01-1 -->
+### Q13-2 Steps for a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: names the image `sha-0bc2eac0…` and the steps to restore an older Export with that old build and let an update convert it.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip" to "to the same Worker"; the pointer at `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library"); `CHANGELOG.md:14`, last sentence
+- Proof: 0bc2eac0 is the commit before 71e9f1fc, which added `migrations/0002_one_digest.sql`. Today's build refuses such a zip with `other-release`, and that stays. The route works only through the conversion in the migration chain, so it breaks once the chain is one baseline. The rest of line 167 (same database, restore first and update later, set the four values after the Restore) stays.
+- Needs a step first: every own library runs the current build, a fresh Export or Daily copy has restored once, and no older zip is still needed.
+
+<!-- nearest known entries: T08-3, T15-1, T14-4 -->
+### Q13-6 "The removed Pins"
+- Kind: removal
+- What / which older thing it serves: explains a present choice by a feature that is gone.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`, last sentence
+- Proof: no table, route or term named Pins exists in `src`, `web` or `GLOSSARY.md`. "There is no table of old names" can stay as a plain fact.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-6, T11-2, T10-8 -->
+### Q13-17 "A merged Restore" in the stored-state check
+- Kind: removal
+- What / which older thing it serves: the reason of one exemption speaks of a Restore that adds to a library.
+- Places: `tools/checks/writes/derived-rows.ts:182-183`
+- Proof: every Restore needs an empty library (`restore-start.ts` and `restore-upload.ts:28` answer `library-not-empty`), so the reason is not true of today's build. Only the sentence goes. The exemption itself is needed: without it, in a copy, `check:stored-state` failed on `restore-records.ts#tablesUnit`. Write the real reason, or end the open tasks there; I did not settle which one is right.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-7, T28-8, T08-9 -->
+### Q13-18 "Before you update" for builds that were never released
+- Kind: removal, my choice
+- What / which older thing it serves: about 38 lines that tell users of earlier development builds what broke (removed routes, fields, Providers, `wrangler.jsonc`, `PASSWORD_RESET_CODE`, the Grok CLI reader).
+- Places: `CHANGELOG.md:5-44`; the rule that asks for it, `docs/architecture/ci-releases-and-rollback.md:141` ("then \"Before you update\" …")
+- Proof: no `v*` tag exists, so 1.0.0 has no release before it, and line 9 says that this release starts with an empty library. Lines 9 and 14 already contradict each other: 14 describes a conversion. The section is not a past entry, since `## Unreleased` is the only one. Loss: his own record of what to change in scripts and settings. Facts that a new user needs (12, 13, 39 on code length, 42, 44) belong in the guides or under Added.
+- Needs a step first: he has gone through the list for his own Instances, env files, agents and scripts.
+
+<!-- nearest known entries: T08-10, T05-4, T10-13 -->
+### Q6-15 Rules for a migration beside the previous release
+- Kind: removal, my choice
+- What / which older thing it serves: Migrations 0002, 0006, 0007 and 0008 start with statements that refuse an open Restore, end open Exports and empty `library_changes`; 0004 has only the last two. A doc section explains what the previous Worker breaks on.
+- Places: `docs/architecture/database-and-search.md` (first bullet of "Migrations", and "Deploying beside the previous release"); the opening statements of `migrations/0002_one_digest.sql`, `0004_waiting_links.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`.
+- Proof: An empty database has no open Restore or Export. The statements themselves go with Q6-7. The written rule is for future migrations: without it, a migration can run into a half-finished Restore or Export. The owner would then have to let both finish before each update.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, T05-1, T08-7 -->
+### Q6-16 Help for going back to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: The docs and one tool option support running an older image or Worker on a migrated database.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179` (section "Rollback"; "Copying a container's database file" in it is also needed for backups); the option `--rollback` of `tools/checks/migration-dry-run.ts:20,76,88,104` with `rolledBack` in `tools/checks/migration-compare.ts:177-209`.
+- Proof: No behaviour of the running app depends on it. Without it he loses the written way back after a bad update and the check of a rollback file. The dry run without the option stays useful.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, T05-1, T08-7 -->
+### Q7-16 Rollback files and the rollback floor
+- Kind: removal, my choice
+- What / which older thing it serves: A dry run can check a hand-written file that turns the schema back for an older build, and release notes must name the oldest build one can return to.
+- Places: `tools/checks/migration-dry-run.ts` (`--rollback`), `rolledBack` in `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:73` (second sentence), `:141` ("the rollback floor"), `:179-193` (Rollback).
+- Proof: No workflow or package script passes `--rollback` (search over `.github`, `package.json`, `tools`). It helps every future change, so it is a choice. He loses the checked way back; restoring the database copy taken before the update remains.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, T05-1, T05-14 -->
+### Q8-19 Docs for running an older build again
+- Kind: removal, my choice
+- What / which older thing it serves: going back to an older build after a migration.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys …"), `docs/architecture/ci-releases-and-rollback.md:190-192` and the "rollback floor" in step 1 of Releases, `tools/checks/migration-dry-run.ts:20,76,88,104` (`--rollback`) and `tools/checks/migration-compare.ts:177-209`.
+- Proof: no code of today's build needs them. The passkey line names one particular older build and can go without loss. The rest is a general way back. Without it he goes back only by restoring a copy of the database file (container) or with D1 Time Travel, and those steps must stay in the docs.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-9, T05-6, T05-1 -->
+### Q9-21 Rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: An older build on a database that a newer one migrated.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-193` (Rollback), `:71-79` (Dry run of a migration) and the "rollback floor" in `:141`; `--rollback` in `tools/checks/migration-dry-run.ts` and `rolledBack` in `tools/checks/migration-compare.ts`; `docs/architecture/decisions-and-evidence.md:95`.
+- Proof: No runtime code reads it. Lost: the written way back after a bad release, and the tool that proves a migration on a copy. It is a general tool and becomes useful with the first migration after v1, so I would keep it. The part on copying a container's database file is ordinary backup advice and stays in any case.
+- Needs a step first: none.
+

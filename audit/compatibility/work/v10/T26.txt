@@ -1,0 +1,24 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T26, hunt round 9 (raw folder triage10)
+
+Checked at d87f10a4 by reading the code and its history. No experiments were run.
+
+## Covered
+- Q10-25 -> T26-3 (all places: the test at `test/cloudflare-config.test.ts:64-70` goes, and from the live demo test only the stubs at `:73-74`. The renamed Worker that it names as a reason to keep the variables is in "You lose" there, and its step is there too)
+- Y05-7 -> T26-3 (the same places and the same step. An account that already uses the name is answered there: take another Worker name)
+- Y23-8 -> T26-3 (the same places and the same step. Its history, b51bfc0e then d912940c, is the proof there. It says "unsure"; the entry has "my choice, delete after a step", because the only open fact is the names of the owner's own resources, and the step reads them)
+- Q10-29 -> R1-T26-1 (stays. Its open question was answered there: `cf build`, a dry-run deploy and `cf dev` create no `.wrangler`, but a deploy that Cloudflare refuses for a slow start does. The module of `cf` 1.4.0 named there, `upload-error-79b56249.mjs`, still holds that code)
+- Y15-3 -> R1-T26-1 (stays, for the same reason. Its advice to delete an old `.wrangler/state` in a checkout is there too)
+- U6-26 -> T26-7 (the same place, `devenv.nix:175-180`, delete now)
+- Y18-3 -> T26-7 (the same place. The tag `publish-$slot` stands only inside the task and goes with it)
+- Q12-15 -> T07-6 (`other-release` stays: called `format`, a good backup would be named damaged), T07-1 (`other-build` with its text and its variant at `test/restore-check-variants.ts:137-146`), T07-3 (the first read of the manifest and the variant at `:119-130`), T05-5 (the advice in `web/src/settings/restore-text.ts:106`), T26-2 and T07-7 (`EXPORT_FORMAT` stays). Folding both codes into `format` was already refused in the change to T07-6 in `v2/`, and the find brings no new fact
+- Y23-5 -> T07-3 (every place, the same verdict and the same loss), T05-5 for the text
+- Y42-7 -> T07-3 (`ReleaseSchema` and the variant with `format: 3`, whose new name and migration name are given there). It says "removal"; the entry has "my choice, delete after a step", and that is right, because a good zip whose manifest has another shape would be called damaged. `test/restore-check.test.ts:57-63` is the loop over all variants and needs no change
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

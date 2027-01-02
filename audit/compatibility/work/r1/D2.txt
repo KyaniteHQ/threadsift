@@ -1,0 +1,171 @@
+# D2: dead fallbacks and dead code
+
+Repository read at commit d87f10a4 (31 Dec 2026). "No reader" below means a word search with `git grep` over the whole repository without `CHANGELOG.md`, plus the analysis named under "Covered".
+
+### D2-1 Token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: a colour for a flashing Highlight. The rule that used it is gone; the four Styles still define it.
+- Places: `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`, `design/system/styles/gallery.css:23`, `design/system/styles/marker.css:24`
+- Proof: the four definitions are the only hits for `highlight-flash`. Added by 5218ebc4 (2026-12-24, #1140). Its theme entry `--color-highlight-flash` went with b3a62fcb (2026-12-29, #1416), and the check that listed it (`READER_WASHES`) with 5a4f4fcb (2026-12-29, #1430).
+- Must keep working: `--highlight` and the marks of Highlights in all four Styles.
+- Needs a step first: none
+- Confidence: high
+
+### D2-2 CSS class `.field-area`
+- Kind: removal
+- What / which older thing it serves: the style of an earlier text area.
+- Places: `web/src/frame/page-parts.css:57` (`:is(.field, .field-area)`) and `web/src/frame/page-parts.css:70` (`.field-area:focus-visible`)
+- Proof: no element carries the class; the two selectors are the only hits. Added by 5218ebc4 (2026-12-24, #1140). The last element with it went with 623d12bd (2026-12-30, #1443).
+- Must keep working: the `.field` half of both selectors.
+- Needs a step first: none
+- Confidence: high
+
+### D2-3 Direct dependencies `turndown` and `@mixmark-io/domino`, and the sentence about them
+- Kind: removal
+- What / which older thing it serves: the alias of the earlier Wrangler build, which pointed both packages at their Node builds. The alias is gone.
+- Places: `package.json:36` (`@mixmark-io/domino` 2.3.0), `package.json:51` (`turndown` 7.2.5), their importer entries `pnpm-lock.yaml:220` and `pnpm-lock.yaml:265`, and `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML."), which no longer describes the build.
+- Proof: no import and no alias names either package; knip also reports both as unused. Alias and dependencies came with 2effa494 (2026-11-06, #29). The alias went with 3e2dc7b1 (2026-12-25, #1219), the change to the Cloudflare Vite plugin. The lock file shows that `defuddle@0.19.13` brings `turndown` 7.2.5 as its own optional dependency (`pnpm-lock.yaml:6059`), and `turndown` brings `domino` 2.3.0 (`pnpm-lock.yaml:7640`).
+- Must keep working: article text as Markdown on both targets (`src/core/kernel/article-extractor.ts:1` imports `defuddle/node`).
+- Needs a step first: none for stored data. The lock file entries of the packages themselves stay, because defuddle needs them.
+- Confidence: high that nothing in the repository names them; medium that both builds stay the same without them. I built neither target. To settle it: remove both, build the Worker and the image, and extract one article on each.
+
+### D2-4 Three exported types that nobody uses
+- Kind: removal
+- What / which older thing it serves: types of earlier web code.
+- Places: `src/core/contract/import-contract.ts:72` (`ImportState`), `src/core/contract/item-route-wire.ts:52-53` (`ItemList`), `src/core/contract/highlights-page-wire.ts:29` (`HighlightsPage`)
+- Proof: a TypeScript reference search over all projects and a word search find no use. The other hits for `HighlightsPage` are the React component of the same name in `web/src/highlights/HighlightsPage.tsx`. The last use of `ItemList` appears to have gone with e0f70e5e (2026-12-31, #1453); I did not trace the commit for the other two.
+- Must keep working: the schemas they are inferred from, and `ItemPage`.
+- Needs a step first: none
+- Confidence: high
+
+### D2-5 Class name `rd-count`
+- Kind: removal
+- What / which older thing it serves: a style and a browser test that are both gone.
+- Places: `web/src/reader/ReaderColumn.tsx:31` (`className="rd-count"`)
+- Proof: this is the only hit. The last CSS rule was gone by d320395e (2026-12-24, #1160), and the browser test that read the class with 344f84bf (2026-12-24, #1161).
+- Must keep working: the comment count in the Reader's meta line. Only the class name goes, the `span` stays.
+- Needs a step first: none
+- Confidence: high
+
+### D2-6 Test helper `signedInInstance`
+- Kind: removal
+- What / which older thing it serves: tests of removed features.
+- Places: `test/instance.ts:324`
+- Proof: its definition is the only hit. Users went with f83b25e0 (2026-12-30, #1435, Proposals tests) and 1a54df54 (2026-12-30, #1438, Reddit account tests).
+- Must keep working: `preparedInstance` in the same file has its own callers; check them when removing.
+- Needs a step first: none
+- Confidence: high
+
+### D2-7 Optional parameters that no product code passes
+- Kind: removal
+- What / which older thing it serves: callers that no longer exist. Each keeps a second path alive.
+- Places:
+  - `src/features/item/core/item-selection.ts:58`, `rule: DigestRule = "current"` of `selectItems`, used at `:70`, with its type import at `:9`. All three callers leave it out: `item-selection.ts:75`, `src/features/item/core/detail-reads.ts:16`, `src/features/item/core/search-rank.ts:60`.
+  - `src/core/jobs/job-rows.ts:50`, second parameter `itemId` of `hasOpenJob`. No call in `src` passes it. `hasOpenJobOf` has the same parameter, and it stays: `src/core/jobs/job-engine.ts:72` passes it.
+  - `src/features/item/core/highlight-publish.ts:34`, `taken` of `anchoredOutcome`. The only product caller, `src/features/item/core/highlight-restored.ts:62`, leaves it out. Only `test/item-writers-neighbour.test.ts:69` passes it, so that test needs a change.
+- Proof: `git grep` of each call, read by hand. For `anchoredOutcome`, the product callers with a snapshot went to `anchoredOnKeptComments` or `anchoredOutcomeAt` around e3c57445 (2026-12-26, #1290). I did not find the commit that ended the need for the other two.
+- Must keep working: `digestOn("stored")` and `DigestRule` have current callers elsewhere. `taken` of `anchoredOnKeptComments` and `anchoredOutcomeAt` is a different parameter; do not remove it with this one.
+- Needs a step first: none
+- Confidence: high that nobody in the product passes them
+
+### D2-8 Check for `webRequest` in the Extension
+- Kind: removal
+- What / which older thing it serves: the time when `webRequest` was an optional permission, so the API could be missing.
+- Places: `extension/lib/instance-call.ts:105` (`if (!("webRequest" in browser)) return NO_WATCH;`)
+- Proof: `extension/wxt.config.ts:50` lists `webRequest` as a fixed permission for both builds, Chrome and Firefox, and `docs/architecture/extension-and-threadsift-bot.md` says so. The message of c9415780 (2026-11-27, #822) says that the permission began as optional and moved to the fixed ones within that same change.
+- Must keep working: `NO_WATCH` itself, which the `catch` below the check still returns. I did not judge whether that `catch` can run.
+- Needs a step first: none
+- Confidence: medium. It rests on the manifest and on the browser giving an API whose permission is fixed; I did not run the Extension.
+
+### D2-9 `content_scripts` in the Extension's own manifest reader
+- Kind: removal
+- What / which older thing it serves: hosts that a declared content script would need. The Extension declares none.
+- Places: `extension/lib/access.ts:14` (`content_scripts` in `ManifestSchema`), and the `scripts` parts of `extension/lib/access.ts:18` and `:22`
+- Proof: `extension/wxt.config.ts` sets no `content_scripts`, and none of the entry points (`background.ts`, `capture.ts`, `options`, `popup`) is a declared content script. WXT 0.21.5 adds the field only for content script entry points (`dist/internal/manifest.mjs:182-204` in the npm package). The reader came with 12ade1e9 (2026-11-13, #327). I did not find the commit that removed the last declared content script, or whether there ever was one.
+- Must keep working: the `host_permissions` half. No shipped manifest has it, but `tools/extension-chrome-save.ts:52` writes it into a copy to test a save, with two hosts of which the Extension's settings hold one. Without that half the Extension would try to remove the other host.
+- Needs a step first: none
+- Confidence: medium. To settle it: build both packages and look for `content_scripts` in the two `manifest.json` files.
+
+### D2-10 Theme names that no class and no rule uses
+- Kind: removal, my choice
+- What / which older thing it serves: nothing older is proven. They are names that Tailwind classes could use and none does.
+- Places: `design/system/theme.css`, the entries `--color-acc`, `--color-ok`, `--color-highlight`, `--color-topic`, `--font-brand`, `--font-read`, `--font-quote`, `--font-day`, `--font-points`, `--text-title`, `--text-display`, `--text-brand`, `--text-page`, `--text-day`, `--text-quote`, `--text-points`, `--leading-display`, `--leading-title`, `--leading-read`, `--leading-code`, `--tracking-brand`, `--tracking-display`, `--tracking-title`, `--tracking-day`, `--tracking-quote`, `--container-pop`, `--container-help`, `--radius-card`, `--shadow-card`, `--shadow-pic`
+- Proof: a scan of `web`, `extension`, `src` and `tools` finds no class and no `var()` that uses them. Class names built from parts at run time would escape such a scan; I saw none.
+- Must keep working: the tokens behind them (`--acc`, `--f-read`, `--t-title` and so on), which the CSS uses directly.
+- Needs a step first: none
+- Confidence: high that they are unused, but `docs/architecture/web-app.md:17` presents this file as the list of names that work. The owner decides whether it should offer names in advance.
+
+### D2-11 Old addresses for the bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: the installed bot script, which calls `/api/items`, `/api/items/batch` and `/api/topics`. The current addresses stand under `/api/v1`. This is not dead today; it is listed because it is a pure alias.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27`; `src/targets/node/index.ts:7` and `:22`; the caller `bot/scripts/threadsift.sh:31-34` and `:37`; tests and smoke that use an old address: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`; docs: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`
+- Proof: added by fc8e5564 (2026-12-30, #1449), whose message says that the installed bot script calls three old addresses. The web app and the Extension use `/api/v1`.
+- Must keep working: the bot's `check`, `topics`, `search`, `save` and `bookmarks-send`. Other addresses under `/api/items/{id}/…` are the app's own and are no alias.
+- Needs a step first: a bot release that calls `/api/v1`, installed on the owner's Grok Bot. Read-only check: Settings, Threadsift bot section, shows the bot's version beside the expected release.
+- Confidence: high
+
+### D2-12 Task kind `proposals` sent in place of `tidy` (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which refuses a kind it does not know. Not dead today. The skill also still lists kinds that the Instance no longer makes.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-26`, `src/features/ai/core/ai-task-read.ts:7` and `:38`, `src/features/ai/core/bot-task-send.ts:10` and `:62`, `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`; the kinds in `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`)
+- Proof: added by d33f7b97 (2026-12-30, #1448); the docs line gives the reason. `roadmap.md:27` plans the removal of both parts.
+- Must keep working: a Tidying that the Grok Bot answers.
+- Needs a step first: a bot skill that knows `tidy`, saved on the owner's Grok Bot. The same Settings section shows the bot's version.
+- Confidence: high for `kindForBot`. That no code makes the four old kinds is what the roadmap says and what my scan of kinds agrees with.
+
+### D2-13 Import cursor saved without `previous`
+- Kind: unsure
+- What / which older thing it serves: a batch call that stores its cursor without saying which cursor it replaces. The guarded form came later.
+- Places: `src/core/contract/import-contract.ts:35-39` (`UnguardedImportSchema`, `previous: z.null().optional()`), `src/features/paste/core/import-cursor.ts:30-34` (the `onConflictDoUpdate` branch) and the answer `if (previous === undefined) return { cursor };` in `saveImport`, `src/features/paste/http/batch-routes.ts:41` (description)
+- Proof: the guard came with 681bacbc (2026-11-28, #869). Today's bot script stores its cursor through `/api/imports/x-bookmarks-marker`, not through this field. No caller in the web app or the Extension sends `import`.
+- Must keep working: `previous: null` (first write of a name) and the guarded write.
+- Needs a step first: ask the owner whether a script of his sends `import` without `previous`. Nothing in the repository can show that.
+- Confidence: low. The API description offers this form to any agent, so it may be a wanted feature.
+
+## Looked old but stays
+
+- `src/features/item/core/highlight-places.ts:89-91`, `coalesce` on `prefix`, `suffix`, `hint`: `reanchoredPost` sends the three values, `anchorWrites` does not.
+- `src/features/item-note/core/plan-source.ts:195`, `coalesce(PLAN_BYTES, 0)`: the left join can find no row. Read, not run.
+- `src/core/digest-state/digest-stored.ts:29`, rule `"stored"`: used by filing, Tidying, plan and thread reads.
+- `Containerfile:26`, link from `/app/.data` to `/data`: an empty `DATA_DIR` falls back to that folder (7451bfcd, #674).
+- `extension/lib/credentials.ts:30`, `"setAccessLevel" in browser.storage.local`: kept because I take it that Firefox lacks the method; not checked against its documentation.
+- `web/src/data/entered-library.ts:41` and `web/src/look/look-queue.ts:212`, `"locks" in navigator`: the browser gives no locks to a page on a plain `http` address other than localhost.
+- `design/system/components.css:56` (`@supports (text-box…)`) and `extension/entrypoints/pages.css:99` (`@supports (position-area…)`): for browsers without the feature. The docs set no oldest browser for the web app; `extension/wxt.config.ts` allows Firefox from 140.
+- `web/src/look/look-early.ts`, `dropChangedLook`: another tab can change the look between the early read and its use.
+- `src/targets/worker/migrate.ts`, "applied by another isolate": two isolates of one build can start together.
+- `src/targets/worker/handlers.ts`, a queue message with an invalid body is skipped: refuses bad input.
+- `src/targets/node/web-routes.ts`, `/index.html` redirect and `/_headers`: gives the container the same answers as Cloudflare's asset server.
+- Optional and default fields in `x-api-posts.ts`, `x-compliance-contract.ts`, `claude-code.ts`, `codex-protocol.ts`, `github-fetch.ts`: answers of outside services and command line tools vary.
+- `src/features/x/core/x-verdict.ts`, values ending in `-without-recipients`: today's check makes them.
+- `extension/lib/refusal.ts`, the cases that answer "failed": the switch covers every shared refusal code.
+- `tools/check-worker-build.ts`, `run.stdout ?? ""`: the types exclude null, but a command that cannot start gives null.
+- Defaults that the types call needless, in `src/core/kernel/fetch-guard.ts:153`, `src/features/paste/core/open-link.ts:191`, `src/features/item-note/core/plan-source.ts:178`, `src/targets/node/page-reader.ts:88`, `web/src/data/reset-retry.ts:52`: the value can change during an `await` or an abort, which the types do not see.
+- `src/http/served-document.ts:108`, `methods?.[method]`: harmless optional access on the API document; not judged dead.
+- `src/features/x/core/x-passage-writes.ts:46`, `web/src/reader/highlight-marks.ts:104`, `tools/checks/lint/listed-file-deletes.ts:43,74`: the same lint rule reports them. I read them and could not prove that the value is always there, so they are not candidates.
+- `web/src/reader/KeptComment.tsx:108`, class `cm-by`: no CSS, but `smoke/reader-flows.ts:56` reads it.
+- `src/targets/node/codex-check.ts` and `web/src/app/ui-notes.tsx`, reported as unused files: a documented command (`docs/guides/providers.md:89`) and a page that `tools/ui-notes/dev-server.ts:23` loads.
+- `@fontsource/cutive`, `agentation`, `miniflare`, `tailwindcss`, reported as unused dependencies: used by CSS, the notes tool and Worker test fixtures.
+- `--bp-*` tokens, `data-projection-ignore`, `data-tone`, `--columns`: read or set from TypeScript, not from CSS.
+
+## Covered
+
+Checked with tools, on a copy of the repository outside the working tree:
+
+- TypeScript compiled without errors, so the type-based results below rest on complete types.
+- `typescript-eslint` rules for unnecessary conditions, conversions, default assignments and type parameters over `src`, `web` and `tools`: 12 hits, all named above.
+- Exports, properties, optional parameters and values of unions over `src`, `web`, `extension`, `tools`, `design`, `test` and `smoke`, with a small analyser on the TypeScript API.
+- Unused files and dependencies with knip. It could not load the Playwright configuration, so it did not follow the smoke tests; the analyser did.
+- CSS classes, tokens, keyframes, attributes and theme names; web texts; shell functions and variables of the bot script.
+
+Read by eye: the files of `src/targets` that are not command line adapters, `extension/lib`, the look, routing and storage code of the web app, the bot script and `index.html`.
+
+Partial:
+
+- `catch` branches are listed but not each traced to an error that can be thrown.
+- The adapters for Claude Code and Codex, most of `src/features` and most web components were not read line by line; there I rely on the tools.
+- `??` and `||` defaults were read one by one only in `src` up to the GitHub feature. The list for the web app was read as single lines, without following each value.
+- The list of properties never read or never written was only skimmed. Schemas and dynamic access make it noisy, so a dead property can remain.
+- Defaults that a database CHECK makes needless were not compared with the schema one by one.
+- No build of the Worker, the image or the Extension was made, and no test was run.
+
+One slip against the brief: a search for a local copy of the WXT package ran `find` over the whole disk, so it also listed folder names below `/home/user/threadsift`. No file there was opened or changed. The facts about WXT come from the public npm package.

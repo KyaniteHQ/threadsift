@@ -1,0 +1,98 @@
+# Y05
+
+### Y05-1 `'reddit'` branch in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: the CHECK still allows Reddit comment rows. Only builds before 1a54df54 (#1438, "save a Reddit link with its title only") stored them.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`, a hand-written list beside `THREAD_SOURCES`); `migrations/0000_library.sql:744`; the newest snapshot in `migrations/meta`. Related: `test/restore-row-rules.test.ts:40` leaves `reddit` out of the values it compares for `thread_comments`, while line 39 has it for `threads`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and the column's own enum uses it (`thread-tables.ts:41`). `threads` already has `= 'x'` (`:33`). `migrations/0002_one_digest.sql:153` deletes every `reddit` comment and rebuilds `threads`, but not `thread_comments`, so the branch was left. The only insert of threads writes `threads` in the same batch (`src/features/item/core/thread-store.ts:154-161`), whose CHECK refuses `reddit`. The narrower CHECK or Y05-3 refuses such a row afterwards.
+- Needs a step first: each database must have run migration 0002 (it deletes the rows). The table has to be rebuilt, so do it with the new single baseline.
+
+### Y05-2 Conditions `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: they kept Reddit comments out of the X checks and X withdrawals when both Sources shared the table.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`); `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86` (`replies`). Found from `src/core/schema/thread-tables.ts:41`.
+- Proof: every stored comment row is from X (see Y05-1), so each condition filters nothing. `kind = 'comment'` beside it is needed, because X threads store a `more` row (`src/features/source/core/thread-rows.ts:16`). No index on the table starts with `source`, so no query plan needs it.
+- Needs a step first: same as Y05-1. With Reddit rows still present, the X check would ask X about Reddit ids.
+
+### Y05-3 Column `source` in `threads` and `thread_comments`, with its composite foreign keys
+- Kind: unsure
+- What / which older thing it serves: 4a79c3ab (#685) added it when threads came from Reddit and X. Since 1a54df54 it can hold only `x`.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; `source` of `Owner` and both inserts in `src/features/item/core/thread-store.ts:45,52,62,90,108`; `src/features/backup/core/backup-tables.ts:36` and the `thread_comments` entry after it; unique index `items_id_source` (`src/core/schema/item-tables.ts:72`), which exists only for these keys (`docs/architecture/database-and-search.md:64`); `test/table-rows.ts:52,58`.
+- Proof: the value is constant, and no read returns it; the only reads are the conditions of Y05-2. Two plain foreign keys on `items.id` would keep the cascade. What may still need it: the key to (`items.id`, `items.source`) together with the CHECK makes the database refuse a thread for an Item that is not from X, for example from a forged Export. I did not find another check that refuses this.
+- Needs a step first: if removed, change it with the single baseline. It changes the Export's columns, so make a fresh Export afterwards.
+
+### Y05-4 `partBytes` in the Restore answers
+- Kind: removal
+- What / which older thing it serves: it tells the sender the part size of this particular Restore, which could differ from the constant only for a Restore or a web app of another build.
+- Places: `web/src/settings/restore-api.ts:32-44` (`createRestore` passes it on); `src/core/contract/restore-contract.ts:245,281` and the second parameter of `partsOf` (`:283`); `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/http/restore-routes.ts:63,99,108,183`; `src/features/backup/http/restore-route-text.ts:93`; `web/src/settings/restore-upload.ts:31,42,58,79-85,111-113`; `test/restore-fixtures.ts:37-43`; `test/restore-upload.test.ts:66-77`.
+- Proof: both writers send the constant `RESTORE_PART_BYTES`. The web app imports the same contract and must already use the constant before the answer arrives: `createRestore(file.size, partsOf(file.size))` (`restore-upload.ts:69`), and the server refuses any other count (`wrong-parts`). d912940c ("drop support for older builds") removed the stored column `part_bytes` and the per-Restore size in `partLength` and `restore-source.ts`; the wire field is what remained. The route is for the owner session only. `partLength` still refuses a part of another length.
+- Needs a step first: none for data. The route texts must name the size as a number instead of `partBytes`. Anyone who sends parts by hand with the owner session then takes the number from there.
+
+### Y05-5 Zip refusals in the error codes of the Restore routes
+- Kind: removal
+- What / which older thing it serves: `RestoreErrorSchema` accepts all 13 `RESTORE_REFUSALS` as the `code` of a refused call, but 11 of them are never sent that way. No older version is proven; the values are dead on this path.
+- Places: `src/core/contract/restore-contract.ts:142-154` (`...RESTORE_REFUSALS` in `RESTORE_ERROR_CODES`); `web/src/settings/restore-api.ts:18,24-30`; `src/features/backup/http/restore-routes.ts:121,167`.
+- Proof: Start answers `incomplete-upload`, `too-many-entries`, `not-uploading` or `library-not-empty` (`restore-routes.ts:226-241`), create answers `library-not-empty` or `restore-open`, a part answers `not-uploading`, and Resume's 400 is `incomplete-upload` (`:282`). The other refusals come from the check job and reach the web app only as `failure` of `GET /api/restore` (`restore-contract.ts:268`), which has its own schema. Keep `RESTORE_REFUSALS` and its texts for that; only the error code list shrinks.
+- Needs a step first: none
+
+### Y05-6 Optional `code` of a Restore refusal and the branch "refused without a code"
+- Kind: removal
+- What / which older thing it serves: a second path for a refusal that carries no `code`. Both parts are unchanged since ee2b375f (#428); no older version is proven.
+- Places: `src/core/contract/restore-contract.ts:151` (`.optional()`); `web/src/settings/restore-api.ts:27`.
+- Proof: `refusalOf` runs only for 409 of create, part and start and for 400 of start. Each of those answers is a constant with a `code` (`src/features/backup/http/restore-route-text.ts:43-91`, `restore-routes.ts:189`). The one 400 without a code is an invalid id in the address, and the web app sends the id that the server gave it. With `code` required, `parsedBody` (`web/src/base/calls.ts:163-173`) still throws on an answer without one, so nothing is accepted that was refused before.
+- Needs a step first: none
+
+### Y05-7 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: unsure
+- What / which older thing it serves: they let a deploy find a database and bucket that are not named after the Worker. Installs from before b51bfc0e (#1221) could have such names, from `wrangler.jsonc` or `cloudflare.names.json`.
+- Places: `test/cloudflare-config.test.ts:64-77` (`old-library`, `old-files`); `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md`, the paragraph "A deploy looks for a database with the name of the Worker".
+- Proof: today's config always names both after the Worker, and the README button asks for no name (message of b51bfc0e), so a new install never needs the variables. At b51bfc0e the guide explained them in the steps for moving an older GitHub copy to `cf`. What may still need them: an owner who renames the Worker later, or whose account already uses the name. No guide describes either case for these variables.
+- Needs a step first: read the names under **Bindings** of each own Worker. If one differs from `<worker>` or `<worker>-files`, move the library to resources with those names first (Export, new install, Restore). Otherwise the next deploy starts with an empty library.
+
+### Y05-8 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: a share sent as a GET with its fields in the query. It came with the first version of the route (9bc35fc5), so it serves no proven older build.
+- Places: `src/features/paste/http/share-routes.ts:80` (`"GET"`); `src/features/paste/http/share-fields.ts:10-12`; `src/features/paste/http/share-trust.ts:32` (`method === "POST"`); `smoke/document-checks.ts:17`.
+- Proof: the only sender in the repository is the manifest, which declares `POST` (`web/public/manifest.webmanifest:22-27`). No doc, page or Extension file links to `/share?...`, and `test/share.test.ts` sends only POST. What may still need it: a browser can arrive with a GET after a login page in front of the Instance, such as Cloudflare Access, sends it back to the address; it then opens the library instead of an error. I did not test that. That case needs only the redirect, not the fields in the query.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/extension-alone.ts` and `test/extension-alone.test.ts`: the way to submit the Extension before v1.0.0 is in use now. It ends by itself with the first stable tag and can go after that release.
+- `keep_bindings` (`test/cloudflare-config.test.ts:24-31`): keeps the secrets and `THREADSIFT_PUBLIC_ORIGIN` that an owner sets in the dashboard on every normal deploy.
+- "only the newest version of a Worker is reachable" (`test/cloudflare-config.test.ts:41`): a security setting, because Access does not guard Version URLs.
+- `kind` `more` and `score` in `thread_comments`: look like Reddit, but X threads write both (`thread-rows.ts:16`, `x-thread.ts:126`), and the Digest input sorts by `score`.
+- `threads.reported`: the reply count of X, shown with the comments (`comment-view.ts:244`).
+- `generation` in both thread tables: a refresh keeps the thread that the current Digest covers until the new one is published.
+- Nullable `posted_at`, `display_name` and `picture_media_id` (`thread-tables.ts:77,95,96`): X readers can leave each out today.
+- `onceUnmoved` (`x-part-withdraw.ts:16`): its second attempt is for a real race inside one build.
+- `tolerates` of cancel and resume (`restore-api.ts:77,83`): another tab can finish or cancel the Restore first, and the parts can expire.
+- `?? true` in `useSettingShown` (`setting-context.ts:36`): the same controls are used outside Settings.
+- `tx` and `store` in `DATABASE` (`source-writes.ts:79`): no code in `src` uses these names for a database, but the pattern came with the check itself (4f09c6d6) and covers future code. Not compatibility.
+- `restoredVersion` and the file name `restore-generation-fixtures.ts`: only names; every export has users.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-routes.ts: read
+- ~/.cache/threadsift-compat/src/test/extension-alone.test.ts: read
+- ~/.cache/threadsift-compat/src/test/table-rows.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/check-writes.ts: read
+- ~/.cache/threadsift-compat/src/test/fetch-job-fixture.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/worker/network.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-run.test.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/tab-result.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/delete-item-route.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/check-screens.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/setting-context.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/thread-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-repeat.ts: read
+- ~/.cache/threadsift-compat/src/test/run-objects-removal.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-part-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/source-writes.ts: read
+- ~/.cache/threadsift-compat/src/test/route-auth.test.ts: read
+- ~/.cache/threadsift-compat/src/smoke/places-flow.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/paging.ts: read
+- ~/.cache/threadsift-compat/src/test/cloudflare-config.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-api.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-generation-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/ShownOwnerKey.tsx: read
+- ~/.cache/threadsift-compat/src/test/kept-globals.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/many-text.ts: read

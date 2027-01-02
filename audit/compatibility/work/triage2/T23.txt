@@ -1,0 +1,304 @@
+<!-- nearest known entries: T23-7, T13-4, T13-3 -->
+### P02-7 Comment ids with letters, lower-cased
+- Kind: removal
+- What / which older thing it serves: Reddit comment ids, which hold letters (commit de5a7793 stored them without `t1_`).
+- Places: `src/core/contract/comment-id.ts:3-9` (CommentId); used in `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`
+- Proof: Stored comments come only from X, and their ids pass the digits-only StatusIdSchema in `src/core/contract/x-wire.ts`. The letters and `.toLowerCase()` match nothing that today's build stores. Afterwards the schema refuses an id with letters.
+- Needs a step first: Highlights made on Reddit comments still carry such an id (migration 0002 set them to `gone` but kept them). Delete or convert them first, because the answer schema would otherwise refuse their Items.
+
+<!-- nearest known entries: T23-3, T02-3, T23-5 -->
+### P02-8 Branch for a "more" row under a comment
+- Kind: removal
+- What / which older thing it serves: Reddit's "more replies" rows, which hung under any comment.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`); `src/core/contract/comment-node.ts:25` (`parentId` and `depth` of `more`)
+- Proof: The only producer is `moreNode` in `src/features/source/core/thread-rows.ts:18-32`, called once by `threadNodesOf`. It always writes `parentId: null` and `depth: 0`, at the end of the thread. The `more` row itself stays: it tells that X replies are missing.
+- Needs a step first: none (migration 0002 deleted the Reddit rows)
+
+<!-- nearest known entries: T23-4, T02-3, T23-1 -->
+### P02-9 Reader text about bot and removed comments
+- Kind: removal
+- What / which older thing it serves: The filter of Reddit comments, which dropped comments by bots and removed ones.
+- Places: `src/core/contract/reader-text.ts:12` (STUB_TEXTS.dropped); `web/src/reader/reader-text.ts:97`
+- Proof: `isPlainCodeDrop` in `src/features/source/core/comment-filter.ts:4` now drops only an empty reply or a short agreement; commit 1a54df54 took the rest out. A reply removed on X is deleted from the thread and gets no such line. Only the words "removed" and "from a bot" go; the stub reason `dropped` stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-8, T02-3, T03-1 -->
+### P05-5 Reddit in the CHECK of `thread_comments`, and the filters on the thread source
+- Kind: removal
+- What / which older thing it serves: `thread_comments_source_check` still allows `reddit`, from the time when Reddit threads were stored. Three queries still ask for `source = 'x'` in a table that can hold nothing else.
+- Places: `src/core/schema/thread-tables.ts:63`; `src/features/item/core/thread-removal.ts:40`; `src/features/x/core/x-check-locate.ts:86`; `src/features/x/core/x-check-ids.ts:12`; the words "and the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`; the matching CHECK in the migrations.
+- Proof: `THREAD_SOURCES` is `["x"]` (`item-contract.ts:14`), `Content` of kind `thread` comes only from X, and the sister CHECK on `threads` already allows only `x`. The only stated reason is that `items` and its children should not be rebuilt in a migration, which a baseline ends.
+- Needs a step first: the new baseline; `select count(*) from thread_comments where source <> 'x'` must be 0.
+
+<!-- nearest known entries: T23-5, T02-3, T24-5 -->
+### P06-6 A stored thread without `authors`
+- Kind: removal
+- What / which older thing it serves: `authors` is optional and three places have a value for its absence. It dates from when Reddit threads, which had no such list, used the same type.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`); `src/features/item/core/x-author-rows.ts:13` (`authors = []`).
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:182-186`) is the only maker of a `StoredThread`, and it always sets `authors`. The paste, Grok Bot and X API routes all go through it. The value is never stored in this form, so no old data can lack it. Tests that build a thread by hand may need the field.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-8, T03-2, T02-8 -->
+### P07-1 Source of a stored thread, kept from the time of Reddit threads
+- Kind: removal
+- What / which older thing it serves: `threads` and `thread_comments` carry a `source`, one CHECK still allows `reddit`, and the X reads filter on `source = 'x'`. This served stored Reddit threads, which commit 71e9f1fc (#1441, migration 0002) removed.
+- Places: `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; `src/core/schema/thread-tables.ts:23,41` (columns), `:61` (CHECK `in ('reddit','x')`); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, one value); `src/features/item/core/thread-store.ts` (`Owner.source`); unique index `items_id_source` at `src/core/schema/item-tables.ts:72`, which only the two foreign keys use.
+- Proof: `THREAD_SOURCES` is `["x"]` and the CHECK on `threads` accepts only `x`. Only the X path builds a `StoredThread`, and nothing reads the comments of a Reddit post (`docs/architecture/fetchers.md:33`). So each filter `source = 'x'` is always true and the `reddit` branch is never written. Two strengths: the `reddit` branch and the three filters are dead. The columns, the composite foreign keys and the index have one remaining effect, namely that the database (also during a Restore) refuses a thread on an Item that is not from X. If that refusal should stay, keep the columns with the CHECK `= 'x'`.
+- Needs a step first: every Instance must have applied migration 0002, which deletes the Reddit rows. The schema part belongs in the new single baseline.
+
+<!-- nearest known entries: T23-5, T02-3, T23-8 -->
+### P08-9 Optional `authors` of a stored thread
+- Kind: removal
+- What / which older thing it serves: Threads without author rows, which were the Reddit ones.
+- Places: `src/features/source/core/stored-thread.ts:20`; the defaults in `src/features/item/core/store-media.ts:62` and `src/features/item/core/x-author-rows.ts:13`.
+- Proof: The only producer, `src/features/x/core/x-thread.ts:185`, always sets the field. Test fixtures that build a `StoredThread` may omit it; I did not check them all, and the type check will name them.
+- Needs a step first: none.
+
+<!-- nearest known entries: T23-3, T02-3, T23-5 -->
+### P12-4 "more" rows below a parent comment
+- Kind: removal
+- What / which older thing it serves: stored Reddit threads had "load more" nodes at any depth. Reddit threads left the product with 71e9f1fc (30 December 2026).
+- Places: `src/core/contract/comment-view.ts:115` (`(row.parentId === null || shown.has(row.parentId))`; `row.kind === "more"` is enough) and `:126` (`parentId`, `depth` in the node); `src/core/contract/comment-node.ts:25` (`...Place` of the `more` node: only `id` is needed as a list key); fixture `test/item-note-format.test.ts:172`.
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only code that makes a row of kind `more`, always with `parentId: null` and `depth: 0`, and `threadNodesOf` adds at most one, at the end. The web app draws it as `<Stub kind="more" />` without its place (`web/src/reader/Comments.tsx:34`).
+- Needs a step first: none for a library whose Reddit threads are gone. Otherwise first check that `thread_comments` holds no row with `kind = 'more'` and a `parent_id`.
+
+<!-- nearest known entries: T23-5, T24-5, T02-3 -->
+### P12-6 Optional `authors` of a stored thread, and the non-X branch of its pictures
+- Kind: removal
+- What / which older thing it serves: threads without author records, as a Reddit thread was, and Items whose thread did not come from an X address.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`); defaults `src/features/item/core/x-author-rows.ts:13` (`authors = []`) and `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`); `src/features/item/core/store-media.ts:56` (`|| statusIdOf(job.address) === null`).
+- Proof: every `StoredThread` comes from `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171`), which always sets `authors` and `posts`; `parseXThread`, `x-api-stored.ts` and `x-verify-thread.ts` all go through it. `storeThreadMedia` runs only for content of kind `thread`, which `settledThread` makes for jobs of X posts, and those carry an address with a status id. `authors` can be required, and both defaults and the address check go. The check on `postText === null` stays, because a post can have no text.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-1, T23-3, T23-2 -->
+### P16-1 The Reddit form of a comment's heading in the Reader and in the Export note
+- Kind: removal
+- What / which older thing it serves: a comment heading `u/name` without the X byline, and the `source` value that is passed through the whole comment tree to choose it. It serves Reddit threads that an older build saved.
+- Places: `web/src/reader/KeptComment.tsx:89-110` (`source === "x"` tests, `cm-author`, `handleOf`); the `source` prop in `web/src/reader/Comments.tsx:28,31,44,47,51,58-59,67,69,100,113,117,161`; `.cm-author` in `web/src/reader/reader.css:534`; `handleOf` in `src/core/contract/reader-text.ts:29-35` (the `reddit` and the last branch); the `source` argument of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts:117-171`; the Reddit comment in `test/item-note-format.test.ts:104-140` and its expected `**u/someone**` at line 60
+- Proof: `KeptComment` and `commentLines` draw only nodes of kind `comment`, and only an X thread makes them. So `source !== "x"` is always false there. `handleOf` of `reader-text.ts` has only these two callers (the functions of the same name in `x-api-map.ts` and `x-oembed.ts` are others). What stays: the X byline, the `cm-head` line with `Author` when `byAuthor` is true, and `@name` in the note. A pasted Reddit text is post text, never a comment.
+- Needs a step first: run the current build once on each Instance so that `0002_one_digest.sql` has deleted the stored Reddit comments (check: no row in `thread_comments` with `source = 'reddit'`)
+
+<!-- nearest known entries: T23-2, T23-1, T23-3 -->
+### P16-2 A shown comment without an author
+- Kind: removal
+- What / which older thing it serves: `author: null` on a comment, which was a deleted Reddit account.
+- Places: `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()` of kind `comment`); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/features/item-note/core/item-note.ts:134` (`handle === ""`); `src/core/contract/reader-text.ts:30`; the null author at `test/item-note-format.test.ts:167`
+- Proof: `ReplyEntry.author` is a plain string (`thread-parse.ts:38`), filled from the reply's `author: XHandle` (`src/core/contract/x-wire.ts:76`). The Export blanks the author only of a comment that is not Kept (`src/features/item/core/thread-read.ts`, `keptRowsOfItems`), and such a row becomes a stub, which has no author. The column itself must stay nullable or be read with care, because the `more` row has no author (`thread-rows.ts:23`) and shares the table and the `CommentRow` type.
+- Needs a step first: same as P16-1
+
+<!-- nearest known entries: T23-3, T02-3, T23-5 -->
+### P16-3 The parent of a "more replies" row
+- Kind: removal
+- What / which older thing it serves: a `more` row below a certain comment, which Reddit's thread answers had. Today one such row stands at the end of the thread and has no parent.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`) and `:126`; `src/core/contract/comment-node.ts:25` (`...Place` of kind `more`)
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only source of the kind and always writes `parentId: null` and `depth: 0`. So the second half of the condition never decides. The kind `more` stays, and so does its text "Further replies weren’t saved.": an X thread gets it when replies are missing (`x-thread.ts:142-144`). Readers of the common fields `parentId` and `depth`, such as `use-comment-pages.ts`, may keep them for one shape of node; then only the condition goes.
+- Needs a step first: same as P16-1
+
+<!-- nearest known entries: T23-4, T02-3, T23-2 -->
+### P16-4 "removed" and "from a bot" as reasons for a comment that is not shown
+- Kind: removal
+- What / which older thing it serves: text about Reddit's `[removed]` and `[deleted]` bodies and its AutoModerator account.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`, used by `web/src/reader/Comments.tsx:25` and by the Export note); `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`)
+- Proof: `eligible` comes only from `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts`), which now tests an empty body and a short agreement. Commit 1a54df54 took the removed-body and bot-account tests out of it and left both sentences. The stub and the line stay with the two reasons that exist: empty, or only a short agreement.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-7, T23-6, T01-3 -->
+### P16-5 Letters in a comment id
+- Kind: removal
+- What / which older thing it serves: Reddit's base-36 comment ids, with their lower-casing.
+- Places: `src/core/contract/comment-id.ts:5-9` (`CommentId`, `/^[A-Za-z\d]+$/u` and `.toLowerCase()`); used in `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19,25` and `web/src/reader/highlight-target.ts:19`
+- Proof: each comment id of today is an X status id, `StatusIdSchema` (`src/core/contract/x-wire.ts:11`), which allows digits only. So letters never match a stored comment and lower-casing changes nothing. `StatusIdSchema` can take the place of `CommentId`; it then refuses an id with letters where today the lookup of the comment fails. The length limit `COMMENT_ID_MAX` stays, because `StatusIdSchema` uses it.
+- Needs a step first: same as P16-1, and also no Highlight whose `comment_id` holds letters. `0002_one_digest.sql:149` keeps the Highlights of Reddit comments with status `gone`, so `highlights.comment_id` can still hold such ids. The answer schema would then refuse the whole Item, so he must delete those Highlights or turn them into Highlights of the post first.
+
+<!-- nearest known entries: T23-4, T14-3, T22-6 -->
+### P16-11 `drawsCommentText` asks for `filter !== "absent"` before it looks for a comment
+- Kind: removal
+- What / which older thing it serves: unknown; the first half of the condition can never decide.
+- Places: `web/src/reader/Comments.tsx:171-175`
+- Proof: `commentsViewOf` answers `absent` only when no row has the kind `comment` (`src/core/contract/comment-view.ts`, `standingOf` with `received === 0`), and `NO_COMMENTS` has no nodes. So a view with a node of kind `comment` is never `absent`, and `nodes.some(...)` alone gives the same answer.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-1, T23-3, T23-2 -->
+### P17-1 The Reader's branch for comments that are not from X
+- Kind: removal
+- What / which older thing it serves: `KeptComment` draws a second author line (`u/name`) for comments of any Source but X, and `Comments` passes `source` down four components only for it. It served the saved Reddit threads that builds before 30 December stored.
+- Places: `web/src/reader/KeptComment.tsx:89-113` (`source` prop, both `source` tests, `cm-author`, `comment.author !== null`), `web/src/reader/Comments.tsx:28-31,44-51,58-69,100-117,161`, `web/src/reader/reader.css:534-539` (`.cm-author`), `src/features/item-note/core/item-note.ts:117-131` (`source` passed to `handleOf` for a comment; only `@` can come out)
+- Proof: Only the X parser creates comment rows (`src/features/source/core/thread-parse.ts:75` `threadNodesOf` is called only from `src/features/x/core/x-thread.ts:152`), and `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), checked on `threads` by `threads_source_check`. `threadView` answers no comments without a `threads` row (`src/features/item/core/thread-read.ts:91`). So `source` is always `x` here and the span is never drawn. The Reddit reader went in 1a54df54 (#1438), the stored Reddit comments in 71e9f1fc (`migrations/0002_one_digest.sql:153`). `handleOf` itself stays: `web/src/store/kept-strip.ts` uses it for the author of a Reddit Item. The `byAuthor` label stays.
+- Needs a step first: the owner's database has run migration 0002 (it deletes the Reddit comments).
+
+<!-- nearest known entries: T23-4, T23-2, T02-3 -->
+### P17-2 The words "removed" and "from a bot" for left-out comments
+- Kind: removal
+- What / which older thing it serves: Two texts give four reasons for a dropped comment. Two of them, "removed" and "from a bot", describe the old Reddit filter (`[removed]`, `[deleted]`, AutoModerator).
+- Places: `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`), `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`, also written into the Markdown file of an Export through `src/features/item-note/core/item-note.ts:126-128`)
+- Proof: `eligible` is false for a comment only through `isPlainCodeDrop`, which today tests an empty body or a bare agreement and nothing else (`src/features/source/core/comment-filter.ts:4`, called at `thread-parse.ts:50`). 1a54df54 deleted `isRemovedBody` and `BOT_ACCOUNTS` from it and left the texts. A reply that X removed is deleted as a row (`src/features/item/core/thread-removal.ts:46`), so it never shows this text. Only the two phrases go; the state and the text for "empty" and "only a short agreement" stay.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-7, T23-2, T13-4 -->
+### P17-3 Comment ids with letters, folded to lower case
+- Kind: removal
+- What / which older thing it serves: `CommentId` accepts letters and lower-cases them. That is the form of Reddit's base-36 comment ids, added for them in c41ba5df (#834).
+- Places: `src/core/contract/comment-id.ts:5-9`, used at `web/src/reader/highlight-target.ts:19`, `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19,25`
+- Proof: Every comment row comes from an X reply, whose id passes `StatusIdSchema` (digits only, `src/core/contract/x-wire.ts:11,74`). No stored comment can match an id with a letter, so a Highlight or a `keptComments` entry with one never finds anything. The commit message of c41ba5df says that X ids are digits and keep their value. Use the digits-only rule and drop `.toLowerCase()`. An id with letters is then refused with 400 by the same schemas. `COMMENT_ID_MAX` stays as the limit of the X id. The change shows in the pattern of the API document.
+- Needs a step first: yes. Highlights that the owner made on Reddit comments still hold such ids in `highlights.comment_id` (migration 0002 only sets them to `gone`, line 149). The Item answer and the web app read them through this schema, so those Items would fail to open. Convert or delete these rows first (`comment_id` with a letter, or on an Item whose `source` is `reddit`).
+
+<!-- nearest known entries: T23-2, T23-1, T02-3 -->
+### P17-6 Null authors of comments in the Reader's answer
+- Kind: removal
+- What / which older thing it serves: `CommentNode` of kind `comment` allows `author: null`. Reddit comments of deleted accounts had no author.
+- Places: `src/core/contract/comment-node.ts:15`, `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`), `test/comment-view.test.ts:127`; `repliesToggleLabel(null)` stays, because a stub has no author
+- Proof: `ReplyEntry.author` is `string` (`thread-parse.ts:38`) and the X schema demands a handle. 1a54df54 narrowed `Writer.author` from `string | null` to `string` for that reason. The Export read blanks the author only of a comment that is not kept (`thread-read.ts:138`), and `keptNodesOfItem` turns exactly those into stubs. The column stays nullable, because rows of kind `more` have no author.
+- Needs a step first: migration 0002 has run.
+
+<!-- nearest known entries: T23-3, T02-3, T23-5 -->
+### P17-7 A "more replies" line below a comment
+- Kind: removal
+- What / which older thing it serves: `shownIds` handles a `more` row with a parent. Reddit's thread JSON had such rows at every level.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`)
+- Proof: The only maker of a `more` row is `moreNode`, which always sets `parentId: null` and `depth: 0` (`src/features/source/core/thread-rows.ts:16-30`). 1a54df54 removed its `parentId` and `depth` arguments with the Reddit parser. The condition is therefore always true. The kind `more` itself stays: X threads with missing replies get one at the end (`x-thread.ts:142-152`).
+- Needs a step first: migration 0002 has run.
+
+<!-- nearest known entries: T23-8, T02-3, T03-1 -->
+### P30-4 Reddit as a source of stored comments
+- Kind: removal
+- What / which older thing it serves: The check of `thread_comments` still allows `reddit`, and three queries still ask for comments with `source = 'x'`. Both served Reddit threads, which 71e9f1fc (30 December) removed.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check` (`listed(["reddit", "x"])`) and the same check in `migrations/0000_library.sql:744`; `src/features/item/core/thread-removal.ts:40` in `xRepliesOf`; `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; the clause "and the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md`, section "Migrations".
+- Proof: Only `threadWrites` (`src/features/item/core/thread-store.ts:149`) inserts comments. It inserts the header into `threads` in the same batch with the same source, and that table accepts only `x`, so a `reddit` row fails the batch. Therefore each of the three conditions is always true. The documentation says that the check kept `reddit` only because a rebuild was avoided. With the check on `x` alone the database refuses any other value.
+- Needs a step first: none for a library that ran `0002_one_digest.sql`, which deletes all `reddit` comments (line 153). Rebuild the table or start from the new baseline to change the check.
+
+<!-- nearest known entries: T23-1, T23-8, T23-3 -->
+### P30-7 Test Item that is a Reddit post with stored comments
+- Kind: removal
+- What / which older thing it serves: The "full" Item in the test of the note layout is a Reddit post with a thread, a comment by `u/someone` and a comment that the Digest did not keep. Only builds before 71e9f1fc could store that.
+- Places: `test/item-note-format.test.ts:58-64` (expected text) and `:105-137` (input). The code it exercises is the `u/` form of a comment's author: `commentLines` in `src/features/item-note/core/item-note.ts:116-138` passes the Item's source to `handleOf`, and `web/src/reader/KeptComment.tsx:106` does the same with a `source` handed down through `web/src/reader/Comments.tsx`.
+- Proof: Comments exist only for X Items (see P30-4), so a comment's author is always shown with `@`. Make the test Item an X post, with `@someone`. Then the comment code can use the X form alone and `Comments.tsx` needs no `source`. `handleOf` itself keeps its Reddit branch: `web/src/store/kept-strip.ts:14,37` shows the author of a Reddit Item, which today's Reddit reader fills.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-8, T03-3, T02-2 -->
+### P33-6 The value `reddit` in the CHECK of `thread_comments`
+- Kind: removal (part of P33-5, valid also on its own)
+- What / which older thing it serves: comments of Reddit threads that builds before 1a54df54 saved.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`, the half sentence "the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`.
+- Proof: the enum of the column is `THREAD_SOURCES`, which is `["x"]`, so no code can write `reddit`, and Restore refuses it as another enum value. The doc gives the cost of a rebuild as the only reason.
+- Needs a step first: the row check of P33-5.
+
+<!-- nearest known entries: T23-3, T02-3, T23-8 -->
+### P34-5 A place in the tree for the `more` node
+- Kind: removal
+- What / which older thing it serves: Reddit had "more replies" nodes under any comment. An X thread has at most one, at the end of the top level.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)` in `shownIds`) and :126 (`parentId`, `depth` in `nodeOf`); `src/core/contract/comment-node.ts:25` (`...Place` of the kind `more`).
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only maker, called once in `thread-parse.ts:82`, and always gives `parentId: null` and `depth: 0`. The condition on the parent is therefore always true: every `more` row is shown. If `parentId` and `depth` leave the wire form too, the readers of `node.depth` (`src/features/item-note/core/item-note.ts` `commentLines`) and of the tree must treat `more` as top level. The condition alone can go without that.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-1, T23-3, T23-2 -->
+### P34-6 Comments of a source other than X in the Reader and the Item note
+- Kind: removal
+- What / which older thing it serves: The display of saved Reddit comments: a plain author line instead of the X byline, and the source handed down to choose it.
+- Places: `web/src/reader/KeptComment.tsx:89-112` (the `source` prop, the branch `source !== "x"`, the span `cm-author`); `web/src/reader/Comments.tsx:28,31,44,47,51,58,67,69,100,113,117,161` (the `source` prop); `.cm-author` in `web/src/reader/reader.css:534`; the `source` parameter of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts:117-140`; the Reddit comments in the fixture of `test/item-note-format.test.ts:105-172`.
+- Proof: Only an X Item can have comments (P34-2; the CHECK of `threads` and its foreign key). The branch for another source never runs. The line "Author" (`cm-by`) for `byAuthor` stays, and so does the X byline. `handleOf` (`src/core/contract/reader-text.ts:30`) stays, because a Reddit Item still shows `u/name` for its post.
+- Needs a step first: Stored Reddit comments must be gone, which migration 0002 does.
+
+<!-- nearest known entries: T23-2, T24-6, T23-7 -->
+### P34-7 A shown comment without an author
+- Kind: removal
+- What / which older thing it serves: A deleted Reddit account left a comment without an author. An X reply always has a handle.
+- Places: `src/core/contract/comment-node.ts` (`author: z.string().nullable()` of the kind `comment`); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/features/item-note/core/item-note.ts` `commentLines` (`handle === "" ? []`).
+- Proof: `ReplyEntry` takes its author from `XHandle`, which is required (`src/core/contract/x-wire.ts:76`; `src/features/x/core/x-thread.ts:123`). A row whose text is not kept becomes a `stub`, not a `comment`. The column `thread_comments.author` stays nullable, because the `more` row stores null, so the code that builds a `comment` node needs a narrowing there. A restored row with a null author is the only other way in; decide there to refuse it or to show it as a stub. The label "Replies" in `repliesToggleLabel` (`web/src/reader/reader-text.ts:241`) stays, because `FoldButton` passes null for a stub.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-5, T02-3, T23-8 -->
+### P34-8 A thread without its list of authors
+- Kind: removal
+- What / which older thing it serves: A Reddit thread was stored without `authors`, so the field is optional and two readers fall back to an empty list.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`); `src/features/item/core/x-author-rows.ts:13` (`authors = []`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`).
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:185`) is the only maker in `src` and always sets the list, which may be empty. A test that builds a `StoredThread` by hand may need the field; the type check names it.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-3, T02-3, T23-5 -->
+### Q1-14 A "more replies" row below another comment
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more" entries, which stood at any depth of a thread.
+- Places: `src/core/contract/comment-view.ts:115` (`|| shown.has(row.parentId)`); `:126` passes `parentId` and `depth` of such a row; `src/core/contract/comment-node.ts:25`.
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only maker. It always sets `parentId` to null and `depth` to 0, and `threadNodesOf` puts one at the end. Before #1438 the Reddit parser passed a parent and a depth. The kind `more` itself is current: it marks an X thread with missing replies. The condition can become `row.kind === "more"`.
+- Needs a step first: none
+
+<!-- nearest known entries: T23-7, T13-4, T13-3 -->
+### Q10-15 Letters in a comment id
+- Kind: removal
+- What / which older thing it serves: The ids of Reddit comments, which hold letters. Their lower-casing served the same ids.
+- Places: `src/core/contract/comment-id.ts:5-9` (`CommentId`); used in `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`. `COMMENT_ID_MAX` also sets the length of an X post id in `src/core/contract/x-wire.ts:9`.
+- Proof: All stored comments belong to X threads (Q10-4), whose ids are digits. The id schema of an X post can take its place and then refuses letters. Some tests use ids such as `c1` and need digits.
+- Needs a step first: no row in `supplied_digests.kept_comments`, `digests.from_comments` or `highlights` names an id with letters. Migration 0002 removed the Reddit threads, but check these lists.
+
+<!-- nearest known entries: T23-8, T03-3, T02-2 -->
+### Q12-3 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: Stored comments of Reddit posts, which migration 0002 deleted.
+- Places: `src/core/schema/thread-tables.ts`, `thread_comments_source_check` (`listed(["reddit", "x"])`); `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts` (its refused value)
+- Proof: The column enum is `THREAD_SOURCES`, which holds only `x`, and `threads_source_check` already allows only `x`. The `source` columns themselves stay: with the foreign key to `items (id, source)` they refuse a thread on an Item that is not from X.
+- Needs a step first: none beyond Q12-1. Migration 0002 already deleted the rows.
+
+<!-- nearest known entries: T23-6, T23-7, T02-3 -->
+### Q12-15 Highlights on the comments of a Reddit Item
+- Kind: removal, my choice
+- What / which older thing it serves: Highlights on Reddit comments. Migration 0002 deleted the comments and kept these Highlights as `gone`.
+- Places: `src/features/item/core/item-withdrawal.ts:44` (the condition `isNull(highlights.commentId)` in `postHighlightsDropped`, whose only caller is `src/features/item/core/pasted-text.ts:101`, for Reddit Items); `test/pasted-text.test.ts:256-259` (inserts a Highlight with `comment_id = 'c1'`) and the expected `["a reply"]`
+- Proof: A Reddit Item stores no comments today (`THREAD_SOURCES` holds only `x`), so nobody can make such a Highlight. A Highlight on an X comment does not pass through this function. Without the condition, removing the pasted text of an Item would also delete his old comment Highlights.
+- Needs a step first: decide about the Highlights with a `comment_id` on Items with `source = 'reddit'`. Copy the ones he wants into the Item's Note and delete the rows. If he wants to keep them as they are, this condition stays.
+
+<!-- nearest known entries: T23-1, T23-2, T23-3 -->
+### Q14-3 Comment byline for a source other than X
+- Kind: removal
+- What / which older thing it serves: The Reader and the note export can still write a comment's author for a Reddit thread. Reddit threads ended with 1a54df54 (#1438).
+- Places: `web/src/reader/KeptComment.tsx:92-113` (the `source !== "x"` branches, `.cm-author`, prop `source`); the prop handed down in `web/src/reader/Comments.tsx:28-161`; `web/src/reader/reader.css:534-539`; parameter `source` of `commentLines` and `commentSection`, `src/features/item-note/core/item-note.ts:117-150`
+- Proof: `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`) and the CHECK `threads_source_check` (`src/core/schema/thread-tables.ts:33`) allow a thread only for X. So a comment's `source` is always "x". `handleOf` itself stays: Item bylines use it. The `.cm-by` badge stays.
+- Needs a step first: every Instance is on migration 0002 (71e9f1fc), which deletes stored Reddit threads
+
+<!-- nearest known entries: T23-2, T23-4, T23-1 -->
+### Q14-4 Comment without an author
+- Kind: removal
+- What / which older thing it serves: `author: null` on a node of kind `comment` was Reddit's deleted account.
+- Places: `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()`); `comment.author !== null` in `web/src/reader/KeptComment.tsx:95`; the `handle === ""` branch in `src/features/item-note/core/item-note.ts:134`
+- Proof: The only producer of `comment` rows is `nodeOf` (`src/features/source/core/thread-parse.ts:50`), whose `ReplyEntry.author` is a plain string. The database column must stay nullable, because "more" rows have no author.
+- Needs a step first: stored Reddit comments are gone (migration 0002). The column does not enforce this, so the reading code then needs a narrowing for kind `comment`.
+
+<!-- nearest known entries: T23-3, T02-3, T23-5 -->
+### Q14-5 "More comments" node below another comment
+- Kind: removal
+- What / which older thing it serves: Reddit had "more" nodes at any depth. Today there is one, at the end of the thread.
+- Places: `src/core/contract/comment-view.ts`, `shownIds` (`|| shown.has(row.parentId)`); `...Place` of the `more` kind in `src/core/contract/comment-node.ts`
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16-31`) is the only producer and always sets `parentId: null, depth: 0`.
+- Needs a step first: stored Reddit comments are gone (migration 0002)
+
+<!-- nearest known entries: T23-8, T03-3, T02-2 -->
+### Q14-6 `thread_comments_source_check` still allows 'reddit'
+- Kind: removal
+- What / which older thing it serves: The CHECK lists `reddit` and `x`; `reddit` is left from Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; the explanation in `docs/architecture/database-and-search.md:38`
+- Proof: Each comment belongs to a `threads` row, whose own CHECK allows only 'x'. The doc says that the value stays only to avoid a table rebuild.
+- Needs a step first: a new migration baseline or a table rebuild, with the owner's stored data converted
+
+<!-- nearest known entries: T23-8, T03-3, T02-2 -->
+### Q4-15 `reddit` as the source of a stored comment
+- Kind: removal
+- What / which older thing it serves: The check of `thread_comments.source` still allows `reddit`. It serves comment rows from when Threadsift read Reddit threads. (Found beside this angle; it is no API body.)
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`).
+- Proof: The column's type and the check of `threads` allow only `x` (`THREAD_SOURCES`), and migration 0002 deleted the Reddit comments. No code can write such a row.
+- Needs a step first: A migration that rebuilds the table, if the check is worth it.
+
+<!-- nearest known entries: T23-8, T03-3, T02-2 -->
+### Q6-9 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Stored comments of Reddit posts, which an earlier build fetched.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check`; `migrations/0000_library.sql:744`; `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]`, `threads` already allows only `x`, and 0002 deleted the Reddit comments. The CHECK with `x` alone then refuses a Reddit row.
+- Needs a step first: do it with the one baseline (Q6-7).
+
+<!-- nearest known entries: T23-7, T23-6, T03-4 -->
+### Q7-9 Comment ids with letters
+- Kind: removal
+- What / which older thing it serves: `CommentId` accepts letters and turns them to lower case. That is the form of Reddit comment ids (#806, #834).
+- Places: `src/core/contract/comment-id.ts:5-9` (the class `[A-Za-z\d]` and `.toLowerCase()`); users `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `src/features/backup/core/restore-digest-cells.ts`, `web/src/reader/highlight-target.ts:19`; test data with ids such as `c1` (`test/restore-row-rules.test.ts:53`, `test/table-rows.ts:103`).
+- Proof: Only X stores comments (Q7-7), and X ids are digits (`src/core/contract/x-wire.ts`, `BookmarkWindowSchema`). A digits-only pattern then refuses anything else with the normal 400. The cells of a Restore use the same schema.
+- Needs a step first: the owner's library can still hold Highlights of Reddit comments. `migrations/0002_one_digest.sql:149` set them to `gone` but kept the row and its `comment_id`. Check `select count(*) from highlights where comment_id glob '*[^0-9]*'`, and check that reading and restoring such a Highlight does not parse the id with `CommentId`, before narrowing it. These Highlights must not be lost.
+

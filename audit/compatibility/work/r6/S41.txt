@@ -1,0 +1,112 @@
+### S41-1 Guarded delete treats 404 as a different build
+- Kind: removal
+- A missing route triggers a version warning, reload action and special suppression of the failure notice. Missing sign-in or clock data gets the same diagnosis before sending.
+- Places: web/src/store/delete-api.ts:51 deleteItem, web/src/store/deletion.ts:16,115 no-route, web/src/store/deletions.ts:64,146 press and moved, web/src/store/library-deletions.ts:32 refusedBy.
+- Proof: The current POST answers 200 even for an absent Item (src/features/item/http/guarded-delete-route.ts:50,81). API responses carry time (src/http/response-headers.ts:31) and signed-in sessions carry signIn (src/features/access/http/access-routes.ts:63). Keep blocking unsafe presses, let unexpected 404 use the generic refusal at delete-api.ts:60 and preserve uncertainty after a lost answer.
+- Needs a step first: Let pending deletes settle and reload tabs against the updated Instance. A missing route during deployment would give a generic failure.
+
+### S41-2 Browser time substituted for Instance time
+- Kind: removal
+- Deletion.instanceNow falls back to the browser clock for deadlines and retry timing.
+- Places: web/src/store/deletion.ts:73,87,155,163.
+- Proof: The sole constructor path checks for non-null time before starting (web/src/store/deletions.ts:64,74). The clock wired at web/src/store/library-deletions.ts:58 never resets to null once set (web/src/base/instance-clock.ts:4-13). Keep local elapsed-time measurements for sleeping tabs and retries.
+- Needs a step first: none.
+
+### S41-3 Two indistinguishable hidden-map values
+- Kind: removal
+- The published map distinguishes waiting from gone even though both hide the Item identically.
+- Places: web/src/store/deletions.ts:7,184-186 Hiding and publish.
+- Proof: Only sending is singled out by web/src/paste/shown-face.ts:29-33 and web/src/paste/use-page-paste.ts:34. Other product consumers check membership. Only tests such as test/page-paste.test.ts:85 and test/delete-answers.test.ts:63 require separate labels. Merge only the two map values, keeping the gone override of sending, the internal gone set, undo window and notices.
+- Needs a step first: none.
+
+### S41-4 Item tag update trigger
+- Kind: removal
+- EVERY_EVENT generates an unused AFTER UPDATE trigger for item_tags.
+- Places: src/features/item/core/item-revision-triggers.ts:30,73 PARTS and partTriggers, migrations/0000_library.sql:1243.
+- Proof: The writer deletes and inserts (src/core/digest-state/item-tags.ts:14,26,30), Restore inserts with conflicts ignored (src/features/backup/core/restore-rows.ts:98), and neither foreign key cascades updates (src/core/schema/item-tables.ts:101-110). Keep insert and delete triggers.
+- Needs a step first: Omit from the regenerated baseline and drop the trigger when converting existing databases. No row conversion needed for this trigger.
+
+### S41-5 Related Item update trigger
+- Kind: removal
+- EVERY_EVENT generates an unused AFTER UPDATE trigger for related_items.
+- Places: src/features/item/core/item-revision-triggers.ts:31,73 PARTS and partTriggers, migrations/0000_library.sql:1435.
+- Proof: Picks replace rows by deletion and insertion (src/features/related/core/related-write.ts:20-21), dropping links only deletes (src/features/related/core/related-links-dropped.ts:14), Restore ignores conflicts (src/features/backup/core/restore-rows.ts:98) and both cascades are delete-only (src/core/schema/related-tables.ts:20-25). Keep those events and linked Item invalidation.
+- Needs a step first: Omit from the regenerated baseline and drop the trigger when converting existing databases. No row conversion needed for this trigger.
+
+### S41-6 Insert-only columns in the Item update trigger
+- Kind: removal
+- The generated UPDATE OF list includes id, normalized_url, original_url, saved_at and added_by_token. The OLD id in this trigger's own-row lookup duplicates NEW id.
+- Places: src/features/item/core/item-revision-triggers.ts:82-84,92-93 itemTriggers, migrations/0000_library.sql:974.
+- Proof: These values originate at insert (src/features/item/core/item-insert.ts:26-35) or Restore (src/features/backup/core/restore-rows.ts:98). No current items update assigns them, including the variable fields in src/features/item/core/publish-sequence.ts:29,79 and withdrawal at src/features/item/core/item-withdrawal.ts:52,75. Keep the actual columns and revision changes on mutable fields.
+- Needs a step first: Regenerate the trigger in the baseline and replace it on existing databases during conversion.
+
+### S41-7 Optional cancellation on the two Grok Bot reads
+- Kind: removal
+- Both fetch helpers still accept a call without a signal.
+- Places: web/src/grok-bot/grok-bot-api.ts:24,28 fetchGrokBotSettings and fetchGrokBotAddress.
+- Proof: Bot setup passes both through settled (web/src/bot-setup/BotSetupPage.tsx:13-17), Settings does the same for the view (web/src/settings/settings-reads.ts:24,31), and settled always passes its required signal (web/src/base/loaded.ts:7-12). Commit 51b1645b widened the settings argument. Keep cancellation and both endpoints.
+- Needs a step first: none.
+
+### S41-8 Missing sign-in sentence fragments
+- Kind: removal
+- signedOutParts defaults both fragments to empty strings.
+- Places: web/src/settings/ai-text.ts:153.
+- Proof: String split always yields a first element here and both fixed CLI templates at lines 133 and 144 contain the literal command marker exactly once. No external message enters this split. Keep command formatting.
+- Needs a step first: none.
+
+## Looked old but stays
+- web/src/settings/ai-text.ts:14,51 covers Items saved before enabling AI and a currently installed external CLI lacking the recommended model.
+- web/src/store/api.ts:89,132 accepts replaces for editing a waiting link (web/src/library/WaitingLinks.tsx:39). The optional signal at line 36 has a real unsignalled call at web/src/store/library-items.ts:102.
+- web/src/data/library-switch.ts:12,37 removes fingerprints after a live database switch or sign-out. The null database marker and timestamp protect against late replies across tabs.
+- web/src/grok-bot/use-grok-bot-form.ts:45,92 allows keeping the key at the same address. A concurrent removal can also leave the post-save reread with a null URL (src/features/ai/core/grok-bot-settings.ts:148).
+- src/core/export-runs/export-state.ts:26,112,157 handles current X withdrawals, Restore invalidating daily copies and uploads finishing late.
+- src/core/x-verifications/x-verification-rows.ts:47 receives the nullable claim generation on exhaustion (src/features/x/core/x-verify-job.ts:77). The current-input guard prevents deleting a replacement verification.
+- src/targets/shared/origin-fetch.ts:12,34 handles bodyless HEAD responses for copy storage and Cloudflare DNS failures for live requests.
+- web/src/kit/SettingsForm.tsx:38,97 still renders outside Settings on Bot setup, including the action selector used to restore focus (web/src/bot-setup/use-bot-token.ts:23).
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/settings/ai-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/api.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/delete-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/delete-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/deletion-messages.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/deletion.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/deletions.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/item-focus.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/item-polling.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/kept-strip.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-deletions.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-query.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-store.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/list-counts.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/list-state.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/pressed-item.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/reading-order.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-attended-row.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-attention.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-deletion.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-filters.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-hidden.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-lookup.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-navigation.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-open-item.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-return-focus.ts
+- read ~/.cache/threadsift-compat/src/src/core/export-runs/export-state.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/item-tags.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/change-trigger.ts
+- read ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-revision-triggers.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/network-transport.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/origin-fetch.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/loaded.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/scope-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-token-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/entered-library.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/library-entries.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/library-switch.ts
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/GrokBotFields.tsx
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/use-grok-bot-form.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/SettingsForm.tsx

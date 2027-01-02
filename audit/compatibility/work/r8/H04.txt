@@ -1,0 +1,129 @@
+# H04
+
+### H04-1 Three unversioned bot addresses
+- Kind: removal
+- The bot still asks for `/api/items`, `/api/items/batch` and `/api/topics`. Both server layers translate these exact paths.
+- Places: `src/http/app.ts:15` BOT_ADDRESSES, servedPath at 19 and getPath at 27, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: The replacements are the same handlers under `/api/v1`. Switch check, search, save, topics and bookmark submission, remove both path overrides and the documented exception, and let unmatched addresses take the normal route miss at `src/http/app.ts:48`. Leave private Item operations, the bookmark marker and task callbacks alone.
+- Needs a step first: Pause routines and coordinate every Instance and bot. Release and install the new script and skill with refreshed hashes and pins (`tools/bot-release.sh:215`), then retire the aliases. An old script would fail even its connection check.
+
+### H04-2 Tidying sent as proposals
+- Kind: removal
+- The Instance relabels `tidy` as `proposals` for the installed skill on both notification and task read.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` kindForBot, `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `test/bot-kinds-apply.test.ts:38`, `bot/skills/threadsift/SKILL.md:61`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+- Proof: `src/features/catalog/core/tidy-kind.ts:174` and 214 define the live work. The old Proposals jobs and tasks were removed at `migrations/0002_one_digest.sql:38,97`. Send the real kind on both paths and change the assertion and skill together. Keep unsupported-kind handling.
+- Needs a step first: Settle outstanding bot calls and pause dispatch across the coordinated release in H04-1. An old skill would report an unsupported task.
+
+### H04-3 Other retired bot instructions
+- Kind: removal
+- Drop `topic_overview`, `topic_proposals` and `disagreement_proposals` from the skill's list of tasks to answer.
+- Places: `bot/skills/threadsift/SKILL.md:61-62`, `roadmap.md:27`.
+- Proof: These belonged to the overview and weekly work of 45c71e6c. `migrations/0002_one_digest.sql:38,97,107` removes the jobs, tasks and schedules. No current dispatcher supplies them. Keep Digest, related picks, X intake and the unknown-kind response.
+- Needs a step first: Settle or retire old queued work on each Instance and refresh installed skills.
+
+### H04-4 Closed task fixture for a vanished kind
+- Kind: removal
+- The route test manufactures a failed `topic_proposals` task and sends a late `merges` answer.
+- Places: `test/bot-task-route.test.ts:128-139`.
+- Proof: H04-3 removes the premise. `src/features/ai/core/ai-task-read.ts:30` and `src/features/ai/core/bot-answer.ts:42` check closure before dispatch. Preserve current late read and answer coverage with a real kind, including the 409 cases at `test/bot-task-route.test.ts:107-125`. Keep rejection of unknown open kinds.
+- Needs a step first: none
+
+### H04-5 Summary in the bot Digest example
+- Kind: removal
+- Remove the obsolete `summary` member from the example also used to build test answers.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44,61,72`, `roadmap.md:27`.
+- Proof: `src/core/contract/x-intake-contract.ts:31` uses the supplied Digest shape. `src/core/contract/digest-schema.ts:27` strips extra keys, so parsing the example succeeds without consuming that text. See also `src/core/contract/digest-text.ts:37` and the removal of summary search parts at `migrations/0002_one_digest.sql:151`. Keep the example checks and general parsing policy.
+- Needs a step first: none. Include the corrected example in the bot release.
+
+### H04-6 Internal copy of a bot error reason
+- Kind: removal
+- Drop the `text` member forwarded to the internal error variant of StoredAnswer.
+- Places: `src/features/ai/http/ai-task-routes.ts:87`, `src/features/ai/core/bot-answer.ts:29-31,48-52,82`.
+- Proof: The only error branch reports task and job IDs and calls reportedWrites with the task and time. No branch reads the copied string. Keep the bounded error input at `src/features/ai/core/bot-answer.ts:20`, the script command and the failure signal used by `bot/skills/threadsift/SKILL.md:62`.
+- Needs a step first: none
+
+### H04-7 Omitted quote chain in a bot answer
+- Kind: unsure
+- The bot schema supplies an empty array for missing `post.quoted`.
+- Places: `src/core/contract/x-wire.ts:125` XBotThreadSchema, `test/x-thread-fixtures.ts:31`, `bot/skills/threadsift/SKILL.md:73`.
+- Proof: 80193886 explicitly allowed pre-chain answers, checks and Pastes. The skill now calls for an explicit empty array, the X mapper supplies one at `src/features/x/core/x-api-map.ts:210` and stored threads require it at `src/core/contract/x-wire.ts:96`. A current model might still omit it. Requiring it would turn such answers into invalid input through `src/features/x/core/x-thread.ts:218` and `src/features/x/core/x-intake-answer.ts:60`. The distinct Paste default at line 134 has a live contract.
+- Needs a step first: Check whether omission remains intentional for current bot output, refresh bots and settle pending answers and checks before tightening fixtures and schema.
+
+### H04-8 Update-time address recovery
+- Kind: unsure
+- The update guide separately prompts for an Instance address missing from memory.
+- Places: `bot/update.md:3`, `bot/setup.md:12,20`, `bot/skills/threadsift/SKILL.md:128-134`.
+- Proof: 4cd508a7 connects the prompt to bot-v5 installations with only a secret address. Setup now verifies and remembers it, and save independently recovers it before linking. Lost memory or interrupted setup could still make proactive recovery useful. Keep save-time recovery and same-address verification.
+- Needs a step first: Verify remembered addresses on the owner's bots and decide whether recovery can wait until save.
+
+### H04-9 Bootstrap across different installed releases
+- Kind: removal, my choice
+- The setup skill negotiates an update using another release's setup guide and installed script when a shared bot computer already has a different VERSION.
+- Places: `bot/skills/threadsift-setup/SKILL.md:17,19-26`.
+- Proof: The branch begins only on a tag mismatch. The same-tag and fresh install cases bypass it. Stopping at the existing mismatch refusal loses automatic completion of a new bot's setup alongside a different release. Keep the lock, refusal to overwrite, integrity checks, ordinary update, same-release repair and downgrade refusal.
+- Needs a step first: Align templates, shared installations, saved skills and Instances. Thereafter update the existing installation separately before adding another bot with a different template.
+
+### H04-10 Periodic Grok Bot Digest backfill
+- Kind: unsure
+- Every sweep opens up to 20 missing Digests specifically for Grok Bot.
+- Places: `src/core/digest-state/digest-sweep.ts:16-50,56-65` OWED_DIGESTS_PER_SWEEP and limited openingOwedDigests call, `src/core/compose/sweep.ts:17`, `test/digest-state.test.ts:79`.
+- Proof: 7b1f9810 names older releases and rollback as cases repaired. Current fetch, Provider selection and Restore already open work at `src/core/digest-state/digest-opening.ts:61,72`, `src/features/ai/core/ai-settings.ts:111`, `src/features/ai/core/grok-bot-settings.ts:140` and `src/features/backup/core/restore-finish.ts:20`. The seeded test does not establish a current producer. I could not exclude interrupted or overtaken work leaving an eligible Item with neither marker nor job, especially around keptNotUpdated at `src/core/digest-state/digest-marker.ts:69`.
+- Needs a step first: Resolve those transitions and queue any outstanding eligible Items once. Only the capped call and its limit plumbing are candidates. Keep expiry, Tidying and Provider requeue.
+
+### H04-11 Reddit in the comment source constraint
+- Kind: removal
+- Narrow thread_comments_source_check to X. Keep the source column and composite foreign key.
+- Places: `src/core/schema/thread-tables.ts:41,59-63`, `migrations/0000_library.sql:744`, `test/restore-row-rules.test.ts:39-40`, `docs/architecture/database-and-search.md:38`.
+- Proof: `migrations/0002_one_digest.sql:153,170-173` deletes Reddit comments and makes threads X-only. THREAD_SOURCES at `src/core/contract/item-contract.ts:14` and the writers at `src/features/item/core/thread-store.ts:90,108` and `src/features/paste/core/thread-paste.ts:42` agree. The key still prevents attaching X comments to another source. Retire the documented exception and test rejection of Reddit too.
+- Needs a step first: Inventory and convert any older Reddit rows and preserve dependent saved material before applying the baseline. Do not relabel them X.
+
+### H04-12 Three comment source filters
+- Kind: removal
+- After H04-11, withdrawal, X ID enumeration and location still distinguish X comments from Reddit comments.
+- Places: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `test/x-removed-copies.test.ts:414`.
+- Proof: The non-null column with an X-only CHECK makes precisely these threadComments.source predicates constant. Keep the comment-kind checks, Item source checks and withdrawal tests.
+- Needs a step first: Complete H04-11 everywhere before dropping the predicates.
+
+### H04-13 Nested missing-comment markers
+- Kind: unsure
+- The Reader includes a `more` row under a visible parent and carries arbitrary placement for it.
+- Places: `src/core/contract/comment-view.ts:115,126` shownIds and node conversion, `src/core/contract/comment-node.ts:25`.
+- Proof: `src/features/source/core/thread-parse.ts:82` appends one marker for missing replies. moreNode at `src/features/source/core/thread-rows.ts:16-22` always gives it a null parent and depth zero. I found no live thread producer of nested markers but did not establish that Restore excludes them. Keep root markers, normal comment ancestry and missing-parent stubs at `src/core/contract/comment-view.ts:154-156`.
+- Needs a step first: Check restored and existing marker placement, normalize any older markers and ensure incompatible placements are refused before simplifying the display branch.
+
+### H04-14 Reading progress and its exceptions
+- Kind: removal
+- Drop `items.reading_progress`, its range and completion checks, custom type, bounds and maintenance exceptions. Keep `opened`.
+- Places: `src/core/schema/item-tables.ts:19,30,54,66`, `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`.
+- Proof: `migrations/0002_one_digest.sql:210-218` turns any recorded progress into read_to_end, clears progress and renames the flag opened. No new progress is written or exported. The documented reason for retaining the column is the risk of cascades during a table rebuild. Preserve that warning.
+- Needs a step first: Carry the same non-null conversion into the owner's one-time copy and verify dependent records. Dropping the populated parent table in place can cascade through the library.
+
+### H04-15 Historical bootstrap and upgrade fixtures
+- Kind: removal
+- Collapse `migrations/0000_library.sql` through `0008_highlight_note.sql` and their snapshot history into one final baseline. Retire tests and helpers specific to intermediate schemas.
+- Places: `migrations/0000_library.sql:265,417,493,536,603,755`, `migrations/0002_one_digest.sql:7-11,38,97-107,121-173,210-218`, `migrations/0008_highlight_note.sql:1-4`, `test/one-digest-migration.test.ts:22,36-39`, `test/migration-fixtures.ts:1`, `test/tidy-migration.test.ts:1`, `test/change-scope-migration.test.ts:1`, `test/highlight-note-migration.test.ts:1`, `roadmap.md:7`.
+- Proof: A fresh library creates and then removes earlier proposal, Reddit account, thread, search and job forms, including the reddit-limit wait reason. It has no previous tasks, Export jobs, library changes or saved text to convert. Preserve final tables, indexes, triggers, migration runner, D1 checks, Restore exclusion and incompatible Export refusal. Update the numbered example at `docs/architecture/database-and-search.md:34`.
+- Needs a step first: Obtain owner approval for the ledger rewrite. Stop writers and workers, settle Restore, Export and copy runs, snapshot each library and files, convert from its actual state and verify IDs, saved content, jobs and migration records on both targets. Prove a fresh Export restores before retiring prior recovery copies (`docs/architecture/export-backup-and-restore.md:38`).
+
+## Looked old but stays
+
+- Both checksum lists have consumers. Bootstrap verifies a subset and the skill pin at `bot/skills/threadsift-setup/SKILL.md:17`, while the updater verifies a full release at `bot/scripts/threadsift.sh:790`.
+- The 403 distinctions at `bot/scripts/threadsift.sh:57-60` serve current missing permissions and setup-token restrictions. The bookmark marker is still used by sync and import.
+- Daily budget attribution at `src/features/access/core/agent-token-budget.ts:55` counts current additions. Current scope validation at `src/core/contract/agent-token-contract.ts:9` rejects invalid input.
+- Optional quotes in public Paste follow `src/features/paste/http/save-route-text.ts:9`. Photo omission remains explicit at `bot/skills/threadsift/SKILL.md:74`.
+- Stored reply comparisons at `src/features/item/core/stored-x-replies.ts:32` still prevent a smaller Paste displacing a richer thread in a race.
+- Nullable X notes and generic failure copy cover verification without a usable reason at `src/features/x/core/x-verify-job.ts:62`, `src/features/x/core/x-verify-publish.ts:25` and `web/src/paste/paste-card.ts:106`.
+- Received and visible counts can differ on a current X thread (`src/core/contract/comment-view.ts:215,244`, `web/src/reader/reader-sections.ts:84`).
+- Stale job retries and answer refusal resets serve current competing work and callbacks (`src/core/jobs/job-finish.ts:267`, `src/core/ai-tasks/ai-task-lifecycle.ts:166`).
+- Export failure `replaced` is produced by live jobs and copy uploads at `src/features/backup/core/export-job.ts:97` and `src/features/backup/core/copy-upload.ts:49`. Format mismatch refusal at `src/features/backup/core/export-format.ts:150` remains necessary.
+
+## Covered
+
+Read all 53 full H04 commit messages from b52a85df through 91dd3a8f. Compared changed names and removed forms with the tree at d87f10a4efd9d31225bddd3fbb5e70bf36aca144, including tests, fixtures, styles, tooling and docs.
+
+- b52a85df through 3a4513a2 — shared helpers, bot tasks, setup and releases, token budget, smoke evidence, guides, session checks, Extension Fill and bookmarks.
+- ee20b5b7 through 93df9877 — Reddit account and token changes, X readers, bot retries, Digest opening, comments, settings, CI, permissions and batch limits.
+- 3afea185 through 57a722a7 — Proposals, deadlines, backup inventory, bot input, Verify, Fill cancellation, Export records and files, cleanup, derived status, X checks, browser imports and smoke captures.
+- f8a9d5d9 through 91dd3a8f — author threads, bot links and memory, documentation, URL normalization, SDK refusal handling, quote chains, screen changes and Paste races.
+
+Static inspection only. Initial batched history output was clipped and reread in chunks. Retried the revision list with hashes alone and the temporary-file-dependent search inline. Narrowed clipped broad searches by symbol and path, including task contracts after a filename glob missed. No live owner state or bot responses checked. H04-7, H04-8, H04-10 and H04-13 retain the unresolved cases.

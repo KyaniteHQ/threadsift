@@ -1,0 +1,134 @@
+# H08: history slice 27 to 28 November 2026 (54 commits), checked against main d87f10a4
+
+### H08-1 Lookup of older YouTube spellings
+- Kind: removal
+- What / which older thing it serves: Items stored under a YouTube address that an earlier `parseLink` wrote (`m.youtube.com/watch?...`, or a path with other query parts). Every save, batch and `url` filter also searches for those spellings.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, `:101` `namingOf` (`addresses`), `:130` `firstStored`; callers `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`; test `test/kernel-reads.test.ts:241` ("the Item that an address names"); sentence "every stored spelling" in `docs/architecture/speed.md:35`.
+- Proof: added by 72853412 (#899): "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys". d912940c (#1400) kept only "the spellings a Paste can store", and one could still be stored then, because dropping `t` could reveal the video id late. 8e9fe1cb (#1424, 29 December) reads the id again after the filter (`share-addresses.ts:44-54`), so that case ended. I ran `parseLink(parseLink(u).normalizedUrl)` on 1,500,000 generated YouTube addresses (8 host forms, 12 paths, odd queries): no difference. So a key written today equals its own `parseLink` result, and the exact match on `items.normalized_url` finds it. `storedLink` then equals `parseLink`. Only old rows or a hand-made zip hold another spelling.
+- Needs a step first: find Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, and rewrite the key; where the canonical key is taken, decide which of the two Items stays. Without it a Paste of such a video makes a second Item.
+
+### H08-2 The general import cursor
+- Kind: removal
+- What / which older thing it serves: `import` in `POST /api/v1/items/batch`, `GET /api/imports/{name}` and the table `imports` kept the place of the web Import screen and of the bot's earlier bookmark sync. Both are gone.
+- Places: `src/core/contract/import-contract.ts:5` to `:38`, `:64` (`ImportNameSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`), `:17` the reserved name; `src/core/contract/batch-wire.ts:17`, `:21`, `:33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:39`, `:266` to `:301`; `src/features/paste/http/import-route.ts`; `src/features/paste/http/batch-routes.ts:41` (text), `:62`; table `src/core/schema/import-tables.ts:7` with its change triggers; `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`; cursor cases in `test/batch.test.ts`, `test/token-budget.test.ts`, `test/restoring.test.ts`, `test/waiting-links.test.ts`, `test/restore-limits.test.ts`; "the import cursor" in `docs/architecture/export-backup-and-restore.md:44`.
+- Proof: the web app sends `{links}` only (`src/core/contract/import-list.ts`, `batchOf`; `web/src/paste/batch-api.ts:23`). 623d12bd (#1443): "The web app sends no cursor any more ... The cursor stays for the Grok Bot." But today's bot script sends `{"links": ...}` without `import` (`bot/scripts/threadsift.sh:237`) and keeps its place through `PUT /api/imports/x-bookmarks-marker`, which has its own route and table (`bookmark-window-route.ts`, `bookmark_window`). The Extension and `skills/threadsift-api` never name it. Left over is only an unknown API caller that read the OpenAPI text. `BatchResponseSchema.import` is null for every client in the repository.
+- Needs a step first: bring the Grok Bot to the current script if it still runs one that sends `import`. The rows of `imports` go with the table (in the one baseline). The `bookmark_window` table and route stay.
+
+### H08-3 The unguarded form of the import cursor
+- Kind: removal
+- What / which older thing it serves: `import` without `previous` overwrites the cursor with no check. 418af93a (#876) kept it because "the X bookmark sync of the Threadsift bot sends that form as the only writer of its cursors".
+- Places: `src/core/contract/import-contract.ts:35` (`.optional()`), `src/features/paste/core/import-cursor.ts:33` (the `onConflictDoUpdate` branch), `:62`.
+- Proof: the bot now saves a bookmark window with `previousUpdatedAt` (`bot/scripts/threadsift.sh:203`), so its one named sender is gone. Falls with H08-2; listed apart in case the owner keeps the cursor for other agents. A call without `previous` would then get 400.
+- Needs a step first: same bot check as H08-2.
+
+### H08-4 `items.reading_progress` and its two checks
+- Kind: removal
+- What / which older thing it serves: the reading progress an earlier build stored. The column is always null now.
+- Places: `src/core/schema/item-tables.ts:19`, `:20`, `:30`, `:54`, `:64` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (`reading_progress` in `READING_COLUMNS`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27` (`NOT_COMPARED`, both entries); `docs/architecture/database-and-search.md:38`.
+- Proof: no module of `src` writes or reads it; the test says "no code writes the column and no Export holds it". The doc gives the only reason it stays: a rebuild of `items` is unsafe in a migration. A new baseline creates the table without it.
+- Needs a step first: part of the one baseline (roadmap item 1). The owner's data moves into the new schema without this column. It is null or has no reader.
+
+### H08-5 Column checks and defaults written only so that `ALTER TABLE ... ADD` could carry them
+- Kind: removal
+- What / which older thing it serves: a database that already had the table when the column came. Five `customType` columns hide a CHECK inside the column type, and two NOT NULL columns have a default that only the old rows needed.
+- Places: `src/core/schema/item-tables.ts:22` (`digest_marker`), `src/core/schema/job-tables.ts:30` (`attempt_supplied`), `src/core/schema/export-tables.ts:20` (`copy_state`), `src/core/schema/digest-tables.ts:17` (`from_comments`; its JSON mapping stays) with the default at `:38`, `src/core/schema/ai-settings-tables.ts:46` (`language`) with the default at `:55`; `migrations/0001_daily_copy.sql:4`, `migrations/0002_one_digest.sql:93` and `:206`.
+- Proof: in a fresh schema each rule is an ordinary table CHECK, as the neighbouring ones are. The rules themselves stay. The one insert of a Digest gives `fromComments` (`src/core/digest-state/digest-stored.ts:145`, typed as the whole row), so `'[]'` is never used. `language` gets its default only because the seed row (`migrations/0000_library.sql:1612`) is older than the column; a baseline seed can name `en`.
+- Needs a step first: part of the one baseline.
+
+### H08-6 The guard of a waiting Verify against a restored AI task
+- Kind: removal
+- What / which older thing it serves: an Export that carried AI tasks. `isNotNull(callbackHash)` kept a waiting Verify from reading the zip's task with the same id.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81`.
+- Proof: a9a050a2 (#863): "the zip's task with the same id can take its place ... It now reads the row only when it holds a callback hash, which a restored task never does." Since d912940c (#1400) "an Export no longer carries AI tasks": `BACKUP_TABLES` has no `ai_tasks`. The id is AUTOINCREMENT (`src/core/schema/ai-task-tables.ts:12`), so no other task takes it, and the task a Verify waits for always gets a hash when it is made (`src/features/ai/core/bot-task-start.ts:88`). `eq(aiTasks.id, taskId)` is enough; a missing row still answers `unreachable`.
+- Needs a step first: none
+
+### H08-7 Deleting every AI task when a Restore starts
+- Kind: removal
+- What / which older thing it serves: the same old Export form. Start deleted tasks so that the zip's tasks could keep their ids.
+- Places: `src/features/backup/core/restore-start-clearing.ts:18` (`deletedTasks(db, starting)`) and its import at `:4`. `deletedTasks` itself stays for `src/core/digest-state/digest-withdraw.ts:28`.
+- Proof: the reason in a9a050a2 is only the id clash with the zip's `ai_tasks` rows, and no zip holds them now. A Start needs an empty library, and a task with an Item goes with the Item (`ON DELETE cascade`), so only tasks without an Item are left (Verify, release wake). `finishUnit` ends whatever is still open (`src/features/backup/core/restore-finish.ts:35`, `supersededTasks`). One visible change: a Verify that waits at that moment can get its real answer instead of `unreachable`.
+- Needs a step first: none
+
+### H08-8 Stored Look values of a Style that is gone
+- Kind: removal
+- What / which older thing it serves: `storedLook` shows the default for a stored value that is no option any more, such as the Styles `library`, `broadsheet` and `workbench`.
+- Places: `src/core/contract/look-contract.ts:61` (the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), used by `src/features/access/core/instance-look.ts:12`.
+- Proof: both writers store only values that passed `LookValuesSchema` and `knownLook` (`src/features/access/http/look-routes.ts`), and a Restore does not carry `instance_look`. So no current write gives a value outside the options. `knownLook` beside it already leaves unknown values out and could serve the read.
+- Needs a step first: choose a current Style and Theme once in Settings, or delete rows of `instance_look` whose value is no option.
+
+### H08-9 Filling the Instance's Look from the browser
+- Kind: unsure
+- What / which older thing it serves: 2c719f20 (#940) moved the Look from each browser to the Instance and added `POST /api/settings/look/initialize`, so that the choices a browser already held became the Instance's.
+- Places: `src/features/access/http/look-routes.ts:28`, `src/features/access/core/instance-look.ts:23` `initializedLook`; `web/src/look/look-api.ts:21`, `web/src/look/look-queue.ts:43` `initialized` and the `missing`/`filled` part of `firstRead`; second case of `test/look-routes.test.ts`.
+- Proof: today a signed-in choice goes to the Instance, and one that fails waits under `threadsift.look-pending.`, so a cached value the Instance lacks is normally an old one. Two current cases remain: a visitor of a demo can choose a Look (`LookPanel` is outside `OwnerOnly`, `web/src/frame/Masthead.tsx:34`) and the owner then signs in there; and a new, empty Instance at the address of an earlier one takes over the browser's Look. Nobody states that either is wanted. Without the route the Instance's defaults win.
+- Needs a step first: open each of the owner's Instances once in the browser whose Look he wants to keep.
+
+### H08-10 The state "unreadable" for the scopes of an agent token
+- Kind: unsure
+- What / which older thing it serves: a token whose stored scope list holds a scope this build does not have, such as one of a removed feature.
+- Places: `src/core/contract/agent-token-contract.ts:11` to `:18`; `src/features/access/core/tokens.ts:43` to `:55`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248` (`SETTINGS.scopesNone`), `web/src/settings/token-marks.ts:11`; `test/token-scopes.test.ts:241`.
+- Proof: only validated lists are written and no Export carries tokens, so from empty storage only a damaged row gets there. Refusing such a token must stay (it then has no scope, 403). In doubt is only the separate answer form and text in the list, which also serves a damaged row.
+- Needs a step first: revoke and make again every token that Settings shows without scopes.
+
+### H08-11 Hover filter of the accent button
+- Kind: removal
+- What / which older thing it serves: the ten borrowed Styles, which lifted the button's brightness on hover while the Library Style mixed in ink (1a314ba4, #816). Those Styles are gone.
+- Places: `design/system/tokens.css:71` (`--acc-lift: none`), `design/system/components.css:25` (`filter: var(--acc-lift)`).
+- Proof: the token has one definition, `none`, and one use, and no Style file sets it, so the declaration does nothing. `--off-edge: dashed` on the same line also existed to differ by Style and now has one value and one use (`design/system/components.css:29`): write `dashed` there. The dashed edge stays.
+- Needs a step first: none
+
+### H08-12 Chrome sign-in with a service account key
+- Kind: removal
+- What / which older thing it serves: the store workflow before the short-lived Google token was set up.
+- Places: `tools/extension-store-access.ts:23`, `:24`, `:32` (`kind: "key"`), the second member of `ChromeSignInSchema` (`:69`), `CHROME_SIGN_IN_NAMES` (`:77`), the part of `chromeAuthorization` after the token, `GOOGLE_TOKEN_URL`, `GoogleTokenSchema`, `CHROME_SCOPES`; `.github/workflows/release.yml:357`, `:358` and the condition on `GCP_WORKLOAD_IDENTITY_PROVIDER` at `:339`; the same in `.github/workflows/extension-stores.yml:53`, `:69`, `:70`; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: with the repository variable set, the Google step gives the token or fails the job, so the key path is never taken. The doc says "The key secrets are only a fallback. The submission of 0.9.1 on 2026-12-27 used the token."
+- Needs a step first: confirm that the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set for the environment (I cannot see it), then delete the two key secrets and the key in Google Cloud.
+
+### H08-13 Daily copy waits while another build migrated the database
+- Kind: removal
+- What / which older thing it serves: the minutes of a deploy, when the previous Worker still runs on a database that the new one migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` `DATABASE_IS_OF_THIS_BUILD`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`.
+- Proof: container and Worker both apply their pending migrations before they answer, so a build that runs alone always finds its own newest migration. Only an older build beside or after a newer one sees another name. In those minutes the old Worker could start or finish a copy that names the new migration but has the old columns; a Restore refuses such a zip, and the new build makes another copy because the layout differs (H08-14).
+- Needs a step first: none. If H08-14 goes too, make a fresh copy by hand after an update.
+
+### H08-14 A new Daily copy after an update that changes the layout
+- Kind: removal, my choice
+- What / which older thing it serves: no particular version. `copy_layout` holds a hash of the newest migration, the Export format and the columns, so an update brings a new copy at once instead of at the next daily time.
+- Places: `src/features/backup/core/export-format.ts:137` `buildLayout`; `src/features/backup/core/daily-copy-rules.ts:16` `currentLayout`, `:30` `runWithCopyCheck`; `src/features/backup/core/daily-copy.ts:75`; `src/features/backup/core/export-job.ts:96`; `docs/architecture/export-backup-and-restore.md:26`; `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`.
+- Proof: within one build the hash never changes. What he loses: for up to a day after such an update the newest copy can be restored only by the build before it. A current part must stay in some form: the start of a Restore empties the field (`src/core/export-runs/export-state.ts:115`), so that a copy of the library before it does not count; a yes/no column would do.
+- Needs a step first: none
+
+### H08-15 A patch release may carry no migration
+- Kind: removal, my choice
+- What / which older thing it serves: no particular version. It lets someone follow the image tag `1.4` and go back inside it without a schema change.
+- Places: `tools/release.ts:44` `patchBaseline`, `:61` `refuseMigrations`, their calls at `:116`, `:121`, `:171` and `:174`; `tools/release-git.ts:8`, `:90` `fetchTag`, `:105` `migrationChanges`; `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: added by bef6b4c2 (#826). No stable tag exists, so the check has never applied (`beforeFirstStable`, `release.ts` `check`). What he loses: the promise that an update inside one minor version never touches the schema.
+- Needs a step first: none
+
+### H08-16 Removing old site access right after an Extension update
+- Kind: unsure
+- What / which older thing it serves: `runtime.onInstalled` runs `reconcileAccess`, which drops site access that an earlier Extension asked for, such as reddit.com for the removed Fill and Connect Reddit.
+- Places: `extension/entrypoints/background.ts:14`; also `extension/lib/access.ts:12` to `:23` `requiredOrigins` (used at `:48`), whose two manifest fields today's manifest does not have (`extension/wxt.config.ts`), so the set is empty in a release build.
+- Proof: a first install holds no site access. A save cut short leaves some, and `onStartup` and the next save already clear that. In doubt: a reload of the Extension without a browser start also fires `onInstalled`, and WXT's development build may add a host to the manifest, which `requiredOrigins` would protect.
+- Needs a step first: update the installed Extension and restart the browser once, so that the reddit.com access is dropped.
+
+## Looked old but stays
+- `item_aliases` and `namedItem` for short links (80977852): today's Paste of a short link writes and reads them.
+- Lower-casing of comment ids (c41ba5df): callers and models send any case today.
+- `UnknownToken` in the budget guard (e4123fb5): a token can be revoked during a request.
+- `pageshow` with `persisted` in `web/src/look/use-settings.ts:60` (0383f26f): the back/forward cache is current behaviour.
+- `parseStored` and `cachedValues` ignoring unknown keys of `threadsift.settings`: plain validation of browser storage, no old key is named. Keys such as `font` stay in the owner's browser until the next choice writes the object again.
+- `token-needed` and `reconcileAccess` on `onStartup` and after a save: they protect the token and clean up after a cut-off save.
+- "not-instance" for any other answer of the address check (c9415780): the special result for an older Instance is already gone.
+- `x_verifications.revision` (aa51d417): the writes of a verification still name the answer they judged.
+- `KEPT_FOR_RESUME` and the sweep clock (6085889f): a race inside one build.
+- `EXPORT_FORMAT`, `other-release` and `other-build`: they only refuse a zip that does not match.
+- Moving image tags, `release` branch and "newer stable tag" rules (55f99ef2): the normal way to release.
+- Rollback in `tools/live-deploy.sh`: it undoes a failed deploy of the current run.
+- Default of `highlights.note_revision`: the insert of a Highlight leaves the column out.
+
+## Covered
+- Read the full message of all 54 commits. The message of 42d1a11d (#813) is itself cut off in Git ("other lin…"), so its last part could not be read.
+- Compared with today's tree: interface texts and copy script (gone), Library Style tokens, List row and Grid card, Extension address check, store packaging, submission and status, grok CLI reader and its updater (no trace left in `src`, `web`, `tools` or the image; one decision line in the docs stays as a reason), release plan and command, short links, Reddit session order (feature gone), comment ids, AI task guards and wakes, X verification, weekly checks, Merge and Pins (gone), Restore hold, Start, Resume and late file writes, Export slices, import cursor, Daily budget guard, OpenRouter form (gone), paged lists, settings across tabs.
+- Partial: CSS of this slice was checked by counting definitions and uses of the custom properties that #813, #816 and #821 added, not by drawing screens. Tests were searched for the names in the candidates, not read in full. Only the address run for H08-1 was executed; the other proofs are from reading.
+- Seen outside the slice and left to other angles: `BOT_ADDRESSES`, the migration chain, and the conversion statements in `migrations/0007_agent_change.sql`.

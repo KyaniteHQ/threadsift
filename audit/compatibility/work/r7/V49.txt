@@ -1,0 +1,112 @@
+### V49-1 Second saved spelling of one YouTube video
+- Kind: removal
+- Drop the test expecting a lookup to switch to a second pre-normalization Item when the first disappears.
+- Places: test/item-list-order.test.ts:122–142, including the batch spy and its imports at lines 3–4.
+- Proof: Both injected mobile keys map to youtube.com/watch?v=abc123 today (src/core/contract/links.ts:225, src/core/contract/share-addresses.ts:43–60). Commit 72853412 expressly retained the lowest existing id among older spellings. Only that multi-key lookup (src/core/kernel/link-naming.ts:47–81,130–137) needs the second match. Preserve consistent reads during a delete and normal mobile URL input.
+- Needs a step first: Before retiring the lookup, stop writes and finish pending work on each Instance. Canonicalize stored keys once, resolving collisions without losing Items, Notes, Highlights or references. Convert retained backups or reject noncanonical keys at Restore.
+
+### V49-2 Obsolete Summary in the supplied Digest example
+- Kind: removal
+- Remove the old-rules wording, old-rules slug and summary property. Keep the independent assertion that Tags survive removal of a Digest.
+- Places: test/library.test.ts:134–152.
+- Proof: Commit 71e9f1fc retired Summary. SuppliedDigestSchema at src/core/contract/digest-schema.ts:27–31 strips it as an unknown key. The test only reads parsed output, so no Summary reader or special refusal is needed.
+- Needs a step first: None for the test. Remove the stale example field at bot/skills/threadsift/SKILL.md:121 and update the installed bot before any strict rejection of this extra field.
+
+### V49-3 Old limits for caller-supplied Key points
+- Kind: removal
+- Retire the guarantee that a caller can submit twelve points including a 201-character line and get the next five back.
+- Places: test/library.test.ts:135–145, src/core/contract/digest-schema.ts:9–16,29,54.
+- Proof: Commit 71e9f1fc specifically preserved longer lists for earlier callers. The current limits are five and 200 code points (src/core/contract/digest-text.ts:9–13, src/features/digest/core/fitted-digest.ts:39–50). Keep fitting variable model answers, including the length and language rules. Validate current supplied limits at entry, counting Unicode code points correctly.
+- Needs a step first: Update callers, finish pending saves and check both raw supplied and published Digests before tightening shared validation. Raw inputs are stored before fitting (src/core/digest-state/supplied-digest.ts:90–111). Convert without losing saved content and account for both Restore checks at src/features/backup/core/restore-digest-cells.ts:27,36.
+
+### V49-4 Pre-passkey signed-out session
+- Kind: removal
+- Replace the signed-out fixture with one including passkey: false. Keep the opening-read invalidation case.
+- Places: test/opening-reads.test.ts:148–150.
+- Proof: Since 94d0bedd, src/features/access/core/owner.ts:65–74 supplies the required boolean (src/core/contract/access-wire.ts:24). The incomplete answer fails parsing at web/src/data/access-api.ts:75. The catch at web/src/app/use-session-view.ts:25–26 turns it into UNREACHABLE, which also drops the list at line 49.
+- Needs a step first: none
+
+### V49-5 Reset requests omitting the token choice
+- Kind: removal
+- Replace omitted revokeTokens with explicit false for the keep-tokens cases. Retire the optional wire field and missing-value default inherited from password reset.
+- Places: test/owner-key-reset.test.ts:22–26,50–63,82,107,122,176–190, src/core/contract/access-wire.ts:41–48, src/features/access/http/access-routes.ts:144–145.
+- Proof: Commit 15e9d695 added the optional password-reset choice. Both current web flows send a boolean even for an unchecked box (web/src/access/use-configured-reset.ts:59, web/src/access/use-log-reset.ts:82–83, web/src/data/access-api.ts:99–100). This is outside the agent API. Requiring a boolean lets JSON validation reject omissions while retaining both behaviors.
+- Needs a step first: Reload old tabs and update the code-only test request at test/passkeys.test.ts:276.
+
+### V49-6 Unused Item polling deadline override
+- Kind: removal
+- Remove only the second argument of Instance.settledItem and its forwarding to until.
+- Places: test/instance.ts:285–290.
+- Proof: Commit d32b5833 introduced it for a speed test. Commit 28bc8046 removed the FETCH_DEADLINE_MS call. Every remaining caller passes just the id. Keep the general timer in test/library-fixtures.ts:90–105.
+- Needs a step first: none
+
+### V49-7 Unused kept-reply fixture option
+- Kind: removal
+- Remove Fixture.kept and use the existing empty list directly in paste.
+- Places: test/library-fixtures.ts:51,184.
+- Proof: Commit 28bc8046 removed the cases supplying kept arrays. No current paste or pasteInOrder fixture sets this field. Direct supplied Digests still use keptComments, for example test/x-withdraw-item.ts:64.
+- Needs a step first: none
+
+### V49-8 Retired fault injection caller
+- Kind: removal
+- Drop the Instance.expectFault property and constructor plumbing. Retain the checkAnswers call itself.
+- Places: test/instance.ts:99,108,116,166,170, docs/testing.md:41 last sentence.
+- Proof: Commit f83b25e0 removed the sole instance.expectFault() call with Proposals, Pins and the weekly check. The remaining call in test/declared-answers.test.ts:45–46 obtains its own callback directly from checkAnswers. The Instance still needs undeclared-response checking.
+- Needs a step first: none
+
+### V49-9 Operation description left behind by removed OpenAPI assertions
+- Kind: removal
+- Drop the optional top-level operation description from the test projection.
+- Places: test/openapi.test.ts:15.
+- Proof: Commit 28bc8046 removed the assertions reading operation.description. The walks now use paths, verbs and response keys. Keep response descriptions at line 16, which validate required response metadata.
+- Needs a step first: none
+
+### V49-10 Impossible demo file statuses
+- Kind: removal
+- Remove the 200 and 400 alternatives for the file probe. Expect 404 for this fixture.
+- Places: test/openapi.test.ts:91–98.
+- Proof: The walk substitutes the literal name 1 on an article without images. Both params pass string validation, and no published media row names this file. src/features/item/core/image-serving.ts:20–36 returns null and src/features/item/http/file-routes.ts:41–45 returns 404. Keep the demo access and no-store checks.
+- Needs a step first: none
+
+### V49-11 Undefined cursor after required-field parsing
+- Kind: removal
+- Drop the three redundant undefined alternatives from the continuation checks. Keep the null checks.
+- Places: test/item-list-order.test.ts:61,91,110.
+- Proof: Instance.read parses before returning (test/instance.ts:263–265). ItemReadResponseSchema inherits a required nullable string next from ItemPageResponseSchema (src/core/contract/item-route-wire.ts:33–45). A missing cursor fails before the assertions.
+- Needs a step first: none
+
+### V49-12 Unreachable fallback for the generated opening state
+- Kind: removal
+- Remove the fallback to STATES[0] in stateAt. Use an explicit invariant if indexed access needs narrowing.
+- Places: test/item-views.test.ts:46,95–96.
+- Proof: The four entries are all defined. Inputs at lines 81,156,203,211 are nonnegative integer indices or a positive integer derived from the page count. The remainder always names an existing entry.
+- Needs a step first: none
+
+## Looked old but stays
+- test/link-identity.test.ts:26–46 and test/library.test.ts:201–215 cover present-day incoming URL variants, distinct from old stored keys.
+- test/list-filters-and-counts.test.ts:34–45 uses both current cursor forms emitted by src/core/contract/item-cursor.ts:56–63.
+- test/github-answers.test.ts:333–337 tests refusal of a malformed current seal (src/core/kernel/sealed-secret.ts:7). Repository redirects and rate limits are external responses.
+- test/openapi.test.ts:64–103 injects credentials to exercise demo redaction. Keep that safety check. The token routes at lines 191–212 are distinct from the three aliases at src/http/app.ts:15–17.
+- test/guarded-delete-session.test.ts:17, test/note-conflict.test.ts:36, test/item-opened.test.ts:16 and test/owner-key-reset.test.ts:91 cover same-build races, retries or revoked sessions.
+- test/opening-reads.test.ts:213 uses the current pending-choice format from web/src/look/look-storage.ts:73–85.
+- test/owed-reads.test.ts:101–137,220–242 exercises failures still produced by src/features/x/core/x-intake-state.ts:9, src/features/x/core/x-reader.ts:40 and src/features/x/core/x-api-answer.ts:56–104.
+- test/library-change-triggers.test.ts:63–124 covers changes during an active Export, including cascading deletes. The test compares the installed triggers to current generators independently of migration history.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/filter-counts.test.ts — read
+- ~/.cache/threadsift-compat/src/test/github-answers.test.ts — read
+- ~/.cache/threadsift-compat/src/test/guarded-delete-session.test.ts — read
+- ~/.cache/threadsift-compat/src/test/instance.ts — read
+- ~/.cache/threadsift-compat/src/test/item-list-order.test.ts — read
+- ~/.cache/threadsift-compat/src/test/item-opened.test.ts — read
+- ~/.cache/threadsift-compat/src/test/item-views.test.ts — read
+- ~/.cache/threadsift-compat/src/test/library-change-triggers.test.ts — read
+- ~/.cache/threadsift-compat/src/test/library-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/test/library.test.ts — read
+- ~/.cache/threadsift-compat/src/test/link-identity.test.ts — read
+- ~/.cache/threadsift-compat/src/test/list-filters-and-counts.test.ts — read
+- ~/.cache/threadsift-compat/src/test/note-conflict.test.ts — read
+- ~/.cache/threadsift-compat/src/test/openapi.test.ts — read
+- ~/.cache/threadsift-compat/src/test/opening-reads.test.ts — read
+- ~/.cache/threadsift-compat/src/test/owed-reads.test.ts — read
+- ~/.cache/threadsift-compat/src/test/owner-key-reset.test.ts — read

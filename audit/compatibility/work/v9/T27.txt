@@ -1,0 +1,43 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Y04-6 -> T27-1 (all places and the step are in it; `docs/architecture/development-environment.md:1-2` in the script's comment is only a misread of `.gitignore:1-2`)
+- Y26-4 -> T27-1 (all places and the step are in it; `test/dev-server-files.test.ts:1-3` in the script's comment is no claim of the find)
+- Y54-6 -> T27-1 (all places, also `AGENTS.md:56`, and the step are in it; same misread in the script's comment)
+- U6-26 -> in part: `.gitignore:11-12` -> R2-T30-6 (line 11 stays, line 12 goes), `.gitignore:13-16` -> R4-T27-2 (stays), `ignoreValues` in `.impeccable/config.json` -> T27-10 a (`side-tab` goes, `cream-palette` stays). The rest is R8-T27-2 below.
+- Y35-3 -> not covered, see R8-T27-1
+
+## Changes to known entries
+None.
+
+## New entries
+### R8-T27-1 The lint exemption for floating promises in tests
+- Class: A (the test runner before Vitest, `node:test`)
+- Verdict: delete now
+- Merged from: Y35-3
+- What it is, and which older thing it serves: a lint override turns `typescript/no-floating-promises` off for `test/`, `test-worker/` and `smoke/`. The tests ran on `node:test`, whose `describe` and `it` return a promise that nobody awaits. They run on Vitest and Playwright now, where the lint finds no such promise.
+- Places:
+  - `oxlint.config.ts:116` (`"typescript/no-floating-promises": "off"`): delete the line. The three `vitest/*` lines below it and the rest of the override stay.
+  - `test/linear-text.test.ts:64` (`spentMs`): write `void read(text);` in place of `read(text);`. This is the only call that the rule then reports, and it is deliberate: the test measures only the time until the function returns.
+- Proof: ea99975a (#215, 2026-11-10) gives the reason for the override in its message: "a floating `describe` or `it` promise". `@types/node` declares `test` and `suite` of `node:test` with the result `Promise<void>`. 157ee3cf (#1169, 2026-12-24) moved the tests to Vitest and left the line. `git grep "node:test"` finds nothing today. In a copy without the line, `oxlint` over the three folders reports one problem, `test/linear-text.test.ts:64`. A search for `no-floating-promises` finds no other place in the repository.
+- What you tried to save it:
+  - Perhaps the rule does not run in tests, so that its silence proves nothing: a probe test with a bare `Promise.resolve(1);` was reported, so it runs.
+  - Perhaps the one call needs the exemption: `void` satisfies the rule, no other lint rule objects to it, and the tests already use it for deliberate cases (`test/kernel-reads.test.ts:129`, `test/lost-answers.test.ts:103`).
+  - Perhaps Playwright or the Worker tests need it: `smoke/` and `test-worker/` give no report.
+- Must keep working, and how to check it: `pnpm run lint`, `pnpm run typecheck`, `pnpm run fmt:check` and `node_modules/.bin/vitest run test/linear-text.test.ts`. In the copy with both changes, the full lint, the root type check and the format of the two files passed. `linear-text.test.ts` measures time and is unsteady on a busy computer: with the change it failed once and then passed (31 tests), and the unchanged file also failed once, in "searches a repetitive text with each regex in linear time".
+- Step first: none
+- Goes before or with: both places in one commit, otherwise the lint fails.
+- Rough lines that go: 1, and 1 changed
+
+### R8-T27-2 The other ignore lines and the hook settings of Impeccable
+- Class: none (serves the plugin of today)
+- Verdict: stays
+- Merged from: U6-26 (the part that no known entry names)
+- What it is, and which older thing it serves: ignore lines for files that the design skill Impeccable writes, and the settings of its hook. The finder asked whether they served only the copy of the skill that stood in this repository.
+- Places: `.gitignore:10` (`.impeccable/config.local.json`), `.gitignore:17-19` (`mocks/`, `questions/`, `review/`), `.impeccable/config.json:3-9` (`hook`): keep
+- Proof: 5a4f4fcb (#1430, 2026-12-29) deleted the copy with the words "The project uses the installed impeccable plugin in place of its own copy", and `.claude/settings.json:22` switches the plugin on. `AGENTS.md:56` tells agents to load it. In the last copy (`git show 5a4f4fcb^:.claude/skills/impeccable/...`), `reference/hooks.md:7,33` names the `hook` settings and keeps private exceptions in `config.local.json`, `reference/new-work-comp.md:13` puts pictures in `mocks/`, and `reference/component-review.md:7` and `reference/animate.md:88` write to `review/`. For `questions/` the evidence is the message of 7073d7dc (#792, 2026-11-26): "The motion captures, mocks and question pages the skill writes under Impeccable's folder are gitignored". `reference/new-work.md:44` names the command for them, `impeccable serve-question`.
+- What you tried to save it: the concrete case is an agent that plans a new page with the plugin. It writes mocks, question pages and captures, which can show saved posts, and without these lines `git add` could take them into a public repository. Not checked: the plugin version that is installed today, because it lies outside the folders of this task. The evidence is the copy that the plugin replaced on 2026-12-29.
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Rough lines that go: 0
+

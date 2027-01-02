@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# Theme 17, hunt round 7
+
+Checked at d87f10a4 by reading the code and the known entries. Nothing was run.
+
+## Covered
+- H09-22 -> T17-2 (all its places are there)
+- Q1-14 -> T17-1 for `release-wake`, the column `release` and the CHECK. The rest of the find is wrong: `botKindOf` (`src/features/ai/core/bot-task-kinds.ts:30`) does tell `work` from `verify`. A test task has the kind `digest` and no context (`src/features/ai/core/bot-verify-task.ts:17-23`). Without `purpose` it would go to the Digest's own handler, which cannot read an empty context, so the bot could not read the test task. `work` and `verify` stay, as T17-1 says
+- Q13-16 -> T17-1 (the ping is the other choice under "What you lose"; only that choice needs a bot release first)
+- Q4-5 -> T17-1 (as Q13-16; `bot/scripts/threadsift.sh:497-514` changes only with the ping)
+- U6-31 -> R3-T17-1 (stays: a routine run cannot save a skill, so the overlap returns with every normal bot update. Delaying the script until the chat turn would be a change of design, and it removes no support for an older release)
+- U1-23 -> R5-T17-4 (GitHub, X and Provider settings), R6-T10-5 (file cleanup), R6-T24-1 (X verification); all stay, and the find brings no new fact
+- U6-12 -> T17-1 (`bot/README.md:19` and `roadmap.md:26` are in the entry. `bot/skills/threadsift/SKILL.md:44,55,180` and `bot/setup.md:15` stay unchanged when the whole wake goes: they describe the connection test, the test task and the update after a real task)
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T17-1 Ending AI tasks when Export jobs are closed
+- Class: C. Verdict: stays. Merged from: Y06-13. Tidying only.
+- The fact is right: no AI task belongs to an Export job, so the task update from `closeMatchingJobs` (`src/core/jobs/job-close.ts:57`) matches nothing when `src/core/export-runs/export-state.ts:32` calls it. But nothing can simply be deleted: the line serves `digest`, `related_pick` and `tidy`, and the Export would need another exported function or a branch in its place.

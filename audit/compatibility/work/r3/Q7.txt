@@ -1,0 +1,159 @@
+# Q7: commits #491 to #824, what is left of the old side
+
+### Q7-1 Items stored under an older YouTube spelling
+- Kind: removal
+- What: A Paste looks not only for the address it would store, but also for Items stored under other spellings (`m.youtube.com/watch?v=…`, extra query pairs), and picks the oldest. Older builds stored those spellings.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-140` `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `Naming.addresses`, `firstStored`; callers `src/features/paste/core/links-held.ts:21`, `save-link.ts:98,242`, `page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`; tests `test/kernel-reads.test.ts:238-285`, `test/item-list-order.test.ts:122-140`.
+- Proof: 72853412 (#899) says "When only older spellings exist, reuse the lowest matching Item id". d912940c kept only "the spellings a Paste can store", and 8e9fe1cb (#1424) then fixed the last Paste that stored `m.youtube.com`. Every writer now stores `parseLink(x).normalizedUrl`, so an exact lookup on `items.normalized_url` is enough. 1.5 million random YouTube addresses through `parseLink` gave the same address on a second pass, except contrived queries with a pair that starts with `??` (such as `?t=1&??v=abc`); such a link pasted again in its stored form could become a second Item.
+- Needs a step first: Items in the owner's library, or in an older Export, that are stored under another spelling must be renamed or saved again, or the next Paste of that video makes a second Item.
+
+### Q7-2 `items.reading_progress`, left from Read state
+- Kind: removal
+- What: An always-null column with two CHECKs, kept because the migrations cannot rebuild `items`. It served the reading progress of older builds.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (`READING_PROGRESS_MIN/MAX`, `readingProgressColumn`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29` (`NOT_COMPARED`); `migrations/0000_library.sql:48,55`; `docs/architecture/database-and-search.md:38`.
+- Proof: No code writes or shows the column and no Export holds it, as the test's own reason says. The docs line says it stays only because a table CHECK names it. A new baseline simply leaves it out.
+- Needs a step first: An existing database needs a rebuild of `items` or an empty start with Export and Restore under the matching build.
+
+### Q7-3 Reddit named in the CHECK of `thread_comments`
+- Kind: removal
+- What: The CHECK still allows comment rows with source `reddit`, which only older builds wrote.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; docs line `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit").
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the CHECK of `threads` was already narrowed (`thread-tables.ts:33`), and 0002 deletes the Reddit rows. Items with source `reddit` are today's links and stay.
+- Needs a step first: none beyond the same new baseline as Q7-2.
+
+### Q7-4 The source column of threads and their comments
+- Kind: removal, my choice
+- What: `threads.source` and `thread_comments.source` told Reddit threads from X threads. Only X is left, so each holds one constant.
+- Places: `src/core/schema/thread-tables.ts:23,41` with their CHECKs and the foreign keys on `(item_id, source)`; `THREAD_SOURCES`, `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; conditions `= 'x'` in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `x-check-locate.ts:86`; the unique index `items_id_source` (`item-tables.ts:72`), if nothing else needs it.
+- Proof: One allowed value means that the conditions always hold. He loses the database's own guarantee that only an Item with source `x` has a thread, and the place where a second source would go.
+- Needs a step first: same baseline.
+
+### Q7-5 Column defaults that exist only because of `ALTER TABLE … ADD`
+- Kind: removal
+- What: `digests.from_comments DEFAULT '[]'` and `ai_settings_revision.language DEFAULT 'en'` filled the rows that existed before the column.
+- Places: `src/core/schema/digest-tables.ts:36-38`, `src/core/schema/ai-settings-tables.ts:55`; `migrations/0002_one_digest.sql:93,206`.
+- Proof: The only insert into `digests` in the app code is `digestReplaced` (`src/core/digest-state/digest-stored.ts:138-147`) and its Digest write passes `fromComments` (`src/features/digest/core/digest-writes.ts:22-35`). `ai_settings_revision` gets its one row from the migration, so the seed row (`migrations/0000_library.sql:1612`) can name the language; the app only updates it. The repository's rule is "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md`, Migrations). `highlights.note_revision DEFAULT 0` stays, because `highlight-save.ts:51` leaves it out.
+- Needs a step first: none; part of a new baseline, whose seed insert must then give `language`.
+
+### Q7-6 Agent tokens whose stored scopes cannot be read
+- Kind: removal
+- What: A token whose stored scopes are not in today's list is shown as `{"kind":"unreadable"}` with a text that says to revoke it. Such rows come from older builds, which had other scopes (for example `reddit`).
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema` union, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-54,222` (`scopesOf`, report `token-scopes-unreadable`); `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:199-200` (`scopesNone`); `test/token-scopes.test.ts:241-287`.
+- Proof: Creating a token checks the scopes against the same list, and a Restore carries no tokens. So no row written by today's build fails `ScopeListSchema`. Afterwards a plain parse refuses the row with an error.
+- Needs a step first: Revoke tokens that Settings marks as unreadable and create them again. Otherwise the plain parse makes the whole token list fail. He also loses the soft message when a later build drops a scope.
+
+### Q7-7 An unknown stored look value becomes the default
+- Kind: removal
+- What: `storedLook` replaces a stored value that today's choices do not know with the default. It serves the Styles and choices that earlier builds stored.
+- Places: `src/core/contract/look-contract.ts:55-66`; caller `src/features/access/core/instance-look.ts:12`.
+- Proof: Both writers take `LookValuesSchema` or `knownLook`, so today's build stores only known values. Afterwards the read parses the rows strictly and fails.
+- Needs a step first: Choose every look setting again once (or empty `instance_look`), because a row with a removed Style would make the read fail. The fallback also covers a future removal of a Style.
+
+### Q7-8 `POST /api/settings/look/initialize`
+- Kind: removal, my choice
+- What: The web app sends a look that only the browser holds to an Instance that has none. 2c719f20 (#940) made it when the look moved from the browser to the Instance.
+- Places: `src/features/access/http/look-routes.ts:25-32`; `initializedLook` in `src/features/access/core/instance-look.ts:23-31`; `initializeLook` in `web/src/look/look-api.ts:21`; `initialized` and the `missing` part of `firstRead` in `web/src/look/look-queue.ts:43-49,187-207`; `test/look-routes.test.ts:45-46`.
+- Proof: Today each choice goes to the Instance through the queue, and an unsent one waits in the browser and is sent later. The route is reached only when the browser caches a choice that the Instance does not have, which happens after the address got a new or emptied database. He loses that the old look comes back by itself there.
+- Needs a step first: Open the web app once with this build in the browser whose look he wants to keep, if its look was never sent.
+
+### Q7-9 A Restore checks the build again before every step
+- Kind: removal, my choice
+- What: Every unit after the check phase compares the zip with the running build again. That catches only a deploy of another build in the middle of a Restore.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `releaseFor(migration)` keyed by migration at `:54-69`; `afterRelease` in `restore-phase.ts:16-25`; `holdsLibrary` in `src/core/contract/restore-contract.ts:269` and `restore-state.ts:176`; `heldRefusalLabel`, `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD` in `web/src/settings/restore-text.ts:128-161,183`; `web/src/settings/RestoreBlock.tsx:184`; tests `test/restore-steps.test.ts:106`, `test/restore-object-recovery.test.ts:75-76`, `test/restore-holding.test.ts`, `test/library-hold.test.ts:31`; `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: The check phase has accepted the zip before the first record is written, and only `other-release` and `other-build` can fail a later unit for good (`restore-check-unit.ts:116`; every other error is retried and ends as `paused`). So a failed Restore that already wrote records exists only after a change of build. The units still need the opened zip, so `releaseFor` stays in a simpler form. He loses the stop when he deploys during a Restore, which could then mix two layouts.
+- Needs a step first: Finish or cancel a running or failed Restore before the deploy, and do so before every later deploy.
+
+### Q7-10 Recognising an Export of another build
+- Kind: removal, my choice
+- What: Restore reads the manifest's migration and its column lists first, only to say that the zip came from another release. Without it the strict format check refuses such a zip where its form differs.
+- Places: `src/core/contract/restore-contract.ts:130-131` (`other-release`, `other-build`); `src/features/backup/core/restore-check.ts:24,49-58` (`ReleaseSchema`); `export-format.ts:15,36,143-159` (`EXPORT_FORMAT = 4`, `tableOfOtherBuild`); `restore-check-unit.ts:32-39`; `web/src/settings/restore-text.ts:105-108`; `test/restore-check-variants.ts:120,138`; `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: It refuses and does not convert, so it is a message and not support. Afterwards `format`, `unknown-column` or `missing-column` refuses a zip whose fields differ. He loses the clear message, and the refusal of a zip with the same fields but another migration, whose values may mean something else. Keep at least one version check if later formats will change.
+- Needs a step first: none.
+
+### Q7-11 Daily copies of another build's layout
+- Kind: removal, my choice
+- What: `exports.copy_layout` holds a hash of migration, format and columns, so that a copy made by another build does not count and a new one is made after an update.
+- Places: `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `daily-copy-rules.ts:16-17,35`; `daily-copy.ts:75`; `src/core/schema/export-tables.ts:22,44`; `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: With one build the hash never changes. He loses the fresh copy right after an update that changed the database; until the next day's copy only an unusable one would exist. The empty value, set when the library is replaced (`export-state.ts:115`, `daily-copy-status.ts:44`), has another use and needs a mark of its own.
+- Needs a step first: none.
+
+### Q7-12 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What: Two deploy variables that name a database and a bucket which are not called after the Worker. They serve Instances deployed before today's naming.
+- Places: `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-77` ("old-library", "old-files"); `docs/guides/self-hosting.md:234`.
+- Proof: Added in b51bfc0e (#1221) with the change to names taken from the Worker. Both of today's installs (button and checkout) create the resources under the Worker's name.
+- Needs a step first: An owner whose resources have other names must Export, deploy an Instance with today's names and Restore there. If he only deploys, the Worker starts with an empty library; the old resources stay in the account.
+
+### Q7-13 Guide to the last build that restores an old zip
+- Kind: removal
+- What: The guide names the image `sha-0bc2eac0…` and a way through it for zips from before the one Digest form.
+- Places: `docs/guides/self-hosting.md`, "Bring a copy back" (line 167), from "The last build that restores a zip…" to the end of the paragraph.
+- Proof: It describes only zips of older builds, and "the start converts the library" depends on migration 0002, which goes with the baseline.
+- Needs a step first: Convert every old zip he still wants by that way, then make a new Export.
+
+### Q7-14 Passkeys left behind by a build from before passkeys
+- Kind: removal
+- What: A docs point on what a rollback to a build without passkeys does to them.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md`, last point of the passkey list ("A build from before passkeys leaves them in the database…").
+- Proof: It speaks only of an older build. Today's key change removes every passkey, as the point above it says.
+- Needs a step first: none.
+
+### Q7-15 `isNotNull(callbackHash)` in the wait for a Bot Verify
+- Kind: removal
+- What: The waiter ignores a task row without a callback hash, so that a task restored from a zip under the same id is not taken as the answer.
+- Places: `src/features/ai/core/bot-verify-wait.ts:77-84` (`readTask`).
+- Proof: a9a050a2 (#863) added it because "a restored task never does" hold the hash. Exports and Restores carry no AI tasks any more (no use of `aiTasks` in `src/features/backup`), and a Bot Verify task is inserted with its hash (`bot-task-start.ts:88`). The condition is always true for the row that the waiter asks for.
+- Needs a step first: none.
+
+### Q7-16 Bot release tags without a hash file
+- Kind: removal
+- What: `manifest_hash_at` prints `none` for a tag that has no `bot/RELEASE.sha256`. Only `bot-v1` to `bot-v13` lack it.
+- Places: `tools/bot-release.sh:56`.
+- Proof: The file came with d64a5542 (#847), and every tag from `bot-v14` on has it. All three callers (`:202,242,252`) ask for the release that `bot/VERSION` names, which is 24. Without the line `git show` fails on such a tag.
+- Needs a step first: none.
+
+### Q7-17 Test for a task kind that is gone
+- Kind: removal
+- What: A test that a closed task of the removed kind `topic_proposals` answers 409, "so the bot cleans up".
+- Places: `test/bot-task-route.test.ts:128-142`.
+- Proof: f83b25e0 (#1435) added it when it removed the kind. Today's build creates no such task. The 409 for a closed task is general and covered by the test before it. The code has no branch for it: `botKindOf` needs its `null` for other callers.
+- Needs a step first: none.
+
+### Q7-18 Unused style leftovers
+- Kind: removal
+- What: The class `field-area` and the token `--highlight-flash` have no user left.
+- Places: `web/src/frame/page-parts.css:57,70` (`.field-area` in two selectors); `--highlight-flash` in `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`.
+- Proof: A search of the whole tree finds only these definitions. 623d12bd (#1443) removed the last element with the class. Dead code, not compatibility.
+- Needs a step first: none.
+
+### Q7-19 Version mark in sealed secrets
+- Kind: removal, my choice
+- What: `SEAL_TAG = "v2"` marks a stored secret as the second form, after the first was dropped.
+- Places: `src/core/kernel/sealed-secret.ts:7,40,64`.
+- Proof: Only `v2` is written and read. Without the mark an older value still fails on its parts or on decryption. He loses the mark that a third form would use.
+- Needs a step first: Save the GitHub token, X token and Grok Bot key again after the change, because the stored ones carry the mark.
+
+### Q7-20 Copying the update workflow into an older GitHub copy
+- Kind: unsure
+- What: A step for a GitHub copy that has no update workflow, which fits copies made before the workflow existed.
+- Places: `docs/guides/self-hosting.md:242`, step 3 of "Update an Instance on Cloudflare".
+- Proof: The `release` branch holds the workflow, so a copy made today should have it. Whether Cloudflare's button carries files under `.github/workflows` into the new repository can only be seen by a real deploy, which I could not do. If it does, the step is a removal.
+- Needs a step first: Look into a fresh copy made by the button.
+
+## Looked old but stays
+- Comment kind `more`, `eligible: false`, `score`: X threads write them today (`src/features/source/core/thread-parse.ts:73-83`, `thread-rows.ts:17`, `x-thread.ts`).
+- Import without `previousUpdatedAt` (`src/core/contract/import-contract.ts:32`): the second documented form of the call, not proven to belong to an older client.
+- "If you kept the deploy command without `--force`" (`docs/guides/self-hosting.md:179`): the button still offers that command and README step 4 asks to change it, so a new install can hit it.
+- `"locks" in navigator` (`web/src/data/entered-library.ts:41`, `web/src/look/look-queue.ts:212`): missing on a plain `http` address, also in current browsers.
+- `"setAccessLevel" in browser.storage.local` and the `@supports` blocks: differences between browsers, not older builds.
+- Source `reddit` of Items, `u/` names, the Reddit embed: today's links to Reddit.
+- `digests.comments_read`, `highlights.note_revision DEFAULT 0`: written or left out by today's inserts.
+- `global_fetch_strictly_public` in `cloudflare.config.ts`: a rule for fetches, not a compatibility switch for an older build.
+- Automatic rollback and the Rollback section of `docs/architecture/ci-releases-and-rollback.md`: a general way back after a bad deploy.
+- `kindForBot`, `BOT_ADDRESSES`, the old kinds in the Bot skill and migrations 0001 to 0008: real leftovers, but already in the roadmap, so no entries here.
+
+## Covered
+- All 321 commit messages of the slice. In #813, #827, #852 and #880 the long copied text briefs were only skimmed, and part of their prose was cut off in the output.
+- For each breaking change, removal, rename and "left behind" note: a search for the old names in code, tests, docs, tools and stylesheets, and the history of the line where its origin mattered.
+- d912940c (#1400) had already removed most of this slice's old side, so the entries above are what it missed or what came later.
+- No test was run. The only code run was a fuzz of `parseLink` outside the repository. Nothing in the repository was changed.

@@ -1,0 +1,46 @@
+### R3-T08-4 The newest migration as a cross-check of the running build
+- Verdict: stays
+- Merged from: P06-14
+- What it is, and which older thing it serves: step 5 of "Which build an Instance runs" compares the newest applied migration with that of a commit. It tells the owner which of today's builds runs, and serves no older one.
+- Places:
+  - `docs/architecture/ci-releases-and-rollback.md:106-118`: stays. Only ", or a rollback after a newer one migrated the database" at `:118` goes, with T05-6.
+- Proof: the steps before it need an image from the registry. Line 97 says that for an image without such an entry "step 2 cannot name its build". An image that somebody built from a checkout has none, and then step 5 is the only sign in this guide.
+- What you tried to save it: the reverse was tried. "With one baseline the comparison always matches" holds only until the first migration after the baseline, and even then a mismatch still shows that the Instance has not moved to the baseline. The guide itself says that a match only bounds the build.
+- Must keep working, and how to check it: after the baseline, the query must return the new name. It does once the ledger is rewritten as T01-1 says.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R3-T08-5 "Settings takes no API key of an AI service"
+- Verdict: stays
+- Merged from: P21-12
+- What it is, and which older thing it serves: a sentence in the guide for Providers. It states a limit of today.
+- Places:
+  - `docs/guides/providers.md:9`, second sentence: stays
+- Proof: the same guide tells how to use an API key of the Claude Console (`:52-54`), which goes into an environment variable of the container. A new reader who has such a key looks for a field in Settings, and this sentence says that there is none. 6a584e54 (#1439) wrote "Threadsift takes no API key of an AI service". a7d7aa01 (#1444, the same day), which brought the environment variable, changed it on purpose to "Settings takes ...".
+- What you tried to save it: not needed. The finder's reading, that it only speaks to someone who knew the old field, fails on that second commit.
+- Must keep working, and how to check it: nothing
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R4-T08-1 Two doc sentences that give an earlier mistake as the reason for a rule
+- Verdict: stays
+- Merged from: U6-44
+- What it is, and which older thing it serves: one sentence warns against the hook shims of prek, the other says why the home-made checks have a line limit. Both mention the past, but each explains a rule that holds today.
+- Places:
+  - `docs/architecture/development-environment.md:14` ("Do not go back to the hook shims of prek ..."): stays
+  - `docs/architecture/development-environment.md:22` ("because they once grew to 52,000 lines, most of which guarded style and not saved data"): stays
+- Proof:
+  - prek is still in use: `tools/git-hooks/pre-commit.sh:8` runs `prek run --stage manual --files ...`, and `devenv.nix:109` declares its hooks. A shim is what this integration installs unless the hooks stand in the manual stage. So someone who simplifies the setup can bring the shim back at any time, and it then hides unstaged edits during a commit or push. dc3c51a7 (#989, 2026-12-09) describes the edit that was lost that way.
+  - `tools/checks/check-size.ts` enforces the line limit today. The sentence tells an agent who meets the limit why it must not simply raise it.
+- What you tried to save it: the reverse was tried, by comparison with "the removed Pins" (T08-3). There the clause names a product feature that is gone, and the rule is complete without it. Here the warning itself is the rule, and nothing else in the docs or in a comment gives either reason.
+- Must keep working, and how to check it: nothing to change
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R7-T08-1 The whole tree in place of a missing rewritten root
+- Class: C. Verdict: stays, tidying only. Merged from: U3-49 (its `:167`).
+- `rewrite` always returns one root at `web/src/reader/highlight-marks.ts:167`, but its type is an array, so the first element is possibly undefined (`tsconfig.json:12`). Dropping `?? tree` needs an assertion or a separate function for the root.
+

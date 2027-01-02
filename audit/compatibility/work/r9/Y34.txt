@@ -1,0 +1,103 @@
+# Y34: finder result
+
+### Y34-1 Fetch failure words split in two lists to keep an old enum order
+- Kind: removal
+- What / which older thing it serves: `LEADING_GUARD_FAILURES` and `TRAILING_GUARD_FAILURES` are two lists only so that the served `fetch` enum keeps the word order it had before a refactor in November 2026. One list `GUARD_FAILURES`, spread once into `FETCH_FAILURES`, holds the same words.
+- Places: `src/core/contract/fetch-results.ts:1` (`LEADING_GUARD_FAILURES`), `:3` (`TRAILING_GUARD_FAILURES`), `:5`, `:7-14`. All words stay.
+- Proof: The commit that made them, a399794a, says they "are two lists only so that `FETCH_FAILURES` keeps `redirect-stopped` and `unresolved` between them: the order of the served `FETCH_RESULTS` enum in the OpenAPI document stays the same". `unresolved` is gone since. `FETCH_RESULTS` is used only as a set of values: `src/core/contract/item-wire.ts:55` (`z.enum`) and `src/core/schema/item-tables.ts:57` (a type; the SQL column `fetch_result` has no CHECK).
+- Needs a step first: none
+
+### Y34-2 Optional `authors` of a stored thread
+- Kind: removal (only the optional mark and its two defaults; the field stays)
+- What / which older thing it serves: `StoredThread.authors` is optional and two readers fall back to an empty list. Every thread that today's build makes has it. Origin not established; the field came with 7112e979 (2026-12-04).
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?:`), `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`), `src/features/item/core/x-author-rows.ts:13` (`{ authors = [] }`)
+- Proof: The only maker of a `StoredThread` in `src` is `parseJoinedXThread`, which always sets `authors` (`src/features/x/core/x-thread.ts:182-186`). Its callers are `parseXThread` (`x-thread.ts:237`), `storedOf` (`x-api-stored.ts:40`) and `publishableThread` (`x-verify-thread.ts:20`). The value is made in memory and never read back from storage as a `StoredThread`. The fixture `test/write-order.test.ts:61` sets it too.
+- Needs a step first: none
+
+### Y34-3 Second check that a thread belongs to an X link
+- Kind: removal (only `|| statusIdOf(job.address) === null` and its import; `postText === null` stays, because an X post can have no text)
+- What / which older thing it serves: A dead guard. `storeThreadMedia` leaves out the pictures of a thread whose job address is not an X status. Only X makes threads today.
+- Places: `src/features/item/core/store-media.ts:56`, import `:1`
+- Proof: A thread reaches `storeMedia` only through `settledThread`, which has two callers.
+  - `src/features/x/core/x-api-publish.ts:55`: the job is the same `job` that went into `fetchedByXApi`, which refuses an address without a status id (`x-api-read.ts:99-101`), and the reader is chosen only when `statusIdOf(address) !== null` (`x-source-reader.ts:58`).
+  - `src/features/x/core/x-verify-publish.ts:85`: the `x_verify` job gets its address from `spellingOf(item)` (`x-intake-answer.ts:82`) or from the earlier job (`x-verify-publish.ts:41`). `spellingOf` returns the original link only when it parses to the same normalized X link, else the normalized one (`src/core/contract/link-place.ts:9-17`), and `publishableThread` has already refused an Item whose normalized link has no status id.
+- Needs a step first: none
+
+### Y34-4 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: The CHECK still allows comment rows of Reddit threads. Threadsift no longer stores Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, `listed(["reddit", "x"])`). Found from `test/item-saved-rules.test.ts:48`; the schema file is outside this share.
+- Proof: The column's own type is `THREAD_SOURCES`, which is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sister table `threads` allows only `'x'` (`thread-tables.ts:33`). No code in `src` makes a Reddit thread (see Y34-2). The literal came in 71e9f1fc, the commit that removed the Reddit reading.
+- Needs a step first: on each Instance check `select count(*) from thread_comments where source = 'reddit'`. The migration `0002_one_digest.sql` of 71e9f1fc deletes the comments of Reddit posts, so 0 is expected; rows left there must be deleted first, or the rebuilt table refuses them.
+
+### Y34-5 The `source` columns of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: Both columns can hold one value, `x`. They date from 4a79c3ab (2026-11-21), when Reddit threads were stored too.
+- Places: `src/core/schema/thread-tables.ts:23`, `:30-33`, `:41`, `:60-63`; `src/core/schema/item-tables.ts:72` (unique index `items_id_source`, the target of the two foreign keys); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); writers `src/features/item/core/thread-store.ts:45`, `:52`, `:62`, `:90`, `:108`; fixture `test/item-saved-rules.test.ts:48`
+- Proof: A search for `threads.source` in `src` finds no query that reads it. What could still need it: the composite foreign key with the CHECK makes the database refuse a thread on an Item that is not from X, for example from a faulty Restore zip. I did not establish whether the Restore rules refuse that without it. In `src`, only these two foreign keys use `items_id_source`.
+- Needs a step first: none for the decision; a removal is a schema change
+
+### Y34-6 A file key that the file store cannot hold, tolerated in the Item note plan
+- Kind: unsure
+- What / which older thing it serves: `unstorable` drops a key that passes the Restore pattern but is too long for `parseFileKey`. It was added for Export format 1, where a Restore could leave such a key in the library.
+- Places: `src/features/item-note/core/item-files.ts:102-104` and `:111` (only the `unstorable(...)` part; the null checks stay), import `:4`. Same test again: `src/features/backup/core/export-items.ts:199` (`|| parseFileKey(key) === null`).
+- Proof: Origin is 7091034e: "A stored post text or image whose key the file store cannot hold is left out of the Item's file plan", said there of a format 1 zip. Today's jobs make only short keys (`src/core/jobs/job-rows.ts:35-36`). A forged zip can still name a long one, but `restorable` returns null for it (`restore-file-window.ts:44`), so `namedFilesMissing` empties the reference before the Restore is done (`restore-files.ts:89`, `src/features/item/core/item-rows.ts:30`). One path is left open: I found nothing that stops an Export already running over an empty library when a Restore starts, so that Export might read the key before the repair. Without the tolerance the plan then answers `missing` through `ownedBy`.
+- Needs a step first: on each Instance check that no `items.post_text_key` or `media.file_key` is longer than 200 characters
+
+### Y34-7 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: The share address also answers GET and reads the fields from the query. No part of today's build sends GET, and no older client that did was found.
+- Places: `src/features/paste/http/share-routes.ts:80` (`"GET"`), `src/features/paste/http/share-fields.ts:10-12`, `src/features/paste/http/share-trust.ts:9` (`c.req.method === "POST" &&`), `test/openapi.test.ts:124`
+- Proof: The manifest declares POST (`web/public/manifest.webmanifest:22-27`) and did so from the first commit, 9bc35fc5, which treats GET as one of the "other arrivals" that only fill the paste box. `test/share.test.ts` sends only POST. What could still need it: a login proxy such as Cloudflare Access may turn an expired POST into a GET of the same address after sign-in, and the owner then lands on the paste box instead of a 404. That was not tested.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/kernel/markdown-images.ts:119` `withoutImageAttempts`: image names carry job and attempt, so a refresh of the same text needs it to count as unchanged (`text-compared.ts:48`).
+- `src/core/jobs/job-rows.ts:116-118` `stale_requeues`, `attempt_generation`, `attempt_supplied`: read by today's retry and claim rules (`job-finish.ts:267`, `job-engine.ts:109`).
+- `src/features/backup/core/export-cleanup.ts:7` `clearedLibraryChanges`: an Export that fails or is stopped leaves its change log, and only a finished one clears it itself (`export-checkpoint.ts:54`).
+- `src/features/backup/http/export-routes.ts:82` `refusedRecords`, `record-refused`: an Export checks its own records against the Restore limits; this refuses, it does not read an old form.
+- `web/src/data/entered-library.ts:41` no `navigator.locks`: an Instance opened over plain HTTP has none.
+- `web/src/data/entered-library.ts:11` a time in the future counts as 0: a clock set back does this today.
+- `extension/lib/save-state-facts.ts:66` `delete-refused`: today's server answers 403 with scope `delete` (`src/features/paste/core/paste-refusal.ts:130`).
+- `extension/lib/save-state-facts.ts:61-63` `unsupported-*`: today's page refusals (`src/core/contract/supplied-page.ts:10-15`).
+- `test/digest-state.test.ts:138` a Digest "of an older text" or "ahead": generations of one build, used by filing and search.
+- `test/pasted-text.test.ts:262` `made:codex`: the current made picture (`src/features/item/core/media-removal.ts:8`).
+- `test/reading-fixtures.ts:15` `Target` with one field: still shared with the Worker fixture (`test/reading-targets.ts:7`).
+- `tools/extension-chrome-item.ts:28-55` optional fields: answers of the Chrome Web Store.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/reading-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-download.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/save-state-facts.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/http/export-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-routes.ts: read
+- ~/.cache/threadsift-compat/src/docs/guides/x-api-token.md: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Dialog.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-fields.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ReadingLanguagePicker.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-reader-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/item-files.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/markdown-images.ts: read
+- ~/.cache/threadsift-compat/src/test/redirect-private-host.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/entered-library.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/head-label.ts: read
+- ~/.cache/threadsift-compat/src/test/x-passage-marks.test.ts: read
+- ~/.cache/threadsift-compat/src/test/pasted-text.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Unreachable.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-latest.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/store-media.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-rows.ts: read
+- ~/.cache/threadsift-compat/src/test/item-saved-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/PostText.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/fetch-results.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupPage.tsx: read
+- ~/.cache/threadsift-compat/src/test/digest-state.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-item.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BackupSection.tsx: read
+- ~/.cache/threadsift-compat/src/src/http/access.ts: read
+- ~/.cache/threadsift-compat/src/test/item-note-format.test.ts: read
+- ~/.cache/threadsift-compat/src/test/job-queue-calls.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-kinds.ts: read
+- ~/.cache/threadsift-compat/src/test/owed-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-cleanup.ts: read
+- ~/.cache/threadsift-compat/src/test/database-connection.ts: read

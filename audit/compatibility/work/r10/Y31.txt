@@ -1,0 +1,106 @@
+# Y31
+
+### Y31-1 Migration test for the Highlight note
+- Kind: removal
+- What / which older thing it serves: The whole test builds a library with the migrations before `0008`, converts it, and checks that Highlights, an open Export and the id counter survive, or that an open Restore refuses the change. It covers only a database made before 30 December 2026 (ea72726c, #1451).
+- Places: `test/highlight-note-migration.test.ts:1-64`; it alone in this share uses `olderLibrary`, `converted`, `OPEN_RESTORES`, `assertRefusedWhole` of `test/migration-fixtures.ts:17,49,67,76`, which the other migration tests (`change-scope-`, `one-digest-`, `tidy-migration.test.ts`) also use and which go with the last of them. The subject is `migrations/0008_highlight_note.sql`.
+- Proof: A fresh database has no rows when `0008` runs, so nothing that the test asserts can occur. The note itself has its own test, `test/highlight-note.test.ts`.
+- Needs a step first: bring every Instance to the last migration and onto the new baseline before `0008` is folded into it.
+
+### Y31-2 X API refusals `secret-missing` and `not-configured` in the reading of an X answer
+- Kind: removal
+- What / which older thing it serves: Two cases turn these reasons into the notes `api-key-unopened` and `api-not-set-up` after a request to X. No request can end with them; dead path, origin is the shared reason list.
+- Places: `src/features/x/core/x-api-answer.ts:91-94` (`concludedOfRefusal`); the same two dead cases in `src/features/x/core/x-api-steps.ts:35-36` (`stoppedNoteOf`); the type that forces them, `XApiAnswer` at `src/features/x/core/x-api-answer.ts:41`, which takes all of `XApiRefused`.
+- Proof: An `XApiAnswer` is made only by `answerOf` (`x-api-answer.ts:59-79`), which never gives either reason, and by `xApiSend` (`src/features/x/core/x-api-request.ts:46` and the cut answer), which gives `api-unreachable` or `api-answer-refused`. The callers of `concludedOfRefusal` are `x-api-steps.ts:133` with such an answer and `x-api-stored.ts:21` with a constant. A missing or unreadable token never reaches a request: `apiRoute` in `src/features/x/core/x-reader.ts` answers it with `NOTE_OF_API_STATE`. Give `XApiAnswer` a narrower reason type, then both pairs of cases go.
+- Keep: the two reasons in `X_API_REFUSALS` (used by the settings answers in `x-api-token.ts:127,192,196` and by the Daily check in `x-check-state.ts:72`) and both notes (used by `x-reader.ts:33-34`).
+- Needs a step first: none
+
+### Y31-3 `refusalOf` answers `api-refused` for a good answer
+- Kind: removal
+- What / which older thing it serves: The last branch gives a refusal for an answer of kind `ok`. Dead path, no older build found behind it.
+- Places: `src/features/x/core/x-api-answer.ts:84` (the `: "api-refused"` arm) and the parameter type at line 81, which should exclude `ok`.
+- Proof: There are two callers. `src/features/x/core/x-check-lookup.ts:49` runs after `answer.kind === "ok"` has returned. `src/features/x/core/x-check-wire.ts:81` is reached only when no earlier return matched; `ok` exists only for status 200 with an answered delivery, and the check of 2xx statuses above it returns first. That caller needs a type narrowing when the arm goes.
+- Needs a step first: none
+
+### Y31-4 `response.bodyUsed` check in `wireResponseOf`
+- Kind: removal
+- What / which older thing it serves: An earlier Worker transport read the first chunk of a 530 answer from the response itself, so its body was already used when the response was passed on (993635ce, #32).
+- Places: `src/core/kernel/network.ts:56`: `chunksOf(response.bodyUsed ? null : response.body)` becomes `chunksOf(response.body)`.
+- Proof: Since a155b0fb (#784) the 530 check reads `response.clone()` (`refuseUnreachableOrigin`, `src/targets/shared/origin-fetch.ts:27`) and cancels the original body only when it then throws. The only caller in `src` is `src/targets/worker/network.ts:13`, directly on the result of `originFetch`; the test callers pass fresh responses. So `bodyUsed` is always false. Keep the null check in `chunksOf`: an answer without a body is normal.
+- Needs a step first: none
+
+### Y31-5 Full refetch when the place of a withdrawn quote does not fit the text
+- Kind: unsure
+- What / which older thing it serves: When X reports a quote or follow-up gone and its stored place does not fit the post text, the code clears the whole Item and fetches it again. Today's build writes text and places together, so only rows from somewhere else can need it.
+- Places: `src/features/x/core/x-passage-withdraw.ts:37-45`; the `null` results in `src/features/x/core/x-passage-writes.ts:59,96` and `src/features/x/core/x-passage.ts` (`spansOf`, `quotedEdit`, `followUpEdits`, `passageCut`); the test `test/x-short-link-refetch.test.ts:59-87`, which must set `start = 1000000` by SQL to get there, and the same trick in `test/x-withdraw-rows.test.ts:207`. The `{ kind: "refresh" }` form of `After` (`src/features/x/core/x-check-withdraw.ts:21-23`) is built only here, so it and its branches in that file (`jobsRestarted`, `postDataWithdrawn`, `countedWithdrawal`, `withdrawnPost`) go with it.
+- Proof: `postRows` (`src/features/item/core/x-post-rows.ts:14-28`) derives every place from the text it is stored with, `storeThreadMedia` moves places with its edits (`src/features/item/core/store-media.ts:83-87`), and a cut stores the moved places. Open point: a Restore accepts a place that lies outside the text, because `X_POST_RULE` (`src/features/backup/core/restore-rules.ts:82`) checks only the numbers. An edited zip can therefore reach the path. I also did not prove that `post_text` is never null beside a quoted post. If the path goes, a place that does not fit must still fail loudly and must not leave the withdrawn text stored.
+- Needs a step first: a fresh fetch or a check of all stored X Items, if it is removed
+
+### Y31-6 The bot's own answer `older <tag>`
+- Kind: unsure
+- What / which older thing it serves: The bot names the case that the Instance expects an older bot release than the one installed. That occurs only when the Instance runs an older build than the bot, or when two Instances of different builds share the bot's computer.
+- Places: in this share the test `test/bot-script-events.test.ts:143-159`. The subject: `settled` and `followed` (result 7), the `older` parts of `noticed`, `released`, `told_once` and `stale_notices_dropped` in `bot/scripts/threadsift.sh`; texts in `bot/update.md:6`, `bot/README.md:19`, `bot/skills/threadsift/SKILL.md:43,180`, `bot/skills/threadsift-setup/SKILL.md:23`, `docs/architecture/extension-and-threadsift-bot.md:36`.
+- Proof: With one build of every part, the expected tag equals the installed one, so result 7 is unreachable. Refusing to install the lower release is a check and can stay. The extra word, the stored notice and the "told once" files only explain an older Instance to the owner. Unsure because the bot is installed from its template and may be newer than the Instance in the normal order of a release. Without the word, `update` needs another answer for that case, such as `waits <tag>`.
+- Needs a step first: update every Instance before or together with the bot
+
+### Y31-7 Task id sent as text in a webhook event
+- Kind: unsure
+- What / which older thing it serves: The bot script takes `taskId` as a number or as text. Threadsift sends only a number.
+- Places: `bot/scripts/threadsift.sh`, parser of `task-open`: `isinstance(task, (int, str))`; in this share `test/bot-script-events.test.ts:26-32,36`. Lines 26, 29, 30 and 36 test what a text id may hold and would then only show that text is refused; lines 27, 28, 31 and 32 use a quoted id while they test another field and must get a number, or they would pass for the wrong reason.
+- Proof: The sent body has `taskId: number` (`src/core/contract/grok-bot-contract.ts:174`). Both forms have been accepted since the first version (f2fc4bc3, #342), so no older sender is known. Unsure because the bot, a language model, copies the event into the file and could quote the number.
+- Needs a step first: none
+
+### Y31-8 Empty passage in `occurrences`
+- Kind: unsure
+- What / which older thing it serves: The search for a Highlight's passage returns nothing for an empty passage. Every way into the table already refuses an empty one.
+- Places: `src/core/contract/highlight-anchor.ts:52`
+- Proof: `anchorIn` runs only on stored Highlights (`src/features/item/core/highlight-places.ts:43`). The save route checks `exact` with `ExactSchema` (`src/core/contract/highlight-contract.ts:20,47`) and a Restore uses the same schema (`src/features/backup/core/restore-cell-schemas.ts:27`). Unsure because the line also stops an endless loop: with an empty text `indexOf` never returns -1. It is a guard, not support for an older form.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/reader/detail-state.ts:3` `earlier`, `rereading`: the copy shown while the same build reads an Item again or fails to.
+- `web/src/data/reset-retry.ts:73,88`: repeats while a newly saved reset secret is not yet in force and when an activation answer was lost.
+- `web/src/reader/StoredPicture.tsx:83,86`: an image without a known size is stored with null width (`article-images.ts:125`), and `inline:` and `made:codex` sources have no address, so `sourceUrl` is empty.
+- `src/features/x/core/x-source-reader.ts:22-29` `paidReadLost`: a crash after a paid read, in today's build.
+- `src/features/x/core/x-source-reader.ts:49` default of `readyWhen`: a rate limit waits without that condition (`x-api-steps.ts:130`).
+- `src/features/x/core/x-api-answer.ts:16-30`: problem types and optional fields of X's own answers.
+- `src/features/x/core/x-passage-withdraw.ts:47` `older`: marks an older Digest input, not an older build.
+- `src/features/backup/core/restore-cancel.ts:89-92`: a second cancel removes parts that a crash after the first one left.
+- `src/features/backup/core/restore-cancel.ts:72` `superseded`: a tab that still shows an earlier Restore.
+- `src/core/contract/batch-wire.ts:10,17,33` `digest`, `import` and the returned cursor: no screen uses them, but they are the documented API for agents (`batch-routes.ts:41`).
+- `src/core/contract/case-folding-table.ts`: one fixed Unicode table, because keys must be equal on Node, Workers and in the browser.
+- `src/core/contract/highlight-anchor.ts:85-88` `hint`: decides between equal passages after a refetch.
+- `web/src/bot-setup/bot-setup-text.ts:47` "An earlier token keeps working": two tokens made by the same build.
+- `test/zip-fixtures.ts:25-26` `format`, `migration`: numbers that only let a Restore refuse a zip of another release; they follow the manifest schema in `export-format.ts:36-37`.
+- `test/bot-script-events.test.ts:115-141`: the normal update of the bot to the release the Instance expects.
+- `CLA.md`: the signature is checked by hand today (`docs/architecture/ci-releases-and-rollback.md:47`).
+
+## Files
+- ~/.cache/threadsift-compat/src/test/bot-script-events.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/detail-state.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-send.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/reset-retry.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-answer.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/StoredPicture.tsx: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-graph.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/case-folding-table.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-off-choice.ts: read
+- ~/.cache/threadsift-compat/src/test/x-short-link-refetch.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/x-reader-columns.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-gallery.css: read
+- ~/.cache/threadsift-compat/src/web/src/frame/LoadingFilters.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-read.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-source-reader.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/batch-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlight-anchor.ts: read
+- ~/.cache/threadsift-compat/src/test/highlight-note-migration.test.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-rows.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/note-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/zip-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/CLA.md: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/network.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/thread-refusal.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/saved-ai-fields.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cancel.ts: read

@@ -1,0 +1,146 @@
+# Y06 · d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### Y06-1 Tidying sent as proposals
+- Kind: removal
+- The architecture guide tells maintainers to translate the task kind for the installed Grok Bot.
+- Places: docs/architecture/ai-tasks-and-providers.md:36 (`kindForBot`).
+- Proof: src/features/ai/core/bot-task-kinds.ts:25 maps only `tidy`. Both the webhook and the read reply use it at src/features/ai/core/bot-task-send.ts:62 and src/features/ai/core/ai-task-read.ts:38. The skill still expects `proposals` at bot/skills/threadsift/SKILL.md:61. Roadmap item 3 explicitly pairs these changes (roadmap.md:27).
+- Needs a step first: Pause dispatch, finish or retire pending old deliveries, update the installed skill to accept `tidy` and switch both senders together. Otherwise it refuses Tidying.
+
+### Y06-2 Waiting Links migration and invalidation
+- Kind: removal
+- Fold migration 0004 into the baseline. Drop the old Export invalidation, change-log reset and job closure.
+- Places: migrations/0004_waiting_links.sql:1–5,7–30.
+- Proof: Commit 623d12bd introduced the table. Empty storage has no Export, deltas or jobs to retire. Keep the table, constraints, retry index (src/core/waiting-links/waiting-rows.ts:199–228) and change logging for the exported table (src/features/backup/core/backup-tables.ts:164). Keep the runner.
+- Needs a step first: With owner approval, stop writers, settle active Exports, Daily Copies and Restores, convert populated Instances and migration records once, then prove a fresh Export restores before discarding the old backup (roadmap.md:7).
+
+### Y06-3 Old key in the Waiting Links update trigger
+- Kind: removal
+- The second insert would log a normalized URL moved by an UPDATE.
+- Places: migrations/0004_waiting_links.sql:26 (`library_changes_waiting_links_update`).
+- Proof: src/core/waiting-links/waiting-rows.ts:52,148–159,216–228,243 changes claims, scheduling, attribution, state or typed URL. Replacement deletes the old row separately at line 94. Restore inserts records and excludes concurrent Exports. No writer updates the primary key. Keep NEW and the insert/delete logs. Adjust the generator for this table (src/features/backup/core/library-change-triggers.ts:53–58, test/library-change-triggers.test.ts:64).
+- Needs a step first: Include in the baseline cutover. A future in-place key change would need old-key logging again.
+
+### Y06-4 Daily Copy creation time standing in for completion
+- Kind: removal
+- The last good copy can fall back to its start time for display and overdue calculation.
+- Places: src/features/backup/core/daily-copy-status.ts:55–56 (`good.finishedAt ?? good.createdAt`).
+- Proof: src/core/export-runs/export-state.ts:95 writes `finishedAt` together with `ready`. Only src/features/backup/core/copy-upload.ts:46–49 promotes a ready open copy to good. That transition preserves the timestamp (src/core/export-runs/export-state.ts:136). Keep a failure for inconsistent storage.
+- Needs a step first: Check existing good copies for missing finish times and reconcile or replace any affected copy before enforcing the invariant.
+
+### Y06-5 OpenRouter HEAD exception
+- Kind: removal
+- The served-route test skips GET operations that declare 405.
+- Places: test/served-routes.test.ts:22,154–158 (`RefusesOtherMethods`, `answersHead`).
+- Proof: 0c2a2740 made HEAD refuse the OpenRouter callback. 6a584e54 removed that callback and its 405 declaration. No current GET in src declares 405. Iterate all reads and keep the general unsupported-method handling at src/http/refusals.ts:35.
+- Needs a step first: none
+
+### Y06-6 Redundant bot exemption from Restore isolation test
+- Kind: removal
+- The test explicitly exempts `ai-tasks` from the 412 check.
+- Places: test/served-routes.test.ts:26,228 (`ANSWERED_BY_THE_BOT`).
+- Proof: The same condition tests membership in src/features/backup/core/backup-tables.ts:27–171. It excludes `ai_tasks` already. The actual path at src/core/contract/grok-bot-contract.ts:18 still works through task credentials.
+- Needs a step first: none
+
+### Y06-7 Unreachable regular-expression diagnostic
+- Kind: removal
+- The OpenAPI pattern test has a success branch reporting “sets flags”.
+- Places: test/served-routes.test.ts:117 (`faultOf`).
+- Proof: The constructor receives a string with flags fixed to `u`, so its `.global` is always false. Keep compilation and the catch for invalid expressions, plus the separate trailing-flag check at line 114.
+- Needs a step first: none
+
+### Y06-8 Unused body samples in the 412 test
+- Kind: removal
+- The sampler can synthesize booleans and account for exclusive integer minima that no selected write asks for.
+- Places: test/served-routes.test.ts:35,71–73 (`ShapeSchema`, `sampleOf`).
+- Proof: The path and table filter at lines 225–236 selects JSON writes for Highlights, Notes, pasted text and guarded deletion. Their fields are strings, objects, discriminated variants and nonnegative integers (src/core/contract/highlight-contract.ts:13,37–48,69, src/core/contract/note-contract.ts:23, src/core/contract/pasted-text-contract.ts:22, src/core/contract/guarded-delete-contract.ts:15). `WholeCount` uses an inclusive zero at src/core/contract/whole-count.ts:3. Keep the separate document-wide check at line 110.
+- Needs a step first: none
+
+### Y06-9 Obsolete comparison exclusions
+- Kind: removal
+- The withdrawal-order fixture ignores `sequence` and exact `lease` column names.
+- Places: test/x-withdraw-order.test.ts:29–30,45 (`VARIES`).
+- Proof: The two sequence columns at migrations/0000_library.sql:502,509 belonged to mirror tables dropped at migrations/0002_one_digest.sql:137,139. No current table in src/core/schema has a column named `lease` or ending in `_sequence`. The current `lease_until` is covered separately by `until`.
+- Needs a step first: none
+
+### Y06-10 Completed caller task with a retained Digest
+- Kind: removal
+- The withdrawal-order fixture inserts a finished work task with executor `caller` and the post's words still in its result.
+- Places: test/x-withdraw-order.test.ts:54 (`LINKED`).
+- Proof: src/features/ai/core/ai-task-writes.ts:20–22 permits only CLI and Grok Bot. Work completion clears the result (src/core/ai-tasks/ai-task-lifecycle.ts:181–186). Jobless Bot checks may retain answers but have no Item and a different purpose (src/features/ai/core/bot-task-start.ts:40–46). Use a real work-task state for withdrawal ordering. Keep the order assertions and the open task case.
+- Needs a step first: none for the fixture. Check and clear residual ended Item-task text once before removing any corresponding stored-data cleanup.
+
+### Y06-11 Mixed author identity fixtures
+- Kind: removal
+- Both name-comparison assertions pair one author ID with one missing ID.
+- Places: test/source-rules.test.ts:47–50.
+- Proof: X API posts and replies both require and forward IDs (src/features/x/core/x-api-posts.ts:37, src/features/x/core/x-api-map.ts:178,204). Bot and supplied threads forbid both IDs (src/core/contract/x-wire.ts:103–136). The mixed cases arrived in mutation coverage fa2ba507. Keep a case-insensitive comparison with both IDs absent and retain ID comparison for API threads.
+- Needs a step first: none for the test. Preserve rejection of invalid input and check pending stored verifications before narrowing any storage type.
+
+### Y06-12 Missing Restore treated as successful cancellation
+- Kind: removal
+- The web client tolerates a 404 for cancellation of a Restore it just read.
+- Places: web/src/settings/restore-api.ts:75–78 (`cancelRestore`).
+- Proof: web/src/settings/use-restore.ts:225–234 takes the ID from a known run. src/features/backup/core/restore-cancel.ts:81–100 returns missing only for an absent row. Current lifecycle transitions retain the row, repeated cancellation succeeds and a newer run or finish can yield 409. The sweep cleans parts, not run rows (src/core/compose/sweep-cleanups.ts:11). Keep server 404 for unknown IDs, 409 tolerance and client error reconciliation.
+- Needs a step first: none
+
+### Y06-13 Superseding AI tasks for Export jobs
+- Kind: removal
+- The Export-only call to `closeMatchingJobs` issues an AI task update with no possible matching task.
+- Places: src/core/jobs/job-close.ts:57, called by src/core/export-runs/export-state.ts:32.
+- Proof: The matching IDs are exclusively Export jobs. src/features/backup/core/export-job.ts:106 handles them without opening AI work and jobs have autoincrement IDs (src/core/schema/job-tables.ts:50). Task ownership comes from an AI job or no job (src/features/ai/core/bot-task-start.ts:31–46, src/features/ai/core/ai-tasks.ts:58–60). Keep closing the Export jobs and superseding tasks for Digest, Tidying and Related Items.
+- Needs a step first: Check for outstanding old jobs with attached tasks and settle those before switching the Export caller.
+
+## Looked old but stays
+
+- extension/lib/credentials.ts:9–21,30 handles empty or damaged local storage and browser API differences. The current writer still uses `instance` at line 25.
+- src/core/contract/batch-wire.ts:17–33 supports agent import cursors, unindexed invalid requests and refused links without a code (src/features/paste/http/batch-routes.ts:41,59–64,85–94).
+- src/core/schema/related-tables.ts:30–32 enforces pair and position uniqueness and indexes the reverse cascading foreign key.
+- src/features/backup/core/daily-copy-status.ts:44 excludes copies from before a Restore in this build (src/core/export-runs/export-state.ts:112–116).
+- web/src/settings/restore-api.ts:27 rejects malformed refusals. web/src/settings/RestoreBlock.tsx:64 handles a sparse tally for a library with no Items.
+- test/export-lifecycle.test.ts:86,120 covers another tab and corrupt saved progress. Neither needs another build.
+- tools/extension-chrome-upload.ts:124–137 protects current store submissions from unsafe cancellation during ordinary releases.
+- web/src/kit/Countdown.tsx:18 can see expiry during an activation request or after an unconfirmed response (web/src/kit/use-key-activation.ts:23–26,45–48).
+- src/core/kernel/file-store.ts:49,55 permits temporary files left by interrupted writes for cleanup (src/core/contract/file-keys.ts:191–201).
+- web/src/settings/AiModelFields.tsx:44–66,126–140 handles typed models, missing recommendations and differing CLI catalogs (src/targets/node/claude-code.ts:136–137, src/targets/node/codex-cli.ts:79–86).
+
+## Files
+
+- ~/.cache/threadsift-compat/src/web/src/settings/AiModelFields.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingIcon.tsx — read
+- ~/.cache/threadsift-compat/src/extension/lib/credentials.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/OwnerKeySection.tsx — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/article-extractor.ts — read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-check.ts — read
+- ~/.cache/threadsift-compat/src/web/src/app/LibraryProviders.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/focus-heir.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/batch-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-close.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-api.ts — read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-order.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/schema/related-tables.ts — read
+- ~/.cache/threadsift-compat/src/docs/architecture/ai-tasks-and-providers.md — read
+- ~/.cache/threadsift-compat/src/web/src/app/App.tsx — read
+- ~/.cache/threadsift-compat/src/test/served-routes.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/supplied-publish.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Countdown.tsx — read
+- ~/.cache/threadsift-compat/src/design/system/faces/cutive.css — read
+- ~/.cache/threadsift-compat/src/web/src/look/style-pictures.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/file-store.ts — read
+- ~/.cache/threadsift-compat/src/test/export-lifecycle.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-search.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/request-waits.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetch-guard.ts — read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-upload.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/correction-contract.ts — read
+- ~/.cache/threadsift-compat/src/test/database-calls.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/clamp.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/GrokBotSection.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/RestoreBlock.tsx — read
+- ~/.cache/threadsift-compat/src/.gitignore — read
+- ~/.cache/threadsift-compat/src/test/source-rules.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/stored-files/file-pages.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-status.ts — read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/resolved-elsewhere.case.ts — read
+- ~/.cache/threadsift-compat/src/migrations/0004_waiting_links.sql — read
+- ~/.cache/threadsift-compat/src/web/src/kit/FormField.tsx — read

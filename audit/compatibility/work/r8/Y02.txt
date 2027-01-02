@@ -1,0 +1,185 @@
+### Y02-1 Old caller Digest fixture
+- Kind: removal
+- Drop the old-rules promise, Summary input, old-rules URL and expectation that 12 points including a 201-character one succeed through the save API. Keep the independent Tag survival assertion with a current Digest.
+- Places: test/library.test.ts:134–151
+- Proof: 71e9f1fc explicitly grandfathered Summary and longer lists. src/core/contract/digest-schema.ts:9–16,27–31 strips unknown fields and accepts 12 × 1,200, while the Reader limit is five (src/core/contract/digest-text.ts:9). Keep fitting unpredictable model output and checking the Reader form (test/fitted-digest.test.ts:55–58). No special Summary parser is needed.
+- Needs a step first: Before tightening caller limits, update the bot example (bot/skills/threadsift/SKILL.md:121, roadmap.md:27) and callers, drain or convert queued supplied Digests and check saved ones against the new bounds. Preserve their content.
+
+### Y02-2 Version-specific reload message
+- Kind: removal
+- Remove the cross-build diagnosis and Reload action on unexpected JSON shapes and a missing guarded-delete route.
+- Places: web/src/base/text.ts:327–330 OTHER_VERSION
+- Proof: web/src/base/calls.ts:167–172 already rejects a malformed reply. web/src/store/delete-api.ts:41–60 maps 404 to no-route, which web/src/store/library-deletions.ts:32–34 treats as version skew. The guarded POST answers even for a gone Item (src/features/item/http/guarded-delete-route.ts:50–57, src/core/contract/guarded-delete-contract.ts:28). Keep refusal on unexpected status and schema failure. Neither proves version skew.
+- Needs a step first: Reload open tabs with the new Instance. An old tab left open loses the specific update prompt.
+
+### Y02-3 Immediate Daily copy after build layout change
+- Kind: removal, my choice
+- Remove the migration, format and column fingerprint from scheduling and starting copies. Preserve the separate fact that a copy predates a Restore.
+- Places: src/features/backup/core/daily-copy.ts:24,69–81,89 dueCondition, startDueCopy
+- Proof: 51d299ff and docs/architecture/export-backup-and-restore.md:26 explain the immediate replacement of an earlier build's zip. Within one build the hash is fixed (src/features/backup/core/daily-copy-rules.ts:12–18). Restore independently clears copyLayout (src/core/export-runs/export-state.ts:112–116), which also affects Settings. Keep that invalidation, bucket matching, retry timing and refusal of incompatible zips.
+- Needs a step first: Drain open copies before switching builds, preserve the current-library distinction in stored records, and force and verify a restorable new backup after each layout change. Otherwise an unusable previous copy can defer the next one for a day.
+
+### Y02-4 Daily copy while Worker lags the database
+- Kind: removal
+- Drop the migration equality predicate in the scheduling query when deploying with no old Worker running.
+- Places: src/features/backup/core/daily-copy.ts:24,73,83–91 DATABASE_IS_OF_THIS_BUILD
+- Proof: src/features/backup/core/daily-copy-rules.ts:12–14 compares the journal tip with the applied tip. test/daily-copy-races.test.ts:205–216 explicitly simulates migration ahead of the running build. Without the gate that Worker could start an incompatible copy. Keep the ordinary due-condition recheck, Restore hold and validation of database and zip compatibility.
+- Needs a step first: Stop old ticks and jobs before migration, drain in-flight uploads and resume only on the matching build. Retain the guard if that deployment ordering cannot be guaranteed.
+
+### Y02-5 Unreachable null copy URL
+- Kind: removal
+- The deletion loop can never skip object deletion for a null URL.
+- Places: src/features/backup/core/daily-copy.ts:40,52–61 deleteOwedCopies
+- Proof: Both owed states require inBucket, a substring equality on copyUrl (src/features/backup/core/daily-copy-rules.ts:20–22). SQL null cannot satisfy it. The selected URL is a snapshot, and openedCopy always supplies a string (src/core/export-runs/export-state.ts:70–75). Narrow the selected type or assert the invariant.
+- Needs a step first: none
+
+### Y02-6 Table Restore line number
+- Kind: removal
+- Remove line from the tables cursor and its initialization, copying and increment.
+- Places: src/core/contract/restore-contract.ts:170–181 CursorSchema, START_CURSOR
+- Proof: src/features/backup/core/restore-records.ts:44–74,152–168 resumes by file, entry and byte offset. The line number only feeds its next value. The file or consumed offset already advances the cursor compared by src/features/backup/core/restore-unit.ts:73–78. The separate check cursor uses its line for validation and counts (restore-check-scan.ts:155–182).
+- Needs a step first: Finish or cancel active Restores before changing stored cursors.
+
+### Y02-7 Finish carries a tables cursor
+- Kind: removal
+- Use an empty marker for finish instead of file, entry, offset and line.
+- Places: src/core/contract/restore-contract.ts:197–218 PHASE_STARTS.finish
+- Proof: src/features/backup/core/restore-highlights.ts:84 enters finish. src/features/backup/core/restore-phase.ts:47 and src/features/backup/core/restore-finish.ts:27–44 end the run without decoding a table position. Keep a non-null cursor and the phase and cursor equality guard at src/features/backup/core/restore-unit.ts:73–78.
+- Needs a step first: Finish or cancel active Restores before changing stored cursors.
+
+### Y02-8 Optional Restore refusal code
+- Kind: removal
+- Drop optionality and the subsequent missing-code branch for replies parsed with RestoreErrorSchema.
+- Places: src/core/contract/restore-contract.ts:149–152
+- Proof: web/src/settings/restore-api.ts:24–29,41,60,70 throws immediately on omission. The selected responses all send codes (src/features/backup/http/restore-routes.ts:186–189,209–210,231–238,281–282). Uncoded wrong-size and wrong-parts errors use other paths. Required schema validation still rejects malformed replies.
+- Needs a step first: none
+
+### Y02-9 Restore status failures in synchronous errors
+- Kind: removal
+- Remove the spread of all zip refusals into the synchronous error set. Of those, keep only incomplete-upload and too-many-entries there.
+- Places: src/core/contract/restore-contract.ts:142–156 RESTORE_ERROR_CODES
+- Proof: src/features/backup/http/restore-routes.ts:177–286 sends the other synchronous codes library-not-empty, restore-open and not-uploading to the upload flow. Cancel and Resume conflicts have their own schemas. The remaining zip checks run in the job (src/features/backup/core/restore-check-unit.ts:122–154). Keep all failure codes, validation and messages in failed status, including other-build and other-release.
+- Needs a step first: none
+
+### Y02-10 Bookmark write null branch
+- Kind: removal
+- Drop the null-to-stale path, keeping the zero-row stale result.
+- Places: src/features/paste/core/bookmark-window.ts:47–53 saveBookmarkWindow
+- Proof: src/core/library-hold/restore-hold.ts:48–72 inserts only the Restore guard when called without a condition. Only a write guard refusal returns null (src/core/kernel/guards.ts:83–99). The SQL at lines 27–39 has no such guard and the bookmark triggers only log changes (migrations/0000_library.sql:982–990). Restore is handled separately.
+- Needs a step first: none
+
+### Y02-11 Missing Tidying after successful Undo
+- Kind: removal
+- Drop the zero fallback for an absent re-read row, retaining actual zero counts.
+- Places: src/features/catalog/core/tidyings.ts:72–85 undoTidying
+- Proof: canBeUndone requires the row in the same guarded batch. tidyingUndone deletes child rows and updates the parent, and undoReads.run selects by id even after Undo (src/core/digest-state/tidying-rows.ts:91–116). The read follows those writes in src/core/library-hold/change.ts:50–57,80–89. A missing row would violate the invariant.
+- Needs a step first: none
+
+### Y02-12 Unused AI refusal options
+- Kind: removal
+- Remove the outer optional taskId and the writes default from refusalOutcome only.
+- Places: src/features/ai/core/guarded-outcome.ts:89–107 Guarded intersection, writes = []
+- Proof: The sole caller src/features/ai/core/ai-kind-model.ts:27–32 always passes writes, including an explicit empty list, and supplies the id inside result. Only result.taskId is read. Other guardedOutcome callers really omit options, and a caller-supplied Digest has no AI task (src/features/digest/core/digest-publish.ts:119–122).
+- Needs a step first: none
+
+### Y02-13 CSV paths the tokenizer cannot take
+- Kind: removal
+- Remove the no-match or absent-groups escape and the final empty-string alternative after bare. Keep empty fields and trailing-comma handling.
+- Places: src/core/contract/import-list.ts:17,41–58 csvRecords
+- Proof: At any position before the end the sticky expression can consume a bare run up to a separator or end, even for malformed quotes. A separator alone matches an empty bare field. Every match has named groups and captures either quoted or bare, including empty strings. The trailing cells yield is reachable on a final comma.
+- Needs a step first: none
+
+### Y02-14 Bookmark match defaults
+- Kind: removal
+- Remove the missing address and unmapped escape alternatives in bookmarkedAddresses.
+- Places: src/core/contract/import-list.ts:21–31,96–98
+- Proof: matchAll yields only successful matches with the mandatory address capture, which can itself be empty. ESCAPED matches exactly the five keys in PLAIN. Other entities never enter the callback. Keep external bookmark HTML and entity decoding.
+- Needs a step first: none
+
+### Y02-15 Unused page padding override
+- Kind: removal
+- Drop the .pg declaration of --frame-pad.
+- Places: web/src/frame/frame.css:196
+- Proof: The only variable read is .demo-notice (design/system/components.css:128–130). The app notice sits outside the page (web/src/app/Screen.tsx:69), Reader notices are siblings of the Library page (web/src/app/Library.tsx:22–24), and the panel notice lives in LookPanel in the masthead or Reader (web/src/kit/PanelHead.tsx:13, web/src/frame/Masthead.tsx:34, web/src/reader/ReaderActions.tsx:83). PageBody is a sibling of Masthead (web/src/frame/PageFrame.tsx:74–75).
+- Needs a step first: none
+
+### Y02-16 Gallery heading accent outside Settings
+- Kind: removal
+- Drop the wide non-Settings heading accent override and its notice reset together.
+- Places: web/src/frame/frame.css:305–307,339–341
+- Proof: web/src/frame/PageFrame.tsx:28–37 renders only a title and optional Back link. Only Settings supplies Back (web/src/settings/SettingsPage.tsx:32), excluded at frame.css:300–301. The title inherits text color and suppresses its focus outline at lines 221–223. Keep the heading container, sizing and narrow Settings link accent.
+- Needs a step first: none
+
+### Y02-17 Dead library fixture input
+- Kind: removal
+- Remove the optional content member of this test's local Supplied type.
+- Places: test/library.test.ts:21–25,67–68
+- Proof: Every paste and jobsAfter invocation in this file supplies only page, digest or neither. No call supplies thread content, including the bare X URL test at lines 201–210. Keep the real API content field used by test/x-check-fixtures.ts:143–146.
+- Needs a step first: none
+
+### Y02-18 Unread batch fixture Item id
+- Kind: removal
+- Drop the itemId projection and matching RowSchema member from stored.
+- Places: test/batch-new-links.test.ts:17,59–63,69–80,137
+- Proof: Consumers inspect only URL order, queued job ids and row count. The Item id is already the primary key in the inner join. Retain its join and order expressions.
+- Needs a step first: none
+
+### Y02-19 Impossible empty link defaults
+- Kind: removal
+- Remove the three empty-string substitutes for missing fixture links.
+- Places: test/batch-new-links.test.ts:15–21,144–145
+- Proof: LINKS is a dense array of 60 strings produced by pageOf. No operation shortens it. Use known entries or assert their presence so a broken fixture cannot substitute a different input.
+- Needs a step first: none
+
+### Y02-20 Missing release manifest sentinel
+- Kind: unsure
+- The special none result might be left from bot tags before bot-v14.
+- Places: tools/bot-release.sh:55–58 manifest_hash_at, comparisons at 202,242,252
+- Proof: d64a5542 introduced the sentinel with the manifest (bot/CHANGELOG.md:54–56). Today's generated tags have the file and none never matches its digest. A malformed tag or missing Git object can still hit this path. Remove the sentinel only if a failed read still fails all three callers, including shell conditionals. Preserve the refusal and diagnostics.
+- Needs a step first: Check missing-file and failed-read cases in refresh, check and published before substituting direct failure.
+
+## Looked old but stays
+- bot/update.md:3,11–13 handles a lost memory, a failed skill save, user-edited schedules and normal release notes. The older result at line 6 refuses a downgrade (bot/scripts/threadsift.sh:853,881–882). A second token from the same build can displace the reporting token at line 9.
+- tools/bot-release.sh:17–36 maintains two live verification paths. Both bootstrap lines pin SHA256SUMS (bot/skills/threadsift/SKILL.md:188 and bot/skills/threadsift-setup/SKILL.md:17). The updater verifies RELEASE.sha256 (bot/scripts/threadsift.sh:791).
+- test/route-state.test.ts:26 uses a current share redirect (src/features/paste/http/share-routes.ts:42–46,88 and src/core/contract/share-address.ts:39). GET and POST share the handler, so share-trust.ts:9 must distinguish them.
+- src/features/x/core/x-passage-highlights.ts:164 handles Markdown references and footnotes that cross post boundaries (test/x-passage-marks.test.ts:35–85). Detached Highlights can have null starts.
+- src/core/contract/restore-contract.ts:183,245,281–284 keeps the undo counter for stale-unit detection and the returned part size for slicing a new or resumed upload (web/src/settings/restore-upload.ts:42–58,79–85,111–113).
+- src/features/backup/core/daily-copy.ts:71 excludes replaced after current bucket changes or disabling copies (src/features/backup/core/export-job.ts:95–100).
+- web/src/base/text.ts:308 interrupted is written when a current Export catches an open Digest (src/features/backup/core/restore-rewrites.ts:55).
+- web/src/settings/PasskeyAdd.tsx:51 handles not-asked when the challenge request fails (web/src/data/passkey-api.ts:91). web/src/kit/use-announcement.ts:8–11 supplies false to select polite delivery (web/src/kit/Announcement.tsx:13–16).
+- extension/lib/refusal.ts:38–42 rejects unexpected status/code combinations, including a Reddit page refusal even though saveTab sends Reddit as a URL only (extension/lib/save.ts:56). Keep generic failure for malformed replies.
+- .claude/skills/layout-check/SKILL.md:51 compares screenshots to detect regressions. It imposes no runtime coexistence requirement.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/core/contract/import-list.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/bookmark-window.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/PasskeyAdd.tsx
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-highlights.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/share-trust.ts
+- read ~/.cache/threadsift-compat/src/.claude/skills/layout-check/SKILL.md
+- read ~/.cache/threadsift-compat/src/test/route-state.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/frame.css
+- read ~/.cache/threadsift-compat/src/src/core/contract/limits.ts
+- read ~/.cache/threadsift-compat/src/test/network-guard-cases/last-cleanup.case.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-reader.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/restore-contract.ts
+- read ~/.cache/threadsift-compat/src/src/http/sender.ts
+- read ~/.cache/threadsift-compat/src/bot/update.md
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/tidyings.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/passkey-wire.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemRow.tsx
+- read ~/.cache/threadsift-compat/src/test/worker-page-tags.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-announcement.ts
+- read ~/.cache/threadsift-compat/src/tools/bot-release.sh
+- read ~/.cache/threadsift-compat/src/test/batch-new-links.test.ts
+- read ~/.cache/threadsift-compat/src/test/statement-plans.test.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/fake-claude.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/search-contract.ts
+- read ~/.cache/threadsift-compat/src/test/library.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/text.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/restore-context.tsx
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy.ts
+- read ~/.cache/threadsift-compat/src/test/x-check-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/guarded-outcome.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/refusal.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/BudgetEdit.tsx

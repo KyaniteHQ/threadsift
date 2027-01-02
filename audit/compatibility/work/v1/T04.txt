@@ -1,0 +1,140 @@
+# Theme 04: triggers and unique-error forms
+
+How these were tested: a copy of the tree (since deleted) got extra triggers that abort whenever one of the "never happens" events happens. About 55 test files (Export, Restore, Tidy up, X, Paste, Digest, Highlights, Waiting links, corrections) were then run one at a time. The only aborts came from SQL that a test writes by hand to stage a state; each is named below. After that the removals themselves were made in the copy.
+
+The trigger entries (T04-1 to T04-4, T04-6) all touch SQL in `migrations/`. None is worth a migration of its own, because any new migration makes every earlier Export impossible to restore. Do them inside the one schema change that makes the single baseline (roadmap item 1).
+
+### T04-1 The trigger that watches for a deleted AI settings row
+- Verdict: delete after a step
+- Merged from: B2-1
+- What it is, and which older thing it serves: `settings_revision_delete` raises the AI settings revision when the row of `settings` is deleted. Nothing deletes that row. No older version was found that did, so this is dead code, carried from baseline to baseline.
+- Places:
+  - `migrations/0000_library.sql:1455-1457` (`settings_revision_delete`): leave it out of the new baseline.
+  - `migrations/0002_one_digest.sql:81-83` (the same trigger, made again after the rebuild of `settings`): goes with that file.
+  - No other place names it. `tools/checks/writes/derived-rows.ts:165` (`aiSettingsRevision: KEPT_BY_TRIGGERS`) stays, true through the other two triggers. `test/library-change-triggers.test.ts:19` (`ai_settings_revision: ["settings"]`) stays for the same reason.
+  - `test/tidy-opening.test.ts:108` and `test/x-removed-copies.test.ts:370` delete the row by hand to stage "no Provider": keep, they do not need the trigger.
+- Proof: the only writer of `settings` in `src` is `chosenProviderWrite` (`src/features/ai/core/provider-row.ts:49`), an insert with `onConflictDoUpdate`. A search for `.delete(settings)` and `delete from settings` over `src`, `tools`, `test`, `test-worker` and `smoke` finds only the two tests above. The same search through the history of `src` finds nothing. `settings` is not in `BACKUP_TABLES`, so the undo of a Restore (`src/features/backup/core/restore-undo.ts:18-25`) does not empty it. No foreign key points from it to a parent, so no cascade deletes it. Brought in by cdca9772 (2026-11-08, #146), kept by the baselines up to d912940c (2026-12-28, #1400) and by 71e9f1fc (2026-12-30, #1441).
+- What you tried to save it: removing a Provider in Settings (the API can only choose another one); removing the Grok Bot (deletes `grok_bot_settings`, another table); Restore and its undo (table not included); rebuilding the table in a migration (`DROP TABLE` runs no delete trigger). With the trigger gone, the typecheck, both tests above, `library-change-triggers` and `one-digest-migration` pass.
+- Must keep working, and how to check it: a change of Provider or model makes a check that began before it stale. That needs `settings_revision_insert` and `settings_revision_update`, read by `settingsAsLoaded` (`src/features/ai/core/ai-settings-revision.ts:13`). Check: `pnpm exec vitest run test/library-change-triggers.test.ts test/tidy-opening.test.ts test/x-removed-copies.test.ts`.
+- Step first: no data to convert. The one conversion of each real database runs ``DROP TRIGGER IF EXISTS `settings_revision_delete`;``. Read-only check: `select name from sqlite_master where type = 'trigger' and name = 'settings_revision_delete';` gives no row afterwards.
+- Goes before or with: the single baseline.
+- Rough lines that go: 8 (4 in each file)
+
+### T04-2 Ten update triggers on tables whose rows are never updated
+- Verdict: my choice, delete after a step
+- Merged from: B2-2
+- What it is, and which older thing it serves: eight `library_changes_<table>_update` triggers (`topics`, `tags`, `digest_x_posts`, `item_aliases`, `item_tags`, `pending_pages`, `related_items`, `supplied_digests`) and two `item_revisions_<table>_update` triggers (`item_tags`, `related_items`). Today's build only inserts and deletes rows of these tables. The triggers exist because the generators make insert, update and delete for every table. They serve no known older version.
+- Places:
+  - `migrations/0000_library.sql`: the triggers that start at `:946` (`topics`), `:1012` (`tags`), `:1057` (`digest_x_posts`), `:1181` (`item_aliases`), `:1227` (`item_tags`, change log), `:1243` (`item_tags`, revision), `:1383` (`pending_pages`), `:1422` (`related_items`, change log), `:1435` (`related_items`, revision), `:1472` (`supplied_digests`): leave out of the new baseline.
+  - `src/features/backup/core/library-change-triggers.ts:80-103` (`triggersOf`): make the update trigger only for a table that has one. This needs a new marker for the eight tables, for example on `ChangeSource` (`src/features/backup/core/library-changes.ts:82-86`).
+  - `src/features/backup/core/library-change-triggers.ts:56` (`left = log.sharing === undefined ? ...`): only `item_tags` has `sharing` (`orderedPerItem`, `src/features/backup/core/backup-tables.ts:105`), so this becomes `log.columns`.
+  - `src/features/item/core/item-revision-triggers.ts:30-31` (`PARTS` for `item_tags` and `related_items`): `events: ["insert", "delete"]`. The list already allows this, see `thread_comments` at `:33`.
+  - `test/library-change-triggers.test.ts:63-80` and `:148-160` compare the generators with the database: no edit, but generator and SQL must change together.
+  - `docs/architecture/export-backup-and-restore.md:11`: no edit needed; the tool still writes the right triggers.
+- Proof: a list of every `.update(...)` in `src` holds none of the eight tables. Their inserts are plain or use `onConflictDoNothing` (`src/features/catalog/core/catalog-names.ts:42-43`, `src/features/item/core/captured-page.ts:129`, `src/features/paste/core/short-link-aliases.ts:53`, `src/features/backup/core/restore-rows.ts:98`). Replacements are a delete and an insert (`src/core/digest-state/item-tags.ts:24-40`, `src/core/digest-state/supplied-digest.ts:91-114`, `src/features/related/core/related-write.ts:20`). The only `set null` foreign key on an exported table is `x_authors.picture_media_id` (`src/core/schema/thread-tables.ts:97`), which is another table. Brought in by b18827cf (2026-12-20, #1092), kept by d912940c (#1400).
+- What you tried to save it: a rename of a Tag or Topic (no such write exists; a known key keeps its stored name), Tidy up and corrections (they delete and insert `item_tags`), a new supplied Digest, a second capture of a page, Restore and its undo, cascades. With aborting update triggers on all eight tables, only two hand-written test statements hit one: `test/digest-placed.test.ts:163` (`update tags`) and `test/x-withdraw-rows.test.ts:53` (`update supplied_digests`). Neither runs an Export. With the ten triggers removed from generators and SQL, 14 test files pass, among them `library-change-triggers`, `export-changes`, `tidying`, `correction` and `digest-placed`.
+- Must keep working, and how to check it: all insert and delete triggers of these tables, except those in T04-3. All update triggers of `items`, `digests`, `highlights`, `notes`, `media`, `github_repos`, `imports`, `bookmark_window`, `waiting_links`, `threads`, `thread_comments`, `x_posts`, `x_authors` and `jobs`, because today's code updates those rows. Check: `test/library-change-triggers.test.ts`, `test/export-changes.test.ts`.
+- Step first: no data to convert. The conversion of each real database runs `DROP TRIGGER IF EXISTS` for the ten names. Read-only check: `select name from sqlite_master where type = 'trigger' and name glob '*_update' and tbl_name in ('topics','tags','digest_x_posts','item_aliases','item_tags','pending_pages','related_items','supplied_digests');` gives no row afterwards.
+- Goes before or with: the single baseline; together with T04-3, because both need the same marker in the generator.
+- What you lose (only for "my choice"): a safety net. If later code starts to update such a row and nobody adds the trigger, a running Export misses the change, and for the two revision triggers an open tab does not notice it. No test would fail. The triggers cost nothing while they do not fire, and the generator gains a short list of exceptions. So the gain is small.
+- Rough lines that go: about 55 of SQL; the generator gains about 5
+
+### T04-3 Seven delete triggers that never matter
+- Verdict: my choice, delete after a step
+- Merged from: B2-3
+- What it is, and which older thing it serves: made by the same generators as T04-2, with no known older version behind them.
+  - `library_changes_tags_delete`, `library_changes_topics_delete`, `library_changes_imports_delete`, `library_changes_bookmark_window_delete`: such rows are deleted only by the undo of a Restore, when no Export can run, so their condition is false.
+  - `library_changes_jobs_delete`: it can fire, but only when an Item is deleted. It then logs the same key as `library_changes_items_delete`.
+  - `item_revisions_notes_delete`, `item_revisions_github_repos_delete`: these rows go only with their Item, or in the undo of a Restore shortly before it.
+- Places:
+  - `migrations/0000_library.sql`: the triggers that start at `:951` (`topics`), `:991` (`bookmark_window`), `:1017` (`tags`), `:1100` (`github_repos`, revision), `:1172` (`imports`), `:1276` (`jobs`), `:1358` (`notes`, revision): leave out of the new baseline.
+  - `migrations/0002_one_digest.sql:58` and `migrations/0006_tidy.sql:54` (`library_changes_jobs_delete` again): go with those files.
+  - `src/features/backup/core/library-change-triggers.ts:97-101` (the delete trigger in `triggersOf`): skip it for the five tables, with the marker of T04-2.
+  - `src/features/item/core/item-revision-triggers.ts:28` and `:35` (`PARTS` for `notes` and `github_repos`): `events: ["insert", "update"]`.
+  - `test/library-change-triggers.test.ts`: no edit; generator and SQL must change together.
+- Proof: no `.delete(...)` of `tags`, `topics`, `imports`, `bookmarkWindow`, `jobs`, `notes` or `githubRepos` in `src`. An emptied Note is saved as an empty body (`src/features/item/core/notes.ts:52`). The one generic delete is `undoUnit` (`src/features/backup/core/restore-undo.ts:58-60`). The start of a Restore ends every running Export in the same batch (`endedExport` in `src/features/backup/core/restore-start-clearing.ts:19`, used at `src/features/backup/core/restore-start.ts:40-43`). Both ways to start an Export go through `heldBatch` or its guard (`src/features/backup/core/export-start.ts:24`, `src/features/backup/core/daily-copy.ts:89`), which refuses while a Restore holds the library, and `cancelling` and `cancel-failed` count as holding (`src/core/schema/restore-tables.ts:28-33`). `exports` and `restores` rows are never deleted, so a job goes only with its Item. Brought in by b18827cf (2026-12-20, #1092).
+- What you tried to save it: a Daily copy that starts during the undo (refused by the guard); an Export that still runs when the Restore starts (ended in that batch); an Item deleted while its job runs during an Export (`library_changes_items_delete` logs the Item); a tab that shows an Item during the undo. In that last case the Note of the Item disappears without a higher revision for the few seconds until the Item itself is gone. Every write is refused during that time, so nothing can be saved on the old revision. With the seven triggers removed, `restore-cancel-traces`, `restore-run`, `restore-deletion`, `export-changes`, `export-lifecycle`, `item-detail-edits` and `library-change-triggers` pass.
+- Must keep working, and how to check it: all other delete triggers. `library_changes_notes_delete` and `library_changes_github_repos_delete` stay, because an Item can be deleted while an Export runs (`test/library-change-triggers.test.ts:83-133`).
+- Step first: no data to convert. The conversion of each real database runs `DROP TRIGGER IF EXISTS` for the seven names. Read-only check: `select name from sqlite_master where type = 'trigger' and name in ('library_changes_tags_delete','library_changes_topics_delete','library_changes_imports_delete','library_changes_bookmark_window_delete','library_changes_jobs_delete','item_revisions_notes_delete','item_revisions_github_repos_delete');` gives no row afterwards.
+- Goes before or with: the single baseline; together with T04-2.
+- What you lose (only for "my choice"): the same safety net as in T04-2. A later feature that deletes a Tag, a Topic, an import cursor or a single Note has to add the trigger again, and no test reminds you. The gain is small.
+- Rough lines that go: about 35 of SQL, counting the two repeats
+
+### T04-4 The part of the update triggers that handles a changed key
+- Verdict: my choice, delete after a step
+- Merged from: B2-4
+- What it is, and which older thing it serves: the `library_changes` update triggers also log the old key of a row when its key changed (`... json_array(OLD.key) WHERE OLD.key IS NOT NEW.key`). The `item_revisions` ones raise both `OLD.item_id` and `NEW.item_id`. Today only the `generation` in the keys of `threads` and `thread_comments` ever changes. For every other table this part never logs anything. It serves no known older version.
+- Places:
+  - `migrations/0000_library.sql`, one statement each to leave out: `:962` (`items`), `:988` (`bookmark_window`), `:1028` and `:1030` (`digests`), `:1085` (`github_repos`), `:1111` and `:1113` (`highlights`), `:1169` (`imports`), `:1314` and `:1316` (`media`), `:1343` (`notes`), `:1592` (`x_authors`), `:1605` (`x_posts`).
+  - `migrations/0004_waiting_links.sql:26` (`waiting_links`): the same.
+  - The same statements of the tables in T04-2 (`:948`, `:1014`, `:1059`, `:1183`, `:1185`, `:1229`, `:1231`, `:1385`, `:1424`, `:1474`, `:1476`) go with their triggers there.
+  - `migrations/0000_library.sql:975`, `:1044`, `:1045`, `:1097`, `:1126`, `:1330`, `:1355`, `:1536` and `migrations/0002_one_digest.sql:197`: `IN (OLD.x, NEW.x)` becomes `IN (NEW.x)`.
+  - `src/features/backup/core/library-change-triggers.ts:53-59` (`updateStatements`): return the second statement only for `threads` and `thread_comments`.
+  - `src/features/item/core/item-revision-triggers.ts:14` (`ROWS.update`): `["NEW"]`.
+- Proof: apart from `generation` in `threads` and `thread_comments`, the `set` lists of all updates in `src` name no key column: `item-rows.ts:11-42`, `item-withdrawal.ts:51-78`, `highlight-places.ts:83-98`, `highlight-note.ts:67-70`, `thread-removal.ts:29-33` and `:60-74` (all in `src/features/item/core/`), `src/core/digest-state/digest-stored.ts:131-137`, `src/core/digest-state/digest-opening.ts:55-58`, `src/core/waiting-links/waiting-rows.ts`, `src/features/paste/core/bookmark-window.ts:33-39`. The upserts keep the key they conflict on. The upsert of a made picture sets `item_id` and `source_url` to the values it just conflicted on (`src/features/item/core/made-picture.ts:129-132`).
+- What you tried to save it: a corrected Waiting link (an insert and a delete, `waiting-rows.ts:85-95`), a new Digest (a delete and an insert, `digestReplaced`), a changed link of an Item (no write exists). With triggers that abort on a changed key, only one hand-written test statement hit one, in `test/item-withdraw-neighbour.test.ts:142`. That test also shows the exception is real: `generation` moves in `latestThreadMoved` (`src/features/item/core/thread-removal.ts:29-33`), so the mechanism itself has to stay.
+- Must keep working, and how to check it: the old key of `threads` and `thread_comments` (`migrations/0000_library.sql:1507`, `migrations/0002_one_digest.sql:185`), or an Export that runs while a thread moves to a new generation keeps a stale record. Also `moved(...)` for the file keys (`:963` `post_text_key`, `:1317` `file_key`), which really change. Check: `test/export-changes.test.ts`, `test/library-change-triggers.test.ts`.
+- Step first: no data to convert. The conversion of each real database drops and creates the changed update triggers from the new generator output. Check: `test/library-change-triggers.test.ts` compares the text of the triggers in a fresh database; for a real one, compare `select name, sql from sqlite_master where type = 'trigger' order by name` with a fresh database.
+- Goes before or with: the single baseline; after T04-2 and T04-3.
+- What you lose (only for "my choice"): later code that changes a key would leave the old row in a running Export, and no test would fail. One rule for all tables becomes a rule with two exceptions. I would keep this one: it saves about 14 lines of generated SQL, saves no code, and two tables need the mechanism anyway.
+- Rough lines that go: 13 SQL statements beyond T04-2; code stays about the same size
+
+### T04-5 Printing the triggers of single tables
+- Verdict: my choice, delete now
+- Merged from: B2-8
+- What it is, and which older thing it serves: `node tools/checks/library-change-triggers.ts <table> ...` prints only the triggers of the named tables. That helps when a migration adds or rebuilds one table. A baseline needs the whole list. It serves no particular older version, only later migrations.
+- Places:
+  - `tools/checks/library-change-triggers.ts:4-8`: replace with `const triggers = [...libraryChangeTriggers(), ...itemRevisionTriggers()];`.
+  - `src/features/backup/core/library-change-triggers.ts:105-115` (`libraryChangeTriggers`): no parameter; `return CHANGE_SOURCES.flatMap((source) => triggersOf(source));`. The error at `:111` goes.
+  - `src/features/item/core/item-revision-triggers.ts:107-115` (`itemRevisionTriggers`): no parameter; return the whole list. The filter at `:110-114` goes.
+  - `docs/architecture/export-backup-and-restore.md:11`: keep the sentence. A rebuilt table still needs its triggers, and the tool still prints them; add "copy those of the table".
+- Proof: a search of the whole repository finds two callers of the two functions: this tool and `test/library-change-triggers.test.ts:65` and `:150`, which pass no argument. No script in `package.json` and no workflow runs the tool with table names. The tool and the parameters came with b18827cf (2026-12-20, #1092).
+- What you tried to save it: the single baseline itself (needs the whole list), the rebuild of a table before v1.0.0 (can use the whole list). Nothing at run time calls it.
+- Must keep working, and how to check it: the whole list. `node tools/checks/library-change-triggers.ts` prints it, and `test/library-change-triggers.test.ts` compares it with the database.
+- Step first: none
+- Goes before or with: nothing. It is handy while you write the baseline conversion, so do it last.
+- What you lose (only for "my choice"): the author of a later migration that rebuilds one table picks its two to six triggers out of 94 by hand.
+- Rough lines that go: 12
+
+### T04-6 Cancelling a Restore in one step after its undo gave up
+- Verdict: delete after a step
+- Merged from: B2-10
+- What it is, and which older thing it serves: the state change `cancel-failed` to `cancelled`. It is a short cancel for a Restore that wrote no record. A Restore only becomes `cancel-failed` when an undo gave up, and an undo starts only for a Restore that did write. So the two conditions never hold together. It is dead code.
+- Places:
+  - `src/features/backup/core/restore-lifecycle.ts:16` and `:27` (`STOPPABLE`, `cancelUnwritten`): `cancelUnwritten` gets its own list `["running", "paused", "failed"]`. `undo` at `:28` keeps all four states.
+  - `migrations/0000_library.sql:1209` (`restores_update_guard`): remove `, 'cancel-failed to cancelled'`. Keep `'cancel-failed to cancelling'`.
+  - `test/restore-lifecycle.test.ts:159` (row "cancel before the first record"): `from: ["running", "paused", "failed"]`. The tests derive the refused changes from this table, so they then prove that the database refuses the change. `STOPPABLE` at `:51` stays for the row at `:165`.
+- Proof: `cancel-failed` is written only by `giveUpUndo`, from `cancelling` (`restore-lifecycle.ts:30`, `:191-193`). `cancelling` is written only by `undoStarted`, whose condition is `wrote = 1` (`:181-189`). `wrote` is written in one place, as `true` (`libraryWritten`, `:225-230`), and a new row starts with 0 (`restores_insert_guard`, `migrations/0000_library.sql:1193-1199`). `unwrittenCancelled` needs `wrote = 0` (`:173-179`). The trigger came with d912940c (2026-12-28, #1400).
+- What you tried to save it: a second Cancel in another tab after the undo gave up (goes to `cancelling` and runs the undo again, unchanged); an undo job that ends late, after its attempts were counted as used up (the end of an undo starts from `cancelling` only, so it changes nothing); a Cancel that races with the first record (decided by `wrote` inside the guarded batch). In a run with triggers that abort on this change and on a `wrote` that goes back to 0, only the hand-staged rows of `test/restore-lifecycle.test.ts` hit them. After the removal the typecheck passes, and so do all 178 tests of that file, `restore-cancel`, `restore-cancel-traces` and `restore-worker` (D1).
+- Must keep working, and how to check it: Cancel of a Restore that is `cancel-failed` starts the undo again and ends `cancelled`; Cancel before the first record answers at once. Check: `test/restore-lifecycle.test.ts`, `test/restore-cancel-traces.test.ts`.
+- Step first: before the update, make sure that no Restore is open. Read-only check: `select id, state, wrote from restores where state in ('uploading','running','paused','cancelling','cancel-failed');` gives no row. The conversion of each real database drops `restores_update_guard` and creates it again from the new baseline.
+- Goes before or with: the single baseline for the SQL; the code can go earlier. Together with T04-7.
+- Rough lines that go: 1 (it is a narrower rule, not less code)
+
+### T04-7 An undo of a Restore that wrote nothing
+- Verdict: delete after a step
+- Merged from: found while testing B2-10; no raw candidate names it
+- What it is, and which older thing it serves: `undoUnit` ends at once when the Restore wrote no record. It was added for an undo job that a previous release had queued. The commit says so: "An undo job that the previous release queued for such a Restore is still safe after an upgrade."
+- Places:
+  - `src/features/backup/core/restore-undo.ts:48` (`if (!run.wrote) return endedUnit(db, run, { move: "undone" });`): delete. `endedUnit` stays imported, the end of the function uses it.
+- Proof: `undoUnit` runs only in the phase `undoing` (`src/features/backup/core/restore-phase.ts:49-50`). Only `undoStarted` sets that phase, and only when `wrote = 1` (`src/features/backup/core/restore-lifecycle.ts:181-189`). Nothing sets `wrote` back. The check `restores_phase_check` ties the phase to `cancelling` and `cancel-failed` (`src/core/schema/restore-tables.ts:60-63`). Brought in by 1a57abff (2026-11-20, #649), whose own new Cancel already never starts an undo for such a Restore.
+- What you tried to save it: this line protects against deleting a library, so I looked for any way to reach it: a Cancel that races with the first record, a repeated Cancel, a second attempt of the job, a Restore that failed in its check and new Items saved after that. Each goes through the `wrote` condition inside the same batch that starts the undo. With the line removed, the typecheck, `restore-lifecycle`, `restore-cancel`, `restore-cancel-traces` and `restore-worker` pass.
+- Must keep working, and how to check it: a Cancel of a refused Restore leaves later Items alone. That is `unwrittenCancelled` with `wrote = 0` (`restore-lifecycle.ts:173-179`) and `undoStarted` with `wrote = 1`. Check: `test/restore-lifecycle.test.ts:286-296`.
+- Step first: no old undo may be open, because without this line it would empty the library. Read-only check: `select id, state, wrote from restores where state in ('cancelling','cancel-failed') and wrote = 0;` gives no row. If there is one, let the present build finish the Cancel first.
+- Goes before or with: T04-6. It needs no schema change.
+- Rough lines that go: 2
+
+### T04-8 The second form of the error "one is already open"
+- Verdict: delete now
+- Merged from: S13-2, S15-3, S45-11, S46-5, A2-10, B2-9
+- What it is, and which older thing it serves: two patterns recognise the database's refusal of a second running Export and of a second open Restore. Each also accepts a second wording, `UNIQUE constraint failed: exports.<column>` or `restores.<column>`. The database uses that wording only for a unique index on plain columns. Both indexes have been on an expression since their first commit, so this never matched. It is a dead fallback.
+- Places:
+  - `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`): becomes `/UNIQUE constraint failed: index 'exports_one_live'/u`.
+  - `src/features/backup/core/restore-upload.ts:14` (`ONE_OPEN_RESTORE`): becomes `/UNIQUE constraint failed: index 'restores_one_open'/u`.
+  - No test, tool or doc names the second wording.
+- Proof: `exports_one_live` is on `"copy_url" is null` (`src/core/schema/export-tables.ts:49-51`, `migrations/0001_daily_copy.sql:5`), before that on `1` (`migrations/0000_library.sql:195`). `restores_one_open` is on `1` (`src/core/schema/restore-tables.ts:64-66`, `migrations/0000_library.sql:330`). The only other unique column of either table is the automatic `id`, which neither insert sets (`src/core/export-runs/export-state.ts:46-57`, `src/features/backup/core/restore-lifecycle.ts:84-101`). Brought in by 706087d0 (2026-11-15, #396) for the Export and ee2b375f (2026-11-15, #428) for the Restore.
+- What you tried to save it: D1, which the finders had not tried. A local D1 with all nine migrations answers `D1_ERROR: UNIQUE constraint failed: index 'exports_one_live': SQLITE_CONSTRAINT (...)`, and the same with `'restores_one_open'`, for a single statement and for a batch. The shorter pattern matches both. `test/daily-copy-races.test.ts:249-251` asserts the form for Node's SQLite. After the change the typecheck, `daily-copy-races`, `export-lifecycle`, `restore-upload` and `restore-worker` pass, but none of them reaches the changed patterns.
+- Must keep working, and how to check it: two starts at the same time, for example from two tabs. The second Export start is told that one is running, and the second upload gets `restore-open`. No test sends a second start through these two patterns: `test/daily-copy-races.test.ts:251` checks only the database's message, and `test/restore-holding.test.ts:33-34` gets its 409 from the library hold. So check by hand after the change: with an Export running, `POST /api/export` answers 409; with an upload open on an empty library, a second `POST /api/restore` answers 409 `restore-open`.
+- Step first: none
+- Goes before or with: nothing. If the baseline ever puts one of these indexes on plain columns, the pattern has to change with it.
+- Rough lines that go: 0 (two shorter patterns)

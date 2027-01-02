@@ -1,0 +1,18 @@
+### R3-T17-1 The doc sentence that a new bot script runs for a while under the previous release's skill
+- Verdict: stays
+- Merged from: Q13-27
+- What it is, and which older thing it serves: `docs/architecture/extension-and-threadsift-bot.md:37` says that a routine run cannot save a skill, so it stages the file and the owner's next chat turn saves it. It describes the normal update of the bot and supports no particular older release.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:37`: stays
+- Proof: the limit is in today's product and returns with every bot release. `bot/skills/threadsift/SKILL.md:180` gives the same reason ("a routine run may not rewrite a skill"). Today's script keeps the staged skill and its version apart (`bot/scripts/threadsift.sh:388`, `:423-435`, `:802`) and reports both versions (`:479`). The Instance shows the state `skill-waits` from them (`src/features/ai/core/bot-install.ts:36-38`).
+- What you tried to save it (here: what you tried to remove it):
+  - A reading as a rule that each script must suit the skill before it: the sentence does not say that, and `docs/architecture/extension-and-threadsift-bot.md:3` and `AGENTS.md:46` forbid support for an older copy.
+  - Without the sentence one fact is easy to miss, and the owner's own steps in T14-4 and T15-1 depend on it: a new `version` does not prove that the new skill is saved. They check `skill_version` too.
+- Must keep working, and how to check it: nothing changes. `test/bot-install.test.ts` covers `skill-waits`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R7-T17-1 Ending AI tasks when Export jobs are closed
+- Class: C. Verdict: stays. Merged from: Y06-13. Tidying only.
+- The fact is right: no AI task belongs to an Export job, so the task update from `closeMatchingJobs` (`src/core/jobs/job-close.ts:57`) matches nothing when `src/core/export-runs/export-state.ts:32` calls it. But nothing can simply be deleted: the line serves `digest`, `related_pick` and `tidy`, and the Export would need another exported function or a branch in its place.
+

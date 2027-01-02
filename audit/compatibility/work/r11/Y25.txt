@@ -1,0 +1,77 @@
+# Y25
+
+### Y25-1 Passkeys and a build from before them
+- Kind: removal
+- What / which older thing it serves: The bullet tells the owner what a build from before passkeys does with them, and to remove each passkey after a rollback to such a build. It serves only a rollback to a build older than 94d0bedd (30 December 2026, #1442).
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: Today's build removes every passkey when the owner key changes or is reset (same file, line 22), so the described state can only arise when an older build changes the key. The bullet came with the passkey commit 94d0bedd. No code belongs to it. Lines 18 to 23 describe today's behaviour and stay.
+- Needs a step first: none for the text. If an older build ever changed the owner key on an Instance that held passkeys, remove those passkeys once in Settings.
+
+### Y25-2 A patch release refuses a migration
+- Kind: removal, my choice
+- What / which older thing it serves: The release tool compares `migrations/*.sql` with the newest stable tag and refuses a patch release when a file changed. It serves no particular old version; it keeps a move between builds of one minor line free of a schema change.
+- Places: `tools/release-git.ts:8` (`MIGRATION_FILES`), `:83` (`hasCommit`), `:90` (`fetchTag`), `:105` (`migrationChanges`), and `ReleaseTag.commit` with its handling in `remoteTags` (`:15`, `:53-70`), which only these read; callers `tools/release.ts:61` (`refuseMigrations`), `:117-122`, `:171-176`, the "with no migration file changed" part of `:130`, and `fetchMissing` (`:34`, `:118`, `:184`), which only guards `fetchTag`; `docs/architecture/ci-releases-and-rollback.md:146`
+- Proof: `git grep` finds `migrationChanges` and `fetchTag` used only in `tools/release.ts`, and `hasCommit` only inside those two. The check does nothing today: `patchBaseline` returns nothing for a version with patch 0, `check` returns before the first stable version (`tools/release.ts:164`), and the first stable version is 1.0.0. The doc gives its only reason: an image tag such as `1.4` "is always safe to follow". The migration runner applies a migration in a patch release as in any other. The other rule of `patchBaseline` (a patch follows the newest stable release of its minor line) does not depend on it.
+- What he loses: after v1.0.0, the promise that an update inside one minor line changes no schema, and so that going back inside it needs no database work.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/core/jobs/job-outcome.ts:69` `misfit`: the CHECKs `jobs_subject_check` and `jobs_address_check` already rule these rows out, but the null tests give the claim its type and refuse a corrupt row; they recognise no old form.
+- `src/core/jobs/job-outcome.ts:139-164` optional outcome fields (`continuation`, `failedAttempt`, `unlessOpen`, `readyWhen`, `currency`): each has a current writer and a reader in `job-finish.ts` or `job-waiting.ts`.
+- `src/targets/node/codex-protocol.ts:22` `tool_mode` optional, `:18` `display_name` nullish, `:192` two tool shapes: the owner installs the Codex CLI himself without a pinned version (`docs/guides/providers.md:67`), so this is varied input from an outside program.
+- `src/http/token-scopes.ts:67` `callerName`: added with the correction API (fc8e5564), after the Log was removed; `tidyings.caller` stores it and the list of tidyings returns it.
+- `src/http/token-scopes.ts:40` the `error` sentence beside `scope`: the current bot script compares it (`bot/scripts/threadsift.sh:57-60`).
+- `web/src/settings/restore-api.ts:70,77,83` tolerated 400, 404 and 409: today's Restore routes give each of them, for example after a second tab acted first.
+- `web/src/base/storage-change.ts` the caught failures: a browser can refuse storage today; no old key is read here.
+- `web/src/reader/use-note.ts:58` `newer` and `restoring`: a second tab and a running Restore reach them.
+- `src/features/x/core/x-verify.ts:42` `unavailable` and the 403 body: answers that X gives today.
+- `src/core/contract/item-detail-wire.ts:13` every field of `RepositorySchema`: written by the GitHub reader and shown in `RepositoryBlock.tsx`.
+- `web/src/frame/Filters.tsx:38` `count: 1` for "any source": `useOffChoice` turns a choice with count 0 off.
+- `test/grok-bot-provider-verify.test.ts:79` the forged row without `sent_at`: today's wait writes the same row when a task times out before it was sent (`bot-verify-wait.ts:87,130`).
+- `test/waiting-links.test.ts:204` the forged `unopened` rows: today's batch save writes this form when it has no time for a link (`waiting-rows.ts:105-112`).
+- `test/fetch-read.test.ts:280` "more than 512 KB": 512 KB is the current default body limit (`src/core/kernel/fetch-guard.ts:16`), which a page may pass.
+- `test/planted-row.ts:31` the `source` case: `items.source` is a current required column.
+- `.claude/skills/codebase-design/DEEPENING.md:34` "Old unit tests": general advice on tests, not on an older build.
+- `docs/architecture/access-owner-login-agent-tokens.md:22` "an old copy of the database file": a current risk of any backup.
+
+## Files
+
+- read: `~/.cache/threadsift-compat/src/web/src/reader/use-note.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/base/storage-change.ts`
+- read: `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-link.json`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/PasskeyAdd.tsx`
+- read: `~/.cache/threadsift-compat/src/web/src/reader/Mark.tsx`
+- read: `~/.cache/threadsift-compat/src/test/grok-bot-provider-verify.test.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/SettingsPage.tsx`
+- read: `~/.cache/threadsift-compat/src/tools/sample-instance/seeded.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/revised-item.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-budget.ts`
+- read: `~/.cache/threadsift-compat/src/src/targets/worker/page-reader.ts`
+- read: `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DEEPENING.md`
+- read: `~/.cache/threadsift-compat/src/web/src/frame/Filters.tsx`
+- read: `~/.cache/threadsift-compat/src/smoke/live-reads.ts`
+- read: `~/.cache/threadsift-compat/src/test/x-intake-bodies.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/paste/use-many-links.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/backup/core/schema-tables.ts`
+- read: `~/.cache/threadsift-compat/src/test/waiting-links.test.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/frame/FilterChips.tsx`
+- read: `~/.cache/threadsift-compat/src/src/targets/node/codex-protocol.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/item-detail-wire.ts`
+- read: `~/.cache/threadsift-compat/src/test/network-guard-cases/local-answers.case.ts`
+- read: `~/.cache/threadsift-compat/src/docs/architecture/access-owner-login-agent-tokens.md`
+- read: `~/.cache/threadsift-compat/src/test/page-paste.test.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/jobs/job-outcome.ts`
+- read: `~/.cache/threadsift-compat/src/tools/release-git.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/pasted-text-contract.ts`
+- read: `~/.cache/threadsift-compat/src/test/fetch-read.test.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/frame/SourceLogo.tsx`
+- read: `~/.cache/threadsift-compat/src/test/x-intake-answer.test.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/kit/panel-place.ts`
+- read: `~/.cache/threadsift-compat/src/test/planted-row.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/x/core/x-verify.ts`
+- read: `~/.cache/threadsift-compat/src/src/http/token-scopes.ts`
+- read: `~/.cache/threadsift-compat/src/src/targets/node/cli-capture.ts`
+- read: `~/.cache/threadsift-compat/src/src/http/session-cookie.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/restore-api.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/app/use-arrival.ts`

@@ -1,0 +1,141 @@
+# P19
+
+### P19-1 Test of the one-digest migration
+- Kind: removal
+- What / which older thing it serves: The whole file builds a library at migration 0001 and proves that 0002 converts it: old Topics and Digests, Reddit text, `log_entries`, `proposals`, `reading_progress`, and an open or failed older Restore. It serves only data of an older build.
+- Places: `test/one-digest-migration.test.ts:1-123`; its helpers `OPEN_RESTORES`, `FAILED_RESTORE`, `assertRefusedWhole`, `converted`, `olderLibrary`, `reading` in `test/migration-fixtures.ts`
+- Proof: An empty install has no row that a migration converts, and with one baseline there is no older schema to start from. Item 1 of `roadmap.md` plans that baseline. The migration runner has its own tests and stays.
+- Needs a step first: yes, the owner brings every Instance to the last migration, and the chain becomes one baseline in the same change.
+
+### P19-2 CSS for the class `field-area`
+- Kind: removal
+- What / which older thing it serves: Styles for the text box of the old import form (`className="field-area imp-box"`), which no longer exists.
+- Places: `web/src/frame/page-parts.css:57` and `:70` (`.field-area` in two `:is()` lists; `.field` stays)
+- Proof: `git grep field-area` finds only these two lines. Commit 623d12bd (#1443) removed the only element with the class. The three `<textarea>` of today use `nt-field`, `reveal-value` or `SECRET_BOX` (`web/src/reader/NoteBox.tsx:159`, `web/src/reader/PastedText.tsx:87`, `web/src/kit/CopyableSecret.tsx:43`).
+- Needs a step first: none
+
+### P19-3 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: Both were made direct dependencies so that the former Worker build could alias the packages by name to their Node files. That build is gone.
+- Places: `package.json:36` and `:51` (importer entries `pnpm-lock.yaml:220` and `:265`); the sentence `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds") describes the same removed aliases
+- Proof: Commit 2effa494 (#29) says "Both are direct dependencies now" for the aliases in `wrangler.jsonc`. Commit 3e2dc7b1 (#1219) removed the last aliases with the change to the Cloudflare Vite plugin, and `vite.config.ts` and `cloudflare.config.ts` hold none. No file of the repository imports either package. The code still needs them through Defuddle, which installs them itself: `defuddle` names `turndown` 7.2.5 (`pnpm-lock.yaml:6059`), and `turndown` names domino (`:7640`). `turndown` is only an optional dependency of Defuddle, so an install without optional packages would lose it; no install command of the repository leaves them out. Not run: an install and a Worker build without the two entries; `pnpm run test:worker` reads an article and the image build covers the container.
+- Needs a step first: none
+
+### P19-4 Doc sentence on a deploy that creates the database and then migrates
+- Kind: removal
+- What / which older thing it serves: The sentence "`pnpm run deploy` creates the D1 database before it applies migrations, because provisioning during the Worker deploy comes too late" describes the removed tool `tools/deploy-worker.ts`.
+- Places: `docs/architecture/one-codebase-two-install-targets.md:33`
+- Proof: Since b51bfc0e (#1221) the script is only `cf deploy --force` (`package.json:14`). That command creates the resources itself (`docs/guides/self-hosting.md:177`), and the Worker applies its own migrations before its first request (`docs/architecture/decisions-and-evidence.md:104`). Only the live demo still migrates first, in `tools/live-deploy.sh:54`, and that has its own text.
+- Needs a step first: none
+
+### P19-5 A stored Item address with a user name and password in the demo test
+- Kind: removal
+- What / which older thing it serves: The test writes `https://alice:s3cret@...` into `items.original_url` by SQL, to prove that the demo hides credentials that an Item holds. Only an Item saved before credentials were stripped can hold them.
+- Places: `test/openapi.test.ts:65-66` (the database `UPDATE`; the handle `db` stays, because line 77 uses it)
+- Proof: The same test shows at line 63 that a save stores the address without credentials. Every writer strips or refuses them: `src/features/item/core/item-insert.ts:31`, `src/features/paste/core/page-save.ts:70`, `src/features/paste/core/save-link.ts:122`, and Restore at `src/features/backup/core/restore-cell-schemas.ts:53`. Without the `UPDATE` the stored address is `https://example.com/post?token=abc`, and the needed check, that the demo drops the query, still runs at lines 99-103. `itemAddressFor` itself (`src/core/contract/link-place.ts:69-80`) stays, because the save uses its stripping.
+- Needs a step first: an Item saved before 4 December 2026 (a230d510) can still hold credentials in its address. Nothing in the code changes, so this matters only if the owner opens such a library as a demo; then he checks `items.original_url` for `@` before the host.
+
+### P19-6 `[role="listbox"]` in the selector of open panels
+- Kind: removal
+- What / which older thing it serves: A kind of panel that the web app does not draw.
+- Places: `web/src/kit/panel-dom.ts:14` (`PANEL_SELECTOR`)
+- Proof: `listbox` occurs nowhere else in `web/` or `design/`. The app uses only the Dialog, Menu and Tooltip parts of Base UI, none of which renders a listbox, and its choice lists are native `<select>` (`web/src/kit/PlainSelect.tsx:39`, `web/src/settings/AiProviderFields.tsx:44`), which carry no `role` attribute. So the branch never matches in `use-arrival-focus.ts:22`, `use-setting-arrival.ts:14` or `panelHoldsFocus`. It came with 5218ebc4 (#1140); no older element was found, so its origin is unknown.
+- Needs a step first: none
+
+### P19-7 Lint exception for build-tool comments
+- Kind: removal
+- What / which older thing it serves: `eslint/no-inline-comments` lets `@vite-ignore`, `#__PURE__` and `#__NO_SIDE_EFFECTS__` comments pass. No linted file has such a comment.
+- Places: `oxlint.config.ts:82-85` (only the `ignorePattern` option; the rule stays)
+- Proof: `git grep` finds `__PURE__` only in `patches/drizzle-orm@0.45.4.patch`, which the linter does not read, and finds the other two only in this pattern. `git log -S` over `*.ts` and `*.tsx` shows that only the lint rules ever contained them. Origin: the first lint setup (fd7ca2b5), carried over by 5a4f4fcb (#1430).
+- Needs a step first: none
+
+### P19-8 Second removal of duplicates in the `open_work` cell
+- Kind: removal
+- What / which older thing it serves: `openOperationsCell` removes repeated job kinds that its only source cannot hold. No older version was found that needs it; it is a dead second check.
+- Places: `src/core/contract/open-work.ts:32` (`new Set(...)`; the sort stays)
+- Proof: The only caller is `src/features/backup/core/export-record-line.ts:17`. The cell comes from `group_concat(distinct ...)` at `src/core/jobs/job-rows.ts:69`, and the unique index `jobs_one_open_per_item_kind` (`src/core/schema/job-tables.ts:78`) already allows one open job of a kind for each Item. The `refine` at line 28 stays, because it refuses a wrong Export file.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/reader/official-box.ts:48` and `src/features/x/core/x-owed-reads.ts:18`, an X Item with no note and `not-requested`: today's build writes it when the reader is `auto` and no reader is set up (`NO_READER`, `src/features/x/core/x-reader.ts`).
+- `web/src/reader/official-box.ts:78`, a box message as text or as an object: X and Reddit decide the form.
+- `src/features/access/core/owner-keys.ts:286`, sign-in with a key that no longer waits for activation: it answers a repeat after a lost answer.
+- `src/features/access/core/owner-keys.ts:253` and `test/owner-key-reset.test.ts`, "old" key and sessions: the key before a reset in today's build.
+- `web/src/data/passkey-api.ts:71` `requireResidentKey`: WebAuthn itself asks for it beside `residentKey: "required"`, and `@simplewebauthn/browser` reads it to name an error.
+- `extension/entrypoints/pages.css:95-103`, the help text without `position-area`: the Extension allows Firefox 140, which lacks it.
+- `web/src/frame/page-parts.css:37`, a button in `.acts` without `.btn`: the help button on the bot setup page.
+- `src/targets/shared/origin-fetch.ts:4-7`, status 530: the present way Cloudflare reports a host it cannot reach.
+- `src/core/compose/owed-reads.ts`, the `-release` run: a present rule that opens all waiting reads after one success.
+- `src/features/access/core/own-origin.ts:8`, both `https` and `http`: a container behind a proxy does not know its outer scheme.
+- `src/http/openapi.ts:89`, a request that names no library: a refusal, not support for an old client.
+- `test/openapi.test.ts:124-125` `/share`: the current share target.
+- `package.json:83` `typescript`: no file imports it, but `wxt` names it as an optional peer. General dependency upkeep, not old support.
+
+## Files
+- /home/user/ts-src/src/features/reddit/core/oembed-details.ts: read
+- /home/user/ts-src/test/official-box.test.ts: read
+- /home/user/ts-src/src/core/contract/official-box.ts: read
+- /home/user/ts-src/web/src/reader/official-box.ts: read
+- /home/user/ts-src/web/src/reader/OfficialBox.tsx: read
+- /home/user/ts-src/extension/lib/one-at-a-time.ts: read
+- /home/user/ts-src/docs/architecture/one-codebase-two-install-targets.md: read
+- /home/user/ts-src/test/one-digest-migration.test.ts: read
+- /home/user/ts-src/src/features/item/http/open-item-route.ts: read
+- /home/user/ts-src/src/features/paste/core/open-link.ts: read
+- /home/user/ts-src/src/core/contract/open-work.ts: read
+- /home/user/ts-src/test/openapi.test.ts: read
+- /home/user/ts-src/src/http/openapi.ts: read
+- /home/user/ts-src/test/opening-reads.test.ts: read
+- /home/user/ts-src/web/src/app/opening-reads.ts: read
+- /home/user/ts-src/src/targets/node/operator-code.ts: read
+- /home/user/ts-src/test/origin-fetch.test.ts: read
+- /home/user/ts-src/src/targets/shared/origin-fetch.ts: read
+- /home/user/ts-src/web/src/reader/OriginalPost.tsx: read
+- /home/user/ts-src/test/outside-server.ts: read
+- /home/user/ts-src/test-worker/outside.ts: read
+- /home/user/ts-src/test/owed-reads.test.ts: read
+- /home/user/ts-src/src/core/compose/owed-reads.ts: read
+- /home/user/ts-src/src/targets/worker/own-answers.ts: read
+- /home/user/ts-src/test/own-host-name.ts: read
+- /home/user/ts-src/src/features/access/core/own-origin.ts: read
+- /home/user/ts-src/test/owner-key-lost-answer.test.ts: read
+- /home/user/ts-src/test/owner-key-reset.test.ts: read
+- /home/user/ts-src/src/features/access/core/owner-keys.ts: read
+- /home/user/ts-src/src/features/access/core/owner.ts: read
+- /home/user/ts-src/web/src/kit/OwnerKeyField.tsx: read
+- /home/user/ts-src/web/src/kit/OwnerKeyReveal.tsx: read
+- /home/user/ts-src/web/src/settings/OwnerKeySection.tsx: read
+- /home/user/ts-src/.oxfmtrc.json: read
+- /home/user/ts-src/oxlint.config.ts: read
+- /home/user/ts-src/extension/package.json: read
+- /home/user/ts-src/package.json: read
+- /home/user/ts-src/src/features/fetch/core/page-answer.ts: read
+- /home/user/ts-src/extension/lib/page-look.ts: read
+- /home/user/ts-src/web/src/frame/page-parts.css: read
+- /home/user/ts-src/test/page-paste.test.ts: read
+- /home/user/ts-src/src/core/kernel/page-read-timeout.ts: read
+- /home/user/ts-src/src/targets/node/page-reader-worker.ts: read
+- /home/user/ts-src/src/core/kernel/page-reader.ts: read
+- /home/user/ts-src/src/targets/node/page-reader.ts: read
+- /home/user/ts-src/src/targets/worker/page-reader.ts: read
+- /home/user/ts-src/src/features/paste/core/page-save.ts: read
+- /home/user/ts-src/src/features/fetch/core/page-source-reader.ts: read
+- /home/user/ts-src/src/core/kernel/page-unreadable.ts: read
+- /home/user/ts-src/web/src/frame/page.css: read
+- /home/user/ts-src/test/paged-reads.test.ts: read
+- /home/user/ts-src/web/src/frame/PageFrame.tsx: read
+- /home/user/ts-src/web/src/settings/PageGhost.tsx: read
+- /home/user/ts-src/web/src/paste/PagePaste.tsx: read
+- /home/user/ts-src/extension/entrypoints/pages.css: read
+- /home/user/ts-src/web/src/base/pages.ts: read
+- /home/user/ts-src/web/src/frame/PagesMenu.tsx: read
+- /home/user/ts-src/src/core/contract/paging.ts: read
+- /home/user/ts-src/web/src/kit/panel-dismissal.ts: read
+- /home/user/ts-src/web/src/kit/panel-dom.ts: read
+- /home/user/ts-src/web/src/kit/panel-place.ts: read
+- /home/user/ts-src/web/src/kit/PanelHead.tsx: read
+- /home/user/ts-src/src/core/kernel/parsed-json.ts: read
+- /home/user/ts-src/test/parsers.test.ts: read
+- /home/user/ts-src/web/src/app/PartsProvider.tsx: read
+- /home/user/ts-src/test/passage-fixtures.ts: read
+- /home/user/ts-src/web/src/data/passkey-api.ts: read

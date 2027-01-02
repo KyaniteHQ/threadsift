@@ -1,0 +1,4 @@
+### R6-T14-1 Default IDs in the Related Items fixture
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: V30-18. Reason: tidying only. All five pairs at `test/related-dropped.test.ts:35-41` have both IDs. Replacing the two zero defaults with a tuple type only tells TypeScript the pairs are complete under `noUncheckedIndexedAccess` (`tsconfig.json:12`).
+

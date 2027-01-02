@@ -1,0 +1,461 @@
+What each search said about parts that stayed partial, failed or were not run.
+The names are those of the searches in work/. Later rounds gave open parts to other readers.
+
+== First reading, A1
+- Partial: the conversion statements inside migrations 0002, 0004, 0006, 0007 and 0008 are named only where they touch a candidate (B1). The forms of `media.source_url` were read, not traced value by value. `ai_tasks.kind` as the bot sees it (`kindForBot`) is left to C3. `imports` cursors are read for the columns, not for the write forms of the API.
+- No tests were run. The address check was my own script, since deleted. No search failed at the end.
+
+== First reading, A2
+- Partial: the wire schemas of the web app were followed only for the columns behind a candidate. Line numbers in tests list the places that hold the value; a removal may touch more tests that use the same fixtures.
+- Partial: the refusals `other-release` and `other-build` of a Restore were seen to have current producers but were not judged here.
+- Failed searches: `git log -S` with the escaped text of the two patterns in A2-10 found nothing; `git blame` gave their commits instead. The commit that first counted replies by two generations was found only through its later refactors.
+
+== First reading, A3
+- Partial: browser storage (`web/src/look/*`) and Extension storage were not settled here. Restore's rules for each cell were read, but not compared with every write path by running them. `src/features/x/core/x-check-end.ts`, `x-check-ids.ts` and the wire of the Compliance job were read once. Apart from `ai_tasks.purpose` and `restores.failure`, the CHECK constraints were not searched for every word above; each removal of a stored word needs that search. No test was run.
+
+== First reading, A4
+Partial:
+
+== First reading, A5
+- Partial: the Chromium check tools were read, not run, and no test was run. Unused style rules and text keys were not searched. Bot addresses (`BOT_ADDRESSES`), database columns of removed features, and the server's own item routes belong to other angles.
+
+== First reading, A6
+- Partial: the Extension's `entrypoints` (only the parts that call the Instance), and the bot's install and update code (only its request and answer). The database side of A6-6 and A6-7 is listed but not followed into every trigger and check.
+
+== First reading, B1
+- Partial: indexes and triggers only as far as the comparison goes (B2). AI task kinds and the bot columns only for having a writer and a reader (C3).
+
+== First reading, B2
+- Partial: test files that use no database, the Worker tests and the smoke tests were not captured. "Never written" therefore rests on the search of `src`, with the capture as a second check. Plans come from `node:sqlite`; no D1 was run.
+
+== First reading, C1
+- Partial: the export failures, waiting causes and Grok Bot test results were matched by name only, not by following each condition to a reachable input. Component files (`.tsx`) were searched, not all read. The Extension and the Bot were checked only where they share a route or schema with the web app.
+- Not run: any test, and any browser check of the candidates.
+
+== First reading, C2
+- Partial: I did not run the package check in Chromium or anything in Firefox. I could not see the GitHub variables and secrets, the store dashboards or the owner's installed Extension.
+
+== First reading, C3
+- Not run: repository tests, and the SQL and shell checks that entries name as a first step.
+
+== First reading, D1
+- Partial, by word search only: `tools/checks/writes/*-findings.ts`, `write-graph.ts`, `source-*.ts`, `check-screens.ts`, `test-network-guard.ts`; `tools/ui-notes`, `screenshots`, `sample-instance`, `readme-images`, `social-preview`; most of `tools/extension-chrome-*.ts`; `design/system` sources; `extension/store-listing.md`; the bodies of the `codebase-design` and `ub-mode` skills; `CHANGELOG.md` from line 46; `CLA.md` from section 5. `devenv.lock` was not read.
+- Failed searches: one search of `cf`'s bundle for `.wrangler` stopped at a pattern limit; an earlier one gave the two places named above. No check, test or tool was run to prove a removal.
+
+== First reading, D2
+- Unused files and dependencies with knip. It could not load the Playwright configuration, so it did not follow the smoke tests; the analyser did.
+Partial:
+- The adapters for Claude Code and Codex, most of `src/features` and most web components were not read line by line; there I rely on the tools.
+
+== First reading, H1
+- **Partial:** the word search over the docs was read from cut lines. The list of raw SQL in tests that depends on the default in H1-11 was not made. The trigger and snapshot lines in `migrations/` are named by table, not line by line, because the baseline regenerates them. `docs/private` is not in this checkout.
+
+== First reading, H2
+- Slice: all 214 commits of `commits-H2.txt`. Partial: I dumped every full message, but read the first paragraph of each and every sentence that matched a word list (breaking, replace, rename, remove, migrate, legacy, old, until, for now, still, fallback, compatible, rollback and similar), not every message from start to end. A leftover described in other words can be missing.
+- Partial: `gate.yml` (conditions only), `tools/checks` (exception lists only), `web/src` (searched, not read), Restore job and phases (searched for format and release names only), `CHANGELOG.md` (first notes only).
+- No search failed. Several large outputs were cut by the tool; the searches that carry a candidate were run again in narrower form.
+
+== First reading, H4
+- The list has 217 commits. **Partial:** I read the first 12 or so messages in fuller form. For the rest except the `docs(roadmap)` commits, I read the subject and the paragraphs that hold compatibility words ("older", "until", "keep", "still", "migrate", "rename", "remove" and the like), each cut to 520 characters. The `docs(roadmap)` commits I read by subject only. A note worded without such a word can be missed.
+
+== First reading, H5
+- Not run: the proofs for H5-12, H5-13 and H5-14 come from reading the code. No Instance, database or Bot of the owner was looked at, so every "step first" check is open.
+
+== First reading, H6
+- Partial: the web client was searched by name, not read file by file; unused CSS and texts of removed screens were not checked one by one. `docs/guides`, `bot/setup.md` and the setup skill were searched, not read whole.
+- Not run: no test, no Extension build, no comparison with a real Instance's data. No search failed.
+
+== First reading, H7
+- Removing commits #1429, #1434, #1435, #1436, #1437, #1439: messages and file lists read; all identifiers on their changed lines collected by a script, and those with three or fewer uses today looked at by hand. The added lines in `src`, `web`, `extension`, `bot`, `tools` and `docs` were read, cut to 120-210 characters a line; for #1439 the output ended in the web settings part, so the rest of its added lines were not read. **Partial:** the deleted lines were not read one by one, only through the identifier script.
+
+== First reading, T1
+- Partial: files with no hit were not read line by line. An old value written through a helper with no such word could be missed, most likely in `test/bot-script-*`, `test/codex-*`, `test/grok-bot-provider-*` and `test/highlight-*`.
+- No search failed. Some long outputs were cut, and the parts used here were read again in smaller pieces.
+
+== First reading, T2
+- Partial: in long tests without planted rows (`screens-*`, `reader-*`, `x-api-*`, `x-intake-*`, `restore-upload`, `restore-visits`, `x-withdraw-publish`, `x-withdraw-restore`) I read titles and writes, not every assertion. The pictures in `tools/sample-instance/pictures` were not opened.
+- Not run: no test and no Export or Restore. The schema was built in memory. All proofs are from reading, searching and `git log`.
+
+== Hunt round 1, Q1
+- Partial: for `exports`, `restores`, `jobs` and `ai_tasks` I settled the columns and states from the code. I did not play through each crash.
+- Partial: I read the list of indexes but did not prove for each plain index that a query still uses it. None other than `items_id_source` names a feature that is gone.
+
+== Hunt round 1, Q10
+- The removals #1429, #1434, #1435, #1436, #1437 and #1439: commit messages, file lists and a comparison of the tree before #1429 with today's. I did not read each diff line by line.
+- Partial: column use beyond the removed features, the wording of bot setup and update for older installs, and `docs/guides/self-hosting.md` and `tools/live-deploy.sh` beyond the word searches.
+
+== Hunt round 1, Q11
+- Partial: `tools/extension-stores.ts` (first 115 lines), `tools/extension-chrome-save.ts` (first 110 lines), `tools/extension-crx-*.ts`, `-chrome-upload`, `-chrome-check`, `-chrome-settings`, `-save-target` and `-store-error` not read; the remaining bot and Extension tests only searched, not read line by line.
+- Not run: no test and no script. All proofs are from reading. Some searches over the Extension's exports and texts came back empty, and an empty result was taken as "none unused".
+
+== Hunt round 1, Q13
+- Partial: `tools/checks/writes/*` was read in part and otherwise searched by name; long lines of `x-api-token.md`, `bot/setup.md`, `bot/update.md` and `CHANGELOG.md` were searched, not read to the end; vendored skills were only searched. Sample-library contents and bot, migration and test files are named only where my own places lead to them.
+
+== Hunt round 1, Q14
+- Partial: union values and properties read through narrowed types are imprecise in the tool; I checked by hand only the suspicious ones. The raw list of UI texts was read in part, then filtered by use count.
+- Partial: trivial `??` on values that cannot be null (`src/http/served-document.ts:29,97`) are left out as quality matters.
+- Failed: knip could not load `playwright.config.ts` and ran with its default setup, so its list of unused files was not usable; the TypeScript search replaced it.
+- Not run: the Worker tests in workerd without the two packages of Q14-1.
+
+== Hunt round 1, Q2
+- Partial: `src/features/fetch`, `reddit`, `source` and `item-note` only through searches; feature `http` folders other than access and the import routes; `codex-cli`, `claude-code` and `slotted-cli` in the Node target; in `bot/` only searches.
+- Failed searches: none.
+
+== Hunt round 1, Q3
+- Partial: request and answer bodies were read only where a browser path depends on them (angle Q4). CSS classes and texts were not searched (angle Q14).
+
+== Hunt round 1, Q4
+- Partial: I read by code and history only and ran no test. The field search works by name, so a field whose name is common (`status`, `kind`, `state`) can have a missing reader that I did not see. I did not read all 961 lines of the bot script, and I did not check whether the table `imports` is part of an Export.
+- No search failed in a way that leaves a gap. One producer search also matched files other than `.ts`, and I kept its results.
+
+== Hunt round 1, Q5
+- Indexes: I logged the SQL of 26 test files (707 distinct statements) and ran `EXPLAIN QUERY PLAN` on them. Five statements could not be planned. A query that those tests do not run was not seen, so an index needs its own check before removal.
+- Partial: readers and writers were searched in this repository only. What outside agents call cannot be seen here (Q5-13).
+- Only Q5-6 was tried out in a copy. In that copy `test/d1-migrations.test.ts` failed with `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`. That is the package manager refusing the copied folder, so the D1 deploy command was not checked with Q5-6. The other candidates rest on reading code, migrations and git history.
+
+== Hunt round 1, Q6
+- Partial: migrations 0002 and 0007 were read in part. Of `web/src` I read the storage, address and share parts and searched the rest. `tools/`, the workflows and `test/` were only searched by word. Places in tests are not complete.
+
+== Hunt round 1, Q7
+- All 321 subjects of `commits-2.txt`. All messages were read in condensed form: about the first 1,800 characters of each, plus every sentence with a keyword (older, until, kept, legacy, rename, migration and similar). I did not read the full diffs.
+- Partial: the very long messages of #784 (all sub-headings, a keyword search, three sections in full), #813 (keyword search only), #852 and #880 (condensed). A left-over named there without such a word can be missing.
+
+== Hunt round 1, Q8
+- All 321 subject lines in `commits-3.txt`. I set aside 86 commits that change only the roadmap or dependencies, after reading their subjects. For the others I read in full every paragraph that holds a compatibility word (older, earlier, until, still, keep, fallback, legacy, migration, rename, remove and similar), about 350 KB of 1.09 MB. I did not read the remaining paragraphs in full, so a leftover described without such a word can be missed.
+- Partial: Extension storage and refusal texts were only searched for words about older versions, and nothing was found. The test folder was searched only for the symbols above.
+
+== Hunt round 1, Q9
+- Partial: the tests were searched by name and word, not read in full. `bot/scripts/threadsift.sh` after line 900 and the end of `bot/skills/threadsift/SKILL.md` were read only in an earlier pass. `docs/` was read in the named parts and searched in the rest. Whether an index is still used by a query (`exports_state`, `highlights_created_at`) was not measured.
+- No tests were run. No search failed without being repeated. Nothing in the repository was changed.
+
+== Hunt round 2, Q1
+- Partial: indexes only where a candidate touches one. Triggers read through their generators and the final schema, not each of the 102 one by one. `web/src` only for the fields of the candidates.
+
+== Hunt round 2, Q10
+- Partial: the test hunks of the six commits went only through the name search. The docs hunks of #1435 to #1439 were not read as diffs; the docs of today were searched instead. The web settings files that #1439 deleted were skimmed.
+
+== Hunt round 2, Q13
+- Partial: `CHANGELOG.md` was read with long lines cut. `tools/sample-instance`, `tools/ui-notes`, `tools/readme-images`, `tools/screenshots` and `tools/social-preview` were partly read and otherwise searched by word. The large analysis files in `tools/checks/writes` were searched only by word. `.claude/skills/typescript-best-practices` and `codebase-design` were not read for this angle.
+
+== Hunt round 2, Q14
+- All members of constant text and config objects: members not read by name are reached by key, by spread or by iteration.
+- Partial: about 150 `catch` places were listed and read over, not each traced to a thrown error. None looked dead. CHECK values were compared only through the enums they are built from.
+- Not run: a Worker build without the two dependencies, and a build of the Extension.
+
+== Hunt round 2, Q2
+- Partial: Tests and documents are named where a search met them, not collected completely. I did not confirm outside the repository which of its two headers the Grok webhook needs.
+
+== Hunt round 2, Q3
+- Partial: the manifest that WXT builds was not inspected. Browser support facts and the behaviour of a login proxy were not looked up. No test or tool was run.
+
+== Hunt round 2, Q4
+- Partial: the update half of the bot script (`released`, `settled`, notices) was read only for what it sends to and reads from the Instance. The files it keeps on the bot's computer were not checked for older forms.
+- Partial: the cells and phases inside an Export zip are not API bodies and were not checked.
+
+== Hunt round 2, Q5
+How: all nine migrations were applied to an empty throwaway SQLite database without an error. The result has 63 tables in `sqlite_master` (including `sqlite_sequence`, the full-text shadow tables and `search_vocab`), 62 indexes, 80 CHECKs, 102 triggers. A copy of the tree logged the SQL of most core test files, run one file at a time. That gave 61,523 statements, each explained against the final schema; 1,216 could not be explained, because they name tables of other databases or dropped ones. Writes were then checked again in `src` for each table.
+- Shape and combination rules of current values: `ai_settings_language_check`, `ai_settings_revision_not_negative`, `bookmark_window_pages`, `digests_from_comments_check`, `digests_key_points_check`, `exports_copy_check`, `highlights_start_when_attached`, `item_file_objects_id`, `item_file_objects_key`, `item_file_objects_published`, `item_file_objects_absent`, `items_digest_marker_check`, `items_post_text_check`, `jobs_attempt_supplied_check`, `jobs_subject_check`, `jobs_address_check`, `media_stored_has_file`, `pending_owner_key_revoke`, `related_items_distinct`, `related_items_position_range`, `restores_wrote_check`, `restores_phase_check`, `settings_cli_columns`, `settings_bot_columns`, `settings_no_empty_text`, `supplied_digests_lists_check`, `threadsift_bot_reported`, `tidyings_steps_check`, `x_api_item_spend_micros`, `x_api_settings_limits`, `x_api_spend_counts`, `x_checks_id`, `x_checks_job_name`, `x_checks_claimed`, `x_checks_running`, `x_checks_ended`, `x_checks_failed`, `x_checks_manual`, `x_checks_trigger_columns`, `x_checks_counts`, `x_checks_reservation`, `x_posts_span`.
+
+== Hunt round 2, Q6
+- Partial: I read the messages in full, except that a script dropped lists of interface copy (`key: text`), trailers and lines that held only a URL. In three of the message files very long lines were cut at 900 to 1500 characters, so a note at the end of such a line can be missing.
+- Partial: I did not walk the exceptions in `oxlint.config.ts` and `tools/case-folding` one by one, and I read `docs/guides` by search only.
+- Not run: no test, build or type check. Q6-18 is the entry where this matters most. The only thing run was the throwaway database of Q6-15.
+
+== Hunt round 2, Q7
+- All 321 commit messages of the slice. In #813, #827, #852 and #880 the long copied text briefs were only skimmed, and part of their prose was cut off in the output.
+
+== Hunt round 2, Q8
+- Every "kept for now / older / until / still accepts" note, rename and removal I found was looked up in today's tree by name. Settled as gone: redirects of old pages, `/settings/obsidian`, the old Style (`monocle`) and Font ids, `askedAt`, the old Note-draft key, `x_api_read`, `follow_up_ids`, `article_words`, `read_to_end`, `no_older_on`, `resurfaced_on` (the last three only in migration files and their test), `cli_attempts`, `to-verify`, `digest_failed`, reseal and legacy seal tags, old zip formats and optional columns for older zips, `search_index` and the 503 `search-indexing`, the upgrade rehearsal tool, `GROK_HOME`, `PASSWORD_RESET_CODE`, MCP.
+- Enum values of jobs, waits, fetch results, X notes, Digest, Export and Restore failures, and AI refusals were checked for a live writer by a script; `bot-failed` and `bot-timed-out` were seen only through mappings and not confirmed by hand.
+- Partial: CSS classes and design tokens left unused by removals were not checked. The glossary and the guides were searched by name, not read in full. I did not query any real database, so the counts asked for under "Needs a step first" are open. No test, build or migration was run.
+
+== Hunt round 2, Q9
+- Partial: I read the code by search and targeted reading, not every file in full. I did not read the ends of `restore-job.ts`, the zip directory reader and `unfinishedItems` in the Export pages.
+- Partial: for Q9-8 I did not read `test/bot-kinds-stale.test.ts`. The unused-name searches cannot see names that are built at run time.
+
+== Hunt round 3, Q1
+- Partial: JSON inside columns (`tidyings.steps`, job payloads, `exports.tally`, `restores.cursor`) was checked only where a column led there.
+- Partial: the clock branches, such as `cooldownUntil` and `startedAt > now + DAY_MS`, were read but not traced to an origin.
+- Partial: the migration chain and its statements for old data are named only where a column needs them.
+
+== Hunt round 3, Q10
+- Read in full in tests: #1429 and #1434. Partial: for #1435, #1436, #1437 and #1439 I reviewed the list of changed tests and searched the names, but did not read every test hunk.
+- Partial: the Reddit removal (#1438) is outside this angle; I searched its names only.
+- Nothing was run or built, so the proofs are from reading. No search failed. Nothing in the repository was changed.
+
+== Hunt round 3, Q11
+- Partial: `.github/workflows/release.yml`, `test/bot-kinds-*`, `test/bot-task-*`, `test/grok-bot*` and their fixtures, the rest of the Bot setup and Grok Bot screens in `web/src`, and `docs/guides` were searched or read in part, not in full. Of `roadmap.md` I read the first 120 lines.
+- Not run: no test and no experiment. The claims "cannot occur" for Q11-8, Q11-12 and Q11-15 rest on reading.
+- Failed searches: one search also named a folder `scripts/` that does not exist; the other folders were searched.
+
+== Hunt round 3, Q12
+- Read: every file of `test/`, `test-worker/`, `smoke/` and `tools/sample-instance`, as a condensed text that kept each line with a string, null or number, cut to about 260 characters. This includes inserted rows, sent bodies and JSON fixtures. Longer lines were not read to their end.
+- Partial: I searched `check-writes`, `check-automation`, `linear-text` and `library-articles.ts` for old rows and values. I read the first half of `statement-plans.ts` and all of `stored-state-rules.test.ts`. All of these hold made-up code, rule checks or current articles, and no old row turned up.
+- Failed searches: none. Migration 0002 was not read to its end; its statements on threads, Digests, Reddit and `reading_progress` were.
+
+== Hunt round 3, Q13
+- Partial: license files not read; of `bot/CHANGELOG.md`, `bot/scripts/threadsift.sh` and `migrations/0008`, only the lines that a candidate needed; the drizzle patch only through its documentation.
+- `src`, `web`, `extension` and the tests were searched for the names above, not read. The conversion migrations 0001 to 0008 and their tests belong to other angles.
+- Not run: no test, build or deploy. The only program I ran from the installed packages was `cf d1 --help`, with a throwaway home folder. The owner's Cloudflare names, GitHub variables and secrets, and the versions of his bot and Extension cannot be seen from here.
+- Searches that failed: none. Open questions are named in Q13-3, Q13-19, Q13-27 and at `MultiEdit`.
+
+== Hunt round 3, Q14
+- Partial: database defaults and CHECKs were only glanced at; workflows were skimmed; `bot/scripts/threadsift.sh` was checked only for unused functions and variables. A catch that relies on what a library may throw was judged by reading, not by running it.
+- Not run: the test suite with any candidate removed. My one attempt at the Worker tests for Q14-1 failed on a typing mistake and I did not repeat it.
+
+== Hunt round 3, Q2
+- Partial: the state files of `bot/scripts/threadsift.sh` were only searched, not read field by field. Of the web app and the Extension I followed only the values named above, not browser storage. The Codex sign-in files and the page reader's messages were read but not traced to their origin. Searches in docs for each candidate are not complete; a later step has to collect those places.
+
+== Hunt round 3, Q3
+- Partial: API fields, codes and refusals were followed only where browser state depends on them.
+
+== Hunt round 3, Q4
+Partial:
+
+== Hunt round 3, Q5
+| `exports_state` | running or failed Exports |
+- Partial: five recorded statements read `d1_migrations`, which my database lacked, so they have no plan. They belong to the Daily copy, the Restore and a test, and none is needed to justify an index. The recorded statements include some that only tests send. EXPLAIN does not show what runs inside a trigger.
+- Partial: I checked plans with the SQLite of Node 26.15, not with D1.
+
+== Hunt round 3, Q6
+- Partial: I read the Backup and Restore code only for its comparison of migrations. I did not go through the rollback part of `docs/architecture/ci-releases-and-rollback.md:181-194` and of `tools/live-deploy.sh` sentence by sentence; both speak of older builds and need a check. I ran no tests.
+
+== Hunt round 3, Q7
+- Partial: the scan for unused CSS variables gave only design tokens that the style build reads, and I did not check those one by one. The release and store tools were read for version-specific branches, not line by line. Line numbers of tests and documents are the start of the block.
+
+== Hunt round 3, Q8
+- **Partial, against the task's wording:** I did not read every message in full. I read the full text of about the first 8 commits (to part of #845). For the rest I read each subject, and only the sentences that a script picked by words for older builds, migration, renaming, removal and "still" (dependency and roadmap commits: subject only). A commit that leaves something behind without such words can be missed.
+- Searched without a remaining trace: Grok CLI reader, Read state, owner password, password reset, Vault and Obsidian settings, `digest_failed`, `search_index`, `search-indexing`, `v1.` seals, upgrade rehearsal, the comparison record `provider-may-not-read`.
+
+== Hunt round 3, Q9
+- Partial: the bot script (routing, update and answer parts read, the middle only searched); `bot/skills/threadsift-setup`, `SOURCE_CODE_REVIEW.md`, `GLOSSARY.md`, `PRODUCT.md`, `tools/` and the workflows (searched by words, not read line by line); `web/src/store` after #1453 (import and export scan only); packages (checked by name only, which gave Q9-26).
+
+== Hunt round 4, H01
+- Partial: the Extension and the bot scripts were searched, not read in full. CSS variables were not settled, because Tailwind uses many of them through class names. `.claude/skills`, `.agents` and `.codex` were not read.
+
+== Hunt round 4, H02
+- Partial: I did not open every web file (focus, skeleton and paging code) or every page of the docs; there I relied on searches. The design folder and `.impeccable/design.json` were searched only.
+
+== Hunt round 4, H03
+- Partial: the web screens and CSS were searched by word, not read; `tools/` and the workflows likewise. Unused packages were only sampled. The parts of H03-2 with line ranges were read, not the whole of `0000_library.sql`.
+
+== Hunt round 4, H04
+- Partial: lint rules and their exceptions, `smoke/`, `tools/`, `design/` and `.impeccable` were only searched by word, not read in full. Long search results were cut at a limit, above all the one for words such as "older" and "no longer".
+- Not run: no test and no build. H04-15 (`wxt dev`) and H04-21 rest on reading only.
+
+== Hunt round 4, H05
+- Partial: for the CSS of the slice I checked only the class and variable names that the messages mention, not every rule. `.impeccable` and `DESIGN.md` were only searched for the names of removed features.
+
+== Hunt round 4, H06
+- Partial: I followed the removed OpenRouter connection only through the cache kinds and route access, not through every Provider file. In the web app I checked the Reader and the settings texts. A search for CSS classes without a user returned none, but it covered only class names at the start of a line. I read workflows and release tools for rollback and version handling, not line by line.
+
+== Hunt round 4, H07
+- Partial: callers of `capturesItem` and `spellingOf` were not each traced (H07-2). The nullable `author` of a comment was not settled: new comments always have one, but the column also serves the "Further replies" stub and one read blanks it for comments not kept. The optional X wire fields, such as `displayName`, were not investigated. The Bot script was checked only by search for the names above.
+
+== Hunt round 4, H08
+- Partial: for `da80cd64` (`src/targets/node/cli-process.ts`), `b49e9ce1`, `6085889f` and `556709c2` (Export and Restore waits) I read the restore modules but did not trace each wait to a reason. For `c41ba5df` I did not settle whether an uppercase comment id still has a source for `.toLowerCase()` in `src/core/contract/comment-id.ts:8`. For `82c37d51` I read `list-paging.ts` but not every user. `tools/extension-chrome-*.ts` was only searched.
+
+== Hunt round 4, H09
+- Partial: the Highlight text matching, token throttle and paging changes of 72853412 were checked only by searching for old words, not line by line. The smoke tests and screenshot tools were only listed. `SOURCE_CODE_REVIEW.md` and the image alt texts were not read.
+
+== Hunt round 4, H10
+- Confirmed gone: combined Restore count texts (#914), List, Grid, Sheet and Library Style rules and their smoke steps (#910 to #942), `digest_failed` (#966), Restore's tolerance for a missing progress key (#967), the unconditional X limit write (#921), records of Providers that may not read X text (#962), names `broadsheet`, `workbench` and `monocle` outside the changelog. The look test sends the retired Style `library` only to see it refused.
+- Partial: for H10-5 and H10-9 I read the code and ran nothing. I did not check each DEFAULT in the schema against every insert, only those of digests, items, X API tables and the bot table. CSS was searched by name, not read rule by rule. The roadmap-only commits were read for hints, not compared line by line.
+
+== Hunt round 4, H11
+- Partial: for small visual changes (tooltips, layout shift, image tools) I searched the names of the slice, not every rule of the stylesheets. The place lists of H11-1 and H11-3 name the modules, not each line.
+
+== Hunt round 4, H12
+- Partial: column defaults were checked for `digests` and `highlights`. The defaults of the Export, Restore, AI task and X API tables were listed, not traced insert by insert.
+- Partial: theme tokens that Tailwind turns into utility classes were not proven used or unused one by one.
+- Not run: any test, build or install, so H12-17 and H12-25 need a run to settle.
+
+== Hunt round 4, Q1
+- Partial: whether the web app shows each state was checked only where a candidate needed it. The browser queue that calls `/api/settings/look/initialize` and the zip format itself belong to other angles and were not settled here.
+- No tests were run. No search failed in the end; two early searches used wrong options and were repeated.
+
+== Hunt round 4, Q10
+- Partial: `DESIGN.md`, `.impeccable/design.json`, the forms in `web/src/settings`, `tools/screenshots` and the sample Instance were only searched by word. The overrides in `pnpm-workspace.yaml` were only checked for the presence of the main packages in the lockfile (all present). No test was run, and no stored data of the owner was seen.
+
+== Hunt round 4, Q11
+- Partial: the Extension Chrome and CRX tools and most `test/bot-*` files were searched for the candidates and not read line by line. `web/src/bot-setup` was only searched for wording about older versions.
+- Could not check: repository variables and secrets on GitHub, the release that the owner's Bot runs, and the contents of his Instances.
+
+== Hunt round 4, Q12
+- Partial: the lists under Places are the main places. No test was run and nothing was built; the proofs come from reading. Whether the owner's data holds old rows is not known.
+- No search failed at the end. Long outputs that were cut were read again in parts.
+
+== Hunt round 4, Q13
+- `tools/checks`: read the migration, automation, doc, size, network and lint parts, `derived-rows.ts` and `table-owners.json`. The large analysers in `tools/checks/writes/` (`source-model`, `source-writes`, `write-graph`, `write-findings`, `tested-findings`, `comparison-findings`) were only searched by word, not read line by line.
+- Partial: the sample-instance, screenshots, readme-images, social-preview and smoke files, and the rest of `tools/extension-chrome-*.ts`, were partly read and otherwise searched by word. The sample data and `docs/demo-library.md` hold nothing tied to a build.
+
+== Hunt round 4, Q14
+- Partial: the bot's scripts and documents were searched only for use of the API and named items, not for dead branches. Defaults and CHECKs in the SQL schema were looked at only where a TypeScript value led there. Docs were searched only for the candidates.
+- Failed: knip could not load `playwright.config.ts` (it needs environment values), so the files it starts were settled by text search. No Worker build and no browser run were made, so Q14-1 and Q14-4 rest on searches.
+
+== Hunt round 4, Q2
+- Partial: web storage only through its readers in `web/src/look`, `web/src/data` and `web/src/base`; environment variables of `tools/` and CI only by name search; the contexts of the four Bot task kinds by their schemas, not by comparing each `prepare` line by line; the Bot script only where it meets the Instance.
+- A search for string values that occur only in contracts or schema (413 names) gave no further candidate. No search failed.
+
+== Hunt round 4, Q3
+- Partial: the session cookie was only read, not settled (angle Q2). Extension request and answer fields against the server were only followed where a stored or sent browser value led there (angle Q4). Nothing was run; the candidates rest on reading the code, the commits and the installed browser compatibility data.
+
+== Hunt round 4, Q4
+- Partial: the address reading in `web/src/base` was checked only against the library query. The form of stored rows and of the browser's storage was followed only where an API field depends on it.
+
+== Hunt round 4, Q5
+- Indexes: I ran `EXPLAIN QUERY PLAN` for about 31,000 recorded statements of 55 core test files. About 1,100 of them could not be explained and were left out. Indexes without a use in a plan were settled by uniqueness, conflict target or foreign key. The remaining 170 or so selected test files were not recorded, so counts of use are a lower bound. No index depends on them, because each one has a named use.
+
+== Hunt round 4, U1
+- `bot/` holds no TypeScript. I read the script and the skills for the fields they send and read. The first output of both was cut off; for the rest of the script I searched every place that reads a JSON field, and of the rest of the skill I read the bookmark and update sections in part.
+- Limits: a read through a spread into another object can hide an unread member (a false "read"), and so can a member that flows into a wider type and is not read there. Columns that are only written belong to Q1 and Q5; I did not settle them here. The API tables of refusal texts belong to U3.
+
+== Hunt round 4, U2
+- Partial, same-value lists: the 73 parameters with one literal or constant value were all settled. So were the 222 fields left after the discriminator and HTTP method fields were filtered out. The 1,389 parameters whose argument is only spelled the same, such as `db`, were filtered by rule and not read one by one.
+- No search failed. No tests were run.
+
+== Hunt round 4, U3
+- Partial: a middle part of `tidy-rules.ts` was seen only in cuts. About 15 hits of the union analysis in `web/src` are wider types than needed, such as optional props. I did not trace each one and list none of them as proven.
+
+== Hunt round 4, U4
+- Partial, browser check: the dark and sepia Themes, forced colours, reduced motion, touch input, other text sizes and the demo were not run. Rules for them were only read. Some states did not open: the paste card with many links, and the Look panel in the Library at 390px. Rules for these were read by hand.
+
+== Hunt round 4, U5
+- Partial: most other test files were judged by title, by inserted rows and by search hits, not line by line. Sent request bodies were searched by removed field names and read only where a hit looked odd. The search output for removed names was capped at 4 hits a file. Smoke flows, the Extension and release tools, and the lists in `tools/checks/writes` were searched but not read in full.
+- Partial: property types that the reference pass found unread were only looked through; the ones seen were shapes that a schema or a library needs.
+
+== Hunt round 4, U6
+- Partial: I read only parts of `bot/skills/threadsift/SKILL.md`. I searched, but did not read in full, `extension/store-listing.md`, `tools/extension-stores.ts`, `tools/extension-store-status.ts`, the tails of the release scripts, the sample instance, the screenshot and image tools, the modules in `tools/checks/writes/`, and the vendored skills in `.claude`. The searches for old-version wording found nothing more there.
+
+== Hunt round 5, H01
+Read all 67 full H01 messages from 7286e058 through f51f3c36, including the squashed follow-ups. Checked the current tree at d87f10a4 for the spec and prototype changes, owner access and token flows, link identity and intake, fetch guard and article extraction, jobs, files, Provider settings, task ownership, Digest and catalog publishing, search, Reader, List and Grid, Look storage, Share, release tooling, copy deployments, build and test replacements, design and lint exceptions. Followed surviving names into tests, tools, CSS, docs and migrations. The old PR copy staging schemas, optional AI/R2 staging, password reset variable, old test harness and original task-owner backfill are absent from the current tracked paths checked. The current Worker binds FILES directly at cloudflare.config.ts:35. The first combined message display cut off and was recovered in smaller sections. Broad searches were followed by narrower checks, including the build alias deletion outside the initial Wrangler path. Static inspection only. No live data, external systems or builds used.
+
+== Hunt round 5, H04
+The supplementary removed-name scan checked 92 distinctive names absent from additions in the slice. The 19 word matches were reused or unrelated. That scan excluded lockfiles, SVG, JSON, snapshots, changelogs and excluded audit paths. It was not a manual reading of every diff line. Repeated clipped message reads in smaller batches and narrowed broad searches and stale globs to existing paths. Later cleanups included 666c506a for optional X fields, duplicate comment data, permissive scopes and failedRuns, d912940c for the old Export checkpoint and c8dedb30 for the CLI. No tests or live data checks. H04-9 through H04-11 remain unresolved.
+
+== Hunt round 5, H08
+Static inspection only. Broad output was truncated in some searches and narrowed for follow-up. The initial temporary heredoc failed and the identifier comparison was rerun inline. The comparison excluded generated metadata, lockfiles, changelogs and audit material and cannot identify every semantic rename. No runtime, browser or owner-state checks. H08-7, H08-13 and H08-27 remain unresolved.
+
+== Hunt round 5, H10
+Compared history and current references for Styles, fonts, layout, branding, accessibility, smoke and screenshot tooling, Look persistence, Library and Reader projections, Paste, Import and refusal copy, access and demo mode, Extension capture and lookup, bookmark sync, Bot setup, updates and task contracts, Restore tallies and waits, X attribution, limits, compliance and Provider eligibility, Digest failures, Article counts and progress. Checked roadmap and release records against current code, rules, tests, migration SQL and docs. The combined Topic tallies, old Restore wait text, retired Style smoke loads, X Provider hold and comparison sentinel, digest_failed, Article estimate column, old Extension lookup advice and Settings-only Bot setup fallback were absent from the current paths checked. Historical changelogs stay.
+
+== Hunt round 5, Q10
+At d87f10a4efd9d31225bddd3fbb5e70bf36aca144 I processed both changelogs (189 and 118 lines) and all six zero-context diffs with local text searches. The commits were c34b3243, 11b9f845, f83b25e0, ccddf067, b2670498 and 6a584e54 (80, 167, 252, 210, 89 and 169 file changes). I compared added and removed words, identifiers, members, routes, strings and CSS names against tracked text, checked migration SQL separately and followed surviving matches into product code, tests, bot files and docs. This was a mechanical pass over the full texts with manual reading of matches and selected hunks, not a manual reading of every deleted line. Generic names and dynamically constructed references have lower confidence. Initial shell heredocs failed and were rerun with inline commands. A guessed table-owners path was corrected to tools/checks/table-owners.json. No repository code, tests or live systems were run.
+
+== Hunt round 5, Q13
+Coverage was by text, symbol and history searches with focused reads, not a sentence-by-sentence or rendered asset review. No build, external service, install, live data or store was inspected. A combined search was truncated and repeated in narrower groups. A read-only heredoc failed and was rerun inline. A guessed backup-thread glob missed, then I located the registered tables in src/features/backup/core/backup-tables.ts:36–37. Q13-15 through Q13-17 remain uncertain.
+
+== Hunt round 5, Q14
+- Partial coverage remains. A static match does not prove a rendered selector, a consumed text or a reachable transitive caller. I did not establish every value flow through arbitrary callbacks, database constraints, generated strings, external errors, shell scripts or every supported browser. The compiler pass used one root config and produced 40 diagnostics involving Extension types, modern typed arrays and navigation. These limit type-based conclusions in those areas. Initial shell heredoc and nested file-list attempts failed and were replaced by a direct input pipe. Broad output was sometimes truncated, so I used focused searches and counts. No exhaustive proof of all remaining branches or catch paths.
+
+== Hunt round 5, Q5
+I checked product writes and reads statically, including generated SQL, cascades and Restore. An initial test/*sequence* filename search failed, so I searched the full test tree by table and column instead. I ran no app suite or live services.
+- **exports** (id, state, created_at, finished_at, stream='', cursor=0, entries=0, data_bytes=0, dir_bytes=0, tail_bytes=0, parts=0, tally, failure, updated_at, changes_from, copy_url, copy_layout, copy_state). ZIP traversal and resume. Empty stream and zero cursor, entries, byte counts and part count start the archive. Tally and change boundary reconcile live edits. Creation, finish and update times govern naming, retries and cleanup. Running, ready, failed with reason, removing and expired track local files. Daily copy alone pairs URL and layout with open, good, removing or removed remote object state. Checks — exports_copy_check, exports_values_check.
+- **guards** (ok). Transaction abort codes for failed write (0), Restore hold (2), stale outcome (3) and budget (4). A successful guard writes 1 then clears. Checks — guards_write, guards_restore, guards_outcome, guards_budget.
+- **restores** (id, state, phase='upload', cursor='{}', restored='{}', dropped='{}', wrote=false, bytes, parts, failure, created_at, updated_at, part_manifest, parts_released=false). Single open upload, run, pause or undo (including failed undo). Done, failed with reason and cancelled release or resolve work. Upload phase, empty cursor and count maps, unwritten and unreleased defaults start a resumable part manifest. Byte and part totals validate input, timestamps fence uploads and expire parts. Undoing phase identifies cancellation and may persist on cancelled rows. See Q5-12. Checks — restores_values_check, restores_wrote_check, restores_failure_check, restores_phase_check.
+- **x_checks** (id, trigger, run, state, job_id, job_name, started_at, touched_at, ended_at, slice, bound, ids, looked, removed, refreshed, cursor, downloaded_at, attempts, reserved_micros, reserved_day, balance_micros, reason). Scheduled (1) and manual (2) compliance runs. Run fence, timestamps and status prevent overlapping work. Scheduled claims acquire a named job, running manual work has none. Done and failed alone end, only failed has a reason. Scheduled all or bounded old/recent slices use download time, retries, reservation day and balance. Manual uses all with a cursor and no batch reservation. Nonnegative IDs, lookups, removals and refresh totals drive progress. Failures cover budget, timeout, job failure/conflict, refused or expired upload, expired or failed download, unreadable result, missing configuration or secret and X API authorization, enrollment, IP, credit, rate, refusal, transport and answer errors. Checks — x_checks_id, x_checks_trigger, x_checks_job_name, x_checks_state, x_checks_slice, x_checks_reason, x_checks_claimed, x_checks_running, x_checks_ended, x_checks_failed, x_checks_manual, x_checks_trigger_columns, x_checks_counts, x_checks_reservation.
+- **x_verifications** (item_id, revision, thread, digest, judged). Item revision fence for partial checks of bot thread and supplied Digest, including already judged replies.
+
+== Hunt round 5, U1
+- Partial proof for structural aliases, dynamic keys and whole-row forwarding. The inventories are static and not a per-property proof of each indirect reader. Generic SQL and inferred library types introduce false positives, and shared declarations can hide a dead copy. I did not establish every indirect flow individually. No application or test suite was run.
+
+== Hunt round 5, U3
+- Partial coverage. I did not individually prove reachability for all ordinary conditions, returns, union producers, error paths, indirect callbacks or platform cases. Some broad searches were truncated. Literal and status searches cannot establish every dynamically constructed code. U3-30 and U3-52 remain uncertain. No live data or browser runs.
+
+== Hunt round 5, U5
+Partial semantic coverage. The checkout had no node_modules/typescript/lib/typescript.js. I used the host compiler without resolving the full project dependency graph. External types, dynamic calls, generated SQL, spreads, template bodies and whole-object comparisons limit static proof. I reviewed grouped projections and condensed payloads and followed suspect values to source. I did not independently trace every field of every nested payload or every assertion to a runtime consumer. The two unsure entries identify unresolved cases. Initial direct dependency lookup and two shell searches with a missing directory or invalid glob were superseded by the host compiler and corrected source searches.
+
+== Hunt round 5, U6
+Partial coverage remains. Full-text and reference scans covered the inventory, but I did not independently verify every prose assertion, expanded third-party preset, ignore glob or workflow shell branch against a current case. I traced candidate chains manually. Some broad results were truncated and rechecked with narrower searches and programmatic scans. Some guessed path patterns matched nothing and I searched the wider tree. No project execution, live state inspection or external CLI verification.
+
+== Hunt round 6, H03
+Read all 81 H03 commit messages in full, in list order and batches, against d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Compared removed identifiers with surviving tree references and followed change leads through contracts, writers, readers, both deployment targets, migration SQL, backup and Restore, web and Extension code, bot releases, scripts, fixtures, tests, checks and guidance. Recovered cut output with smaller reads and narrower searches. Retried the failed temporary-file here-document as an inline read-only search. Static review only. No live owner state, generated Extension manifests or runtime tests inspected. H03-7 and H03-20 remain uncertain.
+
+== Hunt round 6, H07
+Static history and reference tracing plus a standalone SQLite expression-index check. No repository code, deployments, owner data or external services were run. Some broad searches were cut and followed by narrower reads. I did not compare every deleted line of the 66 diffs or test runtime adapter output. The uncertain points are H07-5, H07-11 and H07-17. The assigned output directory is outside Git, so path-claims could not inspect it.
+
+== Hunt round 6, H09
+Recovered the initial date-as-revision error by selecting the hash column and read the complete message output in batches after truncation. Repeated broad searches with narrower paths and patterns, including web/src/settings instead of absent web/src/ai and a tree-wide progress search instead of a missing test glob. The identifier scan ran inline after a here-document failed. The assigned output folder is outside Git, so path-claims could not inspect it. No repository code, builds, tests, network or live data used. H09-1 and H09-14 state the unresolved boundaries.
+
+== Hunt round 6, H10
+Read the full messages of all 90 H10 commits from 180e0781 through 7083b4b0. Checked the current tree at d87f10a4efd9d31225bddd3fbb5e70bf36aca144 against those changes, including the roadmap rewrites, design and brand replacements, Reader and library UI, Look and browser persistence, access and demo, Import, Extension, X reading and checks, Digest, Export and Restore, bot sync, setup, release, tools and smoke fixtures. Checked later removal history including d912940c and 71e9f1fc. The old Provider comparison record, X API hold and provenance flag, digest_failed, former numbered migrations and old Bot setup instructions for an Instance without the page did not survive the searches.
+Static history and reference review only. The first combined message output was cut, so I read the missing span in smaller batches with overlap. A search including the historical docs/spec.md path failed for that path. Current docs and code were searched separately. The assigned output folder is outside Git, so path-claims could not check it. No live data, installed client or queue state was examined.
+
+== Hunt round 6, H11
+Static review only. No Instance or owner data inspected. H11-7 remains unverified at runtime. Broad searches with clipped output were followed by narrower searches. The absent test/*capture* glob and src/features/intake path were replaced with searches across test, src/features/paste and src/features/item. path-claims could not inspect the assigned non-Git output directory.
+
+== Hunt round 6, Q1
+No live data, migration execution, application tests or query plans. Checked the repeated question marks with the Node URL built-ins. Static searches cannot prove arbitrary external client behavior. The first inventory heredoc failed in the read-only tree and was rerun from the assigned folder. Broad SQL output was cut and followed by narrower searches. Unmatched tidy, schedule and schema test paths were followed up by searching src and test by symbol. The scratch folder has no Git repository for path-claims.
+
+== Hunt round 6, Q13
+Static inspection with focused source and history reads. No live systems, third-party packages, binary artwork, private files or installed clients inspected. The first here-document search failed on the read-only temporary path and was rerun inline. A broad search overmatched TypeScript readonly and was replaced by scoped searches. The cf dependency behavior in Q13-16 remains unverified.
+
+== Hunt round 6, Q14
+- Partial coverage. The inventories were exhaustive within those file patterns, but reference and type scans cannot settle every runtime path. I did not finish tracing every condition, enum producer, catch across asynchronous calls, computed text key, CSS selector combination or embedded shell/Python branch by hand. Browser policy behavior is unverified. No installed owner data, external services, live browser sessions or full test suite were used.
+
+== Hunt round 6, Q4
+Used source searches and direct tracing, including the shared status derivation, client adapters and downstream uses. No runtime requests, owner data or generated OpenAPI snapshot. Arbitrary agent choices and externally mediated bot events cannot be enumerated. Shared error schemas sometimes admit more than one route emits. I did not prove every combination of nested provider, job and Restore states or every possible dynamic field read. An initial here-document failed on read-only temporary storage and was rerun inline. Unmatched related and Highlights filename globs were replaced with symbol searches.
+
+== Hunt round 6, Q5
+| x_checks | id, trigger, run, state, job_id, job_name, started_at, touched_at, ended_at, slice, bound, ids, looked, removed, refreshed, cursor, downloaded_at, attempts, reserved_micros, reserved_day, balance_micros, reason | Scheduled and manual singleton slots, run ownership, claim, batch identity, activity and completion times, all or old/recent split, result counts, manual cursor, download cutoff, retry cap, reservation day and amount, balance and failure reason | x_checks_id, x_checks_trigger, x_checks_job_name, x_checks_state, x_checks_slice, x_checks_reason, x_checks_claimed, x_checks_running, x_checks_ended, x_checks_failed, x_checks_manual, x_checks_trigger_columns, x_checks_counts, x_checks_reservation |
+| restores_one_open | Unique restores (1) WHERE restores.state in ('uploading', 'running', 'paused', 'cancelling', 'cancel-failed') |
+
+== Hunt round 6, U1
+Coverage is partial for indirect reads. The scripts parsed every file without syntax errors. The bundled TypeScript 7 package lacked the JS API. Using 5.9.3 with the root options produced 37 semantic diagnostics around Extension browser and import types, typed-array codecs and browser navigation. I could not conclusively settle every property across structural aliases, arbitrary computed keys, generic projections, schema spreads or external agent consumers. Name and shape matches can hide a dead member with a live namesake. The findings above are the individual cases I could trace or isolate as uncertain. No repository code, network service or live data was exercised.
+
+== Hunt round 6, U3
+I checked compiler narrowing against producers and callers by feature, including Bot and API transitions, X jobs, paste and Extension saves, database queries, Export and Restore, search, parsers, web state and target adapters. I used local tests as source evidence, history and installed implementations. No product tests ran. The first compiler invocation failed at disposal after emitting the inventory. The corrected run exited successfully. I resolved initial path misses for WXT, parsed JSON, bands and callback credentials.
+The inventory is complete for those syntax categories. Manual settlement is partial. I have not independently proved reachability for every condition and early return across functions, every callback and exception path or every union, status and error value through serialization and external consumers. Literal frequency alone cannot settle those cases.
+
+== Hunt round 6, U4
+Static review only. The script used brace and token matching plus manual cascade checks. It did not compute every browser style, expand every shorthand or run the Tailwind build. Equivalence across generated markup, browser defaults and combined states remains partial. Broad output cuts were followed by narrower reads. The shell rejected a temporary here-document so I reran the inventory inline. A misplaced glob flag produced a path warning and I repeated the CSS lookup with the flag before the pattern.
+
+== Hunt round 6, U5
+This was static analysis only. The reference search covered the full file list. Manual tracing was partial for indirect callbacks, spread-built bodies, dynamic SQL, nested mocks and assertions on entire objects. I did not establish the maximum reachable Related Items prompt after Restore (U5-11). No removal was tested. The installed TypeScript package did not load via require, so I used its available Babel parser alternative. Broad output that exceeded display limits was followed by narrower searches. An initial job-claim path guess was corrected to src/core/jobs/job-engine.ts:109.
+
+== Hunt round 6, U6
+Scanned all 38 requested non-changelog Markdown files (316,539 bytes), including all architecture and guide pages, for identifiers, quoted UI text, paths, historical vocabulary and compatibility claims. Checked the resulting candidates against current writers, consumers and history. Changelogs served as history only. Coverage is partial at the semantic level. The mechanical passes cannot establish every prose assertion, dynamic reference, transitive tool default, third-party setting or individual lint rule's effective behavior. I did not independently verify every sentence or every configuration key. No repository code, external services, builds or tests were run. The shell declined a here-document during inventory and the scan succeeded using inline Python. A malformed test filename search was rerun against the test file list.
+
+== Hunt round 7, H03
+The initial inventory command failed and was rerun successfully. Broad output that exceeded display limits was followed with narrower searches. Static review only, without binary or lockfile blame, live stores, installed clients or runtime tests. H03-12 and H03-14 remain uncertain.
+
+== Hunt round 7, H05
+The identifier comparison prioritised rare survivors. Common names, prose and semantic changes were traced by targeted searches, without a line-by-line disposition of every deleted hunk. Searches at moved paths for the Export format, X verdict, token schema, Item details and Node migration runner were repeated at their current locations. A shell heredoc failed and the scan ran inline instead. Broad secondary search output was partly cut, so only verified locations are cited. Static inspection only. No live owner data, external tool responses or installed clients checked.
+
+== Hunt round 7, H09
+Static inspection only. Checked H09-3 query semantics with native URL and URLSearchParams, without executing Threadsift. No live client or owner data checks. A shell heredoc failed and the search was rerun inline. No outstanding failed search. H09-23 remains unresolved.
+
+== Hunt round 7, H10
+Traced the old sides of the Style, font, Grid, Sheet, Reader, brand, accessibility, first-use, Settings, demo, access, Import, Extension, Backup, X, Digest, bot setup, release, bookmark, smoke and screenshot changes, including roadmap rewrites and guide references. The current tree has no remaining special combined Topic notice, omitted progress-key reader, article word count, digest_failed flag, X Provider hold or provider-may-not-read comparison variant, pre-check Extension notice or Settings setup detour for a missing Bot setup page. Historical changelogs excluded from removals. Static history and source checks only. No live data or installed client was inspected.
+
+== Hunt round 7, Q12
+Partial coverage. These were repository-wide static searches with manual follow-up, not a line-by-line settlement of every constructed or dynamically generated value. No tests, builds or live Instances run. Retried failed shell here-documents with inline scans, corrected a path glob and split oversized search output. No separate runtime evidence.
+
+== Hunt round 7, Q13
+Coverage is by full-file text scans and targeted source reads, not a manual line-by-line proof of every unrelated setting or visual inspection of binary assets. Broad history and search displays were clipped. Focused searches covered the candidates. A heredoc failed before execution and was rerun with Python -c. A nonexistent backup-thread glob was replaced with searches of the backup directory.
+
+== Hunt round 7, Q14
+- Partial coverage remains for semantic reachability. Static checks do not prove every branch across calls, CHECK constraints, computed text and enum keys, CSS structure, or every exception flowing to each catch. No complete path-by-path proof for those categories. The standalone tsc command was unavailable on PATH, so the checks used the installed project compiler. The assigned output directory is outside Git, where path-claims could not run.
+
+== Hunt round 7, Q5
+- **items** (`id, source, kind, normalized_url, original_url, saved_at, title, author, community, post_text, post_text_key, posted_at, fetched_at, topic_id, generation=0, reason, fetch_result, x_note, added_by_token, reading_progress, opened=false, digest_marker`) Link identity, website and Reader fields, dates, Topic, inline or external text, initial generation zero, initially unopened, agent budget and fetch status. Reddit post/comment, X post, GitHub repo, article and plain link enforce their respective sources. Timeout/network on retries, gave-up and rate-limited on failed fetch. Digest refusals map key, provider, text, answer and model failures, unset provider, unreadable/long/empty input, exhaustion and interrupted Restore (src/core/contract/digest-failure.ts:30, src/features/item/core/settle.ts:86). Q5-2. Checks `items_reading_progress_check, items_digest_marker_check, items_post_text_check, items_reason_check, items_read_at_end_check, items_source_kind_check`.
+- **restores** (`id, state, phase='upload', cursor='{}', restored='{}', dropped='{}', wrote=false, bytes, parts, failure, created_at, updated_at, part_manifest, parts_released=false`) Upload size, part manifest and versions, creation/expiry, resume cursor and tallies, failure and undo. Defaults initialize upload, empty counts and cursor, no writes and unreleased parts (src/features/backup/core/restore-lifecycle.ts:91). Failed alone has failure detail. Cancelling and cancel-failed require undoing. Cancelled may follow upload, ordinary work or undo. Q5-11. Checks `restores_values_check, restores_wrote_check, restores_failure_check, restores_phase_check`.
+- **x_checks** (`id, trigger, run, state, job_id, job_name, started_at, touched_at, ended_at, slice, bound, ids, looked, removed, refreshed, cursor, downloaded_at, attempts, reserved_micros, reserved_day, balance_micros, reason`) Scheduled slot 1 claims a named job, runs by job ID with all or bounded old/recent slices and a download fence. Manual slot 2 runs all with cursor and no remote job or batch reservation. Run and timestamps fence takeover and retries. Done/failed have end dates, failed has a reason. Nonnegative progress, attempts and reservations with day support accounting and balance warnings. Budget, timeout, conflict, failed job, upload refusal/expiry, download failure/expiry, unreadable result, secret/configuration and API authentication, enrollment, IP, credit, rate, refusal, transport and answer failures feed status and retry (src/features/x/core/x-check-step.ts:32, x-check-wire.ts:84, x-api-answer.ts:54, x-check-batch.ts:26). Checks `x_checks_id, x_checks_trigger, x_checks_job_name, x_checks_state, x_checks_slice, x_checks_reason, x_checks_claimed, x_checks_running, x_checks_ended, x_checks_failed, x_checks_manual, x_checks_trigger_columns, x_checks_counts, x_checks_reservation`.
+
+== Hunt round 7, U1
+- Limits: The installed TypeScript 7.1.2 package lacked createProgram. The 5.9.3 run reported 37 diagnostics involving newer typed-array APIs, navigation and Extension bindings/imports. The syntax inventory includes those files. Symbol resolution there is partial. Shared structural types, generics, dynamic keys and indirectly returned objects can merge or lose uses. I did not establish a separate end-to-end proof for every such occurrence. I did not run product code or contact a live client. I followed the generic selects at src/core/kernel/database.ts:29,35 to their Export and Restore callers. No recommendation to remove a column follows from these projection findings.
+
+== Hunt round 7, U2
+- Partial coverage. The checkout has TypeScript 7.1.2. The offline JS API did not resolve 107 signatures across the program, including browser globals, dynamic imports, implicit constructors and newer platform methods. The direct scan found 611 named bodies without direct production calls, including framework handlers, methods invoked through ports, reducers and memoized components. Symbol and text searches checked indirect uses, but I cannot certify all callback, generic, spread, dynamic shell or transitive result flows. Optional properties inferred from runtime schemas and test-only helper internals were not exhaustively settled. No live state or network was used.
+
+== Hunt round 7, U3
+**Partial coverage.** The compiler inventory spans all three trees. Manual proof is incomplete for cross-function conditions, catch paths, indirect union producers, status and error codes, dynamic platform behavior, and early returns. I did not establish reachability for every unlisted branch. No live data, browser runs, network calls or product tests were used. Initial compiler setup needed the TypeScript 7 project checker. The corrected pass completed. Some broad search displays were truncated, so I used narrower searches for the cited findings.
+
+== Hunt round 7, U4
+- Static review only. No app build, browser rendering or generated utility stylesheet comparison. Runtime library states and Style token contracts that remain uncertain are marked unsure. Retried the blocked shell here-document in memory and corrected path and search flag errors. No outstanding failed search.
+
+== Hunt round 7, U5
+Limits: Static review only. The checkout has no installed TypeScript package, so external types were not fully resolved. The full inventory was searched, but the manual read was partial for indirect calls, dynamically assembled bodies and rows, mocks consumed by third-party libraries, and individual assertions. The counts describe syntactic matches, not executed tests. No project code or tests ran. No external service was queried.
+
+== Hunt round 7, U6
+Partial coverage. Some tools and long documentation sections received reference and text scans only. I did not independently verify every rule, workflow condition, config value or sentence. Platform and external setup instructions, demo content, and upstream CLI internals remain unverified. No project execution, provider calls, private notes, live systems or owner state checks. No failed search left a known candidate without a location.

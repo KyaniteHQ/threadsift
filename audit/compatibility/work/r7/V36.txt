@@ -1,0 +1,145 @@
+### V36-1 Reading progress exception
+- Kind: removal
+- Drop only `reading_progress` from the revision exclusions.
+- Places: src/features/item/core/item-revision-triggers.ts:8,81 (READING_COLUMNS, itemTriggers)
+- Proof: 71e9f1fc left an always-null column because D1 could not drop its CHECK in place. Export omits it (src/features/backup/core/backup-item-table.ts:31). Opening an Item still writes `opened` (src/features/item/core/item-opened.ts:27).
+- Needs a step first: convert the library to the new baseline without the column and its checks.
+
+### V36-2 Two unused revision triggers
+- Kind: removal
+- Omit UPDATE for item_tags and related_items. Keep INSERT and DELETE.
+- Places: src/features/item/core/item-revision-triggers.ts:30-31,72 (PARTS, partTriggers)
+- Proof: Both sets of links are replaced by deletion and insertion (src/core/digest-state/item-tags.ts:14,26-30 and src/features/related/core/related-write.ts:20-21). Withdrawal deletes links, Restore inserts rows and neither foreign key cascades updates. No current writer updates either table in place.
+- Needs a step first: omit the matching triggers in the baseline (migrations/0000_library.sql:1243,1435).
+
+### V36-3 Duplicate X intake coordinates
+- Kind: removal
+- Drop `url` and `statusId` from task context only.
+- Places: src/features/x/core/x-intake.ts:45-46, src/core/contract/x-intake-contract.ts:24-25
+- Proof: botOnlyFace uses context for currency and description (src/features/ai/core/bot-task-kind.ts:74-95). Those consume itemId, generation and language only. The callback derives the ID from the live Item (src/features/x/core/x-intake-answer.ts:56). The bot receives task.inputs separately (src/features/ai/core/ai-task-read.ts:38).
+- Needs a step first: stop older workers before creating smaller contexts. The reduced Zod object can read outstanding contexts with extra keys.
+
+### V36-4 Redundant Related job fallback
+- Kind: removal
+- The false SQL fallback can never run.
+- Places: src/features/related/core/related-after-digest.ts:23 (relatedAfterDigest)
+- Proof: Drizzle and() returns undefined only with no defined conditions. The ID equality, firstOfText and providerSet() are all SQL expressions even when they evaluate false (src/core/kernel/provider-saved.ts:14). Preserve all three predicates using a definite SQL expression.
+- Needs a step first: none
+
+### V36-5 Missing node after equal lengths
+- Kind: removal
+- The undefined element alternative in holds cannot occur.
+- Places: src/features/item/core/thread-read.ts:188-197
+- Proof: The lengths already match. Fresh nodes are dense arrays built by mapping walked replies and optionally appending a more node (src/features/x/core/x-thread.ts:141-152, src/features/source/core/thread-parse.ts:75-81). A null thread gives an empty array and zero iterations on a match. Keep the length and field comparisons.
+- Needs a step first: none
+
+### V36-6 Stored comment rule on the live readability helper
+- Kind: removal
+- Remove the unused stored mode from commentReadable and the unused default rule of keptByDigest.
+- Places: src/features/item/core/thread-store.ts:25-40, src/features/item/core/thread-read.ts:37,50-51,127
+- Proof: All readability callers use current, including src/features/item/core/shown-text.ts:56 and src/features/item/core/search-comments.ts:23. Every keptByDigest call supplies a rule. Keep its explicit stored branch for note generation and the default item reference for correlated reads.
+- Needs a step first: none
+
+### V36-7 Second page key length check
+- Kind: unsure
+- The second normalized URL check may exist only for pre-normalization YouTube keys.
+- Places: src/features/paste/core/page-save.ts:38-41,68-73 (storedLink, storedLinkRefusal)
+- Proof: src/features/paste/core/paste.ts:64-66 already checks parseLink's result. Only the alternate stored keys from src/core/kernel/link-naming.ts:85-98 can differ. src/core/contract/share-addresses.ts:63 limits these to YouTube. Restore accepts keys without requiring canonical spelling (src/features/backup/core/restore-rules.ts:95-104), so a longer equivalent address may still enter today. Keep originalUrl and held-link guards.
+- Needs a step first: verify canonical keys across saves and Restore, reconcile older YouTube keys and collisions before removing alternate lookup.
+
+### V36-8 Old bot Digest example
+- Kind: removal
+- The raw intake fixture still sends the retired summary field.
+- Places: test/bot-skills-examples.ts:44,73-76 (assertExamplesAccepted, intakeExample)
+- Proof: bot/skills/threadsift/SKILL.md:121 supplies summary. The first helper silently strips it via src/core/contract/digest-schema.ts:27, while the second passes the raw fence to test/bot-script-world.ts:82. Commit 71e9f1fc removed Summaries. Keep both example checks with a corrected fence.
+- Needs a step first: update the bot skill example and installed copy before enforcing any stricter input contract.
+
+### V36-9 Rechecking a parsed bot thread
+- Kind: removal
+- Drop the second value-kind test before parseXThreadValue.
+- Places: test/bot-skills-examples.ts:48-50
+- Proof: assert.equal throws on every other kind immediately above. Keep the assertion on the parsed thread.
+- Needs a step first: none
+
+### V36-10 Related fixture overrides
+- Kind: removal
+- Remove the secondCandidate override, openJob's attempts override and picksFor's custom reason.
+- Places: test/bot-task-fixtures.ts:59,65,207,216,241
+- Proof: 28bc8046 removed calls supplying a second candidate configuration and nonzero openJob attempts. Remaining callers use only the fixed values (test/bot-task-lifecycle.ts:37, test/grok-bot-provider-runner.test.ts:30,35, test/bot-script-world.ts:86). All picksFor calls supply one argument. Keep configurable attempts on the general job helper.
+- Needs a step first: none
+
+### V36-11 Queued job fixture defaults
+- Kind: removal
+- Remove the staleRequeues override and the synthetic intake address default.
+- Places: test/bot-task-fixtures.ts:143-170 (QueuedJob, queuedJob)
+- Proof: No queuedJob, claimedNew or openJobOfKind caller supplies staleRequeues. The stale tests set it later through test/bot-kinds-fixtures.ts:65-69. The only intake calls supply addresses (test/x-intake-fixtures.ts:49, test/github-answers.test.ts:274, test/x-short-link-refetch.test.ts:95). Other kinds bind null.
+- Needs a step first: none
+
+### V36-12 Claim seed attempts
+- Kind: removal
+- Remove JobSeed's attempts option and seed zero directly.
+- Places: test/job-claims.test.ts:33,59,71
+- Proof: No local job call overrides it. The retry cases obtain nonzero counts by abandoning claims or explicitly updating the row at test/job-claims.test.ts:189.
+- Needs a step first: none
+
+### V36-13 Cleanup for a removed provider test
+- Kind: removal
+- Drop the delete of Grok Bot settings before saveBot.
+- Places: test/grok-bot-provider-save.test.ts:23
+- Proof: 28bc8046 removed the preceding unreadableBotKey case. The sole remaining case starts after owner setup and a Claude Code save (test/library-fixtures.ts:61-65), with no Grok Bot row to clear.
+- Needs a step first: none
+
+### V36-14 Unused AI task fixture data
+- Kind: removal
+- Drop the default inputs string, returned task ID and unused context projection in this test.
+- Places: test/ai-task-texts.test.ts:11,33-49,53-55,61-67
+- Proof: Every task supplies inputs and discards the returned ID. No seed sets context and only inputs are extracted from texts(). Keep assertions on cleared inputs and results and the production context cleanup.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/item/core/cover-sources.ts:14-22 handles file-backed text through search parts and the current quoted-post omission marker (src/features/x/core/x-joined-post.ts:80).
+- src/features/item/core/digest-reads.ts:15 supplies the Reader count at web/src/reader/reader-sections.ts:84.
+- src/features/item/core/thread-store.ts:90,108 keeps source for composite foreign keys. Only Reddit in the comment CHECK is obsolete (src/core/schema/thread-tables.ts:63, docs/architecture/database-and-search.md:38).
+- src/features/item/core/thread-read.ts:209-227 compares newest and published captures because a new fetch can precede a replacement Digest. test/comment-view.test.ts:156 covers a content generation, not a build.
+- src/features/item/core/item-revision-triggers.ts:107 supports the current table-selective SQL generator at tools/checks/library-change-triggers.ts:8.
+- src/features/related/core/related-input.ts:19-57 protects live edits while waiting for an answer. Restore also accepts longer key point arrays (src/features/backup/core/restore-digest-cells.ts:27), so retain the prompt cap.
+- src/features/x/core/x-reply-repeat.ts:35-54 checks direct comment references and copied wording independently. A title can repeat a withdrawn reply without citing it.
+- test/bot-kinds-fixtures.ts:53-56 still handles the final attempt at test/grok-bot-provider-runner.test.ts:80-83.
+- test/name-identity.test.ts:53 protects current catalog keys from unassigned input. No old spelling is accepted or converted.
+- test/guarded-delete.test.ts:46 and test/node-job-loop.test.ts:114 cover a stale owner view and same-build restart respectively.
+
+## Files
+- read `~/.cache/threadsift-compat/src/src/features/item/core/cover-sources.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/digest-reads.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/item-opened.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/item-revision-triggers.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/item-view-columns.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/thread-read.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/thread-store.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/page-save.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/thread-paste.ts`
+- read `~/.cache/threadsift-compat/src/src/features/related/core/related-after-digest.ts`
+- read `~/.cache/threadsift-compat/src/src/features/related/core/related-input.ts`
+- read `~/.cache/threadsift-compat/src/src/features/related/core/related-links-dropped.ts`
+- read `~/.cache/threadsift-compat/src/src/features/related/core/related-prepare.ts`
+- read `~/.cache/threadsift-compat/src/src/features/related/core/related-task.ts`
+- read `~/.cache/threadsift-compat/src/src/features/related/core/related-write.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-derived-withdraw.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-intake.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-reply-repeat.ts`
+- read `~/.cache/threadsift-compat/src/test/ai-task-texts.test.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-kinds-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-kinds-stale.test.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-skills-examples.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-task-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/comment-view.test.ts`
+- read `~/.cache/threadsift-compat/src/test/digest-prompt.test.ts`
+- read `~/.cache/threadsift-compat/src/test/export-slices.test.ts`
+- read `~/.cache/threadsift-compat/src/test/fetch-read.test.ts`
+- read `~/.cache/threadsift-compat/src/test/fitted-digest.test.ts`
+- read `~/.cache/threadsift-compat/src/test/grok-bot-provider-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/grok-bot-provider-save.test.ts`
+- read `~/.cache/threadsift-compat/src/test/guarded-delete.test.ts`
+- read `~/.cache/threadsift-compat/src/test/job-claims.test.ts`
+- read `~/.cache/threadsift-compat/src/test/name-identity.test.ts`
+- read `~/.cache/threadsift-compat/src/test/node-job-loop.test.ts`

@@ -1,0 +1,137 @@
+### P01-1 The chain of nine migrations
+- Kind: removal
+- What / which older thing it serves: Nine migration files replay how the schema came to be, so that a database made by an earlier build can be brought forward. A new database needs only the final schema.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`. In them: tables created in 0000 and dropped again (`migrations/0002_one_digest.sql:109-145`, 19 tables; `migrations/0006_tidy.sql:80` `catalog_version`) and whole-table rebuilds (`0002:13-60` jobs, `0002:62-91` AI settings, `0002:163-202` threads, `0006:9-56` jobs again). Kept alive with the chain: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`.
+- Proof: I applied all nine files to an empty database; they only build up to the schema that `src/core/schema/` describes. No runtime code reads a dropped table. One baseline made from today's schema gives a new database the same result.
+- Needs a step first: yes. Every Instance must be on 0008 first. After that its migration ledger must name the new baseline, or the library must move through an Export and a Restore made with the matching builds. An Export names its newest migration, so an Export from before the new baseline is refused by it.
+
+### P01-2 Data conversions inside the migrations
+- Kind: removal
+- What / which older thing it serves: Statements that change rows written by earlier builds: old jobs, old waits, old Digest data, Reddit data, old token scopes.
+- Places: `migrations/0002_one_digest.sql:1-11` (guard, running Exports to `replaced`, old changes, old jobs and waits), `:93-107` (language, revision, AI tasks, summaries), `:147-161` (Reddit data), `:210-212` (`reading_progress` to `opened`), `:222`; the opening statements of `migrations/0004_waiting_links.sql:1-5`, `0006_tidy.sql:1-7`, `0007_agent_change.sql:1-7`, `0008_highlight_note.sql:1-7`; `0007_agent_change.sql:13` (agent token scope `digest` to `change`).
+- Proof: On an empty database these statements match no row, apart from the settings row that 0000 itself seeds. Today's build writes none of the old values. They go with P01-1 and can go without it once every Instance is on 0008.
+- Needs a step first: same as P01-1. The rule in `docs/architecture/database-and-search.md` that a migration opens with these statements is for future changes; dropping that rule as well is "my choice". He loses: a migration no longer refuses to run during a Restore, so he must finish or cancel a Restore before he updates.
+
+### P01-3 `items.reading_progress`, always null
+- Kind: removal
+- What / which older thing it serves: The reading position of earlier builds. 0002 turned it into `opened`, and the column stayed only so that `items` need not be rebuilt.
+- Places: `src/core/schema/item-tables.ts:19-33,53-54,64-67` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`, `readingProgressColumn`, `readingProgress`, `items_read_at_end_check`); `migrations/0000_library.sql`; `src/features/backup/core/backup-item-table.ts:31` (left out of an Export); `src/features/item/core/item-revision-triggers.ts:8`; `test/restore-row-rules.test.ts:28`; `tools/checks/writes/derived-rows.ts:320`; `docs/architecture/database-and-search.md:38`.
+- Proof: No code writes the column, and its only mentions in `src` are the schema and two exclusion lists. The docs say the same: it "stays, always null, because a table CHECK names it".
+- Needs a step first: a table without the column, so the new baseline of P01-1 (or one rebuild of `items`, which the docs forbid on a live database).
+
+### P01-4 `thread_comments` still accepts Reddit
+- Kind: removal
+- What / which older thing it serves: The CHECK allows `reddit` as the source of a saved comment. Reddit threads left the product and 0002 deleted their data.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), `migrations/0000_library.sql`, `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` in `src/core/contract/item-contract.ts` is only `x`, and the sibling check on `threads` (`thread-tables.ts:33`) already allows only that. The docs say the CHECK still names Reddit to avoid a rebuild.
+- Needs a step first: the new baseline of P01-1.
+
+### P01-5 `source` column on `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: The column told Reddit threads from X threads. Only `x` is left, so it holds one constant value.
+- Places: `src/core/schema/thread-tables.ts:23,30-33,41,60-63`; the unique index `items_id_source` in `src/core/schema/item-tables.ts`, which exists for the two foreign keys; readers `src/features/item/core/thread-removal.ts:40` and the `x-check-ids.ts:12` and `x-check-locate.ts:86` files under `src/features/x/core/`.
+- Proof: Only one value is possible. What speaks against removal: the foreign key on item id and source makes the database refuse a thread on an Item that is not from X. That is a rule of today, not of an older build. Removing it loses that guarantee.
+- Needs a step first: the new baseline of P01-1.
+
+### P01-6 CHECKs written into the column type
+- Kind: removal
+- What / which older thing it serves: Six columns carry their CHECK inside a custom column type. This lets a migration add the column to an existing table without a rebuild.
+- Places: `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`), `src/core/schema/digest-tables.ts:17-25` (`fromCommentsColumn`), `src/core/schema/export-tables.ts:18-23` (`copyStateColumn`), `src/core/schema/item-tables.ts:19-33` (`digestMarkerColumn`, `readingProgressColumn`), `src/core/schema/job-tables.ts:30-33` (`attemptSuppliedColumn`).
+- Proof: Commit cb111184 (#955) gives the reason: the CHECK is on the column "to keep Drizzle Kit from rebuilding the Items table". In a fresh baseline an ordinary `check()` holds the same rule. The rules themselves stay. `fromCommentsColumn` also parses and writes JSON; that part stays.
+- Needs a step first: the new baseline of P01-1.
+
+### P01-7 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The default filled the Digests that existed when 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:36-38`, `migrations/0002_one_digest.sql:206`.
+- Proof: The Digest insert in `src/core/digest-state/digest-stored.ts:145` passes a full row with this value, and a Restore refuses a row that lacks a column. So no insert uses the default.
+- Needs a step first: the new baseline of P01-1.
+
+### P01-8 Counter rows seeded at the end of the baseline
+- Kind: removal
+- What / which older thing it serves: Nine rows at 0 in `sqlite_sequence`. They made the baseline of #1400 compare equal to a database that came through the chain before it.
+- Places: `migrations/0000_library.sql:1620-1629`.
+- Proof: SQLite makes such a row by itself at the first insert. `src/features/backup/core/restore-sequences.ts:20-31` inserts a missing row, and `src/features/backup/core/export-format.ts:176-202` lists only the rows that exist. Several of the named tables (for example `pins`, `proposals`, `mirror_notes`) no longer exist.
+- Needs a step first: none for a new database; goes with P01-1.
+
+### P01-9 Agent tokens with unreadable scopes
+- Kind: removal
+- What / which older thing it serves: A token whose stored scopes this build cannot read is listed as "unreadable" and has no rights. Only a token written by another build, or a row changed by hand, can be in that state.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`UNREADABLE_SCOPES`, the union), `src/features/access/core/tokens.ts:43-54,222` (log line `token-scopes-unreadable`), `src/features/access/http/access-contract.ts:204`, `web/src/base/access-text.ts:200` (`scopesNone`), `web/src/settings/TokenRow.tsx:248-249`, `test/token-scopes.test.ts:242-287`. The column is `src/core/schema/access-tables.ts:77`.
+- Proof: The only insert, `createToken` in `tokens.ts:94`, stores scopes that the request schema accepted. Tokens are not part of an Export. 0007 converts the one scope that was renamed. Without the special state the value must still be parsed, so a bad row throws and gives no rights. He loses: one bad row then makes the token list and that token's calls answer 500, as before #668.
+- Needs a step first: every Instance on 0008, or make the old tokens again.
+
+### P01-10 Daily copy tied to the newest migration
+- Kind: removal, my choice
+- What / which older thing it serves: A digest of the build's layout is stored with each daily copy, so an update that changes the database starts a fresh copy at once. A second check stops the previous Worker from starting a copy on a database that is already migrated (deploy overlap).
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-18,30-41` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`, `runWithCopyCheck`), `daily-copy.ts:73-80`, `copy-upload.ts:48`, `export-job.ts:93-98` in the same folder, `src/core/schema/export-tables.ts:44` (`copy_layout`), `migrations/0001_daily_copy.sql`, the sentence about updates in `web/src/settings/daily-copy-text.ts`.
+- Proof: Within one build the layout is a constant, so the comparison changes nothing. But `copy_layout` has a second use today: `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112-117`) sets it to an empty string when a Restore starts, and `daily-copy-status.ts:44` reads that. This mark must stay in some form, for example a flag. `inBucket` also stays. He loses: after an update he waits up to a day for a copy that the new build can restore. In the minutes of a deploy the previous Worker could store a copy with the wrong layout; stop the Instance first, or make an Export after the update.
+- Needs a step first: none.
+
+### P01-11 A refused Restore that still holds the library
+- Kind: removal, my choice
+- What / which older thing it serves: Each later step of a Restore checks the release again, in case the build or the database changed in the middle of the run. Only then can a Restore be `failed` with records already written.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`verifiedRelease`, the catch), `restore-phase.ts:14-24` (`afterRelease`), `restore-state.ts:176`, `src/core/contract/restore-contract.ts:269` (`holdsLibrary`), `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:132-183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `failed` in `STOPPABLE` (`restore-lifecycle.ts:16`) and in the trigger `restores_update_guard`, `failed` with `wrote = 1` in the guard of 0002, 0006, 0007 and 0008 (0004 has none), `test/restore-object-recovery.test.ts:70-80`, `test/restore-holding.test.ts`.
+- Proof: The `check` step already refuses a zip of another release or build before anything is written, and this stays. `wrote` becomes true only in the later `tables` step (`libraryWritten`, `restore-lifecycle.ts:225`). The later steps refuse only for `other-release` and `other-build`, and the zip does not change. So this state needs a build or migration change during the run, and the newest migrations (0006, 0007, 0008) already refuse to run during a Restore. The steps still need the release object that `releaseFor` returns. He loses: the clear message. The step would fail, be retried and end as `paused`, which Cancel restore clears.
+- Needs a step first: finish or cancel a Restore before an update.
+
+### P01-12 Test fixtures with removed executors
+- Kind: removal
+- What / which older thing it serves: Tests write AI tasks with the executors `http` and `caller`, which earlier builds had.
+- Places: `test/ai-task-lifecycle.test.ts:54`, `test/write-order.test.ts:31`, `test/x-withdraw-order.test.ts:54`. The column is `src/core/schema/ai-task-tables.ts` (`executor`, free text).
+- Proof: Today's code writes only `cli` and `grok-bot` (`ai-task-writes.ts:20-22`). The tests do not depend on the old word and can use `cli`. I did not run them with the change.
+- Needs a step first: none.
+
+## Looked old but stays
+- `guards` codes 0, 2, 3 and 4: each marks a current reason to abort a batch.
+- Export failure `replaced`: a new Export or a changed bucket setting still replaces an older one.
+- `highlights.note_revision` default 0: `highlight-save.ts:51` leaves the column out.
+- `ai_settings_revision.language` default: the seed row in 0000 uses it. It can go only if the baseline names the value.
+- Defaults of `exports` and `restores`: the inserts that open a run rely on them.
+- `other-release` and `other-build` in the `check` step of a Restore: a refusal, not support.
+- `RENAMED_TALLY` and the change of `database_identity` at a Restore: current behaviour.
+- `tidyings.caller` and `tidied_items.title` may be null: null has a current meaning.
+- `agent_tokens.daily_budget` null: means no limit.
+- Passkey `counter = 0`: many authenticators never count.
+- `spent_reset_codes`: stops a second use of a reset code.
+- Digest `comments_read` null: a Digest sent by a caller read no comments.
+- Kinds `reddit-post` and `reddit-comment`: a Reddit link can still be saved.
+
+## Files
+- /home/user/ts-src/migrations/0000_library.sql: read
+- /home/user/ts-src/migrations/0001_daily_copy.sql: read
+- /home/user/ts-src/migrations/0002_one_digest.sql: read
+- /home/user/ts-src/migrations/0003_passkeys.sql: read
+- /home/user/ts-src/migrations/0004_waiting_links.sql: read
+- /home/user/ts-src/migrations/0005_search_vocab.sql: read
+- /home/user/ts-src/migrations/0006_tidy.sql: read
+- /home/user/ts-src/migrations/0007_agent_change.sql: read
+- /home/user/ts-src/migrations/0008_highlight_note.sql: read
+- /home/user/ts-src/src/core/schema/access-tables.ts: read
+- /home/user/ts-src/src/core/schema/ai-settings-tables.ts: read
+- /home/user/ts-src/src/core/schema/ai-task-tables.ts: read
+- /home/user/ts-src/src/core/schema/alias-tables.ts: read
+- /home/user/ts-src/src/core/schema/catalog-tables.ts: read
+- /home/user/ts-src/src/core/schema/change-trigger.ts: read
+- /home/user/ts-src/src/core/schema/digest-tables.ts: read
+- /home/user/ts-src/src/core/schema/export-tables.ts: read
+- /home/user/ts-src/src/core/schema/github-tables.ts: read
+- /home/user/ts-src/src/core/schema/grok-bot-tables.ts: read
+- /home/user/ts-src/src/core/schema/guard-tables.ts: read
+- /home/user/ts-src/web/src/settings/BudgetField.tsx: read
+- /home/user/ts-src/web/src/settings/ChangeOwnerKeyForm.tsx: read
+- /home/user/ts-src/web/src/settings/ChoiceList.tsx: read
+- /home/user/ts-src/web/src/settings/DailyCopyBlock.tsx: read
+- /home/user/ts-src/web/src/settings/ExportForm.tsx: read
+- /home/user/ts-src/web/src/settings/GithubSection.tsx: read
+- /home/user/ts-src/web/src/settings/GrokBotSection.tsx: read
+- /home/user/ts-src/web/src/settings/LoadedSection.tsx: read
+- /home/user/ts-src/web/src/settings/LookSection.tsx: read
+- /home/user/ts-src/web/src/settings/OwnerKeySection.tsx: read
+- /home/user/ts-src/web/src/settings/PageGhost.tsx: read
+- /home/user/ts-src/web/src/settings/PasskeyAdd.tsx: read
+- /home/user/ts-src/web/src/settings/PasskeyPart.tsx: read
+- /home/user/ts-src/web/src/settings/PasskeyRemoval.tsx: read
+- /home/user/ts-src/web/src/settings/ReadingLanguagePicker.tsx: read
+- /home/user/ts-src/web/src/settings/RestoreBlock.tsx: read
+- /home/user/ts-src/web/src/settings/SavedToggle.tsx: read

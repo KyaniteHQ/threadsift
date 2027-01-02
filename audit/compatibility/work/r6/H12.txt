@@ -1,0 +1,122 @@
+# H12 · History through d87f10a4
+
+### H12-1 Replaying the pre-Digest library
+- Kind: removal
+- What / which older thing it serves: The baseline from d912940c and eight increments recreate and convert intermediate schemas, including features since withdrawn.
+- Places: `migrations/0000_library.sql:1`, `migrations/0001_daily_copy.sql:1`, `migrations/0002_one_digest.sql:1`, `migrations/0003_passkeys.sql:1`, `migrations/0004_waiting_links.sql:1`, `migrations/0005_search_vocab.sql:1`, `migrations/0006_tidy.sql:1`, `migrations/0007_agent_change.sql:1`, `migrations/0008_highlight_note.sql:1`, `migrations/meta/_journal.json:1`, `migrations/meta/0008_snapshot.json:1`, `docs/architecture/database-and-search.md:34`.
+- Proof: Empty storage has no rows to translate, clear, reindex or backfill. Generate one final baseline with the surviving seed data, virtual tables, indexes and triggers, replace the journal and snapshot and update the named SQL reference. Keep the runner and schema checks. See `roadmap.md:7`.
+- Needs a step first: Obtain owner approval, inventory both targets and retained backups, stop writers including older builds, settle jobs, copies, Exports and held or failed Restores. Back up files and databases, check losses from any unapplied conversions especially 0002, convert once preserving IDs, references and files, then reconcile migration records. Verify populated and empty installs, search and a fresh Export restored on each target before retiring recovery copies.
+
+### H12-2 Earlier-schema fixture factory and transition assertions
+- Kind: removal
+- What / which older thing it serves: Tests create partially migrated libraries, then require historical data transformations or refusal partway through the chain.
+- Places: `test/migration-fixtures.ts:17` olderLibrary, converted, assertRefusedWhole, `test/change-scope-migration.test.ts:1`, `test/highlight-note-migration.test.ts:1`, `test/one-digest-migration.test.ts:1`, `test/tidy-migration.test.ts:1`, `test/daily-copy-races.test.ts:221`.
+- Proof: With H12-1 there is no intermediate schema or 0000 → 0001 upgrade. Exercise surviving constraints directly against the baseline, including concurrent copy uniqueness at `test/daily-copy-races.test.ts:248`.
+- Needs a step first: Keep transition checks available for the one-time conversion.
+
+### H12-3 Pinned recovery build
+- Kind: removal
+- What / which older thing it serves: Container and Cloudflare instructions route pre-Digest backups through sha-0bc2eac0.
+- Places: `docs/guides/self-hosting.md:167`.
+- Proof: The bridge predates 71e9f1fc. Current Export cannot generate that layout. Keep the general same-version rule and mismatch refusal.
+- Needs a step first: Recover or convert any needed old archives while the matching build is available and verify replacement backups.
+
+### H12-4 Reading progress
+- Kind: removal
+- What / which older thing it serves: The fractional reading position, range type and checks survive the switch to opened.
+- Places: `src/core/schema/item-tables.ts:19`, `:30`, `:54`, `:65` reading_progress, items_reading_progress_check, items_read_at_end_check, `src/features/backup/core/backup-item-table.ts:31` leftOut, `src/features/item/core/item-revision-triggers.ts:8` READING_COLUMNS, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`.
+- Proof: 0bc2eac0 leaves opened as the reading state. 71e9f1fc clears progress. Current backup omits it and neither Reader nor To read consumes it. Remove the column-specific exemptions and checks, retaining the opened exclusion and its validation.
+- Needs a step first: Check existing progress and preserve the intended opened state during H12-1.
+
+### H12-5 Reddit comment source
+- Kind: removal
+- What / which older thing it serves: thread_comments_source_check still lists reddit. Three predicates also distinguish X comments in an X-only table.
+- Places: `src/core/schema/thread-tables.ts:63`, `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `docs/architecture/database-and-search.md:38`, `test/restore-row-rules.test.ts:40`, `test/x-thread-storage.test.ts:20` Reddit comparison.
+- Proof: The parent check at `src/core/schema/thread-tables.ts:33` and THREAD_SOURCES at `src/core/contract/item-contract.ts:14` allow X alone. After #1438 and #1441 even the #1447 manual Reddit path saves pasted text. Require X on comments too, test refusal of reddit, then drop only redundant comment-source filters. Keep composite ownership checks.
+- Needs a step first: Check and convert any old Reddit threads and dependent content before tightening the schema.
+
+### H12-6 Reddit Reader examples
+- Kind: removal
+- What / which older thing it serves: The Library and Reader design examples still present Reddit with counted and kept comments.
+- Places: `.impeccable/design.json:379`, `.impeccable/design.json:387`.
+- Proof: The manual path in `PRODUCT.md:26` cannot produce that thread. Use X for a kept-comment example or show Reddit as pasted text.
+- Needs a step first: none
+
+### H12-7 Negative Topic IDs
+- Kind: removal
+- What / which older thing it serves: The extra addition and second remainder in topicColor normalize negative keys accepted by earlier Restore.
+- Places: `src/core/contract/topic-color.ts:15`, `src/core/schema/catalog-tables.ts:12` TOPIC_COLOR.
+- Proof: 5218ebc4 explains the negative case. Current inserts let SQLite allocate IDs at `src/features/catalog/core/catalog-names.ts:42`. Since 581dbaf8 Restore requires primary integers ≥ 1 at `src/features/backup/core/restore-cells.ts:41`. One remainder preserves all current colors.
+- Needs a step first: Check existing Topic IDs and remap any nonpositive keys and references, including retained backups.
+
+### H12-8 Matching stored YouTube spellings
+- Kind: unsure
+- What / which older thing it serves: Alternate stored host/path scans and priority for the current spelling then oldest match let a save reuse an older key.
+- Places: `src/core/contract/share-addresses.ts:63` storedAddressPaths, `src/core/kernel/link-naming.ts:22`, `:47`, `:75`, `:85`, `:94`, `:101`, `:130`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98`, `:242`, `src/features/item/core/item-filters.ts:63`, `test/kernel-reads.test.ts:242`, `test/item-list-order.test.ts:122`.
+- Proof: 72853412 explicitly prefers current keys and reuses older spellings, expanded by 2aeca0e7. Tests seed mobile URLs with extra parameters directly. Incoming variants converge at `src/core/contract/links.ts:198` and `src/core/contract/share-addresses.ts:43`. But ITEM_RULE at `src/features/backup/core/restore-rules.ts:92` does not itself enforce canonical plain URLs. An edited current archive may still create this case.
+- Needs a step first: Establish or enforce canonical keys at Restore, resolve existing collisions without losing references, then simplify stored lookup only. Preserve incoming link parsing, short aliases, atomic duplicate checks and budget accounting.
+
+### H12-9 Unversioned bot address rewrites
+- Kind: removal
+- What / which older thing it serves: BOT_ADDRESSES maps /api/items, /api/items/batch and /api/topics for the installed script.
+- Places: `src/http/app.ts:15`–27, `src/targets/node/index.ts:7`, `:22`, `bot/scripts/threadsift.sh:31`–37, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: fc8e5564 and the roadmap identify the exception. The same operations exist under /api/v1. Move check, topics, search, save and bookmarks-send and their fixtures, remove the rewrite and its wiring on both targets and let the normal unmatched route at `src/http/app.ts:48` handle old calls.
+- Needs a step first: Install and verify the updated script and routines on the owner's Bot. Keep unrelated task, install and marker routes.
+
+### H12-10 Tidy masquerading as proposals
+- Kind: removal
+- What / which older thing it serves: kindForBot translates tidy on task reads and webhook sends. The skill also dispatches retired topic_overview, topic_proposals and disagreement_proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `bot/skills/threadsift/SKILL.md:61`, `test/bot-kinds-apply.test.ts:38`, `test/bot-task-route.test.ts:128`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+- Proof: f83b25e0 and ccddf067 retired the old work. Both channels can send the real kind when the skill knows tidy. Replace the old merges payload in the closed-task fixture with current work and keep the 409 test.
+- Needs a step first: Drain or close outstanding tasks and update the live skill and routines together with the Instance.
+
+### H12-11 Release wake by throwaway Digest
+- Kind: removal
+- What / which older thing it serves: A release starts a sample task to make a Bot that checks for updates after work notice a release.
+- Places: `src/features/ai/core/bot-release-wake.ts:26`, `:52`–70, `src/core/compose/tick.ts:45`, `src/features/ai/core/bot-task-start.ts:46`, `src/features/ai/core/ai-task-writes.ts:14`, `src/core/schema/ai-task-tables.ts:7`, `:38`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`, `test/bot-release-wake.test.ts:23`, `test/ai-task-lifecycle.test.ts:287`, `bot/README.md:19`.
+- Proof: The answer is discarded. The script at `bot/scripts/threadsift.sh:958` still needs the wake today. Once ping checks for updates as in `roadmap.md:26`, remove the artificial task, release-only purpose, state and lifecycle branches. Keep Verify samples and normal update checks.
+- Needs a step first: Ship ping handling, verify installed version and an idle update, then drain release tasks and reconcile persisted release rows before H12-1.
+
+### H12-12 Bot supplies the removed summary
+- Kind: removal
+- What / which older thing it serves: The example sends a summary and a test supplies the discontinued field.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/library.test.ts:134`–138, `roadmap.md:27`.
+- Proof: SuppliedDigestSchema at `src/core/contract/digest-schema.ts:27` strips this unknown property. No field arrives for storage. Keep general unknown-key behavior and the test's current trimming and tag assertions.
+- Needs a step first: Update the installed skill with H12-10.
+
+### H12-13 Oversized stored key points
+- Kind: unsure
+- What / which older thing it serves: The old 12 × 1,200 allowance exceeds the fitted Digest's five points of 200 code points each.
+- Places: `src/core/contract/digest-schema.ts:9`–15, `:29`, `:54`, `src/features/backup/core/restore-digest-cells.ts:27`, `:36`, `src/core/contract/digest-text.ts:9`, `src/features/digest/core/fitted-digest.ts:38`.
+- Proof: 71e9f1fc retained old key_points and tolerance for long lists. Current supplied input can also exceed fitted limits and can wait for processing. Only narrow a final stored-row validator if every current write to that particular cell fits first. Keep current input tolerance and fitting.
+- Needs a step first: Distinguish pending from completed rows and verify or convert retained long lists before any tightening.
+
+### H12-14 Daily copy scheduling across layout changes
+- Kind: removal, my choice
+- What / which older thing it serves: A changed layout makes an earlier success or failure stop counting for the current copy schedule.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12`–17, `:35`, `src/features/backup/core/daily-copy.ts:69`–89, `src/features/backup/core/copy-upload.ts:48`, `src/features/backup/core/export-format.ts:137`, `test/daily-copy-races.test.ts:187`, `:205`, `test/daily-copy.test.ts:97`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: #1432 handles future layout transitions. With one build, unchanged bucket and no Restore, a prior copy cannot have another build's layout. Removing just this scheduling distinction loses immediate replacement after upgrades and may carry over failure delays. Keep mismatch refusal, bucket changes and the pre-Restore invalidation marker at `src/core/export-runs/export-state.ts:115` and `src/features/backup/core/daily-copy-status.ts:44`.
+- Needs a step first: Stop overlapping builds and make and verify a new copy after each layout change. Do not treat old copies as restorable.
+
+### H12-15 Named import read after Import removal
+- Kind: unsure
+- What / which older thing it serves: GET /api/imports/{name} survived removal of the Import flow in #1443.
+- Places: `src/features/paste/http/import-route.ts:17`, `src/features/paste/http/batch-routes.ts:41`, `bot/scripts/threadsift.sh:35`–36, `:203`.
+- Proof: The Bot uses a separate X bookmarks marker. But today's batch API still advertises an optional import and outside callers could read that checkpoint. The UI removal alone cannot establish that the read is obsolete.
+- Needs a step first: Confirm the supported external checkpoint workflow and any outstanding imports before retiring this address.
+
+## Looked old but stays
+
+- `test/restore-check-variants.ts:127` uses another release to prove refusal. Keep a mismatched fixture after renumbering.
+- `web/src/settings/restore-text.ts:106` covers general incompatible archives, independently of the pinned recovery guide.
+- `src/features/backup/core/daily-copy-rules.ts:14` prevents a mismatched worker producing a misleading backup during rollout. Preserve refusal separately from H12-14.
+- `src/features/x/core/x-thread.ts:152` still writes moreNode for X. Comment ranking still uses score and `src/features/x/core/x-replies-ranked.ts:136` needs the kept-comment limit.
+- `extension/lib/refusal.ts:41` handles a current unsupported page response from `src/core/contract/supplied-page.ts:34`. Lost origin permission at `extension/lib/access.ts:45` can occur today.
+- `docs/architecture/extension-and-threadsift-bot.md:37` describes why staged skills wait for chat. A current routine cannot save a skill.
+- `bot/skills/threadsift/SKILL.md:140` describes next, still part of the list response. Missing search.close guidance is a current instruction gap.
+
+## Covered
+
+Read all 398 H12 commit messages in order, d1f249d3 through d87f10a4, 14–31 December 2026. Recovered cut batch output in smaller sections. Checked surviving names, forms and behavior in the current schema, migrations, contracts, server and targets, web, Extension, Bot, checks, tests, design material and docs. Followed replacement and removal leads through the d912940c reset, 71e9f1fc Digest rewrite and fdecfec6 search cleanup. Earlier pending-index rollback, reseal, older-version Restore state, generation_files, single_call, declined merge storage and search backfill were already retired.
+
+Some broad searches exceeded output limits and were narrowed by symbol or path. This was static history and source tracing, without an exhaustive line-by-line diff of every refactor or runtime CSS coverage. No live data, installed clients or queues inspected. H12-8, H12-13 and H12-15 remain unresolved.

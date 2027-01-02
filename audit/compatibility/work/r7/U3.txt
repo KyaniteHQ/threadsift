@@ -1,0 +1,582 @@
+### U3-1 Three Bot URL aliases
+- Kind: removal
+- Drop the three exact unversioned path translations and the temporary exception for them.
+- Places: src/http/app.ts:15–27 BOT_ADDRESSES and servedPath, src/targets/node/index.ts:22, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3
+- Proof: The map only rewrites /api/items, /api/items/batch and /api/topics. Commit fc8e5564 moved the routes to /api/v1. Other unversioned routes such as src/features/item/http/note-routes.ts:33 remain live.
+- Needs a step first: Update bot/scripts/threadsift.sh:31–37 and the installed Bot together, verify the five commands and stop old script runs before removing the aliases.
+
+### U3-2 Bot receives proposals for tidy
+- Kind: removal
+- Drop kindForBot on both task delivery paths.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38
+- Proof: The work kind is tidy (src/core/contract/job-contract.ts:7). Only the Bot translation emits proposals. The skill still lists that name and rejects unknown kinds at bot/skills/threadsift/SKILL.md:61–62. See d33f7b97.
+- Needs a step first: Teach and install the tidy skill, finish or reconcile pending old tasks and webhook deliveries, then switch both paths.
+
+### U3-3 Digest dispatched solely to wake an older Bot
+- Kind: removal
+- Retire the release-wake sample task, its release column, purpose branch and abandonment exception when ping can trigger an update.
+- Places: src/features/ai/core/bot-release-wake.ts:24–72, src/features/ai/core/bot-task-start.ts:44, src/core/schema/ai-task-tables.ts:7,29,38, src/core/ai-tasks/ai-task-lifecycle.ts:148, src/core/compose/tick.ts:45
+- Proof: Only a reported release below the expected one triggers this sample. Commit 33db13e8 explains why the installed Bot needs a task. bot/scripts/threadsift.sh:514 exits on ping. Preserve real verification, update delivery tracking, retry and release availability checks.
+- Needs a step first: Follow roadmap.md:26. Verify the installed Bot updates on ping, reconcile outstanding wakes and convert existing rows before narrowing the schema.
+
+### U3-4 Other-version notice on a schema error
+- Kind: removal
+- Remove the version diagnosis and its reload prompt from the invalid-body branch.
+- Places: web/src/base/calls.ts:163–172 parsedBody, web/src/base/version-message.ts:5, web/src/base/text.ts:327
+- Proof: A failed safeParse does not establish a version change. Throwing body.error already rejects malformed data. ModuleUnavailable and reloadPage still handle a missing chunk independently.
+- Needs a step first: Refresh open tabs at cutover.
+
+### U3-5 Special delete refusal for another build
+- Kind: removal
+- Fold the 404 no-route result into ordinary refusal and remove the special silencing and version message. Keep the local block when the session or clock is unavailable.
+- Places: web/src/store/delete-api.ts:51, web/src/store/deletion.ts:16,115, web/src/store/deletions.ts:64–67,146, web/src/store/library-deletions.ts:32
+- Proof: The current guarded route returns 200 even for gone (src/features/item/http/guarded-delete-route.ts:80–83). An upstream 404 must still fail. The other no-route producer is a local preflight failure, which also needs no version diagnosis.
+- Needs a step first: Refresh tabs, allowing pending deletes to settle first.
+
+### U3-6 Device clock substitute after delete preflight
+- Kind: removal
+- Remove only the fallback to calls.now() for Instance time.
+- Places: web/src/store/deletion.ts:72–73, web/src/store/deletions.ts:64–74, web/src/base/instance-clock.ts:4–13
+- Proof: Construction requires a non-null clock. The module offset only changes to another number. Keep the preflight refusal and the independent device-time uses.
+- Needs a step first: none
+
+### U3-7 Daily copy fingerprint for a future build
+- Kind: removal, my choice
+- Remove the layout hash as a scheduling key if desired. Preserve a distinct marker for copies invalidated by Restore and the bucket check.
+- Places: src/features/backup/core/daily-copy-rules.ts:12–17,35, src/features/backup/core/daily-copy.ts:69–89, src/features/backup/core/export-format.ts:137, src/core/export-runs/export-state.ts:115, src/features/backup/core/daily-copy-status.ts:44
+- Proof: For one build the hash is constant. The empty value marks an earlier library. Removing the hash loses immediate rescheduling when exported fields or migrations change and automatic replacement of a pending copy from another layout (docs/architecture/export-backup-and-restore.md:26). Keep the Restore format checks.
+- Needs a step first: Stop overlapping builds, finish or reconcile pending copies, preserve invalidations and force a fresh verified copy after conversion and future format changes.
+
+### U3-8 Daily copy migration fence
+- Kind: unsure
+- The two database-versus-build checks may serve only deploy overlap.
+- Places: src/features/backup/core/daily-copy-rules.ts:14, src/features/backup/core/daily-copy.ts:73, src/features/backup/core/copy-upload.ts:48
+- Proof: Both targets migrate before work (docs/architecture/decisions-and-evidence.md:104). During a rolling deploy the old Worker could start or mark good a copy after a migration. The same predicate refuses a damaged or mismatched ledger. I could not establish an independent fail-closed check for that case.
+- Needs a step first: Stop old consumers and scheduled work before migration. Retain refusal of incompatible storage if no equivalent exists.
+
+### U3-9 Daily copy deletion with no URL
+- Kind: removal
+- Remove the null-URL skip inside the deletion loop.
+- Places: src/features/backup/core/daily-copy.ts:40–61 deleteOwedCopies
+- Proof: inBucket compares substr(copy_url,…) with a place (src/features/backup/core/daily-copy-rules.ts:20–21). NULL never matches. The copy state also implies a URL under migrations/0001_daily_copy.sql:4.
+- Needs a step first: none
+
+### U3-10 Bot report with only some fields null
+- Kind: removal
+- Retire the skillVersion and reportedAt null arms after version was found.
+- Places: src/features/ai/core/bot-install.ts:24–31 stateOf
+- Proof: migrations/0000_library.sql:772 makes all three fields null together. Missing row and no report remain possible.
+- Needs a step first: Verify the report constraint on existing Instances before narrowing the row type.
+
+### U3-11 Scheduled X check already running
+- Kind: removal
+- Remove the running early return inside due.
+- Places: src/features/x/core/x-check-slice.ts:33, src/features/x/core/x-check.ts:27–29
+- Proof: The only production caller returns steppedBatch on that same row before calling due. A database race cannot mutate the fetched object. Keep the outer dispatch.
+- Needs a step first: none
+
+### U3-12 Failed X check without failure details
+- Kind: removal
+- Drop the extra non-null reason test and the endedAt fallback to epoch for failed rows.
+- Places: src/features/x/core/x-check-slice.ts:19,37
+- Proof: migrations/0000_library.sql:896–897 requires both fields for failed. Other states still have nullable fields.
+- Needs a step first: Check existing rows against the current constraints.
+
+### U3-13 X scope with a bound on all posts
+- Kind: removal
+- Drop the second disjunct in inScope.
+- Places: src/features/x/core/x-check-ids.ts:44
+- Proof: EVERY_ID has a null bound. scopeAfter at src/features/x/core/x-check-slice.ts:14–28 carries matching pairs or creates a bounded old slice. For persisted scopes migrations/0000_library.sql:892 makes all equivalent to a null bound.
+- Needs a step first: Verify current slice constraints on saved checks.
+
+### U3-14 Fourth automatic X reader
+- Kind: removal
+- Drop the unknown auto reader exception in autoRoute.
+- Places: src/features/x/core/x-reader.ts:67–75
+- Proof: The local autoReaderOf at src/features/x/core/x-settings.ts:24–32 constructs only Bot, API or null, each already handled. This is separate from checking stored reader preferences.
+- Needs a step first: none
+
+### U3-15 Empty successful X lookup chunk
+- Kind: removal
+- Remove the null cursor fallback after a successful manual chunk.
+- Places: src/features/x/core/x-check-manual.ts:97–110
+- Proof: src/features/x/core/x-check-chunk.ts:51–54 rejects zero-length chunks before success. The caller exits on failure. Cursor initialization and resets still use null.
+- Needs a step first: none
+
+### U3-16 Exactly one X job but no first job
+- Kind: removal
+- Remove the inner null fallback from the single-match case.
+- Places: src/features/x/core/x-check-wire.ts:136–138
+- Proof: Array.filter creates a dense array of parsed jobs. Its first element exists when length is one. Retain null for zero or multiple matches.
+- Needs a step first: none
+
+### U3-17 Retry delay substitutes
+- Kind: removal
+- Remove the zero fallback for retryDelayMs(0) and the inner fallback for unavailable X verification.
+- Places: src/core/jobs/job-engine.ts:140, src/features/x/core/x-verify-job.ts:39–44
+- Proof: Index zero is 30000 (src/core/contract/job-contract.ts:52). isLastAttempt is exactly the missing-delay test (src/core/jobs/job-retry.ts:9–14), and the previous branch exits in that case. Keep immediate continuation when available.
+- Needs a step first: none
+
+### U3-18 Extension manifest content script origins
+- Kind: removal
+- Retire the content_scripts and missing matches branch of requiredOrigins.
+- Places: extension/lib/access.ts:12–22, extension/wxt.config.ts:46–57
+- Proof: There is no content-script entrypoint. Capture is injected on demand at extension/lib/save.ts:32–37. WXT adds manifest scripts for content-script entries only (installed internal/manifest.mjs:180–199). Keep host_permissions because WXT serve adds the dev host at lines 236–244.
+- Needs a step first: Update the installed Extension and allow prior background work to finish.
+
+### U3-19 Extension save refusal combinations
+- Kind: unsure
+- The 400-only mapper explicitly lists unknown-token, too-large and unsupported-reddit as failed. They could use generic unrecognized refusal handling.
+- Places: extension/lib/refusal.ts:31–44, extension/lib/save.ts:55–66, extension/lib/save-request.ts:37, src/features/paste/core/paste-refusal.ts:132–133,158–159
+- Proof: The Extension skips page capture for Reddit and normally gets 401 for unknown-token and 413 for too-large. The mapper also covers untrusted responses, and the explicit cases enforce exhaustiveness. I could not rule out a different response from an intermediary or a redirected page.
+- Needs a step first: Keep a generic failed result for all unexpected input.
+
+### U3-20 Empty SQL conjunctions in Digest work
+- Kind: removal
+- Remove the constant SQL alternatives after these and/or expressions. Preserve all predicates.
+- Places: src/core/digest-state/digest-opening.ts:19,35,45,65,69,73,77,85, src/core/digest-state/digest-source.ts:11, src/core/digest-state/digest-marker.ts:65,79,86, src/core/digest-state/digest-stored.ts:32,77, src/core/digest-state/digest-sweep.ts:31, src/features/digest/core/digest-retry.ts:61, src/features/related/core/related-after-digest.ts:23
+- Proof: Drizzle 0.45.4 (package.json:42, installed sql/expressions/conditions.js:26–51) returns undefined only if every argument is undefined. Each call includes a concrete SQL expression, even with no provider or no matching rows.
+- Needs a step first: none
+
+### U3-21 Empty SQL conjunctions in AI tasks and job ownership
+- Kind: removal
+- Remove only the fallback after and, including weaker repeated predicates.
+- Places: src/features/ai/core/ai-kind.ts:29, src/features/ai/core/ai-kind-model.ts:60, src/features/ai/core/bot-task-kind.ts:53, src/features/ai/core/bot-task-start.ts:92, src/features/ai/core/bot-task-rows.ts:96, src/core/jobs/job-finish.ts:44
+- Proof: Each call has at least one concrete operand such as languageHolds, cap or holding (src/features/ai/core/ai-settings-revision.ts:17, src/features/ai/core/bot-task-start.ts:64, src/core/jobs/job-rows.ts:72). Drizzle only returns undefined for zero defined operands.
+- Needs a step first: none
+
+### U3-22 Empty SQL conjunctions in backup and source jobs
+- Kind: removal
+- Drop the second expressions after and.
+- Places: src/features/backup/core/export-checkpoint.ts:14,39, src/features/backup/core/restore-job.ts:83,100, src/features/github/core/github-cooldown.ts:19, src/features/x/core/x-owed-reads.ts:22
+- Proof: Each has a fixed eq, exists or holding operand. No data changes the operand count. Keep the variable parent list in src/features/backup/core/restore-rows.ts:62 because tables can have no parents.
+- Needs a step first: none
+
+### U3-23 Missing count rows
+- Kind: removal
+- Remove the optional row and fallback values for ungrouped counts.
+- Places: src/features/item/core/highlights-page.ts:200–201, src/features/item/core/item-filters.ts:240–241, src/features/x/core/x-check-ids.ts:71, src/features/backup/core/export-pages.ts:265, src/core/kernel/guards.ts:54
+- Proof: SQLite returns one row even on empty input. See entryTotals at highlights-page.ts:73, totals at item-filters.ts:174, storedPostCount at x-check-ids.ts:66, unfinishedItems at export-pages.ts:256 and guardHolds at guards.ts:48. Keep zero counts, the actual ok comparison, provider existence test and grouped facet defaults.
+- Needs a step first: none
+
+### U3-24 Missing maximum change row
+- Kind: removal
+- Remove the JavaScript fallback to from.
+- Places: src/features/backup/core/export-changes.ts:33–38 lastChange
+- Proof: Ungrouped max returns one row. SQL coalesce already handles an empty change log.
+- Needs a step first: none
+
+### U3-25 Missing singleton reads
+- Kind: removal
+- Remove optional access to the result of unfiltered SELECT FROM (SELECT 1) and the fabricated defaults.
+- Places: src/core/compose/guarded-delete.ts:58,63, src/features/backup/core/restore-state.ts:42–44, src/features/item/core/stored-x-replies.ts:43–45, src/features/catalog/core/catalog.ts:36,48, src/features/x/core/x-reader.ts:55–57
+- Proof: Each outer query returns exactly one row. The counts, json_array and catalogVersion (catalog.ts:54–58) have defined values on empty input. A failed query throws. Keep the signed-out and library-empty decisions.
+- Needs a step first: none
+
+### U3-26 Missing migration result row
+- Kind: removal
+- Drop the optional row access and null substitution around the migration read.
+- Places: src/features/backup/core/export-format.ts:163–164,200, src/features/backup/core/restore-job.ts:45–58
+- Proof: The outer FROM (SELECT 1) guarantees one row. Its name can itself be null if the ledger is empty. Preserve that value and the refusal at src/features/backup/core/restore-check.ts:52.
+- Needs a step first: none
+
+### U3-27 Change sequence with no steps
+- Kind: removal
+- Drop both empty-array defaults for first in sequence.
+- Places: src/core/library-hold/change.ts:70–76
+- Proof: All ten production calls pass named steps. Nine use nonempty object literals and src/features/item/core/pasted-item.ts:59 uses queuedSteps, which returns named steps at line 108. An empty set of writes within a step still leaves a first step.
+- Needs a step first: none
+
+### U3-28 Queued group missing a URL
+- Kind: removal
+- Remove the empty string alternative for normalizedUrls[at].
+- Places: src/features/item/core/pasted-item.ts:55–63,80–82
+- Proof: Both lists map the same group. eachOf preserves order and length (src/core/library-hold/change.ts:60–66). groupWithinBudget only adds a write (src/features/access/core/agent-token-budget.ts:114–121). An absent Item in byUrl is separate.
+- Needs a step first: none
+
+### U3-29 Planner asked for an unselected ID
+- Kind: removal
+- Drop group === undefined from the reason for planAlone.
+- Places: src/features/item-note/core/plan-source.ts:158–167,190–200
+- Proof: Both callers take IDs from the same sized list that built groupOf (src/features/backup/core/export-items.ts:280–290 and src/features/backup/core/export-change-files.ts:113–119). An Item deleted meanwhile still has a group. Keep asked.has for rereads after missing files.
+- Needs a step first: none
+
+### U3-30 Planner reused after a thrown read
+- Kind: removal
+- Remove the catch that conditionally clears held and rethrows, including its optional access.
+- Places: src/features/item-note/core/plan-source.ts:171–181, test/item-planner.test.ts:50–65
+- Proof: Both Export loops await each plan serially (src/features/backup/core/export-items.ts:237, src/features/backup/core/export-change-files.ts:78). A throw exits the loop and loses the planner. src/core/kernel/read-again.ts:5–7 retries only returned misses. A new job builds a new planner. Only the test reuses it after rejection.
+- Needs a step first: none
+
+### U3-31 Half-present stored Digest
+- Kind: removal
+- Remove the second null check in the Item Note plan.
+- Places: src/features/item-note/core/plan-source.ts:44–50,100
+- Proof: Both fields come from the same left join and are NOT NULL in src/core/schema/digest-tables.ts:35–38. A missed join nulls both. Retain the no-Digest branch.
+- Needs a step first: Check the existing Digest columns satisfy the current schema.
+
+### U3-32 Missing cleanup cursor on a full page
+- Kind: removal
+- Drop the last-element optional access and null alternative within the full-page branch.
+- Places: src/core/stored-files/item-file-objects.ts:195
+- Proof: The limit is 100 (src/core/compose/file-cleanup.ts:20,80–84 through src/core/stored-files/file-removal.ts:57). A full page contains a last ID even if every row is filtered out afterward. Keep null on short pages.
+- Needs a step first: none
+
+### U3-33 Null key in logged images
+- Kind: removal
+- Remove the null-key exclusion after the join.
+- Places: src/features/backup/core/export-change-files.ts:35–49 loggedImages
+- Proof: SQL equality to json_extract in the inner join cannot match a null media.fileKey. Keep the missing log case for unchanged images.
+- Needs a step first: none
+
+### U3-34 Missing Export stream name
+- Kind: removal
+- Drop the four empty string substitutions for indexed streams.
+- Places: src/features/backup/core/export-slice.ts:50,78,95,212
+- Proof: streamPosition at lines 55–62 maps the initial sentinel to zero and rejects unknown streams. STREAMS ends in Item files and changes (src/features/backup/core/export-records.ts:42–47). fill advances by one and stops at changes, and only earlier positions reach unfinishedSlice at line 242. Keep the initial sentinel.
+- Needs a step first: none
+
+### U3-35 Empty Export read-ahead request
+- Kind: removal
+- Remove the first === undefined exit and substitute pages[at] directly for the empty page fallback.
+- Places: src/features/backup/core/export-pages.ts:217–224 firstPages
+- Proof: The sole caller slices at least one table before ITEM_FILES, with TABLES_AHEAD = 12 (src/features/backup/core/export-slice.ts:25,83–85,159). A successful batch has one result per query. Individual pages can still be empty.
+- Needs a step first: none
+
+### U3-36 Missing row for an encoded line
+- Kind: removal
+- Remove the empty object fallback inside takenFrom.
+- Places: src/features/backup/core/export-record-files.ts:36–43
+- Proof: lines is a direct map of rows and the second map uses the same indices. Keep refusal checks on actual records.
+- Needs a step first: none
+
+### U3-37 Single changed column with no comparison
+- Kind: removal
+- Drop the empty SQL string fallback.
+- Places: src/features/backup/core/library-change-triggers.ts:47–50 moved
+- Proof: differs maps column names to strings. The index is accessed only at length one.
+- Needs a step first: none
+
+### U3-38 Restore registry missing its own table
+- Kind: removal
+- Remove parents[name] fallback and unknown-spec alternatives for names drawn from RESTORE_ORDER.
+- Places: src/features/backup/core/restore-registry.ts:162,174–199, src/features/backup/core/restore-undo.ts:15–24, src/features/backup/core/restore-changes.ts:164–167 LIMITED_TABLES
+- Proof: The traversal starts with keys of parents generated from specs and recurses only on own keys. Thus each ordered name has a parent list and a spec, including an empty rebuiltInto list. Keep unknown-name checks on uploaded manifests. The same applies to names from RESTORE_TABLES. Keep null for tables without a per-item maximum.
+- Needs a step first: none
+
+### U3-39 No table to examine for undo
+- Kind: removal
+- Drop the empty-query-list early return and the missing batch slot fallback.
+- Places: src/features/backup/core/restore-undo.ts:28–40 nextTable
+- Proof: UNDO_TABLES includes every registered backup table in reverse order, even with no dependents. Each query produces a result array. Empty arrays for tables already cleared and the final null when none have rows remain live.
+- Needs a step first: none
+
+### U3-40 Missing foreign-key column by position
+- Kind: removal
+- Drop the substitute child name for parentColumns[at].
+- Places: src/features/backup/core/restore-rows.ts:50–55, src/features/backup/core/restore-registry.ts:140–147
+- Proof: The paired lists come from the two sides of one declared foreign key, which have equal arity. Uploaded rows cannot change the schema mapping.
+- Needs a step first: none
+
+### U3-41 Missing list during Restore batching
+- Kind: removal
+- Remove optional push in boundLists.
+- Places: src/features/backup/core/restore-changes.ts:74–87
+- Proof: bytes begins at the bind limit and size includes one extra byte. The first iteration always pushes a list and none is removed.
+- Needs a step first: none
+
+### U3-42 Missing table after a positive row test
+- Kind: removal
+- Drop the inner optional table lookup and zero fallback.
+- Places: src/features/backup/core/restore-record-entries.ts:23,43 starts
+- Proof: holdsRows can be true only for an existing table with positive rows. The manifest schema requires its files array. Keep the outer false case.
+- Needs a step first: none
+
+### U3-43 Missing final owner in an anchoring group
+- Kind: removal
+- Remove the previous-ID fallback within the loop.
+- Places: src/features/backup/core/restore-highlights.ts:52–67
+- Proof: from is strictly below owners.length and the slice width is eight (src/core/contract/restore-contract.ts:81). Every iterated group contains at least one owner.
+- Needs a step first: none
+
+### U3-44 Missing current Restore after working succeeds
+- Kind: removal
+- Remove optional chaining on current.phase in both checks.
+- Places: src/features/backup/core/restore-unit.ts:23–24,53,145
+- Proof: working(null) returns false. Both short-circuit conditions reach phase only for an existing running or cancelling row. Preserve all rereads and stale checks.
+- Needs a step first: none
+
+### U3-45 ZIP root and changed file placeholders
+- Kind: removal
+- Remove the inner empty segment alternative and the missing key capture alternative.
+- Places: src/features/backup/core/zip-directory.ts:237, src/features/backup/core/export-format.ts:108–116
+- Proof: A string containing a slash splits into at least two elements and segmentsOf pops at most one (zip-directory.ts:86–91). CHANGED_FILE requires key on every match. Keep unmatched paths and invalid ZIP refusals.
+- Needs a step first: none
+
+### U3-46 CRC zero substitutes
+- Kind: removal
+- Remove the four nullish byte or table defaults.
+- Places: src/features/backup/core/crc32.ts:24,26,34,57
+- Proof: The typed tables have 256 and 2048 slots. Initialization reads an earlier slot and a masked byte. Lane calls use 0 through 7 and an eight-bit offset. The tail loop is bounded by bytes.length.
+- Needs a step first: none
+
+### U3-47 Empty page despite an extra result
+- Kind: removal
+- Remove the missing last row guard after truncating an overfull page.
+- Places: src/core/contract/paging.ts:12–15 pageTail
+- Proof: All callers pass PAGE_SIZE = 50 (src/features/catalog/core/topic-list.ts:16, src/features/item/core/item-selection.ts:141, src/features/item/core/highlights-page.ts:172). If slicing shortened the result there are exactly 50 objects in it.
+- Needs a step first: none
+
+### U3-48 Missing edit-distance cells
+- Kind: removal
+- Drop the five zero alternatives in errorsBetween.
+- Places: src/features/item/core/search-near.ts:36–50
+- Proof: The first row has held.length + 1 entries. Each subsequent row begins with a cell and appends one per held character. The swap is guarded by positive row and column. Even an empty input leaves a final cell.
+- Needs a step first: none
+
+### U3-49 Missing spelling candidate inputs
+- Kind: removal
+- Remove first and second character defaults, near[0] optional access, missing candidates[at] substitute and optional access on looked[0].
+- Places: src/features/item/core/search-near.ts:66,79,109,128
+- Proof: errorsAllowed at lines 20–25 and the filter at line 120 require at least four code points. A nonempty slice is required to invoke flatMap. Each term has one batch query. looked maps terms and the final check requires one term.
+- Needs a step first: none
+
+### U3-50 Unmatched searchable prefix
+- Kind: removal
+- Remove the null match and missing capture defaults for WORD_REST.
+- Places: src/features/item/core/search-chunks.ts:10,38
+- Proof: The anchored expression uses zero or more characters. It matches even an empty prefix and supplies element zero.
+- Needs a step first: none
+
+### U3-51 Missing recent word inside every
+- Kind: removal
+- Remove the optional access on recent[first + index] and key in the match callback.
+- Places: src/core/contract/search-marks.ts:20–27
+- Proof: The negative offset exits first. Every index visited lies within the dense recent window. Preserve handling for a sought term with zero words after the callback.
+- Needs a step first: none
+
+### U3-52 Missing sole best Highlight score
+- Kind: removal
+- Drop first !== undefined when top.length is one.
+- Places: src/core/contract/highlight-anchor.ts:76–82
+- Proof: top is a filter of objects created from occurrence positions. A single result is necessarily an object. Keep the tie resolution.
+- Needs a step first: none
+
+### U3-53 No match for the exact shortening width
+- Kind: removal
+- Drop the trailing empty array and kept = text alternatives.
+- Places: src/core/contract/shortened.ts:4–9
+- Proof: The first anchored dot-all Unicode test already accepted every string up to the requested width. The exact-width prefix therefore exists. Keep the first attempt at a word boundary. Callers use positive limits (src/core/contract/cover-text.ts:21, src/core/contract/search-marks.ts:95, src/core/kernel/article.ts:71,139).
+- Needs a step first: none
+
+### U3-54 Missing code point within a character
+- Kind: removal
+- Drop zero alternatives on character codes in bounded loops.
+- Places: src/core/contract/gfm-markdown.ts:72, src/features/item/core/cover-excerpt.ts:51, web/src/reader/tag-hue.ts:10
+- Proof: Array.from and string iteration yield nonempty characters. windowEnd checks end < source.length. Keep the general startsPair fallback because limitCut can inspect beyond shortened text at src/features/item/core/search-chunks.ts:14,41.
+- Needs a step first: none
+
+### U3-55 Missing first split field
+- Kind: removal
+- Remove the empty initial field defaults for mediaType, head, text, type, first and before. Both CIDR pieces and both CLI message pieces are guaranteed.
+- Places: src/core/contract/body-text.ts:5, src/core/contract/addresses.ts:56,76, src/features/item/core/image-download.ts:62, src/features/item/core/cover-excerpt.ts:100, web/src/base/messages.ts:27, web/src/settings/ai-text.ts:153
+- Proof: The delimiters never match an empty string, so even empty input yields a first field (src/core/contract/format.ts:24). Every block literal at addresses.ts:94–117 includes a slash and both signedOut strings at ai-text.ts:132–144 include {command}. Keep the ordinary message after default.
+- Needs a step first: none
+
+### U3-56 Reddit and GitHub path placeholders
+- Kind: removal
+- Drop the first segment fallback under at === 2 and the owner and repo defaults in repositoryRootPath.
+- Places: src/core/contract/links.ts:135,194
+- Proof: indexOf found comments at index two of a split path. The sole call at lines 219–220 requires exactly two segments. Keep the earlier githubKind defaults because it receives short paths.
+- Needs a step first: none
+
+### U3-57 Missing CSV captures and bookmark entities
+- Kind: removal
+- Remove the absent groups arm after a CSV match, final empty cell alternative, missing captured address alternative and unmapped entity alternative.
+- Places: src/core/contract/import-list.ts:45–49,96–97
+- Proof: CSV_FIELD at line 17 always participates through either quoted or bare. BOOKMARK requires address. ESCAPED at line 23 matches exactly the five PLAIN keys at lines 25–31. Preserve genuine missing-column handling for short input records.
+- Needs a step first: none
+
+### U3-58 Absent named capture object on match
+- Kind: removal
+- Remove only the extra optional access on groups after a successful match.
+- Places: src/core/contract/body-text.ts:15, src/core/contract/addresses.ts:29, src/core/contract/article-embed-links.ts:16,22, src/features/backup/core/export-format.ts:125, src/features/reddit/core/oembed-details.ts:24, src/features/x/core/x-oembed.ts:80, src/features/x/core/x-paragraph.ts:119, web/src/reader/official-box.ts:53
+- Proof: Each pattern declares named captures. A match always provides the groups object. Preserve failed exec handling and the optional value of single in WEIGHTED_TOKEN at x-paragraph.ts:18.
+- Needs a step first: none
+
+### U3-59 Missing X oEmbed token after length check
+- Kind: removal
+- Remove token === undefined in marked.
+- Places: src/features/x/core/x-oembed.ts:120–121,139–148
+- Proof: The tokens are a dense matchAll spread. Both modes reject fewer tokens than anchors before iteration. The separate resolutionsNeeded function can have fewer tokens.
+- Needs a step first: none
+
+### U3-60 Uninitialized Markdown extensions after GFM
+- Kind: removal
+- Drop the empty-array initialization in remarkParserLimits.
+- Places: src/core/contract/gfm-markdown.ts:105,123
+- Proof: The private plugin follows remarkGfm in the plugin list. Installed remark-gfm/lib/index.js:31–38 initializes the same processor data and pushes its extension first.
+- Needs a step first: none
+
+### U3-61 OpenAPI generated document defaults
+- Kind: removal
+- Drop the nullish content alternative inside the positive content test, the missing pattern capture default, the second paths fallback and missing methods alternative.
+- Places: src/http/served-document.ts:29,56,97,108
+- Proof: Response content when present is populated by the route builders (src/http/openapi.ts:30, src/http/derived-refusals.ts:131–149). JSON_PATTERNS at line 14 has a mandatory first capture. Lines 87–89 assign a concrete filtered map of generated path objects before demo iteration. Preserve absent HTTP operations.
+- Needs a step first: none
+
+### U3-62 OpenAPI with no pattern sources
+- Kind: unsure
+- The no-pattern early return appears unused for the registered application.
+- Places: src/http/served-document.ts:124, src/http/app.ts:41
+- Proof: The only app caller has patterned schemas such as src/core/contract/import-contract.ts:11–18. I did not verify both generated registries at runtime to establish whether their JSON conversion always exposes at least one pattern.
+- Needs a step first: Verify sourcesOf on the production route set for both targets before removal.
+
+### U3-63 Missing random word
+- Kind: removal
+- Remove the zero initializer on random.
+- Places: web/src/look/look-storage.ts:84 choiceAfter
+- Proof: getRandomValues returns the same one-element Uint32Array or throws. Zero remains a valid random result.
+- Needs a step first: none
+
+### U3-64 Missing breakpoint by index
+- Kind: removal
+- Remove the zero fallback in bandsOf.
+- Places: web/src/app/bands.ts:9–18
+- Proof: readBreakpoints maps the same five BANDS, returning a complete list or null. The outer null case still handles unavailable CSS.
+- Needs a step first: none
+
+### U3-65 Byte unit beyond the list
+- Kind: removal
+- Drop the B fallback in scaled.
+- Places: web/src/settings/export-text.ts:93–100
+- Proof: byteLabel starts at zero and recursion increments only below the last index. Larger values stay in TB.
+- Needs a step first: none
+
+### U3-66 Missing heading or section in nonempty lists
+- Kind: removal
+- Drop the optional index in sameHeadings and the first-section substitute at the end of the scroller.
+- Places: web/src/reader/use-post-text-root.ts:16–19, web/src/reader/use-section-in-view.ts:31–36
+- Proof: sameHeadings compares equal-length arrays of headings. sectionAt has already returned for an absent first section. Keep the findLast fallback when no section crosses the reading line.
+- Needs a step first: none
+
+### U3-67 Comment tree indices outside the node array
+- Kind: removal
+- Remove the skip, missing-node optional accesses and final missing-node branch. Keep nullable parent handling.
+- Places: web/src/reader/use-comment-pages.ts:21–23,54–61,70,83–84
+- Proof: Pages start at zero and are extended with pageOf at lines 95–112. The loop bounds each page by nodes.length. Ancestor, child and sibling indices come only from the same dense array's index maps.
+- Needs a step first: none
+
+### U3-68 Missing Highlight edges and current sibling
+- Kind: removal
+- Remove edges[at] zero fallback and optional access on the current sibling.
+- Places: web/src/reader/highlight-marks.ts:76–81,103–104,145–152
+- Proof: The edge index comes from edges.slice(1). The sibling index belongs to the current flatMap callback. Keep adjacent sibling checks and optional text values.
+- Needs a step first: none
+
+### U3-69 Missing final cached page after positive length match
+- Kind: removal
+- Remove only the optional access after loaded.at(-1).
+- Places: web/src/store/queries.ts:100–110
+- Proof: Page numbers begin at zero and advance by page count. The equality forces a positive loaded length. The page itself may have zero Items, so its final Item remains optional.
+- Needs a step first: none
+
+### U3-70 Old-style pending look key
+- Kind: unsure
+- The parser accepts a missing operation suffix as an empty operation.
+- Places: web/src/look/look-storage.ts:73–90, web/src/look/look-queue.ts:122,138
+- Proof: nameOf always emits a dot and operation. The storedChoices scan at look-storage.ts:95–99 requires the dot, but a storage event reaches choiceNamed directly. I found no evidence that earlier builds wrote bare setting keys. A malformed external key could reach this path.
+- Needs a step first: Check existing pending preferences and preserve any unsent choices. Reject malformed keys if this fallback goes.
+
+### U3-71 Deferred Restore phase or absent guard
+- Kind: removal
+- Narrow phase results before goesOn and savedUnit. Drop the deferredUntil alternative and optional precondition access there.
+- Places: src/features/backup/core/restore-job.ts:65–69,83,115–126, src/features/backup/core/restore-phase.ts:34–51
+- Proof: All phase paths use stepped, ended or snapshot results with a precondition and no deferral (src/features/backup/core/restore-unit.ts:81–116,135–149, src/features/backup/core/restore-undo.ts:48–72, src/features/backup/core/restore-files.ts:82–99). The separate handedOver result never enters savedUnit. Preserve terminal results without continuation and other jobs’ deferrals.
+- Needs a step first: none
+
+### U3-72 Failed ZIP cache reuse
+- Kind: removal
+- Drop the catch that evicts a rejected release from held.
+- Places: src/features/backup/core/restore-check-unit.ts:54–67 openedZip
+- Proof: The only consumers await the promise at lines 76 and 112. Failure throws or ends the run at lines 93,116–118,151. Units run sequentially and only continue on a continuation, so the same cache never gets another read after rejection. A new attempt creates its own cache (src/features/backup/core/restore-job.ts:115–139). Keep the refusal handlers.
+- Needs a step first: none
+
+### U3-73 Migration change within a ZIP read
+- Kind: unsure
+- The migration comparison on cache hits could serve overlap between builds.
+- Places: src/features/backup/core/restore-check-unit.ts:55 releaseFor, src/features/backup/core/restore-job.ts:45–58,74–91
+- Proof: Each unit rereads the ledger within one attempt. Switching builds could cause a cached release to be reused against different storage. A damaged ledger changing during the attempt could also require revalidation. Keep the actual release mismatch refusal.
+- Needs a step first: Stop Restore processing during migrations and verify how ledger damage is detected before dropping the key.
+
+### U3-74 Negative elapsed time in Restore
+- Kind: unsure
+- The two backward-clock branches may be unreachable.
+- Places: src/features/backup/core/restore-unit.ts:42–51 unitFence, src/core/contract/deadline.ts:7
+- Proof: The start and samples use performance.now within one attempt. A frozen clock yields zero. I could not establish monotonicity across Worker I/O on every supported runtime. Keep the upper bound on read duration.
+- Needs a step first: none
+
+### U3-75 Empty packaged journal
+- Kind: removal
+- Drop the optional access on the last journal entry.
+- Places: src/features/backup/core/daily-copy-rules.ts:4,12 NEWEST_MIGRATION
+- Proof: The imported migrations/meta/_journal.json:1 is a fixed nonempty build input. An empty database does not empty this array. A new baseline still has an entry.
+- Needs a step first: none
+
+### U3-76 Missing required file key captures
+- Kind: removal
+- Drop the missing-name check after folder matched, missing owner and name after root matched, and optional groups access after a successful prefix match.
+- Places: src/core/contract/file-keys.ts:103 finalKeyOf,178 storeKeyOf,287 requireFilePrefix
+- Proof: The patterns at lines 49–63 and 82 capture those components together. No failed match passes the root or folder guard. Keep malformed input rejection and the optional owner on prefixes.
+- Needs a step first: none
+
+### U3-77 Node truncated page without a last key
+- Kind: removal
+- Drop the inner null substitute in list.
+- Places: src/targets/node/file-store.ts:283–287
+- Proof: The kernel requires a positive limit (src/core/kernel/file-store.ts:58, src/core/contract/file-keys.ts:290). When after.length exceeds that limit, slicing the dense key array yields at least one key. Keep null at the end of listing.
+- Needs a step first: none
+
+### U3-78 Truncated bucket listing without a cursor
+- Kind: removal
+- Keep the platform’s discriminated listing type and remove the null substitute for a truncated page.
+- Places: src/targets/worker/file-store.ts:10–14,62 BucketListing, src/targets/worker/ports.ts:29
+- Proof: FILES is R2. The installed @cloudflare/workers-types/index.d.ts:2510–2521 requires a string cursor when truncated is true. Null still represents a finished listing. A malformed response should fail rather than silently finish.
+- Needs a step first: none
+
+### U3-79 Absent entries on an enumerated interface
+- Kind: removal
+- Drop entries?.map and the empty-array substitute for a present key.
+- Places: src/targets/node/network.ts:35
+- Proof: Node 26.15.1’s built-in os.networkInterfaces constructs arrays for all present keys. An empty interface map produces zero Object.values iterations. This does not change OS error handling.
+- Needs a step first: none
+
+### U3-80 Client response without status
+- Kind: removal
+- Remove the zero substitute on response.statusCode.
+- Places: src/targets/node/network.ts:122
+- Proof: Node 26.15.1 internal/http/common assigns incoming.statusCode during response parsing before internal/http/client emits response. A parser error takes the error path. Preserve the handling of actual numeric statuses.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/features/paste/core/open-link.ts:183,191 checks a flag changed by the network callback even though the compiler sees a constant.
+- src/targets/node/page-reader.ts:86–88 and web/src/data/reset-retry.ts:50–52 can see cancellation during an await.
+- extension/lib/save-port.ts:46,55 handles a popup disconnect during the save.
+- src/features/backup/core/restore-check.ts:50–56 and src/features/backup/core/restore-check-unit.ts:32–39 reject incompatible or corrupt uploads. A user can upload either today.
+- web/src/data/entered-library.ts:41 and web/src/look/look-queue.ts:212 can lack navigator.locks over insecure LAN HTTP.
+- extension/lib/access.ts:13 can see development host permissions added by WXT serve (installed internal/manifest.mjs:236–244).
+- extension/lib/refusal.ts:55 still needs the delete scope for replacing a page (src/features/paste/core/page-save.ts:85, src/features/paste/core/paste-refusal.ts:129–130).
+- src/core/contract/import-contract.ts:25–38 and src/features/paste/core/import-cursor.ts:30 distinguish insert, unconditional upsert and conditional update by a current API agent.
+- src/features/ai/core/bot-install.ts:36–46 handles a pending installation, a Bot ahead of the Instance and a pending skill update during normal release management.
+- Exhaustiveness assertions and generic rejection of malformed inputs do not supply a second behavior.
+
+## Covered
+
+At d87f10a4 I used the TypeScript 7.1.2 synchronous compiler API with strict checking and the root and Extension tsconfigs in a disposable copy. The inventory matched the complete source file list in scope, 693 in src, 495 in web/src and 30 in extension. I found no additional JavaScript sources in those roots.
+
+I enumerated 4,905 conditional or loop sites (including one unconditional loop), 5,390 comparisons, 954 &&, 724 ||, one ||=, 642 negations, 698 optional chains, 830 nullish coalesces, 13 nullish assignments and 134 binding defaults. The overlapping inventories also included 6,618 returns, 111 catch clauses, 44 calls ending in .catch including schema catches, 236 throws, 32 predicate or assertion signatures, 6,137 union constituents including utility types, 113 switches, 576 cases and 113 default clauses. I grouped 22,707 literal occurrences including imports by syntax context and searched for isolated values.
+
+I checked compiler narrowing against producers and callers by feature, including Bot and API transitions, X jobs, paste and Extension saves, database queries, Export and Restore, search, parsers, web state and target adapters. I used local tests as source evidence, history and installed implementations. No product tests ran. The first compiler invocation failed at disposal after emitting the inventory. The corrected run exited successfully. I resolved initial path misses for WXT, parsed JSON, bands and callback credentials.
+
+The inventory is complete for those syntax categories. Manual settlement is partial. I have not independently proved reachability for every condition and early return across functions, every callback and exception path or every union, status and error value through serialization and external consumers. Literal frequency alone cannot settle those cases.

@@ -1,0 +1,123 @@
+# H02: history slice 9a49daae … 4b58abf1 (74 commits), against d87f10a4
+
+### H02-1 Lookup of Items stored under another spelling of a YouTube address
+- Kind: removal (fix one address rule in the same change, see Proof)
+- What / which older thing it serves: a search over `items` for rows whose key today's `parseLink` would write differently, and a choice of the oldest of them. It came with 72853412 (#899) for keys written by earlier address rules; d912940c narrowed it to YouTube.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses` (the `paths`/`candidates` part and the re-parse in `found`), `:85` `addressesOf`, `:94` `storedLink`, `:101` `namingOf`, `:130` `firstStored`, `Naming.addresses`; callers `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; test `test/kernel-reads.test.ts` "the Item that an address names".
+- Proof: every key is written from `parseLink`, so a second spelling can exist today only where `parseLink` changes its own output. 1.58 million generated addresses without a `?` inside the query gave none. With one there are cases, only on YouTube hosts: `https://youtube.com/watch?t=1&??v=abc123` is stored as `https://youtube.com/watch??v=abc123`, which parses again to `watch?v=abc123`. The cause is `youtubeAddress` (`share-addresses.ts:43`): assigning `url.search` drops one leading `?`. In a copy, assigning `` `?${kept}` `` (or `""` when nothing is kept) instead gave 0 unstable of 700,000 such addresses, against 34,831 before. With that fix only older rows need the lookup.
+- What changes: without the fix, such a malformed address and the clean one could become two Items. With the fix, a few of these malformed addresses are no longer recognised as the video.
+- Stays: the exact lookup (`among(items.normalizedUrl, keys)`), the short link branch (`kind: "alias"`), `aliasedItemsRead`.
+- Needs a step first: yes. Find every stored address key (`items.normalized_url`, and the keys of `item_aliases` and the waiting links) that differs from `parseLink` of itself and rewrite it. Where two Items end on one key, decide by hand which stays, so that no Note or Highlight is lost.
+
+### H02-2 `spellingOf` distrusts the stored addresses
+- Kind: removal
+- What / which older thing it serves: `URL.canParse(originalUrl)` allows for an original address that is no URL, and the second `parseLink(normalizedUrl)` allows for a key stored under an older rule.
+- Places: `src/core/contract/link-place.ts:13-14`.
+- Proof: `original_url` is only written from a validated link, and `communityOf` (`link-place.ts:31`) already calls `new URL(originalUrl)` without a guard. After H02-1 a stored key equals `parseLink` of itself, so `parseLink(originalUrl).normalizedUrl === normalizedUrl` says the same. The comparison itself stays: an Item opened through a short link or a redirect has an original address that names something else.
+- Needs a step first: the one of H02-1, for the second part. The `canParse` part: none for rows of today's build; check once that every stored `items.original_url` parses.
+
+### H02-3 `CommentId` accepts letters and lower-cases them
+- Kind: removal
+- What / which older thing it serves: Reddit's base-36 comment ids (0495dfcb, c41ba5df). X reply ids are digits.
+- Places: `src/core/contract/comment-id.ts:5-9`; users `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`.
+- Proof: stored comments come only from X, whose ids pass `StatusIdSchema` (`src/core/contract/x-wire.ts:11`, digits). Comments of Reddit were removed by 1a54df54. A digits-only rule is enough and `.toLowerCase()` changes nothing. A mistyped id is then refused instead of matching nothing.
+- Needs a step first: yes. `migrations/0002_one_digest.sql:149` kept the owner's Highlights on Reddit comments, marked `gone`, so their `comment_id` may still hold letters, and the Item's Highlights would then fail to parse. Decide what becomes of these rows first. Also check stored Digests for such ids.
+
+### H02-4 Comment drawing for a Source other than X
+- Kind: removal
+- What / which older thing it serves: the author line of a Reddit comment (`u/name`).
+- Places: `web/src/reader/KeptComment.tsx:89-112` (`source` prop, `source === "x"`, `source !== "x"`, `cm-author`, the `handleOf` import); the `source` prop through `web/src/reader/Comments.tsx:28-161`; `web/src/reader/reader.css:534` `.cm-author`; the `source` parameter of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts:117-152`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and `threads_source_check` refuses another one, so a comment is always an X reply. The `cm-by` label stays. `handleOf` stays for `web/src/store/kept-strip.ts:14,37`.
+- Needs a step first: none
+
+### H02-5 A comment without an author
+- Kind: removal
+- What / which older thing it serves: a Reddit comment whose author was deleted.
+- Places: `src/core/contract/comment-node.ts:15` `author: z.string().nullable()`; `web/src/reader/KeptComment.tsx:95` `comment.author !== null`; `src/features/item-note/core/item-note.ts:134` `handle === ""`; the row type `src/core/contract/comment-view.ts:63` has to be narrowed for `kind: "comment"` at `:137`.
+- Proof: today's only writer of comment rows takes `ReplyEntry.author: string` (`src/features/source/core/thread-parse.ts:38,58`). The column stays nullable, because a `more` row has no author (`thread-rows.ts:23`), and so does `repliesToggleLabel(author: string | null)`, which also labels stubs.
+- Needs a step first: check that no stored `thread_comments` row of kind `comment` has a null author. Restore has no rule for this, so an archive holding such a row would be accepted; add the rule or check the archives he keeps.
+
+### H02-6 A "more" row below a comment
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more comments" stubs, which sat at any depth and more than once.
+- Places: `src/core/contract/comment-view.ts:111-121` `shownIds`, the part `|| shown.has(row.parentId)`.
+- Proof: the only writer, `moreNode` (`src/features/source/core/thread-rows.ts:16`), always gives `parentId: null` and `depth: 0`, and `threadNodesOf` (`thread-parse.ts:82`) adds at most one, at the end. So every `more` row is shown and the parent test never decides.
+- Needs a step first: none for X threads of today's build; check that no stored `more` row has a `parent_id`.
+
+### H02-7 Stub texts that name Reddit's reasons
+- Kind: removal
+- What / which older thing it serves: "removed" and "from a bot" describe Reddit's `[removed]` and bot comments.
+- Places: `src/core/contract/reader-text.ts:12` `STUB_TEXTS.dropped`; `web/src/reader/reader-text.ts:97` `ALL_REMOVED`.
+- Proof: the only filter left, `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts`), drops a body that is empty or only a short agreement. Only these two words go; the texts stay.
+- Needs a step first: none
+
+### H02-8 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comment rows of Reddit threads, which `migrations/0002_one_digest.sql:153` deleted.
+- Places: `src/core/schema/thread-tables.ts:63`; the sentence in `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit").
+- Proof: a row's `source` comes from its Item through `ThreadSource`, and the sibling table already allows only `x` (`thread-tables.ts:33`).
+- Needs a step first: a migration that rebuilds `thread_comments` with its indexes and triggers, or a new baseline. `items` need not be rebuilt for it.
+
+### H02-9 Filters `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: keeping the X checks away from Reddit comments.
+- Places: `src/features/item/core/thread-removal.ts:40`; `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`.
+- Proof: no writer can store another Source there (see H02-8). Filters on `items.source`, such as `src/features/item/core/withdrawal-read.ts:222`, are not meant: a Reddit Item can still have Highlights on comments (H02-3).
+- Needs a step first: none, because 0002 already deleted the Reddit rows; do it with or after H02-8 so that the database guarantees it.
+
+### H02-10 The `source` columns of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: they told Reddit threads from X threads. Now they hold one constant value.
+- Places: `src/core/schema/thread-tables.ts:23,41` with both composite foreign keys and `threads_source_check`; the index `items_id_source` (`src/core/schema/item-tables.ts:72`), which exists for those keys; `THREAD_SOURCES` and `ThreadSource` (`src/core/contract/item-contract.ts:14,16`); `src/features/item/core/thread-store.ts:90,108`; `src/features/backup/core/backup-tables.ts:36,41`.
+- Proof: nothing reads the value to decide anything once H02-9 is done. But the composite key and the CHECK make the database refuse a thread on an Item that is not from X, also during Restore, and I did not establish that every other path refuses that.
+- Needs a step first: a migration that rebuilds both tables, and archives he keeps must still restore or be made again.
+
+### H02-11 Highlight status `ambiguous`
+- Kind: removal, my choice
+- What / which older thing it serves: the difference between "passage missing" and "passage found more than once" (15075039). It serves no older build; it was left without a reader.
+- Places: `src/core/contract/highlight-contract.ts:11`; `src/core/contract/highlight-anchor.ts:18,89`; the column enum `src/core/schema/highlight-tables.ts:20`; `test/restore-row-rules.test.ts:60` uses the list.
+- Proof: every reader asks only for `attached` (for example `src/features/item/core/highlights.ts:66`, `src/features/item-note/core/item-files.ts:86`), and the one text shown, `NOT_FOUND`, covers both cases. He loses the stored distinction, which nothing shows.
+- Watch: `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`) reads `gone` with empty `prefix` and `suffix` and `hint > 0` as "withdrawn on X". A passage that is ambiguous today with empty context would then look withdrawn and never be found again, so that mark needs another form first.
+- Needs a step first: yes. Update stored `ambiguous` rows to `gone`, after the mark above is settled.
+
+### H02-12 File cleanup leaves files of unknown kinds alone
+- Kind: removal, my choice
+- What / which older thing it serves: eaf28d96 (#181): "a file of any other kind that a newer release stores there was lost when an older release ran a pass".
+- Places: `src/core/compose/file-cleanup.ts:73` `isSweptKey(finalKeyOf(key))`; `src/core/contract/file-keys.ts:145` `isSweptKey`; the message in `tools/checks/lint/listed-file-deletes.ts:109` names "a newer build".
+- Proof: every file today's build writes under `items/` (post text and images) matches the two patterns of `itemFileOf`, so the filter drops none of them. He loses two things: after going back to an older build, its cleanup could delete files of a kind it does not know, and files put by hand under `items/` would be deleted.
+- Stays: `finalKeyOf` (temporary files of a crashed write) and `itemFileOf` (other users).
+- Needs a step first: list the keys under `items/` once and make sure none of another kind is wanted.
+
+### H02-13 Cap when a stored GitHub wait is read
+- Kind: unsure
+- What / which older thing it serves: a wait stored before the one-hour limit existed. c245565b: "so a row stored before this change ends within the hour".
+- Places: `src/features/github/core/github-cooldown.ts:30-47` (the ceiling and the write-back in `cooldownUntil`).
+- Proof: today's writer limits the time before storing it (`src/features/github/core/github-rate-limit.ts:52`) and the fallback is two minutes at most, so a stored time is beyond the ceiling only if the clock of the host steps back after the store. Then the cap shortens the wait to an hour; without it the GitHub fetches wait longer by the size of the step, or until the token is saved or removed. Whether that case is worth the code is his decision. No test covers it.
+- Needs a step first: none (an older row ends by itself or with saving the token)
+
+## Looked old but stays
+- `src/features/backup/core/restore-rules.ts:70` `ALIAS_RULE`: a refusal, not support.
+- `finalKeyOf` in `src/core/contract/file-keys.ts`: temporary files of a write that crashed.
+- `canonicalHost` and `withoutGitSuffix`: loops over what a person can paste today.
+- `/i/web/status` and `mobile.` forms of X links: still pasted today.
+- `handleOf` with `reddit` (`src/core/contract/reader-text.ts:32`): Reddit Items still show their author.
+- `thread_comments.score`: holds the likes of an X reply and orders the comments (`thread-selection.ts:71`).
+- Nullable `author` and `body` columns of `thread_comments`: `more` rows and dropped replies.
+- Stub reason `not-saved`: an X reply whose parent was not read.
+- Comment cause `older` ("made from earlier text"): a refresh changes the text after the Digest.
+- `isByAuthor` without `authorId` (`thread-parse.ts:22`): the Grok Bot reader sends no author id.
+- `placeWithdrawn`: also marks passages withdrawn on X today, not only the Reddit rows of 0002.
+- `ai_settings_revision` and its triggers: guard against saving over newer settings.
+- Null body of a Note: a cleared Note keeps its revision, so a second tab is refused.
+- Null width and height of a picture: its size could not be read.
+- "Try again" for a part of a long post text: network failure.
+- Error code `unsupported-reddit`: a refusal of a Reddit page that cannot be saved.
+- `items.reading_progress`, always null: a known leftover, described at `docs/architecture/database-and-search.md:38`; it is not from this slice.
+
+## Covered
+- Read in full: the messages of all 74 commits in `H02.txt`, 9a49daae (2026-11-07) to 4b58abf1 (2026-11-10). Each breaking change, rename, replacement, removal, migration and "older … still" condition was looked up in today's tree.
+- Already gone, no trace found: data steps and the "updating" answer, the pr-copy tools, OpenRouter Connect, thread reading and filling in by the Extension, `PROJECTION_VERSION`, `threadsift.last-list`, stored Note drafts, `item-row-refused`, the `unresolved` fetch result, the key steps of the catalog, the e2e folder.
+- Experiments: today's `parseLink` against its own output (83,600 listed, 1,500,000 random and 700,000 addresses with `?` inside the query), and the same 700,000 with the fix of H02-1, in copies of `src/core/contract` in my folder, deleted afterwards. No test of the repository was run.
+- Partial: the stored data of the owner was not seen; each "step first" says what to check in it. For H02-10, the paths that could store a thread on an Item that is not from X were not all traced. The Rollback section of `ci-releases-and-rollback.md` and `access-owner-login-agent-tokens.md:24` were left to the angle that covers them.
+- CSS: class names were compared with the markup by script. Only `field-area` had no literal use; it is not from this slice and whether it is built at run time was not checked.
+- Failed searches: none left open. A first random check of addresses missed `?` inside the query; the later one covers it.

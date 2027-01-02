@@ -1,0 +1,113 @@
+# H10: history slice 3 to 7 December 2026 (90 commits)
+
+### H10-1 `items.reading_progress`, a dead column
+- Kind: removal
+- What / which older thing it serves: The stored percent of #967 (0511eadb). The feature is gone; the column is always NULL and stays only because its removal needs a rebuild of `items`.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (constants, `readingProgressColumn`, column, CHECK `items_read_at_end_check`); `migrations/0000_library.sql:48,55`; `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` must stay in it); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `test/restore-row-rules.test.ts:28`; `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`
+- Proof: No code in `src` or `web/src` reads or writes it; the remaining uses are the definition, the trigger exemption and the Export's `leftOut`. The doc says "stays, always null" and the test says "no code writes the column and no Export holds it". Without the column the CHECK `items_read_at_end_check` can never fail, so it goes too. `opened` is current.
+- Needs a step first: The one new baseline of roadmap item 1, with the owner's database converted to it once. Do not do it as an ordinary migration: dropping the old `items` table runs every cascade on it.
+
+### H10-2 The Instance turns a retired Look value into the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` reads a stored value that is not an option any more (an old Style, for example) as the default. It serves `instance_look` rows that a build from before the present four Styles wrote (#940, then #1140).
+- Places: `src/core/contract/look-contract.ts:55-64`; `src/features/access/core/instance-look.ts:11-13`
+- Proof: The only writers are `initializedLook` and `writeLook`, and both take a body checked by the strict `LookValuesSchema` (`look-routes.ts:29,38`), so today's build stores only current keys and values. A Restore leaves the table alone (`test/backup-tables.test.ts:34`, "destination-owns"). Afterwards the rows can be read with `LookValuesSchema` and a bad row is an error.
+- Needs a step first: Delete the rows of `instance_look` whose key is not theme, style, images or width, or whose value is not a current option.
+
+### H10-3 The browser drops retired Look values one by one
+- Kind: removal
+- What / which older thing it serves: The cached look and the waiting picks are checked per key, so that one retired value falls back and the others survive ("retired values fall back to their own defaults", #920).
+- Places: `web/src/look/look-storage.ts:25-33` (`cachedValues`), `:89-93` (`choiceNamed`, unknown key or value); `design/system/settings.ts` (`withKnown`, `parseStored`)
+- Proof: Today's build writes only current options under `threadsift.settings` and `threadsift.look-pending.*` (`cacheChoices`, `storeChoice`; both values come from the settings table). A wrong single value needs another build or a hand edit. Keep the default for a missing key (a new browser), and keep the whole-text fallback for storage that is blocked or not JSON. The same default in `tools/theme-script.ts` is needed for a missing key.
+- Needs a step first: Clear the site data of each browser once, or open Look and pick each setting, after the update.
+
+### H10-4 A browser fills the look that the Instance lacks (`/api/settings/look/initialize`)
+- Kind: unsure
+- What / which older thing it serves: #940 moved the look from each browser to the Instance. This route and `firstRead` copied a browser's existing look into the empty table.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23-31`; `web/src/look/look-api.ts:21-25`; `web/src/look/look-queue.ts:43-49,188-207`; `test/look-routes.test.ts:42-53`
+- Proof: With empty storage, each signed-in pick is stored as a waiting pick and sent with PATCH, so the cache holds no shared value that the Instance lacks. The sign-in, setup and reset screens draw no Look controls. Two current cases are left, and in both the Instance takes over the look of that browser: a new, empty database at an address where the browser still holds the look of the earlier database, and a demo visitor (`web/src/app/App.tsx:32`, no owner database, so the pick is only cached) who later signs in at the same address after demo mode is turned off. Without the route that browser keeps its cached look and other browsers show the defaults.
+- Needs a step first: Open each Instance once in the browser with the wanted look, or pick it again.
+
+### H10-5 A Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` for the installed skill (bot-v24), which does not know `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; callers `bot-task-send.ts:62`, `ai-task-read.ts:38`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`
+- Proof: The doc gives the installed skill as the only reason. The stored kind is `tidy`, and the skill treats every kind in its list the same way.
+- Needs a step first: Publish and install a bot release whose skill lists `tidy`, and save the new skill in the bot. Otherwise the bot answers a Tidying with `unsupported-kind`.
+
+### H10-6 Task kinds in the bot's skill that no Instance sends
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `topic_proposals` and `disagreement_proposals` belong to removed features (#1435, #1436). `proposals` lives only through H10-5.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `roadmap.md:27`; `test/bot-task-route.test.ts:132` writes `topic_proposals` into a row
+- Proof: `JOB_KINDS` (`src/core/contract/job-contract.ts:7`) has none of them, and `BotTaskKinds.work` is keyed by today's kinds.
+- Needs a step first: Same bot release as H10-5. Change the hashes and pins with `tools/bot-release.sh`.
+
+### H10-7 Old addresses for the installed bot (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` answer from `/api/v1/...` because the script of bot-v24 still calls the old addresses.
+- Places: `src/http/app.ts:15-23,27` (`BOT_ADDRESSES`, `servedPath`, `getPath`); `bot/scripts/threadsift.sh:31-37`; the exception in `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`
+- Proof: The web app and the API skill use `/api/v1`; both docs name the installed script as the only reason.
+- Needs a step first: Publish and install a bot release whose script calls `/api/v1`.
+
+### H10-8 Guarded import cursor and `GET /api/imports/{name}`
+- Kind: removal
+- What / which older thing it serves: The Import page, removed in #1443 (623d12bd), read its saved position here and moved it with `previous` and `previousUpdatedAt`. #964 and #965 of this slice still worked on that page.
+- Places: `src/features/paste/http/import-route.ts` (whole file); `src/core/contract/import-contract.ts:25-30,38` (`GuardedImportSchema`), `:64,72` (`ImportStateSchema`, `ImportState`); `src/features/paste/core/import-cursor.ts:18-22` (`readImport`), `:34-45`; `test/batch.test.ts`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`, `test/token-scopes.test.ts:183`, `test/token-budget.test.ts`, `test/restoring.test.ts:41`
+- Proof: No caller in `web/src`, `extension`, `bot` or `skills`. The bot uses only `/api/imports/x-bookmarks-marker`, which has its own route and table and stays. The route is not in the served API document, which lists only `/api/v1/` (`src/http/served-document.ts`, `under`), and no answer of `/api/v1` carries `updatedAt`, so an agent that follows the document cannot build a guarded write.
+- Needs a step first: none
+
+### H10-9 The rest of the import cursor: `import` in the batch call and the table `imports`
+- Kind: unsure
+- What / which older thing it serves: It kept the position of the removed Import page (and, before bot-v16, of the bot).
+- Places: `src/core/contract/batch-wire.ts:17,21,33`; `src/core/contract/import-contract.ts:5-7,11-23,32-38`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:266,284-288,295`; `src/features/paste/http/batch-routes.ts:41,62`; `src/core/schema/import-tables.ts:7-11`; `migrations/0000_library.sql:289-293,1163-1174`; `src/features/backup/core/backup-tables.ts:151-156`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`
+- Proof: No client in the repository sends `import`; the web app sends `links` only (`batchOf`, `src/core/contract/import-list.ts:36`), and the API skill does not mention it. Against removal: the served document still offers it to agents, and #1449 rewrote its text for the fixed API. After H10-8 an agent can store a cursor but read it back only in the answer to another save.
+- Needs a step first: The owner says whether an agent of his uses it. Removing the table is a schema and Export change, so it belongs to the new baseline.
+
+### H10-10 The bot's "older release" and "ahead" states
+- Kind: removal, my choice
+- What / which older thing it serves: The notices for a bot that runs a newer release than its Instance expects, which needs an Instance that was rolled back or a second Instance on an older build.
+- Places: `bot/scripts/threadsift.sh:409,806,828,853,880-883`; `bot/skills/threadsift/SKILL.md:43,181`; `bot/update.md:6`; `bot/skills/threadsift-setup/SKILL.md:23`; `bot/README.md:19`; state `ahead` in `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:41`, `src/features/ai/http/bot-install-routes.ts:36`, `web/src/settings/bot-update-text.ts:20,44`; `test/bot-script-events.test.ts:143-156`, `test/bot-install.test.ts:57`
+- Proof: With today's build of every part, the tag the bot runs is the tag the Instance expects. Keep the refusal to move back (`settled`), which can answer `current`. He loses the explanation why a newer bot does not follow an older Instance.
+- Needs a step first: Update every Instance that shares the bot's computer, then the bot.
+
+### H10-11 Setup over an installed bot of another release
+- Kind: removal, my choice
+- What / which older thing it serves: The setup skill (#971) continues through the installed script when the files on the shared computer are of another release than the template.
+- Places: `bot/skills/threadsift-setup/SKILL.md:19-27` (the branch after "threadsift is already installed here", with "whose wording of the save may be older than this skill"), the last clause of step 3 at `:14`
+- Proof: The line itself refuses another release and changes nothing; that refusal stays. Everything after it only bridges two releases. The branch for the same release ("fetches only the skill again") is current, because a second Bot on the same computer needs it. He loses setup of a further Bot from a template that is older or newer than his installed files, until the template or the install is updated.
+- Needs a step first: Publish the template from the release that is installed.
+
+### H10-12 `--rollback` of the migration dry run and the rollback-file guide
+- Kind: removal, my choice
+- What / which older thing it serves: #963, #966 and #967 each shipped a rollback SQL file so that the previous build could run again. The files are gone; the option and the guide are left.
+- Places: `tools/checks/migration-dry-run.ts:20,76,88,104`; `tools/checks/migration-compare.ts:177-210`; `docs/architecture/ci-releases-and-rollback.md:73,190-192`
+- Proof: The repository holds no rollback file (`migrations/`, `tools/`), and no workflow or task passes the option. He loses the tested way to undo a schema; the copy of the database made before the update remains.
+- Needs a step first: none
+
+### H10-13 Doc line on a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: It tells the owner what to do after a rollback to a build without passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: The sentence speaks only of an older build. Found while checking the access commits #926 and #927; it is not from this slice.
+- Needs a step first: none
+
+## Looked old but stays
+- `digest_marker` value `gave-up`: #966 used it to fill old rows, but today's jobs write it when they run out of tries, and `interrupted` is what a Restore writes.
+- `x-post-removed` of an Export (#963): a removal by X during or after an Export writes it today.
+- `x_checks` slices `old` and `recent`: they split by the age of the post after a job that timed out, not by build.
+- `ai_tasks.purpose = 'release-wake'`, `bot-release-wake.ts` and `THREADSIFT_BOT_RELEASE_ORIGIN` (#949, #968): the normal way a bot learns of a new release.
+- `whole()` and `skill-version` in the bot script: the setup line installs neither the changelog nor the routine texts, and the skill is saved later than the files.
+- Bookmark window with one id: #911 started it from the single id of bot-v15, but a first page with one bookmark has the same form, and no extra code is left.
+- Reserved name `x-bookmarks-marker` in `ImportNameSchema`: it keeps the named route off the bot's window; it goes with H10-8 and H10-9.
+- `previous` in the X API limits (#921): required now, and it refuses a late save from a second tab.
+- `"locks" in navigator`: Web Locks is missing on a plain http address, which a container install can have.
+- `other-release` and `other-build` of a Restore: they refuse a mismatch and read no old form.
+- `x_api_spend.posts` and `users`: read for the usage line in the log (`x-api-usage.ts:64-65`).
+- `Features.DirSelector` in `vite.web.config.ts:30` (#943): `post-text.css:80` uses `:dir()`.
+- `refused_with` in the bot script: matches sentences of today's 403 answers.
+
+## Covered
+- Read the full message of all 90 commits in `H10.txt`.
+- Checked against today's tree: Styles, Font, Density, hyphenation and accent settings; the shared look; the bot cursor and window; Restore counts and waits; X API controls, notes, checks, spend and probe; demo mode; sign-out and token revocation; Tags, Highlight and reading-time lines; view transitions; author pictures; the word count; `x_api_read`, `follow_up_ids`, `digest_failed`, `provider-may-not-read`; reading progress; Import texts and places; the Extension notice for an older Instance; Bot setup, release wake, setup skill; the brand change.
+- Already gone, nothing found: the combined Topic count of an old Restore, `digest_failed`, `article_words`, `x_api_read`, `follow_up_ids`, `provider-may-not-read`, the unconditional X limits, the remembered Model layout, the Import page and its texts, the Extension's "older than the extension" notice, rollback and seed files of 0023 and 0024, names of the old Styles.
+- Partial: the roadmap commits only record checks, so I looked for their subjects and not for each saved path. CSS of the replaced screens was searched by name only (U4 has the full list). No test and no build was run, and the database was read from the migration files, not built. `git log` shows no search that failed.

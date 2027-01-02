@@ -1,0 +1,14 @@
+test/waiting-links.test.ts
+web/src/settings/AiOutcome.tsx
+test/comment-view.test.ts
+test/highlights-paging.test.ts
+src/features/item/http/highlight-routes.ts
+.claude/skills/typescript-best-practices/references/patterns.md
+tools/release-plan.ts
+web/src/reader/ReaderContents.tsx
+src/core/kernel/ports.ts
+src/core/contract/projection-markers.ts
+src/features/backup/core/restore-rows.ts
+src/features/x/core/x-check-chunk.ts
+test/x-intake-bodies.ts
+test/codex-surface.test.ts

@@ -1,0 +1,51 @@
+# T09 Daily copy: second round
+
+Checked at d87f10a4. All 28 raw candidates describe T09-1, T09-2 or both. Nothing was run in this round. The places and claims were checked by reading the code, and by searching for `copy_layout`, `copyLayout`, `currentLayout`, `buildLayout`, `DATABASE_IS_OF_THIS_BUILD`, `NEWEST_MIGRATION`, `NEWEST_APPLIED`, `copyIsCurrent`, `runWithCopyCheck`, `copiesNoLongerCurrent`, `_journal` and `d1_migrations`. That search found no place that the two entries lack.
+
+## Covered
+- P01-14 -> T09-2
+- P02-13 -> T09-2 (the hash) and T09-1 (`DATABASE_IS_OF_THIS_BUILD`)
+- P08-6 -> T09-2
+- P09-14 -> T09-1 (it says "my choice"; the code matters only while an old and a new build overlap, so "delete now" stands)
+- P18-11 -> T09-2
+- P18-12 -> T09-1
+- P23-11 -> T09-1 (its two places in `test/daily-copy.test.ts` belong to `NEWEST_MIGRATION` and are in T09-2)
+- P23-12 -> T09-2
+- P28-6 -> T09-2
+- P32-6 -> T09-2
+- Q1-9 -> T09-2
+- Q10-23 -> T09-2
+- Q12-12 -> T09-2
+- Q2-3 -> T09-2 and T09-1
+- Q5-10 -> T09-2
+- Q8-7 -> T09-1
+- Q8-8 -> T09-2
+- Q9-15 -> T09-1 (the test at `:187-203` belongs to T09-2; "my choice" is answered as for P09-14)
+- Q9-16 -> T09-2
+
+The other nine are also covered in their places, but lead to a correction below: P04-5, P28-5 (T09-2); P04-6, P08-5, P28-4, P32-5, Q1-10, Q5-9 (T09-1); Q12-11 (both).
+
+## Changes to known entries
+
+### CHANGE T09-1
+- From: P04-6, P08-5, P28-4, P32-5, Q1-10, Q5-9, Q12-11 (the database half)
+- Add places: none
+- Correct:
+  - "Step first" names only an old Worker that finishes a copy. Without the check it can also START one, because the check is the first term of `dueCondition` (`src/features/backup/core/daily-copy.ts:73`), which the tick of an old isolate evaluates. So "deploy when no copy runs" is not enough. A copy that falls due during the deploy has the same problem.
+  - The step for a later Cloudflare deploy with a migration becomes: deploy when no copy runs and the last good copy is well under 24 hours old, and press Export after the new Worker serves. Read-only check: `select state, copy_state, datetime(created_at / 1000, 'unixepoch') as started from exports where copy_url is not null order by id desc limit 3;`. No row may be `running` or `ready`, and the newest `good` row must have started less than about 23 hours ago. On a container, stopping the old container first is enough.
+  - The deploy that removes this check does not need that care for the old Worker. The old build still contains the check, so on a database with a newer migration it starts no copy and counts none as good. The risk begins with the next deploy that has a migration.
+  - P28-4 says that `rebuild` in `copy-upload.ts:49` stays as it is. Only the property must stay, because `src/core/jobs/job-outcome.ts:136` requires it. Its write goes, as the entry says. When the remaining `exists (...)` is false, the row of this run has changed or is no longer `ready`, and `endedExport(db, thisRun, ...)` then finds nothing to change.
+
+### CHANGE T09-2
+- From: P04-5, P28-5, Q12-11 (the layout half)
+- Add places: none
+- Correct:
+  - "A copy that is running during an update could be finished by the new build" is true only for some updates. Five migrations end every open Export and its job themselves, the Daily copies included: `migrations/0002_one_digest.sql:3`, `0004_waiting_links.sql:1`, `0006_tidy.sql:3`, `0007_agent_change.sql:3`, `0008_highlight_note.sql:3`. Their condition is `state = 'running' OR (state = 'ready' AND (copy_url IS NULL OR copy_state = 'open'))`. `0001`, `0003` and `0005` do not. The rule for it is `docs/architecture/database-and-search.md:34`.
+  - So the hash check in `runWithCopyCheck` (`daily-copy-rules.ts:35`) is a second protection against a copy with parts of two builds, wherever a migration follows that rule. It is the only one for an update that changes `EXPORT_FORMAT` or the exported columns without a migration, or whose migration omits the statement.
+  - T10-13 removes that rule. If the owner takes T09-2 and T10-13 together, no protection is left, and "update when no Daily copy runs" becomes a duty at every update. If he wants T09-2 without that duty, he keeps the half of the rule that ends open Exports.
+  - Step 1 (let no copy run) can also be done by the conversion to the new baseline. It may run the statement of `0008_highlight_note.sql:3` and close the jobs as `:7` does. The start of the new build then finds no open copy. Step 2 (the mark 0 for every old copy) stays necessary, because that statement leaves `good` copies alone.
+  - `layoutOf` (`src/features/backup/core/export-format.ts:131-135`) stays only while T07-1 stays. If the column lists in the manifest go too, it has no caller left and goes with them.
+  - P28-5 calls the check in `runWithCopyCheck` a plain removal. It stays part of this "my choice" entry, because it serves every future update, no particular old build, and uses the same hash.
+
+## New entries
+None.

@@ -1,0 +1,62 @@
+## Kept
+### R6-T19-5 Image failure reasons formerly saved in media rows
+- Class: A (the former `media.reason` column)
+- Verdict: delete now
+- Merged from: V19-22
+- What it is, and which older thing it serves: The downloader still distinguishes every failed validation and forwards every guard reason for a removed column. Recovery needs only the refusal distinction.
+- Places:
+  - `src/features/item/core/image-download.ts:1` remove the GuardFailure import and `src/features/item/core/image-download.ts:18` remove ImageFailure.
+  - `src/features/item/core/image-download.ts:26` change the failure member of Downloaded to carry `readonly refused: boolean` in place of reason. Checked inherits it at `src/features/item/core/image-download.ts:30`.
+  - `src/features/item/core/image-download.ts:33-41` in checked and `src/features/item/core/image-download.ts:65-80` in decoded use `refused: false` on all seven failure returns. Preserve every rejection.
+  - `src/features/item/core/image-download.ts:93` and `src/features/item/core/image-download.ts:107-109` in downloaded use true for both stops and `refused: outcome.reason === "refused"` for failed fetches.
+  - `src/features/item/core/article-images.ts:157` in stored set lost to `source.kind === "remote" && !fetched.refused`.
+- Proof: d912940c removed the row's reason and moved the refusal comparison into stored. The sole importer at `src/features/item/core/article-images.ts:16-17` calls both functions at `src/features/item/core/article-images.ts:149-158`. Its rowOf drops failed inline images and records only failed for remote ones at `src/features/item/core/article-images.ts:111-118`.
+- What you tried to save it: withSavedImages at `src/features/item/core/article-images.ts:194-206` may reuse a saved image after a 404 or timeout. A refused host or stopped redirect at `src/core/kernel/fetch-guard.ts:173` and `src/core/kernel/fetch-guard.ts:194-196` must block reuse even when another image triggers the lookup. Keep shared guard reasons.
+- Must keep working, and how to check it: The earlier review reported passing typecheck and four tests in `test/item-files.test.ts:144-176` for inline handling and file access. Also check 404 recovery at `test/save-again.test.ts:348` and compare timeout with refusal on a saved URL. I traced these outcomes without running tests.
+- Step first: none. No stored values change.
+- Goes before or with: independent of T19-13. Its image GuardFailure reference becomes historical.
+- Rough lines that go: 3 including spacing, plus the distinct labels.
+
+### R6-T19-7 Fixed search and topics output filenames in the write test
+- Class: A (the bot's former unmarked command output files)
+- Verdict: delete now
+- Merged from: V21-1
+- What it is, and which older thing it serves: The write test describes two retired names as outputs the script writes.
+- Places:
+  - `test/bot-script-events.test.ts:237` remove “a name the script writes itself,” from the write refusal test title.
+  - `test/bot-script-events.test.ts:250-251` remove search.json and topics.json from refused. Keep x.json at `test/bot-script-events.test.ts:249`.
+- Proof: 8994525d replaced `tmp/$command.json` with marked filenames and added the two negatives in the same commit. Only this test names those fixed files. Actual outputs at `bot/scripts/threadsift.sh:594` and `bot/scripts/threadsift.sh:598` include the mark.
+- What you tried to save it: A caller can still supply either name. Both fail the same missing-mark rule as x.json in NAME at `bot/scripts/threadsift.sh:15` and written at `bot/scripts/threadsift.sh:297`. Neither tests a current collision. Marked output names would pass NAME.
+- Must keep working, and how to check it: Keep the bad-input and directory assertions at `test/bot-script-events.test.ts:257-270`. The earlier review reported seven passing tests in that file.
+- Step first: none
+- Goes before or with: independent. No bot release.
+- Rough lines that go: 2 and a title clause.
+
+### R6-T19-8 Missing origin in the simulated outside server
+- Class: B
+- Verdict: delete now
+- Merged from: V41-6
+- What it is, and which older thing it serves: A path-only fallback for a request without the fixture's origin header. No earlier format.
+- Places: `test/outside-server.ts:29` in outsideServer delete only `?? ""` from the URL interpolation.
+- Proof: All three exposed methods at `test/outside-server.ts:52-63` route through request at `test/outside-server.ts:40-50`. It overwrites the origin header after copying caller headers. The fixture never exposes the listener address. The earlier review reported passing typecheck and lint after direct deletion.
+- What you tried to save it: Unlisted hosts fail before sending when a host list applies. Redirects are manual, so each hop sets its own header. An opaque origin supplies the string “null”. An unsolicited connection to the private loopback listener at `test/loopback-server.ts:29` has no fixture contract.
+- Must keep working, and how to check it: Preserve origin, path and query for asked and answer at `test/outside-server.ts:31-37`. The earlier review reported four passing tests including the recorded URLs at `test/short-link-hops.test.ts:53-56`.
+- Step first: none
+- Goes before or with: independent of the cookie field in the same fixture.
+- Rough lines that go: one fallback expression.
+
+## Changes kept
+
+
+## Tidying only
+
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+R6-T19-1 (U2-112, stays), R6-T19-2 (U2-134, stays), R6-T19-3 (V14-10, stays), R6-T19-4 (V14-12, stays), R6-T19-5 (V19-22, A), R6-T19-6 (V20-11, stays), R6-T19-7 (V21-1, A), R6-T19-8 (V41-6, B).
+

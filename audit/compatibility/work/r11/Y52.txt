@@ -1,0 +1,139 @@
+# Finder 11, share Y52
+
+### Y52-1 Migration 0006 in the chain
+- Kind: removal
+- What / which older thing it serves: rebuilds `jobs`, ends Exports that an older build started, refuses while an older Restore is unfinished and drops `catalog_version`. It exists only to bring a database of an earlier build to today's schema.
+- Places: `migrations/0006_tidy.sql:1` (guard on old Restores), `:3-7` (ends old Exports, empties `library_changes`, closes their jobs), `:9-56` (rebuild of `jobs` with its indexes and triggers), `:80` (`DROP TABLE catalog_version`). The current parts (`jobs` with the kind `tidy`, `tidyings`, `tidied_items`, `tidied_items_item`) belong in the one baseline.
+- Proof: on an empty database lines 1-7 and the copy at 32-34 touch no row, and the table dropped at line 80 was made by an earlier file of the same chain. `catalog_version` has no use in `src`, `test` or `docs`.
+- Needs a step first: every Instance has run all migrations up to `0008_highlight_note.sql`, with no unfinished Restore; then its `d1_migrations` must be set to the new baseline name.
+
+### Y52-2 Test of the conversion in migration 0008
+- Kind: removal
+- What / which older thing it serves: builds a library as of migration 0007, converts it with 0008 and checks the result. It proves only the conversion of older data.
+- Places: `test/highlight-note-migration.test.ts:1-64` (whole file); its helpers `olderLibrary`, `converted`, `assertRefusedWhole`, `OPEN_RESTORES` are in `test/migration-fixtures.ts` and serve only the four `*-migration.test.ts` files.
+- Proof: with one baseline there is no "before 0008" (`NEXT = "0008"`, line 16) to build. `test-worker/migrate.test.ts` still covers the migration runner.
+- Needs a step first: goes together with Y52-1.
+
+### Y52-3 The Daily copy's check that the database has this build's newest migration
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops an older build from starting or finishing a Daily copy on a database that a newer build has already migrated. That is deploy overlap on Cloudflare, or a rollback.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; used in `src/features/backup/core/copy-upload.ts:48` (the `and ${DATABASE_IS_OF_THIS_BUILD}` part of `holds`) and `src/features/backup/core/daily-copy.ts:24,73`. Test: `test/daily-copy-races.test.ts`, "is not counted as good, and starts no other, by a build that is older than the database", which has to insert `9999_next.sql` by hand.
+- Proof: a build applies its own migrations before it works, so with only today's build `max(name)` of `d1_migrations` always equals the last journal entry and the condition is always true. Keep the first half of `holds` in `copy-upload.ts:48` (same run, still `ready` and `open`): a Restore or a removed X post can end the run during the upload. Keep `NEWEST_APPLIED`, which the manifest and Restore use. In the overlap an old Worker could otherwise store a copy with the old columns of a migrated database and count it as good.
+- Needs a step first: none for the removal. At a later update with a migration, let a running Daily copy end first, or stop the Instance.
+
+### Y52-4 The layout hash of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, the Export format and the columns, so that a copy made by another build does not count as today's copy and a run started by another build is ended as `replaced`.
+- Places: `src/features/backup/core/daily-copy-rules.ts:4,12,16-18` (`journal`, `NEWEST_MIGRATION`, `currentLayout`), `:35` (comparison in `runWithCopyCheck`); `src/features/backup/core/daily-copy.ts:75,80`; `buildLayout` in `src/features/backup/core/export-format.ts:137`; column `src/core/schema/export-tables.ts:44`; tests `test/daily-copy.test.ts:36-40,97` and `test/daily-copy-races.test.ts:193`.
+- Proof: with one build the hash is a constant. The only other value is `""`, which `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:115`) writes at the start of a Restore. That part is current behaviour and must stay: `daily-copy-status.ts:44` and `runWithCopyCheck` need to know that a copy is of the library before the Restore. A boolean would carry it. The bucket check `inBucket` in the same condition also stays (the owner changes the bucket).
+- What he loses: after an update that changes the schema, the first copy that the new build can restore comes up to a day later instead of at once.
+- Needs a step first: no Daily copy running at the update that removes it, and the column changes in the baseline.
+
+### Y52-5 A Digest that is ahead of its Item (`DigestRule` "current" and "stored")
+- Kind: removal
+- What / which older thing it serves: libraries restored from an Export of before 14 December 2026, which read the Item row before a refresh and its Digest after it. Every read therefore has two rules: "current" hides such a Digest, "stored" keeps it.
+- Places: in this share `src/features/item/core/thread-generation.ts:5,10,21,30` (parameter `rule` of `publishedGeneration`, `readGeneration`, `digestCoversThread`). The chain: `src/core/digest-state/digest-stored.ts:23-87` (`coversGeneration`, `DigestRule`, `digestOn`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`), `src/features/item/core/thread-store.ts:21-41`, `src/features/item/core/thread-read.ts:116-148`, `src/features/item/core/item-selection.ts:58`, `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search.ts:152`, `src/features/item/core/search-rebuilt.ts:125`, `src/features/catalog/core/filing.ts:41`; `docs/architecture/module-rules.md:45`; tests `test/digest-state.test.ts:138-159`, `test/served-reads.test.ts:70-116` and from `:118`, `test/restore-fixtures.ts:120` (the field `ahead`).
+- Proof: commit 654bde46 (13 December) added it and names that Export as the only cause. Today's Export repeats its change passes until no change is left, and the last slice commits only while `library_changes` is still quiet (`export-changes.ts` `quiet`, `export-checkpoint.ts` `sliceHolds`); Restore inserts only the last version of each row (`restore-changes.ts` `survivingRows`). In the running app a Digest is stored with its Item's generation under a guard (`digest-publish.ts:83,120`), `digestCarried` copies the Item's value, and an Item's generation only rises. The tests must raise `digests.generation` with SQL to get the state. Keep the difference between `publishedGeneration` and `latestGeneration`: a thread newer than its Digest is a current state. Keep `hasOlderDigest`.
+- What rejects it afterwards: nothing in `restore-rules.ts` compares the two generations, so only a zip edited by hand could bring one. If that matters, one refusal there replaces the whole chain.
+- Needs a step first: on each Instance `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation` must give 0. Otherwise fetch those Items again with today's build, which deletes such a Digest, and repeat the query.
+
+### Y52-6 Theme names that no class uses
+- Kind: removal
+- What / which older thing it serves: 30 of the names in the Tailwind theme give a utility class that nothing uses. `--container-pop` and `--container-help` lost their last use in commit 819a82df (28 December), which replaced `max-w-pop` and `max-w-help` in `web/src/kit/Tooltip.tsx`; for the others I found no use in any version I searched, so their origin is not an older feature.
+- Places: `design/system/theme.css:9` `--color-acc`, `:12` `--color-ok`, `:15` `--color-highlight`, `:16` `--color-topic`, `:18` `--font-brand`, `:21` `--font-read`, `:23-25` `--font-quote`, `--font-day`, `--font-points`, `:33` `--text-title`, `:36-38` `--text-display`, `--text-brand`, `--text-page`, `:40-42` `--text-day`, `--text-quote`, `--text-points`, `:44` `--leading-display`, `:46` `--leading-title`, `:50-51` `--leading-read`, `--leading-code`, `:52-53` `--tracking-brand`, `--tracking-display`, `:55-57` `--tracking-title`, `--tracking-day`, `--tracking-quote`, `:69` `--container-pop`, `:71` `--container-help`, `:76` `--radius-card`, `:79-80` `--shadow-card`, `--shadow-pic`.
+- Proof: I split every class string in `web/`, `extension/` and `index.html` into names, without variants, and matched them against each theme entry; these have no match. There is no `@apply` and no `theme()` call. The block is `@theme inline reference`, so an entry without a class writes no CSS. The stylesheets use the tokens behind them (`var(--card-r)`, `var(--pop-w)`, `var(--f-quote)`) directly, and those tokens stay.
+- Needs a step first: none
+
+### Y52-7 "a newer build" in the message of `listed-file-deletes`
+- Kind: removal
+- What / which older thing it serves: the lint message tells agents to protect files that "a newer build" put into the store, so it asks for code that lives beside another build.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109` (the words "a newer build").
+- Proof: the rule itself stays, because a Restore or a later write of the same build can put a file under a listed name while the cleanup runs; the message names both. Only the newer build is no current case, and AGENTS.md says nothing serves another build.
+- Needs a step first: none
+
+### Y52-8 The bot's answer `older` when the Instance expects an older release
+- Kind: removal, my choice
+- What / which older thing it serves: a bot that is newer than its Instance, which happens only when the Instance runs an older build than the one the bot followed (a rollback). The script then changes nothing, prints `older <tag>` and tells the owner once.
+- Places: in this share the test `test/bot-script-events.test.ts:143-159`. The chain: `bot/scripts/threadsift.sh:853` (`return 7`), `:880-883`, `told_once older`, `notice-older` and `told-older-*` at `:409,806,828`; `bot/skills/threadsift/SKILL.md:43,181`; `bot/update.md:6`.
+- Proof: the bot takes its release only from the Instance (`EXPECTED_BOT_RELEASE`), so with today's build of both parts it is never ahead. The update itself and the refusal of files with a wrong checksum (`:115-141` of the test) stay.
+- What he loses: after a rollback of the Instance the bot would also go back to the older release, instead of staying and saying so. To keep the refusal without the message, let `settled` answer like `current`.
+- Needs a step first: a new bot release, installed by his Grok Bot.
+
+### Y52-9 A task id sent as text
+- Kind: unsure
+- What / which older thing it serves: `task-open` accepts `"taskId":"1"` as well as `"taskId":1`. No build of today sends the text form.
+- Places: `bot/scripts/threadsift.sh:500-504` (`isinstance(task, (int, str))`, `str(task)`); `test/bot-script-events.test.ts:26-32,36` use the text form.
+- Proof so far: `WebhookBody.taskId` is a number (`src/core/contract/grok-bot-contract.ts:174`) and `webhookBodyOf` is the only sender (`src/features/ai/core/bot-task-send.ts:61`). Both forms were accepted from the first version (f2fc4bc3), which gives no reason. What I cannot establish: the Bot, a language model, writes the event file itself ("unchanged", SKILL.md, Webhook task), so it could quote the number. If the text form goes, `isinstance(task, int)` rejects it with `bad-input`, and the hostile test events at lines 27, 28, 31 and 32 need a number so that they still test their own field.
+- Needs a step first: a new bot release, installed by his Grok Bot.
+
+### Y52-10 `created_at` as a second name of a Restore
+- Kind: unsure
+- What / which older thing it serves: four writes find a Restore by its id and also compare `created_at`. No older form is known; it looks like a second check behind a first one.
+- Places: `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:105,118` (`partSelected`), `:143` (`uploadCancelled`).
+- Proof so far: `restores.id` is `AUTOINCREMENT` (`src/core/schema/restore-tables.ts:38`), `restores` is not a backup table, so no Restore resets its counter, and `created_at` is never updated. So the same id always means the same row. Commit 47cd2d3c added the comparison with the frozen uploads and gives no separate reason. It could matter only if the whole database is replaced under a request in flight, for example with D1 Time Travel. The comparison of `part_manifest` in `sameUpload` stays: it catches a part that arrives late.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/copy-upload.ts:25` (`zip === null`): a `ready` run always has a generation; the branch only satisfies the type of `.at(-1)` in `storedZip`.
+- `"replaced"` in `copy-upload.ts:49`: also the reason when the owner starts a new Export, changes the bucket or starts a Restore.
+- `src/features/backup/core/restore-row-size.ts:49` (`pending_page`): a captured page that no job has read travels in today's Export.
+- `src/features/backup/core/restore-lifecycle.ts:20-22` (`cancelUpload` and `abandonUpload` with the same states): the owner and the hourly round are two different causes.
+- `src/features/item/core/cover-sources.ts:20` (`QUOTES_NOT_SAVED_START`): today's X import writes that note, also when no quoted post is saved and so no `quoted` row marks the start.
+- `src/features/item/core/cover-sources.ts:14` (`coalesce` with `search_parts`): a long post text is stored as a file, so `post_text` is null.
+- `src/core/contract/x-quote-block.ts:12` (no time): an X reader may send `postedAt: null`.
+- `src/features/ai/core/ai-task-writes.ts:14` (`release-wake`): wakes the Bot for the release that this build expects.
+- `src/http/openapi.ts:89` ("or named none"): a refusal of a write that names no library, not support for an old tab.
+- `extension/lib/address-check.ts:11` (`.pick({ scopes: true })`): changes nothing today, but it is a rule of the Extension's code since 9a7f5831 and serves no older answer.
+- `extension/lib/address-check.ts:60` (`opaqueredirect`): an address that redirects is a wrong address typed today.
+- `web/src/reader/ReaderNotices.tsx:12` (`earlier`): the last read text after a failed read in the same page.
+- `src/core/kernel/article.ts:30-33` (two date forms): web pages write both.
+- `test/extension-alone.test.ts`: the upload of the Extension before v1.0.0 is the current way to release it.
+- `test/bot-script-events.test.ts:115-141` (`bot-v14`, `bot-v15`): example releases for the normal update.
+- `test-worker/migrate.test.ts`: tests the migration runner, also with one baseline.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/filter-counts.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/OwnerKeySection.tsx`: read
+- `~/.cache/threadsift-compat/src/extension/lib/address-check.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlight-note-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/topic-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-opened.ts`: read
+- `~/.cache/threadsift-compat/src/test/link-opening.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-unit.ts`: read
+- `~/.cache/threadsift-compat/src/test/markdown-tree.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/provided.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/copy-upload.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/produce.ts`: read
+- `~/.cache/threadsift-compat/src/test/guard-lint.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderNotices.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-redigest.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-quote-block.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/token-revoke.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/openapi.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-events.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-lifecycle.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0006_tidy.sql`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-rules.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/pasted-item.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-generation.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/theme.css`: read
+- `~/.cache/threadsift-compat/src/web/src/app/App.tsx`: read
+- `~/.cache/threadsift-compat/src/test/passkey-device.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/LICENSE`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-writes.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/migrate.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/list-order.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/paste-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SourceSign.tsx`: read
+- `~/.cache/threadsift-compat/src/test/extension-alone.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/catalog-uses.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/style-parts.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/article.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryPage.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/listed-file-deletes.ts`: read
+- `~/.cache/threadsift-compat/src/tools/docs-skip.sh`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/cover-sources.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-steps.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-row-size.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/format.ts`: read

@@ -1,0 +1,181 @@
+# A6 Writers against readers: API bodies
+
+Repository at d87f10a4. "Read-only check" lines are SQL for the Instance's own database unless they say otherwise. All bot steps need a new bot release: `bot/VERSION`, `bot/CHANGELOG.md`, `bot/RELEASE.sha256`, `bot/SHA256SUMS`, the pins in `bot/skills/threadsift-setup/SKILL.md` and `src/features/ai/core/expected-bot-release.ts:2` change with every edit of the script or the skill (`tools/bot-release.sh`).
+
+### A6-1 `BOT_ADDRESSES`: three addresses from before `/api/v1`
+- Kind: removal
+- What / which older thing it serves: the installed bot script (bot-v24 and before), which calls `/api/items`, `/api/items/batch` and `/api/topics`. The map turns them into `/api/v1/...`.
+- Places: `src/http/app.ts:2` (`getPath` import), `:13` (`API_V1` import), `:15-17` (`BOT_ADDRESSES`), `:19-23` (`servedPath`), `:27` (`getPath: servedPath`); `src/targets/node/index.ts:7`, `:22` (the outer app needs `servedPath` only for this map). Senders: `bot/scripts/threadsift.sh:31-34`, `:37` (`route_of`). Tests on an old address: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`. Docs: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: `grep` for `/api/items`, `/api/items/batch` and `/api/topics` without `/v1` and without an id over src, web, extension, tools, smoke, skills, bot, docs, test and test-worker finds only the places above. Web, Extension and agent skill use `/api/v1`. In: fc8e5564, 2026-12-30, #1449 ("The installed bot script calls three old addresses, so one map answers them"). The need has not ended: today's script still sends them.
+- Must keep working: `/api/items/{id}/...` (status, opened, text, note, highlights, delete, related-pick) are current addresses of the web app and are not in the map. The bot's other addresses (`/api/imports/x-bookmarks-marker`, `/api/ai-tasks/{id}...`, `/api/bot/install`) are served as they are.
+- Needs a step first: move the five lines of `route_of` to `/api/v1`, release the bot, update the owner's Bot. Check: Settings, Threadsift bot shows that release, or `select version from threadsift_bot`. Afterwards an old script gets the ordinary 401/404 of an unrouted address and prints `unauthorized` or `failed`. A bot that has not moved cannot save or sync, but `update` still works, because its address is not in the map.
+- Confidence: high
+
+### A6-2 `kindForBot`: a Tidying sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which answers `unsupported-kind` to a kind it does not list and knows `proposals` but not `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10`, `:62`; `src/features/ai/core/ai-task-read.ts:7`, `:38`; test `test/bot-kinds-apply.test.ts:27-54` (title and `assert.equal(read.kind, "proposals")` at `:38`); docs `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+- Proof: the only value it changes is `tidy`. `bot/skills/threadsift/SKILL.md:61` lists the kinds. In: d33f7b97, 2026-12-30, #1448. The kind `proposals` itself went with f83b25e0, 2026-12-30, #1435. The script checks only the shape of a kind (`threadsift.sh`, `[a-z][a-z_]{0,39}`), so only the skill needs the new word.
+- Must keep working: a Tidying on the Grok Bot. The test keeps its second half with `tidy`.
+- Needs a step first: teach the skill `tidy` (A6-3), release the bot and update the owner's Bot, including the saved skill (`select version, skill_version from threadsift_bot`: `skill_version` must be the new release too, because the skill is saved later than the script). If the server changes first, the Bot refuses each Tidying with `unsupported-kind` until it is updated.
+- Confidence: high
+
+### A6-3 Four removed task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: Instances from before 2026-12-30, which sent `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `roadmap.md:27`. Server side of the same names: test `test/bot-task-route.test.ts:128-140` (a closed task of the gone kind `topic_proposals` answers 409).
+- Proof: today's Instance sends `digest`, `related_pick`, `tidy` (as `proposals`, A6-2) and `x_intake` (`src/core/compose/bot-kinds.ts`, `src/core/contract/x-intake-contract.ts`). No other source in `src` holds the four names. Ended by f83b25e0 (#1435), ccddf067 (#1436), both 2026-12-30. The migration `migrations/0002_one_digest.sql:97` deleted open tasks of these kinds.
+- Must keep working: the skill's refusal of any other kind, and the 409 for a closed task whatever its kind is. The test may keep a made-up kind, or go.
+- Needs a step first: `proposals` goes only together with, or after, A6-2: the skill must first know `tidy`, and the server must then stop sending `proposals`. The other three can go in any bot release.
+- Confidence: high
+
+### A6-4 `summary` in the bot's Digest, dropped silently
+- Kind: removal
+- What / which older thing it serves: the Digest form from before #1441. The bot's example still writes a `summary`, and the Instance drops it without a word.
+- Places: `bot/skills/threadsift/SKILL.md:121`; the tolerance is `z.object` at `src/core/contract/digest-schema.ts:27-31` (`SuppliedDigestSchema`), used by `src/core/contract/save-wire.ts:10`, `src/core/contract/batch-wire.ts:10` and `src/core/contract/x-intake-contract.ts:31`; tests `test/library.test.ts:134-147` (its `summary` at `:138`), `test/bot-skills-examples.ts:44` (parses the example); `roadmap.md:27`.
+- Proof: no `summary` is left in `src/core/contract`. A probe of the schema accepts `summary` and returns only title, topic, tags and keyPoints. 71e9f1fc, 2026-12-30, #1441: "A caller that still sends a `summary` or longer lists is not refused."
+- Must keep working: a Digest from the bot's `save`, the X intake and agents. Ignoring unknown fields is also how every other `z.object` body here behaves, so making this one strict is optional. The certain removals are the line in the skill and the `summary` part of the test.
+- Needs a step first: for the skill line none. Before a `strictObject`: the owner's Bot runs the skill without `summary` (see the check in A6-2), or its X answers and saves with a Digest are refused with 400.
+- Confidence: high for the skill line and the test, medium for strictness
+
+### A6-5 Key point limits of the old Digest (12 points of 1,200 characters)
+- Kind: removal, my choice
+- What / which older thing it serves: callers that write a Digest by the old rules, and Digests stored before #1441. Today's limits are 5 points of 200 characters.
+- Places: `src/core/contract/digest-schema.ts:9` (`ACCEPTED_POINTS_MAX`), `:11` (`ACCEPTED_POINT_MAX`), `:13-16` (`KeyPointsSchema`), `:29`, `:54`; `src/features/backup/core/restore-digest-cells.ts:6`, `:27`, `:36`; test `test/library.test.ts:134-147` ("a Digest that a caller wrote by the old rules"). Limits in force: `src/core/contract/digest-text.ts` (`DIGEST_KEY_POINTS_MAX`, `DIGEST_LINE_CHARACTERS_MAX`), applied by `src/features/digest/core/fitted-digest.ts` (`fittedPoints`).
+- Proof: 12 and 1,200 were `DIGEST_KEY_POINTS_MAX` and `LONG_TEXT_MAX` before 71e9f1fc, 2026-12-30, #1441. That commit renamed them to "accepted" and says longer lists are not refused. Every Digest published today passes `fittedDigest`, so 5 and 200 are the most a new row in `digests` holds. `supplied_digests` keeps what the caller sent.
+- Must keep working: `fittedPoints` stays, because Providers overshoot the limits and a short post gets no points. An X intake answer or an agent that sends six points is accepted and cut today. With the lower limits it gets 400 with the reason. That is the loss, and neither the bot skill nor the agent skill states the limits now.
+- Needs a step first: state the limits in the bot skill and update the Bot. Then look at stored rows, because the Reader's answer and Restore read them with the same schema: `select count(*) from digests where json_array_length(key_points) > 5 or exists (select 1 from json_each(key_points) where length(value) > 200)`, the same on `supplied_digests`, and the same on `x_verifications.digest` (`$.keyPoints`). With rows left, cut them in one migration or keep the wide schema for the read and Restore side. An Export zip or a daily copy made earlier can also hold such rows and would be refused.
+- Confidence: medium. The origin is certain. Whether he wants a refusal instead of a cut is his choice.
+
+### A6-6 The general import cursor: `import` of a batch, `GET /api/imports/{name}`, the table `imports`
+- Kind: removal, my choice
+- What / which older thing it serves: the Import page (`/import`, gone) and the bot's old bookmark cursors `x-bookmarks` and `x-bookmarks-all` (gone). Today's bot keeps one bookmark window through its own route and table.
+- Places:
+  - Contract: `src/core/contract/import-contract.ts:5` (`IMPORT_NAME_MAX`), `:7` (`IMPORT_CURSOR_MAX`), `:11-19` (`ImportNameSchema` with the reservation of the bookmark name), `:21-23`, `:25-38` (guarded and unguarded write, with the omitted `previous`), `:64`, `:68`, `:70`, `:72`; `src/core/contract/batch-wire.ts:4`, `:17`, `:21` (`"import"` in `field`), `:33`.
+  - Code: `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:3`, `:22`, `:39`, `:266`, `:284-288`, `:295`, `:301`; `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/http/batch-routes.ts:12-13`, `:41` (text), `:46`, `:51`, `:54` (texts), `:62`, `:71`, `:92`; `src/http/routes.ts` (`registerImportRoute`, import and list).
+  - Database: `src/core/schema/import-tables.ts:7-11`, `src/core/schema/schema.ts:30`, `src/features/backup/core/backup-tables.ts:151-156`, `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`; created in `migrations/0000_library.sql:289` with triggers at `:1163-1173`.
+  - Tests: `test/batch.test.ts:6`, `:25-46`, `:77`, `:84`, `:150-190`, `:205`, `:218`; `test/token-scopes.test.ts:116-120`, `:183`; `test/restoring.test.ts:5`, `:28`, `:35`, `:41`; `test/waiting-links.test.ts:132`, `:174`, `:187`, `:544-548`; `test/token-budget.test.ts:66-113`; `test/served-reads.test.ts:28`; `test/openapi.test.ts:199`; `test/restore-limits.test.ts:100-126`; `test/restore-row-rules.test.ts:85`; `test/table-rows.ts:137`.
+  - Docs: `docs/architecture/export-backup-and-restore.md:44` ("the import cursor"), `CHANGELOG.md:37`.
+- Proof: the web sends only links (`web/src/paste/batch-api.ts:23`, `batchOf(links)`) and reads only `results`. The bot sends only `links` (`threadsift.sh`, `bookmark_io send`) and calls only `/api/imports/x-bookmarks-marker`. The Extension and `skills/threadsift-api/SKILL.md` name neither. In: ac93e6a2, 2026-11-11, #234. The bot's last use ended with d912940c, 2026-12-28, #1400 (its diff removes `body["import"]` and the names `x-bookmarks*`). The web's ended with 623d12bd, 2026-12-30, #1443, whose message says the "cursor stays for the Grok Bot", although the bot had stopped using it two days before.
+- Must keep working: `src/features/paste/http/bookmark-window-route.ts`, `src/features/paste/core/bookmark-window.ts`, the table `bookmark_window` and, in the contract, `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT` and the `BookmarkWindow*` schemas. After removal a batch with `import` still works and the field is ignored. What he loses: an own script or agent can no longer keep a cursor on the Instance. The field is described in `/api/v1/openapi.json`, the route is not (`servedDocument` keeps only `/api/v1/`).
+- Needs a step first: ask himself whether any own script sends `import`. Check: `select name, updated_at from imports`; a recent `updated_at` means something still writes. The Bot must run bot-v24 or later (`select version from threadsift_bot`), because an older script stores its cursor here. Dropping the table needs a migration and changes the Export form, so an earlier zip or daily copy is refused as `unknown-table` if it lists this table: make a new Export afterwards.
+- Confidence: high that no visible client uses it
+
+### A6-7 A release wakes the Bot with a sample Digest task
+- Kind: removal
+- What / which older thing it serves: bot scripts whose `ping` does not look for an update. So a new expected release sends a Digest task for a sample text and throws the answer away.
+- Places: `src/features/ai/core/bot-release-wake.ts:17`, `:20`, `:24-46` (`releaseDispatch` counts the task's rows), `:67`, `:70`; `src/features/ai/core/bot-task-start.ts:44-47` (`wakeOwner`); `src/features/ai/core/bot-verify-task.ts:9-28` (shared with the connection test; only `holds` is for the wake); `src/features/ai/core/ai-task-writes.ts:14`; `src/core/ai-tasks/ai-task-lifecycle.ts:148`; `src/core/schema/ai-task-tables.ts:7`, `:38` (purpose `release-wake` and column `release`); `src/core/compose/tick.ts:3`, `:45`; `migrations/0000_library.sql:92`; tests `test/bot-release-wake.test.ts`, `test/ai-task-lifecycle.test.ts:287`; script `bot/scripts/threadsift.sh:497-498`, `:514` (`ping` exits before `again auto`); `roadmap.md:26`.
+- Proof: `threadsift.sh:514` ends a ping with no update check, and only a closed or answered task, or `bookmarks-cursor`, runs `again auto`. The ping exists already (`src/features/ai/core/grok-bot-ping.ts`). In: 33db13e8, 2026-12-05, #949. The need has not ended.
+- Must keep working: the wake itself, once for each release and with its growing pause after a refused send. That memory lives in the `release-wake` rows today, so a ping needs another place for it. The connection test (`verify`) keeps the sample Digest.
+- Needs a step first: a bot release whose `ping` runs the update check, installed on the owner's Bot (`select version from threadsift_bot`). A Bot from before it would ignore the ping and update only at its next task or bookmark sync, or when he says "update threadsift".
+- Confidence: high that it is a workaround, medium on how much of the storage goes
+
+### A6-8 Web: `no-route`, a server without the delete route
+- Kind: removal
+- What / which older thing it serves: a page that is newer or older than its Instance, whose `POST /api/items/{id}/delete` answers 404.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16` (`Refusal`), `:115`; `web/src/store/deletions.ts:65`, `:146`; `web/src/store/library-deletions.ts:5`, `:32-34`.
+- Proof: `src/features/item/http/guarded-delete-route.ts` answers 200 `gone` for an Item that is not there and has no 404, and an id in a page's address is always a valid number. So only a build without the route answers 404. No test names `no-route`. In: 5218ebc4, 2026-12-24, #1140, moved by 0bc2eac0, 2026-12-30, #1440.
+- Must keep working: `deletions.ts:64-67` uses the same word when the page holds no sign-in value or has not heard the Instance's time. That guard is needed for the types and must refuse the press in another way, for example `refused`, or `signed-out` when `signIn` is null. After removal a 404 falls to the `default` branch, `refused`, and the message says that the delete failed.
+- Needs a step first: none. A tab left open over a deploy shows an ordinary failure until he reloads it.
+- Confidence: high
+
+### A6-9 Web: "This page is from a different version of Threadsift."
+- Kind: removal, my choice
+- What / which older thing it serves: a tab of another build, whose schemas do not fit the Instance's answer.
+- Places: `web/src/base/version-message.ts` (whole file); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/calls.ts:7`, `:171`; `web/src/store/library-deletions.ts:5`, `:33` (goes with A6-8).
+- Proof: the page and the server read the same schema files, so an answer of the same build always fits, and the server checks no answer against another version. The message has no other caller. In: 5218ebc4, 2026-12-24, #1140. `AGENTS.md:46` says that nothing serves an older tab.
+- Must keep working: `parsedBody` still throws, and each screen shows its own load or save failure ("Couldn't load … Reload the page."). `web/src/base/module-unavailable.ts` stays (see below). What he loses: after a deploy an open tab says "couldn't load" instead of naming the cause. A proxy or a sign-in page that answers 200 with other JSON would also lose the hint.
+- Needs a step first: none; reload open tabs after a deploy
+- Confidence: high on the purpose
+
+### A6-10 `POST /api/settings/look/initialize`: upload of a look kept only in the browser
+- Kind: removal, my choice
+- What / which older thing it serves: browsers that held a Theme, Style, Card images or Text width before the look moved to the Instance. On the first read the page uploads what the Instance does not hold.
+- Places: `src/features/access/http/look-routes.ts:8`, `:24-32`; `src/features/access/core/instance-look.ts:23-31` (`initializedLook`); `web/src/look/look-api.ts:21-26`, with the import of `post`; `web/src/look/look-queue.ts:9`, `:43-49` (`initialized`), `:193-204` (the `missing` and `filled` parts of `firstRead`); test `test/look-routes.test.ts:43-53`; `CHANGELOG.md:10`.
+- Proof: a pick by the owner is stored as `threadsift.look-pending.*` and sent with PATCH until the Instance takes it (`look-queue.ts`, `chosen`, `sendWaiting`), and `missing` leaves out a key that still waits. So with an empty browser and an empty Instance no cached value exists that the Instance lacks. The pickers are drawn only in a library or its Settings. In: 2c719f20, 2026-12-04, #940 ("Initialize missing choices without replacing a concurrent pick").
+- Must keep working: the first read, the waiting picks, and `guardFirstRead` (another tab can pick during the read). Two current cases use it by chance, and he loses them: a new, empty Instance at the same address takes over the look of the browser that opens it, and so does a demo visitor's cached look once the owner signs in there. Without it the browser keeps showing its cached look, and other browsers show the default until the next pick.
+- Needs a step first: open each browser he uses once with today's build, or pick the look again. Check: `select key, value from instance_look` holds `theme`, `style`, `images` and `width`. A key that was never picked is missing too and means the default.
+- Confidence: medium. The origin is certain; the two chance uses make it his choice.
+
+### A6-11 `knownLook` on values that are already checked
+- Kind: removal
+- What / which older thing it serves: a filter that drops unknown keys and values, from when a request could hold a look of another release.
+- Places: `src/features/access/http/look-routes.ts:4`, `:31`, `:41`; `web/src/look/look-queue.ts:45` (the answer of `initialize`, already parsed with `LookValuesSchema`)
+- Proof: `LookValuesSchema` is a partial `strictObject` of enums. A probe refuses `{theme:"x"}` and `{font:"x"}` with an error, so nothing is left to filter. `test/look-routes.test.ts:27-41` proves the 400. The function came with 2c719f20, #940.
+- Must keep working: `knownLook` itself, for the browser's cache and waiting entries (`web/src/look/look-storage.ts`, `use-settings.ts`) and in `tools/`.
+- Needs a step first: none
+- Confidence: high on dead, low on the origin
+
+### A6-12 Missing `quoted` and empty `images` in an X thread
+- Kind: removal, my choice
+- What / which older thing it serves: bot answers and Pastes from before the quote chain (#422), which hold no `post.quoted`; and Pastes that send an empty `images`.
+- Places: `src/core/contract/x-wire.ts:125` and `:134` (`.default([])` of `quoted`), `:48` (`NoPhotoUrls` takes `[]` and defaults), `:133-136`; test inputs without `quoted` in `test/x-thread-fixtures.ts`.
+- Proof: a probe accepts a thread with no `quoted` and a Paste with `images: []`. The skill always sends `"quoted": []` (`bot/skills/threadsift/SKILL.md:73`) and sends no `images` in a Paste (`:137`). 80193886, 2026-11-15, #422: "it defaults to empty, so a Paste, a bot answer or a check stored before it reads as before".
+- Must keep working: `WirePhotoUrls` with its default (`:44`), because the skill leaves `images` out for a post without a photo; the stored form (`StoredXThreadSchema`) is strict already. What he loses: a model that forgets `quoted` gets 400 with the reason and has one retry, where today the thread is saved.
+- Needs a step first: the Bot runs a release that has the `quoted` rule (`select version, skill_version from threadsift_bot`; bot-v24 has it)
+- Confidence: medium. The old need is documented; the tolerance also helps a careless model.
+
+### A6-13 Optional fields of two owner-only requests
+- Kind: removal
+- What / which older thing it serves: a caller that leaves out `revokeTokens` at a reset or `dailyBudget` at a new token. The page always sends both.
+- Places: `src/core/contract/access-wire.ts:43-48` (`revokeTokens` `.optional()` and "Defaults to false."), `:86` (`dailyBudget` `.optional()`); `src/features/access/http/access-routes.ts:145` (`?? false`). Tests that leave them out: `test/owner-key-reset.test.ts:22-27`, `:50-51`; `test/agent-token.ts:9-20`.
+- Proof: `web/src/data/access-api.ts:100` and `:146` send both, with required parameters. Only a browser session, or a reset code, can use the two routes, so the bot, the Extension and agent tokens cannot. `tools/extension-save-target.ts:142` sends a budget. In: 15e9d695, 2026-12-04, #927 and c7e750ab, 2026-11-13, #341. No commit names an older client, so the origin is not proven.
+- Must keep working: `DEFAULT_TOKEN_BUDGET` and the default in `src/features/access/core/tokens.ts:75`, which the bot token uses (`src/features/ai/core/bot-install.ts:83`).
+- Needs a step first: none
+- Confidence: high that no visible client leaves them out, low that this is compatibility
+
+### A6-14 Answer fields on private routes that no client reads
+- Kind: removal
+- What / which older thing it serves: no known client. #1400 and later changes dropped fields that nobody reads; these were left.
+- Places:
+  - `savedAt` of the Item in `GET /api/highlights`: `src/core/contract/highlights-page-contract.ts:19`, `src/features/item/core/highlights-page.ts:143`, `:162`; tests `test/highlights-page.test.ts:97-98`, `test/highlights-paging.test.ts:27`.
+  - `itemRevision` in the answer of `PUT /api/items/{id}/text`: `src/features/item/http/pasted-text-routes.ts:6`, `:31`, `:56`; the web reads only the status (`web/src/data/keeping-api.ts:84-102`).
+  - `id` in the 202 of start, cancel and resume of a Restore: `src/features/backup/http/restore-routes.ts:119`, `:141`, `:164`, `:228`, `:254`, `:274`; the web ignores the bodies (`web/src/settings/restore-api.ts:63-85`).
+  - `reason: "limits-changed"` in the 409 of `PUT /api/settings/x-api/limits`: `src/core/contract/x-api-contract.ts:155`, `src/features/x/core/x-api-token.ts:185`, `src/features/x/http/x-api-routes.ts:141`; the web reads the status and `settings` (`web/src/settings/x-api.ts:56-57`).
+- Proof: `grep` for each name over `web/src`, `extension`, `bot` and `skills`. In: 6d4af5b4 (#202), fdecfec6 (#1447), ee2b375f (#428) and 380f90d0 (#457), 2581b855 (#921).
+- Must keep working: the statuses; `partBytes` and `id` in the 201 of `POST /api/restore`; `itemRevision` in the note and Highlight answers, which the web reads. `src/features/x/http/x-api-routes.ts:141` tells the two results of the save apart by `reason`, so it needs another mark inside the core before the field goes.
+- Needs a step first: none
+- Confidence: high that nothing visible reads them, low that they are compatibility. They are small cleanups.
+
+### A6-15 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: a share that arrives as a GET. It never saves; it opens the library with the link in the paste box.
+- Places: `src/features/paste/http/share-routes.ts` (`app.on(["GET", "POST"], …)`); `src/features/paste/http/share-fields.ts` (the `c.req.method !== "POST"` branch); `src/features/paste/http/share-trust.ts` (the `POST` test); `test/openapi.test.ts:124`; `smoke/document-checks.ts:17`.
+- Proof: the manifest uses POST (`web/public/manifest.webmanifest:22-25`) and has done so since the first commit, 9bc35fc5, 2026-11-07, #84, whose message lists a GET as an "other arrival". No web, Extension, bot or guide text sends a GET. An access proxy such as Cloudflare Access in front of the Instance could turn the POST into a GET after its sign-in, which I could not test.
+- Must keep working: the POST share. Without the GET, the address answers as an unrouted one.
+- Needs a step first: ask himself whether a bookmarklet or a phone shortcut opens `/share?url=…`
+- Confidence: low. His answer settles it.
+
+## Looked old but stays
+
+- `bot/scripts/threadsift.sh` `refused_with` and the three 403 sentences (`src/core/contract/agent-token-contract.ts:67`, the bot install route): today's bot tells an Add-only token, a foreign token and a missing Delete scope apart by them. The sentences are the current ones.
+- `save-route.ts:81` and `paste-refusal.ts:130` (403 with `scope: "delete"`), the Extension's `delete-refused`, the bot's `saved-copy-kept`: a token without Delete that sends a text for an Item with content.
+- `bookmark-window-route.ts` at `/api/imports/x-bookmarks-marker`: today's bot reads and writes it. Only its address recalls the old cursors.
+- `task-open` taking `taskId` as text or number: the event file is written by the Bot's model.
+- `ReaderDigest.commentsRead` optional and `digests.comments_read` null: a supplied Digest reads no comments (`digest-publish.ts:112`).
+- `ModelDigestSchema.language` turning a non-string into `""`: Providers answer in varied forms.
+- `WirePhotoUrls.default([])`: the skill leaves `images` out for a post without a photo.
+- `NO_IDENTITY`, `NO_AUTHOR_ID`, `leftOut: z.never()` in `x-wire.ts`: plain refusals of fields that only the X API reader may set.
+- `keptComments` optional, `content`, `page.author`, `page.published`, `replaces`: sent by the bot, the Extension and the web, each only sometimes.
+- `ResetKeyResponseSchema` as a union: a configured code gives a key without `activateWithinMs`, a code from the log gives one with it.
+- `blankAsUnset` and `cliField`: the AI form sends an empty Model or Effort for "not set".
+- `key` optional in `PUT /api/settings/grok-bot`: an empty field keeps the saved key.
+- `token scopes {kind: "unreadable"}`, `unattached`, stub reasons `not-kept`, `dropped`, `not-saved`, and the cause `older`: states that today's data reaches. `older` is a Digest over an earlier text of the same Item.
+- `unsupported-reddit` in the Extension: part of the exhaustive list of the codes its Instance sends for a page.
+- `409` for a closed task, `too-early`, `not-resumable`, `finished`, `superseded`: races between two current callers.
+- `threadsift-database`, `threadsift-now` and `412 library-changed`: a stale tab of the same build after a Restore.
+- Bot states `waits`, `ahead`, `skill-waits`, `refused`, and `PUT /api/bot/install`: the Bot is released and updated by itself.
+- `web/src/base/module-unavailable.ts` and `ModuleBoundary`: a chunk also fails to load when the network is down.
+- `Item.excerpt`, `description`, `community`, `search.words`, `sourceUrl`: read by the web through `cover-text.ts`, `official-box.ts`, `head-label.ts` and `StoredPicture.tsx`.
+- `RestoreErrorSchema` listing every check refusal, though a 400 carries only two: a wide list in the description, with no code of its own.
+- `rawId` and `clientExtensionResults` of a passkey: every browser sends them.
+
+## Covered
+
+- Every route of the app, 89 operations, from the OpenAPI document of the running code (built in a private copy): request fields with optional, union, default and enum values; response fields; statuses; error codes. I also read all of `src/features/*/http`, `src/http` and the wire modules in `src/core/contract`. `GET|POST /share` is not in the document and was read by hand.
+- Clients: every call module of the web app and the readers of its answers, the Extension's `lib`, `bot/scripts/threadsift.sh`, `bot/skills/threadsift/SKILL.md`, `skills/threadsift-api/SKILL.md`.
+- Method for unread fields and values: a count of each name in the four clients, then a look by hand at every name with at most one hit in the web app. A name that is also a common word (`id`, `kind`, `status`, `title`) was checked by its reader only on the routes named here, so an unread field with such a name can still be hidden.
+- Probed in the private copy: the tolerant schemas of A6-4, A6-5, A6-11 and A6-12.
+- Partial: the Extension's `entrypoints` (only the parts that call the Instance), and the bot's install and update code (only its request and answer). The database side of A6-6 and A6-7 is listed but not followed into every trigger and check.
+- Not established: the bot release that the owner's Bot runs, any own script or agent of his, and his stored rows.
+- Fields on `/api/v1` that no visible client reads, such as the `import` of a batch answer, are in A6-6. I found no other.

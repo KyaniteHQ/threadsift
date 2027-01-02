@@ -1,0 +1,105 @@
+# Y09
+
+### Y09-1 Message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: The text, its Reload button and both triggers tell a browser tab of one build that the Instance now runs another one.
+- Places: `web/src/base/text.ts:327-330` (`OTHER_VERSION`); chain: `web/src/base/version-message.ts:1-9` (`showOtherVersion`), `web/src/base/calls.ts:7,171` (`parsedBody`), `web/src/store/library-deletions.ts:5,32-34`, the refusal `no-route` in `web/src/store/deletion.ts:16,115` and `web/src/store/delete-api.ts:51-52`
+- Proof: `parsedBody` shows it only when an OK answer is valid JSON that fails the shared schema. Page and Instance import that schema from the same `src/core/contract`, so one build cannot disagree with itself; an HTML answer from a proxy throws earlier, in `response.json()`. `no-route` is a 404 of `POST /api/items/{id}/delete`. The guarded delete answers 200 (`gone`) for an absent Item and declares no 404 (`src/features/item/http/guarded-delete-route.ts`), so a 404 means that the Instance lacks the route. Afterwards `parsedBody` still throws the schema error, so the normal "couldn't load" texts show, and a 404 falls into the existing `refused` case. The schema check itself stays. `reloadPage` stays, because `ModuleBoundary.tsx`, `HighlightList.tsx` and `ReaderBody.tsx` use it.
+- Needs a step first: none (reload open tabs after an update)
+
+### Y09-2 `unsupported` answer when a task is READ
+- Kind: removal
+- What / which older thing it serves: `GET /api/ai-tasks/{id}` answers 400 `unsupported-task` for an open task whose kind or stored context this build does not know. Only a task opened by another build is like that.
+- Places: `src/features/ai/http/ai-task-routes.ts:26-29` (the declared 400) and `:70-71`; `src/features/ai/core/ai-task-read.ts:22,32-34`
+- Proof: Every kind that today's build opens for the bot has a describer: `digest`, `related_pick`, `tidy`, `x_intake`, and the sample for any other purpose (`src/core/compose/bot-kinds.ts`, `describerOf` in `src/features/ai/core/bot-task-kinds.ts:33-38`). The context is written by the same build that parses it, and it is emptied only when the task ends, which the `closed` check before it already answers. `ai_tasks` is not in an Export, so a Restore brings no foreign row. Because `ai_tasks.kind` is free text, the type still needs a branch for null: a plain throw (500) rejects a corrupt row.
+- Needs a step first: let open Grok Bot tasks of an older build end (or close them) before the update
+- Keep: `unsupported` on the two ANSWER routes (`src/http/task-answer.ts:3,9,17-18`). A bot of today can send an X link answer to `/result` or the reverse; `test/x-intake-answer.test.ts:139` shows the case.
+
+### Y09-3 Task kind `proposals` in the read answer (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: The `kind` that the read route returns is renamed from `tidy` to `proposals`, because the installed bot skill does not know `tidy`.
+- Places in the share: `src/features/ai/http/ai-task-routes.ts:22-25,69` returns it. Source: `src/features/ai/core/bot-task-kinds.ts:25-27`, used by `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; the gone kinds in `bot/skills/threadsift/SKILL.md:61`
+- Proof: The doc line gives the older installed skill as the only reason, and item 3 of `roadmap.md` plans to teach the skill `tidy` and drop the function. Nothing else maps the name.
+- Needs a step first: release a bot whose skill lists `tidy`, and update the owner's Grok Bot to it. Before that the bot answers a Tidying with `unsupported-kind`.
+
+### Y09-4 Special ending for a stored bot answer that "no longer fits its task"
+- Kind: removal
+- What / which older thing it serves: When a stored answer fails its schema at the time it is applied, the task is ended as `no-json` so that the job asks again. That happens only when a build with another schema stored the answer or the context.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23`; the member `"no-json"` of `ENDS_AN_ANSWERED_TASK` in `src/core/ai-tasks/ai-task-lifecycle.ts:63`
+- Proof: `acceptBotAnswer` stores only `parsed.normalized`, the output of the same schema under the same stored context (`src/features/ai/core/bot-answer.ts:54-61`, `src/features/ai/core/bot-task-answering.ts`). A second parse of that output passes: the schemas only trim, drop characters, turn a wrong `language` into an empty string, or compare ids with the stored context (`digest-schema.ts`, `digest-text.ts`, `related-task.ts`, `tidying-contract.ts`). The context does not change while the task is open. The parse itself stays, because it types the value, and its failure branch becomes a plain throw. That still rejects a corrupt row: the job fails its tries and is given up.
+- Needs a step first: let answered but not applied Grok Bot tasks finish on the old build, or stop the Instance with none open
+
+### Y09-5 `X-Frame-Options: DENY` next to `frame-ancestors 'none'`
+- Kind: removal
+- What / which older thing it serves: The header forbids framing for browsers that do not know the CSP directive `frame-ancestors`.
+- Places: `src/http/response-headers.ts:18` (files and the Export download); the same pair for pages in `src/http/web-headers.ts:16,36`
+- Proof: Both answers also send `frame-ancestors 'none'`, and a browser that knows that directive ignores `X-Frame-Options`. The app cannot be used in a browser without it: its colours are `light-dark()` values (for example `design/system/styles/desk.css:2`) with no second value, and the Extension asks for Firefox 140 (`extension/wxt.config.ts:14`). No test reads the header. `cacheHeaderList` writes the header names into the API description, so that text changes by itself. No protection is lost in any browser that can run the app.
+- Needs a step first: none
+
+### Y09-6 `"calls"` in `recordOf`
+- Kind: removal
+- What / which older thing it serves: `recordOf` can read the export `calls` or `asked` of a fetcher fixture. The tests that read `calls` through it are gone.
+- Places: `test/fetcher-record.ts:9-16` (the parameter `name`)
+- Proof: The only caller is `test/fetcher-private-host.test.ts:34`, with `"asked"`. The one fixture that exports `calls`, `test/fetchers/batch.mts`, is imported directly by `test/batch.test.ts:9`. So the parameter has one value, and the fixed name `asked` is enough.
+- Needs a step first: none
+
+### Y09-7 Exception for `ai-tasks` in the 412 test
+- Kind: removal
+- What / which older thing it serves: The test skips the routes of AI tasks, from the time when `ai_tasks` was one of the Export's tables.
+- Places: `test/served-routes.test.ts:26` (`ANSWERED_BY_THE_BOT`) and the first half of the condition at `:228`
+- Proof: The second half skips every path whose first part is not a key of `BACKUP_TABLES`. When the test was written (7a3cc556) that list held `ai_tasks`; d912940c removed it, and `src/features/backup/core/backup-tables.ts:28-170` has no such key today. So the second half already skips `/api/ai-tasks/{id}`, and the exception changes nothing.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/repository-ref.ts:11` `withoutGitSuffix`: `parseLink` strips `.git` only from a link with exactly two path parts. A link such as `github.com/o/r.git/issues` is also a `github-repo` and keeps it, so the second strip is needed.
+- `src/features/backup/core/export-run.ts:34-36,119` ready with no count, or no slices: refuses a corrupt row and narrows the type; no old form is read.
+- `src/features/backup/core/export-run.ts:75-77` `removing` and `expired`: today's cleanup and Daily copy enter both.
+- `src/features/access/core/own-origin.ts:8,12` the `http` origin and the origin check after `Sec-Fetch-Site`: an Instance on a home network or behind a TLS proxy, and a check of untrusted input.
+- `src/features/access/core/passkeys.ts:192` counter 0 and 0: authenticators of today that keep no counter.
+- `src/features/catalog/core/filing.ts:25` default `which`: a Tidying reads the whole library, a Correction and an Undo read a part.
+- `web/src/base/text.ts:307-308` `gave-up` and `interrupted`: written today, the second by a Restore of a library with an open Digest (`restore-rewrites.ts:55`).
+- `web/src/base/text.ts:65-70` `no-title`, `title-kept`, `redirect-stopped`: each has a current writer or case in `paste-card.ts`.
+- `test/codex-outcome.test.ts`, `test/official-box.test.ts`: the varied messages come from Codex, X and Reddit today; the JSON text form too.
+- `test/job-endings.test.ts` `stale_requeues`: a current counter of jobs that lost their claim.
+- `test/served-routes.test.ts:87` `KEYWORDS_OF_3_0`: checks what the schema library writes today, not an older document.
+- `web/src/app/messages.css:50-52` `-webkit-box` line clamp: still the form that browsers need.
+- `docs/testing.md:19,46,90` the bot release test and the bot script's update path: the bot's normal release and update, not one old release.
+- `docs/testing.md:58` "one old X post": a post that is old on X, not old data.
+- `.claude/skills/typescript-best-practices/UPSTREAM.md`: the origin and the local changes of a copied skill, used for its next update.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/test/codex-outcome.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/messages.css
+- read: ~/.cache/threadsift-compat/src/web/src/reader/ReaderActions.tsx
+- read: ~/.cache/threadsift-compat/src/test/x-api-plan.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/own-origin.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/UPSTREAM.md
+- read: ~/.cache/threadsift-compat/src/web/src/library/LibraryPage.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/provider-saved.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/ConfirmAction.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/library/ViewLinks.tsx
+- read: ~/.cache/threadsift-compat/src/docs/testing.md
+- read: ~/.cache/threadsift-compat/src/web/src/base/text.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/DailyCopyBlock.tsx
+- read: ~/.cache/threadsift-compat/src/test/shown-messages.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-apply.ts
+- read: ~/.cache/threadsift-compat/src/web/src/look/look-row.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-run.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/passkeys.ts
+- read: ~/.cache/threadsift-compat/src/test/official-box.test.ts
+- read: ~/.cache/threadsift-compat/src/test/fetcher-record.ts
+- read: ~/.cache/threadsift-compat/src/test/job-endings.test.ts
+- read: ~/.cache/threadsift-compat/src/test/token-budget.test.ts
+- read: ~/.cache/threadsift-compat/src/test/reader-steps.test.ts
+- read: ~/.cache/threadsift-compat/src/src/http/task-answer.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/repository-ref.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/http/ai-task-routes.ts
+- read: ~/.cache/threadsift-compat/src/web/src/paste/PasteAnnouncements.tsx
+- read: ~/.cache/threadsift-compat/src/test/grok-bot-provider-save.test.ts
+- read: ~/.cache/threadsift-compat/src/test/node-database-busy.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/loaded.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/core/filing.ts
+- read: ~/.cache/threadsift-compat/src/tools/extension-save-target.ts
+- read: ~/.cache/threadsift-compat/src/src/http/response-headers.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/PasskeyRemoval.tsx
+- read: ~/.cache/threadsift-compat/src/test/served-routes.test.ts

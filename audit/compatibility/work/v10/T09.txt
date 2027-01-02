@@ -1,0 +1,38 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading the code, and by searching the whole tree for `copy_layout`, `copyLayout`, `currentLayout`, `buildLayout`, `DATABASE_IS_OF_THIS_BUILD`, `NEWEST_MIGRATION`, `NEWEST_APPLIED`, `copiesNoLongerCurrent`, `copyIsCurrent`, `copyStateColumn`, `COPY_STATES`, `exports_copy_check` and the sentences about an update. Nothing was run.
+
+The places the script marks as unknown are no new places:
+- `src/features/backup/core/daily-copy-rules.ts:30-41` and `src/features/backup/core/daily-copy.ts:57-95` are wider ranges around lines that T09-1 and T09-2 list (`daily-copy-rules.ts:35`, `daily-copy.ts:69`, `:73-75`, `:80-81`, `:89`). The other lines there stay: the check of the bucket, the deletion of old copies and the opening of a copy.
+- `src/core/schema/export-tables.ts:4`, `:14-23` and `src/core/contract/daily-copy-contract.ts:6` belong to the column type `copyStateColumn`, which T01-6 and T02-7 judged as "stays". T09-2 changes only the column name in its CHECK at `:22`.
+
+## Covered
+- H01-19 -> T09-2 (the hash) and T09-1 (the database check)
+- H12-30 -> T09-2 (`daily-copy-rules.ts:35` and the test at `:187-203`; the loss it names is under "You lose")
+- Q12-12 -> T09-1; `NEWEST_MIGRATION` and `test/daily-copy.test.ts:36` -> T09-2
+- Q14-20 -> T09-1; the column and the test at `:187` -> T09-2
+- Q2-7 -> T09-2 (the yes/no mark included; `runWithCopyCheck` needs no mark, because the start of a Restore ends a running copy in the same batch, `restore-start-clearing.ts:19-20`)
+- Q2-8 -> T09-1; `NEWEST_MIGRATION`, the journal import and `test/daily-copy.test.ts:9,40` -> T09-2
+- U5-12 -> T09-1 (the test at `:205-218`) and T09-2 (the test at `:187-203`)
+- Y08-8 -> T09-1
+- Y19-2 -> T09-1; `NEWEST_MIGRATION` and the journal test -> T09-2
+- Y20-3 -> T01-6 and T02-7 (stays, tidying only)
+- Y20-4 -> T09-2; that `export-job.ts:93-98` stays for the bucket is there and in T09-3
+- Y22-4 -> T01-6 and T02-7 (stays, tidying only)
+- Y23-7 -> T09-2 (`self-hosting.md:146` included) and T09-1
+- Y42-3 -> T09-2
+- Y42-4 -> T09-1; `test/daily-copy.test.ts:36-46` -> T09-2
+- Y49-6 -> T09-2
+
+Where a find differs from a known verdict, the known one stands:
+- Q14-20 calls the database check "my choice". "Delete now" stands: the condition is false only while an old and a new build share one database, which is deploy overlap. T09-1 already says to keep it if the overlap on Cloudflare cannot be prevented.
+- U5-12 calls the test at `:187-203` a plain removal. It tests the hash, so it goes only with T09-2, which is "my choice".
+- Y20-3 and Y22-4 call the column type a removal. Both say that the rule itself stays and has to be written again as a `check(...)`. So other code comes in its place, which is class C.
+- Several finds name a looser step before a deploy, or none. The step in T09-1 is the exact one: an old Worker can also start a copy, and a late upload can follow a count of zero.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

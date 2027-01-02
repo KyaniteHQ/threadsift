@@ -1,0 +1,131 @@
+# Q1 · Database writers and readers
+
+### Q1-1 Reading progress
+- Kind: removal
+- Drop `items.reading_progress`, both progress constraints, the custom type, limits and exemptions. Keep `opened`.
+- Places: src/core/schema/item-tables.ts:19,30,54,65, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, tools/checks/writes/derived-rows.ts:320, test/restore-row-rules.test.ts:28, docs/architecture/database-and-search.md:38.
+- Proof: migrations/0002_one_digest.sql:210-218 folds any progress into the read flag, clears progress and renames the flag. New Items omit progress (src/features/item/core/item-insert.ts:26), Restore omits it too, and the To read filter uses only opened (src/features/item/core/item-filters.ts:84).
+- Needs a step first: Preserve that conversion on each Instance. Copy into the fresh baseline with foreign keys and ids intact. Dropping the parent table in place cascades through saved data.
+
+### Q1-2 Reddit as a stored comment source
+- Kind: removal
+- Remove the Reddit arm of `thread_comments_source_check`. Require X and keep the composite foreign key.
+- Places: migrations/0000_library.sql:744, src/core/schema/thread-tables.ts:63, docs/architecture/database-and-search.md:38, test/restore-row-rules.test.ts:40.
+- Proof: migrations/0002_one_digest.sql:153,170,173 removes Reddit comments and retains only X thread headers. src/core/contract/item-contract.ts:14 and src/features/item/core/thread-store.ts:90,108 give both rows the same source. Reddit oEmbed still supplies Item metadata but no thread. Restore must refuse Reddit comment rows as it does other invalid sources.
+- Needs a step first: Check existing rows and complete the owner's Reddit conversion before tightening the constraint. Preserve saved Highlights. Then the X-only predicates at src/features/x/core/x-check-ids.ts:12, src/features/x/core/x-check-locate.ts:86 and src/features/item/core/thread-removal.ts:40 are redundant.
+
+### Q1-3 Empty array default for lines from comments
+- Kind: removal
+- Remove the SQL default on `digests.from_comments`. Keep the non-null array and its validator.
+- Places: migrations/0002_one_digest.sql:206, src/core/schema/digest-tables.ts:36-38, test/digest-state.test.ts:49, test/guarded-delete-writes.test.ts:73.
+- Proof: The ALTER supplied old rows with an empty list. src/features/digest/core/fitted-digest.ts:91 builds the list even for a supplied Digest (src/features/digest/core/digest-publish.ts:108). The sole normal insert gets the complete row through src/features/digest/core/digest-writes.ts:16,29 and src/core/digest-state/digest-stored.ts:145. Restore lists the column at src/features/backup/core/backup-tables.ts:90 and requires it at src/features/backup/core/restore-registry.ts:207. The two test inserts omit it.
+- Needs a step first: Fill absent historical values once, retain all existing lists and give the fixtures explicit arrays.
+
+### Q1-4 English default on the settings singleton
+- Kind: removal
+- Move the initial English value into the baseline seed and remove the column default that populated pre-language databases.
+- Places: migrations/0000_library.sql:1612, migrations/0002_one_digest.sql:93, src/core/schema/ai-settings-tables.ts:55, test/restore-worker-fixtures.ts:26.
+- Proof: The seed predates the column. Runtime reads the one required row, throws if missing and only updates it (src/features/ai/core/ai-settings-revision.ts:23-40). Neither a new settings change nor Restore inserts a second row.
+- Needs a step first: Seed language explicitly in the new baseline and fixture. Carry over the actual language and revision on conversion, using English only for a database that never had the field.
+
+### Q1-5 Nine successive schema states
+- Kind: removal
+- Replace migrations 0000 through 0008 with one final schema and seed. Retire intermediate column layouts, data conversions, repeated job rebuilds and per-upgrade shutdown SQL.
+- Places: migrations/0000_library.sql:1, migrations/0001_daily_copy.sql:2, migrations/0002_one_digest.sql:1, migrations/0003_passkeys.sql:1, migrations/0004_waiting_links.sql:1, migrations/0005_search_vocab.sql:1, migrations/0006_tidy.sql:1, migrations/0007_agent_change.sql:1, migrations/0008_highlight_note.sql:1, migrations/meta/_journal.json:1, test/one-digest-migration.test.ts:22, docs/architecture/database-and-search.md:34.
+- Proof: Empty storage has no older data, clients or work to migrate. Especially 0002:7-105,109-177,204-222 only translate or remove previous jobs, settings, AI results, retired features, Reddit rows, summaries and reading marks. 0006:9-38,80 replaces jobs again and drops catalog_version. Keep the final tables, checks, triggers, FTS, seeds and both migration runners.
+- Needs a step first: With owner approval, stop writers and queue consumers, resolve unfinished Restores, Exports and jobs, convert each real database and ledger from its actual state. Preserve sequence high-water marks and file mappings, rebuild search and prove a new Export restores before retiring old copies (roadmap.md:7,14).
+
+### Q1-6 Release wake disguised as a Digest
+- Kind: removal
+- Retire the `ai_tasks.purpose = 'release-wake'` case, `release` column, paired CHECK arm and sample task used solely to wake an older bot.
+- Places: src/core/schema/ai-task-tables.ts:7,29-30,38, src/features/ai/core/ai-task-writes.ts:13-14, src/features/ai/core/bot-task-start.ts:46, src/features/ai/core/bot-release-wake.ts:26-67, src/core/ai-tasks/ai-task-lifecycle.ts:148, roadmap.md:26.
+- Proof: Dispatch requires a reported version below the expected one. The release number groups dispatches and retries, and the answer is discarded. Actual verification and work still need separate routing (src/features/ai/core/bot-task-kinds.ts:30).
+- Needs a step first: Install and confirm the ping-aware bot, switch release notification to ping with equivalent retry and duplicate protection, and settle old callbacks before converting task rows. Preserve normal update reporting.
+
+### Q1-7 Persisted AI failure HTTP status
+- Kind: removal
+- Drop `ai_tasks.status` and the copy of that number in the verification refusal response. Preserve the refusal reason and transient provider status used for retries and logging.
+- Places: src/core/schema/ai-task-tables.ts:21, src/core/ai-tasks/ai-task-lifecycle.ts:83, src/features/ai/core/bot-verify-wait.ts:96, src/features/ai/http/ai-routes.ts:131, src/core/contract/ai-settings-contract.ts:136.
+- Proof: The database read passes status into a verdict. The bot test maps only its reason (src/features/ai/core/grok-bot-task-test.ts:27), and web verification parses the response but uses reason and levels (web/src/settings/use-ai-form.ts:38,73). The retry decision at src/features/ai/core/guarded-outcome.ts:105 uses the immediate result. The send log at src/features/ai/core/bot-task-send.ts:98 also uses the immediate value.
+- Needs a step first: Finish in-flight verifications, narrow the shared verification wire schema separately from internal AI errors and update the web client together.
+
+### Q1-8 Unused input revisions for Related Items, Tidying and samples
+- Kind: removal
+- Stop persisting a source Digest id, maximum Digest id and constant 1 as task revisions for these kinds. Allow no revision for them.
+- Places: src/core/schema/ai-task-tables.ts:15, src/features/related/core/related-kind.ts:46, src/features/catalog/core/tidy-kind.ts:205, src/features/ai/core/verify-model.ts:33, src/features/ai/core/bot-verify-task.ts:19.
+- Proof: The stored number is compared for Digest withdrawal by Item at src/core/ai-tasks/ai-task-text.ts:22-30 and X intake at src/features/x/core/x-intake-writes.ts:36. Samples have no Item. Related work checks versions from context (src/features/related/core/related-kind.ts:29,39), Tidying uses the sent rows and their individual ids (src/features/catalog/core/tidy-kind.ts:201-210). Keep those checks and the Digest and X generations.
+- Needs a step first: Update the task insert types and database together. Preserve revisions on pending Digest and X jobs.
+
+### Q1-9 Exact bot send and answer times
+- Kind: removal
+- The numeric values of `ai_tasks.sent_at` and `answered_at` have no consumer beyond presence. Keep both independent facts.
+- Places: src/core/schema/ai-task-tables.ts:26-27, src/core/ai-tasks/ai-task-lifecycle.ts:99,118,126, src/core/ai-tasks/ai-task-state.ts:20-24.
+- Proof: Progress and timeout handling test only NULL (src/features/ai/core/ai-task-progress.ts:24-26, src/features/ai/core/bot-verify-wait.ts:87). Even release backoff uses deadline and settings time (src/features/ai/core/bot-release-wake.ts:31-37). A report can set the sent mark before send completion. Preserve that race handling.
+- Needs a step first: Convert each timestamp independently to a flag, preserving all combinations and deadlines on active rows.
+
+### Q1-10 Root and follow-up dates copied into X post spans
+- Kind: removal
+- Stop copying timestamps to `x_posts.posted_at` for roles post and follow-up. Keep the column for quoted posts.
+- Places: src/features/x/core/x-joined-post.ts:186, src/features/x/core/x-author-thread.ts:134-143, src/features/item/core/x-post-rows.ts:17-23,119.
+- Proof: Only the quote projection reads the stored date (src/features/item/core/x-reader-columns.ts:16). Withdrawal fetches entire rows at src/features/item/core/withdrawal-read.ts:59 but cuts by id, role and offsets (src/features/x/core/x-passage.ts:9). The Reader gets the root date from the Item (web/src/reader/OriginalPost.tsx:35). Keep input dates for ordering before storage.
+- Needs a step first: Preserve existing metadata in the owner's conversion copy. No backfill is required for new writes.
+
+### Q1-11 Daily copy layout history
+- Kind: removal, my choice
+- Retire the build fingerprint in `exports.copy_layout` while keeping a marker for copies belonging to the current library. This loses automatic immediate replacement after future format changes.
+- Places: src/core/schema/export-tables.ts:22,44, src/features/backup/core/export-format.ts:137, src/features/backup/core/daily-copy-rules.ts:16,35, src/features/backup/core/daily-copy.ts:75, test/daily-copy.test.ts:97, test/daily-copy-races.test.ts:187, docs/architecture/export-backup-and-restore.md:26.
+- Proof: A single build hashes one journal tag, format and column set. Nonempty differences only arise across builds. Empty is live after Restore (src/features/backup/core/restore-start-clearing.ts:20, src/core/export-runs/export-state.ts:115, src/features/backup/core/daily-copy-status.ts:44). Keep bucket changes, current-library invalidation and Restore mismatch rejection.
+- Needs a step first: Settle active copies and mark prior layouts and previous libraries stale. Make and verify a fresh copy on every format cutover. Preserve URLs and deletion obligations.
+
+### Q1-12 Daily copy fallback to start time
+- Kind: removal
+- Drop the `good.finishedAt ?? good.createdAt` fallback for the last good copy.
+- Places: src/features/backup/core/daily-copy-status.ts:56, src/core/export-runs/export-state.ts:95,136, src/features/backup/core/copy-upload.ts:46-49.
+- Proof: Only ready runs pass the upload commit guard. The transition to ready sets finishedAt in the same statement and no transition clears it. Manual exports and running copies still need nullable finishedAt.
+- Needs a step first: Check older good rows for absent finish times and retire or reconcile those once.
+
+### Q1-13 Partially reported bot installations
+- Kind: removal
+- Remove the extra unreported paths for NULL skill version or report date after a non-null version.
+- Places: src/features/ai/core/bot-install.ts:25-30,106, src/core/schema/threadsift-bot-tables.ts:24-25.
+- Proof: The CHECK equates all three nullness tests. Setup or token creation can leave all three null, and the install report writes all three together. Keep the missing-row and unreported cases and the CHECK.
+- Needs a step first: none
+
+### Q1-14 Impossible X check field combinations
+- Kind: removal
+- Remove the failed-run zero-time fallback and null-reason alternative, running scheduled job without id, positive reservation without day and split scope without bound.
+- Places: src/features/x/core/x-check-slice.ts:19,37, src/features/x/core/x-check-step.ts:138, src/features/x/core/x-check-charge.ts:36, src/features/x/core/x-check-ids.ts:44, src/core/schema/x-api-tables.ts:102,114-120,135.
+- Proof: CHECKs require end time and reason on failure, job id when running on schedule, a day for nonzero spend and a bound exactly for split slices. src/features/x/core/x-check.ts:19-27 dispatches only the running schedule row to steppedBatch. Keep the legitimate manual, claimed, zero-spend and all-id cases. Narrow the types at the read boundary and keep rejection of invalid data.
+- Needs a step first: none
+
+### Q1-15 Null results already excluded by selection
+- Kind: removal
+- Remove the second null filters for selected comment text, sized picture metadata and stored Export image key and size.
+- Places: src/features/item/core/thread-selection.ts:68,73, src/features/item/core/media-reads.ts:27-41,56, src/features/item-note/core/plan-source.ts:75,110, src/features/item-note/core/item-files.ts:110-111.
+- Proof: The first query requires non-null body. The second selects only stored images with both dimensions. The last requires stored outcome and file key, and src/core/schema/media-tables.ts:38-40 requires a key, content type and size together for stored images. Keep NULL for other rows, missing physical files, ownership checks and invalid-key handling.
+- Needs a step first: none
+
+## Looked old but stays
+
+- Both thread source columns enforce the composite Item foreign key. X still emits missing-reply nodes and filtered replies with no body (src/features/source/core/thread-parse.ts:59,82).
+- Reddit community is populated by oEmbed (src/features/reddit/core/oembed-details.ts:52). Reddit post and comment Item kinds remain live.
+- Supplied Digests use NULL comments_read. A generated Digest may read zero comments. The distinction drives src/core/compose/owed-reads.ts:43.
+- Short-link aliases carry the address used for a refresh (src/features/paste/core/save-link.ts:259-271). The YouTube lookup can still encounter repeated question marks. Filtering t from /watch?t=1&??v=abc leaves /watch??v=abc, which normalizes again on the next parse (src/core/contract/share-addresses.ts:43-60, src/core/contract/links.ts:89,225).
+- The two import stores serve separate cursor and bookmark operations. Both timestamps protect concurrent writes (src/features/paste/core/import-cursor.ts:43, src/features/paste/core/bookmark-window.ts:37).
+- The empty copy layout marker survives Q1-11 in equivalent form. The database migration mismatch check refuses incompatible operation (src/features/backup/core/daily-copy-rules.ts:14). The replaced failure also arises within a build (src/core/export-runs/export-state.ts:63).
+- The bot auto-install default is used on token creation (src/features/ai/core/bot-install.ts:88). Installation reports, including refusals, serve the normal updater (bot/scripts/threadsift.sh:589,872).
+- Search folding feeds FTS insert and delete triggers (migrations/0000_library.sql:1447-1452). Vocabulary term and doc feed close matches (src/features/item/core/search-near.ts:80-87). SQLite supplies the remaining virtual columns.
+- The migration ledger timestamp is consumed by tools/live-deploy.sh:74. The Restore library-renamed tally prevents a second identity change (src/features/backup/core/restore-records.ts:100-110).
+
+## Covered
+
+Static inspection at d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Enumerated all 333 columns of the 56 tables in migrations/meta/0008_snapshot.json, including 96 nullable columns and 28 defaults, and matched their names to src/core/schema. Checked SQL changes in 0000–0008, the two extra FTS virtual tables, seed and trigger writes, normal inserts and updates, whole-row reads, SQL expressions, Restore projections and downstream consumers. The table inventory below groups the checks by behavior.
+
+- Access and identity — agent_tokens, database_identity, guards, instance_look, owner, passkeys, pending_owner_keys, sessions, spent_passkey_challenges, spent_reset_codes.
+- Configuration and work — ai_settings_revision, ai_tasks, github_cooldown, github_settings, grok_bot_settings, jobs, scheduled_runs, settings, threadsift_bot.
+- Intake and library — bookmark_window, github_repos, imports, item_aliases, item_revisions, items, media, pending_pages, search_parts, thread_comments, threads, waiting_links.
+- Reading, filing and undo — digest_x_posts, digests, highlights, item_tags, notes, related_items, supplied_digests, tags, tidied_items, tidyings, topics.
+- Backup and cleanup — exports, file_cleaning, item_file_objects, library_changes, restore_changes, restores.
+- X — x_api_item_spend, x_api_settings, x_api_spend, x_authors, x_checks, x_posts, x_settings, x_verifications.
+
+No live data, migration execution, application tests or query plans. Checked the repeated question marks with the Node URL built-ins. Static searches cannot prove arbitrary external client behavior. The first inventory heredoc failed in the read-only tree and was rerun from the assigned folder. Broad SQL output was cut and followed by narrower searches. Unmatched tidy, schedule and schema test paths were followed up by searching src and test by symbol. The scratch folder has no Git repository for path-claims.

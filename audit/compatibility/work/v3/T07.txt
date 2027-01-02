@@ -1,0 +1,30 @@
+## Covered
+- P01-11 -> T07-1 (every place in code, texts, tests and docs), apart from the change below. Its "step: none" is wrong: the stored-row step of T07-1 stays
+- P01-12 -> T07-3 (T07-3's "delete now" stays right: only the word for an older zip changes, the refusal remains)
+- P02-2 -> T06-2. Its fear that a build which takes over writes old rows into the new schema does not hold for T06-2: a build that takes over starts a new attempt, and each attempt still reads the migration
+- P02-3 -> T07-1 (`other-build`), T07-2 (the advice in the texts), T07-3 (`ReleaseSchema`) and T07-6 (`other-release` stays; the wish to fold it into `format` was already refused there and in the change to T07-6 in `v2/`)
+- P03-8 -> T07-4 (every place, also `test/zip-fixtures.ts:26`)
+- P03-9 -> T07-1. It says that `EXPORT_FORMAT` must change with the manifest, so that every earlier zip is refused. That is wrong: `ManifestSchema` is a plain `z.object`, which ignores the two extra lists, so earlier zips of the same migration still read
+- P17-1 -> T26-1 (every place, also the title, the `tag` part and the `"v0"` row in `test/sealed-secret.test.ts:52-68`, and both steps: save again or strip `v2.` once)
+- Q10-17 -> T26-1
+- Q12-22 -> T26-1
+- Q2-14 -> T26-1
+- Q7-19 -> T26-1
+- Q2-17 -> T06-1 and T06-2
+- Q2-18 -> T07-1 (`layoutOf` stays for the Daily copy until T09-2 goes)
+
+## Changes to known entries
+### CHANGE T07-1
+- From: P01-11, P02-3, P03-9, Q2-18 (found while checking their places; none of them names the line)
+- Add places: `CHANGELOG.md:13`: in the first sentence delete "and the same stored fields"; in the second delete ", and one whose manifest lists other fields for a table with `other-build`". If the whole list "Before you update" goes first (T08-7), this line is gone already.
+- Correct:
+  - The entry says "`CHANGELOG.md:13`: history, stays". It is not history. The only `##` heading of the file is `## Unreleased` (`:3`), so the line would become part of the notes of v1.0.0 and name a code that no build has. It is the same mistake that the change to T06-1 in `v2/` corrects for `:114`.
+  - "What you lose" lacks a second zip that would then be accepted: one of another build with the same migration whose changed table holds no row. The row check has nothing to judge there. It does no harm, because no record is missing or misread.
+
+### CHANGE T07-2
+- From: P02-3 (found while checking its places)
+- Add places: `CHANGELOG.md:14`: delete the last sentence, "An older zip still [comes back](docs/guides/self-hosting.md#keep-a-daily-copy-in-a-bucket) through the build that made it."
+- Correct: the entry says "`CHANGELOG.md:14` ... history, stays". For the same reason as in T07-1 it is not history, and with the chain of migrations gone the sentence is false. T08-1 already lists this deletion and is right. T07-2 and T08-1 remove the same detour, so the report should have them once. The heading "Keep a Daily copy in a bucket" still has to stay: `CHANGELOG.md:54`, `docs/guides/x-api-token.md:25` and `web/src/settings/daily-copy-text.ts:20` link to it too. Keep the line until the step of T07-2 is done, because until then it is the owner's way to bring back an old zip.
+
+## New entries
+None.

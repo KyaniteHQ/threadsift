@@ -1,0 +1,143 @@
+New removals: 2, new places or corrections: 1, new unsure: 0, new stays: 4
+
+## Covered
+- H09-3 -> R5-T29-2
+- Q10-5 -> T29-4 (the web calls share the parser)
+- Q10-21 -> R5-T29-3, R1-T29-2
+- Q10-22 -> R5-T29-101, R5-T29-4, R5-T30-4
+- Q11-7 -> T29-9, R3-T29-1, R1-T15-1
+- Q14-41 -> R5-T22-2, R5-T29-101, R5-T29-4
+- Q14-42 (part) -> R5-T29-101, R5-T30-4, R5-T29-4, R5-T12-2, R5-T10-10, R5-T13-3, R5-T25-8. See also CHANGE R5-T23-6 and R6-T29-1.
+- Q14-46 -> R5-T29-3, R5-T29-4
+- Q2-12 -> T29-8 (the stored refusal and the handling of corrupt answers are already distinguished)
+- Q2-14 -> R3-T29-1, T29-9
+- Q4-9 -> T29-10
+- Q4-10 -> T29-11 (the fixture can omit the option once the helper supplies the wire value)
+- Q4-13 -> T29-4
+- Q4-25 -> R5-T29-106, R3-T29-6 (retain uncoded validation refusals and the client check)
+- Q4-28 -> T29-16
+- Q4-31 -> R3-T29-1, T29-9
+- U1-9 -> T29-16
+- U1-10 -> T29-3, T29-1 (the route description is outside the served agent document)
+- U2-7 -> R1-T29-2
+- U2-15 -> R1-T29-2
+- U2-73 -> R1-T29-2, T30-12
+- U3-62 -> R5-T29-216 (the synthetic apps in `test/declared-answers.test.ts:6-30` reach the zero-pattern return)
+- V03-1 -> T29-5
+
+## Changes to known entries
+### CHANGE R5-T23-6
+- From: Q14-42
+- Correct: Remove only `export` at `src/features/source/core/source-reader.ts:15` (`DetailPorts`), `src/features/paste/core/thread-requirements.ts:13` (`Refusal`) and `src/features/catalog/core/digest-placed.ts:28` (`KnownNames`). Keep the local uses at :23, :17 and :33,49,75 respectively. Leave the unrelated tooling verdicts alone.
+- Verdict changes to: delete now for those three exports. The first two were imported until 1a54df54 (#1438, 2026-12-30) removed the Reddit reader and thread imports. They are class A. The third is an unused export since 058f65f8 (#1445, 2026-12-30), class B. Repository searches for the names and imports of thread-requirements found no outside user of these bindings. Both TypeScript projects passed without all three modifiers. No replacement is needed.
+
+## New entries
+### R6-T29-1 Around export left by the former link save
+- Class: A (the former Item save assembled its own optional Around value)
+- Verdict: delete now
+- Merged from: Q14-42
+- What it is, and which older thing it serves: The old item-save module imported the type for the writes surrounding a queued Item.
+- Places:
+  - `src/features/paste/core/item-queue.ts:42` (`Around`): delete only `export`.
+- Proof: 37d38deb (#622, 2026-11-20) exported the interface. c368f91c (#1186, 2026-12-25) moved it here. 623d12bd (#1443, 2026-12-30) removed the import and typed variable from item-save. Searching the tree for Around and item-queue imports leaves only the declaration and the parameter at :51.
+- What you tried to save it: `src/features/paste/core/save-link.ts:82-83` passes the object directly. Its shape still matters. Neither this caller nor the short-link fixtures import the name.
+- Must keep working, and how to check it: Keep the parameter and guard. Both projects passed `pnpm run typecheck` with the modifier removed.
+- Step first: none
+- Goes before or with: independent of R2-T29-2, which changes the guard field
+- Rough lines that go: 0, one keyword
+
+### R6-T29-2 Alternative text sent only for a decorative Highlights picture
+- Class: B
+- Verdict: delete now
+- Merged from: Q4-23
+- What it is, and which older thing it serves: The Highlights list fetches and sends photo alt text that its thumbnail never displays or announces. No previous reader identified.
+- Places:
+  - `src/core/contract/highlights-page-contract.ts:18` (`ItemRefSchema.image`): use `ItemImageSchema.pick({ url: true }).nullable()`.
+  - `src/features/item/core/highlights-page.ts:11` (import): replace itemImageOf with fileRouteOf from the core contract file-keys module.
+  - `src/features/item/core/highlights-page.ts:145` (selection): replace the spread with `imageKey: IMAGE_VIEW_COLUMNS.imageKey` to skip the alt subquery.
+  - `src/features/item/core/highlights-page.ts:161` (`entryOf`): use `image: row.imageKey === null ? null : { url: fileRouteOf(row.imageKey) }`. Narrowing the schema alone leaves the field in the JSON.
+- Proof: 5218ebc4 (#1140, 2026-12-24) added the shared image shape. The route and image searches lead through `web/src/store/api.ts:84` and `web/src/highlights/HighlightGroups.tsx:22` to `web/src/highlights/ItemPicture.tsx:9-19`. It reads only the URL and sets empty alt. No other consumer of this field surfaced in tests, demo, tools, bot, Extension or skills.
+- What you tried to save it: Read tokens can reach this route, but it is outside the published v1 document (`src/http/served-document.ts:84-89`). The Reader does use alt at `web/src/reader/ReaderColumn.tsx:36-41`. Keep the shared image schema, helper, stored text and selector in `src/features/item/core/media-reads.ts:12-15` for Item reads.
+- Must keep working, and how to check it: Check a stored photo returns the same file URL, a missing photo returns null and the thumbnail stays decorative. Both typechecks passed in a copy. All three highlights-page and both highlights-paging tests passed. The sandbox blocked interface discovery, so the copy's test guard used only the built-in local addresses. These tests do not establish the rendered alt attribute, which was checked in source.
+- Step first: none
+- Goes before or with: coordinate with T29-3 and reload old tabs that require alt on non-null images.
+- Rough lines that go: one response field and one SQL subquery, four lines changed
+
+### R6-T29-3 Verification sample storage
+- Class C, stays (tidying only). Q2-10. Full validation at `src/features/digest/core/digest-task.ts:13` feeds the common serializer at `src/features/ai/core/bot-task-answering.ts:51-55`. Storing only what `src/features/ai/core/bot-verify-wait.ts:100` displays would add a sample-specific projection. No separate writer or fallback goes away.
+
+### R6-T29-4 Return value of the Restore wait
+- Class C, stays (tidying only). U2-80. `test/restore-visits.test.ts:22-28` forwards the polling promise itself. Both :108 and :132 await it. Discarding the resolved value inside the helper requires wrapping the same wait.
+
+### R6-T29-5 PATCH and DELETE deadline arguments
+- Class C, stays (tidying only). U2-120. `web/src/base/calls.ts:71-76,84-85` uses each supplied deadline. Moving the common value from the two PATCH and ten DELETE callers into the constructors only moves the choice. There is no second timeout path.
+
+### R6-T29-6 Null countdown for a live log code
+- Class C, stays (tidying only). V04-5. `web/src/access/LogWriteSection.tsx:19,29,35-38` pairs null with spent after the early return. The two checks narrow separate types for countdown.phase and status.issuedAt. Removing either requires another narrowing or a cast. Unknown time still yields a countdown at `web/src/kit/use-countdown.ts:48-50,72`.
+
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- V06-13 -> R5-T31-17, R5-T29-119
+- V07-8 -> R1-T29-2 (k6/T23 change)
+- V09-3 -> R1-T29-2
+- V13-10 -> R5-T29-106
+- V13-12 -> R1-T29-2
+- V29-7 -> R3-T29-6, R5-T29-103, R5-T29-106 (invalid path IDs still produce uncoded 400s, checked by `src/http/derived-refusals.ts:98-109`)
+- V29-15 -> R1-T29-2
+- V33-5 -> T29-4
+- V34-5 -> T29-4
+- V35-17 -> R5-T29-202
+- V37-1 -> T29-4
+- V38-9 -> R5-T29-201
+- V38-10 -> T29-4
+- V39-10 -> R5-T29-106
+- V39-12 -> T29-10
+- V39-13 -> T29-11
+- V39-15 -> R1-T29-2
+- V40-5 -> R2-T29-2
+- V43-9 -> R5-T29-113
+- V45-10 -> R1-T29-2
+- V49-5 -> T29-10 (the two helper defaults cover the omitted arguments)
+- V52-15 -> T29-3 (already accounts for read tokens, the unserved description and the cursor)
+- V53-7 -> T29-3
+- V57-3 -> T29-3
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R6-T29-101 Related fixture ID defaults
+- Class C. Verdict: stays. Merged from: V37-9. Tidying only. At `test/related-candidates.test.ts:59,75` and `test/related-picks.test.ts:112,131,155,193`, the arrays lack a guaranteed first or last element in their types (`tsconfig.json:12`). Removing the defaults requires replacement assertions. The reranking test checks the actual selection at `test/related-picks.test.ts:165`.
+
+### R6-T29-102 Literal search kind for a whole JSON batch
+- Class: A (the former single-kind JSON writers)
+- Verdict: delete now
+- Merged from: V42-3 (the separate `partJson` default is covered by R1-T29-2)
+- What it is, and which older thing it serves: The old writers passed one literal kind for every row in a batch.
+- Places:
+  - `src/features/item/core/search.ts:59` (`jsonPartColumns`): delete the first union arm, leaving `kind: SQL<SearchPartKind>`.
+- Proof: 4672ff72 (#1338, 2026-12-27) shared this helper between two literal callers. f83b25e0 (#1435) removed one and 058f65f8 (#1445) removed `ownWrittenFromJson`, both on 2026-12-30. A repository search finds just two calls. Link saves and rebuilds write a kind per row and extract it with SQL at `src/features/item/core/search-link.ts:21,26,31` and `src/features/item/core/search-rebuilt.ts:188,197`.
+- What you tried to save it: Restore uses the rebuild path. Direct writes at `src/features/item/core/search.ts:75` and `src/features/item/core/search-comments.ts:70` still need literals on `partColumns` at `src/features/item/core/search.ts:37-38`. Keep optional highlight IDs.
+- Must keep working, and how to check it: Typecheck passed in a copy. The Vitest filter for `test/search.test.ts` selected two files even with an absolute path (28 tests passed). `test/restore-search.test.ts` passed separately (7 tests), including rebuilding every kind. The sandbox blocked interface discovery, so tests used loopback only for local IPs in the copy's network guard.
+- Step first: none
+- Goes before or with: independent of R1-T29-2
+- Rough lines that go: part of one signature
+
+### R6-T29-103 Repeated Add scope check on single and batch saves
+- Class: A (the scope list shared with the removed MCP handler)
+- Verdict: delete now
+- Merged from: V48-7
+- What it is, and which older thing it serves: The shared list specified all paste permissions for MCP. HTTP already checks Add before reading the Digest choice.
+- Places:
+  - `src/core/contract/agent-token-contract.ts:62-64` (`pasteScopes`): delete the helper.
+  - `src/features/paste/http/save-route.ts:4,74`: delete its import and use `if (digest !== undefined) requireScopes(c, ["change"])`.
+  - `src/features/paste/http/batch-routes.ts:4,73`: remove only `pasteScopes` from the import. Use `if (links.some(({ digest }) => digest !== undefined)) requireScopes(c, ["change"])` before any save.
+- Proof: 935ac07e (#311, 2026-11-12) introduced the shared list. c34b3243 (#1429, 2026-12-29) removed the MCP consumer. Repository search finds only these two HTTP calls. Both install Add middleware (`src/features/paste/http/save-route.ts:37,42`, `src/features/paste/http/batch-routes.ts:35,40`). It sets the principal and checks Add at `src/http/access-steps.ts:52-58`.
+- What you tried to save it: Revocation cannot change the in-memory scope snapshot read at `src/http/token-scopes.ts:27-45`. Keep database admission, replacement permissions and the initial Add check. Owners bypass scope checks and demo visitors cannot POST (`src/http/access.ts:149-154`).
+- Must keep working, and how to check it: Preserve Add for ordinary saves and require Change as well for any supplied Digest, including one in a mixed batch. Typecheck and all 11 tests in `test/token-scopes.test.ts` passed in the copy using the same loopback restriction.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 4 plus parts of three lines
+

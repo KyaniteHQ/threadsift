@@ -1,0 +1,192 @@
+# P05: what exists only for backward compatibility
+
+### P05-1 A Tidying is sent to the Bot as `proposals` (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: The task kind `tidy` is renamed to `proposals`, the name of a removed feature, in the webhook body and in `GET /api/ai-tasks/{id}`. It serves the Bot skill that is installed today (bot-v24), which knows `proposals` and not `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), `src/features/ai/core/bot-task-send.ts:10,62`, `src/features/ai/core/ai-task-read.ts:7,38`; test `test/bot-kinds-apply.test.ts:27,38` (the title "under the name its installed skill knows" and the assert `read.kind === "proposals"`); doc `docs/architecture/ai-tasks-and-providers.md:36`; lead `roadmap.md` item 3.
+- Proof: Added with the Tidying in d33f7b97 (30 December 2026), one day after the real kind `proposals` was removed (f83b25e0). The script accepts any kind that matches `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh:507,722`), so only the list of kinds in the skill text needs the old word. Nothing in the Instance reads `proposals` back.
+- Needs a step first: Publish a Bot release whose skill lists `tidy` and no longer `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` (`bot/skills/threadsift/SKILL.md`, Webhook task, step 4). Install it and save the new skill in the Bot's chat. Without that the Bot answers a `tidy` task with `unsupported-kind`.
+
+### P05-2 Test for "a closed task of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: It proves that a stored task of the removed kind `topic_proposals` answers 409. Only an older build could have written such a row.
+- Places: `test/bot-task-route.test.ts:128-140` (also the import `readOf`, line 7, when nothing else uses it).
+- Proof: Added in f83b25e0, whose message says "A closed task of a kind that is gone answered 400, because the kind was judged before the state". Today's kinds are `digest`, `related_pick`, `tidy` and `x_intake`, all known to `BOT_TASK_KINDS`. The order state-then-kind in `bot-answer.ts:42-46` and `ai-task-read.ts:32-36` can stay; it costs nothing. The 409 for a closed task of a current kind is covered by lines 101-126 for the result route.
+- Needs a step first: none for the test. Migration `0002_one_digest.sql:97` already deletes these rows on a database that ran it.
+
+### P05-3 Separate outcomes for a stored task context that cannot be read
+- Kind: removal
+- What / which older thing it serves: A task's `context` is parsed again at every read, and a context that does not parse gets its own quiet path: `null`, "unsupported", "context: unreadable" or a condition that is never true. Only a context that another build stored can reach these paths.
+- Places: `src/features/ai/core/bot-task-answering.ts:25` (`| null`), `:57-59`, `:84-86`; `src/features/ai/core/bot-task-kind.ts:24-27` (`currentOf`, `sql\`0\``), `:89-93` (`botOnlyFace.describe`); `src/features/ai/core/ai-task-read.ts:21,34-36` (`unsupported`); `src/features/ai/http/ai-task-routes.ts` (400 `unsupported-task` of the read route and its case).
+- Proof: The only writer is `startOf` (`bot-task-kind.ts:34`), which stores `JSON.stringify(context)` of a value that the same kind made. The context becomes `null` only when a task ends (`moved`, `src/core/ai-tasks/ai-task-lifecycle.ts:78-88`), and every reader checks before that the task is still open. `describerOf` finds a describer for every kind that today's build starts, so the read route can never answer 400. A parse that throws can replace all of this: a corrupt value then ends in a 500 or a failed attempt.
+- Needs a step first: Let the Bot tasks of the old build end before the update (none `running` or `reported` in `ai_tasks`), or stop the Instance and fail them.
+- Keep: the `null` of `botKindOf` and the 400 on `POST .../result`. An `x_intake` task sent to the result route reaches it, and so does another kind on `POST .../intake`.
+
+### P05-4 `sendBotTask` describes the task again before it sends and refuses when that fails
+- Kind: removal
+- What / which older thing it serves: `webhookBodyOf` calls `kind.describe(...)` only to compare the result with `null`, and then fails the send as `refused`. It is left from the first webhook, whose body carried `instructions`, `input` and `schema`.
+- Places: `src/features/ai/core/bot-task-send.ts:55,58` (the check), `:72,78` (the parameter `kind`), `:86,88` (`body === null`); `src/features/ai/core/bot-verify-task.ts:3,26` (`kind: taskAnswering(sample)`); `src/features/ai/core/bot-step.ts:42`; `SentTask` in `src/features/ai/core/ai-kind-types.ts:74` (its `context` has no other reader); `test/x-intake-fixtures.ts:65-71`.
+- Proof: 5cc6509f built the body from `described.instructions` and `described.schema`. f2fc4bc3 cut the body to `{ taskId, kind, callbackToken }` and the check stayed. It cannot fire: a first send uses a context made a moment before, a resend already passed `kind.current(task.context)` in `bot-step.ts:151-156`, which is false for an unreadable context, and the sample task's `describe` never returns `null`.
+- Needs a step first: none.
+
+### P05-5 `inputs` on `StartedTask`
+- Kind: removal
+- What / which older thing it serves: `startBotTask` hands the input text on to the sender. The sender needed it only while the webhook body carried the input (before f2fc4bc3, 13 November 2026).
+- Places: `src/features/ai/core/bot-task-start.ts:49-51` (`"inputs"` in the `Pick`), `:96`, `:100`.
+- Proof: A search for `.inputs` in `src` finds three uses: the insert (`bot-task-start.ts:82`), the read route, which loads the row itself (`ai-task-read.ts:38`), and SQL in `ai-task-text.ts:9`. `bot-step.ts` and `bot-task-send.ts` use only `id`, `kind`, `context` and `deadline` of a started task.
+- Needs a step first: none.
+
+### P05-6 `kind` of a task in the webhook body
+- Kind: removal
+- What / which older thing it serves: The Instance sends the task's kind in each webhook although today's Bot takes the kind from `GET /api/ai-tasks/{id}`. It is left from the first body, which held the whole task.
+- Places: `src/features/ai/core/bot-task-send.ts:62`; `WebhookBody.kind` in `src/core/contract/grok-bot-contract.ts` (last interface); `bot/scripts/threadsift.sh:496,505-509,515` (checks the form, prints it, then `read -r id token _` throws it away); `bot/skills/threadsift/SKILL.md` Webhook task ("Threadsift posts `{taskId, kind, callbackToken}`"); `test/bot-script-world.ts:99-102` (`eventOf`).
+- Proof: `task-open` prints the kind from the answer's `task.json` (`threadsift.sh:933,939`), and `test/bot-script-tasks.test.ts:40-42` opens tasks with the event kind `"x"`. Only `kind: "ping"` of the Test button is read from an event, and that body is separate (`grok-bot-ping.ts:13`).
+- Needs a step first: Publish and install a Bot release whose script does not ask for `kind` in a task event. The script of bot-v24 answers `bad-input` without it.
+
+### P05-7 The script accepts a `taskId` that is a text
+- Kind: removal
+- What / which older thing it serves: `isinstance(task, (int, str))` also takes `"taskId": "16"`. No build of the Instance ever sent that form.
+- Places: `bot/scripts/threadsift.sh:502,504`; the event fixtures with a text id in `test/bot-script-events.test.ts:26-32,36` keep it looking normal.
+- Proof: `taskId` is the number `task.id` in the first body (5cc6509f) and today (`bot-task-send.ts:61`, `WebhookBody.taskId: number`), and the skill stores the event body unchanged. After the removal a text id ends as `bad-input`. The fixtures should then use numbers, so that each one still tests its own fault.
+- Needs a step first: none (a normal Bot release).
+
+### P05-8 An accepted answer that "no longer fits its task"
+- Kind: removal
+- What / which older thing it serves: At apply, a stored Bot answer that fails the schema fails the task as `no-json`, so that the job asks again. An answer that an older build accepted under other rules is the only way there.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23`; the member `"no-json"` of `ENDS_AN_ANSWERED_TASK` in `src/core/ai-tasks/ai-task-lifecycle.ts:63` (only this call fails an answered task as `no-json`).
+- Proof: `acceptBotAnswer` stores `parsed.normalized`, the output of the same schema built from the same stored context (`bot-answer.ts:60`, `bot-task-answering.ts:41-50`). The schemas of `digest`, `related_pick` and `tidy` accept their own output again (trim, removal of ignorable characters, limits). The context of a running task never changes. The parse itself has to stay, because it gives the typed result. A plain throw can replace the branch. Then a corrupt answer fails the job's attempts and no new question is asked.
+- Needs a step first: No Bot task may hold an answer that was not applied yet when the new build starts (`state = 'running' and answered_at is not null`). The sweep and the job loop clear these within minutes.
+
+### P05-9 `apply` of a Bot-only kind
+- Kind: removal
+- What / which older thing it serves: `botOnlyFace` carries an `apply` that discards an answered X link task. No X link task is ever in that state.
+- Places: `src/features/ai/core/bot-task-kind.ts:94`; the field `apply` of `KindFace` (`src/features/ai/core/ai-kind-types.ts:80-84`), which only `ResultFace` needs; `src/features/ai/core/bot-step.ts:163-164`.
+- Proof: The step `apply` needs a task that is `running` with `answered_at` (`stateOf`, `ai-task-progress.ts`). The intake route marks the task answered and completed in one batch (`answeredAndCompletedAiTask` in `src/features/x/core/x-intake-writes.ts`, `storedIntake` and `unavailableIntake`), and the result route refuses the kind as `unsupported-task`. The steps of a Bot-only kind are therefore start, resend, wait and expire, and `charge` is unreachable for it too. The type asks for the function today, so the removal means that `botStep` takes `apply` only from a kind that has one.
+- Needs a step first: none.
+
+### P05-10 `kind` filter for the tasks of an X link's fetch job
+- Kind: removal
+- What / which older thing it serves: `hasRunningTask` and `latestTaskTimedOut` also compare the task's kind with `x_intake`. The comparison is always true.
+- Places: `src/features/ai/core/bot-task-rows.ts:37,40,43,46` (parameter `kind`); callers `src/features/x/core/x-intake-state.ts:9,13`.
+- Proof: Both look up tasks by `jobId` and have one caller each, for a `fetch` job. `jobId` is written by `startBotTask` and `runAiTask` alone. The only task kind that a fetch job starts is `xIntakeKind`; `digest`, `related_pick` and `tidy` start their tasks under their own jobs. This is a second check behind the job id. No link to an older version was found.
+- Needs a step first: none.
+
+### P05-11 `itemId` is optional on `OwningJob`
+- Kind: removal
+- What / which older thing it serves: `itemId?: number` with `job.itemId ?? null` allows a job without an Item to own an AI task. The jobs of Topic overviews and weekly checks were such jobs, and they are gone.
+- Places: `src/features/ai/core/bot-task-start.ts:31,36`; `src/features/ai/core/ai-tasks.ts:23,40,59` (`owner?.job.itemId ?? null`).
+- Proof: `ownerOf` is called with a `ClaimedItemJob` (`bot-step.ts:62`) and the `TaskOwner` of a model task holds one too (`ai-kind-model.ts:50-65`). `ClaimedItemJob` always has an `itemId` (`itemClaim` in `src/core/jobs/job-outcome.ts` throws without one). `OwningJob` can be `ClaimedItemJob`. The `null` for the sample task (`NO_JOB`, `owner === null`) stays.
+- Needs a step first: none.
+
+### P05-12 `input_revision` of tasks that nobody reads it from
+- Kind: removal
+- What / which older thing it serves: A Related pick, a Tidying and both sample tasks store a revision number that no code reads. The currency of these tasks is checked from `context` instead.
+- Places: `src/features/related/core/related-kind.ts:46`, `src/features/catalog/core/tidy-kind.ts:205` (`Math.max(...digestIds)`), `src/features/ai/core/bot-verify-task.ts:19`, `src/features/ai/core/verify-model.ts:33` (`1`); the required field in `BotAsk` (`ai-kind-types.ts:21`), `BotTaskStart` (`bot-task-start.ts:20`) and the `NOT NULL` of `ai_tasks.input_revision` (`src/core/schema/ai-task-tables.ts:15`); test `test/related-pick-tasks.ts:11,20`, which selects the column and asserts nothing about it.
+- Proof: The column has two readers. `sentRepliesCleared` (`src/core/ai-tasks/ai-task-text.ts:22`) is limited to `kind = 'digest'` with an Item, and `intakeLive` (`x-intake-writes.ts:36`) handles `x_intake`. `versionsHold` checks a Related pick and `holds` of the Tidying checks the other, both from `context`. Keep the number for `digest` and `x_intake`. Making the column nullable belongs in the one baseline of roadmap item 1.
+- Needs a step first: The schema change goes into the new baseline. The code values alone need nothing.
+
+### P05-13 Executor check behind the callback credential
+- Kind: removal
+- What / which older thing it serves: The result route refuses a task whose executor is not the Grok Bot. No such task can be found through a callback credential.
+- Places: `src/features/ai/core/bot-answer.ts:46` (`task.executor !== GROK_BOT_EXECUTOR`), and of the same kind `isNotNull(aiTasks.callbackHash)` in `src/features/ai/core/bot-verify-wait.ts:81`. In this share: the parameter `executor` of `insertedTask` (`test/bot-task-rows.ts:44-49`), whose only caller passes `"grok-bot"` (`test/x-intake-answer.test.ts:130-134`).
+- Proof: `callbackTaskOf` matches the task by its `callback_hash`. `startTask` writes `callbackHash: null` for the executor `cli` (`ai-tasks.ts:61`) and only `startBotTask` writes a hash. `readTask` of the verification gets the id that `startBotTask` just returned.
+- Needs a step first: none.
+
+### P05-14 `manifest_hash_at` answers `none` for a tag without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: The tags bot-v1 to bot-v13 hold no `bot/RELEASE.sha256`. The line was needed once, when the repository still pinned bot-v13 while the list was added.
+- Places: `tools/bot-release.sh:56`. Of the same kind: `2> /dev/null` in `setup_skill_at`, line 134, for tags before bot-v19, which have no setup skill.
+- Proof: Added in d64a5542 (bot-v14). The function only gets the commit of the tag that `SKILL.md` pins, which is bot-v24 and goes only forward (`release` adds 1). `git cat-file` shows that every tag from bot-v14 has the list and every tag from bot-v19 the setup skill. Without line 56 a tag that lacks the file makes `git show` fail, the hash differs and the same refusal follows, with Git's own message beside it.
+- Needs a step first: none.
+
+### P05-15 The release tool copes with a missing `expected-bot-release.ts`
+- Kind: removal
+- What / which older thing it serves: The first release with the updater (bot-v14) had to create this file. Since then it is always in the repository.
+- Places: `tools/bot-release.sh:109` (`[[ ! -f "$expected" ]] || cp ...`), `:125` and `:187` (`mkdir -p "$(dirname ...)"`).
+- Proof: The copy on line 109 is never read: `refresh` and `release` both call `expected_written` (lines 212, 227), which overwrites it, before `installed` copies it back. The folder `src/features/ai/core` holds 30 other files, and `building` makes the work folder itself on line 107. `check` on line 247 still refuses a missing file, and that stays.
+- Needs a step first: none.
+
+### P05-16 Release wake: a task that only makes an older Bot update
+- Kind: removal, my choice
+- What / which older thing it serves: Every tick looks for a Bot that reported an older release than `EXPECTED_BOT_RELEASE` and sends it one sample Digest task, whose answer is thrown away. Today's Bot of the expected release never causes one.
+- Places: `src/features/ai/core/bot-release-wake.ts` and `src/features/ai/core/bot-release-ready.ts` (whole files), `wakeOwner` in `src/features/ai/core/bot-task-start.ts:44-47`, `release-wake` in `src/features/ai/core/ai-task-writes.ts:14`, `src/core/ai-tasks/ai-task-lifecycle.ts:148` and `src/core/schema/ai-task-tables.ts:7,38` with the column `release`; the call in `src/core/compose/tick.ts:45`; the setting `THREADSIFT_BOT_RELEASE_ORIGIN` (`src/targets/shared/public-origin.ts:39-48`, `settings.ts:14`), which only `bot-release-ready.ts:13` uses; `test/bot-release-wake.test.ts` (whole).
+- Proof: The condition is `REPORTED_RELEASE < RELEASE` (`bot-release-wake.ts:59`). 33db13e8 added it so that the Bot updates "even while bookmark sync is paused" (`bot/CHANGELOG.md`, bot-v17). The Bot also updates without it: after each answered task, after `bookmarks-cursor`, and on "update threadsift".
+- What the owner loses: A Bot that gets no task and syncs no bookmarks stays on its old release until he says "update threadsift". A middle way is in roadmap item 3: the script looks for an update when it gets a ping. Then the sample task, the purpose `release-wake`, the column `release` and the waits of lines 24-46 could shrink to one ping.
+- Needs a step first: For the middle way, a Bot release whose script updates on a ping. bot-v24 ends a ping without an update (`threadsift.sh:514`). For the full removal, no open `release-wake` task and the new baseline for the CHECK and the column.
+
+### P05-17 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: Settings has its own state and text for a Bot that runs a newer release than the Instance expects. It appears only beside an Instance of an older build, for example after a rollback.
+- Places: `src/features/ai/core/bot-install.ts:40-42`; `ahead` in `src/core/contract/bot-install-contract.ts` (`BotStateSchema`); `web/src/settings/bot-update-text.ts:19-20,44-45` (`stateAhead`); `VIEW_TEXT` in `src/features/ai/http/bot-install-routes.ts`; the matching word `older` with its notice in `bot/scripts/threadsift.sh:409,811,828,853,880-883`, `SKILL.md` and `update.md`.
+- Proof: d64a5542 describes the case as "An Instance rolled back to an older build cannot move the bot back by itself". One build pins the same tag in the template, the script and `EXPECTED_BOT_RELEASE`, and `tools/bot-release.sh check` enforces that.
+- What the owner loses: After a rollback, or when the template is newer than his Instance, the state would read `waits` and promise an update that never comes, unless the text of `waits` changes too. The rule in the script that it never installs an older release has to stay in any case.
+- Needs a step first: none.
+
+### P05-18 `.tok-scope` and the rule that undoes it
+- Kind: removal
+- What / which older thing it serves: `.tok-scope` draws one row of the former list of token scopes, with a line below it. Only the single checkbox of Bot setup still has the class, and its own stylesheet takes the line and the padding away again.
+- Places: `web/src/bot-setup/bot-setup-page.css:60-63` (the override); `web/src/access/access.css:97-98` (`padding-block` and `border-block-end` of `.tok-scope`).
+- Proof: `className="tok-scope"` is found once, in `web/src/bot-setup/BotSetupToken.tsx:36`. The class came with the scope list in Settings (a2cc8b59); that list now gets its classes from `IN_SETTING` in `web/src/kit/CheckOption.tsx`. Remove the override and the two declarations together, and the page looks the same. `.tok-scope-name` and the hint indent of `.tok-scope .fld-help` are in use and stay.
+- Needs a step first: none.
+
+## Looked old but stays
+- `src/features/ai/core/bot-install.ts:44` and the states `waits`, `skill-waits`, `refused`, `unreported`: the normal way in which the Bot follows its Instance. `skill-waits` and `unreported` also occur at a first setup.
+- `web/src/bot-setup/bot-setup-text.ts:46-47` "An earlier token keeps working for everything else": the owner can press Create token twice in today's build.
+- `bot/SHA256SUMS` beside `bot/RELEASE.sha256` (`tools/bot-release.sh:17-37`): the list that `SKILL.md` pins cannot contain the hash of `SKILL.md`, so the first install needs its own list.
+- `tools/bot-release.sh:145-179` (shallow clone, tag only on origin, tag not pushed yet): CI and a new release reach all three.
+- `tools/bot-release.sh` modes `refresh` and `published`: the first is used between two releases, the second by `.github/workflows/release.yml:70`.
+- `task.context ?? ""` in `bot-step.ts`, `bot-answer.ts` and `ai-task-read.ts`: a sample task has no context.
+- `src/features/ai/core/bot-release-wake.ts:32` (`ANSWERED` although not sent): the Bot can answer before the Instance records the send.
+- `src/features/ai/core/bot-provider.ts:25-26` and `bot-task-rows.ts:101-103`: a change of Provider or key with open tasks is a current user action.
+- `bot-step.ts` `changed`, `lease-lost`, `claim-lost` and `unchanged`: races between an answer, a resend and a second runner of the same build.
+- `latestTask` filters by executor: one Digest job can hold a `cli` task and a Bot task after the owner changes the Provider.
+- `test/bot-skills-examples.ts:33-39,55-59` (a Paste refuses `images`, an intake takes them): two current rules for two routes.
+- `test/bot-script-events.test.ts:143-159` (never back to an older release): it protects the updater. Only the special word `older` is part of P05-17.
+- `bot-v14`, `bot-v15` and `bot-v16` in `test/bot-script-commands.ts`, `test/bot-script-events.test.ts` and `test/bot-script-links.test.ts`: sample numbers, not support for these releases.
+- Result `bad-answer`, `send-timeout`, `busy` and the other keys of `TASK_RESULT_TEXT`: today's Bot test gives each of them (`grok-bot-task-test.ts`, `bot-verify-wait.ts`).
+
+## Files
+- `/home/user/ts-src/src/features/ai/core/bot-install.ts`: read
+- `/home/user/ts-src/test/bot-kinds-apply.test.ts`: read
+- `/home/user/ts-src/test/bot-kinds-fixtures.ts`: read
+- `/home/user/ts-src/test/bot-kinds-stale.test.ts`: read
+- `/home/user/ts-src/src/core/compose/bot-kinds.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-provider.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-release-ready.ts`: read
+- `/home/user/ts-src/test/bot-release-wake.test.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-release-wake.ts`: read
+- `/home/user/ts-src/tools/bot-release.sh`: read
+- `/home/user/ts-src/test/bot-release.test.ts`: read
+- `/home/user/ts-src/test/bot-script-commands.ts`: read
+- `/home/user/ts-src/test/bot-script-contract.test.ts`: read
+- `/home/user/ts-src/test/bot-script-events.test.ts`: read
+- `/home/user/ts-src/test/bot-script-links.test.ts`: read
+- `/home/user/ts-src/test/bot-script-run.ts`: read
+- `/home/user/ts-src/test/bot-script-tasks.test.ts`: read
+- `/home/user/ts-src/test/bot-script-world.ts`: read
+- `/home/user/ts-src/web/src/bot-setup/bot-setup-page.css`: read
+- `/home/user/ts-src/web/src/bot-setup/bot-setup-text.ts`: read
+- `/home/user/ts-src/test/bot-skills-examples.ts`: read
+- `/home/user/ts-src/test/bot-skills-reader.ts`: read
+- `/home/user/ts-src/test/bot-skills.test.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-step.ts`: read
+- `/home/user/ts-src/test/bot-task-answer.test.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-task-answering.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-task-apply.ts`: read
+- `/home/user/ts-src/test/bot-task-credential.test.ts`: read
+- `/home/user/ts-src/test/bot-task-fixtures.ts`: read
+- `/home/user/ts-src/test/bot-task-http.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-task-kind.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-task-kinds.ts`: read
+- `/home/user/ts-src/test/bot-task-lifecycle.ts`: read
+- `/home/user/ts-src/test/bot-task-orders.ts`: read
+- `/home/user/ts-src/test/bot-task-route.test.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-task-rows.ts`: read
+- `/home/user/ts-src/test/bot-task-rows.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-task-send.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-task-start.ts`: read
+- `/home/user/ts-src/test/bot-task-steps.test.ts`: read
+- `/home/user/ts-src/web/src/bot-setup/bot-token-api.ts`: read
+- `/home/user/ts-src/web/src/settings/bot-update-api.ts`: read
+- `/home/user/ts-src/web/src/settings/bot-update-text.ts`: read
+- `/home/user/ts-src/src/features/ai/core/bot-verify-task.ts`: read

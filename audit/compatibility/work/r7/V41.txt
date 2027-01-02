@@ -1,0 +1,138 @@
+### V41-1 Separate search vocabulary migration
+- Kind: removal
+- Fold the standalone migration into the baseline. Keep the virtual table.
+- Places: migrations/0005_search_vocab.sql:1 `search_vocab`
+- Proof: 058f65f8 added the vocabulary. Current typo matching reads its terms and document counts at src/features/item/core/search-near.ts:80–87. Only incremental installation requires a separate step.
+- Needs a step first: Convert each stopped Instance to the baseline once, preserving or rebuilding search and reconciling migration history. Create the vocabulary after `search_words` on new installs.
+
+### V41-2 Instructions to restore using an earlier release
+- Kind: removal
+- Remove the last sentence of the ordinary `other-release` message directing the owner to run the producing release and then upgrade.
+- Places: web/src/settings/restore-text.ts:105–106 `REFUSAL_TEXT`
+- Proof: That procedure relies on the migration chain described in docs/architecture/export-backup-and-restore.md:36. The mismatch refusal itself remains useful for arbitrary uploaded zips and still occurs at src/features/backup/core/restore-check.ts:50–56.
+- Needs a step first: Recover any needed old Exports with their matching builds before retiring that upgrade path. Make and verify new Exports after conversion.
+
+### V41-3 Restore held after the build changed mid-run
+- Kind: removal
+- Retire the two held mismatch messages, the held branch of the picker and failure label, and the `holdsLibrary: false` expectation with the corresponding wire field. Keep ordinary mismatch refusals and protection of partial writes.
+- Places: web/src/settings/restore-text.ts:132–158,183 `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`, web/src/settings/RestoreBlock.tsx:183–184 `takesZip`, test/restore-check.test.ts:47 `expectRefused`
+- Proof: Only `run.wrote` makes a failure held (src/features/backup/core/restore-state.ts:176). Check precedes writes and only a migration or layout mismatch can refuse after check (src/features/backup/core/restore-phase.ts:35–48 and src/features/backup/core/restore-check-unit.ts:106–118). Parts have unique keys and selection closes at start (src/features/backup/core/restore-upload.ts:71–77 and src/features/backup/core/restore-lifecycle.ts:103–132). With fixed parts and one build there is no new mismatch. Commit 861bee23 and test/restore-object-recovery.test.ts:69–79 show the migration change and the danger of releasing the hold early.
+- Needs a step first: Finish or cancel every open or held Restore including paused runs and verify cleanup before switching builds. Prevent starts during the switch. Remove this UI only together with the cross-build state. Any storage integrity failure after writes must still block Paste until recovery or undo.
+
+### V41-4 Unreachable ordinary refusals inside the held branch
+- Kind: removal
+- Even if held mismatch recovery stays, its fallback to ordinary refusal text for all eleven other codes is dead.
+- Places: web/src/settings/restore-text.ts:144–155 `heldRefusalLabel`
+- Proof: src/features/backup/core/restore-check-unit.ts:116 rethrows every other error after check. Preflight and check refusals have written no library records. Narrow the held variant to its two actual codes and retain ordinary refusal messages for unheld failures.
+- Needs a step first: Resolve existing held failures before narrowing persisted status handling.
+
+### V41-5 Reddit session cookie recorder
+- Kind: removal
+- Drop the `Asked.cookie` field and its header read.
+- Places: test/outside-server.ts:10,34 `Asked`, `outsideServer`
+- Proof: 3496d3b6 added it for the Reddit session verification assertion that 1a54df54 removed. The remaining consumers inspect URLs, authorization, counts or an empty array. test/reddit-link.test.ts:69 checks paths and test/github-answers.test.ts:148 still needs authorization.
+- Needs a step first: none
+
+### V41-6 Missing origin in the test server
+- Kind: removal
+- Drop the empty-string substitute for a missing `x-asked-origin` header.
+- Places: test/outside-server.ts:29 `outsideServer`
+- Proof: The fixture exposes only its Network adapter, recorded calls and stop function. All three adapter methods go through the request that overwrites this header and disables automatic redirects at test/outside-server.ts:40–63. A missing header would be a broken fixture and can fail explicitly.
+- Needs a step first: none
+
+### V41-7 Former Topic page examples
+- Kind: removal
+- Remove the two rejection examples dedicated to the retired Topic routes.
+- Places: test/address.test.ts:43–44 `/topics`, `/topics/web%2Edev`
+- Proof: ccddf067 moved the detail route from accepted to rejected and added the index case when Topic pages disappeared. Both now follow the same generic unknown-path rule as line 45. Keep that test and the canonical return-address check at web/src/base/address.ts:152–156. Current Topic navigation uses a library filter at web/src/base/address.ts:69–71.
+- Needs a step first: none
+
+### V41-8 Unmatched paragraph rule
+- Kind: removal
+- Remove the direct paragraph width rule on page columns.
+- Places: web/src/access/access.css:39–41 `.pg-col > p`
+- Proof: The four column renderers at web/src/frame/Unreachable.tsx:37, web/src/settings/SettingsColumns.tsx:37, web/src/bot-setup/BotSetupPage.tsx:27 and web/src/highlights/HighlightsMain.tsx:26 have no direct paragraph. Their help, empty, loading and error paragraphs are inside other elements, including the no-results wrapper at web/src/frame/ListParts.tsx:62.
+- Needs a step first: none
+
+### V41-9 Unused Paste item class
+- Kind: removal
+- Remove only the `ps-item` class from the item title paragraph.
+- Places: web/src/paste/PasteCard.tsx:115 `PasteCard`
+- Proof: The JSX is the only tracked occurrence of that class. The paragraph still displays the title and receives its margin from the general paragraph selector in web/src/paste/paste.css:155.
+- Needs a step first: none
+
+### V41-10 Impossible inputs to the hidden Item action map
+- Kind: removal
+- Remove the `stop` and `dismiss` input entries from `WITHOUT_OPEN` when narrowing the map. Retain `dismiss` as the output for `open`.
+- Places: web/src/paste/shown-face.ts:7–17,29–33 `WITHOUT_OPEN`, `withoutOpen`
+- Proof: Only an Item being deleted can enter the map. Its faces produce open, open-retry, none or retry at web/src/paste/paste-card.ts:219,236,251. Only batch and notice faces supply the other inputs (lines 280,295,317). The broad Record type currently requires both extra keys.
+- Needs a step first: none
+
+### V41-11 Search window zero fallback
+- Kind: removal
+- Drop the zero argument to `Math.max` when calculating the longest term.
+- Places: src/core/contract/search-marks.ts:34–37 `hits`
+- Proof: Empty input returns before the map. For every remaining term, splitting on a literal space yields at least one element (src/core/contract/search-terms.ts:65–67). Zero can never win.
+- Needs a step first: none
+
+### V41-12 Settings header title conditions
+- Kind: removal
+- Both Gallery header selectors require a title that is always present.
+- Places: web/src/settings/settings.css:35,59 `:has(.pg-title)`
+- Proof: web/src/settings/SettingsPage.tsx:28–35 uses PageFrame even for a single narrow section. web/src/frame/PageFrame.tsx:28–34 always renders the heading with that class, adding `vh` when hidden. Preserve the Gallery rules themselves and their precedence over web/src/frame/frame.css:257.
+- Needs a step first: none
+
+## Looked old but stays
+- web/src/base/address.ts:95 and test/address.test.ts:40–41 handle current Share redirects from src/features/paste/http/share-routes.ts:42–46 and exclude them from return addresses.
+- src/core/contract/link-place.ts:13–16 and test/x-short-link-refetch.test.ts:37–56 preserve the typed short link while refetching the resolved X post. A malformed original also needs safe handling on untrusted data.
+- web/src/library/waiting-text.ts:42–47 can see both timestamps null after restoring an unopened link. src/features/backup/core/backup-tables.ts:166–167 omits the next attempt.
+- web/src/paste/use-page-paste.ts:34–46 handles a save racing a deletion already being sent. web/src/store/deletions.ts:84–86,103–111 only stops waiting deletions.
+- web/src/settings/RestoreBlock.tsx:64 needs zero for a zip without Item rows. src/features/backup/core/restore-records.ts:128 skips empty batches.
+- src/features/backup/core/restore-search.ts:16–18 rebuilds derived data excluded from current Exports per src/features/backup/core/backup-item-table.ts:37.
+- src/features/digest/core/digest-writes.ts:30 wakes pending Grok Bot related-item work after a library change per src/core/jobs/job-waiting.ts:103–135.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test-worker/outside.ts
+- read ~/.cache/threadsift-compat/src/test/address.test.ts
+- read ~/.cache/threadsift-compat/src/test/batch-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/fetch-stand-in.ts
+- read ~/.cache/threadsift-compat/src/test/import-list.test.ts
+- read ~/.cache/threadsift-compat/src/test/item-saved-rules.test.ts
+- read ~/.cache/threadsift-compat/src/test/link-opening.test.ts
+- read ~/.cache/threadsift-compat/src/test/outside-server.ts
+- read ~/.cache/threadsift-compat/src/test/restore-check.test.ts
+- read ~/.cache/threadsift-compat/src/test/short-link-alias.test.ts
+- read ~/.cache/threadsift-compat/src/test/short-link-hops.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-short-link-refetch.test.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/seed-waiting-links.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/access.css
+- read ~/.cache/threadsift-compat/src/web/src/app.css
+- read ~/.cache/threadsift-compat/src/web/src/app/lazy-pages.tsx
+- read ~/.cache/threadsift-compat/src/web/src/base/address.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/pages.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/wait-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/write-deadlines.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/EmptyLibrary.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/WaitingLinks.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/waiting-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/FileButton.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/PasteAnnouncements.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/PasteBox.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/PasteCard.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/paste.css
+- read ~/.cache/threadsift-compat/src/web/src/paste/shown-face.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/shown.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-card-actions.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-page-paste.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-shown-card.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/RestoreBlock.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/restore-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/settings.css
+- read ~/.cache/threadsift-compat/src/migrations/0005_search_vocab.sql
+- read ~/.cache/threadsift-compat/src/src/core/contract/link-place.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/search-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/search-marks.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/search-terms.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/search-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-search.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-writes.ts

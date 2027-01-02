@@ -1,0 +1,68 @@
+# Y40
+
+### Y40-1 `devenv.nix` in the list of gate inputs
+- Kind: removal
+- What / which older thing it serves: a pull request that changes `devenv.nix` is refused as proof for `main`, so the push runs the full gate again. The entry dates from the gate that ran inside devenv, before 24 December 2026.
+- Places: `tools/tested-tree.sh:21` (`. == "devenv.nix" or`)
+- Proof: the list came with #744 (c36961e3, 21 November). #1158 (44c6f1dd, 24 December, "run the gate without Nix") added the gate's new inputs (`.node-version`, `tools/image-build.sh`) and left this one. No job of `.github/workflows/gate.yml` or `check.yml` uses `setup-devenv` or a `devenv` command today; only `release.yml`, `live-check.yml` and `extension-stores.yml` do. `docs/architecture/ci-releases-and-rollback.md:17` says the same. `pnpm run check` still reads the file as text (`tools/checks/automation.ts:17`, `:115`), but so it does with many files that are not on the list, and the script proves that the pull request tested the identical tree (`tools/tested-tree.sh:47-49`). Lost: one repeated gate run after a change to `devenv.nix`. The other entries stay.
+- Needs a step first: none
+
+### Y40-2 Second check for `main` on the image layer cache
+- Kind: removal
+- What / which older thing it serves: `&& github.ref == 'refs/heads/main'` in the two cache settings is always true when it is reached. I found no older build that it serves; it is a second check behind a first one.
+- Places: `.github/workflows/gate.yml:291` (`THREADSIFT_CACHE_FROM`), `:292` (`THREADSIFT_CACHE_TO`)
+- Proof: both need `env.PUBLISH == 'true'`. The step `mode` before them (`gate.yml:264-267`) ends the job with exit 1 when `PUBLISH` is true and the ref is not `refs/heads/main`, and the build step has no `always()`, so it does not run then. A push triggers this workflow only on `main` (`gate.yml:5-6`). `env.PUBLISH == 'true' && env.IMAGE || ''` gives the same value in every run. Keep the check in `mode`: it is the one that stops a publish from another branch.
+- Needs a step first: none
+
+### Y40-3 `status` in the refusal of an X API Verify or token save
+- Kind: unsure
+- What / which older thing it serves: the answers of `POST /api/settings/x-api/verify` and `PUT /api/settings/x-api` carry `status`, the HTTP status X gave. No client of today's build reads it.
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), sent through `src/features/x/http/x-api-routes.ts:66` and `:111`; asserted in `test-worker/built-worker.test.ts:25`, `:165`, `:172`
+- Proof: the web app reads only `result.reason` (`web/src/settings/use-x-token-form.ts:129`) and, after a save, only whether `kind` is there (`:71`). On a save it is always null (`src/features/x/core/x-api-token.ts:127`). Unsure because I found no older reader either: it came with the first X API reader (e6f10e3a, #845) and has the shape of the AI and GitHub refusals, so it can be meant for a person who reads the answer. Inside the server the number is needed (`src/features/x/core/x-api-usage.ts:62`), so at most the field on the wire goes. The Worker test uses it to show that a 302 was not followed; it also checks that the second host got no request.
+- Needs a step first: none
+
+## Looked old but stays
+- `.github/workflows/gate.yml:49-62` (`previous`): the push before this one, so that a docs-only push cannot overtake an unfinished deploy. Not an older build.
+- `.github/workflows/gate.yml:282-288`, `:304-309` (look up the image of this commit): a rerun of the same commit finds its own image.
+- `tools/tested-tree.sh:25` `previous_filename`: GitHub's field for a file renamed in the pull request.
+- `tools/test-scratch.ts:18-34` (abandoned scratch folders): left by a test run that was killed, also with today's build.
+- `src/features/x/http/x-api-routes.ts:92-95` `previous` and "or in the request itself": two tabs that save limits, and a save sent again after a lost answer (`x-api-token.ts:174`).
+- `src/features/x/core/x-oembed.ts:27` `twitter.com`, `:112` `http://`: forms of X's own answers and of text that X or the Grok Bot sends.
+- `src/features/x/core/x-oembed.ts:43`, `:62`, `:275-291` (strict check first, then without recipients): X leaves out the leading mentions of a reply today.
+- `src/features/item/core/x-post-rows.ts:30-61`, `:73-100` (posts left out by a refresh): needed to remove a Highlight's words when X later reports the post gone.
+- `src/core/kernel/markdown-images.ts:119-126` `withoutImageAttempts`: each fetch gives pictures new file names, so two reads of the same page differ only there.
+- `src/core/contract/image-size.ts:74` AVIF without a size: pages serve AVIF today; the size is only not read.
+- `src/core/jobs/job-finish.ts:216-228`, `:264-273` (`stale`): the input of an AI job can change while it runs.
+- `test/cli-sign-in.test.ts:65-74` Claude Code versions below 2.1.354: the owner installs the CLI himself, so it can be older than the model that Threadsift recommends.
+- `web/src/library/LibraryPaste.tsx:27`, `:33` null context: both parts are always drawn inside `LibraryPaste`, but the type of the React context needs the branch.
+- `docs/architecture/web-app.md:11` `vendor` chunk across releases: lets the browser reuse its cache after any update; it supports no older build.
+- `docs/architecture/web-app.md:47` "the answer from before the change" and `:52` copies out of order: races inside one tab of the same build.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryPaste.tsx`: read
+- `~/.cache/threadsift-compat/src/test/file-store-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/cli-sign-in.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-picture-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/http/x-api-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/pressed-item.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/AuthShell.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/x-post-rows.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-rows.ts`: read
+- `~/.cache/threadsift-compat/src/test/cli-process-ends.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/MoreTopics.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/ItemPicture.tsx`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/web-app.md`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-finish.ts`: read
+- `~/.cache/threadsift-compat/src/test/reader-thread-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/tools/test-scratch.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-list-actions.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-media-only.json`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/markdown-images.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/hard-items.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/built-worker.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-x-token-form.ts`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/gate.yml`: read
+- `~/.cache/threadsift-compat/src/extension/lib/one-at-a-time.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-oembed.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/image-size.ts`: read
+- `~/.cache/threadsift-compat/src/tools/tested-tree.sh`: read

@@ -1,0 +1,148 @@
+# H09: history slice 28 November to 3 December 2026 (47 commits)
+
+Most of what this slice added (Topic pages, Proposals, Log, MCP, Vault mirror, paid Providers, Note drafts, Reddit Fill) was removed later. The candidates below are what is left of its compatibility parts, plus what hangs on them today.
+
+### H09-1 Lookup of Items stored under an older spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: #899 began to store every YouTube video under `https://youtube.com/watch?v=<id>` and added a lookup that still finds Items saved before that under `m.youtube.com`, or with extra query parts (`&z=1`, `si=`, `t=`).
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses` (the `candidates` range search and the re-parse of found keys), `:85` `addressesOf`, `:94` `storedLink`, `:101` `namingOf`, the list `addresses` in `Naming` (`:14`) and `firstStored` (`:130`). Callers: `src/features/paste/core/links-held.ts:21`, `save-link.ts:98` and `:242`, `page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. Tests: `test/kernel-reads.test.ts` ("the Item that an address names"), `test/item-list-order.test.ts` ("hold the next Item that an address names when the first is deleted").
+- Proof: Item keys come from `parseLink`, whose YouTube form is stable: 400,000 random YouTube addresses, parsed twice, gave the same address both times. So with today's build an exact match on `normalizedUrl` finds every Item, and a second spelling of one video cannot be stored. The commit gives the reason: "When only older spellings exist, reuse the lowest matching Item id ... including existing duplicates". For every host but YouTube `storedAddressPaths` already returns nothing. Keep `parseLink`, `youtubeAddress`, the alias branch (`kind: "alias"`, short links) and the exact match.
+- Needs a step first: yes. On each Instance, rewrite `items.normalized_url` to `parseLink(normalized_url).normalizedUrl` where it differs, and decide by hand where two Items would get one key (the column is unique; keep both Items' Notes and Highlights). The search part of kind `site` follows the host, so rebuild it for changed rows. Take a new Export afterwards: Restore does not check that a key is in today's form, so an older Export brings the old keys back.
+
+### H09-2 States and texts of a Restore that an update interrupted
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that one build started and another build, with a newer migration or other Export columns, goes on with (#844, #865). It ends `failed` with `other-release` or `other-build` after it wrote rows, still holds the library and has texts of its own.
+- Places: `src/features/backup/core/restore-check-unit.ts:106` `verifiedRelease` and `src/features/backup/core/restore-phase.ts` `afterRelease` (the repeated check); the migration read before every unit in `restore-job.ts` (`standingReads`, `Standing.migration`) and the cache by migration in `openedZip`; the branch `state = 'failed' and wrote = 1` in `src/core/library-hold/restore-hold.ts:20`; `holdsLibrary` in `src/core/contract/restore-contract.ts:269` and `restore-state.ts:176`; `failed` in `STOPPABLE` (`restore-lifecycle.ts`); `web/src/settings/restore-text.ts` `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`; `web/src/settings/RestoreBlock.tsx` `takesZip`; the "failed after it wrote" words in `restore-route-text.ts`, `src/http/openapi.ts:96` and `docs/architecture/export-backup-and-restore.md:36`. Tests: `test/restore-holding.test.ts`, `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between", and "after an update" in the cancel case), `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files"), the failed case in `test/library-hold.test.ts`.
+- Proof: after the phase `check`, the only move to `failed` is `refusedUnit` from `verifiedRelease`, and only for these two codes; every other error is thrown, retried and ends `paused`. The zip, its manifest and the build's columns do not change during a run, so the second check can differ from the first only when another build took over. Refusals in the phase `check` write no rows (`wrote = 0`).
+- Keep: the one check of the migration and the columns in `readManifest` and `tableOfOtherBuild` during the phase `check`, with both codes and their "Nothing was restored" texts, because it refuses a zip of another build; the column `wrote`, which `restore-undo.ts` and `item-file-objects.ts` use.
+- What he loses: nothing stops a Restore that is open during an update from going on with rows of the old form.
+- Needs a step first: finish or cancel every Restore before each update, a `paused` one and a `failed` one that still holds the library included.
+
+### H09-3 Daily copy: check that the database is of this build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` keeps an older build from starting or finishing a Daily copy on a database that a newer build already migrated. That is the overlap of a deploy, or a rollback.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` and its uses in `daily-copy.ts:73` (`dueCondition`) and `copy-upload.ts:48`. The `rebuild` there stays for the rest of its condition.
+- Proof: each target applies its own migrations before any work: the container in `openDatabase` (`src/targets/node/database.ts:226`), the Worker in `build` (`src/targets/worker/handlers.ts:32`) before every request, job and tick. So the newest applied migration equals the newest one of the build, unless a newer build migrated the same database. Without the check, an old Worker isolate could, in the minutes of a deploy, start or finish a copy under its own layout.
+- Needs a step first: none. On Cloudflare he can set the Daily copy aside during an update that carries a migration, or accept one wasted copy.
+
+### H09-4 Daily copy: a new copy at once after an update (`copy_layout` as a hash)
+- Kind: removal, my choice
+- What / which older thing it serves: `exports.copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the exported columns, so a copy made by an earlier build does not count as today's copy, and a copy that an earlier build began ends as `replaced`.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12` `NEWEST_MIGRATION`, `:16` `currentLayout`, the layout part of `copyIsCurrent` (`:35`); `export-format.ts:137` `buildLayout`; `daily-copy.ts:75` and `:80`; `src/core/schema/export-tables.ts:44`; `docs/architecture/export-backup-and-restore.md:26`. Tests: `test/daily-copy.test.ts:97` ("of the build before"), `test/daily-copy-races.test.ts:193` ("of the next build").
+- Proof: within one build the hash is a constant. The one other value is `''`, which the start of a Restore writes (`copiesNoLongerCurrent`, `export-state.ts:115`) and `daily-copy-status.ts:44` reads.
+- Keep: that fact ("this copy holds the library before a Restore"), for example as a yes/no column, and the bucket comparison `inBucket`.
+- What he loses: after an update that changes the schema, the bucket holds no copy that the new build can restore until the next daily run, up to 24 hours later.
+- Needs a step first: none
+
+### H09-5 `BOT_ADDRESSES`: three API addresses of the installed bot script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` answer as their `/api/v1` addresses, because the installed bot script (bot-v24) still calls them.
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `:19` `servedPath` and the `getPath` option, also in the outer app at `src/targets/node/index.ts:22`; `bot/scripts/threadsift.sh:31-34` and `:37` (the script moves to `/api/v1`); the "One exception" sentences in `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3`. Callers that lean on it and must move too: `smoke/saved-item.ts:24`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`.
+- Proof: `AGENTS.md` names it as the one compatibility exception, and roadmap item 3 plans its end. The routes themselves are registered only under `/api/v1`.
+- Needs a step first: release a bot whose script calls `/api/v1`, install it on his Grok Bot ("update threadsift"), then update the Instances without the map.
+
+### H09-6 `kindForBot`: a Tidying goes to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the skill installed on the bot refuses a kind it does not know, so the Instance sends the kind `tidy` under the name of the removed Proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, used in `ai-task-read.ts:38` and `bot-task-send.ts:62`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:38`; `bot/skills/threadsift/SKILL.md:61`.
+- Proof: no job or AI task of today has the kind `proposals`; the function changes one string for the installed skill only. The doc line says so, and roadmap item 3 plans the removal.
+- Needs a step first: release and install a bot whose skill knows `tidy`, and save the staged skill in a chat turn (a routine run cannot save it).
+
+### H09-7 Kinds of removed features in the bot's skill
+- Kind: removal
+- What / which older thing it serves: the skill lists the task kinds `topic_overview`, `topic_proposals`, `disagreement_proposals` and `proposals` of an Instance that still had Topic pages and Proposals.
+- Places: `bot/skills/threadsift/SKILL.md:61`; the test row with `kind = 'topic_proposals'` in `test/bot-task-route.test.ts:132`.
+- Proof: today's work kinds are `digest`, `related_pick` and `tidy` (`WorkKind`, `bot-task-kinds.ts`) beside `x_intake`. `proposals` is sent only through H09-6, the other three by nothing. "Any other kind" in the next line already answers `unsupported-kind`.
+- Needs a step first: same bot release as H09-6; `proposals` goes only after `kindForBot` is gone or together with it.
+
+### H09-8 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the Summary field of an earlier Digest form.
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:26`) has no `summary`, so the Instance drops what the bot writes there. Roadmap item 3 names it too.
+- Needs a step first: none beyond the next bot release
+
+### H09-9 The bot is "ahead" of the Instance
+- Kind: removal, my choice
+- What / which older thing it serves: an Instance that was rolled back to, or still runs, a build that expects an older bot release than the one installed (#847: "An Instance rolled back to an older build cannot move the bot back by itself").
+- Places: state `ahead` in `src/core/contract/bot-install-contract.ts:56` and `src/features/ai/core/bot-install.ts:40`; its text in `web/src/settings/bot-update-text.ts:19` and `:44` and in `src/features/ai/http/bot-install-routes.ts:36`; in `bot/scripts/threadsift.sh` the word `older`, `notice-older`, `told-older-*` and the exit code 7 of `settled`; the `older <tag>` lines in `bot/update.md`, `bot/skills/threadsift/SKILL.md:43` and `:181`, and `bot/skills/threadsift-setup/SKILL.md`. Tests: `test/bot-install.test.ts:57`, `test/bot-script-events.test.ts:143`.
+- Proof: a bot takes its updates only from the release its Instance expects, so with one current build on both sides its version is never higher. It can be higher only beside another build of the Instance.
+- Keep: the comparison that installs nothing when the expected release is older; it can answer with an existing word such as `waits`.
+- What he loses: the one alert and the sentence in Settings that explain why the bot does not update after a rollback.
+- Needs a step first: none; the bot part needs a bot release
+
+### H09-10 Bot script: run without `flock`
+- Kind: removal
+- What / which older thing it serves: #885 began to order the runs of one task with `flock` and let bots that had been installed without it go on, with one notice.
+- Places: `bot/scripts/threadsift.sh:270-275` (the first branch of `task_locked`, `state/told-no-flock`), `:338` (`pruned_task`), `:573` (`bookmarks-*`), and `flock` in the tool loop at `:782` (`released`).
+- Proof: both install lines of today run `flock -w 30 9` under `set -e` before they fetch a file (`bot/skills/threadsift/SKILL.md:188`, `bot/skills/threadsift-setup/SKILL.md:17`), and `bot/setup.md` step 4 stops when `flock` is missing. So no bot installed by today's files reaches these lines without it. No test covers the branch.
+- Needs a step first: none; it ships with the next bot release. His bot runs `update`, which needs `flock` already.
+
+### H09-11 Bot release tool: a tag without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: bot releases up to bot-v13 had no hash list, so `manifest_hash_at` answers `none` for such a tag.
+- Places: `tools/bot-release.sh`, the first line of `manifest_hash_at`.
+- Proof: the function is asked only about the tag that `SKILL.md` pins, now bot-v24. The file exists at bot-v14 and at bot-v22 to bot-v24, and not at bot-v13; the line came with the first list (#847). Without it a tag that lacks the file makes `git show` fail, which also stops the tool.
+- Needs a step first: none
+
+### H09-12 Browser: shape check of the Restore fingerprint key
+- Kind: removal
+- What / which older thing it serves: until #857 the key was `threadsift.restore.<Restore id>` with no database in it. `databaseOfKey` still tells that form, and any other, from `threadsift.restore.<database>.<id>`.
+- Places: `web/src/data/library-entries.ts:6` `WHOLE_ID` and the conditions in `databaseOfKey` (`:12`). The caller is `entering` in `web/src/data/library-switch.ts`.
+- Proof: `keyOf` in the same file is the only writer under the prefix, and it always writes both parts. For every key of today the function returns its second part, so taking the text between the prefix and the last dot does the same. Keep the prefix test and the caller's `owner !== undefined`, because other keys share the storage.
+- Needs a step first: none. An old key left in his browser would then go at the next change of library, and Sign out removes it already.
+
+### H09-13 Dry run of a rollback file
+- Kind: removal, my choice
+- What / which older thing it serves: `--rollback` checks an SQL file that turns a migrated database back into the form an older build reads (#855 kept such files).
+- Places: `tools/checks/migration-dry-run.ts` (`--rollback`, `rolledBack`), `tools/checks/migration-compare.ts:177` `runInTransaction` and the `rollback:` lines after it; `docs/architecture/ci-releases-and-rollback.md:73` and the bullet "Undo a schema with a rollback file" (`:192`).
+- Proof: the tree holds no rollback file, and no script, workflow or test passes the option. Its only effect is to go back to an older build.
+- Keep: the plain dry run on a database file, which the one conversion to the new baseline can use.
+- What he loses: the check of a hand-written undo. Going back then means the copy of the database, or Time Travel on D1, as the same section describes.
+- Needs a step first: none
+
+### H09-14 Doc line about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: a rollback to a build that did not know passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: the sentence describes only what that older build leaves behind, and no code belongs to it.
+- Needs a step first: none
+
+### H09-15 The chain of migrations and its guards
+- Kind: removal
+- What / which older thing it serves: `migrations/0001` to `0008` convert the owner's databases from the baseline of 27 December. Several start with a guard against an open Restore of the build before, and end the Exports that build had running or ready.
+- Places: `migrations/0001_daily_copy.sql` to `0008_highlight_note.sql`; the tests that build an older database: `test/migration-fixtures.ts`, `one-digest-migration.test.ts`, `tidy-migration.test.ts`, `change-scope-migration.test.ts`, `highlight-note-migration.test.ts`; the bullet "A migration that changes or deletes library rows starts with an insert into `guards`" in `docs/architecture/export-backup-and-restore.md`.
+- Proof: an empty database gets the same schema from one baseline; the UPDATE, DELETE and copy statements act only on rows of an older build. Roadmap item 1 plans the baseline. The runner stays.
+- Needs a step first: every Instance applies all migrations up to 0008 with no Restore open, then its ledger `d1_migrations` is rewritten to the one baseline, and a fresh Export is restored as a test.
+
+### H09-16 "If your GitHub copy has no update workflow"
+- Kind: unsure
+- What / which older thing it serves: possibly GitHub copies made by the Deploy button before the workflow was in the `release` branch.
+- Places: `docs/guides/self-hosting.md:242`, step 3.
+- Proof: it came with the button itself (#615). Whether the button copies files under `.github/workflows/` today could not be established from the repository. If it does, only an old copy needs the step; if it does not, every new install needs it.
+- Needs a step first: make one copy with the button and look for the file
+
+## Looked old but stays
+- `other-release` and `other-build` in the phase `check`: they refuse a zip of another build.
+- `database_identity`, `threadsift.database` and the `threadsift-database` header: a Restore or a new database at the same address is a case of today, and so is a late answer in a second tab.
+- `acrossTabs` without `navigator.locks`: the browser offers Web Locks only in a secure context, and an Instance can be open over plain http.
+- `migration-applied-by-another-isolate`: two isolates of one build can start at once.
+- The bot's self-update, `threadsift_bot`, the seven released files and `unreported`, `waits`, `refused`, `skill-waits`: the normal way to update the bot, and a fresh bot passes through them.
+- The `release-wake` Digest task: today's script does nothing on a ping, so it is how a release reaches the bot. Roadmap item 3 replaces it with a ping after the next bot release.
+- The task lock that replaces an unlinked lock file, and the sweep of `open-<id>.lock` without a folder: a `task-open` that fails before it stores the task leaves such a file today.
+- `timeout` checked in `again()`: the setup skill runs `skill-saved` before `setup.md` checks the tools.
+- `already-open` and the takeover by a new credential: the Instance sends a task again when its first send was not recorded.
+- `saved-copy-kept` and the three sentences that `refused_with` compares: answers of today's Instance.
+- `strict_min_version` 140.0 for Firefox: the first version with the consent keys that the manifest declares.
+- `setAccessLevel` checked before use in the Extension: a difference between browsers.
+- The override of `esbuild` for `@esbuild-kit/core-utils`: the current `drizzle-kit` still pulls that loader in.
+- `cream-palette` in `.impeccable/config.json`: Sepia is a Theme of today.
+- `--bp-phone` in `design/system/tokens.css`: `web/src/app/bands.ts` reads it through a built name (`--bp-${band}`).
+- `lib-item`, `scroll-margin-block-end`, `Mono Fallback`: current behaviour of the web app.
+
+## Covered
+- Read in full: the messages of all 47 commits of `H09.txt` (about 330 KB), subject and body.
+- Checked in today's tree for each change: Extension store texts, permissions and the minimum version; Reader, library pages, masthead, Settings rail, pane widths, side column, screen chunks and layout shift (names, tokens and tools); the Restore hold, its states and texts; Export start and Daily copy; X API reader, spend limits and origin variable; `jobs.topic_id` and its indexes; the database name and browser storage keys; the README and layout shift tools; token expiry; the bot's task lock, updater, release tool and skills; model lists and Effort; the 32 fixes of #899; dependency overrides; docs of the self-hosting and release guides.
+- Gone without a remainder that I found: `/settings/obsidian`, Note drafts and reading places, the Vault mirror, MCP, Topic overviews and their job indexes, `threads.x_api_read` and `providerMayRead`, the X API probes, `tools/layout-shift`, the provider comparison, `write-copy.sh`, rollback and seed SQL files, paid Providers with their Effort, Reddit Fill and its permissions, the motion project.
+- Ran: one script that parses 400,000 random YouTube addresses twice with `parseLink` (read from the tree, nothing written there). No test was run.
+- Partial: unused CSS was checked only for the custom properties in `design/system/tokens.css` (the Tailwind theme names `--color-*`, `--text-*` and alike left out), not for classes. Indexes and CHECKs were not checked against query plans. Broad word searches over the product code were cut at 120 lines, so they served as leads only.

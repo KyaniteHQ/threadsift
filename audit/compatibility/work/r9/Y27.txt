@@ -1,0 +1,108 @@
+# Y27 findings
+
+Paths are relative to `~/.cache/threadsift-compat/src` at d87f10a4. Entries marked "outside the share" were met while following a chain from a share file.
+
+### Y27-1 Second spelling of the "one live Export" conflict
+- Kind: removal
+- What / which older thing it serves: The alternative `|exports\.` in `ONE_LIVE_EXPORT` accepts the message SQLite gives for a unique conflict on a plain column of `exports`. No such conflict exists; its origin is not an older build, it is a dead fallback since the first version.
+- Places: `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`), used at `:38`. Same pattern outside the share: `src/features/backup/core/restore-upload.ts:14` (`|restores\.` in `ONE_OPEN_RESTORE`).
+- Proof: `exports_one_live` is the only unique index of the table and it is on an expression (`src/core/schema/export-tables.ts:49-51`), and it was on the expression `(1)` from the first migration in commit 706087d0. For an index on an expression SQLite names the index: a throwaway `node:sqlite` database with this index answered `UNIQUE constraint failed: index 'exports_one_live'`, and `test/daily-copy-races.test.ts:251` expects the same. The only other unique key is the autoincrement `id`, which `openedRun` (`src/core/export-runs/export-state.ts:45`) never sets. `restores_one_open` is also on an expression (`src/core/schema/restore-tables.ts:64-66`) with an autoincrement `id`. The first alternative stays. Not run on D1 itself.
+- Needs a step first: none
+
+### Y27-2 `apply` of a kind that only the Grok Bot answers
+- Kind: removal
+- What / which older thing it serves: `botOnlyFace` gives the X link task an `apply` that ends the job with `lostOutcome`. It would run for an X link task that is answered but not yet completed, a state that nothing writes.
+- Places: `src/features/ai/core/bot-task-kind.ts:94`; the type that demands it is `KindFace.apply` (`src/features/ai/core/ai-kind-types.ts:80`), the caller is `src/features/ai/core/bot-step.ts:163`.
+- Proof: `botOnlyFace` has one user, `xIntakeKind` (`src/features/x/core/x-intake.ts:19`). `botStep` calls `apply` only when a task is `running` with `answeredAt` set (`src/features/ai/core/ai-task-progress.ts:24,81`). An X link answer is stored by `storedIntake` or `unavailableIntake`, and both use `answeredAndCompletedAiTask` (`src/features/x/core/x-intake-writes.ts:54,64`), which sets answered and done in one batch. The other writer of `answeredAt`, `answeredWrites` in `src/features/ai/core/bot-answer.ts:60`, is not reached, because `botKindOf` returns null for `x_intake` (`src/features/ai/core/bot-task-kinds.ts:29-33`) and the answer is refused as unsupported. So the step cannot be reached for this kind; the method exists only to satisfy the shared type. Removing it needs a split of `KindFace`, or an `apply` that throws.
+- Needs a step first: none. If a build before today's left an X link task answered but not completed, its job would meet this step; let open X link tasks finish first.
+
+### Y27-3 Filling missing Look rows from a browser's cache (`initialize`)
+- Kind: unsure
+- What / which older thing it serves: On each signed-in load the web app sends cached shared Look values for which the Instance has no row. This moved the look of browsers that kept it locally, before commit 2c719f20 (#940) put it on the Instance.
+- Places: in the share `web/src/look/look-api.ts:21-26` (`initializeLook`). Chain outside the share: `web/src/look/look-queue.ts:43-49` (`initialized`) and `:193-205` (`missing` and `filled` in `firstRead`), `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-31`, `test/look-routes.test.ts:43-53`.
+- Proof: The deploy note of that commit says "Once the new build serves requests, a signed-in browser can supply choices for missing rows". Today a pick is made only while signed in, and it is stored as a waiting choice and sent with PATCH (`web/src/look/look-queue.ts`, `chosen` and `sendWaiting`); `firstRead` skips a key with a waiting choice. Every other cached value came from the Instance, so its row exists. Two current cases remain, which is why this is not reported as proven: (a) a new or emptied database at an address whose browser still holds a cached look, where the cached look would stay in that browser only, until a pick; (b) browser storage so full that the waiting entry is refused while the shorter rewrite of the cache succeeds, and the PATCH fails too. If the owner accepts both, GET and PATCH are enough.
+- Needs a step first: open each Instance once, signed in, from the browser whose look he wants to keep, with today's build, or pick the look again afterwards.
+
+### Y27-4 Stored Look row with an option that is gone reads as the default (outside the share)
+- Kind: removal
+- What / which older thing it serves: `storedLook` answers the default for a stored value that is no longer an option, such as the Styles `ink`, `reading-room`, `library`, `broadsheet` and `workbench`.
+- Places: `src/core/contract/look-contract.ts:55-64`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default` at `:61`.
+- Proof: Commit f2110d1e says it: "An Instance or a browser that saved one of them shows Marker until the owner chooses another Style. The stored row stays, so an earlier build shows the old Style again after a rollback." Both writers, `writeLook` and `initializedLook` (`src/features/access/core/instance-look.ts:23-42`), get values that passed the strict schema and `knownLook`, and a Restore leaves `instance_look` alone (`test/backup-tables.test.ts:34`). Without the branch, `knownLook` can read the rows: it leaves an unknown value out, and the web app then shows its cached or default value.
+- Needs a step first: pick a Style and a Theme once on each Instance, or delete rows of `instance_look` whose value is not in `LOOK_SETTINGS`.
+
+### Y27-5 `content_scripts` of the Extension's own manifest (outside the share)
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` keeps the hosts of content scripts when it gives back host access. The Extension had such scripts for reddit.com until commit 1a54df54 (#1438).
+- Places: `extension/lib/access.ts:14` (schema field) and `:18,22` (`scripts`), reached from `extension/entrypoints/background.ts:11-16`.
+- Proof: That commit deleted `extension/entrypoints/fill.ts`, `extension/entrypoints/relay.ts` and `extension/lib/content-scripts.ts`. `extension/entrypoints` now holds only `background.ts`, `capture.ts`, `options` and `popup`, none of which defines a content script, and `extension/wxt.config.ts:46-58` adds none, so the field is always absent. The other field, `host_permissions`, is also absent from the built manifest, but `tools/extension-chrome-save.ts:52` writes it into the copy it tests, so it stays.
+- Needs a step first: none
+
+### Y27-6 Giving back host access when the Extension is installed or updated
+- Kind: unsure
+- What / which older thing it serves: The `onInstalled` listener runs `reconcileAccess`. Commit 1a54df54 relies on it to remove the reddit.com access an older Extension held ("gives back what it holds when it updates").
+- Places: `extension/entrypoints/background.ts:14-16`
+- Proof: The listener is older than that use. Commit 12ade1e9 added it with `onStartup` to repair a Save that was cut short between the access prompt and the message to the worker, which can still happen today. `onStartup` at line 11 repairs the same state at the next browser start, and every later Save does too (`extension/lib/change.ts:48`). So without `onInstalled` today's build loses only an earlier repair, when the Extension or the browser updates before the next start.
+- Needs a step first: start the browser once with today's Extension, so that `onStartup` removes the reddit.com access.
+
+## Looked old but stays
+- `src/targets/node/claude-code.ts:48-57,226-234` (`supportsSonnet56`): reads the version of Claude Code, a program the owner installs and updates apart from Threadsift (`docs/guides/providers.md`), and not a version of Threadsift.
+- `src/targets/node/claude-code.ts:59-65,249` (defaults, `catch`, `DOCUMENTED_MODELS`): the output of that outside program varies, and the model list can fail or time out.
+- `src/features/ai/core/bot-task-kind.ts:26,92` (`parsed === null`): refuses a stored context that does not fit the schema; it recognises no old form.
+- `src/features/backup/core/zip-directory.ts:35-58,117-146` (ZIP64): the Export writes ZIP64 records past 65,535 entries or 4 GiB (`src/features/backup/core/zip.ts:106-132`), covered by `test/zip-directory.test.ts`.
+- `src/features/backup/core/zip-directory.ts:89,126` (trailing slash, ZIP64 sizes): the Export writes neither, but this is the bounds and name checking of an uploaded zip, which another program may have packed again.
+- `web/src/look/look-storage.ts:24-32` (`cachedValues`): drops unreadable or unknown values of browser storage; a general check without a list of old names.
+- `web/src/look/look-storage.ts:16,57-118` (`look-pending`): picks that wait while the Instance does not answer, and the order between two tabs of today's build.
+- `src/features/paste/core/thread-requirements.ts:11,31` (`only-without-content`): chosen today for a token without the Delete right (`src/features/paste/http/save-route.ts:81`).
+- `src/features/related/core/related-after-digest.ts:16` (`firstOfText`): separates a new Digest of the same text from the first Digest of new text.
+- `src/core/contract/item-image.ts:15` (`imageAlt ?? ""`): `media.alt` is never null, but the select behind it gives null for an Item without a picture, and the two columns are typed apart.
+- `test/clock-set-back.test.ts`: rows dated ahead come from a clock that was set back, not from an older build.
+- `test/fetch-stand-in.ts:7,13` (`reach`): added with the opening of links before a save (#1443); the Instance under test shares `globalThis.fetch` with the web app under test.
+- `test/bot-script-contract.test.ts:25-34` (`notice`, `skill-staged`, `skill-saved`): commands of the bot's present way to update itself (`bot/skills/threadsift/SKILL.md`).
+- `test/library-list.test.ts`, `test/restoring.test.ts`: "older answer" and "old cursor" are races and an import position of today's build.
+- `.agents/setup:32-37`: installs the tools again when `devenv.lock` changes, the normal update of that environment.
+- `design/system/styles/stroke-none.svg`: used for an Item without a Topic (`design/system/styles/marker.css:184`).
+
+## Files
+- ~/.cache/threadsift-compat/src/test/bot-script-contract.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/thread-requirements.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-storage.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/rig.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-api.ts: read
+- ~/.cache/threadsift-compat/src/test/clock-set-back.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ping.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-read.ts: read
+- ~/.cache/threadsift-compat/src/tools/check-worker-build.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/SKILL.md: read
+- ~/.cache/threadsift-compat/src/test/declared-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/background.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-start.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/restoring.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/revised-item.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupStep.tsx: read
+- ~/.cache/threadsift-compat/src/.agents/setup: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/demo-jobs.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-model-input.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-image.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-none.svg: read
+- ~/.cache/threadsift-compat/src/src/targets/node/claude-code.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/signed-in-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/zip-directory.ts: read
+- ~/.cache/threadsift-compat/src/test/export-run-states.test.ts: read
+- ~/.cache/threadsift-compat/src/test/fetch-stand-in.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-copy-text.ts: read
+- ~/.cache/threadsift-compat/src/test/library-list.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/shrink.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/ShownOwnerKey.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-fields.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/PasskeySignIn.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-removal.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-read.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kind.ts: read
+- ~/.cache/threadsift-compat/src/test/note-hostile-text.test.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/one-at-a-time.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/with-counts.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-kinds-stale.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-after-digest.ts: read

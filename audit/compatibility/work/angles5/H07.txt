@@ -1,0 +1,66 @@
+a155b0fb 2026-11-25 fix: correct faults, close test gaps and reconcile docs across the fetchers, HTTP layer, web app, Export and tools (#784)
+be3d55f1 2026-11-25 refactor(reddit): send the session's Reddit requests through fetch on both targets (#786)
+91a528c7 2026-11-25 chore(worker): move the compatibility date to 2026-11-19 and route fetch strictly public (#787)
+5844c4d4 2026-11-25 refactor(encoding): use the native Uint8Array base64 methods (#788)
+eac630a8 2026-11-25 chore(tools): delete the Worker build-cost measurement tools (#789)
+d2b9c34a 2026-11-25 feat(bot): let one write or append call carry 20,000 characters, as bot-v12 (#790)
+b4535744 2026-11-25 docs: correct six claims about external tools and limits (#791)
+3694efee 2026-11-25 docs: add the v1 roadmap
+c2e82430 2026-11-25 docs(roadmap): tick the sign-in lock decision and note what items 0.4 and 0.5 wait for
+1eba7b19 2026-11-25 docs(agents): ask the primary Bot and verify its answers before a Grok Bot design
+e477dcae 2026-11-25 docs(roadmap): tick the Grok Bot rule and the corrected body of #1
+398687e2 2026-11-26 docs(roadmap): answer the legal questions without a lawyer and take the cautious X choices
+bd1eeec0 2026-11-26 docs(roadmap): the Reddit request waits until the hosted product is close
+fcc89035 2026-11-26 docs(roadmap): tick the registered domain
+3229a829 2026-11-26 docs(roadmap): the payment request waits for the seller decision of Part 9
+7073d7dc 2026-11-26 chore(impeccable): update the Impeccable skill to 4.11.0 (#792)
+6e3bb614 2026-11-26 docs(roadmap): tick the store developer accounts
+dab2d740 2026-11-26 docs(roadmap): tick the Impeccable update
+87feb2d3 2026-11-26 docs(roadmap): the question to X goes through the Developer Console, after the developer account exists
+d4acba5e 2026-11-26 docs(roadmap): the two-gate failure did not happen in 6 pairs of runs
+bcc1e860 2026-11-26 docs(roadmap): tick the two-gate item as not reproducible
+f53746bf 2026-11-26 ci: run the gate in docs mode for a change to roadmap.md only (#793)
+16799c2d 2026-11-26 docs(roadmap): tick the docs-only mode for the roadmap
+95667f97 2026-11-26 docs(roadmap): the brand part has its sub-issue
+15e3be10 2026-11-26 docs(roadmap): tick the brand brief
+327712fa 2026-11-26 docs(roadmap): tick the three brand kits
+ad70fe66 2026-11-26 docs(roadmap): the Grid part has its sub-issue
+a919384d 2026-11-26 docs(roadmap): the polish, bot and X API parts have their sub-issues
+4053dde0 2026-11-26 chore: give agent sessions X's docs MCP server (#802)
+dd095251 2026-11-26 docs(roadmap): tick X's docs MCP
+0ce4190a 2026-11-26 feat(http): tell search engines not to list an Instance (#803)
+4e1f419a 2026-11-26 docs(http): say that Cloudflare can answer robots.txt before the Worker
+45055a5b 2026-11-26 docs(roadmap): tick the no-listing header
+bed6149b 2026-11-26 feat(tools): add the x-api:probe task that runs one capped X API probe (#804)
+824cd5a5 2026-11-26 docs(roadmap): tick the X API probe task and state what the #662 audit found
+c31805d9 2026-11-26 fix(web): name the Reader's projection markers once and mark the footnote heading (#805)
+fde50efc 2026-11-26 docs(roadmap): record the approved cover design and the skills that item 2.6 uses
+e4dd613e 2026-11-26 docs(agents): say that an added assertion repairs a case and that the owner's rules outrank the design skill's directives
+afb3133d 2026-11-26 docs(roadmap): tick the X API key and record the owner's last decisions on the source tree
+f66e3b3b 2026-11-26 fix(highlights): answer the Highlights page counts only on the first page (#807)
+ff46c931 2026-11-26 docs(roadmap): tick the second Grok Bot run and record what it settled
+6cb78a5a 2026-11-26 fix(tools): let the x-api:probe run go on when the usage read answers a 5xx (#808)
+f83eee00 2026-11-26 docs(design): adopt Quarto as the brand with its kit and covers (#795)
+5acd95cb 2026-11-26 docs(roadmap): tick the brand direction and match the cover lines to the Quarto kit
+9ea9645e 2026-11-26 docs(roadmap): tick probes S1 to S3 and record what they measured
+4774209d 2026-11-26 docs(roadmap): drop the stale wait for S1 from the planned probe spend
+3876f4b5 2026-11-26 docs(tools): record what probes S1 to S3 measured in the x-api:probe section (#809)
+1d5792c2 2026-11-26 docs: say that a template can carry a routine, and note two follow-ups in the roadmap
+de5a7793 2026-11-26 fix(thread): rename the thread tables and store comment ids without Reddit's t1_ prefix (#806)
+cff6a673 2026-11-26 feat(brand): draw the Quarto wordmark and app icons (#810)
+545bee7a 2026-11-26 docs(roadmap): tick the wordmark and icons as interim and add their redesign as item 2.13
+7769bc18 2026-11-26 docs(providers): record the Provider comparison runs of 2026-11-26 (#811)
+a3914ceb 2026-11-26 docs(roadmap): tick the owner decisions in the source tree
+8c9d6b29 2026-11-26 docs(roadmap): record the Grok Bot capability chosen for v1 and add its item
+24cf5349 2026-11-27 docs(roadmap): record the owner's limit for bookmark reads on the owner's X account
+f61ef8a0 2026-11-27 docs(roadmap): answer the five X points of item 0.8 from X's published text
+1b74fe3a 2026-11-27 docs(providers): record the Codex rows of the Provider comparison on the 2026-11-26 capture
+92a944ad 2026-11-27 docs(roadmap): record the risk of one X app per owner and the decision to build Part 6
+547f85b0 2026-11-27 fix(deps): update npm dependencies (non-major) (#613)
+97c88a98 2026-11-27 docs(architecture): add the security model of an Instance
+99d2303d 2026-11-27 docs(architecture): state the scope of a security review and the known limits
+f00a7e0a 2026-11-27 chore(deps): lock file maintenance (#614)
+12d28edd 2026-11-27 docs(architecture): record X's published answers on its developer terms
+c4665f83 2026-11-27 docs(roadmap): name X's published answers in the rules they touch
+a354f32e 2026-11-27 docs(architecture): quote X's newest reply on model processing and split the shown-post point
+531c9039 2026-11-27 docs(roadmap): keep the demo to the owner's X posts and gate the X Digest on the use case

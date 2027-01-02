@@ -1,0 +1,94 @@
+### H10-1 Retired Reader percentage
+- Kind: removal
+- The percentage from 0511eadb survives as an empty column, two CHECKs and exceptions for that column.
+- Places: `src/core/schema/item-tables.ts:19,30,54,65` (bounds, readingProgressColumn, readingProgress, items_read_at_end_check), `migrations/0000_library.sql:48,55`, `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `test/restore-row-rules.test.ts:28-29`, `docs/architecture/database-and-search.md:38`.
+- Proof: `migrations/0002_one_digest.sql:210-218` marks any progress as opened and clears every percentage. No current writer sets it. The table CHECK prevented dropping it in place. Keep opened and its exclusion from revision changes.
+- Needs a step first: Convert any pre-0002 values as above on each Instance. Omit the column and checks in the new baseline, preserving dependent rows and counters. Dropping the live Items table can cascade.
+
+### H10-2 One-time library conversions
+- Kind: removal
+- Retire the migration chain that creates the earlier library and then converts it, including the old percentage, Digest, Reddit and bot work fixtures.
+- Places: `migrations/0000_library.sql:48,140,265,603,699,744`, `migrations/0002_one_digest.sql:7,97-107,141-161,204-218`, `test/one-digest-migration.test.ts:22-39,65`, `docs/architecture/database-and-search.md:34` (numbered example).
+- Proof: A baseline can create the final schema of 0000 through 0008 directly. These updates, drops and the test of moving old rows have no input on that path. Keep the runner, current schema tests and protections against migrating during Restore.
+- Needs a step first: Follow `roadmap.md:7`. Stop old writers, resolve open jobs and backups, convert each existing database once with the owner's approval, reconcile the ledgers and prove a new Export restores before retiring old copies.
+
+### H10-3 Reddit branch in the reply constraint and X filters
+- Kind: removal
+- The reply table still permits Reddit as a source. The X checks added in 337c131f still select among sources.
+- Places: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`, `docs/architecture/database-and-search.md:38`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`.
+- Proof: `src/core/contract/item-contract.ts:14` has only X. Header and comments take the same source at `src/features/item/core/thread-store.ts:90,108,156`, and the header accepts only X. Narrow the CHECK to X before dropping the three redundant source predicates. Keep the composite foreign keys, comment-kind tests and Reddit link support.
+- Needs a step first: Verify the conversion at `migrations/0002_one_digest.sql:149-161` on each database, including Highlight handling. Ensure Restore rejects non-X comments and give `test/restore-row-rules.test.ts:40` the Reddit refusal case.
+
+### H10-4 Three unversioned bot addresses
+- Kind: removal
+- The script and several checks still use the old Item, batch and Topic URLs. Both server entry points rewrite them.
+- Places: `src/http/app.ts:15-27` (BOT_ADDRESSES, servedPath), `src/targets/node/index.ts:7,22`, `bot/scripts/threadsift.sh:31-34,37`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`.
+- Proof: All three go to the corresponding /api/v1 handler unchanged. `roadmap.md:27` confirms the installed script is the reason. Once callers move, unmatched old paths reach `src/http/app.ts:48`. Leave the distinct bookmark marker, task, install and owner-only endpoints alone.
+- Needs a step first: Update the script, release pins, installed Bot and tests together. Otherwise check, save, search, topic lookup and bookmark batches fail.
+
+### H10-5 Tidying disguised as proposals
+- Kind: removal
+- The webhook and subsequent task read rename tidy to proposals for the earlier skill.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` (kindForBot), `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `bot/skills/threadsift/SKILL.md:61`, `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: `src/core/compose/bot-kinds.ts:10-16` dispatches tidy itself. Only the wire spelling changes. The skill rejects unknown kinds at line 62.
+- Needs a step first: Finish or reissue outstanding tasks and update the installed skill to take tidy at the same time as both senders. Verify the live skill, since an automatic update can leave it staged.
+
+### H10-6 Other defunct bot task names
+- Kind: removal
+- Remove topic_overview, topic_proposals and disagreement_proposals from the skill and the special closed-task test using topic_proposals.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `test/bot-task-route.test.ts:128-139`.
+- Proof: No task in `src/core/compose/bot-kinds.ts:10-16` produces those names. `migrations/0002_one_digest.sql:97` deletes even the historical task rows. Ordinary late answers still need 409 and unknown inputs still need rejection (`src/features/ai/core/ai-task-read.ts:30-34`).
+- Needs a step first: Confirm the old tasks have ended and update the installed skill with its release.
+
+### H10-7 Summary in the bot’s X Digest
+- Kind: removal
+- The example still tells the bot to write a Summary. The library test explicitly sends one under the old rules.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/library.test.ts:134-143`.
+- Proof: The intake uses SuppliedDigestSchema at `src/core/contract/x-intake-contract.ts:31`. Its object at `src/core/contract/digest-schema.ts:27-31` ignores summary. Commit 71e9f1fc removed it and `migrations/0002_one_digest.sql:103-105,204-208` cleans stored forms. Keep the test's independent Tags assertions. Generic stripping of unknown properties needs no special Summary code.
+- Needs a step first: Update the installed skill and regenerate the pins. Convert outstanding stored Digests before switching baselines.
+
+### H10-8 Previous Key point limits
+- Kind: removal
+- The old allowance of 12 points of 1,200 UTF-16 units still applies to supplied input, Reader output and Restore.
+- Places: `src/core/contract/digest-schema.ts:9-16,29,54`, `src/features/backup/core/restore-digest-cells.ts:27,36`, `test/library.test.ts:134-143`, `test/related-picks.test.ts:19,181`.
+- Proof: 71e9f1fc explicitly keeps longer lists for existing callers. Current publication runs `src/features/digest/core/digest-publish.ts:64` and `src/features/digest/core/fitted-digest.ts:39-50`, keeping at most five points of 200 code points. The Related Items fixture injects the old maximum directly. Preserve fitting for imperfect model answers and count Unicode code points when enforcing today's limits.
+- Needs a step first: Update callers, finish pending supplied Digests and X verifications, and check already published rows against the new bounds before tightening Reader or Restore. Preserve older saved text in the one-time conversion. Replace the oversized fixture with a current stress case.
+
+### H10-9 Sample Digest as a release wake
+- Kind: removal
+- A release wakes the bot with a synthetic Digest because the installed script exits immediately on ping. Remove the Digest-specific part of this wake.
+- Places: `src/core/compose/tick.ts:45`, `src/features/ai/core/bot-release-wake.ts:24-45,51-70`, `src/features/ai/core/bot-task-start.ts:44-47`, `src/features/ai/core/ai-task-writes.ts:14`, `src/core/schema/ai-task-tables.ts:7,30,38`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`, `test/ai-task-lifecycle.test.ts:287`, `test/bot-release-wake.test.ts:23`, `bot/README.md:19`.
+- Proof: 33db13e8 chose a task to trigger the post-answer update. `bot/scripts/threadsift.sh:514,960` still skips that update on ping. The wake ignores the result at line 67 of bot-release-wake.ts. Keep release availability, retry and once-per-release delivery state when replacing the task, plus the real setup test and Settings ping at `src/features/ai/http/grok-bot-routes.ts:159,163`.
+- Needs a step first: Implement update on ping and confirm that release on the owner's Bot as in `roadmap.md:26`. Settle outstanding wakes and preserve delivery records before dropping task-only state or an idle Bot can miss an update or wake twice.
+
+### H10-10 Setup through another release’s installed files
+- Kind: removal, my choice
+- The setup skill gives a new Bot a special path through another version's setup guide and script, bypassing its potentially older update guide.
+- Places: `bot/skills/threadsift-setup/SKILL.md:14,19-26`.
+- Proof: In 1fe0492b and today this branch requires VERSION to differ from the template pin. The same release already supports a second Bot by fetching just the skill at line 17. Removing the mismatch recovery loses setup across different pins on the same shared computer. Keep refusal to overwrite, checks of the staged files, normal updates and same-version repair.
+- Needs a step first: Align templates, installed files, enabled skills and Instances. A mismatch must stop setup until they agree.
+
+### H10-11 Installed bootstrap checksum copy
+- Kind: removal
+- Both bootstrap commands move SHA256SUMS into the installed folder after verification.
+- Places: `bot/skills/threadsift-setup/SKILL.md:17`, `bot/skills/threadsift/SKILL.md:188`, the move loops only.
+- Proof: Both read and check the freshly downloaded list inside the temporary folder. No later bot command reads the installed copy. Updates fetch RELEASE.sha256 and install a different set at `bot/scripts/threadsift.sh:26,790-805`. Keep both published manifests, their pins, and every integrity check.
+- Needs a step first: Refresh the release and template pins together. No need to remove an existing local file for the new commands to work.
+
+## Looked old but stays
+
+- `bot/scripts/threadsift.sh:180-227,563-580,902-907` uses the last clean window to skip moved bookmarks and retains IDs across short runs. The bot-v15 bootstrap and unmarked commands from a6bbff8a disappeared in d912940c. A single ID is still a valid page.
+- `src/features/paste/core/import-cursor.ts:31,62` distinguishes first guarded insert from an unconditional API write. The reserved marker at `src/core/contract/import-contract.ts:16` has a live route.
+- `web/src/look/look-queue.ts:193-204` can still fill missing settings after demo use at the same origin. Demo has a Look panel and caches choices without an owner queue (`web/src/frame/Masthead.tsx:34`, `web/src/app/App.tsx:32`, `web/src/look/use-settings.ts:121-123`). Pending picks, concurrent tabs and invalid storage remain real.
+- `test/look-routes.test.ts:27-38` uses retired names to prove refusal. No alias for those values survives in `src/core/contract/look-contract.ts:13-40`.
+- `src/core/contract/x-api-contract.ts:71-73` now requires previous. `src/features/x/core/x-api-token.ts:174` also accepts an already applied retry. The unconditional write from 2581b855 is gone.
+- `src/features/backup/core/restore-check-unit.ts:32-39,116` refuses mismatches, including a changed zip after partial work. It does not import the old shape.
+- `bot/scripts/threadsift.sh:47-60` distinguishes current 403 outcomes including an Add-only Bot. `test/bot-script-links.test.ts:139` exercises the installed protocol. The exact strings are still consumed.
+- `src/features/ai/core/bot-release-ready.ts:11-29` prevents consuming a wake before the tag exists. Publishing after main is still the ordinary workflow at `docs/architecture/extension-and-threadsift-bot.md:33`.
+- `tools/bot-release.sh:145-178` supports full and shallow clones and both tag types. The setup skill and deferred save still address platform limits at `docs/architecture/extension-and-threadsift-bot.md:27,37`.
+
+## Covered
+
+Read all 90 full H10 messages in order, 180e0781 through 7083b4b0, and matched every hash against the assignment. Checked HEAD d87f10a4efd9d31225bddd3fbb5e70bf36aca144. The initial combined display clipped, so I recovered the complete output and read the intervening sections in batches. Some shell globs named files no longer present. Repeated the searches across their containing trees.
+
+Traced the old sides of the Style, font, Grid, Sheet, Reader, brand, accessibility, first-use, Settings, demo, access, Import, Extension, Backup, X, Digest, bot setup, release, bookmark, smoke and screenshot changes, including roadmap rewrites and guide references. The current tree has no remaining special combined Topic notice, omitted progress-key reader, article word count, digest_failed flag, X Provider hold or provider-may-not-read comparison variant, pre-check Extension notice or Settings setup detour for a missing Bot setup page. Historical changelogs excluded from removals. Static history and source checks only. No live data or installed client was inspected.

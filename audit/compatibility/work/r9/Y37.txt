@@ -1,0 +1,72 @@
+# Y37
+
+### Y37-1 Digest limits of the old rules (12 Key points of 1,200 characters)
+- Kind: removal
+- What / which older thing it serves: `SuppliedDigestSchema` takes up to 12 Key points of 1,200 characters, the limits before 30 December 2026. Today's form is at most 5 lines of 200 characters. The wide limits serve callers that still write the old form, and Digests stored in it.
+- Places: `src/core/contract/digest-schema.ts:9` `ACCEPTED_POINTS_MAX`, `:11` `ACCEPTED_POINT_MAX`, used by `KeyPointsSchema` `:13`, which `SuppliedDigestSchema` `:29` and `ReaderDigestSchema` `:54` share. It is also read by `src/core/digest-state/supplied-digest.ts:26` and `src/features/backup/core/restore-digest-cells.ts:27,36`. Test: Y37-2.
+- Proof: before commit 71e9f1fc, `digest-text.ts` had `DIGEST_KEY_POINTS_MAX = 12` and `LONG_TEXT_MAX = 1200`. That commit lowered the form to 5 and 200, kept the old numbers under new names, and says "A caller that still sends a `summary` or longer lists is not refused". Every Digest published today passes `fittedDigest` (`src/features/digest/core/fitted-digest.ts:48-50`), which drops lines over 200 characters and keeps 5, so no new row in `digests` needs the wide limits. `ModelDigestSchema` has its own unlimited lists, so Provider answers do not need them either. `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX` can take their place, and the schema then refuses a longer list with 400.
+- What changes for a caller of today: a saved Digest or an `x_intake` answer with 6 to 12 points, or with a line over 200 characters, is refused instead of cut. The bot's skill (`bot/skills/threadsift/SKILL.md:114-123`) does not state 5 and 200, so state them there first. `fittedDigest` stays: Provider answers and the comparison with the size of the post need it.
+- Needs a step first: yes. Commit 71e9f1fc says that a stored Digest stays as it is, so old rows in `digests` and `supplied_digests` can hold longer lists. Cut them to 5 lines of 200 characters, then make a fresh Export. Otherwise the web app cannot read such an Item, and a Restore refuses the zip.
+
+### Y37-2 Test of a Digest "by the old rules" with a Summary
+- Kind: removal
+- What / which older thing it serves: it proves that a caller of an older build may still send `summary` and 12 Key points.
+- Places: `test/library.test.ts:134-145` (title, address `old-rules`, `summary`, 12 points)
+- Proof: added by 71e9f1fc together with the limits of Y37-1. `summary` is in no schema of `src/`; `SuppliedDigestSchema` is a plain `z.object`, so it drops any unknown key without special code. The only sender left is the example in `bot/skills/threadsift/SKILL.md:121`, which roadmap item 3 already removes.
+- Keep: lines 147-151 (the Tags stay when the Digest goes) test current behaviour; move them to a test with today's `DIGEST`. Trimming of Provider answers needs its own case if no other test holds it.
+- Needs a step first: none for the test. Take `summary` out of the bot's skill in the same change.
+
+### Y37-3 Handling of a stored X verification that cannot be read
+- Kind: unsure
+- What / which older thing it serves: `readSuppliedDigest` turns an unreadable stored Digest into "no Digest", and `verificationOf` has a state `unreadable` that ends the read of the post. Both would serve a row that another build wrote before an update.
+- Places: `src/core/digest-state/supplied-digest.ts:26` `readSuppliedDigest`; `src/core/x-verifications/x-verification-read.ts:28,37-48`; `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`
+- Proof so far: I found no input of today's build that reaches it. `x_verifications` is written only by `verificationStarted` and `verificationAdvanced` (`src/core/x-verifications/x-verification-rows.ts:15,31`), from values the schemas already accepted. The table is in no file of `src/features/backup`, so a Restore cannot bring such a row. I found no test that writes one. Against removal: it has been there since the first version (793c7533), and it can count as a refusal of corrupt data, which the brief keeps. A plain `parse` that throws would still refuse such a row, but the job would then retry and end as `x-unconfirmed`.
+- Needs a step first: if removed, let all open X verifications finish before the update.
+
+## Looked old but stays
+- `Containerfile:26` `ln -s /data /app/.data`: an empty `DATA_DIR=` at the start of the container falls back to `/app/.data` (7451bfcd).
+- `src/core/digest-state/supplied-digest.ts:21` both `null` and `undefined`: a fetch passes `null` (`item-publish.ts:29`), a Paste passes `undefined` (`pasted-item.ts:26`).
+- `src/core/digest-state/supplied-digest.ts:94` `keptComments = []`: a caller may leave the field out, as a Digest for an article does.
+- `src/features/item/core/holds-content.ts:5` `postText` or `postTextKey`: long text goes to a file today (`post-text-files.ts:28`).
+- `src/features/item/core/highlight-save.ts:57` `hint` and `start` with one value: `start` becomes null when the passage is lost, and `hint` keeps the last place.
+- `src/core/waiting-links/waiting-rows.ts:65` start of the day `null` for a new Paste: only the sweep (`dueTries`) continues a running day.
+- `src/core/waiting-links/waiting-rows.ts:203` `dayIsOver`: an Instance that was off for more than 25 hours reaches it.
+- `src/core/kernel/sql-expressions.ts:7` time in the future: a clock that was set back reaches it.
+- `src/features/ai/core/ai-run.ts:23` no recommendation: an installed CLI that does not offer the recommended model, or whose version cannot be read.
+- `src/features/ai/http/grok-bot-routes.ts:106` `task-test`: the Bot setup page calls it. The ping and the task test check different things.
+- `src/http/refusals.ts:54` `"Request refused"`: a guard for a library error without a text; I link it to no older version.
+- `test/codex-surface.test.ts:82` "wants another switch": the check of whatever Codex is installed, not support for an older one.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/library.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-run.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-settings-load.ts`: read
+- `~/.cache/threadsift-compat/src/test/declared-answers.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/supplied-digest.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SourceMark.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/stub-provider.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-answer.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/codex-surface.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/CheckOption.tsx`: read
+- `~/.cache/threadsift-compat/src/test/python-zip.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-detail-edits.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/open-link.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/migrate.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-polling.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/http/grok-bot-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-attribution.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/zip-directory.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/sql-expressions.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/service-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/refusals.ts`: read
+- `~/.cache/threadsift-compat/src/Containerfile`: read
+- `~/.cache/threadsift-compat/src/test/topic-list.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-budget.ts`: read
+- `~/.cache/threadsift-compat/src/test/list-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-save.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-manifest.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/holds-content.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-store.ts`: read

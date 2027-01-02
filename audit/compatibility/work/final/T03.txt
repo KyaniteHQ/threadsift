@@ -1,0 +1,119 @@
+### T03-1 Three filters on the Source of stored comments that are always true
+- Verdict: delete now
+- Class: A
+- What it is: three queries of the check for deleted X posts take only comments whose `source` is `x`. They kept out Reddit comments, which stood in the same table until 30 December 2026.
+- Places:
+  - `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`): delete the line `eq(threadComments.source, "x"),`
+  - `src/features/x/core/x-check-ids.ts:12` (`storedIds`): delete `${threadComments.source} = 'x' and `, keep the condition on `kind`
+  - `src/features/x/core/x-check-locate.ts:86` (`replies`): delete the line `eq(threadComments.source, "x"),`, keep the other two conditions
+  - `test/x-removed-copies.test.ts:414`: delete ` where source = 'x'`
+- Proof: `git grep "threadComments\.source" -- src` finds only these three reads. Outside Restore only `commentInsert` (`src/features/item/core/thread-store.ts:103`) writes comments, and it gets a thread only for an X post. Restore accepts only `x`, because its rule for the column comes from `THREAD_SOURCES`. `migrations/0002_one_digest.sql:153` deleted every stored Reddit comment. No index holds this column, so no query plan depends on it. The filters came with 337c131f (#963, 6 December 2026) and b18827cf (#1092, 20 December 2026). The need ended with 1a54df54 (#1438) and 71e9f1fc (#1441), both on 30 December 2026.
+- Must keep working: a reply that X reports deleted is found, counted once and removed. The condition `kind = 'comment'` beside each filter stays, and so do the filters on `items.source` (T03-4). Run `test/x-posts.test.ts`, `test/x-removed-copies.test.ts`, `test/x-withdraw-marks.test.ts`, `test/x-withdraw-rows.test.ts`, `test/x-withdraw-order.test.ts`, `test/x-left-out-posts.test.ts` and `test/item-withdraw-neighbour.test.ts`. They passed with the change in a copy.
+- Step first: none. The build applies the migration that deletes Reddit comments before it serves. To confirm on a real library: `SELECT source, count(*) FROM thread_comments GROUP BY source` shows only `x`.
+- Goes with: none. It must go before or with T03-2 (the `source` columns), because these filters read one of them.
+- Lines: 3
+- Newest main: still there, moved: `src/features/x/core/x-check-ids.ts:19`, `src/features/x/core/x-check-locate.ts:84`. `src/features/item/core/thread-removal.ts:40` and `test/x-removed-copies.test.ts:414` have the same lines. The new condition `items.source = 'x'` at `src/features/x/core/x-check-ids.ts:20` is about Items and stays.
+
+### T03-2 The `source` columns of `threads` and `thread_comments`, with their double foreign keys
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: each thread row and each comment row repeats the Source of its Item. This told Reddit threads from X threads, and today the value is always `x`. One effect is still real: the database refuses a thread on an Item that is not from X, which an edited zip can contain. That refusal must stay, but one condition in Restore can do it.
+- Places:
+  - `src/core/schema/thread-tables.ts:23` (`threads.source`): delete
+  - `src/core/schema/thread-tables.ts:41` (`threadComments.source`): delete
+  - `src/core/schema/thread-tables.ts:22` (`threads.itemId`): add `.references(() => items.id, { onDelete: "cascade" })`
+  - `src/core/schema/thread-tables.ts:40` (`threadComments.itemId`): add the same reference
+  - `src/core/schema/thread-tables.ts:29-32` (`foreignKey`): delete
+  - `src/core/schema/thread-tables.ts:59-62` (`foreignKey`): delete
+  - `src/core/schema/thread-tables.ts:33` (`threads_source_check`): delete
+  - `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`): delete
+  - `src/core/schema/thread-tables.ts:4` (`foreignKey`): delete the import
+  - `src/core/schema/thread-tables.ts:13` (`THREAD_SOURCES`): delete from the import
+  - `src/core/schema/thread-tables.ts:17` (`literal`): delete from the import. `listed` stays, `x_posts` uses it.
+  - `src/core/contract/item-contract.ts:14` (`THREAD_SOURCES`): delete
+  - `src/core/contract/item-contract.ts:16` (`ThreadSource`): delete
+  - `src/features/item/core/thread-store.ts:5` (`ThreadSource`): delete the import
+  - `src/features/item/core/thread-store.ts:45` (`Owner.source`): delete
+  - `src/features/item/core/thread-store.ts:52` (`ownerOfItem`): delete the line
+  - `src/features/item/core/thread-store.ts:62` (`ownerOf`): delete the line
+  - `src/features/item/core/thread-store.ts:90` (`headerInsert`): delete the line
+  - `src/features/item/core/thread-store.ts:108` (`commentInsert`): delete the line
+  - `src/features/backup/core/backup-tables.ts:36` (`threads`): delete `"source"`
+  - `src/features/backup/core/backup-tables.ts:41` (`thread_comments`): delete `"source"`
+  - `src/features/backup/core/restore-rows.ts:50-63` (`parentsPresent`): add, for these two tables only, the condition `exists (select 1 from items where items.id = <item_id of the row> and items.source = 'x')`. In the trial this was an optional field `itemSource: "x"` on both tables, declared in `src/features/backup/core/backup-table-types.ts` and passed on by `specOf` in `src/features/backup/core/restore-registry.ts`, about 10 lines.
+  - `docs/architecture/database-and-search.md:64`: replace the reason. The index `items_id_source` stays because the count by Source and the X check read it instead of the whole `items` table.
+  - `docs/architecture/database-and-search.md:38`: delete the last clause, "and the CHECK of `thread_comments` still names Reddit"
+  - `test/table-rows.ts:52` (`threads`): delete `source: "x"`
+  - `test/table-rows.ts:58` (`thread_comments`): delete `source: "x"`
+  - `test/restore-row-rules.test.ts:39` (`threads`): delete, it tests only the CHECK
+  - `test/restore-row-rules.test.ts:40` (`thread_comments`): delete, it tests only the CHECK
+  - `test/bot-kinds-apply.test.ts:116`: take `source` out of the insert and the select
+  - `test/item-reads-neighbour.test.ts:27-29`: take `source` and its value out of the inserts
+  - `test/item-withdraw-neighbour.test.ts:35-37`: take `source` and its value out of the inserts
+  - `test/item-saved-rules.test.ts:48`: take `source` and its value out of the insert. Line 47, which turns the Item into an X Item for the foreign key, can go too.
+  - `test/one-digest-migration.test.ts:27-28`: goes with the old migrations (T01-1)
+  - `migrations/0000_library.sql:726-761`: the new baseline declares both tables without the column, its foreign key and its CHECK
+  - `migrations/0002_one_digest.sql:163-173`: goes with the old migrations (T01-1)
+  - `migrations/meta/0008_snapshot.json:2709-2892`: made again with `pnpm exec drizzle-kit generate`
+  - `test/restore-altered-zip.test.ts:1`: add a test here. A Restore of an edited zip whose thread and comment name an article must drop both. No test covers this today.
+- Proof: No answer, screen, search or AI prompt reads the column. After T03-1 no query does either. The writers copy it from the Item. `threads_source_check` allows only `x`. 4a79c3ab (#685, 21 November 2026) added it because X and Reddit threads shared the tables. 1a54df54 (#1438) and 71e9f1fc (#1441), both on 30 December 2026, ended the second Source. With the column, foreign keys and CHECKs removed and the condition added to Restore, the typecheck and 125 tests passed, and the edited zip was handled as today. Without that condition, Restore took both rows: the article then showed someone's reply as its own comment, and the Daily check asked X about it. The full suite and D1 were not run.
+- Must keep working: deleting an Item deletes its thread. An unchanged Export restores with nothing dropped. An edited zip cannot give a thread to an Item that is not from X. The index `items_id_source` (`src/core/schema/item-tables.ts:72`) stays as it is: with an index on `source` alone, the first 50 Items of one Source took 1.97 ms instead of 0.03 ms and the lookup of X Items by address 1.43 ms instead of 0.03 ms, with 4,000 Items. Without any index the count by Source took 3.06 ms instead of 0.97 ms. Run `test/restore-row-rules.test.ts`, `test/restore-altered-zip.test.ts`, `test/exported-tables.test.ts`, `test/library-change-triggers.test.ts`, `test/filter-counts.test.ts`, `test/list-filters-and-counts.test.ts`, `test/statement-plans.test.ts`, `test/x-thread-storage.test.ts` and the new test.
+- Step first: each database needs both tables rebuilt, because the column is NOT NULL and the new build no longer fills it. (1) Finish open Restores and Exports, stop the Instance and copy its database and files. (2) Read-only check: `SELECT 'threads' AS t, source, count(*) FROM threads GROUP BY source UNION ALL SELECT 'thread_comments', source, count(*) FROM thread_comments GROUP BY source` shows only `x`. (3) For each of the two tables: create the new form, copy all columns except `source`, drop the old table, rename the new one, and create its index and its `library_changes_*` and `item_revisions_*` triggers again. (4) Do not rebuild `items`, because dropping it deletes everything that hangs on it. (5) Compare the row counts and make a new Export. Restore refuses an older zip, as after every schema change.
+- Goes with: T03-1 (the three filters) before it or with it. Use the same schema change as T01-1 (the chain of migrations), so that the Export format changes once. It includes T03-3 (the value `reddit`).
+- You lose: the database itself no longer refuses a thread on an Item that is not from X. Only Restore does, so a later mistake in the writers would not be stopped by the database. If a second Source ever gets threads, you need the column again. To keep the database rule, skip this entry and do only T03-1 and T03-3.
+- Lines: about 35 in code and tests, plus SQL and snapshot. About 10 lines and one test come in.
+- Newest main: still there, moved: `src/core/schema/thread-tables.ts:63-66` and `src/core/schema/thread-tables.ts:67` (second foreign key and CHECK), `src/core/contract/item-contract.ts:15` and `src/core/contract/item-contract.ts:17`, `docs/architecture/database-and-search.md:81`, `test/restore-row-rules.test.ts:35` and `test/restore-row-rules.test.ts:38` (delete only the line on `source`, the other groups there are needed), `test/item-reads-neighbour.test.ts:28-30`, `migrations/0000_baseline.sql:450`, `migrations/0000_baseline.sql:465`, `migrations/0000_baseline.sql:470`, `migrations/0000_baseline.sql:475`, `migrations/0000_baseline.sql:479-480`, and `migrations/meta/20270101203721_baseline/snapshot.json:4563`. The index is at `src/core/schema/item-tables.ts:60`. The clause on Reddit in the doc and the old migrations are gone. All other places have the same lines. The tables there are STRICT and have four more CHECKs on `thread_comments`, so a rebuild must keep those.
+
+### T03-3 The value `reddit` in the CHECK of `thread_comments`
+- Verdict: delete after a step
+- Class: A
+- What it is: the database still accepts a stored comment with the Source `reddit`. Threadsift stored such comments until 30 December 2026. The migration of that day narrowed the CHECK of `threads` but not this one, to avoid rebuilding a second table.
+- Places:
+  - `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`): write it like line 33, `${table.source} = ${literal(THREAD_SOURCES[0])}`. `listed` stays, `x_posts` uses it.
+  - `docs/architecture/database-and-search.md:38`: delete the last clause, "and the CHECK of `thread_comments` still names Reddit"
+  - `test/restore-row-rules.test.ts:40`: nothing must change. You can add `"reddit"`, as in line 39, to show that it is refused.
+  - `migrations/0000_library.sql:744`: the new baseline names only `x`
+  - `migrations/0002_one_digest.sql:153`: goes with the old migrations (T01-1)
+  - `migrations/meta/0008_snapshot.json:2834-2836`: made again with `pnpm exec drizzle-kit generate`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only insert of the app, `commentInsert` (`src/features/item/core/thread-store.ts:103-125`), runs in one batch after the header of the same thread, where `threads_source_check` refuses `reddit`. Restore refuses the value through the enum of the column, also from an old or edited zip. Text that the owner pastes for a Reddit link goes into `items.post_text`, not into comments. 1a54df54 (#1438) ended Reddit comments and 71e9f1fc (#1441) deleted the rows, both on 30 December 2026.
+- Must keep working: comments of X posts are stored and restored, and every other Source is refused. Reddit as the Source of an Item stays. Run `test/restore-row-rules.test.ts` and `test/x-thread-storage.test.ts`.
+- Step first: a rebuild of `thread_comments` in the conversion to the new baseline (T01-1), with its index and triggers. Read-only check before it: `SELECT count(*) FROM thread_comments WHERE source <> 'x'` must give 0.
+- Goes with: T01-1 (the chain of migrations), in the same new file. T03-2 (the `source` columns) makes it unnecessary, because the whole CHECK goes there.
+- Lines: 1, and half a sentence in the docs
+- Newest main: gone since 6de20535, nothing to do
+
+### R5-T03-4 An optional field in a test that is always there
+- Verdict: delete now
+- Class: B
+- What it is: the parser of one test result allows `kept` to be missing, but the only query that it reads always gives the column.
+- Places:
+  - `test/item-withdraw-neighbour.test.ts:128` (`Generations.kept`): delete `.optional()`
+- Proof: The only use is at `test/item-withdraw-neighbour.test.ts:198-202`. The first half of that `UNION ALL` gives the NOT NULL column `thread_comments.kept`, the second half gives 0 in the same place. SQLite takes the column names from the first half, even when only the second half has rows. Both came in the same commit, eed7706e (#1224, 25 December 2026), so the allowance was never needed.
+- Must keep working: the case "the text of its Digest" still expects three rows with generation 9 and `kept` 0. Run `test/item-withdraw-neighbour.test.ts`. It passed with the change in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 1 modifier
+- Newest main: still there, moved: `test/item-withdraw-neighbour.test.ts:129`
+
+### R6-T03-1 A sort order left from rebuilding the search text of comments
+- Verdict: delete now
+- Class: A
+- What it is: when a deleted reply is removed, the query that reads the stored replies sorts them by position. The order served a rebuild of the comments' search text, which no longer uses these rows.
+- Places:
+  - `src/features/item/core/withdrawal-read.ts:120` (`replyWithdrawalRead`): delete `.orderBy(threadComments.position)` and end line 119 with `.where(xRepliesOf(itemId)),`. Keep the distinct selection of `id`, `body` and `kept`. The sort by position in `passageReads` at line 59 stays.
+- Proof: 337c131f (#963, 6 December 2026) sorted the replies that stay to rebuild their search text. 058f65f8 (#1445, 30 December 2026) removed that use (`keptBodies`), and `repliesWithdrawn` now marks the search text as stale. The only caller in the app, `src/features/x/core/x-reply-drop.ts:28-59`, asks which replies are there and whether one was kept. `repeatsRemoved` (`src/features/x/core/x-reply-repeat.ts:23-54`) compares sets of phrases, so the order of rows cannot change its answer.
+- Must keep working: a Digest is made again when a removed reply was kept or when the Digest repeats its words, but not when the same words still stand elsewhere. Run `test/x-withdraw-order.test.ts`, `test/x-reply-repeat.test.ts`, `test/x-withdraw-marks.test.ts`, `test/item-reads-neighbour.test.ts` and `test/item-withdraw-neighbour.test.ts`. They passed with the change in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 1
+- Newest main: still there, moved: `src/features/item/core/withdrawal-read.ts:121`
+
+## Stays
+- T03-4 The condition that an Item is from X in the search for deleted posts: `src/features/item/core/withdrawal-read.ts:217-223` (`markedXReplies`), `src/features/x/core/x-check-locate.ts:115-116` (`passages`), `src/features/x/core/x-check-locate.ts:130-131` (`leftOut`). Restore accepts X post rows and Highlights with a comment id on an Item of any Source. Without the joins such an article lost its text and its Highlight when X reported the id deleted. `test/x-posts.test.ts:343` covers only part of this, so a green run does not show that the join in `markedXReplies` can go.
+- T03-5 `HOLDS_POST` apart from `HOLDS_CONTENT`: `src/features/item/core/holds-content.ts:5`, `src/features/item/core/content-withdraw.ts:91-93`. A Restore of an edited zip can put repository facts on an X Item. With one shared condition the removal of that post would never count as finished, and a test in `test/x-posts.test.ts` fails.
+- R3-T03-1 The ban on brackets, braces and straight quotation marks in the reason of a Related Item: `src/core/contract/plain-text.ts:3`, `src/core/contract/ai-contract.ts:140`, `src/features/related/core/related-task.ts:20`. It checks what an AI Provider sends today. Without it a bare candidate number such as `[12]` would stand in the Reader.
+## Notes
+- Merged here: T02-3 into T03-1, T02-2 and T23-8 into T03-3, T02-8 into T03-2. T23-8 also lists the three filters of T03-1.
+- T23-6 first asked to remove the join in `markedXReplies`. T03-4 shows that it must stay, so that place does not belong to T23-6.
+- T03-3 is done on the newest main. T03-2 is still open there and is now a schema change of its own: after the baseline it needs a new migration, or a change to the baseline together with a conversion of each database, and both make earlier Exports unusable.
+- At the audited commit I applied T03-1, R5-T03-4 and R6-T03-1 together with four small removals of theme T01 in a copy. The typecheck of the main project and 92 tests in 15 files passed.

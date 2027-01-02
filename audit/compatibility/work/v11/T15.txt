@@ -1,0 +1,20 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 15, raw folder triage11
+
+Checked at d87f10a4 by reading the code and the known entries. Nothing was run.
+
+## Covered
+- H04-8 -> T15-3 (k8). `bot/skills/threadsift/SKILL.md:121` is its first place. A search for `summary` in `bot` finds only that line and the ordinary prose in line 68.
+- Q11-22 -> T16-4 (k8, which now includes T15-4). Only the old kind goes: `test/bot-task-route.test.ts:128,132,137`. The read of a closed task stays, as the find itself says.
+- Q12-8 -> T14-4 (k8, which now includes T15-1). The place the script marks as outside, `test/bot-kinds-apply.test.ts:27`, is the test title, and T14-4 lists it together with `:38`. These are the only two lines of `:27-54` that change; the rest tests that a Tidying by the bot is applied. The file the find calls `ai-task-read.ts` is `src/features/ai/core/ai-task-read.ts`, lines 7 and 38, both listed. A search for `kindForBot` finds no place that T14-4 lacks.
+- U5-12 -> T16-4 (k8, which now includes T15-4). Two points of the find are wrong or already judged:
+  - It cites the whole case `:128-140` as the removal. The test at `:101-126` only posts answers, and this case is the only one that READS a closed task, so only the old kind goes.
+  - It asks for product code that accepts a stored kind outside today's kinds. `readableTask` (`src/features/ai/core/ai-task-read.ts:30-34`) checks for a closed task before it looks at the kind, and answers `unsupported` when nothing describes the task. Neither part names an old kind, and v1 (`T15.md`, "Looked at and stays") already judged both. The step it names (let old tasks end) is not needed for a change to a test.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

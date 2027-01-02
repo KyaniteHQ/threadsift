@@ -1,0 +1,131 @@
+# P27
+
+### P27-1 "Failed after records were written": a Restore that an update interrupts
+- Kind: removal
+- What / which older thing it serves: The state `failed` with `wrote = 1`, which still holds the library until a Cancel undoes it. It exists for a Restore that one build started and another build, with another migration or other backup columns, picks up after the check.
+- Places: in this share: `test/restore-holding.test.ts:10-45` (whole file), `test/restore-object-recovery.test.ts:70-81`, `test/restore-steps.test.ts:99-108`, and the words and line of "after an update" at `test/restore-steps.test.ts:85,90`; `test/restore-lifecycle.test.ts:51,159-169` (`"failed"` among the states the undo starts from), `:304-305`; `test/restore-fixtures.ts:208-213` (`"other-release"` and the parameter `wrote`, which only `restore-holding.test.ts:22` passes); the field `holdsLibrary` at `test/restore-check.test.ts:47` and `test/restore-upload.test.ts:126`.
+  Code: `src/features/backup/core/restore-check-unit.ts:104-133` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `src/core/library-hold/restore-hold.ts:21` (`HOLDS_LIBRARY`, the `or failed and wrote = 1` half), `src/features/backup/core/restore-lifecycle.ts:17,29` (`STOPPABLE` for `undo`), `src/features/backup/core/restore-state.ts:176`, `src/core/contract/restore-contract.ts:269`, `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:132-158,183`, `src/features/backup/http/restore-route-text.ts:71,73`, trigger entry `failed to cancelling` in `migrations/0000_library.sql:1207`, `test/library-hold.test.ts:31-49`, `docs/architecture/export-backup-and-restore.md:36,38`.
+- Proof: Only `refusedUnit` writes `failed` once a job runs. In the phase `check` nothing of the library is written yet, so `wrote` is 0. In every later phase `verifiedRelease` ends the run only for `other-release` and `other-build` and throws every other refusal again, which leads to `paused`. Those two codes compare the manifest with the newest applied migration and with the built column lists. The zip parts cannot change after Start, and one build has one migration and one column list, so what passed the check passes every later unit. Commit 5de583c0 states the origin: "A Restore that a newer migration ended with `other-release` past the check". Today even a migration cannot do that, because each one stops on an unfinished Restore (`migrations/0008_highlight_note.sql:1`); only an update that changes columns without a migration can. The tests reach the state only by writing `9999_newer.sql` into `d1_migrations` or by staging the row.
+  What stays: the two refusals in the check itself, the later phases reading the manifest through `zip.releaseFor`, `failed` to `cancelled` for a run that wrote nothing, and the column `wrote` (it chooses between the short cancel and the undo). Without the special path a mismatch after the check throws, the run becomes `paused`, still holds the library, and Cancel undoes it. So nothing unsafe follows.
+  With it can go `restoreGuard` in `createRestore` (`src/features/backup/core/restore-upload.ts:32-37`), added by the same commit for this state: the unique index `restores_one_open` already refuses a second upload beside every other holding state.
+- Needs a step first: finish or cancel any Restore, also a failed one that wrote records, on every Instance before the update.
+
+### P27-2 Names and texts for a zip of another build
+- Kind: removal, my choice
+- What / which older thing it serves: The codes `other-release` and `other-build` tell the owner that a zip comes from an older or newer Threadsift and how to bring it over. The refusal itself must stay.
+- Places: in this share only the expectations at `test/restore-object-recovery.test.ts:75`, `test/restore-steps.test.ts:106`, `test/restore-holding.test.ts:10,22` and the type at `test/restore-fixtures.ts:211`; the source is `src/core/contract/restore-contract.ts:130-131`, `src/features/backup/core/restore-check.ts:52-57`, `src/features/backup/core/restore-check-unit.ts:34-39`, `web/src/settings/restore-text.ts:105-108`.
+- Proof: An Export and a Restore of one build always agree on migration and columns (`export-format.ts` writes both from the same constants that the check compares). So only a zip from another build gets these codes. After the removal the same two comparisons can refuse with `format`. He loses the sentence that names the cause, which helps him when he mixes up zips around the one conversion of his data.
+- Needs a step first: convert his data and throw away the Exports of earlier builds only after a fresh Export has restored.
+
+### P27-3 Checks on browser history entries that another release wrote
+- Kind: removal
+- What / which older thing it serves: `history.state` of a tab that an older web app filled: an entry with a `back` but no `at`, or with a `back` that today's app would not write.
+- Places: `web/src/base/routing.ts:40` (the `.catch(null)` on `back` and on `at`), `web/src/base/route-state.ts:94` (`entry.back === null`, always true when `at` is null), `web/src/base/route-state.ts:98` (the call of `returnAddress`), `web/src/base/address.ts` (`returnAddress`, else used only by `test/address.test.ts:6,29,48`), `test/route-state.test.ts:24,27,28` (the last half of the title and the two cases with a `back` and no `at`), `test/route-history.ts:36` (parameter `back`).
+- Proof: Only `web/src/base/routing.ts:49-50` writes `history.state`, always with both fields. Every `back` it writes is null or comes from `backFrom` (`route-state.ts:121-123`), which gives a settled address that is no Item, or is copied from an entry that did. So `returnAddress` returns its argument for each entry of today's build, and `back` is never set while `at` is null. Until commit d912940c the test was called "leads to the Library from a direct link and from an entry of an older release"; that commit changed only the title and kept the code.
+  The outer `.catch({ back: null, at: null })` stays: a direct link and a followed `#` link have the state `null`. `entry.at === null` and `isItem(address)` stay too. `history.state` can be written only by the same origin, so this is no guard against a foreign page, and `opened` passes the address through `settled` once more.
+- Needs a step first: close the open Threadsift tabs, or reload them from a typed address, after the update.
+
+### P27-4 Exceptions for the two CHECKs of `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The dead column `reading_progress` of the removed reading progress feature, and the two CHECKs that name it.
+- Places: `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, which then has no entry) and `:160` (its filter); the column: `src/core/schema/item-tables.ts:18-19,30-33,54,64-67`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `docs/architecture/database-and-search.md:38`, `migrations/0000_library.sql:48,55`.
+- Proof: No code in `src` reads or writes the column; the test itself says "no code writes the column and no Export holds it". `migrations/0002_one_digest.sql:212` set it to null for good, and it stays only because a migration may not rebuild `items`. A new baseline has no such limit.
+- Needs a step first: the new single baseline and the one conversion of his data.
+
+### P27-5 Reddit as a Source of stored comments
+- Kind: removal
+- What / which older thing it serves: Stored Reddit threads, which Threadsift no longer reads or keeps.
+- Places: `src/core/schema/thread-tables.ts:64` (CHECK of `thread_comments` allows `'reddit'`), `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit"); in this share `test/restore-row-rules.test.ts:39-40`, where `threads` lists `reddit` as a refused value and `thread_comments` leaves it out because the two sides disagree there.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), `threads_source_check` allows only `x`, and commit 71e9f1fc deleted the Reddit threads and kept the value only to avoid a table rebuild. A Restore already refuses a `reddit` comment by the enum of the column.
+- Needs a step first: the new single baseline and the one conversion of his data.
+
+### P27-6 The `source` columns of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: A column that told X comments from Reddit comments (added by 4a79c3ab). Only one value is left.
+- Places: `src/core/schema/thread-tables.ts:23,28-33,41,60-64`, `src/core/schema/item-tables.ts:72` (`items_id_source`, kept for these two foreign keys only), `src/core/contract/item-contract.ts:14-16`, `src/features/item/core/thread-store.ts:90,108`, the conditions `source = 'x'` at `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`, `src/features/backup/core/backup-tables.ts:36,40`, `docs/architecture/database-and-search.md` ("The unique index `items_id_source` looks redundant"); in this share `test/restore-row-rules.test.ts:39-40`.
+- Proof: `threadWrites` copies `items.source`, and only X Items get a thread, so each of the three conditions is always true. What would be lost: the pair (`item_id`, `source`) as a foreign key makes the database, also during a Restore of a changed zip, refuse a thread on an Item that is not from X. Nothing else found would refuse that, and a plain foreign key on `item_id` would not.
+- Needs a step first: the new single baseline and the one conversion of his data.
+
+### P27-7 The Restore phase that places each Highlight again
+- Kind: unsure
+- What / which older thing it serves: The phase `highlights` computes the place of each Highlight from the restored text. It can change something only for a zip whose stored places do not fit its texts, for example one from a build that projected the text differently under the same migration.
+- Places: in this share `test/restore-highlights.test.ts` (whole file; it has to spoil `start` by hand at `:52` to see an effect), the title at `test/restore-rows.test.ts:20`, `test/restore-finish.test.ts:111-116`, the phase names at `web/src/settings/restore-text.ts`; code `src/features/backup/core/restore-highlights.ts`, `src/features/item/core/highlight-restored.ts`, `RESTORE_ANCHOR_*` in `src/core/contract/restore-contract.ts:79-95`.
+- Proof: The zip carries `status` and `start` of each Highlight, and the change passes of the Export bring rows and texts to one common state. A save or refresh of today's build writes a Highlight's place in the same batch as the text. When a text file is missing or the text is over the limit, `postDisplay` returns nothing and the exported place stays. So for a whole zip of the same build the phase should write back what it read. Not proven by a run: I found no case where it repairs something today, but also no statement that it never does, and a Restore does not check that `start` lies inside the text, so a hand-changed zip is repaired only here.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/sealed-secret.test.ts:61` (`"v0"`) and `SEAL_TAG = "v2"`: a number that only lets `open` refuse; no older form is read.
+- `test/search-chunks.test.ts:47-68`: NOT NULL and the trigger on `folded` protect the full-text index of today.
+- `test/restore-limits.test.ts:36-54`: file names hold job ids and `jobs` is not exported, so the counter must pass them in each Restore.
+- `test/restore-finish.test.ts:87-89`: "old Digests" are the Digests just restored; without the mark each Restore would start a Tidying.
+- `test/restore-finish.test.ts:91-109` (`gave-up`, `interrupted`, `pending_pages`): an Export taken while jobs run creates them today.
+- `test/restoring.test.ts:115-132`: `failed` with `no-manifest` and nothing written is a normal refusal that frees the library.
+- `test/restore-lifecycle.test.ts:299-302`: a cancel of a failed Restore that a newer one follows is a real second-tab race.
+- `parts_released` and the day a paused upload is kept (`test/restore-lifecycle.test.ts:332-351`): current cleanup.
+- `test/restore-visits.test.ts`, `test/restoring.test.ts:12-46` ("old cursor"): lost answers and a batch refused during a Restore, both current.
+- `web/src/base/module-unavailable.ts`: a code chunk also fails to load on a broken connection.
+- `web/src/base/pages.ts:60` (unknown path becomes the Library): a mistyped address.
+- `web/src/base/route-state.ts:93-96` (`madeByBrowser` apart from `back`): a `#` link inside an Item makes an entry without a state.
+- `/?refreshed=4` in `test/route-state.test.ts:26`: today's `shareAddress` writes it.
+- `web/src/base/storage-change.ts`: a browser that blocks storage, not an older form.
+- `web/src/base/settings-text.ts:4` ("an earlier secret key"): a changed key of the same build.
+- `web/src/base/setting-exceptions.ts:50-52` (`refused`): a bot release whose check failed, reported by today's bot contract.
+
+## Files
+- `/home/user/ts-src/test/restore-check.test.ts`: read
+- `/home/user/ts-src/test/restore-deletion.test.ts`: read
+- `/home/user/ts-src/test/restore-file-cleanup.test.ts`: read
+- `/home/user/ts-src/test/restore-finish.test.ts`: read
+- `/home/user/ts-src/test/restore-fixtures.ts`: read
+- `/home/user/ts-src/test/restore-generation-fixtures.ts`: read
+- `/home/user/ts-src/test/restore-highlights.test.ts`: read
+- `/home/user/ts-src/test/restore-holding.test.ts`: read
+- `/home/user/ts-src/test/restore-image-objects.test.ts`: read
+- `/home/user/ts-src/test/restore-lifecycle.test.ts`: read
+- `/home/user/ts-src/test/restore-limits.test.ts`: read
+- `/home/user/ts-src/test/restore-object-recovery.test.ts`: read
+- `/home/user/ts-src/test/restore-row-rules.test.ts`: read
+- `/home/user/ts-src/test/restore-rows.test.ts`: read
+- `/home/user/ts-src/test/restore-run.test.ts`: read
+- `/home/user/ts-src/web/src/base/list-paging.ts`: read
+- `/home/user/ts-src/web/src/base/listeners.ts`: read
+- `/home/user/ts-src/web/src/base/loaded.ts`: read
+- `/home/user/ts-src/web/src/base/messages.ts`: read
+- `/home/user/ts-src/web/src/base/module-unavailable.ts`: read
+- `/home/user/ts-src/web/src/base/navigate-context.ts`: read
+- `/home/user/ts-src/web/src/base/pages.ts`: read
+- `/home/user/ts-src/web/src/base/place.ts`: read
+- `/home/user/ts-src/web/src/base/plural.ts`: read
+- `/home/user/ts-src/web/src/base/poll-interval.ts`: read
+- `/home/user/ts-src/web/src/base/provided.ts`: read
+- `/home/user/ts-src/web/src/base/reset-messages.ts`: read
+- `/home/user/ts-src/web/src/base/reveal.ts`: read
+- `/home/user/ts-src/web/src/base/route-state.ts`: read
+- `/home/user/ts-src/web/src/base/routing.ts`: read
+- `/home/user/ts-src/web/src/base/saved-label.ts`: read
+- `/home/user/ts-src/web/src/base/scope-text.ts`: read
+- `/home/user/ts-src/web/src/base/serial-queue.ts`: read
+- `/home/user/ts-src/web/src/base/setting-context.ts`: read
+- `/home/user/ts-src/web/src/base/setting-exceptions.ts`: read
+- `/home/user/ts-src/test/restore-search.test.ts`: read
+- `/home/user/ts-src/test/restore-steps.test.ts`: read
+- `/home/user/ts-src/test/restore-temporary-parts.test.ts`: read
+- `/home/user/ts-src/test/restore-upload.test.ts`: read
+- `/home/user/ts-src/test/restore-visits.test.ts`: read
+- `/home/user/ts-src/test/restore-worker-fixtures.ts`: read
+- `/home/user/ts-src/test/restore-worker.test.ts`: read
+- `/home/user/ts-src/test/restoring-fixtures.ts`: read
+- `/home/user/ts-src/test/restoring.test.ts`: read
+- `/home/user/ts-src/test/route-auth.test.ts`: read
+- `/home/user/ts-src/test/route-history.ts`: read
+- `/home/user/ts-src/test/route-state.test.ts`: read
+- `/home/user/ts-src/test/run-objects-removal.test.ts`: read
+- `/home/user/ts-src/test/save-again.test.ts`: read
+- `/home/user/ts-src/test/saved-credentials.ts`: read
+- `/home/user/ts-src/test/screens-owner.ts`: read
+- `/home/user/ts-src/test/screens-tokens.ts`: read
+- `/home/user/ts-src/test/sealed-secret.test.ts`: read
+- `/home/user/ts-src/test/search-chunks.test.ts`: read
+- `/home/user/ts-src/test/search-marks.test.ts`: read
+- `/home/user/ts-src/web/src/base/settings-text.ts`: read
+- `/home/user/ts-src/web/src/base/storage-change.ts`: read

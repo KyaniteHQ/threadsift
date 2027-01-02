@@ -1,0 +1,157 @@
+### V52-1 Highlight note upgrade
+- Kind: removal
+- Fold the two columns into the baseline. Drop the Restore gate, Export invalidation, change-log wipe and job retirement specific to this upgrade.
+- Places: migrations/0008_highlight_note.sql:1,3,5,7,9,11
+- Proof: ea72726c adds notes to a pre-note database. Empty storage has no runs or changes to reconcile. Keep note_revision DEFAULT 0 because highlightInsert omits it (src/features/item/core/highlight-save.ts:51), and keep both columns in BACKUP_TABLES (src/features/backup/core/backup-tables.ts:119).
+- Needs a step first: Finish or cancel Restores, resolve failed partial writes, finish Exports and copies, preserve backups and stop writers. Convert each database once, verify notes and revisions, obtain owner approval to replace migration records and test restoring a fresh Export before discarding old copies (roadmap.md:7).
+
+### V52-2 Rollback rationale for applying migrations before Worker upload
+- Kind: removal, my choice
+- Retire the rollback-only guidance and evidence if dropping support for putting a previous Worker back into service.
+- Places: docs/architecture/decisions-and-evidence.md:95,100,104 (rollback trial, upload order clause and final sentence)
+- Proof: tools/live-deploy.sh:53-56,68-94 uses the migration timestamp to decide whether it can redeploy the previous version after a failure. The first-event runner at line 104 already covers deployments without a prior apply. Dropping this mechanism loses automatic recovery to a previous build and moving migration to startup loses pre-upload migration failure detection.
+- Needs a step first: Coordinate with the live workflow. Stop old writers during incompatible changes, verify the new Worker before reopening and prepare forward recovery. Keep the runner, ledger and normal build and health checks.
+
+### V52-3 Former Worker byte cap symbol
+- Kind: removal
+- Replace the obsolete Worker reference MAX_HTML_BYTES with HTML_LIMITS.bytes.
+- Places: docs/architecture/decisions-and-evidence.md:71
+- Proof: 1004c9a5 replaced that constant at src/targets/worker/page-reader.ts:5. The remaining MAX_HTML_BYTES is the container's different 5 MiB limit (src/targets/node/page-reader.ts:22). Keep the measurement advice.
+- Needs a step first: none
+
+### V52-4 Tidy spelling fallback
+- Kind: removal
+- Drop the fallback that writes a folded key as the displayed name.
+- Places: src/features/catalog/core/tidy-rules.ts:61-65,85,184,198,242,261-262
+- Proof: spellingsOf indexes every input name with the identical catalogKey (src/core/contract/catalog-key.ts:10). Every new key comes through wanted, which records its spelling before returning. No deletion occurs. An absent spelling would be an invariant failure.
+- Needs a step first: none
+
+### V52-5 Missing topic behind a non-null foreign key
+- Kind: removal
+- Remove the second null fallback in shelf for an unresolved stored topic ID.
+- Places: src/features/catalog/core/tidy-rules.ts:113
+- Proof: items.topicId references topics.id (src/core/schema/item-tables.ts:51). The library reads items and all topics in the same batch (src/features/catalog/core/tidy-kind.ts:52-64, src/features/catalog/core/filing.ts:25-45). Keep actual null topics and unknown AI ID filtering at tidy-rules.ts:68-76. A broken reference should fail explicitly.
+- Needs a step first: Check existing databases for orphan topic references and repair any before enforcing the invariant.
+
+### V52-6 Unrequested Item lookup in the Export planner
+- Kind: removal
+- Drop only the group-undefined route to planAlone.
+- Places: src/features/item-note/core/plan-source.ts:160-167,192-200
+- Proof: Both consumers iterate IDs from the same sized array used to build groupOf (src/features/backup/core/export-items.ts:280-290 and src/features/backup/core/export-change-files.ts:113-119). Even deleted Items retain their group. An out-of-order request in 6476627b still has a group. Keep asked.has for an actual second read after missing files.
+- Needs a step first: none
+
+### V52-7 Export planner recovery after a rejected group read
+- Kind: removal
+- The catch clears a cached promise for a later call on the same planner after an exception.
+- Places: src/features/item-note/core/plan-source.ts:175-181
+- Proof: Both consumers await one Item at a time and propagate exceptions (src/features/backup/core/export-items.ts:161,236-240 and src/features/backup/core/export-change-files.ts:78-84). readAgainOnce retries returned misses only (src/core/kernel/read-again.ts:5-7). A new slice creates a new planner. Only test/item-planner.test.ts:55-65 catches a rejection and continues with that planner. Keep exception propagation.
+- Needs a step first: none
+
+### V52-8 Duplicate no-thread path
+- Kind: removal
+- Drop hasThread and the separate empty list for no thread.
+- Places: src/features/item-note/core/plan-source.ts:47,108
+- Proof: src/features/item/core/thread-read.ts:115-152 projects hasThread from the same stored generation used by the inner join for comments. A null generation yields no rows, so commentsOf.get already defaults to an empty list and keptNodesOfItem returns no nodes. Retain threadPublished for threads with rows.
+- Needs a step first: none
+
+### V52-9 Second missing Digest test
+- Kind: removal
+- The fromComments null arm cannot independently select a missing Digest.
+- Places: src/features/item-note/core/plan-source.ts:44-50,100
+- Proof: Both columns come from one left join and are NOT NULL arrays (src/core/schema/digest-tables.ts:35-44). A miss sets both to null and keyPoints catches it first. Keep the no-Digest path and validation of malformed arrays.
+- Needs a step first: none
+
+### V52-10 Null stored media key or size
+- Kind: removal
+- Drop the two silent skips for null key and size from the Export plan.
+- Places: src/features/item-note/core/item-files.ts:38-40,110-112
+- Proof: The only input query requires stored outcome and non-null file key (src/features/item/core/media-reads.ts:47-57). media_stored_has_file also requires size (src/core/schema/media-tables.ts:39). Keep the unstorable filter, nullable physical location and missing-file handling. Fail on broken invariants instead of silently omitting data.
+- Needs a step first: none
+
+### V52-11 Second missing post text check
+- Kind: removal
+- Drop the postText null alternative after the textKey null test in the returned plan.
+- Places: src/features/item-note/core/item-files.ts:106-108,121
+- Proof: For a non-null textKey, null postText already returned missing. Neither local changes. Keep the first check and the null key case for inline text.
+- Needs a step first: none
+
+### V52-12 Outer size estimate default
+- Kind: removal
+- Drop the outer coalesce around PLAN_BYTES.
+- Places: src/features/item-note/core/plan-source.ts:129,195-197
+- Proof: The byte length already defaults to zero. STORED_COMMENTS is a scalar count without grouping (src/features/item/core/thread-read.ts:124), so even a deleted Item in the left join adds zero.
+- Needs a step first: none
+
+### V52-13 Missing aggregate rows on the Highlights page
+- Kind: removal
+- Drop both optional accesses and zero substitutes for missing count rows.
+- Places: src/features/item/core/highlights-page.ts:73-77,192-201
+- Proof: Each query selects count(*) without grouping or HAVING. Empty tables and all-cleared Notes each yield one row containing zero. A failed batch does not produce a valid empty count.
+- Needs a step first: none
+
+### V52-14 Missing revision result after Highlight insertion
+- Kind: removal
+- Drop the revised = [] default on the successful path.
+- Places: src/features/item/core/highlight-save.ts:72-83
+- Proof: heldBatch returns null on guard refusal or the ordered results including revisionRead (src/core/library-hold/restore-hold.ts:52-75). On refusal the absent row already returns null without touching revised. A successful batch always includes the second array, even if empty. Keep the guard retry.
+- Needs a step first: none
+
+### V52-15 Former Highlights page dates
+- Kind: unsure
+- The page still sends item.savedAt and entry.date after both time displays disappeared.
+- Places: src/core/contract/highlights-page-contract.ts:19,25 and src/features/item/core/highlights-page.ts:139,143,162,164,171-176
+- Proof: 5218ebc4 deleted SavedTime and the entry age from HighlightEntry. web/src/highlights/HighlightGroups.tsx:17-26 and web/src/highlights/HighlightEntry.tsx:25-48 no longer display either. But read tokens have this route and its description promises saved dates (src/features/item/http/highlights-page-route.ts:15-26, test/highlights-page.test.ts:72-98). Keep date internally for pagination regardless.
+- Needs a step first: Establish whether current scripts need either timestamp and whether the read API should keep promising them. Update clients and reload tabs before narrowing the response.
+
+### V52-16 Highlights thumbnail alternative text
+- Kind: unsure
+- The Highlights page fetches and sends image.alt for a decorative picture.
+- Places: src/core/contract/highlights-page-contract.ts:18 and src/features/item/core/highlights-page.ts:145,161
+- Proof: IMAGE_VIEW_COLUMNS performs a separate lookup (src/features/item/core/media-reads.ts:12-15). web/src/highlights/ItemPicture.tsx:9-19 reads only the URL and hardcodes empty alt. Current read tokens can also request this page (test/openapi.test.ts:197), so web usage alone cannot settle it.
+- Needs a step first: Confirm the read API and scripts can drop alt here. Keep the image URL and other consumers of stored alt text.
+
+### V52-17 Full Highlight returned on stale removal
+- Kind: removal
+- Narrow the owner-only DELETE conflict payload to the ID and current note. Drop target, selector, status and start from this answer only.
+- Places: src/features/item/core/highlight-removal.ts:23,58 and src/core/contract/highlight-contract.ts:71-74
+- Proof: web/src/data/keeping-api.ts:73-75 parses the full object, but web/src/reader/Highlights.tsx:154-157 applies only id and note. ea72726c introduced the full reply and test/highlight-note.test.ts:158 pins it. Keep the 409, error, revision protection and full Highlight on reads and creation.
+- Needs a step first: Change the response schema, route description and client together, then reload open Readers.
+
+## Looked old but stays
+- web/src/base/access-text.ts:167,173,200 covers clock jumps, restored reset screens and corrupt token scopes (web/src/base/clock-deadline.ts:18, web/src/access/use-log-reset.ts:17, src/features/access/core/tokens.ts:44).
+- web/src/library/tidied-text.ts:17 and web/src/library/waiting-links.css:20 cover agent corrections alongside AI tidying. src/core/digest-state/tidying-rows.ts:81 selects one per caller category.
+- test/tidying.test.ts:130,277 exercises replacement Digests and reused names during current Undo races. test/tidy-rules.test.ts:185-205 protects current undone steps.
+- src/features/item-note/core/item-files.ts:102-104 handles altered archives whose logical file names exceed the store limit. src/features/backup/core/restore-file-window.ts:40-44 skips unusable entries while src/core/contract/file-references.ts:23-38 accepts the row reference.
+- src/core/contract/highlight-contract.ts:11 still receives ambiguous on tied matches (src/core/contract/highlight-anchor.ts:85-89). The special gone marker at docs/architecture/decisions-and-evidence.md:48 protects withdrawn X passages.
+- src/core/schema/highlight-tables.ts:26-27 supports per-Item lookups and newest-first paging (src/features/item/core/highlights-page.ts:88,128). Keep the typed null in the Note arm for SQLite ordering (docs/architecture/speed.md:33).
+- src/features/item/core/highlight-note.ts:59-63 handles a retry after a lost response. Clearing a note still advances its revision.
+- docs/architecture/decisions-and-evidence.md:84 covers changing bindings on the same build.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/base/access-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/scope-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/tidied-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/waiting-links.css
+- read ~/.cache/threadsift-compat/src/web/src/paste/batch-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/ScopePicker.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/TokenForm.tsx
+- read ~/.cache/threadsift-compat/src/web/src/store/tidying-api.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-rules.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-task.ts
+- read ~/.cache/threadsift-compat/src/test/tidy-rules.test.ts
+- read ~/.cache/threadsift-compat/src/test/tidying.test.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/decisions-and-evidence.md
+- read ~/.cache/threadsift-compat/src/migrations/0008_highlight_note.sql
+- read ~/.cache/threadsift-compat/src/src/core/contract/highlight-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/note-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/highlight-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/backup-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cell-schemas.ts
+- read ~/.cache/threadsift-compat/src/src/features/item-note/core/item-files.ts
+- read ~/.cache/threadsift-compat/src/src/features/item-note/core/item-note.ts
+- read ~/.cache/threadsift-compat/src/src/features/item-note/core/plan-source.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-note.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-removal.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-save.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlights-page.ts

@@ -1,0 +1,10 @@
+# Task: finder for one share of files
+
+First read `/home/user/audit-work/hunt/BRIEF.md` in full. Your share is the list of files in `/home/user/audit-work/shares4/<share>.txt` (paths relative to `/home/user/ts-src`).
+
+1. Read EVERY file of the share in full (batch several files per command, e.g. `cat -n`; output over about 30,000 characters is cut, so check that you saw the end of each). A grep is not a read.
+2. For each field, column, enum value, branch, default, optional, state, message, helper, rule, test and doc sentence ask the two questions of the brief. Follow suspicious ones through the whole repository and the Git history until you can prove them burden or needed.
+3. Think in both directions: what does this code accept that nothing of today's build writes? What does it write, send or keep that nothing of today's build uses? Which test or doc sentence speaks about something that no longer exists? Which name, CSS class, lint exception, fixture or config entry outlived its feature?
+4. The easy finds have such words as "old", "legacy" or "previous" near them. Look hardest at the code without such words: conditions that are always true, states nobody enters, answers nobody reads, second checks behind a first one, constants with one value, order or shape kept "as before".
+5. Write to `/home/user/audit-work/<round folder>/<share>.md`, ids `<share>-1`, .... End the file with `## Files` listing every file of the share as `read` (in full) or `partial: why`, with full paths.
+6. Keep the entries of large, obvious things (the chain of migrations, the old bot addresses, whole guides for old builds) to the places inside your share. Spend your effort on the small things that nobody would notice: single fields, conditions, defaults, parameters, rules, words.

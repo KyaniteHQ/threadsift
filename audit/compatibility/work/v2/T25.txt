@@ -1,0 +1,89 @@
+# T25, hunt round 1
+
+Checked at d87f10a4. "Ran" means: in a copy of the tree, deleted afterwards. R1-T25-1, R1-T25-2 and R1-T25-3 were applied together there. `pnpm run typecheck` passed and `oxlint` on `src`, `web` and `test` reported nothing. So did the 35 test files that use the changed code or the table `ai_tasks`, run one by one after the test changes named below, and the X check tests `x-daily-check`, `x-check-charge`, `x-withdraw-marks` and `clock-set-back`. The full suite, the browser tests and the Worker tests were not run.
+
+## Covered
+- P05-8 -> T25-13
+- P30-6 -> T25-13 (the sentence in `src/core/contract/reader-text.ts:17-18` covers both cases and stays)
+- P05-12 -> R1-T12-1 in the file of T12, which already names this candidate. Its "unsure" is settled there: the general check of every Export record finds the same rows.
+- P06-7 -> T25-1
+- P06-8 -> T25-9
+- P12-3 -> T25-9
+- P07-5 -> T25-4
+- P19-5 -> T25-5
+- P29-6 -> T25-11 (it asks the owner; the known entry names the concrete case, a host clock that ran ahead and was set right)
+- Q2-15 -> T25-7. The point it left open was run there: Restore does not refuse a place that does not fit the text.
+
+P05-10 is split: its `aliases:` line is T25-14, its escapes are R1-T25-4. P07-8 is split: `counts` is T25-2, the two reservation inputs are R1-T25-1. P18-13 is split: the X half is T25-5, the AI half is R1-T25-2 and R1-T25-3.
+
+## Changes to known entries
+### CHANGE T25-7
+- From: P07-3, P35-7
+- Add places: all stay: `src/features/item/core/item-withdrawal.ts:62` (the use of `EmptiedFor`); `test/x-withdraw-rows.test.ts:130-134,204-210` (the case `misplaced`); `test/x-withdraw-order.test.ts:130` ("a post that is read again"); `test/x-short-link-refetch.test.ts:59-87`.
+- Correct: the entry says that its second case, a post text in a file, was only read from the code. It has now been run. A long X post with a quoted post and a Markdown picture, whose description has 200 `&` signs, got its text stored in a file by today's build. The report that the quoted post is gone then ended with `removed 1, refreshed 1`, which is this path. An odd short photo address is not needed for it. See R1-T24-1.
+- Verdict: unchanged (stays). The candidates' "unsure" is settled, because both cases were run.
+
+## New entries
+### R1-T25-1 The reserved amount and day as inputs of a new X check
+- Verdict: delete now
+- Merged from: P07-8 (its `counts` part is T25-2)
+- What it is, and which older thing it serves: a new check run takes the amount it has reserved and the day of it from its caller. Both callers always pass 0 and nothing. The real reservation is written later. Dead inputs, no older build behind them.
+- Places:
+  - `src/features/x/core/x-check-state.ts:43` (`Claim`): remove `| "reservedMicros" | "reservedDay"`
+  - `src/features/x/core/x-check-state.ts:102-103` (`claimedRun`): write `reservedMicros: 0` and `reservedDay: null`
+  - `src/features/x/core/x-check-batch.ts:82-83` (`startedBatch`): delete both lines
+  - `src/features/x/core/x-check-manual.ts:139-140` (`startedManual`): delete both lines
+  - `test/clock-set-back.test.ts:68-69` (argument of `claimedRun`): delete both lines. Lines 37-38 stay, because they describe a stored row.
+- Proof: `claimedRun` has two callers in `src` and one in a test, and all pass `0` and `null`. `recordedRun` (`x-check-state.ts:155-156`) writes the real values, called from `reservedBatch` (`src/features/x/core/x-check-charge.ts:67`). Both inputs came with 337c131f (6 December 2026, #963), whose two callers already passed `0` and `null`.
+- What you tried to save it: a check that takes over after a crash. It starts with `claimedRun` too, and the values must go back to 0 and nothing there, which the constants do.
+- Must keep working, and how to check it: both columns, and their reset at each new claim. Without the reset, a new run would give back the reservation of the run before it. Run `test/x-daily-check.test.ts`, `test/x-check-charge.test.ts`, `test/clock-set-back.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 6
+
+### R1-T25-2 The HTTP status in the answers of Save and Verify of the AI settings
+- Verdict: delete now
+- Merged from: P18-13 (its X part is T25-5)
+- What it is, and which older thing it serves: a refused Save or Verify of the AI settings sends the HTTP status of the AI Provider to the browser. An earlier web app showed it in brackets behind "the Provider is busy". Nothing reads it since 27 November 2026.
+- Places:
+  - `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema.status`): delete
+  - `src/core/contract/ai-contract.ts:49` (`AiRefused`): keep the field for the server: `export interface AiRefused extends z.infer<typeof AiRefusedSchema> { readonly status: number | null }`
+  - `src/features/ai/http/ai-routes.ts:110` (`saveRoute`, case `refused`): `c.json(AiSaveResponseSchema.parse(saved), 200)`, and `:133` (`verifyRoute`): `c.json(VerifyResultSchema.parse(verified), 200)`. The type check does not ask for these two, but without them the number is still sent.
+  - `web/src/settings/use-ai-form.ts:38` (`refusalText`): the parameter type becomes `Omit<AiRefused, "status">`
+  - `test/grok-bot-provider-verify.test.ts:99` (`status: null` in the answer of the route): delete. Lines 55 and 75 call the server function directly and stay.
+- Proof: the web app reads only `reason` and `levels` of a refusal (`web/src/settings/use-ai-form.ts:38-43`, used at `:57` and `:81`). Both routes are open only to the owner's session (`gated(OWNER)`, `ai-routes.ts`), so no agent, bot or Extension reads them. `smoke/live.spec.ts:100,109` reads only successful answers. The field came with 9bc69921 (6 November 2026, #39), where the web app read it (`refusal.status !== null`). 42d1a11d (27 November 2026, #813) removed that reader.
+- What you tried to save it: the decision whether a failed call is tried again (`retriesAi`, `ai-contract.ts:58-70`) needs the number, but inside the server only, and keeps it. The owner's own debugging: nothing in the interface shows the number. For the Grok Bot it stays in the log line `grok-bot-send`.
+- Must keep working, and how to check it: `levels` in the answer, and the retry decision. Leave the `status` of the GitHub settings alone, because `web/src/settings/github-text.ts:63` reads it. Run `pnpm run typecheck`, `test/grok-bot-provider-verify.test.ts`, `test/model-verify.test.ts`, `test/grok-bot-provider-save.test.ts`.
+- Step first: none. Reload an open settings tab after the update, because its old code requires the field.
+- Goes before or with: before R1-T25-3
+- Rough lines that go: 2; about as many come for the server's own type
+
+### R1-T25-3 The column `ai_tasks.status`
+- Verdict: delete after a step
+- Merged from: P18-13 (a follow-on that the candidate does not name; it says that the failed task row needs the number)
+- What it is, and which older thing it serves: each failed AI task stores the HTTP status of the Provider. The only reader puts it into the answer of Verify with the Grok Bot, which R1-T25-2 stops sending. After that the column is only written.
+- Places:
+  - `src/core/schema/ai-task-tables.ts:21` (`status`): delete
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:54` (`Setting`): remove `"status"`; `:57` (`Failure`): remove the field; `:59`, `:61` (`TIMED_OUT`, `STALE`), `:83` (`failed`), `:150` (`abandonedBotTasks`), `:185` (`completedAiTask`): remove `status`
+  - `src/features/ai/core/bot-verify-wait.ts:96` (`refusalOf`): `refusedAi(reason)`; `:107` (`timedOut`): remove `status: null`
+  - `src/features/ai/core/bot-task-send.ts:21` (`BotSend`), `:38`, `:45`, `:51` (`failedSend`), `:88`, `:93`, `:100` (`sendBotTask`): remove `status`. Lines 96 and 98 stay, because the log line uses the number.
+  - `src/features/ai/core/guarded-outcome.ts:41`, `src/features/ai/core/bot-task-apply.ts:20`, `src/features/x/core/x-intake-writes.ts:74`: remove `status: null`
+  - `test/ai-task-lifecycle.test.ts:158,159,164,170,282`, `test/bot-task-rows.ts:14,29`, `test/bot-task-fixtures.ts:131`: remove `status`
+  - `migrations/0000_library.sql:83` and `migrations/0002_one_digest.sql:99`: go with the new baseline. Do not edit them.
+- Proof: the one read of the value is `task.status` in `bot-verify-wait.ts:96`. A search for `.status` in `src/features/ai`, `src/core/ai-tasks` and the Digest code finds no other read from a task row, and no SQL in `src` or `tools` names the column. The `status` of the result of `failedSend` has no reader either: with the field removed, the type check passes. `retriesAi` takes the number from the answer of the running call, never from the row. The Export leaves the table out (`test/backup-tables.test.ts:50`, `work-in-flight`). The column came with 9bc69921 (6 November 2026, #39).
+- What you tried to save it: a retry after a restart that reads the stored number (none does); the task that the bot reads (`src/features/ai/core/ai-task-read.ts` does not send it); looking into the database by hand after a failure. The stored `refusal` stays for that, and the log line `grok-bot-send` has the number for the Grok Bot. For Claude Code and Codex the number would then be kept nowhere. No screen, tool or guide uses it.
+- Must keep working, and how to check it: `refusal` in the row, and the retry decision. Run `test/ai-task-lifecycle.test.ts`, `test/grok-bot-provider-verify.test.ts`, `test/grok-bot-provider-runner.test.ts`, `test/bot-task-steps.test.ts`, `test/bot-task-route.test.ts`.
+- Step first: the column leaves the database with the new schema baseline and the one-time conversion, which does not copy it. No value has to be saved. The code can go earlier: the column may be empty, and the tests ran against a database that still had it. The schema file and the baseline must match in the release itself.
+- Goes before or with: after or with R1-T25-2; with the other schema changes (T01-1)
+- Rough lines that go: 6 whole lines, and parts of about 15 more
+
+### R1-T25-4 The escapes for `[[`, `%%` and similar marks in the notes of an Export
+- Verdict: stays
+- Merged from: P05-10 (its `aliases:` part is T25-14)
+- What it is, and which older thing it serves: the notes in an Export write `[[`, `![[` and `%%` from saved text so that a note program shows them as plain characters. The candidate asks whether this belonged only to the removed copy in an Obsidian vault.
+- Places, all unchanged: `src/features/item-note/core/note-markdown.ts:54`, `:97-103` (`noteSyntax`) and its uses; `src/core/kernel/markdown-escape.ts:55-69` (`joinNoteParts`) and `:71-84` (`plainMarkdown`); `test/note-hostile-text.test.ts`, `test/hostile-text.ts`, `test/item-note-format.test.ts`; `docs/architecture/export-backup-and-restore.md:7`.
+- Proof: the saved text comes from strangers, and today's Export writes it into Markdown files that are made to be opened in other programs. 72853412 (1 December 2026, #899) brought the escapes in. 11b9f845 (29 December 2026, #1434) removed the vault and kept them, with the tests that check them on the Export.
+- What breaks without it: in Obsidian, `![[Index]]` in a saved comment would show another file of the owner inside that comment, and text between two `%%` would disappear from view. The second also happens without bad intent, for example with `%%cell magic%%` in a post about notebooks. A program that does not know these marks shows the same characters with and without the escapes. That Obsidian treats the marks this way is knowledge about Obsidian; it was not run.
+- What you tried to save the finder's side: if the owner never opens a note in Obsidian or a similar program, these escapes have no visible effect. But they neutralize hostile input in a current output, and the brief keeps that. `aliases:` is different, because it is only a convenience.
+- Step first: none
+- Rough lines that go: 0

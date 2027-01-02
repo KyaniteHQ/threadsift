@@ -1,0 +1,138 @@
+# Y15: candidates
+
+### Y15-1 Release check before every unit of a running Restore
+- Kind: removal
+- What / which older thing it serves: After the check phase has accepted the zip, each later unit compares the migration of the database with the manifest again, and ends the Restore as `other-release`/`other-build` on a difference. This serves only a Restore that one build started and the next build continues.
+- Places: `src/features/backup/core/restore-check-unit.ts:102` (`VerifiedRelease`), `:106` (`verifiedRelease`), `:54` (`releaseFor` caches by migration); `src/features/backup/core/restore-phase.ts:14` (`afterRelease`); `src/features/backup/core/restore-job.ts` (`Standing.migration`, `standingReads` reads the migration after every unit); `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and the next bullet ("also reads the run and the migration for the next unit"). In the share: `test/restore-steps.test.ts:86` (the part "and after an update", with its insert at `:90`) and `:99`. Also `test/restore-object-recovery.test.ts:70`.
+- Proof: The uploaded parts and the manifest do not change after the check, and the layout is a constant of the build. `d1_migrations` changes only when another build starts. The tests reach the path only by inserting `9999_newer.sql` by hand.
+- What stays: the one check in `checkUnit` (`restore-check-unit.ts:122`, through `environment`), which refuses a zip of another release before a row is written. Opening the zip directory and manifest again in a later job stays too, because `tablesUnit` and `filesUnit` need them. An upload part that is missing still fails the attempt and pauses the Restore.
+- Needs a step first: finish or cancel an open Restore before the update. Without the check, a new build would go on with the old zip on a changed schema.
+
+### Y15-2 A Restore that is "failed" and still holds the library
+- Kind: removal (together with Y15-1)
+- What / which older thing it serves: The combination `state = 'failed'` with `wrote = 1`, its texts and its way out through Cancel. Only the check of Y15-1 creates it.
+- Places: `src/core/library-hold/restore-hold.ts:20` (the clause `failed and wrote = 1` in `HOLDS_LIBRARY`); `src/features/backup/core/restore-state.ts:176` (`holdsLibrary`); `src/core/contract/restore-contract.ts:269`; `web/src/settings/restore-text.ts:132` (`OTHER_RELEASE_HELD`), `:135` (`OTHER_BUILD_HELD`), `:138` (`heldRefusalLabel`), `:183`; `web/src/settings/RestoreBlock.tsx:184`; `"failed"` in `STOPPABLE`, `src/features/backup/core/restore-lifecycle.ts:16`; the words "or it failed after it wrote" in `src/features/backup/http/restore-route-text.ts:49`; `test/restore-holding.test.ts` (whole file); `holdLibrary(..., "failed", "other-release", true)` in the tests.
+- Proof: `refusedUnit` is the only place that ends a running Restore with the move `refuse`. Its two callers are `checkUnit`, which runs before any row is written, and `verifiedRelease`. `wrote` is set only by `libraryWritten`, called at `restore-records.ts:117` in the phase `tables`. The other way to `failed` is `refuseStart`, from `uploading`. Commit 861bee23 and the commit "keep holding the library after a failure that wrote records" name a newer migration as the cause. The column `wrote` itself stays: `unwrittenCancelled`, `undoStarted` and `undoUnit` read it for a paused or running Restore.
+- Needs a step first: an Instance that is in this state now must cancel that Restore first.
+
+### Y15-3 Separate handling of a stored Bot answer that "no longer fits its task"
+- Kind: removal
+- What / which older thing it serves: When a job applies an answer, the answer is parsed a second time. If it does not fit, the task is failed as `no-json` and the job starts a new one. This serves an answer that one build accepted and the next build applies with another schema.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23`; `"no-json"` in `ENDS_AN_ANSWERED_TASK`, `src/core/ai-tasks/ai-task-lifecycle.ts:63`; the case `test/ai-task-lifecycle.test.ts:168-171`. In the share: `answerOf` in `src/features/ai/core/bot-task-answering.ts:52`, which returns `Invalid` for this caller.
+- Proof: `acceptBotAnswer` (`bot-answer.ts`) parses the same result with the same schema and the same stored context, and stores only `parsed.normalized`. So within one build the second parse reads its own output. Nothing else changes `context` or `result` of a running task, and Restore brings no AI tasks.
+- What stays: the parse itself, because the JSON has to become a typed value. An unreadable value then throws and uses up the attempts of the job, as other corrupt state does. `no-json` as a refusal of model answers stays.
+- Needs a step first: none. An answer that waits during the update can fail its job once; Try again starts it.
+
+### Y15-4 Branches for a Bot task whose stored context cannot be read
+- Kind: unsure
+- What / which older thing it serves: `context: unreadable`, `describe` returning `null`, and `currentOf` answering a condition that is always false handle a `context` that the schema of this build refuses.
+- Places: `src/features/ai/core/bot-task-answering.ts:25` (`| null`), `:59`, `:86`; `src/features/ai/core/bot-task-kind.ts` (`currentOf`, and `describe` of `botOnlyFace`); `src/features/ai/core/ai-task-read.ts:32-34`.
+- Proof: The only writer is `startOf` (`bot-task-kind.ts`), which stores `JSON.stringify(context)` of a value typed by the same schema, and a task that ends clears its context. So only another build's context, or a damaged row, reaches the branches. Unsure because they also work as a refusal of corrupt state. `"unsupported"` must stay in any case: the Bot can send an `x_intake` task to the wrong route.
+- Needs a step first: let open Bot tasks end before the update.
+
+### Y15-5 `savedAt` of the Item in each entry of the Highlights page
+- Kind: removal
+- What / which older thing it serves: A field of `GET /api/highlights` that the page of an earlier design could show. Nothing of today's build reads it.
+- Places: `src/core/contract/highlights-page-contract.ts:19`; `src/features/item/core/highlights-page.ts:143`, `:162`; `test/highlights-page.test.ts:97-98`; `test/highlights-paging.test.ts:27`.
+- Proof: The route is outside `/api/v1`, and only the web app calls it (`web/src/store/api.ts:84`). `web/src/highlights/HighlightGroups.tsx` reads `id`, `topicColor`, `image`, `title` and `source` of the Item, and `highlight-groups.ts` reads `item.id`. No file under `web/src/highlights` names `savedAt`.
+- Needs a step first: none
+
+### Y15-6 `date` on the wire of each entry of the Highlights page
+- Kind: removal
+- What / which older thing it serves: The same answer carries the date of each Highlight or Note. The web app last read `entry.date` before the redesign 5218ebc4 (2026-12-24).
+- Places: `src/core/contract/highlights-page-contract.ts:25` (`Shared.date`); `src/features/item/core/highlights-page.ts:164`.
+- Proof: `git log -S'entry.date' -- web/src` shows it added in 6d4af5b4 and removed in 5218ebc4, and nothing under `web/src/highlights` or `web/src/store` reads it now. The server still needs the value inside `pageQuery` and for the cursor (`formatCursor`, `PageCursor.date`), so only the field of the answer goes, and the cursor has to be made from the row.
+- Needs a step first: none
+
+### Y15-7 "a newer build" in the message of the lint rule `listed-file-deletes`
+- Kind: removal
+- What / which older thing it serves: The message gives "a newer build" as a reason why a listing can hold a file this code must keep. That is support for a rollback to an older build.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109` (three words); added in 7a3cc556.
+- Proof: The rule stays for its two current reasons, which the same sentence names: a Restore or a later write can put a file there between the listing and the delete. Only the words about another build go.
+- Needs a step first: none
+
+### Y15-8 Restore refuses a Short-link alias that ends at a Reddit share link
+- Kind: unsure
+- What / which older thing it serves: `ALIAS_RULE` recognises one form of address that earlier builds stored for an alias whose link was not resolved yet.
+- Places: `src/features/backup/core/restore-rules.ts:70-74`; `src/features/backup/core/backup-tables.ts:15`, `:29`; `test/restore-row-rules.test.ts:231`.
+- Proof: The rule came with d912940c ("drop support for older builds"), the commit that removed the code for such aliases (`unresolvedItemOf`, `ShortLinkAlias.stale`). Today `opened` (`src/features/paste/core/open-link.ts:140-148`) never returns an address that still needs resolving as `exists`, so `recordAlias` cannot store one. Unsure because the rule refuses and does not convert, and a zip edited by hand could hold such a row. If it goes, nothing else rejects this input: the cell rule of `address` takes any text.
+- Needs a step first: none for the code. A library that still holds such an alias makes an Export that Restore refuses, so look for one before the conversion.
+
+### Y15-9 Submit the Extension to the stores alone, before v1.0.0
+- Kind: unsure
+- What / which older thing it serves: A second way to upload for versions below 1.0.0, added in 132f2f44 to submit 0.9.1. The tool refuses it for good once a stable tag exists.
+- Places: `tools/extension-stores.ts:29` (`submit <X.Y.Z>` in `USAGE`), `:43` (the end of the message), `:59` (`refuseUploadAlone`), `:65`, `:178-180`; `tools/release-versions.ts:85` (`beforeFirstStable`, which `tools/release.ts:164` also uses); `tools/extension-alone.ts` (whole file); `.github/workflows/release.yml:12`, `:353` (`extension_version`); `docs/architecture/ci-releases-and-rollback.md:157-162`.
+- Proof: No stable tag exists and the version is 0.9.2, so the path works today. It serves no older build. It is dead from the tag `v1.0.0` on (`extension-alone.ts:20-25`), together with the "first stable" check in `tools/release.ts:82-87`.
+- Needs a step first: release v1.0.0, or decide to upload no further version before it.
+
+### Y15-10 Second Chrome sign-in with the key of the service account
+- Kind: unsure
+- What / which older thing it serves: A fallback for the short-lived Google token. No older build is behind it.
+- Places: in the share `tools/extension-stores.ts:98-102` (`unusedChrome`); `tools/extension-store-access.ts:23-24`, `:64-75`, `:77`, `:181-200`; `.github/workflows/release.yml:357-358`; `.github/workflows/extension-stores.yml:69-70`; `docs/architecture/ci-releases-and-rollback.md` ("The key secrets are only a fallback").
+- Proof: The doc says the submission of 0.9.1 on 2026-12-27 used the token. When the Google step fails, the job stops and does not use the key. So the key is used only when the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty. Unsure because the settings of the repository cannot be seen from here.
+- Needs a step first: check that the variable is set in the environment `extension-stores`, then delete the two key secrets.
+
+## Looked old but stays
+- `HIGHLIGHT_STATUSES` `gone` and `ambiguous` (`highlight-contract.ts:11`): the wire joins them to `unattached`, but `placeWithdrawn` (`highlight-places.ts:38`) tests `gone`, and `anchorIn` produces both today.
+- `requireStoredKey` beside `requireFileKey` (`file-store.ts:49`, `:55`): it also takes the `.tmp-` names that a crash during a write leaves, not an old key form.
+- `parseFileKey(key) === null` after `restorableFileOf` (`restore-file-window.ts:44`): `restorableFileOf` has no limit on the length of the name, so this check refuses a forged long key.
+- `lastWritten` and its `pass` (`restore-file-window.ts:23`): an Export writes a file again when the library changes while it runs.
+- `isAbsent` accepting `undefined` (`restore-rules.ts:23`): today's Export leaves out an optional cell that is null (`recordOf`).
+- The other row rules in `restore-rules.ts`: they refuse invalid input and recognise no old form.
+- `read`, `closing` and `gaveUpNote` being optional (`source-reader.ts`): the readers of today differ in them.
+- The `kind` tests in `hasRunningTask` and `latestTaskTimedOut` (`bot-task-rows.ts:40`, `:46`): probably always true for a fetch job, but no older form is behind them.
+- `jobId === null` in `jobDue` (`bot-task-rows.ts:60`): the check of the Bot in Settings starts a task without a job.
+- `replacedBotWrites`: the owner can replace or remove the Bot today.
+- `CHROME_API_VERSION: "v2"` (`extension-stores.ts:109`): the installed publish tool still knows `v1.1` and `v2`.
+- `OTHER_STORES` with `EDGE|OPERA` (`extension-stores.ts:32`): it keeps variables of other stores away from `wxt submit`.
+- `under` in `servedDocument` (`served-document.ts:84`): only tests pass it, to read the whole API; no older document is behind it.
+- `API_V1` and `version: "1"` (`served-document.ts:7`, `:11`): the current address for agents.
+- `staleDigestCleared` (`supplied-publish.ts:76`): it drops the Digest that came with a page captured earlier, which is a race of today.
+- `score` in `ThreadNode`: `thread-selection.ts:71` sorts by it.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/restore-steps.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/place.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/highlight-contract.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/shown.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/source-reader.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/unavailable.ts`: read
+- `~/.cache/threadsift-compat/src/tools/social-preview/build.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/loading-filtering.ts`: read
+- `~/.cache/threadsift-compat/src/test/noted-library.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-send.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetch-image-waits.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/supplied-publish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/PagesMenu.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-rows.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/paste-card.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/listed-file-deletes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rules.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/fetcher.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/thread-rows.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-page-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/guarded-delete-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/PageFrame.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/file-store.ts`: read
+- `~/.cache/threadsift-compat/src/test/settings-frame.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupAddress.tsx`: read
+- `~/.cache/threadsift-compat/src/test/supplied-digest-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/highlights-page-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/repositories.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-versions.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/live-reads.ts`: read
+- `~/.cache/threadsift-compat/src/.codex/config.toml`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/job-queue.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-secrets.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/extension-instance-origin.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/made-picture.ts`: read
+- `~/.cache/threadsift-compat/src/.oxfmtrc.json`: read
+- `~/.cache/threadsift-compat/src/tools/extension-stores.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/served-document.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/caught-refusal.case.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/schema-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/use-save-on-pick.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-file-window.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reply-repeat.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/use-revealed.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-answering.ts`: read

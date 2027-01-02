@@ -1,0 +1,172 @@
+// Moves the rows of a Threadsift database between D1 and a local SQLite file. Run it in a checkout that has its packages.
+// node d1.mjs pull <D1 id> <local file made by the migrations of the same build> [options of cf]
+// node d1.mjs wipe <D1 id> --yes-wipe [options of cf]
+// node d1.mjs push <local file> <D1 id, empty, with the migrations of the same build applied> [options of cf]
+import { spawnSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
+
+const [command, first, second, ...flags] = process.argv.slice(2);
+const quoted = (name) => `"${name.replaceAll('"', '""')}"`;
+const ARGUMENT_BYTES = 90_000;
+
+function d1(id, batch) {
+  const body = JSON.stringify({ batch });
+  const run = spawnSync("node_modules/.bin/cf", ["d1", "raw", id, "--body", body, ...flags], {
+    encoding: "utf8",
+    maxBuffer: 2 ** 30,
+  });
+  let answer = null;
+  try {
+    answer = JSON.parse(run.stdout);
+  } catch {}
+  if (run.status !== 0 || !Array.isArray(answer) || answer.length !== batch.length || !answer.every(({ success }) => success)) {
+    throw new Error(`STOP: D1 refused: ${(run.stderr || run.stdout || String(run.error)).slice(0, 2000)}`);
+  }
+  return answer.map(({ results }) => results.rows);
+}
+const ask = (id, sql) => d1(id, [{ sql }])[0];
+// Many short statements in few calls.
+function many(id, statements) {
+  for (let at = 0; at < statements.length; at += 40) d1(id, statements.slice(at, at + 40).map((sql) => ({ sql })));
+}
+const TABLES = `SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'
+  AND name NOT GLOB 'search_words*' AND name <> 'search_vocab' AND name <> 'd1_migrations' ORDER BY name`;
+
+// Parents before children, because D1 always checks foreign keys.
+function inOrder(db, names) {
+  const parents = new Map(
+    names.map((name) => [
+      name,
+      db.prepare('SELECT DISTINCT "table" AS parent FROM pragma_foreign_key_list(?)').all(name).map(({ parent }) => parent).filter((parent) => parent !== name),
+    ]),
+  );
+  const order = [];
+  while (order.length < names.length) {
+    const next = names.filter((name) => !order.includes(name) && parents.get(name).every((parent) => order.includes(parent)));
+    if (next.length === 0) throw new Error(`STOP: foreign keys in a circle: ${names.filter((name) => !order.includes(name)).join()}`);
+    order.push(...next);
+  }
+  return order;
+}
+
+const columnsOf = (db, table) => db.prepare("SELECT name FROM pragma_table_info(?)").all(table).map(({ name }) => name);
+// Tables without a column id keep their hidden rowid, and with it the order of their rows.
+const keyOf = (db, table) =>
+  columnsOf(db, table).includes("id") || /WITHOUT\s+ROWID/iu.test(db.prepare("SELECT sql FROM sqlite_schema WHERE name = ?").get(table).sql) ? [] : ["rowid"];
+
+if (command === "pull") {
+  const db = new DatabaseSync(second, { enableForeignKeyConstraints: false });
+  const names = db.prepare(TABLES).all().map(({ name }) => name);
+  const there = ask(first, TABLES).map(([name]) => name);
+  if (JSON.stringify(there) !== JSON.stringify(names)) throw new Error(`STOP: other tables on D1: ${there.join()}`);
+  const sqlOf = "SELECT type, name, sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' AND name <> 'd1_migrations' ORDER BY 1, 2";
+  const mine = db.prepare(sqlOf).all().map(({ type, name, sql }) => [type, name, sql]);
+  if (JSON.stringify(ask(first, sqlOf)) !== JSON.stringify(mine)) throw new Error("STOP: the schema on D1 is not that of the local file");
+  const ledger = (rows) => JSON.stringify(rows);
+  if (ledger(ask(first, "SELECT name FROM d1_migrations ORDER BY name")) !== ledger(db.prepare("SELECT name FROM d1_migrations ORDER BY name").all().map(({ name }) => [name]))) {
+    throw new Error("STOP: the list of migrations on D1 is not that of the local file");
+  }
+  db.exec("BEGIN");
+  const triggers = db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY rowid").all();
+  for (const { name } of triggers) db.exec(`DROP TRIGGER ${quoted(name)}`);
+  for (const table of names) {
+    const columns = [...keyOf(db, table), ...columnsOf(db, table)];
+    const key = keyOf(db, table).length > 0 || columns.includes("id");
+    const list = columns.map((name) => (name === "rowid" ? name : quoted(name)));
+    db.exec(`DELETE FROM ${quoted(table)}`);
+    // Bytes as hex, so that no character of a text is lost on the way.
+    const read = list.map((name) => `CASE typeof(${name}) WHEN 'text' THEN 't' || hex(${name}) ELSE ${name} END`).join(", ");
+    const write = db.prepare(`INSERT INTO ${quoted(table)} (${list.join(", ")}) VALUES (${list.map(() => "?").join(", ")})`);
+    const [[count]] = ask(first, `SELECT count(*) FROM ${quoted(table)}`);
+    const order = key ? (columns.includes("id") && columns[0] !== "rowid" ? "id" : "rowid") : list.join(", ");
+    for (let at = 0, size = 20; at < count; at += size) {
+      for (const row of ask(first, `SELECT ${read} FROM ${quoted(table)} ORDER BY ${order} LIMIT ${size} OFFSET ${at}`)) {
+        write.run(...row.map((cell) => (typeof cell === "string" ? Buffer.from(cell.slice(1), "hex").toString("utf8") : cell)));
+      }
+    }
+    const held = db.prepare(`SELECT count(*) AS n FROM ${quoted(table)}`).get().n;
+    if (held !== count) throw new Error(`STOP: ${table} has ${count} rows on D1 and ${held} here`);
+    console.log(`${table}: ${count}`);
+  }
+  db.exec("DELETE FROM sqlite_sequence");
+  const put = db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES (?, CAST(? AS INTEGER))");
+  for (const [name, seq] of ask(first, "SELECT name, seq FROM sqlite_sequence")) put.run(name, seq);
+  db.exec("INSERT INTO search_words (search_words) VALUES ('rebuild')");
+  for (const { sql } of triggers) db.exec(sql);
+  db.exec("COMMIT");
+  console.log("pulled");
+} else if (command === "wipe") {
+  if (second !== "--yes-wipe") throw new Error("STOP: add --yes-wipe after the id");
+  const objects = ask(first, "SELECT type, name FROM sqlite_schema WHERE type IN ('trigger', 'table') AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'");
+  many(first, objects.flatMap(([type, name]) => (type === "trigger" ? [`DROP TRIGGER ${quoted(name)}`] : [])));
+  for (const name of ["search_vocab", "search_words"]) ask(first, `DROP TABLE IF EXISTS ${name}`);
+  let left = objects.flatMap(([type, name]) => (type === "table" && !name.startsWith("search_words") && name !== "search_vocab" ? [name] : []));
+  const points = new Map(left.map((name) => [name, ask(first, `SELECT DISTINCT "table" FROM pragma_foreign_key_list('${name}')`).map(([parent]) => parent)]));
+  while (left.length > 0) {
+    const free = left.filter((name) => !left.some((other) => other !== name && points.get(other).includes(name)));
+    if (free.length === 0) throw new Error(`STOP: foreign keys in a circle: ${left.join()}`);
+    for (const name of free) ask(first, `DROP TABLE ${quoted(name)}`);
+    left = left.filter((name) => !free.includes(name));
+  }
+  console.log("wiped");
+} else if (command === "push") {
+  const db = new DatabaseSync(first, { readOnly: true });
+  const names = inOrder(db, db.prepare(TABLES).all().map(({ name }) => name));
+  const triggers = db.prepare("SELECT name, tbl_name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY rowid").all();
+  // The triggers of search_parts stay: they fill the full-text index row by row.
+  const other = triggers.filter((each) => each.tbl_name !== "search_parts");
+  many(second, other.map(({ name }) => `DROP TRIGGER IF EXISTS ${quoted(name)}`));
+  ask(second, "CREATE TABLE IF NOT EXISTS moving_text (id TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  many(second, names.toReversed().map((table) => `DELETE FROM ${quoted(table)}`));
+  let batch = [];
+  let bytes = 0;
+  const flush = () => {
+    if (batch.length > 0) d1(second, batch);
+    batch = [];
+    bytes = 0;
+  };
+  const add = (sql, params) => {
+    const size = Buffer.byteLength(JSON.stringify({ sql, params })) + 1;
+    if (bytes + size > ARGUMENT_BYTES || batch.length >= 50) flush();
+    batch.push({ sql, params });
+    bytes += size;
+  };
+  for (const table of names) {
+    const columns = [...keyOf(db, table), ...columnsOf(db, table)];
+    const list = columns.map((name) => (name === "rowid" ? name : quoted(name)));
+    const read = db.prepare(`SELECT ${list.join(", ")} FROM ${quoted(table)} ORDER BY ${columns.includes("rowid") ? "rowid" : columns.includes("id") ? "id" : list.join(", ")}`);
+    read.setReturnArrays(true);
+    for (const row of read.iterate()) {
+      const long = [];
+      const params = [];
+      const values = row.map((cell, at) => {
+        if (typeof cell !== "string") {
+          // cf sends every parameter as text, so a number is written into the statement.
+          return cell === null ? "NULL" : String(cell);
+        }
+        if (Buffer.byteLength(cell) > 8_000 || cell.includes("\0")) {
+          long.push([`c${at}`, Buffer.from(cell, "utf8").toString("hex")]);
+          return `(SELECT CAST(unhex(value) AS TEXT) FROM moving_text WHERE id = 'c${at}')`;
+        }
+        params.push(cell);
+        return "?";
+      });
+      for (const [id, hex] of long) {
+        // D1 takes at most 2 MB for one value, so a text over 1 MB goes in two halves of hex.
+        if (hex.length > 1_900_000) throw new Error(`STOP: a text of ${table} is over 950 KB, see the report`);
+        add("INSERT INTO moving_text (id, value) VALUES (?, '') ON CONFLICT (id) DO UPDATE SET value = ''", [id]);
+        for (let at = 0; at < hex.length; at += 60_000) add("UPDATE moving_text SET value = value || ? WHERE id = ?", [hex.slice(at, at + 60_000), id]);
+      }
+      add(`INSERT INTO ${quoted(table)} (${list.join(", ")}) VALUES (${values.join(", ")})`, params);
+    }
+    flush();
+  }
+  ask(second, "DROP TABLE moving_text");
+  const marks = db.prepare("SELECT name, seq FROM sqlite_sequence WHERE name <> 'd1_migrations'").all();
+  many(second, [
+    "DELETE FROM sqlite_sequence WHERE name <> 'd1_migrations'",
+    ...marks.map(({ name, seq }) => `INSERT INTO sqlite_sequence (name, seq) VALUES ('${name}', ${seq})`),
+  ]);
+  many(second, other.map(({ sql }) => sql));
+  console.log("pushed");
+} else throw new Error("pull, wipe or push");

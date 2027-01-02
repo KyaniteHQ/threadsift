@@ -1,0 +1,81 @@
+# V59 · d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### V59-1 Bot address exception
+- Kind: removal
+- Remove the sentence granting BOT_ADDRESSES an exception until the bot redesign. Keep the one-time conversion and data preservation rules.
+- Places: AGENTS.md:46, Traps.
+- Proof: Commit fc8e5564 kept three aliases for the installed script. bot/scripts/threadsift.sh:31-37 still calls them for check, topics, search, save and bookmarks-send. Without the rewrite at src/http/app.ts:15-22, unmatched API paths fall through to the normal refusal at line 48.
+- Needs a step first: release and install the bot using the corresponding /api/v1 paths on every copy, finish outstanding old calls and switch the Instances together (roadmap.md:27).
+
+### V59-2 Rule retaining reading progress
+- Kind: removal
+- Drop the justification for keeping items.reading_progress and its CHECKs. Keep the warning about destructive cascades.
+- Places: docs/architecture/database-and-search.md:38, Migrations.
+- Proof: Commit 71e9f1fc left the column to avoid dropping a populated parent table. migrations/0002_one_digest.sql:210-212 carried the mark into read_to_end and cleared progress. The schema still checks it at src/core/schema/item-tables.ts:30-32,54,66, but Export excludes it (src/features/backup/core/backup-item-table.ts:31).
+- Needs a step first: verify each Instance has converted the mark to today's opened state. Omit the column and checks from the fresh baseline, preserve dependents during conversion and prove a new Export restores before retiring the old copy (roadmap.md:7).
+
+### V59-3 Reddit exception in the comment CHECK
+- Kind: removal
+- Remove the clause justifying Reddit in thread_comments_source_check.
+- Places: docs/architecture/database-and-search.md:38, final clause.
+- Proof: migrations/0002_one_digest.sql:153 deleted Reddit comment rows. The current reader gets oEmbed metadata only (src/features/reddit/core/reddit-reader.ts:5-9). THREAD_SOURCES contains only X (src/core/contract/item-contract.ts:14). Match the header CHECK at src/core/schema/thread-tables.ts:33 so line 63 rejects non-X rows too.
+- Needs a step first: inspect each library for old Reddit rows and preserve associated user content during conversion before tightening the baseline.
+
+### V59-4 A Highlight on a vanished Reddit reply
+- Kind: removal
+- Retire the direct insert of the gone comment Highlight and the expectation that “a reply” survives pasted-text removal. Keep the assertion that the post Highlight disappears, along with Note, opened, picture and search coverage.
+- Places: test/pasted-text.test.ts:256-259,271-275.
+- Proof: migrations/0002_one_digest.sql:149,153 kept gone Highlights while deleting Reddit comments. New comment Highlights need a readable comment (src/features/item/core/highlights.ts:131, src/features/item/core/thread-read.ts:22-36). Today's Reddit reader supplies none and pasted text provides no nodes (src/features/item/core/pasted-text.ts:96). The comment exclusion in src/features/item/core/item-withdrawal.ts:44-45 protects these old marks on this path.
+- Needs a step first: check every Instance and convert any such Highlights losslessly, including their notes, to a representation safe from pasted-text deletion. Verify removal and Export/Restore preserve them. Keep protection while any remain. X comment Highlights still need support.
+
+### V59-5 Unreachable refusal in the Codex preflight
+- Kind: removal
+- Remove the early false result for a refused recommended configuration, using a selection that expresses the narrower result type. Keep both actual surface checks.
+- Places: src/targets/node/codex-cli.ts:90-97, CodexCli.surfacesPass.
+- Proof: The constructor at lines 74-77 sets a recommendation only if the first matching catalog entry supports medium. With no recommendation, SlottedCli.resolve returns CLI defaults directly (src/targets/node/slotted-cli.ts:94-106). Otherwise select at lines 117-124 repeats the same lookup on the same catalog (codex-cli.ts:122-125) and cannot refuse. Even an empty catalog takes defaults. This branch arrived in 71d21ae9.
+- Needs a step first: none.
+
+### V59-6 Migration template for in-flight work
+- Kind: removal, my choice
+- Retire the instruction to copy the four statements from 0008 into every migration. The baseline has no old work to inherit.
+- Places: docs/architecture/database-and-search.md:34, Migrations.
+- Proof: migrations/0008_highlight_note.sql:1-7 guards against an unfinished Restore, fails open Exports, clears their change log and closes jobs. The named file disappears in the squash (roadmap.md:7). Dropping the general recipe loses automatic protection when a future schema change meets unfinished work. Keep normal migration execution and same-build recovery.
+- Needs a step first: quiesce writers and consumers, settle Restores including partially written failures, finish or safely retire open Exports, copies and jobs, and reconcile library_changes on each Instance. Use equivalent safeguards for future conversions.
+
+### V59-7 Prior normalization duplicates
+- Kind: removal
+- Retire just “Existing duplicates stay” as a standing exception for old identity rules. Keep the warning about changing identity and the Restore key check.
+- Places: docs/architecture/database-and-search.md:65, Identity.
+- Proof: Commit 72853412 described separate saved Items whose stored spellings collapsed under a newer normalizer. Current Paste looks up the normalized address (src/features/paste/core/save-link.ts:54,99), unique at src/core/schema/item-tables.ts:41. Restore checks catalog keys at src/features/backup/core/restore-rules.ts:49. The old-address exception is distinct from preserving genuinely different current URLs.
+- Needs a step first: check stored identities against current normalization across all Instances. Resolve collisions without losing separate Items, Notes or Highlights before retiring the exception. Never merge by normalized URL alone.
+
+## Looked old but stays
+- docs/architecture/database-and-search.md:44-46 describes real downtime and explicitly permits breaking old writes. tools/live-deploy.sh:54-56 still migrates before switching Workers. Keep the warning while that order holds.
+- Containerfile:22,26 covers an empty DATA_DIR override on a fresh container via src/targets/node/environment.ts:20 (7451bfcd).
+- test/pasted-text-tabs.test.ts:75-111 and test/pasted-text.test.ts:128-201 protect same-build races and retries. The failed picture at line 261 is produced by src/features/item/core/made-picture.ts:68-70.
+- src/targets/node/codex-check.ts:8-9, test/codex-surface.test.ts:59-79 and docs/guides/providers.md:86-90 check a separately installed CLI whose available tools can change today.
+- docs/testing.md:19,46 protects the current pinned bot release against tag and file mismatches (tools/bot-release.sh:231-247).
+- .claude/skills/layout-check/SKILL.md:51 compares screenshots to diagnose layout shifts. It requires no cross-build data support.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/pasted-text.test.ts — read
+- ~/.cache/threadsift-compat/src/test/reading-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/docs/architecture/jobs-leases-and-the-schedule.md — read
+- ~/.cache/threadsift-compat/src/Containerfile — read
+- ~/.cache/threadsift-compat/src/extension/package.json — read
+- ~/.cache/threadsift-compat/src/.claude/skills/layout-check/SKILL.md — read
+- ~/.cache/threadsift-compat/src/AGENTS.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/database-and-search.md — read
+- ~/.cache/threadsift-compat/src/docs/testing.md — read
+- ~/.cache/threadsift-compat/src/test/pasted-text-tabs.test.ts — read
+- ~/.cache/threadsift-compat/src/docs/guides/providers.md — read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-check.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-cli.ts — read
+- ~/.cache/threadsift-compat/src/test/codex-surface.test.ts — read
+- ~/.cache/threadsift-compat/src/extension/store-listing.md — read
+- ~/.cache/threadsift-compat/src/pnpm-workspace.yaml — read
+- ~/.cache/threadsift-compat/src/package.json — read
+- ~/.cache/threadsift-compat/src/devenv.yaml — read
+- ~/.cache/threadsift-compat/src/docs/architecture/development-environment.md — read
+- ~/.cache/threadsift-compat/src/renovate.json — read
+- ~/.cache/threadsift-compat/src/devenv.nix — read

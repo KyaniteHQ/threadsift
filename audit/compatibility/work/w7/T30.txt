@@ -1,0 +1,39 @@
+## Kept
+
+
+
+
+## Changes kept
+
+
+### CHANGE R5-T16-6
+- From: U5-34
+- Add places: At `test/ai-task-texts.test.ts:32`, type `task`'s argument as `Partial<typeof aiTasks.$inferInsert> & { inputs: string }`. Remove `inputs: "text"` at `test/ai-task-texts.test.ts:37`. The column is required at `src/core/schema/ai-task-tables.ts:14`. All seven calls at `test/ai-task-texts.test.ts:61-67` supply it, including two explicit empty strings.
+- Correct: d912940c (#1400, 2026-12-28) removed the five calls relying on that default and the `leftoverTextsCleared` assertions expecting "text". 71e9f1fc (#1441, 2026-12-30) removed the Summary withdrawal test comparing whole `texts()` rows. Drop only the read of `context` from `TextSchema` at `test/ai-task-texts.test.ts:11` and the SELECT at `test/ai-task-texts.test.ts:53`. The sole reader at `test/ai-task-texts.test.ts:55` maps only inputs. Preserve any context written for R2-T30-1, the insert assertion at `test/ai-task-texts.test.ts:47` and both withdrawal checks at `test/ai-task-texts.test.ts:72-76`.
+- Verdict changes to: Delete both remnants of removed tests now (A). No data step. Leave the separate return-value suggestion unchanged.
+
+### CHANGE T30-12
+- From: U5-36, V37-8
+- Add places: In the local `jobs` query at `test/related-jobs.test.ts:33-34`, remove `id: z.number()` and select only `kind, state`. Keep `where item_id = ? order by id` and the Item ID binding at `test/related-jobs.test.ts:35`. The assertions at `test/related-jobs.test.ts:38-42` use only job order by kind and the Digest state. SQLite can order by the integer primary key at `src/core/schema/job-tables.ts:50` without returning it.
+- Correct: This unused result field (B) was already unused in 75b6f1c9 (#251). The retry test removed in 28bc8046 obtained IDs from the separate `pickJobs` query at `test/related-pick-tasks.ts:49-54`. Keep the shared projections under their existing entry. No data step.
+
+## Tidying only
+
+
+
+
+## Wrong
+
+
+
+
+## Changes dropped
+- T30-12 (U2-129, U2-173) — Both additions are C. Commits `344f84bf` and `28bc8046` trimmed test cases. Neither helper has a separate path for those cases. At `smoke/places-flow.ts:72`, the test names the Agent tokens destination that `settingEntry` uses to build the scoped link at `smoke/screen-checks.ts:40-43`. Hardcoding it merely moves that choice out of the test. Look and Grok Bot remain current settings at `web/src/base/settings-text.ts:15-23`. At `test/x-oembed-rules.test.ts:30`, the recorded reply still uses `SHORT` at `test/x-oembed-fixtures.ts:102-103`. Inlining it moves the same fixture name, ID, author and verdict call into the assertion. Neither edit removes compatibility behavior or a dead branch.
+
+
+
+## Covered
+T30-12 (U2-129, U2-173) dropped. R6-T30-1 (U1-26), R6-T30-2 (U2-77), R6-T30-3 (U2-144) and R6-T30-4 (U2-158) were marked stays and excluded from judging.
+
+R5-T16-6 (U5-34), T30-12 (U5-36, V37-8), R6-T30-101 (U5-56, stays), R6-T30-102 (V08-4, stays). Both stays were excluded from judging and counts.
+

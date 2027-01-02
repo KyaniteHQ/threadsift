@@ -1,0 +1,34 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 20, triage round 11
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run again.
+
+## Covered
+- H12-16 -> T20-1
+- Q10-14 -> T20-1
+- Q12-14 -> T20-1
+- Q2-14 -> T20-1
+- U3-6 -> T20-1 (its place `src/core/contract/access-contract.ts:204` is wrong; the entry has the right one, `src/features/access/http/access-contract.ts:204`)
+- Y18-7 -> T20-1 (it proposes the same lenient read that the entry keeps)
+- Y49-10 -> T20-1 (its doubt is settled there: the refusal and the working token list stay, only the extra state and its text go)
+- Y54-1 -> T01-1 (the whole test file, `migrations/0007_agent_change.sql` and the whole of `test/migration-fixtures.ts` are listed there)
+
+The places that the script marks as unknown need no edit beyond the known entries:
+- `src/features/access/core/tokens.ts:43-57`: T20-1 lists `scopesOf` (`:43-49`) and the one line of `summaryOf` that changes (`:54`). The other lines of the range stay as they are.
+- `test/token-scopes.test.ts:236-286`: T20-1 lists `:255` and `:283`, and T20-2 lists `:236`. The rest proves the refusal and stays.
+
+Searches for `UNREADABLE_SCOPES`, `TokenScopesSchema`, `scopesNone`, `CreatedTokenSchema` and `token-scopes-unreadable` found no further place. No doc describes this state of an agent token.
+
+H12-16, Q10-14, Q12-14 and Q2-14 propose or accept a parse that throws. T20-1 rejects that, and still rightly: `listTokens` maps every row through `summaryOf` and `scopesOf` (`src/features/access/core/tokens.ts:115-122`), so one bad row would make the whole token list answer 500. 84605e5b (#668) repaired exactly that fault for text that is not JSON. An empty list for such a row gives no right either.
+
+H12-16, Q10-14, U3-6 and Y49-10 name a look in Settings as the step. That misses a token that migration 0007 left with `[]`; the SQL query of T20-1 finds it.
+
+Q12-14, Q2-14, U3-6 and Y18-7 call it a plain removal. The verdict of T20-1 stays "my choice, delete after a step", because a damaged row reaches the state today.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

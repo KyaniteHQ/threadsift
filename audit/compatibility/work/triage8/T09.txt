@@ -1,0 +1,96 @@
+<!-- nearest known entries: T09-1, T09-2, T09-3, T01-1; places not in those: none; places in no known entry at all: none -->
+### H05-17 Daily copy during Worker replacement
+- Kind: removal
+- Remove only the two DATABASE_IS_OF_THIS_BUILD predicates after eliminating mixed-build execution.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14`, `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`, `test/daily-copy-races.test.ts:187,205`, `tools/live-deploy.sh:54,56`.
+- Proof: Between migration and serving the replacement an old Worker could start or mark successful a copy using the wrong schema. A single synchronized build has no such interval. Keep run, bucket, state and ownership checks and Restore mismatch refusal.
+- Needs a step first: Stop traffic, scheduled tasks and queue consumers and drain uploads before migrating. Resume only after verifying the serving build matches the database on every Instance.
+
+<!-- nearest known entries: T09-2, T06-3, T01-1, T08-11; places not in those: migrations/0006_tidy.sql:1-7, migrations/0007_agent_change.sql:1-7; places in no known entry at all: migrations/0006_tidy.sql:1, migrations/0007_agent_change.sql:1 -->
+### H07-12 Recurring migration preamble
+- Kind: removal, my choice
+- Retire the rule to include the Restore fence, Export invalidation, change-log reset and Export job closure in every new migration.
+- Places: docs/architecture/database-and-search.md:34, docs/architecture/export-backup-and-restore.md:38, migrations/0008_highlight_note.sql:1-7, migrations/0002_one_digest.sql:1-7, migrations/0004_waiting_links.sql:1-5, migrations/0006_tidy.sql:1-7, migrations/0007_agent_change.sql:1-7.
+- Proof: A fresh baseline has no old runs. The recurring preamble protects an upgrade from runs opened by the previous build. Losing it removes automatic protection against mixing records or serving obsolete ready Exports. Keep runtime guards and ordinary same-build Export replacement (src/core/export-runs/export-state.ts:63).
+- Needs a step first: Close or cancel affected work, account for ready downloads and open bucket uploads, quiesce both targets and perform equivalent cleanup once before baselining. Retain the migration runner.
+
+<!-- nearest known entries: T09-2, T26-2, T07-1, T09-1; places not in those: src/features/backup/core/daily-copy-rules.ts:30-35; places in no known entry at all: src/features/backup/core/daily-copy-rules.ts:30 -->
+### H07-14 Daily copy fingerprint across upgrades
+- Kind: removal, my choice
+- Remove the automatic new-copy trigger and in-flight replacement based solely on a different build layout.
+- Places: src/features/backup/core/daily-copy-rules.ts:12-17,30-35, src/features/backup/core/export-format.ts:137-140, src/features/backup/core/daily-copy.ts:75-89, test/daily-copy.test.ts:97, test/daily-copy-races.test.ts:187-198, docs/architecture/export-backup-and-restore.md:26, docs/guides/self-hosting.md:146.
+- Proof: Only an upgrade changes the hash of migration, format and table layouts. Losing this mechanism means an update no longer forces an immediately restorable copy. Keep a current-library marker because Restore clears copyLayout to the empty string (src/core/export-runs/export-state.ts:115) and status excludes these copies (src/features/backup/core/daily-copy-status.ts:44). Keep Restore's own layout checks.
+- Needs a step first: Settle open copies, mark historical layouts separately from the active library and make a verified replacement after conversion.
+
+<!-- nearest known entries: T09-2, T01-1, T06-3, T15-2; places not in those: migrations/0003_passkeys.sql:1, migrations/0005_search_vocab.sql:1; places in no known entry at all: migrations/0003_passkeys.sql:1, migrations/0005_search_vocab.sql:1 -->
+### H08-17 Historical database transitions
+- Kind: removal
+- Replace the nine migrations with a single current baseline. Retire the old migration fixture and conversion-only SQL after the owner's transfer.
+- Places: migrations/0000_library.sql:1, migrations/0001_daily_copy.sql:1, migrations/0002_one_digest.sql:38,97–153,204–218, migrations/0003_passkeys.sql:1, migrations/0004_waiting_links.sql:1, migrations/0005_search_vocab.sql:1, migrations/0006_tidy.sql:1, migrations/0007_agent_change.sql:1, migrations/0008_highlight_note.sql:1, test/one-digest-migration.test.ts:22, roadmap.md:7.
+- Proof: Empty storage has no provider settings, wiki jobs, read positions, Reddit sessions or earlier Digest shapes to translate. The chain creates older shapes to remove them again. Keep the runner, final constraints, triggers, indexes and fresh-install checks.
+- Needs a step first: back up each Instance, settle active work and stop writers. Apply applicable conversions once, transfer retained data and sequence state, check relationships and verify fresh Export and Restore before retiring the chain.
+
+<!-- nearest known entries: T09-2, T01-1, T06-3, T08-11; places not in those: migrations/0003_passkeys.sql:1, migrations/0005_search_vocab.sql:1, migrations/meta/0008_snapshot.json:1, migrations/meta/_journal.json:1; places in no known entry at all: migrations/0003_passkeys.sql:1, migrations/0005_search_vocab.sql:1, migrations/meta/0008_snapshot.json:1, migrations/meta/_journal.json:1 -->
+### H12-1 Nine migrations for an empty library
+- Kind: removal
+- Collapse the chain since d912940c. Keep the runner, final seeds, indexes, triggers, constraints and mismatch checks.
+- Places: `migrations/0000_library.sql:1`, `migrations/0001_daily_copy.sql:2`, `migrations/0002_one_digest.sql:1`, `migrations/0003_passkeys.sql:1`, `migrations/0004_waiting_links.sql:1`, `migrations/0005_search_vocab.sql:1`, `migrations/0006_tidy.sql:1`, `migrations/0007_agent_change.sql:1`, `migrations/0008_highlight_note.sql:1`, `migrations/meta/_journal.json:1`, `migrations/meta/0008_snapshot.json:1`, `roadmap.md:7`.
+- Proof: No fresh library needs intermediate schemas. In 0002 remove the settings, jobs and AI conversion (9–107), 19 retired tables and drops (109–147), Reddit purge and thread rebuild (149 onward), Summary, progress and resurfacing conversions (204–220). Likewise remove the 0006 jobs rebuild, sequence repair and catalog version drop (32–80) and 0007:13 rewriting digest scopes to change only with add, dropping digest otherwise. Keep resulting permissions.
+- Needs a step first: Owner approval. Inventory databases and backups, stop writers and old workers, resolve queued work and H12-2 runs. Convert once per Instance, verify content, counters, foreign keys, search and scopes before reconciling migration records. Avoid cascade loss and replay of destructive conversions. Restore a fresh Export successfully before retiring old copies.
+
+<!-- nearest known entries: T09-2, T09-3, T26-2, T07-1; places not in those: src/features/backup/core/daily-copy-rules.ts:12-17, src/features/backup/core/daily-copy.ts:73-80; places in no known entry at all: none -->
+### H12-20 Automatic Daily copy replacement across layouts
+- Kind: removal, my choice
+- The build-dependent copy_layout hash schedules a new copy immediately across schema or format changes. Only the cross-build part is optional.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-17,35` currentLayout, `src/features/backup/core/export-format.ts:137`, `src/features/backup/core/daily-copy.ts:73-80`, `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: With one layout the hash cannot distinguish two fresh copies. Removal loses automatic replacement and detection of obsolete runs on upgrade. Keep bucket matching, incompatible database refusal at `src/features/backup/core/copy-upload.ts:48` and invalidation on same-build Restore at `src/core/export-runs/export-state.ts:115` and `src/features/backup/core/daily-copy-status.ts:44`. The empty marker carries real state.
+- Needs a step first: Finish old runs, preserve library invalidation separately and force a verified fresh copy with every conversion.
+
+<!-- nearest known entries: T09-2, T09-1, T09-3, T07-1; places not in those: none; places in no known entry at all: none -->
+### Q12-24 Automatic Daily copy renewal across layouts
+- Kind: removal, my choice
+- Remove scheduling a new copy solely because a prior build's layout fingerprint differs. This loses automatic replacement of a still recent or unchanged backup on future format or migration changes.
+- Places: `test/daily-copy.test.ts:85,97`, `test/daily-copy-races.test.ts:187-204`, `src/features/backup/core/daily-copy-rules.ts:16-17,35` currentLayout, `src/features/backup/core/export-format.ts:137-140`, `src/features/backup/core/daily-copy.ts:69-80`.
+- Proof: The test writes “of the next build” directly. A single build computes the same fingerprint. Preserve bucket and library identity, including the empty marker written by Restore (`src/core/export-runs/export-state.ts:115`, `src/features/backup/core/daily-copy-status.ts:44`), and checks refusing unsafe uploads or mismatches.
+- Needs a step first: settle copies and stop overlapping workers. Make and verify a new copy after conversion and on future layout changes before relying on scheduled copies.
+
+<!-- nearest known entries: T09-2, T01-1, T06-3, T10-13; places not in those: migrations/meta/_journal.json:1; places in no known entry at all: migrations/meta/_journal.json:1 -->
+### Q2-1 Incremental installation and run retirement
+- Kind: removal
+- Collapse 0000 through 0008 and their journal, snapshots and upgrade-only tests to a new baseline. Drop the repeated Restore barrier, Export replacement, change-log reset and job closure from fresh installation.
+- Places: `migrations/0000_library.sql:1612`, `migrations/0001_daily_copy.sql:2`, `migrations/0002_one_digest.sql:1-7` through `migrations/0008_highlight_note.sql:1`, `migrations/meta/_journal.json:1`, `test/one-digest-migration.test.ts:30`, `docs/architecture/database-and-search.md:34`, `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: Only upgrades have predecessor rows. Install the final tables, checks, triggers, indexes and seeds directly. Keep both migration runners and the runtime protections for active runs.
+- Needs a step first: For each Instance, inventory versions and backups, settle Restores including the latest failed one that wrote, finish or retire Exports and pending work, drain queues and stop writers, consumers and ticks. Convert a copy once, preserve counters and file references, verify the library and a fresh Export/Restore before switching over. Retain recovery originals. See `roadmap.md:7`.
+
+<!-- nearest known entries: T09-2, T09-1, T26-2, T07-1; places not in those: none; places in no known entry at all: none -->
+### Q2-22 Automatic Daily copy layout turnover
+- Kind: removal, my choice
+- Remove buildLayout, currentLayout and the release-sensitive portion of copy_layout comparisons. Preserve a separate indication that a copy predates library replacement.
+- Places: `src/features/backup/core/export-format.ts:137`, `src/features/backup/core/daily-copy-rules.ts:16,35`, `src/features/backup/core/daily-copy.ts:73-81`, `src/core/export-runs/export-state.ts:75,115`, `src/features/backup/core/daily-copy-status.ts:44`, `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: The hash depends only on migration, format and built-in table layout. Commit `51d299ff` deals with changes between builds. Removal loses immediate refresh after incompatible upgrades. Bucket changes, empty-string invalidation on Restore, failed-copy delays and late deletion still occur within one build.
+- Needs a step first: Settle open copies, preserve previous-library markers, force and verify a new copy on each incompatible upgrade before relying on rotation.
+
+<!-- nearest known entries: T09-3, T10-3, T10-17, R5-T04-18; places not in those: src/features/backup/core/daily-copy-status.ts:29; places in no known entry at all: src/features/backup/core/daily-copy-status.ts:29 -->
+### U1-30 Daily copy status reads the whole Export
+- Kind: removal
+- Read just `finishedAt`, `createdAt`, `dataBytes`, `dirBytes`, `tailBytes` for the good copy and `failure` for the last ended copy.
+- Places: src/features/backup/core/daily-copy-status.ts:29,51–57 (`newestCopy`)
+- Proof: `zipSize` at src/features/backup/core/export-zip.ts:48 adds only three sizes. The other fields in these two results never enter the view. Keep the bucket, layout, state and ordering predicates.
+- Needs a step first: none
+
+<!-- nearest known entries: T09-3, R5-T04-103, R5-T04-124, R6-T09-1; places not in those: src/features/backup/core/daily-copy-status.ts:51-53; places in no known entry at all: src/features/backup/core/daily-copy-status.ts:51 -->
+### U3-7 Cancelled Daily copy
+- Kind: removal
+- The problem table maps cancelled to no problem.
+- Places: src/features/backup/core/daily-copy-status.ts:23,51-53
+- Proof: Only deleteExport writes cancelled, after newestOwnExport filters by OWN_EXPORT (src/features/backup/core/export-run.ts:18,87-93). inBucket requires a copy URL. Keep cancellation for manual Exports and the replaced case for copies.
+- Needs a step first: Check historical copy rows before narrowing the copy-specific failure type.
+
+<!-- nearest known entries: T09-2, R6-T09-1, R5-T10-26, T06-3; places not in those: src/features/backup/core/daily-copy-rules.ts:30-38; places in no known entry at all: src/features/backup/core/daily-copy-rules.ts:30 -->
+### Y38-4 Another build taking over an unfinished Daily copy
+- Kind: removal
+- Drop the other-layout comparison in runWithCopyCheck, retaining rejection for a disabled or changed bucket and invalidated library.
+- Places: src/features/backup/core/daily-copy-rules.ts:30-38, especially line 35.
+- Proof: A different nonempty hash needs a different build (test/daily-copy-races.test.ts:187-200). The same build only opens with its own hash or clears it on Restore. Keep the replacement path at src/features/backup/core/export-job.ts:95-100 for current configuration changes. Without this check a successor could finish an incompatible zip.
+- Needs a step first: Drain or terminate pending copy runs and their jobs on the previous build. Stop its writers before switching.
+

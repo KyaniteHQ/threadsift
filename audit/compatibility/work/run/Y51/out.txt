@@ -1,0 +1,98 @@
+# Y51
+
+### Y51-1 The step that copies a browser's look to the Instance
+- Kind: removal, my choice
+- What / which older thing it serves: Until commit 2c719f20 (4 December 2026) each browser kept the look in its own storage. `POST /api/settings/look/initialize` and its caller bring such a browser-only look to an Instance that holds no value yet.
+- Places: `src/features/access/http/look-routes.ts:24-32` (route), `src/features/access/core/instance-look.ts:23` (`initializedLook`), `web/src/look/look-api.ts` (`initializeLook`), `web/src/look/look-queue.ts:43` (`initialized`) and the `missing`/`filled` part of `firstRead` (lines 193-204), `test/look-routes.test.ts:42` ("takes from a browser that opens it for the first time only what the Instance does not hold")
+- Proof: Today a pick goes to two places in the browser: the cache (`use-settings.ts`, `commit`) and a waiting choice (`look-pending.*`) that `sendWaiting` sends with PATCH until the Instance takes it. Values read from the Instance are in the Instance already. So in normal use the cache never holds a shared value that is neither stored nor waiting. The commit text names the purpose: "Initialize missing choices without replacing a concurrent pick".
+- What he loses: two thin cases that today's build can reach. A browser no longer gives its cached look to a new, empty Instance at the same address. And a pick whose waiting entry the browser refused to store, while it did store the cache, and whose PATCH also failed, is not sent again on the next visit.
+- Needs a step first: open the Instance once in the browser whose look he wants, or pick the look again afterwards.
+
+### Y51-2 Tolerance for look values of another build, on the server and behind the strict schema
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored value that is no option of today into the default. That serves rows with a removed Style (`library`, `broadsheet`, `workbench`) or rows of a newer build. `knownLook` in the two routes filters a body a second time.
+- Places: `src/features/access/http/look-routes.ts:31` and `:41` (`knownLook(c.req.valid("json"))`), `src/core/contract/look-contract.ts:54-63` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), `web/src/look/look-queue.ts:45` (`knownLook` around an answer that `parsedFrom` already parsed with `LookValuesSchema`)
+- Proof: Both writers of `instance_look` (`initializedLook`, `writeLook`) are reached only through routes that parse the body with `LookValuesSchema`, a strict object of enums. Unknown keys and values get 400 there, so `knownLook` has nothing left to drop and no unknown value can be stored. `instance_look` is in no Export, so a Restore cannot bring one either. After the removal the strict schema still refuses such input. `knownLook` itself stays for the browser cache and for picks.
+- Needs a step first: if his database keeps rows of `instance_look` from before the Styles changed, delete those rows or pick the look again. A new empty database needs nothing.
+
+### Y51-3 "left-out" for a stored file whose key is not storable
+- Kind: removal
+- What / which older thing it serves: The check skips a file in an Export when an Item names it by a key that the file store itself refuses, such as a name over 225 characters. The key grammar allowed 255 until 657457de (10 November 2026).
+- Places: `src/features/backup/core/export-items.ts:199` (`file === null || parseFileKey(key) === null`), the same rule in `src/features/item-note/core/item-files.ts:102-104` and `:111` (`unstorable`)
+- Proof: `storedRead` runs only for a key that a row names at that moment (`export-change-files.ts`, `namedBytes`, `next.named !== 0`). Today's writers name only `post-<job>-<attempt>.md` and `img-<job>-<attempt>-<position>.<ext>`, both far under the limit (commit 657457de says under 50 bytes). A crafted zip can carry a longer key, but Restore clears it from the row: `restore-file-window.ts:44` counts it as missing and `namedFilesMissing` sets the key to null. So no finished library names such a key. Without the check, the Export would end with the "file is missing" error for it. Keep the `cut` branch at line 207; see the last section.
+- Needs a step first: none when the library starts empty or comes from a Restore. Otherwise check that no `post_text_key` or `file_key` is longer than 225 characters after the folder.
+
+### Y51-4 Glossary words that only name removed features
+- Kind: removal, my choice
+- What / which older thing it serves: Some `_Avoid_` lists name parts of earlier builds: the Proposals page (removed in f83b25e0), Read state with Started, Unread and Done (8a450418, 0bc2eac0), the Sheet and the Reader pane of the three-pane Layout and the Read filter (5218ebc4).
+- Places: `GLOSSARY.md:107` ("Proposals"), `GLOSSARY.md:143` ("Sheet, Reader pane"), `GLOSSARY.md:171` ("Unread, Started, Done, Read state"), `GLOSSARY.md:175` ("Read filter")
+- Proof: Each word entered its list in the commit that removed the feature or replaced it with the present term (`git show 5218ebc4`, `0bc2eac0`, `d33f7b97` on `GLOSSARY.md`). No page or setting of today has these names.
+- What he loses: the hint that keeps an agent from using the old word for the new thing. "Read" and "Unread" are also natural wrong words for Opened, so those two can stay.
+- Needs a step first: none
+
+### Y51-5 Named import cursors, seen from the fixture row
+- Kind: unsure
+- What / which older thing it serves: The `imports` table, the `import` field of the batch call and `GET /api/imports/{name}` keep a cursor for a program that imports a list. Commit 681bacbc describes the web Import screen as their user, and that screen no longer sends them.
+- Places: `test/table-rows.ts:137` (row `imports: { name: "reddit", ... }`), `src/core/schema/import-tables.ts`, `src/core/contract/import-contract.ts:15-38`, `src/features/paste/core/import-cursor.ts`, `src/features/paste/http/import-route.ts:15`, `src/features/paste/http/batch-routes.ts:41`
+- Proof: Neither the web app (`web/src/paste/batch-api.ts` sends `links` only) nor the bot calls them. The bot uses only the bookmark window, `/api/imports/x-bookmarks-marker`, which has its own table and route. Not proven dead, because the description of `POST /api/v1/items/batch` still offers `import` to any agent. The route that reads a cursor is outside `/api/v1`, so the API document for agents does not list it.
+- Needs a step first: he says whether any script of his sends `import`.
+
+## Looked old but stays
+- `src/features/backup/core/export-items.ts:207` `cut`: nothing in the share proves that a very long post text, which today's build writes as a file without a size check of its own, always stays under 8 MiB.
+- `src/features/x/core/x-owed-reads.ts:18` `OWES_A_READER`: today's build stores an X post with `not-requested` and no note when the choice is "auto" and no reader is set up (`x-reader.ts`, `NO_READER`).
+- `src/features/x/core/x-owed-reads.ts:44` the `else` branch: it is the current choice "auto" and the case of no row.
+- `src/core/contract/export-contract.ts:38-47` all export failures: each one has a writer in today's build and most of the hidden ones feed the Daily copy status.
+- `vitest.config.ts:13` the two patterns that match no file today: added on purpose so that a test file with another usual name cannot be skipped silently (157ee3cf).
+- `tools/checks/library-change-triggers.ts` with table names as arguments: it writes the triggers for a new or rebuilt table.
+- `tools/git-hooks/install-hooks.sh:8` `ours`: it replaces the link of the previous Nix build of the hook at every change; the support for prek's hooks is already gone.
+- `web/src/app/bands.ts:44` the second measure on `load`: from the first version of the page and about late styles, not about an older build.
+- `extension/entrypoints/pages.css:95-103` the centred popover: for supported browsers without `position-area`; the minimum Firefox is 140.
+- `src/features/digest/core/digest-publish.ts:128` publishing after the last stale try: a current race with a changing list of Topics and Tags.
+- `test/bot-kinds-stale.test.ts`: "stale" is new content that arrives during a running task.
+
+## Files
+- src/features/backup/core/export-items.ts: read
+- web/src/base/saved-label.ts: read
+- src/core/contract/item-image.ts: read
+- src/features/digest/core/digest-publish.ts: read
+- web/src/frame/MoreTopics.tsx: read
+- src/features/access/http/look-routes.ts: read
+- extension/entrypoints/capture.ts: read
+- test/grok-bot-provider-save.test.ts: read
+- src/core/contract/export-contract.ts: read
+- test/x-check-wire.test.ts: read
+- src/core/jobs/item-status.ts: read
+- src/features/reddit/core/oembed-details.ts: read
+- test/codex-fixtures.ts: read
+- GLOSSARY.md: read
+- src/features/paste/core/paste-outcome.ts: read
+- tools/git-hooks/install-hooks.sh: read
+- src/features/x/core/x-owed-reads.ts: read
+- web/src/app/bands.ts: read
+- src/features/digest/core/digest-job.ts: read
+- test/bot-kinds-stale.test.ts: read
+- web/src/library/ListBody.tsx: read
+- tools/sample-instance/library-articles.ts: read
+- test/screens-owner.ts: read
+- tools/checks/library-change-triggers.ts: read
+- src/features/item/core/image-download.ts: read
+- vitest.config.ts: read
+- web/src/base/list-paging.ts: read
+- extension/entrypoints/pages.css: read
+- extension/lib/gecko-id.ts: read
+- tools/extension-crx-verify.ts: read
+- tools/ui-notes/dev-server.ts: read
+- test/digest-state.test.ts: read
+- src/features/backup/core/restore-start-clearing.ts: read
+- smoke/worker-server.ts: read
+- web/src/look/look-early.ts: read
+- extension/lib/ports.ts: read
+- test/browser-storage.ts: read
+- web/src/kit/InternalLink.tsx: read
+- test/search-marks.test.ts: read
+- test/guarded-delete-session.test.ts: read
+- test/table-rows.ts: read
+- src/features/paste/core/waiting-sweep.ts: read
+- tools/test-passed-per-file.ts: read
+- src/features/item/http/note-routes.ts: read
+- src/features/item/core/item-revision-read.ts: read

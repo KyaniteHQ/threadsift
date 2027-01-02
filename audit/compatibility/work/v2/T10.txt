@@ -1,0 +1,83 @@
+# T10 Small dead parts of Export and Restore: round R1
+
+How this was checked: every place was opened at d87f10a4. Four experiments ran in a throwaway copy, now deleted: T10-4 with `check:stored-state` and `check:writes`, the column of T10-7 with the typecheck, a repacked Export (R1-T10-3), and a restored failed Digest (R1-T10-2).
+
+## Covered
+- P02-18 -> T10-11 and T10-12. Its extra idea, a name pattern for `items` in `src/core/contract/file-keys.ts:19`, is not needed. It would also undo the removal: the file stores leave out names they cannot parse, so the cleanup would pass over unknown files again. `name: null` stays.
+- P03-6 -> T10-8
+- P05-7 -> T10-1 (the entry's check of stored rows stays: without the skip, such a row ends every Export, as the raw candidate also says)
+- P09-13 -> T10-6
+- P09-16 -> T10-14 (stays; the raw "unsure" is decided there: a stored part damaged after the check phase)
+- P15-3 -> T10-10
+- P18-2 -> T10-8
+- P18-5 -> T10-9
+- P24-15 -> T10-12
+- P24-16 -> T10-11
+- P29-7 -> T10-11 and T10-12 (`test/guard-lint.test.ts:46-108` needs no change: it names neither `isSweptKey` nor the words)
+- P31-1 -> T01-1, which lists all four conversion tests and `test/migration-fixtures.ts:1-85` as whole files. T01-1 corrects one claim of the raw candidate: `test/one-digest-migration.test.ts:98-108` is the only test that a failed migration leaves the database whole, so that part needs a replacement.
+- P33-8 -> T10-8
+- Q1-15 -> T10-17 (stays; no new fact)
+- Q3-7 -> T10-10
+- Q8-2 -> T10-13 (the statements in the four migrations, the rule and the `guards` table are all there)
+
+## Changes to known entries
+
+### CHANGE T10-4
+- From: P09-8, P10-10
+- Add places:
+  - `tools/checks/writes/derived-rows.ts:177-185` (second entry of `aiTasks`, from `databaseIdentity`): delete the whole entry. Without `oldTasks` no write of today's build has to end a task when the library gets its new name, because the start of the Restore already deleted them all.
+- Correct: the entry lists only the two lines in `restore-finish.ts`. With only those removed, `pnpm run check:stored-state` fails: "src/features/backup/core/restore-phase.ts#phaseUnit runs this update of databaseIdentity (value), and no statement beside it writes aiTasks.state". I ran both ways out, and each gives "stored state ok": deleting the entry `:177-185`, or adding `restore-phase.ts#phaseUnit` under `unaffected` with the reason "the start of the Restore deleted every task". Deleting is the cleaner one, because only two places rename the library (`restore-records.ts:116` and `restore-finish.ts:34`) and both would be exempt. `check:writes` passes too.
+- Correct, "What you tried to save it": P10-10 asks about a Restore that failed before it wrote anything, and so let go of the library. That Restore cannot go on: only a `paused` one can be resumed, and `paused` holds the library. A new Restore deletes all tasks again at its start.
+- Goes before or with: T08-6 and the line in T11-2 about `derived-rows.ts:183`. Both only reword the reason in `:183`. If this entry is done by deleting `:177-185`, both are finished with it.
+- Must keep working, and how to check it: also run `pnpm run check:stored-state`.
+- Rough lines that go: 11 instead of 2
+- Verdict changes to: no change (delete now)
+
+### CHANGE T10-7
+- From: P09-12, P33-7
+- Add places:
+  - `test/item-file-places.test.ts:19` (`SIZES`): drop `createdAt: 1`. It goes with the column. The typecheck does not report it, because the value reaches the insert through a spread.
+- Correct: nothing. All other places that the two candidates name are in the entry. `test/migration-fixtures.ts:59` is the right line, not `:58`.
+- Verdict changes to: no change
+
+### CHANGE T10-19
+- From: P18-3, P33-9
+- Add places (for the record, nothing to do): the 400 answer at `src/features/backup/http/restore-routes.ts:65` and `:184-185`, `WRONG_PARTS` at `src/features/backup/http/restore-route-text.ts:93`, `RESTORE_MAX_PARTS` at `src/core/contract/restore-contract.ts:44`, the column `src/core/schema/restore-tables.ts:48`, and its readers `restore-state.ts:73`, `:132`, `restore-upload.ts:65` and `restore-manifest.ts:19` in `src/features/backup/core/`.
+- Correct: the entry does not speak about the column `restores.parts`, which P33-9 wants to remove. P33-9 is right that it always equals `partsOf(bytes)`, because `createRestore` refuses any other number (`restore-upload.ts:26`). It still stays. Today's upload, resume and progress read it, and it recognises no older form. The size of a part that an older upload used was in `part_bytes`, which d912940c already removed. To compute the number instead of storing it is a simplification of working code, not the end of support for an older build.
+- Verdict changes to: no change (stays). If he still wants the request field gone, the loss is small: a client that cuts the zip differently is then refused at its first wrong part with 400 (`partLength`, `restore-upload.ts:69`) instead of at the opening call.
+
+## New entries
+
+### R1-T10-1 The daily read of X's usage count, which ends in a log line
+- Verdict: stays
+- Merged from: P07-6
+- What it is, and which older thing it serves: `src/features/x/core/x-api-usage.ts` (whole file), called from `src/core/compose/tick.ts:6` and `:28-30`. While an X API token is saved, it asks X once a UTC day how many posts X counted yesterday, and logs that number beside the Instance's own count. It serves no older version.
+- Places: none to change. Texts that describe it: `docs/guides/x-api-token.md:22` and `:27`, and `src/features/x/http/x-api-routes.ts:47`.
+- Proof that it stays: every line of it runs in today's build and gives today's output, the log line `x-api-usage`. e6f10e3a (#845, 2026-11-28) planned it as a log line and says "The check that compares the two counts is not built". d912940c (#1400, 2026-12-28), the change that removed support for older builds, dropped the stored copy `x_api_spend.x_posts` and kept this on purpose: "The compared X usage stays in the log."
+- What you tried to remove it: no code reads the result, so the app itself would lose nothing. But the log line is the only place that shows whether the Instance's count agrees with X's, and the counter guards real money. An unfinished feature is not a leftover of an older one.
+- Note for the owner, outside this audit: each read counts up to 0.20 USD against his UTC day limit. If he never looks at the log line, he can drop the file, the call in `tick.ts` and the three texts. `meteredUsageRead` (`src/features/x/core/x-api-metered.ts:83`) stays in any case, because Verify uses it. The columns `x_api_spend.posts` and `users`, written in `src/features/x/core/x-api-spend.ts:133-134`, are then read by nothing either, because Settings shows only `micros` (`src/features/x/core/x-api-token.ts:108`).
+- Step first: none
+- Rough lines that go: 0
+
+### R1-T10-2 A Digest that failed for a wrong key comes back from a Restore as "interrupted"
+- Verdict: stays
+- Merged from: Q1-17
+- What it is, and which older thing it serves: `src/features/backup/core/restore-rewrites.ts:55`, the fourth argument `["key-refused"]` of `failedWhen`, and the parameter `replaced` at `:33`, `:39` and `:46-49`. When an Export caught an Item whose Digest had failed with `key-refused` and was being tried again, Restore stores `interrupted` instead. It serves no older form.
+- Places: none to change
+- Proof that it stays: the state is reachable today. The daily retry (`owedByProvider`, `src/core/digest-state/digest-sweep.ts:70-72`, used in `src/core/compose/owed-reads.ts:41`) opens a new Digest job and leaves the marker as it is, so an Export can hold both. The rule behind the replacement is current: "Work that an Export caught unfinished waits for Try again, so a Restore never contacts a site or bills a Provider or X" (`docs/architecture/export-backup-and-restore.md:50`). I ran the case with a saved Provider on the new Instance and a tick a day later. Today the restored Item shows `interrupted` and no Digest job opens. Without the argument it keeps `key-refused` and the tick opens a Digest job by itself.
+- What you tried to remove it: the reason from its time is gone. Saving a Provider used to reopen `key-refused` directly and now reopens only `provider-unset` (`digest-sweep.ts:78`). But the daily retry came in its place (fdecfec6, #1447, 2026-12-30) and does the same.
+- Note, outside this audit: the daily retry also covers `provider-down` and `model-unusable`, and these two are not replaced, so such an Item is retried after a Restore without a press. That is a gap in today's rule, not a leftover.
+- Must keep working, and how to check it: `test/restore-finish.test.ts` covers only an Item without a marker. No test covers the replacement itself.
+- Step first: none
+- Rough lines that go: 0
+
+### R1-T10-3 Folder entries in the zip of a Restore
+- Verdict: stays
+- Merged from: Q2-13
+- What it is, and which older thing it serves: `isFolderEntry` (`src/features/backup/core/restore-record-entries.ts:15-17`), used in `src/features/backup/core/restore-check.ts:16` and `:127`. The check of the record files passes over an empty entry whose name ends in `/`, such as `records/`. It serves no older form: no build of Threadsift was found that writes such entries.
+- Places: none to change
+- Proof that it stays: a user action with today's build reaches it. If the owner unpacks an Export and packs the folder again without compression, the tool adds the folder entries. I ran this with an Export of today's build: the repacked zip restores and ends `done`. With `isFolderEntry` removed, the same zip ends `failed` with `unknown-table`, which would be a wrong reason, because nothing in it is unknown.
+- What you tried to remove it: (1) A repacked zip might fail anyway. It does not: the zip reader accepts any uncompressed zip with one root folder (`src/features/backup/core/zip-directory.ts`), and it allows a name that ends in `/` on purpose (`segmentsOf`). Only a compressed one is refused (`unsupported-method`). (2) An older Export might be the reason. 2cb3b796 (#1041, 2026-12-13) brought the function, and the same test stood in the code before it. Its message names no older zip.
+- Must keep working, and how to check it: no test covers it. To check by hand, unpack an Export, run `zip -0 -r` on its folder and restore the result into an empty Instance.
+- Step first: none
+- Rough lines that go: 0

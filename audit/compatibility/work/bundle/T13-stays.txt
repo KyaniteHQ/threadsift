@@ -1,0 +1,56 @@
+### T13-3 Longer Key point lists in a Digest that a caller sends, cut instead of refused
+- Verdict: stays
+- Merged from: the sent-data half (`digest-schema.ts:29`, `restore-digest-cells.ts:36`) of S03-1, S18-4, S50-4, S44-10, S61-6, A6-5, C3-6, H1-5, H3-5, H4-10, H6-5, H7-5, T1-9
+- What it is, and which older thing it serves: `POST /api/v1/items`, its batch form and the bot's X link answer accept up to 12 points of 1,200 characters, and `fittedPoints` cuts them to 5 of 200. The commit message of 71e9f1fc gives an older caller as the reason, so the finders are right about its origin.
+- Places that stay: `src/core/contract/digest-schema.ts:9,11,13-16` as the limits of a sent Digest (renamed if T13-2 is done), `:27-31`; `src/features/backup/core/restore-digest-cells.ts:36`; `test/library.test.ts:134-152` without the `summary` (T13-1).
+- Proof that a current behaviour needs it: the callers are language models of today. The bot skill names no limit for `keyPoints` (`bot/skills/threadsift/SKILL.md:114-124`), and neither does the X link instruction (`src/core/contract/x-intake-contract.ts:10-12`). The JSON schema that today's build sends with an X link task (`src/features/x/core/x-intake.ts:25`) says `maxItems: 12` and `maxLength: 1200`. So a Bot that writes 6 points, or one of 210 characters, follows today's instructions. Today it loses the extra lines. With the narrow limits the whole answer, thread included, gets 400. A model's answer from an AI Provider is treated the same way: `ModelDigestSchema` (`digest-schema.ts:35-40`) has no limit and is cut.
+- What you tried to save it (here: to remove it): narrowing the limits and stating them in the skill first. That still turns a small overshoot of a model into a lost save, so it is a change of product behaviour and not the removal of dead support. Some upper limit is needed in any case to refuse a hostile list, and 12 and 1,200 serve for that.
+- Must keep working, and how to check it: `test/library.test.ts`, the case at line 134.
+- Step first: none. A row in `supplied_digests` or in `x_verifications.digest` needs no conversion for Key points, because today's build can write the same lengths.
+- Goes before or with: T13-2 must not narrow the Restore rule of `supplied_digests`.
+- If the owner prefers a refusal: state "at most 5, each at most 200 characters" in the bot skill and in `skills/threadsift-api/SKILL.md`, release and update the Bot, shorten `supplied_digests` and `x_verifications.digest`, and only then use one narrow schema everywhere.
+- Rough lines that go: none
+
+### T13-4 Unknown fields in a sent Digest are ignored without a word
+- Verdict: stays
+- Merged from: the "make the schema strict" part of S03-2, S18-5, S50-4, A6-4, H1-5, H3-5, H4-10, T1-8, S34-3, S35-2, C3-4, H7-4
+- What it is, and which older thing it serves: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) is a plain `z.object`, so an old `summary` is dropped and not refused.
+- Places that stay: `src/core/contract/digest-schema.ts:27-31`.
+- Proof: there is no line that recognises the old form. The schema was a plain `z.object` before 71e9f1fc too, when `summary` was a real field; the diff of that commit leaves the line `z.object({` as it was. The save request around it is also a plain `z.object` (`src/core/contract/save-wire.ts:8`), so ignoring unknown fields is how this route treats every caller. The concrete case of today: a model that adds a field of its own to its Digest keeps its save.
+- What you tried to save it (here: to remove it): a `z.strictObject` would add a refusal and delete nothing. It would also refuse the installed bot's X link answers until it runs a skill without `summary`.
+- Must keep working, and how to check it: `test/bot-skills.test.ts`.
+- Step first: none
+- Rough lines that go: none
+
+### R2-T13-1 The doc sentence "a change to the folding … needs a rebuild of every Item"
+- Verdict: stays
+- Merged from: P24-9 (its place `docs/architecture/database-and-search.md:54`)
+- What it is, and which older thing it serves: the page on search says "Stored parts keep the form they were written in, so a change to the folding or to the kinds of parts needs a rebuild of every Item." The candidate reads it as a sentence about rows that an earlier rule wrote.
+- Places, unchanged: `docs/architecture/database-and-search.md:54` (second sentence).
+- Proof: the sentence states how today's index works. The write that changes a text stores the folded copy beside it (`src/features/item/core/search.ts:56,75`, `search-highlights.ts:32`, `search-comments.ts:57`), and a search folds the typed words with the same function (`src/core/contract/search-terms.ts`, `folded`). No code recognises or reads an older folding. 058f65f8 (#1445) brought the sentence in, together with one on `fillSearch`, a rebuild of old rows that is gone.
+- What you tried to save it (here: to remove it): it could be a rule that tells agents to write support for old data. It asks for none: it asks for no code that reads an old form and no rule that outlives the change.
+- What breaks without it: someone changes `folded`, all tests pass on empty databases, and a search in the owner's library silently misses every Item that was stored before. T12-1 keeps the same kind of warning at `:65` ("A change to a rule of `parseLink` or `catalogKey` changes the identity of stored rows").
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Rough lines that go: none
+
+### R2-T13-2 `commentsRead` is left out of the Item answer instead of sent as null
+- Verdict: stays (naming or style only)
+- Merged from: P25-5
+- What it is, and which older thing it serves: the column `digests.comments_read` is null when no agent counted the comments it read. The answer of `GET /api/v1/items/{id}` then has no field `commentsRead`. The candidate calls this the form of the former Digest stored as JSON.
+- Places, unchanged: `src/features/item/core/item-detail.ts:14-27` (`StoredRow`, `readerDigest`), `src/core/contract/digest-schema.ts:53` (`commentsRead: WholeCount.optional()`), `web/src/reader/reader-text.ts:77-78` (`commentsReadLabel`).
+- Proof: the origin is as the finder says: b18827cf (2026-12-20, #1092) replaced the stored JSON by columns and kept the form of the answer. But both forms express a state that exists today: a Digest that a caller sends stores null (`src/features/digest/core/digest-publish.ts:112`), and one that an agent makes from comments stores a number (`src/features/digest/core/digest-kind.ts:90`). The web app reads the missing field for that reason. No branch, value or schema here accepts an old form, and no old row or client is needed to reach it.
+- What you tried to save it (here: to remove it): `nullable()` instead of `optional()` would save the helper of about 10 lines. It changes the published answer and serves the same state in another spelling, so it is a refactoring and not the removal of support for an older version.
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Rough lines that go: none
+
+### R7-T13-2 The comment id beside each line "From the comments" in the Item answer
+- Verdict: stays
+- Merged from: U1-16
+- What it is, and which older thing it serves: `digest.fromComments[].comment` in the answer of `GET /api/v1/items/{id}`. The Reader shows only the text (`web/src/reader/ReaderDigest.tsx:59`). No older version is behind it.
+- Places, unchanged: `src/core/contract/digest-schema.ts:19,55` (`FromCommentsSchema`, `ReaderDigestSchema`), `src/features/item/core/digest-reads.ts:14` (`digestRows`).
+- Proof: the route is the documented one for agents (`skills/threadsift-api/SKILL.md:42`). The same answer lists the comments with their `id` (`src/core/contract/comment-node.ts:5-9`), so an agent of today can tell which comment, and which author, a line comes from. Without the id it cannot. The stored id is also needed when a post is withdrawn (`src/features/x/core/x-reply-repeat.ts:36`), so dropping it from the answer would need a second schema.
+- Step first: none
+- Rough lines that go: 0
+

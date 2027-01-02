@@ -1,0 +1,126 @@
+# Finder 9, share Y07
+
+### Y07-1 Passkey rule for a rollback to a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: One bullet tells the owner what to do with passkeys after a rollback to a build that did not know them, and a later update. It serves only builds older than 94d0bedd (30 December 2026, #1442).
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them in the database ... remove each passkey once the newer build runs again.")
+- Proof: The sentence came with the feature (94d0bedd). Today's build removes every passkey on a key change or reset (line 22 of the same doc), so with today's build alone the described state cannot arise. No code belongs to it.
+- Needs a step first: none, as long as the owner does not roll back to a build before #1442.
+
+### Y07-2 `pattern` of a form field
+- Kind: removal
+- What / which older thing it serves: An optional `InputKind.pattern` that no form sets. It served the "https://.+" address field of the removed Provider with a base URL.
+- Places: `web/src/kit/FormField.tsx:16` (type), `:31` (`${kind.pattern ?? ""}` in `checkedUnder`), `:103` (`pattern={kind.pattern}`)
+- Proof: A search for the word `pattern` in `web/src` finds only these three lines. The one user, `PUBLIC_URL_KIND = { ...URL_KIND, pattern: "https://.+" }`, was added in 9bc69921 and deleted in 6a584e54 (#1439, only Claude Code, Codex and Grok Bot stay). The attribute is always undefined and the key part always empty. Dead code; the other optional fields of `InputKind` (`mono`, `maxLength`, `inputMode`, `placeholder`) have users.
+- Needs a step first: none
+
+### Y07-3 Texts for a Restore that stopped because the Instance was updated in the middle
+- Kind: removal, my choice
+- What / which older thing it serves: `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD` and `heldRefusalLabel` are shown only for a `failed` Restore that already wrote records. That state needs a Restore that one build started and another build continued.
+- Places: `web/src/settings/restore-text.ts:132-133`, `:135-136`, `:138-159`, `:183` (the `view.holdsLibrary ?` branch). They go together with Y07-4.
+- Proof: `holdsLibrary` is `run.wrote` (`src/features/backup/core/restore-state.ts:176`). `wrote` is set only by `libraryWritten` in the `tables` phase (`src/features/backup/core/restore-records.ts`, `namedWrites`). After the `check` phase only `verifiedRelease` refuses, and only with `other-release` or `other-build` (`src/features/backup/core/restore-check-unit.ts:106-118`). Both compare the zip with the newest applied migration and the compiled `BACKUP_TABLES`, and the same comparison passed in `check`. One build cannot change either, so it never reaches `failed` with `wrote`. For the same reason the 11 other cases in `heldRefusalLabel` (`:144-155`) cannot occur there even across builds: `verifiedRelease` rethrows every other code. `REFUSAL_TEXT` stays for a refusal by the check.
+- He loses: a clear message when he updates an Instance during a Restore.
+- Needs a step first: finish or cancel a running, paused or failed Restore before the update.
+
+### Y07-4 The second release check before each Restore unit, and the `failed` Restore that holds the library
+- Kind: removal, my choice
+- What / which older thing it serves: The mechanism behind Y07-3: each unit after the check compares the release again, and a failed run with `wrote = 1` keeps the library closed. 5de583c0 (#844) gives the reason: "A Restore that a newer migration ended with `other-release` past the check".
+- Places (outside the share, for the chain): `src/features/backup/core/restore-check-unit.ts:102-121` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts` (`afterRelease`), `holdsLibrary` in `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176`, the `failed ... wrote = 1` half of `HOLDS_LIBRARY` in `src/core/library-hold/restore-hold.ts:20`, `web/src/settings/RestoreBlock.tsx:184`, `test/restore-holding.test.ts`, the "9999_newer.sql" cases in `test/restore-steps.test.ts` and `test/restore-object-recovery.test.ts`, "and checks this again before each unit" in `docs/architecture/export-backup-and-restore.md:36`
+- Proof: as in Y07-3. The tests reach the state only by inserting a row into `d1_migrations` or by staging it.
+- What stays: the refusal of a foreign zip in the `check` phase (`readManifest`, `tableOfOtherBuild`), which runs before any record is written; the units still need the opened directory and manifest (`zip.releaseFor`); the column `wrote`, because Cancel chooses between `unwrittenCancelled` and `undoStarted` by it and `item-file-objects.ts:26` reads it; Cancel of a `failed` run that wrote nothing.
+- He loses: when he updates in the middle of a Restore, the rest of the old zip meets the new schema instead of a clean stop. The migration guard (`insert into guards`, same doc line 38) also covers this, but only for a migration that has it.
+- Needs a step first: finish or cancel every Restore before the update.
+
+### Y07-5 Advice to restore an older zip with the release that made it
+- Kind: removal
+- What / which older thing it serves: The second half of two texts sends the owner through an older build: "Restore it with the release that made it, then update that instance." It exists for Exports of earlier builds.
+- Places: `web/src/settings/restore-text.ts:106` (last sentence), `:133` (last sentence; goes with Y07-3). The same advice stands in `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library") and in `docs/guides/self-hosting.md:167`.
+- Proof: Added by 71e9f1fc (#1441), whose message says: "an older zip is refused with `other-release` ... The guide says how the last build before this one brings such a zip over." The way works only while a build carries migrations that convert an older library. The refusal itself stays: `readManifest` rejects the zip (`src/features/backup/core/restore-check.ts`, migration comparison) and the text can end after "Nothing was restored."
+- Needs a step first: bring every zip or Daily copy he still wants over to today's build, and make a fresh Export there.
+
+### Y07-6 Separate `other-build` refusal beside `other-release`
+- Kind: unsure
+- What / which older thing it serves: A second code and text for a zip with the same migration but other exported columns. It tells two kinds of foreign build apart.
+- Places: `web/src/settings/restore-text.ts:107-108` (and `:135-136`, `:142-143`, see Y07-3); source `tableOfOtherBuild` in `src/features/backup/core/export-format.ts:149`, thrown in `src/features/backup/core/restore-check-unit.ts:32-39`
+- Proof: The check is a refusal of a mismatch, so it stays. Only the separate name could go: `format` or `other-release` could carry it. I could not show that the distinction serves only older builds. A later step has to decide whether two names for "made by another build" are recognition of an old form or plain diagnosis.
+- Needs a step first: none
+
+### Y07-7 Restore notices for left-out records and missing files
+- Kind: unsure
+- What / which older thing it serves: "{count} records were left out ..." and "{count} files were missing from the zip ..." describe an incomplete zip that Restore accepts. Today's Export seems never to write one.
+- Places: `web/src/settings/restore-text.ts:75-85`, `:235-241` (`droppedLabel`, `missingFilesLabel`); the tallies in `src/features/backup/core/restore-records.ts:140` and `src/features/backup/core/restore-files.ts:87`
+- Proof so far: Today's Export fails when a named file is missing (`missingFile` thrown in `src/features/backup/core/export-items.ts`, `itemEntries` and `currentNote`, and in `src/features/backup/core/export-change-files.ts:154`; since a155b0fb, #784), while the Restore side is older (66095817, #459). The tests I read that reach a count above 0 alter the zip (`test/restore-altered-zip.test.ts` "a zip that no Export wrote", `test/restore-rows.test.ts`).
+- Why unsure: A file with a malformed key is `left-out` without a failure (`storedRead`), and I did not prove that an Export which runs during writes can never leave a record without its parent. Tolerating a damaged or hand-edited zip may also be wanted. If it goes, such a zip has to be refused instead, or the rows vanish silently.
+- Needs a step first: none known
+
+### Y07-8 Second abort check in the page reader
+- Kind: removal
+- What / which older thing it serves: `read` tests `signal.aborted` at its start, although its only caller has just tested the same signal. No older version is behind it; it is a dead second check.
+- Places: `src/targets/node/page-reader.ts:112`
+- Proof: `read` is private and called only at `:86`. Between the check at `:80` and that call stands only `takeWorker()`, which is synchronous and aborts nothing, and the body of `read` runs synchronously up to its first `await`. So the signal cannot change in between. The check at `:80` stays (it follows an `await`), and so does the one at `:88`. Today's build loses nothing. No rule in `tools/checks` mentions `aborted`.
+- Needs a step first: none
+
+### Y07-9 Notice that v1 is not released
+- Kind: unsure
+- What / which older thing it serves: Nothing older. The sentence is true today and only has to go at the release.
+- Places: `README.md:5`, `README.md:146`
+- Proof: Item 5 of `roadmap.md` already plans it ("Then take "not released" out of the landing page, the README and AGENTS.md"). Listed only so that it is not searched again; most likely not burden now.
+- Needs a step first: the release of v1.0.0
+
+## Looked old but stays
+
+- `src/features/ai/core/expected-bot-release.ts:2-3`: tag and hash of the one bot release this build expects; they match `bot/VERSION` (24) and the SHA-256 of `bot/RELEASE.sha256`. It is the current way to update the bot. The wake task around it is planned in item 3 of the roadmap and lies outside this share.
+- `test/route-auth.test.ts:17-29`: the three task routes are the current addresses the bot's script calls (`bot/scripts/threadsift.sh:38-41`), not aliases of `BOT_ADDRESSES`.
+- `test/route-auth.test.ts:68` `threadsift-now`: read by the web app for the guarded delete (`web/src/base/instance-clock.ts:7`).
+- `test/digest-placed.test.ts:167` "accepts an older catalog": a catalog that changed while a Digest was written, a current race.
+- `test/session-first-read.test.ts:81,103`: a clock that was set back and a Restore in another tab, both of the same build.
+- `web/src/settings/restore-text.ts:36-37` `cancelledKept`: reached when Items are saved after a cancelled Restore.
+- `web/src/settings/restore-text.ts:126-130` texts without a zip: a paused Restore of today's build loses its parts after a day (`unresumablePartsReleased`).
+- `web/src/settings/restore-text.ts:109-113` `unknown-table`, `unknown-column`, `missing-column`: refusals of a damaged or altered zip.
+- `test/exported-rows.ts:68` `?? null`: today's Export leaves out the empty open-work fields of an Item (`optional` in `backup-item-table.ts:32`).
+- `src/features/item/core/media-removal.ts:8` `made:codex` and position 1000: written today by `made-picture.ts`; the position also counts empty answers.
+- `web/src/store/deletions.ts` states `asleep`, `checking`, `unknown`, `too-late`: each comes from a current step in `deletion.ts`.
+- `docs/architecture/security-model.md:23` "A POST also refuses a literal private address": a check that rejects, in `src/targets/shared/network-transport.ts:37`.
+- `docs/architecture/access-owner-login-agent-tokens.md:22` "an old copy of the database file brings back the passkeys of its day": restoring a file copy of today's build does this too.
+- `README.md:85` "Settings takes no API key of an AI service": came with the removal of the API Providers (6a584e54), but tells a new reader a current limit.
+- `README.md:105` `--force` and `README.md:104` missing secret fields: behaviour of Cloudflare's dashboard today.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/test/x-oembed/long-whole-links.json
+- read: ~/.cache/threadsift-compat/src/test/digest-model.test.ts
+- read: ~/.cache/threadsift-compat/src/test/digest-placed.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/App.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/kit/PlainSelect.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/frame/SharedItem.tsx
+- read: ~/.cache/threadsift-compat/src/docs/architecture/access-owner-login-agent-tokens.md
+- read: ~/.cache/threadsift-compat/src/web/src/base/messages.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-task-answer.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/ReaderContents.tsx
+- read: ~/.cache/threadsift-compat/src/test/session-first-read.test.ts
+- read: ~/.cache/threadsift-compat/src/extension/entrypoints/capture.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/FormField.tsx
+- read: ~/.cache/threadsift-compat/src/test/route-auth.test.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-two-links.json
+- read: ~/.cache/threadsift-compat/src/test/restore-run.test.ts
+- read: ~/.cache/threadsift-compat/src/test/stepped-clock.ts
+- read: ~/.cache/threadsift-compat/src/web/src/look/LookChoices.tsx
+- read: ~/.cache/threadsift-compat/src/test/item-planner.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/setting-context.ts
+- read: ~/.cache/threadsift-compat/src/README.md
+- read: ~/.cache/threadsift-compat/src/test/x-intake-stale.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/item-view-columns.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/page-reader.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-skills-reader.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/deletions.ts
+- read: ~/.cache/threadsift-compat/src/docs/architecture/security-model.md
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/clock.ts
+- read: ~/.cache/threadsift-compat/src/test/list-copies.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/expected-bot-release.ts
+- read: ~/.cache/threadsift-compat/src/tools/system-css.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/restore-text.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/worker-ports.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/css-length.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/media-removal.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/use-near-end.ts
+- read: ~/.cache/threadsift-compat/src/test/exported-rows.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyReveal.tsx

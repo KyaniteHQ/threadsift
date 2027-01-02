@@ -1,0 +1,60 @@
+# assign2.py <raw> <out> <versions>: like assign.py, but sets aside finds whose every place lies in one known entry
+import re,glob,sys,collections,os
+rd,out,vers=sys.argv[1],sys.argv[2],sys.argv[3].split(',')
+def places(t):
+    r=[];last=None
+    for m in re.finditer(r'((?:[\w.@-]+/)*[\w.@-]+\.(?:tsx?|sql|md|sh|json|ya?ml|css|mjs|js|toml|html|jsonc))|`?:(\d+)(?:-(\d+))?|[,;] ?`?:?(\d+)(?:-(\d+))?(?=[,`; )]|$)',t):
+        if m[1]: last=m[1]; r.append((last,0,0))
+        elif last:
+            a=m[2] or m[4]; b=m[3] or m[5] or a
+            r.append((last,int(a),int(b)))
+    return r
+# entries with their CHANGE texts joined
+texts=collections.OrderedDict()
+for v in vers:
+  for f in sorted(glob.glob(v+'/T*.md')):
+    for s in re.split(r'(?m)^(?=### )',open(f).read())[1:]:
+        h=s.split('\n')[0]; ids=re.findall(r'(?:R\d+-)?T\d+-\d+',h)
+        if not ids: continue
+        ids = ids if 'CHANGE' in h else ids[:1]
+        for i in ids: texts[i]=texts.get(i,'')+s
+ent=[(i,s,places(s)) for i,s in texts.items()]
+W=[set(re.findall(r'[A-Za-z_]{6,}',s[:900])) for _,s,_ in ent]
+idx=collections.defaultdict(list); files=[set(p.split('/')[-1] for p,_,_ in pl) for _,_,pl in ent]
+for i,(_,s,pl) in enumerate(ent):
+    for p,a,b in pl:
+        if a: idx[p.split('/')[-1]].append((a,b,i))
+groups=collections.defaultdict(list); auto=[]; n=0
+for f in sorted(glob.glob(rd+'/*.md')):
+    for s in re.split(r'(?m)^(?=###? )',open(f).read())[1:]:
+        m=re.match(r'### ([A-Z]\d+-\d+)',s)
+        if not m: continue
+        n+=1
+        pm=re.search(r'(?ms)^- \**Places.*?(?=^- \**(?:Proof|Needs|What|Kind|Unsure|Commit)|\Z)',s)
+        pl=sorted(set(places(pm[0] if pm else s))); lp=[x for x in pl if x[1]]
+        cov=collections.defaultdict(set); sc=collections.Counter()
+        for k,(p,a,b) in enumerate(lp):
+            hit={}
+            for (x,y,i) in idx[p.split('/')[-1]]:
+                if x-3<=a and b<=y+3: cov[i].add(k)
+                if x-2<=b and a<=y+2: hit[i]=1/(1+(y-x)/20)
+            for i,w in hit.items(): sc[i]+=w/(len(hit)**.5)
+        words=set(re.findall(r'[A-Za-z_]{6,}',s[:900]))
+        for i in range(len(ent)): sc[i]+=len(words&W[i])/30
+        best=sc.most_common(4)
+        bare={p.split('/')[-1] for p,a,_ in pl if not a}
+        full=[i for i in cov if len(cov[i])==len(lp) and bare<=files[i] and len(words&W[i])>=4]
+        if lp and full:
+            auto.append((m[1],ent[max(full,key=lambda i:sc[i])][0],s.split('\n')[0])); continue
+        top=[i for i,_ in best]; un=set().union(*[cov[i] for i in top])
+        rest=[f"{p}:{a}"+(f"-{b}" if b!=a else '') for k,(p,a,b) in enumerate(lp) if k not in un]
+        anyk=[i for i in cov]; un2=set().union(*[cov[i] for i in anyk]) if anyk else set()
+        nowhere=[f"{p}:{a}" for k,(p,a,b) in enumerate(lp) if k not in un2]
+        th=re.search(r'T\d+',ent[best[0][0]][0])[0]
+        groups[th].append((m[1],[ent[i][0] for i in top],rest,nowhere,s))
+os.makedirs(out,exist_ok=True); tot=0
+for t,g in sorted(groups.items()):
+    txt=''.join(f"<!-- nearest known entries: {', '.join(b)}; places not in those: {', '.join(r) or 'none'}; places in no known entry at all: {', '.join(nw) or 'none'} -->\n{s.strip()}\n\n" for i,b,r,nw,s in g)
+    open(f'{out}/{t}.md','w').write(txt); tot+=len(g); print(t,len(g),len(txt)//1000,end='; ')
+open(out+'/auto-covered.tsv','w').write(''.join('\t'.join(a)+'\n' for a in auto))
+print('\nall',n,'auto',len(auto),'rest',tot)

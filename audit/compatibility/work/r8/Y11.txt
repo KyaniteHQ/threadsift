@@ -1,0 +1,157 @@
+### Y11-1 Missing Markdown node in X quotes
+- Kind: removal
+- Drop the optional node prop, optional access on node itself and both missing-node branches.
+- Places: web/src/reader/XQuote.tsx:10-12,32-34 (ElementProps, QuoteParagraph)
+- Proof: Both components enter only through web/src/reader/PostTextComponents.tsx:159-168. web/src/reader/MarkdownTree.tsx:13,94 requires the node and explicitly supplies it after all attributes. Keep ordinary paragraphs, absent children and unmatched quotes.
+- Needs a step first: none
+
+### Y11-2 Missing X scope inside QuoteParagraph
+- Kind: removal
+- The optional access on the attribution scope inside this paragraph handles a renderer combination the app never selects.
+- Places: web/src/reader/XQuote.tsx:31 (QuoteParagraph)
+- Proof: useXQuotes at line 16 returns the context only for the post. Only that truthy result selects X_COMPONENTS at web/src/reader/PostTextComponents.tsx:165-168, under web/src/reader/ReaderContent.tsx:79. QuoteBlock provides only Header. Keep nullable scope for other consumers and the initial selection.
+- Needs a step first: none
+
+### Y11-3 Missing parent after successful membership check
+- Kind: removal
+- Drop only the missing-entry fallback to postId in the loop increment.
+- Places: src/features/x/core/x-author-thread.ts:29-39 (survivingParent)
+- Proof: Line 34 returns on a missing key. The local Map at line 167 contains reply objects with required parentId (src/core/contract/x-wire.ts:76-80), and only seen changes before the lookup. Keep handling unknown parents and guarding cycles.
+- Needs a step first: none
+
+### Y11-4 Successful X response treated as refusal
+- Kind: removal
+- Drop the final api-refused alternative for an ok answer in refusalOf.
+- Places: src/features/x/core/x-api-answer.ts:81-84
+- Proof: src/features/x/core/x-check-lookup.ts:41-49 returns for ok. The other caller at src/features/x/core/x-check-wire.ts:72-81 returns for every answered 2xx. Only an answered 200 produces ok (src/features/x/core/x-api-request.ts:89-115 and x-api-answer.ts:60). Preserve real api-refused responses and the limited mapping.
+- Needs a step first: none
+
+### Y11-5 Credential failures in the X response mapper
+- Kind: removal
+- Remove the secret-missing and not-configured arms from concludedOfRefusal and narrow the transport reason type.
+- Places: src/features/x/core/x-api-answer.ts:38-41,89-94 and src/features/x/core/x-api-steps.ts:35-36
+- Proof: The callers pass either api-answer-refused (src/features/x/core/x-api-stored.ts:21) or a metered transport refusal (src/features/x/core/x-api-steps.ts:117-133). Neither x-api-request.ts:46,86-115 nor x-api-answer.ts:59-79 creates credential configuration failures. Keep the actual pre-request notes at src/features/x/core/x-reader.ts:33-34 and the Settings and check reasons.
+- Needs a step first: none
+
+### Y11-6 Terminal network mapping for an X rate limit
+- Kind: removal
+- Drop only the api-rate-limited case in concludedOfRefusal.
+- Places: src/features/x/core/x-api-answer.ts:96
+- Proof: Lines 69-75 make a 429 either out-of-credits or limited. src/features/x/core/x-api-steps.ts:122-133 finishes partial reads or queues the wait before calling this mapper. Its only other call is the unreadable answer at src/features/x/core/x-api-stored.ts:21. Keep the separate check, partial-read and verification handling.
+- Needs a step first: none
+
+### Y11-7 X refusal status sent to Settings
+- Kind: removal
+- Remove the upstream status from the save and verify response bodies only. Keep the internal transport status.
+- Places: src/features/x/core/x-api-answer.ts:41,47-49 (shared refusal shape), src/core/contract/x-api-contract.ts:163-178, src/features/x/core/x-api-token.ts:127,208-210
+- Proof: web/src/settings/use-x-token-form.ts:66-71,126-129 checks only the presence of kind on save and uses reason on refusal during verification. Save can refuse only for secret-missing and always sends null status. The usage log at src/features/x/core/x-api-usage.ts:62 actually consumes the transport status, so separate the wire shape.
+- Needs a step first: update the web client with the Instance and reload Settings tabs whose schemas require status.
+
+### Y11-8 Obsolete summary in bot test input
+- Kind: removal
+- Remove the summary supplied by the skill example to the script fixture. Keep testing the current Digest and the image distinction.
+- Places: test/bot-skills-examples.ts:44,60,73-77 (assertExamplesAccepted, intakeExample), bot/skills/threadsift/SKILL.md:121
+- Proof: intakeExample copies the raw fence, while the assertion parses it before comparison. SuppliedDigestSchema at src/core/contract/digest-schema.ts:27-31 and READABLE_TEXT at src/core/contract/digest-text.ts:37 omit summary, so parsing silently strips it. Roadmap item 3 at roadmap.md:27 identifies the retired field. Removing the field in the fence fixes the fixture without deleting either helper.
+- Needs a step first: coordinate the skill update with the owner's bot release. No stored Digest conversion is needed for this fixture.
+
+### Y11-9 Unused sample sequence index
+- Kind: removal
+- Drop the callback's second parameter and forwarding of the reduce index.
+- Places: tools/sample-instance/sequence.ts:3,5
+- Proof: All callbacks take one argument, at tools/sample-instance/seed.ts:42,59,114,118, tools/sample-instance/hard-items.ts:86, tools/sample-instance/seed-highlights.ts:22, tools/screenshots/shoot.ts:235,249 and tools/readme-images/render.ts:28,31. Keep serial execution.
+- Needs a step first: none
+
+### Y11-10 Empty source for a missing mutation target
+- Kind: removal
+- Drop the empty-string substitute for a missing path in withLosses.
+- Places: test/check-writes-guards.test.ts:42-51
+- Proof: The test copies the same TEXTS map that supplied every mutation target at lines 10-18. tools/checks/writes/source-model.ts:222-239 builds modules from those keys. The copy only replaces entries. A missing key would be a broken test invariant.
+- Needs a step first: none
+
+### Y11-11 Non-call in the set of batch calls
+- Kind: removal
+- The non-CallExpression arm of the doors mapping is unreachable.
+- Places: test/check-writes-guards.test.ts:18,97-100
+- Proof: tools/checks/writes/source-model.ts:227-240 indexes nodes by their own type. Independently, tools/checks/writes/source-writes.ts:765-766 returns null for every non-call before the filter passes. Keep handling a callee that functionOf cannot resolve. Use type narrowing that preserves the call type.
+- Needs a step first: none
+
+### Y11-12 Missing table argument in a recognized write
+- Kind: removal
+- Drop the table === undefined alternative from conditionsPastTheKey.
+- Places: test/check-writes-guards.test.ts:118-120
+- Proof: tools/checks/writes/source-writes.ts:532-598 creates a write only with exactly one argument and stores that call as node. Wrapper and builder paths retain the original node. An unresolved table or missing key still warrants the separate key check.
+- Needs a step first: none
+
+### Y11-13 Null revision value after isRaised
+- Kind: removal
+- Drop the empty-list path for null after filtering to raised revisions.
+- Places: test/check-writes-guards.test.ts:145-147
+- Proof: tools/checks/writes/source-writes.ts:470-472 explicitly requires a non-null value for isRaised. No mutation intervenes. Preserve that check in the predicate and carry the narrowed type forward.
+- Needs a step first: none
+
+### Y11-14 Empty coordinates in the passkey fixture
+- Kind: removal
+- Drop the two empty-string defaults for x and y.
+- Places: test/passkey-device.ts:35-44
+- Proof: The fixture creates a P-256 EC public key itself and exports that key as JWK. Both coordinates are required for this key, and the fixture already encodes two fixed 32-byte lengths. Missing coordinates should fail fixture setup instead of emitting a malformed key. Keep the zero counter, which models a real device.
+- Needs a step first: none
+
+### Y11-15 Singular show-more label for a folded code block
+- Kind: unsure
+- The “Show 1 line” variant seems unreachable with the shipped styles.
+- Places: web/src/reader/reader-text.ts:181,233-235 and web/src/reader/CodeBlock.tsx:56-59,74-76
+- Proof: web/src/reader/fold.ts:5-18 measures more than 14 lines of height (design/system/tokens.css:57), and web/src/reader/post-text.css:129-133 prevents wrapping. The label counts LF characters instead. I did not establish that browser rendering of unusual line separators or text scaling can never exceed that height with zero LFs. Keep the separate one-line code name for horizontal scrolling.
+- Needs a step first: confirm the rendering invariant across supported browsers before removing the singular label.
+
+## Looked old but stays
+- web/src/look/look-api.ts:21 — A current save can cache a choice even if the queue cannot store it or send it. On reload firstRead initializes a missing server key without clobbering another device's choice (web/src/look/use-settings.ts:119-123 and web/src/look/look-queue.ts:187-204,225-236).
+- src/features/paste/core/page-save.ts:68-73 — Even after 8e9fe1cb, a query such as `?t=1&??v=abc` on m.youtube.com/watch can leave `??v=abc` after the first normalization. Reprocessing that key exposes the video ID because assigning a query strips one leading question mark (src/core/contract/share-addresses.ts:43-60). Keep the stored-key lookup and size check. The independent SQL guard checks a saved original link (src/features/paste/core/item-held.ts:22-27).
+- src/features/source/core/thread-parse.ts:22-27 — X API data carries author IDs, while current bot and paste inputs omit them (src/features/x/core/x-api-map.ts:178,204 and src/core/contract/x-wire.ts:103-133).
+- src/core/contract/x-reader-wire.ts:5-6 — Missing profiles produce null and quotes can still have positions. The Reader uses both fields (src/features/item/core/x-reader-columns.ts:9-18 and web/src/reader/ReaderContent.tsx:36-43).
+- web/src/reader/reader-text.ts:77-94 — A supplied Digest can lack a read count (src/features/digest/core/digest-publish.ts:112). A new fetch can leave a Digest from earlier text (src/core/contract/comment-view.ts:85-91).
+- src/features/backup/core/export-record-line.ts:31-62 — Open jobs and pending page captures are current optional data (src/features/backup/core/export-records.ts:22-26). Keep checks refusing unrestorable records.
+- test-worker/migrate.test.ts:6-20 — Concurrent first requests still need to apply a single baseline exactly once. No migration names are pinned.
+- src/targets/node/cli-capture.ts:17 — Codex can cap stdout without keeping it (src/targets/node/codex-cli.ts:115), while stderr is retained (src/targets/node/cli-process.ts:85).
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/check-writes-guards.test.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/one-at-a-time.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/XQuote.tsx
+- read ~/.cache/threadsift-compat/src/src/features/access/core/passkeys.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-reader-wire.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/publish-sequence.ts
+- read ~/.cache/threadsift-compat/src/SOURCE_CODE_REVIEW.md
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/seed.ts
+- read ~/.cache/threadsift-compat/src/test/passkey-device.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/failure-log.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/thread-parse.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/look-api.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/sequence.ts
+- read ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsMain.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/filter-counts-contract.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-author-thread.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/reader-text.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/page-save.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/use-hidden-result.ts
+- read ~/.cache/threadsift-compat/src/test/stored-state-rules.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/GithubSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/LoadComments.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/settings.css
+- read ~/.cache/threadsift-compat/src/test/grok-bot-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/sql-list-types.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/Command.tsx
+- read ~/.cache/threadsift-compat/src/test/fetchers/flaky.mts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-task.ts
+- read ~/.cache/threadsift-compat/src/extension/wxt.config.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/token-kinds.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-fetch.ts
+- read ~/.cache/threadsift-compat/src/test/own-host-name.ts
+- read ~/.cache/threadsift-compat/src/.github/workflows/check.yml
+- read ~/.cache/threadsift-compat/src/test-worker/migrate.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-answer.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/CodeBlock.tsx
+- read ~/.cache/threadsift-compat/src/src/features/backup/http/daily-copy-route.ts
+- read ~/.cache/threadsift-compat/src/test/bot-skills-examples.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/Screen.tsx
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-line.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/cli-capture.ts

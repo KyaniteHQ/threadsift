@@ -1,0 +1,18 @@
+# T22, hunt round 4
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked against the code at d87f10a4.
+
+## Covered
+- P26-4 -> T22-2 (the press guard on the clock: T22-3)
+- P27-3 -> T22-4 (the inner `.catch(null)`, `route-state.ts:94`, and the change of `test/route-history.ts:36-37` in `v2/T22.md`) and T22-7 (`returnAddress` stays, so its import at `test/address.test.ts:6` and the rows `test/route-state.test.ts:27-28` stay too). The argument that only the same origin can write `history.state` is already answered in T22-7: it refuses any address that is not a page, and names no old form.
+- P28-2 -> T22-2 and T22-3
+- P28-7 -> T22-6 (the raw "unsure" is settled there. `guarded-delete-route.ts:81-83` is in the entry; the `case "gone"` at `:82` stays and answers 204)
+- P29-2 -> T22-2 and T22-3
+- Q3-6 -> T22-4 (the condition is at `route-state.ts:94`, not `:103`. `.nullable()` on `at` stays, for the type of the outer default)
+
+## Changes to known entries
+None.
+
+## New entries
+None.

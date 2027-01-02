@@ -1,0 +1,16 @@
+<!-- nearest known entries: T18-3, T18-1, R5-T29-101, R6-T02-3; places not in those: none; places in no known entry at all: none -->
+### Q14-29 Unused contract types
+- Kind: removal
+- Delete these three type aliases. Keep response schemas and the separate web component.
+- Places: `src/core/contract/highlights-page-wire.ts:29` HighlightsPage, `src/core/contract/import-contract.ts:72` ImportState, `src/core/contract/item-route-wire.ts:52` ItemList
+- Proof: Removing their export modifiers produced exactly three unused declarations in the root TypeScript project. Deleting the aliases passed both project checks.
+- Needs a step first: none
+
+<!-- nearest known entries: T18-4, T19-1, R2-T10-8, T18-2; places not in those: test/bot-bookmark-sync.test.ts:27; places in no known entry at all: test/bot-bookmark-sync.test.ts:27 -->
+### Y22-3 Bookmark tests depend on two aliases
+- Kind: removal
+- Retarget the test helper’s item lookup and the script’s batch request. Keep all three scenarios.
+- Places: test/bot-bookmark-sync.test.ts:27–31,37–43,47–64
+- Proof: idOf and removeItem use the old GET via test/bot-bookmark-sync-harness.ts:28–32, and bookmarkPages and direct bookmarks-send use bot/scripts/threadsift.sh:37. The marker calls are separate and current.
+- Needs a step first: Coordinate with Y22-2.
+

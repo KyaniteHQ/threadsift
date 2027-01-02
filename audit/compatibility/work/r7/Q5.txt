@@ -1,0 +1,250 @@
+### Q5-1 Nine migrations for one installation
+- Kind: removal
+- Replace the chain and its intermediate schema, conversions and run cleanups with one baseline. Keep the migration runners and the final schema's live triggers, virtual tables and seeds.
+- Places: migrations/0000_library.sql:1 through migrations/0008_highlight_note.sql:11, migrations/meta/_journal.json:1, roadmap.md:7, docs/architecture/database-and-search.md:34, test/migration-fixtures.ts:11, test/one-digest-migration.test.ts:22, test/tidy-migration.test.ts:22, test/change-scope-migration.test.ts:27, test/highlight-note-migration.test.ts:34.
+- Proof: A fresh replay creates then drops old features, rebuilds jobs twice and increments a newly seeded AI revision for an upgrade (migrations/0002_one_digest.sql:95). Only ai_settings_revision and database_identity have application seed rows at the end. Regenerate the journal and single snapshot. Retire the earlier-schema fixtures and conversion assertions, keeping clean-install, guard and recovery coverage.
+- Needs a step first: Obtain owner approval, back up each database and its files, stop writes and workers, resolve active Restores and finish or retire Exports and their jobs. Convert populated copies once with all data-preserving steps still needed, check foreign keys, sequences, files, search and saved content, then align each ledger with the new baseline. Use a distinct name so old zips fail the migration check. Prove a fresh Export restores before retiring earlier backups (src/features/backup/core/export-format.ts:161).
+
+### Q5-2 Reading progress
+- Kind: removal
+- Remove items.reading_progress, both items_reading_progress_check and items_read_at_end_check, and the unused bounds and custom type. Keep opened.
+- Places: migrations/0000_library.sql:48,55, src/core/schema/item-tables.ts:19,30,54,65, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, tools/checks/writes/derived-rows.ts:320, test/restore-row-rules.test.ts:28, docs/architecture/database-and-search.md:38.
+- Proof: migrations/0002_one_digest.sql:210–212 converts non-null progress to opened and clears progress. New Items start unopened, opening sets only opened (src/features/item/core/item-insert.ts:26, src/features/item/core/item-opened.ts:27). Export omits progress and Restore supplies null.
+- Needs a step first: Verify the conversion on every copy. Build the new baseline separately and copy dependents safely since dropping a populated items table cascades.
+
+### Q5-3 Reddit in the comment source CHECK
+- Kind: removal
+- Narrow thread_comments_source_check to X. Keep the source column and composite foreign key.
+- Places: migrations/0000_library.sql:744, src/core/schema/thread-tables.ts:41,63, docs/architecture/database-and-search.md:38.
+- Proof: The thread source enum is X alone (src/core/contract/item-contract.ts:14). Restore also validates it through src/features/backup/core/restore-cells.ts:46–58. Reddit still supplies Item metadata, but never these rows. The new CHECK rejects Reddit comments directly.
+- Needs a step first: Check for unconverted Reddit data and preserve owner content before applying the one-time conversion in migrations/0002_one_digest.sql:149–161. Verify no such comment rows remain.
+
+### Q5-4 Empty From comments default
+- Kind: removal
+- Drop DEFAULT '[]' from digests.from_comments, keeping the required array and validation.
+- Places: migrations/0002_one_digest.sql:206, src/core/schema/digest-tables.ts:36–38, test/topic-fixtures.ts:18, test/digest-placed.test.ts:28, test/tidying.test.ts:133, test/tidy-opening.test.ts:33, test/x-posts.test.ts:350.
+- Proof: The ALTER supplied old rows. The current write requires the full selected shape (src/features/digest/core/digest-writes.ts:16,29), including fitted lines or the explicit empty caller list (src/features/digest/core/digest-publish.ts:76,108). Restore requires the field (src/features/backup/core/backup-tables.ts:90, src/features/backup/core/restore-registry.ts:207). NOT NULL will reject omissions.
+- Needs a step first: Materialize [] for older rows lacking the column and supply it in fixtures that omit it.
+
+### Q5-5 Provider deletion revision
+- Kind: removal
+- Remove settings_revision_delete only.
+- Places: migrations/0002_one_digest.sql:81, migrations/0000_library.sql:1455.
+- Proof: The sole settings writer upserts the singleton (src/features/ai/core/provider-row.ts:49). Disconnecting the Bot deletes grok_bot_settings (src/features/ai/core/grok-bot-settings.ts:164). No parent cascade or Restore table deletes settings. Insert and update still invalidate late decisions.
+- Needs a step first: none
+
+### Q5-6 Export triggers on updates with no writer
+- Kind: removal
+- Remove library_changes_*_update for topics, tags, digest_x_posts, item_aliases, item_tags, pending_pages, related_items and supplied_digests.
+- Places: migrations/0000_library.sql:946,1012,1057,1181,1227,1383,1422,1472, src/features/backup/core/library-change-triggers.ts:80–96, test/library-change-triggers.test.ts:65.
+- Proof: Names and aliases insert or ignore (src/features/catalog/core/catalog-names.ts:42, src/features/paste/core/short-link-aliases.ts:53). The others insert or delete, including replacements (src/features/item/core/x-post-rows.ts:41,82,98, src/core/digest-state/item-tags.ts:26, src/features/item/core/captured-page.ts:89,102,116, src/features/related/core/related-write.ts:20, src/core/digest-state/supplied-digest.ts:80,98). Restore inserts with conflict-ignore (src/features/backup/core/restore-rows.ts:98). No FK updates these tables.
+- Needs a step first: none
+
+### Q5-7 Revision triggers on replaced links
+- Kind: removal
+- Remove item_revisions_item_tags_update and item_revisions_related_items_update.
+- Places: migrations/0000_library.sql:1243,1435, src/features/item/core/item-revision-triggers.ts:30–31, test/library-change-triggers.test.ts:150.
+- Proof: Both relationships are deleted and reinserted (src/core/digest-state/item-tags.ts:26–30, src/features/related/core/related-write.ts:20–21). Keep both of those events, including related_id cascades that affect a surviving Item.
+- Needs a step first: none
+
+### Q5-8 Export deletions possible only during Restore undo
+- Kind: removal
+- Remove library_changes_*_delete for topics, tags, imports and bookmark_window.
+- Places: migrations/0000_library.sql:951,1017,1172,991, src/features/backup/core/library-change-triggers.ts:94–99.
+- Proof: These parent or independent rows have no incoming delete cascade. Only the generic undo deletes them (src/features/backup/core/restore-undo.ts:19,59). Start ends running Exports (src/features/backup/core/restore-start-clearing.ts:19) and the Restore hold blocks a new Export and Daily copy (src/features/backup/core/export-start.ts:24, src/features/backup/core/daily-copy.ts:87, src/core/library-hold/restore-hold.ts:20). The trigger condition cannot hold.
+- Needs a step first: none
+
+### Q5-9 Old-key logging for fixed keys
+- Kind: removal
+- Omit the OLD row log on updates to items, bookmark_window, digests, github_repos, highlights, imports, media, notes, waiting_links, x_authors and x_posts. This includes the separate OLD item_id touch for digests, highlights and media.
+- Places: src/features/backup/core/library-change-triggers.ts:47–58, migrations/0000_library.sql:960,986,1026,1083,1109,1167,1312,1341,1590,1603, migrations/0004_waiting_links.sql:24.
+- Proof: Current updates and conflict handlers preserve row keys and ownership. Even correcting a waiting URL deletes the old row (src/core/waiting-links/waiting-rows.ts:85–94), media refresh matches the same Item and URL (src/features/item/core/media-writes.ts:70), X withdrawal edits spans (src/features/item/core/thread-removal.ts:64), and the author FK only clears picture_media_id. Keep NEW logs, changed file keys and both thread generation moves (same file:31–33).
+- Needs a step first: none
+
+### Q5-10 Revision trigger inputs that never change
+- Kind: removal
+- The items UPDATE OF list includes id, normalized_url, original_url, saved_at and added_by_token. The revision updates also consider two different owner ids for one row.
+- Places: migrations/0000_library.sql:974,1043,1096,1125,1329,1354, migrations/0002_one_digest.sql:196, src/features/item/core/item-revision-triggers.ts:14,75–94.
+- Proof: These five fields are assigned at insertion (src/features/item/core/item-insert.ts:26–34). Fetch can change source and kind (src/features/item/core/settle.ts:46–54), but no update changes the five or transfers a Digest, repository, Highlight, media, Note or thread between Items. For update events one owner suffices, including the linked Digest revision. Keep OLD for deletes.
+- Needs a step first: none
+
+### Q5-11 Unwritten undo and direct cancellation after undo failure
+- Kind: removal
+- Remove the cancel-failed to cancelled shortcut, its membership in cancelUnwritten and the unwritten undo fallback. Keep retry through cancelling.
+- Places: migrations/0000_library.sql:1209, src/features/backup/core/restore-lifecycle.ts:16,27–30,176–192, src/features/backup/core/restore-undo.ts:48, test/restore-lifecycle.test.ts:51,74.
+- Proof: Only wrote = 1 can enter cancelling. Only cancelling reaches cancel-failed. No live writer resets wrote (src/features/backup/core/restore-lifecycle.ts:228). The shortcut requires zero. Keep cancellation before writing from running, paused and failed and keep the transition guard rejecting invalid moves.
+- Needs a step first: Resolve any older unfinished or failed undo and verify no cancelling or cancel-failed row has wrote = 0.
+
+### Q5-12 Duplicate Item deletion from job cascade
+- Kind: removal
+- Remove library_changes_jobs_delete while retaining job creation and open/closed transitions.
+- Places: migrations/0006_tidy.sql:54, migrations/0000_library.sql:966, src/features/backup/core/library-changes.ts:107, src/features/backup/core/export-pages.ts:137.
+- Proof: Jobs close by state change, with no direct job DELETE. Only an Item cascade deletes a job with non-null item_id. With foreign keys on, deleting Item 1 with one queued Digest job during a running Export produced two consecutive identical items [1] entries. Export groups by key and takes the last sequence. The Item trigger already records that deletion in the same statement.
+- Needs a step first: none
+
+### Q5-13 Revision bumps on deleting a Note or repository row
+- Kind: unsure
+- item_revisions_notes_delete and item_revisions_github_repos_delete appear to have no surviving revision consumer.
+- Places: migrations/0000_library.sql:1100,1358, src/features/item/core/item-revision-triggers.ts:28,35.
+- Proof: Clearing a Note upserts its body and revision (src/features/item/core/notes.ts:46–52), and repository refresh upserts (src/features/item/core/repositories.ts:28). An Item cascade also drops the revision. During staged Restore undo the two rows can disappear before their Item (src/features/backup/core/restore-undo.ts:19–26,59). Confirm no read can expose a usable revision in that interval before pruning these events. Keep Export DELETE logs for both.
+- Needs a step first: Check interleaved reads during a running or failed undo.
+
+## Looked old but stays
+
+- items_id_source enforces the composite parent identity even with X as the only thread source. Reddit post and comment Item kinds and community still serve metadata (src/features/reddit/core/oembed-details.ts:52).
+- A missing X reply can still create a more node (src/features/x/core/x-thread.ts:142–152, src/features/source/core/thread-parse.ts:76–81).
+- X post and user counters feed yesterday’s usage comparison (src/features/x/core/x-api-usage.ts:58–66).
+- The language seed needs English when no preference exists. The original seed omits language (migrations/0000_library.sql:1612). Keep its default if the baseline seed does too.
+- Search write protection and Restore transition guards reject invalid writes. The interrupted Digest marker is current Restore behavior (src/features/backup/core/restore-rewrites.ts:55).
+- Bot version and skill reports, refusal and release wake support ordinary updates and a partially installed release (src/features/ai/core/bot-install.ts:24–47, src/features/ai/core/bot-release-wake.ts:26).
+- Keep d1_migrations outside the baseline. Its unique name detects concurrent application, the timestamp default feeds deploy checks and the row id follows the shared ledger format (src/targets/worker/migrate.ts:22–46, src/targets/node/database.ts:49–70, tools/live-deploy.sh:74).
+
+## Covered
+
+Replayed 0000 through 0008 in filename order from d87f10a4efd9d31225bddd3fbb5e70bf36aca144 in private in-memory SQLite 3.54.1 with foreign keys on. integrity_check returned ok and foreign_key_check returned no rows. sqlite_schema and pragma_table_info gave 63 tables including virtual and engine tables, 348 visible columns, 28 defaults, 80 CHECKs, 62 indexes and 102 triggers. No live data or D1 execution. Static writer searches included generic Restore, FK actions and conflict handlers. Initial path guesses for restore-thread-cells, copy-start and catalog undo missed. Resolved through restore-cells, daily-copy and tidying-rows respectively. Plans below use equivalent predicates on the fresh schema, not captured production plans.
+
+
+### Table and field inventory
+
+Each row groups columns by their live feature. Values after = initialize omitted fields. The CHECKs named in each row enforce that feature’s allowed values and combinations, subject to the exceptions above. Singletons enforce id 1. X check failures cover budget, timeout, job conflict or failure, upload and download refusal or expiry, unreadable results, credentials, configuration and API errors (src/features/x/core/x-check-step.ts:32, src/features/x/core/x-api-answer.ts:1). Digest failures map Provider refusals, text limits, empty or unreadable input, exhausted work and interrupted Restore work (src/core/contract/digest-failure.ts:6, src/core/digest-state/digest-marker.ts:42).
+
+| Table | Columns and defaults | Feature | CHECK names |
+|---|---|---|---|
+| agent_tokens | id, name, digest, created_at, last_used_at, scopes, daily_budget | Agent authentication, labels, list order, last use, permissions and daily additions | — |
+| ai_settings_revision | id, revision, language='en' | Singleton concurrency fence and reading language for Provider settings | ai_settings_language_check, ai_settings_revision_is_one_row, ai_settings_revision_not_negative |
+| ai_tasks | id, kind, inputs, input_revision, executor, deadline, state, result, refusal, status, item_id, callback_hash, job_id, context, sent_at, answered_at, answer_refusals=0, purpose, release | AI request input and version, executor deadline, task lifecycle and answer or refusal status, Item and job ownership, callback authentication, context, send and answer timing, refusal cap and work, verification or release wake routing | ai_tasks_purpose_check |
+| bookmark_window | id, pages, updated_at | Singleton bookmark import page boundaries, bounded numeric page syntax and optimistic timestamp | bookmark_window_is_one_row, bookmark_window_pages |
+| database_identity | id, value | Singleton library identity for stale-tab and Restore guards | database_identity_is_one_row |
+| digest_x_posts | item_id, id | X withdrawal lookup for posts used by a Digest | — |
+| digests | id, item_id, title, key_points, comments_read, generation, created_at, from_comments='[]' | Reader title, validated Key points and From comments arrays, coverage count, generation visibility and tidying age. See Q5-4 | digests_from_comments_check, digests_key_points_check |
+| exports | id, state, created_at, finished_at, stream='', cursor=0, entries=0, data_bytes=0, dir_bytes=0, tail_bytes=0, parts=0, tally, failure, updated_at, changes_from, copy_url, copy_layout, copy_state | Export and Daily copy lifecycle and expiry, resumable stream and ZIP counts and offsets, record tally, failure, change floor and destination, layout and remote retention states | exports_copy_check, exports_values_check |
+| file_cleaning | id, cursor, object_cursor, mapping_cursor | Singleton sweep progress across files, objects and mappings | file_cleaning_is_one_row |
+| github_cooldown | id, until | Singleton GitHub request backoff | github_cooldown_is_one_row |
+| github_repos | item_id, description, stars, language, license, topics, pushed_at | Repository description, statistics, language, license, Topics and last push in Item details | — |
+| github_settings | id, sealed_token | Singleton GitHub credential | github_settings_is_one_row |
+| grok_bot_settings | id, webhook_url, sealed_key, updated_at | Singleton webhook authentication and release wake retry after settings change | grok_bot_settings_is_one_row |
+| guards | ok | Atomic batch refusal via distinct write, Restore, outcome and budget failures | guards_write, guards_restore, guards_outcome, guards_budget |
+| highlights | id, item_id, comment_id, exact, prefix, suffix, hint, created_at, status, start, note, note_revision=0 | Quote identity, anchor context and hint, creation order, attached offset or lost status and revisioned note | highlights_start_when_attached |
+| imports | name, cursor, updated_at | Named import position and stale-write timestamp | — |
+| instance_look | key, value | Named Instance appearance preferences | — |
+| item_aliases | normalized_url, address, item_id | Short-link deduplication and original address lookup | — |
+| item_file_objects | id, restore_id, key, published, absent | Validated physical copy id and logical path, Restore ownership, publish flag and absence marker for file reads and cleanup | item_file_objects_id, item_file_objects_key, item_file_objects_published, item_file_objects_absent |
+| item_revisions | item_id, revision=0 | Item change guard for deletion and corrections | — |
+| item_tags | item_id, tag_id | Ordered Item filing and Tag filters | — |
+| items | id, source, kind, normalized_url, original_url, saved_at, title, author, community, post_text, post_text_key, posted_at, fetched_at, topic_id, generation=0, reason, fetch_result, x_note, added_by_token, reading_progress, opened=false, digest_marker | Link identity and source classification, save and posting order, metadata, inline or file text, fetch age, Topic, refresh generation, retry reasons and outcome, X notices, token budget, opened flag and Digest failure or interruption. See Q5-2 | items_reading_progress_check, items_digest_marker_check, items_post_text_check, items_reason_check, items_read_at_end_check, items_source_kind_check |
+| jobs | id, kind, item_id, export_id, restore_id, address, state, attempts, stale_requeues, attempt_generation, next_attempt_at, claim_expires, wait_reason, attempt_supplied | Fetch, Digest, X verification, related selection, tidy, Export and Restore queue subjects, intake address, queued/running/done claims, retry counts, generation and supplied Digest fences, schedule, expiry and wait conditions | jobs_attempt_supplied_check, jobs_values_check, jobs_subject_check, jobs_address_check |
+| library_changes | seq, table_name, row_key | Ordered Export change passes by table and encoded row key | — |
+| media | id, item_id, role, source_url, position, alt, width, height, outcome, file_key, content_type, size | Photos and author pictures, owner and source deduplication, order, alternative text and dimensions, outcome and complete stored file metadata | media_role_check, media_stored_has_file |
+| notes | item_id, body, revision, updated_at | Item Note text or deletion tombstone, optimistic revision and Highlights page order | — |
+| owner | id, key_digest | Singleton owner authentication | owner_is_one_row |
+| passkeys | id, credential_id, public_key, counter, origin, name, created_at | Credential lookup, signature verification, replay counter, origin binding and owner credential list | — |
+| pending_owner_keys | flow, key_digest, proof_digest, revoke_tokens | Setup, reset and change confirmation by key and proof digest with reset-only token revocation | pending_owner_key_flow, pending_owner_key_revoke |
+| pending_pages | item_id, address, page | Extension capture address and payload awaiting fetch | — |
+| related_items | item_id, related_id, position, reason | Distinct directed suggestions, five ordered slots and nonempty explanation | related_items_distinct, related_items_position_range, related_items_reason |
+| restore_changes | table_name, row_key, pass | Last winning Restore pass per table and key | — |
+| restores | id, state, phase='upload', cursor='{}', restored='{}', dropped='{}', wrote=false, bytes, parts, failure, created_at, updated_at, part_manifest, parts_released=false | Upload, running, pause, cancellation, undo failure and terminal states, resume phase and cursor, imported and dropped counts, library hold, upload bounds, failure, age, chosen parts and release tracking. See Q5-11 | restores_values_check, restores_wrote_check, restores_failure_check, restores_phase_check |
+| scheduled_runs | task, last_run_at | Task-specific periodic claim time | — |
+| search_parts | id, item_id, kind, body, highlight_id, folded | Search result ownership, field weighting, original snippet, Highlight match and folded index text | — |
+| search_vocab | term, doc, cnt | FTS5 vocabulary for spelling alternatives, including engine-provided document and occurrence counts | — |
+| search_words | folded | External-content folded full-text search | — |
+| search_words_config | k, v | FTS5 internal configuration | — |
+| search_words_data | id, block | FTS5 internal index blocks | — |
+| search_words_docsize | id, sz | FTS5 document lengths for ranking | — |
+| search_words_idx | segid, term, pgno | FTS5 segment lookup | — |
+| sessions | digest, expires_at | Sign-in session lookup and expiration | — |
+| settings | id, provider, model, effort, cli_choice | Singleton Claude Code, Codex or Grok Bot choice, recommended, CLI defaults or nonempty custom model or effort, with incompatible columns excluded | settings_is_one_row, settings_provider_check, settings_cli_columns, settings_bot_columns, settings_no_empty_text |
+| spent_passkey_challenges | digest, ends_at | One-use WebAuthn challenge and expiration cleanup | — |
+| spent_reset_codes | digest | One-use owner reset proof | — |
+| sqlite_sequence | name, seq | SQLite AUTOINCREMENT high-water marks and Restore id preservation | — |
+| supplied_digests | id, item_id, title, topic, tags, key_points, kept_comments | Pending caller Digest identity, title, Topic and validated Tags, Key points and Kept comment lists | supplied_digests_lists_check |
+| tags | id, key, name | Canonical Tag lookup and original display name | — |
+| thread_comments | item_id, source, generation, position, id, parent_id, depth, kind, author, body, score, posted_at, eligible, kept, by_author | X reply generation, order, tree position, comment or more marker, author and filtered body, ranking score, time, eligibility, Digest selection and author flag. See Q5-3 | thread_comments_source_check |
+| threads | item_id, source, generation, reported | X thread identity, generation and reported reply count | threads_source_check |
+| threadsift_bot | id, auto_install=true, version, skill_version, refused, reported_at, token_id | Singleton automatic update preference, paired script and skill report, refused release, report time and authorized reporting token | threadsift_bot_is_one_row, threadsift_bot_reported |
+| tidied_items | tidying_id, item_id, digest_id, topic_id, tag_ids, title | Undo snapshot and Digest identity guard for prior Topic, ordered Tags and title | — |
+| tidyings | id, at, steps, undone_at, caller | Tidying history, time and expiry, validated action object, undo and agent versus automatic origin | tidyings_steps_check |
+| topics | id, key, name | Canonical Topic lookup and original display name | — |
+| waiting_links | normalized_url, typed_url, state, day_started_at, last_tried_at, next_try_at, claim, added_by_token | Waiting link identity and typed URL, unopened and unreached retries versus no-host, not-found and refused stops, retry window, timestamps, claim and agent budget | waiting_links_state_check |
+| x_api_item_spend | item_id, day, micros | Nonnegative per-Item UTC day spend and read cap | x_api_item_spend_micros |
+| x_api_settings | id, sealed_token, item_limit_micros=1000000, day_limit_micros=3000000, check_limit_micros=5000000 | Singleton sealed credential and Item, daily and check spending limits | x_api_settings_is_one_row, x_api_settings_limits |
+| x_api_spend | day, micros=0, posts=0, users=0, check_micros=0 | Daily reading and check reservations, post and user reconciliation | x_api_spend_counts |
+| x_authors | item_id, handle, display_name, picture_media_id | Item-specific handle and profile display, linked picture | — |
+| x_checks | id, trigger, run, state, job_id, job_name, started_at, touched_at, ended_at, slice, bound, ids, looked, removed, refreshed, cursor, downloaded_at, attempts, reserved_micros, reserved_day, balance_micros, reason | Scheduled and manual singleton slots, run ownership, claim, batch identity, activity and completion times, all or old/recent split, result counts, manual cursor, download cutoff, retry cap, reservation day and amount, balance and failure reason | x_checks_id, x_checks_trigger, x_checks_job_name, x_checks_state, x_checks_slice, x_checks_reason, x_checks_claimed, x_checks_running, x_checks_ended, x_checks_failed, x_checks_manual, x_checks_trigger_columns, x_checks_counts, x_checks_reservation |
+| x_posts | item_id, id, role, position, author, posted_at, start, length | Root, quote and follow-up identity, display order, author, date and text spans for extraction and withdrawal | x_posts_role_check, x_posts_span |
+| x_settings | id, reader | Singleton automatic, Bot or paid X reader selection | x_settings_is_one_row, x_settings_reader |
+| x_verifications | item_id, revision, thread, digest, judged | Item revision and resumable X verification input, supplied Digest and judgments | — |
+
+### Index inventory
+
+EXPLAIN QUERY PLAN showed these accesses without forcing an index. The two date scans used a joined UNION ALL ordered by date, kind and id as in src/features/item/core/highlights-page.ts:116–129. The cascade and reference probes used DELETE plans with foreign keys on.
+
+| Index | Access or enforced rule |
+|---|---|
+| agent_tokens_digest_unique | Unique agent_tokens (digest) |
+| ai_tasks_executor_state | SEARCH executor and state for Bot capacity |
+| ai_tasks_item | SEARCH item_id for Item cascade |
+| ai_tasks_job | SEARCH job_id for last refusal and task closure |
+| digests_item | Unique digests (item_id) |
+| exports_one_live | Unique exports (copy_url is null) WHERE exports.state in ('running', 'ready') |
+| exports_state | SEARCH state for running Export trigger condition |
+| highlights_created_at | SCAN by Highlight date |
+| highlights_item | SEARCH item_id for Item cascade |
+| item_aliases_item | SEARCH item_id for Item cascade |
+| item_file_objects_copies | SEARCH logical key range for copies |
+| item_file_objects_current | Unique item_file_objects (restore_id,key) WHERE item_file_objects.published = 1 |
+| item_file_objects_run | SEARCH restore_id for undo and FK |
+| item_tags_item_tag | Unique item_tags (item_id,tag_id) |
+| item_tags_tag | SEARCH Tag references |
+| items_id_source | Unique items (id,source) for both thread foreign keys |
+| items_normalized_url_unique | Unique items (normalized_url) |
+| items_post_text_key | SEARCH file reference before cleanup |
+| items_posted_at_id | SCAN posted order and id |
+| items_saved_at_id | SCAN saved order and id |
+| items_topic | SEARCH Topic references |
+| jobs_by_item | SEARCH item_id for Item cascade |
+| jobs_one_open_per_item_kind | Unique jobs (item_id,kind) WHERE jobs.state <> 'done' and jobs.item_id is not null |
+| jobs_state_next_attempt | SEARCH state and due range |
+| library_changes_table_seq | SEARCH table and sequence interval |
+| media_file_key | Unique media (file_key) |
+| media_item_source | Unique media (item_id,source_url) |
+| notes_updated_at | SCAN by Note date |
+| passkeys_credential_id_unique | Unique passkeys (credential_id) |
+| pending_owner_keys_key_digest_unique | Unique pending_owner_keys (key_digest) |
+| related_items_position | Unique related_items (item_id,position) |
+| related_items_related | SEARCH reverse Item cascade |
+| restores_one_open | Unique restores (1) WHERE restores.state in ('uploading', 'running', 'paused', 'cancelling', 'cancel-failed') |
+| search_parts_highlight | Unique search_parts (highlight_id) |
+| search_parts_item | SEARCH item_id for Item cascade |
+| sqlite_autoindex_digest_x_posts_1 | Primary key of digest_x_posts (item_id, id) |
+| sqlite_autoindex_imports_1 | Primary key of imports (name) |
+| sqlite_autoindex_instance_look_1 | Primary key of instance_look (key) |
+| sqlite_autoindex_item_aliases_1 | Primary key of item_aliases (normalized_url) |
+| sqlite_autoindex_item_file_objects_1 | Primary key of item_file_objects (id) |
+| sqlite_autoindex_pending_owner_keys_1 | Primary key of pending_owner_keys (flow) |
+| sqlite_autoindex_related_items_1 | Primary key of related_items (item_id, related_id) |
+| sqlite_autoindex_restore_changes_1 | Primary key of restore_changes (table_name, row_key) |
+| sqlite_autoindex_scheduled_runs_1 | Primary key of scheduled_runs (task) |
+| sqlite_autoindex_sessions_1 | Primary key of sessions (digest) |
+| sqlite_autoindex_spent_passkey_challenges_1 | Primary key of spent_passkey_challenges (digest) |
+| sqlite_autoindex_spent_reset_codes_1 | Primary key of spent_reset_codes (digest) |
+| sqlite_autoindex_thread_comments_1 | Primary key of thread_comments (item_id, generation, position) |
+| sqlite_autoindex_threads_1 | Primary key of threads (item_id, generation) |
+| sqlite_autoindex_tidied_items_1 | Primary key of tidied_items (tidying_id, item_id) |
+| sqlite_autoindex_waiting_links_1 | Primary key of waiting_links (normalized_url) |
+| sqlite_autoindex_x_api_item_spend_1 | Primary key of x_api_item_spend (item_id, day) |
+| sqlite_autoindex_x_api_spend_1 | Primary key of x_api_spend (day) |
+| sqlite_autoindex_x_authors_1 | Primary key of x_authors (item_id, handle) |
+| sqlite_autoindex_x_posts_1 | Primary key of x_posts (item_id, id) |
+| supplied_digests_item | Unique supplied_digests (item_id) |
+| tags_key_unique | Unique tags (key) |
+| thread_comments_id | Unique thread_comments (item_id,generation,id) |
+| tidied_items_item | SEARCH item_id for Item cascade |
+| topics_key_unique | Unique topics (key) |
+| waiting_links_next_try | SEARCH due range in retry order |
+| x_authors_picture | SEARCH picture_media_id for SET NULL |
+
+### Trigger inventory
+
+- All 66 library_changes triggers track concurrent Export modifications to 20 backup tables plus pending_pages and jobs. INSERT and DELETE log row presence, UPDATE logs changed values, file changes or open work. Item Tags also log siblings in row order. See Q5-6, Q5-8, Q5-9 and Q5-12 for exceptions (src/features/backup/core/library-changes.ts:87–120).
+- The 28 item_revisions triggers initialize the Item revision, raise it for visible changes and propagate linked title and generation changes. Highlights, Notes, Digests, Item Tags, related links, threads, media and repositories have insert/update/delete events, and comment deletion changes the visible thread. See Q5-7 and Q5-10. Note and repository deletes can run on cascade or undo, but the revision then disappears with the Item. These two delete events have no clear surviving reader, see Q5-13.
+- The other eight are the three settings_revision events (Q5-5), the two Restore guards (Q5-11) and search_parts_write_once plus search_parts_words_insert and search_parts_words_delete for FTS consistency (migrations/0000_library.sql:1443–1454).

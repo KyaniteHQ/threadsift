@@ -1,0 +1,138 @@
+# Q14: dead second paths (commit d87f10a4)
+
+### Q14-1 Dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: Direct dependencies added for an esbuild alias of the old Worker build (2effa494, #29). The alias was deleted with the move to the Cloudflare Vite plugin (3e2dc7b1, #1219).
+- Places: `package.json:36`, `package.json:51`; importer entries in `pnpm-lock.yaml:220,265`
+- Proof: No file imports either one and no build file names them. Defuddle brings `turndown` itself (`pnpm-lock.yaml:6052-6059`) and turndown brings domino. In a throwaway copy without both root links, `vite build` passes, the Worker bundle still holds turndown's `lib/turndown.es.js` and domino, and a one-off test got correct Markdown from `defuddle/node`. That test ran in Node, not in workerd.
+- Needs a step first: none (refresh the lockfile, run the Worker test once)
+
+### Q14-2 Doc rule about the removed alias
+- Kind: removal
+- What / which older thing it serves: "The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML." describes the alias of Q14-1.
+- Places: `docs/architecture/fetchers.md:21`
+- Proof: `vite.config.ts` and `vite.web.config.ts` contain no such alias since 3e2dc7b1.
+- Needs a step first: none
+
+### Q14-3 Comment byline for a source other than X
+- Kind: removal
+- What / which older thing it serves: The Reader and the note export can still write a comment's author for a Reddit thread. Reddit threads ended with 1a54df54 (#1438).
+- Places: `web/src/reader/KeptComment.tsx:92-113` (the `source !== "x"` branches, `.cm-author`, prop `source`); the prop handed down in `web/src/reader/Comments.tsx:28-161`; `web/src/reader/reader.css:534-539`; parameter `source` of `commentLines` and `commentSection`, `src/features/item-note/core/item-note.ts:117-150`
+- Proof: `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`) and the CHECK `threads_source_check` (`src/core/schema/thread-tables.ts:33`) allow a thread only for X. So a comment's `source` is always "x". `handleOf` itself stays: Item bylines use it. The `.cm-by` badge stays.
+- Needs a step first: every Instance is on migration 0002 (71e9f1fc), which deletes stored Reddit threads
+
+### Q14-4 Comment without an author
+- Kind: removal
+- What / which older thing it serves: `author: null` on a node of kind `comment` was Reddit's deleted account.
+- Places: `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()`); `comment.author !== null` in `web/src/reader/KeptComment.tsx:95`; the `handle === ""` branch in `src/features/item-note/core/item-note.ts:134`
+- Proof: The only producer of `comment` rows is `nodeOf` (`src/features/source/core/thread-parse.ts:50`), whose `ReplyEntry.author` is a plain string. The database column must stay nullable, because "more" rows have no author.
+- Needs a step first: stored Reddit comments are gone (migration 0002). The column does not enforce this, so the reading code then needs a narrowing for kind `comment`.
+
+### Q14-5 "More comments" node below another comment
+- Kind: removal
+- What / which older thing it serves: Reddit had "more" nodes at any depth. Today there is one, at the end of the thread.
+- Places: `src/core/contract/comment-view.ts`, `shownIds` (`|| shown.has(row.parentId)`); `...Place` of the `more` kind in `src/core/contract/comment-node.ts`
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16-31`) is the only producer and always sets `parentId: null, depth: 0`.
+- Needs a step first: stored Reddit comments are gone (migration 0002)
+
+### Q14-6 `thread_comments_source_check` still allows 'reddit'
+- Kind: removal
+- What / which older thing it serves: The CHECK lists `reddit` and `x`; `reddit` is left from Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; the explanation in `docs/architecture/database-and-search.md:38`
+- Proof: Each comment belongs to a `threads` row, whose own CHECK allows only 'x'. The doc says that the value stays only to avoid a table rebuild.
+- Needs a step first: a new migration baseline or a table rebuild, with the owner's stored data converted
+
+### Q14-7 Conditions `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: They kept Reddit comments out of the X checks.
+- Places: `src/features/item/core/thread-removal.ts:40`; `src/features/x/core/x-check-locate.ts:86`; `src/features/x/core/x-check-ids.ts:12`
+- Proof: Only X threads can exist (see Q14-3), so each condition holds for every row. Check that no index depends on the column before dropping the condition.
+- Needs a step first: stored Reddit comments are gone (migration 0002)
+
+### Q14-8 Columns `threads.source` and `thread_comments.source` with one possible value
+- Kind: unsure
+- What / which older thing it serves: The columns told Reddit and X threads apart.
+- Places: `src/core/schema/thread-tables.ts:21-34,39-62`, with the composite foreign keys to `items_id_source` in `src/core/schema/item-tables.ts`
+- Proof: They hold only "x". They still have one effect: the database refuses a thread on an Item that is not from X, also during a Restore. I could not establish whether that guard is wanted.
+- Needs a step first: a new baseline with converted data
+
+### Q14-9 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The stored reading position, ended by 0bc2eac0 (#1440, "an Item is only new or opened").
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (column, `items_reading_progress_check`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31`; `READING_COLUMNS` in `src/features/item/core/item-revision-triggers.ts:8,84`; `docs/architecture/database-and-search.md:38`; `test/one-digest-migration.test.ts:22`
+- Proof: Nothing writes or reads it. The doc says that it "stays, always null, because a table CHECK names it".
+- Needs a step first: a new baseline with the owner's data converted. The doc forbids rebuilding `items` in place because its cascades would run.
+
+### Q14-10 CSS selector `.field-area`
+- Kind: removal
+- What / which older thing it serves: The text area of the old Import form, removed in 623d12bd (#1443).
+- Places: `web/src/frame/page-parts.css:57,70`
+- Proof: No component, test or tool writes this class.
+- Needs a step first: none
+
+### Q14-11 Token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: The colour of an earlier highlight effect. Its theme alias went in b3a62fcb (#1416), the definitions stayed.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`
+- Proof: These four definitions are the only places with the name; no `var()` reads it.
+- Needs a step first: none
+
+### Q14-12 Unused Tailwind theme names
+- Kind: removal
+- What / which older thing it serves: Aliases that let markup use a class such as `font-brand`. The markup moved to CSS files; b3a62fcb already removed other names of this kind.
+- Places: `design/system/theme.css:9-84`: `--color-acc`, `--color-ok`, `--color-highlight`, `--color-topic`, `--font-brand`, `--font-read`, `--font-quote`, `--font-day`, `--font-points`, `--text-title`, `--text-display`, `--text-brand`, `--text-page`, `--text-day`, `--text-quote`, `--text-points`, `--leading-display`, `--leading-title`, `--leading-read`, `--leading-code`, `--tracking-brand`, `--tracking-display`, `--tracking-title`, `--tracking-day`, `--tracking-quote`, `--radius-card`, `--shadow-card`, `--shadow-pic`, `--container-pop`, `--container-help`, and `@custom-variant narrow` (:84)
+- Proof: No class and no `var()` in the web app, Extension, design folder, tools or docs uses these names. The tokens behind them (`--f-brand` and so on) are used and stay.
+- Needs a step first: none
+
+### Q14-13 Exported types that nobody uses
+- Kind: removal
+- What / which older thing it serves: Leftover type names; origin not traced.
+- Places: `ImportState` `src/core/contract/import-contract.ts:72`; `ItemList` `src/core/contract/item-route-wire.ts:52`; the type `HighlightsPage` `src/core/contract/highlights-page-wire.ts:29` (not the component of the same name)
+- Proof: A reference search with the TypeScript compiler finds no use in source, tests or tools.
+- Needs a step first: none
+
+### Q14-14 `-webkit-mask-image` beside `mask-image`
+- Kind: removal
+- What / which older thing it serves: Chrome and Edge before version 120 (December 2023).
+- Places: `web/src/reader/post-text.css:145`; `web/src/reader/reader.css:568`
+- Proof: Unprefixed `mask-image` works in all main browsers since December 2023, so it is past the 30 months of Baseline Widely available. The date is from my knowledge, not looked up again. The next line in both files is the unprefixed form.
+- Needs a step first: none
+
+### Q14-15 Optional inputs that no production caller gives
+- Kind: removal
+- What / which older thing it serves: Second paths for callers that do not exist; origin not traced.
+- Places: `itemId` of `hasOpenJob` `src/core/jobs/job-rows.ts:50` (the one of `hasOpenJobOf` is used); `Stored.also` `src/features/ai/core/guarded-outcome.ts:27,72`; `taken` of `anchoredOutcome` `src/features/item/core/highlight-publish.ts:34`; `rule` of `selectItems` `src/features/item/core/item-selection.ts:58` (always "current")
+- Proof: I checked every call. `hasOpenJob` has 11 and none passes an Item; nothing sets `also`; the one production call of `anchoredOutcome` (`highlight-restored.ts:62`) omits `taken`, which only `test/item-writers-neighbour.test.ts:69` gives (that test must then change); both calls of `selectItems` omit `rule`.
+- Needs a step first: none
+
+### Q14-16 Defaults that never apply
+- Kind: removal
+- What / which older thing it serves: Default values for calls that no longer leave the argument out; origin not traced.
+- Places: `grammar = "rest"` `src/features/access/core/bearer.ts:30`; `= {}` of `deferredDue` `src/core/jobs/job-waiting.ts:55`; `also = {}` of `partJson` `src/features/item/core/search.ts:54`; `demo = false` `src/http/served-document.ts:84`
+- Proof: Every caller passes a value: three calls of `bearerOf` outside its definition, one of `deferredDue`, two of `partJson`, and all of `servedDocument`. Very small; only the default goes, the parameter stays.
+- Needs a step first: none
+
+## Looked old but stays
+- `"locks" in navigator` (`web/src/data/entered-library.ts:41`, `web/src/look/look-queue.ts:212`) and `isSecureContext` (`web/src/settings/PasskeyPart.tsx:89`): the container can serve plain HTTP, where these browser features are missing.
+- `@supports` for `text-box`, `field-sizing` and `position-area`: not Baseline Widely available.
+- `-webkit-box-decoration-break`, `-webkit-line-clamp`, `::-webkit-progress-*`, `::-moz-progress-bar`, `::-webkit-search-cancel-button`: still needed in prefixed form.
+- `--bp-*` tokens: read through a composed name in `web/src/app/bands.ts:12`.
+- Extension CSS for `data-tone`: set by `say()` in `extension/lib/page-look.ts:39`.
+- `reddit-post`, `reddit-comment`, `unsupported-reddit`, the `u/` handle: today's Reddit saves still use them.
+- Stub reasons `dropped`, `not-kept`, `not-saved`, and `thread_comments.score`: X replies still use them.
+- `isByAuthor` comparing names: answers of the Grok Bot carry no author id.
+- `xNote` values `bot-failed` and `bot-timed-out`: produced in SQL (`x-intake-state.ts:9`).
+- `under` of `servedDocument`: given only by tests, which check the internal routes with it.
+- `libraryChangeTriggers`, `itemRevisionTriggers`, `mountUiNotes`, `fakeFailure`: used only by tools or tests, but by current ones.
+- Defaults in `web/src/settings/use-ai-form.ts:28,67` and `signal` of `fetchTokens`: callers can pass undefined, or a reader supplies the value.
+- `default: throw` in `src/features/x/core/x-reader.ts:74`: an exhaustiveness guard, not an old path.
+- pnpm `overrides` and the drizzle patch: all match packages in the lockfile.
+
+## Covered
+- Whole-program reference search with TypeScript 6 over the app and the Extension (about 79,000 declarations): exports, properties, optional and default parameters, null handling on types that exclude null, enum and union values against their producers.
+- CSS classes, attribute selectors, custom properties, keyframes, Tailwind names; UI texts; dependencies against imports; feature detection; error classes against `instanceof`; lint exceptions; names in `table-owners.json`; pnpm overrides.
+- Nothing dead found among error classes, UI texts, lint exceptions, `table-owners.json` names and overrides.
+- Partial: union values and properties read through narrowed types are imprecise in the tool; I checked by hand only the suspicious ones. The raw list of UI texts was read in part, then filtered by use count.
+- Partial: trivial `??` on values that cannot be null (`src/http/served-document.ts:29,97`) are left out as quality matters.
+- Failed: knip could not load `playwright.config.ts` and ran with its default setup, so its list of unused files was not usable; the TypeScript search replaced it.
+- Not run: the Worker tests in workerd without the two packages of Q14-1.

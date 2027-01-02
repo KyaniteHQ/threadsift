@@ -1,0 +1,84 @@
+# Y12
+
+### Y12-1 The two removed Topic page addresses in the address test
+- Kind: removal
+- What / which older thing it serves: `"/topics"` and `"/topics/web%2Edev"` are listed as return addresses to refuse. They are the addresses of the Index and the Topic pages, which ccddf067 (#1436) removed.
+- Places: `test/address.test.ts:43`, `test/address.test.ts:44`
+- Proof: `web/src/base/address.ts` has no form for `/topics`, and nothing in `web/`, `extension/` or `bot/` links to the page (`/api/v1/topics` is a different address). ccddf067 took `/topics/web%2Edev` out of the accepted list; both lines now stand in the refused list. No code names these paths, so `returnAddress` refuses them as unknown paths, which `"/unknown"` (line 45) already tests. Only the two lines go; the test stays.
+- Needs a step first: none
+
+### Y12-2 Sweep stage that opens 20 Digests without a marker, for the Grok Bot only
+- Kind: unsure
+- What / which older thing it serves: each sweep opens up to 20 Digests for Items with a Digest source, no current Digest, no marker and no open Digest job, only while the Grok Bot is the Provider. 7b1f9810 (#365) added it beside the fix of the fault that left such Items, and says it "also repairs Items an older release left without a job after a rollback".
+- Places: `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:22` (`limit`), `:41-51` (the limited branch), `:60-64` (the call in `sweepDigests`); `test/digest-state.test.ts:29` (`SWEEP`), `:79-95`. `expireAiTasks` and `openingTidying` in the same function stay, and so does `requeuingDigests`.
+- Proof for burden: the normal paths open the job or set the marker in the same batch (`digestAfterFetch`, `src/core/digest-state/digest-opening.ts:61`, called by `publish-sequence.ts:53`, `item-publish.ts:77` and `x-redigest.ts:15`). Choosing a Provider, saving the Bot and finishing a Restore call `requeuingDigests`, which has no limit. The reason given for leaving model Providers out was an OpenRouter Connect with an inactive key, and OpenRouter is gone (6a584e54). Claude Code and Codex work without this stage.
+- Proof against: I found one path by reading, not by running it. An Item has text but no Digest, because no Provider was set. A refresh gives up, so `reason` is `gave-up` (`src/features/item/core/fetch-result.ts:60`, `failedFetch` does not look at the stored text). The owner then chooses the Grok Bot, and `requeuingDigests` skips the Item because of `NOT_FAILED` (`digest-sweep.ts:33`). The next refresh clears `reason` (`settle.ts:111`) and fails in a plain way, which leaves `reason` null (`settle.ts:84-93`) and does not call `digestAfterFetch`. Now only this stage opens the Digest. With Claude Code or Codex the same Item stays without one until the owner asks for it.
+- Needs a step first: if it goes, save the AI settings once on each Instance after the last old build has stopped. That opens every Digest of this kind at once, except for Items whose read has failed.
+
+## Looked old but stays
+
+- `tools/extension-alone.ts` (whole file): sends the Extension to the stores alone before `v1.0.0`. It is a current release path and serves no older build. It refuses everything once a stable tag exists, so it is dead from `v1.0.0` on.
+- `test/address.test.ts:40-41` `/?refreshed=4`, `/?saved=4`: `/share` writes both today (`src/core/contract/share-address.ts:39`), and `refreshed` opens the Item (`web/src/base/address.ts:95`).
+- `src/core/contract/digest-failure.ts:16` `gave-up`: written when a Digest job spends its tries and no AI task recorded a refusal (`digest-marker.ts:47`), for example after crashes.
+- `src/core/contract/digest-failure.ts:17` `interrupted`: written by Restore for a Digest that was open at the Export (`restore-rewrites.ts:55`).
+- `src/core/contract/digest-failure.ts:47-51`: each refusal has a producer today (`ai-tasks.ts:116`, `codex-cli.ts:232`, `slotted-cli.ts:40`, `bot-task-send.ts:22-32`).
+- `src/core/digest-state/digest-sweep.ts:78` `provider-unset`: written today when a new text arrives with no Provider while the Item has an earlier Digest, and when a Provider is not ready.
+- `src/core/library-hold/library-identity.ts:10` `null` in `ShownLibrary`: an agent token names no library (`src/http/route-input.ts:22`). A browser without the header gets `""`, which is refused.
+- `src/features/backup/core/export-record-line.ts:34-43,58-63`: refuses a captured page that Restore would refuse. It recognises no old form.
+- `src/features/item/core/fetch-content.ts:20` `keepsHeldText`: a page that answers today without an article must not wipe the text the Item holds.
+- `src/features/backup/core/restore-parts.ts:43` `partsReleased`: a paused Restore gives its parts up after a day.
+- `src/features/x/core/x-author-thread.ts:158` `leave-out`: used by `x-joined-post.ts:250`.
+- `src/core/contract/save-wire.ts:13` `replaces`, `:17` `gone`: both belong to the current list of links that did not open (`save-link.ts:57`, `paste-refusal.ts:153`).
+- `src/core/contract/text-projection.ts:15` `className`: set by `web/src/reader/lead-picture.ts:51`.
+- `web/src/kit/use-countdown.ts:15` `unknown`: the clock of the device jumped (`web/src/base/clock-deadline.ts`).
+- `test/search-chunks.test.ts:47`: tests a rule of the current table, not rows from before the folded text.
+- `.claude/settings.json:8-11` `IMPECCABLE_*`: came with the project's own copy of the skill, which 5a4f4fcb replaced with the installed plugin. Whether the plugin reads all four names cannot be seen in this repository.
+- `docs/guides/install-with-an-agent.md:15` "version 1 is not released yet": true today; roadmap item 5 removes such sentences.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/test/react-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Menu.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-reader-controls.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/PrimaryNav.tsx: read
+- ~/.cache/threadsift-compat/src/test/statement-plans.test.ts: read
+- ~/.cache/threadsift-compat/src/.mcp.json: read
+- ~/.cache/threadsift-compat/src/src/core/library-hold/library-identity.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/HighlightList.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/access/LogResetForm.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/own-origin.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/search-marks.ts: read
+- ~/.cache/threadsift-compat/src/test/missing-text-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/text-projection.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/item-tags.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-countdown.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-parts.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/digest-reads.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-shown-card.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-link.json: read
+- ~/.cache/threadsift-compat/src/src/core/contract/instance-config.ts: read
+- ~/.cache/threadsift-compat/src/test/search-chunks.test.ts: read
+- ~/.cache/threadsift-compat/src/test/list-copies.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-contents.ts: read
+- ~/.cache/threadsift-compat/src/docs/guides/install-with-an-agent.md: read
+- ~/.cache/threadsift-compat/src/src/http/method-refusals.ts: read
+- ~/.cache/threadsift-compat/src/.claude/settings.json: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-credits.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-sweep.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-fields.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/resolved-elsewhere.case.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/fetch-content.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-item.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderMore.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-author-thread.ts: read
+- ~/.cache/threadsift-compat/src/test/address.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/clamp.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/save-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-line.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-none.svg: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiSection.tsx: read
+- ~/.cache/threadsift-compat/src/tools/extension-alone.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/RestoreBlock.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/look/use-save-on-pick.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/DailyCopyBlock.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-failure.ts: read

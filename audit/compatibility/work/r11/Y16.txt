@@ -1,0 +1,122 @@
+# Y16
+
+### Y16-1 A Restore that is refused after it wrote records (`failed` with `holdsLibrary`)
+- Kind: removal
+- What / which older thing it serves: A Restore that an older build started, checked and partly wrote, and that a newer build then finds and ends as `other-release` or `other-build`. It has its own status field, two texts, its own library hold and its own way out through the undo.
+- Places: in the share `web/src/settings/restore-text.ts:132-159` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `:183`; `test/restore-lifecycle.test.ts:51` with `:163-168` (`failed` as a start of "cancel after the first record"), `:299-306` (only the half with `wrote = 1`). Chain: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease` kind `refused`, the catch in `verifiedRelease`), `restore-phase.ts:20-23`, `restore-state.ts:176`, `src/core/contract/restore-contract.ts:269`, `src/core/library-hold/restore-hold.ts:20` (`or (failed and wrote = 1)`), `failed` in the `undo` move of `restore-lifecycle.ts:16,28` and `failed to cancelling` in the trigger `restores_update_guard`, `web/src/settings/RestoreBlock.tsx:184`; `test/restore-holding.test.ts`, `test/restore-steps.test.ts:99-108` (and the words "and after an update" with the inserted migration in the case before it), `test/restore-object-recovery.test.ts:70-81`; `docs/architecture/export-backup-and-restore.md:36` ("checks this again before each unit").
+- Proof: `wrote` becomes 1 only in `libraryWritten`, called by the `tables` phase (`restore-records.ts:117`), so after the check has passed. The move `refuse` has one source, `refusedUnit`, with two callers: `checkUnit`, which runs before any record is written, and `verifiedRelease`, which passes on only `other-release` and `other-build`. Both compare the fixed zip with `max(name) from d1_migrations` and with the compiled column lists, so a zip that passed the check can fail them later only if a migration or another build arrived in between. Commit 5de583c0 (#844) names exactly this origin: "A Restore that a newer migration ended with `other-release` past the check". The other cases of `heldRefusalLabel` (`:144-155`) cannot occur with `wrote = 1` even today. `failed` with `wrote = 0` stays: it is a normal refused zip.
+- What refuses afterwards: `releaseFor` in `restore-check-unit.ts` still throws on a mismatch; without the catch the job uses up its attempts and the Restore ends `paused`, where Cancel restore works as today.
+- Needs a step first: finish or cancel every Restore on every Instance, also a `failed` one that still holds the library, before the update. Migrations 0002, 0006, 0007 and 0008 already refuse to run otherwise (their first line), so today only an update without such a line, or one without a migration, can lead here.
+
+### Y16-2 Advice for a zip of another release
+- Kind: removal, my choice
+- What / which older thing it serves: The text for `other-release` recognises an older Export and explains how to bring it over ("Restore it with the release that made it, then update that instance"); `other-build` has a second text for a zip of the same migration from another build.
+- Places: `web/src/settings/restore-text.ts:105-108`; codes `src/core/contract/restore-contract.ts:130-131`; `docs/architecture/export-backup-and-restore.md:36`, `docs/guides/self-hosting.md:167`.
+- Proof: A zip of today's build always has the running migration and the same columns, so no zip of today's build gets either text. The two checks themselves (`restore-check.ts:52`, `restore-check-unit.ts:33-38`) are refusals of a mismatch and stay; they can share one plain refusal such as `format`.
+- What he loses: the explanation why an old daily copy is refused and how to use it, after each later migration.
+- Needs a step first: none for the code. Old Exports and daily copies are refused before and after.
+
+### Y16-3 Undo of a Restore that wrote nothing
+- Kind: removal
+- What / which older thing it serves: Dead path. `cancelling` and `cancel-failed` with `wrote = 0` cannot arise in today's build.
+- Places: `test/restore-lifecycle.test.ts:51,157-162` (`cancel-failed` as a start of "cancel before the first record"); `src/features/backup/core/restore-undo.ts:48` (`if (!run.wrote) return endedUnit(...)`); `cancel-failed` in the move `cancelUnwritten` (`restore-lifecycle.ts:16,27`, which shares `STOPPABLE` with `undo`); `cancel-failed to cancelled` in the trigger `restores_update_guard` (`migrations/0000_library.sql`).
+- Proof: The only way into `cancelling` is `undoStarted`, which requires `wrote = 1` (`restore-lifecycle.ts:186`); `cancel-failed` follows only from `cancelling`; no statement sets `wrote` back to 0 (only writer: `libraryWritten`, `:228`). A Cancel without records goes directly to `cancelled` in `cancelledUnwritten`, which `restore-cancel.ts` tries first. That direct way came with #667 (9b0b8b6e), and the guard in the undo stayed from before it. `cancelling to cancelled` and `cancel-failed to cancelling` stay.
+- Needs a step first: finish every Restore that is `cancelling` or `cancel-failed` before the update.
+
+### Y16-4 A stored Look choice that no longer exists reads as the default
+- Kind: removal
+- What / which older thing it serves: Rows of `instance_look` that an older build wrote with a Style or option that was later removed (`library`, `broadsheet`, `workbench`, Ink, Reading room).
+- Places: `src/core/contract/look-contract.ts:61` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default` in `storedLook`); caller `src/features/access/core/instance-look.ts:11-13`.
+- Proof: The only writers are `writeLook` and `initializedLook` (`instance-look.ts:23,33`), and both get values that the strict `LookValuesSchema` accepted (`look-routes.ts:28-42`). An Export leaves the table out (`test/backup-tables.test.ts:34`), so a Restore brings no row either. So no row of today's build fails the parse. The fallback came with #940 (2c719f20), whose data model doc said "An obsolete option reads as the default". Afterwards `storedLook` can parse the rows with the schema and fail on a bad one, as other stored values do. An absent row stays: it means "not chosen yet".
+- Needs a step first: in each Instance's `instance_look`, delete rows whose key is not `theme`, `style`, `images` or `width` (`font`, `accent`, `density`, `justify`, `hyphenation`; nothing reads them) and rows whose value is not a current option, or pick Style and Theme again.
+
+### Y16-5 `POST /api/settings/look/initialize`: a browser fills in Look choices the Instance lacks
+- Kind: unsure
+- What / which older thing it serves: Before #940 (2c719f20) the whole look lived in the browser. This route moved those choices to the Instance; the rollout note of that commit says "a signed-in browser can supply choices for missing rows".
+- Places: `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `src/features/access/http/look-routes.ts:24-32`, `web/src/look/look-api.ts` (`initializeLook`), `web/src/look/look-queue.ts` (`initialized`, and `missing`/`filled` in `firstRead`), `test/look-routes.test.ts:43-54`.
+- Proof: In today's build the browser cache gets a shared choice from two places: an answer of the Instance (`use-instance-look.ts:27`), or a pick of a signed-in owner (`use-settings.ts:122`), which is also queued and sent by PATCH. So "cached here, missing there" is not a normal state. Two cases remain. First, a new database behind the same address, for example after a lost volume or a Restore into a fresh Instance: an Export holds no look, so this route brings the look back from the browser. Second, a pick whose queue entry the browser could not store and whose PATCH failed. I could not establish that either is intended. Without the route the Instance shows the defaults until the next pick.
+- Needs a step first: open each Instance once in the browser whose look should win, and check that `instance_look` has all four rows.
+
+### Y16-6 Executor `"http"` in the AI task test
+- Kind: removal
+- What / which older thing it serves: The test name of the removed Providers that were called over HTTP (removed in 6a584e54, #1439).
+- Places: `test/ai-task-lifecycle.test.ts:54` (`const MODEL = "http"`), used at `:151, :200, :273, :285`.
+- Proof: `ai_tasks.executor` is written only as `"cli"` (`src/features/ai/core/ai-tasks.ts:58`, type in `ai-task-writes.ts:22`) or `GROK_BOT_EXECUTOR`. No source file names `"http"` as an executor. The tests themselves stay, with `"cli"`.
+- Needs a step first: none
+
+### Y16-7 `wrangler ... --remote` in the automation check's test
+- Kind: removal
+- What / which older thing it serves: The deploy command from before the `cf` CLI (10a9d8e9, #1213, removed wrangler).
+- Places: `test/check-automation.test.ts:81`.
+- Proof: No script, workflow, guide or `package.json` entry calls `wrangler`; this line is the only command left with that name (the other hits are the ignore entries for the `.wrangler` folder). The pattern `MIGRATION` in `tools/checks/automation.ts:26` matches `migrations apply` without the tool's name, so the case tests the same with `cf d1 migrations apply db`.
+- Needs a step first: none
+
+### Y16-8 The check "no migration of a real database before the build"
+- Kind: unsure
+- What / which older thing it serves: It protects the older Worker that keeps running when a build fails after the migration ("leaves the running Worker on a schema it does not know").
+- Places: `test/check-automation.test.ts:21,28-29,78-125` and the migration cases in `:127-154`; `tools/checks/automation.ts` (`PLACED_BUILD`, `MIGRATION`, `commandsOf`, `withoutRemarks`, `unitsOf`, `earlyMigrations`); `docs/architecture/development-environment.md:33`.
+- Proof: One script migrates a real database, `tools/live-deploy.sh:54`, just before `cf deploy --prebuilt`. The Worker also applies its own migrations before its first request (`src/targets/worker/handlers.ts`, `build`; `docs/architecture/decisions-and-evidence.md:104`). So the rule matters only while an older build runs on a newer schema. It is unsure because this is the normal deploy, and a failed build would leave the live Instance broken, not only for the minutes of a deploy. It can go together with line 54 of `live-deploy.sh` if the later step finds that the Worker's own migration is enough (the rollback part of that script reads the date of the newest migration).
+- Needs a step first: none
+
+### Y16-9 Folder entries in an Export zip
+- Kind: unsure
+- What / which older thing it serves: `isFolderEntry` lets the check pass an empty entry whose name ends in `/`, such as `records/`.
+- Places: `src/features/backup/core/restore-record-entries.ts:15-17`, used at `src/features/backup/core/restore-check.ts:127`.
+- Proof: The Export writes only files (`recordFiles`, `export-items.ts:247`), and no test holds a folder entry. Only a zip that someone unpacked and packed again without compression has one. The text for a compressed zip asks for "the export zip as downloaded", so this seems unsupported, but a user can do it today, and I found no commit that gives the reason (the helper was split out in 2cb3b796, #1041; the condition `name.endsWith("/")` is older). Without it such a zip is refused with `unknown-table`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/schema/note-tables.ts:15` index `notes_updated_at`: the Highlights page sorts and pages notes by it; `explain query plan` on the migrated schema shows SCAN/SEARCH with this index.
+- `src/core/schema/note-tables.ts:11` nullable `body`: a cleared note keeps its row and its `revision`, which a second tab is checked against.
+- `src/features/backup/core/restore-rewrites.ts:55` replaced value `key-refused`: an Item whose Provider refused the key has that marker and can have open Digest work, and the Restore does not run that work.
+- `src/features/backup/core/restore-record-entries.ts:23,28` `holdsRows`: today's Export writes one empty record file for an empty table (`export-record-files.ts`).
+- `web/src/settings/restore-text.ts` `unknown-table`, `unknown-column`, `missing-column`: refusals of a changed or damaged zip.
+- `web/src/settings/restore-text.ts:36` `cancelledKept`: the newest Restore stays `cancelled` after the owner saves Items again.
+- `web/src/settings/restore-text.ts` `GAVE_UP_NO_ZIP`, `GAVE_UP_EMPTY_NO_ZIP`: the daily sweep releases the parts of a paused Restore.
+- `src/core/contract/ai-contract.ts` `status`, `levels`, `answeredBy`: Claude Code reports an API status and its models; Codex reports neither, so they are optional.
+- `src/core/contract/ai-contract.ts:66` `no-json` retried only without a status: a 400 or 422 through Claude Code carries one (`slotted-cli.ts`, `apiRefusal`).
+- `src/features/access/core/instance-look.ts:25,35` empty `rows`: the routes accept `{}`, and an insert of no rows fails.
+- `src/targets/node/unread-body.ts`: `@hono/node-server` 2.2.0 still ends an unread upload after 500 ms (`DRAIN_TIMEOUT_MS`).
+- `src/targets/worker/own-answers.ts:12` host with the default port: a client may send `host:443`.
+- `src/features/paste/core/item-held.ts:22` `holdsShortAddress`: covers a race between two saves of one address, after the first check in `page-save.ts`.
+- `tools/checks/table-owners.json`: every listed owner still writes its table, and each of the five modules in `unnamedTableWrites` still writes.
+- `test/ai-task-lifecycle.test.ts` kind `x-intake`, purpose `release-wake`, refusal `abandoned`: all written today.
+- `bot/setup.md:12` `alerted-not-configured`: today's skill creates that file.
+- `bot/setup.md:14` `skill-staged` during setup, and "The template carries no routine": both true for a first install of today's template.
+- `web/src/reader/post-headings.ts` `ELEMENT_NAMES`: post text from outside can hold HTML tags as plain text.
+- `tools/start-check.sh`, `web/src/frame/loading-filtering.ts`, `web/src/app/message-escape.ts`, `web/src/base/blur-on-escape.ts`: all used by current screens or workflows.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/ai-task-lifecycle.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/network.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/StartStep.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-headings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/FieldTop.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-digest-cells.ts`: read
+- `~/.cache/threadsift-compat/src/test/noted-library.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-highlights.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidying-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-lifecycle.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rewrites.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Alert.tsx`: read
+- `~/.cache/threadsift-compat/src/test/batch-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/ai-contract.ts`: read
+- `~/.cache/threadsift-compat/src/tools/start-check.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Reader.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-long-whole.json`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/own-answers.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidying.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/copy-destination.ts`: read
+- `~/.cache/threadsift-compat/src/test/check-automation.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/table-owners.json`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-record-entries.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/unread-body.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/blur-on-escape.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/instance-look.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-thread-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/restore-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/loading-filtering.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/message-escape.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/note-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/item-held.ts`: read
+- `~/.cache/threadsift-compat/src/bot/setup.md`: read

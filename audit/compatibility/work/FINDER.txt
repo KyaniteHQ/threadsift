@@ -1,0 +1,8 @@
+# Task: finder for one share of files
+
+First read `/home/user/audit-work/BRIEF.md` in full. Your share `Sxx` is the list of files in `/home/user/audit-work/shares/Sxx.txt` (paths relative to `/home/user/ts-src`).
+
+1. Read EVERY file of the share in full (batch several files per command, e.g. `cat -n`; output over about 30,000 characters is cut, so check that you saw the end of each). A grep is not a read.
+2. For each field, column, enum value, branch, default, optional, state, message, helper, rule, test and doc sentence ask the two questions of the brief. Follow suspicious ones through the whole repository and the Git history until you can prove them burden or needed.
+3. Think in both directions: what does this code accept that nothing of today's build writes? What does it write, send or keep that nothing of today's build uses? Which test or doc sentence speaks about something that no longer exists? Which name, comment, CSS class, lint exception, fixture or config entry outlived its feature?
+4. Write your findings to `/home/user/audit-work/<round folder>/Sxx.md` in the brief's format, ids `Sxx-1`, `Sxx-2`, ... End the file with `## Files` listing every file of the share as `read` (in full) or `partial: why`.

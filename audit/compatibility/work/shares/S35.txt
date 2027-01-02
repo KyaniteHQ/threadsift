@@ -1,0 +1,8 @@
+bot/skills/threadsift/SKILL.md
+bot/update.md
+skills/threadsift-api/SKILL.md
+docs/architecture/access-owner-login-agent-tokens.md
+docs/architecture/ai-tasks-and-providers.md
+docs/architecture/ci-releases-and-rollback.md
+docs/architecture/database-and-search.md
+docs/architecture/decisions-and-evidence.md

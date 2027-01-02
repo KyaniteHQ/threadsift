@@ -1,0 +1,92 @@
+# Theme 28 Extension and store tools: round 1
+
+How this was tested: in a throwaway copy (deleted) the changes of R1-T28-1, R1-T28-2, the addition to T28-5 and the addition to T28-9 were applied together. `pnpm run typecheck` and Oxlint passed, and so did `test/cli-process-ends.test.ts`, `test/cli-sign-in.test.ts` and `test/worker-page-tags.test.ts`. The Chrome build of the Extension was made, and the package command's Chromium check (`saveInChromium`) passed on it. No Firefox was run, and no store was contacted.
+
+## Covered
+- P21-1 -> T28-2
+- P21-2 -> T28-1
+- P21-3 -> T28-3
+- P21-4 -> T28-6 (the server test it asks for exists: `test/reddit-link.test.ts:40-46`)
+- P23-19 -> T28-9
+- P25-6 -> T28-9
+- P36-11 -> T28-9
+- P37-8 -> T28-9
+- Q10-19 -> T28-12 (its open question is answered there: a redirect or short link cannot lead to the refusal, because the Extension and the server ask the same `isRedditLink`, and a captured page must have the origin of the tab)
+- Q11-20 -> T28-3
+- Q11-21 -> T28-1
+- Q11-22 -> T28-9
+- Q13-11 -> T28-9
+- Q3-9 -> T28-3
+- Q3-10 -> T28-1 (the host part can go too, with the change of the check tool that the entry names)
+- Q3-11 -> T28-2
+- Q6-12 -> T28-1
+- Q6-13 -> T28-3
+- Q8-17 -> T28-9 (its claim that the token replaced an earlier key is wrong: both came in 51089814)
+- Q9-23 -> R1-T05-2 (line `:163` of the guide, which it also names, is T28-11)
+
+Not covered, handled below: P13-4 (R1-T28-1), P13-6 (R1-T28-2), P26-4 and Q9-26 (change to T28-9), P27-17 (change to T28-6 and T28-7), Q3-8 (change to T28-5).
+
+## Changes to known entries
+### CHANGE T28-5
+- From: Q3-8
+- Add places:
+  - `extension/lib/state.ts:50` (`hasToken` in `ConfigViewSchema`): delete
+  - `extension/lib/credentials.ts:45-52` (`loadConfigView`): `return { origin: (await loadConfig())?.origin ?? null };`. This replaces what the entry says for these lines
+  - `extension/lib/settings.ts:103` (`tokenRefusal`): `if (stored.origin === null) return "token";`
+  - `extension/entrypoints/options/settings-section.ts:80-81` (`showTokenKept`): take `origin`, and `token.placeholder = origin === null ? "" : TEXT.tokenKept;`
+  - `extension/entrypoints/options/settings-section.ts:265` and `:270` (`showLoaded`): delete `hasToken` and its comparison
+- Correct: the entry says that `hasToken` stays because the settings page uses it. But once address and token are only valid together, `hasToken` is true exactly when `origin` is not null, so the field says nothing of its own. It came with b5899d57 (#188, 2026-11-09), the commit in which the address could be stored alone. With the field removed, typecheck, Oxlint and the Chromium check pass, including its steps for a saved token, an empty stored token and a second settings tab.
+- Verdict: unchanged (delete now). About 4 more lines go. The step that Q3-8 asks for is not needed: if an address without a token were still stored, he would only have to enter both again.
+
+### CHANGE T28-6
+- From: P27-17 (found while comparing with T30-10)
+- Add places: none
+- Correct: T30-10 gives another instruction for `test/extension-refusals.test.ts:60-61` (keep the case with `content: 1`). Follow T28-6, which deletes the case, and skip that line of T30-10. Today's Extension sends neither form.
+
+### CHANGE T28-7
+- From: P27-17
+- Add places: none
+- Correct: T30-10 names the same line `test/batch.test.ts:198`. Deleting the entry is enough, because `:197` already tests a field that a batch link does not take. So do it once. The change of `:197` from a list to a text stays as T28-7 says.
+
+### CHANGE T28-9
+- From: P26-4, Q9-26
+- Add places:
+  - `tools/extension-store-error.ts:61-66` (`OAuthErrorSchema`, with the empty line after it): delete
+  - `tools/extension-store-error.ts:75` (`StoreErrorSchema`): `z.union([GoogleErrorSchema, AmoErrorSchema])`
+- Correct: the entry misses these two places. This error form belongs to the address `oauth2.googleapis.com/token`, which only the key sign-in calls. 25a9263d (#976, 2026-12-07) added it for "a Google sign-in error", beside the forms of a Google API error and of Firefox Add-ons. The other calls go to `chromewebstore.googleapis.com` and `addons.mozilla.org`. If one of them ever answered in that form, the message would give the status and say that the body is not a known store error. Typecheck and Oxlint pass without it, and no test names it.
+- Verdict: unchanged (delete after a step). Q9-26 calls it "my choice" because the key could help when Google's token sign-in is down. It does not help by itself: a failed token step stops the job. He would have to empty the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` by hand and start the run again. After the removal that detour is gone, and the release waits until Google's sign-in works again. About 8 more lines go.
+
+## New entries
+### R1-T28-1 The guard against giving back a CLI or page-reader slot twice
+- Verdict: delete now
+- Merged from: P13-4
+- What it is, and which older thing it serves: a slot limits how many command-line programs or page readers run at once. Each slot remembers whether it was already given back and ignores a second time. No caller ever gives it back twice. No older version is behind it; it is dead code.
+- Places:
+  - `src/targets/node/slots.ts:47-48` (`let held = true;` and the empty line) and `:50-51` (the check and `held = false;`) in `Slots.grant`: delete, so that `grant` is `return () => { this.pass(); };`
+  - Stay: `type Release` (`:3`), `pass`, and the check of an aborted signal in `handOver` (`:31-36`), which came with the same commit and handles a real race
+- Proof: `acquire` has two callers in `src` (`git grep -nE "inSlot|\.acquire\("`). `inSlot` (`slots.ts:84`) gives the slot back in one `then` of one promise, and a promise settles once. `PageThreads.ask` (`src/targets/node/page-reader.ts:81-104`) does it in one `finally`. Neither hands the function to anyone else. 6d71d048 (#308, 2026-11-12) added the guard, and its message says that the callers of that time already "release once, in a finally"; the fault was shown only with a script.
+- What you tried to save it:
+  - A program that ends twice (exit, then close, or a kill timer): `closed` in `src/targets/node/cli-process.ts:196-206` ends a promise, not the slot, and ending a promise again does nothing.
+  - An abort during the hand-over: the waiter then gets `null` and never holds the function.
+  - The Cloudflare target: it does not use this file.
+- Must keep working, and how to check it: a slot comes back once after an exit, an abort, a failed start and failed work. `pnpm exec vitest run test/cli-process-ends.test.ts test/cli-sign-in.test.ts` passes without the guard.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 4
+
+### R1-T28-2 The case of a command-line program that reports an error although it has started
+- Verdict: delete now
+- Merged from: P13-6
+- What it is, and which older thing it serves: when Node reports an error for a child process, the code first checks whether the process did start and then ignores the error. With the way this class uses the child, that cannot happen. No older version is behind it; it is dead code.
+- Places:
+  - `src/targets/node/cli-process.ts:175` (`if (this.child.pid !== undefined) return;` in `Execution.failedToStart`): delete
+  - Stay: the listener (`:97-99`), without which a missing program would end the Instance; the check at `:101`, which skips the pipes of a program that did not start; the check in `signalChildGroup` (`:165`), which the types need
+- Proof: read in the source of Node 26.15. A child emits `error` in these cases: its start failed, its `kill()` was refused, a message to it failed, or an `AbortSignal` was given to `spawn`. This class never calls `child.kill()` (it uses `process.kill(-pid)`, `:46`), opens no message channel (`stdio` is three pipes, `:92`) and passes no `signal` (`:87-93`). Only the failed start is left, and then `pid` is undefined. The line came with 6070762b (#114, 2026-11-08).
+- What you tried to save it:
+  - Errors of the pipes: they are reported on the pipe, not on the child. `stdin` has a listener of its own (`:111`).
+  - Starts that fail for lack of processes or file handles (`EAGAIN`, `EMFILE`): `pid` is undefined there too.
+  - A kill that the system refuses: `process.kill` throws inside `signalGroup` and does not reach this listener.
+- Must keep working, and how to check it: a program that is missing or not executable still answers "spawn-failed" and frees its slot. `pnpm exec vitest run test/cli-process-ends.test.ts` passes without the line.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1

@@ -1,0 +1,212 @@
+### Y40-1 AI settings response revision
+- Kind: removal
+- Drop the revision from GET and successful PUT responses for AI settings.
+- Places: src/features/ai/core/ai-settings.ts:39 aiView, src/core/contract/ai-settings-contract.ts:111 AiSettingsViewSchema
+- Proof: 6a584e54 removed the model list keyed by view.revision and the Connect request sending it. web/src/data/ai-api.ts:26,46 still requires it through the schema, but today's form never reads it. Keep the database revision and settingsAsLoaded guard at src/features/ai/core/ai-settings.ts:84.
+- Needs a step first: update the web app with the Instance and reload old tabs.
+
+### Y40-2 Obsolete Markdown detector waiver
+- Kind: removal
+- Remove the side-tab exception for design/system/components.css, including its reason.
+- Places: .impeccable/config.json:14–20 detector.ignoreValues
+- Proof: 5218ebc4 removed the cited .md blockquote rule from that file. The Reader styles it in web/src/reader/post-text.css:70, outside the waiver.
+- Needs a step first: none
+
+### Y40-3 Duplicate X intake context fields
+- Kind: removal
+- Drop statusId and url from stored context only. Keep both in the bot input.
+- Places: src/features/x/core/x-intake.ts:45 xIntakeKind, src/core/contract/x-intake-contract.ts:24–25 IntakeContextSchema
+- Proof: Context feeds describe (language) and itemAtGeneration (itemId, generation) through src/features/ai/core/bot-task-kind.ts:88–92. src/features/ai/core/ai-task-read.ts:38 sends task.inputs instead. src/features/x/core/x-intake-answer.ts:56 derives the id anew from the live Item. The context schema checks that these copies are strings but no consumer uses their values.
+- Needs a step first: stop old workers before writing shorter contexts. The current z.object reader with those two requirements removed can read existing contexts.
+
+### Y40-4 Applying an already answered intake task
+- Kind: removal
+- Drop the bot-only apply callback that treats such an answer as lost.
+- Places: src/features/ai/core/bot-task-kind.ts:94 botOnlyFace
+- Proof: Only X intake uses this face (src/core/compose/bot-kinds.ts:10–15). It cannot accept a generic work result via src/features/ai/core/bot-task-kinds.ts:29–33. Both successful intake branches answer and complete in one guarded batch (src/features/x/core/x-intake-answer.ts:78,113 and x-intake-writes.ts:54,64). src/features/ai/core/ai-task-progress.ts:17–24,81 requires running plus answered for apply. Keep ordinary work apply and reject inconsistent state.
+- Needs a step first: finish or reconcile any older running, answered X intake tasks before switching workers.
+
+### Y40-5 Provider-only fallback in the bot guard
+- Kind: removal
+- Remove the second chosen after the nullish operator, preserving the complete guard.
+- Places: src/features/ai/core/bot-task-kind.ts:53 preparedFor
+- Proof: Drizzle and returns undefined for no defined conditions. Even when startsWhile is absent, holds returns SQL and grokBotChosen always produces EXISTS (src/features/ai/core/ai-kind.ts:28 and src/core/kernel/provider-saved.ts:6). No current task can fall back to checking only the provider.
+- Needs a step first: none
+
+### Y40-6 Missing jobs sequence during Restore finish
+- Kind: removal
+- Drop only the insert-if-missing statement for jobs and its ceiling > 0 condition. Keep the update.
+- Places: src/features/backup/core/restore-sequences.ts:17,23–35,50 raised and jobKeyWrites
+- Proof: Finish runs inside a Restore job (src/features/backup/core/restore-job.ts:113 and restore-phase.ts:48). Inserting that job already creates the AUTOINCREMENT sequence (src/core/jobs/job-rows.ts:173, src/core/schema/job-tables.ts:50). No run deletes that sequence. Other exported tables can be empty on the target and need the insert. test/restore-limits.test.ts:36 protects the still necessary counter increase.
+- Needs a step first: none
+
+### Y40-7 Missing Restore on a second read
+- Kind: removal
+- Remove the two repeat missing outcomes after Start has found the upload. Keep initial unknown-id refusals.
+- Places: src/features/backup/core/restore-start.ts:52,80 refusedWhileUploading and startRestore
+- Proof: Both reads follow the successful lookup at lines 59–63. Cancellation and expiry update rows (src/features/backup/core/restore-lifecycle.ts:143–154), and the sweep removes files (restore-parts.ts:15,54). No current writer deletes restores rows. Retain the state and manifest rechecks for concurrent operations and fail closed on broken storage.
+- Needs a step first: none
+
+### Y40-8 Unconditional clearing parameter
+- Kind: removal
+- Remove the variable starting condition from clearedAtStart.
+- Places: src/features/backup/core/restore-start.ts:40 opened, src/features/backup/core/restore-start-clearing.ts:16–22
+- Proof: The only caller always passes SQL true. guardedWrite already checks restoreStarted's same-upload and empty-library conditions for the whole batch (restore-lifecycle.ts:125–133). Keep all clearing writes and the outer guard.
+- Needs a step first: none
+
+### Y40-9 Empty highlight owner group
+- Kind: removal
+- Drop the fallback to the previous last id and the after argument used to initialize it in anchored.
+- Places: src/features/backup/core/restore-highlights.ts:47,52,67,87
+- Proof: Lines 83–85 return on empty owners. Each slice starts below length and takes up to eight dense SQL rows (src/core/contract/restore-contract.ts:81). Every group has a final id before the byte-budget break. Keep after for the query.
+- Needs a step first: none
+
+### Y40-10 Previous clock value after a successful fence
+- Kind: removal
+- Remove the seenAt alternative of Math.max.
+- Places: src/features/backup/core/restore-unit.ts:59 unitFence
+- Proof: Lines 41–46 already throw or return unless sentAt is at least 2000 ms beyond seenAt. src/features/backup/core/restore-files.ts:52–63 serializes calls through a promise chain. Undo calls once before deletion (src/core/stored-files/file-removal.ts:78). Keep the clock and deadline refusals.
+- Needs a step first: none
+
+### Y40-11 Catalogue names that disappear inside a batch
+- Kind: removal
+- Drop the silent null and empty-array substitutes for missing names. Keep the explicit no-topic case and surface inconsistent records.
+- Places: src/features/catalog/core/filing.ts:61–62 namedWords
+- Proof: correction.ts:80–88 and tidyings.ts:54–66 read all names with the rows in a single batch. Item references have foreign keys (src/core/schema/item-tables.ts:51,107–109). Undo saves the same ids at src/core/digest-state/tidying-rows.ts:57–58, removes no catalogue names and is cleared before a Restore can replace them (src/features/backup/core/restore-start-clearing.ts:21).
+- Needs a step first: check existing undo snapshots for dangling tag ids and reconcile any found.
+
+### Y40-12 Impossible failed prefix match
+- Kind: removal
+- Drop the empty-array and original-text defaults after the fixed-length regex.
+- Places: src/core/contract/shortened.ts:9 shortened
+- Proof: The early return at line 6 already handles strings of at most the limit. The same dot-all Unicode mode must match that many code points on every longer string. Current callers use positive integer limits (src/core/contract/search-marks.ts:6,95, cover-text.ts:21 and src/core/kernel/article.ts:71,139). Keep the hard cut for a word without a boundary.
+- Needs a step first: none
+
+### Y40-13 Empty links array on submit
+- Kind: removal
+- Drop the destructuring default for a missing first link.
+- Places: web/src/paste/use-paste.ts:220 usePasteSaving
+- Proof: The only takeLinks is web/src/paste/use-paste-field.ts:137–143. linksTyped at lines 16–22 returns at least one entry, even for blank input. Keep the empty-string notice at use-paste.ts:224–225.
+- Needs a step first: none
+
+### Y40-14 Default clock for removed proposal tests
+- Kind: removal
+- Make the holdClaim timestamp required.
+- Places: test/claim-fixtures.ts:9 holdClaim
+- Proof: f83b25e0 removed the two-argument overview_proposals call. The sole remaining call in test/sweep.test.ts:39 supplies NOW.
+- Needs a step first: none
+
+### Y40-15 Unused job seed attempts override
+- Kind: removal
+- Drop the optional override and keep zero initial attempts.
+- Places: test/job-claims.test.ts:33,59,71 JobSeed and job
+- Proof: No job call supplies attempts. The retry checks at lines 158–201 use real claims or set attempts by SQL at line 189.
+- Needs a step first: none
+
+### Y40-16 Unread wait reason and impossible missing path segment
+- Kind: removal
+- Drop the wait_reason projection and schema field, and the empty-string default after splitting pathname.
+- Places: test/x-api-room.test.ts:17,39,56
+- Proof: Checks at lines 78–91 and 109–118 use due_in, state, x_note and fetch_result only. Splitting any pathname on a literal slash always returns at least one element. Keep the real jobs column and the two budget scenarios.
+- Needs a step first: none
+
+### Y40-17 Restore search fixture id sentinels
+- Kind: removal
+- Drop zero substitutes for small[7], small[9] and small[0].
+- Places: test/restore-search.test.ts:91,94,191
+- Proof: Lines 88–90 request eight inline and twelve link-only Items, excluding only the two filed texts. test/export-restore-fixtures.ts:76–89,105–108 checks batch additions and creates the groups. A missing fixture id should fail setup, never target Item zero.
+- Needs a step first: none
+
+### Y40-18 Second Verify outcome after assertion
+- Kind: removal
+- Drop the null alternative in the Digest title check.
+- Places: test/grok-bot-provider-verify.test.ts:44
+- Proof: The strict assertion on verified.kind at line 43 throws before any non-done result reaches line 44. Verify itself remains current.
+- Needs a step first: none
+
+### Y40-19 Roadmap instruction for the migration chain
+- Kind: removal
+- Retire the one-time baseline and migration-record rewrite directions once completed. Preserve the independent feature work and baseline gate.
+- Places: roadmap.md:7,14 item 1
+- Proof: The chain from migrations/0000_library.sql through migrations/0006_tidy.sql serves existing databases. Empty installs need the consolidated schema and runner. The populated upgrade proof belongs to this conversion.
+- Needs a step first: obtain owner approval, finish or cancel active Restores, stop old writers, convert each real database and prove a new Export restores before retiring old copies.
+
+### Y40-20 Release wake by sample Digest
+- Kind: removal
+- Retire the roadmap transition that waits for a ping-aware bot before replacing the throwaway Digest.
+- Places: roadmap.md:26 item 3
+- Proof: bot/scripts/threadsift.sh:514 exits on ping. src/features/ai/core/bot-release-wake.ts:67 therefore sends a verification Digest to wake the old updater. A ping that checks for updates removes this need. Keep real Verify tasks.
+- Needs a step first: install and verify the ping-aware script on the owner's bot and settle outstanding release wakes before switching the Instance.
+
+### Y40-21 Bot vocabulary and address transition
+- Kind: removal
+- Retire just the transition directions for kindForBot, BOT_ADDRESSES, obsolete task kinds and the summary example when applied.
+- Places: roadmap.md:27 item 3
+- Proof: src/core/compose/bot-kinds.ts:10–15 registers tidy, digest, related_pick and intake. src/features/ai/core/bot-task-kinds.ts:25 translates tidy to proposals for bot/skills/threadsift/SKILL.md:61. The example still includes summary at line 121. src/http/app.ts:15 maps the script’s old addresses. The other script fixes and search guidance are independent.
+- Needs a step first: settle old tasks, update the bot script and skill with the Instance and verify the versioned addresses and tidy.
+
+### Y40-22 Unread task input revisions for Related and Tidy
+- Kind: removal
+- Stop requiring and storing a digest number as inputRevision for related_pick and tidy. Keep their real freshness guards.
+- Places: src/features/ai/core/bot-task-kind.ts:32–34 startOf, src/features/related/core/related-kind.ts:46, src/features/catalog/core/tidy-kind.ts:205
+- Proof: Both execution paths copy this number into ai_tasks (src/features/ai/core/bot-task-start.ts:83 and ai-kind-model.ts:56). Its only behavioral reads are restricted to digest in src/core/ai-tasks/ai-task-text.ts:22–29 and X intake in src/features/x/core/x-intake-writes.ts:36. Neither uses the Related source digest or maximum Tidy digest. The same applies to the constant 1 on verify and release samples with no Item (bot-verify-task.ts:19 and verify-model.ts:33).
+- Needs a step first: update the NOT NULL contract in src/core/schema/ai-task-tables.ts:15 with the baseline conversion. Preserve generation values for work Digests and X intake.
+
+## Looked old but stays
+
+- src/features/ai/core/ai-settings.ts:57 keeps an existing recommendation through a failed CLI version probe (src/targets/node/claude-code.ts:259–260). The saved choice can outlive a probe on the same build.
+- src/targets/node/web-routes.ts:38,47 aligns document handling with the Worker and keeps the static headers file out of responses. smoke/document-checks.ts:16 checks the live redirect.
+- src/features/item/core/text-compared.ts:27 held feeds src/features/item/core/fetch-content.ts:26 via the shared read even though comparedOf itself ignores it.
+- test/library-hold.test.ts:31–44 exercises isolation after a failed Restore. A mismatch is a refusal, and releasing a partially written library is unsafe. The fixture skips cancellation between runs, which a real owner must perform.
+- src/features/backup/core/restore-sequences.ts:41 filters untrusted sequence names. restore-check.ts:78 bounds values without checking those names.
+- test/restore-search.test.ts:142 protects idempotent rebuilding and lines 159–219 exercise changes while a step is in flight.
+- extension/lib/config.ts:35 sends saves with redirect error while extension/lib/address-check.ts:71 explicitly requests manual redirect handling.
+- src/features/github/core/github-rate-limit.ts:57 handles live rate limits without usable headers. github-api.ts:102 also logs the kind.
+- roadmap.md:42 tests normal future Cloudflare updates. It names no particular older build.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings.ts — read
+- ~/.cache/threadsift-compat/src/test/x-api-room.test.ts — read
+- ~/.cache/threadsift-compat/src/renovate.json — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-highlights.ts — read
+- ~/.cache/threadsift-compat/src/smoke/many-links-flow.ts — read
+- ~/.cache/threadsift-compat/src/web/src/library/use-library-paste.ts — read
+- ~/.cache/threadsift-compat/src/.impeccable/config.json — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-sequences.ts — read
+- ~/.cache/threadsift-compat/src/web/src/app/use-revealed.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/web-routes.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/wait-text.ts — read
+- ~/.cache/threadsift-compat/src/drizzle.config.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/filing.ts — read
+- ~/.cache/threadsift-compat/src/smoke/places-flow.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-rank.ts — read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-verify.test.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-search.test.ts — read
+- ~/.cache/threadsift-compat/src/test/kept-globals.ts — read
+- ~/.cache/threadsift-compat/src/web/src/look/StylePictures.tsx — read
+- ~/.cache/threadsift-compat/src/src/core/contract/shortened.ts — read
+- ~/.cache/threadsift-compat/src/src/http/refusals.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-digest-cells.ts — read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-paste.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/page-reader-worker.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-path.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-start.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/json-arrays.ts — read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-3-sepia.svg — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-unit.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-refusal.ts — read
+- ~/.cache/threadsift-compat/src/roadmap.md — read
+- ~/.cache/threadsift-compat/src/src/core/contract/article-embed-links.ts — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kind.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/daily-copy-contract.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/config.ts — read
+- ~/.cache/threadsift-compat/src/test/job-claims.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-rate-limit.ts — read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-media-and-text.json — read
+- ~/.cache/threadsift-compat/src/test/library-hold.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/text-compared.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake.ts — read
+- ~/.cache/threadsift-compat/src/.node-version — read
+- ~/.cache/threadsift-compat/src/web/src/look/use-instance-look.ts — read
+- ~/.cache/threadsift-compat/src/test/claim-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/test/reddit-link.test.ts — read

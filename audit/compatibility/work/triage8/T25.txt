@@ -1,0 +1,144 @@
+<!-- nearest known entries: R5-T25-3, R5-T02-108, R5-T26-3, T25-7; places not in those: src/features/backup/core/backup-tables.ts:59; places in no known entry at all: none -->
+### Q1-9 Root and follow-up dates copied to x_posts
+- Kind: removal
+- Stop persisting non-quoted posted_at values in x_posts. Keep the column for quotations.
+- Places: src/features/x/core/x-joined-post.ts:186, src/features/x/core/x-author-thread.ts:134, src/features/item/core/x-post-rows.ts:119, src/features/backup/core/backup-tables.ts:59.
+- Proof: Only quoted dates feed the quote chain (src/features/item/core/x-reader-columns.ts:16). The root uses items.posted_at (src/features/item/core/settle.ts:34, src/features/item/core/item-selection.ts:27). Full rows from src/features/item/core/withdrawal-read.ts:59 feed span and author handling which ignores dates (src/features/x/core/x-passage.ts:34, src/features/x/core/x-passage-writes.ts:57). Keep input dates for ordering replies.
+- Needs a step first: Preserve unique follow-up dates the owner wants before omitting them from future Exports.
+
+<!-- nearest known entries: R1-T25-3, R2-T30-1, R5-T23-110, R2-T16-2; places not in those: none; places in no known entry at all: none -->
+### Q1-16 Failure status stored outside bot verification
+- Kind: removal
+- Stop copying failure.status to ai_tasks.status for CLI, ordinary bot work and release wakes. Keep it for actual bot verification.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:83, src/features/ai/core/ai-tasks.ts:55–64, 154, src/features/ai/core/bot-task-send.ts:45.
+- Proof: The only stored status consumer waits by id with a required callback hash (src/features/ai/core/bot-verify-wait.ts:77–96). Only src/features/ai/core/bot-verify.ts:34 starts that wait. CLI verification consumes the direct result (src/features/ai/core/verify-model.ts:42). Keep direct results, logs and task state.
+- Needs a step first: None for new writes. Preserve pending verification responses.
+
+<!-- nearest known entries: R5-T25-105, R5-T29-114, R5-T04-6, T16-5; places not in those: none; places in no known entry at all: none -->
+### Q1-18 Exact send and answer times
+- Kind: removal
+- Only the presence bits of ai_tasks.sent_at and answered_at have readers. The clock values can go if those two independent states remain.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:99, 118, 126, src/core/schema/ai-task-tables.ts:26–27.
+- Proof: State and timeout readers test nullness (src/core/ai-tasks/ai-task-state.ts:20–24, src/features/ai/core/ai-task-progress.ts:24, src/features/ai/core/bot-verify-wait.ts:87). Even release retry timing uses deadline (src/features/ai/core/bot-release-wake.ts:31–37). Keep independent flags for answers racing send acknowledgement.
+- Needs a step first: Convert both by IS NOT NULL or drain tasks. Exact historical times would no longer be available for manual inspection.
+
+<!-- nearest known entries: R1-T25-2, R1-T25-3, R5-T25-105, R5-T23-110; places not in those: none; places in no known entry at all: none -->
+### Q2-16 Saved non-verification HTTP status
+- Kind: removal
+- Stop persisting provider status codes for job work and synchronous CLI checks.
+- Places: `src/core/ai-tasks/ai-task-lifecycle.ts:113-126`, `src/features/ai/core/verify-model.ts:42`, `src/features/ai/core/bot-verify-wait.ts:96`.
+- Proof: Only the asynchronous bot verification waiter consumes the stored status. CLI checks return directly and work failure presentation uses the refusal at `src/core/digest-state/digest-marker.ts:47`. Preserve the immediate response and bot verification status.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T25-13, R5-T10-13, R2-T01-1, R2-T10-3; places not in those: src/core/contract/ai-settings-contract.ts:124, src/features/ai/core/verify-model.ts:38; places in no known entry at all: src/core/contract/ai-settings-contract.ts:124, src/features/ai/core/verify-model.ts:38 -->
+### Q4-12 AI refusal payloads
+- Kind: removal
+- Drop upstream status from private save and verify responses. Narrow save refusals to model-not-found, invalid-effort and not-configured.
+- Places: src/core/contract/ai-contract.ts:42–47, src/core/contract/ai-settings-contract.ts:118,124, src/features/ai/http/ai-routes.ts:107–110,131–135, src/features/ai/core/verify-model.ts:38–44.
+- Proof: web/src/settings/use-ai-form.ts:28–41,79 reads reason and levels. Save resolves selection and checks login at src/features/ai/core/ai-settings.ts:51–66 and src/targets/node/slotted-cli.ts:118–123. Grok readiness has a separate 400. Keep internal status for retries, especially no-json.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T25-10, R6-T25-6, R6-T25-7, R5-T19-5; places not in those: none; places in no known entry at all: none -->
+### Q4-14 GitHub save refusal alternatives
+- Kind: removal
+- Narrow save refusal to secret-missing without the always-null provider status.
+- Places: src/core/contract/github-contract.ts:27–30,46, src/features/github/core/github-token.ts:48–68, web/src/settings/use-github-form.ts:43–46.
+- Proof: Save never probes GitHub. All six remaining reasons and real upstream status belong to verification at src/features/github/core/github-token.ts:84–129. Keep that status distinction at web/src/settings/github-text.ts:63–76.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T25-1, R5-T10-115, R5-T23-124, R5-T23-5; places not in those: test/list-fixtures.ts:34, test/x-cover-excerpt.test.ts:34; places in no known entry at all: test/list-fixtures.ts:34, test/x-cover-excerpt.test.ts:34 -->
+### Q4-23 Old card excerpt
+- Kind: unsure
+- Remove the excerpt projection, cover-only text extraction and cache from Item summaries.
+- Places: src/core/contract/item-wire.ts:73, src/features/item/core/item-view-columns.ts:13,24, src/features/item/core/cover-excerpt.ts:123–129, test/x-cover-excerpt.test.ts:34, test/restore-run.test.ts:121, test/list-fixtures.ts:34.
+- Proof: 5218ebc4 removed the only card reader afterTitle(item.excerpt,title). No named client selects it today. Keep firstHighlightLine and the shared limit used for highlightLine. The public schema still exposes a short preview that an agent could choose to read via skills/threadsift-api/SKILL.md:26.
+- Needs a step first: Confirm the public list preview can go, then refresh tabs.
+
+<!-- nearest known entries: R2-T25-1, R5-T10-115, R5-T02-18, R6-T31-15; places not in those: none; places in no known entry at all: none -->
+### Q4-24 Old card repository description
+- Kind: unsure
+- The summary-level description survived removal of its card reader.
+- Places: src/core/contract/item-wire.ts:72, src/features/item/core/item-view-columns.ts:23, src/features/item/core/item-selection.ts:46.
+- Proof: 5218ebc4 removed afterTitle(item.description,title). The Reader uses repository.description at web/src/reader/RepositoryBlock.tsx:9–17. Keep that and indexed descriptions. An agent could still read the list field via OpenAPI even though none of the named clients selects it.
+- Needs a step first: Confirm agents can use detail instead of a list preview.
+
+<!-- nearest known entries: T25-6, R5-T25-10, R5-T10-13, T10-8; places not in those: src/features/x/http/x-api-routes.ts:150; places in no known entry at all: src/features/x/http/x-api-routes.ts:150 -->
+### U1-12 X token refusal details
+- Kind: removal
+- Drop refusal `status` in save and verify responses. Only save can also dispense with its constant `reason`.
+- Places: src/core/contract/x-api-contract.ts:163–184, src/features/x/core/x-api-token.ts:127,208–210, src/features/x/http/x-api-routes.ts:137,150
+- Proof: The sole save refusal is missing secret. The form tests `kind` presence at web/src/settings/use-x-token-form.ts:71. Verification reads the reason at line 129. Keep verification reason and upstream HTTP handling.
+- Needs a step first: Update the browser and Instance together and reload tabs.
+
+<!-- nearest known entries: R3-T25-3, T19-9, R5-T23-117, R5-T23-119; places not in those: src/features/ai/core/guarded-outcome.ts:89; places in no known entry at all: src/features/ai/core/guarded-outcome.ts:89 -->
+### U2-15 Redundant refusal options
+- Kind: removal
+- refusalOutcome accepts an ignored outer taskId and defaults writes to an empty list.
+- Places: src/features/ai/core/guarded-outcome.ts:89–106
+- Proof: The function reads result.taskId instead. src/features/ai/core/ai-kind-model.ts:27–32 always supplies writes, including its own [] fallback. Drop the Guarded intersection here and require writes. Keep Guarded on guardedOutcome.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T25-105, R5-T21-16, R5-T27-21, R5-T29-114; places not in those: none; places in no known entry at all: none -->
+### U2-37 Omitted send claim position
+- Kind: removal
+- Require an explicit SQL or undefined for the final sentAiTask argument.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:96
+- Proof: src/features/ai/core/bot-task-send.ts:102 always passes claim. Verification at src/features/ai/core/bot-verify-task.ts:26 explicitly supplies undefined. Keep the unguarded verification path.
+- Needs a step first: Pass undefined in test/ai-task-lifecycle.test.ts:322.
+
+<!-- nearest known entries: R3-T25-3, R1-T30-2, R5-T21-16, R5-T23-14; places not in those: src/features/ai/core/guarded-outcome.ts:89; places in no known entry at all: src/features/ai/core/guarded-outcome.ts:89 -->
+### Y02-12 Unused AI refusal options
+- Kind: removal
+- Remove the outer optional taskId and the writes default from refusalOutcome only.
+- Places: src/features/ai/core/guarded-outcome.ts:89–107 Guarded intersection, writes = []
+- Proof: The sole caller src/features/ai/core/ai-kind-model.ts:27–32 always passes writes, including an explicit empty list, and supplies the id inside result. Only result.taskId is read. Other guardedOutcome callers really omit options, and a caller-supplied Digest has no AI task (src/features/digest/core/digest-publish.ts:119–122).
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T25-3, T29-8, T16-2, R5-T23-110; places not in those: none; places in no known entry at all: none -->
+### Y07-6 Stored no-json refusal in verification
+- Kind: removal
+- Drop only the stored refusal alternative from BotRefusalSchema. Keep no-json in the verdict type and digest validation.
+- Places: src/features/ai/core/bot-verify-wait.ts:29,37,92–102
+- Proof: The send mapping excludes no-json (src/features/ai/core/bot-task-send.ts:23–33). An invalid jobless answer increments refusals (src/features/ai/core/bot-answer.ts:87–89), a reported error stores bot-error, and expiration stores timeout. The no-json write at src/features/ai/core/bot-task-apply.ts:20 requires a job. Unknown refusals still map to unreachable, including abandonment on webhook replacement.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-5, T25-6, T25-4, R5-T25-10; places not in those: src/core/contract/x-api-contract.ts:163-178; places in no known entry at all: src/core/contract/x-api-contract.ts:163 -->
+### Y11-7 X refusal status sent to Settings
+- Kind: removal
+- Remove the upstream status from the save and verify response bodies only. Keep the internal transport status.
+- Places: src/features/x/core/x-api-answer.ts:41,47-49 (shared refusal shape), src/core/contract/x-api-contract.ts:163-178, src/features/x/core/x-api-token.ts:127,208-210
+- Proof: web/src/settings/use-x-token-form.ts:66-71,126-129 checks only the presence of kind on save and uses reason on refusal during verification. Save can refuse only for secret-missing and always sends null status. The usage log at src/features/x/core/x-api-usage.ts:62 actually consumes the transport status, so separate the wire shape.
+- Needs a step first: update the web client with the Instance and reload Settings tabs whose schemas require status.
+
+<!-- nearest known entries: T25-3, R5-T22-6, R5-T25-7, R5-T01-2; places not in those: src/core/contract/x-compliance-contract.ts:14-26; places in no known entry at all: src/core/contract/x-compliance-contract.ts:14 -->
+### Y12-2 Surplus X compliance job fields
+- Kind: removal
+- Stop requesting created_at on both GETs, name on the single-job GET, and upload_expires_at, download_url and download_expires_at on the list GET.
+- Places: src/core/contract/x-compliance-contract.ts:14-26,85-90 (JOB_FIELDS, listJobsCall, readJobCall)
+- Proof: The schema discards created_at. Only activeOwnJob checks name (src/features/x/core/x-check-wire.ts:126-138). Adoption takes only an active job's id, status and upload path after that filter (src/features/x/core/x-check-batch.ts:19-27,49-57). Only the separate poll consumes the expiry times and download URL (src/features/x/core/x-check-step.ts:53-55,99,146-154). Keep the URL origin checks.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T25-101, R5-T04-6, R5-T04-103, R5-T04-104; places not in those: src/features/x/core/x-check-state.ts:196; places in no known entry at all: src/features/x/core/x-check-state.ts:196 -->
+### Y21-4 Null progress cursor after a successful manual chunk
+- Kind: removal
+- Remove the null alternative from Progress.cursor and its caller's empty-chunk fallback. Keep nullable cursors at claim and completion.
+- Places: src/features/x/core/x-check-state.ts:182,196
+- Proof: The sole progress write at src/features/x/core/x-check-manual.ts:98-113 follows a successful lookup. src/features/x/core/x-check-chunk.ts:51-54,70-72 returns failure for an empty chunk and returns the same nonempty chunk on success. Its final ID exists.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T25-13, R5-T10-13, R1-T25-2, R2-T01-1; places not in those: none; places in no known entry at all: none -->
+### Y49-6 Unused provider status in AI Settings replies
+- Kind: removal
+- Omit nested status from owner Save and Verify refusals. Keep internal status and the HTTP response code.
+- Places: src/core/contract/ai-contract.ts:42–49 (AiRefusedSchema), src/core/contract/ai-settings-contract.ts:118,136, src/features/ai/core/verify-model.ts:42, src/features/ai/http/ai-routes.ts:109–110,131–135.
+- Proof: web/src/data/ai-api.ts:46,74 parses the field but web/src/settings/use-ai-form.ts:38–42,56,80 uses reason and levels only. Bot verification also forwards status (src/features/ai/core/bot-verify-wait.ts:40–48, test/grok-bot-provider-verify.test.ts:75). Project the response at the boundary since retriesAi uses status for no-json at src/core/contract/ai-contract.ts:67.
+- Needs a step first: update response schemas together and reload Settings tabs. Earlier parsers require the field.
+
+<!-- nearest known entries: R5-T25-108, R5-T02-12, R5-T10-111, R5-T26-6; places not in those: test/save-again.test.ts:103-134; places in no known entry at all: test/save-again.test.ts:103 -->
+### Y54-7 Empty save sequence in the repeat-save test
+- Kind: removal
+- Remove the substitute Item id 0 when there is no first save.
+- Places: test/save-again.test.ts:103-134,295-304.
+- Proof: All five cases have one or two first requests. Each awaited save either yields an Item id or fails the test at lines 182-192. An empty fixture should fail explicitly or be excluded by a nonempty tuple.
+- Needs a step first: none
+

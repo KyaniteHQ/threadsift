@@ -1,0 +1,27 @@
+# Theme 15, hunt round 2
+
+Checked at d87f10a4.
+
+## Covered
+- P04-2 -> T15-3, T13-1
+- P04-7 -> R1-T15-1 (stays; see below)
+- P13-7 -> T15-1
+- Q10-9 -> T15-2
+- Q11-3 -> T15-3, T13-1
+- Q12-6 -> T15-2
+- Q13-4 -> T15-2, T15-1
+- Q13-5 -> T15-3, T13-1; its sentence in `CHANGELOG.md` is line 16, which T08-7 covers (`CHANGELOG.md:5-44`)
+- Q4-3 -> T15-2; its `test/bot-task-route.test.ts:132` -> T15-4
+- Q4-4 -> T15-3, T13-1
+- Q6-12 -> T15-4, T16-4. The candidate would delete the whole test `test/bot-task-route.test.ts:128-141`. That stays wrong: the neighbouring test (`:101-126`) only posts answers, and this one is the only READ of a closed task. Only the old kind goes.
+
+P04-7 asks to remove "Any other kind: `task-error <taskId> unsupported-kind`" (`bot/skills/threadsift/SKILL.md:62`, `bot/scripts/threadsift.sh:72`) as "my choice". R1-T15-1 says it stays. I looked at it again and R1-T15-1 is right:
+- The finder is right on two facts. An Instance of the same release never sends an unlisted kind once T15-2 is done. And the Instance treats every reason alike: `src/features/ai/core/bot-answer.ts:48-51` logs the task and job ids and ignores the sentence.
+- But the line is a refusal of input that the skill does not know. It names no old or new kind and has no path for one. The brief keeps such a refusal also when no current code produces the input.
+- The replacement that the finder offers does not reject the task reliably. `no-answer` is for "when you cannot make an answer that fits" (`SKILL.md:62`). Each task carries `instructions` and a `schema`, so a language model without the line could simply answer a kind that its skill does not know.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

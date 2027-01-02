@@ -1,0 +1,17 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Q12-16 -> T21-1 (server part, `storedLook`; its rows need no step, because `knownLook` leaves an unknown value out) and T21-5 (browser part, `cachedValues` and `knownCache`, stays)
+- U3-11 -> T21-5 (stays: the check of outside storage; the same entry already judges the "reject the whole cache" form, and `knownLook` stays by T21-1, T21-4 and T21-5)
+- Y16-8 -> T21-2 (same route and same case, a new database at a known address; its case 1)
+- Y28-2 -> T21-1 (the step it asks for is only needed with a strict parse, which T21-1 warns against)
+- Y40-3 -> T21-1 (same function, same replacement by `knownLook`)
+
+## Changes to known entries
+None.
+
+## New entries
+### R9-T21-1 The word `read` in the test that refuses an unknown view
+- Verdict: stays (class C, tidying only). Merged from: Y33-6. `test/item-views.test.ts:140` sends `view=read` to `GET /api/v1/items` and expects 400. It is the only test there that an unknown word is refused; line 141 sends an empty value, which is another input. The refusal is current behaviour (`z.enum(ITEM_VIEWS)`, `src/http/route-input.ts:65`), and no code recognises the word.
+- The finder's reason is wrong: `read` was never a view. `ITEM_VIEWS` began as `to-read`, `started`, `all` in 5218ebc4 (#1140, 2026-12-24), and the same commit brought this refusal in. Only 0bc2eac0 (#1440, 2026-12-30) took `started` out. The earlier library filter was another parameter, `read=`, with the values `unread` and `read` (0e6a2d3b, #62); 8a450418 (#1005, 2026-12-11) removed the Read state. Another invented word would only replace this one, and nothing goes away.
+

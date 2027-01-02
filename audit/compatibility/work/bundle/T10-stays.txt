@@ -1,0 +1,101 @@
+### T10-15 Leaving out records without a parent, and repeated records
+- Verdict: stays
+- Merged from: S54-3
+- What it is: `parentsPresent` and `onConflictDoNothing` (`src/features/backup/core/restore-rows.ts:50-63`, `:96`, `:98`) with the count `dropped` and its texts.
+- Why it stays: the owner can delete an Item while a Restore runs, and the app says so ("Reads and deletes work meanwhile", `src/core/contract/restore-contract.ts:30`; the delete in `src/core/compose/delete-item.ts` does not ask for the hold). Records of that Item in later tables then have no parent. I ran this case: with an Item deleted between two steps, today's Restore ends `done` and counts the Item's Note as dropped. Without `parentsPresent` the same step fails with a foreign key error (SQLite code 787) on each attempt and the Restore does not finish. The handling of repeated records also keeps an edited zip from stopping a Restore halfway (`test/restore-rows.test.ts:64`).
+
+### T10-16 The reasons "refused key" and "foreign key" for a missing post text
+- Verdict: stays
+- Merged from: A3-19
+- What it is: `src/features/item/core/post-text.ts:44-52`.
+- Why it stays: it refuses a corrupt row, so that one Item never shows the text of another. It recognises no old form.
+
+### T10-17 `finishedAt ?? createdAt` of the last good Daily copy
+- Verdict: stays
+- Merged from: S46-8, S13-9 (second half)
+- What it is: `src/features/backup/core/daily-copy-status.ts:56`.
+- Why it stays: naming or style only. The second value is never used, because a copy becomes `good` only from `ready`, which is written together with `finished_at`. But the column is empty for a running Export, so the type needs some second case. A throw or a cast would replace it, and nothing would go away.
+
+### T10-18 Test names from the time of two Restore layouts
+- Verdict: stays
+- Merged from: S14-10, S53-6
+- What it is: the file `test/restore-generation-fixtures.ts` and its helper `restoredVersion` (`:13`), used by 17 test files; the title "refuses a migration change before resuming versioned files" (`test/restore-object-recovery.test.ts:70`); the title "refuses a Paste while a failed run that gave up holds the library ..." (`test/restoring.test.ts:115`, which stages a paused run).
+- Why it stays: naming or style only. The helpers and the tests check today's behaviour. You can rename them when you touch these files.
+- One title is also wrong: a run that gave up is now `paused`, not failed.
+
+### R1-T10-2 A Digest that failed for a wrong key comes back from a Restore as "interrupted"
+- Verdict: stays
+- Merged from: Q1-17
+- What it is, and which older thing it serves: `src/features/backup/core/restore-rewrites.ts:55`, the fourth argument `["key-refused"]` of `failedWhen`, and the parameter `replaced` at `:33`, `:39` and `:46-49`. When an Export caught an Item whose Digest had failed with `key-refused` and was being tried again, Restore stores `interrupted` instead. It serves no older form.
+- Places: none to change
+- Proof that it stays: the state is reachable today. The daily retry (`owedByProvider`, `src/core/digest-state/digest-sweep.ts:70-72`, used in `src/core/compose/owed-reads.ts:41`) opens a new Digest job and leaves the marker as it is, so an Export can hold both. The rule behind the replacement is current: "Work that an Export caught unfinished waits for Try again, so a Restore never contacts a site or bills a Provider or X" (`docs/architecture/export-backup-and-restore.md:50`). I ran the case with a saved Provider on the new Instance and a tick a day later. Today the restored Item shows `interrupted` and no Digest job opens. Without the argument it keeps `key-refused` and the tick opens a Digest job by itself.
+- What you tried to remove it: the reason from its time is gone. Saving a Provider used to reopen `key-refused` directly and now reopens only `provider-unset` (`digest-sweep.ts:78`). But the daily retry came in its place (fdecfec6, #1447, 2026-12-30) and does the same.
+- Note, outside this audit: the daily retry also covers `provider-down` and `model-unusable`, and these two are not replaced, so such an Item is retried after a Restore without a press. That is a gap in today's rule, not a leftover.
+- Must keep working, and how to check it: `test/restore-finish.test.ts` covers only an Item without a marker. No test covers the replacement itself.
+- Step first: none
+- Rough lines that go: 0
+
+### R2-T10-9 The second reset of the X check at the end of a Restore
+- Verdict: stays
+- Merged from: P01-7
+- What it is, and which older thing it serves: `resetCheckProgress(db)` in `src/features/backup/core/restore-finish.ts:36` (import `:12`) deletes the rows of `x_checks`. The first written record already did that (`src/features/backup/core/restore-records.ts:118`). It serves no older version.
+- Places: none to change
+- Proof that it stays: a Restore of a zip without any record never reaches the first reset, because that one waits for the first inserted row (`namedWrites`, `restore-records.ts:104-120`). I exported an empty library and restored it into an empty Instance that held a finished X check. Today the row is gone afterwards. Without the second reset the Restore also ends `done`, but the row stays. Settings would then show the result of a check of the library that the Restore replaced (`checkView`, `src/features/x/core/x-check-view.ts:36-54`). The rule is current: "the progress of a check belongs to the library that a Restore replaces" (`tools/checks/writes/derived-rows.ts:294-299`). In: c3acc90f (#1121, 2026-12-22).
+- What you tried to remove it: with any record in the zip it does nothing, and the case of an empty zip is rare. But it is a case of today's build, and a wrong result would be shown.
+- Must keep working, and how to check it: no test covers the empty zip, and `pnpm run check:stored-state` passes without the line as well. So nothing would warn you.
+- Step first: none
+- Rough lines that go: 0
+
+### R3-T10-5 The check that a restored file belongs to its Item
+- Verdict: stays
+- Merged from: P23-15
+- What it is: `file.itemId !== String(owner)` in `restorable` (`src/features/backup/core/restore-file-window.ts:42`).
+- Why it stays: it refuses corrupt state and recognises no old form. P23-15 is right that the check phase already refuses a record whose file name points to another Item (`validFileReference`, `src/features/backup/core/restore-registry.ts:210-215`). But only the check phase does that. The phase `tables` reads the records again from the stored parts and does not validate them again (`tablesUnit`, `restore-records.ts:145-172`, which calls no `lineVerdict`). A part that is damaged in between can therefore bring in a name with another Item's number. This line then counts the file as missing. Without it, one Item could get the picture or text of another. This is the same reason as in T10-14 and T10-16. Read from the code, not run.
+- Rough lines that go: 0
+
+### R3-T10-6 `restoreStarted` gets its condition as a parameter
+- Verdict: stays
+- Merged from: Q10-11
+- What it is: the parameter `ready` of `restoreStarted` (`src/features/backup/core/restore-lifecycle.ts:125-134`). The only product caller passes `EMPTY_LIBRARY` (`src/features/backup/core/restore-start.ts:37`).
+- Why it stays: naming or style only. The condition does real work: it refuses a Start when an Item was saved after the first look. Q10-11 is right about the history: until 11b9f845 (#1434) the caller joined it with "the Obsidian copy is idle". But that half is already gone, and nothing else would go away. The condition would only move from one file to another. `EMPTY_LIBRARY` also lives in `restore-state.ts`, which imports from `restore-lifecycle.ts`, so using it there directly would make the two files import each other. R2-T08-1 is different: its condition is always true.
+- Rough lines that go: 0
+
+### R4-T10-2 Restore goes on when the zip lacks a file that a row names
+- Verdict: stays
+- Merged from: H09-7, P08-14
+- What it is, and which older thing it serves: a Restore may find no usable file in the zip for a stored text or picture. It then clears the text, or marks the picture as failed, counts the file as missing, and ends `done`. Both finders were unsure whether a zip of today's build can need this. It can.
+- Places, all unchanged: `src/features/backup/core/restore-file-window.ts:36-74` (`restorable`, `missing`); `src/features/backup/core/restore-files.ts:87-91`; `src/features/backup/core/named-files.ts:16-18` (`repairBytes`); `src/features/item/core/item-rows.ts:25-44` (`namedFilesMissing`); `src/core/contract/restore-contract.ts:89`, `:232`; `src/features/backup/core/restore-state.ts:84-88`; `src/features/backup/http/restore-route-text.ts:21`; `web/src/settings/RestoreBlock.tsx:70-72`; `web/src/settings/restore-text.ts:81-85`, `:239-241`; `test/missing-text-fixtures.ts` and the tests that use `missingFiles`
+- Proof that it stays:
+  - Today's build stores a page text of any length (`placePostText`, `src/features/item/core/post-text-files.ts:12-31`). Restore takes a text file of at most 8,388,608 bytes (`ITEM_FILE_BYTES`, used at `restore-file-window.ts:44`). v3 showed that a page under the 5 MB limit of the page reader can give a longer text (CHANGE T10-1: 9,793,918 bytes).
+  - I ran an Export and a Restore of one Item with a text of that length, stored through `placePostText`. The Export ended `ready`. The Restore ended `done` with 1 missing file, and the Item had no text file any more. A text of 8,000,000 bytes came back whole.
+  - With only the repair switched off (`repairs` empty in `restore-files.ts:89`), the row kept the name of a file that does not exist. The next Export of the restored library did not end within the time limit of the test. With the repair it ended at once.
+- What you tried to remove it: the finders are right that an Export fails when a named file is absent from its own store (`missingFile`, `src/features/backup/core/export-items.ts:166`, `:182`, `export-change-files.ts:149-155`). That covers an absent file, not one that is too long. Refusing such a zip instead would cost the whole library for one long page. The commit about Export format 2 (2cb3b796, #1041, 2026-12-13) only added that the text is cleared; its message says that a missing text file "still counts as missing", so the rule is older than that format.
+- Note for the owner, outside this audit: in this case a page text is lost in a Restore, although the zip holds it. The Export does not warn about it. Settings says "missing from the zip", which is not exact here. A limit on the text when it is stored would end the case.
+- Goes before or with: R1-T04-1 touches `item-rows.ts:39-42`, but only changes how a missing picture is recorded. The repair itself stays there as well.
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T10-3 An Export counts and names the records that a Restore would refuse
+- Verdict: stays
+- Merged from: P20-12
+- What it is, and which older thing it serves: an Export checks each record with the rules of the Restore. It reports the number of refused records and up to five of their Items, and Settings tells the owner to delete such an Item. The finder asked whether it serves only Notes and Highlights that an older build saved over today's limits. Those were the first reason (581dbaf8, #1317, 2026-12-26), but there is a case of today.
+- Places, all unchanged: `src/features/backup/core/export-refused-records.ts`; its uses in `export-record-files.ts:43`, `:79-84` and `export-change-slice.ts:144`; `src/features/backup/core/export-run.ts:32`, `:47-48`; `src/features/backup/core/copy-upload.ts:26`; `src/core/contract/export-contract.ts:105-111`, `:123`, `:149`, `:169-170`; `web/src/settings/ExportForm.tsx:72`, `:77-92`; `web/src/settings/export-text.ts:33-34`; `test/export-refused-records.test.ts`
+- Proof that it stays:
+  - The description of a repository comes from GitHub, an outside service, and is stored without a limit (`src/features/github/core/github-fetch.ts`, `RepositoryAnswerSchema`). Restore takes at most 10,000 code points (`src/features/backup/core/restore-cell-schemas.ts:15`, `:48`).
+  - I ran it: an invented GitHub answer with a description of 10,001 characters was saved through the normal route. The Export ended `ready` with `refusedRecords: 1` and named the Item. The Restore of that zip ended `failed` with `format`. Without the count the owner would learn that only when he needs the zip.
+  - A Daily copy counts as good only when this number is 0 (`copy-upload.ts:26`). Without that, a bucket could hold 7 copies that nobody can restore, each shown as good.
+  - The size check for rows on Cloudflare also runs here (`fitsRecord`, 72ac10db, #1428, 2026-12-29).
+- What you tried to remove it: GitHub itself keeps descriptions far shorter today, so the case is rare. But that limit is GitHub's and not in this code, and the text in Settings names exactly this case. To cut the description when it is fetched would remove the example, not the need: the count is the only thing that connects what the app stores with what Restore takes.
+- The two planted cases in the test (a Note and a Highlight over the limit) cannot be saved with today's build. They are still valid examples for the check. If he wants only reachable ones, the case "repository description" is enough; this is a matter of taste and nothing depends on it.
+- Goes before or with: R1-T12-1 (the failure `record-refused`) may go only because this check stays. Do not remove both.
+- Step first: none
+- Rough lines that go: 0
+
+### R7-T10-3 The empty list for a table without read rows
+- Class: C | Verdict: stays | Merged from: U3-21 (second place)
+- Tidying only. `src/features/backup/core/export-record-files.ts:64` (`takenByTable.get(table) ?? []`): `takeRows` adds every finished table to `taken` too (`src/features/backup/core/export-slice.ts:116-117`), so the list is never needed. But `Map.get` is typed as possibly missing, so another check or loop would have to replace it. R2-T26-1 rewrites this loop anyway.
+
+### R7-T10-4 The short Related Items context in a test
+- Class: C | Verdict: stays | Merged from: Q12-22 (second place)
+- Tidying only. `test/ai-task-lifecycle.test.ts:305` stores the context `[]` for a `related_pick` task, only to show that it is emptied when the task ends. Filling in more fields makes the fixture longer and removes nothing.
+

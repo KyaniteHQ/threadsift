@@ -1,0 +1,88 @@
+# Y28
+
+### Y28-1 Named import cursor: read route `GET /api/imports/{name}`
+- Kind: removal
+- What / which older thing it serves: reads back a position stored under a free name. Its callers were the web app's Import page (gone since 623d12bd, 30 December 2026) and the bot before the bookmark window.
+- Places: `src/features/paste/http/import-route.ts:1-40` (whole file, `registerImportRoute`, `NO_IMPORT`); `src/http/routes.ts:31,59`; `readImport` in `src/features/paste/core/import-cursor.ts:18`; `ImportStateSchema`, `ImportState` in `src/core/contract/import-contract.ts:64,72`; `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`, `test/batch.test.ts:25-32`, `test/restoring.test.ts:41`, `test/token-budget.test.ts:82,113`.
+- Proof: no caller is left in `web/`, `extension/`, `bot/`, `tools/` or `skills/`. The last web caller was `readImportState` in `web/src/import/import-api.ts`, deleted by 623d12bd. Today's bot calls only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which is a separate route and table (`src/features/paste/http/bookmark-window-route.ts:22`, `bookmark_window`), and that stays. Agents are not told of this route: the served document lists only paths under `/api/v1/` (`src/http/served-document.ts:84-89`).
+- Needs a step first: remove together with Y28-2.
+
+### Y28-2 Named import cursor: the `import` field of the batch call and the table `imports`
+- Kind: removal
+- What / which older thing it serves: `POST /items/batch` can store `{name, cursor}`, guarded by `previous` and `previousUpdatedAt`, and answers the stored cursor. It serves the deleted Import page and bot releases up to bot-v23.
+- Places (the chain behind Y28-1): `src/core/contract/batch-wire.ts:17,21,33`; `src/core/contract/import-contract.ts:5,7,11-38,64,68-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with its reserved-name rule, `StoredCursorSchema`, both write schemas); `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:39,284-288,291` (`pasteLinksThenSaveCursor`); `src/features/paste/http/batch-routes.ts:41,46,51,54,62,71-75,92`; table `imports` in `src/core/schema/import-tables.ts:7`, `src/core/schema/schema.ts:30`, `src/features/backup/core/backup-tables.ts:151`, its three change triggers in `migrations/0000_library.sql:289,1163,1167,1172`; "the import cursor" in `docs/architecture/export-backup-and-restore.md:44`; cases in `test/batch.test.ts`, `test/restoring.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts:116,120`, `test/waiting-links.test.ts:132,174,187`, `test/restore-limits.test.ts:100-126`, `test/restore-row-rules.test.ts:85`, `test/table-rows.ts:137`.
+- Proof: 623d12bd says "The web app sends no cursor any more" and "The cursor stays for the Grok Bot". The second sentence does not hold for today's bot. `bot-v23:bot/scripts/threadsift.sh:244` still set `body["import"]`; bot-v24 and HEAD send only `{"links": [...]}`, and d912940c removed the field from the script. The web sends only `links` (`batchOf` in `src/core/contract/import-list.ts`). The position of today's bot is the bookmark window.
+- Counter-argument to check: the `/api/v1` document still describes `import` in the batch text, so a third-party agent could use it. `skills/threadsift-api/SKILL.md` does not mention it, and the route that reads the cursor back is not in that document.
+- After removal: `BatchRequestSchema` is not strict, so an `import` from an old bot would be ignored silently, not refused.
+- Needs a step first: update the Grok Bot to bot-v24 or newer. Dropping the table also changes the Export's table list, so make a fresh Export afterwards.
+
+### Y28-3 Test `"webRequest" in browser` in the Extension
+- Kind: removal
+- What / which older thing it serves: returns `NO_WATCH` when the browser does not offer `webRequest`. It dates from a draft in which `webRequest` was an optional permission.
+- Places: `extension/lib/instance-call.ts:105`. `NO_WATCH` (`:56`) stays, because the `catch` at `:120-125` uses it when the browser refuses a listener.
+- Proof: `extension/wxt.config.ts:50` lists `webRequest` under the required `permissions`, so the API exists in every installed copy. Commit c9415780 first describes it as "an optional permission" and then says "`webRequest` moves to the fixed permissions"; the check was not taken out. Nothing in the Extension requests or removes that permission (`extension/lib/config.ts:11` and `extension/lib/settings.ts:110` handle origins only), and no test stubs its absence.
+- Needs a step first: none
+
+### Y28-4 `revokeTokens` may be missing in the owner-key reset
+- Kind: removal
+- What / which older thing it serves: `.optional()` and `?? false` accept a reset request without the choice. Only a caller from before the checkbox existed (15e9d695) leaves it out.
+- Places: `src/core/contract/access-wire.ts:43-48` ("Defaults to false."), `src/features/access/http/access-routes.ts:145`; in the share `test/owner-key-reset.test.ts:22,50` (`revokeTokens?: boolean`).
+- Proof: the one sender, `postReset` in `web/src/data/access-api.ts:99-100`, takes a required boolean, and both forms compute it from the checkbox (`web/src/access/use-configured-reset.ts:59`, `web/src/access/use-log-reset.ts:82`). Neither the Extension, the bot nor the docs call this route. Only the tests leave it out. Once it is required, a request without it gets a 400. Not established: that the field was made optional on purpose for an older page; the commit does not say so.
+- Needs a step first: none
+
+### Y28-5 Export's second check of an Item file key that is too long
+- Kind: unsure
+- What / which older thing it serves: `unstorable` leaves out a stored key that has the form of an Item file but a name too long for the file store. This looks like data that an earlier Restore left behind.
+- Places: `src/features/item-note/core/item-files.ts:102-106,111`, `src/features/backup/core/export-items.ts:199` (the `parseFileKey(key) === null` half). Outside the share, found from `src/features/backup/core/restore-files.ts:90`.
+- Proof so far: a fetch writes only short names (`imageKey`, `src/core/contract/file-keys.ts`). Today's Restore counts such a key as missing (`src/features/backup/core/restore-file-window.ts:40-44`) and sets it to null (`namedFilesMissing`, `src/features/item/core/item-rows.ts:30`), so a finished Restore leaves none. Not checked: whether a Restore that fails or is cancelled midway can leave such a row where an Export reads it.
+- Needs a step first: if it goes, check the owner's library for `post_text_key` or `file_key` values that are too long.
+
+## Looked old but stays
+- `src/features/backup/core/restore-files.ts:90`: the `parseFileKey(key) === null` filter handles a hostile or corrupt zip. Without it `physicalKey` throws and the Restore stops.
+- `src/core/contract/ai-contract.ts:18-38`: each refusal reason still has a producer in `src/targets/node` or `src/features/ai`.
+- `src/core/contract/ai-contract.ts:46,106`: `levels` and `answeredBy` are optional because only some Providers or refusals have them; the Settings page shows both.
+- `web/src/kit/SettingsForm.tsx:38,97,108`: the classes outside a Setting (`ai-form`, `ai-actions`, `fld-help`) draw the Bot setup page; only the names are old.
+- `src/core/contract/text-projection.ts:12-19`: `title` and `dataHighlights` are read and `href` and `className` are written in `web/src/reader`.
+- `src/features/item/core/article-images.ts:113`: `inline:sha256:` gives an inline picture the unique `source_url` that the index needs.
+- `src/features/item/core/article-images.ts:118`: `failed` photo rows are read by `src/features/item/core/withdrawal-read.ts:71`.
+- `src/features/item/core/highlight-note.ts:56-58`: answers a repeated save whose first answer was lost.
+- `src/features/ai/core/ai-settings-revision.ts:32`: an empty table means a database that was never set up, not an older one.
+- `extension/lib/instance-call.ts:12-24`: two error tables, because Chromium and Firefox name failures differently.
+- `web/src/grok-bot/grok-bot-api.ts:39-42`: 409 is today's answer while the bot is still the Provider.
+- `test/owner-key-reset.test.ts:97-116`: "old session" and "old key" are those from before the reset.
+- `test/x-paid-read-once.test.ts:260`: `previous` guards the limits against a second tab.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/core/contract/text-projection.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/import-route.ts`: read
+- `~/.cache/threadsift-compat/src/tools/repository.ts`: read
+- `~/.cache/threadsift-compat/src/test/owner-key-reset.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/japanese-line-breaks.json`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings-revision.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/Library.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/library-x.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/instance-call.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/panel-place.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/place-arrival.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-files.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/library-articles.ts`: read
+- `~/.cache/threadsift-compat/src/test/until.ts`: read
+- `~/.cache/threadsift-compat/src/test/reader-thread-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/arrival-cancel.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-headings.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/ai-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/article-images.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-unit.ts`: read
+- `~/.cache/threadsift-compat/src/test/sign-out-menu.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/sync-crypto.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-generation-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-passage-race.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-restore.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-status.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-note.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SettingsForm.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-paid-read-once.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/zod-jitless.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/UPSTREAM.md`: read
+- `~/.cache/threadsift-compat/src/tools/checks/check-automation.ts`: read

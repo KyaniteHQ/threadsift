@@ -1,0 +1,131 @@
+### Y17-1 Delete treats a missing prerequisite as a version mismatch
+- Kind: removal
+- Drop the special “no-route” diagnosis when the sign-in or Instance clock is unavailable. Keep refusing to send the delete.
+- Places: web/src/store/deletions.ts:64-68 (TabDeletions.press), web/src/store/library-deletions.ts:32-34.
+- Proof: Signed-in sessions require signIn (src/core/contract/access-wire.ts:26-30), visitors have no Delete action (web/src/reader/ReaderMore.tsx:57-65), and API responses set the clock (src/http/response-headers.ts:31, web/src/base/calls.ts:137). Even if a proxy strips the header, the current need is to stop safely and report an unavailable clock or session. Only the version message assumes another build (web/src/base/text.ts:327).
+- Needs a step first: update the Instance and reload open tabs.
+
+### Y17-2 Delete silently replaces a 404 failure with a reload prompt
+- Kind: removal
+- Remove the special suppression of the failed-delete notice and the 404-to-no-route mapping.
+- Places: web/src/store/deletions.ts:143-147 (moved), web/src/store/delete-api.ts:51-52, web/src/store/library-deletions.ts:32-34.
+- Proof: Even a second delete of an absent Item answers 200 gone (src/features/item/http/guarded-delete-route.ts:80-83). A routing failure can still happen, but the default refusal at web/src/store/delete-api.ts:57-60 handles it without asserting version skew. Keep the uncertain result after a lost reply and the session and library checks.
+- Needs a step first: update the Instance and reload open tabs.
+
+### Y17-3 Daily copy upload by a superseded build
+- Kind: removal
+- Drop only the DATABASE_IS_OF_THIS_BUILD conjunct on upload completion along with its matching start check.
+- Places: src/features/backup/core/copy-upload.ts:10,48 (uploadCopy), src/features/backup/core/daily-copy.ts:73, test/daily-copy-races.test.ts:205-216.
+- Proof: The check compares the migration ledger maximum with the bundled journal (src/features/backup/core/daily-copy-rules.ts:12-14, src/features/backup/core/export-format.ts:161). The test adds a future migration while the old build is active. Without it an old uploader could mark an incompatible zip good and retire a good copy (src/core/export-runs/export-state.ts:119-144). Keep the ready/open, id and updatedAt checks and their failure path for concurrent retirement, and Restore's format refusal.
+- Needs a step first: finish or retire pending copies, stop old request, scheduled and queue workers before migration, verify the ledger and resume only the new build. Verify a fresh restorable copy.
+
+### Y17-4 Null author on a displayed comment
+- Kind: unsure
+- The comment arm still accepts an absent author. Keep nullable storage for the separate more marker.
+- Places: src/core/contract/comment-node.ts:15, src/core/contract/comment-view.ts:137, web/src/reader/KeptComment.tsx:95.
+- Proof: Reddit thread rows were deleted (migrations/0002_one_digest.sql:153). X requires a handle (src/core/contract/x-wire.ts:16,73-80), passed through src/features/x/core/x-thread.ts:118-127 and src/features/source/core/thread-parse.ts:52-63. The null in src/features/source/core/thread-rows.ts:23 belongs to more, which exits at src/core/contract/comment-view.ts:126. But Restore lists author without a kind-specific rule (src/features/backup/core/backup-tables.ts:37-57). A same-layout edited zip may still give a readable comment a null author.
+- Needs a step first: verify Restore with such a row, check existing readable comments, and resolve or reject that form at intake before narrowing the response. Leave nullable postedAt for X.
+
+### Y17-5 Empty URL for a surplus batch result
+- Kind: removal
+- Remove the fallback that invents a blank link.
+- Places: web/src/paste/batch-run.ts:60-61 (runBatches).
+- Proof: The server maps one named entry per link, consumes runs in order and reinserts unsaved outcomes at their original positions (src/features/paste/core/batch-paste.ts:124-137,213-259,273-284, src/features/paste/http/batch-routes.ts:87-94). There is no legitimate extra result. The array parser alone does not enforce this (src/core/contract/batch-wire.ts:24-33). Reject mismatched lengths in web/src/paste/batch-api.ts:30 before advancing, retaining the links for retry. Keep code = outcome because added, known and plain refusals omit code.
+- Needs a step first: none.
+
+### Y17-6 Restore test's synthetic run zero
+- Kind: removal
+- Drop the optional read and zero fallback for the aggregate result.
+- Places: test/run-objects-removal.test.ts:10,18-19.
+- Proof: SELECT max(id) without grouping always returns one row. Even for no Restores, the null maximum would fail RunSchema during rows parsing (test/instance-database.ts:168-176). The fixture completes a Restore first (test/restore-generation-fixtures.ts:13-16). Assert the row exists and use its id. Keep the claim-loss and atomic cleanup assertions for src/features/backup/core/restore-undo.ts:66.
+- Needs a step first: none.
+
+### Y17-7 Blocked activation hiding a live countdown
+- Kind: removal
+- Remove the blocked branch around CountdownLine only.
+- Places: web/src/kit/OwnerKeyReveal.tsx:53-56,70.
+- Proof: Only changed and expired block activation (web/src/kit/use-activation.ts:90). With a deadline both already return KeyNotActivated (web/src/kit/use-key-activation.ts:23-26,47). Without one the countdown is null and CountdownLine renders nothing (web/src/kit/use-countdown.ts:72, web/src/kit/Countdown.tsx:13). Keep blocking submission at line 75.
+- Needs a step first: none.
+
+### Y17-8 Settings variant of the expired-key screen
+- Kind: removal
+- Remove the unreachable h3 and Settings class option from KeyNotActivated and its forwarding. Keep the regular reveal's two headings.
+- Places: web/src/kit/OwnerKeyReveal.tsx:24-25,54-56, web/src/kit/Countdown.tsx:23-35.
+- Proof: Only the log reset supplies expiry, always with h1 and door-title (web/src/access/ResetScreen.tsx:24-33,67-71). Setup and Settings omit expiry (web/src/access/SetupScreen.tsx:64-72, web/src/settings/OwnerKeySection.tsx:55-63). Neither reaches that screen.
+- Needs a step first: none.
+
+### Y17-9 Pre-baseline startup and conversion instructions
+- Kind: removal
+- Replace the pending release's empty-volume advice, exact earlier schema errors, conversion and rollback instructions, and promises about converted Items with the actual one-time cutover. These are live release notes under Unreleased (tools/release.ts:124-145), not archived releases.
+- Places: CHANGELOG.md:9,14-15,25,28,30-32,78.
+- Proof: Line 9 describes the previous squash (d912940c) and conflicts with the later in-place updates. The Summary, Reddit, reading history and token instructions describe migrations/0002_one_digest.sql:149-161,204-212 and migrations/0007_agent_change.sql:13. A new baseline has none of those inputs, stopped merges, removed Providers or earlier Key points to preserve.
+- Needs a step first: with owner approval finish or cancel Restores, back up and convert each real Instance once, reconcile tokens and removed settings and verify a fresh Export restores (roadmap.md:7). Never discard the owner's library per line 9.
+
+### Y17-10 Earlier deploy, configuration and browser instructions
+- Kind: removal
+- Retire advice for pre-cf GitHub copies and former secrets files, old vault credentials, unsaved drafts before the browser change, PASSWORD_RESET_CODE, removed Provider keys and Grok CLI environment switches.
+- Places: CHANGELOG.md:7,21,32,38-39,43.
+- Proof: These Unreleased clauses address installations predating the removals (11b9f845 for vault, 71e9f1fc for Providers, c8dedb30 for Grok CLI). A fresh install has no former settings or drafts to migrate. Keep current resource naming, reset code requirements, Note loss warnings, X reader choices and spending notices.
+- Needs a step first: save open drafts, check each deployment's bindings and configuration and account for obsolete credentials before retiring those instructions.
+
+### Y17-11 Earlier agents, scripts and Extension
+- Kind: removal
+- Retire the pending upgrade directions and obsolete request and response comparisons for Look, scopes, Item and search calls, MCP, Highlights, Proposals, Topics, Log, reading state, Reddit, Providers, paste, Import, setup, Export and Restore. Keep actual current contracts and past release history.
+- Places: CHANGELOG.md:10-11,16-22,24-37,43,99,105,107,109,114,121.
+- Proof: These clauses tell callers how to move from retired interfaces. Examples include the MCP tools removed in c34b3243, reading progress removed in 0bc2eac0, renamed fields and required inputs in d912940c and the move to versioned routes in fc8e5564. The current agent document is served under API_V1 (src/http/app.ts:13-22). Current rejection and retry semantics still matter.
+- Needs a step first: update installed Extension and owner scripts, reload tabs and handle the bot separately below.
+
+### Y17-12 Temporary bot addresses and version pin in release notes
+- Kind: removal
+- Retire the temporary three-address promise and replace the pending bot-v24 expectation when the bot moves.
+- Places: CHANGELOG.md:27,40.
+- Proof: bot/scripts/threadsift.sh:31-37 still calls the aliases mapped at src/http/app.ts:15-22. The planned replacement uses /api/v1 (roadmap.md:27). The current release number itself is live (bot/VERSION:1, src/features/ai/core/expected-bot-release.ts:2).
+- Needs a step first: release and install the matching bot on every Instance, verify its reporting token, task handling and bookmark sync, and settle old tasks before dropping aliases.
+
+### Y17-13 Retired features still advertised in pending fixes
+- Kind: removal
+- Drop the search tool from the search fix, GitHub destination lease fix, reading-position resend fix and claim that Restore fails imported AI tasks. Drop the absolute no-keyboard-shortcuts statement and first-tidying-after-update promise.
+- Places: CHANGELOG.md:156,164,176,188,90,50.
+- Proof: c34b3243 removed MCP, 11b9f845 removed vault writes and 0bc2eac0 removed progress saving. The GitHub read token remains. BACKUP_TABLES has no AI tasks (src/features/backup/core/backup-tables.ts:27-171). Ctrl/Cmd+K is active (web/src/app/use-search-key.ts:15). Tidying checks recent Digests, quiet time and prior runs, with no update event (src/core/digest-state/tidy-opening.ts:13-37). Keep the other current fixes in these lines.
+- Needs a step first: none.
+
+### Y17-14 Automatic extra copy after a schema update
+- Kind: removal, my choice
+- The pending release promises an extra Daily copy across future layout changes.
+- Places: CHANGELOG.md:54, also the immediate-copy clause at CHANGELOG.md:14.
+- Proof: A new layout hash bypasses the daily interval (src/features/backup/core/daily-copy.ts:69-81, docs/architecture/export-backup-and-restore.md:26). Removing that general mechanism loses automatic replacement of a now-unrestorable backup until the next scheduled copy. Keep same-build Restore invalidation, bucket changes and incompatible zip refusal.
+- Needs a step first: if retiring that guarantee, take and verify a fresh copy at each layout-changing update.
+
+## Looked old but stays
+- web/src/base/access-text.ts:113-117,133-136,167,173 and web/src/kit/OwnerKeyReveal.tsx:42-48,73 cover reload, an already configured code, Cloudflare secret propagation and clock divergence (web/src/base/clock-deadline.ts:19).
+- web/src/base/access-text.ts:200-201 explains unreadable scopes, a current refusal distinct from granting access.
+- web/src/kit/SwapButton.tsx:18-30,94 has live page and Settings tones including quiet Paste and narrow Export actions (web/src/paste/PasteBox.tsx:67, web/src/settings/ExportForm.tsx:179).
+- web/src/store/deletions.ts:123-147,163 covers unanswered requests, stale sessions and actual changes during processing.
+- src/features/catalog/http/tidying-routes.ts:47,71 supports repeated Undo after lost answers and reports skipped Items (src/features/catalog/core/tidyings.ts:60, web/src/library/Tidied.tsx:25).
+- src/targets/node/codex-protocol.ts:11-63,225-239 handles external CLI variation and distinguishes plan login for pictures (src/targets/node/codex-cli.ts:168,226).
+- src/core/contract/comment-node.ts:18-25 covers nullable X dates, dropped or unkept parents, missing ancestors and partial replies (src/features/x/core/x-thread.ts:98-103,142-152).
+- web/src/paste/batch-run.ts:49-55 handles a single oversized URL and serial Stop, including test/import-list.test.ts:48.
+- tools/checks/writes/check-writes.ts:5 takes the alternate fixture root used by test/check-writes.test.ts:499.
+- tools/readme-images/render.ts:28-44 produces README composites and separate Look pictures (README.md:68-72, tools/readme-images/build.ts:12).
+- web/src/library/library-field.css:44,47,69,76 covers demo, images off and cumulative breakpoints including 860–1199 px (web/src/app/bands.ts:18, design/system/tokens.css:122).
+- bot/VERSION:1 drives release tagging and validation (tools/bot-release.sh:220-236).
+- test/zip-read.ts:17-68 independently checks ZIP structure and CRC for test/export-slices.test.ts:39-43. ZIP extra and comment lengths are format fields.
+- src/features/backup/core/copy-upload.ts:25-29 rejects an incomplete or corrupt zip, refused records or Restore limits. Even though a normal ready checkpoint appends a generation, an empty array passes src/core/contract/export-contract.ts:119. Keep the refusal.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyReveal.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/SwapButton.tsx
+- read ~/.cache/threadsift-compat/src/CHANGELOG.md
+- read ~/.cache/threadsift-compat/src/web/src/store/deletions.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/http/tidying-routes.ts
+- read ~/.cache/threadsift-compat/src/test/run-objects-removal.test.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/codex-protocol.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/access-text.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/check-writes.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/comment-node.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/batch-run.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/render.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/library-field.css
+- read ~/.cache/threadsift-compat/src/bot/VERSION
+- read ~/.cache/threadsift-compat/src/test/zip-read.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/copy-upload.ts

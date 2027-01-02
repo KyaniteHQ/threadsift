@@ -1,0 +1,106 @@
+# H09: what is left of the changes of 2026-11-28 to 2026-12-03
+
+Tree: d87f10a4. Paths are relative to the repository. "Slice" is the 47 commits of `angles5/H09.txt`.
+
+### H09-1 Lookup of YouTube Items stored under an older spelling
+- Kind: removal
+- What: every lookup of a link also searches `items.normalized_url` for other YouTube spellings (`m.youtube.com`, extra query parts) and keys them again with today's `parseLink`. It serves Items saved before `youtubeAddress` gave one spelling; 72853412 (#899) says "When only older spellings exist, reuse the lowest matching Item id" and keeps the stored keys.
+- Places: `src/core/contract/share-addresses.ts:68` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-110` `storedAddressesRead`, `storedAddresses`, `matchingAddresses` (`:46`, parse of a stored key at `:75`), `addressesOf`, `storedLink`, `addresses` in `Naming`, and `firstStored`. Callers: `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/links-held.ts:21`, `save-link.ts:98,242`, `page-save.ts:68`, `batch-paste.ts:117`, `src/features/item/core/item-filters.ts:63`. Two smaller second arms of the same kind: `identity === parseLink(key).normalizedUrl` in `src/features/item/core/captured-page.ts:43`, and the second `parseLink(normalizedUrl)` in `src/core/contract/link-place.ts:14`. Tests `test/kernel-reads.test.ts:229-270`; doc `docs/architecture/speed.md:35`.
+- Proof: today every key is written from `parseLink(...).normalizedUrl`, and a key read again gives itself (`test/link-identity.test.ts`), so `normalized_url = key` finds the Item. I ran 1.5 million made-up YouTube addresses through `parseLink` twice. About 30,000 changed on the second pass, and every one I looked at had repeated question marks, such as `https://youtube.com/watch/???v=ab`. The only loss is that pasting such a stored nonsense address again could make a second Item. The exact lookup, the short-link aliases (`item_aliases`) and the comparison with `original_url` stay.
+- Needs a step first: rewrite the YouTube `items.normalized_url` of his stored Items to today's form, and merge two Items that then share one address without losing a Note or Highlight.
+
+### H09-2 A Restore that another build stops after it wrote records
+- Kind: removal
+- What: every unit after the check compares the zip's migration and layout with the running build again, and ends the Restore as `failed` while it still holds the library. It serves an update in the middle of a Restore (5de583c0 #844, 861bee23 #865).
+- Places: `src/features/backup/core/restore-check-unit.ts:106` `verifiedRelease` and `restore-phase.ts:14` `afterRelease`; the migration read for each unit in `restore-job.ts`; the clause `state = 'failed' and wrote = 1` in `src/core/library-hold/restore-hold.ts:20`; `failed` in `STOPPABLE`, `restore-lifecycle.ts:16`; `holdsLibrary` in `src/core/contract/restore-contract.ts:269`, `restore-state.ts:176`, `restore-route-text.ts:71`; `web/src/settings/RestoreBlock.tsx:184`; `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel` in `web/src/settings/restore-text.ts:132-158,183`. Tests `test/restore-holding.test.ts`, `test/library-hold.test.ts:31`, `test/restore-object-recovery.test.ts:75`, `test/restore-steps.test.ts:106`; doc `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: the move `refuse` has two writers. `checkUnit` runs before any record is written (`wrote` = 0). `verifiedRelease` refuses only `other-release` and `other-build`, and after a passed check these need another migration or another build. So `failed` with `wrote` = 1 cannot happen inside one build: repeated step failures end as `paused`. The refusals in the check phase stay. The column `wrote` stays too (`restore-lifecycle.ts:177,186`, `restore-undo.ts:48`, `item-file-objects.ts:26`).
+- Needs a step first: no Restore may be unfinished, or failed and holding the library, when he updates. Without this code an update in the middle of a Restore lets the new build go on with the old zip, so he must finish or cancel it first.
+
+### H09-3 Migration guard against an unfinished Restore
+- Kind: removal, my choice
+- What: the first statement of four migrations stops the start while a Restore is unfinished or failed after writing, so that an old zip does not meet converted rows. It serves only the step from one build to the next.
+- Places: line 1 of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`; the rule in `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: an empty database has no `restores` row when the chain runs. The four lines go when the chain becomes one baseline. The `guards` table stays, because every `heldBatch` uses it. If the documented rule goes as well, he loses the automatic stop for later migrations and must finish or cancel a Restore before each update himself.
+- Needs a step first: his databases must be at the end of the chain before the baseline replaces it.
+
+### H09-4 Daily copy: a new copy after every change of build
+- Kind: removal, my choice
+- What: each copy stores a hash of the newest migration, the Export format and the columns, and a copy with another hash does not count as today's. `DATABASE_IS_OF_THIS_BUILD` also keeps a build that is older than the database from making one.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-41` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`, `runWithCopyCheck`); `export-format.ts` `buildLayout`; `daily-copy.ts:73-80`; `copy-upload.ts:48`; `export-job.ts:89`; column `copy_layout`, `src/core/schema/export-tables.ts:44`; `test/daily-copy-races.test.ts:187` and the test after it; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: within one build and one database the hash is constant and the migration condition is always true. One use is current: a Restore start empties the field (`src/core/export-runs/export-state.ts:115`) so that `daily-copy-status.ts:44` leaves out copies of the earlier library. That needs a simple mark in place of the hash.
+- What he loses: after an update that changes the layout, no fresh copy starts at once. The last copy restores only with the build that made it until the next day's copy. Two builds that run at the same time could also finish each other's copy.
+- Needs a step first: none for the data, if the mark for "copy of an earlier library" is converted together with the column.
+
+### H09-5 Checks for another shape of the `threadsift.restore.` keys
+- Kind: removal
+- What: `databaseOfKey` leaves a browser key alone when it has no database, no id, an id that is not a number, or extra parts. That serves keys written before 5165a806 (#857) put the database in the name.
+- Places: `web/src/data/library-entries.ts:6` `WHOLE_ID` and `:12-22` `databaseOfKey`.
+- Proof: `keyOf` in the same file is the only writer of the prefix and always writes `<database>.<number>`. After the prefix check the part before the dot is enough.
+- Needs a step first: none. A leftover old key in his browser is unused text; clearing the site data removes it.
+
+### H09-6 The bot script without `flock`
+- Kind: removal
+- What: without the program `flock`, the script runs the task commands unordered, notes once that it did so (`state/told-no-flock`) and skips the clean-up of old tasks. It was added with the task lock in eb28253e (#885), for bots set up before the setup demanded `flock`.
+- Places: `bot/scripts/threadsift.sh`, the first five lines of `task_locked`; `command -v flock > /dev/null || return 0` in `pruned_task`. The same kind: `command -v timeout > /dev/null || return 0` in `again`, `command -v flock ... || stop failed` before the bookmark lock, and the list of programs at the start of `released`.
+- Proof: step 4 of `bot/setup.md` stops when `python3`, `curl`, `sha256sum`, `flock` or `timeout` is missing (d64a5542 #847), and both bootstrap lines call `flock` before they install anything. So today's install cannot end on a computer without it. The lock itself stays.
+- Needs a step first: the change needs a new bot release, and his bot must be on it. His Bot's computer has `flock` if its current release came from a bootstrap line or an update.
+
+### H09-7 A post text or picture that the zip lacks
+- Kind: unsure
+- What: Restore accepts a row whose file is not in the zip, clears the reference and counts it as "missing". The clearing of the post text came with the reader of Export format 2 (2cb3b796 #1041), which is gone.
+- Places: `src/features/backup/core/restore-file-window.ts` (`missing`, `restorable` returning null); `restore-files.ts:87-91`; `src/features/item/core/item-rows.ts:30` `namedFilesMissing`; `named-files.ts:16` `repairBytes`; `MISSING_FILES`, `restore-contract.ts:89`; `missingFiles`, `:232`, `restore-state.ts:84`, `restore-route-text.ts:21`; `web/src/settings/RestoreBlock.tsx:70`, `restore-text.ts:81-86,239`; `test/missing-text-fixtures.ts` with its tests in `test/restore-rows.test.ts`.
+- Proof: today's Export ends `failed` when a named file is missing (`missingFile` in `export-items.ts` and `export-change-files.ts`), so a `ready` zip should hold every file its rows name. I know one exception in the code: `storedRead` leaves out a file over its size limit or with an unreadable name, and I found no writer that stores one. What remains is a zip that somebody edited. Whether to repair or refuse such a zip is his decision.
+- Needs a step first: if it goes, a zip without a named file should be refused in the check phase, not fail in the middle.
+
+### H09-8 The old task names and addresses of the installed bot
+- Kind: removal
+- What: `BOT_ADDRESSES` answers three paths without `/v1`, `kindForBot` sends a Tidying as `proposals`, and the skill still lists the removed task kinds. All serve the bot release that is installed now.
+- Places: `src/http/app.ts:15-23` `BOT_ADDRESSES`, `servedPath`; `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`, used in `ai-task-read.ts:38` and `bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:38`; `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`); the `/api/...` paths in `route_of`, `bot/scripts/threadsift.sh`; sentences in `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: no job kind of today is an overview or a proposal (`JOB_KINDS` in `src/core/contract/job-contract.ts`). Roadmap item 3 plans this removal. From the slice only the kind `topic_overview` (60599b73) remains here.
+- Needs a step first: a bot release that calls `/api/v1` and knows `tidy`, installed on his Bot, before the Instance drops its side.
+
+### H09-9 Ignore rules for the deleted prototype
+- Kind: unsure
+- What: several rules still keep out the folder `design/prototype`, which the repository no longer holds. Its untracked files are the owner's real saves, so they can still be on his machine.
+- Places: `.gitignore:1-2`; `.dockerignore:3`; `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`; the first sentence of `AGENTS.md:88`.
+- Proof: `git ls-files design/prototype` is empty and no code reads the folder. The rules still protect private files from a commit, an image build and the dev server wherever that folder exists, and the repository is public.
+- Needs a step first: the owner deletes or moves `design/prototype` in every checkout. Never remove the rules before that.
+
+### H09-10 CSS for `.field-area`
+- Kind: removal
+- What: two selectors style a field class that no component uses any more.
+- Places: `web/src/frame/page-parts.css:57` and `:70`.
+- Proof: a search of the whole repository finds `field-area` only in these two lines. I compared every class of `web/src` and `design/system` stylesheets with the code, and this is the only one without a user.
+- Needs a step first: none.
+
+### H09-11 The sentence about a build from before passkeys
+- Kind: removal
+- What: the access doc explains what to do after a rollback to a build that did not know passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: it describes only an older build on a newer database. With one baseline and no older build served there is nothing to roll back to.
+- Needs a step first: none.
+
+## Looked old but stays
+- `SEAL_TAG = "v2"`, `src/core/kernel/sealed-secret.ts:7`: no v1 is read; the number only refuses a mismatch.
+- `EXPORT_FORMAT = 4`, `tableOfOtherBuild`, `other-release` and `other-build` in the check phase: they only refuse.
+- Bot states `waits`, `refused`, `ahead` and `older`, the expected release, the release wake: the normal way his bot is updated. The script's `older` also refuses a move back.
+- `SHA256SUMS` beside `RELEASE.sha256`: the bootstrap line uses the first, the updater the second.
+- `whole` in the bot script: the bootstrap line installs three of the seven files, so a new install needs the rest.
+- `saved-copy-kept` in the bot script: `POST /api/items` still answers that a replacement needs the Delete scope (`paste-refusal.ts:129`).
+- Step 1 of `bot/update.md`, which asks for a missing Instance address: it came for bots set up before bot-v6 (4cd508a7), but it also helps when the Bot lost that memory.
+- `previous` left out or null in a batch import, `import-contract.ts:33`: the documented first and unguarded save of an import script; the bot uses the bookmark window.
+- `cliRefusal` keeps a saved "recommended" choice when the program offers no recommendation (`ai-settings.ts:56`): another version of the installed CLI can cause it today.
+- `apiRefusal`, `invalid-effort`, `no-json` with a status, `typedEfforts`, `runs`: Claude Code and Codex produce or use all of them.
+- `posts` and `users` in `x_api_spend`, and all wait reasons and Auto reasons: written and read today.
+- `--bp-*` tokens: no stylesheet reads them, but `web/src/app/bands.ts:12` does by a built name.
+- `ln -s /data /app/.data` and `NPM_CONFIG_PREFIX=/data/cli` in `Containerfile`: an empty `DATA_DIR`, and the CLIs the owner installs in the volume.
+- `tools/checks/migration-dry-run.ts` and the rollback in `tools/live-deploy.sh`: tools for the next migration and for a failed deploy.
+- Parent check and dropped count in `restore-rows.ts`: I did not prove that a zip made during changes never needs them.
+- The Extension's Reddit rule (link only) and the store texts: today's behaviour. Nothing of Fill or the Reddit account is left.
+
+## Covered
+- Read all 47 commit messages in full, without a keyword filter.
+- Already gone from the tree: Note drafts, the Topic overview and its jobs, the Log, the Obsidian settings and Vault mirror, Proposals, the HTTP Providers, the Reddit account, the List panes, the old image and README tooling of the slice.
+- Checked in the tree: Restore, Export and Daily copy, link lookup, browser storage keys, AI settings and CLI runners, X API contracts, import cursor, bot script with its skills and docs, Extension manifest and store texts, Containerfile, ignore files, deploy and dry-run tools, CSS classes, design tokens and interface text keys.
+- Partial: the Highlight text matching, token throttle and paging changes of 72853412 were checked only by searching for old words, not line by line. The smoke tests and screenshot tools were only listed. `SOURCE_CODE_REVIEW.md` and the image alt texts were not read.
+- No tests were run. The only program run was the address comparison of H09-1, on a copy outside the repository.

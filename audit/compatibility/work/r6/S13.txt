@@ -1,0 +1,153 @@
+### S13-1 Tidying sent as proposals
+- Kind: removal
+- The task read emits an old name for the installed bot.
+- Places: src/features/ai/http/ai-task-routes.ts:65–69 (readableTask)
+- Proof: src/core/compose/bot-kinds.ts:10–14 registers tidy. src/features/ai/core/ai-task-read.ts:38 and src/features/ai/core/bot-task-send.ts:62 both use kindForBot at src/features/ai/core/bot-task-kinds.ts:25–27 solely for the skill per docs/architecture/ai-tasks-and-providers.md:36 and roadmap.md:27. Keep the route and kind field.
+- Needs a step first: Pause dispatch, finish or reissue outstanding translated tasks and teach the installed skill (bot/skills/threadsift/SKILL.md:61) tidy together with changing both senders.
+
+### S13-2 AI settings revision on the wire
+- Kind: removal
+- GET and successful PUT emit an unused revision.
+- Places: src/features/ai/http/ai-routes.ts:102–108, src/features/ai/core/ai-settings.ts:39, src/core/contract/ai-settings-contract.ts:111
+- Proof: web/src/data/ai-api.ts:25–48 parses the view and sends only AiSettingsInput. Neither web/src/settings/use-ai-fields.ts:102 nor web/src/settings/use-ai-form.ts:110–153 uses a client revision. Keep the internal server counter and settingsAsLoaded guard at src/features/ai/core/ai-settings.ts:84 for concurrent saves.
+- Needs a step first: Update the view schema and reload owner tabs.
+
+### S13-3 AI refusal status on the wire
+- Kind: removal
+- Save and verify return a provider status number or null that the client discards.
+- Places: src/features/ai/http/ai-routes.ts:109–110,133, src/core/contract/ai-contract.ts:45, src/features/ai/core/verify-model.ts:42
+- Proof: web/src/data/ai-api.ts:42–48,69–74 handles HTTP status separately. web/src/settings/use-ai-form.ts:38–43,51–85 renders refusals from reason, provider and levels only. Strip status only from the wire. Internal status controls no-json retries at src/core/contract/ai-contract.ts:58–67.
+- Needs a step first: Update web response schemas and reload owner tabs.
+
+### S13-4 Second empty list for supplied comments
+- Kind: removal
+- publishedByCaller allows missing keptComments after storage.
+- Places: src/features/digest/core/digest-publish.ts:98,114, src/features/digest/core/digest-job.ts:22
+- Proof: The sole caller passes the stored row via src/features/digest/core/digest-input.ts:41–45. src/core/digest-state/supplied-digest.ts:52,69–72,94–107 reads an array and defaults omissions on insert. src/core/schema/supplied-digest-tables.ts:18–25 requires non-null JSON arrays. Narrow the stored type. Keep optional caller input and the model default at digest-publish.ts:54.
+- Needs a step first: Ensure pending supplied rows meet the current array constraint during conversion.
+
+### S13-5 Retry predicate fallback
+- Kind: removal
+- queuedDigest has an unreachable false SQL alternative.
+- Places: src/features/digest/core/digest-retry.ts:61
+- Proof: Drizzle and returns undefined only with no defined operands. eq always supplies one, NOT_FAILED is SQL at src/core/jobs/item-status.ts:9 and digestStillOwed returns SQL at src/core/digest-state/digest-stored.ts:76. Keep all predicates in definite SQL.
+- Needs a step first: none
+
+### S13-6 Missing Item after successful retry batch
+- Kind: removal
+- The successful result has an extra missing-Item path.
+- Places: src/features/digest/core/digest-retry.ts:63–82
+- Proof: src/core/library-hold/restore-hold.ts:63–70 puts the existence guard in the same transaction as the job insert, marker update and itemRead. Neither write removes the Item and src/features/item/core/item-selection.ts:68–71,93–95 uses left joins. Later enqueueing cannot change the captured row. Keep lines 37,57,76 for deletion races.
+- Needs a step first: none
+
+### S13-7 Plug-in timeout before the first claim
+- Kind: removal
+- The entry timeout has its own null module and module-free logging path.
+- Places: src/features/fetch/core/plugin-fetch.ts:33–36,133
+- Proof: src/features/fetch/core/fetch-job.ts:26–28 starts the timer after the captured-page read. src/features/fetch/core/fetch-read.ts:15–17,44–51 reaches pluginPage synchronously before any yield, only for a nonempty list. No timer callback can intervene. Even an already aborted signal stops at beforeDeadline (plugin-fetch.ts:81,53). Keep the deadline race during actual work.
+- Needs a step first: none
+
+### S13-8 GitHub cooldown predicate fallback
+- Kind: removal
+- cooldownActive has a dead false SQL alternative.
+- Places: src/features/github/core/github-cooldown.ts:19
+- Proof: Both eq and gt always produce SQL, even for an absent row. Drizzle and cannot receive zero defined operands. Keep the active cooldown test in definite SQL.
+- Needs a step first: none
+
+### S13-9 Repeated cooldown ceiling check
+- Kind: removal
+- The last greater-than predicate cannot exclude a row passing the preceding equality.
+- Places: src/features/github/core/github-cooldown.ts:32,41–42
+- Proof: The update runs only when the read value exceeds ceiling. Equality with that same value already excludes any concurrent change to until. Keep the equality and the clamp itself for a clock moving backwards.
+- Needs a step first: none
+
+### S13-10 Item saved date in Highlights
+- Kind: removal
+- Each entry returns the parent Item’s savedAt for a removed timestamp.
+- Places: src/features/item/core/highlights-page.ts:143,162, src/core/contract/highlights-page-contract.ts:19, src/features/item/http/highlights-page-route.ts:26, test/highlights-page.test.ts:97–98
+- Proof: Commit 5218ebc4 removed SavedTime from Highlights. web/src/highlights/HighlightGroups.tsx:17–25 uses color, id, image, title and source. The page sorts by entry date. Retain savedAt on library Items.
+- Needs a step first: Update the parser and reload tabs.
+
+### S13-11 Entry date in Highlights JSON
+- Kind: removal
+- The timestamp outlived its age label.
+- Places: src/features/item/core/highlights-page.ts:164,171–178, src/core/contract/highlights-page-contract.ts:25
+- Proof: Commit 5218ebc4 removed the time element reading entry.date. web/src/highlights/highlight-groups.ts:9–26 and web/src/highlights/HighlightEntry.tsx:18–59 group and render without it. Keep date in SQL and formatCursor at src/core/contract/highlights-page-contract.ts:47–48. Build next before dropping date from the response.
+- Needs a step first: Update the entry schema and reload tabs.
+
+### S13-12 Empty aggregate rows in Highlights
+- Kind: removal
+- Both optional count reads and zero defaults assume successful counts can omit their row.
+- Places: src/features/item/core/highlights-page.ts:73–77,192–201
+- Proof: Both SQLite counts lack GROUP BY and HAVING. Even with no Highlights or only cleared Notes each returns one non-null count. A failed batch rejects. Preserve both counts for web/src/frame/head-label.ts:87–99.
+- Needs a step first: none
+
+### S13-13 Missing library totals
+- Kind: removal
+- The false providerSaved and zero total fallbacks in filterCounts cannot run.
+- Places: src/features/item/core/item-filters.ts:174–188,238–241
+- Proof: The ungrouped count always returns one row even on an empty library. providerSet is a non-null EXISTS expression at src/core/kernel/provider-saved.ts:14–16. List and search both supply this query (src/features/item/core/item-selection.ts:177–183 and src/features/item/core/item-search.ts:20–21). Keep zero defaults for missing grouped facets at line 220.
+- Needs a step first: none
+
+### S13-14 Empty text after highlight validation
+- Kind: removal
+- The last empty-string alternative in createHighlight is unreachable.
+- Places: src/features/item/core/highlights.ts:161–168
+- Proof: A missing comment body returns no-comment before projection. For posts the earlier fallback supplies a string and src/core/contract/pasted-text-contract.ts:13–20 always returns a string. Keep the missing-comment rejection and selector check.
+- Needs a step first: none
+
+### S13-15 Eligible comment without a body
+- Kind: unsure
+- digestStored measures a missing eligible body as an empty string.
+- Places: src/features/digest/core/digest-publish.ts:67
+- Proof: src/features/item/core/thread-selection.ts:22–23,44–49 selects only eligible rows. src/features/source/core/thread-parse.ts:50–62 and src/features/source/core/thread-rows.ts:24–27 give null bodies to ineligible rows. But src/core/schema/thread-tables.ts:49–52 allows independent null bodies and eligibility, and src/features/backup/core/backup-tables.ts:52 includes eligibility. I could not establish that Restore excludes this combination.
+- Needs a step first: Verify Restore’s treatment of eligible null bodies and inspect or normalize existing rows before tightening.
+
+## Looked old but stays
+
+- src/features/ai/http/ai-task-routes.ts:26–29,50–57 rejects unsupported or closed tasks. X intake has its own answer route and webhook retries can repeat.
+- src/features/ai/http/grok-bot-routes.ts:101,114 distinguishes a ping from a real verification task. A rejected answer can still yield bad-answer.
+- src/features/digest/core/digest-kind.ts:63 carries the generation used by src/core/ai-tasks/ai-task-text.ts:22 when X replies disappear.
+- src/features/digest/core/digest-post-text.ts:41–52 reads both inline and filed text written today by src/features/item/core/post-text-files.ts:20–29.
+- src/features/item/core/item-detail.ts:25 omits commentsRead for caller-supplied Digests at src/features/digest/core/digest-publish.ts:112. A measured zero is different.
+- src/features/fetch/core/fetch-settle.ts:23 handles GitHub waits without a condition and X budget waits with one at src/features/x/core/x-api-steps.ts:62.
+- src/features/github/core/github-fetch.ts:159–160 follows a renamed GitHub repository. The external service can change the name today.
+- src/features/item/core/item-publish.ts:99–105 rereads replaced content on an anchoring race via the rebuild callback.
+- src/features/item/core/item-rows.ts:30–43 repairs missing files during a current Restore at src/features/backup/core/restore-files.ts:89.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/ai/http/ai-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/http/ai-task-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/http/grok-bot-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-input.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-job.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-kind.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-model-input.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-post-text.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-prepare.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-prompt.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-publish.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-retry.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-task.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-writes.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-job.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-read.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-settle.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/page-answer.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/plugin-fetch.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-api.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-cooldown.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-credential.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-fetch.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-rate-limit.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-token.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/http/github-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/detail-reads.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/fetch-content.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-publish.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlights-page.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlights.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-detail.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-filters.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-publish.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-rows.ts

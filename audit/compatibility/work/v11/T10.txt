@@ -1,0 +1,18 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Q1-18 -> T10-17 (part a, `daily-copy-status.ts:56`: stays, because the column is empty for a running Export and a throw or cast would replace the second case) and T16-3 (part b, `bot-answer.ts:46`: delete now, with the import and the test helper; `kind === null` stays)
+- Y03-4 -> T10-11 (`isSweptKey`, the cleanup, the lint exception and both accepted examples in `test/guard-lint.test.ts`; it also says how to look for other files first) and T10-12 (the words "a newer build")
+- Y07-1 -> T10-8 (`test/restore-upload.test.ts:66`, `:75` and `:76-77` are listed there; a search for `partBytes` and `StartedRestoreSchema` over the whole tree gave no further place to change)
+- Y20-17 -> R1-T10-3 (stays; its change in v3 names the 64-bit sizes in `zip64Fields` and `located`, and a well-formed zip with such sizes was read correctly in a run. `zip-directory.ts:108-110` is only the type `Placeholders` of the same code)
+- Y21-7 -> T10-18 (stays, naming only; `test/restore-worker.test.ts:12,44` is one of the importers it counts, and the title in `test/restore-object-recovery.test.ts:70` is named there)
+- Y26-2 -> T10-8
+- Y37-13 -> R3-T06-3 (stays; this answers the open question of the find: a zip without a post text file is accepted today, and without the phase its Highlights came back as `attached` in a text that does not exist. The limits `RESTORE_ANCHOR_*` at `restore-contract.ts:79-83,91` are used only by this phase and its tests, and stay with it)
+- Y48-3 -> T10-8
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

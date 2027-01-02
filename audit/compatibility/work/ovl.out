@@ -1,0 +1,242 @@
+241
+1.00 38 T01-4 [delete after a step] The empty column `items.reading_progress` and its  | T02-1 [delete after a step] The column for the reading progress of an Item, an | migrations/0000_library.sql:48
+1.00 12 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | docs/architecture/database-and-search.md:34
+1.00 3 T05-5 [delete after a step] The way to restore a zip from before the one Diges | T07-2 [delete after a step] The advice in the app to bring an old zip through  | CHANGELOG.md:14
+1.00 1 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T05-7 [my choice, delete after a step] The rule in AGENTS.md that asks for a proven conve | AGENTS.md:46
+1.00 1 T05-7 [my choice, delete after a step] The rule in AGENTS.md that asks for a proven conve | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | AGENTS.md:46
+1.00 1 T05-7 [my choice, delete after a step] The rule in AGENTS.md that asks for a proven conve | T14-1 [delete after a step] The three old API addresses for the bot script (`B | AGENTS.md:46
+1.00 2 R5-T01-7 [delete now] The unused deadline parameter of the X lease helpe | T30-12 [delete now] Unused parts of test helpers | test/x-lease-apply.ts:47
+1.00 2 R5-T02-2 [delete now] Comment counts of a Reddit link in two design exam | R5-T23-129 [delete now] Reddit examples with Kept replies in the design re | .impeccable/design.json:379
+1.00 4 R5-T02-13 [delete now] Options of a test fixture for deleted X checks | T30-12 [delete now] Unused parts of test helpers | test/x-verify.test.ts:14
+1.00 1 R5-T02-115 [delete now] A list of requests that no test of the Highlight b | R5-T29-217 [delete now] Values that test fixtures return and nobody reads | test/highlight-note-box.test.ts:165
+1.00 3 R5-T02-117 [delete now] A filter group that starts open | R5-T08-4 [delete now] The start value of `useToggle` | web/src/base/use-toggle.ts:3
+1.00 26 T04-5 [my choice, delete now] Printing the triggers of single tables | T05-3 [my choice, delete after a step] The recipes for writing a migration over a filled  | tools/checks/library-change-triggers.ts:4
+1.00 1 R5-T04-16 [delete now] A second byte unit for an impossible index | R5-T08-2 [delete now] The unit "B" for a byte count beyond the last unit | web/src/settings/export-text.ts:96
+1.00 1 T05-1 [my choice, delete now] Undoing a schema with a hand-written rollback file | T28-8 [my choice, delete now] "The Extension version this Instance expects" in t | docs/architecture/ci-releases-and-rollback.md:141
+1.00 1 T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | T28-8 [my choice, delete now] "The Extension version this Instance expects" in t | docs/architecture/ci-releases-and-rollback.md:141
+1.00 2 T05-10 [my choice, delete now] The separate migration step of the live deploy, an | T26-5 [delete now] The automation check looks for `d1 execute` | tools/checks/automation.ts:26
+1.00 1 T05-14 [delete now] Two doc sentences about builds and commands that a | T08-2 [delete now] Doc line about passkeys that a build from before p | docs/architecture/access-owner-login-agent-tokens.md:24
+1.00 3 R5-T05-1 [delete now] Empty state without a destination | R5-T10-102 [delete now] An empty page without a link | web/src/kit/EmptyState.tsx:9
+1.00 1 R5-T05-4 [delete now] A zero in place of a missing random number | R5-T21-11 [delete now] A zero in place of a missing random number | web/src/look/look-storage.ts:84
+1.00 1 T08-5 [delete now] The words "in a table that has an owner" | T27-6 [my choice, delete now] The rule about a pause in the row of a sealed cred | docs/architecture/development-environment.md:31
+1.00 1 R5-T08-10 [delete now] The default time of `holdClaim` in the tests | R5-T10-132 [delete now] Test helpers for scheduled tasks ask which task | test/claim-fixtures.ts:9
+1.00 1 R5-T08-13 [delete now] Two impossible exits in `columnsAsserted` | R5-T27-13 [delete now] Impossible assertion depth at entry | tools/checks/writes/tested-findings.ts:439
+1.00 1 T10-11 [my choice, delete now] The file cleanup spares kinds of files it does not | T10-12 [delete now] "A newer build" in a lint message | tools/checks/lint/listed-file-deletes.ts:109
+1.00 8 R5-T10-12 [delete now] The time of the next reset code in answers that ca | R5-T29-107 [delete now] Time of the next write beside a usable reset code  | src/core/contract/access-wire.ts:57
+1.00 8 R5-T10-16 [delete now] Supplied pages in the test of fetcher plug-ins | T30-12 [delete now] Unused parts of test helpers | test/fetcher-plugins.test.ts:12
+1.00 1 R5-T10-104 [delete now] A group of choices without a description | R5-T28-15 [delete now] Leaving out the description of a choice group | web/src/kit/SettingParts.tsx:41
+1.00 1 R5-T10-106 [delete now] The Library's toolbar asks again whether the Libra | R5-T15-3 [delete now] Two checks in the toolbar of the library that can  | web/src/library/ListTools.tsx:48
+1.00 1 R5-T10-117 [delete now] Three stand-ins for browser functions that the pop | R5-T23-127 [delete now] Uncalled method of the fake size observer in a tes | test/popup-page.ts:11
+1.00 2 R5-T10-120 [delete now] The bot script can stop without a message | T19-2 [delete now] The copy of `SHA256SUMS` in `~/threadsift` | bot/skills/threadsift/SKILL.md:188
+1.00 2 T14-1 [delete after a step] The three old API addresses for the bot script (`B | T19-2 [delete now] The copy of `SHA256SUMS` in `~/threadsift` | bot/skills/threadsift/SKILL.md:188
+1.00 1 R5-T10-120 [delete now] The bot script can stop without a message | T19-8 [my choice, delete after a step] The old bot tags `bot-v1` to `bot-v23` | src/features/ai/core/expected-bot-release.ts:2
+1.00 3 R5-T12-5 [delete now] The mark "created" for each link of a batch, which | R5-T30-106 [delete now] An unread "created" flag on saves in a group | src/features/item/core/pasted-item.ts:52
+1.00 1 R5-T13-10 [delete now] The empty heading for a library without Items | R5-T31-11 [delete now] The empty heading for a Library without Items | web/src/frame/head-label.ts:73
+1.00 1 T14-1 [delete after a step] The three old API addresses for the bot script (`B | T19-10 [delete now] The rule that three error sentences "must not chan | docs/architecture/extension-and-threadsift-bot.md:3
+1.00 3 T14-4 [delete after a step] The old task names between the Instance and the bo | T16-4 [delete now] The removed kind `topic_proposals` in the test of  | test/bot-task-route.test.ts:128
+1.00 3 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | R2-T17-1 [delete now] The input text that a started bot task hands on | src/features/ai/core/bot-task-start.ts:50
+1.00 1 R1-T29-2 [delete now] Default and optional values that never apply | R5-T14-7 [delete now] Reading the AI settings without a way to stop the  | web/src/data/ai-api.ts:25
+1.00 1 R5-T19-11 [delete now] Testing guide still names the formerly served docu | R5-T30-7 [delete now] The allowance for one undeclared 500, left from a  | docs/testing.md:41
+1.00 2 T22-4 [delete now] Half-read history entries, and the test rows of th | T30-9 [delete now] Test rows for the removed Topic pages | test/address.test.ts:43
+1.00 7 R4-T23-2 [delete now] The mark `focus` in the request to bring a row int | R4-T30-2 [delete now] Showing a row of the library without moving the fo | web/src/store/use-attention.ts:6
+1.00 1 R5-T23-117 [delete now] Two unused defaults in the check of database write | R5-T27-21 [delete now] Second empty traversal default | tools/checks/writes/source-writes.ts:1049
+1.00 1 R5-T23-125 [delete now] The attribute `data-facet` on the Tag filter | R5-T31-12 [delete now] The attribute `data-facet` on the Tag filter | web/src/frame/FilterGroups.tsx:158
+1.00 17 T24-1 [my choice, delete after a step] The gentle ending for a waiting X check whose stor | T28-14 [my choice, delete after a step] "This post couldn't be read" for an X post without | src/features/x/core/x-verify-job.ts:59
+1.00 14 R5-T25-103 [delete now] General response helper left by Topics and Imports | R5-T29-3 [delete now] General missing-response helper left after Topics  | web/src/base/calls.ts:192
+1.00 2 R4-T27-1 [delete now] The case of a missing X API token while post ids a | R4-T30-1 [delete now] Uploading the daily check of X posts without a tok | src/features/x/core/x-check-end.ts:70
+0.88 7 T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | T08-7b [delete after a step] Sentences in the unreleased notes that describe th | CHANGELOG.md:25
+0.83 10 T01-5 [delete after a step] The default of `digests.from_comments` | T02-4 [delete after a step] The default of the comment lines of a Digest | src/core/schema/digest-tables.ts:38
+0.80 8 R1-T05-1 [my choice, delete now] The time of each migration in the ledger (`applied | T05-9 [my choice, delete now] The live demo goes back to its earlier Worker afte | tools/live-deploy.sh:73
+0.80 4 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | T19-9 [unsure] A task id sent as text | test/bot-script-events.test.ts:31
+0.67 2 R2-T30-1 [delete after a step] The number `input_revision` that each AI task stor | T30-4 [delete now] Test rows with executors that no build writes | test/x-withdraw-order.test.ts:54
+0.67 4 T24-1 [my choice, delete after a step] The gentle ending for a waiting X check whose stor | T24-3 [delete now] The test case of a stored thread without its pictu | test/x-verifications.test.ts:97
+0.67 4 R5-T27-6 [delete now] Optional Markdown node | R5-T31-20 [delete now] An X quote without its Markdown node | web/src/reader/XQuote.tsx:11
+0.60 3 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T05-5 [delete after a step] The way to restore a zip from before the one Diges | docs/architecture/export-backup-and-restore.md:36
+0.60 3 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T05-4 [delete now] Advice for the minutes when the old and the new Wo | docs/architecture/database-and-search.md:44
+0.60 3 T05-4 [delete now] Advice for the minutes when the old and the new Wo | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | docs/architecture/database-and-search.md:44
+0.58 7 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T05-3 [my choice, delete after a step] The recipes for writing a migration over a filled  | docs/architecture/database-and-search.md:34
+0.57 4 R5-T01-6 [delete now] Options of a test helper left from removed Restore | T30-12 [delete now] Unused parts of test helpers | test/restore-cancel.test.ts:32
+0.50 4 T03-2 [my choice, delete after a step] The `source` columns of `threads` and `thread_comm | T03-3 [delete after a step] The value `reddit` in the CHECK of `thread_comment | docs/architecture/database-and-search.md:38
+0.50 1 R2-T08-1 [delete now] A condition that is always true, passed through th | R4-T16-1 [delete now] Deleting all AI tasks when a Restore starts | src/features/backup/core/restore-start-clearing.ts:18
+0.50 1 T15-3 [delete now] The `summary` in the bot's example Digest and in o | T19-2 [delete now] The copy of `SHA256SUMS` in `~/threadsift` | bot/skills/threadsift-setup/SKILL.md:17
+0.50 1 R1-T12-1 [delete after a step] The Export that stops at a waiting page which a Re | R5-T12-2 [delete now] Two type exports that nothing imports | src/features/backup/core/export-refusal.ts:6
+0.50 2 R1-T25-3 [delete after a step] The column `ai_tasks.status` | R2-T16-2 [delete now] Resets of task columns that are always empty at th | src/core/ai-tasks/ai-task-lifecycle.ts:185
+0.50 1 R5-T30-4 [delete now] Two type exports whose imports disappeared | T17-1 [my choice, delete after a step] The release wake: a sample Digest task that makes  | src/features/ai/core/ai-task-writes.ts:24
+0.50 1 T19-5 [my choice, delete after a step] Setup of a second Bot beside an install of another | T19-6 [delete after a step] The two warnings against the installed update guid | bot/skills/threadsift-setup/SKILL.md:19
+0.50 2 T28-6 [delete now] Test requests in the form of the older Extension | T30-10 [delete now] The removed field `fill` and the list form of `con | test/extension-refusals.test.ts:60
+0.50 1 T28-7 [delete now] Old field forms in the batch test | T30-10 [delete now] The removed field `fill` and the list form of `con | test/batch.test.ts:198
+0.50 1 T28-10 [delete now] The filter for the Edge and Opera stores | T28-9 [delete after a step] The second Chrome Web Store sign-in with a stored  | tools/extension-stores.ts:104
+0.50 6 T29-1 [delete after a step] Agent tokens on three addresses that only the web  | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/item/http/item-routes.ts:45
+0.50 1 R5-T29-103 [delete now] Codes on refused Cancel and Resume of a Restore | R5-T29-108 [delete now] Codes of the owner's sign-in on a refused batch | CHANGELOG.md:3
+0.50 1 R5-T29-107 [delete now] Time of the next write beside a usable reset code  | R5-T29-108 [delete now] Codes of the owner's sign-in on a refused batch | CHANGELOG.md:3
+0.47 23 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | migrations/0002_one_digest.sql:1
+0.44 7 T06-2 [delete after a step] Reading the newest migration again with every save | T07-4 [delete now] An Export or a job "without any migration" | src/features/backup/core/restore-job.ts:34
+0.43 3 T04-6 [delete after a step] Cancelling a Restore in one step after its undo ga | T06-1 [delete after a step] The Restore that an update interrupts: state "fail | src/features/backup/core/restore-lifecycle.ts:16
+0.43 3 T14-1 [delete after a step] The three old API addresses for the bot script (`B | T15-3 [delete now] The `summary` in the bot's example Digest and in o | bot/CHANGELOG.md:3
+0.42 11 T11-1 [delete after a step] The special handling of a Digest that is ahead of  | T30-15 [delete now] Optional parameters that no product code passes | src/features/item/core/item-selection.ts:9
+0.42 8 R2-T08-1 [delete now] A condition that is always true, passed through th | T09-2 [my choice, delete after a step] The hash of the build on each Daily copy (`exports | src/features/backup/core/restore-start-clearing.ts:19
+0.40 2 T05-4 [delete now] Advice for the minutes when the old and the new Wo | T07-1 [my choice, delete after a step] The refusal `other-build` and the column lists in  | docs/architecture/export-backup-and-restore.md:36
+0.40 2 T05-5 [delete after a step] The way to restore a zip from before the one Diges | T06-1 [delete after a step] The Restore that an update interrupts: state "fail | docs/architecture/export-backup-and-restore.md:36
+0.33 1 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T07-2 [delete after a step] The advice in the app to bring an old zip through  | CHANGELOG.md:14
+0.33 1 T05-6 [my choice, delete now] The guide for going back to an older build | T07-2 [delete after a step] The advice in the app to bring an old zip through  | CHANGELOG.md:14
+0.33 1 T07-2 [delete after a step] The advice in the app to bring an old zip through  | T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | CHANGELOG.md:14
+0.33 1 T06-1 [delete after a step] The Restore that an update interrupts: state "fail | T07-2 [delete after a step] The advice in the app to bring an old zip through  | web/src/settings/restore-text.ts:133
+0.33 5 R1-T05-2 [delete after a step] Sending the Extension to the stores alone, before  | R1-T05-3 [delete after a step] Release rules for the time without a stable releas | tools/release-versions.ts:85
+0.33 1 R2-T08-1 [delete now] A condition that is always true, passed through th | R3-T06-1 [delete now] The start of a Restore empties the list of changed | src/features/backup/core/restore-start-clearing.ts:22
+0.33 1 R1-T13-2 [delete after a step] Room for 2,000 Kept comments in a sent Digest | T23-7 [delete after a step] Comment ids with letters, in any letter case | src/core/contract/digest-schema.ts:25
+0.33 1 T16-5 [delete after a step] Clearing the stored answer of a Digest task that a | T30-4 [delete now] Test rows with executors that no build writes | test/x-withdraw-order.test.ts:54
+0.33 1 R4-T31-1 [delete now] `scrollbar-gutter: auto` in eight places | T31-5 [delete now] Sheet rules for a panel that is not the Look panel | design/system/components.css:61
+0.29 2 R5-T10-120 [delete now] The bot script can stop without a message | T15-3 [delete now] The `summary` in the bot's example Digest and in o | bot/CHANGELOG.md:3
+0.29 2 T14-4 [delete after a step] The old task names between the Instance and the bo | T15-3 [delete now] The `summary` in the bot's example Digest and in o | bot/CHANGELOG.md:3
+0.25 3 T10-8 [my choice, delete now] The part size that the server tells the browser | T29-6 [delete now] `id` in the answers to start, cancel and resume a  | src/features/backup/http/restore-routes.ts:119
+0.25 1 R5-T10-24 [delete now] Controls for an outage and a delay in the activati | R5-T29-217 [delete now] Values that test fixtures return and nobody reads | test/activation-fixture.ts:72
+0.25 1 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | R5-T17-3 [delete after a step] Zero as a published bot release | bot/CHANGELOG.md:3
+0.25 1 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | T18-2 [delete now] The bot silently treats a stored bookmark window o | bot/CHANGELOG.md:3
+0.25 1 R3-T29-1 [delete after a step] The three sentences that the bot sends with a task | R5-T17-3 [delete after a step] Zero as a published bot release | bot/CHANGELOG.md:3
+0.25 1 R3-T29-1 [delete after a step] The three sentences that the bot sends with a task | T18-2 [delete now] The bot silently treats a stored bookmark window o | bot/CHANGELOG.md:3
+0.25 1 R5-T10-120 [delete now] The bot script can stop without a message | R5-T17-3 [delete after a step] Zero as a published bot release | bot/CHANGELOG.md:3
+0.25 1 R5-T10-120 [delete now] The bot script can stop without a message | T18-2 [delete now] The bot silently treats a stored bookmark window o | bot/CHANGELOG.md:3
+0.25 1 R5-T17-3 [delete after a step] Zero as a published bot release | T14-1 [delete after a step] The three old API addresses for the bot script (`B | bot/CHANGELOG.md:3
+0.25 1 R5-T17-3 [delete after a step] Zero as a published bot release | T14-4 [delete after a step] The old task names between the Instance and the bo | bot/CHANGELOG.md:3
+0.25 1 R5-T17-3 [delete after a step] Zero as a published bot release | T15-3 [delete now] The `summary` in the bot's example Digest and in o | bot/CHANGELOG.md:3
+0.25 1 R5-T17-3 [delete after a step] Zero as a published bot release | T17-2 [my choice, delete after a step] A bot newer than its Instance: the state `ahead` a | bot/CHANGELOG.md:3
+0.25 1 R5-T17-3 [delete after a step] Zero as a published bot release | T18-2 [delete now] The bot silently treats a stored bookmark window o | bot/CHANGELOG.md:3
+0.25 1 T14-1 [delete after a step] The three old API addresses for the bot script (`B | T18-2 [delete now] The bot silently treats a stored bookmark window o | bot/CHANGELOG.md:3
+0.25 1 T14-4 [delete after a step] The old task names between the Instance and the bo | T18-2 [delete now] The bot silently treats a stored bookmark window o | bot/CHANGELOG.md:3
+0.25 1 T15-3 [delete now] The `summary` in the bot's example Digest and in o | T18-2 [delete now] The bot silently treats a stored bookmark window o | bot/CHANGELOG.md:3
+0.25 1 T17-2 [my choice, delete after a step] A bot newer than its Instance: the state `ahead` a | T18-2 [delete now] The bot silently treats a stored bookmark window o | bot/CHANGELOG.md:3
+0.23 3 T22-1 [delete now] The message "This page is from a different version | T22-2 [delete now] The refusal `no-route` of a delete | web/src/store/library-deletions.ts:32
+0.22 11 T06-1 [delete after a step] The Restore that an update interrupts: state "fail | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | test/migration-fixtures.ts:61
+0.22 2 T17-2 [my choice, delete after a step] A bot newer than its Instance: the state `ahead` a | T19-5 [my choice, delete after a step] Setup of a second Bot beside an install of another | bot/skills/threadsift-setup/SKILL.md:21
+0.22 2 T23-1 [delete now] Drawing a comment that is not from X | T23-2 [delete now] A comment without an author | web/src/reader/KeptComment.tsx:95
+0.20 1 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T05-4 [delete now] Advice for the minutes when the old and the new Wo | docs/architecture/export-backup-and-restore.md:36
+0.20 1 T05-4 [delete now] Advice for the minutes when the old and the new Wo | T05-5 [delete after a step] The way to restore a zip from before the one Diges | docs/architecture/export-backup-and-restore.md:36
+0.20 1 T05-4 [delete now] Advice for the minutes when the old and the new Wo | T06-1 [delete after a step] The Restore that an update interrupts: state "fail | docs/architecture/export-backup-and-restore.md:36
+0.20 1 T05-5 [delete after a step] The way to restore a zip from before the one Diges | T07-1 [my choice, delete after a step] The refusal `other-build` and the column lists in  | docs/architecture/export-backup-and-restore.md:36
+0.20 1 T05-5 [delete after a step] The way to restore a zip from before the one Diges | T05-6 [my choice, delete now] The guide for going back to an older build | CHANGELOG.md:14
+0.20 1 T05-5 [delete after a step] The way to restore a zip from before the one Diges | T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | CHANGELOG.md:14
+0.20 1 T05-4 [delete now] Advice for the minutes when the old and the new Wo | T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | CHANGELOG.md:13
+0.20 3 R1-T05-3 [delete after a step] Release rules for the time without a stable releas | T05-11 [my choice, delete now] "A patch release never carries a migration" | tools/release.ts:164
+0.19 7 T02-4 [delete after a step] The default of the comment lines of a Digest | T11-1 [delete after a step] The special handling of a Digest that is ahead of  | test/digest-state.test.ts:50
+0.19 3 R5-T10-120 [delete now] The bot script can stop without a message | T14-1 [delete after a step] The three old API addresses for the bot script (`B | bot/CHANGELOG.md:3
+0.18 3 R2-T20-1 [delete after a step] The creation time of an agent token (`agent_tokens | T01-1 [delete after a step] The chain of nine migrations, with the tests and d | migrations/0000_library.sql:5
+0.18 6 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T04-3 [my choice, delete after a step] Seven delete triggers that never matter | migrations/0002_one_digest.sql:58
+0.17 7 T05-3 [my choice, delete after a step] The recipes for writing a migration over a filled  | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | docs/architecture/database-and-search.md:34
+0.17 1 R2-T30-1 [delete after a step] The number `input_revision` that each AI task stor | T16-3 [delete now] The check that an answered task belongs to the Gro | test/bot-task-rows.ts:47
+0.17 1 R2-T30-1 [delete after a step] The number `input_revision` that each AI task stor | R5-T16-3 [delete now] The second search for withdrawn replies in the tex | src/core/ai-tasks/ai-task-text.ts:22
+0.17 1 R5-T16-3 [delete now] The second search for withdrawn replies in the tex | T16-5 [delete after a step] Clearing the stored answer of a Digest task that a | src/core/ai-tasks/ai-task-text.ts:22
+0.17 1 R4-T24-1 [delete after a step] The number `revision` of a waiting X check | T24-3 [delete now] The test case of a stored thread without its pictu | revision:3
+0.15 2 R5-T13-1 [delete now] Resuming an X check that already has a final verdi | T24-1 [my choice, delete after a step] The gentle ending for a waiting X check whose stor | src/features/x/core/x-verify-job.ts:65
+0.15 4 T22-6 [delete now] The value `outcome` in the answer of a delete | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/item/http/guarded-delete-route.ts:56
+0.15 4 T29-2 [my choice, delete now] Long API descriptions that no served document show | T29-5 [delete now] `itemRevision` in the answer to a pasted Reddit te | src/features/item/http/pasted-text-routes.ts:30
+0.15 5 T04-2 [my choice, delete after a step] Ten update triggers on tables whose rows are never | T04-3 [my choice, delete after a step] Seven delete triggers that never matter | src/features/backup/core/library-change-triggers.ts:97
+0.14 3 T06-1 [delete after a step] The Restore that an update interrupts: state "fail | T07-5 [my choice, delete after a step] Three separate codes for an unknown table, an unkn | web/src/settings/restore-text.ts:151
+0.14 1 T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | T08-8 [my choice, delete now] Unreleased notes about features that are gone agai | CHANGELOG.md:90
+0.14 1 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | T15-3 [delete now] The `summary` in the bot's example Digest and in o | bot/CHANGELOG.md:3
+0.14 1 R3-T29-1 [delete after a step] The three sentences that the bot sends with a task | T15-3 [delete now] The `summary` in the bot's example Digest and in o | bot/CHANGELOG.md:3
+0.14 1 T15-3 [delete now] The `summary` in the bot's example Digest and in o | T17-2 [my choice, delete after a step] A bot newer than its Instance: the state `ahead` a | bot/CHANGELOG.md:3
+0.14 1 T29-10 [delete now] `revokeTokens` may be left out of a reset | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/core/contract/access-wire.ts:47
+0.14 9 T21-2 [my choice, delete after a step] A browser hands its cached look to an Instance tha | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/access/http/look-routes.ts:24
+0.12 1 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T03-3 [delete after a step] The value `reddit` in the CHECK of `thread_comment | docs/architecture/database-and-search.md:38
+0.12 1 T01-4 [delete after a step] The empty column `items.reading_progress` and its  | T03-3 [delete after a step] The value `reddit` in the CHECK of `thread_comment | docs/architecture/database-and-search.md:38
+0.12 1 T02-1 [delete after a step] The column for the reading progress of an Item, an | T03-3 [delete after a step] The value `reddit` in the CHECK of `thread_comment | docs/architecture/database-and-search.md:38
+0.12 1 T03-3 [delete after a step] The value `reddit` in the CHECK of `thread_comment | T05-3 [my choice, delete after a step] The recipes for writing a migration over a filled  | docs/architecture/database-and-search.md:38
+0.12 1 T03-3 [delete after a step] The value `reddit` in the CHECK of `thread_comment | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | docs/architecture/database-and-search.md:38
+0.12 2 T07-3 [my choice, delete after a step] The manifest is read twice so that a zip with anot | T07-4 [delete now] An Export or a job "without any migration" | src/features/backup/core/restore-check.ts:24
+0.12 4 T10-8 [my choice, delete now] The part size that the server tells the browser | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/backup/http/restore-routes.ts:63
+0.12 1 R1-T12-1 [delete after a step] The Export that stops at a waiting page which a Re | R2-T12-1 [delete now] Removing repeated job kinds from a list that canno | src/features/backup/core/export-record-line.ts:32
+0.12 2 R1-T25-3 [delete after a step] The column `ai_tasks.status` | T16-2 [my choice, delete after a step] "The Grok Bot answer no longer fits its task" | src/features/ai/core/bot-task-apply.ts:20
+0.12 1 R1-T25-2 [delete now] The HTTP status in the answers of Save and Verify  | R5-T25-12 [delete now] Model retry reasons that no model call returns | src/core/contract/ai-contract.ts:49
+0.12 2 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | T14-4 [delete after a step] The old task names between the Instance and the bo | bot/CHANGELOG.md:3
+0.12 2 T14-1 [delete after a step] The three old API addresses for the bot script (`B | T14-4 [delete after a step] The old task names between the Instance and the bo | bot/CHANGELOG.md:3
+0.12 3 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T23-7 [delete after a step] Comment ids with letters, in any letter case | test/one-digest-migration.test.ts:29
+0.11 2 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T10-7 [delete now] The creation time of a Restore, used as a second i | test/one-digest-migration.test.ts:43
+0.11 1 T23-2 [delete now] A comment without an author | T23-7 [delete after a step] Comment ids with letters, in any letter case | test/noted-library.ts:34
+0.11 1 R5-T29-103 [delete now] Codes on refused Cancel and Resume of a Restore | R5-T29-107 [delete now] Time of the next write beside a usable reset code  | CHANGELOG.md:3
+0.10 1 R1-T05-1 [my choice, delete now] The time of each migration in the ledger (`applied | T05-10 [my choice, delete now] The separate migration step of the live deploy, an | docs/architecture/decisions-and-evidence.md:104
+0.10 1 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | R3-T29-1 [delete after a step] The three sentences that the bot sends with a task | bot/CHANGELOG.md:3
+0.10 1 R3-T29-1 [delete after a step] The three sentences that the bot sends with a task | R5-T10-120 [delete now] The bot script can stop without a message | bot/CHANGELOG.md:3
+0.10 1 R3-T29-1 [delete after a step] The three sentences that the bot sends with a task | T14-1 [delete after a step] The three old API addresses for the bot script (`B | bot/CHANGELOG.md:3
+0.10 1 R3-T29-1 [delete after a step] The three sentences that the bot sends with a task | T14-4 [delete after a step] The old task names between the Instance and the bo | bot/CHANGELOG.md:3
+0.10 1 R3-T29-1 [delete after a step] The three sentences that the bot sends with a task | T17-2 [my choice, delete after a step] A bot newer than its Instance: the state `ahead` a | bot/CHANGELOG.md:3
+0.10 4 T16-1 [my choice, delete after a step] Handling for an open Grok Bot task whose kind or s | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/ai/http/ai-task-routes.ts:26
+0.10 2 R2-T30-1 [delete after a step] The number `input_revision` that each AI task stor | T16-5 [delete after a step] Clearing the stored answer of a Digest task that a | src/core/ai-tasks/ai-task-text.ts:22
+0.09 6 T06-1 [delete after a step] The Restore that an update interrupts: state "fail | T07-1 [my choice, delete after a step] The refusal `other-build` and the column lists in  | docs/architecture/export-backup-and-restore.md:36
+0.09 1 R5-T02-17 [delete now] Lookups by address in the helper for one Item | R5-T29-4 [delete now] Exports that no other file imports (26 places) | src/features/item/core/item-selection.ts:97
+0.09 6 T05-1 [my choice, delete now] Undoing a schema with a hand-written rollback file | T05-2 [my choice, delete after a step] The migration dry run itself | tools/checks/migration-dry-run.ts:17
+0.09 1 T25-4 [delete now] Refusal reasons that no answer of the X API carrie | T25-5 [delete now] The HTTP status in the answers of Save and Verify  | src/features/x/core/x-api-answer.ts:41
+0.09 2 T29-2 [my choice, delete now] Long API descriptions that no served document show | T30-3 [delete after a step] The "saved Grok Bot address is not allowed" state | src/features/ai/http/grok-bot-routes.ts:101
+0.09 3 T04-3 [my choice, delete after a step] Seven delete triggers that never matter | T18-1 [my choice, delete after a step] The named import cursor: `import` in a batch save, | migrations/0000_library.sql:1172
+0.08 1 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T01-5 [delete after a step] The default of `digests.from_comments` | migrations/meta/0008_snapshot.json:1
+0.08 1 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | docs/architecture/database-and-search.md:34
+0.08 1 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T01-4 [delete after a step] The empty column `items.reading_progress` and its  | docs/architecture/database-and-search.md:38
+0.08 1 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T02-1 [delete after a step] The column for the reading progress of an Item, an | docs/architecture/database-and-search.md:38
+0.08 1 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T03-2 [my choice, delete after a step] The `source` columns of `threads` and `thread_comm | docs/architecture/database-and-search.md:38
+0.08 1 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T06-1 [delete after a step] The Restore that an update interrupts: state "fail | docs/architecture/export-backup-and-restore.md:38
+0.08 1 T01-2 [my choice, delete after a step] The standing rules for migrations that convert a l | T14-1 [delete after a step] The three old API addresses for the bot script (`B | AGENTS.md:46
+0.08 1 T01-5 [delete after a step] The default of `digests.from_comments` | T11-1 [delete after a step] The special handling of a Digest that is ahead of  | test/digest-state.test.ts:49
+0.08 1 T06-1 [delete after a step] The Restore that an update interrupts: state "fail | T29-6 [delete now] `id` in the answers to start, cancel and resume a  | src/features/backup/http/restore-routes.ts:142
+0.08 2 T09-1 [delete now] The Daily copy checks that no newer build has migr | T09-2 [my choice, delete after a step] The hash of the build on each Daily copy (`exports | src/features/backup/core/daily-copy-rules.ts:10
+0.08 3 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T01-4 [delete after a step] The empty column `items.reading_progress` and its  | migrations/0000_library.sql:48
+0.08 3 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T02-1 [delete after a step] The column for the reading progress of an Item, an | migrations/0000_library.sql:48
+0.07 1 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | T16-1b [delete now] The check of the stored context before a task is s | src/features/ai/core/ai-kind-types.ts:74
+0.07 1 R1-T25-3 [delete after a step] The column `ai_tasks.status` | T16-1b [delete now] The check of the stored context before a task is s | src/features/ai/core/bot-task-send.ts:88
+0.06 2 T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | T14-1 [delete after a step] The three old API addresses for the bot script (`B | CHANGELOG.md:27
+0.06 1 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | R5-T10-120 [delete now] The bot script can stop without a message | bot/CHANGELOG.md:3
+0.06 1 R5-T10-120 [delete now] The bot script can stop without a message | T14-4 [delete after a step] The old task names between the Instance and the bo | bot/CHANGELOG.md:3
+0.06 1 R5-T10-120 [delete now] The bot script can stop without a message | T17-2 [my choice, delete after a step] A bot newer than its Instance: the state `ahead` a | bot/CHANGELOG.md:3
+0.06 1 T14-4 [delete after a step] The old task names between the Instance and the bo | T17-2 [my choice, delete after a step] A bot newer than its Instance: the state `ahead` a | bot/CHANGELOG.md:3
+0.06 1 R4-T24-1 [delete after a step] The number `revision` of a waiting X check | T28-14 [my choice, delete after a step] "This post couldn't be read" for an X post without | src/features/x/core/x-verify-job.ts:62
+0.06 2 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T07-3 [my choice, delete after a step] The manifest is read twice so that a zip with anot | test/restore-check-variants.ts:121
+0.06 1 T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | T10-7 [delete now] The creation time of a Restore, used as a second i | test/migration-fixtures.ts:59
+0.05 2 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T02-4 [delete after a step] The default of the comment lines of a Digest | test/one-digest-migration.test.ts:30
+0.05 1 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T05-6 [my choice, delete now] The guide for going back to an older build | CHANGELOG.md:14
+0.05 1 T05-6 [my choice, delete now] The guide for going back to an older build | T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | CHANGELOG.md:14
+0.05 1 T05-1 [my choice, delete now] Undoing a schema with a hand-written rollback file | T05-6 [my choice, delete now] The guide for going back to an older build | docs/architecture/ci-releases-and-rollback.md:181
+0.05 1 T05-6 [my choice, delete now] The guide for going back to an older build | T05-9 [my choice, delete now] The live demo goes back to its earlier Worker afte | docs/architecture/ci-releases-and-rollback.md:193
+0.05 1 T24-1 [my choice, delete after a step] The gentle ending for a waiting X check whose stor | T24-2 [delete after a step] A waiting X check goes on without a Digest that it | src/core/x-verifications/x-verification-read.ts:43
+0.05 1 T29-2 [my choice, delete now] Long API descriptions that no served document show | T29-3 [delete now] `savedAt` and `date` in the answer of the Highligh | src/features/item/http/highlights-page-route.ts:26
+0.05 1 T07-5 [my choice, delete after a step] Three separate codes for an unknown table, an unkn | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/backup/http/restore-route-text.ts:29
+0.05 1 R5-T31-115 [my choice, delete now] Style tokens for effects that a Style never draws | T31-10 [delete now] The coloured dot of a Tag and the hue behind it | DESIGN.md:250
+0.04 17 T18-1 [my choice, delete after a step] The named import cursor: `import` in a batch save, | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/backup/http/restore-route-text.ts:71
+0.04 1 R5-T29-103 [delete now] Codes on refused Cancel and Resume of a Restore | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/backup/http/restore-route-text.ts:86
+0.04 1 T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | T22-6 [delete now] The value `outcome` in the answer of a delete | CHANGELOG.md:68
+0.04 1 T22-6 [delete now] The value `outcome` in the answer of a delete | T30-12 [delete now] Unused parts of test helpers | test/guarded-delete-fixtures.ts:52
+0.04 2 R2-T30-1 [delete after a step] The number `input_revision` that each AI task stor | T30-12 [delete now] Unused parts of test helpers | test/related-pick-tasks.ts:11
+0.03 1 R1-T29-2 [delete now] Default and optional values that never apply | T30-12 [delete now] Unused parts of test helpers | test/passkeys.test.ts:31
+0.03 1 T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | T14-1 [delete after a step] The three old API addresses for the bot script (`B | AGENTS.md:46
+0.03 1 R1-T04-1 [delete after a step] Rows for fetched pictures that could not be stored | R6-T19-5 [delete now] Image failure reasons formerly saved in media rows | src/features/item/core/article-images.ts:157
+0.03 1 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | T14-1 [delete after a step] The three old API addresses for the bot script (`B | bot/CHANGELOG.md:3
+0.03 1 T14-1 [delete after a step] The three old API addresses for the bot script (`B | T17-2 [my choice, delete after a step] A bot newer than its Instance: the state `ahead` a | bot/CHANGELOG.md:3
+0.03 3 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | CHANGELOG.md:9
+0.03 1 T01-4 [delete after a step] The empty column `items.reading_progress` and its  | T03-2 [my choice, delete after a step] The `source` columns of `threads` and `thread_comm | docs/architecture/database-and-search.md:38
+0.03 1 T01-4 [delete after a step] The empty column `items.reading_progress` and its  | T05-3 [my choice, delete after a step] The recipes for writing a migration over a filled  | docs/architecture/database-and-search.md:38
+0.03 1 T01-4 [delete after a step] The empty column `items.reading_progress` and its  | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | docs/architecture/database-and-search.md:38
+0.03 1 T02-1 [delete after a step] The column for the reading progress of an Item, an | T03-2 [my choice, delete after a step] The `source` columns of `threads` and `thread_comm | docs/architecture/database-and-search.md:38
+0.03 1 T02-1 [delete after a step] The column for the reading progress of an Item, an | T05-3 [my choice, delete after a step] The recipes for writing a migration over a filled  | docs/architecture/database-and-search.md:38
+0.03 1 T02-1 [delete after a step] The column for the reading progress of an Item, an | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | docs/architecture/database-and-search.md:38
+0.03 3 T05-10 [my choice, delete now] The separate migration step of the live deploy, an | T05-9 [my choice, delete now] The live demo goes back to its earlier Worker afte | test/live-deploy.test.ts:90
+0.02 1 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T05-3 [my choice, delete after a step] The recipes for writing a migration over a filled  | docs/architecture/database-and-search.md:34
+0.02 1 T03-2 [my choice, delete after a step] The `source` columns of `threads` and `thread_comm | T05-3 [my choice, delete after a step] The recipes for writing a migration over a filled  | docs/architecture/database-and-search.md:38
+0.02 1 T05-3 [my choice, delete after a step] The recipes for writing a migration over a filled  | T06-1 [delete after a step] The Restore that an update interrupts: state "fail | docs/architecture/export-backup-and-restore.md:38
+0.02 1 T23-1 [delete now] Drawing a comment that is not from X | T31-22 [delete now] Design tokens that no longer do anything | web/src/reader/reader.css:536
+0.02 1 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | T17-2 [my choice, delete after a step] A bot newer than its Instance: the state `ahead` a | bot/CHANGELOG.md:3
+0.02 1 R1-T14-1 [delete after a step] The task kind in the webhook that wakes the bot | T30-12 [delete now] Unused parts of test helpers | test/bot-script-world.ts:107
+0.02 2 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T09-2 [my choice, delete after a step] The hash of the build on each Daily copy (`exports | migrations/0001_daily_copy.sql:3
+0.02 1 T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | CHANGELOG.md:15
+0.02 1 T03-2 [my choice, delete after a step] The `source` columns of `threads` and `thread_comm | T06-3 [my choice, delete after a step] The rules for migrations that convert a library in | docs/architecture/database-and-search.md:38
+0.02 1 R1-T12-1 [delete after a step] The Export that stops at a waiting page which a Re | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/backup/http/export-routes.ts:82
+0.02 1 T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | T20-1 [my choice, delete after a step] The separate "unreadable" state for the scopes of  | CHANGELOG.md:11
+0.02 1 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T07-1 [my choice, delete after a step] The refusal `other-build` and the column lists in  | docs/architecture/export-backup-and-restore.md:36
+0.02 1 T07-1 [my choice, delete after a step] The refusal `other-build` and the column lists in  | T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | CHANGELOG.md:13
+0.02 1 T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | T21-2 [my choice, delete after a step] A browser hands its cached look to an Instance tha | CHANGELOG.md:10
+0.02 3 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T06-1 [delete after a step] The Restore that an update interrupts: state "fail | test/one-digest-migration.test.ts:9
+0.02 1 T05-1 [my choice, delete now] Undoing a schema with a hand-written rollback file | T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | docs/architecture/ci-releases-and-rollback.md:141
+0.01 1 T06-1 [delete after a step] The Restore that an update interrupts: state "fail | T06-2 [delete after a step] Reading the newest migration again with every save | src/features/backup/core/restore-phase.ts:20
+0.01 1 R4-T24-1 [delete after a step] The number `revision` of a waiting X check | T24-1 [my choice, delete after a step] The gentle ending for a waiting X check whose stor | src/features/x/core/x-verify-job.ts:62
+0.01 2 T01-1 [delete after a step] The chain of nine migrations, with the tests and d | T03-2 [my choice, delete after a step] The `source` columns of `threads` and `thread_comm | test/one-digest-migration.test.ts:27
+0.01 2 T06-1 [delete after a step] The Restore that an update interrupts: state "fail | T29-2 [my choice, delete now] Long API descriptions that no served document show | src/features/backup/http/restore-route-text.ts:71
+0.01 1 T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | T09-2 [my choice, delete after a step] The hash of the build on each Daily copy (`exports | CHANGELOG.md:54
+0.01 1 R1-T05-2 [delete after a step] Sending the Extension to the stores alone, before  | T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | CHANGELOG.md:74
+0.01 1 T08-7 [my choice, delete after a step] "Before you update" and the comparisons with earli | T18-1 [my choice, delete after a step] The named import cursor: `import` in a batch save, | CHANGELOG.md:37
+0.01 1 T06-1 [delete after a step] The Restore that an update interrupts: state "fail | T18-1 [my choice, delete after a step] The named import cursor: `import` in a batch save, | src/features/backup/http/restore-route-text.ts:71

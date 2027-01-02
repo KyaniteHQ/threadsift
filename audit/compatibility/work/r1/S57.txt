@@ -1,0 +1,115 @@
+# S57 (tests of the X check, the bot's X answer, oEmbed, paid reads, passages)
+
+No file of this share exists only for an older version. Following what the tests exercise gave the candidates below; most are in the code behind the tests.
+
+### S57-1 Fixture fields left from the old `items.pending_digest` column
+- Kind: removal
+- What / which older thing it serves: `itemRow()` still selects a derived number `supplied`. It replaced the `pending_digest` column of `items` when that column became the table `supplied_digests`. No test reads it.
+- Places: `test/x-intake-rows.ts:27` (`supplied: z.number()`), `test/x-intake-rows.ts:34` (the subquery on `supplied_digests` in the select).
+- Proof: callers of `itemRow` are `test/x-intake-answer.test.ts:41`, `test/x-intake-stale.test.ts:55`, `test/x-verify-job.test.ts:72,89,136`. They read only `fetch_result`, `reason` and `generation`. `grep -rn "itemRow(\|\.supplied\b" test/x-*.ts` finds no reader. `git log -S'supplied: z.number()'` gives b18827cf (2026-12-20, #1092), the change that introduced `supplied_digests`.
+- Must keep working: the other three fields of `itemRow`.
+- Needs a step first: none
+- Confidence: high
+
+### S57-2 Whole-Item clearing when a stored place does not fit the post text
+- Kind: unsure
+- What / which older thing it serves: when X reports a quoted post or a follow-up gone, `passageCut` cuts it out at its stored place. If the place does not fit the text it returns null, and the whole Item is emptied and fetched again. Migration 0020 of an older build (b18827cf, #1092) wrote `x_posts` rows with NULL `start` and `length` for every old follow-up and for each quote it could not find. Those rows took this path. d912940c (#1400) made the two columns NOT NULL and removed the null checks in `spansOf`, but kept the path.
+- Places:
+  - `src/features/x/core/x-passage.ts:33-40` (`spansOf` null), `:56-59` (`quotedEdit`, the `startsQuoted` check), `:69-71` (`followUpEdits`, the separator check), `:118`, `:121`, `:127`; `startsQuoted` in `src/features/x/core/x-joined-post.ts`
+  - `src/features/x/core/x-passage-writes.ts:59`, `:96` and the `| null` return types
+  - `src/features/x/core/x-passage-withdraw.ts:36-45` (the `refresh` branch)
+  - `src/features/x/core/x-check-withdraw.ts:23` (the `refresh` member of `After`), `:33-42` (second half of `jobsRestarted`), `:50` (the `"refetch"` argument), `:57-61` (`countedWithdrawal`), `:80` (the `unmoved` choice)
+  - `src/features/item/core/item-withdrawal.ts:48` (`EmptiedFor`), `:62` (the `xNote` choice in `emptiedItem`); `src/features/item/core/content-withdraw.ts:95`
+  - tests: `test/x-short-link-refetch.test.ts:59`, `test/x-withdraw-rows.test.ts:129-134,147,194,205-210` (`misplaced`), `test/x-withdraw-order.test.ts:130`
+  - doc: `docs/architecture/decisions-and-evidence.md:47`, last sentence
+- Proof: `postRows` (`src/features/item/core/x-post-rows.ts`) stores the places from the text it is saved with. `storeThreadMedia` (`store-media.ts:83`) moves them with each picture edit, and `xPostsCut` moves them after a cut. Both tests reach the path only by writing `start = 1000000` with SQL. `joinedPost` keeps a text with quotes or follow-ups at or below `INLINE_TEXT_BYTES`, so such a text is normally in `post_text`.
+- What could still reach it today: (a) Restore checks each `x_posts` row alone (`start` and `length` are whole numbers), not against the text, so an edited or damaged backup can hold a place that does not fit. (b) A text just under 1,000,000 bytes could grow past the limit if a saved picture's route is longer than its address at X. It would then go to a file and `post_text` would be null. X's usual addresses are longer than the route, so I found no real case.
+- Must keep working: a post that X reports gone must leave the Item. If the path goes, a misfit must still end visibly. A plain throw would stop the Daily check at the same Item on every tick.
+- Needs a step first: check the real library, read-only: `select p.item_id, p.id from x_posts p join items i on i.id = p.item_id where p.role <> 'post' and (i.post_text is null or p.start + p.length > length(i.post_text))`. It shows places outside the text, not a place inside the text that points at the wrong words. Rows it lists should be fetched again first.
+- Confidence: medium that only old rows needed it. Settled by a decision whether a restored backup with a wrong place should be refused by Restore instead.
+
+### S57-3 `unreadable` state of a stored X verification
+- Kind: unsure
+- What / which older thing it serves: `verificationOf` parses the app's own stored thread and verdicts and has a separate outcome for a row it cannot read. Until #1400 its test was named "is unreadable when another version of the app wrote its thread or its verdicts".
+- Places: `src/core/x-verifications/x-verification-read.ts` (`:27` the `unreadable` member of `StoredVerification`, `:48` the last branch of `verificationOf`); `src/features/x/core/x-verify-job.ts:59-63` (branch with `report("x-verify-refused", { reason: "stored-unreadable" })`); `src/features/x/core/x-verify-publish.ts:35` (branch in `rebuilt`); `test/x-verifications.test.ts:96-112`, where the `imageless` case is exactly the old form without picture lists (d912940c).
+- Proof: only `verificationStarted` and `verificationAdvanced` write the row, from typed values of this build. `x_verifications` is `work-in-flight` in `test/backup-tables.test.ts:60`, so no Restore brings a row in. No input of today's build that fails the schema was found.
+- Must keep working: a row that fails the schema must not be published and must not hang. Without the branch a parse error would fail the attempt, and after the last attempt `exhausted` in `x-verify-job.ts` ends the Item with `unreadableWrites`. That fallback was read in the code, not run.
+- Needs a step first: let open X checks finish before the update: `select count(*) from x_verifications` must be 0.
+- Confidence: low to medium. This can also be seen as a refusal of damaged data, which stays. The smallest certain part is the `imageless` test case.
+
+### S57-4 A stored verification Digest that cannot be read is dropped silently
+- Kind: unsure
+- What / which older thing it serves: `readSuppliedDigest` turns an unreadable `x_verifications.digest` into null, and the check goes on without the caller's Digest. This tolerates another form of the Digest, such as the one with `summary` that `migrations/0002_one_digest.sql:105` converts.
+- Places: `src/core/digest-state/supplied-digest.ts:26` (`readSuppliedDigest`, one caller), `src/core/x-verifications/x-verification-read.ts:43`, `test/x-verifications.test.ts:114` ("goes on without a Digest that it cannot read").
+- Proof: `grep -rn readSuppliedDigest src test` finds one caller. The only writer of the text is `stored` in `src/features/x/core/x-intake-answer.ts`, with `JSON.stringify` of a Digest already parsed by `SuppliedDigestSchema`. The table is not in an Export.
+- Must keep working: reading a valid Digest. A bad one can be treated like a bad thread in the same row.
+- Needs a step first: `select count(*) from x_verifications where digest is not null` must be 0, or let open checks finish.
+- Confidence: medium. Settled by a decision whether tolerance for damaged rows is wanted here.
+
+### S57-5 `twitter.com` accepted in the address of an oEmbed answer
+- Kind: unsure
+- What / which older thing it serves: not an older Threadsift, but possibly an older form of X's answer. `IdOfUrl` accepts `https://twitter.com/.../status/...` beside `x.com`.
+- Places: `src/features/x/core/x-oembed.ts:27` (`IdOfUrl`), used at `:80`.
+- Proof: the app asks only `https://publish.x.com/oembed` with an `x.com` address (`x-embed-address.ts`). All 13 recorded answers in `test/x-oembed/*.json` have an `x.com` address in `url`, and no test covers the other host. Both hosts are there since the first version (793c7533, 2026-11-14, #335), with no reason in the commit found.
+- Must keep working: the `pic.twitter.com` display in `x-paragraph.ts`, which recorded answers contain; `twitter.com` links that a person pastes (`X_HOSTS` in `src/core/contract/links.ts:33`).
+- Needs a step first: none in stored data. If X did answer with `twitter.com`, the answer would be `unusable`: a reply or quote is rejected and a root post waits and then gives up.
+- Confidence: low. Settled by X's documentation or by live answers, which this work may not request.
+
+## Looked old but stays
+- `test/x-paid-read-once.test.ts:54`, an Item with `fetch_result = 'not-requested'` and no note: today's reader choice "auto" with neither reader set up writes exactly this (`NO_READER` in `x-reader.ts`, `NOT_REQUESTED` in `x-source-reader.ts`), and `OWES_A_READER` reads it when a reader is saved.
+- `previous` in the X limits save (`test/x-check-fixtures.ts:128`, `x-paid-read-once.test.ts:261`): a second tab or a repeated save of the same build; a stale form gets 409.
+- "a newer version of the post", "a newer Digest" and `digest_x_posts` in `test/x-left-out-posts.test.ts`: a post that X or a Paste changed, and a Digest made before a refresh.
+- "an Item that was replaced after the question was written", refusal `stale` (`test/x-intake-stale.test.ts`): a Paste while the Grok Bot reads.
+- 409 for a repeated bot answer (`test/x-intake-answer.test.ts:52`): the bot retries after a lost answer.
+- 400 `unsupported-task` (`test/x-intake-answer.test.ts:139`): a task of another current kind, `related_pick`, sent to the wrong route.
+- `unrecognized_keys` refusals (`test/x-intake-refused.test.ts`): refuses invalid input and has no message for an old bot.
+- `leftOut` optional in the stored thread: `rankedThread` and `joinedAuthorThread` write it only when replies were left out.
+- `leftOut` and `post.replies` in `ThreadRepliesSchema` (`test/x-intake-rows.ts:44-45`): no test reads them by name, but `test/x-verify-job.test.ts:224` compares the whole parsed row before and after.
+- `verified-without-recipients` verdicts and `recipientsMayBeOmitted`: X's oEmbed text omits recipient handles of a reply today.
+- 409 `conflict` in `test/x-check-wire.test.ts`: X refuses a second open compliance job, for example after a crash.
+- Two ways to move Highlights in `x-passage-highlights.ts` (`splitOf` and `heldBySource`): footnotes and link references make the second one necessary; `test/x-passage-marks.test.ts` shows the cases.
+- `attempts`, `claim_expires` and "read lost" cases in `test/x-paid-read-once.test.ts`: a crash or lost answer during a paid read.
+- Upload and download addresses outside X (`test/x-daily-check.test.ts`): refusal of a hostile or wrong answer.
+- `pic.twitter.com` in recorded answers and `status-404.html` with `twitter.com` links: what X sends.
+- `unreadable`, `uploadOrigin` and `downloadOrigin` options of `x-check-fixtures.ts`: each has a current test (`x-withdraw-marks.test.ts:97`, `x-daily-check.test.ts`).
+- All fixtures in `test/x-oembed/`: each is loaded by a current test (checked by name).
+
+## Files
+- test/x-author-pictures.test.ts: read
+- test/x-check-charge.test.ts: read
+- test/x-check-fixtures.ts: read
+- test/x-check-wire.test.ts: read
+- test/x-cover-excerpt.test.ts: read
+- test/x-daily-check.test.ts: read
+- test/x-intake-answer.test.ts: read
+- test/x-intake-bodies.ts: read
+- test/x-intake-fixtures.ts: read
+- test/x-intake-giveup.test.ts: read
+- test/x-intake-refused.test.ts: read
+- test/x-intake-rows.ts: read
+- test/x-intake-stale.test.ts: read
+- test/x-lease-apply.ts: read
+- test/x-left-out-posts.test.ts: read
+- test/x-oembed-cut.test.ts: read
+- test/x-oembed-fixtures.ts: read
+- test/x-oembed-rules.test.ts: read
+- test/x-oembed.test.ts: read
+- test/x-oembed/arabic.json: read
+- test/x-oembed/japanese-line-breaks.json: read
+- test/x-oembed/link-and-hashtags.json: read
+- test/x-oembed/long-cut-bare.json: read
+- test/x-oembed/long-cut-korean.json: read
+- test/x-oembed/long-cut-link.json: read
+- test/x-oembed/long-cut-media.json: read
+- test/x-oembed/long-cut-two-links.json: read
+- test/x-oembed/long-whole-links.json: read
+- test/x-oembed/reply-long-whole.json: read
+- test/x-oembed/reply-media-and-text.json: read
+- test/x-oembed/reply-media-only.json: read
+- test/x-oembed/reply-short.json: read
+- test/x-oembed/status-403.json: read
+- test/x-oembed/status-404.html: read
+- test/x-paid-read-once.test.ts: read
+- test/x-passage-marks.test.ts: read
+- test/x-passage-race.ts: read
+- test/x-picture-fixtures.ts: read

@@ -1,0 +1,186 @@
+### Y41-1 Shared fetcher hostname
+- Kind: removal
+- Drop `shared.test` from the first plug-in fixture.
+- Places: test/fetchers/first.mts:4,7 (`HOSTS`, `matches`)
+- Proof: 28bc8046 removed the ordering test that requested it and the competing second plug-in. This set is its only remaining reference. Keep `first.test` for test/fetcher-plugins.test.ts:43.
+- Needs a step first: none
+
+### Y41-2 Batch helper headers
+- Kind: removal
+- Drop the local helper's extra headers parameter and forwarding.
+- Places: test/batch.test.ts:22-23 (`batch`)
+- Proof: All calls at lines 35, 38, 80, 106, 186 and 203 supply only a body. The fourth argument at test/instance.ts:222-227 already defaults to the same empty record.
+- Needs a step first: none
+
+### Y41-3 Uninterruptible pause
+- Kind: removal
+- Remove the null signal form and its three optional chains.
+- Places: src/core/contract/pause.ts:1,3,11,17 (`pause`)
+- Proof: 6a584e54 removed the provider activation poll that passed null. The remaining calls at src/features/ai/core/bot-verify-wait.ts:132, src/features/x/core/x-api-read.ts:84, src/features/x/core/x-api-send.ts:38, web/src/data/reset-retry.ts:61 and test/short-links-together.test.ts:63 all pass an AbortSignal. Keep early abort and listener cleanup.
+- Needs a step first: none
+
+### Y41-4 Passkey list without a signal
+- Kind: removal
+- Require the signal on this private web helper.
+- Places: web/src/data/passkey-api.ts:113 (`fetchPasskeys`)
+- Proof: Both web/src/settings/settings-reads.ts:25,34 and web/src/settings/OwnerKeySection.tsx:38 go through web/src/base/loaded.ts:7-12, which always supplies the signal. No other callers.
+- Needs a step first: none
+
+### Y41-5 Empty SQL disjunction
+- Kind: removal
+- Drop the fallback false expression in `hasDigestSource`.
+- Places: src/core/digest-state/digest-source.ts:11
+- Proof: Drizzle's `or` returns undefined for zero defined operands. Both `isNotNull` expressions and the SQL from line 7 are always supplied. Missing text or comments makes the SQL false at query time and cannot remove an operand. Preserve all three checks with explicit SQL if needed for typing.
+- Needs a step first: none
+
+### Y41-6 Publishing a thread without an anchor guard
+- Kind: removal
+- Drop the optional precondition and fallback SQL true on the successful thread path only.
+- Places: src/features/x/core/x-api-publish.ts:55-61 (`apiPublished`)
+- Proof: src/features/item/core/settle.ts:31-35,63-67,99-108 and src/features/item/core/store-media.ts:101-105 preserve a thread with string or null post text. Only undefined skips storage at src/features/item/core/item-publish.ts:81-108. Thus src/features/item/core/publish-sequence.ts:120-127 always supplies the guard. Narrow the thread result and retain all three guards and the rebuild.
+- Needs a step first: none
+
+### Y41-7 Wait reason without retry time
+- Kind: removal
+- The second null check in `waitOf` cannot independently suppress a wait.
+- Places: src/http/item-view.ts:31, src/features/item/core/item-view-columns.ts:30
+- Proof: Both subqueries at src/core/jobs/job-waiting.ts:29-38 use the same waiting jobs in one statement. A non-null reason proves a row exists and src/core/schema/job-tables.ts:61 requires its time. Preserve the no-row case and processing check. Express the pair together or assert the invariant for typing.
+- Needs a step first: none
+
+### Y41-8 Missing sole anchor
+- Kind: removal
+- Drop the redundant definedness check for a unique best anchor.
+- Places: src/core/contract/highlight-anchor.ts:78-82 (`anchorIn`)
+- Proof: `filter` creates a dense array of objects from line 76. If its length is one, its first element exists. Checking first and the absence of a second object also narrows the type. Ties still need the hint.
+- Needs a step first: none
+
+### Y41-9 Empty paragraph defaults
+- Kind: removal
+- Drop both empty-string defaults from the saved-page smoke fixture.
+- Places: smoke/saved-page-flow.ts:32-36,129 (`PARAGRAPHS`)
+- Proof: The private array always starts with two literal sentences and is never mutated. Use a constant tuple to retain type safety. Empty strings would weaken the assertions at lines 139, 146 and 150.
+- Needs a step first: none
+
+### Y41-10 Refreshed X card in first-run smoke
+- Kind: removal
+- Drop the alternate `CARD_TITLES.refreshed` expectation in this scenario.
+- Places: smoke/saved-page-flow.ts:92 (`pasteXLink`)
+- Proof: smoke/smoke.spec.ts:30-37 sets up the owner and only exercises sign-in and passkeys before this step. No X reader is configured. Automatic choice defaults to no reader (src/features/x/core/x-settings.ts:24-41, src/features/x/core/x-reader.ts:67-79), yielding `not-requested` at src/features/x/core/x-source-reader.ts:69-72. Both known and refreshed changes then show “Already saved” at web/src/paste/paste-card.ts:123-126. Keep the refreshed title for successful reads.
+- Needs a step first: none
+
+### Y41-11 Topic color on loading placeholders
+- Kind: removal
+- Drop `data-topic="none"` from loading groups only.
+- Places: web/src/highlights/LoadingHighlights.tsx:13
+- Proof: design/system/tokens.css:96 and design/system/styles/marker.css:183 set topic and stroke variables. The Marker quote uses the stroke, but web/src/highlights/highlights-page.css:118-122,159-164 overrides the background for bones. The placeholder has no topic-colored content. Real groups at web/src/highlights/HighlightGroups.tsx:17 still use it.
+- Needs a step first: none
+
+### Y41-12 Synthetic HTTP status zero
+- Kind: removal
+- Drop the missing-status fallback in the Node client callback.
+- Places: src/targets/node/network.ts:111-123 (`exchange`)
+- Proof: Only the response callback of an HTTP(S) ClientRequest reaches this point. [Node's statusCode contract](https://nodejs.org/api/http.html#messagestatuscode) gives that response a numeric status. IncomingMessage also covers incoming requests. Keep error rejection at line 129 and assert a missing status if needed for typing.
+- Needs a step first: none
+
+### Y41-13 Array-valued response headers
+- Kind: removal
+- Drop the first-element behavior of `firstHeader` for this transport. Preserve missing headers as null.
+- Places: src/targets/node/network.ts:75-77,123
+- Proof: src/targets/shared/network-transport.ts:31-47 feeds both responses directly to src/core/kernel/network.ts:10-15,32-42. It reads only location, content-type and three rate headers. [Node's header rules](https://nodejs.org/api/http.html#messageheaders) discard or join their duplicates. Only set-cookie yields an array and none of these calls asks for it.
+- Needs a step first: none
+
+### Y41-14 Sample Digest sent to wake an older bot
+- Kind: removal
+- Retire the special release-wake purpose and its release field when the bot can update on a ping.
+- Places: src/features/ai/core/ai-task-writes.ts:12-18,24 (`TaskPurpose`, `NewTask`)
+- Proof: src/features/ai/core/bot-release-wake.ts:47-67 dispatches the sample only for a reported lower release. src/features/ai/core/bot-task-start.ts:46 labels it separately from actual work and verification. roadmap.md:26 identifies the replacement. Removing it alone would strand idle older bots.
+- Needs a step first: implement update on ping and install the new bot and skill everywhere. Confirm the reported version, stop dispatch, drain or close outstanding wakes and reconcile persisted release-wake rows before narrowing the schema. Keep ordinary verification and update delivery.
+
+### Y41-15 Automatic Worker rollback
+- Kind: removal, my choice
+- The live deploy script can put the preceding Worker back after a failed deploy or health check. Removing this general mechanism loses automatic recovery.
+- Places: tools/live-deploy.sh:19-32,49,59,65-94
+- Proof: 5266bb0e introduced restoration of an arbitrary prior version. The history, traffic, annotation and migration-time checks serve only that restoration. Keep all of them if rollback stays. Build, migration, deploy, target validation, session checks and reporting failure remain necessary.
+- Needs a step first: arrange forward recovery and stop traffic and writers before incompatible migrations. Without rollback a failed check can leave the broken Worker serving until replaced.
+
+### Y41-16 Guarded delete success distinction
+- Kind: unsure
+- The owner's web app treats `deleted` and `gone` as one success.
+- Places: src/core/contract/guarded-delete-contract.ts:28 (`GuardedDeleteResponseSchema`)
+- Proof: web/src/store/delete-api.ts:45-48 validates either and returns gone. Both outcomes occur today and src/features/item/http/guarded-delete-route.ts:56-59 expressly documents the distinction for callers. No evidence establishes whether owner scripts depend on it. If private to the web app, use one validated success and retain repeat-delete safety.
+- Needs a step first: confirm the owner contract and update consumers and test/guarded-delete.test.ts:23 together.
+
+### Y41-17 Full Item on too-early refusal
+- Kind: unsure
+- Only the too-early arm appears to carry an unused Item.
+- Places: src/core/contract/guarded-delete-contract.ts:30-33 (`DeleteRefusedSchema`)
+- Proof: web/src/store/delete-api.ts:19-29 uses the Item for changed and too-late but discards it for too-early. src/features/item/http/guarded-delete-route.ts:60-62,89-97 promises it on all three. Unknown whether a current owner caller needs that promise. Keep deadline refusal and its code.
+- Needs a step first: confirm owner callers and revise the route, parser and test/guarded-delete.test.ts:48 together if narrowed.
+
+### Y41-18 Whole Highlight on removal conflict
+- Kind: unsure
+- The web app needs only the current note and ID from the conflict Highlight.
+- Places: src/features/item/http/highlight-routes.ts:120-123,172-173 and web/src/data/keeping-api.ts:56-58,73-75
+- Proof: web/src/reader/Highlights.tsx:153-168 changes only the note. Selector, target, attachment status and start are parsed but unused there. The owner route explicitly promises the whole Highlight, so a present owner client might use them. Keep the conflict and the current note including revision.
+- Needs a step first: confirm owner callers before narrowing the conflict body and shared schema. Keep full Highlight responses for creation and reads.
+
+## Looked old but stays
+
+- src/core/schema/grok-bot-tables.ts:10 records the settings generation for concurrent edits and X reader changes at src/features/ai/core/grok-bot-settings.ts:89-92 and src/features/x/core/x-reader.ts:52 even without release wakes.
+- test/bot-script-contract.test.ts:30-32,141-160,249 covers current local commands, synthetic parser examples and the early mark exit at bot/scripts/threadsift.sh:441. Normal skill staging still handles routine runs that cannot save a skill.
+- tools/extension-store-tags.ts:22-50 protects current store uploads against out-of-order tags and measures store delay at tools/extension-store-status.ts:59.
+- src/features/backup/core/export-zip.ts:16,62-65 isolates retries and refuses inconsistent archives. src/core/contract/restore-check-contract.ts:7-20 retains same-build progress including the manifest open count at src/features/backup/core/restore-check-scan.ts:251.
+- src/core/contract/highlight-anchor.ts:52 prevents a nonterminating empty-quote search on malformed stored input. The request check at src/core/contract/highlight-contract.ts:20-23 covers new writes.
+- web/src/data/keeping-api.ts:71 handles a repeated delete or a second tab. web/src/reader/ReaderNotices.tsx:12,38 handles a failed same-build reread.
+- web/src/paste/paste-card.ts:107 handles withdrawn unreadable verification data with no note at src/features/x/core/x-verify-publish.ts:21-35. The paid-read crash path at src/features/x/core/x-source-reader.ts:37-39 still needs api-not-repeated.
+- src/features/item/http/item-detail-route.ts:38-49 supports current polling at web/src/reader/use-item-detail.ts:137. The detail flag starts it.
+- src/targets/node/codex-process.ts:49-50 allows the current picture path to omit model or effort when the catalog lacks the recommendation at src/targets/node/codex-cli.ts:196-200.
+- test/batch.test.ts:161-179 protects against stale cursor writes including same-clock races. Lines 195-199 exercise rejection of invalid input.
+
+## Files
+
+- read `~/.cache/threadsift-compat/src/src/features/item/http/highlight-routes.ts`
+- read `~/.cache/threadsift-compat/src/.vscode/extensions.json`
+- read `~/.cache/threadsift-compat/src/web/src/app/LibraryScreen.tsx`
+- read `~/.cache/threadsift-compat/src/smoke/saved-page-flow.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/DescriptionRow.tsx`
+- read `~/.cache/threadsift-compat/src/src/features/related/core/related-candidates.ts`
+- read `~/.cache/threadsift-compat/src/src/core/schema/grok-bot-tables.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/network.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/http/item-detail-route.ts`
+- read `~/.cache/threadsift-compat/src/src/http/item-view.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/BackControl.tsx`
+- read `~/.cache/threadsift-compat/src/src/targets/worker/network.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/ReaderNotices.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/library/ListTools.tsx`
+- read `~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-writes.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-store-tags.ts`
+- read `~/.cache/threadsift-compat/src/src/core/digest-state/digest-source.ts`
+- read `~/.cache/threadsift-compat/src/test/fetchers/first.mts`
+- read `~/.cache/threadsift-compat/src/web/src/paste/many-text.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/use-deletion.ts`
+- read `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-publish.ts`
+- read `~/.cache/threadsift-compat/src/test/database-calls.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/pause.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-zip.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/restore-check-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-api-publish.ts`
+- read `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsTools.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/highlights/LoadingHighlights.tsx`
+- read `~/.cache/threadsift-compat/src/src/core/contract/waiting-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/highlight-anchor.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/detail-reads.ts`
+- read `~/.cache/threadsift-compat/src/tools/git-hooks/pre-push.sh`
+- read `~/.cache/threadsift-compat/src/web/src/data/passkey-api.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/ReadingLanguagePicker.tsx`
+- read `~/.cache/threadsift-compat/src/src/targets/shared/public-origin.ts`
+- read `~/.cache/threadsift-compat/src/web/src/data/keeping-api.ts`
+- read `~/.cache/threadsift-compat/src/tools/live-deploy.sh`
+- read `~/.cache/threadsift-compat/src/web/src/store/use-lookup.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/item-view-columns.ts`
+- read `~/.cache/threadsift-compat/src/test/batch.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/paste/paste-card.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/guarded-delete-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/codex-process.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/RepositoryBlock.tsx`
+- read `~/.cache/threadsift-compat/src/test/bot-script-contract.test.ts`

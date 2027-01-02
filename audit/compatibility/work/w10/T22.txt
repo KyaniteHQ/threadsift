@@ -1,0 +1,36 @@
+## Kept
+### R9-T22-1 Rewriting the address of a history entry that Threadsift itself wrote
+- Class: A (numbered history entries of an earlier build in a tab that is still open, whose address today's build no longer knows: `/topics`, `/topics/<topic>`, `/log`, `/import`)
+- Verdict: delete now
+- Merged from: Q3-7
+- What it is, and which older thing it serves: when the browser moves to a history entry, `arrived` writes the entry again if it has no place number (`at`) or if its address is not in today's canonical form. The first case is a typed address, an outside link or a `#` link, and is needed. The second case, for an entry that has a number, happens only when another build wrote the entry under other address rules.
+- Places:
+  - `web/src/base/route-state.ts:107-110` (`arrived`): replace the four lines by `writes: entry.at === null ? [{ kind: "replace", address, back, at }] : [],`. Only the comparison `address === entry.address` goes away.
+  - No other place. `const address = canonical(entry.address)` (`:93`) and the comparison in `madeByBrowser` (`:94`) stay; they serve entries without a number. No test names the case.
+- Proof: only `written` (`web/src/base/routing.ts:47-54`) writes history entries, always with a number (`Write`, `web/src/base/route-state.ts:32`). Every address it gets comes from `canonical`, `settled`, `refined` or `returnAddress`, or is `LIBRARY_PATH`, and is canonical. So for an entry of today's build `address === entry.address` is always true when `at` is a number. The line came with 5218ebc4 (#1140, 2026-12-24), together with the numbers; its commit does not say that it was meant for older builds, but that is its only effect left. That build already numbered entries for pages that are gone now: ccddf067 (#1436) removed `/topics`, b2670498 (#1437) `/log`, and 623d12bd (#1443) `/import`, all on 2026-12-30. Today these addresses read as the Library. d912940c (#1400, 2026-12-28) ended the need to serve an older build.
+- What was tried to save it:
+  - An address that changes when read twice, or that the browser stores differently: in a copy, 60,000 random addresses (cut-off searches, broken characters, share links, bad ids) gave only canonical results from `canonical`, `settled` and `refined`. The URL parser of Node returned the results of `canonical` and `settled` unchanged.
+  - `refined` could give a non-canonical address only by joining a share to a page other than the Library. Its only sender, `web/src/store/use-filters.ts:35-36`, takes the page of the current list, and `arrivalAt` (`web/src/base/address.ts:159-161`) gives a share only on the Library, so this cannot happen.
+  - A `#` link or a typed address in the same tab: the browser makes a new entry without state, so `at` is null and the entry is still written. This rests on the HTML standard; no browser was run.
+  - Corrupt or foreign state: `EntrySchema` (`web/src/base/routing.ts:39-41`) turns it into `at: null`, which is still written.
+  - A reload, a restored session or a duplicated tab keeps address and state together.
+- Must keep working, and how to check it: a typed address such as `/?source=myspace` is still corrected in the address bar, Back and Forward keep the way back of an Item, and a `#` link keeps the page. With this change alone in a copy, `test/address.test.ts`, `test/route-state.test.ts`, `test/library-list.test.ts`, the typecheck of the main project, and oxlint and oxfmt on the changed file passed. The typecheck of the Extension was not run. The combination with T22-4 was reported as passing by the earlier agent and was not repeated here.
+- Step first: none. In a tab with entries of an older build, Back to such an entry still shows the Library as today, but the address bar keeps the old address until the next navigation. Close old tabs after the update to avoid it.
+- Goes before or with: best in one change with T22-4, which (according to the earlier agent) edits `web/src/base/route-state.ts:94` and the reading of the same entries. This entry also works alone.
+- Rough lines that go: 3
+
+## Changes kept
+None.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R9-T22-1 (the file has no entry under "Changes to known entries").
+

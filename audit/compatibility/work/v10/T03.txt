@@ -1,0 +1,31 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 03, hunt round 9
+
+Checked at d87f10a4, by comparing each named place with the entries (newest text: k8) and with the code. No test was run.
+
+## Covered
+- H01-4 -> T03-2 (columns), T03-1 (filters)
+- H06-4 -> T03-2, T03-1
+- Q1-4 -> T03-2, T03-1
+- Q10-10 -> T03-2, T03-1
+- Y06-5 -> T03-2, T03-3 (`reddit` in the CHECK at `migrations/0000_library.sql:744`)
+- Y24-3 -> T03-2
+- Y52-3 -> T03-2, T03-1
+
+The places the script marked as new are wider ranges around known lines:
+- `src/features/item/core/thread-store.ts:43-65` and `:49-62` hold only the three lines that T03-2 names (`:45`, `:52`, `:62`). The id and generation in `Owner`, `ownerOfItem` and `ownerOf` stay.
+- `src/core/schema/thread-tables.ts:23-33` and `:41-63` hold only the columns, double foreign keys and CHECKs that T03-2 names (`:23`, `:29-33`, `:41`, `:59-63`). The other columns, the primary keys and the index `thread_comments_id` stay.
+
+Two points that the finds raise are answered in T03-2:
+- The index `items_id_source` (`src/core/schema/item-tables.ts:72`) stays, because the count by Source and the X check read it. All seven finds tie it to the foreign keys alone, which is wrong.
+- Does another rule in Restore refuse a thread on an Item that is not from X (H06-4, Q10-10, Y24-3, Y52-3, Y06-5)? None does today. T03-2 adds that condition in `parentsPresent` (`src/features/backup/core/restore-rows.ts:50-63`), so the refusal in a Restore stays. What the owner loses is the rule in the database itself, so the verdict stays "my choice".
+
+A new search for uses of both columns, the constant, the type and inserts into both tables (code, tests, tools, docs, migrations) found no place that T03-1, T03-2 or T03-3 leaves out.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

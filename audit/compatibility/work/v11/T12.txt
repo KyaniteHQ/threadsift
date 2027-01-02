@@ -1,0 +1,26 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+All 12 raw finds speak about one thing, the lookup of Items under an older spelling of a YouTube address. That is T12-1 (newest text: `k8/T12.md`). Each place outside the entry was opened at d87f10a4, and the whole repository was searched again for every symbol and for the YouTube hosts. No place is missing from the entry.
+
+## Covered
+- Q12-16 -> T12-1. `link-naming.ts:22` lies inside its range 20-99; `test/link-identity.test.ts:49` stays.
+- Q2-1 -> T12-1. `link-naming.ts:16-18` (`HeldLink`) stays, because `aliasedItemsRead` and `HeldLinks` (`links-held.ts:9`) describe short links with it. `links-held.ts:13` (`heldRead`) keeps its signature; the entry lists the lines inside it that change.
+- U3-1 -> T12-1. `link-naming.ts:14` is in the entry; `test/link-identity.test.ts` stays, it proves the current rule.
+- U5-5 -> T12-1. `test/item-list-order.test.ts:122-142` is the whole test; line 143 closes the `describe`. The half sentence in `database-and-search.md:65` is in the entry.
+- Y10-1 -> T12-1. `item-filters.ts:95` needs no edit, because `namedItem` stays and still takes a `Naming`. Its malformed address with a doubled `?` is the case that the change in `links.ts:225` cures.
+- Y17-2 -> T12-1. It is "unsure" only because of malformed addresses such as `watch???v=abc`. The entry settles that with the change in `src/core/contract/links.ts:225`, made first.
+- Y21-1 -> T12-1. `links-held.ts:21-39` is covered by its lines 21, 27, 30 and 35-41.
+- Y21-2 -> T12-1 (`src/core/contract/link-place.ts:14`, `src/features/item/core/captured-page.ts:43`). `web/src/store/kept-strip.ts:16` only reaches the first one and needs no edit.
+- Y31-1 -> T12-1. `item-filters.ts:95` as for Y10-1; `speed.md:35` is in the entry.
+- Y37-1 -> T12-1. `item-filters.ts:95` as for Y10-1. Its idea of a repair (drop all leading `?`) is not the one to use; the entry has a tested one in `links.ts:225` and shows why trimming the finished query is not enough.
+- Y53-2 -> T12-1. `link-naming.ts:116-128` and `:137` inside its range are the half for short links and stay. It names a find Y53-1 that is not in this raw file, so that find was not judged here; a search of `tools`, `test`, `test-worker`, `scripts` and `docs` found no second copy of the lookup.
+- Y55-1 -> T12-1. `export-record-line.ts:38` and `restore-rules.ts:27` only call `capturesItem` and need no edit for T12-1; the call in the Export goes with R1-T12-1.
+
+Ran again, as a check of the disputed point (`parseLink` applied to its own result, 300,000 random YouTube addresses): 0 of 150,000 addresses without stray question marks changed. 37,132 of the 150,000 to which extra question marks could be added changed. This agrees with the entry: ordinary links need no lookup, and the change in `links.ts:225` has to come first for the malformed ones. Typecheck and tests were not run again; the entry reports them for the full removal.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

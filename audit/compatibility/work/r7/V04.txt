@@ -1,0 +1,165 @@
+### V04-1 Rule to preserve older wire clients
+- Kind: removal
+- The TypeScript examples prescribe ignoring unknown fields specifically so old clients survive protocol changes.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294` Boundary validation, linked at `.claude/skills/typescript-best-practices/SKILL.md:30`.
+- Proof: This is generic advice imported in 8403bd82. It conflicts with the pre-v1 rule in `AGENTS.md` under Traps. Keep validation and any tolerance required by current external producers.
+- Needs a step first: none
+
+### V04-2 Blanket versioning of stored JSON
+- Kind: removal, my choice
+- Drop the unconditional “versioned blob” prescription. This loses a ready discriminator for future format changes.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:295`.
+- Proof: The rule from 8403bd82 requires a version even where the current schema fully identifies valid data. Keep parse error handling and any explicit discriminator needed to reject incompatible input. The sentence itself mandates no conversion.
+- Needs a step first: none for the rule
+
+### V04-3 Reset variable in the setup text formatter
+- Kind: removal
+- Remove only the `OWNER_RESET_CODE` alternative of `CODE_NAMES`.
+- Places: `web/src/access/CodeText.tsx:3`.
+- Proof: f9abb515 removed the reset and login calls that passed this variable. The only remaining calls at `web/src/access/CodeStep.tsx:57,60` pass strings containing only `SETUP_CODE` and “Setup code:” at `web/src/base/access-text.ts:7-9`. Reset still uses the variable directly at `web/src/access/ResetInstructions.tsx:13`.
+- Needs a step first: none
+
+### V04-4 Next write time alongside a usable log code
+- Kind: removal
+- Stop producing `nextAt` on a new write and stop sending it on either response with a non-null `issuedAt`. Keep it for a recent request with all codes spent.
+- Places: `src/features/access/core/log-recovery.ts:26,110` written result, `src/features/access/http/access-routes.ts:157-169`, `src/core/contract/access-wire.ts:57`, `src/features/access/http/access-contract.ts:126`.
+- Proof: The only client parses the field at `web/src/data/access-api.ts:117` but reads it exclusively when `issuedAt === null` at `web/src/access/use-log-reset.ts:20-26`. The other states use the issue time and lifetime. Keep the recent calculation at `src/features/access/core/log-recovery.ts:98` for the spent message at `web/src/base/reset-messages.ts:29-31`.
+- Needs a step first: update the response schema and web app together and reload open reset tabs. An old parser would reject a successful write.
+
+### V04-5 Missing countdown after a live code
+- Kind: removal
+- The second condition in the spoken status fallback cannot fire.
+- Places: `web/src/access/LogWriteSection.tsx:16-19,35-38` spokenLines.
+- Proof: The sole caller gives useCountdown a null deadline only for null or spent status. Those are already handled by the return and the first operand. All other statuses carry a Deadline at `web/src/base/reset-messages.ts:14-20` and even unknown time yields an object at `web/src/kit/use-countdown.ts:48-50,72`. Narrow the paired inputs together or use the null countdown alone after the early return.
+- Needs a step first: none
+
+### V04-6 Truncated R2 page without a cursor
+- Kind: unsure
+- The optional cursor and null fallback allow a truncated page to be treated as the end.
+- Places: `src/targets/worker/file-store.ts:10-14,62` BucketListing.
+- Proof: Only the Worker bucket feeds this adapter at `src/targets/worker/ports.ts:62`. The [R2 reference](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#r2objects) uses a cursor whenever truncated but calls it optional and says it occurs only if truncated. I could not establish the converse for every supported runtime including local emulation. If guaranteed, model the two cases together and keep null only on the last page.
+- Needs a step first: verify the truncated result type and behavior on both Worker runtimes
+
+### V04-7 Conditional R2 put result for unconditional writes
+- Kind: removal
+- The bucket port admits null even though its write signature cannot express a precondition.
+- Places: `src/targets/worker/file-store.ts:27,36-38` FilesBucket.put.
+- Proof: The [R2 API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#conditional-operations) returns null on failed write conditions. This adapter passes only key and bytes and ignores the result. Drop the conditional variant for this call. Preserve missing-object null on get.
+- Needs a step first: none
+
+### V04-8 Supplied Digest count with no assertion
+- Kind: removal
+- Drop the `supplied` fixture field and correlated count.
+- Places: `test/x-intake-rows.ts:27,34` itemRow.
+- Proof: b18827cf replaced a pending_digest projection with a count. All itemRow readers inspect only reason, fetch_result or generation at `test/x-intake-answer.test.ts:48`, `test/x-intake-stale.test.ts:60` and `test/x-verify-job.test.ts:74,91,136`. The supplied Digest case checks the actual saved verification at `test/x-intake-answer.test.ts:89-92`.
+- Needs a step first: none
+
+### V04-9 Resolution override for a deleted oEmbed test
+- Kind: removal
+- Remove the second parameter of BAND and use BAND_RESOLVED directly.
+- Places: `test/x-oembed-fixtures.ts:99-100`.
+- Proof: 28bc8046 removed the call passing NOTHING_RESOLVED. Every surviving BAND call at `test/x-oembed-rules.test.ts:32,128-129` uses one argument. The separate verdict helper still takes both kinds of resolution.
+- Needs a step first: none
+
+### V04-10 Second non-post failure
+- Kind: removal
+- The throw after the assertion in postOf is unreachable.
+- Places: `test/x-oembed-fixtures.ts:20-22`.
+- Proof: Strict assert.equal already throws on every kind other than post. Use one narrowing assertion as at `test/x-oembed-rules.test.ts:77`, preserving the fixture name on failure.
+- Needs a step first: none
+
+### V04-11 Impossible missing Markdown captures
+- Kind: removal
+- The language, body and inline span captures have unreachable empty-string defaults.
+- Places: `test/bot-skills-reader.ts:6,44,56` fencesOf and spansOf.
+- Proof: Both matchAll expressions emit only complete matches. Language and body always participate, possibly as empty strings, and the inline span requires one character. Only label is optional. Preserve typed extraction under `tsconfig.json:12` and the real label default.
+- Needs a step first: none
+
+### V04-12 Impossible missing heredoc captures
+- Kind: removal
+- Neither command nor delimiter needs an undefined fallback.
+- Places: `test/bot-skills.test.ts:18-19`.
+- Proof: Every successful match captures both groups. An empty command is already the empty string and a missing delimiter yields no match. Keep the command and delimiter checks at lines 30-35 and narrow the captures for TypeScript.
+- Needs a step first: none
+
+### V04-13 Bot test heading left after script checks went away
+- Kind: removal
+- Remove the heading's claim to check the script and API against the bot files.
+- Places: `test/bot-skills.test.ts:8`.
+- Proof: 28bc8046 deleted the script command, status and OpenAPI comparisons. Lines 11-39 now check examples and heredocs. Keep those checks. The Digest example still carries an ignored summary at `bot/skills/threadsift/SKILL.md:121` because `test/bot-skills-examples.ts:42-46` parses the example with the stripping schema at `src/core/contract/digest-schema.ts:27-31`.
+- Needs a step first: none for the heading
+
+### V04-14 GitHub test heading for deleted cases
+- Kind: removal
+- Remove the references to removal and Verify in the unreadable-token suite heading.
+- Places: `test/github-settings.test.ts:88`.
+- Proof: 28bc8046 deleted those two cases. Lines 111-118 exercise only detection and replacement. The operations themselves remain current.
+- Needs a step first: none
+
+### V04-15 Intake test heading for deleted wake check
+- Kind: removal
+- Remove “and wakes the job after two refusals” from the suite heading.
+- Places: `test/x-intake-refused.test.ts:22`.
+- Proof: 28bc8046 removed the job timing and retry assertions. The remaining case at lines 31-88 observes only refusal logs and redaction. Keep the two refusals to check the logged count.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/core/kernel/file-store.ts:49,55` accepts stored keys because interrupted atomic writes leave temporary files at `src/targets/node/file-store.ts:235-249`. Restore reads ranges at `src/features/backup/core/restore-source.ts:52`.
+- `src/features/access/core/log-recovery.ts:74-98` supports simultaneous unspent codes and rate limiting. `web/src/access/LogWriteSection.tsx:16` handles same-build reloads via `web/src/access/use-log-reset.ts:14-17`.
+- `web/src/access/CodeStep.tsx:38-43` handles concurrent setup and changed configuration between page load and submit. The Worker can lack a usable code.
+- `test/x-intake-rows.ts:44-45` still participates in the whole-row comparison at `test/x-verify-job.test.ts:219-224`. Current ranking conditionally emits leftOut at `src/features/x/core/x-replies-ranked.ts:170-174`.
+- `test/x-intake-rows.ts:68` keeps the job id in timeout diagnostics via `test/x-verify-stored-fixtures.ts:60` and `test/library-fixtures.ts:96-97`.
+- `test/ai-task-read.test.ts:32-38` checks fields consumed by `bot/scripts/threadsift.sh:720-725` and `bot/skills/threadsift/SKILL.md:58`.
+- `test/grok-bot-fixtures.ts:5-8` supplies two different webhook URLs for current settings tests. Neither uses the obsolete Instance routes.
+- `test/x-oembed-rules.test.ts:41,86` covers current X recipient and media variants. `smoke/reader-items.ts:3,26` exercises a mismatched handle on an external link.
+- `test/zip-read.ts:17-24` locates the ZIP directory independently of the exporter for `test/export-slices.test.ts:42`.
+- `.github/actions/setup-podman/action.yml:6,16` serves both storage modes at `.github/workflows/gate.yml:110-112,275`.
+
+## Files
+
+- read `~/.cache/threadsift-compat/src/tools/git-hooks/pre-push.sh`
+- read `~/.cache/threadsift-compat/src/design/system/fonts/LICENSE`
+- read `~/.cache/threadsift-compat/src/design/system/smart-faces.css`
+- read `~/.cache/threadsift-compat/src/.node-version`
+- read `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/SKILL.md`
+- read `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/references/patterns.md`
+- read `~/.cache/threadsift-compat/src/smoke/reader-items.ts`
+- read `~/.cache/threadsift-compat/src/test/zip-read.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-skills-reader.ts`
+- read `~/.cache/threadsift-compat/src/test/clock-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/grok-bot-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/x-intake-bodies.ts`
+- read `~/.cache/threadsift-compat/src/test/x-intake-rows.ts`
+- read `~/.cache/threadsift-compat/src/test/x-oembed-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DEEPENING.md`
+- read `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/UPSTREAM.md`
+- read `~/.cache/threadsift-compat/src/test/ai-task-read.test.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-skills.test.ts`
+- read `~/.cache/threadsift-compat/src/test/extension-instance-origin.test.ts`
+- read `~/.cache/threadsift-compat/src/test/github-settings.test.ts`
+- read `~/.cache/threadsift-compat/src/test/grok-bot-network.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-api-stored.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-intake-giveup.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-intake-refused.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-oembed-cut.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-oembed-rules.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-oembed.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/test-passed-per-file.ts`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/file-store.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/worker/file-store.ts`
+- read `~/.cache/threadsift-compat/src/.github/actions/setup-podman/action.yml`
+- read `~/.cache/threadsift-compat/src/tools/image-build.sh`
+- read `~/.cache/threadsift-compat/src/src/core/contract/sync-crypto.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/log-recovery.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/setup-code.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/shared/crypto.ts`
+- read `~/.cache/threadsift-compat/src/test/route-history.ts`
+- read `~/.cache/threadsift-compat/src/test/screens-owner.ts`
+- read `~/.cache/threadsift-compat/src/test/shown-messages.ts`
+- read `~/.cache/threadsift-compat/src/web/src/access/CodeStep.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/access/CodeText.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/access/LogResetForm.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/access/LogWriteSection.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/access/ResetInstructions.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/access/SetupScreen.tsx`

@@ -1,0 +1,131 @@
+# Y13
+
+### Y13-1 Restore refusal after the check phase
+- Kind: removal
+- What / which older thing it serves: the repeated release check before each unit of the phases `tables` to `finish`, which ends the run as `failed` with `other-release` or `other-build` while records are already written. It serves only a Restore that another build started and this build continues.
+- Places: in the share `src/core/contract/restore-contract.ts:269` (`holdsLibrary` of the state `failed`). Chain: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `src/features/backup/core/restore-state.ts:176`, `src/core/library-hold/restore-hold.ts:20` (only the part `state = 'failed' and wrote = 1`), `web/src/settings/restore-text.ts:132-160,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `web/src/settings/RestoreBlock.tsx:184`, `src/features/backup/http/restore-route-text.ts` (`STATUS_DESCRIPTION`, `START_DESCRIPTION`), `docs/architecture/export-backup-and-restore.md:36,38`, `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between"), `test/restore-object-recovery.test.ts:67-76`, `test/restore-holding.test.ts:22-26`.
+- Proof: `wrote` is set only by `libraryWritten` (`restore-lifecycle.ts:225`, called at `restore-records.ts:117`, phase `tables`). The move `refuse` is made only by `refusedUnit`, called from `checkUnit` (phase `check`, before any write) and from `verifiedRelease`. So `failed` with `wrote = 1` comes only from `verifiedRelease`. There the same zip passed the same two comparisons in the phase `check`; the result changes only when `max(name)` of `d1_migrations` or `BACKUP_TABLES` changes during the run, which needs another build. The tests get there only by inserting `9999_newer.sql` by hand.
+- What stays: both comparisons in the phase `check`, which refuse a zip of another build; the release read that `tables`, `files` and `finish` need for the manifest; the column `wrote`, which `unwrittenCancelled`, `undoStarted`, `restore-undo.ts:48` and `item-file-objects.ts:26` use.
+- Needs a step first: finish or cancel every Restore, including a `failed` one that holds the library, before each update. Without the check, a run that crosses an update would write rows of the old layout.
+
+### Y13-2 Second form of the error for a second live Export
+- Kind: removal
+- What / which older thing it serves: the alternative `|exports\.` of `ONE_LIVE_EXPORT`, a second error form that no index can produce. A dead fallback; I found no older form of the index that gave it.
+- Places: `src/features/backup/core/export-start.ts:10`. The same dead alternative outside the share: `src/features/backup/core/restore-upload.ts:14` (`|restores\.`).
+- Proof: SQLite names `exports.<column>` only for a unique index on plain columns. `exports_one_live` is an index on an expression in every version (`(1)` in 0060 of #396 and in `0000_library.sql:195`, `("copy_url" is null)` in `0001_daily_copy.sql:5` and `export-tables.ts:49`), so the message is `index 'exports_one_live'`. I ran this index on SQLite 3.54.1 and got exactly that; `test/daily-copy-races.test.ts:251` expects the same. The only other unique key is the `autoIncrement` id, which the insert does not supply. `restores_one_open` is on `(1)` too (`restore-tables.ts:64`). D1 was not run.
+- Needs a step first: none
+
+### Y13-3 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: a Worker whose database or bucket is not named after it. Only the deploy before #1221 made such names, from the file `cloudflare.names.json`.
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234`; `test/cloudflare-config.test.ts:64-69,73-74` (the values are called `old-library` and `old-files`).
+- Proof: today the database is always `<worker>` and the bucket `<worker>-files`, for the checkout, the button (README.md:99, "The database, bucket and Queue take their names from it") and the live demo. b51bfc0e removed the names file and added both variables and the guide's sentence "If yours have other names" in one commit. No workflow, script or `.env` sets them. What is lost: an operator can no longer point a deploy at a database or bucket with a name of their choice. If that counts as a wanted setting, this is a choice and not a leftover.
+- Needs a step first: in the Cloudflare dashboard, check under Bindings that the database and bucket of each own Worker have the standard names. If not, make an Export, restore it into an Instance with the standard names, and only then remove this. Otherwise the next deploy binds an empty library.
+
+### Y13-4 Message "This page is from a different version of Threadsift"
+- Kind: removal, my choice
+- What / which older thing it serves: a browser tab of another build, whose schema does not fit the answer of this one.
+- Places: `web/src/base/calls.ts:7,171`; `web/src/base/version-message.ts`; `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/store/library-deletions.ts:5,32-34` (refusal `no-route`).
+- Proof: web app and Instance use the same schemas of `src/core/contract`, so with one build a parse failure is only a bug, and every route the tab calls exists. The message names only the other-build case. `parsedBody` still throws `body.error`, so each screen shows its own failure. `no-route` is a 404 of `POST /api/items/{id}/delete` (`web/src/store/delete-api.ts:52`); I did not prove that today's route never answers 404 itself.
+- What he loses: after any later update, an open tab shows a general failure without the hint and the button to reload.
+- Needs a step first: reload every open tab after the update
+
+### Y13-5 Optional `revokeTokens` in the reset of the owner key
+- Kind: removal
+- What / which older thing it serves: a caller of `POST /api/owner-key/reset` that does not send the field, as the web app before 15e9d695 (#927) did.
+- Places: `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); `src/core/contract/access-wire.ts:41-48` (`.optional()` and "Defaults to false."); `test/owner-key-reset.test.ts:22` sends requests without it.
+- Proof: the only client is `postReset` in `web/src/data/access-api.ts:98-101`, used by both reset forms, and it always sends a boolean. The Extension, the bot, the tools and the guides do not call the route. Afterwards the schema answers 400 to a body without it. What is lost: a hand-written reset call has to name the field.
+- Needs a step first: none
+
+### Y13-6 Optional `dailyBudget` when a token is created
+- Kind: unsure
+- What / which older thing it serves: a caller of `POST /api/tokens` from before the budget (c7e750ab, #341), which does not send the field.
+- Places: in the share the sentence "it defaults to" in `src/features/access/http/access-contract.ts:191`, and `test/bot-script-world.ts:39-42,71-74`, which omit it. Chain: `src/core/contract/access-wire.ts:83` (`.optional()`).
+- Proof: the web app always sends it (`web/src/data/access-api.ts:146`). The default 200 itself stays, because `createToken` without a budget is called by `bot-install.ts:83`. `tools/extension-save-target.ts:139-143` sends it too. Against removal: the route is in the API document with this default, and the tests create tokens without it.
+- Needs a step first: none
+
+### Y13-7 State `unreadable` of the scopes of a token
+- Kind: unsure
+- What / which older thing it serves: a token row whose `scopes` today's `ScopeListSchema` does not read, for example with the name `digest` that 0007 renames to `change`.
+- Places: `src/features/access/http/access-contract.ts:204` (the sentence about `{"kind":"unreadable"}`). Chain: `src/core/contract/agent-token-contract.ts:11-18`, `src/features/access/core/tokens.ts:43-54,222`, `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200` (`scopesNone`), `test/token-scopes.test.ts:255-284`.
+- Proof: the only insert is `JSON.stringify(held)` of validated scopes (`tokens.ts`), and the backup code does not name the table, so no Restore brings such a row. With today's build only a row of another build or damage by hand reaches the state. Against removal: it is also the general answer to a damaged row. The refusal has to stay in any case: an unreadable list grants nothing (`tokens.ts:222`). Only the separate state in the answer and its text are in question.
+- Needs a step first: all migrations applied; in Settings no token says that its scopes can't be read, else revoke it
+
+### Y13-8 Migration 0007
+- Kind: removal
+- What / which older thing it serves: converts a database of an earlier build: refuses an open Restore, fails open Exports, clears `library_changes`, closes their jobs and renames the scope `digest` to `change`.
+- Places: `migrations/0007_agent_change.sql:1-7,13`; `test/change-scope-migration.test.ts`. The two new columns (`tidyings.caller`, line 9, and `tidied_items.title`, line 11) belong in the one baseline.
+- Proof: on an empty database every statement except the two `ALTER TABLE` changes no row. Part of the chain of migrations (roadmap item 1).
+- Needs a step first: bring every own Instance to the last migration, then move it onto the baseline by the plan of roadmap item 1
+
+### Y13-9 Sentence about Grid cards in the API description
+- Kind: removal
+- What / which older thing it serves: the Grid layout of the library, which 5218ebc4 (#1140) removed.
+- Places: `src/core/contract/item-wire.ts:19`, last sentence of `HIGHLIGHT_LINE_DESCRIPTION` ("Grid cards share the title cell height, ...").
+- Proof: bd7db241 (#937) added it for the Grid. The message of 5218ebc4 says "The Grid, the Layout control and the text covers are gone", and no other text in `src`, `web/src`, `docs` or `design` speaks of a Grid card. It also tells an API caller nothing about the field.
+- Needs a step first: none
+
+### Y13-10 "or finds its short link failing again" in the description of `revision`
+- Kind: removal
+- What / which older thing it serves: the earlier flow that kept an Item for a short link that did not open and raised its revision when the link failed again.
+- Places: `src/core/contract/item-wire.ts:53`, the words "or finds its short link failing again".
+- Proof: a link that does not open now goes to the waiting links: `saveUnopened` and `storeUnopened` (`src/features/paste/core/save-link.ts`) write no Item. The only caller of `revisionRaisedAt` in `src` is `aliasRaised` (`short-link-aliases.ts:28`), which raises only when a new alias is stored; the first half of the sentence already says that. The words came with 5218ebc4, before 623d12bd (#1443) introduced that list.
+- Needs a step first: none
+
+### Y13-11 Unused fields `script` and `beside` of a test table
+- Kind: removal
+- What / which older thing it serves: cases for Items that were not fetched yet (`UNFETCHED`, `itemPromoted`) and for Proposals, both gone.
+- Places: `test/item-writers-neighbour.test.ts:42` (`Seeded.beside`), `:48` (`Case.script`), `:189` (`script` in the parameters), `:196` (`FULL + (script ?? "")` becomes `FULL`), `:209` (`beside: beside.address`).
+- Proof: no entry of `CASES` sets `script` and no `change` reads `beside`. f83b25e0 (#1435) and 623d12bd (#1443) deleted the last cases that did. The selected row `beside` itself stays, because line 205 checks its id; its `address` is then needed only for `one`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/restore-contract.ts:130-134` `other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column`: refuse a zip that does not fit, in the phase `check`.
+- `src/core/contract/restore-contract.ts:255` `resumable`: false when the sweep has released the parts of a paused run after a day.
+- `src/core/contract/restore-contract.ts:234` `unfinished`, and `optional` in `src/features/backup/core/restore-registry.ts:27,101-113`: the three open-work fields of an Item that had unfinished work at the Export.
+- `src/features/ai/core/grok-bot-post.ts:65-66`: the key goes out in two headers, `Authorization` and `X-Automation-Key`, since the first version (#304). Which one Grok needs is a fact of the outside service that the repository does not say.
+- `test/bot-release-wake.test.ts`: the wake is today's way to update the bot. It goes only when roadmap item 3 replaces it with the ping.
+- `cloudflare.config.ts:7` mode `production`: added with the Vite plugin (#1219), which probably passes it as its default mode; I did not run a build to confirm.
+- `cloudflare.config.ts:9,48` `keep_bindings`: keeps the secrets and variables that the owner sets outside the configuration, at every deploy.
+- `test/short-link-alias.test.ts` `refresh` and `keep`: both are current; `keep` is used by the batch and by the sweep of waiting links.
+- `web/src/reader/XQuote.tsx:34` plain paragraph: every quote in a text that is no X quote takes it.
+- `src/core/contract/pasted-text-contract.ts` `postMarkdown`, used in `web/src/reader/OriginalPost.tsx:39`: shows Reddit text, which the owner pastes, as plain text.
+- `smoke/access-flow.ts:54-58` the cookie of before the sign out: checks that the session really ended.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/highlights/LoadingHighlights.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/restore-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Command.tsx: read
+- ~/.cache/threadsift-compat/src/test/declared-answers.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-rows.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/social-preview/build.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/Screen.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/sync-crypto.ts: read
+- ~/.cache/threadsift-compat/src/docs/guides/x-api-token.md: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-registry.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-script-world.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/what-waits.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/OriginalPost.tsx: read
+- ~/.cache/threadsift-compat/src/test/lost-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/XQuote.tsx: read
+- ~/.cache/threadsift-compat/src/src/http/unrouted.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/post-text-files.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/http/access-contract.ts: read
+- ~/.cache/threadsift-compat/src/smoke/access-flow.ts: read
+- ~/.cache/threadsift-compat/src/test/short-link-alias.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/LookChoices.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/library/SortSelect.tsx: read
+- ~/.cache/threadsift-compat/src/test/import-list.test.ts: read
+- ~/.cache/threadsift-compat/src/cloudflare.config.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/search-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-post.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0007_agent_change.sql: read
+- ~/.cache/threadsift-compat/src/src/targets/node/cli-capture.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/worker/page-reader.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/calls.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-release-wake.test.ts: read
+- ~/.cache/threadsift-compat/src/test/item-writers-neighbour.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/BackControl.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/access/http/access-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-start.ts: read

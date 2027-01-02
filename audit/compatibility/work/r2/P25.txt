@@ -1,0 +1,79 @@
+# P25: write checks and the Extension's store tools
+
+Experiment used below: in a copy of the tree (deleted afterwards) the rule of P25-1 and the exemptions of P25-2 and P25-3 were switched off together. `check:writes` and `check:stored-state` still passed on today's `src`. Of `test/check-writes.test.ts`, `test/check-writes-guards.test.ts` and `test/stored-state-rules.test.ts`, only made-up examples failed (6 of 138), no real writer.
+
+### P25-1 rule for a pause in the row of a sealed credential (`undeclaredHolds`)
+- Kind: removal
+- What / which older thing it serves: The check asks for a derivation when a table with a `sealed…` column also has a column that ends in `until`, `nextAttemptAt`, `resetsAt` or `failures`. Its only subject was `vault_settings` of the removed Obsidian copy.
+- Places: `tools/checks/writes/stored-state-rules.ts:287` `CREDENTIAL`, `:289` `HELD_BACK`, `:291-312` `undeclaredHolds`; the import and call in `tools/checks/writes/check-stored-state.ts:18` and `:103`; the test "names a pause that no relation ends when the credential in its row is replaced" in `test/stored-state-rules.test.ts` (from `:228`); the words "and a pause in the row of a sealed credential that no relation ends" in `docs/architecture/development-environment.md:31`
+- Proof: The rule arrived in 15868267, when `vault_settings` had `sealed_token`, `next_attempt_at`, `rate_failures` and `lease_until` in one row (the regex also skips `lease`). 11b9f845 removed the feature and 71e9f1fc dropped the table. Today only `github_settings`, `x_api_settings` and `grok_bot_settings` hold a sealed column, and none has a matching column (`src/core/schema/github-tables.ts:4`, `x-api-tables.ts:16`, `grok-bot-tables.ts:4`), so the rule judges nothing. The GitHub cooldown is in its own table, and `DERIVED_ROWS.githubCooldown` with `staleDerived` guards it. `resetsAt` never was a column: `git log -S resetsAt` finds only 15868267. What he loses: a warning if a later table puts a credential and a pause in one row again.
+- Needs a step first: none
+
+### P25-2 exemption from the Restore hold for a write that names the row's `state`
+- Kind: removal
+- What / which older thing it serves: `needsHold` lets an update or delete of a backed-up table go without the Restore hold when its condition reads that table's `state`. It served `ai_tasks`, which was a backed-up table until d912940c took its records out of the Export.
+- Places: `tools/checks/writes/write-findings.ts:586-592` in `needsHold` and `:595-613` `readsState` (`STATE` stays, because `movesState` uses it); in `test/check-writes.test.ts` the accepted examples `:457` "a library row that moves out of a state it names" and the one with `eq(runs.state, seen.state)` at `:466`, and the two refused examples about a claim's counter (`:103`, `:178`), which need a hold in their code or another table
+- Proof: Coverage of `check:writes` over today's `src` never gets past the first line of `needsHold`: each write of a backed-up table that is checked there already has a hold. The same check run over `src` of 4f09c6d6 does enter `readsState`; there `BACKUP_TABLES` still held `ai_tasks`. Of today's backed-up tables only `waiting_links` has a `state` (`src/features/backup/core/backup-tables.ts:164`), and none of its writers uses the exemption: with `needsHold` answering true for each write of a backed-up table, `check:writes` passes. After the removal the rule is stricter, so nothing unsafe gets through.
+- Needs a step first: none
+
+### P25-3 exemption for a constant condition beside an answer that writes nothing
+- Kind: unsure
+- What / which older thing it serves: `writesNothing` and `isWithoutWrites` accept a member such as ``current: () => sql`1` `` when another member of the same object returns `{ writes: [] }`. No object in `src` has that shape.
+- Places: `tools/checks/writes/write-findings.ts:107-118` `isWithoutWrites`, `:718` (second half of the condition), `:746-758` `writesNothing`; `test/check-writes.test.ts:417-418`
+- Proof: Coverage shows that neither function runs on today's `src`, and `check:writes` passes without them. The nearest historic form is ``current: run.current ?? (() => sql`1`)`` in `src/features/wiki/core/weekly-kind.ts`, which f83b25e0 removed with the weekly check. That form did not reach the exemption either in 4f09c6d6, so I could not establish which kind it was written for. Without it, a future kind of that shape would be refused, and nothing else changes.
+- Needs a step first: none
+
+### P25-4 doc words about a table without an owner
+- Kind: removal
+- What / which older thing it serves: The doc limits the end-time rule to "a table that has an owner". That limit served the tables of removed features, which were listed with an empty owner list until a migration dropped them.
+- Places: `docs/architecture/development-environment.md:31`, the words "in a table that has an owner,"
+- Proof: 11b9f845 added the words together with the empty lists. 71e9f1fc removed the filter `writable` from `check-stored-state.ts`, the lint message `closed`, and made `tools/checks/tables.ts` ask for `Names.min(1)`. Now each table must have an owner and `unreadEndTimes(graph)` judges every table (`check-stored-state.ts:87`), so the limit describes nothing.
+- Needs a step first: none
+
+### P25-5 submitting the Extension to the stores alone, before the first stable release
+- Kind: unsure
+- What / which older thing it serves: A manual run of the release workflow can submit only the Extension at a version below 1.0.0. It exists for the time before `v1.0.0` and refuses itself for good once a stable tag exists.
+- Places: `tools/extension-alone.ts:1-27`; `tools/extension-stores.ts:5`, `:29` (`submit <X.Y.Z>`), `:43` (last words of the message), `:59-69` `refuseUploadAlone`, `:178-180`; `.github/workflows/release.yml:12-15` `extension_version` and `:353`; `test/extension-alone.test.ts`; `docs/architecture/ci-releases-and-rollback.md:157-162`. `beforeFirstStable` stays while `tools/release.ts:164` uses it.
+- Proof: Today it can still be reached: the package is at 0.9.2, no `v*` tag exists, and `refusalAlone` allows exactly this (`extension-alone.ts:11-27`). It is also the only way in the repository to bring a store-installed Extension up to date before `v1.0.0`. From the tag `v1.0.0` on `extension-alone.ts:23` refuses every call, so all of it is dead then. No older build reads it.
+- Needs a step first: release `v1.0.0`, or decide that no Extension goes to the stores before it. If his own Extension comes from a store, submit its last update first.
+
+### P25-6 second Chrome sign-in with a stored service account key
+- Kind: unsure
+- What / which older thing it serves: The store tools can sign in with a stored private key when the short-lived Google token is absent. It is a second path beside the one the workflows use, and serves no older build that I could find.
+- Places: `tools/extension-store-access.ts` `ACCESS_NAMES.chromeEmail` and `chromeKey`, the `kind: "key"` member of `ChromeSignIn`, the second member of `ChromeSignInSchema`, `CHROME_SIGN_IN_NAMES`, `chromeAuthorization` after its first line; `tools/extension-stores.ts` `submitEnv`; `.github/workflows/release.yml:357-358`; `.github/workflows/extension-stores.yml:69-70`; `docs/architecture/ci-releases-and-rollback.md:168` "The key secrets are only a fallback". My share holds only the caller, `tools/extension-chrome-upload.ts` in `publishChromeCrx`.
+- Proof: Both paths came in the same commit (51089814). The token step runs only when the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, and the doc says that the submission of 0.9.1 used the token. When that step fails the job stops, so the key is used only in a repository where the variable is empty. I cannot see the repository's variables and secrets.
+- Needs a step first: check that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set, then delete the two key secrets and the key in Google Cloud.
+
+## Looked old but stays
+- `tools/extension-chrome-upload.ts` `cancelOlderReview`, `isOlder`: a pending store review of the previous version is the normal case for each new release.
+- `tools/extension-chrome-upload.ts` `refuseDraft`: it reacts to an upload of the last 24 hours, also one from a failed run of today's tool.
+- `tools/extension-chrome-upload.ts` second `holdsVersion` check after the cancel: the store can change between the two reads.
+- `tools/extension-chrome-item.ts` optional fields and the states `STAGED` and `PUBLISHED_TO_TESTERS`: answers of the Chrome Web Store API, not of an older build.
+- `tools/extension-crx-sign.ts` and `tools/extension-crx-verify.ts` `CRX_VERSION` 3 and `Cr24`: the package format that Chrome requires; the verify step only refuses others.
+- `tools/extension-crx-sign.ts` manual run on `main`: the dry run signs too, so it stays also without P25-5.
+- `tools/extension-files.ts` `PRIVATE_KEY_PEM`: refuses a wrongly committed private key.
+- `tools/extension-chrome-settings.ts` stored connection with an empty token: a test state that shows the "typed while the page reads" race; `extension/lib/credentials.ts` treats it as no token.
+- `tools/docs-skip.sh`: every pattern matches tracked files, and both commands are used by the workflows.
+- `tools/checks/writes/write-graph.ts` `RAW_WRITE` and `writtenRaw`: no raw write exists in `src` now, but the check must see one that someone adds.
+- `tools/checks/writes/source-writes.ts` `DATABASE` names `tx` and `store`: no database has these names in `src`, and none had when the check was written, so they are not left over from anything.
+- `tools/checks/writes/write-findings.ts` `isCondition`: no code in `src` needs it today (it did at 4f09c6d6), but it keeps the rule from judging an optional object as a switched-off condition, which any new statement can hold.
+- `tools/checks/writes/write-rules.ts` "no longer finds …": stops a rule from passing silently after a rename.
+- `tools/checks/writes/tested-findings.ts` `VERSIONS` `generation` and `revision`: both are columns of today's schema.
+
+## Files
+- /home/user/ts-src/tools/checks/writes/source-writes.ts: read
+- /home/user/ts-src/tools/checks/writes/stored-state-rules.ts: read
+- /home/user/ts-src/tools/checks/writes/tested-findings.ts: read
+- /home/user/ts-src/tools/checks/writes/write-findings.ts: read
+- /home/user/ts-src/tools/checks/writes/write-graph.ts: read
+- /home/user/ts-src/tools/checks/writes/write-rules.ts: read
+- /home/user/ts-src/tools/docs-skip.sh: read
+- /home/user/ts-src/tools/extension-alone.ts: read
+- /home/user/ts-src/tools/extension-chrome-check.ts: read
+- /home/user/ts-src/tools/extension-chrome-item.ts: read
+- /home/user/ts-src/tools/extension-chrome-save.ts: read
+- /home/user/ts-src/tools/extension-chrome-settings.ts: read
+- /home/user/ts-src/tools/extension-chrome-upload.ts: read
+- /home/user/ts-src/tools/extension-crx-sign.ts: read
+- /home/user/ts-src/tools/extension-crx-verify.ts: read
+- /home/user/ts-src/tools/extension-files.ts: read

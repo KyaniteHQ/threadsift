@@ -1,0 +1,173 @@
+### V15-1 Missing X link replacement
+- Kind: removal
+- Drop the empty-string substitute for a missing map entry.
+- Places: src/features/x/core/x-api-posts.ts:204, replacedOnce
+- Proof: Lines 193–203 select a key from the very map being read. Its only caller at lines 211–225 populates it with strings and never mutates it during replacement. Keep intentional empty replacements for media and displayed quotes.
+- Needs a step first: none
+
+### V15-2 Unmatchable X delivery error
+- Kind: removal
+- EAI_AGAIN cannot classify a delivery as not sent.
+- Places: src/features/x/core/x-api-request.ts:14,76–81, NOT_CONNECTED
+- Proof: Both error and cause pass through errnoCodeOf at src/core/kernel/failure-log.ts:63–69. The pattern excludes underscores, so EAI_AGAIN becomes “none”. Removing only that set entry preserves the unknown-delivery charge at src/features/x/core/x-api-metered.ts:47–49. Actually exempting transient DNS failures would change behavior.
+- Needs a step first: none
+
+### V15-3 Scheduled check without a job ID
+- Kind: removal
+- Drop the silent skip for null jobId.
+- Places: src/features/x/core/x-check-step.ts:138, steppedBatch
+- Proof: src/features/x/core/x-check.ts:18–27 dispatches only a running schedule row. src/core/schema/x-api-tables.ts:94–114 and migrations/0000_library.sql:895 require its job ID. Before X supplies one the row is claimed. src/features/x/core/x-check-state.ts:151–152 changes both fields together. Narrow the input or reject corrupt rows. Manual rows still need null.
+- Needs a step first: none
+
+### V15-4 Successful empty manual lookup
+- Kind: removal
+- Remove the null substitute for the last ID of a successful chunk.
+- Places: src/features/x/core/x-check-manual.ts:110, lookedThrough
+- Proof: src/features/x/core/x-check-chunk.ts:51–54,70–72 rejects empty chunks and returns the original nonempty slice on success. Failure exits at x-check-manual.ts:98. Initial and completed checks can still have null cursors.
+- Needs a step first: none
+
+### V15-5 Empty input CASE
+- Kind: removal
+- Drop the SQL null fallback for no job supplying a column.
+- Places: src/core/jobs/job-engine.ts:35,49–50, inputCase
+- Proof: src/core/compose/jobs.ts:6 uses src/core/compose/job-handlers.ts:11–19. Digest supplies both a version and a supplied column at src/features/digest/core/digest-job.ts:32 and src/features/digest/core/digest-input.ts:48–52. Even test/job-endings.test.ts:105–109 retains them. Keep per-kind omissions and implicit SQL null for unmatched kinds.
+- Needs a step first: none
+
+### V15-6 Missing first retry delay
+- Kind: removal
+- Remove the zero wait substitute on a Restore hold.
+- Places: src/core/jobs/job-engine.ts:140, attempted
+- Proof: src/core/jobs/job-retry.ts:9–10 indexes the fixed tuple at src/core/contract/job-contract.ts:52. Index zero always holds 30,000 ms. The variable index at job-engine.ts:153 can still run out.
+- Needs a step first: none
+
+### V15-7 Duplicate operations in Export
+- Kind: removal
+- Remove the Set in openOperationsCell while retaining the sort.
+- Places: src/core/contract/open-work.ts:32
+- Proof: src/features/backup/core/export-record-line.ts:17,32 reads the field selected by src/features/backup/core/export-records.ts:23–39. src/core/jobs/job-rows.ts:68–69 selects distinct kinds and src/core/schema/job-tables.ts:78–80 enforces one open job per Item and kind. Restore must still refuse duplicate input.
+- Needs a step first: none
+
+### V15-8 Empty array after splitting
+- Kind: removal
+- The minimum operation array length check can never fail.
+- Places: src/core/contract/open-work.ts:19–28, OpenOperationsSchema
+- Proof: Splitting any string on a literal comma without a limit yields at least one entry. Empty input produces one empty string, rejected by the Item job enum at line 26. Keep that enum and the uniqueness refinement.
+- Needs a step first: none
+
+### V15-9 Release mode substitute
+- Kind: removal
+- Drop the 100644 substitute in commitRelease.
+- Places: tools/release-publish.ts:30–31
+- Proof: tools/release-git.ts:24–49 returns a string or throws. Even empty ls-tree output splits into one empty string. Its first element is never nullish. Preserve the actual tracked mode.
+- Needs a step first: none
+
+### V15-10 Missing tag character
+- Kind: removal
+- Remove the zero substitute in the hue hash.
+- Places: web/src/reader/tag-hue.ts:9–10, tagHue
+- Proof: src/core/contract/catalog-key.ts:6–8 returns a string. Each string iterator step yields at least one UTF-16 unit, even for an unpaired surrogate. Index zero always exists. An empty key skips the loop.
+- Needs a step first: none
+
+### V15-11 Joined post ranges without endpoints
+- Kind: removal
+- Remove both zero substitutes in the test slice.
+- Places: test/joined-post.test.ts:50, joined
+- Proof: PlacedXPost requires numeric endpoints at src/features/source/core/stored-thread.ts:10–16. Root and quote ranges come from src/features/x/core/x-joined-post.ts:186–187,223–232,253 and follow-ups from src/features/x/core/x-author-thread.ts:144–145. Keep the range assertions.
+- Needs a step first: none
+
+### V15-12 Missing Markdown root and last block
+- Kind: removal
+- Drop the absent-root handling and empty-last fallback for the probe, including the test’s empty root list substitute.
+- Places: src/features/x/core/x-blocks.ts:42–44, closedBlocks and test/joined-post.test.ts:78–82
+- Proof: src/core/kernel/markdown-images.ts:86–89 parses a document and src/core/contract/tree-nodes.ts:9–15 emits its root first. The probe always appends two newlines and “next” at x-blocks.ts:23,42. Even if an open block consumes that text, the block itself is a child. The test always joins nonempty plain parts. Preserve the null closer for ordinary paragraphs.
+- Needs a step first: none
+
+### V15-13 Markdown source offset
+- Kind: unsure
+- The zero start offset in closerOf may never be used.
+- Places: src/features/x/core/x-blocks.ts:25–28
+- Proof: src/core/kernel/markdown-images.ts:86–89 uses direct parser output. Only code and HTML blocks act on the slice. The shared MarkdownNode type at lines 17–25 permits absent offsets. I could not establish a guarantee for every parser-produced block from this tree alone.
+- Needs a step first: confirm that the installed parser supplies offsets on every such block before narrowing the type.
+
+### V15-14 Missing original source place
+- Kind: removal
+- Drop the null substitute for a missing original place in heldBySource.
+- Places: src/features/x/core/x-passage-highlights.ts:149
+- Proof: Lines 111–123 assign a string at each non-null source index. Lines 140–147 find such an index inside a slice and exit if none exists. With a valid nonnegative integer start the corresponding original place must be a string. Keep the missing destination case at lines 150–152 because a reinterpreted Markdown span can lose its destination.
+- Needs a step first: preserve rejection of invalid offsets when narrowing the lookup. Restore’s status rule alone at src/features/backup/core/restore-rules.ts:63–64 checks only presence.
+
+### V15-15 Request number on simulated revoke success
+- Kind: removal
+- Stop spreading the request number into the revoked event.
+- Places: test/token-revoke-orders.test.ts:96
+- Proof: web/src/settings/token-revoke.ts:12,36–37 consumes only id and next on success. The test already uses the request number separately in ended at lines 39–41. Keep it there and on begin and refuse.
+- Needs a step first: none
+
+### V15-16 Unused answer in the route test helper
+- Kind: removal
+- Drop 204 only from answering’s answered union.
+- Places: test/declared-answers.test.ts:13
+- Proof: All calls at lines 39,45,53–63 return 200, 409 or 500. The distinct declared parameter still needs 204 at line 57 to expose a wrong 200. This helper is local.
+- Needs a step first: none
+
+### V15-17 Null Chromium status text
+- Kind: removal
+- Drop the empty string substitute in expectText.
+- Places: tools/extension-chrome-save.ts:74
+- Proof: Both locators at lines 92 and 136 address paragraph elements created at extension/entrypoints/options/settings-section.ts:38 and extension/entrypoints/popup/main.ts:27. Element textContent returns a string even when empty. Failure to resolve the locator rejects the call.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/x/core/x-api-posts.ts:9,77–82,134–167 handles external URLs, omitted expansions and resource counts from X. The two collection spellings affect billing on outside input.
+- src/features/x/core/x-api-request.ts:70 supports the usage read with signal null at src/features/x/core/x-api-usage.ts:47. The request starts its own timeout (8a01648e).
+- src/features/x/core/x-check-step.ts:93 and src/features/x/core/x-check-manual.ts:40,162 resume interrupted uploads and manual checks that hit today's budget or deadline.
+- src/features/x/core/x-check-apply.ts:100 rechecks deletions after concurrent writes. src/features/x/core/x-passage-highlights.ts:164 handles cross-part Markdown such as footnotes in test/x-passage-marks.test.ts:36–60.
+- src/http/head-body.ts:5 releases real streams on HEAD (d29f7562). src/targets/node/http-server.ts:22 refuses an incompatible server and narrows the adapter's return type for shutdown at src/targets/node/index.ts:43.
+- src/targets/node/job-loop.ts:53 and src/core/jobs/job-engine.ts:181 reclaim jobs after same-build crashes. The stop during startup is exercised at test/node-job-loop.test.ts:106–108.
+- src/targets/worker/migrate.ts:18–70 is the runner and handles competing isolates, independent of how many SQL files remain.
+- src/core/compose/file-cleanup.ts:67–92 sweeps both current job files and Restore objects. src/features/item/core/post-text-files.ts:25 and src/core/stored-files/item-file-objects.ts:107–128 still write them.
+- src/core/stored-files/file-pages.ts:51,61 supports callers with and without a library guard at src/core/export-runs/export-removal.ts:19,90 and paginated listings.
+- src/core/kernel/retry-after.ts:13–17 accepts outside HTTP date formats.
+- src/core/contract/open-work.ts:5–15 supports real unfinished jobs and page captures omitted when absent at src/features/backup/core/export-record-line.ts:54–55.
+- web/src/settings/use-tokens.ts:44–55,73–88 handles overlapping reads and lost answers. test/restore-visits.test.ts:83,112 covers current navigation and network loss.
+- web/src/base/instance-clock.ts:12 allows an unknown clock before a usable response header. web/src/store/deletions.ts:64 checks this before deletion.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-posts.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-request.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-blocks.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-step.ts — read
+- ~/.cache/threadsift-compat/src/src/http/head-body.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/fetcher-modules.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/http-server.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/job-loop.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/worker/migrate.ts — read
+- ~/.cache/threadsift-compat/src/test/failure-log.test.ts — read
+- ~/.cache/threadsift-compat/src/test/hostile-text.ts — read
+- ~/.cache/threadsift-compat/src/test/joined-post.test.ts — read
+- ~/.cache/threadsift-compat/src/tools/build-icons.ts — read
+- ~/.cache/threadsift-compat/src/tools/readme-images/capture.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/MarkdownTree.tsx — read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-save.ts — read
+- ~/.cache/threadsift-compat/src/tools/extension-crx-verify.ts — read
+- ~/.cache/threadsift-compat/src/tools/release-publish.ts — read
+- ~/.cache/threadsift-compat/src/tools/remove-folder.ts — read
+- ~/.cache/threadsift-compat/src/test/declared-answers.test.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-visits.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-engine.ts — read
+- ~/.cache/threadsift-compat/src/test/sql-list-types.test.ts — read
+- ~/.cache/threadsift-compat/src/test/token-revoke-orders.test.ts — read
+- ~/.cache/threadsift-compat/src/smoke/worker-server.ts — read
+- ~/.cache/threadsift-compat/src/src/core/compose/file-cleanup.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/retry-after.ts — read
+- ~/.cache/threadsift-compat/src/src/core/stored-files/file-pages.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-highlights.ts — read
+- ~/.cache/threadsift-compat/src/test/node-environment.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/instance-clock.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/tag-hue.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/open-work.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/post-text-files.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-apply.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-manual.ts — read
+- ~/.cache/threadsift-compat/src/test/loopback-server.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-tokens.ts — read

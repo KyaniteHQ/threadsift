@@ -1,0 +1,24 @@
+<!-- nearest known entries: R5-T21-16, R6-T04-4, R2-T29-2, R5-T23-111; places not in those: src/features/paste/core/paste.ts:18, src/features/paste/core/paste.ts:58; places in no known entry at all: src/features/paste/core/paste.ts:18, src/features/paste/core/paste.ts:58 -->
+### U2-12 Missing internal page key
+- Kind: removal
+- Only the internal Supplied.page omission is unused.
+- Places: src/features/paste/core/paste.ts:18–20,58
+- Proof: src/features/paste/http/save-route.ts:72–79 always passes the key after validating the external body. Keep undefined for a link without a captured page and keep the external option.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T21-16, R5-T23-104, T23-7, R5-T10-117; places not in those: web/src/data/keeping-api.ts:111; places in no known entry at all: web/src/data/keeping-api.ts:111 -->
+### U2-22 Omitted note target key
+- Kind: removal
+- putNote always gets a highlight key.
+- Places: web/src/data/keeping-api.ts:111
+- Proof: web/src/reader/use-note.ts:49–50 passes { item, highlight }. Keep the undefined value and the Item Note route at keeping-api.ts:117.
+- Needs a step first: Pass highlight: undefined for the Item Note fixture in test/item-detail-edits.test.ts:33.
+
+<!-- nearest known entries: R1-T21-1, R1-T28-1, R5-T10-14, R5-T21-4; places not in those: none; places in no known entry at all: none -->
+### Y27-11 Redundant abort check before posting to a worker
+- Kind: removal
+- Remove only the second pre-send interruption branch inside PageThreads.read.
+- Places: src/targets/node/page-reader.ts:80-86,112
+- Proof: The sole caller checks the combined signal after acquiring a slot. takeWorker synchronously references an idle worker or creates one and attaches listeners. No await or application callback intervenes before read checks that same signal. Keep the earlier post-acquire check, abort listener and post-read check for actual races.
+- Needs a step first: none
+

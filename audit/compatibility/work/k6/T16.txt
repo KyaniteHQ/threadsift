@@ -1,0 +1,92 @@
+### R5-T16-1 Processing Item with a failed Digest
+- Verdict: stays (an independent judge: Processing Item with a failed Digest: Open jobs mask failure (`src/core/jobs/item-status.ts:13`, `src/core/digest-state/digest-stored.ts:96`), but deleting the union member at `src/core/contract/shown-status.ts:48` requires a new narrowing guard at `src/core/contract/shown-status.ts:81` because shownDigest still returns the failed variant for other statuses.)
+- Merged from: S11-5
+- What it is, and which older thing it serves: An impossible response variant accepted since fc8e5564 (#1449, 2026-12-30). No particular older writer found.
+- Places:
+  - `src/core/contract/shown-status.ts:48` (`ShownStatusSchema`): delete the PROCESSING plus FAILED_DIGEST object.
+  - `src/core/contract/shown-status.ts:81` (`shownStatus`): in the processing branch throw if `digest.digestOutcome === "failed"` before returning the narrowed digest. Keep the existing failure consistency checks.
+- Proof: The sole call in `src/http/item-view.ts:51` uses status and Digest activity selected together at `src/features/item/core/item-selection.ts:64-65`. Processing requires an open Item job (`src/core/jobs/item-status.ts:13`, `src/core/jobs/job-rows.ts:50-51`). The entire list at `src/core/contract/job-contract.ts:1-5` is fetch, x_verify and digest. The first two force none and the last forces pending before any failure marker is read (`src/core/digest-state/digest-stored.ts:96,113-119`).
+- What you tried to save it: A retry can leave a stored failure, but the open job masks it. A concurrent completion cannot split a single SELECT on SQLite or D1. Related and Tidying jobs do not count. The list and detail schemas embed this union directly (`src/core/contract/item-wire.ts:76`, `src/core/contract/item-detail-wire.ts:35`). No separate generated variant or fixture found.
+- Must keep working, and how to check it: Processing with none or pending, and failure visible once the job closes. Check list and detail validation and `test/digest-state.test.ts` (7 passed).
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 variant, with a guard added
+
+### R5-T16-2 Empty tag list fallback
+- Class: B
+- Verdict: delete now
+- Merged from: S36-6
+- What it is, and which older thing it serves: An unreachable SQL default introduced in 6e3c4333 and factored into the helper in b18827cf. No older format identified.
+- Places: `src/core/digest-state/digest-stored.ts:81` (`linkedTagIds`), delete the surrounding `coalesce` and its `'[]'` default. Keep `json_group_array(tag_id)` and the sorted subquery.
+- Proof: Without GROUP BY the aggregate returns one row even for zero tags. SQLite's JSON aggregate returns `[]` in that row. Both targets already rely on that behavior in `tagIdsInOrder` and `linkedTagNames` at `src/core/digest-state/digest-stored.ts:87,91`.
+- What you tried to save it: A missing Item also gives zero tags. A null element goes inside the array. SQL errors propagate through coalesce.
+- Must keep working, and how to check it: In `src/features/related/core/related-input.ts:51,70`, compare `unchangedDigests` with `storedDigests` for empty, reordered and changed tag sets. The earlier SQLite probe returned `[]` for zero rows. The earlier Related test was blocked at loopback setup and D1 was untested.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one fallback expression
+
+### R5-T16-3 Second search for withdrawn reply IDs
+- Class: A (input cleanup before a18fc5a9 added supersession)
+- Verdict: delete now
+- Merged from: S43-9
+- What it is, and which older thing it serves: The old cleanup identified matching tasks itself. Commit a18fc5a9 added an earlier write that ends all those tasks and clears their inputs.
+- Places:
+  - `src/core/ai-tasks/ai-task-text.ts:16,21-22` (`sentRepliesCleared`), delete the replyIds parameter, local sent expression and final conjunct of stillUsable. Keep the generation comparison and `sentReply` for `holdsSentReply` at `src/core/ai-tasks/ai-task-text.ts:8-14`.
+  - `src/features/x/core/x-derived-withdraw.ts:29` (`replyCopiesWithdrawn`), pass only db and itemId to sentRepliesCleared. Keep gone for lost and both preceding writes at `src/features/x/core/x-derived-withdraw.ts:22-28`.
+  - `test/ai-task-texts.test.ts:6,68`, replace the direct helper import with `commit` from `../src/core/library-hold/change.ts` and `replyCopiesWithdrawn` from `../src/features/x/core/x-derived-withdraw.ts`. Call `assert.ok((await commit(stored.db, replyCopiesWithdrawn(stored.db, id, [GONE], Date.now()))) !== null)`. Keep the first expected input blank at `test/ai-task-texts.test.ts:76`.
+- Proof: Every unanswered match is open (`src/core/ai-tasks/ai-task-state.ts:18,22`). The sole production caller wakes jobs, then supersedes every match before clearing stale inputs. Supersession sets failed and blanks inputs (`src/core/ai-tasks/ai-task-lifecycle.ts:37,69-85,216-217`). The direct test bypassed that step.
+- What you tried to save it: Both `src/features/x/core/x-reply-drop.ts:66` and `src/features/x/core/x-passage-withdraw.ts:53` take this path. The writes remain together in order through `src/features/x/core/x-part-withdraw.ts:51,67-72`, `src/core/library-hold/change.ts:25-26,50-57,85-89` and `src/core/library-hold/restore-hold.ts:48-68`. A competing callback or retry cannot interleave within that batch. Stale nonmatching inputs still need the generation check.
+- Must keep working, and how to check it: The withdrawal case at `test/ai-task-texts.test.ts:57-76` must clear matching and stale inputs while preserving current nonmatches, another kind and another Item. Keep the order check at `test/x-withdraw-order.test.ts:131-135,143-150`.
+- Step first: none
+- Goes before or with: T16-5
+- Rough lines that go: one local declaration, one SQL condition and two arguments across declaration and call
+
+### R5-T16-4 Missing task in the bot step
+- Verdict: stays
+- Merged from: S12-10
+- What it is, and which older thing it serves: A current first attempt, with a repeated null check for type narrowing.
+- Places:
+  - `src/features/ai/core/bot-step.ts:146-151` (`botStep`): keep the start branch and narrowing.
+  - `src/features/ai/core/ai-task-progress.ts:67-78` (`stepOf`): keep the nullable input.
+- Proof: With no prior task, stepOf returns start. Its return type does not narrow the caller's nullable task. A failed or applied row also starts work. This pattern dates to 5cc6509f (#336, 2026-11-13).
+- What you tried to save it: Moving the null case before the call changes the helper contract and moves the same decision. Naming or style only.
+- Must keep working, and how to check it: `test/bot-task-steps.test.ts:24-39` calls stepOf directly with null and with both ended states.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T16-5 Eligibility in a bounded Digest sweep
+- Verdict: stays
+- Merged from: S36-13
+- What it is, and which older thing it serves: A repeated predicate in shared job creation, not a separate fallback. The bounded selection dates to 7b1f9810 (#365, 2026-11-14).
+- Places:
+  - `src/core/digest-state/digest-sweep.ts:39-52` (`openingOwedDigests`): keep filtering before the limit and calling the shared opener.
+  - `src/core/digest-state/digest-opening.ts:18-26` (`eligibleDigest`, `openingDigest`): keep source and open-job checks.
+- Proof: The bounded branch repeats eligibility within one INSERT SELECT (`src/core/jobs/job-rows.ts:139-161`). The unbounded provider path at `digest-sweep.ts:74-80` needs the opener to exclude Items without a source or with existing jobs.
+- What you tried to save it: No race between the two predicates. Skipping the outer predicate only here would special-case the shared call for a small duplication. Removing the inner filter would let ineligible Items consume the 20 slots.
+- Must keep working, and how to check it: Preserve both sweep and provider requeue behavior in `test/digest-state.test.ts`.
+- Step first: none
+- Goes before or with: T16-9 stays
+- Rough lines that go: 0
+
+### R5-T16-6 Unused fields in the task text test
+- Verdict: stays
+- Merged from: S44-5, U5-43
+- What it is, and which older thing it serves: Test tidying only. The Summary test disappeared in 71e9f1fc (#1441, 2026-12-30).
+- Places:
+  - `test/ai-task-texts.test.ts:11,45-55,61-68` (`TextSchema`, `task`, `texts`, `inputs`): no compatibility change to context selection or returned id.
+- Proof: The surviving test validates nullable context but compares only inputs. The callers await insert success and ignore the returned id. Neither field creates an old fixture or accepts an old production form.
+- What you tried to save it: Dropping the projection and return would only tidy the test. The assertion that an insert returned a row still matters. Preserve the context written for generation checks if applying R2-T30-1.
+- Must keep working, and how to check it: Keep the withdrawal assertions in `test/ai-task-texts.test.ts` with R5-T16-3.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+Verification used a disposable copy with linked dependencies. App and Extension typechecks passed before and after the combined cleanup, with pnpm workspace verification disabled for the copy. Corepack initially tried to fetch pnpm and failed DNS resolution. The retry used the cached version offline. For Vitest only, the copy supplied loopback addresses because the sandbox denied interface enumeration. The copy was removed.
+
+### CHANGE T16-5
+- From: S43-10
+- Add places: `src/core/ai-tasks/ai-task-text.ts:1,6,22,26-30` (`sentRepliesCleared`), drop not, ENDED, stillUsable and the result CASE. Set only TEXT_DROPPED. Keep both kind and Item filters. With R5-T16-3 add `UNANSWERED and input_revision <> (select generation ...)`. If the second search remains, use `UNANSWERED and (input_revision <> (select generation ...) or sent)`. Remove the unused ENDED export at `src/core/ai-tasks/ai-task-state.ts:28`. With R2-T30-1 compare the generation from context instead and supply it in the running Digest fixtures at `test/ai-task-texts.test.ts:61-63,65` (`src/features/digest/core/digest-kind.ts:55-63`).
+- Correct: Dropping only the CASE still rewrites blank inputs on closed, reported and answered rows. Every move clears inputs, including answer and report (`src/core/ai-tasks/ai-task-lifecycle.ts:69-76,113-131`). Preserve the running answer's result. Completion clears it at `src/core/ai-tasks/ai-task-lifecycle.ts:181-186`. Jobless verification and release wake have no Item (`src/features/ai/core/bot-task-start.ts:33-47`).
+- Tests: At `test/ai-task-texts.test.ts:13,66-67,70-76` delete the ended fixtures, their constant, result query and result assertion, and the final two expected blanks. Keep the five running cases. At `test/ai-task-lifecycle.test.ts:38,65-80,117-121,241-256` keep the done sentinel. Disallowed transitions must preserve the whole row, and a jobless answer can retain a result. The stage supplies no Item id.
+- Extend the step first: On every Instance stop new work, settle old work, then stop writers. Check `select count(*) from ai_tasks where item_id is not null and (state='reported' or (state='running' and answered_at is not null)) and inputs <> '';` If any remain, let them finish and stop writers again before converting. Preserve pending results. Check `select state,count(*) from ai_tasks where item_id is not null and state in ('done','failed') and (inputs <> '' or result is not null or context is not null) group by state;` For those ended Item rows only, blank inputs and set result to NULL. Optionally clear context as in v2. Repeat the check, omitting the context clause if keeping context. Exclude jobless verification and release wake.

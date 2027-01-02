@@ -1,0 +1,143 @@
+# P31: candidates
+
+### P31-1 The three addresses kept for the installed bot script
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers `/api/items`, `/api/items/batch` and `/api/topics` from their place under `/api/v1`. It serves bot-v24 and older; fc8e5564 (#1449) moved the API and says "The installed bot script calls three old addresses, so one map answers them".
+- Places: `src/http/app.ts:2` (`getPath` import), `:15-17` (`BOT_ADDRESSES`), `:19-23` (`servedPath`), `:27` (`getPath: servedPath`); the second user `src/targets/node/index.ts:7,22`. Callers: `bot/scripts/threadsift.sh:31-34,37`. Kept alive by: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, roadmap item 3.
+- Proof: The web app, the Extension and the agent skill use `/api/v1`. In the repository only the bot script and the three test places above call the old addresses. Without the map both apps use Hono's default `getPath`, and `/api/*` answers the normal 404 (`src/http/app.ts:48`).
+- Needs a step first: change the five templates in `bot/scripts/threadsift.sh` to `/api/v1/...`, release the bot and install it on the owner's Grok Bot. Move the three test callers too.
+
+### P31-2 The named import cursor (`import` in a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: removal
+- What / which older thing it serves: A batch can store a text under a name, and one route reads it back. Its two users are gone: the web app's Import page (removed in 623d12bd, #1443) and the bot's `x-bookmarks` and `x-bookmarks-all` cursors (removed in bot-v24 by d912940c, #1400).
+- Places (this share): `src/core/contract/batch-wire.ts:4,17,21,33`; `src/features/paste/core/batch-paste.ts:3,22,38-40,266,284-288,295`; `src/features/paste/http/batch-routes.ts:12-13,41` (the sentences from "`import` is optional"), `:46,51,54` (the cursor words), `:62,71,75,92`; `test/batch.test.ts:6,25-51,77,84,161-190,205,218`. Outside it: `src/features/paste/core/import-cursor.ts`, `src/features/paste/http/import-route.ts`, `src/http/routes.ts:31,59`, `src/core/contract/import-contract.ts:5-7,11-41,61,65-69` (`BATCH_LINKS_MAX` stays), `src/core/schema/import-tables.ts:7-11`, `src/features/backup/core/backup-tables.ts:151-156`, the text of `BATCH_CUT_SHORT` at `src/features/paste/core/paste-refusal.ts:35-36`, `migrations/0000_library.sql:289,1163-1174`, and cases in `test/restoring.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/waiting-links.test.ts`, `test/restore-limits.test.ts`, `test/restore-row-rules.test.ts:85`, `test/table-rows.ts:137`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`, `docs/architecture/export-backup-and-restore.md:44`.
+- Proof: No production code sends `import`: `web/src/paste/batch-api.ts:23` sends only the links and reads only `results`, and `bot/scripts/threadsift.sh` has no `"import"` in a request body any more. 623d12bd says "The web app sends no cursor any more [...] The cursor stays for the Grok Bot", but bot-v24 (28 December) had already stopped; it keeps its place in `bookmark_window` through its own PUT. An agent cannot use the feature from the published description either: `servedDocument` lists only paths under `/api/v1/`, so the read at `/api/imports/{name}` is not in it, and `skills/threadsift-api/SKILL.md` never names a cursor. Sending the same batch again is already safe, because held links answer `known`. The bookmark window (`bookmarkWindow`, `BookmarkWindow*`, `BOOKMARK_*`) stays.
+- Needs a step first: the owner's Grok Bot must run bot-v24 or newer, and no script of his own may send `import`. Dropping the table needs the new baseline; make a fresh Export after it, because a Restore probably refuses an older Export that lists the table `imports` (not tested).
+
+### P31-3 The address `/api/imports/x-bookmarks-marker` and the reserved name
+- Kind: removal
+- What / which older thing it serves: The bookmark window has had a table and routes of its own since b18827cf (#1092), but it still stands at the address of an import cursor. The docs of that commit say why: "The route keeps the path `/api/imports/x-bookmarks-marker` [...] because an installed bot script calls that path until it updates itself."
+- Places: `src/features/paste/http/bookmark-window-route.ts:6,22` (`BOOKMARK_IMPORT`, `PATH`), `:71` (the word "marker" in the 409 text); `test/bookmark-window.test.ts:8`; outside the share `src/core/contract/import-contract.ts:9,17-19` (`BOOKMARK_IMPORT` and the `refine` that reserves the name), `bot/scripts/threadsift.sh:35-36`, `test/bot-bookmark-sync-harness.ts:28`, `test/openapi.test.ts:198,205`, `test/served-reads.test.ts:27`.
+- Proof: The routes themselves are needed: the bot script reads the window at the start of a sync and writes it at the end. Only the old address and its name outlived the move. The reservation exists because the address collides with `/api/imports/{name}`; it goes with P31-2 or with a new address. The roadmap's bot step does not list this address.
+- Needs a step first: choose a new address (for example `/api/bot/bookmark-window`), change `bot/scripts/threadsift.sh:35-36` in the same bot release as P31-1, and install it on the owner's Grok Bot before the old address goes.
+
+### P31-4 `field` in the 400 answer of a batch
+- Kind: unsure
+- What / which older thing it serves: `field` gives the index of the refused link, or `import`. It was added for the Import page, which turned it into "The instance rejected link {number} in that batch" (db8f32e4, #941).
+- Places: `src/core/contract/batch-wire.ts:20-22` (`BatchInvalidSchema`); `src/features/paste/http/batch-routes.ts:6,50-51,59-65` (`invalidBatch`), `:97` (the hook); `test/batch.test.ts:5,212,214`.
+- Proof: 623d12bd deleted its only reader with the Import page. Today's web app keeps only the HTTP status (`web/src/paste/batch-api.ts:28`), and the bot reads the status too. Without the field the app's `defaultHook` (`src/http/app.ts:28`) answers the same 400 with the same `error`, which already begins with the path, such as `links.1` (`test/batch.test.ts:213`). It is unsure only because the published API description names the field, so an agent could read it; no guide or client in the repository does. The value `"import"` goes with P31-2 in any case.
+- Needs a step first: none
+
+### P31-5 "This page is from a different version of Threadsift."
+- Kind: removal, my choice
+- What / which older thing it serves: When an answer does not fit its schema, the web app shows a message with a Reload button. It helps only a tab that was loaded from another build than the one that answers.
+- Places: `web/src/base/calls.ts:7,171` (`showOtherVersion` in `parsedBody`); outside the share `web/src/base/version-message.ts`, `OTHER_VERSION` at `web/src/base/text.ts:327-330`, and the delete path `"no-route"`: `web/src/store/library-deletions.ts:5,32-34`, `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:65,146`.
+- Proof: The server and the page of one build share the same schemas, so a 2xx answer of today's Instance always fits. A proxy or sign-in page that answers HTML fails earlier, in `response.json()` at `calls.ts:167`, and never reaches the message. `safeParse` and the throw stay, so a wrong answer is still refused and the caller shows its usual failure. `reloadPage` stays for a code chunk that did not load and for the Reader. Check `deletions.ts:62-65` before removing `"no-route"`: that branch also runs when the page knows no sign-in or no Instance time, and then needs another ending.
+- He loses: after an update, a tab that was left open shows a general failure and no hint to reload. He reloads open tabs after a deploy.
+- Needs a step first: none
+
+### P31-6 Test rows that send the removed `content` list and `fill`
+- Kind: removal
+- What / which older thing it serves: Two of the three bad entries in a test are fields of the old Extension's Reddit save: `content` as a list and `fill: true`. 1a54df54 (#1438) removed both forms.
+- Places: `test/batch.test.ts:197-198`; the same old request in `test/extension-refusals.test.ts:58-63` (outside the share).
+- Proof: `BatchLinkSchema` is a `strictObject` (`src/core/contract/batch-wire.ts:8`) and refuses any unknown key, so the rows test one rule twice under names that no client sends. As a request field `fill` occurs nowhere in `src`, `web`, `extension` or `bot`. Keep one row with an unknown key, such as `page`, and the row `{ url: "not a link" }`; the strict check itself stays.
+- Needs a step first: none
+
+### P31-7 Test rows for the removed Topic pages
+- Kind: removal
+- What / which older thing it serves: The test of return addresses lists `/topics` and `/topics/web%2Edev`, the pages of the Index and of one Topic. ccddf067 (#1436) removed both pages.
+- Places: `test/address.test.ts:43-44`.
+- Proof: No path in `web/src/base/address.ts` begins with `/topics` any more. Both rows fall through to `libraryForm` exactly as `/unknown` does, which the next row (`:45`) covers.
+- Needs a step first: none
+
+### P31-8 `ArticleReadingSchema` as a runtime schema
+- Kind: removal
+- What / which older thing it serves: The schema parsed the message of an earlier page-reader worker. dab4b3f3 (#524) replaced that with typed messages and removed both `ArticleReadingSchema.parse` calls.
+- Places: `src/core/kernel/article.ts:2,16,19-28`; `MarkdownImageSchema` at `src/core/kernel/markdown-images.ts:33-43`, whose only other user is this schema.
+- Proof: Nothing calls `parse` or `safeParse` on either schema; only `z.infer` uses them. Two plain interfaces, `ArticleReading` and `MarkdownImage`, give the same types. `z` stays in `article.ts` for `PublishedSchema`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/kernel/article-extractor.ts:3-10` `refuseRequests`: a second lock behind `useAsync: false`, but it keeps a Defuddle extractor from using the global `fetch` past the address guard; a limit on hostile pages, not on an old form.
+- `web/src/app/bands.ts:39-44` the measure on `load`: for a page that measures before its stylesheet applied; a race of today's build.
+- `web/src/base/address.ts:102-125` the canonical form (trailing slash, unknown filters, unknown settings names): typed and shared links; no old page or filter name is recognised.
+- `web/src/base/address.ts:95` `refreshed`: written today by the share route.
+- `src/core/contract/batch-wire.ts:10` a link's own `digest`: no client in the repository sends it, but it is a described feature of the agent API and has its own scope rule.
+- `src/core/contract/batch-wire.ts:29` `code`: written by today's batch and read by `web/src/paste/batch-run.ts:60`.
+- `web/src/settings/XLimitForm.tsx:31,88` and `web/src/settings/x-api.ts` `previous`: guards against a second tab of the same build.
+- `web/src/store/api.ts:113` `refreshed` or `known` from `item.fetch`: both answers occur today.
+- `src/core/contract/addresses.ts:93-115` the address blocks and the forms of an IPv4 tail: refusal of hostile input.
+- `src/core/contract/body-text.ts:17-21` the fall back to UTF-8: websites send unknown charsets.
+- `web/src/kit/confirm-flow.ts:10` `changed`: sent by `ConfirmAction` when the value changed in another tab.
+- `test/clock-set-back.test.ts` rows dated ahead: a wrong clock, not an old build.
+- `test/copy-bucket-fixtures.ts:134` `removing` and `expired`: states of today's Exports.
+- `src/features/catalog/core/catalog.ts:57` `catalogVersion`: a race between a Digest and another filing, no format version.
+- `test/check-writes.test.ts:182` "an older holder": an earlier claim of the same build.
+
+## Files
+- `/home/user/ts-src/web/src/kit/Tooltip.tsx`: read
+- `/home/user/ts-src/web/src/frame/Unreachable.tsx`: read
+- `/home/user/ts-src/web/src/kit/WaitText.tsx`: read
+- `/home/user/ts-src/web/src/kit/Wordmark.tsx`: read
+- `/home/user/ts-src/web/src/settings/XCheckPanel.tsx`: read
+- `/home/user/ts-src/web/src/settings/XForms.tsx`: read
+- `/home/user/ts-src/web/src/settings/XLimitForm.tsx`: read
+- `/home/user/ts-src/web/src/settings/XSection.tsx`: read
+- `/home/user/ts-src/test/activation-fixture.ts`: read
+- `/home/user/ts-src/test/address.test.ts`: read
+- `/home/user/ts-src/web/src/base/address.ts`: read
+- `/home/user/ts-src/src/core/contract/addresses.ts`: read
+- `/home/user/ts-src/src/features/paste/core/admission.ts`: read
+- `/home/user/ts-src/test/age-groups.test.ts`: read
+- `/home/user/ts-src/web/src/store/api.ts`: read
+- `/home/user/ts-src/src/http/app.ts`: read
+- `/home/user/ts-src/src/core/kernel/article-extractor.ts`: read
+- `/home/user/ts-src/src/core/kernel/article.ts`: read
+- `/home/user/ts-src/web/src/app/bands.ts`: read
+- `/home/user/ts-src/web/src/paste/batch-api.ts`: read
+- `/home/user/ts-src/test/batch-fixtures.ts`: read
+- `/home/user/ts-src/src/features/paste/core/batch-paste.ts`: read
+- `/home/user/ts-src/test/batch-results.test.ts`: read
+- `/home/user/ts-src/src/core/kernel/batch-results.ts`: read
+- `/home/user/ts-src/src/features/paste/http/batch-routes.ts`: read
+- `/home/user/ts-src/web/src/paste/batch-run.ts`: read
+- `/home/user/ts-src/src/core/contract/batch-wire.ts`: read
+- `/home/user/ts-src/test/batch.test.ts`: read
+- `/home/user/ts-src/src/core/kernel/batches.ts`: read
+- `/home/user/ts-src/src/http/bearer.ts`: read
+- `/home/user/ts-src/web/src/base/blur-on-escape.ts`: read
+- `/home/user/ts-src/src/core/contract/body-text.ts`: read
+- `/home/user/ts-src/src/features/paste/http/bookmark-window-route.ts`: read
+- `/home/user/ts-src/test/bookmark-window.test.ts`: read
+- `/home/user/ts-src/src/features/paste/core/bookmark-window.ts`: read
+- `/home/user/ts-src/test/browser-storage.ts`: read
+- `/home/user/ts-src/web/src/base/calls.ts`: read
+- `/home/user/ts-src/src/core/contract/canonical-number.ts`: read
+- `/home/user/ts-src/src/targets/node/capacity.ts`: read
+- `/home/user/ts-src/src/core/kernel/capped.ts`: read
+- `/home/user/ts-src/src/core/contract/case-folding-table.ts`: read
+- `/home/user/ts-src/src/core/contract/case-folding.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/catalog-budget.ts`: read
+- `/home/user/ts-src/src/core/contract/catalog-key-limit.ts`: read
+- `/home/user/ts-src/src/core/contract/catalog-key.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/catalog-names.ts`: read
+- `/home/user/ts-src/src/core/kernel/catalog-uses.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/catalog.ts`: read
+- `/home/user/ts-src/test/network-guard-cases/caught-refusal.case.ts`: read
+- `/home/user/ts-src/test/check-writes-guards.test.ts`: read
+- `/home/user/ts-src/test/check-writes.test.ts`: read
+- `/home/user/ts-src/test/network-guard-cases/child-process.case.ts`: read
+- `/home/user/ts-src/test/claim-fixtures.ts`: read
+- `/home/user/ts-src/web/src/base/clamp.ts`: read
+- `/home/user/ts-src/src/core/contract/classified-error.ts`: read
+- `/home/user/ts-src/web/src/base/clear-on-escape.ts`: read
+- `/home/user/ts-src/web/src/base/clock-deadline.ts`: read
+- `/home/user/ts-src/test/clock-fixtures.ts`: read
+- `/home/user/ts-src/test/clock-set-back.test.ts`: read
+- `/home/user/ts-src/src/core/contract/code-points.ts`: read
+- `/home/user/ts-src/web/src/kit/confirm-flow.ts`: read
+- `/home/user/ts-src/test/copy-bucket-fixtures.ts`: read
+- `/home/user/ts-src/src/targets/shared/copy-destination.ts`: read
+- `/home/user/ts-src/src/core/contract/correction-contract.ts`: read
+- `/home/user/ts-src/src/features/catalog/http/correction-route.ts`: read
+- `/home/user/ts-src/test/correction.test.ts`: read

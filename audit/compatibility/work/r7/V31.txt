@@ -1,0 +1,147 @@
+### V31-1 Popup-only progress accepted as a finished save
+- Kind: removal
+- Remove `saving` from worker replies and its unused badge assignment. Keep the popup's local progress state, message and controls.
+- Places: extension/lib/state.ts:19–20,44 SaveStateSchema, extension/lib/save-state-facts.ts:40–45, extension/entrypoints/popup/main.ts:68–71.
+- Proof: extension/lib/save-port.ts:32,42–57 clears the badge directly and posts only the result of savePage. Neither extension/lib/save.ts:55–78 nor extension/lib/save-request.ts:14–52 returns progress. The popup creates it before asking and disconnects on the first answer (extension/lib/state.ts:110–117). An invalid answer should still fail parsing.
+- Needs a step first: none
+
+### V31-2 Unread permission result on a stale settings request
+- Kind: removal
+- Drop `access` only from the `token-needed` reply.
+- Places: extension/lib/change.ts:54–57 changeSettings, extension/lib/state.ts:83–87 ChangeAnswerSchema, extension/lib/settings.ts:76–86 stateOf.
+- Proof: A second tab can change the origin before a blank-token submit reaches the worker (extension/lib/change.ts:23–25). The receiver computes accessKept but always returns the same refusal for that variant. Keep reconciliation at line 48 and the access result for successful and failed writes.
+- Needs a step first: none
+
+### V31-3 Unread stored settings during Save
+- Kind: removal
+- The transient `saving` state duplicates the previous ConfigView.
+- Places: extension/lib/settings.ts:26, extension/entrypoints/options/settings-section.ts:171–173,223–227,261–290.
+- Proof: saveAndCheck receives the view directly. Rendering only displays progress, markFields reads stored only for a refusal (lines 141–143), and isBusy prevents another submit. showLoaded cannot consume this copy because submit invalidates pending requests and new loads defer until saving ends (extension/lib/newest-request.ts:3–12).
+- Needs a step first: none
+
+### V31-4 Manifest content-script matches
+- Kind: unsure
+- The extra required-origin list from `content_scripts[].matches` has no declared source in the shipped Extension.
+- Places: extension/lib/access.ts:12–22 ManifestSchema and requiredOrigins, extension/wxt.config.ts:46–57.
+- Proof: extension/entrypoints/capture.ts:1 uses an unlisted script injected by extension/lib/save.ts:34. The Chrome check adds host_permissions only (tools/extension-chrome-save.ts:52). Confirm WXT emits no content scripts in development or either browser package before dropping just the script branch. Keep required host permissions.
+- Needs a step first: inspect generated manifests including development builds.
+
+### V31-5 Reddit refusal recognition in the Extension
+- Kind: removal
+- Exclude `unsupported-reddit` from the Extension's accepted refusal codes and its switch. Keep server-side rejection.
+- Places: extension/lib/refusal.ts:9,41 RefusalSchema and refusedState, src/core/contract/supplied-page.ts:10–15 PAGE_REFUSALS.
+- Proof: Commit 1a54df54 removed Reddit capture. extension/lib/save.ts:56 sends the URL alone, and lines 51–52,62 reject an origin change during capture. The special code merely returns failed, exactly what an unrecognized 400 already does via extension/lib/save-request.ts:38 and extension/lib/refusal.ts:38–42,50–51.
+- Needs a step first: none
+
+### V31-6 Reddit-specific server refusal code
+- Kind: unsure
+- Commit 1a54df54 attributes the code to an installed older Extension, but it is now part of the documented agent API.
+- Places: src/core/contract/supplied-page.ts:14,31–38 pageHostRefusal, src/core/contract/save-wire.ts:16–18, src/features/paste/http/save-route-text.ts:12.
+- Proof: Today's agent can still send a Reddit page. src/features/paste/core/page-save.ts:56–63 returns a generic invalid-page reason plus this code. If agents need no distinct code, omit it from the response and schema while retaining the 400, the host exclusion for plug-ins (src/features/fetch/core/fetch-read.ts:15) and Restore validation (src/features/item/core/captured-page.ts:27).
+- Needs a step first: confirm the agent contract can lose this distinction and update the installed Extension before changing the response.
+
+### V31-7 Unreachable X details reader
+- Kind: removal
+- The X reader implements a second entry point that would always return NOT_REQUESTED.
+- Places: src/features/fetch/core/fetch-read.ts:46–52 readJob, src/features/fetch/core/source-readers.ts:7–10, src/features/x/core/x-source-reader.ts:59, src/features/source/core/source-reader.ts:21–32.
+- Proof: The sole details call follows an unconditional return for readers with read. X always has read (line 60). Let readers provide either method. Keep the actual NOT_REQUESTED result inside read for a disabled reader and the details calls for other sources.
+- Needs a step first: none
+
+### V31-8 Missing author array on a newly parsed thread
+- Kind: removal
+- Require authors on StoredThread and drop both empty-array defaults.
+- Places: src/features/item/core/store-media.ts:62, src/features/item/core/x-author-rows.ts:13, src/features/source/core/stored-thread.ts:20.
+- Proof: Since 1a54df54 only X constructs these threads. Agent content, the API and verified bot answers all reach parseJoinedXThread (src/features/x/core/x-thread.ts:237, src/features/x/core/x-api-stored.ts:40, src/features/x/core/x-verify-thread.ts:20). It always sets authors at x-thread.ts:185, even when authorSources returns an empty list. Existing database rows never enter this path.
+- Needs a step first: none
+
+### V31-9 Non-X address fallback during thread media storage
+- Kind: removal
+- Remove only the statusIdOf(job.address) null alternative in storeThreadMedia.
+- Places: src/features/item/core/store-media.ts:1,56–58,106.
+- Proof: Only X API and verification call settledThread (src/features/x/core/x-api-publish.ts:55, src/features/x/core/x-verify-publish.ts:85). API intake validates the address at src/features/x/core/x-api-read.ts:99. Verification starts with spellingOf on an X Item (src/features/x/core/x-intake-answer.ts:56,82), which substitutes the normalized URL for a short link (src/core/contract/link-place.ts:13–16), and reopens with the same address. Supplied threads bypass storeMedia (src/features/item/core/supplied-publish.ts:69). Keep the null-text check.
+- Needs a step first: finish or convert old intake jobs, checking pending X verification addresses against their Items.
+
+### V31-10 Missing row for a guaranteed reply count
+- Kind: removal
+- Drop the fallback object with both counts zero.
+- Places: src/features/item/core/stored-x-replies.ts:41–45 storedReplyCounts.
+- Proof: The outer query reads one literal row from (select 1) with no filter. Empty Items and missing generations already yield zero through the scalar counts at lines 28–34. Query errors reject instead of returning an empty list.
+- Needs a step first: none
+
+### V31-11 Unused post dates on root and follow-up rows
+- Kind: removal
+- Stop copying postedAt into x_posts for roles post and follow-up. Keep the column for quoted posts.
+- Places: src/features/item/core/x-post-rows.ts:17–23,119, src/features/x/core/x-joined-post.ts:186–187, src/features/x/core/x-author-thread.ts:134–143.
+- Proof: src/features/item/core/x-reader-columns.ts:16 selects dates only for quotes. The root date comes from items (src/features/item/core/settle.ts:34), and withdrawal uses spans, ids, roles and authors (src/features/x/core/x-passage.ts:8–10, src/features/item/core/withdrawal-read.ts:92). Export copies the values and Restore checks dates only for quotes (src/features/backup/core/restore-rules.ts:82–88). Keep source dates for ordering before placement.
+- Needs a step first: none for future writes. Leave existing dates intact.
+
+### V31-12 Author rows with neither name nor media
+- Kind: removal
+- Skip x_authors inserts whose displayName and resolved pictureMediaId are both null.
+- Places: src/features/item/core/store-media.ts:62–64, src/features/item/core/x-author-rows.ts:17–32 authorWrites.
+- Proof: src/features/x/core/x-author-sources.ts:25–27 admits a picture alone, but only 20 pictures enter the plan (src/core/contract/x-images.ts:5). A distinct picture beyond that limit can resolve to no row. src/features/item/core/x-reader-columns.ts:10 hides this empty attribution and src/features/item/core/content-withdraw.ts:63–80 has no file or media id to remove for it. Keep rows linking actual media, including failed attempts.
+- Needs a step first: none
+
+### V31-13 Impossible missing path segments
+- Kind: removal
+- Remove the empty-string defaults for owner and repo in repositoryRootPath and for the prefix in the at-equals-two branch of redditRef.
+- Places: src/core/contract/links.ts:135,194,221–222.
+- Proof: segmentsOf at lines 108–110 creates a dense array. The sole root call requires exactly two segments, and indexOf finding comments at index two guarantees a first segment. Keep githubKind's separate defaults at line 160 for short paths.
+- Needs a step first: none
+
+## Looked old but stays
+- extension/entrypoints/background.ts:11–16 repairs interrupted permission grants at browser start or reinstall, independently of old Reddit grants (12ade1e9).
+- extension/lib/credentials.ts:9–21 handles empty storage on first use and rejects malformed data.
+- extension/entrypoints/pages.css:95–103 supports browsers without position-area. Firefox 140 is allowed by extension/wxt.config.ts:14.
+- src/core/contract/supplied-page.ts:21–22 and src/core/kernel/article.ts:152–155 allow current agents and plug-ins to omit metadata (src/features/paste/http/save-route-text.ts:9, src/core/kernel/fetcher.ts:5).
+- src/core/kernel/markdown-images.ts:119 strips attempt identifiers for current text comparison across fetches (src/features/item/core/text-compared.ts:48).
+- src/features/item/core/store-media.ts:56 and src/features/item/core/x-post-rows.ts:15 handle empty X text permitted by src/features/x/core/x-api-posts.ts:36 and mapped to null at src/features/x/core/x-thread.ts:149.
+- src/features/item/core/thread-generation.ts:25 and src/features/item/core/x-post-rows.ts:30–60 protect the displayed Digest while newer thread content arrives (src/features/item/core/thread-store.ts:67–81, test/x-left-out-posts.test.ts:87).
+- src/core/jobs/job-spec.ts:42,51 uses the kind field to enforce handler placement in src/core/compose/job-handlers.ts:10–18.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/store/use-hidden.ts
+- read ~/.cache/threadsift-compat/src/extension/entrypoints/background.ts
+- read ~/.cache/threadsift-compat/src/extension/entrypoints/options/main.ts
+- read ~/.cache/threadsift-compat/src/extension/entrypoints/options/settings-section.ts
+- read ~/.cache/threadsift-compat/src/extension/entrypoints/pages.css
+- read ~/.cache/threadsift-compat/src/extension/entrypoints/popup/main.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/access.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/capture-page.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/change.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/config.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/credentials.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/page-look.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/ports.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/refusal.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/save-state-facts.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/save.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/settings.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/state.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/text.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/worker-ports.ts
+- read ~/.cache/threadsift-compat/src/extension/wxt.config.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/error-wire.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/limits.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/links.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/supplied-page.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/thread-refusal.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/time-units.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-spec.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/article.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/markdown-images.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-input.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-job.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-read.ts
+- read ~/.cache/threadsift-compat/src/src/features/fetch/core/source-readers.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/address-conditions.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-publish.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/store-media.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/stored-x-replies.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/thread-generation.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/thread-view-columns.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/x-author-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/x-post-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/thread-requirements.ts
+- read ~/.cache/threadsift-compat/src/src/features/reddit/core/reddit-reader.ts
+- read ~/.cache/threadsift-compat/src/src/features/source/core/comment-filter.ts

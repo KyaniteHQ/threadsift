@@ -1,0 +1,125 @@
+# U1: unread members
+
+Tree: main at d87f10a4. All paths are relative to the repository.
+
+### U1-1 Generic import cursor (`imports`)
+- Kind: removal
+- What / which older thing it serves: a named cursor that a batch stores and `GET /api/imports/{name}` reads back. It served the web app's Import page and the bot's bookmark sync before the bookmark window.
+- Places:
+  - Contract: `src/core/contract/import-contract.ts:5` (`IMPORT_NAME_MAX`), `:7` (`IMPORT_CURSOR_MAX`), `:11-38` (`ImportNameSchema` with the reserved-name refusal, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`), `:64-72`; `src/core/contract/batch-wire.ts:17` (request `import`), `:21` (the `"import"` value of `field`), `:33` (answer `import`).
+  - Core and routes: `src/features/paste/core/import-cursor.ts` (whole file), `src/features/paste/core/batch-paste.ts:39,266,284-288,295` (`pasteLinksThenSaveCursor`), `src/features/paste/http/import-route.ts` (whole file), `src/features/paste/http/batch-routes.ts:41,46,50,54` and `invalidBatch`, `src/features/paste/core/paste-refusal.ts:36` (sentence), `src/http/routes.ts:31,59`.
+  - Database and Export: `src/core/schema/import-tables.ts:7` (`imports`), `src/features/backup/core/backup-tables.ts:151`, `migrations/0000_library.sql:289,1163-1173` (table and three triggers).
+  - What keeps it alive: `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`, `docs/architecture/export-backup-and-restore.md:44` ("the import cursor"), `test/batch.test.ts`, `test/restoring.test.ts:41-44`, `test/restore-limits.test.ts:100-126`, `test/table-rows.ts:137`, `test/restore-row-rules.test.ts:85`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`, `test/token-scopes.test.ts:183`, `test/token-budget.test.ts:82,113`, `test/waiting-links.test.ts:548`.
+- Proof: No client in the repository sends `import` or reads a named cursor. Commit 623d12bd removed the Import page and says "The web app sends no cursor any more ... The cursor stays for the Grok Bot", but the bot script calls only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which is the separate `bookmark_window` table, and its batch body holds only `links`. `skills/threadsift-api/SKILL.md` does not mention it. The read route is not under `/api/v1`, so an agent that follows the fixed API can write a guarded cursor but not read the `updatedAt` it needs. What today's build loses: an outside script of the owner that stores its own cursor in the batch description of `/api/v1/items/batch`.
+- Keep: `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT`, `BOOKMARK_*`, the `bookmark_window` table, and `field` with a link index.
+- Needs a step first: the owner checks that no script of his sends `import`, and that his installed bot is one that uses `x-bookmarks-marker`. The table goes with the new baseline. An Export made before that no longer restores.
+
+### U1-2 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the percent read, removed by 0bc2eac0 (#1440). The column stayed only because a table CHECK names it and a live `items` table cannot be rebuilt.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `"opened"` stays); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`.
+- Proof: No statement in `src`, `web/src` or `extension` selects, sets or compares it outside the schema. The doc says "stays, always null, because a table CHECK names it", and the test says "no code writes the column and no Export holds it". A single baseline creates `items` without it, so the reason for keeping it ends there.
+- Needs a step first: it goes with the new baseline and the owner's one conversion of his database, not with a migration of its own.
+
+### U1-3 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: saved Reddit threads, which the build no longer stores.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`, the last half-sentence of `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` allows only `x` already. `migrations/0002_one_digest.sql:153` deletes the Reddit rows. The CHECK then refuses `reddit`, like the one of `threads`.
+- Needs a step first: with the new baseline, after the owner's database has run migration 0002.
+
+### U1-4 Filters on `thread_comments.source = 'x'`
+- Kind: removal
+- What / which older thing it serves: telling X replies from Reddit comments in one table.
+- Places: `src/features/item/core/thread-removal.ts:40` (in `xRepliesOf`), `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`.
+- Proof: The only writer (`src/features/item/core/thread-store.ts`, `commentInsert`) writes a `ThreadSource`, whose only value is `x`, so the condition is always true.
+- Needs a step first: none once migration 0002 has run on the owner's database.
+
+### U1-5 Columns `threads.source` and `thread_comments.source`
+- Kind: unsure
+- What / which older thing it serves: both columns held `reddit` or `x`. Now each holds the constant `x`.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/features/item/core/thread-store.ts` (`headerInsert`, `commentInsert`); `src/features/backup/core/backup-tables.ts:36-41`; `items_id_source` at `src/core/schema/item-tables.ts:72`; `THREAD_SOURCES` and `ThreadSource` at `src/core/contract/item-contract.ts:14-16`.
+- Proof: After U1-4 no query reads either column. They still take part in the foreign key (`item_id`, `source`) to `items` (`id`, `source`), which makes the database refuse a thread on an Item that is not from X. I did not establish whether a Restore of a forged Export or another writer depends on that refusal.
+- Needs a step first: new baseline.
+
+### U1-6 `url` and `statusId` in the stored context of an X link task
+- Kind: removal
+- What / which older thing it serves: unknown. The context has carried `statusId` since f2fc4bc3, the first X link task.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`), `src/features/x/core/x-intake.ts:45`.
+- Proof: The context has two readers: `describe` takes only `language`, and `holds` is `itemAtGeneration`, which takes `itemId` and `generation`. The answer path works out the post id again from the Item (`src/features/x/core/x-intake-answer.ts:56`). `readsItem` (`src/core/ai-tasks/ai-task-state.ts:31`) looks only for keys named `id`. The task's `input` also holds `url` and `statusId`; the bot reads those, so they stay.
+- Needs a step first: none. The schema is not strict, so an open task with the two fields still parses.
+
+### U1-7 `savedAt` of the Item in a Highlights page entry
+- Kind: removal
+- What / which older thing it serves: a field of the first Highlights page answer (6d4af5b4). The release notes of this version say that answers no longer carry fields no client reads; this one was left.
+- Places: `src/core/contract/highlights-page-contract.ts:19`, `src/features/item/core/highlights-page.ts:143,162`, "saved date" in the description at `src/features/item/http/highlights-page-route.ts:26`, `test/highlights-page.test.ts:97-98`, `test/highlights-paging.test.ts:27`.
+- Proof: The web app is the only client of `GET /api/highlights`, and nothing in `web/src/highlights` reads it (its entries show `date`). The route is not under `/api/v1`, and neither skill nor the bot script calls it. Paging uses `date`, `kind` and `id`.
+- Needs a step first: none.
+
+### U1-8 "This page is from a different version of Threadsift"
+- Kind: removal, my choice
+- What / which older thing it serves: a web tab of one build that talks to an Instance of another build.
+- Places: `web/src/base/version-message.ts` (whole file), `web/src/base/text.ts:327-330` (`OTHER_VERSION`), `web/src/base/calls.ts:7,171`, `web/src/store/library-deletions.ts:5,32-34`, the `"version"` key of `MESSAGES`.
+- Proof: `parsedBody` shows it when an answer does not fit the schema that the same build's server compiles against, so a page and an Instance of one build do not reach it. The refusal itself stays: `parsedBody` still throws `body.error`, and the caller shows its normal failure. He loses the hint to reload, with its button, in a tab left open over any later update.
+- Needs a step first: none. After an update he reloads open tabs.
+
+### U1-9 Delete refusal `no-route` for a 404
+- Kind: removal
+- What / which older thing it serves: a new tab that deletes on an Instance of a build without `POST /api/items/{id}/delete`.
+- Places: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:146`, `web/src/store/library-deletions.ts:32-34`.
+- Proof: Today's route answers a missing Item with 200 `gone` and declares no 404 (`src/features/item/http/guarded-delete-route.ts`). A 404 then falls to the `default` of `deleteItem` and becomes `refused`, like any other unexpected 4xx.
+- Keep or settle separately: `web/src/store/deletions.ts:64-67` uses the same word when the page has no `signIn` or has heard no Instance time. Every answer of today's build carries `threadsift-now`, and a signed-in session always has `signIn`, so I found no way to reach it, but the types need some answer there. Use `refused`.
+- Needs a step first: none.
+
+### U1-10 `source` of a Related Item
+- Kind: unsure
+- What / which older thing it serves: unknown; it has been in the entry since the feature began (75b6f1c9).
+- Places: `src/core/contract/related-contract.ts:10`, `src/features/item/core/digest-reads.ts:27`.
+- Proof: `web/src/reader/Related.tsx` reads only `id`, `title` and `reason`, and nothing else in the repository reads `source`. It is part of `GET /api/v1/items/{id}`, the fixed API for agents, and the served OpenAPI document describes it, so an outside agent can use it today.
+- Needs a step first: none.
+
+### U1-11 `outcome` of the guarded delete answer
+- Kind: unsure
+- What / which older thing it serves: no older build that I could find.
+- Places: `src/core/contract/guarded-delete-contract.ts:28`, `src/features/item/http/guarded-delete-route.ts` (`c.json({ outcome: ... }, 200)`), `web/src/store/delete-api.ts:46`.
+- Proof: The web app, the only caller, parses the body and ignores the value: `deleted` and `gone` both become `gone`. The parse may be wanted as a check that the 200 came from the Instance and not from a proxy's page.
+- Needs a step first: none.
+
+### U1-12 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: the installed bot script, which still calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places: `src/http/app.ts:15-23` (`servedPath` becomes `getPath`), `bot/scripts/threadsift.sh:31-37`, the exception in `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: The three keys are the addresses before `/api/v1`. The web app, the Extension and the API skill use `/api/v1`. Only the script needs the old ones, and the roadmap plans the move.
+- Needs a step first: release a bot script that calls `/api/v1`, and have the owner's Bot report that version.
+
+### U1-13 `kindForBot` and the kind `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which knows `proposals` and not `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, `src/features/ai/core/bot-task-send.ts:10,62`, `src/features/ai/core/ai-task-read.ts:7,38`, `test/bot-kinds-apply.test.ts:38`, `bot/skills/threadsift/SKILL.md` (the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` in the task list), `roadmap.md:27`.
+- Proof: It renames one current kind for the wire and does nothing else. No writer makes any of the four kinds.
+- Needs a step first: a bot release whose skill knows `tidy`, saved in the owner's Bot.
+
+## Looked old but stays
+- `excerpt` of a listed Item: read through `src/core/contract/cover-text.ts:26`, not in `web/src` itself.
+- `leftOut` of `BACKUP_TABLES`: read only by tests, which use it to prove that each column is exported or left out on purpose. Only the entry `reading_progress` goes (U1-2).
+- `omitted` in `src/features/digest/core/digest-prompt.ts:20`: goes to the log through `...prompt.counts` (`digest-kind.ts:70`).
+- `countedPosts`, `countedUsers`, `xPosts`, `category`, `rebuilds`: log fields.
+- `leadsTo`, `claimed` and `typedUrl` in `waiting-rows.ts`: read inside SQL through `json_extract`.
+- `null` in `LinkClaim.claimed`: a new try has no day start, and `dueTries` gives a real one.
+- `tool_mode`, `apply_patch_tool_type`, `shell_type`, `experimental_supported_tools` in `codex-protocol.ts`: written back into the model catalog that Codex reads, to take its tools away.
+- `polls`, `places`, `topics`, `calls` in `x-api-posts.ts`: make the strict schema accept what X can send.
+- `code` of a batch result and `field` with a link index: part of the fixed API; the description in `batch-routes.ts` explains both.
+- `taskId` in a task read: the bot script checks it (`shaped`) and its skill names it.
+- `library` and `counts` of `GET /api/v1/items`, and `items` of a correction: the API skill uses `library` and the revisions; `counts` has its own roadmap line.
+- `bookmark_window` and `/api/imports/x-bookmarks-marker`: the bot's current sync.
+- `web/src/base/module-unavailable.ts`: a code chunk can also fail to load because of the network.
+
+## Covered
+- Method: TypeScript 7.1.2 compiler API over `tsconfig.json` and `extension/tsconfig.json` in a throwaway copy. It took every interface and type member, class property and object literal property in `src`, `web/src`, `extension` and `tools` (20,966), and every read through property access, literal index, destructuring and `in`. It linked values to the types they flow into, so a read of the type counts for the value.
+- 3,849 had no product reader that the compiler sees: 217 type members and 3,632 literal properties. Zod fields and Drizzle selects are among the literals. I read both lists by name.
+- Settled one by one: all type members; the contract fields that neither the web app nor the Extension reads; every wire field that only tests read; the stored contexts of AI tasks; columns with at most one reference outside the schema.
+- Settled as groups by their kind, not one by one: SQL cells in `values`, `set` and `select`; route and OpenAPI definitions; HTTP headers; log fields; text tables looked up by a code; lint and write-check rule tables; seed data and command options in `tools`.
+- 951 more properties count as read only because they flow into a type of a package (Drizzle, React, Hono, Node). I did not go through those.
+- `bot/` holds no TypeScript. I read `threadsift.sh` in full and its skill in part (the rules, the script words, and searches for task fields).
+- Partial: a property that one unrelated reader of a shared type keeps alive counts as read, so an unread value behind a widely used type can be missing here. Columns are only checked for readers; Q1 and Q5 cover their values.
+- No search failed for good. `pnpm exec` refused to run in the copy, so I called the compiler directly. I ran no test and changed no product code. One `find` for another TypeScript went over the whole disk by mistake; it listed path names only and has ended.

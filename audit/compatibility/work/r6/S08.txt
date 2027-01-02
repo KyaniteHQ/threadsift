@@ -1,0 +1,130 @@
+### S08-1 Restore through the last pre-conversion image
+- Kind: removal
+- Drop the three sentences from “The last build” through “the same Worker” prescribing a pinned image or Worker and a second deployment for pre-change Digest zips.
+- Places: `docs/guides/self-hosting.md:167` (Bring a copy back)
+- Proof: Commit `71e9f1fc` introduced this bridge. Today's Export records its migration at `src/features/backup/core/export-format.ts:200`, Restore rejects a mismatch at `src/features/backup/core/restore-check.ts:52`, and the one-time conversion belongs to `migrations/0002_one_digest.sql:105`. Keep the empty-library and bucket precautions.
+- Needs a step first: Inventory old zips the owner still needs, recover them separately using the matching build and conversion chain while available, and verify replacement backups against the new baseline. Preserve originals until verified.
+
+### S08-2 Generic restore-before-update advice
+- Kind: removal, my choice
+- Drop “so note which version you run, and restore first and update afterwards” while keeping the matching-database requirement.
+- Places: `docs/guides/self-hosting.md:167`
+- Proof: This assumes a future build will convert a database restored by an earlier one (`docs/architecture/export-backup-and-restore.md:36`). The mismatch checks still reject incompatible zips. Removing this advice loses a recovery procedure for releases that do provide an upgrade chain.
+- Needs a step first: As in S08-1, retain a verified recovery path for every needed copy before retiring that chain.
+
+### S08-3 Immediate Daily copy on a layout change
+- Kind: removal, my choice
+- Remove the final sentence promising a new copy immediately on a database update if retiring the cross-build scheduling rule.
+- Places: `docs/guides/self-hosting.md:146`
+- Proof: The layout hash includes migration, format and tables (`src/features/backup/core/export-format.ts:137`). A prior layout cannot suppress a run at `src/features/backup/core/daily-copy.ts:69-81`. Losing this trigger can leave no compatible automatic backup until the next regular copy. Keep same-build invalidation after Restore, bucket changes and refusals of incompatible copies (`docs/architecture/export-backup-and-restore.md:26-32`).
+- Needs a step first: Settle active copies before switching builds and make and verify a fresh copy at cutover.
+
+### S08-4 Tests that resume already final X verdicts
+- Kind: removal
+- Replace the fully judged and root-rejected database seeds with partial progress plus a controlled last X response. Keep publication, Digest, dropped reply, refresh, retry, fewer-replies and Paste cancellation checks.
+- Places: `test/x-verify-job.test.ts:61-64,85-87,111-113,134,147-150` (storedForVerification). Use partial state too for the stale write simulation at line 221, which must still fail to update.
+- Proof: Intake validates distinct root and reply IDs (`src/features/x/core/x-thread.ts:25-33,138`) and seeds only rejected replies (`src/features/x/core/x-verify-store.ts:43`, `src/features/x/core/x-verify-state.ts:85-89`). Only an asking result reaches savedProgress, even on retry (`src/features/x/core/x-verify-job.ts:29-47`). A crash before completion leaves the previous partial input. Thus the terminal alternatives on **reread** at lines 66-70 and `src/features/x/core/x-verify-publish.ts:37-42` have no current writer. Keep terminal handling after a real slice, missing/corrupt input safeguards and the replacement race.
+- Needs a step first: Finish pending verifications on the prior build or inspect and settle any stored terminal verdicts before removing resume paths.
+
+### S08-5 Pending list exposed solely for a test
+- Kind: removal
+- Remove the pending array from the asking result and test the actual request selection with sliceOf.
+- Places: `test/x-verify.test.ts:43-52`, `src/features/x/core/x-verify-state.ts:14,95-97`
+- Proof: Only this test reads progress.pending. Both production callers branch on kind (`src/features/x/core/x-verify-job.ts:37,68`, `src/features/x/core/x-verify-publish.ts:40`). The request queue independently uses sliceOf at `src/features/x/core/x-verify.ts:186`. Preserve the check that unjudged replies are selected and the root goes first.
+- Needs a step first: none
+
+### S08-6 Removed X fixture variations
+- Kind: removal
+- Remove the reply text override and the nullable reported-count override. Keep the constant reply text and use replies.length.
+- Places: `test/x-verify.test.ts:14-18,24,31`
+- Proof: Commit `28bc8046` removed the cases supplying custom text and a different reported count. Both remaining thread constructions and all reply calls at lines 38 and 81-88 omit those arguments. Real X counts can still be null.
+- Needs a step first: none
+
+### S08-7 Removed unresolved band link case
+- Kind: removal
+- Remove BAND's resolved override and pass BAND_RESOLVED directly.
+- Places: `test/x-oembed-fixtures.ts:99-100`
+- Proof: Commit `28bc8046` removed BAND(BAND_TEXT, NOTHING_RESOLVED). Every remaining BAND call supplies just text (`test/x-oembed-rules.test.ts:32,128-129`). Keep verdict's own resolution parameter, still used at line 33.
+- Needs a step first: none
+
+### S08-8 Unreachable fallback after Verify succeeds
+- Kind: removal
+- Remove the second kind check and null alternative when reading the verified title.
+- Places: `test/grok-bot-provider-verify.test.ts:43-44`
+- Proof: Strict equality already throws unless kind is done. Use a narrowing assertion for done and retain the title comparison, which protects the data rendered by `web/src/settings/AiOutcome.tsx:9`.
+- Needs a step first: none
+
+### S08-9 Unreachable missing claim diagnostic
+- Kind: removal
+- Remove the second failure path for a null claim in claimedAgain.
+- Places: `test/grok-bot-provider-walk.ts:25-31`
+- Proof: claimNextDue returns a row or null (`src/core/compose/jobs.ts:20`). Null yields undefined at line 27 and fails against the previously claimed job's numeric ID before line 29 can report it. Narrow non-null first and compare IDs directly.
+- Needs a step first: none
+
+### S08-10 Duplicate oEmbed fixture refusal
+- Kind: removal
+- Remove the second non-post throw in postOf.
+- Places: `test/x-oembed-fixtures.ts:20-24`
+- Proof: The strict kind assertion already fails with the fixture name on every non-post. A single narrowing assertion preserves the failure and the typed post.
+- Needs a step first: none
+
+### S08-11 Dead verification test alternatives
+- Kind: removal
+- Remove the null arm after asserting asking and the early return after asserting ready.
+- Places: `test/x-verify.test.ts:47-48,63-65`
+- Proof: Both operate on the same plain result of progressOf with no intervening mutation. The preceding assertions throw on those alternatives. Keep narrowing assertions and the subsequent checks, moving the selection check as in S08-5.
+- Needs a step first: none
+
+### S08-12 Empty reply ID fallback
+- Kind: removal
+- Remove the empty-string verdict key fallback for the first reply.
+- Places: `test/x-verify-job.test.ts:58-62`
+- Proof: valueOf parses authored (`test/x-verify-stored-fixtures.ts:13`), whose first reply is unconditional (`test/x-thread-fixtures.ts:44-48`). Its ID must be positive digits (`src/core/contract/x-wire.ts:11-14,73-75`). Assert presence before using first.id or remove the seed with S08-4.
+- Needs a step first: none
+
+## Looked old but stays
+- `docs/guides/self-hosting.md:179,234,242` Dashboard conflicts, explicitly named resources and a missing workflow can affect fresh installs. See `README.md:105`, `cloudflare.config.ts:20-21` and commit `3454599e` recording a button-created copy with no workflows.
+- `docs/guides/providers.md:24,58,60,86,118-122` Installed third-party CLIs and npm vary independently of the Instance build.
+- `smoke/x-live-flow.ts:116-127,154` The X check can run alone or after setup (`smoke/live.spec.ts:24,58,161`). Intake is the current task endpoint (`src/core/contract/grok-bot-contract.ts:18`), outside the three aliases at `src/http/app.ts:15-17`.
+- `test/x-settings.test.ts:27-59` Previous limits protect two current screens from overwriting one another.
+- `test/x-oembed-rules.test.ts:41,86`, `test/x-oembed-cut.test.ts:25` and `test/x-oembed.test.ts:9` X supplies varying handles, links, truncation, languages and error bodies. Recipient omission differs for author replies (`src/features/x/core/x-verify-state.ts:48-54`).
+- `test/comment-view.test.ts:142,157` Missing parents and a Digest from an earlier generation can occur on a current Paste or refresh (`src/features/x/core/x-thread.ts:97-101`, `src/features/item/core/thread-generation.ts:19-32`, `src/features/item/core/item-detail.ts:55-57`).
+- `test/backup-tables.test.ts:72-73,94-106` The manifest checks migration identity and carries counters. Optional Item cells represent current unfinished work and captured pages (`src/features/backup/core/export-record-line.ts:30-55`).
+- `extension/lib/newest-request.ts:3,20` and `extension/lib/one-at-a-time.ts:3` Current overlapping saves, settings loads and access reconciliation need ordering (`extension/lib/save-port.ts:30`, `extension/entrypoints/options/settings-section.ts:215,282-287`, `extension/lib/change.ts:55`, `extension/entrypoints/background.ts:12-15`).
+
+## Files
+- read `~/.cache/threadsift-compat/src/test/grok-bot-provider-verify.test.ts`
+- read `~/.cache/threadsift-compat/src/test/grok-bot-provider-walk.ts`
+- read `~/.cache/threadsift-compat/src/docs/guides/providers.md`
+- read `~/.cache/threadsift-compat/src/docs/guides/self-hosting.md`
+- read `~/.cache/threadsift-compat/src/smoke/live-reads.ts`
+- read `~/.cache/threadsift-compat/src/smoke/x-live-flow.ts`
+- read `~/.cache/threadsift-compat/src/smoke/x-live-thread.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/x-oembed-rules.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-oembed.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/arabic.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/japanese-line-breaks.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/link-and-hashtags.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-bare.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-link.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-media.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-two-links.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-whole-links.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/reply-long-whole.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/reply-media-and-text.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/reply-media-only.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/reply-short.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/status-403.json`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/status-404.html`
+- read `~/.cache/threadsift-compat/src/test/x-settings.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-verify-job.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-verify.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-intake-refused.test.ts`
+- read `~/.cache/threadsift-compat/src/test/digest-after-fetch.test.ts`
+- read `~/.cache/threadsift-compat/src/test/comment-view.test.ts`
+- read `~/.cache/threadsift-compat/src/test/reader-thread-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/backup-tables.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-oembed-cut.test.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/newest-request.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/one-at-a-time.ts`

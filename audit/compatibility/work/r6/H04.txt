@@ -1,0 +1,148 @@
+### H04-1 Bot addresses before API v1
+- Kind: removal
+- The server rewrites /api/items, /api/items/batch and /api/topics for the installed Bot. Its bundled script still calls those addresses.
+- Places: `src/http/app.ts:15` BOT_ADDRESSES and :19,27 servedPath, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31`–37, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`.
+- Proof: fc8e5564 moved agent operations to the prefix in `src/http/served-document.ts:7`. The three rewrites reach those same handlers. Switch check, search, save, topics and bookmark sends together. Unmatched requests can take the ordinary missing-route path at `src/http/app.ts:48`. Leave distinct status, import and AI endpoints alone.
+- Needs a step first: Pause Bot runs, drain outstanding calls and install the new checksummed script and matching skill everywhere before removing the aliases. An old script would lose these operations.
+
+### H04-2 Standing exception for Bot addresses
+- Kind: removal
+- The agent and architecture rules expressly preserve the old addresses.
+- Places: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: The exception names the bridge in H04-1. Retire that exception and the corresponding roadmap clause when the callers move. Preserve the general rule against compatibility and current permission-error behavior.
+- Needs a step first: H04-1.
+
+### H04-3 Tidy sent as proposals
+- Kind: removal
+- kindForBot substitutes the old proposals task name on both delivery and subsequent reads.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `bot/skills/threadsift/SKILL.md:61`, `test/bot-kinds-apply.test.ts:34` and :38, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+- Proof: d33f7b97 and `src/core/compose/bot-kinds.ts:10` establish tidy as the actual work kind. Only the Bot vocabulary requires this translation. Change the dispatch word, both wire expectations and the explanatory text together.
+- Needs a step first: Pause dispatch and settle pending tasks. Update all installed skills and release pins in lockstep with both server paths or the skill can reject the new kind.
+
+### H04-4 Three retired Bot kinds
+- Kind: removal
+- The skill still dispatches topic_overview, topic_proposals and disagreement_proposals.
+- Places: `bot/skills/threadsift/SKILL.md:61`.
+- Proof: Compare 45c71e6c with the retirement in `migrations/0002_one_digest.sql:97` and the registry at `src/core/compose/bot-kinds.ts:10`. No current producer issues these tasks. Keep the unsupported-kind instruction at line 62.
+- Needs a step first: Settle old tasks and refresh the installed skill and release checksums.
+
+### H04-5 Closed proposal fixture
+- Kind: removal
+- A route test forces topic_proposals into a closed task and supplies the old merges answer.
+- Places: `test/bot-task-route.test.ts:128`–139.
+- Proof: Both `src/features/ai/core/ai-task-read.ts:30` and `src/features/ai/core/bot-answer.ts:42` handle closure before kind-specific work. Use a current kind and answer to retain the closed-read and late-answer checks alongside line 101. Keep unknown-input rejection.
+- Needs a step first: none.
+
+### H04-6 Summary in the X intake example
+- Kind: removal
+- The Bot example still tells the model to supply a digest summary.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44`, `roadmap.md:27`.
+- Proof: `src/core/contract/x-intake-contract.ts:31` uses SuppliedDigestSchema at `src/core/contract/digest-schema.ts:27`, which drops this key before `src/features/x/core/x-intake-answer.ts:84` uses the digest. The example check compares normalized data. See the summary retirement in `migrations/0002_one_digest.sql:103`, :204 and :208. Keep optional digest submission and general validation.
+- Needs a step first: Refresh the checksummed Bot release and installed example. No stored conversion for the example.
+
+### H04-7 Old digest rules in the library fixture
+- Kind: removal
+- Remove the synthetic summary key and the framing about older rules.
+- Places: `test/library.test.ts:134` and :138.
+- Proof: The current fit operation in `src/features/digest/core/fitted-digest.ts:50` has no summary consumer. A long point, five points and excess tags can still come from outside input. Retain those boundary cases including the 201-character value.
+- Needs a step first: none.
+
+### H04-8 Bot post with no quoted field
+- Kind: removal
+- XBotThreadSchema fills in an absent quoted array for earlier Bot answers.
+- Places: `src/core/contract/x-wire.ts:125`, `test/x-thread-fixtures.ts:32`, `bot/skills/threadsift/SKILL.md:73`.
+- Proof: 80193886 explicitly accommodated old answers. After 9b0f384e the skill specifies an empty array even for no quotes. Stored posts already require the field at `src/core/contract/x-wire.ts:96`. Require it at the Bot boundary before `src/features/x/core/x-intake-answer.ts:68` and `src/features/x/core/x-thread.ts:219`. Missing fields can follow normal invalid-answer rejection. Separate Bot fixtures from permissive Paste inputs.
+- Needs a step first: Update installed skills and finish or cancel outstanding old intake calls.
+
+### H04-9 Missing Instance URL during Bot update
+- Kind: unsure
+- The update guide asks for the remembered Instance address if missing.
+- Places: `bot/update.md:3`, `bot/setup.md:20`, `bot/skills/threadsift/SKILL.md:129`–134.
+- Proof: 4cd508a7 addressed upgrades from bot-v5. Setup now records the address after checking it. Memory loss during normal use still requires a safe repair path. I could not establish whether the update itself also needs to repair lost memory proactively.
+- Needs a step first: Verify installed address memory and whether an update can proceed safely without it. Preserve same-address checks and repair during save.
+
+### H04-10 Repeated search for stranded Bot digests
+- Kind: unsure
+- The grokBotChosen sweep looks for up to 20 old eligible items on each pass after a provider rollback.
+- Places: `src/core/digest-state/digest-sweep.ts:16` and :60, `test/digest-state.test.ts:79`.
+- Proof: 7b1f9810 describes rollback from the old use_as_provider setting. The test constructs settings and rows without opening jobs. Today's writes open work at `src/core/digest-state/digest-opening.ts:61` and :72. Requeue paths include `src/features/ai/core/ai-settings.ts:112`, `src/features/ai/core/grok-bot-settings.ts:140` and `src/features/backup/core/restore-finish.ts:20`. I could not rule out a current race, particularly X withdrawal. Keep task expiry, tidying and retries for failed daily work.
+- Needs a step first: Exclude current paths leaving eligible rows without a digest, marker or job, then inspect and repair such rows once on every Instance.
+
+### H04-11 Omitted daily budget in owner requests
+- Kind: unsure
+- The owner token endpoint accepts omission for older tabs and assigns 200.
+- Places: `src/core/contract/access-wire.ts:86` CreateTokenRequestSchema, `src/features/access/http/access-contract.ts:191`, `test/agent-token.ts:12`–16.
+- Proof: c7e750ab explains the old tab. `web/src/data/access-api.ts:146` and `tools/extension-save-target.ts:142` supply a number or null. I could not establish whether omission is independently supported for direct owner requests. Preserve explicit unlimited null and the internal default at `src/features/access/core/tokens.ts:75` used by `src/features/ai/core/bot-install.ts:83`.
+- Needs a step first: Settle the owner request contract and refresh tabs and callers. If required, use normal request validation for omission.
+
+### H04-12 Historical migration chain and upgrade tests
+- Kind: removal
+- Replace 0000_library through 0008_highlight_note and corresponding metadata with one current baseline. Retire tests and fixtures that only reconstruct intermediate releases.
+- Places: `migrations/meta/_journal.json:5`–67, `migrations/0002_one_digest.sql:3`, :9–11, :97–103, :109–145, :149–177 and :204–208, `migrations/0007_agent_change.sql:3`, `test/migration-fixtures.ts:17`, `test/one-digest-migration.test.ts:30` and the tidy, change-scope and highlight-note migration tests.
+- Proof: d912940c superseded the original numbered history. Even its successor chain still replaces running Exports, resets waits including reddit-limit, retires weekly and proposal work, Pins, Reddit connection and OpenRouter state, clears Reddit content, strips summaries and invalidates Exports again. Fresh storage needs only the resulting schema and current initial values. Keep fresh-install checks, both runners at `src/targets/node/database.ts:50` and `src/targets/worker/migrate.ts:65`, and mismatch refusals.
+- Needs a step first: Obtain the owner's go-ahead per `roadmap.md:7`. Back up every library, settle Export, Daily copy and Restore runs, stop writers and queue consumers, inspect actual versions and convert offline preserving real content. Align migration records including d1_migrations and counters, then verify both fresh installs and a new Export and Restore before retiring recovery copies or old tooling.
+
+### H04-13 Ready Export with one file
+- Kind: removal
+- READY_DETAIL has singular copy for a finished one-file archive.
+- Places: `web/src/settings/export-text.ts:50` and :115, `web/src/settings/ExportForm.tsx:43`.
+- Proof: Topics and tags alone supply two streams at `src/features/backup/core/export-records.ts:17` and :42. Even empty tables get files at `src/features/backup/core/export-record-files.ts:68`. Completion follows those streams at `src/features/backup/core/export-slice.ts:238`–242 and ZIP counts accumulate at `src/features/backup/core/export-zip.ts:27`. Keep singular progress copy for unfinished runs.
+- Needs a step first: none.
+
+### H04-14 Missing byte unit
+- Kind: removal
+- The size formatter substitutes B for an out-of-range unit.
+- Places: `web/src/settings/export-text.ts:96`.
+- Proof: The private scaling loop at lines 83–99 starts at index zero and increments only below the last index of a dense tuple. No byte count can produce a missing entry.
+- Needs a step first: none.
+
+### H04-15 Zero-file table invented at manifest time
+- Kind: removal
+- manifestFile substitutes zero files and rows for a missing final table tally.
+- Places: `src/features/backup/core/export-format.ts:186`.
+- Proof: `src/features/backup/core/export-record-files.ts:67`–74 records even an empty table and `src/features/backup/core/export-slice.ts:238`–242 accounts for all table streams before changes. A missing final count indicates incompatible or broken progress. Refuse it instead of emitting invented counts. Keep initialization before the first page.
+- Needs a step first: Finish or cancel outstanding Exports before switching layouts.
+
+### H04-16 Export manifest with null migration
+- Kind: removal
+- The writer allows an absent migration name and emits null.
+- Places: `src/features/backup/core/export-format.ts:37`, :161, :164 and :200.
+- Proof: The outer single-row query returns a row even for an empty ledger. A successfully initialized Instance has a recorded migration from the runner. Restore refuses the null result at `src/features/backup/core/restore-check.ts:24` and :52. Fail Export on an invalid ledger and keep Restore's rejection.
+- Needs a step first: Verify ledger entries on converted Instances.
+
+### H04-17 Restore with an old release and update
+- Kind: removal
+- Two messages advise restoring the zip with the creating release and then updating that Instance.
+- Places: `web/src/settings/restore-text.ts:106` and :133 OTHER_RELEASE_HELD.
+- Proof: A baseline replacement like d912940c does not supply a continuous upgrade path from arbitrary archive releases. H04-12 retires the remaining intermediate paths. Drop only the upgrade advice. Keep incompatibility reporting, the held-state warning and cancellation directions.
+- Needs a step first: Recover and convert any archives the owner needs before retiring the matching builds.
+
+### H04-18 Empty substitute for a refused Export row
+- Kind: removal
+- refusedRecord receives an empty object if the corresponding source row is missing.
+- Places: `src/features/backup/core/export-record-files.ts:43`.
+- Proof: The code maps the same rows to lines and uses the line index to recover its row without an intervening mutation. A missing slot cannot produce a mapped line. Keep the refusal itself for oversized records.
+- Needs a step first: none.
+
+### H04-19 Missing X settings snapshot
+- Kind: removal
+- changedSinceNow substitutes null for a missing row or settings value.
+- Places: `src/features/x/core/x-reader.ts:51`–56 READER_SETTINGS and changedSinceNow.
+- Proof: The outer query selects from a single constant row. Missing settings produce null elements inside json_array, which still returns an array string. A query error propagates. Keep the comparison that detects concurrent settings changes.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- `bot/scripts/threadsift.sh:47` and :57–60 distinguish missing read or delete permission from a report refusal. Current tokens can still get a 403.
+- `tools/bot-release.sh:18` and :33 and `bot/scripts/threadsift.sh:25` support separate checksum verification during bootstrap and ordinary updates.
+- `src/core/contract/x-wire.ts:134` still serves Paste clients whose instructions at `src/features/paste/http/save-route-text.ts:9` omit quoted. Image defaults at :44 and :48 also serve current skill inputs.
+- `src/features/x/core/x-verify-job.ts:59`, `src/features/x/core/x-verify-publish.ts:25` and `web/src/paste/paste-card.ts:106` handle unreadable content and warnings even on successful reads.
+- `src/core/contract/comment-view.ts:222` and :246 distinguish comments received, retained and visible with highlighting. `web/src/reader/reader-sections.ts:84` uses the distinction.
+- `src/core/contract/x-intake-contract.ts:31` permits intake without a digest when the Bot cannot supply one.
+- `src/features/backup/core/restore-check.ts:24` and :52 protect current libraries from incompatible archives even after rebasing.
+
+## Covered
+
+Read all 53 full H04 commit messages from b52a85df through 91dd3a8f, 13–15 November 2026. Scanned zero-context diffs for all 53 and checked historical leads against d87f10a4efd9d31225bddd3fbb5e70bf36aca144 across server, both targets, web, Extension, Bot, contracts, migrations, tests, smoke checks, tools and guidance. Traced API and token changes, Bot releases and task dispatch, provider and digest transitions, X intake and verification, reader and comment changes, Export, Restore and deployment.
+
+The supplementary removed-name scan checked 92 distinctive names absent from additions in the slice. The 19 word matches were reused or unrelated. That scan excluded lockfiles, SVG, JSON, snapshots, changelogs and excluded audit paths. It was not a manual reading of every diff line. Repeated clipped message reads in smaller batches and narrowed broad searches and stale globs to existing paths. Later cleanups included 666c506a for optional X fields, duplicate comment data, permissive scopes and failedRuns, d912940c for the old Export checkpoint and c8dedb30 for the CLI. No tests or live data checks. H04-9 through H04-11 remain unresolved.

@@ -1,0 +1,86 @@
+# Share Y36
+
+### Y36-1 Daily copy refuses to run while the database is newer than the build
+- Kind: removal
+- What / which older thing it serves: deploy overlap. `DATABASE_IS_OF_THIS_BUILD` compares the newest applied migration with the newest one the running build contains, so that an older Worker isolate, a second older container or a rolled-back build starts no Daily copy and counts none as good after a newer build has migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`); uses `src/features/backup/core/daily-copy.ts` (`dueCondition`, first condition) and `src/features/backup/core/copy-upload.ts:48` (last condition of `holds`); test `test/daily-copy-races.test.ts` "is not counted as good, and starts no other, by a build that is older than the database".
+- Proof: each target applies all migrations of its own build before it does any work (`src/targets/worker/handlers.ts:32` with `src/targets/worker/migrate.ts`, `src/targets/node/database.ts:50-70`). With one build, `max(name)` in `d1_migrations` therefore always equals `NEWEST_MIGRATION`, and the condition is always true. Only a second, newer build makes it false; the test has to insert `9999_next.sql` by hand. Came with the Daily copy in 51d299ff.
+- Keep: the rest of `holds` in `copy-upload.ts` (run is `ready`, copy is `open`) and its `rebuild`, because a Restore or a second attempt can change the run during the upload. Keep `NEWEST_APPLIED`, which `migrationRead` uses for the manifest and for the refusal of a foreign zip. Keep `NEWEST_MIGRATION` only while Y36-2 stays (and for the use in `test/daily-copy.test.ts:40`).
+- Lost: in the minutes of an update, the old build could store a copy whose manifest names the new migration but whose records have the old columns. Restore refuses that zip. The owner stops the Instance first, or relies on the next copy.
+- Needs a step first: none
+
+### Y36-2 The layout hash of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and all backup columns. It makes a copy of the build before an update not count as today's copy, and makes a build give up a copy that another build began.
+- Places: `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`) and `:35` (second half of `current` in `runWithCopyCheck`); `src/features/backup/core/export-format.ts` (`buildLayout`); `src/features/backup/core/daily-copy.ts` (`dueCondition` compares `copyLayout`; `startDueCopy` writes it); `src/core/export-runs/export-state.ts:75`; `src/core/schema/export-tables.ts:22,44`; tests `test/daily-copy.test.ts:97` ("of the build before") and `test/daily-copy-races.test.ts` "is not finished by another build than the one that started it"; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: within one build `currentLayout` is a constant, so every row holds either that constant or `""`. The constant carries no information; a value of another build is the only thing that the hash tells apart. Both tests must write a made-up value to reach it.
+- Keep: the distinction "this copy holds the library from before a Restore". `copiesNoLongerCurrent` (`export-state.ts:112-117`, called at the start of a Restore) writes `""`; `daily-copy-status.ts:44` and `dueCondition` read it. A plain flag is enough. Keep also the bucket test (`inBucket`) in `runWithCopyCheck`: the owner can change the bucket while a copy runs.
+- Lost: after an update that changes the layout, the first copy that the new build can restore comes up to a day later instead of at once. An update in the middle of a copy can finish a zip with parts of two builds.
+- Needs a step first: none, if the column stays with another meaning. If it becomes a flag, the existing `exports` rows need the one-time conversion: `""` is "other library", any other value is "current".
+
+### Y36-3 `partBytes` in the Restore answers and the second way to count parts
+- Kind: removal
+- What / which older thing it serves: a part size that could differ per Restore run. The column `part_bytes` that stored it went in d912940c (#1400); since then the server always sends the constant `RESTORE_PART_BYTES`. The field can differ from the page's own constant only when page and server are of different builds.
+- Places: `web/src/settings/restore-upload.ts:31,42,58` (`Target.partBytes`), `:79,85` (`partsOf(file.size, partBytes)`), `:111-113` (cut); `src/core/contract/restore-contract.ts:245` (status `uploading`), `:281` (`StartedRestoreSchema`), `:283` (second parameter of `partsOf`); `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/http/restore-routes.ts:63,183` and `restore-route-text.ts:93` (texts); `test/restore-fixtures.ts:37-43`, `test/restore-upload.test.ts:66-77`.
+- Proof: the page already counts the parts with its own constant before it asks (`restore-upload.ts:69`, default of `partsOf`), and the server refuses any other count (`src/features/backup/core/restore-upload.ts:26`). So a page with another constant fails on `wrong-parts` before it ever reads `partBytes`, and for a page that passes, `partsOf(file.size, partBytes)` repeats the count it just sent. The page can cut with the constant it imports. The commit that removed the column kept the field "because the browser cuts the zip with it", which the constant does as well.
+- Keep: `parts`, `received` and `bytes` of the status, which resuming an upload needs, and the 413 and length checks on the server. The route text should name the size as a number, because a caller without the page reads it there.
+- Needs a step first: none (an upload that is open during the update has the same part size; a stale tab must be reloaded)
+
+## Looked old but stays
+- `src/core/contract/x-verdict.ts:5-11,39` `verified-without-recipients`, `tail-unverified-without-recipients`, `no-photos:`: an odd encoding, but today's check writes each form (`src/features/x/core/x-verify.ts:166-175`) and `joinedPost` reads each between two slices of the same check.
+- `src/features/backup/core/daily-copy-rules.ts:20` `inBucket`: separates copies after the owner changes the bucket or endpoint, a current setting.
+- `src/core/contract/x-api-contract.ts:71-73` `previous` in `XApiLimitsWriteSchema`: detects that a second tab changed the limits.
+- `src/core/contract/x-api-contract.ts:102` slices `old` and `recent`: today's retry after a check that X ended or that timed out (`x-check-slice.ts:12-28`).
+- `src/core/contract/x-api-contract.ts:98` row state `claimed`: the scheduled check is claimed before its job at X exists.
+- `web/src/settings/restore-upload.ts:49` answer `unknown`: an upload that another browser began.
+- `web/src/settings/restore-upload.ts:43` comparison of `database`: a tab that still shows another library.
+- `src/http/served-document.ts:122-128` removal of regex flags: the installed `zod-to-openapi` 9.1.0 writes `pattern.toString()`, flags included.
+- `src/http/served-document.ts:7` `/api/v1`: the current address of the API for agents.
+- `src/features/paste/core/save-link.ts` alias, waiting-link and overtaken branches: short links, links that do not open and races between two saves of today's build.
+- `src/features/x/core/x-api-map.ts` and `x-api-usage.ts` optional fields and `??`: X's own answers vary.
+- `test/record-lines.test.ts:36` "may leave out an optional one": `open_work` and the two `pending_page` fields are written only for an Item with open work.
+- `test/check-automation.test.ts:78-125` migration before the build: the live deploy still runs `cf d1 migrations apply` after its build (`tools/live-deploy.sh:53-54`). The Worker also migrates itself; the step stays for the rollback of a failed deploy (`docs/architecture/decisions-and-evidence.md`, "Worker migrations"). If that step goes, `earlyMigrations` and these tests go with it.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/check-automation.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/loaded.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-reading.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsList.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/zod-reasons.ts: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/WebhookForm.tsx: read
+- ~/.cache/threadsift-compat/src/src/http/session-cookie.ts: read
+- ~/.cache/threadsift-compat/src/test/library-change-triggers.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/Library.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Masthead.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BudgetEdit.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-map.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app.css: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Alert.tsx: read
+- ~/.cache/threadsift-compat/src/test/item-note-format.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-api-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-visits.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-rules.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/options/index.html: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/database.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/copy-destination.ts: read
+- ~/.cache/threadsift-compat/src/src/http/served-document.ts: read
+- ~/.cache/threadsift-compat/src/smoke/x-live-flow.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Unreachable.tsx: read
+- ~/.cache/threadsift-compat/src/test/related-items.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/save-route.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-links-dropped.ts: read
+- ~/.cache/threadsift-compat/src/test/ai-task-read-http.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-digest-cells.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/LibraryProviders.tsx: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/capture.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsMain.tsx: read
+- ~/.cache/threadsift-compat/src/smoke/passkey-flow.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-upload.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/PasskeyRemoval.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Countdown.tsx: read
+- ~/.cache/threadsift-compat/src/test/record-lines.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-verdict.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderNotices.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/repositories.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/save-link.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-usage.ts: read

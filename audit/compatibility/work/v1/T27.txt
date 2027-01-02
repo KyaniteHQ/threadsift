@@ -1,0 +1,170 @@
+# T27 deleted prototype, checks and lint
+
+All tests below ran in a throwaway copy of d87f10a4. With the removals of T27-1 to T27-10 applied there (the document edits of T27-1 not included), the full lint, `check:writes`, `check:stored-state` and `check:automation` pass, and so do the affected test files (`check-writes`, `check-writes-guards`, `stored-state-rules`: 137 tests; `dev-server-files`: 1 test). `check:doc-refs` then fails only on `AGENTS.md:88`, which T27-1 changes. The formatter needs one run over `vite.web.config.ts`, because the shorter list fits on one line.
+
+### T27-1 Rules and guards for the data files of the deleted design prototype
+- Verdict: delete after a step
+- Merged from: S42-4, S46-6, S61-10, S62-3, S63-3, D1-12, H1-17, H5-17
+- What it is, and which older thing it serves: `design/prototype/` was a static mockup from before the web app. It loaded `data.json` and `img/`, which held the owner's real saves and were never in Git. The mockup is gone; the rules that keep its two data paths out of Git, out of the image and off the dev server stayed.
+- Places:
+  - `.gitignore:1-2`: delete both lines
+  - `.dockerignore:3` (`design/prototype`): delete
+  - `vite.web.config.ts:21-22` (two entries of `PRIVATE_FILES`): delete, then run the formatter on the file
+  - `test/dev-server-files.test.ts:18` (entry of `PRIVATE`): delete
+  - `AGENTS.md:88`, first sentence: replace with "The owner's saves and all fetched content stay out of git." The rest of the paragraph stays.
+  - `AGENTS.md:56`: delete only ", and its `live` mode never edits the prototype's data files" and join the sentence that is left
+  - `docs/architecture/development-environment.md:65`: "the private docs, the prototype's data and `.env` files" becomes "the private docs, saved data and `.env` files"
+- Proof: `git ls-files design` lists only `design/system/`. A search for `prototype` over the whole repository finds only these places and JavaScript prototypes, so nothing creates or reads the paths. c26d4c76 (2026-11-04) brought the mockup; d320395e (2026-12-24, #1160) deleted its tracked files.
+- What you tried to save it: Does the `Containerfile` need the ignore line? No. It copies named folders, and only `design/system` of `design/`; `check:automation` passes without the line. Does the UI notes server need it? It uses the same `vite.web.config.ts`, and nothing can write these files today. The only thing that can still need the rules is an old copy of the files on the owner's disk, and that is the step below.
+- Must keep working, and how to check it: the dev server refuses `.env`, `.dev.vars*`, `.data`, `.cloudflare` and `docs/private` (`node_modules/.bin/vitest run test/dev-server-files.test.ts`). `check:automation` and `check:doc-refs` pass.
+- Step first: delete the folder `design/prototype/`, or move it out of the repository, in every checkout and every worktree on every machine. Deleting the tracked files did not remove these ignored ones. If the ignore lines go first, `git add -A` can commit real saves to a public repository, and the UI notes server can serve them. Read-only check, in each clone: `git worktree list --porcelain | sed -n 's/^worktree //p' | while read -r d; do ls -la "$d/design/prototype"; done`. Every line must say "No such file or directory".
+- Goes before or with: all places in one commit. While `.gitignore` names the paths, `check:doc-refs` accepts them in `AGENTS.md`. Once the ignore lines go, it fails on `AGENTS.md:88` (tested: "2 broken doc references").
+- Rough lines that go: 6, and parts of 3 sentences
+
+### T27-2 Two class names of the deleted prototype in the screen measurement
+- Verdict: delete now
+- Merged from: S42-1, S25-9
+- What it is, and which older thing it serves: the tool that measures small touch targets looks for saved text by `.prose` and `.cm-text`. `.cm-text` was a class of the prototype's design kit. The app draws saved text in `.md`.
+- Places:
+  - `tools/screenshots/measure.ts:42` (`savedText`): becomes `"blockquote"`. Its reader at `tools/screenshots/measure.ts:112` stays.
+- Proof: no component, stylesheet, Extension page, test or tool has either class; the only other hit for `prose` is English text. Saved text is `.md` (`web/src/reader/PostText.tsx:55`). f83eee00 (2026-11-26, #795) added `cm-text` in the prototype, d320395e (2026-12-24, #1160) deleted it, and 4cf0345f (2026-12-25, #1247) wrote this line one day later. So the two names never matched the app.
+- What you tried to save it: classes that begin with `cm-` do exist for comments (`web/src/reader/KeptComment.tsx`, `Comments.tsx`), but none is `cm-text`. Saved HTML cannot bring the class either, because the app builds its own elements from Markdown.
+- Must keep working, and how to check it: `blockquote` stays, because `web/src/reader/NoteBox.tsx:40` and `XQuote.tsx:23` draw it. The exception for a link inside a sentence (`measure.ts:113`) stays. Do not put `.md` in as part of the removal: that would change what the tool reports.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### T27-3 The doc check skips lines that say "not built"
+- Verdict: delete now
+- Merged from: S37-13
+- What it is, and which older thing it serves: `check:doc-refs` accepts a missing file on any line that contains "not built". That was for docs that described planned files.
+- Places:
+  - `tools/checks/doc-refs.ts:13` (`PLANNED`): delete
+  - `tools/checks/doc-refs.ts:152`: `PLANNED.test(text) ? [] : refs` becomes `refs`
+- Proof: a search for "not built" in any letter case finds no tracked Markdown file. 6b807cb8 (2026-11-15, #423) added the exemption. 3f025dee (2026-12-24, #1155) removed the last six docs and the README line that used the words. Without it the check passes.
+- What you tried to save it: no rule in `AGENTS.md` or the docs tells anybody to mark a planned file this way, and `roadmap.md` does not use the words. The exemption only makes the check miss a broken reference on a line that happens to contain them.
+- Must keep working, and how to check it: `pnpm run check:doc-refs`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1, and part of 1
+
+### T27-4 File endings in the doc check that no file has
+- Verdict: stays
+- Merged from: S37-14
+- What it is, and which older thing it serves: `edn`, `jsonl`, `csv` and `ico` in `FILE_EXTENSION` (`tools/checks/doc-refs.ts:10`). No older thing: the history holds no file with these endings.
+- Proof: the list decides what counts as a file reference, so it refuses wrong input. Tested: a README line that names `made/up.csv` and `made/up.edn` fails the check today. The first folder of these paths does not exist, so only the ending marks them as files, and without the entry the wrong reference would pass.
+- What you tried to save it: not needed, the test above is the case.
+- Rough lines that go: 0
+
+### T27-5 The exemption for `keptSelection` in the stored-state check
+- Verdict: delete now
+- Merged from: S38-7
+- What it is, and which older thing it serves: an entry that lets `keptSelection` change comments without waking the jobs that wait for the Grok Bot. An earlier shape of the code that publishes a Digest needed it.
+- Places:
+  - `tools/checks/writes/derived-rows.ts:97-98` (entry in `unaffected` of `"grok-bot"`): delete. The entry for `preparedBot` above it stays.
+- Proof: `check:stored-state` passes without the entry. It was needed when 15868267 (2026-12-28, #1384) added it: in that tree the check reports three writes without it. I repeated this for the commits that followed. The need ended with b3a62fcb (2026-12-29, #1416). Today the writes of `keptSelection` run in the same change as `wokenBotWaits` (`src/features/digest/core/digest-writes.ts`, `digestWrites`), so the waiting jobs are woken.
+- What you tried to save it: an unused exemption could be harmless, but this one hides a real mistake. If somebody takes `wokenBotWaits` out of that change, the entry keeps the check silent about these writes. The check does not report an unused exemption by itself.
+- Must keep working, and how to check it: `pnpm run check:stored-state`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### T27-6 The rule about a pause in the row of a sealed credential
+- Verdict: my choice, delete now
+- Merged from: S38-8, S39-2, S39-3
+- What it is, and which older thing it serves: `undeclaredHolds` refuses a column such as `limited_until` in a row that also holds a sealed credential, unless a derivation says that a new credential ends the pause. It was written for the Reddit account (`limitedUntil`, `windowResetsAt`, `busyUntil`) and the Obsidian copy (`nextAttemptAt`, `rateFailures`, `leaseUntil`). Both features and tables are gone. The words in `HELD_BACK`, with the exception for `lease` and `busy`, are the names of their columns and go with the rule.
+- Places:
+  - `tools/checks/writes/stored-state-rules.ts:287-312` (`CREDENTIAL`, `HELD_BACK`, `undeclaredHolds`): delete
+  - `tools/checks/writes/check-stored-state.ts:18` (import) and `:103` (call): delete
+  - `test/stored-state-rules.test.ts:6` (import) and `:228-247` (test "names a pause that no relation ends when the credential in its row is replaced"): delete
+  - `docs/architecture/development-environment.md:31`: delete "and a pause in the row of a sealed credential that no relation ends"
+- Proof: three tables have a `sealed…` column: `github_settings` (`src/core/schema/github-tables.ts:8`), `grok_bot_settings` (`grok-bot-tables.ts:9`) and `x_api_settings` (`x-api-tables.ts:20`). None has a column that `HELD_BACK` matches, so the rule can report nothing. It came with 15868267 (2026-12-28, #1384). The Obsidian copy went with 11b9f845 (2026-12-29, #1434), the Reddit account with 1a54df54 (2026-12-30, #1438), their tables with 71e9f1fc (2026-12-30, #1441).
+- What you tried to save it: the one pause that belongs to a credential today is the GitHub cooldown. It has its own table, and another rule guards it (`staleDerived` through the `githubCooldown` entry in `derived-rows.ts`). Lint, the check and the other tests pass without the rule.
+- Must keep working, and how to check it: `staleDerived`, `unreadEndTimes` and the type `Derivation` stay. Run `pnpm run check:stored-state` and `node_modules/.bin/vitest run test/stored-state-rules.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- What you lose (only for "my choice"): if a later table keeps a pause beside a sealed key, no check says that a new key must end the pause. Calls could then stay blocked after the key was replaced. If you keep the rule, keep its word list too; trimming only the list gains nothing.
+- Rough lines that go: 50
+
+### T27-7 Tables made by a factory function in `check:writes`
+- Verdict: delete now
+- Merged from: S39-1
+- What it is, and which older thing it serves: `tableCall` follows a table that is made by a function which returns `sqliteTable(...)`. The only such function was `declinedPairs()`, for the declined Tag and Topic merges. Those tables are gone.
+- Places, all in `tools/checks/writes/source-writes.ts`:
+  - `:243-255` (`tableCall`): delete
+  - `:261-267` (in `declaredTable`): instead of calling `tableCall`, store and return `null` unless `node` is a `CallExpression` whose callee is an `Identifier` named `sqliteTable`
+  - `:269-270`: becomes `const [outside, columns, extra] = node.arguments;`
+  - `:274`, `:280`, `:288`: `module: call.module` becomes `module`
+- Proof: every `sqliteTable(` in `src` is a direct declaration. b18827cf (2026-12-20, #1092) brought the factory, 4f09c6d6 (2026-12-28, #1391) wrote `tableCall` while it existed, and d912940c (2026-12-28, #1400) removed the factory. With the change above, the full lint with its type check, `check:writes` and both `check-writes` test files pass.
+- What you tried to save it: `sqlite_sequence` in `src/features/backup/core/restore-sequences.ts:12` is not exported, but it is a direct declaration. No test covers a factory.
+- Must keep working, and how to check it: `functionOf`, `resultsOf` and `columnsAt` have other users and stay. Run `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Note: if somebody writes a table factory again, `check:writes` will stay silent about writes to its tables (tested). The table list of `check:stored-state` (`isTable` in `write-graph.ts`) does not know factories today either.
+- Rough lines that go: 14
+
+### T27-8 The deprecated `where` of an upsert in the write check
+- Verdict: stays
+- Merged from: S39-5
+- What it is, and which older thing it serves: `"where"` in the list at `tools/checks/writes/tested-findings.ts:247`. It serves no older Threadsift.
+- Proof: the installed drizzle still accepts and runs this spelling (`node_modules/drizzle-orm/sqlite-core/query-builders/insert.js:126`), only marked as deprecated. The entry lets the check read the condition of an upsert that is written that way. Without it the check would not see the column that such a condition names.
+- What you tried to save it: no upsert in `src` uses the word today; all three with a condition use `setWhere`. I did not find an example where the result of `check:writes` changes. It stays because it reads a form that today's library accepts, and it never belonged to an older version.
+- Rough lines that go: 0
+
+### T27-9 Names and shapes in `source-writes.ts` that no code has today
+- Verdict: stays
+- Merged from: S39-6
+- What it is, and which older thing it serves: four ways to write code that `check:writes` recognises (`tools/checks/writes/source-writes.ts:77` `execute`, `:79` `tx`, `store`, `database`, `:81` with `:758-759` `LIST_STEP`, `:480-494` with `:438` `typedColumns`). No older version used them.
+- Proof: the check exists to refuse unsafe new code, and these are ordinary ways to write it. I gave the check small examples of unsafe writes, with and without the four parts:
+  - Without `tx`, `store` and `database`, an unsafe `tx.insert(...)`, `tx.update(...)` or `tx.delete(...)` on a table that the check cannot name passes silently. The same write through `db` is refused.
+  - Without `execute`, an unsafe update that a plain function ends with `.execute()` passes silently.
+  - Without `LIST_STEP`, an unsafe update in `db.batch([...].filter(Boolean))` passes silently.
+  - Without `typedColumns`, the report no longer names the column that a typed parameter changes.
+- What you tried to save it: not needed, the examples are the cases.
+- Rough lines that go: 0
+
+### T27-10 Small leftovers in tool settings and the release workflow
+Four separate one-line changes with the same verdict; each can be made alone.
+- Verdict: delete now
+- Merged from: S60-2, S60-4, S61-9, S62-7 (only its comment pattern; the other half is T27-12)
+- What it is, and which older thing it serves:
+  - a. A design detector exemption for a quote stripe that the look before the six Styles had.
+  - b. A `mkdir` from the first release job, which had no step that filled the folder.
+  - c. A formatter exemption for the copy of the Impeccable skill that stood in the repository with its scripts.
+  - d. A lint exemption for comments such as `@vite-ignore` and `__PURE__`, which no source file has.
+- Places:
+  - a. `.impeccable/config.json:14-20` (the `side-tab` entry of `ignoreValues`): delete. The `cream-palette` entry stays, because the Sepia Theme exists.
+  - b. `.github/workflows/release.yml:268` (`mkdir -p "$RUNNER_TEMP/release-files"`): delete
+  - c. `.oxfmtrc.json:5` (`".claude/skills/**"` in `ignorePatterns`): delete this entry only
+  - d. `oxlint.config.ts:82-85`: becomes `"eslint/no-inline-comments": "error",`
+- Proof:
+  - a. I ran the detector (engine 0.1.55, the version pinned in the repository's last copy of the skill) on `design/system/components.css` in an empty folder without any exemption: no finding. On the version of the file before 5218ebc4 (2026-12-24, #1140) it reports `side-tab`. That commit also deleted the `.md blockquote` rule that the entry names. The entry came with d81fa6a7 (2026-11-04).
+  - b. 55f99ef2 (2026-11-28, #825) added the line when nothing else made the folder. 51089814 (2026-11-28, #867) added the download into it (`release.yml:198-201`). That step has no condition and fails when `extension-files` is missing, and `publish` needs the `extension` job (`release.yml:173`).
+  - c. fd7ca2b5 (2026-11-04) added it; 5a4f4fcb (2026-12-29, #1430) deleted `.claude/skills/impeccable/`. The tracked files left there are Markdown, which `**/*.md` already covers, and `LICENSE` files. `oxfmt --check` over the whole tree reports nothing under `.claude` without the entry.
+  - d. The only tracked files with such a comment are patches of packages (`patches/`), which are not linted. 5a4f4fcb (#1430) removed the older home-made comment rule, which had the same list. The full lint passes with the plain rule.
+- What you tried to save it: b. Rerunning only the failed `publish` job downloads the files again or fails before this line; if the folder were missing, `find` fails and the comparison below stops the release. d. The build tools do understand such comments, but none is in use; add the pattern back with the first one. a. The quote style today is in another file (`web/src/reader/post-text.css:70-73`) and has no side border, so the exemption can only hide a new stripe.
+- Must keep working, and how to check it: `pnpm run lint`, `pnpm run fmt:check`, `pnpm run check:automation`; the comparison of the release files (`release.yml:269-272`) stays.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 12
+
+### T27-11 `MultiEdit` in the edit hook
+- Verdict: delete now
+- Merged from: S60-3
+- What it is, and which older thing it serves: the name of an edit tool of older Claude Code versions, in the hook that lints a file after an edit.
+- Places:
+  - `.claude/settings.json:29`: `Edit|MultiEdit|Write` becomes `Edit|Write`
+- Proof: the tools reference of Claude Code (https://code.claude.com/docs/en/tools-reference, read on 2026-12-31) lists every built-in tool and has `Edit` and `Write` but no `MultiEdit`. The examples in its hooks guide use `Edit|Write`. fd7ca2b5 (2026-11-04) wrote the line. It is the only place in the repository with the name.
+- What you tried to save it: Codex does not use this hook; its edits are linted at the commit (`docs/architecture/development-environment.md`). A Claude Code so old that it still has the tool would miss the lint after an edit, and the commit hook would still catch it.
+- Must keep working, and how to check it: edit a `.ts` file with a lint mistake in Claude Code; the hook reports it.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### T27-12 The Node setting for config files and tools in the lint
+- Verdict: stays
+- Merged from: S62-7 (its second half, `oxlint.config.ts:112`)
+- What it is, and which older thing it serves: `env: { node: true }` for `*.config.ts` and `tools/**`. The finder said that it has no effect. That is wrong.
+- Proof: it tells the rule `eslint/no-global-assign` which names belong to Node. Tested with a file in `tools/` that assigns to `process` and `Buffer`: with the line, the lint refuses both; without it, the lint and its type check accept both.
+- What you tried to save it: not needed, the test is the case. The lint of today's tree passes without the line only because no file makes that mistake.
+- Rough lines that go: 0

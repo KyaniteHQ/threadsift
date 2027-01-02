@@ -1,0 +1,49 @@
+# T11, hunt round 1
+
+Checked at d87f10a4. "Ran" means: in a copy of the tree, deleted afterwards.
+
+## Covered
+- P05-1 -> T11-1
+- P06-1 -> T11-1
+- P24-13 -> T11-1 (a refused changed record makes Restore refuse the whole zip, as the entry's "a row that is too long" already concludes)
+- P24-14 -> T11-2
+- Q1-16 -> T11-1 (its open case fails: a changed Item row that Restore refuses is still written in its newest version and counted as refused, and Restore takes no zip with a refused record, so the older version never comes back beside the later Digest)
+- Q12-7 -> T11-1
+- Q6-20 -> T11-1
+
+## Changes to known entries
+### CHANGE T11-1
+- From: P04-1, P11-7, Q8-3
+- Add places: none in the code. In "Step first" add a third read-only query: `select c.item_id, i.generation, c.generation from thread_comments c join items i on i.id = c.item_id where c.generation > i.generation;`. The comments have a foreign key only to `items`, not to `threads` (`src/core/schema/thread-tables.ts:59-62`), so the query on `threads` does not prove that no comment is ahead. It must give no row either. The same repair works: a refresh while today's build still runs.
+- Correct: the entry says of an overlooked row "nothing is lost: its Digest is shown although it was made from another text, until the next refresh", and "the next paste of the thread worked". That holds only when the replies keep their order. Once the code is gone, such an X Item can refuse every new paste.
+  - Ran: with `coversGeneration` made always true (the effect of the removal), the numbers of the Digest, the thread and its comments of one X Item were raised by one. Then the same thread was pasted with a changed text, in which the earliest reply was gone and a later one was new. `POST /api/v1/items` answered 500 and nothing was stored. Today's code stored the same paste. Two other pastes, one with the same replies and one with an additional early reply, worked with both.
+  - Cause, from reading: the refresh raises the Item to the number that the thread already has. `supersededDeletes` (`src/features/item/core/thread-store.ts:67-83`) keeps that thread, because its number is the one of the Digest. The new replies are then written over the old rows position by position (`REFRESHED_COMMENT`, `:133-147`), and a reply that moves to an earlier position meets its own old row in the unique index `thread_comments_id` (`src/core/schema/thread-tables.ts:58`).
+  - So the step must be done before the code goes. If a row is found only afterwards, delete the Digest, its Tags, the thread and the comments of that Item (or set their numbers to that of the Item), then paste the link again.
+  - The same failure can follow from a zip altered by hand. No refusal is lost, because today's Restore stores such a zip too. If he wants it refused, that is one new check in Restore.
+- Verdict changes to: no change (delete after a step). The step is now required, not only advised.
+
+## New entries
+### R1-T11-1 A Restore replaces "key refused" by "interrupted" for a Digest that was being made
+- Verdict: delete now
+- Merged from: P09-15
+- What it is, and which older thing it serves: When an Item of the zip has an open Digest job, a Restore writes the cause "interrupted" if the Item has no cause yet. For one old cause out of ten, `key-refused`, it also overwrites the cause. That exception was needed while the end of a Restore itself started every Digest with `key-refused` again, and so called the AI Provider without a press of Try again. The end of a Restore has not done that since 30 December 2026.
+- Places:
+  - `src/features/backup/core/restore-rewrites.ts:55` (`ITEM_REWRITES.digest_marker`): drop the last argument `["key-refused"]`
+  - `src/features/backup/core/restore-rewrites.ts:33` (parameter `replaced` of `failedWhen`): delete; no other caller passes it
+  - `src/features/backup/core/restore-rewrites.ts:39` (`value`): becomes `if (value !== null) return value;`
+  - `src/features/backup/core/restore-rewrites.ts:46-49` (`expression`): becomes `case when ${get(column)} is null and (${interrupted(get, kinds)}) then ${written} else ${get(column)} end`
+  - The cause `interrupted` itself, the rest of `failedWhen` and the line for `reason` (`:54`) stay. No test and no doc names the exception.
+- Proof:
+  - 49a5577f (#1027, 12 December 2026) brought it in and gives the reason: "Restore kept key-refused, and requeuedDigests then" queued it again. At that time the causes cured by a settings change included `key-refused`.
+  - fdecfec6 (#1447, 30 December 2026) removed that list (`CURED_BY_SETTINGS`) from `src/core/digest-state/digest-sweep.ts`. The end of a Restore (`src/features/backup/core/restore-finish.ts:20`) now starts only Digests without a cause or with `provider-unset` (`digest-sweep.ts:34,74-80`).
+  - Ran: three Items with an open Digest job and the causes `key-refused`, `provider-down` and `gave-up` were exported and restored. Today the first comes back as `interrupted`, the others keep their cause. With the exception removed all three keep it, and the end of the Restore opens no Digest job in either case.
+  - Ran: typecheck and 17 test files (Export, Restore finish, row rules, Daily copy, owed reads, Digest retry) pass with the lines removed.
+- What you tried to save it:
+  - Can an open Digest job and `key-refused` still stand together? Yes, and often: the daily try of a failed service opens a job and leaves the cause in place (`src/core/compose/owed-reads.ts:42,75-87`). `provider-down` and `model-unusable` stand beside an open job in the same way and are not replaced, so no rule of today needs the exception.
+  - Does the exception help the Item? It does the opposite. `interrupted` is not among the causes that the daily try takes up (`PROVIDER_FAILURES`, `src/core/contract/digest-failure.ts:22-26`), so the Item waits for a press of Try again. Ran: three days after the Restore, the Item with the kept cause had its Digest started by itself, like the one with `provider-down`; the one with `interrupted` had not.
+  - An agent supplied a Digest while the key was refused (`owedDigest`, `src/core/digest-state/digest-opening.ts:29-42`): the last cause is still true of the last try, and the daily try takes the Item up.
+- Must keep working, and how to check it: an Item without a cause and with an open Digest job comes back as `interrupted`: `test/restore-finish.test.ts:91-102`.
+- Step first: none. It changes only what a later Restore writes.
+- Goes before or with: independent.
+- What changes: after a Restore such an Item says that the key was refused, and is tried again by itself once a day when a Provider is saved.
+- Rough lines that go: 7

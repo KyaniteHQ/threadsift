@@ -1,0 +1,158 @@
+# Q14: dead second paths
+
+All places are at commit d87f10a4.
+
+### Q14-1 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What: Both were direct dependencies only so that the old wrangler/esbuild build could point an `alias` at their Node builds (77519df1, 2effa494). 3e2dc7b1 (#1219) replaced that build and removed the alias.
+- Places: `package.json:36`, `package.json:51`, the importer entries `pnpm-lock.yaml:220` and `:265`, and the sentence `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds ...").
+- Proof: Nothing in the repository imports or configures either name. `defuddle` brings its own `turndown` (`pnpm-lock.yaml:6059`), which brings `domino` (`:7640`). In a copy I removed both top-level links and ran `cf build`: every Worker bundle file had the same sha256 as before. I did not run the tests without them.
+- Needs a step first: none. Regenerate the lockfile with pnpm.
+
+### Q14-2 Cache kind `"private"`
+- Kind: removal
+- What: A third kind of cache headers. Its last users were the OpenRouter sign-in routes, removed in 6a584e54 (#1439).
+- Places: `src/http/response-headers.ts:3` (`CacheKind`), `:12` (the `private` entry).
+- Proof: No route passes `cache: "private"`; only `"no-store"` and `"file"` occur. Keep the headers of `PRIVATE_HEADERS`, because `file` spreads them (`:14`).
+- Needs a step first: none
+
+### Q14-3 Second parameter of `hasOpenJob`
+- Kind: removal
+- What: `itemId?` lets a caller name another Item column. No caller does.
+- Places: `src/core/jobs/job-rows.ts:50`.
+- Proof: The compiler resolves 11 product callers, none with a second argument; no test passes one either. `hasOpenJobOf` (`:61`) keeps its own parameter.
+- Needs a step first: none
+
+### Q14-4 Digest rule parameter of `selectItems` and `commentReadable`
+- Kind: removal
+- What: Both take `rule: DigestRule = "current"`, but the `"stored"` rule never reaches them. In `selectItems` it is left over from 654bde46 (#1039).
+- Places: `src/features/item/core/item-selection.ts:58` (used at `:71`); `src/features/item/core/thread-store.ts:36` (`commentReadable`), and with it the `rule` of `covered` (`:21`).
+- Proof: The callers of `selectItems` (`detail-reads.ts:16`, `search-rank.ts:60`, `item-selection.ts:75`) omit it. `commentReadable` is only called with `"current"` or nothing. `keptByDigest` keeps its rule: `thread-read.ts:127` passes `"stored"`, and that branch does not call `covered`.
+- Needs a step first: none
+
+### Q14-5 CSS class `.field-area`
+- Kind: removal
+- What: Style of a multi-line field. The last element with the class was removed in 623d12bd (#1443).
+- Places: `web/src/frame/page-parts.css:57`, `:70` (one part of each `:is(...)`; `.field` stays).
+- Proof: The name occurs nowhere else in the repository, and no class name is assembled from parts that could give it.
+- Needs a step first: none
+
+### Q14-6 Token `--highlight-flash`
+- Kind: removal
+- What: A colour each of four Styles defines and nothing reads.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`.
+- Proof: These four definitions are the only occurrences in the repository.
+- Needs a step first: none
+
+### Q14-7 Thirty unused Tailwind theme names
+- Kind: removal, my choice
+- What: Names in the `@theme inline reference` block for which no utility class exists in any source file. They are not old compatibility, only unused vocabulary; keeping the block complete is a defensible design choice.
+- Places: `design/system/theme.css`: `--color-` acc:9, ok:12, highlight:15, topic:16; `--font-` brand:18, read:21, quote:23, day:24, points:25; `--text-` title:33, display:36, brand:37, page:38, day:40, quote:41, points:42; `--leading-` display:44, title:46, read:50, code:51; `--tracking-` brand:52, display:53, title:55, day:56, quote:57; `--container-` pop:69, help:71; `--radius-card`:76; `--shadow-` card:79, pic:80.
+- Proof: A scan of all sources found no utility and no `var()` with these names. `reference` means that they are not emitted. The tokens they point to (`--acc`, `--f-read` and so on) are used and stay.
+- Needs a step first: none
+
+### Q14-8 Exported types without a reader
+- Kind: removal
+- What: Three inferred types that nothing names.
+- Places: `ImportState` (`src/core/contract/import-contract.ts:72`), `ItemList` (`src/core/contract/item-route-wire.ts:52`), `HighlightsPage` (`src/core/contract/highlights-page-wire.ts:29`).
+- Proof: No reference by compiler symbol or by text. The web component also called `HighlightsPage` is a different symbol. The schemas stay.
+- Needs a step first: none
+
+### Q14-9 Test and smoke helpers without a caller
+- Kind: removal
+- What: Two exported helper functions nobody calls.
+- Places: `signedInInstance` (`test/instance.ts:324`), `jumpToComments` (`smoke/screen-checks.ts:35`).
+- Proof: The only other hits for `jumpToComments` are the separate web function (`web/src/reader/jump-to-comments.ts:65`) and a boolean field in `tools/readme-images/views.ts:15`.
+- Needs a step first: none
+
+### Q14-10 `requireResidentKey: true`
+- Kind: removal
+- What: The WebAuthn Level 1 form of `residentKey: "required"`, read only by browsers that do not know `residentKey`.
+- Places: `web/src/data/passkey-api.ts:71`, beside `residentKey` at `:70`.
+- Proof: The specification keeps the member for backwards compatibility with Level 1, and browsers in the target read `residentKey`. `@simplewebauthn/browser` reads it only to name one error, which the app treats like the others. Added in 94d0bedd (#1442).
+- Needs a step first: none. Create one Passkey by hand afterwards; I did not test this in a browser.
+
+### Q14-11 `-webkit-mask-image` beside `mask-image`
+- Kind: removal
+- What: Prefixed copy for browsers without the unprefixed property.
+- Places: `web/src/reader/post-text.css:145`, `web/src/reader/reader.css:568`.
+- Proof: The next line of each sets the same value unprefixed. `mask-image` is Baseline since December 2023, so Widely available since June 2026 (from my knowledge of the Baseline data, not looked up).
+- Needs a step first: none
+
+### Q14-12 Per-field `.catch(null)` of the history entry
+- Kind: removal
+- What: Repairs a history state in which only `back` or only `at` is bad. Only an entry written by another build could look like that.
+- Places: `web/src/base/routing.ts:40` (`EntrySchema`, the two inner `.catch(null)`).
+- Proof: The only two writers of history state (`:49`, `:50`) always store both typed fields. The outer `.catch({ back: null, at: null })` (`:41`) stays: a freshly opened page has state `null`.
+- Needs a step first: none
+
+### Q14-13 `taskId` in `Guarded`
+- Kind: removal
+- What: `refusalOutcome` accepts an optional `taskId` through `Guarded`, which it ignores in favour of `result.taskId`.
+- Places: `src/features/ai/core/guarded-outcome.ts:98` (the type of the argument of `refusalOutcome`, `:89`).
+- Proof: `refusalOutcome` reads only `result.taskId` (`:106`) and no caller passes the other. Narrow the type to `Pick<Guarded, "writes">`; `Guarded.taskId` itself stays, because `:51` and `:80` use it.
+- Needs a step first: none
+
+### Q14-14 `pause` without a signal
+- Kind: removal
+- What: `signal` may be `null`, which no caller uses.
+- Places: `src/core/contract/pause.ts:1` (`| null`) and the three `signal?.`.
+- Proof: All callers pass a signal: `x-api-send.ts:38`, `x-api-read.ts:84`, `bot-verify-wait.ts:132`, `reset-retry.ts:61` and one test.
+- Needs a step first: none
+
+### Q14-15 `removeAndRefocus` without an entry
+- Kind: removal
+- What: `entry` may be `null`, with two branches for it.
+- Places: `web/src/reader/remove-and-refocus.ts:11` and the two `entry === null` checks below.
+- Proof: The one caller passes an `Element`, never `null`, by its compiler type.
+- Needs a step first: none
+
+### Q14-16 Guards against values the types exclude
+- Kind: removal, my choice
+- What: Three small fallbacks that cannot run.
+- Places: `src/http/served-document.ts:97` (`document.paths ?? {}`, assigned a few lines above), `:108` (`methods?.[method]`), `smoke/x-live-flow.ts:86` (`paragraph.textContent ?? ""`, never null on an element).
+- Proof: `typescript/no-unnecessary-condition` of oxlint reports the last two; for the first, `document.paths` has just been set from `Object.fromEntries`. The earlier `document.paths ?? {}` in the same function reads the library's answer and stays.
+- Needs a step first: none
+
+### Q14-17 Parameters only tests pass
+- Kind: removal, my choice
+- What: Product functions with an optional parameter that only a test sets, or nobody.
+- Places: `servedDocument` `under` (`src/http/served-document.ts:84`), `anchoredOutcome` `taken` (`src/features/item/core/highlight-publish.ts:34`), `own` in `tools/checks/host-reach.ts:13` (nobody) and `:42` (tests only).
+- Proof: The one product caller of `servedDocument` (`src/http/app.ts:41`) omits `under`; five test files pass `"/api/"` to see every route. The one product caller of `anchoredOutcome` (`highlight-restored.ts:62`) omits `taken`; only tests pass it. These are test entrances, not compatibility, so the first two are best kept unless the tests get another way in.
+- Needs a step first: change the tests, for all but `host-reach.ts:13`
+
+### Q14-18 Direct dev dependency `typescript`
+- Kind: unsure
+- What: The type check moved to `tsrs` in 939e4796 (#1295), and no script, import or check uses `typescript` since.
+- Places: `package.json:83`; `docs/architecture/development-environment.md:24`.
+- Proof: No reference in scripts, tools or workflows; it remains only as an optional peer of `wxt` and for editors. Against removal: the document names `typescript` as the authority when the two disagree. Recommendation: keep it until the owner drops that fallback.
+- Needs a step first: decide whether the documented way back to `oxlint-tsgolint` is still wanted
+
+## Looked old but stays
+- `"locks" in navigator` (`web/src/look/look-queue.ts:212`, `web/src/data/entered-library.ts:41` and its catch): Web Locks exist only in secure contexts, and a container can be opened over plain HTTP.
+- `"setAccessLevel" in browser.storage.local` (`extension/lib/credentials.ts:30`): Firefox lacks it.
+- `@supports` for `field-sizing` (`web/src/reader/reader.css:853`), `text-box` (`components.css:56`) and `position-area` (extension `pages.css:99`): not Baseline Widely available.
+- `-webkit-line-clamp` with `-webkit-box`, `-webkit-box-decoration-break` (`web/src/reader/post-text.css:204`), and the progress-bar and search-cancel pseudo-elements: no unprefixed form that the whole target knows.
+- Link `/app/.data` in `Containerfile` (7451bfcd): the default data folder (`src/targets/node/environment.ts:20`) must reach the volume when `DATA_DIR` is set but empty.
+- `.wrangler` in `.gitignore:21` and `.dockerignore:20`: today's `cf` still writes `.wrangler/tmp` and `.wrangler/deploy`.
+- `.impeccable` exceptions in `.gitignore:14` and `:16`: no such file is tracked, but the design tool may create them.
+- `build:extension` (`package.json:13`): nothing in the repository calls it, but it is a working command for hand use, not an old path.
+- `bot-failed` and `bot-timed-out` notes: produced in SQL (`src/features/x/core/x-intake-state.ts:9`).
+- `"*-without-recipients"` verdicts, the optional fields of the Codex protocol, and `.catch`/`.default` on Claude Code, Codex, X and GitHub answers: outside data.
+- Extra `includes` of an X answer (`x-api-posts.ts:136-143`): counted for billing.
+- "Applied by another isolate" in `migrate.ts:50`: a real race today.
+- `counts.omitted` of the digest prompt: logged through `digest-kind.ts:70`.
+- `--bp-*` tokens (read by `web/src/app/bands.ts:12`) and `data-tone` (set by `extension/lib/page-look.ts:39`): used from code.
+- X check state `"never"`: produced at `src/features/x/core/x-check-view.ts:11`.
+- Conditions the lint rule calls constant in `extension/lib/save-port.ts:46,55,68`, `fetch-guard.ts:153`, `plan-source.ts:178`, `open-link.ts:191`, `x-passage-writes.ts:46`, `page-reader.ts:88` and `reset-retry.ts:52`: the value changes in a listener or across an `await`.
+- `tools/check-worker-build.ts:28`: `stdout` is null when the program cannot start.
+- pnpm overrides: each still matches a package in the lockfile.
+
+## Covered
+- TypeScript compiler API over app, tools, tests, smoke and extension in a copy: exports, imports, object fields, optional parameters and JSX properties, parameters with one constant value, union members, class members, type parameters, text constants, and 244 places that catch errors.
+- oxlint with `typescript/no-unnecessary-condition`: 48 reports, each classified. Those in test files keep no product code alive and are left out.
+- CSS: 319 classes, 352 variables, 74 attribute selectors, keyframes and theme names. Dependencies, package scripts, unreferenced files, and shell functions and variables.
+- No dead catch branch, unused UI text or unused file found.
+- Left out as style: about 100 names exported but used only in their own file, and default values of parameters every caller passes.
+- Partial: database defaults and CHECKs were only glanced at; workflows were skimmed; `bot/scripts/threadsift.sh` was checked only for unused functions and variables. A catch that relies on what a library may throw was judged by reading, not by running it.
+- Not run: the test suite with any candidate removed. My one attempt at the Worker tests for Q14-1 failed on a typing mistake and I did not repeat it.

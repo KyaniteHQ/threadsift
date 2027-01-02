@@ -1,0 +1,106 @@
+# Y17
+
+### Y17-1 `spellingOf` normalizes the stored key a second time
+- Kind: removal
+- What / which older thing it serves: `parseLink(originalUrl).normalizedUrl === parseLink(normalizedUrl).normalizedUrl` accepts Items whose stored `normalized_url` was made by earlier normalization rules. `=== normalizedUrl` is enough, as it was before #899.
+- Places: `src/core/contract/link-place.ts:14`
+- Proof: Commit 72853412 (#899, 2026-12-01) changed the comparison while it changed the normalization of YouTube, Spotify and GitHub addresses; its message says "Keep stored keys and aliases intact" and speaks of "older spellings". Today every new `normalized_url` is an output of `parseLink`. An Item whose original address names it has `parseLink(originalUrl).normalizedUrl` equal to the stored key directly. The result matters only for X posts and GitHub repositories (`whereOf`, and the callers in `src/features/x/core`), and for those a second normalization changes nothing: an X key is always `https://x.com/i/status/<id>` (`links.ts`, `xNormalizedUrl`), and a random test of 1,000,000 links without YouTube, 111,789 of them GitHub repositories, found no address that changed. Only for some GitHub links with nonsense names such as `..git` did the kind change.
+- Needs a step first: on each Instance, find Items where `parseLink(normalized_url).normalizedUrl` differs from `normalized_url` and rewrite or merge them. Without it such an X or GitHub Item only shows its normalized address instead of the pasted spelling.
+
+### Y17-2 Lookup of Items stored under an older spelling of a YouTube address
+- Kind: unsure
+- What / which older thing it serves: `storedAddressPaths` and the code around it search the library for keys such as `https://m.youtube.com/watch?v=ID`, which earlier rules stored and today's `parseLink` turns into `https://youtube.com/watch?v=ID`. Found while following Y17-1; the places are outside this share.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`), `src/core/kernel/link-naming.ts:22-111` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, the `addresses` of `namingOf`), callers `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; the second half of `src/features/item/core/captured-page.ts:43` (`identity === parseLink(key).normalizedUrl`); tests `test/kernel-reads.test.ts:241-275`, `test/item-list-order.test.ts:122-145`; `docs/architecture/speed.md:35`
+- Proof: #899 added it with "When only older spellings exist, reuse the lowest matching Item id". A new save of any normal `m.youtube.com`, `youtu.be` or `youtube.com` link stores the one current key. The tests plant the old keys with `storedItem`. Not settled, because one malformed form still makes today's build store such a key: `https://m.youtube.com/watch???v=abc` is stored as `https://m.youtube.com/watch??v=abc`, which a second `parseLink` turns into `https://youtube.com/watch?v=abc`. #1400 kept the lookup for "the spellings a Paste can store". Without the lookup, that link and the normal one would be two Items. If `youtubeAddress` returned a stable result for doubled question marks, nothing of today's build would need the lookup.
+- Needs a step first: the same rewrite of old keys as Y17-1, before the code goes. Otherwise a repeated Paste of an old YouTube Item makes a second Item.
+
+### Y17-3 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: unsure
+- What / which older thing it serves: A fallback to the normalized address when the stored original address is not a URL. No particular older form is known.
+- Places: `src/core/contract/link-place.ts:13`
+- Proof: Every insert writes `itemAddressFor(originalUrl, "owner")` (`src/features/item/core/item-insert.ts:31`), which calls `new URL` and throws on anything else. `communityOf` in the same file (line 31) parses the same column without a guard. Not settled, because Restore has no rule for the cell `original_url` (`src/features/backup/core/restore-item-cells.ts:13`), so an Export edited by hand can bring in such a value.
+- Needs a step first: none
+
+### Y17-4 `revokeTokens` is optional on the reset of the owner key
+- Kind: removal
+- What / which older thing it serves: `.optional()` with "Defaults to false" and `revokeTokens ?? false` answer a caller that does not know the field, such as a browser tab from before the field existed. The field was added to an existing route.
+- Places: `src/core/contract/access-wire.ts:43-48`, `src/features/access/http/access-routes.ts:145`; tests that leave it out: `test/owner-key-reset.test.ts:22-27`, `:50-52` and the words "by default" in the title of its `describe`
+- Proof: 15e9d695 (#927) added the field and, in the same commit, made the web app send it on every reset. Both callers of today send a boolean (`web/src/access/use-configured-reset.ts:59`, `web/src/access/use-log-reset.ts:82-83`). The Extension, the bot, the skills, the smoke tests and the guides do not call the route. The choice itself stays, as a required boolean; a request without it then gets a 400.
+- Needs a step first: none (reload an open reset page)
+
+### Y17-5 Update guide: the state `older <tag>`
+- Kind: removal, my choice
+- What / which older thing it serves: The bot runs a newer release than the Instance expects, which happens only when the Instance is an older build, for example after a rollback.
+- Places: `bot/update.md:4` (last sentence), `bot/update.md:6`; the chain outside this share: `bot/scripts/threadsift.sh` (`settled` result 7, `told_once older`, `notice-older`, `told-older-*`, `noticed`, `stale_notices_dropped`), `bot/skills/threadsift/SKILL.md:43,181`, `bot/skills/threadsift-setup/SKILL.md:21,23`, `test/bot-script-events.test.ts:156`
+- Proof: The release that an Instance expects is a constant of its build, so with one build everywhere the numbers are equal, or the bot is behind. d64a5542 (#847) gives the reason: "An Instance rolled back to an older build cannot move the bot back by itself: the bot installs nothing, tells the owner once". What he loses: the message after a rollback. The comparison that keeps the bot from installing an older release can stay as a plain refusal without its own word, notice and texts. #1400 wrote this form on purpose, so it is his decision.
+- Needs a step first: update the Instance first, then the bot, and publish the change as a new bot release
+
+### Y17-6 Update guide: ask for the Instance address when the memory is missing
+- Kind: removal
+- What / which older thing it serves: Bots set up before bot-v6 had no Instance URL memory, so the update asked for it.
+- Places: `bot/update.md:3`, everything after the first sentence (the version memory in step 5 stays)
+- Proof: Added by 4cd508a7 (#425, bot-v6); the bot-v6 entry in `bot/CHANGELOG.md` says "A bot without the memory ... asks for the address on the first link it saves and in later 'update threadsift' runs". Today `bot/setup.md` step 9 saves the memory. The update does not use it: the script reads `THREADSIFT_URL`. A memory that is missing today, because setup stopped early or the owner deleted it, is still asked for by the skill before the next link (`bot/skills/threadsift/SKILL.md`, "The Instance address", case "No memory"), and the guide itself says so.
+- Needs a step first: none (a bot without the memory asks at the next saved link)
+
+### Y17-7 Update guide: "only a new install gets the 3-hour schedule"
+- Kind: removal
+- What / which older thing it serves: The clause explains why a bot installed before bot-v3 keeps its earlier schedule.
+- Places: `bot/update.md:13`, the words "and only a new install gets the 3-hour schedule from `setup.md`"
+- Proof: c4239e49 (#355) introduced the 3-hour schedule and says "The routine of a new install runs every 3 hours. An update never changes the schedule of a routine the owner already has, and `update.md` says so." Every install of today gets that schedule from `bot/setup.md` step 8. "Keep the trigger, schedule, and paused state" stays, because the owner can change a schedule himself today.
+- Needs a step first: none
+
+## Looked old but stays
+- `highlights_created_at` (`src/core/schema/highlight-tables.ts:27`): SQLite uses it for the order of the Highlights page (`EXPLAIN QUERY PLAN` of a hand-written copy of that query on the repository's migrations).
+- `noteRevision ... .default(0)` (`src/core/schema/highlight-tables.ts:23`): a new Highlight is inserted without the column (`src/features/item/core/highlight-save.ts:51`).
+- The deletes of other generations (`src/features/item/core/thread-selection.ts:89-95`): a refreshed thread waits beside the one the current Digest was made from until the next Digest is stored.
+- `isShownFailure` and the unshown Export failures (`src/core/contract/export-contract.ts:38-62`): each value is written today, by a cancel, a newer Export or the Daily copy.
+- `wakeBotForRelease` (`src/core/compose/tick.ts:45`): the normal way a bot learns of a new release; roadmap item 3 plans to change its form.
+- `waits <tag>` and `refused <tag>` (`bot/update.md:7-8`): a release whose tag is not pushed yet, and files that fail the hash check.
+- The `forbidden` line about the newest token (`bot/update.md:9`): Bot setup can make a second token today.
+- `tools/extension-alone.ts`: today's way to upload the Extension before the first stable release; it refuses by itself once v1.0.0 exists.
+- The two forms of the reset answer (`src/features/access/http/access-routes.ts:148-150`): a reset code from the log has a time limit, a configured one has none.
+- `row.size === null` and the content type check (`src/features/item/core/image-serving.ts:37`): a picture that failed to load has neither.
+- "migrations" in `docs/testing.md:7,25`: the migration runner stays.
+
+## Files
+- `~/.cache/threadsift-compat/src/bot/update.md`: read
+- `~/.cache/threadsift-compat/src/test/highlight-note.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/comment-node.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Countdown.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-charge.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-candidates.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokenForm.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/base/reveal.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/highlight-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-removed-copies.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Tooltip.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-path.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/door.css`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/schema.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-checkpoint.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/XPostByline.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Wordmark.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cancel.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/restore-check-contract.ts`: read
+- `~/.cache/threadsift-compat/src/tools/git-hooks/pre-commit.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/OriginalPost.tsx`: read
+- `~/.cache/threadsift-compat/src/extension/lib/save.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-selection.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/access-routes.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/capture-page.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-alone.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-check.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-network.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/tick.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/require-tsconfigs.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-marker.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-giveup.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Announcement.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XTokenForm.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-check.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/export-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/image-serving.ts`: read
+- `~/.cache/threadsift-compat/src/docs/testing.md`: read
+- `~/.cache/threadsift-compat/src/web/src/base/float.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/RadioChoice.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/link-place.ts`: read

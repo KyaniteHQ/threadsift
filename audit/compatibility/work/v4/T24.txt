@@ -1,0 +1,48 @@
+# Theme 24, hunt round 3
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted.
+
+## Covered
+- P20-5 -> T24-1 (all places). It says "unsure", because a damaged row must be refused. The entry settles that: the strict parse still refuses it, and the Item ends with the note `x-unconfirmed`.
+- P28-2 -> T24-5
+- P34-2 -> T24-4
+- P35-2 -> T24-1, and T24-3 for the case `imageless`
+- P35-3 -> T24-1 (the two web texts, their type and the branch in `paste-card.ts`); see also the change to T28-14 below
+- P35-4 -> T24-2
+- P35-10 -> T24-6, as changed in `v3/T24.md` ("delete now"). Its open question, burden or only shape, is answered there.
+- Q1-9 -> T24-1 and T24-2
+- Q11-25 -> T24-8. The known "stays" is right: the default also serves the bot's language model today.
+- Q12-13 -> T24-1 and T24-2; its last sentence leads to the change to R1-T13-2 below
+- Q2-13 -> T24-1 and T24-2. It says "Step first: none"; the step of T24-1 is right.
+- Q5-13 -> T24-1
+- Q7-8 -> T24-1 and T24-2
+
+## Changes to known entries
+
+### CHANGE T28-14
+- From: P20-5, P35-3
+- Correct: this entry says "stays" about the same two texts and the same branch that T24-1 removes. T24-1 is right. T28-14 argues that a damaged stored check must end its job and that the card must then say what happened. Both still hold after T24-1. The strict parse throws, the job is tried three times, and its last step writes the note `x-unconfirmed` (`src/features/x/core/x-verify-job.ts:77`). That note has its own text ("Threadsift couldn’t check this post on X, ...", `web/src/base/x-text.ts:60-61`), so the card does not fall back to a text about websites. T24-1 ran this case.
+- Verdict changes to: my choice, delete after a step. It is one thing with T24-1 and has the same step. If the owner does not choose T24-1, the two texts stay, because today's branch ends the Item without a note.
+
+### CHANGE R1-T13-2
+- From: Q12-13
+- Correct: the step says that an X check with more than 500 Kept comments "goes on without the Digest". That is true only while T24-2 is not done. After T24-2 the strict parse throws, and the whole check ends after three tries with `x-unconfirmed`. So make both changes only when no X check is open: `select count(*) from x_verifications;` gives 0.
+- Verdict changes to: unchanged
+
+## New entries
+
+### R3-T24-1 Full link addresses accepted in the check of a post that the Grok Bot sent
+- Verdict: stays
+- Merged from: P34-7
+- What it is, and which older thing it serves: X shows every link in a post as a short `t.co` address. Before Threadsift stores a thread from the Grok Bot, it compares each text with what X shows. It also accepts a link that is written out as the address behind the `t.co` link, after one question to `t.co`, or written as the text that X displays. The candidate links this to the Grok CLI, a reader that c8dedb30 (#1002, 2026-12-10) removed.
+- Places, all unchanged: `src/features/x/core/x-oembed.ts:129` (`agrees`), `:174-178` (the question per link in `resolutionsNeeded`), `:112` (the written forms of a media link in `withoutMedia`); `test/x-oembed-fixtures.ts:77,93-100`; `test/x-oembed-rules.test.ts:32-33,90-91`
+- Proof that it is no leftover:
+  - 793c7533 (#335, 2026-11-14) brought the check in for two senders at once, the CLI and the Grok Bot. Its message calls it "a job step on both routes". The Grok Bot is a current sender.
+  - The bot is a language model that types each text into a file. Its skill tells it to copy the text verbatim (`bot/skills/threadsift/SKILL.md:66`), which gives the `t.co` form. But the same skill makes it ask for `entities` and read `display_url` and `expanded_url` of each link (`:74`). So both other forms lie in front of it when it types.
+  - Nothing before this check repairs or refuses a written-out link.
+- What breaks without it: ran the check on the recorded post with one link. The `t.co` form is verified. The full address is verified when `t.co` leads to it, and rejected when it cannot be looked up. With `resolved.get(href) === token` removed, that text is rejected and `test/x-oembed-rules.test.ts` fails. A rejected main post ends the whole Item as `x-unconfirmed`, and a rejected reply is dropped. A full address that does not match the `t.co` target is rejected today as well, so the rule lets no false text in.
+- What you tried to remove it: the exact instruction in the skill (a model can miss it; T24-8 keeps the missing `quoted` list for the same reason); the display form alone, because in all recorded answers X displays the `t.co` address itself (X is an outside service and decides that form, and the test at `test/x-oembed-rules.test.ts:60-64` covers a link that it displays in full). How often the bot writes a full address cannot be seen in the repository.
+- What stays in any case: the question to `t.co` for the last link, when the bot left out the link of a quoted post (`:169-172`, `src/features/x/core/x-quote-link.ts:23-39`). The skill tells the bot to leave that link out.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

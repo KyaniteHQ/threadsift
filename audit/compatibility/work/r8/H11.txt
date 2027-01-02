@@ -1,0 +1,105 @@
+### H11-1 Stored YouTube keys from before normalization
+- Kind: removal
+- Drop the lookup for older spellings, exact-first then oldest-id ranking and fallback to another spelling after deletion.
+- Places: src/core/contract/share-addresses.ts:63 storedAddressPaths, src/core/kernel/link-naming.ts:22,48,85,94,101,130 matchingAddresses, addressesOf, storedLink, namingOf, firstStored. Callers at src/features/paste/core/save-link.ts:98,242, src/features/paste/core/page-save.ts:68, src/features/paste/core/links-held.ts:21, src/features/access/core/agent-token-budget.ts:164 and src/features/item/core/item-filters.ts:63. Retire old-key fixtures in test/kernel-reads.test.ts:238–270 and test/item-list-order.test.ts:122 and the rule in docs/architecture/speed.md:35.
+- Proof: 72853412 explicitly reused older spellings. Today parseLink normalizes before saving (src/core/contract/links.ts:196–228). youtubeAddress makes mobile and short video URLs the same watch URL, dropping extras (src/core/contract/share-addresses.ts:43–60). Tests insert mobile keys directly. Keep live URL normalization including the odd query in test/link-identity.test.ts:38, exact existence checks for batches and budgets, and actual short-link aliases.
+- Needs a step first: inspect libraries and retained archives for keys that change under parseLink. Stop writers, resolve collisions without losing either Item's content, associations or notes, convert keys and dependent references, verify search and pending saves and make a fresh backup. Otherwise a repeat can miss its Item and spend budget again.
+
+### H11-2 Restore accepts a capture against a re-normalized key
+- Kind: removal
+- Drop only the second equality in capturesItem.
+- Places: src/features/item/core/captured-page.ts:41–43, src/features/backup/core/restore-rules.ts:29–36.
+- Proof: f62944a4 explicitly added this for old key spellings. savePage passes the actual address and its storedLink key (src/features/paste/core/page-save.ts:68–80). After H11-1 the key is exactly parseLink(address).normalizedUrl. A short link saved first can still give a different original URL. Keep the separate capture address, byte limits, URL checks and refusal for mismatches.
+- Needs a step first: H11-1, including checking pending_pages addresses against converted keys and replacing old zips that must remain restorable.
+
+### H11-3 Empty reading progress column and two CHECKs
+- Kind: removal
+- Remove items.reading_progress, its custom type and bounds, items_reading_progress_check and items_read_at_end_check.
+- Places: migrations/0000_library.sql:48,55, migrations/0002_one_digest.sql:210–218, src/core/schema/item-tables.ts:19–20,30–32,54,65–66, src/features/backup/core/backup-item-table.ts:31, src/features/item/core/item-revision-triggers.ts:8, tools/checks/writes/derived-rows.ts:320, test/restore-row-rules.test.ts:28–29, test/one-digest-migration.test.ts:22 and docs/architecture/database-and-search.md:38.
+- Proof: 740da0e2 and d5784da4 tracked position separately from completion. 0002 sets opened from those facts and clears the percent. Current behavior reads and writes opened alone (src/features/item/core/item-opened.ts:28, src/features/item/core/item-filters.ts:84). Only exclusions still name the percent. Keep opened and its revision exclusion.
+- Needs a step first: convert any earlier progress and completion before the baseline, verify the resulting opened flags and use a safe copy. Dropping a populated parent table in place can cascade through the library.
+
+### H11-4 Reddit branch of the thread comment CHECK
+- Kind: removal
+- Narrow thread_comments_source_check to X. Remove the associated exception alongside reading progress.
+- Places: migrations/0000_library.sql:744, migrations/0002_one_digest.sql:153,170–173, src/core/schema/thread-tables.ts:41,63, docs/architecture/database-and-search.md:38. Once narrowed, the source tests at src/features/item/core/thread-removal.ts:40, src/features/x/core/x-check-ids.ts:12 and src/features/x/core/x-check-locate.ts:86 are constant.
+- Proof: 0002 removed Reddit comments and rebuilt only the header with an X-only check. Header and comments take the same source (src/features/item/core/thread-store.ts:90,108). THREAD_SOURCES is X alone (src/core/contract/item-contract.ts:14), also enforced by Restore (src/features/backup/core/restore-cells.ts:55–61). Keep the source column for the composite foreign key and reject Reddit in the database too.
+- Needs a step first: verify all retained comments are X after the one-time conversion. Preserve any unconverted data before narrowing the check.
+
+### H11-5 Successor to the December baseline chain
+- Kind: removal
+- Fold the nine SQL files and journal into a fresh baseline with the final objects and seeds. Retire conversion-only fixtures and migration-specific instructions.
+- Places: migrations/meta/_journal.json:9–65 (0000_library through 0008_highlight_note), test/migration-fixtures.ts:22, test/one-digest-migration.test.ts:22, test/tidy-migration.test.ts:32, test/change-scope-migration.test.ts:27, test/highlight-note-migration.test.ts:34, test/daily-copy-races.test.ts:232–237, docs/architecture/database-and-search.md:34 and roadmap.md:7.
+- Proof: c1269568's original ledger move and f62944a4's upgrade rehearsal have gone. The new chain recreates and then removes Read completion, Today markers, the resurfacing index and former wiki structures even on empty storage (migrations/0002_one_digest.sql:210–220, test/one-digest-migration.test.ts:38–65). Keep the runners, fresh-install D1 test, generic migration safeguards and mismatch refusals.
+- Needs a step first: owner-approved cutover for every Instance. Stop writers including the previous Worker, settle Restore, Export, Daily copy and queued work, retain a recovery copy, convert and compare rows, schema, counters and ledger, then verify a fresh Export restores before retiring old copies. An old ledger can cause the baseline to run against existing tables.
+
+### H11-6 Recovery instructions for pre-conversion zips
+- Kind: removal
+- Retire the pinned pre-one-Digest image and Worker deployment recipe and the promise that updating after Restore converts an earlier library.
+- Places: docs/guides/self-hosting.md:167, docs/architecture/export-backup-and-restore.md:36.
+- Proof: The recipe depends on the migration chain including migrations/0002_one_digest.sql:153–220. A fresh baseline cannot perform that conversion. Keep the matching-build requirement, empty destination, bucket precautions and migration/layout refusals (src/features/backup/core/restore-check-unit.ts:36).
+- Needs a step first: identify old exports and bucket copies still needed, recover them with their matching builds and convert them before H11-5. Verify replacement copies.
+
+### H11-7 Pre-passkey owner key rollback
+- Kind: removal
+- Remove the instruction to manually remove passkeys after changing keys on a build from before passkeys.
+- Places: docs/architecture/access-owner-login-agent-tokens.md:24.
+- Proof: The current activation batch calls removeAllPasskeys for change and reset (src/features/access/core/owner-keys.ts:228–234). Only a rollback across migrations/0003_passkeys.sql:1 misses that write. Keep the warning about restoring old database copies at line 22.
+- Needs a step first: rule out further pre-passkey rollbacks and verify any registrations surviving such a past change are authorized.
+
+### H11-8 Three unversioned bot endpoints
+- Kind: removal
+- Move check, topics, search, save and bookmarks-send to the versioned API. Retire BOT_ADDRESSES and its two routing hooks, including the exception in the agent rules.
+- Places: bot/scripts/threadsift.sh:31–37, src/http/app.ts:15–27, src/targets/node/index.ts:7,22, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, roadmap.md:27. Update smoke/saved-item.ts:24, test-worker/built-worker.test.ts:121, test/bot-bookmark-sync-harness.ts:31 and test/bot-script-links.test.ts:49.
+- Proof: The current bot still needs these aliases. The same handlers already serve /api/v1/items, /api/v1/items/batch and /api/v1/topics (test/openapi.test.ts:193–204). The aliases even rewrite methods outside the bot's needs. Unmapped paths reach src/http/app.ts:48. Keep unversioned owner subroutes and the install report.
+- Needs a step first: release, install and verify the updated script on every bot, refresh pins and template, then remove the mapping on all Instances. Otherwise setup, search, saves and sync fail.
+
+### H11-9 Tidy disguised as proposals
+- Kind: removal
+- Pass tidy directly in both the webhook and task read. Replace proposals in the bot instructions and test.
+- Places: src/features/ai/core/bot-task-kinds.ts:25–26 kindForBot, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61, test/bot-kinds-apply.test.ts:38, roadmap.md:27.
+- Proof: Only the wire adapter changes the name. botKindOf uses the real work kind at src/features/ai/core/bot-task-kinds.ts:29–32. Today's saved skill expects proposals, so removing the adapter alone breaks processing.
+- Needs a step first: settle old tasks and staged events and coordinate the new skill, release, template and Instances. Confirm the saved skill is active as well as the script.
+
+### H11-10 Removed wiki task names and closed-task fixture
+- Kind: removal
+- Drop topic_overview, topic_proposals and disagreement_proposals from the skill and the special closed topic_proposals test with its merges answer.
+- Places: bot/skills/threadsift/SKILL.md:61, test/bot-task-route.test.ts:128–141, roadmap.md:27.
+- Proof: No current producer remains for these kinds. The test changes a fresh task by SQL. The preceding test at line 101 covers ordinary closed tasks. Keep the 409 and the checks for expired, failed, duplicate or unrecognized tasks (src/features/ai/core/ai-task-read.ts:30–32).
+- Needs a step first: settle outstanding old jobs, callbacks and bot task files before updating the saved skill and template.
+
+### H11-11 Obsolete Digest example field
+- Kind: removal
+- Remove summary from the bot's example supplied Digest.
+- Places: bot/skills/threadsift/SKILL.md:121, roadmap.md:27.
+- Proof: SuppliedDigestSchema at src/core/contract/digest-schema.ts:27–31 takes READABLE_TEXT (src/core/contract/digest-text.ts:38–41), key points and optional kept ids. No summary reaches publication. Keep the ordinary instruction about verbatim X text at line 68.
+- Needs a step first: refresh the release pins, installed skill and template with the bot change.
+
+### H11-12 Unused stored-Digest option on selectItems
+- Kind: removal
+- Drop only the rule parameter and its type import in item-selection. Use digestOn("current") there.
+- Places: src/features/item/core/item-selection.ts:9,55–69,75, src/features/item/core/detail-reads.ts:16–21, src/features/item/core/search-rank.ts:60–66.
+- Proof: 654bde46 introduced separate file and Reader policies. All three current callers omit the argument. File planning uses its own stored join in src/features/item-note/core/plan-source.ts:50. Keep both policies where used and keep protections for inconsistent restored generations.
+- Needs a step first: none.
+
+### H11-13 Old-client instruction for wire formats
+- Kind: removal
+- Remove the advice to ignore unknown wire fields specifically to keep old clients working.
+- Places: .claude/skills/typescript-best-practices/references/patterns.md:294.
+- Proof: The rationale conflicts with AGENTS.md:46 for Threadsift clients. This does not justify changing parsers that accept varied third-party responses or imposing a new strictness rule.
+- Needs a step first: none.
+
+## Looked old but stays
+- src/core/kernel/sealed-secret.ts:37–42 accepts only v2. The tag rejects mismatches. The v1 startup conversion in 5edeb461 is gone. src/targets/worker/ports.ts:39–61 still reuses a Drizzle wrapper on repeated requests independently of resealing.
+- src/core/contract/highlight-anchor.ts:52 prevents an infinite loop on a corrupt empty selector. Keep this refusal.
+- src/core/contract/digest-schema.ts:53 still needs optional commentsRead. A supplied Digest writes null at src/features/digest/core/digest-publish.ts:112, whereas the model counts comments at src/features/digest/core/digest-kind.ts:90.
+- src/core/contract/item-cursor.ts:31–45,59–64 emits all three cursor shapes today. The unprefixed default and undated branch are live.
+- src/features/backup/core/export-format.ts:15,36,199 uses one format, 4. The former format 1/2 split, again/ attempts and unrecorded-work fallback are gone. web/src/settings/ExportForm.tsx:55–59 still tells the owner about unpublished input.
+- test/served-reads.test.ts:118–130 demonstrates an inconsistent stored generation can pass through a current zip. Keep the Reader and AI exclusion and replacement repair.
+- web/src/data/entered-library.ts:9–12,40–51 stores enteredAt, with no askedAt translation. Plain HTTP and failed lock requests can still need the unlocked path. web/src/data/library-entries.ts:4 retains Restore fingerprints only.
+- bot/scripts/threadsift.sh:47–60 distinguishes current scope and install refusals by sentence. An Add-only token or a newly superseded token can trigger these today. The pre-v21 bare-forbidden advice is gone from bot/skills/threadsift-setup/SKILL.md:24.
+- src/features/ai/core/bot-release-wake.ts:52–70 currently triggers the normal self-update through a sample task. The ping in roadmap.md:26 requires a new bot capability. Keep the update trigger until that capability exists.
+- tools/extension-chrome-upload.ts:224 handles a pending store review on ordinary updates. pnpm-workspace.yaml:8–10,24 still affects current dependency resolution even after removal of the UI note server.
+
+## Covered
+Read the full messages of all 109 H11 commits from 0f1f93cc through 8430304d, including the intermediate reversals in the squashes. Re-read clipped portions in smaller ranges. Checked the resulting leads against d87f10a4, including release and extension tooling, setup and bot protocols, UI text, styles and smoke fixtures, import, Look, Note storage, list and Reader, hooks, lint and dependencies, owner recovery and secrets, Worker startup, migrations and rehearsal, X and wiki removals, Today, reading progress, Digest coverage and Related Items, interrupted work, captures, Restore, Export and their documentation. Used narrower reference searches after broad output was clipped. Static history and source review only. No live state or installed clients inspected.

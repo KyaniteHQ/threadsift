@@ -1,0 +1,143 @@
+# Y18: candidates
+
+### Y18-1 Wide Key point limits on stored and shown Digests
+- Kind: removal
+- What / which older thing it serves: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the limits of the Digest form before 30 December 2026. They let stored Digests of that form pass the Reader answer and Restore.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`KeyPointsSchema`), used for finished Digests at `:54` (`ReaderDigestSchema`) and `src/features/backup/core/restore-digest-cells.ts:27`; fixture `test/related-picks.test.ts:19,182` (`LONG_POINTS`, 12 points of 1,200 characters)
+- Proof: Every Digest is written through `digestStored` (`src/features/digest/core/digest-publish.ts:63-86`), and `fittedDigest` cuts it to 5 points of 200 characters (`src/features/digest/core/fitted-digest.ts:38-50`). So no build of today stores more in `digests.key_points`. Commit 71e9f1fc moved 12 and 1200 from `digest-text.ts` into these two names when it made the form shorter. Its migration `0002_one_digest.sql` leaves `digests.key_points` of other Items as they were. For these two uses the limits become `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX`; note that the latter counts code points, not UTF-16 units.
+- Needs a step first: yes. Cut stored `digests.key_points` to 5 points of at most 200 characters (or digest those Items again), and rebuild their `key-points` search parts. Without it the Reader answer of such an Item no longer fits its schema, and its Digest row does not restore.
+
+### Y18-2 The same wide limits for a Digest that a caller sends
+- Kind: unsure
+- What / which older thing it serves: the same 12 and 1,200, plus silent acceptance of a `summary`, for callers that write a Digest by the old rules. 71e9f1fc says: "A caller that still sends a `summary` or longer lists is not refused."
+- Places: `src/core/contract/digest-schema.ts:27-31` (`SuppliedDigestSchema`), `src/features/backup/core/restore-digest-cells.ts:36`, `test/library.test.ts:134-157` ("a Digest that a caller wrote by the old rules without its Summary"), `bot/skills/threadsift/SKILL.md:121` (the example still sends `summary`)
+- Proof: The reason in the commit and the name of the test are about old callers. But the bot skill of today names no limit for Key points, so a Grok Bot or agent of today can send 6 points or a long one. `fittedDigest` then trims it; with 5 and 200 in the schema the whole save would get a 400. What is certainly old is the `summary` in the test and the skill example, and the values 12 and 1,200 themselves. Some upper limit is still needed.
+- Needs a step first: release a bot skill without `summary` and, if the limits become 5 and 200, with those limits in its text. Rows in `supplied_digests` may hold the long form; let their Digest jobs finish first.
+
+### Y18-3 Comment ids in the form of Reddit
+- Kind: removal
+- What / which older thing it serves: `CommentId` takes letters and lowercases them, for the base-36 ids of Reddit comments. Commit 1a54df54 (30 December 2026) ended the reading and storing of Reddit comments.
+- Places: `src/core/contract/digest-schema.ts:19,25`; definition `src/core/contract/comment-id.ts:5-9`; also `src/core/contract/highlight-contract.ts:15` and the value `reddit` in `thread_comments_source_check` (`src/core/schema/thread-tables.ts:63`)
+- Proof: The only threads are X threads: `0002_one_digest.sql:153-173` deletes the Reddit comments and adds `CHECK("source" = 'x')` to `threads`. X ids pass `StatusIdSchema` (`src/core/contract/x-wire.ts:11`) before they are stored. So a comment id with a letter can match no stored comment. `StatusIdSchema` can take the place of `CommentId`. A kept comment id with letters is then refused instead of ignored.
+- Needs a step first: yes. `0002_one_digest.sql:149` keeps Highlights on Reddit comments with status `gone`, and they can still hold a Reddit `comment_id`. Delete them or clear that id first, in the database and not only in an Export.
+
+### Y18-4 Up to 2,000 kept comments in one Digest
+- Kind: removal
+- What / which older thing it serves: `KEPT_COMMENTS_MAX = 2000` was set for Reddit threads (cc67dbce, "store a Reddit thread sent with a Paste and the caller's Kept comments").
+- Places: `src/core/contract/digest-schema.ts:7,25`; through it `src/features/backup/core/restore-digest-cells.ts:37`
+- Proof: A thread is an X thread and holds at most `X_REPLIES_MAX = 500` replies (`src/core/contract/limits.ts:29`, `src/core/contract/x-wire.ts:51`). More than 500 different ids can never name stored comments. The limit itself stays as a check, with `X_REPLIES_MAX` as its value.
+- Needs a step first: none, unless an open row of `supplied_digests` holds a longer list from a Reddit save; 0002 deleted those of Reddit Items.
+
+### Y18-5 A Digest "ahead" of its Item
+- Kind: removal
+- What / which older thing it serves: a Digest whose `generation` is higher than that of its Item. An Export of an older build could tear during a refresh and write the Item before it and the Digest after it; commit 654bde46 (13 December 2026) names only that cause.
+- Places in this share: `src/features/catalog/core/filing.ts:9,41` (`not(hasAheadDigest(items.id))`), `src/features/item/core/item-selection.ts:9,58,70` (the rule `current`). Main chain: `src/core/digest-state/digest-stored.ts:23-75` (`coversGeneration`, `DigestRule`, `digestOn`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`), `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search.ts:152`, `src/features/item/core/search-rebuilt.ts:125,170-171`, `src/features/item/core/thread-generation.ts:10,21,30`, `src/features/item/core/thread-store.ts:21-41`, `src/features/item/core/thread-read.ts:116-148`, `docs/architecture/module-rules.md:45`, `test/served-reads.test.ts:70,118`, `test/digest-state.test.ts:136-160`, `test/restore-fixtures.ts:120`
+- Proof:
+  - A Digest is stored with the generation of its Item, under the guard `generationCurrent` (`digest-publish.ts:83,120`). `digestCarried` sets it to the Item's own number after the Item was raised. Every write of `items.generation` raises it by 1. So no write makes a Digest newer than its Item.
+  - Since b18827cf an Export writes changed rows again in passes, and its last checkpoint commits only when no change came after the last pass (`src/features/backup/core/export-checkpoint.ts:22-43`, `sliceHolds`; `export-changes.ts:79-80`). The triggers log every update of `items`, `digests`, `threads` and `thread_comments`. So a finished zip of today holds one state.
+  - The tests make the state by hand with `update digests set generation = generation + 1`.
+  - Without the state, `digestOn` and `digestGenerationBy` give the same for `current` and `stored`. `keptByDigest` (`thread-store.ts:25-33`) also compares the Digest with the generation of the comment, so its two forms need their own check before they become one. A Digest of an OLDER text (lower generation) is a current feature and stays current under both, and `hasOlderDigest` stays.
+- Needs a step first: yes. An earlier Restore of a torn zip can have left such rows. Look for them with `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation` (and the same for `threads` and `thread_comments`), and repair or delete them. Otherwise they show as current, and the next Paste of the Item can fail on the primary key of `threads`. A zip edited by hand could still bring one; if that matters, Restore should refuse the row, which is one check in place of this chain.
+
+### Y18-6 Parameter `rule` of `selectItems`
+- Kind: removal
+- What / which older thing it serves: a choice between `current` and `stored` Digests that 654bde46 added for the detail read. That caller no longer passes it.
+- Places: `src/features/item/core/item-selection.ts:9` (import), `:58` (parameter), `:70` (use)
+- Proof: The three calls pass only `db` and the fields: `item-selection.ts:75`, `detail-reads.ts:16`, `search-rank.ts:60`. So `rule` is always `"current"`. This holds also when Y18-5 is not taken; then line 70 becomes `digestOn("current")`.
+- Needs a step first: none
+
+### Y18-7 Agent token scopes that "cannot be read"
+- Kind: removal
+- What / which older thing it serves: the state `{"kind":"unreadable"}` for a token whose stored scope list does not fit the scopes of this build. Only a build with other scope names (`reddit`, `digest`) writes such a list.
+- Places: `src/features/access/http/access-contract.ts:204` (the words in the description of `GET /api/tokens`); `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:102-104` (`TokenSchema` and `CreatedTokenSchema` become one), `src/features/access/core/tokens.ts:43-54`, `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200-201` (`scopesNone`), `test/token-scopes.test.ts:255-284`
+- Proof: `createToken` is the only writer and stores a checked list (`tokens.ts:84-94`). Exports hold no agent tokens, so a Restore brings none. The test writes the bad values straight into the database. What stays is the refusal: a call with a list that cannot be parsed must keep getting no scope (`tokens.ts:222`, `?? []`), and the list can show the same empty list.
+- Needs a step first: yes. Check that every row of `agent_tokens.scopes` holds only `read`, `add`, `change` and `delete`; revoke any other. `0007_agent_change.sql` leaves a list with an unknown scope as it is.
+
+### Y18-8 Type `HighlightsPage`
+- Kind: removal
+- What / which older thing it serves: nothing; an exported type of the wire module that no file imports.
+- Places: `src/core/contract/highlights-page-wire.ts:29`
+- Proof: `git grep -w HighlightsPage` finds besides it only the React component of that name (`web/src/highlights/HighlightsPage.tsx:9` and its loader). The web app and the tests use `HighlightsList` and the schemas. The schema `HighlightsPageResponseSchema` stays, because the next pages are read with it (`web/src/store/api.ts:86`).
+- Needs a step first: none
+
+### Y18-9 Attribute `data-sort` on the page
+- Kind: removal
+- What / which older thing it serves: nothing that was found; the sort order is written to the `html` element, and nothing reads it there.
+- Places: `design/system/settings-table.ts:52`; the comment in `design/system/tokens.css:4`; writers `design/system/settings.ts:80`, `web/src/look/use-settings.ts:49-52`, `tools/theme-script.ts:11,21`
+- Proof: The only two places in the repository that name `data-sort` are the definition and that comment. The other five attributes each have CSS rules. The setting `sort` itself is used (`web/src/app/Library.tsx:39`, `web/src/library/SortSelect.tsx`); only its attribute goes, so `attribute` has to become optional or `SORT` has to leave the list that sets attributes.
+- Needs a step first: none
+
+### Y18-10 "Like a Reddit thread" in a test name
+- Kind: removal
+- What / which older thing it serves: the words compare X threads with Reddit threads, which no longer exist since 1a54df54.
+- Places: `test/x-thread-storage.test.ts:20`
+- Proof: `threads.source` can only be `x` (`0002_one_digest.sql:170`). Only the words go; the test covers current behaviour.
+- Needs a step first: none
+
+### Y18-11 Migration 0005
+- Kind: removal
+- What / which older thing it serves: one link of the chain of migrations, which becomes one baseline.
+- Places: `migrations/0005_search_vocab.sql:1`
+- Proof: The table `search_vocab` is needed (`src/features/item/core/search-near.ts:80-87` reads it to repair typing errors), so its statement moves into the baseline. Only the separate file goes. drizzle does not model this virtual table, so a generated baseline would miss it.
+- Needs a step first: the step for the whole chain: update every Instance to the last migration, then rewrite its migration records (roadmap item 1).
+
+### Y18-12 Setup of a Bot against an Instance that expects an older release
+- Kind: unsure
+- What / which older thing it serves: the answers for a Bot template or installed files that are newer than the release the Instance expects.
+- Places: `bot/skills/threadsift-setup/SKILL.md:23` (`older <tag>`), `:21` ("including `older <tag>`"), `:26` (the second half, "the Threadsift Instance does not expect this template’s release yet"), `:19` ("whose wording of the save may be older than this skill")
+- Proof: With today's build of every part, template, installed files and Instance name one release, and none of these is reached. But the template is published by hand, the bot updates itself, and `bot/README.md` tells the maintainer to push the bot tag before the Instance release. So the mismatch also belongs to the normal way to update, which stays. If the bot and the Instance are always updated together, these sentences can go; an unknown word is still caught by `:25` ("any other word: say which, and stop").
+- Needs a step first: a new bot release, and the template published from it.
+
+## Looked old but stays
+
+- `src/features/x/core/x-api-posts.ts:134-145`: `posts`, `topics`, `calls`, `polls` and `places` are never requested, but the strict list makes an unknown kind of resource cost the worst price. It guards against X, not an old build.
+- `src/features/x/core/x-api-posts.ts:9`: `twitter.com` and `www.` in `STATUS_LINK`; X still sends such links in posts.
+- `src/core/contract/digest-schema.ts:36`: `language` that is missing or no string becomes `""`. A Provider or the Grok Bot can leave it out today, and the answer is still used.
+- `src/core/contract/digest-schema.ts:53`: `commentsRead` is optional because a Digest from a caller has no such number (`digest-publish.ts:112`).
+- `src/core/contract/digest-schema.ts:30`: `keptComments` is optional; a caller may send a Digest without it.
+- `src/core/contract/highlights-page-wire.ts:25-27`: `counts` is optional because only the first page carries it.
+- `src/features/access/http/access-contract.ts:136-146`: the answer of a reset without `activateWithinMs` is for a configured reset code, not for an old client.
+- `src/features/item/core/item-selection.ts:119-121,148-150`: pages with `postedAt` null are for Items without a post date.
+- `src/features/backup/core/restore-undo.ts:48`: `wrote` false is a Restore cancelled before its first row.
+- `src/features/github/core/github-api.ts:18`: `2022-11-28` is the version name of GitHub's API.
+- `test/library-list.test.ts`: "older answer", "older read" and "sent earlier" are races of the same build.
+- `test/library-storage.ts:16`: `noteLibraryAsAnotherTab` writes the current form of `threadsift.database`.
+- `tools/checks/writes/claim-findings.ts:9-15`: `previous`, `expected`, `claim` and `lease` match names that `src` uses today.
+- `.git-blame-ignore-revs:1`: the commit exists in the history and is a pure style change.
+- `docs/guides/x-api-token.md:22`: "reads the X links in your library that wait for a reader" is about links saved without a token, a current case.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/test/library-list.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/page-reader-worker.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/job-handlers.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/one-codebase-two-install-targets.md`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-undo.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/loaded.ts`: read
+- `~/.cache/threadsift-compat/src/docs/guides/x-api-token.md`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/claim-findings.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-deletion.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/access-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/filing.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/settings-table.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/capacity.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-posts.ts`: read
+- `~/.cache/threadsift-compat/src/.github/actions/main-head/action.yml`: read
+- `~/.cache/threadsift-compat/src/test/x-thread-storage.test.ts`: read
+- `~/.cache/threadsift-compat/src/bot/skills/threadsift-setup/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/smoke/worker-server.ts`: read
+- `~/.cache/threadsift-compat/src/docs/guides/github-token.md`: read
+- `~/.cache/threadsift-compat/src/test/library-storage.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-selection.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-hostile-text.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/HighlightNote.tsx`: read
+- `~/.cache/threadsift-compat/src/migrations/0005_search_vocab.sql`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/article-media.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/holds-content.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/digest-schema.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-changes.test.ts`: read
+- `~/.cache/threadsift-compat/src/.git-blame-ignore-revs`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/passkey-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/highlights-page-wire.ts`: read
+- `~/.cache/threadsift-compat/src/test/short-link-alias.test.ts`: read

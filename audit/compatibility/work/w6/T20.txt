@@ -1,0 +1,30 @@
+A: 0, B: 1, C: 1, wrong: 0, changes kept: 0, changes dropped: 0
+
+## Kept
+### R5-T20-1 Explicit GET in the store request type
+- Class: B
+- Verdict: delete now
+- Merged from: S19-15
+- What it is, and which older thing it serves: An unused explicit method value in an internal request type. No older caller identified.
+- Places: `tools/extension-store-access.ts:46` (`StoreCall.method`) delete only `"GET" | `, leaving `readonly method?: "POST";`. Keep the GET defaults in `attempted` at `tools/extension-store-access.ts:134` and `refusal` at `tools/extension-store-access.ts:145`.
+- Proof: The union dates to 51089814. All callers construct requests internally. Chrome status at `tools/extension-chrome-item.ts:66-73` and Firefox add-on and version reads at `tools/extension-store-status.ts:103-118` omit the method. Chrome upload, cancellation and publication use POST through `uploadCall` and `postCall` at `tools/extension-chrome-upload.ts:68-89,135,161,179`. The Google exchange at `tools/extension-store-access.ts:187-191` also specifies POST. No caller supplies explicit GET and removing that type alternative requires no replacement.
+- What you tried to save it: A missing Firefox version or a store refusal still uses the default GET. Neither response supplies the request method.
+- Must keep working, and how to check it: Run `pnpm run typecheck` (tools included at `tsconfig.json:32`). Omitted methods must still send and report GET and uploads must still send POST. Reviewed by source inspection only.
+- Step first: none
+- Goes before or with: independent of T28-9.
+- Rough lines that go: 0, one union member.
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T20-2 Empty session ID after the owner check: Admission proves the cookie exists but passes only the owner kind at `src/http/access-steps.ts:63-66`. The nine defaults and logout guard narrow `string | undefined` from `src/http/session-cookie.ts:18` for string consumers such as `src/features/access/core/sessions.ts:78`. Removing them requires new typed context plumbing or an assertion.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T20-1 (S19-15), R5-T20-2 (S38-15). Prior mappings only: H03-19, H03-20, Q11-10, Q12-4, Q14-38, U5-4, T20-1, T20-2, T01-1. Dependency reference: T28-9.

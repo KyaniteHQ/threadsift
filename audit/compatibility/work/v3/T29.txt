@@ -1,0 +1,70 @@
+# T29 API fields and routes nobody reads: results of hunt round 2
+
+Checked against the code at d87f10a4. "Tried in a copy" means: changed in a throwaway copy, `pnpm run typecheck` passed there, and so did the test files named. The full suite was not run.
+
+## Covered
+- P01-9 -> T29-6
+- P06-10 -> T29-8
+- P11-8 -> T29-3 (its doubt, an agent token that calls the route, is answered there and in T29-1: no document served to agents names this address)
+- P12-5 -> T29-3 (same doubt, same answer; `date` stays inside the server for the cursor, as the entry says)
+- P14-4 -> T29-4
+- P15-3 -> T29-4
+- P16-3 -> T29-10
+- P16-4 -> T29-11
+- P17-4 -> T29-10
+- P18-4 -> T29-11
+- P18-5 -> T29-10
+- P19-8 -> T29-16 (the verdict "stays" holds: the field is part of the documented answer of `GET /api/v1/items/{id}`, so the places that fill and test it, `src/features/item/core/digest-reads.ts:27` and `test/related-items.test.ts:45-57`, stay too)
+- P23-9 -> R1-T29-1 (the name `COVER_CHARACTERS` that it also mentions stays: `cover-excerpt.ts` and `item-view-columns.ts` use the constant today, so that part is naming only)
+- P26-5 -> T29-7
+- P26-6 -> R1-T29-1
+- P29-5 -> T29-4
+- P31-4 -> T29-15 (the verdict "stays" holds: the served API document describes `field` to agents)
+- Q14-10 -> T29-2 (its list says that the parameter `under` stays, because eight test calls check all routes through it)
+- Q3-13 -> T29-14 (the verdict "stays" holds, for the same Cloudflare Access case)
+- Q4-15 -> T29-11
+- Q4-16 -> T29-10
+- Q9-11 -> R1-T29-1 (the Grid sentence) and T29-7 (the short link clause)
+
+## Changes to known entries
+None.
+
+## New entries
+### R2-T29-1 The filter for routes that declare a 405, in the test of the served routes
+- Verdict: delete now
+- Merged from: P35-8
+- What it is, and which older thing it serves: the test that compares HEAD with GET leaves out each GET route whose description declares the status 405. Only the callback of the OpenRouter **Connect** did that, and it is gone. The filter now leaves out nothing.
+- Places:
+  - `test/served-routes.test.ts:22` (`RefusesOtherMethods`) and the blank line after it: delete
+  - `test/served-routes.test.ts:154-156` (`answersHead`): delete
+  - `test/served-routes.test.ts:158` (`for (const path of answersHead)`): loop over `reads`
+- Proof: a search for `405` in `src` finds one status, the answer to a method that an address does not have (`src/http/refusals.ts:36`). No route declares it. At 7a3cc556 (#1397, 2026-12-28), which added the filter, `src/features/ai/http/openrouter-routes.ts:64` was the only declaration. 6a584e54 (#1439, 2026-12-30) removed that file.
+- What you tried to save it: a route of today that refuses HEAD. With the filter removed in a copy, every GET route of the whole description answers HEAD with the status of its GET, for the owner and for a stranger.
+- Must keep working, and how to check it: the HEAD test itself stays. Tried in a copy: typecheck and `test/served-routes.test.ts` pass.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 5
+
+### R2-T29-2 A save of a link that may run without its condition
+- Verdict: delete now
+- Merged from: P22-7
+- What it is, and which older thing it serves: `writeQueued` stores a new Item only if a condition still holds. The type lets a caller leave the condition out, and no caller does. It is a dead option of the same kind as those in R1-T29-2 and T30-15; no older version is proven behind it.
+- Places: `src/features/paste/core/item-queue.ts:43` (`guard?` in `Around`): make it `guard`, without the question mark. Nothing else changes.
+- Proof: a search for `writeQueued` in the whole repository finds one call, `src/features/paste/core/save-link.ts:82-83`, and it always passes `guard`. `Around` is used only in `item-queue.ts`. 623d12bd (#1443, 2026-12-30) made the field optional and in the same commit left only this caller.
+- What you tried to save it: a save of a held link or a save with a Digest. Both go through `saveAt`, which builds the condition every time.
+- Must keep working, and how to check it: `condition?` of `commit` (`src/core/library-hold/change.ts:83`) stays optional for its other callers. Tried in a copy: typecheck, `waiting-links`, `batch` and `share` pass.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0; one character. The gain is very small.
+
+### R2-T29-3 The stricter reading of the sign-in header on a task's own routes
+- Verdict: stays
+- Merged from: P16-15
+- What it is, and which older thing it serves: the routes that the Grok Bot calls for one task accept only `Bearer `, one space and the value. All other routes also accept small letters and more than one space. It serves no older build: it accepts less, not more.
+- Places: `src/features/access/core/bearer.ts:9`, `:11`, `:30`, `:33`, `:41`, `:43`; `src/http/task-credential.ts:21`, `:37`; `src/features/ai/core/callback-credential.ts:37`: keep. T29-12 and R1-T29-2 still change `bearer.ts:30-31`.
+- Proof: 4699b0cb (#642, 2026-11-20) put two readers of the header into one file and kept the rule of each. Any caller today can reach the difference, for example with `bearer tst_...`, which is refused.
+- What you tried to save it: no product caller needs the strict form. In a copy with one shared reading, typecheck, `bot-task-route`, `ai-task-read`, `route-auth` and `credential-states` pass. The task is still found only by the hash of its credential, so merging the two would be safe. But nothing for an older version would go away. What is left is a check that refuses oddly written input, and a small duplication. That is a refactoring, not burden in the sense of this report.
+- Must keep working, and how to check it: a wrong or foreign task credential answers 401, and an agent token or the owner's session 403: `test/bot-task-route.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

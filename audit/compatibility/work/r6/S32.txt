@@ -1,0 +1,165 @@
+### S32-1 Reddit-only exclusion reasons
+- Kind: removal
+- Drop “removed” and “from a bot” in the all-comments notice. Keep the notice for blank replies and short agreements.
+- Places: web/src/reader/reader-sections.ts:75 (ALL_REMOVED), web/src/reader/reader-text.ts:97. Same wording in src/core/contract/reader-text.ts:12 (dropped).
+- Proof: 1a54df54 removed deleted-body and AutoModerator checks. Only X creates threads (src/core/contract/item-contract.ts:14, src/features/x/core/x-thread.ts:152). Eligibility at src/features/source/core/thread-parse.ts:50 uses src/features/source/core/comment-filter.ts:4, which checks only blanks and agreements.
+- Needs a step first: Account for previously excluded Reddit replies in the owner’s one-time conversion or use neutral wording covering all excluded rows.
+
+### S32-2 Unused comment count class
+- Kind: removal
+- Remove only rd-count.
+- Places: web/src/reader/ReaderColumn.tsx:31 (ReaderMeta)
+- Proof: The only rd-count occurrence in the tree is this writer. web/src/reader/reader.css:214 styles children of rd-meta directly. Keep the span and count.
+- Needs a step first: none
+
+### S32-3 X quote component without a node
+- Kind: removal
+- Require node and remove the missing-node alternatives.
+- Places: web/src/reader/XQuote.tsx:11,32–34 (ElementProps, QuoteParagraph)
+- Proof: The only registrations are web/src/reader/PostTextComponents.tsx:161–162. Since the react-markdown replacement (029a4b54), web/src/reader/MarkdownTree.tsx:14,94 requires and supplies node to every custom part. Keep unmatched paragraphs, missing anchors and optional enclosing blockquotes. Link separately has direct callers without a node.
+- Needs a step first: none
+
+### S32-4 Second Markdown loading path
+- Kind: removal
+- Drop the use(loading) fallback inside PostTextView. Keep the parent readiness and failure checks.
+- Places: web/src/reader/post-text-module.tsx:36
+- Proof: Only web/src/reader/OriginalPost.tsx:38 and web/src/reader/KeptComment.tsx:71 render this component. Both imply drawsMarkdown (web/src/reader/ReaderOriginal.tsx:47, web/src/reader/Comments.tsx:171). web/src/reader/ReaderBody.tsx:37–38,59 gates both on success. The promise sets loaded before ready can resolve true and never clears it (web/src/reader/post-text-module.tsx:13–27).
+- Needs a step first: none
+
+### S32-5 Retry button with no target
+- Kind: removal
+- Remove the silent null-target return by giving the button a resolved target.
+- Places: web/src/reader/ReaderNote.tsx:47–50,59,158–159, web/src/reader/ReaderColumn.tsx:127
+- Proof: HeadNote always supplies the paste path. Agent enables the other button only for non-null retry, which web/src/paste/use-paste.ts:36–43 maps to a target. Even the second check of retry at ReaderColumn.tsx:127 is redundant because a ready item with a digest notice must have a failed digest and a retry (src/core/contract/shown-status.ts:49–51). Preserve the status guard and shared helper’s null case for other callers.
+- Needs a step first: none
+
+### S32-6 Running comment action without a note
+- Kind: removal
+- Drop the null-note alternative only for running announcements.
+- Places: web/src/reader/ReaderNote.tsx:103, web/src/reader/reader-sections.ts:75–86
+- Proof: Only pending sets running true and it always supplies the string at web/src/reader/reader-text.ts:88. web/src/reader/Comments.tsx:124–153 forwards both values together. Kept comments can still have no note.
+- Needs a step first: none
+
+### S32-7 Taking a newer note after a terminal answer
+- Kind: removal
+- Remove only the final isOver(state) check from take-newer.
+- Places: web/src/reader/note-state.ts:124
+- Proof: Both terminal transitions clear newer (lines 69–72), typing cannot restore it, and afterRead ignores terminal states (line 104). The first null check already returns. Keep the saving guard because saving one’s own version can retain newer.
+- Needs a step first: none
+
+### S32-8 Undefined contents slots
+- Kind: removal
+- Drop undefined alternatives for mapped elements and the one-entry click lookup. Keep null for absent DOM nodes.
+- Places: web/src/reader/ReaderContents.tsx:42,65
+- Proof: elementsOf at lines 20–31 maps the same entries, converting missing headings to null. locateEntries uses a visited index of that array and go supplies a singleton. Neither can read past the mapped list.
+- Needs a step first: none
+
+### S32-9 Unknown heading level after selection
+- Kind: removal
+- Remove the undefined-level alternative when collecting post headings.
+- Places: web/src/reader/post-headings.ts:101
+- Proof: Lines 3,21–25,93 build the HTML selector and the level map from the same three tag names. web/src/reader/PostTextComponents.tsx:67–77 renders those HTML tags. A selected heading always has a level. Keep the empty-title filter.
+- Needs a step first: none
+
+### S32-10 Unused Markdown plugin argument forms
+- Kind: removal
+- Drop the omitted headPicture default and null quotes alternative. Keep explicit null head pictures and undefined quotes.
+- Places: web/src/reader/highlight-marks.ts:171–175, web/src/reader/post-direction.ts:12
+- Proof: The sole markPlugins call at web/src/reader/PostText.tsx:48 passes all four arguments after applying component defaults. web/src/reader/PostTextComponents.tsx:169 returns a map or undefined because web/src/reader/ReaderContent.tsx:40–42 builds quotes with quoteLines, which always returns a Map. The direction plugin receives the same value.
+- Needs a step first: none
+
+### S32-11 Empty highlight rewrite result
+- Kind: removal
+- Remove the original-tree fallback after indexing the rewritten root.
+- Places: web/src/reader/highlight-marks.ts:167
+- Proof: The Markdown root has no cut. Projection assigns pieces only to text, raw text and images (src/core/contract/text-projection.ts:188–195,241–249,254–270). Both uncut rewrite branches at web/src/reader/highlight-marks.ts:146–156 return one node even for empty content.
+- Needs a step first: none
+
+### S32-12 Missing left edge of a highlight slice
+- Kind: removal
+- Drop the substitute zero for a missing edge.
+- Places: web/src/reader/highlight-marks.ts:81
+- Proof: Lines 77–80 build a dense sorted array from a Set and iterate its slice starting at index one. Each visited index necessarily has a predecessor in the original array.
+- Needs a step first: none
+
+### S32-13 Out-of-range offsets in a clipped highlight cut
+- Kind: removal
+- Remove both end-of-string substitutes in cutOf.
+- Places: web/src/reader/highlight-marks.ts:38–39
+- Proof: Lines 30–36 intersect the mark with the piece first. src/core/contract/text-projection.ts:254–270 builds each piece from contiguous code points of exactly the value used by textOf. Advancing at most piece.length from piece.from cannot exhaust that value early (src/core/contract/code-points.ts:15–25). Keep validation of incoming selectors.
+- Needs a step first: none
+
+### S32-14 Missing children after finding two lead blocks
+- Kind: removal
+- Remove the second empty-array fallback in the lead-picture rewrite.
+- Places: web/src/reader/lead-picture.ts:55
+- Proof: shownIn at lines 10–14 returns no blocks without children. Lines 45–49 already returned unless it found two in the same tree. Keep the first fallback for leaf nodes.
+- Needs a step first: none
+
+### S32-15 Missing target attribute after matching it
+- Kind: removal
+- Drop the empty-string substitute for an absent data-target in draftOf.
+- Places: web/src/reader/highlight-draft.ts:46
+- Proof: bodyOf uses closest with .md[data-target] (web/src/reader/highlight-target.ts:6), and lines 40–46 read the same element synchronously. web/src/reader/PostText.tsx:55 writes the attribute. Keep targetOfKey validation for invalid values.
+- Needs a step first: none
+
+### S32-16 Comment folding without Markdown
+- Kind: removal
+- Remove the alternatives that measure or observe the outer comment instead of its Markdown child.
+- Places: web/src/reader/comment-fold.ts:12,34
+- Proof: The sole caller at web/src/reader/KeptComment.tsx:49,64–72 always mounts PostTextView in that box. web/src/reader/PostText.tsx:55 renders the md div even for empty text. The parent readiness gate at web/src/reader/ReaderBody.tsx:37–38,59 excludes loading and failure. Keep the separate scroll-height and viewport calculations.
+- Needs a step first: none
+
+## Looked old but stays
+- web/src/reader/detail-state.ts:3 and web/src/reader/ReaderNotices.tsx:12 handle failed refreshes and retries of a cached copy in this build (web/src/reader/use-item-detail.ts:143).
+- web/src/reader/reader-sections.ts:84 still needs an optional commentsRead. Supplied digests store null (src/features/digest/core/digest-publish.ts:112).
+- web/src/reader/StoredPicture.tsx:84–93 handles missing dimensions and failed images. The size query excludes unsized rows and sanitizes source URLs (src/features/item/core/media-reads.ts:30–43).
+- web/src/reader/Related.tsx:14 does not display source, but src/features/item/http/item-detail-route.ts:22–32 exposes Related entries to current API callers as well.
+- web/src/reader/ReaderOriginal.tsx:85 allows newly pasted Reddit text. Only automatic Reddit thread capture was retired.
+- web/src/reader/note-state.ts:62–76 handles lost responses, a restore replacing the library and concurrent edits in this build.
+
+## Files
+- web/src/reader/Reader.tsx — read
+- web/src/reader/ReaderActions.tsx — read
+- web/src/reader/ReaderBar.tsx — read
+- web/src/reader/ReaderBody.tsx — read
+- web/src/reader/ReaderColumn.tsx — read
+- web/src/reader/ReaderContent.tsx — read
+- web/src/reader/ReaderContents.tsx — read
+- web/src/reader/ReaderLink.tsx — read
+- web/src/reader/ReaderMine.tsx — read
+- web/src/reader/ReaderMore.tsx — read
+- web/src/reader/ReaderNote.tsx — read
+- web/src/reader/ReaderNotices.tsx — read
+- web/src/reader/ReaderOriginal.tsx — read
+- web/src/reader/ReaderPane.tsx — read
+- web/src/reader/ReaderTokenRefused.tsx — read
+- web/src/reader/ReaderUnread.tsx — read
+- web/src/reader/Related.tsx — read
+- web/src/reader/RepositoryBlock.tsx — read
+- web/src/reader/SelectionActions.tsx — read
+- web/src/reader/StoredPicture.tsx — read
+- web/src/reader/Tags.tsx — read
+- web/src/reader/XPostByline.tsx — read
+- web/src/reader/XQuote.tsx — read
+- web/src/reader/comment-fold.ts — read
+- web/src/reader/detail-state.ts — read
+- web/src/reader/dom-projection.ts — read
+- web/src/reader/focus-heir.ts — read
+- web/src/reader/fold.ts — read
+- web/src/reader/highlight-draft.ts — read
+- web/src/reader/highlight-ids.ts — read
+- web/src/reader/highlight-marks.ts — read
+- web/src/reader/highlight-target.ts — read
+- web/src/reader/highlights-context.ts — read
+- web/src/reader/jump-to-comments.ts — read
+- web/src/reader/lead-picture.ts — read
+- web/src/reader/note-state.ts — read
+- web/src/reader/place-arrival.ts — read
+- web/src/reader/place-popover.ts — read
+- web/src/reader/post-direction.ts — read
+- web/src/reader/post-headings.ts — read
+- web/src/reader/post-text-module.tsx — read
+- web/src/reader/post-text.css — read
+- web/src/reader/reader-layouts.css — read
+- web/src/reader/reader-sections.ts — read

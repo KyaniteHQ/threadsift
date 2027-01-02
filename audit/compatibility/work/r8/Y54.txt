@@ -1,0 +1,138 @@
+# Y54 · Threadsift d87f10a4
+
+### Y54-1 Bot task read calls Tidying “proposals”
+- Kind: removal
+- Return the work kind directly. The translation serves the bot skill that still names the former task.
+- Places: src/features/ai/core/ai-task-read.ts:7,38 (readableTask), src/features/ai/core/bot-task-kinds.ts:25 (kindForBot).
+- Proof: Only tidy becomes proposals. Work lookup uses the actual kind at src/features/ai/core/bot-task-kinds.ts:29-39. Commit d33f7b97 introduced the translation. The notification at src/features/ai/core/bot-task-send.ts:62 must change with the read, as roadmap.md:27 anticipates.
+- Needs a step first: Teach and update the installed bot to use tidy, finish or reconcile outstanding notifications and tasks under the old name, then switch both outputs together.
+
+### Y54-2 Mobile YouTube keys in the deletion race
+- Kind: removal
+- The test requires two Items stored under mobile watch addresses for one video and a lookup that falls through from the first to the second.
+- Places: test/item-list-order.test.ts:122-142, src/core/kernel/link-naming.ts:85-113,130-135, test/kernel-reads.test.ts:238-275.
+- Proof: Both literal keys at lines 124-126 turn into https://youtube.com/watch?v=abc123 before storage (src/core/contract/links.ts:198-228, src/core/contract/share-addresses.ts:22-25,43-60). The test injects normalized keys directly. Commit d912940c swapped in these fixtures for old youtu.be keys. Keep the deletion race with a current key and expect an empty result if it disappears. This proves the fixture obsolete without assuming all unusual query strings normalize in one pass.
+- Needs a step first: Before dropping matching for stored mobile spellings, inventory actual keys, reconcile collisions and references without losing either Item's data, and verify a fresh Export and Restore.
+
+### Y54-3 Missing precondition in verified thread publication
+- Kind: removal
+- Drop the fallback SQL constant 1 and the undefined-precondition branch of the rebuild decision. Keep both race checks.
+- Places: src/features/x/core/x-verify-store.ts:73-90 (guarded).
+- Proof: The only external caller passes a settled thread (src/features/x/core/x-verify-publish.ts:85-99). Thread media preserves the content kind (src/features/item/core/store-media.ts:56-68,89-106). Thread text is a string or null (src/features/item/core/settle.ts:33-34), so it bypasses the undefined shortcut at src/features/item/core/item-publish.ts:82 and reaches storedSequence at lines 90-108. That always supplies a precondition and rebuilds to another anchored outcome (src/features/item/core/publish-sequence.ts:104-125, src/core/jobs/job-outcome.ts:148-149). The separate rebuild when reply counts change remains necessary.
+- Needs a step first: none
+
+### Y54-4 Reddit still permitted in exported comment rows
+- Kind: removal
+- Narrow the accepted thread_comments.source values to X. Keep both exported source columns and their composite foreign keys.
+- Places: src/features/backup/core/backup-tables.ts:36-42 (BACKUP_TABLES), src/core/schema/thread-tables.ts:59-63 (thread_comments_source_check).
+- Proof: The backup includes the source with no table-specific validation. Its database check still permits Reddit despite the X-only THREAD_SOURCES at src/core/contract/item-contract.ts:14 and the X-only threads check at src/core/schema/thread-tables.ts:33. migrations/0002_one_digest.sql:153 deletes Reddit comments. Current Reddit intake gets metadata or manually supplied text (docs/architecture/fetchers.md:33-34). A narrowed CHECK rejects incompatible restored rows while the foreign key still enforces the Item source.
+- Needs a step first: Verify the one-time Reddit conversion and check for residual rows on every database before rebuilding the constraint. Verify a fresh backup restores.
+
+### Y54-5 Orphaned Marker highlight flash color
+- Kind: removal
+- Remove the unused --highlight-flash definition.
+- Places: design/system/styles/marker.css:24.
+- Proof: Commit b3a62fcb removed the theme mapping --color-highlight-flash. A tree search for highlight-flash finds only the definitions here and in the other three Styles. Keep --highlight and --selection.
+- Needs a step first: none
+
+### Y54-6 Empty replacement for an absent map key
+- Kind: removal
+- Drop only the missing-key fallback in `shown.get(url) ?? ""`.
+- Places: src/features/x/core/x-api-posts.ts:193-205,214-225 (replacedOnce).
+- Proof: The sole caller builds a local Map of strings. The matched URL comes directly from that Map's keys, with no mutation between enumeration and lookup. Empty strings are real values for suppressed media and quotes. Keep those, the unmatched-character branch and the fallback for an absent external expanded URL.
+- Needs a step first: none
+
+### Y54-7 Empty save sequence in the repeat-save test
+- Kind: removal
+- Remove the substitute Item id 0 when there is no first save.
+- Places: test/save-again.test.ts:103-134,295-304.
+- Proof: All five cases have one or two first requests. Each awaited save either yields an Item id or fails the test at lines 182-192. An empty fixture should fail explicitly or be excluded by a nonempty tuple.
+- Needs a step first: none
+
+### Y54-8 Popup re-entry while saving
+- Kind: removal
+- The saving boolean guards a second call after the retry control is already gone.
+- Places: extension/entrypoints/popup/main.ts:20,48-51,64-71,77-80.
+- Proof: The popup calls save once on load and thereafter only on Retry. Before the first await it shows the saving state, whose action is none (extension/lib/save-state-facts.ts:39-44). replaceControls synchronously removes the button (extension/lib/page-look.ts:39-49). A second user click has no retry target until the request finishes. Reopening the popup creates a separate module instance that this flag cannot guard.
+- Needs a step first: none
+
+### Y54-9 URL-only success parser in the Extension
+- Kind: removal, my choice
+- The Extension accepts success even when the Item is missing or has a different shape. Using the full shared contract gives up tolerance of unrelated Item changes.
+- Places: extension/lib/save-request.ts:10,16-22 (SavedSchema).
+- Proof: Both 200 and 201 return { item, url } at src/features/paste/http/save-route.ts:86-88. Commit d912940c explicitly retired the rule requiring picks for other builds. Commit 85d48f90 also notes the practical reason for picking only what is used. Full parsing would reject malformed successes and validate the unused Item. Keep the URL parse against the Instance origin and the failure handling.
+- Needs a step first: Update the Extension and Instance together and align any URL-only success stubs.
+
+### Y54-10 Publish a rollback floor and teach in-place downgrade
+- Kind: removal, my choice
+- Remove the requirement to identify the oldest compatible build and the instructions for returning traffic to older code on the migrated database. This loses the documented shortcut for a compatible downgrade.
+- Places: docs/architecture/ci-releases-and-rollback.md:141,179-191.
+- Proof: Only a different build needs the floor or the old Worker selection commands. Current recovery still needs the warning about writes after a backup, D1 versus R2 coverage and safe SQLite copies at lines 195-200. Keep ordinary update steps and client version coordination.
+- Needs a step first: Establish a recovery procedure using a verified matching backup and build, or fix forward with writers stopped.
+
+### Y54-11 Reverse migration files and their dry run
+- Kind: removal, my choice
+- Drop the rollback SQL option and recipe if downgrades are retired. This loses the ability to test and undo a schema change separately from restoring a backup.
+- Places: docs/architecture/ci-releases-and-rollback.md:73,191-192.
+- Proof: tools/checks/migration-dry-run.ts:88-104 runs the reverse comparison only when given a rollback file. tools/checks/migration-compare.ts:177-209 checks the old schema, rows, ledger and counters. Forward migration checks and the migration runner remain useful.
+- Needs a step first: Preserve a verified recovery copy before one-time conversion. Check for any pending update relying on reverse SQL.
+
+### Y54-12 Live demo automatic return to the previous Worker
+- Kind: removal, my choice
+- Retire the description and rollback-specific queue warning only with the automatic rollback mechanism. A failed deploy would then require manual recovery or a forward fix.
+- Places: docs/architecture/ci-releases-and-rollback.md:54,193.
+- Proof: tools/live-deploy.sh:49,68-94 records the prior version, checks its age against D1 and moves traffic back after failure. The age and deployment checks protect a real rollback and must stay while that operation exists. Keep deploy serialization, the live session check and the warning about manual deploys bypassing the queue.
+- Needs a step first: Arrange failure handling and stop writers across incompatible D1 changes. The live script applies migrations before switching code at tools/live-deploy.sh:54-56.
+
+### Y54-13 Patch releases promise migration-free updates
+- Kind: removal, my choice
+- The patch rule reserves a moving minor tag for callers that expect the schema to stay compatible. Dropping it loses that guarantee.
+- Places: docs/architecture/ci-releases-and-rollback.md:146.
+- Proof: tools/release.ts:55-65 compares against a prior stable release and blocks changed migrations. This is a future release policy. It does not apply the migrations or validate the current database. Keep ordinary version and publishing checks.
+- Needs a step first: Decide whether to retain the moving-tag promise before changing the release guard. Pin any installation relying on it until the update is coordinated.
+
+## Looked old but stays
+
+- docs/architecture/ci-releases-and-rollback.md:53,64-77,106-118 — forward migration troubleshooting and build identification still work for ordinary updates. A single baseline reduces what the migration name can tell you.
+- docs/architecture/ci-releases-and-rollback.md:157-168 — the pre-v1 submission route is still available. Chrome cancellation handles any pending older review (tools/extension-chrome-upload.ts:124-135), and key sign-in is reachable when the identity provider is unset (.github/workflows/release.yml:339-358).
+- docs/architecture/fetchers.md:27-39 and test/short-link-alias.test.ts:40-88 — redirects can change today, and retrying an interrupted paid X read can bill twice.
+- test/save-again.test.ts:118-129 and test/restore-generation-fixtures.ts:36-42 — a large single X post can remain over the inline limit when joining did not grow it (src/features/x/core/x-joined-post.ts:272-276, src/features/item/core/post-text-files.ts:18-29).
+- test/x-settings.test.ts:27-60 and test/session-first-read.test.ts:59-141 — competing edits, clock changes and overlapping Restore reads occur between current tabs.
+- src/core/contract/highlights-page-wire.ts:25-27 — counts are omitted on cursor pages by design (src/features/item/http/highlights-page-route.ts:26,37-43).
+- src/features/ai/core/ai-task-read.ts:30-34 — closed tasks and invalid stored context must still be refused (src/features/ai/core/bot-task-answering.ts:83-86).
+- src/targets/node/slotted-cli.ts:102-110 — a current installation may lack a recommendation after a failed CLI probe or a missing model or effort (src/targets/node/claude-code.ts:259-266, src/targets/node/codex-cli.ts:74-79).
+- extension/lib/save-request.ts:16-17,30 — both save statuses are live, and Reddit sends only a link while captured pages include a page (extension/lib/save.ts:56-66).
+- src/features/x/core/x-api-posts.ts:9,129-178 — external X URLs, resource collections and error shapes are provider input. Keep conservative counting and rejection of unknown shapes.
+
+## Files
+
+- read `~/.cache/threadsift-compat/src/docs/architecture/ci-releases-and-rollback.md`
+- read `~/.cache/threadsift-compat/src/src/features/ai/core/ai-load.ts`
+- read `~/.cache/threadsift-compat/src/docs/architecture/fetchers.md`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-store.ts`
+- read `~/.cache/threadsift-compat/src/test/short-link-alias.test.ts`
+- read `~/.cache/threadsift-compat/src/test/save-again.test.ts`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/popup/main.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/use-attended-row.ts`
+- read `~/.cache/threadsift-compat/src/test/x-passage-race.ts`
+- read `~/.cache/threadsift-compat/src/test/x-settings.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-read.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/highlights-page-wire.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-generation-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/web/src/library/ViewLinks.tsx`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/options/index.html`
+- read `~/.cache/threadsift-compat/src/src/targets/node/slotted-cli.ts`
+- read `~/.cache/threadsift-compat/src/test/reader-text.test.ts`
+- read `~/.cache/threadsift-compat/src/smoke/reader-items.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/backup-tables.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/save-request.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/environment.ts`
+- read `~/.cache/threadsift-compat/src/test-worker/built-worker.test.ts`
+- read `~/.cache/threadsift-compat/src/smoke/delete-flow.ts`
+- read `~/.cache/threadsift-compat/src/design/system/styles/marker.css`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/passkey-challenge.ts`
+- read `~/.cache/threadsift-compat/src/test/item-list-order.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/ScopePicker.tsx`
+- read `~/.cache/threadsift-compat/src/extension/.gitignore`
+- read `~/.cache/threadsift-compat/src/test/session-first-read.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-api-posts.ts`

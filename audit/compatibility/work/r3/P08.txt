@@ -1,0 +1,152 @@
+# P08: thread store, X API reader, X settings
+
+Nothing was run or changed. Every proof below is from reading the code and the Git history at d87f10a4.
+
+### P08-1 A Digest "ahead of its Item" (the whole second Digest rule)
+- Kind: removal
+- What / which older thing it serves: Code that recognises a Digest whose `generation` is higher than its Item's. Only an Export by a build before 20 December 2026 could make one, because it read the Item row before a refresh and the Digest after it.
+- Places: in the share `src/features/item/core/thread-generation.ts:10,21,30` (`rule: DigestRule`), `src/features/item/core/thread-read.ts:50-51,116,119,127,148` (`"current"` and `"stored"`), `src/features/item/core/thread-store.ts:21-31,37,68` (`covered`, `keptByDigest`, `commentReadable`, `supersededDeletes`). Root: `src/core/digest-state/digest-stored.ts:23-75` (`coversGeneration`, `DigestRule`, `digestOn(rule)`, `currentDigestOf`, `hasAheadDigest`, `digestGenerationBy(…, rule)`, `aheadDigestDeletes`). Users: `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search.ts:152`, `src/features/item/core/search-rebuilt.ts:125,170-171`, `src/features/catalog/core/filing.ts:41`, `src/features/item/core/item-selection.ts:58`. Tests: `test/served-reads.test.ts:70-115` and `:118-147`, which make the state with SQL.
+- Proof: Commit 654bde46 (#1039, 13 December) names one origin: "when the Export read the Item row before a refresh and the Digest after it". Commit b18827cf (#1092, 20 December) closed it with "write every change made while an Export runs into its zip". An Export now notes the last change before its first read (`src/core/export-runs/export-state.ts:54`), repeats passes until no change is left (`src/features/backup/core/export-changes.ts:92-101`) or fails as `library-busy`, and Restore takes the last version of each row (`restore-changes.ts` `survivingRows`). In a live library `items.generation` only rises by one (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`), and a Digest is stored at the Item's own generation under `generationCurrent` (`digest-input.ts:54-58`, `digest-publish.ts:83,120`) or moved to it (`digest-opening.ts:47-59`). So `digests.generation <= items.generation` always holds.
+- Stays: a Digest OLDER than its Item (`hasOlderDigest`, `coalesce(published, latest)` in `readGeneration`, `supersededDeletes`) is a current state. `keptByDigest("current")` also asks that the comment belongs to the Digest's generation. Check that part on its own before the two rules become one.
+- What rejects it afterwards: nothing today refuses a zip with an ahead Digest; Restore accepts it. A zip changed by hand could then show the wrong Digest or make the next fetch fail on the key of `threads`. If that matters, a Restore refusal is the right place, not a rule in every read.
+- Needs a step first: every Instance must hold no such row: `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation` must give 0. Refresh the Items it finds, or delete their Digests. Do not restore a zip made before the change.
+
+### P08-2 The CHECK of `thread_comments` accepts Reddit
+- Kind: removal
+- What / which older thing it serves: `source in ('reddit', 'x')` lets Reddit comment rows of a build before #1438 (30 December) stay.
+- Places: `src/core/schema/thread-tables.ts:63`; the doc sentence `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit")
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the column's own type allows only `x`, and the CHECK of `threads` beside it (`thread-tables.ts:33`) already allows only `x`. The one insert (`thread-store.ts:103-126`) runs for a `StoredThread`, which only the X parser makes. The doc gives the reason: the table was not rebuilt. Use the same check as `threads`; it then refuses a Reddit row.
+- Needs a step first: delete or convert Reddit comment rows (`select count(*) from thread_comments where source = 'reddit'` must give 0). Goes with the new baseline.
+
+### P08-3 `source = 'x'` in the query for X replies
+- Kind: removal
+- What / which older thing it serves: The filter told X replies from Reddit comments when both lay in this table.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`); the same kind of filter at `src/features/item/core/withdrawal-read.ts:222` (`items.source = 'x'` beside `highlights.comment_id is not null`)
+- Proof: Every row of `thread_comments` that today's build writes has source `x` (see P08-2), so the condition is always true. `kind = 'comment'` must stay, because `more` rows exist. Only an X Item has comments, so only an X Item can have a Highlight on a comment.
+- Needs a step first: the same as P08-2
+
+### P08-4 The `source` columns of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: Two columns with one possible value, added by 4a79c3ab (#685) because "an X thread and a Reddit thread share" the tables "and no column said which Source a row belongs to".
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `THREAD_SOURCES` and `ThreadSource` (`src/core/contract/item-contract.ts:14-16`); `Owner.source` and its three uses (`src/features/item/core/thread-store.ts:45,52,62,90,108`); the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`), which exists only as the parent of these two foreign keys; `backup-tables.ts:36` and the entry for `thread_comments`
+- Proof: No query needs the value (P08-3 is the only filter). What remains is one effect: the foreign key `(item_id, source)` refuses a thread under an Item that is not from X. Today's writes cannot produce that, since a thread is parsed only for an X status link. Only a Restore of a hand-made zip can, and there the key makes Restore drop the row. If the owner does not want that refusal, the columns, the type, `Owner.source` and the index go, and the key becomes `item_id` alone.
+- Needs a step first: P08-2; a new baseline
+
+### P08-5 Comment display for Items that are not from X
+- Kind: removal
+- What / which older thing it serves: The Reader and the Export note still draw a comment author for Reddit (`u/name`).
+- Places: `web/src/reader/KeptComment.tsx:88-111` (`source` prop, `source !== "x"` branch, `.cm-author` span), the `source` props in `web/src/reader/Comments.tsx:28-80` and its callers, the rule `.cm-author` (`web/src/reader/reader.css:534`), the `source` parameter of `commentLines` and `commentSection` (`src/features/item-note/core/item-note.ts:113-150`)
+- Proof: Comments come only from `thread_comments`, which today's build fills only for X Items. So `source === "x"` is always true here, and the `cm-author` span cannot be drawn. The byline (`XPostByline`) and the `cm-by` label stay. `handleOf` stays, because it also names the author of an Item.
+- Needs a step first: the same as P08-2, or a stored Reddit comment loses its author line
+
+### P08-6 A comment with no author
+- Kind: removal
+- What / which older thing it serves: `author: null` on a comment stood for a deleted Reddit author.
+- Places: in the share `src/features/source/core/thread-parse.ts:10` (`ParsedThread.author: string | null`); further `src/core/contract/comment-node.ts:15` (`author` nullable on `kind: "comment"`) and `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`), `src/features/item-note/core/item-note.ts:131-134` (`handle === ""`)
+- Proof: `ReplyEntry.author` and `Writer.author` became `string` in 1a54df54 (#1438), and X replies and posts need a handle (`XHandle` in `src/core/contract/x-wire.ts`). `parseThread` always sets `author: post.author` (`x-thread.ts`). A node becomes `kind: "comment"` only when it is readable, and both reads return the author then (`thread-read.ts:52,138`).
+- Stays: the column `thread_comments.author` and `ThreadNode.author` stay nullable for the `more` row, and `repliesToggleLabel(null)` stays for stubs.
+- Needs a step first: the same as P08-2
+
+### P08-7 "Further replies" nodes inside a thread
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more" nodes sat under a comment at any depth. An X thread has at most one such node, at the end and at the top level.
+- Places: `src/features/source/core/thread-rows.ts:16-30` (`moreNode`: `parentId: null`, `depth: 0`), `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`)
+- Proof: 1a54df54 took `parentId` and `depth` out of `moreNode`; `threadNodesOf` (`thread-parse.ts:82`) appends its only call. So `parentId === null` is always true for `kind: "more"`, and the second half of the condition never decides. The condition becomes `row.kind === "more"`. The node and its text stay, because an X thread that lacks replies shows it.
+- Needs a step first: the same as P08-2
+
+### P08-8 Words about removed comments and comments from a bot
+- Kind: removal
+- What / which older thing it serves: Two texts name reasons that only the Reddit filter had: `[deleted]`, `[removed]` and AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`), `web/src/reader/reader-text.ts:97`; the cause is `src/features/source/core/thread-parse.ts:50` (`isPlainCodeDrop`)
+- Proof: 1a54df54 removed `isRemovedBody` and `BOT_ACCOUNTS`. `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts`) now drops only an empty text and a short agreement. The words "removed" and "from a bot" describe nothing that can happen; "empty" and "only a short agreement" stay.
+- Needs a step first: none
+
+### P08-9 `StoredThread.authors` may be left out
+- Kind: removal
+- What / which older thing it serves: The optional field and its two fallbacks served a thread that carries no author pictures.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`), `src/features/item/core/x-author-rows.ts:13` (`authors = []`), `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`)
+- Proof: The only maker of a `StoredThread` is `parseJoinedXThread` (`src/features/x/core/x-thread.ts`), which always sets `authors`. A pasted thread, a Grok Bot answer and an X API read all end there, and the value is never stored and read back in this form. A test that builds a thread by hand may need the field.
+- Needs a step first: none
+
+### P08-10 `status` in the answers of Save token and Verify token
+- Kind: removal
+- What / which older thing it serves: The HTTP status of X's refusal is sent with each refusal, and no client reads it. It has been there since the first version of the reader (e6f10e3a).
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`, also through `XApiSaveResponseSchema` and `XApiVerifyResultSchema`), `:180-185` (`refusedXApi`), `src/features/x/core/x-api-token.ts:208,210`
+- Proof: The web reads only `"kind" in result` for Save (`web/src/settings/use-x-token-form.ts:71`) and `result.reason` for Verify (`:129`). Both routes need the owner's session, so no bot, agent or Extension calls them. Save can only answer `secret-missing` with `status: null`. The field must stay on the internal `XApiRefused` value, because the log of the daily usage read uses it (`src/features/x/core/x-api-usage.ts:62`). Only the field in the answer goes. It shows no link to one older client; it is proven unread.
+- Needs a step first: none
+
+### P08-11 The second way to find the saved replies
+- Kind: unsure
+- What / which older thing it serves: When an X Item has no follow-up posts, the reply count is taken from the newest thread version that has any comment, not from the newest version. The form dates from the store shared with Reddit, when `threads.follow_ups` and the comment rows each had their own newest version.
+- Places: `src/features/item/core/stored-x-replies.ts:28-30` (`commented` and the `case`)
+- Proof: Every publish refuses a thread with fewer replies than the saved one (`fewerXRepliesThanStored`, `holdsAtLeast…`), so a newest version with no comments beside an older one with comments cannot come from a fetch. One current path can make it: the Daily check removes every reply of the newest version by id (`x-reply-drop.ts` without a new Digest), while the older version that the Digest covers keeps others. Then `commented` counts replies that the newest version does not have, whereas the same case with a follow-up post counts the newest version. Which result the owner wants decides it: with `latestGeneration` alone, a later read with no replies would be accepted in that case.
+- Needs a step first: none
+
+### P08-12 `quotes` option of the test helper `reads`
+- Kind: removal
+- What / which older thing it serves: A parameter of a fixture that no test passes. No link to an older version was found.
+- Places: `test/x-api-fixtures.ts:130,133,143`
+- Proof: The helper has three calls (`test/x-api-map.test.ts:76,91,139`). None passes `quotes`; the quote test sets `quoteLookups` itself. `quoteLookups: []` has the same effect. The third parameter of `searchPage` (`nextToken`, `:90-92`) is likewise never passed.
+- Needs a step first: none
+
+## Looked old but stays
+- `thread-read.ts` and `thread-store.ts`, two thread versions at once: the Reader shows the version the Digest covers until a new Digest is ready.
+- `isByAuthor` without ids (`thread-parse.ts:22-28`): a pasted thread and a Grok Bot answer carry no author ids.
+- `thread_comments.score`: holds X likes and orders the comments for the Digest.
+- `ContentPolicy` `"only-without-content"`: an agent token without the `delete` scope gets it today.
+- `REFRESHED_HEADER` and `REFRESHED_COMMENT`: a refresh with the same text writes the same version again with new likes and counts.
+- `storedOf` a second time in `x-api-publish.ts`: a supplied Digest can change during a paid read.
+- `previous` in the limits request and the 409 answer: two tabs of the same build.
+- Column defaults of `x_api_settings` beside `DEFAULT_LIMITS`: saving a token inserts a row with no limits.
+- Optional fields, `includes.posts`, `calls` and `topics` in `x-api-posts.ts`: X's own answers vary, and an unknown part keeps the worst-case charge.
+- Both hosts in `STATUS_LINK`, and the `twitter.com` links in `status-404.html`: X sends them today; `test/x-oembed.test.ts:14` reads the page.
+- `x_api_spend.posts` and `users`: `roomFor` uses them to tell reserved money from spent money.
+- `claimed` in `X_CHECK_ROW_STATES` and the slices `old` and `recent`: the current Daily check enters them.
+- All `X_CHECK_FAILURES` and all texts in `x-api-text.ts`: each has a writer and a reader today.
+- The sentence in `x-api-token.md` that saving a token also reads waiting X links: links saved with no reader set up.
+
+## Files
+- /home/user/ts-src/test/x-oembed/status-404.html: read
+- /home/user/ts-src/src/features/source/core/stored-thread.ts: read
+- /home/user/ts-src/src/features/item/core/stored-x-replies.ts: read
+- /home/user/ts-src/test/supplied-thread-race.test.ts: read
+- /home/user/ts-src/src/features/item/core/thread-generation.ts: read
+- /home/user/ts-src/src/features/source/core/thread-parse.ts: read
+- /home/user/ts-src/src/features/paste/core/thread-paste.ts: read
+- /home/user/ts-src/src/features/item/core/thread-read.ts: read
+- /home/user/ts-src/src/core/contract/thread-refusal.ts: read
+- /home/user/ts-src/src/features/item/core/thread-removal.ts: read
+- /home/user/ts-src/src/features/paste/core/thread-requirements.ts: read
+- /home/user/ts-src/src/features/source/core/thread-rows.ts: read
+- /home/user/ts-src/src/features/item/core/thread-selection.ts: read
+- /home/user/ts-src/src/features/item/core/thread-store.ts: read
+- /home/user/ts-src/src/core/schema/thread-tables.ts: read
+- /home/user/ts-src/src/features/item/core/thread-view-columns.ts: read
+- /home/user/ts-src/web/src/reader/use-comment-pages.ts: read
+- /home/user/ts-src/web/src/settings/use-x-settings.ts: read
+- /home/user/ts-src/web/src/settings/use-x-token-form.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-answer.ts: read
+- /home/user/ts-src/src/core/contract/x-api-contract.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-credits.ts: read
+- /home/user/ts-src/test/x-api-fixtures.ts: read
+- /home/user/ts-src/web/src/settings/x-api-form.ts: read
+- /home/user/ts-src/test/x-api-map.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-map.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-metered.ts: read
+- /home/user/ts-src/test/x-api-plan.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-plan.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-posts.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-publish.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-read.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-request.ts: read
+- /home/user/ts-src/test/x-api-room.test.ts: read
+- /home/user/ts-src/src/features/x/http/x-api-routes.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-send.ts: read
+- /home/user/ts-src/test/x-api-spend.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-spend.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-steps.ts: read
+- /home/user/ts-src/test/x-api-stored.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-api-stored.ts: read
+- /home/user/ts-src/src/core/schema/x-api-tables.ts: read
+- /home/user/ts-src/web/src/base/x-api-text.ts: read
+- /home/user/ts-src/docs/guides/x-api-token.md: read

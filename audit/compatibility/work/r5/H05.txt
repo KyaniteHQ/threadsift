@@ -1,0 +1,110 @@
+# H05: history slice ee2b375f … 3cb8da35 (145 commits)
+
+### H05-1 `thread_comments` still accepts Reddit
+- Kind: removal
+- What / which older thing it serves: the CHECK `thread_comments_source_check` allows `reddit`. It served the time when Threadsift read Reddit threads and stored their comments.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql` (same CHECK); the clause "and the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and `threads_source_check` allows only `x`. `src/features/reddit/core` holds only the title reader, so nothing writes a Reddit comment. `0002_one_digest.sql:153` already deletes the stored ones. The doc says that the value stayed only because a rebuild was avoided. Without it the CHECK refuses a Reddit comment.
+- Needs a step first: goes into the new baseline (H05-5), so the owner's databases must have run 0002 and be moved to the baseline.
+
+### H05-2 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: a column that is always null, with two CHECKs. It served the removed reading progress (#1440).
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`/`MAX`), `:30` (`readingProgressColumn`), `:54`, `:65` (`items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `migrations/0000_library.sql:48,55`; `docs/architecture/database-and-search.md:38`.
+- Proof: no code reads or writes the column outside those places. The test says "no code writes the column and no Export holds it". `0002_one_digest.sql:212` sets every stored value to null. The doc says it stays only because `items` must not be rebuilt, and a baseline does not have that reason.
+- Needs a step first: goes into the new baseline (H05-5).
+
+### H05-3 The bot script's three old addresses
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers `/api/items`, `/api/items/batch` and `/api/topics` as their `/api/v1` forms. It serves the bot script, which was not moved when the addresses changed (#1449).
+- Places: `src/http/app.ts:15-25` (`BOT_ADDRESSES`, `servedPath`, `getPath`) and the container's outer app that uses `servedPath`; `route_of` in `bot/scripts/threadsift.sh` (`check`, `topics`, `search`, `save`, `bookmarks-send`); the exception in `AGENTS.md:46`; the sentences in `docs/architecture/extension-and-threadsift-bot.md:3` and `roadmap.md:27`; tests that prove an old address on each target.
+- Proof: the web app and the agent skill call `/api/v1`. Only the script names the old forms. Today's script still uses them, so the script changes first; then nothing of today's build reaches the map. Afterwards the old addresses answer 404.
+- Needs a step first: a bot release that calls `/api/v1`, installed on the owner's Bot.
+
+### H05-4 The Tidying task is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy` to `proposals`, because the installed skill refuses a kind that it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`; callers `src/features/ai/core/ai-task-read.ts:38` and `bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`.
+- Proof: the kind is `tidy` everywhere else. The doc gives the installed skill as the only reason.
+- Needs a step first: a bot release whose skill lists `tidy`, installed on the owner's Bot. Until then the bot would answer `unsupported-kind` to a Tidying.
+
+### H05-5 The chain of nine migrations
+- Kind: removal
+- What / which older thing it serves: `0001` to `0008` bring a database of an earlier build to today's schema, and `0000` first creates tables that later files drop (Proposals, Pins, Log, vault and Reddit account tables).
+- Places: `migrations/0000_library.sql` … `0008_highlight_note.sql`, `migrations/meta`; `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`; `roadmap.md` item 1.
+- Proof: with empty storage one file that creates the final schema gives the same result. The data statements in the later files (for example `0002_one_digest.sql:95-212`) change only rows that an older build wrote. The four tests exist only for those statements. The migration runner and `test/d1-migrations.test.ts` stay.
+- Needs a step first: every owned Instance at `0008`, a fresh Export that restores, then the migration records rewritten on each database. Every earlier Export stops being restorable.
+
+### H05-6 Kinds and a field of removed features in the bot skill
+- Kind: removal
+- What / which older thing it serves: the skill lists the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, and its example Digest holds `summary`. They served Topic pages, Proposals and the old second form of a Digest.
+- Places: `bot/skills/threadsift/SKILL.md:61` and `:121`; `roadmap.md:27`.
+- Proof: the kinds sent as work are `digest`, `related_pick` and `tidy` (`JOB_KINDS` in `src/core/contract/job-contract.ts:7`), plus `x_intake`. `SuppliedDigestSchema` and `ModelDigestSchema` (`src/core/contract/digest-schema.ts:27-50`) have no `summary`. `proposals` is used only through H05-4, so it leaves together with it.
+- Needs a step first: a bot release. `proposals` must be replaced by `tidy` in the same release, before `kindForBot` goes.
+
+### H05-7 Named import cursors
+- Kind: removal
+- What / which older thing it serves: an optional `import` field of the batch save stores a cursor under any name, and `GET /api/imports/{name}` reads it. It served the earlier bot bookmark sync (`x-bookmarks`, `x-bookmarks-all`) and the removed web Import run that continued from a cursor.
+- Places: `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts` and its entry in `src/http/routes.ts:31,59`; `src/core/contract/import-contract.ts` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`, the unused type `ImportState`, `IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`); `src/core/contract/batch-wire.ts:17,27,33`; `src/features/paste/core/batch-paste.ts:39,284-288` and `pasteLinksThenSaveCursor`; `src/features/paste/http/batch-routes.ts:41,60,71,92`; table `imports` in `src/core/schema/import-tables.ts:7`, its triggers, and `src/features/backup/core/backup-tables.ts:151`; cursor parts of `test/batch.test.ts`, `restoring`, `token-budget`, `token-scopes`, `waiting-links`, `restore-limits`, `served-reads`, `openapi`; "the import cursor" in `docs/architecture/export-backup-and-restore.md:44`.
+- Proof: no client of today sends the field or calls the route. The web app sends only links (`batchOf` in `src/core/contract/import-list.ts`, `web/src/paste/batch-api.ts`) and reads only `results`. The bot script uses only `/api/imports/x-bookmarks-marker`, which has its own table `bookmark_window`, and its `bookmarks-send` has added no `import` since #1400. The agent guide `skills/threadsift-api/SKILL.md` does not name it. The reading route is outside `/api/v1`, so the served API document describes how to write a cursor but not how to read it. What would be lost: another agent's own script could no longer keep a position on the Instance. The bookmark window, its route and its limits stay.
+- Needs a step first: the table goes with the new baseline (H05-5). Confirm that no private script of the owner sends `import`.
+
+### H05-8 The bot script passes over a bookmark window it cannot read
+- Kind: removal
+- What / which older thing it serves: `start` in the bookmark code treats a stored window that is not 1 to 20 pages of valid ids as empty. When the code came (#911), the Instance also accepted `-` as the stored value for an empty window, and this condition turned it into an empty list.
+- Places: `bot/scripts/threadsift.sh:187-189` (the `if len(pages) <= page_limit and all(valid_page…)`).
+- Proof: the Instance stores a window only through `BookmarkWindowSchema` (`src/core/contract/import-contract.ts`), and the CHECK `bookmark_window_pages` (`src/core/schema/import-tables.ts:25`) guards the form again. Neither accepts `-` any more. Both limits are the script's own: 20 pages and ids of 30 digits. So the condition is always true with today's Instance. Without it an odd answer would be used as it is; a stop like the one for a wrong `updatedAt` is the honest replacement if a check is wanted.
+- Needs a step first: a bot release.
+
+### H05-9 Branches and a test for an AI task whose kind is gone
+- Kind: unsure
+- What / which older thing it serves: reading a task whose stored kind is unknown answers `unsupported-task`, and a test covers a stored `topic_proposals` task "of a kind that is gone". Only another build can have written such a row.
+- Places: `test/bot-task-route.test.ts:128-141`; `describerOf` returning null and `isWorkKind` in `src/features/ai/core/bot-task-kinds.ts:21-40`; `{ kind: "unsupported" }` in `src/features/ai/core/ai-task-read.ts:22,34`; its case in `src/features/ai/http/ai-task-routes.ts:70`.
+- Proof: today's build writes only kinds of `BotTaskKinds`, and `0002_one_digest.sql:97` deletes tasks of the removed kinds, so the test's row cannot occur. The test came with the removal of Proposals (#1435). The test is clearly removable. The branch is the open part: `ai_tasks.kind` is free text without a CHECK, so the code needs some answer for an unknown value, and the null from `describe` also covers a context that cannot be parsed. In the answer route (`bot-answer.ts:46`) the same word is reachable today, when a bot posts an X link task to `/result`, so that one stays.
+- Needs a step first: none
+
+### H05-10 Rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: the instructions say what to do when an older build meets a newer schema, and how to undo a schema with a hand-written rollback file. The dry-run tool has an option for such a file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:180-194` (Rollback, first three bullets) and its `--rollback` line; `tools/checks/migration-dry-run.ts` (`--rollback`); `docs/architecture/decisions-and-evidence.md:95`; "Before you update" in the changelog names the oldest build that works.
+- Proof: none of this runs in the app. It only helps an older build work with data of a newer one. Without it he still goes back by restoring the database copy or D1 Time Travel, and loses the writes made since. Keeping the data while going back would no longer be described or checked.
+- Needs a step first: none
+
+### H05-11 Section "Deploying beside the previous release"
+- Kind: removal, my choice
+- What / which older thing it serves: a note about the minutes in which the previous Worker serves the migrated database. It already says that no migration need avoid the failure until v1.0.0.
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: it supports nothing in code. Writes of the old Worker can fail in those minutes, and the owner repeats them after the deploy. What he loses is the warning itself, so it may also stay as one sentence.
+- Needs a step first: none
+
+### H05-12 Doc words about removed Pins and Proposals
+- Kind: removal
+- What / which older thing it serves: two short phrases explain today's design by a feature that is gone.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); `GLOSSARY.md:107` ("Proposals" in the words to avoid for Tidying).
+- Proof: no Pin or Proposal exists in `src` or `web/src`. The first sentence keeps its fact without the clause. The glossary word only steers away from the old name; it leaves when H05-4 and H05-6 are done.
+- Needs a step first: none
+
+## Looked old but stays
+- `UnfilteredCause` `older` (`src/core/contract/comment-view.ts:89`): today's refresh stores new comments beside the Digest of the earlier text, so it is reachable now.
+- `digests.comments_read` null and `ReaderDigestSchema.commentsRead` optional: a Digest supplied by a caller stores null today (`digest-publish.ts:112`).
+- `EXPORT_FORMAT` in `src/features/backup/core/export-format.ts`: it only lets Restore refuse another format.
+- The `other-release` and `other-build` refusals: they only refuse a mismatch.
+- `removeOldExports` and `removeRetiredExportFiles`: they delete Exports that today's build replaced, and files that a late slice left.
+- `threads.source` with its single value `x`: a composite foreign key uses it to tie the row to an X Item.
+- Unique index `items_id_source`: looks redundant, but those composite foreign keys need it.
+- `thread_comments.score`: written from the likes of an X reply and used to order replies.
+- The `no-photos:` and `-without-recipients` verdicts in `src/core/contract/x-verdict.ts`: today's state between two slices of one check.
+- Relative permalinks and the `permalink` column in `src/core/contract/import-list.ts`: they read Reddit's own data export file, not an old Threadsift form.
+- `unsupported-reddit` and the Reddit kinds and links: Reddit links are still saved with their title.
+- `older <tag>` and "already installed here" in the bot skills and script: normal update of the Bot, and it never moves back.
+- `test/bot-script-contract.test.ts:141-160` with `pin`, `pins` and `unpin`: an invented sample script for the command finder, not the old Pins commands.
+- `obsidian://` in `test/hostile-text.ts` and the Export doc: a hostile link in an Item note, not the removed vault copy.
+- Changelog entries about the removed features.
+
+## Covered
+- I read the full message of all 145 commits in `angles5/H05.txt`.
+- For each rename, removal and "older … still" condition I searched today's tree for the old names. Nothing is left in `src`, `web/src` or `extension` of MCP, the Obsidian copy, Topic pages, the Log, Proposals and Pins code, the Reddit account and thread reading, the Grok command-line reader, Topic leases, data steps, `repairedParent` or the old import landing code.
+- I built the final schema from the nine migrations in a throwaway database and read its tables and CHECKs. I read only part of the plain index list at its end.
+- I listed the words of the slice's changes that occur once today, and the string values with at most three uses outside tests, and looked through both lists. The second list was cut at a size limit, so its last names may be missing. It showed no value that only an old build produces.
+- Partial: for the CSS of the slice I checked only the class and variable names that the messages mention, not every rule. `.impeccable` and `DESIGN.md` were only searched for the names of removed features.
+- I ran no test, and proofs rest on reading and searching.

@@ -1,0 +1,30 @@
+## Kept
+### R8-T27-1 The lint exemption for floating promises in tests
+- Class: A (the test runner before Vitest, `node:test`; the need ended with 157ee3cf, #1169, 2026-12-24)
+- Verdict: delete now
+- Merged from: Y35-3
+- What it is, and which older thing it serves: a lint override turns `typescript/no-floating-promises` off for `test/`, `test-worker/` and `smoke/`. The tests ran on `node:test`, whose `describe` and `it` return a promise that nobody awaits. They run on Vitest and Playwright now, where the lint finds no such promise.
+- Places:
+  - `oxlint.config.ts:116` (`"typescript/no-floating-promises": "off"`): delete the line. The three `vitest/*` lines below it and the rest of the override stay.
+  - `test/linear-text.test.ts:64` (`spentMs`): write `void read(text);` in place of `read(text);`. This is the only call that the rule then reports, and it is deliberate: the test measures only the time until the function returns. The file's history starts on 2026-12-28 (87114f4f), after the move to Vitest, so this call is not the reason for the exemption.
+- Proof: ea99975a (#215, 2026-11-10) added the override and names its reason: "a floating `describe` or `it` promise". 157ee3cf moved the tests to Vitest, added the `vitest/*` lines beside this one and left it. `git grep "node:test"` finds nothing today, and `no-floating-promises` occurs nowhere else in the repository. Checked again in a copy: without the line, `oxlint` over the three folders reports one problem, `test/linear-text.test.ts:64`. A bare `Promise.resolve(1);` put into each of the three folders was reported, so the rule does run there. With both changes the full lint, the root type check and the format check of the two files pass.
+- Must keep working, and how to check it: `pnpm run lint`, `pnpm run typecheck`, `pnpm run fmt:check` and `node_modules/.bin/vitest run test/linear-text.test.ts`. That test measures time and is unsteady without the change too: here it passed 1 of 3 runs with the change and 2 of 3 without it. Each failed run had one failing test of 31 and named a different regex.
+- Step first: none
+- Goes before or with: both places in one commit, otherwise the lint fails.
+- Rough lines that go: 1, and 1 changed
+
+## Changes kept
+none
+
+## Tidying only
+none
+
+## Wrong
+none
+
+## Changes dropped
+none (the file lists no changes)
+
+## Covered
+R8-T27-1
+

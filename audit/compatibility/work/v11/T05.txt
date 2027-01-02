@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+All nine raw finds were opened in the code and compared with the newest text of the known entries. Every place they name is in a known entry. The places marked "in no known entry" are wrong symbols or wider ranges, explained below.
+
+## Covered
+- H03-19 -> T05-14 (`access-owner-login-agent-tokens.md:24`), T05-4 (`database-and-search.md:44-46`, whole section), T08-3 (`ai-tasks-and-providers.md:34`), R5-T31-951 (`GLOSSARY.md:107`, the word "Proposals", my choice). T08-12 lists the same glossary line as "stays"; R5-T31-951 is the later and more exact judgement, and the raw find brings no new fact
+- H04-21 -> T05-14 (`access-owner-login-agent-tokens.md:24`), T08-3 (`ai-tasks-and-providers.md:34`), R1-T26-2 (`self-hosting.md:179`, stays). The claim that the last one helps only Workers set up with an earlier command is wrong: `README.md:105` has the person change the deploy command by hand, so a new install that misses this step gets the error today
+- H04-22 -> T05-1 (`--rollback`, `rolledBack` and helpers, `ci-releases-and-rollback.md:73,141,191-192`), T05-6 (`:179-190`), T05-9 (the rollback part of `tools/live-deploy.sh`, its test, `:193`), T05-4 (`database-and-search.md:44-46`), T06-3 (`export-backup-and-restore.md:38`)
+- H12-7 -> T06-3 (`database-and-search.md:34,36-40`, `export-backup-and-restore.md:38`, `ci-releases-and-rollback.md:64-69`), T05-4 (`database-and-search.md:44-46`). `database-and-search.md:35` and `:41` stay, as T06-3 says, because they also hold for a baseline. `:44-46` in the script's comment is a line range of that doc, not of `0008_highlight_note.sql`; the SQL file goes with T01-1
+- Q13-15 -> T05-9 (script, `test/live-deploy.test.ts:135-177` case by case, `ci-releases-and-rollback.md:193`, `decisions-and-evidence.md:104` with the same new reason), T05-10 (`tools/live-deploy.sh:54`; its "You lose" names the same present use, that a failed migration stops the deploy)
+- Q13-20 -> T05-11 (`tools/release.ts:44-68,116-122,164-176`, `tools/release-git.ts:8,105-113`, `ci-releases-and-rollback.md:146`). T05-11 keeps one part that the raw find would delete: the refusal in `patchBaseline` (`tools/release.ts:49-57`), because nothing else refuses 1.6.5 when the newest stable release is 1.5.0
+- Q5-14 -> T06-3 (`database-and-search.md:34,36-40`, `export-backup-and-restore.md:38`, with the same step first and the same loss), T05-4 (`database-and-search.md:44-46`)
+- Y16-8 -> T05-10 (`tools/checks/automation.ts:12-18,20,23-26,99-131,226`, `test/check-automation.test.ts:7,21,27-29,78-125,127,130-133,144,148-151`, `development-environment.md:33`). The open question of the raw find is decided there: the Worker's own migration is enough, so it is "my choice", only together with T05-9. The rest of the last test group (`:134-142`, `:146-147`, `:152-153`) stays, because it also covers the other two checks
+- Y23-6 -> R1-T05-2 (`release.yml:12-15,353`, `tools/extension-alone.ts`, `tools/extension-stores.ts:5,26,29,43,59-68,175-181`, the test, `ci-releases-and-rollback.md:157-162`). `release.yml:362-367` needs no change: the shell block still chooses between the dry run and the submission for the pushed tag, and only the value of `TARGET` at `:353` changes
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

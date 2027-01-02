@@ -1,0 +1,154 @@
+### R5-T26-1 Missing result for one unsaved link
+- Verdict: stays (an independent judge: Missing result for one unsaved link: The singleton always yields a pair or Closed at `src/features/paste/core/save-link.ts:210-225`. Checked indexing at line 237 needs a replacement guard.)
+- Merged from: H02-20
+- What it is, and which older thing it serves: An absent result masquerades as another request winning the save.
+- Places:
+  - `src/features/paste/core/save-link.ts:235-237` (`saveOpened`): return Closed directly, require the first pair and return its second member. An invariant error for a missing pair satisfies checked indexing without inventing an outcome.
+- Proof: The literal has one element. In `src/features/paste/core/save-link.ts:208-225` each iteration pushes one pair or returns Closed. Both paths came together in 623d12bd (#1443, 2026-12-30).
+- What you tried to save it: A lost claim takes the reread at :217. Even a vanished waiting row yields a pair carrying the real OVERTAKEN at :192. An exception rejects the call.
+- Must keep working, and how to check it: Race a retry with a save and check the reread. Keep empty batch results for the separate callers in `src/features/paste/core/batch-paste.ts:151` and `src/features/paste/core/waiting-sweep.ts:30`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T26-2 Singular file count on a ready Export
+- Class: B
+- Verdict: delete now
+- Merged from: H04-13
+- What it is, and which older thing it serves: The ready label offers “1 file” even though today's writer always includes multiple files.
+- Places:
+  - `web/src/settings/export-text.ts:50` (`READY_DETAIL`): keep only the plural template.
+  - `web/src/settings/export-text.ts:103-117` (`sizedLabel`, `progressLabel`, `readyDetailLabel`): remove sizedLabel and use filled on the ready template with groupedNumber and byteLabel. Inline the existing plural call for progress.
+  - `web/src/settings/ExportForm.tsx:40-43` (running and ready): keep both calls.
+- Proof: Topics and tags come first at `src/features/backup/core/export-records.ts:17,42-47`. Even an empty table produces a file at `src/features/backup/core/export-record-files.ts:66-76`. Completion requires the manifest at `src/features/backup/core/export-changes.ts:47-54`. Counts accumulate at `src/features/backup/core/export-zip.ts:27` and reach Settings via `src/features/backup/core/export-run.ts:39-45`. The writer tracks completed tables at `src/features/backup/core/export-slice.ts:110-117` and emits records before changes at `src/features/backup/core/export-slice.ts:238-244`.
+- What you tried to save it: The final slice alone can contain one file. The checkpoint uses the cumulative count at `src/features/backup/core/export-checkpoint.ts:48-51`. The synthetic count at `test/export-run-states.test.ts:24-32` tests state transitions and never renders the label.
+- Must keep working, and how to check it: Compare ready and running labels with an empty library and a multi-slice Export. Keep singular progress.
+- Step first: none
+- Goes before or with: mutually exclusive with R2-T26-1. If dropping empty record files, leave the label and helper intact or restore them in that change.
+- Rough lines that go: 8
+
+### R5-T26-3 Zero offsets in the joined-post test
+- Verdict: stays (an independent judge: Zero offsets in the joined-post test: Only shortens the test helper at `test/joined-post.test.ts:50`. Both offsets are required numbers at `src/features/source/core/stored-thread.ts:15-16`. No test case or assertion goes away.)
+- Merged from: Q14-39
+- What it is, and which older thing it serves: Two unreachable substitutes for missing offsets in a test.
+- Places:
+  - `test/joined-post.test.ts:50` (slices): use text.slice(start, end).
+- Proof: The test takes posts directly from joinedPost at :33. Root, nested and cut posts get numeric bounds at `src/features/x/core/x-joined-post.ts:186-187,222-230,253`. Both fields are required at `src/features/source/core/stored-thread.ts:10-17`. The defaults appeared in 8a01648e (#1392, 2026-12-28).
+- What you tried to save it: A root starts at zero, which passes through unchanged. No persisted post or optional Markdown position supplies these values.
+- Must keep working, and how to check it: All four cases in `test/joined-post.test.ts` passed with the same slice assertions.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two expressions
+
+### R5-T26-4 Second ports middleware in the policy check
+- Class: B
+- Verdict: delete now
+- Merged from: S09-11
+- What it is, and which older thing it serves: The verifier skips any additional handler marked as installing ports.
+- Places:
+  - `src/http/policy-check.ts:46-50` (`verifyPolicies`): pass entries straight to handlersByRoute. Keep the first-handler check.
+- Proof: Only `src/http/access.ts:234-242` marks a handler. The only registration is `src/http/app.ts:32`, before routes and verification at `src/http/app.ts:34-54`. Hono registers that one handler once. Destructuring already removed it. 5f9f8fe6 (#640, 2026-11-20) skipped it in a loop and ffbdaa21 (#1102, 2026-12-20) moved the skip into filter.
+- What you tried to save it: Mounting in an outer app happens after verification. Separate apps have separate route arrays. A stray later registration should face normal policy checks.
+- Must keep working, and how to check it: Keep holdsPorts at `src/http/access.ts:257` and the access and scope checks. Check startup in normal and demo modes.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T26-5 Placeholder activation callbacks
+- Verdict: stays (an independent judge: Placeholder activation callbacks: The real unarmed state at `web/src/data/held-activation.ts:18-33` needs a replacement representation and callback narrowing before and after the await at `web/src/data/held-activation.ts:47-55`.)
+- Merged from: S27-8
+- What it is, and which older thing it serves: Two functions supply false and “other” before a hold is armed.
+- Places:
+  - `web/src/data/held-activation.ts:5-11,18-24,29-33` (`Hold`, `holdActivation`, `arm`): replace armed and the two placeholder functions with a nullable pair of callbacks. Set the pair together when armed and clear it otherwise.
+  - `web/src/data/held-activation.ts:43-55,66-73` (`live`, `attempt`, `settleActivation`): narrow to an active pair before use and recheck after awaiting before retrying.
+- Proof: Only `web/src/kit/use-activation.ts:29-39` registers and arms the hold. The original arm installs both functions synchronously. The only entrance to attempt first requires live. All came with 16b3da46 (#1144, 2026-12-24).
+- What you tried to save it: Between effects, the hold is unarmed. During a joined request, sign-out, replacement or disarming can prevent retry. Keep identity and spent checks and read the current callbacks after the await.
+- Must keep working, and how to check it: At `web/src/app/use-session-view.ts:190`, check recovery before arming, during a joined unconfirmed activation and after sign-out. Keep the real “other” at `web/src/kit/use-activation.ts:19-23`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2 placeholder functions
+
+### R5-T26-6 Missing key in a matched changed file
+- Verdict: stays (an independent judge: Missing key in a matched changed file: The mandatory capture at `src/features/backup/core/export-format.ts:108-116` has a possibly undefined indexed type. Slicing instead rewrites key extraction.)
+- Merged from: S39-19 (capture)
+- What it is, and which older thing it serves: A successful changed-file match can supposedly lack the stored key.
+- Places:
+  - `src/features/backup/core/export-format.ts:108-116` (`CHANGED_FILE`, `storedFileOf`): keep the required items suffix and pass capture. Remove the key capture and slice after the second slash on a valid match, dropping the full-name substitute.
+- Proof: The only route to :116 requires a successful match, which consumes the entire nonempty items path. The reader at `src/features/backup/core/restore-file-window.ts:27` cannot supply a partially matched group. Introduced by b18827cf (#1092, 2026-12-20).
+- What you tried to save it: Malformed paths fail the pattern and excessive passes take :115. Keep both cases and ordinary pass-zero files.
+- Must keep working, and how to check it: Changed images and notes restore under their proper keys. All four `test/export-changes.test.ts` cases passed.
+- Step first: none
+- Goes before or with: independent of R5-T26-7
+- Rough lines that go: part of 1
+
+### R5-T26-7 Checking the archive root again
+- Class: B
+- Verdict: delete now
+- Merged from: S39-19 (root)
+- What it is, and which older thing it serves: A second root check inside record-name recognition.
+- Places:
+  - `src/features/backup/core/export-format.ts:121-126` (`recordTableOf`): delete the startsWith condition and its false arm, keeping the existing prefix slice and match, retaining null for non-record names.
+- Proof: Only `src/features/backup/core/restore-check.ts:124-125` calls it, with entries of that directory. The directory comes through `src/features/backup/core/restore-check-unit.ts:25-34,75-78` and `src/features/backup/core/restore-source.ts:76`. At `src/features/backup/core/zip-directory.ts:86-102,235-246,294` every nonempty directory has one nonempty root followed by a slash on every entry. The helper dates to b15d5eae (#538, 2026-11-17).
+- What you tried to save it: A hostile mixed-root or rootless archive already fails with bad-name. An empty directory never enters the loop. A folder entry still goes through the separate folder check.
+- Must keep working, and how to check it: Keep the directory rejection and unknown-table refusal at `src/features/backup/core/restore-check.ts:127-138`. Check mixed roots with `test/zip-directory.test.ts`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T26-8 Missing text around a CLI command
+- Verdict: stays (an independent judge: Missing text around a CLI command: Removing the split defaults at `web/src/settings/ai-text.ts:153` widens both inferred fragment types unless the split is rewritten. Both literal messages contain the marker.)
+- Merged from: S41-8
+- What it is, and which older thing it serves: Empty substitutes for two fixed sign-in sentence fragments.
+- Places:
+  - `web/src/settings/ai-text.ts:153` (`signedOutParts`): drop both defaults. Slicing around the marker gives two strings under checked indexing.
+- Proof: Both literal messages at :133,144 contain exactly one command marker. The provider chooses a constant at :152. Added in 42d1a11d (#813, 2026-11-27).
+- What you tried to save it: Provider errors cannot supply a template. A marker at an edge would yield a real empty string.
+- Must keep working, and how to check it: Compare both commands in `web/src/settings/AiNotes.tsx:11` and the full sentences at `web/src/settings/ai-text.ts:164-167`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two defaults
+
+### R5-T26-9 Missing COPY source capture
+- Verdict: stays (an independent judge: Missing COPY source capture: COPY at `tools/checks/automation.ts:27` requires the group. Replacing the default at `tools/checks/automation.ts:177-182` with an invariant error swaps guards for the library type.)
+- Merged from: S49-12
+- What it is, and which older thing it serves: A matched instruction substitutes an empty source list for a missing capture.
+- Places:
+  - `tools/checks/automation.ts:177-182` (`privateFilesInImage`): require the sources capture before splitting. Use an invariant error if undefined to narrow the type. Keep the no-source diagnostic at :184-188.
+- Proof: COPY at :27 always captures sources for every matchAll result, including ADD. The inner repetition can be empty, but the group participates. Added in 0d093b4c (#1390, 2026-12-28), moved in 5a4f4fcb (#1430, 2026-12-29).
+- What you tried to save it: Malformed instructions can fail to match or yield zero usable words. Neither produces a match missing the group.
+- Must keep working, and how to check it: Keep option filtering, private path detection and refusal of unreadable sources. All nine `test/check-automation.test.ts` cases passed.
+- Step first: none
+- Goes before or with: independent of T26-5
+- Rough lines that go: part of 1
+
+### R5-T26-10 Discarded first measurement of small targets
+- Class: B
+- Verdict: delete now
+- Merged from: S52-10
+- What it is, and which older thing it serves: The screenshot tool computes target sizes twice and discards the first result.
+- Places:
+  - `tools/screenshots/shoot.ts:210` (asSeen): pass { ...FLOORS, target: 0 } for this call alone.
+  - `tools/screenshots/measure.ts:108-130` (smallTargets): keep the zero switch and full scan for the second call.
+- Proof: `tools/screenshots/shoot.ts:153-162,210-218` always takes whole.smallTargets, even when grow is skipped. The other four measurements combine both passes. This selection came in 4cf0345f (#1247, 2026-12-25).
+- What you tried to save it: The first scan only reads layout. No other measurement depends on target or the resulting list. The screenshot precedes the scan.
+- Must keep working, and how to check it: Compare reports for a growing page and an open dialog. Keep the 44px floor at `tools/screenshots/shoot.ts:26,217` for the whole page and preserve the found.json report.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one scan per screen, no net source lines
+
+
+None.
+
+### R5-T26-11 Empty byte list for a validated key
+- Verdict: stays (an independent judge: Empty byte list for a validated key: Validation at `src/core/kernel/sealed-secret.ts:22-28` guarantees matches. Switching to matchAll rewrites decoding to accommodate the nullable match type.)
+- Merged from: U3-18
+- What it is, and which older thing it serves: Key decoding has an unreachable empty-array substitute.
+- Places:
+  - `src/core/kernel/sealed-secret.ts:26-28` (`sealingKey`): use Uint8Array.from with configured.matchAll(/../gu) and parse each full match in base 16.
+- Proof: SECRET_KEY_PATTERN at :4 and the guard at :22-24 require 64 hexadecimal characters, giving exactly 32 matches. The fallback dates to 9bc69921 (#39, 2026-11-06).
+- What you tried to save it: Missing and malformed configuration returns null before decoding. A wrong but valid key still supplies 32 bytes and fails when opening the secret.
+- Must keep working, and how to check it: Keep validation, purpose and address binding and the failure on tampering. All three `test/sealed-secret.test.ts` cases passed.
+- Step first: none
+- Goes before or with: independent of T26-1. Byte decoding changes no stored format.
+- Rough lines that go: one expression
+

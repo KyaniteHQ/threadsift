@@ -1,0 +1,112 @@
+# S21: findings
+
+### S21-1 `BOT_ADDRESSES`: three old API addresses for the installed bot script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/...` before routing. The addresses moved on 30 December 2026. The map answers only the bot script, which was not moved with them, both in the repository (bot 24) and as installed on the owner's Grok Bot.
+- Places:
+  - `src/http/app.ts:15-17` `BOT_ADDRESSES`; `src/http/app.ts:19-23` `servedPath`; `src/http/app.ts:27` `getPath: servedPath`; `src/http/app.ts:2` import of `getPath`, unused afterwards.
+  - `src/targets/node/index.ts:7` import and `:22` `getPath: servedPath` of the outer Hono app (becomes `new Hono<{ Bindings: HttpBindings }>()`).
+  - The callers to move first: `bot/scripts/threadsift.sh:31` (check), `:32` (topics), `:33` (search), `:34` (save), `:37` (bookmarks-send). The other templates of `route_of` (`:35`, `:36`, `:38-42`) are current addresses and stay.
+  - What a changed script drags along: `bot/VERSION`, `bot/CHANGELOG.md`, `bot/SHA256SUMS:3`, `bot/RELEASE.sha256:6`, `src/features/ai/core/expected-bot-release.ts` (tag and manifest hash), the tag and hashes in `bot/skills/threadsift-setup/SKILL.md:17` and `bot/skills/threadsift/SKILL.md:188`. `tools/bot-release.sh` and the bot tests check these.
+  - Tests and smoke that use an old address: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121` (written to prove an old address), `smoke/saved-item.ts:24` (every smoke flow that saves through `savedItem` goes through the map).
+  - Rules and docs: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`."), `docs/architecture/extension-and-threadsift-bot.md:3` (the sentence "One exception stands until the bot's redesign: ..."), `roadmap.md:27` (the sentence that plans the drop).
+  - `CHANGELOG.md:27` (still under "Unreleased"): the sentence "`/api/items`, `/api/items/batch` and `/api/topics` answer only until the next Threadsift bot." must then say that they answer 404 too.
+  - Same bot release, outside this share: `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25-27`) sends `tidy` as `proposals` for the same installed skill; its candidate belongs to the share of that file.
+- Proof: `git log -S'BOT_ADDRESSES'` gives one commit, fc8e5564 (30 December 2026, #1449): "The installed bot script calls three old addresses, so one map answers them. The container mounts the API in an outer app that matches paths itself, so both use the map." A search of the whole repository for `/api/items`, `/api/items/batch` and `/api/topics` without `/v1` and without an id finds only the places above. The web app, the Extension (`extension/lib`) and `skills/threadsift-api` do not call them. In a copy of the tree with the lookup switched off, `test/bot-script-links.test.ts` and `test/bot-bookmark-sync.test.ts` failed in 8 of 10 cases, so the bot script in this repository needs its new addresses in the same change or before.
+- Must keep working: check, topics, search, save and bookmark sync of the bot, from the new script; `/api/v1/items`, `/api/v1/items/batch`, `/api/v1/topics`. The other `/api/items/{id}/...` routes of the web app are real routes, not part of the map. Afterwards the three old addresses get what any unknown `/api/*` address gets: 401 without a credential, else 404 (`src/http/app.ts:48`).
+- Needs a step first: yes. Release the bot with the new addresses, let the owner's Grok Bot install it, then deploy the Instance without the map. Without that, the installed bot's check, topics, search, save and bookmarks-send print `failed` or `unauthorized`. Its webhook tasks and the `update` report use other addresses and go on. Read-only check: Settings, Threadsift bot, shows the version that the bot last reported; it must be the release that carries the new addresses. On the Bot's computer: `grep -nE 'template="/api/(items|topics)' ~/threadsift/threadsift.sh` prints nothing. Any private script of the owner that calls these addresses needs the same change.
+- Confidence: high
+
+### S21-2 `empty` as a kind of bearer header of its own
+- Kind: removal (dead distinction; it serves no older build that I could find)
+- What / which older thing it serves: an empty `Authorization` header gets the kind `empty`, apart from `malformed`. Nothing tells the two apart.
+- Places: `src/features/access/core/bearer.ts:14` and `:18` (the union member), `:31` (`if (authorization === "") return { kind: "empty" }`). Consumers, which need no change: `src/http/bearer.ts:21-28` `refusedBearer` (asks only for `unknown`), `src/http/task-credential.ts:21` and `:37` (ask only for `token`), `src/http/access-steps.ts:50`, `src/features/ai/core/callback-credential.ts:39`.
+- Proof: created by `bearerOf` for `""`. A search for `"empty"` and `"malformed"` in `src` and `test` finds no comparison with either in the access code. Introduced in 4699b0cb (20 November 2026, #642); the commits up to and including 8eb99b56 (#671) and c34b3243 (removal of /mcp, #1429) hold no `kind === "empty"` in `src` either.
+- Must keep working: an empty header answers 401 "Authorization header is not a bearer token" with `WWW-Authenticate: Bearer`, and on a task route 401 with the same challenge. Without line 31, `""` fails both grammars (`laxValue` gives undefined, `EXACT` does not match) and becomes `malformed`, with the same answers. The words "or an empty one" in `src/http/task-credential.ts:60` stay true.
+- Needs a step first: none
+- Confidence: high that it is dead; it is a tidy-up and not support for an old build, so it can be left out of the report
+
+### S21-3 `cron` in the Worker's `ScheduledController`
+- Kind: removal (dead field; it serves no older build that I could find)
+- What / which older thing it serves: the type names the `cron` text of the tick, and the entry passes the controller on, but no code reads it. There is one schedule.
+- Places: `src/targets/worker/handlers.ts:25-27` (interface), `:70` (`_controller`), `src/targets/worker/index.ts:1`, `:9-10` (import, parameter and argument).
+- Proof: `cloudflare.config.ts` has one trigger, `* * * * *`. `git log -S"controller.cron"` finds nothing; the field came with 4f94e1c5 (6 November 2026, #25), already as `_controller`, and moved with 77519df1 (#995).
+- Must keep working: Cloudflare calls `scheduled(controller, env)`, so `env` stays the second parameter and an unused first one must remain; only the interface with its field could become `unknown`. So the gain is one interface.
+- Needs a step first: none
+- Confidence: high that it is unread; low value
+
+## Looked old but stays
+- `src/targets/worker/migrate.ts:22-41` ledger `d1_migrations` and `CREATE TABLE IF NOT EXISTS`: the migration runner. A new empty database needs it on its first request. The shape is that of `cf d1 migrations apply`, which the live deploy still runs (`tools/live-deploy.sh:74` reads `applied_at`).
+- `src/targets/worker/migrate.ts:49-57` `appliedByAnotherIsolate`: two isolates of the same build start on a new database, or after one update, at the same time. Not an overlap of builds.
+- `src/targets/worker/migrate.ts:47` split at `--> statement-breakpoint`: the current migration files hold these marks, and D1 takes one statement per `prepare`.
+- `src/targets/worker/handlers.ts:29,55-61` `JobBodySchema.safeParse`: refuses a queue message that is no job; it reads no older form.
+- `src/targets/worker/file-store.ts:61` and `src/targets/node/file-store.ts:121` skip of names that do not parse: refuses foreign objects in the bucket or folder, and recognises no old name.
+- `src/targets/worker/index.ts:4` lazy import: startup limit of Cloudflare.
+- `src/targets/shared/origin-fetch.ts:4-38` status 530 and "error code: 1xxx": what Cloudflare answers today when it cannot reach a site.
+- `src/targets/shared/settings.ts:22-24,39-41` empty setting read as unset: a blank line in an env file or a blank dashboard field.
+- `src/targets/shared/settings.ts:13` `THREADSIFT_X_API_ORIGIN` and `:14` `THREADSIFT_BOT_RELEASE_ORIGIN` (with `src/targets/shared/public-origin.ts:39-56`): undocumented for users, but the tests point the X API reader and the release check at local servers with them (`vitest.worker.config.ts:25`, `test/instance.ts:152-153`).
+- `src/targets/shared/settings.ts:10` `OWNER_RESET_CODE`: the current way to replace a lost owner key.
+- `src/targets/node/web-routes.ts:38` redirect of `/index.html`: the same answer as Cloudflare's assets give; `smoke/document-checks.ts:16` holds both targets to it.
+- `src/targets/node/web-routes.ts:47` `/_headers`: the build writes that file for Cloudflare (`tools/worker-headers.ts:22`), and the container must not serve it.
+- `src/targets/node/slotted-cli.ts:94-115` the three choices and an absent recommendation: today's settings, and an installed CLI whose version or model list cannot be read.
+- `src/targets/worker/own-answers.ts:8-26` host check: a current security rule of the Worker; #1429 kept it on purpose when `/mcp` went.
+- `src/http/task-answer.ts:3,9,17` `unsupported-task`: today's bot gets it when it reads or answers an X link task at the wrong route of a task (`ai-task-routes.ts:71`, `x-intake-route.ts`).
+- `src/http/task-answer.ts:21` and the 409 texts: a repeated or late answer of the current bot.
+- `src/http/task-credential.ts:60` "an earlier send of this task": a task is sent again after a timeout, with a new credential.
+- `src/http/route-input.ts:21-23` a missing library header read as `""`: refuses an owner write that names no library. It has no special text for an old tab.
+- `src/http/openapi.ts:86-91` and `src/http/refusals.ts:17-21` `library-changed`: a tab that stays open while a Restore replaces the library, on the same build.
+- `src/http/route-input.ts:59-87` optional filters, sort and view with defaults: a public API that agents call today.
+- `src/http/served-document.ts:7` `API_V1`: the current address of the API for agents.
+- `src/http/served-document.ts:84` parameter `under`: only the tests pass `/api/`, to check every route against its description.
+- `src/http/served-document.ts:14-18,45-65,121-128` removal of regular expression flags from `pattern`: I counted the replacements in `test/openapi.test.ts` with today's packages; it changes 12 to 72 patterns of a document.
+- `src/http/access-steps.ts:41` `text/ping`: Hono 5.0.6, the installed version, checks this type in its CSRF rule, and the text describes that rule.
+- `src/http/head-body.ts:5-17`: a HEAD request on a stored file runs the GET handler today and would leave its stream open.
+- `src/http/token-scopes.ts:23-25,33,60,81` the visitor of the demo: demo mode is a current feature.
+- `src/http/token-scopes.ts:39-41` with the sentence of a missing scope: the current bot script compares the sentence (`refused_with`, `bot/scripts/threadsift.sh:57-60`).
+- `src/http/web-headers.ts:11` frames of X and Reddit: the official embeds that the Reader shows today.
+- `src/http/response-headers.ts:30-32` `threadsift-now`: the web app counts the deadline of a guarded delete from it (`web/src/base/instance-clock.ts`).
+
+## Files
+- `src/targets/node/setup-code.ts`: read
+- `src/targets/node/slots.ts`: read
+- `src/targets/node/slotted-cli.ts`: read
+- `src/targets/node/unread-body.ts`: read
+- `src/targets/node/web-routes.ts`: read
+- `src/targets/shared/copy-destination.ts`: read
+- `src/targets/shared/crypto.ts`: read
+- `src/targets/shared/network-transport.ts`: read
+- `src/targets/shared/origin-fetch.ts`: read
+- `src/targets/shared/ports.ts`: read
+- `src/targets/shared/public-origin.ts`: read
+- `src/targets/shared/settings.ts`: read
+- `src/targets/worker/file-store.ts`: read
+- `src/targets/worker/handlers.ts`: read
+- `src/targets/worker/index.ts`: read
+- `src/targets/worker/migrate.ts`: read
+- `src/targets/worker/network.ts`: read
+- `src/targets/worker/own-answers.ts`: read
+- `src/targets/worker/page-reader.ts`: read
+- `src/targets/worker/ports.ts`: read
+- `src/http/access-steps.ts`: read
+- `src/http/access.ts`: read
+- `src/http/app.ts`: read
+- `src/http/bearer.ts`: read
+- `src/http/derived-refusals.ts`: read
+- `src/http/document-path.ts`: read
+- `src/http/head-body.ts`: read
+- `src/http/item-view.ts`: read
+- `src/http/method-refusals.ts`: read
+- `src/http/openapi.ts`: read
+- `src/http/policy-check.ts`: read
+- `src/http/refusals.ts`: read
+- `src/http/response-headers.ts`: read
+- `src/http/route-input.ts`: read
+- `src/http/routes.ts`: read
+- `src/http/sender.ts`: read
+- `src/http/served-document.ts`: read
+- `src/http/session-cookie.ts`: read
+- `src/http/task-answer.ts`: read
+- `src/http/task-credential.ts`: read
+- `src/http/token-scopes.ts`: read
+- `src/http/unrouted.ts`: read
+- `src/http/web-headers.ts`: read

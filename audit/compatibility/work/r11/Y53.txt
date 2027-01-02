@@ -1,0 +1,123 @@
+# Y53
+
+### Y53-1 Captured page accepted for an Item stored under an older normal form
+- Kind: removal
+- What / which older thing it serves: the second comparison in `capturesItem` accepts a zip row whose `normalized_url` is not in today's normal form, if normalizing it again gives the identity of the page's address. It serves Items saved before commit 72853412 (1 December 2026) changed how YouTube and GitHub addresses are normalized.
+- Places: `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`; line 41 keeps `identity === key`); caller `src/features/backup/core/restore-rules.ts:36`
+- Proof: every `normalized_url` that today's build stores comes from `parseLink`, or is an already stored key found by the chain in Y53-2. `parseLink` gives the same result when run on its own output: 400,000 generated addresses over its special hosts, paths and queries gave 0 differences. So the second comparison can only be true when the first one is, unless the key is an old form. A mismatching key is still refused by the first comparison.
+- Needs a step first: yes, the one of Y53-2, because a zip with a waiting page under an old key would be refused.
+
+### Y53-2 Looking up Items under older ways to write a YouTube address (the chain behind Y53-1)
+- Kind: removal
+- What / which older thing it serves: a save, an Import, the Daily budget and the `url` filter also search for stored keys that differ from the normal form of the address. Commit 72853412 says why: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact".
+- Places (outside this share, except that Y53-1 mirrors it): `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-140` `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `Naming.addresses`, `firstStored`; users `src/features/paste/core/links-held.ts:21`, `save-link.ts:98` and `:242`, `page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; tests `test/kernel-reads.test.ts` ("the Item that an address names")
+- Proof: same as Y53-1: today's keys are always the normal form, so an exact match on `items.normalized_url` finds the same Item. The tests reach the other branch only by inserting keys such as `https://m.youtube.com/watch?v=abc123&z=1`, which `parseLink` never returns. What stays: the exact match, the whole alias branch for short links, and `parseLink` itself.
+- Needs a step first: yes. In each Instance, find Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, then rewrite the key or, where the normal form is already taken, merge or delete the duplicate. `item_aliases` and `waiting_links` keys need the same look (not examined here).
+
+### Y53-3 `holdsLibrary` and the texts for a Restore that another build started
+- Kind: removal
+- What / which older thing it serves: the state "failed after it wrote records". It exists for a Restore that was running when the Instance was updated to a build with another migration or record layout.
+- Places: `src/core/contract/restore-contract.ts:269` `holdsLibrary`; `src/features/backup/core/restore-state.ts` (`holdsLibrary: run.wrote`); `src/features/backup/core/restore-check-unit.ts:102-120` `VerifiedRelease`, `verifiedRelease` (the `refused` kind and its catch) and `restore-phase.ts:14-23`; `src/core/library-hold/restore-hold.ts:20` (`state = 'failed' and wrote = 1`); `web/src/settings/restore-text.ts` `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`; `web/src/settings/RestoreBlock.tsx:184`; `test/restore-holding.test.ts`; parts of `test/restore-object-recovery.test.ts` and `test/restore-steps.test.ts`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit")
+- Proof: a Restore is refused in two places. `checkUnit` runs in the phase `check`, before any record is written, so `wrote` is false. `verifiedRelease` runs in the later phases, but turns only `other-release` and `other-build` into a refusal; every other error is thrown again and ends in `paused`. The zip and its manifest do not change during a run, so those two codes can appear after the check only when the build or its migration changed in between. Migrations 0007 and 0008 even refuse to run in that situation (Y53-4).
+- What stays: the refusal of a foreign zip in `checkUnit` with both codes and their normal texts, the column `wrote` (cancel uses it to choose between ending and undoing), and `releaseFor`, which the later phases need for the directory and manifest.
+- What is lost: without the repeated check, a Restore that is open during an update goes on under the new build. The owner must finish or cancel it before he updates.
+- Needs a step first: no unfinished Restore, and no newest Restore that failed after writing, in any Instance at the update.
+
+### Y53-4 Migration 0008
+- Kind: removal
+- What / which older thing it serves: one link of the chain that should become one baseline. Besides the two new columns it handles runs of the previous build: it refuses while an old Restore is unfinished, fails an old Export as `replaced`, empties `library_changes` and closes the Export's jobs.
+- Places: `migrations/0008_highlight_note.sql:1-7` (old runs), `:9-11` (columns, which move into the baseline); the same opening in `migrations/0007_agent_change.sql`; the rule that asks for it in each new migration, `docs/architecture/export-backup-and-restore.md:38`
+- Proof: on an empty database the first four statements match no row. `note` and `note_revision` are current columns of `highlights`. The failure `replaced` itself stays: today's build writes it when a newer Export replaces one (`src/core/export-runs/export-state.ts:63`).
+- Needs a step first: the owner brings every database to 0008, takes a fresh Export and moves to the baseline (roadmap item 1).
+
+### Y53-5 Agent tokens whose scopes cannot be read
+- Kind: removal
+- What / which older thing it serves: a special answer, `{"kind":"unreadable"}`, and a special text for a token whose stored scopes are not in today's list. Migration 0007 leaves such tokens behind on purpose: it converts only lists made of `read`, `add`, `digest` and `delete` and "leaves any other value alone" (commit fc8e5564).
+- Places: `test/token-scopes.test.ts:241-286` (and the import at `:6`); `src/core/contract/agent-token-contract.ts:11-18` `TokenScopesSchema`, `UNREADABLE_SCOPES`; `src/features/access/core/tokens.ts:54`; `src/core/contract/access-wire.ts:102`; `src/features/access/http/access-contract.ts:204` (description); `web/src/base/access-text.ts:200` `scopesNone`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`
+- Proof: the only insert into `agent_tokens` is `createToken` (`tokens.ts:89`), behind a schema that takes 1 or more known scopes; the one update that sets a token's fields by request sets only the budget; and a Restore does not write the table (`login-data` in `test/backup-tables.test.ts:37`). So only another build or a damaged database stores anything else.
+- What stays: the refusal. `tokens.ts:222` turns unreadable scopes into an empty list, so each call answers 403. The list of tokens can use the same empty list. The first and third value in the test are plain corruption, so a test of the 403 may stay.
+- Needs a step first: revoke every token that Settings shows with "its scopes can't be read".
+
+### Y53-6 Bot state `ahead`
+- Kind: removal
+- What / which older thing it serves: tells the owner that the bot runs a newer release than the Instance expects. Commit d64a5542 names the case: "An Instance rolled back to an older build cannot move the bot back by itself".
+- Places: `src/features/ai/http/bot-install-routes.ts:36` (the `ahead` part of `VIEW_TEXT`); `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `web/src/settings/bot-update-text.ts` `stateAhead` and its case; `test/bot-install.test.ts:42` and `:57`
+- Proof: the bot installs by itself only the release its Instance expects, and only when that is newer than its own. So with today's build of both parts its version equals the expected one. A newer bot needs an Instance of an older build, or a bot release installed by hand before the Instance was updated.
+- What is lost: such a bot would show as `waits` ("on an older release"), which is wrong for it, unless the text becomes neutral. `waits`, `skill-waits` and `refused` are steps of the normal update and stay. `releaseNumber` stays for `bot-release-wake.ts`.
+- Needs a step first: Instance and bot on the same release.
+
+### Y53-7 "no scopes in its request" in the token test
+- Kind: removal
+- What / which older thing it serves: the fallback name for a test case that created a token without `scopes`, which an older API allowed.
+- Places: `test/token-scopes.test.ts:163` (`scopes?.join(" and ") ?? "no scopes in its request"`)
+- Proof: `scopes` is a required array in `TOKENS` (`:57`) and every entry sets it. Commit d912940c ("drop support for older builds") removed the optional type and the entry without scopes, and left this expression. `scopes.join(" and ")` gives the same names.
+- Needs a step first: none
+
+### Y53-8 CSS variable `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: the colour of a flash on a Highlight. Nothing reads it.
+- Places: `design/system/styles/gallery.css:23`; also `desk.css:24`, `field.css:23`, `marker.css:24` in the same folder
+- Proof: a search of the whole repository finds only these four definitions. Its one reader, `--color-highlight-flash: var(--highlight-flash)`, was added in 5218ebc4 and deleted in b3a62fcb.
+- Needs a step first: none
+
+### Y53-9 CSS class `.field-area`
+- Kind: removal
+- What / which older thing it serves: the large text box of the old Import form.
+- Places: `web/src/frame/page-parts.css:57` and `:70` (only the `.field-area` parts; `.field` stays)
+- Proof: these two selectors are the only mentions in the repository. The last element with the class (`className="field-area imp-box"`) was deleted in 623d12bd. Today's three textareas are in `NoteBox.tsx` (`nt-field`), `PastedText.tsx` (`nt-field pt-field`) and `CopyableSecret.tsx`, and none has it.
+- Needs a step first: none
+
+## Looked old but stays
+- `migrations/0008_highlight_note.sql:11` default 0 of `note_revision`: today's code never sets the column when it inserts a Highlight (only `highlight-note.ts:69` writes it), so every new Highlight needs the default.
+- `src/core/contract/restore-contract.ts:130-131` `other-release`, `other-build`: they refuse a zip that does not match this build. Only their use after the check goes (Y53-3).
+- `src/core/contract/restore-contract.ts:245,281` `partBytes`: always `RESTORE_PART_BYTES`, but the web upload cuts the zip by it and the API description tells callers to do so.
+- `src/core/contract/restore-contract.ts:151` optional `code` of `RestoreErrorSchema`: one schema reads every refusal, also general ones that send no code.
+- `src/core/schema/access-tables.ts:28` `RENAMED_TALLY`: written and read by today's Restore, to know whether it renamed the library.
+- `src/core/schema/access-tables.ts:78` nullable `dailyBudget`: null is the current choice "unlimited".
+- `src/features/backup/core/export-changes.ts:76` `Math.max(changes.from, slice.floor)`: a new tally starts at 0, so the first pass needs the floor.
+- `src/features/x/core/x-check-ids.ts:44` slices `old` and `recent`: today's split of a check that failed or timed out; "old" means old posts.
+- `test/bot-kinds-stale.test.ts`: "stale" is an Item that changed while the bot worked.
+- `test/node-job-loop.test.ts:117`: takes over jobs after a crash or restart of the same build.
+- `src/features/ai/http/bot-install-routes.ts:64` "in place of an earlier one": the owner can create the bot token again today.
+- `web/src/kit/confirm-flow.ts:10` `changed`: sent by `ConfirmAction` when the action answers that the data changed meanwhile.
+- `web/src/reader/ReaderBody.tsx:56` `reloadPage`: runs when the text module fails to load, which a network failure can cause.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/web/src/reader/ReaderBody.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/fetcher.ts
+- read: ~/.cache/threadsift-compat/src/test/list-filters-and-counts.test.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/restore-contract.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/http/daily-copy-route.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/instance.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-changes.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-kinds-stale.test.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/codex-boundary.ts
+- read: ~/.cache/threadsift-compat/src/test-worker/bindings.d.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/short-link-aliases.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/access-tables.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/confirm-flow.ts
+- read: ~/.cache/threadsift-compat/src/src/core/digest-state/tidy-opening.ts
+- read: ~/.cache/threadsift-compat/src/test/batch-results.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/compose/bot-kinds.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/TopicLink.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/frame/page-parts.css
+- read: ~/.cache/threadsift-compat/src/src/core/contract/daily-copy-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/SettingsList.tsx
+- read: ~/.cache/threadsift-compat/src/test/token-scopes.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ids.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-image-objects.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-intake.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/shown-status.ts
+- read: ~/.cache/threadsift-compat/src/migrations/0008_highlight_note.sql
+- read: ~/.cache/threadsift-compat/src/web/src/reader/CodeBlock.tsx
+- read: ~/.cache/threadsift-compat/src/test/node-job-loop.test.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/state.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/writes/stored-state-rules.ts
+- read: ~/.cache/threadsift-compat/src/test/x-api-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/ItemRowLines.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/captured-page.ts
+- read: ~/.cache/threadsift-compat/src/test/guarded-delete-session.test.ts
+- read: ~/.cache/threadsift-compat/src/design/system/faces/cutive.css
+- read: ~/.cache/threadsift-compat/src/design/system/styles/gallery.css
+- read: ~/.cache/threadsift-compat/src/src/features/ai/http/bot-install-routes.ts

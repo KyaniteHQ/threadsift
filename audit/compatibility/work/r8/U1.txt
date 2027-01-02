@@ -1,0 +1,313 @@
+### U1-1 Unused Link in Item lookup
+- Kind: removal
+- Drop the identity branch’s `link` and its `best` calculation.
+- Places: src/core/kernel/link-naming.ts:14,108–111 (`Naming`, `namingOf`)
+- Proof: The only caller puts the result in the filter at src/features/item/core/item-filters.ts:63. `namedItem` at src/core/kernel/link-naming.ts:134 uses `addresses` or `shortLink`. Keep the separate `storedLink` at line 94 and the current address matching.
+- Needs a step first: none
+
+### U1-2 Unused ZIP64 argument
+- Kind: removal
+- Drop `tail.start` from the ZIP64 helper and the argument object.
+- Places: src/features/backup/core/zip-directory.ts:37,78 (`zip64Placement`)
+- Proof: The locator uses `tail.end` and `tail.bytes` at lines 39–45. Keep the local offset used for the actual read at lines 64–65.
+- Needs a step first: none
+
+### U1-3 Pending X post list returned only to a test
+- Kind: removal
+- Drop `Progress.pending` from the asking result.
+- Places: src/features/x/core/x-verify-state.ts:14,97 (`Progress`, `progressOf`)
+- Proof: The consumers at src/features/x/core/x-verify-job.ts:29,66 and src/features/x/core/x-verify-publish.ts:38 branch on the kind. The actual work independently gets unjudged posts at src/features/x/core/x-verify-state.ts:66. Move the order assertion at test/x-verify.test.ts:48 to the requests.
+- Needs a step first: none
+
+### U1-4 X intake context repeats the input
+- Kind: removal
+- Remove `statusId` and `url` from the saved context only.
+- Places: src/core/contract/x-intake-contract.ts:24–25 (`IntakeContextSchema`), src/features/x/core/x-intake.ts:45
+- Proof: The generation guard uses `itemId` and `generation` at src/features/x/core/x-intake-writes.ts:32. The description uses `language` at src/features/x/core/x-intake.ts:23. The answer rederives the id from the live Item at src/features/x/core/x-intake-answer.ts:56. Keep both in the bot’s input at src/features/x/core/x-intake.ts:46 for the instructions and bot/skills/threadsift/SKILL.md:66.
+- Needs a step first: Stop old consumers before writing shorter contexts. Check existing intake tasks and convert their context once if dropping the saved keys. The new Zod object can ignore extra keys.
+
+### U1-5 Bot start result repeats stored input
+- Kind: removal
+- Remove `StartedTask.inputs` and its copied value.
+- Places: src/features/ai/core/bot-task-start.ts:50,96,100
+- Proof: The callers at src/features/ai/core/bot-step.ts:62 and src/features/ai/core/bot-verify-task.ts:16 pass the task for sending and use its id, deadline and context. `SentTask` at src/features/ai/core/ai-kind-types.ts:74 needs only id, kind and context. Keep the insert at line 82 and the separate callback read at src/features/ai/core/ai-task-read.ts:38.
+- Needs a step first: none
+
+### U1-6 Unread bot error text after validation
+- Kind: removal
+- Drop the internal `StoredAnswer.text` copy.
+- Places: src/features/ai/core/bot-answer.ts:31, src/features/ai/http/ai-task-routes.ts:87
+- Proof: `intakeOf` at src/features/ai/core/bot-answer.ts:48–52 logs ids and records the error by kind alone. The strict input check at line 20 still rejects malformed errors.
+- Needs a step first: none
+
+### U1-7 Bot send result repeats HTTP status
+- Kind: removal
+- Drop `status` from the failed `BotSend` result.
+- Places: src/features/ai/core/bot-task-send.ts:21,51
+- Proof: The job uses only `kind` and `reason` at src/features/ai/core/bot-step.ts:42–46. Verification ignores the immediate result at src/features/ai/core/bot-verify-task.ts:26. Keep the status in the failure write and log at lines 45 and 98.
+- Needs a step first: none
+
+### U1-8 Tidy sent as proposals
+- Kind: removal
+- Retire the `proposals` spelling in both bot messages and the obsolete kinds in the skill.
+- Places: src/features/ai/core/bot-task-kinds.ts:25 (`kindForBot`), src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61
+- Proof: The job is `tidy`. The skill still dispatches `proposals`, `topic_overview`, `topic_proposals` and `disagreement_proposals`. Current work kinds are registered in src/core/compose/bot-kinds.ts:11. roadmap.md:27 identifies the rename.
+- Needs a step first: Update the installed bot skill to handle `tidy` and coordinate both endpoints. Finish or reissue pending tasks and saved task files under the matching vocabulary.
+
+### U1-9 Echoed task id in GET answer
+- Kind: removal
+- The webhook supplies the id. The GET body echoes it.
+- Places: src/features/ai/core/ai-task-read.ts:11,38 (`TaskReadSchema`), bot/scripts/threadsift.sh:720, bot/skills/threadsift/SKILL.md:58
+- Proof: The script takes the id from the event at bot/scripts/threadsift.sh:500. It checks the GET value’s type without comparing or using it. The output at lines 933–939 uses `$id` and the response kind. Keep the webhook id and validate the other GET fields.
+- Needs a step first: Update the bot script, skill and release checksums together before changing the server. Finish active task opens.
+
+### U1-10 AI settings revision on the wire
+- Kind: removal
+- Drop the `revision` returned by settings reads and saves.
+- Places: src/core/contract/ai-settings-contract.ts:111, src/features/ai/core/ai-settings.ts:39 (`aiView`)
+- Proof: The view is parsed at web/src/data/ai-api.ts:21–46. No settings consumer reads the revision and the write schema at src/core/contract/ai-settings-contract.ts:21 does not consume a revision. The server still needs `loaded.revision` to guard the write at src/features/ai/core/ai-settings.ts:84.
+- Needs a step first: Ship matching web and server schemas and reload open tabs.
+
+### U1-11 AI refusal status in settings responses
+- Kind: removal
+- Remove `status` from the web-facing save and verify refusals.
+- Places: src/core/contract/ai-settings-contract.ts:118,136, src/features/ai/http/ai-routes.ts:110,133, src/features/ai/core/verify-model.ts:42
+- Proof: The form reads reason and levels at web/src/settings/use-ai-form.ts:38–42,55–58,77–81. Keep internal `AiRefused.status` for `retriesAi` at src/core/contract/ai-contract.ts:58–67. Project the response explicitly. Update wire expectations such as test/grok-bot-provider-verify.test.ts:55,75 where applicable.
+- Needs a step first: Update web schemas and reload tabs with the server change.
+
+### U1-12 X token refusal details
+- Kind: removal
+- Drop refusal `status` in save and verify responses. Only save can also dispense with its constant `reason`.
+- Places: src/core/contract/x-api-contract.ts:163–184, src/features/x/core/x-api-token.ts:127,208–210, src/features/x/http/x-api-routes.ts:137,150
+- Proof: The sole save refusal is missing secret. The form tests `kind` presence at web/src/settings/use-x-token-form.ts:71. Verification reads the reason at line 129. Keep verification reason and upstream HTTP handling.
+- Needs a step first: Update the browser and Instance together and reload tabs.
+
+### U1-13 Highlights Item save date
+- Kind: removal
+- Remove the nested Item `savedAt` projection and wire field.
+- Places: src/features/item/core/highlights-page.ts:143,162, src/core/contract/highlights-page-contract.ts:19, src/features/item/http/highlights-page-route.ts:26
+- Proof: The Highlights screen has no save-date reader. The page sorts and cursors by Highlight creation or Note update at src/features/item/core/highlights-page.ts:88,104,122. Remove the saved-date clause, fixture at test/highlights-paging.test.ts:27 and equality check at test/highlights-page.test.ts:97–98. Keep ordinary Item dates.
+- Needs a step first: Update the web parser and reload tabs.
+
+### U1-14 Highlights entry date after pagination
+- Kind: removal
+- Omit the entry `date` from the private page response after computing `next`.
+- Places: src/core/contract/highlights-page-contract.ts:25, src/features/item/core/highlights-page.ts:164,173–175
+- Proof: The web page displays the ordered entries and uses the returned cursor at web/src/highlights/use-highlights-page.ts:35 and web/src/highlights/HighlightsList.tsx:41. No Highlights UI reader uses `date`. Keep the server’s SQL date and `formatCursor` at src/core/contract/highlights-page-contract.ts:47.
+- Needs a step first: Generate the cursor before stripping the date. Refresh the browser contract and tabs together.
+
+### U1-15 Related Item Source in detail
+- Kind: unsure
+- `related[].source` has no bundled reader.
+- Places: src/features/item/core/digest-reads.ts:27, src/core/contract/related-contract.ts:10
+- Proof: The Reader uses id, title and reason at web/src/reader/Related.tsx:14–19. The public detail API also exposes it. skills/threadsift-api/SKILL.md:42 advertises related Items without specifying whether agents should use Source.
+- Needs a step first: Check intended public agent metadata. If removed, update schema and readers together.
+
+### U1-16 Comment id in Digest detail
+- Kind: unsure
+- The Reader only renders `fromComments[].text`.
+- Places: src/core/contract/digest-schema.ts:19,55, src/features/item/core/digest-reads.ts:14
+- Proof: web/src/reader/ReaderDigest.tsx:59 drops the id. Public callers may need to attribute a line to the comment in the same response. Keep stored ids for src/features/x/core/x-reply-repeat.ts:36 and the model answer for src/features/digest/core/digest-publish.ts:62.
+- Needs a step first: Decide whether agent attribution is intended before narrowing only the detail wire shape.
+
+### U1-17 Reset hook leaks internal callback
+- Kind: removal
+- Stop returning `renew` in the outer hook’s source spread.
+- Places: web/src/access/use-configured-reset.ts:91,102 (`useConfiguredReset`)
+- Proof: The form at web/src/access/ConfiguredResetForm.tsx:15–49 reads the controls and submission state only. The inner hook still calls `renew` on reset-code reuse at web/src/access/use-configured-reset.ts:82.
+- Needs a step first: none
+
+### U1-18 Screenshot info carries a spare owner key
+- Kind: removal
+- Remove the extra `ownerKey` in the temporary info file and required schema.
+- Places: tools/screenshots/serve.ts:37, tools/screenshots/info.ts:11
+- Proof: The screenshot login at tools/screenshots/session.ts:18 uses the cookie and base. The manual workflow at .claude/skills/layout-check/SKILL.md:25,29 also uses the cookie. Keep the separate UI notes key use at tools/ui-notes/serve.ts:26.
+- Needs a step first: Restart any running screenshot harness with the matching reader.
+
+### U1-19 Grouped Paste creation bit
+- Kind: removal
+- Drop each `created` result returned by `queuedGroup`.
+- Places: src/features/item/core/pasted-item.ts:52,79–81
+- Proof: `writeRun` at src/features/paste/core/item-queue.ts:115–137 takes `queued.opened` and `queued.item` and derives the outcome from `each.kind`. Preserve the insert, budget and group guards. The separate single Paste needs `created` at src/features/paste/http/save-route.ts:88.
+- Needs a step first: none
+
+### U1-20 Full list cards inside batch saves
+- Kind: removal
+- In the three batch-only multi-URL reads, discard every listed column except `normalizedUrl`. Narrow `RunEntry.item` to that identity.
+- Places: src/features/paste/core/batch-paste.ts:166,172,188, src/features/paste/core/item-queue.ts:86,97,125, src/features/item/core/pasted-item.ts:64,77, src/features/item/core/item-selection.ts:61–69,93
+- Proof: The group and held maps key on the URL. `runOf` only tests the URL to avoid duplicates. src/features/paste/http/batch-routes.ts:87–92 emits outcomes, optional codes and the import cursor. Keep missing-row detection, the library guard and the full single-save read.
+- Needs a step first: none
+
+### U1-21 Waiting retry row surplus
+- Kind: removal
+- Omit `state`, `lastTriedAt`, `nextTryAt` and `claim` from the returned rows of the claim update.
+- Places: src/core/waiting-links/waiting-rows.ts:225–233 (`dueTries`)
+- Proof: The claim comes from the local UUID. The map uses normalized URL and start day. src/features/paste/core/waiting-sweep.ts:11–24 uses normalized URL, typed URL and token. Keep the four stored fields and lease update.
+- Needs a step first: none
+
+### U1-22 Undo read mirrors guard columns
+- Kind: removal
+- Leave `tidyingId` and `digestId` out of the selected undo rows.
+- Places: src/core/digest-state/tidying-rows.ts:101 (`undoReads`)
+- Proof: The predicate at line 88 still needs both. The consumer at src/features/catalog/core/tidyings.ts:54–68 takes only `itemId`, `title`, `topicId` and `tagIds`.
+- Needs a step first: none
+
+### U1-23 Unused selected keys
+- Kind: removal
+- Remove the returned `id` of file cleanup, GitHub, X and Provider settings, and `itemId` from X verification.
+- Places: src/core/compose/file-cleanup.ts:66, src/features/github/core/github-credential.ts:45, src/features/x/core/x-api-token.ts:66, src/features/ai/core/ai-load.ts:38, src/core/x-verifications/x-verification-read.ts:31
+- Proof: All five queries already filter on the key. The consumers respectively read three cursors, a sealed token, a sealed token and limits, the fields parsed by src/features/ai/core/provider-row.ts:13–31, and the verification payload and revision at lines 35–48. Keep all stored keys.
+- Needs a step first: none
+
+### U1-24 Bot settings and install view surplus
+- Kind: removal
+- Omit `id` in both Grok Bot reads and `updatedAt` in the AI readiness read only. Omit `id` and `tokenId` in both bot update view queries.
+- Places: src/features/ai/core/ai-load.ts:40, src/features/ai/core/grok-bot-settings.ts:49, src/features/ai/core/bot-install.ts:58,72
+- Proof: Readiness opens the key using webhook URL at src/features/ai/core/grok-bot-settings.ts:44. The separate save guard needs `updatedAt` at line 92. `stateOf` and `viewOf` at src/features/ai/core/bot-install.ts:24–54 use version, skillVersion, reportedAt, refused and autoInstall. Keep token ownership checking at line 107.
+- Needs a step first: none
+
+### U1-25 File mapping flags fetched in the wrong places
+- Kind: removal
+- Omit `published` in the prefix read, reservation return and run cleanup read. Also omit `absent` only in the prefix read.
+- Places: src/core/stored-files/item-file-objects.ts:45,79,201
+- Proof: The prefix read uses `key`, `restoreId`, `id` for `physicalKey` at lines 16–23,52. Reservation validation still uses `absent` at line 89 and deletion checks it at src/core/stored-files/file-removal.ts:45. Publication is checked directly in SQL at lines 39,92.
+- Needs a step first: none
+
+### U1-26 Bot failure updates return entire tasks
+- Kind: removal
+- Return a single existence marker instead of task contents from both failure updates.
+- Places: src/features/ai/core/bot-task-send.ts:47, src/features/ai/core/bot-verify-wait.ts:107
+- Proof: Both readers only check `failed === undefined` or its inverse at lines 49 and 110. Preserve conditional writes and detection of a lost race.
+- Needs a step first: none
+
+### U1-27 Verification poll reads unrelated task fields
+- Kind: removal
+- Narrow `readTask` to `state`, `sentAt`, `answeredAt`, `deadline`, `answerRefusals`, `refusal`, `status` and `result`.
+- Places: src/features/ai/core/bot-verify-wait.ts:79
+- Proof: `verifyStage`, `timeoutOf`, `refusalOf` and `answeredDigest` consume that set at lines 55–102. `waitStep` already has the id. Keep the callback hash predicate.
+- Needs a step first: none
+
+### U1-28 Job resumption reads unrelated bot task fields
+- Kind: removal
+- Narrow `latestTask` to `id`, `kind`, `state`, `sentAt`, `answeredAt`, `deadline`, `context` and `result`.
+- Places: src/features/ai/core/bot-task-rows.ts:28,38, src/features/ai/core/bot-step.ts:146
+- Proof: `stepOf` at src/features/ai/core/ai-task-progress.ts:68–87 uses state and times. Waiting, resending and charging need id, kind, deadline and context. Application reads result and context at src/features/ai/core/bot-task-apply.ts:15–26. Remove `StartedTask.inputs` as in U1-5. Keep SQL filters and the separate task GET.
+- Needs a step first: none
+
+### U1-29 Callback authorization reads completed result data
+- Kind: removal
+- Omit `result`, `refusal`, `status`, `answerRefusals` and `release` from this callback lookup.
+- Places: src/features/ai/core/callback-credential.ts:46 (`callbackTaskOf`)
+- Proof: The GET describes the task at src/features/ai/core/ai-task-read.ts:30–38. The answer path at src/features/ai/core/bot-answer.ts:42–60 examines state, timing, executor and context. X intake checks revision at src/features/x/core/x-intake-writes.ts:36 and counts refusals in the database. Keep `purpose` for src/features/ai/core/bot-task-kinds.ts:29 and `callbackHash` for the late-answer guard.
+- Needs a step first: none
+
+### U1-30 Daily copy status reads the whole Export
+- Kind: removal
+- Read just `finishedAt`, `createdAt`, `dataBytes`, `dirBytes`, `tailBytes` for the good copy and `failure` for the last ended copy.
+- Places: src/features/backup/core/daily-copy-status.ts:29,51–57 (`newestCopy`)
+- Proof: `zipSize` at src/features/backup/core/export-zip.ts:48 adds only three sizes. The other fields in these two results never enter the view. Keep the bucket, layout, state and ordering predicates.
+- Needs a step first: none
+
+### U1-31 Download lookup reads progress and copy data
+- Kind: removal
+- Restrict the ready Export read to `id`, `createdAt`, `tally`, `dataBytes`, `dirBytes`, `tailBytes`.
+- Places: src/features/backup/core/export-run.ts:111–119 (`readyExport`)
+- Proof: Only filename construction and `storedZip` at src/features/backup/core/export-zip.ts:59–72 consume the row. Preserve the ready and ownership predicates.
+- Needs a step first: none
+
+### U1-32 Restore part cleanup reads entire runs
+- Kind: removal
+- Keep `id`, `parts`, `partManifest` in the upload cancellation result and those plus `state` in the holding query.
+- Places: src/features/backup/core/restore-lifecycle.ts:145, src/features/backup/core/restore-parts.ts:36
+- Proof: Cancellation passes the returned row to `removeParts` at src/features/backup/core/restore-cancel.ts:25–27. Both paths use `selectedParts` at src/features/backup/core/restore-manifest.ts:8–22. Keep the upload generation guard, state filters and `partsReleased` predicate.
+- Needs a step first: none
+
+### U1-33 Restore status reads unused run bookkeeping
+- Kind: removal
+- Omit `createdAt`, `updatedAt`, `cursor` and `partsReleased` from `newestWithLibrary`.
+- Places: src/features/backup/core/restore-state.ts:107
+- Proof: Status projection at lines 120–183 needs identifiers, counts, phase, state, upload data, failure and `wrote`. The resume check separately queries the retention predicate at lines 60–62. Keep the stored columns.
+- Needs a step first: none
+
+### U1-34 Restore job snapshot carries unused status fields
+- Kind: unsure
+- Omit `createdAt`, `updatedAt`, `partsReleased`, `failure` and `dropped` from `standingReads` if the phase helpers can take narrower row types.
+- Places: src/features/backup/core/restore-job.ts:47 (`standingReads`)
+- Proof: The unit fence compares phase and cursor at src/features/backup/core/restore-unit.ts:53. The dropped count is updated in SQL at src/features/backup/core/restore-lifecycle.ts:213–222. Several helpers accept a full `RestoreRow`, so check generic phase forwarding before narrowing.
+- Needs a step first: Verify all phase and cleanup paths against a narrowed snapshot.
+
+### U1-35 Highlight view queries return extra columns
+- Kind: removal
+- Omit `itemId`, `createdAt` and `hint` in detail, single Highlight, existing-match and insert-result projections.
+- Places: src/features/item/core/highlights.ts:77,93, src/features/item/core/highlight-save.ts:31,75
+- Proof: `highlightOf` at src/features/item/core/highlights.ts:47–72 reads id, target, selector text, note, state and start. Note editing also needs `exact` at src/features/item/core/highlight-note.ts:73. Keep stored hints for reanchoring and creation times for Highlights paging.
+- Needs a step first: none
+
+### U1-36 Image reuse copies discarded metadata
+- Kind: removal
+- Omit selected `id`, `itemId`, `role` and `position` from the saved-image fallback.
+- Places: src/features/item/core/media-writes.ts:21–25 (`savedImagesOf`)
+- Proof: The map explicitly discards both ids. The only reuse path at src/features/item/core/article-images.ts:194–206 overrides both role and position with the current attempt. Keep the key and image metadata and the recovery path.
+- Needs a step first: none
+
+### U1-37 X passage deletion reads unused post metadata
+- Kind: removal
+- Omit `itemId`, `position` and `postedAt` from the post result for passage removal.
+- Places: src/features/item/core/withdrawal-read.ts:59 (`passageReads`)
+- Proof: src/features/x/core/x-passage-withdraw.ts:29 checks role and id. src/features/x/core/x-passage.ts:33 uses id, role, start and length, and src/features/x/core/x-passage-writes.ts:63–64 needs the root author. Keep the Item predicate and position ordering.
+- Needs a step first: none
+
+### U1-38 X check results carry unused run details
+- Kind: removal
+- Omit `id` and `downloadedAt` from `checkRead`. Narrow `endedRun` to the seven reported fields and the three reservation fields.
+- Places: src/features/x/core/x-check-state.ts:54,244
+- Proof: Fencing uses trigger and run at lines 61–66. The download time comes from the guarded stamp at lines 172–176. The end report at src/features/x/core/x-check-end.ts:30–39 needs trigger, slice, ids, looked, removed, refreshed and reason. Settlement at src/features/x/core/x-check-charge.ts:33 needs balanceMicros, reservedMicros and reservedDay. The manual path at src/features/x/core/x-check-manual.ts:77–81 only reports.
+- Needs a step first: none
+
+### U1-39 Webhook task kind duplicated by GET
+- Kind: removal
+- Omit the work kind from non-ping webhook events. This also frees `SentTask.kind` and the copy in the start result.
+- Places: src/core/contract/grok-bot-contract.ts:175, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-kind-types.ts:74, src/features/ai/core/bot-task-start.ts:50,100, bot/skills/threadsift/SKILL.md:52
+- Proof: bot/scripts/threadsift.sh:496–516 checks the spelling and discards the third word. Dispatch and the printed kind come from the GET answer at lines 552–553,933–939. Keep `kind: ping` at src/features/ai/core/grok-bot-ping.ts:11 and validate the event as a ping or a task id with a callback token. Keep the actual kind in the task row and GET.
+- Needs a step first: Switch the bot parser and skill with the server and finish or reissue in-flight webhook events. Coordinate with U1-8.
+
+### U1-40 Newest Restore check fetches the whole run
+- Kind: removal
+- Limit the newest Restore query to the id.
+- Places: src/features/backup/core/restore-state.ts:48 (`isNewestRestore`), src/core/kernel/database.ts:29
+- Proof: The only operation on this result is comparing its id. Keep descending id order, the one-row limit and the empty-result case.
+- Needs a step first: none
+
+### U1-41 Latest owner Export lookup returns unused data
+- Kind: removal
+- Limit the common view and deletion read to id, state, failure, entries, tally, dataBytes, dirBytes and tailBytes.
+- Places: src/features/backup/core/export-run.ts:19 (`newestOwnExport`), src/core/kernel/database.ts:29
+- Proof: Status uses the counts and sizes at src/features/backup/core/export-run.ts:30–79. Deletion checks visibility, state and id at lines 85–100. Keep the owner predicate. Download separately reads creation time.
+- Needs a step first: none
+
+### U1-42 Restore lookup returns unused status and count data
+- Kind: removal
+- Omit restored, dropped, partsReleased, wrote, failure and updatedAt from the shared by-id projection.
+- Places: src/features/backup/core/restore-state.ts:52 (`restoreById`), src/core/kernel/database.ts:35
+- Proof: Upload, start and cancel need identity, creation time, state, size and selected parts at src/features/backup/core/restore-upload.ts:63–77, src/features/backup/core/restore-start.ts:50–101 and src/features/backup/core/restore-cancel.ts:82–102. The rechecks at src/features/backup/core/restore-unit.ts:48–53,143–146 need phase and cursor for search and Highlights retries. Keep SQL retention and cancellation checks and separate job and status projections.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `library` and revisions on public reads support corrections based on the observed library at skills/threadsift-api/SKILL.md:68–81.
+- `import.updatedAt` and bookmark window timestamps protect writes at src/features/paste/core/import-cursor.ts:43 and src/features/paste/core/bookmark-window.ts:37.
+- `leadsTo` has an SQL JSON reader at src/core/waiting-links/waiting-rows.ts:119,142. `cutShort` is an existence check at src/features/paste/http/batch-routes.ts:77.
+- `inputRevision` protects Digest cleanup at src/core/ai-tasks/ai-task-text.ts:22 and live X answers at src/features/x/core/x-intake-writes.ts:36.
+- The strict include keys at src/features/x/core/x-api-posts.ts:134–147 allow known uncharged collections and reject unknown shapes before accounting. The Codex fields at src/targets/node/codex-protocol.ts:22–25 validate outside data before replacement.
+- `JobSpec.kind` distinguishes the entries of the mapped type at src/core/jobs/job-spec.ts:42,51. Its removal alone loses the type check on registration.
+- `description` and `excerpt` feed shared cover selection at src/core/contract/cover-text.ts:26. Dynamic `steps` are read at web/src/reader/ReaderActions.tsx:79.
+- The Extension checks refusal shape at extension/lib/refusal.ts:7–11 before interpreting status, scope and code. Its Item URL is used at extension/entrypoints/popup/main.ts:41.
+- Screenshot measurements are for human inspection at .claude/skills/layout-check/SKILL.md:47.
+- Single-field SQL existence projections and conditional write results whose row count drives a guard still need a result. The proposed query reductions above leave predicates, grouping, ordering, stored columns and write effects intact.
+
+## Covered
+
+- Snapshot d87f10a4efd9d31225bddd3fbb5e70bf36aca144. TypeScript 5.9.3 compiler API in a disposable copy over 693 files in src, 495 in web/src, 30 in extension and 107 in tools. The bot uses shell with embedded Python and Markdown instructions. I traced its request and result fields separately.
+- The initial scan inventoried 25,138 property occurrences including ordinary object literals, spread members and nested objects. The second pass added 1,362 inferred Zod output members and recorded 34,635 read sites. It matched property symbols and their roots, contextual types, destructuring, literal indexing and presence checks. It visited 295 calls named select, 10 selectDistinct and 40 returning, including insert sources and two unrelated web methods. I grouped unmatched members by producer and checked consumers including SQL, logs, browser and library options, wire schemas, bot instructions and agent examples.
+- Limits: The installed TypeScript 7.1.2 package lacked createProgram. The 5.9.3 run reported 37 diagnostics involving newer typed-array APIs, navigation and Extension bindings/imports. The syntax inventory includes those files. Symbol resolution there is partial. Shared structural types, generics, dynamic keys and indirectly returned objects can merge or lose uses. I did not establish a separate end-to-end proof for every such occurrence. I did not run product code or contact a live client. I followed the generic selects at src/core/kernel/database.ts:29,35 to their Export and Restore callers. No recommendation to remove a column follows from these projection findings.
+

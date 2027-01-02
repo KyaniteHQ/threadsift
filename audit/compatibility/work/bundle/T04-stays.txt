@@ -1,0 +1,45 @@
+### R1-T04-2 The rule that refuses a Reddit share link as the target of a Short link in a Restore
+- Verdict: stays
+- Merged from: Q6-19
+- What it is, and which older thing it serves: `ALIAS_RULE` refuses a row of `item_aliases` whose stored address is itself a Reddit share link (`/r/<name>/s/<id>`). Builds before d912940c could meet such rows and read past them (`aliasAnswers`). d912940c (2026-12-28, #1400) removed that reading and added this refusal.
+- Places: `src/features/backup/core/restore-rules.ts:70-74` (`ALIAS_RULE`), `src/features/backup/core/backup-tables.ts:15,29`, `test/restore-row-rules.test.ts:232-241`: keep all.
+- Proof: it only refuses. There is no message or conversion for an old form. Today's build never writes such a row: `opened` ends in `unsaved` while the address still needs resolving (`src/features/paste/core/open-link.ts:144-148`).
+- What you tried to remove it: nothing else refuses the row, and it would do harm. When the owner pastes the Short link again, `saveItem` takes the stored address and queues a fetch of it (`src/features/paste/core/save-link.ts:260-274`). `parseLink` calls a share link an ordinary web page (`source: "other"`, run here), so `readerOf` would give the Reddit Item to the web page reader instead of the Reddit reader. So an altered or damaged Export would leave a Short link that never refreshes its Item properly.
+- Must keep working, and how to check it: `test/restore-row-rules.test.ts` ("refuses a Short-link alias that ends at another link to resolve").
+- Step first: none
+- Rough lines that go: 0
+
+### R1-T04-3 Two pointers to the earlier roadmap
+- Verdict: stays
+- Merged from: Q13-19, Q9-30
+- What it is, and which older thing it serves: `roadmap.md:3` names the command that shows the longer roadmap of 24 December 2026, and `roadmap.md:83` says that the safety checks are "items 25 to 31 of the earlier roadmap". They point to an older document, not to an older build, its data or its clients.
+- Places: `roadmap.md:3` and `roadmap.md:83`: keep both.
+- Proof: the command works; commit 45209431 is part of the history of `main`. Its items 25 to 31 are the same hosted-product work and say much more than the one sentence at `:83`, for example the measured cost for 100 Instances, which personal fields need a purpose and a deletion, and the order of the paid pilot. That work is not built, so the details are still of use. Brought in by 6a92d1f5 (2026-12-24, #1152).
+- What you tried to remove it: no tool, test or other doc reads the two pointers, so nothing breaks without them. But whoever writes those items would lose the way to the full criteria. They can go with the "Hosted product" section, or once its items hold their own criteria.
+- Must keep working, and how to check it: `git show 45209431:roadmap.md` prints the file.
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T04-1 The triggers that count a saved Provider
+- Verdict: stays
+- Merged from: H02-13
+- What it is, and which older thing it serves: `settings_revision_insert` and `settings_revision_update` raise the AI settings revision when a Provider is saved. The finder wants the code to raise it instead. Part of the reason for the trigger form was old: the message of cdca9772 (2026-11-08, #146) says that it counts through triggers "so writers that predate it move it". The counting itself serves today's build.
+- Places (nothing to do):
+  - `migrations/0000_library.sql:1459-1465` and `migrations/0002_one_digest.sql:85-91` (both triggers): these files go with T01-1, and the new baseline takes both triggers over
+  - `src/features/ai/core/provider-row.ts:49` (`chosenProviderWrite`), `src/features/ai/core/ai-settings-revision.ts:13` (`settingsAsLoaded`) and `:37` (`languageSet`)
+  - `tools/checks/writes/derived-rows.ts:165` (`KEPT_BY_TRIGGERS`), `test/library-change-triggers.test.ts:19`
+- Proof: they have a concrete current case. An AI answer that was asked for before the owner saved another Provider is checked against the revision (`src/features/ai/core/ai-tasks.ts:72`). I removed both triggers in the copy and ran 12 test files. Two tests failed: `test/provider-change-reopens.test.ts` ("asks the new Provider when the refusal of the old login arrives after the save": the new Digest never came) and `test/grok-bot-provider-save.test.ts` (the revision did not rise).
+- What you tried to remove it: the finder's replacement works. I added a second write that raises the revision beside both calls of `chosenProviderWrite` (`src/features/ai/core/ai-settings.ts:86`, `src/features/ai/core/bot-provider.ts:48`). The typecheck, `check:writes` and the five test files on the Provider, the Grok Bot and the triggers then passed. But it only swaps one way of counting for another. About 8 lines of SQL go and about 5 lines of code come. No state, stored form, field or branch goes away. A later third place that saves a Provider would have to remember the count, which the triggers do by themselves.
+- Must keep working, and how to check it: `node_modules/.bin/vitest run test/provider-change-reopens.test.ts test/grok-bot-provider-save.test.ts`. They fail when the new baseline forgets one of these triggers.
+- Step first: none
+- Goes before or with: if the owner prefers the count in code anyway, the new baseline (T01-1) is the moment for it. `settings_revision_delete` still goes, see T04-1.
+- Rough lines that go: 0
+
+### R7-T04-2 Empty context in the sent-task fixture
+- Verdict: stays. Merged from: Y15-5. Class C, tidying only.
+- `test/bot-kinds-fixtures.ts:75` (`sentTask`): `context` is nullable in the row that `test/bot-task-rows.ts:18` reads, so an assertion would have to replace the default.
+
+### R7-T04-3 Ended tasks without an answer time in the step test
+- Verdict: stays. Merged from: Y20-14. Class C, tidying only.
+- `test/bot-task-steps.test.ts:24` checks that `stepOf` starts anew for a task that is done; `stateOf` does not read `answeredAt` there. A more realistic fixture adds a value and removes nothing.
+

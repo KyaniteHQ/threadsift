@@ -1,0 +1,134 @@
+# Y30
+
+### Y30-1 `items.reading_progress` and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: The column of the removed "reading progress" feature (0511eadb, replaced by `opened`). It is always null and stays only because rebuilding `items` in a migration was judged unsafe.
+- Places: in the share `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries) and `:160` (`declared` filter), which fall away completely. Chain: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `docs/architecture/database-and-search.md:38`
+- Proof: The test itself says "no code writes the column and no Export holds it". A search of `src`, `web` and `bot` finds only the schema, the backup `leftOut` list and the trigger's column list. `migrations/0002_one_digest.sql:210-212` sets every value to null. With the column null, `items_read_at_end_check` is always true.
+- Needs a step first: his database must have run migration 0002 (it turns old progress into `read_to_end`); the column then goes with the new single baseline and the one-time conversion of his data.
+
+### Y30-2 "reddit" in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: The CHECK still allows comments of Reddit Items, which an earlier build stored. `threads` already allows only X.
+- Places: in the share `test/restore-row-rules.test.ts:40`, which tests only `["x", UNKNOWN]` for `thread_comments`, while `:39` tests `reddit` for `threads`. Chain: `src/core/schema/thread-tables.ts:63`, `docs/architecture/database-and-search.md:38`. Leads for a later step, conditions that are then always true: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`
+- Proof: `database-and-search.md:38` says the CHECK "still names Reddit" only because the table is not rebuilt. The column's own type is `THREAD_SOURCES`, whose only value the sister CHECK `threads_source_check` (`thread-tables.ts:32`) uses. Afterwards the narrowed CHECK and the Restore rule refuse `reddit`. Add `reddit` to the test row at `:40`.
+- Needs a step first: no `thread_comments` row with source `reddit` may remain in his data; goes with the new baseline.
+
+### Y30-3 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: They were direct dependencies only so that the old Wrangler/esbuild Worker build could alias them to their Node files. That build is gone.
+- Places: `package.json:36`, `package.json:51`, `pnpm-lock.yaml` (root importer), `docs/architecture/fetchers.md:21` (sentence about the Worker build)
+- Proof: No file of the repository imports either one. 2effa494 added them with the alias, and the docs then said "resolves an alias from the project root, so both packages are direct dependencies". 3e2dc7b1 (Cloudflare Vite plugin) deleted the last alias; `vite.config.ts` and `vite.web.config.ts` hold none. `defuddle@0.19.13` brings `turndown` as its own optional dependency and `turndown` brings `domino` (`pnpm-lock.yaml:6052-6059,7638-7640`), and the `Containerfile` does not install without optional packages. So the article reader keeps both.
+- Needs a step first: none. I read this from the configuration and lockfile and ran no Worker build, so after the removal read one article on the built Worker.
+
+### Y30-4 Chrome sign-in with the service-account key
+- Kind: removal
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store, for a repository where the Google sign-in step is not set up. The docs call it "only a fallback".
+- Places: in the share `.github/workflows/extension-stores.yml:69-70` and the condition at `:53`. Chain: `.github/workflows/release.yml:339,357-358`, `tools/extension-store-access.ts:23-24,28-30,62-77` (`ChromeSignIn` kind `key`, `GoogleTokenSchema` and the JWT for it), `tools/extension-stores.ts:107-111` (`unusedChrome`), `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: When `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, the step `google` either gives a token, which `ChromeSignInSchema` takes first, or fails and ends the job. So the key is never read. The docs record that the submission of 0.9.1 on 2026-12-27 used the token, so the variable is set. The workflow runs only in this repository (`extension-stores.yml:17`).
+- Needs a step first: confirm that the environment `extension-stores` has `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL`, then delete the two `CHROME_SERVICE_ACCOUNT_*` key secrets and the key in Google Cloud.
+
+### Y30-5 `unstorable` file keys in the file plan of an Item
+- Kind: removal
+- What / which older thing it serves: Stored keys whose file name is longer than the file store takes. 657457de narrowed the allowed name from 255 to 225 bytes; this branch quietly leaves out a row that still names a longer one.
+- Places: `src/features/item-note/core/item-files.ts:102-104` and the `unstorable(key, "image")` part of `:111`, with the imports at `:4-5` as far as they become unused. Same case in `src/features/backup/core/export-items.ts:199` (`parseFileKey(key) === null`)
+- Proof: Today's keys are `post-<job>-<n>.md` and `img-<job>-<n>-<n>.<ext>`, far below 225 bytes. The only other writer is a Restore of an altered zip. There `restorable()` (`restore-file-window.ts:44`) treats such a key as missing, and `namedFilesMissing` (`src/features/item/core/item-rows.ts:30-43`) sets the reference to null before the Restore is done; `test/missing-text-fixtures.ts` checks this. The library is held until then. So no Export can meet such a row. Keep the checks in Restore. Afterwards `ownedBy` (`item-files.ts:59-61`) is false for such a key and the plan answers `missing`.
+- Needs a step first: none expected; to be sure, look for `items.post_text_key` or `media.file_key` with a file name over 225 bytes in his database.
+
+### Y30-6 Restore checks the release again after its first phase
+- Kind: removal
+- What / which older thing it serves: A Restore that one build started and a newer build continues after an update in between.
+- Places: in the share `test/restore-steps.test.ts:99-108` (whole test), and in `:85-97` the words "and after an update" with the inserted row at `:90`. Chain: `src/features/backup/core/restore-check-unit.ts:106-121` (`verifiedRelease`, the refused branch), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), the migration that `src/features/backup/core/restore-job.ts:46-60` reads for every unit, `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit")
+- Proof: The phase `check` (`checkUnit`) already compares the migration and the columns of the zip with the running build. The zip is frozen at Start, and only an update changes the migration or `BACKUP_TABLES`. With one build the second answer is always the first one. The check at the start stays and refuses a zip of another release. Later phases still need the opened `release` (directory and manifest), only not the comparison.
+- What fails without it: after an update in the middle, the new build writes the rest of an old zip into the new tables.
+- Needs a step first: finish or cancel every Restore before an update.
+
+### Y30-7 A new Daily copy at once after an update of the database
+- Kind: removal, my choice
+- What / which older thing it serves: No particular version: the hash `copy_layout` makes every future change of the schema bring a new copy, because the new build cannot restore the earlier ones.
+- Places: in the share `web/src/settings/daily-copy-text.ts:14` ("and after an update that changes the database"). Chain: `src/features/backup/core/daily-copy-rules.ts:16-18,35`, `src/features/backup/core/daily-copy.ts:75`, `src/features/backup/core/export-format.ts:137-141` (`buildLayout`), `test/daily-copy.test.ts:85,97`, `test/daily-copy-races.test.ts:187`, `docs/architecture/export-backup-and-restore.md:26`
+- Proof: With one build the hash never changes, so the comparison with it is always true for a copy of this library. He loses: for up to a day after an update the bucket holds no copy that the running build can restore.
+- Keep: the start of a Restore empties `copy_layout` (`src/core/export-runs/export-state.ts:115`) so that copies of the library before do not count (`daily-copy-status.ts:44`). That is current behaviour and needs a plain mark instead of the hash.
+- Needs a step first: none
+
+### Y30-8 `import` of the batch call, with `GET /api/imports/{name}` and the table `imports`
+- Kind: unsure
+- What / which older thing it serves: A named cursor on the Instance. Since a6bbff8a the bot keeps its place in the bookmark window instead, and its changelog says Import all "stores no second cursor".
+- Places: in the share `src/features/paste/http/batch-routes.ts:12-13,41,46,54,62,71,75,92`. Chain: `src/core/contract/import-contract.ts:5-7,11-38`, `src/core/contract/batch-wire.ts:17,21,35`, `src/features/paste/http/import-route.ts`, `src/features/paste/core/import-cursor.ts`, `src/core/schema/import-tables.ts:7`, `src/features/backup/core/backup-tables.ts:151`, `test/restore-row-rules.test.ts:85`
+- Proof: No part of today's build sends `import` or reads `/api/imports/{name}`: `bot/scripts/threadsift.sh:35-37` uses only the window and the batch, and the web app and the Extension use neither. The agent skill shows the batch without it (`skills/threadsift-api/SKILL.md:52`), and the read address is not under `/api/v1`. Against a removal: the description of `POST /api/v1/items/batch` offers it to every agent, and fc8e5564 kept it there. Unsure whether the owner wants it as a feature for agents.
+- Needs a step first: check that no script of his own sends `import`. Exports made before the removal no longer restore.
+
+### Y30-9 The word "marker" for the bookmark window
+- Kind: removal
+- What / which older thing it serves: Words from the time when the bot's place was one marker. Today it is a window of pages.
+- Places: `src/features/paste/http/bookmark-window-route.ts:71` ("Another run replaced the bookmark marker"). Same word: `src/core/contract/import-contract.ts:9` (`x-bookmarks-marker`, also the address of the window), `bot/scripts/threadsift.sh:35-36,186,903`, `bot/skills/threadsift/SKILL.md:154`
+- Proof: The same route describes the 409 as "Another run replaced the window" (`:52`), and the bot turns every 409 into `closed` (`threadsift.sh:62`) without reading the text. So the error text can change alone.
+- Needs a step first: none for the text. A new address needs the Bot updated together with the Instance.
+
+### Y30-10 Script `build:extension`
+- Kind: unsure
+- What / which older thing it serves: A script from b5899d57 that builds the Extension for both browsers.
+- Places: `package.json:13`
+- Proof: No workflow, tool, doc or `devenv.nix` names it; the packaging goes through `package:extension` (`tools/extension-package.ts`). He may still run it by hand.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/item-cursor.ts:31-33`: the cursor without a word in front is the current form of "saved-newest", which `formatCursor` writes.
+- `src/core/schema/threadsift-bot-tables.ts:15-18` (`version`, `skillVersion`, `refused`): the current update path of the bot and its state in Settings. The default of `auto_install` is used when `createBotToken` makes the row.
+- `src/features/ai/core/bot-task-start.ts:44-47` (`release-wake`): the normal way to tell the bot about a new release; roadmap item 3 plans its replacement.
+- `src/features/ai/http/ai-task-routes.ts:26-29,70-71` (`unsupported-task`): refuses a task that the bot sends to the wrong route, such as an X link task.
+- `src/features/backup/core/restore-start.ts:29-34,92-123`: a paused Restore that is resumed, superseded or cancelled in another tab is a state of today's build.
+- `src/features/item-note/core/item-files.ts:106-108,113-115`: refuses a file that belongs to another Item.
+- `src/features/x/core/x-api-spend.ts:45` (`micros > 0`): a reservation that is settled at no cost leaves a row with 0.
+- `src/core/contract/open-work.ts`: optional fields of an Export, written today for Items with open jobs or a captured page.
+- `test/note-conflict.test.ts`: old revisions come from a second tab of the same build.
+- `package.json:14` (`--force`): `cf deploy` otherwise stops in CI after a change in the dashboard.
+- `package.json:83` (`typescript` beside `tsrs`): `wxt` resolves with it in the lockfile.
+- `.github/workflows/extension-stores.yml:35`: no stable tag exists yet, so the daily run has nothing to compare.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/session-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/http/web-headers.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-spend.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/bookmark-window-route.ts: read
+- ~/.cache/threadsift-compat/src/test/search-chunks.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-dismissal.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-bookmark-sync-harness.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/GithubSection.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/notes.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/vitest.config.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-writes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/nothing.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/early-reads.ts: read
+- ~/.cache/threadsift-compat/src/tools/system-css.ts: read
+- ~/.cache/threadsift-compat/src/test/note-conflict.test.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-2.svg: read
+- ~/.cache/threadsift-compat/src/smoke/backup-screen.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/paste.css: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-start.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/ai-task-routes.ts: read
+- ~/.cache/threadsift-compat/src/test/sign-out-all.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/threadsift-bot-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupToken.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/item-files.ts: read
+- ~/.cache/threadsift-compat/src/package.json: read
+- ~/.cache/threadsift-compat/src/test/restore-row-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-steps.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/HelpTip.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/github-api.ts: read
+- ~/.cache/threadsift-compat/src/.github/workflows/extension-stores.yml: read
+- ~/.cache/threadsift-compat/src/web/src/reader/PostTextComponents.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-cursor.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/batch-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/open-work.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-steps.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-prepare.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/open-item-route.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-attended-row.ts: read
+- ~/.cache/threadsift-compat/src/test/token-list.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-start.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/catalog-key.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/capture.ts: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/info.ts: read
+- ~/.cache/threadsift-compat/src/test/supplied-digest-fixtures.ts: read

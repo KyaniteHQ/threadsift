@@ -1,0 +1,135 @@
+### V20-1 Null bookmark batch
+- Kind: removal
+- Drop the null alternative in the final stale check.
+- Places: src/features/paste/core/bookmark-window.ts:47–53 saveBookmarkWindow
+- Proof: No condition is passed to heldBatch, so only the Restore guard runs (src/core/library-hold/restore-hold.ts:53–61,75–77). Only a write guard failure maps to null (src/core/kernel/guards.ts:97–99, src/core/schema/guard-tables.ts:8–13). A concurrent marker save returns zero rows and Restore returns CLOSED. Keep both outcomes and the revision.
+- Needs a step first: none
+
+### V20-2 Empty alt when a photo exists
+- Kind: removal
+- Remove the empty-string substitution for null imageAlt after a non-null imageKey.
+- Places: src/core/contract/item-image.ts:9–15 ImageColumns, itemImageOf
+- Proof: Both projections use the same stored-photo predicate in one statement (src/features/item/core/media-reads.ts:10–15, src/features/item/core/item-view-columns.ts:32, src/features/item/core/highlights-page.ts:145,161). Every matching row has non-null alt (src/core/schema/media-tables.ts:25). A real empty string survives. Keep null for absent photos and express or assert the paired invariant.
+- Needs a step first: none
+
+### V20-3 Token save advertises refusals it cannot produce
+- Kind: removal
+- Narrow the save-only refusal to secret-missing. Drop its always-null status.
+- Places: src/core/contract/x-api-contract.ts:163–178 XApiRefusedSchema, XApiSaveResponseSchema
+- Proof: saveXApiToken never calls X and returns only settings or secret-missing (src/features/x/core/x-api-token.ts:123–142). The form uses only kind (web/src/settings/use-x-token-form.ts:71). Keep the documented reason (src/features/x/http/x-api-routes.ts:68) and broader Verify and check reasons.
+- Needs a step first: update the web parser with the server and reload settings tabs.
+
+### V20-4 Verify echoes the provider status
+- Kind: removal
+- Remove status from Verify's refusal body and the status argument of refusedXApi. Keep the internal transport status.
+- Places: src/core/contract/x-api-contract.ts:163–185 XApiVerifyResultSchema, refusedXApi
+- Proof: src/features/x/core/x-api-token.ts:208–214 forwards status, but web/src/settings/use-x-token-form.ts:126–129 uses only kind, reason and the successful balance. test-worker/built-worker.test.ts:22–25,165–172 checks the extra field. Preserve redirect and network checks at the transport boundary and the refusal assertions. src/features/x/core/x-api-usage.ts:62 logs the internal status.
+- Needs a step first: update both ends and reload settings tabs.
+
+### V20-5 Check results carry fields for other states
+- Kind: removal
+- Trim the wire object by state and trigger. Keep only state for never, add ids and looked for running manual checks, endedAt and reason for failures, and endedAt, ids, removed and refreshed for successes. Include slice on every scheduled run except never.
+- Places: src/features/x/core/x-check-view.ts:10–33 NEVER, runViewOf and src/core/contract/x-api-contract.ts:119–134 XCheckRunViewSchema
+- Proof: web/src/settings/XCheckPanel.tsx:20–42,115–116 identifies the trigger. web/src/settings/x-check-line.ts:21–25,37–55,64–74 discards the other values, including the slice computed before returning null for never. web/src/base/setting-exceptions.ts:33 and web/src/settings/use-x-settings.ts:65 need failure information and running state. The database ties reason and end time to state (src/core/schema/x-api-tables.ts:118–123). Keep stored progress and accounting.
+- Needs a step first: change parser and consumers together and reload open tabs.
+
+### V20-6 Release-only sample Digest
+- Kind: removal, my choice
+- The wake suite preserves a synthetic Digest sent to prompt an older bot to update. Removing it loses proactive updates for idle bots.
+- Places: test/bot-release-wake.test.ts:23–130 including concurrency, retry, reset, current-version and hash cases
+- Proof: src/features/ai/core/bot-release-wake.ts:48–67 requires a reported number below the expected one before checking the manifest or sending the sample. Commit 33db13e8 introduced this general wake. Ordinary tasks and bookmark runs still prompt checks (bot/README.md:19). Keep publication integrity checks and actual Verify tasks.
+- Needs a step first: finish or expire outstanding release wakes, update the owner's bot and verify its report before retiring wake state.
+
+### V20-7 Bot version skew and automatic upgrade controls
+- Kind: removal, my choice
+- The autoInstall preference, older skill and refused release reports, waits, ahead, skill-waits and refused states and their explanations coordinate different releases. Removing them loses automatic upgrades, staged upgrade tracking and mismatch notices.
+- Places: src/core/contract/bot-install-contract.ts:33–36,43,48,55–58,65 and web/src/settings/bot-update-text.ts:8–13,16–29,35–47
+- Proof: src/features/ai/core/bot-install.ts:34–46 reaches these states only for unequal releases or skills. bot/scripts/threadsift.sh:850–879 skips a matching automatic run, can repair incomplete files on explicit update and never records same-release refusal there. Keep current/unreported reporting, authenticated setup, explicit repair, hash validation and downgrade refusal. Commit d64a5542 introduced the general update workflow.
+- Needs a step first: update all Instances, bot files, live skill and routines together, settle pending updates and confirm matching reports. Future changes require coordinated installation.
+
+### V20-8 Second abort before posting
+- Kind: removal
+- Drop the duplicate interruption branch at entry to read.
+- Places: src/targets/node/page-reader.ts:80–86,112 PageThreads.ask and read
+- Proof: The sole caller has checked this same signal after acquiring the slot. Only synchronous worker selection or creation intervenes (lines 41–60), with no deadline callback or call to stop. Keep the post-acquire check, abort listener and post-await check for real races.
+- Needs a step first: none
+
+### V20-9 Random suffix fallback
+- Kind: removal
+- The default zero in the operation id generator cannot be selected.
+- Places: web/src/look/look-storage.ts:84 choiceAfter
+- Proof: getRandomValues fills a newly allocated one-element Uint32Array or throws. Zero is itself a valid generated value. Neither case supplies undefined.
+- Needs a step first: none
+
+### V20-10 Missing exported column treated as null in comparison
+- Kind: removal
+- Drop the null substitution for an absent compared column.
+- Places: test/exported-rows.ts:68 differencesIn
+- Proof: test/exported-tables.test.ts:97–120 already requires every exported column to exist, excluding leftOut from comparison. recordOf writes actual null for ordinary columns (src/features/backup/core/export-record-line.ts:48–56). The optional extra work fields are outside the stored row keys (src/features/backup/core/backup-item-table.ts:31–32). Keep the deletion arrays.
+- Needs a step first: none
+
+### V20-11 Script parser defaults for mandatory captures
+- Kind: removal
+- The empty-object, empty-string and optional access fallbacks for mandatory named matches and the first split component cannot fire.
+- Places: test/bot-script-commands.ts:99–110,119–134,172–176 labelsIn, routesIn, commandsIn
+- Proof: Every regex declares named groups, and indent, of, at, names, name, method, template and credential participate in every corresponding match. Splitting on a nonempty string without a limit always gives a first component. Keep the optional before capture and coverage assertions. Use checked extraction where TypeScript needs narrowing.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/access/http/look-routes.ts:28 and src/features/access/core/instance-look.ts:23 can seed a missing choice today. web/src/look/use-settings.ts:121–123 caches independently of the queue. A failed pending write followed by successful caching and reload can reach web/src/look/look-queue.ts:193–200. Conflict avoidance protects another browser.
+- web/src/look/look-storage.ts:16,88–102 tracks current pending choices. Commit d912940c already removed the different pending-look prefix.
+- test/cloudflare-config.test.ts:64–76 exercises supported custom database and bucket names on deploy (docs/guides/self-hosting.md:234, b51bfc0e), including isolation of the live demo.
+- test/bot-script-commands.ts:71,92 uses bot-v15 as a syntactically valid example tag. The script parses tags generically (bot/scripts/threadsift.sh:20,428,478). No v15 protocol is exercised.
+- test/bot-script-commands.ts:79–83 exercises the private intake route via task-answer as required by bot/scripts/threadsift.sh:456,555.
+- test/x-verifications.test.ts:82–125 covers same-build replacement, corrupt thread refusal and recovery without a damaged Digest.
+- src/features/x/core/x-passage.ts:67 handles empty author parts recorded even without a separator (src/features/x/core/x-author-thread.ts:134–146).
+- src/core/contract/x-api-contract.ts:72,102 protects concurrent settings edits and partitions today's checks by age (src/features/x/core/x-check-slice.ts:12).
+- web/src/settings/TokenRow.tsx:248–251 reports unreadable token rights (src/features/access/core/tokens.ts:46). The owner can still revoke a corrupt token.
+- src/core/contract/restore-check-contract.ts:14 counts open work against the current manifest (src/features/backup/core/restore-check-scan.ts:251).
+- tools/git-hooks/install-hooks.sh:8–26 recognizes this installer's links so a changed Nix store target can replace them without overwriting someone else's hook.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/bookmark-window.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-plan.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-usage.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-view.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-passage.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-settings.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-thread.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/http/x-routes.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/page-reader.ts
+- read ~/.cache/threadsift-compat/src/test/ai-task-read-http.ts
+- read ~/.cache/threadsift-compat/src/test/bot-release-wake.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-script-commands.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-answer.test.ts
+- read ~/.cache/threadsift-compat/src/test/cloudflare-config.test.ts
+- read ~/.cache/threadsift-compat/src/test/demo-jobs.test.ts
+- read ~/.cache/threadsift-compat/src/test/exported-rows.ts
+- read ~/.cache/threadsift-compat/src/test/fetch-job-fixture.ts
+- read ~/.cache/threadsift-compat/src/test/file-store-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/missing-text-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/planted-row.ts
+- read ~/.cache/threadsift-compat/src/test/restore-file-cleanup.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-generation-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/restore-image-objects.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-temporary-parts.test.ts
+- read ~/.cache/threadsift-compat/src/test/route-state.test.ts
+- read ~/.cache/threadsift-compat/src/test/session-unreachable.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-verifications.test.ts
+- read ~/.cache/threadsift-compat/src/tools/git-hooks/install-hooks.sh
+- read ~/.cache/threadsift-compat/src/web/src/look/look-storage.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/XPostByline.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/bot-update-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/use-login.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/TokenRow.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/XCheckPanel.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/LookChoices.tsx
+- read ~/.cache/threadsift-compat/src/web/src/access/ConfiguredResetForm.tsx
+- read ~/.cache/threadsift-compat/src/web/src/base/float.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/Tooltip.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/bot-install-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-image.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/restore-check-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-api-contract.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/instance-look.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/http/look-routes.ts

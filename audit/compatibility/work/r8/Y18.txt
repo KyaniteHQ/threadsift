@@ -1,0 +1,154 @@
+### Y18-1 Separate passkey migration
+- Kind: removal
+- Fold the two tables and unique index into the single baseline. Retire only the separate migration and its journal and snapshot entries.
+- Places: migrations/0003_passkeys.sql:1,11,12
+- Proof: 94d0bedd added only DDL. Credential lookup, counter checks and replay prevention use these objects today (src/features/access/core/passkeys.ts:24,104,161,190).
+- Needs a step first: Obtain owner approval, stop writers, finish or cancel open Exports and Restores, and convert each actual database and ledger once. Preserve credentials, counters, sequences and spent challenges outside the library Export. Verify a fresh Export restores before retiring the previous copy (roadmap.md:7).
+
+### Y18-2 Language added to an already seeded database
+- Kind: removal
+- Retire the SQL default and custom type embedding a CHECK in the added column. Keep the two-letter CHECK, ReadingLanguage type and initial English setting.
+- Places: src/core/schema/ai-settings-tables.ts:46-48,55
+- Proof: migrations/0000_library.sql:1612 seeds only id and revision. migrations/0002_one_digest.sql:93 adds language with a default for that row (71e9f1fc). A single CREATE TABLE can use ordinary text and a table CHECK. The app updates the singleton explicitly at src/features/ai/core/ai-settings-revision.ts:38-40.
+- Needs a step first: Preserve existing languages and revisions during approved conversion. Seed new rows explicitly with 'en', including test/restore-worker-fixtures.ts:26.
+
+### Y18-3 Export manifest that does not fit
+- Kind: removal
+- Remove the pause outcome of quiet and the boolean test on taking the manifest.
+- Places: src/features/backup/core/export-changes.ts:52-54,72-79
+- Proof: advanced requires untouched(), meaning zero bytes and calls. spend changes only calls. Neither query adds bytes. take refuses only when used is nonzero (src/features/backup/core/export-change-slice.ts:120-136). Even an oversized first file succeeds. Keep the capacity check for ordinary files and the actual manifest append.
+- Needs a step first: none
+
+### Y18-4 Rebuilding the change list for the manifest
+- Kind: removal
+- Drop the extra records() flush and settled copy inside quiet. Pass the current changes to the manifest and return them directly.
+- Places: src/features/backup/core/export-changes.ts:46,49,53,109-121
+- Proof: Each writer starts with tally.changes.records and no pending lines (src/features/backup/core/export-change-slice.ts:113-118,149-158). The untouched guard at line 72 excludes any record read or write, including a pass that just completed. Keep records() at line 121 to flush pending lines on ordinary pauses.
+- Needs a step first: none
+
+### Y18-5 Empty result fallback after SQL coalesce
+- Kind: removal
+- Remove the second fallback to from in lastChange.
+- Places: src/features/backup/core/export-changes.ts:32-38
+- Proof: MAX without GROUP BY yields one row even if the WHERE selects nothing. COALESCE already returns the non-null lower bound then. A rejected query throws before the fallback.
+- Needs a step first: none
+
+### Y18-6 Obsolete AI network port in lint guidance
+- Kind: removal
+- Remove the suggestion to use ports.ai.request from CORE_FETCH.
+- Places: oxlint.config.ts:16-20
+- Proof: 6a584e54 removed request from AiRuntime (src/core/kernel/ai-runtime.ts:38-42). The current bot posts through the network port (src/features/ai/core/grok-bot-post.ts:59). Keep the restriction on direct fetch.
+- Needs a step first: none
+
+### Y18-7 Unused bundler comment exemptions
+- Kind: removal
+- Remove the inline comment exceptions for @vite-ignore, PURE and NO_SIDE_EFFECTS in both annotation spellings.
+- Places: oxlint.config.ts:82-85
+- Proof: The tracked JS and TS sources have no such directives outside this configuration. The PURE occurrences in patches/drizzle-orm@0.45.4.patch:8,10,70,352,404 are patch text outside the rule. The exceptions date to fd7ca2b5. Keep no-inline-comments itself.
+- Needs a step first: none
+
+### Y18-8 Null Highlight list entry
+- Kind: removal
+- Narrow removeAndRefocus to Element and remove both null-entry alternatives.
+- Places: web/src/reader/remove-and-refocus.ts:11,14-15
+- Proof: The sole call captures closest("li") and returns on null before scheduling removal (web/src/reader/HighlightList.tsx:30-32,46). Detachment cannot turn the captured object into null. Keep the neighbour connectivity check and title fallback for the last entry.
+- Needs a step first: none
+
+### Y18-9 Missing command marker in fixed sign-in text
+- Kind: removal
+- Drop the two empty-string defaults in signedOutParts.
+- Places: web/src/settings/ai-text.ts:132-134,143-145,153
+- Proof: Both literal messages have exactly one {command}. split always returns two strings here, even with no text on one side. The two providers exhaust CliProviderSchema (src/core/contract/provider-families.ts:37). Keep command substitution and both display forms.
+- Needs a step first: none
+
+### Y18-10 Missing data-target after matching the attribute
+- Kind: removal
+- Remove the empty-string substitute for a missing dataset target in draftOf.
+- Places: web/src/reader/highlight-draft.ts:14-17,40-46
+- Proof: BODY_SELECTOR requires .md[data-target] (web/src/reader/highlight-target.ts:6). Both endpoints must match the same body synchronously. An empty attribute already yields a string. Keep targetOfKey validation for invalid values.
+- Needs a step first: none
+
+### Y18-11 GitHub refusal status detail
+- Kind: unsure
+- The settings response sends the exact upstream status, including 401 for wrong-token. The app only needs to distinguish an HTTP error from an unreadable answer for github-error.
+- Places: src/features/github/core/github-token.ts:86-90
+- Proof: web/src/settings/github-text.ts:63-76 ignores status for wrong-token and tests only for null for github-error. test/github-answers.test.ts:239-240 pins 401 and src/features/github/http/github-routes.ts:69-70 documents upstream 401 inside a 200. I could not establish whether the numeric detail is itself intended for owner diagnostics over HTTP.
+- Needs a step first: Confirm the diagnostic contract. Preserve the two error messages and outer HTTP 200.
+
+### Y18-12 Optional device injection in the passkey fixture
+- Kind: removal
+- Remove the unused caller-supplied device alternative of added and create the device locally.
+- Places: test/passkeys.test.ts:73-76
+- Proof: All nine calls at lines 111,129,141,148,170,212,233,278,295 omit the argument. Tests needing a specific device use add directly. Keep that lower-level helper.
+- Needs a step first: none
+
+### Y18-13 Synthetic search fixture ids
+- Kind: removal
+- Remove the zero-id fallbacks for thread and note in setup.
+- Places: test/search.test.ts:83,85
+- Proof: The note is in LIBRARY at line 35 and its id is set in the awaited loop at lines 74-76. The thread id is set immediately before use. Both helpers return ids or throw (test/reading-fixtures.ts:48, test/reader-thread-fixtures.ts:47). A missing lookup should fail setup.
+- Needs a step first: none
+
+### Y18-14 Empty Related Items fixture
+- Kind: removal
+- Drop the substitutes source and 0 for an absent newest neighbour.
+- Places: test/related-candidates.test.ts:59,75
+- Proof: Lines 28-45 create three named Items plus exactly twenty neighbours. test/library-fixtures.ts:158-168 appends one id per successful paste or rejects setup. No test shortens neighbours. Preserve both exclusion assertions.
+- Needs a step first: none
+
+### Y18-15 Textless paragraph in the selection fixture
+- Kind: removal
+- Remove the missing-node and empty-string substitutes when finding the phrase in the mock DOM.
+- Places: test/highlight-anchor.test.ts:160-167
+- Proof: The fixture creates five paragraphs with the same nonempty literal at line 67. Each first child is a text node. Missing text would mean the fixture failed before the selection, so assert that precondition. Keep the assertions that exercise real draft selection.
+- Needs a step first: none
+
+## Looked old but stays
+- test/passkeys.test.ts:107,185,210 covers current optional public origin, changed ports and device exclusion. A same-build owner can move an Instance.
+- src/targets/node/setup-code.ts:17-30 supplies unconfigured first setup and optional recovery for container installs (src/targets/node/ports.ts:43,67).
+- src/features/backup/core/export-changes.ts:76 uses the change sequence at Export start to skip retained changes from another run (src/core/export-runs/export-state.ts:54).
+- src/features/backup/http/restore-route-text.ts:41,66-71 describes current bookmark writes and stale requests for another Restore (src/features/paste/core/bookmark-window.ts:29, src/features/backup/core/restore-start.ts:97).
+- test/restore-run.test.ts:139-157 protects another tab's stale database identity and the id of a deleted Item across a current Restore.
+- web/src/base/module-unavailable.ts:7-15 handles a failed lazy import on a network outage even with identical builds (web/src/app/lazy-pages.tsx:14).
+- web/src/settings/ai-text.ts:15,51-52 covers undigested Items and a currently installed external CLI lacking a recommendation (src/targets/node/slotted-cli.ts:103).
+- src/core/schema/supplied-digest-tables.ts:10,18,21 keeps a replacement identity, Kept comment choices and one pending Digest per Item (src/core/digest-state/supplied-digest.ts:34,47-55,97, src/features/digest/core/digest-publish.ts:114).
+- web/src/reader/OfficialBox.tsx:23,39,63-64 needs origin checks and a silent state for unresponsive third-party embeds.
+- test/fetch-replaced-files.test.ts:11,32 exercises the current image and post key patterns (src/core/contract/file-keys.ts:69-80).
+- test/related-candidates.test.ts:66 can receive no search terms when function words exhaust the title and there are no Tags (src/features/related/core/related-candidates.ts:26).
+- design/system/icon.svg:2-3 provides both classes consumed by tools/build-icons.ts:85-92 for colouring and mask safety.
+
+## Files
+- read `~/.cache/threadsift-compat/src/test/passkeys.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/navigate-context.ts`
+- read `~/.cache/threadsift-compat/src/test/fetch-replaced-files.test.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/setup-code.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-changes.ts`
+- read `~/.cache/threadsift-compat/src/src/core/schema/ai-settings-tables.ts`
+- read `~/.cache/threadsift-compat/src/web/src/frame/SourceSign.tsx`
+- read `~/.cache/threadsift-compat/src/design/system/icon.svg`
+- read `~/.cache/threadsift-compat/src/src/features/github/core/github-token.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/remove-and-refocus.ts`
+- read `~/.cache/threadsift-compat/src/web/src/data/database-context.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/ai-text.ts`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/article.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/keyed.ts`
+- read `~/.cache/threadsift-compat/src/test/search.test.ts`
+- read `~/.cache/threadsift-compat/src/test/highlight-anchor.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/check-screens.ts`
+- read `~/.cache/threadsift-compat/src/web/src/kit/use-arrival-focus.ts`
+- read `~/.cache/threadsift-compat/src/devenv.nix`
+- read `~/.cache/threadsift-compat/src/test/supplied-thread-race.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/module-unavailable.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/http/restore-route-text.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/x-quote-lines.ts`
+- read `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/SKILL.md`
+- read `~/.cache/threadsift-compat/src/test/related-candidates.test.ts`
+- read `~/.cache/threadsift-compat/src/oxlint.config.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-run.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/OfficialBox.tsx`
+- read `~/.cache/threadsift-compat/src/src/features/digest/core/digest-writes.ts`
+- read `~/.cache/threadsift-compat/src/src/core/schema/supplied-digest-tables.ts`
+- read `~/.cache/threadsift-compat/src/tools/build-icons.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/highlight-draft.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/caller.ts`
+- read `~/.cache/threadsift-compat/src/migrations/0003_passkeys.sql`

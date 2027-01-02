@@ -1,0 +1,135 @@
+# P16
+
+### P16-1 Lookup of Items stored under older spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Every save, batch, Extension page save, budget check and `url=` filter also searches `items` for rows whose `normalized_url` is not today's canonical form (`m.youtube.com/watch`, extra query keys, `youtu.be`), then prefers "the lowest matching Item id". It serves rows saved before commit 72853412 (#899), whose message says: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves ... existing duplicates."
+- Places: `src/core/kernel/link-naming.ts:22-106` (`held`, `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:108-123` (`addresses` in `namingOf` and `Naming`), `:140-148` (`firstStored`, `namedItem`); `src/core/contract/share-addresses.ts:67-83` (`storedAddressPaths`); callers `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/links-held.ts:28-49`, `src/features/paste/core/page-save.ts:68-73`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/batch-paste.ts:117`; tests `test/kernel-reads.test.ts:238-277` (whole `describe`), `test/item-list-order.test.ts:122-143` (the Item that an address names).
+- Proof: The only insert of a new key is `itemInsert` (`src/features/item/core/item-insert.ts:26-34`), and its `link` always comes from `parseLink` or from `storedLink`, which returns the `parseLink` form unless an older row exists. `parseLink` already maps every YouTube video form to `youtube.com/watch?v=<id>`, and it is idempotent: 600,000 random YouTube, Spotify, GitHub, X and Reddit addresses gave no case where a second pass changed the result. So on a library that started empty, a row can match only by its exact key, and two rows can never share one identity; the unique index on `normalized_url` is enough. The tests reach the code only by writing a non-canonical key with `storedItem`. Keep: `parseLink`, an exact key read, the aliases of short links (`aliasedItemsRead`, `kind: "alias"`) and the plain "is it held" answer of `heldRead`.
+- Needs a step first: in each real database, compare each `items.normalized_url` with `parseLink(...)` of itself. Rewrite a different one to the canonical form and join or delete duplicates that then collide (the same for `waiting_links.normalized_url`). Otherwise a new paste of that video makes a second Item. Take a new Export afterwards, because an earlier one brings the old keys back.
+
+### P16-2 Restore accepts a captured page whose Item has an older key
+- Kind: removal
+- What / which older thing it serves: The second half of `identity === key || identity === parseLink(key).normalizedUrl` accepts an exported `pending_page` whose Item key is an older spelling of the address (same rows as P16-1).
+- Places: `src/features/item/core/captured-page.ts:43` (`capturesItem`), used by `src/features/backup/core/restore-rules.ts:36`.
+- Proof: Today's keys equal their own `parseLink` form (see P16-1), so for them both halves are the same test. The halves differ only for a non-canonical key, which no current writer makes. Afterwards `identity === key` still refuses a page that belongs to another address.
+- Needs a step first: the key conversion of P16-1, then a new Export.
+
+### P16-3 Key points longer and more numerous than the rules allow
+- Kind: removal
+- What / which older thing it serves: `KeyPointsSchema` takes 12 points of 1,200 characters although a Digest holds at most 5 of 200. Commit 71e9f1fc (#1441) added the two `ACCEPTED_*` limits with the sentence "A caller that still sends a `summary` or longer lists is not refused", and the test calls it "a Digest that a caller wrote by the old rules".
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`), against `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX` in `src/core/contract/digest-text.ts:9,13`; test `test/library.test.ts:134-145`.
+- Proof: The one schema serves three readers. (1) Callers of the API: it advertises lengths whose excess `fittedPoints` (`src/features/digest/core/fitted-digest.ts:45-62`) silently drops, so a caller of today gains nothing from them. (2) Stored `digests.key_points`: today's build publishes only the output of `fittedDigest`. (3) Restore cells (`src/features/backup/core/restore-digest-cells.ts:27,36`): the same two sources. AI answers do not pass through it, because `ModelDigestSchema` has its own unlimited list, so the trimming in `fittedDigest` stays for models. With the real limits an over-long list from a caller gets the normal 400. Keep the empty list (a short post has no points).
+- Needs a step first: trim `digests.key_points` and `supplied_digests.key_points` in the real databases to 5 points of 200 characters. Migration 0002 left stored points as they were, and the Reader and Restore parse them with this schema. Update a bot or script that sends more. Take a new Export.
+
+### P16-4 Test of a caller that writes by the old rules
+- Kind: removal
+- What / which older thing it serves: The first half of this test sends `summary`, 12 points and a 201-character point to prove that an older caller is still served.
+- Places: `test/library.test.ts:134-145` (title and the `old-rules` link included).
+- Proof: No current schema has `summary`; its only use here is to show that a removed field is ignored. The second half (`:147-151`, Tags stay when the Digest is gone) is current behaviour and stays with an ordinary `DIGEST` as input. That the app trims a model's answer should stay tested through a model answer.
+- Needs a step first: none (goes with P16-3).
+
+### P16-5 "No such route" answer to a delete in the web app
+- Kind: removal
+- What / which older thing it serves: The web app reads a 404 on `POST /api/items/{id}/delete`, or an Instance that sends no clock header, as an Instance of another build that lacks the route, and shows "This page is from a different version of Threadsift".
+- Places: `web/src/store/library-deletions.ts:5,32-34` (`showOtherVersion`), `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115` (`Refusal`), `web/src/store/deletions.ts:64-68` and `:146`.
+- Proof: The route of this build never answers 404: a missing Item is 200 with `gone`, and the other answers are 400, 401, 403, 409 and 412 (`src/features/item/http/guarded-delete-route.ts:53-104`). `applyClock` puts `threadsift-now` on the API answers (`src/http/response-headers.ts:30-32`), and the signed-in session always has `signIn` (`src/core/contract/access-wire.ts:29`), while a visitor of the demo cannot delete, so the guard in `press` is true only against another build. Afterwards a 404 falls into `default` and becomes `refused`, whose message says that the delete failed. In `press` a null sign-in or clock can simply return false. `showOtherVersion` has another caller, `parsedBody` in `web/src/base/calls.ts:171`, which is outside this share.
+- Needs a step first: none; reload open tabs after an update.
+
+### P16-6 Browser entries under the Restore prefix in an unknown form are spared
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` checks the exact shape `<database>.<whole id>` and returns `undefined` for anything else, so that entering a library leaves entries of another build's shape alone. It is what remains of #857 (5165a806), which told the keys "in the forms it writes" from the older keys without a database.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-20`; `web/src/data/library-switch.ts:15-19` (`owner !== undefined`).
+- Proof: The only writer of the prefix is `writeFingerprint` through `keyOf` (`web/src/data/library-entries.ts:22-33`), with a database name and a numeric id, so every branch that returns `undefined` for a prefixed key is unreachable. Keys without the prefix still need to be skipped. What remains is: remove a key that has the prefix and does not start with `threadsift.restore.<database>.`.
+- Needs a step first: none. Any old entry in the owner's browser is removed by the simpler rule.
+
+### P16-7 Column checks written inline because a migration added the column later
+- Kind: removal
+- What / which older thing it serves: `attempt_supplied` has a `customType` whose SQL type text carries the constraint, because `ALTER TABLE ... ADD` can add a check only inside the column. Commit b18827cf added it that way: ``ALTER TABLE `jobs` ADD `attempt_supplied` integer constraint jobs_attempt_supplied_check check (...)``.
+- Places: `src/core/schema/job-tables.ts:5,30-33,60`. The same form outside this share: `src/core/schema/item-tables.ts:22-33`, `src/core/schema/export-tables.ts:20-23`, `src/core/schema/ai-settings-tables.ts:46`; check `src/core/schema/digest-tables.ts:17` apart, because that type also parses JSON.
+- Proof: `jobs` already has three table checks (`job-tables.ts:66-77`), and a plain `integer("attempt_supplied")` with a fourth `check()` enforces the same rule on a table that the baseline creates whole. Only the special form goes; the rule stays (only a Digest job names a supplied Digest).
+- Needs a step first: do it inside the new single baseline, because it changes the text of the schema.
+
+### P16-8 Triggers printed for chosen tables only
+- Kind: removal, my choice
+- What / which older thing it serves: The table arguments of the trigger tool print only the triggers of a table that a later migration adds or rebuilds. A baseline needs them all.
+- Places: `tools/checks/library-change-triggers.ts:4-8`; the parameter `tables` in `src/features/backup/core/library-change-triggers.ts:105-115` with its "logs no library change" error, and in `src/features/item/core/item-revision-triggers.ts:107-115`; `docs/architecture/export-backup-and-restore.md:11` ("or a rebuilt one"); `docs/architecture/database-and-search.md:37`.
+- Proof: The tool is the only caller that passes `tables`; the tests call both functions without it (`test/library-change-triggers.test.ts:65,150`), and the app calls neither. What he loses: a future migration that rebuilds one table has to pick its triggers out of the full list by hand. The full list stays, because the baseline SQL and the tests come from it.
+- Needs a step first: none
+
+### P16-9 `--acc-hover` is set and never read
+- Kind: removal
+- What / which older thing it serves: A colour for hovered accent buttons of an earlier look. The Styles were redone in #1140, and the last Style rules around it went in #1145 and #1440.
+- Places: `web/src/library/library-gallery.css:22`, `web/src/access/door.css:10`.
+- Proof: These two lines are the only occurrences of `acc-hover` in `web/` and `extension/`; no `var(--acc-hover)`, utility class or script reads it.
+- Needs a step first: none
+
+## Looked old but stays
+- `jobs_by_item` (`src/core/schema/job-tables.ts:81`): beside the partial unique index it serves reads without a state condition (`fetchRunning`, `closeIntakeJobs`) and the cascade when an Item with finished jobs is deleted.
+- `library_changes_table_seq` (`src/core/schema/library-change-tables.ts:10`): the query plan of the changed-rows read in `export-pages.ts:137` uses it.
+- `file_cleaning.object_cursor` and `mapping_cursor`: the three listings of the file sweep each keep their place (`src/core/compose/file-cleanup.ts:65-98`).
+- The branch for a unique index in `keyColumnsOf` (`src/features/backup/core/library-changes.ts:43-46`): `item_tags` has no primary key.
+- `shown === null` in `library-identity.ts:17,33`: an API caller may send no library header.
+- `selector-mismatch` and the 404 and 409 answers in `web/src/data/keeping-api.ts`: a changed Item, a second tab or a selection that does not fit the text.
+- `database: null` in `threadsift.database`: sign-out in another tab.
+- The three date forms in `test/kernel-reads.test.ts:204-209`: HTTP still allows them in `Retry-After`.
+- `twitter.com` and `mobile.x.com` in `test/library.test.ts:201-215`: people still paste them.
+- `failure: "other-release"` in `test/library-hold.test.ts:31`: only a sample of a failed Restore; choose another value if that failure goes.
+- `MAX_STALE_REQUEUES` and `stale_requeues`: a changed catalog during a Digest run, not an old build.
+
+## Files
+- src/core/schema/job-tables.ts: read
+- src/core/jobs/job-waiting.ts: read
+- docs/architecture/jobs-leases-and-the-schedule.md: read
+- src/core/compose/jobs.ts: read
+- test/joined-post.test.ts: read
+- src/core/kernel/json-arrays.ts: read
+- src/core/contract/json-text.ts: read
+- web/src/reader/jump-to-comments.ts: read
+- web/src/data/keeping-api.ts: read
+- test/kept-globals.ts: read
+- web/src/store/kept-strip.ts: read
+- web/src/reader/KeptComment.tsx: read
+- test/kernel-reads.test.ts: read
+- web/src/base/keyed.ts: read
+- web/src/store/known-items.ts: read
+- test/network-guard-cases/last-cleanup.case.ts: read
+- web/src/app/lazy-pages.tsx: read
+- web/src/reader/lead-picture.ts: read
+- tools/sample-instance/library-articles.ts: read
+- src/core/schema/library-change-tables.ts: read
+- test/library-change-triggers.test.ts: read
+- src/features/backup/core/library-change-triggers.ts: read
+- tools/checks/library-change-triggers.ts: read
+- src/features/backup/core/library-changes.ts: read
+- web/src/store/library-deletions.ts: read
+- web/src/library/library-desk.css: read
+- web/src/store/library-early.ts: read
+- web/src/data/library-entries.ts: read
+- web/src/library/library-field.css: read
+- web/src/library/library-filtering.ts: read
+- test/library-fixtures.ts: read
+- test/library-frame.ts: read
+- web/src/library/library-gallery.css: read
+- smoke/library-header.ts: read
+- test/library-hold.test.ts: read
+- src/core/library-hold/library-identity.ts: read
+- web/src/store/library-items.ts: read
+- web/src/library/library-layouts.css: read
+- test/library-list.test.ts: read
+- web/src/library/library-marker.css: read
+- web/src/store/library-query.ts: read
+- test/library-storage.ts: read
+- web/src/store/library-store.ts: read
+- web/src/data/library-switch.ts: read
+- tools/sample-instance/library-x.ts: read
+- web/src/library/library.css: read
+- test/library.test.ts: read
+- web/src/store/library.ts: read
+- web/src/app/Library.tsx: read
+- web/src/library/LibraryContents.tsx: read
+- web/src/library/LibraryFilters.tsx: read
+- web/src/library/LibraryMasthead.tsx: read
+- web/src/library/LibraryPage.tsx: read
+- web/src/library/LibraryPaste.tsx: read
+- web/src/app/LibraryProviders.tsx: read
+- web/src/app/LibraryScreen.tsx: read

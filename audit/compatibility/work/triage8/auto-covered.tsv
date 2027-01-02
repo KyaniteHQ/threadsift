@@ -1,0 +1,1134 @@
+H01-1	T14-1	### H01-1 Three unversioned bot addresses
+H01-3	T14-4	### H01-3 Tidy sent as proposals
+H01-4	T14-4	### H01-4 Removed wiki task instructions
+H01-5	T17-1	### H01-5 Sample digest to wake a released bot
+H01-6	T13-1	### H01-6 Discarded digest summary
+H01-7	T13-2	### H01-7 Oversized published key points
+H01-10	T30-4	### H01-10 Caller executor fixture
+H01-11	T01-4	### H01-11 Fractional reading progress
+H01-12	T23-8	### H01-12 Reddit thread storage alternative
+H01-13	T01-1	### H01-13 Migration history replay
+H01-14	T01-1	### H01-14 Upgrade-only test cases
+H01-15	T25-9	### H01-15 Unreachable X details fallback
+H02-1	T01-1	### H02-1 Upgrade SQL and transition tests
+H02-2	T01-4	### H02-2 Percentage read
+H02-3	T03-3	### H02-3 Reddit in the comment source constraint
+H02-4	T02-3	### H02-4 X-only query predicates
+H02-6	R4-T31-12	### H02-6 cm-by hook
+H02-7	T23-1	### H02-7 Reddit comments in Markdown
+H02-8	T23-4	### H02-8 Removed and bot explanations
+H02-12	T28-12	### H02-12 Dedicated unsupported-reddit code
+H02-15	R5-T23-1	### H02-15 Null candidate body
+H02-16	R5-T25-14	### H02-16 Empty cooldown predicate
+H02-18	T04-1	### H02-18 Provider settings deletion trigger
+H03-1	T14-1	### H03-1 Three unversioned bot addresses
+H03-2	T14-4	### H03-2 Tidying sent as proposals
+H03-3	T14-4	### H03-3 Other retired bot tasks
+H03-4	T15-3	### H03-4 Summary in the bot's X example
+H03-5	T29-9	### H03-5 Discarded bot error text
+H03-6	T01-1	### H03-6 Baseline creates and dismantles retired features
+H03-8	T01-4	### H03-8 Item reading progress
+H03-9	T23-8	### H03-9 Reddit thread comment source
+H03-10	T23-3	### H03-10 Nested more markers
+H03-11	T23-7	### H03-11 Alphabetic comment IDs
+H03-12	R1-T13-2	### H03-12 Limit of 2,000 kept comment IDs
+H03-14	T18-1	### H03-14 Named import cursor readback
+H04-1	T14-1	### H04-1 Three unversioned bot addresses
+H04-2	T14-4	### H04-2 Tidying sent as proposals
+H04-3	T14-4	### H04-3 Other retired bot instructions
+H04-9	T19-5	### H04-9 Bootstrap across different installed releases
+H04-11	T03-2	### H04-11 Reddit in the comment source constraint
+H04-12	T02-3	### H04-12 Three comment source filters
+H04-13	T23-3	### H04-13 Nested missing-comment markers
+H04-14	T01-4	### H04-14 Reading progress and its exceptions
+H05-1	T01-1	### H05-1 Incremental database history
+H05-2	T01-4	### H05-2 Reading progress
+H05-3	T03-3	### H05-3 Reddit thread comment source
+H05-13	T14-4	### H05-13 Tidy sent as proposals
+H05-15	T17-1	### H05-15 Sample Digest on release
+H05-16	T01-1	### H05-16 Cross-release job cleanup in SQL
+H05-18	T09-2	### H05-18 Daily copy layout refresh
+H05-19	T05-5	### H05-19 Restore via the pre-one-Digest image
+H05-20	T08-2	### H05-20 Pre-passkey rollback warning
+H05-21	T08-9	### H05-21 Schema rollback support
+H05-23	T05-8	### H05-23 Instruction to protect old wire clients
+H06-2	R3-T08-2	### H06-2 Private-only response policy
+H06-4	R5-T04-106	### H06-4 Undo silently skips a missing table definition
+H06-5	R4-T31-11	### H06-5 Generic JSON Restore cell
+H06-6	T07-4	### H06-6 Export with no migration name
+H06-7	T03-2	### H06-7 Reddit in thread child constraints
+H06-8	T01-4	### H06-8 Reading progress storage
+H06-9	T01-5	### H06-9 Empty from_comments database default
+H06-10	T02-5	### H06-10 AI settings language database default
+H06-12	T23-7	### H06-12 Base-36 comment identifiers
+H06-13	T23-3	### H06-13 Nested more rows
+H06-14	T14-4	### H06-14 Old bot task vocabulary
+H06-16	T15-3	### H06-16 Bot Digest example summary
+H06-22	T17-1	### H06-22 Sample task as release wake-up
+H06-23	T05-9	### H06-23 Automatic rollback to prior Worker
+H06-24	T05-14	### H06-24 Pre-passkey rollback warning
+H07-1	T23-8	### H07-1 Reddit in the comment table constraint
+H07-2	T03-1	### H07-2 Filters distinguishing X replies from Reddit replies
+H07-3	T23-7	### H07-3 Letter case in reply IDs
+H07-4	T23-7	### H07-4 Non-numeric IDs at the public boundary
+H07-6	T01-4	### H07-6 Stored reading percentage and its exceptions
+H07-7	T07-3	### H07-7 Old manifest classification before validation
+H07-8	T08-1	### H07-8 Recovery instructions for pre-conversion zips
+H07-10	T06-1	### H07-10 Unreachable held refusal messages
+H07-13	T09-1	### H07-13 Daily copy deployment overlap
+H08-1	R4-T24-1	### H08-1 Second close of the previous X verification job
+H08-3	R4-T24-1	### H08-3 Constant verification revision
+H08-4	R5-T28-16	### H08-4 Unavailable X retry without a delay
+H08-5	R5-T07-12	### H08-5 Missing first retry delay during Restore
+H08-8	T01-4	### H08-8 Saved reading position
+H08-9	T23-8	### H08-9 Reddit thread comment source
+H08-11	T14-1	### H08-11 Three old Bot addresses
+H08-12	T14-4	### H08-12 Tidying disguised as proposals
+H08-13	T14-4	### H08-13 Retired weekly task instructions and fixture
+H08-14	T15-3	### H08-14 Summary in the Bot's example Digest
+H08-15	T18-1	### H08-15 Orphaned import state type
+H08-16	R5-T10-102	### H08-16 Empty state without a destination
+H09-3	T12-1	### H09-3 Old stored mobile YouTube watch URLs
+H09-4	T31-9	### H09-4 Reader count class
+H09-7	T06-1	### H09-7 Newest row filter on library holds
+H09-8	T06-1	### H09-8 Held refusal wire field and messages
+H09-9	T06-4	### H09-9 Undo without writes
+H09-10	R5-T04-106	### H09-10 Empty or missing internal undo table
+H09-11	T08-1	### H09-11 Restore on the old release then upgrade
+H09-12	T09-2	### H09-12 Daily copy layout fingerprint
+H09-14	T08-2	### H09-14 Passkey rollback warning
+H09-15	T08-9	### H09-15 Testing a return to the previous schema
+H09-17	T14-4	### H09-17 Tidy disguised as proposals
+H09-19	T15-3	### H09-19 Summary in supplied Digest example
+H09-20	T17-1	### H09-20 Sample Digest as a release wake
+H09-21	T19-5	### H09-21 Setup through a different installed release
+H09-23	T28-3	### H09-23 Missing webRequest API
+H10-1	T01-4	### H10-1 Retired Reader percentage
+H10-3	T23-8	### H10-3 Reddit branch in the reply constraint and X filters
+H10-5	T14-4	### H10-5 Tidying disguised as proposals
+H10-6	T14-4	### H10-6 Other defunct bot task names
+H10-7	T13-3	### H10-7 Summary in the bot’s X Digest
+H10-9	T17-1	### H10-9 Sample Digest as a release wake
+H10-10	T19-5	### H10-10 Setup through another release’s installed files
+H10-11	T19-2	### H10-11 Installed bootstrap checksum copy
+H11-1	T12-1	### H11-1 Stored YouTube keys from before normalization
+H11-3	T01-4	### H11-3 Empty reading progress column and two CHECKs
+H11-5	T01-1	### H11-5 Successor to the December baseline chain
+H11-6	T05-5	### H11-6 Recovery instructions for pre-conversion zips
+H11-7	T08-2	### H11-7 Pre-passkey owner key rollback
+H11-8	T14-1	### H11-8 Three unversioned bot endpoints
+H11-9	T14-4	### H11-9 Tidy disguised as proposals
+H11-10	T14-4	### H11-10 Removed wiki task names and closed-task fixture
+H11-11	T15-3	### H11-11 Obsolete Digest example field
+H11-12	T30-15	### H11-12 Unused stored-Digest option on selectItems
+H11-13	T05-8	### H11-13 Old-client instruction for wire formats
+H12-3	T01-1	### H12-3 Old schema test harness
+H12-4	T01-4	### H12-4 Reading progress and two CHECKs
+H12-5	T23-8	### H12-5 Reddit as a comment source
+H12-7	T23-1	### H12-7 Non-X replies in Item notes
+H12-9	T14-4	### H12-9 Proposals on the wire
+H12-10	T15-2	### H12-10 Three extinct Bot task kinds
+H12-11	T13-1	### H12-11 Summary in the Bot example
+H12-12	R5-T14-1	### H12-12 Search advice predating close matches
+H12-13	T17-1	### H12-13 Release wake disguised as a sample Digest
+H12-15	T22-1	### H12-15 Version diagnosis for malformed replies
+H12-16	T22-2	### H12-16 Guarded delete on a server without the route
+H12-18	T05-5	### H12-18 Pre-Digest backup recovery recipe
+Q1-2	T01-4	### Q1-2 Reading progress
+Q1-3	T23-8	### Q1-3 Reddit thread comment source
+Q1-4	T02-4	### Q1-4 Default for pre-comment-line Digests
+Q1-5	T01-3	### Q1-5 Zero sequence seeds
+Q1-6	T02-5	### Q1-6 One-time settings invalidation
+Q1-7	T12-1	### Q1-7 Alternate stored YouTube keys
+Q1-8	R5-T29-2	### Q1-8 Older invalid CLI preferences
+Q1-10	T13-2	### Q1-10 Oversized published key points
+Q1-11	T13-2	### Q1-11 Unfitted published comment lines
+Q1-12	R5-T04-1	### Q1-12 Partial file metadata on failed media
+Q1-15	T17-1	### Q1-15 Release wake sample task
+Q1-17	R2-T30-1	### Q1-17 Unread task input revisions
+Q1-19	T09-2	### Q1-19 Daily copy layout rollover
+Q1-20	T10-17	### Q1-20 Good copy with no completion time
+Q1-21	R5-T01-2	### Q1-21 Failed X check without reason or end time
+Q1-23	R5-T25-2	### Q1-23 Reservation without a day
+Q1-24	R5-T30-104	### Q1-24 Check timestamps after takeover is impossible
+Q1-25	R5-T10-122	### Q1-25 Missing count rows
+Q1-26	T07-4	### Q1-26 Absent migration result row
+Q10-1	T14-1	### Q10-1 Three unversioned bot addresses
+Q10-2	T14-4	### Q10-2 Tidying sent as Proposals
+Q10-3	T15-2	### Q10-3 Other retired bot task names
+Q10-4	T15-4	### Q10-4 Closed Proposal callback fixture
+Q10-5	T13-1	### Q10-5 Summary in a supplied Digest
+Q10-7	T17-1	### Q10-7 Sample Digest for a release wake
+Q10-9	T01-4	### Q10-9 Reading progress column and exceptions
+Q10-10	T23-8	### Q10-10 Reddit branch of the comment source CHECK
+Q10-11	T01-5	### Q10-11 Backfill default on Digest comment lines
+Q10-12	T05-5	### Q10-12 Restore via a specific pre-Digest image
+Q10-13	T08-2	### Q10-13 Rollback before passkeys
+Q10-14	T09-2	### Q10-14 Daily copy scheduling by build layout
+Q10-16	T18-3	### Q10-16 Unused ItemList type
+Q11-3	T14-4	### Q11-3 Tidying disguised as proposals
+Q11-4	T14-4	### Q11-4 Three retired task kinds and a closed-task fixture
+Q11-5	T13-1	### Q11-5 Summary in a supplied Digest
+Q11-8	R5-T19-3	### Q11-8 Permanent copy of the bootstrap checksum list
+Q12-5	T01-1	### Q12-5 Pre-note Highlights
+Q12-7	T01-4	### Q12-7 Reading progress and Restore parity exemptions
+Q12-9	T03-2	### Q12-9 Reddit comment source
+Q12-16	T14-4	### Q12-16 Tidy disguised as proposals
+Q12-18	T30-4	### Q12-18 Executors and stages no provider records
+Q12-21	R5-T30-208	### Q12-21 Fictitious kept intake kind
+Q12-23	T20-2	### Q12-23 Missing token scopes test label
+Q12-25	T26-2	### Q12-25 Specific old Export in refusal coverage
+Q12-26	T07-6	### Q12-26 Restore then upgrade advice
+Q12-27	R5-T04-2	### Q12-27 Handwritten stored picture names
+Q13-1	T05-5	### Q13-1 Restore through the pre-Digest build
+Q13-2	T08-2	### Q13-2 Pre-passkey rollback instructions
+Q13-3	T01-1	### Q13-3 Mandatory migration preamble and historical fixtures
+Q13-4	T01-4	### Q13-4 Reading progress exemption
+Q13-5	T23-8	### Q13-5 Reddit as a comment source
+Q13-6	R6-T10-1	### Q13-6 Lint suggests the removed HTTP AI port
+Q13-7	T14-1	### Q13-7 Bot address exception
+Q13-8	T14-4	### Q13-8 Tidying disguised as Proposals
+Q13-9	T14-4	### Q13-9 Retired task kinds in skill and closed-task check
+Q13-10	T15-3	### Q13-10 Summary in the Bot's sample Digest
+Q13-11	T05-8	### Q13-11 Advice to tolerate old wire clients
+Q13-12	T10-12	### Q13-12 Newer-build rationale in the delete checker
+Q13-14	T05-1	### Q13-14 SQL rollback rehearsal
+Q13-15	T08-1	### Q13-15 Cross-build recovery by restoring then upgrading
+Q13-17	T19-6	### Q13-17 Setup workaround for older save wording
+Q14-1	T30-19	### Q14-1 Worker dependency aliases
+Q14-3	T31-22	### Q14-3 Unused Highlight flash color
+Q14-4	T31-23	### Q14-4 Unused Tailwind aliases
+Q14-7	R2-T27-3	### Q14-7 Invalid null path for a photo route
+Q14-8	R5-T04-116	### Q14-8 Empty edit-distance cells
+Q14-9	R5-T25-101	### Q14-9 Manual X check empty cursor
+Q14-10	R5-T07-2	### Q14-10 Empty Node file page with more keys
+Q14-12	R5-T10-124	### Q14-12 Restore skips pushing a value
+Q14-13	R5-T06-8	### Q14-13 Restore repeats previous anchor cursor
+Q14-14	R5-T02-3	### Q14-14 Reader substitutes first section at end
+Q14-15	R5-T04-122	### Q14-15 Highlight boundary substitutes
+Q14-20	R5-T07-9	### Q14-20 Empty split result
+Q14-21	R5-T26-11	### Q14-21 Sealing key pair match
+Q14-22	R6-T12-4	### Q14-22 Unreachable lint AST branches
+Q14-24	R5-T26-3	### Q14-24 Joined X post offsets
+Q14-25	R5-T24-3	### Q14-25 Digest test after polling
+Q14-27	R5-T31-2	### Q14-27 Local declarations in design
+Q14-30	R5-T29-101	### Q14-30 Local declarations in access
+Q14-33	R5-T23-6	### Q14-33 Local declarations in catalog
+Q14-36	R5-T23-6	### Q14-36 Local declarations in source
+Q2-7	T01-5	### Q2-7 Implicit empty comment digest
+Q2-9	T05-5	### Q2-9 Pinned backup bridge
+Q2-10	T24-4	### Q2-10 X intake context duplicates
+Q2-12	R2-T30-1	### Q2-12 Dummy AI input revisions
+Q2-13	R5-T04-6	### Q2-13 Job-only verification states
+Q2-17	T14-4	### Q2-17 Tidy disguised as proposals
+Q2-18	T15-3	### Q2-18 Summary in saved Digest example
+Q2-19	T14-1	### Q2-19 Three bot route spellings
+Q2-20	T17-1	### Q2-20 Sample Digest as release notification
+Q2-23	T09-1	### Q2-23 Daily copy deployment overlap
+Q2-24	T10-17	### Q2-24 Successful copy without completion time
+Q2-25	T07-4	### Q2-25 Null migration in a generated manifest
+Q3-1	T28-1	### Q3-1 Manifest content-script matches
+Q3-2	T28-3	### Q3-2 Missing webRequest namespace
+Q3-3	R1-T22-2	### Q3-3 Popup progress accepted as a completed Save
+Q3-4	T28-6	### Q3-4 Old Reddit Fill in the Extension refusal test
+Q3-5	R5-T28-5	### Q3-5 Reddit-only fallback in the Extension refusal reader
+Q3-8	R5-T25-9	### Q3-8 Optional metadata on the injected script result
+Q3-9	T28-4	### Q3-9 Forward-compatible scope projection
+Q3-10	T28-13	### Q3-10 URL-only Save success
+Q3-11	T22-4	### Q3-11 Partial browser history entries
+Q3-12	R5-T21-3	### Q3-12 Pending Look key without an operation
+Q3-13	R5-T22-12	### Q3-13 Zero fallback for missing random word
+Q4-1	T14-1	### Q4-1 Unversioned bot addresses
+Q4-2	T14-4	### Q4-2 Tidying sent as proposals
+Q4-3	T14-4	### Q4-3 Retired task dispatch
+Q4-4	T15-3	### Q4-4 Summary in supplied Digest
+Q4-6	T22-2	### Q4-6 Missing delete route
+Q4-7	T22-1	### Q4-7 Version diagnosis
+Q4-13	T25-6	### Q4-13 X refusal payloads
+Q4-15	T29-3	### Q4-15 Highlights Item save time
+Q4-16	T29-5	### Q4-16 Pasted text revision echo
+Q4-17	T22-6	### Q4-17 Guarded delete outcome split
+Q4-18	R5-T22-3	### Q4-18 Too-early delete Item
+Q4-19	T29-6	### Q4-19 Restore id echoes
+Q4-20	R5-T08-8	### Q4-20 Restore progress outside table copying
+Q4-21	R5-T06-2	### Q4-21 Restore flags outside picker states
+Q4-25	T18-1	### Q4-25 General import cursors
+Q5-2	T01-4	### Q5-2 Percentage read
+Q5-3	T02-2	### Q5-3 Reddit in the reply constraint
+Q5-4	T01-5	### Q5-4 Empty From comments default
+Q5-5	T04-1	### Q5-5 Settings deletion revision
+Q5-6	T04-2	### Q5-6 Update triggers on insert-only or replace-by-delete tables
+Q5-7	T04-3	### Q5-7 Whole-table deletions outside Export
+Q5-10	T04-3	### Q5-10 Child revision bumps when the Item itself disappears
+Q5-11	T06-4	### Q5-11 Unwritten failed undo
+Q5-13	T02-5	### Q5-13 Language default on the singleton
+U1-1	T12-1	### U1-1 Unused Link in Item lookup
+U1-2	R3-T10-3	### U1-2 Unused ZIP64 argument
+U1-3	R4-T13-2	### U1-3 Pending X post list returned only to a test
+U1-4	T24-4	### U1-4 X intake context repeats the input
+U1-5	R2-T17-1	### U1-5 Bot start result repeats stored input
+U1-6	T29-9	### U1-6 Unread bot error text after validation
+U1-7	R1-T25-3	### U1-7 Bot send result repeats HTTP status
+U1-8	T14-4	### U1-8 Tidy sent as proposals
+U1-9	R1-T14-1	### U1-9 Echoed task id in GET answer
+U1-10	T29-4	### U1-10 AI settings revision on the wire
+U1-13	T29-3	### U1-13 Highlights Item save date
+U1-14	T29-3	### U1-14 Highlights entry date after pagination
+U1-17	R5-T23-17	### U1-17 Reset hook leaks internal callback
+U1-18	T30-18	### U1-18 Screenshot info carries a spare owner key
+U1-19	R5-T30-106	### U1-19 Grouped Paste creation bit
+U1-21	R5-T04-115	### U1-21 Waiting retry row surplus
+U1-22	R5-T24-13	### U1-22 Undo read mirrors guard columns
+U1-25	R6-T05-1	### U1-25 File mapping flags fetched in the wrong places
+U1-26	R1-T25-3	### U1-26 Bot failure updates return entire tasks
+U1-27	T30-1	### U1-27 Verification poll reads unrelated task fields
+U1-29	T30-2	### U1-29 Callback authorization reads completed result data
+U1-31	R6-T04-7	### U1-31 Download lookup reads progress and copy data
+U1-32	R6-T10-6	### U1-32 Restore part cleanup reads entire runs
+U1-33	R6-T06-1	### U1-33 Restore status reads unused run bookkeeping
+U1-34	T09-1	### U1-34 Restore job snapshot carries unused status fields
+U1-35	R6-T23-3	### U1-35 Highlight view queries return extra columns
+U1-36	R1-T04-1	### U1-36 Image reuse copies discarded metadata
+U1-37	R6-T03-1	### U1-37 X passage deletion reads unused post metadata
+U1-40	R6-T06-1	### U1-40 Newest Restore check fetches the whole run
+U1-41	R6-T06-1	### U1-41 Latest owner Export lookup returns unused data
+U2-1	T14-1	### U2-1 Bot path override
+U2-2	T14-4	### U2-2 Bot task kind translation
+U2-3	T30-15	### U2-3 Open-job lookup for a different Item
+U2-4	R6-T31-15	### U2-4 Stored Digest mode on selectItems
+U2-5	T30-15	### U2-5 Stored comment visibility switch
+U2-7	R5-T30-113	### U2-7 Restore publication snapshot override
+U2-9	R1-T29-2	### U2-9 Search part JSON without metadata
+U2-10	R5-T21-16	### U2-10 Omitted title and postText keys
+U2-11	R6-T29-1	### U2-11 Unguarded queued paste
+U2-13	R2-T17-2	### U2-13 Job owner without Item
+U2-14	R1-T29-2	### U2-14 Credential renewal without ownership
+U2-16	R5-T04-119	### U2-16 Error message fallback
+U2-17	R1-T29-2	### U2-17 Default bearer grammar
+U2-18	R5-T19-11	### U2-18 Default non-demo OpenAPI document
+U2-19	R5-T29-3	### U2-19 HTTP options defaults
+U2-24	T31-21	### U2-24 Retry button style option
+U2-25	T29-13	### U2-25 Missing settings exception function
+U2-26	R5-T10-102	### U2-26 Empty state without a link
+U2-29	R5-T27-20	### U2-29 Write checker module override
+U2-30	R5-T23-117	### U2-30 Write checker default call chain
+U2-31	R5-T08-13	### U2-31 Unreachable assertion depth test
+U2-33	R5-T22-10	### U2-33 Generic storage failure sentinel
+U2-34	R5-T02-118	### U2-34 Redundant presence markers in job completion
+U2-38	T30-15	### U2-38 Omitted digest anchor position
+U3-1	T14-1	### U3-1 Three Bot route aliases
+U3-2	T15-1	### U3-2 Bot task kind translation
+U3-3	T17-1	### U3-3 Sample Digest as release wake-up
+U3-4	T09-1	### U3-4 Daily copy against another build’s database
+U3-5	T09-2	### U3-5 Re-copy automatically on layout change
+U3-6	T10-17	### U3-6 Daily copy timestamp fallback
+U3-8	R4-T27-1	### U3-8 X upload without a token
+U3-9	R5-T25-101	### U3-9 Empty X check cursor
+U3-10	R2-T27-3	### U3-10 Null X photo route
+U3-11	R5-T12-3	### U3-11 Owner request with no session ID
+U3-12	R5-T07-12	### U3-12 Empty first retry interval
+U3-13	R5-T10-108	### U3-13 Empty change sequence
+U3-14	R5-T07-4	### U3-14 Empty secret key byte list
+U3-16	R5-T04-102	### U3-16 Typed-array checksum defaults
+U3-17	T10-2	### U3-17 Export stream outside its array
+U3-18	R5-T10-6	### U3-18 Empty first-page request
+U3-19	R5-T04-123	### U3-19 Missing aggregate row
+U3-20	T07-4	### U3-20 Missing migration result row
+U3-22	R5-T26-6	### U3-22 Empty change file key
+U3-23	R5-T04-5	### U3-23 Empty trigger difference
+U3-24	R5-T10-1	### U3-24 Missing Restore registry entries
+U3-25	R5-T10-124	### U3-25 Empty Restore bind list
+U3-26	R5-T06-8	### U3-26 Empty Restore anchor group
+U3-27	R5-T10-125	### U3-27 Restore single-row and parent column gaps
+U3-28	R5-T10-5	### U3-28 Missing URL in a pasted group
+U3-29	R5-T04-107	### U3-29 Missing zip root and entry limit
+U3-30	R5-T04-18	### U3-30 Empty Export batch substitution
+U3-31	R2-T26-1	### U3-31 Missing files on a populated table
+U3-32	R5-T10-116	### U3-32 Missing Tidying after successful undo
+U3-33	R5-T27-2	### U3-33 Missing single-link settlement
+U3-34	R5-T31-5	### U3-34 Missing Item after successful Digest retry
+U3-35	R5-T07-9	### U3-35 Absent first split field
+U3-36	R5-T26-8	### U3-36 Missing sign-in template pieces
+U3-38	R5-T18-1	### U3-38 Impossible CSV and bookmark parsing alternatives
+U3-39	R5-T12-7	### U3-39 Missing groups after a named match
+U3-40	R5-T02-123	### U3-40 Unmatched search prefix
+U3-41	R5-T13-7	### U3-41 Empty shortened prefix
+U3-43	R5-T19-9	### U3-43 Reinitializing parser extensions
+U3-44	R5-T19-8	### U3-44 Missing recent search words
+U3-45	R5-T04-116	### U3-45 Missing edit-distance cells
+U3-47	R5-T25-109	### U3-47 Missing unique anchor winner
+U3-50	R5-T23-106	### U3-50 Missing comment nodes
+U3-51	R5-T31-23	### U3-51 Missing corresponding post heading
+U3-52	R5-T08-5	### U3-52 No last section after a first
+U3-53	R5-T01-14	### U3-53 Missing size unit
+U3-55	R5-T19-11	### U3-55 Unregistered OpenAPI verbs
+U3-57	T28-1	### U3-57 Manifest content-script permissions
+U3-58	R5-T28-5	### U3-58 Unreachable 400 cases in Extension saves
+U3-60	R5-T02-8	### U3-60 Library totals without a row
+U3-61	R5-T02-9	### U3-61 Highlights and Notes without totals
+U3-62	R5-T02-7	### U3-62 Missing X post count
+U3-63	R5-T31-1	### U3-63 Missing catalog version
+U3-64	R5-T04-23	### U3-64 Missing change watermark
+U3-65	R5-T29-216	### U3-65 Missing patterns in the API registry
+U3-66	T28-12	### U3-66 Unused Reddit page refusal in Extension
+U3-68	R5-T17-2	### U3-68 Empty SQL fallback in digest-marker
+U3-69	R5-T17-2	### U3-69 Empty SQL fallback in digest-opening
+U3-70	R5-T17-2	### U3-70 Empty SQL fallback in digest-source
+U3-71	R5-T17-2	### U3-71 Empty SQL fallback in digest-stored
+U3-72	R5-T17-2	### U3-72 Empty SQL fallback in digest-sweep
+U3-73	R5-T17-2	### U3-73 Empty SQL fallback in job-finish
+U3-74	R5-T17-2	### U3-74 Empty SQL fallback in ai-kind-model
+U3-75	R5-T17-2	### U3-75 Empty SQL fallback in ai-kind
+U3-76	R5-T17-2	### U3-76 Empty SQL fallback in bot-task-kind
+U3-77	R5-T17-2	### U3-77 Empty SQL fallback in bot-task-rows
+U3-78	R5-T17-2	### U3-78 Empty SQL fallback in bot-task-start
+U3-79	R5-T17-2	### U3-79 Empty SQL fallback in export-checkpoint
+U3-80	R5-T08-6	### U3-80 Empty SQL fallback in restore-job
+U3-81	R5-T02-16	### U3-81 Empty SQL fallback in digest-retry
+U3-82	R5-T17-2	### U3-82 Empty SQL fallback in github-cooldown
+U3-83	R5-T17-2	### U3-83 Empty SQL fallback in related-after-digest
+U3-84	R5-T17-2	### U3-84 Empty SQL fallback in x-owed-reads
+U4-1	T31-20	### U4-1 Import textarea selectors
+U4-2	T31-14	### U4-2 Model choice test marker
+U4-5	R3-T31-1	### U4-5 Search glyph
+U4-6	T31-22	### U4-6 Highlight flash palette
+U4-7	T31-10	### U4-7 Hidden Tag dots and color hashing
+U4-8	T31-10	### U4-8 Obsolete Topic color instruction
+U4-9	T31-6	### U4-9 Sort attribute
+U4-10	R5-T31-12	### U4-10 Unused facet values
+U4-11	T31-23	### U4-11 Unused Tailwind aliases
+U4-12	T31-23	### U4-12 Unused narrow variant
+U4-13	T31-17	### U4-13 Highlight loading picture pseudo-element
+U4-14	R5-T31-113	### U4-14 Loading Topic attribute
+U4-15	T31-5	### U4-15 Heading inside the old Look panel
+U4-16	R2-T31-1	### U4-16 Code under field help
+U4-17	T31-17	### U4-17 Page column intro paragraph
+U4-18	R3-T31-4	### U4-18 Impossible adjacent Highlight and Note sections
+U4-19	T31-11	### U4-19 Obsolete Note field adjacency
+U4-20	T31-17	### U4-20 Library h1 reset
+U4-21	R5-T02-102	### U4-21 Page legend text wrapping
+U4-22	R4-T31-6	### U4-22 Redundant panel positioning
+U4-23	R4-T31-6	### U4-23 Look letter font overrides
+U4-24	R4-T31-6	### U4-24 Look button padding
+U4-25	T31-5	### U4-25 Modal height for a panel without tiles
+U4-26	R2-T31-2	### U4-26 Empty live region selector overlap
+U4-27	T31-22	### U4-27 Inactive accent lift
+U4-28	T31-22	### U4-28 Old disabled edge switch
+U4-29	T31-22	### U4-29 Skip button shadow
+U4-30	T31-22	### U4-30 Plain button rest override
+U4-31	R5-T31-115	### U4-31 Unused Style-specific placeholders
+U4-32	R5-T31-115	### U4-32 Desk Topic palette
+U4-33	R5-T31-114	### U4-33 Unused narrow quote overrides
+U4-34	R4-T31-1	### U4-34 No-op scroll gutters
+U4-36	T31-12	### U4-36 Reader note type
+U4-37	R1-T31-1	### U4-37 Digest wait line
+U4-38	R4-T31-8	### U4-38 Reader gaps repeated by Styles
+U4-39	R4-T31-8	### U4-39 Desk Related padding
+U4-40	R6-T31-4	### U4-40 Reader flex item in a block
+U4-41	R5-T31-111	### U4-41 Repeated minimum widths
+U4-42	R3-T31-2	### U4-42 Redundant repository label transform
+U4-44	R1-T31-2	### U4-44 Unused Reader band colors
+U4-45	R5-T31-24	### U4-45 Never painted Reader toolbar disabled states
+U4-46	T31-5	### U4-46 Look paragraph reset
+U4-47	T31-5	### U4-47 Look header block padding
+U4-48	R5-T31-13	### U4-48 Demo notice margin
+U4-49	R5-T31-13	### U4-49 Page frame padding token
+U4-50	R4-T31-7	### U4-50 Provider select defaults
+U4-52	T31-22	### U4-52 Quiet and masthead button rest colors
+U4-53	R2-T31-2	### U4-53 AI form phone font
+U4-54	T31-18	### U4-54 Token scope separators
+U4-55	R4-T31-3	### U4-55 Coarse pointer control heights
+U4-56	R5-T02-125	### U4-56 Page control size aliases
+U4-57	R5-T31-111	### U4-57 Repeated box sizing
+U4-58	R2-T28-1	### U4-58 Extension hint fallback color
+U4-59	R6-T31-8	### U4-59 Extension main minimum
+U4-61	R5-T31-112	### U4-61 Settings title presence guards
+U4-63	R4-T31-9	### U4-63 Empty filter color
+U4-64	R5-T31-111	### U4-64 Filter source logo size
+U4-65	R4-T31-9	### U4-65 Source group wrapping and gap
+U4-66	R5-T31-12	### U4-66 Source heading justification
+U4-67	R1-T31-3	### U4-67 Item title defaults
+U4-68	R6-T31-5	### U4-68 Item underline offset
+U4-72	T31-16	### U4-72 Gallery band control colors
+U4-74	R4-T02-2	### U4-74 Paste detail colors and hooks
+U4-75	R5-T02-124	### U4-75 Dismiss color
+U4-77	R6-T31-7	### U4-77 Loading Highlights group minimum
+U4-78	R5-T28-17	### U4-78 Masthead stroke size
+U4-79	R5-T28-17	### U4-79 Marker first Topic stroke
+U4-80	T31-16	### U4-80 Gallery accent foreground
+U4-81	R4-T31-9	### U4-81 Gallery Settings heading palette
+U5-1	T01-1	### U5-1 Daily copy upgrade fixture
+U5-2	T01-1	### U5-2 One Digest conversion suite
+U5-3	T01-1	### U5-3 Tidying migration suite
+U5-6	T01-1	### U5-6 Earlier-library fixture module
+U5-7	T01-4	### U5-7 Restore CHECK exceptions for abandoned progress
+U5-8	T14-1	### U5-8 Four test clients still use the bot alias
+U5-9	T14-4	### U5-9 Tidying asserted as Proposals
+U5-10	T16-4	### U5-10 Closed Topic Proposal callback
+U5-11	T17-1	### U5-11 Release wake disguised as a sample Digest
+U5-12	T13-1	### U5-12 Old Summary input
+U5-14	R5-T25-4	### U5-14 Unproducible Highlight status in paging
+U5-15	R5-T30-208	### U5-15 Hyphenated X task kind
+U5-17	R5-T29-217	### U5-17 Unused result of storage setup
+U5-18	R5-T10-24	### U5-18 Owner fixture exposes the prior key
+U5-19	T30-12	### U5-19 Unused verification controller result
+U5-20	R5-T02-115	### U5-20 Highlight editor exposes an unused request log
+U5-25	T30-12	### U5-25 Unused bot job seed overrides
+U5-28	R5-T10-16	### U5-28 Unused plug-in page injection
+U5-30	T30-12	### U5-30 Unused deletion options
+U5-31	R5-T11-9	### U5-31 Unused job claim seed attempts
+U5-33	R5-T01-6	### U5-33 Unused Restore action suffix
+U5-36	T30-12	### U5-36 Unused X API fixture choices
+U5-37	R5-T19-10	### U5-37 Unconsumed synthetic X fields
+U5-38	R5-T02-13	### U5-38 Unused X verification reply inputs
+U5-39	R5-T01-7	### U5-39 Unused X lease deadline override
+U5-40	T30-12	### U5-40 Unused oEmbed resolution override
+U5-42	R1-T22-1	### U5-42 Smoke session path override
+U5-44	R5-T27-20	### U5-44 Write checker traversal override
+U5-45	R5-T23-128	### U5-45 Unused X thread identity defaults
+U5-46	R5-T08-10	### U5-46 Unused claim timestamp default
+U5-49	R5-T23-117	### U5-49 Write checker empty traversal default
+U6-2	T01-4	### U6-2 Reading progress exemptions
+U6-3	T03-3	### U6-3 Reddit comment exception
+U6-4	T05-5	### U6-4 Two-hop recovery for pre-Digest archives
+U6-5	T08-2	### U6-5 Pre-passkey key rotation
+U6-6	T11-2	### U6-6 Merged Restore rationale
+U6-7	T14-1	### U6-7 Three unversioned bot addresses
+U6-8	T14-4	### U6-8 Tidying disguised as proposals
+U6-9	T15-2	### U6-9 Retired bot tasks
+U6-10	T15-3	### U6-10 Digest example summary
+U6-11	R5-T13-16	### U6-11 Exact-only search advice
+U6-13	T19-10	### U6-13 Bot 403 sentence lock
+U6-14	T19-5	### U6-14 Old bot save procedure
+U6-15	T08-3	### U6-15 Pins aside
+U6-19	T26-4	### U6-19 Wrangler build switches
+U6-20	T26-3	### U6-20 Nonstandard resource names
+U6-22	T27-10	### U6-22 Unused inline-comment exceptions
+U6-23	T27-3	### U6-23 Dormant documentation bypass
+U6-24	T05-8	### U6-24 Advice to accommodate older clients
+U6-25	R2-T31-3	### U6-25 Removed checked segment
+U6-28	T05-1	### U6-28 Reverse migration rehearsal
+U6-29	T09-2	### U6-29 Immediate Daily copy across layout changes
+U6-30	R5-T23-10	### U6-30 Grandfathered identities
+Y01-1	T19-5	### Y01-1 Setup through another release's installed script
+Y01-2	T05-5	### Y01-2 Recover an incompatible Export by reinstalling its build
+Y01-3	T06-3	### Y01-3 Migration changing under a running Restore
+Y01-4	T06-3	### Y01-4 Rule to block conversion on an earlier build's Restore
+Y01-5	T26-2	### Y01-5 Automatically supersede Daily copies after a layout change
+Y01-6	T18-1	### Y01-6 Named batch import cursors
+Y01-7	R5-T10-2	### Y01-7 Duplicate all-IDs condition
+Y01-8	R5-T02-7	### Y01-8 Empty result fallback for COUNT
+Y01-9	R5-T25-2	### Y01-9 Missing reservation day after a nonzero charge
+Y01-10	R6-T13-1	### Y01-10 Negative measured charge
+Y01-11	R5-T25-16	### Y01-11 Missing link token after counting
+Y01-12	R5-T10-115	### Y01-12 Search result without a match
+Y01-13	R5-T28-2	### Y01-13 Empty components fabricated by the sealing test
+Y02-1	T13-1	### Y02-1 Old caller Digest fixture
+Y02-2	T22-1	### Y02-2 Version-specific reload message
+Y02-3	T09-2	### Y02-3 Immediate Daily copy after build layout change
+Y02-4	T09-2	### Y02-4 Daily copy while Worker lags the database
+Y02-5	R5-T10-114	### Y02-5 Unreachable null copy URL
+Y02-6	T10-14	### Y02-6 Table Restore line number
+Y02-7	R5-T10-11	### Y02-7 Finish carries a tables cursor
+Y02-8	R3-T29-6	### Y02-8 Optional Restore refusal code
+Y02-9	R5-T29-106	### Y02-9 Restore status failures in synchronous errors
+Y02-10	R5-T10-22	### Y02-10 Bookmark write null branch
+Y02-11	R5-T10-116	### Y02-11 Missing Tidying after successful Undo
+Y02-13	R5-T02-1	### Y02-13 CSV paths the tokenizer cannot take
+Y02-14	R5-T18-1	### Y02-14 Bookmark match defaults
+Y02-15	R5-T31-13	### Y02-15 Unused page padding override
+Y02-16	R1-T31-5	### Y02-16 Gallery heading accent outside Settings
+Y02-17	R5-T24-4	### Y02-17 Dead library fixture input
+Y02-18	R5-T24-10	### Y02-18 Unread batch fixture Item id
+Y03-2	T02-4	### Y03-2 Digest comment-line default
+Y03-3	T04-1	### Y03-3 Provider deletion trigger
+Y03-4	T03-2	### Y03-4 Reddit comment source still allowed by SQL
+Y03-5	T04-3	### Y03-5 Duplicate Export log on job deletion
+Y03-7	T10-5	### Y03-7 Pre-isolation Restore job ceiling
+Y03-9	R3-T10-3	### Y03-9 ZIP64 unused tail field
+Y03-10	R5-T04-107	### Y03-10 ZIP directory impossible defaults
+Y03-13	R5-T30-204	### Y03-13 Unused pasted-text rebuild
+Y04-1	T01-4	### Y04-1 Progress column exemption
+Y04-2	T23-8	### Y04-2 Reddit exception in the comment CHECK
+Y04-3	T05-3	### Y04-3 Copy the upgrade preamble into each migration
+Y04-4	T08-10	### Y04-4 Release overlap rule
+Y04-6	T30-4	### Y04-6 HTTP model fixture
+Y04-7	T17-1	### Y04-7 Sample Digest release wake exception
+Y04-8	R5-T02-20	### Y04-8 Impossible quote offset fallback
+Y04-9	R6-T10-105	### Y04-9 Full text branch in the overflow cutter
+Y04-11	R5-T02-106	### Y04-11 Two unused paste action cases
+Y04-12	R1-T29-2	### Y04-12 Empty metadata default and unused literal kind
+Y04-13	T11-1	### Y04-13 Second Digest generation checks during publication
+Y04-14	R5-T29-203	### Y04-14 Missing owner after finding Highlights
+Y04-15	T23-1	### Y04-15 Old Reddit comment bylines in Markdown
+Y04-16	T23-2	### Y04-16 Authorless kept comment
+Y04-17	T25-14	### Y04-17 Obsidian title aliases
+Y04-18	R5-T11-3	### Y04-18 Digestless Related Item fixture
+Y04-19	R5-T29-211	### Y04-19 Empty-array substitutes for fixed test inputs
+Y05-1	T20-2	### Y05-1 Omitted token scopes in the test name
+Y05-2	R5-T29-214	### Y05-2 Empty scopes for a demo visitor
+Y05-3	R1-T22-2	### Y05-3 Pending save accepted as a worker reply
+Y05-4	R5-T31-3	### Y05-4 Unused access result on token-needed
+Y05-5	R5-T31-106	### Y05-5 Missing spelling in Tidying
+Y05-6	R5-T31-107	### Y05-6 Missing topic after a successful library read
+Y05-7	R5-T03-5	### Y05-7 Zero counts when the count query returns no row
+Y05-8	R4-T23-1	### Y05-8 Successful X lease without a library
+Y05-10	R5-T04-18	### Y05-10 Empty batch substituted for a refused write
+Y05-11	T06-2	### Y05-11 Retrying a failed zip open in the same attempt
+Y05-12	T31-6	### Y05-12 Missing page setting attribute
+Y05-13	R5-T23-107	### Y05-13 Unlabelled horizontal scroller
+Y05-14	T31-11	### Y05-14 Field immediately followed by note text
+Y05-15	T31-4	### Y05-15 Measuring obsolete panel controls
+Y05-16	R5-T31-16	### Y05-16 Measuring a panel without its body
+Y05-17	R5-T30-207	### Y05-17 Partially reported bot
+Y06-1	T14-4	### Y06-1 Tidying sent as proposals
+Y06-2	T08-11	### Y06-2 Waiting Links migration and invalidation
+Y06-3	T04-4	### Y06-3 Old key in the Waiting Links update trigger
+Y06-4	T10-17	### Y06-4 Daily Copy creation time standing in for completion
+Y06-5	R2-T29-1	### Y06-5 OpenRouter HEAD exception
+Y06-6	R2-T23-1	### Y06-6 Redundant bot exemption from Restore isolation test
+Y06-7	R5-T28-14	### Y06-7 Unreachable regular-expression diagnostic
+Y06-8	R5-T02-109	### Y06-8 Unused body samples in the 412 test
+Y06-10	T30-4	### Y06-10 Completed caller task with a retained Digest
+Y06-11	R5-T23-112	### Y06-11 Mixed author identity fixtures
+Y06-12	R3-T29-7	### Y06-12 Missing Restore treated as successful cancellation
+Y07-2	T05-2	### Y07-2 Rehearsing migrations from earlier schemas
+Y07-3	R5-T05-2	### Y07-3 Duplicate dry-run refusal
+Y07-4	R5-T25-105	### Y07-4 Job-only states in the verification poll
+Y07-5	R5-T25-105	### Y07-5 Polling an unsent verification
+Y07-8	T29-11	### Y07-8 Optional budget on the owner token route
+Y07-9	R5-T25-3	### Y07-9 Non-quote X timestamps
+Y07-10	R5-T02-8	### Y07-10 Missing totals row
+Y07-11	R5-T21-14	### Y07-11 Blank storage key and value in screenshots
+Y07-13	R1-T22-1	### Y07-13 Alternate smoke session URL
+Y07-14	R5-T22-8	### Y07-14 Actionless act
+Y07-15	R5-T05-10	### Y07-15 Missing first message fragment
+Y08-1	T05-8	### Y08-1 Old-client rule in the TypeScript examples
+Y08-2	T05-8	### Y08-2 Blanket versioning of persisted JSON
+Y08-4	R3-T31-4	### Y08-4 Unmatchable Gallery Note spacing
+Y08-5	R5-T27-1	### Y08-5 Missing settings snapshot
+Y08-6	R5-T02-119	### Y08-6 Unknown automatic reader
+Y08-7	T25-6	### Y08-7 X token save accepts impossible refusals
+Y08-8	T25-5	### Y08-8 Verify refusal status
+Y08-9	R5-T02-11	### Y08-9 Manual check slice and scheduled progress on the wire
+Y08-10	R5-T10-8	### Y08-10 Restore guesses the parent column name
+Y08-11	R5-T27-17	### Y08-11 Second null path in the write checker
+Y08-12	R5-T27-10	### Y08-12 Unreachable syntax node alternatives
+Y09-1	T01-1	### Y09-1 Historical migration test harness
+Y09-3	T31-9	### Y09-3 Reader comment count class
+Y09-4	T31-17	### Y09-4 Loading picture pseudo-element override
+Y09-5	R5-T30-105	### Y09-5 Impossible untimed log reset
+Y09-9	R5-T02-13	### Y09-9 Unused X verification fixture overrides
+Y09-10	R4-T13-2	### Y09-10 Verification test fallback after a successful assertion
+Y09-11	R5-T23-8	### Y09-11 Default X post ID
+Y09-12	R5-T23-128	### Y09-12 Default quoted post ID
+Y09-14	R5-T16-6	### Y09-14 Summary cleanup fixture projection
+Y09-16	T30-12	### Y09-16 List fixture paging parameter
+Y09-17	R5-T02-101	### Y09-17 Zero as a disabled timer
+Y09-18	R5-T23-101	### Y09-18 Retry check inside a ready Digest note
+Y09-19	T05-9	### Y09-19 Live Worker rollback tests
+Y10-3	R5-T27-2	### Y10-3 Single failed opening cannot return zero results
+Y10-5	R5-T10-6	### Y10-5 Missing batch result treated as an empty table
+Y10-6	R5-T04-123	### Y10-6 Missing aggregate treated as no unfinished work
+Y10-7	R6-T26-3	### Y10-7 Export cell fallback after validation
+Y10-9	R5-T19-5	### Y10-9 GitHub test title describes deleted cases
+Y10-10	T10-9	### Y10-10 Bot update toggle cannot return Restoring
+Y10-11	R5-T23-108	### Y10-11 Ended X checks without an end time
+Y10-12	R5-T23-108	### Y10-12 Failed X check without a reason
+Y10-13	R5-T10-18	### Y10-13 Unread X check response fields
+Y10-16	R6-T02-3	### Y10-16 Highlights returns unused image alt text
+Y11-1	R5-T31-20	### Y11-1 Missing Markdown node in X quotes
+Y11-2	R5-T31-20	### Y11-2 Missing X scope inside QuoteParagraph
+Y11-3	R5-T23-13	### Y11-3 Missing parent after successful membership check
+Y11-4	T25-4	### Y11-4 Successful X response treated as refusal
+Y11-5	T25-4	### Y11-5 Credential failures in the X response mapper
+Y11-6	T25-4	### Y11-6 Terminal network mapping for an X rate limit
+Y11-8	T13-1	### Y11-8 Obsolete summary in bot test input
+Y11-9	T30-16	### Y11-9 Unused sample sequence index
+Y11-11	R5-T27-10	### Y11-11 Non-call in the set of batch calls
+Y11-15	R5-T31-103	### Y11-15 Singular show-more label for a folded code block
+Y12-3	R5-T04-21	### Y12-3 Null media branches after SQL filtering
+Y12-4	R5-T30-101	### Y12-4 Release file mode substitute
+Y12-5	T27-3	### Y12-5 Planned documentation bypass
+Y12-7	R5-T01-7	### Y12-7 Test-only deadline override
+Y12-8	R5-T01-7	### Y12-8 Download time override for deleted test cases
+Y12-9	R5-T11-4	### Y12-9 Restore suite still claims a removed assertion
+Y12-10	T30-16	### Y12-10 Synthetic mouse release during sample seeding
+Y12-11	T31-22	### Y12-11 Unused highlight flash token
+Y12-13	R5-T11-5	### Y12-13 Item target on the replace event
+Y13-1	T14-1	### Y13-1 Bot requests to the three pre-v1 addresses
+Y13-2	T19-9	### Y13-2 Webhook task ID as a JSON string
+Y13-4	R5-T19-3	### Y13-4 Trailing newline removal after command substitution
+Y13-5	T17-2	### Y13-5 Special alert for an Instance behind the Bot
+Y13-6	R3-T10-1	### Y13-6 Daily copy fingerprint across builds
+Y13-7	R3-T10-1	### Y13-7 Zero-file fallback for a missing final table tally
+Y13-8	T26-2	### Y13-8 Nullable migration in the full Export manifest
+Y13-9	R5-T10-128	### Y13-9 Original path as a substitute for a matched changed-file key
+Y13-10	R5-T27-4	### Y13-10 Second empty-text fallback for a Highlight
+Y13-11	R5-T30-107	### Y13-11 Second failure value for Bot setup reads
+Y13-12	R5-T05-11	### Y13-12 Settlement outside a running Settings action
+Y13-13	R5-T02-111	### Y13-13 Empty title for unfiltered All
+Y13-14	R5-T26-9	### Y13-14 Missing COPY capture
+Y13-15	R5-T27-10	### Y13-15 Rechecking the syntax node kind after indexed lookup
+Y13-16	R6-T27-4	### Y13-16 Missing current SQL interpolation
+Y13-17	R5-T23-116	### Y13-17 No first literal segment of a constant template
+Y13-18	R5-T05-17	### Y13-18 Refresh fixture's job zero
+Y13-19	R5-T17-1	### Y13-19 Rechecking the already parsed installed tag
+Y14-2	T12-1	### Y14-2 Older stored YouTube watch keys
+Y14-3	T17-1	### Y14-3 Sample Digest used to wake a bot for updates
+Y14-4	T06-2	### Y14-4 Re-read the applied migration within one Restore job
+Y14-5	R5-T23-3	### Y14-5 Running scheduled check without a job id
+Y14-6	R6-T06-3	### Y14-6 Deferred Restore unit
+Y14-7	R5-T08-6	### Y14-7 Restore guards that fall back to weaker predicates
+Y14-8	R5-T10-110	### Y14-8 Unknown Restore table after registry lookup
+Y14-9	R5-T01-12	### Y14-9 Missing key after ordinary row validation
+Y14-10	R5-T10-124	### Y14-10 Missing last bind list
+Y14-11	R5-T23-1	### Y14-11 Null comment after SQL exclusion
+Y14-12	R5-T21-10	### Y14-12 Empty highlight action after popover dismissal
+Y14-13	R5-T30-106	### Y14-13 Unread group creation flags
+Y14-14	R5-T04-19	### Y14-14 Empty URL substituted for a missing group position
+Y14-15	T31-10	### Y14-15 Zero code point for an empty iterated character
+Y15-1	T01-1	### Y15-1 Pre-0002 library conversion tests
+Y15-2	T28-3	### Y15-2 Extension without webRequest
+Y15-3	R5-T26-11	### Y15-3 Empty byte array after key validation
+Y15-4	R5-T25-14	### Y15-4 Empty cooldown predicate
+Y15-6	R6-T26-4	### Y15-6 Unseen destination in the bot command walk
+Y15-8	R2-T27-2	### Y15-8 Unread write-graph unit name
+Y15-9	R5-T01-13	### Y15-9 Missing units during query traversal
+Y15-10	R5-T27-16	### Y15-10 Missing declaration after successful resolution
+Y15-11	R2-T02-1	### Y15-11 Non-property after filtering
+Y15-12	R2-T10-6	### Y15-12 Missing raw SQL verb
+Y15-13	R6-T04-16	### Y15-13 Second member-expression check
+Y15-14	R1-T28-1	### Y15-14 Double slot release
+Y15-15	R1-T28-1	### Y15-15 Already aborted waiter at handover
+Y16-1	T14-4	### Y16-1 Tidying sent as proposals
+Y16-2	T22-2	### Y16-2 Missing delete route treated as another build
+Y16-3	T22-3	### Y16-3 Browser time substituted after the Instance clock is known
+Y16-4	R3-T08-1	### Y16-4 Already consumed Worker response
+Y16-5	T25-9	### Y16-5 Reclassifying the selected page reader's address
+Y16-6	R3-T25-5	### Y16-6 First verification request over budget
+Y16-7	R4-T13-2	### Y16-7 Unused list on asking progress
+Y16-8	R5-T30-107	### Y16-8 Setup failure outside both settled reads
+Y16-9	R5-T17-2	### Y16-9 SQL fallback for an empty list of conditions
+Y16-10	R6-T23-1	### Y16-10 Empty projection for an ignored root
+Y16-11	R5-T05-8	### Y16-11 Invalid first stable constant
+Y16-12	R5-T29-111	### Y16-12 Impossible file response alternatives in the demo test
+Y16-14	R5-T02-115	### Y16-14 Unused sent array in the note fixture
+Y17-1	T22-2	### Y17-1 Delete treats a missing prerequisite as a version mismatch
+Y17-2	T22-2	### Y17-2 Delete silently replaces a 404 failure with a reload prompt
+Y17-3	T09-1	### Y17-3 Daily copy upload by a superseded build
+Y17-4	T23-2	### Y17-4 Null author on a displayed comment
+Y17-5	R5-T29-208	### Y17-5 Empty URL for a surplus batch result
+Y17-6	R6-T26-1	### Y17-6 Restore test's synthetic run zero
+Y17-7	R5-T10-103	### Y17-7 Blocked activation hiding a live countdown
+Y17-9	T08-7	### Y17-9 Pre-baseline startup and conversion instructions
+Y17-11	T08-7	### Y17-11 Earlier agents, scripts and Extension
+Y17-12	T29-1	### Y17-12 Temporary bot addresses and version pin in release notes
+Y17-13	T08-8	### Y17-13 Retired features still advertised in pending fixes
+Y17-14	T07-2	### Y17-14 Automatic extra copy after a schema update
+Y18-3	R5-T10-109	### Y18-3 Export manifest that does not fit
+Y18-5	R5-T04-124	### Y18-5 Empty result fallback after SQL coalesce
+Y18-6	R6-T10-1	### Y18-6 Obsolete AI network port in lint guidance
+Y18-7	T27-10	### Y18-7 Unused bundler comment exemptions
+Y18-8	R3-T29-5	### Y18-8 Null Highlight list entry
+Y18-9	R5-T26-8	### Y18-9 Missing command marker in fixed sign-in text
+Y18-11	R6-T25-6	### Y18-11 GitHub refusal status detail
+Y18-14	R6-T29-101	### Y18-14 Empty Related Items fixture
+Y19-1	T01-4	### Y19-1 Retired reading progress
+Y19-2	T08-2	### Y19-2 Rollback to a build before passkeys
+Y19-3	R4-T30-2	### Y19-3 Reveal a Library row without focusing it
+Y19-4	T31-21	### Y19-4 Reader retry button style override
+Y19-5	T30-18	### Y19-5 Screenshot info carries the owner key
+Y19-8	R5-T10-12	### Y19-8 Next log write time when a usable code exists
+Y19-9	R2-T12-1	### Y19-9 Export deduplicates already distinct operations
+Y19-10	R5-T13-14	### Y19-10 Fractional SQLite value sizing
+Y19-11	R5-T04-102	### Y19-11 CRC table and input zero fallbacks
+Y19-12	R5-T30-101	### Y19-12 Empty session cookie fallback in the revocation fixture
+Y19-13	R5-T30-103	### Y19-13 Missing quote IDs in fixed test data
+Y20-2	R2-T10-7	### Y20-2 Retired credential state
+Y20-3	R1-T31-4	### Y20-3 Reset variable in setup-only formatting
+Y20-4	T31-20	### Y20-4 Former import textarea
+Y20-5	R3-T31-1	### Y20-5 Search magnifier
+Y20-6	T31-10	### Y20-6 Topic colour from a key hash
+Y20-7	T10-11	### Y20-7 Mixed-build explanation in file deletion lint
+Y20-8	T25-9	### Y20-8 Unreachable X details reader
+Y20-9	R4-T23-3	### Y20-9 Reader's second missing-parent fallback
+Y20-10	R5-T23-106	### Y20-10 Sparse comment array branches
+Y20-15	T17-1	### Y20-15 Sample Digest as a bot update notification
+Y20-16	R5-T15-2	### Y20-16 Empty final-line fallback
+Y20-17	R1-T29-2	### Y20-17 Implicit non-demo document
+Y20-18	R5-T25-5	### Y20-18 Missing regex capture
+Y20-20	R5-T28-2	### Y20-20 Missing table and column in the credential inventory
+Y21-2	T25-2	### Y21-2 Failed X check with replacement counts
+Y21-3	R1-T25-1	### Y21-3 Reservation inputs at claim time
+Y21-5	R3-T25-1	### Y21-5 Download time retained on failed checks
+Y21-6	R5-T02-110	### Y21-6 Missing byte count for an already selected comment
+Y21-7	R5-T04-5	### Y21-7 Empty SQL condition for one changed column
+Y21-8	R5-T03-4	### Y21-8 Missing kept field in withdrawal test
+Y21-9	R5-T27-8	### Y21-9 Empty timing samples for absent regex sizes
+Y22-2	T14-1	### Y22-2 Container path rewrite
+Y22-5	R4-T31-11	### Y22-5 Generic JSON cell fallback
+Y22-6	T10-8	### Y22-6 Restore uniqueness error by column
+Y22-7	T29-6	### Y22-7 Echoed Restore ids
+Y22-8	T29-6	### Y22-8 Overbroad Restore error declarations
+Y22-9	T26-2	### Y22-9 Historical manifest example
+Y22-11	R5-T23-101	### Y22-11 Reader retry with no target
+Y22-14	R5-T24-12	### Y22-14 Unused waiting claim results
+Y22-15	R5-T17-2	### Y22-15 Empty Digest predicate
+Y22-18	T05-11	### Y22-18 Future patch compatibility rule
+Y23-1	T14-4	### Y23-1 Retired bot task in the closed-task test
+Y23-2	T09-2	### Y23-2 Daily Copy layout fingerprint
+Y23-3	T17-2	### Y23-3 Install report refusing the installed release
+Y23-4	R4-T10-1	### Y23-4 Running check inside due
+Y23-5	R5-T04-121	### Y23-5 Retry from epoch zero and failure without reason
+Y23-6	R5-T30-109	### Y23-6 Note states excluded before dispatch
+Y23-7	R5-T02-117	### Y23-7 Initially open toggle
+Y23-9	R5-T04-12	### Y23-9 Empty last item on an overflowing page
+Y23-10	R5-T21-3	### Y23-10 Pending Look choice without an operation
+Y23-11	R5-T21-11	### Y23-11 Empty random draw
+Y23-12	R5-T21-3	### Y23-12 Null choice after matching its complete prefix
+Y23-13	R5-T01-13	### Y23-13 Empty trigger target
+Y23-14	R5-T27-10	### Y23-14 Mismatched source node types
+Y23-15	R5-T04-111	### Y23-15 Missing source parameter after resolving it
+Y23-16	R5-T04-112	### Y23-16 Empty member name after a successful lookup
+Y24-1	T12-1	### Y24-1 Stored YouTube spellings
+Y24-2	T12-1	### Y24-2 Repeated query delimiters in current URLs
+Y24-4	T22-1	### Y24-4 Different-version notification on JSON mismatch
+Y24-5	T07-2	### Y24-5 Restore via the previous release
+Y24-6	T06-1	### Y24-6 Special messages for a release change partway through Restore
+Y24-9	R5-T17-2	### Y24-9 Second holding expression
+Y24-11	R5-T30-108	### Y24-11 Row retry without a target
+Y24-12	R6-T29-6	### Y24-12 Missing countdown on a live reset code
+Y24-13	R2-T31-1	### Y24-13 Help text code selector
+Y24-14	T31-5	### Y24-14 Look panel third-level heading
+Y24-15	T31-5	### Y24-15 Modal without tiles
+Y25-1	T30-6	### Y25-1 Grok CLI photo placeholder
+Y25-2	T30-6	### Y25-2 Grok CLI reply exclusion
+Y25-3	T29-3	### Y25-3 Saved date on each Highlights item
+Y25-4	T29-3	### Y25-4 Entry date sent beyond Highlights pagination
+Y25-6	T31-3	### Y25-6 Listbox selector
+Y25-7	T31-4	### Y25-7 Focus fallback for the former Instance menu
+Y25-8	R5-T31-16	### Y25-8 Bodyless Look panel
+Y25-9	R5-T23-105	### Y25-9 Comment folding without Markdown
+Y25-11	T29-9	### Y25-11 Unread error text in the internal bot answer
+Y25-12	R5-T11-6	### Y25-12 Impossible empty Related job condition
+Y25-13	T08-9	### Y25-13 Rehearsing a reverse migration
+Y26-1	T15-2	### Y26-1 Retired webhook kinds
+Y26-2	T14-4	### Y26-2 Tidying sent as proposals
+Y26-3	T15-3	### Y26-3 Digest summary in the bot example
+Y26-5	R6-T19-7	### Y26-5 Obsolete output filenames in the write test
+Y26-6	R5-T24-7	### Y26-6 Second Article left by an orphan-file test
+Y26-7	R2-T30-7	### Y26-7 Reddit Item hosting the note test's thread
+Y26-8	R5-T30-203	### Y26-8 Impossible missing table component
+Y26-9	R5-T30-203	### Y26-9 Missing location for a discovered table
+Y26-10	R5-T03-2	### Y26-10 Page names checked against their own source
+Y27-1	T01-1	### Y27-1 Pre-note Highlight conversion test
+Y27-2	T23-7	### Y27-2 Reddit letters and case folding
+Y27-3	T23-7	### Y27-3 Caller-sent keptComments
+Y27-4	T14-2	### Y27-4 Lost-answer mock for a removed Bot screen test
+Y27-5	R5-T30-111	### Y27-5 Empty SQL case fallback
+Y27-6	R5-T07-12	### Y27-6 Immediate retry fallback
+Y27-8	T31-6	### Y27-8 Unread sort attribute
+Y27-10	T21-2	### Y27-10 Initializing shared preferences from a browser
+Y27-12	R5-T25-7	### Y27-12 Missing sole matching compliance job
+Y27-13	T03-2	### Y27-13 Reddit branch of the thread comment constraint
+Y28-1	T14-4	### Y28-1 Tidying sent as proposals
+Y28-2	T22-2	### Y28-2 Delete treats 404 as a different build
+Y28-3	T01-4	### Y28-3 Reading progress CHECK exemptions
+Y28-4	T01-1	### Y28-4 Migration 0006 fixtures
+Y28-5	T02-4	### Y28-5 Empty from_comments SQL default
+Y28-6	T31-22	### Y28-6 Unused Desk flash color
+Y28-7	R5-T28-16	### Y28-7 Retry delay after exhaustion
+Y28-8	R5-T13-1	### Y28-8 Already completed X verification on job entry
+Y28-9	R6-T25-3	### Y28-9 Unused bot send result details
+Y28-10	R5-T12-3	### Y28-10 Empty session id after owner authentication
+Y28-12	R6-T01-3	### Y28-12 Exact ZIP header read treats its buffer as partial
+Y28-13	R6-T01-3	### Y28-13 Negative ZIP extent length
+Y28-14	T23-3	### Y28-14 Nested more markers
+Y28-15	T29-3	### Y28-15 Highlight dates unused by the web UI
+Y29-1	T28-6	### Y29-1 Reddit Fill fixture
+Y29-2	T28-6	### Y29-2 Extension sending Reddit page text
+Y29-3	R5-T02-107	### Y29-3 Reddit session recorder
+Y29-4	R6-T19-8	### Y29-4 Fake origin without a header
+Y29-6	R5-T02-21	### Y29-6 Optional attempt count
+Y29-13	R5-T03-1	### Y29-13 Second null check on comment Highlights
+Y29-14	R5-T08-5	### Y29-14 Last section falling back to first
+Y29-16	R5-T04-14	### Y29-16 Trigger name missing from a successful match
+Y30-1	R3-T17-1	### Y30-1 Exception for the installed bot
+Y30-3	T22-1	### Y30-3 Reload prompt for another build
+Y30-4	T23-1	### Y30-4 Non-X comment bylines
+Y30-5	R1-T23-1	### Y30-5 Absent view with a readable comment
+Y30-7	T04-7	### Y30-7 Undo of an unwritten Restore
+Y30-8	R5-T04-106	### Y30-8 Missing undo table specifications
+Y30-9	R5-T31-1	### Y30-9 Empty catalog version fallback
+Y30-10	T25-4	### Y30-10 Two impossible endings after an X API read starts
+Y30-12	R2-T30-1	### Y30-12 Ownership checks on an X intake callback
+Y31-1	T23-8	### Y31-1 Reddit in the comment table CHECK
+Y31-2	T12-1	### Y31-2 Reparse an older stored key for a captured page
+Y31-3	R3-T17-1	### Y31-3 Exception for unversioned bot calls
+Y31-4	T19-10	### Y31-4 Frozen 403 sentences
+Y31-5	T30-15	### Y31-5 Unused stored-Digest option on selectItems
+Y31-6	R6-T12-5	### Y31-6 Explicit null in optional backup cells
+Y31-7	R5-T10-1	### Y31-7 Empty parent list for a missing registry entry
+Y31-8	R5-T10-111	### Y31-8 Missing record substituted during export
+Y31-9	R5-T11-6	### Y31-9 Empty conjunction defaults in Digest writes
+Y31-12	R5-T30-101	### Y31-12 Fallback cookie after splitting a string
+Y31-14	R5-T01-8	### Y31-14 Item view fixture substitutions
+Y32-1	R5-T27-6	### Y32-1 Optional Markdown component node
+Y32-2	T30-12	### Y32-2 Fetcher fixture's calls export
+Y32-3	T30-12	### Y32-3 Empty list after a successful fixture parse
+Y32-4	R6-T18-1	### Y32-4 Mandatory regex capture defaults
+Y32-5	R5-T22-11	### Y32-5 Out-of-bounds code point in the cover window
+Y32-6	R5-T07-9	### Y32-6 Missing first line of a Highlight
+Y32-7	R5-T23-5	### Y32-7 Missing key in a full excerpt cache
+Y32-8	R5-T28-8	### Y32-8 Empty handler group
+Y33-1	T12-2	### Y33-1 Re-parsing the stored key to recover an earlier spelling
+Y33-2	T12-1	### Y33-2 Daily budget credits for noncanonical YouTube keys
+Y33-3	T09-2	### Y33-3 Force a new daily copy on each layout change
+Y33-4	T22-3	### Y33-4 Browser clock fallback after deletion admission
+Y33-5	R6-T04-3	### Y33-5 Always-passing owner budget guard
+Y33-7	R5-T10-17	### Y33-7 Missing split points in a fixed pair
+Y34-1	T21-1	### Y34-1 Default for a retired Instance Look value
+Y34-2	T21-4	### Y34-2 Second Look validation on already parsed input
+Y34-3	T06-4	### Y34-3 Unwritten cancellation of a failed undo
+Y34-4	R5-T12-3	### Y34-4 Missing session after owner admission
+Y34-8	R5-T14-3	### Y34-8 Unused bot setup token fields
+Y34-9	T31-14	### Y34-9 Model picker measurement attribute
+Y34-10	R5-T05-13	### Y34-10 First radio fallback on a picker error
+Y34-12	R5-T12-4	### Y34-12 Highlight offset fallbacks
+Y34-13	R5-T25-6	### Y34-13 Missing previous edge or rewritten root
+Y34-15	R5-T04-10	### Y34-15 Missing table defaults in zip tests
+Y34-16	R5-T04-10	### Y34-16 Nullable migration in the export fixture
+Y35-1	T01-1	### Y35-1 Replace the pre-release baseline
+Y35-2	T01-4	### Y35-2 Reading percentage and two constraints
+Y35-3	T01-3	### Y35-3 Zero seeds for AUTOINCREMENT
+Y35-4	T04-2	### Y35-4 UPDATE triggers on rows never updated
+Y35-5	T04-3	### Y35-5 DELETE logging only reachable outside an Export
+Y35-6	T04-4	### Y35-6 Logging changes to immutable keys
+Y35-7	T04-4	### Y35-7 Immutable Item revision inputs
+Y35-8	T04-1	### Y35-8 Provider deletion revision
+Y35-9	T06-4	### Y35-9 Direct cancellation after failed undo
+Y35-10	R5-T25-104	### Y35-10 Missing Library paste provider
+Y35-11	R5-T21-13	### Y35-11 Absent children after finding two blocks
+Y36-1	T25-9	### Y36-1 Generic page reader’s non-link branch
+Y36-2	R5-T01-10	### Y36-2 GitHub exclusion inside supplied-page processing
+Y36-4	R5-T31-9	### Y36-4 Equal screens after a transition
+Y36-5	R5-T23-125	### Y36-5 Unread filter attributes
+Y36-6	T31-23	### Y36-6 Unused Tailwind names
+Y36-7	R2-T30-1	### Y36-7 Unused Related pick task and job projections
+Y36-8	R5-T04-13	### Y36-8 Empty template for a missing Item
+Y36-9	R6-T12-7	### Y36-9 Defaults for mandatory heredoc captures
+Y36-10	R5-T10-15	### Y36-10 R2 continuation without a cursor
+Y36-11	T23-8	### Y36-11 Article comments in the Digest example
+Y36-12	T26-3	### Y36-12 Database and bucket overrides for older Cloudflare names
+Y37-1	T17-1	### Y37-1 Sample Digest as a bot update signal
+Y37-2	T24-4	### Y37-2 Duplicate X identifiers in stored task context
+Y37-3	R5-T03-3	### Y37-3 Missing heading level
+Y37-4	R5-T10-109	### Y37-4 Second fallback for a change page cursor
+Y37-6	R5-T02-22	### Y37-6 Missing migration row in the test helper
+Y37-7	R5-T22-1	### Y37-7 Empty session cookie fallback
+Y37-8	T30-16	### Y37-8 Sample server setup-code line filter
+Y37-9	T10-7	### Y37-9 Restore creation timestamp as a second identity
+Y38-1	T05-5	### Y38-1 Restore through the last two-form Digest build
+Y38-2	T07-2	### Y38-2 Restore first, then upgrade
+Y38-3	T09-2	### Y38-3 Daily copy started immediately after a format change
+Y38-5	T09-1	### Y38-5 Older Worker scheduling or certifying a copy after migration
+Y38-6	R5-T01-1	### Y38-6 Missing journal tag
+Y38-8	R5-T16-2	### Y38-8 Empty tag aggregate fallback
+Y38-9	R5-T11-6	### Y38-9 Digest predicates falling back to false
+Y38-10	R5-T17-2	### Y38-10 Export guard falling back to the ID or run alone
+Y38-11	R5-T17-2	### Y38-11 Timeout guard without the job claim
+Y38-12	R2-T30-1	### Y38-12 Null timeout predicate on an existing task
+Y38-13	R5-T10-108	### Y38-13 Empty ordered change set
+Y38-14	R5-T02-108	### Y38-14 Missing X post offsets in the Markdown test
+Y38-16	R5-T10-23	### Y38-16 Unread Export test result
+Y39-1	T31-22	### Y39-1 Gallery highlight flash
+Y39-2	R5-T04-119	### Y39-2 Missing message on classified errors
+Y39-4	R5-T12-3	### Y39-4 Empty session ID in Bot setup
+Y39-5	R5-T21-12	### Y39-5 Second Markdown load path
+Y39-6	R5-T08-12	### Y39-6 Missing Item immediately after keeping it
+Y39-7	R5-T02-114	### Y39-7 A populated list without its first page header
+Y39-9	T06-4	### Y39-9 Direct cancellation after failed undo
+Y39-10	R5-T08-8	### Y39-10 Zero queued Digests supplied for completed runs
+Y39-11	R2-T10-1	### Y39-11 Sorting already ordered upload parts
+Y39-12	R2-T26-1	### Y39-12 Second missing-table fallback
+Y39-14	R1-T10-3	### Y39-14 Explicit directory entries under records
+Y39-15	R5-T07-3	### Y39-15 Unreachable failure after a successful wait
+Y39-17	T09-1	### Y39-17 Daily copy deployment overlap rule
+Y40-1	T29-4	### Y40-1 AI settings response revision
+Y40-2	T27-10	### Y40-2 Obsolete Markdown detector waiver
+Y40-3	T24-4	### Y40-3 Duplicate X intake context fields
+Y40-4	R2-T16-3	### Y40-4 Applying an already answered intake task
+Y40-5	R5-T17-2	### Y40-5 Provider-only fallback in the bot guard
+Y40-6	R6-T10-107	### Y40-6 Missing jobs sequence during Restore finish
+Y40-7	R5-T04-105	### Y40-7 Missing Restore on a second read
+Y40-8	R2-T08-1	### Y40-8 Unconditional clearing parameter
+Y40-9	R5-T04-104	### Y40-9 Empty highlight owner group
+Y40-11	R5-T31-107	### Y40-11 Catalogue names that disappear inside a batch
+Y40-12	R5-T13-7	### Y40-12 Impossible failed prefix match
+Y40-13	R5-T27-7	### Y40-13 Empty links array on submit
+Y40-14	R5-T08-10	### Y40-14 Default clock for removed proposal tests
+Y40-15	R5-T11-9	### Y40-15 Unused job seed attempts override
+Y40-18	R5-T02-14	### Y40-18 Second Verify outcome after assertion
+Y40-19	T01-1	### Y40-19 Roadmap instruction for the migration chain
+Y40-20	T17-1	### Y40-20 Release wake by sample Digest
+Y40-21	T14-4	### Y40-21 Bot vocabulary and address transition
+Y40-22	R2-T30-1	### Y40-22 Unread task input revisions for Related and Tidy
+Y41-3	R3-T29-4	### Y41-3 Uninterruptible pause
+Y41-5	R5-T11-6	### Y41-5 Empty SQL disjunction
+Y41-6	R5-T24-6	### Y41-6 Publishing a thread without an anchor guard
+Y41-7	R5-T25-11	### Y41-7 Wait reason without retry time
+Y41-8	R5-T25-109	### Y41-8 Missing sole anchor
+Y41-10	R4-T25-2	### Y41-10 Refreshed X card in first-run smoke
+Y41-11	R5-T31-113	### Y41-11 Topic color on loading placeholders
+Y41-12	R5-T30-6	### Y41-12 Synthetic HTTP status zero
+Y41-13	R5-T19-2	### Y41-13 Array-valued response headers
+Y41-15	T05-9	### Y41-15 Automatic Worker rollback
+Y41-16	T22-6	### Y41-16 Guarded delete success distinction
+Y41-17	R5-T22-3	### Y41-17 Full Item on too-early refusal
+Y41-18	R5-T23-18	### Y41-18 Whole Highlight on removal conflict
+Y42-1	T14-1	### Y42-1 Bookmark test reads an old bot address
+Y42-5	T22-2	### Y42-5 Guarded delete cannot succeed with zero rows
+Y42-8	R6-T10-112	### Y42-8 Unused filter prop on the final Highlights list
+Y42-10	R5-T19-1	### Y42-10 Empty first split element default
+Y42-11	R6-T14-1	### Y42-11 Zero ids in the related-link fixture
+Y42-12	R5-T01-6	### Y42-12 Cancel helper's unused action suffix
+Y42-13	R5-T23-121	### Y42-13 Empty page with a continuation
+Y42-14	R5-T28-10	### Y42-14 Loading as the answer to a session check
+Y43-1	R5-T16-1	### Y43-1 Processing Item with a failed Digest
+Y43-3	R6-T25-6	### Y43-3 GitHub save accepts verification failures
+Y43-4	R6-T25-6	### Y43-4 Numeric GitHub refusal status
+Y43-6	R5-T10-107	### Y43-6 Singular file count on a finished Export
+Y43-7	R5-T01-14	### Y43-7 Out-of-range byte unit
+Y43-8	R5-T10-20	### Y43-8 Empty success response in a library refusal fixture
+Y43-9	R5-T02-103	### Y43-9 Missing menu trigger class
+Y44-1	T09-2	### Y44-1 Daily copy build fingerprint
+Y44-3	R1-T29-2	### Y44-3 Default grammar on the inner bearer parser
+Y44-5	R5-T04-9	### Y44-5 Timeout before the first plug-in
+Y44-7	R5-T02-4	### Y44-7 Empty prefixes for spelling repairs
+Y44-10	R5-T07-9	### Y44-10 Missing split parts in address parsing
+Y44-13	R5-T27-21	### Y44-13 Unused default for the write checker's call chain
+Y44-14	R5-T23-116	### Y44-14 Missing template segments in the write checker
+Y45-1	T26-4	### Y45-1 Wrangler switches left in the Worker size check
+Y45-2	R2-T10-4	### Y45-2 Alternate upload units
+Y45-4	R2-T27-3	### Y45-4 Null route after successful file validation
+Y45-5	R5-T12-3	### Y45-5 Empty session after owner admission
+Y45-6	T22-6	### Y45-6 Distinct success values for the same delete result
+Y45-7	R5-T22-3	### Y45-7 Item payload on a too-early refusal
+Y45-8	R5-T11-1	### Y45-8 Extra thread presence flag in the Markdown export
+Y45-9	R5-T13-11	### Y45-9 Unused comment metadata in the Markdown export
+Y45-10	R5-T13-12	### Y45-10 Digest status manufactured for Markdown
+Y45-11	R6-T22-3	### Y45-11 Missing counterpart at an equal-length thread position
+Y45-12	R5-T04-109	### Y45-12 Missing column treated as SQL null in Export tests
+Y45-13	R5-T29-211	### Y45-13 Unreachable topic and name defaults in SMALL
+Y45-16	R6-T02-1	### Y45-16 Unread fields in a claimed job
+Y45-19	R5-T13-6	### Y45-19 Missing final data event
+Y45-20	R5-T13-6	### Y45-20 Zero container marker
+Y45-21	R6-T19-4	### Y45-21 Missing disabled-construct list
+Y45-22	R5-T19-9	### Y45-22 Parser extension list initialized twice
+Y45-23	R6-T23-105	### Y45-23 Inferring list spacing from child count
+Y45-24	R6-T23-105	### Y45-24 List item without a list
+Y46-2	T17-1	### Y46-2 Wake a behind-version Bot with a sample Digest
+Y46-3	T23-5	### Y46-3 Missing authors on a newly fetched thread
+Y46-4	T24-5	### Y46-4 Non-status address in thread media processing
+Y46-6	R5-T12-5	### Y46-6 Batch insert result nobody reads
+Y46-7	R5-T17-2	### Y46-7 Missing language predicate fallback
+Y46-8	R5-T11-8	### Y46-8 Tidying with a Digest id but no title
+Y46-9	R2-T30-1	### Y46-9 Maximum Digest id recorded on a Tidying
+Y46-10	R5-T21-15	### Y46-10 Screenshot theme fallback
+Y46-11	T30-12	### Y46-11 Verification fixture's obsolete caller result
+Y46-12	R5-T19-7	### Y46-12 Unreachable bot command parser defaults
+Y46-13	R5-T26-5	### Y46-13 Unarmed activation callback defaults
+Y47-1	T10-6	### Y47-1 Restore’s unused table line counter
+Y47-4	R5-T04-21	### Y47-4 Missing key and size in stored images
+Y47-5	R5-T10-101	### Y47-5 Second null text fallback
+Y47-6	T21-4	### Y47-6 Refiltering a validated Look initialization response
+Y47-7	T30-18	### Y47-7 Screenshot server owner key
+Y47-8	R5-T04-12	### Y47-8 Empty fixture IDs in the Restore smoke flow
+Y47-9	R5-T21-2	### Y47-9 Empty split result in the folding table generator
+Y48-1	T09-2	### Y48-1 Upgrade fixture for daily copies
+Y48-2	T09-2	### Y48-2 Daily copy handed across layouts
+Y48-3	T09-1	### Y48-3 Migration during a PUT
+Y48-4	T07-6	### Y48-4 Restore mismatch after writing
+Y48-6	T20-2	### Y48-6 Token creation without a budget field
+Y48-7	R5-T10-12	### Y48-7 Unused next reset time for a live code
+Y48-8	R2-T20-1	### Y48-8 Bot setup receives the whole token summary
+Y48-9	R6-T23-2	### Y48-9 Extra fields on a Highlight removal conflict
+Y48-10	T28-1	### Y48-10 Manifest content-script exception
+Y48-11	T10-2	### Y48-11 Empty stream name on an invalid index
+Y48-12	R5-T25-101	### Y48-12 Empty successful manual lookup
+Y48-13	R5-T10-123	### Y48-13 Empty full object page
+Y48-14	R5-T17-2	### Y48-14 Empty SQL predicate fallbacks
+Y48-15	R5-T02-24	### Y48-15 Unused id in the X user map
+Y49-1	T01-1	### Y49-1 Conversion test for the Digest right
+Y49-2	T12-1	### Y49-2 Mobile YouTube keys Paste stopped producing
+Y49-3	T25-9	### Y49-3 Unreachable X reader method
+Y49-4	R2-T10-3	### Y49-4 Impossible CLI selection refusal
+Y49-5	R5-T25-12	### Y49-5 Bot cases in the model retry switch
+Y49-7	T25-6	### Y49-7 Unused X token refusal status
+Y49-8	T25-6	### Y49-8 Other X refusal reasons on token Save
+Y49-10	R1-T24-1	### Y49-10 Null file keys after SQL excluded them
+Y49-11	T27-2	### Y49-11 Screenshot exceptions for absent text classes
+Y49-12	R5-T04-8	### Y49-12 Redundant failure in the oEmbed fixture
+Y49-13	T31-16	### Y49-13 Gallery colors with no matching contents
+Y49-14	T05-11	### Y49-14 Patch release migration comparison
+Y50-1	T14-1	### Y50-1 Three unversioned bot route aliases
+Y50-2	T06-3	### Y50-2 Highlight note upgrade
+Y50-3	T09-2	### Y50-3 Immediate replacement copy on schema change
+Y50-4	R2-T17-2	### Y50-4 Job owner without an Item
+Y50-5	R5-T17-2	### Y50-5 Cap-only insertion fallback
+Y50-6	R2-T30-1	### Y50-6 Unused task revisions outside Digest work and X intake
+Y50-7	R6-T25-9	### Y50-7 Unused refresh label
+Y50-8	R5-T29-209	### Y50-8 Raw spelling on map miss
+Y50-9	R5-T10-16	### Y50-9 Supplied page in plug-in test helper
+Y50-10	R5-T10-25	### Y50-10 Unused window timer name
+Y50-11	R6-T12-2	### Y50-11 Null node on a non-break chunk
+Y50-12	R5-T08-5	### Y50-12 Missing array slots in Reader contents
+Y50-13	R5-T04-113	### Y50-13 Impossible write diagnostic alternatives
+Y50-15	R5-T27-11	### Y50-15 Loop iterator fallback with no binding
+Y52-1	T09-2	### Y52-1 Daily copy upgrade
+Y52-2	T01-4	### Y52-2 Reading progress exception
+Y52-5	R5-T14-7	### Y52-5 Signal-free AI settings read
+Y52-6	T23-5	### Y52-6 Missing author array on a stored thread
+Y52-7	R5-T25-3	### Y52-7 Dates on nonquoted X post spans
+Y52-8	R5-T05-1	### Y52-8 Empty state without a link
+Y52-9	R5-T05-1	### Y52-9 Visitor fallback to owner copy
+Y52-10	R5-T04-17	### Y52-10 Removing a nonexistent Export from Settings
+Y52-11	R5-T04-18	### Y52-11 Same failed Export returning to running
+Y52-12	R5-T02-16	### Y52-12 Unreachable retry predicate fallback
+Y52-13	R5-T31-5	### Y52-13 Missing Item after a successful retry batch
+Y52-14	R5-T13-4	### Y52-14 Out-of-set Item planning
+Y52-15	R5-T10-26	### Y52-15 Reusing the planner after an exception
+Y52-16	R6-T04-5	### Y52-16 Outer zero in plan sizing
+Y52-17	R5-T11-1	### Y52-17 Separate thread presence flag for Markdown
+Y52-18	R5-T23-2	### Y52-18 Unused comment metadata in Markdown plans
+Y52-19	R5-T04-101	### Y52-19 Null image after an equality join
+Y52-20	T30-19	### Y52-20 Old Worker build dependencies
+Y52-22	R5-T05-15	### Y52-22 Missing table fallback in the neighbour comparison
+Y52-24	R5-T02-12	### Y52-24 Empty list of bot file pieces
+Y52-25	R5-T19-4	### Y52-25 Unreachable claim failure message
+Y52-26	R5-T15-1	### Y52-26 Second store read failure filter
+Y53-2	T29-3	### Y53-2 Item save date in Highlights
+Y53-3	T29-3	### Y53-3 Entry date on the Highlights wire
+Y53-4	T28-4	### Y53-4 Extension scopes projection
+Y53-5	R3-T02-1	### Y53-5 Shelf query examples
+Y53-6	T22-6	### Y53-6 Unused guarded delete test options
+Y53-8	R5-T23-11	### Y53-8 Empty aggregate fallbacks
+Y53-9	R5-T07-2	### Y53-9 Empty cursor fallback on a full file page
+Y53-10	R5-T05-6	### Y53-10 GitHub repository path defaults
+Y53-11	R5-T23-123	### Y53-11 Reddit prefix fallback
+Y53-14	T06-1	### Y53-14 Update during cancellation fixture
+Y53-15	R5-T04-110	### Y53-15 Generic unseeded GET parameter values
+Y54-1	T14-4	### Y54-1 Bot task read calls Tidying “proposals”
+Y54-4	R5-T24-9	### Y54-4 Reddit still permitted in exported comment rows
+Y54-5	T31-22	### Y54-5 Orphaned Marker highlight flash color
+Y54-6	R5-T02-25	### Y54-6 Empty replacement for an absent map key
+Y54-10	T28-8	### Y54-10 Publish a rollback floor and teach in-place downgrade
+Y54-11	T05-1	### Y54-11 Reverse migration files and their dry run
+Y54-12	T05-9	### Y54-12 Live demo automatic return to the previous Worker
+Y54-13	T05-11	### Y54-13 Patch releases promise migration-free updates
+Y55-1	R5-T23-122	### Y55-1 Multiple tab capture modes
+Y55-2	R6-T27-1	### Y55-2 Non-identifier lint lookup
+Y55-3	R5-T02-123	### Y55-3 No-match fallback for a pattern that accepts empty text
+Y55-5	R5-T13-1	### Y55-5 X reply ID length checks behind a tighter limit
+Y55-8	R5-T13-1	### Y55-8 Unused successful result of the first X parse

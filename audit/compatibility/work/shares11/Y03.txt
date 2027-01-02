@@ -1,0 +1,10 @@
+src/features/ai/core/bot-verify-wait.ts
+.github/actions/setup-podman/action.yml
+src/features/paste/http/save-route-text.ts
+test/linear-text.test.ts
+web/src/store/delete-api.ts
+src/core/contract/thread-refusal.ts
+test/job-queue-calls.test.ts
+test/restore-altered-zip.test.ts
+web/src/reader/ReaderNote.tsx
+src/core/contract/file-keys.ts

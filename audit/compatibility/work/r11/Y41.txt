@@ -1,0 +1,108 @@
+# Share Y41
+
+### Y41-1 `itemId` parameter of `hasOpenJob`
+- Kind: removal
+- What / which older thing it serves: the optional second parameter asked about the Item of another row (the Obsidian mirror, the caller-sent Digest). Both callers are gone.
+- Places: `src/core/jobs/job-rows.ts:50-52` (`itemId?: Readonly<SQLWrapper>` and the value passed on to `hasOpenJobOf`)
+- Proof: every call in `src` gives at most the kind (`digest-marker.ts:35,65,86`, `digest-opening.ts:19,53`, `digest-stored.ts:96`, `item-status.ts:13`, `digest-input.ts:57`, `made-picture.ts:33`, `thread-read.ts:73`, `x-owed-reads.ts:27`); no test or tool calls it. The last two-argument calls went with 11b9f845 (Obsidian copy) and 6a584e54 (`CALLER_DIGEST_READY`). The `itemId` of `hasOpenJobOf` stays: `job-engine.ts:73` passes `jobs.itemId`.
+- Needs a step first: none
+
+### Y41-2 `item.savedAt` in the entries of the Highlights page
+- Kind: removal
+- What / which older thing it serves: the saved date of the Item, which the Highlights page showed on each entry before the redesign of 24 December.
+- Places: `src/core/contract/highlights-page-contract.ts:19`; the words "saved date" in `src/features/item/http/highlights-page-route.ts:26`; `src/features/item/core/highlights-page.ts` (`savedAt: items.savedAt` in `pageQuery`, `savedAt: row.savedAt` in `entryOf`); `test/highlights-page.test.ts:97-98`; `test/highlights-paging.test.ts:27`
+- Proof: the page reads only `id`, `source`, `title`, `topicColor` and `image` of `item` (`web/src/highlights/HighlightGroups.tsx:17-25`, `HighlightEntry.tsx`). Order and cursor use the entry's own `date`. The reader was `<SavedTime savedAt={item.savedAt}>` in `web/src/HighlightEntry.tsx:56`, last present before 5218ebc4. The Extension, the bot and `skills/threadsift-api` do not call `/api/highlights`. The field is sent on every entry and read by nobody.
+- Needs a step first: none
+
+### Y41-3 Agent tokens on `GET /api/highlights`
+- Kind: unsure
+- What / which older thing it serves: a token with the Read scope may call this route. It was part of the API for agents until fc8e5564 moved that API to `/api/v1` and left this route outside it.
+- Places: `src/features/item/http/highlights-page-route.ts:15` (`access("read", ...)`); `test/openapi.test.ts:197` (`tokenRoutes`)
+- Proof: fc8e5564 says "The calls for agents stand under /api/v1, and /api/v1/openapi.json describes only them"; `servedDocument` (`src/http/served-document.ts:84-89`) drops every other path. The only caller found is the web app (`web/src/store/api.ts:83-87`), with the owner's session. `access("owner", { demoRead: true })` would keep the demo, because `demoAnswer` (`src/http/access.ts`) looks only at `demoRead`. Unsure because no commit or doc says whether token access here was left on purpose. An agent gets Highlights per Item from `/api/v1/items/{id}`; the list over the whole library would be lost to it.
+- Needs a step first: if removed, check that no own script calls `/api/highlights` with a token
+
+### Y41-4 API manual in the descriptions of `GET /api/highlights`
+- Kind: removal
+- What / which older thing it serves: long prose for API callers, from the time when the served API document described every route.
+- Places: `src/features/item/http/highlights-page-route.ts:26` and `:30`
+- Proof: the app serves the document only for paths under `/api/v1/` (`src/http/app.ts:41` with the default `under` of `src/http/served-document.ts:84`), so this text reaches no caller since fc8e5564. Only tests build the document with `under = "/api/"`. What stays: the schemas and the status codes, which tests check, and a short `description`, which the OpenAPI types require. The cursor is still refused by `HighlightsQuerySchema`.
+- Needs a step first: none
+
+### Y41-5 CSS rule `.pg-col > p`
+- Kind: removal
+- What / which older thing it serves: the width of an intro paragraph directly in a page column. The rule came with the pages of cdc7d942; no page has such a paragraph now.
+- Places: `web/src/access/access.css:39-41`
+- Proof: `pg-col` is set in four places. Their direct children are `div`, `ol`, `span`, `output`, `nav` and `main`, never `p`: `web/src/bot-setup/BotSetupPage.tsx:27` (`Ghosts` or `ol.bs-steps`), `web/src/highlights/HighlightsMain.tsx:26` (`div.hp-tools`, `EmptyState`, `Notice`, `LoadMore`, `ol.hp-list`, `output`), `web/src/frame/Unreachable.tsx:37` (`div.acts`), `web/src/settings/SettingsColumns.tsx:37` (`nav`, `main`). `--measure-help` stays for `.fld-help` (`design/system/components.css:42`).
+- Needs a step first: none
+
+### Y41-6 `.claude/skills/**` in the formatter's ignore list
+- Kind: removal
+- What / which older thing it serves: it kept oxfmt off the scripts and JSON files of the vendored Impeccable skill. That skill is a plugin now.
+- Places: `.oxfmtrc.json:5`
+- Proof: 5a4f4fcb deleted the last JS and JSON files under `.claude/skills`. `git ls-files .claude/skills` now lists only `.md` files, which `**/*.md` already covers, and three files named `LICENSE`, which oxfmt does not format. The entry matches nothing else.
+- Needs a step first: none
+
+### Y41-7 Instruction for npm 12 in the Claude Code guide
+- Kind: unsure
+- What / which older thing it serves: a step for an npm that the image did not ship when it was last recorded, kept for a later image.
+- Places: `docs/guides/providers.md:60`
+- Proof: the guide runs npm only inside the container, and `Containerfile:1` pins one image, so one npm runs. 6070762b recorded npm 11.20.0 and "needs no change"; 28681d5d recorded 11.21.3 on 20 December. 4787deae still said that the image's npm needs no change; the guide no longer does. Unsure because the npm of today's pinned digest was not run here. With npm 11 the paragraph is dead and goes. With npm 12 the step is needed, but without "On npm 12" and before step 1.
+- Needs a step first: run `npm --version` in the current image
+
+### Y41-8 `requireResidentKey: true` beside `residentKey: "required"`
+- Kind: unsure
+- What / which older thing it serves: the WebAuthn Level 1 form of the same demand, for browsers that do not know `residentKey`.
+- Places: `web/src/data/passkey-api.ts:71`
+- Proof: line 70 states the same demand in the current form, and a browser that knows `residentKey` ignores the older field. `startRegistration` passes both on unchanged, and nothing in the repository reads the field. It came with the passkey feature (94d0bedd), so it serves no earlier Threadsift. Unsure because the WebAuthn standard still advises setting it with `required`, and a password manager that answers in place of the browser may read only this field.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/image-type.ts:22` `image/jpg`: web servers send this wrong type today.
+- `src/core/contract/image-type.ts:34` used again on the stored type in `image-serving.ts`: a check that refuses a bad value, not an old form.
+- `src/core/jobs/job-rows.ts:73` `attemptGeneration` and `attemptSupplied` in `holding`: attempts start again at 0 when the input changes (`job-engine.ts:109`), so the number alone does not name a claim.
+- `src/core/jobs/job-rows.ts:116` `staleRequeues`: counts Digests whose Topics changed during the run; read in `job-finish.ts` and `digest-publish.ts`.
+- `src/core/jobs/job-rows.ts:148` `onConflictDoNothing`: two requests can open the same job; `jobs_one_open_per_item_kind` decides.
+- `src/features/backup/core/export-download.ts` list of keys: every Export is stored as parts, directory and tail (`export-zip.ts:71`).
+- `src/targets/worker/index.ts` lazy import: keeps the Worker under Cloudflare's startup limit (77519df1).
+- `src/targets/node/fetcher-modules.ts:59,83-93` path and `file:` URL: two forms the operator may write today.
+- `src/core/schema/x-settings-tables.ts`: no row means Auto, the state of a new Instance.
+- `web/src/access/access.css` and `web/src/kit/CheckOption.tsx` forms outside a setting: Bot setup, sign-in, setup and reset draw the same parts without the Settings context.
+- `web/src/frame/frame.css` `--mh-line`: read in `web/src/paste/paste.css:100`.
+- `docs/guides/providers.md:9` "Settings takes no API key of an AI service": written when those Providers were removed (6a584e54), but it answers a question a new user has.
+- `docs/guides/providers.md:24` aliases when the program gives no list: the owner installs any Claude Code version, and the query can fail (`src/targets/node/claude-models.ts:9,36`).
+- `test/export-lifecycle.test.ts:86` "an older one that another tab still shows": a stale tab of the same build.
+- `test/passkeys.test.ts:294` no `Sec-Fetch-Site`: a refusal, not support for an old browser.
+- `.impeccable/design.json`: its tokens and bands exist today; its fingerprint does not match a plain SHA-256 of `DESIGN.md`, which is at most staleness.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/docs/guides/providers.md
+- read: ~/.cache/threadsift-compat/src/bot/routines/threadsift-bookmarks.md
+- read: ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-contract.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/SKILL.md
+- read: ~/.cache/threadsift-compat/src/src/core/contract/image-type.ts
+- read: ~/.cache/threadsift-compat/src/web/src/data/passkey-api.ts
+- read: ~/.cache/threadsift-compat/src/test/reader-text.test.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/fetcher-modules.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/CheckOption.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/reader/Tags.tsx
+- read: ~/.cache/threadsift-compat/src/test/passkeys.test.ts
+- read: ~/.cache/threadsift-compat/src/test/x-intake-refused.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/access.css
+- read: ~/.cache/threadsift-compat/src/web/src/look/style-pictures.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-download.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/frame.css
+- read: ~/.cache/threadsift-compat/src/web/src/settings/ai-buttons.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/instant.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/x-settings-tables.ts
+- read: ~/.cache/threadsift-compat/src/.oxfmtrc.json
+- read: ~/.cache/threadsift-compat/src/src/core/jobs/job-rows.ts
+- read: ~/.cache/threadsift-compat/src/test/export-lifecycle.test.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed/status-403.json
+- read: ~/.cache/threadsift-compat/src/web/src/frame/Ghosts.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/related/core/related-prepare.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/PrimaryNav.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/fetch-policies.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/http/highlights-page-route.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/worker/index.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-api.ts
+- read: ~/.cache/threadsift-compat/src/.impeccable/design.json

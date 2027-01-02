@@ -1,0 +1,179 @@
+# P03 findings (round 4)
+
+### P03-1 Old bot addresses in the app (`BOT_ADDRESSES`, `servedPath`)
+- Kind: removal
+- What / which older thing it serves: The map answers `/api/items`, `/api/items/batch` and `/api/topics` as if they were under `/api/v1`. Only the installed bot script asks there; commit fc8e5564 says so.
+- Places: `src/http/app.ts:15-23` and `:27` (`getPath`), `src/targets/node/index.ts:7,22`; the callers in `bot/scripts/threadsift.sh:31-37` (`route_of`); in this share `test/bot-bookmark-sync-harness.ts:31` reads `/api/items?url=`. Also `test/bot-script-links.test.ts:49`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, roadmap item 3.
+- Proof: The web app and the Extension call `/api/v1/...` only. The one real caller, today's script, can name the new addresses itself. Afterwards an old address gets the ordinary 404 of `app.all("/api/*")` (`src/http/app.ts:48`).
+- Needs a step first: move `route_of` to `/api/v1`, make a bot release, and let the owner's Bot install it. Without that the Bot's check, search, topics, save and bookmark sync fail.
+
+### P03-2 A Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy` to the kind of a removed feature, because the installed skill does not list `tidy`. The test case is named after that.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, used at `bot-task-send.ts:62` and `ai-task-read.ts:38`; `test/bot-kinds-apply.test.ts:27` (title "under the name its installed skill knows") and `:38`; `docs/architecture/ai-tasks-and-providers.md:36`; the kind list in `bot/skills/threadsift/SKILL.md:61`.
+- Proof: The store, the job and `BOT_TASK_KINDS` all say `tidy`. Nothing reads `proposals` back; only the skill's list of kinds needs it.
+- Needs a step first: name `tidy` in the skill, release the bot, and let the Bot save the new skill (it does so at the owner's next chat request, not at the update itself).
+
+### P03-3 Named import cursors, left without a user
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: `import: {name, cursor, previous, previousUpdatedAt}` in the batch call, `GET /api/imports/{name}` and the table `imports` were made for the bot's bookmark sync and the web app's Import screen. The bot got its own table (b18827cf), and the Import screen with its cursor went in 623d12bd.
+- Places: `src/core/contract/batch-wire.ts:17,33`; `src/core/contract/import-contract.ts:5-7,11-38,64,68-72` (the name, guarded and unguarded schemas); `src/features/paste/core/batch-paste.ts:39` and the `cursor` parameter of `pasteAll` and `pasteLinksThenSaveCursor`; `src/features/paste/http/batch-routes.ts:41` (half of the description), `:51`, `:54`, `invalidBatch` (`field: "import"`), the `import` of the answer; `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts`; `src/features/backup/core/backup-tables.ts` (`imports`); `src/features/paste/core/paste-refusal.ts:36`; `test/batch.test.ts` (the cursor cases).
+- Proof: No part of today's build sends `import`. `batchOf` (`src/core/contract/import-list.ts:38`) and the script's `send` build `{links}` only, and `web/src/paste/batch-api.ts` reads `results` only. The skill for agents (`skills/threadsift-api/SKILL.md`) does not name it. `/api/v1/openapi.json` describes the `import` field, but `servedDocument` keeps only `/api/v1/`, so the route that reads a cursor and its `updatedAt` back is not described anywhere an agent looks. What keeps this unsure: an agent can still find and send the field through that document.
+- Needs a step first: the owner checks that no routine of his sends `import`. The table is part of the Export, so remove it with the new baseline.
+
+### P03-4 `field` in the 400 of a batch
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: The index of the bad link was added for the old Import screen (db8f32e4), and its only reader went with that screen (623d12bd).
+- Places: `src/core/contract/batch-wire.ts:20-22` (`BatchInvalidSchema`), `src/features/paste/http/batch-routes.ts:49-52,59-65` (`invalidBatch`), `test/batch.test.ts:5,212-214`.
+- Proof: `BatchInvalidSchema` is imported only by the route and the test. The web app keeps just the status (`web/src/paste/batch-api.ts`, `rejected`), and the bot prints the raw body. `error` already starts with the place (`links.1...`, the test asserts it), so an agent loses no information. Unsure only because `/api/v1/openapi.json` offers the field to agents. Afterwards the default hook in `src/http/app.ts` answers the same 400 with `error`.
+- Needs a step first: none
+
+### P03-5 Bookmark window under the address and name of an old import cursor
+- Kind: removal, my choice
+- What / which older thing it serves: The window of bookmarks has had its own table since b18827cf, but keeps the address `/api/imports/x-bookmarks-marker` from the time when it was a row of `imports`. Because of that address, the general cursors have to refuse the name.
+- Places: `src/core/contract/import-contract.ts:9` (`BOOKMARK_IMPORT`) and `:17-19` (the reserved name); `src/features/paste/http/bookmark-window-route.ts:22`, and `:71` (the 409 text still says "bookmark marker"); `test/bookmark-window.test.ts:8`; `test/bot-bookmark-sync-harness.ts:28`; `bot/scripts/threadsift.sh:35-36`.
+- Proof: The window and the cursors share no table and no code (`bookmark-window.ts` against `import-cursor.ts`). The reserved name only protects the shared address. If P03-3 is done, the reserved name has nothing left to protect and goes at once. The address itself works and can stay; the owner loses nothing either way.
+- Needs a step first: for the address, the same bot release as P03-1. For the reserved name, P03-3 or a new address.
+
+### P03-6 Wake of a bot that runs an older release
+- Kind: removal, my choice
+- What / which older thing it serves: Every tick asks whether the Bot reported an older release than this Instance expects, and then sends it a Digest task for a sample text so that it updates itself. With today's build of both parts it never sends anything.
+- Places: `src/features/ai/core/bot-release-wake.ts` (whole), `src/features/ai/core/bot-release-ready.ts` (whole), `test/bot-release-wake.test.ts` (whole); `src/core/compose/tick.ts:3,45`; `bot-task-start.ts:44-47` (`wakeOwner`); `ai-task-writes.ts:14`; `src/core/schema/ai-task-tables.ts:7,30,36-39` (purpose `release-wake`, column `release`, its CHECK); `src/core/ai-tasks/ai-task-lifecycle.ts:148`; `test/ai-task-lifecycle.test.ts:287`; the setting `THREADSIFT_BOT_RELEASE_ORIGIN` (`src/targets/shared/public-origin.ts:39-48`, `settings.ts:14,54`, `ports.ts:28`, `instance-config.ts:15`, `test/instance.ts:49,153`), which only `bot-release-ready.ts` reads; `bot/README.md:19`.
+- Proof: The guard is `REPORTED_RELEASE < RELEASE` (`bot-release-wake.ts:49-59`), which holds only for a bot of another build. The Bot also updates without it, after its next webhook task or bookmark sync (`update auto` in the script), and when the owner says "update threadsift". He loses only the update of a Bot that gets no task and runs no sync for a while. Roadmap item 3 wants to replace the sample Digest with a ping.
+- Needs a step first: none for the code. The purpose and the column go with the new baseline.
+
+### P03-7 Bot state "ahead"
+- Kind: removal, my choice
+- What / which older thing it serves: Settings has a state of its own for a Bot that runs a newer release than the Instance expects. That happens only when the Instance is older than the Bot, for example after a rollback (commit d64a5542 gives this reason).
+- Places: `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, `src/features/ai/http/bot-install-routes.ts:36` (the `ahead` sentence), `test/bot-install.test.ts:35,42,57`, `web/src/settings/bot-update-text.ts:19-20,44-45`.
+- Proof: One build holds one `EXPECTED_BOT_RELEASE`, and the Bot installs only what its Instance expects, so the reported release is never higher within one build. He loses the sentence "The bot is on a newer release than this instance expects". Without the branch such a Bot would show as `waits`, whose text says "older release", so that text has to become neutral ("another release").
+- Needs a step first: none
+
+### P03-8 `unsupported-task` when a bot reads its task
+- Kind: removal
+- What / which older thing it serves: `GET /api/ai-tasks/{id}` answers 400 for a task whose kind this build does not know or whose stored context it cannot read. Only a task that another build started can be like that, for example one of a removed kind.
+- Places: `src/features/ai/core/ai-task-read.ts:24` and `:32-34`, `src/features/ai/http/ai-task-routes.ts:26-29,70-71`; the `null` of `describerOf` (`bot-task-kinds.ts:35-40`); the same check before a send in `bot-task-send.ts:58,88`.
+- Proof: A bot task is stored only by `startBotTask`, with a kind of `BOT_TASK_KINDS` (`digest`, `related_pick`, `tidy`), the intake kind or the sample, and with a context that the same declaration made (`startOf` in `bot-task-kind.ts:33-38`). `describerOf` covers all five, so within one build the answer is never null. No test reaches the branch. The `unsupported` of the two POST routes stays: a Digest posted to `/intake`, or an X link task posted to `/result`, is a real wrong call (`test/x-intake-answer.test.ts:138`). After the removal such a row should fail as an internal error, and the task runs out at its deadline.
+- Needs a step first: let open bot tasks of the old build end (each has a deadline), or stop the Instance before the update.
+
+### P03-9 Check of the executor when a bot answers
+- Kind: removal
+- What / which older thing it serves: `intakeOf` refuses an answer whose task belongs to another executor than the Grok Bot. It is a second check behind the credential and no row can fail it.
+- Places: `src/features/ai/core/bot-answer.ts:46` (`task.executor !== GROK_BOT_EXECUTOR ||`) and the import in `:4`. The `kind === null` beside it stays.
+- Proof: The task comes from `callbackTaskOf`, which finds a row only by its `callback_hash`. The only writers of a hash are `startBotTask` (`bot-task-start.ts:84-88`, executor `GROK_BOT_EXECUTOR`) and the renewal of a bot task (`bot-step.ts:114`). The other executor, `cli`, always stores `callbackHash: null` (`ai-tasks.ts:61`). The sibling `acceptIntake` has no such check. It dates from the first version of the callback (5cc6509f).
+- Needs a step first: none
+
+### P03-10 Tests that send the removed fields `fill` and `content` as a list
+- Kind: removal
+- What / which older thing it serves: `fill` asked the Instance to fill a Reddit thread, and `content` was a list of raw answers. Both went when Reddit links began to keep the title only (1a54df54).
+- Places: `test/batch.test.ts:197` (`content: ["{}"]`) and `:198` (`fill: true`); `test/extension-refusals.test.ts:57-63` (`content: ["[]"]`, `fill: true`) with its expected `"failed"`.
+- Proof: No schema in `src` names `fill`; the last one left in 1a54df54. `content` is one text today (`src/core/contract/save-wire.ts:9`), and the Extension sends neither. `BatchLinkSchema` is strict, so the two batch entries are just "an unknown field" in the clothes of old ones. The case "not a link" already proves that a bad entry saves nothing. If a case for an unknown field is wanted, one neutral name is enough.
+- Needs a step first: none
+
+### P03-11 Filter in the backup test for optional columns that no longer exist
+- Kind: removal
+- What / which older thing it serves: `columnProblems` treats `optional` as real columns of a table, except for three names on `items`. Those three are the only ones left, so the filter always gives an empty list.
+- Places: `test/backup-tables.test.ts:10-14` (imports), `:94` (`optional = []`), `:97-106` (the filter), `:112` (the words "optional" in the message).
+- Proof: `BackupTable.optional` is typed as `OpenWorkField`, which is exactly `open_work`, `pending_page` and `pending_page_address` (`src/core/contract/open-work.ts:11-17`), and only `ITEMS_TABLE` sets it (`backup-item-table.ts:32`). So `listed` always equals `columns.concat(leftOut)`. Only `twice(named)` uses `optional` with an effect. The fields themselves stay: they carry open work and waiting pages through an Export.
+- Needs a step first: none
+
+### P03-12 Bot release script handles tags and trees from before its files existed
+- Kind: removal
+- What / which older thing it serves: `tools/bot-release.sh` still works when the tag holds no `bot/RELEASE.sha256` (the tags `bot-v1` to `bot-v13`) and when `expected-bot-release.ts` does not exist yet (before d64a5542).
+- Places: `tools/bot-release.sh`: `manifest_hash_at` (the `cat-file -e ... || { printf none; return 0; }` line), `building` (`[[ ! -f "$expected" ]] ||`), `installed` and `expected_written` (`mkdir -p` of a folder that Git tracks), `check` (`-f "$expected" &&`).
+- Proof: The script compares only with the tag that `SKILL.md` pins, now `bot-v24`, and every tag since `bot-v14` holds the file (checked over all 24 tags). `expected-bot-release.ts` is tracked and imported by the app. Without the first line, `git show` of a missing file gives the hash of an empty text, which differs too, so the script still refuses.
+- Needs a step first: none
+
+### P03-13 Zod schemas of an article that nothing parses
+- Kind: removal
+- What / which older thing it serves: `ArticleReadingSchema` and `MarkdownImageSchema` checked the answer of an earlier separate article runner. That parsing went in dab4b3f3, and only their inferred types are used now.
+- Places: `src/core/kernel/article.ts:19-28` (with the `zod` use and the import in `:16`), `src/core/kernel/markdown-images.ts:33-43`.
+- Proof: The whole repository names `ArticleReadingSchema` only in its own file and `MarkdownImageSchema` only there and inside it; neither has a `parse` call. `git log -S` shows the last parse removed in dab4b3f3. Two plain `interface` types do the same. `PublishedSchema` in the same file stays, because it reads dates of pages.
+- Needs a step first: none
+
+## Looked old but stays
+- `extension/entrypoints/background.ts:14` `onInstalled`: repairs a Save of the settings that was cut short, also after a reload or a browser update (12ade1e9), not only after an update from an old build.
+- `src/features/access/core/bearer.ts` two grammars ("rest" and "callback"): agents send varied headers, the bot's callback is strict; no old client is involved.
+- `src/features/ai/core/bot-provider.ts` `BotFirst` code and the `refused` reason behind `unreadyAsSave`: a second check of the stored webhook address before a request goes out. Today's save cannot store a refused one, but it rejects a corrupt row.
+- `src/features/ai/core/bot-install.ts` states `waits`, `skill-waits`, `refused`, `autoInstall` and the report route: the normal way in which a Bot updates.
+- `bot-install-contract.ts` `releaseNumber` and `RELEASE_DIGITS`: needed for "newer than", also by the release script's tag form.
+- `tools/bot-release.sh` `SHA256SUMS` beside `RELEASE.sha256`: today's bootstrap line in both skills checks the first, the update checks the second.
+- `tools/bot-release.sh` `^{}` in `released_commit`: accepts an annotated tag, although all 24 tags are plain.
+- `tools/checks/automation.ts` `earlyMigrations`: protects every later deploy against a failed build; it names no older build.
+- `src/features/item/core/article-images.ts` `withSavedImages`: keeps a picture when a refresh of the same Item cannot load it.
+- `src/core/contract/article-embed-links.ts` `/v/`, `/embed/Tweet.html`, `platform.twitter.com`: pages on the web still use them.
+- `src/core/schema/alias-tables.ts` `address`: read by `src/core/kernel/link-naming.ts:123` for a known short link.
+- `src/features/backup/core/backup-item-table.ts` `optional`: a name for fields without a column, not for columns that an old Export lacks.
+- `src/features/paste/core/batch-paste.ts` outcome `known` and the `held` links: a link that the library already holds.
+- `web/src/app/bands.ts` `load` listener: the breakpoints can be unreadable until the stylesheet is there.
+- `test/bot-install.test.ts` `bot-v9` and `test/bot-script-commands.ts` `bot-v15`: sample tags of the normal update, not support for those releases.
+
+## Files
+- /home/user/ts-src/web/src/settings/AiOutcome.tsx: read
+- /home/user/ts-src/web/src/settings/AiProviderFields.tsx: read
+- /home/user/ts-src/web/src/settings/AiSection.tsx: read
+- /home/user/ts-src/web/src/kit/Alert.tsx: read
+- /home/user/ts-src/src/core/schema/alias-tables.ts: read
+- /home/user/ts-src/web/src/kit/Announcement.tsx: read
+- /home/user/ts-src/tools/answer-json.ts: read
+- /home/user/ts-src/web/src/store/api.ts: read
+- /home/user/ts-src/web/src/app.css: read
+- /home/user/ts-src/src/http/app.ts: read
+- /home/user/ts-src/web/src/app/App.tsx: read
+- /home/user/ts-src/test/x-oembed/arabic.json: read
+- /home/user/ts-src/web/src/reader/arrival-cancel.ts: read
+- /home/user/ts-src/src/core/contract/article-embed-links.ts: read
+- /home/user/ts-src/src/core/kernel/article-extractor.ts: read
+- /home/user/ts-src/src/features/item/core/article-images.ts: read
+- /home/user/ts-src/src/core/contract/article-media.ts: read
+- /home/user/ts-src/src/core/kernel/article.ts: read
+- /home/user/ts-src/web/src/kit/AuthShell.tsx: read
+- /home/user/ts-src/tools/checks/automation.ts: read
+- /home/user/ts-src/web/src/reader/BackControl.tsx: read
+- /home/user/ts-src/extension/entrypoints/background.ts: read
+- /home/user/ts-src/src/features/backup/core/backup-item-table.ts: read
+- /home/user/ts-src/smoke/backup-screen.ts: read
+- /home/user/ts-src/src/features/backup/core/backup-table-types.ts: read
+- /home/user/ts-src/test/backup-tables.test.ts: read
+- /home/user/ts-src/src/features/backup/core/backup-tables.ts: read
+- /home/user/ts-src/web/src/settings/BackupSection.tsx: read
+- /home/user/ts-src/web/src/settings/BackupState.tsx: read
+- /home/user/ts-src/web/src/app/bands.ts: read
+- /home/user/ts-src/web/src/paste/batch-api.ts: read
+- /home/user/ts-src/test/batch-fixtures.ts: read
+- /home/user/ts-src/test/batch-new-links.test.ts: read
+- /home/user/ts-src/src/features/paste/core/batch-paste.ts: read
+- /home/user/ts-src/test/batch-results.test.ts: read
+- /home/user/ts-src/src/core/kernel/batch-results.ts: read
+- /home/user/ts-src/src/features/paste/http/batch-routes.ts: read
+- /home/user/ts-src/web/src/paste/batch-run.ts: read
+- /home/user/ts-src/src/core/contract/batch-wire.ts: read
+- /home/user/ts-src/test/fetchers/batch.mts: read
+- /home/user/ts-src/test/batch.test.ts: read
+- /home/user/ts-src/src/core/kernel/batches.ts: read
+- /home/user/ts-src/src/features/access/core/bearer.ts: read
+- /home/user/ts-src/src/http/bearer.ts: read
+- /home/user/ts-src/test-worker/bindings.d.ts: read
+- /home/user/ts-src/web/src/base/blur-on-escape.ts: read
+- /home/user/ts-src/src/core/contract/body-text.ts: read
+- /home/user/ts-src/src/features/paste/http/bookmark-window-route.ts: read
+- /home/user/ts-src/test/bookmark-window.test.ts: read
+- /home/user/ts-src/src/features/paste/core/bookmark-window.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-answer.ts: read
+- /home/user/ts-src/test/bot-bookmark-sync-harness.ts: read
+- /home/user/ts-src/test/bot-bookmark-sync.test.ts: read
+- /home/user/ts-src/src/core/contract/bot-install-contract.ts: read
+- /home/user/ts-src/src/features/ai/http/bot-install-routes.ts: read
+- /home/user/ts-src/test/bot-install.test.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-install.ts: read
+- /home/user/ts-src/test/bot-kinds-apply.test.ts: read
+- /home/user/ts-src/test/bot-kinds-fixtures.ts: read
+- /home/user/ts-src/test/bot-kinds-stale.test.ts: read
+- /home/user/ts-src/src/core/compose/bot-kinds.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-provider.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-release-ready.ts: read
+- /home/user/ts-src/test/bot-release-wake.test.ts: read
+- /home/user/ts-src/src/features/ai/core/bot-release-wake.ts: read
+- /home/user/ts-src/tools/bot-release.sh: read
+- /home/user/ts-src/test/bot-release.test.ts: read
+- /home/user/ts-src/test/bot-script-commands.ts: read

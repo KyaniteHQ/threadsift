@@ -1,0 +1,190 @@
+<!-- nearest known entries: R1-T25-3, R2-T16-2, T16-5 -->
+### P02-4 `refusal: null, status: null` in `completedAiTask`
+- Kind: removal
+- What / which older thing it serves: The completing write clears two columns that are always empty at that point. Origin: 37d4adba (#1276), which moved the older writes as they were.
+- Places: `src/core/ai-tasks/ai-task-lifecycle.ts:184-185`
+- Proof: `complete` starts only from `running` (`COMPLETABLE`, `:24`). Every write of `refusal` or `status` in this module also moves the row to `reported` or `failed` (`failed()`, `reportedAiTask`, `abandonedBotTasks`), no move leads back from those states to `running`, and `openedAiTask` gets neither column from `insertTask`. `result: null` at `:183` stays, because an answered bot task holds a result.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T25-3, R1-T25-2, R2-T16-2 -->
+### P02-8 `status` of a refusal on the wire and the column `ai_tasks.status`
+- Kind: unsure
+- What / which older thing it serves: A refused save or Verify of the AI settings answers a `status`, and each failed task stores it. Its value was the HTTP status of a Provider; most Providers with one are gone since 6a584e54 (#1439).
+- Places: `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema.status`), `src/core/schema/ai-task-tables.ts:21`, `src/core/ai-tasks/ai-task-lifecycle.ts:54,83,150,185`, `src/features/ai/core/bot-verify-wait.ts:96` (the only reader of the column), `src/features/ai/core/verify-model.ts:42`
+- Proof: The web app builds its text from `reason` and `levels` alone (`refusalText` in `web/src/settings/use-ai-form.ts:38`). The column is read only to fill that unread field. In memory `status` is needed: `retriesAi` asks again after `no-json` only when it is null (`ai-contract.ts:67`), and Claude Code and Codex still give a real status. Open question: whether the owner reads the column by hand to find out why a task failed; no doc says so.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-12, R1-T29-2, T29-5 -->
+### P12-5 Default for `private` in GitHub's repository answer
+- Kind: removal
+- What / which older thing it serves: `.default(false)` accepts a repository answer without the field `private`. The field came on 8 November 2026 (5df10b8a), one day after the schema (9a49daae); the link to an older form is not proven, the default is dead either way.
+- Places: `src/features/github/core/github-fetch.ts:33` (only `.default(false)`; the field and the check in line 157 stay); the test answer `publicRepository` in `test/github-answers.test.ts:39-50` has no `private` and must get `private: false`. Check other GitHub test answers too.
+- Proof: GitHub's public OpenAPI description for version 2022-11-28, which `src/features/github/core/github-api.ts:18` asks for, lists `private` as required in `full-repository`. So only test answers use the default. Afterwards an answer without it is `unreadable`, which is also the safer result. `topics` in line 31 is optional in the same description, so its default stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-11, T24-1, T25-8 -->
+### P12-7 Cutting back a stored GitHub wait of more than an hour
+- Kind: unsure
+- What / which older thing it serves: `cooldownUntil` shortens a stored time that lies more than an hour ahead and writes it back. The commit that added it gives the reason: "so a row stored before this change ends within the hour" (c245565b, 10 November 2026).
+- Places: `src/features/github/core/github-cooldown.ts:30-47` (then `MAX_COOLDOWN_MS` and `evenIfOvertaken` are no longer imported there); `rateLimitOf` in `src/features/github/core/github-rate-limit.ts:50-53` keeps the cap
+- Proof so far: every write of `until` comes from `limitedUntil`, which is at most `now` + 1 hour (`github-rate-limit.ts:52,57`). The upsert keeps the later of two such times. The table is not in an Export (`test/backup-tables.test.ts:59`). So with a steady clock no stored time is ever more than an hour ahead.
+- Why unsure: one current case remains. If the clock of a container's host runs fast while GitHub limits, and is then set back by more than a moment, the stored time is too far ahead, and this code ends the wait an hour later instead of when the clock catches up. Saving or removing the token also ends it.
+- Needs a step first: delete the row of `github_cooldown`, or wait an hour after the last limit.
+
+<!-- nearest known entries: T25-13, T11-1, T30-15 -->
+### P13-1 Stored Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: The split of "not attached" into `gone` and `ambiguous` was shown by earlier builds as the reason of a lost Highlight. The API has answered only `attached` or `unattached` since the one-baseline change, so the second word is stored for nobody.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`); `src/core/contract/highlight-anchor.ts:18,89` (`Anchor`, `anchorIn`); through the enum `src/core/schema/highlight-tables.ts:20`; `test/restore-row-rules.test.ts:60`
+- Proof: Commit d912940c removed `HIGHLIGHT_REASONS` from the wire. Every reader of `highlights.status` asks only "is it `attached`?": `highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34`, `item-note/core/item-files.ts:86`. `highlight-anchoring.ts:72-80` only compares the value with the one just read. The one reader of `gone` is `placeWithdrawn` (`highlight-places.ts:38-40`). It also needs both contexts empty and `hint > 0`. An `ambiguous` post row cannot have that: both contexts are empty only when the passage is the whole text, and then its hint is 0. So `anchorIn` can answer `gone` in both cases. Keep the branch itself: a passage that stands twice with equal context must still end unattached.
+- Needs a step first: convert stored rows once (`status = 'gone'` where it is `ambiguous`) in the owner's Instances, and take a new Export afterwards. A Restore then refuses the value through the enum.
+
+<!-- nearest known entries: T25-13, T02-3, T02-6 -->
+### P13-7 `hint > 0` in `placeWithdrawn` accepts marks of an older form
+- Kind: unsure
+- What / which older thing it serves: Today a withdrawn place is always written with `hint` 1. The looser test `hint > 0` also recognises rows from before commit 6a78d6a0, which emptied the contexts but kept the original hint.
+- Places: `src/features/item/core/highlight-places.ts:39`
+- Proof: `reanchoredPost` (`highlight-places.ts:140`) is the only writer of `gone` with two empty contexts and a hint above 0, and it writes `WITHDRAWN_HINT`. Migration 0002 writes 1 too. The other source of two empty contexts is a Highlight of a whole text, whose hint is 0. So `hint === WITHDRAWN_HINT` does the same for today's rows. Neither the commit nor a comment says that the wider test was meant for older rows, hence unsure. The mark itself is current behaviour: a Highlight on a cut X post must not attach again.
+- Needs a step first: set `hint = 1` once on rows with `status = 'gone'`, no `comment_id`, empty `prefix` and `suffix` and `hint > 1`. Otherwise such a row can attach again at the next refresh.
+
+<!-- nearest known entries: T25-5, R1-T25-2, T25-4 -->
+### P32-3 `status` in a refusal of the X API settings
+- Kind: removal
+- What / which older thing it serves: The answers of `PUT /api/settings/x-api` and `POST /api/settings/x-api/verify` carry the HTTP status that X gave. Nobody reads it in either answer.
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), `:180-185` (`refusedXApi`'s second parameter); `src/features/x/core/x-api-token.ts:208,210`
+- Proof: The only readers are `web/src/settings/use-x-token-form.ts`: a save shows the one text `copy.missingSecret` for any refusal, and a verify shows `VERIFY_REFUSALS[result.reason]`. Both routes are for the owner's session only, so no agent reads them. GitHub's form does read its own `status` (`web/src/settings/github-text.ts:63-76`); X's never did since e6f10e3a (#845). Inside the server the status of an answer is still needed: `src/features/x/core/x-api-usage.ts:62` logs it. So keep it in the internal `XApiAnswer` type (`x-api-answer.ts:38-41`, which now borrows `XApiRefused`) and drop it from the wire schema. No link to an older client is proven; it is simply an answer nobody reads.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-5, R1-T25-2, T25-6 -->
+### P33-1 `status` in the refusal answers of the X API settings
+- Kind: removal
+- What / which older thing it serves: the field `status` (the HTTP status X gave) in the answers of `POST /api/settings/x-api/verify` and, always `null`, of `PUT /api/settings/x-api`. No client reads it. No link to an older version was found: the web app has not read it since the field came in with e6f10e3a (#845).
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), `:180-184` (parameter `status` of `refusedXApi`); `src/features/x/core/x-api-token.ts:208` and `:210` (pass it).
+- Proof: both routes are owner-only, and the web app is the only client of today's build (`web/src/settings/x-api.ts:43-45`, `:72-78`). `web/src/settings/use-x-token-form.ts:71` only asks whether `kind` is there, and `:127-129` reads `kind`, `balanceUsd` and `reason`. Extension, bot, smoke and tests do not read it. Without it the screen says the same, because every text comes from `reason` (`web/src/base/x-api-text.ts:148`).
+- Keep: `status` inside the server type `XApiAnswer`. `src/features/x/core/x-api-usage.ts:62` logs it. `XApiAnswer` takes its refused form from `XApiRefused` (`src/features/x/core/x-api-answer.ts:38-41`), so the internal type needs its own `status` after the removal.
+- Same pattern outside this share, not checked to the end: `src/core/contract/github-contract.ts:30`, `src/core/contract/ai-contract.ts:45`.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-3, R2-T20-1, T10-7 -->
+### P34-3 `created_at` asked of X for each compliance job
+- Kind: removal
+- What / which older thing it serves: `JOB_FIELDS` asks X for the creation time of a job, and no code reads it. No older user of it is known.
+- Places: `src/core/contract/x-compliance-contract.ts:15`
+- Proof: `ComplianceJobSchema` (`:19-27`) has no `created_at`, so Zod drops it, and there is no other reader of the answer (`answeredJob`, `activeOwnJob` in `x-check-wire.ts`). `git log -S'name,created_at'` shows one commit, 337c131f. `activeOwnJob` picks the job by `name` and `status` and never by age; the deadline of a run uses the row's own `startedAt`.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-2, R1-T25-1, T04-8 -->
+### P34-4 Clearing `downloaded_at` and `cursor` when an X check ends as done
+- Kind: removal
+- What / which older thing it serves: `endedRun` sets both columns to null on "done" and writes them back unchanged on "failed". Each new run sets both itself, so neither line has an effect.
+- Places: `src/features/x/core/x-check-state.ts:240-241`
+- Proof: `downloadedAt` is read only in `stampedDownload` (`:172`), for a row in state `running`, and `claimedRun` sets it to null at every claim (`:100`). Before b18827cf this time was kept in `cursor`; the second line copies the first from that form. `cursor` is read in two places: `continuedManual` for a `running` row, and `manualInputs` (`x-check-manual.ts:39`) only when the previous run is `failed` with `over-limit`. So the cursor of a `done` row is never read, and `claimedRun` overwrites it (`:99`). `x_checks` is not in an Export, no answer carries either value, and the CHECK `x_checks_trigger_columns` (`src/core/schema/x-api-tables.ts:125`) does not look at the state. The columns and the cursor of a failed run stay.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-2, T28-14, T06-4 -->
+### P34-5 Counts on a failed X check outcome
+- Kind: removal
+- What / which older thing it serves: The optional `counts` of the `failed` variant of `Outcome`. No caller can give it.
+- Places: `src/features/x/core/x-check-state.ts:223`; the reader at `:239` keeps only the `done` case
+- Proof: Every failed outcome is built as `{ kind: "failed", reason }` (`failedBatch`, `x-check-end.ts:59`; `endedBatch(batch, read)` with the `Failed` type, `x-check-step.ts:151`; `endedManual`, `x-check-manual.ts:73`). The only `counts:` in the code is the `done` of `x-check-step.ts:89`. Until 16ed2937 an ended run carried the removed and refreshed counts of the plan; that commit moved them into the withdrawal batches (`countedRun`) and left this optional field.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-7, T25-7, T12-2 -->
+### P34-8 Clearing and fetching a whole X Item when a stored place does not fit
+- Kind: unsure
+- What / which older thing it serves: When a quoted post or follow-up is gone at X and its stored place does not fit the post text, the whole Item is emptied and read again. The usual cause was rows of `x_posts` with an unknown place, which the old migration 0020 made for Items saved before it.
+- Places: `src/features/x/core/x-passage-withdraw.ts:37-45` (`passage === null`), `src/features/x/core/x-passage.ts:32-41,54-59,69-71,121,127` (the null answers), `src/features/x/core/x-passage-writes.ts:59,96`, the `refresh` form of `After` in `src/features/x/core/x-check-withdraw.ts:21-23,33-43,57-61,80` (this path is its only caller), `EmptiedFor` value `"refetch"` in `src/features/item/core/item-withdrawal.ts:48`, test case "a quoted post whose place is outside the post text" in `test/x-withdraw-rows.test.ts:130-134,205-210`, and the sentence "When a stored place does not fit the text..." in `docs/architecture/decisions-and-evidence.md:47`
+- Proof: b18827cf added the path together with nullable `start` and `length`, which its migration filled with NULL where it could not find a place. d912940c made both columns NOT NULL ("removing a post never has to guess") and left the path. Today's build writes text and places in one batch (`threadWrites`, `postWrites`), moves the places when photo addresses change (`offsetAfter`, `store-media.ts:85`) and when a part is cut (`kept` in `passageCut`), and always writes the `> [@` header and the separator that `startsQuoted` and `followUpEdits` look for. Unsure because Restore checks only the shape of a place, not that it fits the text (`X_POST_RULE`, `restore-rules.ts:82`), so an edited or damaged zip can still bring one, and because `before === null` also covers a post text kept in a file. Without the path the gone words would stay stored, or the check would have to throw.
+- Needs a step first: if removed, a fresh library or one check that every `x_posts` row fits its text
+
+<!-- nearest known entries: T25-9, T02-3, T10-7 -->
+### P35-7 `details` of the X reader
+- Kind: removal
+- What / which older thing it serves: A second path that no input can trigger. Its origin in an older form is not shown.
+- Places: `src/features/x/core/x-source-reader.ts:59`; the interface that demands it: `src/features/source/core/source-reader.ts:22-27` (`details` beside the optional `read`)
+- Proof: `details` has one caller, `src/features/fetch/core/fetch-read.ts:52`, and `readJob` returns from `reader.read` two statements earlier whenever a reader has one. `xReader` always has one. The constant `NOT_REQUESTED` stays, because `read` uses it. The interface has to become "either `read` or `details`".
+- Needs a step first: none
+
+<!-- nearest known entries: T25-8, T28-14, T12-2 -->
+### P35-9 Link and media forms that only the Grok CLI wrote, in the check against X
+- Kind: unsure
+- What / which older thing it serves: The check accepts a link in the stored text as its `t.co` address, as the shown text or as the address it leads to, and a media link as `pic.x.com/…` with or without `https://` and `http://`. 793c7533 built this for the texts of the CLI tools.
+- Places: in the share: `src/features/x/core/x-verify.ts:148-156` (the requests for the addresses), `src/features/x/core/x-verify-state.ts:58-60` (the cost of one request for each link). The rules: `src/features/x/core/x-oembed.ts`, `agrees` (`token === display`, `resolved.get(href) === token`), the first `flatMap` of `resolutionsNeeded`, and the `display` forms in `withoutMedia`; `test/x-oembed-fixtures.ts` (`BAND_TEXT`, `BAND_RESOLVED`) and `test/x-oembed-rules.test.ts` (`mediaOnly` with `pic.twitter.com`)
+- Proof: Only a Grok Bot answer goes through this check today. The skill has the bot copy `text` or `note_tweet` of the X API v2 verbatim, and there a link and a media link are `t.co` addresses, so `token === href` would be enough. Unsure, because a language model does the copying, the repository holds no recorded bot answer, and it is not shown that the built-in X tools never expand a link. Needed in any case: following the last `t.co` link of a quoting post, because the skill leaves that link out of the text (`withoutQuoteLink`, and `quoteLink` in `resolutionsNeeded`).
+- Needs a step first: look at the links in a few real bot answers
+
+<!-- nearest known entries: T25-7, T25-7, R1-T04-2 -->
+### P36-3 Fallback for an X post whose stored place does not fit the post text
+- Kind: unsure
+- What / which older thing it serves: when the place of a quoted or follow-up post does not fit the text, the Daily check empties the whole Item and fetches it again. The path came with the `x_posts` table in b18827cf, when `start` and `length` could still be null; d912940c made them required and turned the tests from "without a place" into "place outside the text".
+- Places: `src/features/x/core/x-passage.ts:31-41` (`spansOf` returning null), `:54-59` (`startsQuoted` test in `quotedEdit`), `:69-71` (separator test in `followUpEdits`), `:121`, `:127` (null results of `passageCut`); `src/features/x/core/x-passage-writes.ts:59` (`cut === null`); `src/features/x/core/x-joined-post.ts:75-77` (`startsQuoted`, no other caller); tests `test/x-withdraw-rows.test.ts:129-134`, `:147`, `:205-210` and `test/x-short-link-refetch.test.ts:59-87`
+- Proof: today's writers compute the places from the same text they store: `joinedWhole` and `joinedParts` build them (`x-joined-post.ts`, `x-author-thread.ts`), `storeThreadMedia` moves them with the image edits (`src/features/item/core/store-media.ts:83-87`), and a cut writes text and places in one batch. Both tests reach the path only by writing `start = 1000000` into the database. What keeps this unsure: Restore checks only that the numbers are whole (`X_POST_RULE`, `src/features/backup/core/restore-rules.ts:76-92`), so a zip edited by hand can still bring a wrong place. Without the fallback that case would need a refusal in Restore or an error here.
+- Keep in any case: `before === null` in `passageWrites` (`x-passage-writes.ts:96`) and the `refresh` branch it leads to (`x-passage-withdraw.ts:37-45`, `After` in `x-check-withdraw.ts:21-23`). Today's build reaches it when the text is stored as a file (image routes can push it over 1,000,000 bytes) or is empty (a Grok Bot answer may hold an empty post and an empty follow-up).
+- Needs a step first: for every stored X Item, the places must fit the text. A new fetch of the Item, or the one-time conversion, sets them.
+
+<!-- nearest known entries: T25-5, T25-6, T25-4 -->
+### P36-4 `status` in the X API refusal answers
+- Kind: removal
+- What / which older thing it serves: the answers of `PUT /api/settings/x-api` and `POST /api/settings/x-api/verify` carry `status`, the HTTP status X gave. No reader was found; I did not establish that an older web app read it.
+- Places: `src/core/contract/x-api-contract.ts:163-167` (`XApiRefusedSchema`), `:180-186` (`refusedXApi`, parameter `status`); `src/features/x/core/x-api-token.ts:208`, `:210`
+- Proof: both routes are for the owner only, so no agent token reaches them. The web app reads `kind` and, after Verify, `reason` (`web/src/settings/use-x-token-form.ts`, `useTokenSave` and `useVerify`); no test, Extension or bot file reads the field. Keep `status` on the internal `XApiAnswer` (`src/features/x/core/x-api-answer.ts:41-48`), because the usage log writes it (`x-api-usage.ts:62`). The internal type is built from the contract type, so it then needs its own field.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-14, R1-T25-4, R2-T26-1 -->
+### Q10-19 `aliases:` in an Item note
+- Kind: removal, my choice
+- What / which older thing it serves: Front matter that Obsidian reads to find a note by its title, made for the Obsidian vault (f08217b5).
+- Places: `src/features/item-note/core/item-note.ts:71-73` and its test expectations.
+- Proof: Nothing in Threadsift reads it. The notes are in every Export and the owner may open them in Obsidian, so a reader outside the app is possible. #1434 left it in place.
+- Needs a step first: the owner says whether he opens exported notes in Obsidian.
+
+<!-- nearest known entries: T25-13, R1-T30-1, R2-T21-1 -->
+### Q14-10 `requireResidentKey: true`
+- Kind: removal
+- What: The WebAuthn Level 1 form of `residentKey: "required"`, read only by browsers that do not know `residentKey`.
+- Places: `web/src/data/passkey-api.ts:71`, beside `residentKey` at `:70`.
+- Proof: The specification keeps the member for backwards compatibility with Level 1, and browsers in the target read `residentKey`. `@simplewebauthn/browser` reads it only to name one error, which the app treats like the others. Added in 94d0bedd (#1442).
+- Needs a step first: none. Create one Passkey by hand afterwards; I did not test this in a browser.
+
+<!-- nearest known entries: T25-2, R1-T29-2, T24-1 -->
+### Q14-13 `taskId` in `Guarded`
+- Kind: removal
+- What: `refusalOutcome` accepts an optional `taskId` through `Guarded`, which it ignores in favour of `result.taskId`.
+- Places: `src/features/ai/core/guarded-outcome.ts:98` (the type of the argument of `refusalOutcome`, `:89`).
+- Proof: `refusalOutcome` reads only `result.taskId` (`:106`) and no caller passes the other. Narrow the type to `Pick<Guarded, "writes">`; `Guarded.taskId` itself stays, because `:51` and `:80` use it.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T25-2, R2-T26-1, T21-3 -->
+### Q2-25 The version test for an older Claude Code
+- Kind: removal, my choice
+- What / which older thing it serves: the container asks `claude --version` and offers the recommended model only from 2.1.354 on. An older installed program runs without a recommendation.
+- Places: `src/targets/node/claude-code.ts` `VERSION_OUTPUT`, `supportsSonnet56`, `recommendationOf`, `VERSION_UNKNOWN` and `recommendation: … | undefined`; `test/cli-sign-in.test.ts:66-70`; `docs/guides/providers.md:58` and near it.
+- Proof: the program is installed by the owner under `/data/cli` and is not in the image, so an older one can be there today. It is support for an older external program, not for an older Threadsift.
+- What he loses: with an old Claude Code the recommended model can fail (not tested) instead of being left out.
+- Needs a step first: Claude Code 2.1.354 or later in his container.
+
+<!-- nearest known entries: T25-11, R2-T10-9, T16-2 -->
+### Q6-9 Cut of a stored GitHub cooldown
+- Kind: removal, my choice
+- What / which older thing it serves: `cooldownUntil` cuts a stored time more than an hour ahead and writes the cut back. Commit c245565b added it "so a row stored before this change ends within the hour".
+- Places: `src/features/github/core/github-cooldown.ts:32-50` (from `const ceiling` to the second return); I found no test of the cut; the import of `MAX_COOLDOWN_MS` there. `MAX_COOLDOWN_MS` itself stays.
+- Proof: Today's writer already cuts to one hour (`src/features/github/core/github-rate-limit.ts:52`), so no row of today's build starts more than an hour ahead. The one current case left is a host clock that is set back after the write: without the cut, GitHub reads would then wait for the cooldown by the corrected clock, or until the token is saved again. Keep it if that case matters.
+- Needs a step first: none. An old row has long ended.
+
+<!-- nearest known entries: T25-14, R1-T25-4, T10-1 -->
+### Q8-6 `aliases` in the Markdown file of an Item
+- Kind: removal
+- What / which older thing it serves: the Obsidian copy (#562, removed by #1434). `aliases` is Obsidian's property for finding a note by another name.
+- Places: `src/features/item-note/core/item-note.ts:71-73`; `test/item-note-format.test.ts:14`.
+- Proof: `git log -S'aliases: ['` leads to #562, whose notes needed the title because links between notes used it. Today the file is only part of an Export; Restore does not read it, the title is the first heading, and no note links to another. The roadmap lists an Obsidian copy only under Later ideas.
+- Loss: a person who opens an unpacked Export in Obsidian no longer finds a note by its title there.
+- Needs a step first: none.
+
+<!-- nearest known entries: R1-T25-4, T23-2, T01-4 -->
+### Q8-7 Obsidian-only escapes in the Markdown file of an Item
+- Kind: unsure
+- What / which older thing it serves: escapes for Obsidian's own syntax, added for the vault in #899 and #998: `%%` comments, `==` marks, `#tag` and `[[` links.
+- Places: `src/core/kernel/markdown-escape.ts:77` (the `%{2,}`, `={2,}` and `#` parts); `src/features/item-note/core/note-markdown.ts:50` (`%%` in the early return), `:97-103` `noteSyntax` (`[[` and `%{2,}`); the `%%` and `[[Index]]` pieces in `test/hostile-text.ts` and `test/item-note-format.test.ts:169,212`.
+- Proof: GitHub and plain CommonMark do not read these marks, and the product names no Obsidian target any more. But an Export is meant to be opened in any Markdown program, and `docs/architecture/export-backup-and-restore.md:7` still defends against an `obsidian://` link on purpose. Keep the link filter, the HTML escape, the tab handling and the `![` and `$` escapes in any case.
+- Needs a step first: the owner decides whether the files must also look right in Obsidian.
+

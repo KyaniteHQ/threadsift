@@ -1,0 +1,22 @@
+## Kept
+
+
+## Changes kept
+### CHANGE T01-1
+- From: Q12-3
+- Correct: In `test/daily-copy-races.test.ts:221-225`, rename the test to describe one live Export of each kind. Replace the migration setup with `using instance = instanceDatabase()` and `const database = databaseOf(instance.file)`. Remove the unused Node imports at `test/daily-copy-races.test.ts:2-4` and import both helpers from `./instance-database.ts` alongside the local imports at `test/daily-copy-races.test.ts:24`. The helpers provide a migrated database and single-statement writes (`test/instance-database.ts:72-100`, `test/instance-database.ts:157-162`).
+- Keep `opened` at `test/daily-copy-races.test.ts:226-230`, adjusting its columns if T09-2 is adopted. Remove the first migration call at `test/daily-copy-races.test.ts:232` and the queued job, second migration and conversion assertion at `test/daily-copy-races.test.ts:234-247`. Keep `opened(1, "")` at `test/daily-copy-races.test.ts:233` as a fresh owner Export before copy 2. Retain the copy, both uniqueness checks, expiry update and invalid copy check at `test/daily-copy-races.test.ts:248-258`.
+- Proof: `exports_one_live` indexes whether the URL is null for running and ready rows (`migrations/0001_daily_copy.sql:5`, `src/core/schema/export-tables.ts:49-51`). Copy 2 occupies only the non-null key. Without owner 1, owner 3 succeeds and the first throw fails. The job plays no role in either constraint. The last throw still tests `exports_copy_check` at `src/core/schema/export-tables.ts:20-23`.
+
+## Tidying only
+
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+CHANGE T01-1 (Q12-3, conditional reference to T09-2), R6-T09-1 (V28-11, already marked stays and excluded from judging).
+

@@ -1,0 +1,158 @@
+# P11
+
+### P11-1 `manifest_hash_at` answers "none" for bot tags without a hash list
+- Kind: removal
+- What / which older thing it serves: The line returns the word `none` when the released commit holds no `bot/RELEASE.sha256`. Only bot-v1 to bot-v13 lack that file.
+- Places: `tools/bot-release.sh:56` (the `cat-file -e ... || { printf none; return 0; }` line in `manifest_hash_at`); callers at `:202`, `:242`, `:252`
+- Proof: Each caller passes the commit of the tag that SKILL.md pins, now bot-v24, and every pin moves forward by one (`:220-223`). The tags show the boundary: `git cat-file -e bot-v13:bot/RELEASE.sha256` fails and bot-v14 has the file. The line came with the file itself in d64a5542, when the pinned tag was still one without it. Without the line `git show` fails on such a tag and the hashes differ, so the three callers still refuse.
+- Needs a step first: none
+
+### P11-2 `setup_skill_at` hides the error for bot tags without a setup skill
+- Kind: removal
+- What / which older thing it serves: `2> /dev/null` hides git's message when the released commit has no `threadsift-setup` skill. Only bot-v1 to bot-v18 lack it.
+- Places: `tools/bot-release.sh:134` (`setup_skill_at`)
+- Proof: The only caller (`:137-139`) gets the commit of the currently pinned tag. bot-v18 has no such file and bot-v19 has it. It was added in 1fe0492b, before the first tag with the skill. `sums_at` (`:142`) reads the same commit and hides nothing. Only the redirect goes; the comparison stays.
+- Needs a step first: none
+
+### P11-3 The bot release script copes with a missing expected-release module
+- Kind: removal
+- What / which older thing it serves: Three pieces handle a checkout in which `expected-bot-release.ts` or its folder does not exist yet. One of them also copies the old module into the work folder, where nothing reads it.
+- Places: `tools/bot-release.sh:109` (`[[ ! -f "$expected" ]] || cp ...`), `:125` and `:187` (`mkdir -p`), `:247` (the `-f "$expected" &&` half)
+- Proof: The module is tracked and the server imports it, so every checkout has it. Both modes that call `building` (`:207`, `:219`) then call `expected_written`, which overwrites the copy without reading it (`:188`). `:107` already makes the work folder that `:187` makes again, and `:125` makes a folder that is tracked. In `check`, a missing file makes `$(< "$expected")` empty, so the comparison fails with the same message. The parts date from d64a5542 and 1fe0492b, the first releases with the module.
+- Needs a step first: none
+
+### P11-4 The installed copy of `SHA256SUMS` in the bot's home
+- Kind: removal
+- What / which older thing it serves: Both bootstrap lines move `SHA256SUMS` into `~/threadsift` beside the installed files. No current file of the bot reads that copy.
+- Places: `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17` (the name `SHA256SUMS` in `for f in SHA256SUMS setup.md ...; do mv`)
+- Proof: `git grep SHA256SUMS -- bot` finds only the two bootstrap lines; `threadsift.sh`, `setup.md` and `update.md` do not name it. The script's own update installs four files and not this one (`bot/scripts/threadsift.sh:800`), so after the first update the copy describes another release. The list in the repository stays: the lines check the download against it in the private folder before the move. Only the move goes.
+- Needs a step first: none for the code. It changes the skill text, so it needs a new bot release (`tools/bot-release.sh release`). A leftover file in the bot's home is harmless and can be deleted by hand.
+
+### P11-5 Wrangler settings that no installed tool reads
+- Kind: removal
+- What / which older thing it serves: The size check of the Worker sets `WRANGLER_HIDE_BANNER` and `WRANGLER_SEND_ERROR_REPORTS`. They served the time when it ran `wrangler deploy --dry-run`.
+- Places: `tools/check-worker-build.ts:22` and `:24`
+- Proof: The command is `cf deploy --dry-run` since 13e91943, and Wrangler is not installed. A search of every JavaScript file in `node_modules/.pnpm` finds neither name. Keep the other three: `cf` 1.4.0 reads `CF_SEND_TELEMETRY` and `WRANGLER_SEND_METRICS`, and miniflare reads `CLOUDFLARE_CF_FETCH_ENABLED`.
+- Needs a step first: none
+
+### P11-6 Units of the upload size that `cf` never prints
+- Kind: removal
+- What / which older thing it serves: The size check converts `B`, `MiB` and `GiB` besides `KiB`. This is a dead fallback; no older version is known that needed it.
+- Places: `tools/check-worker-build.ts:6` (`UNITS_PER_MIB`), `:7` (the `unit` group of `TOTAL_UPLOAD`), `:9-14` (`mebibytesOf`, which then only divides by 1024)
+- Proof: The pinned `cf` 1.4.0 writes the line in one place with a fixed unit: `(e/1024).toFixed(2) + " KiB / gzip: ..."` (`node_modules/cf/dist/upload-error-79b56249.mjs`, function `dl`). If a later `cf` prints another unit, the pattern does not match and the check fails with its message at `:34`, so no wrong size passes.
+- Needs a step first: none
+
+### P11-7 `d1 execute --file` in the check for early migrations
+- Kind: removal
+- What / which older thing it serves: The pattern recognises `d1 execute --file`, a command of Wrangler. The test also feeds it a `wrangler d1 migrations apply db --remote` line.
+- Places: `tools/checks/automation.ts:26` (the middle alternative of `MIGRATION`); `test/check-automation.test.ts:81`
+- Proof: `cf d1 --help` of the pinned version lists create, delete, edit, get, insights, list, migrations, query, raw, time-travel and undelete, and no `execute`. Wrangler left with 10a9d8e9 and 13e91943. No tracked file outside this pattern contains `d1 execute`. In the test, write the same case with `cf d1 migrations apply`. See P11-8 for the whole check.
+- Needs a step first: none
+
+### P11-8 The check that refuses a migration before the build
+- Kind: removal, my choice
+- What / which older thing it serves: `earlyMigrations` protects the Worker that is already running, which is the older build, from a schema it does not know when the new build fails. It is part of the live deploy's order: build, migrate, upload.
+- Places: `tools/checks/automation.ts:12-18` (`RUNS_COMMANDS`), `:20` (`IS_CODE`), `:23-26` (`PLACED_BUILD`, `MIGRATION`), `:99-131` (`commandsOf`, `withoutRemarks`, `unitsOf`, `earlyMigrations`), `:226` (its line in `automationProblems`); `test/check-automation.test.ts` ("a migration of a real database" and the migration lines of "reads every kind of file"); its only subject is `tools/live-deploy.sh:54`
+- Proof: The message names the protected party: "a failed build leaves the running Worker on a schema it does not know". The Worker applies the migrations of its own build before its first request (`src/targets/worker/migrate.ts`, `docs/architecture/decisions-and-evidence.md`, "Worker migrations"), so no deploy needs the separate command. That page gives one reason for `tools/live-deploy.sh:54`: the automatic rollback to the earlier Worker must know the time of the last migration. No other tracked command migrates a real database. What he loses: if he keeps the command in the live deploy, nothing refuses a later edit that puts it before the build. He can do without both by letting the Worker migrate itself and, after a failed deploy with a new migration, going forward instead of back.
+- Needs a step first: decide about `tools/live-deploy.sh:54` and the automatic rollback. While that command stays, this check has a use.
+
+### P11-9 The check of doc references skips every line that says "not built"
+- Kind: removal
+- What / which older thing it serves: The exception served design pages that described planned files. Those pages are gone.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`), `:152` (`PLANNED.test(text) ? [] : refs`, which becomes `refs`)
+- Proof: `git grep -i "not built"` over the whole tree finds only this pattern. The last docs with the words went in 3f025dee (24 December 2026, "docs: keep only what the code cannot show"). `roadmap.md` names planned things without it. Today the exception can only hide a broken reference in a line that happens to use the words.
+- Needs a step first: none
+
+### P11-10 The words "a newer build" in the lint message about file deletes
+- Kind: removal
+- What / which older thing it serves: The message of `listed-file-deletes` gives as one reason that "a newer build" put a file into the listing. That happens only after a rollback or while two builds run together.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109`
+- Proof: The rule keeps its two current reasons, a Restore and a later write, which today's build alone can cause. Only the three words go. Left in place, they tell agents to write code that spares files of another build.
+- Needs a step first: none
+
+### P11-11 The file cleanup spares files of a kind this build does not know
+- Kind: removal, my choice
+- What / which older thing it serves: The cleanup deletes only keys that parse as a post text or an image (`isSweptKey`). Any other file under `items/` can only come from another build or from outside the app.
+- Places: `src/core/compose/file-cleanup.ts:73`; `src/core/contract/file-keys.ts:145` (`isSweptKey`, only used there); `tools/checks/lint/listed-file-deletes.ts:109` (the advice "or first keep only the keys whose kind this code writes ... such as isSweptKey")
+- Proof: Everything today's code writes under `items/` has the stem `post-` or `img-`: `src/core/jobs/job-rows.ts:35-36`, `src/features/item/core/article-images.ts:161`, `src/features/item/core/made-picture.ts:72-73`. Temporary names pass through `finalKeyOf` first. So with one build on empty storage the filter keeps every key. The real protection is the next step, `protectedKeys` and `deleteUnreferenced`, which keep each file that a row or a running job names. What he loses: after a rollback, the older build would delete files of a kind only the newer build names. Without the filter the call needs the lint exception that already stands at `:77`.
+- Needs a step first: none
+
+### P11-12 The trigger tool writes the triggers of single tables
+- Kind: removal, my choice
+- What / which older thing it serves: With table names as arguments, the tool prints the triggers for a table that a migration adds or rebuilds. One baseline needs only the whole list, which it prints without arguments.
+- Places: `tools/checks/library-change-triggers.ts:4-8`; the parameter `tables` of `libraryChangeTriggers` (`src/features/backup/core/library-change-triggers.ts:105-115`) and of `itemRevisionTriggers` (`src/features/item/core/item-revision-triggers.ts:107-115`); `docs/architecture/export-backup-and-restore.md:11` ("or a rebuilt one")
+- Proof: The tool is the only caller that passes `tables`; `test/library-change-triggers.test.ts:65` and `:150` call both functions without it. What he loses: for a later migration that touches one table, he picks that table's triggers out of the whole printed list by hand.
+- Needs a step first: none, but it fits best with the change to one baseline (item 1 of the roadmap).
+
+## Looked old but stays
+
+- `bot/SHA256SUMS` beside `bot/RELEASE.sha256` (`tools/bot-release.sh:17-20`): the skill pins the first list, and the second list holds the skill's own hash, so one list cannot do both.
+- `tools/bot-release.sh:133-139, 202-206, 239-244`: comparing with the already released tag stops a changed file under a published tag, which today's bot would refuse.
+- `tools/bot-release.sh:172-177`: the fetch of a tag the clone lacks serves shallow clones in CI.
+- `src/features/x/core/x-api-posts.ts:9` (`twitter.com`): X sends these addresses in `expanded_url` itself.
+- `src/features/x/core/x-api-posts.ts:134-145` (`posts`, `topics`, `calls` and others in `includes`): names an outside service may send; an unknown one makes the read count at its highest price.
+- `src/features/x/core/x-api-posts.ts:170-179` (`value` beside `resource_id`) and the optional fields of an answer: X's answers vary today.
+- `src/features/x/core/x-api-answer.ts:84` (`"api-refused"` for an `ok` answer): no caller passes `ok`, but the type requires a value.
+- `src/features/x/core/x-api-spend.ts:133-134` (`posts`, `users` per day): `roomFor` in `x-api-send.ts:95` reads them to know the room once running reads settle.
+- `src/features/item/core/withdrawal-read.ts:171` (`older`): a refresh raises the generation while the earlier Digest still stands, which is a current state.
+- `src/features/item/core/x-post-rows.ts:30-61` (`digest_x_posts`): posts that the standing Digest read and a refresh left out; the withdrawal of a deleted post uses them.
+- `src/features/item/http/delete-item-route.ts` beside `guarded-delete-route.ts`: agents use the first, the web app the second.
+- `src/features/item/http/open-item-route.ts:30` ("also when it already was"): a second tab or a retry.
+- `docs/guides/x-api-token.md:25` ("If Restore replaces the library"): a Restore takes an empty library, but the owner can have emptied one that had check progress.
+- `docs/testing.md:7, 25` (migrations in the test policy): the migration runner stays.
+- `docs/testing.md:58` ("one old X post"): the age of a post on X, not of a build.
+- `tools/checks/lint/preset-adjustments.ts:62` and the other patterns for `.js`, `.jsx` and `.cjs` files: no such file is tracked, but they are ordinary file patterns that no older build caused.
+- `tools/checks/doc-refs.ts:10` (`edn`, `csv`, `ico`, `jsonl`): no tracked file has these endings; a general list of file names, not support for an older form.
+
+## Files
+
+- `/home/user/ts-src/docs/guides/x-api-token.md`: read
+- `/home/user/ts-src/docs/related-items.md`: read
+- `/home/user/ts-src/docs/testing.md`: read
+- `/home/user/ts-src/tools/answer-json.ts`: read
+- `/home/user/ts-src/src/features/item/core/withdrawal-read.ts`: read
+- `/home/user/ts-src/src/features/item/core/x-author-rows.ts`: read
+- `/home/user/ts-src/src/features/item/core/x-post-rows.ts`: read
+- `/home/user/ts-src/src/features/item/core/x-reader-columns.ts`: read
+- `/home/user/ts-src/src/features/item/http/delete-item-route.ts`: read
+- `/home/user/ts-src/src/features/item/http/file-routes.ts`: read
+- `/home/user/ts-src/src/features/item/http/guarded-delete-route.ts`: read
+- `/home/user/ts-src/src/features/item/http/highlight-routes.ts`: read
+- `/home/user/ts-src/src/features/item/http/highlights-page-route.ts`: read
+- `/home/user/ts-src/src/features/item/http/item-detail-route.ts`: read
+- `/home/user/ts-src/src/features/item/http/item-routes.ts`: read
+- `/home/user/ts-src/src/features/item/http/note-routes.ts`: read
+- `/home/user/ts-src/src/features/item/http/open-item-route.ts`: read
+- `/home/user/ts-src/src/features/item/http/pasted-text-routes.ts`: read
+- `/home/user/ts-src/src/features/item/http/with-counts.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-answer.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-credits.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-map.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-metered.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-plan.ts`: read
+- `/home/user/ts-src/tools/bot-release.sh`: read
+- `/home/user/ts-src/tools/build-icons.ts`: read
+- `/home/user/ts-src/tools/case-folding/build.ts`: read
+- `/home/user/ts-src/tools/check-worker-build.ts`: read
+- `/home/user/ts-src/tools/checks/automation.ts`: read
+- `/home/user/ts-src/tools/checks/check-automation.ts`: read
+- `/home/user/ts-src/tools/checks/check-screens.ts`: read
+- `/home/user/ts-src/tools/checks/check-size.ts`: read
+- `/home/user/ts-src/tools/checks/check.ts`: read
+- `/home/user/ts-src/tools/checks/doc-refs.ts`: read
+- `/home/user/ts-src/tools/checks/host-reach.ts`: read
+- `/home/user/ts-src/tools/checks/library-change-triggers.ts`: read
+- `/home/user/ts-src/tools/checks/lint/bound-encryption.ts`: read
+- `/home/user/ts-src/tools/checks/lint/index.ts`: read
+- `/home/user/ts-src/tools/checks/lint/listed-file-deletes.ts`: read
+- `/home/user/ts-src/tools/checks/lint/no-item-insert.ts`: read
+- `/home/user/ts-src/tools/checks/lint/preset-adjustments.ts`: read
+- `/home/user/ts-src/tools/checks/lint/require-tsconfigs.ts`: read
+- `/home/user/ts-src/tools/checks/lint/state-owner.ts`: read
+- `/home/user/ts-src/tools/checks/lint/syntax.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-posts.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-publish.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-read.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-request.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-send.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-spend.ts`: read

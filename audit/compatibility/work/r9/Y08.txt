@@ -1,0 +1,133 @@
+# Finder 9, share Y08
+
+### Y08-1 The `restores\.` branch of ONE_OPEN_RESTORE
+- Kind: removal
+- What / which older thing it serves: a second form of the SQLite message, for a unique index on a plain column. No such index exists; dead since it was written.
+- Places: `src/features/backup/core/restore-upload.ts:14` (`ONE_OPEN_RESTORE`, the part `|restores\.`). The twin is `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`, the part `|exports\.`), outside this share.
+- Proof: `restores_one_open` is an index on the expression `1` (`src/core/schema/restore-tables.ts:64`) and was one from its first migration (ee2b375f); `exports_one_live` is on `"copy_url" is null` (`src/core/schema/export-tables.ts:49`). SQLite names an expression index as `index '<name>'`: run on the real migrations with `node:sqlite`, a second live Export gave `UNIQUE constraint failed: index 'exports_one_live'`. The `restores` index was not run, but has the same kind of key. The only other unique key of either table is the AUTOINCREMENT `id`, which neither insert sets. D1 was not run here; `test/daily-copy-races.test.ts:251` and `:254` expect the index name too.
+- Needs a step first: none
+
+### Y08-2 `supersededTasks(db, true)` when a Restore finishes
+- Kind: removal
+- What / which older thing it serves: it ends AI tasks that were left from before the Restore. Since d912940c the start of a Restore deletes them all, so this is a second pass over an empty table.
+- Places: `src/features/backup/core/restore-finish.ts:35` (`oldTasks`) and the import at `:3`. The function itself stays, it has other callers.
+- Proof: `clearedAtStart` deletes every row of `ai_tasks` in the same batch that makes the Restore `running` (`src/features/backup/core/restore-start-clearing.ts:18`, `restore-start.ts:39-42`). The only insert is `insertTask` through `heldBatch` (`src/features/ai/core/ai-task-writes.ts:38`), which is refused in every state from `running` on (`HOLDING_RESTORE_STATES`, `src/core/schema/restore-tables.ts:28`). `ai_tasks` is not in the Export. So no row can exist at the finish. The pass came with 5edeb461, the delete at the start later with d912940c.
+- Needs a step first: none; a Restore that an older build started must be finished or cancelled before the update.
+
+### Y08-3 `.app .bones .it-pic::after { content: none }`
+- Kind: removal
+- What / which older thing it serves: it switched off the `::after` layer that the removed Style Ink drew over pictures.
+- Places: `web/src/highlights/highlights-page.css:162-164`
+- Proof: 5218ebc4 added `[data-style="ink"] :is(.it-pic, .rd-pic)::after` and this rule against it. f2110d1e removed Ink; ccddf067 only moved this rule here from `row-list.css`. No stylesheet under `web` or `design` gives `.it-pic` a generated `::after` today (`web/src/frame/page-parts.css:78` has none), so the rule changes nothing.
+- Needs a step first: none
+
+### Y08-4 `sequence` and `lease` in the list of varying columns
+- Kind: removal
+- What / which older thing it serves: column names that the test ignores when it compares two libraries. No table has a column with these names any more; `sequence` was in the tables of the removed Obsidian copy (`mirror_files`, `mirror_notes`).
+- Places: `test/x-withdraw-order.test.ts:30` (`VARIES`, the alternatives `sequence` and `lease`)
+- Proof: a search of every column name in `src/core/schema` finds no `lease`, no `sequence` and no name ending in `_sequence`. The other alternatives all match a live column (`claim_expires`, `until`, `callback_hash`, `deadline`, `sealed_key`).
+- Needs a step first: none
+
+### Y08-5 The CHECK of Daily copies as a column type of its own
+- Kind: removal
+- What / which older thing it serves: `copyStateColumn` hides a table CHECK inside a custom column type. That form fits `ALTER TABLE exports ADD copy_state`, which spares existing databases a rebuild of the table.
+- Places: `src/core/schema/export-tables.ts:18-23` (`NO_COPY`, `copyStateColumn`), `:45`, the import of `customType` at `:4`; made by `migrations/0001_daily_copy.sql:4`. Similar types, not checked here: `src/core/schema/item-tables.ts:22` and `:30`, `job-tables.ts:30`, `digest-tables.ts:17`, `ai-settings-tables.ts:46`.
+- Proof: the CHECK reads three columns, so it is a table rule like `exports_values_check` at `:48`. D1 refuses `ADD CONSTRAINT` (`docs/architecture/database-and-search.md:39`), which is why an added column has to carry it; that this was the motive is my reading, 51d299ff does not say it. In one baseline a normal `text("copy_state", { enum: COPY_STATES })` and a `check("exports_copy_check", ...)` hold the same rule. Only the form goes, the rule stays.
+- Needs a step first: do it in the change that makes the single baseline, with the conversion of his databases.
+
+### Y08-6 The layout hash of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration and the exported columns, so that a copy made by another build does not count. Within one build it never differs.
+- Places: `src/core/schema/export-tables.ts:44` (`copyLayout`) and its part of the CHECK at `:22`. Chain: `currentLayout` and the comparison in `src/features/backup/core/daily-copy-rules.ts:16-18` and `:35`, `daily-copy.ts:75` and `:80`, `test/daily-copy.test.ts:97-99`, `test/daily-copy-races.test.ts:184-201`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: the value is a constant of the build (`buildLayout(NEWEST_MIGRATION)`), so the comparison fails only after an update or while two builds run.
+- Keep: the empty value is current behaviour. A Restore sets it (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:111`), so that Settings shows no copy of the library from before (`daily-copy-status.ts:44`) and a new copy starts at once. That needs only a yes or no. The bucket comparison beside it stays too.
+- What he loses: after an update that changes the database, the next copy comes up to a day later instead of at once, and until then no copy fits the new build. A copy that is half made during an update is no longer ended by this check; stop the Instance or let the copy end first.
+- Needs a step first: the column changes, so do it in the single baseline.
+
+### Y08-7 Checking the return address kept in a tab's history
+- Kind: removal
+- What / which older thing it serves: `returnAddress` drops a `back` value that is not a page address in today's form. Only a history entry written by another build can hold one.
+- Places: `web/src/base/route-state.ts:98` (`returnAddress(entry.back)`; `entry.back` is enough) and the import at `:1`. Chain: `web/src/base/address.ts:153-157`, `test/address.test.ts:26-51`, the two `openTab("/items/4", ...)` lines in `test/route-state.test.ts:27-28`.
+- Proof: `history.state` can be written only by this origin, and the only writer is `written` in `web/src/base/routing.ts:46-53`. Every `back` it gets is null or comes from `backFrom` (`route-state.ts:121`), which gives `settled(address)` of a page that is no Item, or the `back` of the entry before. `returnAddress` accepts exactly that, so it never refuses today. Even a wrong value does little: `leave` passes it through `opened`, which brings it into today's form. Not run in a browser.
+- Needs a step first: none; close tabs that were open before the update.
+
+### Y08-8 `entry.back === null` in `madeByBrowser`
+- Kind: removal
+- What / which older thing it serves: the condition separates an entry without `at` but with `back`. Today's build writes no such entry.
+- Places: `web/src/base/route-state.ts:94`. Same chain: the `.catch(null)` of each single field in `web/src/base/routing.ts:39-41`; the `.catch` of the whole object stays, because a new entry has the state `null`.
+- Proof: `written` always stores `back` and `at` together and `at` is always a number (`routing.ts:47-50`, `Write` at `route-state.ts:32`). So `at === null` already means that the browser made the entry, and `back` is null with it. Only the helper `openTab` in `test/route-history.ts:36` builds the mixed form.
+- Needs a step first: none; close tabs that were open before the update.
+
+### Y08-9 `requireResidentKey: true` beside `residentKey: "required"`
+- Kind: unsure
+- What / which older thing it serves: WebAuthn Level 1 browsers, which do not know `residentKey`.
+- Places: `web/src/data/passkey-api.ts:71`
+- Proof: where a browser knows `residentKey`, that value decides. Two points are open. The specification still says to set both (quoted in `node_modules/@simplewebauthn/server/esm/registration/generateRegistrationOptions.js:81-88`). I found no list of supported browsers in the repository, and the sandbox refused the download of the browser support data, so I could not check from which version each browser reads `residentKey`.
+- Needs a step first: none
+
+### Y08-10 `partBytes` in the answers of a Restore upload
+- Kind: unsure
+- What / which older thing it serves: it told the page the part size stored with a Restore, which could differ from the size of the running build. d912940c dropped the column `part_bytes` and made the size a constant, but kept the field "because the browser cuts the zip with it".
+- Places: `src/features/backup/core/restore-upload.ts:17` and `:45`, `web/src/settings/restore-api.ts:42` (passes it on). Chain: `src/core/contract/restore-contract.ts:245`, `:281` and the second parameter of `partsOf` at `:283`, `src/features/backup/core/restore-state.ts:133`, `web/src/settings/restore-upload.ts:31-85` and `:111-113`.
+- Proof: the value is always `RESTORE_PART_BYTES`. The page already computes `parts` with that constant before it gets an answer (`web/src/settings/restore-upload.ts:69`), and the server refuses any other count or length (`restore-upload.ts:26` and `:69`). Unsure because the API description tells a caller to cut by `partBytes`, so an owner's own script may read it; the page alone does not need it.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/restore-contract.ts:151`, the optional `code` behind `web/src/settings/restore-api.ts:27`: a 400 for a malformed id or body has no code, and the page refuses such an answer.
+- `web/src/settings/restore-api.ts:76` and `:82`, tolerated 404, 409 and 400: a second tab can end or resume the same Restore first.
+- `src/features/backup/core/restore-upload.ts:26`, `wrong-parts`: a check that refuses wrong input.
+- `src/features/backup/core/restore-finish.ts:20`, requeued Digests: a restored Item without a Digest gets one when a Provider is saved.
+- `src/core/schema/export-tables.ts:52`, index `exports_state`: SQLite uses it for the reads by `state` (checked with EXPLAIN QUERY PLAN).
+- `src/core/schema/export-tables.ts:32-38`, column defaults: `openedRun` leaves these columns out.
+- `src/core/schema/highlight-tables.ts:23`, default 0 of `note_revision`: `highlightInsert` leaves the column out.
+- `src/core/schema/highlight-tables.ts:27`, index `highlights_created_at`: fits the Highlights page, which sorts by date; I did not check the plan of its full query.
+- `web/src/base/x-text.ts:55-56`, `bot-timed-out` and `bot-failed` with one text: both are written (`src/features/x/core/x-intake-state.ts:9`), and only the first is retried as a fetch.
+- `extension/lib/text.ts:73`, "the previous address": the owner changes the address today.
+- `web/src/data/passkey-api.ts:29`, "previously registered": the name of a current browser error.
+- `test/related-picks.test.ts:17`, `OLD`: an earlier pick of the same build.
+- `src/core/kernel/meta-refresh.ts` and `src/core/contract/image-size.ts`: odd input from web pages and image files of today.
+- `PRODUCT.md:3`, `impeccable:product-schema 1`: a marker for the `impeccable` plugin, which `.claude/settings.json:22` turns on.
+- `tools/tested-tree.sh:20-26`: every path and job name it lists exists.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/highlights/highlights-page.css`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-finish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/field-voice-context.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/EmptyState.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/restore-api.ts`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/look-file.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupSteps.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/meta-refresh.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/pictures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/image-size.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/route-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-upload.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/x-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/state-owner-lint.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/instance.ts`: read
+- `~/.cache/threadsift-compat/src/PRODUCT.md`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-embed-address.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/SelectionActions.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-start.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-runner.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/highlight-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/export-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/sealed-credential.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/passkey-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-pick-tasks.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/text.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-1-sepia.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/short-links-together.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/RestoreBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/x-settings-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-order.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-picks.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/reset-messages.ts`: read
+- `~/.cache/threadsift-compat/src/tools/tested-tree.sh`: read
+- `~/.cache/threadsift-compat/src/test/outside-server.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-announcement.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/produce.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-database-crash.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/plugin-fetch.ts`: read

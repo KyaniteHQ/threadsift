@@ -1,0 +1,134 @@
+# P06: findings
+
+### P06-1 Digest "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: A Digest whose `generation` is higher than its Item's. Only a Restore of a torn zip made one: before 20 December 2026 an Export read the Item row before a refresh and the Digest row after it (commit 654bde46, 13 December, says so).
+- Places: `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27-33` (`DigestRule`, `digestOn`), `:35-49` (`currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`), `:55-74` (`digestGenerationBy` with its rule, `aheadDigestDeletes`), `:77`; in the share also `src/core/digest-state/digest-opening.ts:69`, `src/core/digest-state/digest-sweep.ts:35`, `src/core/digest-state/tidying-rows.ts:61`, `src/core/compose/owed-reads.ts:43`, and `src/core/digest-state/item-tags.ts:11-18` (the optional `condition` of `itemTagsRemoved`, whose one user is `aheadDigestDeletes`). Main users outside: `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search.ts:130-152` (`hasDigestToIndex`, `placed`), `src/features/item/core/search-rebuilt.ts:125,170-171` (`ahead`), `src/features/catalog/core/filing.ts:41`, the `rule` parameter in `src/features/item/core/thread-generation.ts:10-31`, `thread-store.ts:21-43`, `thread-read.ts:50-51,116-148`, `item-selection.ts:58`, `digest-reads.ts:18-66`, `src/features/item-note/core/plan-source.ts:50`. Kept alive by `test/digest-state.test.ts:139-158`, `test/served-reads.test.ts:70-144`, `test/restore-fixtures.ts:120`, `docs/architecture/module-rules.md:45`.
+- Proof: Every writer keeps Digest <= Item. A Digest is stored at the Item's number under `generationCurrent` (`src/features/digest/core/digest-input.ts:57`), `digestCarried` copies the Item's number after the raise, and `items.generation` is only raised (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`). The torn zip ended with b18827cf (20 December): triggers log every change during an Export (`migrations/0000_library.sql:960,1021-1033`), the Export ends only after a pass with no new change (`src/features/backup/core/export-changes.ts:76-79`), and Restore keeps only the last version of a changed row (`restore-records.ts:159`, `survivingRows`). The tests make the state by hand with `update digests set generation = generation + 1`. So "current" and "stored" always choose the same row: join by Item id alone and drop the rule. Keep `hasOlderDigest` and the comparison of thread and Digest generation, because an older Digest beside newer text is today's behaviour. `keptByDigest("stored")` also leaves out the match with the published thread, so check each of its callers when the two forms merge; do not just replace one by the other. A zip edited by hand could still bring such a pair: no Restore check refuses it today, and after the removal the Digest would show as current and the next refresh would fail on the key of `threads`.
+- Needs a step first: on each Instance, count `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation`. If it is not 0, refresh or paste those Items again with today's build, which drops such a Digest.
+
+### P06-2 Sweep that opens missing Digests for Grok Bot
+- Kind: unsure
+- What / which older thing it serves: Every sweep opens up to 20 Digest jobs for Items with a Digest source, no Digest, no failure and no job, only while Grok Bot is the Provider. Commit 7b1f9810 (#365) added it for Items that older code had left without a job, and names "Items an older release left without a job after a rollback".
+- Places: `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:18-54` (the `limit` and `retried` switches of `openingOwedDigests`), `:60-64`; `test/digest-state.test.ts` ("lets one sweep open 20 owed Digests for the Grok Bot").
+- Proof: The bug it repaired is gone. `providerSet()` is now true for every Provider, so the normal ways open the job themselves: new text (`digest-opening.ts:61-90`), a Save of the Provider (`src/features/ai/core/ai-settings.ts:112`), a Save of the bot (`grok-bot-settings.ts:140`) and the end of a Restore (`restore-finish.ts:20`). A model Provider has no such sweep. What keeps this from being proven: `gaveUpFetch` closes an open Digest job when the Item holds a captured page (`src/features/item/core/fetch-result.ts:69`). If a later read of that Item fails without new text, `settle` clears the reason because the Item still holds its old text (`settle.ts:90`), and `settledSequence` opens no Digest. I found this path by reading and did not run it. There the sweep would be the only automatic repair, and only for Grok Bot. If the owner removes the sweep, let that path open the Digest itself, which then also serves a model Provider. `expireAiTasks` and `openingTidying` in `sweepDigests` stay, and so does `requeuingDigests`.
+- Needs a step first: with today's build let some sweeps run, until no Item without a Digest is left that is neither failed nor in work.
+
+### P06-3 Saved Grok Bot address that is "refused" before sending
+- Kind: removal
+- What / which older thing it serves: A second check of the saved address at each use. It can fail only for a row that a build with a looser address rule saved.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` with `:38-46` (the `refused` mapping of `unreadyAsSave`); `"refused"` in `GROK_BOT_UNREADY` (`src/core/contract/grok-bot-contract.ts:154-159`) and so in `X_BOT_STATES` (`x-settings-contract.ts:12`); `src/features/x/core/x-reader.ts:43`; the note `bot-address-refused` (`src/core/contract/x-read-note.ts:19,52`, which also feeds `src/core/compose/what-waits.ts:49`) and its text (`web/src/base/x-text.ts:53-54`).
+- Proof: The only writer, `saveGrokBot`, gets its address through `GrokBotInputSchema`, which applies the same `allowedGrokBotUrl`, and stores its normalised `href` (`grok-bot-settings.ts:106,119`), which passes the same rule. The sealed key is bound to the address (`grok-bot-settings.ts:44`, `:119`), so an address changed by hand in the database already ends as `unreadable` at `grok-bot-ready.ts:24`. The check is as old as the setting (11fba7c4, #304), where Save already applied the rule. Not part of this: the result `refused` of a real send stays (`web/src/grok-bot/grok-bot-text.ts:46,72`, `REFUSAL_OF_RESULT`), because a public name can resolve to a private address. That guard in the network layer also still refuses a private literal address.
+- Needs a step first: save the Grok Bot address once with today's build on each Instance that uses it. Also make sure no Item still has `x_note = 'bot-address-refused'` (Try again on such an Item), before the value leaves the list.
+
+### P06-4 A new Daily copy after a change of layout (`copy_layout`)
+- Kind: removal, my choice
+- What / which older thing it serves: Each Daily copy stores a hash of the newest migration, the Export format and the exported columns. After an update that changes one of them, the copies of the previous build no longer count, and a new copy starts at once instead of within 24 hours.
+- Places: `src/core/export-runs/export-state.ts:43,70-76,112-117`; outside the share `src/features/backup/core/daily-copy-rules.ts:12-37` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`), `daily-copy.ts:73-80`, `copy-upload.ts:48`, `src/core/schema/export-tables.ts:44`, `docs/architecture/export-backup-and-restore.md` ("`copy_layout` is the hash").
+- Proof: With one build, every copy has the same hash, so the comparison with `currentLayout` is always true except after a Restore. `DATABASE_IS_OF_THIS_BUILD` is false only while an old build runs on a converted database, so between the migration and the new Worker on Cloudflare, or after a rollback. One current use needs a replacement: the start of a Restore empties the field, so that Settings stops showing a copy of the previous library as the last good one (`restore-start-clearing.ts:20`, `daily-copy-status.ts:44`) and a new copy starts. A plain mark "of this library" does that. The bucket check beside the hash also stays (`daily-copy-rules.ts:35`). What he loses: for up to a day after an update with a migration, the bucket holds only copies that the new build refuses to restore. Without the second check, a copy made in the minutes of a deploy could count as good although neither build restores it.
+- Needs a step first: none. To replace the second check, stop the Instance or its schedule during an update.
+
+### P06-5 CSS class `field-area`
+- Kind: removal
+- What / which older thing it serves: The style of the large text box of the removed Import page.
+- Places: `web/src/frame/page-parts.css:57` and `:70`
+- Proof: No component, design file or script uses the class. Its last user, `className="field-area imp-box"`, left with 623d12bd (#1443). The `textarea`s of today (`NoteBox.tsx`, `PastedText.tsx`, `CopyableSecret.tsx`) do not have it. Keep the `.field` half of both selectors.
+- Needs a step first: none
+
+### P06-6 CSS rule `.it-pic::after` in the loading Highlights
+- Kind: removal
+- What / which older thing it serves: It switches off a layer that the former Style "ink" drew over pictures.
+- Places: `web/src/highlights/highlights-page.css:162-164`
+- Proof: No stylesheet gives `.it-pic` an `::after` any more, so there is nothing to switch off. The only rule in the history that did, `[data-style="ink"] :is(.it-pic, .rd-pic)::after`, belongs to a Style that no longer exists.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/library-hold/library-identity.ts:10-34` (`shown === null`): an agent that calls the API sends no library name, and agents are exempt on purpose (docs/architecture/export-backup-and-restore.md).
+- `src/core/compose/tick.ts:45` (`wakeBotForRelease`): part of the present way in which the bot installs a new release by itself. The release comparison belongs to that feature.
+- `src/core/digest-state/digest-stored.ts:51` (`hasOlderDigest`): a Digest stays when a refresh brings newer text and no new Digest could be made.
+- `src/core/digest-state/supplied-digest.ts:94` (`keptComments = []`): an agent or the bot may leave the field out today.
+- `src/core/compose/file-cleanup.ts:65-100`: `items/` and `objects/` are both written today, by saves and by Restores. The sweep removes what a crash or a lost claim left.
+- `src/core/export-runs/export-removal.ts:30-50`: a late write can put a file under an Export that has already expired.
+- `src/core/export-runs/export-removal.ts:84-96` and `export-state.ts:26-41` ("retired" Exports): X removed a post that the Export holds.
+- `src/core/jobs/job-outcome.ts:69-119` (`misfit`): refuses a corrupt job row, and recognises no old form.
+- `src/core/jobs/job-engine.ts:181` (`claimsAbandoned`): a container that restarts takes back the jobs of its own dead process.
+- `src/core/digest-state/digest-sweep.ts:78` (`provider-unset`): an Item that kept its Digest while no Provider was set gets a new one when a Provider is saved.
+- `web/src/grok-bot/grok-bot-text.ts:22` (`stateUnreadable`): the owner changed the Instance's secret key.
+- `web/src/highlights/HighlightEntry.tsx:32` (`found` false): a refresh changed the text below a Highlight.
+- `web/src/frame/page-parts.css:37` (`.acts > button:not(.btn)`): the help button in Bot setup.
+
+## Files
+- read: `/home/user/ts-src/web/src/frame/frame.css`
+- read: `/home/user/ts-src/web/src/frame/head-label.ts`
+- read: `/home/user/ts-src/web/src/frame/loading-filtering.ts`
+- read: `/home/user/ts-src/web/src/frame/page-parts.css`
+- read: `/home/user/ts-src/web/src/frame/page.css`
+- read: `/home/user/ts-src/web/src/frame/screens.ts`
+- read: `/home/user/ts-src/web/src/frame/shell-context.ts`
+- read: `/home/user/ts-src/src/core/ai-tasks/ai-task-text.ts`
+- read: `/home/user/ts-src/src/core/compose/bot-kinds.ts`
+- read: `/home/user/ts-src/src/core/compose/delete-item.ts`
+- read: `/home/user/ts-src/src/core/compose/file-cleanup.ts`
+- read: `/home/user/ts-src/src/core/compose/guarded-delete.ts`
+- read: `/home/user/ts-src/src/core/compose/job-handlers.ts`
+- read: `/home/user/ts-src/src/core/compose/jobs.ts`
+- read: `/home/user/ts-src/src/core/compose/owed-reads.ts`
+- read: `/home/user/ts-src/src/core/compose/sweep-cleanups.ts`
+- read: `/home/user/ts-src/src/core/compose/sweep.ts`
+- read: `/home/user/ts-src/src/core/compose/tick.ts`
+- read: `/home/user/ts-src/src/core/compose/what-waits.ts`
+- read: `/home/user/ts-src/src/core/digest-state/digest-marker.ts`
+- read: `/home/user/ts-src/src/core/digest-state/digest-opening.ts`
+- read: `/home/user/ts-src/src/core/digest-state/digest-source.ts`
+- read: `/home/user/ts-src/src/core/digest-state/digest-stored.ts`
+- read: `/home/user/ts-src/src/core/digest-state/digest-sweep.ts`
+- read: `/home/user/ts-src/src/core/digest-state/digest-waiting.ts`
+- read: `/home/user/ts-src/src/core/digest-state/digest-withdraw.ts`
+- read: `/home/user/ts-src/src/core/digest-state/item-tags.ts`
+- read: `/home/user/ts-src/web/src/frame/style-parts.ts`
+- read: `/home/user/ts-src/web/src/frame/use-list-actions.ts`
+- read: `/home/user/ts-src/web/src/frame/use-masthead-fit.ts`
+- read: `/home/user/ts-src/web/src/frame/use-off-choice.ts`
+- read: `/home/user/ts-src/web/src/frame/use-reader-controls.ts`
+- read: `/home/user/ts-src/web/src/frame/use-sign-out.ts`
+- read: `/home/user/ts-src/web/src/grok-bot/GrokBotFields.tsx`
+- read: `/home/user/ts-src/web/src/grok-bot/WebhookForm.tsx`
+- read: `/home/user/ts-src/web/src/grok-bot/grok-bot-api.ts`
+- read: `/home/user/ts-src/web/src/grok-bot/grok-bot-text.ts`
+- read: `/home/user/ts-src/web/src/grok-bot/use-grok-bot-form.ts`
+- read: `/home/user/ts-src/web/src/highlights/HighlightEntry.tsx`
+- read: `/home/user/ts-src/web/src/highlights/HighlightGroups.tsx`
+- read: `/home/user/ts-src/web/src/highlights/HighlightsBody.tsx`
+- read: `/home/user/ts-src/web/src/highlights/HighlightsList.tsx`
+- read: `/home/user/ts-src/web/src/highlights/HighlightsMain.tsx`
+- read: `/home/user/ts-src/web/src/highlights/HighlightsPage.tsx`
+- read: `/home/user/ts-src/web/src/highlights/HighlightsTools.tsx`
+- read: `/home/user/ts-src/web/src/highlights/ItemPicture.tsx`
+- read: `/home/user/ts-src/web/src/highlights/LoadingHighlights.tsx`
+- read: `/home/user/ts-src/src/core/digest-state/supplied-digest.ts`
+- read: `/home/user/ts-src/src/core/digest-state/tidy-opening.ts`
+- read: `/home/user/ts-src/src/core/digest-state/tidying-rows.ts`
+- read: `/home/user/ts-src/src/core/export-runs/export-removal.ts`
+- read: `/home/user/ts-src/src/core/export-runs/export-state.ts`
+- read: `/home/user/ts-src/src/core/jobs/item-status.ts`
+- read: `/home/user/ts-src/src/core/jobs/job-close.ts`
+- read: `/home/user/ts-src/src/core/jobs/job-engine.ts`
+- read: `/home/user/ts-src/src/core/jobs/job-finish.ts`
+- read: `/home/user/ts-src/src/core/jobs/job-outcome.ts`
+- read: `/home/user/ts-src/src/core/jobs/job-retry.ts`
+- read: `/home/user/ts-src/src/core/jobs/job-rows.ts`
+- read: `/home/user/ts-src/src/core/jobs/job-spec.ts`
+- read: `/home/user/ts-src/src/core/jobs/job-waiting.ts`
+- read: `/home/user/ts-src/src/core/jobs/scheduled-run.ts`
+- read: `/home/user/ts-src/src/core/library-hold/change.ts`
+- read: `/home/user/ts-src/src/core/library-hold/library-identity.ts`
+- read: `/home/user/ts-src/src/core/library-hold/restore-hold.ts`
+- read: `/home/user/ts-src/src/core/stored-files/file-pages.ts`
+- read: `/home/user/ts-src/src/core/stored-files/file-removal.ts`
+- read: `/home/user/ts-src/web/src/highlights/highlight-groups.ts`
+- read: `/home/user/ts-src/web/src/highlights/highlights-page.css`
+- read: `/home/user/ts-src/web/src/highlights/use-highlights-page.ts`
+- read: `/home/user/ts-src/web/src/main.tsx`
+- read: `/home/user/ts-src/web/src/paste/FileButton.tsx`
+- read: `/home/user/ts-src/web/src/paste/PagePaste.tsx`
+- read: `/home/user/ts-src/web/src/paste/PasteAnnouncements.tsx`

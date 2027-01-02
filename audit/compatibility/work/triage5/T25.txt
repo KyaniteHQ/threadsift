@@ -1,0 +1,56 @@
+<!-- nearest known entries: T25-9, T23-3, T25-12, R1-T13-2; places not in those: src/core/kernel/retry-after.ts:13-17, src/core/kernel/retry-after.ts:34-36, src/core/kernel/retry-after.ts:52-63, src/core/kernel/retry-after.ts:66, src/core/kernel/retry-after.ts:74; places in no known entry at all: src/core/kernel/retry-after.ts:13, src/core/kernel/retry-after.ts:34, src/core/kernel/retry-after.ts:52, src/core/kernel/retry-after.ts:66, src/core/kernel/retry-after.ts:74 -->
+### H06-16 Two obsolete date forms in `Retry-After`
+- Kind: unsure
+- What / which older thing it serves: Dates in the RFC 850 and asctime forms. 9027e347 (#675) wrote the reader for GitHub, the Vault mirror and Reddit, and two of these are gone.
+- Places: `RFC850_DATE`, `ASCTIME_DATE`, `TWO_DIGIT_YEAR_WINDOW`, `CENTURY`, `twoDigitYearOf`, the two-digit branch (`src/core/kernel/retry-after.ts:13-17,34-36,52-63,66,74`); the test "from each way to write a date" in `test/kernel-reads.test.ts`.
+- Proof: The only caller left is `src/features/github/core/github-rate-limit.ts:34`, and GitHub documents a number of seconds. RFC 9110 tells a recipient to accept all three forms, so this is conformance and not support for an older Threadsift. I could not prove that GitHub or a proxy never sends one. Without them the wait falls back to the normal delay.
+- Needs a step first: none.
+
+<!-- nearest known entries: R1-T25-2, T25-5, R1-T25-3, T10-8; places not in those: none; places in no known entry at all: none -->
+### P02-16 `status` in the answer of a refused AI check
+- Kind: unsure
+- What / which older thing it serves: The answer carries the HTTP status of the AI Provider. I found no reader in the web app and no record of which earlier client read it.
+- Places: `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema`); similar `XApiRefusedSchema` in `src/core/contract/x-api-contract.ts:166`; `ai_tasks.status`, read only by `src/features/ai/core/bot-verify-wait.ts:96` to send it again.
+- Proof: A search of `web/src` finds no use of `status` from such a refusal. Inside the server `retriesAi` (`ai-contract.ts:58-67`) needs it, so only the field in the answer, and perhaps the stored column, could go. This may be plain surplus rather than compatibility.
+- Needs a step first: none (new baseline if the column goes too)
+
+<!-- nearest known entries: T25-9, T23-3, T23-8, T25-5; places not in those: src/features/source/core/details.ts:112-120, test/source-rules.test.ts:77-83; places in no known entry at all: src/features/source/core/details.ts:112, test/source-rules.test.ts:77 -->
+### P22-4 Title-only reading of a page whose link is a post or a repository
+- Kind: removal
+- What / which older thing it serves: `detailsOfPage` takes the parsed link and gives only the title when its kind is not `link`. It comes from the time before the readers for Reddit, X and GitHub took those addresses (2effa494).
+- Places: `src/features/fetch/core/page-source-reader.ts:36` (the argument `parseLink(address)`); `src/features/source/core/details.ts:112-120` (parameter `link`, `link.kind !== "link"`) and `:79` (`| null` of `titleOnly`); `test/source-rules.test.ts:77-83` (argument `parseLink(ADDRESS)`).
+- Proof: `pageSourceReader` is used only when no other reader takes the address (`src/features/fetch/core/source-readers.ts:7-11`). `redditReader` takes every address with source `reddit`, `xReader` every address with a status id, and `githubReader` every kind `github-repo`. `parseLink` gives no other kind than these and `link`, so the condition is never true. The address passed is the Item's own, not the one a redirect led to, so a redirect cannot make it true. `content: null` stays for Reddit (`src/features/reddit/core/oembed-details.ts:53`).
+- Needs a step first: none
+
+<!-- nearest known entries: T25-9, T23-3, R2-T04-1, R2-T05-1; places not in those: none; places in no known entry at all: none -->
+### P24-9 `words` in the fake page reader of a test
+- Kind: removal
+- What / which older thing it serves: The fake reader still offers `words`, a function the page reader had from aa3de06b until d912940c removed it.
+- Places: `test/source-rules.test.ts`, `readerOf`, the line `words: () => Promise.resolve(words),`
+- Proof: `PageReader` (`src/core/kernel/page-reader.ts`) has `maxHtmlBytes`, `readablePart`, `title`, `article` and `page`, and no `words`. Nothing calls it. The parameter `words` of the helper stays, because the fake article carries it.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-15, R3-T03-1, T29-8, T31-1; places not in those: test/name-identity.test.ts:14, test/name-identity.test.ts:53-58; places in no known entry at all: test/name-identity.test.ts:14, test/name-identity.test.ts:53 -->
+### P24-10 Unassigned characters dropped from a name for a later Unicode release
+- Kind: unsure
+- What / which older thing it serves: `\p{Cn}` in `DROPPED_FROM_NAME` removes characters that the running Unicode version does not know, so that a later version cannot give a stored Topic or Tag another key.
+- Places: `test/name-identity.test.ts:14` and `:53-58`; `src/core/contract/digest-text.ts:26`
+- Proof: The title of the test names a later release as the reason. On one runtime that never changes, the key of such a name is stable without the rule. A current use is possible: an Export from one install target restored on the other, when their Unicode versions differ, because Restore refuses a key that differs from `catalogKey(name)`. I did not establish whether the two targets differ today. If he removes it, drop only `\p{Cn}` and the second test; the invisible characters stay refused.
+- Needs a step first: none
+
+<!-- nearest known entries: R3-T25-5, T10-9, T19-9, T23-3; places not in those: smoke/saved-page-flow.ts:91-93; places in no known entry at all: smoke/saved-page-flow.ts:91 -->
+### P36-6 The smoke accepts the card title "Refreshed" for a second paste of an X link
+- Kind: removal
+- What / which older thing it serves: an Instance that could read an X post without an owner's setup. The alternative dates from 42d1a11d (#813, 27 November 2026), when the container had the Grok CLI reader, which c8dedb30 (#1002) removed. That this reader was the reason is an inference.
+- Places: `smoke/saved-page-flow.ts:91-93` (`.or(cardTitle(page, CARD_TITLES.refreshed))`)
+- Proof: The card says "Refreshed" only when `item.fetch === "ok"` (`web/src/paste/paste-card.ts`, `savedOutcomeOf`). `pasteXLink` runs on a fresh Instance without an X API key and without a Grok Bot, so the read ends as `not-requested` with `api-not-set-up` (`src/features/x/core/x-api-answer.ts`, `concludedOfRefusal`). The title is then always `CARD_TITLES.unchanged`. Only the alternative in the test goes. The title `refreshed` stays in the app for websites and for X with a reader. The smoke was not run to check this.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-15, T09-2, T05-3, T06-3; places not in those: name-identity.test.ts:53; places in no known entry at all: name-identity.test.ts:53 -->
+### Q12-20 Names that a later Unicode release could change
+- Kind: removal, my choice
+- What / which older thing it serves: Names lose characters that Unicode has not assigned yet, because a future runtime could give them another key. It serves a future build.
+- Places: `src/core/contract/digest-text.ts` `DROPPED_FROM_NAME`, its part `\p{Cn}`. Test: `name-identity.test.ts:53`.
+- Proof: One runtime always computes the same key. What he loses: after an update of the runtime a name with such a character could stand twice, or a Restore could refuse its row. The part for invisible characters is current and stays.
+- Needs a step first: none.
+

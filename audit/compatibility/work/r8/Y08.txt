@@ -1,0 +1,120 @@
+### Y08-1 Old-client rule in the TypeScript examples
+- Kind: removal
+- Drop the direction to ignore unknown wire fields to keep older clients working.
+- Places: .claude/skills/typescript-best-practices/references/patterns.md:294, Boundary validation
+- Proof: The sentence explicitly gives old clients as its reason. AGENTS.md:46 excludes them. Keep boundary validation and tolerance for extra fields from current external services where needed.
+- Needs a step first: none
+
+### Y08-2 Blanket versioning of persisted JSON
+- Kind: removal, my choice
+- Drop the blanket “versioned blob” instruction. Keep parse error handling.
+- Places: .claude/skills/typescript-best-practices/references/patterns.md:295
+- Proof: The instruction requires versions even without a current mismatch check. Removing it loses a ready discriminator for future conversions. Keep individual versions that reject incompatible input.
+- Needs a step first: none
+
+### Y08-3 Three-argument reply count
+- Kind: removal
+- Remove only the default empty passages array in repliesStored.
+- Places: src/features/item/core/withdrawal-read.ts:193
+- Proof: Commit 6a78d6a0 added the fourth argument and updated the sole production call at src/features/x/core/x-reply-drop.ts:70 to always supply it, even when empty. Only test/item-reads-neighbour.test.ts:114–115 retains the old call shape. Pass [] there and keep both count assertions and the exclusion of already counted posts.
+- Needs a step first: none
+
+### Y08-4 Unmatchable Gallery Note spacing
+- Kind: removal
+- Drop the .rd-hl + .rd-nt margin override and its corresponding base selector.
+- Places: web/src/reader/reader-layouts.css:347, web/src/reader/reader.css:609
+- Proof: web/src/reader/ReaderMine.tsx:32–38 places HighlightList before the Note. web/src/reader/HighlightList.tsx:92–109 always follows the Highlight section with AlertRegion. Even empty, that renders a div (web/src/frame/RetryRegions.tsx:33–41, web/src/kit/Alert.tsx:19). The Note can never be the next element sibling.
+- Needs a step first: none
+
+### Y08-5 Missing settings snapshot
+- Kind: removal
+- Remove the synthetic null snapshot in changedSinceNow. Preserve the comparison that wakes a waiting read.
+- Places: src/features/x/core/x-reader.ts:52–57
+- Proof: FROM (select 1) produces exactly one row. The outer json_array still produces a string when every settings table is empty. Query failures reject. Require the row and fail on an unexpected missing result instead of treating it as changed (src/features/x/core/x-source-reader.ts:53).
+- Needs a step first: none
+
+### Y08-6 Unknown automatic reader
+- Kind: removal
+- Replace the unreachable error in autoRoute with compile-time exhaustiveness.
+- Places: src/features/x/core/x-reader.ts:67–75
+- Proof: src/features/x/core/x-settings.ts:24–33 constructs the result locally from a ready check and a boolean. Its only outputs are Bot, API and null, all already handled. This is separate from rejecting a bad stored webhook address.
+- Needs a step first: none
+
+### Y08-7 X token save accepts impossible refusals
+- Kind: removal
+- Narrow the PUT refusal to secret-missing and drop the always-null status from this response. Preserve the refusal discriminator and the wider internal X response type.
+- Places: src/core/contract/x-api-contract.ts:163–169,178–184, XApiSaveResponseSchema
+- Proof: src/features/x/core/x-api-token.ts:123–141 seals locally and never calls X during Save. The only refusal is missing secrets, as documented at src/features/x/http/x-api-routes.ts:68. web/src/settings/use-x-token-form.ts:66–73 checks kind and always shows that message. A literal reason schema can reject any other refusal. Verify and Daily check do receive other reasons.
+- Needs a step first: deploy the matching web client and reload open settings tabs since the old parser requires status.
+
+### Y08-8 Verify refusal status
+- Kind: unsure
+- The Verify UI ignores the upstream status. It may still serve as a diagnostic for the owner.
+- Places: src/core/contract/x-api-contract.ts:166,171–174,180–184
+- Proof: web/src/settings/use-x-token-form.ts:126–129 uses only reason on refusal. But test-worker/built-worker.test.ts:22–25,165–173 distinguishes a redirect status from null. Establish whether the owner needs that diagnostic before removing it from the wire. Retain the redirect refusal test and the internal status used by src/features/x/core/x-api-usage.ts:62.
+- Needs a step first: if removed, update the web parser and reload settings tabs together.
+
+### Y08-9 Manual check slice and scheduled progress on the wire
+- Kind: removal
+- Remove only manual.slice and scheduled.looked from the settings response if splitting the shared run shape. Keep scheduled.slice and manual.looked.
+- Places: src/core/contract/x-api-contract.ts:119–135, XCheckRunViewSchema and XCheckViewSchema
+- Proof: src/features/x/core/x-check-view.ts:21–46 sends both fields for both triggers. Manual always claims all (src/features/x/core/x-check-manual.ts:136). web/src/settings/x-check-line.ts:21–24,64–70 uses slice only for scheduled runs and displays counts in progress only for manual runs. Keep the database and log counts (src/features/x/core/x-check-end.ts:34–38).
+- Needs a step first: change both ends together and reload open settings tabs whose parser requires both fields.
+
+### Y08-10 Restore guesses the parent column name
+- Kind: removal
+- Drop the fallback to the child column name when the corresponding foreign column is missing.
+- Places: src/features/backup/core/restore-rows.ts:54, parentsPresent
+- Proof: src/features/backup/core/restore-registry.ts:140–147 builds both lists from one schema foreign key, independent of archive contents. Every exported reference is paired, including the two composite keys at src/core/schema/thread-tables.ts:29–31,59–61. Require the matching column or fail on a broken schema. Keep the parent existence and nullable-key checks.
+- Needs a step first: none
+
+### Y08-11 Second null path in the write checker
+- Kind: removal
+- Remove the empty-array substitution inside together after the null check.
+- Places: tools/checks/writes/write-findings.ts:302
+- Proof: A null in parts already returns null. The flatMap runs synchronously on the same list only when all parts are column arrays. Narrow the array type or collect in one pass, preserving the early null and empty-input semantics.
+- Needs a step first: none
+
+### Y08-12 Unreachable syntax node alternatives
+- Kind: removal
+- Remove redundant node-kind alternatives in constantGuards and ignoredRefusals when carrying the known types through the checker. The fallback using the whole call as the receiver of then is also unreachable.
+- Places: tools/checks/writes/write-findings.ts:700–701,724–735,954–958,970–971,985–986
+- Proof: tools/checks/writes/source-model.ts:227–240 indexes each node by its own type. Each nodesOf loop already selects the exact type being tested. At line 958 memberName has also returned “then”, possible only for a MemberExpression (source-model.ts:87–90). Preserve TypeScript narrowing, the binding and await checks and the test for then.
+- Needs a step first: none
+
+## Looked old but stays
+- extension/entrypoints/background.ts:11–16 repairs an interrupted host permission Save on startup or install, including a browser update (12ade1e9). The same build can leave that grant.
+- web/src/bot-setup/BotSetupTemplate.tsx:12–16 links to the current setup template used at web/src/bot-setup/BotSetupSteps.tsx:50, separate from old webhook addresses.
+- src/core/contract/x-api-contract.ts:71–73 protects concurrent limit edits (src/features/x/core/x-api-token.ts:174). The old slice follows a failed full check (src/features/x/core/x-check-slice.ts:18–26).
+- src/features/x/core/x-api-spend.ts:25–29,133–134 supplies daily usage diagnostics (src/features/x/core/x-api-usage.ts:58–65). Both itemPaid forms have callers in x-source-reader.ts:27 and x-owed-reads.ts:26.
+- src/features/item/core/item-detail.ts:25 omits commentsRead for a supplied Digest (src/features/digest/core/digest-publish.ts:112). The Reader uses the measured count at web/src/reader/reader-sections.ts:84.
+- test/comment-view.test.ts:157–168 and src/features/item/core/withdrawal-read.ts:171 concern older content in the same library. A Digest can precede a newly fetched thread (src/core/digest-state/digest-stored.ts:24, src/features/item/core/thread-generation.ts:23).
+- src/features/backup/core/restore-rows.ts:70,86,122–155 handles deliberately omitted columns, large single records and interrupted work in current Exports (src/features/backup/core/backup-tables.ts:167, src/features/backup/core/export-records.ts:24–25, src/features/backup/core/restore-lines.ts:40–46).
+- web/src/reader/detail-state.ts:3 describes a reload in progress or failed in the same tab (web/src/reader/use-item-detail.ts:143). web/src/store/use-open-item.ts:13 retains the selected Item while its row is unavailable.
+- design/system/styles/stroke-none.svg:1 is the Marker stroke for a missing Topic (design/system/styles/marker.css:184, web/src/reader/Reader.tsx:111).
+- patches/drizzle-orm@0.45.4.patch:1 patches the installed version (package.json:42, pnpm-workspace.yaml:27) for current query performance (docs/architecture/database-and-search.md:15–22).
+
+## Files
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-reader.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/write-findings.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/x-api-contract.ts`
+- read `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/UPSTREAM.md`
+- read `~/.cache/threadsift-compat/src/web/src/reader/detail-state.ts`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-none.svg`
+- read `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTemplate.tsx`
+- read `~/.cache/threadsift-compat/src/test/reader-steps.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/withdrawal-read.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-api-spend.ts`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/background.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/item-detail.ts`
+- read `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/references/patterns.md`
+- read `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-korean.json`
+- read `~/.cache/threadsift-compat/src/src/features/item/http/open-item-route.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/place-popover.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rows.ts`
+- read `~/.cache/threadsift-compat/src/web/src/kit/use-say-once.ts`
+- read `~/.cache/threadsift-compat/src/test/comment-view.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/SettingsSection.tsx`
+- read `~/.cache/threadsift-compat/src/patches/drizzle-orm@0.45.4.patch`
+- read `~/.cache/threadsift-compat/src/web/src/store/use-open-item.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/reader-layouts.css`

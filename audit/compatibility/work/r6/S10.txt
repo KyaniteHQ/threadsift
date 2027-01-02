@@ -1,0 +1,140 @@
+### S10-1 Nested Reddit reply markers
+- Kind: removal
+- Drop parent-dependent visibility and variable parent/depth for “more”. Keep the root marker.
+- Places: src/core/contract/comment-view.ts:115,126 (shownIds, nodeOf)
+- Proof: 1a54df54 deleted the Reddit parser that put “more” under a parent. X computes missing replies at src/features/x/core/x-thread.ts:141-152. Its only marker producer appends a root with null parent and depth zero at src/features/source/core/thread-parse.ts:82 and src/features/source/core/thread-rows.ts:16-23. Ordinary X replies still need missing-parent stubs at comment-view.ts:154.
+- Needs a step first: Convert stored Reddit threads, preserving any nested gaps the owner wants to retain. Verify root markers and reject malformed non-root markers on import.
+
+### S10-2 Obsolete reasons on dropped comments
+- Kind: removal
+- Remove “removed” and “from a bot” from the dropped stub explanation.
+- Places: src/core/contract/reader-text.ts:12 (STUB_TEXTS.dropped), src/core/contract/comment-view.ts:129
+- Proof: 1a54df54 deleted the removed/deleted body and AutoModerator checks. src/features/source/core/thread-parse.ts:50-62 assigns eligibility from src/features/source/core/comment-filter.ts:4-6, which tests only blank text and short agreements. Keep the stub for hidden ancestors.
+- Needs a step first: Convert older Reddit comments or use neutral wording covering any retained dropped ancestors.
+
+### S10-3 Highlights page Item saved date
+- Kind: removal
+- Remove item.savedAt from the Highlights response, selection and saved date description.
+- Places: src/core/contract/highlights-page-contract.ts:19 (ItemRefSchema), src/features/item/core/highlights-page.ts:143,162, src/features/item/http/highlights-page-route.ts:26, test/highlights-page.test.ts:97
+- Proof: 5218ebc4 removed SavedTime from HighlightEntry. web/src/highlights/HighlightGroups.tsx:17-26 renders picture, title, source and topic color. Grouping uses Item id at web/src/highlights/highlight-groups.ts:19. Paging uses the entry date.
+- Needs a step first: Update clients and reload tabs requiring the previous response.
+
+### S10-4 Highlights page entry date on the wire
+- Kind: removal
+- Remove date from returned Highlight and Note entries after calculating next.
+- Places: src/core/contract/highlights-page-contract.ts:25 (Shared.date), src/features/item/core/highlights-page.ts:164,172-175
+- Proof: 5218ebc4 removed the age label using entry.date. web/src/highlights/HighlightEntry.tsx:18-58 shows text, note and found state. web/src/highlights/highlight-groups.ts:9-10 keys by kind and id. Preserve SQL ordering and cursor dates at src/features/item/core/highlights-page.ts:122-128,150 and src/core/contract/highlights-page-contract.ts:41-56.
+- Needs a step first: Update clients and reload tabs requiring the previous response.
+
+### S10-5 Related Item source label
+- Kind: removal
+- Remove source from RelatedEntrySchema and the relatedRows projection only.
+- Places: src/core/contract/related-contract.ts:10, src/features/item/core/digest-reads.ts:27
+- Proof: 5218ebc4 removed the source label from Related.tsx. web/src/reader/Related.tsx:14-19 consumes id, title and reason. web/src/reader/use-item-detail.ts:33-35 filters by id. The agent-facing detail at src/features/item/http/item-detail-route.ts:22-32 also exposes it, so callers wanting that metadata would need another Item read.
+- Needs a step first: Update any owner scripts using related[].source and reload tabs with the former schema.
+
+### S10-6 Restore table cursor line number
+- Kind: removal
+- Drop the tables phase cumulative line number.
+- Places: src/core/contract/restore-contract.ts:175,181 (CursorSchema, START_CURSOR), src/features/backup/core/restore-records.ts:34,54,73,165
+- Proof: opened locates the record by file, entry and byte offset at restore-records.ts:46-61. The line number only feeds its own increment. File or offset advances at :161-168 so cursor equality at src/features/backup/core/restore-unit.ts:53,77 still detects progress. Keep the separate check-phase line number for errors and totals at src/features/backup/core/restore-check-scan.ts:155,180.
+- Needs a step first: Finish or cancel existing Restores or preserve exact stored cursor equality until the first new checkpoint.
+
+### S10-7 Tables checkpoint in Restore finish
+- Kind: removal
+- Replace the finish phase’s dummy file, entry, offset and line with an empty checkpoint.
+- Places: src/core/contract/restore-contract.ts:203 (PHASE_STARTS.finish), :214-218
+- Proof: src/features/backup/core/restore-highlights.ts:84 enters finish. Only tables parses CursorSchema at src/features/backup/core/restore-records.ts:152. Generic guards at src/features/backup/core/restore-unit.ts:53,77 compare phase and serialized cursor, so finish needs a stable value but reads none of the tables fields.
+- Needs a step first: Preserve the original value for in-flight comparisons or finish existing runs first.
+
+### S10-8 Codeless Restore refusals
+- Kind: removal
+- Remove optionality from RestoreErrorSchema.code and the subsequent undefined check.
+- Places: src/core/contract/restore-contract.ts:151, web/src/settings/restore-api.ts:25-27
+- Proof: The responses parsed by refusalOf carry codes at src/features/backup/http/restore-routes.ts:187-189,210,232-238 and src/features/backup/http/restore-route-text.ts:45,53,77,82. Resume also returns a code at :90 of the latter. Uncoded wrong-parts and wrong-length 400s use ErrorResponseSchema and bypass this parser. A required field rejects unexpected codeless responses at parse time.
+- Needs a step first: Update the Instance before loading the stricter client.
+
+### S10-9 Asynchronous failures accepted as immediate Restore replies
+- Kind: removal
+- Narrow RESTORE_ERROR_CODES to incomplete-upload, too-many-entries, library-not-empty, restore-open and not-uploading. Remove other RESTORE_REFUSALS from this union only.
+- Places: src/core/contract/restore-contract.ts:142-154, src/features/backup/http/restore-routes.ts:120-128,167
+- Proof: The create, part, start and resume handlers at restore-routes.ts:183-212,228-238,274-282 only send those five through this contract. Other zip failures arrive in failed status at src/features/backup/core/restore-state.ts:175. Keep RestoreRefusalSchema, the full shared text map at web/src/settings/restore-text.ts:93-120 and distinct cancel/resume conflict codes.
+- Needs a step first: Deploy the matching Instance and refresh old clients.
+
+### S10-10 Impossible CSV and bookmark substitutions
+- Kind: removal
+- Drop fallbacks for missing captures and unknown matched escapes.
+- Places: src/core/contract/import-list.ts:47-49 (csvRecords), :97 (bookmarkedAddresses)
+- Proof: CSV_FIELD at :17 always matches quoted or bare, including an empty bare cell. Inside the bounded loop the bare alternative can consume up to any delimiter or end. BOOKMARK at :21 requires the address capture, and every ESCAPED alternative at :23 has an exact PLAIN key at :25-31. Keep support for real empty cells, missing columns at :86 and all three formats.
+- Needs a step first: none
+
+### S10-11 Empty GitHub root segments after classification
+- Kind: removal
+- Drop both empty-string defaults in repositoryRootPath.
+- Places: src/core/contract/links.ts:194
+- Proof: The sole call at :221-222 requires two segments and github-repo. segmentsOf at :108-110 creates a dense array without empty strings and githubKind at :159-167 requires both names to match. Keep classification checks for short and malformed links.
+- Needs a step first: none
+
+### S10-12 Earlier Digest explanation on unfiltered comments
+- Kind: unsure
+- The older cause requires a visible Digest but no thread for that Digest’s generation.
+- Places: src/core/contract/comment-view.ts:8,73,89,197, web/src/reader/reader-text.ts:93
+- Proof: src/features/item/core/item-detail.ts:55-58 supplies stored from digestRows. An ordinary refresh preserves the published thread at src/features/item/core/thread-store.ts:72-81, which wins at src/features/item/core/thread-generation.ts:19-25. test/comment-view.test.ts:157 supplies flags directly. I could not rule out a current X Digest created before a first thread or a partial Restore separating the two. A reachable example must also have outcome none and readable comments.
+- Needs a step first: Verify those transitions and inspect unmatched stored Digest generations before removing this cause.
+
+## Looked old but stays
+- src/core/contract/item-contract.ts:14 — the single X source reinforces the composite Item foreign key and thread source check at src/core/schema/thread-tables.ts:30-33. The separate Reddit allowance at :63 is outside this share.
+- src/core/contract/reader-text.ts:21-22,32 — owner-pasted Reddit text still has section headings at web/src/reader/OriginalPost.tsx:28,39-40 and oEmbed supplies authors at src/features/reddit/core/oembed-details.ts:51.
+- src/core/contract/digest-schema.ts:13-30,53 — agents supply their own points and optional picks, used at src/features/x/core/x-api-stored.ts:34. Supplied Digests set commentsRead to null at src/features/digest/core/digest-publish.ts:112.
+- src/core/contract/import-contract.ts:35 — omitted previous permits overwrite, explicit null requires an unused name and a revision guards replacement at src/features/paste/core/import-cursor.ts:30-43.
+- src/core/contract/item-cursor.ts:31-33 — the current default order still writes the two-part cursor at :60.
+- src/core/contract/restore-contract.ts:130-131,183 — release/build mismatch refuses incompatible zips. Undo units change the cursor for concurrent work at src/features/backup/core/restore-undo.ts:50-51.
+- src/core/contract/grok-bot-contract.ts:39,47 — the live form normalizes incomplete input and can reuse the saved key at web/src/grok-bot/use-grok-bot-form.ts:45,115.
+- src/core/contract/file-keys.ts:196-200 — temporary keys can remain after interrupted writes, and src/core/compose/file-cleanup.ts:73 checks their final name.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/core/contract/comment-view.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/deadline.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/digest-schema.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/digest-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/encoding.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/export-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/fetch-results.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/file-keys.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/filter-counts-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/format.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/github-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/github-owners.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/grok-bot-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/highlight-anchor.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/highlight-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/image-rules.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/image-size.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/image-type.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/import-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/import-list.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/instance-config.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-cursor.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-path.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/job-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/limits.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/link-place.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/links.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/note-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/nothing.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/paging.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/pause.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/plain-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/provider-families.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/reader-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/reader-url.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/related-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/repository-ref.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/request-waits.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/restore-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/search-terms.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/secret-input.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/setup-code.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/share-address.ts

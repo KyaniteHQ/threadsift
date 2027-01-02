@@ -1,0 +1,33 @@
+# T09 Daily copy: hunt round 4
+
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading the code, and by searching the whole tree for `copy_layout`, `copyLayout`, `currentLayout`, `buildLayout`, `DATABASE_IS_OF_THIS_BUILD`, `NEWEST_MIGRATION`, `copiesNoLongerCurrent` and "an update that changes the database". Every hit is in T09-1, T09-2 or T01-1, or is named there as staying. Nothing was run for this theme.
+
+The script marks `daily-copy-rules.ts:12-41` and `daily-copy.ts:69-80` as unknown only because the candidates give wider ranges. T09-1 lists `daily-copy-rules.ts:10`, `:14` and `daily-copy.ts:24`, `:73-74`. T09-2 lists `daily-copy-rules.ts:4,6,10`, `:12`, `:16-18`, `:35` and `daily-copy.ts:24`, `:69`, `:75`, `:80-81`, `:89`. The other lines in those ranges stay: `daily-copy.ts:71` is T09-3, and the rest of `runWithCopyCheck` is the check of the bucket.
+
+## Covered
+- H01-12 -> T09-2 (its advice to keep the hash agrees with the note under "What you lose" there)
+- H03-15 -> T09-1 and T09-2
+- H09-4 -> T09-1 and T09-2
+- P01-2 -> T01-1 (all statements in the migrations go with the chain), T08-11 and T10-13 (the rule for later migrations and the loss it names)
+- P01-10 -> T09-1 and T09-2 (the sentence in `daily-copy-text.ts:14` included)
+- P06-4 -> T09-1 and T09-2
+- P10-14 -> T09-2 (`self-hosting.md:146` included)
+- P19-14 -> T09-1 and T09-2; `daily-copy.ts:71` is T09-3 and stays, because a changed bucket also ends a copy as `replaced`
+- Q1-8 -> T09-2
+- Q12-11 -> T09-1 and T09-2
+- Q13-22 -> T09-2; `module-rules.md:54` -> T09-1
+- Q14-10 -> T09-1 and T09-2
+- Q2-5 -> T09-1 and T09-2
+- Q5-5 -> T09-2
+- Q5-6 -> T09-1; `NEWEST_MIGRATION` and `test/daily-copy.test.ts:9,40` -> T09-2
+- U5-13 -> T09-1 and T09-2
+
+Several candidates call the database check (T09-1) "my choice". "Delete now" stands, as v2 answered for P09-14: the check matters only while an old and a new build share one database. Their steps before a deploy are looser than the CHANGE of T09-1 in v2, which is exact: an old Worker can also start a copy, not only finish one.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

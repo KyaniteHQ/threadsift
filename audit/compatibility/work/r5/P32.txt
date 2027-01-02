@@ -1,0 +1,160 @@
+# P32
+
+### P32-1 Comments of a source other than X in the Reader
+- Kind: removal
+- What / which older thing it serves: `KeptComment` has a second form for comments whose Item is not from X, with the author written as `u/name`. It served Reddit threads, which the app stopped saving in 1a54df54 (#1438).
+- Places: `web/src/reader/KeptComment.tsx:91` (`source` prop), `:95` (`source === "x" && comment.author !== null`), `:103`-`:110` (`source !== "x" ||`, `cm-author`, `handleOf`); the `source` prop passed down only for it in `web/src/reader/Comments.tsx:28`, `:44`, `:47`-`:52`, `:55`-`:73`, `:100`, `:161`; `web/src/reader/reader.css:534` (`.cm-author`). Same cause outside the share: the `source` parameter of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), comment rows are made only by `src/features/x/core/x-thread.ts` through `threadNodesOf`, and a comment carries its Item's source through a foreign key. So every Item with comments has `source === "x"`. A row of kind `comment` always has an author (`ReplyEntry.author` is a string in `src/features/source/core/thread-parse.ts`); only `more` rows store null, so the null check in `:95` is always true too. What remains is the X byline and the `cm-by` label. `handleOf` itself stays: `web/src/store/kept-strip.ts` uses it for an Item's own author, which can be a Reddit name.
+- Needs a step first: the owner's database must have run migration 0002, which deletes the stored Reddit comments (`migrations/0002_one_digest.sql:153`).
+
+### P32-2 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: the CHECK still allows `'reddit'`, for the same stored Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63` (outside the share, found while proving P32-1), `migrations/0000_library.sql:744`
+- Proof: the column's own enum is `THREAD_SOURCES` = `["x"]`, and the sister table `threads` already has the narrowed CHECK (`thread-tables.ts:33`, `migrations/0002_one_digest.sql:170`). Nothing writes a Reddit comment.
+- Needs a step first: same as P32-1; best done in the new baseline.
+
+### P32-3 A `more` row under a parent comment
+- Kind: removal
+- What / which older thing it serves: `shownIds` handles a "Further replies weren't saved" row that hangs under another comment. Reddit listings had such rows at every level (added in cc67dbce, #109).
+- Places: `src/core/contract/comment-view.ts:115` (`|| shown.has(row.parentId)`, outside the share); the node's `parentId` and `depth` for `more` in `:126`
+- Proof: the only maker is `moreNode` (`src/features/source/core/thread-rows.ts:17`), which always writes `parentId: null, depth: 0`, once at the end of an X thread. The condition is therefore always true by its first half. The row kind `more` and its text stay, because an X read that misses replies adds one.
+- Needs a step first: same as P32-1.
+
+### P32-4 `data-sort` on the app's root
+- Kind: removal
+- What / which older thing it serves: each settings row names an attribute that the app writes on its root; the one for the sort order came with the list sort orders in 8a450418 (#1005) and has no reader.
+- Places: `design/system/settings-table.ts:52` (`attribute: "data-sort"`), written by `design/system/settings.ts:75` (`rootAttributes` over all of `SETTINGS`); named in the comment `design/system/tokens.css:4`
+- Proof: a search of the whole tree finds `data-sort` only in the table and in that comment: no stylesheet, script, smoke test or tool reads it. The sort order reaches the list through `settings.sort`. `rootAttributes` can go over `LOOK_ROWS`, and `attribute` leaves the `SORT` row. `data-size`, `data-width`, `data-images`, `data-style` and `data-theme` all have CSS readers.
+- Needs a step first: none
+
+### P32-5 The colour `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: a colour for a flash on a Highlight that no stylesheet draws any more.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`
+- Proof: no `var(--highlight-flash)` exists anywhere in the tree. Its Tailwind name `--color-highlight-flash` was already dropped as unused in b3a62fcb (#1416); the four definitions were left.
+- Needs a step first: none
+
+### P32-6 Tailwind names that no class uses
+- Kind: removal
+- What / which older thing it serves: names in the theme for utilities whose users went with earlier screens and Styles. b3a62fcb, f83b25e0 and 0bc2eac0 removed others of the kind.
+- Places: `design/system/theme.css`: `--color-acc`, `--color-ok`, `--color-highlight`, `--color-topic`, `--font-brand`, `--font-read`, `--font-quote`, `--font-day`, `--font-points`, `--text-title`, `--text-display`, `--text-brand`, `--text-page`, `--text-day`, `--text-quote`, `--text-points`, `--leading-display`, `--leading-title`, `--leading-read`, `--leading-code`, `--tracking-brand`, `--tracking-display`, `--tracking-title`, `--tracking-day`, `--tracking-quote`, `--container-pop`, `--container-help`, `--radius-card`, `--shadow-card`, `--shadow-pic`; and `@custom-variant narrow` (`:84`)
+- Proof: the theme is `inline reference`, so a name has an effect only through a utility class. Tailwind reads only `web/src/**/*.tsx` and `web/src/base/float.ts` (`@source` in `web/src/app.css`); no matching class (`bg-acc`, `text-page`, `tracking-day`, `max-w-help`, `narrow:` and so on) stands in any `.ts` or `.tsx` file, and no CSS reads these theme names. The plain variables behind them (`--acc`, `--t-page`, `--help-w`) stay, because stylesheets use them directly. Checked by search, not by comparing a built stylesheet.
+- Needs a step first: none
+
+### P32-7 Variables with one value, left from removed Styles
+- Kind: removal
+- What / which older thing it serves: switches that let a former Style differ. The Styles that used them went in 086f5bd0 (#910) and f2110d1e (#1145, Ink and Reading room).
+- Places:
+  - `--acc-lift: none` and `--off-edge: dashed` in `design/system/tokens.css:71`, read in `design/system/components.css:25` (`filter`) and `:29` (`border-style`). A Style before #910 set `brightness(1.07)` and `solid`.
+  - `--btn-bg: transparent` in `desk.css:48`, `field.css:50`, `gallery.css:47`, `marker.css:51`, and again in `web/src/reader/reader-layouts.css:44`; read in `components.css:17`. One of the Styles removed in #1145 set `var(--surface-2)`.
+  - `--read-text: var(--text)` in all four Styles; read in `web/src/reader/post-text.css:4` and `web/src/reader/reader.css:397`, `:536`, `:623`, `:895`. Ink and Reading room had their own colours.
+  - `--on-topic-quote` in all four Styles, always equal to `--on-topic` (in Desk both are `var(--text)`); read in `web/src/library/library.css:413`. One of the removed Styles set `#f6e5a4`.
+  - `--shadow: none` in all four Styles; read only in `components.css:31`, where `box-shadow: none` changes nothing.
+- Proof: no Style, theme, width band or script sets another value today, so each can be replaced by its value, and the `filter` and `box-shadow` declarations can go. The pages look the same.
+- Needs a step first: none
+
+### P32-8 Role colours that equal another colour in every Style
+- Kind: unsure
+- What / which older thing it serves: `--line-2` (= `--line`), `--acc-ink` (= `--text`), `--acc-soft` (= `--surface-2`) and `--ok` (= `--text`) had values of their own in the Styles before 5218ebc4 (#1140).
+- Places: the first lines of `design/system/styles/{desk,field,gallery,marker}.css`; `design/system/theme.css` (`--color-line-2`, `--color-acc-ink`)
+- Proof: all four Styles give the same alias, and no sepia block changes one. Against removal: `DESIGN.md:141` gives `--acc-ink` a role (accent as text), and `DESIGN.md:14` lists `line-2`, so they may be kept on purpose as names of roles and not as leftovers.
+- Needs a step first: none
+
+### P32-9 The default for an unknown stored look choice
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored value that is no option of this build into the setting's default. The architecture docs of 2c719f20 (#940) gave the reason: "An obsolete option reads as the default", meaning a Style that a later build removed.
+- Places: `src/core/contract/look-contract.ts:55` (`storedLook`, the `parsed.success ? … : default` branch; outside the share, read while tracing `web/src/look/look-queue.ts`), `src/features/access/core/instance-look.ts:12` (`lookOf`)
+- Proof: both writers (`PATCH /api/settings/look` and `/initialize`) accept only today's options through the strict `LookValuesSchema`, and the table is left out of the Export, so no Restore brings a value. Without the branch `knownLook` can read the rows, and an unknown value counts as not chosen.
+- Needs a step first: on each Instance, pick a Style and a Theme once, or delete rows of `instance_look` whose value or key no longer exists.
+
+### P32-10 Test cases that name removed look settings
+- Kind: removal
+- What / which older thing it serves: the test sends the former Style `library` and the former keys `font` and `density`.
+- Places: `test/look-routes.test.ts:26` (outside the share)
+- Proof: the refusal is today's strict schema and stays; any unknown Style and key proves it. Only the choice of old names, and with it the wording "that this release does not have", goes.
+- Needs a step first: none
+
+### P32-11 The comment about a host that draws the app in a frame
+- Kind: removal
+- What / which older thing it serves: a sentence says that `--vh` is 100dvh "unless a host that draws the app inside a frame or scaled sets it". It came with the first design prototype (c26d4c76).
+- Places: `design/system/tokens.css:21`-`:22`
+- Proof: no page draws the app in a frame or scaled. The only thing that sets `--vh` is `tools/screenshots/measure.ts:29`, which stretches the page for a screenshot. The variable stays for that tool; the sentence should name it.
+- Needs a step first: none
+
+## Looked old but stays
+- `POST /api/settings/look/initialize` and the `missing` part of `firstRead` (`web/src/look/look-queue.ts:187`): a demo visitor's pick is kept only in the browser (`App.tsx` gives the queue no database for a visitor), and signing in there later fills the Instance's empty rows.
+- `cachedValues` and `withKnown` (`web/src/look/look-storage.ts:24`, `design/system/settings.ts:40`): the browser's copy holds only the settings that were picked, so a missing key is normal; a bad value is refused by the same check.
+- `choiceNamed`, `choiceOrder`, the lock and the `serialQueue` path in the look queue: second tabs and browsers without Web Locks.
+- `[data-theme="system"]` (`design/system/tokens.css:76`): the Extension's two pages set it; the web app resolves System by itself.
+- `[data-style="marker"]` shared with `:root`: the Extension's pages and the first paint have no Style attribute.
+- `choose` in `design/system/settings.ts:61`: used by the screenshot and README picture tools only, which are current.
+- `migration` as nullable in `test/zip-fixtures.ts:26`: follows today's `ManifestSchema`; it is the type of `max(name)`, not an old form.
+- "a quoted post whose place is outside the post text" (`test/x-withdraw-rows.test.ts:130`): `passageCut` removes the whole post when the stored places are corrupt, which is a guard.
+- "a reply that the store lost while its Highlight stayed" (`test/x-withdraw-rows.test.ts:75`): a new read of the thread can drop a reply whose Highlight stays (190f4993).
+- The comment kinds `stub` and `more` in `web/src/reader/Comments.tsx`: X replies can be dropped, not kept, removed or missing.
+- `reddit` in `OriginalPost.tsx`, `OfficialBox.tsx` and `PastedText.tsx`: pasted Reddit text and Reddit's own box are current features.
+- `.agents/setup` and `.agents/resume`: set up today's Amp machines; `rm -rf "$profile"-*` replaces the tools when `devenv.lock` changes.
+
+## Files
+- read: /home/user/ts-src/web/src/look/look-queue.ts
+- read: /home/user/ts-src/web/src/look/look-row.ts
+- read: /home/user/ts-src/web/src/look/look-storage.ts
+- read: /home/user/ts-src/web/src/look/look.ts
+- read: /home/user/ts-src/web/src/look/setting-ids.ts
+- read: /home/user/ts-src/web/src/look/style-pictures.ts
+- read: /home/user/ts-src/web/src/look/use-instance-look.ts
+- read: /home/user/ts-src/test/x-withdraw-rows.test.ts
+- read: /home/user/ts-src/test/x-withdraw-tables.test.ts
+- read: /home/user/ts-src/test/zip-directory.test.ts
+- read: /home/user/ts-src/test/zip-fixtures.ts
+- read: /home/user/ts-src/test/zip-read.ts
+- read: /home/user/ts-src/design/system/components.css
+- read: /home/user/ts-src/design/system/faces/cutive.css
+- read: /home/user/ts-src/design/system/font-faces.ts
+- read: /home/user/ts-src/design/system/fonts/LICENSE
+- read: /home/user/ts-src/design/system/icon.svg
+- read: /home/user/ts-src/design/system/settings-table.ts
+- read: /home/user/ts-src/design/system/settings.ts
+- read: /home/user/ts-src/design/system/smart-faces.css
+- read: /home/user/ts-src/design/system/styles/desk.css
+- read: /home/user/ts-src/design/system/styles/fallback-faces.css
+- read: /home/user/ts-src/design/system/styles/field.css
+- read: /home/user/ts-src/design/system/styles/gallery.css
+- read: /home/user/ts-src/design/system/styles/marker.css
+- read: /home/user/ts-src/design/system/styles/stroke-0.svg
+- read: /home/user/ts-src/design/system/styles/stroke-1-sepia.svg
+- read: /home/user/ts-src/web/src/look/use-save-on-pick.ts
+- read: /home/user/ts-src/web/src/look/use-settings.ts
+- read: /home/user/ts-src/web/src/reader/BackControl.tsx
+- read: /home/user/ts-src/web/src/reader/CodeBlock.tsx
+- read: /home/user/ts-src/web/src/reader/Comments.tsx
+- read: /home/user/ts-src/web/src/reader/DescriptionRow.tsx
+- read: /home/user/ts-src/web/src/reader/HighlightAction.tsx
+- read: /home/user/ts-src/web/src/reader/HighlightList.tsx
+- read: /home/user/ts-src/web/src/reader/HighlightNote.tsx
+- read: /home/user/ts-src/web/src/reader/Highlights.tsx
+- read: /home/user/ts-src/web/src/reader/KeptComment.tsx
+- read: /home/user/ts-src/web/src/reader/LoadComments.tsx
+- read: /home/user/ts-src/web/src/reader/Mark.tsx
+- read: /home/user/ts-src/web/src/reader/MarkdownTree.tsx
+- read: /home/user/ts-src/web/src/reader/NoteBox.tsx
+- read: /home/user/ts-src/web/src/reader/OfficialBox.tsx
+- read: /home/user/ts-src/web/src/reader/OriginalPost.tsx
+- read: /home/user/ts-src/web/src/reader/PastedText.tsx
+- read: /home/user/ts-src/web/src/reader/PostText.tsx
+- read: /home/user/ts-src/web/src/reader/PostTextComponents.tsx
+- read: /home/user/ts-src/design/system/styles/stroke-1.svg
+- read: /home/user/ts-src/design/system/styles/stroke-2.svg
+- read: /home/user/ts-src/design/system/styles/stroke-3-sepia.svg
+- read: /home/user/ts-src/design/system/styles/stroke-3.svg
+- read: /home/user/ts-src/design/system/styles/stroke-4.svg
+- read: /home/user/ts-src/design/system/styles/stroke-5.svg
+- read: /home/user/ts-src/design/system/styles/stroke-6.svg
+- read: /home/user/ts-src/design/system/styles/stroke-7.svg
+- read: /home/user/ts-src/design/system/styles/stroke-none.svg
+- read: /home/user/ts-src/design/system/system.css
+- read: /home/user/ts-src/design/system/theme.css
+- read: /home/user/ts-src/design/system/tokens.css
+- read: /home/user/ts-src/.agents/resume
+- read: /home/user/ts-src/.agents/setup

@@ -1,0 +1,111 @@
+# Finder 10, share Y16
+
+### Y16-1 NOT_COMPARED and the column `items.reading_progress`
+- Kind: removal
+- What: `reading_progress` held the reading position of the removed Reading progress feature. The test keeps a list of exemptions only for the column's two CHECKs.
+- Places: `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`) and its use at `:160` (`declared` is then all of `names`). What it protects: `src/core/schema/item-tables.ts:30` (`readingProgressColumn`, with `READING_PROGRESS_MIN`/`MAX`), `:54`, `:64-67` (`items_read_at_end_check`), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`), `tools/checks/writes/derived-rows.ts:320`, and the sentence "So `items.reading_progress` stays, always null" in `docs/architecture/database-and-search.md:38`.
+- Proof: nothing in `src` or `web/src` writes or reads the value; the grep for both spellings finds only the places above. The test says so itself ("no code writes the column and no Export holds it"). `migrations/0002_one_digest.sql:212` set it to null everywhere, and the doc gives one reason to keep it: no migration may rebuild `items`. A new baseline removes that reason. `items_read_at_end_check` can never fail while the column is null.
+- Needs a step first: the move of the real databases to the new baseline, because the column is part of the stored schema. Run it on a database that has had migration 0002.
+
+### Y16-2 The Reddit branch of `thread_comments_source_check`, hidden by the test
+- Kind: removal
+- What: the CHECK still allows `source = 'reddit'` from the time when Reddit comment trees were stored. The test leaves `"reddit"` out of the values for `thread_comments` but has it for `threads`, so nobody sees that the two differ.
+- Places: `test/restore-row-rules.test.ts:39-40` (`threads: ["x", "reddit", UNKNOWN]` against `thread_comments: ["x", UNKNOWN]`), `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), and "the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). `saveThread` refuses a link that is no X post (`src/features/paste/core/thread-paste.ts`, `NOT_A_THREAD_LINK`), and the Reddit reader gives only oEmbed details. Migration 0002 line 153 deleted the Reddit rows, and line 170 narrowed the CHECK of `threads` only. After the change the CHECK is `= 'x'`, as in `threads`, and the test row becomes the same as the one for `threads`.
+- Needs a step first: the new baseline. Rows with `source = 'reddit'` must be gone, which migration 0002 does.
+
+### Y16-3 Conditions `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What: they separated X replies from stored Reddit comments, which no longer exist. Found by following Y16-2; the places are outside this share.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12` (`storedIds`), `src/features/x/core/x-check-locate.ts:86` (`replies`). Also `delete from thread_comments where source = 'x'` in `test/x-removed-copies.test.ts:414`.
+- Proof: the only insert into the table is `commentInsert` in `src/features/item/core/thread-store.ts:104`, which copies the Source of the owning Item, and only X Items get a thread (see Y16-2). The foreign key (`item_id`, `source`) to `items` keeps it so, also for a Restore. The condition `kind = 'comment'` beside each of them stays, because `more` rows are current.
+- Needs a step first: Y16-2, or at least a database without Reddit rows. Otherwise the Daily check would ask X about Reddit ids.
+
+### Y16-4 The branch for links of another kind in `detailsOfPage`
+- Kind: removal
+- What: `if (link.kind !== "link") return titleOnly(..., null)` gave a title to Reddit, X and GitHub links when one page reader read every Source. Each of them now has its own reader.
+- Places: `src/features/source/core/details.ts:120`, the parameter `link` at `:115` and the import of `Link` at `:9`; `null` in the type of `content` in `titleOnly` (`:79`); the argument `parseLink(address)` in `src/features/fetch/core/page-source-reader.ts:36`, with its import; the argument `parseLink(ADDRESS)` in `test/source-rules.test.ts` (`pageRead`).
+- Proof: `detailsOfPage` has one caller in `src`, `pageSourceReader`, and `readerOf` (`src/features/fetch/core/source-readers.ts:10`) returns that reader only when no other reader takes the same address. `redditReader` takes every link whose Source is Reddit (both Reddit kinds), `xReader` every address with a status id (all of `x-post`), and `githubReader` every `github-repo`. `parseLink` gives no other kind than these and `link`, and `readJob` passes the same `job.address` to both calls. So `link.kind` is always `"link"` here. A page that redirects to GitHub or a video is judged by `page.url` in `isArticleCandidate`, which stays. The readers were split in e6696d51 (2026-12-25). No test passes another kind.
+- Needs a step first: none
+
+### Y16-5 `apply` of a kind that only the bot answers
+- Kind: removal
+- What: `botOnlyFace` has an `apply` that only gives the claim up (`lostOutcome`). It fills a field of the shared type `KindFace` for a step that such a task never reaches.
+- Places: `src/features/ai/core/bot-task-kind.ts:94`; `KindFace.apply` in `src/features/ai/core/ai-kind-types.ts:80-84` (it belongs in `ResultFace`); the case `"apply"` in `src/features/ai/core/bot-step.ts` then needs the narrower type.
+- Proof: `stepOf` gives `"apply"` only for a task that is answered but not finished. The only kind made with `botOnlyFace` is `x_intake` (`src/features/x/core/x-intake.ts:19`). Its answers go through `storedIntake` and `unavailableIntake`, which call `answeredAndCompletedAiTask` (`src/core/ai-tasks/ai-task-lifecycle.ts:189`): answered and done in one batch. The general answer route, which does store an answer first, refuses the kind, because `botKindOf` does not know it (`src/features/ai/core/bot-answer.ts`, `unsupported`). Origin: df303f8c, which made one type for all kinds. This is dead code and not proven to serve an older build.
+- Needs a step first: none
+
+### Y16-6 `inputRevision` of the kinds that nobody compares
+- Kind: removal
+- What: every AI task stores an `input_revision`, but for `related_pick`, `tidy` and the Verify tasks nothing reads it. What makes those tasks stale is now in `context` and `holds`.
+- Places: `src/features/ai/core/ai-kind-types.ts:21` (`BotAsk.inputRevision`, required for every kind), `src/features/ai/core/bot-task-kind.ts:32-34`; the unread values: `src/features/related/core/related-kind.ts:46` (`source.digest`), `src/features/catalog/core/tidy-kind.ts:205` (`Math.max(...digestIds)`), `src/features/ai/core/bot-verify-task.ts:19` and `src/features/ai/core/verify-model.ts:33` (`1`); `NOT NULL` at `src/core/schema/ai-task-tables.ts:15`.
+- Proof: two places in `src` read the column. `sentRepliesCleared` (`src/core/ai-tasks/ai-task-text.ts:22`) also requires `kind = 'digest'`, and `intakeLive` (`src/features/x/core/x-intake-writes.ts:36`) is for `x_intake`. Keep the column and the values for these two kinds: a new generation of the Item must make them stale. For the others the column can be null and the field optional. `test/related-pick-tasks.ts:11,20` reads the column for `related_pick`, so check its users.
+- Needs a step first: the new baseline, if `NOT NULL` goes. Without it, only the values can become a constant.
+
+### Y16-7 A stored task context that does not parse counts as stale
+- Kind: unsure
+- What: `currentOf` answers `sql\`0\`` and `describe` answers `null` when the `context` of an open task does not fit its schema. In practice this ends tasks that a build with another context schema sent.
+- Places: `src/features/ai/core/bot-task-kind.ts:26` and `:92`; the same in `src/features/ai/core/bot-task-answering.ts:57-59` and `:84-86`; what follows from it: `{ kind: "unsupported" }` in `src/features/ai/core/ai-task-read.ts` (`readableTask`) and `null` in `webhookBodyOf` (`src/features/ai/core/bot-task-send.ts:58`).
+- Proof so far: the context is written by `JSON.stringify(context)` from the same typed value (`startOf`, `:34`) and is cleared only when the task ends, and all these readers look at open tasks. Commit 5130fbc6 names the older form as an effect: "A sent context without it fails to parse and counts as stale". Against a removal: it is also the check of stored JSON at a boundary, and `parsedJson` has to answer something for a corrupt row. If it goes, a parse that throws must take its place, and the job then fails after its attempts.
+- Needs a step first: no open Grok Bot task from an older build. Let the queue run empty or end the open tasks.
+
+### Y16-8 The browser's stored look fills the gaps of the Instance at the first read
+- Kind: unsure
+- What: on start the browser compares its stored look (`knownCache(readCache())`) with the Instance and posts each value that the Instance lacks to `/api/settings/look/initialize`. Commit 2c719f20 added it when the look moved from the browser to the Instance, so it also carried over looks that only a browser held.
+- Places: `web/src/look/look-storage.ts:34` (`knownCache`, which the guard against changes in other tabs also uses); outside the share: `web/src/look/look-queue.ts` (`initialized`, and `missing`/`filled` in `firstRead`), `web/src/look/look-api.ts:21`, `src/features/access/core/instance-look.ts:23` (`initializedLook`), `src/features/access/http/look-routes.ts:28`.
+- Proof so far: with today's build a choice waits under `threadsift.look-pending.` until the Instance has taken it, and such a key is left out of `missing`. So the stored look holds a value that the Instance lacks only when the database behind the same address is new. Then the call carries the look of this browser into the new Instance. I found no document that promises this, but it is an effect of today's build, and losing it would mean the default look after a new install at the same address.
+- Needs a step first: open the app once in the browser whose look should stay, and check that Settings shows it in a second browser.
+
+## Looked old but stays
+- `src/targets/worker/file-store.ts:61` and `zip-read.ts`: the first skips objects in the bucket whose name is no file key, the second refuses malformed zips. Both refuse foreign input, and neither names an old form.
+- `src/features/backup/core/zip-read.ts:111,169,221` (length of the extra field, `LOCAL_HEADER_ROOM`, the second read through `entryBytes`): our own writer makes no local extra field, but the code follows the zip format for an uploaded file and has been there since Restore began.
+- `src/features/source/core/details.ts` `unread`: a page that is cut or has too many tags keeps its saved text on a refresh; current (1004c9a5).
+- `src/features/source/core/details.ts:105`: a video link can still come with a supplied page, because `pageRefusal` does not refuse it.
+- `src/features/paste/core/thread-requirements.ts` `only-without-content`: the policy for a token without the delete right.
+- `web/src/look/look-storage.ts` `cachedValues`, `choiceNamed`: they check text from localStorage, which anything on the origin can write. The pending choices serve several tabs and failed saves.
+- `src/core/schema/thread-tables.ts` columns `source`: one value only, but with the foreign key to `items_id_source` they let the database refuse a thread on an Item that is not from X.
+- `test/restore-row-rules.test.ts:39` `"reddit"` for `threads`: proves that a valid Source without threads is refused.
+- `test/restore-row-rules.test.ts` `imports`, `bookmark_window`, `supplied_digests.kept_comments`: in use by the bookmark sync of the bot and by Digests that a caller sends.
+- `test/x-settings.test.ts:27` "older screen" and `test/x-intake-stale.test.ts`: races of today's build (two devices, late answers).
+- `test/bot-task-orders.ts` `SLOW_ANSWER_MS`: ages `task.json` past the 60 minutes of `opened_with` in `bot/scripts/threadsift.sh`; current.
+- `web/src/library/age-groups.ts` "Older", and `GLOSSARY.md` "New", "Import", "Daily check": current features. The `_Avoid_` lines only steer wording.
+- `src/core/contract/setup-code.ts` `short`: refuses a weak code today, on both targets.
+- `web/src/access/door.css`: every class and attribute value in it is still drawn (`AuthShell`, `CodeStep`, `StartStep`, `CopyableSecret`, `Unreachable`).
+
+## Files
+All paths are under `~/.cache/threadsift-compat/src/`.
+- ~/.cache/threadsift-compat/src/src/targets/worker/own-answers.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-store-error.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-types.ts: read
+- ~/.cache/threadsift-compat/src/test/page-paste.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/reddit/core/reddit-reader.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/image-size.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsPage.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/schema/change-trigger.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/credential-reasons.ts: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-api.ts: read
+- ~/.cache/threadsift-compat/src/test/exported-rows.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-paste.ts: read
+- ~/.cache/threadsift-compat/src/test/x-stored-replies.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/thread-requirements.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-storage.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-orders.ts: read
+- ~/.cache/threadsift-compat/src/test/x-intake-stale.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/worker/file-store.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/list-order.ts: read
+- ~/.cache/threadsift-compat/src/test/hook-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/page-save.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-backup.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/age-groups.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/zip-read.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/details.ts: read
+- ~/.cache/threadsift-compat/src/GLOSSARY.md: read
+- ~/.cache/threadsift-compat/src/test/token-budget-settings.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-opened.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/crypto.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/setup-code.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/SKILL.md: read
+- ~/.cache/threadsift-compat/src/web/src/access/door.css: read
+- ~/.cache/threadsift-compat/src/test/restore-row-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kind.ts: read
+- ~/.cache/threadsift-compat/src/test/x-settings.test.ts: read

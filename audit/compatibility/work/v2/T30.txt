@@ -1,0 +1,81 @@
+# T30 AI server parts and test leftovers: results of hunt round 1
+
+Checked against the code at d87f10a4. "Tried in a copy" means: changed in a throwaway copy, `pnpm run typecheck` passed there, and so did the test files named. The full suite was not run.
+
+## Covered
+- P04-4 -> T30-5 (see the change below, which settles it against T16-7)
+- P10-2 -> T30-1
+- P10-3 -> T30-3 (its objection, a cheap second check of the address, is answered there: the key is sealed together with the address; `unreadyAsProvider` at `grok-bot-ready.ts:35` needs no edit)
+- P26-6 -> T30-18 (stays "unsure": ea72726c says on purpose that the server writes the key into the info file, and a person or an agent can read it there by hand)
+- P27-16 -> T30-9
+- P29-4 -> T30-1
+- P29-5 -> T30-12
+- P34-13 -> T30-4
+- P35-10 -> T30-17 (naming only; the reply itself is counted by the test)
+- P38-4 -> T30-19
+- P38-6 -> T30-21 (its check, one full run without the flag, is the one in the entry; still not run)
+- Q12-17 -> T30-4
+- Q14-1 -> T30-19
+- Q14-2 -> T30-19
+
+## Changes to known entries
+### CHANGE T16-7
+- From: P04-4, and the conflict between T16-7 and T30-5
+- Correct: the facts in T16-7 are right, its conclusion is not. An open task with a context that is not JSON does stop `digestWithdrawn` with "malformed JSON" once the guard is gone (run in SQLite). But nothing of today's build can make such a row:
+  - The context is `JSON.stringify(context)` (`src/features/ai/core/bot-task-kind.ts:34`) or null (`ai-tasks.ts:62`, `bot-verify-task.ts:20`). `openedAiTask` is the only insert, and the only later write sets the context to null when a task ends (`src/core/ai-tasks/ai-task-lifecycle.ts:75`).
+  - No input from outside reaches the column. A Restore writes no AI tasks (`test/backup-tables.test.ts:50`), so an altered zip cannot bring one.
+  - What remains is a database file that was damaged or edited by hand. The brief keeps checks that refuse corrupt input. This one refuses nothing: it skips the row without a word, so the task that may hold the text of a withdrawn post stays open. Failing loudly is not worse.
+  - The block would also end by itself. `expireAiTasks` ends every open task at the latest one day after its deadline without reading the context, and sets it to null (`ai-task-lifecycle.ts:220-231`, `:45`).
+- Verdict changes to: delete now. It is the same thing as T30-5, so the final report needs only T30-5.
+
+### CHANGE T30-5
+- From: P04-4, T16-7
+- Correct: the verdict "delete now" holds, and the conflict with T16-7 is settled in its favour, for the reasons above. T16-7 is merged into this entry.
+- Correct: also add to the proof that a null context needs no guard, run in SQLite: with null, with a context that names the Item and with an ended task, the old and the new condition pick the same rows. They differ only for an open task with a context that is not JSON, where the old one skips the row and the new one fails. An ended row that held such text was not read by the new condition in that run, and ended rows hold null anyway.
+- Correct: what you lose, in one sentence: after damage to the database file, one unreadable open task stops the removal of withdrawn posts with an error, until the task expires.
+- Tried in a copy, next to the files named in the entry: `ai-task-lifecycle`, `x-withdraw-order`, `x-withdraw-rows`, `x-withdraw-tables`, `x-withdraw-restore`, `x-withdraw-publish` and `bot-task-steps` pass.
+- Verdict changes to: no change (delete now)
+
+### CHANGE T30-15
+- From: P06-2, Q14-15
+- Add places (the same dead choice of a rule, which T11-1 removes as a whole; do it here only if T11-1 is not done):
+  - `src/features/item/core/thread-store.ts:36-41` (`commentReadable`): delete the parameter `rule` and write `"current"` in the two calls inside. Nobody asks for `"stored"` here.
+  - `src/features/item/core/thread-read.ts:51`: `commentReadable(itemId)`. The other three calls (`thread-read.ts:37`, `search-comments.ts:23`, `shown-text.ts:56`) pass nothing and stay as they are.
+  - `src/features/item/core/thread-store.ts:26` (`keptByDigest`) and `src/features/item/core/thread-generation.ts:10` (`publishedGeneration`): delete only the default `= "current"`, because every call passes a rule. The parameter stays until T11-1: `thread-read.ts:127` passes `"stored"`.
+- Correct: Q14-15 also names `Stored.also` of `src/features/ai/core/guarded-outcome.ts:27,72` as unused. That is wrong, see R1-T30-2. Do not add it here.
+- Tried in a copy: typecheck, and the test files whose names hold `thread`, `comment`, `digest` or `highlight` pass.
+- Verdict changes to: no change (delete now)
+
+## New entries
+### R1-T30-1 The question whether the page is a secure context, before the form for a new passkey
+- Verdict: delete now
+- Merged from: Q3-14
+- What it is, and which older thing it serves: the part that adds a passkey asks the browser for `isSecureContext`, to show a hint on a page that was opened over plain HTTP. Nobody can see that part on such a page. It is a dead fallback without an older version behind it.
+- Places:
+  - `web/src/settings/PasskeyPart.tsx:89` (`Adding`): `if (!usable) return ...`; delete `|| !isSecureContext`
+  - Stay: `usable`, `browserSupportsWebAuthn()` and both texts, `PASSKEY.nowhere` and `PASSKEY.unsupported`
+- Proof:
+  - `Adding` is drawn only when the list of passkeys was loaded (`PasskeyPart.tsx:111-126`; a failed read shows `listFailed`). `GET /api/passkeys` needs the owner's session.
+  - The session cookie always has the prefix `__Host-` and `Secure` (`src/http/session-cookie.ts:10-16`), so a browser neither keeps nor sends it on an insecure page. The same reason carries T21-3.
+  - The condition came with the passkeys themselves, 94d0bedd (#1442, 2026-12-30). `isSecureContext` stands nowhere else in the repository.
+- What you tried to save it:
+  - `http://localhost` is a secure context, so the condition is false there.
+  - `http://127.0.0.1` shows the hint, as `docs/architecture/access-owner-login-agent-tokens.md:21` says. That comes from the server: `usable` is false for an IP address (`src/features/access/core/passkey-site.ts:5-9`).
+  - `http://` with a name on the local network: here `usable` can be true, because the server tries both schemes (`own-origin.ts:7-9`). This is the case the condition was meant for, but no session exists there, so the list does not load.
+  - An `https` page inside an insecure frame is not a secure context either. The app refuses every frame (`frame-ancestors 'none'`, `src/http/web-headers.ts:16`).
+  - If a browser ever got there, it has no WebAuthn on an insecure page, so `browserSupportsWebAuthn()` would show "This browser doesn't support passkeys" instead of a broken form.
+- Must keep working, and how to check it: in Settings, Owner key, at `http://127.0.0.1:<port>` the hint about the address still shows, and at `http://localhost:<port>` the form shows. Tried in a copy: typecheck and `test/passkeys.test.ts` pass; no test draws this part, and I did not open it in a browser.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0; one condition
+
+### R1-T30-2 The extra condition `also` of a stored AI answer
+- Verdict: stays
+- Merged from: Q14-15 (its `Stored.also`; its other three parameters are T30-15)
+- What it is, and which older thing it serves: `Stored.also` (`src/features/ai/core/guarded-outcome.ts:27,72`) is a second condition that must hold when an AI answer is stored. The finder says that nothing sets it.
+- Places: keep both lines
+- Proof: `digestStored` sets it for every Digest (`src/features/digest/core/digest-publish.ts:76`). The condition is that the Topics and Tags that the Digest was made with are still the same.
+- What you tried to save it: I removed it in a copy. Typecheck still passes, so the loss would go unnoticed there, but `test/digest-model.test.ts` fails ("is saved in the end although the Topics change each time while it is written"). The current case is a Topic that changes while the model writes a Digest.
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Rough lines that go: 0

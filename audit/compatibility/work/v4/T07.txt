@@ -1,0 +1,21 @@
+## Covered
+- P10-5 -> T07-1 (every place). Its "step: none" is wrong for a stored `other-build`, as its own last line says; the stored-row step of T07-1 stays. Its remark on a table without rows is in the change to T07-1 in `v3/`
+- P10-8 -> T07-4 (every place, also `test/zip-fixtures.ts:26`; `restore-check.ts:24` goes with T07-3)
+- P12-8 -> T26-1 (the code and both tests, and both steps: save again or cut `v2.` once)
+- P23-5 -> T07-4 (every place, also `restore-job.ts:34,54,58`)
+- P23-6 -> T07-3 (`test/restore-check-variants.ts:119-130`: drop `format: 3`, use a made-up migration name)
+- P23-7 -> T07-1 (every place, same verdict and same loss; `buildLayout` stays for the Daily copy until T09-2 goes)
+- P23-8 -> T07-5 (every place). It says "unsure" because the code cannot tell whether the three words are wanted. T07-5 has that as "my choice", which fits: nothing is missing but the owner's wish. Both say that the checks themselves stay, and that `unknown-column` and `missing-column` are what is left if only T07-1 goes
+- P24-3 -> T07-2 (the advice in the texts), T07-1 (`other-build`) and T07-6 (`other-release` stays; the wish to fold it into `format` was refused there and in the change to T07-6 in `v2/`)
+- Q10-20 -> T26-1. "Every saved key must be entered again" is not needed: cutting `v2.` once is enough
+- Q2-6 -> T07-3 (every place). "Delete now" stays right there: the refusal remains, only the word for an older zip changes
+- Q2-7 -> T07-1 (the lists and `other-build`) and T26-2 with T07-7 (`EXPORT_FORMAT` stays). The loss it names, an optional field that this build lacks, is in T07-1
+- Q2-10 -> T07-4 (every place)
+- Q2-22 -> T26-1
+- Q8-12 -> T26-1 (`partsOf` and both tests are listed there)
+
+## Changes to known entries
+None.
+
+## New entries
+None.

@@ -1,0 +1,25 @@
+### T03-5 `HOLDS_POST` apart from `HOLDS_CONTENT`
+- Verdict: stays
+- Merged from: T2-14 (its other part)
+- What it is, and which older thing it serves: `HOLDS_POST` (`src/features/item/core/holds-content.ts:5`) asks if an Item holds a text or a thread. `HOLDS_CONTENT` (`:7`) also counts the facts of a GitHub repository. `awaitsWithdrawal` (`src/features/item/core/content-withdraw.ts:91-93`) uses the first. No older build is behind it.
+- Proof that a current case needs it: a Restore of an edited zip can put a `github_repos` row on an X Item, because that table has a plain foreign key and no rule about the Item. The removal of a post does not delete that row. With `HOLDS_CONTENT` in `awaitsWithdrawal`, the Item counts as unfinished for ever: `test/x-posts.test.ts`, "removes once, and finishes, an Item that a Restore gave the facts of a repository", fails. 6a78d6a0 (27 December 2026, #1324) gives this reason.
+- What you tried to remove it: `src/features/x/core/x-owed-reads.ts:25` and `:33` use it on X Items only, where both mean the same in an unedited library. The case above still needs the split.
+- Step first: none
+- Rough lines that go: 0
+
+### R3-T03-1 The ban on brackets, braces and straight quotation marks in the reason of a Related Item
+- Verdict: stays
+- Merged from: P20-1
+- What it is, and which older thing it serves: an AI answer that picks Related Items is refused when a reason holds `[`, `]`, `{`, `}`, `"` or a line break. The prompt asks the model to avoid the first five. The finder took it for a leftover of the overviews on the removed Topic pages.
+- Places: `src/core/contract/plain-text.ts:3` (`PLAIN_TEXT`) and `:11-13` (`plainText`), `src/core/contract/ai-contract.ts:140` (the end of `AI_REASON_RULE`), `src/features/related/core/related-task.ts:20` (`PickSchema`, the only caller): keep all.
+- Proof:
+  - It is a check of what an AI Provider sends today, and it reads no older form. Run on today's `relatedPickTask`: `Extends the advice in [12].`, `Both explain "backpressure".` and a reason with a line break are refused. The same sentence with curly quotation marks is accepted, and so is `See **this** note.`
+  - Concrete case: the model gets each candidate with its number (`id`), and can name that number in the reason. The Reader prints the reason as it is (`web/src/reader/Related.tsx:18-20`), so without the check `[12]` would stand there, a bare number that tells the reader nothing.
+  - The pattern also goes to the Provider, as `pattern` in the JSON schema of the task.
+  - History: the finder is right about the start. 793848fe (2026-11-11, #229) made the words for overview lines, which ended with ids in square brackets that the code read back. But 75b6f1c9 (2026-11-11, #251) put the rule on the reason of a Related Item on purpose, and 1bcfd87d (#264) and 6d43bbb4 (#292) on the reasons of Proposals. I found no code that read such a reason back. So on a reason it was a rule about wording from the first day. ccddf067 (2026-12-30, #1436) removed the overviews and changed nothing about that.
+- What you tried to remove it: no code needs the ban. The reason is written through JSON (`src/features/related/core/related-write.ts:17`), no Export note holds it, and Restore takes any reason that is not empty (`RELATED_RULE`, `src/features/backup/core/restore-rules.ts:60-61`). So nothing would break. What goes is only the refusal of a badly worded answer.
+- If the owner wants it looser for another reason: one reason with a straight quotation mark refuses the whole answer, with all its picks. Key points and titles of a Digest have no such ban (`src/core/contract/digest-text.ts:21-24`). That is a question of quality, not of backward compatibility.
+- Must keep working, and how to check it: `test/related-picks.test.ts`, `test/related-items.test.ts`. No test covers the ban itself.
+- Step first: none
+- Rough lines that go: 0
+

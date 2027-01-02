@@ -1,0 +1,84 @@
+# Share Y10
+
+### Y10-1 Refusal cases of an older Extension that saved Reddit text
+- Kind: removal
+- What / which older thing it serves: Two cases of the Extension test send what only the Extension before #1438 sent for a Reddit link: a `page`, and a thread as the list `content: ["[]"]` with `fill: true`.
+- Places: `test/extension-refusals.test.ts:56` (Reddit link with `page`), `:57-63` (`content` list and `fill`), the two `"failed"` entries at `:77-78`, and then the unused `reddit` at `:49` and the import at `:11`. The same dead field `fill` stands in `test/batch.test.ts:198`, and the list form of `content` in `:197` (outside this share).
+- Proof: Today's Extension sends `{ url }` alone for a Reddit link (`extension/lib/save.ts:56`) and `{ url, page }` otherwise, never `content` or `fill`. `fill` is in no schema (`src/core/contract/save-wire.ts:8-14`), and `content` is one string. Commit 1a54df54 (#1438) says the list was the older Extension's form and then ended it, but left this test body. The test is named for refusals "that the Extension shows differently", and both cases show the general `failed`. Keep the server's refusal `unsupported-reddit` itself (`src/core/contract/supplied-page.ts:34`), because an agent can send a `page` with any link; the request schema still rejects a list.
+- Needs a step first: none for the test. The owner's installed Extension must be today's build, which the removal does not change.
+
+### Y10-2 `restores.created_at` and the comparisons with it
+- Kind: removal
+- What / which older thing it serves: A second identity check behind the row id, added with versioned uploads in 47cd2d3c (#1127). No link to an older version was found; it is a check that nothing can trigger, and a column that only this check reads.
+- Places: `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:97` (write), `:105` and `:118` (`partSelected`), `:143` (`uploadCancelled`); the column in `src/core/schema/restore-tables.ts:50`.
+- Proof: `restores.id` is `primaryKey({ autoIncrement: true })` (`restore-tables.ts:38`, already so in ee2b375f, the commit that added Restore), so an id is never given twice. No code in `src` deletes a `restores` row, and no update sets `created_at`, so an equal id always means an equal `created_at`. No other code reads `restoreRuns.createdAt`: status, order and age use `id` and `updatedAt`. A changed upload is caught by the `part_manifest` comparison and the `state` condition, which stay.
+- Needs a step first: none for the comparisons. Dropping the column is a schema change, so do it with the new single baseline; test inserts name the column (`test/restore-fixtures.ts:182`, `test/migration-fixtures.ts:59`).
+
+### Y10-3 `created_at` in the fields asked of an X compliance job
+- Kind: removal
+- What / which older thing it serves: A field that the Daily check asks X for and never reads. No older reader was found in the history.
+- Places: `src/core/contract/x-compliance-contract.ts:15` (`JOB_FIELDS`).
+- Proof: `ComplianceJobSchema` (`:19-27`) has no `created_at`, so Zod drops it from each answer. Searching the history of this file and of `src/features/x` for `created_at,` finds only 337c131f (#963), which added the request string. The age of a check comes from the stored `startedAt` (`src/features/x/core/x-check-step.ts`, `steppedBatch`), and an own job is found by `name` and `status` (`x-check-wire.ts`, `activeOwnJob`). The other fields of the string are read.
+- Needs a step first: none
+
+### Y10-4 Second test for a comment body behind `eligible`
+- Kind: unsure
+- What / which older thing it serves: `commentCandidates` asks for `eligible = 1` and also for a body that is not null. I could not link the second condition to an older version.
+- Places: `src/features/item/core/thread-selection.ts:68` (`isNotNull(threadComments.body)`); `:73` repeats it in code, where the nullable column type needs it.
+- Proof: The one builder of comment rows writes a null body exactly when `eligible` is false (`src/features/source/core/thread-parse.ts:50-58`; `moreNode` in `thread-rows.ts:16` sets both). So no row of today's build is eligible without a body, and `hasDigestSource` (`src/core/digest-state/digest-source.ts:7`) already trusts `eligible` alone. Unsure, because the table has no CHECK for it: a Restore of a hand-made zip could hold such a row. Line 73 still leaves that row out after the SQL condition goes.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/search-rebuilt.ts:125,170-171` `ahead`: an Export reads `items` and `digests` at different moments, so a restored Digest can be newer than its Item (654bde46).
+- `src/features/item/core/thread-selection.ts:88-95` and `content-withdraw.ts:49` `olderThreads`: an Item refreshed before its new Digest holds two thread generations today.
+- `src/features/item/core/item-detail.ts:25` optional `commentsRead`: a Digest that the caller supplies has no such number (`digest-publish.ts`, `publishedByCaller`).
+- `src/features/digest/core/digest-instructions.ts:16` sentence about `reddit`: the owner can paste the text of a Reddit post by hand since #1447.
+- `src/core/contract/supplied-page.ts:34` `unsupported-reddit`: refuses a `page` that an agent sends today.
+- `src/core/contract/x-compliance-contract.ts:22-26,33,37-38` optional and lenient fields: X sends this input and leaves fields out.
+- `web/src/data/access-api.ts:69` `activateWithinMs` or null: the two kinds of reset code (from the log, from the config) answer differently today.
+- `web/src/settings/restore-fingerprint.ts:14,31` page memory and `unknown`: storage can be blocked, and another browser can open the upload.
+- `src/features/backup/core/restore-lifecycle.ts:81,216` `coalesce`: no sweep has run yet, or the tally has no such key yet.
+- `src/features/backup/core/restore-lifecycle.ts:16` `cancel-failed` in `STOPPABLE`: needed by `undo`. `cancelUnwritten` shares the list but cannot meet that state, because only a run that wrote is undone.
+- `src/features/access/core/passkeys.ts:192` counter 0 and 0: many passkeys never count.
+- `src/core/kernel/public-host.ts:12` optional `own`: Cloudflare has no host interfaces to name, the container has.
+- `src/features/item/http/item-routes.ts:44` `/api/items/{id}/status`: the web app polls it (`web/src/store/api.ts:37`).
+- `.github/workflows/update-from-upstream.yml`: the normal update of a copy that the Deploy to Cloudflare button made.
+- `test/bot-release.test.ts`: checks the files of the current bot release, not a list of old ones.
+- `test/x-oembed/reply-media-and-text.json`: recorded answer of today's check, used in `test/x-oembed-rules.test.ts:97-104`.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/settings/use-github-form.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-settings-action.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-instructions.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-job.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/passkeys.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-detail.ts`: read
+- `~/.cache/threadsift-compat/src/test/extension-refusals.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-media-and-text.json`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-rules.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/passkey-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/restore-fingerprint.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-selection.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasting-tab.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/x-api-form.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-lifecycle.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/early-reads.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-save-target.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-rebuilt.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/public-host.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/access-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/pressed-item.ts`: read
+- `~/.cache/threadsift-compat/src/test/request-rights.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-compliance-contract.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-types.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/newest-request.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/content-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/update-from-upstream.yml`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-settings-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-release.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-removal.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/item-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/plural.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-post-text-root.ts`: read

@@ -1,0 +1,78 @@
+New removals: 3, new places or corrections: 0, new unsure: 0, new stays: 3
+
+Checked at d87f10a4. The three removals were made together in a throwaway copy, since deleted. The root type check passed, and so did 10 test files (53 tests). The type check of the Extension could not run in the copy, because its generated folder `.wxt` is missing; none of the changed files belongs to it. Oxlint could not load its configuration in the copy.
+
+## Covered
+- Q2-3 -> T02-5 (default, seed row and the text of `0000_library.sql:1612`), T01-1 (the conversions in `0002_one_digest.sql`), R2-T01-1
+- Q2-4 -> T01-1 (the whole files `0002_one_digest.sql` and `test/one-digest-migration.test.ts`)
+- U1-20 -> R5-T02-18 (all three multi-URL reads, `RunEntry` and the grouped reads)
+- U2-27 -> R5-T02-103 (class default of `MenuTrigger`), R5-T02-104 (`MenuLink.current` stays)
+- Y18-2 -> T02-5 (default and seed), T02-7 (the CHECK inside the column type stays, style only)
+- Y27-9 -> T02-7 (`attemptSuppliedColumn` stays: the same rule would only stand in another place)
+- Y43-10 -> R6-T02-5 (stays: both attribute reads at `src/core/kernel/meta-refresh.ts:91,95` need narrowing)
+- Y47-3 -> R5-T02-19 (`batch-paste.ts:201`). Its further wish, a narrower type for the remaining links at `:63` and `:97`, leaves nothing wrong or dead when it is not done: tidying only
+
+Y36-3, Y45-3 and Y42-4 (one of three fields) are new removals. Y45-17, Y55-7 and the rest of Y42-4 are new stays.
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T02-1 A second check that a resolved link is an address
+- Class: B
+- Verdict: delete now
+- Merged from: Y36-3
+- What it is, and which older thing it serves: when the check of an X post looks for the link of a quoted post, it tests again whether the address behind a `t.co` link can be parsed. That address always comes from a parsed URL. No older version is behind it.
+- Places:
+  - `src/features/x/core/x-quote-link.ts:17` (`otherStatusId`): delete only `|| !URL.canParse(address)`. Keep `address === undefined`, which also narrows the type.
+- Proof: `otherStatusId` has one caller, `withoutQuoteLink` (`:29`), which reads the map `resolved`. In `src` only `resolvedAll` fills that map (`src/features/x/core/x-verify.ts:116-131`), with `outcome.url` of a stopped redirect (`:73`). That value is `next.url.href` of a `URL` object (`src/core/kernel/fetch-guard.ts`, `advance`). `git grep -E "withoutQuoteLink|otherStatusId"` finds no other user. 80193886 (2026-11-15, #422) brought in the check.
+- What you tried to save it:
+  - A hostile or malformed redirect: `webUrlOf` refuses it before a `URL` object exists, so the map gets no entry and `undefined` is handled.
+  - An address that parses once but not again after it is written out: about 4.1 million generated addresses, with every Unicode character and 400,000 random mixtures in host, path and user name, all parsed again to the same text in Node 26.15. Not tried in workerd.
+  - A link that could not be resolved: it has no entry. Keep that case.
+  - The tests fill the map by hand (`test/x-oembed-fixtures.ts:95`), only with real addresses.
+- Must keep working, and how to check it: a quoted post whose link the bot left out. `test/x-oembed.test.ts`, `test/x-oembed-rules.test.ts`, `test/x-oembed-cut.test.ts`, `test/x-verify.test.ts` and `test/x-verify-job.test.ts` pass without the check.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R7-T02-2 The label "ready" for the state of the Grok Bot
+- Class: A (the removed state row in the X posts settings)
+- Verdict: delete now
+- Merged from: Y45-3
+- What it is, and which older thing it serves: the X posts settings once had a row that always showed the state of the Grok Bot, also "ready". Today the state is shown only when the bot is not ready.
+- Places:
+  - `web/src/base/x-text.ts:26` (`BOT_STATES.ready`): delete the line
+  - `web/src/base/x-text.ts:31`: `Record<XBotState, string>` becomes `Record<Exclude<XBotState, "ready">, string>`, the same form as `READER_HELP` at `:23`
+- Proof: `git grep BOT_STATES` finds one reader of this table, `web/src/settings/XReaderChoice.tsx:32-33`, which asks `bot !== "ready"` first. 1d8694be (2026-11-14, #361) brought in the table with the row that showed every state. 5218ebc4 (2026-12-24, #1140) deleted that row (`<DescriptionRow name={X_TEXT.botLabel} value={BOT_STATES[view.bot]} />`).
+- What you tried to save it: with the reader "Auto", `problemOf` returns before the table, and the help text comes from `autoReason`. The type check passes without a cast, because the condition narrows `bot`. No test or smoke reads the label.
+- Must keep working, and how to check it: the state `ready` itself stays in `X_BOT_STATES`, in the API and in the choice of the reader. In Settings choose Grok Bot without a set-up bot: "Grok Bot: not set up." still appears. `pnpm run typecheck`.
+- Step first: none
+- Goes before or with: T30-3, which deletes `BOT_STATES.refused` (`web/src/base/x-text.ts:30`) edits the same table; either order works
+- Rough lines that go: 1
+
+### R7-T02-3 An explicitly undefined reset code for the test Instance
+- Class: A (a deleted case in the former password reset test)
+- Verdict: delete now
+- Merged from: Y42-4 (its `resetCode` part)
+- What it is, and which older thing it serves: a test option accepts the value `undefined` besides being left out. A table of cases in `test/password-reset.test.ts` needed that.
+- Places:
+  - `test/instance.ts:39` (`StartOptions.resetCode`): delete `| undefined`, keep the `?`
+- Proof: a155b0fb (2026-11-25, #784) added the option together with the case `{ name: "no reset code", resetCode: undefined, ... }`. db6831d1 (2026-12-10, #996) deleted that test file. Today two calls set the option, both with a text: `test/owner-key-reset.test.ts:30` and `test/passkeys.test.ts:97`.
+- What you tried to save it: `start` in `test/passkeys.test.ts` passes on an optional argument, but only for `publicOrigin`, which keeps its `| undefined`. Leaving the option out stays legal, and the destructured value at `test/instance.ts:126,147` may still be undefined.
+- Must keep working, and how to check it: `pnpm run typecheck`, `test/owner-key-reset.test.ts`, `test/passkeys.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R7-T02-4 Explicitly undefined `fetchers` and `secretKey` for the test Instance
+- Class: C. Verdict: stays. Merged from: Y42-4 (the rest).
+- Tidying only. `test/instance.ts:37-38` (`StartOptions`): the history shows no caller that passed `undefined`, and the options stay optional either way. Only the spelling of a type would change.
+
+### R7-T02-5 Address and file names on job claims that do not use them
+- Class: C. Verdict: stays. Merged from: Y45-17.
+- Tidying only. At `src/core/jobs/job-outcome.ts:35-49,73-109` the fields would move from the shared claim type into a new type for the two intake kinds, and `itemClaim` would need separate branches. Nothing goes away as a whole: the query at `src/core/jobs/job-engine.ts:117-118` still has to select both names for intake jobs.
+
+### R7-T02-6 A missing first error of a refused X thread
+- Class: C. Verdict: stays. Merged from: Y55-7.
+- Tidying only. Zod always gives at least one issue, but `src/features/x/core/x-thread.ts:205-209` reads it from an array, and under `noUncheckedIndexedAccess` (`tsconfig.json:12`) another check would have to replace the two `?.`. The filter for an empty path is needed.

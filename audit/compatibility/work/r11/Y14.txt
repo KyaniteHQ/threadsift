@@ -1,0 +1,91 @@
+# Share Y14
+
+### Y14-1 The layout hash of a Daily copy (`copy_layout`)
+- Kind: removal, my choice
+- What / which older thing it serves: Each Daily copy stores a hash of the newest migration, `EXPORT_FORMAT` and the columns of `BACKUP_TABLES`. It serves copies made by an earlier build: after an update that changes one of these, a new copy starts at once.
+- Places: in the share `src/core/export-runs/export-state.ts:43` (`CopyColumns`), `:70-75` (`openedCopy`, parameter `layout`), `:112-117` (`copiesNoLongerCurrent`, keep its effect). Outside: `src/core/schema/export-tables.ts:22`, `:44`; `src/features/backup/core/daily-copy-rules.ts:12`, `:16-18` (`currentLayout`), `:35`; `src/features/backup/core/daily-copy.ts:75`, `:80`, `:89`; `src/features/backup/core/daily-copy-status.ts:44`; `src/features/backup/core/export-format.ts:137` (`buildLayout`, only caller is `currentLayout`; `layoutOf` stays for `tableOfOtherBuild`); `test/daily-copy.test.ts:87,97`; `test/daily-copy-races.test.ts:114,185-200`; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: The hash is built only from constants of the build, so with one build every row holds the same value and `copy_layout = <layout>` separates nothing. The tests that need another value write it by hand ("of the build before", "of the next build"). Commit 51d299ff gives the reason: a Restore refuses a zip of another build. One current behaviour uses the column: the start of a Restore sets it to `''`, so copies of the earlier library no longer count as today's copy or as the last good one (`daily-copy.ts:75`, `daily-copy-status.ts:44`). Keep that as a plain mark (a boolean), not as a hash. In `runWithCopyCheck` the bucket check stays; its layout part is not needed for a Restore, because `clearedAtStart` already ends each running or ready copy. Restore still refuses a zip of another build from its manifest. He loses: after an update that changes the schema, the next restorable copy comes up to a day later instead of at once.
+- Needs a step first: The column changes the schema, so do it with the new baseline. When he converts the data, rows with `copy_layout = ''` must become "of an earlier library" and all other copies "of this library". After each later update with a new migration he takes an Export by hand if he does not want to wait for the next copy.
+
+### Y14-2 A Daily copy checks that no newer build migrated the database
+- Kind: unsure
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops a build that still runs after a newer build migrated the database from starting a Daily copy or counting one as good. That is deploy overlap, or an old build started again later.
+- Places: outside the share, next to `openedCopy` and `copyStored` of `src/core/export-runs/export-state.ts:70,119`: `src/features/backup/core/daily-copy-rules.ts:12-14`, `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`; `test/daily-copy-races.test.ts:205-215`.
+- Proof: The container migrates when it opens the database and the Worker in its handlers (`src/targets/worker/handlers.ts:32`), so within one build the condition is always true; the test inserts `9999_next.sql` by hand. Unsure because it can also be read as a check that refuses a mismatch, which the brief keeps. Without it, in the minutes of a deploy the old build could count a copy as good that no build can restore. He would stop the Instance before the update instead.
+- Needs a step first: none
+
+### Y14-3 The stored Grok Bot answer can "no longer fit its task"
+- Kind: removal
+- What / which older thing it serves: When the job applies a stored Bot answer, it checks the answer again and has its own end for one that fails (`no-json`, "no longer fits its task"). Only an answer that another build accepted, with another schema or context form, can reach that end.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23`, with the imports `failedAiTask` and `holding`. What it keeps alive: `"no-json"` in `ENDS_AN_ANSWERED_TASK`, `src/core/ai-tasks/ai-task-lifecycle.ts:63`. The reason `no-json` itself stays, because the AI Providers use it.
+- Proof: `acceptBotAnswer` stores only `parsed.normalized` (`bot-answer.ts:54-60`), made by the same `answerOf` with the same `task.context` and the same declaration. `answerOf` is a pure function of these two texts. I read the three schemas (`ModelDigestSchema`, `TidyAnswerSchema`, the one of `relatedPickTask`): their trims, `keptInName` and the `language` preprocess change nothing the second time, so a stored answer always passes again. An ended task drops its context, but then `botStep` does not reach "apply". No test drives this branch. Parsing stays, because it gives the typed context and result; a plain throw for the impossible case is enough. The job then retries, gives up, and `givenUpTasks` closes the task.
+- Needs a step first: Before he updates, let every open Grok Bot task finish, so that no answer stored by the earlier build is waiting to be applied.
+
+### Y14-4 The breakpoints are read a second time at the window's `load`
+- Kind: unsure
+- What / which older thing it serves: `useBands` reads `--bp-*` again when the page has loaded, for a first read that came before the stylesheet applied. It links to no older version; it is a possible dead fallback.
+- Places: `web/src/app/bands.ts:28` (`let`), `:39-44`, `:48`; with them the `null` result of `readBreakpoints`, `:9-15`, and of `bandsOf`, `:17-18`.
+- Proof: `--bp-*` are fixed px values in `design/system/tokens.css:122`. `web/src/main.tsx:6` imports the CSS before it renders. The build puts a stylesheet link in the head, and by the HTML standard a module script of the page waits for such a stylesheet. If the stylesheet fails, a second read at `load` finds nothing either. Commit 78ff27b3 added the second read for "if the effect ran before the stylesheet applied" and names no observed case. Not proven in Firefox and Safari, so a browser run has to settle it.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/paste/core/item-save.ts:91,104` (`LONG_SAVED_LINK`, `holdsShortAddress`): a link can be saved without a page today in a body of up to 8 MB, so a saved link over 500,000 bytes is possible, and a page for it must be refused.
+- `src/features/backup/core/restore-rows.ts:70` (`sql null` for a column the zip does not name): columns that a backup leaves out on purpose.
+- `src/features/backup/core/restore-rows.ts:111-120` (first record of an id and address): the change passes of today's Export write the same Item again.
+- `src/features/backup/core/restore-rows.ts:155` and the `optional` fields: an Item without open work or a waiting page has no such field in today's zip.
+- `src/core/export-runs/export-state.ts:26-41` (`retiredExports`, `retiredExportRuns`): the removal of an X post ends today's Exports.
+- `src/core/export-runs/export-state.ts:156-159` (an `open` copy is owed for a day): a late upload can land after the DELETE.
+- `src/features/item/core/media-removal.ts:8` (`made:codex`): the address of a picture that Codex makes today.
+- `src/features/item/core/thread-removal.ts:17-35` (`latestThreadMoved`): a withdrawal drops the thread a Digest still covered.
+- `src/features/digest/core/digest-post-text.ts:45-50`: a file read can fail today.
+- `web/src/look/use-settings.ts:82` (`parseStored` with defaults): the browser stores only chosen settings, and storage can be empty or damaged.
+- `web/src/data/library-switch.ts:15-19`: entries of another library appear after a Restore, not after an update.
+- `test/demo-jobs.test.ts` (a running job in a demo): demo mode is switched on for an Instance that already saved Items.
+- `tools/checks/writes/write-findings.ts:56` (`Claim`, `Lease`, `Session`): all three name types of today (`JobClaim`, `CheckLease`, `PreparedSession`).
+- `test/restore-worker-fixtures.ts:22-29`: copies today's schema into local D1 and adds the rows the baseline creates; it serves no older database.
+- `.dockerignore`: each entry names a folder or file that today's tools, checkout or `.gitignore` know.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/demo-jobs.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/RepositoryBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/sequence.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/library-x.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/sender.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/use-settings.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/export-runs/export-state.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-worker-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-tags.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-apply.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-task.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-image.ts`: read
+- `~/.cache/threadsift-compat/src/test/until.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rows.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/pictures.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-3.svg`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-removal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/PlainSelect.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/media-removal.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/smoke.spec.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderActions.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/write-findings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XCheckPanel.tsx`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-3-sepia.svg`: read
+- `~/.cache/threadsift-compat/src/test/token-controls.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/similar-items.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-korean.json`: read
+- `~/.cache/threadsift-compat/src/test/hostile-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/media-writes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-highlights.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-opened.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-network-encoding.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/library-switch.ts`: read
+- `~/.cache/threadsift-compat/src/test/list-copies.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/item-save.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-view-columns.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/index.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-post-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/tidying-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupAddress.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/app/bands.ts`: read
+- `~/.cache/threadsift-compat/src/.dockerignore`: read

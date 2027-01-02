@@ -1,0 +1,108 @@
+# Y34
+
+### Y34-1 Second lookup for YouTube Items stored under an older spelling
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` and the code around it find an Item whose `normalized_url` is not what `parseLink` gives today: the same path with another query, or a video on `m.youtube.com`. Such rows come from builds before 72853412 (1 December 2026, "Four YouTube identities became one") and before 8e9fe1cb (29 December 2026).
+- Places: `src/core/contract/share-addresses.ts:73-88` (`storedAddressPaths`). `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:106-113` and `:14` (`Naming.addresses`), `:130-135` (`firstStored`), `:20` (the alias `held`). Callers: `src/features/paste/core/links-held.ts:21-41`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. The same idea stands in the second half of `src/features/item/core/captured-page.ts:43` (`identity === parseLink(key).normalizedUrl`). Tests: `test/kernel-reads.test.ts:238-277`, `test/item-list-order.test.ts:122-145`; both insert the old spelling directly into the database.
+- Proof: The key of a saved Item comes from `parseLink` (`links.ts:198-229`), which sends every YouTube address through `youtubeAddress` and so turns a mobile or `youtu.be` link with one valid video id into `https://youtube.com/watch?v=<id>`. A second spelling matters only if a stored key parses to another key. I ran `parseLink` twice on 1.5 million random YouTube addresses made of ordinary query parts: no key changed. Keys changed only in a second run that added query parts starting with an extra `?`, such as `watch??v=abc`.
+- What is lost: two different malformed spellings of that kind, with an extra `?`, could become two Items. The plain check stays: `items.normalized_url = parseLink(address).normalizedUrl`. Keep the short-link branch (`kind: "alias"`, `aliasedItemsRead`), which is current.
+- Needs a step first: yes. In every Instance, rewrite each YouTube `items.normalized_url` to what `parseLink` gives today, and decide what happens to two Items that then get the same key (the column is unique). Otherwise a Paste of a saved video makes a second Item. Make a new Export afterwards, because an older one brings the old keys back.
+
+### Y34-2 Migration test for 0006
+- Kind: removal
+- What / which older thing it serves: it proves the conversion of a library of the build before migration `0006_tidy`. It goes with the chain of migrations.
+- Places: `test/tidy-migration.test.ts` (whole file); its helpers `olderLibrary`, `converted`, `reading`, `OPEN_RESTORES`, `assertRefusedWhole` in `test/migration-fixtures.ts:17-90` are shared with the other migration tests.
+- Proof: with one baseline no migration 0006 exists, and a new database never holds a library from before it. The test builds such a library by hand (`:18-29`).
+- Needs a step first: every Instance must have run all migrations and been moved to the new baseline (roadmap item 1).
+
+### Y34-3 Route that reads a named import cursor
+- Kind: removal
+- What / which older thing it serves: `GET /api/imports/{name}` served the web Import page, removed in 623d12bd (30 December 2026), and the cursors of bot releases before the bookmark window (a6bbff8a, 3 December 2026).
+- Places: `src/http/routes.ts:31` and `:59` (`registerImportRoute`); `src/features/paste/http/import-route.ts` (whole file); `readImport` in `src/features/paste/core/import-cursor.ts:18-22`; `ImportStateSchema` and `ImportState` in `src/core/contract/import-contract.ts:64` and `:72`; test uses in `test/batch.test.ts` and `test/restoring.test.ts:44`.
+- Proof: a search of `web`, `bot`, `extension` and `skills` finds no caller. The bot calls only the fixed path `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which is `registerBookmarkWindowRoute` and stays. The last web caller was `web/src/import/import-api.ts:41` in 623d12bd~1. The route is not under `/api/v1`, the address of the fixed API for agents (fc8e5564).
+- Needs a step first: update the Grok Bot to a release that uses the bookmark window. Check that no script of the owner's reads `/api/imports/<name>`.
+
+### Y34-4 Named import cursor in the batch call
+- Kind: unsure
+- What / which older thing it serves: the optional `import` field of `POST /api/v1/items/batch` and the table `imports` were made for the bot's and the Import page's resumable lists. Neither uses them now.
+- Places: inside the share only the route registration `src/http/routes.ts:57` and `:59`. Outside: `src/core/contract/import-contract.ts:22-37` (`GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`), `src/features/paste/core/import-cursor.ts`, `src/features/paste/core/batch-paste.ts:22`, `src/features/paste/http/batch-routes.ts:41` (description) and `:62`, `src/core/contract/batch-wire.ts:21`, `src/core/schema/import-tables.ts:7`, `src/features/backup/core/backup-tables.ts:151`.
+- Proof: no client in the repository sends `import`. The guarded form needs `previousUpdatedAt`, and only the route of Y34-3 gives that value, so without that route an agent cannot use the guarded form. Against removal: the description of the batch call still offers the field to any agent, and an agent can store a cursor and get it back in the batch answer. So this is the owner's decision about a public feature. `bookmarkWindow` in the same schema file is current and stays.
+- Needs a step first: if removed, the table goes with the new baseline, and no agent of the owner's may send `import`.
+
+### Y34-5 Status shape "processing with a failed Digest"
+- Kind: removal
+- What / which older thing it serves: one of the nine shapes of an Item's status that no answer can have. I could not link it to an older build.
+- Places: `src/core/contract/shown-status.ts:48` (`{ ...PROCESSING, ...FAILED_DIGEST }`); `:81` has to narrow the type so that it no longer spreads a failed Digest.
+- Proof: `status` is `processing` only while a job of `ITEM_JOB_KINDS` (fetch, digest, x_verify) is open (`src/core/jobs/item-status.ts:11-14`). `DIGEST_ACTIVITY` (`src/core/digest-state/digest-stored.ts:96`) gives `none` while a fetch or x_verify job is open and `pending` while a digest job is open, so it reads the failure only when none of the three is open. `shownStatus` has one caller, `src/http/item-view.ts:51`. The other eight shapes are not part of this claim.
+- Needs a step first: none
+
+### Y34-6 Extension checks its manifest for required hosts
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` keeps the reconcile from giving back hosts that the manifest requires. The manifest requires none. It dates from 12ade1e9 (13 November 2026).
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`), `:48` and the second condition in `:51`. It is reached from `extension/entrypoints/background.ts:12` and `:15`.
+- Proof: `extension/wxt.config.ts:46-57` sets `optional_host_permissions` only, and no entrypoint is a content script (`extension/entrypoints/capture.ts` is an unlisted script). By the source both lists are empty; I did not build the Extension to read the finished manifest. One tool depends on the check: `tools/extension-chrome-save.ts:52` writes `host_permissions` into a test copy of the manifest. Without the check the reconcile would try to remove those hosts in that copy, so run the package check after the removal.
+- Needs a step first: none
+
+### Y34-7 Extension reconciles its access when it is installed or updated
+- Kind: unsure
+- What / which older thing it serves: the `onInstalled` listener lets an updated Extension give back hosts that an earlier version held. The message of 1a54df54 names this: it "gives back what it holds when it updates" (access to reddit.com).
+- Places: `extension/entrypoints/background.ts:14-16`.
+- Proof: a fresh install has no stored address and no granted host, so there is nothing to give back. Each Save runs the same reconcile (`extension/lib/change.ts:48`), and so does each browser start (`background.ts:11-13`). One case I could not rule out: an update or a reload of the same build that stops the worker between the permission prompt and the end of a Save. Without this listener that host stays granted until the next Save or browser start.
+- Needs a step first: install the current Extension in each browser and start the browser once, so that the access to reddit.com is given back.
+
+## Looked old but stays
+- `src/core/contract/error-wire.ts`: each schema and code has a current sender or reader; the codes are read by today's Extension (`extension/lib/refusal.ts`) or web app.
+- `src/core/contract/error-wire.ts:60` `LibraryChangedSchema`: a tab opened before a Restore of the same build is a real race.
+- `src/core/digest-state/digest-source.ts:11`: `post_text` and `post_text_key` are the two current places of a text, in the row or in a file.
+- `src/features/item/core/highlight-save.ts:57`: `hint` and `start` hold the same number at first, but `start` is null once the passage is gone and `hint` keeps the last place (`highlight-places.ts:43`).
+- `src/features/x/core/x-check-withdraw.ts`: both results, "absent" and "refresh", come from the current check of X posts.
+- `web/src/access/ResetScreen.tsx:70` `deadline === null`: a configured reset code gives a key without a time limit.
+- `src/http/routes.ts:58` `registerBookmarkWindowRoute`: today's bot script calls it.
+- `src/targets/node/network.ts:25-29`: outside servers really send these encodings.
+- `test/digest-placed.test.ts:167` "accepts an older catalog": a Digest that was asked for before the catalog changed, in the same build.
+- `test/route-state.test.ts:27-28`: refuses a wrong `back` value in the browser history, which is a check and not support.
+- `test/instance.ts:153` `THREADSIFT_BOT_RELEASE_ORIGIN`: keeps tests off the network.
+- `.github/actions/setup-pnpm/action.yml:24-31`: installs the pinned Corepack; it serves no older build.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/agent-token.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/scratch.ts: read
+- ~/.cache/threadsift-compat/src/.github/actions/setup-pnpm/action.yml: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BackupState.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/error-wire.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/LoadedSection.tsx: read
+- ~/.cache/threadsift-compat/src/test/note-orders.test.ts: read
+- ~/.cache/threadsift-compat/src/test/tidy-migration.test.ts: read
+- ~/.cache/threadsift-compat/src/test/fetchers/words.mts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/shown-status.ts: read
+- ~/.cache/threadsift-compat/src/test/node-files-page.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-source.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/PageFrame.tsx: read
+- ~/.cache/threadsift-compat/src/test/route-state.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/file-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/http/routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-token-api.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-failed-picture.ts: read
+- ~/.cache/threadsift-compat/src/test/export-refused-records.test.ts: read
+- ~/.cache/threadsift-compat/src/test/node-database-crash.test.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/background.ts: read
+- ~/.cache/threadsift-compat/src/test/x-picture-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/search-page.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/check-automation.ts: read
+- ~/.cache/threadsift-compat/src/test/instance.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/loading-filtering.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/ResetScreen.tsx: read
+- ~/.cache/threadsift-compat/src/test/digest-placed.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-anchoring.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/use-revealed.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/link-naming.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/network.ts: read
+- ~/.cache/threadsift-compat/src/tools/check-worker-build.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-save.ts: read
+- ~/.cache/threadsift-compat/src/test/made-picture.test.ts: read
+- ~/.cache/threadsift-compat/src/test/model-verify.test.ts: read
+- ~/.cache/threadsift-compat/src/extension/package.json: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/revision-findings.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ViewLinks.tsx: read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/serve.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-withdraw.ts: read

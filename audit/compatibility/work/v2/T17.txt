@@ -1,0 +1,38 @@
+# Theme 17, hunt round 1
+
+Checked at d87f10a4. Nothing was run; the places were compared by reading the code and by searches over the whole repository.
+
+## Covered
+- P01-15 -> T17-1 (its replacement by a ping is the other choice under "What you lose")
+- P02-14 -> T17-1
+- P02-17 -> T17-2
+- P10-9 -> T17-2 (its `web/src/settings/bot-update-text.ts:27` is wrong: that line is `saveFailed` and does not change; the state text is at `:19-20`)
+- P13-1 -> T17-1 (its `settings.ts:31` is `:32`; its step, to update the bot first, is not needed, because the script updates itself without the wake)
+- P18-10 -> T17-2 (the neutral text it asks for is in the entry)
+- P22-17 -> T17-1 (only the sample Digest is replaced there; the entry describes what then goes and what stays)
+- P27-11 -> T17-2
+- Q11-13 -> T17-2 (`bot/README.md:19` says that the bot takes only a newer release; that is the refusal, and stays)
+- Q8-14 -> T17-2
+- Q9-22 -> T17-2 (it says that without this thing the bot would install the older release again. That happens only if the comparison itself goes, and the entry keeps the comparison)
+
+P22-13 and Q6-17 are in the change to T17-2.
+
+## Changes to known entries
+### CHANGE T17-1
+- From: P02-14, P22-17 (my own check of what is left after their removals)
+- Add places (optional simplification; the build works without it):
+  - `src/features/ai/core/bot-verify-task.ts:12` (`owner`) and `:14` (`signal: AbortSignal | null`): once the wake is gone, the only caller is `verifiedByBot` (`src/features/ai/core/bot-verify.ts:24-30`). It always passes `VERIFY_OWNER` and a real signal. The parameter `owner` can go and `null` can leave the type.
+  - `src/features/ai/core/bot-task-start.ts:40` (`NO_JOB`): used only by `VERIFY_OWNER` afterwards, so it can be written into that constant.
+- Correct: nothing is wrong. Two things only look as if they end with the wake, and both stay. `grok_bot_settings.updated_at` is also compared in `src/features/ai/core/grok-bot-settings.ts:92`. `supersededTasks` has six other callers (`digest-withdraw.ts:21`, `job-close.ts:57` and `:75`, `restore-finish.ts:35`, `digest-publish.ts:121`, `x-derived-withdraw.ts:28`).
+- Verdict: unchanged
+
+### CHANGE T17-2
+- From: P22-13, Q6-17
+- Add places:
+  - `bot/scripts/threadsift.sh:809-813` (`told_once`) and `:819` (its call): after `:881` is gone, the only kind is `refused`. The parameter `kind` can go (optional). The loop at `:409-411` stays, because it still serves `refused` and `routines`.
+- Correct: two candidates let the kept comparison print another word, such as `failed`. Keep the entry's choice, `current <tag>`. The setup skill stops on `failed` (`bot/skills/threadsift-setup/SKILL.md:25`), while with `current` it goes on to the sentence that names the older side. The branch for `current` also runs `routines_told`. When the owner asked for the update, that deletes the note about changed routines. This is harmless, because `bot/update.md` goes on to bring the routine prompts up to date, as it does after `older` today.
+- Correct: let `bot/scripts/threadsift.sh:878` print `current $installed` in place of `current $tag`. Both are the same when the versions match. When the Instance is the older side, `$tag` is its older release, and step 5 of `bot/update.md` could write that wrong number into the bot's version memory. `test/bot-script-events.test.ts:156` then expects `current bot-v16`, not `current bot-v15`. Not run.
+- Verdict: unchanged
+
+## New entries
+None.

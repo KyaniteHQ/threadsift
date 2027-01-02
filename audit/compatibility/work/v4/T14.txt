@@ -1,0 +1,47 @@
+# Theme 14, hunt round 3
+
+Checked at d87f10a4. I repeated the searches for the three addresses, `BOT_ADDRESSES`, `servedPath`, `kindForBot` and the removed task kinds over the whole repository. They find no place that the known entries lack.
+
+## Covered
+The three old addresses (T14-1, with CHANGE T14-1: the callers in tests and smoke can move to `/api/v1` now):
+- P02-16 -> T14-1 (`AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`)
+- P03-1 -> T14-1
+- P04-14 -> T14-1 (`test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`)
+- P22-3 -> T14-1 and its CHANGE (`test/request-rights.test.ts:59,62`)
+- P25-5 -> T14-1 and its CHANGE (`smoke/saved-item.ts:24`)
+- Q10-6 -> T14-1
+- Q11-1 -> T14-1
+- Q12-6 -> T14-1
+- Q13-1 -> T14-1 (`CHANGELOG.md:27` included)
+- Q2-20 -> T14-1
+- Q4-1 -> T14-1
+- Q6-14 -> T14-1 (its `src/http/app.ts:28` is line 27)
+- Q7-11 -> T14-1
+- Q9-6 -> T14-1 (its `src/http/app.ts:28` is line 27, its script lines `27-34` are 31-34 and 37)
+
+A Tidying sent as `proposals`, and the removed task kinds (T14-4 is merged into the T15 entries):
+- P02-1 -> T15-1, T15-2
+- P03-2 -> T15-1, T15-2
+- P04-1 -> T15-1, T15-2
+- P27-2 -> T15-1, T15-2
+- Q10-5 -> T15-1
+- Q11-2 -> T15-1, T15-2
+- Q12-5 -> T15-1, T15-2
+- Q13-2 -> T15-1
+- Q2-19 -> T15-1
+- Q4-2 -> T15-1
+- Q6-13 -> T15-1, T15-2, T15-3, T13-1
+- Q7-12 -> T15-1, T15-2, T15-3, T13-1
+- Q8-13 -> T15-1, T14-1
+- Q9-7 -> T15-1
+
+Others:
+- P04-13 -> R1-T14-1 (the candidate is "unsure"; that entry settles it: no reader has used the field since the first script)
+- Q4-14 -> T19-9 (unsure, for the same reason: a language model types the event into the file)
+- Q6-12 -> T15-4, T16-4. The candidate would delete the whole test `test/bot-task-route.test.ts:128-141`, because the test before it covers a closed task. That stays wrong: `:101-126` only posts answers, and this test is the only READ of a closed task. Only the old kind goes.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

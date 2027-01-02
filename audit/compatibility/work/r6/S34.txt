@@ -1,0 +1,153 @@
+### S34-1 Earlier-release Restore instructions
+- Kind: removal
+- Drop the final sentence in both messages telling the owner to restore on the originating release and update that instance.
+- Places: web/src/settings/restore-text.ts:106 REFUSAL_TEXT["other-release"], web/src/settings/restore-text.ts:133 OTHER_RELEASE_HELD
+- Proof: This is the old backup upgrade procedure from docs/architecture/export-backup-and-restore.md:36. Keep the migration mismatch refusal at src/features/backup/core/restore-check.ts:52 and cancellation advice for any partial writes.
+- Needs a step first: Recover any needed old-only backups with the matching build before conversion. Verify a fresh Export restores before retiring old copies (roadmap.md:7).
+
+### S34-2 Release mismatch after Restore wrote records
+- Kind: removal
+- Retire the two held-library explanations specific to crossing a migration or stored field change during Restore, together with that cross-build state.
+- Places: web/src/settings/restore-text.ts:132-143 OTHER_RELEASE_HELD, OTHER_BUILD_HELD and heldRefusalLabel, web/src/settings/restore-text.ts:183 failureLabel
+- Proof: Commit 861bee23 traces this to updating after a tables slice. Check validates both migration and layout before tables (src/features/backup/core/restore-check-unit.ts:30-41,129-147). The upload is closed to replacements (src/features/backup/core/restore-upload.ts:67, src/features/backup/core/restore-lifecycle.ts:119). For those same parts to pass then mismatch in normal operation the migration or build must change. Keep rejection of damaged input and a safe hold with cancellation for any partial writes. Never show “Nothing was restored” for a held run.
+- Needs a step first: Finish or cancel outstanding Restores, including failed ones holding records, on each original build. Verify the hold cleared. Stop old workers before changing versions and prevent upgrades mid-Restore.
+
+### S34-3 Other held refusal labels
+- Kind: removal
+- The eleven cases from incomplete-upload through crc that reuse ordinary refusal text inside heldRefusalLabel cannot handle a held failure.
+- Places: web/src/settings/restore-text.ts:144-155,183
+- Proof: holdsLibrary is run.wrote (src/features/backup/core/restore-state.ts:176). Start and check refusals precede library writes. After check, verifiedRelease converts only other-release and other-build to refused outcomes and rethrows everything else (src/features/backup/core/restore-phase.ts:20-36, src/features/backup/core/restore-check-unit.ts:106-119). Keep all ordinary upload and check labels. Narrow the held variant or use one safe cancellation message.
+- Needs a step first: Check existing failed runs with wrote set and resolve any holds on their original build.
+
+### S34-4 One-file completed Export
+- Kind: removal
+- READY_DETAIL.one has no completed archive to describe.
+- Places: web/src/settings/export-text.ts:50,115-117 readyDetailLabel
+- Proof: Even empty topics and tags each get a file as their stream ends (src/features/backup/core/export-records.ts:17,43, src/features/backup/core/export-slice.ts:117,238-244, src/features/backup/core/export-record-files.ts:63-76). The manifest also counts. packedSlice accumulates entries (src/features/backup/core/export-zip.ts:27) and only ready status calls this label (web/src/settings/ExportForm.tsx:40-43). Keep the separate running label.
+- Needs a step first: Check any retained ready Export with one entry and replace it with a verified current Export if needed.
+
+### S34-5 Byte unit outside the units array
+- Kind: removal
+- The second “B” in scaled is a dead fallback.
+- Places: web/src/settings/export-text.ts:94-100 UNITS[unit] ?? "B"
+- Proof: byteLabel always starts at index zero. The only recursive call increments by one only below the last index. Even an oversized input stops at TB. Keep index zero for actual bytes.
+- Needs a step first: none
+
+### S34-6 Stop or delete with no Export
+- Kind: removal
+- removalTask's null-ID refresh cannot be selected.
+- Places: web/src/settings/use-backup.ts:99-103,119,133-142
+- Proof: Only none creates a null ID. web/src/settings/ExportForm.tsx:151-154,171-178 attaches stop or remove only for running, ready or failed. Each callback captures that render's ID. A later deletion elsewhere still sends the captured ID and can yield 404.
+- Needs a step first: none
+
+### S34-7 Lost Start answer for the same running ID
+- Kind: removal
+- The independent running shortcut adds only acceptance of a running Export with the same ID as the one Start was pressed on.
+- Places: web/src/settings/use-backup.ts:84 startTask
+- Proof: Start is offered only from none or failed (web/src/settings/ExportForm.tsx:151,160-167). A running Export always has an ID, and a failed row never restarts. openedExport inserts a fresh row (src/core/export-runs/export-state.ts:45-67). The non-none and different-ID predicate already covers a run started by another tab.
+- Needs a step first: none
+
+### S34-8 Token revocation request counter
+- Kind: removal
+- The counter and mismatched completion fallbacks assume overlapping revocations on one flow.
+- Places: web/src/settings/TokenList.tsx:31,49-61,71, web/src/settings/token-revoke.ts:4,10-12,20-21,27-37
+- Proof: useFlow updates its private latest ref synchronously (web/src/base/use-flow.ts:11-17). Once begin succeeds, ask, cancel and another begin cannot leave revoking. Only the single awaiting callback emits either refuse or revoked with the original ID. No other tab or remounted list shares that ref. The stale refusal and revoked-ID mismatch paths cannot fire. Keep the begin and interaction guards.
+- Needs a step first: none
+
+### S34-9 Budget save request counter
+- Kind: removal
+- The saving request number, stale-result branches and conditional acceptance of a successful save cannot distinguish any real completions.
+- Places: web/src/settings/TokenList.tsx:83,101-118, web/src/settings/token-budget.ts:18,24-26,36-37,43-53
+- Proof: Edit, cancel and begin cannot replace saving. Only the accepted begin's callback can end it. Revoke and list refresh change the tokens independently of that flow. A remount gets its own send function (web/src/base/use-flow.ts:8-17). Keep prevention of double submission, reread on failure and replacement by token ID.
+- Needs a step first: none
+
+### S34-10 Token focus flags contradicted by their own flow
+- Kind: removal
+- Both extra conditions on useRowFocus are always true when the corresponding focus flag is set.
+- Places: web/src/settings/TokenRow.tsx:284-287, web/src/settings/TokenList.tsx:146-163
+- Proof: focusRevoke can be true only for idle, where askedId returns null (web/src/settings/token-revoke.ts:16-18). focusBudget can be true only for idle, where rowBudget returns idle (web/src/settings/token-budget.ts:32-34). Both pairs come from a single render.
+- Needs a step first: none
+
+### S34-11 Verify task without a saved provider
+- Kind: removal
+- The null result for an undefined provider inside the Verify task is unreachable.
+- Places: web/src/settings/use-ai-form.ts:101,110-115,156-161
+- Proof: The same view supplies the task and verifyReason. Null settings always produce a refusal string and run returns before calling the task (web/src/kit/use-settings-action.ts:80-91,113-115). Non-null settings require provider (src/core/contract/ai-settings-contract.ts:71-75,90-94). Keep the user-facing block and server refusals for changes after rendering.
+- Needs a step first: none
+
+### S34-12 Settings reads without cancellation signals
+- Kind: removal
+- Three fetch helpers allow a missing signal that no current caller omits.
+- Places: web/src/settings/bot-update-api.ts:7 fetchBotUpdate, web/src/settings/github-api.ts:13 fetchGithubSettings, web/src/settings/export-api.ts:12 fetchExportStatus
+- Proof: The registry requires a signal (web/src/settings/settings-reads.ts:14-34). The loader supplies its controller's signal and settled forwards it (web/src/settings/use-settings-load.ts:35-40, web/src/base/loaded.ts:7-12). The only additional call is the Export refresh with ticket.take() at web/src/settings/use-backup.ts:26-29. Remove just the optionality.
+- Needs a step first: none
+
+### S34-13 Code-less Restore refusal shape
+- Kind: removal
+- Require the code at parsing time and retire the subsequent missing-code branch. Preserve rejection of malformed replies.
+- Places: web/src/settings/restore-api.ts:24-29 refusalOf, src/core/contract/restore-contract.ts:149-151 RestoreErrorSchema
+- Proof: Only create 409, part 409 and start 400/409 enter refusalOf (web/src/settings/restore-api.ts:41,60,70). Each has a code (src/features/backup/http/restore-routes.ts:187-189,210,231-238). Resume's documented 400 also has one (src/features/backup/http/restore-route-text.ts:90). The uncoded bad part count and length use a different schema and never reach this parser. The existing throw must remain effective through the required enum.
+- Needs a step first: none
+
+### S34-14 Restore cancellation treating 404 as success
+- Kind: unsure
+- cancelRestore tolerates a nonexistent run alongside actual conflicts.
+- Places: web/src/settings/restore-api.ts:75-78, web/src/settings/use-restore.ts:227-235
+- Proof: The screen uses a previously observed ID. Cancel of an already cancelled run succeeds, and a newer run can give superseded. Only a missing row gives the route's 404 (src/features/backup/core/restore-cancel.ts:72,81-94). I found no normal restore-row deletion in src. A replaced database or intermediary returning 404 could still make the subsequent refresh useful. Check whether such a switch can preserve the tab's authenticated access before dropping 404. Keep 409.
+- Needs a step first: none
+
+## Looked old but stays
+
+- web/src/settings/bot-update-text.ts:12-26 describes the ordinary updater, including refusal of a downgrade, hash failures and the separately saved skill (src/features/ai/core/bot-install.ts:24-46, bot/CHANGELOG.md:56).
+- web/src/settings/TokenRow.tsx:248 and web/src/settings/token-marks.ts:11 handle corrupt stored scopes that the server marks unreadable (src/features/access/core/tokens.ts:43-54).
+- web/src/settings/use-ai-fields.ts:24-27 still covers a CLI whose version probe fails on restart after a recommended choice was saved (src/targets/node/claude-code.ts:259-266).
+- web/src/settings/saved-ai-fields.ts:19 and web/src/settings/use-ai-form.ts:67-70 support a custom choice with just one field and verification without Claude model usage (src/core/contract/ai-settings-contract.ts:18-29,128-134).
+- web/src/settings/XLimitForm.tsx:74-94 keeps the limits seen at first edit so a second tab cannot silently overwrite a change. The X check can also race a Restore (src/features/x/http/x-api-routes.ts:145-146).
+- web/src/settings/restore-fingerprint.ts:14-21 and web/src/settings/use-restore.ts:273-303 handle unavailable browser storage and navigation away and back during an upload (web/src/settings/running-upload.ts:14-54).
+- web/src/settings/restore-upload.ts:79-85,111-113 uses the current server's advertised part size to slice the file, as specified by src/features/backup/http/restore-routes.ts:63,99.
+- web/src/settings/restore-text.ts:105-108 keeps incompatible archive refusals. web/src/settings/restore-text.ts:122-130 distinguishes expired parts from resumable jobs and empty from partially restored libraries (src/features/backup/core/restore-state.ts:55-65,164-165).
+- web/src/settings/settings.css:35,59 matches a heading even when hidden (web/src/frame/PageFrame.tsx:34). The :has condition also affects specificity. The browser-specific progress selectors style the active upload at web/src/settings/RestoreBlock.tsx:216-221.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsSections.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenForm.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenFormFields.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenList.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenRow.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokensSection.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/XCheckPanel.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/XForms.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/XLimitForm.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/XReaderChoice.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/XSection.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/XTokenForm.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-buttons.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-form-input.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/bot-update-api.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/bot-update-text.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/credential-reasons.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/export-api.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/export-text.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/github-api.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/github-text.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-api.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-context.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-fingerprint.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-text.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-upload.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/saved-ai-fields.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/settings-load-types.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/settings-reads.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/settings.css — read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-budget.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-marks.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-revoke.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-ai-fields.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-ai-form.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-backup.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-github-form.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-restore.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-setting-arrival.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-settings-load.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-token-create.ts — read

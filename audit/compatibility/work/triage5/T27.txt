@@ -1,0 +1,56 @@
+<!-- nearest known entries: T27-10, R2-T30-5, R2-T30-6, T27-1; places not in those: none; places in no known entry at all: none -->
+### H07-11 `.gitignore` exceptions for Impeccable files that are not there
+- Kind: unsure
+- What / which older thing it serves: Two exceptions keep `.impeccable/live/config.json` and `.impeccable/critique/ignore.md` tracked. Neither is in the repository.
+- Places: `.gitignore:14,16`.
+- Proof: only `.impeccable/config.json` and `.impeccable/design.json` are tracked. Unsure because the plug-in is still in use and may create these files again.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T27-3, R2-T30-2, T04-5, T10-3; places not in those: src/features/x/core/x-check-end.ts:70, src/features/x/core/x-check-end.ts:76; places in no known entry at all: src/features/x/core/x-check-end.ts:70, src/features/x/core/x-check-end.ts:76 -->
+### P12-4 `uploadedBatch` allows a missing token
+- Kind: removal
+- What / which older thing it serves: A branch for a batch with no X API token, which no caller can pass. No link to an older version found; it is dead code.
+- Places: `src/features/x/core/x-check-end.ts:70` (parameter type `Batch`), `:76` (`if (token === null) return;`)
+- Proof: Its only two callers hold an `OpenBatch`, whose token is a string: `x-check-batch.ts:57` and `x-check-step.ts:107` (`steppedBatch` returns at its own `token === null` before it makes that batch). With the parameter typed `OpenBatch` the line goes. The same test in `cancelledQuietly` (`x-check-end.ts:21`) and `endedBatch` (`:53`) stays: a job past its 40 hours is ended also after the token was removed (`x-check-step.ts`, `failedBatchJob(batch, jobId, "timed-out")` runs before the token test).
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, R2-T27-1, R2-T30-6, R2-T30-5; places not in those: vite.web.config.ts:1-2, vite.web.config.ts:3; places in no known entry at all: vite.web.config.ts:1, vite.web.config.ts:3 -->
+### P19-16 The privacy rule for the removed design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype` was deleted from the repository. Its two private paths are still ignored, denied by the dev server, tested and named in the agent rules.
+- Places: `test/dev-server-files.test.ts:18`; `vite.web.config.ts:21-22`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:88` (the first half of the sentence; "all fetched content stays out of git" stays)
+- Proof: `design/` holds only `system/`; the last files of the prototype went with d320395e. No script or tool writes or reads `design/prototype`. The lines protect only untracked copies that a checkout of an older commit left behind.
+- Needs a step first: delete `design/prototype/` in every checkout of the owner (it holds his real saves), or move it out of the repository. Without the ignore lines a `git add` would publish it.
+
+<!-- nearest known entries: T27-10, T31-22, T31-10, T31-12; places not in those: none; places in no known entry at all: none -->
+### P33-1 Impeccable waiver for a blockquote rule that moved away
+- Kind: removal
+- What / which older thing it serves: the `side-tab` entry of `ignoreValues` silences a design finding on "the .md blockquote rule" in `design/system/components.css`. That rule belonged to the stylesheet of an earlier look.
+- Places: `.impeccable/config.json`, `detector.ignoreValues[0]` (rule `side-tab`, createdAt 2026-11-04)
+- Proof: `design/system/components.css` holds no blockquote rule and no `border-left` or `border-inline-start`. Commit 5218ebc4 (#1140, the six Styles) took the rule out. Today's rule is `web/src/reader/post-text.css:70`, which only pads and enlarges, and the entry does not cover that file. So the entry can only hide a future real finding. The second entry (`cream-palette`) is about the Sepia Theme of today and stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, R2-T30-5, R3-T25-2, R2-T30-4; places not in those: AGENTS.md:1-2, AGENTS.md:3; places in no known entry at all: AGENTS.md:1, AGENTS.md:3 -->
+### P34-9 Rules about the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: Two rules protect the data files of `design/prototype`, the page drawings that came before the web app.
+- Places: `AGENTS.md:56` ("and its `live` mode never edits the prototype's data files"), `AGENTS.md:88` (first sentence, its half about the prototype). Same leftover: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `docs/architecture/development-environment.md:65`.
+- Proof: `git ls-files design/prototype` is empty; commit d320395e (#1160) "delete the tracked files of the old design prototype". Nothing in the repository reads or writes the folder. The rule that fetched content stays out of git stays.
+- Needs a step first: the owner deletes `design/prototype/` from his checkouts, or moves it out. Until then the ignore lines keep his real saves out of a public repository, so they go last.
+
+<!-- nearest known entries: T27-1, R2-T30-5, R2-T30-4, R3-T25-2; places not in those: test/dev-server-files.test.ts:1-2, test/dev-server-files.test.ts:3; places in no known entry at all: test/dev-server-files.test.ts:1, test/dev-server-files.test.ts:3 -->
+### P36-5 Dev server rules for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype`, the design mock-up that d320395e (#1160) deleted as "the tracked files of the old design prototype". Its untracked data files were the owner's real saves.
+- Places: `vite.web.config.ts:21-22` (`PRIVATE_FILES`); `test/dev-server-files.test.ts:18`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"); `AGENTS.md:88` (first sentence; keep "all fetched content stay out of git"); `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: No file under `design/prototype` is tracked, and no script, build or tool reads or writes one. The remaining mentions are only these rules, the test for one of them, and the docs. The other entries of `PRIVATE_FILES` cover files that today's build or the owner uses and stay.
+- Needs a step first: On the development machine, delete or move `design/prototype/` with `data.json` and `img/` in every checkout. Otherwise, without the rules, the dev server serves these private saves, Git offers them for a commit in the public repository, and the image build copies them into its context.
+
+<!-- nearest known entries: T27-11, T08-5, T19-10, T21-5; places not in those: docs/architecture/development-environment.md:74; places in no known entry at all: docs/architecture/development-environment.md:74 -->
+### U6-46 The Amp pre-setup script
+- Kind: removal
+- What / which older thing it serves: A script once stored in the Amp project settings.
+- Places: `docs/architecture/development-environment.md:74`, the reason "because the one stored there overwrote…". "Leave it empty" can stay.
+- Proof: The sentence is in the past tense and no file of the repository depends on it.
+- Needs a step first: check that the setting is empty.
+

@@ -1,0 +1,205 @@
+# S13: Export, Daily copy, library changes
+
+### S13-1 The Daily copy's layout hash and "database is of this build" checks
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` stores a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. It differs from the running build only when another build wrote the row, so its effect is "an update brings a new copy at once" and "another build does not finish this copy". `DATABASE_IS_OF_THIS_BUILD` is false only when a newer build migrated the database while this (older) build still runs, which is deploy overlap or a rollback.
+- Places:
+  - `src/features/backup/core/daily-copy-rules.ts:4` (journal import, its only user), `:6` (`digestOf` import), `:10` (import), `:12` `NEWEST_MIGRATION`, `:14` `DATABASE_IS_OF_THIS_BUILD`, `:16-18` `currentLayout`, `:35` the `copyLayout =` half of `copyIsCurrent`
+  - `src/features/backup/core/export-format.ts:137-141` `buildLayout`
+  - `src/features/backup/core/daily-copy.ts:24` (import), `:69`, `:73`, `:75`, `:80-81` (the `layout` argument and both conditions), `:89`
+  - `src/features/backup/core/copy-upload.ts:10`, `:48` (only the last `and` of the precondition)
+  - `src/core/export-runs/export-state.ts:43`, `:70-75` (`layout` of `openedCopy`), `:112-117` `copiesNoLongerCurrent` (keep its meaning, see below)
+  - `src/core/schema/export-tables.ts:22` (CHECK), `:44` (`copy_layout`); `migrations/0001_daily_copy.sql:3-4` and the snapshot
+  - `src/features/backup/core/daily-copy-status.ts:44` (reads only the empty mark)
+  - Tests: `test/daily-copy.test.ts:9`, `:36-46`, `:85` (title), `:97-99`, `:276-277`; `test/daily-copy-races.test.ts:114`, `:187-203`, `:205-218`, `:228`
+  - Docs: `docs/architecture/export-backup-and-restore.md:26`, `docs/architecture/module-rules.md:54` (last clause), `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once.")
+- Proof: `rg copyLayout|currentLayout|DATABASE_IS_OF_THIS_BUILD` shows one writer of a hash (`openedCopy`), one writer of `''` (`copiesNoLongerCurrent`, at the start of a Restore), and the three readers above. Within one build and one database the hash is constant. Both tests that cover the refusals must fake another build by writing `'of the next build'` or a `9999_next.sql` row. Brought in by 51d299ff (2026-12-29, #1432), whose message gives the reason: "at once when the newest migration or the exported columns differ".
+- Must keep working: the empty mark is current behaviour. A Restore replaces the library, so the older copies must not count as today's copy or as the last good one (`daily-copy-status.ts:44`, `daily-copy.ts:75`). Keep one plain mark for that, such as a boolean set at the start of a Restore. Keep `inBucket` in `copyIsCurrent`: the owner can change the bucket while a copy runs. Keep the failure `replaced` and `<> 'replaced'` for that case. Keep `NEWEST_APPLIED` and `migrationRead`, which the manifest and Restore use to refuse a zip of another migration.
+- What he loses: after a later update with a new migration, the good copies in the bucket are of the old build, and the next one comes only when the last is a day old. Until then no copy fits the new build. In the overlap on Cloudflare an old isolate could also mark a copy of the wrong columns as good. Instead he updates, and starts an Export by hand if he wants one that day.
+- Needs a step first: the column change belongs in the new baseline. Convert `copy_layout = ''` to the new mark in his databases. Read-only check: `select id, copy_state, copy_layout = '' from exports where copy_url is not null`.
+- Confidence: high that it serves only another build; the choice is his.
+
+### S13-2 `|exports\.` in the pattern for "one live Export"
+- Kind: removal
+- What / which older thing it serves: a second spelling of the SQLite error that no index of this schema, or of any earlier one, produces. A dead fallback.
+- Places: `src/features/backup/core/export-start.ts:10` `ONE_LIVE_EXPORT`
+- Proof: `exports_one_live` is an index on an expression in today's schema (`migrations/0001_daily_copy.sql:5`), in the baseline before it (`0000_library.sql:195`, `(1)`) and in its first version (706087d0, 2026-11-15, #396, `((1))`). A throwaway `node:sqlite` run gave `UNIQUE constraint failed: index 'exports_one_live'` for both `("copy_url" is null)` and `(1)`. `exports.<column>` appears only for a unique column, and the only one is the `id`, which `openedRun` never sets. `test/daily-copy-races.test.ts:249-251` asserts the index form.
+- Must keep working: a second Start answers 409 (`{ kind: "running" }`). `/UNIQUE constraint failed: index 'exports_one_live'/u` does that.
+- Needs a step first: none
+- Confidence: high for SQLite in Node. D1 was not run; it uses the same SQLite message, and one run of the Worker test of the second Start would settle it.
+
+### S13-3 Files whose key the file store cannot hold
+- Kind: removal
+- What / which older thing it serves: rows that a Restore of an earlier format brought in with a file name too long for the file store. The Export leaves such a file out in silence.
+- Places:
+  - `src/features/backup/core/export-items.ts:199` (`file === null || parseFileKey(key) === null` gives `left-out`)
+  - `src/features/item-note/core/item-files.ts:4-5` (imports used only for this), `:102-104` `unstorable` and `textKey`, `:111` (`|| unstorable(key, "image")`)
+- Proof: file keys come from `src/core/jobs/job-rows.ts:35-36` and `src/features/item/core/made-picture.ts:72-73` only. With the largest ids they are 53 characters long, and both `itemFileOf` and `parseFileKey` accept them (run in Node). A key that `isRestorableFile` takes and `parseFileKey` refuses needs a name over the length limit, for example 300 zeros. Restore today counts such a name as missing (`restore-file-window.ts:44`) and `namedFilesMissing` clears it from the row (`restore-files.ts:89`), and an Export cannot run beside a Restore. So no stored row holds one after a Restore ends. Added by 7091034e (2026-12-14, #1048): "A stored post text or image whose key the file store cannot hold is left out ... A format 1 zip ends ready".
+- Must keep working: `left-out` for a file over its byte limit (`export-items.ts:205-207`) stays, see below. `missing` for a file of another Item stays. The refusal of such a key in Restore (`restore-file-window.ts`, `test/restore-altered-zip.test.ts:60`) stays: it is a check of hostile input. After the removal a bad key ends the slice as a missing file, and the Export ends as `gave-up`. `itemFileOf` still has to give the kind and the Item, so its null case becomes `missingFile`.
+- Needs a step first: check that his libraries hold none. Read-only: `select id, post_text_key from items where length(post_text_key) > 200; select id, file_key from media where length(file_key) > 200`.
+- Confidence: high
+
+### S13-4 Reading a table from "no lower bound"
+- Kind: removal
+- What / which older thing it serves: rows with an id of 0 or less, "such as a stored image a format 1 Restore brought back with media id 0".
+- Places:
+  - `src/features/backup/core/export-pages.ts:127` (`after === null ? sql\`\` : ...`), `:104` (`after: number | null`), `:138` (`${after ?? from}`, whose null case no caller reaches: `export-change-records.ts:26` always passes a number), `:216` (`after: null`)
+  - `src/features/backup/core/export-slice.ts:49-53` and `:234` `resumedCursor`, which turns the stored 0 back into null
+  - `test/record-lines.test.ts:50` (passes `after: null`)
+- Proof: 7091034e (2026-12-14, #1048): "Each record table's first page now starts with no lower bound, so the ordinary records ... keep a row whose id is 0 or less". `git log -S resumedCursor` names the same commit. Today ids come from AUTOINCREMENT or from SQLite's own rowids, which start at 1. Restore refuses an id below 1 (581dbaf8, 2026-12-26, #1317; `test/restore-row-rules.test.ts:186`; "No build gives an Item such an id", `export-backup-and-restore.md:39`).
+- Must keep working: a cursor of null (or 0) also means "at the start of a table", which is when `readAhead` (`export-slice.ts:78`) reads the first pages of 12 tables in one call. Test `cursor === 0` there instead, or a slice that resumes at the start of a table costs more calls. The Restore check for ids below 1 stays.
+- Needs a step first: check that no exported table holds a rowid below 1, for example `select count(*) from media where id < 1`, and the same with `rowid` for the other tables of `BACKUP_TABLES`.
+- Confidence: high for the unbounded read, medium for the gain, because null stays a natural value for "no page read yet" inside one slice.
+
+### S13-5 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress that 0bc2eac0 removed (2026-12-30, #1440). The column is always null and stays only because dropping it needs a rebuild of `items`.
+- Places:
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut`)
+  - `src/core/schema/item-tables.ts:19-20`, `:30-33` `readingProgressColumn`, `:54`, `:64-67` CHECK `items_read_at_end_check`
+  - `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `opened` stays)
+  - `tools/checks/writes/derived-rows.ts:320`
+  - `test/restore-row-rules.test.ts:28-29`, `test/one-digest-migration.test.ts:22`
+  - `migrations/0000_library.sql:48`, `:55`, `migrations/0002_one_digest.sql:210-212`, the snapshot
+  - `docs/architecture/database-and-search.md:38`, the item "Never rebuild `items`"
+- Proof: `rg readingProgress|reading_progress` finds no read and no write in `src` or `web/src` outside the schema, the exclusion list and the trigger list. The tests say "no code writes the column and no Export holds it".
+- Must keep working: `items.opened`. A row of an Export has no such field, so the zip does not change.
+- Needs a step first: part of the new baseline. His databases need the copy into the new schema, because SQLite cannot drop a column that a table CHECK names. Read-only check: `select count(*) from items where reading_progress is not null` gives 0.
+- Confidence: high
+
+### S13-6 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of saved Reddit threads, which no build stores since 71e9f1fc (2026-12-30, #1441).
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `migrations/0000_library.sql:744` (CHECK `thread_comments_source_check`) and the snapshot; `test/restore-row-rules.test.ts:40` (the row leaves out `reddit`, unlike `:39` for `threads`); `docs/architecture/database-and-search.md:38`, "the CHECK of `thread_comments` still names Reddit"
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and `threads` has the narrow CHECK. `migrations/0002_one_digest.sql` deletes the Reddit rows. The doc calls it a leftover of the rule against rebuilds.
+- Must keep working: Restore refuses a zip row with the source `reddit`.
+- Needs a step first: part of the new baseline. Read-only check: `select count(*) from thread_comments where source <> 'x'` gives 0.
+- Confidence: high
+
+### S13-7 The `source` column of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: the column told Reddit rows from X rows (4a79c3ab, 2026-11-21, #685). Since 71e9f1fc (2026-12-30, #1441) its only value is `x`.
+- Places:
+  - `src/features/backup/core/backup-tables.ts:36` (`threads`), `:41` (`thread_comments`)
+  - `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63` (columns, composite foreign keys, CHECKs)
+  - `src/core/schema/item-tables.ts:72` unique index `items_id_source`, needed only as the target of those two foreign keys (`id` alone is the primary key); `migrations/0000_library.sql:59`
+  - `src/core/contract/item-contract.ts:14-16` `THREAD_SOURCES`, `ThreadSource`
+  - `src/features/item/core/thread-store.ts:45`, `:52`, `:62`, `:90`, `:108` (`Owner.source`)
+  - Filters that are always true: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`
+  - `test/table-rows.ts:52`, `:58`, `test/restore-row-rules.test.ts:39-40`
+- Proof: `rg` finds no reader that tells two values apart. The Reader takes the source from the Item.
+- Must keep working: what the pair still does is refuse a thread on an Item that is not from X, also for a row of an altered zip. If the columns go, use a plain foreign key on `item_id`. The writers reach `threadWrites` only with a parsed X thread.
+- Needs a step first: part of the new baseline; an Export of today does not fit a build without the columns.
+- Confidence: medium. The owner's answer to "is the database rule that a thread belongs to an X Item wanted for its own sake?" settles it.
+
+### S13-8 A database or manifest with no migration
+- Kind: removal
+- What / which older thing it serves: nothing; a dead second path.
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`string | null`), `:200` (`?? null`); `src/features/backup/core/restore-check.ts:24` (`.nullable()`), `:39`, `:52` (`migration === null ||`); `src/features/backup/core/restore-check-unit.ts:22`, `:28`, `:49`, `:74`, `:98`; `src/features/backup/core/restore-job.ts:34`, `:54`, `:58`; `test/zip-fixtures.ts:26`
+- Proof: both targets apply the migrations before the first request, job or tick (`src/targets/node/database.ts` `applyMigrations`, `src/targets/worker/migrate.ts` `migrate`) and write each name in the same transaction. So `max(name)` is never null and no Export writes null.
+- Must keep working: a zip of another migration is refused as `other-release`. A manifest with null or without the field is then refused as `format` by the schema.
+- Needs a step first: none
+- Confidence: medium. The null is also what the type of an aggregate and of a first row allows, so the gain is small. The code must still fail loudly on an empty ledger.
+
+### S13-9 A finished Export without stored pieces or an end time
+- Kind: removal
+- What / which older thing it serves: nothing that can be shown; two second paths that no state of today's build reaches.
+- Places:
+  - `src/features/backup/core/export-zip.ts:61`, `:65` (`storedZip` answers null when `generations` is empty), `src/features/backup/core/export-run.ts:119` (`stored === null ? null`), `src/features/backup/core/copy-upload.ts:25` (`zip === null ||`)
+  - `src/features/backup/core/daily-copy-status.ts:56` (`good.finishedAt ?? good.createdAt`)
+- Proof: a run becomes `ready` only through `exportAdvanced` with `tailBytes` (`export-state.ts:95`), in the checkpoint of a slice whose tally always gained one generation (`export-job.ts:79-83`). The same write sets `finishedAt`, and a copy becomes `good` only from `ready` (`copyStored` behind the precondition in `copy-upload.ts:48`). Nothing sets `finishedAt` back to null. `git log -S"generations.at(-1)"` leads to the first Export (706087d0, #396), so no older form explains it.
+- Must keep working: 404 for a download of an Export that is not `ready` or does not exist (`export-run.ts:115`).
+- Needs a step first: none
+- Confidence: medium. They are partly there for the types (`at(-1)`, a nullable column); a throw would replace them.
+
+### S13-10 The guide's way back for zips from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: Exports made before 71e9f1fc (2026-12-30, #1441).
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac0...`" up to and including "deploy that commit as a new Worker, restore, and deploy the new release to the same Worker."
+- Proof: `git log -S"The last build that restores"` gives 71e9f1fc. The commit id appears nowhere else in the tree. With one new baseline the described update cannot convert such a library any more.
+- Must keep working: the rest of the paragraph. A copy restores only on a build with the same database, and a new Instance gets the four values only after the Restore.
+- Needs a step first: he takes a fresh Export with the current build and restores it once, and then throws away zips and bucket copies from before 30 December 2026. Read-only check: the `migration` field in `threadsift.json` of each zip he keeps.
+- Confidence: high
+
+### S13-11 The rules for writing and surviving a later migration
+- Kind: removal, my choice
+- What / which older thing it serves: they serve no build of today. They tell an agent how a migration treats a Restore or an Export that the previous build left open, and how a library moves on by "restore with the old build, then update".
+- Places: `docs/architecture/export-backup-and-restore.md:38` (whole item) and `:36` (the sentence "The build that made it still restores it, and an update then converts that library"); `docs/architecture/database-and-search.md:34` ("Open a migration with the first four statements of `0008_highlight_note.sql`"). The statements themselves are in `migrations/0002_one_digest.sql`, `0004_waiting_links.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`; the tests in `test/migration-fixtures.ts:68-72`.
+- Proof: with a single baseline on an empty database there is no open Restore, Export or job, so each of these statements touches no row. The file that the rule names as the model goes with the chain.
+- Must keep working: the migration runner; the first sentence of `:36` (a zip of another migration or layout is refused); the `guards` table and `guards_restore`, which running code uses through `src/core/kernel/guards.ts`.
+- What he loses: the recipe for the next migration on his own data. Without it he finishes or cancels a Restore and an Export before he updates.
+- Needs a step first: finish or cancel any Restore, and let no Export run, before he moves to the new baseline. Read-only: `select state, wrote from restores order by id desc limit 1; select state, copy_state from exports where state in ('running', 'ready')`.
+- Confidence: high for the statements, his choice for the rule.
+
+### S13-12 Test of the step from migration 0000 to 0001
+- Kind: removal
+- What / which older thing it serves: a database that holds an Export from before the Daily copy.
+- Places: `test/daily-copy-races.test.ts:221-259`, "adds the copy to a database that holds an Export and its jobs, and lets one Export of each kind live": the two `apply(...)` calls of single migrations and the assertion that the old Export got null copy columns. `migrations/0001_daily_copy.sql` goes with the chain.
+- Proof: the test runs `0000_library.sql`, inserts an Export and a job, and runs `0001_daily_copy.sql`. 51d299ff (2026-12-29, #1432) added both.
+- Must keep working: the second half tests current rules of the schema, one live run of each kind and `exports_copy_check`. Keep it on the new baseline.
+- Needs a step first: none beyond the new baseline
+- Confidence: high
+
+## Looked old but stays
+- `EXPORT_FORMAT` and `format: z.literal(4)` (`export-format.ts:15`, `:36`): only refuses a mismatch and starts no conversion.
+- `tableOfOtherBuild`, and `columns` and `optional` in the manifest (`export-format.ts:27-31`, `:149-159`): refuse a zip whose fields differ, which would otherwise restore wrongly.
+- `optional` fields `open_work`, `pending_page`, `pending_page_address`: written today for an Item with open work or a captured page, and left out otherwise.
+- `copiesNoLongerCurrent` and `copyLayout <> ''`: a Restore on a running Instance makes the older copies hold another library (see S13-1).
+- The failure `replaced`: a new Export replaces a ready one, and a changed bucket ends a running copy.
+- The other `EXPORT_FAILURES`: each has a writer today (Stop, a removed X post, a busy library, a bucket that refuses, a zip over the Restore limits).
+- `record-refused` and `ExportRecordRefused` (`export-record-line.ts`): a captured page with much escaped text, long links and an inline post text can pass the 8 MB of one line. The other two throws share that path and guard the only copy of the page.
+- `refusedRecords`, `refusedItems` and `withRefused`: GitHub's description is stored without a limit and Restore has one, and a Cloudflare row limit differs from a container's.
+- `left-out` for a file over its byte limit (`export-items.ts:205-207`): Restore treats such a file as missing; no writer limit for a post text file was proven, so it is not reported.
+- `streamPosition` throwing on an unknown stream (`export-slice.ts:55-63`): a plain refusal of a broken cursor. The empty string is the start value of each run.
+- The states `removing` and `expired`, and `expiredKeys` (`export-removal.ts`): a crash between the steps, and a slice that writes late after a pause.
+- The deletion of `open` copies that ended, for 24 hours (`daily-copy.ts:40`): a bucket can store an upload after its DELETE.
+- The HEAD before the PUT (`copy-bucket.ts`): a second try after a lost answer, and a refused key shown as 403.
+- `finished_at` and `created_at` of `exports`: the 24 hour limit, the retry after an hour and the name of the zip.
+- Index `exports_state`: used by the triggers' `state = 'running'` check on every write and by the cleanup.
+- Index `library_changes_table_seq`: used by `changedRows` and `filesStage`.
+- `ITEM_RECORD_SOURCES` for `pending_pages` and `jobs` (`library-changes.ts`): an Item's open work can change while an Export runs.
+- `libraryChangeTriggers` and `tools/checks/library-change-triggers.ts`: write the triggers of any new exported table and keep the schema and the list equal in a test.
+- `thread_comments.score`, `depth`, `parent_id`, `eligible`, `by_author`, `kept`, and the kind `more`: X replies use them today for ranking, nesting and "more replies".
+- `threads.reported`: the reply count that the Reader shows.
+- `items.community`: Reddit posts still have a subreddit, from oEmbed.
+- `items.generation`, `digest_marker`, `reason`, `fetch_result`, `x_note`: written by today's fetches and Digests.
+- `imports` and `bookmark_window`: the cursor and the window of the bookmark import that the bot runs today.
+- `supplied_digests`: a Digest sent with a Paste that is not published yet.
+- `waiting_links` left-out columns: a Restore must not open links by itself or name an agent token of another Instance.
+- `sequences` in the manifest: deleted ids must not be given out again after a Restore.
+- `crc32`, `zipStream`, `named-files.ts`: one current form only.
+- `ORDER BY rowid` in the `item_tags` triggers: the order of an Item's Tags is current behaviour.
+
+## Files
+- src/features/backup/core/backup-item-table.ts: read
+- src/features/backup/core/backup-table-types.ts: read
+- src/features/backup/core/backup-tables.ts: read
+- src/features/backup/core/copy-bucket.ts: read
+- src/features/backup/core/copy-upload.ts: read
+- src/features/backup/core/crc32.ts: read
+- src/features/backup/core/daily-copy-rules.ts: read
+- src/features/backup/core/daily-copy-status.ts: read
+- src/features/backup/core/daily-copy.ts: read
+- src/features/backup/core/export-change-files.ts: read
+- src/features/backup/core/export-change-records.ts: read
+- src/features/backup/core/export-change-slice.ts: read
+- src/features/backup/core/export-changes.ts: read
+- src/features/backup/core/export-checkpoint.ts: read
+- src/features/backup/core/export-cleanup.ts: read
+- src/features/backup/core/export-download.ts: read
+- src/features/backup/core/export-format.ts: read
+- src/features/backup/core/export-items.ts: read
+- src/features/backup/core/export-job.ts: read
+- src/features/backup/core/export-pages.ts: read
+- src/features/backup/core/export-record-files.ts: read
+- src/features/backup/core/export-record-line.ts: read
+- src/features/backup/core/export-records.ts: read
+- src/features/backup/core/export-refusal.ts: read
+- src/features/backup/core/export-refused-records.ts: read
+- src/features/backup/core/export-run.ts: read
+- src/features/backup/core/export-slice.ts: read
+- src/features/backup/core/export-start.ts: read
+- src/features/backup/core/export-zip.ts: read
+- src/features/backup/core/library-change-triggers.ts: read
+- src/features/backup/core/library-changes.ts: read
+- src/features/backup/core/named-files.ts: read

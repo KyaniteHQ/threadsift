@@ -1,0 +1,122 @@
+# Y19
+
+### Y19-1 The build comparison in `copy_layout`
+- Kind: removal
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, the Export format and the exported columns. The hash makes an update start a new Daily copy at once, and ends a copy that another build started.
+- Places: `src/features/backup/core/daily-copy-rules.ts:16` `currentLayout`, `:35` (the `copyLayout = currentLayout` half of `copyIsCurrent`); `src/features/backup/core/daily-copy.ts:75` (`copyLayout = layout`); `src/features/backup/core/export-format.ts` `buildLayout`; `src/core/schema/export-tables.ts:44`; docs/architecture/export-backup-and-restore.md:26. In this share: `test/daily-copy-races.test.ts:187-203` ("is not finished by another build than the one that started it"). Also `test/daily-copy.test.ts:97` ('of the build before').
+- Proof: inside one build the hash is a constant, so the comparison can only tell two values apart: the hash and `''`. Only `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112-117`) writes `''`, when a Restore starts. Commit 51d299ff gives the reason: a copy starts "at once when the newest migration or the exported columns differ", because a Restore refuses a zip of another build.
+- Keep: the mark "this copy is of the library before a Restore". `daily-copy-status.ts:44` (no such copy as the last good one) and `dueCondition` (a new copy at once after a Restore) need it. A plain flag can hold it; `exports_copy_check` then changes with the column. Keep the `inBucket` half of `copyIsCurrent` too: the operator can change the bucket while a copy runs. `test/daily-copy-races.test.ts:114` uses `''` only to make a copy due and needs the new form of the mark.
+- What he loses: after an update that changes the schema, the next copy waits for its normal time, up to a day. Until then the newest copy in the bucket is one that only the previous build restores.
+- Needs a step first: schema change, so do it with the baseline. Let no Daily copy run during that update.
+
+### Y19-2 `DATABASE_IS_OF_THIS_BUILD`: a build older than its database
+- Kind: removal
+- What / which older thing it serves: a Daily copy neither starts nor counts as good when the newest applied migration is not the newest one of the running build. That happens only when an old build still runs beside a new one, or after a rollback.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`); `daily-copy.ts:73`; `copy-upload.ts:48`. In this share: `test/daily-copy-races.test.ts:205-218` ("by a build that is older than the database", which inserts `9999_next.sql`). Also `test/daily-copy.test.ts:36-46` (the journal test).
+- Proof: each target applies the migrations of its own build before it runs a job or a tick (docs/architecture/decisions-and-evidence.md:104). So with one build the two names are always equal and the condition is always true. In `copy-upload.ts:48` the rest of the precondition (state `ready`, `copy_state` `open`, same `updated_at`) stays: a removed X post or the start of a Restore can overtake an upload.
+- What would fail in the overlap: an old process could mark a copy as good, or start one, on a database that the new build already migrated. The owner stops the old Instance before he starts the new one.
+- `NEWEST_MIGRATION` has no other user once Y19-1 goes too. `NEWEST_APPLIED` stays, because the Export manifest and the refusal in Restore read it.
+- Needs a step first: none
+
+### Y19-3 Test that adds the Daily copy to an older database
+- Kind: removal
+- What / which older thing it serves: it applies `0000_library.sql`, inserts an Export and a job of that form, then applies `0001_daily_copy.sql` and checks that the old rows survive.
+- Places: `test/daily-copy-races.test.ts:221-247`, with the imports of `readFileSync`, `join` and `DatabaseSync` (`:2-4`) if nothing else uses them.
+- Proof: it proves only the step from the schema before the Daily copy. After the single baseline the two files do not exist.
+- Keep: lines 248-258 check current rules (`exports_one_live` allows one live run of each kind, `exports_copy_check` refuses a half-filled copy). No other test names these two rules. Move them to a database made from the baseline.
+- Needs a step first: none for the test itself; it goes together with the chain of migrations.
+
+### Y19-4 `languageColumn`: a CHECK hidden in a column type
+- Kind: removal
+- What / which older thing it serves: the `customType` carries `constraint ai_settings_language_check check (...)` inside the type name, only because migration 0002 added the column to an existing table.
+- Places: `src/core/schema/ai-settings-tables.ts:46-48` and `:55`, `customType` in the import at `:2`; `migrations/0002_one_digest.sql:93`. The same form outside this share: `export-tables.ts:20`, `digest-tables.ts:17`, `item-tables.ts:22` and `:30`, `job-tables.ts:30`.
+- Proof: `ALTER TABLE ... ADD` takes a column constraint but no table constraint, and D1 refuses `ADD CONSTRAINT` (docs/architecture/database-and-search.md:39). The column came with 71e9f1fc as such an `ADD`. In a baseline the table is created whole, so a normal `text("language")` with a `check()` in the table's list, like the two beside it, gives the same rule. The rule itself stays.
+- Needs a step first: the one baseline, and a move of his databases to it.
+
+### Y19-5 The default of `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: `DEFAULT 'en'` filled the row that older databases already had when 0002 added the `NOT NULL` column.
+- Places: `src/core/schema/ai-settings-tables.ts:55` `.default(DEFAULT_READING_LANGUAGE)` and the import at `:11`; `migrations/0002_one_digest.sql:93`; the seed `migrations/0000_library.sql:1612`, which names only `id` and `revision`; `test/restore-worker-fixtures.ts:26`, which copies that seed.
+- Proof: the table has one row, which the migration inserts. The app only updates it (`languageSet`, `src/features/ai/core/ai-settings-revision.ts:37-41`). The default has an effect today only because the seed was written before the column existed. A baseline seed that names `language` leaves it without a user. The constant `DEFAULT_READING_LANGUAGE` stays, because `src/core/compose/bot-kinds.ts:16` uses it.
+- Needs a step first: in the same change, let the seed of the baseline and the fixture insert `'en'`. Without that a new Instance fails on `NOT NULL`.
+
+### Y19-6 `buttonClass` of the retry regions
+- Kind: removal
+- What / which older thing it serves: a parameter for the full-width retry button (`btn btn-block`) of the look before the six Styles.
+- Places: `web/src/frame/RetryRegions.tsx:7`, `:12`, `:16`, `:23`, `:35`, `:44`, `:65`, `:75`; callers `web/src/reader/ReaderNotices.tsx:31` and `:37`, `web/src/reader/ReaderUnread.tsx:22`.
+- Proof: before 5218ebc4, `web/src/ReaderContent.tsx:58` and `:64` passed `btn btn-block`. Since that commit every caller passes `"btn"`, which is also the default, or nothing. The class can be fixed in `RetryButton`.
+- Needs a step first: none
+
+### Y19-7 A saved X check whose Digest cannot be read
+- Kind: unsure
+- What / which older thing it serves: `readSuppliedDigest` answers null for a stored Digest that no longer fits `SuppliedDigestSchema`, and the check then goes on as if the caller had sent no Digest.
+- Places: `src/core/digest-state/supplied-digest.ts:26-28`; its only caller `src/core/x-verifications/x-verification-read.ts:43`. The sibling path in the same function is `kind: "unreadable"` (`:27`, `:34-48`), which `src/features/x/core/x-verify-job.ts:59` and `x-verify-publish.ts:35` handle.
+- Proof so far: the only writer found is `src/features/x/core/x-intake-answer.ts:84`, which stores `JSON.stringify` of a Digest that was already parsed. `x_verifications` is not in the Export (`test/backup-tables.test.ts:60`, "work-in-flight"), so a Restore brings none. So with one build only a damaged row reaches null; a row of a build with other limits is the realistic case. Not established: whether the owner wants a damaged row to end this way. A strict parse would throw, and the job would end through its normal attempts.
+- Needs a step first: let all open X checks (`jobs` of kind `x_verify`) end before the update.
+
+### Y19-8 `json_valid` in `readsItem`
+- Kind: unsure
+- What / which older thing it serves: a second path for an AI task whose `context` is not JSON.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31` (`case when json_valid(...) then ... else 0 end`).
+- Proof so far: the writers I followed store `JSON.stringify(context)` (`src/features/ai/core/bot-task-kind.ts:34`) or null (`ai-tasks.ts:62`, `bot-verify-task.ts:20`, and the null that `moved` sets at the end of a task). `json_tree(null)` has no rows, so null needs no guard. I found no link to an older form. It may be plain defence: without it one damaged row would make the withdrawal of an Item fail.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/daily-copy.ts:71` `failure <> 'replaced'`: after Y19-1 a copy still ends as `replaced` when the operator changes or removes the bucket while it runs; with the old values back, the next copy starts at once.
+- `src/features/backup/core/restore-start.ts` `superseded`, `not-resumable`, `incomplete-upload`: a second tab, a newer upload and a paused Restore reach them today.
+- `src/features/backup/core/restore-undo.ts:16` `rebuiltInto`: `search_parts` is not in the zip but is filled by a Restore, so Cancel has to empty it.
+- `test/restore-finish.test.ts:87` "its old Digests start no Tidying": "old" means the restored Digests; without the mark each Restore would start a paid Tidying.
+- `test/restore-finish.test.ts:91` `gave-up` and `interrupted`: an Export catches open jobs today, and a Restore must not repeat them by itself.
+- `test/item-file-places.test.ts` `old-a.png`, `old-b.png`: files that no Item uses any more, not an older form.
+- `src/features/ai/core/bot-provider.ts:26` `except: "fetch"`: X links still go to Grok Bot after the owner picks another Provider.
+- `src/features/ai/core/bot-provider.ts:39` `unreadyAsSave` with `refused`: a second check of the saved webhook address; it rejects an address and recognises no old form.
+- `src/core/digest-state/supplied-digest.ts:94` `keptComments = []`: an optional field of the API for agents; a caller leaves it out for a page or a post without comments.
+- `src/core/jobs/job-outcome.ts:69` `misfit`: repeats `jobs_subject_check` in code to narrow the type, and throws instead of repairing.
+- `web/src/frame/FilterGroups.tsx:20` `key: null`: the "any source" choice in `web/src/frame/Filters.tsx:38`.
+- `web/src/frame/page-parts.css:37` `.acts > button:not(.btn)`: the help button beside "Create token" (`web/src/bot-setup/BotSetupToken.tsx:47`).
+- `web/src/grok-bot/grok-bot-text.ts` `RESULT_TEXT`, `KEY_STATES`: every key is a value of today's `GROK_BOT_RESULTS` or sealed-credential states.
+- `web/src/base/setting-exceptions.ts:51` `refused`: the state of a bot that reported a release it would not install.
+- `vitest.worker.config.ts:12` `.cloudflare/output/v1/`: the output folder of Cloudflare's own tool, not a version of Threadsift.
+- `PRODUCT.md:3` `impeccable:product-schema 1`: a mark of the design tool whose folder `.impeccable` is in the repository.
+
+## Files
+All under `~/.cache/threadsift-compat/src/`.
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-provider.ts: read
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-state.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/RetryRegions.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiNotes.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/blur-on-escape.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/setting-save.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/notes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-start.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/delete-text.ts: read
+- ~/.cache/threadsift-compat/src/test/database-connection.ts: read
+- ~/.cache/threadsift-compat/src/test/item-file-places.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterGroups.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/list-counts.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsSection.tsx: read
+- ~/.cache/threadsift-compat/src/test/save-again.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-text.ts: read
+- ~/.cache/threadsift-compat/src/test/daily-copy-races.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-limits.test.ts: read
+- ~/.cache/threadsift-compat/src/PRODUCT.md: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/supplied-digest.ts: read
+- ~/.cache/threadsift-compat/src/test/x-thread-refusals.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-outcome.ts: read
+- ~/.cache/threadsift-compat/src/test/note-hostile-text.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-key-activation.ts: read
+- ~/.cache/threadsift-compat/src/test-worker/instance.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-credential.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-opened.ts: read
+- ~/.cache/threadsift-compat/src/vitest.worker.config.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/page-parts.css: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/use-highlights-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-undo.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/setting-exceptions.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-quote-block.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/topic-list.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/XCheckPanel.tsx: read
+- ~/.cache/threadsift-compat/src/test/restore-finish.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-media-only.json: read
+- ~/.cache/threadsift-compat/src/src/core/schema/ai-settings-tables.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/security-model.md: read

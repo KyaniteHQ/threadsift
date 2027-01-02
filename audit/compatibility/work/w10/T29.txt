@@ -1,0 +1,18 @@
+## Kept
+(none)
+
+## Changes kept
+(none)
+
+## Tidying only
+(none)
+
+## Wrong
+(none)
+
+## Changes dropped
+(none)
+
+## Covered
+R9-T29-1 (verdict in the input file is already "stays", so the task excludes it from judging; not re-checked, not counted). The input file has no other entries and no CHANGE.
+

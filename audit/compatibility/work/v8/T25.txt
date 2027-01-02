@@ -1,0 +1,28 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Q1-9 -> R5-T25-3 (stays: the dates are real metadata of the post; the Export line brings no new fact)
+- Q1-16 -> R1-T25-3 (the whole column goes, after R1-T25-2)
+- Q1-18 -> R6-T25-1 (stays)
+- Q2-16 -> R1-T25-3
+- Q4-12 -> R1-T25-2 with its changes in v3 and k6 (the status, also in `verify-model.ts:42`), R5-T10-13 (the three reasons of Save)
+- Q4-14 -> R5-T25-10
+- Q4-23 -> R2-T25-1 (stays: `coverTextOf` at `src/core/contract/cover-text.ts:24-31` reads `excerpt` for `web/src/frame/ItemArt.tsx:60`; the finder's claim that the card reader is gone is wrong)
+- Q4-24 -> R2-T25-1 (stays: the same function reads `description`)
+- U1-12 -> T25-5 (the status) and the change to T25-6 in k6 (the reason of Save); `x-api-routes.ts:150` only passes the result on
+- U2-15 -> R3-T25-3
+- Y02-12 -> R3-T25-3
+- Y07-6 -> T29-8
+- Y11-7 -> T25-5 with its change in k6 (keeps the internal status for the usage log)
+- Y12-2 -> T25-3 with its change in k6 (the same separate field lists for the two requests)
+- Y21-4 -> R5-T25-101 (stays)
+- Y49-6 -> R1-T25-2 with its changes
+- Y54-7 -> R5-T25-108 (stays)
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T25-1 The optional last input of `sentAiTask`
+- Verdict: stays. Merged from: U2-37
+- Class C, tidying only. The one product call (`src/features/ai/core/bot-task-send.ts:102`) always passes `claim`, which is `undefined` for a verification (`src/features/ai/core/bot-verify-task.ts:26`). So `claim?: SQL` at `src/core/ai-tasks/ai-task-lifecycle.ts:96` would only become `claim: SQL | undefined`, and nothing goes away. The change to R1-T29-2 in `v5/T29.md` already left it out on purpose.

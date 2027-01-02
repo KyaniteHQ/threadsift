@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-13 -> T28-1 (the entry lists `extension/lib/access.ts:2,12-15,17-23,48,50-52`. WXT's development mode, which the find did not check, has no script in `extension/package.json`.)
+- Q11-16 -> T28-1 (the entry also has the store page and the check tool. It changes the expected text at `tools/extension-chrome-save.ts:92` and keeps `grantedCopy`, so the find's extra step is settled.)
+- Q11-17 -> T28-2 (same listener, same verdict "my choice". That `onStartup` also repairs his installed Extension is in the entry; its step checks this by hand.)
+- Q11-19 -> T28-5 (the entry makes both stored fields required and the token non-empty, which removes both `token !== ""` tests)
+- Q3-5 -> T28-1 (the doubt about the live check is settled there: the entry records that Chrome refuses the removal and that the check passes with line 92 changed)
+- U3-21 -> T28-1 (the manifest source sets neither key and no entrypoint is a content script; the entry needs no step first)
+- Y29-3 -> T28-9 (the entry lists every place named here, and also `tools/extension-store-error.ts`, `tools/extension-chrome-upload.ts` and `tools/extension-store-status.ts`; same step first)
+- Y30-4 -> T28-9 (same. `tools/extension-stores.ts:107-111` is only the returned object and does not change; `unusedChrome` is at `:98-102`, which the entry has.)
+- Y48-10 -> T28-13 for `extension/lib/save-request.ts:10` (stays, tidying only; no new fact) and T28-4 for `extension/lib/address-check.ts:11` (delete now)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

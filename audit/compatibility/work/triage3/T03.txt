@@ -1,0 +1,80 @@
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### P02-12 The column `source` of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: it told two Sources of threads apart. One is left, so every row holds `x`.
+- Places: `src/features/backup/core/backup-tables.ts:36,41`; `src/core/schema/thread-tables.ts` (both columns, both CHECKs, both composite foreign keys); `src/core/schema/item-tables.ts:72` (`items_id_source`, which exists only for those keys, `docs/architecture/database-and-search.md:64`); the conditions `source = 'x'` in `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; `test/restore-row-rules.test.ts:39-40`, `test/table-rows.ts:50-58`.
+- Proof so far: the value is copied from the Item at each insert (`src/features/item/core/thread-store.ts`) and can only be `x`, so the three conditions are always true. What remains is a guard: with the composite foreign key the database refuses a thread on an Item that is not from X, also in a forged zip. I found no current code path that would try this. If the owner does not want that guard, the two columns, two CHECKs, the index and the three conditions go, and the keys become `item_id` to `items.id`.
+- Needs a step first: the new baseline and a fresh Export, because the record layout changes.
+
+<!-- nearest known entries: T03-2, T02-2, T02-8 -->
+### P08-2 The CHECK of `thread_comments` accepts Reddit
+- Kind: removal
+- What / which older thing it serves: `source in ('reddit', 'x')` lets Reddit comment rows of a build before #1438 (30 December) stay.
+- Places: `src/core/schema/thread-tables.ts:63`; the doc sentence `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit")
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the column's own type allows only `x`, and the CHECK of `threads` beside it (`thread-tables.ts:33`) already allows only `x`. The one insert (`thread-store.ts:103-126`) runs for a `StoredThread`, which only the X parser makes. The doc gives the reason: the table was not rebuilt. Use the same check as `threads`; it then refuses a Reddit row.
+- Needs a step first: delete or convert Reddit comment rows (`select count(*) from thread_comments where source = 'reddit'` must give 0). Goes with the new baseline.
+
+<!-- nearest known entries: T03-2, T02-8, T02-2 -->
+### P08-4 The `source` columns of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: Two columns with one possible value, added by 4a79c3ab (#685) because "an X thread and a Reddit thread share" the tables "and no column said which Source a row belongs to".
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `THREAD_SOURCES` and `ThreadSource` (`src/core/contract/item-contract.ts:14-16`); `Owner.source` and its three uses (`src/features/item/core/thread-store.ts:45,52,62,90,108`); the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`), which exists only as the parent of these two foreign keys; `backup-tables.ts:36` and the entry for `thread_comments`
+- Proof: No query needs the value (P08-3 is the only filter). What remains is one effect: the foreign key `(item_id, source)` refuses a thread under an Item that is not from X. Today's writes cannot produce that, since a thread is parsed only for an X status link. Only a Restore of a hand-made zip can, and there the key makes Restore drop the row. If the owner does not want that refusal, the columns, the type, `Owner.source` and the index go, and the key becomes `item_id` alone.
+- Needs a step first: P08-2; a new baseline
+
+<!-- nearest known entries: T03-2, T23-8, T02-8 -->
+### P10-4 Reddit as a possible source of stored comments
+- Kind: removal (the check); removal, my choice (the one-valued `source` columns)
+- What / which older thing it serves: The table of stored comments still permits `source = 'reddit'`, and both thread tables carry a `source` that can now only be `x`. It serves the Reddit threads that were stored until 1a54df54 (#1438).
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check` in reddit, x), `:23`, `:33`, `:41`, `:60` (columns and keys); `src/core/contract/item-contract.ts:14` (`THREAD_SOURCES`); always-true filters in `x-check-ids.ts:12`, `x-check-locate.ts:86`, `thread-removal.ts:38-41`. In this share: `test/x-removed-copies.test.ts:414` (filter) and `test/x-thread-storage.test.ts:20` (title "an X thread is stored like a Reddit thread").
+- Proof: Only X reading calls `threadWrites`, and Restore refuses Reddit thread rows (`test/restore-row-rules.test.ts:40`). `migrations/0002_one_digest.sql:153` and `:173` already deleted the stored ones and narrowed `threads`, but not `thread_comments`. Counterpoint for the columns: the composite key (item, source) makes the database itself refuse a thread under a non-X Item. Keep them if that guard is wanted.
+- Needs a step first: none for data, provided the library has run migration 0002; the change itself needs a migration that rebuilds `thread_comments`.
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### P23-3 `source` columns of `threads` and `thread_comments`, with the index `items_id_source`
+- Kind: removal
+- What / which older thing it serves: They told Reddit threads from X threads (#685, 4a79c3ab). Only X threads exist now, so the column holds one constant.
+- Places: `migrations/0000_library.sql:59` (`items_id_source`), the `source` columns, both source CHECKs and both composite foreign keys of `thread_comments` and `threads`; `src/core/schema/item-tables.ts:72`; `src/core/schema/thread-tables.ts` (both tables); `src/core/contract/item-contract.ts:14-16` (THREAD_SOURCES, ThreadSource); `src/features/item/core/thread-store.ts` (`Owner.source`, `ownerOfItem`, `ownerOf`, `headerInsert`, `commentInsert`); always-true filters `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; `src/features/backup/core/backup-tables.ts:36` and the `thread_comments` list below it; `docs/architecture/database-and-search.md:64`
+- Proof: Every row is `'x'` by CHECK (`threads`) and by the only writer (an X read). `items_id_source` serves no query: `id` is the primary key, and the doc says it stays only because "the composite foreign keys of the thread tables need it". A plain foreign key `item_id` to `items(id)` with cascade keeps the delete behaviour. One thing is lost: the composite key also refuses a thread row on an Item that is not from X, which only a hand-made Export or a bug could bring. If he wants that refusal, Restore can check it.
+- Needs a step first: take a new Export after the change, because the table layout in the Export changes
+
+<!-- nearest known entries: T03-2, T02-8, T02-2 -->
+### P25-2 One-value `source` column of `threads` and `thread_comments`
+- Kind: removal, my choice
+- What: the column told Reddit threads from X threads. Only one value is left.
+- Places: `src/core/contract/item-contract.ts:14,16`; `src/core/schema/thread-tables.ts:23,33,41,63` (columns and composite foreign keys); `src/core/schema/item-tables.ts:72` `items_id_source` (unique index that exists only for those keys, see `docs/architecture/database-and-search.md:64`); `src/features/item/core/thread-store.ts:45,52,62,90,108`; `src/features/backup/core/backup-tables.ts:36,41`; `test/restore-row-rules.test.ts:39-40`.
+- Proof: nothing branches on the value. Its one remaining effect is that the database refuses a thread on an Item that is not from X. A plain foreign key on `item_id` keeps the cascade but loses that refusal, hence "my choice".
+- Needs a step first: convert the library to the new schema; the Export record layout changes too.
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### Q1-6 `source` on `threads` and `thread_comments`
+- Kind: removal, my choice
+- What / which older thing it serves: told Reddit threads from X threads. Every row is now `x`.
+- Places: `src/core/schema/thread-tables.ts:22,41` with both composite foreign keys; unique index `items_id_source` (`src/core/schema/item-tables.ts:72`), which exists only for them; writers `src/features/item/core/thread-store.ts:48,54,62,90,108`; always-true filters `thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts:36,41`; `THREAD_SOURCES`, `ThreadSource`; `docs/architecture/database-and-search.md:64`.
+- Proof: one allowed value, never shown or chosen on. He loses only the database's own refusal of a thread under an Item that is not from X; the foreign key becomes a plain one on `item_id`.
+- Needs a step first: the new baseline; new Exports, because the record layout changes.
+
+<!-- nearest known entries: T03-2, T02-8, T02-2 -->
+### Q10-4 The `source` copies in `threads` and `thread_comments`
+- Kind: unsure
+- What: both tables carry a `source` that has had one possible value since Reddit threads went. Around it stand a composite foreign key and the unique index `items_id_source`.
+- Places: `src/core/schema/thread-tables.ts:23,33,41,58-63`; `src/core/schema/item-tables.ts` (`items_id_source`); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:90,108`
+- Proof: the value is always `x`. It still does one thing today: the foreign key lets a thread hang only on an X Item. That guard is why this is unsure.
+- Needs a step first: Q10-1.
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### Q12-12 The `source` columns of threads and comments, and the filters on them
+- Kind: removal, my choice
+- What / which older thing it serves: when Reddit and X threads shared these tables, `source` told them apart. One value is left.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`, needed only by the two foreign keys); `src/core/contract/item-contract.ts:14,16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:90,108`; the filters `eq(threadComments.source, "x")` in `src/features/x/core/x-check-locate.ts:86` and `src/features/item/core/thread-removal.ts:40`; test rows in `test/table-rows.ts` and `test/restore-row-rules.test.ts:42,43`
+- Proof: both filters are always true. The columns still do one thing: with the composite foreign key the database refuses a thread on an Item that is no X Item. If they go, a plain foreign key to `items.id` remains and that refusal is lost (the product code writes threads only for X posts; a forged Export could then bring one). The two filters can go without any loss, also if the columns stay.
+- Needs a step first: for the columns, the new baseline of Q12-1; for the filters, none
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### Q5-4 Column `source` of `threads` and `thread_comments`, and the index `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: Added in 4a79c3ab (#685) to hold X threads and Reddit threads apart. Only X threads are left, so the value is always `'x'`.
+- Places: `src/core/schema/thread-tables.ts:13,23,33,41,63` and both composite foreign keys; `src/core/schema/item-tables.ts:72` (`items_id_source`); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:60-62,90,108`, `src/features/item/core/thread-removal.ts:40`, `x-check-ids.ts:12`, `x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts:36,41`; `docs/architecture/database-and-search.md:64`.
+- Proof: Every writer copies the source of an Item that is already known to be from X, and no reader can see another value. One current effect remains: the composite foreign key refuses a thread on a GitHub, web or Reddit Item. A plain foreign key `item_id -> items(id)` would replace it without that guard. The unique index is also written for every Item. Its uniqueness adds nothing to the primary key. SQLite does pick it as a covering index for the count by source and the source filter (20 statement shapes), and those would need another plan (I did not measure the cost). If he wants the database to keep refusing a thread on a non-X Item, all of it stays.
+- Needs a step first: the new baseline, and a fresh Export afterwards, because the column is in the backup tables.
+

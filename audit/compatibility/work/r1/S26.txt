@@ -1,0 +1,129 @@
+# S26: Reader components, highlights and post text
+
+### S26-1 Reddit comments in the Reader
+- Kind: removal
+- What / which older thing it serves: comment threads of Reddit Items, which only builds before 30 December 2026 saved. Today only an X thread has comments, so the author line `u/name`, the choice by Source and the "no author" case of a comment serve nothing.
+- Places:
+  - `web/src/reader/KeptComment.tsx:89-114` (`source` prop; `source === "x" && comment.author !== null`; `source !== "x" || comment.byAuthor`; the `cm-author` span) and its imports `Item` and `handleOf`.
+  - `web/src/reader/Comments.tsx`: `source` is only passed down to `KeptComment` through `Node` (28-31), `RowProps`/`Row` (41-52), `Replies` (54-70), `Thread` (97-117) and `CommentTree` (161).
+  - `web/src/reader/reader.css:534` `.cm-author`.
+  - `src/core/contract/comment-node.ts`: `author: z.string().nullable()` of kind `comment` can become `z.string()`. The columns and `CommentRow.author` stay nullable, because a row of kind `more` has no author.
+  - `src/core/schema/thread-tables.ts:63` check `thread_comments_source_check` still allows `reddit` (the sibling check on `threads`, line 33, allows only `x`). It needs a schema change, so it belongs in the new baseline. Also `test/restore-row-rules.test.ts:39`, which names the values of `threads.source`: look at it when the check changes.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only insert into `thread_comments` is `src/features/item/core/thread-store.ts:104`. Its nodes come from `threadNodesOf` (`src/features/source/core/thread-parse.ts:75`), whose only caller is `src/features/x/core/x-thread.ts:152`, and `ReplyEntry.author` is a plain string. Commit 1a54df54 (2026-12-30, #1438) removed every reader of Reddit threads and kept "saved threads readable". Commit 71e9f1fc (2026-12-30, #1441) then deleted them: `migrations/0002_one_digest.sql:153` `DELETE FROM thread_comments WHERE source = 'reddit'`. The author line came with da4cd6a0 (2026-11-08, #154).
+- Must keep working: on X, `XPostByline` over each reply and the "Author" mark (`.cm-head`, `.cm-by`; `smoke/reader-flows.ts:56` reads `.cm-by`). `handleOf` keeps its `reddit` branch for the author of a Reddit Item. The toggle label without a name (`repliesToggleLabel(null)`) stays for a parent that is a stub.
+- Needs a step first: every Instance has run migration 0002 (it deletes the rows). Check: `select count(*) from thread_comments where source <> 'x' or (kind = 'comment' and author is null)` answers 0.
+- Confidence: high
+
+### S26-2 "removed" and "from a bot" in the texts about dropped comments
+- Kind: removal (of the words, not of the texts)
+- What / which older thing it serves: the reasons for which a Reddit comment was dropped: `[deleted]`, `[removed]` and AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12` `STUB_TEXTS.dropped` ("This comment was removed, empty, from a bot or only a short agreement."); `web/src/reader/reader-text.ts:96-97` `ALL_REMOVED` ("Every saved comment in this thread was removed, empty, from a bot or only a short agreement.").
+- Proof: `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts`) drops only an empty body or a short agreement. Commit 1a54df54 (#1438) took `DELETED_BODY`, `REMOVED_BODY` and `BOT_ACCOUNTS` out of it and left the texts. A reply that X removes is deleted as a row (`xRepliesDropped` in `src/features/item/core/thread-removal.ts`), and its parent place then says "wasn't saved", so "removed" has no other source. No test or smoke file holds these words.
+- Must keep working: both messages, with "empty or only a short agreement".
+- Needs a step first: none beyond S26-1
+- Confidence: high
+
+### S26-3 Letters and lower case in a comment id
+- Kind: removal
+- What / which older thing it serves: Reddit comment ids (base 36, without `t1_`). A comment id is now always the id of an X post, which has digits only.
+- Places: `src/core/contract/comment-id.ts:5-9` (`/^[A-Za-z\d]+$/u` and `.toLowerCase()`). Users: `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19` (`targetOfKey`), `src/features/backup/core/restore-digest-cells.ts:37`. `StatusIdSchema` (`src/core/contract/x-wire.ts:11-14`) already states the digits rule with the same maximum, so one schema can serve both.
+- Proof: replies carry `StatusIdSchema` ids (`x-wire.ts` `StoredReply.id`), and nothing else writes a row of kind `comment` (see S26-1). The id of a `more` row, `more_N`, passes neither schema and is never a target. The form without `t1_` came with de5a7793 (2026-11-26, #806); #1438 removed the Reddit side.
+- Must keep working: a Highlight on an X reply, "From the comments" and the Kept comments that an agent supplies. An id with a letter is then refused by the schema (400) instead of later as an unknown comment. In `targetOfKey`, `#post` and `#list` still do not parse as a comment.
+- Needs a step first: yes. Migration 0002 line 149 kept the Highlights on Reddit Items, with the status `gone`. If one points at a Reddit comment, its Item would no longer parse in the browser. Check: `select id, item_id from highlights where comment_id glob '*[^0-9]*'`. If rows come back, the owner deletes those Highlights first.
+- Confidence: medium. The id form is proven; whether the owner still wants such old Highlights is his choice. I did not find a test that uses letters in an id, but I searched by pattern only.
+
+### S26-4 Rule that undoes justified text in tables and code
+- Kind: removal
+- What / which older thing it serves: the Look setting "Justification", which no longer exists.
+- Places: `web/src/reader/post-text.css:26-28` `.rd-orig .md :is(table, .code) { text-align: start; }`.
+- Proof: 61c884d4 (2026-12-04, #932) added the rule together with `.rd-orig .md :is(p, li) { hyphens: var(--post-hyphens); text-align: var(--post-align); }`. 5218ebc4 (2026-12-24, #1140) removed the setting, both variables and that partner rule, and carried this one over. Today no rule in `web/` or `design/system/` sets `text-align` on `.md` or on an element around it, so `start` is the inherited value already.
+- Must keep working: `.md :is(th, td) { text-align: start }` stays, because browsers centre a `th`. The alignment of a Markdown column is an inline style and does not depend on this rule.
+- Needs a step first: none
+- Confidence: high
+
+### S26-5 `word-spacing: 0` that undoes a removed Style
+- Kind: removal
+- What / which older thing it serves: the Style "Ink", which spaced the words of the whole Reader.
+- Places: `web/src/reader/post-text.css:10` (`.md`), `web/src/reader/reader.css:633` (`.hl-quote`), `web/src/reader/reader.css:900` (`.nt-text`).
+- Proof: before f2110d1e (2026-12-24, #1145) `.reader` had `word-spacing: var(--body-word-spacing)`, which was 0.04em in Ink and 0em in all other Styles. That commit removed Ink, the variable and the rule on `.reader`, but not the three resets. Today `word-spacing` is set only on titles and headings (`--display-word-spacing`), and none of them contains `.md`, `.hl-quote` or `.nt-text`.
+- Must keep working: `letter-spacing: normal` on `.il-code` (line 97) stays, because code inside a heading would inherit `--heading-tracking`. `letter-spacing: normal` on `.md` (line 7) also has no effect today, but I found no older version that needed it, so it is only a tidy-up.
+- Needs a step first: none
+- Confidence: high
+
+### S26-6 Class `rd-count`
+- Kind: removal
+- What / which older thing it serves: the styled count of comments in the look before the six Styles, and a browser test that read it.
+- Places: `web/src/reader/ReaderColumn.tsx:31` (`className="rd-count"`; the `<span>` stays).
+- Proof: `git grep rd-count` finds only this line. 5218ebc4 (#1140) removed the CSS rule. 344f84bf (2026-12-24, #1161) removed the last test that used the class.
+- Must keep working: the count itself in the line under the title.
+- Needs a step first: none
+- Confidence: high
+
+## Looked old but stays
+- `ReaderBody.tsx` `TEXT_FAILED` and `reloadPage`, `post-text-module.tsx` `unavailable`: a code chunk can fail to load on a broken connection, also within one build.
+- `official-box.ts:48` `xNote === null ? fetch === "not-requested"`: with the reader on Auto and neither reader set up, today's code stores no note (`x-reader.ts` `NO_READER`). The two "not set up" notes come from a reader chosen by hand.
+- `official-box.ts` `REDDIT_POST` with `/r/all/` and `_/`: the form that `redditLink` in `links.ts` writes today. `community` is null when Reddit's title read failed.
+- `official-box.ts` `boxAnswer` taking text or an object: outside messages from the frames of X and Reddit.
+- `ReaderOriginal.tsx` `source === "reddit"` returns no note and `PastedText` shows: the current way to add the text of a Reddit post (#1447).
+- `StoredPicture.tsx` `image === undefined`: a stored AVIF picture has no known size. `sourceUrl === ""`: a picture that was inline in the page has no address.
+- `StoredPicture.tsx` `failedPicture`, `dom-projection.ts` markers: keep the text of the page equal to the server's projection when a picture fails or a footnote or task box is drawn.
+- `XPostByline.tsx` checks of handle, status id and picture route: they guard addresses built from stored or restored values, and refuse instead of supporting an old form. A missing name or picture is current when X or the Grok Bot gives none.
+- `XQuote.tsx` hidden text and `quoteAt`: the header of a quoted post is part of the stored text today, and Highlights count it.
+- `highlight-target.ts` `status !== "attached"`: a passage goes when a refresh changes the text.
+- `highlights-context.ts` `noteChanged`, `note-state.ts` `newer`, `unansweredRevision`, `restoring`, `replaced`, `gone`: a second tab, a lost answer, a running Restore, a finished Restore, a deleted Highlight.
+- `detail-state.ts` `earlier` and `rereading`: a failed reread of the same build's answer.
+- `ReaderDigest.tsx` `tags` undefined: the head is drawn before the detail arrives.
+- `ReaderNote.tsx` `fetchRetry`, `visitor && source === "x"`: the retry of a read, and the read-only demo.
+- `post-headings.ts` `ELEMENT_NAMES` with `center` and `font`: READMEs contain them today.
+- `post-text.css` `-webkit-` lines: browser support, not an older Threadsift.
+- `post-text.css` `--mark-bg`: `reader-layouts.css:56` still changes it for a current Style.
+- `ReaderLink.tsx` `data-address`: it came with the removed Hyphenation setting (#932), but `post-text.css:80` uses it now to draw addresses left to right.
+- `jump-to-comments.ts` `pending` and `handingOver`: a press on Comments while the Item loads.
+- `Related.tsx`: the field `source` of a Related Item is not read by the web app, but `GET /api/v1/items/{id}` also answers agents, so it is current API content.
+
+## Files
+- web/src/reader/Reader.tsx: read
+- web/src/reader/ReaderActions.tsx: read
+- web/src/reader/ReaderBar.tsx: read
+- web/src/reader/ReaderBody.tsx: read
+- web/src/reader/ReaderColumn.tsx: read
+- web/src/reader/ReaderContent.tsx: read
+- web/src/reader/ReaderContents.tsx: read
+- web/src/reader/ReaderDigest.tsx: read
+- web/src/reader/ReaderLink.tsx: read
+- web/src/reader/ReaderMine.tsx: read
+- web/src/reader/ReaderMore.tsx: read
+- web/src/reader/ReaderNote.tsx: read
+- web/src/reader/ReaderNotices.tsx: read
+- web/src/reader/ReaderOriginal.tsx: read
+- web/src/reader/ReaderPane.tsx: read
+- web/src/reader/ReaderTokenRefused.tsx: read
+- web/src/reader/ReaderUnread.tsx: read
+- web/src/reader/Related.tsx: read
+- web/src/reader/RepositoryBlock.tsx: read
+- web/src/reader/SelectionActions.tsx: read
+- web/src/reader/StoredPicture.tsx: read
+- web/src/reader/Tags.tsx: read
+- web/src/reader/XPostByline.tsx: read
+- web/src/reader/XQuote.tsx: read
+- web/src/reader/arrival-cancel.ts: read
+- web/src/reader/comment-fold.ts: read
+- web/src/reader/detail-state.ts: read
+- web/src/reader/dom-projection.ts: read
+- web/src/reader/focus-heir.ts: read
+- web/src/reader/fold.ts: read
+- web/src/reader/highlight-draft.ts: read
+- web/src/reader/highlight-ids.ts: read
+- web/src/reader/highlight-marks.ts: read
+- web/src/reader/highlight-target.ts: read
+- web/src/reader/highlights-context.ts: read
+- web/src/reader/jump-to-comments.ts: read
+- web/src/reader/lead-picture.ts: read
+- web/src/reader/note-state.ts: read
+- web/src/reader/official-box.ts: read
+- web/src/reader/place-arrival.ts: read
+- web/src/reader/place-popover.ts: read
+- web/src/reader/post-direction.ts: read
+- web/src/reader/post-headings.ts: read
+- web/src/reader/post-text-module.tsx: read
+- web/src/reader/post-text.css: read

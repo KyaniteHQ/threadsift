@@ -1,0 +1,38 @@
+# Task: finder for one angle over the whole repository
+
+First read `/home/user/audit-work/BRIEF.md` in full. Your angle is one of the sections below. Cover the whole repository for it, systematically: first make the complete list of the things the angle speaks about, then settle each one; do not sample. Write to `/home/user/audit-work/<round folder>/<angle id>.md` in the brief's format, ids `<angle id>-1`, .... End with `## Covered`: the list of the things you went through, and anything partial or any search that failed.
+
+## A1 Writers against readers: database columns, first half
+Every column of every table (alphabetical by table name, first half of the tables of the final schema): what today's code writes into it (all values and shapes), what it reads, what the CHECKs accept, what the readers accept. Report every value, NULL, shape or default accepted but never written, written but never used, and every column that is only copied, exported, restored, checked or cleared.
+## A2 Writers against readers: database columns, second half
+As A1, for the second half of the tables.
+## A3 Writers against readers: JSON columns, settings values, jobs
+Every JSON or encoded text stored in the database (settings rows, job payloads and details, digests, media, comment trees, cursors, sealed secrets, tokens, sessions, hashes, format prefixes and version numbers): compare what today's code writes with what its schema and readers accept. Job kinds, queue messages on Cloudflare, lease and retry fields, statuses.
+## A4 Writers against readers: files, Export and Restore
+Stored files and their names, folders, passes, temporary files, the Export zip: manifest fields, format numbers, entry names, table list and rules, Restore phases and checks, the Daily copy in the bucket, Node data folder layout, setup codes, environment variables, wrangler/Cloudflare bindings and config.
+## A5 Writers against readers: browser and Extension
+localStorage, sessionStorage, IndexedDB, cookies, BroadcastChannel, history state, URL parameters and hash forms, service worker or cache names, theme script; Extension storage, messages, permissions, manifest; what the Extension sends and accepts from the page and from the server.
+## A6 Writers against readers: API bodies
+Every HTTP route: request fields accepted (optional, unions, defaults, aliases) against what today's callers send, and response fields, status codes and error codes sent against what today's callers read. Web app, Extension, bot script, agent skill.
+## B1 Schema: columns, tables, defaults, CHECKs
+Build the final schema by running all `migrations/*.sql` in order on a throwaway SQLite database under /tmp (node:sqlite) and dump `sqlite_master`. Compare with `src/core/schema`. For each table, column, default and CHECK branch find the current feature that needs it. Also report what the migrations hold that only converts old rows, and everything that a single baseline makes unnecessary (code, tests, tools, docs, gate steps), while the migration runner stays.
+## B2 Schema: indexes and triggers
+As B1 for every index and every trigger (also those in SQL only, FTS tables, and code that lists triggers): for each index name the query (path:line) whose plan uses it (run EXPLAIN QUERY PLAN on the real SQL shape), the uniqueness rule, foreign key or conflict target; for each trigger the behaviour that would be lost.
+## H1 .. H6 History: slices of the commits
+All commits on HEAD in date order are listed in `/home/user/audit-work/angles/commits-H1.txt` .. `-H6.txt`. For each commit of your slice read the full message (`git show -s --format=%B <hash>`, batch them) and, for each breaking change, rename, replacement, removal, migration, or "kept for older / until / for now / still accepts / one release" note, check in today's tree what is left of the old side. Look hard at clean-ups that say they left something behind.
+## H7 Both changelogs and removed features
+Every entry of CHANGELOG.md (including unreleased notes wherever the repo keeps them) and bot/CHANGELOG.md: what is left today of each old side. Then the features removed since 29 December: the MCP connection (#1429), the Obsidian copy (#1434), Proposals and Pins (#1435), Topic pages and the Index (#1436), the Log (#1437), several Providers (#1439): read each removing diff in full, collect all names, words, columns, enum values, routes, CSS classes, texts and helpers it touched, and search for what is left or became useless.
+## C1 Clients: web app
+Each route, field, error and command the server offers against what the web app really uses today, and each thing the web app handles against what the server can really send today.
+## C2 Clients: Extension
+The same for the Extension (`extension/`): what the server keeps only for an Extension of another version, what the Extension keeps for a server of another version, version checks, minimum versions, store and release tools for particular versions.
+## C3 Clients: bot and agent skill
+The same for `bot/` (script, skills, routines, README, manifest, checksum lists, commands, update steps) and `skills/threadsift-api`. A documented route for the owner's own scripts or agents is current, but a field in it that no visible client reads goes as "unsure".
+## T1 Tests backwards, first half
+Every file in `test/`, `test-worker/`, `smoke/`, `tools/sample-instance`, web and extension tests in alphabetical order, first half: find tests and fixtures that build an old row, file, message, client or run, or a value that today's code cannot write, and follow each to the product code it keeps alive.
+## T2 Tests backwards, second half
+As T1, second half.
+## D1 Release, deploy, tools, docs, rules
+Workflows, actions, git hooks, Containerfile, wrangler/cf config, release tools, renovate, lint config and its exceptions, home-made checks and their exception lists, `.claude`, `.agents`, `.impeccable`, `design/`, all docs, AGENTS.md, guides: what exists only to update from, roll back to, or run beside a particular older build, or speaks of something that is gone, or exempts something from the rule against compatibility code.
+## D2 Dead fallbacks and dead code
+Second paths that no current input, failure or platform can trigger: unreachable branches, `??` and `||` defaults behind types or CHECKs that exclude them, exports used by nobody or only by tests, unused dependencies, unused CSS classes and tokens, unused texts, enum values nobody produces, catch branches for errors nobody throws, feature detection for things the browser target or runtime always has.

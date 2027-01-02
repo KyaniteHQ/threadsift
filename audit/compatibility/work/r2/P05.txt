@@ -1,0 +1,165 @@
+# P05: src/features/item-note/core and src/features/item/core (address-conditions to search-near)
+
+### P05-1 Digests "ahead" of their Item
+- Kind: removal
+- What / which older thing it serves: everything that treats a Digest whose `generation` is higher than its Item's as not current: `DigestRule` ("current" or "stored"), `coversGeneration`, `hasAheadDigest`, `aheadDigestDeletes`. It serves libraries restored from Exports of December 2026 builds, which could hold an Item row read before a refresh and its Digest read after it.
+- Places: `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27-32` (`DigestRule`, `digestOn`), `:39-49` (`currentDigestOf`, `hasAheadDigest`), `:55-75` (`digestGenerationBy` rule, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/item-selection.ts:58,70` (`rule`, which no caller passes); `src/features/item/core/thread-generation.ts:8-34`; `src/features/item/core/thread-store.ts:20-44`; `src/features/item/core/thread-read.ts:115-160` (`"stored"` variants); `src/features/item/core/search.ts:131,152`; `src/features/item/core/search-rebuilt.ts:125,170-171`; `src/features/catalog/core/filing.ts:41`; `src/features/item/core/digest-reads.ts:66`; `src/features/item-note/core/plan-source.ts:50`. Kept alive by `tools/checks/writes/derived-rows.ts:34,251-252` (`DIGEST_AHEAD`), `docs/architecture/module-rules.md:45`, `test/served-reads.test.ts:70-116,118-145`, `test/digest-state.test.ts:139-156`, `test/restore-fixtures.ts:120`.
+- Proof: commit 654bde46 (13 December) names the cause: the Export read the Item before a refresh and the Digest after it. Since b18827cf an Export logs every change and ends only after a pass with no new change (`src/features/backup/core/export-changes.ts:93-98`, `upto === from`), and Restore keeps only the last pass of each row (`restore-changes.ts:209-236`), so Items and Digests of today's zips agree. In the app itself a Digest is written only with the Item's generation under `generationCurrent` (`digest-input.ts:54-57`, `digest-publish.ts:82-84`) or moved to it by `digestCarried`; every other write only raises the Item's generation. The tests have to make the state with raw SQL.
+  Keep: `hasOlderDigest` (a Digest that is behind after a refresh is normal), and the choice in `readGeneration` between the thread the Digest covers and the newest one. `keptByDigest("current")` also checks that the Digest covers the comment's thread; keep that form when the rule parameter goes.
+- Needs a step first: on each Instance, `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation` must be 0. Otherwise set those Digests to the Item's generation or make them again.
+
+### P05-2 Items stored under an older spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: the search for a saved Item under other keys than `parseLink(address)`. It finds Items that were saved before 1 December 2026 under `m.youtube.com/watch`, `youtu.be`-like or query-carrying keys.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:20-97` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:14` and `:99-113` (`addresses` of an identity `Naming`), `firstStored`; callers `src/features/paste/core/page-save.ts:68`, `save-link.ts:98,242`, `links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`; the inner `parseLink(normalizedUrl)` in `src/core/contract/link-place.ts:15` (`spellingOf`). Tests: `test/kernel-reads.test.ts:238-280`, `test/item-list-order.test.ts:124`.
+- Proof: commit 72853412 says it: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". Today every insert writes `parseLink(...).normalizedUrl` (`item-insert.ts:25-34`), so an exact match on the unique `normalized_url` is enough. A plain lookup by `parseLink(address).normalizedUrl` replaces it, also for the oldest-of-several rule, because two Items cannot share a key.
+  One edge: `parseLink` does not return its own output for YouTube links with a doubled question mark in the query (`https://youtube.com/x???v=z`; checked with 400,000 random links, no other kind failed). Without the range search, `?url=` with such a stored key would miss. If that matters, repeat the query cleaning in `youtubeAddress`.
+- Needs a step first: on each Instance compare every `items.normalized_url` with `parseLink` of it, rename the old ones and delete or merge duplicates. Without that, a Paste of such a video makes a second Item.
+
+### P05-3 Captured page matched against a re-parsed key
+- Kind: removal
+- What / which older thing it serves: the second half of `return identity === key || identity === parseLink(key).normalizedUrl` in `capturesItem`. It accepts a captured page of an Item whose key an older `parseLink` made.
+- Places: `src/features/item/core/captured-page.ts:43`; used by `src/features/backup/core/restore-rules.ts:36` and `export-record-line.ts:38`.
+- Proof: a page is saved only under `storedLink(address)` (`page-save.ts:68`), which is `parseLink(address)` unless P05-2 finds an older key. So with P05-2 gone `identity === key` always holds for today's rows. A page whose link does not match is still refused by the first half.
+- Needs a step first: the key step of P05-2, and no Item with an old key may hold a row in `pending_pages`.
+
+### P05-4 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading position of 6 to 30 December. Commit 0bc2eac0 removed the feature and left the column, always null, because a rebuild of `items` is dangerous in a migration.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN/MAX`), `:30-33` (`readingProgressColumn`, `items_reading_progress_check`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (first entry of `READING_COLUMNS`; `opened` stays); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30`; the sentence "So `items.reading_progress` stays" in `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`.
+- Proof: a search for `readingProgress` and `reading_progress` in `src`, `web`, `extension` and `bot` finds only these places; nothing reads or writes a value. With a new baseline the column and both CHECKs simply do not exist.
+- Needs a step first: the new baseline (roadmap item 1) with the one-time conversion of his databases. The rebuild of `items` must run with foreign keys off, or its cascades delete the library.
+
+### P05-5 Reddit in the CHECK of `thread_comments`, and the filters on the thread source
+- Kind: removal
+- What / which older thing it serves: `thread_comments_source_check` still allows `reddit`, from the time when Reddit threads were stored. Three queries still ask for `source = 'x'` in a table that can hold nothing else.
+- Places: `src/core/schema/thread-tables.ts:63`; `src/features/item/core/thread-removal.ts:40`; `src/features/x/core/x-check-locate.ts:86`; `src/features/x/core/x-check-ids.ts:12`; the words "and the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`; the matching CHECK in the migrations.
+- Proof: `THREAD_SOURCES` is `["x"]` (`item-contract.ts:14`), `Content` of kind `thread` comes only from X, and the sister CHECK on `threads` already allows only `x`. The only stated reason is that `items` and its children should not be rebuilt in a migration, which a baseline ends.
+- Needs a step first: the new baseline; `select count(*) from thread_comments where source <> 'x'` must be 0.
+
+### P05-6 The column `source` on `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: commit 4a79c3ab added it because "an X thread and a Reddit thread share" the tables. Now it holds one constant value.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; the unique index `items_id_source` (`item-tables.ts:72`), which exists only for its foreign keys; `Owner.source` in `src/features/item/core/thread-store.ts:45,52,62,90,108`; `ThreadSource`, `THREAD_SOURCES` in `item-contract.ts:14-16`; `backup-tables.ts:36,41`; `test/restore-row-rules.test.ts:40-41`; the line on `items_id_source` in `docs/architecture/database-and-search.md` (Identity).
+- Proof: no reader can tell rows apart by it. What it still does: the composite foreign key refuses a thread under an Item that is not from X, and makes the database refuse to change the source of an Item that has a thread. No current write does either, and Restore uses it to drop a forged row. Whether that guard is wanted decides it; a plain foreign key on `item_id` keeps the cascade.
+- Needs a step first: the new baseline.
+
+### P05-7 File keys that no file store takes ("unstorable") in an Export
+- Kind: removal
+- What / which older thing it serves: `unstorable()` drops a post text or picture whose key has a valid form but is too long to store. Such a key can only come from a library restored by a build before the Restore cleared keys without a file (2cb3b796, 13 December).
+- Places: `src/features/item-note/core/item-files.ts:102-104` and the third condition in `:111`; with them the imports of `isRestorableFile` and `ItemFileKind`, and `textKey` becomes `postTextKey`.
+- Proof: today's keys are `post-<job>-<attempt>.md` and `img-<job>-<attempt>-<n>.<ext>`, far below the limit of 226 characters. A crafted zip can name a longer one, but the files phase treats it as missing (`restore-file-window.ts:44`, `parseFileKey(key) === null`) and clears it from the rows (`item-rows.ts:30-43`). No Export starts before the Restore has ended (`export-start.ts`, `heldBatch`). If one ever existed, the next check (`ownedBy`, `:106` and `:113`) still refuses it and the Export fails with a named file.
+- Needs a step first: none in practice; `select count(*) from media where length(file_key) > 200` (and `items.post_text_key`) shows it.
+
+### P05-8 The Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: the stored difference between a passage that is gone and one that fits several places. The API once sent it as the `reason` of an unattached Highlight; d912940c removed that field, and nobody reads the difference since.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`); `src/core/contract/highlight-anchor.ts:18,89`; written by `src/features/item/core/highlight-places.ts:74-80`. `test/restore-row-rules.test.ts:60` follows the list.
+- Proof: every reader asks only whether the status is `attached`: `highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34` (`HIGHLIGHTED_COMMENT`), `item-files.ts:86`. `placeWithdrawn` (`highlight-places.ts:38`) asks for `gone` with an empty prefix and suffix, which an ambiguous Highlight does not reach, because an empty context means the whole text. `anchorsHold` compares the status only with the value read before. The rule itself stays: several equal places give no place.
+- Needs a step first: `update highlights set status = 'gone' where status = 'ambiguous'`, or the Restore of an earlier Export refuses those rows.
+
+### P05-9 DEFAULT of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `DEFAULT '[]'` was needed by `ALTER TABLE digests ADD from_comments` for the Digests that existed then (`migrations/0002_one_digest.sql:206`).
+- Places: `src/core/schema/digest-tables.ts:38`; `test/digest-state.test.ts:49-55` and `test/guarded-delete-writes.test.ts:73` insert without the column and must name it.
+- Proof: the only insert in `src` is `digestReplaced` (`digest-stored.ts:145`), fed by `digest-publish.ts:78-85` with `...lines` of `fittedDigest`, which always holds `fromComments`. Restore writes every column. The repository's own rule says "Give a column a DEFAULT only when an insert leaves it out" (`database-and-search.md`, Migrations).
+- Needs a step first: the new baseline.
+
+### P05-10 Obsidian syntax in the notes of an Export
+- Kind: unsure
+- What / which older thing it serves: the note header `aliases:` and the escapes for `[[` and `%%` came with the copy of the library in an Obsidian vault (f08217b5), which 11b9f845 removed.
+- Places: `src/features/item-note/core/item-note.ts:71-73`; `src/features/item-note/core/note-markdown.ts:54` (`%%`, and `[[` through `[`) and `:97-103` (`noteSyntax`); `joinNoteParts` and `plainMarkdown` in `src/core/kernel/markdown-escape.ts` for the same marks; `test/item-note-format.test.ts:14`, `test/hostile-text.ts:30-33`; `docs/architecture/export-backup-and-restore.md:7`.
+- Proof: no reader in Threadsift uses the notes; Restore reads the records. Only Obsidian and programs like it know `aliases`, `[[...]]` and `%%`. But the notes are made for the owner to open in a Markdown program, the security note about `obsidian://` links still counts on Obsidian, and the escapes keep strangers' text from making links or hidden text there. The escape of a stray `!` before `[` and of raw HTML is needed in every case.
+- Needs a step first: none; the owner decides whether an exported note should still suit Obsidian.
+
+### P05-11 Rows for pictures that could not be fetched
+- Kind: unsure
+- What / which older thing it serves: a photo or author picture whose download failed is stored in `media` with `outcome = 'failed'`. No feature reads such a row; the origin is the first version of stored pictures (2ab51b74), which kept a failure reason with it.
+- Places: `src/features/item/core/article-images.ts:118` (`rowOf`); `src/features/item/core/withdrawal-read.ts:71` and `src/features/x/core/x-passage-writes.ts:38-49` (`unsaved`), which only delete them; `src/features/item/core/item-rows.ts:41` (Restore marks a missing file so instead of deleting the row).
+- Proof: every read of `media` asks for `stored` or for a file key (`media-reads.ts:10,29,56`, `media-writes.ts:16,23`, `image-serving.ts:33`, `made-picture.ts:44`, `x-reader-columns.ts`). A failed re-fetch could delete the row, which `mediaWrites` already does for each address that is not in the new list. Not proven: whether the owner wants the address kept in the Export.
+  Keep `failed` for the made picture (`made:codex`): there the row counts the empty answers (`made-picture.ts:45,131`).
+- Needs a step first: `delete from media where outcome = 'failed' and source_url <> 'made:codex'`.
+
+### P05-12 Export checks a captured page a second time
+- Kind: unsure
+- What / which older thing it serves: `optionalCell` stops an Export when a stored captured page is not a valid page or does not match its Item. f62944a4 added it when older builds had stored pages without the limits that a Paste checks now.
+- Places: `src/features/backup/core/export-record-line.ts:19,34-44`; `isStoredPage` in `src/features/item/core/captured-page.ts:18` stays for Restore.
+- Proof: today a page reaches `pending_pages` only through `savePage`, which checks size, link, refused hosts and both stored links (`page-save.ts:52-73`), or through Restore, which checks the same rules. So neither error can occur with today's rows. It is also a self-check that keeps an Export from holding what Restore refuses, so the owner may want it as such.
+- Needs a step first: none, if the pages in `pending_pages` were saved by today's build.
+
+## Looked old but stays
+- `src/features/item/core/highlight-places.ts:36-48` (`placeWithdrawn`, `WITHDRAWN_HINT`): marks a Highlight whose post passage X removed, so that a refresh does not attach it to another place.
+- `src/features/item/core/content-withdraw.ts:49-59` (`olderThreads`) and `latestThreadMoved`: an Item can hold two threads, the one its Digest covers and a newer one, until the next Digest.
+- `src/features/item/core/cover-sources.ts:16-22` (`QUOTES_NOT_SAVED`): the X API reader still writes that line (`x-joined-post.ts:80`).
+- `src/features/item/core/media-removal.ts:8` (`made:codex`): the current key of the picture that Codex makes.
+- `src/features/item/core/post-text.ts:46-52` (refused and foreign key): rejects corrupt rows and those of a Restore that still runs.
+- `missing` for a foreign key (`item-files.ts:106-115`): refuses a corrupt row.
+- `src/features/item/core/search-link.ts:37` (`holdsNoRow`): a Paste of an Item that is already saved must not add its link parts again.
+- `src/features/item/core/item-publish.ts:98-101` (read again without `replaced`): the rebuild after another write won.
+- `src/features/item/core/search-chunks.ts:37-42` (`searchableWord`): one word longer than a chunk, from today's sources.
+- `src/features/item/core/item-selection.ts:149` (Items without a date after the dated ones): many Items have no `postedAt`.
+- `src/core/schema/highlight-tables.ts:27` and `note-tables.ts:15` (`highlights_created_at`, `notes_updated_at`): the later pages of the Highlights page search through them (query plan checked).
+- `digests.comments_read` null and the optional `commentsRead` (`item-detail.ts:25`): a Digest that a caller sends has no count.
+- `COMMENT_KINDS` `more` (`item-note.ts:126`): written today for replies that X did not give (`src/features/source/core/thread-rows.ts:22`).
+- `src/features/item/core/article-images.ts:114` (`inline:sha256:`): pictures inside a page as `data:` addresses occur today.
+
+## Files
+All read in full, in `/home/user/ts-src/`:
+- /home/user/ts-src/src/features/item-note/core/item-files.ts: read
+- /home/user/ts-src/src/features/item-note/core/item-note.ts: read
+- /home/user/ts-src/src/features/item-note/core/note-markdown.ts: read
+- /home/user/ts-src/src/features/item-note/core/plan-source.ts: read
+- /home/user/ts-src/src/features/item/core/address-conditions.ts: read
+- /home/user/ts-src/src/features/item/core/article-images.ts: read
+- /home/user/ts-src/src/features/item/core/captured-page.ts: read
+- /home/user/ts-src/src/features/item/core/content-withdraw.ts: read
+- /home/user/ts-src/src/features/item/core/cover-excerpt.ts: read
+- /home/user/ts-src/src/features/item/core/cover-sources.ts: read
+- /home/user/ts-src/src/features/item/core/detail-reads.ts: read
+- /home/user/ts-src/src/features/item/core/digest-reads.ts: read
+- /home/user/ts-src/src/features/item/core/fetch-content.ts: read
+- /home/user/ts-src/src/features/item/core/fetch-result.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-anchoring.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-note.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-places.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-publish.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-removal.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-restored.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-save.ts: read
+- /home/user/ts-src/src/features/item/core/highlights-page.ts: read
+- /home/user/ts-src/src/features/item/core/highlights.ts: read
+- /home/user/ts-src/src/features/item/core/holds-content.ts: read
+- /home/user/ts-src/src/features/item/core/image-download.ts: read
+- /home/user/ts-src/src/features/item/core/image-serving.ts: read
+- /home/user/ts-src/src/features/item/core/item-detail.ts: read
+- /home/user/ts-src/src/features/item/core/item-filters.ts: read
+- /home/user/ts-src/src/features/item/core/item-insert.ts: read
+- /home/user/ts-src/src/features/item/core/item-opened.ts: read
+- /home/user/ts-src/src/features/item/core/item-publish.ts: read
+- /home/user/ts-src/src/features/item/core/item-reading.ts: read
+- /home/user/ts-src/src/features/item/core/item-revision-read.ts: read
+- /home/user/ts-src/src/features/item/core/item-revision-triggers.ts: read
+- /home/user/ts-src/src/features/item/core/item-rows.ts: read
+- /home/user/ts-src/src/features/item/core/item-search.ts: read
+- /home/user/ts-src/src/features/item/core/item-selection.ts: read
+- /home/user/ts-src/src/features/item/core/item-view-columns.ts: read
+- /home/user/ts-src/src/features/item/core/item-withdrawal.ts: read
+- /home/user/ts-src/src/features/item/core/made-picture.ts: read
+- /home/user/ts-src/src/features/item/core/media-reads.ts: read
+- /home/user/ts-src/src/features/item/core/media-removal.ts: read
+- /home/user/ts-src/src/features/item/core/media-writes.ts: read
+- /home/user/ts-src/src/features/item/core/notes.ts: read
+- /home/user/ts-src/src/features/item/core/pasted-item.ts: read
+- /home/user/ts-src/src/features/item/core/pasted-text.ts: read
+- /home/user/ts-src/src/features/item/core/picture-request.ts: read
+- /home/user/ts-src/src/features/item/core/post-text-files.ts: read
+- /home/user/ts-src/src/features/item/core/post-text.ts: read
+- /home/user/ts-src/src/features/item/core/publish-sequence.ts: read
+- /home/user/ts-src/src/features/item/core/replaced-content.ts: read
+- /home/user/ts-src/src/features/item/core/repositories.ts: read
+- /home/user/ts-src/src/features/item/core/revision-raised.ts: read
+- /home/user/ts-src/src/features/item/core/search-chunks.ts: read
+- /home/user/ts-src/src/features/item/core/search-comments.ts: read
+- /home/user/ts-src/src/features/item/core/search-highlights.ts: read
+- /home/user/ts-src/src/features/item/core/search-link.ts: read
+- /home/user/ts-src/src/features/item/core/search-near.ts: read

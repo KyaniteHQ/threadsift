@@ -1,0 +1,176 @@
+# B2 Schema: indexes and triggers
+
+Method, valid for every entry. The final schema was built from all nine migrations on a throwaway SQLite 3.54.1 database: 42 named indexes, 20 key indexes, 102 triggers. In a throwaway copy of the tree, all 233 core test files that match "instance", "database" or "fixtures" ran one at a time. A listener on `sqlite.db.query` kept each statement that came through `src/targets/node/database.ts`: 17,419 statement shapes. Each went through `EXPLAIN QUERY PLAN` on the final schema, and again with each named index dropped. The app never runs `ANALYZE` or `PRAGMA optimize`, so the plans do not depend on the data. Calls of `.update(`, `.delete(`, `.insert(` and `onConflictDoUpdate` were also listed by hand in `src`.
+"18-trigger run" below: in that copy one extra migration dropped the 18 triggers of B2-1, B2-2 and B2-3 together. The test files export-changes, export-run-states, restore-cancel, restore-finish, restore-deletion, tidying, correction, digest-placed, related-items, note-conflict, provider-change-reopens, x-withdraw-rows and bookmark-window passed. In library-change-triggers only the two tests that compare the trigger list with its generator failed.
+
+### B2-1 Trigger `settings_revision_delete`
+- Kind: removal
+- What / which older thing it serves: raises the AI settings revision when the row of `settings` is deleted. Nothing deletes that row. The owner can change the Provider but not take it away. The trigger has been carried from baseline to baseline since 2026-11-08.
+- Places: `migrations/0000_library.sql:1455` (created), `migrations/0002_one_digest.sql:81` (created again after the rebuild of `settings`). No code names it. `tools/checks/writes/derived-rows.ts:165` (`aiSettingsRevision: KEPT_BY_TRIGGERS`) stays true through the other two triggers. Two tests delete the row by hand to stage "no Provider": `test/tidy-opening.test.ts:108`, `test/x-removed-copies.test.ts:370`.
+- Proof: the one writer of `settings` is `chosenProviderWrite` (`src/features/ai/core/provider-row.ts:49`), an upsert. There is no `delete(settings)` in `src`, and `git log -S'delete(settings)' -- src` finds none in the history. `settings` is not in `BACKUP_TABLES`, so the undo of a Restore does not delete it either. 18-trigger run passed. Brought in by cdca9772 (2026-11-08, #146).
+- Must keep working: `settings_revision_insert` and `settings_revision_update`, which `settingsAsLoaded` (`src/features/ai/core/ai-settings-revision.ts:13`) needs.
+- Needs a step first: none for the data. A trigger can go only with a schema change, so do it in the new baseline.
+- Confidence: high that it never fires; its link to an older version is not proven, it is dead code.
+
+### B2-2 Ten update triggers on tables whose rows are never updated
+- Kind: removal, my choice
+- What / which older thing it serves: `library_changes_<table>_update` on `item_tags`, `related_items`, `item_aliases`, `tags`, `topics`, `supplied_digests`, `pending_pages` and `digest_x_posts`, and `item_revisions_<table>_update` on `item_tags` and `related_items`. Today's build only inserts and deletes these rows. The generators make all three events for every table, whether or not a writer exists. What you lose: a future writer that updates such a row would not reach a running Export or raise the Item's revision until someone adds the trigger.
+- Places:
+  - SQL: `migrations/0000_library.sql:946` topics, `:1012` tags, `:1057` digest_x_posts, `:1181` item_aliases, `:1227` and `:1243` item_tags, `:1383` pending_pages, `:1422` and `:1435` related_items, `:1472` supplied_digests.
+  - Generators: `triggersOf` in `src/features/backup/core/library-change-triggers.ts` always returns insert, update and delete. `EVERY_EVENT` and `PARTS` in `src/features/item/core/item-revision-triggers.ts` do the same; `PARTS` can already name fewer events, as it does for `thread_comments`.
+  - Test: `test/library-change-triggers.test.ts` compares the generated list with the database, so generator and SQL must change together.
+  - Doc: `docs/architecture/export-backup-and-restore.md:11`.
+- Proof: no `.update(...)` of these eight tables in `src`. Their only upserts are `onConflictDoNothing`: `src/features/catalog/core/catalog-names.ts:42-43`, `src/features/item/core/captured-page.ts:129`, `src/features/paste/core/short-link-aliases.ts:53`, `src/features/backup/core/restore-rows.ts:98`. No foreign key sets a column of theirs. The capture holds no update of them. A Restore inserts and deletes only. 18-trigger run passed. Generators from b18827cf (2026-12-20, #1092).
+- Must keep working: insert and delete triggers of these tables, except those in B2-3. Update triggers of `x_authors` (the foreign key to `media` sets `picture_media_id` to null), `github_repos`, `notes`, `media`, `imports`, `waiting_links` (upserts or updates), and `threads`, `thread_comments`, `x_posts`, `digests`, `highlights`, `items`, `jobs`, `bookmark_window` (updates).
+- Needs a step first: none for the data; do it in the new baseline.
+- Confidence: high that they never fire; no older build is known that needed them, so this is dead weight and not proven compatibility.
+
+### B2-3 Seven delete triggers that never fire or change nothing
+- Kind: removal, my choice
+- What / which older thing it serves: made by the same generators as B2-2.
+  - `library_changes_tags_delete`, `library_changes_topics_delete`, `library_changes_imports_delete`, `library_changes_bookmark_window_delete`: rows of these tables go away only in the undo of a Restore, and no Export runs then, so the `WHEN` is false.
+  - `library_changes_jobs_delete`: a job row goes only by cascade, with its Item, Export or Restore. For an Item the trigger logs the same `items` key as `library_changes_items_delete`; for the other two the Item id is null and it logs nothing.
+  - `item_revisions_notes_delete`, `item_revisions_github_repos_delete`: these rows go only with their Item, whose `item_revisions` row goes in the same delete, or in the undo of a Restore, which deletes the Item soon after.
+  What you lose: the same as in B2-2.
+- Places: `migrations/0000_library.sql:951` topics, `:991` bookmark_window, `:1017` tags, `:1100` github_repos, `:1172` imports, `:1276` jobs (again `migrations/0002_one_digest.sql:58` and `migrations/0006_tidy.sql:54`), `:1358` notes. Generators and test as in B2-2.
+- Proof: no `.delete(tags|topics|imports|bookmarkWindow|jobs|notes|githubRepos)` in `src`. The generic delete is `undoUnit` (`src/features/backup/core/restore-undo.ts:59`). `clearedAtStart` (`src/features/backup/core/restore-start-clearing.ts:19`, `endedExport(..., "cancelled")`) ends each running Export in the batch that starts a Restore, and `restoreGuard` in `heldBatch` refuses a new one while the Restore holds the library. 18-trigger run passed.
+- Must keep working: every other delete trigger. For example `library_changes_notes_delete` takes the Note of a deleted Item out of a running Export.
+- Needs a step first: none for the data; do it in the new baseline.
+- Confidence: high for the four catalog tables and `jobs`. Medium for the two `item_revisions` ones: during the undo of a Restore they do raise a revision for a moment, and no reader of that was found.
+
+### B2-4 The "key moved" half of the update triggers
+- Kind: removal, my choice
+- What / which older thing it serves: the statement `... SELECT '<table>', json_array(OLD.key) WHERE OLD.key IS NOT NEW.key` in the `library_changes` update triggers, and `IN (OLD.item_id, NEW.item_id)` in the `item_revisions` ones. No writer changes the key of a row, except `generation` in `threads` and `thread_comments`. What you lose: a future writer that moves a key would leave the old row in a running Export.
+- Places: `moved` and `updateStatements` in `src/features/backup/core/library-change-triggers.ts`; `ROWS.update` in `src/features/item/core/item-revision-triggers.ts`; the second statement of each `library_changes_*_update` in `migrations/0000_library.sql` on `items`, `bookmark_window`, `digests`, `github_repos`, `highlights`, `imports`, `media`, `notes`, `x_authors`, `x_posts`, and in `migrations/0004_waiting_links.sql` on `waiting_links`. The tables of B2-2 lose the whole trigger.
+- Proof: the set lists of all captured updates hold none of `id`, `item_id`, `name`, `normalized_url`, `handle`, and `generation` only on `items`, `threads` and `thread_comments`. All upserts conflict on the key they keep. A corrected Waiting link is an insert and a delete (`src/core/waiting-links/waiting-rows.ts:85-95`). A new Digest is a delete and an insert (`digestReplaced`, `src/core/digest-state/digest-stored.ts`).
+- Must keep working: `threads` and `thread_comments`, whose `generation` moves in `src/features/item/core/thread-removal.ts:29-34`. Also `moved(...)` for `addedOnly` file keys (`items.post_text_key`, `media.file_key`): those columns do change.
+- Needs a step first: none for the data; do it in the new baseline.
+- Confidence: high that it is unreachable, low that it is worth a change: the generator would need a list of the two exceptions.
+
+### B2-5 Index `items_id_source` with the `source` column and double foreign key of the thread tables
+- Kind: removal
+- What / which older thing it serves: threads of two Sources. #685 added `source` to both thread tables, the foreign key `(item_id, source)` to `items (id, source)` and this unique index, because Reddit and X threads shared the tables. Since #1441 only X has threads (`THREAD_SOURCES = ["x"]`), so the column holds one constant value, and column, foreign key and index keep each other alive.
+- Places:
+  - Index: `src/core/schema/item-tables.ts:72`, `migrations/0000_library.sql:59`, `docs/architecture/database-and-search.md:64` (says that it must stay).
+  - Column, foreign key, CHECK: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`. The CHECK at `:63` still accepts `reddit`. SQL: `migrations/0000_library.sql:743-744`, `:758-759`, `migrations/0002_one_digest.sql:169-170`. `docs/architecture/database-and-search.md:38` (last clause, "the CHECK of `thread_comments` still names Reddit").
+  - Constants: `THREAD_SOURCES`, `ThreadSource` in `src/core/contract/item-contract.ts:14-16`.
+  - Writers: `Owner.source`, `ownerOfItem`, `ownerOf`, `headerInsert`, `commentInsert` in `src/features/item/core/thread-store.ts:43-65`, `:90`, `:108`.
+  - Conditions that are always true: `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`.
+  - Export and Restore columns: `src/features/backup/core/backup-tables.ts:36`, `:41`.
+  - Tests that write or read the column: `test/item-withdraw-neighbour.test.ts:35-37`, `test/item-reads-neighbour.test.ts:27-29`, `test/item-saved-rules.test.ts:48`, `test/bot-kinds-apply.test.ts:116`, `test/x-removed-copies.test.ts:414`, `test/one-digest-migration.test.ts:27-28`. `migrations/meta/0008_snapshot.json` is generated.
+- Proof: `threads_source_check` allows only `x`. The writers copy `items.source`, and only an X reading brings a thread. Reasons in 4a79c3ab (2026-11-21, #685); need ended by 71e9f1fc (2026-12-30, #1441).
+- Must keep working:
+  - Deleting an Item deletes its threads and comments: use a plain foreign key on `item_id`.
+  - The count for each Source in the library's filters (`src/features/item/core/item-filters.ts:134-137`) reads this index as a covering index today (`SCAN items USING COVERING INDEX items_id_source`). Without it SQLite reads the whole `items` table, post texts included. Put a plain index on `items (source)` in its place. The lookups of the Daily check that also use it fall back to the primary key at no cost.
+  - A thread under an Item that is not an X post is refused by the foreign key today. After the removal a forged zip could bring one in, unless a Restore rule for `threads` checks the Item's Source.
+- Needs a step first: comments with the Source `reddit` must be gone. `0002_one_digest.sql` deleted them. Read-only check: `select source, count(*) from thread_comments group by source` shows only `x`. The record layout of the Export changes, so older zips cannot be restored.
+- Confidence: medium. The chain is proven; whether to keep it as a consistency check is your call.
+
+### B2-6 `reading_progress` in the revision trigger generator
+- Kind: removal
+- What / which older thing it serves: `READING_COLUMNS` leaves the column `reading_progress` out of `item_revisions_items_update`. The column has been null in every row since `0002_one_digest.sql`, and no code writes it. It stays only because `items` cannot be rebuilt by a migration (`docs/architecture/database-and-search.md:38`). A new baseline removes that reason.
+- Places: `src/features/item/core/item-revision-triggers.ts:8`. The rest of the column: `src/core/schema/item-tables.ts:18-19` (the two limits), `:30-33`, `:54`, `:65-67` (`items_read_at_end_check`), `src/features/backup/core/backup-item-table.ts:31`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`, `migrations/0002_one_digest.sql` (sets it to null).
+- Proof: `grep -rn "readingProgress\|reading_progress" src web` finds only those declarations; no captured update sets it.
+- Must keep working: `opened` stays in the set, because opening an Item must not raise its revision (`docs/architecture/decisions-and-evidence.md:67`).
+- Needs a step first: the column goes in the new baseline. Read-only check on the old database: `select count(*) from items where reading_progress is not null` gives 0.
+- Confidence: high
+
+### B2-7 Index and trigger statements of the migrations that a single baseline drops
+- Kind: removal
+- What / which older thing it serves: databases of builds before each migration. The final schema needs each statement once.
+- Places:
+  - Created in `migrations/0000_library.sql` for tables or columns that are gone. Indexes: `:71`, `:172`, `:174`, `:274`, `:276`, `:287`, `:382`, `:384`, `:386`, `:415`, `:417`, `:453`, `:455`, `:457`, `:519`, `:548`, `:559`, `:597`, `:599`, `:601`, `:720`, `:722`, `:724`, `:793`, `:795`, `:797`. Triggers: `:995-1004` catalog_version, `:1066-1075` disagreement_pins, `:1133-1159` proposals and highlight_lost_proposals, `:1251-1264` items_disagree_proposals, `:1280-1302` log_entries and log_start, `:1362-1375` overview_gap_proposals, `:1392-1414` pins and reddit_settings, `:1484-1497` tag_merge_proposals, `:1543-1582` topic_checks, topic_merge_proposals and topic_pages.
+  - Dropped and made again: `exports_one_live` in `0001_daily_copy.sql:1` and `:5`. The three `jobs` indexes and three `library_changes_jobs_*` triggers in `0002_one_digest.sql:44-61` and `0006_tidy.sql:40-57`. `settings_revision_*` in `0002:81-92`. The six `threads` triggers in `0002:179-203`. `DROP INDEX items_resurfaced_on` in `0002:214`. `INSERT INTO search_words ... 'optimize'` in `0002:222`, a one-time tidy of the word index after its mass delete.
+  - Emptying the change log: `DELETE FROM library_changes` in `0002`, `0004`, `0006`, `0007` and `0008`.
+  - Tests: `test/daily-copy-races.test.ts:221-262` (applies `0000` and then `0001`), `test/migration-fixtures.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`.
+  - Docs: `docs/architecture/database-and-search.md:34` (the opening four statements of `0008`) needs a new source or goes. Lines `:36-39` are advice for later rebuilds, not for an old build.
+- Proof: comparison of every `CREATE` and `DROP` of an index or trigger in the nine files with `sqlite_master` of the final database.
+- Must keep working: the runner (`applyMigrations`, `src/targets/node/database.ts`, and `src/targets/worker/migrate.ts`). drizzle-kit writes no trigger, no FTS5 table and no `fts5vocab` table, so the baseline must carry by hand: the triggers that `tools/checks/library-change-triggers.ts` prints, `restores_insert_guard`, `restores_update_guard`, `search_parts_words_insert`, `search_parts_words_delete`, `search_parts_write_once`, `settings_revision_insert`, `settings_revision_update`, `search_words` and `search_vocab`. The first rows of `ai_settings_revision` (`0000:1612`), `database_identity` (`:1616`) and the needed names in `sqlite_sequence` (`:1620`) also stay; those of `catalog_version` (`:1614`) and `log_start` (`:1618`) go.
+- Needs a step first: each database must already hold all nine migrations, and its `d1_migrations` rows must then name the new baseline, or the runner tries to create the tables again. Read-only check: `select name from d1_migrations order by id` ends with `0008_highlight_note.sql`. Take a fresh Export and restore it before the old one goes, as item 1 of the roadmap says.
+- Confidence: high
+
+### B2-8 Naming single tables in the trigger generator
+- Kind: removal, my choice
+- What / which older thing it serves: `libraryChangeTriggers(tables)`, `itemRevisionTriggers(tables)` and the command line arguments of the tool print the triggers of named tables only. That is needed when a migration rebuilds or adds one table. Making a full baseline needs only the whole list. What you lose: after v1.0.0 the author of such a migration picks the triggers out of the whole list by hand.
+- Places: `tools/checks/library-change-triggers.ts:4-8`; the parameter and its error in `libraryChangeTriggers` (`src/features/backup/core/library-change-triggers.ts`); the parameter and the filter in `itemRevisionTriggers` (`src/features/item/core/item-revision-triggers.ts`); the words "or a rebuilt one" in `docs/architecture/export-backup-and-restore.md:11`.
+- Proof: the only callers are that tool and `test/library-change-triggers.test.ts`, which passes no argument.
+- Must keep working: the full list, for the test and for the baseline.
+- Needs a step first: none
+- Confidence: high on the callers
+
+### B2-9 Second half of the patterns that recognise a refused Export or Restore
+- Kind: removal
+- What / which older thing it serves: `UNIQUE constraint failed: exports.` and `... restores.`, the message that SQLite gives for an index on plain columns. Both indexes have been on an expression since the first migration that made them, so SQLite always names the index. A dead fallback, not linked to an older build.
+- Places: `|exports\.` in `src/features/backup/core/export-start.ts:10`; `|restores\.` in `src/features/backup/core/restore-upload.ts:14`.
+- Proof: on the final schema a second running Export gives `UNIQUE constraint failed: index 'exports_one_live'`, a second open Restore `UNIQUE constraint failed: index 'restores_one_open'`. The tables have no other unique rule than their AUTOINCREMENT id, which these inserts do not set. First forms, already on the expression `(1)`: 706087d0 (#396) and ee2b375f (#428), both 2026-11-15.
+- Must keep working: the first half of each pattern, for two starts at the same time. `test/daily-copy-races.test.ts:251` checks the name of the Export index.
+- Needs a step first: none
+- Confidence: high for SQLite. D1 was not run; it is SQLite and passes this message on.
+
+### B2-10 Transition `cancel-failed to cancelled` in the Restore guard
+- Kind: removal
+- What / which older thing it serves: allows a Restore whose undo gave up to become cancelled in one step. A Restore reaches `cancel-failed` only through `undo`, which needs `wrote = 1`. The one move from `cancel-failed` to `cancelled` needs `wrote = 0`, and nothing sets `wrote` back. Dead branch, not linked to an older build.
+- Places: `migrations/0000_library.sql:1209` in `restores_update_guard`; `cancel-failed` in `STOPPABLE` as far as `cancelUnwritten` uses it (`src/features/backup/core/restore-lifecycle.ts`); `STOPPABLE` in the row "cancel before the first record" of `test/restore-lifecycle.test.ts:51`.
+- Proof: `undoStarted` and `unwrittenCancelled` in `restore-lifecycle.ts`; `wrote` is written only as `true`, in `libraryWritten`. The test stages the state by hand.
+- Must keep working: `cancel-failed to cancelling` (a second Cancel) and `cancelling to cancelled` (the end of the undo).
+- Needs a step first: none; do it in the new baseline.
+- Confidence: high that it is unreachable; little gain.
+
+## Looked old but stays
+Indexes. "Scan" means that the named table is read in full without the index.
+- `agent_tokens_digest_unique`: finds the token of each API call.
+- `ai_tasks_executor_state`: count and list of open Grok Bot tasks (`src/features/ai/core/bot-task-start.ts:64`).
+- `ai_tasks_item`: cascade when an Item is deleted.
+- `ai_tasks_job`: finds the task of a job (`src/features/ai/core/bot-task-rows.ts:30`).
+- `digests_item`: one Digest for each Item, every Digest read, and the parent key of `digest_x_posts`.
+- `exports_one_live`: one live Export of each kind; used by no query, but `startExport` catches its refusal.
+- `restores_one_open`: one open Restore; used by no query, but `restore-upload.ts` catches its refusal.
+- `exports_state`: read by the `WHEN` of every `library_changes` trigger, so by each write to the library.
+- `highlights_created_at` and `notes_updated_at`: order of the Highlights page (`src/features/item/core/highlights-page.ts:88`, `:104`).
+- `highlights_item`, `item_aliases_item`, `search_parts_item`: reads by Item and the cascade of an Item delete.
+- `item_file_objects_copies`: copies of one Item's files by key range (`copiesOf`).
+- `item_file_objects_current`: one published file for a key in a Restore. The lookup could use `item_file_objects_copies`, the uniqueness could not.
+- `item_file_objects_run`: files of one Restore, for its undo (`objectsOfRun`, `mappedJobId`).
+- `item_tags_item_tag`: one row for each pair; also the row key that `keyColumnsOf` gives to Export and its triggers.
+- `item_tags_tag`: Tag filter, Tag counts and the foreign key to `tags`.
+- `items_normalized_url_unique`: one Item for each link, conflict target of the save.
+- `items_post_text_key`, `media_file_key`: the sweep asks whether a file is still named.
+- `items_posted_at_id`, `items_saved_at_id`: list orders (`src/features/item/core/item-selection.ts:109`) and the count of a token's Daily budget.
+- `items_topic`: Topic filter, Topic counts and the foreign key to `topics`.
+- `jobs_by_item`: closed jobs of an Item and the cascade; the partial index below holds only open ones.
+- `jobs_one_open_per_item_kind`: one open job of a kind for each Item.
+- `jobs_state_next_attempt`: due and expired jobs in order.
+- `library_changes_table_seq`: changes of one table in a pass (`src/features/backup/core/export-pages.ts:137`). Without it SQLite reads the changes of all tables.
+- `media_item_source`: conflict target of the image upsert, and media by Item.
+- `passkeys_credential_id_unique`: sign-in with a passkey.
+- `pending_owner_keys_key_digest_unique`: finds a pending owner key at each sign-in.
+- `related_items_position`: one Item for each place, and the order of the list.
+- `related_items_related`: cascade from the linked Item, and the triggers that raise the revision of Items that link to it.
+- `search_parts_highlight`: the foreign key to `highlights` and one part for each Highlight.
+- `supplied_digests_item`: one supplied Digest for each Item.
+- `tags_key_unique`, `topics_key_unique`: conflict targets of `catalog-names.ts:42-43`.
+- `thread_comments_id`: a comment id is unique in a thread; lookup of a Highlight's comment.
+- `tidied_items_item`: "was this Item tidied later" (`src/core/digest-state/tidying-rows.ts:88`) and the cascade.
+- `waiting_links_next_try`: the minute tick picks due links.
+- `x_authors_picture`: the foreign key that sets the picture to null when a media row goes.
+- All primary key indexes: conflict targets or lookups. `instance_look` showed in no plan, but is the conflict target of `src/features/access/core/instance-look.ts:27` and `:40`.
+
+Triggers and search tables.
+- Insert triggers of `library_changes` (all tables, `pending_pages` and `jobs`): a link saved while an Export runs.
+- `jobs` and `pending_pages` triggers that log `items`: the Item record of an Export carries `open_work` and `pending_page`.
+- `library_changes_x_authors_update`: no code updates the table, but the foreign key to `media` does.
+- Delete triggers of the other exported tables: an Item, Highlight, Digest, Tag link or Waiting link removed while an Export runs.
+- `item_revisions_items_insert`, `_update`, `_linked` and the triggers of the parts of an Item: late Note, Highlight, Correction and delete writes are refused by revision, and the Reader notices a changed title of a Related Item.
+- `item_revisions_thread_comments_delete` without its insert and update: the `threads` row written in the same batch raises the revision.
+- `settings_revision_insert`, `settings_revision_update`: a Provider check whose answer comes after another choice changes nothing.
+- `restores_insert_guard`, `restores_update_guard`: refuse a wrong state change. Every other transition in the list has a move in `MOVES`, and all eight phases are in use.
+- `search_parts_words_insert`, `search_parts_words_delete`: fill the word index.
+- `search_parts_write_once`: refuses a change that would leave the word index wrong. No code makes one; it is a refusal, not support for an old form.
+- `search_words`, `search_vocab`: search, Related candidates, and close matches (`src/features/item/core/search-near.ts:87`).
+- `item_file_objects` and `resolvedFile`: the file mapping of a Restore, current behaviour.
+- The tool `tools/checks/library-change-triggers.ts`: needed to write the next baseline, because drizzle-kit makes no triggers.
+
+## Covered
+- All 42 named indexes, all primary key indexes, all 102 triggers, `search_words` with its shadow tables, and `search_vocab`. All nine migration files for index and trigger statements. Code, tools, tests and docs that name an index or trigger or list triggers. All foreign keys with their delete action.
+- Partial: test files that use no database, the Worker tests and the smoke tests were not captured. "Never written" therefore rests on the search of `src`, with the capture as a second check. Plans come from `node:sqlite`; no D1 was run.
+- Tables, columns, defaults and CHECKs were judged only where an index or trigger depends on them; angle B1 has the rest.

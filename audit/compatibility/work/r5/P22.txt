@@ -1,0 +1,100 @@
+# P22: candidates
+
+### P22-1 Named import cursor of the batch call
+- Kind: removal
+- What / which older thing it serves: `import: {name, cursor, previous, previousUpdatedAt}` in `POST /api/v1/items/batch`, `GET /api/imports/{name}` and the table `imports`. It served the web app's old Import page and the old Grok Bot, which kept one post id as its bookmark cursor; both are replaced.
+- Places: `src/features/paste/core/import-cursor.ts:12-67` (whole file); `src/features/paste/core/batch-paste.ts:3,16,39,266,283-287,295` (`BatchDone.import`, `cursor`, `saveImport`); `src/core/contract/import-contract.ts:5,7,11-38,64,68-72` (`ImportNameSchema` with the reserved-name check, both write forms, `StoredCursorSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts` (`import` in request and answer, `"import"` in `BatchInvalidSchema.field`); `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/http/batch-routes.ts` (description, `field === "import"`, `import: pasted.import`, the "import cursor stays" texts); `src/core/schema/import-tables.ts:7` (`imports`) with three triggers in `migrations/0000_library.sql:289,1163-1173`; `src/features/backup/core/backup-tables.ts:151`; `docs/architecture/export-backup-and-restore.md:44` ("the import cursor"). Tests: `test/batch.test.ts` (the cursor cases), `test/restoring.test.ts:25-45`, `test/token-scopes.test.ts:116-120,183`, `test/restore-limits.test.ts:100-126`, `test/table-rows.ts:137`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: No client of today's build sends or reads it. The web app's `batchOf` sends links only, and commit 623d12bd says "The web app sends no cursor any more" and "The page `/import` is gone". That commit also says "The cursor stays for the Grok Bot", but the bot sends only `{"links": ...}` (`bot/scripts/threadsift.sh:237`) and keeps its place through the separate route and table of the bookmark window (`/api/imports/x-bookmarks-marker`, `threadsift.sh:35-36`, since a6bbff8a, which kept "the legacy cursor separate while the new skill is staged"). The Extension and `skills/threadsift-api/SKILL.md` do not name it. What is lost: the OpenAPI text offers the field to any agent, so a script of the owner's own that uses it would lose its cursor. `BatchRequestSchema` is a plain `z.object`, so a leftover `import` would afterwards be ignored without an error; make it strict if it should be refused.
+- Needs a step first: update the installed Grok Bot to the version with the bookmark window, and check that no script of the owner sends `import`. The Export format changes with the table, so do it in the one baseline change. The bookmark window stays.
+
+### P22-2 Unguarded overwrite of a named cursor
+- Kind: removal
+- What / which older thing it serves: The write form without `previous` overwrites the cursor with no check. Commit 418af93a names the X bookmark sync of the then Threadsift bot as its sender.
+- Places: `src/core/contract/import-contract.ts:32-36` (`previous: z.null().optional()`, only the `.optional()` part); `src/features/paste/core/import-cursor.ts:30-34` (`onConflictDoUpdate` branch) and `:62` (`previous === undefined`); the sentence "`{name, cursor}` stores a text of yours" in `src/features/paste/http/batch-routes.ts`; `test/batch.test.ts` ("saved-list"), `test/restoring.test.ts:28,35`.
+- Proof: Part of P22-1, listed apart in case the owner keeps named cursors. The bot no longer sends `import` at all, and the guarded forms (`previous: null` for a new name, `previous` with `previousUpdatedAt` for a move) cover every use. Afterwards the strict union answers 400 to a write without `previous`.
+- Needs a step first: same as P22-1.
+
+### P22-3 Looking up Items under older YouTube spellings
+- Kind: removal
+- What / which older thing it serves: Every paste, batch, budget check, page save and `url` filter also searches for Items stored under another spelling of the YouTube address (`m.youtube.com/watch?...`, or extra query parts). Only Items saved before the address rules changed have such keys.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:22-115,130` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `Naming.addresses`, `firstStored`); callers `src/features/paste/core/links-held.ts:21,29-40`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; `docs/architecture/speed.md:35` ("every stored spelling"); tests `test/item-list-order.test.ts:122-142`, `test/kernel-reads.test.ts:238-275`.
+- Proof: 72853412 added it for this reason: "When only older spellings exist, reuse the lowest matching Item id". d912940c kept the part that "a Paste can store", because `m.youtube.com/watch?t=1&?v=abc` was still stored as a mobile address. 8e9fe1cb ended that one day later and changed the test's message from "a Paste can store the mobile address" to "dropping the timestamp reveals the video id". Today new Items are keyed by `parseLink`, and parsing its result again gave the same key for all 870,912 generated YouTube addresses, also with a stray `?` before a parameter. Only a parameter that starts with two stray question marks (`??list=x`) still gives a key that changes when parsed again; such a malformed link would lose its match with the clean address, nothing else. An exact match on `normalized_url` is enough, and the matching of short links (`item_aliases`) stays.
+- Needs a step first: in each real library find the Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, and rewrite them, or merge them where the clean address is already saved. Without it a paste of such a video makes a second Item.
+
+### P22-4 Title-only reading of a page whose link is a post or a repository
+- Kind: removal
+- What / which older thing it serves: `detailsOfPage` takes the parsed link and gives only the title when its kind is not `link`. It comes from the time before the readers for Reddit, X and GitHub took those addresses (2effa494).
+- Places: `src/features/fetch/core/page-source-reader.ts:36` (the argument `parseLink(address)`); `src/features/source/core/details.ts:112-120` (parameter `link`, `link.kind !== "link"`) and `:79` (`| null` of `titleOnly`); `test/source-rules.test.ts:77-83` (argument `parseLink(ADDRESS)`).
+- Proof: `pageSourceReader` is used only when no other reader takes the address (`src/features/fetch/core/source-readers.ts:7-11`). `redditReader` takes every address with source `reddit`, `xReader` every address with a status id, and `githubReader` every kind `github-repo`. `parseLink` gives no other kind than these and `link`, so the condition is never true. The address passed is the Item's own, not the one a redirect led to, so a redirect cannot make it true. `content: null` stays for Reddit (`src/features/reddit/core/oembed-details.ts:53`).
+- Needs a step first: none
+
+### P22-5 Test of the Highlight note migration
+- Kind: removal
+- What / which older thing it serves: It builds a library at migration 0007 and checks its conversion to `0008_highlight_note.sql`, including the end of an Export that an older build started.
+- Places: `test/highlight-note-migration.test.ts` (whole file); it shares `olderLibrary`, `converted`, `assertRefusedWhole` and `OPEN_RESTORES` of `test/migration-fixtures.ts` with the other migration tests.
+- Proof: With one baseline an empty database never passes through 0007. Roadmap item 1 plans that baseline. The behaviour of notes is covered by `test/highlight-note.test.ts`.
+- Needs a step first: every real library is on the newest migration and its migration records are converted to the one baseline.
+
+## Looked old but stays
+- `src/features/github/core/github-cooldown.ts:30-48` (`ceiling`): `startCooldown` never writes an end beyond one hour, but a clock that is set back makes a stored end too far away.
+- `src/features/github/core/github-fetch.ts` (`topics` and `private` defaults, `encoding !== "base64"`, `NOASSERTION`) and the API version `2022-11-28` in `github-api.ts`: they face GitHub's answers, not an older build.
+- `src/features/github/core/github-fetch.ts` (`isSameName`, second README request): a repository that was renamed on GitHub.
+- `src/features/github/core/github-credential.ts` (`unreadable`): a changed or missing sealing key, also today.
+- `src/features/fetch/core/page-source-reader.ts:25` (`NOT_REQUESTED`): Reddit and X pages that are no post, such as a subreddit or a profile, reach this reader.
+- `src/features/paste/core/item-held.ts:22` (`holdsShortAddress`, `long-saved-link`): `POST /api/v1/items` takes a body of 8 MB and the URL has no length limit, so an Item can hold an original link above 500,000 bytes.
+- `src/features/paste/core/batch-paste.ts` (`refused` for a held link without an Item): the Item is deleted between two reads.
+- `src/features/paste/core/bookmark-window.ts:22` (pages answered as `cursor`): today's bot reads and sends this name.
+- `src/features/paste/core/links-held.ts` (`aliasedItemsRead`): short links that today's build resolved.
+- `test/item-file-places.test.ts` (`wrote`, `absent`, files at their own place): files after a Restore of today's build and files saved after it.
+- `test/item-reads-neighbour.test.ts` (`older`, generation -1): a Digest made from an earlier text of the same Item.
+- `test/instance-database.ts` (`latestMigration`): a Restore refuses an Export with another migration.
+- `test/import-list.test.ts` (Reddit CSV, browser bookmarks file): files the owner can paste today.
+- Words "earlier copy" and "older note" in `test/item-detail-edits.test.ts` and `test/highlight-note.test.ts`: two tabs or devices of the same build.
+
+## Files
+- /home/user/ts-src/test/guarded-delete.test.ts: read
+- /home/user/ts-src/test/held-timers.ts: read
+- /home/user/ts-src/test/highlight-anchor.test.ts: read
+- /home/user/ts-src/test/highlight-note-box.test.ts: read
+- /home/user/ts-src/test/highlight-note-migration.test.ts: read
+- /home/user/ts-src/test/highlight-note.test.ts: read
+- /home/user/ts-src/test/highlight-selector.ts: read
+- /home/user/ts-src/test/highlights-page-fixtures.ts: read
+- /home/user/ts-src/test/highlights-page-size.test.ts: read
+- /home/user/ts-src/src/features/fetch/core/page-source-reader.ts: read
+- /home/user/ts-src/src/features/fetch/core/plugin-fetch.ts: read
+- /home/user/ts-src/src/features/fetch/core/source-readers.ts: read
+- /home/user/ts-src/src/features/github/core/github-api.ts: read
+- /home/user/ts-src/src/features/github/core/github-cooldown.ts: read
+- /home/user/ts-src/src/features/github/core/github-credential.ts: read
+- /home/user/ts-src/src/features/github/core/github-fetch.ts: read
+- /home/user/ts-src/src/features/github/core/github-rate-limit.ts: read
+- /home/user/ts-src/src/features/github/core/github-reader.ts: read
+- /home/user/ts-src/src/features/github/core/github-token.ts: read
+- /home/user/ts-src/src/features/github/core/repository-asked.ts: read
+- /home/user/ts-src/src/features/github/http/github-routes.ts: read
+- /home/user/ts-src/src/features/paste/core/admission.ts: read
+- /home/user/ts-src/src/features/paste/core/batch-paste.ts: read
+- /home/user/ts-src/src/features/paste/core/bookmark-window.ts: read
+- /home/user/ts-src/src/features/paste/core/import-cursor.ts: read
+- /home/user/ts-src/src/features/paste/core/item-held.ts: read
+- /home/user/ts-src/src/features/paste/core/item-queue.ts: read
+- /home/user/ts-src/src/features/paste/core/item-save.ts: read
+- /home/user/ts-src/src/features/paste/core/links-held.ts: read
+- /home/user/ts-src/test/highlights-page.test.ts: read
+- /home/user/ts-src/test/highlights-paging.test.ts: read
+- /home/user/ts-src/test/hook-page.ts: read
+- /home/user/ts-src/test/hostile-text.ts: read
+- /home/user/ts-src/test/import-list.test.ts: read
+- /home/user/ts-src/test/instance-database.ts: read
+- /home/user/ts-src/test/instance-session.ts: read
+- /home/user/ts-src/test/instance.ts: read
+- /home/user/ts-src/test/item-detail-edits.test.ts: read
+- /home/user/ts-src/test/item-file-places.test.ts: read
+- /home/user/ts-src/test/item-files.test.ts: read
+- /home/user/ts-src/test/item-list-order.test.ts: read
+- /home/user/ts-src/test/item-note-format.test.ts: read
+- /home/user/ts-src/test/item-opened.test.ts: read
+- /home/user/ts-src/test/item-planner.test.ts: read
+- /home/user/ts-src/test/item-polling.test.ts: read
+- /home/user/ts-src/test/item-reads-neighbour.test.ts: read

@@ -1,0 +1,17 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H12-31 -> T07-6 (`other-release` stays), T07-3 (`ReleaseSchema`, `src/features/backup/core/restore-check.ts:24`, and the first parse), T07-1 (`other-build`, `tableOfOtherBuild`, the test variant), T06-1 (`verifiedRelease`, the texts of a held Restore, `test/restore-steps.test.ts:99-108`, `test/restore-object-recovery.test.ts:70-81`, the doc half sentence). Answering `format` for another migration brings no new fact: that text says "or a record file in it is damaged" (`web/src/settings/restore-text.ts:103-104`), which is false for an intact zip
+- Q2-5 -> T07-1 (`columns` and `optional` in `TableEntrySchema`, `sameNames`, `tableOfOtherBuild`, `src/features/backup/core/export-format.ts:193`, the same loss). The wider ranges `export-format.ts:25-32` and `:131-159` hold nothing more to delete: `files` and `rows` stay, and `layoutOf` with `buildLayout` stays until T09-2 goes, as T07-1 says. Its step is not right: older zips stay readable for the schema, because `z.object` ignores the unknown fields
+- U3-14 -> T07-4 (every place, also `test/zip-fixtures.ts:26` and `src/features/backup/core/restore-job.ts`, which the find leaves out). `restore-check-unit.ts:54` has an inferred type and needs no change
+- Y17-3 -> T06-1 (`verifiedRelease`, `afterRelease`, `web/src/settings/restore-text.ts:132-159` and `:183`, the three tests, the doc half sentence) and T06-2 (the migration as cache key, the read for each unit). Lines 160-163 of its range `restore-text.ts:132-163` are `refusalLabel`, which shows the error of an upload today and stays
+- Y37-2 -> T07-6 (`other-release` stays; same argument about `format` as H12-31), T07-1 (`other-build`, and the step for `restores.failure`), T07-3 (`ReleaseSchema`, and the variant at `test/restore-check-variants.ts:119-130`). In its range `test/restore-check-variants.ts:120-145` the variant `unknown-column` (`:131-136`) belongs to T07-5
+- Y42-5 -> T06-1 (`test/restore-holding.test.ts` as a whole file, both other tests, `afterRelease`, `verifiedRelease`, both held texts, the doc half sentence) and T06-2 (`migrationRead` in `standingReads`, the cache per migration)
+- Y43-3 -> T06-1 (the same places; also that `search` and `highlights` never use the release, and that `test/restore-steps.test.ts:90` goes) and T06-2 (`standingReads`, `standingOf`, `Standing.migration`, `held.migration`). `migrationRead` itself stays, because the Export uses it (`src/features/backup/core/export-format.ts:181`) and each job attempt still reads it once; `tableOfOtherBuild` goes only with T07-1
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

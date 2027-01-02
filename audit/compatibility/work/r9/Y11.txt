@@ -1,0 +1,126 @@
+# Y11
+
+### Y11-1 Bot kind `proposals` for a Tidying (doc sentence)
+- Kind: removal
+- What / which older thing it serves: The sentence justifies sending the kind `tidy` as `proposals`, because the owner's installed bot skill does not know `tidy`.
+- Places: `docs/architecture/ai-tasks-and-providers.md:36`. Code: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`, used at `ai-task-read.ts:38` and `bot-task-send.ts:62`. Test: `test/bot-kinds-apply.test.ts:38`. Skill: `bot/skills/threadsift/SKILL.md:61`.
+- Proof: The doc itself names the installed skill as the only reason. `tidy` is the only work kind that is renamed, and roadmap item 3 already plans to drop `kindForBot`. The skill of today's build must learn `tidy` in the same change: its line 61 does not list it, so it would answer `unsupported-kind`.
+- Needs a step first: release the skill with `tidy`, and update the installed Grok Bot before the Instance stops sending `proposals`.
+
+### Y11-2 Daily copy asks whether the database is of this build
+- Kind: removal
+- What / which older thing it serves: The guard `DATABASE_IS_OF_THIS_BUILD` stops an older build that still runs on a database that a newer build has already migrated. It is deploy overlap, or an older image started again after an update.
+- Places: `docs/architecture/module-rules.md:54` (last clause). Code: `src/features/backup/core/daily-copy-rules.ts:14`, `copy-upload.ts:48`, `daily-copy.ts:73`. Test: `test/daily-copy-races.test.ts`, "by a build that is older than the database".
+- Proof: Each build applies its own migrations before its first request, job or tick (`docs/architecture/decisions-and-evidence.md:104`). So the newest applied name differs from the newest name in the build only when another build migrated the database. The rest of the guard (run `ready`, copy `open`, same `updated_at`) serves real races and stays. `NEWEST_APPLIED` stays for the Export manifest.
+- Without it: an old build that finishes an upload during an update can mark that copy `good`. The owner stops the Instance before an update, or lets the next copy replace it.
+- Needs a step first: none
+
+### Y11-3 Layout hash of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, the Export format and the table columns. Comparing it makes a copy of another build not count as today's copy.
+- Places: in the share `src/features/backup/core/restore-start-clearing.ts:20` (`copiesNoLongerCurrent`). Also `src/core/export-runs/export-state.ts:112`, `daily-copy-rules.ts:16` and `:35`, `daily-copy.ts:75`, `export-format.ts:137` `buildLayout`, `src/core/schema/export-tables.ts:22` and `:44`, `docs/architecture/export-backup-and-restore.md:26`, and the test "is not finished by another build than the one that started it" in `test/daily-copy-races.test.ts`.
+- Proof: Within one build the hash is constant, so the only other value is the empty text that the start of a Restore writes.
+- Keep: that one fact, "this copy holds the library from before a Restore". It is used by `daily-copy-status.ts:44` (last good copy), `daily-copy.ts:75` (a new copy at once) and `runWithCopyCheck`. A flag can hold it.
+- He loses: a fresh copy right after an update that changes the Export. The next one then comes up to a day later, and until then no copy in the bucket restores into the new build.
+- Needs a step first: a schema change, so do it with the new baseline.
+
+### Y11-4 Automatic rollback in the live deploy
+- Kind: removal, my choice
+- What / which older thing it serves: After a failed deploy or health check, the script puts the previous Worker version back. It serves no particular old build.
+- Places: `tools/live-deploy.sh`, `previous`/`version` and everything after the health check. In the share: `test/live-deploy.test.ts:12-14`, `:18-20`, `:25-32`, `:45`, `:53`, `:78`, `:124` (title), `:135-177`. Doc: the "live demo" line under Rollback in `docs/architecture/ci-releases-and-rollback.md`.
+- Proof: The path only moves traffic to another build. The checks on `d1_migrations` dates exist only to decide whether that older code can read the schema.
+- Also: `docs/architecture/decisions-and-evidence.md:104` says the deploy migrates in a step of its own because the rollback must know the time of the last migration. The Worker applies its migrations itself.
+- Keep: build before migrate, the stop when the database is missing, and the `/api/session` check that fails the job.
+- He loses: a broken live demo stays broken until the next good deploy or a manual rollback.
+- Needs a step first: none
+
+### Y11-5 Lookup of YouTube links stored under an older spelling
+- Kind: removal
+- What / which older thing it serves: Commit 72853412 changed how a YouTube link is normalized and added a search for Items stored "when only older spellings exist". d912940c dropped the GitHub and youtu.be forms but left `m.youtube.com` and the query variants.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`. `src/core/kernel/link-naming.ts`: the `candidates` query, `addressesOf`, `storedLink`, `storedAddresses`, `storedAddressesRead`, the `addresses` list of `Naming`, and the ordering in `firstStored`. Callers: `agent-token-budget.ts:164`, `item-filters.ts:63`, `links-held.ts:21`, `page-save.ts:68`, `save-link.ts:98` and `:242`. Tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122-145`.
+- Proof: Today's `parseLink` (`src/core/contract/links.ts:198`) writes every video address as `youtube.com/watch?v=<id>`. It is also stable: 400,000 generated addresses (YouTube, X, GitHub, Reddit, Spotify, others) gave no case where `parseLink(parseLink(x))` differs from `parseLink(x)`. So a stored address can match a wanted one only when both are equal, which the exact lookup already finds. The tests reach the other path only by inserting `m.youtube.com` rows by hand.
+- Related: the second `parseLink(normalizedUrl)` in `src/core/contract/link-place.ts:13` `spellingOf` is then a plain comparison with `normalizedUrl`.
+- Keep: the exact lookup, and the short-link alias.
+- Needs a step first: on each Instance, rewrite `items.normalized_url` to today's form and merge the Items that become equal. Then make a new Export, because an older one brings the old addresses back.
+
+### Y11-6 Required hosts in the Extension's access clean-up
+- Kind: unsure
+- What / which older thing it serves: `requiredOrigins` keeps hosts that the manifest itself demands through `host_permissions` or `content_scripts`. The built Extension declares neither.
+- Places: `extension/lib/access.ts:12-23`, `:48` and the second half of `:51`. The `zod` import goes with it.
+- Proof: `extension/wxt.config.ts` sets only `optional_host_permissions`. The one script entrypoint besides the background, `capture.ts`, is a `defineUnlistedScript`. No version of `wxt.config.ts` in the history had `host_permissions`. So in the shipped Extension the set is always empty.
+- Why unsure: `tools/extension-chrome-save.ts:52` writes `host_permissions` into a copy of the manifest. Without this function the clean-up would probably fail to remove those hosts there, report `kept`, and change the text that `configure` expects. `wxt` in serve mode adds a localhost host too, but the repository has no script for that mode. No user action reaches the code, only that check.
+- Needs a step first: change the check so that it does not depend on the function.
+
+### Y11-7 Access clean-up when the Extension is installed or updated
+- Kind: unsure
+- What / which older thing it serves: The `onInstalled` listener runs `reconcileAccess`. Commit 1a54df54 relied on it so that the Extension "gives back what it holds when it updates", meaning the reddit.com access of older versions.
+- Places: `extension/entrypoints/background.ts:14-16`, calling `extension/lib/access.ts:61`.
+- Proof so far: A fresh install holds no optional host. Each Save already runs the clean-up (`extension/lib/change.ts:48`), and `onStartup` repeats it at the next browser start.
+- Why unsure: The listener is older than the Reddit removal (12ade1e9). An update or reload of the Extension that stops a Save between the granted host and the clean-up would be repaired at once by it, and otherwise only at the next browser start.
+- Needs a step first: update the installed Extension once with the listener still in it, so that it gives the reddit.com access back.
+
+### Y11-8 Condition `starting` that is always true
+- Kind: removal
+- What / which older thing it serves: `clearedAtStart` takes a condition for its five statements. Its only caller passes `true`.
+- Places: `src/features/backup/core/restore-start-clearing.ts:16-22`, `src/features/backup/core/restore-start.ts:40`. With it go the `when` parameters of `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112`) and `tidyingsCleared` (`src/core/digest-state/tidying-rows.ts:123`), which have no other caller.
+- Proof: When 27d67e5e added the function, the caller passed a real condition on the Restore row. Today `guardedWrite` in `restore-start.ts:39` holds the whole batch, so no statement needs one of its own. `deletedTasks` and `endedExport` keep their parameter, because other callers pass a real one.
+- Origin: left over from an earlier shape of the code, not from an older build's data.
+- Needs a step first: none
+
+### Y11-9 Sentence about the removed Pins
+- Kind: removal
+- What / which older thing it serves: "There is no table of old names, because that would be the removed Pins" explains today's design by a feature that no longer exists.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`, last sentence.
+- Proof: A search for the word in `src`, `web`, `docs`, `GLOSSARY.md` and `AGENTS.md` finds no other mention of that feature. The two sentences before it already say what happens to an old name.
+- Needs a step first: none
+
+### Y11-10 `wrangler` in a check fixture
+- Kind: removal
+- What / which older thing it serves: The test feeds the command `wrangler d1 migrations apply db --remote`. The repository moved to the `cf` CLI in 10a9d8e9.
+- Places: `test/check-automation.test.ts:81`.
+- Proof: No script, workflow or guide calls `wrangler` any more. The pattern `MIGRATION` in `tools/checks/automation.ts:25` matches `migrations apply` and does not look at the program name, so `cf d1 migrations apply db` tests the same thing.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/checks/writes/write-findings.ts:64` `SAFE_TO_ASK` with `database_identity`: without it the check reports `delete-item.ts:27` and `highlight-removal.ts:40`, so today's code needs it.
+- `tools/checks/writes/write-findings.ts`, other word lists (`among`, `isNotNull`, `Lease`, `Session`, `any`, `race`): dropping each one changes no finding today, but they describe forms the check must understand, not an older build.
+- `web/src/app/ModuleBoundary.tsx`: a code chunk can also fail to load because the network fails, not only after a deploy.
+- `src/core/kernel/read-again.ts`: covers a write that lands between two reads of the same build.
+- `src/core/contract/links.ts:33-54` (`twitter.com`, `mobile.`, `i/web/status`, leading zeros, `.git`, `redd.it`, `/u/`): forms of links that people paste today.
+- `test/library-storage.ts:16` `noteLibraryAsAnotherTab`: a second tab of the same build, in today's stored form.
+- `test/live-deploy.test.ts:23` `threadsift-old`: another database in the same account, which proves that the name must match exactly.
+- `test/check-automation.test.ts:78-125`, migrate only after the build: a failed build must not leave the running Worker on a new schema, which today's deploy can cause by itself.
+- `test/x-intake-rows.ts:44` `leftOut` optional: today's stored thread has it only when replies were left out.
+- `tools/test-scratch.ts:18`: removes folders of test runs that were killed.
+- `index.html:8-9`, PNG beside SVG icon: I found no statement of which browsers are supported, and not every browser shows an SVG icon.
+- `docs/guides/providers.md:24`, aliases without a version when Claude Code gives no list: a current failure of an outside program.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/tools/checks/writes/write-findings.ts
+- read: ~/.cache/threadsift-compat/src/index.html
+- read: ~/.cache/threadsift-compat/src/test/library-storage.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/read-again.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/XForms.tsx
+- read: ~/.cache/threadsift-compat/src/docs/guides/providers.md
+- read: ~/.cache/threadsift-compat/src/test/short-link-hops.test.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/access.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/links.ts
+- read: ~/.cache/threadsift-compat/src/test/live-deploy.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/ModuleBoundary.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/kit/use-panel.ts
+- read: ~/.cache/threadsift-compat/src/docs/architecture/module-rules.md
+- read: ~/.cache/threadsift-compat/src/tools/test-scratch.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/list-paging.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-visits.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-start-clearing.ts
+- read: ~/.cache/threadsift-compat/src/test/x-intake-rows.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/ItemArt.tsx
+- read: ~/.cache/threadsift-compat/src/test/fake-model.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/core/digest-placed.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/media-writes.ts
+- read: ~/.cache/threadsift-compat/src/test/check-automation.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/MoreTopics.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/library/ListBody.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/store/list-order.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/seed-wire.ts
+- read: ~/.cache/threadsift-compat/src/docs/architecture/ai-tasks-and-providers.md

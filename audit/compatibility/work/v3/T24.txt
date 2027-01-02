@@ -1,0 +1,49 @@
+# Theme 24, hunt round 2
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted.
+
+## Covered
+- P09-3 -> T24-4
+- P10-2 -> T24-1 (its two web texts, their type and `noteOf` are in the entry)
+- P11-1 -> T24-8. The known "stays" is right. The claim that only the bot's skill teaches this shape is wrong: the API text (`src/features/paste/http/save-route-text.ts:9`) lists the fields of `post` without `quoted`, so an agent that follows it relies on the default.
+- P11-7 -> T24-2 (also its point that an unreadable Digest should be refused like the other two columns)
+- P21-3 -> T24-5
+- Q1-20 -> T24-1
+- Q11-18 -> T24-8
+- Q12-17 -> T24-1 and T24-2
+- Q2-15 -> T24-1
+- Q4-14 -> T24-8 (the same counter-fact as for P11-1)
+- Q6-13 -> T24-1 and T24-2
+- Q6-20 -> T24-8 (lines 44 and 48 of `x-wire.ts` are about `images`, not `quoted`)
+- Q8-4 -> T24-1 and T24-2
+
+## Changes to known entries
+
+### CHANGE T24-1
+- From: P33-3
+- Add places: `src/features/item/core/fetch-result.ts:20` (`withdrawnFetch`): `xNote: XReadNote | null` becomes `xNote: XReadNote`.
+- Correct: nothing else. After T24-1 no caller passes null any more: `unreadableWrites` (`src/features/x/core/x-verify-store.ts:68`) gets a note from every caller, and `src/features/x/core/x-intake-writes.ts:66` and `test/item-withdraw-neighbour.test.ts:63` pass `"bot-unavailable"`. Ran: with the job, publish, store and read changes of T24-1 and this one, the type check passed. So did the tests x-verify, x-verify-job, x-intake-answer, x-intake-refused and item-withdraw-neighbour. In x-verifications only the test that T24-1 deletes failed.
+- Verdict changes to: unchanged
+
+### CHANGE T24-6
+- From: P11-3
+- Verdict changes to: delete now. It is dead code and no support for an older build. The benefit is small.
+- Correct: the entry says that splitting the schema would add lines, and round 1 said that the refusals for the bot must stay in some form. Both do not hold. The schemas are strict objects, so they refuse every field they do not name. `NO_IDENTITY` and `NO_AUTHOR_ID` exist only because the stored schema names three fields that no stored row has. When these fields leave the schema, the refusals need no code of their own. Ran: `src/core/contract/x-wire.ts` got 13 lines shorter.
+- Add places:
+  - `src/core/contract/x-wire.ts:54-57` (`IDENTITY`) and `:71` (`XUserId`): delete
+  - `src/core/contract/x-wire.ts:62`, `:77-78`, `:90-91` (`authorId`, `...IDENTITY`): delete
+  - `src/core/contract/x-wire.ts:101` (`NO_IDENTITY`), `:103` (`NO_AUTHOR_ID`), and their uses at `:106`, `:112-113`, `:121-122`: delete
+  - the types `XQuoted`, `XReply` and `XPost` at the end of `src/core/contract/x-wire.ts`: add the fields by hand as optional `string | undefined`. `XQuoted` gets `displayName` and `profileImageUrl`; `XReply` and `XPost` get these and `authorId`. The reader of the X API fills them (`src/features/x/core/x-api-map.ts:101,178,204`), and `x-author-sources.ts:19-21`, `x-thread.ts:124` and `x-replies-ranked.ts:88-113` read them. None of these files changes.
+  - `test/x-picture-fixtures.ts:17-20` (`withName`) and `:34-38` (`named` in `namedItem`), delete: the fixture puts author names into a stored check, which no build does. Store the plain `value`, and after `settledItem` insert one row per author into `x_authors` (`item_id`, `handle` in lower case, `display_name`) with `insert or ignore`. Without this change both tests of `test/x-author-pictures.test.ts` fail.
+- Proof:
+  - `StoredXThreadSchema` parses only in `src/core/x-verifications/x-verification-read.ts:36`. The thread in that column comes from `XBotThreadSchema`, which forbids the three fields (`src/features/x/core/x-intake-answer.ts:60`), and a later step only shortens reply texts. A thread read from the X API never becomes a stored check (`src/features/x/core/x-api-stored.ts:40`).
+  - The commit that added the fields (7112e979, 2026-12-04, #930) already refused them from the bot, so no older stored row has them either.
+  - Ran: a thread that names `authorId`, `displayName` or `profileImageUrl` on the post, a reply or a quoted post, with a text or with null, is refused before and after, by the schema for the bot and by the one for a Paste. Only the words of the refusal change, from "post.displayName Invalid input: expected never, received string" to "post Unrecognized key: "displayName"". The log code changes in the same way and no longer names the field.
+- What stays: `leftOut` in the stored schema, which `x-replies-ranked.ts` really writes, and its `z.never()` for the bot.
+- Must keep working, and how to check it: names and pictures of authors after a read through the X API. Ran after the change: the type check, and the tests x-api-map, x-api-stored, x-author-pictures (with the new fixture), write-order, x-posts, x-thread-storage, x-removed-copies, x-withdraw-publish, x-withdraw-tables, x-stored-replies, source-rules and openapi. All passed. The full suite was not run.
+- Step first: none
+- Goes before or with: nothing. T24-1 changes other files.
+- Rough lines that go: 13 net in the product code
+
+## New entries
+None.

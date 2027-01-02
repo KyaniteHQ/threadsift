@@ -1,0 +1,268 @@
+### Q4-1 Unversioned bot addresses
+- Kind: removal
+- Remove the three exact aliases, including the incidental PATCH match.
+- Places: `src/http/app.ts:15` BOT_ADDRESSES, :19 servedPath, :27, `src/targets/node/index.ts:7,22`, `bot/scripts/threadsift.sh:31-37`
+- Proof: fc8e5564 rewrites /api/items, /api/items/batch and /api/topics regardless of verb. Switch check, search, save and bookmarks-send to /api/v1 equivalents. Unmatched requests get normal auth/404 handling (`src/http/app.ts:48`). Leave distinct private subroutes alone. Retire `AGENTS.md:46` exception, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27` and old expectations in `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49` and `test/bot-bookmark-sync-harness.ts:31`.
+- Needs a step first: Release and install the switched script on the owner's bot before removing aliases on every Instance.
+
+### Q4-2 Tidy sent as proposals
+- Kind: removal
+- Remove kindForBot's tidy → proposals translation on dispatch and task fetch.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `test/bot-kinds-apply.test.ts:38`
+- Proof: `src/core/compose/bot-kinds.ts:10` registers tidy. Only the old vocabulary in `bot/skills/threadsift/SKILL.md:61` needs proposals. Teach tidy at both ends and keep refusal of unknown kinds.
+- Needs a step first: Finish outstanding callbacks and update bot skill, release checksums and Instances together.
+
+### Q4-3 Retired bot tasks
+- Kind: removal
+- Drop topic_overview, topic_proposals and disagreement_proposals from the skill's accepted task list.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: After f83b25e0 and ccddf067 none has a handler in `src/core/compose/bot-kinds.ts:10`. Unknown tasks still hit the refusal at skill line 62.
+- Needs a step first: Resolve any old queued work and install the revised skill.
+
+### Q4-4 Digest summary
+- Kind: removal
+- Remove summary from the bot Digest example.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `src/core/contract/x-intake-contract.ts:29`, `src/core/contract/digest-schema.ts:27`
+- Proof: SuppliedDigest strips the extra key. Title, topic, tags, keyPoints and keptComments survive. See 71e9f1fc. Keep ordinary input validation.
+- Needs a step first: Update installed skill.
+
+### Q4-5 Verification Digest to wake older scripts
+- Kind: unsure
+- Retire only the synthetic release Digest used to get a bot to update when ping cannot trigger it.
+- Places: `src/features/ai/core/bot-release-wake.ts:51-70` sendVerificationDigest, `src/core/compose/tick.ts:45`, `test/bot-release-wake.test.ts:69`, `roadmap.md:26`
+- Proof: `bot/scripts/threadsift.sh:497,515,957-959` exits on ping before the task update path. Today's script still needs this for automatic updates. Keep the wake until ping itself runs the update, plus genuine task verification, retry and version reporting.
+- Needs a step first: Implement and install ping-triggered updating, verify the owner's bot reports it and drain verification tasks. Removing this first breaks automatic updates.
+
+### Q4-6 Bot failure prose
+- Kind: removal
+- Remove the free-form text payload from task failure reports while retaining an explicit failure signal.
+- Places: `src/features/ai/core/bot-answer.ts:18-21,30,50`, `src/features/ai/http/ai-task-routes.ts:87`, `bot/scripts/threadsift.sh:70-76,633,649`
+- Proof: The script supplies different strings. After checking length the server uses only the error discriminant, logs identifiers and calls reportedWrites. Require a strict failure marker so malformed answers still fail.
+- Needs a step first: Switch script and server together after outstanding replies settle.
+
+### Q4-7 String webhook task ID
+- Kind: unsure
+- Possibly drop acceptance of decimal strings alongside numeric IDs in the script's webhook input.
+- Places: `bot/scripts/threadsift.sh:502`, `src/features/ai/core/bot-task-send.ts:61`
+- Proof: The Instance emits a number. The intervening bot may transcribe it as a string, so the server writer alone cannot rule out a current input.
+- Needs a step first: Confirm the bot passes JSON types unchanged. Keep positive integer validation.
+
+### Q4-8 Different-version notice
+- Kind: removal, my choice
+- Remove the reload notice specifically attributing response validation failures to another version. This loses the hint during future staggered upgrades.
+- Places: `web/src/base/calls.ts:171` parsedBody, `web/src/base/version-message.ts:5` showOtherVersion, `web/src/base/text.ts:327`
+- Proof: The parser already rejects schema failures. Keep throwing on invalid responses, including corrupt responses from the same build.
+- Needs a step first: Close or reload old tabs when deploying web and server changes together.
+
+### Q4-9 Delete route missing on older server
+- Kind: removal
+- Remove the no-route result and its special suppression of the reload warning.
+- Places: `web/src/store/delete-api.ts:51`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:64-65,146`, `web/src/store/library-deletions.ts:32`
+- Proof: `src/features/item/http/guarded-delete-route.ts:80-96` acknowledges even a missing item with 200. Treat 404 as refusal. Keep uncertain network outcomes and fail closed on missing sign-in or server time.
+- Needs a step first: Finish pending deletions and refresh tabs with the new Instance.
+
+### Q4-10 Reset without revokeTokens
+- Kind: removal
+- Require the reset decision and remove the documented false default.
+- Places: `src/core/contract/access-wire.ts:43-48`, `src/features/access/http/access-routes.ts:144-145`
+- Proof: `web/src/data/access-api.ts:98-105` supplies a boolean for both reset methods. Explicit false still keeps tokens. Missing input becomes a validation 400 under `src/http/app.ts:28`.
+- Needs a step first: none
+
+### Q4-11 Token creation without dailyBudget
+- Kind: removal
+- Drop optionality and the omitted-budget promise on the owner HTTP route.
+- Places: `src/core/contract/access-wire.ts:86`, `src/features/access/http/access-contract.ts:191`, `src/features/access/core/tokens.ts:75-78`
+- Proof: `web/src/data/access-api.ts:141-146` and `web/src/settings/token-budget.ts:8` send a number or null. `tools/extension-save-target.ts:139` sends 1. Keep null for unlimited and reject missing with 400. Internal bot installation still needs the default at `src/features/ai/core/bot-install.ts:83`.
+- Needs a step first: Supply the default explicitly for bot installation if changing the shared helper and update omitted-budget fixtures.
+
+### Q4-12 Reset code nextAt on issuance
+- Kind: removal
+- Remove nextAt only from answers with non-null issuedAt.
+- Places: `src/core/contract/access-wire.ts:57`, `src/features/access/http/access-routes.ts:161,169`
+- Proof: `web/src/access/use-log-reset.ts:21-26` uses useWithinMs for new and recent codes. Only the spent branch with null issuedAt needs nextAt. Keep enforcement of the cooldown.
+- Needs a step first: none
+
+### Q4-13 Bot installation token details
+- Kind: removal
+- Omit token.id, lastUsedAt and the full budget object from the bot installation response.
+- Places: `src/features/ai/http/bot-install-routes.ts:63,106`, `web/src/bot-setup/bot-token-api.ts:5`
+- Proof: `web/src/bot-setup/use-bot-token.ts:34-35` takes name, scopes and value. Give this route its own projection. Ordinary token creation still uses the shared record at `web/src/settings/use-token-create.ts:72`.
+- Needs a step first: none
+
+### Q4-14 AI settings revision
+- Kind: removal
+- Remove revision from GET and successful PUT settings views.
+- Places: `src/features/ai/core/ai-settings.ts:39`, `src/core/contract/ai-settings-contract.ts:111`
+- Proof: `web/src/settings/use-ai-fields.ts:102` takes editable values and `web/src/settings/ai-form-input.ts:7-12` sends no revision. Preserve the server's concurrent write guard at `src/features/ai/core/ai-settings.ts:84`.
+- Needs a step first: none
+
+### Q4-15 Absent custom model or effort
+- Kind: removal
+- Remove the omission alternative for the custom settings form's model and effort keys only.
+- Places: `src/core/contract/ai-settings-contract.ts:18,26`, `web/src/settings/ai-form-input.ts:11`
+- Proof: The form supplies strings even when blank. Require the raw keys before normalizing blanks to undefined. Missing keys then fail validation. Keep optional normalized values for provider defaults and stored rows.
+- Needs a step first: Adjust `smoke/live.spec.ts:96` which omits effort.
+
+### Q4-16 AI refusal status
+- Kind: removal
+- Stop serializing provider status on save and verify failures.
+- Places: `src/core/contract/ai-contract.ts:45`, `src/features/ai/http/ai-routes.ts:109-110,132`, `src/features/ai/core/verify-model.ts:42`
+- Proof: `web/src/settings/use-ai-form.ts:38,78` uses reason and available levels. Keep status internally for retry decisions and keep the route's HTTP status.
+- Needs a step first: none
+
+### Q4-17 Verification-only AI save reasons
+- Kind: removal
+- Narrow AiSaveResponseSchema's refusal union to model-not-found, invalid-effort and not-configured.
+- Places: `src/core/contract/ai-settings-contract.ts:118`, `src/features/ai/core/ai-settings.ts:49-66`
+- Proof: Selection at `src/targets/node/slotted-cli.ts:119-121` and configuration checks bound the save outcomes. Bot configuration errors take a separate 400 path. Keep the wider live verification failures.
+- Needs a step first: none
+
+### Q4-18 X refusal status
+- Kind: removal
+- Remove the nested upstream status on X token save and verify replies.
+- Places: `src/core/contract/x-api-contract.ts:166,178`, `src/features/x/core/x-api-token.ts:127,192-214`
+- Proof: `web/src/settings/use-x-token-form.ts:70,127-129` checks kind for save and reason for verify. Keep upstream classification and HTTP refusal handling.
+- Needs a step first: none
+
+### Q4-19 X save failures
+- Kind: removal
+- Exclude verification reasons other than secret-missing from the token save refusal schema.
+- Places: `src/core/contract/x-api-contract.ts:166,178`, `src/features/x/core/x-api-token.ts:127,192-214`
+- Proof: Saving checks secret availability. Only verification calls X and yields the other provider outcomes. Keep those on verify.
+- Needs a step first: none
+
+### Q4-20 GitHub save failures
+- Kind: removal
+- Remove upstream status and all verification-only reasons from the GitHub token save refusal arm.
+- Places: `src/core/contract/github-contract.ts:30,46`, `src/features/github/core/github-token.ts:54,68`
+- Proof: Save only produces secret-missing and `web/src/settings/use-github-form.ts:44` checks the save outcome. Verify still needs github-error status at `web/src/settings/github-text.ts:76`.
+- Needs a step first: none
+
+### Q4-21 Unused X check fields by state
+- Kind: removal
+- Project never to state alone. Remove manual slice and scheduled looked, and omit unused counters, times and reasons by state.
+- Places: `src/features/x/core/x-check-view.ts:10-33` NEVER and runViewOf, `src/core/contract/x-api-contract.ts:119-128`
+- Proof: `web/src/settings/x-check-line.ts:21-24,38-52,64-72` and `web/src/settings/XCheckPanel.tsx:115` need scheduled slice on actual runs, manual ids and looked while running, ids/removed/refreshed/endedAt when done and endedAt/reason on failure. Keep stored counters.
+- Needs a step first: none
+
+### Q4-22 Impossible X check nulls
+- Kind: removal
+- Remove the missing end time and missing failure reason alternatives for completed runs where required.
+- Places: `src/core/schema/x-api-tables.ts:118,120`, `src/core/contract/x-api-contract.ts:119-128`, `web/src/settings/x-check-line.ts:21-24,38-52,64-72`
+- Proof: CHECKs require endedAt for done and failed and reason for failed. Discriminate the response by state and reject inconsistent input before rendering.
+- Needs a step first: Verify the owner's existing rows meet those checks.
+
+### Q4-23 Highlight dates
+- Kind: removal
+- Omit item.savedAt and entry.date from the Highlights page response and drop the saved-date promise.
+- Places: `src/core/contract/highlights-page-contract.ts:19,25`, `src/features/item/core/highlights-page.ts:143,162,164,173`, `src/features/item/http/highlights-page-route.ts:25`
+- Proof: `web/src/highlights/HighlightGroups.tsx:17-26`, `web/src/highlights/HighlightEntry.tsx:25-51` and `web/src/highlights/highlight-groups.ts:9` group by kind and ID and render neither date. Keep ordering and compute the page cursor before dropping date.
+- Needs a step first: none
+
+### Q4-24 Pasted text response revision
+- Kind: removal
+- Remove itemRevision from successful text replacement responses.
+- Places: `src/features/item/http/pasted-text-routes.ts:56`, `web/src/data/keeping-api.ts:89-101`
+- Proof: `web/src/reader/PastedText.tsx:48,142` reloads the item. Keep the request revision for conflict detection and the revisions used by note and highlight edits.
+- Needs a step first: none
+
+### Q4-25 Deleted versus already gone
+- Kind: removal
+- Collapse the two successful guarded delete acknowledgements.
+- Places: `src/features/item/http/guarded-delete-route.ts:83`, `web/src/store/delete-api.ts:46-48`
+- Proof: Both become gone immediately after parsing. Keep a validated acknowledgement and idempotent success for retries, including when a previous reply was lost.
+- Needs a step first: none
+
+### Q4-26 Too-early item
+- Kind: removal
+- Remove the returned item only on too-early delete refusal.
+- Places: `src/features/item/http/guarded-delete-route.ts:95`, `web/src/store/delete-api.ts:20-29`
+- Proof: The client reduces too-early to refused. Changed and too-late still supply the item for reconciliation in `web/src/store/library-deletions.ts:55`. Preserve the time guard.
+- Needs a step first: none
+
+### Q4-27 Restore ID echoes
+- Kind: removal
+- Drop the echoed id on accepted start, cancellation or undo, and resume.
+- Places: `src/features/backup/http/restore-routes.ts:119,141,164,228,254,274`
+- Proof: `web/src/settings/restore-api.ts:63-86` already supplies the ID in the path and consumes no success body. Keep asynchronous 202 and immediate 204 semantics and the initial creation reply with id and partBytes.
+- Needs a step first: none
+
+### Q4-28 Restore action refusal codes
+- Kind: removal
+- Drop finished, superseded and not-resumable response codes plus incomplete-upload only on resume.
+- Places: `src/features/backup/http/restore-route-text.ts:58,63,68,90`, `src/features/backup/http/restore-routes.ts:228,254,274`
+- Proof: `web/src/settings/restore-api.ts:76-86` tolerates specific statuses and refreshes state without reading these bodies. Keep the refusals, statuses and error explanations. Start and check failures still use incomplete-upload.
+- Needs a step first: none
+
+### Q4-29 Restore counts outside table progress
+- Kind: removal
+- Omit running.restored outside the tables phase.
+- Places: `src/features/backup/core/restore-state.ts:140-176`, `src/core/contract/restore-contract.ts:223-260`, `src/features/backup/http/restore-route-text.ts:73`
+- Proof: `web/src/settings/RestoreBlock.tsx:93,176-191,228-231` shows table progress only while copying tables. Keep persisted counts and final totals.
+- Needs a step first: none
+
+### Q4-30 Restore library flags
+- Kind: removal
+- Omit libraryEmpty and onlyWaitingLinks during running, cancelling and cancel-failed, and onlyWaitingLinks during paused.
+- Places: `src/features/backup/core/restore-state.ts:140-176`, `src/core/contract/restore-contract.ts:223-260`
+- Proof: `web/src/settings/RestoreBlock.tsx:176-191,228-231` uses these flags for starting another restore. These states preclude that. `web/src/settings/restore-text.ts:171` needs libraryEmpty for paused guidance. Keep database identity and server eligibility checks.
+- Needs a step first: none
+
+### Q4-31 Held Restore refusal fallbacks
+- Kind: removal
+- Remove the 11 heldRefusalLabel cases from incomplete-upload through crc that say nothing was restored.
+- Places: `web/src/settings/restore-text.ts:137-156`, `src/features/backup/core/restore-check-unit.ts:106-119`, `src/features/backup/core/restore-phase.ts:20,36`
+- Proof: The initial check can refuse for any of these reasons before copying. After writes, verifiedRelease converts only other-release and other-build to refusal and rethrows everything else. Require one of those two when held and keep all initial checks.
+- Needs a step first: Resolve held restores on each Instance or verify existing held failure codes before narrowing.
+
+### Q4-32 Restore via an older release
+- Kind: removal
+- Remove both instructions to restore with the release that made the zip and then update that Instance.
+- Places: `web/src/settings/restore-text.ts:106,132-135`
+- Proof: The advice assumes an upgrade path for old data. Keep incompatible zip rejection and held-state cancellation. `test/restore-object-recovery.test.ts:75` changes the migration list between steps and verifies undo.
+- Needs a step first: Convert any owner archives still needed and verify a fresh export before retiring the old upgrade path.
+
+### Q4-33 Generic Import cursor
+- Kind: unsure
+- The removed Import screen's GET and guarded batch import fields may outlive their intended caller.
+- Places: `src/features/paste/http/import-route.ts:17`, `src/features/paste/http/batch-routes.ts:41`, `src/features/paste/core/batch-paste.ts:284`, `src/features/paste/core/import-cursor.ts:30-45`
+- Proof: 681bacbc and 623d12bd connect this to Import and the bot. `bot/scripts/threadsift.sh:35-37,187,203` uses the separate bookmark window and `web/src/paste/batch-api.ts:23,30` omits import. But public agents can still read previous and previousUpdatedAt and guard a batch against a concurrent import.
+- Needs a step first: Establish whether the documented agent feature is wanted. Preserve owner cursor progress and concurrent update protection unless retired.
+
+### Q4-34 Impossible access refusal combinations
+- Kind: removal
+- Remove scope, too-large and refused-host from 401 schemas, and request codes from generic access 403 schemas.
+- Places: `src/core/contract/error-wire.ts:46` RequestRefusalSchema, `src/http/openapi.ts:60,65`
+- Proof: 401 is plain or unknown-token. Access 403 is plain or names a scope. Size failures use 413 and refused-host belongs to save 400 at `src/features/paste/http/save-route.ts:66` and `src/features/paste/core/paste-refusal.ts:51,159`. Keep every rejection.
+- Needs a step first: none
+
+### Q4-35 Owner codes on generic errors
+- Kind: removal
+- Remove optional owner access REFUSAL_CODES from plain validation, missing resource and media-type error descriptions on agent routes.
+- Places: `src/core/contract/error-wire.ts:41` ErrorResponseSchema, `src/http/derived-refusals.ts:102`, `src/http/app.ts:28`
+- Proof: Generic 400, 404 and 415 writers send error alone. The shared schema advertises owner authentication outcomes there. Retain the coded owner schema where the access handlers issue it and route-specific coded failures.
+- Needs a step first: none
+
+### Q4-36 Extension's impossible save 400 cases
+- Kind: removal
+- Remove explicit 400 handling of unknown-token, too-large and unsupported-reddit in refusedState.
+- Places: `extension/lib/refusal.ts:35-41`, `extension/lib/save.ts:56`, `src/features/paste/http/save-route.ts:66`
+- Proof: The first two use 401 and 413. Reddit tabs send the URL alone, bypassing supplied-page refusal. All three currently become generic failed at 400. Keep that generic path for malformed replies, the address check's unknown-token handling and the server's rejection of supplied Reddit pages.
+- Needs a step first: Ship the revised Extension with the matching API.
+
+## Looked old but stays
+
+- Public /api/v1 accepts independent agent requests. The skill uses OpenAPI, so an optional public field with a working effect need not appear in a bundled client.
+- GET /share accepts external prefill links alongside POST (9bc35fc5). These are separate live inputs.
+- `src/core/contract/cover-text.ts:26` and `src/core/contract/comment-view.ts:87` handle excerpts and earlier generations of current content.
+- `web/src/look/use-settings.ts:122` can initialize from browser state before a durable settings write succeeds.
+- `bot/scripts/threadsift.sh:57-60` distinguishes current 403 messages. Keep scope checks and unknown or unreadable token handling.
+- `extension/lib/save-request.ts:10` validates only the returned URL it uses. The limited parser still validates current responses even aside from version skew (d912940c).
+- `src/core/contract/restore-contract.ts:151` and `web/src/settings/restore-api.ts:24-28` allow for an uncoded validation 400 and reject it as an unexpected business reply (`src/http/app.ts:28`).
+- `src/features/backup/core/restore-check-unit.ts:106` protects against changed inputs between units. Preserve the library lock and undo even when retiring older-release advice.
+
+## Covered
+
+- Static inventory at d87f10a4efd9d31225bddd3fbb5e70bf36aca144 across 90 OpenAPI registrations including conditional routes (access 24, AI 16, backup 11, catalog 4, digest 1, GitHub 4, item 14, paste 7, X 9), the OpenAPI document and GET and POST /share.
+- Compared route inputs, defaults, response unions, statuses, error codes and common middleware with web/src, extension, bot script and skill, and skills/threadsift-api. Followed constructed paths, shared contracts and representative fixtures, docs and history. For private web contract changes deploy matching assets and server together and reload existing tabs. Unused projections are removal candidates without a claimed historical origin.
+- Static only. No live calls, execution of project code or inspection of installed clients, persisted owner data or queues. External agent choices and bot transcription cannot be inferred exhaustively. No exhaustive runtime proof of every union combination. A blocked heredoc, a missed X limits filename, truncated ancillary test output and a quoting error in the citation check were recovered with narrower searches or inline read-only checks.

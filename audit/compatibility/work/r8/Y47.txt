@@ -1,0 +1,111 @@
+# Y47 at d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### Y47-1 Restore’s unused table line counter
+- Kind: removal
+- The tables phase persists and increments a line number that never affects a read, write, diagnostic or progress display.
+- Places: src/features/backup/core/restore-records.ts:34,54,73,165 (`Opened`, `opened`, `tablesUnit`), src/core/contract/restore-contract.ts:175,181 (`CursorSchema`, `START_CURSOR`).
+- Proof: File position, entry and byte offset determine the next window at src/features/backup/core/restore-records.ts:46–82. Each nonempty window advances the byte offset even when all rows are dropped (src/features/backup/core/restore-lines.ts:37–50), so the whole-cursor comparisons in src/features/backup/core/restore-unit.ts:53,77 still detect progress. Keep the separate check phase’s line number for row diagnostics and counts (src/features/backup/core/restore-check-scan.ts:155,180).
+- Needs a step first: Finish or cancel outstanding Restores before changing the persisted cursor shape and stop old workers.
+
+### Y47-2 Unreachable scheduled token rejection badge
+- Kind: removal
+- The “Token refused” exception is selected only for a scheduled check with reason `api-key-rejected`.
+- Places: web/src/base/setting-exceptions.ts:13,33–37 (`tokenRefused`, `xException`), web/src/settings/XSection.tsx:19.
+- Proof: Only HTTP 401 produces this reason (src/features/x/core/x-api-answer.ts:63–64). Scheduled calls intercept 401 as `refused-token` before forwarding reasons, then use generic refusal or upload/download expiry (src/features/x/core/x-check-wire.ts:31,72–86,119,129,152,167,184). Balance reads return a number or null (src/features/x/core/x-check-charge.ts:12–15). Keep web/src/base/x-api-text.ts:96,152,185 for reads, verification and manual checks, which can pass through 401 (src/features/x/core/x-check-lookup.ts:35–49).
+- Needs a step first: Check the owner’s scheduled row for this reason and let a new check replace it if the specific badge matters. The generic failed badge still works.
+
+### Y47-3 Second check for an unsaved batch opening
+- Kind: removal
+- The `each.opening.kind !== "exists"` exit in `runOf` cannot stop a run.
+- Places: src/features/paste/core/batch-paste.ts:63,97,146–155,201,269–276.
+- Proof: Opening has two forms (src/features/paste/core/open-link.ts:39–43). Every unsaved position is returned by src/features/paste/core/save-link.ts:196–226 or the batch closes. The filter removes every such position before the sole call to `pasteEach`. Refused and held entries exit before line 201. Narrow the remaining opened links to `Opened`. Keep URL resolution and the real one-by-one retry.
+- Needs a step first: none
+
+### Y47-4 Missing key and size in stored images
+- Kind: removal
+- The plan silently discards a stored image with a null key or size. Neither null can reach it from the current query.
+- Places: src/features/item-note/core/item-files.ts:38–40,110–112 (`PlannedRead`, `itemFilePlan`).
+- Proof: The only caller sources rows from src/features/item-note/core/plan-source.ts:75,85–110. The query requires a non-null key and stored outcome (src/features/item/core/media-reads.ts:47–57). The database requires a size for that outcome (src/core/schema/media-tables.ts:38–39) and Restore checks it too (src/features/backup/core/restore-rules.ts:67–68). Narrow the query result or assert the invariant there. Keep the separate unstorable-name check.
+- Needs a step first: Verify existing stored media meet the constraint when converting the owner’s database.
+
+### Y47-5 Second null text fallback
+- Kind: removal
+- The final plan cannot take the `postText === null` alternative after testing a non-null text key.
+- Places: src/features/item-note/core/item-files.ts:106–108,121.
+- Proof: A non-null key with null text already returns `missing`. A null key short-circuits the final expression. Build the key/text pair in the narrowed branch, keeping the missing-file refusal.
+- Needs a step first: none
+
+### Y47-6 Refiltering a validated Look initialization response
+- Kind: removal
+- The outer `knownLook` at line 45 cannot discard a returned unknown key or invalid choice.
+- Places: web/src/look/look-queue.ts:45 (`initialized`).
+- Proof: web/src/look/look-api.ts:21–25 uses `parsedFrom`, which rejects invalid JSON values before returning (web/src/base/calls.ts:163–181). The strict partial schema uses the same keys and enums as the filter (src/core/contract/look-contract.ts:31–52). JSON cannot encode an explicit undefined property. Keep validation, failure handling and initialization itself.
+- Needs a step first: none
+
+### Y47-7 Screenshot server owner key
+- Kind: unsure
+- The screenshot info file includes a sample owner key and the reader requires it, though the capture code only needs the cookie, addresses and IDs.
+- Places: tools/screenshots/info.ts:10–14, tools/screenshots/serve.ts:35–40,59.
+- Proof: tools/screenshots/shoot.ts:63–65,104–108,175–180 and tools/screenshots/session.ts:13–30 consume no key. Commit ea72726c explicitly added the field when Highlight notes had no writing screen. A person using the sample server directly could still use the key for API calls. Confirm whether that use remains intended before removing the writer and schema field.
+- Needs a step first: Confirm manual sample-server use. Restart the sample server and reader together if removed.
+
+### Y47-8 Empty fixture IDs in the Restore smoke flow
+- Kind: removal
+- The first-ID default of zero and last-ID fallback to first cannot be selected.
+- Places: smoke/restore-flow.ts:17–25,69–78.
+- Proof: Even without the page of short items, the positive slice size gives at least two long items. Each fulfilled reduction appends one ID, and a failed save rejects the step. Assert the two endpoints exist instead of substituting IDs.
+- Needs a step first: none
+
+### Y47-9 Empty split result in the folding table generator
+- Kind: removal
+- The optional chain and empty-array alternative after splitting at the comment marker are unreachable.
+- Places: tools/case-folding/build.ts:34 (`mappingsOf`).
+- Proof: A string split on the literal nonempty separator "#" without a limit always has a first string, including an empty one for a full comment or blank line. Keep handling missing semicolon fields for those lines and retain the source checksum.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/features/item-note/core/item-files.ts:102–104,111 handles a current altered zip. A long numeric suffix passes the reference pattern but exceeds the file-store limit (src/core/contract/file-keys.ts:12,70–80,241–245, test/restore-altered-zip.test.ts:181–201).
+- web/src/look/look-queue.ts:187–206 can seed a missing choice today. The browser caches a pick independently of queue storage and network success (web/src/look/use-settings.ts:119–124, web/src/look/look-queue.ts:225–232,269–271). A reload after failed pending storage and failed send can leave only the cache.
+- web/src/data/entered-library.ts:10,64–68 uses a null database for sign-out today (web/src/data/library-switch.ts:38). smoke/restore-flow.ts:105–119 exercises two tabs on the same build.
+- web/src/settings/use-restore.ts:273–303 rejoins a live in-memory upload across a settings remount (web/src/settings/running-upload.ts:14–52).
+- src/core/export-runs/export-removal.ts:52–96 covers interrupted deletion, late objects and X content withdrawal (src/core/export-runs/export-state.ts:36–40).
+- src/core/schema/x-api-tables.ts:39–40 keeps post and user counts for spend estimates and usage reconciliation (src/features/x/core/x-api-send.ts:93–95, src/features/x/core/x-api-usage.ts:65).
+- src/features/x/core/x-api-request.ts:23–39,88–115 distinguishes uncertain delivery from a request never sent for charging (src/features/x/core/x-api-metered.ts:46–55). Compliance calls also need the other methods and response cap.
+- test/node-file-cut.test.ts:69–98 tests overwrites and crash leftovers within a single build.
+- tools/tested-tree.sh:7–69 verifies the current PR gate before a push skips duplicate work (.github/workflows/gate.yml:70,93).
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/node-file-cut.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-progress.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/SourceLogo.tsx
+- read ~/.cache/threadsift-compat/src/src/features/reddit/core/reddit-reader.ts
+- read ~/.cache/threadsift-compat/src/src/core/export-runs/export-removal.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-request.ts
+- read ~/.cache/threadsift-compat/src/test/library-storage.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-item-cells.ts
+- read ~/.cache/threadsift-compat/src/tools/tested-tree.sh
+- read ~/.cache/threadsift-compat/src/smoke/restore-flow.ts
+- read ~/.cache/threadsift-compat/src/tools/case-folding/build.ts
+- read ~/.cache/threadsift-compat/src/src/features/item-note/core/item-files.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/use-hidden.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/entered-library.ts
+- read ~/.cache/threadsift-compat/src/bot/profile.md
+- read ~/.cache/threadsift-compat/src/test/paged-reads.test.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/info.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/secret-input.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/XSection.tsx
+- read ~/.cache/threadsift-compat/src/test/network-guard-cases/child-process.case.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/x-api-tables.ts
+- read ~/.cache/threadsift-compat/src/PRODUCT.md
+- read ~/.cache/threadsift-compat/src/test/library-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/zod-reasons.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/sheet.ts
+- read ~/.cache/threadsift-compat/src/test/export-slices.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-records.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/setting-exceptions.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/batch-paste.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/x-api-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/look-queue.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-restore.ts
+- read ~/.cache/threadsift-compat/src/smoke/backup-screen.ts

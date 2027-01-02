@@ -1,0 +1,82 @@
+### T26-2 The format number `EXPORT_FORMAT` in an Export
+- Verdict: stays
+- Merged from: H2-21 (the Export half)
+- What it is, and which older thing it serves: the number 4 in the manifest of an Export. It starts no conversion. Restore refuses any other number.
+- Places: `src/features/backup/core/export-format.ts:15`, `:36`, `:140`, `:199`; `docs/architecture/export-backup-and-restore.md:26`: keep.
+- Proof: `ManifestSchema` (`export-format.ts:36`) makes `manifestOf` answer `format` (`restore-check.ts:26-34`, `:59`). The concrete case is a zip of an incompatible build whose migration name and columns equal those of this build but whose files or values have another meaning. The checks `other-release` (`restore-check.ts:52`) and `other-build` (`tableOfOtherBuild`, `export-format.ts:149`) do not see that. The number is also part of `buildLayout` (`:140`), which brings a new Daily copy at once after a change of the format.
+- What you tried to save it: not needed; it only lets a check refuse a mismatch.
+- Must keep working, and how to check it: `test/restore-check-variants.ts`.
+- Step first: none
+- Goes before or with: counting again from 1 would be naming only. It would also make every earlier zip unusable, which a new baseline does anyway. The variant at `test/restore-check-variants.ts:119-130` imitates "the release before this one" with `0001_daily_copy.sql`; it needs only some other migration name, so change that text when the baseline replaces the file.
+- Rough lines that go: 0
+
+### T26-9 Registry errors that mean "no such package"
+- Verdict: stays
+- Merged from: S41-2
+- What it is, and which older thing it serves: `tools/image-digest.sh:14` reads `name unknown`, `requested access to the resource is denied` and `unauthorized` as "no image yet".
+- Places: `tools/image-digest.sh:14`: keep.
+- Proof: with an empty registry, the first publish of today's build asks for an image of a package that does not exist (`.github/workflows/gate.yml:286`). Without these texts the script ends with code 1, the step fails before the build, and the package can never be created by this job. That happens again after the package is deleted or the image gets another name. It serves no older version. Which of the three texts ghcr.io sends for a missing package was not tested.
+- What you tried to save it: not needed. A refused sign-in is not hidden: the login step before it fails, or the push after it does.
+- Must keep working, and how to check it: an empty answer with code 0 for a missing image.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R1-T26-1 Ignore lines for the folder `.wrangler`
+- Verdict: stays
+- Merged from: Q13-14
+- What it is, and which older thing it serves: two lines that keep the folder `.wrangler` out of Git and out of the image build. Wrangler kept its local state there. The finder took them for leftovers of Wrangler, but the `cf` command of today can still write into this folder.
+- Places:
+  - `.gitignore:21` (`.wrangler/`): keep
+  - `.dockerignore:20` (`**/.wrangler`): keep, because `check:automation` demands it as long as the line in `.gitignore` is there
+- Proof: the concrete case is a deploy that Cloudflare refuses because the Worker takes too long to start (error 10021). The pinned `cf` 1.4.0 then profiles the Worker, writes `.wrangler/tmp/startup-profile-<random>/worker.cpuprofile` and leaves it there on purpose (`node_modules/cf/dist/upload-error-79b56249.mjs`, called from its deploy code; the folder is made in `dist-21a578f3.mjs`). I called the function that makes the folder in the copy: `.wrangler/tmp/startup-profile-…` appeared, and without the line in `.gitignore` Git listed it as a new file. The refused deploy itself was read in the code and not run, because it needs Cloudflare.
+- What you tried to save it: not needed for the verdict, but the finder's side was tested too. `cf build`, `cf deploy --prebuilt --dry-run` and `cf dev` create no such folder; their state is in `.cloudflare`. Only the failed deploy does. Without the line in `.dockerignore`, `check:automation` fails ("git ignores .wrangler, and the Containerfile copies the folder that holds it").
+- Must keep working, and how to check it: `pnpm run check:automation`
+- Step first: none. Apart from this, an old checkout can still hold `.wrangler/state` with a local library from the time of Wrangler. You can delete that folder whenever you like.
+- Goes before or with: nothing. When a later `cf` no longer names `.wrangler`, both lines can go together.
+- Rough lines that go: 0
+
+### R1-T26-2 The guide's help for a deploy command without `--force`
+- Verdict: stays
+- Merged from: Q9-18
+- What it is, and which older thing it serves: a paragraph that explains the error "Aborting the upload operation because of conflicts" and how to set the deploy command. The finder took it for help with Instances made before the README told people to change the command.
+- Places: `docs/guides/self-hosting.md:179`: keep
+- Proof: the paragraph and the README step arrived together in b6177b6d (#1226, 2026-12-25), so it was not written for earlier installs. The concrete case is a new install of today: the person has to change the deploy command by hand in Cloudflare's form (`README.md:105`, step 4). Whoever misses that step and later changes something in the dashboard gets this error at the next update. The commit records that this happened in a real install. `docs/architecture/ci-releases-and-rollback.md:57` describes the same behaviour of `cf deploy`.
+- What you tried to save it: not needed. No other guide names the error text.
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Goes before or with: nothing. The words "If you kept the deploy command" can stay; they mean the command that the form suggests.
+- Rough lines that go: 0
+
+### R2-T26-2 A queue message without a job id is confirmed and dropped
+- Verdict: stays
+- Merged from: Q2-25
+- What it is, and which older thing it serves: the Worker checks that a queue message has the form `{ jobId }` (`JobBodySchema`), and confirms any other message without running a job. The finder asks whether this was made for messages of another build.
+- Places: `src/targets/worker/handlers.ts:29`, `:55`, `:58`: keep.
+- Proof: it is a check of untyped input from an outside service, and it refuses without recognising any old form. Cloudflare hands over `body` as unknown. Today's build sends only `{ jobId }` (`src/targets/worker/ports.ts:68-77`), but the Queue belongs to the Cloudflare account, and anyone with access to the account can put a message into it. That is knowledge about Cloudflare; it was not run. The queue handler came with 4f94e1c5 (2026-11-06, #25), the first job runner, so there was no earlier form to serve.
+- What would break without it: a message without a whole number would reach `runJob` as a job id.
+- What you tried to save it: not needed. That the drop writes no log line is a question of style, not of an old version.
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T26-1 The JUnit report of the core tests in CI
+- Verdict: stays
+- Merged from: P33-4
+- What it is, and which older thing it serves: each of the four test jobs writes its results into a file and uploads it for 7 days. The finder took it for a leftover of the earlier test runner.
+- Places, all unchanged: `.github/workflows/check.yml:59-68`; `vitest.config.ts:8`, `:27`, `:29`. Only the upload after a run that passed is a separate question: P33-3, in the file of T05.
+- Proof: 4c81e6ad (#737, 2026-11-21) added it to "attach them if check fails", so that a person or an agent can read the failures of a run. 157ee3cf (#1169, 2026-12-24) moved it to Vitest on purpose. A failed run of today's build writes it, and it serves no older version.
+- What would be lost without it: the failures of a run as one file, with the output and the time of each test. Ran: the log of Vitest shows the same message and place of a failure, but not the time of each test.
+- What you tried to save the finder's side: no tool and no doc reads the file. But a report for a person needs no reader in the repository, and this is no second path that can never run. If you never open it, you can delete these lines at any time without a step; that is tidying, not old support.
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T26-2 The record `release-pushed-*` in the release workflow
+- Verdict: stays
+- Merged from: P33-11
+- What it is, and which older thing it serves: before the start check, a release run stores the digest of the image it has just pushed, once per attempt. No later step reads it.
+- Places: `.github/workflows/release.yml:140-144`: keep. The step before it (`:132-139`) stays in any case, because `release-checked-*` uploads the same folder.
+- Proof: 17cbeb07 (#557, 2026-11-17) added it on purpose: "Record pushed digests per attempt before runtime checks and publish from separate checked artifacts". The current case is a release whose start check or smoke fails. The image is then already in the registry without a tag, and this record names it. `release-checked-*` does not exist in that case.
+- What you tried to save the finder's side: the log of the run should show the digest too, so the record is a convenience. That is no reason to call it old: it came with the first form of this workflow and serves today's releases.
+- Step first: none
+- Rough lines that go: 0
+

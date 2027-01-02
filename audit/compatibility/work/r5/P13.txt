@@ -1,0 +1,96 @@
+# P13
+
+### P13-1 Status id and link in the stored context of the X link task
+- Kind: removal
+- What / which older thing it serves: The `context` of an `x_intake` AI task stores `statusId` and `url`, which nothing reads back. They date from the first version of the task (f2fc4bc3, 13 November 2026), which already did not read them from there.
+- Places: `src/features/x/core/x-intake.ts:45` (the `context` object); `src/core/contract/x-intake-contract.ts:20-28` (`IntakeContextSchema`, the lines `statusId` and `url`)
+- Proof: The stored context has two readers for this kind, both given in `xIntakeKind`. `holds` is `itemAtGeneration` and uses `itemId` and `generation` (`src/features/x/core/x-intake-writes.ts:28`); `describe` uses `language` (`src/features/x/core/x-intake.ts:23`). `botOnlyFace` passes the context to nothing else (`src/features/ai/core/bot-task-kind.ts:73-96`). The SQL reader `readsItem` looks for objects with `id` and `digest` (`src/core/ai-tasks/ai-task-state.ts:30`), which this context never has. The bot gets its `statusId` and `url` from `input`, a separate column written by `intakeInputText` (`x-intake.ts:46`), and that stays. The answer path takes the status id from the Item (`x-intake-answer.ts:56`).
+- Needs a step first: none (the schema is a plain `z.object`, so a task already sent still parses without the two fields)
+
+### P13-2 `counts` on a failed Daily check
+- Kind: removal
+- What / which older thing it serves: The `failed` outcome of `Outcome` has an optional `counts` that no caller fills. It is left from the first form of the Daily check, when the end of a run carried all counts.
+- Places: `src/features/x/core/x-check-state.ts:223` (`readonly counts?: Counts` in the `failed` member); reader `x-check-state.ts:239`
+- Proof: The only place that passes `counts` is the `done` outcome in `src/features/x/core/x-check-step.ts:87-90`. Failed outcomes come from `failedBatch` (`x-check-end.ts:56`), `steppedBatch` (`x-check-step.ts:151`) and `endedManual` (`x-check-manual.ts:98`); all hold only `kind` and `reason`. Commit 16ed2937 moved `removed` and `refreshed` out of the outcome. The optional `counts` of the `done` member stays, because a manual run and an empty library end without it.
+- Needs a step first: none
+
+### P13-3 `due` answers for a running check
+- Kind: removal
+- What / which older thing it serves: `if (row.state === "running") return false` can never be reached, because the caller has already left for a running row. No older version is linked to it; it is a second check behind the first, there since 337c131f.
+- Places: `src/features/x/core/x-check-slice.ts:33`
+- Proof: `due` has one caller in `src`, `src/features/x/core/x-check.ts:29`, and line 27 above it returns `steppedBatch(...)` for the same `row` when its state is `running`. The row is not read again in between. The only tests that call `due` (`test/clock-set-back.test.ts:54`, `:157`) pass a `claimed` and a `done` row. The `claimed` branch below stays.
+- Needs a step first: none
+
+### P13-4 `uploadedBatch` without a token
+- Kind: removal
+- What / which older thing it serves: `uploadedBatch` takes a `Batch` whose token may be null and returns silently when it is. Both callers always hold a token; no older version is linked to it.
+- Places: `src/features/x/core/x-check-end.ts:70` (parameter type) and `:76` (`if (token === null) return;`)
+- Proof: The callers are `openedBatch` (`x-check-batch.ts:57`) and `uploadedAgain` (`x-check-step.ts:107`), and both take `OpenBatch`, where `token` is a string. Typing the parameter as `OpenBatch` makes the line fall away. The same check in `cancelledQuietly` (`x-check-end.ts:21`) stays: `steppedBatch` ends a timed-out job also when the token is gone (`x-check-step.ts:140`).
+- Needs a step first: none
+
+### P13-5 Values that the end of a check writes and nobody reads
+- Kind: removal
+- What / which older thing it serves: `endedRun` sets `touchedAt`, and for a `done` run clears `cursor` and `downloadedAt`. Nothing reads these three from a run in that state.
+- Places: `src/features/x/core/x-check-state.ts:237` (`touchedAt: now`), `:240` (`cursor`), `:241` (`downloadedAt`, added with 524f0f32)
+- Proof: `touchedAt` is read only for a `claimed` row (`x-check-slice.ts:35`, `x-check-state.ts:116`) and for a `running` manual row (`x-check-manual.ts:168`). `cursor` is read from a `running` manual row (`x-check-manual.ts:176`) and from a `failed` one that ended `over-limit` (`x-check-manual.ts:41`), so the value must survive a failure, which leaving the column out of the update does. `downloadedAt` is read only by `stampedDownload`, which asks for `running` (`x-check-state.ts:172-173`). The only way out of `done` or `failed` is `claimedRun`, which sets all three again (`x-check-state.ts:85-117`). The log line and the settings view do not show them, and no CHECK of `x_checks` ties them to an ended state (`src/core/schema/x-api-tables.ts:92-137`). The columns stay.
+- Needs a step first: none
+
+### P13-6 The deprecated `where` of `onConflictDoUpdate` in the write check
+- Kind: removal
+- What / which older thing it serves: `conditionsOf` also accepts the key `where` of Drizzle's `onConflictDoUpdate`, the old spelling that Drizzle replaced by `targetWhere` and `setWhere`.
+- Places: `tools/checks/writes/tested-findings.ts:247` (third entry of the key list)
+- Proof: Drizzle marks the key `@deprecated` (`node_modules/drizzle-orm/sqlite-core/query-builders/insert.d.ts:51-52`). No `onConflictDoUpdate` in `src` uses it: the conditions there are all `setWhere` (`src/core/jobs/scheduled-run.ts:41`, `src/core/waiting-links/waiting-rows.ts:159`, `src/features/x/core/x-check-state.ts:113`), and no test of the check gives a `where` in that place. The sister check in `write-findings.ts:330` already knows `setWhere` only. Without the entry such a write would be reported as not naming its condition, which is the safe side. The branch for the separate `.where()` step (`tested-findings.ts:239`) stays.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/extension-alone.ts` (whole file): uploads today's Extension to the stores before `v1.0.0`, which is how 0.9.x ships now; it serves no older build. It can never pass again once a stable tag exists, so it can go together with `docs/architecture/ci-releases-and-rollback.md:157-163` and `test/extension-alone.test.ts` after `v1.0.0`.
+- `tools/extension-chrome-upload.ts:124` `cancelOlderReview` and `isOlder`: a newer release while Chrome still reviews the last one is a normal case, since a review takes days or weeks.
+- `tools/extension-chrome-upload.ts:104` `refuseDraft`: a failed or hand-made upload of the last 24 hours, which the store's API does not name.
+- `tools/extension-chrome-item.ts:9` `STAGED` and `PUBLISHED_TO_TESTERS`: states that Chrome's API answers, which the owner can cause in the dashboard.
+- `src/features/x/core/x-check-slice.ts:14` `scopeAfter` with the slices `old` and `recent`: "old" means old X posts; a batch that X failed or that timed out is split.
+- `src/features/x/core/x-check-slice.ts:39` `row.startedAt > now + DAY_MS`: a clock that was set back, tested in `test/clock-set-back.test.ts:142`.
+- `src/features/x/core/x-check-refresh.ts:60` `hasOlderDigest`: a Digest made from earlier text of the same Item, which a normal refetch leaves.
+- `src/features/x/core/x-check-locate.ts:126` `leftOut` (`digest_x_posts`): quoted posts that a refetch dropped while the Digest still rests on them.
+- `src/features/x/core/x-check-locate.ts:116` and `:131` `items.source = 'x'`: repeats what the tables imply, but serves no earlier form; it came with the query in 190f4993.
+- `src/features/x/core/x-check-state.ts:49` `jobNameOf`: reuses the Instance's own job name, so that X's active job of a crashed run is found again.
+- `src/features/x/core/x-check-step.ts:138` `jobId === null`: only narrows the type; the CHECK `x_checks_running` already ensures it.
+- `src/features/x/core/x-check-lookup.ts:28` `resource_id ?? value`: two fields of X's problem answers.
+- `src/features/x/core/x-check-wire.ts:138` `own.length === 1`: X's answer is outside input.
+- `src/features/x/core/x-intake-answer.ts:66` `answer.digest ?? suppliedDigestOf(...)`: the bot may leave the Digest out while an earlier save supplied one.
+- `src/features/x/core/x-intake-answer.ts:100` `unsupported`: a bot can post the credential of a Digest task to the intake route.
+- `src/features/backup/core/restore-finish.ts:36` and `restore-records.ts:118` `resetCheckProgress`: the first runs for a Backup without records too, the second as soon as the library changes.
+- `tools/docs-skip.sh:6`: every pattern matches tracked files, and both modes are used (`.github/workflows/gate.yml:46`, `.github/workflows/check.yml:41`).
+- `tools/checks/writes/write-findings.ts:56` `Session` in `NAMES_CLAIM`: matches `PreparedSession` in `src/features/access/core/sessions.ts:36`.
+
+## Files
+- /home/user/ts-src/tools/checks/writes/tested-findings.ts: read
+- /home/user/ts-src/tools/checks/writes/write-findings.ts: read
+- /home/user/ts-src/tools/checks/writes/write-graph.ts: read
+- /home/user/ts-src/tools/checks/writes/write-rules.ts: read
+- /home/user/ts-src/tools/docs-skip.sh: read
+- /home/user/ts-src/tools/extension-alone.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-locate.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-lookup.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-manual.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-ports.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-refresh.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-slice.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-spend.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-state.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-step.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-view.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-wire.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-check.ts: read
+- /home/user/ts-src/src/features/x/core/x-derived-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-embed-address.ts: read
+- /home/user/ts-src/src/features/x/core/x-inline-room.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake-answer.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake-state.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake-writes.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake.ts: read
+- /home/user/ts-src/tools/extension-chrome-check.ts: read
+- /home/user/ts-src/tools/extension-chrome-item.ts: read
+- /home/user/ts-src/tools/extension-chrome-save.ts: read
+- /home/user/ts-src/tools/extension-chrome-settings.ts: read
+- /home/user/ts-src/tools/extension-chrome-upload.ts: read

@@ -1,0 +1,135 @@
+# P17
+
+### P17-1 Version tag `v2` of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: Every sealed secret starts with `v2.`, and the reader compares that tag. It told the bound form from the unbound `v1` form, which #1400 removed.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:38-42` (`partsOf`), `:64` (`seal`); `test/sealed-secret.test.ts:61` (the `"v0"` case, and the tag in the title and destructuring of that test); `test/grok-bot.test.ts:34` (`startsWith("v2.")`); `test/github-answers.test.ts:335` (`'v2.not-sealed-here'`, still unreadable without the tag)
+- Proof: `seal` writes only `v2`, so today's build never meets another tag. Commit 5edeb461 (#998) added `v2` beside `v1` and a re-seal at start; d912940c (#1400) deleted `LEGACY_SEAL_TAG` and the second reader and left the tag. Without the tag, AES-GCM still refuses a wrong key, a changed text, another purpose and a `v1` value (sealed without `additionalData`), and the count of parts still refuses a malformed value. He loses a marker that would let a later change of the sealed form name the old form.
+- Needs a step first: save the GitHub token, the X API token and the Grok Bot key again after the update, or strip the leading `v2.` from the stored values once. Until then each reads as "unreadable", because the old value has one part too many.
+
+### P17-2 Stored Look value that no option matches reads as the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored value that is no option of its setting into the default of that setting. It serves rows that an earlier build wrote for a Style that is gone (`library`, `broadsheet`, `workbench`, Ink, Reading room).
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `parsed.success ? … : LOOK_SETTINGS[key].default` at `:61`); only caller `src/features/access/core/instance-look.ts:11-13` (`lookOf`)
+- Proof: Only `writeLook` and `initializedLook` write `instance_look`, and both get values that the strict enum schema `LookValuesSchema` accepted (`src/features/access/http/look-routes.ts:31,41`). An Export and a Restore leave the table out. So with empty storage and today's build a row always holds a current option. The docs of the commit that added it (2c719f20, #940) gave the reason: "An obsolete option reads as the default." Afterwards `lookOf` can use the existing `knownLook`, which leaves such a value out, or parse with `LookValuesSchema`, which fails on it.
+- Needs a step first: in each Instance, pick a Style and a Theme once with the new build, or delete rows of `instance_look` whose key or value is not in `LOOK_SETTINGS`. Rows with the removed keys `font`, `accent`, `density`, `hyphenation`, `justify` and `layout` are already ignored and can go in the same step.
+
+### P17-3 `POST /api/settings/look/initialize`: a browser's own Look fills the missing rows
+- Kind: unsure
+- What / which older thing it serves: On each signed-in load the web app sends a cached Look choice for which the Instance has no row. It converted the Look that browsers kept alone before #940.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23-31` (`initializedLook`); `web/src/look/look-queue.ts:43-49` (`initialized`) and `:187-207` (`missing`, `filled` in `firstRead`); `web/src/look/look-api.ts:21-26` (`initializeLook`); `test/look-routes.test.ts:43-53`
+- Proof: 2c719f20 (#940) described it in `docs/architecture/ci-releases-and-rollback.md` for the change of build: "The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows." Today every pick goes to the Instance through the queue, a failed one waits in `threadsift.look-pending.*` and is sent by `sendWaiting` before `firstRead`, and the cache otherwise holds only what the Instance answered. A cached choice without a row therefore needs one of these cases in today's build: a new or emptied Instance at the same address, a database put back to an earlier moment, or a browser that could store the cache but not the waiting choice. In those cases the new Instance would start with the default Look for other browsers, and this browser would keep its cached one until the next pick. Whether that is wanted is his decision; no current doc asks for it, only the test title does ("takes from a browser that opens it for the first time only what the Instance does not hold").
+- Needs a step first: open each Instance once with a signed-in browser of today's build, so that its rows exist.
+
+### P17-4 `revokeTokens` may be left out of a reset of the owner key
+- Kind: removal
+- What / which older thing it serves: The request field is optional and defaults to false. That serves only a caller that does not know the field, such as a tab from before #927 added it.
+- Places: `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."); `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); `test/owner-key-reset.test.ts:22,50,63` (optional parameter, "by default"); `test/passkeys.test.ts:276` (sends only `code`)
+- Proof: The one product caller, `postReset` in `web/src/data/access-api.ts:98-101`, types the field as `boolean` and always sends it, from both reset forms (`use-configured-reset.ts:59`, `use-log-reset.ts:82`). No guide, smoke step, tool, bot or Extension code calls `/api/owner-key/reset`. Commit 15e9d695 (#927) added the field to an existing request. Afterwards a request without it gets the normal 400 of the schema; the two tests must send `false`.
+- Needs a step first: none
+
+### P17-5 Token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: A colour for the flash of a Highlight that no rule draws any more.
+- Places: `design/system/styles/marker.css:24`, `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`, `design/system/styles/gallery.css:23`
+- Proof: These four definitions are the only places in the repository with the name. Its last reader, `--color-highlight-flash` in the Tailwind theme, went in b3a62fcb (#1416). Nothing builds the name from parts; only `--bp-*` is read that way (`web/src/app/bands.ts:12`).
+- Needs a step first: none
+
+### P17-6 Token `--btn-bg`, `transparent` in every Style
+- Kind: removal
+- What / which older thing it serves: It gave the plain button a fill in Styles that are gone: `var(--surface)` until 086f5bd0 (#910) and `var(--surface-2)` in a Style that f2110d1e (#1145, Ink and Reading room) removed.
+- Places: `design/system/styles/marker.css:51`, `desk.css:48`, `field.css:50`, `gallery.css:47`; the override with the same value `web/src/reader/reader-layouts.css:44`; the one reader `design/system/components.css:17` (`--button-rest: var(--btn-bg)`, becomes `transparent`); `.impeccable/design.json:340` (`.ds-btn`)
+- Proof: All five definitions say `transparent`, no Theme or width changes it, and the override in the Gallery contents column sets the value that already holds. The result on screen is the same with the literal.
+- Needs a step first: none
+
+### P17-7 Token `--shadow`, `none` in every Style
+- Kind: removal
+- What / which older thing it serves: The raised shadow of the Styles before #1140. Every Style since then sets `none`.
+- Places: `design/system/styles/marker.css:52`, `desk.css:49`, `field.css:51`, `gallery.css:48`; the one reader `design/system/components.css:31` (`.skip:focus { … box-shadow: var(--shadow) }`); `.impeccable/design.json:272-276` ("Marker draws none; each Style sets its own.")
+- Proof: No other definition exists, so the one rule that reads it always draws no shadow. 5218ebc4 (#1140) removed the last real values. `--shadow-lg`, `--card-shadow` and `--pic-shadow` are separate tokens and draw something, so they stay.
+- Needs a step first: none
+
+### P17-8 Token `--acc-lift`, always `none`
+- Kind: removal
+- What / which older thing it serves: The brighter accent button on hover of the removed Library Style (`brightness(1.07)`, 1a314ba4, #816; gone in 086f5bd0, #910).
+- Places: `design/system/tokens.css:71`; `design/system/components.css:25` (`filter: var(--acc-lift)`); `.impeccable/design.json:348` (`.ds-btn-acc:hover`)
+- Proof: `tokens.css:71` is the only definition, so the filter is always `none`. The hover colour comes from `--acc-hover`.
+- Needs a step first: none
+
+### P17-9 Token `--read-text`, `var(--text)` in every Style
+- Kind: removal
+- What / which older thing it serves: A separate ink for reading text in a Style that f2110d1e (#1145) removed (`light-dark(#0c2160, #e9e7dc)` and `#1a2350`).
+- Places: `design/system/styles/marker.css:11`, `desk.css:11`, `field.css:10`, `gallery.css:10`; readers `web/src/reader/post-text.css:4`, `web/src/reader/reader.css:397,536,623,895`; `.impeccable/design.json:396` (`.ds-dig`)
+- Proof: No other definition exists and no Theme, width or component overrides it. The Style files go on the app root and on the Style tiles, each of which also sets `--text`. One check before removal: a container between the root and the reading text that overrides `--text` alone would now also change the reading text, because `--read-text` takes its value where it is declared. The only such containers outside the Style files are the sign-in page (`web/src/access/door.css:6`), a part of the library page (`web/src/library/library-layouts.css:2`), the Settings heading (`web/src/settings/settings.css:36`) and the Gallery contents column (`web/src/reader/reader-layouts.css:37`). The first, third and fourth hold no reading text; the preview of a Gallery wall (`web/src/library/WallPeek.tsx`) uses none of the five rules.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/look-contract.ts:44` `knownLook` around already checked values in `look-routes.ts:31,41`: it drops nothing there, but it turns `T | undefined` into the exact optional type that the writer takes.
+- `web/src/access/reset-code-memory.ts:29` `kept.length >= RESET_CODE_MIN`: today's build stores only 43 characters, and the minimum was already there in the commit that added the storage, so no older form is behind it. It refuses a damaged stored code.
+- `src/core/contract/access-wire.ts` `ResetKeyResponseSchema` with and without `activateWithinMs`: a code from the log and a configured code can both work on one container.
+- `src/features/access/core/owner-keys.ts:286` sign-in after an activation that finds no waiting key: a repeat after a lost answer.
+- `src/features/access/core/owner-keys.ts:203` a log reset without its record: a restart between reset and activation, or a configured code.
+- `web/src/data/reset-retry.ts` waiting on `wrong-reset-code`: a new Cloudflare secret takes time to arrive.
+- `web/src/data/access-api.ts:82` `noContentAnswer` refuses a 200: it refuses a wrong answer and serves no older one.
+- `web/src/data/passkey-api.ts:71` `requireResidentKey: true`: for browsers that know only the first WebAuthn version, not for an older Threadsift.
+- `src/core/contract/passkey-wire.ts` RS256 in `PASSKEY_ALGORITHMS`: some current devices sign with it.
+- `src/features/access/core/passkeys.ts:192` counter 0 stays valid: synced passkeys never count.
+- `src/features/access/core/sessions.ts` prefix `sign-in:`: it keeps the name of a sign-in apart from the session digest.
+- `design/system/styles/fallback-faces.css:145-155` Literata at weight 480: measured for the removed Reading room, but Field's quotes ask for weight 500 (`--w-quote`) and the browser picks this face for them.
+- `design/system/styles/*.css` `--ok`, `--acc-ink`, `--line-2`, `--acc-soft`, `--scrim`, `--f-mono`, `--shadow-lg`, `--hw`, `--ctl-hw`, `--t-code`, `--t-label` with one value in all Styles: each draws something, and several are overridden in parts of a page.
+- `design/system/styles/{desk,field,gallery}.css` `--stroke: none`: needed, because `:root` carries Marker's stroke.
+- `tools/checks/lint/preset-adjustments.ts`: compared with the installed preset 0.4.0. It turns each restored rule off somewhere, and each exempt file still has its console call or namespace import (`derived-rows.ts:5` is `import type * as`).
+- `design/system/icon.svg` classes `ground` and `mark`: `tools/build-icons.ts:34,86-91` fills them.
+- `test/passkeys.test.ts:199` `https://old.example`: a page at an address that is not the public origin.
+- `docs/guides/github-token.md`: every sentence describes a current state.
+
+## Files
+- /home/user/ts-src/.impeccable/design.json: read
+- /home/user/ts-src/design/system/styles/desk.css: read
+- /home/user/ts-src/web/src/access/door.css: read
+- /home/user/ts-src/design/system/styles/fallback-faces.css: read
+- /home/user/ts-src/design/system/styles/field.css: read
+- /home/user/ts-src/design/system/font-faces.ts: read
+- /home/user/ts-src/design/system/styles/gallery.css: read
+- /home/user/ts-src/src/core/contract/github-owners.ts: read
+- /home/user/ts-src/docs/guides/github-token.md: read
+- /home/user/ts-src/src/features/github/core/github-token.ts: read
+- /home/user/ts-src/test/guarded-delete-session.test.ts: read
+- /home/user/ts-src/design/system/icon.svg: read
+- /home/user/ts-src/src/features/access/core/instance-look.ts: read
+- /home/user/ts-src/test/instance-session.ts: read
+- /home/user/ts-src/src/features/access/core/log-recovery.ts: read
+- /home/user/ts-src/src/features/access/http/look-routes.ts: read
+- /home/user/ts-src/design/system/styles/marker.css: read
+- /home/user/ts-src/src/features/access/core/own-origin.ts: read
+- /home/user/ts-src/test/owner-key-lost-answer.test.ts: read
+- /home/user/ts-src/test/owner-key-reset.test.ts: read
+- /home/user/ts-src/src/features/access/core/owner-keys.ts: read
+- /home/user/ts-src/src/features/access/core/owner.ts: read
+- /home/user/ts-src/web/src/data/passkey-api.ts: read
+- /home/user/ts-src/src/features/access/core/passkey-challenge.ts: read
+- /home/user/ts-src/test/passkey-device.ts: read
+- /home/user/ts-src/smoke/passkey-flow.ts: read
+- /home/user/ts-src/src/features/access/http/passkey-routes.ts: read
+- /home/user/ts-src/src/features/access/core/passkey-site.ts: read
+- /home/user/ts-src/src/core/contract/passkey-wire.ts: read
+- /home/user/ts-src/test/passkeys.test.ts: read
+- /home/user/ts-src/src/features/access/core/passkeys.ts: read
+- /home/user/ts-src/tools/checks/lint/preset-adjustments.ts: read
+- /home/user/ts-src/web/src/access/reset-code-memory.ts: read
+- /home/user/ts-src/web/src/base/reset-messages.ts: read
+- /home/user/ts-src/web/src/data/reset-retry.ts: read
+- /home/user/ts-src/test/reset-wait.test.ts: read
+- /home/user/ts-src/test/screens-owner.ts: read
+- /home/user/ts-src/test/screens-tokens.ts: read
+- /home/user/ts-src/test/sealed-secret.test.ts: read
+- /home/user/ts-src/src/core/kernel/sealed-secret.ts: read
+- /home/user/ts-src/src/core/contract/secret-input.ts: read
+- /home/user/ts-src/src/http/session-cookie.ts: read
+- /home/user/ts-src/test/session-first-read.test.ts: read
+- /home/user/ts-src/test/session-fixtures.ts: read
+- /home/user/ts-src/test/session-revocation.test.ts: read
+- /home/user/ts-src/web/src/data/session-state.ts: read
+- /home/user/ts-src/test/session-unreachable.test.ts: read
+- /home/user/ts-src/tools/screenshots/session.ts: read
+- /home/user/ts-src/src/features/access/core/sessions.ts: read

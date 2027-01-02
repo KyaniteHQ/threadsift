@@ -1,0 +1,152 @@
+# P10
+
+### P10-1 The Export failure `record-refused` and the three throws behind it
+- Kind: removal
+- What / which older thing it serves: The Export stops when an Item's captured page, its address or its record line is not one Restore reads. It dates from f62944a4 (#1028) and 7091034e (#1048), before an Export judged every record by the rule of Restore (581dbaf8, #1317), and only a page kept by a build with other link or page rules can trigger it.
+- Places: `src/features/backup/core/export-record-line.ts:15`, `:19`, `:21-28` (`ExportRecordRefused`), `:34-44`, `:58-63`; `src/features/backup/core/export-refusal.ts:4`, `:6`, `:21-25`; `src/features/backup/core/export-job.ts:75`; `src/core/contract/export-contract.ts:43`, `:54`; `src/features/backup/core/daily-copy-status.ts:19`; `src/features/backup/http/export-routes.ts:82` (the words on `record-refused`); `web/src/settings/export-text.ts:75-76`; `docs/architecture/export-backup-and-restore.md:51` (second sentence)
+- Proof: Only two writers fill `pending_pages`. `savePage` (`src/features/paste/core/page-save.ts`) first checks everything that the throws check: page size (`pageBytes`), refused host, page kind, the length of the address, of the key and of the saved link (`holdsShortAddress`), and `storedLink` makes the key match the address. Restore checks the same with `ITEM_CELLS` (`restore-item-cells.ts:16-17`) and `validPage` (`restore-rules.ts:40`). No code changes `normalized_url` or `original_url` later. A page is at most 1 MB and the links 500 kB each, far below the 8 MiB line limit. If such a row existed anyway, `refusedRecord` (`export-refused-records.ts:24-50`, for a change pass `export-change-slice.ts:144`) already applies the same cell, rule and line limit, and the Export ends `ready`, names the Item and warns that no Instance can restore the zip. A Daily copy then ends as `copy-not-restorable` (`copy-upload.ts:26`). No test produces `record-refused`.
+- Needs a step first: none for the code. Before the enum value goes, no stored row of `exports` may hold `record-refused` (delete or expire such rows in the one conversion), and no captured page of an older build may still wait (an Export that is `ready` with 0 refused records proves that).
+
+### P10-2 First page of a table without a lower bound, for ids of 0 or less
+- Kind: removal
+- What / which older thing it serves: `after: null` differs from 0 only so that rows with `rowid` 0 or below are read. Commit 7091034e names the reason: "such as a stored image a format 1 Restore brought back with media id 0".
+- Places: `src/features/backup/core/export-pages.ts:104` (`after: number | null`), `:127` (`bounds`), `:137` (`after ?? from`), `:216`; `src/features/backup/core/export-slice.ts:49-53` (`resumedCursor`), `:234`, and the nullable `cursor` at `:35`, `:78`, `:97`, `:111`, `:127`, `:136`, `:213`
+- Proof: Every id that today's build gives starts at 1 (autoincrement, or a check `id = 1`), and a rowid that SQLite picks starts at 1. Restore refuses a primary key below 1 (`restore-cells.ts:41`), and `docs/architecture/export-backup-and-restore.md:39` says "No build gives an Item such an id". So `where rowid > 0` reads the same rows. The start of a table is then simply cursor 0, and the read-ahead can test for that. `resumedCursor`, which looks in the tally whether the table gave a row yet, has no other purpose. Nothing tests it.
+- Needs a step first: the owner checks that no exported table holds a row with `rowid < 1` (the count is one query for each table). Otherwise such a row would silently miss in his next Export.
+
+### P10-3 `topics` and `tags` are read before the other tables
+- Kind: removal
+- What / which older thing it serves: The first Export (706087d0, #396) fixed this order when nothing logged the changes made while it ran.
+- Places: `src/features/backup/core/export-records.ts:17` (`FIRST_TABLES`), `:42-47` (`STREAMS`)
+- Proof: The design text of 706087d0 already said "the order is not a parent order; a restore derives that from the foreign keys". `RESTORE_ORDER` (`restore-registry.ts`) still does that from the schema, and the change passes write every row again that changed meanwhile, in any order (`export-change-records.ts:10` walks `BACKUP_TABLES` directly). `STREAMS` is used only in `export-slice.ts`, which needs just the record tables before `item-files` and `changes`. `[...Object.keys(BACKUP_TABLES), ITEM_FILES_STREAM, CHANGES_STREAM]` does the same.
+- Needs a step first: none (the saved position is a name, not a number; an Export that runs during the update would skip or repeat tables, so stop it first)
+
+### P10-4 An empty record file for each table without rows
+- Kind: removal
+- What / which older thing it serves: The first Export wrote `records/<table>.1.jsonl` with 0 bytes "so every included table has a file" (706087d0). Nothing of today's build uses these files, and Restore has special cases only to skip them.
+- Places: `src/features/backup/core/export-record-files.ts:55`, `:58-59`, `:68-71` (`finished`, `ended`, `new Uint8Array(0)`); `finished` in `src/features/backup/core/export-slice.ts` (`Progress`, `takeRows`, `startOf`); the exceptions in Restore at `src/features/backup/core/restore-check.ts:136` (`entry.size === 0 ||`) and `src/features/backup/core/restore-record-entries.ts:23`, `:28`, `:43` (`holdsRows`)
+- Proof: The manifest names every table whether or not it has a file (`manifestFile` maps over `BACKUP_TABLES` and uses `{ files: 0, rows: 0 }` by default). Restore asks that the table is named (`restore-check.ts:67`), that the listed files exist and that the row counts match; `files: []` with `rows: 0` passes all three. No test or doc asks for the empty file. A table with files and no rows cannot occur afterwards, so `holdsRows` has nothing left to separate.
+- Needs a step first: if the three Restore exceptions go too, a zip that an earlier build made is refused (`format`). Take a fresh Export after the update. The Export side alone needs nothing.
+
+### P10-5 Column list in the manifest and the refusal `other-build`
+- Kind: removal, my choice
+- What / which older thing it serves: Each table entry carries `columns` and `optional`, so that Restore recognizes a zip from another build with the same migration and says so. Added in b18827cf: "name each table's columns in the Export manifest and refuse a zip of another build".
+- Places: `src/features/backup/core/export-format.ts:29-30`, `:129-135` (`TableLayout`, `layoutOf`), `:143-159` (`sameNames`, `tableOfOtherBuild`), `:193`; `src/features/backup/core/restore-check-unit.ts:32-39`, `:116`; `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts:107`, `:142`; `test/restore-check-variants.ts:48-52`, `:138`; `docs/architecture/export-backup-and-restore.md:36`
+- Proof: Today's build always writes its own list and always finds it equal. A zip of another layout is still refused afterwards: by the migration, by `format: z.literal(EXPORT_FORMAT)`, by a missing or unknown table (`restore-check.ts:67-76`), and line by line with `unknown-column` or `missing-column` (`columnsVerdict` in `restore-registry.ts`). What he loses: the clear message, and the refusal at the very start instead of at the first differing line. A table without rows would no longer be compared, which does no harm.
+- Needs a step first: none (a zip of today's form would still parse, because the schema ignores extra fields; a stored failed Restore with `other-build` must be cancelled before the value goes)
+
+### P10-6 The layout mark of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `exports.copy_layout` stores a hash of the newest migration, the format number and all columns. It makes an update start a new copy at once and ends a copy that another build started.
+- Places: `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/core/schema/export-tables.ts:44` and the `copy_layout` half of the check at `:22`; `src/core/export-runs/export-state.ts:43`, `:72-76`, `:112-117` (`copiesNoLongerCurrent`); `src/features/backup/core/daily-copy-rules.ts:12-18`, `:30-40`; `src/features/backup/core/daily-copy.ts:73-81`; `src/features/backup/core/copy-upload.ts:48`; `test/daily-copy-races.test.ts:187` ("is not finished by another build") and the next test ("a build that is older than the database"); `docs/architecture/export-backup-and-restore.md:26`
+- Proof: Within one build the hash is a constant, so the comparison can only differ for a row that another build wrote. `DATABASE_IS_OF_THIS_BUILD` is likewise false only while an older build still runs on a database that a newer one migrated. One current use hides in the same column and must stay in some form: the start of a Restore sets it to `""`, so that older copies no longer count as copies of this library (`daily-copy-status.ts:44`, `restore-start-clearing.ts:20`). A yes/no mark is enough for that. The bucket comparison (`inBucket`) also stays. d912940c already dropped the same mark for the owner's own Exports ("Export layout marks"). What he loses: after an update that changes the schema, the newest copy in the bucket can be up to a day old and of a form that the new build cannot restore, until the next daily run. During an overlap an old and a new build could write one zip together.
+- Needs a step first: stop the Instance, or let a running copy end, before each update. Convert the column once.
+
+### P10-7 `copyStateColumn`, a column type made for `ALTER TABLE ... ADD`
+- Kind: removal
+- What / which older thing it serves: A custom column type hides the table check `exports_copy_check` inside the type of `copy_state`, because migration 0001 added the columns to an existing table and SQLite cannot add a table check later (51d299ff).
+- Places: `src/core/schema/export-tables.ts:4`, `:16`, `:18`, `:20-23`, `:45`; `migrations/0001_daily_copy.sql:4`
+- Proof: The check covers three columns (`copy_url`, `copy_layout`, `copy_state`), so its place is a `check(...)` in the table's list beside `exports_values_check`. With one baseline the table is created whole, and `text("copy_state", { enum: COPY_STATES })` with a normal check gives the same rule. The check itself stays.
+- Needs a step first: do it in the change that makes the single baseline
+
+### P10-8 `migration` may be null in the manifest
+- Kind: removal
+- What / which older thing it serves: An Export of a database without any applied migration. No database that today's build serves is in that state.
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`sql<string | null>`), `:200` (`?? null`); `src/features/backup/core/restore-check.ts:24`, `:39`, `:52` (`migration === null ||`); the type `string | null` in `restore-check-unit.ts:22`, `:28`, `:49`, `:54`, `:74`, `:98`; `test/zip-fixtures.ts:26`
+- Proof: Both targets write each applied migration to `d1_migrations` before they serve (`src/targets/node/database.ts:50-70`, `src/targets/worker/migrate.ts:22-46`), and the table `exports` itself comes from a migration. So `max(name)` is always a name. Restore refuses a null at once, so no zip with null was ever useful. A forged null is then refused as `format` by the schema instead of `other-release`.
+- Needs a step first: none
+
+### P10-9 `exports\.` in the pattern for a second live Export
+- Kind: removal
+- What / which older thing it serves: The pattern accepts a second wording, "UNIQUE constraint failed: exports.<column>", which needs a unique index on a plain column. `exports` never had one; the alternative is there since the first version (706087d0).
+- Places: `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`); the same dead half in `src/features/backup/core/restore-upload.ts:14` (`restores\.`), which the finder of that file should confirm
+- Proof: The only unique index is `exports_one_live`, on the expression `copy_url is null`. SQLite names an index on an expression as "index 'exports_one_live'" (checked on Node 26: "UNIQUE constraint failed: index 'exports_one_live'"; `test/daily-copy-races.test.ts:251` expects the same). The primary key is autoincrement and no caller sets it.
+- Needs a step first: none
+
+### P10-10 A ready Export without a stored slice
+- Kind: removal
+- What / which older thing it serves: `storedZip` answers null when a run has no `generations`, and two callers treat that as "no such Export" or "copy not restorable". Only a row that another build finished, or a damaged one, can be `ready` like that.
+- Places: `src/features/backup/core/export-zip.ts:61`, `:65`; `src/features/backup/core/export-run.ts:119` (`stored === null ?`); `src/features/backup/core/copy-upload.ts:25` (`zip === null ||`)
+- Proof: `exportAdvanced` is the only write that makes a run `ready`. It gets its tally from `attemptSlice` (`export-job.ts:79-83`), which always adds the generation of the slice it commits, so a ready run has at least one. An impossible row should throw, as `readyStatus` in the same file does for a missing count (`export-run.ts:34-36`).
+- Needs a step first: none (Exports live 24 hours)
+
+### P10-11 The sentence that freezes three refusals for installed bot scripts
+- Kind: removal
+- What / which older thing it serves: The doc keeps three addresses and the exact wording of three 403 answers for the bot script that is installed now.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` ("One exception stands until the bot's redesign ..." and "... so those sentences must not change"); the same exception in `AGENTS.md:46`; the code is `src/http/app.ts:15-22` (`BOT_ADDRESSES`) and `bot/scripts/threadsift.sh:47`, `:57-60` (`refused_with`)
+- Proof: The addresses serve only the installed script, and item 3 of the roadmap already moves the script and drops them. The answers carry `code` and `scope`, which the Extension reads. Once the script reads these too, the wording is free, and the rule serves only an installed older script. Until then today's script really compares the sentences, so the script changes first.
+- Needs a step first: release the bot script with the new addresses and with `code` and `scope`, and update the owner's Grok Bot
+
+### P10-12 Lookup of Items under an older spelling of their link
+- Kind: removal
+- What / which older thing it serves: Commit 72853412 changed how YouTube links become keys and kept the Items stored before: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". The code is outside this share; it came up while tracing P10-1.
+- Places: `src/core/contract/share-addresses.ts:63-80` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:24`, `matchingAddresses` (its `paths` half), `addressesOf` and the "best" address; `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`)
+- Proof: Today every new Item gets `parseLink(...).normalizedUrl` as its key, or the key of an Item that exists already. That form drops share tokens and turns a mobile or short video address into `youtube.com/watch?v=`. So in a database that starts empty a stored key always equals the identity of its own link, and the exact match finds it. Only keys written before that commit, or restored from such a library, need the second lookup.
+- Needs a step first: convert the stored keys of the owner's Items (and merge duplicates that share one identity) before the lookup goes. Otherwise a second save of an old video link makes a second Item.
+
+### P10-13 File names that fit the pattern but are too long
+- Kind: unsure
+- What / which older thing it serves: An Export silently leaves out a stored file whose key matches the Item file pattern but is longer than a file name may be, or matches no pattern (b18827cf).
+- Places: `src/features/backup/core/export-items.ts:189`, `:199`, `:207` (`left-out`); `src/features/item-note/core/item-files.ts:102-104` (`unstorable`); related: `src/features/backup/core/restore-file-window.ts:44`, `src/features/backup/core/restore-files.ts:90`
+- Proof: Today's writers build a key from a job id, an attempt and a position, which never comes near 255 characters, and the stores refuse a longer name. `file === null` cannot happen for a named file: Restore accepts only keys that match the pattern (`holdsFileReference`). But that check does not test the length, so a hand-made zip can still bring in a row with an overlong key, which these branches then tolerate. If `holdsFileReference` refused such a key, all of them could go. The size cut (`cut`) is a separate guard and not part of this.
+- Needs a step first: none known
+
+## Looked old but stays
+- `EXPORT_FORMAT = 4` (`export-format.ts:15`): a number that only refuses a mismatch; it may start again at 1.
+- `openItems` in the manifest and its count in Restore (`restore-check-scan.ts:251`): a check that refuses a forged or damaged zip.
+- `refusedRecords`, `refusedItems` and `EXPORT_TEXT.refused`: GitHub descriptions are stored without a limit and Cloudflare limits a row, so today's build can still write a record that Restore refuses.
+- `storedFileOf`, `changes/<pass>/` and the whole change log: real writes while an Export runs.
+- State `expired` and the sweep of stray objects (`export-removal.ts:30-76`): a slice that a pause held can write after the removal.
+- `retiredExportRuns`, `x-post-removed`: a post that X requires to be removed today.
+- Defaults of the columns in `export-tables.ts` (`stream`, `cursor`, `parts`, `tail_bytes` and others): `openedRun` relies on them for a new run.
+- Index `exports_state`: used by the sweep and the queries by state.
+- `streamPosition` throwing for an unknown stream: refuses a damaged position; no old name is recognized.
+- "An older one that another tab still shows" (`export-lifecycle.test.ts:86`): a stale tab of the same build.
+- `isOlder` and `cancelOlderReview` (`extension-chrome-upload.ts`): a pending review in the Chrome store is an outside state.
+- `refusalAlone` (`extension-alone.ts`): today's way to send the Extension to the stores before v1.0.0. It refuses every run once a stable tag exists, so it and its test can go with the release of v1.0.0.
+- `target.version.startsWith(...)` (`extension-package.ts`): WXT drops `-rc.N` from the manifest version.
+- The fixed list `RELEASED` and "install the bot again" (`extension-and-threadsift-bot.md:35`): describes a check that refuses an unknown list.
+- "a new script runs under the previous release's skill" (`extension-and-threadsift-bot.md:37`): how the bot updates today.
+
+## Files
+- /home/user/ts-src/src/features/backup/core/export-download.ts — read
+- /home/user/ts-src/src/features/backup/core/export-format.ts — read
+- /home/user/ts-src/src/features/backup/core/export-items.ts — read
+- /home/user/ts-src/src/features/backup/core/export-job.ts — read
+- /home/user/ts-src/test/export-lifecycle.test.ts — read
+- /home/user/ts-src/src/features/backup/core/export-pages.ts — read
+- /home/user/ts-src/src/features/backup/core/export-record-files.ts — read
+- /home/user/ts-src/src/features/backup/core/export-record-line.ts — read
+- /home/user/ts-src/src/features/backup/core/export-records.ts — read
+- /home/user/ts-src/src/features/backup/core/export-refusal.ts — read
+- /home/user/ts-src/test/export-refused-records.test.ts — read
+- /home/user/ts-src/src/features/backup/core/export-refused-records.ts — read
+- /home/user/ts-src/src/core/export-runs/export-removal.ts — read
+- /home/user/ts-src/test/export-restore-fixtures.ts — read
+- /home/user/ts-src/src/features/backup/http/export-routes.ts — read
+- /home/user/ts-src/test/export-run-states.test.ts — read
+- /home/user/ts-src/src/features/backup/core/export-run.ts — read
+- /home/user/ts-src/test/export-secrets.test.ts — read
+- /home/user/ts-src/src/features/backup/core/export-slice.ts — read
+- /home/user/ts-src/test/export-slices.test.ts — read
+- /home/user/ts-src/src/features/backup/core/export-start.ts — read
+- /home/user/ts-src/src/core/export-runs/export-state.ts — read
+- /home/user/ts-src/src/core/schema/export-tables.ts — read
+- /home/user/ts-src/web/src/settings/export-text.ts — read
+- /home/user/ts-src/src/features/backup/core/export-zip.ts — read
+- /home/user/ts-src/test/exported-rows.ts — read
+- /home/user/ts-src/test/exported-tables.test.ts — read
+- /home/user/ts-src/web/src/settings/ExportForm.tsx — read
+- /home/user/ts-src/test/extension-alone.test.ts — read
+- /home/user/ts-src/tools/extension-alone.ts — read
+- /home/user/ts-src/docs/architecture/extension-and-threadsift-bot.md — read
+- /home/user/ts-src/tools/extension-chrome-check.ts — read
+- /home/user/ts-src/tools/extension-chrome-item.ts — read
+- /home/user/ts-src/tools/extension-chrome-save.ts — read
+- /home/user/ts-src/tools/extension-chrome-settings.ts — read
+- /home/user/ts-src/tools/extension-chrome-upload.ts — read
+- /home/user/ts-src/tools/extension-crx-sign.ts — read
+- /home/user/ts-src/tools/extension-crx-verify.ts — read
+- /home/user/ts-src/tools/extension-files.ts — read
+- /home/user/ts-src/test/extension-instance-origin.test.ts — read
+- /home/user/ts-src/tools/extension-package.ts — read

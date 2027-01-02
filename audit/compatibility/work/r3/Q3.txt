@@ -1,0 +1,126 @@
+# Q3 Writers against readers, browser and Extension
+
+Read at d87f10a4. Evidence is from reading the code and git history; no code was run.
+
+### Q3-1 "This page is from a different version" message
+- Kind: removal
+- What / which older thing it serves: a browser tab that stayed open over an update and now talks to another build. It shows a message with a Reload button.
+- Places: `web/src/base/version-message.ts` (whole file, `showOtherVersion`), `web/src/base/calls.ts:7,171` (`parsedBody`), `web/src/store/library-deletions.ts:5,32-34`, `web/src/base/text.ts:327-330` (`OTHER_VERSION`), the message key `version`
+- Proof: within one build the server sends what the shared schema describes, so an answer that fails its schema means another build, a server fault or a foreign answer. `parsedBody` still throws `body.error` after the message, so the input stays refused and the caller shows its normal failure. The message came with 5218ebc4. Lost: a tab left open over an update shows a plain failure; the owner reloads open tabs after updating. `reloadPage` stays, `ModuleUnavailable` uses it for chunks that fail to load.
+- Needs a step first: none (reload every open tab after the update)
+
+### Q3-2 `no-route` refusal of a delete
+- Kind: removal
+- What / which older thing it serves: a new page whose delete reaches an older server that has no `/api/items/{id}/delete`, or that sends no `threadsift-now` header.
+- Places: `web/src/store/delete-api.ts:51-52` (404), `web/src/store/deletion.ts:16,115` (`Refusal`), `web/src/store/deletions.ts:64-68` (`press`) and `:146` (`silence`), `web/src/store/library-deletions.ts:32-34`
+- Proof: today's route answers `gone` with 200 when the Item does not exist (`src/features/item/http/guarded-delete-route.ts:82`), so it never gives 404. Every gated answer, the session read included, gets the clock header (`src/http/access.ts:173`, `web/src/base/calls.ts:137`), so `instanceNow()` is a number before a library is on screen. `signIn` is null only for a demo visitor. The only thing the refusal does is show the message of Q3-1. Without the branch a 404 falls into the `refused` default of the same switch. The `null` type of `instanceNow` still needs one plain answer in `press`; the fallback `?? this.calls.now()` in `deletion.ts:73` is dead with it, because `press` already refuses null. Not checked: whether a demo visitor can reach `press` by any control; the server refuses demo writes either way.
+- Needs a step first: none
+
+### Q3-3 An unknown stored look value reads as the default
+- Kind: removal, my choice
+- What / which older thing it serves: rows of `instance_look` that hold a Style a later build removed (earlier: library, broadsheet, workbench and others). They read as the default instead of failing.
+- Places: `src/core/contract/look-contract.ts:55-65` (`storedLook`, the `LOOK_SETTINGS[key].default` branch), caller `src/features/access/core/instance-look.ts:11-13`
+- Proof: both writers take only `LookValuesSchema`, a strict object of today's options, so today's build cannot store an unknown value. The origin commit 2c719f20 documented it as "An obsolete option reads as the default", and 5218ebc4 says "The stored rows of removed values stay in the database, so an earlier release shows its own look again after a rollback." Lost: `decisions-and-evidence.md:16` says the four Styles are a trial and one stays. Whoever removes a Style later must then delete or change its stored row in the same step.
+- Needs a step first: on each Instance, choose a Style, Theme, Card images and Text width once, or delete the rows with other values
+
+### Q3-4 First browser fills missing look settings (`/look/initialize`)
+- Kind: removal, my choice
+- What / which older thing it serves: the move of the look from the browser to the Instance (2c719f20). A browser that already held choices supplied them for rows the Instance lacked.
+- Places: `web/src/look/look-queue.ts:43-49` (`initialized`), `:190-206` (`missing`, `filled` in `firstRead`), `web/src/look/look-api.ts` (`initializeLook`), `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `test/look-routes.test.ts` ("takes from a browser that opens it for the first time…"), `CHANGELOG.md:10`
+- Proof: a signed-in pick is stored as a waiting choice and sent by `sendWaiting` with PATCH, before `firstRead` looks for missing rows, so the normal path never needs the route. Today's build still reaches it in two cases: someone picks a look as a demo visitor and the owner later signs in at that address in the same browser, or the Instance at the address got a new empty database. Lost in both: the browser's cached look is not copied to the Instance, and the owner picks it again. `guardFirstRead` stays; it also protects picks made during the first read.
+- Needs a step first: open each Instance once signed in from the browser whose look should count, or pick the look again
+
+### Q3-5 Filters for loose look values after the strict schema
+- Kind: removal
+- What / which older thing it serves: the time when look values travelled as a loose record (`LookRecord`, removed in d912940c). `knownLook` picks out the valid ones a second time.
+- Places: `src/features/access/http/look-routes.ts:31,42` (`knownLook(c.req.valid("json"))`), `web/src/look/look-queue.ts:45` (`knownLook(await initializeLook(...))`, goes with Q3-4)
+- Proof: both inputs have passed `LookValuesSchema`, a strict object with the same options, and JSON cannot carry `undefined`. An unknown key or value is already refused with 400 (`test/look-routes.test.ts`). The other calls of `knownLook` build a value from a computed key or drop `undefined`, and stay. Not checked: whether the type checker needs a small change there.
+- Needs a step first: none
+
+### Q3-6 Cached look is cleaned key by key
+- Kind: removal
+- What / which older thing it serves: a `threadsift.settings` entry from an older build with removed keys (font, accent, density) or removed Styles. Each bad key is dropped and the others are kept.
+- Places: `web/src/look/look-storage.ts:14` (`Cache`), `:24-32` (`cachedValues`)
+- Proof: `cacheChoices` and the settings writer store only today's keys and options. A partial object is current, a bad key beside good ones is not. One parse with a partial schema of today's settings, with an empty result on failure, still refuses corrupt text. `parseStored` in `design/system/settings.ts:33-54` and the theme script use one path for a missing and an unknown value, so nothing separate can go there.
+- Needs a step first: pick any look setting once in each browser, or clear the site data; otherwise the first load ignores the old cache and takes the Instance's look (Text size and Sort order of that browser may fall back)
+
+### Q3-7 History entries with one missing or wrong field
+- Kind: removal
+- What / which older thing it serves: history state of another shape, such as `{from}` before 5218ebc4. Each of `back` and `at` falls back alone.
+- Places: `web/src/base/routing.ts:39-41` (`EntrySchema`), `web/src/base/route-state.ts:94` (`entry.back === null` in `madeByBrowser`), `test/route-history.ts:36-39` and `test/route-state.test.ts:27-28` (`openTab` with a `back`)
+- Proof: the only writer, `written` (`routing.ts:47-50`), always stores both fields with `at` a number. An entry the browser made has state `null`, which the outer `.catch({ back: null, at: null })` handles, and that one also refuses any other shape. So the two inner `.catch(null)` and the `.nullable()` of `at` are dead, and `at === null` already implies `back === null`. The two test lines build `back` with `at: null`, which no build of today writes; the check of a hostile `back` they cover (`returnAddress`) stays and needs an entry with a number.
+- Needs a step first: none (close tabs opened with an older build; otherwise Back from an Item goes to the library)
+
+### Q3-8 Extension works without `webRequest`
+- Kind: removal
+- What / which older thing it serves: the first form of c9415780, where `webRequest` was an optional permission that could be absent.
+- Places: `extension/lib/instance-call.ts:105`
+- Proof: `webRequest` is a fixed permission for both browsers (`extension/wxt.config.ts`, `permissions`), and `docs/architecture/extension-and-threadsift-bot.md:10` says why. A fixed permission cannot be taken away, so the API is always there. `NO_WATCH` stays for the `catch` around `addListener`.
+- Needs a step first: none
+
+### Q3-9 Extension gives back old access when it updates
+- Kind: removal, my choice
+- What / which older thing it serves: access to reddit.com that an older Extension holds. 1a54df54: the Extension "gives back what it holds when it updates".
+- Places: `extension/entrypoints/background.ts:14-16` (`onInstalled`)
+- Proof: at a first install nothing is held. Today's build asks only for the address of the Instance and drops an old one in the same Save. A Save that is cut short is repaired by the `onStartup` listener above it and by the next Save settings. The listener came with 12ade1e9 for that repair, so it does one current thing: it repairs at an Extension or browser update instead of at the next start. Lost: only that earlier moment.
+- Needs a step first: install today's Extension and restart the browser once, so that access to reddit.com is gone
+
+### Q3-10 Extension reads hosts its own manifest requires
+- Kind: removal
+- What / which older thing it serves: fixed hosts in the manifest (`host_permissions`, `content_scripts`), which the product never has. Only the Chrome save check adds some.
+- Places: `extension/lib/access.ts:12-23,48,51` (`ManifestSchema`, `requiredOrigins`), kept alive by `tools/extension-chrome-save.ts:42-55` (`grantedCopy`)
+- Proof: `extension/wxt.config.ts` sets only `optional_host_permissions`, no entrypoint is a content script, and git history shows neither field in the manifest source since 12ade1e9 added the reader. The set is always empty in an installed Extension. The `content_scripts` half has no user at all. The `host_permissions` half is used by the save check: without it the check's reconcile tries to remove a required host, and the settings page would probably report kept access. The check must then get its access another way or expect that text. Not run; not read in a built manifest.
+- Needs a step first: none for the owner; change `grantedCopy` together with the `host_permissions` half
+
+### Q3-11 Refusal code `unsupported-reddit`
+- Kind: unsure
+- What / which older thing it serves: an installed older Extension that still sends the text of a Reddit page (1a54df54 says so).
+- Places: `src/core/contract/supplied-page.ts:14,34`, `extension/lib/refusal.ts:41`, `src/features/paste/http/save-route-text.ts:12`
+- Proof: today's Extension sends only `url` for a Reddit tab (`extension/lib/save.ts:56`), so it never receives the code, and its own branch only says "failed". The refusal itself is a current rule: an agent may send a `page` for a Reddit link through the API, and `pageHostRefusal` also keeps plug-ins off Reddit. Open is only whether the separate code helps an agent; the written reason names only the older Extension. The sure part is the branch in `refusal.ts`, which must stay as long as the shared list holds the code.
+- Needs a step first: install today's Extension everywhere
+
+### Q3-12 `saving` as an answer of the Extension's worker
+- Kind: removal
+- What / which older thing it serves: no older thing established; a dead branch of the message between popup and worker since b5899d57.
+- Places: `extension/lib/state.ts:20` (`SaveStateSchema`)
+- Proof: only the popup sets `saving`, for itself (`extension/entrypoints/popup/main.ts:68`), and no code of the worker sends it. The type `SaveState` is derived from this schema, so the popup and `extension/lib/save-state-facts.ts` then need `saving` in a type of their own. The schema refuses such an answer afterwards.
+- Needs a step first: none
+
+### Q3-13 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: no older thing established; a second way into the share route beside the one the app declares.
+- Places: `src/features/paste/http/share-routes.ts:80`, `src/features/paste/http/share-fields.ts:12-14`, `src/features/paste/http/share-trust.ts` (method check), `smoke/document-checks.ts:17`, `test/openapi.test.ts:124`
+- Proof: `web/public/manifest.webmanifest` declares `POST` since the first version (9bc35fc5), and no page, guide or tool of the repository links to `GET /share` except the smoke check. A GET only fills the paste box, which `/?link=` does too. What may need it: a login proxy in front of the Instance, such as Cloudflare Access in the self-hosting guide, may send the browser back with a GET after a sign-in; the GET then opens the library instead of an error. I did not verify that behaviour.
+- Needs a step first: change any bookmark of his own that opens `/share?url=`
+
+### Q3-14 Restore entries whose key has another shape
+- Kind: removal
+- What / which older thing it serves: keys under `threadsift.restore.` without a database name, from before 5165a806. They are recognised and left alone.
+- Places: `web/src/data/library-entries.ts:5` (`WHOLE_ID`), `:12-20` (`databaseOfKey`), `web/src/data/library-switch.ts:13-20`
+- Proof: `keyOf(database, id)` is the only writer. With today's keys the owner is always the text before the next dot, so the checks on the id, on further parts and on an empty name never fail. Simpler: remove every entry that does not start with the prefix of the current database. That also removes odd keys, which sign-out does already (`forget`).
+- Needs a step first: none
+
+## Looked old but stays
+- `"locks" in navigator` (`entered-library.ts`, `look-queue.ts`): absent on a plain http address, which a container on a home network can have.
+- `"setAccessLevel" in browser.storage.local` (`extension/lib/credentials.ts:30`): a browser difference, not checked against Firefox 140.
+- `@supports (position-area…)` in `extension/entrypoints/pages.css:99`: a browser difference, not checked against Firefox 140.
+- `returnAddress` check of a stored `back`: refuses a wrong or foreign address.
+- Length and number checks in `web/src/access/reset-code-memory.ts`: refuse corrupt storage.
+- `enteredAt` in the future reads as 0 (`entered-library.ts`): the clock of the computer can be set back.
+- `/?saved=`, `/?refreshed=`, `link`, `notice`: written today by the share route and the paste card.
+- Unknown settings name or path goes to Settings or the library: a mistyped address.
+- `ModuleUnavailable` and its reload: a chunk can fail on the network.
+- `onStartup` reconcile in the Extension: repairs a Save that was cut short.
+- Waiting look choices (`threadsift.look-pending.*`): written and read today, offline and with two tabs.
+- `keepalive` in `calls.ts`: used by `web/src/store/api.ts:56`.
+- Fallback to the shown settings in `design/system/settings.ts`: a partial cache is current.
+
+Old browser keys that no code reads or removes, such as `threadsift.note-draft.*`, `threadsift.reading.*`, `threadsift:reading-places` and `threadsift.model-layouts.*`, can lie in the owner's browsers. They need no code; clearing the site data removes them.
+
+Seen outside this angle: `UNREADABLE_SCOPES` and `{"kind":"unreadable"}` serve tokens with the removed `reddit` scope; `BOT_ADDRESSES` in `src/http/app.ts:16`; the passkey text in `docs/architecture/access-owner-login-agent-tokens.md` speaks of a build from before passkeys and of a rollback.
+
+## Covered
+- All uses of localStorage and sessionStorage with their keys, writers and readers; storage events; lock names. IndexedDB, BroadcastChannel, service worker, Cache storage and cookies set by script: searched, none in use.
+- History state, URL parameters, all page paths, early reads, the database and clock headers, the web manifest and `index.html`.
+- Extension: storage, ports and messages, permissions, manifest source, start and install events, refusal mapping, texts and styles (no unused text or class found by a name search).
+- Partial: the manifest that WXT builds was not inspected. Browser support facts and the behaviour of a login proxy were not looked up. No test or tool was run.

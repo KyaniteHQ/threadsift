@@ -1,0 +1,58 @@
+<!-- nearest known entries: T07-1, T07-6, T07-5, T08-1; places not in those: web/src/settings/restore-text.ts:105-113; places in no known entry at all: web/src/settings/restore-text.ts:105 -->
+### P02-7 Separate refusals for a zip of another build
+- Kind: removal, my choice
+- What / which older thing it serves: Five codes explain that a zip comes from a Threadsift with another database layout, and one tells the owner to restore it with the release that made it.
+- Places: `web/src/settings/restore-text.ts:105-113` (`other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column`), `src/core/contract/restore-contract.ts:130-134` (`RESTORE_REFUSALS`), `src/features/backup/core/restore-check-unit.ts:106-118`.
+- Proof: A zip made by today's build always has today's migration and columns. Only a zip of another build, or an edited one, reaches these texts. The comparisons must stay, because they keep an incompatible zip out. Only the separate codes and texts can go, and one general refusal (`format`) then answers.
+- What he loses: After each later migration, an older zip is refused without saying why. The codes are also stored in `restores.failure`.
+- Needs a step first: none
+
+<!-- nearest known entries: T07-1, T07-6, T07-5, T08-1; places not in those: src/features/backup/core/export-format.ts:129-159; places in no known entry at all: src/features/backup/core/export-format.ts:129 -->
+### P15-7 Column lists in the manifest and the refusal `other-build`
+- Kind: removal, my choice
+- What / which older thing it serves: Each Export lists the `columns` and `optional` fields of every table, and Restore compares them with its own to say that the zip comes from another build with the same migration.
+- Places: `src/features/backup/core/export-format.ts:29-30,129-159,193` (`TableEntrySchema`, `layoutOf`, `sameNames`, `tableOfOtherBuild`; `layoutOf` stays while P15-6 stays); `src/features/backup/core/restore-check-unit.ts:6,32-39,116`; `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts:107,142`; `test/restore-check-variants.ts:138`; `docs/architecture/export-backup-and-restore.md:36`
+- Proof: The same constant writes and checks the lists, so a zip of today's build never differs. The migration check before it refuses a zip of another migration (`restore-check.ts`, `other-release`). After the removal `columnsVerdict` (`restore-registry.ts`) still refuses every row with an unknown or a missing required column.
+- What he loses: the clear message, the refusal before the first row, and the refusal of a zip whose build knew fewer optional fields. Such a zip would restore without noticing that open work is not recorded. Restore also repeats the check before each unit, so a build swapped in the middle of a Restore without a migration would no longer be noticed.
+- Needs a step first: none.
+
+<!-- nearest known entries: T07-6, T06-1, T07-1, T08-1; places not in those: none; places in no known entry at all: none -->
+### P27-2 Names and texts for a zip of another build
+- Kind: removal, my choice
+- What / which older thing it serves: The codes `other-release` and `other-build` tell the owner that a zip comes from an older or newer Threadsift and how to bring it over. The refusal itself must stay.
+- Places: in this share only the expectations at `test/restore-object-recovery.test.ts:75`, `test/restore-steps.test.ts:106`, `test/restore-holding.test.ts:10,22` and the type at `test/restore-fixtures.ts:211`; the source is `src/core/contract/restore-contract.ts:130-131`, `src/features/backup/core/restore-check.ts:52-57`, `src/features/backup/core/restore-check-unit.ts:34-39`, `web/src/settings/restore-text.ts:105-108`.
+- Proof: An Export and a Restore of one build always agree on migration and columns (`export-format.ts` writes both from the same constants that the check compares). So only a zip from another build gets these codes. After the removal the same two comparisons can refuse with `format`. He loses the sentence that names the cause, which helps him when he mixes up zips around the one conversion of his data.
+- Needs a step first: convert his data and throw away the Exports of earlier builds only after a fresh Export has restored.
+
+<!-- nearest known entries: T07-1, T07-6, T26-2, T08-1; places not in those: none; places in no known entry at all: none -->
+### Q1-10 Restore refusals `other-release` and `other-build`
+- Kind: removal, my choice
+- What / which older thing it serves: recognises a zip of another build, by the migration name and the table columns in its manifest, and says so.
+- Places: the values in `src/core/contract/restore-contract.ts:130-131`, stored in `restores.failure`; `src/features/backup/core/restore-check.ts:54`; `src/features/backup/core/restore-check-unit.ts:32-36,116`; `tableOfOtherBuild` in `src/features/backup/core/export-format.ts:149`; `web/src/settings/restore-text.ts:105-107,140-142`.
+- Proof: a zip made by this build always carries this build's migration and columns. Afterwards a zip with other columns or values is still refused by the checks of each record, with a general message. A zip whose columns are the same but mean something else would no longer be refused, which is the protection he gives up.
+- Needs a step first: a fresh Export on the current build. I saw this only from the column's side; the zip format belongs to another angle.
+
+<!-- nearest known entries: T07-1, T07-6, T26-2, T08-1; places not in those: none; places in no known entry at all: none -->
+### Q12-13 The special answer for an Export of another release
+- Kind: removal, my choice
+- What / which older thing it serves: Restore reads the release of a zip before the rest of the manifest, so that it can say "other release" or "other build" and advise to use that release. It serves Exports of earlier and later builds.
+- Places: `src/features/backup/core/restore-check.ts:24` `ReleaseSchema`, `:53-58`; `export-format.ts:149` `tableOfOtherBuild`; `restore-check-unit.ts:32-39`; `src/core/contract/restore-contract.ts:130-131`; `web/src/settings/restore-text.ts:105-107,140-142`. Test: `restore-check-variants.ts:120-127` (`format: 3`, `0001_daily_copy.sql`).
+- Proof: Refusing stays needed, also `EXPORT_FORMAT` and the comparison of the migration name. Only the separate words go: afterwards such a zip would be refused as a manifest this build cannot read, or for its unknown or missing columns. What he loses: the sentence that tells him which release can read it.
+- Needs a step first: none.
+
+<!-- nearest known entries: T07-4, T26-2, T07-3, T07-7; places not in those: none; places in no known entry at all: none -->
+### Q2-3 Reading the migration before the rest of the manifest
+- Kind: removal, my choice
+- What / which older thing it serves: a manifest whose form differs because an older or newer release wrote it. It is parsed twice so that such a zip gets `other-release` instead of `format`. `migration` may also be null.
+- Places: `src/features/backup/core/restore-check.ts:24,49-59` (`ReleaseSchema`, the first `manifestOf`, `migration === null`); `src/features/backup/core/export-format.ts:37,161,200` (`nullable`, `?? null`); `test/restore-check-variants.ts:120`
+- Proof: today's `ManifestSchema` contains `migration`, so one parse and then the comparison is enough for a zip of this build. The ledger always has a row in a running Instance, so null is never written. A zip with another form is then refused by `ManifestSchema` with `format`. The comparison with the running migration stays. Loss: a zip of a release with another manifest form gets the vaguer message "isn’t in the export format".
+- Needs a step first: none
+
+<!-- nearest known entries: T07-1, T07-6, T08-1, T07-2; places not in those: src/features/backup/core/export-format.ts:25-32, src/features/backup/core/export-format.ts:127-159; places in no known entry at all: src/features/backup/core/export-format.ts:25, src/features/backup/core/export-format.ts:127 -->
+### Q2-4 Field lists in the manifest and the refusal `other-build`
+- Kind: removal, my choice
+- What / which older thing it serves: a zip of a build with the same newest migration but other exported fields.
+- Places: `src/features/backup/core/export-format.ts:25-32` (`columns`, `optional`), `:127-159` (`layoutOf`, `tableOfOtherBuild`); `restore-check-unit.ts:32-39`; `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts:107,142,135`; `docs/architecture/export-backup-and-restore.md:36`; `test/restore-check-variants.ts:138`. `layoutOf` and `buildLayout` also serve Q2-5.
+- Proof: one build writes and compares the same `BACKUP_TABLES`, so the comparison never fails for its own zip. Without it the line check refuses such a zip as `unknown-column` or `missing-column` (`restore-registry.ts:204-208`), still in phase `check` and before a record is written. Loss: the clearer message, the early stop, and the refusal of a zip whose tables with other fields have no rows. Do not remove the line check.
+- Needs a step first: none (an Export made before this change carries two extra keys; the schema ignores them)
+

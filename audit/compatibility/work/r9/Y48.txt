@@ -1,0 +1,119 @@
+# Y48 findings
+
+### Y48-1 `kindForBot` sends a Tidying as `proposals`
+- Kind: removal
+- What / which older thing it serves: The kind `tidy` is renamed to `proposals` for the Grok Bot only, because the bot's installed skill still lists the kind of the removed Proposals feature and refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`; callers `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`; `docs/architecture/ai-tasks-and-providers.md:36`; test `test/bot-kinds-apply.test.ts:27` (title) and `:38`; the word in `bot/skills/threadsift/SKILL.md:61`
+- Proof: Today's job and task kind is `tidy` (`src/core/contract/job-contract.ts:7`, `src/features/catalog/core/tidy-task.ts:7`). Nothing of today's Instance uses `proposals`; the answer is matched through the stored `task.kind`, not through the name that was sent. The doc line names the installed skill as the only reason, and roadmap item 3 says "Teach the skill the kind `tidy` and drop `kindForBot`".
+- Needs a step first: publish and install a bot release whose skill lists `tidy`, on the owner's Grok Bot. Until then the bot refuses each Tidying.
+
+### Y48-2 Fixtures of the migration tests
+- Kind: removal
+- What / which older thing it serves: The file builds a database as an earlier migration left it and converts it. It serves only the tests of single migrations.
+- Places: `test/migration-fixtures.ts:1-85` whole (`olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`); importers `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`
+- Proof: Those four tests are its only importers, and each tests the step from an older schema (`NEXT` is 0002, 0006, 0007 or 0008). With one baseline no earlier schema exists. `UNFINISHED_RESTORE` and `FAILED_RESTORE` only prove that a migration refuses to run over an open Restore.
+- Needs a step first: the chain of migrations becomes one baseline, after the owner's databases are converted.
+
+### Y48-3 Triggers for named tables only
+- Kind: removal, my choice
+- What / which older thing it serves: With table names as arguments, the tool prints only the triggers of those tables. That is for a migration that adds or rebuilds one table on top of an existing schema. Without arguments it prints all of them, which is what a baseline needs.
+- Places: `tools/checks/library-change-triggers.ts:4-9` (`tables` and the condition); the parameter of `libraryChangeTriggers` in `src/features/backup/core/library-change-triggers.ts` and of `itemRevisionTriggers` in `src/features/item/core/item-revision-triggers.ts:107-114`; "or a rebuilt one" in `docs/architecture/export-backup-and-restore.md:11`
+- Proof: The tool is the only caller that passes table names. He loses a shortcut: for the next incremental migration he copies the needed triggers out of the full output. The mode without arguments stays, because drizzle does not write triggers.
+- Needs a step first: none
+
+### Y48-4 Skill rule: parse so that old clients do not break
+- Kind: removal
+- What / which older thing it serves: The line tells agents to ignore unknown fields "so forward-compatible changes don't break old clients".
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294`
+- Proof: It asks for support of old clients, which `AGENTS.md:46` forbids. It also contradicts the code: commit d912940c made the browser and the Extension check answers against the full schema, because both are updated with the Instance. The text is copied from upstream, so list the removal under "Local changes" in the skill's `UPSTREAM.md`, or the next update brings it back.
+- Needs a step first: none
+
+### Y48-5 Skill rule: stored JSON as a versioned blob
+- Kind: removal
+- What / which older thing it serves: The line tells agents to put a version into stored JSON, which only helps a later build read an earlier form.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:295`
+- Proof: A version inside stored JSON has no use while one build reads and writes it. `AGENTS.md:46` says no code stays that reads an old form. The useful half, to survive unreadable JSON, can stay as "parse with the schema and handle a failure". Same note about `UPSTREAM.md` as Y48-4.
+- Needs a step first: none
+
+### Y48-6 Doc sentence that exempts `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: The sentence keeps three old addresses alive for the installed bot script.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` ("One exception stands until the bot's redesign: ..."); it describes `src/http/app.ts:15-23`; the same exemption is in `AGENTS.md:46`
+- Proof: The sentence itself says that only the installed script calls these addresses. Roadmap item 3 moves the script to `/api/v1` and drops the map.
+- Needs a step first: a bot release whose script calls `/api/v1/items`, `/api/v1/items/batch` and `/api/v1/topics`, installed on the owner's Grok Bot.
+
+### Y48-7 Doc rule that freezes three refusal sentences
+- Kind: removal
+- What / which older thing it serves: "so those sentences must not change" protects an already installed bot script, which compares the words of three 403 answers.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence); the comparison is `refused_with` in `bot/scripts/threadsift.sh:47` and `:57-60`
+- Proof: Script and server are in one repository, and the same paragraph says that a breaking change updates the Grok Bot in the same step. So only a script of an earlier release needs frozen words. Only the prohibition goes. The fact that the script matches these sentences is true today and has to stay in the doc, as "change the script in the same step", until the script reads `scope`, which the scope refusals already carry (`src/core/contract/error-wire.ts:33`).
+- Needs a step first: none for the doc. A change of the sentences themselves needs a new bot release first.
+
+### Y48-8 Filling the Instance's look from a browser's cache
+- Kind: unsure
+- What / which older thing it serves: At the first read, a browser sends each look value that it has cached and the Instance lacks to `POST /api/settings/look/initialize`. Commit 2c719f20 (4 December 2026) added this when the look moved from each browser to the Instance, so that the look a browser already held was taken over.
+- Places: `web/src/look/look-queue.ts:43-49` `initialized`, `:193-204` `missing` and `filled`; `web/src/look/look-api.ts:21` `initializeLook`; `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23` `initializedLook`; `test/look-routes.test.ts:43`
+- Proof: In normal use a new pick does not need it: a pick that the Instance has not taken waits under `threadsift.look-pending.` and is sent again by `sendWaiting`. One case of today's build still reaches it: a new, empty database at an address where the browser kept its cache. Without the call that browser would go on showing its cached look while other browsers show the defaults, until the next pick. I found no document that names this case as wanted.
+- Needs a step first: open each of the owner's Instances once in the browser whose look he wants to keep, and check the look in a second browser.
+
+### Y48-9 Names of removed features in the lists of words to avoid
+- Kind: unsure
+- What / which older thing it serves: "Proposals" (under Tidying) and "Started, Done, Read state" (under Opened) are the names of features and states that were removed in December 2026.
+- Places: `GLOSSARY.md:107`, `GLOSSARY.md:171`
+- Proof: Commits d33f7b97 and 0bc2eac0 added the words when the new terms replaced the old features. Nobody would pick "Proposals" as a word for Tidying without knowing the old feature. But the lists also have a current use, to keep agents from a wrong word, and the old words still stand in the changelog and in the Git history.
+- Needs a step first: Y48-1 for "Proposals", because the code still sends that word.
+
+## Looked old but stays
+- `src/core/contract/comment-view.ts:8,89` cause `older`: today's state of an Item whose text was refreshed after its Digest was made, with no Digest job open.
+- `src/core/schema/guard-tables.ts:8-13` numbers 0, 2, 3, 4: the missing 1 is the value of a guard that holds (`src/core/kernel/guards.ts:33`), and all four refusals are used.
+- `src/features/access/core/bearer.ts:9,33` two grammars: the strict one reads a task's own credential, the lax one takes what agents send; commit 4699b0cb kept both on purpose. Joining them is code quality.
+- `src/features/ai/core/bot-task-kinds.ts:32,39` the `null`: an X intake task sent to the Digest answer route reaches it through `botKindOf`. In `describerOf` only the free-text type of `ai_tasks.kind` needs it.
+- `src/features/item/core/search-chunks.ts:6-7` two limits: one decides whether a text is cut, the other how long a piece is.
+- `web/src/look/look-queue.ts:45` `knownLook` around an answer that is already checked: it changes nothing at run time and only drops `undefined` from the type.
+- `web/src/look/look-queue.ts:212` `"locks" in navigator`: a container opened over plain HTTP is no secure context and has no Web Locks.
+- `web/src/look/look-queue.ts:137-146,258-268` older choices and other tabs: real races between tabs of the same build.
+- `web/src/paste/paste.css`: I searched for the component classes, data attributes and custom properties that looked doubtful, and each has a user.
+- `docs/architecture/extension-and-threadsift-bot.md:35` install the bot again after a file is renamed: it describes the check of today's script and keeps no old form.
+- `docs/architecture/extension-and-threadsift-bot.md:36` the bot never moves back: it refuses a mismatch and does not support an old release.
+- `docs/architecture/extension-and-threadsift-bot.md:37,47` staged skill and report of the release: the normal way the bot updates.
+- `.claude/skills/layout-check/SKILL.md:51` "build the old code too": compares two checkouts while working, no support for an old build.
+- `tools/checks/writes/claim-findings.ts:9-15` words such as `previous`, `Lease`, `sessionId`: they match names in today's `src`.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/digest/http/digest-retry-route.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/references/patterns.md`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/guard-tables.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/library-change-triggers.ts`: read
+- `~/.cache/threadsift-compat/src/test/link-identity.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/OriginalPost.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-intake-writes.ts`: read
+- `~/.cache/threadsift-compat/src/test/migration-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-chunks.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kinds.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-page-size.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/paste.css`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/jump-to-comments.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-item-detail.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRowTitle.tsx`: read
+- `~/.cache/threadsift-compat/src/test/highlights-paging.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-list.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/bot-token-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/when-on-page.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/worker-server.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/child-process.case.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/page-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-map.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/claim-findings.ts`: read
+- `~/.cache/threadsift-compat/src/GLOSSARY.md`: read
+- `~/.cache/threadsift-compat/src/test/x-cover-excerpt.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-revoke-orders.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderLink.tsx`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/layout-check/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look-queue.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/bearer.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/case-folding.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/comment-view.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/fold.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/extension-and-threadsift-bot.md`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/LookSection.tsx`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/one-codebase-two-install-targets.md`: read

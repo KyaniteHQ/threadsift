@@ -1,0 +1,210 @@
+### S29-1 Provider URL pattern
+- Kind: removal
+- Drop InputKind.pattern, its validation identity segment and the input attribute.
+- Places: web/src/kit/FormField.tsx:16,31,103
+- Proof: 6a584e54 removed PUBLIC_URL_KIND with its HTTPS pattern. No other web input kind sets pattern. Keep browser validity handling for required and URL fields, including web/src/grok-bot/GrokBotFields.tsx:11.
+- Needs a step first: none
+
+### S29-2 Search glyph
+- Kind: removal
+- Drop PATHS.search.
+- Places: web/src/kit/Icon.tsx:20
+- Proof: 5218ebc4 removed the search icon. SearchField now only draws close at web/src/kit/SearchField.tsx:70. Dynamic icon names in web/src/library/ItemRowParts.tsx:35, web/src/reader/ReaderActions.tsx:14 and web/src/frame/SourceSign.tsx:9 exclude search.
+- Needs a step first: none
+
+### S29-3 Check glyph
+- Kind: removal
+- Drop PATHS.check.
+- Places: web/src/kit/Icon.tsx:4
+- Proof: f2110d1e removed the chosen tile's tc-check icon. Neither literal Icon calls nor the dynamic sets in S29-2 select it. Current tiles use a checked radio at web/src/look/StyleGroup.tsx:18.
+- Needs a step first: none
+
+### S29-4 Empty state without a link
+- Kind: removal
+- Remove the optional nullable link, null default and no-link branch.
+- Places: web/src/kit/EmptyState.tsx:9,10,16
+- Proof: ccddf067 removed a linkless Topic empty state. The only calls now specify library at web/src/highlights/HighlightsBody.tsx:27 and ai-settings at web/src/library/ListBody.tsx:49. The library call still omits the heading.
+- Needs a step first: none
+
+### S29-5 Visitor fallback to owner copy
+- Kind: removal
+- Remove the visitor's missing-demoLine fallback.
+- Places: web/src/kit/EmptyState.tsx:8,15
+- Proof: web/src/library/ListBody.tsx:48 excludes visitors before the only call omitting demoLine. web/src/highlights/HighlightsBody.tsx:25 always supplies it. The callers can choose their own line.
+- Needs a step first: none
+
+### S29-6 Phantom listbox
+- Kind: removal
+- Drop [role="listbox"] from PANEL_SELECTOR.
+- Places: web/src/kit/panel-dom.ts:14
+- Proof: No web component declares that role or mounts a Base UI select or combobox. Native selects at web/src/kit/PlainSelect.tsx:39 and web/src/settings/AiProviderFields.tsx:44 do not set a role attribute. Keep the actual menu, dialog and Look selectors for focus suppression.
+- Needs a step first: none
+
+### S29-7 Panel focus without a checked radio
+- Kind: removal
+- Drop FIRST_CONTROL and the final link/button lookup after FIRST_CHOICE.
+- Places: web/src/kit/panel-dom.ts:22,128
+- Proof: The old shared menu and Look handling in 45e12e09 now serves only web/src/look/LookPanel.tsx:72. StyleGroup maps every option to a controlled radio (web/src/look/StyleGroup.tsx:25,58 and web/src/look/look-row.ts:35). Even corrupted preferences resolve to valid choices through design/system/settings.ts:12,40. Keep the checked-radio fallback when a carried key disappears.
+- Needs a step first: none
+
+### S29-8 Former menu and Font controls in row measurement
+- Kind: removal
+- Drop select, a and button from CONTROLS inside .st-body.
+- Places: web/src/kit/panel-place.ts:19,65
+- Proof: 45e12e09 measured menus, links and the Font picker. The only body now contains radio labels and informational text (web/src/look/LookPanel.tsx:72, web/src/look/StyleTiles.tsx:15, web/src/look/LookChoices.tsx:42 and web/src/look/LookNotes.tsx:7). Reset and help buttons are in the footer, close in the header.
+- Needs a step first: none
+
+### S29-9 Popover head height
+- Kind: removal
+- Remove .st-head from leastOf's fixed-height selector.
+- Places: web/src/kit/panel-place.ts:76,124 and web/src/kit/PanelHead.tsx:11,14,30
+- Proof: Only the modal renders .st-head. Only nonmodal placement calls keepInWindow (web/src/kit/panel-dom.ts:221,235,243). Switching modes aborts the old observer via web/src/kit/use-panel.ts:122. Keep .st-foot and the modal heading itself.
+- Needs a step first: none
+
+### S29-10 Bodyless panel
+- Kind: removal
+- Remove the missing-body skips in restoreInto, followInto and sizeRow and the zero-row fallback in leastOf.
+- Places: web/src/kit/panel-dom.ts:119,131,173 and web/src/kit/panel-place.ts:63,75
+- Proof: web/src/look/LookPanel.tsx:59–79 mounts the sole dialog and its body together in both modes. web/src/kit/use-panel.ts:115–129 installs placement after commit and aborts on cleanup. The guarded microtask at web/src/kit/panel-dom.ts:240 skips obsolete work. A required body ref or invariant can replace nullable lookups.
+- Needs a step first: none
+
+### S29-11 Loading picture overlay reset
+- Kind: removal
+- Remove the content override for .app .bones .it-pic::after.
+- Places: web/src/highlights/highlights-page.css:162
+- Proof: web/src/highlights/LoadingHighlights.tsx:6 renders a bare span. No current web or design/system CSS creates that pseudo-element on skeleton pictures. web/src/frame/page-parts.css:78 styles the box and image, web/src/library/library.css:625 sets the skeleton background.
+- Needs a step first: none
+
+### S29-12 Expired key with a Settings heading
+- Kind: removal
+- Narrow KeyNotActivated to the reset screen's h1 and door-title. Remove its variable heading and class props and the corresponding forwarding.
+- Places: web/src/kit/Countdown.tsx:24,28,35 and web/src/kit/OwnerKeyReveal.tsx:24,53–56
+- Proof: Only web/src/access/ResetScreen.tsx:24,67 supplies expiry, always with those constants. web/src/settings/OwnerKeySection.tsx:55 supplies h3 without expiry. Keep both heading choices for the ordinary reveal.
+- Needs a step first: none
+
+### S29-13 Blocked countdown
+- Kind: removal
+- Remove the blocked conditional around CountdownLine. Keep the blocked submit behavior.
+- Places: web/src/kit/OwnerKeyReveal.tsx:53,70
+- Proof: Only changed and expired block activation (web/src/kit/use-activation.ts:90). With a deadline both cause an early KeyNotActivated return via web/src/kit/use-key-activation.ts:23,47. Without one useCountdown returns null (web/src/kit/use-countdown.ts:72), which CountdownLine already hides at web/src/kit/Countdown.tsx:13.
+- Needs a step first: none
+
+### S29-14 In-progress states as final outcomes
+- Kind: removal
+- Exclude ready, sending and waiting from Ended and activationAfter's return type.
+- Places: web/src/kit/use-activation.ts:11,13,19,64–87
+- Proof: activate returns stopped, done or the three terminal failures selected by activationAfter. The other three states exist only in React state. Keep them there and keep other for stopped, changed and expired.
+- Needs a step first: none
+
+### S29-15 Missing field announcer
+- Kind: removal
+- Remove the two no-provider bypasses in useRequiredVoice.
+- Places: web/src/kit/FieldAnnouncer.tsx:50,56
+- Proof: Its only consumer is web/src/kit/FormField.tsx:137. Every screen runs inside FieldAnnouncer at web/src/app/Screen.tsx:70. The only nested provider at web/src/settings/SettingsSection.tsx:18,23 wraps that existing voice via web/src/base/field-voice-context.ts:44, including when hidden. Preserve hidden-section silencing and require the provider.
+- Needs a step first: none
+
+### S29-16 Required legend for arbitrary forms
+- Kind: removal
+- Retire the generic isMixed test's zero-required case.
+- Places: web/src/kit/FormField.tsx:191–195
+- Proof: web/src/grok-bot/GrokBotFields.tsx:11,42–44 is the sole caller and always pairs a required address with a key. The result is exactly !keyRequired. Keep the non-Settings condition and legend for an optional saved key.
+- Needs a step first: none
+
+### S29-17 Omitted radio-group description prop
+- Kind: removal
+- Remove only the optional marker on Choices.describedBy. Its value can still be undefined.
+- Places: web/src/kit/SettingParts.tsx:41
+- Proof: 11b9f845 removed the Obsidian caller that omitted the prop. web/src/look/LookChoices.tsx:44, web/src/settings/SavedToggle.tsx:42 and web/src/settings/XReaderChoice.tsx:53 all pass it. web/src/look/look-row.ts:58 can return undefined.
+- Needs a step first: none
+
+### S29-18 Settings headings and rows without help
+- Kind: removal
+- Narrow SettingHeading to required help and SettingRow to required help and helpId. Keep the general NamedPart options.
+- Places: web/src/kit/SettingParts.tsx:111,123
+- Proof: All headings pass help (web/src/settings/BackupSection.tsx:36, web/src/settings/DailyCopyBlock.tsx:41, web/src/settings/RestoreBlock.tsx:213). Both rows pass strings for both fields (web/src/settings/SavedToggle.tsx:41 and web/src/settings/XReaderChoice.tsx:52). Other NamedPart uses still omit one or both.
+- Needs a step first: none
+
+### S29-19 Look radio DOM value
+- Kind: unsure
+- The separate inputValue prop only writes the Look option ID to the native radio.
+- Places: web/src/kit/RadioChoice.tsx:12,22,37
+- Proof: 11b9f845 removed the other caller. web/src/look/LookChoices.tsx:25 passes the ID twice, pick uses the closed-over value, and web/src/kit/panel-dom.ts:112 restores by focus key. No form submits it. Verify native browser form-state restoration before removing the DOM value.
+- Needs a step first: Check back/forward and reload behavior with the value omitted.
+
+### S29-20 Token scope checkbox name and value
+- Kind: unsure
+- CheckOption forwards name and value only for token scopes.
+- Places: web/src/kit/CheckOption.tsx:31,40,57
+- Proof: web/src/settings/ScopePicker.tsx:25,36 captures the scope in the handler. web/src/settings/TokenForm.tsx:35,39,51 submits React state and web/src/base/use-form.ts:150 cancels native submission. Browser restoration or identification of these inputs may still use the attributes.
+- Needs a step first: Verify scope selection across reload and history navigation without those attributes.
+
+### S29-21 Dates carried through Highlights
+- Kind: unsure
+- The old page displayed entry.date and item.savedAt. Both still travel through the response.
+- Places: web/src/highlights/use-highlights-page.ts:33, web/src/highlights/highlight-groups.ts:19,22, src/core/contract/highlights-page-contract.ts:19,25 and src/features/item/core/highlights-page.ts:162,164
+- Proof: 5218ebc4 removed the date displays. web/src/highlights/HighlightGroups.tsx:17–25 and web/src/highlights/HighlightEntry.tsx:23–58 use neither. Keep date for ordering and cursor generation at src/features/item/core/highlights-page.ts:122,172. The route is outside the published v1 document but permits read tokens (src/features/item/http/highlights-page-route.ts:15,19 and src/http/access-steps.ts:44–60).
+- Needs a step first: Confirm whether current token callers use those dates. If removed, form the cursor before stripping the entry date and update the assertion at test/highlights-page.test.ts:97.
+
+### S29-22 Retry placement after a missing offset parent
+- Kind: unsure
+- showPanel retries keepInWindow once in a microtask when offsetParent was null.
+- Places: web/src/kit/panel-dom.ts:219,237,243 and web/src/kit/panel-place.ts:115–117
+- Proof: The nonmodal dialog now opens inside a positioned .pop-anchor (web/src/look/LookPanel.tsx:57 and design/system/components.css:54). 45e12e09 introduced the retry for shared popovers. Static inspection cannot exclude a transient missing layout box during React commits or a browser-specific delay.
+- Needs a step first: Observe initial placement during opening and modal-to-popover transitions in supported browsers.
+
+## Looked old but stays
+- web/src/highlights/use-highlights-page.ts:36–37 keeps the prior query while filters change and handles a failed refetch with cached pages (web/src/base/list-paging.ts:18–29).
+- web/src/highlights/highlights-page.css:62 styles detached passages after a refresh (src/features/item/core/highlights-page.ts:87).
+- web/src/kit/QuoteText.tsx:19 and web/src/kit/quote-text.css:1 render the current stored picture marker generated at src/core/contract/reader-url.ts:18.
+- web/src/kit/Countdown.tsx:18 can see an ended timer while activation is sending or unconfirmed (web/src/kit/use-key-activation.ts:26).
+- web/src/kit/use-activation.ts:71,93 handles secret propagation and recovery from a lost activation response (web/src/data/reset-retry.ts:81 and web/src/data/held-activation.ts:47).
+- web/src/kit/ShownOwnerKey.tsx:11 and web/src/kit/OwnerKeyField.tsx:23 supply current password-manager autofill fields.
+- web/src/kit/Command.tsx:30 and web/src/kit/CopyableSecret.tsx:38 select text after a clipboard refusal (web/src/kit/use-copy-text.ts:27).
+- web/src/kit/panel-dom.ts:236 needs optional masthead positioning because web/src/reader/ReaderActions.tsx:83 opens Look without a masthead.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsPage.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsTools.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/highlights/highlight-groups.ts — read
+- ~/.cache/threadsift-compat/src/web/src/highlights/highlights-page.css — read
+- ~/.cache/threadsift-compat/src/web/src/highlights/use-highlights-page.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/ActivateKey.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Alert.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Announcement.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/AuthShell.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/CheckOption.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Command.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/CopyableSecret.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Countdown.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/DemoNotice.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Dialog.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/EmptyState.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/FieldAnnouncer.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/FieldTop.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/FormField.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/HelpTip.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Icon.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/InternalLink.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/LoadMore.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyField.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyReveal.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/PanelHead.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/PlaceLink.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/PlainSelect.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/QuoteText.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/RadioChoice.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/SearchField.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/SequencedAnnouncement.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/SettingParts.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/SettledAnnouncement.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/ShownOwnerKey.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/SwapButton.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Tooltip.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/WaitText.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Wordmark.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-dismissal.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-dom.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-place.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/quote-text.css — read
+- ~/.cache/threadsift-compat/src/web/src/kit/sending-context.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-activation.ts — read

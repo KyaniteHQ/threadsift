@@ -1,0 +1,150 @@
+### V33-1 Orphaned model and effort row marker
+- Kind: removal
+- What: Drop the bare `data-choice` attribute from each radio label.
+- Places: web/src/settings/ChoiceList.tsx:91 `ChoiceRow`
+- Proof: d912940c removed the effort-row counter and 6a584e54 removed the model-row counter. The only remaining occurrence is the writer. Scrolling and focus use the actual checked input and label at lines 32 and 44.
+- Needs a step first: none
+
+### V33-2 Missing help for a choice list
+- Kind: removal
+- What: Make help required and remove the no-help branch for these two lists. Narrow the model help result accordingly.
+- Places: web/src/settings/ChoiceList.tsx:22,156,178 and web/src/settings/AiModelFields.tsx:34,41,109,150
+- Proof: The only lists are Model and Effort. Both CLIs supply model and catalog help even without a recommendation (web/src/settings/ai-text.ts:129,140). The optional fixed-list sentence only adds to that text. Effort always supplies the string at web/src/settings/ai-text.ts:78. Keep the general `joined` empty case for other forms.
+- Needs a step first: none
+
+### V33-3 Focus first radio if none is checked
+- Kind: removal
+- What: Remove only the second query in `checkedOrFirst`, formerly shared with the model swap code removed in 6a584e54.
+- Places: web/src/settings/ChoiceList.tsx:42-57
+- Proof: The only error sent to a list is the non-typed model error (web/src/settings/AiModelFields.tsx:44,92-110,151). The controlled value there is either empty, matching the always-present unset row, or a listed ID. Other strings select the typed field, which receives the error instead. Effort always passes null. Preserve focus and announcement on error.
+- Needs a step first: none
+
+### V33-4 Custom CLI without a model list
+- Kind: removal
+- What: Drop the silent empty custom panel for an offered CLI missing its list. Make a missing entry for an offered CLI an invalid response.
+- Places: web/src/settings/AiFields.tsx:11-13, web/src/settings/use-ai-fields.ts:100-116
+- Proof: Initial selection is limited to offered providers and the picker disables unavailable options (web/src/settings/AiProviderFields.tsx:110-119). Providers and lists come from the same runners (src/features/ai/core/ai-run.ts:14,28), each with a required list (src/core/kernel/ai-runtime.ts:14). Claude has a fixed catalog on lookup failure and the Worker offers only Grok Bot. Keep partial maps for absent CLIs and the non-custom branch.
+- Needs a step first: none
+
+### V33-5 AI settings revision on the wire
+- Kind: removal
+- What: Drop the revision from the owner settings GET and successful PUT views only.
+- Places: test/grok-bot.test.ts:133 reads the shared view for sealingKey, web/src/settings/use-ai-fields.ts:102 consumes the view, src/features/ai/core/ai-settings.ts:39 emits revision, src/core/contract/ai-settings-contract.ts:111 requires it.
+- Proof: The web client parses the view at web/src/data/ai-api.ts:26,46 and never uses its revision. Save sends only the connection (web/src/settings/ai-form-input.ts:7-13). Sample and smoke consumers at tools/sample-instance/seed.ts:105 and smoke/live.spec.ts:95-103 do not use revision either. Keep the stored counter and server-side guard at src/features/ai/core/ai-settings.ts:84.
+- Needs a step first: update the web bundle with the Instance and reload outstanding settings tabs so their required-field parser does not reject the slimmer view.
+
+### V33-6 Unmatched settings completion
+- Kind: removal
+- What: The reducer silently ignores a settlement outside running. This can be an invariant assertion instead.
+- Places: web/src/kit/use-settings-action.ts:49,76-94
+- Proof: The only sender is private. A task starts only when begin changes the synchronous latest state (web/src/base/use-flow.ts:13-17). Both competing begin and refuse leave running untouched. Only that task settles it, once for success or failure. Keep the competing-action guards.
+- Needs a step first: none
+
+### V33-7 Tailwind names with no utility consumers
+- Kind: removal
+- What: Remove only the unused theme mappings below and the unused narrow utility variant. Preserve the underlying variables, breakpoint and component CSS.
+- Places: design/system/theme.css:9,12,15-16 (color acc, ok, highlight, topic), 18,21,23-25 (font brand, read, quote, day, points), 33,36-38,40-42 (text title, display, brand, page, day, quote, points), 44,46,50-51 (leading display, title, read, code), 52-53,55-57 (tracking brand, display, title, day, quote), 69,71 (container pop, help), 76,79-80 (radius card, shadow card and pic), 84 (narrow).
+- Proof: web/src/app.css:4,26-29 imports this inline reference theme with automatic detection off. Across all its TSX sources and base/float.ts there are no corresponding utility classes. The narrow occurrences are parameter types. Tooltip widths use raw variables (web/src/kit/Tooltip.tsx:9-10), and btn-acc and tone-ok are component classes (design/system/components.css:25,88). Removing the mappings loses those unused names for future utility markup.
+- Needs a step first: none
+
+### V33-8 Gone after a successful revision guard
+- Kind: removal
+- What: Remove only the false arm of the first deleted/gone decision in the guarded owner route.
+- Places: src/core/compose/guarded-delete.ts:46-49
+- Proof: A passing guard requires a matching revision row (src/features/item/core/item-revision-read.ts:14), whose cascading foreign key requires the Item (src/core/schema/item-tables.ts:94-98). The same batch wakes jobs and deletes that ID with RETURNING (src/core/compose/delete-item.ts:20-34, src/features/item/core/item-rows.ts:46). No competing delete can intervene. Keep gone at line 64 for a failed guard on retry and the boolean for the separate unguarded-by-revision API.
+- Needs a step first: none
+
+### V33-9 Delete answer helper for retired scenarios
+- Kind: removal
+- What: Retire the optional press override and outcome/code/status fallback in `deleteAnswer`. Have the remaining success test assert the response from `deletePress` directly.
+- Places: test/guarded-delete-fixtures.ts:51-55, test/guarded-delete-session.test.ts:52
+- Proof: 28bc8046 removed the callers varying revisions, libraries and deadlines or expecting refusal codes. The sole call uses two arguments and expects deleted. The direct assertion pattern at test/guarded-delete.test.ts:21 checks both status and outcome. Keep optional response fields in the shared parser for real refusals.
+- Needs a step first: none
+
+### V33-10 Sample server setup-code line filter
+- Kind: removal
+- What: The exit diagnostic filters out a setup-code line the sample child cannot emit on the captured stream.
+- Places: tools/sample-instance/instance.ts:90-95,109,130,160
+- Proof: The launcher always supplies SETUP_CODE. src/targets/shared/settings.ts:50 and src/targets/node/ports.ts:43 pass it to src/targets/node/setup-code.ts:17-22, bypassing generation. Even the generated line at line 12 goes to stdout, which the launcher ignores. Keep stdout ignored and keep the bounded stderr diagnostic.
+- Needs a step first: none
+
+### V33-11 Empty cookie fallback
+- Kind: removal
+- What: Remove the empty-string substitute for an absent first split element.
+- Places: tools/sample-instance/instance.ts:198-202
+- Proof: Missing Set-Cookie is already rejected. Splitting any string on a literal semicolon without a limit always produces at least one element, including for the empty string. Preserve the activation status and cookie checks.
+- Needs a step first: none
+
+### V33-12 Empty Look storage key and value
+- Kind: removal
+- What: Remove both empty-string defaults from the screenshot init script.
+- Places: tools/sample-instance/signed-in-page.ts:83-87
+- Proof: This call passes exactly two strings, the constant key (design/system/settings.ts:28) and serialized Settings. Playwright receives the pair together. A typed tuple or named object conveys the guarantee without writing a substitute key or value.
+- Needs a step first: none
+
+### V33-13 Missing sample Item ID
+- Kind: removal
+- What: Drop the null ID fallback that would silently skip backdating a sample.
+- Places: tools/sample-instance/saved-dates.ts:9-24,32
+- Proof: The same twelve keys drive paste order and the update. All twelve occur in tools/sample-instance/library-articles.ts:5-110 and tools/sample-instance/library-x.ts:165-250. The sole caller waits for every paste and assigns every parsed ID before backdating (tools/sample-instance/seed.ts:24,67-69,109-111). A failed paste throws. A future missing fixture should fail explicitly.
+- Needs a step first: none
+
+### V33-14 Missing pieces of the test's own seal
+- Kind: removal
+- What: Replace the three empty defaults in the mutation test with an assertion that the freshly sealed value has three pieces.
+- Places: test/sealed-secret.test.ts:54-58
+- Proof: The test splits only the direct result of src/core/kernel/sealed-secret.ts:64, which supplies the tag and both separators on every successful seal. The intentionally malformed inputs at lines 61-65 are independent rejection cases and stay.
+- Needs a step first: none
+
+## Looked old but stays
+- test/grok-bot.test.ts:34 and test/sealed-secret.test.ts:61 cover the sole current tag and refusal of a changed tag. No old decoder runs.
+- web/src/settings/use-ai-fields.ts:24-27 handles a saved recommendation when a CLI probe fails on restart (src/targets/node/claude-code.ts:260). The saved custom model or effort can also be individually absent.
+- web/src/settings/AiNotes.tsx:41 distinguishes the Worker with no CLIs from a container listing unavailable binaries (src/targets/worker/ports.ts:80).
+- web/src/app/use-session-view.ts:53-64 and test/library-storage.ts:16 model another tab entering a library during a request. test/refused-storage.test.ts:13 covers a temporary storage failure.
+- src/features/item/core/text-compared.ts:27 supplies held through replaced content to src/features/item/core/fetch-content.ts:26 so a link-only result keeps saved text.
+- src/features/paste/core/short-link-aliases.ts:27-51 records new short links and protects repeat saves. The saved address is reused via src/core/kernel/link-naming.ts:123 and src/features/paste/core/save-link.ts:262-271.
+- test/library-hold.test.ts:31-44 exercises the newest failed Restore with and without writes. The hold depends on wrote, independent of failure reason (src/core/library-hold/restore-hold.ts:20). Manifest mismatch refusal stays.
+- test/x-withdraw-marks.test.ts:34 uses a synthetic non-null job name. The test does not require special recognition of that spelling. Current scheduled jobs reuse their name across checks (src/features/x/core/x-check-state.ts:49).
+- design/system/tokens.css:122 supplies all five breakpoint names through dynamic lookup at web/src/app/bands.ts:12.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/grok-bot.test.ts
+- read ~/.cache/threadsift-compat/src/test/model-verify.test.ts
+- read ~/.cache/threadsift-compat/src/test/saved-credentials.ts
+- read ~/.cache/threadsift-compat/src/test/sealed-secret.test.ts
+- read ~/.cache/threadsift-compat/src/test/worker-adapters.test.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/fake-claude.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/setting-exceptions.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/database-context.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/FormField.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-settings-action.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiFields.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiModelFields.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiNotes.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/ChoiceList.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/ai-buttons.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/ai-form-input.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/saved-ai-fields.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-ai-fields.ts
+- read ~/.cache/threadsift-compat/src/design/system/theme.css
+- read ~/.cache/threadsift-compat/src/design/system/tokens.css
+- read ~/.cache/threadsift-compat/src/smoke/screen-checks.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/guarded-delete.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/sql-expressions.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/revision-raised.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/text-compared.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/open-item-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/short-link-aliases.ts
+- read ~/.cache/threadsift-compat/src/test/delete-answers.test.ts
+- read ~/.cache/threadsift-compat/src/test/guarded-delete-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/library-hold.test.ts
+- read ~/.cache/threadsift-compat/src/test/library-storage.ts
+- read ~/.cache/threadsift-compat/src/test/refused-storage.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-withdraw-marks.test.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/instance.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/saved-dates.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/signed-in-page.ts
+- read ~/.cache/threadsift-compat/src/tools/social-preview/build.ts
+- read ~/.cache/threadsift-compat/src/tools/social-preview/card.css
+- read ~/.cache/threadsift-compat/src/web/src/app/use-session-view.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/storage-change.ts

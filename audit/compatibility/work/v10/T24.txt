@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+All eight finds describe the same two behaviours: the result `unreadable` of `verificationOf` (T24-1) and a stored Digest that silently reads as none (T24-2).
+- H06-14 -> T24-1. Its open question is settled: only an answer of the Grok Bot reaches `x_verifications` (`src/features/x/core/x-intake-answer.ts:60,68,81`, then `src/features/x/core/x-verify-store.ts:43`). The thread has already passed `XBotThreadSchema`, and `plainReply` (`src/features/x/core/x-replies-ranked.ts:88-112`) leaves out the extra field `replies` of `XReadReply`. The X API reader publishes directly and writes no such row.
+- Q14-18 -> T24-1, T24-2
+- Q2-13 -> T24-1, T24-2. The case it names near line 91 of `test/x-verify-job.test.ts` is a real refusal by X (`x-unconfirmed`) and does not change.
+- Y19-7 -> T24-2, T24-1
+- Y28-7 -> T24-1, T24-2
+- Y32-4 -> T24-1, T24-2
+- Y37-7 -> T24-1, T24-2. Its two open questions are answered as for H06-14 and in the proof of T24-1 (a damaged row is still refused by the strict parse).
+- Y40-5 -> T24-1, T24-2, T24-3 (the test row without `images`). Its open question about the X API reader is answered as for H06-14.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

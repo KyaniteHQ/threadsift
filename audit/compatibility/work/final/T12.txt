@@ -1,0 +1,187 @@
+### T12-1 Finding an Item under an older spelling of its YouTube address
+- Verdict: delete after a step
+- Class: A
+- What it is: `items.normalized_url` is the identity of an Item. Before 1 December 2026 `parseLink` kept several spellings of one YouTube video, such as `https://m.youtube.com/watch?v=ID` and the same address with `&z=1`. Today it writes `https://youtube.com/watch?v=ID` for all of them. Every paste of a full link, page save, batch, Daily budget check and `?url=` filter for a YouTube address still searches for the old spellings, parses each stored key again and goes on under the best, oldest one. Two more places parse a stored key again for the same reason.
+- Places:
+  - `src/core/contract/links.ts:225` (`parseLink`): first change, before the conversion of the data. Replace the line by `const address = youtubeAddress(url.href);` and `if (address !== url.href) return parseLink(address);`. It makes every new YouTube key read back as itself; see Proof
+  - `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`): delete; `YOUTUBE_HOSTS`, `videoId`, `youtubeAddress`, `filteredQuery` and `queryKey` stay, because they handle today's input
+  - `src/core/kernel/link-naming.ts:1` (import): drop `asc`
+  - `src/core/kernel/link-naming.ts:3` (import of `alias`): delete
+  - `src/core/kernel/link-naming.ts:7` (import of `storedAddressPaths`): delete
+  - `src/core/kernel/link-naming.ts:14` (`Naming`): the identity form becomes `{ readonly kind: "identity"; readonly normalizedUrl: string }`; the alias form in line 13 stays
+  - `src/core/kernel/link-naming.ts:20-99` (`held`, `storedAddressesRead`, `storedAddresses`, `StoredKeys`, `matchingAddresses`, `addressesOf`, `storedLink`): delete; `HeldLink` in lines 16-18 stays
+  - `src/core/kernel/link-naming.ts:101-114` (`namingOf`): no `db`, no `async`; return the alias form for a link that needs resolving, otherwise `{ kind: "identity", normalizedUrl }` from `parseLink`
+  - `src/core/kernel/link-naming.ts:130-132` (`firstStored`): delete
+  - `src/core/kernel/link-naming.ts:135` (`namedItem`): return `eq(items.normalizedUrl, naming.normalizedUrl)`; the alias half in line 137 and `aliasedItemsRead` in lines 116-128 stay
+  - `src/features/paste/core/links-held.ts:3` (import): drop `storedAddressesRead`; import `among` and `items` instead
+  - `src/features/paste/core/links-held.ts:11` (`NONE`): delete
+  - `src/features/paste/core/links-held.ts:21` (`heldRead`): select `items.normalizedUrl` with `among(items.normalizedUrl, <keys of the whole links>)`
+  - `src/features/paste/core/links-held.ts:27` (`heldRead`): send that statement itself
+  - `src/features/paste/core/links-held.ts:30` (`heldRead`): make a set of the keys that came back
+  - `src/features/paste/core/links-held.ts:35-41` (`heldRead`): keep each whole link whose key is in the set; the half for short links stays
+  - `src/features/paste/core/save-link.ts:10` (import of `storedLink`): delete
+  - `src/features/paste/core/save-link.ts:98` (`rememberedFor`): `parseLink(address)`
+  - `src/features/paste/core/save-link.ts:242` (`saveOpened`): `parseLink(needsResolving(pasted) ? address : pasted)`
+  - `src/features/paste/core/page-save.ts:13` (import of `storedLink`): delete
+  - `src/features/paste/core/page-save.ts:68` (`savePage`): `parseLink(absoluteUrl)`
+  - `src/features/paste/core/page-save.ts:71` (`savePage`): check only `originalUrl`, because `pageLinkRefusal` in lines 38-42 has already checked the parsed key
+  - `src/features/access/core/agent-token-budget.ts:8` (type import of `Link`): delete
+  - `src/features/access/core/agent-token-budget.ts:13` (import of `storedAddresses`): delete
+  - `src/features/access/core/agent-token-budget.ts:151-161` (`possiblyNew`): a set of keys in place of the map of links
+  - `src/features/access/core/agent-token-budget.ts:164` (`possiblyNew`): select `items.normalizedUrl` with `among(items.normalizedUrl, listed)`
+  - `src/features/access/core/agent-token-budget.ts:171` (`possiblyNew`): take the keys of both reads
+  - `src/features/item/core/item-filters.ts:53-56` (`itemFilters`): drop the parameter `db`, `async` and the promise
+  - `src/features/item/core/item-filters.ts:63` (`itemFilters`): `namingOf(typed.url)`
+  - `src/features/item/http/highlights-page-route.ts:39`: `itemFilters(typed)` without `await`
+  - `src/features/item/http/item-routes.ts:66`: `itemFilters(typed)` without `await`
+  - `src/core/contract/link-place.ts:14` (`spellingOf`): compare with `normalizedUrl` itself; line 13 stays (T12-2)
+  - `src/features/item/core/captured-page.ts:34` (`capturesItem`): delete; it only keeps the next parse from throwing. The import of `HttpUrlSchema` stays for line 25
+  - `src/features/item/core/captured-page.ts:41-43` (`capturesItem`): `return parseLink(address).normalizedUrl === key;`. The checks in lines 33, 35 and 36 stay; a Restore uses them
+  - `test/kernel-reads.test.ts:238-277` (`VIDEO`, `MOBILE`, "the Item that an address names"): delete
+  - `test/kernel-reads.test.ts:7` (import of `parseLink`): delete
+  - `test/kernel-reads.test.ts:11` (import of `storedLink`): delete
+  - `test/kernel-reads.test.ts:17-19` (imports of `items`, `instanceDatabase`, `storedItem`): delete
+  - `test/item-list-order.test.ts:122-142` ("hold the next Item that an address names when the first is deleted while the list is read"): delete, because one address can then name only one Item
+  - `test/item-list-order.test.ts:3` (import of `eq`): delete
+  - `test/item-list-order.test.ts:4` (import): drop `vi`
+  - `docs/architecture/speed.md:35`: delete the line
+  - `docs/architecture/database-and-search.md:65`: delete only the words "Existing duplicates stay, and"; the warning that a changed rule changes the identity of stored rows stays
+- Proof: The only insert of today's build (`src/features/item/core/item-insert.ts:25-36`) takes its key from `parseLink`, or from this lookup, which gives another key only when an odd row exists already. The other writer is a Restore, which copies an Export. The key is unique (`src/core/schema/item-tables.ts:41`), so equality finds the one row. 72853412 (#899, 1 December 2026) brought the lookup in, 2aeca0e7 (#1318) added the list of spellings to the filter and f62944a4 (#1028) the second half of `capturesItem`. d912940c (#1400, 28 December) kept it only because a paste of `m.youtube.com/watch?t=1&?v=ID` could still store the mobile address. 8e9fe1cb (#1424, 29 December) fixed that paste, and the need ended. One fault of today is left: a malformed link with repeated question marks, such as `m.youtube.com/watch???v=abc`, gets a key that reads back as another key, so the lookup hides a second Item in one of two orders. The change in `links.ts:225` cures it: of 1,000,000 random malformed YouTube addresses 121,610 changed on a second reading without it and none with it. Two other cures were rejected: trimming only in `youtubeAddress` leaves `playlist???utm_source=a` unstable, and removing every question mark after `?` or `&` in `untrackedQuery` turns `playlist?x=a??b` into another address and makes `watch?x=1&?v=a&v=b` name video a in place of b. Ran in a copy of the audited commit with every place above changed: typecheck, lint of the changed files and 55 test files pass (links, batches, short links, Waiting links, budget, lists, Export, Restore, Daily copy, bot). On a container and on Cloudflare the new read is an equality on the unique index, and the `?url=` filter needs one database call less.
+- Must keep working: All forms of one video give one Item (`test/link-identity.test.ts`); short links (`test/short-link-alias.test.ts`, `test/short-links-together.test.ts`); known links in a batch (`test/batch.test.ts`, `test/batch-new-links.test.ts`); held links do not count against the Daily budget (`test/token-budget.test.ts`); the filter by address (`test/token-scopes.test.ts`, `test/item-list-order.test.ts`); a Restore refuses a page that belongs to another Item (`test/backup-tables.test.ts`). By hand after the conversion: paste `https://m.youtube.com/watch?v=ID` for a video you hold; no second Item appears.
+- Step first: Convert the stored keys of each Instance, with the changed `links.ts:225` in the checkout. (1) Read all keys, read-only: `select 'items' as t, id, normalized_url as key, original_url as sent from items union all select 'item_aliases', item_id, normalized_url, null from item_aliases union all select 'waiting_links', null, normalized_url, typed_url from waiting_links`. Save the answer as `keys.json`, on a container with `sqlite3 -json` on a copy of the database, on Cloudflare with `wrangler d1 execute <database> --remote --json --command "<the query>"`. These two commands are untested. (2) In the checkout run this script, which was tried on sample rows: `node --input-type=module -e 'import { readFileSync } from "node:fs"; const L = await import(process.cwd() + "/src/core/contract/links.ts"); const read = JSON.parse(readFileSync("keys.json", "utf8")); const rows = Array.isArray(read[0]?.results) ? read[0].results : read; const held = new Map(rows.map((r) => [r.t + r.key, r.id])); const key = (a) => L.parseLink(a).normalizedUrl; const bare = (a) => { const u = new URL(a); u.hash = ""; return key(u.href); }; for (const { t, id, key: old, sent } of rows) { if (t === "items" && L.needsResolving(old)) { console.log(t, id, old, "SHORT"); continue; } const now = sent && URL.canParse(sent) && bare(sent) === key(old) ? key(sent) : key(old); if (now !== old) console.log(t, id, old, "->", now, held.has(t + now) ? "TAKEN by " + held.get(t + now) : "free"); }'`. No output means that nothing is left and the code can go at once. (3) With no Export and no Restore running, change each `free` row: `update items set normalized_url = '<new key>' where id = <id>`, and the same column in the other two tables. `TAKEN` means two Items for one thing, and so do two rows with the same new key: move over the Notes and Highlights you want, delete one Item in the app, then change the other if needed. `SHORT` is an Item that stands under a short link: save the address it leads to, move your Notes, delete the old Item. (4) Check the waiting pages: `select i.id, i.normalized_url, p.address from pending_pages p join items i on i.id = p.item_id;`. Each `normalized_url` must be what `parseLink` gives for `p.address`. (5) Repeat 1 and 2 until there is no output, then make a new Export, because an older one brings the old keys back. If you skip the step nothing is lost, but a paste of such a video makes a second Item, the filter misses the old one, and an Item with an old key and a waiting page makes every Export and Daily copy fail with `record-refused` (or, after R1-T12-1, end with a refused record that no Instance restores).
+- Goes with: none that must go first. The conversion fits into the one-time conversion of the library to the new baseline. R1-T12-1 (the Export stops at a waiting page) is independent.
+- Lines: about 230
+- Newest main: partly changed, and more of the same kind was added by 17e083d9 (#1487, 1 January 2027). FIRST what is current there and stays: `src/core/contract/link-spellings.ts` and the "other spellings" (`http` and `https`, a final slash, the order of the query), so `heldRead`, `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `holdsNoOtherItem` and `namedItem` stay in a smaller form. THEN the old lookup, moved: `src/core/contract/links.ts:262` (the two new lines go here), `src/core/contract/share-addresses.ts:75-90`, `src/core/kernel/link-naming.ts:15`, `:176-182` (`matchedBy`: own only when the key is equal), `:194-198` and `:205` (paths and candidates), `:243-254` (`hasOldForms`, `storedLink`: delete), `:264-272` (`namingOf`: read the database only for a page in a GitHub repository), `src/features/paste/core/save-link.ts:9,196,276`, `src/features/paste/core/page-save.ts:18,106,109`, `src/core/contract/link-place.ts:14`, `src/features/item/core/captured-page.ts:34`, `test/kernel-reads.test.ts:269-308` with the imports in lines 7, 12 and 18-20, `test/item-list-order.test.ts:3,4,122-142`, `docs/architecture/database-and-search.md:82`, and in `docs/architecture/speed.md:35` only the words "for a YouTube video and". In `src/features/access/core/agent-token-budget.ts:176-193` only the stored `address` of each link goes; on main `itemFilters` keeps `db`. AND the new support for Items and Waiting links that an earlier build stored without the part after the `#`, or under a short link whose host was listed later; delete it in the same step: `src/core/contract/links.ts:268-273` (`keyWithoutRoute`), `src/core/kernel/link-naming.ts:5,10` (imports), `:21` (`earlier` in `Naming`), `:59-84` (`AskedAddress`, `EarlierName`, `earlierNameOf`, `underEarlierName`; the callers then pass only keys), `:129-138` (`holdsNoOtherItem`: only the equal key or `holdsNoSpelling`), `:185-192`, `:200`, `:206`, `:222-228`, `:260-262`, `:303-313` (`namedItem`: only the last form of line 307), `src/core/waiting-links/waiting-rows.ts:21,41,53,58-60` (`storedKeys`), `:64-66` (`waitingKeyOf`), `:70-78` (`waitsFor`: only the equal keys), `:92`, `:107`, `:129-138` (`waitingLinkReplaced` no longer needs `trying`), `src/features/paste/core/save-link.ts:19,146,176,236,248` (use `keyOf(paste)`), `src/features/paste/core/page-save.ts:115,121-133` (`isEarlier`), `src/features/paste/core/links-held.ts:20,26,29,36` (look up only links that need no resolving), `src/features/item/core/captured-page.ts:6,41-43`, `test/link-identity.test.ts:211-246` and `:257-333`, `test/waiting-links.test.ts:387-459`, the last two sentences of `docs/architecture/database-and-search.md:83`, the sentence "An Item saved before its host was in `SHORT_LINK_HOSTS` keeps its key." in `docs/architecture/fetchers.md:33`, and the last sentence of `CHANGELOG.md:200`. The script above already finds these rows. I made the changes in `src` in a copy of main: about 155 lines net go, and the typecheck gave no new error except the deleted import in `test/kernel-reads.test.ts`. The tests of main could NOT be run there, because its version of Drizzle is not installed here; run the whole suite.
+
+### R1-T12-1 The Export that stops at a waiting page which a Restore could not read (`record-refused`)
+- Verdict: delete after a step
+- Class: A
+- What it is: An Export checks each page from the Extension that no fetch has read yet, its address and the size of its record. If one check fails, the whole Export ends with the failure `record-refused`. This came on 13 and 14 December 2026, when stored pages could come from a build without today's limits and an Export had no other way to say that a Restore would refuse them. Since 26 December every record of an Export is checked with the rules of the Restore and the refused ones are reported, so this is an older second path to the same finding.
+- Places:
+  - `src/features/backup/core/export-record-line.ts:3` (import of `utf8Length`): delete
+  - `src/features/backup/core/export-record-line.ts:6-7` (imports of `PENDING_PAGE_ADDRESS_FIELD`, `PENDING_PAGE_FIELD`): delete
+  - `src/features/backup/core/export-record-line.ts:10-11` (imports of `RESTORE_LINE_BYTES`, `isStoredPage`): delete
+  - `src/features/backup/core/export-record-line.ts:13` (import of `capturesItsItem`): delete
+  - `src/features/backup/core/export-record-line.ts:15` (`NEWLINE_BYTES`): delete
+  - `src/features/backup/core/export-record-line.ts:19-29` (`PendingPageCell`, `ExportRecordRefused`): delete
+  - `src/features/backup/core/export-record-line.ts:31-46` (`optionalCell`): only the line for `OPEN_WORK_FIELD` and `return cell` stay, and the parameter `row` goes; with R2-T12-1 the whole function goes
+  - `src/features/backup/core/export-record-line.ts:58-63` (`recordOf`, the check of the size): delete
+  - `src/features/backup/core/export-refusal.ts:2` (import): drop `loggable`
+  - `src/features/backup/core/export-refusal.ts:4` (import of `ExportRecordRefused`): delete
+  - `src/features/backup/core/export-refusal.ts:6` (`Refused`): drop `"record-refused"`
+  - `src/features/backup/core/export-refusal.ts:21-25` (`refusing`): replace by `throw error;`; the answer `library-busy` stays
+  - `src/features/backup/core/export-job.ts:75` (`attemptSlice`): keep only `built === "library-busy"`
+  - `src/features/backup/core/daily-copy-status.ts:19` (`PROBLEMS`): delete the line
+  - `src/core/contract/export-contract.ts:43` (`EXPORT_FAILURES`): delete the value
+  - `src/core/contract/export-contract.ts:54` (`SHOWN_EXPORT_FAILURES`): delete the value
+  - `src/features/backup/http/export-routes.ts:82` (description of the status): delete the words about `record-refused` ("an Item holds a saved page that Restore could not read back") and repair the list around them
+  - `web/src/settings/export-text.ts:75-76` (`FAILURE_TEXT`): delete
+  - `src/features/backup/core/restore-rules.ts:27` (`capturesItsItem`): drop `export`; the function stays for the Restore
+  - `docs/architecture/export-backup-and-restore.md:51`: replace the second sentence ("An Export fails rather than leave one out, because the page cannot be fetched again.") by "An Export always writes it, because the page cannot be fetched again. If a Restore could not read it, the Export names the Item among the refused records."
+- Proof: Only a save and a Restore fill `pending_pages`. A save checks the host, the size of the page and the length of the address and of both stored links (`src/features/paste/core/page-save.ts:34-73`, `src/features/paste/core/item-held.ts:22-28`), and stores the page under the Item with the key of its own address. A Restore applies the same rules. So the checks cannot fail for a row that today's build wrote. f62944a4 (#1028) and 7091034e (#1048) brought the failure in; 581dbaf8 (#1317, 26 December) brought the general check `refusedRecord` (`src/features/backup/core/export-refused-records.ts:24-51`), which runs on each record (`src/features/backup/core/export-record-files.ts:43`, `src/features/backup/core/export-change-slice.ts:144`) and tests the page, its address and the length of the line too. Ran: with a wrong waiting page put into the database by hand, the Export ends today as failed without naming the Item; with the code removed it ends ready, counts one refused record and names the Item. Settings then says that no Instance can restore the zip and that the Item should be deleted. With all code places changed in a copy, typecheck and all tests of Export, Restore and Daily copy pass.
+- Must keep working: A Restore refuses a page that is invalid or belongs to another address (`test/backup-tables.test.ts`, `test/restore-row-rules.test.ts`); a waiting page comes back with a Restore (`test/restore-finish.test.ts`); a Daily copy that no Restore would take is not uploaded (`test/daily-copy.test.ts`); `library-busy` is still reported. Keep `isStoredPage`, `takesPage` and `capturesItem` in `src/features/item/core/captured-page.ts`, and the general check of refused records (R4-T10-3).
+- Step first: Look for a finished run with the old value, read-only: `select id, state, failure from exports where failure = 'record-refused';`. No row: nothing to do. If there is one, run a new Export or let the next Daily copy run, so that it is no longer the newest. Otherwise the status of a manual Export reads as "none" and a failed Daily copy shows no problem. The column has no check on its values, so the schema does not change.
+- Goes with: none. R2-T12-1 (sorting the list of open work) edits the same function. After it a missed row of the conversion in T12-1 shows as a refused record and no longer as a failed Export.
+- Lines: about 60
+- Newest main: still there, moved: `src/features/backup/core/export-job.ts:76`, `src/features/backup/core/daily-copy-status.ts:22`, `web/src/settings/export-text.ts:77-78`, `docs/architecture/export-backup-and-restore.md:67`. The other places have the same lines; the text of `src/features/backup/http/export-routes.ts:82` changed but still names `record-refused`. The new baseline has no check on `exports.failure` either.
+
+### R2-T12-1 Removing repeated job kinds from a list that cannot repeat one (`openOperationsCell`)
+- Verdict: delete now
+- Class: B
+- What it is: An Export writes the open work of each Item as a short list, such as `digest,fetch`. The database builds the list. Then the code splits it, removes repeated kinds, sorts it and joins it again. No kind can be there twice and no reader looks at the order, so this work has no effect.
+- Places:
+  - `src/core/contract/open-work.ts:31-33` (`openOperationsCell`): delete, with the blank line before it; `OPERATION_SEPARATOR` stays for the schema
+  - `src/features/backup/core/export-record-line.ts:5` (import of `OPEN_WORK_FIELD`): delete
+  - `src/features/backup/core/export-record-line.ts:8` (import of `openOperationsCell`): delete
+  - `src/features/backup/core/export-record-line.ts:17` (`OpenWorkCell`): delete
+  - `src/features/backup/core/export-record-line.ts:32` (`optionalCell`): delete; the cell is written as it comes
+  - `src/core/jobs/job-rows.ts:69` (`openItemJobKinds`): `group_concat(distinct …)` becomes `group_concat(…)`
+- Proof: The only source of the cell is `openItemJobKinds` (`src/features/backup/core/export-records.ts:24`). It reads the open jobs of one Item, and the unique index `jobs_one_open_per_item_kind` (`src/core/schema/job-tables.ts:78-80`) allows one open job of a kind per Item under the same condition. A Restore only looks for each kind in the list (`src/features/backup/core/restore-rewrites.ts:17-27,40-43`); the other readers ask only whether the field is there. 49a5577f (#1027, 12 December 2026) brought in the function and `distinct` together, without a reason for the second removal. Ran in a copy: typecheck and the tests of Export, Restore and rows pass.
+- Must keep working: An Item with open work comes back from a Restore as interrupted (`test/restore-finish.test.ts`); `test/record-lines.test.ts` and `test/backup-tables.test.ts` pass. The check for repeats in `OpenOperationsSchema` (`src/core/contract/open-work.ts:28`) stays, because it refuses a wrong zip.
+- Step first: none
+- Goes with: none. After R1-T12-1 (the Export stops at a waiting page) too, `optionalCell` does nothing; delete it, write `record[name] = cell` in `recordOf`, and drop the import of `z`.
+- Lines: 9
+- Newest main: still there, same lines
+
+### R3-T12-1 A filter in the backup test for optional columns that no table has
+- Verdict: delete now
+- Class: B
+- What it is: A test checks that each column of each table is either exported or left out on purpose. It also takes the optional fields of a table and filters three names out of them. These three are the only names an optional field can have, so the result is always empty. It was written while the type still allowed any text there.
+- Places:
+  - `test/backup-tables.test.ts:10-14` (imports of `OPEN_WORK_FIELD`, `PENDING_PAGE_ADDRESS_FIELD`, `PENDING_PAGE_FIELD`): delete
+  - `test/backup-tables.test.ts:97-106` (`listed` in `columnProblems`): becomes `const listed = columns.concat(leftOut);`
+  - `test/backup-tables.test.ts:112` (message): "is in neither the exported nor the left-out set" in place of "is in none of the exported, optional and left-out sets"
+- Proof: The type of `optional` is a list of `OpenWorkField`, which is exactly these three names (`src/core/contract/open-work.ts:11-17`), and only the table `items` sets it (`src/features/backup/core/backup-item-table.ts:32`). 49a5577f (#1027) and f62944a4 (#1028), 12 and 13 December 2026, brought the filter in; until at least b18827cf (#1092, 20 December) the type was a list of any text. Ran in a copy: the test, typecheck and lint pass.
+- Must keep working: `test/backup-tables.test.ts` still fails for a new column that no list names. Keep `optional = []` in line 94 and its use in line 96: they find an optional field that has the name of a column.
+- Step first: none
+- Goes with: none
+- Lines: 14
+- Newest main: still there, moved: `test/backup-tables.test.ts:98-107` and `:113`; the imports have the same lines
+
+### R5-T12-2 Two type exports that nothing imports
+- Verdict: delete now
+- Class: B
+- What it is: Two types are exported, but only their own files use them.
+- Places:
+  - `src/features/paste/core/links-held.ts:9` (`HeldLinks`): remove only the word `export`
+  - `src/features/backup/core/export-refusal.ts:6` (`Refused`): remove only the word `export`
+- Proof: The importers of the two files (`src/features/backup/core/export-job.ts:17`, `src/features/paste/core/save-link.ts:29`, `src/features/paste/core/batch-paste.ts:25`, `test/short-link-fixtures.ts:6`, `test/waiting-links.test.ts:11`) take only functions. Other types named `Refused` are separate. Ran in a copy: the typechecks of the app and the Extension pass.
+- Must keep working: The return types of `heldRead` and `refusing`. Run `pnpm run typecheck`.
+- Step first: none
+- Goes with: none. R1-T12-1 (the Export stops at a waiting page) narrows `Refused` in the same line.
+- Lines: 0 (two words)
+- Newest main: still there, same lines
+
+### R5-T12-5 The mark "created" for each link of a batch, which nobody reads
+- Verdict: delete now
+- Class: B
+- What it is: The write of a group of new links answers for each link whether its Item was created. The only caller never reads that answer, because it knows from its own list which links are new.
+- Places:
+  - `src/features/item/core/pasted-item.ts:52` (`queuedGroup`): the result type becomes `Change<ReadonlyArray<Queued>>`
+  - `src/features/item/core/pasted-item.ts:80-83` (`queuedGroup`): return `{ item: byUrl.get(normalizedUrls[at] ?? ""), opened: queued }` for each link, without `created` and the wrapper `queued`
+  - `src/features/paste/core/item-queue.ts:121` (`writeRun`): `group.flatMap(({ opened }) => opened)`
+  - `src/features/paste/core/item-queue.ts:125` (`writeRun`): `group.flatMap(({ item }) => item ?? [])`
+- Proof: `writeRun` (`src/features/paste/core/item-queue.ts:100-140`) is the only caller. It reads `opened` and `item`, and takes "added" or "known" from its own run. 6cf88764 (#1308, 26 December 2026) brought the group in. Ran in a copy: typecheck, lint, `test/batch-new-links.test.ts` and `test/batch.test.ts` pass.
+- Must keep working: The `created` of a single save (`src/features/paste/core/item-queue.ts:67-74`) and of `src/features/item/core/supplied-publish.ts:113-117`, which are read and stay. Repeated links and a small budget in a batch: `test/batch-new-links.test.ts`, `test/token-budget.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, moved: `src/features/item/core/pasted-item.ts:73-76`, `src/features/paste/core/item-queue.ts:133` and `:137`; line 52 is the same
+
+### R6-T12-2 A piece of text without a source node, in two types
+- Verdict: delete now
+- Class: B
+- What it is: Two private types allow a piece of text that belongs to no node of the article. Nothing has ever made one.
+- Places:
+  - `src/core/contract/text-projection.ts:42` (`Chunk.node`): delete ` | null`
+  - `src/core/contract/text-projection.ts:116` (`put` in `collapse`): delete ` | null` from the parameter `node`
+- Proof: Every piece is made in line 192 or 243, and both give their node. The only call of `put`, in line 139, passes that node on. Both types came with cbe7e6f7 (#198, 10 November 2026). Ran in a copy: typecheck and `test/reader-text.test.ts` pass without any other change.
+- Must keep working: Projected text and the places of Highlights across blocks, breaks and pictures (`test/reader-text.test.ts`). Keep the empty piece for a line break (lines 131-135 and 242) and the nullable node of `Cell` in line 37, which `BREAK` and `TAB` use.
+- Step first: none
+- Goes with: none; change both lines together
+- Lines: 0 (two words)
+- Newest main: still there, moved: `src/core/contract/text-projection.ts:49` and `:123`
+
+### R6-T12-3 The check for an empty list after splitting a text
+- Verdict: delete now
+- Class: B
+- What it is: A Restore splits the list of open work at its commas and then asks for at least one part. Splitting a text always gives at least one part, so the check can never fail.
+- Places:
+  - `src/core/contract/open-work.ts:27` (`OpenOperationsSchema`): delete `.min(1)`
+- Proof: The schema accepts only a text and splits it (`src/core/contract/open-work.ts:21-23`); an empty text gives one empty part, which the list of kinds in line 26 refuses. Its only user is `src/features/backup/core/restore-item-cells.ts:15`. It was without effect from its first commit 49a5577f (#1027, 12 December 2026). Ran in a copy: typecheck, `test/record-lines.test.ts` and `test/backup-tables.test.ts` pass.
+- Must keep working: A Restore accepts `fetch` and `fetch,digest` and refuses an empty text, `fetch,fetch`, a comma at the end and an unknown kind (`test/record-lines.test.ts`).
+- Step first: none
+- Goes with: none
+- Lines: 1
+- Newest main: still there, same lines
+
+## Stays
+- T12-2 The check that a stored original address is an address at all: `src/core/contract/link-place.ts:13` (`spellingOf`). A Restore of today accepts any text in `original_url`, so an altered Export can bring one that is no web address. Without the check the daily check of X posts and the removal of a withdrawn post would stop with an error.
+- T12-3 The test row with a password in a saved address: `test/openapi.test.ts:66,102` and `src/core/contract/link-place.ts:69-79` (`itemAddressFor`). A Restore of today accepts an Item with a user name and password in its address. The test is the only one that shows that the public demo hides them.
+- R7-T12-1 The Export change log for `related_pick` and `tidy` jobs: `src/features/backup/core/library-changes.ts:105-115`. Tidying only. Logging these two kinds makes a running Export read the Item once more, but the triggers stay for the three other kinds and would need an extra condition.
+## Notes
+- T12-1, contradiction about the repair of malformed YouTube links: the change of round 4 (remove every question mark after `?` or `&` in `untrackedQuery`, `src/core/contract/links.ts:89-93`) was rejected by the later change of round 6. I ran both. Round 4 makes all keys stable, but it changes `playlist?x=a??b` into `playlist?x=a?b` and makes `watch?x=1&?v=a&v=b` name another video. The entry therefore has a third, smaller change, which passes the examples of both rounds.
+- T12-1 on the newest main: 17e083d9 (#1487) added new support for old data (`keyWithoutRoute`, `earlierNameOf`, `waitingKeyOf`). No input entry covers it, so it is listed in the line "Newest main" of T12-1. `test/link-spellings.test.ts:240-250` ("held as two Items since before keep one each") stays, because a Restore can still bring two such Items.
+- The same commit on the newest main also repairs Items that were once read as a GitHub repository although they name an issue or a file (`docs/architecture/fetchers.md`, `src/features/item/core/repositories.ts`, `src/features/item/core/item-publish.ts`). I did not judge that; nobody searched main for new leftovers.
+- R5-T12-5 was made smaller. The input also asked to split the single and the grouped insert into two functions (`src/features/item/core/item-insert.ts:11-47`, `src/features/item/core/pasted-item.ts:88-117`). That writes other code in its place and is tidying only.
+- Except for the query commands of the conversion, all places of this file were changed together in one copy of the audited commit, where typecheck and the named tests passed. The text of the API description and of the docs was not changed in that copy.

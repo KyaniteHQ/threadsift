@@ -1,0 +1,41 @@
+### R6-T22-1 Fixed sample passages
+- Verdict: stays
+- Class: C. Verdict: stays (tidying only). Merged from: U2-126
+- `tools/sample-instance/hard-items.ts:36,94` supplies MARKED to `tools/sample-instance/seed.ts:35-42`. The helper iterates that input. There is no alternate branch or default. Hardcoding it moves fixture data away from its article.
+
+### R6-T22-2 Breakpoint index guard
+- Verdict: stays
+- Class: C. Verdict: stays (tidying only). Merged from: U3-64, V11-7
+- `web/src/app/bands.ts:7-18` maps and filters the same bands, but `tsconfig.json:12` makes limits[index] possibly undefined. Removing the zero requires different narrowing or a rewrite. This is separate from T22-5's load listener. Neither find shows a stylesheet becoming available between measurements.
+
+### R6-T22-3 Thread node index guard
+- Verdict: stays
+- Class: C. Verdict: stays (tidying only). Merged from: V36-5
+- `src/features/item/core/thread-read.ts:188-202` checks equal lengths, but `tsconfig.json:12` still makes nodes[at] possibly undefined. The guard narrows next for the field comparisons. Removing it requires a replacement check, assertion or rewrite.
+
+### R6-T22-4 Separate reload callbacks for deleted and kept Items
+- Class: A (the former library store accepted returned Item copies in its kept callback)
+- Verdict: delete now
+- Merged from: V56-3
+- What it is, and which older thing it serves: The old store needed a separate callback to accept a returned Item before reloading. The current store accepts it in the request handler.
+- Places:
+  - `web/src/store/deletions.ts:24-25` (DeletionOutcome) replace gone and kept with one `readonly reload: () => void`.
+  - `web/src/store/deletions.ts:85` (keep) call this.outcome.reload() only when stopWaiting succeeds.
+  - `web/src/store/deletions.ts:130` (moved) call this.outcome.reload() after marking gone and ending the operation.
+  - `web/src/store/deletions.ts:156` (keeps) call this.outcome.reload() between end and tell.
+  - `web/src/store/library-deletions.ts:64-65` (libraryDeletions) supply only `reload: items.reload` for these two fields.
+- Proof: 5218ebc4 introduced distinct id and Item callbacks. In e0f70e5e the TanStack Query conversion removed the kept argument and moved copy reconciliation to send at `web/src/store/library-deletions.ts:50-56`. The sole createDeletions caller at `web/src/store/library-deletions.ts:48` now binds the identical function twice. The extra callback slot can go entirely.
+- What you tried to save it: Undo, a successful retry and a concurrent edit still need different visibility and notices. Both the app at `web/src/store/library-store.ts:35` and the harness at `test/deleting-page.ts:85-92` provide one reload with no outcome argument.
+- Must keep working, and how to check it: Run typecheck and `test/delete-answers.test.ts:38-125`. Preserve Undo, hidden membership, reload count and order, items.keep with the request timestamp and the doubted success notice at `web/src/store/deletions.ts:131`. Keep pageHides at `web/src/store/deletions.ts:95-97` cancelling without reload.
+- Step first: none
+- Goes before or with: independent of wire response and no-route changes
+- Rough lines that go: 2 net
+
+### CHANGE T22-2
+- From: Q10-19, V56-2
+- Correct: At `web/src/store/deletions.ts:64-68` (press) retain both checks as `if (signIn === null || this.calls.instanceNow() === null) return false;`. Remove the no-route diagnosis. Neither missing input proves a version mismatch. This leaves the Item visible and starts no deletion. The press will fail silently since `web/src/store/use-deletion.ts:39` only acts on success. Preserve generic failure, retry and session handling for sent requests. When removing the special 404 at `web/src/store/delete-api.ts:51-52`, let it reach the ordinary refusal at `web/src/store/delete-api.ts:57-60`.
+
+### CHANGE T22-3
+- From: Q10-19, V56-2
+- Correct: Keep `web/src/base/instance-clock.ts:4-14` nullable and the guard at `web/src/store/deletions.ts:64`. Do not initialize ahead from performance.timeOrigin. The contract at `src/core/contract/guarded-delete-contract.ts:13,22` requires Instance time. Even though `src/http/response-headers.ts:31` sets the header, a proxy can strip it throughout a fresh session. The page still accepts responses at `web/src/base/calls.ts:137-141`. A device 20 seconds fast would turn the 30-second lifetime at `web/src/store/deletion.ts:10,87` into 50 seconds. A request buffered upstream and executed 40 seconds after dispatch could then pass the 60-second bound and expiry checks at `src/core/compose/guarded-delete.ts:42-46` despite the browser timing out.
+- Verdict changes to: stays. Missing clock input is a current refusal. After a successful press, ahead never returns to null. The inner fallback at `web/src/store/deletion.ts:72-74` narrows the nullable callback at `web/src/store/deletion.ts:32`. Removing it alone requires replacement narrowing or a different interface (class C). Keep the skew test at `test/delete-answers.test.ts:68-83` and the time supplied at `test/deleting-page.ts:79` and `test/page-paste.test.ts:53`.

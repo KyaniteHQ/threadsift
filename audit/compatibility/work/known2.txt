@@ -1,0 +1,322 @@
+T01-1 The chain of nine migrations and everything that proves or explains its steps || delete after a step
+T01-2 The standing rules for migrations that convert a library in use || my choice, delete after a step
+T01-3 Zeros seeded into `sqlite_sequence` || delete now (leave them out of the new baseline; do not edit 
+T01-4 The empty column `items.reading_progress` and its two CHECKs || delete after a step
+T01-5 The default of `digests.from_comments` || delete after a step
+T01-6 CHECKs written into column types || stays (naming or style only)
+T02-1 The column `items.reading_progress` and its two CHECKs || delete after a step
+T02-2 The value `reddit` in the CHECK of `thread_comments.source` || delete after a step
+T02-3 Three filters for X comments that are always true || delete now
+T02-4 The default `'[]'` of `digests.from_comments` || delete after a step
+T02-5 The default `'en'` of `ai_settings_revision.language` || delete after a step
+T02-6 The default `0` of `highlights.note_revision` || stays
+T02-7 CHECKs written inside a column's type || stays (naming or style only)
+T02-8 The `source` columns of `threads` and `thread_comments`, and the index `items_id_source` || stays
+T03-1 Three filters `source = 'x'` on stored comments that are always true || delete now
+T03-2 The `source` column of `threads` and `thread_comments`, with its double foreign keys and the index `items_id_source` || my choice, delete after a step
+T03-3 The value `reddit` in the CHECK of `thread_comments` || delete after a step
+T03-4 The condition that an Item is from X in the search for deleted posts || stays
+T03-5 `HOLDS_POST` apart from `HOLDS_CONTENT` || stays
+T04-1 The trigger that watches for a deleted AI settings row || delete after a step
+T04-2 Ten update triggers on tables whose rows are never updated || my choice, delete after a step
+T04-3 Seven delete triggers that never matter || my choice, delete after a step
+T04-4 The part of the update triggers that handles a changed key || my choice, delete after a step
+T04-5 Printing the triggers of single tables || my choice, delete now
+T04-6 Cancelling a Restore in one step after its undo gave up || delete after a step
+T04-7 An undo of a Restore that wrote nothing || delete after a step
+T04-8 The second form of the error "one is already open" || delete now
+T05-1 Undoing a schema with a hand-written rollback file || my choice, delete now
+T05-2 The migration dry run itself || my choice, delete after a step
+T05-3 The recipes for writing a migration over a filled database || my choice, delete after a step
+T05-4 Advice for the minutes when the old and the new Worker run together || delete now
+T05-5 The way to restore a zip from before the one Digest form || delete after a step
+T05-6 The guide for going back to an older build || my choice, delete now
+T05-7 The rule in AGENTS.md that asks for a proven conversion with every schema change || my choice, delete after a step
+T05-8 Skill advice to keep old clients and versioned data working || delete now
+T05-9 The live demo goes back to its earlier Worker after a failed deploy || my choice, delete now
+T05-10 The separate migration step of the live deploy, and the check that it comes after the build || my choice, delete now (only together with T05-9; while T05-9
+T05-11 "A patch release never carries a migration" || my choice, delete now
+T05-12 The image tags `1` and `1.4` || stays
+T05-13 The release workflow's allowance for a missing `release` branch || delete now
+T05-14 Two doc sentences about builds and commands that are gone || delete now
+T06-1 The Restore that an update interrupts: state "failed, but still holds the library" (`holdsLibrary`) || delete after a step
+T06-2 Reading the newest migration again with every saved Restore step || delete after a step
+T06-3 The rule that every migration first refuses to run while a Restore is open || my choice, delete now
+T06-4 Ending the undo of a Restore that wrote nothing || delete now
+T07-1 The refusal `other-build` and the column lists in the Export manifest || my choice, delete after a step
+T07-2 Directions for bringing an old zip through an old build || delete after a step
+T07-3 The manifest is read twice so that an older format gets its own message || delete now
+T07-4 An Export or a job "without any migration" || delete now
+T07-5 Three separate codes for an unknown table, an unknown field and a missing field || my choice, delete after a step
+T07-6 The comparison of the migration and its code `other-release` || stays
+T07-7 The format number of the Export and the tag `v2` of sealed secrets || stays
+T08-1 The guide's detour for a zip from before the one Digest form || delete after a step
+T08-2 Doc line about passkeys that a build from before passkeys leaves behind || delete now
+T08-3 Half a sentence that explains a rule with the removed Pins || delete now
+T08-4 The words "past its check of the secrets file" on the testing page || delete now
+T08-5 The words "in a table that has an owner" || delete now
+T08-6 The reason "a merged Restore keeps the tasks of the library it adds to" || delete now (only the text; the exemption stays)
+T08-7 "Before you update" and the comparisons with earlier builds in the unreleased notes || my choice, delete after a step
+T08-8 Unreleased notes about features that are gone again || my choice, delete now
+T08-9 Undoing a schema with a hand-written rollback file || my choice, delete now
+T08-10 The section "Deploying beside the previous release" || my choice, delete now
+T08-11 The rule that a converting migration refuses while a Restore is open || my choice, delete after a step
+T08-12 Words and records that only look old || stays
+T09-1 The Daily copy checks that no newer build has migrated the database (`DATABASE_IS_OF_THIS_BUILD`) || delete now
+T09-2 The hash of the build on each Daily copy (`exports.copy_layout`) || my choice, delete after a step
+T09-3 The failure `replaced` of a Daily copy, and the exception for it in `dueCondition` || stays
+T10-1 The Export's silent skip of a file whose name is too long for the file store || delete after a step
+T10-2 The Export's reading of rows with an id of 0 or less || delete after a step
+T10-3 The answer "this zip has no stored piece" for a finished Export || delete now
+T10-4 Closing AI tasks at the end of a Restore || delete now
+T10-5 The first of two sources for the highest restored job id || delete now
+T10-6 The line number in the position of a Restore || delete now
+T10-7 The creation time of a Restore, used as a second identity || delete now
+T10-8 The part size that the server tells the browser || my choice, delete now
+T10-9 The "during a restore" text of the bot update switch || delete now
+T10-10 Telling old forms of the browser's Restore key apart || delete now
+T10-11 The file cleanup spares kinds of files it does not know || my choice, delete now
+T10-12 "A newer build" in a lint message || delete now
+T10-13 The rules for how a later migration treats an open Restore or Export || my choice, delete after a step
+T10-14 The check that a Restore still reads the same record file || stays
+T10-15 Leaving out records without a parent, and repeated records || stays
+T10-16 The reasons "refused key" and "foreign key" for a missing post text || stays
+T10-17 `finishedAt ?? createdAt` of the last good Daily copy || stays
+T10-18 Test names from the time of two Restore layouts || stays
+T10-19 The part count that the browser sends when it opens an upload || stays
+T11-1 The special handling of a Digest that is ahead of its Item (the "current" and "stored" rules, the hiding and the delete) || delete after a step
+T11-2 The sentence about a "merged Restore" in the check of stored state || delete now (the sentence only; the exemption stays)
+T12-1 Finding an Item under an older spelling of its YouTube address || delete after a step
+T12-2 The check that a stored original address is an address at all || stays
+T12-3 The test row with a password in a saved address || stays
+T13-1 `summary` in the bot's example Digest and in one test || delete now
+T13-2 Room for the old, longer Key points when a stored Digest is read or restored || delete after a step
+T13-3 Longer Key point lists in a Digest that a caller sends, cut instead of refused || stays
+T13-4 Unknown fields in a sent Digest are ignored without a word || stays
+T14-1 The three old API addresses for the bot script (`BOT_ADDRESSES`) || delete after a step
+T14-2 The bot token address in the test of the token screen || delete now
+T14-3 The old Item address in a smoke step of the Reader || delete now (replace the old address; the step stays)
+T14-4 The old task names between the Instance and the bot (`kindForBot`) || delete after a step
+T15-1 The Instance renames a Tidying to `proposals` for the bot (`kindForBot`) || delete after a step
+T15-2 Four removed task kinds in the bot's skill || delete after a step
+T15-3 The `summary` in the skill's example Digest || delete after a step
+T15-4 The test for a closed task "of a kind that is gone" || delete now (the old kind only; the check of a closed task st
+T16-1 Handling for an open Grok Bot task whose kind or stored context this build cannot read || my choice, delete after a step
+T16-2 "The Grok Bot answer no longer fits its task" || my choice, delete after a step
+T16-3 Check that an answered task belongs to the Grok Bot || delete now
+T16-4 The removed kind `topic_proposals` in the test of a closed task || delete now
+T16-5 Clearing the stored answer of a Digest task that already ended || delete after a step
+T16-6 Separate test that a pick of Related Items keeps no text || delete now
+T16-7 `json_valid` around the context in `readsItem` || stays
+T16-8 Second expiry of a Grok Bot task, one day after its deadline || stays
+T16-9 Sweep that opens 20 owed Digests for the Grok Bot || stays
+T17-1 The release wake: a sample Digest task that makes an outdated bot look for its update || my choice, delete after a step
+T17-2 A bot newer than its Instance: the state `ahead` and the word and alert `older` || my choice, delete after a step
+T18-1 The named import cursor: `import` in a batch save, `GET /api/imports/{name}` and the table `imports` || delete after a step
+T18-2 The bot silently treats a stored bookmark window of another form as empty || delete now
+T18-3 Two exported types that nothing uses: `ItemList` and `HighlightsPage` || delete now
+T18-4 The address `/api/imports/x-bookmarks-marker` and the words "marker" and "cursor" for the bookmark window || stays (naming or style only)
+T19-1 Running task commands without `flock` or `timeout` || delete after a step
+T19-2 The copy of `SHA256SUMS` in `~/threadsift` || delete now
+T19-3 The update guide asks for a missing Instance address || delete now
+T19-4 "Only a new install gets the 3-hour schedule" || delete now
+T19-5 Setup of a second Bot beside an install of another release || my choice, delete after a step
+T19-6 The warning about the wording of an older installed `update.md` || delete after a step
+T19-7 Release tool: tags without today's files, and a copy nobody reads || delete now
+T19-8 The old bot tags `bot-v1` to `bot-v23` || my choice, delete after a step
+T19-9 A task id sent as text || unsure
+T19-10 The rule that three error sentences "must not change" || delete now
+T19-11 The second key header `x-automation-key` || unsure
+T19-12 The release plan's line about the bot's own version number || stays
+T19-13 Fetch failures kept in two lists to preserve an old order || delete now
+T20-1 The separate "unreadable" state for the scopes of an agent token || my choice, delete after a step
+T20-2 Test title for a token request without scopes || delete now
+T21-1 A stored look value that this build does not know is read as the default || delete now
+T21-2 A browser hands its cached look to an Instance that has none (`POST /api/settings/look/initialize`) || my choice, delete after a step
+T21-3 The look queue for a browser without Web Locks || delete now
+T21-4 `knownLook` after the strict schema in the look routes || stays
+T21-5 Checking each value of the browser's look cache on its own || stays
+T22-1 The message "This page is from a different version of Threadsift." || delete now
+T22-2 The refusal `no-route` of a delete || delete now
+T22-3 Delete without the Instance's time: the null clock and the browser clock behind it || delete now
+T22-4 Half-read history entries, and the test rows of the old Topics page || delete now
+T22-5 The second reading of the breakpoints at the window's `load` event || delete now
+T22-6 The value `outcome` in the answer of a delete || delete now
+T22-7 The check of the stored way back (`returnAddress`) || stays
+T22-8 The length check on the reset code that the page stored || stays
+T23-1 Drawing a comment that is not from X || delete now
+T23-2 A comment without an author || delete now
+T23-3 A "further replies" line below another comment || delete now
+T23-4 "Removed" and "from a bot" in two texts || delete now
+T23-5 Optional author list and missing author of a parsed thread || delete now
+T23-6 Highlights on comments of Reddit Items || delete after a step
+T23-7 Comment ids with letters, in any letter case || delete after a step
+T23-8 "reddit" as an allowed Source of a stored comment || delete after a step
+T24-1 The gentle ending for a waiting X check whose stored thread or verdicts cannot be read || my choice, delete after a step
+T24-2 A waiting X check goes on without a Digest that it cannot read || delete after a step
+T24-3 The test case of a stored thread without its picture list || delete now
+T24-4 The post address and id in the stored context of an X link task || delete now
+T24-5 The question whether a thread's address is an X post, before its photos are stored || delete now
+T24-6 Names, pictures and ids of authors in the schema of a stored X thread || stays
+T24-7 The filter of photo addresses when a stored X thread is read || stays
+T24-8 A missing `quoted` list and an empty `images` list in an X thread that a caller sends || stays
+T25-1 Dropping a supplied Digest because of a captured page, when an X thread is pasted || delete after a step
+T25-2 `counts` on a failed end of an X check || delete now
+T25-3 `created_at` in the fields asked of X's compliance job || delete now
+T25-4 Refusal reasons that no answer of the X API carries || delete now
+T25-5 The HTTP status in the answers of Save and Verify of the X API token || delete now
+T25-6 Save token accepts ten refusal reasons, and the server gives one || stays
+T25-7 Clearing and fetching a whole Item when a stored place does not fit the post text || stays
+T25-8 `twitter.com` accepted in the address of an oEmbed answer || unsure
+T25-9 The page reader's branch for links that have a reader of their own, and `details` of the X reader || delete now
+T25-10 The limit of 45 outside requests for Cloudflare's free plan || delete now
+T25-11 Cutting a stored GitHub wait that is more than an hour ahead || stays
+T25-12 The default `private: false` for an answer of GitHub without that field || delete now
+T25-13 The Highlight status `ambiguous` beside `gone` || delete after a step
+T25-14 `aliases:` in the front matter of exported Item notes || unsure
+T25-15 Taking unassigned characters out of Topic and Tag names || stays
+T25-16 `storedReplies` looks for the newest thread that has comments || stays
+T26-1 The tag `v2.` in front of a sealed secret || my choice, delete after a step
+T26-2 The format number `EXPORT_FORMAT` in an Export || stays
+T26-3 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` at deploy || my choice, delete after a step
+T26-4 Three Wrangler settings in the Worker build check || delete now
+T26-5 The automation check looks for `d1 execute` || delete now
+T26-6 The `cron` field of the Worker's scheduled call || delete now
+T26-7 devenv task `image:build` || delete now
+T26-8 Script `build:extension` || delete now
+T26-9 Registry errors that mean "no such package" || stays
+T26-10 Guide step for a GitHub copy without the update workflow || stays
+T27-1 Rules and guards for the data files of the deleted design prototype || delete after a step
+T27-2 Two class names of the deleted prototype in the screen measurement || delete now
+T27-3 The doc check skips lines that say "not built" || delete now
+T27-4 File endings in the doc check that no file has || stays
+T27-5 The exemption for `keptSelection` in the stored-state check || delete now
+T27-6 The rule about a pause in the row of a sealed credential || my choice, delete now
+T27-7 Tables made by a factory function in `check:writes` || delete now
+T27-8 The deprecated `where` of an upsert in the write check || stays
+T27-9 Names and shapes in `source-writes.ts` that no code has today || stays
+T27-10 Small leftovers in tool settings and the release workflow || delete now
+T27-11 `MultiEdit` in the edit hook || delete now
+T27-12 The Node setting for config files and tools in the lint || stays
+T28-1 The Extension's reading of required hosts and content scripts from its own manifest || delete now
+T28-2 Giving back hosts when the Extension is installed or updated (`onInstalled`) || my choice, delete after a step
+T28-3 The branch for a browser without `webRequest` || delete now
+T28-4 Picking the one field of the scopes answer || delete now
+T28-5 A stored Extension connection with an address but no token, or an empty token || delete now
+T28-6 Test requests in the form of the older Extension || delete now
+T28-7 Old field forms in the batch test || delete now
+T28-8 "The Extension version this Instance expects" in the release-note rule || my choice, delete now
+T28-9 The second Chrome Web Store sign-in with a stored service account key || delete after a step
+T28-10 The filter for the Edge and Opera stores || delete now
+T28-11 The sentence about the first store listing 0.9.0 || delete now
+T28-12 The refusal code `unsupported-reddit` || stays
+T28-13 Picking `url` from the answer to a Save || stays
+T28-14 "This post couldn't be read" for an X post without a reason || stays
+T29-1 Agent tokens on three addresses that only the web app calls || delete after a step
+T29-2 Long API descriptions that no served document shows || my choice, delete now
+T29-3 `savedAt` and `date` in the answer of the Highlights page || delete now
+T29-4 `revision` in the answer of the AI settings || delete now
+T29-5 `itemRevision` in the answer to a pasted Reddit text || delete now
+T29-6 `id` in the answers to start, cancel and resume a Restore || delete now
+T29-7 "or finds its short link failing again" in the API document || delete now
+T29-8 `no-json` as a result of a Grok Bot verification || delete now
+T29-9 The bot's error sentence inside the server || delete now
+T29-10 `revokeTokens` may be left out of a reset || delete now
+T29-11 `dailyBudget` may be left out when a token is made || delete now
+T29-12 `empty` as its own kind of sign-in header || delete now
+T29-13 Optional `exception` of a Settings section || delete now
+T29-14 `GET /share` || stays
+T29-15 `field` in the 400 answer of a batch || stays
+T29-16 `source` of a Related Item || stays
+T29-17 `reason: "limits-changed"` in the conflict of the X limits || stays
+T30-1 "The task has a callback hash" when Verify reads its own task || delete now
+T30-2 The executor check on a posted bot answer || delete now
+T30-3 The "saved Grok Bot address is not allowed" state || delete after a step
+T30-4 Test rows with executors that no build writes || delete now
+T30-5 The "is this valid JSON" case around the search in a task's context || delete now
+T30-6 The placeholder "(No text content)" for X posts || delete after a step
+T30-7 A model answer without `language` is accepted || stays
+T30-8 The reason "secret" for the Provider settings in the Export test || delete now
+T30-9 Test rows for the removed Topic pages || delete now
+T30-10 The removed field `fill` and the list form of `content` in refusal tests || delete now
+T30-11 `keptComments` in the fake model's answer || delete now
+T30-12 Unused parts of test helpers || delete now
+T30-13 `sequence` and `lease` in the column filter of the withdrawal test || delete now
+T30-14 A session answer without `passkey` in a test || delete now
+T30-15 Optional parameters that no product code passes || delete now
+T30-16 Dead steps in the sample library tools || delete now
+T30-17 Reddit words in the X thread tests || stays
+T30-18 The owner key in the info file of the screenshot server || unsure
+T30-19 The direct packages `turndown` and `@mixmark-io/domino` || delete now
+T30-20 Two empty entries in the TypeScript library list || delete now
+T30-21 The flag that hides Node's experimental warnings in tests || delete now
+T31-1 The colour calculation for a Topic with a negative id || delete now
+T31-2 The file name `kept-strip.ts` || stays
+T31-3 `[role="listbox"]` in the search for an open panel || delete now
+T31-4 What the panel code still does for the removed Instance menu and the old settings rows || delete now
+T31-5 Sheet rules for a panel that is not the Look panel || delete now
+T31-6 The attribute `data-sort` on the app root || delete now
+T31-7 The rule that undoes justified text in tables and code || delete now
+T31-8 Three `word-spacing: 0` lines that undo the removed Style Ink || delete now
+T31-9 Class name `rd-count` || delete now
+T31-10 The coloured dot of a Tag and the hue behind it || delete now
+T31-11 The selector `.reader .nt-field + .nt-text` || delete now
+T31-12 Italic, small notes that the Reader makes upright again || delete now
+T31-13 The hand-written `-webkit-mask-image` || delete now
+T31-14 Attribute `data-choice` || delete now
+T31-15 A rule for forced colours in Settings that never has an effect || delete now
+T31-16 Gallery band colours for the removed "Continue reading" shelf and Summary || delete now
+T31-17 CSS that matches nothing: `h1` in the Library, `.pg-col > p`, and the shading of placeholder pictures || delete now
+T31-18 Row spacing of the old scope list in Settings || delete now
+T31-19 Class name `gh-steps` || stays
+T31-20 Class `field-area` of the removed Import form || delete now
+T31-21 Leftover hooks in the components: the id `results`, the setting `buttonClass` and the class `ps-item` || delete now
+T31-22 Design tokens that no longer do anything: `--highlight-flash`, `--acc-lift`, `--off-edge`, `--shadow`, `--btn-bg`, `--read-text` || delete now
+T31-23 Thirty names in `theme.css` that no class uses || my choice, delete now
+R1-T02-1 Two test file patterns taken over from the earlier test runner || my choice, delete now
+R1-T04-1 Rows for fetched pictures that could not be stored || delete after a step
+R1-T04-2 The rule that refuses a Reddit share link as the target of a Short link in a Restore || stays
+R1-T04-3 Two pointers to the earlier roadmap || stays
+R1-T05-1 The time of each migration in the ledger (`applied_at`) || my choice, delete now (only together with T05-9; while T05-9
+R1-T05-2 Sending the Extension to the stores alone, before v1.0.0 || delete after a step
+R1-T05-3 Release rules for the time without a stable release || delete after a step
+R1-T06-1 The write check lets a change of a backed-up row skip the Restore hold when it names the row's `state` || delete now
+R1-T08-1 An exemption in `check:writes` for a constant condition beside an answer that writes nothing || delete now
+R1-T10-1 The daily read of X's usage count, which ends in a log line || stays
+R1-T10-2 A Digest that failed for a wrong key comes back from a Restore as "interrupted" || stays
+R1-T10-3 Folder entries in the zip of a Restore || stays
+R1-T11-1 A Restore replaces "key refused" by "interrupted" for a Digest that was being made || delete now
+R1-T12-1 The Export stops at a waiting page that a Restore could not read (`record-refused`) || delete after a step
+R1-T13-1 The size check that leaves candidates out of a Related Items question || delete after a step
+R1-T13-2 Room for 2,000 Kept comments in a sent Digest || delete after a step
+R1-T14-1 The task kind in the webhook that wakes the bot || delete after a step
+R1-T15-1 The bot's answer to a task kind it does not know (`unsupported-kind`) || stays
+R1-T19-1 The second check of the skill library in the setup guide || delete after a step
+R1-T19-2 `chmod` and `mkdir` in the setup guide || delete now
+R1-T19-3 The bot's update to the release its Instance expects, as a whole || stays
+R1-T21-1 A second check for a stop inside the page reader || delete now
+R1-T21-2 The job loop that is stopped while it is still starting || delete now
+R1-T22-1 The second argument `session` of the smoke helper `libraryHeader` || delete now
+R1-T22-2 The form `saving` in the answers that the Extension's popup accepts from its worker || delete now
+R1-T23-1 Asking whether a thread is "absent" before looking for a comment in it || delete now
+R1-T24-1 An X Item whose post text is in a file || stays
+R1-T25-1 The reserved amount and day as inputs of a new X check || delete now
+R1-T25-2 The HTTP status in the answers of Save and Verify of the AI settings || delete now
+R1-T25-3 The column `ai_tasks.status` || delete after a step
+R1-T25-4 The escapes for `[[`, `%%` and similar marks in the notes of an Export || stays
+R1-T26-1 Ignore lines for the folder `.wrangler` || stays
+R1-T26-2 The guide's help for a deploy command without `--force` || stays
+R1-T27-1 The doc check skips files named `UPSTREAM.md` || stays
+R1-T28-1 The guard against giving back a CLI or page-reader slot twice || delete now
+R1-T28-2 The case of a command-line program that reports an error although it has started || delete now
+R1-T29-1 The sentence about "Grid cards" in the API document || delete now
+R1-T29-2 Default values that never apply || delete now
+R1-T30-1 The question whether the page is a secure context, before the form for a new passkey || delete now
+R1-T30-2 The extra condition `also` of a stored AI answer || stays
+R1-T31-1 The first look of the waiting line, which the Reader always overrides || delete now
+R1-T31-2 Warning and border colours in the Reader's coloured head || delete now
+R1-T31-3 Three lines that reset a row title to what it already is || delete now
+R1-T31-4 The name `OWNER_RESET_CODE` in the code marker of the setup screen || delete now
+R1-T31-5 The focus colour of page headings in Gallery, and the rule that takes it back || delete now (only the rule that takes it back; the colour its
+R1-T31-6 Two `.peek` blocks after each other || stays
+R1-T31-7 The border width `--ctl-hw`, which is the same in all four Styles || stays

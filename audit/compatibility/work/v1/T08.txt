@@ -1,0 +1,183 @@
+# T08 Docs and changelog about older builds
+
+All places were opened at d87f10a4. The edits of T08-1 to T08-6 outside `CHANGELOG.md` and `restore-text.ts` were made in a throwaway copy. There `node tools/checks/doc-refs.ts` and `node tools/checks/writes/check-stored-state.ts` passed, and `test/check-automation.test.ts` and `test/stored-state-rules.test.ts` stayed green (31 tests).
+
+### T08-1 The guide's detour for a zip from before the one Digest form
+- Verdict: delete after a step
+- Merged from: S15-6, S13-10, S29-8, S37-1, S45-12, S46-10, A4-9, D1-2, the second place of H1-13, the parts of H5-15 on `self-hosting.md:167` and on the second half of `export-backup-and-restore.md:36`
+- What it is, and which older thing it serves: a recipe that starts one fixed old image, restores an old zip there, and lets the new build convert that library. It serves only Exports and Daily copies made before 71e9f1fc (30 December 2026, #1441).
+- Places:
+  - `docs/guides/self-hosting.md:167`: delete the four sentences from "The last build that restores a zip from before the change to one Digest form has the image tag" up to and including "deploy the new release to the same Worker." Keep everything before and after them.
+  - `docs/architecture/export-backup-and-restore.md:36`: delete the sentence "The build that made it still restores it, and an update then converts that library ([steps](../guides/self-hosting.md#keep-a-daily-copy-in-a-bucket))." Keep the two sentences before it and the one after it.
+  - `CHANGELOG.md:14`: delete the last sentence, "An older zip still [comes back](docs/guides/self-hosting.md#keep-a-daily-copy-in-a-bucket) through the build that made it." It also goes if the whole list goes (T08-7).
+  - Decide at the same time about `web/src/settings/restore-text.ts:106` (message for `other-release`) and `:133` (`OTHER_RELEASE_HELD`). Both end with "restore it with the release that made it, then update that instance." After the new baseline that advice fails for every zip from before it. The refusal and the first sentences stay. The advice can end with an instruction to use an Export made with this release, as `OTHER_BUILD_HELD` at `:136` already does.
+- Proof: no build of today writes such a zip. Restore answers `other-release` for a zip of another migration (`src/features/backup/core/restore-check.ts:54`). `git grep 0bc2eac` finds only the guide line. The text came in with 71e9f1fc (#1441). The last step of the recipe needs `migrations/0002_one_digest.sql` and the later conversions, so the recipe stops working when the chain of migrations becomes one baseline.
+- What you tried to save it: "It is the only way back from an old backup." True until the owner has a fresh Export, and that is why there is a step first. "The link anchor may be needed": the heading stays, and `web/src/settings/daily-copy-text.ts:20` still links to it.
+- Must keep working, and how to check it: the rest of the paragraph. That is: download the zip, an empty library, a build with the same database, note your version, restore first and update afterwards, and the four bucket values only after the Restore. These hold for a zip of today too. Check with `node tools/checks/doc-refs.ts`.
+- Step first: update every Instance to the current build, make a fresh Export (or let a Daily copy finish) and restore it once into an empty throwaway Instance. An older zip that is still wanted must take the detour before the new baseline lands. Read-only check of a zip: `unzip -p <zip> threadsift.json` and read the field `migration`. It must name the newest migration of the build. Check of a database: `SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1`.
+- Goes before or with: with the new single baseline of the migrations (roadmap item 1), at the latest. The baseline makes one more fresh Export necessary.
+- Rough lines that go: 0 whole lines, 6 sentences
+
+### T08-2 Doc line about passkeys that a build from before passkeys leaves behind
+- Verdict: delete now
+- Merged from: D1-3, S17-9, S23-7, S35-8, A1-10, H2-18, the first place of H1-13, the part of H5-15 on `access-owner-login-agent-tokens.md:24`
+- What it is, and which older thing it serves: advice for a rollback to a build from before 94d0bedd (30 December 2026, #1442) and forward again.
+- Places:
+  - `docs/architecture/access-owner-login-agent-tokens.md:24`: delete the whole bullet, "A build from before passkeys leaves them in the database ... once the newer build runs again."
+- Proof: today's key change and reset both run `removeAllPasskeys(db)` in the same batch as the new key (`activationWrites` in `src/features/access/core/owner-keys.ts`, about line 234). So no current build leaves a passkey behind. The bullet came in with #1442. No code or other doc refers to it.
+- What you tried to save it: a crash in the middle of a key change cannot leave passkeys, because it is one batch. An old copy of the database file can bring passkeys back, but line 22 already says that.
+- Must keep working, and how to check it: line 22, that a new owner key removes every passkey.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1
+
+### T08-3 Half a sentence that explains a rule with the removed Pins
+- Verdict: delete now
+- Merged from: S35-16, the first place of D1-18, the part of H7-24 on `ai-tasks-and-providers.md:34`
+- What it is, and which older thing it serves: "because that would be the removed Pins" speaks to a reader who knew a feature that is gone.
+- Places:
+  - `docs/architecture/ai-tasks-and-providers.md:34`: delete the last sentence, "There is no table of old names, because that would be the removed Pins." If the owner wants to keep the decision for agents, keep only "There is no table of old names."
+- Proof: Pins left with f83b25e0 (30 December 2026, #1435), and their table with `migrations/0002_one_digest.sql:123`. The sentence came in with d33f7b97 (#1448). In the docs, the word appears only here.
+- What you tried to save it: the first two sentences describe behaviour of today (an old name can come back and the next Tidying joins it again), so they stay. The third adds only the reason that names the old feature.
+- Must keep working, and how to check it: the Tidying itself is not touched.
+- Step first: none
+- Goes before or with: nothing. The table `pins` in `migrations/0000_library.sql` goes with the new baseline.
+- Rough lines that go: 0 whole lines, 1 sentence
+
+### T08-4 The words "past its check of the secrets file" on the testing page
+- Verdict: delete now
+- Merged from: S37-12
+- What it is, and which older thing it serves: they describe `tools/deploy-worker.ts`, Threadsift's own deploy tool, which checked the secrets file itself.
+- Places:
+  - `docs/testing.md:92`: shorten to "`pnpm run deploy`, because it reaches a Cloudflare account."
+- Proof: `package.json:14` is `"deploy": "cf deploy --force"`. b51bfc0e (25 December 2026, #1221) deleted the tool and its test. 7a339fe0 (24 December 2026, #1168) wrote the sentence for that tool.
+- What you tried to save it: `cf deploy` has its own option `--secrets-file`, and `docs/guides/install-with-an-agent.md:95` uses it. So a secrets file is still possible, but no Threadsift check of it exists and no test runs up to one. The bullet itself stays, because nothing proves `pnpm run deploy` automatically.
+- Must keep working, and how to check it: `install-with-an-agent.md:95` stays. `CHANGELOG.md:7` says "`pnpm run deploy` takes no secrets file any more", which contradicts that guide. Correct or drop it with T08-7.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 whole lines, 1 phrase
+
+### T08-5 The words "in a table that has an owner"
+- Verdict: delete now
+- Merged from: S39-4
+- What it is, and which older thing it serves: a condition from the time when tables of removed features stood in `table-owners.json` with an empty list of owners and were exempt from two checks.
+- Places:
+  - `docs/architecture/development-environment.md:31`: change "and, in a table that has an owner, an end time that no query reads and a pause in the row" to "and an end time that no query reads, and a pause in the row".
+- Proof: every table must have an owner now. `tools/checks/tables.ts:9` demands `Names.min(1)`, and `ownerProblems` in `tools/checks/writes/check-stored-state.ts` fails on a table that is not listed. `check-stored-state.ts:87` and `:103` pass the whole `graph`. The words came in with 11b9f845 (29 December 2026, #1434). 71e9f1fc (#1441) removed the filter `writable` and the empty lists.
+- What you tried to save it: a table without an owner cannot get past the check, so the condition never excludes anything.
+- Must keep working, and how to check it: the check itself. `pnpm run check:stored-state`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 whole lines, 1 phrase
+
+### T08-6 The reason "a merged Restore keeps the tasks of the library it adds to"
+- Verdict: delete now (only the text; the exemption stays)
+- Merged from: the second place of D1-18
+- What it is, and which older thing it serves: a reason in a check list that describes a Restore into a library that already holds Items. Restore takes only an empty library.
+- Places:
+  - `tools/checks/writes/derived-rows.ts:183`: replace the text with a true reason, such as "the last unit of the Restore ends every open task". Keep the entry `restore-records.ts#tablesUnit`.
+- Proof: a Restore starts only while the library is empty (`src/features/backup/http/restore-route-text.ts:71`, refusal `library-not-empty`). `tablesUnit` renames the library with the first records (`src/features/backup/core/restore-records.ts:116`). The tasks end later, in `finishUnit` with `supersededTasks(db, sql`true`)` (`src/features/backup/core/restore-finish.ts:35`). The text came in with 15868267 (28 December 2026, #1384).
+- What you tried to save it: I removed the whole exemption in a copy. `check:stored-state` then fails with "tablesUnit runs this update of databaseIdentity (value), and no statement beside it writes aiTasks.state". So the exemption is needed today and only its wording is wrong.
+- Must keep working, and how to check it: `pnpm run check:stored-state`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 (one text changes)
+
+### T08-7 "Before you update" and the comparisons with earlier builds in the unreleased notes
+- Verdict: my choice, delete after a step
+- Merged from: D1-10, S61-7, H7-25
+- What it is, and which older thing it serves: a list of 38 bullets for someone who updates from an unreleased build, and many sentences in the other parts that say what an earlier build did. Only the owner ever ran such a build.
+- Places:
+  - `CHANGELOG.md:5-44` (`### Before you update`): delete the heading and the list. First move the facts named under "Must keep working".
+  - `CHANGELOG.md:46-189`: in the parts Added, Changed, Fixed and Security, delete the "Before, ..." sentences, the "Update a script that ..." sentences and the "**Breaking:**" marks. Under Fixed, a bullet that only repairs a fault of an unreleased build can go whole. This part is optional and larger.
+  - `docs/architecture/ci-releases-and-rollback.md:141`: the words `then "Before you update" (migrations, the rollback floor, manual steps, the Extension and bot versions this Instance expects),` ask for more of this list. Add "from the second release on", or delete them until v1.0.0 is out.
+- Proof: there is no `v*` tag, only `bot-v1` to `bot-v24`. `CHANGELOG.md` has one `##` section, `## Unreleased`. `cutChangelog` (`tools/release-changelog.ts:83-105`) turns that whole section into the notes of the first stable release, so v1.0.0 would open with breaking changes against builds that nobody else ran. The list also contradicts itself: line 9 says that nothing an earlier build stored can move to this release, and lines 14, 15 and 28 describe how the update converts the library. Outside the changelog, the words "Before you update" appear only in `ci-releases-and-rollback.md:141` and `:181`. No tool or test needs that heading.
+- What you tried to save it: "Past changelog entries are history and stay." These entries are not published, so they are drafts of the first release notes. But they are also the only written record of the breaks, which makes this the owner's decision and not plain dead text.
+- Must keep working, and how to check it: `unreleasedNotes` needs exactly one `## Unreleased` heading, and `cutChangelog` needs text under it. Check with `node tools/release.ts v1.0.0 --dry-run`. Facts that also hold for a new install:
+  - `CHANGELOG.md:12`: the data volume must be on a disk of the machine and not on a network share. No guide says this, so move it to `docs/guides/self-hosting.md`. The part about `-wal` and `-shm` is already in "Copying a container's database file" in `docs/architecture/ci-releases-and-rollback.md`.
+  - `:39` (32 characters for the codes) is in `docs/guides/self-hosting.md:28`. `:42` (Version URLs and `THREADSIFT_PUBLIC_ORIGIN`) is at `:54` there. `:44` (Codex pictures) is in `docs/guides/providers.md:92`. These need no move.
+- Step first: the owner has updated every Instance, the Extension and the Grok Bot, and has read the list once for his own scripts. Until then these lines are his update guide. Read-only check of each database: `SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1` names the newest migration of the build.
+- Goes before or with: after the new single baseline of the migrations and after his own conversion. The baseline makes lines 9, 14 and 15 wrong in any case.
+- What you lose: the list of what changed for a script that he may still run. `git log -p CHANGELOG.md` keeps it.
+- Rough lines that go: about 40, and up to 100 more if the comparisons go too
+
+### T08-8 Unreleased notes about features that are gone again
+- Verdict: my choice, delete now
+- Merged from: S61-8
+- What it is, and which older thing it serves: fixes to things that no build of today has.
+- Places:
+  - `CHANGELOG.md:176`: delete the bullet "The place you reached in an Item is sent again ...". Line 30 of the same section says that the reading place is gone.
+  - `CHANGELOG.md:164`: delete the bullet "The late write of a removed GitHub destination ...". Line 21 says that the copy in a GitHub repository is gone.
+  - `CHANGELOG.md:156`: change "The Item list, the Highlights page and the `search` tool read" to "The Item list and the Highlights page read". Line 20 says that the MCP connection with that tool is gone. The rest of the bullet is current.
+- Proof: `src`, `web` and `extension` hold no route or caller for a reading place (only the leftover column `items.reading_progress`, which is another entry), no `/mcp` route and no GitHub destination. All three bullets stand under `## Unreleased`, so no release ever had these faults.
+- What you tried to save it: they are history of the development, but the section becomes the notes of v1.0.0, and a reader of those notes can never have met these features.
+- Must keep working, and how to check it: `node tools/release.ts v1.0.0 --dry-run`.
+- Step first: none
+- Goes before or with: falls away if T08-7 clears the section
+- What you lose: three notes on work that is already deleted. `git log` keeps them.
+- Rough lines that go: 2
+
+### T08-9 Undoing a schema with a hand-written rollback file
+- Verdict: my choice, delete now
+- Merged from: the part of H5-15 on `ci-releases-and-rollback.md:141` ("the rollback floor") and `:181-193`, `tools/checks/migration-dry-run.ts --rollback` and `tools/checks/migration-compare.ts`
+- What it is, and which older thing it serves: a general way to run an older build on a database that a newer build migrated. No rollback file exists in the tree. The last ones, `tools/migration-rollback-0016.sql` to `-0028.sql`, were deleted by c1269568 (10 December 2026, #1003).
+- Places:
+  - `tools/checks/migration-dry-run.ts:17` (import `rolledBack`), `:20` (usage text), `:76`, `:88`, `:104`: delete the option `--rollback`.
+  - `tools/checks/migration-compare.ts:171-212` (`sameText`, `runInTransaction`, `rolledBack`): delete. `sequencesOf` (from `:66`) and the import `readFileSync` (`:1`) are then unused and go too. I removed `runInTransaction`, `rolledBack` and the option in a copy, and the linter named exactly `sameText`, `sequencesOf` and `readFileSync` as unused.
+  - `docs/architecture/ci-releases-and-rollback.md:73`: delete the sentence "`--rollback <sql file>` also checks that this file gives the copy back."
+  - `docs/architecture/ci-releases-and-rollback.md:191` ("A migration narrowed a CHECK") and `:192` ("Undo a schema with a rollback file"): delete.
+  - `docs/architecture/ci-releases-and-rollback.md:181`: delete the last sentence, `"Before you update" in the changelog names the oldest build that works with the newest migrations.` The changelog names no such build today.
+  - `docs/architecture/ci-releases-and-rollback.md:141`: delete "the rollback floor, ".
+- Proof: `git grep -- --rollback` finds only the tool and the doc line. No test, script or workflow passes the option. `tools/live-deploy.sh` does not use it.
+- What you tried to save it: a bad deploy is a current failure, so the way back to the previous build must stay. It does: that way needs no schema undo when both builds share the migrations, and otherwise uses the data from before the migration (`:190`).
+- Must keep working, and how to check it: these stay: the two commands at `:183-188`, line `:190` (put back the copy of the database, or D1 Time Travel), line `:193`, the automatic rollback in `tools/live-deploy.sh` with `test/live-deploy.test.ts`, the meaning of a newer migration name at `:118`, and `migration-dry-run.ts` without the option. Check with `pnpm run typecheck`, the lint, and one dry run on a copy.
+- Step first: none
+- Goes before or with: nothing
+- What you lose: a checked way to go back to an older build after a migration and still keep the writes made since. Without it, going back loses every write after the migration.
+- Rough lines that go: about 65
+
+### T08-10 The section "Deploying beside the previous release"
+- Verdict: my choice, delete now
+- Merged from: the part of H5-15 on `database-and-search.md:44-46`
+- What it is, and which older thing it serves: a note on the minutes in which the previous Worker still runs on the migrated database. It ends with "Until v1.0.0 a migration need not avoid that", which means that migrations must avoid it later.
+- Places:
+  - `docs/architecture/database-and-search.md:44-46`: delete the heading and the paragraph.
+- Proof: it is text only; no check enforces it. No link points to the heading. `AGENTS.md:46` already states the rule that nothing serves an older build until v1.0.0.
+- What you tried to save it: the fact is true for every deploy of today that carries a migration (`tools/live-deploy.sh:54` migrates before the new Worker takes traffic). But it changes no behaviour of today's build. In that window, writes of the previous Worker to a changed table fail, and the owner accepts this as a short downtime.
+- Must keep working, and how to check it: the order migrate, then deploy. `node tools/checks/doc-refs.ts`.
+- Step first: none
+- Goes before or with: nothing
+- What you lose: the list of schema changes that cause such a downtime (a dropped or renamed table, a new NOT NULL column with no default, a new foreign key).
+- Rough lines that go: 4
+
+### T08-11 The rule that a converting migration refuses while a Restore is open
+- Verdict: my choice, delete after a step
+- Merged from: the part of H5-15 on `export-backup-and-restore.md:38`
+- What it is, and which older thing it serves: a rule for writing every future conversion. It protects a library that is only half restored when a new build starts.
+- Places:
+  - `docs/architecture/export-backup-and-restore.md:38`: delete the bullet.
+  - `CHANGELOG.md:15`: the matching note for the owner goes with T08-7.
+  - The code behind the rule is the first statement of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql` and `0008_highlight_note.sql`, and `OPEN_RESTORES` with its two scripts in `test/migration-fixtures.ts:58-75`. These belong to the entry about the chain of migrations. Remove the bullet only together with them.
+  - The CHECK `guards_restore` (`src/core/schema/guard-tables.ts:11-26`, `migrations/0000_library.sql:241`) STAYS. `restoreGuard` in `src/core/library-hold/restore-hold.ts:40-42` uses it for every write that a running Restore must refuse.
+- Proof: a search for a raw insert into `guards` finds only those four migrations. Every guard of today's features goes through `insertGuard` and does not depend on this rule. The rule came in with 71e9f1fc (#1441).
+- What you tried to save it: with empty storage and one build, no migration ever meets an open Restore. The baseline runs on an empty database.
+- Must keep working, and how to check it: Restore still checks the migration before each unit (`other-release`), which is line 36. The normal hold of the library during a Restore (`src/core/library-hold/restore-hold.ts`), its CHECK and its value 2 stay.
+- Step first: the last conversion of the owner's databases needs this protection. So on each Instance no Restore may be open: `SELECT id, state, wrote FROM restores ORDER BY id DESC LIMIT 1` must show no row, `done`, `cancelled`, or `failed` with `wrote` 0.
+- Goes before or with: with the new single baseline of the migrations
+- What you lose: after v1, a migration that converts rows during an open Restore could mix converted and unconverted rows. If he expects such migrations later, keep the rule.
+- Rough lines that go: 1 here
+
+### T08-12 Words and records that only look old
+- Verdict: stays
+- Merged from: the third place of D1-18, the parts of H7-24 on `GLOSSARY.md` and `decisions-and-evidence.md`, the part of H5-15 on `decisions-and-evidence.md:95`
+- What it is, and which older thing it serves: nothing here serves an older build.
+- Places:
+  - `test/check-automation.test.ts:81` (sample with `wrangler d1 migrations apply`): stays. The rule in `tools/checks/automation.ts:25-26` matches "migrations apply" from any tool, and a script can still call `wrangler`. The sample refuses a bad script of today. Naming or style only.
+  - `GLOSSARY.md:107` (avoid "Proposals") and `:123` (avoid "Summary"): stay. They steer the wording of new text for the Tidying and the Key points. The Grok Bot still gets a Tidying under the kind `proposals` (`src/features/ai/core/bot-task-kinds.ts:26`), so the word "Proposals" is easy to pick up. It can go with `kindForBot`. Naming or style only.
+  - `docs/architecture/decisions-and-evidence.md:95` and the other bullets of "Proven on a real Worker": stay. They are dated evidence. Line 95 proves the current way back after a bad deploy, to a version with the same migrations.
+- Proof: see each line.
+- What you tried to save it: not needed.
+- Must keep working, and how to check it: `test/check-automation.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

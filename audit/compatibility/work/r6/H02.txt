@@ -1,0 +1,156 @@
+# H02 · History at d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### H02-1 Stored YouTube address variants
+- Kind: removal
+- Paste, page capture and budget checks search for keys saved before YouTube normalization changed. They prefer an exact key, then the oldest equivalent Item.
+- Places: `src/core/contract/share-addresses.ts:63` storedAddressPaths, `src/core/kernel/link-naming.ts:22` storedAddressesRead, lines 36, 48–98 storedAddresses, matchingAddresses, addressesOf and storedLink. Consumers in `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/save-link.ts:98` and 242, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`.
+- Proof: 72853412 describes preserving previously stored keys. Today's parser at `src/core/contract/links.ts:196` and 224 and `src/core/contract/share-addresses.ts:43` collapses mobile watch URLs and video query variants before storage. Only the extra path ranges, reparsing unequal keys and choosing among equivalent rows go. Keep exact membership checks, current input normalization, short-link resolution and aliases.
+- Needs a step first: Stop writers on every Instance. Inventory stored keys, aliases, queued saves, pending pages and reusable backups. Convert old keys and resolve collisions with the owner, preserving Item IDs, notes, highlights, digests and references. Do not silently merge. Reject incompatible imports before they can recreate those rows. The Item rule at `src/features/backup/core/restore-rules.ts:92` alone does not ensure canonical keys.
+
+### H02-2 Multiple matches for one URL filter
+- Kind: removal
+- Item lookup retains a list of equivalent stored addresses so it can choose another old duplicate if the preferred one disappears.
+- Places: `src/core/kernel/link-naming.ts:101` namingOf, 130 firstStored, 135 namedItem, `src/features/item/core/item-filters.ts:63` and 95, `test/item-list-order.test.ts:122`, `test/kernel-reads.test.ts:238`–278, `docs/architecture/database-and-search.md:65` duplicate retention clause.
+- Proof: After H02-1 a normalized identity has one unique key. The ordered json_each lookup, database prefetch for identity names and manually inserted mobile duplicates lose their purpose. Keep the alias branch and coverage of raw mobile inputs such as those at lines 260 and 264 of the kernel test.
+- Needs a step first: H02-1 including collision resolution.
+
+### H02-3 Unread preferred Link
+- Kind: removal
+- The identity result also returns a Link rewritten to the preferred stored address.
+- Places: `src/core/kernel/link-naming.ts:14` Naming and 110 namingOf.
+- Proof: namedItem at line 135 uses addresses or shortLink. The filter at `src/features/item/core/item-filters.ts:63` and 95 does not use the reconstructed link either. This member can go independently of the duplicate search.
+- Needs a step first: none.
+
+### H02-4 Page matched by reinterpreting its Item key
+- Kind: removal
+- capturesItem accepts an unequal key when normalizing it again gives the captured address's identity.
+- Places: `src/features/item/core/captured-page.ts:43`, `src/features/paste/core/page-save.ts:68`, `src/features/backup/core/restore-rules.ts:27` and 40.
+- Proof: A new capture already obtains the parsed identity. The old-key lookup in H02-1 lets it use a different spelling from storage. Once retired, direct equality covers current captures and rejects mismatches. Keep URL, refusal and byte checks.
+- Needs a step first: H02-1. Verify every pending page against its converted Item before resuming workers or accepting a backup.
+
+### H02-5 Second normalization in display spelling
+- Kind: unsure
+- spellingOf reparses the stored key as well as the original URL when deciding whether to show the original.
+- Places: `src/core/contract/link-place.ts:14`, `src/core/contract/links.ts:196` and 224.
+- Proof: This permits the old equivalent keys in H02-1. I could not establish that parsing every current normalized key is idempotent, including unusual paths and filtered queries. Check that invariant before replacing just the right side with normalizedUrl. The original itself still matters for author handles and short links.
+- Needs a step first: H02-1 and establish identical display decisions for current keys.
+
+### H02-6 Reddit arm of the thread comment constraint
+- Kind: removal
+- The comment table still admits reddit as a source in its own CHECK.
+- Places: `migrations/0000_library.sql:744` thread_comments_source_check and `src/core/schema/thread-tables.ts:63`.
+- Proof: `migrations/0002_one_digest.sql:153` and 170 remove Reddit comments and restrict parent threads to X. See `src/core/schema/thread-tables.ts:41`, `src/core/contract/item-contract.ts:14` THREAD_SOURCES and `src/features/backup/core/restore-cells.ts:58`. Keep the composite foreign key and reject non-X rows.
+- Needs a step first: Check existing threads and comments, including orphans, and preserve affected user data through conversion. Verify backups against the new constraint.
+
+### H02-7 X-only comment query guards
+- Kind: removal
+- Several predicates still distinguish X comments from other thread sources.
+- Places: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `test/x-removed-copies.test.ts:414`.
+- Proof: Under H02-6 the source test on thread comments always passes. Keep source checks on Items, which can still be Reddit or other sources. Keep generation and Item scoping.
+- Needs a step first: Enforce H02-6 and check any index depending on the literal predicate before dropping it.
+
+### H02-8 Alphabetic thread comment IDs and case folding
+- Kind: removal
+- The shared comment ID validator accepts letters and lowercases them for Reddit-style IDs.
+- Places: `src/core/contract/comment-id.ts:5`–9, `src/core/contract/digest-schema.ts:19` and 25, `src/core/contract/highlight-contract.ts:15`, `src/features/backup/core/restore-digest-cells.ts:37`.
+- Proof: Compare 0495dfcb with `src/core/contract/x-wire.ts:11` and 73 and `src/features/x/core/x-thread.ts:116` and 152. Real selectable replies have decimal status IDs. Synthetic more nodes cannot be selected. Keep length and shape rejection, and keep alphanumeric Reddit permalink parsing at `src/core/contract/links.ts:148`.
+- Needs a step first: Inspect stored and queued digests, highlight targets and exports. `migrations/0002_one_digest.sql:149` can leave gone highlights with Reddit IDs. Preserve their text and target history in conversion before narrowing shared read schemas. Reject invalid new targets.
+
+### H02-9 Nested more markers
+- Kind: removal
+- The Reader checks whether a more marker's parent is visible and supports nonzero depth for that marker.
+- Places: `src/core/contract/comment-view.ts:115` and 126, `src/core/contract/comment-node.ts:25` placement fields on more.
+- Proof: Reddit trees could have nested gaps (cc67dbce). Today's X path at `src/features/x/core/x-thread.ts:143`–152 and `src/features/source/core/thread-parse.ts:82` uses `src/features/source/core/thread-rows.ts:16`–23, always null parent and zero depth. Keep root more, nested real replies and not-saved stubs for missing ancestors.
+- Needs a step first: Check stored markers and reject inconsistent imported placements. Generic backup columns at `src/features/backup/core/backup-tables.ts:37` alone do not enforce this invariant.
+
+### H02-10 Non-X comment author UI
+- Kind: removal
+- The Reader threads a source prop through comment components to render a separate non-X author label and style.
+- Places: `web/src/reader/KeptComment.tsx:91`–108, `web/src/reader/Comments.tsx:28`, 44–69, 100–117 and 161, `web/src/reader/reader.css:534` .cm-author.
+- Proof: Only X has thread headers under H02-6. `src/features/item/core/thread-read.ts:91` returns NO_COMMENTS without a thread. Keep nullable X authors, the author's badge, shared header styles and top-level Reddit metadata at `src/features/reddit/core/oembed-details.ts:51`.
+- Needs a step first: Verify H02-6 on the owner's library and update open clients together.
+
+### H02-11 Reddit comment formatting in Item notes
+- Kind: removal
+- Note formatting passes Source down to choose a comment author prefix. A fixture constructs a Reddit thread with comment-derived content.
+- Places: `src/features/item-note/core/item-note.ts:117`, 131, 139, 148 and 171, `test/item-note-format.test.ts:15`–19, 33, 56–64 and 105–136, `test/x-thread-storage.test.ts:20` comparison to a Reddit thread.
+- Proof: H02-6 leaves only X replies to format. Replace the thread example with X and keep image, formatting and comment-derived digest coverage. Reddit community and post formatting still have producers.
+- Needs a step first: Verify H02-6 and preserve any historical note content.
+
+### H02-12 Dropped-comment explanation
+- Kind: removal
+- Both stub explanations still suggest removal or a bot as reasons for dropping a comment.
+- Places: `src/core/contract/reader-text.ts:12` STUB_TEXTS.dropped and `web/src/reader/reader-text.ts:97`.
+- Proof: cc67dbce covered Reddit deletion markers and AutoModerator. `src/features/source/core/comment-filter.ts:4` and `src/features/source/core/thread-parse.ts:50` now filter blank bodies and agreement. Withdrawn X replies are deleted at `src/features/item/core/thread-removal.ts:46`. Keep the stub and current reasons.
+- Needs a step first: none.
+
+### H02-13 Old Extension payloads in refusal fixtures
+- Kind: unsure
+- Tests still send array content and fill as in the retired Reddit capture flow.
+- Places: `test/extension-refusals.test.ts:56`–63 and 76–77, `test/batch.test.ts:197`–198.
+- Proof: After ae95eb8b and 19a0cb04 the Extension sends Reddit URLs only (`extension/lib/save.ts:56`, `extension/lib/save-request.ts:12`). Current content is X text at `src/core/contract/save-wire.ts:8` and `src/features/paste/core/thread-paste.ts:17`. The specific old payloads may be redundant, but refusal of hostile extra fields is real. Retain direct Reddit page refusal and strict batch rejection at `src/core/contract/batch-wire.ts:8` even if replacing those fixtures.
+- Needs a step first: Check that replacement negative cases each exercise the same rejection and response.
+
+### H02-14 Manifest content-script origins
+- Kind: unsure
+- Permission reconciliation exempts matches of manifest-declared content scripts from removal.
+- Places: `extension/lib/access.ts:14`, 18 and 22 ManifestSchema and requiredOrigins.
+- Proof: `extension/wxt.config.ts:45`–56 declares optional origins and `extension/lib/save.ts:34` injects capture on demand. I found no current static fill script. A generated WXT manifest could add scripts. Keep host_permissions handling, including the Chrome harness at `tools/extension-chrome-save.ts:52`.
+- Needs a step first: Inspect generated manifests for each supported build and update the installed Extension before removing that exemption.
+
+### H02-15 AI settings response revision
+- Kind: removal
+- The settings view still sends the revision once used to start OpenRouter Connect.
+- Places: `src/features/ai/core/ai-settings.ts:38` aiView, `src/core/contract/ai-settings-contract.ts:111`, `web/src/data/ai-api.ts:26` and 47.
+- Proof: cdca9772 describes the Connect consumer. `migrations/0002_one_digest.sql:145` retires its state. Current web reads validate the field but do not use it, and the settings input at `src/core/contract/ai-settings-contract.ts:20` does not send it back. Keep server revision guards at `src/features/ai/core/ai-settings.ts:84` and `src/features/ai/core/ai-tasks.ts:72`.
+- Needs a step first: Update server and web together and close old tabs. Their response parser can reject a missing field.
+
+### H02-16 Settings deletion revision trigger
+- Kind: removal
+- The database still advances the settings revision on deletion.
+- Places: `migrations/0000_library.sql:1455` and `migrations/0002_one_digest.sql:81` settings_revision_delete.
+- Proof: `src/features/ai/core/provider-row.ts:49` inserts or updates the singleton. The deletes I found are test setup at `test/tidy-opening.test.ts:108` and `test/x-removed-copies.test.ts:370`, not a product disconnect path. Keep insert and update triggers and the tests of an unconfigured Instance.
+- Needs a step first: Stop old writers and finish any conversion that deletes provider rows before installing the baseline.
+
+### H02-17 Historical schema and conversion sequence
+- Kind: removal
+- The baseline still creates retired provider and thread structures, followed by migrations that rewrite settings, reset work and retire old Reddit data.
+- Places: `migrations/0000_library.sql:536`, 548, 681 and 744, `migrations/0002_one_digest.sql:7`, 11, 62–103 and 141–175, `test/one-digest-migration.test.ts:23`–36 and 62, migration metadata and journal.
+- Proof: A fresh library has no prior jobs, credentials, threads or highlights to transform. Fold 0000 through 0008 into one final schema with current triggers and constraints. Retire the upgrade fixtures and intermediate snapshots. Keep the runner and tests of the resulting schema.
+- Needs a step first: Stop Instances and workers, account for pending jobs and Restore runs, back up and convert each library once, verify retained records and migration bookkeeping against the baseline, and prepare compatible recoverable exports. Do not replay old cleanup SQL blindly on live data.
+
+### H02-18 Duplicate GitHub token notice path
+- Kind: removal
+- noteOfCause has a github-token branch behind a dedicated earlier return.
+- Places: `web/src/paste/paste-card.ts:68`, 104 and 110.
+- Proof: The only caller handles that cause before reaching the helper. Narrow the helper's input and keep the dedicated notice.
+- Needs a step first: none.
+
+### H02-19 Null candidate body after SQL exclusion
+- Kind: removal
+- commentCandidates filters null bodies a second time in JavaScript.
+- Places: `src/features/item/core/thread-selection.ts:68` and 73.
+- Proof: The same SELECT already requires body IS NOT NULL. A later write cannot alter returned rows. Narrow the projection and drop the empty-array branch. Keep SQL filtering and nullable storage for stubs and more.
+- Needs a step first: none.
+
+### H02-20 Missing single-save result
+- Kind: removal
+- A missing first result defaults to OVERTAKEN.
+- Places: `src/features/paste/core/save-link.ts:237`, saveUnopened at 204–224.
+- Proof: The caller supplies one row. The loop records a result for it or exits through the closed path, leaving no successful empty result. Keep the actual race result at line 190 and express the one-result invariant at the caller.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- cfbdb701 already retired the earlier identity migration runner. Restore can still block requests in today's build, so its availability responses stay.
+- `src/core/contract/links.ts:76` and 96 handle artifacts in newly pasted URLs. Short-link aliases remain live even after H02-1.
+- `src/features/github/core/github-cooldown.ts:30` protects against clock rollback even with capped new writes. `src/core/contract/shown-status.ts:91` still supports a README retry.
+- `src/core/compose/file-cleanup.ts:73` limits sweeping to owned keys. Temporary files at line 235 can arise from interrupted current writes.
+- `src/core/contract/digest-schema.ts:30` and 53 allow current supplied digests without a selection or read count. See `src/features/digest/core/digest-publish.ts:112`.
+- `src/core/contract/comment-view.ts:86` can show an older stored digest after a same-build change. Revision checks for concurrent edits and keyset paging across changing Items also stay.
+
+## Covered
+
+Read all 74 full messages in H02, 9a49daae through 4b58abf1, including re-reading cut batches in smaller ranges. Traced replacement and compatibility leads into current contracts, writers, reads, SQL, Restore, web, Extension, tests, styles, tooling and docs. Also checked identity migration and availability names, projections and alt defaults, paging, GitHub retrieval, CLI and Connect state, origins, media cleanup, glossary changes, CI, PR wording and the Gutenberg harness. No separate surviving old path established for those last leads beyond the entries above.
+
+Static inspection only. Narrowed broad searches after output limits, corrected a nonexistent save directory to features/paste and repeated an escaped-pattern search with rg. Generated Extension manifests, normalization across every possible URL and owner data remain unverified as noted above.

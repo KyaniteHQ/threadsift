@@ -1,0 +1,45 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H06-17 -> T31-16 (`--acc-hover` in `library-gallery.css:22` goes; the one in `door.css:10` stays, because `design/system/components.css:24-25` reads it for the buttons on the sign-in and setup screens, so the find is wrong there), T31-22 (`--btn-bg`), R5-T31-13 (`--frame-pad`)
+- Q10-19 -> T31-20
+- Q14-19 -> T31-20
+- Q14-22 -> T31-23 (same 30 names, listed line by line)
+- U4-34 -> R4-T31-9 (part, title size in Settings: stays, tidying only) and R5-T31-112 (`:has(.pg-title)` and the narrow background: stays); no new fact
+- U4-39 -> R4-T31-9 (`library-desk.css:3` goes; `.fl-empty`, `.st-list` and the `p` margin of `waiting-links.css` stay as tidying only), R5-T31-111 (size of `.src-logo`: stays), R4-T02-2 (`.ps-url`, `.ps-sub`), R5-T02-124 (`.btn-quiet`: stays)
+- Y18-9 -> T31-6 (the extra place `tools/theme-script.ts:11,21` needs no change: it reads `PAGE_SETTINGS` only, which are Style and Theme, and both keep their attribute)
+
+## Changes to known entries
+None.
+
+## New entries
+### R10-T31-1 The `action` address of the settings forms
+- Class: B
+- Verdict: delete now
+- Merged from: Y20-16
+- What it is, and which older thing it serves: `SettingsForm` asks each caller for an API address and writes it as the form's `action`. A browser would use it only to send the form itself, and that never happens. No older version is behind it.
+- Places:
+  - `web/src/kit/SettingsForm.tsx:14` (`action` in the parameters of `SettingsForm`): delete
+  - `web/src/kit/SettingsForm.tsx:20` (`action: string` in its type): delete
+  - `web/src/kit/SettingsForm.tsx:37` (`action={action}`): delete; `method="post"` on line 36 is not part of this entry
+  - `web/src/settings/AiForm.tsx:23` (`action="/api/settings/ai"`): delete the attribute
+  - `web/src/settings/GithubSection.tsx:28` (`action="/api/settings/github"`): delete the attribute
+  - `web/src/grok-bot/WebhookForm.tsx:26` (`action="/api/settings/grok-bot"`): delete the line
+  - `web/src/settings/XCheckPanel.tsx:111` (``action={`${X_API_SETTINGS}/check`}``): delete the line
+  - `web/src/settings/XCheckPanel.tsx:16` (import): remove `X_API_SETTINGS`; `runXCheck` stays
+  - `web/src/settings/XLimitForm.tsx:129` (``action={`${X_API_SETTINGS}/limits`}``): delete the line
+  - `web/src/settings/XLimitForm.tsx:18` (import): remove `X_API_SETTINGS`; `saveXLimits` stays
+  - `web/src/settings/XTokenForm.tsx:14` (`action={X_API_SETTINGS}`): delete the attribute
+  - `web/src/settings/XTokenForm.tsx:8` (import of `X_API_SETTINGS`): delete the line
+  - `web/src/settings/x-api.ts:20` (`X_API_SETTINGS`): remove `export`; the constant stays for the calls in the same file
+- Proof: `onSubmit` (`web/src/kit/SettingsForm.tsx:26-32`) calls `preventDefault()` before anything else, so an error in `submit` cannot let the browser send the form. The form exists only once the script has drawn it: `web/src/main.tsx:34` uses `createRoot`, and no code in `web` or `src` uses `hydrateRoot` or `renderToString`. The requests take their addresses from the calls in `x-api.ts` and the other API modules, not from the form. A search in `test`, `smoke` and `tools` finds nothing that reads a form's `action`. 9bc69921 (2026-11-06, #39) brought the attribute with the first AI form, whose save route was already a `PUT` with JSON; a3756157 (2026-11-13, #337) moved it into the shared form.
+- What you tried to save it:
+  - A browser that sends the form itself, before the script runs or after it fails: without the script there is no form. It would not work either. A browser form sends only GET or POST, while the token, limits, AI, GitHub and Grok Bot settings are saved with `PUT` and JSON. Only `/check` is a POST route.
+  - The security policy `form-action 'self'` (`src/http/web-headers.ts:15`): a form without the attribute points at the page's own address, which the policy also allows.
+  - Password managers: the sign-in form (`web/src/access/LoginScreen.tsx:34`), `ChangeOwnerKeyForm.tsx:30` and `PasskeyAdd.tsx:59` have no `action` either.
+  - Run in a copy with all places changed: type check and lint (`web/src/settings`, `web/src/kit`, `web/src/grok-bot`) pass. `test/token-controls.test.ts` and `test/lost-answers.test.ts` pass with the change in `SettingsForm.tsx`. A throwaway test drew the form without `action` and sent a `submit` event: `submit` ran once and the event was prevented.
+- Must keep working, and how to check it: saving with the button and with Enter in the AI, GitHub, X token, X limits and Grok Bot webhook forms, and the X check button. The address in the browser must not change. Run `pnpm run typecheck`, which reports any caller left over, then lint and format: three callers (`WebhookForm.tsx`, `XCheckPanel.tsx`, `XLimitForm.tsx`) fit on fewer lines afterwards.
+- Step first: none
+- Goes before or with: R2-T31-2 (the class `ai-form`) edits `web/src/kit/SettingsForm.tsx:38`, the next line. Neither has to go first.
+- Rough lines that go: 7, with about 6 changed
+

@@ -1,0 +1,33 @@
+# Task: judge new audit entries strictly
+
+First read `/home/user/audit-work/loc/BRIEF.md` in full (why, what counts, limits; it binds you). Your prompt names one result file below `/home/user/audit-work/`. An earlier agent settled raw finds there and was generous: a list of hundreds of entries is useless to the owner if most are general tidying, and one wrong deletion harms them. You wrote none of it. Judge EVERY entry under "New entries" whose verdict is not "stays", and every "CHANGE" under "Changes to known entries".
+
+For each one open the code at `/home/user/ts-src` and answer two questions.
+
+1. **Does it hold?** Try to break it with a concrete case of TODAY'S build: user action, retry, crash, race, two tabs, hostile or corrupt input, outside service, container and Cloudflare D1, Chrome and Firefox, the demo, the sample library, tests that check a rule, agents and scripts that call the documented API. A documented route for the owner's own scripts or agents is current. Check that the listed places are complete and right, and that nothing breaks for type checker, lint or tests after the change. Run something only when reading cannot settle it.
+2. **Which class is it?**
+   - **A**: it serves another build, old stored data, an old client, script or tab, or it is a leftover of a feature or form that was removed or replaced, in code, SQL, tests, tools, CSS, texts or docs. Name that older thing and, where history shows it, the commit that ended the need.
+   - **B**: a proven dead second path: a branch, state, default, column, field, parameter, rule or export that no input, failure or platform of today can reach or that nobody uses at all. Not linked to an older version.
+   - **C**: general tidying. Examples: a default, guard or `?.` that only the type system or a library's types ask for; a parameter that always has the same value but makes a function or a test clear; two equal expressions; a repeated CSS declaration without effect on anything; a test helper that could be shorter; a comment, sentence or name that could be better; an assertion another test repeats; a defensive refusal of bad input; a value that is written for a person who reads logs or the database; anything where the change moves code around and nothing goes away as a whole.
+   When torn between B and C: it is B only if a reader would say "this can be deleted and nothing replaces it". If other code has to be written in its place, or a type has to be loosened or cast, it is C.
+
+Write `out.md` in your own folder:
+```
+First line: `A: n, B: n, C: n, wrong: n, changes kept: n, changes dropped: n`
+## Kept
+### <id> <name>
+- Class: A (<older thing>) | B
+<the entry's fields, copied, corrected where you found a mistake; every place as `path:line` with the symbol and what to do; proof short but complete>
+## Changes kept
+### CHANGE <known id>
+<copied, corrected>
+## Tidying only
+- <id> <name>: <one line why it is C>
+## Wrong
+- <id> <name>: <the concrete case that needs it, with path:line>
+## Changes dropped
+- <known id>: <why>
+## Covered
+Every id of the file, in one line, to show that none is missing.
+```
+Two entries about the same thing: keep one and name the other in it. Your final answer is the first line of the file.

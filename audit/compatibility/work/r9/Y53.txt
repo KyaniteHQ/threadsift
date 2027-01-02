@@ -1,0 +1,138 @@
+# Y53
+
+### Y53-1 Lookup of Items stored under older spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Finds Items whose `normalized_url` was written before 72853412 (2026-12-01, #899) made watch, mobile and short links one key. Its commit says: "When only older spellings exist, reuse the lowest matching Item id", so that stored keys and restored libraries keep working.
+- Places: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`). Callers and what shrinks with them: `src/core/kernel/link-naming.ts:22-116` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses` with its range scan, `addressesOf`, `storedLink`, and `addresses` in `Naming`/`namingOf`) and `:130-136` (`firstStored`). Users: `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`, `src/features/item/core/item-filters.ts:63`. Tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122-143`.
+- Proof: Today every Item key comes from `parseLink`, which already maps all spellings to one (`src/core/contract/links.ts:224-228`). A second form can only match if a stored key differs from `parseLink` of itself. I ran `parseLink(parseLink(u)) === parseLink(u)` over 963,144 generated YouTube addresses (8 hosts, 13 paths, up to 3 of 19 query parts): no difference. The tests reach the branch only by inserting `m.youtube.com` keys by hand. What stays: an exact match on `normalized_url`, `itemAliases`, and `youtubeAddress`/`videoId`, including their `m.youtube.com` and `youtu.be` cases, because people paste those today.
+- Needs a step first: yes. In each database, compare every `items.normalized_url` on a YouTube host with `parseLink` of it, rewrite the ones that differ, and merge or delete an Item whose new key already exists (the column is unique). Otherwise a Paste of such a video makes a second Item.
+
+### Y53-2 The rule for a Digest "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: Libraries restored from an Export that read the Item row before a refresh and the Digest after it (654bde46, 2026-12-13, #1039). Exports have been consistent since b18827cf (2026-12-20, #1092: "write every change made while an Export runs into its zip").
+- Places: in this share `src/features/related/core/related-input.ts:51,73` (`digestOn("current")`; the plain join is enough) and `test/served-reads.test.ts:34-37,70-115` and `:118-147`. The core is `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasAheadDigest`, the rule of `digestGenerationBy`, `aheadDigestDeletes`). Also `src/features/item/core/publish-sequence.ts:77`, `src/features/catalog/core/filing.ts:41`, `src/features/item/core/search.ts:152`, `src/features/item/core/search-rebuilt.ts:125`, the `DigestRule` parameters in `thread-store.ts`, `thread-generation.ts` and `item-selection.ts`, `tools/checks/writes/derived-rows.ts:34,251-252` (`DIGEST_AHEAD`), `docs/architecture/module-rules.md:45`, `test/digest-state.test.ts:76-156`.
+- Proof:
+  - Live writes cannot make one. `items.generation` only goes up (`publish-sequence.ts:80`), and a Digest is stored with the Item's own generation under a guard on it (`digest-publish.ts:83,120`; `digest-opening.ts:57`).
+  - An Export cannot carry one. It ends only when no change is newer than its last pass, and its last commit checks that again (`export-changes.ts:72-79`, `export-checkpoint.ts:22-40`).
+  - A Restore inserts each row once, in its last version (`restore-changes.ts`, `survivingRows`), so the state does not appear halfway either.
+  - The tests in this share create it with `update digests set generation = generation + 1`.
+  - Keep `hasOlderDigest` and the comparison of thread and Digest generations: an older Digest after a refresh is normal.
+  - Restore has no rule that refuses a zip edited by hand to hold such a row. After the removal its Digest would show as current.
+- Needs a step first: yes. In each database run `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation`. Refresh each Item found with today's build, which drops its ahead Digest when the fetch brings content, run the query again until it finds nothing, and take a new Export. A leftover row can make a later refresh fail on the primary key of `threads` (commit text of 654bde46).
+
+### Y53-3 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: Migration 0002 added the column to a table with rows, and `ADD ... NOT NULL` needs a default for them.
+- Places: `src/core/schema/digest-tables.ts:38`; `migrations/0002_one_digest.sql:206`.
+- Proof: The only insert in `src` besides Restore is `digestReplaced` (`digest-stored.ts:145`). Its caller `digestWrites` passes a whole row (`digest-writes.ts:16`, `$inferSelect`), and a supplied Digest names `fromComments: []` itself (`digest-publish.ts:108`). The Export lists the column (`backup-tables.ts:90`). `key_points` beside it has no default. Only raw test inserts use it: `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`; they must name the column.
+- Needs a step first: it changes the schema, so make it part of the one new baseline and convert the database with it.
+
+### Y53-4 CHECK of `from_comments` hidden in the column type
+- Kind: removal
+- What / which older thing it serves: `dataType` returns `text constraint ... check (...)`, so that 0002 could add column and CHECK in one `ALTER TABLE ... ADD` without rebuilding a filled table.
+- Places: `src/core/schema/digest-tables.ts:21-22`.
+- Proof: The CHECK itself stays, because it refuses a damaged value. Only its form is left over: it is the same rule as `jsonArray` (`src/core/schema/schema-checks.ts:12`), which `digests_key_points_check` uses in the table's own list (`digest-tables.ts:45`). In a baseline it becomes `check("digests_from_comments_check", jsonArray(table.fromComments))` with data type `text`. The reason is inferred from the SQL of 71e9f1fc (#1441); no text states it. `toDriver` and `fromDriver` are not part of this.
+- Needs a step first: do it with the new baseline, as Y53-3.
+
+### Y53-5 "no scopes in its request" in the scope test
+- Kind: removal
+- What / which older thing it serves: A create request without `scopes`, which an earlier API answered with default scopes.
+- Places: `test/token-scopes.test.ts:163` (`scopes?.join(" and ") ?? "no scopes in its request"`).
+- Proof: Every row of `TOKENS` has `scopes`, and its type requires it (`:56-71`), so the right side never runs. The type was `scopes?: string[]` when 214fd4f2 added the text. Today the route requires at least one scope (`src/core/contract/access-wire.ts:85`). Use `scopes.join(" and ")`.
+- Needs a step first: none
+
+### Y53-6 CSS token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: A colour whose last reader, `--color-highlight-flash`, went in b3a62fcb (2026-12-29, #1416).
+- Places: `design/system/styles/marker.css:24`, `desk.css:24`, `field.css:23`, `gallery.css:23`.
+- Proof: A search of the whole tree finds only these four definitions, and no `flash` in `web/src`, `docs` or `test`.
+- Needs a step first: none
+
+### Y53-7 `ownerKey` in the info file of the screenshot server
+- Kind: removal
+- What / which older thing it serves: Dead field; no older reader identified.
+- Places: `tools/screenshots/info.ts:11`, `tools/screenshots/serve.ts:37`.
+- Proof: The one caller of `readInfo` is `tools/screenshots/shoot.ts:63`, which uses `ids`, `empty`, `base` and `cookie`. `.claude/skills/layout-check/SKILL.md` tells agents to use the cookie. `ownerKey` of the sample Instance itself stays, because `tools/ui-notes/serve.ts:26` reads it.
+- Needs a step first: none
+
+### Y53-8 Bot state "ahead"
+- Kind: removal, my choice
+- What / which older thing it serves: Settings explains that the Bot runs a newer release than this Instance expects, so it serves only an Instance that is older than its Bot.
+- Places: `web/src/settings/bot-update-text.ts:19-20,44-45` (`stateAhead`), `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, the text at `src/features/ai/http/bot-install-routes.ts:36`, `test/bot-install.test.ts:57`.
+- Proof: With today's build of every part the Bot has the expected release. The Bot installs only the release its Instance expects, so "ahead" needs an Instance that was rolled back or a Bot made from a newer template. The states `waits`, `skill-waits` and `refused` belong to the normal update of the Bot and stay. He loses the explanation: unless the state is mapped elsewhere, such a Bot would show as `waits`, whose text wrongly says that it will update.
+- Needs a step first: none
+
+### Y53-9 Second check of the saved Grok Bot address
+- Kind: unsure
+- What / which older thing it serves: `connectionOf` checks the stored address again and answers `refused`. Only a row saved under another address rule, or edited by hand, can fail it.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26,46`; `"refused"` in `GROK_BOT_UNREADY` (`src/core/contract/grok-bot-contract.ts:154-159`); the words "the saved address fails the address rule" at `src/features/ai/http/grok-bot-routes.ts:101,114`.
+- Proof: Save takes only an address that passes the same function and stores its canonical form (`grok-bot-contract.ts:43-46`, `grok-bot-settings.ts:106`), and the row is in no Export (`test/backup-tables.test.ts:48`). Of 726 accepted addresses I generated, none failed after canonical form. No test covers the branch. Against removal: it refuses an invalid address right before the key is sent, and such a check may stay by the brief. Without it the container still refuses private hosts (`src/targets/node/network.ts:97`), but nothing named here refuses `http` or credentials. The result `refused` itself stays, because the network gives it too.
+- Needs a step first: if removed, save the Grok Bot address once more with today's build.
+
+### Y53-10 Token scopes `{ kind: "unreadable" }`
+- Kind: unsure
+- What / which older thing it serves: A token whose stored scopes this build cannot read, for example one with a scope name of another build.
+- Places: `test/token-scopes.test.ts:241-286` ("stored scopes that the instance does not know"), `src/core/contract/agent-token-contract.ts:11-18`, `src/features/access/core/tokens.ts:43-54`, `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200-201`.
+- Proof: The only write of `scopes` is `createToken`, from values the schema checked (`tokens.ts:89-97`), and tokens are in no Export. So only another build or a damaged row gives this state; the test writes it with SQL. Against removal: 84605e5b (#668) added it because one damaged row made the whole token list answer 500, so the owner could revoke nothing. The refusal (403) has to stay in any case. Only the wire form, the UI text and the branch in `token-marks.ts` are in question.
+- Needs a step first: if removed, look at the token list in Settings and revoke each token marked as unreadable.
+
+## Looked old but stays
+- `src/core/contract/share-addresses.ts:20-22`, `youtu.be` and `m.youtube.com` in `videoId`: links people paste today.
+- `test/sealed-secret.test.ts:61` (`v0`) and the tag `v2` in `sealed-secret.ts`: the tag only refuses a mismatch; no older form is opened.
+- `src/core/stored-files/item-file-objects.ts:34-37`, the plain key after a `done` or `cancelled` Restore: Items saved after a Restore have no row in `item_file_objects`.
+- `src/core/stored-files/item-file-objects.ts:163-166`, keys outside both Item roots: finished Restores pass their uploaded parts here.
+- `src/core/compose/file-cleanup.ts`: a crash between storing a file and its commit leaves strays today.
+- `src/features/digest/core/digest-post-text.ts:41`, inline text or file: long texts go to a file, short ones stay in the row.
+- `src/core/schema/digest-tables.ts:39`, nullable `comments_read`: null for a Digest sent with a Paste (`digest-publish.ts:112`).
+- `web/src/settings/ExportForm.tsx:59`, `pendingInput`: an Export can catch a supplied Digest or a captured page today.
+- `tools/checks/automation.ts:118-130`, `earlyMigrations`: guards the normal deploy, where a failed build would leave the running Worker on a changed schema.
+- `extension/lib/config.ts:29,35`, `redirect`: the address check passes `manual`.
+- `web/src/settings/bot-update-text.ts`, the states `waits`, `skill-waits` and `refused`: the normal update of the Bot.
+- `test/served-reads.test.ts:27`, `x-bookmarks-marker`: the Bot's script still calls this address.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/look/use-instance-look.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/automation.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-input.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/bot-update-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-revision-read.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/info.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-environment.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/file-cleanup.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-scopes.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/FilterRow.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-quote-block.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/official-box.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/copy-destination.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/highlight-draft.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/CodeBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-candidates.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-items.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-post-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-kinds-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/lead-picture.ts`: read
+- `~/.cache/threadsift-compat/src/test/session-unreachable.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/float.ts`: read
+- `~/.cache/threadsift-compat/src/test/browser-storage.ts`: read
+- `~/.cache/threadsift-compat/src/test/sealed-secret.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/MarkdownTree.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/share-addresses.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/digest-tables.ts`: read
+- `~/.cache/threadsift-compat/src/vitest.worker.config.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetchers/words.mts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/marker.css`: read
+- `~/.cache/threadsift-compat/src/test/origin-fetch.test.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/config.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/request-waits.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/panel-dom.ts`: read
+- `~/.cache/threadsift-compat/src/test/served-reads.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/stored-files/item-file-objects.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/BudgetField.tsx`: read
+- `~/.cache/threadsift-compat/src/test/library-frame.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/preset-adjustments.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ExportForm.tsx`: read
+- `~/.cache/threadsift-compat/src/test/guarded-delete.test.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/delete-flow.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/serve.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ready.ts`: read

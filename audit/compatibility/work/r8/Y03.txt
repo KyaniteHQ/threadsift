@@ -1,0 +1,169 @@
+### Y03-1 One-Digest upgrade
+- Kind: removal
+- Fold the final schema into the new baseline. Retire this migration's transitional schema, data conversion and cleanup.
+- Places: `migrations/0002_one_digest.sql:1-11` Restore guard, Export invalidation, change log and job resets, `:13-91` jobs and settings rebuilds, `:93-107` language, revision, AI tasks, X verifications and schedules, `:109-147` obsolete tables and sequences, `:149-202` Reddit purge and X threads rebuild, `:204-222` summary, comment lines, progress, resurfacing, identity and search optimization.
+- Proof: Commit 71e9f1fc converted the former multi-feature library. A new database has no such records. Even the intermediate jobs CHECK omits today's tidy kind (`src/core/contract/job-contract.ts:7`). Preserve the runner, current constraints, sequence values on conversion, live triggers and initial language.
+- Needs a step first: With owner approval, finish or cancel outstanding Restores, settle Exports and jobs, stop writers, back up and convert each Instance once, verify saved data and rebase migration records. Verify a fresh Export restores before retiring the previous backup (`roadmap.md:7-14`).
+
+### Y03-2 Digest comment-line default
+- Kind: removal
+- Drop the SQL default and corresponding insert optionality for `from_comments`. Keep the required JSON array, including explicitly empty arrays.
+- Places: `migrations/0002_one_digest.sql:206`, `src/core/schema/digest-tables.ts:36-38`.
+- Proof: The ALTER needed a value for existing rows. Today's sole production insert (`src/core/digest-state/digest-stored.ts:145`) gets explicit lines via `src/features/digest/core/digest-publish.ts:78-82,108` and `src/features/digest/core/fitted-digest.ts:89-93`. Restore requires this column (`src/features/backup/core/backup-tables.ts:83-90`, `src/features/backup/core/restore-registry.ts:204-208`). Fixtures such as `test/topic-fixtures.ts:18` need explicit arrays.
+- Needs a step first: Preserve existing arrays and populate missing ones once as part of Y03-1.
+
+### Y03-3 Provider deletion trigger
+- Kind: removal
+- Omit `settings_revision_delete` from the baseline.
+- Places: `migrations/0002_one_digest.sql:81-83`.
+- Proof: The sole current provider writer upserts row 1 (`src/features/ai/core/provider-row.ts:49`). Disconnecting the Bot deletes a different row (`src/features/ai/core/grok-bot-settings.ts:164`). Settings have no cascading parent and stay outside Restore (`test/backup-tables.test.ts:42`). Test-only raw deletes simulate a missing provider. Keep insert and update revision triggers.
+- Needs a step first: Include in Y03-1.
+
+### Y03-4 Reddit comment source still allowed by SQL
+- Kind: removal
+- Remove the Reddit arm of the comment source CHECK when baselining. Keep the X source and composite foreign key.
+- Places: `migrations/0002_one_digest.sql:153,169-173` purge and narrowed threads table, `src/core/schema/thread-tables.ts:41,60-63` surviving wider comment CHECK.
+- Proof: The migration deleted Reddit comments. `src/core/contract/item-contract.ts:14` admits only X threads, and Restore checks that enum (`src/features/backup/core/restore-cells.ts:46-58`). Pasted Reddit text supplies no nodes (`src/features/item/core/pasted-text.ts:91-96`). A matching X-only CHECK will reject direct invalid inserts too.
+- Needs a step first: Inspect and resolve any remaining Reddit rows during the owner's conversion, preserving saved content and Highlights.
+
+### Y03-5 Duplicate Export log on job deletion
+- Kind: removal
+- Omit `library_changes_jobs_delete` and adjust trigger generation. Preserve Item deletion logging.
+- Places: `migrations/0002_one_digest.sql:58-60`, `src/features/backup/core/library-change-triggers.ts:97-101`.
+- Proof: Current job closure updates state. No production job DELETE was found in the repository. Item jobs disappear by cascade (`src/core/schema/job-tables.ts:52`), and the Item deletion already logs the identical key (`migrations/0000_library.sql:966-968`). Run jobs have null item IDs. Export groups those keys (`src/features/backup/core/export-pages.ts:137`).
+- Needs a step first: Include in Y03-1 and update the generated trigger expectation in `test/library-change-triggers.test.ts:64`.
+
+### Y03-6 Export touches for jobs outside the exported set
+- Kind: removal
+- Exclude related_pick and tidy from the jobs insert and state-change triggers' Item logging.
+- Places: `migrations/0002_one_digest.sql:50-56`, `src/core/jobs/job-rows.ts:68-69`.
+- Proof: The only job-derived Item field is open work (`src/features/backup/core/export-records.ts:24`). Its query includes only fetch, digest and x_verify (`src/core/contract/job-contract.ts:5-7`). Changes to exported data are logged on the affected tables. Keep logging for the three exported kinds.
+- Needs a step first: Update the trigger generator in the baseline work. Finish any active Export first.
+
+### Y03-7 Pre-isolation Restore job ceiling
+- Kind: removal
+- Remove `EMBEDDED_JOB_ID`, its folder constant and its side of the maximum. Keep `NAMED_FILES`, `mappedJobId` and the sequence raise.
+- Places: `src/features/backup/core/named-files.ts:4,10-12`, `src/features/backup/core/restore-sequences.ts:47-50`.
+- Proof: Commit 47cd2d3c added the second ceiling during two-layout operation. Restore validates owner and key (`src/features/backup/core/restore-registry.ts:210-225`), walks NAMED_FILES, maps present and absent keys and clears missing references before search (`src/features/backup/core/restore-files.ts:78-99`, `src/core/stored-files/item-file-objects.ts:112-129`). Every surviving key is therefore already counted by the run's mapping at line 207, which also covers missing files. Keep `test/restore-limits.test.ts:35`.
+- Needs a step first: Finish or cancel any older Restore and verify existing job counters cover retained file names before switching builds.
+
+### Y03-8 Bot test's old Item address
+- Kind: removal
+- Switch the test's independent ID lookup to /api/v1/items. The check, save, topics and bookmarks tests also exercise the script's old paths.
+- Places: `test/bot-script-links.test.ts:48-50,90-99,121-131,142-154,191`.
+- Proof: Commit fc8e5564 retained precisely these aliases for the installed script. The helper is an ordinary API caller. Keep the assertions on command results and permissions.
+- Needs a step first: The helper can switch now. Update and verify the installed Bot before dropping aliases, or those commands will miss their routes (`roadmap.md:27`).
+
+### Y03-9 ZIP64 unused tail field
+- Kind: removal
+- Remove the start property passed to the ZIP64 reader.
+- Places: `src/features/backup/core/zip-directory.ts:37,78`.
+- Proof: The locator uses the relative end position and bytes, and the absolute record offset comes from the locator itself at line 45. Keep the local start for bytesAt at line 65.
+- Needs a step first: none
+
+### Y03-10 ZIP directory impossible defaults
+- Kind: removal
+- Remove the empty-string substitutes for an absent first segment and absent root, and the directory offset substitute for a missing map key.
+- Places: `src/features/backup/core/zip-directory.ts:237,246,256`.
+- Proof: Checked slash-containing names retain a first segment after removing at most one trailing empty string. Line 294 calls sameRoot only with entries. Lines 250-255 map every original object by identity with numeric limits. Keep the separate no-slash rejection, empty directory result, final entry's directory boundary and all malformed-input checks. Use invariant checks where types need narrowing.
+- Needs a step first: none
+
+### Y03-11 Unused open-job arguments
+- Kind: removal
+- Remove the itemId override on hasOpenJob and the SQLWrapper option on jobIsOpen.
+- Places: `src/core/jobs/job-rows.ts:46-51`.
+- Proof: All hasOpenJob calls use zero arguments or a kind alone, including `src/core/jobs/item-status.ts:13` and `src/core/digest-state/digest-stored.ts:96`. The job engine uses the separate hasOpenJobOf override directly (`src/core/jobs/job-engine.ts:72`), so keep that one. Only `src/features/x/core/x-intake-writes.ts:23,36` calls jobIsOpen, with a number.
+- Needs a step first: none
+
+### Y03-12 Duplicate open job kind handling
+- Kind: removal
+- Drop DISTINCT in openItemJobKinds.
+- Places: `src/core/jobs/job-rows.ts:54-58,68-69`, `migrations/0002_one_digest.sql:44`.
+- Proof: The subquery reads one table for one Item with the same open predicate as the unique index (`src/core/schema/job-tables.ts:78-80`). Two open rows of one kind for that Item cannot coexist. Preserve the unique index.
+- Needs a step first: none
+
+### Y03-13 Unused pasted-text rebuild
+- Kind: removal
+- Remove the recursive retry callback from this manual edit path.
+- Places: `src/features/item/core/pasted-text.ts:87,107,122-138`.
+- Proof: `src/features/item/core/publish-sequence.ts:121-126` only attaches the callback to precondition.rebuild. The edit passes writes and holds to commit and handles failure by rereading. It never gives the outcome to the job engine. Keep the holds check, reread and job callers' rebuilds.
+- Needs a step first: none
+
+### Y03-14 Second fetch status test
+- Kind: removal
+- Drop the impossible non-ok alternative after a held Item has been found, retaining the held and link checks.
+- Places: `src/features/item/core/fetch-content.ts:24-30,41-46`.
+- Proof: The sole caller of keepsHeldText obtains replaced content only when postTextOf returns a defined value. Every non-ok result yields undefined (`src/features/item/core/settle.ts:63-66`), so it already exits on the missing Item. Pass narrowed content to the helper. A current short reread can still return a link over saved article text.
+- Needs a step first: none
+
+### Y03-15 Stored configuration on the saving state
+- Kind: removal
+- Drop the stored payload on the Extension's saving variant only.
+- Places: `extension/lib/settings.ts:26`, `extension/entrypoints/options/settings-section.ts:171-173,223-227,261-290`.
+- Proof: Submit passes the previous configuration directly to saveAndCheck. New loads defer while saving, and beginSettings invalidates all older loads (`extension/lib/newest-request.ts:3-12`). Thus showLoaded cannot compare against a saving state's stored value. Narrow that guard and keep configuration on settled states.
+- Needs a step first: none
+
+### Y03-16 Ignored access status on token-needed
+- Kind: removal
+- Omit access only from the token-needed worker reply.
+- Places: `extension/lib/settings.ts:76-86`, `extension/lib/worker-ports.ts:45-48`, `extension/lib/state.ts:84-86`, `extension/lib/change.ts:57`.
+- Proof: The settings consumer computes accessKept but discards it on this branch. Only done and failed distinguish the values. Keep permission reconciliation and the token-needed refusal, since a second options page can change the origin.
+- Needs a step first: Update worker and options page together and close old options pages before changing the reply schema.
+
+### Y03-17 Declared-response fallbacks
+- Kind: removal
+- Remove the optional responses field, its empty object default, the empty status list fallback and the unused default-response exception in the test helper.
+- Places: `test/declared-answers.ts:14,33,54-56,73-82`.
+- Proof: The registry already enumerates required responses before generating the document. Demo filtering edits or replaces the response map (`src/http/served-document.ts:96-113`). The route match requires the method in the generated status map. Current registrations and `test/declared-answers.test.ts:6-22` use explicit codes. Require the map at parse time. A future route using OpenAPI default would need that exception restored.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/declared-answers.ts:47,99` checks internal /api/ routes too and follows the actual router's path decoding, even after the Bot aliases go.
+- `test/bot-script-links.test.ts:156-161` uses bot-v14 as a syntactically valid release tag to reach authorization. No v14 behavior is asserted.
+- `test/restore-finish.test.ts:82-115` covers same-build tabs, interrupted open work, pending pages and Highlights. The tidy timestamp suppresses work on freshly restored Digests.
+- `migrations/0002_one_digest.sql:93,169-170` needs an initial language for the singleton and an X-only composite foreign key to prevent threads on other sources.
+- `src/core/kernel/item-title.ts:6` gives undigested Items their fetched title. `src/core/kernel/page-reader.ts:65-67` handles current title-only, article and supplied-page reads.
+- `web/src/paste/use-page-paste.ts:34,85` handles a concurrent deletion already sending when the save returns. `web/src/base/place.ts:9-21` gets both forms from Highlights.
+- `src/features/item/core/cover-sources.ts:14-22` covers file-backed text and the current quote omission marker from `src/features/x/core/x-joined-post.ts:80`.
+- `src/features/x/core/x-check-lookup.ts:28` and `src/core/contract/image-type.ts:22` handle external responses. ZIP64 counts and offsets are emitted by today's Export (`src/features/backup/core/zip.ts:106,164-168`).
+- `test/x-reply-repeat.test.ts:62` can see both a published and a supplied Digest (`src/features/item/core/withdrawal-read.ts:139-142`).
+
+## Files
+- read `~/.cache/threadsift-compat/src/web/src/reader/ReaderOriginal.tsx`
+- read `~/.cache/threadsift-compat/src/design/system/smart-faces.css`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/item-title.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-finish.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-reply-repeat.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/use-note.ts`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/page-reader.ts`
+- read `~/.cache/threadsift-compat/src/test/declared-answers.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/settings.ts`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/database.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/deletion-messages.ts`
+- read `~/.cache/threadsift-compat/src/test/network-guard-cases/vitest.config.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/named-files.ts`
+- read `~/.cache/threadsift-compat/src/src/core/jobs/job-rows.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/Reader.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/frame/style-parts.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/repositories.ts`
+- read `~/.cache/threadsift-compat/src/test/stepped-clock.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-check-lookup.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-search.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/pasted-text.ts`
+- read `~/.cache/threadsift-compat/src/.github/workflows/live-check.yml`
+- read `~/.cache/threadsift-compat/src/src/features/digest/core/digest-prompt.ts`
+- read `~/.cache/threadsift-compat/src/migrations/0002_one_digest.sql`
+- read `~/.cache/threadsift-compat/src/web/src/frame/PageFrame.tsx`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/fetch-content.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/article-media.ts`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/options/settings-section.ts`
+- read `~/.cache/threadsift-compat/src/web/src/paste/use-page-paste.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/OriginalPost.tsx`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/cover-sources.ts`
+- read `~/.cache/threadsift-compat/src/test/x-stored-replies.test.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/worker-ports.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/zip-directory.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-script-links.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/place.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/image-type.ts`
+- read `~/.cache/threadsift-compat/src/src/core/jobs/scheduled-run.ts`

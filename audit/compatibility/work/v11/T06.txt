@@ -1,0 +1,24 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H09-3 -> T06-1 (`web/src/settings/restore-text.ts:132` lies in its place `:132-159`, and `:183` is listed too; the trigger line `migrations/0000_library.sql:1207` is listed)
+- H09-4 -> T06-2 (`src/features/backup/core/restore-job.ts:111` and `:117` are both listed), and T06-1 for the words in `docs/architecture/export-backup-and-restore.md:36`
+- H12-18 -> T06-1. Its label "my choice" brings no new fact: the refusal at the start stays, and a zip that no longer matches still makes `releaseFor` throw, so the Restore ends `paused`
+- Q12-5 -> T06-1 (`test/restore-holding.test.ts` goes as a whole file; `test/restore-steps.test.ts:85`, `:90` and `:99-108` are listed). Its loss "could go on with rows of the old layout" is the short case on Cloudflare that T06-2 already names
+- Q2-9 -> T06-1 (`src/features/backup/core/restore-check-unit.ts:102-120`, all cases of `restore-phase.ts`) and T06-2 (`releaseFor`, the read for each step). `refusedUnit` (`restore-check-unit.ts:81-94`) stays for the phase `check`
+- Y01-1 -> T06-1 and T06-2. Its open question, whether another refusal can reach `failed` with `wrote = 1`, is answered in the proof of T06-1: no
+- Y05-2 -> T06-1, and T06-3 with T01-1 for the first statements of the migrations. The places `RestoreBlock.tsx:6` and `:7` in the comment are a misreading of "0006, 0007"
+- Y16-1 -> T06-1 (in `test/restore-lifecycle.test.ts:299-306` only `:304-305` go, as the entry says; the half with `wrote = 0` stays)
+- Y20-11 -> T06-2, and T06-1 for the two tests and the words in `docs/architecture/export-backup-and-restore.md:36`
+- Y30-6 -> T06-1 and T06-2
+- Y43-1 -> T01-1 (`migrations/0002_one_digest.sql:1-222` and the whole test file). The line numbers 147 to 222 in the comment are lines of the SQL file; the test file has only 123 lines
+- Y46-1 -> T06-1 (`src/features/backup/core/restore-phase.ts:37-48` is listed case by case), and T06-3 with T01-1 for the migrations
+- Y47-7 -> R3-T06-2 (it also lists `MoveSetting` at `src/features/backup/core/restore-lifecycle.ts:59`, which the find lacks)
+- Y52-2 -> T01-1 (`test/highlight-note-migration.test.ts:1-64` and `test/migration-fixtures.ts:1-85`)
+
+## Changes to known entries
+None. I searched `src`, `web`, `bot`, `docs`, `test`, `test-worker`, `tools`, `AGENTS.md`, `README.md`, `CHANGELOG.md` and `roadmap.md` for `holdsLibrary`, `HOLDS_LIBRARY`, `heldRefusalLabel`, `verifiedRelease`, `afterRelease`, `releaseFor`, `migrationRead`, `holdLibrary`, `9999_newer`, `other-release`, `other-build` and `partsReleased`. Every place that has to change is in T06-1, T06-2 or R3-T06-2. This was done by reading and searching; nothing was run.
+
+## New entries
+None.
+

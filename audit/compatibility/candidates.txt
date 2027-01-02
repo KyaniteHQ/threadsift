@@ -1,0 +1,779 @@
+Name during the search, and what became of it
+R5-T01-16	entry 1	delete now
+R6-T01-3	entry 2	delete now
+R7-T01-1	entry 3	delete now
+R2-T02-1	entry 4	delete now
+R5-T02-17	entry 5	delete now
+R4-T02-2	entry 6	delete now
+R3-T02-1	entry 7	delete now
+R5-T02-107	entry 8	delete now
+R7-T02-2	entry 9	delete now
+R5-T02-102	entry 10	delete now
+R5-T02-103	entry 11	delete now
+R5-T02-118	entry 12	delete now
+R5-T02-2	entry 13	delete now
+R5-T02-21	entry 14	delete now
+R5-T02-23	entry 15	delete now
+R7-T02-3	entry 16	delete now
+R4-T02-1	entry 17	delete now
+R6-T02-2	entry 18	delete now
+R5-T02-109	entry 19	delete now
+R5-T02-24	entry 20	delete now
+R5-T02-101	entry 21	delete now
+R5-T02-108	entry 22	delete now
+R5-T02-19	entry 23	delete now
+R6-T02-3	entry 24	delete now
+R7-T02-1	entry 25	delete now
+T03-1	entry 26	delete now
+R6-T03-1	entry 27	delete now
+R5-T03-4	entry 28	delete now
+R5-T04-9	entry 29	delete now
+R5-T04-120	entry 30	delete now
+R6-T04-1	entry 31	delete now
+R5-T04-119	entry 32	delete now
+R5-T04-18	entry 33	delete now
+R5-T04-6	entry 34	delete now
+R6-T04-3	entry 35	delete now
+R7-T04-1	entry 36	delete now
+R5-T04-113	entry 37	delete now
+R5-T04-109	entry 38	delete now
+R5-T04-21	entry 39	delete now
+R6-T04-2	entry 40	delete now
+R6-T04-4	entry 41	delete now
+R6-T04-5	entry 42	delete now
+T04-8	entry 43	delete now
+R5-T05-13	entry 44	delete now
+T05-4	entry 45	delete now
+R2-T05-2	entry 46	delete now
+R6-T05-4	entry 47	delete now
+T05-13	entry 48	delete now
+T05-14	entry 49	delete now
+T05-8	entry 50	delete now
+R2-T05-1	entry 51	delete now
+R4-T05-1	entry 52	delete now
+R5-T05-14	entry 53	delete now
+R1-T06-1	entry 54	delete now
+R3-T06-1	entry 55	delete now
+R5-T06-7	entry 56	delete now
+R5-T07-7	entry 57	delete now
+R7-T07-1	entry 58	delete now
+R6-T07-2	entry 59	delete now
+R6-T07-4	entry 60	delete now
+T07-4	entry 61	delete now
+R1-T08-1	entry 62	delete now
+R2-T08-1	entry 63	delete now
+R3-T08-2	entry 64	delete now
+R3-T08-1	entry 65	delete now
+R5-T08-16	entry 66	delete now
+R5-T08-4	entry 67	delete now
+T08-3	entry 68	delete now
+T08-4	entry 69	delete now
+T08-5	entry 70	delete now
+R5-T08-13	entry 71	delete now
+R5-T08-9	entry 72	delete now
+R5-T08-17	entry 73	delete now
+R5-T08-2	entry 74	delete now
+T09-1	entry 75	delete now
+R5-T10-24	entry 76	delete now
+T10-10	entry 77	delete now
+T10-4	entry 78	delete now
+T10-5	entry 79	delete now
+R2-T10-4	entry 80	delete now
+T10-9	entry 81	delete now
+R2-T10-7	entry 82	delete now
+R5-T10-109	entry 83	delete now
+R6-T10-109	entry 84	delete now
+R2-T10-1	entry 85	delete now
+R5-T10-10	entry 86	delete now
+R5-T10-102	entry 87	delete now
+R5-T10-132	entry 88	delete now
+R5-T10-20	entry 89	delete now
+R5-T10-23	entry 90	delete now
+R5-T10-25	entry 91	delete now
+R6-T10-1	entry 92	delete now
+R6-T10-103	entry 93	delete now
+T10-12	entry 94	delete now
+R5-T10-26	entry 95	delete now
+R6-T10-111	entry 96	delete now
+T10-7	entry 97	delete now
+T10-6	entry 98	delete now
+R7-T10-1	entry 99	delete now
+T10-3	entry 100	delete now
+R4-T10-1	entry 101	delete now
+R5-T10-113	entry 102	delete now
+R5-T10-117	entry 103	delete now
+R6-T10-112	entry 104	delete now
+R6-T10-107	entry 105	delete now
+R6-T10-2	entry 106	delete now
+R2-T10-2	entry 107	delete now
+R2-T10-3	entry 108	delete now
+R3-T10-3	entry 109	delete now
+R5-T10-2	entry 110	delete now
+R6-T10-105	entry 111	delete now
+R6-T10-110	entry 112	delete now
+R7-T10-2	entry 113	delete now
+R5-T11-5	entry 114	delete now
+R5-T11-4	entry 115	delete now
+R3-T12-1	entry 116	delete now
+R2-T12-1	entry 117	delete now
+R5-T12-5	entry 118	delete now
+R6-T12-3	entry 119	delete now
+R5-T12-2	entry 120	delete now
+R6-T12-2	entry 121	delete now
+R5-T13-13	entry 122	delete now
+R5-T13-3	entry 123	delete now
+R6-T13-1	entry 124	delete now
+R5-T13-1	entry 125	delete now
+R4-T13-1	entry 126	delete now
+R5-T13-9	entry 127	delete now
+R4-T13-2	entry 128	delete now
+R5-T13-14	entry 129	delete now
+T14-2	entry 130	delete now
+T14-3	entry 131	delete now
+R5-T14-9	entry 132	delete now
+R5-T14-8	entry 133	delete now
+R5-T14-2	entry 134	delete now
+R5-T14-5	entry 135	delete now
+R5-T15-3	entry 136	delete now
+R6-T15-2	entry 137	delete now
+T16-6	entry 138	delete now
+T16-1b	entry 139	delete now
+R5-T16-6	entry 140	delete now
+R4-T16-1	entry 141	delete now
+R5-T16-3	entry 142	delete now
+T16-4	entry 143	delete now
+T16-3	entry 144	delete now
+R2-T16-2	entry 145	delete now
+R5-T16-2	entry 146	delete now
+T18-3	entry 147	delete now
+T19-13	entry 148	delete now
+T19-7	entry 149	delete now
+R6-T19-5	entry 150	delete now
+R6-T19-7	entry 151	delete now
+R3-T19-1	entry 152	delete now
+R5-T19-11	entry 153	delete now
+R7-T19-1	entry 154	delete now
+T19-10	entry 155	delete now
+R6-T19-8	entry 156	delete now
+T20-2	entry 157	delete now
+R5-T20-1	entry 158	delete now
+T21-1	entry 159	delete now
+R2-T21-1	entry 160	delete now
+R6-T21-1	entry 161	delete now
+R5-T21-7	entry 162	delete now
+R7-T21-1	entry 163	delete now
+R1-T21-2	entry 164	delete now
+T21-3	entry 165	delete now
+R1-T21-1	entry 166	delete now
+R5-T21-4	entry 167	delete now
+R5-T21-11	entry 168	delete now
+T22-1	entry 169	delete now
+T22-2	entry 170	delete now
+R5-T22-10	entry 171	delete now
+R2-T22-1	entry 172	delete now
+T22-4	entry 173	delete now
+R6-T22-4	entry 174	delete now
+R5-T22-2	entry 175	delete now
+R3-T22-1	entry 176	delete now
+T22-5	entry 177	delete now
+T22-6	entry 178	delete now
+R7-T22-1	entry 179	delete now
+R1-T22-2	entry 180	delete now
+R1-T22-1	entry 181	delete now
+R5-T22-5	entry 182	delete now
+T23-1	entry 183	delete now
+R5-T23-8	entry 184	delete now
+T23-2	entry 185	delete now
+R2-T23-1	entry 186	delete now
+R5-T23-115	entry 187	delete now
+R5-T23-14	entry 188	delete now
+T23-3	entry 189	delete now
+R5-T23-112	entry 190	delete now
+R5-T23-113	entry 191	delete now
+R5-T23-6	entry 192	delete now
+R6-T23-104	entry 193	delete now
+R6-T23-109	entry 194	delete now
+R7-T23-1	entry 195	delete now
+T23-4	entry 196	delete now
+T23-5	entry 197	delete now
+R4-T23-3	entry 198	delete now
+R1-T23-1	entry 199	delete now
+R4-T23-1	entry 200	delete now
+R5-T23-117	entry 201	delete now
+R5-T23-126	entry 202	delete now
+R6-T23-105	entry 203	delete now
+R7-T23-2	entry 204	delete now
+T24-3	entry 205	delete now
+R5-T24-11	entry 206	delete now
+R5-T24-4	entry 207	delete now
+R5-T24-7	entry 208	delete now
+R5-T24-10	entry 209	delete now
+T24-5	entry 210	delete now
+T24-6	entry 211	delete now
+R7-T24-1	entry 212	delete now
+R6-T24-2	entry 213	delete now
+T24-4	entry 214	delete now
+R5-T24-1	entry 215	delete now
+R5-T24-12	entry 216	delete now
+R4-T25-1	entry 217	delete now
+R5-T25-1	entry 218	delete now
+T25-9	entry 219	delete now
+R1-T25-2	entry 220	delete now
+R5-T25-12	entry 221	delete now
+R4-T25-2	entry 222	delete now
+T25-1	entry 223	delete now
+R3-T25-2	entry 224	delete now
+T25-10	entry 225	delete now
+T25-5	entry 226	delete now
+T25-4	entry 227	delete now
+R1-T25-1	entry 228	delete now
+R3-T25-1	entry 229	delete now
+R6-T25-9	entry 230	delete now
+R5-T25-17	entry 231	delete now
+T25-12	entry 232	delete now
+T25-3	entry 233	delete now
+T26-7	entry 234	delete now
+T26-4	entry 235	delete now
+T26-8	entry 236	delete now
+T26-5	entry 237	delete now
+R5-T26-2	entry 238	delete now
+R5-T26-7	entry 239	delete now
+R6-T26-2	entry 240	delete now
+R5-T26-4	entry 241	delete now
+R6-T26-4	entry 242	delete now
+R6-T26-5	entry 243	delete now
+T27-7	entry 244	delete now
+T27-10	entry 245	delete now
+R6-T27-1	entry 246	delete now
+T27-5	entry 247	delete now
+R2-T27-1	entry 248	delete now
+T27-3	entry 249	delete now
+R2-T27-3	entry 250	delete now
+R5-T27-4	entry 251	delete now
+R5-T27-6	entry 252	delete now
+T27-11	entry 253	delete now
+T27-2	entry 254	delete now
+R5-T27-11	entry 255	delete now
+R2-T27-2	entry 256	delete now
+R5-T27-3	entry 257	delete now
+R5-T27-20	entry 258	delete now
+R7-T27-1	entry 259	delete now
+T28-6	entry 260	delete now
+T28-5	entry 261	delete now
+R5-T28-11	entry 262	delete now
+R2-T28-1	entry 263	delete now
+T28-3	entry 264	delete now
+T28-4	entry 265	delete now
+T28-11	entry 266	delete now
+T28-7	entry 267	delete now
+R3-T28-1	entry 268	delete now
+R5-T28-15	entry 269	delete now
+R5-T28-3	entry 270	delete now
+T28-1	entry 271	delete now
+R1-T28-1	entry 272	delete now
+R1-T28-2	entry 273	delete now
+R5-T28-1	entry 274	delete now
+R5-T28-7	entry 275	delete now
+T28-10	entry 276	delete now
+R5-T29-212	entry 277	delete now
+R5-T29-3	entry 278	delete now
+T29-3	entry 279	delete now
+R2-T29-1	entry 280	delete now
+T29-11	entry 281	delete now
+R5-T29-217	entry 282	delete now
+T29-10	entry 283	delete now
+T29-4	entry 284	delete now
+R5-T29-203	entry 285	delete now
+R1-T29-1	entry 286	delete now
+R3-T29-4	entry 287	delete now
+R3-T29-5	entry 288	delete now
+R5-T29-101	entry 289	delete now
+R5-T29-116	entry 290	delete now
+R5-T29-120	entry 291	delete now
+R5-T29-122	entry 292	delete now
+R6-T29-1	entry 293	delete now
+R6-T29-102	entry 294	delete now
+T29-13	entry 295	delete now
+T29-7	entry 296	delete now
+T29-9	entry 297	delete now
+R5-T29-103	entry 298	delete now
+T29-5	entry 299	delete now
+T29-6	entry 300	delete now
+R7-T29-102	entry 301	delete now
+R5-T29-107	entry 302	delete now
+R3-T29-2	entry 303	delete now
+R7-T29-101	entry 304	delete now
+T29-12	entry 305	delete now
+T29-8	entry 306	delete now
+R1-T29-2	entry 307	delete now
+R2-T29-2	entry 308	delete now
+R3-T29-3	entry 309	delete now
+R5-T29-106	entry 310	delete now
+R5-T29-108	entry 311	delete now
+R5-T29-111	entry 312	delete now
+R5-T29-204	entry 313	delete now
+R5-T29-205	entry 314	delete now
+T30-12	entry 315	delete now
+R5-T30-7	entry 316	delete now
+T30-15	entry 317	delete now
+T30-16	entry 318	delete now
+T30-19	entry 319	delete now
+R5-T30-107	entry 320	delete now
+T30-17	entry 321	delete now
+R3-T30-1	entry 322	delete now
+T30-4	entry 323	delete now
+R4-T30-2	entry 324	delete now
+T30-1	entry 325	delete now
+T30-9	entry 326	delete now
+R2-T30-6	entry 327	delete now
+R2-T30-7	entry 328	delete now
+T30-11	entry 329	delete now
+T30-13	entry 330	delete now
+T30-14	entry 331	delete now
+T30-8	entry 332	delete now
+R5-T30-4	entry 333	delete now
+R7-T30-1	entry 334	delete now
+R2-T30-4	entry 335	delete now
+R4-T30-1	entry 336	delete now
+R5-T30-8	entry 337	delete now
+R1-T30-1	entry 338	delete now
+R2-T30-2	entry 339	delete now
+R2-T30-3	entry 340	delete now
+R5-T30-207	entry 341	delete now
+T30-20	entry 342	delete now
+T30-21	entry 343	delete now
+T30-5	entry 344	delete now
+R5-T30-103	entry 345	delete now
+R5-T30-109	entry 346	delete now
+R5-T30-111	entry 347	delete now
+R5-T30-201	entry 348	delete now
+T31-10	entry 349	delete now
+T31-22	entry 350	delete now
+R4-T31-6	entry 351	delete now
+R4-T31-3	entry 352	delete now
+R4-T31-11	entry 353	delete now
+T31-21	entry 354	delete now
+R4-T31-8	entry 355	delete now
+T31-16	entry 356	delete now
+R4-T31-9	entry 357	delete now
+T31-17	entry 358	delete now
+T31-18	entry 359	delete now
+R4-T31-1	entry 360	delete now
+R4-T31-2	entry 361	delete now
+T31-4	entry 362	delete now
+R3-T31-2	entry 363	delete now
+R5-T31-109	entry 364	delete now
+R5-T31-114	entry 365	delete now
+R6-T31-13	entry 366	delete now
+R1-T31-3	entry 367	delete now
+R2-T31-2	entry 368	delete now
+R4-T31-4	entry 369	delete now
+R4-T31-5	entry 370	delete now
+T31-7	entry 371	delete now
+T31-8	entry 372	delete now
+R2-T31-3	entry 373	delete now
+R5-T31-24	entry 374	delete now
+T31-12	entry 375	delete now
+T31-13	entry 376	delete now
+R1-T31-1	entry 377	delete now
+R2-T31-1	entry 378	delete now
+R3-T31-1	entry 379	delete now
+R4-T31-7	entry 380	delete now
+R7-T31-1	entry 381	delete now
+T31-5	entry 382	delete now
+R1-T31-4	entry 383	delete now
+R5-T31-2	entry 384	delete now
+R5-T31-4	entry 385	delete now
+T31-14	entry 386	delete now
+T31-20	entry 387	delete now
+T31-9	entry 388	delete now
+R5-T31-18	entry 389	delete now
+R3-T31-4	entry 390	delete now
+T31-15	entry 391	delete now
+R1-T31-2	entry 392	delete now
+R1-T31-5	entry 393	delete now
+R5-T31-11	entry 394	delete now
+T31-6	entry 395	delete now
+R5-T31-13	entry 396	delete now
+R6-T31-15	entry 397	delete now
+T31-11	entry 398	delete now
+R3-T31-5	entry 399	delete now
+R5-T31-113	entry 400	delete now
+R5-T31-12	entry 401	delete now
+R5-T31-14	entry 402	delete now
+R5-T31-15	entry 403	delete now
+R5-T31-22	entry 404	delete now
+R5-T31-9	entry 405	delete now
+R6-T31-12	entry 406	delete now
+T31-3	entry 407	delete now
+R1-T02-1	entry 408	my choice, delete now
+R2-T04-1	entry 409	my choice, delete now
+T04-5	entry 410	my choice, delete now
+T05-11	entry 411	my choice, delete now
+T05-1	entry 412	my choice, delete now
+T05-10	entry 413	my choice, delete now
+T05-9	entry 414	my choice, delete now
+T05-6	entry 415	my choice, delete now
+R2-T05-3	entry 416	my choice, delete now
+R1-T05-1	entry 417	my choice, delete now
+T08-8	entry 418	my choice, delete now
+R3-T08-3	entry 419	my choice, delete now
+R2-T10-6	entry 420	my choice, delete now
+T10-11	entry 421	my choice, delete now
+T10-8	entry 422	my choice, delete now
+R3-T10-4	entry 423	my choice, delete now
+R2-T26-1	entry 424	my choice, delete now
+T27-6	entry 425	my choice, delete now
+T28-8	entry 426	my choice, delete now
+T29-2	entry 427	my choice, delete now
+Y51-4	entry 428	my choice, delete now
+T31-23	entry 429	my choice, delete now
+R5-T31-115	entry 430	my choice, delete now
+R1-T05-2	entry 431	delete after a step
+R1-T05-3	entry 432	delete after a step
+T26-3	entry 433	my choice, delete after a step
+T27-1	entry 434	delete after a step
+R4-T27-3	entry 435	delete after a step
+T28-2	entry 436	my choice, delete after a step
+T28-9	entry 437	delete after a step
+T29-1	entry 438	delete after a step
+T14-1	entry 439	delete after a step
+T14-4	entry 440	delete after a step
+R1-T14-1	entry 441	delete after a step
+T15-3	entry 442	delete now
+T17-2	entry 443	my choice, delete after a step
+R2-T17-1	entry 444	delete now
+R2-T17-2	entry 445	delete now
+R5-T17-3	entry 446	delete after a step
+T18-2	entry 447	delete now
+R2-T10-8	entry 448	delete after a step
+T19-1	entry 449	delete after a step
+T19-2	entry 450	delete now
+T19-3	entry 451	delete now
+T19-4	entry 452	delete now
+T19-5	entry 453	my choice, delete after a step
+T19-6	entry 454	delete after a step
+R1-T19-1	entry 455	delete after a step
+R1-T19-2	entry 456	delete now
+R5-T19-3	entry 457	delete now
+R3-T29-1	entry 458	delete after a step
+R5-T10-120	entry 459	delete now
+T30-6	entry 460	delete after a step
+T19-8	entry 461	my choice, delete after a step
+T01-1	entry 462	delete after a step
+T01-3	entry 463	delete now
+T02-1	entry 464	delete after a step
+T02-4	entry 465	delete after a step
+T02-5	entry 466	delete after a step
+T03-2	entry 467	my choice, delete after a step
+T03-3	entry 468	delete after a step
+T04-1	entry 469	delete after a step
+T04-2	entry 470	my choice, delete after a step
+T04-3	entry 471	my choice, delete after a step
+T04-6	entry 472	delete after a step
+T04-7	entry 473	delete after a step
+T06-1	entry 474	delete after a step
+T06-2	entry 475	delete after a step
+R3-T06-2	entry 476	delete after a step
+T07-1	entry 477	my choice, delete after a step
+T09-2	entry 478	my choice, delete after a step
+T11-1	entry 479	delete after a step
+T17-1	entry 480	my choice, delete after a step
+T18-1	entry 481	my choice, delete after a step
+R2-T20-1	entry 482	delete after a step
+R4-T24-1	entry 483	delete after a step
+R1-T25-3	entry 484	delete after a step
+R2-T30-1	entry 485	delete after a step
+R5-T04-115	entry 486	delete after a step
+T25-13	entry 487	delete after a step
+R3-T25-4	entry 488	delete after a step
+R1-T04-1	entry 489	delete after a step
+T10-1	entry 490	delete after a step
+T10-2	entry 491	delete after a step
+T31-1	entry 492	delete after a step
+T12-1	entry 493	delete after a step
+R1-T12-1	entry 494	delete after a step
+T13-2	entry 495	delete after a step
+R1-T13-1	entry 496	delete after a step
+R1-T13-2	entry 497	delete after a step
+T16-5	entry 498	delete after a step
+R2-T16-1	entry 499	delete after a step
+T20-1	entry 500	my choice, delete after a step
+T21-2	entry 501	my choice, delete after a step
+T23-6	entry 502	delete after a step
+T23-7	entry 503	delete after a step
+T26-1	entry 504	my choice, delete after a step
+R5-T29-2	entry 505	delete after a step
+T30-3	entry 506	delete after a step
+R4-T31-10	entry 507	delete after a step
+R3-T10-1	entry 508	delete after a step
+T16-1	entry 509	my choice, delete after a step
+T16-2	entry 510	my choice, delete after a step
+T24-1	entry 511	my choice, delete after a step
+T24-2	entry 512	delete after a step
+T05-2	entry 513	my choice, delete after a step
+T05-5	entry 514	delete after a step
+T06-3	entry 515	my choice, delete after a step
+T07-3	entry 516	my choice, delete after a step
+T07-5	entry 517	my choice, delete after a step
+T08-7	entry 518	my choice, delete after a step
+T08-7b	entry 519	delete after a step
+T19-9	entry 520	unsure
+T19-11	entry 521	unsure
+T25-8	entry 522	unsure
+T25-14	entry 523	unsure
+T30-18	entry 524	unsure
+R2-T30-5	entry 525	unsure
+T01-4	merged into entry 464
+T01-5	merged into entry 465
+R5-T01-7	merged into entry 315
+R5-T02-13	merged into entry 315
+R5-T10-16	merged into entry 315
+R5-T02-115	merged into entry 282
+R5-T02-117	merged into entry 67
+R5-T04-16	merged into entry 74
+T08-2	merged into entry 49
+R5-T05-1	merged into entry 87
+R5-T05-4	merged into entry 168
+R5-T10-12	merged into entry 302
+R5-T10-104	merged into entry 269
+R5-T10-106	merged into entry 136
+R5-T23-127	merged into entry 103
+R5-T30-106	merged into entry 118
+R5-T13-10	merged into entry 394
+R4-T23-2	merged into entry 324
+R5-T23-125	merged into entry 401
+R5-T25-103	merged into entry 278
+R4-T27-1	merged into entry 336
+R5-T31-20	merged into entry 252
+T28-14	merged into entry 511
+R5-T08-10	merged into entry 88
+R5-T27-13	merged into entry 71
+R5-T27-21	merged into entry 201
+R5-T23-129	merged into entry 13
+R5-T14-7	merged into entry 307
+T07-2	merged into entry 514
+T30-10	merged into entry 260
+R5-T01-6	merged into entry 315
+T01-2	merged into entry 515
+T05-3	merged into entry 515
+T05-7	merged into entry 515
+T10-13	merged into entry 515
+T08-11	merged into entry 515
+T08-1	merged into entry 514
+T08-6	merged into entry 78
+T11-2	merged into entry 78
+T13-1	merged into entry 442
+T15-1	merged into entry 440
+T15-2	merged into entry 440
+T15-4	merged into entry 143
+T16-7	merged into entry 344
+R5-T23-128	merged into entry 184
+R3-T10-2	merged into entry 476
+R5-T07-10	merged into entry 56
+T02-3	merged into entry 26
+T02-2	merged into entry 468
+T02-8	merged into entry 467
+T23-8	merged into entry 468
+T06-4	merged into entry 472
+T08-9	merged into entry 412
+T08-10	merged into entry 45
+T30-2	merged into entry 144
+R2-T10-5	merged into entry 46
+R5-T10-107	merged into entry 238
+R5-T31-108	merged into entry 403
+R5-T31-110	merged into entry 396
+R6-T25-4	rejected
+T01-6	stay 1
+R2-T01-1	stay 2
+R3-T01-1	stay 3
+T02-6	stay 4
+T02-7	stay 5
+R2-T02-2	stay 6
+R3-T02-2	stay 7
+R5-T02-18	stay 8
+R5-T02-119	stay 9
+R6-T02-1	stay 10
+R7-T02-4	stay 11
+R7-T02-5	stay 12
+R7-T02-6	stay 13
+T03-4	stay 14
+T03-5	stay 15
+R3-T03-1	stay 16
+T04-4	stay 17
+R1-T04-2	stay 18
+R1-T04-3	stay 19
+R4-T04-1	stay 20
+R7-T04-2	stay 21
+R7-T04-3	stay 22
+T05-12	stay 23
+R2-T05-4	stay 24
+R3-T05-1	stay 25
+R7-T05-1	stay 26
+R7-T05-2	stay 27
+R7-T05-3	stay 28
+R3-T06-3	stay 29
+T07-6	stay 30
+T07-7	stay 31
+R5-T07-6	stay 32
+R7-T07-2	stay 33
+T08-12	stay 34
+R3-T08-4	stay 35
+R3-T08-5	stay 36
+R4-T08-1	stay 37
+R5-T08-8	stay 38
+R7-T08-1	stay 39
+T09-3	stay 40
+R7-T09-1	stay 41
+R7-T09-2	stay 42
+T10-14	stay 43
+T10-19	stay 44
+R1-T10-1	stay 45
+R1-T10-3	stay 46
+T10-15	stay 47
+T10-16	stay 48
+T10-17	stay 49
+T10-18	stay 50
+R1-T10-2	stay 51
+R2-T10-9	stay 52
+R3-T10-5	stay 53
+R3-T10-6	stay 54
+R4-T10-2	stay 55
+R4-T10-3	stay 56
+R7-T10-3	stay 57
+R7-T10-4	stay 58
+R5-T10-13	stay 59
+R5-T10-14	stay 60
+R5-T10-21	stay 61
+R5-T10-107	stay 62
+R5-T10-119	stay 63
+R1-T11-1	stay 64
+R7-T11-1	stay 65
+T12-2	stay 66
+T12-3	stay 67
+R7-T12-1	stay 68
+T13-3	stay 69
+T13-4	stay 70
+R2-T13-1	stay 71
+R2-T13-2	stay 72
+R7-T13-1	stay 73
+R7-T13-2	stay 74
+R7-T14-1	stay 75
+R1-T15-1	stay 76
+T16-8	stay 77
+T16-9	stay 78
+R2-T16-3	stay 79
+R7-T16-1	stay 80
+R3-T17-1	stay 81
+R5-T17-1	stay 82
+R7-T17-1	stay 83
+T18-4	stay 84
+T19-12	stay 85
+R1-T19-3	stay 86
+R2-T19-1	stay 87
+R3-T19-2	stay 88
+R3-T19-3	stay 89
+R5-T19-6	stay 90
+R7-T20-1	stay 91
+T21-4	stay 92
+T21-5	stay 93
+R2-T21-2	stay 94
+R5-T21-16	stay 95
+R7-T21-2	stay 96
+T22-3	stay 97
+T22-7	stay 98
+T22-8	stay 99
+R5-T22-3	stay 100
+R5-T22-12	stay 101
+R7-T22-2	stay 102
+R7-T22-3	stay 103
+R7-T22-4	stay 104
+R5-T22-2,	stay 105
+R2-T23-2	stay 106
+R2-T23-3	stay 107
+R4-T23-4	stay 108
+R7-T23-3	stay 109
+R7-T23-4	stay 110
+R7-T23-5	stay 111
+R5-T23-110	stay 112
+R5-T23-18	stay 113
+T24-7	stay 114
+T24-8	stay 115
+R1-T24-1	stay 116
+R3-T24-1	stay 117
+R5-T24-13	stay 118
+R7-T24-2	stay 119
+T25-2	stay 120
+T25-6	stay 121
+T25-7	stay 122
+T25-11	stay 123
+T25-15	stay 124
+T25-16	stay 125
+R1-T25-4	stay 126
+R2-T25-1	stay 127
+R2-T25-2	stay 128
+R3-T25-3	stay 129
+R3-T25-5	stay 130
+R3-T25-6	stay 131
+R5-T25-8	stay 132
+R5-T25-10	stay 133
+R5-T25-106	stay 134
+R6-T25-6	stay 135
+R6-T25-8	stay 136
+R7-T25-1	stay 137
+T26-2	stay 138
+T26-6	stay 139
+T26-9	stay 140
+T26-10	stay 141
+R1-T26-1	stay 142
+R1-T26-2	stay 143
+R2-T26-2	stay 144
+R4-T26-1	stay 145
+R4-T26-2	stay 146
+R5-T26-10	stay 147
+T27-4	stay 148
+T27-8	stay 149
+T27-9	stay 150
+T27-12	stay 151
+R1-T27-1	stay 152
+R4-T27-2	stay 153
+R7-T27-2	stay 154
+R7-T27-3	stay 155
+R7-T27-4	stay 156
+T28-12	stay 157
+T28-13	stay 158
+R3-T28-2	stay 159
+R4-T28-1	stay 160
+R5-T28-10	stay 161
+R5-T28-14	stay 162
+R7-T28-1	stay 163
+R7-T28-2	stay 164
+T29-14	stay 165
+T29-15	stay 166
+T29-16	stay 167
+T29-17	stay 168
+R2-T29-3	stay 169
+R3-T29-6	stay 170
+R3-T29-7	stay 171
+R7-T29-1	stay 172
+R7-T29-2	stay 173
+R5-T29-4	stay 174
+T30-7	stay 175
+R1-T30-2	stay 176
+R3-T30-2	stay 177
+R5-T30-9	stay 178
+R7-T30-2	stay 179
+R7-T30-3	stay 180
+R7-T30-101	stay 181
+T31-2	stay 182
+T31-19	stay 183
+R1-T31-6	stay 184
+R1-T31-7	stay 185
+R4-T31-12	stay 186
+R4-T31-13	stay 187
+R7-T31-2	stay 188
+R7-T31-3	stay 189
+R7-T31-4	stay 190
+R7-T31-5	stay 191
+R3-T31-3	stay 192
+R4-T31-9	stay 197

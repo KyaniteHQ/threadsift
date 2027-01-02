@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 1, new unsure: 0, new stays: 0
+
+## Covered
+- Q10-24 -> T26-3 (same lines. T26-3 already names the case that made the finder unsure, a name of one's own, as the loss)
+- Q13-25 -> R1-T26-1 (stays; `cf` 1.4.0 writes `.wrangler/tmp/startup-profile-…` after a deploy refused for a slow start)
+- Y38-4 -> T26-3 (same lines and the same step first)
+
+Q13-9 is also T26-3, apart from the place below. The places the script marked as outside, `test/cloudflare-config.test.ts:64-79`, are the test at `:64-70` and the two stubs at `:73-74`, both in T26-3. The rest of the live demo test (`:71-72`, `:75-77`) stays.
+
+## Changes to known entries
+### CHANGE T26-3
+- From: Q13-9
+- Add places: `CHANGELOG.md:7` (`### Before you update`, third sentence): cut "; when yours have other names, give them on each deploy, or the Worker starts with an empty library ([how](docs/guides/self-hosting.md#update-an-instance-on-cloudflare))". Keep "A deploy now finds the database and the bucket by the name of the Worker". Nothing to do here when T08-7 has already deleted the list `CHANGELOG.md:5-45`.
+- Correct: the newest text of T26-3 does not list this line, and earlier rounds (v1, v3, v4) called it history that stays. It is not history yet: it stands under `## Unreleased` (`CHANGELOG.md:3`), the only `##` section, and `cutChangelog` (`tools/release-changelog.ts:83-105`) turns that section into the notes of the first stable release. T01, T05-4 and T08-7 treat lines of this section the same way. Without the change the notes tell an owner to give names that the deploy no longer reads, and link to a guide paragraph that no longer explains it. The Worker would then start with an empty library.
+- Goes with: T08-7, if that goes first.
+
+## New entries
+None.
+

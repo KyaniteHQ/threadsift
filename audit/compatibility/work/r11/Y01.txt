@@ -1,0 +1,103 @@
+# Y01
+
+### Y01-1 Migration and layout check again before every Restore unit
+- Kind: removal
+- What / which older thing it serves: every unit after the `check` phase reads the newest applied migration again and can end the run with `other-release` or `other-build`. That serves only a Restore that an older build started and a newer build continues.
+- Places: `src/features/backup/core/restore-job.ts:34,45-58,91,111,117` (`Standing.migration`, `standingReads`, `standingOf`); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`); `src/features/backup/core/restore-check-unit.ts:49-69` (`held.migration`), `:102-120` (`VerifiedRelease`, `verifiedRelease`); `test/restore-object-recovery.test.ts:71-82`; `test/restore-steps.test.ts:88-107` (the "after an update" half of one test, and the whole next test); `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"), `:37` ("and the migration"); held texts `web/src/settings/restore-text.ts:132-143`; `test/restore-holding.test.ts:10-22` uses this failure as its example.
+- Proof: the zip parts of a started run are fixed, and `BACKUP_TABLES` and `EXPORT_FORMAT` are constants of the build. `d1_migrations` changes only in `applyMigrations` (`src/targets/node/database.ts:49`) and `migrate` (`src/targets/worker/migrate.ts`), which add a row only when a build with a new migration starts. So with one build the answer after `check` always equals the answer in `check`. The tests reach the branch only by inserting `9999_newer.sql` by hand.
+- Keep: the comparison in the `check` phase (`readManifest`, `tableOfOtherBuild`), which refuses an incompatible zip before anything is written; `check` must then read the migration itself. Keep reading the directory and manifest in later phases, because they need the release. After the removal `other-release` and `other-build` can only occur before a record is written, so their "held" texts are unreachable too. `failed` with `wrote = 1` needs its own check by the later step: this share did not prove whether another refusal can reach it.
+- Needs a step first: on every Instance, finish or cancel an open Restore (also a paused one, and a failed one that holds the library) before this build is installed. Never update during a Restore.
+
+### Y01-2 `line` in the cursor of the `tables` phase
+- Kind: removal
+- What / which older thing it serves: a line count that each unit saves and the next one carries on, with no reader. Dead since the first Restore (ee2b375f).
+- Places: `src/core/contract/restore-contract.ts` `CursorSchema.line` and `START_CURSOR`; `src/features/backup/core/restore-records.ts:34` (`Opened`), `:54`, `:73`, `:165`.
+- Proof: `CursorSchema` is parsed in one place, `restore-records.ts:152`. There `at.line` is used only to compute the next `line`. No message, status or query reads it; the other uses of `restores.cursor` compare the whole text, which still changes through `offset` and `file`. The `line` of `CheckCursorSchema` is another field and stays, because the check names it in refusals and counts rows with it.
+- Needs a step first: none (Zod drops the unknown key of a stored cursor)
+
+### Y01-3 Copy of the record file in the cursor, and the check against it
+- Kind: unsure
+- What / which older thing it serves: the cursor stores `table`, `start` and `size` of the open record file, and each later unit finds that file again by its position and compares all three. A mismatch needs another zip or another build's file order in the middle of a run.
+- Places: `src/features/backup/core/restore-records.ts:46-52` (the throw), `:67-71`; `src/core/contract/restore-contract.ts` `EntrySchema`.
+- Proof: before 2cb3b796 the stored entry saved looking the file up; since then the lookup runs anyway, so the copy only feeds the comparison. Parts are fixed after Start and the order comes from constants, so today's build cannot fail it. Unsure, because it can also be meant as protection against damaged storage. If it goes, `entry` still has to say whether the file at `file` is open or finished.
+- Needs a step first: finish or cancel an open Restore, because the form of the stored cursor changes
+
+### Y01-4 `null` as the newest migration
+- Kind: removal
+- What / which older thing it serves: the types, the manifest and the Restore allow a database without any applied migration. No current build can serve from one.
+- Places: `src/features/backup/core/restore-job.ts:34,54,58`; `src/features/backup/core/export-format.ts:37` (`migration: z.string().nullable()`), `:161`, `:200`; `src/features/backup/core/restore-check.ts:24,52` (`migration === null ||`); `restore-check-unit.ts:22,28,49,54,74,98`.
+- Proof: both targets apply all migrations before they serve, and the folder is never empty, so `max(name)` is a string and the manifest never holds null. A zip with null is still refused without the branch: `ReleaseSchema` with a plain string refuses it as `format` instead of `other-release`. Only the types force a check for a missing row; that can throw.
+- Needs a step first: none
+
+### Y01-5 Filter of the file sweep for names it knows
+- Kind: removal
+- What / which older thing it serves: `cleanFiles` skips every key under `items/` that is not a `post-…md` or `img-…` name. It exists so that an older release does not delete a kind of file that a newer release stores (rollback, or two builds side by side).
+- Places: `src/core/compose/file-cleanup.ts:73` (`owned`), `src/core/contract/file-keys.ts:145` (`isSweptKey`, no other caller). Related words: "a newer build" in the message of `tools/checks/lint/listed-file-deletes.ts:109`; the same message recommends `isSweptKey`, so its advice and what the rule accepts must change with the filter. The rule itself stays, because it also guards against a Restore and a late write.
+- Proof: commit eaf28d96 gives exactly this reason ("a file of any other kind that a newer release stores there was lost when an older release ran a pass"). Today's build writes only names that match: `ATTEMPT_FILES` (`src/core/jobs/job-rows.ts:35-36`) and `src/features/item/core/made-picture.ts:72`, also behind a temporary prefix; restored files go to `objects/`. So the filter is always true. What goes with it: a file somebody put under `items/` by hand would be swept. `protectedKeys` still keeps named files and those of a running job.
+- Needs a step first: look for other names under `items/` in each Instance's file store; without the filter the sweep deletes them
+
+### Y01-6 Default for a stored look value that is not valid
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown value in `instance_look` into the default. It serves rows with a Style that is gone (`library`, `broadsheet`, `workbench`). The file is outside this share; found by following `look-api.ts`.
+- Places: `src/core/contract/look-contract.ts`, `storedLook` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`).
+- Proof: the two writers of the table, `writeLook` and `initializedLook` (`src/features/access/core/instance-look.ts`), get values that passed `LookValuesSchema`, a strict object of the current options, and an Export does not carry the table. So an invalid value can only come from another build. Afterwards a parse that throws refuses it.
+- Needs a step first: on every Instance, delete or convert the rows of `instance_look` whose value is not a current option, or the look cannot be read
+
+### Y01-7 Roadmap text about the installed bot
+- Kind: removal
+- What / which older thing it serves: item 3 plans the end of `BOT_ADDRESSES`, `kindForBot` and the old task kinds of the skill, which exist for the installed bot.
+- Places: `roadmap.md:26-27`. The code: `src/http/app.ts:15-22`, `src/features/ai/core/bot-task-kinds.ts:25`.
+- Proof: these sentences describe support for an older bot and become wrong once it is removed. The four faults of the script in the same bullet are bugs and stay until they are fixed.
+- Needs a step first: update the owner's Bot to a script and skill that use `/api/v1` and know `tidy`
+
+## Looked old but stays
+- `web/src/look/look-api.ts:21` `initializeLook` and its route: a demo visitor can pick a look that only the browser keeps and then sign in as owner, and a new database at the same address has no look while the browser has one. Both are reachable with today's build.
+- `src/targets/node/database.ts:49-73` `applyMigrations` and `d1_migrations`: the migration runner stays by the brief.
+- `src/targets/node/database.ts:167` refusal of `get`: the Drizzle callback type offers the method; it refuses, it does not support.
+- `src/features/backup/core/export-slice.ts:55-63` `streamPosition`: `""` is the start value of a new run, and the throw refuses a stream name that does not exist.
+- `src/features/backup/core/export-slice.ts:49-53` `resumedCursor`: the column cannot hold null, so 0 with no rows means "not begun" in every slice.
+- `src/features/backup/core/library-changes.ts:43-52` key from a unique index: `item_tags` has no primary key today.
+- `src/features/backup/core/restore-source.ts:79` `listsTooManyEntries`: refuses a large zip at Start, before the start batch ends a running Export; the check phase comes too late for that.
+- `src/core/compose/file-cleanup.ts` two roots `items/` and `objects/`: fetches write the first and Restores the second, both today.
+- `src/core/compose/file-cleanup.ts:74` `finalKeyOf`: a crash during a write leaves a `.tmp-` file on the container.
+- `src/features/item/core/content-withdraw.ts:49-59` `olderThreads`: the reply path passes both values, depending on whether the Item gets a new Digest.
+- `src/features/x/core/x-check-slice.ts:10,25,39` slice `old`: posts older than a year, a split after a failed check. `startedAt > now + DAY_MS` covers a clock that was set back.
+- `src/features/x/core/x-check-slice.ts:37` `endedAt ?? 0`: the column is nullable for a running check.
+- `extension/entrypoints/popup/main.ts`: every action and state is made by today's background worker; no message tells an old Extension to update.
+- `test/x-passage-marks.test.ts:88-98` `status: "attached"`: a current column with three values.
+- `tools/screenshots/shoot.ts:112,116,68` class names: all still exist in `web/src`.
+- `roadmap.md:42` update of a Cloudflare copy to a release with a new migration: a test of the normal update path.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-job.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/PasskeyRemoval.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/use-bot-token.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-slice.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-save.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-spend.ts: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/shoot.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListBody.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/app/ModuleBoundary.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-say-once.ts: read
+- ~/.cache/threadsift-compat/src/test/x-passage-marks.test.ts: read
+- ~/.cache/threadsift-compat/src/test/guarded-delete-writes.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-object-recovery.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-api.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/bound-encryption.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/popup/main.ts: read
+- ~/.cache/threadsift-compat/src/test/lost-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-slice.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/library-changes.ts: read
+- ~/.cache/threadsift-compat/src/tools/build-icons.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-records.ts: read
+- ~/.cache/threadsift-compat/src/roadmap.md: read
+- ~/.cache/threadsift-compat/src/test/item-planner.test.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-runner.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/saved-ai-fields.ts: read
+- ~/.cache/threadsift-compat/src/test/reset-wait.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-source.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/file-cleanup.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/pasted-text-routes.ts: read
+- ~/.cache/threadsift-compat/src/test/held-timers.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/database.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/content-withdraw.ts: read

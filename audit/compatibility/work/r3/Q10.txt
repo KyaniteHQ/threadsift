@@ -1,0 +1,231 @@
+# Q10: both changelogs, and the features removed since 29 December
+
+Nothing was run. Every proof below comes from reading the code at `d87f10a4` and the commits named.
+
+### Q10-1 Migration chain 0000 to 0008
+- Kind: removal
+- What: nine migrations that first create the removed features' tables (`vault_settings`, `mirror_*`, `log_entries`, `log_start`, `proposals`, `pins`, `disagreement_pins`, `topic_pages`, `reddit_*`, `openrouter_connect_transactions`) and then drop or convert them. They serve databases of earlier builds.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/`; `test/one-digest-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`; "Migrations" in `docs/architecture/database-and-search.md`
+- Proof: an empty database needs only the final schema. `0002_one_digest.sql` converts data (for example lines 210 and 212 for reading progress) that no build of today writes. The migration runner stays.
+- Needs a step first: bring the owner's databases to 0008, then set their migration ledger to the new baseline, and make a new Export.
+
+### Q10-2 Column `items.reading_progress`
+- Kind: removal
+- What: the column of the removed reading progress, kept because the old chain could not rebuild `items`.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (`readingProgressColumn`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `docs/architecture/database-and-search.md:38`
+- Proof: no code writes it. The doc says it "stays, always null", and the test says "no code writes the column and no Export holds it".
+- Needs a step first: Q10-1, and the owner's `items` table rebuilt without the column.
+
+### Q10-3 `thread_comments_source_check` still allows `reddit`
+- Kind: removal
+- What: a CHECK branch for the comments of stored Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `docs/architecture/database-and-search.md:38`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` (`thread-tables.ts:33`) allows only that. No writer can store `reddit`.
+- Needs a step first: Q10-1.
+
+### Q10-4 The `source` copies in `threads` and `thread_comments`
+- Kind: unsure
+- What: both tables carry a `source` that has had one possible value since Reddit threads went. Around it stand a composite foreign key and the unique index `items_id_source`.
+- Places: `src/core/schema/thread-tables.ts:23,33,41,58-63`; `src/core/schema/item-tables.ts` (`items_id_source`); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:90,108`
+- Proof: the value is always `x`. It still does one thing today: the foreign key lets a thread hang only on an X Item. That guard is why this is unsure.
+- Needs a step first: Q10-1.
+
+### Q10-5 The old, looser limits for Key points
+- Kind: removal
+- What: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the limits from before "one form of Digest" (`71e9f1fc`, #1441). They let old stored Digests, old zips and callers that send the old lists through.
+- Places: `src/core/contract/digest-schema.ts:9-16,29,54` (`KeyPointsSchema`, `SuppliedDigestSchema`, `ReaderDigestSchema`); `src/features/backup/core/restore-digest-cells.ts:27,36`; `test/library.test.ts:138`
+- Proof: every published Digest passes `fittedDigest` (`src/features/digest/core/digest-publish.ts:64`), which holds to 5 points of 200 characters (`src/core/contract/digest-text.ts`, `DIGEST_KEY_POINTS_MAX`, `DIGEST_LINE_CHARACTERS_MAX`). So no Digest row written today is larger. The commit says that a caller who still sends longer lists is not refused. With the real limits in the schema, the save, the Restore and the Reader would refuse them. One part is my choice: a caller's Digest that is slightly too long is trimmed today and would then get 400.
+- Needs a step first: trim `key_points` in the owner's `digests` and `supplied_digests` (migration 0002 did not), or those Items cannot be read. Then make a new Export, and release a bot skill that states the new limits.
+
+### Q10-6 `summary` in a sent Digest is ignored in silence
+- Kind: removal
+- What: `SuppliedDigestSchema` and `SaveItemRequestSchema` are loose objects, so the removed `summary` of older scripts and of the installed bot passes.
+- Places: `src/core/contract/digest-schema.ts:27`; `src/core/contract/save-wire.ts:8`; `src/core/contract/x-intake-contract.ts:31`; `bot/skills/threadsift/SKILL.md:121`; `test/library.test.ts:138`
+- Proof: no reader of `summary` is left. The batch link and the X intake answer around the Digest are already strict objects. With `z.strictObject` the schema itself answers 400. That an unknown field is ignored is also general leniency, so the strict form goes a little further than the one field.
+- Needs a step first: a bot release whose example has no `summary`, or every save with a Digest from the installed bot fails.
+
+### Q10-7 A Tidying goes to the bot under the kind `proposals`
+- Kind: removal
+- What: `kindForBot` renames `tidy` to the kind of the removed Proposals, because the installed skill refuses an unknown kind.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: the doc gives the installed skill as the only reason.
+- Needs a step first: a bot release that knows `tidy`.
+
+### Q10-8 `BOT_ADDRESSES`
+- Kind: removal
+- What: `/api/items`, `/api/items/batch` and `/api/topics` are answered from their place under `/api/v1`, for the installed bot script.
+- Places: `src/http/app.ts:15-23,28` (`BOT_ADDRESSES`, `servedPath`); `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh:31-34,37`; `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`
+- Proof: the script's five commands are the only callers named. AGENTS.md calls it the one exception. Without it the three addresses answer 404 like any unknown one, and Hono's own `getPath` is enough on both targets.
+- Needs a step first: a bot release that calls `/api/v1`.
+
+### Q10-9 Removed kinds in the bot skill
+- Kind: removal
+- What: the skill still names the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`.
+- Places: `bot/skills/threadsift/SKILL.md:61`; the hashes in `bot/RELEASE.sha256`
+- Proof: no job kind of these names exists in `src/`. `proposals` is sent only through Q10-7.
+- Needs a step first: ships in the same bot release as Q10-7.
+
+### Q10-10 Refusals recognised by their sentence
+- Kind: removal
+- What: the bot script compares the sentence of three 403 answers, and a doc rule freezes those sentences for it. The API already sends `scope` or `code`.
+- Places: `bot/scripts/threadsift.sh:47,57-60` (`refused_with`); `docs/architecture/extension-and-threadsift-bot.md:3` ("those sentences must not change")
+- Proof: the Extension reads only `code` and `scope`, as the same doc says. The next script can do the same, and the rule then protects nobody. The third answer ("Only the agent token that Bot setup created…") carries only the sentence today (`src/features/ai/http/bot-install-routes.ts:99`), so it needs a `code` first.
+- Needs a step first: a new bot release.
+
+### Q10-11 Named import cursors
+- Kind: removal, my choice
+- What: a script can store a cursor of its own under a name. The installed bot used this before it moved to the bookmark window `x-bookmarks-marker`.
+- Places: `src/core/schema/import-tables.ts:7` (`imports`); `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts:17` (`GET /api/imports/{name}`); the `import` field in `src/core/contract/batch-wire.ts:4,33` and `src/features/paste/http/batch-routes.ts`; `src/core/contract/import-contract.ts:21-38,64,70` and `ImportNameSchema`; `src/features/backup/core/backup-tables.ts:151`; `src/features/backup/core/restore-cell-schemas.ts`; `test/batch.test.ts`, `test/restoring.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts:183`, `test/openapi.test.ts:199`
+- Proof: the bot calls only `/api/imports/x-bookmarks-marker` (`threadsift.sh:35-36`), which has its own table and route. The web app sends no `import`, and `skills/threadsift-api/SKILL.md` does not mention it. Only tests reach it. The owner loses a guarded cursor for a script of his own.
+- Needs a step first: none, if no script of the owner uses it.
+
+### Q10-12 The unguarded form of `import`
+- Kind: removal
+- What: `UnguardedImportSchema` takes a write without `previous`, or with `previous: null`, and overwrites the cursor.
+- Places: `src/core/contract/import-contract.ts:32-38`; the matching branches in `src/features/paste/core/import-cursor.ts:28-37`
+- Proof: it matters only if Q10-11 is refused. No client of the repository sends either form. The first write needs some form, so keep `previous: null` for "no cursor yet" and drop only the absent field and the overwriting. Whether the absent form came from an older client is not proven.
+- Needs a step first: none.
+
+### Q10-13 Agent tokens with unreadable scopes
+- Kind: removal
+- What: `{"kind":"unreadable"}` and its text show a token whose stored scopes this build does not know, such as one that held the removed `reddit` scope.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:13,43-54` (`scopesOf`, event `token-scopes-unreadable`); `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:6,283`
+- Proof: scopes are written only when a token is created, from values checked against `SCOPES`, and no Export holds tokens. Only a token of another build can fail the check. Parsing stays and a bad row then fails as corrupt data.
+- Needs a step first: the owner revokes each token that Settings shows as unreadable. Otherwise the token list fails.
+
+### Q10-14 The saved Grok Bot address is checked again at each use
+- Kind: removal
+- What: `connectionOf` refuses a stored address that the save already checked. It can only hit an address saved under looser rules.
+- Places: `src/features/ai/core/grok-bot-ready.ts:1,26,43-47` (`unreadyAsSave` loses its mapping); `src/core/contract/grok-bot-contract.ts:154-161` (`refused` in `GROK_BOT_UNREADY`); `src/core/contract/x-read-note.ts:19,52` (`bot-address-refused`); `src/features/x/core/x-reader.ts:43`; `src/features/ai/core/bot-task-send.ts:29`; `src/features/ai/core/grok-bot-task-test.ts`; `web/src/base/x-text.ts:30,53`
+- Proof: `GrokBotInputSchema` (`grok-bot-contract.ts:42-46`) checks with the same `allowedGrokBotUrl`, which reads nothing from the environment. The only change after the check is `grokBotAddressOf`, the same URL in normal form. The sealed key is also bound to the address (`grok-bot-settings.ts:44,119`), so a row edited by hand reads as `unreadable` first. The value `refused` in `bot-task-send.ts` goes only together with Q10-15, its other user. As a second check before a request leaves the Instance it has some worth; removing it is a small security choice.
+- Needs a step first: none when the bot works today. The note `bot-address-refused` on stored Items would need clearing, because the CHECK on `x_note` lists it.
+
+### Q10-15 AI tasks whose context another build wrote
+- Kind: removal, my choice
+- What: several branches answer a Grok Bot task whose stored context or answer no longer fits the schema. That happens only when the Instance is updated between the task and its answer.
+- Places: `src/features/ai/core/ai-task-read.ts:32-34` (`unsupported`); `src/features/ai/core/bot-task-send.ts:58,88`; `src/features/ai/core/bot-task-answering.ts:57-59` ("context: unreadable"); `src/features/ai/core/bot-task-kind.ts:19-28` (`currentOf`); `src/features/ai/core/bot-task-apply.ts:16-23` ("The Grok Bot answer no longer fits its task"); `"no-json"` in `ENDS_AN_ANSWERED_TASK` (`src/core/ai-tasks/ai-task-lifecycle.ts:63`); the null case of `botKindOf` (`src/features/ai/core/bot-task-kinds.ts:29-33`); `test/bot-task-route.test.ts:132`, which writes the removed kind `topic_proposals`
+- Proof: the same build writes the context with the schema that reads it, and checks the answer before it stores it. The commits that added the branches name no particular older build, so this is the gap of a deploy. Without them such a task throws on each try until its tries run out, and the Item shows a failed Digest. The refusal of an unfit answer from the bot itself stays.
+- Needs a step first: before an update that changes these schemas, let the open bot tasks end, or press Try again afterwards.
+
+### Q10-16 Stored Look values that no longer exist
+- Kind: removal
+- What: `storedLook` replaces a stored value it does not know with the default. Only a Style or Theme name of an older build, such as `library`, is unknown.
+- Places: `src/core/contract/look-contract.ts:55-64`; `src/features/access/core/instance-look.ts:3,12`
+- Proof: each write goes through the strict Look schema, so the table holds only current names. A plain parse is enough and would fail on an old row.
+- Needs a step first: choose each Look setting once, or delete rows with old names from `instance_look`.
+
+### Q10-17 The mark `v2` on sealed secrets
+- Kind: removal, my choice
+- What: `SEAL_TAG = "v2"` tells the present seal from the first form, whose reader went with `d912940c`.
+- Places: `src/core/kernel/sealed-secret.ts:7,40,64`
+- Proof: there is one form. Text in any other form fails to open under AES-GCM and reads as `unreadable` as now. He loses a ready place for a version should the form change again.
+- Needs a step first: save each secret again after the change, because the stored ones carry the mark.
+
+### Q10-18 Constraints hidden in custom column types
+- Kind: removal
+- What: these column types exist only to carry a named CHECK inside the type text, so that a migration could add the column with `ALTER TABLE ... ADD`. A single baseline can use ordinary columns and `check()`.
+- Places: `src/core/schema/item-tables.ts:22` (`digestMarkerColumn`); `src/core/schema/digest-tables.ts:17` (`fromCommentsColumn`, whose JSON conversion stays); `src/core/schema/job-tables.ts:30` (`attemptSuppliedColumn`); `src/core/schema/ai-settings-tables.ts:46` (`languageColumn`); `src/core/schema/export-tables.ts:20` (`copyStateColumn`). The sixth is in Q10-2.
+- Proof: D1 refuses `ADD CONSTRAINT` (`database-and-search.md`, "Migrations"), and the other tables declare the same sort of rule with `check()`. The reason is inferred from that and not stated in the code.
+- Needs a step first: Q10-1.
+
+### Q10-19 Default of `digests.from_comments`
+- Kind: removal
+- What: the default `'[]'` filled the rows that existed when the column was added.
+- Places: `src/core/schema/digest-tables.ts:36-38`
+- Proof: the only insert is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), and its rows carry the lines. The doc's own rule says to give a default only when an insert leaves the column out. Restore writes the column too. The default of `highlights.note_revision` stays, because `highlightInsert` leaves it out.
+- Needs a step first: Q10-1.
+
+### Q10-20 Default of `ai_settings_revision.language`
+- Kind: removal
+- What: the default filled the one row that existed when the language was added.
+- Places: `src/core/schema/ai-settings-tables.ts:55`
+- Proof: the code only updates this row (`src/features/ai/core/ai-settings-revision.ts:39`). The seed insert of the new baseline can name the language itself.
+- Needs a step first: Q10-1.
+
+### Q10-21 CSS class `.field-area`
+- Kind: removal
+- What: the style of a large text field that nothing draws since the Import page went (`623d12bd`, #1443).
+- Places: `web/src/frame/page-parts.css:57,70`
+- Proof: a search of the whole repository finds the class only in these two selectors.
+- Needs a step first: none.
+
+### Q10-22 Doc sentence on `itemIds`
+- Kind: removal
+- What: "It runs before the rows that its `itemIds` reads are removed." describes a parameter that went with Proposals (`f83b25e0`, #1435).
+- Places: `docs/architecture/module-rules.md:32`
+- Proof: `closeMatchingJobs` no longer has `itemIds`, and no other text or code holds the name. Check whether the order rule still holds for `itemId` before the sentence goes.
+- Needs a step first: none.
+
+### Q10-23 Doc section "Deploying beside the previous release"
+- Kind: removal
+- What: it explains how the previous Worker meets the migrated database, and then says that no migration has to avoid it.
+- Places: `docs/architecture/database-and-search.md`, the section of that name (lines 44-46)
+- Proof: nothing follows from it until v1.0.0. What fails in those minutes are writes of the old Worker. One sentence on the short downtime is enough.
+- Needs a step first: none.
+
+### Q10-24 Doc sentence on a build from before passkeys
+- Kind: removal
+- What: it tells what an older build does with passkeys after a rollback.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: no current build lacks passkeys. An older build cannot be an aim of these docs while each one is replaced.
+- Needs a step first: none.
+
+### Q10-25 Words about removed features in current docs
+- Kind: removal
+- What: small remains that explain today's rule by a gone feature.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); `GLOSSARY.md:107` (_Avoid_ "Proposals"); `GLOSSARY.md:171` (_Avoid_ "Read state")
+- Proof: Pins (#1435), Proposals (#1435) and Read state are gone. The rule on line 34 itself is current and needs another reason.
+- Needs a step first: none.
+
+### Q10-26 The guard at the head of each migration
+- Kind: removal, my choice
+- What: every data migration first refuses to run during an unfinished Restore. The rule protects a conversion from rows of an old zip.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; "Migrations" in `docs/architecture/database-and-search.md` (the four opening statements); `migrations/0008_highlight_note.sql`
+- Proof: a baseline on an empty database meets no Restore. He loses protection for later migrations: he would have to finish or cancel a Restore by hand before an update.
+- Needs a step first: Q10-1.
+
+### Q10-27 Test samples with names of removed things
+- Kind: removal
+- What: tests use names of removed features as sample text.
+- Places: `test/bot-script-contract.test.ts:140-162` (commands `pins`, `pin-send`, `pin-drop`, `pin`, `unpin`); `test/look-routes.test.ts:31-34` (Style `library`, `font`, `density`)
+- Proof: the first only feeds a parser, and any words do. The second proves that unknown names get 400, which is current, but needs no old names. Keep both tests and change the samples.
+- Needs a step first: none.
+
+### Q10-28 Update step about the 3-hour schedule
+- Kind: removal
+- What: the bot's update guide says that only a new install gets the 3-hour schedule. This speaks of bots set up before bot-v3, which had another schedule.
+- Places: `bot/update.md:12`, the last half of step 4 ("and only a new install gets the 3-hour schedule from `setup.md`")
+- Proof: `bot/CHANGELOG.md` under bot-v3 says that a new install runs the sync every 3 hours "while an installed bot keeps the schedule of its routine". The first half of the sentence, that an update never changes a schedule, is current and is enough.
+- Needs a step first: a bot release, because the file is pinned.
+
+### Q10-29 `.wrangler` ignore entries
+- Kind: unsure
+- What: `wrangler.jsonc` and Wrangler went with the move to `cf`, and the ignore entries stayed.
+- Places: `.gitignore:21`, `.dockerignore:20`
+- Proof: `cf dev` keeps its data in `.cloudflare/state` (`docs/architecture/development-environment.md:41`), which both files ignore as well. But the installed `cf` package still contains the path `.wrangler` in several files, and I did not establish whether it writes there.
+- Needs a step first: run one `cf dev` and one build in a clean copy and see whether `.wrangler` appears.
+
+## Looked old but stays
+
+- `obsidian:` in `test/hostile-text.ts` and the Export docs: a saved link can hold any scheme.
+- `.mcp.json`, `.codex/config.toml` and the MCP flag in `src/targets/node/claude-code.ts`: tools of the developers, and a switch that closes MCP for the CLI.
+- `highlights.note_revision default 0`: `highlightInsert` leaves the column out.
+- `scopes`, `code` and `too-large` refusals, and 400 for old Styles, Providers and `view=started`: plain validation.
+- `gave-up` in the failure lists: written today by Exports, fetches, X verification and Digest markers.
+- `other-release` and `other-build`: they reject a zip of another build and read nothing old.
+- `thread_comments.score`: the X likes are used to rank replies.
+- `knownLook` and `cachedValues` in `web/src/look/look-storage.ts`: browser storage is outside input.
+- `state/skill-version` in the bot script: it names the saved skill while a newer one is staged.
+- The bot's states `older`, `waits` and `refused`: the self-update between today's releases uses them.
+- `library-renamed` (`RENAMED_TALLY`): it counts the new library name that a Restore sets.
+- `blankAsUnset` in `provider-families.ts`: the web form can send an empty model or effort.
+- `cancelFailed` in `web/src/settings/restore-text.ts`: only a text key for the current state `cancel-failed`.
+
+## Covered
+
+- Read in full, without tests: the code hunks of the six removing commits `c34b3243` (#1429), `11b9f845` (#1434), `f83b25e0` (#1435), `ccddf067` (#1436), `b2670498` (#1437) and `6a584e54` (#1439). Related commits: `1a54df54`, `0bc2eac0`, `71e9f1fc`, `623d12bd`, `058f65f8`, `fc8e5564`, `ce6d2f8f`, `d912940c`.
+- Collected from them: names, columns, enum values, routes, classes, texts and helpers. Searched across the repository: MCP, Obsidian, vault and mirror, Proposals, Pins, disagreements, Topic pages, overviews, Index, Log, OpenRouter, xAI, Workers AI and API keys, Read state, reading progress, shelf, Import page, Reddit threads, Summaries, old Styles and look keys, the Grok CLI, passwords and Wrangler. What is not listed above had no remains in the product.
+- Also scanned: unused CSS classes and exports, object keys used once, and names in backticks in the docs.
+- Changelogs: `CHANGELOG.md`, every entry, with long entries cut at 420 to 900 characters; `bot/CHANGELOG.md`, every release, with long entries cut at 420 to 500 characters.
+- Partial: the test hunks of the six commits went only through the name search. The docs hunks of #1435 to #1439 were not read as diffs; the docs of today were searched instead. The web settings files that #1439 deleted were skimmed.
+- No test and no other program of the repository was run, so the effects "after removal" are read from the code.

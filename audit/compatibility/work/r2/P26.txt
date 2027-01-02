@@ -1,0 +1,134 @@
+# P26
+
+### P26-1 Patch releases refuse a changed migration
+- Kind: removal, my choice
+- What / which older thing it serves: `release.ts` compares `migrations/*.sql` with the newest stable tag of the same minor line and refuses a patch release when one changed. It serves an install of an older patch that follows the image tag `1.4`; it is a promise about future updates between builds.
+- Places: `tools/release.ts:44-68` (`patchBaseline`, `refuseMigrations`), `:34`, `:116-122`, `:184` (`fetchMissing`, `fetchTag`, the call), `:130` (the words "with no migration file changed since it"), `:164-176` (second half of `check`, which `pnpm run check:versions` runs); `tools/release-git.ts:8` (`MIGRATION_FILES`), `:83-113` (`hasCommit`, `fetchTag`, `migrationChanges`); `tools/release-versions.ts:85-88` (`beforeFirstStable`, whose other user is `tools/extension-alone.ts:20`). Doc: `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: The rule changes nothing in what a build does, because every start applies its own migrations (`src/targets/node/database.ts:49`, `src/targets/worker/migrate.ts:60`). It came with bef6b4c2 (#826). No stable tag exists (`git tag` shows only `bot-v*`), so `patchBaseline` has never returned a baseline: today it returns undefined or throws, and `check` returns at line 164 because 0.9.2 is below 1.0.0. The version-order part, "a patch needs a stable release of its minor line" (`:45-57`), is separate and can stay as a plain refusal without a baseline.
+- What he loses: the promise that a move within `1.4.x` never migrates the database, so going back one patch by image tag would no longer always be safe.
+- Needs a step first: none
+
+### P26-2 Automatic return of the live demo to the earlier Worker version
+- Kind: removal, my choice
+- What / which older thing it serves: After a failed deploy, the script puts all traffic back on the previous build. It refuses when a D1 migration is newer than that build, because an older build may not work on a newer schema.
+- Places: `tools/live-deploy.sh:19-31` (`deployments`, `single_version`, `serving_version`), `:49` (`previous`, `version`), `:55-56` and `:61-66` (`deploy_status` handling that only leads to the rollback), `:68-94` (everything after the check); `test/live-deploy.test.ts:18-32` (fake deployments) and the rollback cases from `:124`; `docs/architecture/ci-releases-and-rollback.md:54` (last clause) and `:193`.
+- Proof: Lines 68-94 act only on an earlier build. The current build's own work ends at `:61-62`, where it is deployed and answers 200. The code came with 5266bb0e (#743) and is a general mechanism, not support for one particular old version. Unlike dead code, a current failure can trigger it: a deployed Worker that does not answer `/api/session`.
+- What he loses: a broken deploy leaves the public demo down until the next good deploy or a rollback by hand. Keep the `/api/session` check and a failing exit code. Keep the database lookup (`:45-47`) too, because it stops `cf deploy` from creating an empty database (doc line 60).
+- Needs a step first: none
+
+### P26-3 The live deploy migrates D1 before the new Worker is live
+- Kind: removal, my choice
+- What / which older thing it serves: `cf d1 migrations apply` runs before `cf deploy`, although the new Worker applies its own migrations. Its documented reason is the rollback to the earlier build (P26-2).
+- Places: `tools/live-deploy.sh:54`; `test/live-deploy.test.ts:34`, `:85`, the case "publishes nothing when a migration fails" and the order check in "applies the D1 migrations first"; `test/d1-migrations.test.ts:11` ("with the command of the live deploy"); `docs/architecture/decisions-and-evidence.md:100` ("the deploy uploads after it has applied the live migrations") and `:104` (last two sentences); `docs/architecture/ci-releases-and-rollback.md:53`. The step name in `.github/workflows/gate.yml` ("Migrate the live database and deploy the live Worker") is also read by the command at `ci-releases-and-rollback.md:127`, so change both together.
+- Proof: `src/targets/worker/handlers.ts:32` calls `migrate(env.DB)` before the first request, job or tick, and an install by the Cloudflare button has no other path. `decisions-and-evidence.md:104` says the live deploy still migrates first "because its rollback must know the time of the last migration". The early step also makes the old Worker serve on the new schema until `cf deploy` finishes, which is deploy overlap.
+- What he loses: a migration that fails on the real database now stops the job before it publishes anything. Afterwards the new Worker would go live, answer an error, and fail the `/api/session` check.
+- Needs a step first: remove P26-2 in the same change, because the rollback's date check depends on this step
+
+### P26-4 Chrome sign-in with a service account key
+- Kind: removal
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store, with a stored private key, beside the short-lived token of the Google sign-in step. The docs call it "only a fallback".
+- Places: `tools/extension-store-access.ts:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24` (`chromeEmail`, `chromeKey`), `:30-32` (`ChromeSignIn` kind `key`), `:52` (`GoogleTokenSchema`), `:64-75` (the union), `:77` (second half of the message), `:177-201` (all of `chromeAuthorization` but the token line, with its `scope` argument; callers `tools/extension-store-status.ts:77` and `tools/extension-chrome-upload.ts:208`); `tools/extension-stores.ts:98-102` and `:104` (`unusedChrome`); `tools/extension-store-error.ts:61-66` (`OAuthErrorSchema`, the error form of the Google token address; check that no Chrome API answer uses it); `.github/workflows/release.yml:339` (the `vars... != ''` condition), `:357-358`; `.github/workflows/extension-stores.yml:53` (the same condition) and the two key lines of its last step; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: The key is read only when the token is absent (`z.union` takes the token first). The token is absent only when `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty: when the variable is set and the Google step fails, the job stops before the store step. Per the same doc line, the submission of 0.9.1 on 2026-12-27 used the token, so the variable is set. Both ways arrived together in 51089814 (#867), so this is a dead fallback and not support for an older build. Without the key, a missing token still stops at `storeAccess` with the missing name.
+- Needs a step first: confirm that the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set for the environment `extension-stores`; then delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`
+
+### P26-5 `.prose` and `.cm-text` in the screen measurement
+- Kind: removal
+- What / which older thing it serves: Two class names of an earlier design kit, used to recognise saved text when small touch targets are measured.
+- Places: `tools/screenshots/measure.ts:42` (`savedText`; `blockquote` stays), used at `:112`
+- Proof: `git grep` for `cm-text`, and for the word `prose` as a class, finds no other place in `web/`, `design/`, `src/` or `tools/`. The Reader's current classes are `rd-text`, `cm`, `cm-row` and so on (`web/src/reader/Comments.tsx:65`). The CSS rule `.cm-text` left with d320395e (#1160), before the measuring tool was added in 4cf0345f (#1247). The selectors match nothing, so removing them changes no result.
+- Needs a step first: none
+
+### P26-6 `ownerKey` in the info file of the screenshot server
+- Kind: removal
+- What / which older thing it serves: The server writes the sample library's owner key into its info file and the schema requires it, but nothing reads it. No link to an older version is known; it is an unused output.
+- Places: `tools/screenshots/info.ts:11`, `tools/screenshots/serve.ts:37`. `Instance.ownerKey` in `tools/sample-instance/instance.ts` stays, because `tools/ui-notes/serve.ts:26` writes it to a file for the owner.
+- Proof: `readInfo` has one caller, `tools/screenshots/shoot.ts:63`, which uses `ids`, `empty`, `base` and `cookie`. The `layout-check` skill (`.claude/skills/layout-check/SKILL.md:25-29`) signs in with the cookie or `signedInWith` and never names the key. It was added in ea72726c (#1451) with no reader. What goes is only the chance to read the key by hand from that file.
+- Needs a step first: none
+
+### P26-7 "unauthorized" and "access denied" count as "no such image"
+- Kind: unsure
+- What / which older thing it serves: `image-digest.sh` answers "no digest" when the registry refuses access, which appears to serve the time before the package `ghcr.io/kyanitehq/threadsift` existed.
+- Places: `tools/image-digest.sh:14`, the last two patterns (`requested access to the resource is denied`, `unauthorized`); callers `.github/workflows/gate.yml:286`, `:322`, `:324`
+- Proof: Added in c9c1ff2c (#290), the commit that first published the image. The package exists now, so a missing `sha-` tag should answer "manifest unknown". Not established: what ghcr.io answers today for a missing tag, and whether a fork that publishes its own first image is meant to work. Without the patterns, a refused sign-in would stop the job here instead of after a full build, at the push.
+- Needs a step first: read the registry's answer for a missing tag of the existing package
+
+## Looked old but stays
+- `tools/release.ts:81-87`, `:164`, `tools/release-versions.ts:10`, `:85` and `tools/extension-alone.ts`: rules for the time before the first stable release. They are in force now (version 0.9.2, no `v*` tag), and the owner can still submit the Extension alone. They become dead on the day v1.0.0 is out, with the input `extension_version` in `release.yml:12` and `ci-releases-and-rollback.md:157-162`.
+- `tools/extension-stores.ts:32` `OTHER_STORES`: `wxt submit` reads `CHROME_*`, `EDGE_*` and `OPERA_*` from the environment, and a real upload uses it for Firefox only.
+- `tools/extension-stores.ts:109` `CHROME_API_VERSION: "v2"`: the installed `publish-browser-extension` 6.2.0 uses Chrome's v1.1 API when it is not set.
+- `tools/extension-stores.ts` `superseded`, `storesToSubmit` and `holds`: a rerun or two release runs close together reach them.
+- `tools/release-plan.ts:64-106` ("is newer", moving tags): a rerun, or a patch of an older line, needs the comparison.
+- `tools/release-git.ts` `TAG_REF` with `^{}`: an annotated tag is valid Git input today.
+- `tools/release-publish.ts:31` `mode ?? "100644"`: every edited file exists at the base, so the default is never used, but it only satisfies the type of an array read.
+- `tools/extension-store-error.ts` `GoogleErrorSchema` and `AmoErrorSchema`: two outside services with different error forms.
+- `tools/test-scratch.ts:18-34` removal of abandoned folders: a killed test run of today's build leaves them.
+- `tools/git-hooks/install-hooks.sh:8-10` `ours`: a hook of the same build has another Nix store path after each change of its text.
+- `tools/sample-instance/saved-dates.ts`, `seed-tidying.ts` and `seed-waiting-links.ts` write the database directly: they make sample states that would take days or a real Provider, not old data.
+- `tools/screenshots/session.ts` writes the look cache and the `look-pending` entries: the current web app reads both (`web/src/look/look-storage.ts`).
+- `tools/screenshots/measure.ts:39-40` `[role='button']`, `[role='tab']`, `[role='switch']`, `[role='radio']`: no screen has these roles today and `web/src` never had them, but they are the general list of controls for a measuring tool.
+- `tools/start-check.sh`, `tools/image-build.sh` and `tools/system-css.ts`: each has a current caller for every option.
+
+## Files
+- /home/user/ts-src/tools/extension-package.ts: read
+- /home/user/ts-src/tools/extension-save-target.ts: read
+- /home/user/ts-src/tools/extension-store-access.ts: read
+- /home/user/ts-src/tools/extension-store-error.ts: read
+- /home/user/ts-src/tools/extension-store-status.ts: read
+- /home/user/ts-src/tools/extension-store-tags.ts: read
+- /home/user/ts-src/tools/extension-stores.ts: read
+- /home/user/ts-src/tools/git-hooks/install-hooks.sh: read
+- /home/user/ts-src/tools/git-hooks/pre-commit.sh: read
+- /home/user/ts-src/tools/git-hooks/pre-push.sh: read
+- /home/user/ts-src/tools/image-build.sh: read
+- /home/user/ts-src/tools/image-digest.sh: read
+- /home/user/ts-src/tools/live-deploy.sh: read
+- /home/user/ts-src/tools/readme-images/build.ts: read
+- /home/user/ts-src/tools/readme-images/capture.ts: read
+- /home/user/ts-src/tools/readme-images/frame.css: read
+- /home/user/ts-src/tools/readme-images/frame.ts: read
+- /home/user/ts-src/tools/readme-images/produce.ts: read
+- /home/user/ts-src/tools/readme-images/render.ts: read
+- /home/user/ts-src/tools/readme-images/shrink.ts: read
+- /home/user/ts-src/tools/readme-images/views.ts: read
+- /home/user/ts-src/tools/release-changelog.ts: read
+- /home/user/ts-src/tools/release-git.ts: read
+- /home/user/ts-src/tools/release-plan.ts: read
+- /home/user/ts-src/tools/release-publish.ts: read
+- /home/user/ts-src/tools/release-versions.ts: read
+- /home/user/ts-src/tools/release.ts: read
+- /home/user/ts-src/tools/remove-folder.ts: read
+- /home/user/ts-src/tools/repository.ts: read
+- /home/user/ts-src/tools/sample-instance/clock.ts: read
+- /home/user/ts-src/tools/sample-instance/fake-claude.ts: read
+- /home/user/ts-src/tools/sample-instance/hard-items.ts: read
+- /home/user/ts-src/tools/sample-instance/instance.ts: read
+- /home/user/ts-src/tools/sample-instance/library-articles.ts: read
+- /home/user/ts-src/tools/sample-instance/library-x.ts: read
+- /home/user/ts-src/tools/sample-instance/loopback.ts: read
+- /home/user/ts-src/tools/sample-instance/pictures.ts: read
+- /home/user/ts-src/tools/sample-instance/resources.ts: read
+- /home/user/ts-src/tools/sample-instance/rig.ts: read
+- /home/user/ts-src/tools/sample-instance/saved-dates.ts: read
+- /home/user/ts-src/tools/sample-instance/scratch.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-highlights.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-tidying.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-types.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-waiting-links.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-wire.ts: read
+- /home/user/ts-src/tools/sample-instance/seed.ts: read
+- /home/user/ts-src/tools/sample-instance/seeded.ts: read
+- /home/user/ts-src/tools/sample-instance/sequence.ts: read
+- /home/user/ts-src/tools/sample-instance/signed-in-page.ts: read
+- /home/user/ts-src/tools/sample-instance/stub-provider.ts: read
+- /home/user/ts-src/tools/screenshots/info.ts: read
+- /home/user/ts-src/tools/screenshots/measure.ts: read
+- /home/user/ts-src/tools/screenshots/serve.ts: read
+- /home/user/ts-src/tools/screenshots/session.ts: read
+- /home/user/ts-src/tools/screenshots/sheet.ts: read
+- /home/user/ts-src/tools/screenshots/shoot.ts: read
+- /home/user/ts-src/tools/social-preview/build.ts: read
+- /home/user/ts-src/tools/social-preview/card.css: read
+- /home/user/ts-src/tools/start-check.sh: read
+- /home/user/ts-src/tools/system-css.ts: read
+- /home/user/ts-src/tools/test-passed-per-file.ts: read
+- /home/user/ts-src/tools/test-scratch.ts: read

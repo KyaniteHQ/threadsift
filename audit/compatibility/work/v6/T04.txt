@@ -1,0 +1,681 @@
+New removals: 21, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H06-6 -> T04-8. Same expression index and generated id. The known entry tested both SQLite and local D1. No evidence of a separate remote diagnostic.
+- H09-13 -> T04-7, T04-6. The staged rows at `test/restore-lifecycle.test.ts:67-74,135-155` call the transition writers directly, never the undo shortcut. They remain valid tests of the guards. The changed transition at :159 is already listed.
+- Q10-2 -> T04-1. `tools/checks/table-owners.json:11` still names the owner of the Provider upsert. It names no trigger.
+- Q5-8 -> T04-2. The event lists at `src/features/item/core/item-revision-triggers.ts:30-31` are already included. The shared list at :24 remains in use.
+- Q5-9 -> T04-3. All four delete events and the generator are listed. The running Export condition stays for other tables.
+
+## Changes to known entries
+None. The OLD owner part of Q5-11 is in T04-4, including the Digest lookup. The UPDATE OF list is separate below.
+
+## New entries
+
+Checked at d87f10a4. History below identifies the cited lines, including refactors where blame stops there. Unless specified, no old producer was found. I tried the cuts together in a disposable copy, using non-null assertions for some indexed reads to isolate the runtime changes. Both typechecks passed with dependency verification disabled for linked modules. The first Corepack invocation attempted a registry lookup and failed at DNS. I used the installed cache offline. Tests used local scratch and loopback addresses in place of blocked interface discovery. The sandbox refused local listeners, so I also ran the affected tests with the fixture responses delivered in memory. Those runs check application behavior only. I did not run browser smoke or remote D1.
+
+### R5-T04-1 File details on failed pictures
+- Verdict: stays
+- Merged from: Q1-18
+- What it is, and which older thing it serves: the same rule in SQL and Restore requires the entire file triple exactly when stored. No separate old representation is recognized.
+- Places:
+  - `src/core/schema/media-tables.ts:37-40` (`media_stored_has_file`), `migrations/0000_library.sql:480`, `migrations/meta/0008_snapshot.json:1837-1839` — keep the constraint.
+  - `src/features/backup/core/restore-rules.ts:66-68` (`MEDIA_RULE`), `src/features/backup/core/backup-tables.ts:66-81` — keep matching validation.
+  - `test/restore-row-rules.test.ts:42-48,162-180` — keep comparing combinations against SQL.
+- Proof: SQLite accepted all six partial combinations on failed rows and none on stored rows. A modified zip can supply them today. The check goes back to 2ab51b74 (#182, 2026-11-09). There is no branch for partial data to delete. Requiring all three fields absent on failure adds a constraint.
+- What you tried to save it: normal failed downloads, empty made pictures and missing-file repairs use no file details (`src/features/item/core/article-images.ts:24-31,118`, `made-picture.ts:70`, `item-rows.ts:41`). That does not make the existing refusal redundant. Removing it admits a stored picture without a key, which breaks file planning. R1-T04-1 still needs the failed made picture.
+- Must keep working, and how to check it: refuse incomplete stored rows and keep SQL and Restore in agreement in `test/restore-row-rules.test.ts`.
+- Step first: none
+- Goes before or with: independent of R1-T04-1. No tightening or data discard implied.
+- Rough lines that go: 0
+
+### R5-T04-2 Short file names in ownership and cleanup tests
+- Verdict: stays
+- Merged from: Q12-22
+- What it is, and which older thing it serves: naming or style only. These are opaque keys staged directly in tables.
+- Places:
+  - `test/item-reads-neighbour.test.ts:22,31,35` — keep matching media and object keys.
+  - `test/item-writers-neighbour.test.ts:33-36,97,107` — keep separate keys for the two roles.
+  - `test/item-withdraw-neighbour.test.ts:29-32,94,176` — keep distinct owners and photo references.
+  - `test/made-picture.test.ts:170,289` — keep the stored photo cases, subject to R1-T04-1 for the failed row.
+  - `test/item-file-places.test.ts:110-118` and `test/restore-file-cleanup.test.ts:16,51-60` — keep the stale and reserved objects.
+- Proof: `src/core/contract/file-keys.ts:77-79,130` already excludes these bare names from the image format. Changing the strings removes no reader, alternative format or behavior.
+- What you tried to save it: a reservation can outlive a failed Restore and still needs cleanup. The keys must stay distinguishable for the assertions. Their spelling has no bearing on the lookup.
+- Must keep working, and how to check it: the listed tests distinguish neighboring Items, later replacements and reserved objects. Keep path validation separately.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R5-T04-3 Returning the whole changed path after a match
+- Verdict: delete now
+- Merged from: Q14-24
+- What it is, and which older thing it serves: a second default for an absent key.
+- Places:
+  - `src/features/backup/core/export-format.ts:108-116` (`storedFileOf`) — return the required key capture on success. Use a typed capture or assert its presence.
+- Proof: the anchored expression requires both pass and a nonempty items path. Only `src/features/backup/core/restore-file-window.ts:27` consumes it. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: ordinary names, malformed paths and excessive passes take :114-115. No successful match skips the key.
+- Must keep working, and how to check it: check pass zero, a valid change and pass 51. Keep file-name validation. `test/restore-run.test.ts` passed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T04-4 Second directory boundary for a zip entry
+- Verdict: delete now
+- Merged from: Q14-26
+- What it is, and which older thing it serves: a missing map entry silently gets the last file's boundary.
+- Places:
+  - `src/features/backup/core/zip-directory.ts:249-260` (`limited`) — require the mapped limit at :256. Keep :252 and :258.
+- Proof: the sorted copy contains the same object references. Each is mapped to the next offset or the directory offset before the original list is visited. 5edeb461 (#998, 2026-12-10).
+- What you tried to save it: duplicate offsets or malicious names cannot change map identity. An empty directory performs no lookup.
+- Must keep working, and how to check it: reject overlaps, including the last entry crossing the directory. All four tests in `test/zip-directory.test.ts` passed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T04-5 Empty SQL for one changed column
+- Verdict: delete now
+- Merged from: Q14-28
+- What it is, and which older thing it serves: an empty replacement for a required comparison.
+- Places:
+  - `src/features/backup/core/library-change-triggers.ts:47-50` (`moved`) — use `differs.join("")` for one element or join once with OR and wrap only the multi-column expression as today.
+- Proof: :48 maps the dense column lists passed at :54-58 to strings. Length one guarantees the comparison. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: nullable values affect SQL evaluation, never the column names. A shared key is a literal singleton.
+- Must keep working, and how to check it: generated SQL must match the database. `test/library-change-triggers.test.ts` passed.
+- Step first: none
+- Goes before or with: independent of T04-2 and T04-4
+- Rough lines that go: part of 1
+
+### R5-T04-6 Job-only outcomes in the verification poll
+- Verdict: delete now
+- Merged from: Q2-9, S38-10
+- What it is, and which older thing it serves: verification still accepts an answer awaiting application or a report awaiting charging.
+- Places:
+  - `src/features/ai/core/bot-verify-wait.ts:54-74` (`verifyStage`) — reject the two impossible inputs at :66 and :69 together as inconsistent. Keep the output stage named answered, produced by applied.
+  - `src/features/ai/core/ai-task-progress.ts:13-29,67-90` — keep both intermediate states for work.
+- Proof: `src/features/ai/core/bot-verify.ts:24-34` waits on the new id from VERIFY_OWNER (`bot-task-start.ts:40-42,87-90`). The callback writes in `bot-task-rows.ts:68,76` select done or failed in one update for null job ids (`src/core/ai-tasks/ai-task-lifecycle.ts:27-30,113-127`). The answered case dates to 53b462e6 (#343, 2026-11-13). b18827cf (#1092, 2026-12-20) moved completion into the callback and added the reported case despite directly failing jobless reports.
+- What you tried to save it: a timeout racing the callback rereads the same task at :130. It cannot observe an intermediate write. The id autoincrements (`src/core/schema/ai-task-tables.ts:12`). The test waiter also selects jobless tasks (`test/grok-bot-provider-fixtures.ts:65,83`).
+- Must keep working, and how to check it: keep waiting, refused answers, timeout and terminal result parsing. `test/grok-bot-provider-verify.test.ts` passed. Keep the charge and apply cases in `test/bot-task-steps.test.ts:28-34`.
+- Step first: none. A new waiter never resumes a stored verification. No Bot change.
+- Goes before or with: independent of T29-8
+- Rough lines that go: 2 case aliases, replaced by an invariant check
+
+### R5-T04-7 Fixed columns in the Item revision trigger
+- Verdict: my choice, delete after a step
+- Merged from: Q5-11
+- What it is, and which older thing it serves: automatic coverage for a future edit to id, normalized_url, original_url, saved_at or added_by_token.
+- Places:
+  - `src/features/item/core/item-revision-triggers.ts:8,81-84,92` (`itemTriggers`) — exclude those five from shown in addition to the reading exclusions. Preserve generation here.
+  - `migrations/0000_library.sql:974` (`item_revisions_items_update`) — regenerate the UPDATE OF list in the baseline. T04-4 handles OLD in the body and child triggers.
+- Proof: the Item insert sets the addresses, time and token and ignores conflicts (`src/features/item/core/item-insert.ts:26-36`). Restore inserts rows (`src/features/backup/core/restore-rows.ts:98`). The updates in src change content, generation, topic, status or reading fields, including `src/features/item/core/publish-sequence.ts:79-80` and `item-rows.ts:11-15,38`. No FK rewrites these five. Generator from b18827cf (#1092, 2026-12-20).
+- What you tried to save it: `tools/sample-instance/saved-dates.ts:26-32` really updates saved_at. It runs during seeding, before the rig opens Items or returns the Instance (`tools/sample-instance/seed.ts:111`, `seeded.ts:25-30`). Dates and sort order are read directly, and no open reader needs that revision. Direct test writes include `test/digest-key-retry.test.ts:48`, `test/x-intake-answer.test.ts:62`, `test/made-picture.test.ts:120` and `test/record-lines.test.ts:58`. They stage data, not a product edit.
+- Must keep working, and how to check it: publication and edits still invalidate stale readers. `test/library-change-triggers.test.ts:148-160` passed with both lists shortened. Keep the separate linked trigger subject to CHANGE T11-1.
+- Step first: rebuild the trigger on each stopped Instance from the new baseline. Compare `select sql from sqlite_master where type='trigger' and name='item_revisions_items_update'` with a fresh database. No rows to convert.
+- Goes before or with: T01-1, T04-4 and T02-1. The four cited test files with direct writes all passed with the shortened list.
+- What you lose: a later URL edit or redating feature would need the column restored or a stale tab could keep its revision. Keeping automatic coverage is simpler.
+- Rough lines that go: five SQL names, no net code saving
+
+### R5-T04-8 Second throw for a non-post fixture
+- Verdict: delete now
+- Merged from: S08-10
+- What it is, and which older thing it serves: an unreachable exception after an assertion.
+- Places:
+  - `test/x-oembed-fixtures.ts:20-24` (`postOf`) — use `assert.ok(answer.kind === "post", name)` once and return answer.post.
+- Proof: the strict assertion already throws for every other kind before :22. The replacement narrows the union as well. 793c7533 (#335, 2026-11-14).
+- What you tried to save it: a changed or malformed recording still fails with its name. No recovery or second parse happens between checks.
+- Must keep working, and how to check it: preserve refusal and the typed post passed to checked at :53. Typecheck and `test/x-oembed-rules.test.ts` passed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R5-T04-9 Timeout before any fetcher is named
+- Verdict: delete now
+- Merged from: S13-7
+- What it is, and which older thing it serves: a pre-claim timeout and its module-free log.
+- Places:
+  - `src/features/fetch/core/plugin-fetch.ts:133` (`pluginPage`) — delete the early return.
+  - `src/features/fetch/core/plugin-fetch.ts:33-38` (`failed`) — require a string and always log module and stage.
+- Proof: `src/features/fetch/core/fetch-job.ts:26-28` creates the timer after awaiting the capture. The only production path to pluginPage at `fetch-read.ts:15-17,44-52` reaches it synchronously with a nonempty list. No timer callback can intervene. Logging form from 8fd03132 (#1344, 2026-12-27).
+- What you tried to save it: isClaimed calls claim directly. A signal already aborted in a direct call with a fetcher stops at :81, then :53. A timeout during matches or fetch still races the promise at :96.
+- Must keep working, and how to check it: direct probes returned timeout both for pre-abort and a never-resolving fetch. The two plug-in cases in `test/fetch-read.test.ts:235,271` passed without their unused server. All 11 passed with in-memory fixture responses.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 5
+
+### R5-T04-10 Missing manifest table treated as empty
+- Verdict: delete now
+- Merged from: S17-2
+- What it is, and which older thing it serves: the fixture reader substitutes an empty file list for an absent table.
+- Places:
+  - `test/zip-fixtures.ts:167-172` (`recordLines`) — require the table entry and flatMap its files.
+- Proof: `src/features/backup/core/export-format.ts:185-201` emits every registered table, even with zero files. The only requests are for items, notes and highlights (`test/restore-run.test.ts:93`, `test/restore-changes.test.ts:36-37`, `test/missing-text-fixtures.ts:30`), registered at `src/features/backup/core/backup-tables.ts:28,106,126`. a155b0fb (#784, 2026-11-25).
+- What you tried to save it: the callers read actual Exports before damaging their copies. An empty table already has files equal to an empty array. A missing table means broken setup.
+- Must keep working, and how to check it: retain the required files array at :27 and malformed-zip refusal in production. `test/restore-run.test.ts` and `test/restore-rows.test.ts` passed.
+- Step first: none
+- Goes before or with: R5-T04-13 can use this stronger fixture assumption
+- Rough lines that go: part of 1
+
+### R5-T04-11 Retrying a failed X check with missing fields
+- Verdict: delete now
+- Merged from: S21-4
+- What it is, and which older thing it serves: treating a missing failure reason as a repeat of the same slice and a missing end time as epoch zero.
+- Places:
+  - `src/features/x/core/x-check-slice.ts:17-22` (`scopeAfter`) — use the failed row's reason directly in the set test.
+  - `src/features/x/core/x-check-slice.ts:37` (`due`) — use the failed row's end time. Narrow both fields for failed rows or signal a violated invariant.
+- Proof: `migrations/0000_library.sql:896-897` requires both fields. SQLite rejected each missing field separately and accepted the complete control. `src/features/x/core/x-check-state.ts:84-105,235-239` writes both. Lines from 337c131f (#963, 2026-12-06) and 15868267 (#1384, 2026-12-28).
+- What you tried to save it: `src/features/x/core/x-check.ts:27-29` and `x-check-batch.ts:71` use a snapshot. A second isolate cannot partially rewrite that snapshot. Null is legitimate for claimed or running rows, outside these branches.
+- Must keep working, and how to check it: keep hourly retry, split all into old on job-failed or timed-out, then recent after successful old. `test/clock-set-back.test.ts` passed. Check the split with a failed schedule row.
+- Step first: none under current constraints. Baseline sanity check — `select id from x_checks where state='failed' and (ended_at is null or reason is null)` should return no rows. Investigate any violation before conversion.
+- Goes before or with: independent of R4-T10-1
+- Rough lines that go: 1 and part of another
+
+### R5-T04-12 Empty id list in the Restore smoke test
+- Verdict: delete now
+- Merged from: S22-9
+- What it is, and which older thing it serves: fabricated first and last ids if no Item was saved.
+- Places:
+  - `smoke/restore-flow.ts:75-76` (`exportDeleteRestore`) — require both endpoints before reading them.
+- Proof: :17-25 and :69-74 append one id per successful save. PAGE_SIZE 50 and 8 MiB slices (`src/core/contract/paging.ts:3`, `src/core/contract/export-contract.ts:18`) yield 50 + ceil(8388608 / 900000) + 1 = 61. 344f84bf (#1161, 2026-12-24).
+- What you tried to save it: a failed request rejects the reduction. Paging the library later cannot empty this local array.
+- Must keep working, and how to check it: typecheck passed. The browser smoke should still compare both ends across deletion and Restore and check the full count at :86.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 2
+
+### R5-T04-13 Invented Item template for long keys
+- Verdict: delete now
+- Merged from: S22-11
+- What it is, and which older thing it serves: parsing an empty object when the first Item is absent.
+- Places:
+  - `test/missing-text-fixtures.ts:29-32` (`withLongKeyItems`) — assert a first line exists and parse that line.
+- Proof: `test/restore-rows.test.ts:31-38,111` exports three inline Items and one file-backed Item plus further saves. The helper first restores a copy without the text file and checks the Item at `test/missing-text-fixtures.ts:110-116`. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: a missing file is intentional. It does not erase the base record in the original entries. An empty object would omit required cells from every clone.
+- Must keep working, and how to check it: preserve long keys and bounded repairs. `test/restore-rows.test.ts` passed.
+- Step first: none
+- Goes before or with: independent of R5-T04-10
+- Rough lines that go: part of 1
+
+### R5-T04-14 Empty name in the trigger inventory
+- Verdict: delete now
+- Merged from: S23-11
+- What it is, and which older thing it serves: an empty default for a required capture.
+- Places:
+  - `test/library-change-triggers.test.ts:39` (`tablesWritten`) — take capture 1 as required.
+- Proof: TRIGGER_WRITE at :15-16 ends every alternative with the same mandatory word capture. 58525a68 (#1376, 2026-12-28).
+- What you tried to save it: optional quoting, schema and conflict clauses cannot bypass the capture. Unsupported statements give no match.
+- Must keep working, and how to check it: keep the table inventory comparison. All four tests in that file passed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T04-15 Planning an Item outside the chosen ids
+- Verdict: delete now
+- Merged from: S25-6
+- What it is, and which older thing it serves: an individual database read for an id absent from the grouping map.
+- Places:
+  - `src/features/item-note/core/plan-source.ts:165-167` (`itemPlanner`) — require the group and keep planAlone only for an id already asked for.
+- Proof: :133-149 assigns every sized id to a group. :159-160 and :192-200 use those same rows for the map and returned ids. `src/features/backup/core/export-items.ts:236-237,280-290` and `export-change-files.ts:78,113-119` traverse those lists. 9ff7d4cb (#1248, 2026-12-25).
+- What you tried to save it: resume selects a fresh list. A concurrent delete removes the plan at :176, never the group. Direct users `test/noted-library.ts:145-155` and `test/item-planner.test.ts:26-30,50-54` include all requested ids, even the deleted one.
+- Must keep working, and how to check it: retry must reread the Item, and a missing plan must still return null. All three planner tests and `test/export-changes.test.ts` passed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T04-16 Second byte unit
+- Verdict: delete now
+- Merged from: S34-5
+- What it is, and which older thing it serves: substituting B for a nonexistent unit.
+- Places:
+  - `web/src/settings/export-text.ts:83,93-100` (`scaled`) — remove the default at :96. Keep B in the tuple.
+- Proof: byteLabel starts at zero and the only recursion increments by one below the last index. 7df6c9aa (#397, 2026-11-15).
+- What you tried to save it: rounding changes the value, never the bound. Huge numbers stop at TB.
+- Must keep working, and how to check it: direct checks with 0, 1024 and 1e30 returned units B, kB and TB.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T04-17 Stop or remove without an Export
+- Verdict: delete now
+- Merged from: S34-6
+- What it is, and which older thing it serves: reporting a refresh as the result of a removal with no id.
+- Places:
+  - `web/src/settings/use-backup.ts:99-105,119,133-142` (`removalTask`) — remove the refresh-only branch. Require the number when executing the task, not when constructing it. Keep hooks unconditional.
+- Proof: only none supplies null. `web/src/settings/ExportForm.tsx:147-154,171-178` wires these handlers only for running, failed or ready. `web/src/kit/use-settings-action.ts:102-115` captures the task of that render. a18fc5a9 (#1326, 2026-12-27).
+- What you tried to save it: another tab removing the Export cannot change a captured id. The request can still fail and needs the lost-answer read at :110-112. The direct hook test removes only after a nonempty view (`test/lost-answers.test.ts:42-51`).
+- Must keep working, and how to check it: the empty view must render without throwing. Start, remove and reconcile lost responses. All four lost-answer tests passed.
+- Step first: none
+- Goes before or with: independent of R5-T04-18
+- Rough lines that go: 2
+
+### R5-T04-18 Recognizing the same running Export after Start
+- Verdict: delete now
+- Merged from: S34-7
+- What it is, and which older thing it serves: a running status bypasses the new-id check.
+- Places:
+  - `web/src/settings/use-backup.ts:81-86` (`startTask`) — keep only `now.state !== "none" && now.id !== id`.
+- Proof: Start is available from none or failed (`web/src/settings/ExportForm.tsx:151,160-167`). The server reads actual run state (`src/features/backup/core/export-run.ts:52-78`). Only insertion starts a run (`src/core/export-runs/export-state.ts:45-67`) with an autoincrement id (`src/core/schema/export-tables.ts:28`). 5f5d1273 (#1327, 2026-12-27).
+- What you tried to save it: a failed run cannot restart in place. A start in another tab gives a different id, even if it already completed before refresh. No restoration of Export ids occurs.
+- Must keep working, and how to check it: `test/lost-answers.test.ts:37-66` passed. A failed read or unchanged failed id must still leave the action unconfirmed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T04-19 Empty address in a group save
+- Verdict: delete now
+- Merged from: S35-10
+- What it is, and which older thing it serves: looking up an empty string if a result has no corresponding address.
+- Places:
+  - `src/features/item/core/pasted-item.ts:57-64,80-83` (`queuedGroup`) — use the corresponding normalized URL directly, or carry it alongside the change result.
+- Proof: both maps traverse the same group synchronously. `src/core/library-hold/change.ts:60-67` returns one result per change in order. `src/features/access/core/agent-token-budget.ts:114-121` preserves the reader. 6cf88764 (#1308, 2026-12-26).
+- What you tried to save it: concurrent deletion, duplicates and a budget refusal can affect the rows or abort a batch. None appends a result to the local array. An empty group performs no lookup.
+- Must keep working, and how to check it: keep missing-row refusal at `src/features/paste/core/item-queue.ts:30-35`. All seven cases in `test/batch-new-links.test.ts`, including mixed and racing saves at :117-188, passed with in-memory fixture responses.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T04-20 Immediate retry during a Restore hold
+- Verdict: delete now
+- Merged from: S36-9
+- What it is, and which older thing it serves: a zero wait when the first retry interval is absent.
+- Places:
+  - `src/core/jobs/job-engine.ts:138-143` — use RETRY_DELAYS_MS[0] from `src/core/contract/job-contract.ts:52` directly, adding its import. Leave attempts unchanged.
+  - `src/core/jobs/job-retry.ts:9-15` — keep the optional result for variable indices.
+- Proof: the tuple begins with 30000 and has two entries. Only the hold branch uses the constant zero index. 04df7db1 (#842, 2026-11-28).
+- What you tried to save it: a late or exhausted attempt can exceed the tuple at `job-engine.ts:153-155`. That lookup is separate. Neither an old job nor clock skew changes the constant index.
+- Must keep working, and how to check it: a hold waits 30 seconds without spending an attempt. Check ordinary retry and exhaustion separately. `test/job-queue-calls.test.ts` passed with the default removed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T04-21 Discarding incomplete pictures after a complete selection
+- Verdict: delete now
+- Merged from: S37-13
+- What it is, and which older thing it serves: filtering out nulls already ruled out by the query or stored-picture constraint.
+- Places:
+  - `src/features/item/core/media-reads.ts:19-23,29-31,39-44` (`sizedImageRows`, `sizedImagesOf`) — project key and dimensions as non-null for this selection and map directly. Keep both dimension predicates.
+  - `src/features/item/core/media-reads.ts:49-56` (`storedFilesOfItems`) — remove the file-key predicate only. Project key and size as required. Keep location nullable.
+  - `src/features/item-note/core/item-files.ts:38-40,110-112` (`PlannedRead`, `itemFilePlan`) — use the StoredFile shape and remove the null key and size alternatives. Leave the separate name check to T10-1 and keep ownership refusal.
+- Proof: `src/features/item/core/detail-reads.ts:33` feeds `item-detail.ts:69` directly. The sole plan input comes from `src/features/item-note/core/plan-source.ts:75,85-95,110`. SQL and Restore require the entire triple on stored rows (`migrations/0000_library.sql:480`, `src/features/backup/core/restore-rules.ts:66-68`). SQLite rejected all incomplete stored combinations. Lines from ed08444d (#632, 2026-11-20), d3399189 (#1175, 2026-12-25) and 11b9f845 (#1434, 2026-12-29).
+- What you tried to save it: imageSize can fail (`src/features/item/core/article-images.ts:120-126`), hence the SQL dimension filters. Failed rows can lack keys but neither query selects them. A concurrent file deletion changes availability, never values in returned rows.
+- Must keep working, and how to check it: retain missing-file handling, nullable dimensions on disk and untrusted key checks. `test/item-files.test.ts` and `test/restore-row-rules.test.ts` passed with the narrowed planner input.
+- Step first: none with current CHECK. Verify any converted library with `select id from media where outcome='stored' and (file_key is null or content_type is null or size is null)`. Resolve any violations from original files before accepting conversion.
+- Goes before or with: coordinate the same expression with T10-1. Independent of R1-T04-1.
+- Rough lines that go: about 4 and parts of 2
+
+### R5-T04-22 Missing classification for an image
+- Verdict: delete now
+- Merged from: S37-15
+- What it is, and which older thing it serves: skipping a rewrite for an image with no corresponding classification.
+- Places:
+  - `src/features/item/core/article-images.ts:259-260,280-286` (`prepareMedia`) — call replacementOf for each image with its required classification. Keep the check of the returned text.
+- Proof: classify at :87-103 always returns an object. The map runs before any await. The two paths in `src/features/item/core/store-media.ts:60-80,110-114` use local parsed arrays, including `src/core/kernel/article.ts:86`. eb193955 (#629, 2026-11-20).
+- What you tried to save it: deduplication and the cap at :263-266 affect candidates only. A timeout loses a stored result, never the classification. No intervening writer adds images.
+- Must keep working, and how to check it: preserve leave, alt, embed, inline and unsaved behavior at :232-250. `test/fetch-image-waits.test.ts` passed.
+- Step first: none
+- Goes before or with: independent of the failed-row change in R1-T04-1
+- Rough lines that go: 1
+
+### R5-T04-23 Second default for the last change
+- Verdict: delete now
+- Merged from: S38-18
+- What it is, and which older thing it serves: a missing aggregate row or null value treated as no new changes.
+- Places:
+  - `src/features/backup/core/export-changes.ts:32-38` (`lastChange`) — require the single row and return its last value. Keep SQL coalesce.
+- Proof: the ungrouped aggregate always has one row. The numeric floor at :76-79 covers the empty set. In SQLite with floor 5 the query returned exactly (5) with no qualifying row and (8) after inserting 8. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: concurrent cleanup can leave an empty set, already covered by SQL. A rejected query throws before the return. A missing result should never certify a quiet library.
+- Must keep working, and how to check it: preserve the quiet check, new pass and pass cap. All four tests in `test/export-changes.test.ts` passed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+New removals: 23, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- S41-4 -> T04-2. Changing PARTS at `src/features/item/core/item-revision-triggers.ts:30` already excludes update from the events mapped at :73.
+- S41-5 -> T04-2. The same applies to related_items at :31. The generic mapper stays.
+- S53-8 -> T04-3. It already excludes the jobs delete trigger in the generator and all three SQL definitions. Keep the foreign keys at `migrations/0002_one_digest.sql:28-30` and the insert and state-change source at `src/features/backup/core/library-changes.ts:106-114`.
+
+## Changes to known entries
+None.
+
+## New entries
+
+Checked d87f10a4 in a disposable copy. Unless an older use is identified, the entries concern unreachable alternatives. “Require” means narrow by construction or fail explicitly on an invariant violation. Keep strict indexed access and the assertion lint rules (`tsconfig.json:12`, `oxlint.config.ts:87-88`). Line estimates count affected lines before any narrowing code.
+
+I replaced the suspect defaults with required values or direct reads and tried the signature, fixture and backup changes together. Both projects passed `pnpm --config.verifyDepsBeforeRun=false run typecheck` with linked dependencies. The write checker passed. These test files passed individually, including reruns of both write checks after a child-process restriction and a short local timeout.
+
+`test/waiting-links.test.ts`, `test/served-reads.test.ts`, `test/exported-tables.test.ts`, `test/restore-altered-zip.test.ts`, `test/restore-row-rules.test.ts`, `test/record-lines.test.ts`, `test/export-changes.test.ts`, `test/export-slices.test.ts`, `test/restore-highlights.test.ts`, `test/restore-cancel-traces.test.ts`, `test/restore-upload.test.ts`, `test/zip-directory.test.ts`, `test/clock-set-back.test.ts`, `test/search.test.ts`, `test/highlight-note-box.test.ts`, `test/highlight-anchor.test.ts`, `test/cli-sign-in.test.ts`, `test/check-writes.test.ts`, `test/check-writes-guards.test.ts`.
+
+The sandbox blocked interface enumeration and sockets. In the trial copy the additional host interface list was empty and the outsideServer fixture called its handler in process. No live services, browser or deployed Worker were tested. I checked the installed Drizzle D1 adapter (`node_modules/drizzle-orm/d1/session.js:35-52`) and the container adapter (`src/targets/node/database.ts:119-133`). Both map a successful batch in order. A query returning no rows still occupies its slot. Local SQLite probes confirmed null keys do not join and empty aggregates return one row. Direct checks passed for the X retry threshold and split cases, and overlapping Highlight spans produced three runs with both ids in the middle.
+
+### R5-T04-101 Image keys in the Export change log
+- Verdict: delete now
+- Merged from: S38-19
+- What it is, and which older thing it serves: A null key silently drops a matched image.
+- Places:
+  - `src/features/backup/core/export-change-files.ts:36-49` (`loggedImages`): Type the selected key as non-null for this join and map each pair directly.
+- Proof: SQL equality at :38 cannot match NULL on either side. Grouping by that same key preserves it. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: Failed pictures can genuinely lack a key but never enter this result. A later deletion cannot mutate the rows already selected.
+- Must keep working, and how to check it: Keep nullable media storage and the absent-log case at :53. Check links to images in earlier passes in export-changes.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T04-102 Zero bytes invented by the checksum calculation
+- Verdict: delete now
+- Merged from: S38-22, U3-12
+- What it is, and which older thing it serves: Four missing-index defaults in CRC32.
+- Places:
+  - `src/features/backup/core/crc32.ts:24-26` (`lanedTable`): Require both entries instead of substituting zero.
+  - `src/features/backup/core/crc32.ts:34` (`lane`): Read the bounded table slot without a numeric default.
+  - `src/features/backup/core/crc32.ts:57` (`crc32`): Read the tail byte with the existing DataView’s getUint8(at).
+- Proof: The table has 2,048 cells. The loop starts at 256 and reads 256 back. The first table has 256 cells and both byte indexes are masked. Calls at :46-53 and :57 use lanes 0–7. 30ac1ee7 (#1310, 2026-12-26).
+- What you tried to save it: A short or offset view still bounds the synchronous tail by its own length. An empty view performs no read. A corrupt checksum affects values, never indexes.
+- Must keep working, and how to check it: Keep previous = 0 and incremental checks. Compare whole and split inputs against zlib in test/record-lines.test.ts:73-74.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 4
+
+### R5-T04-103 A second missing-image decision
+- Verdict: delete now
+- Merged from: S39-10
+- What it is, and which older thing it serves: The success path silently filters missing files after already detecting them.
+- Places:
+  - `src/features/backup/core/export-items.ts:56-63` (`readEach`): Walk the resolved list once, returning the first missing key or accumulating non-null ZipFiles in order.
+- Proof: Promise.all creates private result objects at :49-55. The find has inspected every object on success before flatMap repeats its predicate. 9ff7d4cb (#1248, 2026-12-25).
+- What you tried to save it: Concurrent removal can make the original read fail. No await or writer changes the resolved array between the two checks.
+- Must keep working, and how to check it: Keep the reread and final error at :161-166. Check export-slices with empty and partial batches.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T04-104 Previous cursor for an empty Highlight group
+- Verdict: delete now
+- Merged from: S39-20
+- What it is, and which older thing it serves: The anchor loop carries a cursor it can never return.
+- Places:
+  - `src/features/backup/core/restore-highlights.ts:44-55` (`anchored`): Drop after and its seed. Track the number processed.
+  - `src/features/backup/core/restore-highlights.ts:67-72` (`anchored`): Return the id at the last processed position, requiring that owner.
+  - `src/features/backup/core/restore-highlights.ts:87` (`highlightsUnit`): Drop the third argument.
+- Proof: The only call follows the empty-page exit at :83. Each slice starts inside the ordered result and takes up to eight owners (src/core/contract/restore-contract.ts:81). Seed 66095817 (#459, 2026-11-16), grouped fallback 302f2835 (#1251, 2026-12-25).
+- What you tried to save it: A short final group still has a last row. The byte limit is checked after processing. A stale snapshot restarts the unit at :94.
+- Must keep working, and how to check it: Keep the query cursor at :80-81 and stop at the byte limit. Check test/restore-highlights.test.ts:36 across pages.
+- Step first: none
+- Goes before or with: R3-T06-3 keeps the anchoring phase.
+- Rough lines that go: 2
+
+### R5-T04-105 A known Restore vanishing during Start
+- Verdict: delete now
+- Merged from: S40-7
+- What it is, and which older thing it serves: Two later lookups repeat the initial missing-run response.
+- Places:
+  - `src/features/backup/core/restore-start.ts:50-54` (`refusedWhileUploading`): Require the reread before testing state.
+  - `src/features/backup/core/restore-start.ts:78-82` (`startRestore`): Require the reread before checking state and partManifest.
+- Proof: The same id was found at :59-61. restore-state.ts:51-52 reads by id. restore-lifecycle.ts:61-65,90-100,110-122 updates or inserts. A repository search for delete(restoreRuns) and DELETE FROM restores found only hand-staged test deletions. 9b0b8b6e (#667, 2026-11-20) and 47cd2d3c (#1127, 2026-12-22).
+- What you tried to save it: Cancel and abandonment change state. Undo deletes only library tables. Neither a competing Start nor a replacement part removes the run. Fail explicitly if the database violates this invariant.
+- Must keep working, and how to check it: Keep the first 404, Resume’s independent lookup, and race-specific refusals. Check restore-upload and competing Start requests.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T04-106 Missing tables and missing results in Restore undo
+- Verdict: delete now
+- Merged from: S40-11, U3-38
+- What it is, and which older thing it serves: Undo can silently skip a registered table or report completion for an absent plan.
+- Places:
+  - `src/features/backup/core/restore-registry.ts:162` (`ordered`): Require the parents array for visited names.
+  - `src/features/backup/core/restore-undo.ts:15-26` (`DEPENDENTS and UNDO_TABLES`): Resolve each ordered name to a required spec once. Flatten rebuiltInto and append the reversed specs.
+  - `src/features/backup/core/restore-undo.ts:29-40` (`nextTable`): Require a first query and a result array per query. Retain the final null when all arrays are empty.
+- Proof: restore-registry.ts:140-152,163-194 builds arrays for every key of the nonempty backup-tables.ts:27-171 and visits only own keys. Batch results follow query order. Origins ee2b375f (#428, 2026-11-15), b0980376 (#646, 2026-11-20), b3a62fcb (#1416, 2026-12-29), d33f7b97 (#1448, 2026-12-30).
+- What you tried to save it: An empty table produces an empty array in its own slot. Database errors must fail undo. Uploaded names can be unknown, so keep tableSpec nullable for manifest and record validation.
+- Must keep working, and how to check it: Check restore-cancel-traces through dependent deletion, empty tables and file cleanup. Keep the end condition at :70.
+- Step first: none
+- Goes before or with: Independent of T04-7’s safeguard for old unwritten jobs.
+- Rough lines that go: 7
+
+### R5-T04-107 ZIP directory defaults after validation
+- Verdict: delete now
+- Merged from: S40-15
+- What it is, and which older thing it serves: Missing path segments, roots and entry boundaries receive dummy values.
+- Places:
+  - `src/features/backup/core/zip-directory.ts:237-246` (`sameRoot`): Require the first segment for slash-containing names and the single root. Keep the empty marker for a name without a slash.
+  - `src/features/backup/core/zip-directory.ts:256` (`limited`): Require the mapped limit.
+- Proof: checkedName at :94-104 runs at :202. Even stripping a trailing slash leaves a segment on every accepted name. The caller at :294 handles zero entries. Sorting at :250-253 keeps object identity. ee2b375f (#428, 2026-11-15) and 5edeb461 (#998, 2026-12-10).
+- What you tried to save it: An attacker controls names and offsets but cannot replace the map keys. A last entry really needs directoryOffset at :252. A rootless file still triggers :242.
+- Must keep working, and how to check it: Keep unsafe-name, duplicate, overlap and mixed-root refusals. Check zip-directory with folders and empty archives.
+- Step first: none
+- Goes before or with: Coordinate the path code with R1-T10-3.
+- Rough lines that go: 3
+
+### R5-T04-108 Null check in the clock rollback test
+- Verdict: stays
+- Merged from: S46-6
+- What it is, and which older thing it serves: A redundant assertion about the selected row. Test tidying only.
+- Places:
+  - `test/clock-set-back.test.ts:99-105` (`row assertion`): Keep the presence assertion as written.
+- Proof: src/features/x/core/x-check-state.ts:53-58 returns the first object or undefined. The second conjunct is redundant but supplies no alternate value or behavior. 15868267 (#1384, 2026-12-28).
+- What you tried to save it: Removing just the null comparison works. It changes only how the test states its precondition. Removing the assertion altogether loses the explicit failure when no seeded row is returned.
+- Must keep working, and how to check it: Keep checking that both manual and scheduled runs end after clock rollback in clock-set-back.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T04-109 Missing exported cells accepted as SQL null
+- Verdict: delete now
+- Merged from: S47-3
+- What it is, and which older thing it serves: A comparison accepts a missing required field when the stored value is null.
+- Places:
+  - `test/exported-rows.ts:68` (`differencesIn`): Compare line[column] directly after skipping leftOut.
+- Proof: src/features/backup/core/export-pages.ts:161,191,245 selects declared fields for full and changed rows. export-record-line.ts:51-55 omits nulls only for optional extras (backup-item-table.ts:32). 7a3cc556 (#1397, 2026-12-28).
+- What you tried to save it: Deletion arrays are handled separately at test/exported-rows.ts:36-37. Required nullable cells must be present. The extra presence check at test/exported-tables.test.ts:113-118 does not run in test/restore-altered-zip.test.ts:80-86.
+- Must keep working, and how to check it: Keep both callers. Omitting a nullable required cell must produce a difference. Explicit null and leftOut still pass.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T04-110 Invented values for unknown GET parameters
+- Verdict: my choice, delete now
+- Merged from: S48-2
+- What it is, and which older thing it serves: The route fixture guesses samples for future parameters.
+- Places:
+  - `test/served-reads.ts:16` (`ParameterSchema`): Remove type from the parsed fields.
+  - `test/served-reads.ts:86-94` (`valuesOf`): Drop type and the integer/string guesses. Require a seed after q and enum handling.
+  - `test/served-reads.ts:104` (`servedReads`): Require a seed for each path variable.
+- Proof: The served document uses id and name in paths. Queries use q, seeded topic/tag/url, source/view/sort enums and the excluded cursor (src/http/route-input.ts:52-87). All GETs ran with missing seeds made fatal. a9df2f67 (#1402, 2026-12-28).
+- What you tried to save it: DELETE’s Export id is outside this traversal. Unknown future fields should surface in the fixture instead of silently getting 1 or a.
+- Must keep working, and how to check it: Run served-reads over the actual served document, retaining every enum sample.
+- Step first: none
+- Goes before or with: R3-T02-1 separately removes reading and without.
+- What you lose: A later GET with a plain parameter needs an explicit sample even if the old guess would have worked.
+- Rough lines that go: 3
+
+### R5-T04-111 A parameter lost after binding
+- Verdict: delete now
+- Merged from: S51-2
+- What it is, and which older thing it serves: The write checker returns no inputs or no binding for a parameter it has already resolved.
+- Places:
+  - `tools/checks/writes/source-model.ts:505-511` (`givenTo`): Require the matched position and pattern.
+  - `tools/checks/writes/tested-findings.ts:877-881` (`boundByCallers`): Use that same invariant instead of returning null for no pattern.
+- Proof: Only source-model.ts:301-305 creates parameter bindings, with the same namesBound predicate. Callers at :559, source-writes.ts:1065,1081 and tested-findings.ts:863 pass that pair intact. 4f09c6d6 (#1391) and 36a07dc2 (#1398), 2026-12-28.
+- What you tried to save it: Defaults and destructuring preserve the index through parametersBound at tested-findings.ts:87-91. Missing call arguments are real at source-model.ts:517 and tested-findings.ts:897-898.
+- Must keep working, and how to check it: Keep omitted arguments distinct from broken bindings. Run check:writes and both check-writes test files.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T04-112 Blank member after a successful lookup
+- Verdict: delete now
+- Merged from: S51-8
+- What it is, and which older thing it serves: Source tracing substitutes an empty property name.
+- Places:
+  - `tools/checks/writes/source-model.ts:564-566` (`sourcesOf`): Capture memberName once and pass the narrowed name into propertyAt.
+- Proof: memberName at :87-90 only reads the node. The same node already passed the non-null check. 4f09c6d6 (#1391, 2026-12-28).
+- What you tried to save it: Recursion records seen nodes without rewriting the member. Computed keys fail the first test and missing properties still need the outer empty list.
+- Must keep working, and how to check it: Check named and unresolved members with check:writes and check-writes-guards.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T04-113 Empty table name and empty move set in write diagnostics
+- Verdict: delete now
+- Merged from: S51-13
+- What it is, and which older thing it serves: Two fallback cases in the tested-column analysis contradict its filters.
+- Places:
+  - `tools/checks/writes/tested-findings.ts:127-138` (`finding`): Narrow the table before calling unnamed and use its variable directly.
+  - `tools/checks/writes/tested-findings.ts:182-188` (`unnamed`): Pass in the known table if moving the null guard. Retain the other exclusions.
+  - `tools/checks/writes/tested-findings.ts:223-234` (`movesWith`): Drop moving.length > 0 and keep the shared-column test.
+- Proof: A null table yields no findings, so cannot reach :133. Every input to movesWith passed changes.some with the identical column predicate at :195. 36a07dc2 (#1398, 2026-12-28).
+- What you tried to save it: No intervening code removes moves. A table with no changes contributes no columns. Unknown tables still need exclusion before formatting.
+- Must keep working, and how to check it: Check diagnostics for unguarded writes and exemptions for columns that always move together with check:writes and check-writes.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T04-114 Using a whole call as the receiver of then
+- Verdict: delete now
+- Merged from: S52-17
+- What it is, and which older thing it serves: The write checker can select the call itself after already recognizing a member.
+- Places:
+  - `tools/checks/writes/write-findings.ts:955-958` (`ignoredRefusals`): Narrow the callee to MemberExpression in the guard, then unwrap its object directly.
+- Proof: tools/checks/writes/source-model.ts:87-90 returns then only for a noncomputed identifier member. 4f09c6d6 (#1391, 2026-12-28).
+- What you tried to save it: A standalone then function, computed member or other call cannot pass that filter. A callback ignoring the result still needs detection at :960-966.
+- Must keep working, and how to check it: Check ignored write results in check-writes-guards and run check:writes.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T04-115 The retry window in a Waiting link backup
+- Verdict: delete after a step
+- Merged from: S54-9
+- What it is, and which older thing it serves: Export carries the start of an automatic retry schedule that Restore deliberately disables.
+- Places:
+  - `src/features/backup/core/backup-tables.ts:166-167` (`BACKUP_TABLES.waiting_links`): Move day_started_at from columns to leftOut. Keep last_tried_at.
+  - `test/table-rows.ts:143` (`TABLE_ROWS.waiting_links`): Remove the field from the valid backup fixture, required by test/restore-row-rules.test.ts:271-278.
+- Proof: restore-rows.ts:65-77 writes null for omitted next_try_at. src/core/waiting-links/waiting-rows.ts:203-231 uses the old window only on due rows. Manual claims at :55,65 supply null and :106 starts a fresh window. 623d12bd (#1443, 2026-12-30).
+- What you tried to save it: A crashed manual attempt preserves a null schedule. The UI projection at :169-174 omits the window. Keep the live column at src/core/schema/waiting-link-tables.ts:13 and sample seeding at tools/sample-instance/seed-waiting-links.ts:22. No other literal backup field occurred in the tree.
+- Must keep working, and how to check it: Trialled test/waiting-links.test.ts:109-123 with extra database assertions. A non-null source window became null, last try survived, no automatic request followed. Leave this API expectation unchanged. Check exported-tables and restore-row-rules.
+- Step first: On each Instance finish or cancel open Restores and finish or stop Exports before switching. Check `SELECT id,state FROM restores WHERE state IN ('uploading','running','paused','cancelling','cancel-failed')` and `SELECT id,state FROM exports WHERE state IN ('running','ready') OR copy_state='open'`. Save any needed ready download before retiring it. Inventory downloaded and Daily copy ZIPs too. Inspect their manifest tables.waiting_links.columns for day_started_at. Restore any needed old snapshot with its matching build in isolation and re-export the converted library with the new build. Make and test fresh backups before relying on them. No live row conversion. export-format.ts:137-156 changes the Daily copy layout and restore-check-unit.ts:31-39 rejects the old column set.
+- Goes before or with: Do this at the single baseline T01-1 with the Export layout decision T07-1. Retain the live retry window even if work on the sweep changes separately.
+- Rough lines that go: 2
+
+### R5-T04-116 Missing spelling distance cells
+- Verdict: delete now
+- Merged from: S55-7
+- What it is, and which older thing it serves: The spelling algorithm substitutes zero for five bounded reads.
+- Places:
+  - `src/features/item/core/search-near.ts:36-40` (`errorsBetween`): Require both previous-row cells, the current left cell and the swap cell.
+  - `src/features/item/core/search-near.ts:50` (`errorsBetween`): Return the required final cell.
+- Proof: The initial and completed rows have held.length + 1 entries (:30,43-47). Each current row starts with one cell and grows once per column. 058f65f8 (#1445, 2026-12-30).
+- What you tried to save it: The swap is enabled only from row and column one in zero-based indexing. Empty inputs still have a first cell. Unicode changes array length and loop bounds together.
+- Must keep working, and how to check it: Check single edits, adjacent transpositions and two-error matches in search. Preserve Infinity when a swap is inapplicable.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 4
+
+### R5-T04-117 Absent spelling query result
+- Verdict: delete now
+- Merged from: S55-9
+- What it is, and which older thing it serves: An omitted batch slot is treated as a successful query with no candidates.
+- Places:
+  - `src/features/item/core/search-near.ts:103-109` (`repairsOf`): Require the array at each query position before calling repairs.
+- Proof: After the zero-term return, exactly one SELECT per term is batched in order. Both adapters preserve slots on success. 058f65f8 (#1445, 2026-12-30).
+- What you tried to save it: A failed statement rejects. A successful empty query returns an array. Deliberately filtered words really can lack a map entry at :123.
+- Must keep working, and how to check it: Keep the empty input and excluded-term paths. Check a multiword search with a known term, a typo and an unmatched word.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T04-118 Popup test window substitute
+- Verdict: delete now
+- Merged from: S57-6
+- What it is, and which older thing it serves: The test selects another window if its document lacks a view.
+- Places:
+  - `test/popup-page.ts:105` (`popupPage`): Require document.defaultView and assign getSelection to that view.
+- Proof: test/react-page.ts:72-80 obtains the pair from linkedom parseHTML. The installed esm/index.js:20-22 returns defaultView itself and esm/interface/document.js:78-80,113-115 caches and returns its proxy. c12384c7 (#1452, 2026-12-31).
+- What you tried to save it: A detached browser document could have no view. This fixture always uses parseHTML. The global window is a wrapper, so keep targeting the actual view.
+- Must keep working, and how to check it: Run highlight-note-box with selection changes and popup positioning.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T04-119 Using an error code as its message
+- Verdict: delete now
+- Merged from: U2-15
+- What it is, and which older thing it serves: A constructor default duplicates detail when no message is supplied.
+- Places:
+  - `src/core/contract/classified-error.ts:4` (`ClassifiedError`): Make message a required string.
+- Proof: All 51 direct constructions supply messages. The only subclasses are src/core/kernel/network.ts:81, src/features/backup/core/zip-read.ts:14 and src/features/backup/core/restore-refusal.ts:6. Both typechecks passed with the default removed. 72853412 (#899, 2026-12-01).
+- What you tried to save it: Malformed ZIPs, missing uploads and network errors all construct explicit messages. No further subclass or external constructor entry surfaced.
+- Must keep working, and how to check it: Keep all codes and messages. Check zip-directory and restore-upload refusals and typecheck all callers.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T04-120 The Grok CLI version probe’s choice of fallback
+- Verdict: delete now
+- Merged from: U2-34
+- What it is, and which older thing it serves: The CLI deadline helper still accepts arbitrary answer types and timeout values.
+- Places:
+  - `src/targets/node/cli-process.ts:279-300` (`answerWithin`): Use the SignIn type for the probe, answer, deadline promise and return. Use `"unknown"` as the fixed sign-in result on shutdown, failure and timeout.
+  - `src/targets/node/slotted-cli.ts:143` (`signIn`): Drop the third argument. Keep the SignIn definition at :21.
+  - `test/cli-sign-in.test.ts:15` (`type imports`): Include SignIn.
+  - `test/cli-sign-in.test.ts:157-161` (`answerWithin`): Use a pending Promise<SignIn> and omit the third argument.
+- Proof: 793c7533 (#335, 2026-11-14) generalized the probe. c8dedb30 (#1002, 2026-12-10) removed the Grok version call that returned null. A repository search finds just the sign-in caller and timeout test.
+- What you tried to save it: Signed-in and signed-out are real results. An aborted or failed probe must still resolve to the string `unknown`, including synchronous throws. No active caller chooses another fallback.
+- Must keep working, and how to check it: Keep failure reporting, cancellation and the 15-second deadline. Check cli-sign-in, including :162-164.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 3
+
+### R5-T04-121 Incomplete failed X checks
+- Verdict: delete now
+- Merged from: U3-3
+- What it is, and which older thing it serves: A failed check without a reason suppresses splitting and an absent end time is treated as epoch zero.
+- Places:
+  - `src/features/x/core/x-check-slice.ts:19-20` (`scopeAfter`): Require a failed row’s reason for the split test.
+  - `src/features/x/core/x-check-slice.ts:37` (`due`): Require the failed row’s endedAt for the retry delay.
+- Proof: src/core/schema/x-api-tables.ts:118-120 and migrations/0000_library.sql:896-897 enforce both values. src/features/x/core/x-check.ts:19-31 reads the scheduled row and x-check-batch.ts:71 passes it to scopeAfter. 337c131f (#963, 2026-12-06), 15868267 (#1384, 2026-12-28).
+- What you tried to save it: Other states legitimately have nulls. The scheduled read is one snapshot and a concurrent transition cannot change it. Corrupt failed rows should fail explicitly.
+- Must keep working, and how to check it: Keep the one-hour delay, clock rollback handling, and splitting only all-id job-failed or timed-out checks. Check clock-set-back and exercise scopeAfter and due with failed rows.
+- Step first: none
+- Goes before or with: Independent of the running-state case in R4-T10-1.
+- Rough lines that go: 2
+
+### R5-T04-122 Missing Highlight split edge and repeated sibling check
+- Verdict: delete now
+- Merged from: U3-23
+- What it is, and which older thing it serves: Two missing-element cases in the Reader cannot occur.
+- Places:
+  - `web/src/reader/highlight-marks.ts:80-81` (`textSlices`): Use adjacent edge pairs, requiring the preceding edge.
+  - `web/src/reader/highlight-marks.ts:103-104` (`isGapBetweenPictures`): Read the same narrowed sibling directly on the second access. Keep the optional value default.
+- Proof: A dense sorted Set expansion at :77-80 supplies every predecessor of edges.slice(1). The first sibling check already established a text node. cbe7e6f7 (#198, 2026-11-10).
+- What you tried to save it: Empty text yields no intervals. Overlapping cuts only add boundaries. The test is synchronous and the adjacent picture nodes can genuinely be missing.
+- Must keep working, and how to check it: Check overlapping marks and whitespace between two stored images in the Reader. Preserve the first presence check and both neighbour tests.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T04-123 Zero totals for a missing aggregate row
+- Verdict: delete now
+- Merged from: U3-33
+- What it is, and which older thing it serves: Export fabricates an all-zero object if its count query returns no row.
+- Places:
+  - `src/features/backup/core/export-pages.ts:256-265` (`unfinishedItems`): Require and return the aggregate row.
+- Proof: The outer query uses two counts without GROUP BY or HAVING, plus a scalar count of supplied Digests. SQLite returns one row even over empty Items. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: A concurrent deletion changes counts within the query snapshot. A failed query throws. Neither yields a successful empty result.
+- Must keep working, and how to check it: Check an empty Export and one with open work, supplied Digests and pending pages. Keep the three separate counts.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T04-124 An absent last-change row
+- Verdict: delete now
+- Merged from: U3-70
+- What it is, and which older thing it serves: A second cursor fallback duplicates the aggregate’s empty-input rule.
+- Places:
+  - `src/features/backup/core/export-changes.ts:32-38` (`lastChange`): Require the result and read last directly. Retain SQL coalesce.
+- Proof: The filtered MAX is ungrouped. No matching changes still produces one row and coalesce supplies from. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: Concurrent writes may appear on the next pass. They cannot suppress the aggregate row. Errors reject before the return.
+- Must keep working, and how to check it: Check export-changes with a quiet pass and with intervening writes. The cursor must stay put or advance to the maximum.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1

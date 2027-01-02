@@ -1,0 +1,58 @@
+# T29 API fields and routes nobody reads: results of hunt round 1
+
+Checked against the code at d87f10a4. "Tried in a copy" means: changed in a throwaway copy, `pnpm run typecheck` passed there, and so did the test files named. The full suite was not run.
+
+## Covered
+- P03-7 -> T29-16 (the verdict "stays" holds: the field is part of the documented answer of `GET /api/v1/items/{id}`)
+- P07-7 -> T25-5
+- P08-12 -> R1-T12-1 (the entry names every place; its open question about the size check is answered there)
+- P10-6 -> T29-4
+- P10-7 -> T29-9
+- P11-10 -> T29-10 and T29-11 (the 200 Items that the bot's token needs move into `bot-install.ts`, as T29-11 says)
+- P18-6 -> T29-13
+- P18-7 -> T29-4
+- P18-14 -> T29-6
+- P20-2 -> T29-10
+- P34-15 -> T29-11
+- Q3-15 -> T29-14 (the verdict "stays" holds, for the same Cloudflare Access case)
+- Q4-14 -> T29-10 and T29-11 (it is wrong that the default inside `createToken` has to stay: T29-11 gives the one caller that needs it the number)
+
+## Changes to known entries
+### CHANGE T29-2
+- From: P31-13, Q9-28
+- Correct: the check "`/api/v1/openapi.json` stays the same, byte for byte" holds only for T29-2 itself. T29-7 and R1-T29-1 change one sentence each in that document. Do those two first, then save the document and compare it before and after T29-2.
+
+### CHANGE T29-12
+- From: Q14-16
+- Add places: `src/features/access/core/bearer.ts:30` (`bearerOf`): R1-T29-2 removes the default `= "rest"` one line above the line that T29-12 deletes. Edit both at once.
+
+## New entries
+### R1-T29-1 The sentence about "Grid cards" in the API document
+- Verdict: delete now
+- Merged from: P31-13, Q9-28
+- What it is, and which older thing it serves: the description of `highlightLine` ends with a remark on how the cards of the old Grid layout were drawn. That layout is gone. Agents still get the sentence in `/api/v1/openapi.json`.
+- Places:
+  - `src/core/contract/item-wire.ts:19` (`HIGHLIGHT_LINE_DESCRIPTION`): delete the last sentence, "Grid cards share the title cell height, so a card with no Highlight can have space below its title beside a card with a Highlight." The sentences before it stay.
+- Proof: bd7db241 (#937, 2026-12-04) wrote it for the cards of the Grid, which shared their row heights through a CSS subgrid (bace5e53, #919). 5218ebc4 (#1140, 2026-12-24) removed the Grid and the choice between List and Grid. A search for "Grid" in `src`, `web/src`, `docs`, `skills` and `README.md` finds no other mention of that layout. No test compares the sentence.
+- What you tried to save it: the finders say that no grid is left in the web app. That is wrong: the Style Desk shows cards in two or three columns (`web/src/library/library-desk.css:41-45`, `:136-140`). The sentence is not true for them either. Each card there has rows of its own, no height is shared between cards, and spare room goes into the last row (`:46-60`, `"t f" 1fr`), not below the title. A search for `subgrid` in `web/src/library` finds nothing.
+- Must keep working, and how to check it: the rest of the description. Tried in a copy: typecheck, `test/openapi.test.ts` and `test/served-routes.test.ts` pass.
+- Step first: none
+- Goes before or with: before the comparison in T29-2; together with T29-7, which edits the same file
+- Rough lines that go: one sentence
+
+### R1-T29-2 Default values that never apply
+- Verdict: delete now
+- Merged from: Q14-16 (without its `deferredDue`, see below)
+- What it is, and which older thing it serves: five functions have a default for a parameter that every caller passes. It is dead code; no older version is proven behind it.
+- Places. Delete only the default; the parameter stays:
+  - `src/features/access/core/bearer.ts:30` (`bearerOf`): `grammar: Grammar`. The default of `presentedToken` at `:41` stays, because `src/http/access-steps.ts:48` relies on it.
+  - `src/features/item/core/search.ts:54` (`partJson`): `also` without `= {}`
+  - `src/http/served-document.ts:84` (`servedDocument`): `demo: boolean`. The default of `under` stays, because `src/http/app.ts:41` relies on it.
+  - `web/src/base/calls.ts:151` (`callOk`) and `:197` (`parsedOrNull`): `options` without `= {}`. The default of `parsedFrom` at `:179` stays, because `resultFrom` relies on it. (These two are not in the raw candidate; I found them with a script that compares the parameters with all calls.)
+  - Stays: `= {}` of `deferredDue` (`src/core/jobs/job-waiting.ts:55`). The finder is wrong here. Its one caller passes `early`, which is `undefined` for every job that is queued again without such a condition (`src/core/jobs/job-finish.ts:156,164,178`; of the calls of `queueLater`, only `:289-294` sets it). Without the default, typecheck fails, and at run time reading `unlessOpen` of `undefined` would throw.
+- Proof: all calls were read. `bearerOf` has three (`src/http/task-credential.ts:37`, `src/features/ai/core/callback-credential.ts:37`, `bearer.ts:43`). `partJson` has two (`search-rebuilt.ts:197`, `search-link.ts:21`). `servedDocument` has one in `src` and eight in tests. `callOk` has 17 and `parsedOrNull` has one (`calls.ts:210`). Typecheck passes without the five defaults, which also shows that nobody passes `undefined` on purpose.
+- What you tried to save it: a caller that passes a value which may be `undefined`. That is the case for `deferredDue`, and also for `cliRefusalText` and `verifiedText` in `web/src/settings/use-ai-form.ts:28,67`, so those defaults stay. `headPicture` in `web/src/reader/highlight-marks.ts:175` stays too: it follows an optional parameter, so TypeScript refuses it without a default.
+- Must keep working, and how to check it: typecheck. Tried in a copy: `openapi`, `served-routes`, `route-auth`, `credential-states`, `library` and the `search*` test files pass for the first three places, typecheck alone covers `calls.ts`.
+- Step first: none
+- Goes before or with: T29-12 (same lines in `bearer.ts`). The defaults `rule = "current"` of `keptByDigest` and `publishedGeneration` are of the same sort; they are in the change to T30-15 and go with T11-1.
+- Rough lines that go: 0; five lines get shorter. The gain is very small.

@@ -1,0 +1,522 @@
+H01-2	T11-1	### H01-2 Digest "ahead of its Item"
+H01-4	T02-2	### H01-4 `'reddit'` in the CHECK of `thread_comments`
+H01-5	T01-1	### H01-5 Migration chain 0000–0008
+H01-6	T30-19	### H01-6 Direct packages `turndown` and `@mixmark-io/domino`
+H01-7	T21-2	### H01-7 First fill of the look from a browser
+H01-11	T09-1	### H01-11 Daily copy waits while the database is of a newer build
+H01-13	T26-1	### H01-13 Version mark `v2` on sealed secrets
+H01-14	T27-1	### H01-14 Ignored folder `design/prototype`
+H01-15	T15-3	### H01-15 `summary` in a Digest that a caller sends
+H01-18	T27-10	### H01-18 Detector exception for the quote stripe
+H02-3	T03-3	### H02-3 CHECK of `thread_comments` still accepts `'reddit'`
+H02-5	T23-7	### H02-5 Comment ids may hold letters and capitals
+H02-8	T23-4	### H02-8 "removed" and "from a bot" in the texts about left-out comments
+H02-9	T25-9	### H02-9 Branch for Reddit and other known links in the page reader
+H02-10	T24-5	### H02-10 `storeThreadMedia` asks whether the thread is from X
+H02-11	T23-5	### H02-11 `authors` of a stored thread is optional
+H02-12	T04-1	### H02-12 Delete trigger on `settings`
+H02-14	T01-4	### H02-14 `items.reading_progress`
+H02-15	T30-10	### H02-15 Tests that send the old `fill` field and a list as `content`
+H02-16	T31-20	### H02-16 CSS class `field-area`
+H02-17	T25-13	### H02-17 Highlight status `ambiguous` beside `gone`
+H03-3	T01-4	### H03-3 `items.reading_progress`
+H03-4	T23-8	### H03-4 `reddit` in the CHECK of `thread_comments`
+H03-5	T14-4	### H03-5 `kindForBot` and the kind `proposals`
+H03-6	T13-1	### H03-6 Four kinds of removed features in the bot skill
+H03-8	T19-10	### H03-8 Frozen refusal sentences for the bot script
+H03-11	T28-1	### H03-11 `requiredOrigins` of the Extension, the part on `host_permissions`
+H03-16	T26-1	### H03-16 The form tag `v2` of a saved secret
+H04-2	T14-4	### H04-2 kindForBot
+H04-3	T14-4	### H04-3 Gone task kinds in the bot skill
+H04-4	T15-3	### H04-4 `summary` in the skill's example Digest
+H04-6	T03-3	### H04-6 `'reddit'` in the CHECK of thread_comments
+H04-7	T01-4	### H04-7 items.reading_progress
+H04-10	T18-1	### H04-10 Named import cursor
+H04-12	T24-8	### H04-12 `quoted` may be missing in a bot answer
+H04-13	T19-1	### H04-13 Bot script without flock or timeout
+H04-14	T18-2	### H04-14 Older form of the bookmark cursor
+H04-16	T28-2	### H04-16 Extension: give back hosts after an update
+H04-17	T28-12	### H04-17 Extension: case `unsupported-reddit`
+H04-18	T24-1	### H04-18 x_verifications row that cannot be read
+H04-19	T23-4	### H04-19 Words about removed and bot comments
+H04-20	T23-4	### H04-20 AutoModerator in the X fixture
+H05-1	T23-8	### H05-1 `thread_comments` still accepts Reddit
+H05-2	T01-4	### H05-2 `items.reading_progress`
+H05-4	T14-4	### H05-4 The Tidying task is sent to the bot as `proposals`
+H05-6	T14-4	### H05-6 Kinds and a field of removed features in the bot skill
+H05-8	T18-4	### H05-8 The bot script passes over a bookmark window it cannot read
+H05-10	T08-9	### H05-10 Rollback to an older build
+H05-11	T08-10	### H05-11 Section "Deploying beside the previous release"
+H06-1	T01-4	### H06-1 `items.reading_progress` with its two CHECKs
+H06-2	T23-8	### H06-2 `thread_comments` CHECK still admits `reddit`
+H06-4	T23-1	### H06-4 Reader branches for comments that are not from X
+H06-5	T23-7	### H06-5 Comment ids with letters
+H06-6	T23-3	### H06-6 A "more" stub below a comment
+H06-9	T01-1	### H06-9 Migration chain, its preamble and its tests
+H06-11	R3-T08-2	### H06-11 Cache kind `private`
+H06-13	T09-1	### H06-13 Daily copy waits until database and build match
+H07-3	T23-8	### H07-3 `thread_comments` still permits the Source Reddit
+H07-5	T23-7	### H07-5 Comment ids accept Reddit's letters and digits
+H07-7	T23-4	### H07-7 Comment texts speak of removed and bot comments
+H07-8	T23-3	### H07-8 "Further replies" stub placed under a comment
+H07-10	T27-1	### H07-10 Guards for the deleted design prototype
+H07-14	T30-17	### H07-14 Test title compares with a Reddit thread
+H08-2	T18-1	### H08-2 The value comparison `previous` in the cursor guard
+H08-5	T24-1	### H08-5 The `unreadable` state of a stored X verification
+H08-7	T21-1	### H08-7 The default for a stored look value that is not an option
+H08-9	T28-3	### H08-9 The branch without `webRequest` in the Extension
+H08-12	T05-14	### H08-12 The sentence about a build from before passkeys
+H08-14	T08-9	### H08-14 Rollback to an older build
+H08-15	T27-1	### H08-15 The guards for `design/prototype`
+H09-3	T06-3	### H09-3 Migration guard against an unfinished Restore
+H09-5	T10-10	### H09-5 Checks for another shape of the `threadsift.restore.` keys
+H09-9	T27-1	### H09-9 Ignore rules for the deleted prototype
+H09-11	T05-14	### H09-11 The sentence about a build from before passkeys
+H10-1	T01-4	### H10-1 The dead column `items.reading_progress`
+H10-2	T03-3	### H10-2 `thread_comments` still allows the source `reddit`
+H10-3	T21-2	### H10-3 Filling the Instance's look from a browser's older cache
+H10-4	T21-1	### H10-4 Falling back to the default for a stored look value that no longer exists
+H10-5	T21-5	### H10-5 Per-value tolerance for retired ids in the browser's look cache
+H10-6	T19-1	### H10-6 The bot script runs on without `flock` or `timeout`
+H10-8	T14-4	### H10-8 Retired kinds and the Summary in the bot's skill
+H10-9	T13-3	### H10-9 A Digest written by the old rules is still accepted
+H10-10	T19-6	### H10-10 "Never follow the installed update.md" in the setup skill
+H10-14	T18-2	### H10-14 The bot drops an unreadable bookmark window without a word
+H10-15	T20-1	### H10-15 "Unreadable" scopes of an agent token
+H10-16	T05-4	### H10-16 A whole section about the previous Worker on the new schema
+H11-2	T12-1	### H11-2 Older key spelling of a captured page
+H11-6	T09-1	### H11-6 Daily copy: the check that another build owns the database
+H11-7	T09-2	### H11-7 Daily copy: a new copy after an update (`copy_layout` as a hash)
+H11-9	T01-4	### H11-9 Column `items.reading_progress`
+H11-10	T23-8	### H11-10 `thread_comments` may still come from Reddit
+H11-13	T05-2	### H11-13 Dry run of a migration
+H11-14	T05-6	### H11-14 Rollback to an older build
+H11-15	T05-9	### H11-15 Automatic rollback of the live demo's deploy
+H11-16	T05-4	### H11-16 "Deploying beside the previous release"
+H11-17	T08-2	### H11-17 Passkeys after a rollback to a build before passkeys
+H11-18	T05-5	### H11-18 Steps to restore a zip from before the one Digest form
+H11-20	T14-4	### H11-20 A Tidying sent to the bot as `proposals`, and the kinds of removed features
+H11-22	T28-11	### H11-22 The first listing 0.9.0
+H12-2	T01-1	### H12-2 Tests and fixtures of past conversions
+H12-4	T01-4	### H12-4 Column `items.reading_progress`
+H12-5	T23-8	### H12-5 `reddit` in the CHECK of `thread_comments`
+H12-6	T03-2	### H12-6 `source` column of `threads` and `thread_comments`
+H12-7	T23-3	### H12-7 Parent of a "more" comment row
+H12-10	T14-4	### H12-10 `kindForBot`
+H12-11	T14-4	### H12-11 Former task kinds in the bot skill and a test
+H12-15	T31-22	### H12-15 CSS token `--highlight-flash`
+H12-16	T31-20	### H12-16 CSS class `.field-area`
+H12-17	T30-19	### H12-17 Direct dependencies `turndown` and `@mixmark-io/domino`
+H12-18	T21-1	### H12-18 Default for a stored look value that is not known
+H12-19	T21-2	### H12-19 Route that fills a missing look from the browser
+H12-23	T01-5	### H12-23 Default of `digests.from_comments`
+H12-24	T26-5	### H12-24 The word `wrangler` in a test
+P01-4	T23-8	### P01-4 `thread_comments` still accepts Reddit
+P01-7	T01-5	### P01-7 Default `'[]'` of `digests.from_comments`
+P01-8	T01-3	### P01-8 Counter rows seeded at the end of the baseline
+P02-1	T01-4	### P02-1 `items.reading_progress`, a column nothing writes
+P02-2	T23-8	### P02-2 "reddit" in the CHECK of `thread_comments`
+P02-3	T23-8	### P02-3 Filters `thread_comments.source = 'x'` that are always true
+P02-4	T03-2	### P02-4 `source` columns in `threads` and `thread_comments`
+P02-6	T06-1	### P02-6 Texts and state for a Restore that an update overtook
+P02-9	T29-10	### P02-9 `revokeTokens` may be left out of an owner key reset
+P02-11	T10-8	### P02-11 `partBytes` in the Restore answers
+P02-13	T18-1	### P02-13 `previous` may be left out of an import cursor write
+P02-14	T17-2	### P02-14 Bot state "ahead"
+P02-15	T09-2	### P02-15 A new daily copy after each database change
+P03-3	T02-2	### P03-3 `reddit` as a source of a stored comment
+P03-6	T23-2	### P03-6 A comment without an author
+P03-7	T23-3	### P03-7 A "more replies" row below a comment
+P03-8	T23-7	### P03-8 Letters in a comment id
+P03-11	T30-3	### P03-11 A saved Grok Bot address that the rule refuses
+P04-2	T12-1	### P04-2 `spellingOf` parses the stored address again
+P04-3	T12-2	### P04-3 `URL.canParse(originalUrl)` in `spellingOf`
+P04-4	T21-1	### P04-4 A stored Look value that this build does not know becomes the default
+P04-5	T22-8	### P04-5 Length check on the reset code kept in the tab
+P04-6	T10-8	### P04-6 The Restore answers tell the browser the part size
+P04-7	R1-T29-1	### P04-7 A sentence about Grid cards in the API description
+P04-8	T25-5	### P04-8 `status` in the refusals of the X API settings
+P05-2	T30-6	### P05-2 The placeholder "(No text content)" of the removed Grok CLI reader
+P05-3	T24-4	### P05-3 `url` and `statusId` in the saved context of an X read by the bot
+P05-4	R3-T08-1	### P05-4 `bodyUsed` check in the Worker's response
+P05-5	T30-5	### P05-5 `json_valid` guard on the context of an open AI task
+P05-6	T25-3	### P05-6 `created_at` asked from X for a compliance job
+P05-7	T26-1	### P05-7 The format mark `v2` of a sealed secret
+P06-5	T31-20	### P06-5 CSS class `field-area`
+P06-6	T31-17	### P06-6 CSS rule `.it-pic::after` in the loading Highlights
+P07-2	T25-14	### P07-2 `aliases` in the front matter of an Item note
+P07-3	T24-1	### P07-3 X verification row that cannot be read, and its two texts
+P07-4	T28-1	### P07-4 Extension: origins that the manifest requires
+P07-5	T28-3	### P07-5 Extension: run without `webRequest`
+P07-6	T28-5	### P07-6 Extension: an empty stored token
+P07-7	T28-2	### P07-7 Extension: clean-up of host access on install and update
+P08-3	T29-3	### P08-3 `savedAt` of the Item in an entry of the Highlights page
+P08-4	T29-3	### P08-4 `date` in the answer of the Highlights page
+P08-5	T25-13	### P08-5 The Highlight status `ambiguous`
+P08-6	T30-15	### P08-6 Parameter `rule` of `selectItems`
+P08-8	T28-1	### P08-8 The rule for required host permissions in the store texts
+P08-9	T28-12	### P08-9 The Extension's case for `unsupported-reddit`
+P08-10	T30-10	### P08-10 Test of the body that the older Extension sent
+P08-11	T28-2	### P08-11 Giving back host access when the Extension updates
+P09-3	T15-3	### P09-3 `summary` in the skill's example Digest
+P09-4	T19-1	### P09-4 Fallback for a computer without `flock` or `timeout`
+P09-5	T18-2	### P09-5 Tolerance for a bookmark marker of another shape
+P09-6	T19-2	### P09-6 `SHA256SUMS` kept in the bot's home folder
+P09-7	T19-3	### P09-7 Update guide asks for a missing address memory
+P09-8	T19-4	### P09-8 Update guide explains the earlier schedule
+P09-10	R1-T15-1	### P09-10 Answer for a kind the bot does not know
+P09-12	T19-5	### P09-12 Setup skill on a computer that holds another release
+P09-15	T05-14	### P09-15 Passkeys and a build from before them
+P09-17	T01-4	### P09-17 Columns and checks kept so that old tables need no rebuild
+P09-19	T05-4	### P09-19 Deploying beside the previous release
+P09-21	T28-9	### P09-21 Second sign-in for the Chrome store
+P09-22	T24-8	### P09-22 Defaults for an X thread without `quoted`
+P10-2	T30-15	### P10-2 The unused parameter `rule` of `selectItems`
+P10-4	T23-3	### P10-4 "more" rows below a comment
+P10-6	T23-4	### P10-6 Two reasons in the text for a dropped comment
+P10-7	T23-7	### P10-7 Comment ids with letters
+P10-8	T23-5	### P10-8 Optional `authors` of a stored thread
+P10-9	T24-5	### P10-9 The check for an X address when the pictures of a thread are stored
+P10-10	T26-3	### P10-10 Names of a database and a bucket from an older deploy
+P10-11	T05-5	### P10-11 The last build that restores an old zip
+P10-12	T05-5	### P10-12 "An update then converts that library", and Exports during a deploy
+P10-13	T06-3	### P10-13 The guard at the head of each data migration
+P10-15	T09-1	### P10-15 Daily copies while an old Worker meets a newer database
+P10-17	T05-3	### P10-17 Rule: a change of a table converts the stored rows
+P10-18	T14-1	### P10-18 The exception for three old bot addresses
+P10-19	T26-10	### P10-19 A GitHub copy without the update workflow
+P11-2	T19-7	### P11-2 `setup_skill_at` hides the error for bot tags without a setup skill
+P11-3	T19-7	### P11-3 The bot release script copes with a missing expected-release module
+P11-4	T19-2	### P11-4 The installed copy of `SHA256SUMS` in the bot's home
+P11-5	T26-4	### P11-5 Wrangler settings that no installed tool reads
+P11-6	R2-T10-4	### P11-6 Units of the upload size that `cf` never prints
+P11-7	T26-5	### P11-7 `d1 execute --file` in the check for early migrations
+P11-8	T05-10	### P11-8 The check that refuses a migration before the build
+P11-9	T27-3	### P11-9 The check of doc references skips every line that says "not built"
+P11-10	T10-12	### P11-10 The words "a newer build" in the lint message about file deletes
+P11-11	T10-11	### P11-11 The file cleanup spares files of a kind this build does not know
+P11-12	T04-5	### P11-12 The trigger tool writes the triggers of single tables
+P12-2	T11-2	### P12-2 "A merged Restore keeps the tasks of the library it adds to"
+P12-5	T05-2	### P12-5 Dry run of a migration and its comparison
+P12-6	T05-2	### P12-6 `--seed` of the dry run
+P12-7	T27-6	### P12-7 Check for a pause kept in the row of a credential
+P13-2	T25-2	### P13-2 `counts` on a failed Daily check
+P13-5	T25-2	### P13-5 Values that the end of a check writes and nobody reads
+P13-6	T27-8	### P13-6 The deprecated `where` of `onConflictDoUpdate` in the write check
+P14-1	T30-6	### P14-1 Placeholder `(No text content)` of the removed Grok CLI reader
+P14-2	R3-T24-1	### P14-2 Media link spelled as its display text in the check against X
+P14-3	T28-9	### P14-3 Chrome sign-in with a stored service account key
+P15-1	R2-T26-1	### P15-1 Empty record file for a table without rows
+P15-2	R3-T10-1	### P15-2 Topics and Tags read first by the Export
+P15-4	T03-3	### P15-4 `'reddit'` in the CHECK of `thread_comments`
+P15-5	T09-1	### P15-5 Daily copy refuses to run beside a newer database
+P15-6	T09-2	### P15-6 Layout hash of a Daily copy
+P15-8	T10-1	### P15-8 Files that an Export skips because their name is too long
+P15-9	T10-3	### P15-9 "No stored zip" of a ready Export
+P15-11	T30-16	### P15-11 Filter for a printed setup code in the sample Instance
+P15-13	T24-1	### P15-13 Separate ending for a stored X verification that cannot be read
+P16-2	T04-8	### P16-2 Second pattern in the error match for a running Export
+P16-3	T07-4	### P16-3 `migration: null` in the manifest of an Export
+P16-4	T07-5	### P16-4 Own refusal codes for zips of a build with other tables or fields
+P16-6	T10-7	### P16-6 `created_at` as a second identity of a Restore
+P16-7	T10-5	### P16-7 Path filter on the job id in file names
+P16-10	T04-5	### P16-10 Trigger text for single tables
+P16-11	T27-2	### P16-11 Selectors of the old design in the screenshot measurements
+P16-12	T30-9	### P16-12 Addresses of the removed Topic pages in a test
+P17-2	T07-5	### P17-2 Separate refusals for a zip of an older layout: `unknown-column`, `missing-column`, `unknown-table`
+P17-3	T07-3	### P17-3 The first, partial reading of the manifest
+P17-4	T10-6	### P17-4 `line` in the cursor of the tables phase
+P17-5	T04-7	### P17-5 The undo step for a Restore that wrote nothing
+P17-6	T04-8	### P17-6 The second wording of the "one open Restore" error
+P17-10	R3-T12-1	### P17-10 A branch for real optional columns in the test of the backup lists
+P17-11	T18-4	### P17-11 The bot accepts a stored bookmark window in another form and starts afresh
+P17-13	T14-4	### P17-13 The Tidying under the name `proposals`
+P17-15	T15-3	### P17-15 `summary` in the skill's example Digest
+P17-16	R1-T14-1	### P17-16 A task id as text in a webhook event
+P18-1	T29-4	### P18-1 `revision` in the answer of the AI settings
+P18-4	T14-4	### P18-4 A task kind sent to the bot under its old name (`kindForBot`)
+P18-5	T16-1	### P18-5 Answer `unsupported-task` when the bot reads a task
+P18-6	T14-4	### P18-6 Test for a closed task "of a kind that is gone"
+P18-7	T10-8	### P18-7 Part size in the answers of the Restore upload
+P18-8	T29-6	### P18-8 Body `{ "id": … }` in the 202 answers of Restore start, cancel and resume
+P18-10	T30-2	### P18-10 Executor test in `intakeOf`, and the executor parameter of its test helper
+P19-1	T14-4	### P19-1 Tidying sent to the bot under the kind `proposals`
+P19-2	T30-1	### P19-2 The check of the callback hash when Verify reads its own task
+P19-3	T16-1	### P19-3 A bot task whose stored `context` cannot be read
+P19-4	T16-1	### P19-4 `sendBotTask` asks the kind to describe the task and throws the answer away
+P19-5	R2-T17-1	### P19-5 `inputs` of a started bot task
+P19-6	T16-1	### P19-6 `unsupported` as an answer of the task read
+P19-7	T16-3	### P19-7 The executor check before a bot answer is stored
+P19-8	T29-9	### P19-8 The text of a bot's error is carried on and never read
+P19-9	T16-2	### P19-9 A stored bot answer that no longer fits its task
+P19-10	T29-8	### P19-10 `no-json` among the stored refusals of a test task
+P19-12	T26-3	### P19-12 Other names for the D1 database and the R2 bucket
+P19-13	T01-1	### P19-13 The test that migration 0001 can be added to a filled database
+P19-15	T17-2	### P19-15 The bot state `ahead`
+P20-1	T21-2	### P20-1 `POST /api/settings/look/initialize` and the browser's first-read fill
+P20-2	T21-1	### P20-2 `storedLook` turns a stored value that no longer exists into the default
+P20-3	T21-4	### P20-3 second filter `knownLook` behind the strict schema in the look routes
+P20-4	T20-1	### P20-4 agent tokens whose stored rights cannot be read
+P20-5	R2-T20-1	### P20-5 column `agent_tokens.created_at`
+P20-8	T16-1	### P20-8 `GET /api/ai-tasks/{id}` answers 400 `unsupported-task`
+P20-10	T14-4	### P20-10 the Tidying is sent to the bot under its old name `proposals`
+P20-11	T28-6	### P20-11 a test sends the Save of an old Extension
+P20-13	T17-2	### P20-13 bot state `ahead`
+P21-5	T25-12	### P21-5 `private` of a GitHub answer may be missing
+P21-6	T26-1	### P21-6 The tag `v2.` in front of a sealed secret
+P21-7	T30-12	### P21-7 Leftovers in the fetcher fixtures
+P22-2	T18-1	### P22-2 Unguarded overwrite of a named cursor
+P23-1	T12-1	### P23-1 Lookup of Items stored under an older YouTube address
+P23-2	T13-3	### P23-2 Digest limits that accept the older, longer form
+P23-5	T03-2	### P23-5 The value `reddit` in the check of `thread_comments.source`
+P24-1	T23-5	### P24-1 `authors` optional on a stored thread, with two empty-list defaults
+P24-3	T25-9	### P24-3 Branch of a page read for a link of another kind than `link`
+P24-4	T25-9	### P24-4 `details` of the X reader, which nothing can call
+P24-5	T23-3	### P24-5 Parent and depth of the "more replies" marker
+P24-6	T21-2	### P24-6 Handing a browser's look to the Instance on first sign-in
+P25-2	T23-6	### P25-2 A Highlight on a Reddit comment, planted in the pasted-text test
+P25-5	T23-6	### P25-5 Removing a pasted text spares Highlights on comments
+P26-1	T14-1	### P26-1 Aliases for the old bot addresses
+P26-3	T22-1	### P26-3 The message "This page is from a different version of Threadsift"
+P26-5	T20-1	### P26-5 Agent token scopes that "can't be read"
+P26-6	T16-1	### P26-6 `unsupported-task` as an answer to reading a task
+P26-7	T16-1	### P26-7 The executor check behind the task credential
+P26-8	T26-2	### P26-8 The real older release in the Restore variants
+P27-4	T01-4	### P27-4 Exceptions for the two CHECKs of `items.reading_progress`
+P27-5	T23-8	### P27-5 Reddit as a Source of stored comments
+P28-1	T22-1	### P28-1 "This page is from a different version of Threadsift" message
+P28-3	T10-10	### P28-3 Shape checks on the browser's own Restore keys
+P28-5	R3-T02-1	### P28-5 `reading` and `without` in the seeds of the served reads
+P28-6	T29-5	### P28-6 `itemRevision` in the answer to a pasted text
+P29-3	T22-1	### P29-3 The message "This page is from a different version of Threadsift"
+P29-4	T20-1	### P29-4 Agent-token scopes that the Instance "cannot read"
+P29-5	T29-11	### P29-5 `dailyBudget` may be left out when a token is created
+P29-6	T20-2	### P29-6 Test text for a token without scopes in its request
+P29-9	T23-3	### P29-9 The "more comments" row can hang under a parent
+P30-1	T30-12	### P30-1 Unread `supplied` column in the test helper `itemRow`
+P30-2	T30-12	### P30-2 Unread `leftOut` and `post.replies` in the test schema of a stored X thread
+P31-1	T21-2	### P31-1 A browser fills the Instance's missing Look settings
+P31-3	T24-1	### P31-3 A stored X check that cannot be read
+P31-5	T24-2	### P31-5 A running X check goes on without a Digest that it cannot read
+P31-6	T24-7	### P31-6 The second picture filter on stored X threads
+P31-7	T25-7	### P31-7 Clearing a whole Item because the place of a post does not fit its text
+P31-8	T31-4	### P31-8 Look panel: first focus on a link or button
+P31-9	T31-4	### P31-9 Look panel: row height measured from select, button and link
+P31-10	T31-3	### P31-10 `[role="listbox"]` among the open panels
+P32-2	T23-8	### P32-2 `reddit` in the CHECK of `thread_comments.source`
+P32-3	T23-3	### P32-3 A `more` row under a parent comment
+P32-4	T31-6	### P32-4 `data-sort` on the app's root
+P32-5	T31-22	### P32-5 The colour `--highlight-flash`
+P32-6	T31-23	### P32-6 Tailwind names that no class uses
+P32-11	R2-T27-1	### P32-11 The comment about a host that draws the app in a frame
+P33-2	T27-10	### P33-2 `mkdir -p` for the release files folder
+P33-5	T28-9	### P33-5 Chrome store sign-in with a stored private key
+P33-6	T27-11	### P33-6 `MultiEdit` in the edit hook's matcher
+P33-7	T05-8	### P33-7 Skill rule: accept unknown fields so old clients keep working
+P33-8	T05-8	### P33-8 Skill rule: store JSON as a versioned blob
+P33-9	T31-9	### P33-9 CSS class `rd-count`
+P33-10	T26-7	### P33-10 Second check for `main` in the image cache settings
+P34-1	T08-7	### P34-1 Unreleased changelog written as an upgrade from earlier builds
+P34-2	T08-7	### P34-2 Unreleased notes about parts that no longer exist
+P34-4	T05-7	### P34-4 Agent rule on how to convert old stored values
+P34-6	T31-22	### P34-6 `--btn-bg` and its override in the Reader
+P34-7	T31-22	### P34-7 `--acc-lift` in the design sidecar and the button
+P34-8	T31-13	### P34-8 `-webkit-mask-image` beside `mask-image`
+P34-10	T27-10	### P34-10 `.claude/skills/**` in the formatter's ignore list
+P35-1	T26-3	### P35-1 Names of a database and a bucket from before every resource was named after its Worker
+P35-2	T31-10	### P35-2 Colour dot of a Tag
+P35-3	T31-11	### P35-3 Style of a saved Note under its field
+P35-6	T30-19	### P35-6 `turndown` and `@mixmark-io/domino` as direct dependencies
+P35-8	T26-8	### P35-8 Script `build:extension`
+P35-9	T14-3	### P35-9 Old address in the smoke test that holds back the Item
+P35-11	R1-T22-1	### P35-11 Second parameter of `libraryHeader`
+P35-13	R1-T04-3	### P35-13 Pointers to the roadmap of an earlier plan
+P36-3	T30-20	### P36-3 `dom.iterable` and `dom.asynciterable` in `lib`
+P36-4	T30-20	### P36-4 `esnext.typedarrays` is the old name of `es2026.typedarrays`
+P36-7	T30-21	### P36-7 `--disable-warning=ExperimentalWarning` for the test workers
+P36-8	R1-T02-1	### P36-8 Test file name patterns of Node's own test runner
+Q1-6	T21-1	### Q1-6 Look values this build does not know
+Q1-7	R1-T10-2	### Q1-7 Restore turns the Digest mark `key-refused` into `interrupted`
+Q1-9	T09-1	### Q1-9 Daily copy: the database must be of this build
+Q10-2	T15-1	### Q10-2 `kindForBot`, a Tidying sent as `proposals`
+Q10-3	T14-4	### Q10-3 Old kinds and `summary` in the bot's skill
+Q10-4	T19-10	### Q10-4 Refusal sentences that the bot script compares
+Q10-7	T01-4	### Q10-7 `items.reading_progress`
+Q10-8	T02-2	### Q10-8 `reddit` in the CHECK of `thread_comments`
+Q10-10	T20-1	### Q10-10 Agent tokens with unreadable scopes
+Q10-11	T21-1	### Q10-11 Unknown values in the shared look
+Q10-12	T21-2	### Q10-12 Carrying a browser's look to an Instance that has none
+Q10-13	T26-1	### Q10-13 The `v2` mark on sealed secrets
+Q10-15	T31-20	### Q10-15 CSS class `.field-area`
+Q10-16	T31-22	### Q10-16 Design token `--highlight-flash`
+Q10-17	R1-T29-1	### Q10-17 "Grid cards" in the API description
+Q10-18	T30-9	### Q10-18 Removed pages in the address test
+Q10-19	T05-5	### Q10-19 Guide for zips from before the one Digest form
+Q10-21	T23-3	### Q10-21 A "more" mark below another comment
+Q10-22	T23-7	### Q10-22 Letters and lower case in comment ids
+Q10-23	T18-3	### Q10-23 Type `ItemList`
+Q11-2	T15-1	### Q11-2 Tidying sent to the bot as `proposals`
+Q11-3	T14-4	### Q11-3 Removed task kinds in the bot skill
+Q11-4	T14-4	### Q11-4 Test for a stored task of a kind that is gone
+Q11-5	T15-3	### Q11-5 `summary` in the skill's example Digest
+Q11-7	T19-1	### Q11-7 Script goes on without `flock` or `timeout`
+Q11-8	T19-3	### Q11-8 Update text asks for a missing Instance address
+Q11-9	T19-4	### Q11-9 Update text about the earlier schedule
+Q11-10	T19-5	### Q11-10 Setup skill warns about an older installed `update.md`
+Q11-11	T19-7	### Q11-11 Release tool tolerates tags without today's files
+Q11-13	T28-1	### Q11-13 Store text about required hosts and content scripts
+Q11-14	T28-3	### Q11-14 Extension works without `webRequest`
+Q11-16	T17-2	### Q11-16 Bot is newer than the Instance
+Q11-19	T18-1	### Q11-19 Unguarded form of the import cursor
+Q11-20	T18-4	### Q11-20 Bookmark sync starts afresh on an unreadable marker
+Q11-21	T28-2	### Q11-21 Extension tidies its permissions after an update
+Q12-1	T12-1	### Q12-1 Several stored spellings of one YouTube address
+Q12-3	T14-4	### Q12-3 The bot sees "proposals" for a `tidy` task
+Q12-8	T01-4	### Q12-8 Column `items.reading_progress`
+Q12-9	T02-2	### Q12-9 `thread_comments` still allows Reddit
+Q12-10	T01-1	### Q12-10 The migration chain and the tests that build databases of before it
+Q12-16	T21-1	### Q12-16 A stored look that is no longer offered
+Q12-18	T30-10	### Q12-18 The save message of an older Extension
+Q13-2	T14-4	### Q13-2 The doc rule for the kind `proposals`
+Q13-3	T05-5	### Q13-3 Bringing back a zip from before the one-Digest change
+Q13-5	T08-2	### Q13-5 Note on passkeys after a rollback to a build without passkeys
+Q13-6	T01-4	### Q13-6 Rule and listing that keep the dead column `items.reading_progress`
+Q13-7	T08-10	### Q13-7 "Deploying beside the previous release"
+Q13-8	T06-3	### Q13-8 Migration openers that protect an older build's unfinished Restore and Export
+Q13-10	T05-2	### Q13-10 Dry run of a migration, with its rollback comparison
+Q13-11	T08-9	### Q13-11 Rollback to an older build
+Q13-13	T19-7	### Q13-13 Bot releases from before `RELEASE.sha256`
+Q13-14	T28-9	### Q13-14 Chrome Web Store sign-in with a private key
+Q13-15	T28-11	### Q13-15 Notes on the first store listing and the first token run
+Q13-16	R1-T04-3	### Q13-16 Pointers to the earlier roadmap
+Q13-18	T27-1	### Q13-18 Private files of the removed prototype
+Q13-19	T27-10	### Q13-19 Design-check exception for a blockquote rule that moved away
+Q13-20	T31-22	### Q13-20 The token `--highlight-flash`
+Q13-21	T05-14	### Q13-21 Doc line on what `pnpm run deploy` did before `cf`
+Q13-24	T10-12	### Q13-24 "A newer build" in the message of a lint rule
+Q13-25	T26-10	### Q13-25 Copying the update workflow into a GitHub copy that lacks it
+Q13-26	T26-4	### Q13-26 Settings of the former tool `wrangler` in the Worker build check
+Q14-1	T30-19	### Q14-1 Direct dependencies `turndown` and `@mixmark-io/domino`
+Q14-3	T31-22	### Q14-3 Token `--highlight-flash` in all four Styles
+Q14-11	T06-3	### Q14-11 Rule that migrations guard against an unfinished Restore
+Q14-12	T31-13	### Q14-12 `-webkit-mask-image` beside `mask-image`
+Q14-13	T26-1	### Q14-13 Format tag `v2.` of sealed secrets
+Q2-6	T04-7	### Q2-6 Undo branch for a Restore that wrote nothing
+Q2-8	T16-2	### Q2-8 "The Grok Bot answer no longer fits its task"
+Q2-11	T20-1	### Q2-11 Agent tokens with unreadable scopes
+Q2-12	T21-1	### Q2-12 Look values that are no longer an option
+Q2-13	T14-4	### Q2-13 `tidy` sent to the Bot as `proposals`
+Q2-16	T17-2	### Q2-16 A Bot newer than the Instance
+Q2-18	T01-4	### Q2-18 Column `items.reading_progress`
+Q2-19	T03-3	### Q2-19 `reddit` as source of stored comments
+Q3-1	T28-2	### Q3-1 Extension cleans up host access when it is installed or updated
+Q3-2	T28-1	### Q3-2 Extension looks for required hosts of content scripts
+Q3-3	T28-3	### Q3-3 Extension checks whether `webRequest` exists
+Q3-4	T28-5	### Q3-4 Extension accepts a stored empty agent token
+Q3-5	T10-10	### Q3-5 Web app recognises Restore entries with a malformed name
+Q3-7	T21-2	### Q3-7 Instance takes over the look that only a browser holds
+Q3-9	T29-14	### Q3-9 `/share` takes its fields from the address of a GET
+Q4-1	T14-1	### Q4-1 Three unversioned addresses for the installed bot script
+Q4-3	T13-1	### Q4-3 Retired kinds and `summary` in the bot skill
+Q4-4	T14-4	### Q4-4 Test for a task "of a kind that is gone"
+Q4-5	T22-2	### Q4-5 "No such route" answer of a delete
+Q4-6	T22-3	### Q4-6 Deleting without the Instance's clock
+Q4-7	T22-1	### Q4-7 Message "This page is from a different version of Threadsift"
+Q4-8	T18-1	### Q4-8 Named import cursors
+Q4-11	T21-2	### Q4-11 Filling the Instance's look from a browser
+Q4-12	T21-1	### Q4-12 Unknown stored look value becomes the default
+Q4-15	T29-11	### Q4-15 `dailyBudget` may be left out of a new token
+Q5-1	T01-4	### Q5-1 `items.reading_progress` and its two CHECKs
+Q5-2	T23-8	### Q5-2 `'reddit'` in `thread_comments_source_check`
+Q5-3	T03-1	### Q5-3 Conditions `source = 'x'` on stored comments
+Q5-4	T03-2	### Q5-4 `source` on `threads` and `thread_comments`, with the composite foreign keys and `items_id_source`
+Q5-8	T01-3	### Q5-8 Seeded zero rows in `sqlite_sequence`
+Q5-10	T01-5	### Q5-10 DEFAULT `'[]'` of `digests.from_comments`
+Q5-11	T01-2	### Q5-11 Rules in the documentation that only keep old data or an old build working
+U1-2	T29-4	### U1-2 `revision` in the answer of the AI settings
+U1-3	T29-3	### U1-3 `savedAt` of the Item in an entry of the Highlights page
+U2-1	T30-15	### U2-1 `hasOpenJob` second parameter `itemId`
+U2-2	T30-15	### U2-2 `selectItems` parameter `rule`
+U2-3	T30-15	### U2-3 `commentReadable` and `covered` parameter `rule`
+U2-4	R2-T17-2	### U2-4 `OwningJob.itemId` optional, with its `?? null`
+U2-5	R2-T21-1	### U2-5 Form field option `InputKind.pattern`
+U2-7	R2-T05-2	### U2-7 `failed` in the state of `useAnnouncement`, always false
+U2-8	T30-15	### U2-8 `anchoredOutcome` parameter `taken`
+U2-9	T14-4	### U2-9 `kindForBot` sends `tidy` under the old name `proposals`
+U3-3	T23-2	### U3-3 Comment without an author
+U3-4	T23-3	### U3-4 `more` row under a parent comment
+U3-7	T28-3	### U3-7 Extension: `"webRequest" in browser`
+U3-9	T23-5	### U3-9 `StoredThread.authors` is optional
+U3-10	T23-5	### U3-10 `ParsedThread.author` can be null
+U3-11	T25-2	### U3-11 Counts on a failed X check
+U3-12	R2-T10-3	### U3-12 Refusal reason `not-configured` of a CLI selection
+U3-13	R3-T29-4	### U3-13 `pause` without a signal
+U3-14	R2-T21-1	### U3-14 `pattern` of a form field
+U3-15	T30-15	### U3-15 `itemId` parameter of `hasOpenJob`
+U3-18	T21-1	### U3-18 Look values that today's app does not offer, on the server
+U3-23	R3-T25-6	### U3-23 Version check of Claude Code for Sonnet 5.6
+U4-2	T31-22	### U4-2 `--highlight-flash`
+U4-5	T31-23	### U4-5 The `narrow:` variant
+U4-6	T31-22	### U4-6 `--acc-lift`
+U4-7	T31-22	### U4-7 `--off-edge`
+U4-8	T31-22	### U4-8 `--btn-bg`
+U4-9	T31-22	### U4-9 `--shadow`
+U4-10	T31-22	### U4-10 `--read-text`
+U4-11	T31-17	### U4-11 `content: none` on the picture of a loading row
+U4-12	R1-T31-1	### U4-12 The base look of `.rd-wait-line`
+U4-13	T31-12	### U4-13 Italic and small Reader notes
+U4-14	R3-T31-2	### U4-14 Uppercase reset on repository facts
+U4-17	T31-6	### U4-17 `data-sort` on the app's root
+U4-18	T31-14	### U4-18 `data-choice`
+U4-19	R3-T31-1	### U4-19 The `search` icon
+U4-20	R2-T31-2	### U4-20 `.ai-form` and its phone rule
+U4-22	T31-18	### U4-22 Box and padding of `.tok-scope`
+U4-28	T31-12	### U4-28 Base size of `.pic`
+U4-29	T31-5	### U4-29 Two heights for the Look sheet
+U4-32	T31-13	### U4-32 `-webkit-mask-image`
+U4-33	T27-1	### U4-33 Protection of the deleted design prototype
+U4-34	T27-10	### U4-34 Stale exception in the design checker's settings
+U5-1	T01-1	### U5-1 Tests and helpers of the migration chain
+U5-2	T05-2	### U5-2 Migration dry run with `--rollback` and `--seed`
+U5-3	T12-1	### U5-3 Items stored under another way to write a YouTube address
+U5-4	T11-1	### U5-4 A Digest ahead of its Item
+U5-5	T14-4	### U5-5 Closed AI task of a kind that is gone
+U5-8	T01-4	### U5-8 Column `items.reading_progress`
+U5-10	T30-10	### U5-10 Requests with the removed `fill` and list `content`
+U5-11	T21-1	### U5-11 Look test with a removed Style and removed keys
+U5-14	T06-1	### U5-14 An update in the middle of a Restore
+U5-15	T23-6	### U5-15 Comment Highlight on a Reddit Item
+U6-3	T16-4	### U6-3 Old kinds in the bot's skill
+U6-4	T15-3	### U6-4 `summary` in the bot's example Digest
+U6-5	T17-1	### U6-5 A release wakes the bot with a sample Digest task
+U6-6	T19-10	### U6-6 The script matches the sentences of 403 answers
+U6-7	T19-1	### U6-7 Script fallbacks for a computer without `flock` or `timeout`
+U6-9	T17-2	### U6-9 States for a bot that is newer than its Instance
+U6-10	T19-3	### U6-10 `update.md` asks for the Instance URL when no memory holds it
+U6-11	T19-4	### U6-11 `update.md`: the schedule sentence about existing routines
+U6-13	R1-T19-1	### U6-13 `bot/README.md`: the account of 2026-12-06
+U6-14	R3-T19-3	### U6-14 Bot doc: sentences about an installed copy of another release
+U6-18	T05-10	### U6-18 Separate `cf d1 migrations apply` in the live deploy
+U6-19	T26-4	### U6-19 Dead Wrangler environment names
+U6-20	T26-5	### U6-20 `d1 execute` in the automation check
+U6-21	R1-T26-2	### U6-21 Advice for a deploy command without `--force`
+U6-22	T26-10	### U6-22 "If your GitHub copy has no update workflow"
+U6-23	R3-T01-1	### U6-23 Roadmap test "Update a copy … to a release with a new migration"
+U6-24	T05-5	### U6-24 The passage on restoring a zip from before one Digest form
+U6-25	T05-5	### U6-25 "The build that made it still restores it, and an update then converts that library"
+U6-26	T06-3	### U6-26 Guard at the start of a converting migration
+U6-27	T01-4	### U6-27 `items.reading_progress` and the old CHECK of `thread_comments`
+U6-29	T05-4	### U6-29 "Deploying beside the previous release"
+U6-30	T05-2	### U6-30 `migration-dry-run.ts` and `migration-compare.ts`
+U6-32	T08-7	### U6-32 "Before you update" in the release steps
+U6-33	T05-14	### U6-33 Passkeys after a rollback
+U6-34	T05-7	### U6-34 The conversion rule in `AGENTS.md`
+U6-37	T27-10	### U6-37 `side-tab` exception
+U6-38	T27-10	### U6-38 `ignorePattern` of `no-inline-comments`
+U6-39	T27-1	### U6-39 The old design prototype
+U6-40	T27-3	### U6-40 `PLANNED` in the doc check
+U6-41	T27-4	### U6-41 File endings no doc names
+U6-42	T08-3	### U6-42 "There is no table of old names, because that would be the removed Pins."
+U6-43	T05-8	### U6-43 "no logger is chosen yet and no lint rule bans `console`"
+U6-45	R3-T08-3	### U6-45 The way back to `oxlint-tsgolint`
+U6-47	R1-T04-3	### U6-47 Roadmap references to the earlier roadmap

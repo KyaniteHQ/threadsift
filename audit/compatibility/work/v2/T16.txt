@@ -1,0 +1,55 @@
+# T16, hunt round 1
+
+Checked against the code at d87f10a4. In a throwaway copy, T16-2, T16-3 (with the test places below), T16-5 and T29-8 were applied together: `pnpm run typecheck` passed, and of 154 tests in 7 files only the check of ended rows in `test/ai-task-texts.test.ts` failed, which T16-5 deletes anyway.
+
+## Covered
+- P04-3 -> T16-5 (all three places; its wider conversion is discussed under CHANGE T16-5)
+- P04-9 -> T16-8 (stays. The finder found no current path; T16-8 names one: a Digest job does not run while a fetch of its Item is open, `src/features/digest/core/digest-job.ts:31` and `src/core/jobs/job-engine.ts:65-72`, and such a fetch can wait for the next UTC day, `src/features/x/core/x-api-steps.ts:50-62`)
+- P10-5 -> T16-2
+- P27-15 -> T16-4 (also T15-4)
+- P28-3 -> T16-4 (also T15-4)
+- Q10-12 -> T16-4 (also T15-4)
+- Q10-13 -> T16-1 (the part about the context goes; the `null` of `botKindOf` and `isWorkKind` stays, because an X link task posted to `/result` reaches it)
+- Q11-23 -> T16-4 (also T15-4)
+- Q11-24 -> T16-1
+- Q12-16 -> T16-4 for the test, T15-2 for `bot/skills/threadsift/SKILL.md:61`
+- Q2-10 -> T16-1 and T16-2 (its open question is settled: no write empties the `context` of an open task. Only a move to `done` or `failed` does, `src/core/ai-tasks/ai-task-lifecycle.ts:71-75`; `sentRepliesCleared` empties only `inputs`)
+- Q5-4 -> T16-5 (its commit is wrong: the need ended with d33f7b97, #1448, not with d912940c, #1400, which still had `endedResult`)
+- Q6-6 -> T16-9 (its open question is settled there: such an Item exists today)
+- Q8-13 -> T16-1
+- Q9-29 -> T16-4 (also T15-4)
+
+P27-15, P28-3, Q11-23 and Q9-29 propose or allow deleting the whole test. T16-4 is right to keep it with a current kind: no other test reads a closed task (`readOf` is otherwise used only in `test/ai-task-read.test.ts`, for open tasks and wrong credentials).
+
+## Changes to known entries
+### CHANGE T16-1
+- From: P10-4
+- Add places: none; all places of the candidate are in the entry
+- Correct: the step needs a warning, because P10-4 offers a shortcut that does not work: "save the Grok Bot key anew, which ends all of them". Saving the same key and address ends nothing (`replaced`, `src/features/ai/core/grok-bot-settings.ts:123-124,131`). A changed key or address ends only tasks in the state `running`, not `reported` (`abandon`, `src/core/ai-tasks/ai-task-lifecycle.ts:40`). It also wakes the waiting jobs (`replacedBotWrites`, `src/features/ai/core/bot-task-rows.ts:101-103`), and the old build then asks again with new tasks. So use the check in the entry right before the update.
+
+### CHANGE T16-2
+- From: found while checking P10-5
+- Correct: "The reason `no-json` stays in `AiRefusal` and in `BotRefusalSchema`" holds only for `AiRefusal`, where the CLI Providers need it. T29-8 removes it from `BotRefusalSchema` (`src/features/ai/core/bot-verify-wait.ts:29`, `:102`) and from `src/features/ai/core/grok-bot-task-test.ts:20`, and that is right: a verification has no job, `bot-task-apply.ts:20` runs only for a job, and a verification answer is checked before it is stored. Both removals together pass typecheck and `test/grok-bot-provider-verify.test.ts`. The two entries do not depend on each other.
+
+### CHANGE T16-3
+- From: P10-8
+- Add places (they are in T30-2, which is the same thing; the final report needs one entry):
+  - `test/bot-task-rows.ts:44` (`insertedTask`): drop the parameter `executor` and its type
+  - `test/bot-task-rows.ts:47,49`: write `'grok-bot'` in the SQL instead of the `?`, and delete the argument `executor`
+  - `test/x-intake-answer.test.ts:132`: delete `executor: "grok-bot",`
+- Correct: the code change does not need the test changes. They only remove a parameter that has one value, in the one call there is.
+
+### CHANGE T16-5
+- From: P04-3
+- Correct: nothing in the entry is wrong. Two facts on the conversion:
+  - Builds before d33f7b97 (#1448) also left `context` on ended tasks. For a Digest or a pick of Related Items it holds only ids, version numbers, the language and the length of the post, no text of a post. Nothing reads the context of an ended task (`readsItem` asks for open ones). Emptying it is optional.
+  - Do not use the wider statement of P04-3 (`where state in ('done', 'failed')` without `item_id is not null`) while Threadsift runs: a finished Provider test keeps its answer in such a row until Verify has read it (`answerWithoutJob`). The statement of the entry leaves those rows alone.
+
+### CHANGE T16-9
+- From: P04-8
+- Add places (to go only if the sweep ever goes): `tools/checks/writes/derived-rows.ts:400-401` (`sweepDigests` in `unaffected`): it stays while `openingTidying` opens jobs in the same function.
+- Correct: the verdict "stays" holds, and there is a second current path besides the one in the entry. The Grok Bot is already chosen and the Digest job of an Item is open. The Item also holds a captured page, and its fetch gives up. `gaveUpFetch` then closes the Digest job (`src/features/item/core/fetch-result.ts:65-69`). The link is pasted again, which clears `reason` (`:38`), and the fetch ends with `not-found`. Both paths were run on an empty database with these functions, with the state of the captured page written by SQL. Each ended with a text, no failure marker and no open Digest job, and the sweep then opened one.
+- The order for the owner, if he wants the sweep gone: first open the Digest at the end of such a fetch for every Provider (a bug fix, because Claude Code and Codex have no such sweep), then delete the sweep. Before that the removal loses a Digest.
+
+## New entries
+None.

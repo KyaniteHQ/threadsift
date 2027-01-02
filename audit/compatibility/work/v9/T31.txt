@@ -1,0 +1,89 @@
+New removals: 4, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H11-2 -> R4-T31-10 (same guard, same query first)
+- H12-21 -> T31-20
+- H12-25 -> T08-3 (`docs/architecture/ai-tasks-and-providers.md:34`), R5-T31-951 (`GLOSSARY.md:107`)
+- Q10-29 -> T08-3, R5-T31-951
+- Q13-22 -> T08-3, R5-T31-951 (`GLOSSARY.md:107,171,175`)
+- Q14-13 -> T31-20
+- U4-11 -> T31-23 (all 30 names)
+- U4-15 -> T31-21 (`ps-item`), T31-9 (`rd-count`)
+- U4-17 -> new entry R8-T31-1
+- U4-29 -> new entry R8-T31-2
+- U4-31 -> in parts:
+  - `.fl-empty` and `.st-list` colours -> R4-T31-9 (part), both stay
+  - `:has(.pg-title)` in `web/src/settings/settings.css` -> R5-T31-112, stays
+  - `web/src/frame/frame.css:163` -> R5-T28-17, stays
+  - Reader gaps and Desk `.rel` -> R4-T31-8
+  - `.reader { flex }` -> R6-T31-4, stays
+  - `.rd-note` -> T31-12
+  - `web/src/library/library-desk.css:3` -> R4-T31-9
+  - `extension/entrypoints/pages.css:16` -> R6-T31-8, stays
+  - `.pic` -> new entry R8-T31-3
+  - `.field` and `.fld > .field` colours -> new entry R8-T31-4
+- U6-21 -> T08-3, R5-T31-951
+- Y31-5 -> T31-8 (the three `word-spacing: 0` lines), R3-T31-3 (the two `letter-spacing: normal` lines, stay)
+
+## Changes to known entries
+None.
+
+## New entries
+### R8-T31-1 The separate page width of Settings
+- Class: A (the look before 5218ebc4, in which Settings had a wider column than other pages)
+- Verdict: delete now
+- Merged from: U4-17
+- What it is, and which older thing it serves: `--page-settings` once gave Settings a width of its own. Today it is only another name for `--page-max`, and the one rule that reads it never limits anything.
+- Places:
+  - `design/system/tokens.css:53` (`--page-settings`): delete the line
+  - `web/src/frame/frame.css:243-245` (`.pg[data-column="settings"] .pg-col`): delete the rule
+- Proof: a search for `page-settings` in `web`, `design`, `extension`, `docs`, `tools`, `smoke`, `test`, `DESIGN.md` and `.impeccable` finds only these two places. The limit is `--page-max` plus twice `--edge`. `--edge` is at least `(100% - --page-max) / 2` (`design/system/tokens.css:55`), so the limit is at least 100%. `.pg-col` already has `width: 100%` (`web/src/frame/frame.css:229`). In a narrow window `--edge` is 20px (`design/system/tokens.css:125`), which makes the limit 1360px for a window under 760px. cdc7d942 (2026-11-29, #887) brought the token as 1120px, beside `--page-col: 880px` for the other pages. 5218ebc4 (2026-12-24, #1140) made it 1320px, and 4cf0345f (2026-12-25, #1247) made it `var(--page-max)`.
+- What you tried to save it: a second value of `--edge`. Gallery sets one only for the column `notice` (`web/src/frame/frame.css:335-338`), and the Library sets its own on `.lib`; neither reaches Settings. No Style sets `--page-max`, `--page-settings` or `--edge`. `100%` has the same base in `width`, `max-width` and the side padding of this element, also with the space for the scrollbar.
+- Must keep working, and how to check it: `--page-max` and `--edge` stay. Open Settings at about 700, 1300 and 2000 pixels: the columns keep their place. This was worked out from the rules and not opened in a browser.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 4
+
+### R8-T31-2 The field background on the sign-in screens
+- Class: B
+- Verdict: delete now
+- Merged from: U4-29
+- What it is, and which older thing it serves: the sign-in, setup and reset screens set `--surface` to the colour of their band. Nothing drawn there shows that colour. No earlier use was found.
+- Places:
+  - `web/src/access/door.css:4` (`--surface`): delete the line
+- Proof: inside `.door` (`web/src/kit/AuthShell.tsx:7`) two parts have a rule with `var(--surface)`. For `.field` (`design/system/components.css:32`), `web/src/frame/page-parts.css:57-63` sets `background: transparent`; it has the same weight and is loaded later (`web/src/app.css`). For `.reveal-value` (`web/src/access/access.css:71`), `.app .door .reveal-value` (`web/src/access/door.css:94-99`) sets `transparent` and is more specific. 5218ebc4 (2026-12-24, #1140) brought the line together with both transparent rules.
+- What you tried to save it: the other readers of `--surface` are the Library, the Reader, Highlights, the Paste card, the select in Settings, the demo notice and `bg-surface` in `web/src/base/float.ts:32`. None stands in `.door`: the demo notice comes before the page (`web/src/app/Screen.tsx:69`), and tooltips and dialogs are drawn in a portal. Tokens of a Style that are built from `--surface` are worked out on the app root, so this line does not change them.
+- Must keep working, and how to check it: `--surface-2` on the next line stays; buttons on hover and shown commands use it. Compare sign-in, setup and reset in Marker, Desk and Field, Light and Dark. This was worked out from the rules and not opened in a browser.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R8-T31-3 The size and crop of pictures in the old Library list
+- Class: A (the pictures in list rows before 5218ebc4)
+- Verdict: delete now
+- Merged from: U4-31 (the part on `.pic`)
+- What it is, and which older thing it serves: the class `pic` filled a frame in a Library row and cropped the picture from the top left. Only pictures inside a saved text have the class now, and their own rule replaces all four values.
+- Places:
+  - `design/system/components.css:112` (`.pic`): keep only `display: block;`
+- Proof: `className="pic"` stands once, at `web/src/reader/StoredPicture.tsx:99`, always inside `.rd-media` (`:95`) and inside `.md` (`web/src/reader/PostText.tsx:55`). `.md .rd-media .pic` (`web/src/reader/post-text.css:187-194`) sets `width`, `height`, `object-fit` and `object-position`, and it is more specific in the same layer. The Library row drew its picture with this class until 5218ebc4 (2026-12-24, #1140), which removed it from `ItemRow.tsx`. Library pictures now use `.it-pic`.
+- What you tried to save it: a Highlight on a picture puts a `mark` between `.rd-media` and the picture, and the selector still matches. The Extension, the picture tools, the smoke steps and the tests do not use the class.
+- Must keep working, and how to check it: `display: block` and the rule for Dark at `design/system/components.css:113` stay. Open an Item with pictures in its text, also one with a Highlight on a picture, in a wide and a narrow window. This was worked out from the rules and not opened in a browser.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: part of 1
+
+### R8-T31-4 The muted colour of a field, and the rule that takes it back
+- Class: A (the search and paste fields with an icon, before 5218ebc4)
+- Verdict: delete now
+- Merged from: U4-31 (the part on `.field`)
+- What it is, and which older thing it serves: a field was muted so that the magnifier or link icon inside it was grey. A second rule set form fields back to the text colour. No field holds an icon now.
+- Places:
+  - `design/system/components.css:32` (`.field`): remove `color: var(--muted);`
+  - `design/system/components.css:41` (`.fld > .field`): remove `color: var(--text);` and keep `grid-column: 1;`
+- Proof: the class `field` is drawn at `web/src/kit/FormField.tsx:154` and `extension/entrypoints/options/settings-section.ts:76`. Inside stand an `input`, which sets its own colour (`design/system/components.css:35`), and in one case the button that shows the Owner key (`web/src/kit/OwnerKeyField.tsx:68`), whose class `btn` sets its colour (`design/system/components.css:17`). The border, the focus ring and the placeholder name their colours. Until 5218ebc4 (2026-12-24, #1140) `SearchField.tsx` and `PasteBox.tsx` drew an `Icon` directly in a `.field`, and an icon takes the colour around it (`design/system/components.css:7`).
+- What you tried to save it: `FormField` takes children, but `OwnerKeyField` is the only caller that gives any. The Extension passes only the input.
+- Must keep working, and how to check it: `.field input::placeholder` (`design/system/components.css:36`) keeps the placeholder muted. Change both places together. Compare the sign-in field with its button, a field in Settings and the options page of the Extension. This was worked out from the rules and not opened in a browser.
+- Step first: none
+- Goes before or with: none needed; R3-T31-1 removes the magnifier icon itself
+- Rough lines that go: parts of 2
+

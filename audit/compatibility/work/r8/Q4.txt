@@ -1,0 +1,206 @@
+### Q4-1 Unversioned bot addresses
+- Kind: removal
+- Remove BOT_ADDRESSES and servedPath from both Hono apps, including the unintended PATCH alias.
+- Places: src/http/app.ts:15–27, src/targets/node/index.ts:7,22, bot/scripts/threadsift.sh:31–37, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, test-worker/built-worker.test.ts:121, test/bot-script-links.test.ts:49.
+- Proof: fc8e5564 kept /api/items, /api/items/batch and /api/topics for the installed script. The skill uses /api/v1 at skills/threadsift-api/SKILL.md:22, the web app at web/src/store/api.ts:71,90 and the Extension at extension/lib/save-request.ts:43. Normal unrouted handling remains at src/http/app.ts:48.
+- Needs a step first: Release and install the script with check, topics, search, save and bookmarks-send moved to v1. Finish old runs and verify every Instance. Leave marker, task and install paths alone.
+
+### Q4-2 Tidying sent as proposals
+- Kind: removal
+- The webhook and task read translate tidy to proposals for the earlier skill.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61, test/bot-kinds-apply.test.ts:38.
+- Proof: src/core/compose/bot-kinds.ts:9–16 registers tidy directly. The skill follows supplied instructions and schema. The result endpoint resolves the real task from its row at src/features/ai/core/bot-answer.ts:44–56. See roadmap.md:27.
+- Needs a step first: Settle open tasks and cached task files. Switch both producers and the installed skill to tidy together. Script update alone can leave an older skill.
+
+### Q4-3 Retired task dispatch
+- Kind: removal
+- Remove topic_overview, topic_proposals and disagreement_proposals from the bot instructions.
+- Places: bot/skills/threadsift/SKILL.md:61–62, roadmap.md:27, test/bot-task-route.test.ts:132.
+- Proof: src/core/compose/bot-kinds.ts:9–16 and src/features/ai/core/bot-task-kinds.ts:25–39 cannot dispatch them. Keep unsupported-kind handling and closed-task coverage with an arbitrary unknown kind.
+- Needs a step first: Check and settle any earlier tasks and webhook deliveries before updating the bot.
+
+### Q4-4 Summary in supplied Digest
+- Kind: removal
+- Delete the summary example key and stale fixture field.
+- Places: bot/skills/threadsift/SKILL.md:121, test/library.test.ts:138, roadmap.md:27.
+- Proof: src/core/contract/digest-schema.ts:27–31 takes title, topic, tags, keyPoints and optional keptComments. The intake schema at src/core/contract/x-intake-contract.ts:30 uses this object and strips the extra key. Keep the fixture’s key point edge values.
+- Needs a step first: Refresh the installed skill with the bot release.
+
+### Q4-5 Sample Digest as update signal
+- Kind: removal
+- A release creates a verification task merely to trigger the installed script’s update check.
+- Places: src/features/ai/core/bot-release-wake.ts:23–72, src/features/ai/core/bot-task-start.ts:44, src/features/ai/core/ai-task-writes.ts:14, src/core/ai-tasks/ai-task-lifecycle.ts:148, bot/scripts/threadsift.sh:497–514,960, roadmap.md:26.
+- Proof: Ping exits before the script reaches its update check. The wake path calls sendVerificationDigest without a user waiting for a Digest. Keep real Verify and task tests.
+- Needs a step first: Ship update-on-ping, confirm its install report, switch wake delivery to ping with dispatch and retry safeguards, then settle release-wake rows before removing the purpose. Otherwise idle bots lose automatic discovery.
+
+### Q4-6 Missing delete route
+- Kind: removal
+- Remove the 404 to no-route mapping and its suppression of the failure notice.
+- Places: web/src/store/delete-api.ts:51–52, web/src/store/deletion.ts:16,115, web/src/store/deletions.ts:64–65,146, web/src/store/library-deletions.ts:32–33.
+- Proof: src/features/item/http/guarded-delete-route.ts:80–96 returns 200 gone for a missing Item, including retries. Treat proxy 404 as refusal. Keep the local block when the sign-in or clock is unavailable.
+- Needs a step first: Reload tabs on the deployed build.
+
+### Q4-7 Version diagnosis
+- Kind: removal
+- Drop the special different-version explanation on schema failure or missing deletion prerequisites.
+- Places: web/src/base/calls.ts:164–172, web/src/base/version-message.ts:5–8, web/src/base/text.ts:327–330, web/src/store/library-deletions.ts:33.
+- Proof: Neither branch checks a version. Retain safeParse, throwing on malformed answers, ordinary error feedback and web/src/base/instance-clock.ts:5–13. A missing header or malformed response can happen today. Keep reload for unavailable lazy chunks.
+- Needs a step first: Refresh tabs on deployment.
+
+### Q4-8 Omitted revokeTokens
+- Kind: removal
+- Remove optionality and default false from reset.
+- Places: src/core/contract/access-wire.ts:41–49, src/features/access/http/access-routes.ts:144–145.
+- Proof: web/src/data/access-api.ts:98–105 posts a boolean for both methods. web/src/access/use-log-reset.ts:82–83 and web/src/access/use-configured-reset.ts:59 explicitly convert unchecked to false. Require it and let validation reject omission with 400.
+- Needs a step first: none
+
+### Q4-9 Omitted dailyBudget
+- Kind: removal
+- Require a number or explicit null in POST /api/tokens. Remove its wire default.
+- Places: src/core/contract/access-wire.ts:83–86, src/features/access/http/access-contract.ts:191, src/features/access/http/access-routes.ts:177–179, src/features/access/core/tokens.ts:75.
+- Proof: web/src/settings/use-token-create.ts:62–68 and web/src/data/access-api.ts:141–146 always supply the choice. tools/extension-save-target.ts:139–143 does too. Omission can get 400. Keep the Bot setup default at src/features/ai/http/bot-install-routes.ts:64 and the form’s initial value.
+- Needs a step first: none
+
+### Q4-10 Bot token details
+- Kind: removal
+- The bot-specific 201 sends token.id, token.lastUsedAt and token.budget unnecessarily.
+- Places: src/features/ai/http/bot-install-routes.ts:61,103–106, src/core/contract/access-wire.ts:95–109, web/src/bot-setup/bot-token-api.ts:5.
+- Proof: web/src/bot-setup/use-bot-token.ts:34–35 keeps name, scopes and value only. Narrow this parser and response together. Keep the stored id for install authorization and ordinary token creation’s row for web/src/settings/use-tokens.ts:23–27,134.
+- Needs a step first: none
+
+### Q4-11 AI settings revision
+- Kind: removal
+- Drop revision from GET and successful PUT settings views.
+- Places: src/features/ai/core/ai-settings.ts:39, src/core/contract/ai-settings-contract.ts:111, src/features/ai/http/ai-routes.ts:101–108.
+- Proof: web/src/data/ai-api.ts:25–63 parses it but no AI control consumes or returns it. The save reads and guards its own revision at src/features/ai/core/ai-settings.ts:75–84. Keep the counter and 409.
+- Needs a step first: none
+
+### Q4-12 AI refusal payloads
+- Kind: removal
+- Drop upstream status from private save and verify responses. Narrow save refusals to model-not-found, invalid-effort and not-configured.
+- Places: src/core/contract/ai-contract.ts:42–47, src/core/contract/ai-settings-contract.ts:118,124, src/features/ai/http/ai-routes.ts:107–110,131–135, src/features/ai/core/verify-model.ts:38–44.
+- Proof: web/src/settings/use-ai-form.ts:28–41,79 reads reason and levels. Save resolves selection and checks login at src/features/ai/core/ai-settings.ts:51–66 and src/targets/node/slotted-cli.ts:118–123. Grok readiness has a separate 400. Keep internal status for retries, especially no-json.
+- Needs a step first: none
+
+### Q4-13 X refusal payloads
+- Kind: removal
+- Drop upstream status from token save and verify responses. Only secret-missing can be a refusal of save.
+- Places: src/core/contract/x-api-contract.ts:163–178, src/features/x/core/x-api-token.ts:123–142,188–214, src/features/x/http/x-api-routes.ts:137–150.
+- Proof: Saving seals locally. web/src/settings/use-x-token-form.ts:71,126–129 uses the save discriminator and Verify reason or balance. Preserve verification reasons, internal metering and status handling.
+- Needs a step first: none
+
+### Q4-14 GitHub save refusal alternatives
+- Kind: removal
+- Narrow save refusal to secret-missing without the always-null provider status.
+- Places: src/core/contract/github-contract.ts:27–30,46, src/features/github/core/github-token.ts:48–68, web/src/settings/use-github-form.ts:43–46.
+- Proof: Save never probes GitHub. All six remaining reasons and real upstream status belong to verification at src/features/github/core/github-token.ts:84–129. Keep that status distinction at web/src/settings/github-text.ts:63–76.
+- Needs a step first: none
+
+### Q4-15 Highlights Item save time
+- Kind: removal
+- Drop entries[].item.savedAt from initial and subsequent Highlights pages.
+- Places: src/core/contract/highlights-page-contract.ts:19, src/features/item/core/highlights-page.ts:143,162.
+- Proof: web/src/highlights/highlight-groups.ts:15–25 groups by Item id and web/src/highlights/HighlightGroups.tsx:17–26 uses id, topic color, picture, title and source. Entry date, kind and id drive pagination at src/core/contract/highlights-page-contract.ts:41–55. Preserve list and Reader save dates.
+- Needs a step first: none
+
+### Q4-16 Pasted text revision echo
+- Kind: removal
+- PUT /api/items/{id}/text sends itemRevision to a caller that ignores the body.
+- Places: src/features/item/http/pasted-text-routes.ts:30–33,56, web/src/data/keeping-api.ts:84–104.
+- Proof: sendPastedText maps status to a result, and web/src/reader/PastedText.tsx:48,142–148 reloads after writes. Keep the request revision and server guard at src/features/item/core/pasted-text.ts:76–78,132 and revisions returned to Note and Highlight callers.
+- Needs a step first: none
+
+### Q4-17 Guarded delete outcome split
+- Kind: removal
+- The private 200 distinguishes deleted from gone solely in its payload.
+- Places: src/core/contract/guarded-delete-contract.ts:28, src/features/item/http/guarded-delete-route.ts:56–59,81–83, web/src/store/delete-api.ts:45–48.
+- Proof: After validation both produce exactly gone. Keep idempotent success, including a lost first answer. Replace with one unambiguous validated success signal on both sides, preserving rejection of an unexpected body or status.
+- Needs a step first: Update both sides together and reload tabs.
+
+### Q4-18 Too-early delete Item
+- Kind: removal
+- Drop item only from the too-early 409 variant.
+- Places: src/features/item/http/guarded-delete-route.ts:88–97, src/core/contract/guarded-delete-contract.ts:30–33, web/src/store/delete-api.ts:19–30.
+- Proof: The early deadline maps to refused and drops the Item. Changed and late answers carry it into the cache at web/src/store/library-deletions.ts:50–55. Keep deadline checks and the code.
+- Needs a step first: none
+
+### Q4-19 Restore id echoes
+- Kind: removal
+- Start, async cancel and resume return a redundant {id} on 202.
+- Places: src/features/backup/http/restore-routes.ts:119,140,163,228,254,274.
+- Proof: web/src/settings/restore-api.ts:63–86 reads success or tolerated status only. Keep status distinctions and creation’s 201 id and partBytes used at web/src/settings/restore-upload.ts:79–85.
+- Needs a step first: none
+
+### Q4-20 Restore progress outside table copying
+- Kind: removal
+- The running response includes restored counts for check, files, search, highlights and finish.
+- Places: src/core/contract/restore-contract.ts:249–254, src/features/backup/core/restore-state.ts:144, src/features/backup/http/restore-route-text.ts:71.
+- Proof: web/src/settings/RestoreBlock.tsx:88–94 reads counts only for tables. Preserve done counts at lines 60–65, persistent tallies and phase progression.
+- Needs a step first: Reload polling tabs with the new schema.
+
+### Q4-21 Restore flags outside picker states
+- Kind: removal
+- Drop libraryEmpty and onlyWaitingLinks for running, cancelling and cancel-failed, and onlyWaitingLinks for paused. Neither flag is needed on failed while holdsLibrary is true.
+- Places: src/core/contract/restore-contract.ts:223–227,248–270, src/features/backup/core/restore-state.ts:93–116.
+- Proof: web/src/settings/RestoreBlock.tsx:177–193,202–231 only offers the picker or waiting warning outside those states. Paused separately reads libraryEmpty at web/src/settings/restore-text.ts:165–173. Preserve database throughout for web/src/settings/use-restore.ts:156–160 and keep actual emptiness checks.
+- Needs a step first: Reload polling tabs with the new schema.
+
+### Q4-22 Restore command refusal codes
+- Kind: removal
+- Narrow web command codes to restore-open, library-not-empty, not-uploading, incomplete-upload and too-many-entries. The other zip failures belong to status polling.
+- Places: src/core/contract/restore-contract.ts:142–152, src/features/backup/http/restore-routes.ts:180–212,226–238, web/src/settings/restore-api.ts:24–30,40,60,70, web/src/settings/restore-text.ts:161.
+- Proof: Only create 409, part 409 and start 400/409 enter refusalOf. Keep validation for general 400 errors without codes and all asynchronous failure labels, including incompatible builds. Cancel and resume only test statuses.
+- Needs a step first: none
+
+### Q4-23 Old card excerpt
+- Kind: unsure
+- Remove the excerpt projection, cover-only text extraction and cache from Item summaries.
+- Places: src/core/contract/item-wire.ts:73, src/features/item/core/item-view-columns.ts:13,24, src/features/item/core/cover-excerpt.ts:123–129, test/x-cover-excerpt.test.ts:34, test/restore-run.test.ts:121, test/list-fixtures.ts:34.
+- Proof: 5218ebc4 removed the only card reader afterTitle(item.excerpt,title). No named client selects it today. Keep firstHighlightLine and the shared limit used for highlightLine. The public schema still exposes a short preview that an agent could choose to read via skills/threadsift-api/SKILL.md:26.
+- Needs a step first: Confirm the public list preview can go, then refresh tabs.
+
+### Q4-24 Old card repository description
+- Kind: unsure
+- The summary-level description survived removal of its card reader.
+- Places: src/core/contract/item-wire.ts:72, src/features/item/core/item-view-columns.ts:23, src/features/item/core/item-selection.ts:46.
+- Proof: 5218ebc4 removed afterTitle(item.description,title). The Reader uses repository.description at web/src/reader/RepositoryBlock.tsx:9–17. Keep that and indexed descriptions. An agent could still read the list field via OpenAPI even though none of the named clients selects it.
+- Needs a step first: Confirm agents can use detail instead of a list preview.
+
+### Q4-25 General import cursors
+- Kind: unsure
+- The retired web Import flow left GET /api/imports/{name}, batch import input, validation field and output, previous and previousUpdatedAt variants, and stored cursor rows.
+- Places: src/features/paste/http/import-route.ts:15–38, src/core/contract/import-contract.ts:11–38, src/core/contract/batch-wire.ts:14–33, src/features/paste/core/batch-paste.ts:284–301, src/features/paste/core/import-cursor.ts:24–66, src/core/schema/import-tables.ts:7, src/features/backup/core/backup-tables.ts:151.
+- Proof: 623d12bd says cursors stayed for the bot. But bot/scripts/threadsift.sh:35–37,203,237 sends links alone and advances its separate bookmark window. web/src/paste/batch-api.ts:23 also sends links alone. The generic read is outside the served document (src/http/served-document.ts:84–90), yet src/features/paste/http/batch-routes.ts:41 explicitly advertises cursor writes to current v1 agents. Confirm whether that independent capability is intended.
+- Needs a step first: Check all Instances and archives for saved import progress. Preserve or finish it before retiring the table, export and restore handling. Keep x-bookmarks-marker and its own concurrency guard.
+
+### Q4-26 Bot error prose
+- Kind: unsure
+- The task error payload supplies a sentence whose contents are ignored.
+- Places: bot/scripts/threadsift.sh:72–74,650, src/features/ai/http/ai-task-routes.ts:52–57,83–90, src/features/ai/core/bot-answer.ts:19–22,48–52.
+- Proof: The error branch records task and job ids and reportedWrites without reading answer.text. Keep the error signal and strict validation. Replacing the string with one explicit marker would lose any diagnostic available from the outgoing script or HTTP trace.
+- Needs a step first: Coordinate script and server, finish outstanding callbacks and retain local diagnostics.
+
+### Q4-27 Extension answer projections
+- Kind: unsure
+- The former cross-build field-picking rule is gone but two schema projections remain.
+- Places: extension/lib/address-check.ts:11, extension/lib/save-request.ts:10, src/core/contract/access-wire.ts:115, src/core/contract/item-route-wire.ts:10–13.
+- Proof: 9a7f5831 introduced picking and d912940c explains why the rule went away. The scopes pick is identical to the whole schema. URL-only parsing accepts a missing or invalid Item but also avoids validating unrelated data on a successful save, a potential current benefit.
+- Needs a step first: If switching to full validation, coordinate installed Extensions and Instances.
+
+## Looked old but stays
+
+- Public v1 operations, query defaults, supplied page, X content, custom Digest, optional keptComments, correction revisions and batch results are current agent inputs and outputs. The skill delegates details to OpenAPI at skills/threadsift-api/SKILL.md:26.
+- Bot 403 sentences still drive check, read, install and saved-copy-kept at bot/scripts/threadsift.sh:47–60. Retain the distinctions until the script consumes scope and a distinct install refusal. The latter currently has no scope field (src/features/ai/http/bot-install-routes.ts:99).
+- The bot report’s separate skill and version can diverge on a normal staged update (docs/architecture/extension-and-threadsift-bot.md:31–38). Preserve normal update, refusal and anti-downgrade behavior.
+- 202 waiting and 409 overtaken are live even when clients show generic failure or closed (src/features/paste/core/paste-refusal.ts:150–156). Extension replacement can genuinely need delete permission (src/features/paste/core/page-save.ts:76–88).
+- A previous Digest can survive a refresh. The older comment explanation at src/core/contract/comment-view.ts:89 describes content age. Supplied Digests can lack commentsRead at src/features/digest/core/digest-publish.ts:112.
+- Look initialization can reconcile fresh browser choices absent from the Instance (web/src/look/use-settings.ts:121–122, web/src/look/look-queue.ts:192–206). Passkey browser fields and share-target defaults accept current external input.
+- Reset activation time differs by recovery mechanism (src/features/access/http/access-routes.ts:148–150). Unreadable token scopes, library identity, stale revisions, mismatched archive refusals, malformed requests and unknown callback types retain defensive roles.
+- Keep the 400 without code for generic validation at src/http/app.ts:28–29 and derived origin, size and media-type refusals at src/http/derived-refusals.ts:55–93.
+
+## Covered
+
+- Static inventory at d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Counted 90 app.openapi registrations in src/features/*/http, plus GET /api/v1/openapi.json and GET and POST share. Compared with src/http/routes.ts:37–78, src/http/app.ts:25–54, both path matchers, shared request and error handling and the served document filter.
+- Access 24 (session, setup, login, owner key, logout, tokens, scopes, passkeys, Look), AI 16 (settings, language, verify, task read/result, bot setup, install, update and tests), backup 11 (Export, Restore, Daily copy), catalog 4 (topics, correction, Tidying and undo), digest 1, GitHub 4, Item 14 (list, detail, status, opened, related pick, files, both deletes, text, Notes and Highlights), paste 7 (save, batch, imports, bookmark window and waiting), X 9 (reader, token, limits, verify, check and intake).
+- Compared request and answer schemas, field references, explicit and middleware statuses, refusal codes and consumer paths across web/src, extension, bot/scripts/threadsift.sh, bot/skills and skills/threadsift-api. Followed ambiguous branches into writers and selected history. No live calls, builds or tests. Static searches cannot prove arbitrary agent choices or every combination of nested provider, job and archive states. Public fields with plausible independent use are marked unsure.
+- Initial extension/src, guessed verification and restore-status paths missed. Repeated searches over extension, web/src/settings and src/features/backup found the actual files. Broad output was narrowed with follow-up searches. Shell temporary files were unavailable for heredocs, so inventory used inline reads and the report used a direct patch.

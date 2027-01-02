@@ -1,0 +1,177 @@
+# P14
+
+### P14-1 Clearing the answer of ended Digest tasks
+- Kind: removal
+- What / which older thing it serves: `sentRepliesCleared` sets `result` to null when the task has ended. Builds before d33f7b97 (#1448) kept the answer of an ended Digest task of an Item; today's build keeps none.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28` (`result: case when ${ENDED} ...`) and its import at `:6`; `ENDED` in `src/core/ai-tasks/ai-task-state.ts:28` (this was its only user); tests `test/ai-task-texts.test.ts:13` (`ENDED`), `:66-67` (ended rows with `result: "words"`) and `:70-75`; also `test/x-withdraw-order.test.ts:54` and `test/write-order.test.ts:31` (ended tasks that hold an answer).
+- Proof: The statement touches only tasks with `kind = 'digest'` and this Item's `item_id`. A task with an Item always has a job (`ownerOf` in `bot-task-start.ts:33`; `startTask` in `ai-tasks.ts:45`; `NO_JOB` has both null), so it ends only through `completedAiTask`, `failed()` or `abandonedBotTasks`, which set `result: null`, or through `chargedAiTask`, which starts from `reported`, where it is already null. The one end that keeps an answer, `answerWithoutJob`, is for tasks without a job and without an Item. Commit d33f7b97 removed `endedResult`: "No AI task keeps its answer once it ended". The `inputs` part of the same write stays for waiting bot tasks.
+- Needs a step first: in the one conversion set `result = null` for every ended row of `ai_tasks` that has an `item_id` (or delete the ended rows). Otherwise an old answer could keep words of a withdrawn reply.
+
+### P14-2 `readsItem` checks for other forms of a task context
+- Kind: removal
+- What / which older thing it serves: Three checks in one expression: the context is valid JSON, the named object has a `digest`, and the task is open. They served contexts of removed kinds and tasks that kept their context after they ended.
+- Places: `src/core/ai-tasks/ai-task-state.ts:30-32`: `case when json_valid(...) ... else 0 end`, `json_type(..., named.path || '.digest') is not null`, and `${OPEN} and`; the sentence on `id` and `digest` in `docs/architecture/ai-tasks-and-providers.md` (The task row).
+- Proof: Every non-null context is written by `JSON.stringify(context)` (`bot-task-kind.ts:34`); CLI and sample tasks store null, for which `json_tree` gives no row. Of the four kinds, `related_pick` (`VersionSchema`) and `tidy` (`SentSchema`) hold objects with the key `id`, and each of those has `digest`; `digest` and the X link task use `itemId`, so the second check is always true. Since d33f7b97 each end sets `context: null` (`ai-task-lifecycle.ts:75`), so a task that is not open has no context to match; `supersededTasks` checks `OPEN` itself as well. `exists (select 1 from json_tree(context) where key = 'id' and atom = ?)` gives the same answer.
+- Needs a step first: set `context = null` for ended rows of `ai_tasks`, and let no task of an older build stay open.
+
+### P14-3 `ai_tasks.status` and `status` in the answer for a refused AI
+- Kind: removal
+- What / which older thing it serves: The HTTP status of a refusal, stored on the task and sent to the browser. It is left from the Providers that were called over HTTP (removed in 6a584e54, #1439).
+- Places: column `src/core/schema/ai-task-tables.ts:21`; `Setting` and `Failure.status`, `status:` in `failed`, `completedAiTask`, `abandonedBotTasks` (`src/core/ai-tasks/ai-task-lifecycle.ts:54,57,83,150,185` and the constants `:59,:61`); `AiRefusedSchema.status` on the wire (`src/core/contract/ai-contract.ts:45`, in the answers of `PUT /api/settings/ai` and `POST /api/settings/ai/verify`); `task.status` in `src/features/ai/core/bot-verify-wait.ts:96`; `verify-model.ts:42`; `failedSend` in `bot-task-send.ts`; tests `test/ai-task-lifecycle.test.ts:158-159` and the `status: null` inputs, `test/bot-task-rows.ts`.
+- Proof: The only reader of the column is `refusalOf` in `bot-verify-wait.ts:96`, which puts it into the answer of Verify. No caller uses it there: `refusalText` in `web/src/settings/use-ai-form.ts` takes only `reason` and `levels`, `resultOf` in `grok-bot-task-test.ts` takes only `reason`. No other SQL reads `aiTasks.status`.
+- Stays: the number in memory between a CLI executor and `retriesAi` (`ai-contract.ts:67`): a `no-json` with a status (Claude Code reports 400 or 422) is not tried again. It can stay a field of the internal type only.
+- Needs a step first: none beyond the schema conversion.
+
+### P14-4 `revision` in the answer of the AI settings
+- Kind: removal
+- What / which older thing it serves: `AiSettingsView.revision` is sent on each read and save of the AI settings. Its readers were the model list over HTTP and OpenRouter Connect (`useModelList(..., view.revision)`, `ConnectStartInput.revision`), both removed in 6a584e54.
+- Places: `src/core/contract/ai-settings-contract.ts:111`; `src/features/ai/core/ai-settings.ts:39`.
+- Proof: No file under `web/src`, `extension`, `tools`, `smoke` or `test` reads `revision` of this view; the tests that count revisions read the table. A save does not send it back: `settingsAsLoaded` guards with the revision that the save itself loaded.
+- Stays: the column `ai_settings_revision.revision`, `LoadedAi.revision` and `settingsAsLoaded`.
+- Needs a step first: none.
+
+### P14-5 "Unreadable context" of a bot task, and the task read that answers `unsupported-task`
+- Kind: removal
+- What / which older thing it serves: The task read, the send and the staleness check have an own answer for a running task whose kind is unknown or whose stored `context` does not fit its schema. Only a task that another build opened can be one.
+- Places: `src/features/ai/core/ai-task-read.ts:22,32-34` (`unsupported`, `task.context ?? ""`); `src/features/ai/http/ai-task-routes.ts:26-29` and `:70-71` (the 400 of `GET /api/ai-tasks/{id}`); the `| null` of `BotAnswering.describe` and `describerOf`; `bot-task-answering.ts:59,86` (`context: unreadable`); `bot-task-kind.ts:26` (``sql`0` ``) and `:92`; `webhookBodyOf` returning null and the `refused` send after it (`bot-task-send.ts`).
+- Proof: `purpose: "work"` tasks are inserted only by `botStep` for the registered kinds, and `BotTaskKinds.work` is a total record over them; other purposes use the sample task, whose `describe` ignores the context. A context is `JSON.stringify` of a value of the same schema, and only the end of a task changes it (to null). `readableTask` has already answered `closed` for an ended task. So within one build `describe` never gives null. `JSON.parse` with the schema, which throws, is enough.
+- Stays: `unsupported` of the result route (`bot-answer.ts:46`), because the credential of an X link task can be sent to `/result` today, and the same answer of the intake route.
+- Needs a step first: stop the Instance or let all open bot tasks end before an update that changes a context (a task lives at most 60 minutes). Without the code, a task opened by the other build makes its job fail until the job is out of attempts.
+
+### P14-6 Second check of a bot answer that was already accepted
+- Kind: removal
+- What / which older thing it serves: `apply` checks the stored answer against the schema again and ends the task as `no-json` ("The Grok Bot answer no longer fits its task"). Only a build whose schema changed between the acceptance and the apply can refuse there.
+- Places: in this share `ENDS_AN_ANSWERED_TASK` holding `no-json` (`src/core/ai-tasks/ai-task-lifecycle.ts:63`) and the test case "an unreadable answer" (`test/ai-task-lifecycle.test.ts:167-172`); the branch itself in `src/features/ai/core/bot-task-apply.ts:19-23`. Same kind: `answeredDigest` giving `no-json` in `src/features/ai/core/bot-verify-wait.ts:99-103`, and `no-json` in its `BotRefusalSchema`, which no bot task then stores.
+- Proof: `acceptBotAnswer` stores `JSON.stringify(parsed.data)` of the same schema with the same stored `context` (`bot-answer.ts:54-60`, `bot-task-answering.ts:41-50`). Nothing changes `result` or `context` of an answered task before the apply. The transforms in the schemas (trim, names without invisible characters) give the same value on a second run. A `no-json` of a CLI run comes from an unanswered task, for which the move `refuse` is enough, so the set is left with `stale` alone.
+- Stays: parsing the stored text, as a plain parse that throws.
+- Needs a step first: as P14-5: no answered task may wait during an update.
+
+### P14-7 `isNull(answeredAt)` in `expireAiTasks`
+- Kind: removal
+- What / which older thing it serves: The first branch leaves out tasks that are answered, among tasks that have no job or that a CLI runs. Such a task is never open and answered at once in today's build.
+- Places: `src/core/ai-tasks/ai-task-lifecycle.ts:224`; the "leaves" cases for `answered` of "a passed deadline of a model" and "... of the bot without a job" in `test/ai-task-lifecycle.test.ts:197-210`.
+- Proof: The sweep moves only open tasks (`MOVES.expire`). `answeredAt` is set only by `answeredAiTask`, only for bot tasks (`bot-answer.ts:46` refuses another executor; the X link intake is a bot task with a job). Without a job the same write moves the task to `done` (`answerWithoutJob`). So an open task with `answeredAt` always has a job and the bot as executor, and the next line already leaves those out. The second branch, a day past the deadline, covers them and stays.
+- Needs a step first: none.
+
+### P14-8 `input_revision` of tasks that nobody compares
+- Kind: removal
+- What / which older thing it serves: Every AI task must name an `inputRevision`. For `related_pick` (the Digest id), `tidy` (the highest Digest id) and the two sample tasks (always 1) the value is stored and read by nothing.
+- Places: `src/features/ai/core/ai-kind-types.ts:21`, `ai-kind-model.ts:56`, `ai-task-writes.ts:29`; values at `src/features/related/core/related-kind.ts:46`, `src/features/catalog/core/tidy-kind.ts:205`, `src/features/ai/core/verify-model.ts:33`, `src/features/ai/core/bot-verify-task.ts:19`; `notNull` at `src/core/schema/ai-task-tables.ts:15`; `test/related-pick-tasks.ts:20` selects it.
+- Proof: The column has two readers. `sentRepliesCleared` (`ai-task-text.ts:22`) looks at `digest` tasks of an Item, and `x-intake-writes.ts:36` at X link tasks; both hold the Item's generation. A pick or a Tidying is judged by its `context` (`versionsHold`, `filedAs`).
+- Stays: the generation for `digest` and for X link tasks, so the column becomes nullable. Both also hold `generation` in their `context`, so the column could go entirely with a small change of those two readers.
+- Needs a step first: none beyond the schema conversion.
+
+### P14-9 The kind `proposals` for a Tidying
+- Kind: removal
+- What / which older thing it serves: `kindForBot` names a Tidying by a removed kind, because the installed bot skill refuses `tidy`.
+- Places: in this share `src/features/ai/core/ai-task-read.ts:7,38`; also `bot-task-kinds.ts` (`kindForBot`), `bot-task-send.ts` (`webhookBodyOf`), and the last sentence of "Tidying" in `docs/architecture/ai-tasks-and-providers.md`.
+- Proof: The function only replaces the word, and the doc gives the installed skill as its one reason. Roadmap item 3 plans the removal.
+- Needs a step first: teach the bot skill the kind `tidy` and install it on the Grok Bot; otherwise the bot reports `unsupported-kind` for every Tidying.
+
+### P14-10 `language` of `ai_settings_revision` shaped for ADD COLUMN
+- Kind: removal
+- What / which older thing it serves: The column has a default and carries its CHECK inside a custom column type. Migration 0002 added it to a table with a row, which needs a default and cannot add a table CHECK without a rebuild.
+- Places: `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`) and `:55` (`.default(DEFAULT_READING_LANGUAGE)`); `migrations/0002_one_digest.sql:93`.
+- Proof: The one row comes from the migration (`0000_library.sql:1612`) and the code only updates it (`languageSet`, the triggers), so the default fills nothing once the baseline inserts the row with its language. In one baseline the rule is a plain `check()` beside the two others. `test/restore-worker-fixtures.ts:26` inserts the row without a language and has to name one.
+- Stays: a start language for a new Instance, in the insert of the baseline, and `DEFAULT_READING_LANGUAGE` for the sample Digest.
+- Needs a step first: the one baseline of the migrations.
+
+### P14-11 The CHECK of the reading language accepts any two letters
+- Kind: removal, my choice
+- What / which older thing it serves: `glob '[a-z][a-z]'` instead of the 12 languages of `ReadingLanguageSchema`. Its only effect is that a later build can add a language without a new table.
+- Places: `src/core/schema/ai-settings-tables.ts:47`.
+- Proof: The only writer is `saveReadingLanguage`, behind the enum, and the other closed lists of this file are written out (`listed(ProviderSchema.options)`, `listed(CLI_CHOICES)`). That the loose form is meant for later languages is a reading of the code; the commit gives no reason.
+- What he loses: a new language then needs a change of the table.
+- Needs a step first: none; do it with P14-10.
+
+### P14-12 Executors `http` and `caller` in tests
+- Kind: removal
+- What / which older thing it serves: Tests use the executor names of the removed HTTP Providers and of a caller's Digest task.
+- Places: `test/ai-task-lifecycle.test.ts:54` (`MODEL = "http"`); also `test/write-order.test.ts:31` (`'http'`) and `test/x-withdraw-order.test.ts:54` (`'caller'`).
+- Proof: Today's build writes only `"cli"` (`ai-tasks.ts:58`) and `"grok-bot"`; `TextHolder` in `ai-task-writes.ts:20-22` allows no other. The tests pass because the code compares with `grok-bot` only. Use `cli`.
+- Needs a step first: none.
+
+### P14-13 Resets of task columns that are empty already
+- Kind: removal
+- What / which older thing it serves: `completedAiTask` sets `refusal: null` (and `status: null`), and `reportedAiTask` sets `result: null`. They date from before the states of a task had one owner.
+- Places: `src/core/ai-tasks/ai-task-lifecycle.ts:184-185` and `:124`.
+- Proof: `complete` starts only from `running`, and `refusal` and `status` are written only by moves that leave `running` for `reported` or `failed`; no move leads back to `running`. `report` starts from `UNANSWERED`, and `result` is written only together with `answeredAt`. The `result: null` of `completedAiTask` stays, because an answered task holds one.
+- Needs a step first: none.
+
+### P14-14 Test of a task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: The case renames a task to the removed kind `topic_proposals` and expects 409 for its read and its answer "so the bot cleans up". Such a row can only come from an older build.
+- Places: `test/bot-task-route.test.ts:128` (the test "answers 409 to a read and an answer for a closed task of a kind that is gone, so the bot cleans up").
+- Proof: No kind of today has that name. The 409 for closed tasks of a real kind has its own case just before it. The code needs no change: it checks for a closed task before it looks at the kind, also for current kinds.
+- Needs a step first: none; it goes together with P14-5.
+
+## Looked old but stays
+- `src/features/ai/core/ai-settings.ts:57` and `web/src/settings/AiProviderFields.tsx:72` (a saved `recommended` without a recommendation): the recommendation depends on the version and catalog of the CLI that is installed now.
+- `src/features/ai/core/ai-load.ts:33` (`secret-missing`, `unreadable`): the owner can lose or change the sealing key today.
+- `src/core/contract/ai-settings-contract.ts` optional `label`, `runs`, `id`, `efforts`, `typedEfforts` and `source: "fixed"`: Claude Code and Codex really answer differently, and the fixed list is used when Claude Code names no models.
+- `src/features/ai/core/ai-task-progress.ts` `expire`, `resend`, `charge` and the sweep a day past the deadline: a crash, a lost send or a bot that does not answer reaches them.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:126` `coalesce(sentAt, now)`: the bot can report before the send is marked.
+- `src/core/schema/ai-task-tables.ts:28` default 0 of `answer_refusals`: `openedAiTask` relies on it.
+- `src/core/schema/ai-task-tables.ts:33-35`: the three indexes serve the delete of an Item, the tasks of a job and the count of open bot tasks.
+- `src/core/digest-state/tidying-rows.ts` nullable `digest_id` and `test/tidying-fixtures.ts:100` (an Item with a Topic but no Digest): an agent can file an Item without a Digest through `PATCH /api/v1/items` today.
+- `src/core/schema/tidying-tables.ts:13,35` nullable `caller` and `title`: null means the app's own AI, and a title that did not change.
+- `src/features/catalog/core/tidyings.ts:60` an Undo that was already done answers `undone`: a repeated call after a timeout.
+- `src/core/contract/ai-contract.ts:93` `kind: "cli"`: the one value separates a connection from a refusal.
+- `src/features/ai/core/ai-kind-types.ts` `executor: "model"` and `basis`: a Digest checks the catalog version only for a CLI run.
+- `.claude/skills/**` and the `UPSTREAM.md` files: they describe today's rules and the source of copied text; nothing in them serves an older Threadsift.
+
+## Files
+- /home/user/ts-src/src/features/catalog/core/tidy-rules.ts: read
+- /home/user/ts-src/src/features/catalog/core/tidy-task.ts: read
+- /home/user/ts-src/web/src/store/tidying-api.ts: read
+- /home/user/ts-src/src/core/contract/tidying-contract.ts: read
+- /home/user/ts-src/test/tidying-fixtures.ts: read
+- /home/user/ts-src/src/features/catalog/http/tidying-routes.ts: read
+- /home/user/ts-src/src/core/digest-state/tidying-rows.ts: read
+- /home/user/ts-src/src/core/schema/tidying-tables.ts: read
+- /home/user/ts-src/test/tidying.test.ts: read
+- /home/user/ts-src/src/features/catalog/core/tidyings.ts: read
+- /home/user/ts-src/web/src/settings/AiModelFields.tsx: read
+- /home/user/ts-src/web/src/settings/AiProviderFields.tsx: read
+- /home/user/ts-src/.claude/skills/codebase-design/DEEPENING.md: read
+- /home/user/ts-src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md: read
+- /home/user/ts-src/.claude/skills/codebase-design/LICENSE: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/LICENSE: read
+- /home/user/ts-src/.claude/skills/ub-mode/LICENSE: read
+- /home/user/ts-src/web/src/app/LibraryProviders.tsx: read
+- /home/user/ts-src/web/src/app/PartsProvider.tsx: read
+- /home/user/ts-src/.claude/skills/codebase-design/SKILL.md: read
+- /home/user/ts-src/.claude/skills/layout-check/SKILL.md: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/SKILL.md: read
+- /home/user/ts-src/.claude/skills/ub-mode/SKILL.md: read
+- /home/user/ts-src/.claude/skills/codebase-design/UPSTREAM.md: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/UPSTREAM.md: read
+- /home/user/ts-src/.claude/skills/ub-mode/UPSTREAM.md: read
+- /home/user/ts-src/web/src/data/ai-api.ts: read
+- /home/user/ts-src/web/src/settings/ai-buttons.ts: read
+- /home/user/ts-src/src/core/contract/ai-contract.ts: read
+- /home/user/ts-src/web/src/settings/ai-form-input.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-kind-model.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-kind-publish.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-kind-types.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-kind.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-load.ts: read
+- /home/user/ts-src/src/features/ai/http/ai-routes.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-run.ts: read
+- /home/user/ts-src/src/core/kernel/ai-runtime.ts: read
+- /home/user/ts-src/src/core/contract/ai-settings-contract.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-settings-revision.ts: read
+- /home/user/ts-src/src/core/schema/ai-settings-tables.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-settings.ts: read
+- /home/user/ts-src/test/ai-task-lifecycle.test.ts: read
+- /home/user/ts-src/src/core/ai-tasks/ai-task-lifecycle.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-task-progress.ts: read
+- /home/user/ts-src/test/ai-task-read-http.ts: read
+- /home/user/ts-src/test/ai-task-read.test.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-task-read.ts: read
+- /home/user/ts-src/src/features/ai/http/ai-task-routes.ts: read
+- /home/user/ts-src/src/core/ai-tasks/ai-task-state.ts: read
+- /home/user/ts-src/src/core/schema/ai-task-tables.ts: read
+- /home/user/ts-src/src/core/ai-tasks/ai-task-text.ts: read
+- /home/user/ts-src/test/ai-task-texts.test.ts: read
+- /home/user/ts-src/src/features/ai/core/ai-task-writes.ts: read

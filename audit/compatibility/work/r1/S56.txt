@@ -1,0 +1,107 @@
+# S56: tests of Tidying, agent tokens, Waiting links, write order and the X API reader
+
+### S56-1 Fallback text for a token row without scopes
+- Kind: removal
+- What / which older thing it serves: the title of a parametrised test handles a token request that names no scopes. `POST /api/tokens` once gave such a request default scopes; it now requires `scopes`.
+- Places: `test/token-scopes.test.ts:163` (`scopes?.join(" and ") ?? "no scopes in its request"`; becomes `scopes.join(" and ")`). Nothing else holds that text.
+- Proof: `TOKENS` at `test/token-scopes.test.ts:56-59` types `scopes` as a required `Array<string>` and all 8 rows (60-70) give one. The request schema requires at least one scope (`src/core/contract/access-wire.ts:85`). `git blame`/`git log -L163,163`: the text came with 214fd4f2 (2026-11-12, #316). d912940c (2026-12-28, #1400, "require ... explicit token rights") replaced the row without scopes with `["read", "add"]` and dropped the `?` of the type, but left this line.
+- Must keep working: the 8 cases themselves, and the refusal of an empty scope list (`test/token-scopes.test.ts:214-224`).
+- Needs a step first: none
+- Confidence: high
+
+### S56-2 The removed executor "http" in test rows
+- Kind: removal (of the old value in fixtures; the tests stay with the current value `cli`)
+- What / which older thing it serves: AI tasks of the Providers that were called over HTTP, removed on 30 December 2026.
+- Places: `test/write-order.test.ts:31` (`'http'` in the inserted `ai_tasks` row); `test/ai-task-lifecycle.test.ts:54` (`const MODEL = "http"`), used at `:151`, `:200`, `:273`, `:285`.
+- Proof: a new task can only have the executor `grok-bot` or `cli` (`src/features/ai/core/ai-task-writes.ts:20-22`; writers `src/features/ai/core/ai-tasks.ts:58`, `src/features/ai/core/bot-task-start.ts:85`). 6a584e54 (2026-12-30, #1439) narrowed the type from `AiConnection["kind"]` to `"cli"`. `grep -rnE "'http'|\"http\""` over src, web, test, tools, bot, migrations and extension finds only these two tests and one unrelated URL scheme (`src/features/access/core/own-origin.ts:8`). The column is plain text without a CHECK (`src/core/schema/ai-task-tables.ts:16`), so the old value passes unseen.
+- Must keep working: both tests. They need an executor that is not the Grok Bot, which today is `cli`. The branches that compare with `GROK_BOT_EXECUTOR` (`src/core/ai-tasks/ai-task-lifecycle.ts:24`, `:144`, `:225`) stay, because `cli` tasks take the other side.
+- Needs a step first: none for the tests. Stored `http` rows in a real database are not read by these tests.
+- Confidence: high
+
+### S56-3 Bot token address in the lost-answer test of the token screen
+- Kind: removal
+- What / which older thing it serves: a test case for the bot token screen that this file no longer has.
+- Places: `test/token-controls.test.ts:23` (`"/api/settings/bot-token"` in the list for `losingAnswersOf`); the plural title `test/token-controls.test.ts:26` ("the screens that create an agent token").
+- Proof: `losingAnswersOf` (`test/hook-page.ts:66-82`) only drops answers of writes to the listed paths. The file draws only `TokensScreen` (`test/screens-tokens.ts`, which renders `TokensSection`) and the hook `useTokenSection`. The only web caller of `/api/settings/bot-token` is `web/src/bot-setup/bot-token-api.ts:5`, reached through `web/src/bot-setup/use-bot-token.ts:8`, and no settings module imports `bot-setup`. 16b3da46 (2026-12-24, #1144) added the address together with a case that drew `BotTokenScreen`; 28bc8046 (2026-12-24, #1162) removed that case and left the address.
+- Must keep working: the lost answer of `POST /api/tokens`. The route `/api/settings/bot-token` is current and stays; `test/bot-install.test.ts` covers it.
+- Needs a step first: none
+- Confidence: high
+
+### S56-4 The state "unreadable" of an agent token's scopes
+- Kind: removal, my choice
+- What / which older thing it serves: a token whose stored scope list this build does not know. That means a list with a scope name of another build (such as `digest`, which #1449 renamed to `change`, or a newer name after a rollback), or a damaged value. It is a special answer, log line and message on top of the refusal.
+- Places:
+  - `src/core/contract/agent-token-contract.ts:11-14` (`TokenScopesSchema`), `:16` (`TokenScopes`), `:18` (`UNREADABLE_SCOPES`)
+  - `src/core/contract/access-wire.ts:13`, `:102` (`TokenSchema` takes the union), `:104` (`CreatedTokenSchema` differs from it only by this union; the two then become one, also the types at `:117` and `:119`)
+  - `src/features/access/core/tokens.ts:13`, `:43-49` (`scopesOf` with the log line `token-scopes-unreadable`), `:54`, and `createdOf` (`:65-67`), which exists to give the created token the plain list
+  - `src/features/access/http/access-contract.ts:204` (API description)
+  - `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200-201` (`scopesNone`)
+  - `test/token-scopes.test.ts:6`, `:241-286`
+  - `CHANGELOG.md:11` is history and stays.
+- Proof: `agent_tokens.scopes` is written only by `createToken` (`src/features/access/core/tokens.ts:69`), from a request that `ScopeListSchema.min(1)` checked or from `botTokenScopes`. No route changes it, and Export and Restore do not carry agent tokens (`test/backup-tables.test.ts:37`). The test makes the value with a direct `update agent_tokens`. 84605e5b (2026-11-20, #668) added the tolerant read and its doc text named "a scope name this release does not know"; b18827cf (2026-12-20, #1092) made it a separate state of the API.
+- Must keep working: a value that does not parse gives no rights, so each call answers 403 (`verifyToken` uses `[]`). One bad row must not make `GET /api/tokens` answer 500, because the owner revokes tokens from that list. The simple form is `parsedJson(...) ?? []` for both. The row then shows an empty scope list instead of the message.
+- What he loses: after a later rename of a scope or a rollback, Settings no longer says why the token has no access.
+- Needs a step first: stored data. The scope lists must hold only today's names. Read-only check: `select id, name, scopes from agent_tokens where not json_valid(scopes) or exists (select 1 from json_each(iif(json_valid(scopes), scopes, '[]')) where value not in ('read','add','change','delete'))`. Revoke and recreate each token it lists.
+- Confidence: medium. It is proven that today's build never writes such a value. Whether he wants the message for a damaged database is his decision.
+
+### S56-5 Default daily budget for a `POST /api/tokens` that leaves it out
+- Kind: unsure
+- What / which older thing it serves: a caller that does not send `dailyBudget`. The address accepts only the owner's session, and the web app always sends the field.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); `src/features/access/http/access-contract.ts:27` and `:191` (the words "it defaults to ..."). Callers that rely on it are tests only: `test/agent-token.ts:10-18` (its many callers without a budget), `test/bot-script-world.ts:39`, `:71`, `test/ai-task-read-http.ts:21`, `test/token-scopes.test.ts:217`.
+- Proof: web sends it always (`web/src/data/access-api.ts:141-146`, `web/src/settings/use-token-create.ts:68`), and so does `tools/extension-save-target.ts:139-143`. c7e750ab (2026-11-13, #341) brought the field as optional with this default.
+- Must keep working: the default inside `createToken` (`src/features/access/core/tokens.ts:75`), because `createBotToken` (`src/features/ai/core/bot-install.ts:78-95`) passes no budget, and `DEFAULT_TOKEN_BUDGET` for the form (`web/src/settings/BudgetField.tsx:18`).
+- Needs a step first: none
+- Confidence: low. The default may be plain API design, not support for an older caller. It is settled by whether the owner runs a script of his own with his session that leaves the field out.
+
+## Looked old but stays
+- `test/tidying.test.ts:120-125`, `:138` (`undone` runs sent to the AI): `lastUndoneRuns` (`src/core/digest-state/tidying-rows.ts:17`) keeps the app from making a change again that the owner took back.
+- `test/tidying.test.ts:130-134` (temporary table `older`): it only names the Digest that a new one replaces, a current race.
+- `test/tidying.test.ts:292-314` (old name came back, middle change undone): the owner can undo several Tidyings in any order within 7 days.
+- `test/tidying.test.ts:371-375` (412 for another library): a tab that shows the library from before a Restore, in the same build.
+- `test/token-use.test.ts` and `test/token-budget-settings.test.ts`: the hourly write of the last use and a session that ends during a request are current behaviour.
+- `test/token-list.test.ts:30-44` (ids of one and two digits, 409): two tabs with different token lists.
+- `test/token-budget.test.ts:118-130` (a token with no budget): `null` is a choice in today's form (`web/src/settings/token-budget.ts:8`), not only the form of a token from before budgets.
+- `test/token-scopes.test.ts:226` ("listed default"): `read` and `add` are still what the form preselects (`DEFAULT_SCOPES`, `web/src/settings/use-token-create.ts:13`).
+- `test/token-scopes.test.ts:63` (a token with `change` but not `read`): the owner can pick any set of scopes today.
+- `test/typing.ts:2-6` (`attachEvent`, `detachEvent`, `matches`): React's own path for a DOM without input events needs them in the test DOM; it is not support for an old browser of Threadsift.
+- `test/waiting-links.test.ts:203-205` (state `unopened` without a day): `storedUnopened` writes that form for each link a call did not get to.
+- `test/waiting-links.test.ts:109-123` (a restored link without a try): an Export and Restore of today's build.
+- `test/waiting-links.test.ts:544` (`previous: null`): differs from a missing `previous` in today's cursor write (`src/features/paste/core/import-cursor.ts`, `cursorWrite`): null keeps an existing cursor, missing replaces it.
+- `test/waiting-links.test.ts:382`, `:412` (the Extension saves a page): the current Extension sends `page` to `POST /api/v1/items`.
+- `test/worker-page-tags.test.ts` and `test/worker-adapters.test.ts`: limits of the Cloudflare target today.
+- `test/x-api-map.test.ts:58` and `src/features/x/core/x-api-posts.ts:10` (`twitter.com`): X decides which host an expanded link has, and users still paste such links (`src/core/contract/links.ts:33`).
+- `src/features/x/core/x-api-posts.ts`, `CountedSchema` (`tweets` and `posts` in `includes`): input from X, whose names Threadsift does not control; an unknown name makes the count keep the worst case.
+- `src/features/x/core/x-api-spend.ts:25` (columns `posts` and `users` of `x_api_spend`): `roomFor` (`src/features/x/core/x-api-send.ts:93-95`) works out from them what is left once running reads settle.
+- `test/x-api-spend.test.ts:112` (price `flat`): the daily usage read (`meteredUsageRead`) uses it.
+- `test/write-order.test.ts:40-90` (picture outcome `failed`, author without a picture): a failed download today.
+- `test/write-order.test.ts:92-111` ("Picked for the old text"): Related Items of a text that a new Paste replaces, today's behaviour.
+- `test/until.ts` beside `until` in `test/library-fixtures.ts`: two current helpers with different arguments, a matter of style.
+- All fixture files of the share (`token-budget-fixtures`, `topic-fixtures`, `typing`, `until`, `waiting-fixtures`, `x-api-fixtures`) are imported by current tests.
+
+## Files
+- test/tidying.test.ts: read
+- test/token-budget-fixtures.ts: read
+- test/token-budget-paths.test.ts: read
+- test/token-budget-race.test.ts: read
+- test/token-budget-settings.test.ts: read
+- test/token-budget.test.ts: read
+- test/token-controls.test.ts: read
+- test/token-list.test.ts: read
+- test/token-revoke-orders.test.ts: read
+- test/token-scopes.test.ts: read
+- test/token-use.test.ts: read
+- test/topic-fixtures.ts: read
+- test/topic-list.test.ts: read
+- test/typing.ts: read
+- test/until.ts: read
+- test/waiting-fixtures.ts: read
+- test/waiting-links.test.ts: read
+- test/worker-adapters.test.ts: read
+- test/worker-page-tags.test.ts: read
+- test/write-order.test.ts: read
+- test/x-api-fixtures.ts: read
+- test/x-api-map.test.ts: read
+- test/x-api-plan.test.ts: read
+- test/x-api-room.test.ts: read
+- test/x-api-spend.test.ts: read
+- test/x-api-stored.test.ts: read

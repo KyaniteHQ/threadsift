@@ -1,0 +1,176 @@
+# P14 findings
+
+### P14-1 `reddit` in the CHECK of `thread_comments.source`, and the filters that exist because of it
+- Kind: removal
+- What / which older thing it serves: Until #1441 (71e9f1fc) and #1438 the library stored Reddit threads. The CHECK of `thread_comments` still allows `reddit`, and three queries still pick out the X rows.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`; always-true conditions `src/features/x/core/x-check-ids.ts:12`, `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-locate.ts:86`; the sentence about it in `docs/architecture/database-and-search.md:38`.
+- Proof: Only X readers make a thread (`x-thread.ts` is the only caller of `threadNodesOf`), `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and the sibling table `threads` already has `source = 'x'` (`thread-tables.ts:33`). The doc says itself that the CHECK "still names Reddit" because the migration did not rebuild a table. After the change the CHECK with only `x` refuses a forged Restore row. With it, `threadComments.source = 'x'` can never be false.
+- Needs a step first: part of the new single baseline. The owner's databases must have run migration 0002, which deletes the Reddit comments; `select count(*) from thread_comments where source = 'reddit'` must give 0.
+
+### P14-2 The column `source` of `threads` and `thread_comments`, with `THREAD_SOURCES` and `ThreadSource`
+- Kind: unsure
+- What / which older thing it serves: It told Reddit threads from X threads (#685, 4a79c3ab: "store the Source of every stored thread and comment row"). It now holds one value.
+- Places: `src/core/contract/item-contract.ts:14-16`; `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; the unique index `items_id_source` in `src/core/schema/item-tables.ts:72`, which only serves these two composite foreign keys; writers `src/features/item/core/thread-store.ts:45,54,90,108`; Export columns `src/features/backup/core/backup-tables.ts:36,41`; `test/restore-row-rules.test.ts:39-40`.
+- Proof: No query reads the column except the three always-true filters of P14-1. What it still does: the composite foreign key with the CHECK refuses a thread on an Item that is not from X, and a change of `items.source` while it has a thread. No current writer tries either; only a hand-made Export could. If that refusal is wanted it stays; if not, a plain foreign key on `item_id` is enough and `items_id_source` goes too.
+- Needs a step first: new baseline and a fresh Export afterwards.
+
+### P14-3 `storedLook` turns an unknown stored look choice into the default
+- Kind: removal
+- What / which older thing it serves: Look values that an older build wrote and this build no longer has, such as the Styles `ink` and `reading-room`, removed in #1145 (f2110d1e), or the Styles before #1140.
+- Places: `src/core/contract/look-contract.ts:55-66` (`storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`).
+- Proof: `instance_look` is written only by `initializedLook` and `writeLook` (`instance-look.ts:23-42`), both behind the strict `LookValuesSchema`, which answers 400 for an unknown key or value (`test/look-routes.test.ts:30-38`). The table is not in an Export, so a Restore cannot bring another value (same test file, "stay as they were through a Restore"). So on a database that only this build wrote the failed parse cannot happen. `knownLook` over the rows, or a plain parse, does the same. An invalid row would then count as not chosen, and the browser shows its own choice or the default.
+- Needs a step first: on each Instance, delete rows of `instance_look` whose value is not an option today, or choose a Style once in Settings.
+
+### P14-4 `POST /api/settings/look/initialize` and the first-read upload of a browser's look
+- Kind: unsure
+- What / which older thing it serves: Before #940 (2c719f20) each browser kept the look for itself. This route takes those choices over to the Instance, once for each setting the Instance has no value for.
+- Places: `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `src/features/access/http/look-routes.ts:25-32`, `web/src/look/look-api.ts:21-26` (`initializeLook`), `web/src/look/look-queue.ts:43-49` and `:185-206` (`initialized`, `missing`, `filled` in `firstRead`), `test/look-routes.test.ts:43-52`.
+- Proof: In today's build a signed-in pick goes to the Instance by PATCH, and a pick that failed waits under `threadsift.look-pending.*`. `firstRead` skips a setting with such a waiting choice, so the upload does not serve it. What is left are two cases. A visitor of a demo Instance picks a look (`web/src/frame/Masthead.tsx:33` shows the panel to visitors, and `web/src/look/use-settings.ts:118-126` then only caches the choice) and the same browser later signs in as the owner. Or the Instance at the same address got a new empty database while the browser kept `threadsift.settings`. Without the route the Instance's look is the default there until the owner picks again. The owner decides whether these cases are worth a route; neither was the reason for it.
+- Needs a step first: if removed, open each Instance once in the browser whose look should stay, and check Settings, Look.
+
+### P14-5 `knownLook` around the already checked request body in the look routes
+- Kind: removal
+- What / which older thing it serves: Nothing of this build. #940 names the aim "preserve shared choices from newer clients during initialization", so a client of another version.
+- Places: `src/features/access/http/look-routes.ts:31,41` and the import in `:4`.
+- Proof: `c.req.valid("json")` was parsed by `LookValuesSchema`, a strict object of the same enums (`look-contract.ts:33-42`). An unknown key or value already got 400, so the second filter drops nothing. `LookValues` is the type of that schema's output, so the value can be passed on as it is. `knownLook` itself stays for the browser cache.
+- Needs a step first: none
+
+### P14-6 `GET /api/imports/{name}`
+- Kind: removal
+- What / which older thing it serves: It gave the older Threadsift bot the cursor of its bookmark sync (ac93e6a2, c4239e49). The bot now uses the bookmark window, which has its own table and its own two routes.
+- Places: `src/features/paste/http/import-route.ts` (whole file), its entry in `src/http/routes.ts`, `readImport` in `src/features/paste/core/import-cursor.ts:18-22`, `ImportStateSchema` and `ImportState` in `src/core/contract/import-contract.ts:64,72`; readers in tests only: `test/batch.test.ts:26-30`, `test/restoring.test.ts:41-44`, `test/token-budget.test.ts:82,113`, `test/token-scopes.test.ts:183`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: No part of today's build calls it: the bot script knows only `x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), the web app and the Extension never ask for an import. It is not among the calls for agents: #1449 moved those to `/api/v1`, and `servedDocument` publishes only that prefix (`src/http/served-document.ts:84-90`), so the address stands in no document an agent can read, nor in `skills/threadsift-api/SKILL.md`.
+- Needs a step first: the owner's Grok Bot runs the current bot release. Decide P14-7 in the same change.
+
+### P14-7 The named import cursor: `import` in `POST /api/v1/items/batch` and the table `imports`
+- Kind: unsure
+- What / which older thing it serves: The older bot sent `import: {name, cursor}` with its batches. The last sender went away in d912940c (#1400), where the bot script lost `body["import"] = {"name": mode, "cursor": ids[0]}`.
+- Places: `src/core/contract/import-contract.ts:5-7,11-38,64,68-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`); `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/http/batch-routes.ts:41-55,61-63,88` (description, `field: "import"`, answer); `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts` (`BatchDone.import`, `saveImport` call); `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151-156`; `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`; `docs/architecture/export-backup-and-restore.md:44` ("the import cursor").
+- Proof for: no client of today's build sends it. The web app sends only `links` (`src/core/contract/import-list.ts:33-35`), the bot sends links and saves its window with PUT, and the agent guide `skills/threadsift-api/SKILL.md` does not name it. An agent cannot use it in full either: the guarded form needs `previousUpdatedAt`, which only the unpublished route of P14-6 gives. Proof against: the description of the batch call in `/api/v1/openapi.json` offers it, so an outside agent can use it today. Without it, such an agent keeps its own cursor and the batch answer loses `import`, which is always null for the shipped clients.
+- Needs a step first: the owner confirms that no script of his sends `import`. New baseline for the table, then a fresh Export.
+
+### P14-8 The reserved name `x-bookmarks-marker` among the import names
+- Kind: removal (together with P14-6 and P14-7)
+- What / which older thing it serves: The bookmark window once was a row of `imports` under this name (until b18827cf, #1092). The name and the address `/api/imports/x-bookmarks-marker` come from the single-id "marker" of the older bot.
+- Places: `src/core/contract/import-contract.ts:17-19` (the `refine` with "This name is reserved for the bookmark window"), `BOOKMARK_IMPORT` at `:9`; `src/features/paste/http/bookmark-window-route.ts:22`; the words "bookmark marker" in `bookmark-window-route.ts:71` and `bot/scripts/threadsift.sh:903`.
+- Proof: The window has its own table `bookmark_window`, so an import row of this name can no longer meet it. The only remaining clash is the shared address with `GET /api/imports/{name}`. When P14-6 goes, nothing is left to reserve. The constant and the PUT and GET of the window stay, because today's bot calls them; a better address would need the same change in the bot script.
+- Needs a step first: P14-6
+
+### P14-9 The Extension's path for a browser without `webRequest`
+- Kind: removal
+- What / which older thing it serves: A dead fallback. The message of c9415780 describes `webRequest` as an optional permission; the shipped manifest has it as a fixed one.
+- Places: `extension/lib/instance-call.ts:105` (`if (!("webRequest" in browser)) return NO_WATCH;`). `NO_WATCH` at `:56` stays for the `catch` at `:120`.
+- Proof: `extension/wxt.config.ts:50` lists `webRequest` under `permissions` for every browser, and `docs/architecture/extension-and-threadsift-bot.md:10` says it is fixed on purpose. Chrome and Firefox 140 or later, the only builds, always give the API to an extension with the permission. No test drives the branch.
+- Needs a step first: none
+
+### P14-10 The icon `search`
+- Kind: removal
+- What / which older thing it serves: The magnifier in the search field of the look before #1140 (5218ebc4).
+- Places: `web/src/kit/Icon.tsx:20`.
+- Proof: `git log -S 'name="search"' -- web/src` shows it added in 0e6a2d3b and its last use removed in 5218ebc4. All other names in `PATHS` have a user; no expression gives `"search"` to `Icon` (`web/src/kit/SearchField.tsx` draws none, its `"search"` values are the input type and the key hint).
+- Needs a step first: none
+
+### P14-11 `withoutSetupCode` in the sample Instance
+- Kind: removal
+- What / which older thing it serves: A dead filter that keeps a generated setup code out of an error text. It can never meet one.
+- Places: `tools/sample-instance/instance.ts:90-95`, its call at `:160`.
+- Proof: `serverEnv` always sets `SETUP_CODE` (`:109`), and the server prints `Setup code:` only when none is configured (`src/targets/node/setup-code.ts:12,18-22`). The line would also go to stdout by `console.log`, which this tool ignores (`stdio: ["ignore", "ignore", "pipe"]`, `:130`); `stderr` is the only text filtered. `Exit ...` can show `stderr` as it is.
+- Needs a step first: none
+
+### P14-12 The comments and the lines from the comments of the Reddit Item in the note fixture
+- Kind: removal
+- What / which older thing it serves: The layout test of an Item note shows a Reddit post with comments, a comment that the Digest did not keep and "From the comments". Reddit comments are not stored since #1438 and #1441.
+- Places: `test/item-note-format.test.ts:33-35,58-64,105-107,117,125-137`.
+- Proof: Only X threads are stored (P14-1), so this Item cannot exist. The layout itself is current for X posts: make the full Item an `x-post` with an X author, then `**u/someone**` becomes the X handle. The prefix `u/` in `handleOf` (`src/core/contract/reader-text.ts:32`) stays, because it also names the author of a Reddit Item.
+- Needs a step first: none
+
+### P14-13 `unstorable` file keys in the plan of an Item's files
+- Kind: unsure
+- What / which older thing it serves: A row that names a file with a name too long for the store is treated as if it named none. No build here writes such a name; it came with the Restore and Export hardening (#899 to #1092), and its second user, the Obsidian copy, is gone (#1434).
+- Places: `src/features/item-note/core/item-files.ts:102-104,111`; the same rule in `src/features/backup/core/export-items.ts:199`, `src/features/backup/core/restore-files.ts:90`, `src/features/backup/core/restore-file-window.ts:44`; the looser check that lets the row in: `holdsFileReference` in `src/core/contract/file-references.ts:29-39`.
+- Proof: A key passes `isRestorableFile` and fails `parseFileKey` only when its run of digits makes the name longer than about 226 characters (`src/core/contract/file-keys.ts:12-14,80-91`). This build makes names of a job id, a generation and a position, so never. Only a hand-made Export reaches it, because Restore accepts the row and leaves the file out. If `holdsFileReference` also required `parseFileKey`, Restore would refuse that zip and all four places could go. This is a tolerance of hostile input, not support for a known older build, so the owner may also keep it.
+- Needs a step first: none if Restore refuses first; the owner's own rows cannot hold such a key.
+
+## Looked old but stays
+- `src/core/contract/image-type.ts:22` `image/jpg`: websites and pasted pages declare this wrong type today.
+- `src/features/item/core/item-detail.ts:24-25` `commentsRead` null: a Digest that a caller supplied has no count (`digest-publish.ts:112`).
+- `src/core/stored-files/item-file-objects.ts:34-37` `resolvedFile`, a file at its own place beside the copies of a Restore: a file saved after the Restore, or a cancelled Restore.
+- `src/core/stored-files/item-file-objects.ts:207` `mappedJobId`: keeps new job ids above those in the file names that this build's Restore brought in.
+- `src/core/contract/item-contract.ts:18` comment kind `more`: X reports more replies than a reader gave (`x-thread.ts` `missing`).
+- `src/core/contract/comment-view.ts` cause `older`: a Digest over an earlier text of the same Item, no older build.
+- `src/core/contract/import-list.ts` relative permalinks, byte order mark and the Netscape bookmarks file: what Reddit and browsers export today.
+- `src/features/paste/core/item-held.ts:22` `holdsShortAddress`: an Item saved under an address too long for a captured page, then saved again.
+- `tools/git-hooks/install-hooks.sh:8-10` `ours`: replaces the hook after each normal change of the development shell.
+- `src/targets/node/http-server.ts:22` `"closeAllConnections" in server`: narrows the library's type to an HTTP/1 server.
+- `tools/image-digest.sh:14`: a tag that is not published yet is a normal state of each first push.
+- `docs/guides/install-with-an-agent.md:15` "version 1 is not released yet": true today; roadmap item 5 removes the phrase elsewhere but does not name this file.
+- `web/src/kit/InternalLink.tsx:17` `aria-current` `true`: an Item page under its section (`PrimaryNav.tsx:14`).
+
+## Files
+- /home/user/ts-src/web/src/reader/Highlights.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsBody.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsList.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsMain.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsPage.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsTools.tsx: read
+- /home/user/ts-src/src/features/item/core/holds-content.ts: read
+- /home/user/ts-src/test/hook-page.ts: read
+- /home/user/ts-src/tools/checks/host-reach.ts: read
+- /home/user/ts-src/test/hostile-text.ts: read
+- /home/user/ts-src/src/targets/node/http-server.ts: read
+- /home/user/ts-src/design/system/icon.svg: read
+- /home/user/ts-src/web/public/icon.svg: read
+- /home/user/ts-src/web/src/kit/Icon.tsx: read
+- /home/user/ts-src/tools/image-build.sh: read
+- /home/user/ts-src/tools/image-digest.sh: read
+- /home/user/ts-src/src/features/item/core/image-download.ts: read
+- /home/user/ts-src/src/core/contract/image-rules.ts: read
+- /home/user/ts-src/src/features/item/core/image-serving.ts: read
+- /home/user/ts-src/src/core/contract/image-size.ts: read
+- /home/user/ts-src/src/core/contract/image-type.ts: read
+- /home/user/ts-src/src/core/contract/import-contract.ts: read
+- /home/user/ts-src/src/features/paste/core/import-cursor.ts: read
+- /home/user/ts-src/test/import-list.test.ts: read
+- /home/user/ts-src/src/core/contract/import-list.ts: read
+- /home/user/ts-src/src/features/paste/http/import-route.ts: read
+- /home/user/ts-src/src/core/schema/import-tables.ts: read
+- /home/user/ts-src/src/core/kernel/in-order.ts: read
+- /home/user/ts-src/extension/entrypoints/options/index.html: read
+- /home/user/ts-src/extension/entrypoints/popup/index.html: read
+- /home/user/ts-src/index.html: read
+- /home/user/ts-src/src/targets/node/index.ts: read
+- /home/user/ts-src/src/targets/worker/index.ts: read
+- /home/user/ts-src/tools/checks/lint/index.ts: read
+- /home/user/ts-src/tools/screenshots/info.ts: read
+- /home/user/ts-src/tools/git-hooks/install-hooks.sh: read
+- /home/user/ts-src/docs/guides/install-with-an-agent.md: read
+- /home/user/ts-src/extension/lib/instance-call.ts: read
+- /home/user/ts-src/web/src/base/instance-clock.ts: read
+- /home/user/ts-src/src/core/contract/instance-config.ts: read
+- /home/user/ts-src/test/instance-database.ts: read
+- /home/user/ts-src/src/features/access/core/instance-look.ts: read
+- /home/user/ts-src/extension/lib/instance-origin.ts: read
+- /home/user/ts-src/test/instance-session.ts: read
+- /home/user/ts-src/test-worker/instance.ts: read
+- /home/user/ts-src/test/instance.ts: read
+- /home/user/ts-src/tools/sample-instance/instance.ts: read
+- /home/user/ts-src/src/core/contract/instant.ts: read
+- /home/user/ts-src/web/src/kit/InternalLink.tsx: read
+- /home/user/ts-src/src/core/contract/item-contract.ts: read
+- /home/user/ts-src/src/core/contract/item-cursor.ts: read
+- /home/user/ts-src/test/item-detail-edits.test.ts: read
+- /home/user/ts-src/src/features/item/http/item-detail-route.ts: read
+- /home/user/ts-src/src/core/contract/item-detail-wire.ts: read
+- /home/user/ts-src/src/features/item/core/item-detail.ts: read
+- /home/user/ts-src/src/core/stored-files/item-file-objects.ts: read
+- /home/user/ts-src/test/item-file-places.test.ts: read
+- /home/user/ts-src/test/item-files.test.ts: read
+- /home/user/ts-src/src/features/item-note/core/item-files.ts: read
+- /home/user/ts-src/src/features/item/core/item-filters.ts: read
+- /home/user/ts-src/web/src/store/item-focus.ts: read
+- /home/user/ts-src/src/features/paste/core/item-held.ts: read
+- /home/user/ts-src/src/core/contract/item-image.ts: read
+- /home/user/ts-src/src/features/item/core/item-insert.ts: read
+- /home/user/ts-src/test/item-list-order.test.ts: read
+- /home/user/ts-src/test/item-note-format.test.ts: read
+- /home/user/ts-src/src/features/item-note/core/item-note.ts: read

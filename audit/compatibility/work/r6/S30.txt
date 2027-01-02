@@ -1,0 +1,140 @@
+### S30-1 Empty library check inside the list tools
+- Kind: removal
+- What: Drop the `!view.empty` term in shown.
+- Places: web/src/library/ListTools.tsx:48
+- Proof: LibraryPage excludes LibraryContents when empty (web/src/library/LibraryPage.tsx:57). The sole path through web/src/library/LibraryContents.tsx:72 and web/src/library/LibraryFilters.tsx:34 forwards the same view. Keep the failed-list check.
+- Needs a step first: none
+
+### S30-2 Missing counts inside the failed-list toolbar check
+- Kind: removal
+- What: Only the null fallback in `view.counts?.total ?? 0` is dead here.
+- Places: web/src/library/ListTools.tsx:47
+- Proof: The left side requires failed status. With that status and null counts the page already returned LibraryNotLoaded at web/src/library/LibraryPage.tsx:40. Keep the zero comparison because web/src/store/library.ts:37-42 can retain counts from a ready empty answer when a subsequent query fails.
+- Needs a step first: none
+
+### S30-3 Filter dialog without a panel
+- Kind: removal
+- What: Remove the null dialog input and its no-panel rendering path. Keep the loading placeholder and nullable rail.
+- Places: web/src/library/LibraryFilters.tsx:28,36 (known), web/src/frame/FilterDialog.tsx:16,46
+- Proof: Loading supplies loadingFiltering. Otherwise null filtering requires null or zero counts (web/src/library/library-filtering.ts:15). LibraryPage at web/src/library/LibraryPage.tsx:40,57 excludes failed without counts and ready with zero total. Failed with zero retained counts constructs a null-prop element, but ListTools never mounts it (web/src/library/ListTools.tsx:47-56). The only other caller supplies a Filtering at web/src/highlights/HighlightsTools.tsx:20,64. Gate element creation on known data and preserve failed-state suppression.
+- Needs a step first: none
+
+### S30-4 Empty library announcement after the list mounted
+- Kind: removal
+- What: The zero-total return in itemsHeadText has no current caller for that state.
+- Places: web/src/library/ListTools.tsx:46, web/src/frame/head-label.ts:72-73
+- Proof: The only production call requires a ready answer via web/src/store/list-state.ts:40. Zero total sets empty at web/src/library/use-library-view.ts:87 and excludes the whole subtree at web/src/library/LibraryPage.tsx:57. Empty filtered results with a positive library total still need their count.
+- Needs a step first: none
+
+### S30-5 Paste box without a library paste provider
+- Kind: removal
+- What: Remove the silent no-box fallback for absent PasteContext.
+- Places: web/src/library/LibraryPaste.tsx:10,25-27 (LibraryPasteBox)
+- Proof: Both placements (web/src/library/EmptyLibrary.tsx:15 and web/src/library/LibraryMasthead.tsx:16) descend from LibraryPaste at web/src/app/Library.tsx:19-22. Its hook always returns an object (web/src/library/use-library-paste.ts:58). Loading uses PagePaste separately at web/src/library/LoadingLibrary.tsx:11. A required-context check can reject missing wiring.
+- Needs a step first: none
+
+### S30-6 Waiting links without a library paste provider
+- Kind: removal
+- What: Remove the silent no-services and no-waiting-list fallback for absent PasteContext.
+- Places: web/src/library/LibraryPaste.tsx:31-33 (LibraryWaitingLinks)
+- Proof: The only call is web/src/library/LibraryPage.tsx:56 inside the provider at web/src/app/Library.tsx:19-22. The provider passes the non-null hook result even for visitors and an empty library. Keep search suppression and actual service and queue visibility rules.
+- Needs a step first: none
+
+### S30-7 Silent loss of one-time announcements without a voice
+- Kind: removal
+- What: Remove the missing-provider fallback that marks events spoken and skips announcing them.
+- Places: web/src/kit/use-say-once.ts:11,19 (useSayOnce)
+- Proof: Both callers (web/src/access/LogWriteSection.tsx:38 and web/src/kit/use-key-activation.ts:51) run under web/src/app/Screen.tsx:70-72 and web/src/kit/FieldAnnouncer.tsx:38. Settings wraps the supplied voice at web/src/settings/SettingsSection.tsx:23. Its useVoiceWhile returns null only for an absent parent and suppresses hidden speech inside the callback (web/src/base/field-voice-context.ts:19-44). Retain that suppression and require a voice here.
+- Needs a step first: none
+
+### S30-8 Settling an action outside the running state
+- Kind: removal
+- What: The private reducer silently ignores an impossible settle event. Retain state narrowing with an invariant check if needed.
+- Places: web/src/kit/use-settings-action.ts:49 (reduceFlow), web/src/kit/use-settings-action.ts:80-99 (useActionFlow)
+- Proof: Only a successful begin reaches either settle send. The dispatcher updates its ref synchronously before returning (web/src/base/use-flow.ts:11-26). Competing begins and refusals leave running unchanged (web/src/kit/use-settings-action.ts:47,55). No cancel or reset event exists, and callers cannot dispatch directly. Keep both duplicate-action guards.
+- Needs a step first: none
+
+### S30-9 Second check for an open masthead panel
+- Kind: removal
+- What: Drop `current.open === null &&` from the expression for lookView.refocusOpener.
+- Places: web/src/kit/use-panel.ts:83 (useMastheadPanels)
+- Proof: freshShown starts false, every open sets refocusOpener false, and the sole transition that can set it true also sets open to null (web/src/kit/use-panel.ts:46-53,65-75). Even a late close of another panel preserves that invariant. Keep the flag for Escape and explicit close.
+- Needs a step first: none
+
+### S30-10 Heading reset for a heading outside the library
+- Kind: removal
+- What: Remove just the h1 arm of the library margin selector.
+- Places: web/src/library/library.css:22
+- Proof: The library h1 is the masthead brand (web/src/kit/Wordmark.tsx:11, web/src/frame/Masthead.tsx:29). Both web/src/app/Library.tsx:21-22 and web/src/library/LoadingLibrary.tsx:10-14 place the masthead outside .lib. The failed page uses .pg instead (web/src/frame/Unreachable.tsx:59). Neither .lib tree contains an h1.
+- Needs a step first: none
+
+### S30-11 Gallery control colors on static content
+- Kind: removal
+- What: Remove the unused local overrides for `--acc`, `--acc-hover`, `--muted`, `--ctl-line`, `--line-2`, `--on-acc` and `--warn` on these three targets.
+- Places: web/src/library/library-gallery.css:21-22, web/src/library/library-layouts.css:3-7
+- Proof: web/src/library/WallPeek.tsx:23-26 contains only ItemArt and a strong title. The art uses a picture or topic cover (web/src/frame/ItemArt.tsx:44,63,80 and web/src/library/library.css:407-429). web/src/library/EmptyLibrary.tsx:11-18 places the paste controls and provider link outside both text targets. None consumes those overrides. Keep text, background and color, and retain focus ink because the preview can scroll (web/src/library/library-gallery.css:62 and design/system/components.css:15).
+- Needs a step first: none
+
+### S30-12 Repeated empty-topic color
+- Kind: removal
+- What: The library repeats the existing default color of .fl-empty.
+- Places: web/src/library/library.css:195-197
+- Proof: design/system/components.css:92 assigns the identical var(--muted) to the same selector in the same layer (design/system/system.css:7 and web/src/app.css:2,12). The demo rule at design/system/components.css:146 has higher specificity. Keep the empty-topic message at web/src/frame/FilterGroups.tsx:132 and the shared styling.
+- Needs a step first: none
+
+## Looked old but stays
+- web/src/library/LibraryPage.tsx:54 uses the session hint before counts arrive (web/src/library/use-library-view.ts:87). The default avoids prematurely prompting for a provider.
+- web/src/library/ListRows.tsx:45-51 handles an empty drawn page with another cursor. Hidden rows can exhaust the page before the list ends (web/src/store/list-state.ts:59-77).
+- web/src/library/ItemRowLines.tsx:19 and web/src/library/ItemRowTitle.tsx:44 handle absent source dates and titles. Current withdrawal clears both at src/features/item/core/item-withdrawal.ts:56-58.
+- web/src/library/ItemRowLines.tsx:78 checks both topic fields. The database projects them together, but src/core/contract/digest-fields.ts:7-12 permits independent nulls. Keep rejecting incomplete link data.
+- web/src/kit/use-announcement.ts:8-11 always sends false. The shared renderer reads that value to choose polite output at web/src/kit/Announcement.tsx:13-16 and accepts failures from web/src/kit/FieldAnnouncer.tsx:40.
+- web/src/kit/use-countdown.ts:49 handles clock disagreement and an unknown prior issue time (web/src/base/clock-deadline.ts:18-21 and web/src/access/use-log-reset.ts:17).
+- web/src/kit/use-load-more-focus.ts:12-29 brands the callback required by web/src/kit/LoadMore.tsx:21, so a plain handler cannot bypass keyboard focus handling.
+- web/src/look/LookChoices.tsx:59 excludes Style because web/src/look/LookPanel.tsx:73-74 renders it separately as tiles.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-announcement.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-arrival-focus.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-copy-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-countdown.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-file-picker.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-focus-new-rows.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-key-activation.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-load-more-focus.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-panel.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-say-once.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-settings-action.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/EmptyLibrary.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/EmptyResult.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemGroups.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemRow.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemRowLines.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemRowParts.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemRowTitle.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryContents.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryFilters.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryMasthead.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryPage.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryPaste.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ListBody.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ListRows.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ListTools.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/LoadingLibrary.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/SkipButton.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/SortSelect.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ViewLinks.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/WallPeek.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/WithBreaks.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/age-groups.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/library-desk.css
+- read ~/.cache/threadsift-compat/src/web/src/library/library-field.css
+- read ~/.cache/threadsift-compat/src/web/src/library/library-filtering.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/library-gallery.css
+- read ~/.cache/threadsift-compat/src/web/src/library/library-layouts.css
+- read ~/.cache/threadsift-compat/src/web/src/library/library-marker.css
+- read ~/.cache/threadsift-compat/src/web/src/library/library.css
+- read ~/.cache/threadsift-compat/src/web/src/library/use-library-paste.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/use-library-view.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/use-near-end.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/LookChoices.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/LookNotes.tsx

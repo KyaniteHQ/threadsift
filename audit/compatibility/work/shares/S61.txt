@@ -1,0 +1,9 @@
+.impeccable/design.json
+.mcp.json
+.node-version
+.oxfmtrc.json
+.vscode/extensions.json
+.vscode/settings.json
+AGENTS.md
+CHANGELOG.md
+CLA.md

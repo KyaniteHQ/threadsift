@@ -1,0 +1,106 @@
+### V46-1 Tidying sent as proposals
+- Kind: removal
+- Replace the old skill wording and expected kind with `tidy`. Keep the application and cleanup checks.
+- Places: test/bot-kinds-apply.test.ts:27,38
+- Proof: The job at line 34 already uses tidy. Only kindForBot translates it for notification and read (src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38). The bundled skill still lists proposals at bot/skills/threadsift/SKILL.md:61. See roadmap.md:27.
+- Needs a step first: Teach and install the new skill on every bot, finish outstanding old notifications or reissue them, then switch both send and read together.
+
+### V46-2 Empty totals result
+- Kind: removal
+- Drop both missing-row defaults for provider presence and total. Require the aggregate row.
+- Places: src/features/item/core/item-filters.ts:238-241 filterCounts
+- Proof: Both callers use countQueries (src/features/item/core/item-selection.ts:180, src/features/item/core/item-search.ts:20). At src/features/item/core/item-filters.ts:174-188, ungrouped COUNT returns one row even on empty storage, and EXISTS yields a boolean (src/core/kernel/provider-saved.ts:14). Query errors propagate. Keep zero defaults for genuinely absent facet groups at line 220.
+- Needs a step first: none
+
+### V46-3 Retired HTTP executor fixture
+- Kind: removal
+- Replace the model executor literal `http` with `cli` in the lifecycle matrix.
+- Places: test/ai-task-lifecycle.test.ts:54,151,200,273,285
+- Proof: Commit 6a584e54 removed HTTP model providers. The model writer uses cli (src/features/ai/core/ai-tasks.ts:58), and the other writer uses Grok Bot (src/features/ai/core/bot-task-start.ts:85). The non-bot completion, expiry and abandonment distinctions still matter.
+- Needs a step first: none for the fixture
+
+### V46-4 Impossible lifecycle transitions in the model and jobless cases
+- Kind: removal
+- Retire positive expectations for sent, answered or reported CLI tasks and reported jobless bot tasks. Keep the live transitions and negative guard checks.
+- Places: test/ai-task-lifecycle.test.ts:149-153,198-209,273,285
+- Proof: CLI execution opens a running row and returns the result directly (src/features/ai/core/ai-tasks.ts:51-65,122-156). Only the bot marks sends and receives callbacks (src/features/ai/core/bot-task-send.ts:102, src/features/ai/core/bot-answer.ts:51-66). A jobless error goes directly to failed (src/core/ai-tasks/ai-task-lifecycle.ts:122-128). Use unsent for the CLI deadline and bot-replacement controls. Shared expiry still needs reported bot jobs after a day.
+- Needs a step first: none for the tests
+
+### V46-5 Old model answer carries caller-only keptComments
+- Kind: removal
+- Separate the fake model's answer from the supplied Digest so the model stops returning keptComments. Keep that field on caller inputs.
+- Places: test/digest-model.test.ts:27,32-36,215
+- Proof: Commit 71e9f1fc replaced the model's duplicate kept IDs with two lines for one comment but spread the old field into ANSWER. src/core/contract/digest-schema.ts:27-39 accepts it for callers and strips it from model results. The model path derives kept IDs from lines (src/features/digest/core/digest-publish.ts:60-71).
+- Needs a step first: none
+
+### V46-6 Per-case SQL for deleted writer cases
+- Kind: removal
+- Remove Case.script, the destructuring and the empty suffix. Run FULL directly.
+- Places: test/item-writers-neighbour.test.ts:48,189,196
+- Proof: f83b25e0 removed the Topic override and 623d12bd removed the UNFETCHED overrides. No entry in CASES at lines 79-150 supplies a script.
+- Needs a step first: none
+
+### V46-7 Neighbour address for removed promotion
+- Kind: removal
+- Remove the unused Seeded.beside address and its assignment. Keep the second Item and its equality assertion.
+- Places: test/item-writers-neighbour.test.ts:42,209
+- Proof: 623d12bd deleted the last itemPromoted case reading that address. The remaining cases use only the first address and held Highlights. Lines 205,212,216 independently identify and check the neighbour.
+- Needs a step first: none
+
+### V46-8 Missing snapshot tables and rows
+- Kind: removal
+- Remove the empty-array and missing-row alternatives in differences. Require the table and corresponding row after the length check.
+- Places: test/item-writers-neighbour.test.ts:159-165
+- Proof: test/x-withdraw-fixtures.ts:36-51 always builds dense arrays for the same schema, including empty tables. The only invocation at line 215 compares snapshots across row writes without schema changes. Unequal lengths already return at line 161.
+- Needs a step first: none
+
+### V46-9 Answer override for the removed Topic overview
+- Kind: removal
+- Remove the optional fake-answer function and call repeating directly.
+- Places: test/x-removed-copies.test.ts:197,201
+- Proof: ccddf067 added the override and 71e9f1fc removed its sole custom caller with the overview case. Both surviving calls at lines 368 and 400 pass only the test context.
+- Needs a step first: none
+
+### V46-10 Undefined latest migration
+- Kind: removal
+- Remove the undefined return alternative and downstream redundant check. Read the required aggregate row explicitly.
+- Places: test/instance-database.ts:192-193 latestMigration, test/restore-worker-fixtures.ts:16-17
+- Proof: Ungrouped MAX always returns a row. An empty ledger produces NULL, which the string schema at test/instance-database.ts:114 rejects before optional chaining. The Worker fixture still needs the name at line 25 for the mismatch refusal in src/features/backup/core/restore-check.ts:50-55.
+- Needs a step first: none
+
+### V46-11 Related pick input revision
+- Kind: removal
+- Stop duplicating the source Digest ID in the task's scalar revision for Related picks. Keep the ID in the context.
+- Places: src/features/related/core/related-kind.ts:40-46
+- Proof: src/features/related/core/related-input.ts:42-57 compares the context's source and sent versions, including their Digest IDs. The only production scalar reads are Digest-specific (src/core/ai-tasks/ai-task-text.ts:22-30) and X intake (src/features/x/core/x-intake-writes.ts:36). test/related-pick-tasks.ts:11,20 selects the duplicate but no test consumes its value beyond parsing.
+- Needs a step first: Allow unrelated kinds to omit the scalar in the shared task types and NOT NULL schema (src/core/schema/ai-task-tables.ts:15) during baseline conversion. Preserve Digest and X intake revisions on existing tasks.
+
+## Looked old but stays
+- test/backup-tables.test.ts:94-105 and test/restore-finish.test.ts:92-108 cover optional in-flight work and captured pages that today's Export conditionally emits (src/features/backup/core/export-record-line.ts:48-56).
+- test/digest-state.test.ts:138-159 protects against inconsistent restored generations (654bde46). Current Restore lists both generation cells independently (src/features/backup/core/backup-tables.ts:92, src/features/backup/core/backup-item-table.ts:24). Keep protection against malformed archives.
+- test/digest-placed.test.ts:214-236 uses minimal JSON to exercise the shared id and digest lookup in src/core/ai-tasks/ai-task-state.ts:30. It never parses an old task to resume it.
+- test/ai-task-lifecycle.test.ts:286-289 covers a current release notification surviving a provider change (src/features/ai/core/bot-release-wake.ts:26).
+- src/features/x/core/x-intake-writes.ts:41 needs both URLs for status identification and original spelling (src/features/x/core/x-intake-answer.ts:56,82).
+- tools/checks/table-owners.json:76-82 covers dynamic Restore tables, a locally declared sqlite_sequence and both migration runners. The lint rule only resolves schema imports (tools/checks/lint/state-owner.ts:45-57).
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-filters.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/related/core/related-kind.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-writes.ts
+- read ~/.cache/threadsift-compat/src/test/ai-task-lifecycle.test.ts
+- read ~/.cache/threadsift-compat/src/test/backup-tables.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-kinds-apply.test.ts
+- read ~/.cache/threadsift-compat/src/test/digest-model.test.ts
+- read ~/.cache/threadsift-compat/src/test/digest-placed.test.ts
+- read ~/.cache/threadsift-compat/src/test/digest-state.test.ts
+- read ~/.cache/threadsift-compat/src/test/exported-tables.test.ts
+- read ~/.cache/threadsift-compat/src/test/instance-database.ts
+- read ~/.cache/threadsift-compat/src/test/item-writers-neighbour.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-finish.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-worker-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/tidy-opening.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-removed-copies.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-withdraw-tables.test.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/check-screens.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/table-owners.json

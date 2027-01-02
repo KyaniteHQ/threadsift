@@ -1,0 +1,92 @@
+# Share Y30
+
+### Y30-1 Style colour `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: the wash that once marked the Highlight the Reader jumps to. The effect is gone; each of the four Styles still defines its colour.
+- Places: `design/system/styles/gallery.css:23`; the same line in `desk.css:24`, `field.css:23`, `marker.css:24` of that folder
+- Proof: `git grep highlight-flash` finds only these four definitions, no `var(--highlight-flash)`, no utility class and no script read; "flash" occurs nowhere else in `web`, `design`, `src`, `tools`, `test`, `smoke`, `docs` or `DESIGN.md`. The theme mapping `--color-highlight-flash` went in b3a62fcb, and the last reader, `READER_WASHES` in `tools/check-styles.ts`, went in 5a4f4fcb. A walk over all custom properties of the repository found no other dead one in `gallery.css`.
+- Needs a step first: none
+
+### Y30-2 `reading_progress` in the Backup's list of left-out columns
+- Kind: removal
+- What / which older thing it serves: the column `items.reading_progress` of the Reading progress removed in 0bc2eac0. The entry only tells the Backup to skip that always-null column.
+- Places: `src/features/backup/core/backup-item-table.ts:31` (`leftOut`). It goes together with the column: `src/core/schema/item-tables.ts:19-20,30-32,54,66`, `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28-29`, and the sentence in `docs/architecture/database-and-search.md:38`
+- Proof: no code in `src` or `web` reads or writes the column; `migrations/0002_one_digest.sql:212` sets it to null. The doc says it stays only because a table CHECK names it and `items` must never be rebuilt by a migration. A fresh baseline has no such limit. `added_by_token` in the same list is current and stays. `test/backup-tables.test.ts` compares the lists with the table, so the entry cannot go before the column.
+- Needs a step first: the new single baseline (roadmap item 1), with the owner's database moved to it. Migration 0002 must have run on his data, because it turns stored progress into the "opened" mark.
+
+### Y30-3 `lease` and `sequence` in a test's list of varying columns
+- Kind: removal
+- What / which older thing it serves: column names of tables that later migrations dropped. The pattern tells the comparison to ignore them.
+- Places: `test/x-withdraw-order.test.ts:30` (`VARIES`): the alternatives `sequence` and `lease`
+- Proof: the pattern is matched only against column names of the migrated test database (`:45`). In `migrations/meta/0008_snapshot.json` no table has a column named `lease` or `sequence`, or one ending in `_sequence`. The `sequence` columns exist only in `migrations/0000_library.sql:502,509`, whose tables are gone later. The other alternatives still match columns (`claim_expires`, `github_cooldown.until`, `callback_hash`, `deadline`, `sealed_token`, `sealed_key`).
+- Needs a step first: none
+
+### Y30-4 Default for a missing `quoted` in a Grok Bot answer
+- Kind: unsure
+- What / which older thing it serves: `.default([])` lets an `x_intake` answer leave out `post.quoted`. It was added so that a Paste, a bot answer or a stored check from before the quote chain still read (message of 80193886).
+- Places: `src/core/contract/x-wire.ts:125` (`XBotThreadSchema`)
+- Proof: today's skill always sends the field: "Send `"quoted": []` when the post quotes nothing" (`bot/skills/threadsift/SKILL.md:73`), and d912940c already took the same default from the stored form. Not proven dead: the Bot is a model that types the JSON and can forget the field, and then the answer would be refused and need the retry. The default at `:134` (`XThreadSchema`, a Paste) is needed: `src/features/paste/http/save-route-text.ts` describes `content` to agents without `quoted`. `XThreadSchema` replaces `quoted` itself, so `:125` can go alone.
+- Needs a step first: the owner's Grok Bot runs the current skill
+
+### Y30-5 `statusId` and `url` in the stored context of an X link task
+- Kind: removal
+- What / which older thing it serves: two fields that `x_intake` copies into `ai_tasks.context` and that nothing reads back. Dead since f2fc4bc3 added them; no older form is known.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`); written in the `context` of `prepare` in `src/features/x/core/x-intake.ts`
+- Proof: the context has three readers for this kind. `holds` is `itemAtGeneration`, which takes `itemId` and `generation` (`src/features/x/core/x-intake-writes.ts`); `describe` takes `language` (`x-intake.ts`); the query `readsItem` looks only for a key `id` beside a `digest` (`src/core/ai-tasks/ai-task-state.ts`). The answer path takes the status id from the Item's `normalizedUrl` (`x-intake-answer.ts`, `stored`). The Bot gets both values from `input` (`IntakeInputSchema`, `:14`), which stays. Tests read `statusId` only from `input` or their own fixtures, as far as a search shows; no test was run.
+- Needs a step first: none. The schema is a plain `z.object`, so a task still open with the two fields parses without them.
+
+## Looked old but stays
+- `src/core/contract/x-wire.ts:44` `WirePhotoUrls` default: the skill tells the Bot to leave `images` out for a post with no photo.
+- `src/core/contract/x-wire.ts:48` `NoPhotoUrls`: refuses photos in a Paste, and its default fills the field that agents are not told about.
+- `src/core/contract/x-wire.ts:40-42` the photo filter on the stored form: the stored and the wire form share one rule. It changes nothing in rows that today's build writes, but no older form depends on it.
+- `src/core/contract/x-wire.ts:55-56,77,86,90` optional `displayName`, `profileImageUrl`, `authorId`, `leftOut`: the X API reader fills them, the Grok Bot reader may not send them.
+- `src/core/contract/x-wire.ts:101-103,119` `z.never()` fields: they refuse fields that only the Instance may set.
+- `src/core/stored-files/item-file-objects.ts:32-40` `resolvedFile` giving the plain `items/` key after a finished or cancelled Restore: Items fetched later store their files there.
+- `src/core/stored-files/item-file-objects.ts:42-53` `copiesOf`, `capturedFiles`: an Item restored and then fetched again has a file in both places.
+- `src/core/stored-files/file-pages.ts:61-63` going on after an empty page: a listing may give a cursor with no key.
+- `src/features/x/core/x-api-spend.ts:25,133-134` `posts`, `users`: read only for the daily `x-api-usage` log line (`x-api-usage.ts:58-66`), which compares them with X's own count.
+- `src/features/backup/core/backup-item-table.ts:32` `optional: OPEN_WORK_FIELDS`: an Item has these fields only while it has open work.
+- `src/core/contract/x-intake-contract.ts:22-23,26` context fields `itemId`, `generation`, `language`: they decide whether the task still holds and write its instructions.
+- `extension/lib/address-check.ts:60-64,134` `not-instance` and `check-failed`: a wrong address, a proxy or a server fault gives them today.
+- `test/guarded-delete.test.ts:46-47` "an older revision": a stale screen of the same build.
+- `bot/VERSION` 24: names the release that the setup line downloads and that the Instance expects.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/extension/lib/save.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/remove-and-refocus.ts
+- read: ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupPage.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/access/use-configured-reset.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/AiForm.tsx
+- read: ~/.cache/threadsift-compat/src/test/guarded-delete.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/data/session-state.ts
+- read: ~/.cache/threadsift-compat/src/src/core/stored-files/item-file-objects.ts
+- read: ~/.cache/threadsift-compat/src/design/system/styles/gallery.css
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/backup-item-table.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/search-part-facts.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/SequencedAnnouncement.tsx
+- read: ~/.cache/threadsift-compat/src/test/x-withdraw-order.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/item-save.ts
+- read: ~/.cache/threadsift-compat/src/test/tidy-rules.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/use-near-end.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/file-store.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/item-detail-wire.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/settings.css
+- read: ~/.cache/threadsift-compat/src/extension/lib/state.ts
+- read: ~/.cache/threadsift-compat/src/test/x-verify.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/PasskeyAdd.tsx
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/seed-wire.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/tag-hue.ts
+- read: ~/.cache/threadsift-compat/src/bot/VERSION
+- read: ~/.cache/threadsift-compat/src/web/src/base/write-deadlines.ts
+- read: ~/.cache/threadsift-compat/src/src/http/openapi.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/x-wire.ts
+- read: ~/.cache/threadsift-compat/src/tools/answer-json.ts
+- read: ~/.cache/threadsift-compat/src/src/core/stored-files/file-pages.ts
+- read: ~/.cache/threadsift-compat/src/src/features/fetch/core/source-readers.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/address-check.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-spend.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/x-intake-contract.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/http/note-routes.ts
+- read: ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupWebhook.tsx
+- read: ~/.cache/threadsift-compat/src/test/bot-task-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/test/refused-storage.test.ts

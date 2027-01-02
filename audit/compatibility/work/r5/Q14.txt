@@ -1,0 +1,115 @@
+# Q14 Dead second paths (commit d87f10a4)
+
+### Q14-1 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: They were direct dependencies so that esbuild/Wrangler aliases could point at their Node builds (#29, #995). Those aliases are gone since the Cloudflare Vite plugin (3e2dc7b1, #1219).
+- Places: `package.json:36` and `package.json:51`, `pnpm-lock.yaml:220,265`, and the now false sentence `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds…").
+- Proof: No source file, config or script names either package; the only hits outside the lockfile are the places above. `defuddle` lists `turndown` 7.2.5 itself and `turndown` depends on `domino`, so both stay installed. Not run: a Worker build followed by reading one article, which should be done after the removal because the doc warns of raw HTML there.
+- Needs a step first: none
+
+### Q14-2 CSS class `.field-area`
+- Kind: removal
+- What / which older thing it serves: The text area of the former Import page.
+- Places: `web/src/frame/page-parts.css:57` and `:70`.
+- Proof: These two selectors are the only hits in the repository. The only user, `web/src/import/ImportParts.tsx`, went with 623d12bd (#1443).
+- Needs a step first: none
+
+### Q14-3 Token `--highlight-flash` in all four Styles
+- Kind: removal
+- What / which older thing it serves: A flash on a Highlight; its theme entry was removed in b3a62fcb (#1416), the values stayed.
+- Places: `design/system/styles/marker.css:24`, `desk.css:24`, `field.css:23`, `gallery.css:23`.
+- Proof: The four definitions are the only hits; there is no `var(--highlight-flash)` and no script builds the name.
+- Needs a step first: none
+
+### Q14-4 Theme entries that no utility class uses
+- Kind: removal
+- What / which older thing it serves: Entries of `@theme inline reference` exist only to make Tailwind utilities; these make none that is used.
+- Places: `design/system/theme.css`: color `acc` 9, `ok` 12, `highlight` 15, `topic` 16; font `brand` 18, `read` 21, `quote` 23, `day` 24, `points` 25; text `title` 33, `display` 36, `brand` 37, `page` 38, `day` 40, `quote` 41, `points` 42; leading `display` 44, `title` 46, `read` 50, `code` 51; tracking `brand` 52, `display` 53, `title` 55, `day` 56, `quote` 57; container `pop` 69, `help` 71; radius `card` 76; shadow `card` 79, `pic` 80.
+- Proof: `reference` emits no CSS variables, and nothing reads the names as `var()`. A script over all class strings and a second grep in `web`, `design`, `extension` and `tools` found no utility for them (only `outline-acc-ink`, another entry). The underlying tokens (`--acc`, `--t-title`, …) are used by plain CSS and stay. This is a text search, so compare the built CSS before and after.
+- Needs a step first: none
+
+### Q14-5 Three exported types nobody uses
+- Kind: removal
+- What / which older thing it serves: Left over from earlier callers.
+- Places: `src/core/contract/import-contract.ts:72` `ImportState`, `src/core/contract/item-route-wire.ts:52` `ItemList`, `src/core/contract/highlights-page-wire.ts:29` type `HighlightsPage`.
+- Proof: The compiler's reference count is zero for each. The `HighlightsPage` used elsewhere is the component of the same name.
+- Needs a step first: none
+
+### Q14-6 Test helper `signedInInstance`
+- Kind: removal
+- What / which older thing it serves: A helper of tests that are gone.
+- Places: `test/instance.ts:324`.
+- Proof: Its definition is the only hit in the repository.
+- Needs a step first: none
+
+### Q14-7 "Unreadable" scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: A token row whose scope list this build cannot parse, which only another build can have written (for example the former scope `digest`, renamed in `migrations/0007_agent_change.sql:13`).
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/features/access/core/tokens.ts:42-54` and the `?? []` in `verifyToken`, `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200` (`scopesNone`), `test/token-scopes.test.ts:255`.
+- Proof: The only writer of `agent_tokens.scopes` is `createToken`, with scopes that Zod checked, and a Restore does not carry tokens. So no row of this build can reach the branch. Afterwards the scope list is parsed strictly, so such a row ends the request as an internal error and still gives no access.
+- Needs a step first: start the newest build once so that migration 0007 has run, and revoke any token that Settings shows as having unreadable scopes. Otherwise one such row breaks the token list.
+
+### Q14-8 Named Import cursors of the public API
+- Kind: removal, my choice
+- What / which older thing it serves: The way an importer kept its place under a free name. The Grok Bot used it up to bot-v15 by sending `import` with the batch; since a6bbff8a (#911) and b18827cf (#1092) it uses only `/api/imports/x-bookmarks-marker`, which has its own table.
+- Places: `src/features/paste/http/import-route.ts` (GET `/api/imports/{name}`), the `import` field in `src/core/contract/batch-wire.ts:17,21,33`, `src/core/contract/import-contract.ts:11-72`, `src/features/paste/core/import-cursor.ts`, the cursor part of `src/features/paste/core/batch-paste.ts`, table `imports` in `src/core/schema/import-tables.ts:7` and its Backup entry `src/features/backup/core/backup-tables.ts:151`.
+- Proof: The web app, the Extension, the bot's script and the API skill neither send `import` nor read a named cursor; `bot/scripts/threadsift.sh` calls only the `x-bookmarks-marker` address. It works in today's build and is documented API, so a private script could use it. What the owner loses: such a script could no longer save its place together with a batch. Afterwards the route answers 404. `BatchRequestSchema` is a plain `z.object`, so a batch that still sends `import` would be saved with the field silently ignored, unless the schema becomes a `strictObject`.
+- Needs a step first: confirm that no own script uses it. Rows in `imports` are dropped, and because a table leaves the Backup, older Exports no longer restore; make a new Export afterwards.
+
+### Q14-9 Restore: the second check for another build in every unit
+- Kind: removal, my choice
+- What / which older thing it serves: An update that arrives in the middle of a Restore (a155b0fb, #784).
+- Places: `src/features/backup/core/restore-check-unit.ts:94-121` (`VerifiedRelease`, `verifiedRelease`), the cache keyed by migration in `openedZip` (`:49-68`), `src/features/backup/core/restore-phase.ts:20` (`afterRelease`), the migration read in `src/features/backup/core/restore-job.ts:23,34,46-58`, and the words "checks this again before each unit" in `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: The check phase already refuses a zip of another migration or record layout, and the zip does not change afterwards. Only a changed build or migration can make a later unit differ. The first check stays, as does reading the zip's directory for each job. What he loses: an update during a Restore would go on with rows checked by the earlier build, instead of stopping with a clear reason.
+- Needs a step first: from then on, finish or cancel a Restore before every update.
+
+### Q14-10 Daily copy: recognising a copy or database of another build
+- Kind: removal, my choice
+- What / which older thing it serves: (a) Copies made by an earlier build, so that an update brings a new copy at once. (b) The minutes on Cloudflare in which the old Worker runs on the migrated database (51d299ff, #1432).
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-18` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`) and `:35`, `src/features/backup/core/daily-copy.ts:73-80`, `src/features/backup/core/copy-upload.ts:48`, `src/features/backup/core/export-job.ts:93-96`, `buildLayout` in `src/features/backup/core/export-format.ts:137`, column `copy_layout` in `src/core/schema/export-tables.ts:44`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: Within one build the layout hash is a constant and the newest applied migration always equals the newest in the journal, so both comparisons are always true. One use must stay in another form: the start of a Restore empties the field (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112`, read in `daily-copy-status.ts:44`, and through the layout comparison also in `daily-copy.ts:75` and `export-job.ts:96`) to mark copies of the former library. A plain yes/no column does that in all three places. `inBucket` stays. What he loses: after an update that changes the layout, the first restorable copy comes with the next daily turn, up to a day later. Without (b) an old Worker could write a copy during the deploy, which the new build cannot restore.
+- Needs a step first: make an Export by hand after each update with a migration; turn the daily copy off during a Cloudflare deploy, or accept the one wrong copy.
+
+### Q14-11 Rule that migrations guard against an unfinished Restore
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore begun by the previous build that is still open when the next build migrates.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; the matching inserts into `guards` in the migrations go if these are replaced by one baseline.
+- Proof: The rule only concerns the change from one build to another and tells agents to write such code into every new migration. What he loses: an update during an unfinished Restore is no longer stopped and would mix converted rows with rows of the old zip.
+- Needs a step first: finish or cancel a Restore before every update.
+
+### Q14-12 `-webkit-mask-image` beside `mask-image`
+- Kind: removal
+- What / which older thing it serves: Browsers that knew only the prefixed property.
+- Places: `web/src/reader/post-text.css:145`, `web/src/reader/reader.css:568`.
+- Proof: The same value follows unprefixed on the next line. Unprefixed `mask-image` is in all Baseline browsers since December 2023, so it has been Widely available since mid-2026 (from general knowledge of the Baseline dates, not looked up in this run).
+- Needs a step first: none
+
+### Q14-13 Format tag `v2.` of sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: The tag told the present sealing format from the former one, whose support ended in d912940c (#1400).
+- Places: `src/core/kernel/sealed-secret.ts:7,40,64` (`SEAL_TAG`), `test/grok-bot.test.ts:34`.
+- Proof: `seal` writes only `v2` and `open` accepts only `v2`, so the tag decides nothing among values of this build. A foreign value would still be refused, because AES-GCM decryption fails and `open` returns null. What he loses: a ready marker for a future change of format.
+- Needs a step first: save the Grok Bot key, the GitHub token and the X token again after the change, because the stored values carry the tag.
+
+## Looked old but stays
+- `"locks" in navigator` (`web/src/look/look-queue.ts:212`, `entered-library.ts:41`): an Instance over plain HTTP has no Web Locks.
+- `catch` around the clipboard, storage and passkey calls: the browser or the person can refuse today.
+- `@supports` for text box trim, `field-sizing` and `position-area`: not Widely available.
+- `-webkit-box-decoration-break` (`web/src/reader/post-text.css:204`): Safari still needs the prefix.
+- Comment view cause `older` (`comment-view.ts:89`): a refresh in the same build makes a Digest older than its comments.
+- Claude Code version check, documented models and Codex/Claude answer defaults: they serve versions of outside programs.
+- RFC 850 and asctime dates in `retry-after.ts`: outside servers may send them.
+- "Unreadable" saved GitHub, X and Grok Bot secrets: a changed sealing key causes it in the same build.
+- `EntrySchema` `.catch` in `web/src/base/routing.ts:40`: `history.state` is empty on a first visit.
+- Session, look and Paste values checked when read from browser storage: the person or another tab can change them; nothing recognises an old form by name.
+- `UninitializedDatabase`, `src/targets/worker/migrate.ts`, `tableOfOtherBuild` in the first Restore check: plain refusals or today's migration runner.
+- pnpm overrides and the drizzle patch: every one matches an installed version.
+- `test/fetchers/*.mts`, `agentation`, the Cutive font, `tailwindcss`: unused by static import, used by name.
+- `libraryChangeTriggers` and `itemRevisionTriggers`: used by the checks that generate and compare the triggers.
+- Superseded-review code in `tools/extension-stores.ts`: part of a normal store release.
+
+## Covered
+- Commit d87f10a4, `src`, `web`, `extension`, `design`, `tools`, `test`. Complete lists were made and each entry settled: reference count of all 33,492 declarations in 1,768 files; knip; typescript-eslint for conditions that are always true or false and for unused variables (44 hits, no dead branch proven); properties never read; every enum and literal value with its producer; every error class with its throw; Zod `optional`, `default`, `catch`, `nullish` and unions; CSS classes, attributes, custom properties, keyframes and theme entries; dependencies, overrides and patches; feature detection; `catch` branches in `src`, `web` and `extension`; word search for legacy, older, stale and previous.
+- Left out as general quality: about 16 `export` keywords on symbols used only in their own file (such as `DIGEST_OUTCOMES`, `guardedWrites`, `parsedOrNull`). The symbols are used.
+- Partial: the bot's scripts and documents were searched only for use of the API and named items, not for dead branches. Defaults and CHECKs in the SQL schema were looked at only where a TypeScript value led there. Docs were searched only for the candidates.
+- Failed: knip could not load `playwright.config.ts` (it needs environment values), so the files it starts were settled by text search. No Worker build and no browser run were made, so Q14-1 and Q14-4 rest on searches.

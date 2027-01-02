@@ -1,0 +1,124 @@
+# Y08
+
+### Y08-1 Finding an Item under an old spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Items that a build before commit 72853412 (2026-12-01) saved under `m.youtube.com/watch?v=…`, or with extra query parts, are still found under today's one address of the video.
+- Places: in the share `test/item-list-order.test.ts:122-142` (stores two such Items by hand). Code: `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`; `src/core/kernel/link-naming.ts` (`matchingAddresses` with its range scan, `addressesOf`, `storedLink`, `storedAddresses`, `Naming.addresses`, `firstStored`); users `src/features/item/core/item-filters.ts:63,95`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`. Second half of the same idea: `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`) and the second `parseLink` in `src/core/contract/link-place.ts:14`. Test `test/kernel-reads.test.ts` ("the Item that an address names"); doc `docs/architecture/speed.md:35`.
+- Proof: The commit says "When only older spellings exist, reuse the lowest matching Item id". Today `insert(items)` has one caller (`item-insert.ts:26`), and its key is `parseLink(...).normalizedUrl` or a key already stored. `parseLink` turns every watch link into `https://youtube.com/watch?v=<id>` and leaves its own output unchanged: I ran 546 YouTube addresses (6 hosts, 7 paths, 13 queries) through it twice, with 0 differences and 0 results on `m.youtube.com/watch`. So from empty storage only the exact key can match. Keep the exact lookup by `normalizedUrl` and the short-link aliases (`aliasedItemsRead`, the `alias` naming), which are current. The race in the test (first of two Items deleted during the read) needs two Items for one address, so it goes too.
+- Needs a step first: convert `items.normalized_url` to `parseLink(normalized_url).normalizedUrl` once. Where two Items then share an address (it is unique), decide by hand which one stays, so that no Note, Highlight or Digest is lost.
+
+### Y08-2 `unreadable` scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: a token whose stored scopes hold a name this build does not know, such as the removed `reddit` scope. It gets its own wire value, a Settings sentence and a log event.
+- Places: in the share `src/core/schema/access-tables.ts:77` (the column). `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema` union, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-54,222`; `src/features/access/http/access-contract.ts:204`; `web/src/base/access-text.ts:200` `scopesNone`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `test/token-scopes.test.ts:255-285`.
+- Proof: `createToken` is the only code that writes the column (`tokens.ts:94`), from a list that `ScopeListSchema` has checked. Agent tokens are not restored from an Export. Migration 0007 rewrites `digest` but skips every token that holds another old scope, and CHANGELOG.md:31 says a token with `reddit` "stops working": those are the tokens that read as unreadable. What rejects such a value afterwards: keep the schema parse in `verifyToken` and let a value that does not parse give no scope, so each call stays 403.
+- Needs a step first: in Settings, revoke every token that shows "its scopes can’t be read".
+
+### Y08-3 Refusing to send a Grok Bot task whose context cannot be read
+- Kind: removal
+- What / which older thing it serves: a task that an older build stored with another shape of `context`. Also a second check behind a first one.
+- Places: in the share `src/features/ai/core/bot-task-send.ts:58` and `:86-88` (`webhookBodyOf` returning null, `body === null`), with the `describe` parameter that `sendBotTask` takes only for it (`:55,78`). Callers `src/features/ai/core/bot-step.ts:42`, `bot-verify-task.ts:26`, `test/x-intake-fixtures.ts:65`.
+- Proof: A new task is sent right after its context was made with `JSON.stringify` from the typed value (`bot-task-kind.ts:32-35`). A resend passes `kind.current(context)` first (`bot-step.ts`, `STALENESS_CHECKED_STEPS` holds `resend`), and `currentOf` answers a condition that is always false for an unreadable context, so the job ends before the send. The verify task uses `taskAnswering`, whose `describe` never returns null. So no path reaches the branch, not even with old data. This entry covers only the send; the parse at the read and the answer stays (see the last section).
+- Needs a step first: none
+
+### Y08-4 `kindForBot` at the send
+- Kind: removal
+- What / which older thing it serves: the installed bot's skill, which knows the kind `proposals` and not `tidy`.
+- Places: in the share `src/features/ai/core/bot-task-send.ts:10,62`. Also `src/features/ai/core/bot-task-kinds.ts:25-27`, `src/features/ai/core/ai-task-read.ts:36`.
+- Proof: roadmap.md item 3 names it: "Teach the skill the kind `tidy` and drop `kindForBot`, which sends it as `proposals` now".
+- Needs a step first: release a bot whose skill knows `tidy` and update the Grok Bot. Until then the function is needed.
+
+### Y08-5 The bookmark window under the address and name of an Import cursor
+- Kind: unsure
+- What / which older thing it serves: until b18827cf the window was the Import cursor named `x-bookmarks-marker`. It has its own table now, but the address, the field name `cursor` for its `pages`, and a reserved name are still those of the cursor.
+- Places: in the share `src/features/paste/http/bookmark-window-route.ts:6,22,47,66,71` ("bookmark marker" in the 409 text) and `src/features/paste/core/bookmark-window.ts:21` (`cursor: found.pages`). `src/core/contract/import-contract.ts:9` `BOOKMARK_IMPORT`, `:17-19` (the reserved name), `:54-62`; `bot/scripts/threadsift.sh:35-36,187,203`.
+- Proof: b18827cf says "keep the bookmark window in a table of its own, apart from the Import cursors". The two share no row any more, so the reserved name protects only the shared address. Unsure because today's bot script calls exactly this address: nothing here is dead, only its shape is inherited. If Y08-6 is accepted, the reserved name goes in any case.
+- Needs a step first: change the script and the Instance together and update the bot.
+
+### Y08-6 Named Import cursors: `import` of the batch call, `GET /api/imports/{name}`, table `imports`
+- Kind: unsure
+- What / which older thing it serves: the removed Import page and the bot's bookmark sync before it got its own window.
+- Places: in the share `src/features/paste/http/batch-routes.ts:11-13,41,46,51,54,62,71,75,92`. `src/core/contract/import-contract.ts:5-7,11-38,64,68-72`; `src/core/contract/batch-wire.ts:17,33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:284-288`; `src/features/paste/http/import-route.ts`; `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151-156`; tests `test/batch.test.ts`, `test/restoring.test.ts`, `test/restore-limits.test.ts`, `test/token-budget.test.ts`.
+- Proof: No client in the repository uses it. 623d12bd says "The web app sends no cursor any more … The cursor stays for the Grok Bot", but the bot script sends only `links` in its batch and keeps its place through the bookmark window. The Extension and `skills/threadsift-api` never name it. Unsure because `POST /api/v1/items/batch` is in the document for agents, which describes `import`, so an agent of the owner can use it today. The guarded form (`previous` text with `previousUpdatedAt`) is the weakest part: it was made for the Import page (681bacbc), and the `updatedAt` it needs comes only from `GET /api/imports/{name}`, which the agents' document leaves out (`servedDocument` keeps only `/api/v1/`).
+- Needs a step first: check that no script or agent of his sends `import`. Dropping the table changes the schema, so take a new Export afterwards.
+
+### Y08-7 A new Daily copy at once after an update that changes the database
+- Kind: removal, my choice
+- What / which older thing it serves: a copy made by a build with another migration or record layout does not count as today's copy.
+- Places: in the share `web/src/settings/daily-copy-text.ts:14` ("and after an update that changes the database"). `src/features/backup/core/daily-copy-rules.ts:16-18,35`; `src/features/backup/core/daily-copy.ts:75,80`; `src/features/backup/core/export-job.ts:96`; `src/core/schema/export-tables.ts:44` `copy_layout`; `docs/architecture/export-backup-and-restore.md:26`; `test/daily-copy.test.ts:97-99`; `test/daily-copy-races.test.ts:186-200`.
+- Proof: With one build, every copy has the same layout, so `copyLayout = layout` is true for each copy of this library. Keep the other use of the column: the start of a Restore sets it to `""` (`src/core/export-runs/export-state.ts:112-117`), so that a copy of the library before the Restore does not count. A plain mark is enough for that. He loses: after an update with a new migration, up to a day can pass without a copy that the new build can restore.
+- Needs a step first: none
+
+### Y08-8 `DATABASE_IS_OF_THIS_BUILD` in the Daily copy
+- Kind: removal
+- What / which older thing it serves: the minutes of a deploy in which the previous Worker still runs on the migrated database.
+- Places: outside the share, found from `web/src/settings/daily-copy-text.ts`: `src/features/backup/core/daily-copy-rules.ts:12,14`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`.
+- Proof: The container migrates at its start and the deploy migrates before it publishes the Worker, so the newest applied migration is this build's own whenever only today's build runs. Without the check, in those minutes the old Worker could start or finish a copy of a database it does not know, and that copy could be impossible to restore. `NEWEST_MIGRATION` stays while `currentLayout` (Y08-7) uses it. `NEWEST_APPLIED` stays for the Export manifest and the Restore check.
+- Needs a step first: none. At an update with a new migration he makes sure that no Daily copy runs, or takes a new Export afterwards.
+
+### Y08-9 Optional `revokeTokens` and `dailyBudget` in owner-only requests
+- Kind: unsure
+- What / which older thing it serves: a caller that does not send the field. The web app always sends both.
+- Places: in the share only the columns (`src/core/schema/access-tables.ts:45,78`). `src/core/contract/access-wire.ts:43-48` and `src/features/access/http/access-routes.ts:145` (`?? false`); `src/core/contract/access-wire.ts:86`.
+- Proof: `web/src/data/access-api.ts:99-100,143-146` always sends them, and both routes are for the owner and outside `/api/v1`. CHANGELOG.md:36 already made four such fields required. Unsure because I found no commit that links the optional form to an older client; it can be plain convenience. Keep the default `DEFAULT_TOKEN_BUDGET` in `createToken` in any case: Bot setup's Create token gives no budget (`src/features/ai/core/bot-install.ts:83`).
+- Needs a step first: none
+
+## Looked old but stays
+- `test/restore-steps.test.ts:85-108` (`9999_newer.sql`): covers the check that refuses a zip of another migration before each unit, and that Cancel works without it. It refuses a mismatch and supports no old form.
+- `src/features/ai/core/bot-task-answering.ts` and `ai-task-read.ts` (`describe` returning null, `unsupported`): `unsupported` also answers an `x_intake` task sent to the result route, and the parse is how the typed context is read.
+- `src/features/backup/core/restore-state.ts:77-88` (defaults 0, `RENAMED_TALLY`): the keys are absent until the current Restore counts them, and the tally tells when the library got its new identity.
+- `src/features/backup/core/restore-state.ts:102,116` `onlyWaitingLinks`: current, Waiting links alone make the library not empty.
+- `src/core/schema/access-tables.ts:75` `created_at` of a token: left the answer, but still sorts the list (`tokens.ts:117`).
+- `src/core/schema/access-tables.ts:78` `daily_budget` null: means unlimited, which the owner can choose.
+- `test/github-answers.test.ts:335` `v2.`: the tag of the one sealed form; it only refuses a mismatch.
+- `test/reading-fixtures.ts:15-26` `Target`, `container`: `test/reading-targets.ts` still runs the same tests on both install targets.
+- `src/core/kernel/fetch-guard.ts:22,157` `noHost`, `:267` `whenStopped`: read by `open-link.ts:80` and `details.ts:155`.
+- `extension/lib/text.ts`: each key is used outside the file, and `savedLink` and the `unsupported…` texts describe today's Extension.
+- `web/src/kit/PlainSelect.tsx:13` `labelHidden`: used by `SortSelect.tsx:21`.
+- `smoke/reader-items.ts:3` `oldname`: an X handle that changed, which is a current case.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetch-guard.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-steps.test.ts — read
+- ~/.cache/threadsift-compat/src/tools/checks/check.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-bookmark-sync.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-send.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-text.ts — read
+- ~/.cache/threadsift-compat/src/test/grok-bot-network.test.ts — read
+- ~/.cache/threadsift-compat/src/test/item-list-order.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ping.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-slice.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/bookmark-window.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-state.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-author-sources.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/MarkdownTree.tsx — read
+- ~/.cache/threadsift-compat/src/src/core/schema/access-tables.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-cleanup.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/parsed-json.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake.ts — read
+- ~/.cache/threadsift-compat/src/test/reddit-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/smoke/reader-items.ts — read
+- ~/.cache/threadsift-compat/src/.vscode/settings.json — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Wordmark.tsx — read
+- ~/.cache/threadsift-compat/src/extension/lib/text.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-api.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/http/item-detail-route.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/bookmark-window-route.ts — read
+- ~/.cache/threadsift-compat/src/test/reading-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/instant.ts — read
+- ~/.cache/threadsift-compat/src/test/fetcher-private-host.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/RepositoryBlock.tsx — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/batches.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-kinds.ts — read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-writes.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-setting-arrival.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/clock-deadline.ts — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/stub-provider.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/PlainSelect.tsx — read
+- ~/.cache/threadsift-compat/src/src/features/item/http/pasted-text-routes.ts — read
+- ~/.cache/threadsift-compat/src/test/item-files.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-post-text.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/batch-routes.ts — read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-check.ts — read
+- ~/.cache/threadsift-compat/src/test/github-answers.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/access/PasskeySignIn.tsx — read

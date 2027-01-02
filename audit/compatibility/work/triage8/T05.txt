@@ -1,0 +1,80 @@
+<!-- nearest known entries: T05-9, T05-10, R1-T05-1, T08-9; places not in those: none; places in no known entry at all: none -->
+### Q13-13 Automatic return to the previous Worker
+- Kind: removal, my choice
+- The live deploy remembers and reinstates a prior deployment after failure. Removing this loses automatic service recovery even on schema-compatible releases.
+- Places: tools/live-deploy.sh:19–32,49,68–94, test/live-deploy.test.ts:124–175, docs/architecture/ci-releases-and-rollback.md:54,141,179–192, docs/architecture/decisions-and-evidence.md:104
+- Proof: All traffic is sent to the recorded version only after deployment ancestry and migration checks. Those guards must remain if automatic rollback stays. Build, current-head and database checks, deployment identification, health probe and failure reporting stand independently. The rollback floor and older-version instructions concern the same choice.
+- Needs a step first: Arrange forward recovery for failed publishes and preserve verified backups. Do not remove the rollback guards independently.
+
+<!-- nearest known entries: R5-T05-3, R5-T05-4, R5-T10-4, R5-T15-2; places not in those: smoke/x-live-flow.ts:78; places in no known entry at all: smoke/x-live-flow.ts:78 -->
+### Q14-23 Missing paragraph text
+- Kind: removal
+- Drop `?? ""` after confirming the paragraph exists.
+- Places: `smoke/x-live-flow.ts:78–86`
+- Proof: The selected element is a paragraph. Its textContent is a string including when empty. Keep the null paragraph case.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T05-6, R5-T23-123, T23-8, R5-T05-3; places not in those: none; places in no known entry at all: none -->
+### U3-37 Reddit and GitHub path defaults
+- Kind: removal
+- Three missing segments default to empty strings.
+- Places: src/core/contract/links.ts:135,194
+- Proof: The Reddit prefix branch requires index 2 to exist. repositoryRootPath is called only with exactly two filtered segments at 221-222. Keep githubKind defaults where path length is still unknown.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-14, T08-4, R1-T05-1, R5-T25-1; places not in those: none; places in no known entry at all: none -->
+### U6-17 Old standalone deploy sequence
+- Kind: removal
+- Remove the description of a CLI wrapper creating D1 before migrating and the wrapper's secrets-file test boundary.
+- Places: `docs/architecture/one-codebase-two-install-targets.md:33`, `docs/testing.md:92`.
+- Proof: b51bfc0e removed `tools/deploy-worker.ts`. `package.json:14` now invokes `cf deploy --force`, `cloudflare.config.ts:34–40` declares bindings and `src/targets/worker/migrate.ts:65` handles migrations. Preserve the separate live deploy in `tools/live-deploy.sh:54` and actual secret provisioning.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-10, R2-T05-4, T05-2, T05-12; places not in those: docs/architecture/ci-releases-and-rollback.md:8, tools/docs-skip.sh:6; places in no known entry at all: docs/architecture/ci-releases-and-rollback.md:8, tools/docs-skip.sh:6 -->
+### U6-26 Docs-only gate description
+- Kind: removal
+- Retire the description of a docs-specific check and the unconditional claim that a docs-only change has no deploy.
+- Places: `docs/architecture/ci-releases-and-rollback.md:8`, `AGENTS.md:18`, `tools/docs-skip.sh:6`.
+- Proof: The `docs` job runs `pnpm run check` (`.github/workflows/gate.yml:76–86`). Only classified changes with a successful predecessor qualify on a normal push. Full mode can deploy even for documentation (`.github/workflows/gate.yml:34,46–65,205–209`). Keep the gate and predecessor check.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-9, T05-10, R1-T05-1, T08-7; places not in those: none; places in no known entry at all: none -->
+### U6-27 Automatic Worker reversion
+- Kind: removal, my choice
+- Consider retiring the previous-version snapshot and switch-back branch together with the automatic rollback instructions.
+- Places: `tools/live-deploy.sh:19–32,49,68–92`, `test/live-deploy.test.ts:1`, `docs/architecture/ci-releases-and-rollback.md:181–193`, `docs/architecture/decisions-and-evidence.md:104`.
+- Proof: This is general support for returning traffic to a prior deployment after failure. Removing it loses automatic recovery even when the previous deployment safely postdates the latest migration. Retain deployment identity, health checks and failure reporting. Never strip safeguards while retaining the switch.
+- Needs a step first: Arrange downtime and manual recovery or a forward fix for a failed deploy.
+
+<!-- nearest known entries: T05-10, R1-T05-1, T05-9, T05-6; places not in those: none; places in no known entry at all: none -->
+### Y04-5 Rollback to an earlier Worker
+- Kind: removal, my choice
+- Retire the rollback evidence and rollback-only rationale for applying migrations before upload if giving up automatic recovery to a previous build.
+- Places: docs/architecture/decisions-and-evidence.md:95,104 (last sentence), :100 (upload ordering if changed).
+- Proof: tools/live-deploy.sh:68-94 uses the migration timestamp to restrict restoring a previous deployment after a failed deploy or session check. The Worker already migrates on startup (:104). Retain startup migration, the shared ledger, build checks and health check. The observation at :95 is historical evidence only.
+- Needs a step first: arrange forward recovery for a failed release and coordinate the live script change. Keep the timestamp safety check while automatic rollback exists.
+
+<!-- nearest known entries: R5-T05-4, R5-T07-7, R5-T28-9, R6-T19-8; places not in those: test/bot-task-orders.ts:174; places in no known entry at all: test/bot-task-orders.ts:174 -->
+### Y15-7 String requests during a bot operation
+- Kind: removal
+- The spy silently skips string arguments during the operation. Assert the observed input is a Request instead.
+- Places: test/bot-task-orders.ts:174–180 OneTask.run
+- Proof: The slice starts after fixture creation. The commands reach fetch only through test/bot-script-world.ts:44 or test/bot-task-orders.ts:77, both passed Requests by test/loopback-server.ts:21–26. Resending edits the database directly (:204–210). String calls possible through test/instance.ts:197 outside the operation are already excluded by the slice.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-11, R2-T10-8, R5-T03-4, R5-T04-8; places not in those: none; places in no known entry at all: none -->
+### Y22-16 Missing patch baseline in check
+- Kind: removal
+- Remove only the second undefined check after patchBaseline in check.
+- Places: tools/release.ts:44–58,164–176
+- Proof: Patch zero already returned at line 164. On nonzero patches the helper returns a tag or throws. The guard at line 117 remains reachable for a normal minor release.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T05-12, R5-T23-105, R5-T14-5, T23-1; places not in those: web/src/reader/comment-fold.ts:16; places in no known entry at all: web/src/reader/comment-fold.ts:16 -->
+### Y25-10 Comment outside the Reader
+- Kind: removal
+- Remove the window-height alternative for an attached comment with no reader slot.
+- Places: web/src/reader/comment-fold.ts:16.
+- Proof: web/src/reader/ReaderPane.tsx:46–55 wraps the Reader in the slot. The only path through web/src/reader/ReaderContent.tsx:80, web/src/reader/ReaderOriginal.tsx:99 and web/src/reader/Comments.tsx:31 renders KeptComment inside it. The late fonts callback can still run after unmount (web/src/reader/comment-fold.ts:36–40), so ignore detached measurements safely.
+- Needs a step first: none
+

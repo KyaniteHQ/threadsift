@@ -1,0 +1,352 @@
+### T28-1 The Extension reads required hosts and content scripts from its own manifest
+- Verdict: delete now
+- Class: B
+- What it is: before the Extension gives back a host it does not need, `requiredOrigins()` spares the hosts that its manifest names under `host_permissions` or in a content script's `matches`. No shipped manifest has ever had either key, so the set is always empty. Only a check tool fills it, by rewriting the manifest of a test copy. The store page also carries words for required hosts and for optional permissions, which no manifest has today.
+- Places:
+  - `extension/lib/access.ts:2` (import of `z`): delete
+  - `extension/lib/access.ts:12-15` (`ManifestSchema`): delete, with the blank line after it
+  - `extension/lib/access.ts:17-23` (`requiredOrigins`): delete, with the blank line after it
+  - `extension/lib/access.ts:48` (`const required`): delete
+  - `extension/lib/access.ts:50-52` (`stale`): simplify to `.filter((origin) => !needed.has(origin))`
+  - `tools/extension-chrome-save.ts:92` (`configure`): expect `` `${TEXT.checkWorks} ${TEXT.accessNotRemoved}` `` instead of `TEXT.checkWorks`, in the same commit
+  - `extension/store-listing.md:3`: delete the words "optional permission, "; the words ", required host permission (of `host_permissions` or a content script's `matches`)"; and the sentence "A required host permission needs a heading `` Required host permission `<pattern>` `` of its own."
+- Proof: `extension/wxt.config.ts:46-58` sets only `permissions` and `optional_host_permissions`. The capture script is injected with `executeScript` (`extension/lib/save.ts`), and `extension/entrypoints/` holds only background, capture, options and popup. A search for `host_permissions|content_scripts|requiredOrigins` finds only these places, the optional hosts in `extension/wxt.config.ts:51` and the check tool's own manifest copy. The function came with 12ade1e9 (#327, 2026-11-13), the words about required hosts with 2b3260b2 (#852, 2026-11-28). The last optional permission was `cookies`, for Connect Reddit: 8205dd7a (#360) brought it and 1a54df54 (#1438, 2026-12-30) removed it. Without the changed line in the check tool the packaging check fails, because Chrome refuses to remove a host that the test copy requires, and the page then adds "The browser couldn’t remove the extension’s access to the previous address." With that line changed, the whole packaging check passes in Chromium, and it then also covers this message.
+- Must keep working: every host except the Instance's is given back (`neededOrigins`, `drop`, `reconcile`). Run `pnpm run package:extension`. `grantedCopy` in `tools/extension-chrome-save.ts:42-55` stays, because the check cannot press a permission prompt. On the store page the words "data collection permission", "the optional host permissions" and the sentence "No check compares this page with the manifest" stay.
+- Step first: none
+- Goes with: none
+- Lines: 18
+- Newest main: still there, moved: `tools/extension-chrome-save.ts:99`, `extension/CHROMEWEBSTORE.md:3` (the store page was renamed). `extension/lib/access.ts` has the same lines.
+
+### T28-2 Giving back hosts when the Extension is installed or updated
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: a listener that drops hosts the Extension does not need after an install, an Extension update or a browser update. A first install holds no host. Its main use is an update from a version that held other hosts, last reddit.com.
+- Places:
+  - `extension/entrypoints/background.ts:14-16` (`onInstalled`): delete the listener
+- Proof: all hosts are optional (`extension/wxt.config.ts:51`), and `requestAccess` (`extension/lib/settings.ts:108`) is the only place that asks for one. `reconcileAccess` has three callers: this listener, the `onStartup` listener beside it, and every Save settings (`extension/lib/change.ts:48`). The listener came with 12ade1e9 (#327, 2026-11-13) as a general repair. 1a54df54 (#1438, 2026-12-30) relied on it: the Extension "gives back what it holds when it updates". Today's build can leave a host behind in one case, when the settings page closes between the browser's prompt and the message to the worker. The next browser start or the next Save settings repairs that too.
+- Must keep working: after a Save that was cut short, restart the browser. The Extension's details page then lists only the Threadsift host. The `onStartup` listener (`extension/entrypoints/background.ts:11-13`) and the import at line 4 stay. No test covers this; the commit message of 12ade1e9 says that `onStartup` was not seen running and "rests on the docs".
+- Step first: in each browser, install the current Extension, then press Save settings once. Read-only check: run `await chrome.permissions.getAll()` in the console of the Extension's worker (`browser.permissions.getAll()` in Firefox). `origins` must hold the Threadsift host only, and no reddit.com.
+- Goes with: none
+- You lose: when a later version stops using a host, that host stays granted until the next browser start or Save settings. An Extension loaded from a folder in Chromium's command line, or as a temporary add-on in Firefox, counts as a new install at each start, so there only Save settings would repair it.
+- Lines: 3
+- Newest main: still there, moved: `extension/entrypoints/background.ts:16-18`
+
+### T28-3 The branch for a browser without `webRequest`
+- Verdict: delete now
+- Class: A
+- What it is: a branch that skips the watch for network errors when the `webRequest` API is missing. It served an earlier draft in which that permission was optional.
+- Places:
+  - `extension/lib/instance-call.ts:105` (`watchErrors`): delete `if (!("webRequest" in browser)) return NO_WATCH;` and the blank line after it
+- Proof: `webRequest` is in the fixed `permissions` (`extension/wxt.config.ts:50`), which a person cannot decline at install or turn off later. `docs/architecture/extension-and-threadsift-bot.md:10` gives the reason: a late grant delivers no events to a running worker. The message of c9415780 (#822, 2026-11-27) holds both steps, first optional and then "moves to the fixed permissions". No test or tool runs without it. With the line removed, the type check, the lint and the Chromium packaging check pass.
+- Must keep working: the popup and the settings page still name the cause of a failed call. Enter an address with a closed port and read the text, and run `pnpm run package:extension`. `NO_WATCH` (`extension/lib/instance-call.ts:56-59`) stays, because the `catch` at lines 120-125 returns it.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, same lines
+
+### T28-4 Picking the one field of the scopes answer
+- Verdict: delete now
+- Class: A
+- What it is: `CallerScopesResponseSchema.pick({ scopes: true })`. A lint rule asked for such picks so that an answer of another build still parsed. The answer has only that one field, so the pick changes nothing.
+- Places:
+  - `extension/lib/address-check.ts:11` (`HeldScopesSchema`): delete, with the blank line after it
+  - `extension/lib/address-check.ts:30` (`replyOf`): use `CallerScopesResponseSchema.safeParse(json)`
+- Proof: `src/core/contract/access-wire.ts:115` defines the answer with the single field `scopes`. The pick came with the rule in 9a7f5831 (#1387, 2026-12-28). d912940c (#1400, 2026-12-28) dropped the rule: "The Extension and its Instance are updated together, so the Extension may check the answer against the full schema." Both forms ignore unknown fields, so there is no difference in strictness.
+- Must keep working: Save settings still says that the token works, and still recognises an address that is not an Instance. `pnpm run package:extension` covers the first.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, moved: `extension/lib/address-check.ts:12`, `extension/lib/address-check.ts:31`
+
+### T28-5 A stored Extension connection with an address but no token, or an empty token
+- Verdict: delete now
+- Class: A
+- What it is: the Extension reads its stored address and token as two independent, optional values and treats an empty token as none. The first Extension could store the address alone. Today both are always written together and never empty, so the separate field `hasToken` also says nothing that the address does not say.
+- Places:
+  - `extension/lib/credentials.ts:10-11` (`StoredSchema`): `instance: z.string()` and `token: z.string().min(1)`, both required
+  - `extension/lib/credentials.ts:16-22` (`stored`): return `Stored | null`, with `null` in place of `{}`
+  - `extension/lib/credentials.ts:25` (`storeConfig`): `satisfies Stored` instead of `satisfies Required<Stored>`
+  - `extension/lib/credentials.ts:38-43` (`loadConfig`): `const held = await stored();`, `const origin = instanceOrigin(held?.instance ?? "");`, `return held !== null && origin !== null ? { origin, token: held.token } : null;`
+  - `extension/lib/credentials.ts:45-52` (`loadConfigView`): the body becomes `return { origin: (await loadConfig())?.origin ?? null };`
+  - `extension/lib/access.ts:26-27` (`neededOrigins`): `const held = await stored();` and `instanceOrigin(held?.instance ?? "")`
+  - `extension/lib/state.ts:50` (`hasToken`): delete
+  - `extension/lib/settings.ts:103` (`tokenRefusal`): `if (stored.origin === null) return "token";`
+  - `extension/entrypoints/options/settings-section.ts:80-81` (`showTokenKept`): take `{ origin }`, and `token.placeholder = origin === null ? "" : TEXT.tokenKept;`
+  - `extension/entrypoints/options/settings-section.ts:265` (`showLoaded`): take only `{ origin }`
+  - `extension/entrypoints/options/settings-section.ts:270` (`showLoaded`): delete the comparison of `hasToken`
+- Proof: `storeConfig` is the only writer of the two keys and sets both in one call. It runs only when the sent token is not null (`extension/lib/change.ts:17-18`), and the settings page sends null for an empty field (`extension/lib/settings.ts:137`). b5899d57 (#188, 2026-11-09) had `storeOrigin`, which wrote the address alone, and brought `hasToken`. 12ade1e9 (#327, 2026-11-13) made it one write. There is no crash between two writes, settings changes run one after another in the worker (`exclusive`), and empty storage still reads as "not set up". With all these changes the type check, the lint and the whole Chromium packaging check pass, including its steps for a saved token, an empty stored token and a second settings tab.
+- Must keep working: a fresh Extension says that it is not set up, and a saved one shows the address and "A token is saved". Run `pnpm run package:extension`. Keep `instanceOrigin` around the stored address in `loadConfig` and `neededOrigins`: it refuses a damaged address, on which `hostPattern` would otherwise throw. `tools/extension-chrome-settings.ts:89-94` stores an empty token on purpose and stays unchanged; it now shows that a broken stored value reads as no connection.
+- Step first: none. If an installed Extension still held an address without a token, its settings page would show an empty address, and the owner enters both again.
+- Goes with: none
+- Lines: 12
+- Newest main: still there, moved: `extension/lib/state.ts:65`. The other places have the same lines. Main also keeps notes of cut-off saves in the same storage, under keys of their own (`extension/lib/cut-off-saves.ts`), which this change does not touch.
+
+### T28-6 Test requests in the form of the older Extension
+- Verdict: delete now
+- Class: A
+- What it is: two test cases send what an Extension before 1a54df54 sent for a Reddit tab: a list in `content` with `fill: true`, and a `page` for a Reddit link.
+- Places:
+  - `test/extension-refusals.test.ts:11` (import of `redditAddressOf`): delete
+  - `test/extension-refusals.test.ts:49` (`const reddit`): delete, with the blank line after it
+  - `test/extension-refusals.test.ts:56`: delete the Reddit link with `page`
+  - `test/extension-refusals.test.ts:57-63`: delete the request with `content: ["[]"]` and `fill: true`
+  - `test/extension-refusals.test.ts:77-78`: delete both `"failed"`
+- Proof: today's Extension sends only `{ url }` for a Reddit tab (`extension/lib/save.ts:56`), and otherwise `url` and `page`. `src/core/contract/save-wire.ts:8-14` has no `fill`, and `content` is one text. 1a54df54 (#1438, 2026-12-30) wrote the cases because "an installed older Extension still sends them", and ended the list form in the same commit. An agent can send a `page` for a Reddit link, but `test/reddit-link.test.ts:40-46` covers that refusal for `page` and for `content`. The test file passes without the two cases.
+- Must keep working: `pnpm exec vitest run test/extension-refusals.test.ts test/reddit-link.test.ts`
+- Step first: none
+- Goes with: none. T30-10 (the removed field `fill` in refusal tests) names `test/extension-refusals.test.ts:60-61` with another instruction. Follow this entry and skip that line there.
+- Lines: 13
+- Newest main: still there, moved: `test/extension-refusals.test.ts:12`, `test/extension-refusals.test.ts:51`, `test/extension-refusals.test.ts:58`, `test/extension-refusals.test.ts:59-65`, `test/extension-refusals.test.ts:79-80`
+
+### T28-7 Old field forms in the batch test
+- Verdict: delete now
+- Class: A
+- What it is: two invalid entries of the batch test use the old names: `fill: true`, and `content` as a list.
+- Places:
+  - `test/batch.test.ts:197`: change `content: ["{}"]` to `content: "{}"`
+  - `test/batch.test.ts:198`: delete the entry with `fill: true`
+- Proof: `BatchLinkSchema` (`src/core/contract/batch-wire.ts:8-11`) is strict and takes only `url` and `digest`. `fill` is in no schema. It came to this test with ac93e6a2 (#234, 2026-11-11), when it was a real field, and lost its meaning with 1a54df54 (#1438, 2026-12-30). The rule behind the entries is current (one entry with an unknown field makes the whole call answer 400 and saves nothing), and line 197 still tests it. The test passes with both changes.
+- Must keep working: `pnpm exec vitest run test/batch.test.ts`
+- Step first: none
+- Goes with: none. T30-10 (the removed field `fill` in refusal tests) deletes the same line 198, so do it once.
+- Lines: 1
+- Newest main: still there, same lines
+
+### T28-8 "The Extension version this Instance expects" in the release-note rule
+- Verdict: my choice, delete now
+- Class: A
+- What it is: the rule for release notes asks writers to name the Extension version that the Instance expects. It serves a reader whose Extension is older than the Instance.
+- Places:
+  - `docs/architecture/ci-releases-and-rollback.md:141`: change "the Extension and bot versions this Instance expects" to "the bot version this Instance expects"
+- Proof: no code holds or compares an Extension version for the Instance. A search for an Extension version finds only the store tools, their test and this line. The words came with bef6b4c2 (#826, 2026-11-28). `docs/architecture/extension-and-threadsift-bot.md:3` gives the current rule: a change that breaks an installed copy updates the owner's Extension in the same step. The bot half has a real check today, because the Instance compares the release that the bot reports.
+- Must keep working: `pnpm run check:doc-refs`
+- Step first: none
+- Goes with: none. The bot half goes with the bot's release check, if that goes.
+- You lose: once other people use v1.0.0, a store review can delay the Extension behind the Instance, and such a line would then help them.
+- Lines: 0 (a few words)
+- Newest main: still there, same lines
+
+### T28-9 The second Chrome Web Store sign-in with a stored service account key
+- Verdict: delete after a step
+- Class: B
+- What it is: a dead fallback, not an older Threadsift. The workflows sign in to the Chrome store with a one-hour token. A stored private key is a second way that runs only while the repository variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty.
+- Places:
+  - `tools/extension-store-access.ts:1` (`createSign`): remove from the import
+  - `tools/extension-store-access.ts:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`): delete
+  - `tools/extension-store-access.ts:23-24` (`chromeEmail`, `chromeKey`): delete
+  - `tools/extension-store-access.ts:30-32` (`ChromeSignIn`): delete, with the blank line after it
+  - `tools/extension-store-access.ts:37` (`chromeSignIn`): becomes `readonly chromeToken: string;`
+  - `tools/extension-store-access.ts:52` (`GoogleTokenSchema`): delete, with the blank line after it
+  - `tools/extension-store-access.ts:56-62` (`StoresEnvSchema`): add `[ACCESS_NAMES.chromeToken]: named,`
+  - `tools/extension-store-access.ts:64-77` (`ChromeSignInSchema`, `CHROME_SIGN_IN_NAMES`): delete, with the blank line after it
+  - `tools/extension-store-access.ts:81-101` (`storeAccess`): drop the separate Chrome parse at line 83 and its parts of lines 84-88; line 96 becomes `chromeToken: stores.data[ACCESS_NAMES.chromeToken],`
+  - `tools/extension-store-access.ts:177-201` (`chromeAuthorization`): becomes a plain function that takes the access and returns `` `Bearer ${access.chromeToken}` ``
+  - `tools/extension-chrome-upload.ts:208` (`publishChromeCrx`): `chromeAuthorization(access)`, without `await`
+  - `tools/extension-store-status.ts:77` (`chromeState`): `chromeAuthorization(access)`, without `await`
+  - `tools/extension-stores.ts:21` (`ACCESS_NAMES`): remove from the import
+  - `tools/extension-stores.ts:94` (`submitEnv`): delete the parameter `access`
+  - `tools/extension-stores.ts:98-102` (`unusedChrome`): delete
+  - `tools/extension-stores.ts:104` (`submitEnv`): keep every variable in a dry run and filter otherwise: `dryRun || !OTHER_STORES.test(name)`
+  - `tools/extension-stores.ts:199`: `submitEnv(zips, dryRun)`
+  - `tools/extension-store-error.ts:61-66` (`OAuthErrorSchema`): delete, with the blank line after it
+  - `tools/extension-store-error.ts:75` (`StoreErrorSchema`): `z.union([GoogleErrorSchema, AmoErrorSchema])`
+  - `.github/workflows/release.yml:339`: delete only `&& vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''`
+  - `.github/workflows/release.yml:357-358`: delete the two key secrets
+  - `.github/workflows/extension-stores.yml:53`: delete the whole `if`
+  - `.github/workflows/extension-stores.yml:69-70`: delete the two key secrets
+  - `docs/architecture/ci-releases-and-rollback.md:168`: keep the first sentence, delete "The key secrets are only a fallback. The submission of 0.9.1 on 2026-12-27 used the token."
+- Proof: the schema takes the token first (`tools/extension-store-access.ts:64-67`). When the Google step runs and fails, the job stops, because no step has `continue-on-error`. So the key never rescues a failed token by itself; the owner would have to empty the variable by hand and start the run again. Both ways came together in 51089814 (#867, 2026-11-28), and 041a3a10 (#1370, 2026-12-27) records a real submission with the token. The removed error form belongs to `oauth2.googleapis.com/token`, which only the key sign-in calls; 25a9263d (#976, 2026-12-07) added it. No test names the key way. A real upload refuses to run outside the workflow (`tools/extension-stores.ts:38-68`), so no run by hand needs the key. With the tool code changed, the type check and the lint pass. No store was contacted.
+- Must keep working: `submit`, `submit --dry-run` and `status` with the token. After the change, start the release workflow by hand with `dry_run` on; it uploads nothing. `encodedJwt` and `issuedNow` (`tools/extension-store-access.ts:103-117`) stay, because the Firefox sign-in uses them.
+- Step first: check that the token way is the configured one. Read-only, not run here: `gh variable list --repo KyaniteHQ/threadsift --env extension-stores` and `gh variable list --repo KyaniteHQ/threadsift` must together show `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL`. If one is missing, set it first. After the code change, delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY` on GitHub if they exist, and the key in Google Cloud.
+- Goes with: none needs to go first. T28-10 (the filter for the Edge and Opera stores) changes the same function.
+- Lines: 85
+- Newest main: still there, moved: in `tools/extension-store-access.ts` lines 13-101 are now two lines lower (`tools/extension-store-access.ts:15-19`, `tools/extension-store-access.ts:25-26`, `tools/extension-store-access.ts:32-34`, `tools/extension-store-access.ts:39`, `tools/extension-store-access.ts:54`, `tools/extension-store-access.ts:58-64`, `tools/extension-store-access.ts:66-79`, `tools/extension-store-access.ts:83-103`), `tools/extension-store-access.ts:196-220`, `tools/extension-chrome-upload.ts:209`, `tools/extension-stores.ts:200`, `.github/workflows/release.yml:348`, `.github/workflows/release.yml:366-367`. The other places have the same lines. The same code change passes the type check there.
+
+### T28-10 The filter for the Edge and Opera stores
+- Verdict: delete now
+- Class: B
+- What it is: a real upload hides variables that start with `EDGE_` or `OPERA_` from `wxt submit`. Nothing sets such a variable. No older version is behind it.
+- Places:
+  - `tools/extension-stores.ts:32` (`OTHER_STORES`): change to `/^CHROME_/u`, and name it for Chrome
+  - `tools/extension-stores.ts:104` (`submitEnv`): use the new name
+- Proof: a search for `EDGE_` and `OPERA_` finds no place that sets one, and the `env` of the workflow step (`.github/workflows/release.yml:351-361`) names only Chrome and Firefox. The submit tool looks at a store only when its zip variable is set (`EDGE_ZIP`, `OPERA_ZIP`; `resolveConfig` in publish-browser-extension 6.2.0). So a variable that the GitHub machine might set itself has no effect either. The filter came with 0f1f93cc (#975, 2026-12-07).
+- Must keep working: a real upload sends only the Firefox zip through `wxt submit`. The `CHROME_` half stays, because it keeps the Chrome token away from a tool that only serves Firefox in a real run. Run `pnpm run typecheck`.
+- Step first: none
+- Goes with: none needs to go first. T28-9 (the second Chrome Web Store sign-in) changes the same line 104.
+- Lines: 0 (one pattern gets shorter)
+- Newest main: still there, same lines
+
+### T28-11 The sentence about the first store listing 0.9.0
+- Verdict: delete now
+- Class: A
+- What it is: a note about one past version: 0.9.0 was uploaded by hand, and its review might still be open at 1.0.0.
+- Places:
+  - `docs/architecture/ci-releases-and-rollback.md:163`: delete the whole bullet
+  - `docs/architecture/ci-releases-and-rollback.md:165`: keep the general rule here: "The workflow cancels a pending Chrome review of an older version before it uploads. Chrome allows 6 cancels a day, and a cancel loses the review."
+- Proof: 0.9.1 was submitted on 2026-12-27 (041a3a10, #1370), and the version is 0.9.2 (738ae13e, #1460, 2026-12-31). `cancelOlderReview` (`tools/extension-chrome-upload.ts:124-137`) cancels a pending older review before an upload, so no review of 0.9.0 can still be open. No other place speaks of that listing.
+- Must keep working: `cancelOlderReview` is untouched, because its rule is current for any older version. Run `pnpm run check:doc-refs`.
+- Step first: none
+- Goes with: none
+- Lines: 1
+- Newest main: partly gone: 7f789cae (#1495, 2027-01-01) removed the version number and wrote the general rule into `docs/architecture/ci-releases-and-rollback.md:163`. Left to delete there is only the first sentence, "The first listing was uploaded by hand before `v1.0.0`, so its slow first review is over." Line 165 then needs no change.
+
+### T28-14 "This post couldn't be read" for an X post without a reason
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: two texts for an X Item whose read failed without a stored note, and the branch that ends a check in that way. Only a waiting X check whose stored thread or verdicts do not fit today's schemas gets there, which means a row from another build or a damaged one. This is the visible half of T24-1 (the gentle ending for a waiting X check that cannot be read).
+- Places:
+  - `web/src/paste/paste-card.ts:106-108` (`noteOf`): delete the branch that gives `x-kept` or `x-unreadable`
+  - `web/src/base/x-text.ts:47` (`XNoticeKey`): delete the type
+  - `web/src/base/x-text.ts:49` (`X_NOTICES`): use `Record<XReadNote, string>`
+  - `web/src/base/x-text.ts:67-68` (`x-unreadable`, `x-kept`): delete the two texts
+  - `web/src/base/text.ts:13` (import of `XNoticeKey`): delete
+  - `web/src/base/text.ts:35`: use `XReadNote`
+  - `src/features/x/core/x-verify-job.ts:59-63` (`attemptVerification`): delete the branch `unreadable`, as T24-1 says
+  - `src/features/x/core/x-verify-publish.ts:25` (`withdrawn`): `note: XReadNote`, without the default `null`
+  - `src/features/x/core/x-verify-publish.ts:35` (`rebuilt`): delete the branch `unreadable`
+  - `src/features/x/core/x-verify-store.ts:59` (`WithdrawnNote`): delete; line 65 takes `XReadNote`
+- Proof: the two texts need an X Item with the fetch result `unreadable` and no note. Every other writer of that result for X stores a note. The texts began as the general texts of the first X reader (793c7533, #335, 2026-11-14). After the removal a damaged row is still refused: the strict parse throws, the job is tried three times, and its last step writes the note `x-unconfirmed` (`src/features/x/core/x-verify-job.ts:77`). That note has its own text, "Threadsift couldn’t check this post on X, or the fetched post didn’t match what X shows." (`web/src/base/x-text.ts:60-61`). The work on T24-1 ran this case.
+- Must keep working: a damaged row in `x_verifications` still ends its job, and the Paste card names the failure. `pnpm exec vitest run test/x-verifications.test.ts test/x-verify-job.test.ts`, one file at a time.
+- Step first: let open X checks end before the update. Read-only check: `select count(*) from x_verifications;` gives 0. Items that already ended without a reason show in `select id from items where source = 'x' and fetch_result = 'unreadable' and reason is null and x_note is null;`. Paste those links again, otherwise they show the general text for a page that could not be read.
+- Goes with: T24-1 (the gentle ending for a waiting X check that cannot be read) in the same commit. It is one removal with one step, and T24-1 has the full list of places. If the owner keeps T24-1, these texts stay, because today's branch ends the Item without a note.
+- You lose: after a later update that changes the stored form, a check that is open at that moment ends after three attempts instead of at once.
+- Lines: 0 beyond those counted in T24-1
+- Newest main: still there, moved: `web/src/paste/paste-card.ts:116-118`, `web/src/base/x-text.ts:48`, `web/src/base/x-text.ts:50`, `web/src/base/x-text.ts:69-70`, `web/src/base/text.ts:14`, `web/src/base/text.ts:36`, `src/features/x/core/x-verify-publish.ts:29`, `src/features/x/core/x-verify-publish.ts:39`. `src/features/x/core/x-verify-job.ts` and `src/features/x/core/x-verify-store.ts` have the same lines.
+
+### R1-T28-1 The guards against a slot that is given back twice or handed to a cancelled caller
+- Verdict: delete now
+- Class: B
+- What it is: a slot limits how many command-line programs or page readers run at once. Each slot remembers whether it was already given back and ignores a second time, and a hand-over checks once more whether the waiting caller was cancelled. No caller gives a slot back twice, and no slot is given back while a cancel is being announced. No older version is behind it.
+- Places:
+  - `src/targets/node/slots.ts:31-36` (`handOver`): delete the branch for an aborted signal, with the blank line after it
+  - `src/targets/node/slots.ts:47-48` (`grant`): delete `let held = true;` and the blank line after it
+  - `src/targets/node/slots.ts:50-51` (`grant`): delete the check and `held = false;`, so that the function is `return () => { this.pass(); };`
+- Proof: `acquire` has two callers. `inSlot` (`src/targets/node/slots.ts:84`) gives the slot back in one `then` of one promise, and a promise settles once. `PageThreads.ask` (`src/targets/node/page-reader.ts:74-103`) does it in one `finally`. Neither hands the function to anyone else. The hand-over branch could only run when a slot is given back synchronously inside an abort listener that runs before the waiter's own listener. Both callers give back in a later asynchronous step, and Node calls all abort listeners in one synchronous run, so the waiter has then already left the queue. 6d71d048 (#308, 2026-11-12) added both guards, and the fault was shown only with a script. `test/cli-process-ends.test.ts` and `test/cli-sign-in.test.ts` pass without both, and six extra runs with different listener orders gave every cancelled waiter `null` and the next one the slot.
+- Must keep working: a slot comes back once after an exit, an abort, a failed start and failed work. `pnpm exec vitest run test/cli-process-ends.test.ts test/cli-sign-in.test.ts`. Keep the check at line 14, the waiter's own abort listener (lines 23-26), the removal of that listener at line 29, `pass`, and the check after `acquire` in the page reader.
+- Step first: none
+- Goes with: none
+- Lines: 11
+- Newest main: still there, same lines. The command-line programs there call `inSlot` from `inPlace` (`src/targets/node/slotted-cli.ts:165-168`) instead of from `run`, which changes nothing for this entry.
+
+### R1-T28-2 The case of a command-line program that reports an error although it has started
+- Verdict: delete now
+- Class: B
+- What it is: when Node reports an error for a child process, the code first checks whether the process did start and then ignores the error. With the way this class uses the child, that cannot happen. No older version is behind it.
+- Places:
+  - `src/targets/node/cli-process.ts:175` (`failedToStart`): delete `if (this.child.pid !== undefined) return;`
+- Proof: in Node 26.15 a child emits `error` when its start failed, its `kill()` was refused, a message to it failed, or an `AbortSignal` was given to `spawn`. This class never calls `child.kill()` (it uses `process.kill(-pid)`, `src/targets/node/cli-process.ts:46`), opens no message channel (`stdio` is three pipes, line 92) and passes no `signal` (lines 87-93). Only the failed start is left, also for a lack of processes or file handles, and then `pid` is undefined. Errors of the pipes are reported on the pipe. The line came with 6070762b (#114, 2026-11-08).
+- Must keep working: a program that is missing or not executable still answers "spawn-failed" and frees its slot. `pnpm exec vitest run test/cli-process-ends.test.ts` passes without the line. Keep the listener (lines 97-99), the check at line 101 and the check in `signalChildGroup` (line 165).
+- Step first: none
+- Goes with: none
+- Lines: 1
+- Newest main: still there, moved: `src/targets/node/cli-process.ts:181`. The function there also logs the cause, which stays.
+
+### R2-T28-1 The colour of a hint that stands open on the Extension's settings page
+- Verdict: delete now
+- Class: A
+- What it is: a CSS rule that gives a hint muted text. It served the two hints that stood open under the Reddit sections "Fill saved Reddit items" and "Connect Reddit". Both sections are gone. Today's hints open from a "?" button and have their own colours.
+- Places:
+  - `extension/entrypoints/pages.css:81-83` (`.ext-hint`): delete, with the blank line after it
+- Proof: the class is used for two elements, `addressHint` and `tokenHint` (`extension/entrypoints/options/settings-section.ts:36-37`). Both go through `helpButton`, which makes them popovers (`extension/lib/page-look.ts:26`) before the page shows them. `.ext-hint[popover]` then sets `color` again and is the stronger rule. The open hints `TEXT.fillHint` and `TEXT.redditHint` went with 1a54df54 (#1438, 2026-12-30). Firefox knows popovers from the lowest version in the manifest (140), and Chrome since 114; an older Chrome would lose only the grey of two texts.
+- Must keep working: on the settings page, press "?" beside the address and the token. Each hint opens with light text on a dark ground in the light Theme, as before. `.ext-hint[popover]` and the two `:popover-open` rules (lines 85-103) stay.
+- Step first: none
+- Goes with: none
+- Lines: 4
+- Newest main: still there, moved: `extension/entrypoints/pages.css:96-98`
+
+### R3-T28-1 `devenv.nix` in the list of files that change how the gate runs
+- Verdict: delete now
+- Class: A
+- What it is: after a merge, `tools/tested-tree.sh` lets `main` reuse the result of the pull request, unless the pull request changed a file that decides how the gate itself runs. `devenv.nix` is on that list from the time when the jobs of the gate ran inside the devenv shell.
+- Places:
+  - `tools/tested-tree.sh:21` (`gate_input`): delete `. == "devenv.nix" or `
+- Proof: c36961e3 (#744, 2026-11-21) wrote the list. 44c6f1dd (#1158, 2026-12-24) took Nix out of the gate, put `.node-version` and `tools/image-build.sh` on the list in its place, and left the old entry. In `.github`, devenv is used only by the live check, the store workflow, the release and the action `setup-devenv`, none of which the gate uses. `docs/architecture/ci-releases-and-rollback.md:17` says it too. The static check reads the text of `devenv.nix` (`tools/checks/automation.ts:115`), but it did so in the pull request on the same tree.
+- Must keep working: a pull request that changes a workflow, an action, `.node-version`, `tools/image-build.sh`, `tools/docs-skip.sh` or the script itself still gets a full gate on `main`. The script has no test. After the change, the merge of a pull request that touches `devenv.nix` should print "PR run ... passed on tree ..." in the job `changes`.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one line gets shorter; each merge that touches `devenv.nix` saves one full gate run)
+- Newest main: still there, same lines
+
+### R5-T28-1 Empty content for a registered response that has content
+- Verdict: delete now
+- Class: B
+- What it is: a second fallback to an empty map, for a response that has the key `content` with no value in it. No route declares such a response. No older form is involved.
+- Places:
+  - `src/http/served-document.ts:29` (`registeredSchemas`): use `"content" in response ? response.content : {}`
+- Proof: the responses come only from the route declarations of the app. Every builder gives a real map, for example JSON at `src/http/openapi.ts:30`, pictures at `src/features/item/http/file-routes.ts:27` and the ZIP at `src/features/backup/http/export-routes.ts:97`. No declaration sets `content` to null or undefined. A response without a body has no `content` key and still takes the other arm. The fallback dates from 4cc5f0d4 (#677, 2026-11-20). The type check, the lint and both tests pass without it.
+- Must keep working: `pnpm exec vitest run test/served-routes.test.ts test/openapi.test.ts`
+- Step first: none
+- Goes with: none
+- Lines: 0 (one expression gets shorter)
+- Newest main: still there, same lines
+
+### R5-T28-3 The export of the type `Gate`
+- Verdict: delete now
+- Class: A
+- What it is: the type was exported for `AccountGate` in the Reddit account routes, which are gone.
+- Places:
+  - `src/http/access.ts:69` (`Gate`): delete only the word `export`
+- Proof: in `src` the type is named only in this file (lines 69, 183, 191, 195 and 218). 5f9f8fe6 (#640, 2026-11-20) brought the export, and 1a54df54 (#1438, 2026-12-30) removed the last import together with `reddit-account-routes.ts`. The type check and the lint pass without the word.
+- Must keep working: `pnpm run typecheck`
+- Step first: none
+- Goes with: none
+- Lines: 0 (one word)
+- Newest main: still there, same lines. `test/double-fire/stage.ts` there has a type of its own with the same name.
+
+### R5-T28-7 Unrouted requests in the origin check of registered routes
+- Verdict: delete now
+- Class: B
+- What it is: a second way to skip the origin check for a request that no route answers. Such requests have had a plan of their own from the start, so this comparison is never true.
+- Places:
+  - `src/http/access.ts:90` (`originCheck`): keep only `who === "self"` in the condition
+- Proof: 4cc5f0d4 (#677, 2026-11-20) added both paths. `originCheck` has two callers. `planOf` (`src/http/access.ts:101-110`) takes the type `Who`, which has no `unrouted`. `originCheckOf` (lines 95-99) is used only by `src/http/derived-refusals.ts`, which looks at the registered routes at `src/http/app.ts:36`, before line 48 adds the handler for everything else. An unknown API address or method takes its plan from `src/http/unrouted.ts:15`, which sets `csrf: "none"` itself. The served route and OpenAPI tests pass without the comparison.
+- Must keep working: `pnpm exec vitest run test/served-routes.test.ts test/openapi.test.ts`. The plan in `src/http/unrouted.ts` stays.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one comparison)
+- Newest main: still there, same lines
+
+### R5-T28-11 The count of required fields in the Grok Bot form
+- Verdict: delete now
+- Class: A
+- What it is: `isMixed` counts how many fields of any list are required. It was written for the old AI Provider form with its changing list of fields. Only the Grok Bot form still calls it, always with the same two fields, of which the address is always required.
+- Places:
+  - `web/src/kit/FormField.tsx:191-195` (`isMixed`): delete, with the blank line after it
+  - `web/src/grok-bot/GrokBotFields.tsx:6` (`isMixed`): remove from the import
+  - `web/src/grok-bot/GrokBotFields.tsx:44` (`marked`): `!inSetting && !keyRequired`
+- Proof: the address has `required: true` (`web/src/grok-bot/GrokBotFields.tsx:11-18`), and the key is required exactly when `keyRequired` is true (lines 27-29 and 42). So the list is mixed exactly when the key is not required. The general count came with 21027ace (#503, 2026-11-17), and 5218ebc4 (#1140, 2026-12-24) removed the call for the AI fields. All four combinations of `inSetting` and `keyRequired` gave the same result, and the type check and the lint pass.
+- Must keep working: outside Settings the legend about required fields appears only while the key is optional. Keep `InputKind` and `RequiredLegend`. Use `keyRequired`, not whether a key is saved, because a changed address asks for the key again.
+- Step first: none
+- Goes with: none
+- Lines: 6
+- Newest main: still there, moved: `web/src/kit/FormField.tsx:201-205`. `web/src/grok-bot/GrokBotFields.tsx` has the same lines.
+
+### R5-T28-15 Leaving out the description of a choice group
+- Verdict: delete now
+- Class: A
+- What it is: the prop `describedBy` of `Choices` may be left out. Only the removed selector for the Obsidian folder left it out.
+- Places:
+  - `web/src/kit/SettingParts.tsx:41` (`Choices`): `describedBy: string | undefined` instead of `describedBy?: string | undefined`
+- Proof: 5218ebc4 (#1140, 2026-12-24) had the call without the prop, and 11b9f845 (#1434, 2026-12-29) deleted it. All three callers pass it: `web/src/settings/SavedToggle.tsx:42`, `web/src/settings/XReaderChoice.tsx:53` and `web/src/look/LookChoices.tsx:44`. The last one can pass `undefined`, so that value stays allowed. The type check passes.
+- Must keep working: `pnpm run typecheck`. The attribute at line 47 stays.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one question mark)
+- Newest main: still there, same lines
+
+## Stays
+- T28-12 The refusal code `unsupported-reddit`: `src/core/contract/supplied-page.ts:14`, `src/core/contract/supplied-page.ts:34`, `src/features/paste/http/save-route-text.ts:12`, `extension/lib/refusal.ts:41`. Any agent with a token can send a `page` for a Reddit link to `POST /api/v1/items` today and gets this documented code. It is older than the reason about an old Extension (db8f32e4, #941). The Extension's `case` line is there because its `switch` must name every code of the shared list.
+- T28-13 Picking `url` from the answer to a Save: `extension/lib/save-request.ts:10`. Tidying only. The popup needs only the link, and reading the full answer would give a finished Save one more way to read as failed. Nothing would go away.
+- R3-T28-2 The check of the sender's id in front of the check of its page: `extension/lib/worker-ports.ts:30`. It only refuses, guards the path to the stored token and recognises no old form.
+- R4-T28-1 A Digest of your own for a link in a batch: `src/core/contract/batch-wire.ts:10`, `src/features/paste/core/batch-paste.ts:73`, `src/features/paste/core/batch-paste.ts:197`, `src/features/paste/core/batch-paste.ts:207`, `src/features/paste/core/item-queue.ts:27`, `src/features/paste/http/batch-routes.ts:32-33`. It is a documented feature of `POST /api/v1/items/batch`. An agent can send up to 100 links with Digests it wrote, and `test/batch.test.ts` shows that each is stored.
+- R5-T28-10 A session answer that says loading: `web/src/data/session-state.ts:25`, `web/src/data/session-state.ts:33`, `test/session-unreachable.test.ts:18`. Tidying only. It makes one type narrower. No running code goes, and a constant and a test helper must be written differently for it.
+- R5-T28-14 The message "sets flags" for a pattern in the served document: `test/served-routes.test.ts:117`. Tidying only. The message can never appear, but the line must still compile the pattern, and the lint then needs a more roundabout expression in its place.
+- R7-T28-1 Defaults for first elements in two tests: `test/item-planner.test.ts:37`, `test/item-planner.test.ts:59`, `test/digest-prompt.test.ts:43`. Tidying only. Without the defaults the type check fails, because an element read by its index can be undefined.
+- R7-T28-2 The log code of a refused X thread on direct Paste: `src/features/x/core/x-thread.ts:196-216`. Tidying only. The Grok Bot's answer logs the code (`src/features/x/core/x-intake-answer.ts:63`), and direct Paste shares the same refusal value. Leaving it out there needs new code.
+## Notes
+- T28-14 was first judged "stays" and later changed by the work on T24-1. It is the same removal as T24-1 and is kept here only so that its id can be found. Count it once. T24-1 has more places than this entry lists.
+- T30-10 overlaps T28-6 and T28-7. For `test/extension-refusals.test.ts:60-61` the two gave different instructions; the whole case goes (T28-6). `test/batch.test.ts:198` is the same deletion in T28-7 and T30-10.
+- R5-T28-10 and R5-T28-14 came in as "delete now" and moved to "Stays" as tidying only.
+- T28-9 and T28-10 both change `tools/extension-stores.ts:104`. Done together, the line reads `dryRun || !CHROME_NAME.test(name)`, where `CHROME_NAME` is the new name of the pattern. An entry of theme T05 (R1-T05-3 and its neighbour) changes other lines of that file.
+- Tried on a copy of the audited commit: all code, style and test changes of this file together except T28-2, T28-14 and the workflow, doc and shell lines (T28-8, T28-11, R3-T28-1, the store page in T28-1). Type check, lint, the named tests and the whole `package:extension` check with Chromium pass. On a copy of the newest main the same changes apply, and they add no type error. Its tests could not run there, because the packages of that commit were not installed.
+- Not checked: the GitHub variables and secrets of T28-9, both stores, and Firefox by hand.

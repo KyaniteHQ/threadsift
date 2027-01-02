@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-1 -> T01-1 (files, seeds, the four tests, `migration-fixtures.ts`, `database-and-search.md:34`, roadmap item 1); T06-3 and T01-2 (`database-and-search.md:34-40`: the rules for a later conversion; `:41-42` stay, they hold for a baseline too). Its remark that the dry-run tool stays brings no new fact against T05-2 (my choice).
+- H12-1 -> T01-1 (all nine files, `_journal.json`, `0008_snapshot.json`, which is generated again as a whole, so its lines 6 to 8 are no separate place; `database-and-search.md:34`); T01-3 (its seeds `0000_library.sql:1612-1620` must also leave out `catalog_version` and the insert into `sqlite_sequence`)
+- H12-2 -> T01-1 (the same five test files; the one case to replace is named there)
+- Q13-29 -> T01-1 (`roadmap.md:7-14`, with the sub-item at `:12`); T14-1, T14-4 and T15-3 (the sentences of `roadmap.md:27`)
+- Y02-1 -> T02-1, which replaces T01-4 in k8 (every place of the column and its two CHECKs, `restore-row-rules.test.ts:160` and `:180` too); T01-1 (`migrations/0002_one_digest.sql:218`, the rename to `opened`, lies in `0002:1-222`, whose final shape goes into the baseline)
+- Y45-4 -> T01-1 (`roadmap.md:7`, `:12`); T14-1, T14-4 and T15-3 (`roadmap.md:27`, and the order of updates for the bot)
+
+## Changes to known entries
+None. I opened the places outside the nearest entries and searched the tree again for the migration names, the fixture helpers and every spelling of `reading_progress`. Each hit that has to change is in a known entry.
+
+## New entries
+None.
+

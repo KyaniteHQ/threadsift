@@ -1,0 +1,18 @@
+## Kept
+
+
+## Changes kept
+
+
+## Tidying only
+- R6-T17-1 Unused ciphertext on an unreadable GitHub token: Fetch rejects unreadable credentials before any request (`src/features/github/core/github-fetch.ts:131`), but deleting `sealed` from that variant alone breaks `credentialCurrent` (`src/features/github/core/github-credential.ts:31-34`). The proposal needs a narrower request type and moves the refusal into the callback at `src/features/github/core/github-fetch.ts:183`. This refactors the current cooldown guard introduced in c245565b.
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+R6-T17-1 (V08-3)
+

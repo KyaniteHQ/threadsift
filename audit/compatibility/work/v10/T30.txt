@@ -1,0 +1,54 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H07-6 -> T23-6 (`test/pasted-text.test.ts:256-259,275`, with its step for stored rows) and T30-17 (title at `test/x-thread-storage.test.ts:20`, optional wording)
+- Q12-19 -> T30-9 (`test/address.test.ts:43-44`), T30-17 (the title), and T03-2 with the judgement of T23-8 in v5 (`"reddit"` at `test/restore-row-rules.test.ts:39` stays as a value that must be refused, and goes only with T03-2)
+- Q2-20 -> T30-3. Its question is decided there: the key is sealed together with its address, so a changed address ends at `unreadable` (`src/features/ai/core/grok-bot-ready.ts:24`) before the check at `:26`. The address rule at `src/core/contract/grok-bot-contract.ts:24` stays for Save, and the texts for `refused` in `web/src/grok-bot/grok-bot-text.ts` stay for the answer of the network layer
+- U2-5 -> R5-T27-20 (`from` of `each`) and T30-15 (`own` of `childNetworkEnvironment`)
+- U3-16 -> T16-3
+- U5-20 -> T23-1 (`test/item-note-format.test.ts:15-18,58-64,105-109,125-137`; it also asks for a Reddit post with a community and without comments) and R2-T30-7 (`test/noted-library.ts:31`)
+- U5-21 -> T30-12 (`test/instance.ts:324-328`)
+- Y17-9 -> T16-3
+- Y18-8 -> T30-15 (with `test/item-writers-neighbour.test.ts:68,73,146-147` and the fields that only this argument used)
+- Y27-6 -> R2-T30-2. What the find left open is proven there: a fetch job starts only the X link task
+- Y50-1 -> T16-5 and R5-T16-3 for the ended tasks, `ENDED`, the clearing of `result` and the second search. Its further claim, that the whole function can go, is wrong: see R9-T30-2
+- Y50-2 -> T30-15 (`src/core/jobs/job-rows.ts:50-51`)
+- Y53-1 -> T30-3 (same places, same step; `unreadyAsProvider` needs no change, it still maps `not-configured`)
+
+## Changes to known entries
+None.
+
+## New entries
+### R9-T30-1 The reversed order of the comments when Highlights are placed again
+- Class: B
+- Verdict: delete now
+- Merged from: Y40-6
+- What it is, and which older thing it serves: `anchorWrites` reverses the comments before it builds a map from comment id to text, so that the first of two comments with the same id wins. Two comments with the same id and different texts cannot reach it. No older version is known behind it.
+- Places:
+  - `src/features/item/core/highlight-places.ts:116` (`anchorWrites`): `new Map(after.comments.map(({ id, body }) => [id, body]))`, so only `.toReversed()` goes
+- Proof: The comments come from four places.
+  (1) A new thread (`src/features/item/core/publish-sequence.ts:112-115`): `checkedReplies` refuses a reply id that appears twice (`src/features/x/core/x-thread.ts`, "appears twice"), and the same write would fail on the unique index `thread_comments_id` (`src/core/schema/thread-tables.ts:58`).
+  (2) A withdrawal (`commentReads` in `src/features/item/core/withdrawal-read.ts`) reads one stored generation, where that index allows each id once.
+  (3) The check after a Restore (`shownComments`, `src/features/item/core/shown-text.ts:43`) also reads one generation.
+  (4) A new Digest (`src/features/item/core/highlight-publish.ts:55`) joins two lists, and here an id does appear twice: a comment that is kept and also has a Highlight. Both lists come from `highlightedComments` with the same Item and generation (`src/features/digest/core/digest-publish.ts:59-63,90`), so they hold the same row and the same text.
+  6a6d871e (#1084, 2026-12-18) brought the reversal in when it replaced `after.comments.find(...)`, to keep its "first one wins". 07b3f982 (#1192, 2026-12-25) moved it.
+- What you tried to save it: The find did not mention the joined lists in (4). They could differ only if the text of a comment changed between the two reads while the generation stayed the same. A new read of the thread keeps the generation only when every id and text is equal (`holds`, `src/features/item/core/thread-read.ts:188-205`). A withdrawal deletes rows and never changes a text. If a row disappears between the reads, only one entry is left, and the order does not matter.
+- Must keep working, and how to check it: Highlights on X replies keep their place after a new read, a new Digest, a withdrawal and a Restore. In a copy without the reversal, typecheck of the main project, lint of the file and 20 test files (124 tests) passed: `test/restore-highlights.test.ts`, `test/highlight*.test.ts`, `test/x-posts.test.ts`, `test/x-passage-marks.test.ts`, `test/x-withdraw-*.test.ts`, `test/x-thread-storage.test.ts`, `test/item-writers-neighbour.test.ts`, `test/digest-placed.test.ts`, `test/supplied-thread-race.test.ts`.
+- Step first: none
+- Goes before or with: independent of the entries that edit other lines of the same file (`:13`, `:38-39` and `:57`)
+- Rough lines that go: part of 1
+
+### R9-T30-2 Clearing the sent text of a Digest task for an older version of the Item
+- Class: B (claimed)
+- Verdict: stays
+- Merged from: Y50-1 (its case b)
+- What it is, and which older thing it serves: `sentRepliesCleared` also empties the text of an unanswered Digest task whose generation is older than the Item, even when the task does not hold the id of the reply that X reports as gone. The find calls that useless, because "the withdrawn words are not in it". They can be.
+- Places: `src/core/ai-tasks/ai-task-text.ts:16-31` (`sentRepliesCleared`) and its call at `src/features/x/core/x-derived-withdraw.ts:29`: keep both, in the smaller form that T16-5 and R5-T16-3 describe. The comparison of the generation must survive.
+- Proof: The search by id (`sentReply`, `:8-10`) finds only replies in the list `comments`. A follow-up post by the author of the thread is joined into the post text instead, and there it has no id (`joinedParts`, `src/features/x/core/x-author-thread.ts`). If a later read lacks the post between, the same follow-up is stored as an ordinary reply (`partParent` returns null there). The concrete case: the first read has the post, part A and part B, and its Digest task goes to the Grok Bot. The next read lacks A, so B is now a reply. Then X reports B as gone.
+  I ran this in a copy: two Pastes and the removal through the app code, with the open task inserted by hand and without a job. Today the text of the task is empty afterwards. Without the call it still held B's words, and the task was still `running`.
+- What you tried to save it: the removal, by asking whether something else clears the text. The new read wakes the job of the task, and that job then ends the outdated task and drops its text. So the gap is normally short. It lasts until the job runs, and during that time the bot can still read the task, because `readableTask` (`src/features/ai/core/ai-task-read.ts`) does not compare the generation.
+- Must keep working, and how to check it: `test/ai-task-texts.test.ts` (the running task with another generation loses its text)
+- Step first: none
+- Goes before or with: T16-5, R5-T16-3 and R2-T30-1, which rewrite the same condition
+- Rough lines that go: 0
+

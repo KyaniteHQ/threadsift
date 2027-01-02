@@ -1,0 +1,74 @@
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- Q1-22 -> R5-T10-2 (the second `all` test in `inScope`), R5-T23-3 (the missing job id, stays) and R4-T10-1 (the running branch in `due`)
+- Q12-6 -> T01-1 (`test/migration-fixtures.ts` and its four importers, whole files)
+- Q12-22 -> R5-T30-9 for the contexts in `test/digest-placed.test.ts:214-237` (stays). Its other place is R7-T10-4 below
+- Q14-11 -> R5-T10-123 and R5-T31-102 (stays)
+- Q14-32 -> R5-T12-2 (`Refused`) and R5-T10-10 (`Tally`)
+- Q2-26 -> R6-T10-4 (stays)
+- Q2-27 -> T10-6. The further lines it names (`restore-records.ts:82`, `restore-contract.ts:199`) are the end of the object that `:73` edits and a use of `START_CURSOR`; neither needs an edit of its own
+- Q2-28 -> R5-T10-11 (stays)
+- U1-11 -> R1-T25-2 with its changes in v3 and k6
+- U1-24 -> R5-T10-118 (bot update view, stays) and R5-T17-4 (the two Grok Bot reads, stays)
+- U3-21 -> R5-T10-111 for `takenFrom` (stays). Its other place is R7-T10-3 below
+- Y10-4 -> R5-T10-111 (`firstPages`, stays)
+- Y18-4 -> R5-T10-109
+- Y34-7 -> R5-T10-12
+- Y41-1 -> T30-12 (`test/fetchers/first.mts:4,7`)
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T10-1 The badge "Token refused" for the daily X check
+- Class: B
+- Verdict: delete now
+- Merged from: Y47-2
+- What it is, and which older thing it serves: Settings has a badge "Token refused" for a daily check of stored X posts that failed with `api-key-rejected`. The daily check can never end with that reason. No older version is behind it.
+- Places:
+  - `web/src/base/setting-exceptions.ts:13` (`tokenRefused` in `EXCEPTION_TEXT`): delete
+  - `web/src/base/setting-exceptions.ts:37` (`xException`): delete the line `if (reason === "api-key-rejected") return EXCEPTION_TEXT.tokenRefused;` and one blank line beside it
+- Proof:
+  - `xException` reads only `check.scheduled` (`:32`). Its one caller is `web/src/settings/XSection.tsx:19`.
+  - Only HTTP 401 gives `api-key-rejected` (`src/features/x/core/x-api-answer.ts:63-64`). Every call of the daily check whose reason is stored goes through `answered` (`src/features/x/core/x-check-wire.ts:56-82`). It turns 401 and 403 into `refused-token` before it asks `refusalOf`. `asFailure` and the callers then make `api-refused`, `upload-expired` or `download-expired` of it (`:84-86`, `:152`, `:184`).
+  - If the answer could not be read whole, the reason is `api-unreachable` or `api-answer-refused` (`src/features/x/core/x-api-request.ts:89-121`), also for a 401.
+  - The reading of the balance gives a number or null, never a reason (`src/features/x/core/x-check-charge.ts:12-16`).
+  - `test/x-check-wire.test.ts:10` states it: 401 becomes `api-refused`.
+  - The mapping of 401 is as old as the daily check itself (337c131f, #963, 2026-12-06). The badge came later, with 5218ebc4 (#1140, 2026-12-24), so it never worked.
+- What you tried to save it:
+  - The check that the owner starts by hand can end with this reason (`src/features/x/core/x-check-lookup.ts:49`), but it is stored in the other row (`manual`), which `xException` does not read.
+  - A token that is removed or cannot be opened ends in other ways; "Key unreadable" comes from `token`, not from the check.
+  - 402 is not caught in `answered`, so "No credit" can appear and stays.
+- Must keep working, and how to check it: a daily check that X refuses with 401 shows "Check failed", as today. Keep `api-key-rejected` in `X_CHECK_FAILURES` and its texts in `web/src/base/x-api-text.ts:96,152,185` for the manual check, the reads and Verify. In a copy without the two lines the typecheck and Oxlint on the file passed.
+- What to know: the badge was probably meant to work. If he wants it, `answered` has to report 401 apart from 403. That is a repair, not part of this removal.
+- Step first: none. Even if an old row held this reason, the badge would say "Check failed" until the next daily check replaces the row.
+- Goes before or with: nothing
+- Rough lines that go: 3
+
+### R7-T10-2 Text ids for the files of an Export or Restore
+- Class: B
+- Verdict: delete now
+- Merged from: Y53-12
+- What it is, and which older thing it serves: the functions that build the file names of Exports and Restores accept the id of the run as a number or as text. Nobody has ever passed text. No older version is behind it.
+- Places, all in `src/core/contract/file-keys.ts`: delete ` | string` from the type of the first parameter
+  - `:210` (`exportFilesPrefix`)
+  - `:214` (`exportFileKey`)
+  - `:221` (`exportPieceKey`)
+  - `:229` (`exportTailKey`)
+  - `:233` (`restoreFilesPrefix`)
+  - `:237` (`restorePartKey`)
+- Proof: all calls pass the numeric id of a row or a number: `src/features/backup/core/export-zip.ts:37-39,68,71`, `src/core/export-runs/export-removal.ts:19,90`, `src/features/backup/core/restore-manifest.ts:22,32`, `src/features/backup/core/restore-upload.ts:73`, `test/job-endings.test.ts:57`, `test/export-change-run.ts:13`. The calls in 706087d0 (#396, 2026-11-15) and ee2b375f (#428, 2026-11-15), which brought the types in, passed numbers too.
+- What you tried to save it: the id that is read back from a stored name is text (`StoreKey.ownerId`, `:156`), but `ownerIdOf` (`:203`) turns it into a number, and the two file stores build their prefixes with `storePrefixText` (`:165`). The ids of Items are text in some routes; they use other functions.
+- Must keep working, and how to check it: the names stay the same. In a copy with the six edits the typecheck of the app and of the Extension, Oxlint on the file, and `job-endings`, `export-changes` and `restore-steps` passed.
+- Step first: none
+- Goes before or with: R3-T22-1 edits `:191-201` of the same file, independent
+- Rough lines that go: 0, six type alternatives
+
+### R7-T10-3 The empty list for a table without read rows
+- Class: C | Verdict: stays | Merged from: U3-21 (second place)
+- Tidying only. `src/features/backup/core/export-record-files.ts:64` (`takenByTable.get(table) ?? []`): `takeRows` adds every finished table to `taken` too (`src/features/backup/core/export-slice.ts:116-117`), so the list is never needed. But `Map.get` is typed as possibly missing, so another check or loop would have to replace it. R2-T26-1 rewrites this loop anyway.
+
+### R7-T10-4 The short Related Items context in a test
+- Class: C | Verdict: stays | Merged from: Q12-22 (second place)
+- Tidying only. `test/ai-task-lifecycle.test.ts:305` stores the context `[]` for a `related_pick` task, only to show that it is emptied when the task ends. Filling in more fields makes the fixture longer and removes nothing.

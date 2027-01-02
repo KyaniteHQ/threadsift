@@ -1,0 +1,41 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# T08 Docs and changelog about older builds: hunt round 4
+
+Checked at d87f10a4.
+
+## Covered
+- H03-13 -> T08-3 (`ai-tasks-and-providers.md:34`), T08-12 with its CHANGE in v2 (`GLOSSARY.md:107,171`, stay)
+- H05-12 -> T08-3, T08-12
+- H12-21 -> T05-9 (the script, its test and the line on the live demo), T05-6 (`:118`, `:181-190`, `decisions-and-evidence.md:95`), T08-9 (`:191-192`)
+- P09-16 -> T08-3. The sentence is at `ai-tasks-and-providers.md:34`, not `:76`; the file has it once
+- P09-20 -> T05-6, and T08-9 (the same as T05-1) for `--rollback`, `:73`, `:141`, `:191-192`. What its range `:181-193` takes too much: the Time Travel command of `:190` stays (CHANGE T05-6 in v4), and `:193` stays while T05-9 stays
+- P22-5 -> T01-1 (`test/highlight-note-migration.test.ts` and `test/migration-fixtures.ts`, whole files)
+- P29-7 -> T01-1 (`test/tidy-migration.test.ts` and `test/migration-fixtures.ts`, whole files)
+- P34-11 -> T08-12 with its CHANGE in v2 (`GLOSSARY.md:107,143,171`, stay). `GLOSSARY.md:175` ("Tab, Read filter") stays for the same reason: the View still chooses between new and all Items, so "Read filter" is an ordinary wrong name for it that the line keeps out of new text. Naming only
+- Q12-19 -> T05-9 and T05-10 (`tools/live-deploy.sh`, its test), T08-10 with its CHANGE in v2 and T05-4 (`database-and-search.md:44-46`), T05-6 and T08-9 (the guide)
+- Q13-17 -> T08-3, T08-12 with its CHANGE in v2
+- Q2-17 -> T01-1 (all nine files; the conversions in `0002`, `0004`, `0006`, `0007` and `0008` are in its list of what no baseline takes over), T06-3 for the guards
+
+U6-44 is the new entry.
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R4-T08-1 Two doc sentences that give an earlier mistake as the reason for a rule
+- Verdict: stays
+- Merged from: U6-44
+- What it is, and which older thing it serves: one sentence warns against the hook shims of prek, the other says why the home-made checks have a line limit. Both mention the past, but each explains a rule that holds today.
+- Places:
+  - `docs/architecture/development-environment.md:14` ("Do not go back to the hook shims of prek ..."): stays
+  - `docs/architecture/development-environment.md:22` ("because they once grew to 52,000 lines, most of which guarded style and not saved data"): stays
+- Proof:
+  - prek is still in use: `tools/git-hooks/pre-commit.sh:8` runs `prek run --stage manual --files ...`, and `devenv.nix:109` declares its hooks. A shim is what this integration installs unless the hooks stand in the manual stage. So someone who simplifies the setup can bring the shim back at any time, and it then hides unstaged edits during a commit or push. dc3c51a7 (#989, 2026-12-09) describes the edit that was lost that way.
+  - `tools/checks/check-size.ts` enforces the line limit today. The sentence tells an agent who meets the limit why it must not simply raise it.
+- What you tried to save it: the reverse was tried, by comparison with "the removed Pins" (T08-3). There the clause names a product feature that is gone, and the rule is complete without it. Here the warning itself is the rule, and nothing else in the docs or in a comment gives either reason.
+- Must keep working, and how to check it: nothing to change
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

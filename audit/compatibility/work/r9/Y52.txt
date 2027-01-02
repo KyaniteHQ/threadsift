@@ -1,0 +1,79 @@
+# Finder 9, share Y52
+
+### Y52-1 Column `items.reading_progress` with its two CHECKs
+- Kind: removal
+- What / which older thing it serves: The column held the reading position until `0bc2eac0` (an Item is only new or opened). It stays, always null, only because existing databases cannot drop a column that a table CHECK names.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`, CHECK `items_reading_progress_check`), `:54` (`readingProgress`), `:64-67` (CHECK `items_read_at_end_check`). Kept alive by `src/features/backup/core/backup-item-table.ts:31` (`"reading_progress"` in `leftOut`; `"added_by_token"` beside it stays), `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `"opened"` stays), `tools/checks/writes/derived-rows.ts:320` (`"readingProgress"`), `test/restore-row-rules.test.ts:27-30` and `:160` (`NOT_COMPARED` has only these two entries, so the exemption goes whole), `docs/architecture/database-and-search.md:38` ("So `items.reading_progress` stays, always null, because a table CHECK names it"), `migrations/0000_library.sql:48,55`.
+- Proof: In `src`, `web`, `extension` and `bot` the column appears only in the places above; no query reads or writes it, and no Export carries it. `migrations/0002_one_digest.sql:210-212` moved its meaning into `opened` and set it to null. `docs/architecture/database-and-search.md:38` and `test/restore-row-rules.test.ts:28-29` say the same ("no code writes the column"). `items_read_at_end_check` is always true once the column is always null. `opened` itself is current (`item-opened.ts:27`).
+- Needs a step first: yes. An existing database loses the column only through a rebuild of `items` or the move to the new single baseline (roadmap item 1), with the library carried over by the owner's one-time conversion.
+
+### Y52-2 Lookup of YouTube Items stored under an older address
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` and the candidate query find Items whose `normalized_url` is an older spelling of a YouTube video (`m.youtube.com/watch?v=...`, extra parameters), and pick one when several exist. `72853412` introduced it for this: "When only older spellings exist, reuse the lowest matching Item id ... including existing duplicates".
+- Places: in the share `test/item-list-order.test.ts:122-142` (the whole test "hold the next Item that an address names ..."; the imports `eq` and `vi` go with it). The chain: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`), `src/core/kernel/link-naming.ts:22-114` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `Naming.addresses`) and `:130-135` (`firstStored`, used by `namedItem`), callers `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`, and `src/features/item/core/captured-page.ts:43` (the half `|| identity === parseLink(key).normalizedUrl`), `test/kernel-reads.test.ts:238-277`, `docs/architecture/speed.md:35`.
+- Proof: Saves key a new Item by `parseLink(...).normalizedUrl`, and `youtubeAddress` turns every watch, mobile and `youtu.be` address with a video id into `https://youtube.com/watch?v=<id>`. So with empty storage one video has one key, and exact equality on `items.normalized_url` is enough. `d912940c` kept the lookup with one current reason, the test note "a Paste can store the mobile address" for `https://m.youtube.com/watch?t=1&?v=abc123`. `8e9fe1cb` (#1424) fixed that address one day later and changed the same assertion to `VIDEO`. The tests now reach the code only by inserting a mobile address directly with `storedItem`.
+- Keep: an exact lookup by `parseLink(address).normalizedUrl` in each caller, the Short-link aliases (`aliasedItemsRead`, `Naming` kind `alias`, `HeldLink.address`) and `youtubeAddress`.
+- Known rest: I ran `parseLink` twice on odd addresses. It is not stable for YouTube queries with stray question marks: `https://youtube.com/watch???v=abc` is stored as `https://youtube.com/watch??v=abc`, and parsing that again gives `?v=abc`. Today the lookup hides this. To lose nothing, make `youtubeAddress` stable in the same change (strip leading `?` from the query before it is filtered).
+- Needs a step first: yes. Rewrite every stored YouTube `normalized_url` to `parseLink` of itself, and merge or delete duplicates of one video. Otherwise a new Paste of such a video makes a second Item.
+
+### Y52-3 CHECK of `digest_marker` written inside a custom column type
+- Kind: removal
+- What / which older thing it serves: `digestMarkerColumn` is a `customType` whose SQL type carries the CHECK, because the column was added to an existing table with `ALTER TABLE ... ADD`. A table of one baseline can declare it as the other CHECKs of `items` do.
+- Places: `src/core/schema/item-tables.ts:22-28`, used at `:53`; the import `customType` at `:4` (it goes with Y52-1 and this). The same form outside the share: `src/core/schema/job-tables.ts:30`, `digest-tables.ts:17`, `export-tables.ts:20`, `ai-settings-tables.ts:46`.
+- Proof: `b18827cf` introduced it together with its migration ``ALTER TABLE `items` ADD `digest_marker` text constraint items_digest_marker_check check (...)``. The rule itself is current and stays: `text("digest_marker", { enum: DIGEST_FAILURES })` plus `check("items_digest_marker_check", ...)` with `listed(DIGEST_FAILURES)`, like `items_reason_check` at `:63`. Only the form is left over; no behaviour changes.
+- Needs a step first: none for the rule; do it in the new single baseline (roadmap item 1), because the SQL of the table changes.
+
+### Y52-4 Filter on `items/` in `EMBEDDED_JOB_ID`
+- Kind: unsure
+- What / which older thing it serves: `where named.key like 'items/%'` skips stored file keys outside the folder `items/`. I found no older key form that it was written for; it dates from the first version of the query (`66095817`).
+- Places: `src/features/backup/core/named-files.ts:12` (the last `where`).
+- Proof: The condition looks always true. Written keys come from `attemptFileKeys` (`src/core/jobs/job-rows.ts:31-38`), which starts both forms with `ITEM_FILES_ROOT`, and a restored row passes `holdsFileReference` (`src/features/backup/core/restore-registry.ts:210-215`), which accepts only the patterns `POST_TEXT` and `IMAGE` under `items/`. Unsure because I did not prove that no row reaches this query before that check. The rest of `EMBEDDED_JOB_ID` stays: it lifts the job counter above the job ids inside restored file names.
+- Needs a step first: none
+
+## Looked old but stays
+- `vitest.config.ts:13`: no file matches `**/*[-_]test.*` or `**/test-*.*` today. They resemble Node's default names, but `157ee3cf` added them on purpose ("find every file name that says it is a test"), so a misnamed test still runs.
+- `src/core/schema/item-tables.ts:72` `items_id_source`: no query needs it, but the composite foreign keys of the thread tables do (`docs/architecture/database-and-search.md:64`).
+- `src/features/backup/core/named-files.ts:12` `EMBEDDED_JOB_ID`, apart from Y52-4: restored files keep the job ids of the exported library in their names.
+- `src/features/paste/core/bookmark-window.ts`: today's bot reads and writes it (`bot/scripts/threadsift.sh:35-36,203`).
+- `src/features/paste/core/item-held.ts:22` `holdsShortAddress`: a link saved alone can be longer than a page allows, and a later page save of the same Item meets it.
+- `src/core/contract/supplied-page.ts:14` `unsupported-reddit`: the Extension sends Reddit as a bare link, but any API caller can send a page for a Reddit link and gets this code.
+- `web/src/access/LogWriteSection.tsx:16` status `history`: a reset code written earlier, found when the page is opened (`use-log-reset.ts:17`), not an older form.
+- `web/src/settings/github-text.ts:13` "A classic token": a kind of token that GitHub offers today.
+- `web/src/settings/AiProviderFields.tsx:72` `fallsBack`: the saved choice is `recommended` and the chosen Provider has no recommendation.
+- `web/src/store/library.ts:34` `undrawn: []`: `withoutHidden` fills it while a delete is pending.
+- `test/item-reads-neighbour.test.ts` `generation -1`, "Older." and `older`: threads and Digests of an earlier fetch of the same Item.
+- `test/passkeys.test.ts` `https://old.example`: only a second host name.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/access/LogWriteSection.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-library-view.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item-note/core/item-note.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-ports.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/named-files.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/setup-code.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/icon.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/store/deletion-messages.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiProviderFields.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/bookmark-window.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-rate-limit.ts`: read
+- `~/.cache/threadsift-compat/src/.github/actions/setup-devenv/action.yml`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-change-files.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/item-held.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-types.ts`: read
+- `~/.cache/threadsift-compat/src/test/passkeys.test.ts`: read
+- `~/.cache/threadsift-compat/src/vitest.config.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-list-order.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/HighlightAction.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/github-text.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/settings.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/source-model.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-reads-neighbour.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-job.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/last-cleanup.case.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/reddit/core/reddit-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/supplied-page.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlights.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/item-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-media-and-text.json`: read
+- `~/.cache/threadsift-compat/src/test/hostile-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library.ts`: read

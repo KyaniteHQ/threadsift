@@ -1,0 +1,23 @@
+A: 0, B: 0, C: 1, wrong: 0, changes kept: 1, changes dropped: 0
+
+## Kept
+
+## Changes kept
+
+### CHANGE T18-2
+- From: H10-13
+- Correct both versions. Removing the silent reset in `bot/scripts/threadsift.sh:187-189` (`start`) does not guarantee a 400 for a malformed read. With 21 single-ID pages covering 1 through 21, revision 123 and new ID 22, `bot/scripts/threadsift.sh:192-204` (`finish`) produces one valid page of 22 IDs and retains revision 123. The database itself rejects 21 pages, but its check at `migrations/0000_library.sql:107-112` permits a single page of 101 short IDs. Adding one new ID likewise repacks that page into valid pages of 100 and 2. A matching revision permits the update while the library is open at `src/features/paste/core/bookmark-window.ts:35-38,47-53`. An empty run sends nothing at `bot/scripts/threadsift.sh:610-615`.
+- Keep “delete now” for the silent reset. PUT validates the outgoing window at `src/features/paste/http/bookmark-window-route.ts:48,66-67` and Restore validates pages at `src/features/backup/core/restore-cell-schemas.ts:36`. Both use `src/core/contract/import-contract.ts:40-57`, which excludes both examples. GET returns stored pages directly at `src/features/paste/core/bookmark-window.ts:21`. PUT cannot detect corruption that repacking hides. A malformed read can affect which IDs the bot skips before PUT at `bot/scripts/threadsift.sh:218-222`.
+- Preserve the 404 empty start at `bot/scripts/threadsift.sh:54,181-182,902-904`, revision check at `bot/scripts/threadsift.sh:184-186`, string check at `bot/scripts/threadsift.sh:706-707,731` and incoming page validation at `bot/scripts/threadsift.sh:177-178,233-234`. No additional edit to those checks.
+
+## Tidying only
+
+- R5-T18-1 Impossible defaults in CSV and bookmark parsing: The patterns and map at `src/core/contract/import-list.ts:17-31` guarantee those captures and keys, but deleting the guards at `src/core/contract/import-list.ts:44-49,96-98` requires replacement narrowing for nullable matches, optional groups, indexed captures and Map.get under `tsconfig.json:12` and `oxlint.config.ts:88`. The proposed helper replaces those guards.
+
+## Wrong
+
+## Changes dropped
+
+## Covered
+
+R5-T18-1 (H08-15, S10-10, U3-47), CHANGE T18-2 (H10-13). Coverage references only — H12-15 and Q14-113 → T18-1, Q14-99 and Q14-113 → T18-3.

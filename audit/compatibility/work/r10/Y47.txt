@@ -1,0 +1,137 @@
+# Share Y47
+
+### Y47-1 Three old bot addresses in the script
+- Kind: removal
+- What / which older thing it serves: the script still calls `/api/items`, `/api/items/batch` and `/api/topics`, whose real place is under `/api/v1`. The Instance keeps `BOT_ADDRESSES` only for this.
+- Places: `bot/scripts/threadsift.sh:31`, `:32`, `:33`, `:34`, `:37` (`route_of`); the other end is `src/http/app.ts:15` (`BOT_ADDRESSES`, `servedPath`). Rules that exempt it: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: the routes are registered only as `/api/v1/items`, `/api/v1/items/batch` and `/api/v1/topics`; `servedPath` maps the three old paths to them. The other templates in `route_of` (`/api/imports/...`, `/api/ai-tasks/...`, `/api/bot/install`) are current addresses and stay.
+- Needs a step first: release the changed script and install it on the owner's Bot before `BOT_ADDRESSES` goes. Otherwise save, search, `check`, `topics` and bookmark sync of the installed bot stop.
+
+### Y47-2 Script runs without `flock`
+- Kind: removal
+- What / which older thing it serves: task commands go on without a lock, and remember in `state/told-no-flock` that they said so; pruning is skipped. It serves a bot that was set up before setup asked for `flock` (before bot-v14).
+- Places: `bot/scripts/threadsift.sh:270-275` (`task_locked`), `:338` (`pruned_task`), `:573` (bookmark commands)
+- Proof: today's install cannot exist without `flock`. Both bootstrap lines run `flock -w 30 9` under `set -e` (`bot/skills/threadsift/SKILL.md:188`, `bot/skills/threadsift-setup/SKILL.md:17`), and `bot/setup.md:6` stops when `flock` is missing. The fallback and the setup check came in the same change (eb28253e), whose message says "Without `flock` the runs are not ordered". No test covers the fallback. Line 573 is the same question asked again; without it a missing `flock` would still end in `failed`, with another sentence.
+- Needs a step first: check once that `command -v flock` prints a path on the Bot's computer.
+
+### Y47-3 `state/told-no-flock` marker
+- Kind: removal
+- What / which older thing it serves: a state file that only the branch of Y47-2 writes and reads.
+- Places: `bot/scripts/threadsift.sh:271`, `:273`
+- Proof: the two lines are its only uses in the repository (`git grep told-no-flock`).
+- Needs a step first: none; goes with Y47-2. A file already on the Bot's computer is harmless and can be deleted by hand.
+
+### Y47-4 Silent skip when `timeout` is missing
+- Kind: removal
+- What / which older thing it serves: `again` returns without looking for an update when the computer has no `timeout`. It serves a bot installed before setup asked for `timeout`.
+- Places: `bot/scripts/threadsift.sh:399`
+- Proof: `bot/setup.md:6` stops the setup when `timeout` is missing. The line and that setup check both came with the updater (d64a5542, bot-v14), so the line can only meet a computer that an earlier setup accepted. If it goes, a missing `timeout` still does no harm: line 402 runs in the background with its output discarded, and line 403 ignores its status.
+- Needs a step first: check once that `command -v timeout` prints a path on the Bot's computer.
+
+### Y47-5 Tool check at the start of an install
+- Kind: unsure
+- What / which older thing it serves: `released` ends with `failed` when `sha256sum`, `curl`, `mktemp` or `flock` is missing. This looks like the same support for a bot from before the setup check.
+- Places: `bot/scripts/threadsift.sh:782`
+- Proof: `curl` and `mktemp` have already run in the same process (`:531`, `:682`), and setup requires `sha256sum` and `flock`. It is a refusal, though, and not a second path. Without it, a missing `sha256sum` would give `refused <tag>` (the hash comparison at `:791` fails) instead of `failed`.
+- Needs a step first: none
+
+### Y47-6 A stored bookmark window that does not parse counts as empty
+- Kind: removal
+- What / which older thing it serves: `start` uses the stored pages only when they have the right form and otherwise starts with an empty window. It tolerates a marker that is not in today's form.
+- Places: `bot/scripts/threadsift.sh:188-189` (`start`); `old = pages` can be set directly. `valid_page` stays, because `send` checks the bot's own file with it (`:233`).
+- Proof: the condition is always true. The Instance stores a window only through `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:46-55`): 1 to 20 pages of 1 to 100 ids of 1 to 30 digits, the same limits as line 166. Restore checks the same schema (`src/features/backup/core/restore-cell-schemas.ts:36`), the table has the CHECK `bookmark_window_pages`, and no other code writes `bookmark_window`. The lines came with the first window (a6bbff8a), together with the `legacy` stop position of bot-v15, which is gone already.
+- Needs a step first: none for the script. The Instance's own schema still refuses a wrong form.
+
+### Y47-7 The word `older` and its one-time alert
+- Kind: removal, my choice
+- What / which older thing it serves: a bot that is newer than the release its Instance expects, so an Instance of an earlier build (rolled back, or behind the published template). The script has a word, a notice and a told marker only for that.
+- Places: `bot/scripts/threadsift.sh:880-883` (outcome 7), `:409` and `:411` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:828` (`older` in `stale_notices_dropped`). Texts: `bot/update.md:6`, `bot/skills/threadsift/SKILL.md:43`, `:181`, `bot/skills/threadsift-setup/SKILL.md:21`, `:23`. Test: `test/bot-script-events.test.ts:156` expects the word; the rest of that case proves the refusal to downgrade and stays. The same case on the Instance: state `ahead` in `src/core/contract/bot-install-contract.ts` and `stateOf` in `src/features/ai/core/bot-install.ts`.
+- Proof: with today's build of both parts the bot's tag equals `EXPECTED_BOT_RELEASE`, so `settled` never returns 7. The comparison at `:853` is a refusal and stays: it stops a downgrade. Without the special word, outcome 7 falls into `*) echo failed`. He loses the explanation why the bot does not follow, both in the chat and in Settings.
+- Needs a step first: none
+
+### Y47-8 Bot release tool accepts a tag without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: `manifest_hash_at` answers `none` for a tag that has no hash list. Exactly `bot-v1` to `bot-v13` lack it; every tag from `bot-v14` (d64a5542) on has it.
+- Places: `tools/bot-release.sh:56`
+- Proof: every caller passes the commit of the tag that `SKILL.md` pins (`:202`, `:242`, `:252`), which is bot-v24 or later. The line was needed once, for the change that added the file while the pinned tag was still bot-v13. Without it a tag that lacks the file is still refused, because the hash of an empty output differs from the real hash.
+- Needs a step first: none
+
+### Y47-9 Bot release tool handles a missing `expected-bot-release.ts`
+- Kind: removal
+- What / which older thing it serves: the first run of the tool, when the module did not exist yet. `building` copies the module only if it exists, and two lines create its folder.
+- Places: `tools/bot-release.sh:109` (whole line), `:125`, `:187`
+- Proof: the module is committed since d64a5542. Nothing reads the copy of line 109: after `building`, both modes only write the module anew (`expected_written`, `:212`, `:227`). `:125` makes a folder that is in the repository, and `:187` makes one that `:107` has just made. The test `-f "$expected"` in `check` (`:247`) is a refusal and stays.
+- Needs a step first: none
+
+### Y47-10 `SHA256SUMS` is kept in the installed folder
+- Kind: removal
+- What / which older thing it serves: both bootstrap lines move `SHA256SUMS` into `~/threadsift`, where nothing reads it. An update does not replace it, so it goes stale.
+- Places: `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17`, the word `SHA256SUMS` in `for f in SHA256SUMS setup.md update.md threadsift.sh`. Inside this share, `bot/scripts/threadsift.sh` is the proof that no reader exists.
+- Proof: the lines check the file in their private folder (`cd "$s"; sha256sum -c SHA256SUMS`) before the move. The script, `setup.md` and `update.md` never read the installed copy: the script uses `RELEASE.sha256` from its own download, and `update.md` names only that one. The link to an older version is not proven; that the kept file has no reader is. The file in the repository, its download and its pin stay.
+- Needs a step first: none. It changes the skill, so it needs a bot release.
+
+### Y47-11 Names lose characters that Unicode has not assigned yet
+- Kind: unsure
+- What / which older thing it serves: `\p{Cn}` in `DROPPED_FROM_NAME` drops unassigned characters from Topic and Tag names, so that a later Unicode release cannot give a stored name another key. The test title says exactly that.
+- Places: `test/name-identity.test.ts:14`, `:53-58`; `src/core/contract/digest-text.ts:26`; the sentence "before a name can hold a new letter that the table does not fold" in `docs/architecture/database-and-search.md:65`
+- Proof: for one build on one runtime a key never changes, so the stated reason is only a later build. What keeps it unsure is a possible current case: `catalogKey` uses `normalize("NFKC")` and `\p{Cn}` of the runtime, and the container (Node) and Cloudflare (workerd) can hold different Unicode versions. A name saved on the one with the older version could then get another key on the other, and `src/features/backup/core/restore-rules.ts:49` would refuse the row. I did not measure the Unicode versions of the two targets. `\p{Default_Ignorable_Code_Point}` in the same expression is current behaviour (names that look the same) and stays.
+- Needs a step first: none
+
+### Y47-12 `taskId` as text in a webhook event
+- Kind: unsure
+- What / which older thing it serves: `task-open` takes `taskId` as a number or as a text. The Instance sends only a number.
+- Places: `bot/scripts/threadsift.sh:502` (`isinstance(task, (int, str))`), `:504`
+- Proof: `WebhookBody.taskId` is `number` (`src/core/contract/grok-bot-contract.ts`), and the accepted text form is there since the first script (f2fc4bc3), so I found no older sender either. The event file is written by the bot's model, which is told to copy the body unchanged but could quote the number; I cannot show that this happens. If the text form goes, the cases with a text `taskId` in `test/bot-script-events.test.ts:26-32` need a number to keep testing what they name.
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/scripts/threadsift.sh:5-6` closed standard input: a shell of today can start the script that way.
+- `bot/scripts/threadsift.sh:57` `check` prints `ok` on a 403 for the read scope: Bot setup makes a token without Read today.
+- `bot/scripts/threadsift.sh:60` `saved-copy-kept`: a resend with a thread for an Item that has content still answers `needs-delete`.
+- `bot/scripts/threadsift.sh:58-59` sentences of the 403 answers: current answers of the Instance.
+- `bot/scripts/threadsift.sh:343` `token` older than a day: a run killed between writing `done` and deleting `token` leaves it.
+- `bot/scripts/threadsift.sh:344`, `:352-358` empty task folders, lone locks, `.part.*` and `.release-*`: left by killed or failed runs of today.
+- `bot/scripts/threadsift.sh:479`, `:802` no `skill-version`: the normal state after a fresh install and after `skill-saved`.
+- `bot/scripts/threadsift.sh:481` refused tag equal to the installed one: a stop between writing `VERSION` and deleting `refused`, or an install by the pinned line.
+- `bot/scripts/threadsift.sh:843-848` `whole`: the bootstrap line installs no changelog and no routine texts, so `update` completes a fresh install.
+- `bot/scripts/threadsift.sh:685` `${options[@]+...}`: needed only by an old bash, not by an older Threadsift; harmless form.
+- `bot/scripts/threadsift.sh:764` exact list of seven names: a refusal.
+- `tools/bot-release.sh:160-165` tag not on origin: the normal time between the release commit and the push of the tag.
+- `bot/SHA256SUMS` beside `RELEASE.sha256`: the bootstrap line checks three files only and has to check every line of its list.
+- `pnpm-workspace.yaml` overrides, patch and `permissions`: each names a package version that `pnpm-lock.yaml` holds.
+- `test/owner-key-reset.test.ts:185` answer with or without `activateWithinMs`: a code from the log has a time limit, a configured code has none.
+- `src/features/x/core/x-passage-writes.ts:42` file without a key: a photo whose download failed has a `media` row with no key.
+- `src/features/backup/core/restore-lines.ts:17` `__proto__`: refuses hostile input.
+- `src/features/item/core/highlights.ts:170` `existing`: a repeated request for the same Highlight.
+- `web/src/library/use-library-paste.ts:52` `toCard: null`: `web/src/paste/use-page-paste.ts:78` passes a real function.
+- `test/request-limits.test.ts:103` bare `/api/files`: checks the headers of a 404, not an old address.
+
+## Files
+All under `~/.cache/threadsift-compat/src/`.
+- `~/.cache/threadsift-compat/src/test/owner-key-reset.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/restoring-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/tools/case-folding/build.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-library-paste.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/HelpTip.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/bot-release.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/GrokBotSection.tsx`: read
+- `~/.cache/threadsift-compat/src/test/name-identity.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/loopback-server.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlights.ts`: read
+- `~/.cache/threadsift-compat/src/test/passage-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/access.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/share.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/search.test.ts`: read
+- `~/.cache/threadsift-compat/src/bot/scripts/threadsift.sh`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/syntax.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/log.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-late-save.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-lines.ts`: read
+- `~/.cache/threadsift-compat/src/test/supplied-digest-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/fake-model.ts`: read
+- `~/.cache/threadsift-compat/src/test/post-text-file.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryPaste.tsx`: read
+- `~/.cache/threadsift-compat/src/pnpm-workspace.yaml`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-passage-writes.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasted-text-tabs.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/request-limits.test.ts`: read

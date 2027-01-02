@@ -1,0 +1,34 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Q4-8 -> T22-1 (message) and T22-2 (`no-route`). The guard in `press` stays there too, without a message.
+- Y02-1 -> T22-1 and T22-2
+- Y03-2 -> T22-2 (the false reason `no-route` in `press`) and T22-3 (the null check stays, because a proxy can strip the time header; the inner `??` at `web/src/store/deletion.ts:73` is tidying only)
+- Y03-3 -> T22-1
+- Y06-4 -> T22-7 (the check of `back` stays, it refuses a foreign or damaged value) and T22-4 (the inner `.catch(null)` in `web/src/base/routing.ts:40` go)
+- Y22-8 -> T22-6
+- Y24-3 -> T22-2
+- Y33-2 -> T22-2
+- Y54-3 -> T22-2 and T22-1
+
+## Changes to known entries
+None.
+
+## New entries
+### R10-T22-1 The library check for a browser session on `DELETE /api/v1/items/{id}`
+- Class: none (looked like A: the web app no longer deletes through this route since 5218ebc4, #1140, 2026-12-24)
+- Verdict: stays
+- Merged from: Q4-11
+- What it is, and which older thing it serves: a caller with the owner's session must name the library it read, or gets 412. Agent tokens skip the check. The web app now deletes through `POST /api/items/{id}/delete`, so the find asked whether the check is a leftover.
+- Places (all stay):
+  - `src/features/item/http/delete-item-route.ts:33` (412), `:39` (`shownLibrary(c)`), `:41` (`isLibraryChanged`)
+  - `src/core/compose/delete-item.ts:38-44` (`deleteItem`)
+  - `test/request-limits.test.ts:86-101` (the test of the 412)
+  - `smoke/saved-item.ts:67-76` (`removedItem`), the session caller in the browser smoke
+- Proof: `access("delete")` admits a session as well as a token (`credentials` in `src/http/access-steps.ts`). This is the rule for the routes of `/api/v1`, and the web app uses others of them with its session (`web/src/store/api.ts:41`, `:71`, `:119`). So a session can reach this delete today. A Restore can put another Item under the same number. Without the check, a session caller that read the library before the Restore would then delete that other Item. c93c3c4e (#1043, 2026-12-13, "refuse owner writes from a tab that read a replaced library") brought the check in against this case, not for an older build.
+- What was tried to remove it: in a copy, the route passed `null` and lost its 412. A session delete that names no library then answered 204 in place of 412. Two tests failed: `test/request-limits.test.ts:97`, and the check in `test/served-routes.test.ts` that each write to a record declares and gives 412. `test/token-scopes.test.ts` passed. The other way, refusing sessions on this route alone, needs new code and an exception to the access rule, so it is a design change and no removal.
+- Must keep working: the two tests above.
+- Step first: none
+- Goes before or with: none. R1-T22-1 changes only the unused argument of `libraryHeader`, which `removedItem` calls.
+- Rough lines that go: 0
+

@@ -1,0 +1,41 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading the code and by searching the whole tree for `copy_layout`, `copyLayout`, `currentLayout`, `buildLayout`, `DATABASE_IS_OF_THIS_BUILD`, `NEWEST_MIGRATION`, `NEWEST_APPLIED`, `copiesNoLongerCurrent`, `runWithCopyCheck`, `_journal.json` and the texts about a copy after an update. Nothing was run for this theme.
+
+Places that the script marks as unknown:
+- `daily-copy-rules.ts:16-41`, `:30`, `:30-35`, `:30-41`, `:30-43`, `:31-36`: only wider ranges. T09-2 lists `:16-18` and `:35`. The rest of `runWithCopyCheck` is the check of the bucket and stays.
+- `test/daily-copy-races.test.ts:183-203` and `:185-214`: T09-2 lists the test at `:187-203`, T09-1 the one at `:205-218`. Lines 183-185 end the test before them, which stays.
+- `test/daily-copy.test.ts:78`: a wrong line. The title with "after an update of the database" is at `:85`, which T09-2 lists.
+
+## Covered
+- H01-21 -> T09-1 and T09-2 (`self-hosting.md:146` included)
+- H04-17 -> T09-2 (`export-job.ts:96` stays there for the bucket; that `replaced` stays is T09-3)
+- H08-14 -> T09-2
+- H12-26 -> T09-2
+- Q10-19 -> T09-1 (the test at `:187-203` inside its range belongs to T09-2)
+- Q12-14 -> T09-1 and T09-2
+- Q14-9 -> T09-2 (`copiesNoLongerCurrent` is in `src/core/export-runs/export-state.ts:112-117`, not under `src/features/backup/core`)
+- Q2-4 -> T09-2
+- Q5-10 -> T09-1 (`module-rules.md:54` included); its step about the ledger rows -> T01-1, step 6
+- Q5-11 -> T09-2
+- Y05-5 -> T09-2
+- Y05-6 -> T09-1; `NEWEST_MIGRATION`, the import of the journal and `test/daily-copy.test.ts:9,36-46` -> T09-2
+- Y06-5 -> T09-2
+- Y06-6 -> T09-1
+- Y17-7 -> T09-2; its places `daily-copy.ts:73` and `copy-upload.ts:48` -> T09-1
+- Y19-7 -> T09-2
+- Y19-8 -> T09-1; the import of the journal and `NEWEST_MIGRATION` -> T09-2
+- Y29-2 -> T09-2
+
+Where the finds differ from the known entries, the known entries stand:
+- H01-21, Q12-14 and Y17-7 put the database check (T09-1) under "my choice". "Delete now" stands: each build applies its migrations before it serves (`src/targets/node/database.ts:226`, `src/targets/worker/migrate.ts:60-71`), so the check matters only while an old and a new build share one database.
+- Several finds need no step for T09-2, and Q2-4 wants to turn only the empty value into "other library". The step in T09-2 stands: every row with a `copy_url` gets the mark 0, also one with a hash. Otherwise a copy that only the earlier build can restore counts as today's copy after the conversion.
+- Q5-10 says that wrong ledger rows would stop the Daily copy for good. That holds only while a row with a higher name than the new baseline is left. T01-1 deletes those rows in step 6 and checks the ledger in step 7.
+- Some finds ask only that a running copy ends before a deploy. The step in T09-1 is exact: an old Worker can also start a copy, or finish an upload late.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

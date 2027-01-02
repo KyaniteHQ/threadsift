@@ -1,0 +1,109 @@
+# Share Y24
+
+### Y24-1 The per-field catches in the browser history schema
+- Kind: removal
+- What / which older thing it serves: `back` and `at` each have their own `.catch(null)` behind the `.catch` of the whole object. It can only rescue an entry that has one of the two fields, and no build of `main` is known to have written such an entry.
+- Places: `web/src/base/routing.ts:39-41` (`EntrySchema`, the two inner `.catch(null)`, and `.nullable()` on `at`); with it the half test `entry.back === null` in `web/src/base/route-state.ts` (`arrived`, `madeByBrowser`); `test/route-history.ts:36-37` (`openTab` can build a state with `back` set and `at` null, which the app never writes)
+- Proof: Today's only writers are `routing.ts:49-50`. They always store both fields, and `Write.at` is a plain number (`route-state.ts`). The one other current state is `null`, made by the browser for a typed address or a hash link, and the outer `.catch({ back: null, at: null })` answers it. The form before commit 5218ebc4 was `{ from }`; the outer catch turns that into the same two nulls. So `at === null` already implies `back === null`. Keep the outer catch and `at: null` in its result.
+- Needs a step first: none (a tab with a foreign entry gets the outer default)
+
+### Y24-2 "Grid cards" in the API description of `highlightLine`
+- Kind: removal
+- What / which older thing it serves: The last sentence explains the height of Grid cards. The Grid layout was removed.
+- Places: `src/core/contract/item-wire.ts:19` (`HIGHLIGHT_LINE_DESCRIPTION`, from "Grid cards share the title cell height" to the end)
+- Proof: The sentence came with bd7db241 ("List rows and Grid cards"). 5218ebc4 says "The Grid, the Layout control and the text covers are gone". No Grid view is left in `web/src`; the line is drawn only by `RowHighlight` (`web/src/library/ItemRowLines.tsx:67`). The rest of the description stays.
+- Needs a step first: none (generated copies of the OpenAPI text, if any, follow)
+
+### Y24-3 "or finds its short link failing again" in the description of `revision`
+- Kind: removal
+- What / which older thing it serves: The clause describes a raise for an Item that stood under a short link and failed to open again. Such Items no longer exist.
+- Places: `src/core/contract/item-wire.ts:53` (only the words "or finds its short link failing again")
+- Proof: The raise was `failedItemAgain` in `src/features/item/core/pasted-item.ts` at 623d12bd^, which called `revisionRaised`. 623d12bd deleted it ("An Item never stands under a short link any more"). The only explicit raise left is `aliasRaised` (`src/features/paste/core/short-link-aliases.ts:27`, called from `save-link.ts:106`), which needs a link that opened and an alias not yet stored. A link that does not open goes through `storeUnopened`, which writes only waiting links. The first half of the sentence, "stores a short link for the Item", is still true.
+- Needs a step first: none
+
+### Y24-4 The Save of the old Reddit fill in the Extension's refusal test
+- Kind: removal
+- What / which older thing it serves: One case sends `content` as a list together with `fill: true`, the request of an Extension from before 1a54df54 that filled Reddit threads.
+- Places: `test/extension-refusals.test.ts:57-63` and one of the two `"failed"` in the expected list (`:77-78`); the same two old forms in `test/batch.test.ts:197-198` (`content: ["{}"]`, `fill: true`)
+- Proof: 1a54df54 removed `fill` and made `content` one text (`src/core/contract/save-wire.ts:9`). `git grep` finds no `fill` field in `src`, `extension`, `bot` or `skills`. The request fails on the type of `content` and gets the generic 400; `fill` is not even looked at, because the schema is a plain `z.object`. The case before it (`:56`, a `page` for a Reddit link) already covers `"failed"` with a request in today's form. In `batch.test.ts`, `{ url: "not a link" }` covers the 400 with an index. If the strictness of `BatchLinkSchema` should stay tested, one unknown key with a neutral name does it; the refusal itself stays.
+- Needs a step first: none
+
+### Y24-5 The executor `http` in test rows
+- Kind: removal
+- What / which older thing it serves: Tests store AI tasks with the executor `http`, the value of the HTTP Providers that 6a584e54 removed.
+- Places: `test/write-order.test.ts:31`; outside the share `test/ai-task-lifecycle.test.ts:54` (`MODEL = "http"`). `test/digest-state.test.ts:169` already uses `cli`
+- Proof: Today's writers know two values: `"cli"` (`src/features/ai/core/ai-task-writes.ts:22`, `ai-tasks.ts:58`) and `grok-bot` (`bot-task-start.ts:85`, `bot-task-apply.ts:29`). 6a584e54 replaced `AiConnection["kind"]` by the literal `"cli"`. The column is free text, so nothing refuses the stale value. The tests themselves protect current behaviour and stay, with `cli`. The row in `write-order.test.ts` also keeps `inputs` `'the post'`, which a `cli` task never stores (`TEXT_DROPPED`).
+- Needs a step first: none
+
+### Y24-6 `reading_progress` in the revision triggers (found while following Y24-3)
+- Kind: removal
+- What / which older thing it serves: The column of the Reading progress that 0bc2eac0 removed. Outside the share; listed so that the chain is not lost.
+- Places: `src/features/item/core/item-revision-triggers.ts:8`; `src/core/schema/item-tables.ts:19-20`, `:30-32`, `:54`, `:64-67` (`readingProgressColumn`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `test/restore-row-rules.test.ts:28` ("no code writes the column and no Export holds it"); `tools/checks/writes/derived-rows.ts:320`; the insert in `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38` names it
+- Proof: `git grep` for `readingProgress` and `reading_progress` in `src` and `web/src` finds only the places above in `src`: no write and no read for a feature. What counts is `opened`, set by its own route since 0bc2eac0.
+- Needs a step first: every Instance has to have run the present migrations once (they carry stored progress over into `opened` and empty the column). The column itself goes only with the new baseline, because a table CHECK names it; `database-and-search.md:38` gives that as the reason why it stayed.
+
+### Y24-7 Second read of the breakpoints on the window's `load`
+- Kind: unsure
+- What / which older thing it serves: `remeasure` reads the `--bp-*` values again when the page has loaded, for the case that they were missing at the first read. It exists since the first web app (d30ec59a; `remeasure` since 78ff27b3), without a reason in the code.
+- Places: `web/src/app/bands.ts:28` (`let limits`), `:39-44`, `:48`; with it the `null` result of `readBreakpoints` (`:14`, `:18`)
+- Proof: The values stand in `design/system/tokens.css:122`, which reaches the page through the static import of `app.css` in `web/src/main.tsx:6`. A module script waits for the stylesheets before it, so the values should be there before the first layout effect, and nothing changes them later. Not proven in a browser: whether the built page, on a slow or failed stylesheet, ever mounts the app first. A width change is covered by the `ResizeObserver` in any case.
+- Needs a step first: none; a check of the built page with a delayed stylesheet settles it
+
+## Looked old but stays
+- `web/src/base/routing.ts:41` outer `.catch`: a typed address or a hash link has the state `null` today.
+- `src/features/item/core/thread-generation.ts` `DigestRule` `"stored"`: still passed by `thread-read.ts:116,119` and used in `digest-opening.ts:69`.
+- `web/src/settings/x-check-line.ts:15` `old` and `recent`: parts of today's daily check (`x-check-slice.ts:21,26`), not older runs.
+- `src/core/contract/item-wire.ts` `excerpt`, `description`: no component names `excerpt`, but the cover text reads both (`src/core/contract/cover-text.ts:26`).
+- `src/core/contract/item-wire.ts` kind `link`, source `other`: every web page starts as `link` (`links.ts:219`), and one that is no article keeps it (`details.ts:61`).
+- `src/core/contract/item-wire.ts` `fetch` `not-requested`: an X post without a reader (`x-api-answer.ts:92-105`).
+- `src/features/digest/core/digest-prompt.ts` `counts`: written to the log by `digest-kind.ts:66-71`.
+- `src/core/kernel/guards.ts:40` `evenIfOvertaken`: returns its value unchanged, but `check:writes` reads it as a mark.
+- `test/short-link-fixtures.ts:42` `existing`: `refresh` and `keep` are both current (`paste.ts`, `batch-paste.ts`).
+- `web/src/reader/detail-state.ts` copy `earlier`: a failed new read of the open Item, not an older build.
+- `web/src/library/library-gallery.css:22` `--acc-hover`: read by `.btn-acc` in `design/system/components.css:24`.
+- `test/x-oembed/status-404.html` with twitter.com links: a recorded answer of X, used by `test/x-oembed.test.ts:14`.
+
+## Files
+- `test/provider-change-reopens.test.ts`: read
+- `web/src/library/Tidied.tsx`: read
+- `test/reader-text.test.ts`: read
+- `docs/architecture/fetchers.md`: read
+- `src/core/kernel/markdown-escape.ts`: read
+- `test/post-text-file.test.ts`: read
+- `src/features/backup/core/crc32.ts`: read
+- `web/src/base/wait-text.ts`: read
+- `extension/tsconfig.json`: read
+- `web/src/settings/BackupState.tsx`: read
+- `web/src/settings/x-check-line.ts`: read
+- `src/core/contract/item-path.ts`: read
+- `src/features/item/core/thread-generation.ts`: read
+- `web/src/reader/ReaderContent.tsx`: read
+- `web/src/app/bands.ts`: read
+- `test-worker/built-worker.test.ts`: read
+- `src/http/method-refusals.ts`: read
+- `web/src/store/note-writes.ts`: read
+- `test/bot-task-lifecycle.ts`: read
+- `web/src/base/poll-interval.ts`: read
+- `web/src/settings/ai-form-input.ts`: read
+- `test/short-link-fixtures.ts`: read
+- `test/x-oembed/status-404.html`: read
+- `web/src/reader/Tags.tsx`: read
+- `test/write-order.test.ts`: read
+- `src/targets/worker/own-answers.ts`: read
+- `web/src/reader/detail-state.ts`: read
+- `test/extension-refusals.test.ts`: read
+- `skills/threadsift-api/SKILL.md`: read
+- `src/core/kernel/guards.ts`: read
+- `test/network-guard-cases/resolved-elsewhere.case.ts`: read
+- `src/features/digest/core/digest-prompt.ts`: read
+- `test/clock-fixtures.ts`: read
+- `tools/checks/writes/stored-state-rules.ts`: read
+- `web/src/base/routing.ts`: read
+- `web/src/store/pressed-item.ts`: read
+- `test/age-groups.test.ts`: read
+- `src/features/backup/core/copy-bucket.ts`: read
+- `src/core/contract/item-wire.ts`: read
+- `src/features/backup/core/restore-search.ts`: read
+- `web/src/frame/use-list-actions.ts`: read
+- `web/src/store/tidying-api.ts`: read
+- `web/src/library/library-gallery.css`: read

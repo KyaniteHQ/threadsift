@@ -1,0 +1,214 @@
+### V13-1 Delete reports a different build
+- Kind: removal
+- The special `no-route` refusal suppresses the ordinary failure notice and asks for a reload.
+- Places: web/src/store/deletion.ts:16,115 (Refusal, send), web/src/store/delete-api.ts:51, web/src/store/deletions.ts:64,146, web/src/store/library-deletions.ts:32
+- Proof: src/features/item/http/guarded-delete-route.ts:80–98 returns 200 even for a missing Item. Let unexpected 404s fall into the ordinary 4xx refusal at web/src/store/delete-api.ts:57–60. Keep the preflight refusal when sign-in or time is unavailable, with ordinary failure feedback.
+- Needs a step first: update the Instance and reload old tabs before deleting
+
+### V13-2 Browser time substituted for Instance time
+- Kind: removal
+- The clock fallback after a delete press cannot run.
+- Places: web/src/store/deletion.ts:72–74,87,155,163 (instanceNow)
+- Proof: The only constructor call follows a non-null clock check at web/src/store/deletions.ts:64–74. The supplied clock at web/src/store/library-deletions.ts:58 reads an offset that never returns to null in this document (web/src/base/instance-clock.ts:4–13). Keep elapsed-time measurements and fail closed if that invariant breaks.
+- Needs a step first: none
+
+### V13-3 Daily check tests running twice
+- Kind: removal
+- The running branch in `due` has no caller that can take it.
+- Places: src/features/x/core/x-check-slice.ts:33
+- Proof: src/features/x/core/x-check.ts:27–31 returns through steppedBatch first on the same row snapshot. Direct tests at test/clock-set-back.test.ts:54,157 supply claimed and done rows. Keep the earlier dispatch.
+- Needs a step first: none
+
+### V13-4 Failed check without a reason
+- Kind: removal
+- The null reason alternative in the decision to split a failed batch is impossible.
+- Places: src/features/x/core/x-check-slice.ts:17–22 (scopeAfter)
+- Proof: src/core/schema/x-api-tables.ts:120 requires a reason exactly on failed rows. src/features/x/core/x-check-state.ts:235–238 writes the reason with the state. Preserve the two splitting reasons and the existing slice for other failures.
+- Needs a step first: preserve the CHECK in the baseline and narrow the failed row type
+
+### V13-5 Failed check without an end time
+- Kind: removal
+- `due` substitutes epoch zero for a missing failure timestamp.
+- Places: src/features/x/core/x-check-slice.ts:37
+- Proof: src/core/schema/x-api-tables.ts:117–119 requires an end time for failed and done rows. Both failure writers set it (src/features/x/core/x-check-state.ts:88–92,235–238). Keep the hour delay and clock rollback handling.
+- Needs a step first: preserve the CHECK and narrow the failed row type
+
+### V13-6 Missing X reader snapshot
+- Kind: removal
+- The fallback `seen?.settings ?? null` represents a result the query cannot return.
+- Places: src/features/x/core/x-reader.ts:52–57 (changedSinceNow)
+- Proof: The outer FROM is a single constant row. Even three empty settings tables produce JSON text `[null,null,null]` through the scalar subqueries. SQL failure rejects the await. Keep the snapshot comparison for a concurrent change.
+- Needs a step first: none
+
+### V13-7 Stop or remove an Export without an ID
+- Kind: removal
+- The task has a refresh-only path when no Export exists.
+- Places: web/src/settings/use-backup.ts:99–103,119,133–142 (removalTask)
+- Proof: web/src/settings/ExportForm.tsx:151–154,171–181 only wires these handlers for running, ready or failed. The handler captures that render’s ID synchronously (web/src/kit/use-settings-action.ts:88–91,113–115), even if another tab removes it. test/lost-answers.test.ts:42–50 also waits for an ID. Keep the server-side race handling including 404.
+- Needs a step first: none
+
+### V13-8 Lost Start reply with the same running Export
+- Kind: removal
+- The separate running success condition adds no possible success to the changed-ID check.
+- Places: web/src/settings/use-backup.ts:81–85 (startTask)
+- Proof: Start only appears for none or failed (web/src/settings/ExportForm.tsx:151,160–169). A running Export has an ID and a failed Export cannot restart in place (src/core/export-runs/export-state.ts:47–50 inserts the running row). A new run or competing start already matches `now.state !== "none" && now.id !== id`.
+- Needs a step first: none
+
+### V13-9 Restore refusal without a code
+- Kind: removal
+- The shared schema accepts a missing code only for the caller to reject it again.
+- Places: web/src/settings/restore-api.ts:24–29 (refusalOf), src/core/contract/restore-contract.ts:149–152
+- Proof: The selected responses at src/features/backup/http/restore-routes.ts:186–189,209–210,231–238 all supply codes, as does resume at line 282. Wrong part count and length use a separate uncoded 400 which never enters this parser. Require the code in the schema so web/src/base/calls.ts:163–172 still rejects malformed answers.
+- Needs a step first: none
+
+### V13-10 Background Restore failures accepted as upload answers
+- Kind: removal
+- The upload parser also accepts `not-a-zip`, `unsupported-compression`, `bad-entry-name`, `no-manifest`, `format`, `other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column` and `crc`.
+- Places: web/src/settings/restore-api.ts:18,24–29,41,60,70, src/core/contract/restore-contract.ts:122–154
+- Proof: src/features/backup/http/restore-routes.ts:182–238 can send only library-not-empty, restore-open, not-uploading, incomplete-upload and too-many-entries to those branches. Narrow the synchronous parser and reject other codes there. Keep all status failures and their messages at src/core/contract/restore-contract.ts:268 and web/src/settings/restore-text.ts:183.
+- Needs a step first: none
+
+### V13-11 Restore-specific error on the bot update toggle
+- Kind: removal
+- The toggle supplies a second failure label for an outcome its save never returns.
+- Places: web/src/settings/BotUpdateSection.tsx:19,57–63 (INSTALL_TEXT.restoring), web/src/settings/SavedToggle.tsx:13,28–31
+- Proof: web/src/settings/bot-update-api.ts:11–12 and web/src/data/setting-save.ts:12 return a parsed BotUpdateView or throw. The schema at src/core/contract/bot-install-contract.ts:63–67 has no restoring discriminator. Keep the shared hook’s real restoring handling for web/src/data/ai-api.ts:55–64.
+- Needs a step first: none
+
+### V13-12 Four settings reads allow an absent signal
+- Kind: removal
+- The optional parameters allow an unused call form on fetchGrokBotSettings, fetchGrokBotAddress, fetchExportStatus and fetchGithubSettings.
+- Places: web/src/grok-bot/grok-bot-api.ts:24,28, web/src/settings/export-api.ts:12, web/src/settings/github-api.ts:13
+- Proof: web/src/settings/settings-reads.ts:14–34 and web/src/base/loaded.ts:7–12 always forward a signal. So do the other callers at web/src/bot-setup/BotSetupPage.tsx:13–16 and web/src/settings/use-backup.ts:26–29. Remove just the optionality.
+- Needs a step first: none
+
+### V13-13 Missing page attribute
+- Kind: removal
+- The layout effect skips an undefined attribute that its only producer always fills.
+- Places: web/src/look/use-settings.ts:48–53,94–99 (usePageAttributes)
+- Proof: design/system/settings.ts:4,16–23,65–81 builds validated values and emits every SETTINGS attribute. PAGE_SETTINGS is a subset of that same table. Missing or corrupt storage has already gone through defaults.
+- Needs a step first: none
+
+### V13-14 Unused smoke session URL override
+- Kind: removal
+- The helper allows callers to select another session endpoint.
+- Places: smoke/library-header.ts:9–15 (libraryHeader)
+- Proof: smoke/saved-item.ts:71 passes only the request. Older smoke calls removed by 344f84bf also used the default. Keep the GET of /api/session and the database header for the current write.
+- Needs a step first: none
+
+### V13-15 Removed activation outage scenarios
+- Kind: removal
+- The fake session outage, check counter, send counter and configurable gate outlived their tests.
+- Places: test/activation-fixture.ts:75–81,97–108,121–127 (down, checked, sent, gate)
+- Proof: 28bc8046 removed the assignments and assertions. test/owner-key-lost-answer.test.ts:18–26,46–49 only uses quiet(0) and quiet(1), so the gate always resolves immediately and the counters go unread. Keep the lost-response simulation and cookie jar.
+- Needs a step first: none
+
+### V13-16 Unread original owner key
+- Kind: removal
+- The fixture still returns the previous key to the test.
+- Places: test/activation-fixture.ts:65–72 (owner)
+- Proof: Both calls at test/owner-key-lost-answer.test.ts:17,45 take only instance and fresh. Keep current as the credential to issue the replacement at line 66.
+- Needs a step first: none
+
+### V13-17 Impossible cookie split fallback
+- Kind: removal
+- The fixture retains the old cookie if splitting a defined Set-Cookie yields no first element.
+- Places: test/activation-fixture.ts:113 (browserOf)
+- Proof: After the undefined guard, splitting a string on the literal semicolon without a limit always produces at least one string, even for empty input. Keep the guard for responses without Set-Cookie.
+- Needs a step first: none
+
+### V13-18 X fixture time override
+- Kind: removal
+- No test specifies the optional post creation timestamp.
+- Places: test/x-api-fixtures.ts:18,33,59 (post)
+- Proof: The post callers in test/x-api-map.test.ts, test/x-api-room.test.ts, test/x-api-stored.test.ts, test/x-paid-read-once.test.ts, test/x-removed-copies.test.ts and test/owed-reads.test.ts omit createdAt. Keep the fixed created_at value asserted at test/x-api-map.test.ts:80,186.
+- Needs a step first: none
+
+### V13-19 X search fixture pagination
+- Kind: removal
+- The optional third argument and conditional next_token construction have no caller.
+- Places: test/x-api-fixtures.ts:87–98 (searchPage)
+- Proof: test/x-api-map.test.ts:143,151 and test/x-removed-copies.test.ts:120 pass at most users. test/x-api-room.test.ts:36, test/owed-reads.test.ts:45 and test/x-paid-read-once.test.ts:64,95,176 pass only data. Keep result_count and production pagination.
+- Needs a step first: none
+
+### V13-20 X reads fixture quote override
+- Kind: removal
+- The optional quotes list and its lookup mapping always produce an empty array.
+- Places: test/x-api-fixtures.ts:130,133,143 (reads)
+- Proof: test/x-api-map.test.ts:76,91,139 only passes root or searches. Lines 100–132 construct nonempty quoteLookups directly with the corresponding quotesAsked. Keep both output arrays and the independent post-level quotes field.
+- Needs a step first: none
+
+### V13-21 X reads fixture page size override
+- Kind: removal
+- The optional search size always defaults to 100.
+- Places: test/x-api-fixtures.ts:135,144–147 (reads)
+- Proof: The only searches input at test/x-api-map.test.ts:139–161 supplies neither size. Keep the output size consumed at src/features/x/core/x-api-map.ts:256–259.
+- Needs a step first: none
+
+### V13-22 Verify test fallback after a successful assertion
+- Kind: removal
+- The null arm after checking the result kind cannot run.
+- Places: test/grok-bot-provider-verify.test.ts:43–44
+- Proof: The preceding strict assertion throws on any kind other than done. There is no await or mutation between the two reads. Keep the digest title assertion.
+- Needs a step first: none
+
+## Looked old but stays
+- web/src/settings/use-restore.ts:273–303 rejoins a live upload after navigation within this build, exercised at test/restore-visits.test.ts:98.
+- web/src/settings/restore-api.ts:75–84 handles completed, superseded or no-longer-resumable runs and expired parts. Keep the API’s missing-ID rejection.
+- web/src/settings/ExportForm.tsx:58–59 distinguishes pending input from open jobs. src/features/backup/core/export-pages.ts:259–261 counts them independently, including input left for retry.
+- src/core/export-runs/export-removal.ts:52–95 cleans interrupted removals, late objects and exports retired by current X checks (src/features/x/core/x-check-apply.ts:144).
+- src/features/x/core/x-check-slice.ts:10–27 splits a failed current check by post age. A stale claim and a clock rollback still need recovery.
+- src/features/x/core/x-api-send.ts:84–103 accounts for another concurrent paid read releasing reserved funds (src/features/x/core/x-api-read.ts:31–33).
+- web/src/grok-bot/GrokBotFields.tsx:44–68 serves both setup and settings. A changed address requires a new key even with a saved key.
+- web/src/settings/BotUpdateSection.tsx:22–55 shows ordinary install and update progress. test/bot-release.test.ts:9 checks the current release files.
+- test/extension-alone.test.ts:17–33 protects a current pre-1.0 store submission procedure introduced by 132f2f44.
+- extension/lib/save-port.ts:35–70 handles a popup closing during a save and overlapping saves in one build.
+- web/src/access/reset-code-memory.ts:27–29 distinguishes inaccessible session storage from a missing key (web/src/base/storage-change.ts:3–16).
+- web/src/look/look-early.ts:8–20 protects pending changes and cross-tab cache changes during a speculative read.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-restore.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-token-create.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/deletion.ts
+- read ~/.cache/threadsift-compat/src/test/x-api-fixtures.ts
+- read ~/.cache/threadsift-compat/src/.github/workflows/check.yml
+- read ~/.cache/threadsift-compat/src/test/extension-alone.test.ts
+- read ~/.cache/threadsift-compat/src/test/job-queue-calls.test.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/save-port.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/clear-on-escape.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/Unreachable.tsx
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/GrokBotFields.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/use-near-end.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/BudgetField.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/SettingsList.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/ui-notes.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/SettingParts.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/BotUpdateSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/ExportForm.tsx
+- read ~/.cache/threadsift-compat/src/smoke/library-header.ts
+- read ~/.cache/threadsift-compat/src/test/activation-fixture.ts
+- read ~/.cache/threadsift-compat/src/test/bot-release.test.ts
+- read ~/.cache/threadsift-compat/src/test/grok-bot-provider-verify.test.ts
+- read ~/.cache/threadsift-compat/src/test/network-guard-cases/caught-refusal.case.ts
+- read ~/.cache/threadsift-compat/src/test/network-guard-cases/child-process.case.ts
+- read ~/.cache/threadsift-compat/src/test/network-guard-cases/last-cleanup.case.ts
+- read ~/.cache/threadsift-compat/src/test/network-guard-cases/local-answers.case.ts
+- read ~/.cache/threadsift-compat/src/test/network-guard-cases/resolved-elsewhere.case.ts
+- read ~/.cache/threadsift-compat/src/test/network-guard-cases/vitest.config.ts
+- read ~/.cache/threadsift-compat/src/src/core/export-runs/export-removal.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-send.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-slice.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-reader.ts
+- read ~/.cache/threadsift-compat/src/test/stepped-clock.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/reset-code-memory.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/creation-attempt.ts
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/use-bot-token.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/setting-save.ts
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/look-early.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/use-settings.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/BudgetEdit.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/export-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/github-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/restore-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-backup.ts

@@ -1,0 +1,109 @@
+### S17-1 Fetch job state left by a deleted test
+- Kind: removal
+- Drop only the fixture's state column and parser field.
+- Places: test/short-link-fixtures.ts:16 JobSchema, test/short-link-fixtures.ts:34 fetchJobsOf.
+- Proof: d912940c removed the stale share assertion mapping jobs to their states and expecting ["done"]. All remaining callers count jobs (test/x-passage-race.ts:30, test/x-posts.test.ts:96, test/x-left-out-posts.test.ts:178) or inspect ordered addresses (test/x-short-link-refetch.test.ts:43). The actual job state remains essential.
+- Needs a step first: none
+
+### S17-2 Missing table interpreted as empty
+- Kind: removal
+- Replace the fallback to an empty file list with an assertion that the table exists.
+- Places: test/zip-fixtures.ts:170 recordLines.
+- Proof: src/features/backup/core/export-format.ts:183 builds an entry for every backup table, including empty ones. Readers ask for items, notes or highlights in actual Exports (test/restore-run.test.ts:93, test/restore-changes.test.ts:36, test/missing-text-fixtures.ts:30). None needs a missing table to count as zero rows.
+- Needs a step first: none
+
+### S17-3 Invented layout and count when editing ZIP records
+- Kind: removal
+- Drop both files ?? [] and rows ?? 0. Assert the entry exists, spread it and adjust its actual count.
+- Places: test/zip-fixtures.ts:183, test/zip-fixtures.ts:193–195 withRecordLines.
+- Proof: The helper first requires the table's first record file. The writer lists every table (src/features/backup/core/export-format.ts:183–201). The mutations at test/restore-rows.test.ts:62–77, test/restore-limits.test.ts:69, test/missing-text-fixtures.ts:32 and test/restore-check-variants.ts:28 change records without deleting their manifest entry. A fabricated entry would also lack columns and optional fields.
+- Needs a step first: none
+
+### S17-4 Null migration in the test ZIP reader
+- Kind: removal
+- Narrow the fixture migration to a string. Keep production mismatch rejection.
+- Places: test/zip-fixtures.ts:26 ManifestSchema.migration.
+- Proof: Test databases start migrated (test/instance-database.ts:58–77), so the maximum migration name read at src/features/backup/core/export-format.ts:161 is populated. Even the incompatible fixture writes a string (test/restore-check-variants.ts:127). No fixture supplies null. The production writer has a null fallback for absent migration records and Restore rejects null at src/features/backup/core/restore-check.ts:52.
+- Needs a step first: none
+
+### S17-5 Missing webRequest namespace
+- Kind: unsure
+- The early return silently disables network diagnostics when the API is absent.
+- Places: extension/lib/instance-call.ts:105 watchErrors.
+- Proof: c9415780 describes the optional grant and its replacement by a fixed permission. Both targets require it at extension/wxt.config.ts:50. I could not rule out a supported browser exposing no API despite the permission. Keep the listener failure path, missing event timeout and unknown error handling.
+- Needs a step first: confirm namespace availability in Chrome and Firefox background contexts, including supported restricted contexts.
+
+### S17-6 One-time baseline transition
+- Kind: removal
+- Retire the migration chain and the instructions to rewrite existing migration records and prove that specific conversion once complete.
+- Places: roadmap.md:7, roadmap.md:14 item 1, populated database clause.
+- Proof: migrations/meta/_journal.json:4 lists nine stages through 0008_highlight_note. Fresh installations need only the resulting schema. The runner, snapshot guard proposal, unrelated schema work and ordinary update exercise at roadmap.md:42 are separate.
+- Needs a step first: obtain owner approval, back up each Instance, finish or safely stop outstanding Exports and Restores, stop old writers, convert the real databases and migration records once, verify both targets and restore a fresh Export before retiring old copies.
+
+### S17-7 Sample Digest used to wake an older Bot
+- Kind: removal
+- Retire the sample task for release updates and the transition condition waiting for the first ping-aware installation. Keep normal Bot updates and explicit verification.
+- Places: roadmap.md:26 item 3.
+- Proof: bot/scripts/threadsift.sh:514 exits on ping before the automatic update at bot/scripts/threadsift.sh:960. That explains the sample dispatched at src/features/ai/core/bot-release-wake.ts:67. Once every Bot checks on ping, an update needs no Digest answer. Preserve delivery retries and the check for an available newer release.
+- Needs a step first: implement and install the ping-aware script, verify the update check, settle outstanding release tasks and switch the Instances together. An old script would silently skip the update.
+
+### S17-8 Three unversioned Bot addresses
+- Kind: removal
+- Retire the roadmap transition and aliases for /api/items, /api/items/batch and /api/topics.
+- Places: roadmap.md:27 BOT_ADDRESSES sentence.
+- Proof: src/http/app.ts:15–22 maps only those paths to v1. The script still uses them for check, search, save, topics and bookmarks-send at bot/scripts/threadsift.sh:31–37. After coordinated replacement, ordinary unknown-route handling at src/http/app.ts:48 suffices. Other internal Bot routes stay.
+- Needs a step first: pause Bot calls, move those commands and any owner scripts to v1 and install the updated Bot before removing aliases.
+
+### S17-9 Tidy sent as proposals
+- Kind: removal
+- Remove the translation and retire the roadmap instruction about it. Remove proposals from the skill when it understands tidy.
+- Places: roadmap.md:27 kindForBot and proposals.
+- Proof: src/features/ai/core/bot-task-kinds.ts:25 maps tidy to the old label for both dispatch and task read (src/features/ai/core/bot-task-send.ts:62 and src/features/ai/core/ai-task-read.ts:38). The skill still lists the label at bot/skills/threadsift/SKILL.md:61. No independent proposals job exists in src/core/contract/job-contract.ts:7.
+- Needs a step first: pause dispatch, settle outstanding tasks and update the installed skill and both send/read paths together.
+
+### S17-10 Obsolete Bot task names
+- Kind: removal
+- Retire the instruction once topic_overview, topic_proposals and disagreement_proposals are removed from the skill.
+- Places: roadmap.md:27 item 3.
+- Proof: bot/skills/threadsift/SKILL.md:61 lists them, but src/core/contract/job-contract.ts:7 and src/features/ai/core/bot-task-kinds.ts:25–39 provide no producer. CHANGELOG.md:25–26 records removal of proposals and overviews. The plain proposals label has a separate live dependency in S17-9.
+- Needs a step first: settle or retire any old queued tasks of those kinds and update the installed skill.
+
+### S17-11 Summary in the Bot's supplied Digest
+- Kind: removal
+- Retire the roadmap clause after removing the obsolete example field.
+- Places: roadmap.md:27 summary.
+- Proof: bot/skills/threadsift/SKILL.md:121 includes it. The supplied Digest parser at src/core/contract/digest-schema.ts:27 keeps title, topic, tags, key points and optional kept comments (src/core/contract/digest-text.ts:37). It discards summary.
+- Needs a step first: update the installed Bot example with the skill release.
+
+## Looked old but stays
+- test/restore-run.test.ts:139 and test/restore-upload.test.ts:134 cover same-build stale tabs, retries and interrupted uploads. The web client uses part sizes and received parts at web/src/settings/restore-upload.ts:42–58,111.
+- test/share.test.ts:65 and test/origin-fetch.test.ts:24 exercise untrusted shares and redirect handling. The installed app still posts to /share (web/public/manifest.webmanifest:23).
+- test/zip-directory.test.ts:30 covers both current ZIP widths. Limits allow 50 billion bytes and over 65,535 entries (src/core/contract/restore-contract.ts:42,97).
+- test/zip-fixtures.ts:24 preserves extra table layout fields when mutating current manifests. Format and migration mismatches still need rejection.
+- src/targets/node/http-server.ts:22 refuses an incompatible server. Shutdown calls closeAllConnections at src/targets/node/index.ts:43.
+- src/core/contract/projection-markers.ts:23 excludes generated Markdown from text offsets on both trees (src/core/contract/text-projection.ts:240, web/src/reader/dom-projection.ts:27–38).
+- extension/lib/address-check.ts:11 reads the current scopes response (src/features/access/http/access-routes.ts:198). A read-only token can pass GET and still lack add. The pick follows 9a7f5831.
+- extension/entrypoints/options/settings-section.ts:254–291 protects drafts and concurrent settings pages in one build (9a7f5831).
+- docs/architecture/security-model.md:41 describes the current budget query against surviving Items (src/features/access/core/agent-token-budget.ts:55). Remove only after the separate accounting change.
+- roadmap.md:27 late install reports can race today. The search.close instruction describes current search results.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/restore-run.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-upload.test.ts
+- read ~/.cache/threadsift-compat/src/test/share.test.ts
+- read ~/.cache/threadsift-compat/src/test/short-link-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/zip-directory.test.ts
+- read ~/.cache/threadsift-compat/src/test/zip-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/origin-fetch.test.ts
+- read ~/.cache/threadsift-compat/src/roadmap.md
+- read ~/.cache/threadsift-compat/src/.codex/config.toml
+- read ~/.cache/threadsift-compat/src/.mcp.json
+- read ~/.cache/threadsift-compat/src/src/targets/node/http-server.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/projection-markers.ts
+- read ~/.cache/threadsift-compat/src/design/system/icon.svg
+- read ~/.cache/threadsift-compat/src/tools/build-icons.ts
+- read ~/.cache/threadsift-compat/src/web/public/icon.svg
+- read ~/.cache/threadsift-compat/src/docs/architecture/security-model.md
+- read ~/.cache/threadsift-compat/src/extension/entrypoints/options/settings-section.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/address-check.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/instance-call.ts

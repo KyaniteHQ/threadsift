@@ -1,0 +1,321 @@
+a1b44915 2026-11-16 fix(extension): preserve status regions and focus across updates (#491)
+743214bc 2026-11-16 fix(web): ignore Library keys while the delete dialog is open (#492)
+d4184712 2026-11-16 fix(web): require mandatory access and token name fields (#493)
+4a886913 2026-11-16 fix(web): add a keyboard skip button to the library (#494)
+b15591fc 2026-11-17 fix(web): mark command blocks as code and move comments offset to CSS (#495)
+b601a522 2026-11-17 perf(web): read the code fold limit once per render pass (#496)
+a1bfd92c 2026-11-17 fix(design): keep phone select text at the 16px floor (#497)
+74aca93e 2026-11-17 fix(web): preserve list semantics and remove extra region landmarks (#498)
+92c4febb 2026-11-17 fix(design): hide the Text Tag mark from screen readers (#499)
+63a46e30 2026-11-17 fix(design): keep focus visible around sticky bars and code folds (#500)
+e242cb4d 2026-11-17 refactor(design): express disabled and divider states in CSS (#501)
+97cb3343 2026-11-17 fix(design): balance multiline headings (#502)
+21027ace 2026-11-17 fix(web): keep required field feedback and mark mixed forms (#503)
+d4ebad8f 2026-11-17 refactor(web): remove unused card Summary styling (#504)
+f07a4738 2026-11-17 fix(extension): link settings hints and focus refused fields (#505)
+c14200eb 2026-11-17 refactor(lint): remove unused assertion rules (#506)
+473cbd47 2026-11-17 refactor(tooling): remove unused Amp sandbox setup (#507)
+63a1a93a 2026-11-17 docs: drop the pre-release schema rollback promise (#508)
+bb30299c 2026-11-17 feat(design): show a press state on buttons, toggles and rows (#509)
+51d4649f 2026-11-17 refactor(ci): remove registry layer cache and lock update workflow (#511)
+54e48d1b 2026-11-17 refactor(ci): publish one amd64 image before the first release (#512)
+c82dc1be 2026-11-17 refactor(web): share settings controls and label formatting (#513)
+666c506a 2026-11-17 refactor(core): remove unreleased-version compatibility (#514)
+1515e091 2026-11-17 refactor(ci): run the live check only by hand (#515)
+77903b45 2026-11-17 refactor(ci): remove per-PR preview provisioning (#516)
+cfbdb701 2026-11-17 refactor(core): remove stored-key rewrite runner (#517)
+39c49c17 2026-11-17 refactor(web): simplify note drafts and save recovery (#518)
+f1a13651 2026-11-17 refactor(web): simplify client handlers and list reloads (#519)
+b69fe225 2026-11-17 refactor(http): simplify route registration and trusted caller values (#520)
+cb5cc7a5 2026-11-17 refactor(core): remove sweeps for older library rows (#521)
+51e113e5 2026-11-17 refactor(core): refuse exports from other schema versions (#522)
+c047b473 2026-11-17 refactor(core): count saved Items for agent token budgets (#523)
+dab4b3f3 2026-11-17 refactor(targets): simplify runners and internal ports (#524)
+b9572c3c 2026-11-17 refactor(web): open known Pastes through Reader navigation (#525)
+7cdc9f3f 2026-11-17 refactor(web): render saved text without waiting for fonts (#526)
+01e63c28 2026-11-17 refactor(core): simplify bot capacity and trusted value handling (#527)
+997ca2e4 2026-11-17 docs(testing): say which touch-target checks the smoke spec runs (#528)
+b3ad5674 2026-11-17 refactor: remove unused code and unreleased bot pins (#529)
+a5141ef2 2026-11-17 fix(ci): run the design check after the install (#530)
+6111c109 2026-11-17 refactor(core): replace Topic leases with revision guards (#531)
+82b4d2a7 2026-11-17 refactor(web): simplify Proposals page reloads (#532)
+6d73df12 2026-11-17 refactor(design): clip boxes without scroll containers (#534)
+1993512d 2026-11-17 chore(deps): update devenv.lock (#460)
+0f6ab1cb 2026-11-17 refactor(core): initialize unreleased databases with one migration (#533)
+847bc88b 2026-11-17 refactor(lint): remove vendored blank-line rule (#510)
+17e8eab6 2026-11-17 refactor(tools): remove unused manual instance checks (#535)
+a25fb21d 2026-11-17 refactor(design): follow reading direction with logical properties (#536)
+b15d5eae 2026-11-17 refactor: reuse existing helpers and remove duplicate code across the repository (#538)
+ada84223 2026-11-17 refactor(lint): count only value imports in the import cap (#539)
+b783c27e 2026-11-17 refactor(web): share the row rules between the Highlights page and the row lists (#540)
+da1080bb 2026-11-17 refactor: give shared helpers one owner module and delete the copies beside them (#543)
+d844d9be 2026-11-17 chore(deps): update node.js to e6bedef (#442)
+075d1dc2 2026-11-17 chore(deps): update cachix/install-nix-action action to v31.11.5 (#443)
+fd597ca9 2026-11-17 fix(deps): update npm dependencies (non-major) (#445)
+24a60f31 2026-11-17 chore(renovate): migrate dependencyDashboard to its object form (#544)
+378113c0 2026-11-17 chore(deps): lock file maintenance (#542)
+3a7c645f 2026-11-17 chore(deps): update oxlint to v1.93.0 (#446)
+ec952fe0 2026-11-17 chore(deps): update dependency ubuntu to v26 (#449)
+1724035a 2026-11-17 docs(proposals): shorten sentences and point at the current symbols (#545)
+13c1e688 2026-11-17 chore(deps): update devenv.lock (#546)
+70a44286 2026-11-17 docs: make the spec a current-status spec and move detail to docs/architecture (#548)
+17cbeb07 2026-11-17 ci: publish release images for both architectures from a version tag (#557)
+73f3cc45 2026-11-17 docs: record the first multi-architecture release proof (#558)
+b588571c 2026-11-17 docs: record verified release publication and cleanup (#559)
+e06d162f 2026-11-18 feat(deploy): initialize Cloudflare copies with one command (#560)
+be360edc 2026-11-18 fix(digest): requeue stale refusals without charging an attempt (#561)
+f08217b5 2026-11-18 feat(vault): mirror Paste notes to an Obsidian vault on GitHub (#562)
+f15ee488 2026-11-18 feat(tools): add a repeatable Provider Digest comparison (#563)
+02cf270d 2026-11-18 fix(x): keep Grok Bot replies whose parent is not in the answer (#565)
+0b41303f 2026-11-18 ci: open release update pull requests in deployed copies (#566)
+ca894d53 2026-11-18 fix(container): extend HTTP keep-alive and bound shutdown (#567)
+ee53999f 2026-11-18 docs: show Threadsift in the README (#568)
+244fcf75 2026-11-18 chore(smoke): remove container failure capture (#569)
+954073e7 2026-11-18 docs: record the live proof of the one-command deploy (#571)
+c19b8cb4 2026-11-18 ci: check contributor licence agreements on pull requests (#572)
+da69a655 2026-11-18 fix(x): recover unusable grok CLI answers and retry a refused root (#574)
+f9c72459 2026-11-18 fix(x): ask X before a last grok CLI not-found ends the Item, and offer Try again (#578)
+a7c6c4c0 2026-11-18 fix(x): keep replies whose recipient mentions X's oEmbed text omits (#580)
+25362822 2026-11-18 fix(x): keep the same replies through both X readers (#581)
+fd4eee87 2026-11-18 fix(x): measure a cut post's head with X's character weights (#583)
+8b9c17b6 2026-11-18 fix(reddit): keep archive replies whose parent is missing (#585)
+8ebc1e50 2026-11-18 docs(agents): keep agent runs and tests off Workers AI (#586)
+d43acd85 2026-11-18 feat: set effort for CLI Providers (#592)
+5145501d 2026-11-18 feat(vault): mirror changes to Item notes (#593)
+04fb8a34 2026-11-18 feat(vault): mirror Topic pages, the Index and the Log (#594)
+586aa7e6 2026-11-18 feat: recommend model and effort for CLI Providers (#596)
+e16c8ea4 2026-11-18 feat(ai): let CLI Providers use their own defaults (#597)
+fc964067 2026-11-19 feat(vault): mirror to a mounted folder on the container (#598)
+a35f13a4 2026-11-19 docs: record the Grok Bot task runs (#599)
+caa6ed09 2026-11-19 docs: correct the lines the code contradicts (#600)
+869b9aa2 2026-11-19 docs: record that one Grok Bot task goes in each webhook call (#603)
+18de542c 2026-11-19 docs: record the live Extension checks in Chrome and Firefox (#605)
+8eabdc57 2026-11-19 fix(extension): read Reddit threads in Firefox (#607)
+98b7bcb5 2026-11-19 docs: record the live X reader checks (#609)
+56010ad8 2026-11-19 docs: record a long Fill in Firefox (#610)
+88848827 2026-11-19 fix(x): show when X does not show a post (#611)
+85dc4a1d 2026-11-19 fix(x): recheck grok sign-in after renewal (#612)
+3454599e 2026-11-19 docs: publish the verified Cloudflare deploy button (#615)
+71e30c9a 2026-11-19 refactor(core): make schema.ts and ports.ts leaf hubs (#617)
+3cb8da35 2026-11-19 refactor(core): cut three small import cycles (#618)
+974e42de 2026-11-19 refactor(core): declare each job kind once (#619)
+90b752c2 2026-11-19 refactor(core): one owner for the ai_tasks row (#620)
+df303f8c 2026-11-20 refactor(core): declare each AI task kind once (#621)
+37d38deb 2026-11-20 refactor(core): build the save of an Item in one place (#622)
+1cb6a880 2026-11-20 refactor(core): describe each Provider family once (#624)
+21cc8ff8 2026-11-20 refactor(core): one owner for the X verdict vocabulary (#625)
+598f116a 2026-11-20 refactor(core): one Reddit HTTP vocabulary and one list of account states (#626)
+b62cf6ed 2026-11-20 refactor(core): order the Digest modules by concern (#627)
+aaffd54c 2026-11-20 refactor(core): drop the flag from requeuedDigests and the guard from namesOf (#628)
+eb193955 2026-11-20 refactor(core): read a fetch job by one route per Source, and keep caller rules out of the guard (#629)
+c069c173 2026-11-20 refactor(core): one export-format module and a zip reader that knows no caller (#630)
+655ea572 2026-11-20 refactor(container): give the confined CLI child one owner, the widths one table and the log lines one shape (#631)
+ed08444d 2026-11-20 refactor(core): one thread store and one parse toolkit for Reddit and X (#632)
+050f9183 2026-11-20 refactor(core): one Item file plan, one vault path module and one rate-limit wait (#635)
+834bf08a 2026-11-20 refactor(core): one module says when a Restore holds the library (#636)
+fc3befb7 2026-11-20 refactor(core): one descriptor for each merge kind (#637)
+3b698d68 2026-11-20 refactor(core): one publish for an Item's content, one writer of the fetch outcome, one waiting-job definition (#638)
+55a8ad89 2026-11-20 refactor(core): keep each adapter's contract rules in core and leave the adapters their transport (#639)
+5f9f8fe6 2026-11-20 refactor(http): each route states its access, body cap and cache rule (#640)
+b219d936 2026-11-20 refactor(core): one table of Log actions and one Log reader (#641)
+4699b0cb 2026-11-20 refactor(core): move the logic that routes hold into core (#642)
+c86b0c7d 2026-11-20 fix(core): a stored Digest with unusual tags no longer stalls a Tag merge (#643)
+4f7ed8ce 2026-11-20 refactor(core): one entry for each Proposal kind in `PROPOSAL` (#644)
+9e9df427 2026-11-20 refactor(targets): build Ports on both install targets from one settings reader and one constructor (#645)
+b0980376 2026-11-20 refactor(core): one record for each backed-up table and Restore steps that read as one module (#646)
+8471170a 2026-11-20 fix(restore): refuse a zip whose local header pushes an entry's data past the directory (#647)
+0a1d733b 2026-11-20 refactor(core): give each vocabulary and each shared number one home (#648)
+1a57abff 2026-11-20 fix(core): Cancel of a Restore that wrote no records leaves the library alone (#649)
+c5ccbf77 2026-11-20 refactor(core): declare each change's stale Vault notes, rebuilt search parts and Item delete once (#650)
+ed547fb3 2026-11-20 refactor(core): cut the imports that run against the folder order of src/core (#651)
+640c408d 2026-11-20 refactor(core): move each src/core module into its folder and refuse imports against the folder order (#652)
+a399794a 2026-11-20 refactor(core): state each guard failure word, token rule and reading assembly once (#653)
+87ead19b 2026-11-20 refactor(http): routes map one core result, and each number and header is stated once (#654)
+4472e2a2 2026-11-20 refactor(core): keep each module in the folder of its only caller and export only what another file reads (#655)
+fcef1de7 2026-11-20 refactor(core): keep the wire shapes web reads in contract and build limits in text from their constants (#656)
+f68db11f 2026-11-20 refactor(core): state the open-job and stored-Digest predicates and the file roots once (#657)
+37a74d90 2026-11-20 docs: say who reads shown-status.ts and how often the sweep runs (#658)
+0e1758ff 2026-11-20 refactor(http): keep each route group in one module and let routes.ts list them (#663)
+ed650c4c 2026-11-20 refactor(layout): keep each feature's routes beside its core modules (#664)
+285bf297 2026-11-20 fix(access): give each wrong secret its own code and answer all four with 403 (#665)
+0afa9888 2026-11-20 fix(http): answer a HEAD as its GET on the task read and the session check, and put the route's cache headers on every answer (#666)
+9b0b8b6e 2026-11-20 fix(restore): name each refused Restore answer and answer 204 to a Cancel that wrote no record (#667)
+84605e5b 2026-11-20 fix(access): read a token's stored scopes once, so an unreadable value lists and calls the same way (#668)
+5edce44b 2026-11-20 fix(http): read every id path parameter and cursor number as one canonical decimal (#669)
+9f3e6a4f 2026-11-20 test(fetchers): keep the 1,000,000-byte plug-in page cheap to read (#670)
+8eb99b56 2026-11-20 fix(http): send a Bearer challenge with every 401 and answer an unsupported scheme with 401 (#671)
+0c2a2740 2026-11-20 fix(http): answer an unmatched request 404, or 405 with Allow, to a signed-in caller, and a HEAD on the OpenRouter callback 405 (#672)
+dcf42d29 2026-11-20 fix(network): send the same POST headers from both targets and refuse a .localhost name before a fetcher plug-in (#673)
+7451bfcd 2026-11-20 fix(targets): read an empty container variable as an unset one (#674)
+9027e347 2026-11-20 fix(kernel): read Retry-After with one RFC 9110 reader for GitHub, the Vault mirror and Reddit (#675)
+183eceb7 2026-11-20 fix(markdown): parse a paragraph of many short plain lines in linear time (#676)
+4cc5f0d4 2026-11-20 fix(http): write the route descriptions of /api/openapi.json from the code they describe (#677)
+9470102f 2026-11-21 refactor(test): drop the test-only exports of jobs, Reddit, the wiki and the node database (#678)
+11fa5597 2026-11-21 fix(markdown): stop reading delimiters in a paragraph that holds 20,000 parse events (#679)
+8a12a45e 2026-11-21 refactor(ai): reach the Grok Bot tasks, intake and verify through the queue the tests share with callers (#680)
+e04d64df 2026-11-21 fix(access): drop the column default of an agent token's scopes (#681)
+11279d68 2026-11-21 fix(x): save a joined post that passes the inline limit with a line that says its end was not saved (#682)
+1c8ba84d 2026-11-21 fix(worker): build the ports and the app for each request instead of keeping them in module scope (#684)
+85d48f90 2026-11-21 refactor(extension): read the Instance's answers with the contract schemas and keep each fact in one place (#686)
+99dea38f 2026-11-21 fix(vault): finish an interrupted Item delete and check each folder write's directory (#687)
+77e78bf8 2026-11-21 fix(reader): keep a Highlight placed after a failed stored picture, and untangle the library and Reader modules (#688)
+fc79e857 2026-11-21 refactor(extension): keep the port names apart from the schemas and route every port in one place (#689)
+c1daa071 2026-11-21 fix(settings): refuse a blank Model on the form and run the Obsidian buttons through the shared action kit (#690)
+5f858446 2026-11-21 fix(web): open each internal link from one address, keep loaded Proposals while a merge applies, and accept a trailing slash on every page (#692)
+51b1645b 2026-11-21 fix(web): read each screen once through one hook, link every page from one component, and move focus on Highlights Load more only for a keyboard press (#693)
+a3e334f5 2026-11-21 refactor(web): store notices as plain texts, save a paste from one hook, and name the library address, each count and each wording once (#694)
+4a79c3ab 2026-11-21 fix(thread): store the Source of every stored thread and comment row (#685)
+5aa6f43b 2026-11-21 fix(proposals): split the ten nullable subject columns of proposals into one table per kind (#691)
+a0b526e7 2026-11-21 fix(restore): refuse a second Restore while a failed run still holds the library (#683)
+67a439cc 2026-11-21 fix(settings): show the shared secret-key text on the Obsidian form, and answer Verify with secret-missing when the saved token does not open (#695)
+34e7068e 2026-11-21 fix(reader): give a Highlight refused as not matching the text its own message (#696)
+5193796b 2026-11-21 refactor(restore): guard each Item insert inside its batch and drop the items_restoring trigger (#697)
+97876dd0 2026-11-21 docs(design): say that the Claude Design prompts use the old product name and an earlier owner rule
+2fe73c6a 2026-11-21 test: run the core suite in shared Node shards (#698)
+341b4626 2026-11-21 test: verify OpenAPI routes and access rules against the running app (#699)
+eb2ab346 2026-11-21 test(bot): make retry deadlines and Verify polling deterministic (#700)
+bd8ffdac 2026-11-21 test: check exact Reddit token responses and trim browser smoke (#701)
+fa661e31 2026-11-21 test: verify access behavior through public responses and fetches (#703)
+68c1a191 2026-11-21 test: check bot callbacks, published results and task reads (#710)
+4ef8e8ba 2026-11-21 test: consolidate Proposal coverage and exercise real bot results (#734)
+27076e84 2026-11-21 test: verify X intake retries, thread limits and Reader notes (#735)
+1bf6d748 2026-11-21 test: verify wiki publication and merge behavior through requests (#736)
+039827b4 2026-11-21 docs: rewrite the docs to current facts, without file paths
+25eb7551 2026-11-21 test: check Grok Bot job outcomes and preserve CLI reply identities (#738)
+6c46669d 2026-11-21 docs: remove the prior-art research note and cut AI writing patterns
+f677a978 2026-11-21 test: verify Reddit turn order and fetch boundaries through the app (#741)
+4c81e6ad 2026-11-21 ci: shorten documentation gates and preserve core test failures (#737)
+5b0320c9 2026-11-21 test: reuse owner setup across Instances in each test process (#742)
+d2366d87 2026-11-21 fix(jobs): wake the container loop after saving a Provider (#745)
+119a09ea 2026-11-21 refactor: narrow module exports and share strict test fixtures (#746)
+da42508e 2026-11-21 docs: describe core test boundaries and measured gate times
+525d8d80 2026-11-21 docs: state only what the tests and the measured runs show
+1b9480ae 2026-11-21 docs: record the one-process core suite time
+dd1477e6 2026-11-21 docs: name the counted runs behind the password hash counts
+5266bb0e 2026-11-21 ci: restore the previous live Worker when rollback is safe (#743)
+c36961e3 2026-11-21 ci: reuse a matching same-repository pull request gate on main (#744)
+91e1e770 2026-11-21 ci: run jobs skipped in docs mode without the files on the skip list (#747)
+1a9b2a2f 2026-11-25 chore(deps): update cachix/install-nix-action action to v32 (#748)
+51ff2cb9 2026-11-25 chore(deps): update oxlint to v1.94.0 (#573)
+a155b0fb 2026-11-25 fix: correct faults, close test gaps and reconcile docs across the fetchers, HTTP layer, web app, Export and tools (#784)
+be3d55f1 2026-11-25 refactor(reddit): send the session's Reddit requests through fetch on both targets (#786)
+91a528c7 2026-11-25 chore(worker): move the compatibility date to 2026-11-19 and route fetch strictly public (#787)
+5844c4d4 2026-11-25 refactor(encoding): use the native Uint8Array base64 methods (#788)
+eac630a8 2026-11-25 chore(tools): delete the Worker build-cost measurement tools (#789)
+d2b9c34a 2026-11-25 feat(bot): let one write or append call carry 20,000 characters, as bot-v12 (#790)
+b4535744 2026-11-25 docs: correct six claims about external tools and limits (#791)
+3694efee 2026-11-25 docs: add the v1 roadmap
+c2e82430 2026-11-25 docs(roadmap): tick the sign-in lock decision and note what items 0.4 and 0.5 wait for
+1eba7b19 2026-11-25 docs(agents): ask the primary Bot and verify its answers before a Grok Bot design
+e477dcae 2026-11-25 docs(roadmap): tick the Grok Bot rule and the corrected body of #1
+398687e2 2026-11-26 docs(roadmap): answer the legal questions without a lawyer and take the cautious X choices
+bd1eeec0 2026-11-26 docs(roadmap): the Reddit request waits until the hosted product is close
+fcc89035 2026-11-26 docs(roadmap): tick the registered domain
+3229a829 2026-11-26 docs(roadmap): the payment request waits for the seller decision of Part 9
+7073d7dc 2026-11-26 chore(impeccable): update the Impeccable skill to 4.11.0 (#792)
+6e3bb614 2026-11-26 docs(roadmap): tick the store developer accounts
+dab2d740 2026-11-26 docs(roadmap): tick the Impeccable update
+87feb2d3 2026-11-26 docs(roadmap): the question to X goes through the Developer Console, after the developer account exists
+d4acba5e 2026-11-26 docs(roadmap): the two-gate failure did not happen in 6 pairs of runs
+bcc1e860 2026-11-26 docs(roadmap): tick the two-gate item as not reproducible
+f53746bf 2026-11-26 ci: run the gate in docs mode for a change to roadmap.md only (#793)
+16799c2d 2026-11-26 docs(roadmap): tick the docs-only mode for the roadmap
+95667f97 2026-11-26 docs(roadmap): the brand part has its sub-issue
+15e3be10 2026-11-26 docs(roadmap): tick the brand brief
+327712fa 2026-11-26 docs(roadmap): tick the three brand kits
+ad70fe66 2026-11-26 docs(roadmap): the Grid part has its sub-issue
+a919384d 2026-11-26 docs(roadmap): the polish, bot and X API parts have their sub-issues
+4053dde0 2026-11-26 chore: give agent sessions X's docs MCP server (#802)
+dd095251 2026-11-26 docs(roadmap): tick X's docs MCP
+0ce4190a 2026-11-26 feat(http): tell search engines not to list an Instance (#803)
+4e1f419a 2026-11-26 docs(http): say that Cloudflare can answer robots.txt before the Worker
+45055a5b 2026-11-26 docs(roadmap): tick the no-listing header
+bed6149b 2026-11-26 feat(tools): add the x-api:probe task that runs one capped X API probe (#804)
+824cd5a5 2026-11-26 docs(roadmap): tick the X API probe task and state what the #662 audit found
+c31805d9 2026-11-26 fix(web): name the Reader's projection markers once and mark the footnote heading (#805)
+fde50efc 2026-11-26 docs(roadmap): record the approved cover design and the skills that item 2.6 uses
+e4dd613e 2026-11-26 docs(agents): say that an added assertion repairs a case and that the owner's rules outrank the design skill's directives
+afb3133d 2026-11-26 docs(roadmap): tick the X API key and record the owner's last decisions on the source tree
+f66e3b3b 2026-11-26 fix(highlights): answer the Highlights page counts only on the first page (#807)
+ff46c931 2026-11-26 docs(roadmap): tick the second Grok Bot run and record what it settled
+6cb78a5a 2026-11-26 fix(tools): let the x-api:probe run go on when the usage read answers a 5xx (#808)
+f83eee00 2026-11-26 docs(design): adopt Quarto as the brand with its kit and covers (#795)
+5acd95cb 2026-11-26 docs(roadmap): tick the brand direction and match the cover lines to the Quarto kit
+9ea9645e 2026-11-26 docs(roadmap): tick probes S1 to S3 and record what they measured
+4774209d 2026-11-26 docs(roadmap): drop the stale wait for S1 from the planned probe spend
+3876f4b5 2026-11-26 docs(tools): record what probes S1 to S3 measured in the x-api:probe section (#809)
+1d5792c2 2026-11-26 docs: say that a template can carry a routine, and note two follow-ups in the roadmap
+de5a7793 2026-11-26 fix(thread): rename the thread tables and store comment ids without Reddit's t1_ prefix (#806)
+cff6a673 2026-11-26 feat(brand): draw the Quarto wordmark and app icons (#810)
+545bee7a 2026-11-26 docs(roadmap): tick the wordmark and icons as interim and add their redesign as item 2.13
+7769bc18 2026-11-26 docs(providers): record the Provider comparison runs of 2026-11-26 (#811)
+a3914ceb 2026-11-26 docs(roadmap): tick the owner decisions in the source tree
+8c9d6b29 2026-11-26 docs(roadmap): record the Grok Bot capability chosen for v1 and add its item
+24cf5349 2026-11-27 docs(roadmap): record the owner's limit for bookmark reads on the owner's X account
+f61ef8a0 2026-11-27 docs(roadmap): answer the five X points of item 0.8 from X's published text
+1b74fe3a 2026-11-27 docs(providers): record the Codex rows of the Provider comparison on the 2026-11-26 capture
+92a944ad 2026-11-27 docs(roadmap): record the risk of one X app per owner and the decision to build Part 6
+547f85b0 2026-11-27 fix(deps): update npm dependencies (non-major) (#613)
+97c88a98 2026-11-27 docs(architecture): add the security model of an Instance
+99d2303d 2026-11-27 docs(architecture): state the scope of a security review and the known limits
+f00a7e0a 2026-11-27 chore(deps): lock file maintenance (#614)
+12d28edd 2026-11-27 docs(architecture): record X's published answers on its developer terms
+c4665f83 2026-11-27 docs(roadmap): name X's published answers in the rules they touch
+a354f32e 2026-11-27 docs(architecture): quote X's newest reply on model processing and split the shown-post point
+531c9039 2026-11-27 docs(roadmap): keep the demo to the owner's X posts and gate the X Digest on the use case
+42d1a11d 2026-11-27 feat(copy): give the interface text a voice and let Gemini 4 Neon write every text in it (#813)
+caa8a8ac 2026-11-27 docs(roadmap): give the daily X check its own spend cap and record how a use case reaches X
+cd6cb7e6 2026-11-27 docs(architecture): put the release pipeline and the operator in the scope of a security review
+6a1bca41 2026-11-27 docs(architecture): put a stolen owner session or password in the scope of a security review
+132e8603 2026-11-27 docs(roadmap): add the containment, the Access wall and the token budget of the owner's Instance
+d6543208 2026-11-27 ci: deploy the live copy from its own Cloudflare account
+ad01b81d 2026-11-27 docs(roadmap): record the wall, the two addresses and the account move
+6bdc28b7 2026-11-27 docs(architecture): say why the reading place saved at a close can differ (#818)
+10d3dd4c 2026-11-27 docs(roadmap): tick the reading place item and add the Reader bar focus jump
+1db78ae2 2026-11-27 docs(roadmap): tick the Access wall of the owner's Instance
+9aec819e 2026-11-27 docs(roadmap): deploy the proof copy by hand in the update check
+1a314ba4 2026-11-27 feat(design): build the Library Style's tokens and the brand's controls (#816)
+d8c6ee37 2026-11-27 docs(roadmap): add the Extension's address check and the grok CLI's own update
+c27680e1 2026-11-27 feat(design): build the List row and Grid card in the Library Style (#821)
+c9415780 2026-11-27 feat(extension): check the address at Save settings and name why a save failed (#822)
+81974ea4 2026-11-27 feat(x): accept a grok CLI by its probe and update it from the container (#823)
+df3b5653 2026-11-28 docs(roadmap): tick the Extension's address check and the grok CLI's own update
+babd76bc 2026-11-28 docs(roadmap): reconcile the list with the issues and the merged pull requests
+8fcbf1ee 2026-11-28 docs(roadmap): write the owner's decisions of 2026-11-28 into the list
+55f99ef2 2026-11-28 ci(release): decide what a tag moves in one script, and publish the GitHub Release from the changelog (#825)
+a0ba33b6 2026-11-28 docs(roadmap): tick the release workflow's tag decision
+bef6b4c2 2026-11-28 feat(release): set every version from one release command and add the changelog (#826)
+4ffc92dd 2026-11-28 docs(roadmap): tick the changelog and the release command
+80977852 2026-11-28 fix(items): find an Item by the short link it was saved from (#828)
+db9139f9 2026-11-28 fix(reddit): order late Reddit session answers by their request start (#835)
+c41ba5df 2026-11-28 fix(comments): name a comment by its id in any letter case (#834)
+75df8746 2026-11-28 feat(extension): package both store zips and the source archive, version 0.9.0 (#827)
+d8320ed9 2026-11-28 fix(ai): start no model task after the owner chooses Grok Bot (#840)
+aa51d417 2026-11-28 fix(x): give a newer X answer its own verification job (#849)
+2b3260b2 2026-11-28 fix(extension): give the Firefox listing a reason for every permission (#852)
+3cd14cac 2026-11-28 docs(roadmap): tick 4.13, the Extension's package command
+535f7e53 2026-11-28 fix(x): let one process break a stale grok update lock (#846)
+da80cd64 2026-11-28 fix(ai): take a CLI's answer when it exits, before the held-pipe wait (#850)
+5130fbc6 2026-11-28 fix(ai): wake a job that waits on the Grok Bot when its input moves (#836)
+7e17053b 2026-11-28 fix(wiki): answer done when the merges stage finished the claimed merge (#843)
+56271dad 2026-11-28 test(wiki): show each weekly check woken when its input moves, and name its input in the docs (#868)
+04df7db1 2026-11-28 fix(restore): refuse every owner write that takes a key the zip holds (#842)
+51089814 2026-11-28 feat(extension): submit each stable release to both stores and check them daily (#867)
+4c733703 2026-11-28 docs(roadmap): tick 7.12, the Extension's release process
+b49e9ce1 2026-11-28 fix(export): remove an Export past its 24 hours while a Restore holds the library (#856)
+a9a050a2 2026-11-28 fix(restore): delete the AI tasks no Digest names when a Restore starts (#863)
+09c6fecb 2026-11-28 fix(web): put the answered read state into the list before it reloads (#860)
+7055e566 2026-11-28 fix(export): resume an Item's entries by name, so a refresh between slices leaves no new file out (#866)
+681bacbc 2026-11-28 fix(import): keep a late batch from moving the cursor back, and stop a run whose last cursor was not saved (#869)
+d6a7a309 2026-11-28 test(restore): wait for the parts of an undone Restore to be deleted (#872)
+418af93a 2026-11-28 fix(import): refuse a text import.previous without previousUpdatedAt (#876)
+0cdb8adb 2026-11-28 docs(extension): say which address changes keep the token and why the host grant has no port (#879)
+e4123fb5 2026-11-28 fix(access): check the Daily budget in each Item insert of an agent token (#841)
+8dd39c9f 2026-11-28 fix(web): return the AI form to idle when the OpenRouter navigation never commits (#853)
+82c37d51 2026-11-28 fix(web): refuse Load more while a paged list reads its first page again (#854)
+3628005e 2026-11-28 fix(web): start an Import from the saved cursor when the screen's check is stale (#858)
+0383f26f 2026-11-28 fix(web): follow a settings change made in another tab (#859)
+6085889f 2026-11-28 fix(restore): refuse a Resume once a sweep has judged the parts expired (#875)
+556709c2 2026-11-28 fix(restore): keep a cancelled Restore's late file writes out of the next Restore (#877)
+309e637b 2026-11-28 fix(extension): say the relay script runs on every port of the Threadsift host in the store texts (#880)
+2dd35abc 2026-11-28 feat(design): build the Reader in the Library Style (#824)

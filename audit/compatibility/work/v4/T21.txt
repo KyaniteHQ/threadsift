@@ -1,0 +1,37 @@
+# T21, hunt round 3
+
+Checked against the code at d87f10a4 and the known entries with their changes. Nothing was removed or run for this theme, because no candidate brought a new place or fact.
+
+## Covered
+- P14-3 -> T21-1
+- P14-4 -> T21-2 (its two cases are cases 2 and 1 there)
+- P14-5 -> T21-4 as changed in round 1
+- P17-4 -> T21-1
+- P17-5 -> T21-2 (its three cases are cases 2, 1 and 3 there)
+- P31-4 -> T21-2 (a demo that is switched off after a visitor picked a look is another way into case 2: only the cache holds the pick when the owner signs in)
+- P31-5 -> T21-1
+- Q1-7 -> T21-1
+- Q12-9 -> T21-1
+- Q2-14 -> T21-1
+- Q2-15 -> T21-4 as changed in round 1 (`knownLook` itself, which the raw places also name, stays for its other callers)
+- Q3-12 -> T21-5 (stays: one check would replace another, and one bad value would also reset Sort order and Text size)
+- Q3-13 -> T21-1
+- Q3-14 -> T21-2
+- Q3-15 -> T21-3, with the change of round 1 for `web/src/data/entered-library.ts:41`
+- Q4-7 -> T21-2 (its claim that only an emptied Instance or a former demo reaches the route leaves out case 3 there)
+- Q4-8 -> T21-1
+- Q4-15 -> T21-4 as changed in round 1 (also `look-queue.ts:45`)
+- Q5-7 -> T21-1
+- Q6-10 -> T21-1 (server) and T21-5 (browser: `look-storage.ts` and `design/system/settings.ts`, stays)
+- Q7-10 -> T21-1
+- Q8-8 -> T21-1
+- Q8-9 -> T21-5 (stays, for the same reason as Q3-12)
+- Q9-16 -> T21-2
+
+Many of these ask for a step before T21-1, or call it "my choice" because a stored value of a removed Style would make the read fail. That holds only for a strict parse of the rows. T21-1 puts `knownLook` over the rows, so an unknown value counts as not chosen. The verdict "delete now" without a step stands.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

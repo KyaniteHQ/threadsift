@@ -1,0 +1,71 @@
+# Y40: candidates
+
+### Y40-1 `data-choice` attribute on the rows of a choice list
+- Kind: removal
+- What / which older thing it serves: a marker attribute that only the former `ModelRegion.tsx` read (`querySelectorAll("[data-choice]")`, to measure the model and effort lists). That component no longer exists.
+- Places: `web/src/settings/ChoiceList.tsx:91` (`ChoiceRow`, the attribute `data-choice` on `<label>`)
+- Proof: `git grep data-choice` at HEAD gives this one line: no CSS, script, smoke flow, test or check selects it, and no `dataset.choice` exists. The last reader went when commit 6a584e54 (#1439) deleted `web/src/settings/ModelRegion.tsx`; its sibling `data-choices` went in d912940c. The attribute has no value, role or style, so nothing visible changes.
+- Needs a step first: none
+
+### Y40-2 `key-refused` replaced by `interrupted` when a Restore reads an Item with an open Digest job
+- Kind: unsure
+- What / which older thing it serves: the list of failures to replace dates from when saving the AI Provider opened the Digests that had failed with `key-refused` and left that marker beside the open job. That rule has since changed, but the list still names only `key-refused`.
+- Places: `src/features/backup/core/restore-rewrites.ts:55` (fourth argument `["key-refused"]`), with what exists only for it: the parameter `replaced` (`:33`), the test in `value` (`:39`) and the `or … in (…)` part of `expression` (`:46-49`). The replacement of an empty marker by `interrupted`, and the whole `reason` rewrite, stay.
+- Proof: the list came with 49a5577f (#1027). In b18827cf the requeue still read `retried: eq(items.digestMarker, "key-refused")`; since fdecfec6 (#1447) it reads `"provider-unset"` (`src/core/digest-state/digest-sweep.ts:78`).
+  Against a removal: the combination is still reachable today. `sweepOwedBy` (`src/core/compose/owed-reads.ts`, `opening` of `PROVIDER`) opens a Digest job for any marker in `PROVIDER_FAILURES` and does not clear the marker, so an Export made in that moment can hold `key-refused` with `digest` in `open_work`.
+  For a removal: `provider-down` and `model-unusable` (same sweep) and `provider-unset` (`requeuingDigests`) reach the same combination and are not replaced. A kept `key-refused` is tried again by the daily sweep (`owedByProvider`), while `interrupted` is not in `PROVIDER_FAILURES` and waits for the owner. I found no test of the replacement: `test/restore-finish.test.ts:91` covers only an empty marker.
+  What today's build would lose: such an Item would say after a Restore that the key was refused, not that its Digest is unfinished.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/restore-item-cells.ts:15-17` and `OPEN_WORK_FIELD` in `restore-rewrites.ts`: optional in a zip because today's Export writes them only for an Item with open work.
+- `src/features/item/core/content-withdraw.ts` `olderThreads` and `latest`: a stored thread of an earlier generation exists today while a Digest still belongs to it; "older" is not an older build. Both values are passed (`x-reply-drop.ts:57`, `passageWithdrawn`).
+- `src/features/item/core/content-withdraw.ts:91` `awaitsWithdrawal`: keeps a repeated report of a removed post from counting twice.
+- `src/core/contract/read-outcome.ts`: each kind is produced today; `x-unconfirmed` is a current X read note.
+- `src/features/ai/core/callback-credential.ts:15`: the check of the `tst_` form refuses other input before the lookup; it reads no earlier form.
+- `src/core/kernel/ai-runtime.ts` `not-tried`, `no-picture`, `recommendation: undefined`, `unavailable`: all made by today's Claude Code and Codex adapters.
+- `web/src/data/access-api.ts:69` `activateWithinMs` missing: a container with a usable configured reset code also shows the log form, and that code gets an answer without a time limit (`owner-keys.ts` `resetKeyAnswer`).
+- `web/src/data/access-api.ts` tolerated 401, 404 and 409: a session or token that ended in another tab.
+- `web/src/access/use-log-reset.ts:17` status `history`: a reload of the same tab after a code was written, not stored data of an earlier build.
+- `web/src/library/ItemRowLines.tsx:19` `isDate(postedAt)`: not every Item has a posting date. The same line's guard against a number outside the range of a date concerns outside input; I did not trace every source.
+- `web/src/library/ItemRowLines.tsx:78` second null check on `digestTopicKey`: name and key come from the same Topic, so it only satisfies the type; no older form.
+- `web/src/paste/batch-run.ts:61` `code = outcome`: today's batch answer sends `code` only for a link that was not saved.
+- `web/src/paste/batch-run.ts:24` `sentTwice`: repeats after a lost answer.
+- `web/src/library/library-field.css`: every class and data attribute in it is still rendered or set.
+- `test/bot-script-commands.ts` and `test/bot-task-orders.ts`: every example is a command of today's `threadsift.sh`. The three old addresses stand in the script, not in these files.
+- `test/bot-task-orders.ts` `resent` after an answer: a task is sent again with a new credential after a refused answer, and a new database gives the same task ids again.
+- `test/ai-task-read-http.ts:41` `/api/ai-tasks/{id}`: the current address (`AI_TASK_PATH`), not an old alias of `/api/v1`.
+- `test/x-removed-copies.test.ts:414` rows deleted by SQL: stands for a later read that no longer holds the reply, which happens today.
+- `test/restore-cancel-traces.test.ts` inline and file text: both are current places for a post text, chosen by size.
+- `tools/checks/writes/check-stored-state.ts:56` reads every `migrations/*.sql`: also right with one baseline.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/ai-task-read-http.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/check-stored-state.ts: read
+- ~/.cache/threadsift-compat/src/test/highlight-note-box.test.ts: read
+- ~/.cache/threadsift-compat/src/smoke/passkey-flow.ts: read
+- ~/.cache/threadsift-compat/src/test/x-removed-copies.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/revision-findings.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-script-commands.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/batch-run.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-say-once.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ItemRowLines.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/data/access-api.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-orders.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-item-cells.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/XReaderChoice.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-retry.ts: read
+- ~/.cache/threadsift-compat/src/test/batch-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-field.css: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-rewrites.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/use-log-reset.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/read-outcome.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/content-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/ai-runtime.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-cancel-traces.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/use-configured-reset.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTemplate.tsx: read
+- ~/.cache/threadsift-compat/src/test/fetch-read.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/LookNotes.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ChoiceList.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/callback-credential.ts: read

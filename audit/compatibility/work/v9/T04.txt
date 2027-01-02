@@ -1,0 +1,25 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Q5-12 (the ten update triggers) -> T04-2. The same eight `library_changes_<table>_update` and two `item_revisions_<table>_update` triggers; T04-2 already lists the SQL, both generators and the marker they need. Its extra claim about `source` in `LINKED_COLUMNS` is R8-T04-1 below.
+- Y27-1 -> T04-8. The same two patterns, with the same new form.
+
+## Changes to known entries
+None. T11-1 stays right to keep `source` when it shortens `LINKED_COLUMNS` to `["title", "source"]`.
+
+## New entries
+### R8-T04-1 `source` among the Item columns that refresh the Items linking to it
+- Class: B was claimed; refuted
+- Verdict: stays
+- Merged from: Q5-12 (only its claim that `items.source` is never updated)
+- What it is, and which older thing it serves: `source` is one of the columns whose change raises the revision of every Item that lists the changed Item as related. It serves no older thing.
+- Places:
+  - `src/features/item/core/item-revision-triggers.ts:10` (`LINKED_COLUMNS`): keep `source`
+  - `migrations/0000_library.sql:978` (`item_revisions_items_linked`): keep `source` in the column list and in the condition
+- Proof: the claim is wrong, because a fetch writes `source`. `contentFields` returns `source: SOURCE_OF_KIND[content.kind]` (`src/features/item/core/settle.ts:54`), `publishFetched` passes it on in `fields` (`src/features/item/core/item-publish.ts:70`), and `sequenced` writes `fields` to `items` (`src/features/item/core/publish-sequence.ts:78-81`). The value really changes: `parseLink` gives a plain web address the source `other` (`src/core/contract/links.ts:228`), and a page read as an article becomes `article` (`src/core/contract/item-contract.ts:50-57`). A page with too few words is a `link` and gives `other` (`src/features/source/core/details.ts:88-90`). A search for `.set({ source` misses this, because the value arrives inside `fields`.
+- What you tried to save it: the Reader page no longer shows the source of a related Item (`web/src/reader/Related.tsx:8-23`), so for the page alone the column would not matter. But the answer for an Item carries it (`relatedRows`, `src/features/item/core/digest-reads.ts:22-35`; `src/core/contract/related-contract.ts:10`), and T29-16 already keeps that field as part of the documented `GET /api/v1/items/{id}`. Without the column that answer could change while the revision of the Item stays the same. In a throwaway SQLite database with all migrations, an update that changed only `source` and `kind` of a related Item, with the same title and generation, raised the revision of the Item that lists it from 1 to 2. Without `source` in the list this trigger would not fire for that update.
+- Must keep working, and how to check it: the revision of an Item rises when the source of a related Item in its answer changes. `test/library-change-triggers.test.ts` compares the generator with the database.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+

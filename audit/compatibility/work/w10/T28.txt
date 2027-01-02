@@ -1,0 +1,18 @@
+## Kept
+None.
+
+## Changes kept
+None.
+
+## Tidying only
+- R9-T28-1 The check that the ids of a clicked Highlight mark are whole numbers: the facts hold (both writers of the attribute, `web/src/reader/highlight-marks.ts:69` and `:122`, join whole-number ids, so `|| !ids.every((id) => Number.isInteger(id))` at `web/src/reader/use-highlight-panel.ts:26` never refuses anything the app wrote). But it serves no older version (it came with the feature, cbe7e6f7), and it is a defensive refusal of a malformed DOM attribute read back as text through `Number` (`web/src/reader/highlight-ids.ts:7-9`). The brief keeps such refusals even when no current code produces the input, and JUDGE.md lists them under C. Only one condition would go, no feature, state or path. Deleting it would be harmless: ids that match no Highlight draw nothing and the box is dismissed (`web/src/reader/HighlightAction.tsx:247`, `:254`, `:266`).
+
+## Wrong
+None.
+
+## Changes dropped
+None (the file has no changes to known entries).
+
+## Covered
+R9-T28-1
+

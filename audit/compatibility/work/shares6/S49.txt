@@ -1,0 +1,9 @@
+migrations/0000_library.sql
+web/src/base/serial-queue.ts
+web/src/settings/token-kinds.ts
+src/features/backup/core/restore-row-size.ts
+docs/architecture/access-owner-login-agent-tokens.md
+src/features/item/http/with-counts.ts
+test/agent-token.ts
+test/guard-lint.test.ts
+tools/checks/automation.ts

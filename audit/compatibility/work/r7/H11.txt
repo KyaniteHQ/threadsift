@@ -1,0 +1,112 @@
+### H11-1 Percentage column and completion checks
+- Kind: removal
+- The old Reader stored a percentage and Today used completion. Only the Opened flag survives as a feature.
+- Places: src/core/schema/item-tables.ts:19,30,54,65 (both constants, readingProgressColumn, readingProgress, items_reading_progress_check and items_read_at_end_check), migrations/0000_library.sql:48,55, migrations/meta/0008_snapshot.json:1408,1506, src/features/item/core/item-revision-triggers.ts:8 (only the percentage in READING_COLUMNS), src/features/backup/core/backup-item-table.ts:31, tools/checks/writes/derived-rows.ts:320, test/restore-row-rules.test.ts:28–29, docs/architecture/database-and-search.md:38 (retention sentence).
+- Proof: 740da0e2 added completion and repaired percentages left by an earlier Worker. migrations/0002_one_digest.sql:210–220 converts any progress to opened, clears the percentage and drops Today's state. Nothing writes the percentage now, Restore excludes it, and both checks pass on NULL. Keep opened and its revision exclusion.
+- Needs a step first: Preserve the conversion on each Instance and check for remaining percentages. Build the new baseline without the column and checks. Copy and verify dependent rows safely, since dropping the populated parent can cascade.
+
+### H11-2 The nine-file upgrade path
+- Kind: removal
+- Fold 0000_library through 0008_highlight_note into one final schema and one journal entry. Retire the conversion-only tests and fixtures with the old inputs.
+- Places: migrations/meta/_journal.json:9–65, migrations/meta/0008_snapshot.json:1, migrations/0000_library.sql:1, migrations/0002_one_digest.sql:109–147,210–220, test/migration-fixtures.ts:11, test/one-digest-migration.test.ts:22, test/tidy-migration.test.ts:32, test/change-scope-migration.test.ts:27, test/highlight-note-migration.test.ts:34, roadmap.md:7–14.
+- Proof: c1269568's 29-file chain and f62944a4's upgrade rehearsal have themselves gone. The present chain still creates then drops Today, old Digest, Topic, mirror and proposal state. Empty installs need only the resulting schema, triggers, indexes and live seed rows. Keep the runner and empty D1 installation check at test/d1-migrations.test.ts:11.
+- Needs a step first: Back up each database and its files, settle outstanding Restore, Export, copy and queue work, stop writers, apply any owed conversions once, compare schema, data, search and counters, and replace each ledger under the owner's approval. Start matching builds together and prove a new Export restores before retiring old copies.
+
+### H11-3 Zero counters copied from table rebuilds
+- Kind: removal
+- Omit the nine explicit zero sqlite_sequence seeds from the fresh baseline.
+- Places: migrations/0000_library.sql:1620–1629, migrations/0002_one_digest.sql:147, src/features/backup/core/export-format.ts:176–184, src/features/backup/core/restore-sequences.ts:17–44.
+- Proof: c1269568 explicitly reproduced empty-chain counters for equality. Five tables now disappear at 0002:121–137. For agent_tokens, digests, media and supplied_digests a missing counter starts the same first automatic id as zero. Export enumerates available counters and Restore can insert a missing one. No initial zero row is required.
+- Needs a step first: Only omit seeds for new databases. Carry every real high-water mark across conversion, including on emptied tables.
+
+### H11-4 Restore through the pre-conversion image
+- Kind: removal
+- Remove the specific sha-0bc2eac… container and Worker recovery recipe and the promise that updating an old restored Instance will convert it automatically.
+- Places: docs/guides/self-hosting.md:167, docs/architecture/export-backup-and-restore.md:36, web/src/settings/restore-text.ts:106,133 (restore then update advice).
+- Proof: This assumes the conversion chain in H11-2. After a squash an older ledger cannot simply take the new baseline, as c1269568 explains. Keep the mismatch refusals at src/features/backup/core/restore-check.ts:54 and src/features/backup/core/restore-check-unit.ts:34, the cancellation instructions and the warning about copying an empty library.
+- Needs a step first: Recover any needed historical zips under matching builds, convert once and verify replacement backups on both targets.
+
+### H11-5 Schema rollback rehearsal
+- Kind: removal, my choice
+- The optional rollback SQL path supports returning to a build that needs an earlier schema. Removing it loses the automated reverse comparison for future changes.
+- Places: tools/checks/migration-dry-run.ts:20,76,88,104, tools/checks/migration-compare.ts:177–209 (runInTransaction, rolledBack and rollback-only helpers), docs/architecture/ci-releases-and-rollback.md:73,191–192.
+- Proof: c1269568 removed the per-migration rollback files but left this general mechanism. Forward migration checks and recovery from backups do not execute reverse SQL. Keep those, the seed option for conversion proofs and normal deployment recovery.
+- Needs a step first: none.
+
+### H11-6 Old mobile YouTube keys in fixtures
+- Kind: removal
+- Replace the direct inserts of m.youtube.com/watch?v=abc123 with and without &z=1 as normalized keys. Preserve the exact-match preference and concurrent-deletion tests with reachable inputs.
+- Places: test/kernel-reads.test.ts:238–275, test/item-list-order.test.ts:122–143.
+- Proof: 8e9fe1cb explicitly changed the assertion that a Paste can store MOBILE. src/core/contract/share-addresses.ts:43–60 now resolves the video again after filtering and writes youtube.com/watch?v=abc123 for both seeded forms. The ordinary mobile input assertion still tests real behavior.
+- Needs a step first: none for fixtures.
+
+### H11-7 Second normalization of a captured page's stored key
+- Kind: unsure
+- f62944a4 added the second comparison for older stored spellings. Do not remove the wider stored-address search on this evidence alone.
+- Places: src/features/item/core/captured-page.ts:41–43, src/features/backup/core/restore-rules.ts:27–43, src/features/backup/core/export-record-line.ts:38, src/core/kernel/link-naming.ts:22–113,130–135, src/core/contract/share-addresses.ts:63–78, docs/architecture/speed.md:35.
+- Proof: Ordinary mobile keys disappeared in 8e9fe1cb, but repeated question marks can expose a new key on another parse. For example, on /watch???v=abc123 the filtered search assigned at share-addresses.ts:48 can leave /watch??v=abc123, then /watch?v=abc123 on a second parse. page-save.ts:68–79 in src/features/paste/core uses storedLink, so a canonical capture might attach to that first key. Verify this end to end before dropping the alternative, including batch and budget lookups at src/features/paste/core/links-held.ts:21 and src/features/access/core/agent-token-budget.ts:164.
+- Needs a step first: Prove normalization stable for current inputs, then reconcile noncanonical keys, collisions, aliases and pending pages without losing Item ids or annotations. Reject mismatches by exact normalized identity thereafter.
+
+### H11-8 Three unversioned bot addresses
+- Kind: removal
+- The bot still asks for /api/items, /api/items/batch and /api/topics. Both Hono layers rewrite them.
+- Places: src/http/app.ts:2,15–27 (BOT_ADDRESSES, servedPath), src/targets/node/index.ts:7,22, bot/scripts/threadsift.sh:31–34,37, test-worker/built-worker.test.ts:121, smoke/saved-item.ts:24, test/bot-bookmark-sync-harness.ts:31, test/bot-script-links.test.ts:49, AGENTS.md:46 and docs/architecture/extension-and-threadsift-bot.md:3 (exception), roadmap.md:27.
+- Proof: The three map targets already serve the operations under /api/v1. Move the five script commands and test callers there. The ordinary unrouted handling at src/http/app.ts:48 remains. Keep distinct owner routes under /api/items/{id}.
+- Needs a step first: Release and install the matching script, refresh pins through tools/bot-release.sh:5–10 and update the template and routines before withdrawing the aliases.
+
+### H11-9 Proposal and overview bot vocabulary
+- Kind: removal
+- Drop the tidy-to-proposals translation in both the webhook and task read. Replace proposals with tidy in the skill and remove topic_overview, topic_proposals and disagreement_proposals.
+- Places: src/features/ai/core/bot-task-kinds.ts:25–27, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61, test/bot-kinds-apply.test.ts:38, docs/architecture/ai-tasks-and-providers.md:36, roadmap.md:27.
+- Proof: src/core/compose/bot-kinds.ts:9–16 registers digest, related_pick and tidy as work. The old name exists only because the installed skill refuses unknown kinds. Intake and verification still have their own paths.
+- Needs a step first: Settle outstanding callbacks and stored task files, then update installed skills, template, pins and both senders together.
+
+### H11-10 Closed task from a removed job kind
+- Kind: removal
+- Retire the specific topic_proposals and merges fixture used to prove an old bot can clean up.
+- Places: test/bot-task-route.test.ts:128–140.
+- Proof: The test changes a fresh task to a removed kind by direct SQL. Current closed tasks already get 409 in the preceding case at test/bot-task-route.test.ts:121. Keep the closed-task guard and unsupported input handling at src/features/ai/core/ai-task-read.ts:30–34.
+- Needs a step first: none for the test.
+
+### H11-11 Bot Digest example's summary
+- Kind: removal
+- Remove the summary member of the supplied Digest example.
+- Places: bot/skills/threadsift/SKILL.md:121, roadmap.md:27.
+- Proof: src/core/contract/digest-schema.ts:27–31 and src/core/contract/digest-text.ts:38 define the accepted fields. The extra summary is stripped and never contributes to the Digest. Keep keyPoints.
+- Needs a step first: Refresh the release hashes and installed skill with H11-9.
+
+### H11-12 Sample Digest to wake an outdated bot
+- Kind: removal
+- Retire the fake task used solely to prompt an update. Keep ordinary update notification and real Provider verification.
+- Places: src/features/ai/core/bot-release-wake.ts:24–70, src/core/compose/tick.ts:45, src/features/ai/core/bot-task-start.ts:44, src/features/ai/core/ai-task-writes.ts:14, src/core/schema/ai-task-tables.ts:7,38 (release-wake and release), src/core/ai-tasks/ai-task-lifecycle.ts:148, test/bot-release-wake.test.ts:23, test/ai-task-lifecycle.test.ts:287, bot/scripts/threadsift.sh:514, roadmap.md:26.
+- Proof: Only a lower reported release triggers the call to sendVerificationDigest. The script exits on ping before looking for updates. Once it checks on ping, the discarded answer, task ownership, release-specific task column and associated exception serve no current operation. Preserve retry and duplicate suppression for the notification and the real sample at src/features/ai/core/bot-verify.ts:24.
+- Needs a step first: Install and confirm a ping-aware bot, settle existing release tasks and convert their rows before narrowing the schema.
+
+### H11-13 Unreachable empty Export count fallback
+- Kind: removal
+- Remove the zero-object fallback from unfinishedItems.
+- Places: src/features/backup/core/export-pages.ts:252–265.
+- Proof: The outer SELECT uses COUNT without GROUP BY or HAVING. Even with no Items it returns one row, with the supplied Digest count from a separate scalar aggregate. A query failure rejects before the nullish branch. Keep the counts used by src/features/backup/core/export-run.ts:42–44 and web/src/settings/ExportForm.tsx:58–59.
+- Needs a step first: none.
+
+### H11-14 Daily copy layout changes that force an immediate new copy
+- Kind: removal, my choice
+- The build fingerprint makes a change of migration, format or table layout trigger a fresh Daily copy even when today already has one. Removing this loses automatic replacement at a future incompatible update.
+- Places: src/features/backup/core/export-format.ts:137–140, src/features/backup/core/daily-copy-rules.ts:16–18,35, src/features/backup/core/daily-copy.ts:75–80, test/daily-copy.test.ts:97, test/daily-copy-races.test.ts:187–193, docs/architecture/export-backup-and-restore.md:26.
+- Proof: In a single build the nonempty fingerprint is constant. Keep the independent same-build invalidation when Restore changes libraries (src/core/export-runs/export-state.ts:115, src/features/backup/core/daily-copy-status.ts:44), bucket identity, and rejection of an incompatible database or zip.
+- Needs a step first: Settle running copies and verify a fresh restorable copy per Instance at cutover. Retain the distinction between current and invalidated copies.
+
+## Looked old but stays
+- src/features/digest/core/digest-publish.ts:90–112 and src/core/contract/digest-schema.ts:53 — a supplied Digest has no measured comment coverage, so omission still matters despite f3a735e8.
+- src/core/kernel/sealed-secret.ts:7,37 — v2 identifies what may open. The v1 startup conversion of 5edeb461 is gone.
+- src/core/contract/highlight-anchor.ts:51 — an empty selector can cause an endless search on corrupt data. Keep refusal.
+- web/src/data/entered-library.ts:9–12,40–51 — enteredAt replaces the old askedAt record. Plain HTTP and overlapping current tabs still need lock fallback and ordering.
+- src/features/backup/core/export-format.ts:15,36,199 — format 4 alone is emitted and accepted. Keep mismatch checks, interrupted-work recovery, missing-file handling and per-unit fences.
+- bot/scripts/threadsift.sh:57–60 — the current script distinguishes real scope, token and other 403 failures. A replaced Bot setup token can still be live. The special pre-v21 advice is gone.
+- tools/extension-chrome-upload.ts:224 — a review pending at the store can block a normal update. Keep signed uploads and version checks.
+- docs/architecture/database-and-search.md:46 — describes downtime and permits breaking migrations. It does not require the old Worker to keep working.
+
+## Covered
+Read all 109 H11 messages in full, 0f1f93cc through 8430304d, including separate rereads of the cut portions of the first batch and 5edeb461. Checked the current tree at d87f10a4efd9d31225bddd3fbb5e70bf36aca144 against the changes in those messages. Covered release and store tooling, copy and documentation cuts, hooks, lint and dependencies, owner access and reset, bot and X readers, security conversions, Worker startup, migrations, UI notes, Look, Reader, Today, list, CSS, drafts, Digest, Related Items, Topic jobs, retries, captures, Extension, Export and Restore, tests and smoke callers. Checked surviving names and call sites, including later changes d912940c and 8e9fe1cb. The previous upgrade rehearsal, old Look and draft readers, password upgrade, CLI reader, Read state aliases, older Export layouts and old run compatibility named by H11 no longer surfaced in the relevant paths. Historical changelogs are outside the removals.
+
+Static review only. No Instance or owner data inspected. H11-7 remains unverified at runtime. Broad searches with clipped output were followed by narrower searches. The absent test/*capture* glob and src/features/intake path were replaced with searches across test, src/features/paste and src/features/item. path-claims could not inspect the assigned non-Git output directory.

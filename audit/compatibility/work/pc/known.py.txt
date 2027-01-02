@@ -1,0 +1,8 @@
+import re,glob
+import sys
+for v in [x+'/' for x in sys.argv[1:]] or sorted(glob.glob('v*/')):
+  for f in sorted(glob.glob(v+'T*.md')):
+    for p in re.split(r'(?m)^(?=### )',open(f).read())[1:]:
+        t=p.split('\n')[0][4:]
+        if t.startswith('CHANGE'): continue
+        m=re.search(r'Verdict:\**\s*(.*)',p); print(t,'||',m[1][:60] if m else '?')

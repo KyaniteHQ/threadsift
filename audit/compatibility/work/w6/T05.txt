@@ -1,0 +1,86 @@
+A: 3, B: 1, C: 12, wrong: 0, changes kept: 0, changes dropped: 0
+
+## Kept
+
+### R5-T05-1 Empty state without a destination
+- Class: A (linkless Topic page)
+- Verdict: delete now
+- Merged from: H08-26
+- What it is, and which older thing it serves: The empty Topic page could omit navigation.
+- Places: In `web/src/kit/EmptyState.tsx:9-10` remove the null default and require `link: Place`. In `web/src/kit/EmptyState.tsx:16` render PlaceLink unconditionally.
+- Proof: ccddf067 removed the linkless Topic call. The Log removed in b2670498 already supplied a link. The only remaining calls supply literal destinations at `web/src/library/ListBody.tsx:49` and `web/src/highlights/HighlightsBody.tsx:23-27`.
+- What you tried to save it: Visitor mode changes the paragraph at `web/src/kit/EmptyState.tsx:15`. Both destinations stay fixed.
+- Must keep working, and how to check it: Check AI settings navigation from Library and return to Library from Highlights in both modes. Keep the optional heading and demo copy.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 3
+
+### R5-T05-4 Missing random word
+- Class: B
+- Verdict: delete now
+- Merged from: Q3-12
+- What it is, and which older thing it serves: A zero substitute for a missing random word.
+- Places: In `web/src/look/look-storage.ts:84` remove only `= 0` from the destructuring in choiceAfter.
+- Proof: getRandomValues returns the same fresh one-element Uint32Array or throws before destructuring. A zero word is already a number. The only read at `web/src/look/look-storage.ts:85` uses String directly, which requires no narrowing, cast or change to LookChoice.
+- What you tried to save it: Neither the browser queue nor the screenshot caller at `tools/screenshots/session.ts:26` gets access to the buffer before the read.
+- Must keep working, and how to check it: Check the time-word operation format including zero and successive picks through chosen at `web/src/look/look-queue.ts:227`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T05-13 Fallback focus on an unchecked radio
+- Class: A (required model selection for removed non-CLI providers)
+- Verdict: delete now
+- Merged from: S33-14
+- What it is, and which older thing it serves: A required provider model could be blank with no unset radio. The first radio then received focus on error.
+- Places: Delete checkedOrFirst at `web/src/settings/ChoiceList.tsx:42-47`. In useFocusOnError at `web/src/settings/ChoiceList.tsx:57` retain only `list.current.querySelector<HTMLInputElement>("input:checked")?.focus()`.
+- Proof: Before 6a584e54, useModelRows added the unset choice only for CLI providers and modelRefusal rejected a required blank. That commit removed those providers. Today CustomChoice mounts only for a listed CLI at `web/src/settings/AiFields.tsx:10-18` and `web/src/settings/AiFields.tsx:28-32`. ModelPicker always offers unset, listed IDs and Other at `web/src/settings/AiModelFields.tsx:91-110`. ChoiceRows controls checked at `web/src/settings/ChoiceList.tsx:98` and `web/src/settings/ChoiceList.tsx:138`.
+- What you tried to save it: A disappearing ID becomes typed at `web/src/settings/AiModelFields.tsx:44-46`. Typed errors go to the text field and EffortPicker passes null at `web/src/settings/AiModelFields.tsx:151`. Changing choice clears errors at `web/src/settings/use-ai-fields.ts:75`.
+- Must keep working, and how to check it: Save empty custom settings to trigger `web/src/settings/use-ai-form.ts:121-124`. Check unset radio and Other text focus separately and keep the announcement at `web/src/settings/ChoiceList.tsx:55`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: about 5
+
+### R5-T05-14 Two labels for hiding an Item outside transmission
+- Class: A (pending deletion IDs for the removed shelf)
+- Verdict: delete now
+- Merged from: S41-3
+- What it is, and which older thing it serves: The shelf excluded completed deletions from the IDs sent on reads. Only the published waiting versus gone distinction can go.
+- Places:
+  - `web/src/store/deletions.ts:7` narrow Hiding to hidden and sending.
+  - `web/src/store/deletions.ts:184-186` publish hidden for waiting and gone, preserving the final gone override.
+  - `test/page-paste.test.ts:85` expect hidden before paste cancels the pending deletion.
+  - `test/delete-answers.test.ts:46-50` assert sending for other immediately after undoWindowEnds, then wait for hidden. Keep the stored-row checks.
+  - `test/delete-answers.test.ts:63` and `test/delete-answers.test.ts:81` expect hidden after answered observes sending and its end.
+- Proof: 0bc2eac0 removed deletingOf and its libraryShelf caller. Only `web/src/paste/shown-face.ts:29-33` and `web/src/paste/use-page-paste.ts:34` inspect the value in product code, both for sending. Membership suffices at `web/src/store/library.ts:78`, `web/src/store/use-deletion.ts:29`, `web/src/highlights/HighlightsBody.tsx:17`, `web/src/paste/use-paste.ts:130` and `web/src/reader/use-item-detail.ts:33-35`.
+- What you tried to save it: Keep the internal gone set, waits check at `web/src/store/deletions.ts:108` and distinct notices. A missing Item overrides an active send. The timer at `test/deleting-page.ts:113-115` runs synchronously and `web/src/store/deletion.ts:91-97` publishes sending before awaiting the answer, so the test can still distinguish completion from waiting.
+- Must keep working, and how to check it: Run both named tests. Verify Undo restores visibility, sending suppresses Open and a competing missing reply keeps the Item hidden.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: one enum alternative, no whole lines
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T05-2 Second refusal of missing migration input: The first check proves exclusivity at `tools/checks/migration-dry-run.ts:82-84`, but present returns an optional path at `tools/checks/migration-dry-run.ts:61`. Removing the narrowing at line 93 requires rewriting source selection or the helper.
+- R5-T05-3 Missing sign-in text fragments: Both templates include the marker, but removing the defaults at `web/src/settings/ai-text.ts:153` widens both exported parts to possibly undefined under `tsconfig.json:12`. Keeping the contract requires replacement narrowing.
+- R5-T05-6 Missing owner and repository after classification: The length test at `src/core/contract/links.ts:221` does not give repositoryRootPath a typed pair. At `src/core/contract/links.ts:194-195` withoutGitSuffix still needs a string.
+- R5-T05-7 Absent commit slot on a tag line: The split at `tools/release-git.ts:56` returns an array. The guard at `tools/release-git.ts:59` narrows commit for the string map at line 63.
+- R5-T05-8 Unparseable first stable literal: The parseVersion result is optional even for this constant. Switching `tools/release-versions.ts:86-87` to versionIn moves the check to `tools/release-versions.ts:94-101`.
+- R5-T05-9 Missing status on a forwarded response: The HTTP callback has a status at runtime, but writeHead at `tools/extension-save-target.ts:76` needs a number and IncomingMessage types it as optional.
+- R5-T05-10 Missing first message fragment: Dropping the prefix default at `web/src/base/messages.ts:27` widens the exported before field to possibly undefined under `tsconfig.json:12`. The suffix genuinely can be absent.
+- R5-T05-11 Settling an action that never started: The guard at `web/src/kit/use-settings-action.ts:49` narrows away idle for flow.action at line 53. An invariant or a different settle payload replaces it.
+- R5-T05-12 Explicit null Item ID on post text: With `tsconfig.json:11` strict, the null initializer at `web/src/reader/PostText.tsx:25` needs the union at line 34. Comments omit the prop at `web/src/reader/KeptComment.tsx:71`. Moving null conversion inside changes only typing.
+- R5-T05-15 Missing snapshot table or equal-length row: Assertions would replace indexed access safeguards at `test/item-writers-neighbour.test.ts:159-165` for the same snapshot comparison.
+- R5-T05-16 Absent automation fixture file: Even with all keys present, Map.get returns an optional string at `test/check-automation.test.ts:141`. A replacement assertion supplies the string required at `tools/checks/automation.ts:212`.
+- R5-T05-17 Refresh job zero: The aggregate supplies a row but the array type at `test/instance-database.ts:172` cannot promise one. Replacing the default at `test/refresh-fixtures.ts:26` with an assertion is fixture cleanup.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T05-1, R5-T05-2, R5-T05-3, R5-T05-4, R5-T05-5 (stays, excluded), R5-T05-6, R5-T05-7, R5-T05-8, R5-T05-9, R5-T05-10, R5-T05-11, R5-T05-12, R5-T05-13, R5-T05-14, R5-T05-15, R5-T05-16, R5-T05-17.

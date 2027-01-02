@@ -1,0 +1,172 @@
+# Y24
+
+### Y24-1 Key points accepted in the earlier size (12 points of 1,200 characters)
+- Kind: removal
+- What / which older thing it serves: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are exactly the limits of the Digest before #1441. They keep callers written for the old rules from being refused, and keep old stored Digests readable and restorable.
+- Places: `src/core/contract/digest-schema.ts:9`, `:11`, `:13-16` (`KeyPointsSchema`, used at `:29` and `:54`); `src/features/backup/core/restore-digest-cells.ts:27`, `:36`; `test/library.test.ts:135-153`; `test/related-picks.test.ts:19` (`LONG_POINTS`, stores a Digest of that size)
+- Proof: Commit 71e9f1fc replaced `DIGEST_KEY_POINTS_MAX = 12` by 5 and moved 12 and 1200 (the old `LONG_TEXT_MAX`) into these two constants; its message says "A caller that still sends a `summary` or longer lists is not refused." Today every stored Digest goes through `fittedDigest` (`src/features/digest/core/digest-publish.ts:64`), which keeps at most 5 points of at most 200 characters (`DIGEST_KEY_POINTS_MAX`, `DIGEST_LINE_CHARACTERS_MAX`), so no current write puts more into `digests`. Use those two limits in `KeyPointsSchema`; a longer caller Digest is then refused with 400 (today it is cut without a word). `fittedDigest` stays, because AI answers use `ModelDigestSchema`, which has no such limits, and because the points must stay shorter than the post.
+- Needs a step first: cut or rewrite stored `digests.key_points` and `supplied_digests.key_points` beyond 5 points or 200 characters. `migrations/0002_one_digest.sql` does not touch `key_points`, so old rows can hold 12 × 1,200, and the Reader would then fail to parse that Item. Check also that the owner's bot and scripts send the short form.
+
+### Y24-2 Test case "a Digest that a caller wrote by the old rules"
+- Kind: removal
+- What / which older thing it serves: The test sends the removed `summary` and 12 points, as a caller of the build before #1441 did.
+- Places: `test/library.test.ts:135-153`
+- Proof: The title names the old rules, and `summary` is in no schema of today (`src/core/contract/digest-schema.ts:27-31`); it is only stripped as an unknown key. Keep the last part as its own test (`:147-151`, the Tags stay when the Digest row goes), because that is current behaviour. The cut to 5 lines stays current for AI answers and needs its test there. The bot skill still shows `summary` in its example (`bot/skills/threadsift/SKILL.md:121`, already in roadmap item 3).
+- Needs a step first: none for the test
+
+### Y24-3 Delete answer `no-route` (404 from a server without the route)
+- Kind: removal
+- What / which older thing it serves: A page that is newer than its server. An older server has no `POST /api/items/{id}/delete` and answers 404, and the page then says it is from a different version.
+- Places: `web/src/store/deletion.ts:16`, `:115`; `web/src/store/delete-api.ts:51-52`; `web/src/store/deletions.ts:146`; `web/src/store/library-deletions.ts:5`, `:32-34`
+- Proof: Today's route never answers 404: a missing Item is 200 `gone` (`src/features/item/http/guarded-delete-route.ts:58-61`, `:80-82`), and its declared answers are 200, 409, 412 and the access refusals. Without the case, a stray 404 (such as from a proxy) falls into `default` and becomes `refused`, which shows "Couldn't delete". Commit 0bc2eac0 already removed the same state for the read marks.
+- Needs a step first: none; reload open tabs after the update
+
+### Y24-4 Delete press refused when the server sent no time
+- Kind: removal
+- What / which older thing it serves: `instanceNow() === null` in `press` recognises a server that does not send the `threadsift-now` header, and answers with the "different version" message.
+- Places: `web/src/store/deletions.ts:64-68` (the `instanceNow` half and `refused("no-route")`)
+- Proof: Today's server sets the header on its API answers (`src/http/response-headers.ts:30-32`; the contract calls it "the header of every API answer", `src/core/contract/guarded-delete-contract.ts:22`), and `call` stores it from each answer (`web/src/base/calls.ts:137`). The page has read at least the session and the list before an Item can be deleted, and `ahead` never returns to null (`web/src/base/instance-clock.ts:4-10`). `signIn` is a required field of a signed-in session (`src/core/contract/access-wire.ts:29`) and null only for a demo visitor, so a plain `if (signIn === null) return false` is enough for the type.
+- Needs a step first: none
+
+### Y24-5 Browser clock as a second clock in `Deletion`
+- Kind: removal
+- What / which older thing it serves: `this.calls.instanceNow() ?? this.calls.now()` falls back to the browser's clock when the server's time is unknown.
+- Places: `web/src/store/deletion.ts:72-74`, and the `| null` at `:32`
+- Proof: Dead. A `Deletion` is created only in `deletions.ts:73`, after `press` has returned for a null `instanceNow()` (`:64`), and a known time never becomes unknown again (`web/src/base/instance-clock.ts:10`). Remove it together with Y24-4 by giving `instanceNow` a type without null.
+- Needs a step first: none
+
+### Y24-6 Message "This page is from a different version of Threadsift."
+- Kind: removal, my choice
+- What / which older thing it serves: A tab of one build that talks to a server of another build, after any update.
+- Places: `web/src/base/version-message.ts:1-9` (whole file); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); callers `web/src/base/calls.ts:171`, `web/src/store/library-deletions.ts:33`
+- Proof: `parsedBody` shows it when an answer does not match the schema. Page and server of one build share the schemas, so with one build only a foreign answer (a proxy page with status 200) can reach it, and for that the text is wrong. The check itself stays: `parsedBody` still throws, and each caller shows its own error. What he loses: after an update, an open old tab shows plain errors with no hint and no button to reload.
+- Needs a step first: none; reload open tabs after each update
+
+### Y24-7 `statusId` and `url` in the stored context of an `x_intake` task
+- Kind: removal
+- What / which older thing it serves: Two fields that are written to `ai_tasks.context` for each X link task and never read back. Origin unknown; they are there since the first version of the task (f2fc4bc3).
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`); written at `src/features/x/core/x-intake.ts:45`
+- Proof: The context has two readers: `holds` is `itemAtGeneration`, which takes `itemId` and `generation`, and `describe` takes `language` (`botOnlyFace` in `src/features/ai/core/bot-task-kind.ts:74-98`). The bot gets `statusId` and `url` from `input` (`intakeInputText`), which stays. The answer path takes the id from the Item again (`statusIdOf(item.normalizedUrl)` in `src/features/x/core/x-intake-answer.ts`, `stored`). The only SQL that looks into a context searches for the key `id` beside a `digest` (`src/core/ai-tasks/ai-task-state.ts:31`).
+- Needs a step first: none; the schema is not strict, so a task that is waiting during the update still parses
+
+### Y24-8 `status` in the refusals of the X API settings routes
+- Kind: removal
+- What / which older thing it serves: The HTTP status of X, sent with every refused save and Verify of the X token. Nothing in the web app reads it.
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), `:182-184` (`refusedXApi`, second parameter); `src/features/x/core/x-api-token.ts:208`, `:210`
+- Proof: The routes are for the owner only and the web app is their one client; `web/src/settings/use-x-token-form.ts` and `web/src/base/x-api-text.ts` choose the text by `reason` alone, and a search for `status` in the X settings code finds only HTTP response checks. This differs from GitHub, where `refusalText` reads `status` (`web/src/settings/github-text.ts:63`, `:76`), so that one stays. Inside the server the status of an X answer is still needed for the usage log (`src/features/x/core/x-api-usage.ts:62`), so keep it in the answer type in `x-api-answer.ts:41` and drop it only from the contract.
+- Needs a step first: none
+
+### Y24-9 Second check for a missing library name in the lease of the X check
+- Kind: removal
+- What / which older thing it serves: The lease is not given, and the work is skipped without a word, when `database_identity` has no row.
+- Places: `src/features/x/core/x-check-lease.ts:60` (`and exists (select 1 from ${databaseIdentity})`), `:68` (`library === undefined ? null`), the import at `:12`
+- Proof: The migration inserts the one row (`migrations/0000_library.sql:1616`), a CHECK allows only id 1, no code deletes it, and Restore only updates it (`libraryRenamed`, `src/core/library-hold/library-identity.ts:54-56`). Every other reader treats its absence as a broken database and throws (`UninitializedDatabase` in `owner.ts:102`, `restore-state.ts:110`, `x-check-manual.ts:38`; `libraryName` in `library-identity.ts:42`). Use `libraryName` here too. The checks against a replaced library (`showsLibrary`) stay.
+- Needs a step first: none
+
+### Y24-10 Daily copy: guard against a build that is older than the database
+- Kind: removal
+- What / which older thing it serves: The minutes in which the old build still runs after the new one has migrated the database.
+- Places: `test/daily-copy-races.test.ts:205-218`; `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48` (only this half of the condition)
+- Proof: With one build, the newest applied migration is always the newest one of the build, because both targets migrate before they serve. The test itself has to insert `9999_next.sql` to reach the guard. In the overlap, the old build could mark a copy as `good` that the new build cannot restore. The other half of `copy-upload.ts:48` (the run is still `ready` and `open`) stays, because a Restore or a removed X post ends a run during an upload.
+- Needs a step first: none; on an update, stop the old Instance first, and on Cloudflare let the new build make a fresh copy before relying on one from the overlap
+
+### Y24-11 Daily copy: `copy_layout` as the mark of the build that made a copy
+- Kind: removal, my choice
+- What / which older thing it serves: A hash of the newest migration, `EXPORT_FORMAT` and the exported columns. It makes each update start a new copy at once, and ends a copy that another build started.
+- Places: `test/daily-copy-races.test.ts:187-203` ("is not finished by another build"), also `:114` (sets the field only to make a copy due), `test/daily-copy.test.ts:97-99`; `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`), `:35`; `src/features/backup/core/daily-copy.ts:75`; `src/core/schema/export-tables.ts:44`; `docs/architecture/export-backup-and-restore.md:26`
+- Proof: Within one build the hash is a constant, so the comparison can differ only for another build, with one exception that must stay: the start of a Restore writes `''` (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112-117`), so that copies of the replaced library no longer count (`daily-copy-status.ts:44`, tests at `:131` and `:159`). A yes/no column does that job. The bucket half of `copyIsCurrent` (`inBucket`) stays too, for a changed bucket setting. What he loses: after an update with a migration, up to a day can pass before a copy exists that the new build can restore.
+- Needs a step first: none, if the new baseline replaces the column; otherwise carry `copy_layout = ''` over into the new column
+
+### Y24-12 Test that migration 0001 adds the copy to an existing database
+- Kind: removal
+- What / which older thing it serves: The step from a database of `0000_library.sql` with an Export and a queued job to `0001_daily_copy.sql`.
+- Places: `test/daily-copy-races.test.ts:221-259`, mainly `:232-247`; imports at `:2-4`
+- Proof: With one baseline there is no such step. Keep the second half on the baseline (`:248-258`): one live Export of each kind (`exports_one_live`) and `exports_copy_check` are current rules.
+- Needs a step first: the single baseline (roadmap item 1)
+
+### Y24-13 AI task executor `'caller'` in a test fixture
+- Kind: removal
+- What / which older thing it serves: A finished `digest` task run by `caller`, a form that earlier builds stored for a Digest sent by a caller.
+- Places: `test/x-withdraw-order.test.ts:54`
+- Proof: Today's executors are `grok-bot` and `cli` (`src/features/ai/core/ai-task-writes.ts:21-22`), and no file in `src` holds `'caller'` as an executor; a caller's Digest opens no AI task (`publishedByCaller`, `src/features/digest/core/digest-publish.ts`). Commits such as 85517be1 and b18827cf show the value in `src` earlier. Use `grok-bot` in the fixture; the row itself stays, because the test needs a task that holds words of the post.
+- Needs a step first: none
+
+### Y24-14 `sequence` and `lease` among the varying columns of a test
+- Kind: removal
+- What / which older thing it serves: The pattern skips columns named `sequence`, `*_sequence` or `lease`, which no table has any more. `migrations/0000_library.sql:502`, `:509` still create `sequence` columns that later migrations drop.
+- Places: `test/x-withdraw-order.test.ts:30` (`VARIES`)
+- Proof: I matched the pattern against all columns of today's schema (`migrations/meta/0008_snapshot.json`). `*_at`, `at`, `claim_expires`, `until`, `callback_hash`, `deadline`, `sealed_key` and `sealed_token` match; no column matches `sequence` or `lease`.
+- Needs a step first: none
+
+### Y24-15 Wrangler settings in the Worker size check
+- Kind: removal
+- What / which older thing it serves: `WRANGLER_HIDE_BANNER`, `WRANGLER_SEND_ERROR_REPORTS` and `WRANGLER_SEND_METRICS` were for `wrangler deploy --dry-run`. Commit 13e91943 (#1211) replaced that command by `cf` and left them.
+- Places: `tools/check-worker-build.ts:22`, `:24`, `:25`
+- Proof: Wrangler is no dependency any more (`pnpm-lock.yaml` has no `wrangler`). In the installed packages no script holds the first two names, and `cf` 1.4.0 reads `WRANGLER_SEND_METRICS` only when `CF_SEND_TELEMETRY` is not set, which line 23 sets. `CF_SEND_TELEMETRY` and `CLOUDFLARE_CF_FETCH_ENABLED` (read by miniflare) stay.
+- Needs a step first: none
+
+### Y24-16 Units `B`, `MiB` and `GiB` in the Worker size check
+- Kind: removal
+- What / which older thing it serves: Nothing known; a dead branch for other forms of the "Total Upload" line.
+- Places: `tools/check-worker-build.ts:6-7`, `:10-13` (`UNITS_PER_MIB`, `TOTAL_UPLOAD`)
+- Proof: The pinned `cf` 1.4.0 prints the line in one form only: `` `${(e/1024).toFixed(2)} KiB / gzip: … KiB` `` after `Total Upload: `. A pattern for `KiB` alone is enough, and a changed line still fails the check through "built no bundle with a Total Upload line" (`:33-35`).
+- Needs a step first: none
+
+### Y24-17 Defaults for `private` and `topics` in GitHub's answer
+- Kind: unsure
+- What / which older thing it serves: `private` and `topics` may be missing in the answer for a repository. Both are there since the first GitHub slices (9a49daae, 5df10b8a).
+- Places: `src/features/github/core/github-fetch.ts:31` (`topics … .default([])`), `:33` (`private … .default(false)`); `test/github-answers.test.ts:39-50` leaves `private` out of its public repository
+- Proof: The code calls only `api.github.com` with API version 2022-11-28. As far as I know that answer always carries both fields, and then only the test fixture uses the default of `private`. I could not check this: the sandbox refused `raw.githubusercontent.com`, where GitHub publishes its schema, and GitHub is an outside service, so the defaults can be plain tolerance.
+- Needs a step first: compare with GitHub's published schema
+
+## Looked old but stays
+- `src/features/x/core/x-check-lease.ts:54` ends leases older than 16 minutes: a crashed check of today leaves one.
+- `src/core/contract/x-api-contract.ts:96`, `:98` two lists of states: a row is `claimed` before X has a job, the page shows `never` and `running`.
+- `src/core/contract/x-api-contract.ts:102` slices `old` and `recent`: they mean the age of posts, after a whole check failed or timed out.
+- `src/core/contract/x-api-contract.ts:72` `previous` in the limits write: it guards against a second tab.
+- `src/core/contract/x-api-contract.ts:138`, `:148` `spentTodayMicros` and `today.micros`: two different sums, both shown.
+- `src/core/contract/supplied-page.ts:14` `unsupported-reddit`: the Extension never sends such a page, but an API caller can.
+- `src/core/contract/supplied-page.ts:21-22` optional `author` and `published`: many pages have none.
+- `src/features/item/core/item-publish.ts:90-106` the second read of the stored content: a retry after the Item changed during the fetch.
+- `src/features/backup/core/export-pages.ts:265` the zeros for a missing count row: only for the type, `count` always gives a row.
+- `src/features/backup/core/export-pages.ts` the optional fields `open_work` and `pending_page`: present only for an Item with unfinished work.
+- `src/features/github/core/github-fetch.ts:159-160` the second README request: for a repository that was renamed on GitHub.
+- `web/src/settings/use-restore.ts:273` `useUploadOfEarlierVisit`: an earlier visit to the page in the same tab.
+- `web/src/store/deletion.ts:51` three turns: for a lost answer.
+- `src/core/contract/setup-code.ts:29` status `short`: an owner can still set a code that is too short.
+- `smoke/x-live-flow.ts:117` `uninitialized`: when the X test runs without the test before it.
+- `.claude/skills/layout-check/SKILL.md:51` "build the old code too": a comparison of two checkouts, no support for an old build.
+- `README.md:5` "v1 is not released": true until roadmap item 5.
+- `.codex/config.toml:2` the `IMPECCABLE_` settings: they belong to an outside plugin that is not in this repository, so I could not check which names it still reads.
+
+## Files
+- read: `~/.cache/threadsift-compat/src/README.md`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/supplied-page.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/digest/core/digest-writes.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/x-api-contract.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/x/core/x-check-lease.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/item/core/item-publish.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/backup/core/export-pages.ts`
+- read: `~/.cache/threadsift-compat/src/test/bot-script-world.ts`
+- read: `~/.cache/threadsift-compat/src/test/library.test.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/github/core/github-fetch.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/backup/core/restore-highlights.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/kit/use-file-picker.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/kit/use-arrival-focus.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/setup-code.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/catalog/core/digest-placed.ts`
+- read: `~/.cache/threadsift-compat/src/.codex/config.toml`
+- read: `~/.cache/threadsift-compat/src/extension/lib/newest-request.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/store/deletion.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/use-restore.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/base/version-message.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/github/http/github-routes.ts`
+- read: `~/.cache/threadsift-compat/src/tools/check-worker-build.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/reader/use-focus-moved.ts`
+- read: `~/.cache/threadsift-compat/src/smoke/x-live-flow.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/paste/use-card-actions.ts`
+- read: `~/.cache/threadsift-compat/src/test/x-withdraw-order.test.ts`
+- read: `~/.cache/threadsift-compat/src/.claude/skills/layout-check/SKILL.md`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/x-intake-contract.ts`
+- read: `~/.cache/threadsift-compat/src/test/daily-copy-races.test.ts`
+- read: `~/.cache/threadsift-compat/src/extension/entrypoints/popup/index.html`

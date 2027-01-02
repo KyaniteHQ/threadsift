@@ -1,0 +1,28 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T16, hunt round 9
+
+Checked against the code at d87f10a4 by reading the code and the known entries. Nothing was run.
+
+## Covered
+- H12-35 -> T16-1 (the AI task), T24-1 (the X check, with `test/x-verifications.test.ts:96-112`), T24-3 (the test thread without `images`), R4-T24-1 (`revision` in the same places). Its open question, whether a current case exists, is settled in T16-1 and T24-1: none, and a damaged row is still refused because the parse throws.
+- Q10-14 -> T16-1, and T16-4 for the test. `unsupported` in `src/features/ai/core/bot-answer.ts:46` stays, as both the find and T16-1 say.
+- Q14-17 -> T16-1, and T29-8 for `src/features/ai/core/bot-verify-wait.ts:102`. Its places outside these entries do not change:
+  - `bot-verify-wait.ts:93-94` (`refusalOf`) stays, as T29-8 says. Replacing the bot's key during a Verify stores the refusal `abandoned` (`src/core/ai-tasks/ai-task-lifecycle.ts:47,143-151`), which `BotRefusalSchema` does not hold, so the fallback `unreachable` is reached today.
+  - The `?? ""` after `task.context` (`bot-step.ts:32,153`, `bot-answer.ts:54`, `bot-task-apply.ts:15`, `ai-task-read.ts:32`) is needed only by the type of the nullable column. T16-1 leaves the signatures `(context: string)` as they are, so these lines stay right. The one in `bot-task-send.ts:58` goes with T16-1b.
+- Q2-14 -> T16-1, T16-1b, T16-2. Both open questions are settled:
+  - A task that ends between the guard and the read does no harm: the context comes from the row that was loaded before the guard (`ai-task-read.ts:28-32`, `bot-step.ts:146-153`), and a row that was already ended when loaded is answered as closed or started anew.
+  - That an answer schema accepts its own output again was run for T16-2.
+  - `bot-task-kind.ts:78` is only the head of `botOnlyFace`. The lines that change there are `:89-93`, which T16-1 names.
+- U3-6 -> T16-1, T16-1b. `bot-answer.ts:54` does not change, as under Q14-17.
+- Y02-12 -> T16-1. Its open question, whether a value can pass the type and fail the schema, is settled there: each writer was compared with its schema.
+- Y09-5 -> T16-1, T16-1b, T16-2. Its two doubts, the damaged row and the second parse, are settled there.
+- Y12-2 -> T16-9 (stays). The path that the finder read but did not run is the one in T16-9 and its changes in `v2/T16.md` and `v3/T16.md`: a read gave up, the Grok Bot was chosen, and a later read ends without text. T16-9 ran it for four endings of that read, and the sweep opened the Digest each time. Its variant, a plain failure that clears `reason` because the Item holds content, is in CHANGE T16-9 of `v3/T16.md`. `test/digest-state.test.ts:29` (`SWEEP`) stays with the test at `:79-95`.
+- Y16-5 -> R2-T16-3 (stays, tidying only). The new place `src/features/ai/core/ai-kind-types.ts:80-84` is the type for the same step. Moving `apply` to `ResultFace` does not remove it: `botStep` takes a `KindFace` for every kind and its `switch` must answer `"apply"` (`src/features/ai/core/bot-step.ts:158-174`), so a kind without the function needs another branch that is just as unreachable.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,171 @@
+### V21-1 Fixed bot output names in the write test
+- Kind: removal
+- The test still describes search.json and topics.json as names the script writes.
+- Places: test/bot-script-events.test.ts:237,250-251
+- Proof: Commit 8994525d replaced tmp/$command.json. Current outputs include the mark at bot/scripts/threadsift.sh:594,598. Both literals now exercise only the missing suffix already covered by x.json at line 249. Drop the obsolete claim and examples. Keep the general bad-name refusal at bot/scripts/threadsift.sh:15,297.
+- Needs a step first: none
+
+### V21-2 Second source for the restored job ceiling
+- Kind: removal
+- Drop EMBEDDED_JOB_ID from the maximum. Keep mappedJobId and the update that prevents job number reuse.
+- Places: src/features/backup/core/restore-sequences.ts:9,47-50
+- Proof: The direct filename scan predates isolated Restore objects (47cd2d3c). Since d912940c there is only the object path. The files phase walks the same NAMED_FILES, publishes mappings and clears missing references before advancing (src/features/backup/core/restore-files.ts:27,79-99, src/features/item/core/item-rows.ts:30-42). Every surviving key has its first hyphen after the numeric owner directory, so mappedJobId extracts the same number and also covers absent and retry mappings (src/core/stored-files/item-file-objects.ts:113-115,139,207). Keep test/restore-limits.test.ts:36.
+- Needs a step first: Finish or cancel any pre-object Restore and verify every surviving restored reference has its mapping before switching builds.
+
+### V21-3 Inserting a missing jobs sequence during Restore
+- Kind: removal
+- Only the jobs call to raised has a dead insert and a positive-ceiling condition. Other tables still need the insert.
+- Places: src/features/backup/core/restore-sequences.ts:17,23-35,50
+- Proof: Finish runs through a Restore job (src/features/backup/core/restore-job.ts:115,144 and src/features/backup/core/restore-phase.ts:47-48). Opening that job already inserted into an AUTOINCREMENT table (src/core/jobs/job-rows.ts:141,173 and migrations/0006_tidy.sql:9-10). Restore never clears sqlite_sequence. The jobs row therefore exists before finish. Keep the max update even for a fresh Instance.
+- Needs a step first: none
+
+### V21-4 Null image key after an equality join
+- Kind: removal
+- loggedImages silently skips a null key.
+- Places: src/features/backup/core/export-change-files.ts:36-49
+- Proof: The selected key is the very media.fileKey compared with SQL = in the inner join. NULL cannot satisfy that join, even with a null JSON value. Grouping by that key cannot add a null group. Keep nullable keys elsewhere for failed media.
+- Needs a step first: none
+
+### V21-5 Second call-budget check for notes
+- Kind: removal
+- Only the callsLeft test inside hasRoom is unreachable as a reason to pause here.
+- Places: src/features/backup/core/export-change-files.ts:91-96
+- Proof: Passing limit >= 1 already requires at least 2 + ITEM_CALLS calls, currently four (src/features/backup/core/export-items.ts:21). Nothing spends calls before hasRoom tests for two at src/features/backup/core/export-change-slice.ts:61-62. Keep the byte limit and the other stages' checks.
+- Needs a step first: none
+
+### V21-6 Unread X user ID inside the map value
+- Kind: removal
+- usersOf copies the map key into every merged profile.
+- Places: src/features/x/core/x-api-map.ts:28-32,42-47
+- Proof: Known.users exposes only username, name and profile_image_url. The merge and readers at lines 47-53,92-101 use only those fields. Keep user.id as the key and post.author_id for authorship at lines 178,204.
+- Needs a step first: none
+
+### V21-7 Post IDs returned for edit-only lookups
+- Kind: removal
+- repliesOf, passagesOf and leftOutOf return each matching post ID to an edit caller that consumes only Item IDs.
+- Places: src/features/x/core/x-check-locate.ts:82,93-98,113,119-124,128,148-153
+- Proof: The only edit consumer builds sets of Item IDs at src/features/x/core/x-check-apply.ts:53-70. Preserve ID filtering and the two-column projections for goneParts at src/features/x/core/x-check-locate.ts:134-145. Deletion groups by Item and needs the actual IDs at src/features/x/core/x-check-apply.ts:33,90-93.
+- Needs a step first: none
+
+### V21-8 Missing interface entries
+- Kind: removal
+- ownAddresses substitutes an empty list for an undefined interface value.
+- Places: src/targets/node/network.ts:33-36
+- Proof: [Node 26 networkInterfaces](https://nodejs.org/api/os.html#osnetworkinterfaces) returns arrays for the object's own interface entries. Object.values never looks up an absent name. No interfaces gives zero iterations. Keep the error path when enumeration itself fails at lines 48-55.
+- Needs a step first: none
+
+### V21-9 Array response header path
+- Kind: removal
+- firstHeader flattens arrays that the transport never requests.
+- Places: src/targets/node/network.ts:75-77,123
+- Proof: src/targets/shared/network-transport.ts:34,47 passes the response to src/core/kernel/network.ts:10-15,39-41. Those five names exclude set-cookie, the only array in [Node response headers](https://nodejs.org/api/http.html#messageheaders). Preserve null for absent headers.
+- Needs a step first: none
+
+### V21-10 Synthetic HTTP status zero
+- Kind: removal
+- exchange substitutes zero for a missing statusCode.
+- Places: src/targets/node/network.ts:111,122
+- Proof: The [Node client response](https://nodejs.org/api/http.html#messagestatuscode) has a numeric status. IncomingMessage also types incoming requests, but neither sender at line 99 supplies a server request here. Transport errors reject at lines 129-131.
+- Needs a step first: none
+
+### V21-11 Fallbacks for missing OpenAPI parameter properties and handlers
+- Kind: removal
+- The empty properties object and empty handler list describe shapes absent from current route registration.
+- Places: src/http/derived-refusals.ts:38,123
+- Proof: The parameter objects are nonempty Zod objects (src/http/route-input.ts:29-33, src/features/backup/http/restore-routes.ts:48, src/features/item/http/file-routes.ts:13, src/features/paste/http/import-route.ts:20). Registration through app.openapi installs each route before derivation at src/http/app.ts:34-36. src/http/policy-check.ts:29-40 groups those same methods and paths. Fail on missing metadata instead of silently omitting refusal descriptions. Keep the plain-string case for file routes.
+- Needs a step first: none
+
+### V21-12 Unused bot test environment override
+- Kind: removal
+- ScriptWorld.opened accepts a third environment argument.
+- Places: test/bot-script-world.ts:104-111
+- Proof: Every caller at test/bot-script-tasks.test.ts:40-42,47,64,83,167 passes just task and kind. Call this.env() directly. Keep ScriptWorld.env overrides for the separate listener at test/bot-task-orders.ts:88.
+- Needs a step first: none
+
+### V21-13 Empty multipart fixture fallback
+- Kind: removal
+- madeInParts invents an empty first part for a zero-part input.
+- Places: test/bot-script-run.ts:141-151
+- Proof: made always wraps one value. The only other call at test/bot-script-tasks.test.ts:160-164 provides three slices. A nonempty tuple still permits an empty string or zero-byte slice.
+- Needs a step first: none
+
+### V21-14 Missing split points in a two-element array
+- Kind: removal
+- Both zero defaults after sorting are dead.
+- Places: test/bot-script-tasks.test.ts:154-158
+- Proof: Both indexOf calls return numbers even on mismatch. Adding one then sorting gives exactly two defined numbers. Retain the assertion because a failed search produces zero directly.
+- Needs a step first: none
+
+### V21-15 Unknown vertex in the bot command walk
+- Kind: removal
+- The empty vertex defaults and unseen-state exit inside towardsUntried cannot fire.
+- Places: test/bot-task-orders.ts:321-324
+- Proof: walked inserts its starting state before searching (lines 349-354). Each recorded destination is LOST, which traversal skips, or becomes the next inserted state before any new search (lines 327,358-361). A failed operation that throws stops the walk. Keep the fallback creating a vertex at line 350.
+- Needs a step first: none
+
+### V21-16 Resending a successfully answered task
+- Kind: unsure
+- The order test reopens the same task after its answer landed, including while a successful POST is returning.
+- Places: test/bot-task-orders.ts:149-155,204-209,274,289-313
+- Proof: The fixture clears answered_at and restores inputs via test/bot-task-fixtures.ts:127-137. Production renews only UNSENT, which requires UNANSWERED (src/core/ai-tasks/ai-task-lifecycle.ts:103-108, src/core/ai-tasks/ai-task-state.ts:22-26). A single Instance cannot produce that successful resend. It is unclear whether reuse of the bot folder against a different Instance with overlapping IDs needs this simulation. Keep ordinary unanswered takeover, duplicate delivery and stale credential protection (eb28253e).
+- Needs a step first: Establish whether the cross-Instance case is supported. Preserve coverage of a late closed response racing a new credential.
+
+### V21-17 Unread change count in the Export test helper
+- Kind: removal
+- exportChanging returns changes even though only its internal timing logic reads it.
+- Places: test/export-change-run.ts:62
+- Proof: Callers in test/export-changes.test.ts:65,120,140,150, test/export-refused-records.test.ts:98, test/exported-tables.test.ts:93 and test/highlight-note.test.ts:240 use status, id or tails directly or through readyEntries at line 70. Keep the internal counter at lines 34,43,48.
+- Needs a step first: none
+
+### V21-18 Refreshing job zero
+- Kind: removal
+- The fixture falls back to running job 0.
+- Places: test/refresh-fixtures.ts:12-26
+- Proof: The synchronous insert precedes an ungrouped max query on the same Item and kind. That aggregate returns one row even on empty input, in which case the null maximum would already fail JobId at line 8. test/instance-database.ts:168-176 parses the rows before returning them.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/backup/core/restore-parts.ts:42-51,67,72 keeps active writes and resumable paused uploads through the current retention window (src/features/backup/core/restore-lifecycle.ts:82,156).
+- src/features/backup/core/restore-sequences.ts:39-44 filters untrusted manifest keys and caps counters. An exported table may have lost its last row and still need a sequence on an empty target.
+- src/features/backup/core/export-change-files.ts:52-62 links to base or earlier passes of this same Export. The read at line 153 rechecks a file a concurrent change could remove.
+- src/features/x/core/x-api-map.ts:38,111,193,249-259 handles the first planning pass with no root and optional X fields. Quote lookups can lack data even when the root was accepted (src/features/x/core/x-api-steps.ts:68-93).
+- src/features/x/core/x-check-batch.ts:19-27,43,55 recovers a remote job after a lost response and avoids uploading to one already underway. src/features/x/core/x-check.ts:23-31 handles both live triggers.
+- src/features/x/core/x-check-refresh.ts:59-61 targets a Digest from an earlier Item generation after a new fetch omitted a post (src/features/x/core/x-check-apply.ts:69,171).
+- src/features/x/core/x-intake-answer.ts:66 preserves a Digest supplied with a link when the bot omits one (src/features/paste/core/save-link.ts:79-82, src/features/item/core/pasted-item.ts:103). Lines 40,58,100 refuse unusable callbacks.
+- src/http/derived-refusals.ts:66-73 omits an incorrect 400 for callback IDs rejected by credential checks. Internal routes are checked too (test/declared-answers.ts:47).
+- src/targets/node/network.ts:67-71 supports both DNS callback forms. src/targets/shared/network-transport.ts:37 guards Worker POSTs while the Node check also considers local interfaces.
+- test/bot-script-events.test.ts:114-160 uses synthetic version numbers to test checksum integrity and downgrade refusal. test/bot-script-tasks.test.ts:66 and test/bot-task-orders.ts:44 cover the internal routing of task-answer (bot/scripts/threadsift.sh:456,555).
+- test/bot-script-contract.test.ts:235-249 exercises current task and temporary-file expiry, with mark exempt.
+- test/export-cleanup.test.ts:88,131 covers interrupted removals and X withdrawal. test/export-lifecycle.test.ts:86,120 covers same-build tabs and corrupt progress (d912940c).
+- test/restore-deletion.test.ts:18-27 ensures withdrawal reaches unpublished retries and direct copies. test/fetch-replaced-files.test.ts:32 covers normal fetch replacement.
+- test/owner-key-lost-answer.test.ts:62-74 recovers from a lost activation response within one build.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-files.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-parts.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-sequences.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-map.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-batch.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-locate.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-refresh.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-answer.ts — read
+- ~/.cache/threadsift-compat/src/src/http/derived-refusals.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/network.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/shared/network-transport.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/worker/network.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-script-contract.test.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-script-events.test.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-script-run.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-script-tasks.test.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-script-world.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-task-http.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-task-orders.ts — read
+- ~/.cache/threadsift-compat/src/test/export-change-run.ts — read
+- ~/.cache/threadsift-compat/src/test/export-cleanup.test.ts — read
+- ~/.cache/threadsift-compat/src/test/export-lifecycle.test.ts — read
+- ~/.cache/threadsift-compat/src/test/fetch-replaced-files.test.ts — read
+- ~/.cache/threadsift-compat/src/test/owner-key-lost-answer.test.ts — read
+- ~/.cache/threadsift-compat/src/test/reading-targets.ts — read
+- ~/.cache/threadsift-compat/src/test/refresh-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-deletion.test.ts — read

@@ -1,0 +1,321 @@
+<!-- nearest known entries: T01-3, T02-5, T15-2 -->
+### P01-2 Tables that are created and then dropped
+- Kind: removal
+- What: `0000` creates the storage of removed features: Topic pages, Proposals, Pins, the Log, the vault mirror, the Reddit account, OpenRouter connect and the catalog version. `0002` and `0006` drop it.
+- Places: `migrations/0000_library.sql:115` `catalog_version`, `:158` `disagreement_pins`, `:265` `proposals` with `tag_merge_proposals`, `topic_merge_proposals`, `highlight_lost_proposals`, `overview_gap_proposals` and `items_disagree_proposals`, `:431` `log_entries`, `:459` `log_start`, `:487` `merge_runs`, `:498` `mirror_files`, `:508` `mirror_notes`, `:536` `openrouter_connect_transactions`, `:585` `pins`, `:603` `reddit_account`, `:622` `reddit_settings`, `:775` `topic_checks`, `:799` `topic_pages`, `:808` `vault_settings`, with their indexes and triggers. Seed rows: `catalog_version` (`:1614`) and `log_start` (`:1618`). Drops: `migrations/0002_one_digest.sql:109-145`, `migrations/0006_tidy.sql:80`.
+- Proof: None of these tables exists after the last migration, and `src/core/schema` defines none of them.
+- Needs a step first: with P01-1.
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### P01-6 `items.reading_progress`, always null
+- Kind: removal
+- What: The column held the reading position, a feature that 0bc2eac0 (#1440) and 71e9f1fc (#1441) removed. It stayed only because D1 cannot drop a column that a table CHECK names, and a rebuild of `items` would run its cascades.
+- Places: `migrations/0000_library.sql:48` (column and `items_reading_progress_check`), `:55` (`items_read_at_end_check`); `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67`; `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `test/restore-row-rules.test.ts:28-29`; `tools/checks/writes/derived-rows.ts:320`; `docs/architecture/database-and-search.md:38`.
+- Proof: No code in `src` or `web` reads or writes it. `test/restore-row-rules.test.ts:28` says "no code writes the column and no Export holds it". Both CHECKs hold for null. `opened` stays.
+- Needs a step first: with P01-1. A kept database still has the column, so it needs a rebuild of `items` with its cascades held off, or a new database that the library is brought into.
+
+<!-- nearest known entries: T01-3, T09-1, T23-6 -->
+### P01-11 Seeded counters in `sqlite_sequence`
+- Kind: removal
+- What: The first squash wrote zero counters so that its result equalled the old chain object by object. Five of the nine names belong to tables that no longer exist.
+- Places: `migrations/0000_library.sql:1620-1629`; the clean-up in `migrations/0002_one_digest.sql:147`.
+- Proof: SQLite creates a counter at the first insert. Restore inserts a missing one itself (`raised` in `src/features/backup/core/restore-sequences.ts:17-38`), and Export reads only the ones that exist (`src/features/backup/core/export-format.ts:179`). The remaining four are `agent_tokens`, `digests`, `media` and `supplied_digests`.
+- Needs a step first: with P01-1.
+
+<!-- nearest known entries: T01-3, T01-5, T04-5 -->
+### P01-12 Tests of the conversions
+- Kind: removal
+- What: They build a library of an earlier schema, apply the later files and compare the rows.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, and `test/migration-fixtures.ts`, which only those four import.
+- Proof: They exercise only P01-3 to P01-5. `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts` start from an empty database and stay.
+- Needs a step first: with P01-1.
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### P02-1 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The stored scroll position of an earlier reading feature. Commit 71e9f1fc says it stays only because D1 cannot drop a column that a table CHECK names.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (READING_PROGRESS_MIN, READING_PROGRESS_MAX, `readingProgressColumn`, checks `items_reading_progress_check` and `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (left out of the Export); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql`, `migrations/0002_one_digest.sql:210,212`
+- Proof: No code reads or writes the column; the remaining mentions only exclude it or explain it. Migration 0002 set every value to NULL after it moved the meaning into `read_to_end`, which is the current feature and stays.
+- Needs a step first: his database must be moved onto the new single baseline (P02-15), because D1 cannot drop the column in place.
+
+<!-- nearest known entries: T01-5, T02-4, T02-5 -->
+### P02-11 Column defaults that only an ALTER TABLE needed
+- Kind: removal
+- What / which older thing it serves: Rows that existed before migration 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:36-38` (`from_comments` default `'[]'`); `src/core/schema/ai-settings-tables.ts:55` (`language` default)
+- Proof: `src/core/digest-state/digest-stored.ts:145` always gives `from_comments`, and Restore requires it. `ai_settings_revision` holds one row that the migration inserts, and the app only updates it. `highlights.note_revision` looks the same but its default is used, because `src/features/item/core/highlight-save.ts:51` leaves it out.
+- Needs a step first: comes with the new baseline, whose insert of the one `ai_settings_revision` row must then name the language `en`.
+
+<!-- nearest known entries: T01-6, T02-7, T09-2 -->
+### P02-12 Checks written inside custom column types
+- Kind: removal
+- What / which older thing it serves: Migrations that added a checked column to an existing table, which SQLite allows only with the check inside the column.
+- Places: `src/core/schema/digest-tables.ts:17-25`; `src/core/schema/export-tables.ts:20-23` (copyStateColumn); `src/core/schema/item-tables.ts:22-33`; `src/core/schema/job-tables.ts:30-33`; `src/core/schema/ai-settings-tables.ts:46-48` (languageColumn)
+- Proof: In one baseline each can be an ordinary column with a `check(...)` beside the others. The rules themselves stay. In `digest-tables.ts` the JSON conversion of the column also stays.
+- Needs a step first: comes with the new baseline (P02-15)
+
+<!-- nearest known entries: T01-3, T04-5, T08-10 -->
+### P02-15 The chain of nine migrations
+- Kind: removal
+- What / which older thing it serves: Databases made by earlier schemas, including the statements that convert, delete and rebuild old rows.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql` with `migrations/meta/`; `test/one-digest-migration.test.ts`; the rules under "Migrations" in `docs/architecture/database-and-search.md`
+- Proof: A new Instance needs only the final schema, which one baseline can create. The seed rows of `ai_settings_revision`, `database_identity` and the search tables, the triggers and the migration runner stay. Later schema changes still use the runner.
+- Needs a step first: his own Instance must have run all nine migrations and then be moved onto the baseline. An Export made before that cannot be restored after it.
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### P05-4 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading position of 6 to 30 December. Commit 0bc2eac0 removed the feature and left the column, always null, because a rebuild of `items` is dangerous in a migration.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN/MAX`), `:30-33` (`readingProgressColumn`, `items_reading_progress_check`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (first entry of `READING_COLUMNS`; `opened` stays); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30`; the sentence "So `items.reading_progress` stays" in `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`.
+- Proof: a search for `readingProgress` and `reading_progress` in `src`, `web`, `extension` and `bot` finds only these places; nothing reads or writes a value. With a new baseline the column and both CHECKs simply do not exist.
+- Needs a step first: the new baseline (roadmap item 1) with the one-time conversion of his databases. The rebuild of `items` must run with foreign keys off, or its cascades delete the library.
+
+<!-- nearest known entries: T01-5, T02-4, T11-1 -->
+### P05-9 DEFAULT of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `DEFAULT '[]'` was needed by `ALTER TABLE digests ADD from_comments` for the Digests that existed then (`migrations/0002_one_digest.sql:206`).
+- Places: `src/core/schema/digest-tables.ts:38`; `test/digest-state.test.ts:49-55` and `test/guarded-delete-writes.test.ts:73` insert without the column and must name it.
+- Proof: the only insert in `src` is `digestReplaced` (`digest-stored.ts:145`), fed by `digest-publish.ts:78-85` with `...lines` of `fittedDigest`, which always holds `fromComments`. Restore writes every column. The repository's own rule says "Give a column a DEFAULT only when an insert leaves it out" (`database-and-search.md`, Migrations).
+- Needs a step first: the new baseline.
+
+<!-- nearest known entries: T01-1, T01-2, T05-3 -->
+### P08-10 Guide and doc text for old zips and the previous release
+- Kind: removal
+- What / which older thing it serves: Explains how to bring back a zip from before a migration, and how migrations behave beside an older build.
+- Places: `docs/guides/self-hosting.md:167` (from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker"); `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it ..."), `:38` (guard insert in migrations); `docs/architecture/database-and-search.md:44` (section "Deploying beside the previous release") and the Migrations section from `:32`, as far as it describes the chain 0001 to 0008.
+- Proof: The text describes other builds only. The sentence in the guide that a zip needs a build with the same database stays true. The Migrations rules become history once a new baseline replaces the chain, and they stay needed for as long as he wants future migrations on a filled database.
+- Needs a step first: he restores or throws away the zips from before the current migration. The migration guards go only with the new baseline.
+
+<!-- nearest known entries: T01-5, T02-4, T13-2 -->
+### P11-8 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The default filled the rows that existed when migration 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`
+- Proof: The one insert, `digestReplaced` (`digest-stored.ts`), always gets `fromComments` from `digestStored` (`digest-publish.ts:79-86`, type `Omit<typeof digests.$inferSelect, "id">`), and Restore writes the listed column (`backup-tables.ts:90`, `restore-digest-cells.ts:28`). SQLite asks for a default only when `ADD COLUMN ... NOT NULL` meets old rows. d912940c removed 26 such defaults because "the default only hid a write that forgot one".
+- Needs a step first: none beyond the new single baseline (roadmap item 1), which needs the owner's yes.
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### P12-7 Empty column `items.reading_progress` (met outside the share)
+- Kind: removal
+- What / which older thing it serves: the Reading progress in percent of earlier builds. `migrations/0002_one_digest.sql:212` empties it, and the column was kept only because D1 cannot drop a column with its own CHECK and `items` must not be rebuilt.
+- Places: `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; the sentence in `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48`, `:55`.
+- Proof: no code in `src`, `web`, `extension` or `bot` reads or writes it; the hits above are its declaration, its exclusion from the Export and its exclusion from the revision trigger. The doc itself says it is "always null". A new baseline can leave it out. `opened` stays in `READING_COLUMNS`.
+- Needs a step first: the one-time move of the owner's databases to the new baseline has to leave the column out without running the cascades of `items`.
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### P23-6 `items.reading_progress` and the rule "Never rebuild `items`"
+- Kind: removal
+- What / which older thing it serves: the column held Reading progress, a removed feature. The doc says it "stays, always null, because a table CHECK names it".
+- Places: `docs/architecture/database-and-search.md:38`, `src/core/schema/item-tables.ts:30` (`readingProgressColumn`), `:54`, `:65` (`items_read_at_end_check`), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `migrations/0000_library.sql:48`, `:55`
+- Proof: no code writes or reads the column (`git grep readingProgress` gives only the schema and the check tool), an Export leaves it out, and `0002_one_digest.sql:212` sets it to null. With null, both CHECKs are always true. It remains only because a rebuild of `items` is risky on a filled database; a new baseline creates the table without it.
+- Needs a step first: the move of the owner's databases to the new baseline has to create `items` without the column and keep every row, id and child row.
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### P24-12 `items.reading_progress` in the stored-state check
+- Kind: removal
+- What / which older thing it serves: the list keeps a judgement for a column that nothing writes or reads. The column stays only because a migration of a filled database must not rebuild `items`.
+- Places: `tools/checks/writes/derived-rows.ts:320`. The chain: `src/core/schema/item-tables.ts:27-33`, `:54`, `:64-67`; `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `test/restore-row-rules.test.ts:28`; `docs/architecture/database-and-search.md:38`
+- Proof: `readingProgress` occurs in no query of `src` or `web`. The doc says it is "always null", and the test says "no code writes the column and no Export holds it". Column and list entry go together: with the entry alone removed, `check-stored-state.ts` fails (tried in a copy).
+- Needs a step first: one baseline (roadmap item 1), into which he converts his data
+
+<!-- nearest known entries: T01-6, T02-7, T01-4 -->
+### P29-3 CHECKs hidden inside custom column types
+- Kind: removal
+- What / which older thing it serves: Several columns carry their CHECK as text inside a `customType` data type instead of an ordinary table `check()`. That form exists so that a migration can add the column to a filled table with `ADD COLUMN`, without a rebuild.
+- Places: `src/core/schema/item-tables.ts:23-34` (`digestMarkerColumn`, `readingProgressColumn`), `src/core/schema/digest-tables.ts:17-25` (`fromCommentsColumn`), `src/core/schema/job-tables.ts:32-35` (`attemptSuppliedColumn`), `src/core/schema/export-tables.ts:18-25` (`copyStateColumn`), `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`)
+- Proof: Commit cb111184, the first of them, says "Add the CHECK on the column to keep Drizzle Kit from rebuilding the Items table" and "The inline column constraint keeps the generated migration additive"; 0511eadb and c689b7f8 cite the same reason. In one new baseline each table is created whole, so an ordinary `check()` as beside them does the same. Keep the rules themselves, and for `from_comments` keep the JSON conversion (a plain `text` column with `mode: "json"` like `key_points`, or the custom type without the CHECK). The Zod parse in its `fromDriver` is a separate matter.
+- Needs a step first: do it together with the new baseline (roadmap item 1), because it changes the table definitions
+
+<!-- nearest known entries: T01-1, T01-3, T05-7 -->
+### P34-1 The migration chain 0001 to 0008 and the tests of its conversions
+- Kind: removal
+- What / which older thing it serves: Migrations 0001 to 0008 bring a database of an earlier build to today's schema, and four test files build such an older library and convert it.
+- Places: `migrations/0001_daily_copy.sql` … `migrations/0008_highlight_note.sql`, `migrations/meta/`; `test/tidy-migration.test.ts` (whole file, `NEXT = "0006"` at :16); `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts` (whole files); `test/migration-fixtures.ts` (whole file: `olderLibrary`, `converted`, `OPEN_RESTORES`, `FAILED_RESTORE`, `assertRefusedWhole`; only those four tests import it).
+- Proof: An empty database holds no rows to convert, so the guards against open Restores, the closing of running Exports, the deletes in `library_changes`, the scope rewrite of 0007 and the Reddit deletes of 0002 do nothing on it. One new baseline of today's schema gives the same tables. d912940c (#1400) did this once before. The runner (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`) and `test/d1-migrations.test.ts` stay, because later schema changes need them. The new baseline must also hold the first rows that the chain inserts.
+- Needs a step first: Bring every Instance to today's build. Then either start each one empty and restore a fresh Export, or rewrite its migration record to the new baseline. Otherwise the runner sees an unknown chain.
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### P34-10 The column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading position in percent, which 0bc2eac0 (#1440) replaced with "new or opened". The column is always null.
+- Places: `src/core/schema/item-tables.ts:19-20,30-32,54` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`, `readingProgressColumn`, `items_reading_progress_check`) and :65-66 (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `"opened"` stays); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`.
+- Proof: No code in `src` writes or reads it; migration 0002 (:210-212) sets it to null everywhere. The doc says it stays only because a table CHECK names it and `items` must never be rebuilt. The second CHECK is always true while the column is null. A fresh baseline needs neither. The names in the revision triggers come from the table's columns, so generate them again.
+- Needs a step first: the new baseline of P34-1. An Export leaves the column out already.
+
+<!-- nearest known entries: T01-1, T01-2, T10-13 -->
+### Q1-1 Migration chain 0000 to 0008
+- Kind: removal
+- What / which older thing it serves: nine migrations that create tables, drop them again and convert the rows of older builds. A new Instance needs only the final schema, its triggers, the search tables and the seed rows of `ai_settings_revision` and `database_identity`.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/`; the tests that start from an older state: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, with `test/migration-fixtures.ts`, which only those four import; `roadmap.md` item 1; `docs/architecture/database-and-search.md:33` names `0008_highlight_note.sql` as the pattern to copy.
+- Proof: I ran all nine files on an empty database. Every `UPDATE`, `DELETE` and copy of rows in `0002`, `0004`, `0006`, `0007` and `0008` converts rows that only older builds wrote: Reddit text and comments, `summary`, old AI tasks and runs, reading progress, and the token scope `digest` renamed to `change`. `0000` still creates `proposals`, `pins`, `topic_pages`, `log_entries`, `vault_settings`, `mirror_notes`, `catalog_version` and others that `0002` or `0006` drops. The migration runner stays.
+- Needs a step first: every real Instance must have applied `0008`. Its migration records must be rewritten to the baseline, and its real schema must equal the baseline. Q1-2 to Q1-9 change the schema, so those Instances need that change once. Older Exports stop restoring, so make a fresh one and prove that it restores.
+
+<!-- nearest known entries: T01-3, T23-6, T03-4 -->
+### Q1-5 Seed rows in `sqlite_sequence`
+- Kind: removal
+- What / which older thing it serves: nine counters at 0 that the squash of older migration chains copied from its result. Five of them name tables that no longer exist.
+- Places: `migrations/0000_library.sql:1620-1629`; `migrations/0002_one_digest.sql:147` deletes the five.
+- Proof: the commit of the earlier squash (`c1269568`) calls them "sqlite_sequence rows that the chain leaves". SQLite makes the row at the first insert into an AUTOINCREMENT table. Tables such as `items`, `exports` and `tidyings` have no seed and work. The Export copies whichever counters exist (`export-format.ts`, `manifestFile`), and `raised` in `restore-sequences.ts` inserts a missing one. Two checks compare counters, in `tools/checks/migration-compare.ts`; both sides of it change together.
+- Needs a step first: none beyond Q1-1
+
+<!-- nearest known entries: T01-5, T02-4, T13-2 -->
+### Q1-6 DEFAULT `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: Digests stored before #1441 had no such lines, so `ADD COLUMN ... NOT NULL` needed a value for them.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`; tests that insert a Digest in SQL without the column, for example `test/digest-placed.test.ts:28`, `test/tidying.test.ts:133`, `test/tidy-opening.test.ts:33`, `test/x-posts.test.ts:350`, `test/topic-fixtures.ts:18`.
+- Proof: the only insert is `digestReplaced` (`digest-stored.ts:145`), called with `fromComments` always set by `digestStored` (`digest-publish.ts`, `...lines`). Restore writes the columns of the Export. The repository's own rule says to give a DEFAULT only when an insert leaves the column out. Afterwards NOT NULL refuses a row that forgot the value.
+- Needs a step first: part of the baseline (Q1-1)
+
+<!-- nearest known entries: T01-6, T02-7, T01-4 -->
+### Q1-8 CHECK rules hidden in column types
+- Kind: removal, my choice
+- What / which older thing it serves: a CHECK written inside the column type lets `ALTER TABLE ... ADD COLUMN` carry it, so an older table needs no rebuild. In a baseline an ordinary `check()` on the table does the same.
+- Places: `src/core/schema/item-tables.ts:22` `digestMarkerColumn` (and `:30`, which goes with Q1-2); `src/core/schema/export-tables.ts:20` `copyStateColumn`; `src/core/schema/digest-tables.ts:17` `fromCommentsColumn`; `src/core/schema/ai-settings-tables.ts:46` `languageColumn`; `src/core/schema/job-tables.ts:30` `attemptSuppliedColumn`.
+- Proof: `0001` and `0002` add `copy_state`, `language` and `from_comments` with exactly this form. That this was the reason for all five is my reading of the SQL; I found no commit that says so. The rules themselves are current and stay. `fromCommentsColumn` also converts JSON, and that part stays.
+- What he loses: nothing at run time. He gains one way to write a CHECK, and the next added column may need the old form again.
+- Needs a step first: part of the baseline (Q1-1)
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### Q10-3 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The position kept by the removed Reading progress. It is always null.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`, `readingProgressColumn`, `items_reading_progress_check`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (left out of an Export); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`, where `opened` stays); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30`; `docs/architecture/database-and-search.md:38`.
+- Proof: No code writes or reads a value. The doc line says it stays only because D1 cannot drop a column that a table CHECK names, and because `items` must not be rebuilt.
+- Needs a step first: on real databases the column goes only with a rebuild of `items`, or by loading the data into a new database made from the baseline. A plain `DROP COLUMN` is refused, and a rebuild runs every cascade that hangs on `items`.
+
+<!-- nearest known entries: T01-1, T01-2, T10-13 -->
+### Q12-1 The migration chain and the tests that build an older database
+- Kind: removal
+- What / which older thing it serves: `migrations/0001_daily_copy.sql` to `0008_highlight_note.sql` bring a database of an earlier build to today's form. Four test files and one fixture build such databases.
+- Places: `migrations/0001*.sql` to `0008*.sql` and their `migrations/meta`; `test/migration-fixtures.ts` (`olderLibrary`, `FAILED_RESTORE`), `test/change-scope-migration.test.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`; `test/daily-copy-races.test.ts:221` (applies 0000, adds an Export, then applies 0001); docs `docs/architecture/database-and-search.md:34,38`, `docs/architecture/export-backup-and-restore.md:38`; `roadmap.md` item 1
+- Proof: An empty database needs only the final tables, so one baseline file gives the same result. The runner stays, with `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts`. In `daily-copy-races.test.ts:221` the checks of `exports_one_live` and `exports_copy_check` test today's rules, so keep them on the baseline.
+- Needs a step first: bring every database to 0008, rewrite its migration records to the baseline, and prove that a fresh Export restores. Every Export and Daily copy made before that is refused as `other-release`.
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### Q12-2 Column `items.reading_progress` and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: The reading position of a removed feature. The column stayed, always null, because migration 0002 could not rebuild `items`.
+- Places: `src/core/schema/item-tables.ts:30-32,54,66` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`, `readingProgressColumn`, `items_reading_progress_check`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29` (`NOT_COMPARED`); `docs/architecture/database-and-search.md:38`
+- Proof: No code writes or reads the value, and no Export holds it. The test itself says "no code writes the column and no Export holds it". Keep `opened` in `READING_COLUMNS`.
+- Needs a step first: with the baseline of Q12-1. A database that already exists needs the column and its CHECKs taken out, without deleting Items through the cascades of `items`.
+
+<!-- nearest known entries: T01-4, T02-1, T03-3 -->
+### Q13-7 Rule that keeps `items.reading_progress` and the Reddit value in a CHECK
+- Kind: removal
+- What / which older thing it serves: a documented exemption for schema leftovers of the removed reading progress and the removed Reddit comments.
+- Places: `docs/architecture/database-and-search.md:38` (second sentence) and `:39`; `tools/checks/writes/derived-rows.ts:320` (`"readingProgress"` in `SOURCE_OF_NOTHING.items`). Code: `src/core/schema/item-tables.ts:30-32,54,66`; `src/core/schema/thread-tables.ts:63`; `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `test/restore-row-rules.test.ts:28`
+- Proof: no code writes the column and no Export holds it (the last two places say so). The only reason given is that `items` must not be rebuilt by a migration; a fresh baseline rebuilds nothing. In a copy of the tree I deleted line 320 alone: `check:stored-state` then failed and named the column, so the line must go in the same change as the column.
+- Needs a step first: the move to one baseline. An existing database keeps the column unless its library moves by Export and Restore into a new database.
+
+<!-- nearest known entries: T01-3, T10-1, T01-5 -->
+### Q5-6 The `sqlite_sequence` seed in the baseline
+- Kind: removal
+- What / which older thing it serves: Nine rows with `seq` 0. d912940c added them so that a new database matched an already migrated one object by object.
+- Places: `migrations/0000_library.sql:1620` to the end of the file.
+- Proof: SQLite creates such a row at the first insert, and `src/features/backup/core/restore-sequences.ts` inserts a missing one. Five of the nine tables no longer exist. In a copy without the statement, the test files `backup-tables`, `restore-run`, `restore-rows`, `exported-tables`, `restore-deletion`, `restore-file-cleanup`, `export-slices`, `made-picture` and `one-digest-migration` passed.
+- Needs a step first: none beyond Q5-5; leave it out when the new baseline is written.
+
+<!-- nearest known entries: T01-5, T02-4, T07-4 -->
+### Q5-7 The default of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `DEFAULT '[]'` filled the rows that existed when 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `test/made-picture.test.ts:151` is the only insert that omits the column.
+- Proof: The code writes digests only through `digestReplaced`, which always gives `fromComments`. Restore refuses an Export without the column before it inserts. The repository's own rule gives a default only where an insert leaves the column out.
+- Needs a step first: The new baseline, and a value in that one test.
+
+<!-- nearest known entries: T01-1, T01-3, T04-5 -->
+### Q6-7 The chain of migrations 0001 to 0008
+- Kind: removal
+- What / which older thing it serves: Eight migrations turn the database of an earlier build into today's. They should be one `0000` again; the runner and its table `d1_migrations` stay.
+- Places: `migrations/0000_library.sql` (creates tables and CHECKs that 0002 drops, such as `reddit_account`, `reddit_settings`, `openrouter_connect_transactions`, and the old Providers at `:681,686`), `migrations/0001_daily_copy.sql` to `0008_highlight_note.sql`, `migrations/meta/`; conversions of stored rows in 0002, 0004, 0006, 0007 (scope `digest` to `change`) and 0008; tests `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (only these four tests import it).
+- Proof: An empty database built by today's build has no row that any conversion touches, and every table they drop is made only by `0000`. Commit d912940c (#1400) did the same squash once.
+- Needs a step first: bring every Instance to 0008, take an Export, then write the record of the one new migration into `d1_migrations` of each. An Export from before the change cannot be restored after it (`roadmap.md`, item 1), so make a fresh one and restore it as a test.
+
+<!-- nearest known entries: T01-3, T23-6, T02-2 -->
+### Q7-4 Migration chain 0000 to 0008
+- Kind: removal
+- What / which older thing it serves: Nine migration files carry a library of an older build to today's schema. File 0000 creates tables (proposals, pins, log, Reddit, Vault, catalog version and others) that later files drop again.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/`; tests `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`, and `test/daily-copy-races.test.ts:221` ("adds the copy to a database that holds an Export and its jobs", which applies single files).
+- Proof: An empty database needs only the final schema. The conversions inside (for example `0002_one_digest.sql:101-161`, which clears Reddit text, comments and Digests) act on rows that no build of today writes. The runner stays: `src/targets/worker/migrate.ts`, the Node `openDatabase` and `test/d1-migrations.test.ts`, which only applies all files to an empty database.
+- Needs a step first: every Instance of the owner must have applied 0008 and its `d1_migrations` records must be set to the new baseline, because the runner goes by file name. Exports made before the new baseline are refused afterwards (`other-release`), so take a fresh Export after the change.
+
+<!-- nearest known entries: T01-1, T10-13, T05-3 -->
+### Q7-5 Upgrade statements that every migration must open with
+- Kind: removal, my choice
+- What / which older thing it serves: Four statements refuse to run during a Restore, end open Exports with their jobs and empty `library_changes`. They protect runs that an older build started.
+- Places: the opening of `migrations/0008_highlight_note.sql`, and similar openings in 0002, 0006 and 0007; the rule in `docs/architecture/database-and-search.md:34`; `docs/architecture/export-backup-and-restore.md` ("A migration that changes or deletes library rows starts with an insert into `guards`"); helpers `OPEN_RESTORES`, `FAILED_RESTORE`, `assertRefusedWhole` in `test/migration-fixtures.ts`.
+- Proof: The copies in the present files go with Q7-4. The rule for future files is a general mechanism. Without it an open Export or Restore meets converted rows. The owner would finish or cancel both by hand before every update. The table `guards` itself stays, because normal batches use it.
+- Needs a step first: none
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### Q7-6 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The column held the reading position of older builds. It is always null today.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN/MAX`), `:30-` (`readingProgressColumn`), `:54`, and the check at `:66` (`reading_progress is not 100 or opened = 1`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`, only the name `reading_progress`; `opened` stays); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28` ("no code writes the column and no Export holds it"); `docs/architecture/database-and-search.md:38`.
+- Proof: A search over `src`, `web`, `tools` and `test` finds no writer and no reader besides the places above. The doc keeps the column only because a live table `items` must not be rebuilt. A new baseline (Q7-4) has no such limit for an empty database.
+- Needs a step first: part of the baseline. The owner's databases need a one-time conversion of the table `items`. The doc warns that deleting the old table runs every cascade on it, so that step needs its own plan (an Export with the old build does not restore into the new one).
+
+<!-- nearest known entries: T01-5, T02-4, T01-6 -->
+### Q7-13 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: Migration 0002 added the column to a table with rows, so it needed a default for Digests of older builds.
+- Places: `src/core/schema/digest-tables.ts:17-38` (`fromCommentsColumn`, `.default(sql`'[]'`)`).
+- Proof: The only insert of the app always gives the value (`src/core/digest-state/digest-stored.ts:145`, `src/features/digest/core/digest-writes.ts:35`), and a Restore lists the column (`src/features/backup/core/backup-tables.ts:90`). The repository's own rule allows a default only when an insert leaves the column out.
+- Needs a step first: baseline.
+
+<!-- nearest known entries: T01-6, T02-7, T01-4 -->
+### Q7-14 CHECKs written inside custom column types
+- Kind: removal, my choice
+- What / which older thing it serves: Several columns carry their CHECK in the SQL type text, because `ALTER TABLE ADD` cannot add a table check to an existing table. In one baseline they can be plain columns with table checks.
+- Places: `readingProgressColumn` and `digestMarkerColumn` (item tables), `fromCommentsColumn` (`src/core/schema/digest-tables.ts:17`), `attemptSuppliedColumn`, `copyStateColumn`, `languageColumn` in `src/core/schema/`.
+- Proof: They came with later columns (#966, #967, #1092, #1432, #1441), and the final rule is the same either way. This is only shape: nothing old is read or served. The value is low, and the next column added by `ALTER` needs the same shape again.
+- Needs a step first: baseline.
+
+<!-- nearest known entries: T01-4, T02-1, T03-3 -->
+### Q8-18 Leftover column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: Reading progress, which is gone. The column stayed only because a rebuild of `items` would delete rows by cascade.
+- Places: `src/core/schema/item-tables.ts:19-34,54,66` (constants, `readingProgressColumn`, both CHECKs), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`), `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`.
+- Proof: the test says "no code writes the column and no Export holds it", and the docs say "always null". The same docs line names a second leftover: the CHECK on `thread_comments.source` still allows `reddit` (`src/core/schema/thread-tables.ts:63`), although Reddit threads are no longer stored.
+- Needs a step first: the single baseline, with his data copied into it, because `items` must not be rebuilt in place.
+
+<!-- nearest known entries: T01-1, T05-2, T01-4 -->
+### Q9-1 Migration chain 0001–0008 and its tests
+- Kind: removal
+- What / which older thing it serves: The files after 0000 convert databases of earlier builds (one Digest form, scope `digest` to `change`, Tidying, the Highlight note, closing old Exports). On an empty database they only build up today's schema in steps.
+- Places: `migrations/0001_daily_copy.sql` … `migrations/0008_highlight_note.sql`, `migrations/meta/`; leftovers inside `migrations/0000_library.sql` (tables that 0002 drops, seed rows `catalog_version` and `log_start`, the `sqlite_sequence` rows for `pins`, `proposals`, `log_entries`, `mirror_notes`, `disagreement_pins`, lines 1610–1629); `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`; the rule text in `docs/architecture/database-and-search.md:34-42` that names `0008_highlight_note.sql`; roadmap item 1.
+- Proof: A new install needs only the final schema. The four tests each build a library of the chain before one file (`NEXT = "0002"`, `"0006"`, `"0007"`, `"0008"`) and check its conversion. The runners stay (`src/targets/node/database.ts:49`, `src/targets/worker/migrate.ts`).
+- Needs a step first: yes. Bring every real Instance to 0008, take a fresh Export and prove that it restores on the new baseline build (the zip's migration name must match, so plan this together with the rename), then rewrite the `d1_migrations` rows of each real database.
+
+<!-- nearest known entries: T01-4, T02-1, T01-6 -->
+### Q9-2 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading position that commits 0bc2eac0 and 71e9f1fc removed. The column stayed only because D1 cannot drop a column with a CHECK and `items` must not be rebuilt by a migration.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,65-66` (`readingProgressColumn`, `items_reading_progress_check`, `items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`); `docs/architecture/database-and-search.md:38`.
+- Proof: No code writes or reads it, and it is always null. The test itself says "no code writes the column and no Export holds it".
+- Needs a step first: goes with the baseline (Q9-1); existing databases need the column gone as well, by starting from the baseline and restoring.
+
+<!-- nearest known entries: T01-5, T02-4, T02-5 -->
+### Q9-5 Column defaults that only `ALTER TABLE ADD` needed
+- Kind: removal
+- What / which older thing it serves: Rows that existed when 0002 added the columns.
+- Places: `src/core/schema/digest-tables.ts:36-38` (`from_comments DEFAULT '[]'`); `src/core/schema/ai-settings-tables.ts:55` (`language DEFAULT 'en'`).
+- Proof: The only insert of a Digest takes the full row from `digestWrites` (`src/features/digest/core/digest-publish.ts`, `src/core/digest-state/digest-stored.ts:145`) and always gives `fromComments`; Restore refuses a record with a missing column. The one settings row is seeded by the migration, whose seed must then name the language. The repository's own rule is "a DEFAULT only when an insert leaves it out". The defaults of `highlights.note_revision` and `ai_tasks.answer_refusals` are used by inserts and stay.
+- Needs a step first: goes with the baseline.
+
+<!-- nearest known entries: T01-6, T02-7, T01-4 -->
+### Q9-6 CHECKs written inside a column type
+- Kind: removal, my choice
+- What / which older thing it serves: Columns added to existing tables. SQLite and D1 cannot add a table CHECK later, so the CHECK was put into a `customType`.
+- Places: `src/core/schema/item-tables.ts:22` (`digestMarkerColumn`); `src/core/schema/digest-tables.ts:17` (the CHECK part of `fromCommentsColumn`); `src/core/schema/ai-settings-tables.ts:46` (`languageColumn`); `src/core/schema/export-tables.ts:18-23` (`copyStateColumn`); `src/core/schema/job-tables.ts:30` (`attemptSuppliedColumn`).
+- Proof: In one baseline each can be an ordinary `check(...)` of its table, like the others. The rule stays; only its form goes, so nothing is lost. The JSON mapping of `fromCommentsColumn` is still used.
+- Needs a step first: goes with the baseline.
+
+<!-- nearest known entries: T01-2, T08-10, T05-7 -->
+### Q9-32 The project rule about older builds
+- Kind: removal, my choice
+- What / which older thing it serves: The time before v1.0.0, with the one exception of Q9-7.
+- Places: `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release"); `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: The sentence on the exception must go with Q9-7. The rest ends by its own words at v1.0.0 and then needs a new decision. Lost if deleted now: the instruction that stops agents from adding new compatibility code.
+- Needs a step first: Q9-7 for the exception; `v1.0.0` for the rest.
+

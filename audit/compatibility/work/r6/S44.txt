@@ -1,0 +1,102 @@
+### S44-1 Stored mobile YouTube spelling and precedence tests
+- Kind: removal
+- Drop the oldest-spelling, mobile-only and canonical-wins database cases. Keep both parseLink assertions.
+- Places: test/kernel-reads.test.ts:242–258,265–275, storedLink and its database fixtures.
+- Proof: Commit 8e9fe1cb changed the very input that used to store MOBILE. Even when dropping t exposes ?v, src/core/contract/share-addresses.ts:43–60 now checks again and writes youtube.com/watch?v=abc123 without z. Paste uses parseLink or reuses an existing key (src/features/paste/core/save-link.ts:242, src/features/paste/core/batch-paste.ts:126, src/features/paste/core/page-save.ts:68). Only preexisting or directly injected spellings make src/core/kernel/link-naming.ts:69–77 rank these rows.
+- Needs a step first: Before retiring the lookup, normalize existing YouTube keys offline, reconcile collisions and references without losing either Item, and prevent old or edited backups from reintroducing noncanonical keys. Restore currently checks URL safety at src/features/backup/core/restore-cell-schemas.ts:57.
+
+### S44-2 List switches between two obsolete spellings
+- Kind: removal
+- Retire the deletion race that expects a second Item under a different stored spelling of the same video.
+- Places: test/item-list-order.test.ts:122–142, including the batch spy.
+- Proof: Commit 2aeca0e7 introduced this race for multiple stored spellings. Both fixtures now collapse to one key under S44-1, and src/core/schema/item-tables.ts:41 makes it unique. A concurrent delete remains possible, but cannot expose a second mobile spelling. Keep short-link alias lookup at src/core/kernel/link-naming.ts:137.
+- Needs a step first: Same key conversion and Restore guard as S44-1 before simplifying namedItem.
+
+### S44-3 Oversized published Digest fixture
+- Kind: removal
+- Retire the Related pick case that skips long candidates to fit a short one once stored Digests obey current publication limits.
+- Places: test/related-picks.test.ts:18–19,169–188, LONG_ONES, LONG_POINTS and direct key_points update.
+- Proof: 71e9f1fc replaced the long Summary fixture with SQL injecting 12 points of 1,200 characters. Even caller Digests pass through src/features/digest/core/digest-publish.ts:64,105 and src/features/digest/core/fitted-digest.ts:38–50, limiting publication to five points of 200 code points. With title, topic and three tags of 240 UTF-16 units each, even six JSON bytes per character plus 200 bytes of structure per Item gives 21 × 13,400 = 281,400 bytes, below 300,000 (src/core/contract/digest-text.ts:5–13, src/features/related/core/related-input.ts:90,117–135, src/core/contract/ai-contract.ts:125). Restore still admits longer published points at src/features/backup/core/restore-digest-cells.ts:27.
+- Needs a step first: Check and convert existing oversized published Digests and enforce published limits on Restore before dropping the size fallback. Preserve broader caller input limits and the guard while oversized rows can enter.
+
+### S44-4 Digest fixture relies on migration default
+- Kind: removal
+- Supply fromComments explicitly in digested when dropping the default added to populate older rows.
+- Places: test/digest-state.test.ts:49–55, src/core/schema/digest-tables.ts:36–38, migrations/0002_one_digest.sql:206.
+- Proof: Current publication supplies the array through src/features/digest/core/fitted-digest.ts:89–91 and src/features/digest/core/digest-publish.ts:77–83. Backup lists from_comments at src/features/backup/core/backup-tables.ts:90. Only the omission in this fixture needs the implicit empty list here. Keep generation assertions.
+- Needs a step first: Populate missing values once on conversion and update omitting fixtures before making the baseline column required without a default.
+
+### S44-5 Leftover task context read
+- Kind: removal
+- Remove context from the test query and TextSchema.
+- Places: test/ai-task-texts.test.ts:11,51–54, texts and inputs.
+- Proof: 71e9f1fc deleted the sentTextCleared test that supplied and compared context for withdrawn Summaries. The sole surviving reader maps only inputs and checks result separately. Live task context still has consumers including src/core/ai-tasks/ai-task-state.ts:31.
+- Needs a step first: none
+
+### S44-6 Impossible empty count result
+- Kind: removal
+- Remove the synthetic zero-count fallback for an absent result row.
+- Places: src/features/item/core/stored-x-replies.ts:37–45, storedReplyCounts.
+- Proof: The outer SELECT reads exactly one row from (select 1) without a filter. The scalar counts at lines 28–34 already return zero on no matches, even for an absent Item. A rejected query throws before the fallback. Require the single row and retain both counts.
+- Needs a step first: none
+
+### S44-7 Unreachable missing-owner branches in highlight restoration
+- Kind: removal
+- Remove the second null check in each display guard, retaining the empty selection exits. A single early missing-owner check can narrow the type.
+- Places: src/features/item/core/highlight-restored.ts:20,39, postDisplay and commentDisplay.
+- Proof: This call passes no custom snapshot. src/features/item/core/highlight-anchoring.ts:54–69 always pairs a null itemId with empty highlights, so wanted is already false and commentIdsOf already returned an empty list (src/features/item/core/highlight-publish.ts:26). Later changes cannot alter the snapshot. Keep the missing or withheld text handling.
+- Needs a step first: none
+
+### S44-8 Undefined page cursor checks after parsing
+- Kind: removal
+- Drop only the three undefined comparisons in pagination assertions.
+- Places: test/item-list-order.test.ts:61,91,110.
+- Proof: page calls Instance.read, which parses the answer at test/instance.ts:265. ItemReadResponseSchema inherits a required nullable string at src/core/contract/item-route-wire.ts:34–45. Missing next already fails parsing. Keep the null checks and the optional counts assertion.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/export-runs/export-removal.ts:52,84 and test/export-run-states.test.ts:121–174 cover interrupted deletion, late objects and current X withdrawals. src/core/export-runs/export-state.ts:26–40,139–145 produces retirement and copy cleanup states.
+- src/core/x-verifications/x-verification-read.ts:35–48 and test/x-verifications.test.ts:96–126 reject broken threads and verdicts while salvaging checks with unusable optional Digests. src/features/x/core/x-verify-job.ts:56–69 acts on the result.
+- test/digest-state.test.ts:138–158 and src/features/item/core/similar-items.ts:25,38 keep a restored ahead Digest out of current reads (654bde46, e53e7dae). Empty search terms also occur for function words alone at src/features/related/core/related-candidates.ts:26.
+- test/bookmark-window.test.ts:8,21–38 protects the current bot's conditional save at bot/scripts/threadsift.sh:35–36,203.
+- test/library-hold.test.ts:31–45 uses a release mismatch as a sample failure. The hold depends on the newest state and wrote flag at src/core/library-hold/restore-hold.ts:20. The mismatch itself refuses incompatible input.
+- test/source-rules.test.ts:47–50 covers handle comparison when IDs are absent from caller posts (src/core/contract/x-wire.ts:102–126), while X API data carries IDs (src/features/x/core/x-api-map.ts:178,204).
+- test/node-job-loop.test.ts:115 and test/sweep.test.ts:43–96 cover current restarts, lost deliveries and files created before a fetch commits.
+- test/item-file-places.test.ts:71–90 and test/restore-limits.test.ts:36–54 distinguish restored objects from later direct writes and prevent job numbers colliding with restored names.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/node-files-page.test.ts
+- read ~/.cache/threadsift-compat/src/test/node-job-loop.test.ts
+- read ~/.cache/threadsift-compat/src/test/node-network-encoding.test.ts
+- read ~/.cache/threadsift-compat/src/test/request-limits.test.ts
+- read ~/.cache/threadsift-compat/src/test/sweep.test.ts
+- read ~/.cache/threadsift-compat/src/test/worker-adapters.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/export-runs/export-removal.ts
+- read ~/.cache/threadsift-compat/src/test/run-objects-removal.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-read.ts
+- read ~/.cache/threadsift-compat/src/test/library-hold.test.ts
+- read ~/.cache/threadsift-compat/src/test/related-dropped.test.ts
+- read ~/.cache/threadsift-compat/src/test/related-picks.test.ts
+- read ~/.cache/threadsift-compat/src/test/token-list.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-verifications.test.ts
+- read ~/.cache/threadsift-compat/src/test/ai-task-texts.test.ts
+- read ~/.cache/threadsift-compat/src/test/digest-state.test.ts
+- read ~/.cache/threadsift-compat/src/test/kernel-reads.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-replies-ranked.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/stored-x-replies.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-restored.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/similar-items.ts
+- read ~/.cache/threadsift-compat/src/test/fetch-image-waits.test.ts
+- read ~/.cache/threadsift-compat/src/test/fetch-job-fixture.ts
+- read ~/.cache/threadsift-compat/src/test/item-list-order.test.ts
+- read ~/.cache/threadsift-compat/src/test/export-run-states.test.ts
+- read ~/.cache/threadsift-compat/src/test/item-file-places.test.ts
+- read ~/.cache/threadsift-compat/src/test/item-polling.test.ts
+- read ~/.cache/threadsift-compat/src/test/reader-steps.test.ts
+- read ~/.cache/threadsift-compat/src/test/reader-text.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-limits.test.ts
+- read ~/.cache/threadsift-compat/src/test/source-rules.test.ts
+- read ~/.cache/threadsift-compat/src/test/bookmark-window.test.ts
+- read ~/.cache/threadsift-compat/src/test/codex-outcome.test.ts
+- read ~/.cache/threadsift-compat/src/test/token-use.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-check-wire.test.ts

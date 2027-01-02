@@ -1,0 +1,28 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T06, hunt round 10
+
+Checked at d87f10a4 by reading the code and searching the whole tree for the symbols and texts of T06-1 and T06-2. Nothing was run in this round; the test results named in the known entries were not repeated.
+
+## Covered
+- H06-9 -> T06-1 and T06-2. It says "my choice", because an update would no longer be stopped. That loss does not happen for a later job attempt: `releaseFor` still throws in `tables`, `files` and `finish`, and the Restore ends as `paused`. "Delete after a step" stays right
+- H09-3 -> T06-1 (every place; the words in `migrations/0008_highlight_note.sql` and in doc line 38 are also in T06-3)
+- Q12-14 -> T06-1 (`test/restore-holding.test.ts:10-22` is part of the whole file that the entry deletes). Its fear that the new build reads the rest of the zip by its own rules is answered as for H06-9
+- Q2-2 -> T06-1 and T06-2 (`restore-job.ts:30-60`), T06-3 and T01-1 for `migrations/0008_highlight_note.sql:1`. Of `test/restore-steps.test.ts:85-125` only the title words in `:85`, line `:90` and the test at `:99-108` go; the test at `:110-126` stays. Of `test/restore-object-recovery.test.ts:60-80` only the test at `:70-81` is concerned. Taking `failed` out of `STOPPABLE` altogether would be wrong: T06-1 keeps it for `cancelUnwritten`, so a refused Restore can still be cancelled
+- U1-7 -> R5-T06-7 (`Equality.module`, `Equality.table`) and R2-T27-2 (`Unit.name` at `tools/checks/writes/write-graph.ts:26`, with the parameter and both calls of `added`)
+- U3-20 -> T06-1 and T06-2. "My choice" is answered as for H06-9
+- U5-11 -> T06-1 (both tests, the title and line `:90`, `verifiedRelease`, doc line 36). A new build with another record layout and no migration is still refused by `tableOfOtherBuild` in `readRelease`; only T07-1 takes that away
+- Y02-1 -> T01-1 (the whole file `migrations/0002_one_digest.sql`, the journal, `test/one-digest-migration.test.ts`). The line ranges named in the comment above the find are lines of the SQL file, not of the test, which has 123 lines
+- Y09-1 -> T06-1 (`restore-phase.ts:37-48` is listed there case by case, also that `search` and `highlights` never use the release)
+- Y13-1 -> T06-1 (every place; `test/restore-holding.test.ts:22-26` goes with the whole file)
+- Y27-3 -> T06-1 (every place, also both parameters of `holdLibrary`). "My choice" is answered as for H06-9
+- Y37-1 -> T06-1 (every place; `restore-lifecycle.ts:184-191` is `undoStarted`, listed at `:186` and `:187`, and `failed` leaves the move `undo` at `:28`). It wants `releaseFor` in front of each unit; T06-1 keeps it only for `tables`, `files` and `finish`. That is enough, because `search` and `highlights` read nothing from the zip and `finish` compares again before the Restore can end
+- Y49-4 -> T06-1 and T06-2 (`restore-check-unit.ts:96` is `UnitInput`, where T06-2 deletes `migration`)
+- Y51-1 -> T06-1 (every place, also `test/library-hold.test.ts:26-45`)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

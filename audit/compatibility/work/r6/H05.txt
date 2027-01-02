@@ -1,0 +1,120 @@
+### H05-1 Grok CLI's empty-text marker
+- Kind: removal
+- Drop the special meaning of the literal `(No text content)` in reply selection and photo captions.
+- Places: `src/core/contract/x-images.ts:15,59` NO_TEXT and withoutPlaceholder, `src/features/x/core/x-replies-ranked.ts:22,129,145,171-179`.
+- Proof: 8fbc3197 and cc91bdfd identify the producer as the old CLI tools. That reader is gone (`CHANGELOG.md:43`). The API maps actual post text (`src/features/x/core/x-api-map.ts:135,178-184,204-210`), and the bot sends an empty string after removing media links (`bot/skills/threadsift/SKILL.md:68-74`). Today a literal match can discard real text. Keep the empty-string test, photo handling and stripping of non-author reply photos.
+- Needs a step first: finish any outstanding CLI reads and checks on their originating build or normalize actual placeholders there before carrying work over.
+
+### H05-2 Impossible identity fields in pending X verification
+- Kind: removal
+- Narrow only the persisted verification decoder. It accepts displayName and profileImageUrl on posts, quotes and replies, and authorId on posts and replies.
+- Places: `src/core/contract/x-wire.ts:54-96,101-128` StoredXThreadSchema, `src/core/x-verifications/x-verification-read.ts:36`, `test/x-picture-fixtures.ts:17-43` namedItem, `test/source-rules.test.ts:48-49` mixed-ID cases.
+- Proof: The only production start comes through `src/features/x/core/x-intake-answer.ts:60-68`, `src/features/x/core/x-intake-writes.ts:56` and `src/features/x/core/x-verify-store.ts:38-56`. XBotThreadSchema forbids these fields, and progress changes reply text only (`src/features/x/core/x-verify.ts:211-213`). The paid reader supplies identities to both sides and publishes directly (`src/features/x/core/x-api-stored.ts:29-43`). Keep those shared types, ID comparisons, handle comparisons for bot/Paste, and picture coverage through the paid-reader path. A strict stored decoder can reject injected identities.
+- Needs a step first: settle or inspect existing x_verifications before narrowing. Move the test's synthetic named thread to the path that supplies names.
+
+### H05-3 Missing quote list on bot intake
+- Kind: unsure
+- The bot-only post.quoted default accepts a pre-bot-v8 answer.
+- Places: `src/core/contract/x-wire.ts:125` XBotThreadSchema, `test/x-intake-bodies.ts:5,32`, `test/x-thread-fixtures.ts:32-41`.
+- Proof: 9b0f384e added the chain. Today's skill explicitly requires [] for no quotes (`bot/skills/threadsift/SKILL.md:73`), yet the fixtures omit it. The model may still omit it on a live answer. Requiring it would invoke the ordinary invalid-answer retry (`src/features/x/http/x-intake-route.ts:32`). Check current bot answer samples or settle whether that tolerance is intended. Keep the separate Paste default at x-wire.ts:134, since the advertised thread needs no quoted field (`src/features/paste/http/save-route-text.ts:9`).
+- Needs a step first: verify the installed skill and finish outstanding intake tasks before a stricter decoder.
+
+### H05-4 Old bot HTTP addresses
+- Kind: removal
+- Retire the rewrites for /api/items, /api/items/batch and /api/topics and their standing exception.
+- Places: `src/http/app.ts:15-27` BOT_ADDRESSES and servedPath, `src/targets/node/index.ts:7,22`, `bot/scripts/threadsift.sh:31-37`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: Both Hono layers override path lookup solely for this map. The script's check, topics, search, save and bookmarks-send still need the old spellings. Switch them to the same /api/v1 routes the map selects. The normal unrouted handler then rejects old paths. Leave owner-only /api/items/{id}/… endpoints alone.
+- Needs a step first: release and install the updated script with fresh checksums on every bot, verify against each Instance, drain active commands, then remove the map.
+
+### H05-5 Tidying disguised as Proposals
+- Kind: removal
+- Remove kindForBot on both the webhook and task read. Replace proposals with tidy in the installed skill and drop topic_overview, topic_proposals and disagreement_proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `bot/skills/threadsift/SKILL.md:61`, `test/bot-kinds-apply.test.ts:27-38`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+- Proof: `src/core/compose/bot-kinds.ts:9-16` registers digest, related_pick and tidy as work, plus X intake and a Digest sample. Only the alias creates proposals. Keep the application assertion with tidy, and the unknown-kind refusal at `src/features/ai/core/bot-answer.ts:46`.
+- Needs a step first: pause delivery and settle old tasks, update every Instance and the saved bot skill together. A staged skill alone is insufficient (`docs/architecture/extension-and-threadsift-bot.md:37`).
+
+### H05-6 Retired task kind in closed-task test
+- Kind: removal
+- Remove the special closed topic_proposals scenario once old callbacks are gone.
+- Places: `test/bot-task-route.test.ts:128-140`.
+- Proof: The fixture changes the task kind manually. Even historical rows of this kind are deleted by `migrations/0002_one_digest.sql:97`. Keep 409 coverage for reads and answers using a closed current task (`src/features/ai/core/ai-task-read.ts:30`, `test/bot-task-route.test.ts:101`) and preserve invalid-task rejection.
+- Needs a step first: finish outstanding callbacks before retiring the old scenario.
+
+### H05-7 Summary in the bot Digest example
+- Kind: removal
+- Drop the obsolete summary member and the old-caller Summary expectation.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44`, `test/library.test.ts:134-143`, `roadmap.md:27`.
+- Proof: `src/core/contract/digest-schema.ts:27-31` takes READABLE_TEXT, keyPoints and optional keptComments. The example passes because z.object strips extra keys. No separate Summary reader remains. Keep the useful example parse, Tag checks and general treatment of unknown input.
+- Needs a step first: publish and install the corrected skill with the bot update.
+
+### H05-8 Pre-short-form Key point limits
+- Kind: removal
+- Retire the 12-point, 1,200 UTF-16-unit allowance inherited from long Digests on supplied input, stored cells and Reader output.
+- Places: `src/core/contract/digest-schema.ts:9-16,29,54`, `src/features/backup/core/restore-digest-cells.ts:27,36`, `test/library.test.ts:134-143`.
+- Proof: 71e9f1fc explicitly kept longer lists for callers still sending the old form. Publication always fits them (`src/features/digest/core/digest-publish.ts:64`, `src/features/digest/core/fitted-digest.ts:38-50`) to five lines of 200 Unicode code points (`src/core/contract/digest-text.ts:9-13`). Use the current units when rejecting excess data. Keep model-output fitting, which also handles real model errors and post length.
+- Needs a step first: update callers and bot instructions. Inspect and convert published and supplied Digests, queued answers and x_verifications.digest without losing saved material. Older published rows can still be long. Renew backups after conversion.
+
+### H05-9 Oversize Related Items fixture
+- Kind: removal
+- Retire the direct SQL injection of fifteen Digests of twelve 1,200-character points and the expectation that these crowd later candidates out.
+- Places: `test/related-picks.test.ts:18-19,169-189`, `src/features/related/core/related-input.ts:90,117-140`.
+- Proof: The test bypasses fitting. Its 28,800 bytes of point text per Item alone exceed what today's writer can emit. After H05-8, even 21 Items with 1,000 point characters and five 240-unit fields each (title, Topic, three Tags) at six escaped bytes each take 277,200 bytes before the small fixed JSON overhead, below 300,000 (`src/core/contract/ai-contract.ts:125`). Keep the input cap for untrusted or corrupt rows and ordinary candidate-order coverage.
+- Needs a step first: complete H05-8 and verify stored Tag counts before relying on the bound.
+
+### H05-10 Reading percentage and its two checks
+- Kind: removal
+- Remove items.reading_progress, readingProgressColumn, both percentage bounds, items_reading_progress_check and items_read_at_end_check, plus the exclusions that know this column.
+- Places: `src/core/schema/item-tables.ts:19-20,30-32,54,65-66`, `src/features/item/core/item-revision-triggers.ts:8`, `src/features/backup/core/backup-item-table.ts:31`, `test/restore-row-rules.test.ts:28-29`, `docs/architecture/database-and-search.md:38`.
+- Proof: `migrations/0002_one_digest.sql:210-218` maps prior progress to opened and clears the value. No current writer advances it. The old table CHECK is the documented reason it remains. Keep opened and its revision exclusion.
+- Needs a step first: verify the conversion on every library. Omit the column in the fresh baseline and copy existing data safely with dependent rows intact. Dropping the live parent table can cascade.
+
+### H05-11 Reddit in the thread comment CHECK
+- Kind: removal
+- Remove the reddit alternative of thread_comments_source_check and the sentence preserving it.
+- Places: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`, `docs/architecture/database-and-search.md:38`.
+- Proof: `migrations/0002_one_digest.sql:153,170` removes Reddit comments and restricts threads to X. Both Drizzle source enums use the X-only THREAD_SOURCES (`src/core/contract/item-contract.ts:14`). Require X in this CHECK too. Keep the Item/source foreign key and Reddit link, embed and manual text support.
+- Needs a step first: verify no unconverted Reddit comments remain, then include the restriction in the new baseline.
+
+### H05-12 Upgrade chain after the earlier single baseline
+- Kind: removal
+- Fold 0000_library through 0008_highlight_note, their snapshots and journal into one new baseline. Retire the upgrade-only fixtures, intermediate schemas, conversions, job closures and temporary trigger replacements.
+- Places: `migrations/0000_library.sql:1`, `migrations/0002_one_digest.sql:7,97-161,210-220`, `migrations/0006_tidy.sql:80`, `migrations/0008_highlight_note.sql:1`, `migrations/meta/_journal.json:1`, `test/migration-fixtures.ts:17`, `test/daily-copy-races.test.ts:221`, `test/one-digest-migration.test.ts:47`, `test/tidy-migration.test.ts:31`, `test/change-scope-migration.test.ts:26`, `test/highlight-note-migration.test.ts:33`, `docs/architecture/database-and-search.md:34`.
+- Proof: 0f6ab1cb performed the earlier reset. Fresh installs now create and discard Reddit account, Vault, Proposal, Log, old Provider and catalog state. Only the resulting schema, seeds, triggers and indexes matter. Keep current invariant tests, including independent Export kinds, and the migration runners (`src/targets/node/database.ts:49`, `src/targets/worker/migrate.ts:65`).
+- Needs a step first: follow `roadmap.md:7-12` with owner approval. Finish or cancel Restores including partially written failures, settle Exports and queued work, stop all writers including the previous Worker, take recoverable copies, convert each real database once and reconcile its ledger with the new name. Verify data, counters and file references before restarting and making fresh verified Exports.
+
+### H05-13 Recovery instructions pinned to the pre-short-Digest build
+- Kind: removal
+- Retire the sha-0bc2eac… image and matching Worker procedure and the promise that updating that restored volume automatically converts it.
+- Places: `docs/guides/self-hosting.md:167`, `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: The recipe relies on the intervening SQL chain in H05-12. Today's Restore refuses a different migration (`src/features/backup/core/restore-check.ts:50-55`). Keep that refusal, same-layout instructions and the warning about empty-library bucket copies.
+- Needs a step first: identify needed historical zips and recover or convert them separately before removing the upgrade route. Verify replacement copies.
+
+### H05-14 Passkey rollback advice
+- Kind: removal
+- Retire the cleanup instruction for a key change made by a pre-passkey binary.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: Current key replacement calls removeAllPasskeys (`src/features/access/core/owner-keys.ts:234`, `src/features/access/core/passkeys.ts:53`). Only the older binary misses that operation.
+- Needs a step first: check whether any owner key was changed under such a rollback and complete the documented cleanup if so.
+
+### H05-15 Daily copy regeneration after a build change
+- Kind: removal, my choice
+- Remove the layout hash as a trigger for another copy in the same interval. This loses automatic immediate replacement of an earlier build's good or failed copy.
+- Places: `src/features/backup/core/daily-copy.ts:69-81` dueCondition and its layout argument, `docs/architecture/export-backup-and-restore.md:26`. Only the scheduling comparison changes from matching the hash to checking for a nonempty layout, as in `src/features/backup/core/daily-copy-status.ts:44`.
+- Proof: The hash is constant for one build and changes with migration, format or table layout. A Restore separately marks the old library with the empty string (`src/core/export-runs/export-state.ts:115`). Preserve that distinction, bucket changes, and guards refusing an incompatible database or unfinished copy (`src/features/backup/core/daily-copy-rules.ts:14,35`, `src/features/backup/core/copy-upload.ts:48`). Do not just delete copy_layout.
+- Needs a step first: settle pending uploads and arrange an explicit new backup after each incompatible conversion, or accept waiting for the normal interval.
+
+## Looked old but stays
+- `src/features/backup/core/restore-check-unit.ts:109-118` rejects a mismatch even on resume. It never imports an old layout. Keep library holds and cancellation after partial writes.
+- `src/features/backup/core/backup-item-table.ts:32` optional open work depends on what was pending at Export time, independent of version.
+- `src/features/paste/http/batch-routes.ts:41` and `src/features/paste/core/import-cursor.ts:30-45` distinguish unconditional overwrite, create-only and compare-and-set for current API clients.
+- `src/core/contract/x-wire.ts:44,48` missing images are normal on a photoless answer and on Paste. `src/core/contract/x-verdict.ts:85-101` still writes the photo rejection and omitted-recipient verdicts.
+- `src/features/x/core/x-api-map.ts:183` still supplies reply counts for ranking. Missing parents still produce Context at `src/core/contract/comment-view.ts:155`.
+- `src/targets/node/slotted-cli.ts:109` resolves a current custom effort with no model. Installed CLI capabilities vary.
+- `extension/lib/save-port.ts:12` guards against overlapping saves even without Reddit Fill. `web/src/kit/use-copy-text.ts:23` still passes a numeric trigger to useAfter alongside boolean callers.
+- `.github/workflows/gate.yml:291-292` actively sets both cache variables for main publication, distinct from the removed local registry workflow.
+
+## Covered
+
+Read all 145 full messages in H05 from ee2b375f through 3cb8da35. Recovered cut output in smaller batches. Checked d87f10a4efd9d31225bddd3fbb5e70bf36aca144 across product, tests, fixtures, styles, tooling, workflows, guides, bot, Extension and migration SQL. Compared removed identifiers from the slice's code and configuration diffs against tracked files and followed historical forms through surviving writers and readers. Earlier data-step, search-fingerprint, budget-slot, Reddit turn/refusal, Topic lease and overview-context paths, repairedParent, StoredDigestSchema, CLI verification attempt, Fill, card Summary styles, Amp setup and PR preview provisioning did not survive as current implementations. Current cleanup after races, unsupported-input refusals and historical changelogs were excluded.
+
+Static inspection only. No live data, model calls, test runs or migration execution. Initial oversized output, unmatched path globs and a shell heredoc failure were recovered with smaller reads, directory searches and an in-memory comparison. Bot omission tolerance remains uncertain in H05-3.

@@ -1,0 +1,182 @@
+# P05
+
+### P05-1 Finding an Item under an older spelling of its YouTube address
+- Kind: removal
+- What / which older thing it serves: The lookup of an address also searches for Items whose stored `normalized_url` is an older YouTube spelling (`m.youtube.com/watch…`, or the path with any other query). Commit 72853412 (1 December 2026) changed the YouTube rule and added this so that Items saved before it are still found.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`
+  - `src/core/kernel/link-naming.ts:20,24-25,47-83` (`held`, `paths`, `candidates`, the "identity" half of `found`, the order by id), `:85-99` `addressesOf` and `storedLink`, `:101-114` the `addresses` list of `Naming`, `:130-135` `firstStored`
+  - The same belief, that a stored key may differ from `parseLink(key)`: `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl).normalizedUrl`), `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`)
+  - Callers that become simpler: `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`
+  - Tests: `test/kernel-reads.test.ts:238-280`, `test/item-list-order.test.ts:122-145`
+- Proof: Every new Item gets its key from `parseLink` (`src/core/contract/links.ts:198`, which calls `youtubeAddress`). That function gives the same result when it is applied to its own output: 300,000 generated YouTube addresses gave no exception. None of them produced a key `m.youtube.com/watch?v=<id>`, because that form always becomes `youtube.com/watch?v=<id>`. So with today's data a row can match only by its exact key. The extra rows that the range search returns are keys of other videos, and `found` drops them. For hosts other than YouTube `storedAddressPaths` already returns an empty list. The commit says why it exists: "When only older spellings exist, reuse the lowest matching Item id", "Keep stored keys and aliases intact". The tests can show the behaviour only by writing such old keys directly into `items`.
+- What stays: the exact match on `items.normalized_url`, and the lookup through `item_aliases` for short links (`aliasedItemsRead`, `Naming` kind `alias`). `storedLink(db, address)` becomes `parseLink(address)`, and `namedItem` becomes an equality on the key.
+- Needs a step first: In each Instance, set `items.normalized_url` of every YouTube Item to `parseLink` of it. Where the new key is already taken, the library holds the video twice. Choose one Item and move its Note and Highlights first. Without this step a Paste of such a video makes a second Item.
+
+### P05-2 The placeholder "(No text content)" of the removed Grok CLI reader
+- Kind: removal
+- What / which older thing it serves: `(No text content)` is what the Grok CLI tools `x_thread_fetch` and `x_keyword_search` printed for a post with only photos. The Grok CLI reader of X posts was removed on 10 December 2026 (c8dedb30).
+- Places: `src/core/contract/x-images.ts:15` `NO_TEXT`, `:59-63` `withoutPlaceholder`; `src/features/x/core/x-replies-ranked.ts:6`, `:25` (`&& trimmed !== NO_TEXT`), `:171`, `:175`, `:179`
+- Proof: The text came in with that reader (8fbc3197 and cc91bdfd: "has the tool's `(No text content)` placeholder replaced by an empty text"). Both readers of today take the text from X API v2. The X API reader builds the post itself (`src/features/x/core/x-api-map.ts`, `x-api-posts.ts`). The bot is told to copy the text "verbatim" from the X API v2 answers of `get_posts_by_id` and `search_posts_all`, and to send `""` when nothing is left (`bot/skills/threadsift/SKILL.md:66-74`). The words appear nowhere else in the code, bot, tests or docs. Only a post whose author really typed those words reaches the branch today, and the branch then wrongly empties it.
+- What stays: the test for an empty text in `hasText`, and the rule that only replies of the author thread keep their `images`.
+- Needs a step first: none for the app. A bot check that is still open in `x_verifications` was stored after this step, so it is not affected.
+
+### P05-3 `url` and `statusId` in the saved context of an X read by the bot
+- Kind: removal
+- What / which older thing it serves: The context row of an `x_intake` task stores the address and the status id. They are there since the first version of the bot reader (f2fc4bc3), and no code reads them.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`); written at `src/features/x/core/x-intake.ts:45` in `prepare` (`context: { itemId, generation, statusId, url, language }`)
+- Proof: Three things use the parsed context: `holds` = `itemAtGeneration`, which reads `itemId` and `generation` (`src/features/x/core/x-intake-writes.ts`), `describe`, which reads `language`, and the schema itself. The answer takes the status id from the Item (`src/features/x/core/x-intake-answer.ts:56`, `statusIdOf(item.normalizedUrl)`). The bot gets both values from `input` (`intakeInputText({ url, statusId })`), not from the context.
+- What stays: `url` and `statusId` in `IntakeInputSchema`, because the instructions name `input.url` and the skill reads `input.statusId`.
+- Needs a step first: none. The schema is a plain `z.object`, so a task that is open during the update still parses.
+
+### P05-4 `bodyUsed` check in the Worker's response
+- Kind: removal
+- What / which older thing it serves: `wireResponseOf` sends an empty body when the body was already read. It served the first form of the Cloudflare error check (993635ce), which read the first chunk of the real response.
+- Places: `src/core/kernel/network.ts:56` (`response.bodyUsed ? null : response.body`)
+- Proof: The only caller is `src/targets/worker/network.ts:13`, which passes the response of `originFetch`. That function now reads a copy, `response.clone().body` (`src/targets/shared/origin-fetch.ts`, `refuseUnreachableOrigin`), and where it cancels the original body it throws. So the body of a response that reaches `wireResponseOf` was never read.
+- What stays: `chunksOf` with `null`, because a response can have no body.
+- Needs a step first: none
+
+### P05-5 `json_valid` guard on the context of an open AI task
+- Kind: removal
+- What / which older thing it serves: `readsItem` tests whether `ai_tasks.context` is JSON before it searches in it, and answers 0 otherwise. No build of today writes a context that is not JSON; the origin of the guard is not tied to one older form.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31` (`case when json_valid(…) then … else 0 end`)
+- Proof: Every task gets its context in one of two ways. `startOf` writes `JSON.stringify(context)` (`src/features/ai/core/bot-task-kind.ts:34`), and the direct tasks and the sample tasks write `null` (`src/features/ai/core/ai-tasks.ts:62`, `src/features/ai/core/bot-verify-task.ts:20`). For `null`, `json_tree` gives no rows and `exists` gives 0 without the guard (tried on SQLite in Node 26). An Export carries no AI tasks, so a Restore cannot bring one. The guard came with the form in 190f4993, where it stood beside the same test for the removed Topic overviews.
+- What stays: `OPEN and exists (… json_tree …)`.
+- Needs a step first: none
+
+### P05-6 `created_at` asked from X for a compliance job
+- Kind: removal
+- What / which older thing it serves: The request for a compliance job asks X for `created_at`, and no code reads it. It is unread since its first commit (337c131f), so it serves no known older form.
+- Places: `src/core/contract/x-compliance-contract.ts:15` (`JOB_FIELDS`)
+- Proof: `ComplianceJobSchema` (`:19-27`) has no such field and drops unknown ones. The age of a job comes from `row.startedAt` in the database (`src/features/x/core/x-check-step.ts`, `JOB_DEADLINE_MS`). All other names in `JOB_FIELDS` are read: `name` in `activeOwnJob`, the two addresses and the two expiry times in `x-check-step.ts` and `x-check-wire.ts`.
+- Needs a step first: none
+
+### P05-7 The format mark `v2` of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: Each sealed secret starts with `v2.`, which told it apart from `v1` values without a binding. Support for `v1` went on 28 December 2026 (d912940c), so one format is left.
+- Places: `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG`, `:38-42` (the tag in `partsOf`), `:64`
+- Proof: `SEAL_TAG` is written by `seal` and compared by `open`, and nothing else reads it. Without the mark an old or foreign value is still refused: AES-GCM checks the key and the binding (`boundTo`), and a failure gives `null`, as today. What he loses: a later format could not be recognised by its mark. Since the mark also refuses a mismatch, keeping it is defensible; the smallest change is to call it `v1` or leave it.
+- Needs a step first: Save the Grok Bot key, the GitHub token and the X API token again after the update, because the stored values start with `v2.` and would read as unreadable.
+
+## Looked old but stays
+- `src/core/contract/x-verdict.ts:5-11` the stored verdicts `…-without-recipients`: written today when X's embed text leaves out the @names of a reply (`src/features/x/core/x-verify.ts:171`) and read by `x-joined-post.ts:270`.
+- `src/core/contract/x-wire.ts:44,48,125` defaults for `images` and `quoted`: the skill tells the bot to leave `images` out, and callers of the API may leave out `quoted`.
+- `src/core/contract/x-wire.ts:101-103,119` the `z.never()` fields: they only refuse what a caller may not send.
+- `src/core/contract/x-wire.ts` optional `displayName`, `profileImageUrl`, `authorId`, `leftOut`: the X API reader writes them, the bot does not.
+- `src/core/contract/x-read-note.ts`: every note has a writer and a text today.
+- `src/core/contract/x-compliance-contract.ts:24,26` `.nullish().catch(null)`: answers of X vary.
+- `src/core/kernel/retry-after.ts:13-17` the two old HTTP date forms: outside servers may send them, the HTTP standard demands that they are read.
+- `src/core/kernel/failure-log.ts:6-30` both error readings: `errcode` comes from SQLite in Node, the constant in the message from D1.
+- `src/core/kernel/guards.ts:11` the optional `: SQLITE_…` ending: D1 adds it, SQLite in Node does not.
+- `src/core/kernel/markdown-images.ts:119` `withoutImageAttempts`: compares texts whose image files differ only by the job and attempt number of a refresh.
+- `src/core/kernel/link-naming.ts:116` `aliasedItemsRead`: the current lookup for short links.
+- `src/core/kernel/fetch-guard.ts:22` `noHost`: an unknown host is answered differently from an unreachable one when a link is opened.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:27-41`: every move has a caller; the state `reported` is a bot error that waits for its job.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:148` `release-wake`, and the sentence on the newest token in `web/src/bot-setup/bot-setup-text.ts:47`: part of the normal way in which the bot updates itself.
+- `web/src/app/ModuleBoundary.tsx`: a page chunk also fails to load when the network fails, not only in a tab of an older build.
+- `web/src/app/use-session-view.ts:80-90` `useAskedAt`: the first session read is started by the page itself before React runs.
+- `web/src/app/bands.ts:39-44` measuring again on `load`: stylesheets can arrive after the first measure.
+- `web/src/frame/PageFrame.tsx`, `Menu.tsx`, `RetryRegions.tsx`, `TopicLink.tsx`: each optional property has a caller that passes it.
+
+## Files
+- `src/core/contract/x-compliance-contract.ts` read
+- `src/core/contract/x-images.ts` read
+- `src/core/contract/x-intake-contract.ts` read
+- `src/core/contract/x-post-contract.ts` read
+- `src/core/contract/x-quote-block.ts` read
+- `src/core/contract/x-read-note.ts` read
+- `src/core/contract/x-reader-wire.ts` read
+- `web/src/app/LibraryProviders.tsx` read
+- `web/src/app/LibraryScreen.tsx` read
+- `web/src/app/MessageStack.tsx` read
+- `web/src/app/ModuleBoundary.tsx` read
+- `web/src/app/PartsProvider.tsx` read
+- `web/src/app/Screen.tsx` read
+- `web/src/app/bands.ts` read
+- `web/src/app/lazy-pages.tsx` read
+- `web/src/app/message-escape.ts` read
+- `web/src/app/messages.css` read
+- `web/src/app/opening-reads.ts` read
+- `web/src/app/ui-notes.tsx` read
+- `web/src/app/use-arrival.ts` read
+- `web/src/app/use-revealed.ts` read
+- `web/src/app/use-root.ts` read
+- `web/src/app/use-search-key.ts` read
+- `web/src/app/use-session-view.ts` read
+- `web/src/app/zod-jitless.ts` read
+- `web/src/bot-setup/BotSetupAddress.tsx` read
+- `web/src/bot-setup/BotSetupPage.tsx` read
+- `src/core/contract/x-settings-contract.ts` read
+- `src/core/contract/x-verdict.ts` read
+- `src/core/contract/x-wire.ts` read
+- `src/core/contract/zod-reasons.ts` read
+- `src/core/kernel/ai-runtime.ts` read
+- `src/core/kernel/article-extractor.ts` read
+- `src/core/kernel/article.ts` read
+- `src/core/kernel/batch-results.ts` read
+- `src/core/kernel/batches.ts` read
+- `src/core/kernel/capped.ts` read
+- `src/core/kernel/catalog-uses.ts` read
+- `src/core/kernel/database.ts` read
+- `src/core/kernel/failure-log.ts` read
+- `src/core/kernel/fetch-guard.ts` read
+- `src/core/kernel/fetch-policies.ts` read
+- `src/core/kernel/fetcher.ts` read
+- `src/core/kernel/file-store.ts` read
+- `src/core/kernel/guards.ts` read
+- `src/core/kernel/in-order.ts` read
+- `src/core/kernel/item-title.ts` read
+- `web/src/bot-setup/BotSetupStep.tsx` read
+- `web/src/bot-setup/BotSetupSteps.tsx` read
+- `web/src/bot-setup/BotSetupTask.tsx` read
+- `web/src/bot-setup/BotSetupTemplate.tsx` read
+- `web/src/bot-setup/BotSetupToken.tsx` read
+- `web/src/bot-setup/BotSetupWebhook.tsx` read
+- `web/src/bot-setup/bot-setup-page.css` read
+- `web/src/bot-setup/bot-setup-text.ts` read
+- `web/src/bot-setup/bot-token-api.ts` read
+- `web/src/bot-setup/use-bot-token.ts` read
+- `web/src/frame/FilterChips.tsx` read
+- `web/src/frame/FilterDialog.tsx` read
+- `web/src/frame/FilterGroups.tsx` read
+- `web/src/frame/FilterRow.tsx` read
+- `web/src/frame/Filters.tsx` read
+- `web/src/frame/Ghosts.tsx` read
+- `web/src/frame/ItemArt.tsx` read
+- `web/src/frame/ListParts.tsx` read
+- `web/src/frame/LoadingFilters.tsx` read
+- `web/src/frame/Masthead.tsx` read
+- `src/core/kernel/job-queue.ts` read
+- `src/core/kernel/json-arrays.ts` read
+- `src/core/kernel/link-naming.ts` read
+- `src/core/kernel/markdown-escape.ts` read
+- `src/core/kernel/markdown-images.ts` read
+- `src/core/kernel/meta-refresh.ts` read
+- `src/core/kernel/network.ts` read
+- `src/core/kernel/page-read-timeout.ts` read
+- `src/core/kernel/page-reader.ts` read
+- `src/core/kernel/page-unreadable.ts` read
+- `src/core/kernel/parsed-json.ts` read
+- `src/core/kernel/ports.ts` read
+- `src/core/kernel/provider-saved.ts` read
+- `src/core/kernel/public-host.ts` read
+- `src/core/kernel/read-again.ts` read
+- `src/core/kernel/retry-after.ts` read
+- `src/core/kernel/sealed-secret.ts` read
+- `src/core/kernel/sql-expressions.ts` read
+- `src/core/ai-tasks/ai-task-lifecycle.ts` read
+- `src/core/ai-tasks/ai-task-state.ts` read
+- `web/src/frame/Menu.tsx` read
+- `web/src/frame/MoreTopics.tsx` read
+- `web/src/frame/PageFrame.tsx` read
+- `web/src/frame/PagesMenu.tsx` read
+- `web/src/frame/PrimaryNav.tsx` read
+- `web/src/frame/RetryRegions.tsx` read
+- `web/src/frame/SharedItem.tsx` read
+- `web/src/frame/SignOut.tsx` read
+- `web/src/frame/SourceLogo.tsx` read
+- `web/src/frame/SourceMark.tsx` read
+- `web/src/frame/SourceSign.tsx` read
+- `web/src/frame/TopicLink.tsx` read
+- `web/src/frame/Unreachable.tsx` read

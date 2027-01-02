@@ -1,0 +1,122 @@
+# P18
+
+### P18-1 `revision` in the answer of the AI settings
+- Kind: removal
+- What / which older thing it serves: `GET` and `PUT /api/settings/ai` send the settings counter. It was added with the OpenRouter **Connect** flow (cdca9772), which is gone since 6a584e54.
+- Places: `src/features/ai/core/ai-settings.ts:39` (`aiView`); `src/core/contract/ai-settings-contract.ts:111` (`AiSettingsViewSchema`)
+- Proof: No code of the web app, Extension, bot or tests reads the field of this answer. `useAiFields` (`web/src/settings/use-ai-fields.ts:102`) takes `settings, providers, recommendations, models, unavailable`, and `use-ai-form.ts` takes `signedIn` and `sealingKey`. The save input has no revision (`AiSettingsInputSchema`), so a client cannot send it back. The two-writer check compares the revision on the server only (`ai-settings.ts:84`, `settingsAsLoaded`), and the test helper `revisionOf` reads the table, not the answer. The column and `LoadedAi.revision` stay.
+- Needs a step first: none
+
+### P18-2 Items found under an older spelling of their address (`storedAddressPaths` and its chain)
+- Kind: removal
+- What / which older thing it serves: A save or a lookup of a YouTube link also searches for Items whose `normalized_url` is not what today's `parseLink` gives. Those Items were saved before 72853412 (1 December 2026) made one key for all spellings; its message says "When only older spellings exist, reuse the lowest matching Item id" and "Keep stored keys".
+- Places: in the share only the export side (P18-3). The code: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:14` and `:106-112` (`addresses` of a `Naming`), `:130-132` (`firstStored`); callers `src/features/paste/core/page-save.ts:68`, `save-link.ts:98,242`, `links-held.ts:21-41`, `src/features/access/core/agent-token-budget.ts:164`; the inner `parseLink(normalizedUrl)` in `src/core/contract/link-place.ts:14`; tests `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122-145`
+- Proof: `items.normalized_url` is written only by an insert with a key from `parseLink` (`item-insert.ts`) or from a Restore of the same build, and no statement updates it. `parseLink` gives the same key for its own result: 400,000 generated addresses (YouTube, Spotify, GitHub, X, Reddit, plain hosts, tracking parameters) had no exception. So from empty storage every stored key equals `parseLink(key)`, and an exact match on `normalized_url` finds the same Item. The tests can only reach the code by storing an impossible key such as `https://m.youtube.com/watch?v=abc123&z=1` directly. The exact lookup of held links and budget places stays, as does the alias branch for short links.
+- Needs a step first: rewrite each `items.normalized_url` to `parseLink` of itself, and merge or delete Items that then share a key. Otherwise a new save of such a link makes a second Item. Check `item_aliases` and `waiting_links` the same way.
+
+### P18-3 Second comparison in `capturesItem`
+- Kind: removal
+- What / which older thing it serves: The Export and Restore rule for a page that waits for its fetch also accepts an Item key that only matches after a new `parseLink`. That is the old key of P18-2.
+- Places: `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`), used by `capturesItsItem` (`src/features/backup/core/restore-rules.ts:27`) and the record line of the Export
+- Proof: For every key that today's build stores, `parseLink(key).normalizedUrl === key` (see P18-2), so the second half equals the first. `identity === key` still refuses a page of another link.
+- Needs a step first: the key rewrite of P18-2; else an Export with a waiting page on such an Item ends `record-refused`.
+
+### P18-4 A task kind sent to the bot under its old name (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: The kind `tidy` goes out as `proposals`, because the installed skill refuses a kind it does not know.
+- Places: `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-kinds.ts:25-27`; `bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; roadmap item 3; the kinds `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals` in `bot/skills/threadsift/SKILL.md:61`
+- Proof: The doc sentence names the installed skill as the only reason. The task row, the job and every other part say `tidy`. The server accepts the answer by task id and stored kind, never by the sent name.
+- Needs a step first: a bot release whose skill lists `tidy`, installed on the owner's Grok Bot, and no open Tidying task.
+
+### P18-5 Answer `unsupported-task` when the bot reads a task
+- Kind: removal
+- What / which older thing it serves: `GET /api/ai-tasks/{id}` answers 400 for an open task whose kind or stored context this build does not know. Only a task that another build started can be so.
+- Places: `src/features/ai/core/ai-task-read.ts:22` (`kind: "unsupported"`), `:32-34`; `src/features/ai/http/ai-task-routes.ts` (the 400 of `readRoute` and the case `"unsupported"` in its handler)
+- Proof: A credential exists only on tasks from `startBotTask`, whose kinds are the work kinds, `x_intake` and the sample (`describerOf` covers all three). Their context is `JSON.stringify` of a value of the kind's own type (`bot-task-kind.ts`, `startOf`), so `describe` can parse it. A closed task answers 409 before this line. No test reaches the 400 of the read route. `describe` is typed as nullable, so the removal ends in a throw or a non-null type. The same null also feeds `webhookBodyOf` (`bot-task-send.ts`, `refused`), which no task of today's build reaches either. `UNSUPPORTED_TASK` stays for the two answer routes: an X link task sent to `/result`, or another task sent to `/intake`, is a real mistake of a bot.
+- Needs a step first: stop the Instance with no open Grok Bot task (or let them pass their one hour deadline).
+
+### P18-6 Test for a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: It renames a task to `topic_proposals`, a kind that f83b25e0 removed, and checks that the old task is answered 409 "so the bot cleans up".
+- Places: `test/bot-task-route.test.ts:128-140`
+- Proof: No writer makes this kind. It is the only test of the 409 of the read route (`readOf` after a close), so keep a case that fails a `related_pick` task and reads it. The changed kind and the title go. The 409 of the answer route is tested by the case before it (`:101-126`).
+- Needs a step first: none
+
+### P18-7 Part size in the answers of the Restore upload
+- Kind: removal
+- What / which older thing it serves: The server tells the browser the part size and the browser cuts and counts with it. That only matters when the page and the server come from builds with different part sizes.
+- Places: `src/features/backup/http/restore-routes.ts:63,99,108,183` and `restore-route-text.ts:93`; `src/features/backup/core/restore-upload.ts:17,45`; `restore-state.ts:133`; `src/core/contract/restore-contract.ts:245,281`, and the second parameter of `partsOf` at `:283`; `web/src/settings/restore-upload.ts:31,42,58,79,85,111-113`
+- Proof: d912940c removed the stored column `part_bytes` and made the size the constant `RESTORE_PART_BYTES`. Both answers only repeat that constant, and the browser already imports the contract and counts `parts` with the same constant at `restore-upload.ts:69` before it asks. So `partsOf(file.size, partBytes)` at `:85` always equals the number it just sent. Afterwards a page with another part size is still refused: `parts` does not fit (`wrong-parts`) or the body has the wrong length. The texts can name the number of bytes.
+- Needs a step first: none (reload an open Settings tab after the update)
+
+### P18-8 Body `{ "id": … }` in the 202 answers of Restore start, cancel and resume
+- Kind: removal
+- What / which older thing it serves: Three answers repeat the id that the caller put in the address. Nothing of today's build reads them, like the body of `POST /api/export` that d912940c dropped.
+- Places: `src/features/backup/http/restore-routes.ts:119,141,164` (`StartedRestoreSchema.pick({ id: true })`), `:228,254,274`
+- Proof: `web/src/settings/restore-api.ts` checks only `response.ok` in `startRestore` and ignores the answer in `cancelRestore` and `resumeRestore`. The routes are for the owner's session only, so no agent or bot calls them. The tests compare the status. 202 and 204 still tell a running cancel from a finished one.
+- Needs a step first: none
+
+### P18-9 Test of the migration that renamed the right `digest`
+- Kind: removal
+- What / which older thing it serves: It builds a database from before migration 0007 and checks the conversion of stored agent token rights.
+- Places: `test/change-scope-migration.test.ts` (whole file), with `migrations/0007_agent_change.sql:13` and `test/migration-fixtures.ts`
+- Proof: A fresh database has no token when 0007 runs, and today's build writes only `change`. The file tests nothing else.
+- Needs a step first: start each Instance once on a build with 0007, then join the migrations into one baseline.
+
+### P18-10 Executor test in `intakeOf`, and the executor parameter of its test helper
+- Kind: removal
+- What / which older thing it serves: The answer route refuses a task whose executor is not the Grok Bot. The origin is not a version, but no task can get there. The helper `insertedTask` still takes an `executor`, although its one caller always gives `grok-bot`.
+- Places: `src/features/ai/core/bot-answer.ts:46` (`task.executor !== GROK_BOT_EXECUTOR ||`); `test/bot-task-rows.ts:44,47,49`; `test/x-intake-answer.test.ts:132`
+- Proof: `callbackTaskOf` finds a task only by its `callback_hash` (`callback-credential.ts:49`). A CLI task is inserted with `callbackHash: null` (`src/features/ai/core/ai-tasks.ts:61`), and `credentialRenewed` runs only for tasks that `latestTask` found with the Grok Bot as executor. The other half, `kind === null`, stays: an X link task sent to `/result` reaches it.
+- Needs a step first: none
+
+## Looked old but stays
+- `refusedRecords` and `refusedItems` (`export-routes.ts:82`): GitHub descriptions are stored without a limit (`github-fetch.ts:44`) and Restore refuses one over 10,000 code points, so today's data can hold one.
+- `record-refused` (`export-routes.ts:82`): I found no input of today's build that reaches it, because a page is checked before it is stored, but it refuses a corrupt record and recognises no old form.
+- Purpose `release-wake` (`ai-task-writes.ts:14`): it is how the bot of today learns of a new release, the normal way to update it. Roadmap item 3 replaces its sample Digest by a ping.
+- `recommendation-unavailable` and its exception for a saved `recommended` (`ai-settings.ts:54-60`): the installed Claude Code can be too old or not answer `--version`, and Codex can list other models; both are outside programs.
+- `task.context ?? ""` (`ai-task-read.ts:32`): a Verify task has no context.
+- `reported` in `stateOf` and `stepOf`: the bot's own error answer until the job counts the try.
+- `settingsAsLoaded` and `languageHolds` (`ai-settings-revision.ts`): a save in another tab while a task runs.
+- ZIP64 sizes, the search for the end record behind a comment, names that end in `/`, and the extra field of a local header in `zip-directory.ts` and `zip-read.ts`: our Export writes only the ZIP64 offset and end records, but the owner can pack an Export again with another program.
+- `parts` in `POST /api/restore`: it lets the server refuse a wrong cut before the upload.
+- `dropped` and `missingFiles` of a finished Restore: an Export runs while the library changes.
+- `earlyMigrations` (`test/check-automation.test.ts:78`): it guards against a failed build after a migration, not against a build that runs beside another.
+- `if not exists` in `keepSentTexts` (`test/bot-task-fixtures.ts:27`): `saveBot` can run more than once on one Instance.
+- `BOT_TASK_KINDS` cases, `resend` and "answered before" in `test/bot-task-orders.ts`: a resend after a lost webhook answer is a current behaviour.
+
+## Files
+- `test/bot-task-fixtures.ts`: read
+- `src/features/backup/core/schema-tables.ts`: read
+- `src/features/backup/core/zip-directory.ts`: read
+- `src/features/backup/core/zip-read.ts`: read
+- `src/features/backup/core/zip.ts`: read
+- `src/features/backup/http/daily-copy-route.ts`: read
+- `src/features/backup/http/export-routes.ts`: read
+- `src/features/backup/http/restore-route-text.ts`: read
+- `src/features/backup/http/restore-routes.ts`: read
+- `src/features/ai/core/ai-kind-model.ts`: read
+- `src/features/ai/core/ai-kind-publish.ts`: read
+- `src/features/ai/core/ai-kind-types.ts`: read
+- `src/features/ai/core/ai-kind.ts`: read
+- `src/features/ai/core/ai-load.ts`: read
+- `src/features/ai/core/ai-run.ts`: read
+- `src/features/ai/core/ai-settings-revision.ts`: read
+- `src/features/ai/core/ai-settings.ts`: read
+- `src/features/ai/core/ai-task-progress.ts`: read
+- `src/features/ai/core/ai-task-read.ts`: read
+- `src/features/ai/core/ai-task-writes.ts`: read
+- `src/features/ai/core/ai-tasks.ts`: read
+- `test/bot-task-http.ts`: read
+- `test/bot-task-lifecycle.ts`: read
+- `test/bot-task-orders.ts`: read
+- `test/bot-task-route.test.ts`: read
+- `test/bot-task-rows.ts`: read
+- `test/bot-task-steps.test.ts`: read
+- `test/browser-storage.ts`: read
+- `test/change-scope-migration.test.ts`: read
+- `test/check-automation.test.ts`: read
+- `test/check-writes-guards.test.ts`: read
+- `test/check-writes.test.ts`: read
+- `test/claim-fixtures.ts`: read
+- `test/cli-process-ends.test.ts`: read

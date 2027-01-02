@@ -1,0 +1,85 @@
+# Y13
+
+### Y13-1 Four retired task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: The skill tells the bot how to answer `topic_overview`, `topic_proposals`, `disagreement_proposals` and `proposals`. The first three belong to features removed on 30 December (f83b25e0, "remove Proposals, Pins and the weekly check"; 71e9f1fc). `proposals` lives on only as the disguise of `tidy` for the installed skill.
+- Places: `bot/skills/threadsift/SKILL.md:61`. What keeps `proposals` alive: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), called at `src/features/ai/core/bot-task-send.ts:62` and `src/features/ai/core/ai-task-read.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; roadmap.md item 3.
+- Proof: `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts:9`) knows only `digest`, `related_pick`, `tidy` and the X intake, and `JOB_KINDS` (`src/core/contract/job-contract.ts:7`) has none of the four. So the first three can never be sent. `proposals` is sent only because `kindForBot` renames `tidy`, "because its installed skill refuses a kind it does not know" (the doc above). The line must name `tidy` instead.
+- Needs a step first: For the first three, none. For `proposals`: release the skill with `tidy`, update the Grok Bot and let a chat turn save the staged skill, and only then drop `kindForBot`. Otherwise Tidying tasks end as `unsupported-kind`.
+
+### Y13-2 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: The example Digest still carries the Summary that Digests lost in 71e9f1fc ("The Summary is gone").
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27`) has `title`, `topic`, `tags`, `keyPoints` and `keptComments`. It is a plain `z.object`, so it drops `summary` unread. The bot writes a text on every X link task that nothing stores. `test/bot-skills-examples.ts:44` parses the example with that schema and passes without the field. Lead outside this share: the same commit says "A caller that still sends a `summary` or longer lists is not refused", so check the wide limits at `src/core/contract/digest-schema.ts:9` and `:11` too.
+- Needs a step first: none for the repository. The Grok Bot gets the text with the next bot release.
+
+### Y13-3 Named import cursors (table `imports`, `import` of the batch call, `GET /api/imports/{name}`)
+- Kind: removal
+- What / which older thing it serves: A caller could store a cursor under a name of its choice with a batch of links and read it back. The bot did this up to bot-v23; since bot-v24 it uses only the separate `bookmark_window`.
+- Places: in this share the words "Import cursors" at `src/features/backup/http/restore-route-text.ts:41` and "or Import cursor" at `:71`. The chain: `src/core/schema/import-tables.ts:7` (`imports`), `src/core/contract/import-contract.ts:5`, `:7`, `:11` to `:38` and `:64` (also the reserved-name check, which only keeps the two stores apart), `src/core/contract/batch-wire.ts:17`, `:21` and `:33`, `src/features/paste/core/import-cursor.ts`, `src/features/paste/core/batch-paste.ts:266` to `:295`, `src/features/paste/http/import-route.ts`, `src/features/paste/http/batch-routes.ts:41`, `:46`, `:51`, `:54`, `:62` and `:92`, `src/http/routes.ts:59`, `src/features/backup/core/backup-tables.ts:151`, `src/features/paste/core/paste-refusal.ts:36`, `docs/architecture/export-backup-and-restore.md:44`; tests `test/batch.test.ts`, `test/restoring.test.ts`, `test/restore-limits.test.ts`, `test/token-scopes.test.ts`, `test/token-budget.test.ts`, `test/waiting-links.test.ts`, `test/openapi.test.ts:199`.
+- Proof: The bot-v23 script wrote `body["import"] = {"name": mode, "cursor": ids[0]}` and read `/api/imports/{name}`. Today's script sends only `{"links": ...}` (`bot/scripts/threadsift.sh:237`) and uses only `/api/imports/x-bookmarks-marker` (`:35`, `:36`), which reads and writes `bookmark_window`. A search of `web/`, `extension/`, `bot/` and `smoke/` finds no sender of `import` and no reader of the route; only tests use them. The guide for agents (`skills/threadsift-api/SKILL.md:52` to `:60`) does not mention the field. An agent can see it in the document of `/api/v1`, but not the route that reads a cursor back, because `servedDocument` keeps only paths under `/api/v1/` (`src/http/served-document.ts:88`).
+- What he loses: an agent of his own that found `import` in the API document could no longer store a cursor. The batch schema is not strict, so the field would be ignored without an error.
+- Keep: `bookmark_window`, its route, its constants and the "bookmark window" words in both texts.
+- Needs a step first: Update the Grok Bot to bot-v24 or later. Check that no script of his own sends `import`. Dropping the table is a schema change, so it goes into the new baseline; rows of the old bot in `imports` can be thrown away.
+
+### Y13-4 `older <tag>`: a bot that is newer than its Instance
+- Kind: removal, my choice
+- What / which older thing it serves: A word, a one-time alert and its notice file tell the owner that the Instance expects an older bot release. This serves only an Instance of an older build beside a newer bot.
+- Places: `bot/skills/threadsift/SKILL.md:43` (the word in the lists of `update` and `notice`) and `:181` (the alert). Chain: `bot/scripts/threadsift.sh:409`, `:806`, `:828`, `:880` to `:883`; `bot/update.md:6` (bullet `older <tag>`); `bot/skills/threadsift-setup/SKILL.md:23`; `test/bot-script-events.test.ts:156`.
+- Proof: With today's build of every part, the Instance names the release the bot runs. The bot installs only the release the Instance names, so it can be ahead only after the Instance went back to an older build, or when a newer template or a second, newer Instance updated the shared install.
+- Keep: the comparison in `settled` (`bot/scripts/threadsift.sh:853`), which refuses to go back. It can end in an existing word such as `waits <tag>`.
+- What he loses: the explanation why the bot does not follow after he rolls an Instance back.
+- Needs a step first: none. Script and skill must change in the same bot release.
+
+### Y13-5 `unsupported-kind`: a task kind the bot does not know
+- Kind: removal, my choice
+- What / which older thing it serves: The skill reports "any other kind" with a reason word of its own. Only an Instance that is newer than the installed bot can send such a kind.
+- Places: `bot/skills/threadsift/SKILL.md:62` (first sentence); `bot/scripts/threadsift.sh:72`.
+- Proof: The Instance can send only `digest`, `related_pick`, `tidy` and `x_intake` (`src/core/compose/bot-kinds.ts:9`) and the `ping`. Once Y13-1 is done the skill names every one, so nothing of today's build reaches the sentence. `kindForBot` exists because of this very refusal.
+- What he loses: a clear reason on the task when he adds a kind and has not updated the bot. `no-answer` still ends such a task with an error.
+- Needs a step first: Y13-1, and the Grok Bot updated to that release.
+
+### Y13-6 Restore phase `highlights`
+- Kind: unsure
+- What / which older thing it serves: Restore places every Highlight again in the restored text. When the phase was written (66095817, 16 November), Restore also took zips of older migrations; today it refuses every other migration and record layout.
+- Places: `src/features/backup/http/restore-route-text.ts:13`. Chain: `src/core/contract/restore-contract.ts:16` (`"highlights"`) and the four `RESTORE_ANCHOR_*` limits, `src/features/backup/core/restore-highlights.ts`, `src/features/item/core/highlight-restored.ts`, `test/restore-highlights.test.ts`.
+- Proof: The zip carries `status`, `start`, `prefix`, `suffix` and `hint` of each Highlight (`src/features/backup/core/backup-tables.ts:106`) and the text they point into, and another migration is refused (`src/features/backup/core/restore-check.ts:52`). So for a zip of the same build the phase should compute the values it already has. The test shows an effect only after it breaks the source by hand (`update highlights set start = 0`).
+- Why unsure: two effects remain. A zip of another build with the same migration and layout but other text projection code gets corrected places, which is burden. But a damaged or edited zip with a wrong `start` is corrected too, and a comment Highlight whose comment row was left out (`dropped`) becomes `gone`. `HIGHLIGHT_RULE` (`src/features/backup/core/restore-rules.ts:63`) checks only that `start` and `status` fit each other, so nothing else catches those. I ran no Restore without the phase.
+- Needs a step first: none known. Before a removal, prove on a zip of today's build that the phase changes no row, and decide what refuses a wrong `start`.
+
+## Looked old but stays
+
+- `bot/SHA256SUMS` beside `bot/RELEASE.sha256`: the bootstrap line checks every file in its list and the skill pins the list's hash, so that list cannot hold the skill (`docs/architecture/extension-and-threadsift-bot.md:29`).
+- `bot/skills/threadsift/SKILL.md:188`, the check "this install is newer than": a refusal, and the lock and the private folder guard against a second run and a broken download today.
+- `bot/skills/threadsift/SKILL.md:181`, `routines <tag>` and the staged skill (`:183`): part of the normal way to update the bot, because a routine run may not save a skill or change a routine.
+- `bot/skills/threadsift/SKILL.md:17`, the version in memory: `bot/update.md` step 5 compares it with the new tag to tell what changed, and `VERSION` already holds the new tag by then.
+- `bot/skills/threadsift/SKILL.md:182`, "The earlier token still works for everything else": true today for any token when Bot setup makes another one.
+- `bot/skills/threadsift/SKILL.md:150` to `:177`, the word "cursor": an old name for the bookmark window, but the commands and the field are current.
+- `src/features/backup/http/restore-route-text.ts:19`, `dropped`: counts rows that Restore leaves out of a damaged or edited zip; Settings shows it.
+- `src/features/backup/http/restore-route-text.ts:14`, missing Digests queued at the end: a library exported without a Provider and restored where one is saved.
+- `src/features/backup/core/library-changes.ts:43`, the key from a unique index: `item_tags` has no primary key and needs it.
+- `src/features/backup/core/library-changes.ts:105`, `pending_pages` and `jobs` as change sources: their state is written into the exported Item record.
+- `web/src/settings/XLimitForm.tsx:31`, `previous`: two tabs of the same build that save limits at once.
+- `test/x-withdraw-marks.test.ts:30`, `slice: "all"`: the other slices are used when X fails a large check job (`src/features/x/core/x-check-slice.ts:14`).
+- `test/x-withdraw-marks.test.ts:105`, a Highlight on a reply that is no longer stored: a refresh can drop a reply and keep its Highlight.
+- `test/guard-lint.test.ts:22` and `:43`, `createCipheriv`: no source file uses it, but the rule guards new code and serves no older build.
+- `design/system/styles/fallback-faces.css`, imported at `design/system/system.css:2`: fonts shown while the web fonts load.
+- `docs/demo-library.md`: the seed list of the planned demo (roadmap.md item 2).
+
+## Files
+
+- ~/.cache/threadsift-compat/src/test/export-changes.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-marks.test.ts: read
+- ~/.cache/threadsift-compat/src/bot/skills/threadsift/SKILL.md: read
+- ~/.cache/threadsift-compat/src/test/guard-lint.test.ts: read
+- ~/.cache/threadsift-compat/src/design/system/system.css: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsColumns.tsx: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-graph.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/http/restore-route-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/XLimitForm.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/library-changes.ts: read
+- ~/.cache/threadsift-compat/src/docs/demo-library.md: read
+- ~/.cache/threadsift-compat/src/bot/SHA256SUMS: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/catalog-uses.ts: read
+- ~/.cache/threadsift-compat/src/test/made-picture.test.ts: read

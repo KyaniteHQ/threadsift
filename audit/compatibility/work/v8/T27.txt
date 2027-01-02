@@ -1,0 +1,42 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 3
+
+## Covered
+- H01-16 -> T27-10 (part a)
+- Y09-2 -> T27-1 (the same step first: remove old private files in every checkout)
+- Y11-10 -> R5-T27-9 (stays, type narrowing)
+- Y11-14 -> R5-T27-19 (stays, type narrowing)
+- Y24-8 -> R4-T27-1
+- Y43-11 -> T27-10 (part c)
+- Y44-11 -> R5-T27-10 (stays; it lists the same lines in `source-writes.ts`, and the loop at :1016 follows from :1024-1025)
+- Y44-12 -> R5-T27-12 (the captures, stays) and R5-T28-2 (the index at `source-writes.ts:625`, stays)
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R7-T27-1 The null check before comparing the Grok Bot address on Remove
+- Class: B
+- Verdict: delete now
+- Merged from: Y45-15
+- What it is, and which older thing it serves: after the owner removes the Grok Bot, the form empties the address field if it still shows the saved address. The line first asks whether the saved address is null. The comparison behind it already gives false in that case. No older version is behind it.
+- Places:
+  - `web/src/grok-bot/use-grok-bot-form.ts:115` (`useRemove`): becomes `if (grokBotAddressOf(value) === view.webhookUrl) set("");`
+- Proof: `grokBotAddressOf` always returns a string (`src/core/contract/grok-bot-contract.ts:36-40`), and a string is never equal to null. `webhookUrl` is null only when no bot is configured (`grok-bot-contract.ts:55`, `src/features/ai/core/grok-bot-settings.ts:61`). Both forms then do nothing. `keyIsRequired` at `use-grok-bot-form.ts:45` already compares the same two values without the check. 16b3da46 (#1144, 2026-12-24) wrote the line in this form.
+- What you tried to save it: an empty field without a saved bot gives `"" === null`, which is false. A second tab that removed the bot first does not change the result either. The type checker does not need the check: `pnpm run typecheck`'s main project passed in a throwaway copy without it. R2-T27-3 is the same kind of comparison in another file.
+- Must keep working, and how to check it: Remove empties a field that shows the saved address, and keeps a new address that was typed but not saved. No test file covers this, so check it in Settings. Oxlint was not run on the change.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R7-T27-2 Missing table argument in the write check's test
+- Class: C. Verdict: stays. Merged from: Y11-12.
+- Tidying only. Without `table === undefined` at `test/check-writes-guards.test.ts:120` the type check fails at :129, because an indexed argument can be undefined.
+
+### R7-T27-3 Null revision value in the write check's test
+- Class: C. Verdict: stays. Merged from: Y11-13.
+- Tidying only. Without the null case at `test/check-writes-guards.test.ts:147` the type check fails there. A type predicate would have to be written in its place.
+
+### R7-T27-4 Missing text node in the Highlight test
+- Class: C. Verdict: stays. Merged from: Y18-15.
+- Tidying only. Without `node?.` and `?? ""` at `test/highlight-anchor.test.ts:167` the type check fails, because `firstChild` and `textContent` can be null in the DOM types. An assertion would replace them.

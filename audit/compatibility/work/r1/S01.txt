@@ -1,0 +1,159 @@
+# S01: migrations/0000_library.sql and migrations/0001_daily_copy.sql
+
+Method: both files read in full, then all nine migrations applied to an empty in-memory SQLite. I compared the resulting schema with `src/core/schema/*` and traced each remaining column, CHECK value, default, trigger and index to a writer and a reader. For the indexes I logged `EXPLAIN QUERY PLAN` for the statements of 37 single test files in a throwaway copy. Three of them (`restore-run`, `search`, `daily-copy`) failed with the logging patch and pass without it, so their plans may be incomplete.
+
+`migrations/0000_library.sql` itself was cleaned on 28 December 2026 (d912940c, PR #1400). Most burden in it dates from the two days after, when 71e9f1fc (#1441), 0bc2eac0 (#1440) and d33f7b97 (#1448) removed features by conversion instead of by editing the baseline.
+
+### S01-1 The chain of nine migrations instead of one baseline
+- Kind: removal
+- What / which older thing it serves: `0000` creates 20 tables that later files drop for good, and `0001` to `0008` alter, convert and rebuild what `0000` made. Only a database made by a build between 28 and 30 December 2026 needs that. An empty database needs the end state only. The runner stays.
+- Places:
+  - `migrations/0000_library.sql:1-1629`, `migrations/0001_daily_copy.sql:1-5` and `migrations/0002_one_digest.sql` to `migrations/0008_highlight_note.sql` (whole files), to be replaced by one `0000_library.sql`; `migrations/meta/_journal.json` (nine entries become one); `migrations/meta/0008_snapshot.json` (generate again as `0000_snapshot.json`).
+  - Tables that exist in `0000` only to be dropped: `catalog_version` (`0006`), and in `0002` `tag_merge_proposals`, `topic_merge_proposals`, `highlight_lost_proposals`, `overview_gap_proposals`, `items_disagree_proposals`, `merge_runs`, `proposals`, `pins`, `disagreement_pins`, `topic_pages`, `topic_checks`, `log_entries`, `log_start`, `vault_settings`, `mirror_notes`, `mirror_files`, `reddit_account`, `reddit_settings`, `openrouter_connect_transactions`; also their indexes, their `library_changes_*` and `*_proposals_gone` triggers, and the seed rows at `migrations/0000_library.sql:1614` (`catalog_version`) and `:1618` (`log_start`).
+  - Columns that exist in `0000` only to be dropped or renamed in `0002`: `digests.summary`, `supplied_digests.summary`, `items.resurfaced_on` with its index, `items.read_to_end` (renamed to `opened`), `database_identity.no_older_on`, `threads.archived_at`, `threads.linked_url`, `threads.post_link`, `jobs.topic_id`, `settings.base_url`, `settings.sealed_key`.
+  - `0001:1` and `0001:5` drop and recreate the index `exports_one_live`; `0002` and `0006` both rebuild `jobs`.
+  - Data conversions, all without effect on an empty database: the four opening statements of `0002`, `0006`, `0007`, `0008` and the three of `0004` (refuse during a Restore, end open Exports, empty `library_changes`, close Export jobs); the Reddit, Summary, job, AI task and reading progress conversions of `0002`; the rewrite of the agent token right `digest` to `change` in `0007`.
+  - Tests that check only the conversions: `test/one-digest-migration.test.ts` (123 lines), `test/tidy-migration.test.ts` (63), `test/highlight-note-migration.test.ts` (64), `test/change-scope-migration.test.ts` (41) and their helper `test/migration-fixtures.ts` (85, imported by those four only).
+  - Docs: `docs/architecture/database-and-search.md:34` (names the first four statements of `0008_highlight_note.sql`, which will not exist), `docs/architecture/export-backup-and-restore.md:38` (the insert into `guards` that opens a migration), roadmap item 1 at `roadmap.md:7`. `CHANGELOG.md:15` (a Restore that blocks the update) is in the unreleased notes and describes the same guard.
+- Proof: built an equivalent single file from the end state in a throwaway copy, with S01-2 to S01-4 included, and cut the journal to one entry. These files then passed: `d1-migrations`, `restore-run`, `restore-row-rules`, `backup-tables`, `library-change-triggers`, `daily-copy`, `export-changes`, `search`, `item-opened`, `x-thread-storage`, `item-writers-neighbour`, `stored-state-rules`, `check-writes`. `digest-placed` and `tidying` failed only on the missing default of S01-4. The four conversion tests above cannot run without the chain and were not run. Brought in by d912940c (#1400), 51d299ff (#1432), 71e9f1fc (#1441), 94d0bedd (#1442), 623d12bd (#1443), 058f65f8 (#1445), d33f7b97 (#1448), fc8e5564 (#1449), ea72726c (#1451).
+- Must keep working:
+  - The runners `src/targets/worker/migrate.ts` and `applyMigrations` in `src/targets/node/database.ts`, the ledger `d1_migrations`, `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts`.
+  - The CHECK `guards_restore` (value 2 in `guards`): every guarded write uses it while a Restore runs (`src/core/library-hold/restore-hold.ts`), not only migrations.
+  - The seed rows of `ai_settings_revision` (`0000:1612`) and `database_identity` (`0000:1616`). `UninitializedDatabase` is thrown without the identity row. The column default `'en'` of `ai_settings_revision.language` must stay as long as the seed row omits the language.
+  - The triggers and virtual tables that Drizzle does not generate: `restores_insert_guard`, `restores_update_guard`, `search_words`, `search_vocab`, the three `search_parts_*`, the three `settings_revision_*`, and all `library_changes_*` and `item_revisions_*` that still have a table.
+- Needs a step first: yes, for every Instance with data.
+  - Finish or cancel each Restore and take a fresh Export. The Export of the current build is refused by the new one whenever the newest migration name differs (`other-release`), so it is a fallback for the current build only.
+  - Convert each database once and rewrite its ledger. If the new file keeps the name `0000_library.sql`, the runner counts it as applied and changes nothing. The ledger then still ends at `0008_highlight_note.sql`, so `NEWEST_APPLIED` (`src/features/backup/core/export-format.ts:161`) never equals the name in the build, and `DATABASE_IS_OF_THIS_BUILD` (`src/features/backup/core/daily-copy-rules.ts:14`) is false. With any other name the file fails on `CREATE TABLE`.
+  - Read-only check: `SELECT name FROM d1_migrations ORDER BY name` shows which files a database has; `SELECT count(*) FROM restores WHERE state IN ('uploading','running','paused','cancelling','cancel-failed') OR (state = 'failed' AND wrote = 1 AND id = (SELECT max(id) FROM restores))` must be 0.
+- Confidence: high
+
+### S01-2 Column items.reading_progress and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading position of an earlier build. The column stayed only because a table CHECK names it and `0002` did not want to rebuild `items`.
+- Places:
+  - `migrations/0000_library.sql:48` (column and `items_reading_progress_check`), `:55` (`items_read_at_end_check`); `migrations/0002_one_digest.sql:210` and `:212` (conversion).
+  - `src/core/schema/item-tables.ts:19-20` (constants), `:30-33` (`readingProgressColumn`), `:54` (column), `:64-67` (check).
+  - `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` stays in it), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `tools/checks/writes/derived-rows.ts:320`.
+  - `test/restore-row-rules.test.ts:28-29` (both entries of `NOT_COMPARED`, which becomes empty and can go with its use), `test/one-digest-migration.test.ts:22`.
+  - `docs/architecture/database-and-search.md:38`, the half sentence “So `items.reading_progress` stays, always null, …”.
+  - `migrations/meta/0008_snapshot.json` (generated).
+- Proof: `grep -rniE "reading_?progress|read_at_end"` over the repository finds only the places above and `CHANGELOG.md:30`. Nothing writes or reads the column, so it is always null and `items_read_at_end_check` can never refuse. 0bc2eac0 (30 December 2026, #1440) ended the feature; 71e9f1fc (#1441) emptied the column and says in its message why it stayed. Removed in a throwaway copy: the tests named in S01-1 pass.
+- Must keep working: `items.opened`, and the rule that opening an Item raises no Item revision. `item_revisions_items_update` does not name the column, so the trigger does not change.
+- Needs a step first: `items` has to be rebuilt on each real database, or the library moved to a new one. SQLite refuses `DROP COLUMN` while the table CHECK names the column. A drop of `items` with foreign keys on deletes every row that names an Item. Read-only check that no value is lost: `SELECT count(*) FROM items WHERE reading_progress IS NOT NULL` gives 0.
+- Confidence: high
+
+### S01-3 The value 'reddit' in the CHECK of thread_comments.source
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments of an earlier build.
+- Places: `migrations/0000_library.sql:744`; `src/core/schema/thread-tables.ts:63` (the literal list `["reddit", "x"]`, which should use `THREAD_SOURCES` like `:33`); `docs/architecture/database-and-search.md:38` (“and the CHECK of `thread_comments` still names Reddit”); `migrations/meta/0008_snapshot.json`. `test/restore-row-rules.test.ts:40` leaves `"reddit"` out of the tried values, unlike `:39`, and can take it.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only insert outside Restore is `commentInsert` in `src/features/item/core/thread-store.ts`, which copies the Source of an Item that has a thread, and only X reads give a thread. `0002` deletes the Reddit rows. 71e9f1fc (#1441) removed Reddit from `THREAD_SOURCES` and wrote the old list into the schema in the same commit.
+- Must keep working: X replies. A Restore row with another Source is still refused, then by the narrower CHECK.
+- Needs a step first: a rebuild of `thread_comments` with its triggers. Read-only check: `SELECT count(*) FROM thread_comments WHERE source <> 'x'` gives 0.
+- Confidence: high
+- Note: S01-6 removes the whole column and then covers this one.
+
+### S01-4 DEFAULT '[]' of digests.from_comments
+- Kind: removal
+- What / which older thing it serves: Digest rows that existed when `0002` added the column. `ALTER TABLE ... ADD` needs a default for a `NOT NULL` column.
+- Places: `migrations/0002_one_digest.sql:206`; `src/core/schema/digest-tables.ts:38`. Tests that lean on it: `test/digest-placed.test.ts:28`, `test/tidying.test.ts:133`, `test/tidy-opening.test.ts:33`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`, and the typed inserts at `test/digest-state.test.ts:50`, `test/guarded-delete-writes.test.ts:74`, `test/made-picture.test.ts:151`.
+- Proof: the only insert in the product is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), and its caller always gives the column (`src/features/digest/core/digest-publish.ts:78-85`, through `lines`). Restore requires the column (`src/features/backup/core/backup-tables.ts:90`). After removing the default, `tsc` reports errors in the three test files above and none in `src`. The repository's own rule at `docs/architecture/database-and-search.md:42` says a default belongs only where an insert leaves the column out.
+- Must keep working: `NOT NULL` and `digests_from_comments_check`, which refuse a wrong row.
+- Needs a step first: none for the data; it goes with the rebuild of S01-1.
+- Confidence: high
+
+### S01-5 Seed rows in sqlite_sequence
+- Kind: removal
+- What / which older thing it serves: nothing current. The nine rows with 0 repeat what table rebuilds of the 28 migrations before the baseline left behind. d912940c compared the new baseline with them object by object. Five of the nine tables no longer exist: `disagreement_pins`, `log_entries`, `mirror_notes`, `pins` and `proposals`.
+- Places: `migrations/0000_library.sql:1619-1629`; `migrations/0002_one_digest.sql:147` (deletes the rows of dropped tables).
+- Proof: SQLite adds the row at the first insert into an `AUTOINCREMENT` table. The baseline seeds only some of those tables and leaves out `items`, `topics`, `tags`, `highlights` and `jobs`, which work without one. The Export takes whatever rows exist (`src/features/backup/core/export-format.ts:179-202`), and Restore updates a row or inserts a missing one (`src/features/backup/core/restore-sequences.ts:18-37`). With the statement removed in a throwaway copy, these pass: `restore-run`, `restore-limits`, `restore-cancel`, `restore-cancel-traces`, `restore-finish`, `restore-steps`, `export-slices`, `backup-tables`, `library-hold`, `exported-tables` and three migration tests.
+- Must keep working: `restore-sequences.ts` and the `sequences` of the Export manifest, which keep ids of deleted rows from being given out again.
+- Needs a step first: none. Rows in existing databases are real counters and must not be deleted.
+- Confidence: high on the lack of effect, medium on the exact origin
+
+### S01-6 Column source of threads and thread_comments, with the composite foreign key
+- Kind: removal
+- What / which older thing it serves: the time when Reddit and X threads shared the two tables. 4a79c3ab (21 November 2026, #685) added the column so that a reader could tell them apart. Since 71e9f1fc (30 December 2026, #1441) every row holds `'x'`.
+- Places:
+  - `migrations/0000_library.sql`: `source` in `thread_comments` and `threads`, both composite foreign keys, `:744`, `:759`; the rebuilt `threads` in `0002`.
+  - `src/core/schema/thread-tables.ts:13` (import), `:23`, `:29-33`, `:41`, `:59-63`; `THREAD_SOURCES` and `ThreadSource` at `src/core/contract/item-contract.ts:14-16`.
+  - Writers: `src/features/item/core/thread-store.ts:5`, `:45`, `:52`, `:62`, `:90`, `:108`.
+  - Filters that are always true: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`.
+  - Export columns: `src/features/backup/core/backup-tables.ts:36`, `:41`.
+  - Tests: `test/restore-row-rules.test.ts:39-40`, `test/table-rows.ts:52`, `:58`, `test/item-withdraw-neighbour.test.ts:35-36`, `test/item-reads-neighbour.test.ts:27-28`, `test/item-saved-rules.test.ts:48`, `test/bot-kinds-apply.test.ts:116`, `test/x-removed-copies.test.ts:414`.
+  - Docs: `docs/architecture/database-and-search.md:64` (why `items_id_source` must stay).
+- Proof: nothing selects the column for an answer, and the only reads are the three filters above. With one possible value it separates nothing. A plain foreign key on `item_id` created without the column, without both CHECKs and without `items_id_source` still deletes a thread with its Item (tried on SQLite with the generated baseline).
+- Must keep working: the delete cascade from `items`. The database today also refuses a thread under an Item that is not from X. Current code cannot write one, but a forged or damaged Export could. If the owner wants that refusal, Restore needs a check of the Item's Source in its place.
+- Must also be looked at: the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`, `migrations/0000_library.sql:59`). Its stated reason ends with this column. SQLite also uses it today as a covering index for the count of Items by Source and for some scans, so measure before dropping it, or replace it with a plain index on `source`.
+- Needs a step first: a rebuild of both tables, together with S01-1. Same read-only check as S01-3, also for `threads`.
+- Confidence: medium. The column is constant for certain. What would settle it is whether the owner counts the refusal of a thread under another Source as a current behaviour.
+
+### S01-7 CHECKs written inside column types
+- Kind: removal
+- What / which older thing it serves: tables that already existed when a column with a CHECK was added. SQLite can add such a CHECK only on the column itself, so the schema hides it in the type text of a Drizzle `customType`. One baseline can state each as a normal table `check()`.
+- Places: `src/core/schema/item-tables.ts:22-28` (`digestMarkerColumn`), `src/core/schema/job-tables.ts:30-33` (`attemptSuppliedColumn`), `src/core/schema/digest-tables.ts:17-26` (`fromCommentsColumn`, type text only), `src/core/schema/export-tables.ts:18-23` (`copyStateColumn` and `NO_COPY`), `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`); `migrations/0001_daily_copy.sql:4`; the column constraints in `migrations/0000_library.sql` for `items.digest_marker`, `jobs.attempt_supplied` and `ai_tasks.release`. `readingProgressColumn` goes with S01-2.
+- Proof: the other tables state the same kind of rule with `check()`. `ai_tasks_purpose_check` is a table `check()` in `src/core/schema/ai-task-tables.ts` but a column constraint in the SQL, which shows the same origin. `copyStateColumn` came with 51d299ff (#1432), `languageColumn` and `fromCommentsColumn` with 71e9f1fc (#1441), the others with or before b18827cf (#1092).
+- Must keep working: every rule itself and its constraint name, because `test/restore-row-rules.test.ts` finds each CHECK by name. `fromCommentsColumn` must keep `toDriver` and `fromDriver`, which parse the stored lines.
+- Needs a step first: none for the data; do it in the same change as S01-1.
+- Confidence: medium. That the form comes from `ALTER TABLE` is my reading of the history; no commit message states it. Behaviour is the same either way, so this only makes the schema simpler.
+
+### S01-8 The reason "secret" for the table settings in a test
+- Kind: removal
+- What / which older thing it serves: `settings.sealed_key`, the saved key of a model Provider, which `0002` dropped.
+- Places: `test/backup-tables.test.ts:42` (`settings: "secret"`). The fitting reason exists: `"provider-choice"`, as for `ai_settings_revision` and `x_settings`.
+- Proof: `src/core/schema/ai-settings-tables.ts` holds only `provider`, `model`, `effort` and `cli_choice`. The column went with 71e9f1fc (#1441).
+- Must keep working: the test, which still has to name `settings` as left out of the Export. The reason `"secret"` stays for `github_settings`, `x_api_settings` and `grok_bot_settings`.
+- Needs a step first: none
+- Confidence: high
+
+### S01-9 Text about old zips and the overlap with the previous Worker
+- Kind: removal
+- What / which older thing it serves: an Export made before `0002`, and the minutes in which the previous Worker runs on the new schema.
+- Places: `docs/guides/self-hosting.md:167`, the three sentences from “The last build that restores a zip from before the change to one Digest form has” to “deploy the new release to the same Worker”; `docs/architecture/export-backup-and-restore.md:36`, the sentence “The build that made it still restores it, and an update then converts that library”; `docs/architecture/database-and-search.md:44-46` (section “Deploying beside the previous release”).
+- Proof: the first two describe the way through an older build and the conversions of S01-1, which no longer exists after the baseline. The third says itself that a migration need not avoid the overlap until v1.0.0, so it asks for nothing today.
+- Must keep working: the refusals `other-release` and `other-build`, their texts, and the advice to take a new Export after each update.
+- Needs a step first: convert or give up any zip from before the baseline, then remove the first two. To see which build made a zip, read `migration` in its `threadsift.json`.
+- Confidence: high for the first two after S01-1, medium for the third, which the owner may want again after v1.0.0
+
+### S01-10 Dry run with a rollback file
+- Kind: removal, my choice
+- What / which older thing it serves: no particular version. It tries a pending migration on a copy of a database, and a hand-written file that turns the schema back for an older build.
+- Places: `tools/checks/migration-dry-run.ts` (131 lines), `tools/checks/migration-compare.ts` (212 lines), `docs/architecture/ci-releases-and-rollback.md:71-77` (“Dry run of a migration”) and the bullets “A migration narrowed a CHECK” and “Undo a schema with a rollback file” in the rollback section near `:191-192`.
+- Proof: a search for `migration-dry-run` and `migration-compare` finds only the two files and that document: no `package.json` script, workflow or test runs them. `migrations/` holds no rollback file. With one baseline there is no pending migration to try.
+- Must keep working: the migration runner, and `test/d1-migrations.test.ts`.
+- Needs a step first: use it for the one-time conversion of S01-1 before removing it.
+- Confidence: medium. The owner loses a check that he would want before the first migration after v1.0.0. The `--rollback` half can go alone.
+
+## Looked old but stays
+
+- `items.kind` and `items.source` values for Reddit (`0000`, `items_source_kind_check`): a saved Reddit link is still an Item, `src/core/contract/links.ts:153` gives both kinds, and `src/features/reddit/core/oembed-details.ts` reads its title and community.
+- `items.community`: written from Reddit's oEmbed answer, shown in the list, searched, and used for the official box.
+- `items.generation`, `items.opened`, `ai_tasks.answer_refusals`, `highlights.note_revision`, `item_revisions.revision` and the defaults of `exports`, `restores`, `x_api_settings`, `x_api_spend` and `threadsift_bot`: an insert of today leaves each one out.
+- `items.reason`, `items.fetch_result`, `items.x_note`, `items.digest_marker`: a search for each value finds a writer today; `interrupted` is written by Restore.
+- `thread_comments.kind = 'more'`: `threadNodesOf` writes it when X reports more replies than were read.
+- `thread_comments.depth`, `parent_id`, `score`: X replies form a tree, and `score` holds the likes that order the comments for a Digest.
+- `ai_tasks.release` and the purpose `release-wake`: `bot-release-wake.ts` wakes the bot of today, whose script answers a ping without looking for an update. Roadmap item 3 plans the end of this once the bot does.
+- `ai_tasks.status` and `refusal`: read by `bot-verify-wait.ts` and `digest-marker.ts`.
+- `imports`: any agent may store its own cursor under `/api/imports/{name}`; `bookmark_window` is the bot's own.
+- `item_aliases`: a Short link and the address it ends at must find the same Item.
+- `item_file_objects`: Restore puts files beside the current ones and publishes them at the end.
+- `spent_reset_codes`, `pending_owner_keys`: the owner key flows of today, also when an answer is lost.
+- `file_cleaning` with its three cursors: the sweep continues where it stopped.
+- `exports.state` values `removing` and `expired`: a crash between the mark and the delete of the files.
+- `exports.copy_url`, `copy_layout`, `copy_state` (`0001`): the daily copy. The empty layout marks copies of a library that a Restore replaced.
+- `exports_one_live` and `restores_one_open`: uniqueness rules for one running Export and one open Restore.
+- All other indexes of `0000`: each one appeared in the plan of at least one statement in the logged tests, except `passkeys_credential_id_unique` (from `0003`), which is a uniqueness rule.
+- `jobs.stale_requeues`: two Digests at once can change the catalog; `digest-publish.ts` reads it.
+- Triggers `library_changes_*`: an Export that runs while the owner saves writes the changes into its zip.
+- Triggers `item_revisions_*`: an open Item page sees a change made elsewhere. `thread_comments` has only a delete trigger, because `threads` changes with every new thread.
+- `search_parts_write_once` and `restores_*_guard`: they refuse a wrong write of today's code.
+- `x_checks` with all its reasons: written by the Daily check and Check now.
+- `d1_migrations` as the ledger name on both targets: the command of the live deploy uses the same table.
+
+## Leads outside this share
+
+- 71e9f1fc says “A caller that still sends a `summary` or longer lists is not refused”. I did not trace that acceptance.
+
+## Files
+
+- `migrations/0000_library.sql`: read
+- `migrations/0001_daily_copy.sql`: read

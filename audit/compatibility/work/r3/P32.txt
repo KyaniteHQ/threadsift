@@ -1,0 +1,140 @@
+# P32
+
+### P32-1 A Digest "ahead" of its Item (`hasAheadDigest`, the rule "stored" against "current")
+- Kind: removal
+- What / which older thing it serves: Support for a library restored from an Export of an older build, which could hold an Item at one generation and its Digest at a later one. Commit 654bde46 (13 December) added it because "the Export read the Item row before a refresh and the Digest after it".
+- Places: in this share `src/features/catalog/core/filing.ts:9,41` (`not(hasAheadDigest(items.id))`) and `:40` (`digestOn("stored")`). The source is `src/core/digest-state/digest-stored.ts:22-31,39-49` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasAheadDigest`) and `:65-74` (`aheadDigestDeletes`), used in `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search.ts:152`, `src/features/item/core/search-rebuilt.ts:125` (`ahead`), and the `rule: DigestRule` parameters in `thread-generation.ts`, `thread-store.ts` and `item-selection.ts`. Also `docs/architecture/module-rules.md:45` and `test/digest-state.test.ts:139-157`.
+- Proof: The only insert of a Digest (`digest-stored.ts:145`, through `digest-publish.ts`) is guarded by `generationCurrent` (`digest-input.ts:57`: `items.generation = item.generation`). The only update of its generation copies the Item's (`digest-opening.ts:57`). The Item's generation is only raised by 1 (`publish-sequence.ts:80`, `item-withdrawal.ts:60`). So a live library never holds such a Digest. An Export of today's build cannot carry one either: changed rows are written again in passes, and the last slice commits only when `library_changes` holds nothing newer (`export-changes.ts` `advanced`/`quiet`, `export-checkpoint.ts` `sliceHolds`), so the replayed zip is the library at one moment. Two effects remain, and neither is a feature. While a Restore is still in its "tables" phase, a reader can see a newer Digest beside an older text until the changed rows arrive. A hand-altered zip could carry such a pair; if that matters, refuse it in Restore instead of supporting it. `hasOlderDigest` and "an older Digest stays current" are real behaviour and stay. With the rule gone, `current` and `stored` are the same join.
+- Needs a step first: On each Instance check that `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation` is 0. For each hit, fetch the Item again with today's build before the removal. Otherwise the next fetch of that Item can meet an existing thread key.
+
+### P32-2 "No route" as an answer to a delete
+- Kind: removal
+- What / which older thing it serves: The web app reads a 404 on `POST /api/items/{id}/delete` as "this Instance runs a build without the route" and shows "This page is from a different version of Threadsift". It serves a tab that talks to an older or newer build.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16` (`Refusal`), `:115`; `web/src/store/deletions.ts:64-68` (`refused("no-route")`), `:146` (the message is silenced for it); `web/src/store/library-deletions.ts:32-34` (`showOtherVersion`). Related, outside the share: `web/src/base/version-message.ts`, `web/src/base/calls.ts:171`, `OTHER_VERSION` in `web/src/base/text.ts:327`.
+- Proof: Today's route never answers 404. An Item that is gone answers 200 `gone` (`guarded-delete-route.ts`, "`gone`: this library holds no Item with this id"), a bad id answers 400, and the route declares 200, 409, 412 and the access refusals. The test that came with the code in 5218ebc4 set a flag `oldRelease` to produce it (`if (this.oldRelease) return { kind: "no-route" }`). That test is gone. Afterwards a 404 falls into the existing `refused` branch and says "Couldn't delete". The `press` branch (`signIn === null` or no Instance time) is not reached by today's build: the delete button shows only to a signed-in owner, whose session answer always has `signIn` (`access-wire.ts:29`), and every API answer carries the time header (`response-headers.ts:31`). The null checks can stay for the types, without the version message.
+- Needs a step first: none. After an update, reload open tabs.
+
+### P32-3 The browser's clock as a stand-in for the Instance's time
+- Kind: removal
+- What / which older thing it serves: `this.calls.instanceNow() ?? this.calls.now()` falls back to the device clock when no answer carried `threadsift-now`, as with an Instance from before that header.
+- Places: `web/src/store/deletion.ts:72-74`.
+- Proof: A `Deletion` is made only in `TabDeletions.press`, after `this.calls.instanceNow() === null` has returned (`web/src/store/deletions.ts:64`). `ahead` in `web/src/base/instance-clock.ts` is never set back to null. So the right side of `??` cannot run. Pass the time as a plain number once `press` has checked it. `test/delete-answers.test.ts:68` (device clock a minute behind) covers the header path and stays.
+- Needs a step first: none
+
+### P32-4 Sweep filter `isSweptKey` for files of an unknown kind
+- Kind: removal, my choice
+- What / which older thing it serves: The cleanup lists `items/` and then leaves alone every file whose name is not one of today's kinds. That only protects files written by another build, as the lint message says ("a file that a Restore, a newer build or a later write put there").
+- Places: `src/core/compose/file-cleanup.ts:7,73` (`owned`), `src/core/contract/file-keys.ts:145-147` (`isSweptKey`); the words "a newer build" and "such as isSweptKey" in `tools/checks/lint/listed-file-deletes.ts:105-109`.
+- Proof: Under `items/` today's build writes only `post-<job>-<attempt>.md` (`src/core/jobs/job-rows.ts:35`) and `img-<job>-<attempt>-<n>.<ext>` (`job-rows.ts:36`, `made-picture.ts:72`). Both always pass. Restored files go to `objects/`. Protection of files in use does not come from this filter but from `protectedKeys` and `unreferenced`, which stay, as does `finalKeyOf` for cut-off writes on the container. What he loses: after a rollback, the older build would delete files of a kind that only the newer build knows. After the removal, leftovers of older builds under `items/` are swept too.
+- Needs a step first: none (a daily copy before the update is enough)
+
+### P32-5 A page reader branch for links that are not plain links
+- Kind: removal
+- What / which older thing it serves: `detailsOfPage` gives only a title, with `content: null`, when `link.kind` is not `link`. It dates from 2effa494 (6 November), when this reader also fetched pages of Reddit, X and GitHub repositories.
+- Places: `src/features/source/core/details.ts:115` (parameter `link`), `:120`; `:79` (`content: Content | null` in `titleOnly`, which then needs no null); `src/features/fetch/core/page-source-reader.ts:1,36` (`parseLink(address)`); `test/source-rules.test.ts:81`.
+- Proof: The one caller is `pageSourceReader`. `readerOf` (`source-readers.ts:7-11`) gives it an address only when no reader claims it: `redditReader` takes every Reddit source, `xReader` every X status and `githubReader` every `github-repo`. The remaining X and Reddit addresses stop before the fetch (`page-source-reader.ts:27`, `isRedditOrXLink`). `parseLink` gives every other address the kind `link` (`links.ts:219`). So the condition is always false. `isGitHubLink` in `isArticleAddress` stays: a page can redirect to GitHub, and other GitHub pages are plain links.
+- Needs a step first: none
+
+### P32-6 The word `connected` in the credential test
+- Kind: removal
+- What / which older thing it serves: The state word of the connected Reddit account, which 1a54df54 removed.
+- Places: `test/credential-states.test.ts:22` (`SAVED_WORDS = new Set(["saved", "connected"])`), used at `:108`.
+- Proof: No setting answers `connected` any more: the string `"connected"` is in no file of `src` or `web/src`. The three credentials of `test/saved-credentials.ts` (GitHub, Grok Bot, X API) all answer `saved` (`SealedCredentialState`). Compare with `"saved"` directly.
+- Needs a step first: none
+
+### P32-7 The private files of the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: Guards for `design/prototype/data.json` and `design/prototype/img/`, the data of the old design prototype. Its tracked files were deleted in d320395e (24 December, "delete the tracked files of the old design prototype").
+- Places: in this share `test/dev-server-files.test.ts:18` and `docs/architecture/development-environment.md:65` ("the prototype's data"). Also `vite.web.config.ts:21-22`, `.gitignore:1-2`, `.dockerignore:3`, `AGENTS.md:56` ("its `live` mode never edits the prototype's data files") and `AGENTS.md:88`.
+- Proof: `design/` holds only `system/`. Nothing in the repository writes, reads or builds from `design/prototype`. Only an untracked copy in the owner's own checkout can still be there, and these rules keep it out of Git, of the image and of the dev server.
+- Needs a step first: Yes. Delete or move `design/prototype/` out of every checkout before the rules go, because it holds his real saves and the repository is public.
+
+### P32-8 The devenv task `image:build`
+- Kind: removal
+- What / which older thing it serves: The publish job used it until 44c6f1dd (24 December) took Nix out of that workflow.
+- Places: `devenv.nix:175-180`.
+- Proof: No workflow, script, task or doc names `image:build`. `gate.yml:293` calls `tools/image-build.sh localhost/threadsift:publish` directly. `container:build`, which the container smoke test uses, is another task and stays. Its tag `publish-$slot` appears nowhere else.
+- Needs a step first: none
+
+### P32-9 The evidence line about a rollback to an older version
+- Kind: removal
+- What / which older thing it serves: It records that an older Worker version kept working on the newer data and that going forward again worked.
+- Places: `docs/architecture/decisions-and-evidence.md:95`.
+- Proof: The sentence supports only running an older build on today's data. It holds for builds of 26 December, before the later migrations, and no current behaviour rests on it. The other lines of "Proven on a real Worker" are about today's features and stay.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/file-keys.ts:60-63,100-104` `TEMPORARY` and `finalKeyOf`: a container killed during a write leaves such a file.
+- `src/core/contract/file-keys.ts:39-41` and `item-file-objects.ts`: a Restore stores its files under `objects/` today; this is not a second old layout.
+- `src/core/compose/guarded-delete.ts` beside `DELETE /api/v1/items/{id}`: the first is for the owner in the web app, the second for agents.
+- `src/core/contract/guarded-delete-contract.ts:28` `outcome`: the web app treats both values alike, but the field tells a repeat from a first delete and serves no older client.
+- `web/src/store/deletion.ts` `signed-in-again`, `library-changed`, `too-late`, `asleep`: a second tab, a Restore, a slow network and a sleeping laptop cause them today.
+- `src/core/contract/error-wire.ts:12,44-48` optional `code` and `scope`: each answer today carries a different one, and the Extension reads them.
+- `src/core/kernel/guards.ts:11` the optional `: SQLITE_...` ending: D1 adds it, the container does not.
+- `src/core/kernel/failure-log.ts:71-89` number or constant: `node:sqlite` gives `errcode`, D1 gives the name in the text.
+- `smoke/document-checks.ts:16` `/index.html` answers 307: Cloudflare's asset server does this, and the container does the same.
+- `src/features/source/core/details.ts:93` `community: null`: Reddit's embed answer still gives a community.
+- `test/declared-answers.ts:82` `default`: a valid form of an API document, not an old one of Threadsift.
+- `patches/drizzle-orm@0.45.4.patch`: a speed patch for the installed version.
+- `devenv.nix:14-18` `python3` and `util-linux`: the Extension package check runs Python, and the bot's script needs `flock`.
+- `decisions-and-evidence.md:84` the cached port after a deploy: Cloudflare reuses an isolate after any change of bindings, with the same code.
+- `decisions-and-evidence.md:104` the live deploy migrates first: its rollback after a failed deploy is part of the normal deploy. If that rollback is removed elsewhere, this sentence goes with it.
+- `decisions-and-evidence.md:48` "no longer found" and `hint` above 0: the removal of an X post writes this state today.
+- `development-environment.md:14,22,74` hook shims, the 52,000 lines, the setup script stored at Amp: reasons for current rules, not support for an old build.
+
+## Files
+- `/home/user/ts-src/src/features/catalog/core/correction.ts`: read
+- `/home/user/ts-src/src/core/contract/cover-text.ts`: read
+- `/home/user/ts-src/web/src/base/creation-attempt.ts`: read
+- `/home/user/ts-src/web/src/settings/credential-reasons.ts`: read
+- `/home/user/ts-src/test/credential-states.test.ts`: read
+- `/home/user/ts-src/src/targets/shared/crypto.ts`: read
+- `/home/user/ts-src/src/core/contract/deadline.ts`: read
+- `/home/user/ts-src/docs/architecture/decisions-and-evidence.md`: read
+- `/home/user/ts-src/test/declared-answers.test.ts`: read
+- `/home/user/ts-src/test/declared-answers.ts`: read
+- `/home/user/ts-src/test/delete-answers.test.ts`: read
+- `/home/user/ts-src/web/src/store/delete-api.ts`: read
+- `/home/user/ts-src/smoke/delete-flow.ts`: read
+- `/home/user/ts-src/web/src/store/delete-text.ts`: read
+- `/home/user/ts-src/web/src/store/deletion-messages.ts`: read
+- `/home/user/ts-src/web/src/store/deletion.ts`: read
+- `/home/user/ts-src/web/src/store/deletions.ts`: read
+- `/home/user/ts-src/src/http/derived-refusals.ts`: read
+- `/home/user/ts-src/src/features/source/core/details.ts`: read
+- `/home/user/ts-src/test/dev-server-files.test.ts`: read
+- `/home/user/ts-src/docs/architecture/development-environment.md`: read
+- `/home/user/ts-src/devenv.nix`: read
+- `/home/user/ts-src/devenv.yaml`: read
+- `/home/user/ts-src/smoke/document-checks.ts`: read
+- `/home/user/ts-src/src/http/document-path.ts`: read
+- `/home/user/ts-src/patches/drizzle-orm@0.45.4.patch`: read
+- `/home/user/ts-src/src/core/contract/encoding.ts`: read
+- `/home/user/ts-src/src/targets/node/environment.ts`: read
+- `/home/user/ts-src/src/core/contract/error-wire.ts`: read
+- `/home/user/ts-src/test/failure-log.test.ts`: read
+- `/home/user/ts-src/src/core/kernel/failure-log.ts`: read
+- `/home/user/ts-src/web/src/base/field-voice-context.ts`: read
+- `/home/user/ts-src/src/core/compose/file-cleanup.ts`: read
+- `/home/user/ts-src/src/core/contract/file-keys.ts`: read
+- `/home/user/ts-src/src/core/contract/file-references.ts`: read
+- `/home/user/ts-src/src/core/stored-files/file-removal.ts`: read
+- `/home/user/ts-src/test/file-store-fixtures.ts`: read
+- `/home/user/ts-src/src/core/kernel/file-store.ts`: read
+- `/home/user/ts-src/src/targets/node/file-store.ts`: read
+- `/home/user/ts-src/src/features/catalog/core/filing.ts`: read
+- `/home/user/ts-src/web/src/base/filled.ts`: read
+- `/home/user/ts-src/web/src/base/float.ts`: read
+- `/home/user/ts-src/web/src/base/focus-watch.ts`: read
+- `/home/user/ts-src/src/core/contract/format.ts`: read
+- `/home/user/ts-src/src/core/contract/gfm-markdown.ts`: read
+- `/home/user/ts-src/test/given-element.ts`: read
+- `/home/user/ts-src/src/core/contract/guarded-delete-contract.ts`: read
+- `/home/user/ts-src/test/guarded-delete-fixtures.ts`: read
+- `/home/user/ts-src/test/guarded-delete-writes.test.ts`: read
+- `/home/user/ts-src/test/guarded-delete.test.ts`: read
+- `/home/user/ts-src/src/core/compose/guarded-delete.ts`: read
+- `/home/user/ts-src/src/core/kernel/guards.ts`: read
+- `/home/user/ts-src/src/http/head-body.ts`: read
+- `/home/user/ts-src/web/src/frame/head-label.ts`: read
+- `/home/user/ts-src/web/src/data/held-activation.ts`: read

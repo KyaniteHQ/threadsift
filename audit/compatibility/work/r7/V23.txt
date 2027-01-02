@@ -1,0 +1,133 @@
+### V23-1 Patch releases tied to the previous schema
+- Kind: removal, my choice
+- The release command and version check enforce a migration-free patch line across builds. Dropping that guarantee would let an update following a minor image tag change the database.
+- Places: tools/release.ts:44–68,116–122,130,164–176 (`patchBaseline`, `refuseMigrations`, plan message and check), tools/release.ts:34,184 (`fetchMissing`).
+- Proof: The diff against the last stable tag only protects cross-version updates (docs/architecture/ci-releases-and-rollback.md:146, commit bef6b4c2). A fresh install uses the tagged migration set. Keep version agreement, first-release and tag ordering checks, and any same-minor constraint wanted independently of migrations. The pre-1.0 check exemption at line 164 goes with the diff, but `beforeFirstStable` also gates standalone Extension uploads.
+- Needs a step first: Retire the documented safe-to-follow patch promise if choosing this. Pin any affected installs until their update is planned.
+
+### V23-2 Impossible missing first version
+- Kind: removal
+- Drop the false-on-parse-failure fallback for the internal first release constant.
+- Places: tools/release-versions.ts:85–87 (`beforeFirstStable`).
+- Proof: The sole parse input here is the literal `1.0.0` at line 10, which matches lines 12–18,50–52. Use a definite parsed constant or fail on an invalid constant. Keep checking user versions and comparing against the threshold.
+- Needs a step first: none
+
+### V23-3 Non-patch exit after patch selection
+- Kind: removal
+- The version check has an unreachable skip of the migration check.
+- Places: tools/release.ts:171–176 (`if (baseline !== undefined)`).
+- Proof: Line 164 already returns for patch zero. That is the only input for which `patchBaseline` returns undefined (44–58). Every remaining call returns a tag or throws. Preserve the refusal and the non-patch case in planRelease if retaining V23-1.
+- Needs a step first: none
+
+### V23-4 Empty fallback for the last line of show output
+- Kind: removal
+- Remove only the nullish fallback after selecting the last line.
+- Places: tools/ui-notes/show-link.ts:85 (`showPort`).
+- Proof: `run` resolves a string (18,51). Splitting by a literal newline without a limit always gives at least one entry, even for empty output. Keep the HTTPS rejection at lines 86–88.
+- Needs a step first: none
+
+### V23-5 Already aborted link command
+- Kind: removal
+- The immediate `endGroup()` branch handles a signal no caller supplies.
+- Places: tools/ui-notes/show-link.ts:45–46 (`run`).
+- Proof: Lines 58,66,69,76 construct fresh 30-second timeout signals immediately before the synchronous call. The combined signal at 76 uses a new controller whose abort callback is registered only after `run` returns. No event loop turn precedes listener registration. Keep the abort listener and process cleanup.
+- Needs a step first: none
+
+### V23-6 Unused cleanup method on the deadline wrapper
+- Kind: removal
+- The wrapper forwards `releaseAll` with no reader.
+- Places: tools/ui-notes/stop-deadline.ts:20–24 (`withStopDeadline`).
+- Proof: Its only caller tools/ui-notes/serve.ts:14–30 uses or passes on only `own`. The real cleanup calls the original registry at tools/sample-instance/scratch.ts:36–39. Narrow the wrapper and affected consumer types to `own`, retaining cleanup on the original registry.
+- Needs a step first: none
+
+### V23-7 Unread configured reset outputs
+- Kind: removal
+- The hook exposes `renew` through the source spread and `busy` through the submission spread.
+- Places: web/src/access/use-configured-reset.ts:40,87,91–93,102.
+- Proof: The sole consumer web/src/access/ConfiguredResetForm.tsx:15–50 derives busy from attempt.kind and never reads renew. Keep internal renewal for a spent generated code (line 82), the submit guard and the waiting state. Only the extra returned fields go.
+- Needs a step first: none
+
+### V23-8 X settings reads without cancellation
+- Kind: removal
+- Remove the optionality of the three signal parameters.
+- Places: web/src/settings/x-api.ts:22,26,30 (`readReader`, `readSpend`, `fetchXSettings`).
+- Proof: Initial load passes a controller signal through web/src/settings/use-settings-load.ts:36–39, web/src/settings/settings-reads.ts:27–34 and web/src/base/loaded.ts:7–12. The combined read forwards it to both functions. All separate refreshes use a ticket signal (web/src/settings/use-x-settings.ts:24–26,43–48). No other callers omit it.
+- Needs a step first: none
+
+### V23-9 Last section falling back to first
+- Kind: removal
+- Drop the `?? first` fallback at the bottom of the Reader.
+- Places: web/src/reader/use-section-in-view.ts:36 (`sectionAt`).
+- Proof: Lines 32–34 already exclude an empty array. web/src/reader/ReaderContents.tsx:33–43 builds a dense list of tuples with flatMap and nothing mutates it during measurement. Keep the independent first-section fallback at line 43 for when no section has crossed the reading line.
+- Needs a step first: none
+
+### V23-10 Missing children after finding two blocks
+- Kind: removal
+- The second empty-array fallback in the lead picture transformer cannot run.
+- Places: web/src/reader/lead-picture.ts:55 (`rehypeLeadPicture`).
+- Proof: Lines 45–49 require two visible children. Missing children already yielded an empty list in `shownIn` at line 11. Neither intervening predicate replaces the tree's children. Keep the initial empty-list handling for leaf nodes.
+- Needs a step first: none
+
+### V23-11 Redundant store read discriminator
+- Kind: removal
+- The second pass in `storesToSubmit` handles a failed read by silently omitting that store, a path already excluded.
+- Places: tools/extension-stores.ts:114–125 (`read.kind === "read" &&`).
+- Proof: Every failed read contributes one message and causes a throw before the second pass. tools/extension-store-status.ts:37–39 defines only read and failed. Collect missing stores while narrowing the union once. Keep the throw and the independent post-upload reread at line 202.
+- Needs a step first: none
+
+## Looked old but stays
+
+- web/src/look/look-queue.ts:187–206 can seed a missing Instance key today. A pending storage write can fail for quota while a smaller cache update succeeds (web/src/look/use-settings.ts:119–124), then the one-shot save fails and reload loses the in-memory choice. Initialization preserves it without overwriting another browser's pick.
+- web/src/look/look-queue.ts:55–68,120–155,209–217 handle same-build retries, concurrent tabs and contexts lacking Web Locks. The early read may already be stale.
+- web/src/data/reset-retry.ts:49–93 waits for a new Cloudflare secret to propagate across copies of the same build (docs/architecture/access-owner-login-agent-tokens.md:29). Log history and uncertain timers cover reloads and clock jumps.
+- web/src/grok-bot/use-grok-bot-form.ts:45,87,92 permits saving an unchanged address without retyping the key. A concurrent removal can also leave the post-write reread with a null URL (src/features/ai/core/grok-bot-settings.ts:108–111,147).
+- web/src/settings/running-upload.ts:35–52 lets a remounted Restore screen await the in-flight upload (web/src/settings/use-restore.ts:293). The 412 in web/src/settings/x-api.ts:68 covers a current library replacement.
+- src/features/x/core/x-passage-writes.ts:42,64,83–96 covers failed photos, restored rows without a root and digest-only withdrawals. Normal joins include a root, but src/features/backup/core/restore-rules.ts:82–90 validates individual spans without requiring a root sibling. Preserve the refresh on an uncuttable passage.
+- tools/extension-stores.ts:175–190 and tools/release.ts:164 support today's standalone 0.9.2 Extension submission before the first stable tag (commit 132f2f44, extension/package.json:3). Supersession and already-held checks protect current retries.
+- .github/workflows/extension-stores.yml:53–70 permits two current Google sign-in configurations, present together since 51089814. The token can be absent when the provider variable is unset.
+- tools/release-plan.ts:43–105,127–142 uses earlier tags for release notes and prevents late runs from moving newer tags. Both are current publication behavior.
+
+## Files
+
+- read `~/.cache/threadsift-compat/src/tools/extension-stores.ts`
+- read `~/.cache/threadsift-compat/src/tools/release-plan.ts`
+- read `~/.cache/threadsift-compat/src/tools/release-versions.ts`
+- read `~/.cache/threadsift-compat/src/tools/release.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/loopback.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/rig.ts`
+- read `~/.cache/threadsift-compat/src/tools/ui-notes/dev-server.ts`
+- read `~/.cache/threadsift-compat/src/tools/ui-notes/look-file.ts`
+- read `~/.cache/threadsift-compat/src/tools/ui-notes/serve.ts`
+- read `~/.cache/threadsift-compat/src/tools/ui-notes/show-link.ts`
+- read `~/.cache/threadsift-compat/src/tools/ui-notes/stop-deadline.ts`
+- read `~/.cache/threadsift-compat/src/web/src/access/use-configured-reset.ts`
+- read `~/.cache/threadsift-compat/src/web/src/app/use-root.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/reset-messages.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/serial-queue.ts`
+- read `~/.cache/threadsift-compat/src/web/src/base/use-escape-dismissal.ts`
+- read `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupWebhook.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/data/item-text.ts`
+- read `~/.cache/threadsift-compat/src/web/src/data/reset-retry.ts`
+- read `~/.cache/threadsift-compat/src/web/src/grok-bot/WebhookForm.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/grok-bot/use-grok-bot-form.ts`
+- read `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsTools.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyReveal.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/kit/use-countdown.ts`
+- read `~/.cache/threadsift-compat/src/web/src/library/age-groups.ts`
+- read `~/.cache/threadsift-compat/src/web/src/look/look-queue.ts`
+- read `~/.cache/threadsift-compat/src/web/src/look/look.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/lead-picture.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/use-section-in-view.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/GithubSection.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/settings/GrokBotSection.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/settings/XTokenForm.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/settings/running-upload.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/token-budget.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/token-kinds.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/x-api.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/pressed-item.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/reading-order.ts`
+- read `~/.cache/threadsift-compat/src/.github/actions/setup-devenv/action.yml`
+- read `~/.cache/threadsift-compat/src/SOURCE_CODE_REVIEW.md`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-passage-writes.ts`
+- read `~/.cache/threadsift-compat/src/.github/workflows/extension-stores.yml`

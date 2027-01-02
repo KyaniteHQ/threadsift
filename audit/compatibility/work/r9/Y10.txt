@@ -1,0 +1,111 @@
+# Share Y10
+
+### Y10-1 Agent token state "unreadable scopes"
+- Kind: removal
+- What / which older thing it serves: The list state `{"kind":"unreadable"}` and its text "This token has no access because its scopes can’t be read. Revoke it and create a new one." They serve tokens that an older build stored with a scope name that no longer exists (`reddit`, dropped on 30 December 2026).
+- Places: `web/src/base/access-text.ts:200-201` (`SETTINGS.scopesNone`); `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102` (`TokenSchema`, then equal to `CreatedTokenSchema` in line 104); `src/features/access/core/tokens.ts:43-54,222` (`scopesOf`, event `token-scopes-unreadable`); `src/features/access/http/access-contract.ts:204` (one clause); `test/token-scopes.test.ts:255-285`.
+- Proof: `createToken` is the only code that writes `agent_tokens.scopes`, and it writes `JSON.stringify` of values that `ScopeListSchema` checked. The table is not in `BACKUP_TABLES`, so a Restore cannot bring another form in (commit 84605e5b says so too). Only an older scope name or a hand edit of the database reaches the state. Commit 1a54df54 creates the case: "The `reddit` scope of an agent token is no longer read, so a token that holds it stops working". `migrations/0007_agent_change.sql` converts `digest` to `change`, but skips a token that holds any other unknown scope, so such a token still shows this state. Afterwards a plain `ScopeListSchema.parse` still refuses a corrupt value. That parse then fails the whole token list too (the 500 that 84605e5b fixed). To avoid this, keep the quiet "no scopes" result (`?? []`) and remove only the state, its text and its union.
+- Needs a step first: On each Instance, open the list of agent tokens in Settings. Revoke and recreate every token that shows this message.
+
+### Y10-2 `'reddit'` in the source CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The CHECK still accepts `source = 'reddit'`, for the comments of Reddit threads that older builds saved.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); column in `src/features/backup/core/backup-tables.ts:41`; baseline SQL `migrations/0000_library.sql:744`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sibling table `threads` already allows only `'x'` (`thread-tables.ts:33`, `migrations/0002_one_digest.sql:170`). No reader of today stores a Reddit thread: commit 1a54df54 removed them, and `0002_one_digest.sql:153` deletes the old rows. The literal list hides the leftover, because it does not use `THREAD_SOURCES`. With `= 'x'`, the CHECK refuses a row that claims `reddit`.
+- Needs a step first: Every Instance must have run migration 0002 (no `thread_comments` row with `source = 'reddit'`). The change rebuilds the table, so make it in the single baseline and take a fresh Export afterwards.
+
+### Y10-3 Columns `threads.source` and `thread_comments.source`, always `'x'`
+- Kind: removal
+- What / which older thing it serves: The columns told Reddit threads from X threads. Since commit 1a54df54 only X has threads, so they hold one constant, which is written, exported, restored and compared.
+- Places: `src/features/backup/core/backup-tables.ts:36` and `:41`; `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:45,52,62,90,108` (`Owner.source`); conditions that are always true in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; unique index `items_id_source` in `src/core/schema/item-tables.ts:72`, which only the two composite foreign keys need; the sentence about it in `docs/architecture/database-and-search.md:64`; `test/restore-row-rules.test.ts:39-40`.
+- Proof: `threads.source` can hold only `'x'` by its CHECK, and nothing reads it. All three reads of `threadComments.source` compare it with `'x'`, and `threadWrites` runs only for X threads. `item_id` with a plain foreign key to `items.id` keeps the cascade. One effect is lost: the composite key refuses a thread row whose Item is not from X. Only a hand-made Export zip, or a future bug, could bring one. To keep that refusal, add a check in Restore that the Item of a thread row is from X; the column is not needed for it.
+- Needs a step first: Same as Y10-2. Dropping the columns changes the Export format, so put it in the single baseline and prove a Restore of a fresh Export before the old one is thrown away.
+
+### Y10-4 Test of migration 0006
+- Kind: removal
+- What / which older thing it serves: The whole file tests the conversion of a library from before migration 0006: it keeps the jobs, ends an open Export and refuses with an open Restore.
+- Places: `test/tidy-migration.test.ts:1-63` (`NEXT = "0006"`); helpers `olderLibrary`, `converted`, `assertRefusedWhole`, `OPEN_RESTORES` in `test/migration-fixtures.ts`.
+- Proof: The test builds its database from the migrations before 0006 and then applies the rest. A new Instance never holds data between two migrations. With one baseline there is no file 0006 to test. The only other users of `migration-fixtures.ts` are the sibling tests `change-scope-migration`, `highlight-note-migration` and `one-digest-migration`.
+- Needs a step first: All of the owner's Instances run the last migration of today, and their migration records are rewritten to the single baseline. Remove the test together with the chain.
+
+### Y10-5 AGENTS.md: the exemption for `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: The sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`." It protects the map that serves the installed bot script, which calls addresses from before `/api/v1`.
+- Places: `AGENTS.md:46` (that sentence only); the code is `src/http/app.ts:15-23`; the same exemption is in `docs/architecture/extension-and-threadsift-bot.md:3`, and the plan is in `roadmap.md:27`.
+- Proof: `servedPath` only rewrites `/api/items`, `/api/items/batch` and `/api/topics` to their place under `/api/v1`. AGENTS.md itself calls this the one exception to "nothing serves an older client". Once the map goes, the sentence names a symbol that no longer exists. The first half of the line (nothing serves an older build, client or tab) stays.
+- Needs a step first: Release a bot script that calls `/api/v1`, and update the owner's Grok Bot to it.
+
+### Y10-6 AGENTS.md: rule to write and prove conversions of the owner's data
+- Kind: removal, my choice
+- What / which older thing it serves: The rule tells agents that "a schema change converts the owner's own Instances once", that "A conversion loses no saved Item, Digest, Note or Highlight", and to "Prove it with the edge values the old build accepted". It makes every schema change add another conversion, with tests such as Y10-4, to the repository.
+- Places: `AGENTS.md:46`, the clause after the colon and the last two sentences.
+- Proof: The rule serves no behaviour of today's build. Its only subject is data that an older build stored, and the chain 0001 to 0008 came from this practice. What he loses: the written duty that a later schema change keeps his library, and the list of edge values to test. If he still wants shipped conversions after the baseline, the rule stays. If he converts by hand or by Export, it should say so instead.
+- Needs a step first: none
+
+### Y10-7 Second way to choose the thread when counting stored replies
+- Kind: unsure
+- What / which older thing it serves: `storedReplies` counts in the newest thread only when the Item has joined follow-ups. Otherwise it counts in the newest thread that holds comments (`commented`). It looks like a leftover from before follow-ups were joined: the count by "highest stored generation that holds comments" came first (793c7533), and the join then added the other half, with the note "an Item saved before the join (follow-ups as comment rows, follow_ups 0) still publishes" (f8a9d5d9).
+- Places: `src/features/item/core/stored-x-replies.ts:29-30` (`commented`, `case when … > 0`).
+- Proof: Every thread is published behind `fewerXRepliesThanStored`, `holdsAtLeastStoredXReplies` or `holdsAtLeastRepliesStoredAt`, or for an Item without content. So the newest thread normally holds the newest comments, and `latestGeneration` alone gives the same count. I found one case where the two differ. An older thread stays because its Digest is stored. The newer thread has as many replies but other ones, and X then reports all of those as gone. `xRepliesDropped` empties the newer thread, and `droppedReplies` removes the older thread only when the Digest used the lost replies. The branch then counts the replies of the older thread, so a refresh without replies is refused. I could not establish whether that refusal is wanted. If not, use `latestGeneration` always.
+- Needs a step first: none
+
+### Y10-8 Single-address answer in the lookup of the container's network
+- Kind: unsure
+- What / which older thing it serves: `globalAddressesOnly` answers with one address when Node does not ask for all of them. It is a second path that Node in its default setting never takes, and no older Threadsift is linked to it (it dates from the first version, c66a93c9).
+- Places: `src/targets/node/network.ts:65-71` (`first`, the `else` branch).
+- Proof: `package.json:89` needs Node 26 or newer, and the image uses Node 26. I ran `http.get` with the same kind of options on Node 26.15.1: the lookup got `all: true`. With `--no-network-family-autoselection` it did not. So only an operator who sets that Node option, for example in `NODE_OPTIONS`, reaches the branch. No guide or setting of the repository mentions it. Without the branch such a container could not connect.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/base/access-text.ts:33` `LOGIN.changed`: the owner key can change in another browser during a sign-in of today.
+- `web/src/base/access-text.ts:116` `RESET.logHistory`: shown after a reload of the reset page, from `writtenResetCodeAt`.
+- `web/src/base/access-text.ts:167,173` `unknown`: a remembered reset code has `UNKNOWN_DEADLINE`.
+- `web/src/base/access-text.ts:176-181` `SPENT_RESET_CODE`: a used `OWNER_RESET_CODE` stays set until the operator removes it.
+- `web/src/base/access-text.ts:208` `tokenFromFailedAttempt`: a create call that timed out may have landed.
+- `src/features/backup/core/backup-item-table.ts:32` `optional: OPEN_WORK_FIELDS`: today's Export writes these fields only for an Item with open work.
+- `src/features/backup/core/backup-tables.ts:50` `score`: holds the likes of an X reply and orders the comments for the Digest (`thread-selection.ts:71`).
+- `src/features/backup/core/backup-tables.ts:59` `posted_at` of `x_posts`: read as `quoted.posted_at` in `x-reader-columns.ts`.
+- `src/features/backup/core/backup-tables.ts:101` `supplied_digests.id`: tells a job that the supplied Digest was replaced.
+- `src/features/backup/core/backup-tables.ts:153` `imports`: the cursor that an agent's import of today stores.
+- `src/features/backup/core/restore-changes.ts`, the passes and both line forms: an Export of today appends changes made while it runs.
+- `src/features/x/core/x-api-answer.ts:16-23` two enrolment types and the text match: answers of the X API, not of an older build.
+- `src/features/x/core/x-passage-writes.ts:39` `PHOTO_NOT_SAVED`: `store-media.ts` writes this text today.
+- `src/features/x/core/x-passage-writes.ts:64` missing root post: every thread of today stores one, but the type needs the check.
+- `web/src/reader/StoredPicture.tsx:83,86` no size or no source address: `imageSize` can fail on a valid picture, and a made picture has no web address.
+- `src/http/head-body.ts`: a HEAD request on a stored file still opens its body.
+- `smoke/x-live-flow.ts:116-128` both kinds of `LiveOwner`: the live check starts with no owner and passes the created one on.
+- `tools/screenshots/session.ts:25-27` stored choices: they keep the saved look of the Instance from overriding the wanted one.
+- `bot/VERSION`: the bot release reads and raises it.
+- `AGENTS.md:12,26`, migrations and deleting data: rules for care with saved data, not support for an older build.
+- `AGENTS.md:45`, repeated writes: a timed-out call of the same build.
+- `AGENTS.md:76`, "rollback": only points to the section in `ci-releases-and-rollback.md`; drop the word if that section goes.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/base/access-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/session.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/change.ts`: read
+- `~/.cache/threadsift-compat/src/bot/VERSION`: read
+- `~/.cache/threadsift-compat/src/AGENTS.md`: read
+- `~/.cache/threadsift-compat/src/web/src/main.tsx`: read
+- `~/.cache/threadsift-compat/src/smoke/x-live-flow.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-answer.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/head-body.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/StoredPicture.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-request.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/backup-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/MessageStack.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/stored-x-replies.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-paste.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-changes.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/ports.ts`: read
+- `~/.cache/threadsift-compat/src/test/given-element.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTask.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-passage-writes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/message-escape.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/backup-item-table.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/network.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/page-unreadable.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-cancel.test.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-7.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-query.ts`: read

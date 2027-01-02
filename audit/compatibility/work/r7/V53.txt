@@ -1,0 +1,121 @@
+### V53-1 Pre-0002 library and conversion tests
+- Kind: removal
+- The whole test builds the old multi-feature library and exercises its conversion, including rollback and Restore exceptions.
+- Places: test/one-digest-migration.test.ts:17–45,47–97,99–123 (NEXT, LIBRARY, LATER_RESTORE and all cases).
+- Proof: Only the pre-0002 schema has the seeded Summary, reading progress with read_to_end, proposals, Log and retired provider configuration together. The dropped index fault and the cancelled or superseded Restore cases exercise that upgrade specifically. A fresh baseline creates the final tables directly.
+- Needs a step first: With owner approval, finish or recover open Restores, stop writers, back up and convert each real Instance once, verify preserved data and migration records, and prove a new Export restores before retiring old copies (roadmap.md:7). Keep the runner and its independent checks.
+
+### V53-2 Pre-0008 Highlights and interrupted Export
+- Kind: removal
+- Retire the fixture and both conversion checks for adding Highlight notes to an existing library.
+- Places: test/highlight-note-migration.test.ts:16–31,33–60,62–64.
+- Proof: The old table lacks note and note_revision. Preserving its deleted-id high water mark, failing its running Export and refusing its open Restores are upgrade-only assertions. Current creation still needs revision zero (src/features/item/core/highlight-save.ts:50–58), and test/highlight-note.test.ts:148–171 checks that a deleted id is never reused and a new note starts at revision zero.
+- Needs a step first: Complete the baseline conversion in V53-1 through the Highlight note change. Resolve running Exports and verify Highlight ids, notes and counters first.
+
+### V53-3 Partial migration chain harness
+- Kind: removal
+- Retire the earlier-directory builder, old database reader and snapshot comparison, conversion wrapper, Restore scripts and refusal helper.
+- Places: test/migration-fixtures.ts:11–85 (olderLibrary, reading, everything, converted, UNFINISHED_RESTORE, FAILED_RESTORE, OPEN_RESTORES, assertRefusedWhole).
+- Proof: The only imports are test/one-digest-migration.test.ts:15, test/tidy-migration.test.ts:14, test/change-scope-migration.test.ts:8 and test/highlight-note-migration.test.ts:14. They split SQL before 0002, 0006, 0007 or 0008. No such split survives one baseline.
+- Needs a step first: Retire those four upgrade suites with the converted baseline. Keep openDatabase.
+
+### V53-4 Restore CHECK exemptions for reading progress
+- Kind: removal
+- Remove both NOT_COMPARED entries and the filter that exempts them from the requirement to exercise every CHECK.
+- Places: test/restore-row-rules.test.ts:27–30,160,180.
+- Proof: Commit 0bc2eac0 replaced progress with opened. migrations/0002_one_digest.sql:210–212 folds progress into that flag and clears it. Only the obsolete column and its two checks remain (src/core/schema/item-tables.ts:30–32,54,65–66), excluded from backup at src/features/backup/core/backup-item-table.ts:31. Compare all names once they go.
+- Needs a step first: Preserve opened on conversion and omit reading_progress, items_reading_progress_check and items_read_at_end_check from the new baseline. Avoid dropping a live parent table with cascading children (docs/architecture/database-and-search.md:38).
+
+### V53-5 Second empty-string fallback in Highlight creation
+- Kind: removal
+- Drop the fallback inside projectText and simplify the preceding null check to test text directly.
+- Places: src/features/item/core/highlights.ts:161–168 (createHighlight).
+- Proof: The post branch already converts missing text to a string and postMarkdown always returns a string (src/core/contract/pasted-text-contract.ts:13–20). Only a comment can give null, and line 166 returns no-comment before projection. Keep the first fallback and the selector mismatch refusal.
+- Needs a step first: none
+
+### V53-6 Item saved date on the Highlights page
+- Kind: removal
+- Remove item.savedAt from this response and “saved date” from its description.
+- Places: src/features/item/http/highlights-page-route.ts:26,41–43, src/features/item/core/highlights-page.ts:143,162, src/core/contract/highlights-page-contract.ts:19, test/highlights-page.test.ts:72,97–98.
+- Proof: Commit 5218ebc4 removed SavedTime from this page. The current group uses the id, image, title, source and topic color (web/src/highlights/HighlightGroups.tsx:17–27). This route is outside the agent document (src/http/served-document.ts:84–89). Item dates elsewhere stay.
+- Needs a step first: Ship the matching web schema and reload old tabs that require the field.
+
+### V53-7 Entry date on the wire
+- Kind: removal
+- Omit entries[].date from the Highlights response after computing next.
+- Places: src/features/item/http/highlights-page-route.ts:41–43, src/features/item/core/highlights-page.ts:164,172–178, src/core/contract/highlights-page-contract.ts:25.
+- Proof: Commit 5218ebc4 removed the age label reading entry.date. Grouping and keys use item.id, kind and id (web/src/highlights/highlight-groups.ts:9–23), and web/src/highlights/HighlightEntry.tsx:18–58 displays no date. Keep the SQL ordering, cursor date and newest-first semantics at src/features/item/core/highlights-page.ts:122–150 and src/core/contract/highlights-page-contract.ts:47–48.
+- Needs a step first: Coordinate the response schema and tab reload as in V53-6.
+
+### V53-8 Decorative image alt on the Highlights page
+- Kind: removal
+- Omit item.image.alt and its lookup for this route alone.
+- Places: src/features/item/http/highlights-page-route.ts:41–43, src/features/item/core/highlights-page.ts:145,161, src/features/item/core/media-reads.ts:14, src/core/contract/highlights-page-contract.ts:18.
+- Proof: The shared image projection fetches alt and itemImageOf fills missing alt with empty text (src/core/contract/item-image.ts:14–16). The only picture here reads url and sets a literal empty alt (web/src/highlights/ItemPicture.tsx:9–20). Keep the decorative attribute, the URL and the shared data for other views.
+- Needs a step first: Coordinate the narrower Highlights image schema and tab reload as in V53-6.
+
+### V53-9 Reddit thread in the Item note layout fixture
+- Kind: removal
+- Retire the Reddit comments and u/someone expectation in the full example. Exercise nested comments and From the comments with X instead.
+- Places: test/item-note-format.test.ts:15–18,33–35,58–64,105–109,117,125–137.
+- Proof: Commit 1a54df54 stopped capturing Reddit threads and migrations/0002_one_digest.sql:153 deletes those comments. Only X can have a thread (src/core/contract/item-contract.ts:14, src/core/schema/thread-tables.ts:33). The Export needs a thread for these nodes (src/features/item-note/core/plan-source.ts:108). Use a non-kept ancestor of a kept reply, since a hidden leaf alone is absent (src/core/contract/comment-view.ts:92–120). Reddit metadata, pasted post text and Highlights remain possible.
+- Needs a step first: none for the fixture. Preserve ordinary Reddit author formatting outside thread comments.
+
+### V53-10 Export fixture deadline override
+- Kind: removal
+- Remove the second argument of readyExport and let stoppedExport use its default there.
+- Places: test/export-restore-fixtures.ts:138,141.
+- Proof: Commit 28bc8046 removed the two-minute caller. All current readyExport calls pass only the Instance, including exportedZip at line 161. Keep the separate stoppedExport override used at test/export-change-run.ts:58.
+- Needs a step first: none
+
+### V53-11 Empty CHECK name fallback
+- Kind: removal
+- Remove the empty default on the regex capture.
+- Places: test/restore-row-rules.test.ts:101,159.
+- Proof: Every match of CHECK_NAME requires a nonempty word capture. An unnamed CHECK produces no match and is already caught by the independent count at lines 173–177. Keep that assertion.
+- Needs a step first: none
+
+### V53-12 Zero ids after fixed fixture setup
+- Kind: removal
+- Drop the zero substitutes for fixed ids in the search fixtures. Assert the fixture ids exist where type narrowing requires it.
+- Places: test/search.test.ts:83,85 and test/restore-search.test.ts:91,94,191.
+- Proof: test/search.test.ts:31–43,74–83 sets both named keys before lookup. test/restore-search.test.ts:88–90 requests eight inline and twelve linked Items before two file Items. test/export-restore-fixtures.ts:82–89,105–126 verifies the batch and returns these ids, and test/library-fixtures.ts:158–168 collects one id per successful paste. No valid setup calls for Item zero.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/item/core/highlights.ts:66–72,170–182 handles unattached passages, corrupt attached rows and a competing writer. Both context strings are used at web/src/reader/HighlightAction.tsx:149.
+- src/features/item/core/item-withdrawal.ts:48–63,99,129–139 covers current X withdrawals. A reply can omit fetched, a left-out post can supply null, and a cut supplies text (src/features/x/core/x-reply-drop.ts:53, src/features/x/core/x-passage-writes.ts:73–90).
+- src/features/item/core/notes.ts:29–43 and src/features/item/http/note-routes.ts:53–64 distinguish never saved, cleared and concurrently edited Notes. web/src/reader/use-item-detail.ts:117–122 uses the returned Item revision.
+- src/features/item/core/search-highlights.ts:12–32 indexes both plain and annotated quotes. Creation uses a SQL id and note editing uses a numeric id (src/features/item/core/highlight-save.ts:77, src/features/item/core/highlight-note.ts:73).
+- src/features/item/core/search-rebuilt.ts:125,170–171 hides inconsistent restored Digest metadata (test/served-reads.test.ts:118). Escaped text can exceed the JSON budget at line 199 (test/search.test.ts:196–204).
+- src/features/item/http/highlight-routes.ts:137–153,169–177 supports repeated saves and concurrent edits. web/src/data/keeping-api.ts:44–76 distinguishes selector refusal, stale text, deletion and conflict.
+- src/features/item/http/item-detail-route.ts:39–65 serves lightweight polling while relatedPending is true (web/src/reader/use-item-detail.ts:137, web/src/store/api.ts:46).
+- src/http/route-input.ts:21–26,75–81 passes missing owner identity to the library guard for rejection and rejects mismatched cursors. The two-number cursor at test/search.test.ts:157 is still generated for saved-newest (src/core/contract/item-cursor.ts:59–64).
+- test/restore-row-rules.test.ts:39–40 tests Reddit as a refused thread source. Keep that refusal and include Reddit as a refused comment source once the obsolete SQL allowance at src/core/schema/thread-tables.ts:63 goes.
+- test/item-note-format.test.ts:96,172 retains the more marker because X can omit replies (src/features/x/core/x-thread.ts:142–152). test/note-hostile-text.test.ts:175–209 still covers pasted Reddit post text.
+- test/restore-search.test.ts:142–218 protects against existing search rows and changes during a rebuild. The current snapshot retry is at src/features/backup/core/restore-search.ts:20–26.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlights.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-withdrawal.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/notes.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/search-highlights.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/search-rebuilt.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/highlight-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/highlights-page-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/item-detail-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/note-routes.ts
+- read ~/.cache/threadsift-compat/src/src/http/route-input.ts
+- read ~/.cache/threadsift-compat/src/test/export-restore-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/guarded-delete-writes.test.ts
+- read ~/.cache/threadsift-compat/src/test/highlight-note-migration.test.ts
+- read ~/.cache/threadsift-compat/src/test/highlight-note.test.ts
+- read ~/.cache/threadsift-compat/src/test/item-note-format.test.ts
+- read ~/.cache/threadsift-compat/src/test/migration-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/note-hostile-text.test.ts
+- read ~/.cache/threadsift-compat/src/test/one-digest-migration.test.ts
+- read ~/.cache/threadsift-compat/src/test/passage-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/restore-row-rules.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-search.test.ts
+- read ~/.cache/threadsift-compat/src/test/search.test.ts
+- read ~/.cache/threadsift-compat/src/test/table-rows.ts

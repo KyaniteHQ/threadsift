@@ -1,0 +1,160 @@
+# P15 (web/src/data, web/src/store, web/src/kit)
+
+### P15-1 Delete refusal "no-route"
+- Kind: removal
+- What / which older thing it serves: The web app reads a 404 on `POST /api/items/{id}/delete`, and a missing sign-in name or missing Instance time, as "this Instance is another build". It then shows the "different version" message instead of the normal failure.
+- Places: `web/src/store/deletion.ts:16` (`Refusal` member) and `:115`; `web/src/store/delete-api.ts:51-52` (case 404); `web/src/store/deletions.ts:64-68` (press without `signIn` or `instanceNow`) and `:146` (silences its own message); `web/src/store/library-deletions.ts:32-34`
+- Proof: `src/features/item/http/guarded-delete-route.ts` declares 200, 409, 412 and the access refusals, and answers 200 `gone` for a missing Item. So 404 comes only from an Instance without the route. The press guard cannot fire either: every gated answer carries the time header (`src/http/access.ts:173`), the page must have read `/api/session` before it shows a library, and `signIn` is null only for a demo visitor (`web/src/data/database-context.ts:57`), whose writes are refused. Afterwards a 404 falls to the `default` branch, `refused`, and the page says "Couldn't delete". The null types still need a plain guard or a non-null type; only the version meaning goes. No test names `no-route`.
+- Needs a step first: none (reload open tabs after an update)
+
+### P15-2 Message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: Every answer that does not match its schema shows a message with a Reload button. It exists for a tab of one build that talks to an Instance of another build.
+- Places: `web/src/base/calls.ts:171` in `parsedBody` (reached by all API files of this share); `web/src/base/version-message.ts` (whole file); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/store/library-deletions.ts:5,33` (see P15-1)
+- Proof: Page and Instance are built from the same schemas in `src/core/contract`, so a mismatch needs two builds or a bug. The check itself stays: `parsedBody` still throws and each caller shows its own failure. `AGENTS.md:46` says nothing serves an older tab before v1.0.0. `reloadPage` stays, because `ModuleBoundary`, `ReaderBody` and `HighlightList` use it.
+- Needs a step first: none (a tab left open over an update then shows ordinary failures until it is reloaded)
+
+### P15-3 Shape check of Restore fingerprint keys (`databaseOfKey`)
+- Kind: removal
+- What / which older thing it serves: When another library is entered, the cleanup splits each `threadsift.restore.` key and skips one with no database, no whole-number id or extra parts. That told apart the key `threadsift.restore.<id>` from before #857 and the several prefixes that shared this parser.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-22` (`databaseOfKey`); `web/src/data/library-switch.ts:15-19`
+- Proof: `keyOf` (`library-entries.ts:22-24`) is the only writer and always gives `<prefix><database>.<id>`. The database name is 32 hex characters (`migrations/0000_library.sql:1616`, `src/core/schema/access-tables.ts:26`), so it holds no dot. No key of today's build takes the `undefined` branch except one without the prefix, which `isLibraryEntry` already sorts out. `isLibraryEntry(key)` plus "does not start with `<prefix><database>.`" does the same. The cleanup itself stays, because a Restore renames the library. History: #857 (5165a806) and the parser with a null database in 7b20cceb.
+- Needs a step first: none
+
+### P15-4 `[role="listbox"]` in `PANEL_SELECTOR`
+- Kind: removal
+- What / which older thing it serves: The selector for open panels names a listbox. No part of the web app draws one.
+- Places: `web/src/kit/panel-dom.ts:14`
+- Proof: A search of `web/src` for `listbox` finds only this line. Base UI is used for Dialog, Menu, Tooltip and CSPProvider only, and `PlainSelect` is a native `select`. The string came with 5218ebc4 (#1140), and that commit also drew no listbox. `menu`, `dialog` and `dialog.st-pop` stay.
+- Needs a step first: none
+
+### P15-5 `outcome` in the answer of the guarded delete
+- Kind: removal
+- What / which older thing it serves: The 200 answer says `deleted` or `gone`. No client of today reads the difference; I found no link to a particular older client.
+- Places: `src/core/contract/guarded-delete-contract.ts` (`GuardedDeleteResponseSchema`); `src/features/item/http/guarded-delete-route.ts:81-83` and the 200 text; `web/src/store/delete-api.ts:44-47`; `test/guarded-delete-fixtures.ts:19,52-54`; `test/guarded-delete.test.ts:21,23,62`
+- Proof: `deleteItem` parses the body, drops it and returns `{ kind: "gone" }` for both. The route is for the owner's session only (`access("owner")`), and neither the Extension nor the bot calls it. A 204 would carry the same information. The tests do use the field to tell the two cases apart, so they would have to look at the database instead.
+- Needs a step first: none
+
+### P15-6 Token scopes `{ kind: "unreadable" }`
+- Kind: unsure
+- What / which older thing it serves: The token list has a second form for a token whose stored scopes are not a list of today's scope names. Such text can come from an earlier list of scopes or from a damaged row.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102`; `src/features/access/core/tokens.ts:43-55`; `web/src/settings/TokenRow.tsx:248-252`; `test/token-scopes.test.ts:242-285`; parsed in this share by `web/src/data/access-api.ts` (`fetchTokens`, `changeBudget`)
+- Proof: Only `createToken` writes the column, from a checked list, and tokens are in no Export or Restore, so today's build never writes such text. Scope names did change (`migrations/0007_agent_change.sql:13` turns `digest` into `change`). Against removal: #668 (84605e5b) added the handling so that one bad row does not make the whole list answer 500 and the owner can still revoke it. That is a refusal of corrupt data, not a reader of an old form. The refusal of calls by such a token must stay in any case.
+- Needs a step first: if removed, run migration 0007 on every Instance and check that no token shows "scopes" as a problem in Settings
+
+## Looked old but stays
+- `web/src/data/entered-library.ts` `CLOCK_SLACK_MS`: a stored time in the future comes from a device clock that was set back.
+- `web/src/data/entered-library.ts` `acrossTabs` without `navigator.locks`: a container opened over plain HTTP on a LAN address has no Web Locks.
+- `web/src/data/access-api.ts:69` answer without `activateWithinMs`: a configured reset code typed on an Instance that also writes codes to its log (`owner-keys.ts` `resetKeyAnswer`).
+- `ResetCodeWrittenResponseSchema` arm with nulls: every live log code was used.
+- `web/src/data/keeping-api.ts` 404, 409 and 412: another tab removed the Highlight, changed the Note or restored a library.
+- `web/src/store/deletion.ts` `signed-in-again`, `library-changed`, `asleep`, second and last send: second tab, Restore, sleeping tab, lost answer.
+- `TOO_EARLY_CODE`: the page always asks 30 seconds ahead, but the bound is a refusal and the `switch` has to be complete.
+- `web/src/store/api.ts` 202, 409 and `gone` on a save, and `replaces`: Waiting links and their correction.
+- `web/src/store/queries.ts` `search = null`: the list answer has `search` only for a search.
+- `web/src/store/known-items.ts` `newerCopy`: two reads of the same build can land out of order.
+- `web/src/data/held-activation.ts`: a 401 while an activation has no answer yet.
+- `web/src/kit` classes outside a setting (`stack ai-form`, `ai-actions`, `reveal`, `tok-scope-name`): the bot setup page and the sign-in screens use them.
+- `web/src/kit/use-countdown.ts` phase `unknown`: a reload of the reset screen knows when the code was written but not the time left.
+- `web/src/kit/SettingsForm.tsx` `method="post"` with an `action`: keeps typed secrets out of the address if the browser submits the form itself.
+
+## Files
+- /home/user/ts-src/web/src/data/access-api.ts: read
+- /home/user/ts-src/web/src/data/ai-api.ts: read
+- /home/user/ts-src/web/src/data/database-context.ts: read
+- /home/user/ts-src/web/src/data/entered-library.ts: read
+- /home/user/ts-src/web/src/data/held-activation.ts: read
+- /home/user/ts-src/web/src/data/item-text.ts: read
+- /home/user/ts-src/web/src/data/keeping-api.ts: read
+- /home/user/ts-src/web/src/data/library-entries.ts: read
+- /home/user/ts-src/web/src/data/library-switch.ts: read
+- /home/user/ts-src/web/src/data/passkey-api.ts: read
+- /home/user/ts-src/web/src/data/reset-retry.ts: read
+- /home/user/ts-src/web/src/data/session-state.ts: read
+- /home/user/ts-src/web/src/data/setting-save.ts: read
+- /home/user/ts-src/web/src/store/api.ts: read
+- /home/user/ts-src/web/src/store/delete-api.ts: read
+- /home/user/ts-src/web/src/store/delete-text.ts: read
+- /home/user/ts-src/web/src/store/deletion-messages.ts: read
+- /home/user/ts-src/web/src/store/deletion.ts: read
+- /home/user/ts-src/web/src/store/deletions.ts: read
+- /home/user/ts-src/web/src/store/item-focus.ts: read
+- /home/user/ts-src/web/src/store/item-polling.ts: read
+- /home/user/ts-src/web/src/store/kept-strip.ts: read
+- /home/user/ts-src/web/src/store/known-items.ts: read
+- /home/user/ts-src/web/src/store/library-deletions.ts: read
+- /home/user/ts-src/web/src/store/library-early.ts: read
+- /home/user/ts-src/web/src/store/library-items.ts: read
+- /home/user/ts-src/web/src/store/library-query.ts: read
+- /home/user/ts-src/web/src/store/library-store.ts: read
+- /home/user/ts-src/web/src/store/library.ts: read
+- /home/user/ts-src/web/src/store/list-counts.ts: read
+- /home/user/ts-src/web/src/store/list-order.ts: read
+- /home/user/ts-src/web/src/store/list-state.ts: read
+- /home/user/ts-src/web/src/store/note-writes.ts: read
+- /home/user/ts-src/web/src/store/pressed-item.ts: read
+- /home/user/ts-src/web/src/store/queries.ts: read
+- /home/user/ts-src/web/src/store/reading-order.ts: read
+- /home/user/ts-src/web/src/store/tidying-api.ts: read
+- /home/user/ts-src/web/src/store/use-attended-row.ts: read
+- /home/user/ts-src/web/src/store/use-attention.ts: read
+- /home/user/ts-src/web/src/store/use-deletion.ts: read
+- /home/user/ts-src/web/src/store/use-filters.ts: read
+- /home/user/ts-src/web/src/store/use-hidden.ts: read
+- /home/user/ts-src/web/src/store/use-lookup.ts: read
+- /home/user/ts-src/web/src/store/use-navigation.ts: read
+- /home/user/ts-src/web/src/store/use-open-item.ts: read
+- /home/user/ts-src/web/src/store/use-opened.ts: read
+- /home/user/ts-src/web/src/store/use-return-focus.ts: read
+- /home/user/ts-src/web/src/store/view-text.ts: read
+- /home/user/ts-src/web/src/store/waiting-api.ts: read
+- /home/user/ts-src/web/src/kit/ActivateKey.tsx: read
+- /home/user/ts-src/web/src/kit/Alert.tsx: read
+- /home/user/ts-src/web/src/kit/Announcement.tsx: read
+- /home/user/ts-src/web/src/kit/AuthShell.tsx: read
+- /home/user/ts-src/web/src/kit/CheckOption.tsx: read
+- /home/user/ts-src/web/src/kit/Command.tsx: read
+- /home/user/ts-src/web/src/kit/ConfirmAction.tsx: read
+- /home/user/ts-src/web/src/kit/CopyableSecret.tsx: read
+- /home/user/ts-src/web/src/kit/Countdown.tsx: read
+- /home/user/ts-src/web/src/kit/DemoNotice.tsx: read
+- /home/user/ts-src/web/src/kit/Dialog.tsx: read
+- /home/user/ts-src/web/src/kit/EmptyState.tsx: read
+- /home/user/ts-src/web/src/kit/FieldAnnouncer.tsx: read
+- /home/user/ts-src/web/src/kit/FieldTop.tsx: read
+- /home/user/ts-src/web/src/kit/FormField.tsx: read
+- /home/user/ts-src/web/src/kit/HelpTip.tsx: read
+- /home/user/ts-src/web/src/kit/Icon.tsx: read
+- /home/user/ts-src/web/src/kit/InternalLink.tsx: read
+- /home/user/ts-src/web/src/kit/LoadMore.tsx: read
+- /home/user/ts-src/web/src/kit/OwnerKeyField.tsx: read
+- /home/user/ts-src/web/src/kit/OwnerKeyReveal.tsx: read
+- /home/user/ts-src/web/src/kit/PanelHead.tsx: read
+- /home/user/ts-src/web/src/kit/PlaceLink.tsx: read
+- /home/user/ts-src/web/src/kit/PlainSelect.tsx: read
+- /home/user/ts-src/web/src/kit/QuoteText.tsx: read
+- /home/user/ts-src/web/src/kit/RadioChoice.tsx: read
+- /home/user/ts-src/web/src/kit/SearchField.tsx: read
+- /home/user/ts-src/web/src/kit/SequencedAnnouncement.tsx: read
+- /home/user/ts-src/web/src/kit/SettingParts.tsx: read
+- /home/user/ts-src/web/src/kit/SettingsForm.tsx: read
+- /home/user/ts-src/web/src/kit/SettledAnnouncement.tsx: read
+- /home/user/ts-src/web/src/kit/ShownOwnerKey.tsx: read
+- /home/user/ts-src/web/src/kit/SwapButton.tsx: read
+- /home/user/ts-src/web/src/kit/SwapText.tsx: read
+- /home/user/ts-src/web/src/kit/TokenReveal.tsx: read
+- /home/user/ts-src/web/src/kit/Tooltip.tsx: read
+- /home/user/ts-src/web/src/kit/WaitText.tsx: read
+- /home/user/ts-src/web/src/kit/Wordmark.tsx: read
+- /home/user/ts-src/web/src/kit/confirm-flow.ts: read
+- /home/user/ts-src/web/src/kit/panel-dismissal.ts: read
+- /home/user/ts-src/web/src/kit/panel-dom.ts: read
+- /home/user/ts-src/web/src/kit/panel-place.ts: read
+- /home/user/ts-src/web/src/kit/quote-text.css: read
+- /home/user/ts-src/web/src/kit/sending-context.ts: read
+- /home/user/ts-src/web/src/kit/use-activation.ts: read
+- /home/user/ts-src/web/src/kit/use-announcement.ts: read
+- /home/user/ts-src/web/src/kit/use-arrival-focus.ts: read
+- /home/user/ts-src/web/src/kit/use-copy-text.ts: read
+- /home/user/ts-src/web/src/kit/use-countdown.ts: read
+- /home/user/ts-src/web/src/kit/use-file-picker.ts: read

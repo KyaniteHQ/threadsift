@@ -1,0 +1,152 @@
+<!-- nearest known entries: T03-2, T02-2, T23-8 -->
+### P01-4 Reddit in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: saved Reddit comment threads, which today's build never creates.
+- Places: `migrations/0000_library.sql:744`; `src/core/schema/thread-tables.ts:63` (hard-coded `["reddit", "x"]`); `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts:39-40`. 0000:759 has the same list for `threads`, already corrected by 0002:163-171.
+- Proof: `THREAD_SOURCES` in `src/core/contract/item-contract.ts:14` is only `["x"]`, and the writer `thread-store.ts:108` takes its value from there. `threads` already refuses `reddit`. Afterwards the CHECK refuses a Reddit comment row, also from a forged Export.
+- Needs a step first: new baseline (P01-1). Gone altogether if P01-5 is done.
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### P01-5 `source` on `threads` and `thread_comments`
+- Kind: removal for the conditions; unsure for the columns
+- What / which older thing it serves: the column told a Reddit thread from an X thread (commit 4a79c3ab). It now has one possible value.
+- Places:
+  - always-true conditions: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`
+  - writes: `src/features/item/core/thread-store.ts:90`, `:108`
+  - schema: `src/core/schema/thread-tables.ts:23`, `:28-33`, `:41`, `:59-63`; unique index `items_id_source` in `src/core/schema/item-tables.ts:72` and `migrations/0000_library.sql:59`; `migrations/0002_one_digest.sql:163-171`
+  - `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; `thread` column lists in `src/features/backup/core/backup-tables.ts`; `docs/architecture/database-and-search.md:64`
+- Proof: every stored row holds `x`, so the three conditions filter nothing, and nothing reads `threads.source` to decide anything. The open point is the composite foreign key on `(item_id, source)`: it makes the database refuse a thread under an Item that is not from X, including one from a forged Export. That is a live check, though `x_posts` and `x_authors` do without it. If the columns go, the reference becomes a plain one to `items.id`, and the index `items_id_source` has no other use.
+- Needs a step first: none for the conditions. New baseline (P01-1) and a fresh Export for the columns.
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### P07-5 The Source column of the thread tables
+- Kind: removal
+- What / which older thing it serves: `source` in `threads` and `thread_comments`, from when Reddit and X both had threads. It now holds one value, and the CHECK of `thread_comments` still allows `reddit`.
+- Places: `docs/architecture/database-and-search.md:38` (the half sentence "and the CHECK of `thread_comments` still names Reddit") and `:64` (the rule that `items_id_source` must stay); `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`); `THREAD_SOURCES`/`ThreadSource` in `src/core/contract/item-contract.ts:14-16`; `Owner.source` in `src/features/item/core/thread-store.ts:46-70`, `:90`, `:108`; the always true filter `eq(threadComments.source, "x")` in `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`, used by `repliesWithdrawn`); `src/features/backup/core/backup-tables.ts` (the two column lists)
+- Proof: every insert copies the Item's `source`, and the CHECK of `threads` allows only `x`. The `reddit` value in the other CHECK is dead for certain. The column, the composite foreign keys and the unique index exist only to keep the two Sources apart; a plain foreign key `item_id` to `items.id` gives the same cascade. What is lost: the database would no longer refuse a thread on an Item that is not from X. Only the X reader passes a thread to `threadWrites`, so nothing of today reaches that refusal. If he wants the guard, remove only `reddit` from the CHECK.
+- Needs a step first: part of the one baseline (roadmap item 1), because it changes the schema and the Export layout; convert his databases and take a fresh Export.
+
+<!-- nearest known entries: T03-2, T02-8, T02-2 -->
+### P14-2 The column `source` of `threads` and `thread_comments`, with `THREAD_SOURCES` and `ThreadSource`
+- Kind: unsure
+- What / which older thing it serves: It told Reddit threads from X threads (#685, 4a79c3ab: "store the Source of every stored thread and comment row"). It now holds one value.
+- Places: `src/core/contract/item-contract.ts:14-16`; `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; the unique index `items_id_source` in `src/core/schema/item-tables.ts:72`, which only serves these two composite foreign keys; writers `src/features/item/core/thread-store.ts:45,54,90,108`; Export columns `src/features/backup/core/backup-tables.ts:36,41`; `test/restore-row-rules.test.ts:39-40`.
+- Proof: No query reads the column except the three always-true filters of P14-1. What it still does: the composite foreign key with the CHECK refuses a thread on an Item that is not from X, and a change of `items.source` while it has a thread. No current writer tries either; only a hand-made Export could. If that refusal is wanted it stays; if not, a plain foreign key on `item_id` is enough and `items_id_source` goes too.
+- Needs a step first: new baseline and a fresh Export afterwards.
+
+<!-- nearest known entries: T03-2, T02-8, T02-2 -->
+### P15-7 The `source` columns of `threads` and `thread_comments`, and the index `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: 4a79c3ab (#685) stored the Source of each thread row to tell Reddit from X threads. With one Source left, the column always holds `'x'`, and `items_id_source` exists only as the target of its two composite foreign keys.
+- Places: `src/core/schema/item-tables.ts:72` (`items_id_source`), `src/core/schema/thread-tables.ts:23,29-33,41,59-63`, `src/features/item/core/thread-store.ts:45,53,63,90,108` (`Owner.source`), `THREAD_SOURCES` and `ThreadSource` in `item-contract.ts:14-16`, `"source"` in `backup-tables.ts:36,41`, `test/table-rows.ts:52,58`, `test/restore-row-rules.test.ts` (`threads`, `thread_comments`), `docs/architecture/database-and-search.md:64`.
+- Proof: after P15-6 no query reads the two columns, apart from the copy in Export and Restore. A foreign key on `item_id` alone would give the same cascade. What makes it unsure: the composite key also refuses a thread on an Item that is not from X, and a change of `source` while a thread exists. No current code path does either (`settle.ts:48-51` leaves `source` alone for a thread), but a forged zip could, and Restore would need its own rule for that.
+- Needs a step first: the new baseline and a new Export, because the record layout changes.
+
+<!-- nearest known entries: T03-4, T23-6, T29-16 -->
+### P20-1 The ban on brackets, braces and quotation marks in the reason of a Related Item
+- Kind: removal
+- What / which older thing it serves: `plainText()` refuses a reason that holds `[ ] { } "`, and the prompt tells the model to avoid them. The rule came from the overview lines of Topic pages, where the ids of the Items stood in square brackets after each line; those pages are gone.
+- Places: `src/core/contract/plain-text.ts:3` (`PLAIN_TEXT`) and `:11-13` (`plainText`); `src/core/contract/ai-contract.ts:140` (the end of `AI_REASON_RULE`, "without square brackets, braces or quotation marks"); `src/features/related/core/related-task.ts:20`, the only caller
+- Proof: commit 793848fe made the character rule for overview lines ("each ending with the ids of its Items in square brackets"); 75b6f1c9 reused it for the reason ("`plainText` is now the one punctuation rule for the overview line and the pick reason"); ccddf067 removed the overviews on 30 December 2026. Today a reason is stored through JSON (`related-write.ts:17`) and shown only as React text (`web/src/reader/Related.tsx:18-20`). No parser, Markdown or file reads it, and Restore itself takes any reason that is not empty (`restore-rules.ts:61`). The only effect left is that a good answer with a quoted word is refused. Keep `trim`, `min(1)` and `max(AI_REASON_MAX)`. `isReadableText` in the same file stays: it has other callers and would be the natural check for control characters here. A line break would then need no rule either, because the paragraph folds it.
+- Needs a step first: none
+
+<!-- nearest known entries: T03-2, T23-8, T02-2 -->
+### P28-5 "reddit" as a source of thread comments, and the source filters
+- Kind: removal (the CHECK value and the filters); unsure for the two `source` columns
+- What / which older thing it serves: The database rule of `thread_comments` still accepts `reddit`, and three queries still ask for `source = 'x'`. Both date from stored Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `src/features/item/core/thread-removal.ts:40` (`eq(threadComments.source, "x")`), `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; in this share the fixture fields `test/table-rows.ts:52,58`
+- Proof: `THREAD_SOURCES` is `["x"]` (`item-contract.ts:14`), and the sister table `threads` already has `source = 'x'` as its rule (`thread-tables.ts:33`, `migrations/0002_one_digest.sql:170`). The only writers are `threadWrites` with X threads, whose `threads` row would be refused for any other source, and Restore, which checks the same schema. So the filters are always true. The columns themselves hold one constant, but the foreign key `(item_id, source)` to `items` uses them to refuse a thread on an Item that is not from X, for example in a hostile Export. That refusal is a current behaviour, so the columns can go only if he accepts losing it or puts it elsewhere.
+- Needs a step first: none for the filters, if the Instance already ran `0002_one_digest.sql`. For the CHECK, delete any `thread_comments` row with source `reddit` before the table is rebuilt in the new baseline.
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### P29-2 `source = 'x'` filter in `xRepliesOf`, and the constant `source` columns
+- Kind: removal (the filter); unsure (the columns)
+- What / which older thing it serves: They told X replies from Reddit comments in one table.
+- Places: `src/features/item/core/thread-removal.ts:40`; columns `thread-tables.ts:23,33,41,63`, composite foreign keys `:29-32`, `:59-62`, written at `thread-store.ts:52,62,90,108` (`Owner.source`), `src/features/backup/core/backup-tables.ts:36,41`, and the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`) that exists for these foreign keys
+- Proof: Every row of both tables has `source = 'x'` (see P29-1), so the filter selects nothing out. The columns are never read by anything else in this share; the writer copies them from the Item. What they still do is refuse a thread on an Item that is not from X, which is a guard of today's data (mainly for Restore). If that guard is not wanted, a plain foreign key on `item_id` is enough and the columns, the index and `Owner.source` go.
+- Needs a step first: same as P29-1
+
+<!-- nearest known entries: T03-2, T23-8, T02-2 -->
+### P33-3 The filter on the source `x` in every read of the thread comments
+- Kind: removal
+- What / which older thing it serves: `thread_comments.source = 'x'` told X replies from the Reddit comments that an earlier build stored in the same table.
+- Places: `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; outside this share `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`). The CHECK that still allows `reddit`: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), also `migrations/0000_library.sql:744`.
+- Proof: today only `threadWrites` inserts comments (`src/features/item/core/thread-store.ts:103-125`), and it writes the `threads` row of the same Item in the same batch, whose CHECK allows only `x` (`thread-tables.ts:33`). Its only input is a `StoredThread`, which only X produces. `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), so the CHECK with `reddit` in it is the last place that knows the old value. #1438 and `migrations/0002_one_digest.sql:153` deleted the Reddit rows. The filter `kind = 'comment'` beside it stays, because `more` rows exist.
+- Order: narrow the CHECK to `x` in the same change, as `threads` has it. It then refuses a hostile Export with other rows, which the filter only skips today.
+- Needs a step first: his databases must have run `0002_one_digest.sql`, which deletes the Reddit comments; the new baseline needs that anyway.
+
+<!-- nearest known entries: T03-4, T02-3, T30-15 -->
+### P33-4 The join to Items that keeps marked Reddit comments out of the Daily check
+- Kind: removal
+- What / which older thing it serves: `markedXReplies` joins `items` and asks for `source = 'x'`, so that a Highlight on a Reddit comment does not send a Reddit id to X. Only an earlier build could save such a Highlight.
+- Places: `src/features/item/core/withdrawal-read.ts:217-223`, used by `src/features/x/core/x-check-ids.ts:13` and `src/features/x/core/x-check-locate.ts:101`
+- Proof: a Highlight gets a `comment_id` only after `readableBody` found that comment in `thread_comments` (`src/features/item/core/highlights.ts:131`, `thread-read.ts:22-41`), and that table holds only X replies now (P33-3). So with data of today's build, `comment_id is not null` alone names the X replies. Not checked: whether Restore refuses a forged Export whose Highlight on another Item names a comment.
+- Needs a step first: yes. `migrations/0002_one_digest.sql:149` marks the Highlights on Reddit Items as `gone` but leaves their `comment_id`. Without the filter those ids would be counted, paid for and sent to X. He must first delete these Highlights or set their `comment_id` to null, in the conversion and before a fresh Export. Setting it to null turns them into Highlights of the post text, so deleting loses the quoted words and nulling keeps them.
+
+<!-- nearest known entries: T03-2, T02-8, T02-2 -->
+### P33-5 The column `source` in `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: the column told Reddit threads from X threads. Now it can hold only `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:33`, `:41`, `:60-63`; the index `items_id_source` that exists only as the target of these foreign keys, `src/core/schema/item-tables.ts:72`; writers `src/features/item/core/thread-store.ts:45`, `:52`, `:62`, `:90`, `:108`; Export columns `src/features/backup/core/backup-tables.ts:36`, `:41`; `THREAD_SOURCES` and `ThreadSource`, `src/core/contract/item-contract.ts:14-16`
+- Proof so far: no query reads either column except the filters of P33-3. No screen, API answer or Digest uses it.
+- Why unsure: the foreign key on (`item_id`, `source`) together with the CHECK makes the database refuse a thread on an Item that is not from X, for example from a forged Export at Restore. Today's code never produces that, so the question is only whether he wants to keep this refusal. If not, the two columns, both checks and the index go, and a plain foreign key on `item_id` stays.
+- Needs a step first: none beyond the one of P33-3
+
+<!-- nearest known entries: T03-2, T02-8, T02-2 -->
+### P35-6 The column `source` of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: It told Reddit threads from X threads. Now it always holds `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:33`, `:41`, `:63`, and the two foreign keys on (`item_id`, `source`); `src/core/contract/item-contract.ts:14-16`
+- Proof: Once the filters of P35-5 are gone, no query of the X features needs the value. The open question is the foreign key: through it the database refuses a thread for an Item that is not from X, for example from a changed Export. `x_posts` and `x_authors` have no such rule and refer to `items.id` alone. If the owner wants no such refusal, both columns can go in the new baseline.
+- Needs a step first: schema change, together with the one baseline
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### Q1-3 `threads.source` and `thread_comments.source`
+- Kind: removal, my choice
+- What / which older thing it serves: They told Reddit threads from X threads. Today both always hold `'x'`.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`), which exists for these composite foreign keys (`docs/architecture/database-and-search.md:64`); `THREAD_SOURCES` and `ThreadSource` (`src/core/contract/item-contract.ts:14,16`); the source in `thread-store.ts` (`ownerOfItem`, `ownerOf`); the `source = 'x'` conditions in `src/features/item/core/thread-removal.ts` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12` and `x-check-locate.ts:86`; the columns in `src/features/backup/core/backup-tables.ts`
+- Proof: One value is possible, so every condition on it is always true. A plain foreign key to `items.id` keeps the cascade.
+- What he loses: the composite key refuses thread rows on an Item that is not from X. Only a hand-edited Export could bring such rows.
+- Needs a step first: the new baseline, and a new Export, because the exported column list changes.
+
+<!-- nearest known entries: T03-2, T23-8, T02-8 -->
+### Q12-4 The Source column of the two thread tables
+- Kind: removal, my choice
+- What / which older thing it serves: it told Reddit threads from X threads (commit 4a79c3ab). Today it can hold only `x`.
+- Places: `source` in `threads` and `thread_comments` with both CHECKs and composite foreign keys (`src/core/schema/thread-tables.ts:23,28-33,41,59-63`), unique index `items_id_source` (`src/core/schema/item-tables.ts:72`), `ownerOf`/`ownerOfItem` and both inserts in `src/features/item/core/thread-store.ts`, `THREAD_SOURCES`, the always true filters in `thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, and the columns in `src/features/backup/core/backup-tables.ts`
+- Proof: every stored value is the same constant, and no read gets a different answer from it. What he loses: the database itself no longer refuses a thread on an Item that is not an X post. A plain foreign key to `items(id)` must replace the composite one.
+- Needs a step first: same as Q12-1. The Export layout changes too.
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### Q5-4 The column `source` on `threads` and `thread_comments`, with its chain
+- Kind: removal, my choice
+- What / which older thing it serves: #685 (4a79c3ab) added it because Reddit threads and X threads shared these tables. Today the value is always `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; the unique index `items_id_source` (`item-tables.ts:72`), which the composite foreign keys need; `Owner.source` in `src/features/item/core/thread-store.ts` (`ownerOfItem`, `ownerOf`, `headerInsert`, `commentInsert`); filters in `thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `x-check-locate.ts:86`; `THREAD_SOURCES` and `ThreadSource` (`item-contract.ts:14-16`); `src/features/backup/core/backup-tables.ts:36`, `:41`; `docs/architecture/database-and-search.md:64`.
+- Proof: both CHECK and constant leave one value, so each filter on it is always true. Plain foreign keys on `item_id` would keep the cascade.
+- What he loses: the database no longer refuses a thread on an Item that is not from X, for example one in a hand-changed Export. `items_id_source` also serves as a covering index today: 19 of the recorded statements scan or search it, mostly counts by Source and lists in id order. Without it those statements read the table or another index instead. I did not measure that.
+- Needs a step first: part of the new baseline (Q5-1). The columns of the Export change, so earlier Exports are refused.
+
+<!-- nearest known entries: T03-2, T02-2, T02-8 -->
+### Q6-2 Reddit in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The CHECK still allows `source = 'reddit'`, for the Reddit comments that builds before the Reddit withdrawal stored.
+- Places: `src/core/schema/thread-tables.ts:62-63` (`thread_comments_source_check`, literal `["reddit", "x"]`); the second half of the sentence in `docs/architecture/database-and-search.md:38`; the migrations and the snapshot.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), `threads_source_check` already allows only X, and migration 0002 deleted the Reddit rows. The only writer copies the source of an Item that has an X thread (`src/features/item/core/thread-store.ts:108`).
+- Needs a step first: a rebuild of the table, best with the baseline of roadmap item 1. Narrowed to `'x'`, the CHECK itself then refuses a Reddit row.
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### Q6-3 The `source` column of both thread tables
+- Kind: removal, my choice
+- What / which older thing it serves: `threads.source` and `thread_comments.source` told Reddit threads from X threads. With one source left, every row holds `'x'`.
+- Places: `src/core/schema/thread-tables.ts:23,28-33,41,58-63`; `src/core/schema/item-tables.ts` (unique index `items_id_source`); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:52,62,90,108` and the field in `Owner`; the filters `source = 'x'` in `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; both tables in `src/features/backup/core/backup-tables.ts`; `docs/architecture/database-and-search.md:64`.
+- Proof: The column has one possible value, so each filter on it is always true. What would be lost: today the composite foreign key with the CHECK makes the database itself refuse a thread on an Item that is not from X. Keep the chain if that guard is wanted, and do only Q6-2. Without it, a plain foreign key on `item_id` is needed.
+- Needs a step first: a rebuild of both tables with the baseline, and a fresh Export, because the Export holds the column.
+
+<!-- nearest known entries: T03-2, T02-8, T23-8 -->
+### Q7-4 `source` columns of `threads` and `thread_comments`
+- Kind: removal, my choice
+- What / which older thing it serves: The column told Reddit threads from X threads. It now always holds `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:41`, both composite foreign keys (`:29`, `:59`), both CHECKs; the unique index `items_id_source` in `src/core/schema/item-tables.ts` that the keys need; `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14`; `src/features/item/core/thread-store.ts:45`, `:52`, `:62`, `:90`, `:108`; the filters `source = 'x'` in `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`.
+- Proof: One allowed value, so each filter is always true. What is lost: the database itself no longer refuses a thread on an Item that is not an X Item. A plain foreign key on `item_id` has to replace the composite one.
+- Needs a step first: none; schema change for the baseline.
+

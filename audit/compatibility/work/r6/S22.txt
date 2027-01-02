@@ -1,0 +1,181 @@
+# S22 — Threadsift d87f10a4
+
+### S22-1 Export deduplicates unique operations
+- Kind: removal
+- Drop the Set in openOperationsCell. Keep deterministic sorting and Restore's duplicate rejection.
+- Places: src/core/contract/open-work.ts:32
+- Proof: Full rows and changes use recordOf (src/features/backup/core/export-pages.ts:191,245). The only open_work producer uses group_concat(distinct kind) (src/features/backup/core/export-records.ts:24, src/core/jobs/job-rows.ts:68). Even before aggregation, src/core/schema/job-tables.ts:78 permits just one open job per Item and kind.
+- Needs a step first: none
+
+### S22-2 Empty operation array after splitting
+- Kind: removal
+- The minimum array length check cannot reject a cell.
+- Places: src/core/contract/open-work.ts:27 OpenOperationsSchema
+- Proof: Line 23 splits a string on a literal comma without a limit. Even an empty string produces one entry, which the enum at line 26 rejects. Keep that enum and the uniqueness check.
+- Needs a step first: none
+
+### S22-3 Bookmark write treats null as a competing run
+- Kind: removal
+- Only the null arm of result !== null in saveBookmarkWindow is dead. Keep the empty RETURNING result and 409.
+- Places: src/features/paste/core/bookmark-window.ts:47-53
+- Proof: This heldBatch supplies no condition. Its only guard is restore, which whileOpen maps to Closed (src/core/library-hold/restore-hold.ts:40,53-61,76). Only a write guard failure maps to null (src/core/kernel/guards.ts:97). The bookmark statements at lines 27-39 and change triggers at migrations/0000_library.sql:982-992 issue no such guard. Narrow the unconditional batch result without weakening conditional callers.
+- Needs a step first: none
+
+### S22-4 Missing library after a successful X lease claim
+- Kind: removal
+- Drop the second silent null result for a missing identity after the claim succeeds.
+- Places: src/features/x/core/x-check-lease.ts:68 underCheckLease
+- Proof: The insert-select requires an identity (lines 53-62, src/core/jobs/scheduled-run.ts:20-43). The unfiltered identity read immediately follows in the same transactional batch (src/core/library-hold/library-identity.ts:26, src/targets/node/database.ts:119, docs/architecture/database-and-search.md:5). An absent identity prevents a claim and returns at line 65. Keep that refusal and use libraryName at library-identity.ts:36 for the invariant.
+- Needs a step first: none
+
+### S22-5 Null route after file key validation
+- Kind: removal
+- Remove only route !== null from withdrawnPhotos.
+- Places: src/features/x/core/x-passage-writes.ts:46
+- Proof: src/core/contract/file-keys.ts:259 returns a string or throws through refused. Line 42 separately handles a missing key for failed photos. Keep both text membership checks and invalid key rejection.
+- Needs a step first: none
+
+### S22-6 No match for a zero-or-more word prefix
+- Kind: removal
+- searchableWord has an unreachable empty-string fallback for a missing match.
+- Places: src/features/item/core/search-chunks.ts:38
+- Proof: WORD_REST at line 10 is anchored, has no global or sticky state and uses *. Every string matches at least an empty prefix and group zero always exists. Keep removal of ignorable characters and the length cap.
+- Needs a step first: none
+
+### S22-7 Special chunking path for Item Notes
+- Kind: removal
+- Drop the note exception in splitsInChunks. Keep the highlight exception.
+- Places: src/features/item/core/search-chunks.ts:70-77
+- Proof: An Item Note has at most 10,000 code points or 40,000 UTF-8 bytes (src/core/contract/note-contract.ts:7-18). Restore enforces this too (src/features/backup/core/restore-cell-schemas.ts:24, src/features/backup/core/backup-tables.ts:130). So chunked at lines 44-47 always gives the identical trim and return behavior below 500,000 bytes. Highlights can reach 750,000 bytes (src/core/contract/highlight-contract.ts:18).
+- Needs a step first: verify existing Item Notes fit the current limit before rebuilding search.
+
+### S22-8 Smoke session address override
+- Kind: removal
+- The optional session argument has no caller supplying a different endpoint.
+- Places: smoke/library-header.ts:11 libraryHeader
+- Proof: The only import and call are smoke/saved-item.ts:11,71. The smoke consolidation in 344f84bf also left no caller passing a URL. Keep the GET /api/session and database header.
+- Needs a step first: none
+
+### S22-9 Empty library defaults in restore smoke
+- Kind: removal
+- Drop both the first ID default of zero and the last ID fallback to first.
+- Places: smoke/restore-flow.ts:75-76
+- Proof: PAGE_SIZE is 50 (src/core/contract/paging.ts:3) and EXPORT_SLICE_BYTES is 8 MiB (src/core/contract/export-contract.ts:18). Lines 17-25,69-74 append one ID per successful save for 61 Items. A rejected save aborts the step. Assert both IDs exist.
+- Needs a step first: none
+
+### S22-10 Missing cookie segment after splitting
+- Kind: removal
+- Drop the empty-string fallback for split index zero.
+- Places: test/session-revocation.test.ts:23 signedInCookie
+- Proof: Lines 18-21 require a cookie string. Splitting any string on a semicolon always produces a first string, even when it is empty.
+- Needs a step first: none
+
+### S22-11 Empty Item template in the missing-text fixture
+- Kind: removal
+- Drop the fabricated {} fallback for the first exported Item and assert the fixture exists.
+- Places: test/missing-text-fixtures.ts:30 withLongKeyItems
+- Proof: The sole caller exports three inline and one file-backed Item (test/restore-rows.test.ts:31,38,111). Lines 110-116 first require the real file-backed Item to survive Restore. A missing first record signals broken setup. Keep the deliberately missing files and oversized keys.
+- Needs a step first: none
+
+### S22-12 Unused X test deadline override
+- Kind: removal
+- Move the deadline calculation into appliedUnderLease and drop only the sixth parameter.
+- Places: test/x-lease-apply.ts:47,55
+- Proof: Every call uses the default. The longest call passes five arguments to reuse a run (test/x-withdraw-restore.test.ts:52). Keep the 20-second deadline because onceUnmoved checks it before retrying (src/features/x/core/x-part-withdraw.ts:24-30).
+- Needs a step first: none
+
+### S22-13 Null text of a popup or settings element
+- Kind: removal
+- The empty-string default in expectText covers no located element.
+- Places: tools/extension-chrome-save.ts:74
+- Proof: Both locators select DOM elements (#settings-result at line 92 and .ext-status at line 136). Element textContent returns a string even after the text disappears. A failed locator throws. Keep the timeout handling and exact message comparison.
+- Needs a step first: none
+
+### S22-14 Missing URL on the article server
+- Kind: removal
+- Drop the synthetic root path in serveArticle.
+- Places: tools/extension-save-target.ts:47
+- Proof: The only registration is a Node HTTP server request listener (lines 55-57,202). A parsed server request has a URL string. The optional property on IncomingMessage also covers client responses. Keep invalid-request rejection.
+- Needs a step first: none
+
+### S22-15 Missing status on the forwarding client
+- Kind: removal
+- The zero status fallback cannot forward a real response.
+- Places: tools/extension-save-target.ts:76
+- Proof: The callback at lines 66-79 receives a parsed HTTP client response with a numeric status. A failed request follows the error path at line 81. A fabricated zero would itself fail writeHead. Use a typed invariant if needed.
+- Needs a step first: none
+
+### S22-16 Bare success in the test lease result type
+- Kind: removal
+- The return union admits success without counts and a held result with counts.
+- Places: test/x-lease-apply.ts:48,62-66 appliedUnderLease
+- Proof: Applied has only applied and held (src/features/x/core/x-check-apply.ts:16). The helper always reads and spreads both counters on success and returns held unchanged. No caller can receive the other shapes. Keep both actual outcomes.
+- Needs a step first: none
+
+### S22-17 Reddit page refusal in Extension Save
+- Kind: removal
+- Drop the Extension's explicit unsupported-reddit arm in the HTTP 400 mapping. Keep the server code for API callers and a generic failure for unexpected codes.
+- Places: extension/lib/refusal.ts:41 refusedState
+- Proof: The Extension sends only the URL for Reddit (extension/lib/save.ts:56). Captured pages must retain the origin (lines 41-66), and both sides classify Reddit by host (src/core/contract/links.ts:261, src/core/contract/supplied-page.ts:34). The server emits this code only for a supplied page (src/features/paste/core/page-save.ts:56-63). Commit 1a54df54 changed both sides. A foreign endpoint can still send arbitrary codes, so keep generic rejection, including for misplaced unknown-token and too-large.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/paste/http/bookmark-window-route.ts:22 — The current bot GETs and PUTs this exact address (bot/scripts/threadsift.sh:35-36,203). It is outside the three aliases in src/http/app.ts:15.
+- smoke/restore-flow.ts:114 — One current tab can still hold the identity of the library replaced in another tab. Keep the 412 check and unsaved draft.
+- src/features/item/core/text-compared.ts:27 — The held column goes through replacedContent to src/features/item/core/fetch-content.ts:24-30 to preserve an existing capture on a link-only fetch.
+- src/core/contract/open-work.ts:5-15 — A current Export can catch unfinished jobs or a captured page. Restore uses these cells to mark interrupted work (src/features/backup/core/restore-rewrites.ts:17-24,40-43).
+- src/core/contract/restore-check-contract.ts:14 — The open count accumulates across slices and checks the manifest (src/features/backup/core/restore-check-scan.ts:162,251).
+- src/core/compose/sweep-cleanups.ts:10-12 — Current exports, restore uploads and file replacement can all leave objects to clean up.
+- src/core/contract/x-post-contract.ts:14 — Wire timestamps can be absent, and the reader uses ID, author and timestamp after locating the quote by start (web/src/reader/x-quote-lines.ts:10, web/src/reader/XQuote.tsx:41-43).
+- src/features/x/core/x-passage-highlights.ts:164 — Markdown such as footnotes can project differently across cuts (test/x-passage-marks.test.ts:36). Preserve source-based matching.
+- src/features/x/core/x-passage-withdraw.ts:37 — Invalid or unavailable spans cannot safely identify words to remove. Restore stores individual X rows without enforcing a complete chain (src/features/backup/core/backup-tables.ts:58-61). Keep the withdrawal and refresh fallback.
+- src/features/x/core/x-passage-withdraw.ts:47 — A current refresh can leave a Digest covering an earlier capture. The older flag compares generations (src/features/item/core/withdrawal-read.ts:171).
+- extension/lib/refusal.ts:9-10 — Current validation errors can omit code and scope, and replacement can require delete scope (src/features/paste/core/paste-refusal.ts:130,164-165).
+- .gitattributes:1 — A single baseline still has a generated Drizzle snapshot.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/item/core/text-compared.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/instance-origin.ts — read
+- ~/.cache/threadsift-compat/src/test/extension-instance-origin.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/open-work.ts — read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-save.ts — read
+- ~/.cache/threadsift-compat/src/tools/extension-save-target.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/digest-reads.ts — read
+- ~/.cache/threadsift-compat/src/test/list-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/restore-check-contract.ts — read
+- ~/.cache/threadsift-compat/src/test/missing-text-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/smoke/library-header.ts — read
+- ~/.cache/threadsift-compat/src/smoke/restore-flow.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-save.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/file-references.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-quote-block.ts — read
+- ~/.cache/threadsift-compat/src/test/x-cover-excerpt.test.ts — read
+- ~/.cache/threadsift-compat/src/src/http/head-body.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lease.ts — read
+- ~/.cache/threadsift-compat/src/test/x-lease-apply.ts — read
+- ~/.cache/threadsift-compat/src/test/x-verify-stored-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/src/core/compose/sweep-cleanups.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-chunks.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-highlights.ts — read
+- ~/.cache/threadsift-compat/src/test/x-stored-replies.test.ts — read
+- ~/.cache/threadsift-compat/src/test/session-revocation.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/in-order.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/supplied-publish.ts — read
+- ~/.cache/threadsift-compat/src/.gitattributes — read
+- ~/.cache/threadsift-compat/src/extension/lib/refusal.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/read-outcome.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/revised-item.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/sealed-credential.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-post-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-reader-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-removal.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-revision-read.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/bookmark-window.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/bookmark-window-route.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-refresh.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-part-withdraw.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-highlights.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-withdraw.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-writes.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-redigest.ts — read

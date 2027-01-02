@@ -1,0 +1,127 @@
+# P07
+
+### P07-1 Captured page matched against an "older spelling" of the Item's key
+- Kind: removal
+- What / which older thing it serves: `capturesItem` accepts a captured page also when the Item's key, normalized again, gives the identity. That serves Items whose stored `normalized_url` was written by an earlier link rule (YouTube, Spotify and GitHub addresses before commit 72853412, 1 December 2026).
+- Places: `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`). Same chain outside this share: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`) and the `addresses` list of `namingOf`/`firstStored` (101-113, 130-135); callers `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/links-held.ts:21`; test `test/kernel-reads.test.ts:240-275`; the sentence on "every stored spelling of the address" in `docs/architecture/speed.md:35`.
+- Proof: Today every key is the output of `parseLink`. `parseLink` is stable: I ran it twice on 22,848 generated addresses (16 hosts, among them all YouTube hosts and Spotify, with odd queries, ports and user names) and the second run never changed the result. So for a key of today's build `parseLink(key).normalizedUrl === key`, and the second half of the condition repeats the first. Commit f62944a4 states the reason: "its address normalizes to the Item's key or to what an older spelling of that key normalizes to". Commit 72853412 gives the same reason for the lookup: "When only older spellings exist, reuse the lowest matching Item id". The test has to insert keys by hand that no Paste writes. After the removal `identity === key` still refuses a page of another address, and the lookup becomes a plain equality on `normalized_url`. The alias lookup for short links stays.
+- Needs a step first: yes. In every Instance, rewrite each `items.normalized_url` to what `parseLink` gives today and merge the Items that then collide. Otherwise an old Item is saved a second time, and an Export with a captured page on such an Item fails. Take a new Export afterwards, because an older one holds the old keys.
+
+### P07-2 `aliases` in the front matter of an Item note
+- Kind: removal
+- What / which older thing it serves: The line `aliases: ["<title>"]` was made for the copy of the library in an Obsidian vault, where a note's file name was the Item id and the alias carried the title. That copy was removed in commit 11b9f845 (#1434).
+- Places: `src/features/item-note/core/item-note.ts:71-73` (`frontMatter`); `test/item-note-format.test.ts:14`.
+- Proof: The line came with the vault mirror, commit f08217b5 (#562). Its design text says "Item notes use `Threadsift/items/<Item id>/note-<Item id>.md` … A nonempty title becomes an `aliases` entry … shared with the Export, which keeps its title-based file name". The notes of the Export existed before (commit 83c66c9c) without `aliases`. Today only the Export writes notes (`src/features/backup/core/export-items.ts:76-77`), the file name holds the title (`noteFileName`) and the first heading holds it again. Restore reads no note, and nothing else in the repository reads `aliases`. What goes: someone who opens an unpacked Export in Obsidian can no longer find a note by its exact title through the alias; the file name and heading still hold it. No doc promises that use, and roadmap.md:93 lists the vault only as a later idea.
+- Needs a step first: none
+
+### P07-3 X verification row that cannot be read, and its two texts
+- Kind: unsure
+- What / which older thing it serves: `verificationOf` answers `unreadable` when the stored thread or verdicts do not fit today's schema, and the X job then ends the Item with no note. Apart from damage to the database, only a row that another build wrote with another thread or verdict form gets there.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-28,38,48`; `web/src/paste/paste-card.ts:106-108` (`x-kept`, `x-unreadable`). Outside the share: `src/features/x/core/x-verify-job.ts:59-63` (log reason `stored-unreadable`), `src/features/x/core/x-verify-publish.ts:25,35` (the default `note = null`), `src/features/x/core/x-verify-store.ts:59` (`| null`), `src/features/item/core/fetch-result.ts:20` (`| null`), `web/src/base/x-text.ts:47,67-68`, `test/x-verifications.test.ts:95-112`.
+- Proof: The row is written only by `verificationStarted` and `verificationAdvanced` from typed values, and the table is work in flight that no Export holds (`test/backup-tables.test.ts:60`), so a Restore cannot bring one in. The texts `x-kept` and `x-unreadable` need an X Item with `fetch = 'unreadable'` and no `x_note`. Every other writer of `unreadable` for an X post gives a note (`x-api-answer.ts:87,99`, `x-api-publish.ts:47`, `x-verify-publish.ts:74,80,114,118`), and X posts never reach the page reader or a plug-in (`xReader.read`, `pageHostRefusal`). So both texts can show only after an unreadable row. What is open: whether the owner counts this as a plain refusal of a damaged row. The smallest safe cut keeps the refusal but gives it the note `x-unconfirmed`, and removes the null note and the two texts. If the whole branch goes, a parse error fails the job, and when its attempts run out `exhausted` (`x-verify-job.ts:77`) ends the Item with `x-unconfirmed` and deletes the row.
+- Needs a step first: let all X posts finish reading before the update. Items that already have `source = 'x'`, `fetch = 'unreadable'` and no `x_note` need a note, or they show the general text for an unreadable page.
+
+### P07-4 Extension: origins that the manifest requires
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` protects the origins of `host_permissions` and of content scripts in the Extension's own manifest from removal. Today's manifest has neither.
+- Places: `extension/lib/access.ts:2` (the `z` import), `:12-15` `ManifestSchema`, `:17-23` `requiredOrigins`, `:48,51`. Outside the share: `tools/extension-chrome-save.ts:48-52`, the only thing that puts `host_permissions` into a manifest, and the two clauses on required host permissions in `extension/store-listing.md:3`.
+- Proof: `extension/wxt.config.ts:46-58` writes `permissions` and `optional_host_permissions` only, and `entrypoints/capture.ts` is an unlisted script, so the build adds no `content_scripts`. No commit ever defined a content script (`git log -G defineContentScript -- extension` is empty), and there is no `dev` script that would add one. The set is therefore always empty in the built Extension. The `content_scripts` half has no reader or writer at all. The `host_permissions` half matters only to the smoke tool, which adds the key to a copied manifest because it cannot answer the permission prompt.
+- Needs a step first: change `tools/extension-chrome-save.ts` first, if the `host_permissions` half goes too. It grants two origins, and the clean-up would then try to remove the second one, fail, and make Settings say that access was kept. The `content_scripts` half needs nothing.
+
+### P07-5 Extension: run without `webRequest`
+- Kind: removal
+- What / which older thing it serves: The line returns `NO_WATCH` when the browser gives no `webRequest`. It is left from the first form of the feature, in which `webRequest` was an optional permission that the user could refuse.
+- Places: `extension/lib/instance-call.ts:105`.
+- Proof: `webRequest` is a fixed permission (`extension/wxt.config.ts:50`; `docs/architecture/extension-and-threadsift-bot.md`, Permissions), so both supported browsers always give the API to the worker, the only place that calls `callInstance`. The message of commit c9415780 (#822) records both steps: first "`webRequest` is an optional permission, asked with the Instance's host", later "`webRequest` moves to the fixed permissions". No test covers the line. `NO_WATCH` itself stays, because the `catch` at 120-125 returns it when a listener cannot be added.
+- Needs a step first: none
+
+### P07-6 Extension: an empty stored token
+- Kind: removal
+- What / which older thing it serves: `loadConfig` and `loadConfigView` treat a stored token `""` as no token. Nothing stores an empty token; I found no earlier version that did either.
+- Places: `extension/lib/credentials.ts:42` and `:50` (`&& token !== ""`).
+- Proof: The only writer is `storeConfig` (`credentials.ts:24`), called only from `extension/lib/change.ts:18` with a token that is not null. The page sends `null` for an empty field (`extension/lib/settings.ts`, `token: secret === "" ? null : secret`) after trimming it. So a stored token is missing or not empty, and `token !== undefined` decides alone. If one did exist, the Instance would refuse it and the Extension would show the text for a wrong token.
+- Needs a step first: none
+
+### P07-7 Extension: clean-up of host access on install and update
+- Kind: unsure
+- What / which older thing it serves: `runtime.onInstalled` runs the same clean-up of granted hosts as `runtime.onStartup`. On an update its visible effect is to drop hosts that an earlier build asked for, such as the Reddit hosts of the removed Fill feature.
+- Places: `extension/entrypoints/background.ts:14-16`.
+- Proof: On a first install nothing is granted and nothing stored, so the run does nothing. Each Save already cleans up (`extension/lib/change.ts:48`), and a Save that was cut short is repaired at the next browser start by `onStartup`. What speaks for keeping it: when an update or a reload of the Extension stops the worker during a Save, `onInstalled` repairs the leftover access at once instead of at the next browser start. Commit 12ade1e9 (#327) chose both events for such a cut-short Save and names no older build.
+- Needs a step first: if it goes, start the browser once with the updated Extension, or save its settings once, so the Reddit hosts of the old build are dropped.
+
+## Looked old but stays
+- `src/features/item-note/core/item-files.ts:102-104,111` `unstorable`: leaves out a file key that the key pattern accepts but that is too long to store. No build writes one; `test/restore-altered-zip.test.ts:60` shows the case, a zip that somebody changed by hand. Without it the next Export of that library fails.
+- `src/features/item/core/captured-page.ts:18-29` `isStoredPage`, `takesPage`: refuse a bad page from a zip.
+- `src/core/stored-files/item-file-objects.ts:26-40`: a file lies under its plain key or under a Restore's own key. Both are written today: the first by a fetch, the second by a Restore.
+- `src/core/stored-files/item-file-objects.ts:207` `mappedJobId`: a Restore lifts the job counter above the ids inside restored file names, so a new file cannot take an old name.
+- `src/features/item/core/content-withdraw.ts:49-61` `olderThreads`: older threads of one Item, which a new Digest drops. A current feature.
+- `src/features/item/core/highlight-places.ts:36-48` `WITHDRAWN_HINT`: marks a Highlight whose words X removed, so that it is not placed again. Written today by `reanchoredPost`.
+- `src/features/item/core/cover-sources.ts:16-22`: finds the line "Quoted posts were not saved." that `x-joined-post.ts` still writes.
+- `src/features/item/core/cover-sources.ts:12-14`: the search part stands in for a long post text that lies in a file.
+- `src/features/item-note/core/note-markdown.ts:54,97-103`: escapes `[[`, `![` and `%%`. It came with the vault work, but it guards notes made from other people's text, and the Export still writes them (`docs/architecture/export-backup-and-restore.md:7`).
+- `extension/lib/credentials.ts:9-22`: optional fields and the empty answer serve a fresh install.
+- `extension/lib/credentials.ts:30`: the check for `setAccessLevel` is a difference between browsers.
+- `extension/entrypoints/pages.css:95-103`: a fallback for a browser without `position-area`.
+- `web/src/paste/use-page-paste.ts:64` `refreshed: false`: the share route sends `true` today (`src/features/paste/http/share-routes.ts:46`), and `web/src/base/address.ts:95` reads it.
+- `web/src/paste/paste-card.ts:68` `github-token` in `noteOfCause`: line 104 answers before it, but the switch has to name every cause for the type check.
+- `web/src/paste/batch-run.ts:55` `code = outcome`: `code` is missing for every saved link today.
+
+## Files
+- `/home/user/ts-src/web/src/paste/PasteBox.tsx`: read
+- `/home/user/ts-src/web/src/paste/PasteCard.tsx`: read
+- `/home/user/ts-src/web/src/paste/batch-api.ts`: read
+- `/home/user/ts-src/web/src/paste/batch-run.ts`: read
+- `/home/user/ts-src/web/src/paste/many-text.ts`: read
+- `/home/user/ts-src/web/src/paste/paste-card.ts`: read
+- `/home/user/ts-src/web/src/paste/paste.css`: read
+- `/home/user/ts-src/web/src/paste/shown-face.ts`: read
+- `/home/user/ts-src/web/src/paste/shown.ts`: read
+- `/home/user/ts-src/web/src/paste/use-card-actions.ts`: read
+- `/home/user/ts-src/web/src/paste/use-many-links.ts`: read
+- `/home/user/ts-src/web/src/paste/use-page-paste.ts`: read
+- `/home/user/ts-src/web/src/paste/use-paste-field.ts`: read
+- `/home/user/ts-src/src/core/stored-files/item-file-objects.ts`: read
+- `/home/user/ts-src/src/core/waiting-links/waiting-rows.ts`: read
+- `/home/user/ts-src/src/core/waiting-links/waiting-tries.ts`: read
+- `/home/user/ts-src/src/core/x-verifications/x-verification-read.ts`: read
+- `/home/user/ts-src/src/core/x-verifications/x-verification-rows.ts`: read
+- `/home/user/ts-src/src/features/item-note/core/item-files.ts`: read
+- `/home/user/ts-src/src/features/item-note/core/item-note.ts`: read
+- `/home/user/ts-src/src/features/item-note/core/note-markdown.ts`: read
+- `/home/user/ts-src/src/features/item-note/core/plan-source.ts`: read
+- `/home/user/ts-src/src/features/item/core/address-conditions.ts`: read
+- `/home/user/ts-src/src/features/item/core/article-images.ts`: read
+- `/home/user/ts-src/src/features/item/core/captured-page.ts`: read
+- `/home/user/ts-src/src/features/item/core/content-withdraw.ts`: read
+- `/home/user/ts-src/src/features/item/core/cover-excerpt.ts`: read
+- `/home/user/ts-src/src/features/item/core/cover-sources.ts`: read
+- `/home/user/ts-src/src/features/item/core/detail-reads.ts`: read
+- `/home/user/ts-src/src/features/item/core/digest-reads.ts`: read
+- `/home/user/ts-src/src/features/item/core/fetch-content.ts`: read
+- `/home/user/ts-src/src/features/item/core/fetch-result.ts`: read
+- `/home/user/ts-src/src/features/item/core/highlight-anchoring.ts`: read
+- `/home/user/ts-src/web/src/paste/use-paste.ts`: read
+- `/home/user/ts-src/web/src/paste/use-pressed.ts`: read
+- `/home/user/ts-src/web/src/paste/use-shown-card.ts`: read
+- `/home/user/ts-src/extension/.gitignore`: read
+- `/home/user/ts-src/extension/entrypoints/background.ts`: read
+- `/home/user/ts-src/extension/entrypoints/capture.ts`: read
+- `/home/user/ts-src/extension/entrypoints/options/index.html`: read
+- `/home/user/ts-src/extension/entrypoints/options/main.ts`: read
+- `/home/user/ts-src/extension/entrypoints/options/settings-section.ts`: read
+- `/home/user/ts-src/extension/entrypoints/pages.css`: read
+- `/home/user/ts-src/extension/entrypoints/popup/index.html`: read
+- `/home/user/ts-src/extension/entrypoints/popup/main.ts`: read
+- `/home/user/ts-src/extension/lib/access.ts`: read
+- `/home/user/ts-src/extension/lib/address-check.ts`: read
+- `/home/user/ts-src/extension/lib/capture-page.ts`: read
+- `/home/user/ts-src/extension/lib/change.ts`: read
+- `/home/user/ts-src/extension/lib/config.ts`: read
+- `/home/user/ts-src/extension/lib/credentials.ts`: read
+- `/home/user/ts-src/extension/lib/gecko-id.ts`: read
+- `/home/user/ts-src/extension/lib/instance-call.ts`: read
+- `/home/user/ts-src/src/features/item/core/highlight-note.ts`: read
+- `/home/user/ts-src/src/features/item/core/highlight-places.ts`: read
+- `/home/user/ts-src/src/features/item/core/highlight-publish.ts`: read
+- `/home/user/ts-src/src/features/item/core/highlight-removal.ts`: read
+- `/home/user/ts-src/src/features/item/core/highlight-restored.ts`: read

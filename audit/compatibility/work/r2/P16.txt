@@ -1,0 +1,176 @@
+# P16: findings
+
+Line numbers are those of commit d87f10a4. All proofs are by reading and Git history; nothing was executed.
+
+Shared background for P16-1 to P16-5: commit 1a54df54 (#1438) ended the reading of Reddit threads, and migration `0002_one_digest.sql:153` deletes the stored ones. Today only X makes comments: `threadNodesOf` (`src/features/source/core/thread-parse.ts:75`) has one caller, `src/features/x/core/x-thread.ts:152`, and `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`).
+
+### P16-1 The Reddit form of a comment's heading in the Reader and in the Export note
+- Kind: removal
+- What / which older thing it serves: a comment heading `u/name` without the X byline, and the `source` value that is passed through the whole comment tree to choose it. It serves Reddit threads that an older build saved.
+- Places: `web/src/reader/KeptComment.tsx:89-110` (`source === "x"` tests, `cm-author`, `handleOf`); the `source` prop in `web/src/reader/Comments.tsx:28,31,44,47,51,58-59,67,69,100,113,117,161`; `.cm-author` in `web/src/reader/reader.css:534`; `handleOf` in `src/core/contract/reader-text.ts:29-35` (the `reddit` and the last branch); the `source` argument of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts:117-171`; the Reddit comment in `test/item-note-format.test.ts:104-140` and its expected `**u/someone**` at line 60
+- Proof: `KeptComment` and `commentLines` draw only nodes of kind `comment`, and only an X thread makes them. So `source !== "x"` is always false there. `handleOf` of `reader-text.ts` has only these two callers (the functions of the same name in `x-api-map.ts` and `x-oembed.ts` are others). What stays: the X byline, the `cm-head` line with `Author` when `byAuthor` is true, and `@name` in the note. A pasted Reddit text is post text, never a comment.
+- Needs a step first: run the current build once on each Instance so that `0002_one_digest.sql` has deleted the stored Reddit comments (check: no row in `thread_comments` with `source = 'reddit'`)
+
+### P16-2 A shown comment without an author
+- Kind: removal
+- What / which older thing it serves: `author: null` on a comment, which was a deleted Reddit account.
+- Places: `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()` of kind `comment`); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/features/item-note/core/item-note.ts:134` (`handle === ""`); `src/core/contract/reader-text.ts:30`; the null author at `test/item-note-format.test.ts:167`
+- Proof: `ReplyEntry.author` is a plain string (`thread-parse.ts:38`), filled from the reply's `author: XHandle` (`src/core/contract/x-wire.ts:76`). The Export blanks the author only of a comment that is not Kept (`src/features/item/core/thread-read.ts`, `keptRowsOfItems`), and such a row becomes a stub, which has no author. The column itself must stay nullable or be read with care, because the `more` row has no author (`thread-rows.ts:23`) and shares the table and the `CommentRow` type.
+- Needs a step first: same as P16-1
+
+### P16-3 The parent of a "more replies" row
+- Kind: removal
+- What / which older thing it serves: a `more` row below a certain comment, which Reddit's thread answers had. Today one such row stands at the end of the thread and has no parent.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`) and `:126`; `src/core/contract/comment-node.ts:25` (`...Place` of kind `more`)
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only source of the kind and always writes `parentId: null` and `depth: 0`. So the second half of the condition never decides. The kind `more` stays, and so does its text "Further replies weren’t saved.": an X thread gets it when replies are missing (`x-thread.ts:142-144`). Readers of the common fields `parentId` and `depth`, such as `use-comment-pages.ts`, may keep them for one shape of node; then only the condition goes.
+- Needs a step first: same as P16-1
+
+### P16-4 "removed" and "from a bot" as reasons for a comment that is not shown
+- Kind: removal
+- What / which older thing it serves: text about Reddit's `[removed]` and `[deleted]` bodies and its AutoModerator account.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`, used by `web/src/reader/Comments.tsx:25` and by the Export note); `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`)
+- Proof: `eligible` comes only from `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts`), which now tests an empty body and a short agreement. Commit 1a54df54 took the removed-body and bot-account tests out of it and left both sentences. The stub and the line stay with the two reasons that exist: empty, or only a short agreement.
+- Needs a step first: none
+
+### P16-5 Letters in a comment id
+- Kind: removal
+- What / which older thing it serves: Reddit's base-36 comment ids, with their lower-casing.
+- Places: `src/core/contract/comment-id.ts:5-9` (`CommentId`, `/^[A-Za-z\d]+$/u` and `.toLowerCase()`); used in `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19,25` and `web/src/reader/highlight-target.ts:19`
+- Proof: each comment id of today is an X status id, `StatusIdSchema` (`src/core/contract/x-wire.ts:11`), which allows digits only. So letters never match a stored comment and lower-casing changes nothing. `StatusIdSchema` can take the place of `CommentId`; it then refuses an id with letters where today the lookup of the comment fails. The length limit `COMMENT_ID_MAX` stays, because `StatusIdSchema` uses it.
+- Needs a step first: same as P16-1, and also no Highlight whose `comment_id` holds letters. `0002_one_digest.sql:149` keeps the Highlights of Reddit comments with status `gone`, so `highlights.comment_id` can still hold such ids. The answer schema would then refuse the whole Item, so he must delete those Highlights or turn them into Highlights of the post first.
+
+### P16-6 A stored shared look value that is no option any more becomes the default
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` that hold a Style of an earlier build, such as `library`, `broadsheet`, `workbench`, `ink` or `reading-room`.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`); caller `src/features/access/core/instance-look.ts:11`; reader `web/src/look/look-queue.ts:192`
+- Proof: the two writers take only values that the strict `LookValuesSchema` accepts (`src/features/access/http/look-routes.ts:29,38`), and a Restore writes no look rows (`test/look-routes.test.ts`, third case). So only another build can have stored a value that fails. The options changed in 5218ebc4 (#1140) and f2110d1e (#1145). Afterwards `knownLook` over the rows leaves an unknown value out, and the browser shows its own value or the default.
+- Needs a step first: pick a Style and a Theme once in the current build on each Instance, or delete the rows of `instance_look` with unknown values. Rows with the retired keys `font`, `accent`, `density`, `justify` and `hyphenation` are read by nothing and can be deleted too.
+
+### P16-7 The second filter behind the strict look schema
+- Kind: removal
+- What / which older thing it serves: `knownLook` around values that `LookValuesSchema` has just accepted. It let a browser and a server of different builds keep the choices both knew.
+- Places: `src/features/access/http/look-routes.ts:31,41` (`knownLook(c.req.valid("json"))`); `web/src/look/look-queue.ts:45` (`knownLook(await initializeLook(...))`)
+- Proof: `LookValuesSchema` is a strict object of exactly the keys and options that `knownLook` checks (`look-contract.ts:38-40`), so every value that arrives passes. 2c719f20 (#940) names the reason: "preserve shared choices from newer clients during initialization". Its loose answer schema `LookRecord` went in d912940c (#1400) and these calls stayed. The other calls of `knownLook` (cache, events between tabs, `firstRead`, `use-settings.ts:121`) read looser values and stay. A `PATCH` with a key set to undefined cannot arrive as JSON.
+- Needs a step first: none
+
+### P16-8 The browser fills the Instance's missing look settings from its cache
+- Kind: unsure
+- What / which older thing it serves: `POST /api/settings/look/initialize` and the step that calls it. It moved the look that browsers alone had kept before 2c719f20 (#940) to the Instance.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `initializedLook` in `src/features/access/core/instance-look.ts:23-31`; `web/src/look/look-api.ts:21-26`; `web/src/look/look-queue.ts:43-49` (`initialized`) and `:193-202` (`missing`, `filled`), with `start` of `guardFirstRead`; second case in `test/look-routes.test.ts`
+- Proof: in a signed-in browser of today's build each choice goes into the queue before the cache (`web/src/look/use-settings.ts:121-122`) and `sendWaiting` runs before the first read, so a cached choice normally has its row. Setup and login show no Look panel. Two current cases remain in which the cache is ahead of the Instance. (1) A demo visitor picks a look (`Masthead.tsx:34` shows the panel, `App.tsx:32` gives a visitor no queue) and then signs in as the owner in the same browser. (2) The Instance gets a new, empty database at the same address. If the step goes, the Instance ignores that cached look: the page still shows it in that browser, but no other browser gets it until the owner picks again. The owner decides if case 1 is meant; the documents that described it were removed.
+- Needs a step first: when removed, open each Instance once in the current build in the browser whose look he wants to keep
+
+### P16-9 Reading the cached look setting by setting
+- Kind: removal, my choice
+- What / which older thing it serves: `cachedValues` checks each setting alone and keeps the good ones, so a cache of an earlier build with a retired Style or key still gives its other settings.
+- Places: `web/src/look/look-storage.ts:14,24-32` (`Cache`, `cachedValues`); the same rule in `design/system/settings.ts:30-51` (`storedEntries`, `withKnown`, `parseStored`)
+- Proof: today's build writes only known keys with allowed values, some or all of them (`cacheChoices`). One strict schema with optional keys would read each such cache, and would refuse damaged text as a whole, as the `catch` branches do now. What he loses: when a later build retires one Style, a browser forgets its whole cached look once, and Text size and Sort order, which only the browser keeps, go back to their defaults. `withKnown` also checks values at run time for `withChoices` and `choose`; that use stays.
+- Needs a step first: none, but a browser whose cache still holds a retired value loses its Text size and Sort order unless he picks a Style there first
+
+### P16-10 The class `rd-count`
+- Kind: removal
+- What / which older thing it serves: a class name of the comment count of the Reader before 5218ebc4 (#1140).
+- Places: `web/src/reader/ReaderColumn.tsx:31`
+- Proof: no stylesheet, script, test or smoke flow names `rd-count`. 5218ebc4 removed the old line in `Comments.tsx` and wrote the class on the new one. The `span` stays, without the class.
+- Needs a step first: none
+
+### P16-11 `drawsCommentText` asks for `filter !== "absent"` before it looks for a comment
+- Kind: removal
+- What / which older thing it serves: unknown; the first half of the condition can never decide.
+- Places: `web/src/reader/Comments.tsx:171-175`
+- Proof: `commentsViewOf` answers `absent` only when no row has the kind `comment` (`src/core/contract/comment-view.ts`, `standingOf` with `received === 0`), and `NO_COMMENTS` has no nodes. So a view with a node of kind `comment` is never `absent`, and `nodes.some(...)` alone gives the same answer.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/reader/StoredPicture.tsx:83-90` picture without a size or original address: `imageSize` can fail on an image stored today, and an inline picture has a `sourceUrl` that `readerUrl` turns into "".
+- `web/src/reader/Comments.tsx:34` and `STUB_TEXTS.more`: `moreNode` still writes the kind for X threads with missing replies.
+- `STUB_TEXTS["not-saved"]`: an X reply can answer a reply that the reader did not get (`x-thread.ts`, `walk`).
+- `UNFILTERED_NOTES.older`: a Digest made from earlier text of the same Item, a current state after a refresh.
+- `KeptComment` line `Author` and the class `cm-by`: X replies by the author of the post; `smoke/reader-flows.ts:56` uses the class.
+- `web/src/reader/OriginalPost.tsx:39-40` `pasted` and `SECTION_TITLES["reddit-comment"]`: text that the owner pastes into a Reddit Item.
+- `web/src/reader/OfficialBox.tsx` and `needsXReader`: Reddit's and X's own boxes are the current view of Items without text.
+- `XPostByline` with null `author`, `statusId`, `postedAt` or `displayName`: `Item.author` and `statusIdOf` have null in their types for other Items, and X and the bot can leave out a date or a name.
+- `web/src/look/look-queue.ts:209-217` without `navigator.locks`: a container opened over plain HTTP has no Web Locks.
+- `web/src/look/look-queue.ts` `waits`, `refused`, `blocked` and `threadsift.look-pending.*`: failed saves, several tabs and blocked storage of today's build.
+- `web/src/look/look-early.ts` `dropChangedLook`: another tab can change the cache while the session check runs.
+- `web/src/reader/detail-state.ts` `earlier`: a failed second read of the Item in the same tab.
+- `Highlight` with status `unattached`: a refresh can remove or repeat the passage today.
+- `NOTE_GONE`, `NOTE_REPLACED`, `library-changed`: another tab or a Restore of the same build.
+- `PictureLink` with `projectedAsPlaceholder` and `FAILED_PICTURE`: keeps Highlight positions right when a stored picture fails to load.
+- `MOVES_FOCUS` in `web/src/kit/use-load-more-focus.ts:12`: a type mark that makes callers use the focus hook, not compatibility.
+
+## Files
+- /home/user/ts-src/web/src/kit/use-focus-new-rows.ts: read
+- /home/user/ts-src/web/src/kit/use-key-activation.ts: read
+- /home/user/ts-src/web/src/kit/use-load-more-focus.ts: read
+- /home/user/ts-src/web/src/kit/use-panel.ts: read
+- /home/user/ts-src/web/src/kit/use-say-once.ts: read
+- /home/user/ts-src/web/src/kit/use-settings-action.ts: read
+- /home/user/ts-src/web/src/look/LookChoices.tsx: read
+- /home/user/ts-src/web/src/look/LookNotes.tsx: read
+- /home/user/ts-src/web/src/look/LookPanel.tsx: read
+- /home/user/ts-src/web/src/look/StyleGroup.tsx: read
+- /home/user/ts-src/web/src/look/StylePictures.tsx: read
+- /home/user/ts-src/web/src/look/StyleTiles.tsx: read
+- /home/user/ts-src/web/src/look/look-api.ts: read
+- /home/user/ts-src/web/src/look/look-early.ts: read
+- /home/user/ts-src/web/src/look/look-queue.ts: read
+- /home/user/ts-src/web/src/look/look-row.ts: read
+- /home/user/ts-src/web/src/look/look-storage.ts: read
+- /home/user/ts-src/web/src/look/look.ts: read
+- /home/user/ts-src/web/src/look/setting-ids.ts: read
+- /home/user/ts-src/web/src/look/style-pictures.ts: read
+- /home/user/ts-src/web/src/look/use-instance-look.ts: read
+- /home/user/ts-src/web/src/look/use-save-on-pick.ts: read
+- /home/user/ts-src/web/src/look/use-settings.ts: read
+- /home/user/ts-src/web/src/reader/BackControl.tsx: read
+- /home/user/ts-src/web/src/reader/CodeBlock.tsx: read
+- /home/user/ts-src/web/src/reader/Comments.tsx: read
+- /home/user/ts-src/web/src/reader/DescriptionRow.tsx: read
+- /home/user/ts-src/web/src/reader/HighlightAction.tsx: read
+- /home/user/ts-src/web/src/reader/HighlightList.tsx: read
+- /home/user/ts-src/web/src/reader/HighlightNote.tsx: read
+- /home/user/ts-src/web/src/reader/Highlights.tsx: read
+- /home/user/ts-src/web/src/reader/KeptComment.tsx: read
+- /home/user/ts-src/web/src/reader/LoadComments.tsx: read
+- /home/user/ts-src/web/src/reader/Mark.tsx: read
+- /home/user/ts-src/web/src/reader/MarkdownTree.tsx: read
+- /home/user/ts-src/web/src/reader/NoteBox.tsx: read
+- /home/user/ts-src/web/src/reader/OfficialBox.tsx: read
+- /home/user/ts-src/web/src/reader/OriginalPost.tsx: read
+- /home/user/ts-src/web/src/reader/PastedText.tsx: read
+- /home/user/ts-src/web/src/reader/PostText.tsx: read
+- /home/user/ts-src/web/src/reader/PostTextComponents.tsx: read
+- /home/user/ts-src/web/src/reader/Reader.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderActions.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderBar.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderBody.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderColumn.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderContent.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderContents.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderDigest.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderLink.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderMine.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderMore.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderNote.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderNotices.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderOriginal.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderPane.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderTokenRefused.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderUnread.tsx: read
+- /home/user/ts-src/web/src/reader/Related.tsx: read
+- /home/user/ts-src/web/src/reader/RepositoryBlock.tsx: read
+- /home/user/ts-src/web/src/reader/SelectionActions.tsx: read
+- /home/user/ts-src/web/src/reader/StoredPicture.tsx: read
+- /home/user/ts-src/web/src/reader/Tags.tsx: read
+- /home/user/ts-src/web/src/reader/XPostByline.tsx: read
+- /home/user/ts-src/web/src/reader/XQuote.tsx: read
+- /home/user/ts-src/web/src/reader/arrival-cancel.ts: read
+- /home/user/ts-src/web/src/reader/comment-fold.ts: read
+- /home/user/ts-src/web/src/reader/detail-state.ts: read
+- /home/user/ts-src/web/src/reader/dom-projection.ts: read
+- /home/user/ts-src/web/src/reader/focus-heir.ts: read
+- /home/user/ts-src/web/src/reader/fold.ts: read
+- /home/user/ts-src/web/src/reader/highlight-draft.ts: read
+- /home/user/ts-src/web/src/reader/highlight-ids.ts: read
+- /home/user/ts-src/web/src/reader/highlight-marks.ts: read

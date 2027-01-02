@@ -1,0 +1,337 @@
+### U2-1 Mirror-specific Item override
+- Kind: removal
+- Drop the second parameter of `hasOpenJob`.
+- Places: src/core/jobs/job-rows.ts:50–51
+- Proof: 11b9f845 removed the Obsidian query passing `mirrorNotes.subjectKey`. All 11 remaining calls use the surrounding Item, with either no kind or one kind. Keep the override on `hasOpenJobOf` at line 61 because src/core/jobs/job-engine.ts:72 passes `jobs.itemId`.
+- Needs a step first: none
+
+### U2-2 Missing settings exception handler
+- Kind: removal
+- Remove the optional marker and the no-handler branch of `LoadedSection`.
+- Places: web/src/settings/LoadedSection.tsx:17,51
+- Proof: 11b9f845 removed `ObsidianSection`, which passed no handler. In web/src/settings/ the remaining callers AiSection.tsx:15, BotUpdateSection.tsx:78, GithubSection.tsx:56 and GrokBotSection.tsx:39 all pass one. A handler can still return null.
+- Needs a step first: none
+
+### U2-3 General missing-resource helper
+- Kind: removal
+- Collapse `parsedOrNull` into `parsedOrGone` and lose the method, absent status and default options parameters.
+- Places: web/src/base/calls.ts:192–212
+- Proof: ccddf067 removed the Topic page caller and 623d12bd removed the Import status caller. Line 210 alone supplies GET, 404 and `{ signal }`. Keep 404 as gone, validation of successful answers and rejection of other failures.
+- Needs a step first: none
+
+### U2-4 Alternative Digest join for Item selection
+- Kind: removal
+- Remove the unused rule parameter from `selectItems`.
+- Places: src/features/item/core/item-selection.ts:55–70
+- Proof: f1fc6bac removed the reader that passed a rule. Item list at line 75, detail-reads.ts:16 and search-rank.ts:60 in the same folder all omit it. Use `digestOn("current")` here. Stored joins remain live elsewhere, e.g. src/features/catalog/core/filing.ts:40.
+- Needs a step first: none
+
+### U2-5 Stored-mode readable comments
+- Kind: removal
+- Remove the rule switch from `commentReadable` and its private `covered` helper.
+- Places: src/features/item/core/thread-store.ts:21,36–40
+- Proof: In the same folder thread-read.ts:37,51, search-comments.ts:23 and shown-text.ts:56 use only current, implicitly or explicitly. `keptByDigest` also calls `covered` only for current at lines 29–31. Preserve the Item override and the distinct stored test in thread-read.ts:127.
+- Needs a step first: none
+
+### U2-6 Unused comment generation defaults
+- Kind: removal
+- Remove the `current` defaults on `keptByDigest` and `publishedGeneration`.
+- Places: src/features/item/core/thread-store.ts:26 and src/features/item/core/thread-generation.ts:10
+- Proof: The former gets an explicit rule in thread-read.ts:50,127 and thread-store.ts:40. The latter gets one in thread-store.ts:22 and thread-generation.ts:23,32. Keep both rule values in the shared generation logic and the defaults on `readGeneration` and `digestCoversThread`.
+- Needs a step first: none
+
+### U2-7 Job owner without an Item
+- Kind: removal
+- Require `OwningJob.itemId` and remove `job.itemId ?? null` in `ownerOf`.
+- Places: src/features/ai/core/bot-task-start.ts:31–36
+- Proof: Both bot-step.ts:49–62 and ai-kind-model.ts:35–60 pass `ClaimedItemJob`, which requires a numeric ID at src/core/jobs/job-outcome.ts:35–56. Keep `NO_JOB` for verification and release wake, and the null-owner case in src/features/ai/core/ai-tasks.ts:59.
+- Needs a step first: none
+
+### U2-8 Unguarded callback credential renewal
+- Kind: removal
+- Remove the claim-less form of `credentialRenewed`.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:103–107
+- Proof: src/features/ai/core/bot-task-rows.ts:54 always passes `holding(job)`. Only test/ai-task-lifecycle.test.ts:328 omits it. Exercise the transition with a matching claim. `sentAiTask` still needs the undefined case for bot-verify-task.ts:26.
+- Needs a step first: none
+
+### U2-9 Unused refusal options
+- Kind: removal
+- Remove the outer `taskId` option and the default for `writes` from `refusalOutcome`.
+- Places: src/features/ai/core/guarded-outcome.ts:89–107
+- Proof: The `Guarded` intersection admits an ignored top-level ID. Only `result.taskId` is read. The sole call in src/features/ai/core/ai-kind-model.ts:27–32 always supplies writes, including `[]`. Keep optional fields on `guardedOutcome` itself.
+- Needs a step first: none
+
+### U2-10 Unguarded queued paste
+- Kind: removal
+- Require `Around.guard` on `writeQueued`.
+- Places: src/features/paste/core/item-queue.ts:42–62
+- Proof: src/features/paste/core/save-link.ts:82–84 always constructs the SQL guard from both predicates, including on retries. Leave the shared `commit` function usable for independent unguarded operations.
+- Needs a step first: none
+
+### U2-11 Snapshot argument on the Restore wrapper
+- Kind: removal
+- Remove `taken` from `anchoredOutcome` only.
+- Places: src/features/item/core/highlight-publish.ts:30–43
+- Proof: src/features/item/core/highlight-restored.ts:62–72 always supplies just the empty writes and publication after the database argument. Only test/item-writers-neighbour.test.ts:69–74 injects a snapshot. Use the underlying `anchoredOutcomeAt` for that fixture. Its snapshot path is live in publish-sequence.ts:106–119.
+- Needs a step first: none
+
+### U2-12 Search part without metadata
+- Kind: removal
+- Remove `partJson`’s default empty object.
+- Places: src/features/item/core/search.ts:52–56
+- Proof: In the same folder search-link.ts:21 supplies `u,k` and search-rebuilt.ts:197 supplies `i,k,h`. Even an undefined Highlight ID leaves the other fields present.
+- Needs a step first: none
+
+### U2-13 Omitted search update keys
+- Kind: removal
+- Require presence of `title` and `postText` in `FetchedTexts` while retaining undefined values where needed.
+- Places: src/features/item/core/search.ts:105–117
+- Proof: src/features/item/core/publish-sequence.ts:84 always sets both keys, even when text is absent. The cut in item-withdrawal.ts:116–138 requires both too. `author` and `community` can be absent on a cut. Preserve the distinction between skipping and clearing a part.
+- Needs a step first: none
+
+### U2-14 Omitted X passages
+- Kind: removal
+- Remove the default passage list on `repliesStored`.
+- Places: src/features/item/core/withdrawal-read.ts:189–196
+- Proof: src/features/x/core/x-reply-drop.ts:70 always constructs an array. Only test/item-reads-neighbour.test.ts:114–115 needs explicit empty arrays. Keep the exclusion of already counted IDs.
+- Needs a step first: none
+
+### U2-15 Default error message
+- Kind: removal
+- Remove the detail-as-message fallback.
+- Places: src/core/contract/classified-error.ts:4
+- Proof: All 51 constructor sites resolved across `NetworkFailure`, `ZipRefused` and `RestoreRefused` supply a message. Examples include src/core/kernel/public-host.ts:19, src/features/backup/core/zip-read.ts:49 and restore-check.ts:30. Keep refusal codes and rejection behavior.
+- Needs a step first: none
+
+### U2-16 Duplicate bearer grammar default
+- Kind: removal
+- Require the grammar argument of `bearerOf`.
+- Places: src/features/access/core/bearer.ts:30
+- Proof: `presentedToken` supplies its own default at lines 41–43. src/http/task-credential.ts:37 and src/features/ai/core/callback-credential.ts:37 explicitly select callback. Both parsers stay.
+- Needs a step first: none
+
+### U2-17 Implicit OpenAPI demo mode
+- Kind: removal
+- Remove the default false on `servedDocument`.
+- Places: src/http/served-document.ts:84
+- Proof: src/http/app.ts:41 always passes `ports.config.demoMode`. All eight test calls supply the flag too. Keep the path filter and the demo-specific operations.
+- Needs a step first: none
+
+### U2-18 Default successful-call options
+- Kind: removal
+- Remove the `{}` default from `callOk`.
+- Places: web/src/base/calls.ts:148–153
+- Proof: All 17 direct product calls pass options. The generic read wrapper supplies its own default at lines 179–181 and the Restore-aware wrapper supplies an object at web/src/base/unavailable.ts:34. `tolerates` itself can still be absent.
+- Needs a step first: none
+
+### U2-19 Optional settings read signals
+- Kind: removal
+- Require the signal on the settings readers except `fetchTokens`.
+- Places: web/src/data/ai-api.ts:25, web/src/data/passkey-api.ts:113, web/src/grok-bot/grok-bot-api.ts:24,28, web/src/settings/bot-update-api.ts:7, daily-copy-api.ts:4, export-api.ts:12, github-api.ts:13 and x-api.ts:22,26,30 in web/src/settings/
+- Proof: web/src/settings/settings-reads.ts:14–34 routes these reads through web/src/base/loaded.ts:7–12 with a signal. Additional calls in web/src/bot-setup/BotSetupPage.tsx:15–16, web/src/settings/OwnerKeySection.tsx:38, use-backup.ts:29 and use-x-settings.ts:14–48 pass signals too. `fetchXSettings` forwards its signal to both X reads. use-tokens.ts:46 really omits one.
+- Needs a step first: none
+
+### U2-20 Optional activation signal
+- Kind: removal
+- Require `activateOwnerKey`’s signal.
+- Places: web/src/data/access-api.ts:90
+- Proof: web/src/data/reset-retry.ts:49–50,87 passes either the original signal or one with a deadline. Neither is undefined.
+- Needs a step first: none
+
+### U2-21 Absent masthead children
+- Kind: removal
+- Remove `children = null` and make the prop required, still nullable.
+- Places: web/src/frame/Masthead.tsx:16–17
+- Proof: web/src/frame/PageFrame.tsx:74 and web/src/library/LibraryMasthead.tsx:13–19 pass an element or explicit null. web/src/library/LoadingLibrary.tsx:10 passes an element.
+- Needs a step first: none
+
+### U2-22 Always supplied settings help
+- Kind: removal
+- Narrow `SettingHeading` to require help and `SettingRow` to require help and helpId. Keep the shared `Named` type permissive elsewhere.
+- Places: web/src/kit/SettingParts.tsx:111,119–126
+- Proof: In web/src/settings/ BackupSection.tsx:36, RestoreBlock.tsx:213 and DailyCopyBlock.tsx:41 supply heading help. SavedToggle.tsx:41 and XReaderChoice.tsx:52 supply both row fields. FieldTop can still omit help.
+- Needs a step first: none
+
+### U2-23 Omitted choice description key
+- Kind: removal
+- Remove the question mark on `Choices.describedBy` only.
+- Places: web/src/kit/SettingParts.tsx:41
+- Proof: web/src/settings/SavedToggle.tsx:42, XReaderChoice.tsx:53 and web/src/look/LookChoices.tsx:44 always set the key. Its value may be undefined per web/src/look/look-row.ts:55–58.
+- Needs a step first: none
+
+### U2-24 Redundant lead picture default
+- Kind: removal
+- Remove the null default on `markPlugins` and make the preceding `quotes` argument required but able to hold undefined.
+- Places: web/src/reader/highlight-marks.ts:171–180
+- Proof: web/src/reader/PostText.tsx:27,48 always supplies both positions and defaults the picture itself. Keep optional attribution at web/src/reader/PostTextComponents.tsx:169 and skip the lead plugin for null.
+- Needs a step first: none
+
+### U2-25 Missing Bot error explanation
+- Kind: removal
+- Remove the one-argument `stop` branch and print the explanation directly.
+- Places: bot/scripts/threadsift.sh:112
+- Proof: Every invocation supplies a nonempty second argument, including invalid command dispatch at line 456 and missing token at line 540. The external command line cannot invoke the helper directly. Keep the result word, stderr and exit code.
+- Needs a step first: Use the normal Bot release and checksum process when shipping this script change.
+
+### U2-26 Write collection module override
+- Kind: removal
+- Remove `from` from the local `each` helper.
+- Places: tools/checks/writes/source-writes.ts:656–669
+- Proof: All five uses pass only child nodes. Keep cross-module traversal via `this.gather` with the resolved module at lines 675–684.
+- Needs a step first: none
+
+### U2-27 Second traversal default
+- Kind: removal
+- Remove the `through = []` default from `asksFor`.
+- Places: tools/checks/writes/source-writes.ts:1049
+- Proof: The only call at line 1085 passes `through`, defaulted at line 1073. Retain the empty-path cache behavior.
+- Needs a step first: none
+
+### U2-28 Unreachable assertion traversal checks
+- Kind: removal
+- Remove the non-call and excess-depth exits in `columnsAsserted` and its variable starting depth.
+- Places: tools/checks/writes/tested-findings.ts:423–445
+- Proof: The only invocation checks `CallExpression`, creates an empty environment and passes zero. `MAX_HOPS` is 8 at line 23. Keep depth checks on recursive helpers and start `columnsRead` at one as at line 453.
+- Needs a step first: none
+
+### U2-29 Unused child network override
+- Kind: removal
+- Remove the `own` argument of `childNetworkEnvironment` and read the local addresses inside it.
+- Places: tools/checks/host-reach.ts:13
+- Proof: The sole call at tools/checks/test-network-guard.ts:69 passes nothing. Keep the address list and proxy settings. `reachOfHost` separately receives injected addresses in test/network-guard.test.ts:90–100.
+- Needs a step first: none
+
+### U2-30 Unused Restore fingerprint success result
+- Kind: removal
+- Drop the boolean return from `writeFingerprint` while keeping the sign-out guard and storage write.
+- Places: web/src/data/library-entries.ts:30–34
+- Proof: web/src/settings/restore-fingerprint.ts:21 ignores it. Only test/sign-out-forgets.test.ts:57,70 asserts it. Assert the resulting storage contents before and after signing out.
+- Needs a step first: none
+
+### U2-31 Unused X lease payload
+- Kind: removal
+- The generic successful result and null sentinel of `underCheckLease` serve only fixtures.
+- Places: src/features/x/core/x-check-lease.ts:47–75
+- Proof: Both src/features/x/core/x-check.ts:13–35 and x-check-manual.ts:151–159 await void work and discard the result. test/x-lease-apply.ts:50–66 and test/x-withdraw-marks.test.ts:151–155 capture values through it. Capture them in the fixture callbacks instead. Preserve lease loss, aborts, cleanup and awaiting work.
+- Needs a step first: none
+
+### U2-32 Unused Look mutation results
+- Kind: removal
+- Drop the inferred Map and Set results from `keep` and `change` if making the internal contracts void.
+- Places: web/src/look/look-queue.ts:110,150
+- Proof: The only calls at lines 269 and 260 discard those values. Keep both mutations, which protect choices across failed saves and concurrent reads.
+- Needs a step first: none
+
+### U2-33 Unused X polling values
+- Kind: removal
+- Remove the null payloads of both `request` continuations and the resulting pair of nulls as a promised result contract.
+- Places: web/src/settings/use-x-settings.ts:24–32,56–68
+- Proof: Reload discards the promise value and web/src/base/use-polling.ts:19–26 observes completion only. Keep both reads, the rejection handler, stale-request checks and `Promise.all` timing. web/src/settings/use-x-token-form.ts:74,95 also discards the reader result.
+- Needs a step first: none
+
+### U2-34 Grok CLI probe fallback
+- Kind: removal
+- Remove the arbitrary `unanswered` value and generic result type from `answerWithin`.
+- Places: src/targets/node/cli-process.ts:279–298
+- Proof: 793c7533 generalized this helper for Grok CLI version probes, which returned null on timeout. c8dedb30 removed them. src/targets/node/slotted-cli.ts:143 now only probes sign-in with `unknown`, as does test/cli-sign-in.test.ts:157–164. Preserve timeout, shutdown and failure handling.
+- Needs a step first: none
+
+### U2-35 Reddit tab reader options
+- Kind: removal
+- Specialize `resultInTab` to capture. The injected operation, schema, failure event and timeout no longer vary.
+- Places: extension/lib/tab-result.ts:17–35
+- Proof: 1a54df54 removed the Reddit `readInTab` injection with `TabAnswerSchema`, `tab-read-failed` and an extended deadline. extension/lib/save.ts:32–39 now always injects capture.js with `CapturedSchema`, `page-capture-failed` and `CAPTURE_DEADLINE_MS`. Preserve all four behaviors, including handling a missing or invalid injection result.
+- Needs a step first: none
+
+### U2-36 Former Reddit Digest failure choice
+- Kind: removal
+- Remove `unusableInput`’s failure parameter, using `text-empty` for both writes.
+- Places: src/core/digest-state/digest-marker.ts:83–86
+- Proof: 1a54df54 replaced the `text-empty` or `provider-unset` choice with `emptyInput` in src/features/digest/core/digest-prepare.ts:34–36. There is no second caller. This does not justify removing any failure code elsewhere.
+- Needs a step first: none
+
+### U2-37 Former Reddit verification result wrapper
+- Kind: removal
+- Remove the general `resultFrom` interface left after Reddit verification went away.
+- Places: web/src/base/calls.ts:184–190
+- Proof: 1a54df54 deleted the `/verify` caller. web/src/grok-bot/grok-bot-api.ts:49 alone needs the result of a specific POST to the Bot test endpoint. Keep its deadline, schema validation and `.result` extraction there.
+- Needs a step first: none
+
+### U2-38 Former Topic line length option
+- Kind: removal
+- Remove the variable maximum from the `plainText` schema factory.
+- Places: src/core/contract/plain-text.ts:11–12
+- Proof: ccddf067 removed the `LINE_TEXT_MAX` use for Topic lines. Only src/features/related/core/related-task.ts:20 supplies `AI_REASON_MAX`. Keep this limit and all validation, including the independent `isReadableText` helper.
+- Needs a step first: none
+
+### U2-39 Earlier load states in useRead
+- Kind: removal
+- Remove the configurable initial and failure arguments from the sole remaining `useRead` use.
+- Places: web/src/base/use-read.ts:3–22
+- Proof: 1a54df54 removed the Reddit account load and 623d12bd removed `readNotice` with `NONE` for both states. web/src/bot-setup/BotSetupPage.tsx:23 always supplies `readBotSetup`, null and `FAILED`. Retain the distinct loading and failure states and the abort guard.
+- Needs a step first: none
+
+### U2-40 Configurable initial toggle
+- Kind: removal
+- Remove `initial` and start the filter expansion toggle at false.
+- Places: web/src/base/use-toggle.ts:3–4
+- Proof: 34bef84c removed `useToggle(startsOpen)`. web/src/frame/FilterGroups.tsx:110 alone calls this hook with false. Toggling after mount remains live.
+- Needs a step first: none
+
+### U2-41 Obsolete browser read fallback parameter
+- Kind: removal
+- Remove the varying `unread` argument and corresponding generic from `readStorage`, retaining null on failure.
+- Places: web/src/base/storage-change.ts:1–15
+- Proof: a86eb9d4 removed callers using true and an empty array. All six remaining calls pass null, here and in web/src/data/entered-library.ts:23, library-switch.ts:7 and web/src/look/look-early.ts:9, look-queue.ts:52, look-storage.ts:25. Preserve the type constraint distinguishing successful reads from failure and the wrapper distinguishing a missing key.
+- Needs a step first: none
+
+### U2-42 Screenshot setting selector
+- Kind: removal
+- Drop the arbitrary starting settings and key on `choose` or use `withChoices` at its two callers.
+- Places: design/system/settings.ts:57–63
+- Proof: 5a4f4fcb removed the smoke case choosing `images`. tools/readme-images/capture.ts:40 and tools/screenshots/shoot.ts:171 both start from `DEFAULTS` and choose `style`. Keep style validation and the live Look UI’s independent multi-setting controls.
+- Needs a step first: none
+
+### U2-43 Repeated job option presence
+- Kind: removal
+- Remove just the optional key markers on the private `finish` input’s files, precondition and continuation.
+- Places: src/core/jobs/job-finish.ts:81–83
+- Proof: The sole object at lines 208–215 supplies all three keys. Each value may still be undefined, so the destructuring defaults, precondition check and optional fields on `SettledOutcome` stay.
+- Needs a step first: none
+
+### U2-44 Unused result of saving Look settings
+- Kind: removal
+- Only completion and rejection of `saveLook` matter. No consumer uses the successful Response.
+- Places: web/src/look/look-api.ts:28–29
+- Proof: web/src/look/look-queue.ts:34–40 awaits it and creates a boolean from success or failure. Keep the promise and `callOk` status checks. No extra response parsing is needed.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/core/compose/jobs.ts:16–21,42–43 passes undefined to claim the next job or an ID for a queue delivery. Keep both paths.
+- src/core/jobs/job-engine.ts:72 uses an explicit Item ID for blocking jobs. Only the single-kind wrapper lost its override.
+- src/features/ai/core/bot-verify-task.ts:26 sends without a job claim. Do not copy the renewal change to all AI task updates.
+- src/features/ai/core/guarded-outcome.ts:59–75 still handles publication without a task at src/features/digest/core/digest-publish.ts:119 and with one at src/features/ai/core/ai-kind-publish.ts:18.
+- src/features/paste/core/save-link.ts:244 needs keep mode for batch and resumed saves via batch-paste.ts:74 and waiting-sweep.ts:23 even though both direct saveItem calls refresh.
+- src/features/x/core/x-api-request.ts:23–34 supports writes and larger downloads for x-check-wire.ts:41–69. The restricted metered GET calls do not define every X request.
+- src/features/access/core/owner-keys.ts:203,212 receives two independently defined code minima. Their equal values are incidental.
+- src/http/served-document.ts:84 uses the default public path to limit discovery. The broader prefix in test/served-routes.test.ts:133 exercises the live internal routes.
+- src/targets/node/slotted-cli.ts:143 dispatches to Codex without a reader override, so src/targets/node/codex-cli.ts:111 needs its default even though line 168 passes one.
+- src/targets/node/environment.ts:38 and tools/checks/host-reach.ts:42 take injected environments and addresses for isolated tests of current platform behavior.
+- src/targets/worker/handlers.ts:70 must accept the scheduled controller before the environment. Unused positional callback arguments also occur in tokenizer, array, Promise and framework contracts.
+- src/core/export-runs/export-state.ts:147,165,172 and src/features/ai/core/bot-release-wake.ts:40 return lazy Drizzle updates. Awaiting the builders executes the writes even when callers ignore row counts.
+- web/src/settings/use-restore.ts:110 returns status through callbacks read at lines 241,254,294. Reconciliation also receives actual IDs at lines 243,248,253.
+- web/src/kit/use-panel.ts:174 also receives false through web/src/kit/panel-dismissal.ts:32,42 on dismissal without refocusing the opener.
+- web/src/reader/Highlights.tsx:209 uses the null revision default on a conflicting Note via HighlightNote.tsx:74 and use-note.ts:61. A successful save supplies the revision.
+- web/src/reader/MarkdownTree.tsx:13–29 and PostTextComponents.tsx:146 supply dynamic Markdown props beyond literal JSX calls. Do not specialize Link, Mark or picture rendering on those calls.
+- web/src/base/calls.ts:208 still receives undefined from web/src/store/api.ts:36–37 via library-items.ts:102. Settings signals are a separate case.
+- tools/extension-package.ts:187 passes input directly to spawned, bypassing run. Keep Spawn.input.
+- tools/image-build.sh:10 takes the local smoke label from devenv.nix:30 even though both CI commands omit it.
+- bot/scripts/threadsift.sh:479 falls back to the installed version because skill_saved removes the staged version at line 435. The missing file is a normal current state.
+
+## Covered
+
+- Pinned d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Static TypeScript 5.9.3 compiler API passes over 1,766 TS, TSX and MTS files including tests and tools. Used strict project settings, resolved signatures, symbol references, literal argument types, direct JSX and contextual object properties, destructuring defaults, ignored bindings and discarded call results. No project code ran. The installed project compiler is 7.1.2. The offline compiler parsed the sources without syntax diagnostics. This was not a project typecheck.
+- Inventoried 14,887 function bodies, 639 parameter or binding defaults and 484 optional property signatures. Separated test, worker-test, smoke and sample-instance calls from product calls. Reviewed direct outliers against source, callbacks, fixture uses and relevant removal history. Also checked shell parameters and their invocations in the Bot, release, gate and hook scripts.
+- A single literal used by current behavior is not by itself a dead fallback. The other fixed arguments feed current deadlines, page and batch limits, SQL filters and aliases, task kinds, credential checks, validation bounds, diagnostic names, paths, visible labels and concurrency limits. Examples include src/core/contract/paging.ts:7, src/features/x/core/x-replies-ranked.ts:154, extension/lib/config.ts:49 and web/src/store/item-polling.ts:37. Shared union discriminants and rest binding names are not extra options.
+- Limits of the inventory. Indirect calls through structural types, framework dispatch, generated Extension globals, callbacks and spread or computed properties cannot all be resolved to their concrete sources by this pass. Discard detection covers directly ignored and awaited calls, not every value propagated through promises or other functions. Dynamic dispatch and embedded shell or Python were checked by reading, without exhaustive data-flow proof. No removal rests on absence of a direct call alone.

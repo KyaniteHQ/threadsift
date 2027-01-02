@@ -1,0 +1,112 @@
+<!-- nearest known entries: T27-4, T05-8, T02-7 -->
+### P24-9 `UPSTREAM.md` exemption in the doc check
+- Kind: removal
+- What / which older thing it serves: the check skipped the origin notes of vendored skills and lint rules.
+- Places: `tools/checks/doc-refs.ts:8` (`|UPSTREAM`)
+- Proof: no file of that name is tracked. The last one, `.claude/skills/impeccable/UPSTREAM.md`, went with 5a4f4fcb (2026-12-29). The `CHANGELOG` half stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-3, T08-6, T26-5 -->
+### P24-10 "not built" exemption in the doc check
+- Kind: removal
+- What / which older thing it serves: a line that said "not built" could name a planned file. The docs held such lines until they were cut to the present state.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`), `:152` (`PLANNED.test(text) ? [] : refs`)
+- Proof: `git grep -i "not built"` finds only the pattern itself, so the branch never runs. AGENTS.md (Docs) says docs "write the present". Without it a planned path is reported as "does not exist".
+- Needs a step first: none
+
+<!-- nearest known entries: T27-4, T19-9, T27-3 -->
+### P24-11 File endings that no file has in the doc check
+- Kind: unsure
+- What / which older thing it serves: `FILE_EXTENSION` names `edn`, `jsonl`, `ico`, `csv` and others that no tracked file ends with.
+- Places: `tools/checks/doc-refs.ts:10`
+- Proof: `git ls-files` has no `.edn`, `.jsonl`, `.ico`, `.csv`, `.jsonc`, `.jpeg`, `.mjs`, `.cjs` or `.cts`. It may only be a general list of endings, so that a wrong path in a doc is noticed; no feature behind an ending was found.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-6, T08-5, T05-10 -->
+### P25-1 rule for a pause in the row of a sealed credential (`undeclaredHolds`)
+- Kind: removal
+- What / which older thing it serves: The check asks for a derivation when a table with a `sealed…` column also has a column that ends in `until`, `nextAttemptAt`, `resetsAt` or `failures`. Its only subject was `vault_settings` of the removed Obsidian copy.
+- Places: `tools/checks/writes/stored-state-rules.ts:287` `CREDENTIAL`, `:289` `HELD_BACK`, `:291-312` `undeclaredHolds`; the import and call in `tools/checks/writes/check-stored-state.ts:18` and `:103`; the test "names a pause that no relation ends when the credential in its row is replaced" in `test/stored-state-rules.test.ts` (from `:228`); the words "and a pause in the row of a sealed credential that no relation ends" in `docs/architecture/development-environment.md:31`
+- Proof: The rule arrived in 15868267, when `vault_settings` had `sealed_token`, `next_attempt_at`, `rate_failures` and `lease_until` in one row (the regex also skips `lease`). 11b9f845 removed the feature and 71e9f1fc dropped the table. Today only `github_settings`, `x_api_settings` and `grok_bot_settings` hold a sealed column, and none has a matching column (`src/core/schema/github-tables.ts:4`, `x-api-tables.ts:16`, `grok-bot-tables.ts:4`), so the rule judges nothing. The GitHub cooldown is in its own table, and `DERIVED_ROWS.githubCooldown` with `staleDerived` guards it. `resetsAt` never was a column: `git log -S resetsAt` finds only 15868267. What he loses: a warning if a later table puts a credential and a pause in one row again.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-2, T23-1, T23-3 -->
+### P26-5 `.prose` and `.cm-text` in the screen measurement
+- Kind: removal
+- What / which older thing it serves: Two class names of an earlier design kit, used to recognise saved text when small touch targets are measured.
+- Places: `tools/screenshots/measure.ts:42` (`savedText`; `blockquote` stays), used at `:112`
+- Proof: `git grep` for `cm-text`, and for the word `prose` as a class, finds no other place in `web/`, `design/`, `src/` or `tools/`. The Reader's current classes are `rd-text`, `cm`, `cm-row` and so on (`web/src/reader/Comments.tsx:65`). The CSS rule `.cm-text` left with d320395e (#1160), before the measuring tool was added in 4cf0345f (#1247). The selectors match nothing, so removing them changes no result.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, T08-5, T01-4 -->
+### P36-1 Protection of the removed design prototype
+- Kind: removal
+- What / which older thing it serves: The folder `design/prototype` was a clickable prototype filled from local copies of real saves (`data.json`, `img/`). The whole folder left the repository on 24 December 2026, but the rules that hide its data stayed.
+- Places: `.dockerignore:3`; `.gitignore:1-2`; `vite.web.config.ts:21-22` (`PRIVATE_FILES`); `test/dev-server-files.test.ts:18`; `AGENTS.md:88` (first sentence) and `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"); `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: `git ls-files design` lists only `design/system`. Commit d320395e (#1160) deleted the prototype, and no tracked code reads or writes `design/prototype`. The rules therefore only protect files that an old checkout may still hold. In `.dockerignore` the line has no effect on the image either, because `Containerfile:5,17,36` copies named paths and none of them holds the prototype. Keep the general rule in AGENTS.md that fetched content stays out of git, and the other private paths in the config and test.
+- Needs a step first: delete `design/prototype/` (untracked `data.json` and `img/`) in every checkout and worktree. Otherwise the owner's real saves become committable and the dev server serves them.
+
+<!-- nearest known entries: T27-10, T31-22, T31-12 -->
+### P36-10 Design-check exception for a rule that moved away
+- Kind: removal
+- What / which older thing it serves: The Impeccable detector ignores `side-tab` in `design/system/components.css` because of "the .md blockquote rule". That rule no longer stands in this file.
+- Places: `.impeccable/config.json:14-20` (the entry `side-tab`; the file is outside this share)
+- Proof: `design/system/components.css` holds no `.md` or `blockquote` selector and no border at one side of a card. Commit 5218ebc4 (#1140) took them out, and the blockquote rule now stands in `web/src/reader/post-text.css:70`, which the entry does not name. The entry `cream-palette` is for the Sepia Theme and stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-11, T01-6, T21-5 -->
+### P36-12 Edit hook matches the tool name `MultiEdit`
+- Kind: unsure
+- What / which older thing it serves: The hook that lints after an edit also matches `MultiEdit`, an editing tool of earlier Claude Code versions.
+- Places: `.claude/settings.json:29`
+- Proof: The current Claude Code session in which this audit ran offers `Edit` and `Write` and no `MultiEdit`. It is unsure because this rests on one session and not on Claude Code's documentation. The name has stood there since fd7ca2b5 (4 November 2026).
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, T05-14, T08-5 -->
+### P37-4 Rules and ignores for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype/`, the static mock-up from before the app existed. Its tracked files were deleted in d320395e ("delete the tracked files of the old design prototype").
+- Places: `.gitignore:1-2`; `AGENTS.md:88` (first sentence) and `AGENTS.md:56` ("and its `live` mode never edits the prototype's data files"); further `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: Nothing in the tree creates, reads or draws from `design/prototype`; `git ls-files design` holds only `design/system`. The entries only guard untracked leftovers (`data.json`, `img/`) that may still lie in his main checkout. The general rule "all fetched content stays out of git" in the same sentence stays.
+- Needs a step first: On his development machine move or delete `design/prototype/data.json` and `design/prototype/img/` in every checkout. They hold his real saves; without the ignore lines `git add` would take them into a public repository, and the dev server would serve them.
+
+<!-- nearest known entries: T27-10, T31-12, T27-2 -->
+### P37-5 The `side-tab` waiver for `components.css`
+- Kind: removal
+- What / which older thing it serves: A waiver for the `.md blockquote` rule from the time when `design/system/components.css` held it. The look rewrite 5218ebc4 took that rule out of the file.
+- Places: `.impeccable/config.json:14-20`
+- Proof: `design/system/components.css` has no `blockquote`, no `.md` rule and no one-sided inline border today; the saved text's rules are in `web/src/reader/post-text.css`, which the entry does not name. So the waiver can match only a future real fault. The `cream-palette` entry beside it stays (Sepia is a current Theme).
+- Needs a step first: none
+
+<!-- nearest known entries: T27-10, T05-9, T05-13 -->
+### P37-7 Creating a release-files folder that always exists
+- Kind: removal
+- What / which older thing it serves: `mkdir -p "$RUNNER_TEMP/release-files"` in the publish step, from 55f99ef2, when "No job adds a file to that folder yet" and a release had no files.
+- Places: `.github/workflows/release.yml:268`
+- Proof: The job needs `extension`, whose upload has `if-no-files-found: error`, and downloads `extension-files` into exactly this folder in an earlier step (`:198-201`); a failed download ends the job before this line. `tools/release-plan.ts` always names three files. The comparison at `:269` stays and still refuses a wrong set.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, T05-14, T08-5 -->
+### P38-3 Rules that hide the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: Two dev server denials, with ignore lines, a test entry and doc sentences, protect `design/prototype/data.json` and `design/prototype/img/`. They belong to the first design prototype, which was deleted.
+- Places: `vite.web.config.ts:21-22` (`PRIVATE_FILES`); `test/dev-server-files.test.ts:18`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:88` (first sentence, the prototype part) and `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"); `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: d320395e (#1160) says "delete the tracked files of the old design prototype". No tracked file is left under `design/prototype`, and nothing in `src`, `web`, `tools` or `design` reads or writes it. Only these guards name it. The other entries of `PRIVATE_FILES` protect current data and stay, and so does the rule that fetched content stays out of git.
+- Needs a step first: the two paths were never tracked, so they can still exist in the owner's checkouts with his real saves. He must delete or move `design/prototype` in every checkout first. Otherwise git would offer the files for a commit and a dev server would serve them.
+
+<!-- nearest known entries: T27-10, T27-5, T30-11 -->
+### P38-7 Lint exemption for bundler comments that nobody writes
+- Kind: removal
+- What / which older thing it serves: `eslint/no-inline-comments` lets `@vite-ignore`, `@__PURE__` and `@__NO_SIDE_EFFECTS__` comments pass. No linted file holds one.
+- Places: `oxlint.config.ts:82-85` (the `ignorePattern` option)
+- Proof: The only other matches in the repository are in `patches/drizzle-orm@0.45.4.patch`, which is not linted. In a copy, the whole lint run passed without the option (exit 0). `git log -S` finds no `@__PURE__` or `@__NO_SIDE_EFFECTS__` in `src`, `web`, `tools`, `extension`, `design` or `test`, ever; `@vite-ignore` was there until 5a4f4fcb (29 December). Keep the rule itself. The next such comment would need the exemption again.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, T08-5, T27-2 -->
+### Q13-13 `design/prototype`
+- Kind: removal
+- What / which older thing it serves: rules for private files of a prototype whose tracked files were deleted in d320395e.
+- Places: `AGENTS.md:56` (end: "and its `live` mode never edits the prototype's data files") and `:88` (first sentence; keep "all fetched content stays out of git"); `.gitignore:1-2`; `.dockerignore:3`; `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`; `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: `git ls-files design/prototype` is empty and no code reads the folder. The lines only keep real saves, if they still lie in a checkout, out of git, the image and the dev server.
+- Needs a step first: delete or move `design/prototype/` in every checkout, the main one on the development machine included. Otherwise `git add` and the UI notes link would expose the owner's real saves.
+

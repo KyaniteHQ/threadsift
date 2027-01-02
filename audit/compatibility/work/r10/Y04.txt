@@ -1,0 +1,91 @@
+# Share Y04
+
+### Y04-1 "removed" and "from a bot" in the texts for dropped comments
+- Kind: removal
+- What / which older thing it serves: The texts say that a comment was "removed" or "from a bot". Those two rules served the Reddit threads that earlier builds stored.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`, drawn by `web/src/reader/Comments.tsx:24-26` and written into Item notes by `src/features/item-note/core/item-note.ts:128`); `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`, used by `web/src/reader/reader-sections.ts` for the view `removed`). Keep both texts and cut the two reasons, so that "empty or only a short agreement" stays.
+- Proof: `eligible` of a comment is set only by `nodeOf` in `src/features/source/core/thread-parse.ts:50` from `isPlainCodeDrop`, and that now tests only an empty body and `AGREEMENT_ONLY` (`src/features/source/core/comment-filter.ts:4-6`). Commit 1a54df54 (2026-12-30, "save a Reddit link with its title only") took out `[deleted]`, `[removed]` and `BOT_ACCOUNTS` (`automoderator`) and left the texts. No other writer in `src` sets `eligible` to false for a comment; `thread-rows.ts:27` does so for a `more` node, which shows another text.
+- Needs a step first: convert or drop stored comments of an older build, if any, because their rows can still be ineligible for the two old reasons.
+
+### Y04-2 `view.filter !== "absent"` in `drawsCommentText`
+- Kind: removal (dead second check; not tied to an older version)
+- What / which older thing it serves: The first half of the condition can never change the result of the second half.
+- Places: `web/src/reader/Comments.tsx:171-175`; its one caller is `web/src/reader/ReaderOriginal.tsx:48`. Only `comments.nodes.some((node) => node.kind === "comment")` has to stay.
+- Proof: `standingOf` answers `absent` only when `received === 0`, and `received` is the number of rows of kind `comment` (`src/core/contract/comment-view.ts`, `standingOf` and `commentsViewOf`). `nodeOf` makes a `comment` node only from such a row, and `NO_COMMENTS` has no nodes. So with `absent` the `some` is already false.
+- Needs a step first: none
+
+### Y04-3 The prototype's data in the UI notes rules, and the rules that keep it alive
+- Kind: removal
+- What / which older thing it serves: The guide says that the UI notes server must refuse "the prototype's data". The design prototype is no longer in the repository.
+- Places: `docs/architecture/development-environment.md:65` ("the prototype's data"). The same leftover: `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `.gitignore:1-2`, `.dockerignore:3`, `AGENTS.md:88`.
+- Proof: `git ls-files design/prototype` is empty, and no tool, build or test reads the folder; the places above only ignore or refuse it. Keep the refusal of `docs/private/` and `.env` files in the same sentence and list.
+- Needs a step first: delete any untracked `design/prototype/data.json` and `design/prototype/img/` from every checkout and worktree. AGENTS.md says that they are the owner's real saves, and once the ignore rules are gone Git would offer them for a commit, the image build could copy them and the dev server could serve them.
+
+### Y04-4 "Before you update" in the unreleased changelog
+- Kind: unsure
+- What / which older thing it serves: The section tells how to move from a build before v1 to this one. It is not under a released heading, so it would become the release notes of v1.0.0, which has no earlier release.
+- Places: `CHANGELOG.md:5-44`, and the sentences "Before, ..." and "Update an agent or script that ..." in the rest of `## Unreleased` (`CHANGELOG.md:3-189`). `docs/architecture/ci-releases-and-rollback.md:141` asks for the section and `:181` gives it the rollback floor.
+- Proof: The changelog has one version heading, `## Unreleased`, and `tools/release-changelog.ts` turns all of it into the notes of the stable tag. Unsure, because the brief keeps past entries as history, and only the owner can say whether unreleased notes are that. Some lines contradict each other: line 9 says that this release starts with an empty library and nothing moves to it, and line 14 says that the update converts the library at the first start. The general habit of writing update notes for later releases is normal and stays.
+- Needs a step first: update every Instance, the Extension and the bot first, because these are the only written steps for that.
+
+### Y04-5 The sentence on the three old bot addresses
+- Kind: removal
+- What / which older thing it serves: It announces that `/api/items`, `/api/items/batch` and `/api/topics` still answer for the older bot.
+- Places: `CHANGELOG.md:27` ("answer only until the next Threadsift bot"); the code is `BOT_ADDRESSES` and `servedPath` in `src/http/app.ts:15-23`.
+- Proof: The map only rewrites the three old paths to `/api/v1`. Roadmap item 3 plans to drop it once the script uses the new addresses. When it goes, this sentence is false: the three addresses then answer 404 like the others in the same entry.
+- Needs a step first: publish a bot release whose script calls `/api/v1`, and install it on the owner's bot.
+
+### Y04-6 `record-refused`: an Export that stops at a saved page
+- Kind: unsure
+- What / which older thing it serves: The Export checks again a page that the Extension sent. Two of its three reasons seem to fit only a page that an older build stored under other rules.
+- Places: `src/features/backup/core/export-record-line.ts:19,34-36` (the page is not valid) and `:38-43` (the page does not match the link); the text `web/src/settings/export-text.ts:75-76`; the value `record-refused` in `src/core/contract/export-contract.ts:43,54`, `src/features/backup/core/export-refusal.ts`, `export-job.ts:75` and `daily-copy-status.ts:19`.
+- Proof: First reason: `savePage` stores a page only after the same schema and the same `PAGE_BYTES` limit (`src/features/paste/core/page-save.ts:66`), and a Restore checks it with the same `isStoredPage` (`restore-item-cells.ts:16`), so a page of today's build always passes. Second reason: `savePage`, `storedLinkRefusal` and `holdsShortAddress` test the address and the link lengths before the save; I did not prove that no later change of an Item's link can break the match. Third reason (`:58-63`, the line is over `RESTORE_LINE_BYTES`): it can be live, because a page near 1 MB, long links and a long post text are escaped again in one line. So the value and its text stay for now, and only the first branch looks dead. No test names `record-refused` or `ExportRecordRefused`.
+- Needs a step first: let each fetch that holds a page finish, or remove the page, before the first branch goes. Otherwise an invalid old page lands in a zip that Restore refuses.
+
+### Y04-7 `event.button !== 0` in click handlers
+- Kind: unsure
+- What / which older thing it serves: The test ignores a middle or right button in a `click` event. Current browsers send `auxclick` for those buttons, and only older browsers sent `click`.
+- Places: `web/src/reader/use-highlight-panel.ts:32` (`followsLink`); the same test in `web/src/base/routing.ts:184` (`useInternalLink`).
+- Proof: Both run only for `click` (`use-highlight-panel.ts:73` and a React `onClick`), and the UI Events specification gives `click` to the primary button alone. Unsure, because the repository names no oldest supported browser, and I know only from memory, without a check, that Safari got `auxclick` late. `hasModifier` stays in both places: Ctrl, Cmd or Shift with a click opens a tab or window today.
+- Needs a step first: decide the oldest supported Safari.
+
+### Y04-8 `Number.isInteger` on the ids of a mark
+- Kind: removal (dead check; not tied to an older version)
+- What / which older thing it serves: `removePanelOf` ignores a mark whose ids are not whole numbers. No mark of today's build has such ids.
+- Places: `web/src/reader/use-highlight-panel.ts:26` (`!ids.every((id) => Number.isInteger(id))`). The tests `mark === null` and `key === undefined` stay.
+- Proof: `data-highlights` comes only from `idsAttribute(ids)` with numeric Highlight ids (`web/src/reader/highlight-marks.ts:69,122`), which joins them with the same separator that `highlightIds` splits at. A post cannot bring a `mark` of its own: raw HTML in its Markdown stays a `raw` node without a tag name (`MarkdownTree.tsx:111`, no `rehype-raw` in the tree), and `childrenOf` draws such a node as text. The check is from the first version of the feature (cbe7e6f7).
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/reader/Comments.tsx:31-35`, the nodes `stub` and `more`: X threads of today make them (`moreNode`, `not-saved`, `not-kept`, `dropped`).
+- `src/core/contract/comment-view.ts` `older`, shown through `commentsSectionOf`: a Digest made from earlier text of the same Item, a current state.
+- `web/src/settings/export-text.ts:33-34` `refused`: `refusedRecords` counts records that Restore refuses, and the GitHub reader stores a description without a length limit of its own.
+- `web/src/settings/export-text.ts:39-40` `pendingInput`: a supplied Digest or a page that waits for its fetch, both written today.
+- `web/src/settings/export-text.ts:136-139` `NO_RESTORE`: a zip with more entries than a container takes, within both byte limits.
+- `test/clock-set-back.test.ts`: a clock that was set back is a real case on today's build, not old data.
+- `src/core/schema/grok-bot-tables.ts:10` `updated_at`: read by `bot-release-wake.ts:36`, `x-reader.ts:52` and the guard in `grok-bot-settings.ts:92`.
+- `src/features/access/core/sessions.ts:16` `sign-in:`: keeps the public sign-in name apart from the stored session digest.
+- `extension/lib/worker-ports.ts:30,32` sender checks: they refuse a foreign sender and support no older one.
+- `extension/lib/save-request.ts:16-17` 200 and 201: an Item that the library held and a new one, both answered today.
+- `test/bot-script-contract.test.ts:25-34`: each local command listed there is in today's `bot/scripts/threadsift.sh` and in its skill.
+- `docs/architecture/development-environment.md:14,24`, the hook shims of prek and the way back to `oxlint-tsgolint`: rules about today's tools, not about an older Threadsift.
+- `docs/architecture/development-environment.md:75`, the two odd lines: `.gitignore:28` and `.agents/resume` hold them, and Amp needs them.
+
+## Files
+- ~/.cache/threadsift-compat/src/CHANGELOG.md: read
+- ~/.cache/threadsift-compat/src/extension/lib/save-request.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/sessions.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-highlight-panel.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/grok-bot-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlights-context.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/format.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/LoadMore.tsx: read
+- ~/.cache/threadsift-compat/src/extension/lib/worker-ports.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-script-contract.test.ts: read
+- ~/.cache/threadsift-compat/src/test/clock-set-back.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/listeners.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderContent.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/wait-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/export-text.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/development-environment.md: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Comments.tsx: read

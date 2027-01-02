@@ -1,0 +1,43 @@
+# Theme 15, hunt round 1
+
+Checked at d87f10a4.
+
+## Covered
+- P01-4 -> T01-1 (every statement it names is in the line ranges that the new baseline does not take over)
+- P22-4 -> T15-3 and T13-1
+- P27-3 -> T15-1
+- P27-4 -> T15-2
+- P27-5 -> T15-3 and T13-1 (the test in `test/library.test.ts:134-138` is in T13-1; making the schema strict is judged in T13-4)
+- P31-5 -> T15-3 and T13-1
+- Q10-10 -> T15-3 and T13-1
+- Q11-2 -> T15-1
+- Q11-3 -> T15-2
+- Q11-4 -> T15-3 and T13-1 (its `test/bot-skills-examples.ts:36` is wrong: the example is parsed at `:44`, and no line there changes)
+- Q4-3 -> T15-2
+- Q6-3 -> T15-2 (skill) and T15-4 (test; its advice to write another unknown kind into the row is not needed, because the check of a closed task comes before the kind)
+- Q6-4 -> T15-3 and T13-1
+
+P22-14 is the new entry below.
+
+## Changes to known entries
+### CHANGE T15-3
+- From: P22-4, P31-5, Q10-10, Q6-4
+- Correct: this is the same thing as the skill part of T13-1, which has the verdict "delete now". T13-1 is right about the step: nothing has to happen first. `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) accepts a Digest with and without the field, so the old and the new skill both work with every Instance of today. The line can be deleted now and reaches the bot with its next release. Keep one of the two entries; T13-1 also holds the test.
+- Verdict changes to: delete now
+
+### CHANGE T15-4
+- From: Q6-3, and the comparison of T15-4 with T16-4
+- Correct: this is the same thing as T16-4. Keep one of them. They differ only in line 137 of `test/bot-task-route.test.ts`: T16-4 sends `valid()` as the late answer, T15-4 lets the late answer go. Both are correct, because `:101-126` already covers a late answer to a failed task. The read at `:136` must stay.
+- Verdict: unchanged
+
+## New entries
+### R1-T15-1 The bot's answer to a task kind it does not know (`unsupported-kind`)
+- Verdict: stays
+- Merged from: P22-14
+- What it is, and which older thing it serves: the skill tells the bot to report a task of any unlisted kind with `task-error <taskId> unsupported-kind`. The candidate calls it a mechanism for a newer Instance beside an older skill.
+- Places, all unchanged: `bot/skills/threadsift/SKILL.md:62` (first sentence) and `bot/scripts/threadsift.sh:72` (`unsupported-kind` in `reason_of`).
+- Proof: the candidate is right that today's Instance sends only kinds that the corrected skill lists (`src/core/compose/bot-kinds.ts:9-17`). But this line names no old kind and supports none. It only refuses input that the skill cannot handle, and the brief keeps such a refusal also when no current code produces the input. It is also what rejects the four removed names after T15-2.
+- What breaks without it: the skill would have no instruction for a kind outside its list, so a language model would choose by itself what to do with the task. If it does nothing, the task stays open until its deadline of one hour (`BOT_TASK_DEADLINE_MS`, `src/features/ai/core/bot-task-start.ts:17`). With the line, the Instance records the error at once (`src/features/ai/core/bot-answer.ts:48-51`).
+- What would be burden: a special message or path for one particular old or new kind. There is none.
+- Step first: none
+- Rough lines that go: 0

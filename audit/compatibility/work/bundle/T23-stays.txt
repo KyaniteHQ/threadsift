@@ -1,0 +1,31 @@
+### R2-T23-2 The test for a blank comment before it goes into the search
+- Verdict: stays
+- Merged from: P07-11
+- What it is, and which older thing it serves: `commentPartWrites` leaves out a comment whose text is null or only white space (`src/features/item/core/search-comments.ts:55`). No older version is behind the second half. It came with the search itself (058f65f8, 2026-12-30, #1445).
+- Proof: the candidate is right that today's own writers never store a blank comment (`src/features/source/core/thread-parse.ts:50,59`). But a Restore accepts one from an edited or damaged zip. Ran: `lineVerdict` answers "valid" for a comment with the text of three spaces. With such a row stored, `commentPartWrites` writes nothing today. Without the half condition it writes an empty search row (`folded` is an empty text).
+- What breaks without it: little, because no search word matches an empty row. It is a harmless check against bad input. All other texts follow the same rule, also when a Restore rebuilds the search (`partChunks`, `src/features/item/core/search-chunks.ts:67,75`). Without it, comments would be the one exception.
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T23-4 The general type of a parsed thread (`ThreadParse<Thread>`, `parsing<Thread>`)
+- Verdict: stays
+- Merged from: H06-17 (its `authors` part is T23-5)
+- What it is, and which older thing it serves: a result type and a helper that take the kind of thread as a parameter. Reddit and X once shared the base type.
+- Places: `src/features/source/core/thread-parse.ts:8-15`, `:30-32`, `:43-47`: keep (only the type of `author` at `:10` changes, see T23-5)
+- Proof: X alone uses both forms today. `parseXThreadValue` (`src/features/x/core/x-thread.ts:167`) returns a plain `ParsedThread`; `src/features/x/core/x-replies-ranked.ts:191` and `x-thread.ts:227` call it before the posts and authors are joined. `parseJoinedXThread` (`:171`) returns a `StoredThread`. Without the parameter the joined result would lose `posts` and `authors` from its type.
+- What you tried to remove it: two written-out types instead of one with a parameter. No path, value or line of behaviour goes away. Naming or style only.
+- Step first: none
+- Rough lines that go: 0
+
+### R7-T23-3 Titles in test Items that have no Digest
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U5-22. With `noDigest`, `title` is never sent (`test/library-fixtures.ts:179-189`, used at `test/restore-rows.test.ts:37` and `test/related-picks.test.ts:204`). To drop the unused titles, the one `Fixture` type has to become two variants.
+
+### R7-T23-4 The text `{}` as the tally of an Export in tests
+- Verdict: stays
+- Class C, stays (tidying only). Merged from Y16-13. The column is required, so another value would have to stand there (`test/export-run-states.test.ts:48`; the same filler is at `test/clock-set-back.test.ts:119`, `test/daily-copy-races.test.ts:228`, `test/export-cleanup.test.ts:33,72`, `test/library-change-triggers.test.ts:107` and `test/x-withdraw-order.test.ts:57`). It is no old form that code still accepts: `tallyOf` refused `{}` also before d912940c dropped the column's default.
+
+### R7-T23-5 An empty name for a library without an identity
+- Verdict: stays
+- Class C, stays (tidying only). Merged from Y22-13. The row always exists, as R4-T23-1 shows, but `src/core/waiting-links/waiting-rows.ts:66` needs a string from an indexed read. Using `libraryName` there puts another check in its place. Today an empty name matches no library, so the save is refused.
+

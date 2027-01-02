@@ -1,0 +1,30 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+None.
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T21-1 Database identity left over from per-library appearance queues
+- Class: A (pending appearance picks and locks keyed by database)
+- Verdict: delete now
+- Merged from: V05-5
+- What it is, and which older thing it serves: App still passes the owner's database ID into the root hook. The former queue used it to select pending picks and move them when the library changed.
+- Places:
+  - `web/src/app/App.tsx:32-33` (`App`): delete `ownerDatabase` and call `useRoot(settings, view.state === "signed-in")`.
+  - `web/src/app/use-root.ts:7-10` (`useRoot`): take `signedIn: boolean` and pass it directly to `useSettings`. Drop the null comparison.
+- Proof: 2c719f20 (#940, 2026-12-04) introduced ownerDatabase. Before 5218ebc4 (#1140, 2026-12-24), useInstanceLook used the ID for pendingLookPrefix, the lock and movePendingLook. That change switched useSettings to a flag. Repository-wide searches found one useRoot call and only the null comparison reading its database argument. The queue now has a fixed prefix and lock at `web/src/look/look-storage.ts:16` and `web/src/look/look-queue.ts:25`.
+- What you tried to save it: `web/src/data/access-api.ts:75` parses the session against `src/core/contract/access-wire.ts:16-27`. Signed-in always has a nonempty ID. Demo also has one, so keep the explicit signed-in test. A Restore changing one ID to another already leaves the flag unchanged at `web/src/look/use-settings.ts:108-111` and the effect at `web/src/look/use-instance-look.ts:17-43`. Early reads independently need the ID at `web/src/app/opening-reads.ts:11` and `web/src/app/use-session-view.ts:49`. Keep both and the database passed to Screen.
+- Must keep working, and how to check it: typecheck and run `test/opening-reads.test.ts` and `test/session-first-read.test.ts`. Check demo picks stay local, sign-in opens the queue and sign-out stops it. Verdict based on source and history.
+- Step first: none
+- Goes before or with: independent of T21-2 and T21-3
+- Rough lines that go: 1 plus the null comparison
+
+### R6-T21-2 Database in the other-tab fixture
+- Class C, stays (tidying only). Merged from U2-151. `test/library-storage.ts:16-17` writes the supplied ID. Keeping it visible at `test/session-first-read.test.ts:110-140` connects the other tab's entry to the retry response and expected library in both cases. Hardcoding it only moves the fixture value.
+
+### R6-T21-3 Completion value for an already destroyed request
+- Class C, stays (tidying only). Merged from V01-2. `src/targets/node/unread-body.ts:57-61` rules out true before the synchronous executor at lines 8-9 and 35-39. Replacing the property read with false removes no branch. An incomplete request destroyed during next still needs the early resolution to avoid waiting for a missed close and to reach lines 63-72. The later close handler at line 32 reads a value that can change.
+

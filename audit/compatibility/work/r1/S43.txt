@@ -1,0 +1,183 @@
+# S43
+
+### S43-1 `BOT_ADDRESSES`: three old API addresses for the installed bot script
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/...` for the bot script released as bot-v24, which was written before the agents' API moved. Nothing else of today needs them.
+- Places:
+  - Code: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/http/app.ts:27` (`getPath: servedPath`), `src/targets/node/index.ts:7,22` (same `getPath` in the outer container app).
+  - Caller: `bot/scripts/threadsift.sh:31-34,37` (the templates of `check`, `topics`, `search`, `save`, `bookmarks-send`).
+  - Tests of this share that call an old address: `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`. Others: `test/bot-script-links.test.ts:49`, `smoke/saved-item.ts:24`.
+  - Docs that exempt it: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: a search for the three addresses in `src web extension smoke test test-worker tools bot docs skills` finds only the places above. Web and Extension use `/api/v1`. Added by fc8e5564 (2026-12-30, #1449): "The installed bot script calls three old addresses, so one map answers them", and the tests use `/api/v1` "except those of the bot script and one per target that proves an old address".
+- Must keep working: the two targets matching paths the same way. After removal both use Hono's default `getPath`. `/api/items/{id}/status`, `/api/imports/x-bookmarks-marker`, `/api/ai-tasks/...` and `/api/bot/install` are not in the map and stay. An old address then gets the normal 404 from `app.all("/api/*")`.
+- Needs a step first: change the script to `/api/v1`, release the next bot version and let the owner's Grok Bot install it while the Instance still answers the old addresses (`check`, `save`, `search`, `topics` and `bookmarks-send` answer 404 otherwise). `PUT /api/bot/install`, which `update` uses, is not in the map, so a bot left behind can still update itself. Read-only check: Settings, Threadsift bot shows the release the bot runs, or `select version, skill_version, reported_at from threadsift_bot`.
+- Confidence: high
+
+### S43-2 `kindForBot`: a Tidying is sent to the bot under the removed kind `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed skill's list of known task kinds still holds the removed features and not `tidy`, so the Instance renames `tidy` to `proposals`.
+- Places:
+  - Code: `src/features/ai/core/bot-task-kinds.ts:25-27`, `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`.
+  - Bot: `bot/skills/threadsift/SKILL.md:61`. Of its six kinds, `topic_overview`, `topic_proposals` and `disagreement_proposals` are sent by nothing, `proposals` only through this rename, and `tidy` is missing. Also `bot/skills/threadsift/SKILL.md:121` (`summary` in the example Digest).
+  - Tests: `test/bot-kinds-apply.test.ts:27` (title "under the name its installed skill knows") and `:38` (`read.kind === "proposals"`).
+  - Docs: `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+  - Generated with a bot release: `bot/RELEASE.sha256`, `bot/SHA256SUMS`, `bot/VERSION`, `src/features/ai/core/expected-bot-release.ts`, the pins in both `SKILL.md` files.
+- Proof: today's job kinds are `fetch, digest, x_verify, related_pick, tidy, export, restore` (`migrations/0006_tidy.sql:27`). A search for the four old kinds in `src web` finds only `bot-task-kinds.ts:26`. The features went with f83b25e0 (#1435) and ccddf067 (#1436), and the rename came with d33f7b97 (#1448), all 2026-12-30.
+- Must keep working: a Tidying through the Grok Bot; the skill's refusal of a kind it does not know (`unsupported-kind`).
+- Needs a step first: release a skill that lists `tidy`, and have the bot save it. The skill is saved only in a chat turn, so Settings must show the current state, not "still uses the older skill". Check: `select version, skill_version from threadsift_bot` must both be the new release.
+- Confidence: high
+
+### S43-3 Named import cursors: `import` in a batch, `GET /api/imports/{name}` and the table `imports`
+- Kind: removal
+- What / which older thing it serves: two removed clients. The bot stored its sync position as `x-bookmarks` and `x-bookmarks-all`, and the web app's Import page stored its place in a list. Today the bot uses the separate table `bookmark_window`, and the web app sends no cursor.
+- Places:
+  - Contract: `src/core/contract/import-contract.ts:5,7,11-38,64,68,70,72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with the reserved name, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema` and their types); `src/core/contract/batch-wire.ts:4,17,21,33` (request `import`, the `"import"` value of `field`, answer `import`).
+  - Code: `src/features/paste/core/import-cursor.ts` (whole file), `src/features/paste/http/import-route.ts` (whole file), `src/http/routes.ts:31,59`, `src/features/paste/core/batch-paste.ts:3,22,39,266,284-288` and the `cursor` parameter of `pasteLinksThenSaveCursor`, `src/features/paste/core/paste-refusal.ts:36` (text "and so does the import cursor").
+  - Route texts: `src/features/paste/http/batch-routes.ts:12-13,41,46,51,54,62,73,77,94`.
+  - Database: `src/core/schema/import-tables.ts:7-11`, `src/core/schema/schema.ts:30`, `migrations/0000_library.sql:289` and triggers `:1163-1173`, `migrations/meta/0008_snapshot.json:1012`.
+  - Backup and tools: `src/features/backup/core/backup-tables.ts:151-156`, `tools/checks/writes/derived-rows.ts:206`, `tools/checks/table-owners.json:23`.
+  - Tests of this share: `test/batch.test.ts:6,25-32,37-51,77,84,161-190,205,218` (keep the parts about links). Others: `test/token-budget.test.ts:66,76,82,89,101,113`, `test/token-scopes.test.ts:116,120,183`, `test/waiting-links.test.ts:132,174,187,548`, `test/restoring.test.ts:5,14,21,35-44`, `test/restore-limits.test.ts:100-126` (needs another table for its size case), `test/restore-row-rules.test.ts:85`, `test/table-rows.ts:137`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`.
+  - Docs: `docs/architecture/export-backup-and-restore.md:44` ("such as the import cursor").
+- Proof:
+  - Created: ac93e6a2 (2026-11-11, #234). The bot used it from c4239e49 (2026-11-13, #355).
+  - The bot stopped: a6bbff8a (2026-12-03, #911) added the window beside the old cursors, and d912940c (2026-12-28, #1400) removed the last `"import"` from the script. `git log -S'"import"' -- bot/scripts/threadsift.sh` gives only those two ends. Today `bookmarks-send` writes `{"links": [...]}` alone (`bot/scripts/threadsift.sh:237`).
+  - The web app stopped: 623d12bd (2026-12-30, #1443), "The web app sends no cursor any more ... The cursor stays for the Grok Bot." The second sentence was already untrue by then.
+  - Today no code of `web`, `extension`, `bot` or `skills` sends `import`, calls `GET /api/imports/{name}` or reads `import` from the answer (`web/src/paste/batch-api.ts` takes `results` only).
+  - An outside agent can hardly use it: `/api/v1/openapi.json` describes `previousUpdatedAt`, but the only route that gives that value is outside `/api/v1` and is filtered out of the document (`src/http/served-document.ts`). `skills/threadsift-api/SKILL.md` never names it and says that sending the same batch again is safe.
+- Must keep working: `GET` and `PUT /api/imports/x-bookmarks-marker` with `bookmark_window`, `BOOKMARK_IMPORT`, `BookmarkWindow*`, `BATCH_LINKS_MAX`, the batch itself with `field` as the index of a bad link. Without the generic route the reserved-name rule has nothing to guard.
+- Needs a step first: dropping the table is a migration, and it changes the Export's table list, so take a fresh Export after it. If the owner runs a script of his own that sends `import`, change it first: the batch object is not strict, so the field would be ignored in silence. Read-only check: `select name, updated_at from imports`; a recent `updated_at` under a name other than `x-bookmarks` and `x-bookmarks-all` means that such a caller exists.
+- Confidence: medium. In the repository it has no client. The query above settles whether the owner has one outside it, because `import` is described in the public API.
+
+### S43-4 Clearing the stored answer of an ended Digest task
+- Kind: removal
+- What / which older thing it serves: `sentRepliesCleared` sets `result` to null on tasks that already ended. Only builds before 30 December kept the answer of a Digest task after its end.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28` (the `case when ENDED` for `result`) and `:6` (import of `ENDED`); `src/core/ai-tasks/ai-task-state.ts:28` (`ENDED`, no other user); `test/ai-task-texts.test.ts:13` (`ENDED`), `:66-67` (rows that ended with `result: "words"`), `:70-75` (the assertion on `result`), and the last two entries of `:76`.
+- Proof:
+  - Every end of a task now nulls the answer: `completedAiTask` (`ai-task-lifecycle.ts:181-187`), `failed` (`:79-85`), `reportedAiTask` (`:122-128`) and `abandonedBotTasks` (`:150`). `answeredAndCompletedAiTask` stores none.
+  - The one exception is `answerWithoutJob`, which ends as `done` with a `result`. It needs `jobId === null`, and such tasks also have `itemId: null` (`bot-task-start.ts:40` `NO_JOB`, `ai-tasks.ts:59-60`). `sentRepliesCleared` selects by `itemId`, so it never meets them.
+  - Clearing came with 190f4993 (2026-12-27, #1321), when `completedAiTask` still stored the result. d33f7b97 (2026-12-30, #1448) made it null for every kind, which ended the need. No migration nulled the rows that existed then: `0002_one_digest.sql:103` only took `summary` out, and `0006_tidy.sql` does not touch `ai_tasks`.
+- Must keep working: the `inputs` of a waiting task that holds a withdrawn reply, or has another generation, is still emptied, and an answered task that still runs keeps its `result`. The `inputs` of an ended task is always `''` already, so the `where` can be narrowed to unanswered tasks at the same time.
+- Needs a step first: stored data. Old rows can still hold the words of a reply that X later reports gone, so null them once: `update ai_tasks set result = null where state in ('done','failed') and item_id is not null`. Check: `select count(*) from ai_tasks where state in ('done','failed') and item_id is not null and result is not null` must be 0.
+- Confidence: high
+
+### S43-5 The bot script accepts an unreadable stored bookmark window as "no window"
+- Kind: removal
+- What / which older thing it serves: earlier forms of the marker, such as `-`, which `BookmarkWindowSchema` accepted until the window got its own table.
+- Places: `bot/scripts/threadsift.sh:187-189` (`start`: `if len(pages) <= page_limit and all(valid_page(page) ...)`, with no branch for the other case, so `previous` stays empty while `revision` is kept). It is used by `test/bot-bookmark-sync-harness.ts:33-37`, and no test covers the other case.
+- Proof: today a window is written by `PUT /api/imports/x-bookmarks-marker` under `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:40-53`: 1 to 20 pages of 1 to 100 ids of 1 to 30 digits, the same limits as the script), or by Restore under `BOOKMARK_WINDOW_CELLS`. The table's CHECK (`src/core/schema/import-tables.ts:22-30`) refuses anything but digits, commas and semicolons. So the condition is always true. b18827cf (2026-12-20, #1092) removed `-` from the pattern (`^(?:-|...)$` before).
+- Must keep working: a first run without a window (`404`, word `none`), and a window of a single id. If the check stays as a refusal of a corrupt answer, it should fail like the line above it (`sys.exit("invalid marker revision")`) instead of forgetting the window in silence.
+- Needs a step first: a bot release. Check that the stored window has today's form: `select length(pages), substr(pages, 1, 80) from bookmark_window`.
+- Confidence: medium. The branch is proven unreachable with today's writers; whether to read it as old-form support or as a defence is a judgement.
+
+### S43-6 The bot state "ahead" and the word and notice `older`
+- Kind: unsure
+- What / which older thing it serves: a bot that runs a newer release than its Instance expects, so an Instance rolled back to, or left on, an older build beside a newer bot.
+- Places:
+  - Instance: `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42`, `web/src/settings/bot-update-text.ts:19-20,44-45`, `src/features/ai/http/bot-install-routes.ts:36` (text).
+  - Bot: `bot/scripts/threadsift.sh:409` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:828` (`stale_notices_dropped`), `:880-883`; `bot/skills/threadsift/SKILL.md:43,181`; `bot/update.md:6`.
+  - Tests: `test/bot-install.test.ts:35,42,57` (`newer`, `["ahead", ...]`), `test/bot-script-events.test.ts:143-156`.
+- Proof: with one build of every part a bot only installs the release its Instance expects, and the setup pins in the skill name the same release (`tools/bot-release.sh`), so its number never passes the expected one. Added by d64a5542 (2026-11-29, #847). A public template or setup skill published from `main` beside an Instance that was not updated can reach it, and so can a rollback of the Instance.
+- Must keep working: the refusal to move back (`settled` returns 7, `threadsift.sh`) stays, because it is a refusal. Only the special word, the one-time alert, the state and its text would go. The script would then answer `current` or `failed`, and Settings needs some state for a higher number: without the branch such a bot would read as `waits`, which would promise an install that never comes.
+- Needs a step first: none for data; the bot part needs a bot release.
+- Confidence: low. The owner settles it: does he want a message when bot and Instance are out of step in this direction?
+
+### S43-7 Test executor `"http"`, which no build writes any more
+- Kind: removal
+- What / which older thing it serves: the removed Providers that were called over HTTP.
+- Places: `test/ai-task-lifecycle.test.ts:54` (`const MODEL = "http"`), used at `:151, :200, :273, :285`. Replace the value with `"cli"`.
+- Proof: `NewTask` allows only `grok-bot` and `cli` (`src/features/ai/core/ai-task-writes.ts:20-22`). 6a584e54 (2026-12-30, #1439) kept only Claude Code, Codex and the Grok Bot. The column has no CHECK, so the test still passes.
+- Must keep working: the cases themselves, because a task of a CLI Provider follows the same rules.
+- Needs a step first: none
+- Confidence: high
+
+### S43-8 Test case for the removed batch field `fill`
+- Kind: removal
+- What / which older thing it serves: `fill: true`, which an older Extension sent to give a Link-only Reddit Item its thread.
+- Places: `test/batch.test.ts:198`.
+- Proof: 1a54df54 (2026-12-30, #1438) removed `fill` and its code; no schema of `src` or caller in `web` or `extension` knows the word. The entry before it (`:197`, `content`) already proves that an unknown field of a link is refused.
+- Must keep working: `BatchLinkSchema` stays a strict object and refuses any unknown field with 400 and the index.
+- Needs a step first: none
+- Confidence: high
+
+### S43-9 Test rows for the removed Topic pages
+- Kind: removal
+- What / which older thing it serves: the page addresses `/topics` and `/topics/<name>`, which a sign-in could return to before.
+- Places: `test/address.test.ts:43-44`.
+- Proof: ccddf067 (2026-12-30, #1436) removed the pages and moved `/topics/web%2Edev` from the accepted to the refused list. `web/src/base/address.ts` has no rule for either, so both take the same path as `/unknown` on `:45`.
+- Must keep working: an unknown address is not a return address (`:45`) and opens the library.
+- Needs a step first: none
+- Confidence: high
+
+### S43-10 Test for a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: a task of the removed kind `topic_proposals` that an older build sent to the bot.
+- Places: `test/bot-task-route.test.ts:127-141` (outside this share, found while following S43-2).
+- Proof: nothing creates that kind (see S43-2), and `migrations/0002_one_digest.sql:97` deleted the rows. `readableTask` (`src/features/ai/core/ai-task-read.ts`) answers "closed" before it looks at the kind, so no source line exists for this case. The test above it (`:120-125`) covers 409 for an answer to a closed task, but not for a read. So keep the read of a closed task as a case and drop only `kind = 'topic_proposals'`, the `merges` answer and the words "of a kind that is gone".
+- Must keep working: 409 for any closed task, whatever its kind.
+- Needs a step first: none. Check: `select kind, count(*) from ai_tasks group by kind`.
+- Confidence: high
+
+### S43-11 Test that a pick of Related Items keeps no text when it ends
+- Kind: removal
+- What / which older thing it serves: a rule that treated `related_pick` differently from a Digest task when a task ended.
+- Places: `test/ai-task-lifecycle.test.ts:293-315` (`keptTexts` and the test).
+- Proof: until d33f7b97 (2026-12-30, #1448) `endedResult` and before it `ENDED_CONTEXT` chose by kind what an ended task kept. That commit removed both, so `moved` clears `context` for every kind. `MOVES` in the same file already checks `context: null` and `result: null` for a completed and a superseded task (`:142-154`, `:191-196`, `:248`).
+- Must keep working: ended tasks of every kind keep neither text.
+- Needs a step first: none
+- Confidence: medium. It is a duplicate rather than a wrong test; it does no harm if it stays.
+
+## Looked old but stays
+- `test/bot-release-wake.test.ts` and `wakeBotForRelease`: the normal way to update the bot. A bot on the previous release learns of a new one through this wake, and today's script does not look for an update on a `ping`.
+- `bot-install.test.ts:53-56` (`skill-waits`, `waits`, `refused`): normal steps of an update; the skill is saved only in a chat turn.
+- `bot-install.test.ts:80-86` (`bot-v9`): proves that releases compare as numbers, which every later release needs.
+- `bot-v15` in `test/bot-script-commands.ts:71,92` and `test/bot-script-events.test.ts`: an arbitrary tag for a synthetic release, with no special handling in the script.
+- `refused_with` and the three 403 sentences: today's Instance sends them, and `check` and `save` use them for a token without Read or Delete.
+- `task-open` with kind `ping` in the script: today's connection test in Settings sends it (`GROK_BOT_PING_KIND`).
+- `/api/imports/x-bookmarks-marker` and `test/bookmark-window.test.ts`: the current bookmark sync reads and writes it. The revision guards against two runs at once.
+- `test/bot-bookmark-sync.test.ts:25-44`: a moved or removed bookmark is something X does today.
+- `test/ai-task-lifecycle.test.ts:185-190, 211-217, 218-223`: a crash between answer and job end, a day without an answer, and a new bot address all happen with today's build.
+- `purpose = 'release-wake'` and `release` in `ai_tasks`: the wake above; one wake for each release depends on them.
+- `sentRepliesCleared` for unanswered tasks, and `inputRevision` in it: the Daily check can remove a reply while the bot works.
+- `test/backup-tables.test.ts` `EXCLUDED_TABLES`: each table exists after a migration from scratch, which the test checks in both directions. `d1_migrations` is compared through the manifest, which is a refusal of a mismatch.
+- `optional` in `BackupTable` and `test/backup-tables.test.ts:94-106`: not columns of older zips, but the three fields that only an Item with open work has.
+- `/?saved=4` and `/?refreshed=4` in `test/address.test.ts:40-41`: today's `/share` answers with them.
+- `/?source=myspace` and `x=1` in `test/address.test.ts:11-12`: typed or hostile addresses, not old ones.
+- `content` in `test/batch.test.ts:197`: a current field of a single save, so an agent can send it to a batch by mistake.
+- `test-worker/migrate.test.ts` and `d1_migrations`: the migration runner stays, and the test does not depend on the number of migrations.
+- `x-intake` in `test/ai-task-lifecycle.test.ts:286-288`: a made-up kind for the "keeps this kind" argument; the real one is `X_INTAKE_TASK`. Not an old value.
+- `test/access.test.ts:44-55` (superseded key): a repeated setup before the key is activated is a current flow.
+- `test/access.test.ts:77-82` (Basic header): refuses another scheme with a Bearer challenge.
+- `test/activation-fixture.ts`: a lost answer, a down Instance and a second try are current failures.
+- The 429 case and the "meanwhile" cases in `test/batch-new-links.test.ts:96-203`: a budget lowered, a link saved or an Item deleted by another request at the same time.
+
+## Files
+- test-worker/bindings.d.ts: read
+- test-worker/built-worker.test.ts: read
+- test-worker/instance.ts: read
+- test-worker/migrate.test.ts: read
+- test-worker/outside.ts: read
+- test/access.test.ts: read
+- test/activation-fixture.ts: read
+- test/address.test.ts: read
+- test/age-groups.test.ts: read
+- test/agent-token.ts: read
+- test/ai-task-lifecycle.test.ts: read
+- test/ai-task-read-http.ts: read
+- test/ai-task-read.test.ts: read
+- test/ai-task-texts.test.ts: read
+- test/backup-tables.test.ts: read
+- test/batch-fixtures.ts: read
+- test/batch-new-links.test.ts: read
+- test/batch-results.test.ts: read
+- test/batch.test.ts: read
+- test/bookmark-window.test.ts: read
+- test/bot-bookmark-sync-harness.ts: read
+- test/bot-bookmark-sync.test.ts: read
+- test/bot-install.test.ts: read
+- test/bot-kinds-apply.test.ts: read
+- test/bot-kinds-fixtures.ts: read
+- test/bot-kinds-stale.test.ts: read
+- test/bot-release-wake.test.ts: read
+- test/bot-release.test.ts: read
+- test/bot-script-commands.ts: read
+- test/bot-script-contract.test.ts: read

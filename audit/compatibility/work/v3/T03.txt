@@ -1,0 +1,24 @@
+# Theme 03, hunt round 2
+
+Checked at d87f10a4, by comparing each named place with the entries.
+
+## Covered
+- P02-12 -> T03-2, T03-1
+- P08-2 -> T03-3, T02-2
+- P08-4 -> T03-2
+- P10-4 -> T03-3 and T02-2 (the CHECK), T03-2 (the columns), T03-1 (the filters and `test/x-removed-copies.test.ts:414`), T23-1 (the title at `test/x-thread-storage.test.ts:20`)
+- P23-3 -> T03-2, T03-1
+- P25-2 -> T03-2
+- Q1-6 -> T03-2, T03-1 (its lines `thread-store.ts:48,54` are wrong, `:45` and `:52` in the entry are right)
+- Q10-4 -> T03-2
+- Q12-12 -> T03-2, T03-1 (its lines `restore-row-rules.test.ts:42,43` are wrong, `:39-40` in the entry are right)
+- Q5-4 -> T03-2, T03-1
+
+All of them also name the index `items_id_source`. The change to T03-2 in v2 settles that: the index stays, because the count by Source and the X check read it. Q5-4 found the same use on its own.
+P02-12, P08-4, Q10-4 and Q5-4 are "unsure" because the double foreign key refuses a thread on an Item that is not from X. T03-2 answers that: a condition in `parentsPresent` keeps the refusal in a Restore, and the verdict is "my choice" because the database itself then no longer refuses it.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

@@ -1,0 +1,170 @@
+# P35
+
+### P35-1 Names of a database and a bucket from before every resource was named after its Worker
+- Kind: removal
+- What / which older thing it serves: The environment variables `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` let a deploy bind resources whose names differ from the Worker's. They serve Workers first deployed with `wrangler.jsonc` or `cloudflare.names.json`, where the four names were free.
+- Places: `cloudflare.config.ts:20-21` (the `process.env[...] ??` parts and the `live ? undefined :` in front of them); `test/cloudflare-config.test.ts:64-70` and the stubs at `:73-74`; `docs/guides/self-hosting.md:234` (whole paragraph).
+- Proof: Today's installs cannot produce other names. The config names the database `<worker>`, the bucket `<worker>-files` and the queue `<worker>-jobs`, both for a checkout (`CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, which stays) and for the button (README.md:99 says that the database, bucket and Queue take their names from the project name). Commit b51bfc0e (#1221) removed `cloudflare.names.json` and added the two variables; its text in the guide, "Move an older GitHub copy to `cf`", tells owners of an older copy to set them as build variables. The tests call the values `old-library` and `old-files`.
+- Needs a step first: Look under **Bindings** of each own Worker. If `DB` is not named like the Worker or `FILES` is not that name with `-files`, move the library first (Export, new Instance with the standard names, Restore) and delete the two build variables. Otherwise the next deploy binds an empty library.
+
+### P35-2 Colour dot of a Tag
+- Kind: removal
+- What / which older thing it serves: Each Tag gets a hue from a hash of its name, shown by a small square. That square belonged to the list rows and cards of earlier looks; the only place that still draws Tags hides it.
+- Places: `web/src/reader/tag-hue.ts:1-14` (whole file); `web/src/reader/reader.css:244-246` (`.rd-filed .tag-dot { display: none }`); outside the share `web/src/reader/Tags.tsx:3,11,12` (`data-tag`, `<i className="tag-dot">`), `design/system/components.css:52`, `design/system/tokens.css:9-10` (comment), `:48` (`--tag-c`), `:86-94`.
+- Proof: `Tags` has one caller, `ReaderFiled` (`web/src/reader/ReaderDigest.tsx:27`), inside `.rd-filed`. There `.rd-filed .tag-dot` hides the dot in every Style and width, and no other rule names `.tag-dot`. `--tag` is read only by `.tag-dot`, `--tag-h` and `--tag-c` only by `--tag`, `data-tag` only by these token rules, and `tagHue` only by `Tags.tsx`. So nothing on the screen depends on the hash. Commit 40a1c3a0 (#928) used the dot in list rows and grid cards; 5218ebc4 (#1140) replaced them.
+- Needs a step first: none
+
+### P35-3 Style of a saved Note under its field
+- Kind: removal
+- What / which older thing it serves: The selector `.reader .nt-field + .nt-text` spaces a Note text that directly follows the note field, a shape that no component draws now.
+- Places: `web/src/reader/reader.css:902` (only this selector; `.reader .rd-h + .nt-text` in the same rule stays for the Note a visitor sees).
+- Proof: `.nt-field` is drawn in three places. In `NoteBox` the next element is `.nt-acts` (`Actions`), in `HighlightNote` it is the first `AssertiveNote` of `Refusals` with the class `nt-msg`, in `PastedText.tsx` it is `.nt-acts`. `.nt-text` is drawn in `Newer` (after a `.nt-msg`), in `HighlightAction.tsx` `NoteText` and in `ReaderMine.tsx` `PublicNote` (after `.rd-h`). None follows a field.
+- Needs a step first: none
+
+### P35-4 Author line of a comment that is not from X
+- Kind: removal
+- What / which older thing it serves: `.cm-author` and the branch that draws it served Reddit comments, which Threadsift stored until 1a54df54 (#1438, "save a Reddit link with its title only").
+- Places: `web/src/reader/reader.css:534-539`; outside the share `web/src/reader/KeptComment.tsx:92-110` (`source !== "x"`, `source === "x" ? null : <span className="cm-author">`, the `source` property) and the `source` property that `web/src/reader/Comments.tsx` passes through `Node`, `Row`, `Replies`, `Thread` and `CommentTree` only for it. `handleOf` itself stays for the author of the Item (`web/src/store/kept-strip.ts`).
+- Proof: Comments exist only in a thread, and `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), which also types `threads.source` and `thread_comments.source`. A Reddit Item holds only title, link and the text the owner pastes; article and GitHub Items have no thread. So `source` is always `x` when `KeptComment` runs, and the span is never drawn. The `.cm-head` line stays for the mark "author" on an X comment.
+- Needs a step first: Reddit comments in a library saved before #1438 would lose the name above them. The database check `thread_comments_source_check` still accepts `reddit` (`src/core/schema/thread-tables.ts`), so make sure that no such row is left (`select count(*) from thread_comments where source = 'reddit'`).
+
+### P35-5 Second guard for a comment whose parent is missing
+- Kind: removal
+- What / which older thing it serves: The browser puts a comment without a known parent at the top level. It was added in 72853412 (#899) for answers that left the parent out; the server now always sends a placeholder for it.
+- Places: `web/src/reader/use-comment-pages.ts:18-19` (`parentOf` with `positions.has(node.parentId)`; it becomes `node.parentId`), and `parentOf` in the returned object at `:30`, `:48`; its callers at `:24` and `:85`.
+- Proof: Only `commentsViewOf` builds `nodes`. `visibleNodes` (`src/core/contract/comment-view.ts:144-163`) shows every stored ancestor of a readable comment, and for a parent that is not stored it first adds a `stub` with that id and the reason `not-saved`. A `more` row shows only without a parent or below a shown one. So every `parentId` of an answer is the id of another node of the same answer, and the branch to `null` is taken only when `parentId` is already `null`.
+- Needs a step first: none
+
+### P35-6 `turndown` and `@mixmark-io/domino` as direct dependencies
+- Kind: removal
+- What / which older thing it serves: Both stood in `package.json` because the esbuild build of the Worker resolved two aliases from the project root. That build is gone.
+- Places: `package.json:36` (`@mixmark-io/domino`), `package.json:51` (`turndown`), with their entries in `pnpm-lock.yaml:220` and `:265`; outside the share the sentence at `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds").
+- Proof: No file imports either package, and no configuration names them. 3e2dc7b1 (#1219) deleted the aliases `turndown/lib/turndown.cjs.js` and `@mixmark-io/domino/lib/index.js` when the Cloudflare Vite plugin took over; the doc text before it said "esbuild resolves aliases from the project root, so both packages are direct dependencies". `defuddle`, which does use `turndown`, brings it itself (`pnpm-lock.yaml:6056-6059`), and `turndown` brings `domino` (`:7638-7640`), so both stay installed. `linkedom` is imported directly and stays. Not run: after the removal, build the Worker once and save an article on it, to see that the text arrives as Markdown and not as HTML.
+- Needs a step first: none
+
+### P35-7 devenv task `image:build`
+- Kind: removal
+- What / which older thing it serves: The task built the image for publishing while the gate ran inside Nix.
+- Places: `devenv.nix:175-180`.
+- Proof: No workflow, script or doc runs it. Its one caller was `.github/workflows/gate.yml`, and 44c6f1dd (#1158) replaced `devenv tasks run image:build --show-output` there with `tools/image-build.sh localhost/threadsift:publish` (`gate.yml:293`). The image tag it writes, `localhost/threadsift:publish-$slot`, is read nowhere. `container:build` and `live:image` are used by the smoke and live tasks and stay.
+- Needs a step first: none
+
+### P35-8 Script `build:extension`
+- Kind: removal
+- What / which older thing it serves: The script built both browser versions of the Extension for the gate before the gate packaged the Extension.
+- Places: `package.json:13`.
+- Proof: No workflow, devenv task, tool or doc names it. 75df8746 (#827) replaced its only caller, the devenv task `extension:build` of the gate, with `package:extension`, which builds both versions through the `zip` scripts, and SOURCE_CODE_REVIEW.md gives the filtered `zip` commands. What he loses is only a shortcut for an unpacked build; `pnpm --filter threadsift-extension run build` does the same.
+- Needs a step first: none
+
+### P35-9 Old address in the smoke test that holds back the Item
+- Kind: removal
+- What / which older thing it serves: `loadsTextCodeBeforeAnyItem` holds every answer under `/api/items` until the browser asked for the text code. The Item with its text moved to `/api/v1/items/{id}` in fc8e5564 (#1449), and this pattern kept the address from before.
+- Places: `smoke/reader-flows.ts:10` (`/\/api\/items/u`).
+- Proof: The Reader reads the Item from `/api/v1/items/${id}` (`web/src/store/api.ts:41`), which the pattern does not match. It still matches only `/api/items/{id}/status`, `/opened` and the like, so the test no longer proves what its name says. The pattern should name `/api/v1/items/`. The same commit changed the addresses in `access-flow.ts` and `delete-flow.ts` but not here.
+- Needs a step first: none
+
+### P35-10 Smoke test saves through the old bot address
+- Kind: removal
+- What / which older thing it serves: The shared helper `savedItem` posts to `/api/items`, which only `BOT_ADDRESSES` still answers for the installed bot script.
+- Places: callers in the share: `smoke/live-reads.ts:32`, `smoke/delete-flow.ts:16`, `smoke/reader-flows.ts:30`; the address itself is at `smoke/saved-item.ts:24`.
+- Proof: The app and the API document use `POST /api/v1/items` (`web/src/store/api.ts:90`). `/api/items` is no route of its own; `src/http/app.ts:15-23` maps it. fc8e5564 says that one test per target keeps proving an old address. When `BOT_ADDRESSES` goes, nearly the whole smoke and live run fails at its first save unless this line changes to `/api/v1/items` in the same step.
+- Needs a step first: none for the test line. `BOT_ADDRESSES` itself needs the new bot release on his Bot.
+
+### P35-11 Second parameter of `libraryHeader`
+- Kind: removal
+- What / which older thing it serves: The parameter `session` lets a caller read the session from another address, and no caller does. Its origin is the test of another Instance's tab in c93c3c4e (#1043); whether a caller ever passed it is not established.
+- Places: `smoke/library-header.ts:11` (`session = "/api/session"`), and its uses at `:13` and `:15`.
+- Proof: The one caller is `smoke/saved-item.ts:71`, `libraryHeader(page.request)`, without a second argument.
+- Needs a step first: none
+
+### P35-12 Roadmap sentences about the migrations, the old bot and old Exports
+- Kind: removal
+- What / which older thing it serves: Items 1 and 3 describe the remaining support for earlier databases, Exports and the installed bot script, and the steps that end it.
+- Places: `roadmap.md:7` ("The code holds several migrations and serves no older build ... It rewrites the migration records of every real database"), `roadmap.md:12` (a check that `migrations/meta` holds one snapshot), `roadmap.md:27` (`kindForBot`, `BOT_ADDRESSES`, the four old kinds and the `summary` in the skill).
+- Proof: The text has no reader once the work is done; the roadmap itself says to remove an item when its "Done when" passes (`roadmap.md:97`). The claim "serves no older build" is not true today: `BOT_ADDRESSES` (`src/http/app.ts:15`), `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25`) and P35-1 serve older ones. The other points of item 1 (token count, file passes, index) are current work and stay.
+- Needs a step first: Do the removals that the items name. They need his Instances on the new baseline with a fresh Export, and his Bot on a release that uses `/api/v1` and knows the kind `tidy`.
+
+### P35-13 Pointers to the roadmap of an earlier plan
+- Kind: unsure
+- What / which older thing it serves: Two sentences send the reader to a deleted version of the roadmap in the Git history.
+- Places: `roadmap.md:3` ("The full earlier criteria: `git show 45209431:roadmap.md`"), `roadmap.md:83` ("items 25 to 31 of the earlier roadmap").
+- Proof: No code or check reads them, and the list in `roadmap.md:83` already names each safety check. They are about an earlier plan and not about an earlier build, so only the owner can say if he still uses the longer criteria.
+- Needs a step first: none
+
+## Looked old but stays
+- `cloudflare.config.ts:9,48` `keep_bindings`: keeps variables and secrets that an owner sets in the dashboard, such as `THREADSIFT_PUBLIC_ORIGIN`; `cf deploy` drops them on every deploy without it.
+- `cloudflare.config.ts:7` the modes `production` and `development`: `cf build` and `build:local` pass them; the check refuses a misspelled mode.
+- `playwright.config.ts:12,28,52` target `node`, and the default port 8799: `docs/testing.md:60` uses them for the fast local run.
+- `web/src/reader/use-comment-pages.ts:38` `kind === "comment"`: placeholders and "further replies" rows are not replies to count.
+- `web/src/reader/reader.css:568` and `post-text.css:145` `-webkit-mask-image` and `@supports (field-sizing: content)`: differences between supported browsers, not an older build.
+- `web/src/reader/reader.css:307-313` resets of `.rd-note` and `:437-440` of `.label`: the base rules in `design/system/components.css` also serve places outside the Reader.
+- `web/src/reader/use-item-detail.ts:44-52` comparison of two revisions: the list and the open Item are read at different moments in one build.
+- `web/src/reader/use-note.ts:101-102` `replaced` and `gone`: a Restore or a second tab can replace the library or delete the Item while a Note is open.
+- `web/src/settings/AiModelFields.tsx:126-136` free effort field: Codex sends no `typedEfforts`, so a typed Codex model needs it.
+- `web/src/settings/AiModelFields.tsx:35,58,63` `fallback`, `label ?? id`, `runs = id`: the installed CLIs differ in what they report.
+- `web/src/settings/AiProviderFields.tsx:72` `fallsBack`: a saved "Recommended" meets a CLI that lacks the model today.
+- `web/src/settings/BotUpdateSection.tsx:25-31` state `unreported` and the version lines: a fresh Bot has not reported yet, and this is the normal way to update the bot.
+- `smoke/access-flow.ts:57` "the session cookie of before the sign out": proves that sign out ends a session.
+- `smoke/reader-items.ts:3` `x.com/oldname/...`: the handle in an X link can differ from the author today.
+- `smoke/document-checks.ts:15-16` `/robots.txt` 404 and `/index.html` 307: current decisions of both targets.
+- `patches/drizzle-orm@0.45.4.patch`: a speed change for the installed version; no older form.
+- `pnpm-workspace.yaml:8-15` overrides: each one matches a package version in today's lock file.
+- `oxlint.config.ts:109-120` exceptions: `PasteCard.tsx` and `Tags.tsx` still use the roles, and the Cloudflare preset turns the `vitest` rules on.
+- `SOURCE_CODE_REVIEW.md`: describes today's build for the store review.
+
+## Files
+- `/home/user/ts-src/web/src/reader/reader.css`: read
+- `/home/user/ts-src/web/src/reader/remove-and-refocus.ts`: read
+- `/home/user/ts-src/web/src/reader/scroll-fades.ts`: read
+- `/home/user/ts-src/web/src/reader/tag-hue.ts`: read
+- `/home/user/ts-src/web/src/reader/use-comment-pages.ts`: read
+- `/home/user/ts-src/web/src/reader/use-contents.ts`: read
+- `/home/user/ts-src/web/src/reader/use-failed-picture.ts`: read
+- `/home/user/ts-src/web/src/reader/use-focus-moved.ts`: read
+- `/home/user/ts-src/web/src/reader/use-highlight-panel.ts`: read
+- `/home/user/ts-src/web/src/reader/use-item-detail.ts`: read
+- `/home/user/ts-src/web/src/reader/use-note.ts`: read
+- `/home/user/ts-src/README.md`: read
+- `/home/user/ts-src/SOURCE_CODE_REVIEW.md`: read
+- `/home/user/ts-src/cloudflare.config.ts`: read
+- `/home/user/ts-src/devenv.nix`: read
+- `/home/user/ts-src/devenv.yaml`: read
+- `/home/user/ts-src/drizzle.config.ts`: read
+- `/home/user/ts-src/index.html`: read
+- `/home/user/ts-src/oxlint.config.ts`: read
+- `/home/user/ts-src/package.json`: read
+- `/home/user/ts-src/patches/drizzle-orm@0.45.4.patch`: read
+- `/home/user/ts-src/playwright.config.ts`: read
+- `/home/user/ts-src/pnpm-workspace.yaml`: read
+- `/home/user/ts-src/renovate.json`: read
+- `/home/user/ts-src/roadmap.md`: read
+- `/home/user/ts-src/smoke/access-flow.ts`: read
+- `/home/user/ts-src/smoke/backup-screen.ts`: read
+- `/home/user/ts-src/smoke/delete-flow.ts`: read
+- `/home/user/ts-src/smoke/document-checks.ts`: read
+- `/home/user/ts-src/smoke/library-header.ts`: read
+- `/home/user/ts-src/smoke/live-reads.ts`: read
+- `/home/user/ts-src/web/src/reader/use-placed-popover.ts`: read
+- `/home/user/ts-src/web/src/reader/use-post-text-root.ts`: read
+- `/home/user/ts-src/web/src/reader/use-reveal.ts`: read
+- `/home/user/ts-src/web/src/reader/use-section-in-view.ts`: read
+- `/home/user/ts-src/web/src/reader/use-selection-draft.ts`: read
+- `/home/user/ts-src/web/src/reader/x-quote-lines.ts`: read
+- `/home/user/ts-src/web/src/settings/AccessActions.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiFields.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiForm.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiModelFields.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiNotes.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiOutcome.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiProviderFields.tsx`: read
+- `/home/user/ts-src/web/src/settings/AiSection.tsx`: read
+- `/home/user/ts-src/web/src/settings/BackupSection.tsx`: read
+- `/home/user/ts-src/web/src/settings/BackupState.tsx`: read
+- `/home/user/ts-src/web/src/settings/BotUpdateSection.tsx`: read
+- `/home/user/ts-src/web/src/settings/BudgetEdit.tsx`: read
+- `/home/user/ts-src/smoke/live.spec.ts`: read
+- `/home/user/ts-src/smoke/many-links-flow.ts`: read
+- `/home/user/ts-src/smoke/passkey-flow.ts`: read
+- `/home/user/ts-src/smoke/places-flow.ts`: read
+- `/home/user/ts-src/smoke/reader-flows.ts`: read
+- `/home/user/ts-src/smoke/reader-items.ts`: read

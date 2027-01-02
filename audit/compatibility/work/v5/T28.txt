@@ -1,0 +1,38 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# Theme 28 Extension and store tools: round 4
+
+Checked against the code at d87f10a4 by reading, searching and the history. Nothing was run for this theme, and no Extension was built.
+
+## Covered
+- H03-10 -> T28-1
+- H04-15 -> T28-1 (WXT's development mode is answered there: no script starts it)
+- H07-12 -> T28-1 (its doubt is settled there: the host part can go too, when the package check expects the longer text; that was run in Chrome)
+- H08-10 -> T28-1 (the same doubt; the words on optional permissions in `extension/store-listing.md:3` are in the change of round 2)
+- P08-7 -> T28-1 (it misses that `tools/extension-chrome-save.ts:92` must change, which the entry has)
+- Q11-12 -> T28-1 (`grantedCopy` in the check tool stays, as the entry says)
+- U3-6 -> T28-1
+- P08-12 -> T28-3
+- U3-8 -> T28-2
+- H08-11 -> T28-9 (it calls the key "my choice"; round 1 settled why it is a dead fallback)
+- H11-21 -> T28-9 (the same)
+- Q11-15 -> T28-9 (its claim that the token replaced an earlier key is wrong: both came in 51089814)
+- U6-36 -> T28-9 (the same wrong claim)
+
+Not covered, handled below: U1-5 (R4-T28-1).
+
+## Changes to known entries
+None.
+
+## New entries
+### R4-T28-1 A Digest of your own for a link in a batch
+- Verdict: stays
+- Merged from: U1-5
+- What it is, and which older thing it serves: each link sent to `POST /api/v1/items/batch` may bring its own `digest`. The finder took it for a leftover of the first bot, which sent typed threads and Digests with its bookmarks. It is a documented feature of the API for agents.
+- Places, all stay: `src/core/contract/batch-wire.ts:10` (`BatchLinkSchema.digest`), `src/features/paste/core/batch-paste.ts:73,197,207`, `src/features/paste/core/item-queue.ts:27` (`Paste.digest`, which the save of one link needs too), `src/features/paste/http/batch-routes.ts:32-33` (`BATCH_DIGEST_SCOPE`) with the `requireScopes` call, and the cases in `test/batch.test.ts` and `test/token-scopes.test.ts`
+- Proof: the description of the route offers it today: "each with its `url` and optionally your own `digest`" (`batch-routes.ts`, `batchRoute`). An agent with the scopes for it can send 100 links with Digests that it wrote, and the Instance stores each one. `test/batch.test.ts` ("saves each new link of a long batch once, with its own Digest") shows that. The field came with the route itself in ac93e6a2 (#234, 2026-11-11), whose message describes the entries as `{url, digest?}` for any caller and names no bot. The change of the bot to post ids only (c4239e49, #355, 2026-11-13) says nothing about ending the field.
+- What you tried to save it: tried to remove it instead. It is true that the web app, the bot and the example in `skills/threadsift-api/SKILL.md:52` send `url` alone. But agents that call the API are users of today, and nothing marks the field as old. Without it, an agent's own Digests would need one call for each link. Dropping it would take away a feature, not support for an older build.
+- Must keep working, and how to check it: `test/batch.test.ts` and `test/token-scopes.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

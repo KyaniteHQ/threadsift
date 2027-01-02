@@ -1,0 +1,186 @@
+### Y22-1 Tidy upgrade
+- Kind: removal
+- Fold the schema into the new baseline. Drop the Restore gate, Export invalidation, change-log purge, job closure, jobs rebuild and sequence transfer, and catalog_version drop.
+- Places: migrations/0006_tidy.sql:1–38,40–78,80
+- Proof: Only a pre-Tidy database has the old jobs CHECK and catalog table or runs to retire. Keep the final jobs constraints, indexes and change triggers and the Tidy tables and index in the baseline. The runner at src/targets/node/index.ts:17 still installs the database.
+- Needs a step first: With owner approval, finish or cancel Restores including undo, settle Exports and copies, stop writes, back up and convert each database and its migration records once, preserving sequence high water marks. Verify a fresh Export restores before discarding old backups (roadmap.md:7–14).
+
+### Y22-2 Container path rewrite
+- Kind: removal
+- Remove the outer Hono router’s servedPath override and import with the three bot aliases.
+- Places: src/targets/node/index.ts:7,22
+- Proof: src/http/app.ts:15–22 only changes /api/items, /api/items/batch and /api/topics to their v1 equivalents after Hono’s own path parsing. Normal decoding still works with the default getter.
+- Needs a step first: Move the script to v1 and update the installed bot before cutting over, or its checks, search, saves, topics and bookmark batches will fail.
+
+### Y22-3 Bookmark tests depend on two aliases
+- Kind: removal
+- Retarget the test helper’s item lookup and the script’s batch request. Keep all three scenarios.
+- Places: test/bot-bookmark-sync.test.ts:27–31,37–43,47–64
+- Proof: idOf and removeItem use the old GET via test/bot-bookmark-sync-harness.ts:28–32, and bookmarkPages and direct bookmarks-send use bot/scripts/threadsift.sh:37. The marker calls are separate and current.
+- Needs a step first: Coordinate with Y22-2.
+
+### Y22-4 AI settings response revision
+- Kind: removal
+- Drop revision from the owner GET and successful PUT view only.
+- Places: src/core/contract/ai-settings-contract.ts:111,118
+- Proof: src/features/ai/core/ai-settings.ts:39 emits the server’s revision. web/src/data/ai-api.ts:25 parses the view but the settings form and language picker never read that counter and neither input schema sends it back (src/core/contract/ai-settings-contract.ts:21,116). Keep the internal concurrency guard at src/features/ai/core/ai-settings.ts:84.
+- Needs a step first: Update the shared schema and reload old tabs that require the field.
+
+### Y22-5 Generic JSON cell fallback
+- Kind: removal
+- Remove the SQLiteTextJson case and its isJson helper.
+- Places: src/features/backup/core/restore-cells.ts:5–13,44–45,55–59
+- Proof: The registry passes declared validators first (src/features/backup/core/restore-registry.ts:92–97). All exported JSON columns have one, covering repo topics, Digest key points and supplied tags, key points and kept comments (src/features/backup/core/restore-cell-schemas.ts:49 and src/features/backup/core/restore-digest-cells.ts:27,35–37). The other JSON column, X verification judged, is outside src/features/backup/core/backup-tables.ts:27–170. Invalid JSON still fails the specific validators.
+- Needs a step first: none
+
+### Y22-6 Restore uniqueness error by column
+- Kind: unsure
+- The restores-dot alternative may be redundant. Keep the expression-index error.
+- Places: src/features/backup/core/restore-upload.ts:14,47
+- Proof: The only open-run uniqueness rule indexes constant 1 (src/core/schema/restore-tables.ts:64–66), and restoreCreated uses an automatic id. A second uploading run can hit that index because uploading is outside the library hold. SQLite normally names the index here. Confirm the actual D1 wrapper message on that conflict before dropping the column pattern.
+- Needs a step first: Verify both targets still map duplicate uploads to restore-open.
+
+### Y22-7 Echoed Restore ids
+- Kind: removal
+- Remove the id-only bodies and corresponding JSON declarations for Start, asynchronous Cancel and Resume. Keep 202 and the create response.
+- Places: src/features/backup/http/restore-routes.ts:119,141,164,228,254,274
+- Proof: Each echoes its required path parameter. web/src/settings/restore-api.ts:63–85 checks success or handles refusals without reading any success body on these owner-only operations. Creation supplies the new id and part size, and GET supplies progress.
+- Needs a step first: none
+
+### Y22-8 Overbroad Restore error declarations
+- Kind: removal
+- Remove unrelated Restore codes from the two 400 declarations. Preserve the uncoded malformed-parameter response.
+- Places: src/features/backup/http/restore-routes.ts:120–122,167,235–238,281–282
+- Proof: After parameter validation, Start returns PARTS_MISSING or TOO_MANY_ENTRIES and Resume only PARTS_GONE. All three include a code (src/features/backup/http/restore-route-text.ts:74–91). The generic schema permits no code or any Restore code (src/core/contract/restore-contract.ts:149–152). Keep ordinary malformed request rejection and the separate uncoded length and count errors.
+- Needs a step first: none
+
+### Y22-9 Historical manifest example
+- Kind: removal
+- Replace the specific format 3 and 0001_daily_copy.sql example and “release before this one” wording with a synthetic mismatch. Keep the refusal test.
+- Places: test/restore-check-variants.ts:120–128
+- Proof: src/features/backup/core/restore-check.ts:50–59 rejects any mismatched migration before parsing the format. No particular historical file is required. Use an incompatible format too to preserve the check order assertion.
+- Needs a step first: none
+
+### Y22-10 Restore fixture defaults
+- Kind: removal
+- Remove the invented empty first row, empty files array and zero byte in the three mutations. Assert fixture presence instead.
+- Places: test/restore-check-variants.ts:28,102,116,135
+- Proof: test/restore-check.test.ts:22–26,57 starts each variant from a valid populated export. test/export-restore-fixtures.ts:17,67,95–97 supplies actual topics and nonempty note text. The items layout exists even for an empty export. Missing inputs would mean the fixture broke before the intended mutation.
+- Needs a step first: none
+
+### Y22-11 Reader retry with no target
+- Kind: removal
+- Remove the silent null-target path by giving the button a concrete target.
+- Places: web/src/reader/ReaderNote.tsx:47–50,59,155–160
+- Proof: HeadNote always passes fetchRetry and constructs a paste target. The only other Note caller, web/src/reader/ReaderColumn.tsx:124–128, enables the button only with non-null retry. web/src/paste/use-paste.ts:36–45 returns null only for null retry. A click uses the same render’s item.
+- Needs a step first: none
+
+### Y22-12 Highlight comparison with missing span
+- Kind: removal
+- Drop the missing-element fallback in other?.id when comparing spans.
+- Places: web/src/reader/highlight-target.ts:32–36,49–64
+- Proof: Equal lengths are checked first. Both arrays are dense, built from singletons and push, with previous indexes coming from the same builder or NO_INDEX (web/src/reader/highlights-context.ts:68–70). Keep the missing-key check for a new target.
+- Needs a step first: none
+
+### Y22-13 Empty library identity
+- Kind: removal
+- Replace the synthetic empty string in tryBegun with the existing required identity read.
+- Places: src/core/waiting-links/waiting-rows.ts:66
+- Proof: migrations/0000_library.sql:1616 seeds the row and src/core/library-hold/library-identity.ts:54–55 changes it in place. libraryName at line 37 rejects an uninitialized database. Preserve failure on missing identity and the sweep’s deliberate null, which has different semantics.
+- Needs a step first: Verify each converted database retains its identity row.
+
+### Y22-14 Unused waiting claim results
+- Kind: removal
+- Stop returning state, lastTriedAt, nextTryAt and claim from the due update. Keep their stored values.
+- Places: src/core/waiting-links/waiting-rows.ts:226–233
+- Proof: The map consumes normalizedUrl and dayStartedAt. The sole caller at src/features/paste/core/waiting-sweep.ts:12–29 reads only normalizedUrl, typedUrl and addedByToken. The claim is already a local value.
+- Needs a step first: none
+
+### Y22-15 Empty Digest predicate
+- Kind: removal
+- Remove the constant-false alternative after and in openingOwedDigests.
+- Places: src/core/digest-state/digest-sweep.ts:30–37
+- Proof: Drizzle’s empty conjunction case requires no defined conditions. Even the sweep’s zero retried value is a SQL expression and the provider template is always present. Keep both query scopes and the restore guard, including for Grok settings saves (src/features/ai/core/grok-bot-settings.ts:140).
+- Needs a step first: none
+
+### Y22-16 Missing patch baseline in check
+- Kind: removal
+- Remove only the second undefined check after patchBaseline in check.
+- Places: tools/release.ts:44–58,164–176
+- Proof: Patch zero already returned at line 164. On nonzero patches the helper returns a tag or throws. The guard at line 117 remains reachable for a normal minor release.
+- Needs a step first: none
+
+### Y22-17 Missing positional after count check
+- Kind: removal
+- The command === undefined alternative is dead after the length test.
+- Places: tools/release.ts:199–206
+- Proof: tools/release-versions.ts:22–27 uses Node parseArgs with string positionals. A single positional supplies a string, including when empty. Keep the count check and tag validation.
+- Needs a step first: none
+
+### Y22-18 Future patch compatibility rule
+- Kind: removal, my choice
+- The release planner and check compare migrations against the newest stable patch line to keep future patch updates schema-compatible.
+- Places: tools/release.ts:44–67,116–122,130,164–176
+- Proof: This protects the promise that following a moving minor image tag never brings a migration (docs/architecture/ci-releases-and-rollback.md:146). Removing the migration comparison loses that guarantee and can invalidate earlier Exports on a patch. Version ordering and ordinary publishing are independent.
+- Needs a step first: Decide whether to retire that promise and update release guidance if so.
+
+### Y22-19 Inactive paste card callbacks
+- Kind: removal
+- The retry callback’s null case and the open callback’s non-item case have no callers. Bind the callbacks where the card state is narrowed.
+- Places: web/src/paste/use-card-actions.ts:15–20,31–34
+- Proof: web/src/paste/PasteBox.tsx:110–120 mounts the card only with a shown value and a face. web/src/paste/PasteCard.tsx:66–72 exposes Open only for open and open-retry, produced only by savedFace in web/src/paste/paste-card.ts. web/src/paste/shown-face.ts:7–17 can remove Open but never adds it. Keep all three retry kinds.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/schema/threadsift-bot-tables.ts:12–24 supports normal automatic updates, token-bound reports and separate skill installation, including a failed update (src/features/ai/core/bot-install.ts:24–52,88–108).
+- src/features/item/core/digest-reads.ts:27 returns source on the current agent API (src/features/item/http/item-detail-route.ts:22), even though the Reader displays only title and reason.
+- web/src/base/reset-messages.ts:15–38 covers reloads and a container whose log recovery setting changes while a tab is open (src/targets/node/ports.ts:67).
+- src/core/contract/ai-settings-contract.ts:43–65,128 handles differing current Claude and Codex catalogs and verification output.
+- src/features/paste/core/open-link.ts:84–90,140–150 handles status answers without a URL for FIRST_ANSWER, short links and a real second Reddit redirect.
+- test/export-cleanup.test.ts:88 and test/restore-temporary-parts.test.ts:13 exercise interrupted removal and concurrent writes with current key formats.
+- design/system/styles/fallback-faces.css:1–228 supplies local metrics while current web fonts load, including the Geist stacks in design/system/tokens.css:107–109.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/grok-bot-network.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-rows.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/clock.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/ServiceLines.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-card-actions.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderNote.tsx
+- read ~/.cache/threadsift-compat/src/test/extension-instance-origin.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-temporary-parts.test.ts
+- read ~/.cache/threadsift-compat/src/test/route-history.ts
+- read ~/.cache/threadsift-compat/src/test/reading-targets.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/ai-settings-contract.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/reset-messages.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/highlight-target.ts
+- read ~/.cache/threadsift-compat/src/tools/release.ts
+- read ~/.cache/threadsift-compat/src/design/system/styles/fallback-faces.css
+- read ~/.cache/threadsift-compat/src/web/src/look/look-row.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/own-origin.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/XForms.tsx
+- read ~/.cache/threadsift-compat/src/web/src/access/door.css
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-upload.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/http/restore-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/copy-bucket.ts
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupToken.tsx
+- read ~/.cache/threadsift-compat/src/test/export-cleanup.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-oembed/reply-short.json
+- read ~/.cache/threadsift-compat/src/src/core/schema/threadsift-bot-tables.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/index.ts
+- read ~/.cache/threadsift-compat/src/migrations/0006_tidy.sql
+- read ~/.cache/threadsift-compat/src/test/restore-check-variants.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/guard-tables.ts
+- read ~/.cache/threadsift-compat/src/test/declared-answers.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cells.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/network-transport.ts
+- read ~/.cache/threadsift-compat/src/test/bot-bookmark-sync.test.ts
+- read ~/.cache/threadsift-compat/src/tools/image-digest.sh
+- read ~/.cache/threadsift-compat/src/web/src/library/WithBreaks.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-settings-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-sweep.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/PasskeyRemoval.tsx
+- read ~/.cache/threadsift-compat/src/src/features/item/core/digest-reads.ts
+- read ~/.cache/threadsift-compat/src/extension/tsconfig.json
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/open-link.ts
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupAddress.tsx

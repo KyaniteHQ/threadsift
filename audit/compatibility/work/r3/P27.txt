@@ -1,0 +1,181 @@
+# P27 — what exists only for backward compatibility
+
+Repository main at d87f10a4. Findings rest on reading the code and the history; no tests were run.
+
+### P27-1 A Digest "ahead of its Item"
+- Kind: removal
+- What: reads, writes and search handle a stored Digest whose generation is higher than that of its Item. It serves rows restored from Exports made before b18827cf (20 Dec, #1092), which could read the Item before a refresh and its Digest after it.
+- Places: in the share `src/features/item/core/publish-sequence.ts:7,77` (`aheadDigestDeletes`), `src/features/item/core/similar-items.ts:25,38` (`hasCurrentDigest`, becomes "has a Digest"), `test/served-reads.test.ts:16-20,34-36,70-147` (two tests and their helpers). Centre of the chain: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule` "current"/"stored", `hasCurrentDigest`, `hasAheadDigest`, `aheadDigestDeletes`). Also `src/features/thread/core/thread-generation.ts`, `thread-store.ts:21-45`, `thread-read.ts`, `src/features/item/core/item-selection.ts:58-70`, `digest-reads.ts:18,32,66`, `search.ts:131,152`, `search-rebuilt.ts:88,125,129,170`, other callers of those names, `docs/architecture/module-rules.md:45`, `test/digest-state.test.ts:139-162`.
+- Proof: 654bde46 (#1039) names the old Export as the only origin. Today a Digest is published with the Item's own generation under the guard `generationCurrent` (`digest-publish.ts:83,120`, `digest-input.ts:54-57`), and an Item's generation only rises (`item-withdrawal.ts:60,71`, `content-withdraw.ts:194`, `publish-sequence.ts:80`). Today's Export logs every change to both tables, rewrites changed rows and commits only when nothing changed during its last slice (`src/features/backup/core/export-checkpoint.ts` `sliceHolds`, `export-changes.ts` `quiet`), and Restore takes the newest row. So empty storage plus today's builds never produces such a pair. Limit: a Digest OLDER than the refreshed text is normal today, and comment reads still need the published generation; only the "ahead" side and the current/stored split go. A hand-made zip could still hold such a pair; refusing it in Restore would be a new check.
+- Needs a step first: in every Instance, look for Digests with a generation above their Item's generation, and delete or remake those Digests. Then make a fresh Export, because one from before 20 Dec can bring them back.
+
+### P27-2 Migrations 0001 and 0007
+- Kind: removal
+- What: the two migrations of this share in the chain 0000-0008. They bring a database of an older build to today's schema; 0007 also rewrites the old token scope `digest` to `change` and ends open Exports.
+- Places: `migrations/0001_daily_copy.sql`, `migrations/0007_agent_change.sql`. The runner stays (`src/targets/node/database.ts:49-73`).
+- Proof: one baseline generated from `src/core/schema/` gives an empty database the same tables. The data statements of 0007 touch only rows that older builds wrote.
+- Needs a step first: update every Instance to the newest migration, make fresh Exports, and make each database's migration record name the new baseline in place of the nine old ones.
+
+### P27-3 Tests and fixtures for converting an older library
+- Kind: removal
+- What: tests that start from the schema before a migration and check the converted rows.
+- Places: `test/change-scope-migration.test.ts` (whole file), `test/migration-fixtures.ts` (whole file: `olderLibrary`, `converted`, `everything`, `reading`, `UNFINISHED_RESTORE`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`). Outside the share, the highlight-note, one-digest and tidy migration tests are the other users.
+- Proof: only migration tests import the fixtures, and each needs a migration that P27-2's baseline removes.
+- Needs a step first: same as P27-2.
+
+### P27-4 Migration dry run
+- Kind: removal, my choice
+- What: a hand-run tool that applies newer migrations to a copy of an older database and compares the rows, or checks a rollback to an older schema.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts` (with `--seed`/`seeded`, `--rollback`/`rolledBack`/`sequencesOf`), `docs/architecture/ci-releases-and-rollback.md:71-80,192`.
+- Proof: nothing of the running app imports it, and after one baseline there is no older schema to compare. He loses the rehearsal for the first migration after the baseline. The rollback half only serves returning to an older build and can go alone.
+- Needs a step first: none, if P27-2 is done.
+
+### P27-5 Generic import cursor
+- Kind: unsure
+- What: an agent can store a named position with `POST /api/v1/items/batch` and read it back. It was built for the X bookmark sync (ac93e6a2), whose position moved to its own table `bookmark_window` in b18827cf.
+- Places: `src/core/schema/import-tables.ts:7-11` (table `imports`), `GET /api/imports/{name}` (`import-route.ts`), `import-cursor.ts`, field `import` in `batch-wire.ts:17,33` and `batch-routes.ts:41,62,92`, `ImportNameSchema`, `IMPORT_CURSOR_MAX`, the backup table `imports`, `test/served-reads.test.ts:28`.
+- Proof: the web app, the Extension, the bot script and `skills/threadsift-api/SKILL.md` do not send or read it. The field is still described in the served API document, so a private script could use it; that is why this is unsure. It is a leftover, not a conversion of old data.
+- Needs a step first: he confirms that no script or agent of his sends `import` or reads `/api/imports/<name>`. His stored cursors are lost.
+
+### P27-6 "Removed" and "from a bot" in two comment texts
+- Kind: removal
+- What: two texts give four reasons for a dropped comment. "Removed" and "from a bot" were the filter's rules for Reddit comments, which the app no longer reads.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`), `web/src/reader/reader-text.ts:97` (`ALL_REMOVED`). No other tracked file quotes the words.
+- Proof: 1a54df54 (#1438) took the `[removed]`/`[deleted]` and AutoModerator rules out of `comment-filter.ts`; `isPlainCodeDrop` now drops only an empty body or a short agreement. Only these words go, the texts stay.
+- Needs a step first: none for libraries on migration 0002 or later, which deletes the Reddit comments.
+
+### P27-7 Source check in the lookup of withdrawn replies' Highlights
+- Kind: removal
+- What: `markedXReplies` joins `items` only to ask for source `x`. This separates X reply Highlights from those on comments of older Reddit threads.
+- Places: `src/features/item/core/withdrawal-read.ts:217-223` (`markedXReplies`).
+- Proof: threads are X only (`THREAD_SOURCES = ["x"]`), so today's build makes a comment Highlight only on an X Item.
+- Needs a step first: migration 0002 (`migrations/0002_one_digest.sql:149`) kept Reddit comment Highlights as `gone` rows that still name their comment. Delete those rows or clear their comment id in each Instance, then make a fresh Export.
+
+### P27-8 `source` on stored threads
+- Kind: removal, my choice
+- What: threads and comments carry a source that can now only be `x`, and the lookups of X replies filter on it. The value `reddit` in the check served Reddit threads.
+- Places: in the share the callers `src/features/item/core/withdrawal-read.ts:119,202` (`xRepliesOf`). Outside: `thread-removal.ts:36-42`, `x-check-ids.ts:12`, `x-check-locate.ts:86,109`, `thread-tables.ts:23,33,41,63` (column, `in ('reddit','x')`, composite foreign key).
+- Proof: no writer of today's build stores another value, and 0002 deleted the Reddit threads. The `reddit` value is pure leftover. Dropping the whole column is a choice: he loses the room for a second thread source.
+- Needs a step first: part of the new baseline (see P27-2), with threads rebuilt without the column.
+
+### P27-9 Ignore rules for the deleted design prototype
+- Kind: removal
+- What: rules for the folder `design/prototype`, whose tracked files d320395e (#1160) deleted. They keep a leftover local copy with saved data out of git, the image and the dev server.
+- Places: `.gitignore:1-2`, `.dockerignore:3`; outside the share `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88`, `docs/architecture/development-environment.md:65`.
+- Proof: no tracked file is in the folder and nothing of today's tree creates it.
+- Needs a step first: delete or move `design/prototype` on each of his computers. Until then these rules protect private data; remove them only afterwards.
+
+### P27-10 Ignore rules for `.wrangler`
+- Kind: unsure
+- What: the local state folder of the `wrangler` command, which the repository replaced with `cf` in 13e91943.
+- Places: `.gitignore:21`, `.dockerignore:20`.
+- Proof: nothing else tracked names the folder and local state now lives in `.cloudflare`. Not proven: the installed `cf` package still contains the path `.wrangler/` in three of its bundles, and I did not run it to see whether it writes there.
+- Needs a step first: run the `cf` commands of the repository once and see that no `.wrangler` appears; delete old `.wrangler` folders, which can hold local database state.
+
+### P27-11 Ignore rules for the Impeccable hook files
+- Kind: unsure
+- What: cache files of an agent hook that d320395e took out of the repository.
+- Places: `.gitignore:11-12` (`.impeccable/hook.cache.json`, `.impeccable/hook.pending.json`).
+- Proof: no Impeccable hook is set up in the tracked agent settings any more. The plugin is still enabled in `.claude/settings.json:22` and `.impeccable/config.json` still says `"hook": {"enabled": true}`, so the plugin itself may write these files.
+- Needs a step first: check whether the installed plugin still writes them.
+
+## Looked old but stays
+- `src/targets/node/database.ts:49-73`, `CREATE TABLE IF NOT EXISTS d1_migrations`: the runner that also applies a single baseline to empty storage.
+- `test/instance-database.ts:192` `latestMigration`: the Restore worker fixtures use it for today's format.
+- `test/d1-migrations.test.ts`: tests the runner; only file names change with the baseline.
+- `.gitattributes`: one migration snapshot remains after the baseline.
+- `.git-blame-ignore-revs`: its commit is in the history.
+- The cause `older` and its text in `web/src/reader/reader-text.ts`: a Digest made from earlier text is normal after a refresh.
+- `commentsRead === undefined` in the Reader: a supplied Digest has no such count (`digest-publish.ts:112`).
+- Reddit names in section titles, handles and community: a Reddit link still gives title, author and community, and pasted Reddit text is allowed.
+- `gave-up` and `rate-limited`, and the X notes `bot-failed`, `bot-timed-out`, `x-unconfirmed`: today's code writes them.
+- `withoutImageAttempts` and `stableText`: image keys hold job and attempt numbers today.
+- `itemAliases.address` (`src/core/schema/alias-tables.ts`): read in `link-naming.ts:123`.
+- Table `bookmark_window` in `src/core/schema/import-tables.ts`: the bookmark sync's current position.
+- The missing number 1 in `src/core/schema/guard-tables.ts`: 1 means that the guard passes.
+- `HOLDS_CONTENT` and its `held` answer: used by today's fetch (`fetch-content.ts:26`).
+- The remaining `.impeccable`, `.amp`, `.wxt` and `.output` ignore rules: tools still in use write there.
+
+## Files
+- /home/user/ts-src/src/features/item/core/publish-sequence.ts — read
+- /home/user/ts-src/src/core/kernel/read-again.ts — read
+- /home/user/ts-src/src/core/contract/read-outcome.ts — read
+- /home/user/ts-src/smoke/reader-flows.ts — read
+- /home/user/ts-src/smoke/reader-items.ts — read
+- /home/user/ts-src/web/src/reader/reader-sections.ts — read
+- /home/user/ts-src/test/reader-steps.test.ts — read
+- /home/user/ts-src/test/reader-text.test.ts — read
+- /home/user/ts-src/src/core/contract/reader-text.ts — read
+- /home/user/ts-src/web/src/reader/reader-text.ts — read
+- /home/user/ts-src/web/src/reader/reader-title.ts — read
+- /home/user/ts-src/test/reading-fixtures.ts — read
+- /home/user/ts-src/web/src/store/reading-order.ts — read
+- /home/user/ts-src/test/reading-targets.ts — read
+- /home/user/ts-src/web/src/reader/remove-and-refocus.ts — read
+- /home/user/ts-src/src/features/item/core/replaced-content.ts — read
+- /home/user/ts-src/src/features/item/core/repositories.ts — read
+- /home/user/ts-src/src/core/contract/revised-item.ts — read
+- /home/user/ts-src/src/features/item/core/revision-raised.ts — read
+- /home/user/ts-src/smoke/saved-item.ts — read
+- /home/user/ts-src/web/src/reader/scroll-fades.ts — read
+- /home/user/ts-src/test/served-reads.test.ts — read
+- /home/user/ts-src/test/served-reads.ts — read
+- /home/user/ts-src/web/src/settings/settings-reads.ts — read
+- /home/user/ts-src/src/features/item/core/settle.ts — read
+- /home/user/ts-src/src/features/item/core/shown-text.ts — read
+- /home/user/ts-src/src/features/item/core/similar-items.ts — read
+- /home/user/ts-src/src/features/source/core/source-reader.ts — read
+- /home/user/ts-src/src/features/item/core/supplied-publish.ts — read
+- /home/user/ts-src/src/features/item/core/text-compared.ts — read
+- /home/user/ts-src/src/targets/node/unread-body.ts — read
+- /home/user/ts-src/web/src/reader/use-contents.ts — read
+- /home/user/ts-src/web/src/reader/use-focus-moved.ts — read
+- /home/user/ts-src/web/src/reader/use-item-detail.ts — read
+- /home/user/ts-src/web/src/store/use-open-item.ts — read
+- /home/user/ts-src/web/src/reader/use-placed-popover.ts — read
+- /home/user/ts-src/web/src/reader/use-post-text-root.ts — read
+- /home/user/ts-src/web/src/base/use-read.ts — read
+- /home/user/ts-src/web/src/frame/use-reader-controls.ts — read
+- /home/user/ts-src/web/src/reader/use-reveal.ts — read
+- /home/user/ts-src/web/src/reader/use-section-in-view.ts — read
+- /home/user/ts-src/web/src/reader/use-selection-draft.ts — read
+- /home/user/ts-src/src/features/item/http/with-counts.ts — read
+- /home/user/ts-src/src/features/item/core/withdrawal-read.ts — read
+- /home/user/ts-src/migrations/0001_daily_copy.sql — read
+- /home/user/ts-src/migrations/0007_agent_change.sql — read
+- /home/user/ts-src/src/core/schema/alias-tables.ts — read
+- /home/user/ts-src/src/core/schema/catalog-tables.ts — read
+- /home/user/ts-src/test/change-scope-migration.test.ts — read
+- /home/user/ts-src/src/core/schema/change-trigger.ts — read
+- /home/user/ts-src/test/d1-migrations.test.ts — read
+- /home/user/ts-src/test/database-calls.test.ts — read
+- /home/user/ts-src/test/database-calls.ts — read
+- /home/user/ts-src/test/database-connection.ts — read
+- /home/user/ts-src/web/src/data/database-context.ts — read
+- /home/user/ts-src/src/core/kernel/database.ts — read
+- /home/user/ts-src/src/targets/node/database.ts — read
+- /home/user/ts-src/src/core/schema/guard-tables.ts — read
+- /home/user/ts-src/src/core/schema/import-tables.ts — read
+- /home/user/ts-src/test/instance-database.ts — read
+- /home/user/ts-src/tools/checks/migration-compare.ts — read
+- /home/user/ts-src/tools/checks/migration-dry-run.ts — read
+- /home/user/ts-src/test/migration-fixtures.ts — read
+- /home/user/ts-src/test/node-database-busy.test.ts — read
+- /home/user/ts-src/test/node-database-crash.test.ts — read
+- /home/user/ts-src/tools/checks/writes/revision-findings.ts — read
+- /home/user/ts-src/src/core/schema/schema-checks.ts — read
+- /home/user/ts-src/src/core/schema/schema.ts — read
+- /home/user/ts-src/src/core/kernel/sql-expressions.ts — read
+- /home/user/ts-src/.dev.vars.example — read
+- /home/user/ts-src/.dockerignore — read
+- /home/user/ts-src/.envrc — read
+- /home/user/ts-src/.git-blame-ignore-revs — read
+- /home/user/ts-src/.gitattributes — read
+- /home/user/ts-src/.gitignore — read
+- /home/user/ts-src/.mcp.json — read
+- /home/user/ts-src/.node-version — read
+- /home/user/ts-src/.oxfmtrc.json — read
+- /home/user/ts-src/tools/answer-json.ts — read
+- /home/user/ts-src/tools/checks/lint/bound-encryption.ts — read
+- /home/user/ts-src/tools/case-folding/build.ts — read
+- /home/user/ts-src/tools/social-preview/build.ts — read

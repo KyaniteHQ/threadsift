@@ -1,0 +1,37 @@
+## Kept
+### R6-T05-4 Command selection left from testing the removed Worker deploy tool
+- Class: A (the Node deploy-worker.ts test harness)
+- Verdict: delete now
+- Merged from: U2-160
+- What it is, and which older thing it serves: The fixture accepts an executable and arguments to switch between the owner's Node deploy tool with a secrets file and the live demo's Bash script. Only the Bash script survives.
+- Places:
+  - `test/live-deploy.test.ts:48–49` (`deployed`): delete the command and args parameters. Keep folder and options.
+  - `test/live-deploy.test.ts:67` (`spawnSync`): pass `"bash", [join(REPOSITORY, "tools", "live-deploy.sh")]` directly. Preserve the third argument.
+  - `test/live-deploy.test.ts:118` (`live`): change `Parameters<typeof deployed>[3]` to `Parameters<typeof deployed>[1]`.
+  - `test/live-deploy.test.ts:121` (`live`): call `deployed(folder.path, options)`.
+- Proof: 8f0dcbec (#1154) introduced the choice for two tools. In the parent of b51bfc0e, `test/deploy-worker.test.ts:150–152,167–169,185–187,204–206` passed process.execPath and deploy-worker.ts, while line 235 passed Bash. b51bfc0e (#1221) deleted the Node tool and all four Node calls. The private helper's only remaining caller is `test/live-deploy.test.ts:121`.
+- What you tried to save it: Failure cases before and after publication vary the fake programs and environment at `test/live-deploy.test.ts:63–82`. They all run the same Bash command.
+- Must keep working, and how to check it: Keep the disposable folder, fake pnpm, curl and sleep, and all deployment assertions. Check the options index with typecheck and run `test/live-deploy.test.ts`. The earlier audit reported typecheck passing with workspace dependency verification off and all nine tests passing with isolated Vitest config and child TMPDIR set to the fixture folder. This judgment used source and history alone.
+- Step first: none
+- Goes before or with: independent of T05-9 and T05-10
+- Rough lines that go: 2 parameters
+
+## Changes kept
+### CHANGE T05-9
+- From: V28-17
+- Add places: `test/live-deploy.test.ts:143` (pre-publication failure case) rename to “fails when the deploy itself fails before the new Worker is live”. Drop `restored` from the destructuring at `test/live-deploy.test.ts:144` with the assertion at `test/live-deploy.test.ts:149`. Keep the failed status, attempted publication and missing target checks at `test/live-deploy.test.ts:146–148`.
+- Correct: When T05-9 removes the observation of `deployments create` at `test/live-deploy.test.ts:88` and its return field at `test/live-deploy.test.ts:90`, the title can no longer claim to verify that nothing was restored. The fake exits before writing a target at `test/live-deploy.test.ts:36–39`, which still exercises rejection at `tools/live-deploy.sh:57–59`.
+- In `test/live-deploy.test.ts:135–141` retain the failed session check. Replace `HEALTHY_AFTER_ROLLBACK` at `test/live-deploy.test.ts:45` with a curl stub that always prints 500 and pass it at `test/live-deploy.test.ts:136`. Rename the case, keep exit status 1 and check the session failure message from `tools/live-deploy.sh:63` in place of the restoration assertions. The default at `test/live-deploy.test.ts:52` prints 200 via `test/live-deploy.test.ts:44`, which would exit successfully at `tools/live-deploy.sh:62`.
+
+## Tidying only
+
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+CHANGE T05-9 (V28-17), R6-T05-1 (U1-18, stays), R6-T05-2 (U2-102, stays), R6-T05-3 (U2-114, stays), R6-T05-4 (U2-160), R6-T05-5 (V23-6, stays), R6-T05-6 (V42-17, stays).
+

@@ -1,0 +1,29 @@
+## Kept
+None. The file has no new entries.
+
+## Changes kept
+### CHANGE R4-T24-1
+- From: Y47-3 (found while checking its remark on `InputFact`)
+- Add places (only together with the entry's deletion of `VERIFICATION_INPUT`, never before it):
+  - `src/core/jobs/job-spec.ts:26` (`InputFact.supplied`): becomes required, `readonly supplied: InputColumn;`
+  - `src/core/jobs/job-engine.ts:27` (`inputCase`, parameter `pick`): returns `InputColumn`, without `| undefined`
+  - `src/core/jobs/job-engine.ts:30-32` (`inputCase`, `column`): delete the constant; ``return input === undefined ? [] : [sql`when ${kind} then ${inputValue(pick(input))}`];``
+- Proof: only two job kinds declare an `input`: `src/features/digest/core/digest-job.ts:32` (`DIGEST_INPUT`) and `src/features/x/core/x-verify-job.ts:75` (`VERIFICATION_INPUT`, `src/core/x-verifications/x-verification-read.ts:20-23`). Only the second has no `supplied`. `DIGEST_INPUT` (`src/features/digest/core/digest-input.ts:48-52`) always has it. Once the entry has deleted `VERIFICATION_INPUT`, no input lacks `supplied`, so the optional field and its `undefined` branch are leftovers of that removal. No test, tool or worker test builds an `InputFact` of its own.
+- Stays: `input === undefined` in `inputCase`, because the other job kinds have no input, and `readonly input?` at `src/core/jobs/job-spec.ts:38,45` for the same reason. R5-T30-111 changes `src/core/jobs/job-engine.ts:35` of the same function; the line is not touched here.
+- Order: with these edits alone the type check fails at `src/features/x/core/x-verify-job.ts:75` (TS2741, `supplied` is missing).
+- Also for the entry: `input` at `src/features/x/core/x-verify-job.ts:75` and the end of the row in `unreadableWrites` (`src/features/x/core/x-verify-store.ts:69`, `verificationEnded`) must change together. With `input` alone removed, `attemptGeneration` is null, the delete matches no row, and the row stays when the tries run out (`test/x-verify-job.test.ts:199` fails).
+- Checked again in a copy: the edits above, `VERIFICATION_INPUT` and its use removed, `verificationDropped` instead of `verificationEnded` in `unreadableWrites`. `test/job-claims.test.ts`, `test/x-verify-job.test.ts`, `test/job-endings.test.ts` and `test/x-verifications.test.ts` pass (27 tests). Type check of the main project and lint of the three touched folders report only the unused parameter `revision` (`src/features/x/core/x-verify-store.ts:64`), which the entry deletes. The rest of the entry was not applied, and its own text was not open to this judge; what it deletes is taken from the change.
+- Needs a step first: none of its own; it follows the entry.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R4-T24-1 (change). The section "New entries" is empty.
+

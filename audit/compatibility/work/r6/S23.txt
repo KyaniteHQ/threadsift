@@ -1,0 +1,142 @@
+### S23-1 Retired Reddit fill request in Extension refusal coverage
+- Kind: removal
+- Replace the old Reddit thread array and `fill: true` with a current malformed Save case for the generic failure assertion.
+- Places: `test/extension-refusals.test.ts:57-63,78`.
+- Proof: Commit `1a54df54` removed fill and array input but left this request after removing the thread-specific refusal. The Extension sends only URL and optional page (`extension/lib/save-request.ts:12`). The array fails string validation and fill is an unknown key (`src/core/contract/save-wire.ts:8-13`). Keep generic rejection and the separate unsupported Reddit page case at line 56.
+- Needs a step first: none
+
+### S23-2 Impossible gone result on successful guarded delete
+- Kind: removal
+- Remove only the false arm of `deleted ? "deleted" : "gone"` after the null check.
+- Places: `src/core/compose/guarded-delete.ts:46-49` in `deleteItemAt`.
+- Proof: `atRevision` requires an existing revision (`src/features/item/core/item-revision-read.ts:14`), whose parent is enforced by the cascading FK (`src/core/schema/item-tables.ts:94-99`). In the guarded batch only a job wake intervenes before deleting that same ID with RETURNING (`src/core/compose/delete-item.ts:21-35`, `src/features/item/core/item-rows.ts:46-47`). A concurrent deletion before the guard takes the null path. Keep line 64 and the unguarded-by-revision caller's boolean.
+- Needs a step first: none
+
+### S23-3 Null comment IDs already excluded
+- Kind: removal
+- Drop the second null check in the Highlight filter, preserving the gone-ID match.
+- Places: `src/features/x/core/x-reply-drop.ts:34-35` in `attempted`.
+- Proof: `commentReads` selects only non-null comment IDs and `replyWithdrawalRead` passes those rows directly as held (`src/features/item/core/withdrawal-read.ts:43,106-111,137`). A later edit cannot change the fetched values. Narrow the selected type at the query.
+- Needs a step first: none
+
+### S23-4 Unread Related test columns
+- Kind: removal
+- Remove task projections and schema fields `id`, `input_revision`, `item_id` and job projections and fields `id`, `kind`, `attempts`. Keep the actual columns and query predicates.
+- Places: `test/related-pick-tasks.ts:9-20,37-42,52`.
+- Proof: Commit `28bc8046` removed the task revision assertion. Only state and refusal reach the task assertions (`test/related-jobs.test.ts:65-68`). Job callers check emptiness or state (`test/related-jobs.test.ts:12,43,90`, `test/related-picks.test.ts:105-106`). Keep task ordering for the first task. Job ordering by id is unobserved.
+- Needs a step first: none
+
+### S23-5 Export disturbance counter returned without a reader
+- Kind: removal
+- Drop only the returned `changes` field.
+- Places: `test/export-change-run.ts:62` in `exportChanging`.
+- Proof: Callers in `test/export-changes.test.ts:65,120,140,150`, `test/export-refused-records.test.ts:98`, `test/exported-tables.test.ts:93`, `test/highlight-note.test.ts:240` use status, ID, ready entries or tails. The counter itself prevents a second disturbance at line 43.
+- Needs a step first: none
+
+### S23-6 Redundant exclusion of the current stable tag
+- Kind: removal
+- Drop the initial `compare(other, version) !== 0` condition only.
+- Places: `tools/release-plan.ts:65` in `movesOf`.
+- Proof: Every use of the filtered stable list already excludes equality, either with strict greater-than for newer tags at line 67 or strict less-than for previous at line 104. Keep the candidate filter and both ordering checks.
+- Needs a step first: none
+
+### S23-7 Repeated image presence check
+- Kind: removal
+- The second undefined-image condition cannot suppress a notes write.
+- Places: `tools/release-plan.ts:164,182`.
+- Proof: With a notes destination the first guard already throws for absent or empty IMAGE. Both values are held locally. Keep that refusal and the optional destination, for example by doing the write inside the validated notes branch after planning.
+- Needs a step first: none
+
+### S23-8 Unused Highlight flash colors
+- Kind: removal
+- Remove `--highlight-flash` from all four styles.
+- Places: `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`, `design/system/styles/gallery.css:23`, `design/system/styles/marker.css:24`.
+- Proof: The only occurrences in the current repository are these declarations. No stylesheet, script or utility reads them. Keep the separately used highlight, foreground and selection colors.
+- Needs a step first: none
+
+### S23-9 Unused Tailwind names
+- Kind: removal
+- Remove only these utility mappings, preserving the underlying CSS properties.
+- Places: `design/system/theme.css:9,12,15-16` (color acc, ok, highlight, topic), `:18,21,23-25` (font brand, read, quote, day, points), `:33,36-38,40-42` (text title, display, brand, page, day, quote, points), `:44,46,50-53,55-57` (leading display, title, read, code and tracking brand, display, title, day, quote), `:69,71,76,79-80` (container pop and help, radius card, shadow card and pic).
+- Proof: `web/src/app.css:26-29` disables automatic scanning and names only TSX and float.ts. Neither supplies matching utilities and there are no @apply consumers. For example `btn-acc` is custom CSS (`design/system/components.css:24`), and `outline-acc-ink` uses a different token (`web/src/kit/SettingParts.tsx:33`). Direct CSS uses such as `web/src/library/library-desk.css:5-7` bypass the mappings. Commit `b3a62fcb` pruned other unused aliases here.
+- Needs a step first: none
+
+### S23-10 Style-specific placeholders
+- Kind: unsure
+- Outside Desk, `--card-r` and `--card-shadow` have no drawing consumer. The same holds for `--pic-shadow` outside Gallery and `--stroke` outside Marker.
+- Places: `design/system/styles/marker.css:54-55,111`, `design/system/styles/desk.css:55-56`, `design/system/styles/field.css:53-55,110`, `design/system/styles/gallery.css:50,52,107`.
+- Proof: All direct readers are style-scoped, including `web/src/reader/reader-layouts.css:51-53,123-148,249-307`, `web/src/highlights/highlights-page.css:117-136`, `web/src/library/library-desk.css:1-7`, `web/src/library/library-gallery.css:72` and the Marker rules in library, settings and frame. S23-9 covers unused utility aliases. But `DESIGN.md:250` describes a shared token set, so these may be deliberate design-system guarantees.
+- Needs a step first: Confirm whether the shared token set must cover properties only used by one style.
+
+### S23-11 Empty capture fallback in trigger inventory
+- Kind: removal
+- The default empty table name can never be used.
+- Places: `test/library-change-triggers.test.ts:39` in `tablesWritten`.
+- Proof: The sole capturing group in the expression at line 16 is mandatory and matches one or more word characters. An unmatched statement yields no match, never a match with capture 1 absent.
+- Needs a step first: none
+
+### S23-12 Missing follow-up fixture defaults
+- Kind: removal
+- Remove the missing-element and empty-ID alternatives for both follow-ups, keeping the deletion assertions.
+- Places: `test/x-posts.test.ts:291,300,307`.
+- Proof: Lines 282-286 build exactly two replies with explicit string IDs (`test/x-thread-fixtures.ts:18-29`). The thread helper at `test/x-thread-fixtures.ts:32-42` keeps the array intact and the request serializes it. Named replies or a tuple retain the type information.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/restore-object-recovery.test.ts:70-81` checks refusal of a migration mismatch and cleanup after refusal, with no conversion (`src/features/backup/core/restore-check.ts:52`).
+- `test/restore-deletion.test.ts:18-27` covers direct files and unpublished retries. Lost acknowledgements leave real copies today (`test/restore-object-recovery.test.ts:25-51`).
+- `test/restore-temporary-parts.test.ts:22` matches the current temporary prefix and restore key (`src/core/contract/file-keys.ts:8,96,238`).
+- `src/core/kernel/read-again.ts:7` retries missing files during a concurrent change (`src/features/item/core/item-detail.ts:85`, `src/features/backup/core/export-items.ts:161,176`).
+- `src/features/x/core/x-reply-drop.ts:45-48,57` handles nullable stored bodies including restored rows and earlier generations of the same Item (`src/features/backup/core/backup-tables.ts:37-55`, `test/x-posts.test.ts:314-339`).
+- `src/features/x/core/x-check-view.ts:25-32` presents real scheduled claims as running. Manual progress and scheduled slices use the same schema (`web/src/settings/x-check-line.ts:21-24,64-74`).
+- `tools/extension-store-tags.ts:30-38` and `tools/release-plan.ts:64-105` protect moving tags and store submissions during retries and select the notes range (`.github/workflows/release.yml:247-261,328`).
+- `design/system/styles/fallback-faces.css:1-228` supplies font metrics while current web fonts load, including the Geist families in `design/system/tokens.css:107-109`.
+- `design/system/styles/marker.css:151-193` covers all topic colors and no topic, including sepia overrides (`web/src/library/ItemRow.tsx:49`, `web/src/library/library-marker.css:3`).
+
+## Files
+
+- `src/features/x/core/x-reply-drop.ts` — read
+- `test/export-change-run.ts` — read
+- `test/extension-refusals.test.ts` — read
+- `test/library-change-triggers.test.ts` — read
+- `test/restore-changes.test.ts` — read
+- `test/supplied-digest-fixtures.ts` — read
+- `test/x-api-stored.test.ts` — read
+- `test/x-author-pictures.test.ts` — read
+- `test/x-picture-fixtures.ts` — read
+- `test/x-posts.test.ts` — read
+- `tools/extension-store-tags.ts` — read
+- `tools/release-plan.ts` — read
+- `src/core/kernel/read-again.ts` — read
+- `src/features/x/core/x-check-view.ts` — read
+- `test/x-passage-race.ts` — read
+- `test/x-withdraw-restore.test.ts` — read
+- `test/related-pick-tasks.ts` — read
+- `test/restore-deletion.test.ts` — read
+- `test/restore-generation-fixtures.ts` — read
+- `test/restore-image-objects.test.ts` — read
+- `test/restore-object-recovery.test.ts` — read
+- `test/restore-temporary-parts.test.ts` — read
+- `test/restore-worker-fixtures.ts` — read
+- `test/restore-worker.test.ts` — read
+- `design/system/styles/desk.css` — read
+- `design/system/styles/fallback-faces.css` — read
+- `design/system/styles/field.css` — read
+- `design/system/styles/gallery.css` — read
+- `design/system/styles/marker.css` — read
+- `design/system/styles/stroke-0.svg` — read
+- `design/system/styles/stroke-1-sepia.svg` — read
+- `design/system/styles/stroke-1.svg` — read
+- `design/system/styles/stroke-2.svg` — read
+- `design/system/styles/stroke-3-sepia.svg` — read
+- `design/system/styles/stroke-3.svg` — read
+- `design/system/styles/stroke-4.svg` — read
+- `design/system/styles/stroke-5.svg` — read
+- `design/system/styles/stroke-6.svg` — read
+- `design/system/styles/stroke-7.svg` — read
+- `design/system/styles/stroke-none.svg` — read
+- `design/system/system.css` — read
+- `design/system/theme.css` — read
+- `smoke/delete-flow.ts` — read
+- `smoke/places-flow.ts` — read
+- `src/core/compose/guarded-delete.ts` — read

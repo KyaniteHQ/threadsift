@@ -1,0 +1,84 @@
+# Theme 14, hunt round 1
+
+Checked at d87f10a4. Experiments ran in a throwaway copy, deleted since. T15-1 to T15-3 describe the same things as T14-4, so the candidates on the task kinds are mapped to the T15 entries here.
+
+## Covered
+- P14-1 -> T14-1
+- P22-1 -> T14-1 (its `test/bot-bookmark-sync-harness.ts:32` is line 31)
+- P23-2 -> T14-1
+- P27-2 -> T14-1
+- P37-2 -> T14-1
+- Q10-7 -> T14-1
+- Q11-1 -> T14-1
+- Q12-5 -> T14-1
+- Q13-4 -> T14-1 (addresses, `CHANGELOG.md:27` included) and T19-10 (the frozen sentences; that entry also judges reading `code` and `scope` instead)
+- Q2-9 -> T14-1
+- Q4-1 -> T14-1
+- Q6-1 -> T14-1
+- Q7-1 -> T14-1
+- Q9-7 -> T14-1
+- Q8-15 -> T14-1 (addresses) and T15-1 (kind name)
+- P38-2 -> T14-3 (the candidate also allows deleting the step; T14-3 rightly repairs it)
+- P38-9 -> T01-1 (`roadmap.md:7-14`), T17-1 (`roadmap.md:26`), T14-1, T15-1, T15-2 and T15-3 (the sentences of `roadmap.md:27`)
+- P10-1 -> T15-1 and T15-2
+- P22-3 -> T15-1
+- P23-1 -> T15-1 and T15-2 (its condition "no Tidying task open" is not needed: T15-1 tested that case)
+- P28-7 -> T15-1 and T15-2
+- Q10-8 -> T15-1
+- Q10-9 -> T15-2
+- Q12-4 -> T15-1
+- Q13-5 -> T15-1, T15-2 and T15-3
+- Q2-8 -> T15-1, T15-2 and T15-3
+- Q4-2 -> T15-1
+- Q6-2 -> T15-1
+- Q9-8 -> T15-1
+
+P32-4, P38-1 and P22-2 name no new place, but lead to the corrections below.
+
+## Changes to known entries
+### CHANGE T14-1
+- From: P32-4, P38-1
+- Correct: in `test/request-rights.test.ts` the list of paths is at line 59, not 58 (58 is the title of the test). Line 62 is right.
+- Correct: the entry ties every place to the bot release. The five test and smoke callers do not depend on it: `test/request-rights.test.ts:59,62`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`. The routes under `/api/v1` exist today (`src/features/paste/http/save-route.ts:41`), so these lines can change now, before the map goes. With the map still in place, the three test files passed on the new addresses. The Worker test and the smoke were not run.
+- Add a warning: `savedItem` (`smoke/saved-item.ts:20`) is used by the browser smoke (`reader-flows.ts:30`, and through `readyItem` in `delete-flow.ts`, `restore-flow.ts` and `saved-page-flow.ts`) and by the live checks (`live-reads.ts:32`, `x-live-flow.ts:140`). If line 24 is forgotten, all of these fail with 404 once the map is gone.
+- Verdict: unchanged
+
+### CHANGE T14-4
+- From: P22-2, and the comparison of T14-4 with T15-1 to T15-4
+- Correct: T14-4 is the same thing as T15-1 and T15-2 together. Keep the T15 entries in the report and drop T14-4, or the owner reads it twice.
+- Correct: T14-4 says to delete the whole case `test/bot-task-route.test.ts:128-141`. That is wrong, and P22-2 makes the same mistake. The case before it (`:101-126`) only posts answers. The case at `:128` is the only one that READS a closed task (`readOf` at `:136`, answered by `src/features/ai/core/ai-task-read.ts:30`). This happens today when a webhook run starts after the deadline of one hour. Do what T15-4 and T16-4 say: take only the old kind out of `:132` and keep the case.
+- Correct: the note at the end of T14-4, that no entry covers `bot/skills/threadsift/SKILL.md:121`, is out of date. T13-1 and T15-3 cover it.
+- Verdict: unchanged for the code. The entry merges into T15-1 and T15-2.
+
+## New entries
+### R1-T14-1 The task kind in the webhook that wakes the bot
+- Verdict: delete after a step
+- Merged from: Q11-18
+- What it is, and which older thing it serves: for each task the Instance posts `{taskId, kind, callbackToken}` to the Grok Bot. The bot's script checks the form of `kind` and then throws it away. The kind it works by comes from the task that it reads from the Instance next. No older version is behind the field: the first script (f2fc4bc3) already threw it away. It is unused data, and it is one of the two places that need `kindForBot`.
+- Places:
+  - `src/core/contract/grok-bot-contract.ts:175` (`WebhookBody.kind`): delete
+  - `src/features/ai/core/bot-task-send.ts:62` (`kind: kindForBot(task.kind)`): delete, with the import at `:10`. T15-1 changes the same two lines; with this entry they go instead
+  - `bot/scripts/threadsift.sh:505`: `if not isinstance(token, str):`
+  - `bot/scripts/threadsift.sh:507`: delete the last test, `and re.fullmatch(r"[a-z][a-z_]{0,39}", kind)`
+  - `bot/scripts/threadsift.sh:509`: `print(task, token)`
+  - `bot/scripts/threadsift.sh:515`: `read -r id token <<< "$parsed"`
+  - `bot/skills/threadsift/SKILL.md:52`: `{taskId, callbackToken}`. Add that a ping is `{kind: "ping"}`, if the sentence should name both
+  - `test/bot-script-events.test.ts:31-32`: delete the two events with a hostile kind, because the script no longer reads it. `:26-30` and `:33-38`: take `kind` out of the events
+  - `test/bot-script-commands.ts:87`: take `kind` out
+  - `test/bot-script-world.ts:99-109` (`eventOf`, `opened`): drop the parameter `kind`. Its callers: `test/bot-script-events.test.ts:276`, `test/bot-script-links.test.ts:219`, `test/bot-script-tasks.test.ts:40-42,47,64,83,167`, `test/bot-task-orders.ts:215`
+  - The bot release files, through `bot/CHANGELOG.md` and `tools/bot-release.sh release`, as in T14-1
+  - These stay: `GROK_BOT_PING_KIND` (`grok-bot-contract.ts:8`), `PING_BODY` (`src/features/ai/core/grok-bot-ping.ts:11`) and `threadsift.sh:496-499`, which recognise a ping. The `kind` of the task that the bot reads stays too (`ai-task-read.ts:12,38`, `threadsift.sh:552,721-722,933`, `SKILL.md:56-62`)
+- Proof:
+  - `webhookBodyOf` (`bot-task-send.ts:54-67`) is the only writer. `threadsift.sh:515` reads the third word into `_`. The word `ok <taskId> <kind>` is built from the Instance's answer (`:933,939`), and the later commands read `task.json` (`:552`).
+  - Searches for `callbackToken`, `WebhookBody` and `GROK_BOT_PING_KIND` over the whole repository find no other reader. The live check (`smoke/x-live-flow.ts:25`) reads only `taskId` and `callbackToken`. The routine prompt (`bot/routines/threadsift-webhook.md`) names no field.
+  - In a copy with all places above changed, except the skill and the release files, the typecheck and the bot script, bot task and bot kind tests passed (10 files, 56 tests). The Grok Bot tests (`test/grok-bot*.test.ts`) had passed on the changed code too.
+  - Brought in by 5cc6509f (#336) and f2fc4bc3 (#342), both 2026-11-13.
+- What you tried to save it:
+  - It tells a task from a ping. It does not have to: only `kind == "ping"` is tested, and a task without the field is not a ping.
+  - It guards against a hostile event. The value goes nowhere, so a hostile kind can do nothing once it is not read. `taskId` and `callbackToken` keep their checks.
+  - The bot could use it when the read of the task fails. It does not: the run then ends with the word of the script (`SKILL.md:57`).
+  - A person who looks at a run sees what kind of task it was. That is real but small: the same run prints `ok <taskId> <kind>` when the task opens.
+- Must keep working, and how to check it: a ping prints `ping`, each task opens, hostile events are refused. Run `test/bot-script-events.test.ts`, `test/bot-script-tasks.test.ts`, `test/bot-task-credential.test.ts` and `test/grok-bot-provider-runner.test.ts`.
+- Step first: the installed script must accept an event without the field. Today's script answers `bad-input` to it (run in the copy), and the task then waits for its deadline of one hour. The order that works at every point: release the bot with the changed script, let an Instance that still sends the field expect this release, say "update threadsift" in the Bot's chat, and then deploy the Instance without the field. Read-only check: `select version from threadsift_bot;` shows the new release. No stored data is involved.
+- Goes before or with: the bot release of T14-1, in its order with two deploys. With T15-1, which touches the same line of `bot-task-send.ts`.
+- Rough lines that go: 3 in `src`, 2 test events; about 25 lines change

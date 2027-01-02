@@ -1,0 +1,18 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at commit d87f10a4. All uses of `ahead`, `stateAhead`, `notice-older`, `told-older`, `older <tag>`, `told_once`, `stale_notices_dropped` and `releaseNumber` were searched again over the whole repository. Each one that belongs to the bot is a place in T17-2 (or, for `test/bot-release-wake.test.ts` and `bot-release-wake.ts`, in T17-1), or is a past changelog entry. No code was run for this round.
+
+## Covered
+- H05-19 -> T17-2 (`test/bot-script-events.test.ts:143-160` is the test whose line 156 T17-2 already changes; the rest of the test stays. `bot/README.md:19` and `docs/architecture/extension-and-threadsift-bot.md:36` only say that the bot never moves back, which stays true, and T17-2 lists them as staying. One Bot with two Instances on different releases again needs an Instance of another build)
+- H09-9 -> T17-2 (one difference: the find would answer with `waits`; T17-2 says why it must be `current`: on `waits` the setup skill promises an install, `bot/skills/threadsift-setup/SKILL.md:22`)
+- Q11-14 -> T17-2 (the test as above; `web/src/settings/bot-update-text.ts:30-31` is not about this state: it holds the text `loadFailed` and the end of the object. The sentence meant is at `:19-20`, which T17-2 deletes)
+- Q12-17 -> T17-2 (same thing, fewer places)
+- Y14-10 -> T25-11 (stays; the find brings no new fact and names the same case itself: a host clock that ran ahead while the wait was stored and was then set right. The cap in `src/features/github/core/github-rate-limit.ts:52` uses the same wrong clock, and `startCooldown` only raises the time, `src/features/github/core/github-cooldown.ts:87`. R5-T25-15 covers the repeated comparison in the same update)
+- Y32-10 -> T17-2 (the word `older` and its alert go there. The refusal to install a lower release, `bot/scripts/threadsift.sh:853`, stays: the checksum does not stop an old but genuine release, as the find says itself, and without the comparison the bot would install it. So the test at `test/bot-script-events.test.ts:143-159` and the sentence at `web/src/settings/bot-update-text.ts:12` stay too, with the new word at line 156)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

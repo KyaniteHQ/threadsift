@@ -1,0 +1,56 @@
+New removals: 3, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-5 -> T15-4, T16-4. Keep the closed read at `test/bot-task-route.test.ts:136`. The preceding test only posts answers.
+- H03-16 -> T01-1. Whole migrations, journal, conversion fixtures, Daily copy race test and database guide are included.
+- H04-12 -> T01-1. Includes the metadata and the replacement for the failed migration rollback test.
+- H05-6 -> T15-4, T16-4. Changing a fabricated row affects no live callback, so no drain is needed.
+- H08-16 -> T01-1. Includes the entire old baseline and the Digest conversion.
+- H09-16 -> T01-1. Includes the Tidy conversion and all five fixture and test files.
+- Q10-6 -> T15-4, T16-4. Retain the 409 on a current closed task.
+
+## Changes to known entries
+None.
+
+## New entries
+
+Checked d87f10a4. In a disposable copy with all changes below, `pnpm --config.verify-deps-before-run=false run typecheck` passed both projects. The linked dependencies failed pnpm's workspace layout check, so only that preflight was disabled. Local Node probes exercised the changed expressions and function in isolation. No live uploads, launcher or browser runs.
+
+### R5-T15-1 Second check for failed Extension store reads
+- Verdict: delete now
+- Merged from: S19-14
+- What it is, and which older thing it serves: The second pass has a failed-read branch that cannot run. No older store protocol is involved.
+- Places:
+  - `tools/extension-stores.ts:114-126` (`storesToSubmit`): In one loop collect failed messages in `failed: string[]` and, in the success arm when `!read.state.holds`, append `read.state.store` to `stores: Store[]`. Keep the aggregate throw after the loop and return `stores`. Drop the second traversal and its kind test.
+- Proof: Repository search finds one call at `tools/extension-stores.ts:186`. It passes the settled Chrome and Firefox results directly. The union has two variants (`tools/extension-store-status.ts:38-40`). Both results are plain objects created at `:154-169`. Any failure throws at `tools/extension-stores.ts:118-122` before line 124 could see it. Both passes date to 51089814 (#867, 2026-11-28).
+- What you tried to save it: A remote change cannot mutate these snapshots between synchronous passes. TypeScript needs narrowing inside the second callback, so simply removing the predicate there would be wrong. The single loop narrows once. Keep the checks on the independent read after submission and in `reportStores`.
+- Must keep working, and how to check it: All nine pairs of failed, held and unheld results passed locally. Any failure must report every failing store in order and block all uploads. Otherwise return only unheld stores. Dry runs bypass this function.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 3 lines of second traversal, about 0 net.
+
+### R5-T15-2 Missing last line of launcher output
+- Verdict: delete now
+- Merged from: S21-17
+- What it is, and which older thing it serves: The empty-string default handles an impossible empty array, independent of launcher version.
+- Places:
+  - `tools/ui-notes/show-link.ts:85` (`showPort`): Use `const output = printed.trim()` and `const link = output.slice(output.lastIndexOf("\n") + 1)`. Keep URL parsing and the HTTPS refusal at lines 86–88.
+- Proof: `run` initializes stdout to a string, appends UTF-8 output and resolves it only on success (`tools/ui-notes/show-link.ts:15-18,38-39,47-53`). Splitting even an empty string on a newline produces one element. The last element is always a string. The sole call is `tools/ui-notes/serve.ts:30`. The fallback dates to 1b02de17 (#1006, 2026-12-11).
+- What you tried to save it: Empty or whitespace-only output yields an empty string directly. A failed command rejects before parsing. The slice keeps the string type without asserting that an array element exists.
+- Must keep working, and how to check it: Six local comparisons matched for empty, whitespace, invalid text, a padded URL, CRLF output and multiple lines. With no newline the slice begins at zero. Empty, malformed and non-HTTPS final lines must still throw.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one fallback expression, one extra line for the typed replacement.
+
+### R5-T15-3 Toolbar checks already settled by the library page
+- Verdict: delete now
+- Merged from: S30-2
+- What it is, and which older thing it serves: The toolbar cannot receive a failed list with null counts or an empty view. Both checks duplicate exclusions by its parent.
+- Places:
+  - `web/src/library/ListTools.tsx:47-48` (`ListTools`): Use `const unread = list.status === "failed" && view.counts?.total === 0` and `const shown = !unread`. Keep the zero comparison and announcement.
+- Proof: Searching all component references gives one route. `web/src/library/LibraryPage.tsx:40-42,57` returns early on failure without counts and skips contents when empty. `web/src/library/LibraryContents.tsx:72` and `web/src/library/LibraryFilters.tsx:34` pass the same view to the toolbar. `web/src/store/list-state.ts:84-85` supplies the failed list's counts and `src/core/contract/filter-counts-contract.ts:20` requires an integer total. The checks appeared in 5218ebc4 (#1140, 2026-12-24). 623d12bd (#1443, 2026-12-30) preserved the empty exclusion while adding Waiting links.
+- What you tried to save it: A retry can clear counts, but the page then handles a failed read itself. A new render uses the same snapshot throughout this chain. A prior ready result with zero Items can supply retained counts after a failed query (`web/src/store/library.ts:27-45`). Failed lists explicitly have `empty: false` (`web/src/library/use-library-view.ts:75-88`), so the zero test still matters.
+- Must keep working, and how to check it: Eight status/count combinations outside the early return matched the original unread predicate locally. Check initial failure shows the retry page, retained zero hides tools, positive counts keep tools, and an empty library omits contents.
+- Step first: none
+- Goes before or with: independent of T31's results ID change in the same file.
+- Rough lines that go: two subexpressions, 0 whole lines.

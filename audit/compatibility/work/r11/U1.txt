@@ -1,0 +1,88 @@
+# U1 Unread members
+
+Paths are in `~/.cache/threadsift-compat/src` at d87f10a4.
+
+### U1-1 The named Import cursor
+- Kind: removal
+- What / which older thing it serves: an optional `import: {name, cursor, previous, previousUpdatedAt}` on the batch call, `GET /api/imports/{name}` to read it back, and the table `imports`. It was the bookmark cursor of the Grok Bot up to bot-v23.
+- Places:
+  - Contract: `src/core/contract/import-contract.ts:5-38` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with its "reserved for the bookmark window" rule, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`), `:64` `ImportStateSchema` and the types at `:68-72`. Keep `BOOKMARK_IMPORT` (`:9`) and the bookmark window schemas.
+  - Batch wire: `src/core/contract/batch-wire.ts:17` (request `import`), `:21` (the `"import"` member of `field`), `:33` (response `import`).
+  - Core: `src/features/paste/core/import-cursor.ts` (whole file), `src/features/paste/core/batch-paste.ts:38-40` (`BatchDone.import`) and `:284-291` (`saveImport` call, `pasteLinksThenSaveCursor`).
+  - HTTP: `src/features/paste/http/import-route.ts` (whole file), `src/http/routes.ts:31,59`, `src/features/paste/http/batch-routes.ts:12-13,41,46,54,62,72,92`.
+  - Table: `src/core/schema/import-tables.ts:7-11`, `src/core/schema/schema.ts:30`, `migrations/0000_library.sql:289`, `src/features/backup/core/backup-tables.ts:151`, `tools/checks/writes/derived-rows.ts:206`.
+  - Texts: `src/features/paste/core/paste-refusal.ts:36`, `src/features/backup/http/restore-route-text.ts:41,71`, `docs/architecture/export-backup-and-restore.md:44`.
+  - Tests: `test/table-rows.ts:137`, `test/restore-row-rules.test.ts:85` and the batch and import tests.
+- Proof: no shipped client sends or reads it.
+  - The bot script wrote `body["import"] = {"name": mode, "cursor": ids[0]}` until d912940c (#1400, bot-v24). Today it sends only `{"links": [...]}` and keeps its state through `/api/imports/x-bookmarks-marker`, which is the separate table `bookmark_window` (`bot/scripts/threadsift.sh:35-37`).
+  - The web app sends links only (`src/core/contract/import-list.ts:34`). The Extension and `skills/threadsift-api/SKILL.md` never name it.
+  - So the response field `import` is always null for today's clients, and only tests read it.
+  - What is lost: the OpenAPI text offers the field, so a script the owner wrote himself could use it. None is in the repository.
+  - After the removal, `z.object` in `BatchRequestSchema` ignores an `import` that is still sent. Make it strict if it should be refused.
+- Needs a step first: the Grok Bot must run bot-v24 or later, and the owner must have no script of his own that sends `import`. Dropping the table changes the schema and the Export, so it belongs in the single baseline (roadmap item 1). An Export that holds the table's records no longer restores afterwards.
+
+### U1-2 `revision` in the AI settings answer
+- Kind: removal
+- What / which older thing it serves: `AiSettingsView.revision` is sent on every read and save of the AI settings. It served the old Provider form, whose model list was keyed by it.
+- Places: `src/core/contract/ai-settings-contract.ts:111`, `src/features/ai/core/ai-settings.ts:39`
+- Proof: nothing in `web/src`, `extension`, `bot`, `skills`, `tools`, `smoke` or `test` reads the field. The reader `useModelList(..., view.revision)` went with #1439 (6a584e54), and so did the server check against `input.revision`. The test helper `revisionOf` reads the table, not the answer. Keep the column `ai_settings_revision.revision` and `loaded.revision`: they guard concurrent saves and running AI Tasks (`ai-settings.ts:84`, `ai-kind-model.ts:59,93`, `ai-tasks.ts:72`).
+- Needs a step first: none
+
+### U1-3 `savedAt` of the Item on the Highlights page
+- Kind: removal
+- What / which older thing it serves: `item.savedAt` in each entry of `GET /api/highlights`. The page before the redesign showed it.
+- Places: `src/core/contract/highlights-page-contract.ts:19`, `src/features/item/core/highlights-page.ts:143,162`, the words "saved date" in `src/features/item/http/highlights-page-route.ts`, `test/highlights-page.test.ts:97-98`
+- Proof: `<SavedTime savedAt={item.savedAt}>` in `HighlightEntry.tsx` was deleted in 5218ebc4 (#1140). No file in `web/src/highlights` reads `savedAt` now; the page sorts and labels by `date`. The route is outside `/api/v1`, and the skill and the bot do not call it. A token with `read` can call it, and would lose the saved date there.
+- Needs a step first: none
+
+### U1-4 `source` of a Related Item
+- Kind: removal
+- What / which older thing it serves: `related[].source` in the Item detail. The Reader before the redesign printed the Source under each Related Item.
+- Places: `src/core/contract/related-contract.ts:10` (and the import at `:3`), `src/features/item/core/digest-reads.ts:27` (`relatedRows`)
+- Proof: `<p className="rel-src">{SOURCE_LABELS[entry.source]}</p>` was deleted in 5218ebc4 (#1140). `web/src/reader/Related.tsx` reads only `id`, `title` and `reason`. The skill names `related` without its fields, and the bot does not read it. `GET /api/v1/items/{id}` does send it to agents, so an agent would lose the Source of a Related Item until it reads that Item. That makes this weaker than U1-2.
+- Needs a step first: none
+
+### U1-5 `url` and `statusId` in the stored context of an X intake task
+- Kind: removal
+- What / which older thing it serves: two fields that are written into the saved context of every `x_intake` AI Task and never read back. Origin: f2fc4bc3 (#342) and df303f8c (#621). I found no older reader, so this is dead data and not a proven old form.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`), `src/features/x/core/x-intake.ts:45`
+- Proof: the context has two users. `describe` reads only `language` (`x-intake.ts:23`), and `holds: itemAtGeneration` needs `itemId` and `generation`. The answer path takes the status id from the Item itself (`x-intake-answer.ts:56`). Keep the same two names in `IntakeInputSchema` (`x-intake-contract.ts:14`, `x-intake.ts:46`): that is the input the bot reads as `input.url` and `input.statusId`.
+- Needs a step first: none. The schema is a plain `z.object`, so an open task with the two extra keys still parses.
+
+### U1-6 `outcome` in the answer of the guarded delete
+- Kind: unsure
+- What / which older thing it serves: `{outcome: "deleted" | "gone"}` from `POST /api/items/{id}/delete`. No older client is known; it arrived with the route in 5218ebc4 (#1140).
+- Places: `src/core/contract/guarded-delete-contract.ts:28`, `src/features/item/http/guarded-delete-route.ts:83`, `web/src/store/delete-api.ts` (case 200)
+- Proof: the web app is the only caller. It parses the body and throws the value away, so both outcomes become `{kind: "gone"}`. What may need it: parsing shows that a 200 came from the Instance and not from a proxy page. If that is wanted, one fixed value would do.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `excerpt` and `description` of an Item, with `cover-excerpt.ts` and `cover-sources.ts`: the web app reads them through `coverTextOf` (`src/core/contract/cover-text.ts:24`, `web/src/frame/ItemArt.tsx:60`).
+- `highlights` and `notes` in the counts of the Highlights page: read by `kindTotals` in `web/src/frame/head-label.ts`.
+- `error`, `code`, `scope` and `field` (except its value `"import"`) of refusals that the web app does not read: current agents read them in the answers of `/api/v1`.
+- `items` of a correction answer and of its 409: `skills/threadsift-api/SKILL.md` tells agents to use them.
+- `name`, `itemCount` and `next` of the Topic list: the bot and the skill read them.
+- `cursor` and `updatedAt` of the bookmark window: the bot sends them back (`bot/scripts/threadsift.sh:203`).
+- `expected.tag`, `expected.manifestSha256` and `autoInstall` of the bot install answer: the bot script reads them.
+- `format`, `migration`, `columns` and `optional` in the Export manifest: no property read, but Restore compares them to refuse an Export that does not fit.
+- `media`, `polls`, `places`, `topics` and `calls` in `x-api-posts.ts:139-143`: unread, but the strict object needs them to accept a current X answer.
+- `tagIds` and `topicId` in `related-input.ts:23-24`: read through `seen(field)` in SQL.
+- `x_posts.posted_at` for the roles `post` and `follow-up`: only quoted posts are read back (`x-reader-columns.ts:16`), but all roles share the column and nothing ties the other values to an older build.
+- `oldTasks` in `restore-finish.ts:35`: a label. It closes the AI Tasks that were open before the Restore.
+- `tool_mode`, `apply_patch_tool_type`, `shell_type` and `experimental_supported_tools` in `codex-protocol.ts:22-25`: written into the catalog for the Codex program.
+- `counts` optional in `ItemReadResponseSchema` and `HighlightsReadResponseSchema`: a page with a `cursor` has no counts today.
+
+## Covered
+
+- Method: a script over the TypeScript 7.1.2 compiler API on a throwaway copy, with both projects (`tsconfig.json` and `extension/tsconfig.json`). It collected each property signature, object literal property, Zod object member, Drizzle column and select field, and class member: 31,683 in all, 21,716 outside test code. It counted property access, destructuring, literal element access and `in` as reads. It followed values that are only copied into another property, and types that flow into another type, and it noted where a value leaves the code (JSON, API answer, library call, record).
+- Result: 5,866 members outside test code have no direct read by product or tool code. 3,924 of them leave the code through a call, JSON or a record, and 1,942 do not.
+- How the lists were settled: by category and by reading, not by opening each of the 5,866 places. Route definitions, library options, insert-from-select columns, text tables and discriminants inside `Extract` or `Exclude` were cleared as groups. Names that looked odd were followed in the code.
+- API fields: each contract member with no read in the web app or the Extension was compared with `bot/scripts/threadsift.sh`, the bot skill and `skills/threadsift-api/SKILL.md`.
+- Partial:
+  - The list of values that leave through library calls was cut off near its end, and text modules of `web/src/settings`, `web/src/reader` and `web/src/paste` were filtered out of its last part. Most of what I saw there was options for browser or library calls and words for text templates.
+  - For `tools` I read the list without JSON, process and browser values, and followed only a few names. No candidate came from it.
+  - `bot` has no TypeScript. I read the bookmark part of the script and the fields it takes from answers, not every file it keeps.
+  - Fields that only server code reads are outside this list, also when no client reads them. I checked those of the contract files by name only.
+  - Values read only inside raw SQL text count as unread in the script, and I cleared them by hand where they came up.
+- Searches that failed: none that changed the result. Early runs of the script crashed or ran out of time; the numbers above are from the last complete run. Nothing of the product was run.

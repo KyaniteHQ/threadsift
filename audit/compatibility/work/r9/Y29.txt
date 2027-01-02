@@ -1,0 +1,97 @@
+# Y29
+
+### Y29-1 Daily copy: "the database is of this build"
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` compares the newest applied migration with the newest migration of the running code. It matters only while an old build still runs on a database that a newer build has already migrated.
+- Places: `src/features/backup/core/copy-upload.ts:10` (import) and `:48` (last condition of `precondition.holds`); `src/features/backup/core/daily-copy-rules.ts:14` (the constant); `src/features/backup/core/daily-copy.ts:24` and `:73` (first line of `dueCondition`); `test/daily-copy-races.test.ts:205` ("... by a build that is older than the database", which inserts `9999_next.sql` by hand)
+- Proof: Both targets apply all their own migrations before they do any work (`src/targets/node/database.ts` `applyMigrations`; `src/targets/worker/handlers.ts:32` `migrate(env.DB)`), so with one build the two names are always equal. The only test that reaches the false branch writes a migration of a later build into `d1_migrations`. The other conditions in `copy-upload.ts:48` (the run is unchanged, `ready` and `open`) stay: a Restore start or an X removal can end the run during the upload. The `rebuild` at `:49` stays with them. `NEWEST_MIGRATION` stays while `currentLayout` uses it (Y29-2); `NEWEST_APPLIED` stays for the Export manifest.
+- What fails in the overlap: an old Worker isolate or container could finish or start a copy of an already migrated database and count it as good. Instead the owner stops the Instance before an update, or lets the next daily copy replace it.
+- Needs a step first: none
+
+### Y29-2 Daily copy: the layout hash that starts a new copy after an update
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, the Export format and the columns. The hash exists so that an update that changes one of them brings a new copy at once, and so that a copy begun by one build is not finished by another.
+- Places (outside this share, found from `copy-upload.ts`): `src/features/backup/core/daily-copy-rules.ts:12`, `:16` (`NEWEST_MIGRATION`, `currentLayout`) and `runWithCopyCheck`; `src/features/backup/core/daily-copy.ts:75`, `:80`; `src/features/backup/core/export-format.ts` `buildLayout`; `test/daily-copy-races.test.ts:187`; the "after an update of the database" part of the daily-copy test "starts the next copy after a day, ..."; `docs/architecture/export-backup-and-restore.md`, section "The Daily copy", second bullet
+- Proof: Within one build the hash is a constant. Commit 51d299ff names the reason: "at once when the newest migration or the exported columns differ from those of the last good copy, because a Restore refuses a zip of another build".
+- Keep: a mark for "this copy holds the current library". The start of a Restore sets `copy_layout` to `''` through `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112`, called in `restore-start-clearing.ts:20`), so Settings does not show an older library's copy as the last good one and a new copy starts at once. A yes/no value is enough for that. The bucket check `inBucket` also stays, for a changed bucket.
+- What he loses: after a later update that changes the schema, up to a day passes before the bucket holds a copy that the new build can restore.
+- Needs a step first: the column change belongs in the new baseline; let a running Daily copy end first
+
+### Y29-3 The sweep that opens owed Digests for the Grok Bot
+- Kind: unsure
+- What / which older thing it serves: each sweep opens up to 20 Digest jobs for Items with text, no Digest, no failure marker and no open job, only while Grok Bot is the Provider. It came with the fix of a bug that had left such Items behind.
+- Places: `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:23-28` and `:40-51` (the `limit` branch), `:60-64` (the call in `sweepDigests`); `test/digest-state.test.ts` "lets one sweep open 20 owed Digests for the Grok Bot, oldest Items first"
+- Proof so far: commit 7b1f9810 (#365) fixed `providerSet`, which had ignored the Grok Bot, and added this stage; its message says it "also repairs Items an older release left without a job after a rollback". The normal ways open the job in the same batch today: a fetch or Paste (`digestAfterFetch`), a saved Provider or bot (`requeuingDigests` in `ai-settings.ts:112` and `grok-bot-settings.ts:140`) and the end of a Restore (`restore-finish.ts:20`). The CLI Providers have no such sweep.
+- Why not proven: reading the code shows one narrow way in, which I did not run. `gaveUpFetch` (`src/features/item/core/fetch-result.ts:60`) closes the open Digest job of an Item that holds a captured page and sets no Digest marker. If a retry of that read then ends without new text, `settle` clears `reason` and keeps the old text, and `settledSequence` opens no Digest. The Item then has text, no Digest, no marker and no job; with Grok Bot this sweep picks it up, with Claude Code or Codex nothing does.
+- If it goes: `expireAiTasks` and `openingTidying` in `sweepDigests` stay; `limit` in `openingOwedDigests` goes, because `requeuingDigests` always passes `undefined`.
+- Needs a step first: let the sweep run until no Item is owed, or press Try again on an Item without a Digest
+
+### Y29-4 The format tag `v2` of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: each sealed secret starts with `v2.`, which set it apart from the unbound `v1` values of builds before commit 5edeb461 (#998). Today it could only help a later change of the format.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:38-42` (`partsOf`), `:64` (`seal`); tests that spell it: `test/sealed-secret.test.ts` (the `["v0", iv, text]` case), `test/grok-bot.test.ts:34`, `test/github-answers.test.ts:335`
+- Proof: `seal` writes one value only, and the code that converted `v1` (`resealedOnce`) is gone. Without the tag, AES-GCM with the bound purpose still refuses every other value: a `v1` value has no bound purpose, so it does not open, and `open` returns null as it does now. The check for the number of parts stays.
+- What he loses: a later format cannot be told from today's by its first characters.
+- Needs a step first: enter the Grok Bot key, the GitHub token and the X API token again after the change (or cut `v2.` from the three stored values once); until then they read as `unreadable`
+
+## Looked old but stays
+- `src/core/library-hold/library-identity.ts:10` `ShownLibrary` null: agent tokens are exempt from the library check (`src/http/route-input.ts:21`); an owner request without the header gives `""` and is refused.
+- `src/core/contract/x-verdict.ts:5` the two `...-without-recipients` values: `judgedBy` writes them today and `recipientsOmittedOn` reads them in `x-joined-post.ts`.
+- `src/features/x/core/x-verify-job.ts:59` `stored-unreadable`: refuses a corrupt stored row; it recognises no old form.
+- `src/features/x/core/x-api-posts.ts:9` `twitter.com`, `:87-88` `resource_id` or `value`, `:137-143` `posts` beside `tweets`: answers of the X API, an outside service; the strict list also refuses an answer whose cost cannot be counted. Not checked against X's current documentation.
+- `src/core/contract/open-work.ts` and `optional` in `export-records.ts:19`: the three fields are left out of a record when the Item has no open work, so "optional" is today's form.
+- `src/features/backup/core/restore-cells.ts:50` the throw for an unknown column type: guards the next schema change at start, and no older data.
+- `src/core/digest-state/digest-sweep.ts:78` `provider-unset`: written today when an Item that keeps a Digest gets new text while no Provider is saved.
+- `src/features/catalog/core/tidyings.ts:60` an Undo of a Tidying that is already undone: a second press or a lost answer.
+- `src/core/contract/daily-copy-contract.ts:6` `removing` and `removed`: states of today's deletion in the bucket.
+- `src/core/schema/threadsift-bot-tables.ts` `skill_version` and `refused`: the bot installs its script and its skill in two steps, and the Bot setup page shows both.
+- `src/targets/node/file-store.ts:121` the filter of names in a folder: leftovers of a write that a crash cut off (`.tmp-...`) and foreign files.
+- `bot/setup.md:12` the deletion of `alerted-not-configured`: the skill writes that mark today.
+- `test/bookmark-window.test.ts:8` `x-bookmarks-marker`: the address that today's bot script calls.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-posts.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/open-work.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/paste-refusal.ts: read
+- ~/.cache/threadsift-compat/src/test/token-budget-settings.test.ts: read
+- ~/.cache/threadsift-compat/src/web/public/icon.svg: read
+- ~/.cache/threadsift-compat/src/src/core/contract/tidying-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/thread-paste.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SavedToggle.tsx: read
+- ~/.cache/threadsift-compat/src/tools/checks/check-size.ts: read
+- ~/.cache/threadsift-compat/src/test/record-lines.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-job.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Menu.tsx: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/views.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-verdict.ts: read
+- ~/.cache/threadsift-compat/src/test/token-use.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Countdown.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-phase.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/capture.ts: read
+- ~/.cache/threadsift-compat/src/src/core/library-hold/library-identity.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cells.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-paste-field.ts: read
+- ~/.cache/threadsift-compat/src/test/bookmark-window.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-sweep.ts: read
+- ~/.cache/threadsift-compat/src/test/database-calls.test.ts: read
+- ~/.cache/threadsift-compat/src/bot/setup.md: read
+- ~/.cache/threadsift-compat/src/web/src/access/use-login.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/daily-copy-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/note-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-records.ts: read
+- ~/.cache/threadsift-compat/src/test/note-late-save.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-post-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/threadsift-bot-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-derived-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/docs/related-items.md: read
+- ~/.cache/threadsift-compat/src/.github/actions/main-head/action.yml: read
+- ~/.cache/threadsift-compat/src/tools/case-folding/build.ts: read
+- ~/.cache/threadsift-compat/src/.github/workflows/live-check.yml: read
+- ~/.cache/threadsift-compat/src/src/targets/node/file-store.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/guarded-delete.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidyings.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-media.json: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/sealed-secret.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/copy-upload.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/ConfiguredResetForm.tsx: read

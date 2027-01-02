@@ -1,0 +1,68 @@
+# S40: write checks, docs skip list, Extension store tools
+
+### S40-1 Second Chrome Web Store sign-in with a service account key
+- Kind: unsure (a dead fallback if the repository variable stands; the variable cannot be read from the repository)
+- What / which older thing it serves: a second sign-in path beside the one-hour token of `google-github-actions/auth`. It serves no older Threadsift build. The document calls it "only a fallback". It cannot take over from a failed token step.
+- Places:
+  - `tools/extension-chrome-upload.ts:208` (`chromeAuthorization(access.chromeSignIn, "write")`) and `tools/extension-store-status.ts:77` (`"read"`): the two callers; both would use the token directly.
+  - `tools/extension-store-access.ts`: `:1` (`createSign`), `:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24` (`chromeEmail`, `chromeKey`), `:30-32` (`ChromeSignIn`), `:37` (`chromeSignIn`), `:49` (`GoogleTokenSchema`), `:64-75` (`ChromeSignInSchema`, key branch), `:77` (second half of `CHROME_SIGN_IN_NAMES`), `:177-201` (all of `chromeAuthorization` after the token line). `encodedJwt` and `issuedNow` stay, because Firefox uses them.
+  - `tools/extension-stores.ts:98-105` (`unusedChrome` in `submitEnv`).
+  - `.github/workflows/release.yml:339` (the `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` half of the condition), `:357-358`; `.github/workflows/extension-stores.yml:53`, `:69-70`.
+  - `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback. The submission of 0.9.1 on 2026-12-27 used the token.").
+  - No test names these symbols (`git grep` for `chromeSignIn`, `chromeEmail`, `chromeAuthorization` in `test`).
+- Proof:
+  - Both paths came together in 51089814 (2026-11-28, #867): "with the service account key secrets as the fallback".
+  - With the variable set, the `google` step gives a token or fails the job, so the key is never tried. With both present, the union takes the token first. So the key path runs only while the variable is empty, or when somebody runs the tool by hand with the key in the environment.
+  - The document records that the submission of 0.9.1 on 2026-12-27 used the token, so the variable was set then.
+- Must keep working: the token path, the Firefox JWT, and the refusal when no Chrome sign-in is given (`storeAccess` then names only the token).
+- Needs a step first: confirm that the variables stand. Read-only: `gh variable list --repo KyaniteHQ/threadsift --env extension-stores` and `gh variable list --repo KyaniteHQ/threadsift` (untested here) must show `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL`. Afterwards delete the two key secrets.
+- Confidence: medium. Settled by that variable list, and by whether the owner wants the key as a manual spare if federation breaks.
+
+### S40-2 Document sentence about the first review of 0.9.0
+- Kind: removal
+- What / which older thing it serves: a hand-uploaded store listing `0.9.0` and what happens if its review is still open at `1.0.0`.
+- Places: `docs/architecture/ci-releases-and-rollback.md:163` ("The first listing in both stores is `0.9.0`, uploaded by hand, ... the workflow cancels that review and submits `1.0.0`."). No other place speaks of that listing (`git grep -E "0\.9\.[0-9]"` over docs, tools, .github, extension, bot, roadmap.md and test).
+- Proof: `docs/architecture/ci-releases-and-rollback.md:168` records the submission of 0.9.1 on 2026-12-27. `cancelOlderReview` (`tools/extension-chrome-upload.ts:124-137`) cancels a pending review of an older version before it uploads, so no review of 0.9.0 can have stayed pending past that submission. The version is now 0.9.2 (738ae13e, 2026-12-31, #1460).
+- Must keep working: the general rule that a newer submission cancels a pending review of an older one. It is current behaviour. If the sentence goes, `:165` ("Chrome allows 6 cancels a day, and a cancel loses the review") should say that the workflow does the cancelling.
+- Needs a step first: none
+- Confidence: medium. The sentence is outdated; whether the owner wants the reason for the early listing kept as history is his call.
+
+## Looked old but stays
+- `tools/extension-alone.ts` whole, with `tools/extension-stores.ts:59-68,178-180`, `beforeFirstStable` in `tools/release-versions.ts:85`, the `extension_version` input of `.github/workflows/release.yml:12-15` and `test/extension-alone.test.ts`: today it is the only way to submit the Extension, because no stable tag exists. #1460 raised the version to 0.9.2 for it on 2026-12-31. It serves no older build. It refuses every call once a stable tag exists, so the upload path is dead from `v1.0.0` on and can be removed then.
+- `tools/extension-chrome-upload.ts:112-137` `isOlder`, `cancelOlderReview`: Chrome reviews for days or weeks, so a new release can meet the pending review of the last one.
+- `tools/extension-chrome-upload.ts:104-110` `refuseDraft`: Chrome reports an unnamed upload of the last 24 hours, for example after this job failed between upload and publish.
+- `tools/extension-chrome-upload.ts:213-223` second `holdsVersion` read: the store can change between the first read and the cancel, and a rerun must not upload twice.
+- `tools/extension-chrome-upload.ts:26` and `tools/extension-chrome-item.ts:28-55` optional fields: Google's API leaves them out, for example `crxVersion` while an upload is in progress and a revision status that does not exist.
+- `tools/extension-chrome-item.ts:9` `STAGED`, `PUBLISHED_TO_TESTERS`: states of Google's API, set by what the owner chooses in the Dashboard.
+- `tools/extension-crx-sign.ts` and `tools/extension-crx-verify.ts`, `CRX_VERSION = 3`, `Cr24`: the current package format that Chrome demands; the verifier only refuses.
+- `tools/extension-crx-sign.ts:98-112` `refuseUnlessReleaseRun`: both allowed runs (pushed stable tag, manual run on main) are current.
+- `tools/extension-files.ts:39,52-56` private key check: refuses a wrong file; it recognises no old form.
+- `tools/extension-files.ts` exports: each is used by `extension-package.ts`, `extension-stores.ts`, `release-plan.ts` or the CRX tools.
+- `tools/extension-chrome-settings.ts` whole: two open options pages of the same build are a real race.
+- `tools/extension-chrome-save.ts:42-55` `grantedCopy`: gives the test copy its host permissions, because a test cannot answer Chrome's permission prompt.
+- `tools/extension-chrome-save.ts:92,136` selectors: `#settings-result` and `.ext-status` exist in `extension/entrypoints/options/settings-section.ts:38` and `popup/main.ts:27`.
+- `tools/extension-chrome-check.ts` whole: checks today's package, with today's texts from `extension/lib/text.ts`.
+- `tools/docs-skip.sh:37` list: every entry matches files that exist, and gate.yml and check.yml call both commands.
+- `tools/checks/writes/write-findings.ts:64-68` `SAFE_TO_ASK`: `IDENTITY` is needed today (without it the check refuses `src/core/compose/delete-item.ts:27` and `src/features/item/core/highlight-removal.ts:40`). Without `JOB_CLAIM` today's source still passes, but `test/check-writes.test.ts` "accepts the row of a claim behind the claim of its job" fails; it is a rule for how a job may write, not support for an older build.
+- `tools/checks/writes/write-findings.ts:34-40` `NAMES_ONE_COLUMN`: all five operators are used in `src`, `amongJson` directly in `restore-changes.ts`, `digest-placed.ts` and `x-check-locate.ts`.
+- `tools/checks/writes/write-findings.ts:56` `Claim`, `Lease`, `Session`: a rule about type names; `CheckLease` and the sessions exist. Each word makes the check stricter, none exempts old code.
+- `tools/checks/writes/write-findings.ts:54,668-682` `changes() > 0`: used in `tidy-opening.ts:39`, `item-reading.ts:37` and `x-api-token.ts:179`.
+- `tools/checks/writes/write-findings.ts:494` `RESTORES` exception: without it the check refuses `src/features/backup/core/restore-upload.ts:32`.
+- `tools/checks/writes/write-graph.ts` branches that today's `src` does not reach (raw `insert`/`update`/`delete` in `sql`, `export *`, member lookups; measured with V8 coverage of `check:stored-state`): their input is the next change to `src`, so they are the check's present job.
+- `tools/checks/writes/write-graph.ts` graph fields: all are read by `stored-state-rules.ts` or `check-stored-state.ts`.
+- `tools/checks/writes/write-rules.ts:27` "no longer finds": a guard against a renamed table or function, so a rule cannot pass without looking.
+
+## Files
+- `tools/checks/writes/write-findings.ts`: read
+- `tools/checks/writes/write-graph.ts`: read
+- `tools/checks/writes/write-rules.ts`: read
+- `tools/docs-skip.sh`: read
+- `tools/extension-alone.ts`: read
+- `tools/extension-chrome-check.ts`: read
+- `tools/extension-chrome-item.ts`: read
+- `tools/extension-chrome-save.ts`: read
+- `tools/extension-chrome-settings.ts`: read
+- `tools/extension-chrome-upload.ts`: read
+- `tools/extension-crx-sign.ts`: read
+- `tools/extension-crx-verify.ts`: read
+- `tools/extension-files.ts`: read

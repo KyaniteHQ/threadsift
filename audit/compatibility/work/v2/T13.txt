@@ -1,0 +1,68 @@
+## Covered
+Each place was compared with the named entry.
+- P02-4 -> T13-2
+- P11-5 -> T13-1 (the `summary` in skill and test), T13-3 (12 points of 1,200 characters), T13-4 (the plain object)
+- P11-6 -> T13-2; its line `restore-digest-cells.ts:36` -> T13-3
+- P22-5 -> T13-3
+- P27-6 -> T13-2 (stored Digests), T13-3 (sent Digests)
+- P31-3 -> T13-2 (stored Digests), T13-3 (sent Digests)
+- P31-4 -> T13-1 (the test keeps the cut of a long list and the Tags check, under another title)
+- P35-5 -> T13-1, T13-3, T13-4
+- Q10-11 -> T13-2, T13-3, T13-1
+- Q10-22 -> T08-3 (`ai-tasks-and-providers.md:34`), T08-12 (`GLOSSARY.md:107,123`, stay), T13-1 (`GLOSSARY.md:123,127`, stay: they steer today's wording, and `:127` does the same for "From the comments")
+- Q12-8 -> T13-2, T13-3, T13-1
+- Q4-4 -> T13-1, T15-3, T13-4; its line `CHANGELOG.md:16` is in the "Before you update" list, which T08-7 covers (`CHANGELOG.md:5-44`)
+- Q4-5 -> T13-2, T13-3
+- Q9-9 -> T15-2 (task kinds), T15-3 and T13-1 (`summary`)
+- Q9-31 -> T13-3, T13-4
+- P02-5 -> T13-1, T13-3, T13-4, except for its place `test/related-picks.test.ts:19`: see CHANGE T13-2
+
+The candidates that ask to refuse long lists or unknown fields from a caller (P02-5, P11-5, P31-3, P35-5, Q10-11, Q12-8, Q4-5) do not overturn T13-3 and T13-4. I looked at the code again. The bot skill still names no limit for `keyPoints` (`bot/skills/threadsift/SKILL.md:114-124`). `src/features/x/core/x-intake.ts:25` still sends the bot the JSON schema made from `IntakeAnswerSchema`, so the limits it reads are 12 and 1,200. A Grok Bot that answers with 6 points therefore follows today's instructions, and would lose the whole answer, thread included. P35-5, Q4-5, P22-5 and P27-6 name the same counter-argument.
+
+## Changes to known entries
+### CHANGE T13-2
+- From: P02-5
+- Add places: `test/related-picks.test.ts:18-19,169-190` (`LONG_ONES`, `LONG_POINTS`, the test "can be a candidate with a short Digest behind longer ones that fill the question"): it writes 12 Key points of 1,200 characters into `digests` by SQL, a stored form that no build since 71e9f1fc produces. It does not fail when the schema is narrowed, because this read does not go through `KeyPointsSchema`. Delete it with R1-T13-1.
+- Correct: "Once the rows are converted, leaving the wide limit in place breaks nothing" stays true, but R1-T13-1 depends on this entry: only after the conversion and the narrow Restore rule is the size of a stored Digest bounded.
+
+## New entries
+### R1-T13-1 The size check that leaves candidates out of a Related Items question
+- Verdict: delete after a step
+- Merged from: P02-5 (its place `test/related-picks.test.ts:19` led here; no raw candidate names the product code)
+- What it is, and which older thing it serves: when the app asks the AI to pick Related Items, it adds the candidates one by one and leaves out each one that would make the question larger than 300,000 bytes. That mattered when the limit was 14,000 bytes and a Digest had a long Summary. With today's short Digest, the largest possible question is about 204,000 bytes, so the check never leaves anything out.
+- Places:
+  - `src/features/related/core/related-input.ts:132-140` (`pickPrompt`): replace the loop and the return by `return candidates.length === 0 ? { kind: "empty" } : { kind: "ask", input: promptJson(source, candidates), sent: candidates };`. The case `empty` stays.
+  - `src/features/related/core/related-input.ts:5` (import of `fitsAiInput`): delete.
+  - `src/core/contract/ai-contract.ts:134-136` (`fitsAiInput`): delete; `pickPrompt` is its only user. `AI_INPUT_BYTES` (`:125`) and `utf8Length` stay, because the Digest, the Tidying and `requestBytes` use them.
+  - `test/related-picks.test.ts:169-190` (test "can be a candidate with a short Digest behind longer ones that fill the question") and `:18-19` (`LONG_ONES`, `LONG_POINTS`): delete.
+  - No change: `src/features/related/core/related-prepare.ts:19` (case `empty`), and the field `sent`, which the task stores to check the answer.
+- Proof:
+  - The question holds one source and at most 20 candidates (`CANDIDATES_MAX`, `related-input.ts:90`; the limit is applied in `src/features/item/core/similar-items.ts`, `.limit(similar.most)`).
+  - Each Item brings a title, a Topic and up to 3 Tags of at most 240 UTF-16 units each (`src/core/contract/digest-text.ts:5,7,17-42`) and at most 5 Key points of 200 code points (`src/features/digest/core/fitted-digest.ts:38-59`).
+  - I built the largest JSON text with these limits. It has 203,578 bytes when each character of a Key point is a control character that JSON writes in 6 bytes, and 161,578 bytes with 4-byte emoji. The limit is 300,000 (`ai-contract.ts:125`).
+  - The loop came with the limit of 14,000 bytes (a155b0fb, 2026-11-25, #784, made `fitsAiInput` the one comparison). 71e9f1fc (2026-12-30, #1441) raised the limit to 300,000 and shortened the Digest. It removed the two refusals beside the loop (`source-over-cap`, `none-fit`), and its message gives the reason: "A Related Items pick has no refusal of its own for a text over the limit, because a stored Digest cannot reach it." The loop has the same reason to go and was left. The test needs hand-written old Key points to reach it (1b517d97, 2026-12-26, #1305).
+  - `grep -rn fitsAiInput` over `src`, `web`, `test` and `tools` finds the definition and this one use.
+- What you tried to save it: (1) Hostile text in a Digest: counted above with the worst escaping, still about 96,000 bytes below the limit. (2) An Item with more than 3 Tags: a save, a model's answer and a Correction (all through `READABLE_TEXT.tags`; `src/core/contract/correction-contract.ts:10,24`) and Restore (`perItemMax`, `src/features/backup/core/backup-tables.ts:105`) allow 3, and a Tidying only drops or joins Tags. (3) A Restore that brings long Key points: possible today, because `DIGEST_CELLS.key_points` accepts 12 of 1,200; T13-2 closes that. (4) No candidate at all: `empty` stays for it, and the test "are none when no other Item has a Digest" covers it. (5) In a copy with the change, the typecheck passes and `test/related-picks.test.ts` passes without the deleted test.
+- Must keep working, and how to check it: picking Related Items, also with no candidate. Run `pnpm run typecheck` and `test/related-picks.test.ts`.
+- Step first: convert the long stored Digests and narrow the Restore rule as T13-2 describes, with its read-only check. Before that, old Digests of 12 long points could make a question over 300,000 bytes, and nothing would shorten it.
+- Goes before or with: after or with T13-2
+- Rough lines that go: about 12 in the code, 24 in the test
+
+### R1-T13-2 Room for 2,000 Kept comments in a sent Digest
+- Verdict: delete after a step
+- Merged from: P02-6
+- What it is, and which older thing it serves: a caller names in `keptComments` the replies that its Digest wants to keep, and may send 2,000 ids. The number was chosen for Reddit threads, which the app no longer stores. Today only X threads have comments, and a thread has at most 500 replies. The limit itself stays, because it refuses an oversized list; only its own, larger number goes.
+- Places:
+  - `src/core/contract/digest-schema.ts:7` (`KEPT_COMMENTS_MAX`): delete the constant.
+  - `src/core/contract/digest-schema.ts:25` (`SuppliedCommentIdsSchema`): use `.max(X_REPLIES_MAX)`, and import `X_REPLIES_MAX` from `./limits.ts` (500, `src/core/contract/limits.ts:29`).
+  - No edit, they follow the schema: `digest-schema.ts:30` (`SuppliedDigestSchema.keptComments`), `src/features/backup/core/restore-digest-cells.ts:37` (`SUPPLIED_DIGEST_CELLS.kept_comments`), and the JSON schema that the bot gets with an X link (`src/features/x/core/x-intake.ts:25`), which then says 500.
+  - No test or doc names the 2,000. The "2,000" in the bot's files is the number of bookmarks, another thing.
+- Proof: the number came with cc67dbce (2026-11-08, #109, "store a Reddit thread sent with a Paste and the caller's Kept comments"). X threads came later with their own limit of 500 (37c1f6b0, 2026-11-12, #303). 71e9f1fc (2026-12-30, #1441) removed the stored Reddit comments and `migrations/0002_one_digest.sql:157` deletes the sent Digests of Reddit Items. `repliesArrayOf` (`src/core/contract/x-wire.ts:50-52`, used at `:98,127,136`) refuses a sent or stored thread with more than 500 replies. A thread from the X API stays below that too: a small conversation is read in at most 2 pages of 100, a large one in one search for the author's posts and at most three for replies, each of at most 100 posts (`src/features/x/core/x-api-plan.ts:32-40,120-230`). The ids are used only to look up replies of that thread (`x-replies-ranked.ts:136-137`, `src/features/digest/core/digest-publish.ts:56-70`), so an id beyond the 500 cannot name anything.
+- What you tried to save it: (1) A model that lists too much, the reason that keeps T13-3: a list of Key points overshoots easily, but more than 500 ids need repeated or invented ones, since a thread has no more. (2) Another Source with comments: none, `storedReplies` and the thread reader are for X only. (3) An import circle: `limits.ts` has no imports. (4) In a copy with the change, the typecheck and the tests for Restore rows, X threads, the X link answer, withdrawn posts, the bot skill and the library pass.
+- Must keep working, and how to check it: a sent Digest that names kept replies, and the 400 for an oversized list. Run `test/x-thread-storage.test.ts`, `test/x-intake-answer.test.ts`, `test/restore-row-rules.test.ts`.
+- Step first: check that no stored list is longer. None is expected.
+  - `select item_id from supplied_digests where json_array_length(kept_comments) > 500;`
+  - `select * from x_verifications where digest is not null and json_array_length(digest, '$.keptComments') > 500;`
+  - If a row shows up, cut its list to the ids of stored comments. Otherwise a Restore refuses the first kind, and the X check goes on without the Digest of the second kind.
+- Goes before or with: nothing. It fits with T13-2, which edits the same file.
+- Rough lines that go: 2

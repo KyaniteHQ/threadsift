@@ -1,0 +1,143 @@
+A: 2, B: 1, C: 7, wrong: 0, changes kept: 0, changes dropped: 0
+## Kept
+### R5-T27-3 Unused property on the unmatched API handler
+- Class: B
+- Verdict: delete now
+- Merged from: S09-9
+- What it is, and which older thing it serves: An unread copy of the access category on the middleware function. No former consumer established.
+- Places:
+  - `src/http/access.ts:218` — Give `unrouted` the return type `MiddlewareHandler<BlankEnv>` already returned by `gated` at `src/http/access.ts:161`.
+  - `src/http/access.ts:221-231` — Return the existing `gated<BlankEnv>(...)` call directly. Delete only this `Object.assign`.
+- Proof: The sole caller, `app.all` at `src/http/app.ts:48`, takes ordinary middleware. Even before a155b0fb split out this handler, `whoOf` used the registry (5f9f8fe6). The direct `gate.who` reads at `src/http/openapi.ts:47` and `src/http/openapi.ts:66` use declared routes. Keep `gateOf` at `src/http/access.ts:188`.
+- What you tried to save it: Policy checks at `src/http/policy-check.ts:19-22` and origin checks at `src/http/access.ts:96` call `whoOf` at `src/http/access.ts:247-248`. Keep the registration at `src/http/access.ts:178` and facts including `who` at `src/http/access.ts:222`.
+- Must keep working, and how to check it: Run access tests. Check unknown API paths with and without credentials, body limits and route-specific cache behavior.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2 plus part of 1
+
+### R5-T27-4 Empty text after highlight validation
+- Class: A (nullable post text passed straight to highlight projection before fdecfec6)
+- Verdict: delete now
+- Merged from: S13-14
+- What it is, and which older thing it serves: The final empty string used to handle a null post body. Earlier normalization now handles that case.
+- Places:
+  - `src/features/item/core/highlights.ts:166` — In `createHighlight`, remove the target-kind conjunct. Keep the early no-comment result for `text === null`.
+  - `src/features/item/core/highlights.ts:168` — Pass `text` directly to `projectText`. The preceding return narrows it to a string.
+- Proof: In 15075039 the post branch returned nullable `postTextOf` directly. Commit fdecfec6 moved the default ahead of Markdown conversion at `src/features/item/core/highlights.ts:164`. `postMarkdown` at `src/core/contract/pasted-text-contract.ts:13-20` always returns a string. Only the comment lookup at `src/features/item/core/highlights.ts:163` can now yield null.
+- What you tried to save it: Keep the default before conversion even for missing files so Reddit text still receives its fences. Empty strings still reach selector validation.
+- Must keep working, and how to check it: Run highlight-note and check missing comments, missing post text, stale revisions and selector mismatch.
+- Step first: none
+- Goes before or with: remove both redundant expressions together
+- Rough lines that go: parts of 2
+
+### R5-T27-6 Optional Markdown node
+- Class: A (react-markdown component contract replaced by 029a4b54)
+- Verdict: delete now
+- Merged from: S31-4
+- What it is, and which older thing it serves: The former renderer allowed a missing node in component props.
+- Places:
+  - `web/src/reader/PostTextComponents.tsx:22-24` — Require `readonly node: HastNode` in `WithNode`, shared by `Block` at `web/src/reader/PostTextComponents.tsx:105`, `Table` at `web/src/reader/PostTextComponents.tsx:115` and `Pasted` at `web/src/reader/PostTextComponents.tsx:149`.
+  - `web/src/reader/PostTextComponents.tsx:40-43` — Require `Readonly<HastNode>` in `columnsOf` and call `firstRow(node)` directly.
+  - `web/src/reader/PostTextComponents.tsx:85-86` — Require `Readonly<HastNode>` in `codePartsOf` and start the lookup with `node.children?.find`.
+- Proof: cbe7e6f7 carried optional props into this module under react-markdown. Since 029a4b54, `PartProps` requires the node at `web/src/reader/MarkdownTree.tsx:13-15`. The component maps go through `PostText` at `web/src/reader/PostText.tsx:43` and `web/src/reader/PostText.tsx:58`. The only custom component dispatch, `elementOf` at `web/src/reader/MarkdownTree.tsx:94`, supplies the node after spreading attributes.
+- What you tried to save it: Even malformed Markdown reaches these private components with a node. Keep optional children, missing rows and empty code handling.
+- Must keep working, and how to check it: Run markdown-tree and reader-text with a table, code and pasted text.
+- Step first: none
+- Goes before or with: update both helpers with WithNode
+- Rough lines that go: parts of 5
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T27-1 X reader settings snapshot: The select guarantees one row, but Drizzle returns an array at `src/features/x/core/x-reader.ts:55-57`. Direct access needs new narrowing under `tsconfig.json:12`, and `oxlint.config.ts:88` forbids a non-null assertion.
+- R5-T27-2 Missing single-link settlement: The singleton yields one pair or Closed, but `src/features/paste/core/save-link.ts:200` allows empty batches. Removing the default at `src/features/paste/core/save-link.ts:237` requires proving the index to TypeScript. The real race result at `src/features/paste/core/save-link.ts:192` stays.
+- R5-T27-5 Unmatched UI placeholder: The key captured at `web/src/base/filled.ts:2-4` indexes a string record. Even with complete templates the callback needs a defined return under checked indexing, so removal requires another guard, assertion or changed typing.
+- R5-T27-7 Empty link array on field submit: `web/src/paste/use-paste-field.ts:16-23` guarantees a value even for whitespace, but deleting the default at `web/src/paste/use-paste.ts:220` entails rebuilding the array as a tuple and changing the provider type at `web/src/paste/use-paste.ts:196`.
+- R5-T27-8 Missing regular expression timing samples: Mapping the fixed pair at `test/linear-text.test.ts:221` loses tuple length. Rewriting `repetitive` at `test/linear-text.test.ts:247-251` to call a sample helper twice only changes how the test satisfies checked indexing.
+- R5-T27-9 Missing mutation source: The model and copy share the keys at `test/check-writes-guards.test.ts:10-12` and `test/check-writes-guards.test.ts:42`, but Map.get at `test/check-writes-guards.test.ts:48` still needs narrowing before slice. Reading the original text would lose accumulated edits.
+- R5-T27-10 Wrong syntax kind in indexed scans: `SourceModel.place` indexes by kind at `tools/checks/writes/source-model.ts:227-235`, but `nodesOf` returns broad Placed values at `tools/checks/writes/source-model.ts:239-241`. The proposed overload and member narrowing replace type guards throughout the scans without retiring any scanner rule.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T27-1, R5-T27-2, R5-T27-3, R5-T27-4, R5-T27-5, R5-T27-6, R5-T27-7, R5-T27-8, R5-T27-9, R5-T27-10
+
+A: 0, B: 4, C: 7, wrong: 0, changes kept: 0, changes dropped: 0
+## Kept
+### R5-T27-11 Unreachable for-of initializer
+- Class: B
+- Verdict: delete now
+- Merged from: S51-1
+- What it is, and which older thing it serves: An attempt to bind an uninitialized declaration to a loop iterable. No older form identified.
+- Places: `tools/checks/writes/tested-findings.ts:915-919` in `boundByDeclaration`, delete both parent lookups and use `const value = declaration.init`. Keep the null return at `tools/checks/writes/tested-findings.ts:921`.
+- Proof: Both calls at `tools/checks/writes/tested-findings.ts:851` and `tools/checks/writes/tested-findings.ts:864` use the binding from `named` at `tools/checks/writes/tested-findings.ts:840`. Local lookup at `tools/checks/writes/source-model.ts:293-309` and export lookup at `tools/checks/writes/source-model.ts:255-270` use direct block or program statements. See `tools/checks/writes/source-model.ts:208` and `tools/checks/writes/source-model.ts:152-166` for map construction and named export unwrapping. A loop's left declaration is a child of ForOfStatement.
+- What you tried to save it: A shadowed outer declaration still has its own parent. Indexing the loop node does not register its left binding.
+- Must keep working, and how to check it: Run check-writes for uninitialized let and ordinary destructuring.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 4
+
+### R5-T27-13 Impossible assertion depth at entry
+- Class: B
+- Verdict: delete now, depth condition only
+- Merged from: S51-14
+- What it is, and which older thing it serves: An unreachable depth cutoff in a nonrecursive entry point. No older form identified.
+- Places: `tools/checks/writes/tested-findings.ts:439` in `columnsAsserted`, delete only `|| hops > MAX_HOPS`. Retain the call narrowing.
+- Proof: The sole invocation at `tools/checks/writes/tested-findings.ts:424` passes zero. MAX_HOPS is eight at `tools/checks/writes/tested-findings.ts:23`. The visitor at `tools/checks/writes/tested-findings.ts:451-459` calls itself and passes incremented depth to columnsRead, never back to columnsAsserted.
+- What you tried to save it: Recursive reads still need their own cutoffs. The remaining call, member and pattern checks in S51-14 are class C. Removing them requires narrower parameter types or moving tests into callers, including the callback and argument binding paths.
+- Must keep working, and how to check it: Run typecheck and check-writes for assertion functions and nested reads. Preserve depth propagation at `tools/checks/writes/tested-findings.ts:445` and `tools/checks/writes/tested-findings.ts:453`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+### R5-T27-20 Unused module override in write traversal
+- Class: B
+- Verdict: delete now
+- Merged from: U2-26, U5-41 (each)
+- What it is, and which older thing it serves: An unused option to traverse a list in a different module. No older form identified.
+- Places: `tools/checks/writes/source-writes.ts:656-659` in `gather`, delete the local `each` parameter `from = module` and use the enclosing `module` in the object passed to gather.
+- Proof: All five calls at `tools/checks/writes/source-writes.ts:665-669` pass only nodes. The only other use passes the helper to gatherCall at `tools/checks/writes/source-writes.ts:701`, whose callback signature at `tools/checks/writes/source-writes.ts:715` and calls at `tools/checks/writes/source-writes.ts:757-761` take only nodes.
+- What you tried to save it: Cross-module values, results and arguments use direct calls at `tools/checks/writes/source-writes.ts:675-686`, `tools/checks/writes/source-writes.ts:738` and `tools/checks/writes/source-writes.ts:754`. Preserve their modules and visited sets.
+- Must keep working, and how to check it: Run check-writes for imported builders and list operations.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 2
+
+### R5-T27-21 Second empty traversal default
+- Class: B
+- Verdict: delete now
+- Merged from: U2-27, U5-41 (asksFor)
+- What it is, and which older thing it serves: An unused default for the private traversal path. No older form identified.
+- Places: `tools/checks/writes/source-writes.ts:1049` in `asksFor`, delete ` = []` from `through: Through`.
+- Proof: The only caller at `tools/checks/writes/source-writes.ts:1085` always passes through. The enclosing asksAny supplies its own default at `tools/checks/writes/source-writes.ts:1073`, including for explicit undefined.
+- What you tried to save it: An empty path enables caching at `tools/checks/writes/source-writes.ts:1050-1053`. Preserve those checks and the bypass for nonempty paths.
+- Must keep working, and how to check it: Run check-writes for direct and forwarded conditions.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T27-12 Impossible empty key captures: The regex guarantees both required strings, but removing the substitutes at `tools/checks/writes/source-writes.ts:291-293` needs assertions for optional groups and indexed captures under `tsconfig.json:12`.
+- R5-T27-14 Repeated checks after resolution: The class loop, nullable property, builder and callee checks at `tools/checks/writes/source-model.ts:447-456`, `tools/checks/writes/source-writes.ts:554-562` and `tools/checks/writes/source-writes.ts:884-887` would be rearranged to narrow the same values.
+- R5-T27-15 Null text of a text node: The substitute at `tools/screenshots/measure.ts:137` handles nullable ChildNode text in the DOM types. The proposed access requires a Text cast.
+- R5-T27-16 Missing definitions after graph resolution: The graph establishes membership, but Map.get still yields possibly undefined values at `tools/checks/writes/write-graph.ts:280-283`, `tools/checks/writes/write-graph.ts:423-427`, `tools/checks/writes/write-graph.ts:506-510` and `tools/checks/writes/write-graph.ts:682-686`. The proposal trades guards for assertions.
+- R5-T27-17 Null columns after successful validation: At `tools/checks/writes/write-findings.ts:302` the replacement rewrites the same null test and flattening to narrow the element type. The empty-input rule remains.
+- R5-T27-18 Missing catalog version: The singleton query at `src/features/catalog/core/catalog.ts:36` guarantees a row even for an empty catalog, but the array type at `src/features/catalog/core/catalog.ts:45` requires narrowing or asserting the row to replace the default at `src/features/catalog/core/catalog.ts:48`.
+- R5-T27-19 Missing public coordinates in the passkey fixture: The generated P-256 key has both coordinates. Replacing the defaults at `test/passkey-device.ts:36` adds assertions to satisfy the general JWK type before decoding at `test/passkey-device.ts:42-44`.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T27-11, R5-T27-12, R5-T27-13, R5-T27-14, R5-T27-15, R5-T27-16, R5-T27-17, R5-T27-18, R5-T27-19, R5-T27-20, R5-T27-21

@@ -1,0 +1,85 @@
+# Y22
+
+### Y22-1 `kindForBot` sends a Tidying under the removed kind `proposals`
+- Kind: removal
+- What / which older thing it serves: The task route and the webhook rename the current kind `tidy` to `proposals`, a kind removed in f83b25e0 (#1435). It serves only the owner's installed bot skill, which answers `unsupported-kind` to a kind it does not know.
+- Places: in the share `src/features/ai/core/ai-task-read.ts:7` (import) and `:38` (`kind: kindForBot(task.kind)`, becomes `task.kind`). Outside: `src/features/ai/core/bot-task-kinds.ts:25-27`, `src/features/ai/core/bot-task-send.ts:62`, `docs/architecture/ai-tasks-and-providers.md:36`, `test/bot-kinds-apply.test.ts:27` (title) and `:38` (asserts `proposals`), `bot/skills/threadsift/SKILL.md:61` (names `proposals`, not `tidy`), `roadmap.md:27`.
+- Proof: The only writer of the kind is `tidyKind` (`tidy`); nothing in `src` has a kind `proposals`. The doc sentence states the reason itself: "because its installed skill refuses a kind it does not know". The script accepts any `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh:552`), so only the skill text needs the new word. Added in d33f7b97 (#1448).
+- Needs a step first: yes. The skill in this repository does not know `tidy` either. Release a bot whose skill lists `tidy` in place of `proposals`, install it on the owner's Bot (script and skill), then drop the function. Otherwise the Bot answers every Tidying with `task-error ... unsupported-kind`. Let no Tidying wait at the Bot during the switch.
+
+### Y22-2 The read route's answer `unsupported` for an open task
+- Kind: unsure
+- What / which older thing it serves: `readableTask` answers 400 `unsupported-task` when an OPEN task has a kind without a describer or a `context` its schema cannot read. The only producer found is a running Bot task that another build started.
+- Places: `src/features/ai/core/ai-task-read.ts:22` (union member), `:32` (`?.`, `?? ""`, `?? null`), `:34`; `src/features/ai/http/ai-task-routes.ts:26-29` (400 of the read route) and `:70-71`. The null results behind it: `src/features/ai/core/bot-task-kinds.ts:35-40`, `describe` in `bot-task-answering.ts:25` and `bot-task-kind.ts` (`botOnlyFace`), and the `body === null` branch in `bot-task-send.ts`.
+- Proof: A task has a credential only when `startBotTask` inserts it. Its kind is then one of `digest`, `related_pick`, `tidy`, `x_intake` or a sample (`purpose` other than `work`), and `describerOf` covers all of them. The `context` of a work task is `JSON.stringify` of a value of the same schema (`startOf` in `bot-task-kind.ts`), and a sample ignores it. `context` becomes null only when the task ends, and line 30 answers `closed` before that matters. `ai_tasks` is not in an Export (`test/backup-tables.test.ts:50`), so a Restore brings no such row.
+- Why unsure: it can also be read as a plain refusal of a corrupt row, which the brief keeps. If it goes, such a row must still fail (a thrown error, 500). `unsupported` of the RESULT route stays: there an `x_intake` task really uses the wrong route (`bot-task-kinds.ts:29-33`, `test/x-intake-answer.test.ts:139`).
+- Needs a step first: let all running Bot tasks end (1 hour deadline), or stop the Instance with none open.
+
+### Y22-3 Test for a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: It proves that a Bot still holding a task of a removed kind (`topic_proposals`) gets 409 and cleans up. It was added with the removal of Proposals (f83b25e0, #1435).
+- Places: `test/bot-task-route.test.ts:128-140` (outside the share; it guards the order of `src/features/ai/core/ai-task-read.ts:30-34`).
+- Proof: No current code writes `topic_proposals`; the test sets it by SQL. Closed tasks of current kinds are covered by the test before it (409 for answered, late and failed). Keep the code order "closed first": it costs nothing and is the normal answer for every closed task.
+- Needs a step first: none, once no Bot task of a removed kind can still be reported. Their deadline was 1 hour.
+
+### Y22-4 Colour variables left from the removed shelf
+- Kind: removal
+- What / which older thing it serves: The block that colours the Gallery wall still sets five variables for the buttons, lines and small text of the shelf (`.shelf`, `.shelf-lead`), which 0bc2eac0 (#1440) removed.
+- Places: `web/src/library/library-layouts.css:3-7` (`--muted`, `--ctl-line`, `--line-2`, `--on-acc`, `--warn`). Keep `--text`, `background` and `color`.
+- Proof: The selector now matches only `.peek`, `.zero h2` and `.zero > p:first-of-type`. `.peek` holds a picture or cover and one `strong` (`web/src/library/WallPeek.tsx:22-26`, `web/src/frame/ItemArt.tsx`); the `.zero` parts hold plain text (`web/src/library/EmptyLibrary.tsx:11-12`). The rules for these elements (`library.css:407-430`, `:443-453`, `library-gallery.css:54-90`, `:141-156`) read `--text` and cover variables, none of the five. `.zero-ai` and the paste box are outside the selector. The same commit took `--skeleton` out of this block and left these.
+- Needs a step first: none. Compare the Gallery wall and the empty library once in a wide window. The sibling block `web/src/library/library-gallery.css:20-24` (`--acc`, `--acc-hover`, `--acc-ink`) is outside the share and was not proven; `--acc-ink` may draw a focus outline.
+
+## Looked old but stays
+
+- `src/core/schema/tidying-tables.ts`: every column has a current reader. `caller` tells a Correction from a Tidying, `digest_id` and `title` serve Undo, and null is a current value of each. `tidied_items_item` serves the cascade from `items`, `tidiedItemDropped` and the "later tidying" test in `goingBack`.
+- `src/core/schema/tidying-tables.ts:18-21` `tidyings_steps_check`: refuses invalid JSON, serves no older form.
+- `src/features/x/core/x-oembed.ts:43,64,277-290` `recipientsMayBeOmitted` and the second check: X's oEmbed omits the recipients of a reply today; added for that in a7c6c4c0 (#580).
+- `src/features/x/core/x-oembed.ts:27` `twitter.com` in `IdOfUrl`, and the two spellings in `withoutMedia`: answers of X and texts of the current readers.
+- `src/features/x/core/x-check-lookup.ts:12,28` optional `errors` and `resource_id ?? value`: the varied answers of the X API, read the same way in `x-api-posts.ts`.
+- `src/features/x/core/x-check-end.ts` `token: null` and `expired`: a token removed during a check, and a refused upload address.
+- `web/src/base/saved-label.ts:21-23` `isDate` NaN test: a Restore of an altered zip can bring an integer that is no date, and `ItemRowLines.tsx:54` would throw on it.
+- `web/src/access/ResetScreen.tsx:70` `deadline === null`: `resetKeyAnswer` sends no deadline when the code did not come from the log, for example after the reset way changed while the screen was open.
+- `src/features/access/core/passkey-challenge.ts:45-50` `extra === undefined`: refuses a malformed challenge; the sealed text has no format number.
+- `web/src/kit/RadioChoice.tsx` optional `busy`, `inputValue`, `focusKey`: the Look choices and the Settings choices use different ones today.
+- `web/src/settings/settings-reads.ts:21` `botUpdate`: the Bot updates separately from the Instance, and the Settings section is the current way to update it.
+- `test/restore-lifecycle.test.ts`: every state is entered by a current move in `restore-lifecycle.ts`; `phase = 'unknown'` tests a refusal.
+- `test/reddit-link.test.ts:18-21,40-46`: a plain 400 for a Reddit link sent with a page or a thread; refuses input, recognises no old client.
+- `test/check-writes.test.ts`: "previous", "older holder" and "earlier" name races of one build.
+- `.claude/skills/codebase-design/UPSTREAM.md`: the record for updating a copied skill, not support for an older Threadsift.
+
+## Files
+
+- read: ~/.cache/threadsift-compat/src/test/tidy-rules.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/settings-reads.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/UPSTREAM.md
+- read: ~/.cache/threadsift-compat/src/test/bot-task-credential.test.ts
+- read: ~/.cache/threadsift-compat/src/test/reading-targets.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/tidying-tables.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/plain-text.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/RadioChoice.tsx
+- read: ~/.cache/threadsift-compat/src/test/lost-answers.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/lint/no-item-insert.ts
+- read: ~/.cache/threadsift-compat/src/test/x-picture-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-read.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/ResetScreen.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lookup.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/PrimaryNav.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/reader/HighlightNote.tsx
+- read: ~/.cache/threadsift-compat/src/test/restore-lifecycle.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/cover-text.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-api.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/library-layouts.css
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/passkey-challenge.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/nothing.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/log.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/SettingParts.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/highlights/ItemPicture.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/GrokBotSection.tsx
+- read: ~/.cache/threadsift-compat/src/test/reddit-link.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-end.ts
+- read: ~/.cache/threadsift-compat/src/test/check-writes.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/saved-label.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/in-order.ts
+- read: ~/.cache/threadsift-compat/src/test/owner-key-lost-answer.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-oembed.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/use-x-settings.ts

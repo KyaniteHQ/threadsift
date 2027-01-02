@@ -1,0 +1,18 @@
+## Kept
+None.
+
+## Changes kept
+None.
+
+## Tidying only
+- R10-T21-1 A filter for known look values around one value that is already known: the facts hold, but it is a redundant guard, not a second path. At `web/src/look/look-queue.ts:278` (`pick`) the value already passed `knownLook` at `web/src/look/use-settings.ts:121` (`commit`), and at `tools/screenshots/session.ts:26` (`signedInWith`) it comes from a complete `Settings`, so neither call can drop anything. Yet no line goes, `knownLook` stays for its other callers, and two expressions are only written shorter. No older version is behind it. The calls are also what makes the value a checked `LookValues`: the typecheck passes without them only because TypeScript does not check `{ [key]: value }` when `key` is a union. In a copy with both calls removed, `tsc --noEmit -p tsconfig.json` passed, and it also accepted a probe that returned `{ [key]: "no-such-look" }` as `LookValues`.
+
+## Wrong
+None.
+
+## Changes dropped
+None. "Changes to known entries" is empty in the file.
+
+## Covered
+R10-T21-1
+

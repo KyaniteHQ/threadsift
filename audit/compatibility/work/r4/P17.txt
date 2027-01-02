@@ -1,0 +1,149 @@
+# P17
+
+### P17-1 Lookup of Items stored under an older spelling of their address
+- Kind: removal
+- What / which older thing it serves: `link-naming.ts` looks for an Item not only under the address that `parseLink` gives, but also under "stored spellings" (YouTube addresses with more query, `m.youtube.com/watch`). It serves Items that an older `parseLink` saved; commit 72853412 says "When only older spellings exist, reuse the lowest matching Item id" and "Keep stored keys and aliases intact".
+- Places: `src/core/kernel/link-naming.ts:7` (import), `:14` (`addresses` list of `Naming`), `:20-34` (`storedAddressesRead`), `:36-43` (`storedAddresses`), `:45-83` (`matchingAddresses`, with the `candidates` range scan), `:85-99` (`addressesOf`, `storedLink`), `:106-112` (`namingOf`), `:130-135` (`firstStored`, `namedItem`); `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`); `src/features/paste/core/links-held.ts:21,30,36-40`. Callers: `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`. Kept alive by `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122-145`, `docs/architecture/speed.md:35`.
+- Proof: Every save takes the key from `parseLink`, and `storedLink`/`addressesOf` only ever swap it for a key that is already stored. So from an empty library each stored key is a `parseLink` result. The range scan can only find something different if `parseLink(storedKey)` differs from `storedKey`. Commit d912940c (#1400) kept the lookup for "only the spellings a Paste can store": then `m.youtube.com/watch?t=1&?v=abc` was still stored as an `m.youtube.com` key. The next day 8e9fe1cb (#1424) fixed `youtubeAddress` (it reads the video id again after filtering), so that reason is gone; the lookup was not removed with it. I ran `parseLink` twice over 77,616 made-up addresses on 11 hosts. The only results that change on the second read are YouTube addresses whose query holds a doubled question mark (`watch???v=abc`). Such a link finds its own key by the exact match, so what today's build would lose is only that this malformed link and the proper link of the same video become one Item.
+- What stays: the exact match on `items.normalized_url`, and the short links (`item_aliases`, `aliasedItemsRead`, the `alias` kind of `Naming`).
+- Needs a step first: on each Instance, convert every `items.normalized_url` that differs from `parseLink(normalized_url).normalizedUrl`, and settle by hand two Items that then get the same address. Otherwise a repeated Paste of such a link makes a second Item, and the filter by web address misses the old one.
+
+### P17-2 `spellingOf` parses the stored address again
+- Kind: removal
+- What / which older thing it serves: `spellingOf` compares `parseLink(originalUrl).normalizedUrl` with `parseLink(normalizedUrl).normalizedUrl` instead of with `normalizedUrl`. The second parse only matters for a key that an older `parseLink` wrote.
+- Places: `src/core/contract/link-place.ts:14`
+- Proof: Same as P17-1: a key of today's build is already a `parseLink` result. The rest of `spellingOf` stays, because `originalUrl` keeps the handle and the case that the owner pasted, and it can be a short link, for which the comparison has to fail.
+- Needs a step first: the conversion of P17-1.
+
+### P17-3 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: unsure
+- What / which older thing it serves: A branch for an `originalUrl` that is no URL. No older form is known; it came with ba5ef770 or a commit before it and has moved along since.
+- Places: `src/core/contract/link-place.ts:13`
+- Proof: `itemAddressFor` (`link-place.ts:70`) runs `new URL` on the address before each insert (`src/features/item/core/item-insert.ts:31`), and the answer schema demands an HTTP URL (`src/core/contract/item-wire.ts:28`). `communityOf` in the same file (`:31`) calls `new URL(originalUrl)` without a guard. What keeps it unsure: `ITEM_CELLS` (`src/features/backup/core/restore-item-cells.ts:13-18`) and `ITEM_RULE` (`restore-rules.ts:92-101`) do not check `original_url`, so a damaged or forged zip may be able to store such a value. I did not run that case. If Restore refuses it, the branch is dead.
+- Needs a step first: none
+
+### P17-4 A stored Look value that the build no longer offers reads as the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a value in `instance_look` that is no option of its setting into the setting's default. It serves rows of an older build; commit 2c719f20 documented it as "An obsolete option reads as the default", and 5218ebc4 later replaced the Styles and dropped settings.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the fallback in `:61`); used in `src/features/access/core/instance-look.ts:11-13`
+- Proof: The only two writers are `initializedLook` and `writeLook`. Both get values that the strict enum schema `LookValuesSchema` already accepted (`src/features/access/http/look-routes.ts:29,38`). `instance_look` is left out of the Export, so a Restore cannot bring a value. Nothing of today's build can therefore store an unknown option. The general `knownLook` can read the rows afterwards; it leaves an unknown value out, which then counts as never chosen.
+- Needs a step first: on each Instance, delete the rows of `instance_look` whose key or value today's `LOOK_SETTINGS` does not have.
+
+### P17-5 A browser supplies its cached Look to an Instance that has none (`/initialize`)
+- Kind: unsure
+- What / which older thing it serves: At sign-in the web app sends cached Theme and Look choices for settings that have no row on the Instance. It was built for the change from looks kept in the browser to looks kept on the Instance; 2c719f20 says "Once the new build serves requests, a signed-in browser can supply choices for missing rows."
+- Places: `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts` (`initializedLook`), `web/src/look/look-api.ts:21-26` (`initializeLook`), `web/src/look/look-queue.ts:43-49` (`initialized`), `:193-204` (`missing`, `filled`), `test/look-routes.test.ts:43-53`
+- Proof: When the owner is signed in, a pick goes into the cache and also into the queue (`web/src/look/use-settings.ts`, `commit`), and it leaves the queue when the Instance has stored it. An adopted value comes from the Instance. So the owner's own picks normally leave no cached value without a row. Three cases of today's build remain: (1) a visitor of a demo Instance picks a look, which stays in the cache because the queue is open only for the owner (`web/src/app/App.tsx`, `ownerDatabase`), and then signs in as the owner in the same browser; (2) the database is replaced by an empty one at the same web address; (3) the browser storage is full and the pick was never saved. Without the route the owner sees the default look in those cases and picks once more. Whether case 1 is wanted is the owner's decision.
+- Needs a step first: open each Instance once, signed in, in the browser whose look should stay, so that its choices are stored.
+
+### P17-6 Lint message that protects files of "a newer build"
+- Kind: removal, my choice
+- What / which older thing it serves: The message of the rule `listed-file-deletes` gives "a newer build" as one reason why a listing can hold a file that must not be deleted. That is the case of an older build that runs after a newer one.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109` (the words "a newer build"). Linked code outside this share: `isSweptKey` in `src/core/contract/file-keys.ts:145-147` and its filter in `src/core/compose/file-cleanup.ts:73`.
+- Proof: The other two reasons in the message, a Restore and a later write, are current, so the rule stays and only these words go. The filter `isSweptKey` spares files under `items/` that are neither a post text nor an image. I found no writer of another kind in today's build, so its effect seems to be to spare the files of another build; I did not trace every caller of the file store, so treat the filter as unsure.
+- What he loses: if he drops the filter too, a build that runs after a rollback would delete files of a kind that only the newer build knows.
+- Needs a step first: none for the words. For the filter: look whether `items/` holds files of other names.
+
+### P17-7 The live deploy puts the earlier Worker back
+- Kind: removal, my choice
+- What / which older thing it serves: After a failed `/api/session` check, `live-deploy.sh` restores the version that ran before. This serves no particular old build; it is a general way back to an older one.
+- Places: `tools/live-deploy.sh:4-5` (`run` is needed apart from `message` only here), `:24-32` (`single_version`, `serving_version`), `:49` (`previous`, `version`), `:65`, `:68-94`; `test/live-deploy.test.ts:124-178` except the first case (`:125-133`), and in the fake `pnpm` the parts for `deployments` and `d1 query` (`:18-20`, `:24-32`), `HEALTHY_AFTER_ROLLBACK` (`:45`), `EARLIER`, `OTHER`, `migratedAt`, `otherDeploy`.
+- Proof: Building, migrating, publishing and checking end at line 62. Everything after it runs only to go back. It already refuses when a migration is newer than the earlier deployment (`:73-79`), because older code may not read the new schema.
+- What he loses: a broken build without a migration stays live until he deploys a fix or goes back by hand. A failed deploy is a real failure of today's build, so keeping this is reasonable. The job must still fail when the check fails.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/access/http/look-routes.ts:31,41` `knownLook(c.req.valid("json"))`: a second check behind the strict schema that changes nothing at run time. It was there from the first version (2c719f20) beside the same strict schema, and it seems to serve only the types (`exactOptionalPropertyTypes`). Style, not an older form.
+- `web/src/look/look-storage.ts:24-32` `cachedValues`: checks browser storage where it enters and leaves out what it does not know; no special recognition of an old form.
+- `web/src/look/look-storage.ts:16` and `look-queue.ts` `removeBefore`, `choiceOrder`, `followOtherTabs`: "older" choices are picks of today's build in two tabs or without a connection.
+- `test/look-routes.test.ts:27-32`: `library`, `plex` and `density` are names of removed options, but the test proves the refusal of any unknown value.
+- `src/core/contract/links.ts:33,71` `twitter.com` and `mobile.`, `:95-106` repeated `.git`, `:51` leading zeros: forms of links that people paste today.
+- `src/core/contract/link-place.ts:28-35` `communityOf` without a stored community: reads the community from the pasted address.
+- `src/core/contract/link-place.ts:71-73` removal of credentials: `itemAddressFor(…, "owner")` needs it for a link pasted with a password.
+- `src/features/paste/core/links-held.ts:50` `replaced`: `saveItem` passes the address that a Paste replaces.
+- `web/src/access/LogWriteSection.tsx:16` status `history`: a reset code that this tab asked for before a reload, read from `reset-code-memory.ts`.
+- `src/features/item/core/made-picture.ts:117` `now - HOUR_MS + 5 * MINUTE_MS`: a shorter pause after Codex could not start, not an old time format.
+- `test/live-deploy.test.ts:23` `threadsift-old`: another database in the list that the script has to pass over; only a name in a fake.
+- `test/x-oembed/*.json` of this share: each is read by `x-oembed-cut.test.ts` or `x-oembed-rules.test.ts`, and X still sends these answers.
+- `design/system/fonts/LICENSE`: the three Geist fonts are still loaded by `design/system/smart-faces.css`.
+- `src/core/contract/limits.ts`: every constant has a reader outside the file.
+- `web/src/store/list-state.ts:32-34` `copies.get(item.id) ?? item` and `test/list-copies.test.ts`: two answers of one build that arrive in the wrong order.
+
+## Files
+- read: /home/user/ts-src/.claude/skills/codebase-design/LICENSE
+- read: /home/user/ts-src/.claude/skills/typescript-best-practices/LICENSE
+- read: /home/user/ts-src/.claude/skills/ub-mode/LICENSE
+- read: /home/user/ts-src/design/system/fonts/LICENSE
+- read: /home/user/ts-src/src/core/contract/limits.ts
+- read: /home/user/ts-src/test/linear-text.test.ts
+- read: /home/user/ts-src/test/x-oembed/link-and-hashtags.json
+- read: /home/user/ts-src/test/link-identity.test.ts
+- read: /home/user/ts-src/src/core/kernel/link-naming.ts
+- read: /home/user/ts-src/test/link-opening.test.ts
+- read: /home/user/ts-src/src/core/contract/link-place.ts
+- read: /home/user/ts-src/src/features/paste/core/links-held.ts
+- read: /home/user/ts-src/src/core/contract/links.ts
+- read: /home/user/ts-src/test/lint-cases.ts
+- read: /home/user/ts-src/.claude/hooks/lint-fix.sh
+- read: /home/user/ts-src/test/list-copies.test.ts
+- read: /home/user/ts-src/web/src/store/list-counts.ts
+- read: /home/user/ts-src/test/list-filters-and-counts.test.ts
+- read: /home/user/ts-src/test/list-fixtures.ts
+- read: /home/user/ts-src/web/src/store/list-order.ts
+- read: /home/user/ts-src/web/src/base/list-paging.ts
+- read: /home/user/ts-src/web/src/store/list-state.ts
+- read: /home/user/ts-src/web/src/library/ListBody.tsx
+- read: /home/user/ts-src/tools/checks/lint/listed-file-deletes.ts
+- read: /home/user/ts-src/web/src/base/listeners.ts
+- read: /home/user/ts-src/web/src/frame/ListParts.tsx
+- read: /home/user/ts-src/web/src/library/ListRows.tsx
+- read: /home/user/ts-src/web/src/library/ListTools.tsx
+- read: /home/user/ts-src/.github/workflows/live-check.yml
+- read: /home/user/ts-src/tools/live-deploy.sh
+- read: /home/user/ts-src/test/live-deploy.test.ts
+- read: /home/user/ts-src/smoke/live-reads.ts
+- read: /home/user/ts-src/smoke/live.spec.ts
+- read: /home/user/ts-src/web/src/reader/LoadComments.tsx
+- read: /home/user/ts-src/web/src/base/loaded.ts
+- read: /home/user/ts-src/web/src/settings/LoadedSection.tsx
+- read: /home/user/ts-src/web/src/frame/loading-filtering.ts
+- read: /home/user/ts-src/web/src/frame/LoadingFilters.tsx
+- read: /home/user/ts-src/web/src/highlights/LoadingHighlights.tsx
+- read: /home/user/ts-src/web/src/library/LoadingLibrary.tsx
+- read: /home/user/ts-src/web/src/kit/LoadMore.tsx
+- read: /home/user/ts-src/test/network-guard-cases/local-answers.case.ts
+- read: /home/user/ts-src/src/features/access/core/log-recovery.ts
+- read: /home/user/ts-src/extension/lib/log.ts
+- read: /home/user/ts-src/web/src/access/LoginScreen.tsx
+- read: /home/user/ts-src/web/src/access/LogResetForm.tsx
+- read: /home/user/ts-src/web/src/access/LogWriteSection.tsx
+- read: /home/user/ts-src/test/x-oembed/long-cut-bare.json
+- read: /home/user/ts-src/test/x-oembed/long-cut-korean.json
+- read: /home/user/ts-src/test/x-oembed/long-cut-link.json
+- read: /home/user/ts-src/test/x-oembed/long-cut-media.json
+- read: /home/user/ts-src/test/x-oembed/long-cut-two-links.json
+- read: /home/user/ts-src/test/x-oembed/long-whole-links.json
+- read: /home/user/ts-src/web/src/look/look-api.ts
+- read: /home/user/ts-src/src/core/contract/look-contract.ts
+- read: /home/user/ts-src/web/src/look/look-early.ts
+- read: /home/user/ts-src/tools/ui-notes/look-file.ts
+- read: /home/user/ts-src/web/src/look/look-queue.ts
+- read: /home/user/ts-src/test/look-routes.test.ts
+- read: /home/user/ts-src/src/features/access/http/look-routes.ts
+- read: /home/user/ts-src/web/src/look/look-row.ts
+- read: /home/user/ts-src/web/src/look/look-storage.ts
+- read: /home/user/ts-src/web/src/look/look.ts
+- read: /home/user/ts-src/web/src/look/LookChoices.tsx
+- read: /home/user/ts-src/web/src/look/LookNotes.tsx
+- read: /home/user/ts-src/web/src/look/LookPanel.tsx
+- read: /home/user/ts-src/web/src/settings/LookSection.tsx
+- read: /home/user/ts-src/test/loopback-server.ts
+- read: /home/user/ts-src/tools/sample-instance/loopback.ts
+- read: /home/user/ts-src/test/lost-answers.test.ts
+- read: /home/user/ts-src/test/made-picture.test.ts
+- read: /home/user/ts-src/src/features/item/core/made-picture.ts
+- read: /home/user/ts-src/extension/entrypoints/options/main.ts
+- read: /home/user/ts-src/extension/entrypoints/popup/main.ts
+- read: /home/user/ts-src/web/src/main.tsx
+- read: /home/user/ts-src/web/public/manifest.webmanifest
+- read: /home/user/ts-src/smoke/many-links-flow.ts

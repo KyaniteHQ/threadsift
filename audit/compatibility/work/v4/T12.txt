@@ -1,0 +1,74 @@
+# T12, hunt round 3
+
+Checked at d87f10a4. "Ran" means: in a copy of the tree, deleted afterwards.
+
+## Covered
+- P05-1 -> T12-1 (`src/features/item/core/captured-page.ts:43`)
+- P05-2 -> T12-1
+- P05-12 -> R1-T12-1. Its open point, the size of the whole record line, is answered there: the general check compares the same line with the same limit, so `record-refused` is not needed for it.
+- P07-12 -> T12-1 (`docs/architecture/database-and-search.md:65`)
+- P10-12 -> T12-1
+- P16-1 -> T12-1. It also names `src/features/paste/core/batch-paste.ts:117`. That line needs no edit: it reads the map of `heldRead`, which stays.
+- P16-2 -> T12-1
+- P17-1 -> T12-1. It also names `src/features/item/core/item-filters.ts:95`. That line needs no edit: `namedItem` stays.
+- P17-2 -> T12-1 (`src/core/contract/link-place.ts:14`)
+- P17-3 -> T12-2. The case that it did not run is in the entry: a Restore takes any text as `original_url`. So the check stays.
+- P19-5 -> T12-3. It asks for removal, but the known "stays" is right. The rule it cites against such an address in a Restore (`src/features/backup/core/restore-cell-schemas.ts:53`) is used only for Waiting links, not for Items. An altered Export can bring a password into an Item of today's build, and this row is the only cover for the demo in that case.
+- P19-8 -> R2-T12-1
+- P24-4 -> T12-1
+- P25-1 -> T12-1
+- P25-2 -> T12-1
+- P28-4 -> T12-1
+- Q12-7 -> T12-1
+- Q2-2 -> T12-1
+- Q2-17 -> R1-T12-1. It keeps the size check and the state `record-refused` because it did not prove the size; the entry answers that.
+- Q7-1 -> T12-1
+- Q7-2 -> T12-1
+
+Under the changes: P10-1, P26-1, Q2-1. New entry: P03-11.
+
+## Changes to known entries
+### CHANGE T12-1
+- From: P26-1, Q2-1 (both speak about malformed links with repeated question marks)
+- Add places: `src/core/contract/links.ts:89-93` (`untrackedQuery`): the small recommended addition belongs here, NOT in `src/core/contract/share-addresses.ts:48-51`:
+  ```
+  const search = YOUTUBE_HOSTS.has(host) ? url.search.replaceAll(/([?&])\?+/gu, "$1") : url.search;
+  const kept = filteredQuery(search, (pair) => pair !== "" && !isTrackingParam(pair, host));
+  ```
+  `YOUTUBE_HOSTS` is already imported there (`:11`).
+- Correct: the entry recommends to append `.replace(/^\?+/u, "")` in `youtubeAddress` and says that then "3,000,000 random addresses all read back as themselves". That does not hold for all malformed links. The addition removes question marks only at the start of the finished query, after the tracking, `t` and `list` fields were filtered.
+  - Ran with the addition of the entry: `https://youtube.com/playlist???utm_source=a` becomes `https://youtube.com/playlist?utm_source=a`, and reading that again gives `https://youtube.com/playlist`. `https://youtube.com/playlist?t=1&??t=2&list=P` becomes `…/playlist?t=2&list=P`, and then `…/playlist?list=P`. Of 1,000,000 random YouTube addresses made mostly of repeated question marks, tracking fields, `t` and `list`, 189,777 changed on a second reading.
+  - Cause: a field that starts with two or more question marks is not recognised as `t` or `utm_source`, because the key is read with the extra marks (`queryKey`, `share-addresses.ts:31-33`).
+  - Ran with the addition above instead: 0 of 1,000,000 changed. `test/link-identity.test.ts`, `test/kernel-reads.test.ts`, typecheck and the lint of the file pass.
+  - Without any addition the removal is still right. The loss is only that such a malformed link and the clean link can become two Items, as the entry says.
+  - Run the script of step 2 with this addition in place.
+- Verdict changes to: no change (delete after a step)
+
+### CHANGE R1-T12-1
+- From: P10-1
+- Add places: `docs/architecture/export-backup-and-restore.md:51`, second sentence ("An Export fails rather than leave one out, because the page cannot be fetched again."): it describes the failure that goes. Replace it, for example with "An Export always writes it, because the page cannot be fetched again. If a Restore could not read it, the Export names the Item among the refused records." The first sentence stays.
+- Correct: nothing. The entry says for the docs only that `speed.md:62` needs no edit; the line above was missing.
+- Verdict changes to: no change (delete after a step)
+
+## New entries
+### R3-T12-1 A filter in the backup test for optional columns that no table has
+- Verdict: delete now
+- Merged from: P03-11
+- What it is, and which older thing it serves: `test/backup-tables.test.ts` checks that each column of each table is either exported or left out on purpose. It also takes the "optional" fields of a table and filters three names out of them. These three are the only names that an optional field can have, so the filter always gives an empty list. It was written while the type still allowed any text as an optional field. No older data is behind it; it is dead code in a test.
+- Places:
+  - `test/backup-tables.test.ts:10-14` (imports `OPEN_WORK_FIELD`, `PENDING_PAGE_ADDRESS_FIELD`, `PENDING_PAGE_FIELD`): delete
+  - `test/backup-tables.test.ts:97-106` (`listed`): becomes `const listed = columns.concat(leftOut);`
+  - `test/backup-tables.test.ts:112` (message "is in none of the exported, optional and left-out sets"): drop "optional", because a real column cannot be placed there
+  - Stay: `optional = []` at `:94` and its use in `named` at `:96`. They let the test find an optional field that has the name of a column.
+  - Stay: the three fields themselves (`src/core/contract/open-work.ts:5-17`) and `BackupTable.optional` (`src/features/backup/core/backup-table-types.ts:13`). They carry open work and waiting pages through an Export.
+- Proof:
+  - The type of `optional` is a list of `OpenWorkField`, which is exactly these three names (`src/core/contract/open-work.ts:11-17`). Only the table `items` sets it (`src/features/backup/core/backup-item-table.ts:32`). The filter lets a name pass only for another table or another name, and neither exists.
+  - 49a5577f (#1027, 12 December 2026) brought in the filter, and f62944a4 (#1028, 13 December) added two names to it. At that time and until at least b18827cf (#1092, 20 December) the type was a list of any text. Since then it allows only the three names.
+  - Ran: with the places changed as listed, `test/backup-tables.test.ts` passes, and so do typecheck and the lint of the file.
+- What you tried to save it:
+  - A table other than `items` that gets one of the three fields by mistake: today the message would be "is listed but the table has no such column". That table would need a new entry in the code. The Export would then ask another table for a field that only `items` has. No present table does it, and a guard for a later mistake is not a current behaviour.
+  - A real column with the name of an optional field: `twice(named)` still finds it.
+- Must keep working, and how to check it: `node_modules/.bin/vitest run test/backup-tables.test.ts`. A new column that no list names must still fail the test.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: 14

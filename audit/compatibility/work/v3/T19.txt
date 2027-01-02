@@ -1,0 +1,70 @@
+# T19, hunt round 2
+
+Checked at d87f10a4 by reading the code, the tags and the history. One thing was run: the lint, in a throwaway copy (R2-T19-1).
+
+## Covered
+- P04-8 -> T19-2
+- P04-9 -> T19-1
+- P04-13 -> T19-3 (it says "unsure", because a memory can get lost or setup can stop before its step 9. The entry answers both: the skill asks the same question before the next link)
+- P05-7 -> T19-9 (says "removal"; the entry stays unsure. That the Instance sends a number is known. Open is whether the Bot's language model, which types the event into the file, ever quotes it)
+- P05-14 -> T19-7
+- P05-15 -> T19-7 (one `mkdir` of `:107` and `:187` must stay; the entry keeps `:187`)
+- P06-2 -> T19-1
+- P06-3 -> T19-9 (as P05-7)
+- P06-7 -> T19-3
+- P06-8 -> T19-4
+- P06-9 -> T19-2
+- P06-14 -> T19-11
+- P20-4 -> T19-13
+- Q8-10 -> T19-10 (with its change in v2)
+- Q9-19 -> T18-2 (the bookmark window) and T19-9 (the task id)
+- Q10-10 -> T19-10 (with its change in v2)
+- Q10-28 -> T19-4
+- Q11-4 -> T19-10 (with its change in v2. It wants the doc rule to wait for a bot release; that is needed only if a sentence or the script changes)
+- Q11-5 -> T19-1 (it also offers `bot/scripts/threadsift.sh:573` and `:782`; both refuse instead of going on, and stay)
+- Q11-10 -> T19-2
+- Q11-11 -> T19-3
+- Q11-12 -> T19-4
+- Q11-16 -> T19-7
+- Q11-17 -> T19-7 (the `-f` test at `:247` stays as a clear refusal)
+- Q11-25 -> T19-9
+- Q13-6 -> T19-10 (with its change in v2)
+- Q13-25 -> T19-7
+- Q13-26 -> T19-7 (`:247` as above)
+- Q7-16 -> T19-7
+- P04-5 -> T19-5 (it asks for a plain refusal when the releases differ; the entry keeps one)
+- Q11-14 -> T19-5 (it lists `bot/skills/threadsift-setup/SKILL.md:19-28`; lines 27 and 28 stay, because the line's other errors and the save need them. The step first of the entry, to publish the template again, stands)
+
+P04-4 and Q11-13 are under CHANGE T19-6. P28-10 is a new entry.
+
+## Changes to known entries
+### CHANGE T19-6
+- From: P04-4, Q11-13
+- Add places:
+  - `bot/skills/threadsift-setup/SKILL.md:30` (step 7): delete "; when its step 2 stages a skill, save it with steps 5 and 6 of this skill in place of that guide’s step 3". The sentence then ends at "brings the routine prompts to it." The rest of step 7 stays.
+- Correct: the entry names only the clause in line 19. The clause in line 30 is the second half of the same guard. 1fe0492b (#971, 2026-12-07) brought in both, together with the corrected step 3 of `bot/update.md`. Every guide from bot-v19 to bot-v24 has the same step 3 (`bot/update.md:11`): keep the stage on an error, and run `skill-saved` only after the save is reported.
+- Correct: CHANGE T19-5 in v2 says that the clause in line 30 stays, because one release everywhere reaches it. The situation is real: the first "update threadsift" after an install stages the skill of the same release again. But the detour is not needed for it. The guide's own step 3 saves that skill in the right order. Today's build already relies on it in the same situation: the next sentence of step 7 sends a Bot that has its routines to `bot/update.md` without the detour.
+- What was tried to save it: steps 5 and 6 also read the library back and check that the skill is enabled for this Bot; step 3 of the guide does not. In this turn step 6 has just made that check, and step 7 is reached only when it passed. So only a second check after saving the same text again is lost. No other update makes that check.
+- Goes before or with: unlike the clause in line 19, this one does not fall away with T19-5. It needs its own edit, in the same bot release and newly published template. It can go together with R1-T19-1, because steps 5 and 6 of the setup skill remain.
+- Verdict: unchanged, "delete after a step". The step is the same: the shared computer runs bot-v19 or later. Not tried with a real Bot.
+
+### CHANGE T19-5
+- From: P04-4, Q11-13
+- Correct: the place `bot/skills/threadsift-setup/SKILL.md:30`, which v2 added as "stays", belongs to T19-6 (see above). Its clause goes there, and T19-5 itself does not touch the line.
+- Verdict: unchanged
+
+## New entries
+### R2-T19-1 The lint skips the folder `.claude`
+- Verdict: stays
+- Merged from: P28-10
+- What it is, and which older thing it serves: the lint leaves out everything under `.claude`. The line came when copied skills with scripts stood there, and those scripts are gone.
+- Places: `oxlint.config.ts:169` (`".claude/**"` in `ignorePatterns`): nothing to do
+- Proof: fd7ca2b5 (2026-11-04) added it in the change that copied the Impeccable skill with its scripts. 5a4f4fcb (2026-12-29, #1430) deleted that copy, and Git tracks no JavaScript or TypeScript file under `.claude` today. So the first reason is gone, but a current one remains:
+  - Claude Code, which the repository is set up for (`.claude/settings.json`), makes its worktrees in `.claude/worktrees/<name>/` by default (https://code.claude.com/docs/en/worktrees.md, read 2027-01-01). `AGENTS.md:11` tells agents to work in a worktree, and `.gitignore` does not list that folder.
+  - In a copy I put one faulty file into `.claude/worktrees/w/src/`. With the line, the lint passed. Without it, the lint of the main checkout failed with six errors in that other worktree's file.
+- What you tried to save it (here: what you tried to remove it): without any worktree in the folder the lint passes without the line, as the finder says. The push hook also would not notice, because it checks a clean copy of the commit. c74942eb (2026-11-05) says that the agents' worktrees then stood outside the repository. But the default place of the tool is enough for a real case, and `pnpm run lint` by hand or by an agent in the main checkout would report the unfinished work of another branch.
+- Difference from T27-10 c: the formatter's entry there names `.claude/skills/**` only. It never covered the worktrees, so its removal stands.
+- Must keep working, and how to check it: `pnpm run lint` in a checkout that holds a worktree under `.claude/worktrees`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

@@ -1,0 +1,148 @@
+### H08-1 X verification revision
+- Kind: removal
+- Drop the same-item upsert increment, revision column, projection, argument and equality checks. Keep row existence, job ownership and guarded publication.
+- Places: `src/core/x-verifications/x-verification-rows.ts:11,23-28,42,51` verificationStarted and VerificationAt, `src/core/schema/x-verification-tables.ts:10`, `src/core/x-verifications/x-verification-read.ts:14,20`, `src/features/x/core/x-verify-job.ts:47,62,75,77`, `src/features/x/core/x-verify-store.ts:49,61,73`, `src/features/x/core/x-verify-publish.ts:21,95`.
+- Proof: aa51d417 gives the replacement its own job. The only production queue path in `src/features/x/core/x-intake-writes.ts:48-57` runs readingStopped first in the guarded batch at `src/features/x/core/x-intake-answer.ts:78`. It deletes that item's verification (`src/features/item/core/item-reading.ts:12-23`), so insertion always starts at zero. The job claim guards in `src/core/jobs/job-finish.ts:89,129,186` distinguish stale jobs. Preserve the exhaustion existence test at `src/core/jobs/job-spec.ts:65`. Direct requeue tests bypass intake (`test/x-verify-job.test.ts:203-224`, `test/x-verifications.test.ts:67,82,111,128`). Exercise actual replacement there and drop fixture revisions in `test/x-intake-rows.ts:50,59` and `test/x-verify-stored-fixtures.ts:44`.
+- Needs a step first: Finish or cancel outstanding verifications including nonzero revisions, stop writers and convert each database with H08-17.
+
+### H08-2 Closing the previous X job twice
+- Kind: removal
+- Drop the extra closeVerifyJob call and its dedicated helper from the queue path.
+- Places: `src/features/x/core/x-verify-store.ts:44`, `src/core/jobs/job-close.ts:66-83`.
+- Proof: The preceding readingStopped in H08-1 already closes both intake job kinds, including x_verify (`src/core/contract/job-contract.ts:1`). No intervening job can appear inside the batch. The direct double enqueue at `test/x-verify-job.test.ts:203-224` omits this step.
+- Needs a step first: none
+
+### H08-3 Restored task masquerading as a Verify task
+- Kind: removal
+- Remove readTask's extra non-null callback hash filter and imports used solely by it.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81`.
+- Proof: a9a050a2 guarded against a restored Digest task taking the deleted Verify task's id. d912940c removed AI tasks from backups (`test/backup-tables.test.ts:50`). Fresh ids auto-increment (`src/core/schema/ai-task-tables.ts:12`) and creation supplies the hash (`src/features/ai/core/bot-task-start.ts:78-88`). Keep missing-task failure at line 121 and actual callback authentication in `src/features/ai/core/callback-credential.ts:49`.
+- Needs a step first: Finish or cancel old Restores and Verify waits.
+
+### H08-4 Restore finish sweep of imported AI tasks
+- Kind: removal
+- Drop oldTasks from finishUnit and its supersededTasks import.
+- Places: `src/features/backup/core/restore-finish.ts:35`.
+- Proof: Start deletes all tasks (`src/features/backup/core/restore-start.ts:39-42`, `src/features/backup/core/restore-start-clearing.ts:18`, `src/core/ai-tasks/ai-task-lifecycle.ts:233`). Restore imports none after d912940c. Task insertion uses heldBatch at `src/features/ai/core/ai-task-writes.ts:38`, excluded through running and paused Restore by `src/core/library-hold/restore-hold.ts:19` and `src/core/schema/restore-tables.ts:28`. Keep start deletion for outstanding callbacks.
+- Needs a step first: Finish or cancel older in-progress Restores.
+
+### H08-5 Restore start's second condition
+- Kind: removal
+- Remove the starting parameter, SQLWrapper import and always-true local delete predicate. Pass unconditional values where shared helpers still require them.
+- Places: `src/features/backup/core/restore-start-clearing.ts:16-22` clearedAtStart, `src/features/backup/core/restore-start.ts:39-42`.
+- Proof: The only caller supplies SQL true. The outer guarded write decides whether any of the clearing statements execute. Keep that guard and the real conditions of other callers of shared helpers.
+- Needs a step first: none
+
+### H08-6 Reddit comment rows
+- Kind: removal
+- Remove reddit from thread_comments_source_check.
+- Places: `src/core/schema/thread-tables.ts:63`, `test/restore-row-rules.test.ts:39-40`.
+- Proof: The parent check at line 33 follows X-only THREAD_SOURCES (`src/core/contract/item-contract.ts:14`). `src/features/item/core/thread-store.ts:85,104` writes header and comments together. Reddit now supplies link metadata or pasted text (`src/features/reddit/core/reddit-reader.ts:5`, `src/features/item/core/pasted-text.ts:91`). The one-Digest migration already removes Reddit comments at `migrations/0002_one_digest.sql:153`. Reject these rows on Restore too.
+- Needs a step first: Convert old threads and preserve detached Highlights before tightening the baseline.
+
+### H08-7 Case-insensitive Reddit comment identifiers
+- Kind: unsure
+- Review the letters and lowercase transform in CommentId separately from Reddit link handling.
+- Places: `src/core/contract/comment-id.ts:5-9`, `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19,25`, `src/features/backup/core/restore-digest-cells.ts:28,37`.
+- Proof: c41ba5df accommodated Reddit case variants. X comment ids are numeric (`src/core/contract/x-wire.ts:11,60,74,88`). No real current thread needs folding, but supplied Digest references can be nonmatching strings and detached Highlights can outlive comments. Rejecting a letter could reject a whole answer that currently survives with an ignored reference.
+- Needs a step first: Check stored detached references and settle acceptance of unmatched agent references before narrowing the schema.
+
+### H08-8 Unread chosen link on identity lookup
+- Kind: removal
+- Drop Naming.identity.link and the best destructuring and object construction in namingOf.
+- Places: `src/core/kernel/link-naming.ts:14,107,111`.
+- Proof: Following 80977852, the filter path at `src/features/item/core/item-filters.ts:63,95` passes the result to namedItem at `src/core/kernel/link-naming.ts:134`, which uses only addresses or shortLink. Saving independently resolves its link at `src/features/paste/core/save-link.ts:242`. Keep storedLink's own best selection.
+- Needs a step first: none
+
+### H08-9 Extension scope projection
+- Kind: removal
+- Remove the redundant scopes-only pick in HeldScopesSchema and use the shared schema directly.
+- Places: `extension/lib/address-check.ts:11,30`, `src/core/contract/access-wire.ts:115`.
+- Proof: The shared answer already has exactly that one field. d912940c retired the rule for reading partial answers across releases. Keep validation and the ordinary wrong-address refusal at `extension/lib/refusal.ts:63`.
+- Needs a step first: none
+
+### H08-10 Inert accent hover filter
+- Kind: removal
+- Drop --acc-lift and its filter declaration.
+- Places: `design/system/tokens.css:71`, `design/system/components.css:25`.
+- Proof: These are the only definition and use in the tree. The value is always none, with no theme or runtime setter. The hover border still changes independently.
+- Needs a step first: none
+
+### H08-11 Tidy sent as proposals
+- Kind: removal
+- Retire kindForBot on both ping and task read, the proposals expectation and the old skill label.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `test/bot-kinds-apply.test.ts:34,38`, `docs/architecture/ai-tasks-and-providers.md:36`, `bot/skills/threadsift/SKILL.md:61-62`.
+- Proof: The work registry resolves tidy directly. Only the outbound translation and bot instructions need proposals (`roadmap.md:27`). Without coordination the installed bot can report unsupported-kind.
+- Needs a step first: Drain outstanding work, release and install the skill recognizing tidy and switch both ends together. Verify the installed skill as well as the script (`docs/architecture/extension-and-threadsift-bot.md:37`).
+
+### H08-12 Removed bot task families
+- Kind: removal
+- Delete topic_overview, topic_proposals and disagreement_proposals from the skill and replace the old closed topic_proposals fixture and merges answer.
+- Places: `bot/skills/threadsift/SKILL.md:61-62`, `test/bot-task-route.test.ts:128-140`.
+- Proof: No such work is dispatched by `src/features/ai/core/bot-task-kinds.ts:25-39` and the test inserts the row directly. A closed current task exercises the same refusal. Keep generic closed and unknown-task handling at `src/features/ai/core/ai-task-read.ts:30` and `src/features/ai/core/bot-answer.ts:42`.
+- Needs a step first: Clear outstanding obsolete work and update the installed skill with H08-11.
+
+### H08-13 Old Digest sample
+- Kind: removal
+- Remove summary from the bot skill's example answer.
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: The model shape at `src/core/contract/digest-schema.ts:27` and readable text at `src/core/contract/digest-text.ts:38` no longer consume that field. See the conversion at `migrations/0002_one_digest.sql:105` and `roadmap.md:27`.
+- Needs a step first: Distribute the corrected example with the bot skill release.
+
+### H08-14 Three unversioned bot aliases
+- Kind: removal
+- Move check, topics, search, save and bookmarks-send to /api/v1 and retire BOT_ADDRESSES and the special path handling for /api/items, /api/topics and /api/items/batch.
+- Places: `bot/scripts/threadsift.sh:31-37`, `src/http/app.ts:15-27` servedPath, `src/targets/node/index.ts:22`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: These are alternate addresses for the same current agent handlers (`roadmap.md:27`). The bookmark marker, task callback and install routes are distinct operations and stay.
+- Needs a step first: Install and verify the versioned script on the owner's bot before removing aliases, or those commands lose their routes.
+
+### H08-15 Bot depends on exact scope refusal prose
+- Kind: removal
+- Retire the read and delete English sentence comparisons and corresponding wording guarantee once the script reads the structured scope.
+- Places: `bot/scripts/threadsift.sh:47,57-60` refused_with and word_of, `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: `src/http/token-scopes.ts:40`, `src/features/paste/core/paste-refusal.ts:130` and `src/core/contract/error-wire.ts:34` supply the scope. Preserve check success for a valid write-only token, the missing-read explanation and saved-copy-kept. The install-token refusal at `src/features/ai/http/bot-install-routes.ts:99` lacks that discriminator and still needs separate handling.
+- Needs a step first: Upgrade and verify the installed script against structured refusals before freeing the server wording.
+
+### H08-16 Sample Digest just to wake an old bot
+- Kind: removal
+- Retire the release-only sample task and its release-wake purpose, answer and cleanup paths once an ordinary ping checks for updates.
+- Places: `src/features/ai/core/bot-release-wake.ts:67`, `src/features/ai/core/bot-task-start.ts:44`, `src/features/ai/core/ai-task-writes.ts:14`, `src/core/schema/ai-task-tables.ts:7,38`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`, `test/bot-release-wake.test.ts:69`.
+- Proof: `bot/scripts/threadsift.sh:497,514` and `bot/skills/threadsift/SKILL.md:55` let a ping end without updating. The server sends work for its side effect and discards the answer (`roadmap.md:26`). Keep actual Provider Verify, release readiness, retry and duplicate dispatch protection.
+- Needs a step first: Ship ping-triggered update, confirm the installed release reports it, drain wakes and migrate their state before removing the workaround.
+
+### H08-17 Historical migration chain
+- Kind: removal
+- Collapse 0000 through 0008 and their snapshots and journal into one final baseline. Retire the one-time transformations and tests of the transition.
+- Places: `migrations/0002_one_digest.sql:105,153`, `test/one-digest-migration.test.ts:23,36-39,65`, `roadmap.md:7`.
+- Proof: Earlier Digest and Reddit rows need conversion only in existing libraries. Empty databases need the resulting schema, including live guards such as guards_budget at `migrations/0000_library.sql:243`. Keep migration execution and refusal of incompatible Exports.
+- Needs a step first: With owner approval, stop writers, retain recoverable copies, convert populated databases and migration records on both targets, verify search and restore a fresh Export before retiring old copies.
+
+### H08-18 Named Import cursor protocol
+- Kind: unsure
+- Check whether generic named cursor reads and conditional batch writes have a user since the Import screen disappeared.
+- Places: `src/features/paste/http/import-route.ts:17`, `src/features/paste/http/batch-routes.ts:41`, `test/batch.test.ts:26,170`, `web/src/paste/batch-api.ts:23`, `bot/scripts/threadsift.sh:35-37,203`.
+- Proof: 681bacbc, 418af93a and 3628005e protected the old screen against late batches. That screen is gone (`CHANGELOG.md:35`), Paste sends links and the bot has a separate bookmark marker. But the current versioned batch API still advertises named input. Omitted previous, null and a string with timestamp have different concurrency semantics for an external caller.
+- Needs a step first: Establish whether named resumable batches remain a supported agent operation and inventory saved cursors before retiring any part. Retain stale-write checks while supported.
+
+### H08-19 Migration-free patch release policy
+- Kind: removal, my choice
+- Consider retiring the release comparison that prevents a patch from changing the migration set and the corresponding rollback promise.
+- Places: `tools/release.ts:61,121,164-175`, `tools/release-git.ts:105`, `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: The comparison protects an earlier patch installation on the same minor line. It is a reusable release guarantee. Dropping it loses the assurance that following a minor tag or rolling back within that line needs no database conversion. Keep ordinary tag, version and publication checks.
+- Needs a step first: Decide whether to withdraw that guarantee and update operator guidance before allowing such a patch.
+
+## Looked old but stays
+
+- Short aliases and matchingAddresses (`src/core/kernel/link-naming.ts:47-82`) can still find today's saves. Even a mobile YouTube query like `?t=1&??t=2&?v=abc123` can expose another key on reparsing through `src/core/contract/share-addresses.ts:31-60` and `src/core/contract/links.ts:91`. The manually seeded keys in `test/kernel-reads.test.ts:241,254` and `test/item-list-order.test.ts:122` alone would not prove this.
+- Reddit URL normalization at `src/core/contract/links.ts:154` still names links. It is independent of stored Reddit comments.
+- Disabled outlines and tag marks remain visible (`design/system/components.css:29,52`, `web/src/reader/Tags.tsx:12`) after read controls disappeared.
+- The held-pipe wait at `src/targets/node/cli-process.ts:155` handles a subprocess inheriting the pipe after its parent exits.
+- Same-build tabs can change settings (`web/src/look/look-storage.ts:40`) or move filing inputs while work waits (`src/features/catalog/core/filing.ts:82`).
+- Restore holds, expiry, cancellation and isolation still protect against concurrent writes, sweeps and late file completions. Export entry names still handle a refresh between slices (04df7db1, 6085889f, 556709c2, 7055e566).
+- Extension host permission, target packaging and store checks serve current installs (`tools/extension-chrome-save.ts:52`). Bot integrity checks still check downloaded files independently of route compatibility.
+
+## Covered
+
+Read all 54 full H08 messages from 42d1a11d through 556709c2, rereading long output in sections. Traced change leads at d87f10a4 through current producers, consumers, schema, fixtures, styles, release tooling and guidance. Also checked copy and reading state, owner deployment, release tags, Extension address failures and packaging, Grok CLI update locks, Reddit sessions, Provider selection, wiki jobs, read controls, OpenRouter navigation, list paging, token budgets, Export expiry and Restore races. The old CLI updater, Reddit session ordering, special Extension 404 response and removed screen flows have no surviving dedicated path in the searches.
+
+Initial web/src/import*, test/*youtube* and tools/*listing*.ts globs missed. Retried by searching directories and narrowed oversized searches. Static inspection only. No live installs, stored owner data or runtime tests checked. H08-7 and H08-18 remain uncertain.

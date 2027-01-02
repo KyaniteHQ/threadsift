@@ -1,0 +1,130 @@
+# H06: history slice 2026-11-19 to 2026-11-25 (99 commits, #619 to #748)
+
+Most of what this slice touched (Vault mirror, Proposals, Pins, Topic pages, Log, OpenRouter, Reddit account, MCP, the folder layout of #652) is gone from the tree. What is left:
+
+### H06-1 Chain of nine migrations
+- Kind: removal
+- What / which older thing it serves: files 0000 to 0008. Files 0001 to 0008 only bring an older database to today's schema (drop Proposals, Log and Vault tables, clear Reddit text, rename token scopes, rebuild `jobs` twice).
+- Places: `migrations/0001_daily_copy.sql:1` to `migrations/0008_highlight_note.sql:1`, `migrations/meta/_journal.json`. Kept alive by `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts` and the parts of `test/migration-fixtures.ts` only they use.
+- Proof: an empty database needs only the final schema. The data statements (for example `UPDATE agent_tokens ... 'digest' THEN 'change'` in 0007, the `DELETE ... 'topic_overview', 'proposals'` in 0002) match only rows of older builds. Roadmap item 1 plans the baseline. The runner (`src/targets/node/database.ts:50`, `src/targets/worker/migrate.ts:22`) stays. `test/d1-migrations.test.ts` is not listed: it tests D1 limits.
+- Needs a step first: every Instance has applied 0008; its `d1_migrations` rows are then rewritten to the baseline. All earlier Exports and Daily copies become unusable, so take a new Export and prove that it restores.
+
+### H06-2 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress of an older build. Always null today.
+- Places: `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67` (CHECK `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `test/restore-row-rules.test.ts:28`; the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: a search of `src` finds no writer and no reader, only the schema, the left-out list and the trigger exclusion. The test says "no code writes the column and no Export holds it". The doc says it stays only because a table CHECK names it and `items` may not be rebuilt, which a baseline ends.
+- Needs a step first: H06-1. `items` cannot be rebuilt in place without running its cascades, so the owner's data must be moved into the baseline schema.
+
+### H06-3 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: #685 (4a79c3ab) added the column when Reddit and X shared the thread tables. Reddit comments are no longer stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `docs/architecture/database-and-search.md:38` (last clause).
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), `threads` already allows only `'x'` (`thread-tables.ts:33`), and 0002 deleted every Reddit comment row.
+- Needs a step first: H06-1.
+
+### H06-4 The constant column `source` on `threads` and `thread_comments`, with its composite key
+- Kind: unsure
+- What / which older thing it serves: told Reddit rows from X rows in shared tables (#685). Both columns can now hold only `'x'`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; unique index `items_id_source` in `src/core/schema/item-tables.ts:72`; `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; `src/features/item/core/thread-store.ts:45`, `:52`, `:62`, `:90`, `:108`; `src/features/item/core/thread-removal.ts:40`; `docs/architecture/database-and-search.md:64`.
+- Proof: the writer copies `items.source`, and the one filter found (`thread-removal.ts:40`) compares with the only possible value. What remains is a refusal: the composite foreign key and CHECK together stop a thread under an Item that is not from X. Not established: whether Restore relies on that for a hostile zip, or another check already refuses it.
+- Needs a step first: H06-1, and a new Export (the exported columns change).
+
+### H06-5 Kind `tidy` sent to the Grok Bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+- Proof: it only renames the kind on the wire; the Instance looks the kind up by its own name (`botKindOf`). Without it the bot would get `tidy`.
+- Needs a step first: teach `bot/skills/threadsift/SKILL.md:61` the kind `tidy`, release the bot and update the owner's Bot.
+
+### H06-6 Removed task kinds and the old Digest field in the bot skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals` and the `summary` of the example Digest, for an Instance before #1435, #1436 and #1441.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `:121`; `roadmap.md:27`.
+- Proof: the Instance has the work kinds `digest`, `related_pick` and `tidy` only (`src/core/compose/bot-kinds.ts:9-17`), plus `x_intake`. `proposals` arrives only through H06-5. `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27`) has no `summary`.
+- Needs a step first: `proposals` goes together with H06-5, in one bot release.
+
+### H06-7 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: answers `/api/items`, `/api/items/batch` and `/api/topics` as their `/api/v1` addresses for the installed bot script.
+- Places: `src/http/app.ts:15-24` (`BOT_ADDRESSES`, `servedPath`, option `getPath`), `src/targets/node/index.ts:7`, `:22`; the exception in `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`.
+- Proof: a pure alias map. AGENTS.md names it the one exception to the rule against serving older clients. An old address would then meet the normal unmatched-route answer.
+- Needs a step first: move `bot/scripts/threadsift.sh` to `/api/v1`, release it and update the owner's Bot.
+
+### H06-8 Token scopes of kind `unreadable`
+- Kind: unsure
+- What / which older thing it serves: a token whose stored scopes do not decode (#668). It matters for a database in which 0007 left a value it did not convert.
+- Places: `src/core/contract/agent-token-contract.ts:11-18`, `src/core/contract/access-wire.ts:102`, `src/features/access/core/tokens.ts:43-54`, `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`.
+- Proof: `createToken` writes validated scopes, tokens are in no Export, and the column has no default, so today's build cannot store such a value. Only a hand edit, damage or an older scope name reaches it. The refusal itself (an undecodable value grants nothing) must stay; the extra state in the API and the web app is what could go.
+- Needs a step first: look at the token list of each Instance and revoke any token shown as unreadable.
+
+### H06-9 Order kept in the list of fetch results
+- Kind: removal
+- What / which older thing it serves: `GUARD_FAILURES` is cut into a leading and a trailing list only so that the served OpenAPI enum keeps the order it had before #653.
+- Places: `src/core/contract/fetch-results.ts:1-5`, `:8`, `:10`.
+- Proof: commit a399794a says so, and that nothing stores, serves or compares the order otherwise. `items.fetch_result` has no CHECK. One list `[...GUARD_FAILURES, "redirect-stopped", ...]` accepts the same values.
+- Needs a step first: none
+
+### H06-10 Order kept in `ITEM_JOB_KINDS`
+- Kind: removal
+- What / which older thing it serves: the intake kinds are taken apart and put around `"digest"` so that the text of `jobs_values_check` equals the one in an earlier migration (#619, 974e42de).
+- Places: `src/core/contract/job-contract.ts:3-5`.
+- Proof: the commit gives the constraint text as the reason. The users found test membership or list the kinds (`job-rows.ts:51`, `:69`, `open-work.ts:26`). `[...INTAKE_JOB_KINDS, "digest"]` holds the same values.
+- Needs a step first: H06-1, because the CHECK text changes.
+
+### H06-11 Seal tag `v2`
+- Kind: removal, my choice
+- What / which older thing it serves: a format mark that told today's sealed secrets from an earlier form. The earlier form is no longer opened (d912940c, #1400).
+- Places: `src/core/kernel/sealed-secret.ts:7`, `:38-42`, `:64`.
+- Proof: there is one form, and AES-GCM with the bound purpose already refuses any other text. He loses the mark that would let a later form be recognised.
+- Needs a step first: every saved secret (Grok Bot key, GitHub token, X API token) has to be saved again or have its prefix removed, or it reads as unreadable. The gain is very small.
+
+### H06-12 Automatic rollback of the live Worker
+- Kind: removal, my choice
+- What / which older thing it serves: after a failed deploy, `tools/live-deploy.sh` gives all traffic back to the previous version (#743).
+- Places: `tools/live-deploy.sh:49`, `:69-90` and the lines after them that send the rollback; `docs/architecture/ci-releases-and-rollback.md:193`.
+- Proof: it serves no particular old build and no step of a successful deploy. Without it a failed deploy leaves the live demo on the new version until the next push. He loses the automatic recovery. The check that the new Worker answers (`:61-67`) stays.
+- Needs a step first: none
+
+### H06-13 The comparison with the running migration before each Restore unit
+- Kind: unsure
+- What / which older thing it serves: a Restore that began under one build and goes on after an update (#685: "a Restore that meets this migration mid-run").
+- Places: `src/features/backup/core/restore-check-unit.ts:54-59`, `:109-112`, `:125-129`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: within one build the newest migration cannot change during a Restore, so only an update can make the later comparisons fail. The first comparison, in the check phase, refuses a wrong zip and stays. Against removal: it is a refusal, and the same read loads the directory and record layout that the later units use. If it went, the owner would finish or cancel a Restore before each update.
+- Needs a step first: none
+
+### H06-14 Rule and opening statements for migrations beside a running Restore or Export
+- Kind: removal, my choice
+- What / which older thing it serves: each migration must start with four statements that refuse during a Restore, end open Exports and empty `library_changes`.
+- Places: `docs/architecture/database-and-search.md:34`, `docs/architecture/export-backup-and-restore.md:38`; the statements themselves are in 0002, 0006, 0007 and 0008 and go with H06-1.
+- Proof: nothing in today's build runs them on empty storage; they protect runs that the build before the migration started. He loses protection against updating in the middle of a Restore, and would have to check first that none is open.
+- Needs a step first: none
+
+### H06-15 Doc section on the previous Worker during a deploy
+- Kind: removal
+- What / which older thing it serves: explains what breaks while the previous Worker runs on the new schema, and says that nothing need avoid it until v1.0.0.
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: no code follows from the section. Its last sentence asks for no support now but implies overlap support after v1.0.0. During those minutes writes of the old Worker can fail; the owner treats it as downtime.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `x-bookmarks-marker` (`src/core/contract/import-contract.ts:9`): the current address of the bookmark window, used by today's bot script; the reserved name stops an import from taking it.
+- `EXPORT_FORMAT` (`src/features/backup/core/export-format.ts:15`): only refuses a zip that does not match and marks the layout of a Daily copy.
+- `other-release` and `other-build` in the check phase: refusals, no conversion.
+- `cancelled` and `replaced` in `EXPORT_FAILURES`: both are written today (`export-run.ts:93`, `export-state.ts:63`) and deliberately not shown.
+- `*-without-recipients` and `no-photos:` in `src/core/contract/x-verdict.ts`: written by `judgedBy` today.
+- `KeyPointsSchema` limits of 12 points and 1200 characters: the accepted limit for a Digest that an agent sends, wider than what the model is asked for.
+- Comment cause `older` (`comment-view.ts:89`): a stored Digest that does not cover the current thread.
+- `/app/.data` link in `Containerfile:26`: an empty `DATA_DIR` still reaches the volume.
+- `threadsift/no-item-insert`: guards the current single insert of Items.
+- `RFC850_DATE` and `ASCTIME_DATE` in `retry-after.ts`: forms that RFC 9110 makes a recipient accept.
+- `SQLITE_CONSTRAINT_TRIGGER` in `failure-log.ts:14`: a general list of SQLite codes, although `items_restoring` is gone.
+
+## Covered
+
+- Read in full: BRIEF.md, ANGLES.md, the messages of all 99 commits of the slice, every file of `src/core/schema`, migrations 0001 to 0008, about 60 modules of `src/core/contract`, all of `src/core/{ai-tasks,jobs,compose,library-hold,export-runs}`, 15 kernel modules, AGENTS.md, and the docs on CI, Export, the database and module rules.
+- `src/features/ai/core`: read up to `bot-step.ts`. The later files there, the access core files and the AI route files were only searched.
+- Only searched by name, not read: `src/features/{access,backup,fetch,github,item,paste,x}`, `src/http`, `src/targets`, `web/`, `extension/`, `test/`, `smoke/`, `tools/`. For commits that touched these (#630, #635, #639, #645, #671, #672, #677, #686 to #696, #698 to #747) I looked for the old names and words, not for unused parameters, CSS classes or helpers. This part is partial.
+- Names searched and not found outside changelogs and migrations: `items_restoring`, `STORED_DEFAULT_SCOPES`, `checksLimitFirst`, `core-layout`, `layer-imports`, `no-restricted-import-types`, `provider-comparison`, `worker-build-cost`, `claude-design-prompts`. OpenRouter is left only in `test/one-digest-migration.test.ts`. Vault, mirror, Proposal and Obsidian words were searched in `tools`, `oxlint.config.ts`, `smoke`, `.github` and `Containerfile`: none.
+- The text of migration 0000 was not read line by line. No test was run and no database was built. No search failed.

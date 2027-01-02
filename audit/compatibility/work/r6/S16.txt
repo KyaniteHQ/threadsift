@@ -1,0 +1,154 @@
+# S16
+
+### S16-1 Smoke saves use the bot alias
+- Kind: removal
+- Switch the smoke helper's POST from `/api/items` to `/api/v1/items`.
+- Places: smoke/saved-item.ts:24 (`savedItem`), also called by `readyItem` at line 55.
+- Proof: src/features/paste/http/save-route.ts:41,88 registers the versioned route with the same 201 response for a new Item. Only `BOT_ADDRESSES` in src/http/app.ts:15-22 makes this POST work. Commit fc8e5564 explains the installed bot exception. The status route at smoke/saved-item.ts:48 is still canonical.
+- Needs a step first: none for smoke. Update the installed bot's three addresses before removing the map, including the save command at bot/scripts/threadsift.sh:34.
+
+### S16-2 Saved date on each Highlights Item
+- Kind: removal
+- Drop the saved-date expectation and the corresponding `item.savedAt` field of the Highlights page.
+- Places: test/highlights-page.test.ts:72,91-100, src/features/item/core/highlights-page.ts:143,162, src/core/contract/highlights-page-contract.ts:19, src/features/item/http/highlights-page-route.ts:25.
+- Proof: Commit 5218ebc4 removed the group's SavedTime display. web/src/highlights/HighlightGroups.tsx:17-25 uses the color, id, picture, title and Source. This private page is outside the agent document (test/openapi.test.ts:112-119). Keep the Item detail's saved date and the other comparisons.
+- Needs a step first: reload older web tabs with the new schema at cutover.
+
+### S16-3 Entry date in the Highlights response
+- Kind: removal
+- Stop sending `entry.date` after calculating the cursor. Keep the date internally.
+- Places: test/highlights-page-fixtures.ts:41-45 parses both responses, src/core/contract/highlights-page-contract.ts:25, src/features/item/core/highlights-page.ts:164,171-178, test/highlights-paging.test.ts:20.
+- Proof: Commit 5218ebc4 removed the entry time display and 28bc8046 removed the exact-date assertion from test/highlights-page.test.ts. web/src/highlights/HighlightEntry.tsx:25-57 renders neither date. The server still sorts by date and passes it to `formatCursor`. Keep the ordering and pagination tests.
+- Needs a step first: reload older tabs with the updated response parser at cutover.
+
+### S16-4 Automatic return to the previous Worker
+- Kind: removal, my choice
+- Remove the automatic rollback and the deployment history, message and D1 time checks used solely to select a safe previous version. This loses automatic service recovery after a bad deployment.
+- Places: tools/live-deploy.sh:4-5,19-32,49,56-59,61-94.
+- Proof: Commits 5266bb0e and 10a9d8e9 describe a general fallback to whatever previously served all traffic. Only the rollback consumes the recorded version and ledger comparison. Keep the database check, build, migration, deploy, target parsing, live session check and failed exit. A failed deploy can already have published.
+- Needs a step first: arrange manual recovery or a forward fix for a failed live check. Never keep a rollback while stripping its safety checks.
+
+### S16-5 Demo file probe accepts obsolete alternatives
+- Kind: removal
+- Remove 200 and 400 from the accepted results for the concrete demo file probe. Expect 404 for this fixture.
+- Places: test/openapi.test.ts:54-58,89-97.
+- Proof: The old shared allowance also covered Topics and other routes until f83b25e0 and ccddf067. The sole remaining case requests name `1` on an article without images. Both params pass string validation, and no matching media row exists (src/features/item/http/file-routes.ts:13,40-46, src/features/item/core/image-serving.ts:25-37). Keep successful image coverage at test/item-files.test.ts:151.
+- Needs a step first: none.
+
+### S16-6 Optional operation description in the test parser
+- Kind: removal
+- Drop the unused operation-level `description` projection.
+- Places: test/openapi.test.ts:15.
+- Proof: Commit 28bc8046 removed the demo and access prose checks. The remaining readers at lines 121-136,165-178 and 218-236 use paths, verbs and response keys. Keep the required response description check at line 16.
+- Needs a step first: none.
+
+### S16-7 Second Item for the deleted orphan-image test
+- Kind: removal
+- Remove the `without-images` paste.
+- Places: test/item-files.test.ts:133.
+- Proof: Commit 28bc8046 deleted the assertion for a copy under another Item's id and left the paste without its result. Lines 135-188 inspect only the first Item's media, post text and file route.
+- Needs a step first: none.
+
+### S16-8 Retry fixture with no attempt count
+- Kind: removal
+- Drop the optional count, null substitution and SQL `coalesce` branch in `requeued`.
+- Places: test/job-fixtures.ts:34-38.
+- Proof: Commit 28bc8046 removed the two-argument calls. test/bot-kinds-fixtures.ts:56 supplies zero or the claimed count and test/x-intake-giveup.test.ts:25 supplies the limit. These are the only callers.
+- Needs a step first: none.
+
+### S16-9 Kept comment override in the Paste fixture
+- Kind: removal
+- Remove `Fixture.kept` and the override in the Digest construction. Preserve the existing empty list.
+- Places: test/library-fixtures.ts:51,184.
+- Proof: Commit 28bc8046 removed the thread fixtures passing `kept: ["c1"]`. No current caller of this helper supplies a kept list. test/restore-rows.test.ts:32-35 supplies Kept comments through a different reader helper. Keep real Digest support.
+- Needs a step first: none.
+
+### S16-10 Custom timeout on readyExport
+- Kind: removal
+- Remove the timeout override from `readyExport` and use the default of `stoppedExport`.
+- Places: test/export-restore-fixtures.ts:138-141.
+- Proof: Commit 28bc8046 removed the two-minute call for a change pass. All current test callers pass only the Instance. test/export-change-run.ts:58 still passes a longer deadline directly to `stoppedExport`, so retain that parameter at line 130.
+- Needs a step first: none.
+
+### S16-11 Resume and undo remnants in the upload cancellation test
+- Kind: removal
+- Drop the action suffix, variable method, resume and undo wording, and the unused long-text lookup. The remaining case only deletes an upload twice.
+- Places: test/restore-cancel.test.ts:6,10,19,32-33,41-44.
+- Proof: Commit 28bc8046 removed the POST resume calls and the consumers of the long Item's id and text. Cancellation happens before the zip is opened. Preserve a one-part upload and the deletion, cleanup and repeated cancellation checks.
+- Needs a step first: none.
+
+### S16-12 Restore rows without preparation
+- Kind: removal
+- Remove the optional preparation path in both helpers and the claim that this suite checks Highlight reanchoring.
+- Places: test/restore-rows.test.ts:20,45-56.
+- Proof: Commit 28bc8046 deleted the reanchoring case and calls without setup. Line 78 supplies `saveProvider`. Line 111 delegates to test/missing-text-fixtures.ts where `missingTextRestored` always supplies a callback to watch repairs and checks only missing text and repair bounds. Keep production reanchoring.
+- Needs a step first: none.
+
+### S16-13 GitHub token suite describes deleted cases
+- Kind: removal
+- Remove the removal and Verify claims from the unreadable-token suite heading.
+- Places: test/github-settings.test.ts:88.
+- Proof: Commit 28bc8046 deleted those two cases. Lines 111-118 exercise reading and replacing a foreign seal. The Verify at line 82 covers an Instance without a sealing key.
+- Needs a step first: none.
+
+### S16-14 Undefined migration from a successful aggregate
+- Kind: removal
+- Remove the undefined result alternative from `latestMigration` and its caller's undefined check.
+- Places: test/instance-database.ts:114,168-176,192-193, test/restore-worker-fixtures.ts:16-17.
+- Proof: An ungrouped SQLite `max(name)` returns one row even on an empty table. A null result already fails the string schema before optional indexing. The Worker fixture still needs the name at test/restore-worker-fixtures.ts:25 to exercise the current Restore mismatch check.
+- Needs a step first: none.
+
+### S16-15 Unreachable Markdown block quote escape
+- Kind: removal
+- Remove only the greater-than alternative in `BLOCK_MARKER`.
+- Places: src/core/kernel/markdown-escape.ts:3,5,74-80.
+- Proof: `escapeInline` always prefixes every greater-than sign with a backslash. Neither intervening replacement removes it. The anchored block pattern accepts only whitespace before the marker, so it can never match that sign. Keep the inline escape and the other block markers.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- test/restore-check-variants.ts:120-129 uses a real older format and migration to check rejection precedence (71e9f1fc). src/features/backup/core/restore-check.ts:50-59 refuses the mismatch before parsing format 4. It does not import format 3.
+- test/restore-fixtures.ts:208-215 stages a failed Restore that wrote rows. test/restore-holding.test.ts:22-43 checks protection until Cancel. A mismatched manifest on a subsequent read is still refused by src/features/backup/core/restore-check-unit.ts:106-119.
+- test/export-lifecycle.test.ts:86 and test/note-conflict.test.ts:36 cover stale views in concurrent tabs of the same build.
+- extension/lib/save-request.ts:16-30 handles both new and repeated saves (src/features/paste/http/save-route.ts:48-55,88) and rejects malformed external replies.
+- test/list-filters-and-counts.test.ts:34-45 uses two current cursor shapes emitted by src/core/contract/item-cursor.ts:57-64.
+- test/cli-sign-in.test.ts:66-73 checks versions of an external CLI, which can vary on a new install.
+- tools/tested-tree.sh:58-63 checks partial reruns of today's gate. tools/docs-skip.sh:20 and .github/workflows/check.yml:41,57 test the current docs skip list.
+
+## Files
+
+- read ~/.cache/threadsift-compat/src/test/openapi.test.ts
+- read ~/.cache/threadsift-compat/src/test/fetchers/batch.mts
+- read ~/.cache/threadsift-compat/src/test/route-auth.test.ts
+- read ~/.cache/threadsift-compat/src/test/instance-database.ts
+- read ~/.cache/threadsift-compat/src/tools/live-deploy.sh
+- read ~/.cache/threadsift-compat/src/.github/workflows/check.yml
+- read ~/.cache/threadsift-compat/src/tools/tested-tree.sh
+- read ~/.cache/threadsift-compat/src/tools/docs-skip.sh
+- read ~/.cache/threadsift-compat/src/extension/lib/save-request.ts
+- read ~/.cache/threadsift-compat/src/smoke/saved-item.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/markdown-escape.ts
+- read ~/.cache/threadsift-compat/src/test/cli-sign-in.test.ts
+- read ~/.cache/threadsift-compat/src/test/clock-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/export-lifecycle.test.ts
+- read ~/.cache/threadsift-compat/src/test/export-restore-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/export-slices.test.ts
+- read ~/.cache/threadsift-compat/src/test/file-store-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/github-settings.test.ts
+- read ~/.cache/threadsift-compat/src/test/highlight-selector.ts
+- read ~/.cache/threadsift-compat/src/test/highlights-page-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/highlights-page-size.test.ts
+- read ~/.cache/threadsift-compat/src/test/highlights-page.test.ts
+- read ~/.cache/threadsift-compat/src/test/item-files.test.ts
+- read ~/.cache/threadsift-compat/src/test/job-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/library-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/list-filters-and-counts.test.ts
+- read ~/.cache/threadsift-compat/src/test/loopback-server.ts
+- read ~/.cache/threadsift-compat/src/test/note-conflict.test.ts
+- read ~/.cache/threadsift-compat/src/test/post-text-file.test.ts
+- read ~/.cache/threadsift-compat/src/test/python-zip.ts
+- read ~/.cache/threadsift-compat/src/test/restore-cancel.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-check-variants.ts
+- read ~/.cache/threadsift-compat/src/test/restore-check.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/restore-rows.test.ts

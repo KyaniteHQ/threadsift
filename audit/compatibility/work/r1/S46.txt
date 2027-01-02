@@ -1,0 +1,163 @@
+# S46 findings (tests: daily copy, database calls, declared answers, deletes, Digest state, Export)
+
+### S46-1 "Digest ahead of its Item" (two Digest rules, checks and a delete)
+- Kind: removal
+- What / which older thing it serves: a library restored from an Export made before change passes existed. Such a zip could hold the Item row from before a refresh and the Digest, thread and comments from after it, so the Digest's `generation` was higher than the Item's. Since then every read chooses between the rules `"current"` (generation at most the Item's) and `"stored"`, the search index leaves out Topic and Tags of such an Item, and a fetch deletes the Digest and its Tags first.
+- Places:
+  - `src/core/digest-state/digest-stored.ts:23-25` `coversGeneration`, `:27-33` `DigestRule`/`digestOn(rule)`, `:39-45` `currentDigestOf`/`hasCurrentDigest` (becomes the existing `hasDigest`, `:19`), `:47-49` `hasAheadDigest`, `:55-62` `digestGenerationBy(…, rule)` (keep, without the rule), `:64-74` `aheadDigestDeletes`, `:77` in `digestStillOwed`
+  - `src/core/digest-state/item-tags.ts:8-20`: the `condition` parameter of `itemTagsRemoved`; its only caller with a condition is `aheadDigestDeletes`
+  - `src/features/item/core/publish-sequence.ts:7,77`
+  - `src/features/item/core/search.ts:11,130-132,151-152` (`hasDigestToIndex`, `placed`); `src/features/item/core/search-rebuilt.ts:17,125,170-171` (`ahead`)
+  - `src/features/catalog/core/filing.ts:7-9,40-41`
+  - callers that only pass a rule: `src/features/item/core/thread-generation.ts:4-33`, `src/features/item/core/thread-store.ts:6-7,21-41,68`, `src/features/item/core/thread-read.ts:50-51,116-119,127,148`, `src/features/item/core/item-selection.ts:9,58,70`, `src/features/item/core/digest-reads.ts:18,32,66`, `src/features/item/core/made-picture.ts:57`, `src/features/item/core/highlights-page.ts:149`, `src/features/item/core/search-rebuilt.ts:88,129`, `src/features/item/core/similar-items.ts:5,25,38`, `src/features/item-note/core/plan-source.ts:50`, `src/features/related/core/related-input.ts:51,73`, `src/features/related/core/related-write.ts:3,35`, `src/features/related/core/related-after-digest.ts:16`, `src/core/digest-state/digest-opening.ts:69`, `src/core/digest-state/digest-sweep.ts:13,35`, `src/core/digest-state/tidying-rows.ts:61`, `src/core/compose/owed-reads.ts:43`
+  - checks: `tools/checks/writes/derived-rows.ts:34-35` `DIGEST_AHEAD`, `:251-252` (the two exemptions; look what the check says once the reason is gone)
+  - docs: `docs/architecture/module-rules.md:45`
+  - tests: `test/digest-state.test.ts:13-16,76-77,138-158` (keep the part that a Digest of an older text is still shown); `test/served-reads.test.ts:16-20` (words), `:70-116`, `:118-150`; `test/restore-fixtures.ts:119-121` `StepReadSchema` recognises the search step by the column `ahead` and needs another mark
+- Proof:
+  - Brought in by 654bde46 (2026-12-13, #1039): "A restored library can hold an Item at one generation and a Digest, thread and comments at a later one, when the Export read the Item row before a refresh and the Digest after it." The check says the same today: "a Digest ahead of its Item exists only after a Restore".
+  - The need ended with b18827cf (2026-12-20, #1092): "write every change made while an Export runs into its zip". Triggers on every exported table, `items` and `digests` included (`migrations/0000_library.sql:955-966,1021-1034`), log changes while an Export runs. An Export only becomes `ready` when no change came after its last pass (`export-changes.ts` `quiet`, `export-checkpoint.ts:23-42` `sliceHolds`), and Restore writes only the last version of a changed row (`restore-changes.ts` `survivingRows`). So a `ready` zip is one consistent state.
+  - Writers of `digests.generation` today: `digest-publish.ts:83` (the Item's number, guarded by `generationCurrent` in the same batch) and `digest-opening.ts:55-58` `digestCarried` (set to the Item's number after it was raised). Writers of `items.generation` only raise it: `publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`. No Restore file rewrites either number (grep `generation` in `src/features/backup/core/restore-*.ts`: no hit).
+  - Both tests make the state by hand with `update digests set generation = generation + 1`.
+  - Old zips cannot come in: Restore refuses another migration, and d912940c (2026-12-28, #1400) made every database start empty.
+- Must keep working: a Digest of an OLDER text stays shown until the next one is written (`hasOlderDigest`, `digest-stored.ts:51-53`, used by `x-check-refresh.ts:60`; `digestCarried`; `digestAfterFetch`'s comparison of the two numbers; `related-after-digest.ts`). Kept comments of the thread the Digest was written from stay readable beside a newer thread. A Digest that is withdrawn still loses its Tags (`digest-withdraw.ts:23`).
+- Needs a step first: none expected, because no database from before 28 December can be opened by this build. Read-only check on each Instance: `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation;` must be 0. A zip altered by hand could still bring the state in. Restore does not refuse it today; after the removal such a Digest would simply be shown.
+- Confidence: high for the origin and the writers; the edits are wide, so medium for the list of callers being the final shape. A full run of the suite with a trigger that aborts on `digests.generation > items.generation` would settle it (not run here).
+
+### S46-2 Daily copy: a new copy at once after an update of the database (`copy_layout` as a hash)
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. A copy with another hash does not count as today's copy, so the first tick after an update makes a new one; a copy that the build before the update started ends as `replaced`. Within one build the hash is always the same.
+- Places:
+  - `src/features/backup/core/daily-copy-rules.ts:4` (journal import), `:12` `NEWEST_MIGRATION`, `:16-18` `currentLayout`, `:35` (the half `copyLayout = currentLayout`)
+  - `src/features/backup/core/export-format.ts:137-141` `buildLayout` (only caller: `daily-copy-rules.ts:17`)
+  - `src/features/backup/core/daily-copy.ts:69,75,80-81,89` (`layout`)
+  - `src/core/export-runs/export-state.ts:43,73,75` ; `:112-117` `copiesNoLongerCurrent` stays in another form, see below
+  - `src/core/schema/export-tables.ts:22,44`, `migrations/0001_daily_copy.sql:3-4`, `migrations/meta/0008_snapshot.json:606-615`
+  - tests: `test/daily-copy.test.ts:9,36-46` (the whole test of `NEWEST_MIGRATION`), `:85` (the words "after an update of the database") and `:97-99`; `test/daily-copy-races.test.ts:187-203` "is not finished by another build than the one that started it"; `:114` sets `copy_layout = ''` and needs the new form; `:228,249-258`
+  - docs and text: `docs/architecture/export-backup-and-restore.md:25-26`, `docs/guides/self-hosting.md:146` (last sentence). `CHANGELOG.md:14,54` are history or unreleased notes: change `:54` only if the owner still edits that section.
+- Proof: created only by `openedCopy`; read by `dueCondition`, `runWithCopyCheck` and `daily-copy-status.ts:44`. Commit 51d299ff (2026-12-29, #1432): "at once when the newest migration or the exported columns differ from those of the last good copy, because a Restore refuses a zip of another build."
+- Must keep working: the second use of the column. The start of a Restore writes `''` (`copiesNoLongerCurrent`, called at `restore-start-clearing.ts:20`), so a copy of the library before the Restore is not shown as the last good one (`daily-copy-status.ts:44`) and a new copy starts at once. That needs one yes/no mark, not a hash. Also keep `inBucket` in `copyIsCurrent`: the owner can change the bucket and restart while a copy runs.
+- What he loses: after an update with a new migration, up to a day passes in which no copy in the bucket can be restored by the new build. He can press Export after an update instead.
+- Needs a step first: a schema change, so part of the new baseline. Let no copy run during the update. Check: `select count(*) from exports where copy_url is not null and state in ('running','ready');` is 0.
+- Confidence: high that it serves only another build; whether to keep it is his choice.
+
+### S46-3 Daily copy: check that the database is of this build (`DATABASE_IS_OF_THIS_BUILD`)
+- Kind: removal
+- What / which older thing it serves: deploy overlap. A Worker of the old build that is still running after the new one migrated the database starts no copy and marks none as good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:10,14`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48` (second half of `holds`); test `test/daily-copy-races.test.ts:205-218` "…by a build that is older than the database". With S46-2 also gone, `NEWEST_MIGRATION` (`daily-copy-rules.ts:12`) and the import of `_journal.json` have no reader left.
+- Proof: `NEWEST_APPLIED = NEWEST_MIGRATION` is always true for the build that migrated: the container migrates before it serves (`src/targets/node/database.ts:226`), the Worker before each use (`src/targets/worker/handlers.ts:32`). Only another build's migration makes it false. The test inserts `9999_next.sql` by hand. Searches: `DATABASE_IS_OF_THIS_BUILD`, `NEWEST_APPLIED`, `_journal` over the repository. Brought in by 51d299ff (2026-12-29, #1432).
+- Must keep working: `NEWEST_APPLIED` and `migrationRead` (`export-format.ts:161-165`) fill `migration` in the manifest and let Restore refuse a zip of another migration. The rest of `holds` (the run is still `ready` and `open`) stops a copy that a removal of an X post or a Restore ended meanwhile.
+- Needs a step first: none in the data. In the minutes of a Cloudflare deploy the old Worker could count a copy as good that the new build cannot restore, or start one. The next daily copy replaces it; or he takes the four `THREADSIFT_BACKUP_` values away during the update.
+- Confidence: high
+
+### S46-4 Failure `replaced` of a copy, seen from another build
+- Kind: unsure
+- What / which older thing it serves: `replaced` for a Daily copy means "another build or another bucket". After S46-2 and S46-3 only the bucket case is left, and the guard `failure <> 'replaced'` in `dueCondition` matters only when the owner changes the bucket and changes it back within an hour.
+- Places: `src/features/backup/core/daily-copy.ts:71`, `src/features/backup/core/copy-upload.ts:49` (`rebuild` writes `replaced`; once only the run's own state is checked, that write can match no row and can be empty), `src/features/backup/core/export-job.ts:96-97` (stays)
+- Proof: `endedExport` matches only a run that is `running`, or a `ready` copy, with the same `updated_at` (`export-state.ts:100-110`). If `holds` fails for a reason other than the build, that row has moved on. Without the build check nothing in `rebuild` has an effect.
+- Must keep working: a changed bucket ends the running copy; the owner's own Export replaced by a newer one keeps `replaced` (`openedExport`, `export-state.ts:59-69`).
+- Needs a step first: S46-2 and S46-3
+- Confidence: medium. The bucket changed back within an hour is a real, tiny case for `daily-copy.ts:71`; the `rebuild` write is dead once S46-3 is done.
+
+### S46-5 Second form of the "one live Export" and "one open Restore" error
+- Kind: removal
+- What / which older thing it serves: a dead fallback. The patterns accept `UNIQUE constraint failed: exports.` / `restores.`, which SQLite writes for an index on plain columns. Both indexes are on an expression.
+- Places: `src/features/backup/core/export-start.ts:10` (`|exports\.`), `src/features/backup/core/restore-upload.ts:14` (`|restores\.`)
+- Proof: indexes at `src/core/schema/export-tables.ts:49-51` (`copy_url is null`; before 0001 `on(1)`), `src/core/schema/restore-tables.ts:64-66` (`on(1)`), `migrations/0001_daily_copy.sql:5`, `migrations/0000_library.sql:195,330`. A throwaway database on Node 26 answered `UNIQUE constraint failed: index 'exports_one_live'`; `test/daily-copy-races.test.ts:251` asserts that text. The index was on an expression from its first commit (706087d0, 2026-11-15, #396; Restore: ee2b375f, 2026-11-15, #428). The only other uniqueness of the tables is the automatic id.
+- Must keep working: a second start of an Export or an upload while one is open is answered as such, on SQLite and on D1.
+- Needs a step first: none
+- Confidence: high for SQLite; medium for D1, where I did not run it (same engine and message; `migrate` and D1 add text only around it).
+
+### S46-6 Ignore, deny and doc lines for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype`, whose tracked files were deleted. Only untracked files of the owner (`data.json`, `img/`) can still lie there, and nothing reads them.
+- Places: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88` (first half of the first sentence; "all fetched content stays out of git" stays), `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: `git ls-files design` lists only `design/system`. d320395e (2026-12-24, #1160): "delete the tracked files of the old design prototype". `grep -rn "design/prototype"` finds only the places above.
+- Must keep working: the dev server refuses `.env`, `.dev.vars`, `.data`, `.cloudflare` and `docs/private`; the test keeps those entries.
+- Needs a step first: YES, and it matters for privacy. Delete `design/prototype/` in every checkout first (above all the owner's main checkout), or real saves could be committed, put in an image or served. Check: `ls design/prototype` finds nothing, in each checkout and worktree.
+- Confidence: high that no code uses it; only the owner can see whether the files are still there.
+
+### S46-7 `keptComments` in the model's answer of a test
+- Kind: removal
+- What / which older thing it serves: the form of a model's answer before 71e9f1fc, when the model itself named the Kept comments.
+- Places: `test/digest-model.test.ts:32-36`: `ANSWER` spreads `DIGEST`, so the fake model also sends `keptComments` (`:27`).
+- Proof: `ModelDigestSchema` (`src/core/contract/digest-schema.ts:35-40`) has no such field and drops it. Before 71e9f1fc (2026-12-30, #1441) it was `ModelDigestSchema = DigestSchema.extend({ keptComments … })`. Kept comments now come from `fromComments` (`digest-publish.ts:69`).
+- Must keep working: `DIGEST` itself keeps the field, because a caller of the API sends it with a post (`:82,120,164`).
+- Needs a step first: none
+- Confidence: high
+
+### S46-8 `finishedAt ?? createdAt` of the last good copy
+- Kind: removal
+- What / which older thing it serves: a dead fallback for a good copy without an end time.
+- Places: `src/features/backup/core/daily-copy-status.ts:56`
+- Proof: a copy becomes `good` only from `ready` (`copy-upload.ts:48`, `copyStored` in `export-state.ts:119-145`), and `ready` is only written together with `finishedAt` (`export-state.ts:95`). `copyStored` and `exportExpired` do not clear it. Nothing writes null to `finished_at` after the insert.
+- Must keep working: Settings shows when the last good copy was made. The column stays nullable for a running Export, so the type needs another way to say so.
+- Needs a step first: none; the column and the feature are from the same commit (51d299ff, #1432), so no good copy lacks the value.
+- Confidence: high that it never runs; it is there for the type, so the gain is small.
+
+### S46-9 Test that adds the Daily copy to an older database
+- Kind: removal
+- What / which older thing it serves: the step from migration 0000 to 0001, on a database that already holds an Export and its job.
+- Places: `test/daily-copy-races.test.ts:221-259` (outside this share), with the imports `:2-4` that only it uses
+- Proof: it applies `0000_library.sql`, inserts an Export, applies `0001_daily_copy.sql` and compares the row. With one baseline there is no such step.
+- Must keep working: its other half has value for today's schema: one live run of each kind (`exports_one_live`) and `exports_copy_check`. Move those assertions to a database made from the baseline.
+- Needs a step first: the single baseline (roadmap item 1)
+- Confidence: high
+
+### S46-10 The guide's way back for a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: Daily copies and Exports made before migration 0002.
+- Places: `docs/guides/self-hosting.md:167`, the sentences from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac0…`" to "…deploy the new release to the same Worker."; the pointer to it in `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library")
+- Proof: the text names one old image and a conversion at start, which is migration `0002_one_digest.sql` (71e9f1fc, 2026-12-30, #1441). With one baseline the start converts nothing, so the steps would no longer work.
+- Must keep working: the advice to restore with a build of the same database, and to give a new Instance the four values only after the Restore.
+- Needs a step first: the owner converts every library he wants to keep and makes a fresh Export with the new build. Check: no zip that he still needs has a `migration` in its `threadsift.json` other than the new baseline.
+- Confidence: high
+
+## Looked old but stays
+- `src/features/backup/core/export-slice.ts:56-64` and `test/export-lifecycle.test.ts:120-137` (saved position that names no stream): only another build or a damaged row makes it, but it is a plain refusal that ends the Export as `gave-up` (d912940c removed the special handling).
+- `src/features/backup/core/export-run.ts:35-37` (ready Export with no count of unfinished Items): an invariant that throws, no support of an old form.
+- Export states `removing` and `expired`, `test/export-cleanup.test.ts:88-116`: a crash or a failed delete between the two steps.
+- 12 minutes before the files of a failed Export go (`SETTLE_MS`): the last slice can still write.
+- `expiredKeys` in `export-removal.ts:29-49`: a slice that writes after the Export expired.
+- `library_changes` and the change passes: saves while an Export runs.
+- `open` copies deleted again for 24 hours (`LATE_UPLOAD_MS`): a bucket can store an upload after it answered the DELETE.
+- Index `exports_state`: `explain query plan` on a throwaway database shows it used by the cleanup, the clearing of `library_changes` and `retiredExportRuns`.
+- `DELETE /api/export?id=` refusing a missing or older id: two tabs of the same build.
+- `test/export-refused-records.test.ts:111-148` (Item id below 1): refusal of a forged zip.
+- `RESTORE_DIRECTORY_ENTRIES.cloudflare` and the per-target texts: the two install targets differ.
+- A Digest of an older text counted as current: a refetched post keeps its Digest until the next one.
+- `attempt_supplied`, `owedDigest`, `wokenCallerDigests`: a caller sends a Digest while a job runs or waits.
+- `digest_marker = 'key-refused'` and the retry after saving a Provider: a wrong key today.
+- `keptComments` optional in `SuppliedDigestSchema`: agents that call the API send it or not.
+- `language` read as empty when a model leaves it out (`digest-schema.ts:36`): Provider answers vary.
+- `placedDigest(...).knownAt(older version)`: the catalog changes while the model writes.
+- `NOW_HEADER`, `aheadMs` in `test/deleting-page.ts`: a device clock that is wrong.
+- "another library" in `test/delete-answers.test.ts:101-106`: a tab open while the owner restores another library.
+- `test/demo-jobs.test.ts`: a demo Instance is seeded with a populated database that can hold jobs.
+- `.wrangler` in `.gitignore:21` and `.dockerignore:20`: the installed Cloudflare Vite plugin and `cf` still name that folder in their code.
+- `checkAnswers` in `test/declared-answers.ts` and the counts in `test/database-calls.test.ts`: checks of today's routes and calls.
+- `JOB_CLAIM` in `test/database-calls.ts:9`: the job loop's own claim, today's text.
+
+## Files
+- test/daily-copy.test.ts : read
+- test/database-calls.test.ts : read
+- test/database-calls.ts : read
+- test/database-connection.ts : read
+- test/declared-answers.test.ts : read
+- test/declared-answers.ts : read
+- test/delete-answers.test.ts : read
+- test/deleting-page.ts : read
+- test/demo-jobs.test.ts : read
+- test/dev-server-files.test.ts : read
+- test/digest-after-fetch.test.ts : read
+- test/digest-key-retry.test.ts : read
+- test/digest-model.test.ts : read
+- test/digest-placed.test.ts : read
+- test/digest-prompt.test.ts : read
+- test/digest-state.test.ts : read
+- test/digest-withdrawn-wait.test.ts : read
+- test/export-change-run.ts : read
+- test/export-changes.test.ts : read
+- test/export-cleanup.test.ts : read
+- test/export-lifecycle.test.ts : read
+- test/export-refused-records.test.ts : read
+- test/export-restore-fixtures.ts : read

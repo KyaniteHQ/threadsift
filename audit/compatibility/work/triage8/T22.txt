@@ -1,0 +1,64 @@
+<!-- nearest known entries: T22-3, R6-T22-4, T22-2, R5-T02-111; places not in those: none; places in no known entry at all: none -->
+### H12-17 Local time substitute after clock initialization
+- Kind: removal
+- Remove the fallback to calls.now() inside Deletion.instanceNow.
+- Places: `web/src/store/deletion.ts:73`, `web/src/store/deletions.ts:64`, `web/src/store/library-deletions.ts:58`, `web/src/base/instance-clock.ts:4-13`.
+- Proof: The manager refuses to start without Instance time. Once heard, the offset can change but never becomes null in that page. A new page cannot inherit the in-memory deletion. Keep local elapsed-time measurements.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T22-11, R5-T13-6, R5-T23-5, T31-10; places not in those: none; places in no known entry at all: none -->
+### U3-42 Missing code points
+- Kind: removal
+- Three conversions substitute zero for an undefined code point.
+- Places: src/core/contract/gfm-markdown.ts:72, src/features/item/core/cover-excerpt.ts:51, web/src/reader/tag-hue.ts:10
+- Proof: The first and last iterate actual characters. The middle loop tests end below source.length.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T22-5, T28-5, R1-T22-2, R5-T21-14; places not in those: extension/entrypoints/options/settings-section.ts:171-173, extension/entrypoints/options/settings-section.ts:261-290; places in no known entry at all: extension/entrypoints/options/settings-section.ts:171, extension/entrypoints/options/settings-section.ts:261 -->
+### Y03-15 Stored configuration on the saving state
+- Kind: removal
+- Drop the stored payload on the Extension's saving variant only.
+- Places: `extension/lib/settings.ts:26`, `extension/entrypoints/options/settings-section.ts:171-173,223-227,261-290`.
+- Proof: Submit passes the previous configuration directly to saveAndCheck. New loads defer while saving, and beginSettings invalidates all older loads (`extension/lib/newest-request.ts:3-12`). Thus showLoaded cannot compare against a saving state's stored value. Narrow that guard and keep configuration on settled states.
+- Needs a step first: none
+
+<!-- nearest known entries: T22-2, T22-1, T22-3, R5-T02-111; places not in those: none; places in no known entry at all: none -->
+### Y14-1 Delete treats a missing route as a different build
+- Kind: removal
+- Drop the special version warning and suppression of the normal failed-delete notice.
+- Places: web/src/store/library-deletions.ts:5,32–34 (refusedBy), web/src/store/delete-api.ts:51, web/src/store/deletions.ts:64,146, web/src/store/deletion.ts:16,115.
+- Proof: src/features/item/http/guarded-delete-route.ts:48–50,80–97 registers this POST and returns 200 even for an absent Item. A proxy 404 can follow ordinary refusal handling. Missing sign-in or clock data also feeds this warning but neither proves a different build (web/src/base/text.ts:327–328). Keep blocking unsafe presses and rechecking session/library changes.
+- Needs a step first: update Instances and reload old tabs.
+
+<!-- nearest known entries: R5-T22-8, T28-13, T31-21, R1-T25-1; places not in those: web/src/paste/use-card-actions.ts:15; places in no known entry at all: web/src/paste/use-card-actions.ts:15 -->
+### Y22-19 Inactive paste card callbacks
+- Kind: removal
+- The retry callback’s null case and the open callback’s non-item case have no callers. Bind the callbacks where the card state is narrowed.
+- Places: web/src/paste/use-card-actions.ts:15–20,31–34
+- Proof: web/src/paste/PasteBox.tsx:110–120 mounts the card only with a shown value and a face. web/src/paste/PasteCard.tsx:66–72 exposes Open only for open and open-retry, produced only by savedFace in web/src/paste/paste-card.ts. web/src/paste/shown-face.ts:7–17 can remove Open but never adds it. Keep all three retry kinds.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T22-11, R5-T04-4, R5-T05-4, R5-T08-12; places not in those: test/name-identity.test.ts:28; places in no known entry at all: test/name-identity.test.ts:28 -->
+### Y39-16 Impossible Unicode diagnostic fallback
+- Kind: removal
+- The diagnostic substitutes U+0 for a missing code point.
+- Places: `test/name-identity.test.ts:28` (`shown`).
+- Proof: Both inputs at lines 47 and 54 come from String.fromCodePoint at line 24. Each element contains a code point at offset zero, including any actual U+0. Keep the tests for unassigned and ignorable characters.
+- Needs a step first: none
+
+<!-- nearest known entries: R3-T22-1, R6-T12-1, T10-11, R6-T26-2; places not in those: none; places in no known entry at all: none -->
+### Y53-13 Variable-length temporary nonce
+- Kind: removal
+- Stop treating arbitrary positive hex lengths as Node temporary file markers. Keep the current temporary file grammar and crash sweep.
+- Places: src/core/contract/file-keys.ts:8,60-63,100-104,200, src/core/compose/file-cleanup.ts:73-75
+- Proof: src/targets/node/file-store.ts:235-246,267-269 always encodes 12 random bytes as 24 hex digits before rename. Even an interrupted write has the entire name. The Worker writes directly at src/targets/worker/file-store.ts:36-39. Only that width needs to be stripped or recognized as a temporary exception to normal key validation. Keep the general Item key parser separate.
+- Needs a step first: Inspect stored temporary leftovers on each Instance and reconcile any genuine older non-24-digit staging files before narrowing recognition. Do not delete unknown files by pattern alone.
+
+<!-- nearest known entries: R1-T22-2, R5-T04-103, R5-T22-5, R6-T31-12; places not in those: extension/entrypoints/popup/main.ts:20, extension/entrypoints/popup/main.ts:48-51, extension/entrypoints/popup/main.ts:64-71; places in no known entry at all: extension/entrypoints/popup/main.ts:20, extension/entrypoints/popup/main.ts:48, extension/entrypoints/popup/main.ts:64 -->
+### Y54-8 Popup re-entry while saving
+- Kind: removal
+- The saving boolean guards a second call after the retry control is already gone.
+- Places: extension/entrypoints/popup/main.ts:20,48-51,64-71,77-80.
+- Proof: The popup calls save once on load and thereafter only on Retry. Before the first await it shows the saving state, whose action is none (extension/lib/save-state-facts.ts:39-44). replaceControls synchronously removes the button (extension/lib/page-look.ts:39-49). A second user click has no retry target until the request finishes. Reopening the popup creates a separate module instance that this flag cannot guard.
+- Needs a step first: none
+

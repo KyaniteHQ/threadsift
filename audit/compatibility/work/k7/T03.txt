@@ -1,0 +1,32 @@
+### R6-T03-1 Reply order left over from rebuilding comment search text
+- Class: A (ordered kept reply bodies for rebuilding comment search text)
+- Verdict: delete now
+- Merged from: V42-13
+- What it is, and which older thing it serves: Withdrawal sorts distinct reply versions by position for a search update that no longer consumes them.
+- Places: At `src/features/item/core/withdrawal-read.ts:119-120` in `replyWithdrawalRead`, end the batch element with `.where(xRepliesOf(itemId)),` and delete `.orderBy(threadComments.position)`. Keep DISTINCT on id, body and kept. Leave the separate passage order in `passageReads` at `src/features/item/core/withdrawal-read.ts:59` intact.
+- Proof: 337c131f ordered surviving kept replies for `commentPartWrites`. 058f65f8 removed `keptBodies`. Now `repliesWithdrawn` marks comment search data stale at `src/features/item/core/content-withdraw.ts:124`. The only product caller, `attempted` at `src/features/x/core/x-reply-drop.ts:28-59`, checks membership, existence and whether any dropped version was kept. Deletion uses the requested IDs.
+- What you tried to save it: Even with multiple generations, ties or retries, `runsOf` and `repeatsRemoved` at `src/features/x/core/x-reply-repeat.ts:13-20,35-54` compare sets of phrases formed within each body. Changing SQLite or D1 row order cannot alter those sets. The query keeps its result shape and imports. The neighbour tests at `test/item-reads-neighbour.test.ts:77-124` and `test/item-withdraw-neighbour.test.ts:42` use other fields.
+- Must keep working, and how to check it: Check regeneration for any kept version and for a removed phrase repeated in the Digest, including the exception when the phrase survives elsewhere. The submitted entry reports typecheck and single-file runs passing without the sort in `test/x-withdraw-order.test.ts` (4), `test/x-reply-repeat.test.ts` (9) and `test/x-withdraw-marks.test.ts` (13). This review used source and history only.
+- Step first: none
+- Goes before or with: independent of the T03-1 change to `xRepliesOf`.
+- Rough lines that go: 1
+
+
+None.
+
+### R6-T03-2 Narrowing Highlight and passage snapshots
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U1-28, V42-16. Tidying only. `test/item-reads-neighbour.test.ts:90,104` uses Highlight itemId to detect leakage across Items. Removing other fields from the whole-row reads at `src/features/item/core/highlight-anchoring.ts:46` and `src/features/item/core/withdrawal-read.ts:41,59,61` requires new projections and narrower contracts at `src/features/item/core/highlight-anchoring.ts:18,57`, `src/features/item/core/highlight-places.ts:108` and `src/features/x/core/x-passage-writes.ts:13-14`. No separate field selection can simply go.
+
+### R6-T03-3 Loading filter values
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: V06-4. Tidying only. The busy panel uses only source controls, but `web/src/frame/loading-filtering.ts:4-18` supplies the shared Filtering shape required by `web/src/frame/Filters.tsx:12-22,84-96` and `web/src/highlights/HighlightsTools.tsx:18-32`. Removing the placeholders requires a separate loading contract and narrowing the ready consumers.
+
+### R6-T03-4 Post IDs on edit lookups
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: V21-7. Tidying only. Edits use just itemId at `src/features/x/core/x-check-apply.ts:53-70`. The same three projections at `src/features/x/core/x-check-locate.ts:82,113,128` supply the deletion unions at lines 100-109 and 134-145. Deletion groups actual IDs at `src/features/x/core/x-check-apply.ts:27-34`. Omitting them for edits requires new query variants.
+
+### R6-T03-5 Optional test action calls
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: V54-13. Tidying only. Both keys exist, but the string-indexed Record at `test/note-orders.test.ts:93-108` makes both lookups at lines 151-152 possibly undefined under `tsconfig.json:12`. Direct calls require changing the declaration. Keep the Save attempt when Keep mine returns null.
+

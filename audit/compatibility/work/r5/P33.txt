@@ -1,0 +1,169 @@
+# P33
+
+### P33-1 Impeccable waiver for a blockquote rule that moved away
+- Kind: removal
+- What / which older thing it serves: the `side-tab` entry of `ignoreValues` silences a design finding on "the .md blockquote rule" in `design/system/components.css`. That rule belonged to the stylesheet of an earlier look.
+- Places: `.impeccable/config.json`, `detector.ignoreValues[0]` (rule `side-tab`, createdAt 2026-11-04)
+- Proof: `design/system/components.css` holds no blockquote rule and no `border-left` or `border-inline-start`. Commit 5218ebc4 (#1140, the six Styles) took the rule out. Today's rule is `web/src/reader/post-text.css:70`, which only pads and enlarges, and the entry does not cover that file. So the entry can only hide a future real finding. The second entry (`cream-palette`) is about the Sepia Theme of today and stays.
+- Needs a step first: none
+
+### P33-2 `mkdir -p` for the release files folder
+- Kind: removal
+- What / which older thing it serves: it creates `$RUNNER_TEMP/release-files` for the first form of the workflow, in which no step filled that folder.
+- Places: `.github/workflows/release.yml:268`
+- Proof: 55f99ef2 (#825) added the line when the job had no download into that folder. 51089814 (#867) added the download of `extension-files` into it (`release.yml:198-201`). `publish` needs `extension`, whose upload has `if-no-files-found: error`, and a failed download stops the job before line 268. The folder therefore always exists there. The comparison with the planned files on line 269 stays and still refuses a wrong or missing file.
+- Needs a step first: none
+
+### P33-3 Upload of the JUnit timings on every passing run
+- Kind: removal
+- What / which older thing it serves: `if: always()` uploads the core test report of green runs too. It served `tools/test-weights.ts`, which split the shards by measured time and is gone.
+- Places: `.github/workflows/check.yml:62` (`if: always()`)
+- Proof: 44c6f1dd (#1158) changed `failure()` to `always()` with the reason "the JUnit timings upload on every run for tools/test-weights.ts". 157ee3cf (#1169) deleted that tool ("no timing table is kept"). No file of the repository downloads or names the artifact `core-tests-*`. `failure()` restores the earlier purpose, a report to read after a failed run.
+- Needs a step first: none
+
+### P33-4 The JUnit report itself
+- Kind: unsure
+- What / which older thing it serves: `THREADSIFT_JUNIT_DIR`, the `junit` reporter and the artifact. They were written for the old shard runner on Node's test runner (4c81e6ad, #737), which Vitest replaced.
+- Places: `.github/workflows/check.yml:59-68`; `vitest.config.ts:8`, `:27`, `:29`
+- Proof: no tool, workflow or doc reads the file. Vitest already prints each failure in the job log. What cannot be shown from the repository is whether the owner or an agent opens the artifact after a failed run. If nobody does, P33-3 becomes part of this removal.
+- Needs a step first: none
+
+### P33-5 Chrome store sign-in with a stored private key
+- Kind: removal
+- What / which older thing it serves: a second way to sign in to the Chrome Web Store, from two long-lived secrets. The short-lived Google token replaced it in practice; the doc calls the key secrets "only a fallback".
+- Places: `.github/workflows/release.yml:339` (the `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` half), `:357-358`; `.github/workflows/extension-stores.yml:53`, `:69-70`; `tools/extension-store-access.ts:23-24`, `:33` (kind `key`), `:67-77` and the JWT signing in `chromeAuthorization`; `tools/extension-stores.ts` `submitEnv` (`unusedChrome`); `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: it is not a fallback for a failure. When the Google step fails, the job stops before the store step. When it succeeds, `ChromeSignInSchema` takes the token first. The key is read only if the repository variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty, and the doc records that the submission of 0.9.1 on 2026-12-27 used the token. Both workflows run only in `KyaniteHQ/threadsift`, so no other repository needs the key. Without it, `storeAccess` still refuses a run that has no token.
+- Needs a step first: check that the variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set for the environment `extension-stores`, then delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY` and the key in Google Cloud.
+
+### P33-6 `MultiEdit` in the edit hook's matcher
+- Kind: removal
+- What / which older thing it serves: a tool of older Claude Code versions.
+- Places: `.claude/settings.json:29` (`"Edit|MultiEdit|Write"`)
+- Proof: today's Claude Code offers `Edit` and `Write` but no `MultiEdit`, and its current hooks page does not name it (its example matcher is `Edit|Write`). The name came with the first hook (fd7ca2b5). `lint-fix.sh` has no branch for it. Every edit still starts the hook through the other two names.
+- Needs a step first: none, unless an old Claude Code is still installed somewhere
+
+### P33-7 Skill rule: accept unknown fields so old clients keep working
+- Kind: removal
+- What / which older thing it serves: the sentence tells agents to parse wire formats "with `ignoreUnknownFields` so forward-compatible changes don't break old clients". It makes agents write support for other builds.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294`
+- Proof: it contradicts AGENTS.md, Traps ("Until v1.0.0 nothing serves an older build, an older client or an older tab"). The repository has no protobuf and no use of `ignoreUnknownFields`; the words appear only here. The text was vendored from upstream in 8403bd82. Add the removal to "Local changes" in the skill's `UPSTREAM.md`, or the next update brings it back.
+- Needs a step first: none
+
+### P33-8 Skill rule: store JSON as a versioned blob
+- Kind: removal, my choice
+- What / which older thing it serves: "Persisted JSON: versioned blob with a try/catch around the parse" tells agents to put a version number into stored data and to tolerate data that does not parse, so that a later build can live with an earlier form.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:295`
+- Proof: the same AGENTS.md rule says that a schema change converts the owner's data once and that no code stays that reads the old form. A version number in each blob has no reader under that rule. He loses a general habit that would help with data changes after v1.0.0. Record it in `UPSTREAM.md` as for P33-7.
+- Needs a step first: none
+
+### P33-9 CSS class `rd-count`
+- Kind: removal
+- What / which older thing it serves: the name of a style rule from an earlier look of the Reader.
+- Places: `web/src/reader/ReaderColumn.tsx:31`
+- Proof: this is the only place in the repository with the name. No stylesheet, script, test or smoke run selects it. Its last rule left the stylesheets in 5218ebc4 (#1140). The `<span>` stays, as the plain date beside it does.
+- Needs a step first: none
+
+### P33-10 Second check for `main` in the image cache settings
+- Kind: removal
+- What / which older thing it serves: `github.ref == 'refs/heads/main'` in the two cache expressions. No link to an older build was found; it is a second check behind a first one.
+- Places: `.github/workflows/gate.yml:291-292` (`THREADSIFT_CACHE_FROM`, `THREADSIFT_CACHE_TO`)
+- Proof: the step `mode` of the same job exits with an error when `PUBLISH` is true on any other ref, and a push starts this workflow only on `main`. So whenever the build step runs with `PUBLISH == 'true'`, the ref is `main`. `env.PUBLISH == 'true'` alone gives the same values.
+- Needs a step first: none
+
+### P33-11 Artifact `release-pushed-*`
+- Kind: unsure
+- What / which older thing it serves: a record of each pushed digest per attempt, made before the start check. Nothing of today's build reads it.
+- Places: `.github/workflows/release.yml:140-144`
+- Proof: `publish` downloads only `release-checked-*`, and no tool or doc names `release-pushed`. 17cbeb07 (#557) added it on purpose, to "retain proof digests", so a person may want it after a failed check, although the job log names the digest too. Nothing ties it to an older version.
+- Needs a step first: none
+
+## Looked old but stays
+- `.git-blame-ignore-revs`: skips a formatting commit in `git blame`; it serves reading history, not an older build.
+- `web/src/reader/official-box.ts:48`, `xNote === null ? fetch === "not-requested" : ...`: both forms are written today. A new Instance with no chosen X reader stores no note (`NO_READER` in `x-reader.ts`).
+- `web/src/reader/official-box.ts:78`, text or object: outside boxes of X and Reddit send the message, and their form is not ours.
+- `web/src/reader/StoredPicture.tsx:86-90`, empty `sourceUrl`: inline pictures and the made picture have no web address, and `readerUrl` turns theirs into "".
+- `web/src/reader/StoredPicture.tsx` `image === undefined`: a stored picture whose size could not be read is not in `images`.
+- `web/src/reader/ReaderNotices.tsx`, copy `earlier`: a detail whose re-read failed, in the same tab.
+- `web/src/reader/note-state.ts`, `newer`, `replaced`, `gone`, `restoring`: a second tab, a Restore and a deletion of today.
+- `.github/workflows/release.yml:12-15` `extension_version` and `tools/extension-alone.ts`: today's way to send the Extension to the stores before v1.0.0; it refuses itself afterwards.
+- `.github/workflows/release.yml:189`, missing `release` branch: true at the first stable release.
+- `.github/workflows/release.yml:218-228` and `:277-290`, tag or Release already there: a rerun of the same release.
+- `.github/workflows/update-from-upstream.yml`: the normal way a Cloudflare copy gets updates.
+- `.github/workflows/gate.yml` `previous` step: "previous" is the push before this one, whose deploy must have finished.
+- `.github/actions/setup-devenv/action.yml` `unprivileged-userns`: Ubuntu 24.04 in its description is the release that introduced the limit; the runners of today still get the setting.
+- `.gitignore` and `.dockerignore` `.wrangler`: `cf` is built on Wrangler's parts (the live deploy sets `WRANGLER_OUTPUT_FILE_PATH`), so it may still write there; not proven either way.
+
+## Files
+- /home/user/ts-src/.claude/hooks/lint-fix.sh: read
+- /home/user/ts-src/.claude/settings.json: read
+- /home/user/ts-src/.claude/skills/codebase-design/DEEPENING.md: read
+- /home/user/ts-src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md: read
+- /home/user/ts-src/.claude/skills/codebase-design/LICENSE: read
+- /home/user/ts-src/.claude/skills/codebase-design/SKILL.md: read
+- /home/user/ts-src/web/src/reader/Reader.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderActions.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderBar.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderBody.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderColumn.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderContent.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderContents.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderDigest.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderLink.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderMine.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderMore.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderNote.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderNotices.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderOriginal.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderPane.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderTokenRefused.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderUnread.tsx: read
+- /home/user/ts-src/web/src/reader/Related.tsx: read
+- /home/user/ts-src/web/src/reader/RepositoryBlock.tsx: read
+- /home/user/ts-src/web/src/reader/SelectionActions.tsx: read
+- /home/user/ts-src/.claude/skills/codebase-design/UPSTREAM.md: read
+- /home/user/ts-src/.claude/skills/layout-check/SKILL.md: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/LICENSE: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/SKILL.md: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/UPSTREAM.md: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/references/patterns.md: read
+- /home/user/ts-src/.claude/skills/ub-mode/LICENSE: read
+- /home/user/ts-src/.claude/skills/ub-mode/SKILL.md: read
+- /home/user/ts-src/.claude/skills/ub-mode/UPSTREAM.md: read
+- /home/user/ts-src/.codex/config.toml: read
+- /home/user/ts-src/.dev.vars.example: read
+- /home/user/ts-src/.dockerignore: read
+- /home/user/ts-src/.envrc: read
+- /home/user/ts-src/.git-blame-ignore-revs: read
+- /home/user/ts-src/.gitattributes: read
+- /home/user/ts-src/.github/actions/main-head/action.yml: read
+- /home/user/ts-src/.github/actions/setup-devenv/action.yml: read
+- /home/user/ts-src/.github/actions/setup-pnpm/action.yml: read
+- /home/user/ts-src/.github/actions/setup-podman/action.yml: read
+- /home/user/ts-src/.github/workflows/check.yml: read
+- /home/user/ts-src/web/src/reader/StoredPicture.tsx: read
+- /home/user/ts-src/web/src/reader/Tags.tsx: read
+- /home/user/ts-src/web/src/reader/XPostByline.tsx: read
+- /home/user/ts-src/web/src/reader/XQuote.tsx: read
+- /home/user/ts-src/web/src/reader/arrival-cancel.ts: read
+- /home/user/ts-src/web/src/reader/comment-fold.ts: read
+- /home/user/ts-src/web/src/reader/detail-state.ts: read
+- /home/user/ts-src/web/src/reader/dom-projection.ts: read
+- /home/user/ts-src/web/src/reader/focus-heir.ts: read
+- /home/user/ts-src/web/src/reader/fold.ts: read
+- /home/user/ts-src/web/src/reader/highlight-draft.ts: read
+- /home/user/ts-src/web/src/reader/highlight-ids.ts: read
+- /home/user/ts-src/web/src/reader/highlight-marks.ts: read
+- /home/user/ts-src/web/src/reader/highlight-target.ts: read
+- /home/user/ts-src/web/src/reader/highlights-context.ts: read
+- /home/user/ts-src/web/src/reader/jump-to-comments.ts: read
+- /home/user/ts-src/web/src/reader/lead-picture.ts: read
+- /home/user/ts-src/web/src/reader/note-state.ts: read
+- /home/user/ts-src/web/src/reader/official-box.ts: read
+- /home/user/ts-src/web/src/reader/place-arrival.ts: read
+- /home/user/ts-src/.github/workflows/extension-stores.yml: read
+- /home/user/ts-src/.github/workflows/gate.yml: read
+- /home/user/ts-src/.github/workflows/live-check.yml: read
+- /home/user/ts-src/.github/workflows/release.yml: read
+- /home/user/ts-src/.github/workflows/update-from-upstream.yml: read
+- /home/user/ts-src/.gitignore: read
+- /home/user/ts-src/.impeccable/config.json: read

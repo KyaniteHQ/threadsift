@@ -1,0 +1,124 @@
+# S05
+
+### S05-1 Lookup of an Item under other stored spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Items that a build before 1 December 2026 saved under a YouTube address that today's `parseLink` would write differently (`m.youtube.com/watch?v=ID`, `youtube.com/watch?v=ID&z=1`, `...&t=5`, `...&list=...`). Every save, page save, batch, budget check and `url` filter searches for such older keys, picks "the best, oldest" one and goes on under it. Today's build writes one key for each video, `https://youtube.com/watch?v=ID`.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths` (whole function).
+  - `src/core/kernel/link-naming.ts:22-34` `storedAddressesRead`, `:36-43` `storedAddresses`, `:45` `StoredKeys`, `:47-83` `matchingAddresses`, `:85-92` `addressesOf`, `:94-99` `storedLink`; in `namingOf` `:106-113` the stored part and in `Naming` `:14` the list `addresses`; `:130-132` `firstStored`; `:135` its use; alias `held` `:20`; import `:7`. What remains: a plain `items.normalized_url = key` or `among(items.normalizedUrl, keys)`.
+  - Callers: `src/features/paste/core/save-link.ts:10,98,242` (`storedLink` becomes `parseLink`); `src/features/paste/core/page-save.ts:13,68` (same); `src/features/paste/core/links-held.ts:3,21,30,35-40`; `src/features/access/core/agent-token-budget.ts:13,163-164`; `src/features/item/core/item-filters.ts:31,63,95` (`Naming`, `namingOf`, `namedItem`: only the short-link half stays special).
+  - `src/features/paste/core/page-save.ts:71-73`: the check of the length of `link.normalizedUrl` repeats `pageLinkRefusal` (`:38-42`, called first at `paste.ts:64`) as soon as `link` is `parseLink(absoluteUrl)`. Check the `originalUrl` half separately before dropping it.
+  - Tests: `test/kernel-reads.test.ts:238-277` (both cases of "the Item that an address names" and the constants), `test/item-list-order.test.ts:122-146`. Both make the older rows by hand with `storedItem`.
+  - Docs: `docs/architecture/speed.md:35` ("The filter by web address passes every stored spelling of the address, best first ...").
+- Proof:
+  - Origin: 72853412 (2026-12-01, #899): "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids". d912940c (2026-12-28, #1400) cut the GitHub, Spotify and `youtu.be` spellings and kept "only the spellings a Paste can store": then `m.youtube.com/watch?t=1&?v=ID` was still stored under the mobile address, and the test said "a Paste can store the mobile address". 8e9fe1cb (2026-12-29, #1424) ended that: `youtubeAddress` looks for the id again after filtering, and the test now expects the canonical address.
+  - Today's writers of `items.normalized_url`: `item-insert.ts:30`, always from a `Link` of `parseLink` or `storedLink` (which returns a different key only when an older row exists), and Restore, which copies an Export's value.
+  - I ran `parseLink` twice on 600,000 random addresses over 18 hosts, 18 paths and 20 query pieces. The second result differed only for YouTube addresses with a doubled question mark, such as `https://m.youtube.com/???v=abc` or `...?fbclid=1&??v=abc`. No ordinary address differed.
+- Must keep working: a second paste, a batch and an import of any spelling find the one Item; the `url` filter finds it; the short-link half (`aliasedItemsRead`, `kind: "alias"`, `item_aliases`) stays.
+  - The one leftover case of today's build: a malformed YouTube query with `??` is stored as `...??v=ID`, and pasting that stored address again gives `...?v=ID`. Without this code that second paste makes a second Item. To close it, strip leading question marks from the filtered query in `youtubeAddress` (`share-addresses.ts:48-51`, `.replace(/^\?+/u, "")`). With that change in a copy, 600,000 random addresses gave no difference, and `https://m.youtube.com/watch?t=1&?v=ID` still gave the canonical address.
+- Needs a step first: yes, stored data. On each Instance, find Items whose key is not its own `parseLink` result and give them that key, or merge them when the canonical Item exists as well (Notes and Highlights hang on the id). Otherwise a paste of that video makes a second Item. Read-only check for YouTube: `select id, normalized_url from items where normalized_url like 'http%youtu%' and (normalized_url like '%youtu.be/%' or normalized_url like '%//m.youtube.com/watch?%' or (normalized_url like '%/watch?%v=%' and normalized_url not like '%/watch?v=%') or normalized_url like '%/watch?v=%&%' or normalized_url like '%?t=%' or normalized_url like '%&t=%' or normalized_url like '%&list=%')`. It is a wide net; the exact check is `parseLink(key).normalizedUrl === key` over every key, which also finds old GitHub and Spotify keys that today's build no longer looks up. An Export made before the conversion brings the old keys back.
+- Confidence: high that no ordinary input of today's build creates such a key; medium on the malformed `??` case, which the one-line change settles. I did not run the test suite with the code removed.
+
+### S05-2 Second normalisation of a stored key
+- Kind: removal
+- What / which older thing it serves: the same old keys as S05-1. A stored `normalized_url` is parsed again before it is compared, in case it was written by an older `parseLink`.
+- Places:
+  - `src/core/contract/link-place.ts:14` in `spellingOf`: `parseLink(normalizedUrl).normalizedUrl` can be `normalizedUrl`. Callers: `link-place.ts:47`, `x-reply-drop.ts:61`, `x-passage-withdraw.ts:41,49`, `x-check-refresh.ts:35`, `x-intake-answer.ts:82` (all under `src/features/x/core/`).
+  - `src/features/item/core/captured-page.ts:43` in `capturesItem`: the half `|| identity === parseLink(key).normalizedUrl`. Only caller: `src/features/backup/core/restore-rules.ts:36`.
+- Proof: `spellingOf` came with 72853412 (2026-12-01, #899), the commit that kept older keys. `git log -S'parseLink(key).normalizedUrl'` names 72853412 for `link-naming.ts` and f62944a4 (2026-12-13, #1028, "recover interrupted captures and verify upgrades") for the captured page. A stored key of today's build is already the result of `parseLink`, with the malformed `??` exception of S05-1.
+- Must keep working: `spellingOf` still shows the typed address when it names the same thing. `capturesItem` still refuses an Export whose waiting page belongs to another address: `identity === key` does that.
+- Needs a step first: the same conversion and check as S05-1. With an old key left, a Restore would refuse the waiting page of that Item, and the shown address would be the key instead of the typed address.
+- Confidence: high, on the same condition as S05-1.
+
+### S05-3 `statusId` and `url` in the stored context of an `x_intake` task
+- Kind: removal
+- What / which older thing it serves: proven dead; no older reader found. The two values are written into `ai_tasks.context`, demanded again when it is read, and used by nothing.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`statusId`, `url` in `IntakeContextSchema`); `src/features/x/core/x-intake.ts:45` (written).
+- Proof: the context is read only through `currentOf` and `describe` of `botOnlyFace` (`src/features/ai/core/bot-task-kind.ts:19-28,74-96`). For this kind `holds` is `itemAtGeneration`, which takes `itemId` and `generation` (`x-intake-writes.ts:28-33`), and `describe` takes `language` (`x-intake.ts:23`). The answer takes the status id from the Item (`x-intake-answer.ts`, `statusIdOf(item.normalizedUrl)`). A search for `context.statusId` and `context.url` finds nothing, in the code and in the history of `src`. The JSON search in `src/core/ai-tasks/ai-task-state.ts:31` looks for a key `id` beside `digest`, not for these. Both fields are there since f2fc4bc3 (2026-11-13, #342).
+- Must keep working: the task's `input` still carries `{url, statusId}` for the bot (`IntakeInputSchema`, `x-intake-contract.ts:14`; the skill reads `input.statusId`).
+- Needs a step first: none. `IntakeContextSchema` is a plain `z.object`, so a task that is open at the update still parses with the extra keys.
+- Confidence: high
+
+### S05-4 Format tag `v2` in front of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: the tag was made to tell the bound form `v2` from the older `v1`. `v1` and its resealing went with d912940c (2026-12-28, #1400), so one form exists and the tag tells nothing apart.
+- Places: `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG`, `:38,40` in `partsOf`, `:64` in `seal`; tests `test/grok-bot.test.ts:34` (`startsWith("v2.")`) and `test/github-answers.test.ts:335` (`'v2.not-sealed-here'`).
+- Proof: `git show d912940c -- src/core/kernel/sealed-secret.ts` removes `LEGACY_SEAL_TAG = "v1"` and renames `BOUND_SEAL_TAG`. Without the tag, a value of the wrong shape still fails on its number of parts, and a value sealed in another way fails the AES-GCM check, because the purpose is bound as additional data. Both give `null`, which the screens show as unreadable.
+- Must keep working: a secret sealed with another key, for another purpose or for another bot address opens as `null`.
+- Needs a step first: saved secrets (Grok Bot key, GitHub token, X API token) carry the tag. Save each one again in Settings after the update, or cut the first three characters off the stored values once.
+- What he loses: a later change of the sealed form could not recognise today's values by a number. Keeping the tag costs a few characters and serves as a refusal of a mismatch, so leaving it is equally sound; then only the number 2 is history.
+- Confidence: high on the facts; the choice is the owner's.
+
+## Looked old but stays
+- `x-wire.ts:44,48,125,134` defaults `[]` for `images` and `quoted`: the bot skill leaves `images` out for a post without photos, and any agent that sends a thread through the API may leave `quoted` out.
+- `x-wire.ts:55-56,77,86,90` optional `displayName`, `profileImageUrl`, `authorId`, `leftOut` in the stored thread: the X API reader fills them, a thread from the Grok Bot or a paste has none.
+- `x-wire.ts:101-103,119` `z.never()` fields: they refuse a bot or agent that sends values only the server may set.
+- `x-verdict.ts:9-10` `...-without-recipients`: X's oEmbed text leaves out the recipient mentions of a reply today (a7c6c4c0, #580); `x-verify.ts` writes it and `x-joined-post.ts` reads it.
+- `x-verdict.ts:7` `tail-unverified`: oEmbed cuts long posts today (`x-oembed.ts:243`).
+- `x-read-note.ts`: each of the 25 notes has a writer in `src/features/x/core` or `src/features/item/core` and a text in the web app.
+- `x-quote-block.ts:8` `QUOTES_NOT_SAVED_NOTE`: `x-joined-post.ts` writes it today when the quoted posts do not fit or are refused.
+- `StoredXThreadSchema` and `StoredJudgedSchema` with the state `unreadable` (`x-verification-read.ts:38-48`): a refusal of a damaged row, with no special reading of an older form.
+- `x-settings-contract.ts` `AUTO_REASONS`, `X_BOT_STATES`: all written by `x-settings.ts` and shown by `XReaderChoice.tsx`.
+- `zod-reasons.ts`: the reasons for a union serve the two forms of today's `x_intake` answer.
+- `link-naming.ts:116-128,137` short-link aliases: a second paste of a `t.co` or Reddit share link finds its Item without a request.
+- `share-addresses.ts:15-61`: the YouTube hosts and spellings are what people paste today.
+- `markdown-images.ts:119-126` `withoutImageAttempts`: each fetch of today's build puts its own job and attempt number in the picture names, and `text-compared.ts` must still see an unchanged text.
+- `guards.ts:11` optional `: SQLITE_...` ending: D1 adds it, Node's SQLite does not.
+- `failure-log.ts:6-24` constants beside `errcode`: D1 gives only the text, Node gives the number.
+- `retry-after.ts:13-17,52-63` RFC 850 and asctime dates: RFC 9110 asks a recipient to accept them from outside servers.
+- `meta-refresh.ts`: short-link services answer with such pages.
+- `article.ts:30-33` two date forms: pages and the Extension send either.
+- `fetch-guard.ts:22,157` `noHost`: separates "no website has the address" from an unreachable one when a link is opened.
+- `network.ts:56` `bodyUsed`, `:92` `NO_COMPRESSION`: behaviour of the current transports.
+- `network.ts:88` `Threadsift/1`: names the product to outside servers, tells no build apart.
+- `sealed-secret.ts:96` `unreadable`: a saved secret after the operator changed the sealing key.
+- `fetcher.ts` plug-in checks: operator plug-ins are outside code, a current feature.
+- `sql-expressions.ts:6-8` the second half of `longAgo`: a clock that was set back, not older data.
+- `item-title.ts:6` `coalesce`: an Item without a Digest shows its own title.
+- `in-order.ts`, `read-again.ts`, `batch-results.ts`, `json-arrays.ts`: races and statement limits of today's build.
+
+## Files
+All 43 files of the share: read.
+- src/core/contract/x-intake-contract.ts: read
+- src/core/contract/x-post-contract.ts: read
+- src/core/contract/x-quote-block.ts: read
+- src/core/contract/x-read-note.ts: read
+- src/core/contract/x-reader-wire.ts: read
+- src/core/contract/x-settings-contract.ts: read
+- src/core/contract/x-verdict.ts: read
+- src/core/contract/x-wire.ts: read
+- src/core/contract/zod-reasons.ts: read
+- src/core/kernel/ai-runtime.ts: read
+- src/core/kernel/article-extractor.ts: read
+- src/core/kernel/article.ts: read
+- src/core/kernel/batch-results.ts: read
+- src/core/kernel/batches.ts: read
+- src/core/kernel/capped.ts: read
+- src/core/kernel/catalog-uses.ts: read
+- src/core/kernel/database.ts: read
+- src/core/kernel/failure-log.ts: read
+- src/core/kernel/fetch-guard.ts: read
+- src/core/kernel/fetch-policies.ts: read
+- src/core/kernel/fetcher.ts: read
+- src/core/kernel/file-store.ts: read
+- src/core/kernel/guards.ts: read
+- src/core/kernel/in-order.ts: read
+- src/core/kernel/item-title.ts: read
+- src/core/kernel/job-queue.ts: read
+- src/core/kernel/json-arrays.ts: read
+- src/core/kernel/link-naming.ts: read
+- src/core/kernel/markdown-escape.ts: read
+- src/core/kernel/markdown-images.ts: read
+- src/core/kernel/meta-refresh.ts: read
+- src/core/kernel/network.ts: read
+- src/core/kernel/page-read-timeout.ts: read
+- src/core/kernel/page-reader.ts: read
+- src/core/kernel/page-unreadable.ts: read
+- src/core/kernel/parsed-json.ts: read
+- src/core/kernel/ports.ts: read
+- src/core/kernel/provider-saved.ts: read
+- src/core/kernel/public-host.ts: read
+- src/core/kernel/read-again.ts: read
+- src/core/kernel/retry-after.ts: read
+- src/core/kernel/sealed-secret.ts: read
+- src/core/kernel/sql-expressions.ts: read

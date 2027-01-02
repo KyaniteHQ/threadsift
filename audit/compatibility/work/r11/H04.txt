@@ -1,0 +1,192 @@
+# H04
+
+All paths are relative to the repository, read at d87f10a4.
+
+### H04-1 Migration chain 0000-0008
+- Kind: removal
+- What / which older thing it serves: nine files that take a database of an earlier build to today's schema. A fresh database creates tables only to drop them again, and runs data conversions over nothing.
+- Places: `migrations/0000_library.sql` (creates what later files drop: proposals and its sub-tables, merge_runs, pins, disagreement_pins, topic_pages, topic_checks, log_entries, log_start, vault_settings, mirror_notes, mirror_files, reddit_account, reddit_settings, openrouter_connect_transactions, catalog_version; seeds at :1612-1620). Conversions: `migrations/0002_one_digest.sql` (for example :210, :212), `0004_waiting_links.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`. The `guards` inserts at line 1 of 0002, 0006, 0007 and 0008. `migrations/meta/*`. Tests that only check the conversions: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`.
+- Proof: 0002 and 0006 drop the listed tables, and no code in `src` names them. With empty storage every conversion statement touches no row. One baseline with today's schema gives the same database. The runner (`src/targets/worker/migrate.ts` and the container's) and `test/d1-migrations.test.ts` stay.
+- Needs a step first: bring every Instance to 0008, rewrite its `d1_migrations` rows to the new baseline, and take a fresh Export and restore it once. Earlier Exports cannot be restored afterwards (roadmap item 1).
+
+### H04-2 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress of an earlier Reader. It stays only because a table CHECK names it and `items` is never rebuilt.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN/MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`.
+- Proof: no code writes or reads the value. 0002 set every value to null, the Export leaves the column out, and the doc says "always null".
+- Needs a step first: goes with the new baseline (H04-1). Existing databases need `items` rebuilt, or the data moved by Export and Restore between builds of the same schema.
+
+### H04-3 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: saved Reddit threads, which no longer exist.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`); last half of `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the sister CHECK `threads_source_check` (`thread-tables.ts:33`) already allows only `x`, and 0002 deleted the Reddit rows. The Reddit reader stores no thread (`content: null` in `src/features/reddit/core/oembed-details.ts`). Afterwards the narrower CHECK and the foreign key refuse such a row.
+- Needs a step first: goes with the new baseline (H04-1).
+
+### H04-4 `source` columns of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: they told Reddit threads from X threads. Today the value is always `x`.
+- Places: `src/core/schema/thread-tables.ts:23,27-33,41,59-63`; index `items_id_source` in `src/core/schema/item-tables.ts:72`; `source` in `src/features/item/core/thread-store.ts` (`Owner`, `ownerOfItem`, `ownerOf`, `headerInsert`, `commentInsert`); `src/features/backup/core/backup-tables.ts:36`; `test/restore-row-rules.test.ts:39-40`.
+- Proof: only one value is possible. But the composite foreign key with the CHECK still does work: the database refuses a thread under an Item that is not an X Item. Without it, a plain foreign key on `item_id` is enough and only that refusal is lost.
+- Needs a step first: goes with the new baseline (H04-1).
+
+### H04-5 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: the installed bot script, which still calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places: `src/http/app.ts:15-23,27` (`BOT_ADDRESSES`, `servedPath`); `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh` `route_of` (`check`, `topics`, `search`, `save`, `bookmarks-send`); the exception sentences in `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3`; old addresses in `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31` and `smoke/saved-item.ts:24`.
+- Proof: the routes live under `/api/v1`, and the web app and the Extension do not use the three old addresses. Afterwards they answer as unknown routes.
+- Needs a step first: release the bot with `/api/v1` addresses, and wait until the installed Bot reports that version (roadmap item 3).
+
+### H04-6 `kindForBot`
+- Kind: removal
+- What / which older thing it serves: a bot skill that does not know the kind `tidy`, so a Tidying is sent as `proposals`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10,62`; `src/features/ai/core/ai-task-read.ts:7,38`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: `proposals` is no job or task kind of today's build (`src/core/contract/job-contract.ts:7`). The name exists only for the skill's list (`bot/skills/threadsift/SKILL.md:61`).
+- Needs a step first: teach the skill `tidy`, release the bot, and check that the owner's Bot has saved the new skill. The script updates itself, but the skill is saved only at the owner's next chat turn.
+
+### H04-7 Kinds of removed runs in the bot skill
+- Kind: removal
+- What / which older thing it serves: the tasks for Topic pages and Proposals of earlier builds.
+- Places: `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `topic_proposals`, `disagreement_proposals`, and `proposals` together with H04-6).
+- Proof: the Instance creates only `digest`, `related_pick`, `tidy` and `x_intake` tasks (`src/core/compose/bot-kinds.ts`, `job-contract.ts:7`). The skill answers any other kind with `unsupported-kind`.
+- Needs a step first: `proposals` only together with H04-6. None for the other three, apart from a bot release.
+
+### H04-8 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the Digest summary that 0002 removed.
+- Places: `bot/skills/threadsift/SKILL.md`, the `json digest` block after "The Digest:" (line 121).
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`. It is a plain `z.object`, so the field is dropped without a word and the bot writes text that nobody stores.
+- Needs a step first: none, apart from a bot release.
+
+### H04-9 Sentence matching in the bot script
+- Kind: removal
+- What / which older thing it serves: refusals without a machine-readable field. The docs keep three sentences frozen for it.
+- Places: `bot/scripts/threadsift.sh:47` (`refused_with`) and `:57-60`; `docs/architecture/extension-and-threadsift-bot.md:3` (last two sentences); `src/features/ai/http/bot-install-routes.ts:33`.
+- Proof: a scope refusal already carries `scope` (`src/core/contract/error-wire.ts`, `scopeRefusal`), and the Extension reads only that (`extension/lib/refusal.ts`). The script can read `scope` too. The bot-install refusal has only a sentence today, so that one needs a code first.
+- Needs a step first: give the bot-install 403 a code, change the script, and update the Bot. Only then may the sentences change.
+
+### H04-10 Named import cursors
+- Kind: removal, my choice
+- What / which older thing it serves: the earlier bookmark sync, which kept its place under names such as `x-bookmarks` and `x-bookmarks-all`. The bookmark window at `/api/imports/x-bookmarks-marker` replaced it.
+- Places: route `GET /api/imports/{name}` in `src/features/paste/http/import-route.ts`; `src/features/paste/core/import-cursor.ts`; `src/core/contract/import-contract.ts:5-7,11-38` and `ImportStateSchema`, `ImportWrite`, `StoredCursor`, `ImportState`; the `import` field in `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/core/batch-paste.ts:3,22,39,262-310`; `src/features/paste/http/batch-routes.ts:12-13,41,63,71,92`; table `imports` in `src/core/schema/import-tables.ts:7`; `src/features/backup/core/backup-tables.ts:151`; triggers `library_changes_imports_*` (`migrations/0000_library.sql:1163-1173`); `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`; "the import cursor" in `docs/architecture/export-backup-and-restore.md:44`; cases in `test/batch.test.ts`, `token-scopes`, `served-reads`, `restoring`, `waiting-links`, `token-budget`, `restore-limits`, `restore-row-rules`, `openapi` and `test/table-rows.ts:137`.
+- Proof: the web app, the Extension, the bot script and `skills/threadsift-api/SKILL.md` never send `import` or read a named cursor. Only tests do. The bookmark window has its own table, route and schemas, which stay. What he loses: the description of `POST /api/v1/items/batch` offers `import` to any agent, so an agent script of his own that uses it would lose its stored place. `BatchRequestSchema` is not strict, so afterwards a sent `import` is ignored without an error.
+- Needs a step first: check that no agent of his sends `import`. The table goes with the new baseline (H04-1), and its leftover rows are lost.
+
+### H04-11 Old cursor form in the script's `start()`
+- Kind: unsure
+- What / which older thing it serves: a stored bookmark cursor that is not 1 to 20 pages of ids, as an earlier bot wrote it. The script treats it as empty.
+- Places: `bot/scripts/threadsift.sh:188` (the condition in `start`).
+- Proof: every write goes through `BookmarkWindowSchema` (`src/core/contract/import-contract.ts`), whose form the script accepts, and the table CHECK `bookmark_window_pages` (`src/core/schema/import-tables.ts:22-30`) refuses most others. So a server of this build never sends such a cursor. It is also a check of outside input, and the CHECK does not limit the ids in one page.
+- Needs a step first: none, apart from a bot release.
+
+### H04-12 Bot script without `flock`
+- Kind: removal
+- What / which older thing it serves: Bots installed before setup asked for `flock` (eb28253e). They run without ordering and get one notice.
+- Places: `bot/scripts/threadsift.sh:270-275` (with `state/told-no-flock`) and `:338`.
+- Proof: today's setup stops when `flock` is missing (`bot/setup.md`, step 4), both bootstrap lines call `flock`, and the bookmark commands and `update` already stop without it (`:573`, `:782`). So no install of today gets past setup without it. Afterwards a missing `flock` should end with `failed`, as at `:573`.
+- Needs a step first: check that `flock` exists on the owner's Bot, then a bot release.
+
+### H04-13 Bot script without `timeout`
+- Kind: unsure
+- What / which older thing it serves: the same as H04-12 for the command `timeout`: the self-update is skipped without a word.
+- Places: `bot/scripts/threadsift.sh:399` (`again`).
+- Proof: setup stops when `timeout` is missing (`bot/setup.md`, step 4). The same commit (d64a5542) added that setup check and this line, so the line can only help Bots set up before it, or be plain caution.
+- Needs a step first: check that `timeout` exists on the owner's Bot.
+
+### H04-14 Release wake through a Digest task
+- Kind: removal
+- What / which older thing it serves: the installed script, which ends on a `ping` without looking for an update. So a new bot release is announced with a sample Digest task whose answer is thrown away.
+- Places: `src/features/ai/core/bot-release-wake.ts` (`releaseDispatch`, `checkRelease`); `src/features/ai/core/bot-task-start.ts:44-46` (`wakeOwner`); `src/features/ai/core/ai-task-writes.ts:14`; `src/core/ai-tasks/ai-task-lifecycle.ts:148`; purpose `release-wake`, column `release` and the CHECK in `src/core/schema/ai-task-tables.ts:7,38`; `test/bot-release-wake.test.ts`, `test/ai-task-lifecycle.test.ts:287`; the matching sentence in `bot/README.md`.
+- Proof: only the form is old. Waking the Bot for a new release is today's behaviour and must stay, as a ping. Roadmap item 3 plans exactly this. The ping still needs its own record of what was sent and when to try again, which the task rows hold today.
+- Needs a step first: release a bot whose script looks for an update on a ping, and wait until the Bot reports that version.
+
+### H04-15 Agent tokens with unreadable scopes
+- Kind: removal, my choice
+- What / which older thing it serves: a token row with a scope name that another build wrote (8205dd7a: a name this release does not know must roll back safely).
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (the second union member, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:13,43-49,54,222`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248-249`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts`, the last case.
+- Proof: `createToken` and Bot setup write only names of `SCOPES`, as JSON, and 0007 converted `digest` to `change`. So starting empty, only a damaged row reaches this. The refusal must stay: a token whose scopes cannot be read must hold none. What he loses: the token list shows a damaged or foreign row with its own text instead of failing.
+- Needs a step first: none. First check that no stored token still has such a row, and revoke it if one does.
+
+### H04-16 `quoted` may be missing in an X thread
+- Kind: unsure
+- What / which older thing it serves: X threads sent before quoted posts existed (80193886).
+- Places: `src/core/contract/x-wire.ts:125` (bot answer) and `:134` (Paste), `.default([])`.
+- Proof: today's skill shows `"quoted": []` in its example (`bot/skills/threadsift/SKILL.md:73,85`). But a model writes this JSON, and an agent may send a thread without quotes, so the default also accepts today's input. Without it such a thread is refused with 400.
+- Needs a step first: none.
+
+### H04-17 Branch for a task kind that is gone
+- Kind: unsure
+- What / which older thing it serves: open bot tasks of a kind that an earlier build created.
+- Places: `src/features/ai/core/ai-task-read.ts:32` (`described === null`) with the `unsupported` answer in `src/features/ai/http/ai-task-routes.ts:70-71`; `test/bot-task-route.test.ts:126-140` ("a closed task of a kind that is gone").
+- Proof: this build opens only kinds that `describerOf` knows, with a context it wrote itself, so reading a task never gives `null`. The types need some answer there, though, and it also covers a damaged row. The same answer in `bot-answer.ts:46` stays, because an X link task sent to the result route reaches it. The test only repeats the 409 for any closed task and can go.
+- Needs a step first: no open task of an older kind.
+
+### H04-18 Column default of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `ADD COLUMN ... NOT NULL` in 0002 needed a value for the Digests that already existed.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`.
+- Proof: the one insert, `src/core/digest-state/digest-stored.ts:145`, always gives the value (the type of `stored` demands it). `docs/architecture/database-and-search.md` says a column gets a DEFAULT only when an insert leaves it out. Some tests insert Digests without the column and need it added: `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/digest-placed.test.ts:28`, `test/x-posts.test.ts:350`, `test/tidy-opening.test.ts:33`.
+- Needs a step first: goes with the new baseline (H04-1).
+
+### H04-19 Column default of `ai_settings_revision.language`
+- Kind: removal, my choice
+- What / which older thing it serves: 0002 added the column to the one row that already existed.
+- Places: `src/core/schema/ai-settings-tables.ts:55`; `migrations/0002_one_digest.sql:93`; the seed `migrations/0000_library.sql:1612`.
+- Proof: the code only updates this row. Its one insert is the seed, which leaves the language out because the column did not exist yet. What he loses: nothing if the new baseline's seed names the language. Without that, the default is needed.
+- Needs a step first: goes with the new baseline (H04-1).
+
+### H04-20 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal, my choice
+- What / which older thing it serves: Workers whose database or bucket do not have the names that today's deploy gives them (b51bfc0e, #1221).
+- Places: `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234`; `test/cloudflare-config.test.ts:65-74`.
+- Proof: today's first deploy always names them `<Worker>` and `<Worker>-files`, so an Instance started with this build never needs the two. What he loses: an Instance with other names would start with an empty library, and nobody could point a deploy at a database they named themselves.
+- Needs a step first: check the names of every own Cloudflare Instance. One with other names must first move by Export and Restore.
+
+### H04-21 Docs that speak only to older builds
+- Kind: removal
+- What / which older thing it serves: readers who come from, or go back to, an earlier build.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` (a build from before passkeys); `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); `docs/guides/self-hosting.md:179` ("If you kept the deploy command without `--force`").
+- Proof: no code belongs to these sentences. The first describes only a rollback to a build without passkeys. The third helps only Workers set up with the earlier deploy command.
+- Needs a step first: for the third, every own Worker uses the deploy command with `--force`.
+
+### H04-22 Rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: running an earlier build, or its schema, again after an update. It is a general mechanism for future changes, not a leftover.
+- Places: `--rollback` in `tools/checks/migration-dry-run.ts:20,76,88,104` and `rolledBack` with its helpers in `tools/checks/migration-compare.ts:177-210`; the rollback part of `tools/live-deploy.sh` (after the failed `/api/session` check) with `test/live-deploy.test.ts`; `docs/architecture/ci-releases-and-rollback.md:73,141` ("the rollback floor") and `:179-193`; `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release"); the `guards` rule for migrations in `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: no request of today's build needs it. What he loses: a failed deploy of the live demo would stay broken until someone acts, and a bad migration could be undone only from a copy of the database. The `guards` rule protects an unfinished Restore at the next migration, so I would keep that one.
+- Needs a step first: none.
+
+### H04-23 Chrome sign-in with a private key
+- Kind: unsure
+- What / which older thing it serves: the store sign-in from before the short-lived Google token. The docs call it "only a fallback".
+- Places: `tools/extension-store-access.ts`: `chromeEmail` and `chromeKey` in `ACCESS_NAMES`, the `key` member of `ChromeSignIn` (:32), the second part of `ChromeSignInSchema`, and the signing at about :179-185 with `GOOGLE_TOKEN_URL`; `.github/workflows/extension-stores.yml:53,69-70`; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: the submission of 0.9.1 used the token (the same doc line). The workflow skips the Google step when `GCP_WORKLOAD_IDENTITY_PROVIDER` is not set, and then only the key works. Whether that variable is set cannot be seen in the repository.
+- Needs a step first: check that the variable is set, then delete the two secrets.
+
+## Looked old but stays
+- `highlights.note_revision DEFAULT 0`: the insert in `src/features/item/core/highlight-save.ts:51` leaves the column out.
+- `images` default in `x-wire.ts`: the skill tells the bot to leave `images` out of a Paste.
+- `NO_TEXT` and `withoutPlaceholder` (`src/core/contract/x-images.ts`): X's own placeholder for a post that holds only a photo.
+- `items.community`: the Reddit oEmbed reader writes it today.
+- `thread_comments.score`, `depth`, `by_author` and the kind `more`: written by the X reader, and read for the Digest selection and the Reader.
+- Digest sweep `openingOwedDigests`: first made for Items of an older release, but today it covers the minutes after Grok Bot is chosen and a job lost in a crash. `requeuingDigests` runs at a Provider save.
+- `daily_budget` null: the owner's choice "no budget".
+- Export failures `replaced`, `cancelled` and `copy-not-restorable`: today's Export, Restore and bucket copy write them.
+- All `X_READ_NOTES` and `FETCH_RESULTS`: each has a writer today; `bot-failed` and `bot-timed-out` come from `src/features/x/core/x-intake-state.ts:9`.
+- The cause `older` in `comment-view.ts`: a Digest of an earlier text of the same Item, not of an older build.
+- `SHA256SUMS` beside `RELEASE.sha256`, and the refusals to go back to an older bot release: the bootstrap line and two Bots on one computer need them today.
+- "The installed template version" in the bot's memory (`SKILL.md:17`): `update.md` step 5 compares it to tell the owner what changed.
+- The kind `ping`: the Test button in Settings.
+- `isOlder` and `cancelOlderReview` in `tools/extension-chrome-upload.ts`: a pending store review of the last version is a current case.
+- `.ext-form` in `extension/entrypoints/pages.css`: used by the options page.
+- "The Grok CLI is no X reader" in `docs/architecture/decisions-and-evidence.md:28`: an owner's decision that still holds, with no code behind it.
+- `other-release` and `other-build` of Restore: they refuse, and refusing is not supporting.
+
+## Covered
+- The slice: all 53 commits (b52a85df to 91dd3a8f), each message read in full. For each rename, replacement, removal and migration I searched today's tree for the old names, columns, fields, files and words.
+- Read in full: `roadmap.md`, `AGENTS.md`, migrations 0001 to 0008, the schema and contract files named above, the bot and import modules, the bot's setup, update, README and profile files, and the docs on the bot, CI and rollback. `migrations/0000_library.sql` was read except for the end of its trigger list.
+- No remains found outside the old migrations of: the Grok CLI reader and its container parts (`curl`, `GROK_HOME`, `/data/grok`), the connected Reddit account, the Reddit archive fill, OpenRouter, the vault and its mirror, `post_link`, `linked_url`, `failed_runs`, `use_as_provider`, `NO_DEADLINE`, and the CSS names `--tag-gap`, `--media-ph-h` and `--post-h-cap`. No Note draft is stored in the browser any more.
+- Partial: `bot/scripts/threadsift.sh` and `bot/skills/threadsift/SKILL.md` were checked against the slice and today's routes, but I did not judge every command for other old forms. `.impeccable/design.json`, `DESIGN.md`, `smoke/` and the test fixtures were searched by word, not read. The Extension was searched by word, and only `extension/lib/refusal.ts` was read in full. `docs/` outside the named files was searched by word.
+- Line numbers of H04-10 inside `batch-paste.ts` and `batch-routes.ts`, and of H04-23, name the area; the symbols are exact.
+- Not run: no test, build or database. Every proof comes from reading code and history.
+- No search stayed failed. Two searches used wrong options at first and were repeated.

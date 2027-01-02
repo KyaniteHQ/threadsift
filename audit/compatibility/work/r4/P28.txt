@@ -1,0 +1,122 @@
+# P28
+
+### P28-1 Optional `authors` on a stored thread
+- Kind: removal
+- What / which older thing it serves: The `?` on `StoredThread.authors` and the two empty-list defaults for it. They served threads read by something other than the X parser, mainly Reddit threads (`readElsewhere`), which had no author rows.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`), `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`), `src/features/item/core/x-author-rows.ts:13` (`{ authors = [] }`)
+- Proof: Only `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`) makes a `StoredThread`, and it always sets `authors`. The paste (`parseXThread`), the X API read (`x-api-stored.ts:40`) and the verified Grok Bot answer (`x-verify-thread.ts:20`) all go through it. `StoredThread` is not itself stored: `x_verifications.thread` holds the raw `XThreadValue`, which is parsed again. Commit 7112e979 added the optional field while Reddit threads still existed; 71e9f1fc removed them. In a throwaway copy I made the field required and dropped both defaults, and `tsc --noEmit` over src and test passed.
+- Needs a step first: none
+
+### P28-2 "Is this really an X address" check before thread pictures are stored
+- Kind: removal
+- What / which older thing it serves: The condition `statusIdOf(job.address) === null` in `storeThreadMedia`. It kept Reddit threads out of the step that stores X photos.
+- Places: `src/features/item/core/store-media.ts:56` (only the second half of the `if`), then the import of `statusIdOf` at `:1`
+- Proof: Content of kind `thread` is made only by `fetchedThread` (`settle.ts:99-105`) and reaches `storeMedia` only through `settledThread`, which only `x-api-publish.ts` and `x-verify-publish.ts` call. A fetch job gets there only when `xReader.takes` (`x-source-reader.ts:58`) found a status id in its address; the API read parses the id again (`x-api-read.ts:99`), and the verify job is opened with the address of that intake job. So the condition is always false. It came with cc91bdfd (#447), when Reddit threads used the same function, and until 71e9f1fc it stood beside `thread.source !== "x"`, which that commit removed with Reddit threads. `postText === null` stays: an X post can have no text.
+- Needs a step first: none
+
+### P28-3 Rule for "hold" columns beside a credential (`undeclaredHolds`)
+- Kind: removal for the words; removal, my choice for the rest of the rule
+- What / which older thing it serves: The check demands a derivation for a pause column that sits in the same row as a sealed credential. It was written for the Vault mirror's table (`sealed_token`, `lease_until`, `rate_failures`) and the Reddit account's table (`sealed_session`, `limited_until`, `busy_until`), and both tables are gone.
+- Places: `tools/checks/writes/stored-state-rules.ts:287-312` (`CREDENTIAL`, `HELD_BACK`, `undeclaredHolds`), its call in `tools/checks/writes/check-stored-state.ts:18,103`, its test `test/stored-state-rules.test.ts:6,228-247`
+- Proof: Three tables hold a `sealed…` column today (`githubSettings`, `grokBotSettings`, `xApiSettings`), and none has a column that `HELD_BACK` matches. I ran `undeclaredHolds(graph, [])` on today's source: with no derivation declared at all it returns no finding. The words `lease`, `busy` and `failures` name only columns of the removed tables (added in 15868267, tables dropped in 71e9f1fc); no schema column today contains them, and `resetsAt` is no column either. If he removes the whole rule, he loses a guard for a future table that keeps a pause next to its credential. GitHub's pause is in its own table (`githubCooldown`) and is covered by its own derivation.
+- Needs a step first: none
+
+### P28-4 Search for other stored spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Before it uses an address, the app looks for Items stored under other spellings (`m.youtube.com/watch?v=…`, extra query fields) and picks the best one. It serves Items saved before #899 (72853412) made one key for each video, whose message says "When only older spellings exist, reuse the lowest matching Item id".
+- Places: doc sentence `docs/architecture/speed.md:35` ("passes every stored spelling of the address, best first"). Chain outside this share: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`), `src/core/kernel/link-naming.ts:22-108,133` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `addresses` of `Naming`, `firstStored`), callers in `agent-token-budget.ts:164`, `links-held.ts:21`, `page-save.ts:68`, `save-link.ts:98,242`; tests `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122-145`
+- Proof: Every save takes its key from `parseLink`, which always rewrites a YouTube address with `youtubeAddress`, so today's build stores one key for each video. The lookup applies only to YouTube hosts (`share-addresses.ts:66`). The tests reach it only by inserting `m.youtube.com` keys by hand. An exact match on `normalized_url` is what remains, and the filter then needs no list of addresses. Limit of the proof: `parseLink` is not stable for malformed queries that start with a second `?` (`youtube.com/playlist??t=1&list=P`). Saving the same malformed address twice still finds the same key; only saving the app's own cleaned form of it would make a second Item. Other hosts have no such lookup at all.
+- Needs a step first: on each Instance, rewrite the stored keys of YouTube Items to what `parseLink` gives today and merge or delete duplicates. Otherwise an old Item is saved a second time when its video is pasted again. Exports taken before that step hold the old keys too.
+
+### P28-5 "reddit" as a source of thread comments, and the source filters
+- Kind: removal (the CHECK value and the filters); unsure for the two `source` columns
+- What / which older thing it serves: The database rule of `thread_comments` still accepts `reddit`, and three queries still ask for `source = 'x'`. Both date from stored Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `src/features/item/core/thread-removal.ts:40` (`eq(threadComments.source, "x")`), `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; in this share the fixture fields `test/table-rows.ts:52,58`
+- Proof: `THREAD_SOURCES` is `["x"]` (`item-contract.ts:14`), and the sister table `threads` already has `source = 'x'` as its rule (`thread-tables.ts:33`, `migrations/0002_one_digest.sql:170`). The only writers are `threadWrites` with X threads, whose `threads` row would be refused for any other source, and Restore, which checks the same schema. So the filters are always true. The columns themselves hold one constant, but the foreign key `(item_id, source)` to `items` uses them to refuse a thread on an Item that is not from X, for example in a hostile Export. That refusal is a current behaviour, so the columns can go only if he accepts losing it or puts it elsewhere.
+- Needs a step first: none for the filters, if the Instance already ran `0002_one_digest.sql`. For the CHECK, delete any `thread_comments` row with source `reddit` before the table is rebuilt in the new baseline.
+
+## Looked old but stays
+- `tools/checks/test-network-guard.ts:8,37` `X_POST_CHECK`: needed. With the exception removed, `x-intake-answer`, `x-thread-storage` and `x-verify-job` tests fail because their jobs ask publish.x.com.
+- `src/features/item/core/stored-x-replies.ts:28-30` two ways to choose the generation: a paste can replace replies of others with follow-ups while the Digest keeps the older generation, and a later withdrawal of the follow-ups leaves only that older one with comments.
+- `web/src/reader/StoredPicture.tsx:83,86` picture without size or original address: `imageSize` can fail on a stored file (`article-images.ts`), and an inline picture has no web address.
+- `src/http/task-answer.ts` `unsupported`: a valid credential of an X link task sent to the result route, or the reverse, reaches it.
+- `src/http/task-credential.ts:60` "an earlier send of this task": a task that is sent again today gets a new credential.
+- `src/core/digest-state/supplied-digest.ts:94` `keptComments = []`: the field is optional in the API that agents call today.
+- `src/core/digest-state/supplied-digest.ts:26` `readSuppliedDigest`: reads the Digest that waits in `x_verifications` during today's check of a Grok Bot answer.
+- `src/core/compose/sweep.ts:17` `digests` and `:15` `owed-reads`: they open work after a Provider or reader is set or works again, not for old rows.
+- `src/core/kernel/sql-expressions.ts:6` `longAgo` with a time in the future: guards against a clock that was set back.
+- `extension/lib/state.ts:19-42` save states: each one is produced by `save.ts`, `save-request.ts` or `refusal.ts` today.
+- `tools/sample-instance/stub-provider.ts:38` `language: "en"`: `digest-kind.ts:78-89` reads the language of a model answer.
+- `tools/test-scratch.ts:33-57` removal of abandoned folders: a test run that was killed leaves them.
+- `tools/checks/table-owners.json`: every owner listed writes its table, and the five unnamed writers still exist.
+- `test/x-oembed/status-403.json`, `status-404.html`: recorded answers of an outside service, used by `test/x-oembed.test.ts`.
+- `design/system/styles/stroke-*.svg`: all eleven are used by `marker.css:56,152-192`.
+- `extension/store-listing.md`: dated notes describe the current state of the two stores.
+
+## Files
+- /home/user/ts-src/docs/architecture/speed.md: read
+- /home/user/ts-src/src/core/kernel/sql-expressions.ts: read
+- /home/user/ts-src/test/sql-list-types.test.ts: read
+- /home/user/ts-src/tools/start-check.sh: read
+- /home/user/ts-src/web/src/access/StartStep.tsx: read
+- /home/user/ts-src/test/state-owner-lint.test.ts: read
+- /home/user/ts-src/tools/checks/lint/state-owner.ts: read
+- /home/user/ts-src/extension/lib/state.ts: read
+- /home/user/ts-src/test/statement-plans.test.ts: read
+- /home/user/ts-src/test/statement-plans.ts: read
+- /home/user/ts-src/test/x-oembed/status-403.json: read
+- /home/user/ts-src/test/x-oembed/status-404.html: read
+- /home/user/ts-src/test/stepped-clock.ts: read
+- /home/user/ts-src/tools/ui-notes/stop-deadline.ts: read
+- /home/user/ts-src/web/src/base/storage-change.ts: read
+- /home/user/ts-src/extension/store-listing.md: read
+- /home/user/ts-src/src/features/item/core/store-media.ts: read
+- /home/user/ts-src/extension/store-public-key.pem: read
+- /home/user/ts-src/test/stored-state-rules.test.ts: read
+- /home/user/ts-src/tools/checks/writes/stored-state-rules.ts: read
+- /home/user/ts-src/src/features/source/core/stored-thread.ts: read
+- /home/user/ts-src/src/features/item/core/stored-x-replies.ts: read
+- /home/user/ts-src/web/src/reader/StoredPicture.tsx: read
+- /home/user/ts-src/design/system/styles/stroke-0.svg: read
+- /home/user/ts-src/design/system/styles/stroke-1-sepia.svg: read
+- /home/user/ts-src/design/system/styles/stroke-1.svg: read
+- /home/user/ts-src/design/system/styles/stroke-2.svg: read
+- /home/user/ts-src/design/system/styles/stroke-3-sepia.svg: read
+- /home/user/ts-src/design/system/styles/stroke-3.svg: read
+- /home/user/ts-src/design/system/styles/stroke-4.svg: read
+- /home/user/ts-src/design/system/styles/stroke-5.svg: read
+- /home/user/ts-src/design/system/styles/stroke-6.svg: read
+- /home/user/ts-src/design/system/styles/stroke-7.svg: read
+- /home/user/ts-src/design/system/styles/stroke-none.svg: read
+- /home/user/ts-src/tools/sample-instance/stub-provider.ts: read
+- /home/user/ts-src/web/src/frame/style-parts.ts: read
+- /home/user/ts-src/web/src/look/style-pictures.ts: read
+- /home/user/ts-src/web/src/look/StyleGroup.tsx: read
+- /home/user/ts-src/web/src/look/StylePictures.tsx: read
+- /home/user/ts-src/web/src/look/StyleTiles.tsx: read
+- /home/user/ts-src/test/supplied-digest-fixtures.ts: read
+- /home/user/ts-src/src/core/schema/supplied-digest-tables.ts: read
+- /home/user/ts-src/src/core/digest-state/supplied-digest.ts: read
+- /home/user/ts-src/src/core/contract/supplied-page.ts: read
+- /home/user/ts-src/src/features/item/core/supplied-publish.ts: read
+- /home/user/ts-src/test/supplied-thread-race.test.ts: read
+- /home/user/ts-src/web/src/kit/SwapButton.tsx: read
+- /home/user/ts-src/web/src/kit/SwapText.tsx: read
+- /home/user/ts-src/src/core/compose/sweep-cleanups.ts: read
+- /home/user/ts-src/test/sweep.test.ts: read
+- /home/user/ts-src/src/core/compose/sweep.ts: read
+- /home/user/ts-src/src/core/contract/sync-crypto.ts: read
+- /home/user/ts-src/tools/checks/lint/syntax.ts: read
+- /home/user/ts-src/tools/system-css.ts: read
+- /home/user/ts-src/design/system/system.css: read
+- /home/user/ts-src/extension/lib/tab-result.ts: read
+- /home/user/ts-src/tools/checks/table-owners.json: read
+- /home/user/ts-src/test/table-rows.ts: read
+- /home/user/ts-src/tools/checks/tables.ts: read
+- /home/user/ts-src/web/src/reader/tag-hue.ts: read
+- /home/user/ts-src/web/src/reader/Tags.tsx: read
+- /home/user/ts-src/src/http/task-answer.ts: read
+- /home/user/ts-src/src/http/task-credential.ts: read
+- /home/user/ts-src/tools/checks/test-network-guard.ts: read
+- /home/user/ts-src/tools/test-passed-per-file.ts: read
+- /home/user/ts-src/tools/test-scratch.ts: read

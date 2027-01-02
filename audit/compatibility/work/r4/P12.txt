@@ -1,0 +1,148 @@
+# P12 findings (round r4)
+
+### P12-1 `--highlight-flash` colour in every Style
+- Kind: removal
+- What / which older thing it serves: a colour of the earlier look for a flashing Highlight. Its theme name `--color-highlight-flash` went in b3a62fcb (29 December 2026), but the four values stayed.
+- Places: `design/system/styles/gallery.css:23`, `design/system/styles/marker.css:24`, `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`
+- Proof: `git grep highlight-flash` in the whole tree finds only these four definitions. No CSS rule, Tailwind theme name or script reads the variable, and no file under `web/src` has ever named it (`git log -G'highlight-flash' -- web/src` is empty).
+- Needs a step first: none
+
+### P12-2 Ignore and deny entries for the removed prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype` was the design prototype with the owner's real saves as its data. The folder left the repository in d320395e (24 December 2026), and no tool writes or reads it now.
+- Places: `.gitignore:1-2`; outside the share `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"), `AGENTS.md:88` (first sentence), `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: `git ls-files design/prototype` is empty. A search for the path finds only these entries, all of which hide or protect it. The other entries of `PRIVATE_FILES` (`.data`, `.cloudflare`, `docs/private`) stay, and the test still proves the rule with them.
+- Needs a step first: delete or move `design/prototype/data.json` and `design/prototype/img/` from every checkout that still has them. They hold real saves, and without the entries `git add` or the dev server would expose them in this public repository.
+
+### P12-3 Delete case `no-route` for an Instance without the delete route
+- Kind: removal
+- What / which older thing it serves: a page whose delete call answers 404 because the Instance behind it is another build that has no `POST /api/items/{id}/delete`. The page then shows the "other version" message.
+- Places: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:146`, `web/src/store/library-deletions.ts:32-34`; the route is `src/features/item/http/guarded-delete-route.ts:48-107` with its contract in the share, `src/core/contract/guarded-delete-contract.ts:28-33`
+- Proof: today's route is always registered (`src/http/routes.ts:62`) and declares 200, 401/403, 409 and 412 only. An Item that is not there answers 200 `gone`, never 404. So with one build a 404 cannot come from this route.
+- After the removal a 404 falls to `default` in `delete-api.ts` and becomes `refused`: the Item comes back and the delete counts as failed, without the version message. Keep a value for `web/src/store/deletions.ts:64-65`, which also passes `"no-route"` when the page has no `signIn` or no Instance time yet. That use is a different case, so give it its own handling and do not simply delete the branch.
+- Needs a step first: none
+
+### P12-4 `outcome` in the delete answer
+- Kind: removal
+- What / which older thing it serves: the answer says `deleted` or `gone`. No client tells them apart, and no older reader was found either.
+- Places: `src/core/contract/guarded-delete-contract.ts:28`, `src/features/item/http/guarded-delete-route.ts:56-59,82-84`, `web/src/store/delete-api.ts:46`
+- Proof: the web app is the only caller. It parses the body, drops it and returns `{ kind: "gone" }` for both values (`web/src/store/delete-api.ts:45-48`). The route needs the owner's session cookie and a `signIn`, so an agent, the Extension and the bot do not use it; they have `DELETE /api/v1/items/{id}`. A 204 would give today's page the same result. Only tests read the value (`test/guarded-delete-fixtures.ts:19,52-54`, `test/guarded-delete.test.ts`), and they would have to look at the library instead.
+- Needs a step first: none
+
+### P12-5 Default for `private` in GitHub's repository answer
+- Kind: removal
+- What / which older thing it serves: `.default(false)` accepts a repository answer without the field `private`. The field came on 8 November 2026 (5df10b8a), one day after the schema (9a49daae); the link to an older form is not proven, the default is dead either way.
+- Places: `src/features/github/core/github-fetch.ts:33` (only `.default(false)`; the field and the check in line 157 stay); the test answer `publicRepository` in `test/github-answers.test.ts:39-50` has no `private` and must get `private: false`. Check other GitHub test answers too.
+- Proof: GitHub's public OpenAPI description for version 2022-11-28, which `src/features/github/core/github-api.ts:18` asks for, lists `private` as required in `full-repository`. So only test answers use the default. Afterwards an answer without it is `unreadable`, which is also the safer result. `topics` in line 31 is optional in the same description, so its default stays.
+- Needs a step first: none
+
+### P12-6 Second check of the saved Grok Bot address, and the state `refused`
+- Kind: unsure
+- What / which older thing it serves: `connectionOf` tests the stored address against the address rule again at each use. This can only fail for an address that a build with a looser rule saved, or that somebody wrote into the database by hand.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26,38-40,43-47`, `src/core/contract/grok-bot-contract.ts:154-161` (`refused` in `GROK_BOT_UNREADY`, and through it in `X_BOT_STATES`, `src/core/contract/x-settings-contract.ts:12`); outside the share the note `bot-address-refused` (`src/features/x/core/x-reader.ts:43`, `src/core/contract/x-read-note.ts:19,52`, `web/src/base/x-text.ts:53`) and the state text in `web/src/base/x-text.ts:30`
+- Proof so far: `PUT /api/settings/grok-bot` is the only writer of the address and refuses it by the same `allowedGrokBotUrl` (`grok-bot-contract.ts:42-46`). The stored form is the `href` of that checked address (`grok-bot-settings.ts:106`), which passes the rule as well. An Export holds no `grok_bot_settings` (`test/backup-tables.test.ts:45`), so a Restore cannot bring one. `docs/architecture/security-model.md:23` says that the address is checked at Save.
+- Why unsure: the check has been there since the first version (11fba7c4) and may be meant as a second safety check before the key is sent. Without it, `Network.post` still refuses a private or local host (`src/targets/shared/network-transport.ts:37`), but not a plain `http` address. The result `refused` of a ping or a task test must stay in any case, because the container returns it when a public name resolves only to private addresses.
+- Needs a step first: save the Grok Bot address and key again on every Instance, so that the stored address has passed today's rule.
+
+### P12-7 Cutting back a stored GitHub wait of more than an hour
+- Kind: unsure
+- What / which older thing it serves: `cooldownUntil` shortens a stored time that lies more than an hour ahead and writes it back. The commit that added it gives the reason: "so a row stored before this change ends within the hour" (c245565b, 10 November 2026).
+- Places: `src/features/github/core/github-cooldown.ts:30-47` (then `MAX_COOLDOWN_MS` and `evenIfOvertaken` are no longer imported there); `rateLimitOf` in `src/features/github/core/github-rate-limit.ts:50-53` keeps the cap
+- Proof so far: every write of `until` comes from `limitedUntil`, which is at most `now` + 1 hour (`github-rate-limit.ts:52,57`). The upsert keeps the later of two such times. The table is not in an Export (`test/backup-tables.test.ts:59`). So with a steady clock no stored time is ever more than an hour ahead.
+- Why unsure: one current case remains. If the clock of a container's host runs fast while GitHub limits, and is then set back by more than a moment, the stored time is too far ahead, and this code ends the wait an hour later instead of when the clock catches up. Saving or removing the token also ends it.
+- Needs a step first: delete the row of `github_cooldown`, or wait an hour after the last limit.
+
+### P12-8 The tag `v2` in a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: each sealed key or token starts with `v2.`. The number is there because a first form existed, which d912940c (28 December 2026) stopped reading.
+- Places: in the share `test/grok-bot.test.ts:34` and `test/github-answers.test.ts:335`; the code is `src/core/kernel/sealed-secret.ts:7,40,64`
+- Proof: today writes and reads one form only. The tag is not part of the encrypted data and is not what protects it: a value in another form fails to decrypt, and `open` answers null, which is the same result as a wrong tag. He loses a ready place to tell a future form from this one.
+- Needs a step first: if the tag goes, save the Grok Bot key, the GitHub token and the X API token again on every Instance, or cut the first three characters from the stored values once. Keeping the tag costs nothing, so leaving it is reasonable.
+
+## Looked old but stays
+
+- `src/core/schema/guard-tables.ts:8-13`: the numbers 0, 2, 3, 4 have no gap from a removed refusal. 1 is the value of a guard that holds (`src/core/kernel/guards.ts:33`). All four refusals are in use.
+- `src/core/schema/grok-bot-tables.ts:10` `updated_at`: looks unused beside the sealed key, but `src/features/ai/core/bot-release-wake.ts:36` and `src/features/x/core/x-reader.ts:52` read it.
+- `src/features/digest/core/fitted-digest.ts:25-30`: a post text in a file (`post_text_key`) is today's storage for a long text, not an older form.
+- `src/features/ai/core/grok-bot-post.ts:65-66`: the key goes in two headers since the first version. Which one Grok reads is an outside fact that the repository does not show.
+- `src/features/ai/core/grok-bot-ping.ts`: the bot's current script answers the kind `ping` (`bot/scripts/threadsift.sh:497`).
+- `src/core/contract/grok-bot-contract.ts:8-18`: the routine names, the template address and the task path are the current ones.
+- `src/features/github/core/github-api.ts:65` `stopAt`: GitHub never redirects to Reddit or X, but the fetch policy requires the rule and it refuses a hostile redirect.
+- `src/features/github/core/github-fetch.ts:86`: an encoding other than `base64` is a current answer of GitHub for a large file.
+- `src/core/contract/guarded-delete-contract.ts:15-24`: `signIn`, `itemRevision` and `notAfter` serve a second tab, a new sign-in and a late request of the same build.
+- `src/core/contract/github-owners.ts`: site paths of GitHub, an outside service, not paths of an older Threadsift.
+- `.github/workflows/gate.yml:282-312`: the look-up of an image of the same commit serves a repeated run, not an older build. The modes `docs` and `tested` are today's shortcuts.
+- `.gitignore:21` `.wrangler/`: Wrangler is gone from the repository, but the installed `cf` 1.4.0 still creates `.wrangler/tmp`.
+- `.gitignore:10-19` and `:29-30`: the Impeccable plugin is still on in `.claude/settings.json`, and `.agents/setup` still serves Amp.
+- `.gitattributes:1`: the snapshot files belong to the migration tool, which stays after a new baseline.
+- `.git-blame-ignore-revs`: skips a commit of pure formatting in `git blame`. It serves no build.
+- `GLOSSARY.md`: the "_Avoid_" lists contain names of removed features (Proposals, Read state, Sheet, Reader pane). They rule out words and describe no feature.
+- `design/system/font-faces.ts:3-7`: two fonts load with the entry stylesheet today, so their empty loaders are needed for the type and the table.
+- `web/src/frame/frame.css`, `web/src/kit/FormField.tsx`, `web/src/base/float.ts`: every class, variable and option has a current user.
+
+## Files
+
+- `/home/user/ts-src/test/fitted-digest.test.ts`: read
+- `/home/user/ts-src/src/features/digest/core/fitted-digest.ts`: read
+- `/home/user/ts-src/test/fetchers/flaky.mts`: read
+- `/home/user/ts-src/web/src/base/float.ts`: read
+- `/home/user/ts-src/web/src/reader/focus-heir.ts`: read
+- `/home/user/ts-src/web/src/base/focus-watch.ts`: read
+- `/home/user/ts-src/web/src/reader/fold.ts`: read
+- `/home/user/ts-src/design/system/font-faces.ts`: read
+- `/home/user/ts-src/src/core/contract/format.ts`: read
+- `/home/user/ts-src/web/src/kit/FormField.tsx`: read
+- `/home/user/ts-src/tools/readme-images/frame.css`: read
+- `/home/user/ts-src/web/src/frame/frame.css`: read
+- `/home/user/ts-src/tools/readme-images/frame.ts`: read
+- `/home/user/ts-src/design/system/styles/gallery.css`: read
+- `/home/user/ts-src/.github/workflows/gate.yml`: read
+- `/home/user/ts-src/extension/lib/gecko-id.ts`: read
+- `/home/user/ts-src/src/core/contract/gfm-markdown.ts`: read
+- `/home/user/ts-src/web/src/frame/Ghosts.tsx`: read
+- `/home/user/ts-src/.git-blame-ignore-revs`: read
+- `/home/user/ts-src/.gitattributes`: read
+- `/home/user/ts-src/test/github-answers.test.ts`: read
+- `/home/user/ts-src/src/features/github/core/github-api.ts`: read
+- `/home/user/ts-src/web/src/settings/github-api.ts`: read
+- `/home/user/ts-src/src/core/contract/github-contract.ts`: read
+- `/home/user/ts-src/src/features/github/core/github-cooldown.ts`: read
+- `/home/user/ts-src/src/features/github/core/github-credential.ts`: read
+- `/home/user/ts-src/src/features/github/core/github-fetch.ts`: read
+- `/home/user/ts-src/src/core/contract/github-owners.ts`: read
+- `/home/user/ts-src/src/features/github/core/github-rate-limit.ts`: read
+- `/home/user/ts-src/src/features/github/core/github-reader.ts`: read
+- `/home/user/ts-src/src/features/github/http/github-routes.ts`: read
+- `/home/user/ts-src/test/github-settings.test.ts`: read
+- `/home/user/ts-src/src/core/schema/github-tables.ts`: read
+- `/home/user/ts-src/web/src/settings/github-text.ts`: read
+- `/home/user/ts-src/docs/guides/github-token.md`: read
+- `/home/user/ts-src/src/features/github/core/github-token.ts`: read
+- `/home/user/ts-src/web/src/settings/GithubSection.tsx`: read
+- `/home/user/ts-src/.gitignore`: read
+- `/home/user/ts-src/extension/.gitignore`: read
+- `/home/user/ts-src/test/given-element.ts`: read
+- `/home/user/ts-src/GLOSSARY.md`: read
+- `/home/user/ts-src/web/src/grok-bot/grok-bot-api.ts`: read
+- `/home/user/ts-src/src/core/contract/grok-bot-contract.ts`: read
+- `/home/user/ts-src/test/grok-bot-fixtures.ts`: read
+- `/home/user/ts-src/test/grok-bot-network.test.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-ping.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-post.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-fixtures.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-runner.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-save.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-verify.test.ts`: read
+- `/home/user/ts-src/test/grok-bot-provider-walk.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-ready.ts`: read
+- `/home/user/ts-src/src/features/ai/http/grok-bot-routes.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-settings.ts`: read
+- `/home/user/ts-src/src/core/schema/grok-bot-tables.ts`: read
+- `/home/user/ts-src/src/features/ai/core/grok-bot-task-test.ts`: read
+- `/home/user/ts-src/web/src/grok-bot/grok-bot-text.ts`: read
+- `/home/user/ts-src/test/grok-bot.test.ts`: read
+- `/home/user/ts-src/web/src/grok-bot/GrokBotFields.tsx`: read
+- `/home/user/ts-src/web/src/settings/GrokBotSection.tsx`: read
+- `/home/user/ts-src/test/guard-lint.test.ts`: read
+- `/home/user/ts-src/src/core/schema/guard-tables.ts`: read
+- `/home/user/ts-src/src/core/contract/guarded-delete-contract.ts`: read

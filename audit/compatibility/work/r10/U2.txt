@@ -1,0 +1,94 @@
+# U2: parameters, options, defaults and results
+
+### U2-1 Digest ahead of its Item, and the `DigestRule` parameter
+- Kind: removal
+- What / which older thing it serves: a library restored from an Export of before 20 December 2026. Such an Export could read an Item before a refresh and its Digest after it, so the Digest's `generation` was higher than the Item's. Every read takes a rule `"current" | "stored"` to hide or show such a Digest.
+- Places:
+  - `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27` (`DigestRule`), `:29` (`digestOn(rule)`), `:39` (`currentDigestOf`), `:47` (`hasAheadDigest`), `:55` (`digestGenerationBy(.., rule)`), `:64` (`aheadDigestDeletes`)
+  - Parameter `rule`: `src/features/item/core/thread-generation.ts:8`, `:19`, `:28`; `src/features/item/core/thread-store.ts:21`, `:25`, `:36`; `src/features/item/core/item-selection.ts:55` (`selectItems`, never passed by any caller)
+  - Special cases: `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/search.ts:131`, `:152` (`placed`); `src/features/item/core/search-rebuilt.ts:125`, `:170-171` (`ahead`); `src/features/catalog/core/filing.ts:41`
+  - Callers that pass `"stored"`: `src/core/digest-state/tidying-rows.ts:61`, `src/features/item-note/core/plan-source.ts:50`, `src/features/item/core/digest-reads.ts:66`, `src/features/item/core/thread-read.ts:116`, `:119`, `:127`, `:148`, `src/features/related/core/related-after-digest.ts:16`, `src/core/digest-state/digest-opening.ts:69`, `src/features/item/core/thread-store.ts:68`
+  - Kept alive by: `test/digest-state.test.ts:138`, `test/served-reads.test.ts:70`, `:118`, `docs/architecture/module-rules.md:45`
+- Proof: 654bde46 (13 December) added it and names the only cause: "when the Export read the Item row before a refresh and the Digest after it". b18827cf (20 December, migration `0009_library_changes`) then made the Export log each change and write it again. Today `quiet` in `src/features/backup/core/export-changes.ts` ends an Export only when no change is left, and `survivingRows` in `restore-changes.ts:197` keeps only the last version of a row. Restore refuses a zip of another migration or layout. In today's build the Item's generation only rises, and a Digest is written with its Item's generation. The tests reach the state only by a direct `update digests set generation = generation + 1`.
+- Care: this is no blind text replacement. `hasOlderDigest` and a Digest OLDER than its Item are current behaviour and stay. In `keptByDigest` the rule also switches the test `covered` (is the comment of the published thread?); prove that `kept = 1` alone gives the same rows before that test goes. Restore has no check that refuses a forged zip with such a Digest; if that matters, refuse it there.
+- Needs a step first: on each Instance run `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation`. An Export and Restore carries such rows along. For each row, refresh the Item or set the Digest's generation with the one conversion. Then take a fresh Export.
+
+### U2-2 The named import cursor: option `import` of the batch, its read route and table `imports`
+- Kind: unsure (I found no sender, but the published API describes the option, so an outside agent could send it)
+- What / which older thing it serves: the web app's Import page, removed by 623d12bd (30 December), and an earlier bot script that kept its bookmark position here.
+- Places:
+  - `src/core/contract/batch-wire.ts:17` (`import`), `:21` (`field: "import"`), `:33` (answer `import`)
+  - `src/core/contract/import-contract.ts:5`, `:7`, `:11` (`ImportNameSchema`, with the reserved bookmark name), `:21-38` (`StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`), `:64` (`ImportStateSchema`)
+  - `src/features/paste/core/import-cursor.ts` (whole file), `src/features/paste/core/batch-paste.ts:39`, `:286`, `:291`, `src/features/paste/http/import-route.ts` (whole file, `GET /api/imports/{name}`), `src/http/routes.ts:31`, `src/features/paste/http/batch-routes.ts:41`, `:46`, `:54`, `:62`, `:75`
+  - Table `imports`: `src/core/schema/import-tables.ts:7`, `migrations/0000_library.sql:289`, `:1163-1173` (triggers), `src/features/backup/core/backup-tables.ts:151`
+  - Kept alive by: `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`, `test/batch.test.ts`, `test/restore-limits.test.ts:100`, `test/table-rows.ts:137`, the words "the import cursor" in `src/features/paste/core/paste-refusal.ts:36` and `docs/architecture/export-backup-and-restore.md:44`
+- Proof: no client in the repository passes `import`. The web app sends only links (`web/src/paste/batch-api.ts`, `batchOf`). The bot writes `{"links": [...]}` (`bot/scripts/threadsift.sh:237`) and keeps its position in `bookmark_window` through `/api/imports/x-bookmarks-marker`, another table and route. `skills/threadsift-api/SKILL.md:52` shows the batch without it. 623d12bd says "The web app sends no cursor any more ... The cursor stays for the Grok Bot", but the script of this commit does not use it. The read route is outside `/api/v1`, so the served document for agents does not describe it: an agent can store a cursor but is not told how to read it back.
+- What goes with it: an agent of his own that stores a named cursor would get 400 or lose the value. After removal `BatchRequestSchema` is a plain `z.object`, so it would silently drop an `import`.
+- Stays: `BOOKMARK_IMPORT`, `BookmarkWindowSchema`, `bookmark_window` and its two routes.
+- Needs a step first: check that the installed bot runs the script of this commit and that no agent of his sends `import`. The table is in the Export, so drop it with the one baseline and take a fresh Export afterwards.
+
+### U2-3 Accepting an absent `previous` beside `previous: null`
+- Kind: unsure (moot when U2-2 goes)
+- What / which older thing it serves: a batch caller from before the guarded cursor of 681bacbc (28 November), which sent only `{name, cursor}` and overwrote the stored one.
+- Places: `src/core/contract/import-contract.ts:35` (`previous: z.null().optional()`), `src/features/paste/core/import-cursor.ts:30-33` (the `onConflictDoUpdate` branch), `:63` (`if (previous === undefined) return { cursor }`), the sentence in `src/features/paste/http/batch-routes.ts:41`
+- Proof: no client in the repository sends either form. The commit's message says that a caller without the new field "keeps the old behaviour". The served text still offers the unguarded form to agents, which is why this is unsure.
+- Needs a step first: none
+
+### U2-4 Parameter `itemId` of `hasOpenJob`
+- Kind: removal
+- What / which older thing it serves: nothing known; a parameter without a caller.
+- Places: `src/core/jobs/job-rows.ts:50`
+- Proof: all 11 product calls pass at most the kind, and no test passes the second argument. `hasOpenJobOf` uses its own default, `items.id`.
+- Needs a step first: none
+
+### U2-5 Parameter `from` of `each`, and `own` of `childNetworkEnvironment`
+- Kind: removal
+- What / which older thing it serves: nothing known; defaults that no caller replaces.
+- Places: `tools/checks/writes/source-writes.ts:656` (`from = module`), `tools/checks/host-reach.ts:13` (`own = ownAddresses()`)
+- Proof: every call of `each` in that function passes only the nodes. `childNetworkEnvironment` has one call, without an argument (`tools/checks/test-network-guard.ts:69`). The same parameter of `reachOfHost` is used by `test/network-guard.test.ts` and stays.
+- Needs a step first: none
+
+### U2-6 Defaults and `?` that no call uses
+- Kind: removal
+- What / which older thing it serves: nothing known; each default or absent case is a second path that no caller takes. The parameter itself stays.
+- Places:
+  - `src/features/access/core/bearer.ts:30` (`grammar = "rest"` of `bearerOf`; the default of `presentedToken` at `:38` is used and stays)
+  - `src/core/jobs/job-waiting.ts:53` (`= {}` of `deferredDue`)
+  - `src/core/jobs/job-finish.ts:43` (`also?` of `whileHolding`)
+  - `src/features/item/core/search.ts:52` (`also = {}` of `partJson`), `:67` (`also?` of `written`)
+  - `src/features/item/core/highlight-anchoring.ts:109` and `src/features/item/core/highlight-publish.ts:46` (`taken?`)
+  - `src/http/access-steps.ts:44` (`also?` of `credentials`)
+  - `web/src/kit/use-panel.ts:159` (`masthead?`), `web/src/reader/highlight-marks.ts:171` (`quotes?`, `headPicture?`)
+  - `web/src/settings/use-ai-form.ts:28` (`levels = []`), `:67` (`models = []`)
+  - `web/src/base/calls.ts:148` and `:192` (`options = {}` of `callOk` and `parsedOrNull`), `:204` (`signal?` of `parsedOrGone`), `web/src/data/access-api.ts:90` (`signal?` of `activateOwnerKey`)
+  - `tools/checks/writes/source-writes.ts:1049` (`through = []`)
+- Proof: the compiler resolves each call of these functions, and every one passes the argument, tests included. Some pass a value whose type still contains `undefined`, such as `signal`, `also` and `taken`; there only the `?` goes and the type keeps `| undefined`. This is small tidying, not compatibility code, so skip it if he wants only the latter.
+- Needs a step first: none
+
+### U2-7 Field `focus` of `Attention`
+- Kind: removal
+- What / which older thing it serves: nothing known; an option that every caller sets to `true`.
+- Places: `web/src/store/use-attention.ts:6` (type), `:24` (`if (attention.focus)`); writers `web/src/frame/use-list-actions.ts:143`, `web/src/store/use-return-focus.ts:50`
+- Proof: these two are the only calls of `attend`, and both pass `focus: true`, so the case without focus cannot happen. The link then always gets the focus.
+- Needs a step first: none
+
+## Looked old but stays
+- `servedDocument(.., under)` (`src/http/served-document.ts:84`): the product uses only the default, but seven test files read the document of all routes through it.
+- `nodeEnvironment(environment)`, `jobEngine(specs)`, `restoreStarted(ready)`, `dueTries(limit)`, `nextBatch(most)`, `restoredHighlightsAnchored(textMaxBytes)`, `anchoredOutcome(taken)`, `reachOfHost(own)`: the product passes one value, tests pass another.
+- `claim?` of `sentAiTask` and `credentialRenewed`, `passages = []` of `repliesStored`: only tests leave them out.
+- `"rest"` and `"callback"` of `bearer.ts`: two callers today, `access-steps.ts` and `task-credential.ts`; no older client is named.
+- `NoPhotoUrls`, `NO_IDENTITY`, `NO_AUTHOR_ID` in `src/core/contract/x-wire.ts`: they refuse fields that the stored form has and a caller may not send.
+- `authorId`, `displayName`, `profileImageUrl` optional in `StoredXThreadSchema`: a thread from the Grok Bot has none, one from the X API has them.
+- `author` and `published` optional in `SuppliedPageSchema`: the Extension always sends both, but the route also takes calls from agents.
+- `counts` and `search` optional in the Item and Highlight list answers: only the first page or a search has them.
+- `model?: never`, `effort?: never`, `task?: never`: they tell apart the members of a union.
+- Optional fields of the X API, GitHub, Claude Code, Codex and store answers: outside services vary today.
+
+## Covered
+- Method: one script with the compiler API of TypeScript 7.1 (`typescript/sync`), read-only on the source, over both projects: 1,739 files of the root and 91 files listed for the Extension. It resolved the calls of 15,914 function declarations and types (10,030 outside tests) and the writes to 6,689 properties. It reported no error.
+- Lists gone through: functions without a caller (50, all overloads, callbacks, JSX components without props or helpers of tests), parameters never passed, always passed or always equal (106), optional fields never or always written and fields always equal (252), literal values that no caller passes (120), results that nobody uses (9).
+- Settled by reading the code: every entry behind a candidate or a line above, and the entries that touch stored data, the API, jobs, Export, Restore, the bot or the Extension.
+- Settled only by their name, type and call list, without opening each one: the rest, mostly a helper called with one constant, a component prop, a `ref` typed with `null`, or a wide type such as `AiRefusal` used for a few of its values. I saw nothing about an older build in them, but a small dead option there can have escaped.
+- The nine unused results (such as `copyRemoved`, `saveLook`, `writeFingerprint`) are query builders, promises that are awaited for their effect, or a chain value. None serves an older build, so none is a candidate.
+- Partial: the script sees object literals, spreads, calls and JSX. It does not follow a value that reaches a type through a variable, a database row or parsed JSON, so it reports such fields as never written; I judged those by reading. Props of a component were checked as fields, not as parameters. `bot/scripts/threadsift.sh` is a shell script with Python, so I only searched it by hand for the fields above.
+- Not run: no test and no product code; the proofs rest on reading, commits and the compiler's call list.

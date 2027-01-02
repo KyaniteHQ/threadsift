@@ -1,0 +1,25 @@
+New removals: 0, new places or corrections: 2, new unsure: 0, new stays: 0
+
+## Covered
+- P02-7 -> T07-1 (`other-build`), T07-5 (the three codes for tables and fields), T07-6 (`other-release` stays). Its "step: none" is wrong, as its own last line shows: the stored-row step of T07-1 and T07-5 stays
+- P15-7 -> T07-1 (every place, same loss). That a build swapped in the middle of a Restore would no longer be noticed is T06-1
+- P27-2 -> T07-1 (`other-build`), T07-6 (`other-release` and all the tests it names stay)
+- Q1-10 -> T07-1, T07-6
+- Q12-13 -> T07-3 (`ReleaseSchema`, the variant with `format: 3`), T07-1, T07-2 (the advice in the texts), T07-6
+- Q2-3 -> T07-3, T07-4 (`export-format.ts:37,161,200`)
+- Q2-4 -> T07-1 (every place; `layoutOf` and `buildLayout` stay for the Daily copy until T09-2 goes)
+
+## Changes to known entries
+### CHANGE T07-2
+- From: the disagreement between T05-5 and T07-2 (no raw find)
+- Correct: the edit of both doc lines is now in CHANGE T05-5 in `v5/T05.md`, with the proof. In short:
+  - `docs/guides/self-hosting.md:167`: delete only the three sentences from "The last build that restores a zip from before the change to one Digest form" to "and deploy the new release to the same Worker." Do NOT shorten the sentence before them: "so note which version you run, and restore first and update afterwards" stays. It is older than the detour (51d299ff against 71e9f1fc) and works with the migration runner alone.
+  - `docs/architecture/export-backup-and-restore.md:36`: delete the whole sentence "The build that made it still restores it, and an update then converts that library (...)", as T07-2 says.
+- Correct: the reason "a new baseline converts nothing, so the sentences then become false" holds only for zips from before the new baseline. For a zip of a later release that is one migration behind, the advice in `web/src/settings/restore-text.ts:106` and `:133` would be true again. Deleting both sentences there is still fine, because the guide keeps the same advice and the refusal itself stays. The same commit as the detour (71e9f1fc) added both sentences. Before it, `OTHER_RELEASE_HELD` ended with "Press Cancel restore to remove what was written, then restore an export made with this release." That ending is right again, if the text stays (T06-1 deletes it).
+
+### CHANGE T07-1
+- From: the same comparison (no raw find)
+- Correct: the entry keeps the last sentence of `docs/architecture/export-backup-and-restore.md:36` ("On Cloudflare, take an Export only after the new Worker serves traffic.") as "what the owner does in place of the check". T05-4 is right to delete it. An Export of mixed builds can arise only while the old Worker still runs on the migrated database, and that is support for the overlap of two builds. What the owner does instead is in T05-4: start no Export while a deploy runs.
+
+## New entries
+None.

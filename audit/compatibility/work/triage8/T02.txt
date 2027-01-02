@@ -1,0 +1,104 @@
+<!-- nearest known entries: T02-5, T01-1, T08-7, R2-T01-1; places not in those: none; places in no known entry at all: none -->
+### Q2-3 Provider selection conversion and language backfill
+- Kind: removal
+- Remove the old provider filter, deleted account, vault and connection settings, language column backfill, implicit SQL English default and one-time revision increment.
+- Places: `migrations/0002_one_digest.sql:75,93-95,135-145`, `src/core/schema/ai-settings-tables.ts:55`, `migrations/0000_library.sql:1612`.
+- Proof: `src/core/contract/provider-families.ts:37` and `src/features/ai/core/provider-row.ts:30,40` use Claude Code, Codex and Grok Bot. Seed the singleton explicitly with English. Settings changes update it in place at `src/features/ai/core/ai-settings-revision.ts:36`. Keep current language, validation and revision changes.
+- Needs a step first: Check existing selections, configured language and credentials on each Instance during Q2-1.
+
+<!-- nearest known entries: T02-4, T02-2, T03-2, T01-1; places not in those: migrations/0002_one_digest.sql:99-105, migrations/0002_one_digest.sql:149-177; places in no known entry at all: migrations/0002_one_digest.sql:99, migrations/0002_one_digest.sql:149 -->
+### Q2-4 One-time answer and library scrubs
+- Kind: removal
+- Drop the mass failure of open AI tasks, Reddit input/context/result and content cleanups, summary and digest.summary JSON rewrites, old search cleanup and summary column drops.
+- Places: `migrations/0002_one_digest.sql:99-105,149-177,204-208`, `test/one-digest-migration.test.ts:30`.
+- Proof: `src/core/contract/digest-schema.ts:27-41,52-56` has no summary. These writes clean predecessor rows before the new schema takes over. They have no input on a fresh install. Keep current per-task expiry and stale checks.
+- Needs a step first: Q2-1. Resolve affected Reddit content and summaries on preserved copies before any lossy conversion.
+
+<!-- nearest known entries: R5-T02-18, R5-T19-6, T18-1, R6-T31-15; places not in those: none; places in no known entry at all: none -->
+### U1-20 Full list cards inside batch saves
+- Kind: removal
+- In the three batch-only multi-URL reads, discard every listed column except `normalizedUrl`. Narrow `RunEntry.item` to that identity.
+- Places: src/features/paste/core/batch-paste.ts:166,172,188, src/features/paste/core/item-queue.ts:86,97,125, src/features/item/core/pasted-item.ts:64,77, src/features/item/core/item-selection.ts:61–69,93
+- Proof: The group and held maps key on the URL. `runOf` only tests the URL to avoid duplicates. src/features/paste/http/batch-routes.ts:87–92 emits outcomes, optional codes and the import cursor. Keep missing-row detection, the library guard and the full single-save read.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T02-103, R5-T02-104, R5-T31-24, R5-T08-1; places not in those: none; places in no known entry at all: none -->
+### U2-27 Menu prop omissions
+- Kind: removal
+- Remove the empty className default on MenuTrigger and optional key marker on MenuLink.current.
+- Places: web/src/frame/Menu.tsx:100,105,136
+- Proof: web/src/frame/PagesMenu.tsx:14,20 and web/src/reader/ReaderMore.tsx:31 specify both trigger styles. The sole link loop always supplies currentOf(page), which may still be undefined.
+- Needs a step first: none
+
+<!-- nearest known entries: T02-5, R2-T01-1, T02-7, T01-6; places not in those: none; places in no known entry at all: none -->
+### Y18-2 Language added to an already seeded database
+- Kind: removal
+- Retire the SQL default and custom type embedding a CHECK in the added column. Keep the two-letter CHECK, ReadingLanguage type and initial English setting.
+- Places: src/core/schema/ai-settings-tables.ts:46-48,55
+- Proof: migrations/0000_library.sql:1612 seeds only id and revision. migrations/0002_one_digest.sql:93 adds language with a default for that row (71e9f1fc). A single CREATE TABLE can use ordinary text and a table CHECK. The app updates the singleton explicitly at src/features/ai/core/ai-settings-revision.ts:38-40.
+- Needs a step first: Preserve existing languages and revisions during approved conversion. Seed new rows explicitly with 'en', including test/restore-worker-fixtures.ts:26.
+
+<!-- nearest known entries: T02-7, R5-T25-11, R5-T29-202, T01-6; places not in those: none; places in no known entry at all: none -->
+### Y27-9 Inline check for adding attempt_supplied
+- Kind: removal
+- Replace the custom SQL type with an ordinary integer and a table CHECK carrying the same constraint.
+- Places: src/core/schema/job-tables.ts:28-33,60
+- Proof: b18827cf added the column with ALTER TABLE ADD and embedded the constraint in its type. A baseline can declare it beside the other checks at line 66. Both the value and digest-only restriction remain necessary (src/core/jobs/job-engine.ts:109-111, src/core/digest-state/digest-marker.ts:58).
+- Needs a step first: Fold into the baseline and verify the snapshot and constraint against converted databases. Preserve pending attempts.
+
+<!-- nearest known entries: R5-T02-119, R5-T10-110, R5-T15-3, T29-14; places not in those: src/features/x/core/x-quote-link.ts:16; places in no known entry at all: src/features/x/core/x-quote-link.ts:16 -->
+### Y36-3 Repeat parseability check on a resolved quote
+- Kind: removal
+- Drop only the failed URL.canParse alternative for an address present in the resolution map.
+- Places: src/features/x/core/x-quote-link.ts:16–19.
+- Proof: src/features/x/core/x-verify.ts:73,128 adds only stopped destinations to the map passed to checked at line 164. src/core/kernel/fetch-guard.ts:195 returns the parsed URL’s href. Keep the missing-entry check for unresolved links, the status and self checks and validation at the external redirect boundary.
+- Needs a step first: none.
+
+<!-- nearest known entries: R5-T02-115, R5-T21-16, R5-T31-19, R5-T01-7; places not in those: test/instance.ts:37-39; places in no known entry at all: test/instance.ts:37 -->
+### Y42-4 Unused explicit undefined inputs to the test Instance
+- Kind: removal
+- Drop only the extra `| undefined` on optional `fetchers`, `secretKey` and `resetCode`.
+- Places: test/instance.ts:37-39 `StartOptions`.
+- Proof: With tsconfig.json:13 these unions admit explicit undefined in addition to omission. Current callers omit the fields or supply strings, including the conditional spread at test/credential-states.test.ts:57. Keep it for `publicOrigin` because test/passkeys.test.ts:35-37 forwards an optional argument directly.
+- Needs a step first: none.
+
+<!-- nearest known entries: R6-T02-5, R5-T07-4, R5-T21-2, R5-T23-104; places not in those: src/core/kernel/meta-refresh.ts:90-95; places in no known entry at all: src/core/kernel/meta-refresh.ts:90 -->
+### Y43-10 Missing meta attributes after selection
+- Kind: removal
+- Drop the nullish attribute fallbacks for http-equiv and content while retaining malformed refresh handling.
+- Places: src/core/kernel/meta-refresh.ts:90-95 metaRefreshTarget
+- Proof: The selector requires both attributes in the parsed document. There is no mutation or yield between selection and either getAttribute. Empty attributes still give strings, and parseRefresh rejects an empty content string at line 67.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T02-119, T25-6, R5-T17-4, R5-T23-108; places not in those: web/src/base/x-text.ts:25; places in no known entry at all: web/src/base/x-text.ts:25 -->
+### Y45-3 Unshown ready label
+- Kind: removal
+- Remove only BOT_STATES.ready and narrow the label map to exclude ready.
+- Places: web/src/base/x-text.ts:25–31
+- Proof: The sole lookup in web/src/settings/XReaderChoice.tsx:29–34 first excludes ready. Auto uses separate copy. The state itself still chooses the reader in src/features/x/core/x-settings.ts:28.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T02-1, T24-4, R5-T01-2, R5-T07-9; places not in those: src/core/jobs/job-outcome.ts:35; places in no known entry at all: src/core/jobs/job-outcome.ts:35 -->
+### Y45-17 Intake fields on other job claims
+- Kind: removal
+- Non-intake claims carry a constant null address. Digest, tidy and related_pick also carry unused attemptKey and imagePrefix.
+- Places: src/core/jobs/job-outcome.ts:35–49,85–89,109
+- Proof: Only fetch and x_verify consume addresses and write attempted content (src/core/contract/job-contract.ts:1–20, src/features/item/core/post-text-files.ts:24, src/features/item/core/store-media.ts:56–72,112). Narrow those fields to intake claims. Keep subject checks, intake file validation and the separate file cleanup expressions.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T02-19, R5-T19-6, R5-T29-102, T01-4; places not in those: src/features/paste/core/batch-paste.ts:63, src/features/paste/core/batch-paste.ts:97; places in no known entry at all: src/features/paste/core/batch-paste.ts:63, src/features/paste/core/batch-paste.ts:97 -->
+### Y47-3 Second check for an unsaved batch opening
+- Kind: removal
+- The `each.opening.kind !== "exists"` exit in `runOf` cannot stop a run.
+- Places: src/features/paste/core/batch-paste.ts:63,97,146–155,201,269–276.
+- Proof: Opening has two forms (src/features/paste/core/open-link.ts:39–43). Every unsaved position is returned by src/features/paste/core/save-link.ts:196–226 or the batch closes. The filter removes every such position before the sole call to `pasteEach`. Refused and held entries exit before line 201. Narrow the remaining opened links to `Opened`. Keep URL resolution and the real one-by-one retry.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T02-16, R5-T02-113, R5-T05-10, R5-T10-9; places not in those: src/features/x/core/x-thread.ts:200; places in no known entry at all: src/features/x/core/x-thread.ts:200 -->
+### Y55-7 Missing first schema issue
+- Kind: removal
+- The absent-issue case of the two optional reads and undefined filter is dead.
+- Places: src/features/x/core/x-thread.ts:200–209.
+- Proof: src/core/contract/json-text.ts:9–14 returns null or safeParse. Null and success already returned. Installed node_modules/zod/v4/core/parse.js:47–58 creates failure only with a nonempty issues list and maps each issue. Preserve empty-path filtering and use typed nonempty access compatible with tsconfig.json:12.
+- Needs a step first: none.
+

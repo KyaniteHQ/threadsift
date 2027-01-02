@@ -1,0 +1,60 @@
+# Theme 20, hunt round 2
+
+Checked at d87f10a4. The removal of the new entry was made in a throwaway copy (deleted since): the column left out of the schema, of `migrations/0000_library.sql` and of `tokens.ts`. `pnpm run typecheck` passed, `oxlint` on the two changed source files reported nothing, and `test/token-scopes.test.ts`, `test/token-list.test.ts`, `test/token-controls.test.ts`, `test/token-budget.test.ts`, `test/token-use.test.ts` and `test/backup-tables.test.ts` passed (23 tests). Not run: the Worker (D1) tests and the browser tests. The rest was read and searched.
+
+## Covered
+- P16-5 -> T20-1
+- P18-3 -> T20-1
+- Q1-11 -> T20-1
+- Q10-13 -> T20-1
+- Q12-16 -> T20-1
+- Q14-17 -> T20-1
+- Q2-12 -> T20-1 (the title in `test/change-scope-migration.test.ts:26` goes with T01-1)
+- Q4-9 -> T20-1
+- Q7-6 -> T20-1
+- Q8-1 -> T20-1 (the title in `test/change-scope-migration.test.ts:26` goes with T01-1)
+- Q9-18 -> T20-1
+
+Q6-8 and P18-7 are in the changes below. P16-2, P18-6 and Q1-18 are the new entry.
+
+Q1-11, Q10-13, Q12-16, Q14-17, Q2-12, Q4-9, Q6-8 and Q7-6 accept a strict parse that makes the whole token list fail for one bad row; P18-3 accepts it too, unless a CHECK is added. T20-1 rejects that: the lenient read in `scopesOf` stays. P18-3 and Q9-18 propose a CHECK on the column instead. It is not needed for the removal, because `scopesOf` with an empty list already refuses the row and keeps the list working.
+
+## Changes to known entries
+### CHANGE T20-1
+- From: Q6-8
+- Add places: none (two places of Q6-8 are wrong: `tokens.ts:165` is `:222`, and `src/core/contract/access-contract.ts` is `src/features/access/http/access-contract.ts`; the entry has the right ones)
+- Correct: add a commit to the history in "Proof". 8205dd7a (#360, 2026-11-14) made the read drop a scope name that the build does not know, "so the next new scope rolls back safely". So tolerance for the tokens of another build was a stated purpose, before 84605e5b (#668) and b18827cf (#1092) gave it today's form.
+- Verdict: unchanged
+
+### CHANGE T20-2
+- From: P18-7
+- Add places:
+  - `test/token-scopes.test.ts:226` (the token "listed default"), `:233` and `:236`: delete the line `:226`, the name in the list of `:233` and its expected `["read", "add"]` in `:236`. The case came with 214fd4f2 (#316) to prove the scopes that the server gave a request without `scopes`. The request now requires `scopes`, so the case shows only the default of the test helper `createAgentToken` (`test/agent-token.ts:16`). The tokens "listed two" and "listed change" still prove that the list shows the scopes of each token. The default of the helper stays, because other tests use it.
+- Verdict: unchanged (delete now). The places are independent of each other.
+
+## New entries
+### R2-T20-1 The creation time of an agent token (`agent_tokens.created_at`)
+- Verdict: delete after a step
+- Merged from: P16-2, P18-6, Q1-18
+- What it is, and which older thing it serves: the token list once carried the time at which each token was made. The answer and the screen no longer have it, but the column is still written. Its only reader is the sort order of the list, which the id gives by itself.
+- Places:
+  - `src/core/schema/access-tables.ts:75` (`agentTokens.createdAt`): delete. `:63` is the same field of `passkeys` and stays, because Settings shows it.
+  - `src/features/access/core/tokens.ts:41` (`SummaryRow`): `Omit<AgentTokenRow, "digest">`
+  - `src/features/access/core/tokens.ts:93` (`createToken`): delete the line
+  - `src/features/access/core/tokens.ts:116-119` (`listTokens`): `.orderBy(desc(agentTokens.id))`
+  - `migrations/0000_library.sql:5` (table `agent_tokens`) and `migrations/meta/0008_snapshot.json:31-37` (`created_at`): gone when the new baseline is generated
+  - `test/change-scope-migration.test.ts:28`, `:32` (the insert that names the column): goes with the file, T01-1
+- Proof:
+  - Only `createToken` writes the column, and only `listTokens` reads it. A search for `agentTokens` and `agent_tokens` over the whole repository finds no other use of this field, also not in `web`, `tools`, `smoke`, `test-worker` or the bot. The answer has no such field (`src/core/contract/access-wire.ts:95-100`). No index, trigger, CHECK or foreign key uses it.
+  - The sort is `created_at desc, id desc`. The id is `AUTOINCREMENT`, so it grows with each token and never comes back. `id desc` is newest first.
+  - No Export or Restore carries the table (`test/backup-tables.test.ts:37`, `login-data`).
+  - History: 4ab54feb (#20, 2026-11-05) added the column. d912940c (#1400, 2026-12-28) took `createdAt` out of the answer; its message says "token rows carry only what a client reads" and "Creation times that no code reads are no longer stored". This one stayed because the sort still named it.
+- What you tried to save it:
+  - Two tokens made in the same millisecond, in two tabs or by two Worker isolates: the id already decides their order today.
+  - A clock that was set back between two tokens: only then do the two orders differ, and the id gives the true one.
+  - A Restore or a copied library that gives tokens new ids: no such path exists for this table.
+  - The daily budget and "last used": they read `daily_budget`, the Items a token added, and `last_used_at`, not this column.
+- Must keep working, and how to check it: the token list shows the newest token first; creating, changing the budget of and revoking a token. Run `pnpm run typecheck` and the six test files named at the top. No test checks the order of the list.
+- Step first: the one-time conversion of each Instance has to drop the column before the new build creates a token: ``ALTER TABLE `agent_tokens` DROP COLUMN `created_at`;``. Tried on a small SQLite table of this shape: the rows, their ids and a foreign key that points to them stay. If the column is left in place, creating a token fails with "NOT NULL constraint failed: agent_tokens.created_at", because the column has no default. Its values need no conversion. Read-only check: `select count(*) from pragma_table_info('agent_tokens') where name = 'created_at';` has to answer 0. Keep the ids, because `threadsift_bot.token_id` points to them.
+- Goes before or with: the new single database baseline and its data conversion (T01-1). The code can sort by id alone at any time; the column and its write go together. T20-1 changes other lines of the same file, and `SummaryRow` stays in both.
+- Rough lines that go: 7

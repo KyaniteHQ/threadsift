@@ -1,0 +1,270 @@
+### T08-3 Half a sentence that explains a rule with the removed Pins
+- Verdict: delete now
+- Class: A
+- What it is: "because that would be the removed Pins" speaks to a reader who knew a feature that is gone.
+- Places: 
+  - `docs/architecture/ai-tasks-and-providers.md:34`: delete the last sentence, "There is no table of old names, because that would be the removed Pins." To keep the decision for agents, keep only "There is no table of old names."
+- Proof: Pins left with f83b25e0 (30 December 2026, #1435), and their table with `migrations/0002_one_digest.sql:123`. The sentence came in with d33f7b97 (#1448). In the docs the word appears only here. The two sentences before it describe behaviour of today (an old name can come back, and the next Tidying joins it again), so they stay.
+- Must keep working: nothing depends on the text. The Tidying itself is not touched.
+- Step first: none
+- Goes with: none
+- Lines: 0 whole lines, 1 sentence
+
+### T08-4 The words "past its check of the secrets file" on the testing page
+- Verdict: delete now
+- Class: A
+- What it is: they describe `tools/deploy-worker.ts`, Threadsift's own deploy tool, which checked the secrets file itself and is gone.
+- Places: 
+  - `docs/testing.md:92`: shorten the bullet to "`pnpm run deploy`, because it reaches a Cloudflare account."
+- Proof: `package.json:14` is `"deploy": "cf deploy --force"`. b51bfc0e (25 December 2026, #1221) deleted the tool and its test. 7a339fe0 (24 December 2026, #1168) wrote the sentence for that tool. Cloudflare's own `cf deploy` has an option `--secrets-file`, but no check of Threadsift looks at the file, and no test runs up to one.
+- Must keep working: the bullet itself stays, because nothing proves `pnpm run deploy` automatically. `docs/guides/install-with-an-agent.md:95`, which passes `--secrets-file`, stays.
+- Step first: none
+- Goes with: none
+- Lines: 0 whole lines, 1 phrase
+
+### T08-5 The words "in a table that has an owner"
+- Verdict: delete now
+- Class: A
+- What it is: a condition from the time when tables of removed features stood in `tools/checks/table-owners.json` with an empty list of owners and were exempt from two checks.
+- Places: 
+  - `docs/architecture/development-environment.md:31`: change "a due job that nobody tells the job queue about and, in a table that has an owner, an end time that no query reads and a pause in the row" to "a due job that nobody tells the job queue about, an end time that no query reads, and a pause in the row".
+- Proof: every table must have an owner now. `tools/checks/tables.ts:9` demands `Names.min(1)`, and `ownerProblems` (`tools/checks/writes/check-stored-state.ts:31`) fails on a table that is not listed. `tools/checks/writes/check-stored-state.ts:87` passes the whole `graph`. So the condition never excludes a table. The words came in with 11b9f845 (29 December 2026, #1434), and 71e9f1fc (#1441) removed the filter and the empty lists.
+- Must keep working: the check itself, `pnpm run check:stored-state`.
+- Step first: none
+- Goes with: none
+- Lines: 0 whole lines, 1 phrase
+
+### T08-7 "Before you update" and the comparisons with earlier builds in the unreleased notes
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: a list of 38 bullets for someone who updates from an unreleased build, and many sentences in the other parts that say what an earlier build did. Only the owner ever ran such a build.
+- Places: 
+  - `CHANGELOG.md:5-45` (`### Before you update`): delete the heading, the list and one blank line. First move the fact named under "Must keep working".
+  - `CHANGELOG.md:46-189`: optional and larger. In the parts Added, Changed, Fixed and Security, delete the "Before, ..." sentences, the "Update a script that ..." sentences and the "**Breaking:**" marks. Under Fixed, a bullet that only repairs a fault of an unreleased build can go whole.
+  - `docs/architecture/ci-releases-and-rollback.md:141`: the words `then "Before you update" (migrations, the rollback floor, manual steps, the Extension and bot versions this Instance expects),` ask for more of this list. Add "from the second release on", or delete them until v1.0.0 is out.
+- Proof: there is no `v*` tag, only `bot-v1` to `bot-v24`. `CHANGELOG.md` has one `##` section, `## Unreleased`, so nothing in it is history yet. `cutChangelog` (`tools/release-changelog.ts:83-105`) turns that whole section into the notes of the first stable release. So v1.0.0 would open with breaking changes against builds that nobody else ran. The list also contradicts itself: line 9 says that nothing an earlier build stored can move to this release, and lines 14, 15 and 28 describe how the update converts the library. Outside the changelog, the words "Before you update" appear only in `docs/architecture/ci-releases-and-rollback.md:141` and `:181`. No tool or test needs the heading.
+- Must keep working: a release needs exactly one `## Unreleased` heading with text under it. Check with `node tools/release.ts v1.0.0 --dry-run`. One fact holds for a new install too and stands in no guide: `CHANGELOG.md:12`, the data volume must be on a disk of the machine itself and not on a network share. Move it to `docs/guides/self-hosting.md`. These facts are in the guides already: 32 characters for the codes (`docs/guides/self-hosting.md:28`), Version URLs and `THREADSIFT_PUBLIC_ORIGIN` (`docs/guides/self-hosting.md:54`), the pictures that Codex makes (`docs/guides/providers.md:92`), and the two companions of the database file ("Copying a container's database file" in `docs/architecture/ci-releases-and-rollback.md`).
+- Step first: update every Instance, the Extension and the Grok Bot, convert the databases, and read the list once for your own scripts. Until then these lines are your update guide. Read-only check of each database: `SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1` must name the newest migration of the build.
+- Goes with: after T01-1 (the chain of migrations becomes one baseline) and your own conversion. T08-7b and T08-8 name single sentences that should go even when you keep the list.
+- You lose: the list of what changed for a script that you may still run. `git log -p CHANGELOG.md` keeps it.
+- Lines: about 40, and up to 100 more if the comparisons go too
+
+### T08-7b Sentences in the unreleased notes that describe the conversion of an older library
+- Verdict: delete after a step
+- Class: A
+- What it is: sentences that say what the migrations `0002_one_digest.sql`, `0006_tidy.sql` and `0007_agent_change.sql` do to an older library. Once one baseline replaces those files, no release does it, so the sentences are false. They go also when you keep the list of T08-7.
+- Places: 
+  - `CHANGELOG.md:25`: delete "A merge that you accepted stays, but a new Digest can bring an old name back. A merge that was still running when you update stops where it is."
+  - `CHANGELOG.md:28`: delete "A token that held `add` and `digest` holds `add` and `change` after the update. A token with `digest` but without `add` loses it and keeps its other scopes, so make a new token when a program needs it."
+  - `CHANGELOG.md:30`: delete "An Item you started or read counts as opened."
+  - `CHANGELOG.md:31`: delete "A thread that you saved becomes a Link-only Item: it keeps its title, Tags, Notes and Highlights, and loses its text, comments and Digest. The update also deletes the session of a connected Reddit account."
+  - `CHANGELOG.md:32`: delete "An Instance that used a removed one reads as having no Provider and writes no Digests until you [set one up](docs/guides/providers.md), so delete the API key at the service that issued it."
+  - `CHANGELOG.md:50`: delete ", and the first time soon after you update". A new library gets its first Tidying by the normal rule (`src/core/digest-state/tidy-opening.ts:28`).
+  - `CHANGELOG.md:78`: delete the last sentence, "Items you saved before keep their Key points until their next Digest."
+- Proof: each sentence has its statement in a migration: `migrations/0007_agent_change.sql:13` (the scope), `migrations/0002_one_digest.sql:210` (opened), `migrations/0002_one_digest.sql:141` and `:149-161` (Reddit), `migrations/0002_one_digest.sql:75` (the Providers that are left out). No other code converts these things. All lines stand under `## Unreleased`, so they would become part of the notes of v1.0.0.
+- Must keep working: `node tools/release.ts v1.0.0 --dry-run`. In line 31, "An agent token that holds the `reddit` scope stops working" stays, because it describes T20-1 (the "unreadable" state for the scopes of an agent token).
+- Step first: update and convert every Instance (T01-1). Until then the sentences are your own update guide. Read-only check of each database: `SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1`.
+- Goes with: T01-1 (the chain of migrations becomes one baseline), which also changes lines 9, 14 and 15. The sentence in line 78 goes at the latest with T13-2 (room for the old, longer Key points). If T08-7 deletes the whole list, lines 25 to 32 are gone already.
+- Lines: 0 whole lines, 9 sentences and a phrase
+
+### T08-8 Unreleased notes about features that are gone again
+- Verdict: my choice, delete now
+- Class: A
+- What it is: notes under `## Unreleased` about things that no build of today has, and two claims that later changes made false.
+- Places: 
+  - `CHANGELOG.md:176`: delete the bullet "The place you reached in an Item is sent again ...". Line 30 of the same section says that the reading place is gone.
+  - `CHANGELOG.md:164`: delete the bullet "The late write of a removed GitHub destination ...". Line 21 says that the copy in a GitHub repository is gone.
+  - `CHANGELOG.md:156`: change "The Item list, the Highlights page and the `search` tool read" to "The Item list and the Highlights page read". Line 20 says that the MCP connection with that tool is gone. The rest of the bullet is current.
+  - `CHANGELOG.md:90`: delete only the first sentence, "The web app has no keyboard shortcuts of its own." It is false since Ctrl+K and Cmd+K open Search (058f65f8; `web/src/app/LibraryScreen.tsx:43`, `web/src/app/use-search-key.ts:15`). The list of removed keys stays while the comparisons of T08-7 stay.
+  - `CHANGELOG.md:188`: delete only the last sentence, "It fails every AI task the zip left running." The refusals before it stay.
+- Proof: `src`, `web` and `extension` hold no route or caller for a reading place (only the leftover column `items.reading_progress`, which is another entry), no `/mcp` route and no GitHub destination. A zip holds no AI tasks since d912940c (#1400), which took `ai_tasks` out of `src/features/backup/core/backup-tables.ts`; `CHANGELOG.md:120` says so too. No release ever had these faults, because there is no stable release yet.
+- Must keep working: `node tools/release.ts v1.0.0 --dry-run`.
+- Step first: none
+- Goes with: none. T08-7 makes the edit of line 90 needless if it also clears the comparisons.
+- You lose: a few notes on work that is already deleted. `git log` keeps them. The two false sentences (lines 90 and 188) should go in any case.
+- Lines: 2 bullets, 2 sentences, 1 phrase
+
+### R1-T08-1 An exemption in `check:writes` for a constant condition beside an answer that writes nothing
+- Verdict: delete now
+- Class: A
+- What it is: `check:writes` refuses a condition that always holds, such as ``current: () => sql`1` ``. One exemption lets it pass when another function of the same object returns `{ writes: [] }`. It fits a declaration of an AI task that had two separate conditions, `current` and `holds`. Since f83b25e0 such a declaration has only `holds`, and the exemption never applied to `holds`.
+- Places: 
+  - `tools/checks/writes/write-findings.ts:107-118` (`isWithoutWrites`): delete, with one blank line.
+  - `tools/checks/writes/write-findings.ts:717-718` (in `constantGuards`): delete the `&&` at the end of line 717 and the whole line 718, `(HOLDS.test(keyName(node.key) ?? "") || !this.writesNothing(node))`. `HOLDS` stays, because other code uses it.
+  - `tools/checks/writes/write-findings.ts:746-758` (`writesNothing`): delete, with one blank line.
+  - `test/check-writes.test.ts:417-418` ("a constant condition for an answer that writes nothing"): delete. The neighbour at `:313-316`, which refuses the same object with `holds`, stays.
+- Proof: no object in `src` reaches it. A print statement in `writesNothing` stayed silent when `check:writes` judged the audited `src`, and also the tree of 4f09c6d6 (28 December 2026, #1391), the commit that brought it in. The one direct `{ writes: [] }` beside other functions, `rebuild` in `src/features/backup/core/restore-unit.ts:90`, returns a promise, which the exemption does not recognise. At 4f09c6d6 the declarations in `src/features/ai/core/ai-kind-types.ts` demanded both `current` and `holds`. f83b25e0 (30 December 2026, #1435) removed `current` and with it the last constant one. Without the exemption the check gets stricter and misses nothing. A constant that is meant can still be marked with `evenIfOvertaken()`, as `src/features/ai/core/bot-verify.ts:28` does.
+- Must keep working: `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`. Tried on the audited commit together with the small entries below: the type check, the linter, `check:writes` and both test files pass. The second test file needs about a minute and can hit its time limit on a busy computer.
+- Step first: none
+- Goes with: none
+- Lines: 28 of the tool, 2 of the test
+
+### R2-T08-1 A condition that is always true, passed through the clean-up at the start of a Restore
+- Verdict: delete now
+- Class: A
+- What it is: `clearedAtStart` takes a condition `starting` and puts it on each of its writes. Until #1127 that condition decided whether the Restore may start, so a refused Start deleted nothing. Since then a guard in front of the whole batch decides that, and the only caller passes the constant `true`. Two newer functions copied the parameter and never got anything else.
+- Places: 
+  - `src/features/backup/core/restore-start-clearing.ts:2` (import of `SQLWrapper`): delete.
+  - `src/features/backup/core/restore-start-clearing.ts:16` (`clearedAtStart`): delete the parameter `starting`.
+  - `src/features/backup/core/restore-start-clearing.ts:18-19` (`deletedTasks`, `endedExport`): pass ``sql`true` `` here. Both functions keep their parameter, because their other callers pass a real condition.
+  - `src/features/backup/core/restore-start-clearing.ts:20-21`: `copiesNoLongerCurrent(db)` and `tidyingsCleared(db)`.
+  - `src/features/backup/core/restore-start-clearing.ts:22`: delete the line if R3-T06-1 is done. Otherwise `db.delete(restoreChanges)`.
+  - `src/features/backup/core/restore-start.ts:1` (import): drop `sql`.
+  - `src/features/backup/core/restore-start.ts:40` (`opened`): call `clearedAtStart(db)`.
+  - `src/core/export-runs/export-state.ts:112-117` (`copiesNoLongerCurrent`): delete the parameter `when`; the condition becomes `.where(DAILY_COPY)`.
+  - `src/core/digest-state/tidying-rows.ts:2` (import): drop `SQLWrapper`; `SQL` stays.
+  - `src/core/digest-state/tidying-rows.ts:123-125` (`tidyingsCleared`): delete the parameter `when`; the body becomes `return db.delete(tidyings);`.
+- Proof: `git grep -nE "clearedAtStart|copiesNoLongerCurrent|tidyingsCleared"` finds one caller of each, and the chain begins with ``sql`true` `` at `src/features/backup/core/restore-start.ts:40`. 47cd2d3c (#1127, 2026-12-22) put that constant there when it moved the condition into `guardedWrite`. `copiesNoLongerCurrent` came with 51d299ff (#1432) and `tidyingsCleared` with d33f7b97 (#1448), both later. A Start that is refused, by a second tab or an Item saved at the same moment, still deletes nothing: the guard is the first statement of the same batch (`src/features/backup/core/restore-start.ts:39`), so a refusal undoes the whole batch.
+- Must keep working: a started Restore ends the open Export, marks the older Daily copies, and clears AI tasks and Tidyings. With the change, the type check, the lint, `check:writes` and `check:stored-state` passed, and so did `test/restore-run.test.ts`, `test/restore-steps.test.ts`, `test/daily-copy.test.ts`, `test/daily-copy-races.test.ts`, `test/tidying.test.ts` and `test/export-run-states.test.ts`.
+- Step first: none
+- Goes with: none. R3-T06-1 (the start of a Restore empties the list of changed rows, which is already empty) deletes line 22 in place of rewriting it. T09-2 changes the value that `copiesNoLongerCurrent` writes, and can come before or after.
+- Lines: 1 whole line (an import), 3 parameters and a constant
+
+### R3-T08-1 The case of an answer whose body was already read
+- Verdict: delete now
+- Class: A
+- What it is: when the Worker passes on an answer of a website, it asks whether the body was read already, and then uses an empty body. The first Worker adapter needed this, because its look for Cloudflare's error page read the body of the answer itself. Today that look reads a copy.
+- Places: 
+  - `src/core/kernel/network.ts:56` (`wireResponseOf`): `chunksOf(response.bodyUsed ? null : response.body)` becomes `chunksOf(response.body)`.
+- Proof: the one product caller is `src/targets/worker/network.ts:13`, with the answer of `originFetch`. That function looks only at a 530, and at `response.clone().body` (`src/targets/shared/origin-fetch.ts:27`). It cancels the original body only right before it throws (`:30-36`). So every answer it returns has an unread body. The check came with 993635ce (#32, 2026-11-06), where the original was read. a155b0fb (#784, 2026-11-25) replaced that by the copy and left the check. `git grep bodyUsed` finds no other use. Tried on Node with a local server: a 200, a long 530, a short 530 with other text and an empty 530 all came back unread and whole. The test files that call `wireResponseOf` pass a fresh answer each time.
+- Must keep working: the null check in `chunksOf` (`src/core/kernel/network.ts:46-50`) stays, because a 204, a 304 or a redirect can have no body. A 530 page of Cloudflare counts as an origin that could not be reached (`test-worker/built-worker.test.ts`, not run here). With the change, the type check, the lint, `test/kernel-reads.test.ts` and `test/origin-fetch.test.ts` pass.
+- Step first: none
+- Goes with: none
+- Lines: 0 whole lines, 1 condition
+
+### R3-T08-2 The cache kind `private` of a route
+- Verdict: delete now
+- Class: A
+- What it is: a route can choose one of three sets of cache headers. The set `private` was for the sign-in with OpenRouter, which is gone.
+- Places: 
+  - `src/http/response-headers.ts:3` (`CacheKind`): drop `| "private"`.
+  - `src/http/response-headers.ts:12` (`private: PRIVATE_HEADERS`): delete.
+- Proof: a search for `cache:` in `src` finds only `"no-store"`, `"file"`, `null` and values passed on from a route. Each route states its value in code, so nothing outside can choose it. 5f9f8fe6 (#640, 2026-11-20) brought the kind in, and 6a584e54 (#1439, 2026-12-30) removed the last route that used it. Neither the API document (`src/http/openapi.ts:73`) nor `unroutedPlan` (`src/http/unrouted.ts:17`) reaches `private`.
+- Must keep working: `PRIVATE_HEADERS` (`src/http/response-headers.ts:5-8`) stays, because the set `file` uses it. File answers keep `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. With the change, the type check, the lint, `test/route-auth.test.ts`, `test/openapi.test.ts`, `test/served-routes.test.ts` and `test/item-files.test.ts` pass.
+- Step first: none
+- Goes with: none. R2-T30-4 (the header `X-Frame-Options`) deletes line 18 of the same file.
+- Lines: 1, and part of another
+
+### R3-T08-3 The direct package `typescript`
+- Verdict: my choice, delete now
+- Class: A
+- What it is: the compiler that checked the types before `tsrs` did. Nothing in the repository starts or imports it any more. One doc line keeps it as the judge when the two disagree.
+- Places: 
+  - `package.json:83` (`"typescript": "7.1.2"`): delete.
+  - `pnpm-lock.yaml:356-358`: generated; `pnpm install` writes the file again, with everything that hangs on the package.
+  - `docs/architecture/development-environment.md:24`: delete "`tsrs` follows a TypeScript release some days later, so a new `typescript` can be ahead of it." Change "If the two disagree, `typescript` is right: put `oxlint-tsgolint` back and take `tsrs` out, with no other change." to "If `tsrs` is wrong about a type, put `oxlint-tsgolint` back and take `tsrs` out, with no other change."
+- Proof: `typecheck` runs `tsrs` (`package.json:30`), and the linter finds `tsrs` by itself. A search for `tsc` and for an import of `typescript` in scripts, tools, workflows, `devenv.nix` and the editor settings finds nothing. `"typescript"` in `oxlint.config.ts:48` is the name of a rule set. 939e4796 (#1295, 2026-12-26) moved the check to `tsrs`. wxt names `typescript` only as an optional peer. Without the package, the type check, the whole lint, `wxt prepare`, `wxt build`, the build of the web app and three test files passed.
+- Must keep working: `pnpm install`, `pnpm run typecheck`, `pnpm run lint`, `pnpm run check:extension`.
+- Step first: none
+- Goes with: none
+- You lose: a pinned reference compiler in the checkout (`pnpm exec tsc`) for the day when `tsrs` reports something doubtful. It can be fetched on that day. Keeping it costs one package and its updates. The way back to `oxlint-tsgolint` without this package was not tried.
+- Lines: 1, and some of the lock file
+
+### R5-T08-2 The unit "B" for a byte count beyond the last unit
+- Verdict: delete now
+- Class: B
+- What it is: a second label for a unit number outside the list of units. The code cannot go past the last unit.
+- Places: 
+  - `web/src/settings/export-text.ts:96` (`scaled`): delete only ` ?? "B"`.
+- Proof: `byteLabel` starts at unit 0 (`web/src/settings/export-text.ts:100`). The only step up (`web/src/settings/export-text.ts:94`) stops at the last entry of the fixed list `UNITS` (`web/src/settings/export-text.ts:83`). `scaled` has no other caller. Rounding can lift a value to the next unit, but not past TB. The default came with 7df6c9aa (#397, 2026-11-15). With the change, the type check and the linter pass on the audited commit.
+- Must keep working: sizes in Settings, then Backup: 0 B, the change from one unit to the next, and a value above 1000 TB.
+- Step first: none
+- Goes with: none
+- Lines: 0 whole lines, 1 default
+
+(`R5-T04-16` is now part of R5-T08-2.)
+
+### R5-T08-4 The start value of `useToggle`
+- Verdict: delete now
+- Class: A
+- What it is: the hook still takes a start value, which served a filter group that could start open. That group now opens by the browser's own `details` element.
+- Places: 
+  - `web/src/base/use-toggle.ts:3-4` (`useToggle`): remove the parameter `initial` and use `useState(false)`.
+  - `web/src/frame/FilterGroups.tsx:110` (`TopicGroup`): call `useToggle()`.
+- Proof: 34bef84c (#1026, 2026-12-12) replaced the call `useToggle(startsOpen)`. The one call that is left passes `false` (`git grep "useToggle("`). With the change, the type check and the linter pass.
+- Must keep working: expand and collapse a long list of Topics in the filters of the library.
+- Step first: none
+- Goes with: none. Change both places together.
+- Lines: 0 whole lines, one parameter and one argument
+
+(`R5-T02-117` is now part of R5-T08-4.)
+
+### R5-T08-9 The check for a name that was just looked up
+- Verdict: delete now
+- Class: B
+- What it is: in the tool behind `check:writes`, the branch for a plain variable asks whether the variable has the wanted name, after the caller has found the declaration by exactly that name.
+- Places: 
+  - `tools/checks/writes/tested-findings.ts:934-938` (`taken`, the branch `Identifier`): replace the two statements by `return this.heldBy(module, value, environment, hops + 1);`.
+- Proof: `tools/checks/writes/source-model.ts:93-113`, `:161-164` and `:255-309` index declarations by their name and resolve aliases to the defining name. `tools/checks/writes/tested-findings.ts:851`, `:864` and `:923` pass that name together with its declaration. A default value recurses into the left side, and a list pattern first picks the element that contains the name. So the names are always equal. The code came with 36a07dc2 (#1398, 2026-12-28).
+- Must keep working: the guard for a list element (`tools/checks/writes/tested-findings.ts:945-957`) and the end for a pattern of another kind (`:960-962`) stay. With the change, `check:writes`, `test/check-writes.test.ts` and `test/check-writes-guards.test.ts` pass.
+- Step first: none
+- Goes with: none
+- Lines: 2
+
+### R5-T08-13 Two impossible exits in `columnsAsserted`
+- Verdict: delete now
+- Class: B
+- What it is: in the tool behind `check:writes`, a helper gives up when it gets no call expression or has gone too deep. Its only caller has checked the first and passes depth 0.
+- Places: 
+  - `tools/checks/writes/tested-findings.ts:435` (`columnsAsserted`, parameter `call`): the type becomes `Extract<Node, { type: "CallExpression" }>`.
+  - `tools/checks/writes/tested-findings.ts:439`: delete the line `if (call.type !== "CallExpression" || hops > MAX_HOPS) return [];` and the blank line after it.
+- Proof: the only caller, `tools/checks/writes/tested-findings.ts:423-424`, tests the type first and passes 0. `MAX_HOPS` is 8 (`tools/checks/writes/tested-findings.ts:23`). The helper never calls itself. The code came with 36a07dc2 (#1398, 2026-12-28).
+- Must keep working: the exit for a function that cannot be found (`tools/checks/writes/tested-findings.ts:443`) and the depth limits elsewhere stay. With the change, the type check, `check:writes`, `test/check-writes.test.ts` and `test/check-writes-guards.test.ts` pass.
+- Step first: none
+- Goes with: none
+- Lines: 2
+
+(`R5-T27-13` is now part of R5-T08-13.)
+
+### R5-T08-16 The job kind that `loggedAttempts` takes in the tests
+- Verdict: delete now
+- Class: A
+- What it is: the helper could also pick the attempts of a Restore. The tests that did so are gone.
+- Places: 
+  - `test/job-fixtures.ts:86` (`loggedAttempts`): remove the parameter `kind`.
+  - `test/job-fixtures.ts:93` (`loggedAttempts`): compare with `"export"`.
+  - `test/export-lifecycle.test.ts:114`: call `loggedAttempts()`.
+  - `test/daily-copy.test.ts:185`: call `loggedAttempts()`.
+- Proof: 28bc8046 (#1162, 2026-12-24) removed the use for a Restore and its wrapper `restoreAttemptFailures`. Both calls that are left pass `"export"`. The comparison itself stays, because other jobs can log during these tests.
+- Must keep working: `test/export-lifecycle.test.ts` and `test/daily-copy.test.ts`. Both pass with the change.
+- Step first: none
+- Goes with: none. Change all places together.
+- Lines: 0 whole lines, one parameter and two arguments
+
+### R5-T08-17 Two defaults for the answers of the X test server
+- Verdict: delete now
+- Class: B
+- What it is: two test helpers have an empty object as default for their answers, and every caller passes one.
+- Places: 
+  - `test/x-check-fixtures.ts:56` (`xAnswering`): `answers: Readonly<XAnswers> = {}` becomes `answers: Readonly<XAnswers>`.
+  - `test/x-check-fixtures.ts:112` (`checkedByX`): the same.
+- Proof: `test/x-check-fixtures.ts:118` and `:122` pass the value on. The direct calls, `test/x-daily-check.test.ts:33` and `test/x-withdraw-marks.test.ts:282`, pass objects.
+- Must keep working: the default of `checkedInstance` (`test/x-check-fixtures.ts:121`) stays, because `test/x-withdraw-marks.test.ts:132` and four others call it without answers. `test/x-daily-check.test.ts` and `test/x-withdraw-marks.test.ts` pass with the change.
+- Step first: none
+- Goes with: none
+- Lines: 0 whole lines, 2 defaults
+
+### T08-12 Words and records that only look old: `test/check-automation.test.ts:81`, `GLOSSARY.md:107
+- Verdict: stays
+- Words and records that only look old: `test/check-automation.test.ts:81`, `GLOSSARY.md:107`, `GLOSSARY.md:123`, `GLOSSARY.md:143`, `GLOSSARY.md:171`, `docs/architecture/decisions-and-evidence.md:95`. The sample in the test refuses a bad script of today. The glossary lines steer the wording of new text. The dated record proves today's way back after a bad deploy, and goes only if you choose T05-6 (the guide for going back to an older build).
+
+### R3-T08-4 The newest migration as a cross-check of the running build: `docs/architecture/ci-releases
+- Verdict: stays
+- The newest migration as a cross-check of the running build: `docs/architecture/ci-releases-and-rollback.md:106-118`. For an image that somebody built from a checkout, this step is the only sign of which build runs. Only ", or a rollback after a newer one migrated the database" at `:118` goes, with T05-6.
+
+### R3-T08-5 "Settings takes no API key of an AI service": `docs/guides/providers.md:9`. It tells a rea
+- Verdict: stays
+- "Settings takes no API key of an AI service": `docs/guides/providers.md:9`. It tells a reader who has a Claude Console key, which the same guide puts into an environment variable, that Settings has no field for it. a7d7aa01 (#1444) worded it so on purpose.
+
+### R4-T08-1 Two doc sentences that give an earlier mistake as the reason for a rule: `docs/architectur
+- Verdict: stays
+- Two doc sentences that give an earlier mistake as the reason for a rule: `docs/architecture/development-environment.md:14`, `docs/architecture/development-environment.md:22`. Both rules hold today: the hook runner prek would bring its shims back in a simpler setup, and the line limit of the checks is enforced. Nothing else gives the reasons.
+
+### R5-T08-8 Running Restore counts outside the phase of the tables: `src/core/contract/restore-contrac
+- Verdict: stays
+- Running Restore counts outside the phase of the tables: `src/core/contract/restore-contract.ts:248-254`, `src/features/backup/core/restore-state.ts:138-146`. Tidying only. The web app reads `restored` only in the phase `tables` and when the Restore is done (`web/src/settings/RestoreBlock.tsx:64`, `:93`), so in the other five phases nobody reads it since 66095817. But the field itself is needed, and leaving it out in some phases needs a second form of the running status and a branch in the server. More code would come than go.
+
+### R7-T08-1 The whole tree in place of a missing rewritten root: `web/src/reader/highlight-marks.ts:16
+- Verdict: stays
+- The whole tree in place of a missing rewritten root: `web/src/reader/highlight-marks.ts:167`. Tidying only. `rewrite` always returns one root, but its type is a list, so dropping `?? tree` needs an assertion or a separate function.
+

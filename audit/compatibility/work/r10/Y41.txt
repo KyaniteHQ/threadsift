@@ -1,0 +1,73 @@
+# Share Y41
+
+### Y41-1 Smoke helper saves through an old bot address
+- Kind: removal
+- What / which older thing it serves: `savedItem` posts to `/api/items`, which exists only as an entry of `BOT_ADDRESSES`, the map for the three addresses that the installed bot script still calls. The other calls for agents in the same helper already use `/api/v1/items/{id}`.
+- Places: `smoke/saved-item.ts:24` (`savedItem`); what it keeps alive: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/targets/node/index.ts:22`
+- Proof: no route is registered at `/api/items`; `servedPath` rewrites it to `/api/v1/items`. Commit fc8e5564 moved the two neighbouring helpers (now lines 44 and 68) to `/api/v1` and says the tests use the new addresses "except those of the bot script and one per target that proves an old address". So this line is a deliberate test of the old address. The smoke flows only need a saved Item, which `/api/v1/items` gives them. The addresses `/api/items/{id}/status` (line 48) and `/api/items/{id}/delete` are current ones and stay.
+- Needs a step first: none for this line, which can change to `/api/v1/items` at once. It must change before or together with the removal of `BOT_ADDRESSES`. That removal needs `bot/scripts/threadsift.sh:31-37` moved to `/api/v1` and the owner's Grok Bot updated (roadmap.md:27).
+
+### Y41-2 "Unreadable scopes" as a state of an agent token
+- Kind: removal
+- What / which older thing it serves: a separate state in the API answer and in Settings for a token whose stored scopes this build does not know. Only another build (for example the former scope `digest`) or a hand-edited database leaves such a row.
+- Places: `web/src/base/access-text.ts:200` (`scopesNone`), `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:102`, `src/features/access/core/tokens.ts:54`, `src/features/access/http/access-contract.ts:204` (sentence), `test/token-scopes.test.ts:241-286`
+- Proof: `createToken` (`src/features/access/core/tokens.ts:84-94`) is the only code in `src` that writes `agent_tokens.scopes`, and it writes a list that the request schema already checked. No route changes scopes later, and the backup code does not name `agent_tokens`. So with empty storage and today's build no row can be unreadable. Commit 935ac07e added the listing so that "the owner sees it and revokes it"; b18827cf made it a state of its own.
+- What refuses afterwards: `verifyToken` (`tokens.ts:222`) still turns scopes it cannot parse into `[]`, so every call of such a token answers 403. Keep that and the log line `token-scopes-unreadable`. `summaryOf` should also fall back to `[]`, or one bad row would break the whole list.
+- Counter-argument to check: the state also names a corrupt row to the owner. I found no current way to get one.
+- Needs a step first: yes. On every Instance, run the conversion `migrations/0007_agent_change.sql`, then revoke and replace each token that Settings shows with "This token has no access because its scopes can't be read". The migration leaves any list with an unknown scope as it is.
+
+## Looked old but stays
+- `src/core/schema/x-api-tables.ts:21-23,38-41` column defaults: `saveXApiToken` and `saveXApiLimits` insert only part of the settings row, and `x-check-spend.ts` and `x-api-spend.ts` each insert only their own part of a spend row.
+- `src/core/schema/x-api-tables.ts:39-40` `posts`, `users`: `x-api-send.ts:95` reads them to work out the room left while another read holds a reservation.
+- `src/core/schema/x-api-tables.ts` states, slices and reasons of `x_checks`: today's check uses `claimed`, `old` and `recent`, and every check failure listed in `X_CHECK_FAILURES` itself has a user in `src/features/x`. I did not trace the shared `X_API_REFUSALS` one by one.
+- `src/features/item/core/x-author-rows.ts:13` `authors = []`: only the X reader (`x-thread.ts:185`) sets `authors`; the type leaves it optional for threads of other Sources.
+- `src/features/ai/core/bot-step.ts:32,153` `task.context ?? ""`: the column is null for CLI tasks, verification and ended tasks, so the type needs it.
+- `src/features/ai/core/ai-task-writes.ts:22` executor `cli` with empty `inputs`: the current form of a task that a model on the Instance runs.
+- `src/features/digest/core/digest-job.ts:16` missing Item: a delete can race with a claimed job.
+- `src/core/compose/jobs.ts:50` `abandonRunning`: takes over jobs after a restart of the same build.
+- `src/features/item/http/guarded-delete-route.ts` beside `DELETE /api/v1/items/{id}`: the web app uses the first, agents the second.
+- `web/src/base/access-text.ts:167,173` "time left isn't known": `clock-deadline.ts` answers null when the wall clock and the page's timer drift apart, for example after sleep.
+- `web/src/base/access-text.ts:208` `tokenFromFailedAttempt`: marks a token after a create call whose answer was lost.
+- `test/bot-script-commands.ts:71,92` `bot-v15`: only a well-formed sample tag; no code treats that release specially.
+- `test/bot-script-commands.ts:79` `task-intake`: the script turns `task-answer` into it for the current task kind `x_intake`.
+- `tools/image-build.sh:19` image without a digest: every `FROM` is pinned today, but the check reads the Containerfile and only decides whether `--pull=never` is safe.
+- `.gitattributes:1`: one baseline still has a snapshot file.
+- `extension/wxt.config.ts:14` Firefox 140: the lowest supported browser, not a path for an older one.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/reader/use-reveal.ts: read
+- ~/.cache/threadsift-compat/src/smoke/saved-item.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-7.svg: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-rows.ts: read
+- ~/.cache/threadsift-compat/src/.gitattributes: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-writes.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/settings.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/x-api-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/node-job-loop.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-job.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/LICENSE: read
+- ~/.cache/threadsift-compat/src/web/src/store/waiting-api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/jobs.ts: read
+- ~/.cache/threadsift-compat/src/test/highlights-page.test.ts: read
+- ~/.cache/threadsift-compat/src/test/job-queue-calls.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/revision-raised.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-step.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/screens.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-budget.ts: read
+- ~/.cache/threadsift-compat/src/test/reading-targets.ts: read
+- ~/.cache/threadsift-compat/src/tools/git-hooks/pre-push.sh: read
+- ~/.cache/threadsift-compat/src/.vscode/extensions.json: read
+- ~/.cache/threadsift-compat/src/extension/wxt.config.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/x-author-rows.ts: read
+- ~/.cache/threadsift-compat/src/test/owner-key-lost-answer.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/dev-server.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/access-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/library-store.ts: read
+- ~/.cache/threadsift-compat/src/tools/image-build.sh: read
+- ~/.cache/threadsift-compat/src/test/token-budget.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/PasteAnnouncements.tsx: read
+- ~/.cache/threadsift-compat/src/test/bot-script-commands.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/guarded-delete-route.ts: read
+- ~/.cache/threadsift-compat/src/smoke/backup-screen.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/status-403.json: read
+- ~/.cache/threadsift-compat/src/web/src/kit/PanelHead.tsx: read

@@ -1,0 +1,20 @@
+### R6-T11-1 Last record without a newline in an uploaded zip
+- Verdict: stays
+- Class: B (proposed dead branch, reachable)
+- Merged from: V14-20
+- What it is, and which older thing it serves: Restore treats the end of a record file as the end of a complete JSON value. This has been part of Restore since ee2b375f (#428, 2026-11-15).
+- Places:
+  - `src/features/backup/core/restore-lines.ts:30-50` (`completeLines`): keep the final-window distinction, end position and consumed-byte clamp.
+  - `src/features/backup/core/restore-check-scan.ts:131-161` (`scanned`): keep checking the last record and advancing by its actual byte count.
+  - `src/features/backup/core/restore-records.ts:77-98,157-165` (`windowLines`, `tablesUnit`): keep the same splitting and cursor rules during insertion.
+- Proof: Both Export writers append LF, including to deletion keys (`src/features/backup/core/export-record-files.ts:37`, `src/features/backup/core/export-change-records.ts:33`). A user can repack a current zip with the final LF stripped from a record file, preserving its rows and updating the entry size and CRC. The scanner validates the last value, CRC and counts (`src/features/backup/core/restore-check-scan.ts:154,174-182,236-256`). No old format or independent archive generator is needed.
+- What you tried to save it: Checked both callers of `completeLines` and the altered-zip fixture at `test/restore-altered-zip.test.ts:50-54`. The fixture adds LF, but the uploaded bytes are external. Breaking on every missing LF would leave the final bytes unconsumed. Explicit refusal would newly reject an accepted upload.
+- Must keep working, and how to check it: Ran `completeLines` and `rowsOf` in a copy at d87f10a4 with two JSON objects. Final windows returned both rows and consumed 17 bytes without the last LF, 18 with it. The nonfinal window without the last LF consumed 9 bytes and returned only the first row. This was a parser check. For an upload check, restore the repacked zip above and compare row counts.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R6-T11-2 Logging detail shared by Paste and bot refusals
+- Verdict: stays
+- Merged from: V32-14
+

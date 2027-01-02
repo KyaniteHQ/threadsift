@@ -1,0 +1,9 @@
+migrations/0000_library.sql
+web/src/library/library-marker.css
+web/src/settings/settings-reads.ts
+web/src/reader/use-section-in-view.ts
+web/src/reader/ReaderColumn.tsx
+test/browser-storage.ts
+migrations/0005_search_vocab.sql
+src/features/backup/core/library-changes.ts
+test/restore-check-variants.ts

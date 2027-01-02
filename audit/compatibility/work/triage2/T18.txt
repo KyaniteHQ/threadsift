@@ -1,0 +1,212 @@
+<!-- nearest known entries: T18-1, T18-4, T18-2 -->
+### P02-16 Named import cursors
+- Kind: unsure
+- What / which older thing it serves: The place where an earlier bot kept its bookmark position before the table `bookmark_window` (commits 681bacbc, a6bbff8a, b18827cf).
+- Places: `src/core/contract/import-contract.ts:5-38,60-72` (ImportNameSchema, StoredCursorSchema, the two write forms, ImportStateSchema); `src/core/contract/batch-wire.ts:4,17` and the `import` fields of its two answers; `src/core/schema/import-tables.ts` (`imports`); `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts` (`GET /api/imports/{name}`); `src/features/paste/core/batch-paste.ts:266,295`; `test/batch.test.ts`, `test/token-budget.test.ts`, `test/restoring.test.ts`
+- Proof: Today's bot uses only `/api/imports/x-bookmarks-marker`, and neither the web app, the Extension nor `skills/threadsift-api/SKILL.md` uses a named cursor. But it is a working public API function, described only in the OpenAPI text, that any script could use. The code cannot show whether he has such a script. If it goes, a script that sends links in batches must keep its own position.
+- Needs a step first: he checks that no script of his sends `import` or reads `GET /api/imports/{name}`.
+
+<!-- nearest known entries: T18-1, T29-15, T18-4 -->
+### P12-2 Named Import cursors (`import` in a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: removal
+- What / which older thing it serves: a stored text under a free name, made for the Grok Bot's bookmark sync before its bookmark window got its own table (b18827cf), and used by the Import page until 623d12bd removed that page. No client of today's build sends or reads one.
+- Places: `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/http/import-route.ts` (whole file, and its registration in `src/http/routes.ts`); `src/core/contract/import-contract.ts:5-45` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`) and `ImportStateSchema` with its types; `src/core/contract/batch-wire.ts:17`, `:22` (`"import"` as a field), `:33`; `src/features/paste/core/batch-paste.ts:38-40` (`BatchDone.import`), `:263-290` (the `cursor` argument and `saveImport`); `src/features/paste/http/batch-routes.ts:41`, `:46`, `:49-55` (texts), `:60` (`field === "import"`), `:71`, `:92`; `src/features/paste/core/paste-refusal.ts:36` ("and so does the import cursor"); `src/core/schema/import-tables.ts:7` `imports` and its triggers in `migrations/0000_library.sql:289`, `:1163` and after; `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`; "Import cursor" in `src/features/backup/http/restore-route-text.ts:41`, `:71` and `docs/architecture/export-backup-and-restore.md:44`; cases in `test/batch.test.ts`, `test/token-scopes.test.ts`, `test/token-budget.test.ts`, `test/restoring.test.ts`, `test/waiting-links.test.ts`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`, `test/table-rows.ts:137`.
+- Proof: a batch comes from three places. The web app sends `batchOf(links)` and reads only `results` (`web/src/paste/batch-api.ts:23-31`). The bot sends `{"links": [...]}` (`bot/scripts/threadsift.sh`, `send` in `bookmark_io`), and its own position goes through `PUT /api/imports/x-bookmarks-marker` into the table `bookmark_window`. The agent skill shows no `import` (`skills/threadsift-api/SKILL.md:52`). Commit 623d12bd says "The web app sends no cursor any more ... The cursor stays for the Grok Bot", but the bot script of that same commit already sent none. The read route is outside `/api/v1`, so `servedDocument` leaves it out and an agent that follows the API description cannot find it. `imports` is therefore always empty. Loss: an agent script written by hand could no longer keep a text on the Instance; it can keep its own position, and sending a batch again is safe because held links answer `known`.
+- What must stay: `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT` and everything of the bookmark window (`bookmark-window.ts`, `bookmark-window-route.ts`, table `bookmark_window`), which today's bot uses.
+- Needs a step first: check that no script of the owner's sends `import` or reads `/api/imports/<name>`. Rows of `imports` can be dropped. An Export made before the removal holds that table, so make a fresh Export after it.
+
+<!-- nearest known entries: T18-2, T18-4, T18-1 -->
+### P22-16 Bookmark window with an invalid stored form read as empty
+- Kind: removal
+- What / which older thing it serves: a stored position that is not a window of today's form; origin not proven, the code came with the window itself in a6bbff8a (#911).
+- Places: `bot/scripts/threadsift.sh:187-189` (`if len(pages) <= page_limit and all(valid_page(...))`, else the window is silently empty)
+- Proof: the only writer is `PUT /api/imports/x-bookmarks-marker`, whose `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:46-50`) has the same limits: 20 pages, 100 ids, 30 digits. Restore checks the same schema (`src/features/backup/core/restore-cell-schemas.ts:36`), and the table has a CHECK. So the condition is always true. If a check is wanted, it should refuse as the revision check above it does, and not start with an empty window, which would add deleted Items again.
+- Needs a step first: none
+
+<!-- nearest known entries: T18-1, T29-15, T18-4 -->
+### P22-18 General import cursor: `GET /api/imports/{name}` and `import` of a batch
+- Kind: unsure
+- What / which older thing it serves: bot-v3 to bot-v23 kept their position under `x-bookmarks` and `x-bookmarks-all` through these. bot-v24 uses only the bookmark window.
+- Places: `src/features/paste/http/import-route.ts`; `src/features/paste/core/import-cursor.ts`; `src/core/contract/import-contract.ts:5-38,64,68-72`; `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/http/batch-routes.ts:62`; table `imports` in `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151`; tests `test/batch.test.ts`, `test/token-budget.test.ts:82,113`, `test/restoring.test.ts:41-44`, `test/restore-limits.test.ts:100-126`
+- Proof: d912940c (#1400) removed the last use in the bot script (`body["import"]` and the template `/api/imports/{name}`). The web app's batch call and `skills/threadsift-api/SKILL.md` do not use `import`. The read route is outside `/api/v1`, so the served API document does not show it (`src/http/served-document.ts:88`). But the feature is older than the bot (ac93e6a2, #234), and the `import` field is in the document of `POST /api/v1/items/batch`, so an agent can send it today. The owner has to say whether agents should keep it.
+- Needs a step first: if removed, bot-v24 or later must be installed; the rows `x-bookmarks` and `x-bookmarks-all` in his database can go. The `imports` table leaves with the new baseline and changes the Export.
+
+<!-- nearest known entries: T18-1, T29-15, T14-1 -->
+### P27-1 Named import cursors (`import` of a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: a store of named cursors on the Instance. Its two writers were the bot up to bot-v23 (`x-bookmarks`, `x-bookmarks-all`) and the web page `/import`; both are gone.
+- Places: `src/core/contract/import-contract.ts:14-46,79` (`ImportNameSchema`, `StoredCursorSchema`, both write schemas, `ImportStateSchema`); `src/core/contract/batch-wire.ts:21,25,38`; `src/features/paste/core/import-cursor.ts` (whole); `src/features/paste/http/import-route.ts` (whole); `src/features/paste/http/batch-routes.ts:41` (text), `:73,89,105`; `src/core/schema/import-tables.ts:7-11`, its three triggers `migrations/0000_library.sql:289,1163-1172`; `src/features/backup/core/backup-tables.ts` (`imports`); `tools/checks/table-owners.json:23`; tests `test/batch.test.ts:25-51,75-85,161-190,205,218`, `test/restore-limits.test.ts:100-126`, `test/waiting-links.test.ts:548`; `docs/architecture/export-backup-and-restore.md:44` ("the import cursor").
+- Proof: The bot sends only `{links}` (`bot/scripts/threadsift.sh:237`) and keeps its window in its own table through `PUT /api/imports/x-bookmarks-marker`. The web app posts only links (`web/src/paste/batch-api.ts:23`); commit 623d12bd deleted `web/src/import/*`, the last user of `previous`/`previousUpdatedAt`. Neither the skill `skills/threadsift-api` nor the Extension mentions it. The read route lies outside `/api/v1`, and `servedDocument` serves only paths under `/api/v1/`, so an agent that reads the document cannot learn where `previousUpdatedAt` comes from.
+- What stays open: the description of `POST /api/v1/items/batch` still offers `import` to every agent, so a routine of the owner's own could use it. If not, it is a removal. `BOOKMARK_IMPORT`, `bookmark_window` and its two routes stay; the reservation of that name (`import-contract.ts:20-22`) goes with this entry.
+- Needs a step first: the owner confirms that no script or agent routine of his sends `import`. Rows left in `imports` (`x-bookmarks`, `x-bookmarks-all`, `list-…`) can be dropped.
+
+<!-- nearest known entries: T18-2, T18-4, T23-8 -->
+### P27-9 The bot accepts a window it cannot read as an empty one
+- Kind: removal
+- What / which older thing it serves: `start` in `bookmark_io` keeps `previous=[]` when the stored window is not made of valid pages. The first form of the window allowed `-` for an empty one (a6bbff8a).
+- Places: `bot/scripts/threadsift.sh:187-189` (the condition before `old = pages`).
+- Proof: The Instance stores a window only through `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:55-60`, the same limits of 20 pages, 100 ids and 30 digits), Restore uses that schema (`restore-cell-schemas.ts:34-37`), and the table has a CHECK (`src/core/schema/import-tables.ts:21-29`). `finish` writes only this form. So the condition is always true. An unreadable answer should end the run, as the line above does for the revision.
+- Needs a step first: none. The CHECK already refuses `-` and other characters; only the schema limits the ids for each page.
+
+<!-- nearest known entries: T18-1, T18-4, T29-15 -->
+### P31-10 Named import cursors: `import` in the batch call, `GET /api/imports/{name}`, table `imports`
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: the cursor that the earlier bot stored with each bookmark batch (`body["import"] = {"name": mode, "cursor": ids[0]}`), removed from the script in d912940c. Today's bot uses its own bookmark window.
+- Places: `src/core/contract/import-contract.ts:5,7,11-38,64,68-72`; `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/http/batch-routes.ts:51,54,62,71,92`; `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:39,284-288`; `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151`; tests `test/batch.test.ts`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/restoring.test.ts`, `test/restore-limits.test.ts:100-126`
+- Proof: no part of today's build sends `import` or reads `/api/imports/{name}`. The bot's request holds only `links` (`bot/scripts/threadsift.sh:237`), and its cursor lives in `bookmark_window` through `/api/imports/x-bookmarks-marker`. The web app, the Extension and `skills/threadsift-api` never name it. What stays open: the batch call is part of the API for agents under `/api/v1`, so an unknown agent could use the field. Against that, the read route is not under `/api/v1` and not in the served document, although the guarded write needs its `updatedAt`. The bookmark window, `BOOKMARK_IMPORT` and its PUT and GET stay in either case.
+- Needs a step first: update the owner's Bot to the current script, and check that no agent or script of his sends `import`
+
+<!-- nearest known entries: T18-1, T18-4, T10-8 -->
+### P31-11 Name reserved for the bookmark window
+- Kind: unsure
+- What / which older thing it serves: `ImportNameSchema` refuses the name `x-bookmarks-marker`, which the bot used as an ordinary import name before b18827cf gave the window its own table.
+- Places: `src/core/contract/import-contract.ts:17-19`
+- Proof: no client of today's build sends any import name. As long as P31-10 stays, the check has one use: `GET` of that name answers the window, so a cursor stored under it could not be read back. It goes with P31-10.
+- Needs a step first: same as P31-10
+
+<!-- nearest known entries: T18-1, T18-4, T29-15 -->
+### P34-9 Named cursors of an Import (`import` in a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: removal, my choice
+- What / which older thing it serves: The Import page stored under a name how far it had read a list. 623d12bd (#1443) removed that page, and the bookmark window has its own table.
+- Places: `src/core/contract/import-contract.ts:5-7,11-38,64-70` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17,33` (`import` in request and answer); `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:262-308` (`cursor`, `saveImport`, `pasteLinksThenSaveCursor`); `src/features/paste/http/import-route.ts` (whole file) and its registration in `src/http/routes.ts:31`; `src/features/paste/http/batch-routes.ts:41-65` (description, `field: "import"`, "the import cursor stays"); `src/core/schema/import-tables.ts:7` (`imports`); `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`. Tests: `test/waiting-links.test.ts:532-549`, `test/token-scopes.test.ts:116-120,183`, `test/token-budget.test.ts:66-113`, `test/batch.test.ts` (cursor cases), `test/restoring.test.ts:26-41`, `test/restore-limits.test.ts:100-126`, `test/table-rows.ts:137`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: The web app sends only `links` (`web/src/paste/batch-api.ts:23`); the message of 623d12bd says "The web app sends no cursor any more … The cursor stays for the Grok Bot." But the bot does not use it: `bookmarks-send` writes `{"links": …}` only (`bot/scripts/threadsift.sh`, `send`), and `bookmarks-cursor` and `bookmarks-finish` use `/api/imports/x-bookmarks-marker`, which is the table `bookmark_window`. The Extension has no reference to it, and `skills/threadsift-api/SKILL.md` does not mention it. So no client of the owner's writes or reads a named cursor. It is a choice because `POST /api/v1/items/batch` documents `import` for foreign scripts; they would lose a place to store their position, although the route that reads it back is not under `/api/v1`.
+- What stays: `BOOKMARK_IMPORT`, `BookmarkWindowSchema`, `BookmarkWindowWrite`, `BookmarkWindowStateSchema`, `BATCH_LINKS_MAX`, the table `bookmark_window` and `bookmark-window-route.ts`. A test of a large restored row in `test/restore-limits.test.ts` uses `imports` only as an example and needs another table. The rule in `test/waiting-links.test.ts:532` that a batch of the library before a Restore writes nothing goes with the cursor.
+- Needs a step first: the new baseline of P34-1 for the table, and an Export made by the new build, because an older one still holds `imports`.
+
+<!-- nearest known entries: T18-1, T02-3, T23-8 -->
+### P34-14 The name `reddit` for a stored cursor in the row fixtures
+- Kind: removal
+- What / which older thing it serves: An example name from the time of Reddit imports.
+- Places: `test/table-rows.ts:137`.
+- Proof: The value is free text and no test depends on its meaning. It goes with P34-9; if the owner keeps the named cursors, any other name does.
+- Needs a step first: none
+
+<!-- nearest known entries: T18-1, T18-4, T29-15 -->
+### Q10-6 Named import cursors
+- Kind: removal
+- What / which older thing it serves: The cursor of the removed Import page, and of bots before bot-v24.
+- Places: table `imports` (`src/core/schema/import-tables.ts:7`, `src/core/schema/schema.ts:30`); `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts` (`GET /api/imports/{name}`); `import` in the batch request and answer (`src/core/contract/batch-wire.ts:17,33`); `src/features/paste/core/batch-paste.ts:39,266,295`; texts in `src/features/paste/http/batch-routes.ts:41-54` and `src/features/paste/core/paste-refusal.ts:36`; in `src/core/contract/import-contract.ts` `IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, both import schemas, `ImportWriteSchema`, `ImportStateSchema` and their types; `src/features/backup/core/backup-tables.ts:151`; the three `library_changes_imports_*` triggers; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`; parts of `test/batch.test.ts`, `test/restoring.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: The web app sends only `links` (`batchOf`, `src/core/contract/import-list.ts:33`). The bot uses only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which has its own table and route. The skill for other agents does not name the field. Keep `bookmark_window`, `BOOKMARK_IMPORT` and `bookmark-window-route.ts`. Afterwards the batch schema ignores an `import` field, because it is a plain `z.object`.
+- Needs a step first: he checks that no script of his own sends `import`. The batch is in the public API document, so this changes that API. The Export layout changes too, so take a fresh Export.
+
+<!-- nearest known entries: T18-3, T18-1, T29-15 -->
+### Q10-18 Unused types
+- Kind: removal
+- What / which older thing it serves: `ItemList` lost its last reader when the library moved to TanStack Query (#1453), and `ImportState` lost its with the Import page (#1443).
+- Places: `src/core/contract/item-route-wire.ts:52`; `src/core/contract/import-contract.ts:72`.
+- Proof: A search for both names finds only the definitions.
+- Needs a step first: none
+
+<!-- nearest known entries: T18-1, T18-4, T29-15 -->
+### Q11-5 Generic import cursors: `import` in a batch and `GET /api/imports/{name}`
+- Kind: removal
+- What / which older thing it serves: A caller can store a named text with a batch and read it back. The bot kept its bookmark position there (`x-bookmarks`, `x-bookmarks-all`) before it got its own window, and no client of today uses it.
+- Places: `src/core/contract/import-contract.ts:5-38,64,68-72` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17` request, `:21` field `import` of a refusal, `:33` answer; `src/features/paste/http/batch-routes.ts:41,62,71,92`; `src/features/paste/http/import-route.ts`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:284-288`; table `imports` in `src/core/schema/import-tables.ts:7`; `src/features/backup/core/backup-tables.ts:151`; tests in `test/batch.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/restoring.test.ts`, `test/waiting-links.test.ts`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: bot-v15 sent `body["import"]` and read `/api/imports/{name}`. Commit d912940c removed that from the script (`bookmark_io send` now writes only `links`, `bot/scripts/threadsift.sh:237`). The web app sends only links (`web/src/paste/batch-api.ts`) and reads only `results`. The API skill does not mention it. The read route stands outside `/api/v1`, so the agents' API document describes a write without its read. The bookmark window (`/api/imports/x-bookmarks-marker`, table `bookmark_window`) is separate and stays. Caveat for the skeptic: the `/api/v1` document does offer `import` to any agent, so an agent of the owner's own making could use it. Nothing in the repository does.
+- Needs a step first: the schema change drops a table with the owner's old `x-bookmarks` rows, so it belongs in the new baseline with its one conversion. The Bot must be on bot-v24 or later.
+
+<!-- nearest known entries: T18-1, T18-4, T10-11 -->
+### Q11-6 The reserved-name rule of import cursors
+- Kind: removal
+- What / which older thing it serves: `ImportNameSchema` refuses the name `x-bookmarks-marker`, because the bookmark window once lived in the same table as the named cursors.
+- Places: `src/core/contract/import-contract.ts:17-19`.
+- Proof: The window has its own table and route today. The rule only keeps a generic cursor from taking that name, so it has no use once Q11-5 goes. While Q11-5 stays, this rule stays.
+- Needs a step first: Q11-5.
+
+<!-- nearest known entries: T18-2, T18-1, T18-4 -->
+### Q11-17 The bookmark run ignores a window of another form
+- Kind: removal
+- What / which older thing it serves: `start` silently treats a stored window that does not fit the page form as empty. It was written when the window was free text in the generic cursor table.
+- Places: `bot/scripts/threadsift.sh:181,187-189`.
+- Proof: The route accepts only `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:46`), with the same limits of 100 ids, 20 pages and 30 digits, and `bookmark_window_pages` checks the row. In commit a6bbff8a the window was still one named row among others. Taking the pages directly, `old = [page.split(",") ...]`, loses nothing. A damaged answer should stop the run like a wrong `updatedAt` does (`:186`), not restart with an empty memory.
+- Needs a step first: bot release; the owner's window row must have been saved by bot-v24 or converted into `bookmark_window`.
+
+<!-- nearest known entries: T18-3, T18-1, T02-3 -->
+### Q14-13 Exported types that nobody uses
+- Kind: removal
+- What / which older thing it serves: Leftover type names; origin not traced.
+- Places: `ImportState` `src/core/contract/import-contract.ts:72`; `ItemList` `src/core/contract/item-route-wire.ts:52`; the type `HighlightsPage` `src/core/contract/highlights-page-wire.ts:29` (not the component of the same name)
+- Proof: A reference search with the TypeScript compiler finds no use in source, tests or tools.
+- Needs a step first: none
+
+<!-- nearest known entries: T18-1, T18-4, T18-2 -->
+### Q2-7 Generic Import cursor, above all the save without a guard
+- Kind: removal, my choice
+- What / which older thing it serves: `import: {name, cursor}` without `previous` overwrites a stored cursor unconditionally. 681bacbc kept that form for the bookmark sync of the earlier bot.
+- Places: `src/core/contract/import-contract.ts:5-38,64-72` (`UnguardedImportSchema`, `ImportWriteSchema`, reserved name `BOOKMARK_IMPORT` in `ImportNameSchema`); `src/features/paste/core/import-cursor.ts:30-34,62`; `src/features/paste/core/batch-paste.ts:286`; `src/features/paste/http/batch-routes.ts:41`; `src/features/paste/http/import-route.ts`; table `imports` in the schema and in `backup-tables.ts:151`; `test/batch.test.ts`, `test/restoring.test.ts`, `test/token-scopes.test.ts`.
+- Proof: The bot script uses only `/api/imports/x-bookmarks-marker` with its own table `bookmark_window`. No file in `web/src`, `extension/` or `bot/` calls `GET /api/imports/{name}` or sends the generic `import` field. So nothing shipped in this repository uses the whole generic cursor, neither its guarded nor its unguarded form.
+- What he loses: the route text offers it as public API for an agent of his own that imports links. Small choice: drop only the overwrite without `previous`. Large choice: drop the field, the route, the table and the reserved name.
+- Needs a step first: check that none of his own agents keeps a cursor there. Dropping the table changes the Export format.
+
+<!-- nearest known entries: T18-1, T29-15, T18-4 -->
+### Q4-7 Import cursor in the batch call, and `GET /api/imports/{name}`
+- Kind: removal
+- What / which older thing it serves: The batch call can store a named cursor (`import`), and a general route reads it. They were built for the bot's earlier bookmark sync (ac93e6a2 #234, c4239e49 #355), which the bookmark window replaced (a6bbff8a #911).
+- Places: `src/core/contract/batch-wire.ts:17,21,33` (`import`, `field: "import"`, answer field `import`), `src/core/contract/import-contract.ts` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`, `IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`), `src/features/paste/core/import-cursor.ts`, `src/features/paste/core/batch-paste.ts` (`pasteAll`, `pasteLinksThenSaveCursor`), `src/features/paste/http/batch-routes.ts`, `src/features/paste/http/import-route.ts`, `src/http/routes.ts:31,59`, table `imports` in `src/core/schema/import-tables.ts:7`.
+- Proof: The bot sends only `links` and keeps its position at the separate route `/api/imports/x-bookmarks-marker` with its own table (`bookmark-window.ts`). The web app sends only `links` and reads only `results`. The Extension does not use the batch, and `skills/threadsift-api` does not mention `import`. The `GET` is not even in the served `/api/v1` document, so an agent that reads the document cannot learn how to read the cursor back. What is lost: the v1 document does describe `import` for the batch, so an unknown agent of the owner's could use it. Afterwards the key is dropped unread, unless the schema is made strict.
+- Needs a step first: The owner's bot must run a release with the bookmark window, and he confirms that no agent of his own sends `import`. Dropping the table needs a migration; its rows hold only old positions.
+
+<!-- nearest known entries: T18-1, T18-4, T14-1 -->
+### Q5-13 The table `imports`
+- Kind: unsure
+- What / which older thing it serves: A named cursor that an outside agent can store with `POST /api/v1/items/batch` and read at `GET /api/imports/{name}`. I found no caller in this repository.
+- Places: `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts:17`; the `import` field in `batch-routes.ts:71,92`; `src/core/contract/import-contract.ts:11-38`; the table, its three triggers and its entry in `backup-tables.ts`.
+- Proof: The Grok Bot uses only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which is stored in `bookmark_window`. A search of `bot`, `skills`, `web/src` and `extension/src` shows no use of the general cursor. It is documented API, though, and served to agents today, so an importer of the owner's may use it. The code cannot settle that.
+- Needs a step first: Ask the owner whether any agent of his stores an import cursor. If not, it is a removal, and the reserved name check (`import-contract.ts:17`) goes with it.
+
+<!-- nearest known entries: T18-1, T29-15, T18-4 -->
+### Q6-11 Named import cursors
+- Kind: unsure
+- What / which older thing it serves: A caller can store a cursor of its own import under a name. The Import page that used it is gone, and the bot has its own `bookmark_window`.
+- Places: `src/core/schema/import-tables.ts:7` `imports`; `src/core/contract/import-contract.ts` (`ImportNameSchema` with the reserved name, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts` (`GET /api/imports/{name}`); `src/features/paste/core/batch-paste.ts:39,266,286,295`; `src/features/paste/http/batch-routes.ts:46,51,54,62,71,92`; `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`; several tests (`batch`, `restoring`, `restore-limits`, `restore-row-rules`, `served-reads`, `token-budget`, `token-scopes`).
+- Proof: Created by ac93e6a2 (#234). A search of `src`, `web`, `extension`, `bot` and `docs` finds no client that sends `import` or reads a named cursor. `BOOKMARK_IMPORT`, `BookmarkWindow*` and `bookmark_window` are live and stay. It is open because `import` is a documented option of the public `POST /api/v1/items/batch`: only the owner knows whether a script of his uses it. If none does, this is a removal.
+- Needs a step first: the owner confirms that no script of his uses it. It changes the Export, so do it with Q6-7.
+
+<!-- nearest known entries: T18-1, T18-4, T18-2 -->
+### Q7-10 Unguarded form of the import cursor
+- Kind: removal
+- What / which older thing it serves: A cursor write without `previous` overwrites whatever is stored. #876 kept it for the bookmark sync of the bot at that time.
+- Places: `src/core/contract/import-contract.ts:32-38` (`UnguardedImportSchema` with `previous` optional); `src/features/paste/core/import-cursor.ts:30-34` (the `onConflictDoUpdate` branch), `:62` (`previous === undefined`).
+- Proof: The bot now stores its window through `/api/imports/x-bookmarks-marker` with its own guard (`BookmarkWindowWrite`, `bot/scripts/threadsift.sh:35-36`), and that name is refused here (`ImportNameSchema`). No code in `web/`, `extension/`, `bot/` or `skills/` sends the field. `previous: null` for a first write is the guarded form and stays if Q7-11 stays. A write without `previous` is then refused by the schema with 400.
+- Needs a step first: none, unless the owner has an own script that sends `import` without `previous`.
+
+<!-- nearest known entries: T18-1, T29-15, T10-6 -->
+### Q7-11 Named import cursors as a whole
+- Kind: removal, my choice
+- What / which older thing it serves: The field `import` of a batch save and `GET /api/imports/{name}` kept the place of a long import. They were written for the web Import screen, which #1443 removed, and for the earlier bot sync.
+- Places: table `imports` in `src/core/schema/import-tables.ts`; `src/core/contract/import-contract.ts` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`; the bookmark part stays); `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts` (`pasteLinksThenSaveCursor`, `pasteAll`); `src/features/paste/http/batch-routes.ts`; `src/features/paste/http/import-route.ts`; `src/features/backup/core/backup-tables.ts:151`, `restore-cell-schemas.ts`; `tools/checks/table-owners.json`; `docs/architecture/export-backup-and-restore.md:44`; tests `test/batch.test.ts`, `test/import-list.test.ts`, `test/restoring.test.ts`, `test/token-scopes.test.ts` and others that name the route.
+- Proof: No client in the repository sends or reads it. It is still part of the documented API for agents (`POST /api/v1/items/batch`), so a caller of the owner can use it, and that is what he loses. It reads no old form, so it is a leftover of a removed feature and not proven dead. `bookmark_window` and `bookmark-window-route.ts` are current and stay.
+- Needs a step first: check that no own agent of the owner uses it. Dropping the table is a schema change (baseline).
+
+<!-- nearest known entries: T18-1, T29-15, T18-4 -->
+### Q8-4 The named import cursor
+- Kind: removal, my choice
+- What / which older thing it serves: the old Import screen and the bot's first bookmark sync, which kept their place in a list under a name. The bot moved to its own bookmark window in #911, and 623d12bd (#1443) removed the page `/import`.
+- Places: `src/features/paste/http/import-route.ts` (`GET /api/imports/{name}`), `src/features/paste/core/import-cursor.ts`, `src/core/contract/import-contract.ts` (`ImportNameSchema`, `ImportWriteSchema` with both branches, `StoredCursorSchema`, `ImportStateSchema`), `src/core/contract/batch-wire.ts:17,21,33` (`import`), the `import` text in `src/features/paste/http/batch-routes.ts:41` and the cursor handling in `batch-paste.ts:266-295`, the table `imports` with its entries in the backup list and the change triggers; tests `batch.test.ts`, `token-budget.test.ts`, `restoring.test.ts`, `restore-limits.test.ts`.
+- Proof: a search of `web/`, `extension/` and `bot/` finds no caller. The bot calls only `/api/imports/x-bookmarks-marker`, which has its own route, contract parts and table `bookmark_window`. Those stay, with `BATCH_LINKS_MAX` and the `Bookmark*` schemas. It is "my choice" because the published `/api/v1/items/batch` text offers `import` to any agent or script. He loses a place where his own script can keep its position.
+- Needs a step first: check that no script of his sends `import`. Dropping the table changes the Export layout, so make a new Export afterwards.
+
+<!-- nearest known entries: T18-1, T10-11, T24-4 -->
+### Q8-5 `import` without `previous`
+- Kind: removal, my choice
+- What / which older thing it serves: batch callers from before the compare fields (#869, #876). They overwrite the stored cursor without a check.
+- Places: `src/core/contract/import-contract.ts:32-36` (`previous: z.null().optional()`), `src/features/paste/core/import-cursor.ts:31-33,62` (`onConflictDoUpdate`, `previous === undefined`).
+- Proof: matters only if Q8-4 stays. No caller in the repository uses it. With `previous` required (null or text), a first save and a guarded move both still work, and a body without it gets 400.
+- Needs a step first: none
+
+<!-- nearest known entries: T18-2, T18-4, T23-8 -->
+### Q9-10 Fallback for a stored bookmark cursor in another form
+- Kind: removal
+- What / which older thing it serves: The Bot script starts with an empty window when the stored cursor is not a list of pages, as the free-text cursor of the first versions was.
+- Places: `bot/scripts/threadsift.sh:187-189` (`start` in `bookmark_io`).
+- Proof: The Instance stores only the page form: `BookmarkWindowWrite` with `BookmarkWindowSchema` (`src/core/contract/import-contract.ts`), the CHECK `bookmark_window_pages` (`src/core/schema/import-tables.ts:22-30`) and the Restore cells. So the other branch cannot happen. Without it the script can take the pages as they are, or stop with an error.
+- Needs a step first: none beyond the next Bot release.
+
+<!-- nearest known entries: T18-1, T18-4, T29-15 -->
+### Q9-11 Named Import cursors
+- Kind: removal
+- What / which older thing it serves: The removed Import page and the earlier Bot, which stored a cursor under a name together with a batch. Commit 623d12bd kept it "for the Grok Bot", but the Bot uses only the separate bookmark window.
+- Places: `src/core/schema/import-tables.ts:7-11` (`imports`); `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts` and `src/http/routes.ts:31,59`; `import` in `src/core/contract/batch-wire.ts:17,33`; `ImportNameSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `StoredCursorSchema`, `ImportStateSchema` in `src/core/contract/import-contract.ts`; `src/features/paste/core/batch-paste.ts:39,266,284-288` (`pasteLinksThenSaveCursor`); `src/features/paste/http/batch-routes.ts:71,92`; `src/features/backup/core/backup-tables.ts:151-156`; `tools/checks/table-owners.json`; the `library_changes_imports_*` triggers; tests `batch`, `restoring`, `restore-limits`, `token-budget`, `token-scopes`, `served-reads`, `openapi`.
+- Proof: The Bot script sends `{"links": [...]}` only and reads and writes `/api/imports/x-bookmarks-marker`, which is the table `bookmark_window`. The web app's `web/src/paste/` sends no `import`, the Extension sends no batch, and `skills/threadsift-api/SKILL.md` does not mention it. Lost: a program of your own could no longer keep a cursor in the same step as its batch.
+- Needs a step first: check that no script of your own sends `import`. The table goes with the baseline.
+

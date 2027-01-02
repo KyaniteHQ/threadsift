@@ -1,0 +1,25 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H01-24 -> T05-6 (`ci-releases-and-rollback.md:179-190`, `decisions-and-evidence.md:95`) and T05-1 (`:191-192`)
+- H05-15 -> T05-9 (the script, `test/live-deploy.test.ts:12-177` place by place, `ci-releases-and-rollback.md:54` and `:193`, `decisions-and-evidence.md:104`). The range `:135-175` that the comment calls new is listed there as `:135-141`, `:143`, `:144`, `:149`, `:152-158` and `:160-177`
+- H06-14 -> T06-3 (`database-and-search.md:34`, `export-backup-and-restore.md:38`, the opening statements of 0002, 0006, 0007 and 0008; also those of 0004)
+- H10-4 -> T01-1 (the chain, `migrations/meta/`, the four tests and `test/migration-fixtures.ts`), with T06-3 for the four opening statements of `0008_highlight_note.sql`
+- H11-10 -> T05-4 (`database-and-search.md:44-46`, delete now). The find is "unsure" because the text could stay as a rule until v1.0.0, but the text itself says that a migration need not avoid the overlap until then, so it asks for nothing
+- Q13-14 -> T05-1 (`rolledBack` with its import, option, call and helpers, and `ci-releases-and-rollback.md:73`). `tools/checks/migration-dry-run.ts:189` does not exist, the file has 131 lines; the function is at `tools/checks/migration-compare.ts:189`, which T05-1 lists in `:171-212`
+- Q2-19 -> T05-4 (`database-and-search.md:44-46`) and T05-14 (`access-owner-login-agent-tokens.md:24`)
+- U6-20 -> T05-6 for `decisions-and-evidence.md:95`; `:91` and `:92` -> R8-T05-1 below
+- Y01-4 -> T05-11 (all its places in `tools/release.ts:44-68`, `:116-122`, `:130`, `:164-176`, `:34`, `:184`, `tools/release-git.ts` and `ci-releases-and-rollback.md:146`; the refusal inside `patchBaseline` stays there too)
+- Y11-4 -> T05-9 (script, test and guide), T05-10 (the separate migration step, `decisions-and-evidence.md:104`) and R1-T05-1 (the time in `d1_migrations`)
+- Y15-9 -> R1-T05-2 (the upload alone, with its tool file, test, workflow input and guide) and R1-T05-3 (`beforeFirstStable` and the "first stable" check in `tools/release.ts:82-87`). Nothing is unsure: it works today and is dead from the tag `v1.0.0` on, so "delete after a step" is right
+- Y16-12 -> T06-3 (`ci-releases-and-rollback.md:64-69`, with the loss of the D1 facts) and T05-2 (`:71-77`, `migration-dry-run.ts`, `migration-compare.ts`)
+- Y17-8 -> T05-9 (same places; the entry also advises to keep the rollback, for the reason that the find gives)
+
+## Changes to known entries
+None.
+
+## New entries
+### R8-T05-1 Two dated test results that name removed actions
+- Verdict: stays. Merged from: U6-20 (the part on `docs/architecture/decisions-and-evidence.md:91` "Items marked" and `:92` "during four Tag merges and after them").
+- Reason: tidying only. T08-12 already judged these bullets as dated evidence. The new fact is true: Tag merges went with f83b25e0 (#1435, 2026-12-30), and the Read mark with 0bc2eac0 (#1440, 2026-12-30). But `:88` dates the list to a run of 2026-12-26, and the lines record what was done then. They tell nobody to use or support the old actions, and both results (an Export during writes, word search right after a deploy) are about features of today.
+

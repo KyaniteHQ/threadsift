@@ -1,0 +1,132 @@
+# P34
+
+### P34-1 Tolerant reading of the browser history entry
+- Kind: removal
+- What / which older thing it serves: `EntrySchema` repairs each field of `window.history.state` by itself (`back: … .catch(null)`, `at: WholeCount.nullable().catch(null)`). That helps only an entry that another build wrote, such as `{ from }` from before #1140 (5218ebc4), in a tab that stayed open over an update.
+- Places: `web/src/base/routing.ts:39-41` (`EntrySchema`): the two inner `.catch(null)` and the `.nullable()` on `at`.
+- Proof: `written` (`web/src/base/routing.ts:47-54`) is the only writer of history state in `web/src`, and it always writes both fields, with `at` a whole number (`Write.at` is `number`, `web/src/base/route-state.ts:32`). The one other state of today is `null` (first load, link typed by hand, in-page fragment); the object schema fails on it and the outer `.catch({ back: null, at: null })` answers. So no state of today reaches an inner fallback. The outer `.catch`, `back: z.string().nullable()` and `Entry.at: number | null` stay. An entry of another build then also falls to the outer `.catch` and counts as a first load.
+- Needs a step first: none (tabs that are open over the update lose at most their Back target)
+
+### P34-2 Second check of the stored return address
+- Kind: removal
+- What / which older thing it serves: on each arrival `arrived` passes `entry.back` through `returnAddress`, which refuses an address that is not in today's canonical form. Only an entry from a build with other addresses or other filter names can fail it.
+- Places: `web/src/base/route-state.ts:98` (call); `returnAddress` in `web/src/base/address.ts` (only caller); `test/route-state.test.ts:24,27-28` (the "entry that names no page to go back to" cases); the block "a return address is a canonical page of the app and no Item" in `test/address.test.ts`.
+- Proof: every `back` that today's build writes comes from `backFrom` (`web/src/base/route-state.ts:121-123`), which gives `settled(address)` of a page that is no Item, or an earlier `back`, or is `null`. `settled` is idempotent, so `returnAddress(back)` returns its argument each time. History state can be written only by scripts of the same origin, so `//evil.example` in the test is no outside input. Keep `isItem(address) ? entry.back : null` or plain `entry.back`. What is lost: a tab that was open over an update can lead back to an address in the old form. `leave` still passes that through `settled`; `gone` uses it as it is.
+- Needs a step first: none (reload or close tabs that are open over the update)
+
+### P34-3 Test that calls the old bot address of the list
+- Kind: removal
+- What / which older thing it serves: the damaged-cursor test asks `/api/items?cursor=damaged`, an address that exists only through `BOT_ADDRESSES` for the installed bot script.
+- Places: `test/request-rights.test.ts:59,62` (`paths = ["items", "highlights"]` with the prefix `/api/`); the alias is `src/http/app.ts:15-23`.
+- Proof: the route is `/api/v1/items`, and `servedPath` rewrites `/api/items` to it. Without the alias the test gets 404 and fails, although the behaviour it guards (400 for a damaged cursor) is fine. Keep the test and change the path to `v1/items`; `/api/highlights` is a current address.
+- Needs a step first: none for the test. The alias itself needs the bot script to call `/api/v1` first.
+
+### P34-4 Roadmap text for the old bot script
+- Kind: removal
+- What / which older thing it serves: item 3 plans `BOT_ADDRESSES`, `kindForBot`, the removed task kinds and the sample Digest that wakes the bot as steps that wait for the installed older script. "Once the Bot reports that version, a release sends the ping instead of a Digest task" plans a switch that depends on the version an installed bot reports.
+- Places: `roadmap.md:26`, `roadmap.md:27`.
+- Proof: the owner has the only bot and updates it in the same step, so no release needs both ways of waking it, and no alias or kind translation needs to wait. The four script faults in line 27 and the ping as the way to look for an update are real work and stay. Drop the version condition and each removal once it is done.
+- Needs a step first: install the new bot script and skill on the owner's Grok Bot together with the Instance update
+
+### P34-5 Roadmap item for the single baseline
+- Kind: removal
+- What / which older thing it serves: item 1 describes the remaining chain of migrations and the rewrite of the migration records in real databases. "Both targets migrate a populated database" is a proof that only the owner's existing data needs.
+- Places: `roadmap.md:7`, `roadmap.md:14`.
+- Proof: a new Instance starts from empty storage, so one baseline gives it the whole schema; the later migrations matter only for a database that an earlier build made. The listed schema improvements (lines 8 to 11) and the gate check for one snapshot (line 12) are current work and stay. Remove the conversion text when the baseline is done.
+- Needs a step first: convert each real Instance once, then make a fresh Export and prove that it restores
+
+### P34-6 Rule that every column change needs a converting migration
+- Kind: removal, my choice
+- What / which older thing it serves: the guide tells agents to keep routes, kinds of job, tables and names of stored files when they rewrite a module, and says that a changed column "needs a migration that converts the stored rows". Both protect data and clients of an earlier build.
+- Places: `docs/architecture/repository-layout.md:15`.
+- Proof: the rule is general and names no current behaviour that fails without it. On empty storage a changed baseline is enough. It also makes agents write new conversion steps of the kind this audit removes. Keep the advice about names that other code and tests import, the modules that read a table, and its triggers, because those break today's build. What he loses: the reminder that his own stored rows need one conversion per schema change; `AGENTS.md:46` says that already.
+- Needs a step first: none
+
+### P34-7 `X-Frame-Options` beside `frame-ancestors`
+- Kind: removal
+- What / which older thing it serves: `X-Frame-Options: DENY` repeats `frame-ancestors 'none'` for browsers that do not know the directive. It serves no older Threadsift, only a browser outside the supported range (dead fallback).
+- Places: `src/http/response-headers.ts:18`; the same pair in `src/http/web-headers.ts:16,36`.
+- Proof: both header sets send `frame-ancestors 'none'` in the policy, and the CSP specification makes a browser that enforces that directive ignore `X-Frame-Options`. The browser target is Baseline Widely available (`AGENTS.md`, Traps), and all its browsers enforce the directive. Framing stays refused by the policy. Not run in a browser here; an outside security scanner may still ask for the header.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/repository-ref.ts:11` `withoutGitSuffix`: `parseLink` strips `.git` only from a link to the repository root, so a pasted deep link such as `/owner/repo.git/tree/main` still needs it.
+- `src/core/kernel/retry-after.ts:13-17,52-63` (RFC 850 and asctime dates): outside servers may send any HTTP date form, and the HTTP standard requires a recipient to read all three.
+- `web/src/base/saved-label.ts:22` (`Number.isNaN`): all writers of today give a valid date, but a hand-altered Export can hold any integer and the formatter would throw.
+- `web/src/base/route-state.ts:94-96` (`madeByBrowser`) and `entry.at === null`: an in-page fragment link, a first load and a typed address make such entries today.
+- `/?refreshed=<id>` and `/?saved=<id>` (`test/route-state.test.ts:26`): `share-routes.ts` redirects to them today.
+- `web/src/base/place.ts` (`?highlight=`, `?note`): written by `placePath` for links into the Reader today.
+- `replaces` in `src/core/contract/save-wire.ts:13` and `src/features/paste/core/paste.ts:31,45`: `WaitingLinks.tsx` sends it when the owner corrects a Waiting link.
+- `policy: "only-without-content"` in `src/features/paste/http/save-route.ts:81`: an agent token without the delete scope gets it today.
+- `search = null` in `web/src/store/queries.ts:94`: the answer leaves `search` out when nothing is searched.
+- `stale_requeues` in `test/refresh-fixtures.ts:13`: the delay after a stale job reads the column (`src/core/jobs/job-retry.ts:21-26`).
+- `THREADSIFT_X_API_ORIGIN` and `THREADSIFT_BOT_RELEASE_ORIGIN` (`src/targets/shared/public-origin.ts`): the tests use them to keep calls away from the real services.
+- `cursor: "old"` in `test/restoring.test.ts:28,44`: it is the cursor before the refused batch, not an old format.
+- The catch-all for a damaged cursor (`src/http/route-input.ts:35-50`): it refuses bad input and recognises no old form.
+- Overrides in `pnpm-workspace.yaml:7-15` and the patch in line 27: each named parent version is still in the lockfile, and the patch is for speed (#1254).
+- `roadmap.md:3,83` (the earlier roadmap in Git): a pointer to planning text, no support for an older build.
+- `roadmap.md:42` (update a button-made copy with a new migration): it proves the normal way to update.
+
+## Files
+src/features/paste/core/paste-refusal.ts: read
+src/features/paste/core/paste.ts: read
+src/core/contract/pasted-text-contract.ts: read
+test/pasted-text-tabs.test.ts: read
+test/pasted-text.test.ts: read
+test/pasting-tab.ts: read
+src/core/contract/pause.ts: read
+web/src/base/place.ts: read
+smoke/places-flow.ts: read
+src/core/contract/plain-text.ts: read
+test/plan-guard.ts: read
+test/planted-row.ts: read
+web/src/base/plural.ts: read
+pnpm-workspace.yaml: read
+src/http/policy-check.ts: read
+web/src/base/poll-interval.ts: read
+src/core/kernel/ports.ts: read
+src/targets/node/ports.ts: read
+src/targets/shared/ports.ts: read
+test/post-text-file.test.ts: read
+src/core/contract/projection-markers.ts: read
+web/src/base/provided.ts: read
+src/core/kernel/public-host.ts: read
+src/targets/shared/public-origin.ts: read
+web/src/store/queries.ts: read
+test/record-lines.test.ts: read
+test/redirect-private-host.test.ts: read
+test/refresh-fixtures.ts: read
+src/http/refusals.ts: read
+test/refused-storage.test.ts: read
+renovate.json: read
+docs/architecture/repository-layout.md: read
+src/core/contract/repository-ref.ts: read
+test/request-limits.test.ts: read
+test/request-rights.test.ts: read
+src/core/contract/request-waits.ts: read
+test/network-guard-cases/resolved-elsewhere.case.ts: read
+src/http/response-headers.ts: read
+test/restoring-fixtures.ts: read
+test/restoring.test.ts: read
+src/core/kernel/retry-after.ts: read
+web/src/base/reveal.ts: read
+roadmap.md: read
+test/route-auth.test.ts: read
+test/route-history.ts: read
+src/http/route-input.ts: read
+test/route-state.test.ts: read
+web/src/base/route-state.ts: read
+src/http/routes.ts: read
+web/src/base/routing.ts: read
+test/run-objects-removal.test.ts: read
+web/src/settings/running-upload.ts: read
+test/save-again.test.ts: read
+src/features/paste/http/save-route-text.ts: read
+src/features/paste/http/save-route.ts: read
+src/core/contract/save-wire.ts: read
+test/saved-credentials.ts: read
+web/src/base/saved-label.ts: read
+web/src/base/scope-text.ts: read
+smoke/screen-checks.ts: read
+web/src/frame/screens.ts: read
+src/core/contract/sealed-credential.ts: read

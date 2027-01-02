@@ -1,0 +1,170 @@
+### Y39-1 Gallery highlight flash
+- Kind: removal
+- The Gallery still defines a color for a removed token.
+- Places: `design/system/styles/gallery.css:23` (`--highlight-flash`).
+- Proof: Commit `b3a62fcb` removed the `--color-highlight-flash` mapping. The only remaining references are declarations in the four Style sheets. Keep the separately used highlight and selection colors.
+- Needs a step first: none
+
+### Y39-2 Missing message on classified errors
+- Kind: removal
+- The constructor falls back to the detail code for a one-argument call.
+- Places: `src/core/contract/classified-error.ts:4` (`message = detail`).
+- Proof: All 51 constructor calls supply messages. The only subclasses inherit this constructor at `src/core/kernel/network.ts:81`, `src/features/backup/core/zip-read.ts:14` and `src/features/backup/core/restore-refusal.ts:6`. Require the message and retain the detail code.
+- Needs a step first: none
+
+### Y39-3 Export status without a cancellation signal
+- Kind: removal
+- The optional signal admits an unused call form.
+- Places: `web/src/settings/export-api.ts:12` (`fetchExportStatus`).
+- Proof: Refresh passes the ticket signal at `web/src/settings/use-backup.ts:26` and initial load passes the controller signal through `web/src/settings/use-settings-load.ts:36`, `web/src/settings/settings-reads.ts:20,34` and `web/src/base/loaded.ts:12`. These are the only paths.
+- Needs a step first: none
+
+### Y39-4 Empty session ID in Bot setup
+- Kind: removal
+- Token creation substitutes an empty string after the owner check.
+- Places: `src/features/ai/http/bot-install-routes.ts:58,104` (`sessionIdOf(c) ?? ""`).
+- Proof: The owner gate rejects tokens and requires a defined cookie from the same request at `src/http/access-steps.ts:54,63` and `src/http/session-cookie.ts:32`. Demo mode refuses this POST at `src/http/access.ts:149`. Pass the checked ID through and keep the live session check for sign-out races at `src/features/access/core/tokens.ts:101`.
+- Needs a step first: none
+
+### Y39-5 Second Markdown load path
+- Kind: removal
+- The child reads the import promise if the module is still missing.
+- Places: `web/src/reader/post-text-module.tsx:36` (`loaded ?? use(loading)`).
+- Proof: Both callers, `web/src/reader/OriginalPost.tsx:38` and `web/src/reader/KeptComment.tsx:71`, require text covered by `web/src/reader/ReaderOriginal.tsx:47,90` and `web/src/reader/Comments.tsx:30,171,192`. The parent suspends or shows failure before rendering either at `web/src/reader/ReaderBody.tsx:37,59`. Success assigns loaded before ready resolves at `web/src/reader/post-text-module.tsx:15-27`. Keep that gate and its import failure handling.
+- Needs a step first: none
+
+### Y39-6 Missing Item immediately after keeping it
+- Kind: removal
+- The second cache read falls back to the incoming copy.
+- Places: `web/src/store/library-items.ts:70` (`take`).
+- Proof: `web/src/store/known-items.ts:25-37,48` synchronously inserts or merges the same ID even on an empty cache. No await separates the write and read. Observer removal defers eviction to a microtask at `web/src/store/queries.ts:31-38`. Keep the merged value because an earlier request can finish late.
+- Needs a step first: none
+
+### Y39-7 A populated list without its first page header
+- Kind: removal
+- The prepend helper returns the original list for a missing first page or missing header.
+- Places: `web/src/store/library-items.ts:33-36` (`withNewItem`).
+- Proof: The only lists query starts at an empty cursor and always returns a header for that cursor at `web/src/store/queries.ts:92-106`. Only later pages have null headers. There is no page eviction limit, hydration or writer of empty page arrays. Preserve the undefined-data check at line 91 while the first fetch is pending and the duplicate check for a concurrent refetch.
+- Needs a step first: none
+
+### Y39-8 Budget replies for superseded requests
+- Kind: removal
+- The request counter and mismatched completion branches assume another budget save can supersede an outstanding one.
+- Places: `web/src/settings/token-budget.ts:18,24-26,36-37,47-53` (`request`, `isSaving`).
+- Proof: `web/src/settings/TokenList.tsx:81-118` starts a request only on an accepted begin and dispatches exactly one completion to that same flow. `web/src/base/use-flow.ts:11-17` changes the ref synchronously. While saving, edit, cancel and another begin all leave the state unchanged, even across rows. A remount creates a separate ref. Keep the begin guard and the saving state.
+- Needs a step first: none
+
+### Y39-9 Direct cancellation after failed undo
+- Kind: removal
+- Sharing STOPPABLE permits cancel-failed to go straight to cancelled as an unwritten Restore.
+- Places: `src/features/backup/core/restore-lifecycle.ts:16,27-30,173-188` and `migrations/0000_library.sql:1209` (transition list).
+- Proof: Only undoStarted enters cancelling and it requires wrote = 1. Only cancelling can reach cancel-failed. No current transition clears wrote after libraryWritten at line 228. This also makes the unwritten undo shortcut at `src/features/backup/core/restore-undo.ts:48` unreachable. Keep retry from cancel-failed to cancelling and cancellation of unwritten running, paused or failed runs.
+- Needs a step first: Finish or cancel outstanding Restores on the originating build, including any failed undo, before tightening the transition list.
+
+### Y39-10 Zero queued Digests supplied for completed runs
+- Kind: removal
+- A missing queued-digests tally silently becomes zero even for done.
+- Places: `src/features/backup/core/restore-state.ts:78,144,149` (`countsOf`).
+- Proof: `src/features/backup/core/restore-finish.ts:18-21,44` always writes the tally even for zero changes in the completion batch at `src/features/backup/core/restore-unit.ts:106-114`. While a Restore is running, the response uses only the restored table counts. Require the tally for done and exclude it from table counts for both. The unfinished and missing-file tallies really can be absent.
+- Needs a step first: Check existing completed Restore records and convert any missing tally using verified counts before requiring it.
+
+### Y39-11 Sorting already ordered upload parts
+- Kind: removal
+- The status response reorders received parts that cannot arrive from its helper out of order.
+- Places: `src/features/backup/core/restore-state.ts:134` (`toSorted`).
+- Proof: `src/features/backup/core/restore-manifest.ts:19-24,32-34` constructs a Map in ascending part order and filters that iteration by membership in the file listing. Upload order and storage listing order cannot change it.
+- Needs a step first: none
+
+### Y39-12 Second missing-table fallback
+- Kind: removal
+- The true arm of the file count expression substitutes zero for a missing manifest table.
+- Places: `src/features/backup/core/restore-record-entries.ts:23,43` (`starts`).
+- Proof: holdsRows can only be true for a present entry with positive rows. The parsed entry requires a files array at `src/features/backup/core/export-format.ts:25-32`. Read the entry once. Keep the zero-row arm because `src/features/backup/core/export-record-files.ts:68-74` writes an empty file for an empty table.
+- Needs a step first: none
+
+### Y39-13 Explicit null for omitted work fields
+- Kind: removal
+- Restore accepts explicit null as a second empty representation for open_work, pending_page and pending_page_address.
+- Places: `src/features/backup/core/restore-rules.ts:23-24,40-43`, `test/record-lines.test.ts:36-43`, `src/features/backup/core/restore-registry.ts:223`.
+- Proof: Both base and changed records use recordOf at `src/features/backup/core/export-pages.ts:191,245`, which omits null optional cells at `src/features/backup/core/export-record-line.ts:54-55`. Only skip undefined for these fields, letting `src/features/backup/core/restore-item-cells.ts:15-17` reject explicit null as format. Keep null handling for required nullable columns. The test's all-null required cells already fail before optional validation, so use an otherwise valid row to distinguish the forms.
+- Needs a step first: Check any retained archives for explicit nulls and replace them with verified fresh Exports before relying on strict reads. Finish outstanding Restores.
+
+### Y39-14 Explicit directory entries under records
+- Kind: unsure
+- Restore exempts zero-length names ending in a slash from its record-file listing check.
+- Places: `src/features/backup/core/restore-record-entries.ts:15` (`isFolderEntry`), `src/features/backup/core/restore-check.ts:127`.
+- Proof: Current writers name files directly at `src/features/backup/core/export-record-files.ts:74` and `src/features/backup/core/export-change-slice.ts:89`. Empty table files end in .jsonl. A ZIP utility can add directory entries when repacking, and `src/features/backup/core/zip-directory.ts:86-102` permits them. Whether repacked archives must work is unclear. Without the exemption the known-table and manifest checks reject those entries.
+- Needs a step first: Establish whether repacked archives are supported and verify retained archives before narrowing acceptance.
+
+### Y39-15 Unreachable failure after a successful wait
+- Kind: removal
+- The Related task fixture throws “the Related pick has nothing to ask” after waiting specifically for ask.
+- Places: `test/bot-task-lifecycle.ts:21-27` (`startedTask`).
+- Proof: `test/library-fixtures.ts:110-118` returns only the object that passed the predicate and fails on timeout. `src/features/related/core/related-kind.ts:37-38` constructs the ask result directly. Use the predicate overload at `test/library-fixtures.ts:74` for narrowing.
+- Needs a step first: none
+
+### Y39-16 Impossible Unicode diagnostic fallback
+- Kind: removal
+- The diagnostic substitutes U+0 for a missing code point.
+- Places: `test/name-identity.test.ts:28` (`shown`).
+- Proof: Both inputs at lines 47 and 54 come from String.fromCodePoint at line 24. Each element contains a code point at offset zero, including any actual U+0. Keep the tests for unassigned and ignorable characters.
+- Needs a step first: none
+
+### Y39-17 Daily copy deployment overlap rule
+- Kind: removal
+- The final clause requires an upload finishing on the previous build to check the latest migration before marking the copy good.
+- Places: `docs/architecture/module-rules.md:54` (only the newest-migration clause).
+- Proof: `src/features/backup/core/copy-upload.ts:46-49` rechecks after the object upload. The older Worker case is demonstrated at `test/daily-copy-races.test.ts:205-212`. With one build and no migration during uploads the database cannot advance between those steps. Preserve the ready/open checks, Restore archive mismatch refusal and protection against incompatible databases. Without the overlap check an old uploader could count a stale copy as good and rotate other copies.
+- Needs a step first: Stop old writers and drain Daily copy uploads before applying migrations. Resume only on the matching build.
+
+## Looked old but stays
+
+- `src/features/ai/http/bot-install-routes.ts:32-50` serves the current updater. `bot/scripts/threadsift.sh:42,59,589,888` calls the route, matches the exact 403 sentence and uses the expected release, hash and auto-install setting. Version differences drive normal updates.
+- `.github/workflows/release.yml:12,218,277,324,339` covers the current pre-v1 submission, partial release retries, superseded runs and supported Chrome credentials. `.github/actions/main-head/action.yml:15` prevents an overtaken deploy.
+- `src/targets/node/database.ts:49` is the migration runner. The busy timeout and D1 row checks protect current concurrent writes and both targets.
+- `src/core/schema/schema.ts:4` and `src/features/backup/core/restore-lifecycle.ts:228` keep an internal rename tally. `src/features/backup/core/restore-records.ts:100-118` uses it to rotate library identity once after a successful insert. An ignored insert can set wrote without rotating identity.
+- `src/features/backup/core/export-records.ts:19-26` carries actual open jobs and Extension captures. Omission is normal for settled Items.
+- `web/src/reader/highlight-ids.ts:12` also handles a list anchor without mark data via `web/src/reader/HighlightList.tsx:36` and `web/src/reader/HighlightAction.tsx:36`.
+- `web/src/reader/use-item-detail.ts:50,143` and `test/highlight-note.test.ts:103,148` handle current stale reads, failed refreshes and edits in other tabs.
+- `test/x-reader-waits.test.ts:38` covers both waits still produced at `src/features/x/core/x-api-steps.ts:61,130`.
+
+## Files
+
+- `web/src/store/library-items.ts` — read
+- `web/src/base/listeners.ts` — read
+- `web/src/reader/use-item-detail.ts` — read
+- `.github/workflows/release.yml` — read
+- `design/system/styles/gallery.css` — read
+- `src/features/backup/core/export-records.ts` — read
+- `tsconfig.json` — read
+- `web/src/reader/post-text-module.tsx` — read
+- `src/features/backup/core/restore-state.ts` — read
+- `src/core/kernel/fetch-policies.ts` — read
+- `test/highlight-note.test.ts` — read
+- `web/src/reader/reader-title.ts` — read
+- `web/src/settings/use-settings-load.ts` — read
+- `web/src/settings/export-api.ts` — read
+- `test/node-database-busy.test.ts` — read
+- `src/features/item/core/highlight-anchoring.ts` — read
+- `test/x-reader-waits.test.ts` — read
+- `web/src/library/WallPeek.tsx` — read
+- `src/core/schema/schema.ts` — read
+- `web/src/settings/token-budget.ts` — read
+- `docs/architecture/module-rules.md` — read
+- `src/features/backup/core/restore-lifecycle.ts` — read
+- `web/src/access/SetupScreen.tsx` — read
+- `src/core/contract/classified-error.ts` — read
+- `src/features/ai/http/bot-install-routes.ts` — read
+- `test/name-identity.test.ts` — read
+- `design/system/system.css` — read
+- `web/src/reader/highlight-ids.ts` — read
+- `test/x-oembed/long-cut-media.json` — read
+- `src/features/backup/core/restore-rules.ts` — read
+- `src/targets/node/database.ts` — read
+- `test/record-lines.test.ts` — read
+- `web/src/access/LoginScreen.tsx` — read
+- `.github/actions/main-head/action.yml` — read
+- `test/bot-task-lifecycle.ts` — read
+- `web/src/frame/use-reader-controls.ts` — read
+- `src/features/backup/core/restore-record-entries.ts` — read
+- `extension/lib/log.ts` — read

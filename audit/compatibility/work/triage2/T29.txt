@@ -1,0 +1,128 @@
+<!-- nearest known entries: T29-16, T17-2, T29-15 -->
+### P03-7 `source` of each Related Item
+- Kind: unsure
+- What / which older thing it serves: Each entry of `related` in an Item answer carries the Source of that Item. The Reader showed it until 5218ebc4 (24 December) redrew the page.
+- Places: `src/core/contract/related-contract.ts:10`; `src/features/item/core/digest-reads.ts:27` `relatedRows`.
+- Proof: No code in `web/`, `extension/` or `bot/` reads it: `web/src/reader/Related.tsx` uses `id`, `title` and `reason`. It is unsure only because agents read the same answer through `GET /api/v1/items/{id}`, and `skills/threadsift-api/SKILL.md:42` names `related` without its fields.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-17, T25-5, T28-12 -->
+### P07-7 `status` in the refusals that the X API settings answer
+- Kind: removal
+- What / which older thing it serves: Save token and Verify answer `{ kind, reason, status }`, and nothing reads `status`. No older reader found.
+- Places: `src/core/contract/x-api-contract.ts` (`XApiRefusedSchema.status`, `refusedXApi`); `src/features/x/core/x-api-token.ts` (`verifyXApiToken`, the calls of `refusedXApi`).
+- Proof: these routes are for the owner session only. The web app shows a refusal by its `reason` alone (`web/src/settings/use-x-token-form.ts`, `VERIFY_REFUSALS[result.reason]`), and no file for the X settings under `web/src` names the field. Inside the server the status of an `XApiAnswer` is still read, by the log line of P07-6, so only the field in the answers goes.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-2, T10-1, T10-2 -->
+### P08-12 Export stops at a waiting page that Restore would refuse
+- Kind: unsure
+- What / which older thing it serves: Pages from the Extension saved by a build with looser rules.
+- Places: `src/features/backup/core/export-record-line.ts:19,33-43` (`PendingPageCell`, `capturesItsItem`) and the size check at the end of `recordOf`; `ExportRecordRefused`; `src/features/backup/core/export-refusal.ts:6,23-25`; `src/features/backup/core/export-job.ts:75`; `src/features/backup/core/daily-copy-status.ts:19`; `src/core/contract/export-contract.ts:43,54`; `src/features/backup/http/export-routes.ts:82`; `web/src/settings/export-text.ts:75`.
+- Proof: Pages are checked with the same rules when they are saved (`page-save.ts`, `item-held.ts:22`), so page and link checks fail only for older or damaged rows (f62944a4, 7091034e). Open: the size check. A page is at most 1,000,000 bytes and a line may hold 8 MiB, so it looks unreachable, but I did not add up every other field. While that is open, `record-refused` must stay. Restore refuses such a line in any case.
+- Needs a step first: no waiting pages from an older build.
+
+<!-- nearest known entries: T29-4, T28-12, T29-15 -->
+### P10-6 `revision` in the answer of `GET /api/settings/ai`
+- Kind: removal
+- What / which older thing it serves: Each AI settings answer carries the revision number of the settings. No reader exists in the web app, the Extension, the bot, the tools or the tests.
+- Places: `src/core/contract/ai-settings-contract.ts:111` (`AiSettingsViewSchema.revision`), `src/features/ai/core/ai-settings.ts:39`
+- Proof: A search for the field on `AiView` finds none in `web/src`, and `AiSettingsInputSchema` takes no revision back. The concurrency check uses `loaded.revision` on the server (`settingsAsLoaded`). The number itself, its table and `LoadedAi.revision` STAY.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-9, T16-3, T16-5 -->
+### P10-7 The text of a bot error is carried and never used
+- Kind: removal
+- What / which older thing it serves: `StoredAnswer` holds `text` for an error that the bot reports. It fed a log field that was removed.
+- Places: `src/features/ai/core/bot-answer.ts:31` (`text`), `src/features/ai/http/ai-task-routes.ts:87` (`text: body.error`)
+- Proof: Commit 5cc6509f logged it (`report("grok-bot-error", { ..., text: answer.text })`); e06d162f dropped it from the log. Today `intakeOf` reads only `answer.kind`, and `reportedWrites` stores the fixed refusal `bot-error`. The `error` key of the request STAYS, because it tells a report from a result. Its words are thrown away, so the bot's three sentences (`reason_of` in `bot/scripts/threadsift.sh`) reach nobody either.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-11, T29-10, T20-1 -->
+### P11-10 Optional `dailyBudget` and `revokeTokens` in owner requests
+- Kind: unsure
+- What / which older thing it serves: The server fills in 200 Items a day, or "keep the tokens", when the field is missing. No client of today leaves either out.
+- Places: `src/core/contract/access-wire.ts` (`CreateTokenRequestSchema.dailyBudget`, `ResetOwnerKeyRequestSchema.revokeTokens`); `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); the sentence "it defaults to" in `src/features/access/http/access-contract.ts:191`; tests that leave them out: `test/agent-token.ts:12`, `test/owner-key-reset.test.ts:22-26`
+- Proof: The web app always sends both (`web/src/data/access-api.ts:99-100,143-146`), `tools/extension-save-target.ts:142` sends the budget, and an agent token cannot call `/api/tokens`. But both were optional from their first commit (c7e750ab, 15e9d695), with no older client named, and the API document offers the defaults to someone who calls by hand. The default inside `createToken` (`tokens.ts:75`) stays in any case: `createBotToken` (`src/features/ai/core/bot-install.ts:83`) relies on it.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-13, T10-9, T23-2 -->
+### P18-6 `exception` as an optional prop of `LoadedSection`
+- Kind: removal
+- What / which older thing it serves: The removed Reddit archive part, which was the last section without a mark in the Settings list.
+- Places: `web/src/settings/LoadedSection.tsx:17` (`exception?`) and `:51` (`exception === undefined ? null :`).
+- Proof: All four users pass it: `AiSection.tsx:15`, `BotUpdateSection.tsx:78`, `GithubSection.tsx:56`, `GrokBotSection.tsx:39`. In 1a54df54 (#1438) the deleted `RedditSection.tsx` holds the last `LoadedPart` without `exception`. The branch cannot run.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-4, T29-17, T10-8 -->
+### P18-7 `revision` in the AI settings answer
+- Kind: removal
+- What / which older thing it serves: The removed OpenRouter Connect and the live model list of the Providers with an API key, which sent or compared the revision in the browser.
+- Places: `src/core/contract/ai-settings-contract.ts:111` (`AiSettingsViewSchema.revision`, the last field); `src/features/ai/core/ai-settings.ts:39`.
+- Proof: No file of `web/src` reads `revision` of the AI view; the only `revision` reads there are of Items and notes. Its last readers, `useModelList(..., view.revision)` and the Connect start `{ model, revision }`, went with 6a584e54 (#1439). The server keeps its own `loaded.revision` for the guard `settingsAsLoaded`, so the table `ai_settings_revision` stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-6, T10-8, T06-1 -->
+### P18-14 The `{ id }` bodies of start, cancel and resume of a Restore
+- Kind: unsure
+- What / which older thing it serves: The three calls repeat the id that the caller put in the path. No screen reads the body, and I found no older client that did.
+- Places: `src/features/backup/http/restore-routes.ts:119,141,164` (`StartedRestoreSchema.pick({ id: true })`) and the three `c.json({ id }, 202)`.
+- Proof: `web/src/settings/restore-api.ts:63-85` looks at the status only. Nothing is lost with an empty 202, as `POST /api/export` already answers. Unsure, because nothing shows that it served an earlier build; it can be a plain habit.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-10, T25-12, T30-14 -->
+### P20-2 Optional `revokeTokens` in the owner key reset
+- Kind: removal
+- What / which older thing it serves: The request field is optional and the route reads a missing one as `false`. That serves only a caller that does not know the field, such as a page from before commit 15e9d695, which added it.
+- Places: `src/core/contract/access-wire.ts:43` (`ResetOwnerKeyRequestSchema`, `.optional()` and "Defaults to false."), `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`), `test/owner-key-reset.test.ts:22,50` and `test/passkeys.test.ts:276` (calls without it).
+- Proof: The only caller in the repository is the web app, and both of its paths always send a boolean: `web/src/access/use-configured-reset.ts:59` and `web/src/access/use-log-reset.ts:82`, through `web/src/data/access-api.ts:99`, where the parameter is required. Bot, Extension, smoke and tools never call the route, and no guide shows a hand-made call. Make the field required and drop `?? false`; a request without it then gets the normal 400. Limit of the proof: `/api/owner-key/reset` is a public route in the OpenAPI document, so a private script of the owner could omit the field.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-2, T29-7, T08-11 -->
+### P31-13 "Grid cards" in the API description of `highlightLine`
+- Kind: removal
+- What / which older thing it serves: the Grid layout of the library, gone since the new look ("the choice between List and Grid is gone", `CHANGELOG.md`).
+- Places: `src/core/contract/item-wire.ts:19`, the last sentence of `HIGHLIGHT_LINE_DESCRIPTION` ("Grid cards share the title cell height, ...")
+- Proof: written in bd7db241 for Grid cards. No Grid layout exists in `web/src` or `design`; this is the only mention left there or in `src`. The sentence is served to agents in `/api/v1/openapi.json`.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-11, T20-1, T20-2 -->
+### P34-15 A token request without `dailyBudget`
+- Kind: unsure
+- What / which older thing it serves: c7e750ab (#341) added the budget and let a request leave it out, which then means 200 new Items a day.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); the sentence "it defaults to" in `src/features/access/http/access-contract.ts:191`.
+- Proof: The web form (`web/src/data/access-api.ts:146`) and `tools/extension-save-target.ts:142` always send it, and the route is open to the signed-in owner only, so no client of today leaves it out. The commit describes the default as a choice, not as support for older clients, and I found no proof for either reading. The default inside `createToken` (`src/features/access/core/tokens.ts:75`) stays, because `createBotToken` (`src/features/ai/core/bot-install.ts:78-96`) relies on it. Many tests leave the field out through `createAgentToken`.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-12, T29-2, T29-1 -->
+### Q14-16 Defaults that never apply
+- Kind: removal
+- What / which older thing it serves: Default values for calls that no longer leave the argument out; origin not traced.
+- Places: `grammar = "rest"` `src/features/access/core/bearer.ts:30`; `= {}` of `deferredDue` `src/core/jobs/job-waiting.ts:55`; `also = {}` of `partJson` `src/features/item/core/search.ts:54`; `demo = false` `src/http/served-document.ts:84`
+- Proof: Every caller passes a value: three calls of `bearerOf` outside its definition, one of `deferredDue`, two of `partJson`, and all of `servedDocument`. Very small; only the default goes, the parameter stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-14, T29-5, T10-3 -->
+### Q3-15 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: no client is known. The manifest has used POST since its first version (9bc35fc5).
+- Places: `src/features/paste/http/share-routes.ts:80` `["GET", "POST"]`; `src/features/paste/http/share-fields.ts:12` the branch for other methods; `test/openapi.test.ts:124`; `smoke/document-checks.ts:17`.
+- Proof: no page, manifest, doc or skill in the repository links to `GET /share`. One outside case is possible: a login in front of the Instance, such as Cloudflare Access, that answers the shared POST with a redirect, so the browser comes back with GET and no fields. Today that opens the Library with the notice for an empty share. Without GET it would be a 404. Not tested.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-11, T29-10, T20-1 -->
+### Q4-14 Optional fields that the only caller always sends
+- Kind: removal, my choice
+- What / which older thing it serves: `dailyBudget` of a new token and `revokeTokens` of a key reset may be missing and then get a default. `dailyBudget` was added to an existing route (c7e750ab, #341), so the missing form is the older request.
+- Places: `src/core/contract/access-wire.ts:43,86`, `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`), `src/features/access/core/tokens.ts:75`, `src/features/access/http/access-contract.ts:191`.
+- Proof: Both routes are for the owner's browser and not in the `/api/v1` document. `web/src/data/access-api.ts:100,146` always sends both fields. Only tests leave them out. The default of `createToken` itself stays, because `src/features/ai/core/bot-install.ts:83` relies on it. Afterwards a missing field gets a 400. I found no sentence that says the optional form was meant for old clients.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-7, T05-14, T08-3 -->
+### Q9-28 "Grid cards" in the API description
+- Kind: removal
+- What / which older thing it serves: The Grid layout of the library, removed in 5218ebc4 with the setting `layout`.
+- Places: `src/core/contract/item-wire.ts:19`, the sentence "Grid cards share the title cell height …" in `HIGHLIGHT_LINE_DESCRIPTION`.
+- Proof: No Grid exists in the web app, and the sentence describes layout, not the field.
+- Needs a step first: none.
+

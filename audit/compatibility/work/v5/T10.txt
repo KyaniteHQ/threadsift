@@ -1,0 +1,70 @@
+# T10 Small dead parts of Export and Restore: hunt round 4
+
+New removals: 1, new places or corrections: 1, new unsure: 0, new stays: 2
+
+How this was checked: every place was opened at d87f10a4. Three experiments ran in a throwaway copy, now deleted: an Export and Restore of an Item with a very long text, a GitHub answer with a very long description, and the removal of R4-T10-1. Browser and Worker (D1) tests were not run.
+
+## Covered
+- P03-12 -> T10-11. The name pattern it wants for the root `items` (`src/core/contract/file-keys.ts:19`, and with it the branch at `:184-186`) was answered in v2 under P02-18: it is not needed, and it would undo the removal, because the file stores leave out names that they cannot parse. So `name: null` and that branch stay.
+- P17-7 -> T10-7 (`restore-lifecycle.ts:143`, the place marked as unknown, is there)
+- P17-9 -> T10-8 (`test/restore-fixtures.ts:37`, `:43` are there)
+
+With a change below: P12-8. New: P13-3 (R4-T10-1), H09-7 and P08-14 (R4-T10-2), P20-12 (R4-T10-3).
+
+## Changes to known entries
+
+### CHANGE R1-T10-1
+- From: P12-8
+- Correct: the verdict "stays" holds, and the candidate gives no case against it. But the last sentence of the note for the owner is wrong, and P12-8 makes the same mistake. Both say that only the daily usage read uses the columns `x_api_spend.posts` and `users`. They have a second reader today: `roomFor` (`src/features/x/core/x-api-send.ts:84-104`) takes the day's row from `spentOn` and passes it to `microsOf` (`:95`), which computes the price from `posts` and `users` (`src/features/x/core/x-api-plan.ts:94-96`). While the read of another Item still holds its reservation, this gives the spend of the day that is already settled. The result decides how much room there is once the others are done (`leftOnceSettled`). In: a18fc5a9 (#1326, 2026-12-27).
+- So, also if he drops the daily read: the two columns stay, and with them their writes (`src/features/x/core/x-api-spend.ts:133-134`), the query in `spentOn` (`:23-29`), the CHECK `x_api_spend_counts` (`src/core/schema/x-api-tables.ts:44-47`) and `tools/checks/writes/derived-rows.ts:358`. Only the file `x-api-usage.ts`, its call in `tick.ts` and the three texts can go. Found by reading the code; not run.
+- Verdict changes to: no change (stays)
+
+## New entries
+
+### R4-T10-1 The daily X check asks twice whether a check is running
+- Verdict: delete now (small; behaviour does not change)
+- Merged from: P13-3
+- What it is, and which older thing it serves: `due` answers whether the daily check of stored X posts has to start. It says "no" for a check that is running. Its only caller has already left the function in that case. No older version is behind it; it is dead code since it was written.
+- Places:
+  - `src/features/x/core/x-check-slice.ts:33` (`due`): delete the line `if (row.state === "running") return false;` and one blank line beside it
+- Proof: `git grep -E "\bdue\(" -- src test` finds one caller in `src`, `src/features/x/core/x-check.ts:29`. Line 27 above it returns `steppedBatch(...)` when the same `row` is `running`. The row is a constant and is not read again in between. In: 337c131f (#963, 2026-12-06).
+- What you tried to save it:
+  - A second isolate that starts the check between the two lines: that changes the database, not the row that was already read. `startedBatch` guards its own write.
+  - The check that the owner starts by hand (`x-check-manual.ts`): it does not call `due`.
+  - The tests: the two calls in `test/clock-set-back.test.ts` (`:54`, `:157`) pass rows that are not `running`.
+- Must keep working, and how to check it: line 27 of `x-check.ts` stays; it is what goes on with a running check. The line for `claimed` in `due` stays too. In a copy without the line the typecheck of the main project passed, and so did `clock-set-back`, `x-check-charge`, `x-check-wire`, `owed-reads`, `x-withdraw-marks` and `x-withdraw-restore`.
+- What to know: a later second caller of `due` would have to ask for `running` itself. Without the line, a running row falls through to the rule for a finished check.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R4-T10-2 Restore goes on when the zip lacks a file that a row names
+- Verdict: stays
+- Merged from: H09-7, P08-14
+- What it is, and which older thing it serves: a Restore may find no usable file in the zip for a stored text or picture. It then clears the text, or marks the picture as failed, counts the file as missing, and ends `done`. Both finders were unsure whether a zip of today's build can need this. It can.
+- Places, all unchanged: `src/features/backup/core/restore-file-window.ts:36-74` (`restorable`, `missing`); `src/features/backup/core/restore-files.ts:87-91`; `src/features/backup/core/named-files.ts:16-18` (`repairBytes`); `src/features/item/core/item-rows.ts:25-44` (`namedFilesMissing`); `src/core/contract/restore-contract.ts:89`, `:232`; `src/features/backup/core/restore-state.ts:84-88`; `src/features/backup/http/restore-route-text.ts:21`; `web/src/settings/RestoreBlock.tsx:70-72`; `web/src/settings/restore-text.ts:81-85`, `:239-241`; `test/missing-text-fixtures.ts` and the tests that use `missingFiles`
+- Proof that it stays:
+  - Today's build stores a page text of any length (`placePostText`, `src/features/item/core/post-text-files.ts:12-31`). Restore takes a text file of at most 8,388,608 bytes (`ITEM_FILE_BYTES`, used at `restore-file-window.ts:44`). v3 showed that a page under the 5 MB limit of the page reader can give a longer text (CHANGE T10-1: 9,793,918 bytes).
+  - I ran an Export and a Restore of one Item with a text of that length, stored through `placePostText`. The Export ended `ready`. The Restore ended `done` with 1 missing file, and the Item had no text file any more. A text of 8,000,000 bytes came back whole.
+  - With only the repair switched off (`repairs` empty in `restore-files.ts:89`), the row kept the name of a file that does not exist. The next Export of the restored library did not end within the time limit of the test. With the repair it ended at once.
+- What you tried to remove it: the finders are right that an Export fails when a named file is absent from its own store (`missingFile`, `src/features/backup/core/export-items.ts:166`, `:182`, `export-change-files.ts:149-155`). That covers an absent file, not one that is too long. Refusing such a zip instead would cost the whole library for one long page. The commit about Export format 2 (2cb3b796, #1041, 2026-12-13) only added that the text is cleared; its message says that a missing text file "still counts as missing", so the rule is older than that format.
+- Note for the owner, outside this audit: in this case a page text is lost in a Restore, although the zip holds it. The Export does not warn about it. Settings says "missing from the zip", which is not exact here. A limit on the text when it is stored would end the case.
+- Goes before or with: R1-T04-1 touches `item-rows.ts:39-42`, but only changes how a missing picture is recorded. The repair itself stays there as well.
+- Step first: none
+- Rough lines that go: 0
+
+### R4-T10-3 An Export counts and names the records that a Restore would refuse
+- Verdict: stays
+- Merged from: P20-12
+- What it is, and which older thing it serves: an Export checks each record with the rules of the Restore. It reports the number of refused records and up to five of their Items, and Settings tells the owner to delete such an Item. The finder asked whether it serves only Notes and Highlights that an older build saved over today's limits. Those were the first reason (581dbaf8, #1317, 2026-12-26), but there is a case of today.
+- Places, all unchanged: `src/features/backup/core/export-refused-records.ts`; its uses in `export-record-files.ts:43`, `:79-84` and `export-change-slice.ts:144`; `src/features/backup/core/export-run.ts:32`, `:47-48`; `src/features/backup/core/copy-upload.ts:26`; `src/core/contract/export-contract.ts:105-111`, `:123`, `:149`, `:169-170`; `web/src/settings/ExportForm.tsx:72`, `:77-92`; `web/src/settings/export-text.ts:33-34`; `test/export-refused-records.test.ts`
+- Proof that it stays:
+  - The description of a repository comes from GitHub, an outside service, and is stored without a limit (`src/features/github/core/github-fetch.ts`, `RepositoryAnswerSchema`). Restore takes at most 10,000 code points (`src/features/backup/core/restore-cell-schemas.ts:15`, `:48`).
+  - I ran it: an invented GitHub answer with a description of 10,001 characters was saved through the normal route. The Export ended `ready` with `refusedRecords: 1` and named the Item. The Restore of that zip ended `failed` with `format`. Without the count the owner would learn that only when he needs the zip.
+  - A Daily copy counts as good only when this number is 0 (`copy-upload.ts:26`). Without that, a bucket could hold 7 copies that nobody can restore, each shown as good.
+  - The size check for rows on Cloudflare also runs here (`fitsRecord`, 72ac10db, #1428, 2026-12-29).
+- What you tried to remove it: GitHub itself keeps descriptions far shorter today, so the case is rare. But that limit is GitHub's and not in this code, and the text in Settings names exactly this case. To cut the description when it is fetched would remove the example, not the need: the count is the only thing that connects what the app stores with what Restore takes.
+- The two planted cases in the test (a Note and a Highlight over the limit) cannot be saved with today's build. They are still valid examples for the check. If he wants only reachable ones, the case "repository description" is enough; this is a matter of taste and nothing depends on it.
+- Goes before or with: R1-T12-1 (the failure `record-refused`) may go only because this check stays. Do not remove both.
+- Step first: none
+- Rough lines that go: 0

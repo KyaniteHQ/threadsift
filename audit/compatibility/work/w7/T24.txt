@@ -1,0 +1,29 @@
+## Kept
+### R6-T24-2 Multiple top-level schemas in the log field list
+- Class: B
+- Verdict: delete now
+- Merged from: V25-6
+- What it is, and which older thing it serves: Unused support for collecting safe field names from zero or several independent schemas. No earlier caller required it.
+- Places: `src/core/contract/zod-reasons.ts:53-59` (`fieldNamesOf`), take a single `schema: z.ZodType`, delete the outer `schemas.flatMap` and return the existing `namesIn(...)` result directly.
+- Proof: The only calls build separate sets at module initialization, one argument each, in `src/core/contract/x-intake-contract.ts:37` (`INTAKE_FIELDS`) and `src/features/x/core/x-thread.ts:190` (`THREAD_FIELDS`). Both single arguments and the variadic helper arrived together in d9e76258. The existing inner expression already returns `ReadonlyArray<string>` in the same order. No caller changes or casts are needed.
+- What you tried to save it: The intake union at `src/core/contract/x-intake-contract.ts:30` is one schema. Keep `namesIn` at `src/core/contract/zod-reasons.ts:45-51` for alternatives, objects and array elements. Hostile answers can affect issue paths but cannot supply schemas.
+- Must keep working, and how to check it: Typecheck, lint and run `test/x-intake-refused.test.ts:31-88` to check outer and nested issue codes and exclusion of bot-supplied names and text from logs.
+- Step first: none
+- Goes before or with: Independent of T24-6. Keep the two sets separate.
+- Rough lines that go: Two wrapper lines.
+
+## Changes kept
+
+
+## Tidying only
+- R6-T24-1 Item ID returned by the verification lookup: `verificationOf` at `src/core/x-verifications/x-verification-read.ts:31` uses Drizzle’s whole-row `select()`. The result key is unused, but excluding it requires writing a four-column projection. There is no separate selection to delete, and the key remains essential to the predicate.
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+R6-T24-1 (U1-21), R6-T24-2 (V25-6), R6-T24-3 (U2-141, already marked stays and excluded from counts).
+

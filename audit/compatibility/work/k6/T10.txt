@@ -1,0 +1,813 @@
+### R5-T10-1 Restore silently skips registered tables
+- Verdict: stays (an independent judge: Restore silently skips registered tables: Map lookups and indexed batches remain optional in TypeScript. Removing the guards at `src/features/backup/core/restore-undo.ts:16` and `src/features/backup/core/restore-undo.ts:36` requires replacement checks or changing how the registry and query list are built.)
+- Merged from: H06-7, H09-14
+- What it is, and which older thing it serves: Missing internal specifications or zero queries can look like finished cleanup.
+- Places:
+  - `src/features/backup/core/restore-registry.ts:162,174-200` (`ordered, buildRegistry`): Use required lookups for visited keys and expose ordered specs and all specs directly for internal iteration. Keep optional tableSpec for outside names.
+  - `src/features/backup/core/restore-undo.ts:15-26,29-40` (`DEPENDENTS, UNDO_TABLES, nextTable`): Flatten rebuiltInto directly and append reversed specs. Require a first query and a result per query. Keep null when all results are empty.
+  - `src/features/backup/core/restore-changes.ts:164-168` (`LIMITED_TABLES`): Read perItemMax from each spec. Still omit null limits.
+- Proof: backup-tables.ts:27 includes items. Registry construction throws for absent schema tables and visits only its own keys. Node maps each query (src/targets/node/database.ts:119-132), as does [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch). b0980376 (#646, 2026-11-20), c9f74409 (#1036, 2026-12-13), b18827cf (#1092, 2026-12-20), b3a62fcb (#1416, 2026-12-29).
+- What you tried to save it: An empty library changes the results, never the registry. Manifest names still need validation at restore-check.ts:63 and restore-sequences.ts:40-43.
+- Must keep working, and how to check it: Cancel after partial writes, verify dependent tables empty first and check an over-limit archive.
+- Step first: none
+- Goes before or with: T04-7 changes a separate undo exit.
+- Rough lines that go: 7
+
+### R5-T10-2 Two ways to select every X post
+- Class: B
+- Verdict: delete now
+- Merged from: Q1-15, S20-7
+- What it is: The second way to skip the age filter requires an all-post scope with a non-null bound.
+- Places: At `src/features/x/core/x-check-ids.ts:44` in `inScope`, delete only `|| slice === "all"`.
+- Proof: `src/features/x/core/x-check-ids.ts:22` pairs EVERY_ID with null. The scheduled read at `src/features/x/core/x-check-batch.ts:71` uses `scopeAfter` at `src/features/x/core/x-check-slice.ts:14`, which returns that pair, splits into bounded slices or reuses the saved pair. The resumed read at `src/features/x/core/x-check-step.ts:105` takes both fields from the same row. Keep the pairing constraint at `migrations/0000_library.sql:892`.
+- What you tried to save it: Manual reads at `src/features/x/core/x-check-manual.ts:34` and `src/features/x/core/x-check-manual.ts:62` use the default scope. A retry cannot independently change the bound.
+- Must keep working, and how to check it: Check the full read and both halves. The boundary ID belongs only to recent.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1 condition
+
+### R5-T10-3 Silent skips of stored images
+- Verdict: stays (an independent judge: Silent skips of stored images: The stored constraint at `migrations/0000_library.sql:480` makes the extra predicate redundant, but removing the nullable guards at `src/features/item/core/media-reads.ts:41` and `src/features/item-note/core/item-files.ts:111` requires retyping the projections.)
+- Merged from: Q1-16, S25-8
+- What it is, and which older thing it serves: Reader and Export discard impossible null projections.
+- Places:
+  - `src/features/item/core/media-reads.ts:17-34,37-44` (`sizedImageRows, sizedImagesOf`): Project non-null key and dimensions, retain dimension predicates and map every result.
+  - `src/features/item/core/media-reads.ts:47-57` (`storedFilesOfItems`): Project non-null key and size. The stored predicate already implies a key, so remove that redundant key predicate.
+  - `src/features/item-note/core/item-files.ts:38-40,110-112` (`PlannedRead, itemFilePlan`): Use readonly StoredFile[] and drop key and size skips. After T10-1 use storedFiles directly as stored.
+- Proof: migrations/0000_library.sql:480 requires key, content type and size for stored media. The only consumers run through item-detail.ts:69 and plan-source.ts:75,85-110. Use typed SQL projections. ed08444d (#632, 2026-11-20), 050f9183 (#635, 2026-11-20), d3399189 (#1175, 2026-12-25).
+- What you tried to save it: A missing object or null location remains possible. Restore writes obey the same constraint. Failed images and unknown dimensions outside the sized query remain possible.
+- Must keep working, and how to check it: Check Reader with mixed dimensions and Export with a missing object. Keep ownership checks at item-files.ts:113-115.
+- Step first: none
+- Goes before or with: T10-1 and R2-T10-2 touch the same plan.
+- Rough lines that go: 7
+
+### R5-T10-4 Null key in an Export image join
+- Verdict: stays (an independent judge: Null key in an Export image join: SQL equality excludes null, but the selected column at `src/features/backup/core/export-change-files.ts:36` remains nullable to Drizzle. The proposed map needs a replacement typed projection.)
+- Merged from: Q1-17
+- What it is, and which older thing it serves: The last-change map discards an impossible join result.
+- Places:
+  - `src/features/backup/core/export-change-files.ts:36-49` (`loggedImages`): Type the selected key as string and map every row to its key and maximum sequence.
+- Proof: The inner join at :38 requires SQL equality. A SQLite probe with two null operands returned no groups. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: Missing JSON keys also yield null. A deletion can remove a match, never create a null match.
+- Must keep working, and how to check it: Export a changed image and an unchanged image. Keep the absent-sequence handling at :52-57.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-5 Empty URL for a missing group position
+- Verdict: stays (an independent judge: Empty URL for a missing group position: The maps preserve positions, but `tsconfig.json:12` requires a checked lookup or carrying the URL instead at `src/features/item/core/pasted-item.ts:82`.)
+- Merged from: Q14-20
+- What it is, and which older thing it serves: A fabricated empty key stands in for a missing URL.
+- Places:
+  - `src/features/item/core/pasted-item.ts:54-63,80-83` (`queuedGroup`): Carry the normalized URL with each queued result or require the matching index. Remove the empty key substitute.
+- Proof: Both maps traverse group. src/core/library-hold/change.ts:60-67 maps each result in order and src/features/access/core/agent-token-budget.ts:119-121 only appends writes. 6cf88764 (#1308, 2026-12-26).
+- What you tried to save it: Duplicate links and concurrent changes can affect byUrl.get, never the number of change results.
+- Must keep working, and how to check it: Paste a mixed batch with duplicates and retain actual lookup misses.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-6 Missing batch result treated as an empty Export page
+- Verdict: stays (an independent judge: Missing batch result treated as an empty Export page: The indexed page at `src/features/backup/core/export-pages.ts:224` needs a substitute assertion or check under `tsconfig.json:12`.)
+- Merged from: Q14-22
+- What it is, and which older thing it serves: A missing slot silently ends a table.
+- Places:
+  - `src/features/backup/core/export-pages.ts:217-225` (`firstPages`): Require pages[at] instead of supplying an empty array.
+- Proof: One statement per table, one result per statement in src/targets/node/database.ts:119-132 and [D1](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch). 9ff7d4cb (#1248, 2026-12-25).
+- What you tried to save it: An empty table still has its own array. Failed statements reject the batch.
+- Must keep working, and how to check it: Prefetch across empty tables and check the next populated table.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-7 Zero totals for a missing count row
+- Verdict: stays (an independent judge: Zero totals for a missing count row: The ungrouped count returns one row, but the destructured value at `src/features/backup/core/export-pages.ts:257` needs replacement narrowing to return Unfinished.)
+- Merged from: Q14-23
+- What it is, and which older thing it serves: The Export fabricates three zeroes when its aggregate is absent.
+- Places:
+  - `src/features/backup/core/export-pages.ts:256-265` (`unfinishedItems`): Require the single row and drop the substitute object.
+- Proof: Ungrouped counts always emit one row, even on empty input, confirmed in SQLite. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: Concurrent deletion can change totals only. A failed query throws.
+- Must keep working, and how to check it: Check empty and unfinished libraries, including supplied Digests.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-8 Child name substituted for a parent column
+- Verdict: stays (an independent judge: Child name substituted for a parent column: Paired metadata still consists of independent arrays. The identifier at `src/features/backup/core/restore-rows.ts:54` needs a checked string lookup.)
+- Merged from: Q14-27
+- What it is, and which older thing it serves: The parent lookup accepts unmatched schema columns.
+- Places:
+  - `src/features/backup/core/restore-rows.ts:50-55` (`parentsPresent`): Use the required paired parent name and remove the child-name substitute.
+- Proof: restore-registry.ts:140-148 gets both arrays from the same declared foreign key. Single and composite references pair columns by position. ee2b375f (#428, 2026-11-15).
+- What you tried to save it: An archive supplies values, never reference metadata. Missing parents and nullable references are separate cases.
+- Must keep working, and how to check it: Restore an orphan and a composite reference. Keep T10-15 parent checks.
+- Step first: none
+- Goes before or with: Coordinate with T03-2.
+- Rough lines that go: 1
+
+### R5-T10-9 Empty-library query without a row
+- Verdict: stays (an independent judge: Empty-library query without a row: The optional access at `src/features/backup/core/restore-state.ts:44` only handles the type of the destructured first row. Direct access requires a new check or assertion.)
+- Merged from: Q14-36
+- What it is, and which older thing it serves: A missing expression result is treated as a populated library.
+- Places:
+  - `src/features/backup/core/restore-state.ts:41-44` (`libraryIsEmpty`): Require the row, compare empty to 1.
+- Proof: The outer FROM (select 1) has no filter. SQLite returned one row even for an empty inner query. ee2b375f (#428, 2026-11-15).
+- What you tried to save it: A concurrent insert changes the expression only. Preserve the write-time guard.
+- Must keep working, and how to check it: Try Restore on empty and occupied libraries.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-10 Unused Restore tally export
+- Class: A (removed singleton table restoration)
+- Verdict: delete now
+- Merged from: Q14-97
+- What it is: The former singleton writer imported the tally type for its `assigned` helper.
+- Places: At `src/features/backup/core/restore-lifecycle.ts:43` remove only the `export` modifier on `Tally`.
+- Proof: 87d93607 introduced the import in `restore-singletons.ts`. 71e9f1fc deleted that module. The remaining Restore uses are local to `src/features/backup/core/restore-lifecycle.ts:45` (RunProgress), `src/features/backup/core/restore-lifecycle.ts:47` (RunTallies) and `src/features/backup/core/restore-lifecycle.ts:212` (tallied).
+- What you tried to save it: The import at `src/features/x/core/x-api-read.ts:12` names the independent interface at `src/features/x/core/x-api-send.ts:22`.
+- Must keep working, and how to check it: Typecheck with RunProgress still exported and both tally names available locally.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1 modifier
+
+### R5-T10-11 Table coordinates in the finish checkpoint
+- Verdict: stays (an independent judge: Table coordinates in the finish checkpoint: Finish ignores the coordinates, but the phase still needs a serialized fence at `src/features/backup/core/restore-unit.ts:77`. Replacing START_CURSOR at `src/core/contract/restore-contract.ts:203` requires a new empty representation and a changed phase type. The table cursor itself stays in use at `src/core/contract/restore-contract.ts:199`.)
+- Merged from: Q2-13, S10-7
+- What it is, and which older thing it serves: Finish serializes the starting table position without reading any coordinate.
+- Places:
+  - `src/core/contract/restore-contract.ts:197-212` (`PHASE_STARTS`): Set finish to {} and admit Readonly<Record<string, never>> in the value type. Keep entering at :214-218.
+- Proof: restore-highlights.ts:84 enters finish. Only restore-records.ts:152 parses that table cursor. restore-finish.ts:25-44 closes the run. b0980376 (#646, 2026-11-20).
+- What you tried to save it: restore-unit.ts:53,77,145 compares the stored string and phase with the loaded row. A previously saved string still compares with itself. No rewrite or drain needed.
+- Must keep working, and how to check it: Keep late-worker fencing. restore-run passed with the empty object.
+- Step first: none
+- Goes before or with: T10-6 independently removes line from the tables cursor.
+- Rough lines that go: 4 serialized fields
+
+### R5-T10-12 Reset cooldown time on usable codes
+- Class: B
+- Verdict: delete now
+- Merged from: Q4-12
+- What it is: The browser needs the next issuance time only when no usable code remains during cooldown.
+- Places:
+  - `src/core/contract/access-wire.ts:57` — remove nextAt from the numeric issuedAt arm of ResetCodeWrittenResponseSchema only.
+  - `src/features/access/core/log-recovery.ts:26` and `src/features/access/core/log-recovery.ts:110` — drop nextAt from the written LogCodeRequest and its construction. Keep the recent result at `src/features/access/core/log-recovery.ts:98`.
+  - `src/features/access/http/access-routes.ts:157` — remove the common destructure in registerResetCodeRoute. Drop nextAt at `src/features/access/http/access-routes.ts:161` and `src/features/access/http/access-routes.ts:169`. Use request.nextAt at `src/features/access/http/access-routes.ts:168`.
+  - `src/features/access/http/access-contract.ts:126` — describe nextAt only for null issuedAt in writeResetCodeRoute.
+- Proof: `web/src/access/use-log-reset.ts:21` reads nextAt only for spent codes. Written and recent codes use useWithinMs. The served agent document at `src/http/app.ts:41` filters paths to /api/v1/ at `src/http/served-document.ts:84`, excluding the reset route at `src/features/access/http/access-contract.ts:122`.
+- What you tried to save it: A second tab can request a code after the first spends it. Keep cooldown enforcement and the spent message at `web/src/base/reset-messages.ts:30`.
+- Must keep working, and how to check it: Check written, recent unspent and spent responses and the displayed deadlines.
+- Step first: Ship browser and server together and reload open reset tabs. The existing parser at `web/src/data/access-api.ts:117` requires the field.
+- Goes before or with: the browser schema change
+- Rough lines that go: 5 field occurrences plus the common destructure
+
+### R5-T10-13 AI Save accepts obsolete HTTP Provider refusals
+- Class: A (HTTP Provider URL checks and key sealing removed in 6a584e54)
+- Verdict: delete now
+- Merged from: Q4-17
+- What it is: Save still accepts the old HTTP Provider's refused and secret-missing reasons. Its shared schema also admits ten other reasons outside today's Save result.
+- Places:
+  - `src/core/contract/ai-settings-contract.ts:118` — in AiSaveResponseSchema extend AiRefusedSchema with reason restricted to model-not-found, invalid-effort and not-configured. Keep the shared reasons at `src/core/contract/ai-contract.ts:31` and Verify at `src/core/contract/ai-settings-contract.ts:136`.
+  - `src/features/ai/http/ai-routes.ts:110` — parse the refused result through AiSaveResponseSchema before returning 200 because CliRefusal at `src/features/ai/core/ai-settings.ts:47` still uses the broader AiRefused type.
+- Proof: Before 6a584e54, ai-next-settings.ts returned secret-missing for unavailable sealing and refused for a disallowed URL. Today `src/features/ai/core/ai-settings.ts:62` checks selection and sign-in only. CliSelection at `src/core/contract/ai-contract.ts:98` limits the reasons even for alternate runners. The actual selection failures at `src/targets/node/slotted-cli.ts:119` retain status and effort levels.
+- What you tried to save it: Grok Bot can still produce secret-missing at setup. `src/features/ai/core/bot-provider.ts:39` returns bot-first, mapped to a 400 code at `src/features/ai/http/ai-routes.ts:116`. Keep that response and live Verify failures.
+- Must keep working, and how to check it: Check all three CLI refusals, Bot setup failure and Verify timeout. The browser parses Save at `web/src/data/ai-api.ts:46`.
+- Step first: none
+- Goes before or with: R2-T10-3 and R1-T25-2
+- Rough lines that go: 12 alternatives from Save only, no shared enum members
+
+
+
+None.
+
+### R5-T10-14 Unreadable page reply carries discarded text
+- Class: B
+- Verdict: delete now
+- Merged from: S02-5
+- What it is, and which older thing it serves: The Node worker sends an unused error message for unreadable pages.
+- Places: In `src/targets/node/page-reader.ts:24-26` split failed Reply by literal unreadable, keeping message only for false. In `src/targets/node/page-reader-worker.ts:22-25` have reply send just ok: false and unreadable: true for PageUnreadable. Compute the existing message only for other failures.
+- Proof: PageThreads.ask at `src/targets/node/page-reader.ts:99-101` throws a new PageUnreadable before reading message. No other listener consumes that field.
+- What you tried to save it: Worker exits and errors have separate listeners at `src/targets/node/page-reader.ts:119-124`. Non-Error throws still need the fallback text.
+- Must keep working, and how to check it: Exercise unreadable HTML and generic worker failures. Check error class and message.
+- Step first: none
+- Goes before or with: Change both ends together.
+- Rough lines that go: 1 wire field on one variant
+
+### R5-T10-15 Truncated R2 page treated as the end
+- Verdict: stays (an independent judge: Truncated R2 page treated as the end: `src/targets/worker/file-store.ts:10-14,62` makes cursor optional even on truncated pages. Removing the null default requires remodeling the binding type or adding a malformed-response check.)
+- Merged from: S02-8
+- What it is, and which older thing it serves: A missing continuation token silently stops pagination.
+- Places:
+  - `src/targets/worker/file-store.ts:10-14,62` (`BucketListing, list`): Require a cursor for truncated true. Return null only for false. Reject malformed truncated responses if checked at runtime.
+- Proof: cloudflare.config.ts:35 binds FILES to R2. [R2 pagination](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#r2objects) uses the cursor for every truncated page. No other listing producer for this adapter. 04829156 (#70, 2026-11-07).
+- What you tried to save it: A short or fully filtered page can have a continuation. A missing token cannot safely mean success. The container uses its own implementation.
+- Must keep working, and how to check it: List multiple pages including one filtered to zero keys and an empty final page.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1 fallback
+
+### R5-T10-16 Supplied pages in the plug-in fixture
+- Class: A (supplied-page test cases removed in 28bc8046)
+- Verdict: delete now
+- Merged from: S04-8
+- What it is, and which older thing it serves: Private plug-in test helpers still accept the page formerly passed by a deleted case.
+- Places: `test/fetcher-plugins.test.ts:12,15-17,31-35` remove the Json import, Supplied interface, both supplied parameters, forwarding argument and spread in paste and pasted. Send just the url property.
+- Proof: 28bc8046 removed the call with page: PAGE. Every surviving pasted call at `test/fetcher-plugins.test.ts:43,59,67` passes just the URL. Only pasted calls paste.
+- What you tried to save it: Production supplied-page support is independent of these local helpers.
+- Must keep working, and how to check it: Run both cases at `test/fetcher-plugins.test.ts:42-77` for searchable text and preservation of the body, Highlight and Note after failed refresh.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 6
+
+### R5-T10-17 Defaults for multipart split positions
+- Verdict: stays (an independent judge: Defaults for multipart split positions: `test/bot-script-tasks.test.ts:154-158` sorts exactly two numbers. The defaults satisfy unchecked indexing and the proposed min/max rewrite only changes how the fixture orders them.)
+- Merged from: S07-16
+- What it is, and which older thing it serves: Two array defaults cannot execute.
+- Places:
+  - `test/bot-script-tasks.test.ts:154-158` (`first, second`): Use Math.min and Math.max of escape and multibyte to avoid unchecked array indexing. Keep the assertion.
+- Proof: Two indexOf results plus one are always numbers. Sorting preserves both entries. 8994525d (#345, 2026-11-13).
+- What you tried to save it: A missing match yields zero before destructuring. The positivity and ordering assertions still reject missing or coincident positions.
+- Must keep working, and how to check it: Typechecked. 65,536 position pairs including zero and ties matched in Node. The full file could not start its loopback server (listen EPERM). Retain byte equality and task completion at :166-169.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2 defaults
+
+### R5-T10-18 Unused and impossible X check response fields
+- Verdict: stays (an independent judge: Unused and impossible X check response fields: Every property at `src/core/contract/x-api-contract.ts:119-134` has a current use at `web/src/settings/x-check-line.ts:21-74` or `web/src/base/setting-exceptions.ts:33-39`. Pruning combinations requires new per-trigger schemas and serializers, replacing nullable checks and narrowing current running and failed count assertions at `test/x-daily-check.test.ts:49-52,60-63,71,81-82`. No whole field or state disappears.)
+- Merged from: S19-3, S19-4
+- What it is, and which older thing it serves: One common object sends placeholders and permits incomplete terminal results.
+- Places:
+  - `src/core/contract/x-api-contract.ts:96,119-134` (`X_CHECK_STATES, XCheckRunViewSchema, XCheckRunView, XCheckViewSchema`): Replace the common shape with state unions per trigger. Remove the now unused state list. Keep the combined view type for shared readers.
+  - `src/features/x/core/x-check-view.ts:10-33,45-46` (`NEVER, runViewOf, checkView`): Emit only state for never. Add slice only for non-never scheduled runs. Running manual adds ids and looked. Done adds endedAt, ids, removed and refreshed. Failed adds endedAt and reason. Require terminal values.
+  - `web/src/settings/x-check-line.ts:21-24,27-55,59-74` (`progressText, endedLine, checkLine`): Narrow by state first, read slice only if present, progress only for manual, remove both terminal null fallbacks.
+  - `web/src/base/setting-exceptions.ts:33-39` (`xException`): Narrow scheduled to failed before reading reason.
+  - `test/x-daily-check.test.ts:49-52,60,63,71,81-82` (`checkedAfter`): Compare state alone for running, state and removed for done, state and reason for failed. Retain the post text and upload assertions.
+- Proof: Searches for XCheckRunView, manual, scheduled and looked found only those display needs. XCheckPanel.tsx:20-22,42,115-116 and use-x-settings.ts:65 still use state. x-check-state.ts:84-105,232-244 and migrations/0000_library.sql:896-897 require end time and failure reason exactly in the relevant states. 337c131f (#963, 2026-12-06), c3acc90f (#1121, 2026-12-22), 5218ebc4 (#1140, 2026-12-24).
+- What you tried to save it: Claimed maps to running. Failed scheduled checks still need the reason for token and credit warnings and slice for the retry text. Keep persisted counters and x-check-end.ts:30-39 logging. The CHECKs already exclude missing terminal data.
+- Must keep working, and how to check it: Exercise both triggers in each state, including failure alerts and polling. Require malformed terminal responses to fail parsing.
+- Step first: none
+- Goes before or with: Update the API and web together, then reload Settings tabs. Earlier parsers require all fields.
+- Rough lines that go: Up to 7 fields per run, net source may grow
+
+### R5-T10-19 Positive X reservation with no day
+- Verdict: stays (an independent judge: Positive X reservation with no day: `migrations/0000_library.sql:901` guarantees the day for positive amounts, but `src/features/x/core/x-check-charge.ts:33-40` still needs to narrow the nullable day before checkReleased. The proposal replaces one guard with another.)
+- Merged from: S20-10
+- What it is, and which older thing it serves: A second early return silently avoids settlement.
+- Places:
+  - `src/features/x/core/x-check-charge.ts:36-40` (`settledReservation`): Return only for zero. Require a day before releasing the difference.
+- Proof: migrations/0000_library.sql:901 forbids a positive amount without a day. x-check-state.ts:155-156 writes the pair. x-check-end.ts:53 passes the ended row. 337c131f (#963, 2026-12-06).
+- What you tried to save it: Both claims start with zero and null. Loss of balance information or token affects the charge calculation, never the day.
+- Must keep working, and how to check it: Keep the zero exit and check refunds with test/x-check-charge.test.ts.
+- Step first: none
+- Goes before or with: R1-T25-1 keeps both stored columns.
+- Rough lines that go: 1 condition
+
+### R5-T10-20 Session fixture accepts an empty error
+- Class: A (successful writes including 204 removed from the fixture's callers in 28bc8046)
+- Verdict: delete now
+- Merged from: S20-14
+- What it is, and which older thing it serves: The helper accepts an empty body or missing code for the former success cases.
+- Places: `test/session-fixtures.ts:13,30` require a string code in CodeSchema and pass answer.body directly to JSON.parse in sentFromLibrary.
+- Proof: 28bc8046 removed the successful DELETE assertion. The only remaining call at `test/restore-run.test.ts:141-147` expects LIBRARY_CHANGED, defined at `test/session-fixtures.ts:11` with status 412 and a specific code.
+- What you tried to save it: An empty or codeless reply already fails that comparison. Parsing will reject it sooner.
+- Must keep working, and how to check it: Run the stale-library DELETE at `test/restore-run.test.ts:139-147` and retain the whole equality check.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2 alternatives
+
+### R5-T10-21 Invalid effort in the stored Digest failure lookup
+- Class: A (execution-time effort refusal from removed HTTP Providers, 6a584e54)
+- Verdict: delete after a step
+- Merged from: S21-12
+- What it is, and which older thing it serves: Generated SQL still recognizes a failed task from a Provider that could refuse effort during execution.
+- Places: `src/core/contract/digest-failure.ts:58-60` exclude invalid-effort only when building DIGEST_FAILURE_OF_REFUSAL. Keep digestFailureOf at `src/core/contract/digest-failure.ts:44-46`. This drops one generated WHEN from failureOfLastTask at `src/core/digest-state/digest-marker.ts:42-47` without changing the generator.
+- Proof: 6a584e54 removed the HTTP refusesEffort handler and moved invalid-effort out of AiExecutionRefusalSchema in `src/core/contract/ai-contract.ts:18-38`. The selection refusal at `src/targets/node/slotted-cli.ts:121` returns with taskId null before startTask at `src/features/ai/core/ai-tasks.ts:118-126`. Bot sends cannot produce it either, per REFUSAL_OF_RESULT at `src/features/ai/core/bot-task-send.ts:23-45`.
+- What you tried to save it: Direct refusal still reaches digestFailureOf through `src/features/digest/core/digest-kind.ts:75`. A historical last task can still determine the marker when attempts run out at `src/core/digest-state/digest-marker.ts:50-66`.
+- Must keep working, and how to check it: Check model-unusable for direct invalid-effort and stored model-not-found.
+- Step first: On every Instance run `SELECT t.id,t.job_id,j.kind,j.state FROM ai_tasks t LEFT JOIN jobs j ON j.id=t.job_id WHERE t.refusal='invalid-effort'`. Let matching queued or running Digest jobs finish with the mapping present. Recheck before switching. Closed or detached history needs no rewrite. Otherwise final exhaustion can record gave-up.
+- Goes before or with: Complete the check before replacing the server.
+- Rough lines that go: 1 generated SQL arm
+
+### R5-T10-22 Bookmark conflict from an absent write guard
+- Verdict: stays (an independent judge: Bookmark conflict from an absent write guard: The unconditional branch at `src/core/library-hold/restore-hold.ts:53-62` has no write guard, but unlessRefused at `src/core/kernel/guards.ts:97-98` gives it a nullable type. Removing the check at `src/features/paste/core/bookmark-window.ts:53` needs another assertion or API change. Zero rows still mean stale.)
+- Merged from: S22-3
+- What it is, and which older thing it serves: An unconditional guarded batch treats null as a racing bookmark save.
+- Places:
+  - `src/features/paste/core/bookmark-window.ts:47-53` (`saveBookmarkWindow`): After isClosed require the batch result and use result[0].length alone for saved versus stale. Keep the conditional batch API nullable.
+- Proof: src/core/library-hold/restore-hold.ts:40-41,48-76 inserts only the Restore guard here. src/core/kernel/guards.ts:97-98 returns null only for write refusal. b18827cf (#1092, 2026-12-20).
+- What you tried to save it: The change triggers at migrations/0000_library.sql:982-992 only log keys. A real concurrent update or insert returns zero rows at bookmark-window.ts:27-39. Restore refusal becomes Closed.
+- Must keep working, and how to check it: Race two saves and expect one stale result. Verify a Restore blocks both.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1 condition
+
+### R5-T10-23 Export fixture returns an unread counter
+- Class: A (disturbance-count assertions removed in 28bc8046)
+- Verdict: delete now
+- Merged from: S23-5
+- What it is, and which older thing it serves: exportChanging exposes changes for the former exported.changes assertions.
+- Places: `test/export-change-run.ts:62` remove only changes from the returned object.
+- Proof: 28bc8046 deleted the assertions. Callers at `test/export-changes.test.ts:65,120,140,150`, `test/exported-tables.test.ts:93`, `test/export-refused-records.test.ts:98` and `test/highlight-note.test.ts:240` never use the field. readyEntries at `test/export-change-run.ts:68-73` infers the type and reads only id and status.
+- What you tried to save it: Keep the local changes counter at `test/export-change-run.ts:34,43,48` to limit disturbances and tails for `test/export-changes.test.ts:128`.
+- Must keep working, and how to check it: Run the Export change cases including the repeated tail assertion and typecheck the callers.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1 field
+
+### R5-T10-24 Unused activation outage and delay controls
+- Class: A (activation retry and outage tests removed in 28bc8046, leftover current forwarding removed in b3a62fcb)
+- Verdict: delete now
+- Merged from: S24-8
+- What it is, and which older thing it serves: The fixture still simulates a session outage, accepts a delay gate, counts sends and checks, and returns the previous key.
+- Places: `test/activation-fixture.ts:72` return only instance and fresh from owner. At `test/activation-fixture.ts:75-81,97-111,121-127` retain only lose in Answers and quiet. In browserOf drop the outage branch and sent increment, and use await Promise.resolve() for the asynchronous turn before throwing on a lost activation answer.
+- Proof: 28bc8046 removed the controls' users and b3a62fcb removed forwarding of current. The sole importer at `test/owner-key-lost-answer.test.ts:7,17-22,45-49` uses quiet(0) or quiet(1) and takes only instance and fresh.
+- What you tried to save it: Keep current locally for key issuance at `test/activation-fixture.ts:65-66`. Throw before copying the cookie at `test/activation-fixture.ts:113`.
+- Must keep working, and how to check it: Run both cases at `test/owner-key-lost-answer.test.ts:16-38,62-74` for confirmation and recovery after a 401 with a stale cookie.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 17
+
+### R5-T10-25 Unused timer cancellation option
+- Class: A (window cancellation overrides removed in 0bc2eac0 and e0f70e5e)
+- Verdict: delete now
+- Merged from: S24-10
+- What it is, and which older thing it serves: The private test window type still lists a former override.
+- Places: `test/react-page.ts:64` remove only clearTimeout from Given.
+- Proof: The last two giveWindow cancellation calls disappeared in those commits. The remaining calls install history at `test/pasting-tab.ts:79` and `test/library-list.test.ts:71`, or setTimeout at `test/opening-reads.test.ts:60`.
+- What you tried to save it: Direct timer overrides elsewhere do not pass through giveWindow at `test/react-page.ts:66-68`.
+- Must keep working, and how to check it: Typecheck all test callers. Runtime cancellation stays intact.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1 type alternative
+
+### R5-T10-26 Reusing a failed Export planner
+- Class: B
+- Verdict: delete now
+- Merged from: S25-7
+- What it is, and which older thing it serves: The catch clears a failed group for another request on the same planner after rejection. Only a test makes that request.
+- Places: `src/features/item-note/core/plan-source.ts:173-181` keep the awaited lookup in itemPlanner and remove the catch, identity comparison and reset. In `test/item-planner.test.ts:3,57-65` remove vi and the failed-group reuse scenario. Keep both earlier tests.
+- Proof: In `src/features/backup/core/export-items.ts:141,161-166,176-182,237,280-290` and `src/features/backup/core/export-change-files.ts:78-84,113-121` rejection exits the sequential traversal before it can request another Item. readAgainOnce at `src/core/kernel/read-again.ts:1-7` retries only a returned miss. Each new traversal gets a fresh planner at `src/features/item-note/core/plan-source.ts:192-200`.
+- What you tried to save it: 6476627b intentionally cleared failures. The test added in c22a4f2d uniquely checks recovery on the same planner, which neither Export path performs. Concurrent requests in `test/noted-library.ts:145-159` start together before rejection. Repeat IDs still bypass the cache at `src/features/item-note/core/plan-source.ts:167`.
+- Must keep working, and how to check it: Confirm a rejected batch still rejects the traversal. Run `test/item-planner.test.ts:35-55` for rereads and mixed groups and the Export change cases. No same-planner recovery guarantee remains.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 14
+
+
+
+None.
+
+### R5-T10-101 Second check for missing post text
+- Verdict: stays (an independent judge: Second check for missing post text: The null guard at `src/features/item-note/core/item-files.ts:121` narrows text for the required string at line 51. Removing it requires restructuring the earlier refusal at lines 106-107 to carry the narrowed value.)
+- Merged from: S25-10
+- What it is, and which older thing it serves: The successful plan rechecks the failure that already ended planning.
+- Places:
+  - `src/features/item-note/core/item-files.ts:106-107` (`itemFilePlan`): Build the external text object inside the non-null key branch after the existing refusal.
+  - `src/features/item-note/core/item-files.ts:121` (`postText`): Use that object or null for a null key. Drop the second text test.
+- Proof: A non-null key with null text already returns missing. Both values are local constants. Line history includes 7091034e (#1048, 2026-12-14).
+- What you tried to save it: Inline text can have no key. Foreign keys must still fail before planning.
+- Must keep working, and how to check it: Exercise inline, missing, foreign and owned files.
+- Step first: none
+- Goes before or with: T10-1 changes the key variable here. Apply both edits together if selected.
+- Rough lines that go: 1
+
+### R5-T10-102 Empty state without a destination
+- Class: A (removed Topic page)
+- Verdict: delete now
+- Merged from: S29-4
+- What it is: The empty Topic items section could render without a link.
+- Places: At `web/src/kit/EmptyState.tsx:9-10` require `link: Place` in EmptyState and remove its default. At `web/src/kit/EmptyState.tsx:16` render PlaceLink unconditionally.
+- Proof: ccddf067 removed the linkless TopicItemsSection call. The only remaining calls supply library at `web/src/highlights/HighlightsBody.tsx:23-28` and ai-settings at `web/src/library/ListBody.tsx:49`.
+- What you tried to save it: The demo changes the paragraph only. The Library still omits the heading.
+- Must keep working, and how to check it: Typecheck and check both destinations, the optional heading and the demo message.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2
+
+### R5-T10-103 Extra countdown suppression on blocked keys
+- Verdict: stays (an independent judge: Extra countdown suppression on blocked keys: A blocked setup without expiry can reach the null arm at `web/src/kit/OwnerKeyReveal.tsx:70` via `web/src/access/SetupScreen.tsx:64-71`. Rendering CountdownLine with null gives the same output at `web/src/kit/Countdown.tsx:13`. These are equivalent renderings.)
+- Merged from: S29-13
+- What it is, and which older thing it serves: A second branch hides a countdown that cannot display while blocked.
+- Places:
+  - `web/src/kit/OwnerKeyReveal.tsx:70` (`OwnerKeyReveal`): Always pass countdown to CountdownLine.
+- Proof: web/src/kit/use-activation.ts:90 blocks only changed and expired. With a deadline both set ending in web/src/kit/use-key-activation.ts:23-26,47 and leave through OwnerKeyReveal.tsx:53-56. Line history includes f9abb515 (#997, 2026-12-10).
+- What you tried to save it: Without a deadline use-countdown.ts:72 gives null and Countdown.tsx:13 renders nothing. The submit block remains live.
+- Must keep working, and how to check it: Check expiry, restart, waiting and blocked submission without a timer.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-104 Omitting the radio group description
+- Class: A (removed Obsidian form)
+- Verdict: delete now
+- Merged from: S29-17
+- What it is: Choices accepts the former Obsidian call without a describedBy property.
+- Places: At `web/src/kit/SettingParts.tsx:41` remove only the question mark from Choices' `describedBy?: string | undefined`.
+- Proof: 11b9f845 removed ObsidianForm, the last caller omitting the property. All calls pass it at `web/src/look/LookChoices.tsx:44`, `web/src/settings/SavedToggle.tsx:42` and `web/src/settings/XReaderChoice.tsx:53`.
+- What you tried to save it: `web/src/look/look-row.ts:58` returns undefined when no notes exist. Keep that value and the conditional DOM attribute.
+- Must keep working, and how to check it: Typecheck and check groups with and without notes.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-105 Native identifiers on token scope checkboxes
+- Verdict: stays (an independent judge: Native identifiers on token scope checkboxes: Current checked controls contribute named values to native form data at `web/src/settings/ScopePicker.tsx:36-37` and `web/src/kit/CheckOption.tsx:57-59`. React sends state separately at `web/src/settings/use-token-create.ts:66-68`. Dropping native metadata has no demonstrated compatibility basis or proven dead path. Browser restoration was not tested.)
+- Merged from: S29-20
+- What it is, and which older thing it serves: The controlled inputs also carry native form names and values.
+- Places:
+  - `web/src/kit/CheckOption.tsx:31-32,40-41,57-59` (`CheckOption`): Retain name and value pending a browser comparison.
+  - `web/src/settings/ScopePicker.tsx:25-37` (`ScopeOption`): Keep the token-scope name and individual values for now.
+- Proof: The exact input name token-scope appears only here. web/src/settings/use-token-create.ts:13-23,43-68 sends selected state. TokenForm.tsx:48-52 uses web/src/base/use-form.ts:145-151 to prevent native submission. The attributes date to 935ac07e (#311, 2026-11-12). Line history includes 5edeb461 (#998, 2026-12-10).
+- What you tried to save it: No FormData reader or selector uses this pair. The browser also receives these attributes on the actual inputs, outside React's submit handler.
+- Must keep working, and how to check it: Compare checked scopes with the values sent after reload and Back in Chrome and Firefox, including a nondefault selection.
+- Step first: none
+- Goes before or with: none
+- Missing fact: Whether removing either attribute changes restoration or leaves the DOM out of sync with selected state. Compare the two builds in isolated browser profiles with a stubbed token endpoint. No browser run here.
+- Rough lines that go: 0
+
+### R5-T10-106 Library tools test emptiness twice
+- Class: A (former ListColumn mounted ListTools even for an empty Library)
+- Verdict: delete now
+- Merged from: S30-1
+- What it is: The toolbar still excludes an empty view that its parent now handles.
+- Places: At `web/src/library/ListTools.tsx:48` drop `!view.empty &&` from shown.
+- Proof: Before 5218ebc4, ListColumn passed empty into ListTools and Tools hid itself. That commit moved the choice above LibraryContents. Today `web/src/library/LibraryPage.tsx:57` excludes empty views. `web/src/library/LibraryContents.tsx:72` and `web/src/library/LibraryFilters.tsx:34` forward the same view to ListTools.
+- What you tried to save it: A new response triggers another render. A failed list with a known zero total has empty false at `web/src/library/use-library-view.ts:87`, so retain unread at `web/src/library/ListTools.tsx:47`.
+- Must keep working, and how to check it: Check an empty Library, a search with no results and a failed read with zero total.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-107 Singular file count for a finished Export
+- Class: B
+- Verdict: delete after a step
+- Merged from: S34-4
+- What it is: The ready detail has a singular template for a one-file archive.
+- Places: At `web/src/settings/export-text.ts:50` keep only the plural READY_DETAIL template. At `web/src/settings/export-text.ts:115-117` use filled with groupedNumber(entries) and byteLabel(bytes), preserving the formatting in `web/src/base/plural.ts:10`. Keep both PROGRESS forms and the running formatter at `web/src/settings/export-text.ts:48,103-113`.
+- Proof: STREAMS includes topics and tags at `src/features/backup/core/export-records.ts:17,42-46`. Each stream finishes before changes at `src/features/backup/core/export-slice.ts:116-117,238-244`. Even empty tables get files at `src/features/backup/core/export-record-files.ts:63-76`. The manifest adds another entry. `src/features/backup/core/export-zip.ts:27-32` accumulates entries across slices and `src/features/backup/core/export-checkpoint.ts:48-52` persists the count shown through `src/features/backup/core/export-run.ts:38-45` and `web/src/settings/ExportForm.tsx:40-43`. This minimum already held when 42d1a11d added the wording.
+- What you tried to save it: `test/export-run-states.test.ts:27` supplies synthetic progress to test state transitions. It never renders the label. The status schema accepts one at `src/core/contract/export-contract.ts:163`, so check stored runs first.
+- Must keep working, and how to check it: Export empty and populated libraries. Check running and ready text including grouped counts.
+- Step first: Let open owner Exports finish on each Instance. Check `SELECT id FROM exports WHERE copy_url IS NULL AND state='ready' AND entries=1` per `src/core/export-runs/export-state.ts:14`. Preserve and verify any such download before replacement, since opening another Export retires the previous one at `src/core/export-runs/export-state.ts:64`. Keep the label until those runs are safely archived and no longer shown.
+- Goes before or with: Keep the singular if R2-T26-1 allows manifest-only archives. Reordering under R3-T10-1 alone is harmless.
+- Rough lines that go: 2
+
+### R5-T10-108 Sequence with no first Change
+- Verdict: stays (an independent judge: Sequence with no first Change: `src/core/library-hold/change.ts:70-76` destructures Object.values, which can be empty in its declared type. Even requiring a named key leaves checked indexing at `tsconfig.json:12`. Removing the defaults needs a new check or a different representation.)
+- Merged from: S36-11
+- What it is, and which older thing it serves: Empty arrays stand in for the first step of an empty sequence.
+- Places:
+  - `src/core/library-hold/change.ts:70-76` (`sequence`): Require at least one named step and use its before and writes directly. Preserve the order of subsequent statements.
+- Proof: The ten sequence calls under src/features pass named objects in digest/core/digest-writes.ts:27, paste/core/item-save.ts:105, paste/core/item-queue.ts:57, backup/core/restore-finish.ts:33, item/core/supplied-publish.ts:113, item/core/pasted-item.ts:45,130 and x/core/x-part-withdraw.ts:52 and x-redigest.ts:16, or queuedSteps at pasted-item.ts:59,109-117 with created and queued. Line history includes e1a328a8 (#1218, 2026-12-25).
+- What you tried to save it: Zero writes still leave a Change with both arrays (src/core/library-hold/change.ts:11-15,25-30). Dynamic collections use eachOf.
+- Must keep working, and how to check it: Typecheck callers and verify guards precede writes in a queued paste and Restore finish.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2
+
+### R5-T10-109 Manifest pause and early record flush
+- Class: A (former Export finalizer shared a slice with replacement records and task pages)
+- Verdict: delete now
+- Merged from: S38-17
+- What it is: Finalization still flushes pending records and handles a manifest that might exceed the remaining byte budget.
+- Places: In quiet at `src/features/backup/core/export-changes.ts:46-54` drop settled, pass the incoming changes into the manifest tally, append the manifest and return only the successful result. Keep the final records flush in changesOfSlice at `src/features/backup/core/export-changes.ts:121`. At `src/features/backup/core/export-change-slice.ts:39,148` expose take as a void manifest append. Keep the internal boolean budget check for file at `src/features/backup/core/export-change-slice.ts:120-127,147`.
+- Proof: b18827cf replaced manifestWritten, which flushed replacement records and could pause after task pages. Its successor advanced requires untouched at `src/features/backup/core/export-changes.ts:72-79`. Both bytes and calls must be zero at `src/features/backup/core/export-change-slice.ts:131`. Every pending line costs a call first at `src/features/backup/core/export-change-records.ts:20-31`. Only calls increase before quiet, and take always accepts the first file with zero bytes used.
+- What you tried to save it: The floor can advance from, so use the changes supplied to quiet. Ordinary file writes can still pause.
+- Must keep working, and how to check it: Check a multi-pass Export, an oversized first file and manifest counts after resuming.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 4
+
+
+None.
+
+### R5-T10-110 Unknown table after validated Restore lookup
+- Verdict: stays (an independent judge: Unknown table after validated Restore lookup: `src/features/backup/core/restore-registry.ts:198-199` returns a possibly undefined spec. The checks at `src/features/backup/core/restore-changes.ts:45-48` and `src/features/backup/core/restore-check-scan.ts:42-47` need replacement narrowing or a throwing lookup like `src/features/backup/core/restore-rows.ts:158-164`. Keep hostile-input validation and the null stream case.)
+- Merged from: S39-9
+- What it is, and which older thing it serves: Two lookups treat a previously resolved table as unknown.
+- Places:
+  - `src/features/backup/core/restore-changes.ts:45-48` (`deletedKey`): Use a required spec and keep key arity and cell checks.
+  - `src/features/backup/core/restore-check-scan.ts:42-47` (`scannedOf`): Return undefined for null stream only. Use a required lookup otherwise.
+- Proof: src/features/backup/core/restore-check-unit.ts:78 supplies checkedTables. restore-check.ts:71,97,128,151-159 rejects unknown tables. restore-record-entries.ts:35-65 indexes RESTORE_ORDER. restore-registry.ts:174-198 and library-changes.ts:55-65 use the same BACKUP_TABLES keys. rowKeyColumns throws for unknown names. Line history includes b18827cf (#1092, 2026-12-20), 2cb3b796 (#1041, 2026-12-13).
+- What you tried to save it: Even the second read goes through knownTable at restore-records.ts:156. Keep a throwing lookup like restore-rows.ts:158-164, avoiding an import cycle. A malformed deletion key on a known table can still fail.
+- Must keep working, and how to check it: Refuse hostile unknown tables, bad cell types and wrong key lengths. Skip non-record entries.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2
+
+### R5-T10-111 Missing Export page or source row
+- Verdict: stays (an independent judge: Missing Export page or source row: Checked indexing at `src/features/backup/core/export-pages.ts:217-224` and `src/features/backup/core/export-record-files.ts:36-45` requires replacement checks, a nonempty batch construction or a rewritten traversal.)
+- Merged from: S39-12, U3-15, S39-15
+- What it is, and which older thing it serves: Read-ahead accepts no requests or missing results, and refusal checking invents a row for an encoded line.
+- Places:
+  - `src/features/backup/core/export-pages.ts:211-224` (`firstPages`): Require a nonempty query batch. Drop the empty map return and fail on an absent result slot instead of inventing an empty page.
+  - `src/features/backup/core/export-record-files.ts:36-45` (`takenFrom`): Encode and check each row together, removing the empty object substitute.
+- Proof: src/features/backup/core/export-slice.ts:74-87,146-161 calls firstPages only for positions before ITEM_FILES, with up to 12 tables. Each contributes one ordered query. At :105 takenFrom gets the dense rows from export-pages.ts:188-198 and maps them synchronously one for one. Line history includes 9ff7d4cb (#1248, 2026-12-25), 581dbaf8 (#1317, 2026-12-26), 72ac10db (#1428, 2026-12-29).
+- What you tried to save it: An empty table produces an array in its own slot. A failed batch must not finish a table. Parallel changes cannot alter the materialized rows between maps.
+- Must keep working, and how to check it: Check an empty table beside a populated one, a short last batch and refusal counts for oversized rows.
+- Step first: none
+- Goes before or with: Keep the refusal reporting in R4-T10-3. Coordinate the first cursor with T10-2.
+- Rough lines that go: 3
+
+### R5-T10-112 Negative offset in a Highlight assertion
+- Verdict: stays (an independent judge: Negative offset in a Highlight assertion: `test/x-passage-marks.test.ts:131` needs a replacement assertion to narrow the nullable converter result. This strengthens the test.)
+- Merged from: S46-7
+- What it is, and which older thing it serves: The test substitutes a negative index when a valid offset cannot be converted.
+- Places:
+  - `test/x-passage-marks.test.ts:130-131` (`kept loop`): Assert the unit index is non-null and pass it directly to startsWith. Remove the -1 substitute.
+- Proof: placeOf at :24-31 asserts a hit and counts a prefix of after. The equality at :125-128 proves every non-null start has that form. src/core/contract/code-points.ts:15-25 returns null only past the end. Line history includes 190f4993 (#1321, 2026-12-27).
+- What you tried to save it: A surrogate pair changes the unit count but cannot make a prefix longer than the projection. A broken converter should fail explicitly since startsWith clamps -1 to zero.
+- Must keep working, and how to check it: Keep the full position and substring assertions with repeated passages and non-BMP text.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-113 Clearing an unused batch cache
+- Class: B
+- Verdict: delete now
+- Merged from: S51-6
+- What it is, and which older thing it serves: Constructor discovery clears an empty map. No older consumer identified.
+- Places: `tools/checks/writes/source-writes.ts:1021` (`findDoors`) remove only `this.batches.clear()`.
+- Proof: `tools/checks/writes/source-writes.ts:184-205` initializes the private map and runs discovery before callers get the instance. Only `batchOf` at `tools/checks/writes/source-writes.ts:765-778` writes it. Discovery follows `opensDoor` into `elementsOf` and `gatherCall` at `tools/checks/writes/source-writes.ts:1024-1047,635-763`, which never enter batch analysis.
+- What you tried to save it: The internal recursion through `guardsInside` at `tools/checks/writes/source-writes.ts:802-824` starts inside batch analysis itself. Keep both the recursion sentinel and later caching.
+- Must keep working, and how to check it: Run the check-writes-guards and check-writes test files individually. The earlier report needed file capture for the child stderr assertion at `test/check-writes.test.ts:518` on both versions.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-114 Marking a Daily copy removed without deleting it
+- Verdict: stays (an independent judge: Marking a Daily copy removed without deleting it: The SQL predicate at `src/features/backup/core/daily-copy-rules.ts:20-22` excludes null, but the column at `src/core/schema/export-tables.ts:43` remains nullable. Removing the guard requires a new projection type or check.)
+- Merged from: S52-6
+- What it is, and which older thing it serves: The cleanup can apparently acknowledge deletion without sending it.
+- Places:
+  - `src/features/backup/core/daily-copy.ts:51-54` (`deleteOwedCopies`): Narrow the selected URL to string under owed, without changing the table.
+  - `src/features/backup/core/daily-copy.ts:61-63` (`deleteOwedCopies`): Await deleteObject unconditionally before copyRemoved.
+- Proof: The predicate at :40 includes daily-copy-rules.ts:20-22. SQLite returned no rows for `SELECT 1 WHERE substr(NULL,1,1)='a'`. Both targets apply the predicate in the selecting statement. Line history includes 51d299ff (#1432, 2026-12-29).
+- What you tried to save it: A race before the SELECT changes eligibility. After it the captured URL cannot become null. Keep bestEffort and failed deletion retries.
+- Must keep working, and how to check it: Check other buckets and null URLs are skipped and a failed DELETE never marks removal.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-115 Hiding a search result’s missing match
+- Verdict: stays (an independent judge: Hiding a search result’s missing match: `src/core/contract/item-wire.ts:74` makes match optional. The proposal replaces the guard at `web/src/library/RowMatch.tsx:25` with new response validation and narrowing.)
+- Merged from: S55-5
+- What it is, and which older thing it serves: The search renderer silently accepts a row with no explanation.
+- Places:
+  - `web/src/library/RowMatch.tsx:25` (`RowMatch`): Remove the silent return. Require the match on this path and surface a broken invariant.
+  - `web/src/store/queries.ts:94-96` (`listPage`): Reject a search report paired with a result lacking a match before caching. Keep match optional on ordinary Items.
+- Proof: src/features/item/core/item-search.ts:48-56,67,81-84 pairs every exact and close result with a match and next null. src/features/item/http/item-routes.ts:69-72 and src/http/item-view.ts:42-47 preserve it. web/src/library/ListRows.tsx:78 and ItemRow.tsx:56 use words from that response. Line history includes 058f65f8 (#1445, 2026-12-30).
+- What you tried to save it: web/src/store/list-state.ts:27-34 restores the page match after refresh. library-items.ts:36-38 and web/src/base/filters.ts:57-58 exclude searches from local insertions. The shared schema allows malformed pairs (src/core/contract/item-route-wire.ts:39 and item-wire.ts:74), hence the boundary check.
+- Must keep working, and how to check it: Check search-page and list-copies tests, null snippets, new saves during a search, and rejection of an unpaired response.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-116 Invented zero after a successful Undo
+- Verdict: stays (an independent judge: Invented zero after a successful Undo: The guarded batch preserves the parent, but `src/features/catalog/core/tidyings.ts:85` still needs a checked first result. Replacing the default with an invariant failure is defensive hardening.)
+- Merged from: S56-13
+- What it is, and which older thing it serves: A missing final read is reported as zero retained snapshots.
+- Places:
+  - `src/features/catalog/core/tidyings.ts:85` (`undoTidying`): Read the required first result and fail if absent. Keep the preflight missing and replay outcomes at :60-62.
+- Proof: The guarded commit at :72-80 checks canBeUndone in the same batch (src/core/library-hold/restore-hold.ts:48-71). src/core/digest-state/tidying-rows.ts:106-116 deletes children and updates the parent. The read at :93-100 filters only by id. Line history includes d33f7b97 (#1448, 2026-12-30).
+- What you tried to save it: A concurrent Undo can invalidate the guard and trigger retry. It cannot remove a parent between statements of the successful batch. No remaining children yields an actual count of zero.
+- Must keep working, and how to check it: Check all and partial Undo, replay, and concurrent edits.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-117 Unused popup test doubles
+- Class: B
+- Verdict: delete now
+- Merged from: S57-7
+- What it is, and which older thing it serves: Three fake browser capabilities have no caller in the fixture. No earlier browser contract identified.
+- Places:
+  - `test/popup-page.ts:11` (`WATCHER`) drop `unobserve`.
+  - `test/popup-page.ts:30` (`WholeText`) drop only its `getBoundingClientRect`.
+  - `test/popup-page.ts:35` (`MISSING`) drop the global `Range` installation.
+- Proof: The sole consumer at `test/highlight-note-box.test.ts:28,76` uses selection and cloning that construct `WholeText` directly at `test/popup-page.ts:28,116`. The observer at `web/src/reader/use-placed-popover.ts:29-46` uses observe and disconnect. The fixed visible rectangle at `test/popup-page.ts:7,31` always supplies both edges.
+- What you tried to save it: Real ranges with no visible rectangles need the fallback at `web/src/reader/place-popover.ts:63-71`. Keep it and the element geometry at `test/popup-page.ts:73-74`.
+- Must keep working, and how to check it: Run highlight-note-box, including selection and reopening. The earlier report recorded nine passing tests with all three deletions.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 3
+
+### R5-T10-118 Unused Bot settings result columns
+- Verdict: stays (an independent judge: Unused Bot settings result columns: `src/features/ai/core/bot-install.ts:22,58,72` uses whole-row inference and implicit projections. Both columns remain live at lines 70-71, 91-93 and 107. A new projection and row type only trim query output.)
+- Merged from: U1-15
+- What it is, and which older thing it serves: Two settings queries retrieve id and tokenId that the view discards.
+- Places:
+  - `src/features/ai/core/bot-install.ts:22` (`BotRow`): Derive the view row from a projection of autoInstall, version, skillVersion, reportedAt and refused.
+  - `src/features/ai/core/bot-install.ts:58` (`readBotUpdate`): Select only those fields.
+  - `src/features/ai/core/bot-install.ts:72` (`saveBotUpdate`): Return the same fields.
+- Proof: stateOf and viewOf at :24-54 consume only the five fields. Neither result escapes except through viewOf. The returning call was wrapped in 4f09c6d6 (#1391, 2026-12-28). Line history includes d64a5542 (#847, 2026-11-29).
+- What you tried to save it: The singleton and reporting token are live in predicates and writes at :58,70-71,91-93,107. Keep both columns, inserts and conflict handling.
+- Must keep working, and how to check it: Compare unreported, reported and refused states before and after toggling automatic updates.
+- Step first: none
+- Goes before or with: Coordinate the projection with any stateOf changes in T17-2.
+- Rough lines that go: 2
+
+### R5-T10-119 Settings row without help
+- Class: A (Obsidian destination selector)
+- Verdict: delete now, row only
+- Merged from: U2-22
+- What it is, and which older thing it serves: The row still accepts the help-free props of the removed Obsidian destination selector.
+- Places: `web/src/kit/SettingParts.tsx:119-126` (`SettingRow`) require string `help` and `helpId` in the row props at line 123 only.
+- Proof: Commit `11b9f845` removed the Obsidian form whose `Destination` passed only id, name and children. Both remaining callers supply strings at `web/src/settings/SavedToggle.tsx:27,33,41` and `web/src/settings/XReaderChoice.tsx:25,52`.
+- What you tried to save it: Keep `Named` and `NamedPart` permissive at `web/src/kit/SettingParts.tsx:54-69` for `web/src/kit/FieldTop.tsx:19`. Exclude `SettingHeading` at `web/src/kit/SettingParts.tsx:111`. Its callers already passed help when introduced in `5218ebc4` and `51d299ff`. Narrowing that shared type selection alone is tidying.
+- Must keep working, and how to check it: Typecheck and verify the row help tips and radio descriptions. The earlier typecheck passed with both wrappers narrowed.
+- Step first: none
+- Goes before or with: Can narrow alongside Choices.
+- Rough lines that go: 1 signature line changes
+
+### R5-T10-120 Bot stop without an explanation
+- Class: B
+- Verdict: delete now
+- Merged from: U2-25
+- What it is, and which older thing it serves: The internal helper can suppress an absent or empty diagnostic. No such caller identified.
+- Places:
+  - `bot/scripts/threadsift.sh:112` (`stop`) delete the empty-message test and its OR operator. Keep `said`, the existing stderr echo and exit 2.
+  - `bot/CHANGELOG.md:3` (Unreleased) record the script change.
+  - `tools/bot-release.sh:215-229` (release) run the generator for all the following files.
+  - `bot/VERSION:1` bump the release number.
+  - `bot/SHA256SUMS:3` refresh the script digest.
+  - `bot/RELEASE.sha256:1-2,6` refresh the changelog, skill and script digests.
+  - `bot/skills/threadsift/SKILL.md:188` refresh TAG and SUMS_SHA256.
+  - `bot/skills/threadsift-setup/SKILL.md:17` refresh TAG, SUMS_SHA256 and SKILL_SHA256.
+  - `src/features/ai/core/expected-bot-release.ts:1-4` refresh EXPECTED_BOT_RELEASE.
+- Proof: All shell calls at `bot/scripts/threadsift.sh:129-923` supply a second argument containing fixed nonempty text, even when interpolating user input. The Python state at `bot/scripts/threadsift.sh:221` is unrelated.
+- What you tried to save it: Unknown commands and absent credentials get explicit diagnostics at `bot/scripts/threadsift.sh:456,540`. A command name cannot directly invoke the helper.
+- Must keep working, and how to check it: An unknown command should print bad-input on stdout and unknown command on stderr and exit 2. Run the release check at `tools/bot-release.sh:231-246`.
+- Step first: none
+- Goes before or with: Bundle with a normal Bot release. Publish the verified tag before deploying the matching Instance expectation. Obtain the owner's approval before changing the installed Bot. The protocol is unchanged.
+- Rough lines that go: 1 conditional within a line
+
+
+
+None.
+
+### R5-T10-121 Ignored Restore fingerprint write result
+- Verdict: stays (an independent judge: Ignored Restore fingerprint write result: `test/sign-out-forgets.test.ts:57,70` checks both return values. Replacing those checks with storage assertions and rewriting `web/src/data/library-entries.ts:30-34` changes how the same sign-out rule is verified.)
+- Merged from: U2-30
+- What it is, and which older thing it serves: The fingerprint helper reports success to tests alone.
+- Places:
+  - `web/src/data/library-entries.ts:30-34` (`writeFingerprint`): Return void and write only when enteredBefore matches the database.
+  - `test/sign-out-forgets.test.ts:57,70` (`signed-in and signed-out writes`): Call directly. Keep the read at :63 and assert null immediately after the second attempt and after re-entry at :74.
+- Proof: web/src/settings/restore-fingerprint.ts:21 ignores the result. A repository search finds only these two boolean assertions and another ignored test call at :90. Line history includes 0bc2eac0 (#1440, 2026-12-30).
+- What you tried to save it: A late write after sign-out must still be blocked. Reading storage tests that effect independently of the helper’s return value.
+- Must keep working, and how to check it: Both sign-out-forgets tests passed after changing the helper and assertions.
+- Step first: none
+- Goes before or with: Independent of the key format in T10-10.
+- Rough lines that go: 2
+
+### R5-T10-122 Missing rows from unconditional X queries
+- Verdict: stays (an independent judge: Missing rows from unconditional X queries: The count and two singleton selects each return a row, but Drizzle exposes arrays. Removing the defaults requires narrowing the destructured rows at `src/features/x/core/x-check-ids.ts:71`, `src/features/item/core/stored-x-replies.ts:45` and `src/features/x/core/x-reader.ts:57`.)
+- Merged from: U3-10
+- What it is, and which older thing it serves: Three reads substitute defaults for a missing result row.
+- Places:
+  - `src/features/x/core/x-check-ids.ts:67-71` (`storedPostCount`): Require the count row and return its count.
+  - `src/features/item/core/stored-x-replies.ts:41-45` (`storedReplyCounts`): Require the selected row instead of supplying two zeros.
+  - `src/features/x/core/x-reader.ts:52-57` (`changedSinceNow`): Use the required settings snapshot directly in the comparison.
+- Proof: An ungrouped count returns one row. Both other queries select from (select 1). In-memory SQLite probes with absent inputs returned (0), (0,0) and the JSON string [null,null,null]. Line history includes 337c131f (#963, 2026-12-06), 05769426 (#1280, 2026-12-26), 15868267 (#1384, 2026-12-28).
+- What you tried to save it: No comments and absent credentials affect values only. Database errors reject. Preserve the generation choice in stored-x-replies.ts:27-34 and the reader change guard.
+- Must keep working, and how to check it: Check an empty Instance, a thread with no replies, and settings changed during an X read using local fixtures.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 3
+
+### R5-T10-123 Full cleanup page without a final object
+- Verdict: stays (an independent judge: Full cleanup page without a final object: A positive full page has a last row, but `at(-1)` remains optional at `src/core/stored-files/item-file-objects.ts:195`. Preserving the string-or-null cursor requires another check or a different way to track the last row.)
+- Merged from: U3-36
+- What it is, and which older thing it serves: The cursor allows a full page to have no final key.
+- Places:
+  - `src/core/stored-files/item-file-objects.ts:195` (`abandonedObjects`): Use the last unfiltered id on a full page. Retain null for a short page.
+- Proof: src/core/compose/file-cleanup.ts:20,80-83 passes 100 through src/core/stored-files/file-removal.ts:57. Direct tests at test/item-file-places.test.ts:113-114 pass 2. The query at :178-190 selects the primary key above a lower bound. Line history includes 47cd2d3c (#1127, 2026-12-22).
+- What you tried to save it: A full page can have no abandoned rows, but the original page still has a final id. Keep the Restore hold check and advance over retained objects.
+- Must keep working, and how to check it: Check two pages of mixed objects and the empty last page.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-124 Skipping a Restore key without a binding list
+- Verdict: stays (an independent judge: Skipping a Restore key without a binding list: The first value creates a group, but replacing the optional push at `src/features/backup/core/restore-changes.ts:86` requires tracking or checking the current list.)
+- Merged from: U3-39
+- What it is, and which older thing it serves: The grouping loop silently skips a value if no group exists.
+- Places:
+  - `src/features/backup/core/restore-changes.ts:74-90` (`boundLists`): Keep an explicit current list and push unconditionally. Only return groups created for actual values.
+- Proof: bytes starts at RESTORE_BIND_BYTES. Every size is at least one, so the first iteration pushes a list before :86. Later iterations only append or start another group. Line history includes b18827cf (#1092, 2026-12-20).
+- What you tried to save it: Empty input executes no push. Oversized values still start a group. Keep byte accounting and splitting.
+- Must keep working, and how to check it: Compare empty, single, multibyte and boundary-sized lists for preserved order and count.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-125 Substitute parent column and missing sole Restore row
+- Verdict: stays (an independent judge: Substitute parent column and missing sole Restore row: Parallel schema arrays and parsed rows are dense, but neither a matching index nor a length of one narrows the indexed values. Both `src/features/backup/core/restore-rows.ts:54` and `src/features/backup/core/restore-rows.ts:86` would need replacement checks or different types.)
+- Merged from: U3-40
+- What it is, and which older thing it serves: Restore substitutes a local column name and treats a single record as potentially absent.
+- Places:
+  - `src/features/backup/core/restore-rows.ts:50-55` (`parentsPresent`): Use the corresponding referenced column and fail on inconsistent metadata. Never substitute the child name.
+  - `src/features/backup/core/restore-rows.ts:82-88` (`sourceOf`): Remove the redundant undefined case for a single parsed row. Retain the oversized row binding path.
+- Proof: src/features/backup/core/restore-registry.ts:140-147 maps both sides of each schema foreign key in order. restore-records.ts:137,156-160 supplies rows parsed in restore-lines.ts:74 or selected by restore-changes.ts:202-220. The latter excludes tombstones. The single-row condition dates to b15d5eae (#538, 2026-11-17). Line history includes ee2b375f (#428, 2026-11-15).
+- What you tried to save it: A forged zip cannot supply foreign key metadata. Malformed lines fail parsing. An absent parent in the library still needs the SQL existence check, including the no-parent case.
+- Must keep working, and how to check it: Check composite references, missing parents, zero survivors and one oversized row.
+- Step first: none
+- Goes before or with: Keep the parent checks in T10-15 and coordinate the X source condition in T03-2.
+- Rough lines that go: 2
+
+### R5-T10-126 Missing pieces around the sign-in command
+- Verdict: stays (an independent judge: Missing pieces around the sign-in command: Both templates contain the placeholder. Dropping the split defaults at `web/src/settings/ai-text.ts:153` widens the exported fragments to possibly undefined unless the pair is checked or restructured.)
+- Merged from: U3-49
+- What it is, and which older thing it serves: Fixed CLI copy is split as though either fragment could be absent.
+- Places:
+  - `web/src/settings/ai-text.ts:153` (`signedOutParts`): Remove both empty defaults. Use a typed pair or require both pieces.
+- Proof: The only two CLI_TEXT signedOut strings at :133,144 each contain one literal {command}. Both split fragments exist. Consumers are web/src/settings/AiNotes.tsx:11 and ai-text.ts:165. Line history includes 42d1a11d (#813, 2026-11-27).
+- What you tried to save it: The actual CLI response selects a state. It cannot replace either built-in template. Keep the separate rejection messages.
+- Must keep working, and how to check it: Render both provider commands and check text on both sides.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-127 Missing prefix on built-in address blocks
+- Verdict: stays (an independent judge: Missing prefix on built-in address blocks: All literals include a prefix, but `split` returns an array. Removing both defaults at `src/core/contract/addresses.ts:76` requires narrowing the address before parsing.)
+- Merged from: U3-56
+- What it is, and which older thing it serves: Static address ranges accept absent split fields.
+- Places:
+  - `src/core/contract/addresses.ts:76` (`blockOf`): Drop the empty defaults for length and text. Require the fixed pair before parsing.
+- Proof: Every call at :93-117 uses a slash and a prefix in the literal block. Splitting on slash also always supplies the first fragment. Line history includes c66a93c9 (#16, 2026-11-05).
+- What you tried to save it: Externally supplied addresses are tested against these blocks. They cannot change a block. Keep malformed address rejection and every range.
+- Must keep working, and how to check it: Check public and excluded IPv4, IPv6 and NAT64 addresses with local fixtures.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-128 Original path substituted inside a changed-file match
+- Verdict: stays (an independent judge: Original path substituted inside a changed-file match: The regex requires the key, but the named capture map gives a possibly undefined value at `src/features/backup/core/export-format.ts:116`. The string return contract needs a replacement guard or assertion.)
+- Merged from: U3-58
+- What it is, and which older thing it serves: A successful capture falls back to the entire input path.
+- Places:
+  - `src/features/backup/core/export-format.ts:116` (`storedFileOf`): Use the required key capture directly.
+- Proof: CHANGED_FILE at :108 requires both pass and items/ followed by at least one character. Reaching :116 proves a match. Line history includes b18827cf (#1092, 2026-12-20).
+- What you tried to save it: Untrusted paths can fail the expression or exceed the pass limit. Preserve :114-115 for both cases and ordinary keys.
+- Must keep working, and how to check it: Check ordinary and changed paths, missing suffixes and excessive passes.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-129 Missing parallel heading during comparison
+- Verdict: stays (an independent judge: Missing parallel heading during comparison: Equal lengths and dense snapshots establish the match position at runtime. Optional access at `web/src/reader/use-post-text-root.ts:19` narrows the indexed heading for the other comparisons.)
+- Merged from: U3-66
+- What it is, and which older thing it serves: The heading comparison handles a hole at the same position in the other list.
+- Places:
+  - `web/src/reader/use-post-text-root.ts:19` (`sameHeadings`): Compare the required heading at the same index, keeping all three field comparisons.
+- Proof: At :16 lengths must agree. watchHeadings at :24-40 compares NO_HEADINGS or snapshots from web/src/reader/post-headings.ts:19,96-97 built with flatMap. Line history includes 0bb96dd8 (#874, 2026-12-01).
+- What you tried to save it: MutationObserver schedules another read. It does not punch holes in a snapshot during synchronous every. Empty lists make no comparison.
+- Must keep working, and how to check it: Change a heading’s text or level, add one and remove all. Check the Contents updates.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+### R5-T10-130 Absent word in a full search window
+- Verdict: stays (an independent judge: Absent word in a full search window: The window is dense, but the bounds arithmetic cannot narrow indexed words at `src/core/contract/search-marks.ts:25-30`. Requiring the entries needs new checks, and simplifying the prefix comparison alone removes no distinct search behavior.)
+- Merged from: U3-67
+- What it is, and which older thing it serves: Search compares a complete phrase window as if it could contain missing words.
+- Places:
+  - `src/core/contract/search-marks.ts:25-30` (`startOf`): Use required window entries and key.startsWith directly. Remove the optional access for the matched start as well.
+- Proof: first is recent.length minus words.length and :22 rejects negatives. At :40-44 push and shift keep a dense array. src/core/contract/search-terms.ts:40-42 always yields a string key. Line history includes 058f65f8 (#1445, 2026-12-30).
+- What you tried to save it: An empty terms list exits at :34. Even an empty term splits into one string (search-terms.ts:15,65-66), so a successful window also has an entry at first.
+- Must keep working, and how to check it: Keep the short-window exit and exact versus final-prefix distinction. Check phrases, single characters and non-Latin text.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 3
+
+### R5-T10-131 Stage argument in negative transition tests
+- Verdict: stays
+- Merged from: U5-26
+- What it is, and which older thing it serves: The helper accepts a starting stage that every negative case names explicitly.
+- Places:
+  - `test/ai-task-lifecycle.test.ts:260-264,272-274,284-288` (`unmoved`): Keep the existing test cases and helper.
+- Proof: All seven calls pass sent. The argument feeds stage at :261 and the comparison at :264 verifies the persisted row. The original cases already named sent. Line history includes 37d4adba (#1276, 2026-12-26).
+- What you tried to save it: Naming or style only. Moving sent inside the helper removes no fallback or transition. The setup still requires that specific state for the timeout, refusal and abandonment checks.
+- Must keep working, and how to check it: Keep the seven negative writes and the before/after comparison. Other stage calls at :243,304,355 vary.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 0
+
+### R5-T10-132 Weekly task options in sweep fixtures
+- Class: A (weekly Proposal checks removed by f83b25e0)
+- Verdict: delete now
+- Merged from: U5-28
+- What it is, and which older thing it serves: Weekly tests selected several scheduled tasks and could hold a claim at the wall clock. Only sweep calls remain.
+- Places:
+  - `test/claim-fixtures.ts:5-6` (`releaseClaim`) and `test/claim-fixtures.ts:24-25` (`claims`) — remove the task parameter and bind the literal `"sweep"` to the existing task predicate.
+  - `test/claim-fixtures.ts:9-14` (`holdClaim`) — remove the task parameter, bind `"sweep"` for the first placeholder and require `at: number` in place of the clock default.
+  - `test/claim-fixtures.ts:18` (`nextSweep`) — call `releaseClaim(instance)` before ticking.
+  - `test/sweep.test.ts:36` (`claims`) and `test/sweep.test.ts:39` (`holdClaim`) — drop the task arguments and retain `NOW` as the second argument to `holdClaim`.
+  - `test/node-job-loop.test.ts:56` (`releaseClaim`) and `test/node-job-loop.test.ts:59,63` (`claims`) — pass only the instance.
+- Proof: f83b25e0 removed calls including `holdClaim(instance, "overview_proposals")`, `releaseClaim(instance, "highlight_proposals")` and queries comparing several tasks. All remaining calls select sweep. The one hold supplies its timestamp.
+- What you tried to save it: `test/related-candidates.test.ts:46,93` calls `nextSweep(instance)` unchanged. Keep the task filter so the helper only clears or reads sweep.
+- Must keep working, and how to check it: Retain the timing assertions at `test/sweep.test.ts:40-41`, the container loop claim checks and both Related candidate sweeps. Run those three test files individually after editing.
+- Step first: none
+- Goes before or with: change signatures and callers together
+- Rough lines that go: 5 if the insert call fits on one line after formatting.
+

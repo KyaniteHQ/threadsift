@@ -1,0 +1,68 @@
+## Kept
+### R6-T02-1 Unread fields returned by a job claim
+- Class: B
+- Verdict: delete now
+- Merged from: U1-16
+- What it is, and which older thing it serves: Three unused fields in the result of the claim update. No earlier consumer identified.
+- Places:
+  - `src/core/jobs/job-engine.ts:104-121` (`claim`), destructure `state`, `claimExpires` and `waitReason` out of `getTableColumns(jobs)` with underscore aliases and spread the rest into `returning`. Keep all three assignments.
+  - `src/core/jobs/job-outcome.ts:45-46,60-63` (`Claims`, `ClaimedColumns`), use the same `Omit<JobRow, "state" | "claimExpires" | "waitReason">` projection in both. The spreads at `src/core/jobs/job-outcome.ts:74-109` then pass only the projected fields.
+  - `test/fetch-job-fixture.ts:14,20-21` (`fetchJob`), remove those properties.
+- Proof: The broad spread dates to 924acf47. Both targets dispatch the returned claim through `src/core/compose/jobs.ts:17,39,46` and `src/core/jobs/job-engine.ts:124-161,175-176`. No handler uses these three values. The earlier reduced projection passed typechecking and all 10 tests in `test/job-claims.test.ts`.
+- What you tried to save it: Expiry at `src/core/jobs/job-engine.ts:61`, waiting at `src/core/jobs/job-waiting.ts:25-33` and ownership at `src/core/jobs/job-rows.ts:72-73` read stored values. The claim supplies id, attempts and input versions to the guard. Keep `nextAttemptAt` for `paidReadLost` at `src/features/x/core/x-source-reader.ts:22-28`.
+- Must keep working, and how to check it: Typecheck and rerun `test/job-claims.test.ts:133-180` for competing owners and expiry.
+- Step first: none
+- Goes before or with: narrow the query, types and fixture together.
+- Rough lines that go: three fixture lines and three result columns, offset by the projection declarations.
+
+### R6-T02-2 Discarded panel values on owner changes
+- Class: B
+- Verdict: delete now
+- Merged from: V06-17
+- What it is, and which older thing it serves: Two fallback views are computed only for a render React discards.
+- Places:
+  - `web/src/kit/use-panel.ts:79-88` (`useMastheadPanels`), delete `current` and use `shown` directly for both panels, preserving the refocus condition.
+  - `web/src/kit/use-panel.ts:107-109` (`useHeldPanelState`), keep only the return with `owned.view`, `setView` and `owned.carry`.
+- Proof: The mismatch runs, but its result has no consumer. The resets at `web/src/kit/use-panel.ts:62,101` schedule a render of the same component. React DOM 19.3.1 (`package.json:46`, `node_modules/react-dom/cjs/react-dom-client.production.js:4645-4655,4673-4693`) replaces that render's children before returning them. The only callers at `web/src/frame/Masthead.tsx:23-37` and `web/src/reader/ReaderPane.tsx:33-54` just pass props to children.
+- What you tried to save it: Keep both resets, `freshShown`, `freshOwned`, `CLOSED` and the fresh Reader carry store. Switching Item, changing screen or width band and becoming inert still close the appropriate panels.
+- Must keep working, and how to check it: The earlier typecheck and child-render probe passed. Check both panels closed on mount, open after activation and closed after switching owner.
+- Step first: none
+- Goes before or with: independent of R5-T02-105.
+- Rough lines that go: four.
+
+### R6-T02-3 Unused alternative text on Highlights thumbnails
+- Class: B
+- Verdict: delete now
+- Merged from: V30-4, V53-8, V57-4
+- What it is, and which older thing it serves: An unused SQL subquery and response field for a decorative picture on GET /api/highlights.
+- Places:
+  - `src/core/contract/highlights-page-contract.ts:18` (`ItemRefSchema`), use `ItemImageSchema.pick({ url: true }).nullable()`.
+  - `src/features/item/core/highlights-page.ts:11,145,161` (`pageQuery`, `entryOf`), replace the `itemImageOf` import with `fileRouteOf` from `src/core/contract/file-keys.ts:259`. Select only `imageKey: IMAGE_VIEW_COLUMNS.imageKey`. Keep the existing URL mapping as `row.imageKey === null ? null : { url: fileRouteOf(row.imageKey) }`.
+- Proof: The projection introduced in 5218ebc4 serves both page shapes at `src/features/item/http/highlights-page-route.ts:25-26,41-43`. The published agent document filters to /api/v1/ at `src/http/served-document.ts:84-89`. The web client at `web/src/store/api.ts:84-85` validates the shared contract. `web/src/highlights/HighlightGroups.tsx:21-26` names the link and passes the picture to `web/src/highlights/ItemPicture.tsx:6-20`, which uses only the URL and an empty HTML alt. No other consumer of the thumbnail caption surfaced.
+- What you tried to save it: Keep the empty HTML alt and the shared photo selection and mapping at `src/features/item/core/media-reads.ts:10-15` and `src/core/contract/item-image.ts:5,14-15`. `src/http/item-view.ts:53` supplies captions to `web/src/frame/ItemArt.tsx:50` and `web/src/reader/ReaderColumn.tsx:36`. R5-T02-15 concerns the shared nullable selection.
+- Must keep working, and how to check it: The earlier typecheck and three tests in `test/highlights-page.test.ts` passed. Check a captioned photo, no photo, a broken URL and disabled images on Highlights and verify the caption still reaches the Item.
+- Step first: no data conversion. Ship server and schema together and reload open tabs. Older validators require alt.
+- Goes before or with: can share T29-3's response change.
+- Rough lines that go: one SQL subquery per row and one JSON field per pictured entry, about zero net source lines.
+
+## Changes kept
+### CHANGE R2-T16-1
+- From: V44-11
+- Add places: `web/src/paste/paste-card.ts:190-196` (`retriesFromCard`), remove `item.xNote === "bot-timed-out" ||` along with the redundant grouping. Keep the paste retry for a failed read with a retryable cause. Keep `web/src/paste/paste-card.ts:219,240-262` and both buttons at `web/src/paste/PasteCard.tsx:66-74`.
+- Correct: Reverse the instruction to retain the special case at line 195. Only ready Items reach `savedFace`. The timeout note at `src/features/x/core/x-intake-state.ts:8-9` comes through `src/features/x/core/x-source-reader.ts:74` and `src/features/fetch/core/fetch-job.ts:21-23` with reason `gave-up` in the same update at `src/features/item/core/fetch-result.ts:51,60-69`. That selects failed before open work at `src/core/jobs/item-status.ts:11-15`. The failed card offers retry independently.
+- Reopening clears the reason and opens work together at `src/features/item/core/pasted-item.ts:95-103`, `src/features/item/core/fetch-result.ts:34-39` and `src/features/x/core/x-owed-reads.ts:20-29,36-40`. The note still qualifies for the daily retry through `src/core/contract/x-read-note.ts:51-53,73-78`. Guarded settlement and exhaustion couple closure and writes at `src/core/jobs/job-finish.ts:89-93,129-133`. Stale outcomes requeue at `src/core/jobs/job-finish.ts:264-271`. Bot handoff opens verification or replaces the note at `src/features/x/core/x-intake-writes.ts:53-66`. Settlement, supplied content and withdrawal replace it at `src/features/item/core/settle.ts:69-93`, `src/features/item/core/supplied-publish.ts:69-77` and `src/features/item/core/item-withdrawal.ts:62-63`. Restore marks interrupted intake gave-up at `src/features/backup/core/restore-rewrites.ts:54`.
+- Keep the note, text, failed-card retry and daily retry. `test/owed-reads.test.ts:73-84,122,193` seeds notes without reasons for service selection and never exercises the card. The earlier card probe saw retry for failed bot timeout, none during processing, open-retry for ready network and timeout results and open for success. Its owed-reads suite was blocked by listener EPERM.
+- Before removing both recognizers, check each stopped Instance with `SELECT count(*) FROM items i WHERE i.x_note='bot-timed-out' AND i.reason IS NULL AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.item_id=i.id AND j.kind IN ('fetch','x_verify') AND j.state<>'done')`. Exclude only active intake retries. A digest alone could finish and expose the row, and related_pick and tidy do not prevent ready status (`src/core/contract/job-contract.ts:1-7`, `src/core/jobs/job-rows.ts:50-56`). Inspect any matches and retry affected reads through settlement on the existing build, preserving saved content and notes. Recheck before switching. Leave active retries and normal failed rows alone.
+
+## Tidying only
+None among the entries requiring judgment.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+CHANGE R2-T16-1, R6-T02-1, R6-T02-2, R6-T02-3, R6-T02-4 (stays), R6-T02-5 (stays), R6-T02-6 (stays), R6-T02-7 (stays).
+

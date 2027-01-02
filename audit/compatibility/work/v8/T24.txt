@@ -1,0 +1,60 @@
+New removals: 1, new places or corrections: 2, new unsure: 0, new stays: 1
+
+## Covered
+- H04-7 -> T24-8 (stays: the bot is a language model that can leave the list out; the fixture and the skill line bring no new fact)
+- H05-9 -> T24-6 with its change in v3 (delete now; names the schema fields, the refusals and `test/x-picture-fixtures.ts`)
+- H05-10 -> T24-8
+- H08-2 -> R4-T24-1 (plain insert without `onConflictDoUpdate`, and the tests that replace a row)
+- Q11-10 -> T24-8
+- Q2-11 -> T24-6 with its change in v3
+- Y02-19 -> R5-T31-104 (stays: defaults of test destructuring)
+- Y04-10 -> T24-6 with its change in v3
+- Y10-2 -> T24-8
+- Y54-3 -> R5-T24-6 (stays: same guard, `src/features/x/core/x-verify-store.ts:73-90`)
+
+## Changes to known entries
+### CHANGE T24-1
+- From: found while checking Y44-6
+- Add places:
+  - `src/core/contract/read-outcome.ts:11` (`ReadOutcome`, kind `failed`): delete `readonly kept: boolean`
+  - `src/core/contract/read-outcome.ts:40` (`readOutcomeOf`): delete `kept: !linkOnly`. At `:32` the same, unless R7-T24-1 has already deleted that line.
+- Correct: the branch at `web/src/paste/paste-card.ts:106-108`, which T24-1 deletes, is the only reader of `kept` on a failed read. The other reader (`:153`) asks for the kind `partial`. That `kept` (`read-outcome.ts:10,35`) and the input `linkOnly` stay. Ran with R7-T24-1, this branch and both fields removed: the type check passes.
+- Verdict changes to: unchanged
+
+### CHANGE R5-T24-1
+- From: Y44-6
+- Correct: the entry says to keep the labels `gave-up` and `rate-limited` in `noteOfCause` (`web/src/paste/paste-card.ts:55-56`), because failed Items reach them. They do reach them, but nothing uses the result. R7-T24-1 removes the input that leads there, and the two labels with it. The rest of `noteOfCause` stays. The `github-token` part of the entry is right and independent.
+- Verdict changes to: unchanged
+
+## New entries
+### R7-T24-1 The Item's failure reason as an input of the read outcome
+- Class: B
+- Verdict: delete now
+- Merged from: Y44-6
+- What it is, and which older thing it serves: `readOutcomeOf` says how the last read of an Item ended. It first looks at the Item's failure reason. A reason means that the Item's status is "failed", and every caller handles that status itself or throws the answer away. So this first branch never changes anything that is stored, sent or shown. No older version is proven behind it.
+- Places:
+  - `src/core/contract/read-outcome.ts:32` (`readOutcomeOf`, `if (reason !== null)`): delete the line; `:27` (`reason`): delete from the parameters
+  - `src/core/contract/read-outcome.ts:14` (`ReadColumns.reason`): delete
+  - `src/core/contract/read-outcome.ts:6` (`ReadCause`): `Exclude<FetchResult, "ok">`, without `| FailureReason`; `:2` (import of `FailureReason`): delete
+  - `src/core/contract/shown-status.ts:84` (`shownStatus`): call `readOutcomeOf({ fetch, xNote, linkOnly })`
+  - `src/core/contract/shown-status.ts:56-57` (`ShownStatusInput`): declare `readonly reason: FailureReason | null` here, because it no longer comes from `ReadColumns`; `:6`: add `FailureReason` to the type import
+  - `web/src/paste/paste-card.ts:55-56` (`noteOfCause`, cases `gave-up` and `rate-limited`): delete
+  - No edit: the calls at `web/src/paste/paste-card.ts:78,100,151,191` pass the whole Item. No test or doc names these functions.
+- Proof:
+  - Status and reason come from one select: a reason that is not null makes the status `failed` (`src/core/jobs/item-status.ts:7-17`, used at `src/features/item/core/item-selection.ts:64`).
+  - On the server, `shownStatus` returns for `failed` (`shown-status.ts:75-79`) and `processing` (`:81`) before it asks for the outcome. At `:84` the reason is always null. The answer's schema also allows a reason only with `failed` (`:32-52`).
+  - In the web app, `offersFetchRetry` leaves first when the Item is not ready (`paste-card.ts:76`), and `retriesFromCard` runs only for a ready Item (`:219`, `:261-262`).
+  - `noteOf` (`:100`) is the one place where a failed Item gets to the branch, and only without an X note (`:96-98`). Its answer goes to `readResult` (`:158-173`). There `reasonOf` ignores it for a failed Item (`:145`), and `saved` is null without an X note whatever the answer is (`:163`).
+  - Git: the function came in this form with b18827cf (2026-12-20, #1092).
+- What you tried to save it:
+  - A failed Item in the Reader and in the library row, which call `fetchNote` and `itemNotice` directly (`web/src/reader/ReaderNote.tsx:25`, `web/src/library/ItemRowParts.tsx:65`). Both go through `readResult`, as above.
+  - The causes `timeout` and `network`, which are failure reasons and fetch results. They stay in `ReadCause` as fetch results, so `isRetryable` and its use in `src/features/item/core/settle.ts:5` do not change.
+  - Ran in a copy with exactly these edits: the type check (app and Extension) and oxlint on the three files pass, and so does `test/item-views.test.ts`. A throwaway test compared the old and the new code for every combination of status, allowed reason, fetch result, X note, link only, Digest source, Source, title and Digest outcome. `shownStatus`, `fetchNote`, `itemNotice`, `offersFetchRetry`, `rejectsToken` and the whole Paste card for four kinds of change were equal each time. The full suite was not run.
+- Must keep working, and how to check it: the Item's own `reason` and the status `failed` in the answer, `failureTitleOf`, and "Try again" after a timeout or network error that kept older text. Run `pnpm run typecheck` and `npx vitest run test/item-views.test.ts`.
+- Step first: none. Nothing stored or sent changes.
+- Goes before or with: nothing. See the changes to T24-1 and R5-T24-1 above. Independent of R2-T16-1.
+- Rough lines that go: 7, and 1 is added
+
+### R7-T24-2 The second status test before held text is kept
+- Verdict: stays. Merged from: Y03-14
+- Class C, tidying only. `fetched.status !== "ok"` at `src/features/item/core/fetch-content.ts:26` can never decide, because replaced text exists only for a successful read (`src/features/item/core/settle.ts:63-67`). But the compiler needs it for `fetched.found` at `:28-29`, so other code would have to take its place.

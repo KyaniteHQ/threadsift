@@ -1,0 +1,473 @@
+### R3-T10-3 An unused value handed to the reader of large zips
+- Verdict: delete now
+- Class: B
+- What it is: `zip64Placement` takes the value `start` and never reads it. It has been unused since the first zip reader, and no older version is behind it.
+- Places:
+  - `src/features/backup/core/zip-directory.ts:37` (`tail`, parameter of `zip64Placement`): drop `; start: number`
+  - `src/features/backup/core/zip-directory.ts:78` (`placementOf`): call `zip64Placement(source, { bytes, end })`
+- Proof: the body (`src/features/backup/core/zip-directory.ts:39-57`) uses only `tail.end` and `tail.bytes`. The position of the ZIP64 end record comes from the locator itself (`src/features/backup/core/zip-directory.ts:45`) and already counts from the start of the file. It came in with ee2b375f (#428, 2026-11-15). In a copy without it the typecheck and lint passed.
+- Must keep working: reading a zip on Restore. The local `start` at `src/features/backup/core/zip-directory.ts:64` stays, because the read on the next line needs it. Run `pnpm run typecheck`.
+- Step first: none
+- Goes with: none
+- Lines: 0 (two words)
+- Newest main: still there, same lines
+
+### R3-T10-4 The `id` of the installable web app
+- Verdict: my choice, delete now
+- Class: A
+- What it is: `"id": "/"` tells the browser which installed app this is. It makes a difference only when a later build changes `start_url`, so it serves future versions and no current one.
+- Places:
+  - `web/public/manifest.webmanifest:2` (`id`): delete the line
+- Proof: without `id` a browser takes `start_url` as the identity, and that is `/` as well (`web/public/manifest.webmanifest:7`). This is the rule of the W3C manifest standard from memory. It was neither looked up again nor tried in a browser. No code, test, tool or doc in the repository names the field. It came in with 9bc35fc5 (#84, 2026-11-07).
+- Must keep working: the app installs, and a link shared to it arrives. Both use `share_target`, `scope` and `start_url`, not `id`. Check by hand on a phone. By the same rule an app that is already installed keeps its identity.
+- Step first: none
+- Goes with: none
+- You lose: if you change `start_url` one day, browsers treat the installed app as another app and you install it again. Keeping the line costs nothing, so leaving it is reasonable too.
+- Lines: 1
+- Newest main: still there, moved: `web/manifest.json:2`
+
+### R4-T10-1 The daily X check asks twice whether a check is running
+- Verdict: delete now
+- Class: B
+- What it is: `due` answers whether the daily check of stored X posts has to start, and says "no" for a check that is running. Its only caller has already returned in that case. No older version is behind it.
+- Places:
+  - `src/features/x/core/x-check-slice.ts:33` (`due`): delete `if (row.state === "running") return false;` and one blank line beside it
+- Proof: a search for `due(` finds one caller in `src`, `src/features/x/core/x-check.ts:29`. Line 27 above it returns `steppedBatch(...)` when the same `row` is `running`, and the row is not read again in between. The manual check does not call `due`. A second process that starts a check in between changes the database, not this row, and `startedBatch` guards its own write. The two calls in `test/clock-set-back.test.ts:54` and `test/clock-set-back.test.ts:157` pass rows that are not running. It came in with 337c131f (#963, 2026-12-06).
+- Must keep working: a running check goes on. `src/features/x/core/x-check.ts:27` does that and stays. The line for `claimed` in `due` stays too. Run `test/clock-set-back.test.ts`, `test/x-check-wire.test.ts` and `test/x-check-charge.test.ts`; they passed without the line.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, moved: `src/features/x/core/x-check-slice.ts:32`
+
+### R5-T10-2 A second test for "check every stored X post"
+- Verdict: delete now
+- Class: B
+- What it is: `inScope` skips the age filter when the bound is null, and again when the part is called `all`. The part `all` always has a null bound, so the second test never decides anything.
+- Places:
+  - `src/features/x/core/x-check-ids.ts:44` (`inScope`): delete only ` || slice === "all"`
+- Proof: `EVERY_ID` pairs `all` with null (`src/features/x/core/x-check-ids.ts:22`). The daily check uses `scopeAfter` (`src/features/x/core/x-check-slice.ts:14-28`), which returns that pair, makes a bounded part or takes over a saved pair. The resumed check takes both fields from one row (`src/features/x/core/x-check-step.ts:105`). The manual check uses the default `EVERY_ID` (`src/features/x/core/x-check-manual.ts:34`, `src/features/x/core/x-check-manual.ts:62`). The database refuses any other pair: `migrations/0000_library.sql:892` demands that the part is `all` exactly when the bound is null. It came in with 337c131f (#963, 2026-12-06).
+- Must keep working: a check of all posts, and the two halves `old` and `recent` after a failure. The post at the boundary belongs only to `recent`. Keep the database rule. Typecheck and lint passed without the test.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one condition)
+- Newest main: still there, moved: `src/features/x/core/x-check-ids.ts:52`. The database rule is at `migrations/0000_baseline.sql:614`
+
+### R5-T10-10 The type `Tally` is exported from the Restore lifecycle without an importer
+- Verdict: delete now
+- Class: A
+- What it is: the word `export` on `Tally` served the separate module that restored single-row tables. That module is gone.
+- Places:
+  - `src/features/backup/core/restore-lifecycle.ts:43` (`Tally`): remove only the word `export`
+- Proof: 87d93607 (#1372, 2026-12-27) added the import in `restore-singletons.ts`, and 71e9f1fc (#1441, 2026-12-30) deleted that file. The remaining uses are in the same file (`src/features/backup/core/restore-lifecycle.ts:45`, `src/features/backup/core/restore-lifecycle.ts:47`, `src/features/backup/core/restore-lifecycle.ts:212`). The `Tally` that `src/features/x/core/x-api-read.ts:12` imports is another type, from `src/features/x/core/x-api-send.ts:22`.
+- Must keep working: `RunProgress` stays exported. Run `pnpm run typecheck`; it passed without the word.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one word)
+- Newest main: still there, same lines
+
+### R5-T10-12 The time of the next reset code in answers that carry a usable code
+- Verdict: delete now
+- Class: B
+- What it is: when you ask for an owner key reset code in the container log, the answer always carries `nextAt`, the time at which a new code can be written. The web app reads it only when every live code is already used. In the other two answers nobody reads it.
+- Places:
+  - `src/core/contract/access-wire.ts:57` (`ResetCodeWrittenResponseSchema`): delete `nextAt` from the first variant, the one where `issuedAt` is a number. Keep line 63
+  - `src/features/access/core/log-recovery.ts:26` (`LogCodeRequest`): delete `nextAt` from the variant `written`. Keep it in `recent` at line 29
+  - `src/features/access/core/log-recovery.ts:110` (`request`): delete the line. Keep line 98
+  - `src/features/access/http/access-routes.ts:157` (`registerResetCodeRoute`): delete `const { nextAt } = request;`
+  - `src/features/access/http/access-routes.ts:161` (`registerResetCodeRoute`): drop `nextAt`
+  - `src/features/access/http/access-routes.ts:168` (`registerResetCodeRoute`): write `nextAt: request.nextAt`
+  - `src/features/access/http/access-routes.ts:169` (`registerResetCodeRoute`): drop `nextAt`
+  - `src/features/access/http/access-contract.ts:126` (`writeResetCodeRoute`): say that `nextAt` is present only when `issuedAt` is null
+- Proof: `web/src/access/use-log-reset.ts:21` is the only reader, and it reads `nextAt` only when `issuedAt` is null. The other two answers use `useWithinMs` (`web/src/access/use-log-reset.ts:23-26`). The route is `/api/owner-key/reset-code`, which the document for agents leaves out, because `src/http/served-document.ts:84-88` keeps only paths below `/api/v1/`. The field came in with f9abb515 (#997, 2026-12-10).
+- Must keep working: three cases by hand or in `test/owner-key-reset.test.ts`: a new code is written, a code from a moment ago is still unused, and every code is used. The last one still shows when a new code is possible. The waiting time between two codes stays. Typecheck, lint and that test file passed with the change.
+- Step first: none. A reset page that was open during the update cannot read the new answer; reload it.
+- Goes with: none
+- Lines: 4
+- Newest main: still there, moved: `src/features/access/http/access-routes.ts:161`, `src/features/access/http/access-routes.ts:165`, `src/features/access/http/access-routes.ts:172`, `src/features/access/http/access-routes.ts:173`. The other three files have the same lines
+
+### R5-T10-16 Supplied pages in the test of fetcher plug-ins
+- Verdict: delete now
+- Class: A
+- What it is: two helpers in this test file still accept a page that the caller supplies. The test case that supplied one is gone.
+- Places:
+  - `test/fetcher-plugins.test.ts:12` (`Json`): delete the import
+  - `test/fetcher-plugins.test.ts:15-17` (`Supplied`): delete the interface and the blank line after it
+  - `test/fetcher-plugins.test.ts:31-32` (`paste`): drop the parameter `supplied` and send `{ url }`
+  - `test/fetcher-plugins.test.ts:34-35` (`pasted`): drop the parameter `supplied` and call `paste(url)`
+- Proof: 28bc8046 (#1162, 2026-12-24) removed the only call with `{ page: PAGE }`. The remaining calls at `test/fetcher-plugins.test.ts:43`, `test/fetcher-plugins.test.ts:59` and `test/fetcher-plugins.test.ts:67` pass only the address, and only `pasted` calls `paste`.
+- Must keep working: supplied pages in the product are another thing and stay. Run `test/fetcher-plugins.test.ts`; it passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 5
+- Newest main: still there, same lines
+
+### R5-T10-20 The session test helper accepts an empty answer
+- Verdict: delete now
+- Class: A
+- What it is: `sentFromLibrary` accepts an empty body and an answer without a code. That served a deleted test that expected a successful delete with status 204.
+- Places:
+  - `test/session-fixtures.ts:13` (`CodeSchema`): drop `.optional()`
+  - `test/session-fixtures.ts:30` (`sentFromLibrary`): `JSON.parse(answer.body)` in place of `JSON.parse(answer.body || "{}")`
+- Proof: 28bc8046 (#1162, 2026-12-24) removed the call that expected 204. The only remaining call, `test/restore-run.test.ts:141`, expects `LIBRARY_CHANGED`, which is status 412 with a code (`test/session-fixtures.ts:11`).
+- Must keep working: the delete from a stale library is refused. Run `test/restore-run.test.ts`; it passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 0 (two fallbacks)
+- Newest main: still there, same lines
+
+### R5-T10-23 The Export test helper returns a counter that nobody reads
+- Verdict: delete now
+- Class: A
+- What it is: `exportChanging` returns `changes`, the number of disturbances during an Export. Only deleted assertions read it.
+- Places:
+  - `test/export-change-run.ts:62` (`exportChanging`): remove only `changes` from the returned object
+- Proof: 28bc8046 (#1162, 2026-12-24) deleted the assertions on `exported.changes`. No caller in `test/export-changes.test.ts`, `test/exported-tables.test.ts`, `test/export-refused-records.test.ts` or `test/highlight-note.test.ts` reads the field. `readyEntries` (`test/export-change-run.ts:70-74`) reads only `id` and `status`.
+- Must keep working: the local counter at `test/export-change-run.ts:34`, `test/export-change-run.ts:43` and `test/export-change-run.ts:48` stays, because it limits the disturbances. `tails` stays. Run the four test files above; they passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one field)
+- Newest main: still there, same lines
+
+### R5-T10-24 Controls for an outage and a delay in the activation test helper
+- Verdict: delete now
+- Class: A
+- What it is: the helper can still simulate an unreachable session check, hold back an answer, count the requests and hand out the previous key. The tests that used this are gone.
+- Places:
+  - `test/activation-fixture.ts:72` (`owner`): return only `{ instance, fresh }`
+  - `test/activation-fixture.ts:77-80` (`Answers`): delete `sent`, `gate`, `down` and `checked`; keep `lose`
+  - `test/activation-fixture.ts:97-102` (`browserOf`): delete the branch for `answers.down` and the blank line after it
+  - `test/activation-fixture.ts:104-105` (`browserOf`): delete the counter `answers.sent` and the blank line after it. The two nested conditions can become one
+  - `test/activation-fixture.ts:108` (`browserOf`): `await Promise.resolve();` in place of `await answers.gate;`, so that the answer is still lost one turn later
+  - `test/activation-fixture.ts:123-126` (`quiet`): delete the four fields; only `lose` stays
+- Proof: 28bc8046 (#1162, 2026-12-24) removed the tests that set `gate` and read `sent`, and b3a62fcb (#1416, 2026-12-29) removed the last forwarding of `current`. The only importer is `test/owner-key-lost-answer.test.ts:7`. It calls `quiet(0)` and `quiet(1)` and takes `instance` and `fresh` (`test/owner-key-lost-answer.test.ts:17-18`, `test/owner-key-lost-answer.test.ts:45-46`).
+- Must keep working: `current` stays as a local value at `test/activation-fixture.ts:65-66`, because the new key is issued with it. The error must still come before the cookie is copied at `test/activation-fixture.ts:113`. Run `test/owner-key-lost-answer.test.ts`; it passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 17
+- Newest main: still there, same lines
+
+### R5-T10-25 `clearTimeout` among the window functions a test can replace
+- Verdict: delete now
+- Class: A
+- What it is: the type of the helper `giveWindow` still lists `clearTimeout`. No test replaces it through this helper any more.
+- Places:
+  - `test/react-page.ts:64` (`Given`): remove ` | "clearTimeout"`
+- Proof: 0bc2eac0 (#1440, 2026-12-30) and e0f70e5e (#1453, 2026-12-31) removed the last two such calls. The remaining calls replace `history` (`test/pasting-tab.ts:79`, `test/library-list.test.ts:71`) or `setTimeout` (`test/opening-reads.test.ts:60`).
+- Must keep working: only a type changes. Run `pnpm run typecheck`; it passed.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one alternative)
+- Newest main: still there, moved: `test/react-page.ts:65`
+
+### R5-T10-26 The Export's note planner recovers from a failed read for a request that never comes
+- Verdict: delete now
+- Class: B
+- What it is: when reading a group of Items fails, the planner forgets the group, so that the next request to the same planner reads it again. An Export never asks the same planner again after such an error. Only a test does.
+- Places:
+  - `src/features/item-note/core/plan-source.ts:173-181` (`itemPlanner`): replace with `const plans = await held.plans;` and `return (await plans.get(itemId)?.()) ?? null;`. The `try`, the `catch` and the reset of `held` go
+  - `test/item-planner.test.ts:56-65` (test "reads a group again for its next Item after one failed read"): delete
+  - `test/item-planner.test.ts:3` (`vi`): delete from the import
+- Proof: `plansOfChosen` (`src/features/item-note/core/plan-source.ts:192-201`) makes a new planner for every pass, and its only callers are `src/features/backup/core/export-items.ts:280` and `src/features/backup/core/export-change-files.ts:113`. Both ask for one Item after the other, and no `catch` stands between an error and the end of that pass. `readAgainOnce` (`src/core/kernel/read-again.ts:1-7`) asks again only after an answer that says "missing", not after an error. A retry of the job starts with a new planner. A second request for the same Item bypasses the group (`src/features/item-note/core/plan-source.ts:167`). The reset came in with 6476627b (#1207, 2026-12-25) and its test with c22a4f2d (#1284, 2026-12-26).
+- Must keep working: an error while reading still ends the pass and lets the job try again. Run `test/item-planner.test.ts` (the two other tests stay), `test/export-changes.test.ts` and `test/exported-tables.test.ts`; they passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 16
+- Newest main: still there, moved: `src/features/item-note/core/plan-source.ts:177-185`. The test has the same lines. The Export on main skips a lost file, but it still catches no error between two requests
+
+### R5-T10-102 An empty page without a link
+- Verdict: delete now
+- Class: A
+- What it is: `EmptyState` can be drawn without a link. Only the removed Topic page did that.
+- Places:
+  - `web/src/kit/EmptyState.tsx:9` (`link`): drop the default ` = null`
+  - `web/src/kit/EmptyState.tsx:10` (`link`): `link: Place` in place of `link?: Place | null`
+  - `web/src/kit/EmptyState.tsx:16` (`EmptyState`): `<PlaceLink to={link} />` without the condition
+- Proof: ccddf067 (#1436, 2026-12-30) removed `TopicItemsSection`, the last call without a link. The two calls that are left pass `library` (`web/src/highlights/HighlightsBody.tsx:23-28`) and `ai-settings` (`web/src/library/ListBody.tsx:49`).
+- Must keep working: the optional heading and the demo text stay. Check the empty Highlights page and the empty Library without a Provider by hand. The typecheck passed.
+- Step first: none
+- Goes with: none
+- Lines: 0 (a default, an alternative and a condition)
+- Newest main: still there, same lines
+
+### R5-T10-104 A group of choices without a description
+- Verdict: delete now
+- Class: A
+- What it is: `Choices` allows its caller to leave out `describedBy`. Only the removed Obsidian form did that.
+- Places:
+  - `web/src/kit/SettingParts.tsx:41` (`Choices`): remove only the question mark in `describedBy?: string | undefined`
+- Proof: 11b9f845 (#1434, 2026-12-29) removed `ObsidianForm`, which drew `<Choices labelledBy={id}>`. All three calls that are left pass the property: `web/src/look/LookChoices.tsx:44`, `web/src/settings/SavedToggle.tsx:42` and `web/src/settings/XReaderChoice.tsx:53`.
+- Must keep working: the value `undefined` stays allowed, because `web/src/look/look-row.ts:58` returns it when a row has no notes. Run `pnpm run typecheck`; it passed.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one question mark)
+- Newest main: still there, same lines
+
+### R5-T10-106 The Library's toolbar asks again whether the Library is empty
+- Verdict: delete now
+- Class: A
+- What it is: `ListTools` hides itself for an empty Library. An earlier layout drew it in that case. Today the page does not draw it at all when the Library is empty.
+- Places:
+  - `web/src/library/ListTools.tsx:48` (`shown`): `const shown = !unread;`, without `!view.empty &&`
+- Proof: before 5218ebc4 (#1140, 2026-12-24) `ListColumn` drew `ListTools` also for an empty Library. Today `web/src/library/LibraryPage.tsx:57` draws `LibraryContents` only when `view.empty` is false, and the same view reaches `ListTools` through `web/src/library/LibraryContents.tsx:72` and `web/src/library/LibraryFilters.tsx:34`.
+- Must keep working: keep `unread` at `web/src/library/ListTools.tsx:47`. A list that failed to load is never `empty` (`web/src/library/use-library-view.ts:87`), so only `unread` hides the tools then. Check by hand: an empty Library, a search without results, and a failed load with a known total of zero. Typecheck and `test/library-list.test.ts` passed.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one condition)
+- Newest main: still there, same lines
+
+### R5-T10-109 The Export's last step allows for a manifest that does not fit
+- Verdict: delete now
+- Class: A
+- What it is: the last step of an Export still flushes waiting records and handles a manifest that is too large for the remaining space of the slice. That was possible when this step shared a slice with replaced records and task pages. Today the step starts only in an untouched slice, and there the first file always fits.
+- Places:
+  - `src/features/backup/core/export-changes.ts:46` (`settled` in `quiet`): delete the line
+  - `src/features/backup/core/export-changes.ts:49` (`quiet`): `tally: { ...tally, changes }`
+  - `src/features/backup/core/export-changes.ts:52-54` (`quiet`): replace with `slice.writer.take(manifest);` and `return { changes, quietAfter: changes.from, unfinished };`
+- Proof: `advanced` calls `quiet` only after `slice.writer.untouched()` (`src/features/backup/core/export-changes.ts:72-79`), which means that no bytes and no calls are spent (`src/features/backup/core/export-change-slice.ts:131`). A waiting record line always follows a call and adds bytes (`src/features/backup/core/export-change-records.ts:20-36`), so none can wait here, and the record counts are the ones in `changes` already. `take` refuses a file only when `used !== 0` (`src/features/backup/core/export-change-slice.ts:121`), and nothing adds bytes before the manifest. The earlier shape, `manifestWritten`, went with b18827cf (#1092, 2026-12-20).
+- Must keep working: the last flush at `src/features/backup/core/export-changes.ts:121` stays, and so does the yes or no of `file` and `take` in `src/features/backup/core/export-change-slice.ts`, because ordinary files can still be too large for the rest of a slice. Leave that file unchanged: making `take` return nothing in the type alone breaks a lint rule. Run `test/export-changes.test.ts`, `test/export-slices.test.ts` and `test/exported-tables.test.ts`; they passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, moved: `src/features/backup/core/export-changes.ts:48`, `src/features/backup/core/export-changes.ts:51`, `src/features/backup/core/export-changes.ts:55-57`. The step now also writes a second file, `newest-notes.txt`, in the same `take` call; keep both arguments. The removal still holds there, because the files of one call are added together and the slice is still untouched
+
+### R5-T10-113 A cache of the write checker is cleared while it is empty
+- Verdict: delete now
+- Class: B
+- What it is: the write checker looks for functions that open a batch when it starts, and then clears the cache of batches. At that moment nothing has filled the cache.
+- Places:
+  - `tools/checks/writes/source-writes.ts:1021` (`findDoors`): delete `this.batches.clear();` and the blank line before it
+- Proof: the map is private, and only `batchOf` (`tools/checks/writes/source-writes.ts:765-778`) writes it. `findDoors` runs in the constructor and reaches only `opensDoor`, `elementsOf` and `gatherCall` (`tools/checks/writes/source-writes.ts:1024-1047`, `tools/checks/writes/source-writes.ts:635-763`), none of which calls `batchOf`. In a copy that threw an error when the map was not empty there, the whole check and both test files passed. It came in with 4f09c6d6 (#1391, 2026-12-28).
+- Must keep working: the later use of the cache and its mark against endless recursion stay. Run `node tools/checks/writes/check-writes.ts`, `test/check-writes.test.ts` and `test/check-writes-guards.test.ts`. The last one is slow and can pass its time limit on a busy computer; run it alone.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, same lines
+
+### R5-T10-117 Three stand-ins for browser functions that the popup tests never call
+- Verdict: delete now
+- Class: B
+- What it is: the fake page for popup tests offers three browser functions that nothing in its only test uses. No earlier form of the product is known that needed them.
+- Places:
+  - `test/popup-page.ts:11` (`WATCHER`): drop `unobserve: NOTHING`
+  - `test/popup-page.ts:30` (`WholeText`): delete its `getBoundingClientRect`
+  - `test/popup-page.ts:35` (`MISSING`): delete `Range: WholeText`
+- Proof: the only importer is `test/highlight-note-box.test.ts:28`. The code under test only observes and disconnects (`web/src/reader/use-placed-popover.ts:29-46`). Ranges are made with `new WholeText` directly (`test/popup-page.ts:28`, `test/popup-page.ts:116`). The list of rectangles at `test/popup-page.ts:31` is never empty, so `web/src/reader/place-popover.ts:63-71` never falls back to the single rectangle of a range.
+- Must keep working: the real fallback in `web/src/reader/place-popover.ts` stays, and so do the functions on elements at `test/popup-page.ts:73-74`. Run `test/highlight-note-box.test.ts`; it passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, same lines
+
+### R5-T10-120 The bot script can stop without a message
+- Verdict: delete now
+- Class: B
+- What it is: the helper `stop` of the bot script skips its message when there is none. Every call passes one.
+- Places:
+  - `bot/scripts/threadsift.sh:112` (`stop`): `echo "$2" >&2;` in place of `[[ -z "${2:-}" ]] || echo "$2" >&2;`
+  - `bot/CHANGELOG.md:3` (Unreleased): name the script change of the release
+  - `bot/VERSION:1`, `bot/SHA256SUMS:3`, `bot/RELEASE.sha256:1-6`, `bot/skills/threadsift/SKILL.md:188`, `bot/skills/threadsift-setup/SKILL.md:17`, `src/features/ai/core/expected-bot-release.ts:1-4`: do not edit by hand; `tools/bot-release.sh release` writes them
+- Proof: all 47 calls of `stop` in the script were listed. Each has a second argument with fixed text in it, also where it contains a value. The word `stop` at `bot/scripts/threadsift.sh:221` is a value in Python and unrelated. The line dates from f2fc4bc3 (2026-11-13).
+- Must keep working: an unknown command prints `bad-input` on the normal output and a message on the error output, and ends with code 2. Run the four `test/bot-script-*.test.ts` files, which passed with the change, and `tools/bot-release.sh check`, which was not run.
+- Step first: none
+- Goes with: the next normal Bot release. It is not worth a release of its own, because a changed script needs a new tag, which has to be published before the Instance that expects it is deployed, and your installed Bot has to update.
+- Lines: 0 (one condition)
+- Newest main: still there, moved: `bot/scripts/threadsift.sh:111`. The bot release there is `bot-v25`
+
+### R5-T10-132 Test helpers for scheduled tasks ask which task
+- Verdict: delete now
+- Class: A
+- What it is: three test helpers take the name of a scheduled task, and one of them falls back to the current time. That served the tests of the weekly Proposal checks, which are gone. Every call that is left names `sweep`.
+- Places:
+  - `test/claim-fixtures.ts:5-6` (`releaseClaim`): drop the parameter `task` and pass `"sweep"` to the statement
+  - `test/claim-fixtures.ts:9-13` (`holdClaim`): drop the parameter `task`, pass `"sweep"` to the statement, and make the time `at: number` without the default `Date.now()`
+  - `test/claim-fixtures.ts:18` (`nextSweep`): `releaseClaim(instance)`
+  - `test/claim-fixtures.ts:24-25` (`claims`): drop the parameter `task` and pass `"sweep"` to the query
+  - `test/sweep.test.ts:36` (`claims`): `claims(instance)`
+  - `test/sweep.test.ts:39` (`holdClaim`): `holdClaim(instance, NOW)`
+  - `test/node-job-loop.test.ts:56` (`releaseClaim`): `releaseClaim(instance)`
+  - `test/node-job-loop.test.ts:59` (`claims`): `claims(instance)`
+  - `test/node-job-loop.test.ts:63` (`claims`): `claims(instance)`
+- Proof: f83b25e0 (#1435, 2026-12-30) removed the calls with `overview_proposals` and `highlight_proposals` and the queries that compared several tasks. The only call of `holdClaim` passes its time.
+- Must keep working: the statements must go on naming the task, because the table also holds other scheduled tasks. Run `test/sweep.test.ts`, `test/node-job-loop.test.ts` and `test/related-candidates.test.ts`; they passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 0 (three parameters, a default and six arguments)
+- Newest main: still there, moved: `test/node-job-loop.test.ts:59`, `test/node-job-loop.test.ts:62`, `test/node-job-loop.test.ts:66`. The other two files have the same lines
+
+### R6-T10-1 A lint message recommends a request function that is gone
+- Verdict: delete now
+- Class: A
+- What it is: the lint message against a direct `fetch` in the core still names `ports.ai.request`, which the removed HTTP Providers used.
+- Places:
+  - `oxlint.config.ts:19` (`CORE_FETCH.message`): write `(ports.network), which holds the rules` in place of `(ports.network) or ports.ai.request, which hold the rules`
+- Proof: 6a584e54 (#1439, 2026-12-30) removed `request` from `AiRuntime`. This message is the only place in the repository that still names `ports.ai.request`. Requests to Grok Bot use `ports.network` (`src/features/ai/core/bot-task-send.ts:96`, `src/features/ai/core/grok-bot-ping.ts:21`).
+- Must keep working: the lint rule itself at `oxlint.config.ts:146`. A direct `fetch` in the core must still fail and recommend the network port.
+- Step first: none
+- Goes with: none
+- Lines: 0 (part of one)
+- Newest main: still there, same lines
+
+### R6-T10-2 A lint rule asks for parents that cannot be missing
+- Verdict: delete now
+- Class: B
+- What it is: the lint rule about deleting listed files tests twice for a parent node that Oxlint always supplies in that form.
+- Places:
+  - `tools/checks/lint/listed-file-deletes.ts:43` (`pushedInto`): delete `parent !== undefined &&` and keep `parent !== null` from line 44
+  - `tools/checks/lint/listed-file-deletes.ts:74` (`sourcesOf`): `declared.parent.parent` in place of `declared.parent?.parent`
+- Proof: the nodes come from Oxlint (`tools/checks/lint/syntax.ts:95-99`), whose types give every node a parent or null, never undefined. After line 72 the node is a variable declarator, and its parent is always a declaration. Both tests came in with 7a3cc556 (#1397, 2026-12-28). Typecheck and lint passed without them.
+- Must keep working: the exit for a missing definition at `tools/checks/lint/listed-file-deletes.ts:71` and the tests at lines 46 and 76 stay. Run `test/guard-lint.test.ts`; it passed. The formatter then puts the conditions on fewer lines: run `node_modules/.bin/oxfmt` on the file.
+- Step first: none
+- Goes with: none. T10-11 (The file cleanup spares kinds of files it does not know) is independent
+- Lines: 1
+- Newest main: still there, same lines
+
+### R6-T10-103 A test title promises a check that was removed
+- Verdict: delete now
+- Class: A
+- What it is: the title of a group of tests says that a job wakes up after two refusals. The tests of that are deleted.
+- Places:
+  - `test/x-intake-refused.test.ts:22` (`describe`): drop ` and wakes the job after two refusals`
+- Proof: 27076e84 (#735, 2026-11-21) wrote the group. 28bc8046 (#1162, 2026-12-24) deleted the tests that looked at deadlines, retries and waking. The one test that is left, from line 31 on, reads only the log.
+- Must keep working: the test itself does not change. Run `test/x-intake-refused.test.ts`; it passed.
+- Step first: none
+- Goes with: none
+- Lines: 0 (part of one)
+- Newest main: still there, same lines
+
+### R6-T10-105 The cut of a long X post asks whether anything was cut
+- Verdict: delete now
+- Class: B
+- What it is: the function that shortens a long X post tests whether the whole text was kept. It is called only when the text is too long, so that never happens.
+- Places:
+  - `src/features/x/core/x-joined-post.ts:160` (`cutAt`): remove only `kept !== text &&`
+- Proof: the only call (`src/features/x/core/x-joined-post.ts:171-173`) runs while the post is longer than allowed, and passes the length of the text less at least one byte. `utf8Length` and `prefixWithin` (`src/core/contract/encoding.ts:9-23`) use the same encoder, so the kept part is always shorter than the text. With images the allowed length can be negative; then the kept part is empty. It came in with 11279d68 (#682, 2026-11-21).
+- Must keep working: a cut at a space, inside a link, and beside a character of several bytes. Run `test/joined-post.test.ts`; it passed without the test.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one condition)
+- Newest main: still there, moved: `src/features/x/core/x-joined-post.ts:171`
+
+### R6-T10-107 Restore adds a counter for jobs that always exists
+- Verdict: delete now
+- Class: B
+- What it is: at the end of a Restore, one statement raises SQLite's counter for job numbers, and a second one adds the counter when it is missing. It is never missing, because the Restore itself runs as a job in that table.
+- Places:
+  - `src/features/backup/core/restore-sequences.ts:17-37` (`raised`): take the update at lines 19-22 out as its own function, which both callers use. Remove the optional parameter `when` and its use at line 29
+  - `src/features/backup/core/restore-sequences.ts:28-33` (`raised`): keep the insert with `notExists(...)` for the tables of the manifest, without the surrounding `and(...)`
+  - `src/features/backup/core/restore-sequences.ts:1` (`and`): delete from the import
+  - `src/features/backup/core/restore-sequences.ts:50` (`jobKeyWrites`): return a list with only the update for `jobs`. The condition that the number is above 0 goes too
+- Proof: `jobs` counts with AUTOINCREMENT (`migrations/0006_tidy.sql:10`). Starting a Restore inserts its job (`src/features/backup/core/restore-unit.ts:63-65`), and SQLite then keeps a row for `jobs` in `sqlite_sequence`, also after job rows are deleted. Nothing in `src` deletes from `sqlite_sequence`. The only caller is `src/features/backup/core/restore-finish.ts:34`, inside that job. The insert came in with 66095817 (#459, 2026-11-16), and b3a62fcb (#1416, 2026-12-29) made both callers share it.
+- Must keep working: the insert for the tables of the manifest stays, because such a table can have a counter and no rows. The update for `jobs` stays, also for an empty library, or a later job could reuse a number that stands in a restored file name. Run `test/restore-limits.test.ts`, `test/restore-run.test.ts` and `test/restore-finish.test.ts`; they passed with the change.
+- Step first: none
+- Goes with: none. T10-5 (The first of two sources for the highest restored job id) changes `jobKeyWrites` too, at line 48; the two can go in any order
+- Lines: 1 (one statement less for each Restore)
+- Newest main: still there, same lines
+
+### R6-T10-109 An old address for the test helper `jobRow`
+- Verdict: delete now
+- Class: A
+- What it is: `jobRow` moved to another test file, and the old file passes it on. That was kept only because splitting the imports would have broken a lint limit on the number of imports. The limit is off now.
+- Places:
+  - `test/bot-task-rows.ts:8` (`jobRow`): delete the line `export { jobRow } from "./job-fixtures.ts";` and the blank line after it
+  - `test/bot-kinds-apply.test.ts:22` (`jobRow`): import it from `./job-fixtures.ts`; keep `libraryDump` and `taskRow` from `./bot-task-rows.ts`
+  - `test/bot-kinds-stale.test.ts:22` (`jobRow`): the same split; keep `taskRow`
+  - `test/bot-task-route.test.ts:12` (`jobRow`): the same split; keep `taskRow`
+  - `test/bot-task-answer.test.ts:9` (`jobRow`): the same split; keep `taskRow`
+  - `test/grok-bot-provider-runner.test.ts:17` (`jobRow`): the same split; keep `taskRow`
+- Proof: a155b0fb (#784, 2026-11-25) moved the helper to `test/job-fixtures.ts` and names the limit `import/max-dependencies` as the reason for the old address. d320395e (#1160, 2026-12-24) turned the limit off (`oxlint.config.ts:93`). The five imports above are the only ones that use the old address; eight other files import it from `./job-fixtures.ts`.
+- Must keep working: run the five test files; they passed with the change. Run the formatter afterwards, because it sorts the new import lines.
+- Step first: none
+- Goes with: none. Change all six files together
+- Lines: 2 (and five import lines are added)
+- Newest main: still there, same lines
+
+### R6-T10-110 A style class on the loading list that no rule matches
+- Verdict: delete now
+- Class: B
+- What it is: the placeholder for a loading list carries the class `it-group`. The only style rule with that name needs two such groups next to each other, and the placeholder has one.
+- Places:
+  - `web/src/frame/ListParts.tsx:42` (`LoadingItems`): remove only `className="it-group"`; keep the `<div>`
+- Proof: a search for `it-group` in the whole repository finds the rule `.it-group + .it-group .it-day` (`web/src/library/library-desk.css:38`), the real groups (`web/src/library/ItemGroups.tsx:59`) and this placeholder. No test and no smoke flow uses the class. The name `it-groups` is another class. The markup came in with 5218ebc4 (#1140, 2026-12-24).
+- Must keep working: real groups keep the class. Look at the loading Library in the Desk Style before and after.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one attribute)
+- Newest main: still there, same lines
+
+### R6-T10-111 A second search for the row to focus when the Reader closes
+- Verdict: delete now
+- Class: B
+- What it is: when the Reader closes, the Library looks for the Item in the rows it shows. When it is not there, it searches the page for a link to the same Item. The page is drawn from the same rows, so the second search never finds one.
+- Places:
+  - `web/src/store/use-return-focus.ts:4` (`focusItemLink`): delete the import
+  - `web/src/store/use-return-focus.ts:55` (`useReturnFocus`): delete `if (focusItemLink(pane, id)) return;` and the blank line before it
+  - `web/src/store/item-focus.ts:12-18` (`focusItemLink`): remove the word `export`, return nothing, and keep only the focus call. Its use at `web/src/store/item-focus.ts:34` stays
+- Proof: `web/src/frame/use-reader-controls.ts:80` is the only caller of `useReturnFocus`, and it passes the list and the pane of the Library. The only link in that pane with such an address is the title of a row (`web/src/library/ItemRowTitle.tsx:40`), and the rows are drawn with the same `drawnRows` (`web/src/library/ListRows.tsx:60`). A list that is loading or failed draws no titles (`web/src/library/ListBody.tsx:30-32`). Waiting links have full web addresses (`src/core/contract/waiting-contract.ts:29-30`), which cannot equal the address searched for. The search came in with 5218ebc4 (#1140, 2026-12-24).
+- Must keep working: the order of the places for the focus: the next row after a deletion, the row you came from, the row where you started, the field for a link, and the list. Check by hand: close the Reader normally, after you deleted the open Item, and after you deleted the last Item. Typecheck and lint passed; no test covers the focus.
+- Step first: none
+- Goes with: none. R4-T23-2 (The mark `focus` in the request to bring a row into view) changes line 50 of the same file and is independent
+- Lines: 7
+- Newest main: still there, same lines. Main now takes the rows from `openRows`, which leaves out a deleted row that still offers Undo. Such a row has no link to its Item (`web/src/library/DeletedRow.tsx`), so the second search finds nothing there either
+
+### R6-T10-112 The Highlights list receives filters that it does not read
+- Verdict: delete now
+- Class: B
+- What it is: `HighlightsList` demands the current filters and never uses them. At the audited commit only the component around it does.
+- Places:
+  - `web/src/highlights/HighlightsList.tsx:2` (`Filters`): delete the import
+  - `web/src/highlights/HighlightsList.tsx:12` (`ListedProps`): delete `readonly filters: Filters;`
+  - `web/src/highlights/HighlightsBody.tsx:3` (`Filters`): import the type here
+  - `web/src/highlights/HighlightsBody.tsx:14-34` (`LoadedEntries`, `HighlightsBody`): add `readonly filters: Filters` to the props of both functions, take `filters` out of `listed` in `LoadedEntries`, and call `isFiltered(filters)` at line 22
+- Proof: `HighlightsList` is used once, at `web/src/highlights/HighlightsBody.tsx:30`. It takes only `state`, `entries`, `loadMore` and `clearAll` and passes nothing else on (`web/src/highlights/HighlightsList.tsx:17-51`). The property came in with 5218ebc4 (#1140, 2026-12-24).
+- Must keep working: at the audited commit, hiding the last Highlight shows the empty page without a filter and "no results" with one. Typecheck and lint passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 2 (at the audited commit about 3 lines are added in the component around it; on the newest main nothing is added)
+- Newest main: still there, and simpler now: nothing reads the filters any more. Delete `web/src/highlights/HighlightsList.tsx:2` and `web/src/highlights/HighlightsList.tsx:12`, and drop `filters={filters}` at `web/src/highlights/HighlightsMain.tsx:28`. `web/src/highlights/HighlightsBody.tsx` needs no change. `filters` itself stays in `HighlightsMain`, which uses it at line 31
+
+### R7-T10-1 The badge "Token refused" for the daily X check
+- Verdict: delete now
+- Class: B
+- What it is: Settings has a badge "Token refused" for a daily check of stored X posts that failed with `api-key-rejected`. The daily check can never end with that reason, so the badge never appears. No older version is behind it.
+- Places:
+  - `web/src/base/setting-exceptions.ts:13` (`EXCEPTION_TEXT.tokenRefused`): delete
+  - `web/src/base/setting-exceptions.ts:37` (`xException`): delete `if (reason === "api-key-rejected") return EXCEPTION_TEXT.tokenRefused;` and one blank line beside it
+- Proof: `xException` reads only the daily check, `check.scheduled` (`web/src/base/setting-exceptions.ts:33`), and its one caller is `web/src/settings/XSection.tsx:19`. Only the HTTP answer 401 gives `api-key-rejected` (`src/features/x/core/x-api-answer.ts:63-64`). Every call of the daily check goes through `answered` (`src/features/x/core/x-check-wire.ts:56-82`), which turns 401 and 403 into `refused-token` first. That becomes `api-refused`, `upload-expired` or `download-expired`. An answer that could not be read whole gives `api-unreachable` or `api-answer-refused` (`src/features/x/core/x-api-request.ts:84-117`). `test/x-check-wire.test.ts:10` states that 401 becomes `api-refused`. This is as old as the daily check (337c131f, #963, 2026-12-06); the badge came later, with 5218ebc4 (#1140, 2026-12-24).
+- Must keep working: a daily check that X refuses with 401 shows "Check failed", as today. "No credit" can appear and stays. Keep the reason `api-key-rejected` and its texts elsewhere: the check that you start by hand, the reading of posts and Verify can end with it, and the manual check is stored in another row. The badge was probably meant to work. If you want it, `answered` has to report 401 apart from 403, which is a repair and not part of this removal. Typecheck, lint and `test/x-check-wire.test.ts` passed.
+- Step first: none
+- Goes with: none
+- Lines: 3
+- Newest main: still there, same lines
+
+### R7-T10-2 Text ids for the files of an Export or Restore
+- Verdict: delete now
+- Class: B
+- What it is: the functions that build the file names of Exports and Restores accept the id of the run as a number or as text. Nobody has ever passed text, and no older version is behind it.
+- Places:
+  - `src/core/contract/file-keys.ts:210` (`exportFilesPrefix`): delete ` | string` from the type of `exportId`
+  - `src/core/contract/file-keys.ts:214` (`exportFileKey`): the same
+  - `src/core/contract/file-keys.ts:221` (`exportPieceKey`): the same
+  - `src/core/contract/file-keys.ts:229` (`exportTailKey`): the same
+  - `src/core/contract/file-keys.ts:233` (`restoreFilesPrefix`): delete ` | string` from the type of `restoreId`
+  - `src/core/contract/file-keys.ts:237` (`restorePartKey`): the same
+- Proof: all calls pass a number: `src/features/backup/core/export-zip.ts:37-39`, `src/features/backup/core/export-zip.ts:68-71`, `src/core/export-runs/export-removal.ts:19`, `src/core/export-runs/export-removal.ts:90`, `src/features/backup/core/restore-manifest.ts:22`, `src/features/backup/core/restore-manifest.ts:32`, `src/features/backup/core/restore-upload.ts:73`, `test/job-endings.test.ts:57` and `test/export-change-run.ts:13`. An id that is read back from a file name is turned into a number first (`src/core/contract/file-keys.ts:203-208`). The types came in with 706087d0 (#396, 2026-11-15) and ee2b375f (#428, 2026-11-15), whose calls passed numbers too.
+- Must keep working: the names do not change. Leave `itemFilesPrefix` and `itemFileKey` (`src/core/contract/file-keys.ts:88`, `src/core/contract/file-keys.ts:92`) as they are: a route passes them the id as text, and the typecheck fails without it. Typecheck of the app and of the Extension, lint and `test/job-endings.test.ts` passed with the six edits.
+- Step first: none
+- Goes with: none. R3-T22-1 (The second, longer name pattern for files in the file store) changes other lines of the same file and is independent
+- Lines: 0 (six alternatives)
+- Newest main: still there, same lines
+
+## Stays
+- R5-T10-13 AI Save accepts reasons for a refusal that it cannot give: `src/core/contract/ai-settings-contract.ts:118`. Tidying only. No reason can be deleted here: the list is shared with Verify and the AI tasks, which use the others. Save alone would need a new, narrower list and a new check in `src/features/ai/http/ai-routes.ts:110`, and nothing would go.
+- R5-T10-14 The page reader's worker sends a message with "unreadable" that is not read: `src/targets/node/page-reader-worker.ts:25`. Tidying only. The same message is needed for every other failure (`src/targets/node/page-reader.ts:101`). Leaving it out in one case needs a third form of the answer and a new branch, which is more code than today.
+- R5-T10-21 The reason "invalid effort" in the SQL that reads the last failed Digest task: `src/core/contract/digest-failure.ts:58-60`. Tidying only. The SQL is built from the whole list of reasons, and the line for this reason at `src/core/contract/digest-failure.ts:45` is needed today, because a Provider can refuse the effort before a task starts. Dropping one generated piece of SQL needs a new exception in the code.
+- R5-T10-107 The singular text "1 file" for a finished Export: `web/src/settings/export-text.ts:50`. Tidying only. A finished Export always holds more than one file today, but the shared function that fills the text needs both forms, and a plural-only text needs a new function body. The singular also becomes possible if you take R2-T26-1 (Empty record files in an Export, and the rules that step over them), because the zip of an empty library then holds no record files.
+- R5-T10-119 The settings row accepts a missing help text: `web/src/kit/SettingParts.tsx:123`. Tidying only. The optional help belongs to the shared type `Named` (`web/src/kit/SettingParts.tsx:54-58`), which `web/src/kit/FieldTop.tsx:19` needs in that form. Making it required for the row adds a second type and deletes nothing. Its last caller without help was the removed Obsidian form (11b9f845).
+
+## Notes
+- R3-T10-2 (The mark "parts released" on a Restore whose Start was refused) is the same thing as R3-T06-2 (The mark "parts released" on a Restore that is refused at Start). It is kept only there, with the same places. On the newest main its code and test lines are unchanged, and the trigger line `migrations/0000_library.sql:1217` is now `migrations/0000_baseline.sql:929`. The mark was therefore carried into the new baseline, and removing it needs a new migration or a changed baseline.
+- R3-T06-1 corrects R2-T08-1. Both belong to other files and are not repeated here.
+- No contradiction between the entries of this file was found. All edits above (without R3-T10-4, the `id` of the web app) were made together in one copy of the audited commit. Typecheck of the app and the Extension, lint, `check:writes` and 36 test files passed.
+- The same edits were made in a copy of the newest main. Its packages are newer than the installed ones, so its tests could not run. The typecheck there reported the same errors with and without the edits, all from the old packages.
+- The line numbers under "Places" are those of the audited commit.
+- Not run: `tools/bot-release.sh check` (R5-T10-120), and the checks by hand in a browser (R5-T10-102, R5-T10-106, R6-T10-110, R6-T10-111, R6-T10-112 and R3-T10-4).

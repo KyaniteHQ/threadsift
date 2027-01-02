@@ -1,0 +1,155 @@
+# P15
+
+### P15-1 Kind `proposals` for a Tidying (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: A Tidying has the kind `tidy`, but the Grok Bot gets it under the name of the removed Proposals, because the skill already installed in the bot refuses a kind it does not know.
+- Places: `docs/architecture/ai-tasks-and-providers.md:36`; `src/features/ai/core/bot-task-kinds.ts:25-27`; callers `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`; `bot/skills/threadsift/SKILL.md:61`; `test/bot-kinds-apply.test.ts:25-38`
+- Proof: The function only translates `tidy` for an installed skill of an older release, as the doc sentence itself says. Proposals went in f83b25e0 and the translation came with Tidying in d33f7b97. Today's skill and server ship from one repository, so the skill can list `tidy`. Roadmap item 3 plans it. In the same skill line `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` name kinds that no code of today creates (`proposals` only through this translation).
+- Needs a step first: change the skill to list `tidy` and update the owner's Grok Bot to it before the server stops translating. Otherwise the bot answers `unsupported-kind` to each Tidying.
+
+### P15-2 Doc sentence that explains itself by the removed Pins
+- Kind: removal
+- What / which older thing it serves: "There is no table of old names, because that would be the removed Pins." It refers to a feature that no longer exists (removed in f83b25e0).
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`, last sentence only
+- Proof: No code or other doc of today has Pins (outside changelog and history). The two sentences before it describe the current behaviour completely.
+- Needs a step first: none
+
+### P15-3 `revision` in the answer of `/api/settings/ai`
+- Kind: removal
+- What / which older thing it serves: The settings view still sends the revision counter. Its last readers, the model list request and OpenRouter Connect in the web app, were removed in 6a584e54.
+- Places: `src/core/contract/ai-settings-contract.ts:111`; `src/features/ai/core/ai-settings.ts:39` (`aiView`)
+- Proof: `AiView` is the only consumer type in the web app (`web/src/data/ai-api.ts:21`) and nothing under `web/src/settings`, `web/src/base/setting-exceptions.ts`, `smoke`, `tools`, `test` or `test-worker` reads `.revision` of it. The diff of 6a584e54 removes `useModelList(..., view.revision)` and the `revision` sent when Connect started. A save sends no revision back: the server loads and compares its own (`settingsAsLoaded`). Only the field of the answer goes. The column `ai_settings_revision.revision` and `LoadedAi.revision` stay, because every save and task start is guarded with them.
+- Needs a step first: none (an open tab of the older build fails to parse the answer until it is reloaded)
+
+### P15-4 `status` of an AI refusal in the answers and in `ai_tasks`
+- Kind: removal
+- What / which older thing it serves: The HTTP status of a refused AI call is stored in `ai_tasks.status`, read back for Verify and sent to the browser, where nothing reads it. No older reader was found; it is dead by use.
+- Places: API field `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema.status`), `src/features/ai/core/verify-model.ts:42`; column `src/core/schema/ai-task-tables.ts:21`; writes in `src/core/ai-tasks/ai-task-lifecycle.ts` (`Failure.status`, `failed`, `abandonedBotTasks`, `completedAiTask`), `src/features/ai/core/guarded-outcome.ts:41`, `src/features/ai/core/bot-task-send.ts:45`; only read `src/features/ai/core/bot-verify-wait.ts:96`
+- Proof: The single reader of the column is `refusalOf`, which passes it into the Verify answer. The web app uses `reason` and `levels` only (`web/src/settings/use-ai-form.ts:38-43`), the test of the Grok Bot uses `verdict.reason` only (`grok-bot-task-test.ts`), and the routes are owner-only. Logs take the status from the live answer (`grok-bot-send`, `grok-bot-ping`), not from the row. KEEP the status in memory: `retriesAi` (`ai-contract.ts:66-67`) decides by it whether `no-json` is tried again, so `AiRefused` needs it as an internal type, not as a wire field or a column. `BotSend.status` (`bot-task-send.ts:51`) is unread as well.
+- Needs a step first: none for the field; the column goes with the new single baseline
+
+### P15-5 `inputRevision` of kinds that nobody compares
+- Kind: removal
+- What / which older thing it serves: Every AI task must give an `inputRevision`, but only a Digest and an X link task are ever compared by it. Verify stores a constant 1, Related Items the Digest id, and Tidying the largest Digest id. It is left from the time when every task row recorded its input version.
+- Places: `src/features/ai/core/verify-model.ts:33`; `src/features/ai/core/ai-tasks.ts:48,56,83,122`; `src/features/ai/core/bot-verify-task.ts:19`; `src/features/related/core/related-kind.ts:46`; `src/features/catalog/core/tidy-kind.ts:205`; `src/features/ai/core/ai-kind-types.ts:21`; column `src/core/schema/ai-task-tables.ts:15` (NOT NULL); `test/related-pick-tasks.ts:11,20`
+- Proof: All reads of the column are `src/core/ai-tasks/ai-task-text.ts:22`, which is limited to `kind = 'digest'`, and `src/features/x/core/x-intake-writes.ts:36`, which takes the X link task. Related Items and Tidying judge staleness by their `context` and `holds`, not by this number. So for those two and for Verify the value has no effect. A CLI Digest does not need it either: its `inputs` are empty from the start. The column and the value stay for the Grok Bot's Digest (a withdrawal keeps the text of a task of the current generation) and for the X link task.
+- Needs a step first: none for the values if the column becomes nullable; the schema change goes with the new single baseline
+
+### P15-6 `not-configured` as a possible answer of `CliRunner.resolve`
+- Kind: removal
+- What / which older thing it serves: The type `CliSelection` says that choosing a model can refuse with `not-configured`. No runner does that.
+- Places: `src/core/contract/ai-contract.ts:100` (third value of the `reason` union)
+- Proof: The only implementation is `SlottedCli.resolve` with `select` (`src/targets/node/slotted-cli.ts`), inherited by `ClaudeCode` and `CodexCli`. It returns the connection, `model-not-found` or `invalid-effort`. A signed-out CLI is reported as `not-configured` elsewhere: by `cliRefusal` in `ai-settings.ts` and by `signInRefusal` during a run, and both stay.
+- Needs a step first: none
+
+### P15-7 Agent rule "Wire formats ... don't break old clients"
+- Kind: removal
+- What / which older thing it serves: The TypeScript skill tells agents to parse wire formats leniently (`ignoreUnknownFields`) "so forward-compatible changes don't break old clients".
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294`; note the local change in `.claude/skills/typescript-best-practices/UPSTREAM.md`, or an update from upstream brings it back
+- Proof: It is a direct instruction to write support for older clients, which this project does not have. The repository uses neither protobuf nor JSON-RPC, and the option does not exist in zod. The heading rule (validate once where data crosses in) stays without it.
+- Needs a step first: none
+
+### P15-8 Agent rule "Persisted JSON: versioned blob"
+- Kind: removal
+- What / which older thing it serves: The same list tells agents to store JSON as a versioned blob with a try/catch, so that a later build can recognise an earlier form.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:295`; the same note in `UPSTREAM.md`
+- Proof: A version inside stored JSON only helps another build to read it. Parsing stored JSON with a schema and refusing what does not fit is already covered by the sections "`unknown` over `any`" and "No `as` casts" of the same file.
+- Needs a step first: none
+
+### P15-9 `MultiEdit` in the lint hook
+- Kind: unsure
+- What / which older thing it serves: The hook also matches the tool `MultiEdit`, which older versions of Claude Code had.
+- Places: `.claude/settings.json:29`
+- Proof: The matcher dates from the first hook (fd7ca2b5, 4 November 2026) and was never revisited. The Claude Code session that made this audit offers `Edit` and `Write` and no `MultiEdit`. Not established from public documentation that no current version or setting offers it, so check Claude Code's tool list first. Without it `Edit|Write` still covers both tools.
+- Needs a step first: none
+
+### P15-10 Impeccable switches for Codex
+- Kind: unsure
+- What / which older thing it serves: `.codex/config.toml` sets four `IMPECCABLE_*` variables for the copy of the Impeccable skill that the repository used to carry. That copy was deleted in 5a4f4fcb.
+- Places: `.codex/config.toml:1-2` (`[shell_environment_policy]`)
+- Proof: 7073d7dc and 45209431 set these switches together with updates of the bundled skill. Since 5a4f4fcb "the project uses the installed impeccable plugin in place of its own copy", and that plugin is enabled only for Claude Code (`.claude/settings.json:22`). Nothing in the repository gives Codex the skill (`.agents/skills` holds only `layout-check`). It is still needed if the owner has Impeccable installed in his own Codex. The same variables in `.claude/settings.json:8-11` stay, because the plugin runs there.
+- Needs a step first: check whether Codex on the owner's machines has Impeccable installed
+
+### P15-11 Guide paragraph for npm 12
+- Kind: unsure
+- What / which older thing it serves: The guide tells what to do "On npm 12". The container's Node line (26.15) brings npm 11.
+- Places: `docs/guides/providers.md:60`
+- Proof: `.node-version` is 26.15.0, which ships npm 11.21.3 (run locally), and the image is `node:26-slim` by digest (`Containerfile:1`). The npm inside that digest was not inspected. The paragraph is reached only if the image has npm 12 or if the owner installed npm 12 into the volume. It prepares for a later version of an outside program, not for an older Threadsift.
+- Needs a step first: run `npm --version` in the current image. With 11 the paragraph has no reader yet; with 12 its condition "On npm 12" is always true and only the words of the condition go.
+
+### P15-12 Migration `0003_passkeys.sql`
+- Kind: removal
+- What / which older thing it serves: A step of the migration chain that changes an existing database. The new single baseline holds both tables at once.
+- Places: `migrations/0003_passkeys.sql:1-15`
+- Proof: With empty storage the chain and one baseline give the same tables. Both tables and every column are in use (`src/features/access/core/passkeys.ts:28-68,161-192`), so only the separate file goes.
+- Needs a step first: convert the migration records of the owner's Instances, as roadmap item 1 says
+
+### P15-13 Executors `http` and `caller` in test rows
+- Kind: removal
+- What / which older thing it serves: Two tests insert `ai_tasks` rows with executors that no code writes any more. `http` was the runner for AI services with an API key, removed in 6a584e54.
+- Places: `test/write-order.test.ts:31` (`'http'`), `test/x-withdraw-order.test.ts:54` (`'caller'`); found while following `src/features/ai/core/ai-tasks.ts:58`, outside this share
+- Proof: Today's writers give only `cli` (`ai-tasks.ts:58`) or `grok-bot` (`TextHolder` in `ai-task-writes.ts:20-22`). Both tests check the removal of a finished task and work the same with `cli`. Change the value; the tests stay.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/targets/node/claude-code.ts:43-57` `supportsSonnet56`: asks the version of an outside program that the owner installs himself. An older or pinned Claude Code must not be given a model it does not know, and a failed version check also leads to "no recommendation".
+- `src/targets/node/claude-models.ts:34` `DOCUMENTED_MODELS` and `AI_TEXT.modelsFromDocs`: used whenever the program gives no list, for example when the 15 second check runs out.
+- `src/targets/node/claude-code.ts:59-65` defaults and `catch` in `EnvelopeSchema`, and the optional fields in `claude-models.ts:15-20` and `codex-protocol.ts:11-64`: the input comes from outside programs whose version the app does not control.
+- `web/src/settings/use-ai-fields.ts:25-27` `fallsBack`, `AI_TEXT.recommendationFallback`, and the exception for a saved `recommended` in `src/features/ai/core/ai-settings.ts:54-60`: the saved choice outlives a restart after which the CLI no longer supports the pair or its version check failed.
+- `web/src/settings/use-ai-fields.ts:103` `offered`: a saved CLI can be uninstalled before the next start.
+- `docs/guides/providers.md:9` "Settings takes no API key of an AI service": it came after the removal of the API-key Providers, but it tells a new reader that `ANTHROPIC_API_KEY` belongs in the environment.
+- `src/features/ai/core/callback-credential.ts:15` check of `tst_`: refuses a wrong credential before the database is asked; there is only one prefix.
+- `src/features/access/core/bearer.ts` two grammars: agents that call the API send varied headers; the callback route accepts one exact form.
+- `src/features/ai/core/provider-row.ts:15-29` nullable `model` and `effort`: null for every choice but Custom, and for the field left empty in Custom.
+- `src/core/contract/provider-families.ts:6-13` `blankAsUnset`: the form sends an empty string for the field that is not filled in.
+- `src/targets/node/codex-home.ts:80-94` look first, then reserve and look again: two starts can race, and a `codex` command of the owner can create the names.
+- `src/targets/node/codex-home.ts:82` `chmod` after `mkdir`: the folder exists already in the image and after a sign-in.
+- `test/codex-pictures.test.ts:48` folder `older`: stands for another run of the owner's Codex, not for an older build.
+- `src/targets/node/codex-check.ts` and the test "the check before an update": for an update of Codex, which today's guide describes.
+- `tools/checks/writes/source-model.ts`: every exported method has a user among the checks of `tools/checks/writes`.
+- `web/src/settings/ai-text.ts` keys without a direct use (`refused`, `declined`, `unreachable`, `timeout` and others): read through `AI_TEXT[reason]` in `use-ai-form.ts:42`.
+
+## Files
+- /home/user/ts-src/docs/architecture/ai-tasks-and-providers.md: read
+- /home/user/ts-src/src/features/ai/core/ai-tasks.ts: read
+- /home/user/ts-src/web/src/settings/ai-text.ts: read
+- /home/user/ts-src/src/features/ai/core/callback-credential.ts: read
+- /home/user/ts-src/src/targets/node/claude-code.ts: read
+- /home/user/ts-src/src/targets/node/claude-models.ts: read
+- /home/user/ts-src/src/targets/node/cli-capture.ts: read
+- /home/user/ts-src/test/cli-process-ends.test.ts: read
+- /home/user/ts-src/src/targets/node/cli-process.ts: read
+- /home/user/ts-src/test/cli-sign-in.test.ts: read
+- /home/user/ts-src/src/targets/node/codex-boundary.ts: read
+- /home/user/ts-src/src/targets/node/codex-check.ts: read
+- /home/user/ts-src/src/targets/node/codex-cli.ts: read
+- /home/user/ts-src/test/codex-fixtures.ts: read
+- /home/user/ts-src/src/targets/node/codex-home.ts: read
+- /home/user/ts-src/test/codex-outcome.test.ts: read
+- /home/user/ts-src/test/codex-pictures.test.ts: read
+- /home/user/ts-src/src/targets/node/codex-pictures.ts: read
+- /home/user/ts-src/src/targets/node/codex-process.ts: read
+- /home/user/ts-src/src/targets/node/codex-protocol.ts: read
+- /home/user/ts-src/test/codex-surface.test.ts: read
+- /home/user/ts-src/.codex/config.toml: read
+- /home/user/ts-src/tools/sample-instance/fake-claude.ts: read
+- /home/user/ts-src/test/fake-model.ts: read
+- /home/user/ts-src/src/features/ai/core/guarded-outcome.ts: read
+- /home/user/ts-src/.claude/hooks/lint-fix.sh: read
+- /home/user/ts-src/test/model-verify.test.ts: read
+- /home/user/ts-src/.claude/skills/typescript-best-practices/references/patterns.md: read
+- /home/user/ts-src/test/provider-change-reopens.test.ts: read
+- /home/user/ts-src/src/core/contract/provider-families.ts: read
+- /home/user/ts-src/src/features/ai/core/provider-row.ts: read
+- /home/user/ts-src/src/core/kernel/provider-saved.ts: read
+- /home/user/ts-src/docs/guides/providers.md: read
+- /home/user/ts-src/web/src/settings/saved-ai-fields.ts: read
+- /home/user/ts-src/docs/architecture/security-model.md: read
+- /home/user/ts-src/.claude/settings.json: read
+- /home/user/ts-src/tools/checks/writes/source-model.ts: read
+- /home/user/ts-src/tools/sample-instance/stub-provider.ts: read
+- /home/user/ts-src/web/src/settings/use-ai-fields.ts: read
+- /home/user/ts-src/web/src/settings/use-ai-form.ts: read
+- /home/user/ts-src/src/features/ai/core/verify-model.ts: read
+- /home/user/ts-src/migrations/0003_passkeys.sql: read
+- /home/user/ts-src/web/src/settings/AccessActions.tsx: read

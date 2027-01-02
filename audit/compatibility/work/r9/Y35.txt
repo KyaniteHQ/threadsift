@@ -1,0 +1,92 @@
+# Y35
+
+### Y35-1 Ignore and deny entries of the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype/` was the design mock-up with the owner's real saves beside it. Its tracked files were deleted on 2026-12-24; only the rules that protected its data are left.
+- Places: `.gitignore:1-2`; `.dockerignore:3`; `vite.web.config.ts:21-22` (`PRIVATE_FILES`); `test/dev-server-files.test.ts:18`; `AGENTS.md:88` (first sentence, keep "all fetched content stays out of git"); `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: d320395e (#1160, "delete the tracked files of the old design prototype") removed all 34 files, and `git ls-files design/prototype` is empty. No code, tool or test of today reads or writes `data.json` or `img/`; the paths occur only in the places above.
+- Needs a step first: yes, for privacy. The two paths were always untracked, so the commit did not delete them from the owner's disk. He moves or deletes `design/prototype/` in every checkout first. Otherwise `git add` can stage his saves in a public repository, an image build can copy them, and the dev server can serve them.
+
+### Y35-2 Chrome sign-in with the service account's private key
+- Kind: removal
+- What / which older thing it serves: a second way to sign in to the Chrome Web Store with a stored key, beside the one-hour token of Workload Identity. It is a dead fallback, not tied to an older build.
+- Places: `.github/workflows/release.yml:357-358` (the two secrets) and the half `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` of the `if` at `:339`; `.github/workflows/extension-stores.yml:53,69-70`; `tools/extension-store-access.ts:23-24,30-32,68-77` and the key branch of `chromeAuthorization` (`:177` on, with `GOOGLE_TOKEN_URL`, `GoogleTokenSchema`, `CHROME_SCOPES`); `tools/extension-stores.ts:98-105` (`unusedChrome`); `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: the key is used only when the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty. It does not help when the token sign-in fails: that step has no `continue-on-error`, so the job stops before the tool runs. The doc says that the submission of 0.9.1 on 2026-12-27 used the token. 51089814 added both ways at once, the key "as the fallback". Without it, a missing token is refused by `storeAccess`.
+- Needs a step first: check that the environment `extension-stores` has `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` set (not visible from the repository). Afterwards delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`, and the key in Google Cloud.
+
+### Y35-3 Lint exemption for floating promises in tests
+- Kind: removal
+- What / which older thing it serves: the test runner before Vitest, `node:test`, whose `describe` and `it` return promises.
+- Places: `oxlint.config.ts:116` (`"typescript/no-floating-promises": "off"`)
+- Proof: ea99975a (#215) gives the reason, "a floating `describe` or `it` promise". 157ee3cf (#1169) moved the tests to Vitest, whose `it` returns nothing. In a copy without the line, oxlint over `test`, `test-worker` and `smoke` reports one place, `test/linear-text.test.ts:64` (`read(text);`), and a probe file with a floating promise was reported, so the rule does run. The three `vitest/*` lines below it are needed (23, 403 and 3 reports without them).
+- Needs a step first: none for data. Mark that one call as deliberate (`void read(text)`) in the same change.
+
+### Y35-4 Allowed inline comments `@vite-ignore`, `PURE`, `NO_SIDE_EFFECTS`
+- Kind: removal
+- What / which older thing it serves: an exemption in the comment ban for tool directives. The only `@vite-ignore` was in the Impeccable skill files, which are gone.
+- Places: `oxlint.config.ts:82-85` (`eslint/no-inline-comments` becomes plain `"error"`)
+- Proof: the pattern came with fd7ca2b5. 5a4f4fcb (#1430) deleted the last `import(/* @vite-ignore */ url)`. `git grep` finds `@__PURE__` only in `patches/drizzle-orm@0.45.4.patch`, which oxlint does not read, and `NO_SIDE_EFFECTS` nowhere. In a copy without the pattern, oxlint over the whole tree reports no inline comment.
+- Needs a step first: none
+
+### Y35-5 The state `unreadable` of an agent token's scopes
+- Kind: unsure
+- What / which older thing it serves: a token whose stored scope list this build does not know, such as one with a right that another build named differently. The list shows `{"kind":"unreadable"}` and the web app tells the owner to revoke the token.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102`; `src/features/access/core/tokens.ts:43-49,54`; `src/features/access/http/access-contract.ts:204` (text); `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200-201` (`scopesNone`); `test/token-scopes.test.ts:240-286`
+- Proof: today's build cannot create it. `createToken` is the only writer and stores `JSON.stringify` of a list that the schema checked, and agent tokens are in no Export or Restore (84605e5b says so). The test makes the state with a direct `update`. Unsure, because 84605e5b and b18827cf built it as handling of corrupt data, not for a named older build. The refusal must stay in any case: a list that does not parse gives no right (403), and it must not break the whole token list again, which was the bug of 84605e5b. Only the separate state and its text could go, for example by listing no scopes.
+- Needs a step first: run migration `0007_agent_change.sql` on every Instance (it renames the right `digest` to `change`), and check in Settings that no token shows "its scopes can't be read".
+
+### Y35-6 Artifact `release-pushed-<arch>-<attempt>`
+- Kind: unsure
+- What / which older thing it serves: a record of the pushed image digest from before the checks ran. Nothing reads it, and no older build is involved.
+- Places: `.github/workflows/release.yml:140-144`
+- Proof: `publish` downloads only `release-checked-*` (`:195`), and `git grep release-pushed` finds no other place, in docs either. The step "Record the pushed digest" (`:133-139`) stays, because `release-checked` uploads the same folder. Unsure, because 17cbeb07 added it on purpose ("retain proof digests"): when a check fails, a person can still find the digest of that attempt there for 7 days.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/x-author-rows.ts:13` `authors = []`: only the X parser sets `authors` (`x-thread.ts:185`); a Reddit thread has none today.
+- `test/github-answers.test.ts:335` `v2.not-sealed-here` and `SEAL_TAG` in `sealed-secret.ts:7`: the number comes from a dropped first form (d912940c), but the tag now only refuses other input.
+- `src/features/x/core/x-check-batch.ts:62` `previous`: the last run of the same build, which sets the slice and the job name of the next one.
+- `src/features/item/core/item-publish.ts:30` `replaced?`: absent when a fetch brings no text, and on the rebuild after a race.
+- `src/core/schema/library-change-tables.ts:10` index: serves the reads by table and `seq` of an Export's change passes.
+- `web/src/look/use-settings.ts:30,82` `parseStored`: reads the browser's own cache and another tab's choice, and ignores invalid values.
+- `.github/workflows/release.yml:12-15,353` `extension_version`: submits the Extension alone before v1.0.0, a current path. It refuses every version once a stable tag exists, so it can go after the v1.0.0 release, with `tools/extension-alone.ts`.
+- `.github/workflows/release.yml:189` test for the branch `release`: the first stable release can meet a repository without it.
+- `.github/workflows/release.yml:218-228,277-290` existing version tag, draft or Release: a rerun of a failed `publish` job.
+- `oxlint.config.ts:79,103-105,109-111`: the options for roles, `style`, `onClick`, `getElementById` and the two files with a list role each still prevent reports (checked by running without them).
+- `.gitignore:21` `.wrangler/`: `cf` and Miniflare still name that folder in their code.
+- `.gitignore:28-30` `!/.envrc` and `/.amp/`: the Amp orb setup came back with 0aa6acf4 and is in use (`.agents/setup`).
+- `.gitignore:10-19` `.impeccable/*`: the Impeccable plug-in is enabled in `.claude/settings.json`; what it writes today was not checked.
+- `docs/guides/install-with-an-agent.md:15` "version 1 is not released yet": true today; roadmap item 5 names only the landing page, README and AGENTS.md for this edit, so this sentence needs it too.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/export-restore-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/options/index.html: read
+- ~/.cache/threadsift-compat/src/src/features/backup/http/daily-copy-route.ts: read
+- ~/.cache/threadsift-compat/src/test/github-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsSection.tsx: read
+- ~/.cache/threadsift-compat/src/test/fetchers/first.mts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/item-queue.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/x-author-rows.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/options/main.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-publish.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-job.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/library-change-tables.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/syntax.ts: read
+- ~/.cache/threadsift-compat/src/test/planted-row.ts: read
+- ~/.cache/threadsift-compat/src/oxlint.config.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/http/restore-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Filters.tsx: read
+- ~/.cache/threadsift-compat/src/docs/guides/install-with-an-agent.md: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupToken.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-failed-picture.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/agent-token-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/use-settings.ts: read
+- ~/.cache/threadsift-compat/src/test/fetch-replaced-files.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-batch.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/database-context.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/reveal.ts: read
+- ~/.cache/threadsift-compat/src/.github/workflows/release.yml: read
+- ~/.cache/threadsift-compat/src/.gitignore: read
+- ~/.cache/threadsift-compat/src/web/src/library/LoadingLibrary.tsx: read

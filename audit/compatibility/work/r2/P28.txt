@@ -1,0 +1,146 @@
+# P28: test files `bot-task-orders` to `digest-after-fetch`
+
+### P28-1 Test of the agent-token scope conversion
+- Kind: removal
+- What / which older thing it serves: `test/change-scope-migration.test.ts` proves that migration 0007 turns the old `digest` right of a stored agent token into `change`. No token of today's build ever holds `digest`.
+- Places: `test/change-scope-migration.test.ts:1-41` (whole file); the code it tests, `migrations/0007_agent_change.sql` (the last `UPDATE agent_tokens`); its helpers `olderLibrary`, `converted`, `reading` in `test/migration-fixtures.ts:22-61`, which only the four migration tests use (`one-digest-`, `tidy-`, `highlight-note-`, `change-scope-migration.test.ts`)
+- Proof: `SCOPES` in `src/core/contract/agent-token-contract.ts:5` is read, add, change, delete, and `ScopeListSchema` checks a new token against it, so an empty database never holds `digest`. The test builds its input by stopping at the migrations before 0007 (`NEXT = "0007"`), which one baseline no longer has.
+- Needs a step first: start every Instance once with the current build, so 0007 has run on it, before the migrations become one baseline.
+
+### P28-2 Test that migration 0001 adds the copy columns to an older database
+- Kind: removal
+- What / which older thing it serves: the last test of `daily-copy-races.test.ts` applies `0000_library.sql`, stores an Export and a job as the build before the Daily copy did, then applies `0001_daily_copy.sql`.
+- Places: `test/daily-copy-races.test.ts:221-259`; its imports `readFileSync`, `join`, `DatabaseSync` at `:2-4`
+- Proof: the first half (`:232-247`) only shows that an older row survives the `ALTER TABLE`, and it names two migration files that go with the baseline. The second half (`:248-258`) checks live constraints: one live Export of each kind (`exports_one_live`) and `exports_copy_check`, both in `src/core/schema/export-tables.ts:22,49-51`. Keep that half as a test on the baseline schema if it is wanted.
+- Needs a step first: none for the test; the migration file goes with the baseline, after every Instance has run it.
+
+### P28-3 Test of a Grok Bot task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: it stores an `ai_tasks` row of the removed kind `topic_proposals` and expects 409, so that a Bot still working on a task of an older build cleans up.
+- Places: `test/bot-task-route.test.ts:128-140`
+- Proof: `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts:9`) knows digest, related_pick, tidy, the X intake and the sample, so no row of today's build has that kind. The last version of the test came with f83b25e0, which removed Proposals. No code goes with it: the 409 comes from the general check for closed tasks, first in `readableTask` (`src/features/ai/core/ai-task-read.ts:30`) and in `intakeOf` (`src/features/ai/core/bot-answer.ts:42`). The 409 of a failed task stays covered for the answer route at `:101-126`; a read of a closed task of a current kind could take the place of this case.
+- Needs a step first: none
+
+### P28-4 The Daily copy checks whether the database is newer than the running build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops an older build that still runs after a newer one migrated the database from starting a copy or from counting one as good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; uses in `src/features/backup/core/daily-copy.ts:73` (`dueCondition`) and `src/features/backup/core/copy-upload.ts:48`; test `test/daily-copy-races.test.ts:205-218`
+- Proof: both targets apply every migration of their own build before the first request, job or tick (`applyMigrations` in `src/targets/node/database.ts:49`, `migrate` in `src/targets/worker/migrate.ts:60`). So the newest applied name always equals `NEWEST_MIGRATION`, except in an older Worker isolate that still runs during a deploy, or after a rollback. The test can reach the state only by inserting a row `9999_next.sql`. In `copy-upload.ts` the rest of the precondition (this run, `ready`, `open`) and its `rebuild` stay, because a removed X post or a Restore can end a run during the upload. Without the check, an old isolate could store a copy in those minutes that the new build cannot restore.
+- Needs a step first: none in the data. At an update that has a migration, let no Daily copy run on the old Worker, or wait for the next copy of the new build before relying on one.
+
+### P28-5 A Daily copy that another build started ends as "replaced"
+- Kind: removal
+- What / which older thing it serves: the export job compares the stored `copy_layout` with the layout of the running build, so that a copy that the previous build began is not finished by the next one.
+- Places: `src/features/backup/core/daily-copy-rules.ts:30-41` (`runWithCopyCheck`, the part `copyLayout = currentLayout(ports)`); `src/features/backup/core/export-job.ts:95-98`; test `test/daily-copy-races.test.ts:187-203`
+- Proof: one build has one layout, because `currentLayout` hashes only constants of the build. The one other writer of the column, `copiesNoLongerCurrent` at the start of a Restore, runs in the same batch as `endedExport(..., "cancelled")` (`src/features/backup/core/restore-start-clearing.ts:16-24`), so the run is already closed. The Export that the owner starts has no such check (`isCopy(run)` guards it) and is stopped at an update by the migration itself (`migrations/0007_agent_change.sql`, second statement). Keep the `inBucket` half: the owner can change the bucket while a copy runs (`test/daily-copy.test.ts:118-120`).
+- Needs a step first: none in the data. Update while no Daily copy runs; a half-done one could mix the files of two builds.
+
+### P28-6 A new Daily copy starts at once after an update that changes the layout
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` stores a hash of the newest migration, the Export format and the columns, so today's copy of an earlier build does not count and a new one starts within a minute instead of within a day.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12,16-18` (`NEWEST_MIGRATION`, `currentLayout`); `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy.ts:75,80`; column `copy_layout` in `src/core/schema/export-tables.ts:22,44`; tests `test/daily-copy.test.ts:36-46`, `:97-99` and the words "after an update of the database" in the title at `:85`; docs `docs/architecture/export-backup-and-restore.md:26`, `docs/guides/self-hosting.md:146` (last sentence)
+- Proof: with one build all copies have the same hash, so the comparison never differs. It serves no particular old version, but every future change of the schema: a Restore refuses a zip of another migration, so the older good copies are then useless to the new build. What is lost: for up to 24 hours after such an update the bucket holds only copies that the previous build can restore. One use of the column is current and must stay in some form, for example as a yes/no column: a Restore empties it, so copies of the library before the Restore are not shown as the last good one (`src/features/backup/core/daily-copy-status.ts:44`) and a new copy starts at once (`test/daily-copy-races.test.ts:131-185`). `dueCondition` then needs that yes/no in place of the hash. `NEWEST_MIGRATION` and the import of the migration journal go when P28-4 goes too.
+- Needs a step first: existing rows keep a hash, which must be converted if the column changes its form.
+
+### P28-7 A Tidying is sent to the Grok Bot under the kind `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy`, because the skill that is installed in the owner's Bot refuses a kind it does not know. `proposals` was the kind of a feature that is gone. (Found while following the kinds in `test/bot-task-*`.)
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; the kinds in `bot/skills/threadsift/SKILL.md:61`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`
+- Proof: the doc line gives exactly this reason, and commit d33f7b97 added the function when the feature came. With a skill that names `tidy`, both sides use the kind that `BOT_TASK_KINDS` has.
+- Needs a step first: publish a bot release whose skill knows `tidy` and update the owner's Bot. Before that the Bot would answer a Tidying with `unsupported-kind`.
+
+### P28-8 The automation check looks for commands of Wrangler
+- Kind: removal
+- What / which older thing it serves: the pattern `d1 execute ... --file` in `MIGRATION` and the example `wrangler d1 migrations apply db --remote` in its test come from the tool that `cf` replaced.
+- Places: `tools/checks/automation.ts:26` (only the alternative `\bd1 execute\b(?=[^\n]*--file)(?![^\n]*--local)`); `test/check-automation.test.ts:81` (the word `wrangler` and `--remote`)
+- Proof: Wrangler left the repository with 10a9d8e9 and 5ab47c6f. The installed `cf` has `d1 migrations`, `d1 query` and `d1 raw` and no `d1 execute` (`cf d1 --help`). No file of the repository runs `wrangler`. The alternative `migrations apply` in the same pattern stays, because `cf d1 migrations apply` is today's command, and the test keeps its meaning with `cf` in the example.
+- Needs a step first: none
+
+### P28-9 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` at a Cloudflare deploy
+- Kind: unsure
+- What / which older thing it serves: two variables that point a deploy at a database and a bucket whose names do not follow the name of the Worker, as copies made before the move from Wrangler to `cf` could have.
+- Places: `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-69` and the two stubs at `:73-74` (their values are `old-library` and `old-files`); `docs/guides/self-hosting.md:234`
+- Proof: every install path of today names both after the Worker (`cloudflare.config.ts`, `README.md:99`, `docs/guides/install-with-an-agent.md:87`). Commit b51bfc0e added the variables when it removed `cloudflare.names.json`, which allowed other names, and `CHANGELOG.md:7` ties them to a copy "made before this release". d912940c removed the guide for moving such a copy and left the variables. The doubt: an owner who renames a Worker in the Cloudflare dashboard today also ends with names that do not match, and the variables are then the way back to the library. No doc names that case. For the live demo the variables are ignored on purpose; that rule goes with them.
+- Needs a step first: compare the names under Bindings of the owner's own Worker with the Worker's name. If they differ, move the data to resources with the right names first, or the next deploy starts with an empty library.
+
+### P28-10 The check that refuses a migration before the build
+- Kind: unsure
+- What / which older thing it serves: `earlyMigrations` refuses a script that migrates a real database before the build, because a failed build would leave the Worker that is already running, an older build, on the new schema.
+- Places: `tools/checks/automation.ts:23-26,118-134` and its use at `:226`; `test/check-automation.test.ts:21,27-29,78-125` and the cases at `:148-151`
+- Proof: its only effect is to protect the older build that still serves; the new build migrates by itself (`src/targets/worker/migrate.ts:60`). Against removal: it guards the order of the normal deploy (`tools/live-deploy.sh:53`), where a build that fails is a failure of today, and without the check such a mistake would stop the running Instance until the next good deploy. If the live deploy stops migrating by itself (`docs/architecture/decisions-and-evidence.md:104` says it does so only for its rollback), nothing is left for the check to guard.
+- Needs a step first: decide first whether the live deploy keeps its own migration step.
+
+### P28-11 The guide names an old image that restores old copies
+- Kind: removal
+- What / which older thing it serves: three sentences tell how to bring back a zip from before the change to one Digest form, with the image `sha-0bc2eac...`, and then convert it. (Found while following the Daily copy.)
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker."
+- Proof: only an Export of an earlier build needs that image, and 71e9f1fc added the text together with that change. Once the migrations are one baseline, the last step ("the start converts the library") no longer works. The sentence before it, that a Restore needs a build with the same database, describes the check of today and stays.
+- Needs a step first: make a fresh Export or Daily copy of every real library with the current build and restore it once as a proof, because the older copies are lost afterwards.
+
+### P28-12 Scopes of an agent token that "cannot be read"
+- Kind: unsure
+- What / which older thing it serves: the token list answers `{"kind":"unreadable"}` for a token whose stored scopes hold an unknown word or are no list. P28-1 tests such rows (`test/change-scope-migration.test.ts:20-23`).
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-49,54`; the description in `src/features/access/http/access-contract.ts:204`; the screen in `web/src/settings/TokenRow.tsx:248` and `web/src/settings/token-marks.ts:11`; `CHANGELOG.md:11`
+- Proof: `createToken` writes the scopes that the request schema accepted, so with an empty database every list is readable. Only a token of a build with other scope names, or a damaged row, gives this answer. Refusing such a token must stay. Unsure is only whether the separate answer and its line on the screen are more than recognition of another build's data: they also show a damaged row honestly, where an empty list would look like a token without rights.
+- Needs a step first: start every Instance once with the current build, which converts `digest`, and look in Settings for a token whose rights cannot be read.
+
+## Looked old but stays
+- `test/bot-task-orders.ts:190,205` "answered before" and `resent`: a resend with a new credential is current behaviour after refused answers and after a lost send.
+- `test/bot-task-route.test.ts:101` a failed task and one past its deadline: both arise from a late Bot of the same build.
+- `UNSUPPORTED_TASK` (`src/http/task-answer.ts:3`): a Bot can send an X read to `/result`, whose kind is not answered there. On the read route the same answer refuses a row that cannot be described, which is a refusal and no support for an old kind.
+- `test/clock-set-back.test.ts`: dates ahead come from a clock that was wrong, not from another build.
+- `job_name` of `x_checks`, reused from the previous row (`src/features/x/core/x-check-state.ts:49`): each new Daily check needs the same name to find its job at X again.
+- `test/check-writes.test.ts:103-107` "an older holder may still carry": a worker of the same build whose claim expired.
+- `keep_bindings` (`cloudflare.config.ts:15`, `test/cloudflare-config.test.ts:24-31`): keeps the variables and secrets an owner sets in the dashboard, at every deploy.
+- `test/cloudflare-config.test.ts:41-47` Version URLs off: Access does not guard them, whichever version they show.
+- `test/cli-sign-in.test.ts:65-74` Claude Code from 2.1.354 on: the version is that of the owner's own program, not of Threadsift.
+- `test/codex-surface.test.ts:59-79` and `surfacesPass`: checks an outside program that updates on its own.
+- `test/codex-pictures.test.ts:48` the folder `older`: another run's pictures in the owner's Codex folder.
+- `test/comment-view.test.ts:157-168` the cause `older`: a thread that changed after its Digest, with no new Digest since.
+- `test/credential-states.test.ts` a missing or another sealing key: a Cloudflare install starts without the key, and an owner can set a wrong one.
+- `test/daily-copy.test.ts:268-281` leftovers of a long outage: owed deletions when the bucket does not answer.
+- `ne(copyLayout, "")` (`src/features/backup/core/daily-copy-status.ts:44`): marks copies of the library before a Restore, a current case.
+- The failure `replaced`: also ends the owner's ready Export when he starts another, and a copy whose bucket changed.
+- `test/d1-migrations.test.ts`: runs the migration runner on an empty database and holds for one baseline too.
+- `.dev.vars` in `test/dev-server-files.test.ts:14`: `cf dev` still reads its secrets there.
+- `test/delete-answers.test.ts:68-83`: a device with a wrong clock.
+- `test/correction.test.ts:177` a Tidying that read the old title: a race within one build.
+- `drizzle-kit migrate|push` in `tools/checks/automation.ts:26`: drizzle-kit is installed and still has these commands.
+
+## Files
+- /home/user/ts-src/test/bot-task-orders.ts: read
+- /home/user/ts-src/test/bot-task-route.test.ts: read
+- /home/user/ts-src/test/bot-task-rows.ts: read
+- /home/user/ts-src/test/bot-task-steps.test.ts: read
+- /home/user/ts-src/test/browser-storage.ts: read
+- /home/user/ts-src/test/change-scope-migration.test.ts: read
+- /home/user/ts-src/test/check-automation.test.ts: read
+- /home/user/ts-src/test/check-writes-guards.test.ts: read
+- /home/user/ts-src/test/check-writes.test.ts: read
+- /home/user/ts-src/test/claim-fixtures.ts: read
+- /home/user/ts-src/test/cli-process-ends.test.ts: read
+- /home/user/ts-src/test/cli-sign-in.test.ts: read
+- /home/user/ts-src/test/clock-fixtures.ts: read
+- /home/user/ts-src/test/clock-set-back.test.ts: read
+- /home/user/ts-src/test/cloudflare-config.test.ts: read
+- /home/user/ts-src/test/codex-fixtures.ts: read
+- /home/user/ts-src/test/codex-outcome.test.ts: read
+- /home/user/ts-src/test/codex-pictures.test.ts: read
+- /home/user/ts-src/test/codex-surface.test.ts: read
+- /home/user/ts-src/test/comment-view.test.ts: read
+- /home/user/ts-src/test/copy-bucket-fixtures.ts: read
+- /home/user/ts-src/test/correction.test.ts: read
+- /home/user/ts-src/test/credential-states.test.ts: read
+- /home/user/ts-src/test/d1-migrations.test.ts: read
+- /home/user/ts-src/test/daily-copy-races.test.ts: read
+- /home/user/ts-src/test/daily-copy.test.ts: read
+- /home/user/ts-src/test/database-calls.test.ts: read
+- /home/user/ts-src/test/database-calls.ts: read
+- /home/user/ts-src/test/database-connection.ts: read
+- /home/user/ts-src/test/declared-answers.test.ts: read
+- /home/user/ts-src/test/declared-answers.ts: read
+- /home/user/ts-src/test/delete-answers.test.ts: read
+- /home/user/ts-src/test/deleting-page.ts: read
+- /home/user/ts-src/test/demo-jobs.test.ts: read
+- /home/user/ts-src/test/dev-server-files.test.ts: read
+- /home/user/ts-src/test/digest-after-fetch.test.ts: read

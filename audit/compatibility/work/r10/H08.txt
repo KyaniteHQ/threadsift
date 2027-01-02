@@ -1,0 +1,162 @@
+# H08: history slice 42d1a11d .. 556709c2 (27 and 28 November 2026, 54 commits)
+
+Main leads: H08-1 (YouTube Items under an older key), H08-2 (named import cursor without a client), H08-4 to H08-7 (rest of Reddit threads).
+
+### H08-1 Lookup of Items stored under an older form of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Before 72853412 (1 December) the same video was stored under several keys (`m.youtube.com/...`, extra parameters). The Paste, the batch, the page save, the Daily budget and the `url` filter still search for those old keys and take the oldest match.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-113` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, and `addresses` in `Naming` at :14), `:130` `firstStored`; callers `src/features/paste/core/links-held.ts:21`, `save-link.ts:98` and `:242`, `page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`; tests `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122`.
+- Proof: The message of 72853412 states the purpose: "When only older spellings exist, reuse the lowest matching Item id" and "Keep stored keys and aliases intact". Today each save takes its key from `parseLink`, and `storedLink` gives another key only when an old one is already stored. I ran `parseLink` twice over 79,092 generated YouTube addresses: the second run never changed the key, so today's build writes one key per video. Both tests insert the old keys by hand.
+- What stays: a plain match on `items.normalized_url` for a whole link, and the alias lookup for a short link (`aliasedItemsRead`). `HeldLink.address` is used by those paths too.
+- Needs a step first: Yes. Give each stored YouTube Item the key that `parseLink` makes today. Where two Items then share one key (unique), decide which one stays, and keep the Notes and Highlights of both. Without this step a Paste of such a video makes a second Item. Restore does not check that `normalized_url` is in today's form (`restore-cell-schemas.ts:57`), so also take a fresh Export after the conversion.
+
+### H08-2 Named import cursor: `import` of the batch, `GET /api/imports/{name}`, table `imports`
+- Kind: removal
+- What / which older thing it serves: The old Import page and older bot releases kept their position under a name. The web app stopped in 623d12bd (30 December), and the bot keeps its position in `bookmark_window`, a table of its own since b18827cf.
+- Places: `src/core/contract/import-contract.ts` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`, `IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`); `src/core/contract/batch-wire.ts:17`, `:21`, `:33`; `src/features/paste/core/import-cursor.ts` (whole); `src/features/paste/core/batch-paste.ts:266-295`; `src/features/paste/http/import-route.ts` (whole); `src/features/paste/http/batch-routes.ts:41` and `:62`; `src/core/schema/import-tables.ts:7`; three triggers `migrations/0000_library.sql:1163-1173`; `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json:23`; cases in `test/batch.test.ts`, `restoring.test.ts`, `token-budget.test.ts`, `token-scopes.test.ts`, `waiting-links.test.ts`, `restore-limits.test.ts`, `table-rows.ts`; the words "such as the import cursor" in `docs/architecture/export-backup-and-restore.md:44`.
+- Proof: No client in the repository sends or reads it. `web/src/paste/batch-api.ts` sends `batchOf(links)`, which holds only `links`, and reads only `results`. The bot sends only `{"links": [...]}` (`bot/scripts/threadsift.sh:237`), checks only `results` (:709), and uses `/api/imports/x-bookmarks-marker` with its own table. The Extension sends no batch. `skills/threadsift-api/SKILL.md` names no import. 623d12bd says "The cursor stays for the Grok Bot", which today's bot script does not use.
+- What he loses: an own script of an agent that found the field in the OpenAPI document can no longer store a position. Sending the whole list again is safe, because held links answer `known`.
+- What stays: `bookmarkWindow`, `BOOKMARK_IMPORT`, `BookmarkWindow*` and `bookmark-window-route.ts`. The reserved-name rule goes with `ImportNameSchema`.
+- Needs a step first: Update the Grok Bot to a release with the bookmark window. Then drop the table in the baseline change; its rows can go.
+
+### H08-3 Cursor write without a check of the stored value
+- Kind: removal (part of H08-2; a smaller cut if the owner keeps H08-2)
+- What / which older thing it serves: `import` without `previous` overwrites the stored cursor with no check. 418af93a kept this form because "the X bookmark sync of the Threadsift bot sends that form".
+- Places: `src/core/contract/import-contract.ts:32-36` (`previous: z.null().optional()`), `src/features/paste/core/import-cursor.ts:30-34` (the `onConflictDoUpdate` branch) and `if (previous === undefined) return { cursor }` in `saveImport`.
+- Proof: The bot now saves through `PUT /api/imports/x-bookmarks-marker` with `previousUpdatedAt` (`bot/scripts/threadsift.sh:203`). No other sender exists, see H08-2.
+- Needs a step first: update the Grok Bot.
+
+### H08-4 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Comments of Reddit threads, which no build stores since 1a54df54 (30 December). Migration 0002 deleted the stored ones.
+- Places: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sister table was already narrowed (`thread-tables.ts:33`, `migrations/0002_one_digest.sql:170`). A `threads` row can only be `x`, and comments are written with the same Item source.
+- Needs a step first: Migration 0002 or later has run on each database. Then narrow the CHECK in the baseline change.
+
+### H08-5 Column `source` on `threads` and `thread_comments`, and the filters on it
+- Kind: unsure
+- What / which older thing it serves: The column told Reddit threads from X threads. Only one value is left.
+- Places: `src/core/schema/thread-tables.ts:23`, `:41` and the two foreign keys on (`item_id`, `source`); `THREAD_SOURCES`, `ThreadSource` in `item-contract.ts:14-16`; `thread-store.ts` (`headerInsert`, `commentInsert`); `source = 'x'` in `thread-removal.ts:40`, `x-check-ids.ts:12`, `x-check-locate.ts:86`.
+- Proof: The three filters on `thread_comments` can never exclude a row, so they are dead (removal). The column itself still does one thing: with the foreign key to `items (id, source)` it makes the database refuse a thread on an Item that is not from X. I did not establish whether a current path relies on that refusal.
+- Needs a step first: H08-4.
+
+### H08-6 Letters and letter case in a comment id
+- Kind: removal
+- What / which older thing it serves: Reddit's base-36 comment ids. c41ba5df added the lower-casing for `T1_ABC` and `C1`.
+- Places: `src/core/contract/comment-id.ts:5-9` (`[A-Za-z\d]` and `.toLowerCase()`), used by `digest-schema.ts:19`, `:25`, `highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`.
+- Proof: The only comments stored today are X replies, whose ids pass `StatusIdSchema` (digits, `src/core/contract/x-wire.ts:11`). c41ba5df says itself: "X reply ids are digits, so they keep their value". With digits only, a letter id gets the schema's 400 instead of a miss.
+- Needs a step first: Migration 0002 has run, so that no Reddit comment or Highlight on one is left.
+
+### H08-7 "was removed" and "from a bot" in the comment texts
+- Kind: removal
+- What / which older thing it serves: Reddit's `[deleted]` and `[removed]` bodies and its bot accounts such as AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`), `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`).
+- Proof: 1a54df54 deleted `DELETED_BODY`, `REMOVED_BODY` and `BOT_ACCOUNTS` from `src/features/source/core/comment-filter.ts`. `isPlainCodeDrop` now drops only an empty reply and a short agreement, and `eligible` comes from nothing else (`thread-parse.ts`, `nodeOf`). Keep "empty" and "only a short agreement".
+- Needs a step first: none
+
+### H08-8 First browser fills the Instance's missing Look settings
+- Kind: removal
+- What / which older thing it serves: Browsers that held their Theme and look only in `localStorage`, before 2c719f20 (4 December) moved these settings to the Instance. That commit's doc says: "The first browser that has a stored choice for a setting fills its missing row."
+- Places: `src/features/access/http/look-routes.ts:28` (`POST /api/settings/look/initialize`), `src/features/access/core/instance-look.ts:23` `initializedLook`, `web/src/look/look-api.ts:21` `initializeLook`, `web/src/look/look-queue.ts:43` `initialized` and the `missing` / `filled` part of `firstRead` (:193-204), `test/look-routes.test.ts:43`.
+- Proof: Today a pick is first stored as a waiting choice (`threadsift.look-pending.*`) and sent with PATCH, and `firstRead` skips a setting that has such a choice. Accepted values are in the Instance's row before they reach the cache, and no product code deletes a row of `instance_look`; a Restore leaves the table alone. Two corner cases still reach it with today's build, and the removal changes them: a new, empty database behind an address this browser used before starts with the default look, and a pick whose waiting entry the browser could not store and whose PATCH failed is not sent again after a reload.
+- Needs a step first: Open the app once in the browser whose look should win, and check the look on a second browser.
+
+### H08-9 Default for a stored Look value that this build does not know
+- Kind: removal
+- What / which older thing it serves: A row of `instance_look` with a Style or value that a later build took away, such as the Style `library`.
+- Places: `src/core/contract/look-contract.ts:55-64` `storedLook` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`).
+- Proof: Only `writeLook` and `initializedLook` write the table, both behind the strict `LookValuesSchema`, and an Export does not carry it (`test/backup-tables.test.ts:34`, "destination-owns"). So with one build each stored value parses. `knownLook` can read the rows instead; it leaves out an unknown value.
+- Needs a step first: Delete the rows of `instance_look` whose value is not an option of `LOOK_SETTINGS`, or pick each look setting once.
+
+### H08-10 Check whether the browser has `webRequest`
+- Kind: removal
+- What / which older thing it serves: The first form of c9415780, where `webRequest` was an optional permission and could be missing.
+- Places: `extension/lib/instance-call.ts:105` (`if (!("webRequest" in browser)) return NO_WATCH;`).
+- Proof: The same commit then moved `webRequest` to the fixed permissions (`extension/wxt.config.ts:50`), so each installed copy of today's Extension has it. `callInstance` is reached only through `instanceRequest` in the worker. `NO_WATCH` stays, because the `catch` below uses it when a listener is refused.
+- Needs a step first: none
+
+### H08-11 Guide to restore a zip from before the change to one Digest form
+- Kind: removal
+- What / which older thing it serves: Exports made before migration 0002, through one old image (`sha-0bc2eac0...`) or one old commit on Cloudflare.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker".
+- Proof: The sentences name one particular older build and serve only its zips. Today's Restore refuses them with `other-release`, and that check stays.
+- Needs a step first: Convert every Instance, take a fresh Export and a fresh Daily copy of each, and prove that one restores. After that the old zips are of no use.
+
+### H08-12 Rollback to a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: A build without passkeys that runs on a database which has them.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them in the database ...").
+- Proof: The line describes only what an older build does and what to do after going back to it. No code belongs to it.
+- Needs a step first: none
+
+### H08-13 Names and addresses kept for the installed bot
+- Kind: removal
+- What / which older thing it serves: The installed bot script calls `/api/items`, `/api/items/batch` and `/api/topics`, and the installed skill refuses the kind `tidy`.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`); `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`, used in `ai-task-read.ts:38` and `bot-task-send.ts:62`; the kinds `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals` in `bot/skills/threadsift/SKILL.md:61`; the old addresses in `bot/scripts/threadsift.sh:31-37`; `test/bot-kinds-apply.test.ts:38`; the exception sentences in `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3` and `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: Roadmap item 3 plans it. The product registers only the `/api/v1` addresses of these three, and only `kindForBot` turns `tidy` into `proposals`.
+- Needs a step first: Release a bot script and skill with the new addresses and the kind `tidy`, and update the owner's Bot. Then remove the server side.
+
+### H08-14 Test of a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: An `ai_tasks` row of the removed kind `topic_proposals`.
+- Places: `test/bot-task-route.test.ts:128-142`.
+- Proof: The test writes the kind with SQL, because no code can. The 409 comes from `acceptsAnswer`, before the kind is read, so the case proves nothing about kinds. The case above it covers an answer to a closed task of a current kind; it does not cover a read of one, so keep that read there with a current kind. `botKindOf` must keep its null answer: a result sent for an X intake task reaches it.
+- Needs a step first: none
+
+### H08-15 Migration chain 0001 to 0008, with its conversions and tests
+- Kind: removal
+- What / which older thing it serves: Databases made since 28 December. The files convert rows, drop old tables, end running Exports and refuse to start over an unfinished Restore of the previous build.
+- Places: `migrations/0001_*.sql` to `0008_*.sql`; `test/migration-fixtures.ts`, `one-digest-migration.test.ts`, `tidy-migration.test.ts`, `change-scope-migration.test.ts`, `highlight-note-migration.test.ts`; `roadmap.md:7`.
+- Proof: An empty database needs only the final schema, which one baseline can hold. The four tests start from `olderLibrary`, a database of an earlier migration. The runner, the refusal of a foreign database and the guard values that product code writes (`REFUSED_AS`) stay.
+- Needs a step first: Run the last chained build on every Instance, finish or cancel each Restore, rewrite the migration records, and take a fresh Export, because a new baseline makes earlier Exports impossible to restore.
+
+### H08-16 Rule that a migration refuses an unfinished Restore of the previous build
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore that one build started and the next build would finish.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; the `INSERT INTO guards ... SELECT 2 FROM restores` in 0002, 0006, 0007 and 0008.
+- Proof: With one build a migration never meets a Restore in progress. What he loses: a later update during a Restore would convert half a library. He can instead finish or cancel the Restore before each update.
+- Needs a step first: H08-15.
+
+### H08-17 Rollback files for migrations
+- Kind: removal, my choice
+- What / which older thing it serves: Going back to an older build after a migration.
+- Places: `--rollback` in `tools/checks/migration-dry-run.ts:76`, `:88`, `:104`; `rolledBack` and `runInTransaction` in `tools/checks/migration-compare.ts:177-210`; `docs/architecture/ci-releases-and-rollback.md:73`, `:191`, `:192`.
+- Proof: No rollback file is in the repository, and no workflow passes the option. What he loses: a checked way to undo only the schema. The copy of the database file and D1 time travel (:190) still bring back the state from before an update.
+- Needs a step first: none
+
+### H08-18 Patch releases may carry no migration
+- Kind: removal, my choice
+- What / which older thing it serves: Instances on an earlier patch of the same minor version, which could then go back and forth between patches.
+- Places: `tools/release.ts` (`patchBaseline`, `refuseMigrations`, and the part of `check` after `beforeFirstStable`), `migrationChanges` and `fetchTag` in `tools/release-git.ts`. `beforeFirstStable` stays, because `tools/extension-alone.ts:20` uses it.
+- Proof: bef6b4c2 added it as a promise between releases; no stable tag exists, so it has never applied. What he loses: the promise that a patch update never changes the database. The comparison of the version files (`versionDifferences`) is a separate check and stays.
+- Needs a step first: none
+
+### H08-19 Version tag `v2` on a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: A number that tells this sealing format from another one.
+- Places: `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG`, `partsOf`; `test/sealed-secret.test.ts`.
+- Proof: One format is written and the same one is read, with no branch for another. Without the tag, a value of another shape fails on its number of parts and a foreign one fails in AES-GCM. What he loses: a cheap mark for a later change of the format.
+- Needs a step first: Save each secret again (GitHub token, X API token, Provider and Grok Bot key), or strip the prefix in the baseline change.
+
+## Looked old but stays
+- `itemAliases`, `holdsNoRival`, `aliasRaised` (80977852): a short link saved today needs its alias, and two Pastes of one short link can race.
+- `COMMENT_KINDS` value `more`, `STUB_TEXTS.more`, `moreNode`: came with Reddit, but an X thread with missing replies writes it (`threadNodesOf`, `test/x-verify-job.test.ts:77`).
+- `thread_comments.score`: holds the likes of an X reply and orders the replies for the Digest (`thread-selection.ts:71`).
+- `unsupported-reddit` (`supplied-page.ts:14`): was kept for an older Extension, but it also refuses a page that an agent sends for a Reddit link, and a plug-in's page (`plugin-fetch.ts`). Its case in `extension/lib/refusal.ts:41` only completes the `switch`.
+- `other-release`, `other-build` and the repeated check in `verifiedRelease`: refuse a zip that does not match; no conversion behind them.
+- `copy_layout` of a Daily copy: a Restore empties it, so that copies of another library no longer count. Its part for a new layout only starts a new copy.
+- Sweep and Resume on one clock, the wait of a new Restore for the late writes of a cancelled one, the delete of tasks no Digest names (6085889f, 556709c2, a9a050a2): races within one build.
+- `bookmark_window` with `previousUpdatedAt`: two runs of today's bot can race.
+- `test/look-routes.test.ts:26-41` sends `library`, `plex` and `density`: proves the refusal of any unknown choice; only the sample values are old.
+- `cachedValues` in `look-storage.ts`: rejects unreadable browser storage one value at a time.
+- `FIRST_STABLE` and the release candidate rules: about the next release, not an older one.
+- Cancel of a pending Chrome review (`extension-chrome-upload.ts:224`): the normal way to submit a newer version.
+- "older" as the cause of unfiltered comments (`comment-view.ts`): a Digest made before a refresh of its Item.
+- `NS_ERROR_*` and `net::ERR_*` tables: two current browsers.
+
+## Covered
+- Read in full: the messages of all 54 commits of `H08.txt` (322 KB), in four parts without a keyword filter. The message of 42d1a11d ends in the middle of a word in git itself.
+- Gone with nothing left that I found: the grok CLI with its update, probe, lock, notes and settings (81974ea4, 535f7e53); the MCP search; `tools/copy/write-copy.sh`; Topic merges, Proposals, Pins, the weekly checks and Topic overviews outside the bot files (7e17053b, 56271dad); the Reddit session, Arctic Shift and Fill (db9139f9, 75df8746); the Extension's `cookies` and `browsingActivity` permissions and its message that the Instance is older; the Import page; the Library Style's fonts.
+- Followed into today's code: guards and the Restore hold, Export checkpoint, import cursor, short links and link names, comment ids, Look settings and their storage, Grok Bot tasks, the Related pick's version, the Extension's calls, address check, refusals and manifest, the release plan and release command, migrations 0002 and 0006 to 0008.
+- Partial: 1a314ba4 and c27680e1 (Library Style): I searched only for the old Style and font names, not token by token through the CSS. 51089814 (stores): I read the Chrome item and upload tools in part and did not trace each environment variable. Migrations 0001 and 0003 to 0005 I did not read in full. `docs/architecture/ci-releases-and-rollback.md` I read in parts, and the other docs only through word searches and the cited lines.
+- Run: one script of my own that imported `parseLink` (deleted). No tests and no query plans were run.

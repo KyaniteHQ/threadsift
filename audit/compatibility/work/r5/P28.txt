@@ -1,0 +1,144 @@
+# P28
+
+### P28-1 "This page is from a different version of Threadsift" message
+- Kind: removal
+- What / which older thing it serves: A message with a Reload button for a tab of one build that talks to an Instance of another build.
+- Places: `web/src/base/version-message.ts:1-9` (`showOtherVersion`, whole file); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); callers `web/src/base/calls.ts:7,171` (`parsedBody`) and `web/src/store/library-deletions.ts:5,32-34`.
+- Proof: `parsedBody` shows it only when a body is JSON but does not match the schema. Page and Instance share those schemas (`src/core/contract/*`), so within one build that does not happen. An answer from something in between, such as a sign-in page of a proxy, is HTML, so `response.json()` throws before this line. The other caller is the `no-route` refusal of P28-2, which one build cannot produce either. What stays: the `safeParse` and `throw body.error`, so a body that does not fit still fails the call and its screen shows its normal failure. Origin 5218ebc4 (#1140), changed in 0bc2eac0 (#1440).
+- Needs a step first: reload every open tab after the update.
+
+### P28-2 `no-route` refusal of a delete, for an Instance without the delete route or the clock header
+- Kind: removal
+- What / which older thing it serves: A current tab that asks an older Instance to delete an Item: one that has no `POST /api/items/{id}/delete`, or sends no `threadsift-now` header.
+- Places: `web/src/store/delete-api.ts:51-52` (`case 404`); `web/src/store/deletion.ts:16` (`Refusal`), `:32` (`instanceNow: () => number | null`), `:72-74` (`?? this.calls.now()`), `:115`; `web/src/store/deletions.ts:64-68` (`instanceNow() === null` and the refusal), `:146` (silences the failure message); `web/src/store/library-deletions.ts:32-34`.
+- Proof:
+  - The route never answers 404. A missing Item answers 200 `gone` (`src/features/item/http/guarded-delete-route.ts:81-83`, `src/core/compose/guarded-delete.ts:53,64`), and its declared errors are the access refusals, 409 and 412.
+  - Every answer that passes `access` carries the header (`src/http/access.ts:173`, `src/http/response-headers.ts:30-32`). A page can press Delete only after it read the session and the Item through `asked`, which stores the time (`web/src/base/calls.ts:137`). `ahead` is never set back to null (`web/src/base/instance-clock.ts:4-10`).
+  - The `?? now()` in `Deletion` is a second check behind the first: `press` already refuses when `instanceNow()` is null.
+  - All three pieces came with the route and the header in one commit, 5218ebc4 (#1140).
+  - Afterwards a 404 falls into `default` and gives `refused`, so the owner sees "Couldn’t delete". Keep the `signIn === null` check, which the type of the sign-in needs, and give it `refused` or no refusal.
+- Needs a step first: none
+
+### P28-3 Shape checks on the browser's own Restore keys
+- Kind: removal
+- What / which older thing it serves: `databaseOfKey` takes a key apart and rejects an empty database, an id that is not digits and extra dots. It was written for several kinds of entries and for keys without a database, which older builds stored.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-20` (`databaseOfKey`); `web/src/data/library-switch.ts:15-19` (`owner !== undefined`).
+- Proof: The only writer of `threadsift.restore.*` is `keyOf(database, id)` (`library-entries.ts:22-24,30-34`), with a database name of 32 hex characters (`src/core/schema/access-tables.ts:26`) and a numeric id. So every key has exactly the accepted form and each rejecting condition is always false. The checks came in 5165a806 (#857) beside Note drafts and keys with no database. d912940c (#1400) removed the form without a database, and ce6d2f8f (#1433), 6a584e54 (#1439) and 0bc2eac0 (#1440) removed the other kinds. What today needs is one condition: on entering a library, remove each key that starts with `threadsift.restore.` and not with `threadsift.restore.<database>.`. That also removes a malformed key, which today's code leaves until sign-out.
+- Needs a step first: none
+
+### P28-4 A Digest that is "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: Code for a Digest whose `generation` is higher than its Item's. Only a Restore of an Export that read the Item before a refresh and the Digest after it made such a pair, and Exports have recorded every change made while they run since b18827cf (20 December 2026).
+- Places:
+  - In this share, the tests: `test/served-reads.test.ts:16-20,34-37,70-115` ("shows no Digest that is ahead of its Item") and `:118-147` ("keeps a restored Digest ahead of its Item out of AI tasks until replaced"). Line 131 and the candidate `b` in it cover an older Digest and stay.
+  - The code they keep: `src/core/digest-state/digest-stored.ts:23-25` (`coversGeneration`), `:27-33` (`DigestRule`, `digestOn`), `:39-49` (`currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`), `:55-74` (the rule in `digestGenerationBy`, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/search.ts:131,152`; `src/features/item/core/search-rebuilt.ts:125,170-171`; `src/features/catalog/core/filing.ts:41`; the `rule` parameter in `thread-generation.ts`, `thread-store.ts`, `item-selection.ts` and `thread-read.ts`.
+  - Rule and doc: `tools/checks/writes/derived-rows.ts:34-35,251-252` (`DIGEST_AHEAD`), `docs/architecture/module-rules.md:45`.
+- Proof:
+  - Origin: 654bde46 (#1039, 13 December) names the cause: "when the Export read the Item row before a refresh and the Digest after it". A week later b18827cf (#1092) added `library_changes` ("write every change made while an Export runs into its zip").
+  - Today an Export ends only when no change followed its last pass, and the batch that ends it checks that again (`export-changes.ts:95-106`, `export-checkpoint.ts:25-44`, both in `src/features/backup/core`). Restore keeps only the last version of each row (`restore-changes.ts`, `survivingRows`), so the pair never stands in the library, not even halfway through a Restore.
+  - No other writer makes one: a Digest is stored with its Item's generation under a guard (`digest-publish.ts:83,120`, `digest-opening.ts:45-59`), and an Item's generation only rises.
+  - Without such pairs the rules `current` and `stored` select the same rows, because both take an older Digest. One plain join on the Item id replaces both.
+  - An older Digest is current behaviour: `hasOlderDigest` stays, and so does a Digest shown until its replacement is ready.
+  - Left over: Restore has no rule that compares the two numbers, so a zip edited by hand could still hold such a pair. A check in Restore would refuse it, if the owner wants one.
+- Needs a step first: on each Instance, look for rows with `digests.generation` above `items.generation`, because a library restored from an Export made before 20 December can hold them. Make those Digests again or delete them with their Tag links, before the code goes.
+
+### P28-5 `reading` and `without` in the seeds of the served reads
+- Kind: removal
+- What / which older thing it serves: Values for the query parameters of `GET /api/shelf`, the shelf of started Items, which is gone.
+- Places: `test/served-reads.ts:38-39` (`SEEDED.reading`, `SEEDED.without`).
+- Proof: `SEEDED` is read by the name of a path or query parameter of the served document (`:94,104`). No route has a parameter with either name; the query schemas are in `src/http/route-input.ts:52-87` and `src/features/catalog/http/topic-list-route.ts:13`. Both keys were added in a9df2f67 (#1402), when `src/features/item/http/shelf-routes.ts:37-38` declared them. 0bc2eac0 (#1440) removed that route and left the keys.
+- Needs a step first: none
+
+### P28-6 `itemRevision` in the answer to a pasted text
+- Kind: unsure
+- What / which older thing it serves: `PUT /api/items/{id}/text` answers 200 with `itemRevision`, which no part of today's build reads. No link to an older version was found; it looks copied from the Note route.
+- Places: `web/src/data/keeping-api.ts:84-102` (`sendPastedText` takes only the status); `src/features/item/http/pasted-text-routes.ts:28-31,56`; `src/features/item/core/pasted-text.ts:31,76,143` and the `revised` read in its `commit`.
+- Proof: The route is for the signed-in owner only, and `sendPastedText` is its only caller in `web`, `extension` and `bot`. Its two users look at `kind` and then read the Item again (`web/src/reader/PastedText.tsx:46-63,142`). The client has ignored the body since the route came in fdecfec6 (#1447), so a 204 would do. Unsure only whether an unread field that never had an older reader belongs in this work. The same field stays in the Note and Highlight answers, which the Reader uses.
+- Needs a step first: none
+
+### P28-7 `outcome` in the answer to a delete
+- Kind: unsure
+- What / which older thing it serves: `POST /api/items/{id}/delete` answers 200 with `outcome: "deleted" | "gone"`, and the page does the same for both. No link to an older version was found.
+- Places: `web/src/store/delete-api.ts:45-48`; `src/core/contract/guarded-delete-contract.ts:28`; `src/features/item/http/guarded-delete-route.ts:57-60,81-83`; tests `test/guarded-delete.test.ts:21,23,62`.
+- Proof: The route takes only the owner's session, and `deleteItem` is its only caller. It parses the body, drops the value and returns `gone` for both. It has done so since 5218ebc4 (#1140). The parse has one small effect: a 200 that did not come from the Instance, such as a proxy's page, counts as no answer and is asked again. A 204 checked by its status would keep that.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/base/text.ts:128-133` `timeout` and `network` as failure reasons: a fetch writes them today (`src/features/item/core/settle.ts:87-90`).
+- `web/src/base/text.ts:307-308` `gave-up` and `interrupted`: the second is written by a Restore of an Export that caught an unfinished Digest (`restore-rewrites.ts:55`).
+- `web/src/base/x-api-text.ts:43-46` `partOld`, `partRecent`: the daily check splits by the age of the posts when X is too slow.
+- `web/src/base/x-api-text.ts`, `x-text.ts`: each read note and check failure still has a writer in `src/features/x/core`.
+- `web/src/data/access-api.ts:67-72` an answer without `activateWithinMs`: a reset with a configured code has no such limit.
+- `web/src/data/access-api.ts:82-84` a 2xx that is not 204: can come from a sign-in proxy in front of the Instance.
+- `web/src/data/entered-library.ts:11,41,45` a time in the future, no Web Locks, a failed lock: a clock set back, and plain HTTP on a LAN.
+- `web/src/data/session-state.ts:43-57` `dropped`: a race of a Restore with a session read in the same build.
+- `web/src/data/reset-retry.ts`: a new secret takes time to reach a Cloudflare Worker.
+- `web/src/data/passkey-api.ts:71` `requireResidentKey`: serves browsers that know only the first WebAuthn level, not an older Threadsift.
+- `web/src/store/delete-api.ts:26-29` `too-early` and `signed-in-again`: a check of the input, and a second tab that signed in again.
+- `test/served-routes.test.ts:87,108-121` keywords of OpenAPI 3.0: checks what today's schema library writes.
+- `test/source-rules.test.ts:47-50` writers without an account id: Grok Bot sends none today (`src/core/contract/x-wire.ts:103`).
+- `test/search-page.test.ts:22` "whatever view the address names": the address still takes `view`.
+- `test/state-owner-lint.test.ts`: every file and table that it names exists.
+
+## Files
+- `web/src/base/text.ts`: read
+- `web/src/base/topmost-modal.ts`: read
+- `web/src/base/unavailable.ts`: read
+- `web/src/base/use-escape-dismissal.ts`: read
+- `web/src/base/use-flow.ts`: read
+- `web/src/base/use-form.ts`: read
+- `web/src/base/use-hidden-result.ts`: read
+- `web/src/base/use-latest.ts`: read
+- `web/src/base/use-polling.ts`: read
+- `web/src/base/use-read.ts`: read
+- `web/src/base/use-ticket.ts`: read
+- `web/src/base/use-toggle.ts`: read
+- `web/src/base/version-message.ts`: read
+- `web/src/base/wait-text.ts`: read
+- `web/src/base/when-on-page.ts`: read
+- `web/src/base/write-deadlines.ts`: read
+- `web/src/base/x-api-text.ts`: read
+- `web/src/base/x-text.ts`: read
+- `test/search-page.test.ts`: read
+- `test/search.test.ts`: read
+- `test/served-reads.test.ts`: read
+- `test/served-reads.ts`: read
+- `test/served-routes.test.ts`: read
+- `test/session-first-read.test.ts`: read
+- `test/session-fixtures.ts`: read
+- `test/session-revocation.test.ts`: read
+- `test/session-unreachable.test.ts`: read
+- `test/settings-frame.ts`: read
+- `test/share.test.ts`: read
+- `test/short-link-alias.test.ts`: read
+- `test/short-link-fixtures.ts`: read
+- `test/short-link-hops.test.ts`: read
+- `test/short-links-together.test.ts`: read
+- `test/shown-messages.ts`: read
+- `test/sign-out-all.test.ts`: read
+- `test/sign-out-forgets.test.ts`: read
+- `test/sign-out-menu.test.ts`: read
+- `test/source-rules.test.ts`: read
+- `web/src/data/access-api.ts`: read
+- `web/src/data/ai-api.ts`: read
+- `web/src/data/database-context.ts`: read
+- `web/src/data/entered-library.ts`: read
+- `web/src/data/held-activation.ts`: read
+- `web/src/data/item-text.ts`: read
+- `web/src/data/keeping-api.ts`: read
+- `web/src/data/library-entries.ts`: read
+- `web/src/data/library-switch.ts`: read
+- `web/src/data/passkey-api.ts`: read
+- `web/src/data/reset-retry.ts`: read
+- `web/src/data/session-state.ts`: read
+- `web/src/data/setting-save.ts`: read
+- `web/src/store/api.ts`: read
+- `web/src/store/delete-api.ts`: read
+- `web/src/store/delete-text.ts`: read
+- `web/src/store/deletion-messages.ts`: read
+- `web/src/store/deletion.ts`: read
+- `web/src/store/deletions.ts`: read
+- `web/src/store/item-focus.ts`: read
+- `test/sql-list-types.test.ts`: read
+- `test/state-owner-lint.test.ts`: read
+- `test/statement-plans.test.ts`: read

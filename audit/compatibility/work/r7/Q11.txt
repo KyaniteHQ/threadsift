@@ -1,0 +1,118 @@
+### Q11-1 Three unversioned bot addresses
+- Kind: removal
+- Drop the exact aliases `/api/items`, `/api/items/batch` and `/api/topics` and both Hono path overrides. Change check, search, save, bookmarks-send and topics to their `/api/v1` addresses.
+- Places: src/http/app.ts:15–27 (`BOT_ADDRESSES`, `servedPath`), src/targets/node/index.ts:7,22, bot/scripts/threadsift.sh:31–37, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, roadmap.md:27.
+- Proof: fc8e5564 identifies the installed script and outer container router. The Extension already saves at extension/lib/save-request.ts:43 and the API skill prefixes calls at skills/threadsift-api/SKILL.md:22. Switch literal callers at smoke/saved-item.ts:24, test-worker/built-worker.test.ts:121, test/bot-script-links.test.ts:49 and test/bot-bookmark-sync-harness.ts:31. Other unversioned subpaths such as Item status are separate routes. Unmatched addresses fall through src/http/app.ts:48.
+- Needs a step first: Pause sync and bot calls, finish open runs, install the new script alongside the new Instance and replace the pinned template. Otherwise even the setup check fails.
+
+### Q11-2 Tidying sent as a Proposal
+- Kind: removal
+- Retire `kindForBot` in the webhook and task read. Replace `proposals` with `tidy` in the skill.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61, test/bot-kinds-apply.test.ts:27,38, docs/architecture/ai-tasks-and-providers.md:36, roadmap.md:27.
+- Proof: src/core/compose/bot-kinds.ts:9–16 registers `tidy`. The real task, schema and answer already use that kind internally. The installed skill would reject the name at line 62. Keep the application test with the real name.
+- Needs a step first: Finish or requeue pending Tidying work. Pause dispatch until the new skill is saved and enabled on the Bot. Updating the script alone leaves the old skill live.
+
+### Q11-3 Three more retired task names
+- Kind: removal
+- Delete `topic_overview`, `topic_proposals` and `disagreement_proposals` from the instructions for answering tasks.
+- Places: bot/skills/threadsift/SKILL.md:61, roadmap.md:27.
+- Proof: The entire registry at src/core/compose/bot-kinds.ts:9–16 has Digest, Related pick, Tidying, X intake and a sample Digest. None maps to these three. Keep the unknown-kind refusal.
+- Needs a step first: Resolve any old tasks and webhook runs before replacing the installed skill.
+
+### Q11-4 Closed Proposal task fixture
+- Kind: removal
+- Remove the obsolete `topic_proposals` row and `{ merges: [] }` answer from the 409 test.
+- Places: test/bot-task-route.test.ts:128–140.
+- Proof: Q11-3 leaves no writer. Both src/features/ai/core/ai-task-read.ts:30 and src/features/ai/core/bot-answer.ts:42 check closure before kind. Keep closed-read and late-answer coverage with a current failed task as at test/bot-task-route.test.ts:101–126.
+- Needs a step first: none.
+
+### Q11-5 Summary in the X Digest example
+- Kind: removal
+- Drop the example's `summary` and its propagation into raw intake fixtures.
+- Places: bot/skills/threadsift/SKILL.md:121, test/bot-skills-examples.ts:44,67–71, roadmap.md:27.
+- Proof: src/core/contract/digest-schema.ts:27–31 and src/core/contract/digest-text.ts:38 define the accepted fields without Summary. The example test parses away the extra key before checking the answer, while `intakeExample` uses the raw fence. Keep Key points and kept reply ids.
+- Needs a step first: none. Include the corrected example in the next pinned skill.
+
+### Q11-6 Old search assumption
+- Kind: removal
+- Replace the instruction to explain why each result matches unconditionally. Treat `search.close` as close matches only.
+- Places: bot/skills/threadsift/SKILL.md:140, roadmap.md:27.
+- Proof: bot/scripts/threadsift.sh:607,912–916 always sends `q` and preserves the whole answer. src/features/item/http/item-routes.ts:33 and skills/threadsift-api/SKILL.md:39 describe one page with possible close matches. Keep `next` for ordinary browsing.
+- Needs a step first: none. Update the installed skill.
+
+### Q11-7 Unused task error descriptions
+- Kind: removal
+- Collapse the three reason words and English sentences into one explicit failure signal. Keep the failure action and its validation.
+- Places: bot/scripts/threadsift.sh:70–77,633–636,649–650, bot/skills/threadsift/SKILL.md:41,62, src/core/contract/grok-bot-contract.ts:140, src/features/ai/http/ai-task-routes.ts:52,87, src/features/ai/core/bot-answer.ts:18–20,31,48–52.
+- Proof: The route copies the string to `text`. Nothing reads it. Only the discriminant triggers logging of ids, the failed task write and the job wake. The fixture at test/bot-task-route.test.ts:183 sends yet another sentence. Preserve that test's scheduling assertion and X intake's separate handling.
+- Needs a step first: Drain callbacks and change script, skill, route, schema and command fixtures together. A mismatched script would get 400 and leave the task open.
+
+### Q11-8 String task ids in webhook JSON
+- Kind: unsure
+- The script also accepts a quoted decimal task id.
+- Places: bot/scripts/threadsift.sh:500–508, test/bot-script-events.test.ts:26–37.
+- Proof: src/core/contract/grok-bot-contract.ts:174 and src/features/ai/core/bot-task-send.ts:60–66 send a number. The skill requests an unchanged body at bot/skills/threadsift/SKILL.md:53. The Grok routine and model sit between those ends. A current handoff could stringify the number. The hostile fixtures prove rejection only.
+- Needs a step first: Verify the event file produced by the owner's current routine. If numeric throughout, reject strings as bad-input and keep hostile token and kind tests with numeric ids.
+
+### Q11-9 Missing quoted-post list in X intake
+- Kind: unsure
+- The intake parser supplies an empty list when `post.quoted` is absent, as in answers before bot-v8.
+- Places: src/core/contract/x-wire.ts:118–127, src/features/x/core/x-thread.ts:218, bot/skills/threadsift/SKILL.md:73, bot/CHANGELOG.md:80–82.
+- Proof: The skill explicitly requires an empty array even for no quotes. A model can omit it today and the parser will still save the thread. Establish whether that tolerance is wanted for current model omissions. The public Paste schema separately defaults the field at src/core/contract/x-wire.ts:130–136 and its documented input omits it at src/features/paste/http/save-route-text.ts:9. Preserve that case and optional photos.
+- Needs a step first: Check current no-quote answers and resolve older intake tasks before requiring the array on intake alone.
+
+### Q11-10 Setup's other-release recovery procedure
+- Kind: removal, my choice
+- Remove setup's special instructions for using another release's installed script while bypassing its potentially older update guide. Keep the lock, refusal to overwrite a different shared install and same-release skill recovery.
+- Places: bot/skills/threadsift-setup/SKILL.md:14,17,19–26, bot/README.md:19, tools/bot-release.sh:83–94.
+- Proof: The line dispatches this entire subprocedure only when VERSION differs from its pin (1fe0492b). A fresh install or retry at the same pin goes through line 27. Removing it loses assisted recovery when a shared home has another release and no usable saved skill. A mismatch can still stop safely.
+- Needs a step first: Align the shared installation, enabled skill and published template. Future mismatches need manual alignment before setup.
+
+### Q11-11 Sample Digest used to wake an older bot
+- Kind: removal, my choice
+- Replace only the fabricated Digest and its task-specific bookkeeping for release notifications once ping can check for updates. Preserve normal update discovery, publication checks, retry spacing and one delivery per release.
+- Places: src/core/compose/tick.ts:45, src/features/ai/core/bot-release-wake.ts:23–72, src/features/ai/core/bot-task-start.ts:44, src/features/ai/core/ai-task-writes.ts:13–18, src/core/schema/ai-task-tables.ts:7,30,38, src/core/ai-tasks/ai-task-lifecycle.ts:148, test/bot-release-wake.test.ts:23, test/ai-task-lifecycle.test.ts:287, bot/README.md:19, roadmap.md:26.
+- Proof: 33db13e8 chose a task because the installed script checks after answering. A ping currently exits at bot/scripts/threadsift.sh:514 without the update at line 960. The sample result has no library consumer. Dropping this path alone loses the wake with sync paused. Keep real verification Digests at src/features/ai/core/bot-verify.ts:24.
+- Needs a step first: Install and verify a ping-aware bot, settle open wakes, and preserve delivery and retry state outside AI tasks before dropping the release column and purpose. With a coordinated switch no per-version choice of wake is needed.
+
+### Q11-12 Older Instance notification
+- Kind: removal, my choice
+- Retire the separate `older` alert, notice and told files and matching `ahead` presentation if all installations move together. Preserve refusal to downgrade.
+- Places: bot/scripts/threadsift.sh:409,806,828,853,880–883, bot/skills/threadsift/SKILL.md:43,181, bot/update.md:6, src/features/ai/core/bot-install.ts:40, src/core/contract/bot-install-contract.ts:56, src/features/ai/http/bot-install-routes.ts:36, web/src/settings/bot-update-text.ts:44, test/bot-install.test.ts:57, test/bot-script-events.test.ts:143.
+- Proof: Only a newer installed bot facing an older expected tag needs this specific explanation. The numeric refusal at line 853 protects against rollback independently. A generic mismatch would lose the directional diagnostic and one-time alert, including after a rollback. Keep the no-overwrite assertion.
+- Needs a step first: Match the Instance and bot releases and reconcile pending notices and last reports. Retain a visible refusal for mismatches.
+
+### Q11-13 Old Reddit Extension requests in the refusal suite
+- Kind: removal
+- Remove the two Extension simulations that send a Reddit page or `content: ["[]"]` with `fill: true`, including the Reddit fixture import, local and corresponding generic failed expectations.
+- Places: test/extension-refusals.test.ts:11,49,56–63,77–78, test/batch.test.ts:197–198.
+- Proof: extension/lib/save.ts:56 sends only the Reddit URL after 1a54df54. src/core/contract/save-wire.ts:8 accepts only text content, so the list fails ordinary validation before Fill could matter. In the batch rejection matrix replace old Fill and array examples with current invalid or unknown fields where needed. Keep strict invalid-entry tests and rejection of supplied Reddit pages at src/features/paste/core/page-save.ts:56.
+- Needs a step first: none for fixtures.
+
+### Q11-14 Special Reddit refusal in the Extension
+- Kind: removal
+- Drop the Extension's special enumeration of `unsupported-reddit` as generic failure. Retain the server's page prohibition and public refusal code.
+- Places: extension/lib/refusal.ts:7–10,41, extension/lib/save.ts:56–67, src/core/contract/supplied-page.ts:14,34.
+- Proof: 1a54df54 cites the old Extension. Today a Reddit tab supplies no page, and the same-page check requires the same origin. Even a received 400 with this code maps to exactly the same failure as an unrecognized body at extension/lib/refusal.ts:38–51. Narrow the client code set together with the switch. Other API callers can still send a prohibited page.
+- Needs a step first: none for client-only narrowing.
+
+### Q11-15 Extension success projections
+- Kind: removal, my choice
+- Retire the separate partial answer readers for address check and Save if the Extension must validate the current contract as a whole.
+- Places: extension/lib/address-check.ts:11,30, extension/lib/save-request.ts:10,18, src/core/contract/access-wire.ts:115, src/core/contract/item-route-wire.ts:10.
+- Proof: d912940c removed the rule requiring projections for other builds. The scopes projection already selects the only field. Save accepts a URL without a valid Item, although src/features/paste/http/save-route.ts:86–88 supplies both. Full validation loses tolerance of unrelated Item differences and may cost bundle size and parsing work. The popup still only needs the URL.
+- Needs a step first: Update the installed Extension and Instance together if tightening Save.
+
+## Looked old but stays
+- The three exact 403 checks in bot/scripts/threadsift.sh:57–60 distinguish live add-only, replacement and token rotation cases (test/bot-script-links.test.ts:118–161). Scope is also structured, but the wrong reporting token still has only text at src/features/ai/http/bot-install-routes.ts:99. Keep these distinctions.
+- The two checksum lists are both live. bot/skills/threadsift/SKILL.md:188 pins three bootstrap files, the setup skill separately pins the full skill, and bot/scripts/threadsift.sh:790–805 verifies seven update files. Including the skill in its own pin would make it circular.
+- Staging, skill-version, skill-waits, prompt comparison, repair of incomplete installs and the normal release check serve routine restrictions, interrupted installs and owner-controlled updates (bot/scripts/threadsift.sh:769–805,843–865, bot/update.md:10–12). The fresh bootstrap itself omits routine files and changelog.
+- Bookmark windows and revision guards prevent same-build races. One id is a valid current page. The old cursor bootstrap was removed in d912940c. Generic named cursors still offer unconditional, create-only and conditional writes at src/features/paste/core/import-cursor.ts:30–45.
+- The script's empty finish handles a direct finish immediately after start without overwriting a marker (bot/scripts/threadsift.sh:192–195,609–615). Current skill normally skips that command on empty input.
+- Optional X photos, absent Paste quotes and an omitted intake Digest are current inputs (bot/skills/threadsift/SKILL.md:74,137, src/core/contract/x-intake-contract.ts:10,30).
+- The Extension's stale permission cleanup covers interrupted or competing settings changes. Required hosts are inserted by tools/extension-chrome-save.ts:42–53. Empty or damaged storage must still be handled (extension/lib/credentials.ts:9–47).
+- Chrome review cancellation, reruns, key or token sign-in, Firefox metadata and release candidate version handling address live store constraints. Standalone pre-v1 submission is still part of the current release process (docs/architecture/ci-releases-and-rollback.md:157–168, tools/extension-package.ts:148).
+- The API skill's environment file is a current alternative credential source. Its v1 routes, search, correction revisions, library identity, new scopes and retries match the registered operations.
+
+## Covered
+At d87f10a4efd9d31225bddd3fbb5e70bf36aca144 I inventoried bot/, skills/threadsift-api/, extension/, tools/bot-release.sh and tools/extension-*.ts. I traced all script commands and update modes, both skills, routines, guides, release pins, webhook and callback forms, X content, bookmark and save protocols, all API skill calls, Extension ports, settings, storage, permissions, capture, both HTTP calls, refusal and success readers, packaging, signing and store paths. I checked matching routes, contracts, release workflow sections, docs, history and test references. Icons and public key bytes were outside the protocol review. A path search named two nonexistent HTTP directories and was repeated across src. Static inspection only. No live bot, store, browser or Instance access. Q11-8 and Q11-9 need evidence of current Grok handoffs.

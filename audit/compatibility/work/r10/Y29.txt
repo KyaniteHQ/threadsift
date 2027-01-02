@@ -1,0 +1,102 @@
+# Y29
+
+### Y29-1 Caller Digests accepted by the old length rules
+- Kind: removal
+- What / which older thing it serves: `SuppliedDigestSchema.keyPoints` takes up to 12 Key points of up to 1,200 characters, the limits of the Digest before the one short form. They stayed so that a caller (the installed bot skill, an older agent) that still writes by the old rules is not refused.
+- Places: `src/core/contract/digest-schema.ts:9` (`ACCEPTED_POINTS_MAX`), `:11` (`ACCEPTED_POINT_MAX`), `:13-16` (`KeyPointsSchema`), `:29` (`SuppliedDigestSchema`); test `test/library.test.ts:134-155` ("a caller wrote by the old rules", with its `summary`)
+- Proof: Before commit 71e9f1fc, `digest-text.ts` had `DIGEST_KEY_POINTS_MAX = 12` and `LONG_TEXT_MAX = 1200`. That commit set the real limits to 5 and 200 and kept the two old numbers under new names; its message says "A caller that still sends a `summary` or longer lists is not refused". Nothing longer than 5 points of 200 characters is ever shown: `fittedPoints` (`src/features/digest/core/fitted-digest.ts:42-59`) drops it. With `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX` in the schema, the normal 400 answer rejects such input. `SuppliedDigestSchema` is a plain `z.object`, so `summary` is dropped silently by the general rule for unknown fields; only the test speaks of it.
+- What must stay: `fittedPoints` itself. It also trims model answers (`ModelDigestSchema` has no limits), drops points of a short post and stops points that outgrow the post. Count characters with `codePointCount`, as `isLine` does, or a point with emoji is refused that is kept today.
+- Caution: the current bot skill names no limit for `keyPoints` (`bot/skills/threadsift/SKILL.md:114`), so today's bot can send a sixth point. It is trimmed now and would be refused with 400 after the change.
+- Needs a step first: release the bot skill with the limits (5 points, 200 characters) and without `summary` in its example (`bot/skills/threadsift/SKILL.md:121`, roadmap item 3), and install it on the owner's Bot. Stored `supplied_digests` rows: see Y29-2.
+
+### Y29-2 Wide Key points limits for stored and restored Digests
+- Kind: removal
+- What / which older thing it serves: The same 12 x 1,200 limits check Digests that are read, answered and restored. Only a Digest stored before the one short form can hold more than 5 points or a point over 200 characters.
+- Places: `src/core/contract/digest-schema.ts:13-16`, used at `:54` (`ReaderDigestSchema`) and in `src/features/backup/core/restore-digest-cells.ts:27` (`DIGEST_CELLS.key_points`) and `:36` (`SUPPLIED_DIGEST_CELLS.key_points`); fixture `test/related-picks.test.ts:19` (`LONG_POINTS`, 12 points of 1,200 characters, a Digest that today's build cannot write)
+- Proof: Both ways to publish a Digest go through `digestStored`, which stores the lines of `fittedDigest` (`src/features/digest/core/digest-publish.ts:64`, `:78-84`), so `digests.key_points` holds at most 5 points of 200 characters. Commit 71e9f1fc says "a stored Digest stays as it is", so older rows keep their length. A narrower schema still rejects a forged Export.
+- Needs a step first: on each Instance, cut `digests.key_points` and `supplied_digests.key_points` to 5 points of at most 200 characters (or run those Digests again), then take a fresh Export. Otherwise an old row makes the answer for its Item fail the contract in the web app, and a Restore of it is refused. For `supplied_digests` Y29-1 has to land with it, because that table stores what the caller sent, uncut.
+
+### Y29-3 Guard failures split in two to keep the old enum order
+- Kind: removal
+- What / which older thing it serves: The six guard failures are two lists, only so that the served `fetch` enum in the OpenAPI document keeps the order it had in an earlier build.
+- Places: `src/core/contract/fetch-results.ts:1` (`LEADING_GUARD_FAILURES`), `:3` (`TRAILING_GUARD_FAILURES`), `:5`, `:7-14`
+- Proof: Commit a399794a says so: they "are two lists only so that `FETCH_FAILURES` keeps `redirect-stopped` and `unresolved` between them: the order of the served `FETCH_RESULTS` enum in the OpenAPI document stays the same". The users are `z.enum` in `item-wire.ts:55`, the column type in `src/core/schema/item-tables.ts:57` (it has no CHECK) and types, and none of them depends on order. One `GUARD_FAILURES` list, spread into `FETCH_FAILURES`, does the same. All the values stay.
+- Needs a step first: none
+
+### Y29-4 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: The Instance tells apart a bot that runs a newer release than the Instance expects. That needs an Instance that is older than its bot, above all one that was rolled back.
+- Places: in the share `src/features/ai/http/bot-install-routes.ts:33` (`VIEW_TEXT`: "`ahead` (it runs a newer release, which it keeps)") and `docs/architecture/extension-and-threadsift-bot.md:36`; chain `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/core/bot-install.ts:40-42` (`releaseNumber` stays, `bot-release-wake.ts:48` uses it), `web/src/settings/bot-update-text.ts:19`, `:44-45`, `test/bot-install.test.ts:57`; bot side: the answer `older <tag>` (`bot/scripts/threadsift.sh:880-883`, `told_once older`, `notice-older`), `bot/update.md:6`, `bot/skills/threadsift/SKILL.md:43`
+- Proof: With today's build of every part, the bot runs `EXPECTED_BOT_RELEASE`, so `version > expected` is false. Commit d64a5542 gives the reason: "An Instance rolled back to an older build cannot move the bot back by itself". The states `waits`, `refused` and `skill-waits` belong to the normal update and stay.
+- What he loses: after a rollback, or when the bot was updated before the Instance, Settings would show `waits` ("on an older release"), which is then wrong. The rule that the bot installs only forward can stay as a plain refusal without its own word.
+- Needs a step first: none for the Instance; the bot side needs a bot release.
+
+### Y29-5 Doc sentences about the exception for the installed bot
+- Kind: removal
+- What / which older thing it serves: The introduction of the page describes `BOT_ADDRESSES`, which answers the three addresses that the installed bot script calls, and the rule about older copies with its one exception.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (from "Until v1.0.0 no route" to "under `/api/v1`"); the same exception in `AGENTS.md:46`; the code is `src/http/app.ts:15-23`
+- Proof: The sentences only explain `BOT_ADDRESSES`, which roadmap item 3 drops when the script moves to `/api/v1`. The sentences on `code`, `scope` and `refused_with` describe the current clients and stay.
+- Needs a step first: release the bot script with the `/api/v1` addresses, install it on the owner's Bot, then remove `BOT_ADDRESSES` and these sentences together.
+
+### Y29-6 `requireResidentKey` beside `residentKey`
+- Kind: unsure
+- What / which older thing it serves: WebAuthn Level 1 browsers, which do not know `residentKey`. The WebAuthn standard keeps the field only for them.
+- Places: `web/src/data/passkey-api.ts:71`
+- Proof: `residentKey: "required"` on the line above asks for the same thing in a Level 2 browser. In `@simplewebauthn/browser` the field only selects the error code for a `ConstraintError` (`helpers/identifyRegistrationError.js:22`), and `fromDevice` (`passkey-api.ts:28-31`) tells apart only `ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED`. Unsure because the repository names no oldest supported browser, the standard still advises sending both, and `docs/testing.md:86` lists Firefox, Safari, phones and security keys as not covered by the smoke test.
+- Needs a step first: add a passkey without the field in the browsers he uses.
+
+## Looked old but stays
+- `src/core/contract/digest-schema.ts:36` `language` preprocess: turns a missing or wrong language in an AI answer into "not the reading language"; AI Providers vary today.
+- `src/core/contract/digest-schema.ts:30` `keptComments` optional: a caller may send a Digest without comments.
+- `src/core/contract/digest-schema.ts:53` `commentsRead` optional: a Digest that a caller supplied has none (`digest-publish.ts`, `publishedByCaller`).
+- `src/features/item/core/thread-removal.ts:17-35` `latestThreadMoved` and `olderThreads` in `x-reply-drop.ts:57`: an Item holds two thread generations while its Digest still covers the earlier read.
+- `src/features/x/core/x-reply-drop.ts:34-36` `marked`: a Highlight can quote a reply that a later read no longer stores.
+- `src/features/catalog/core/tidy-kind.ts:180` `tidying-stale`: ends a job that was asked for again without a new attempt, because its answer no longer fitted the library; not an old run.
+- `src/core/contract/fetch-results.ts` values: each one is produced today (`redirect-stopped` by `page-source-reader.ts:37`, `github-token` by `github-fetch.ts:65`, `not-requested` by `x-api-answer.ts:92-105`).
+- `src/features/backup/core/backup-table-types.ts`: every optional field is set by a current table.
+- `src/features/ai/http/bot-install-routes.ts:64` "in place of an earlier one": Bot setup can make a second token today.
+- `docs/architecture/extension-and-threadsift-bot.md:3` `refused_with` and its three fixed 403 sentences: today's script matches them (`bot/scripts/threadsift.sh:57-60`).
+- `docs/architecture/extension-and-threadsift-bot.md:35` install again after a renamed file: today's script checks the fixed list `RELEASED`.
+- `web/src/kit/CopyableSecret.tsx` classes `reveal-row` and `reveal-value`: used outside Settings by setup, reset and Bot setup.
+- `test/popup-page.ts:75-76` `attachEvent`, `detachEvent`: the installed React calls `attachEvent` in a page without input events, which the test page is.
+- `patches/drizzle-orm@0.45.4.patch`: speed only (commits 30e96e25, 6cf88764, 30ac1ee7), for the installed version.
+- `test/digest-key-retry.test.ts` "older" Digest: an Item whose text changed while its new Digest failed.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/contract/fetch-results.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/AuthShell.tsx: read
+- ~/.cache/threadsift-compat/src/test/note-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-removal.ts: read
+- ~/.cache/threadsift-compat/src/test/session-revocation.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-deletion.ts: read
+- ~/.cache/threadsift-compat/src/patches/drizzle-orm@0.45.4.patch: read
+- ~/.cache/threadsift-compat/src/web/src/library/Marked.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-open-item.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/when-on-page.ts: read
+- ~/.cache/threadsift-compat/src/test/digest-key-retry.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/tidying-api.ts: read
+- ~/.cache/threadsift-compat/src/test/sign-out-menu.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-store-status.ts: read
+- ~/.cache/threadsift-compat/src/test/x-thread-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/passkey-api.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/CopyableSecret.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-kind.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-settings.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/backup-table-types.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-drop.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-schema.ts: read
+- ~/.cache/threadsift-compat/src/test/job-endings.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-reader-waits.test.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-runner.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/StyleTiles.tsx: read
+- ~/.cache/threadsift-compat/src/test/source-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/fitted-digest.ts: read
+- ~/.cache/threadsift-compat/src/test/popup-page.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/extension-and-threadsift-bot.md: read
+- ~/.cache/threadsift-compat/src/test/bot-kinds-stale.test.ts: read
+- ~/.cache/threadsift-compat/src/test/database-calls.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/database-context.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenFormFields.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-route-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-refusal.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/bot-install-routes.ts: read

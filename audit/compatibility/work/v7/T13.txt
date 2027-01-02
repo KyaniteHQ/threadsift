@@ -1,0 +1,41 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H01-5 -> T13-3, T13-2
+- H03-6 -> T13-2
+- H03-7 -> T13-3
+- H06-14 -> T13-2, T13-3, R1-T13-1
+- H10-9 -> T13-2, T13-3
+- H12-16 -> T13-3, T13-2, T13-1
+- Q10-10 -> T13-2, T13-3
+- Q12-16 -> R5-T13-2
+- Q2-5 -> T13-2, R1-T13-1
+- Q2-6 -> T13-3
+- V35-5 -> T13-1, T13-3, T13-4
+
+V35-6 also repeats T13-2 and R1-T13-1 for Key points and the Related Items fixture. Its separate comment claim is below.
+
+T13-3 stands. The bot gets the input schema at `src/features/x/core/x-intake.ts:25` through `src/core/contract/x-intake-contract.ts:31`. Six points meet the current limits at `src/core/contract/digest-schema.ts:9-16,29`. Narrowing intake would reject the thread along with the Digest. Keep the supplied Restore rule at `src/features/backup/core/restore-digest-cells.ts:36` and the fitting assertion at `test/library.test.ts:143`. The k6 corrections to T13-2 and R1-T13-1 already cover raw stored lengths, escaped prompt size and conversion. Migration 0002 at lines 204–208 explains the old points and needs no separate edit. Q12-16 changes only how the test builds a catalog that many Items can supply.
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T13-1 Zero floor on a measured X charge
+- Class: A (the former calculation that subtracted credit bought during a check)
+- Verdict: delete now
+- Merged from: V12-12
+- What it is, and which older thing it serves: A credit purchase used to make the calculated charge negative when the balance rose by more than the usage read cost. The floor then reduced that charge to zero.
+- Places:
+  - `src/features/x/core/x-check-charge.ts:28` (`chargedMicros`): return `Math.min(row.reservedMicros, measured)`. Keep the early return at lines 22–24.
+- Proof: 337c131f (#963, 2026-12-06) added the floor. 7609c2a7 (#1273, 2026-12-26) made a rising balance count the full reservation before subtraction. Line 26 now adds 200,000 micros (`src/core/contract/x-api-contract.ts:19`) to a nonnegative difference. A tree search for `chargedMicros`, `balanceMicros` and `settledReservation` found only the local call at line 40 for this calculation. Settlement runs at `src/features/x/core/x-check-end.ts:53`.
+- What you tried to save it: X can return a negative balance, concurrent spending can change it, and a resumed check can have a stale first reading. The comparison handles any ordering of the two numbers. Missing readings count the reservation. Both readings use `src/features/x/core/x-api-credits.ts:14-18`, the first recorded at `src/features/x/core/x-check-batch.ts:37-40` and the second read at `src/features/x/core/x-check-charge.ts:38`. Restore excludes this work (`test/backup-tables.test.ts:61`). A large fall still needs the upper cap.
+- Must keep working, and how to check it: Run `test/x-check-charge.test.ts:26-51` for falling, equal and rising balances. Check that a missing reading or a fall larger than the reservation releases nothing.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression
+
+### R6-T13-2 Length of a line From the comments
+- Class: C | Verdict: stays | Merged from: V35-6 (comment text only)
+- Tidying only. 71e9f1fc (#1441, 2026-12-30) introduced `FromCommentsSchema` at `src/core/contract/digest-schema.ts:18-21,55` with the fitter and seeded old rows with [] at `migrations/0002_one_digest.sql:206`. Publication filters at `src/features/digest/core/fitted-digest.ts:38-40,70-78`. A 200-code-point check would add a new refusal to database reads and Restore (`src/core/schema/digest-tables.ts:24`, `src/features/backup/core/restore-digest-cells.ts:28`). No old length allowance or separate path goes away.
+

@@ -1,0 +1,180 @@
+# S37 · Threadsift d87f10a4
+
+### S37-1 Reddit in the comment source constraint
+- Kind: removal
+- The database still admits Reddit comment rows from before title-only Reddit saves.
+- Places: src/core/schema/thread-tables.ts:63 (`thread_comments_source_check`), src/features/item/core/thread-removal.ts:40 (`xRepliesOf`).
+- Proof: 71e9f1fc changed the check from the shared list to hard-coded Reddit and X while narrowing the header to X. migrations/0002_one_digest.sql:153 deletes Reddit comments. src/core/contract/item-contract.ts:14 and src/features/item/core/thread-store.ts:149 now produce only X threads. Require X in the check, keep the composite foreign key to reject rows on other Items, then the X-only predicate is redundant. Keep the comment-kind filter for X's “more” row.
+- Needs a step first: Finish or cancel outstanding Restores, convert each library and any retained backups, and verify no Reddit comment rows remain before tightening the baseline. Retire old writers first.
+
+### S37-2 Captures under an older normalized URL
+- Kind: removal
+- The second comparison accepts a stored key that only matches after normalizing it again.
+- Places: src/features/item/core/captured-page.ts:43 (`capturesItem`).
+- Proof: f62944a4 explicitly added this for older key spellings. src/features/paste/core/page-save.ts:68 uses storedLink, which only departs from today's normalized address through existing keys (src/core/kernel/link-naming.ts:70-98, src/core/contract/share-addresses.ts:63). Keep the capture address, host and length checks and exact normalized identity. A mismatch then fails src/features/backup/core/restore-rules.ts:36.
+- Needs a step first: Reconcile collisions and normalize old Item keys and pending captures together, including retained Exports. Check both Export and Restore before retiring the old lookup.
+
+### S37-3 Sample Digest to wake an older bot
+- Kind: removal
+- The release-wake task variant and its release number let a bot that checks for updates on a task receive a throwaway Digest.
+- Places: src/features/ai/core/ai-task-writes.ts:12-18 (`TaskPurpose`, including the two ordinary purposes' null release field).
+- Proof: src/features/ai/core/bot-release-wake.ts:48-67 requires a reported release below the expected one. Only wakeOwner supplies this purpose (src/features/ai/core/bot-task-start.ts:44). roadmap.md:26 identifies the replacement ping. Keep real verification and work tasks.
+- Needs a step first: Ship and install the ping-aware bot, verify its report, switch the release notification, settle outstanding wake tasks and convert retained task rows before removing their schema support.
+
+### S37-4 Automatic Worker rollback tests
+- Kind: removal, my choice
+- The tests require the live deploy to recover by routing traffic to the previous Worker. Removing that mechanism loses automatic recovery after a failed publish or health check.
+- Places: test/live-deploy.test.ts:12-14,18-21,24-32,37,45,53-55,74,78,88-90,124-177 (earlier deployment fixtures, migration clock, competing deploy, rollback assertions and cases).
+- Proof: tools/live-deploy.sh:49,68-94 identifies a previous build and restores it only if no intervening deployment or migration invalidates it. This works across releases. Keep build, database, migration order, deploy failure, missing target and health checks. Keep all rollback safety checks if rollback stays.
+- Needs a step first: Retire automatic rollback in the script together with its tests. Quiesce traffic and writers across incompatible updates, verify the new Worker before reopening and prepare to fix forward if it fails.
+
+### S37-5 Non-X thread media bypass
+- Kind: removal
+- The address half of the early return skips image handling for non-status threads.
+- Places: src/features/item/core/store-media.ts:1,56 (`statusIdOf(job.address) === null`).
+- Proof: 1a54df54 removed Reddit thread intake. The two settledThread paths are X API (src/features/x/core/x-api-read.ts:99, src/features/x/core/x-api-publish.ts:55) and verification (src/features/x/core/x-intake-answer.ts:56,82, src/features/x/core/x-verify-publish.ts:85). The latter uses spellingOf, which falls back to the normalized status for a short link (src/core/contract/link-place.ts:9). Pasted threads write directly at src/features/item/core/supplied-publish.ts:80. Keep the null text case.
+- Needs a step first: Finish or requeue old intake and verification jobs with current status addresses.
+
+### S37-6 Missing internal author array
+- Kind: removal
+- Both media preparation and database writes supply an empty array for an omitted authors property.
+- Places: src/features/item/core/store-media.ts:62, src/features/item/core/x-author-rows.ts:13, src/features/source/core/stored-thread.ts:20.
+- Proof: All stored thread paths converge on src/features/x/core/x-thread.ts:171-186,237, including API and verification at src/features/x/core/x-api-stored.ts:40 and src/features/x/core/x-verify-thread.ts:20. authorSources always returns an array, even when the provider gives no attribution (src/features/x/core/x-author-sources.ts:24). Require the internal array and keep empty arrays valid.
+- Needs a step first: none
+
+### S37-7 Unused refusal options
+- Kind: removal
+- The refusal helper accepts a second task ID it ignores and defaults omitted writes to an empty list.
+- Places: src/features/ai/core/guarded-outcome.ts:89-107 (`Guarded` intersection and `writes = []`).
+- Proof: Its sole caller src/features/ai/core/ai-kind-model.ts:27-32 always passes writes, including the empty list, and the helper reads only result.taskId. Keep the nullable result ID for refusal before task creation and the independently used guardedOutcome defaults.
+- Needs a step first: none
+
+### S37-8 Unused digest-rule defaults and mode
+- Kind: removal
+- publishedGeneration and keptByDigest default a rule always passed explicitly. commentReadable offers a stored mode nobody calls.
+- Places: src/features/item/core/thread-generation.ts:10, src/features/item/core/thread-store.ts:21-40.
+- Proof: publishedGeneration receives a rule at thread-generation.ts:23,32 and thread-store.ts:22. keptByDigest receives one at thread-store.ts:40 and src/features/item/core/thread-read.ts:50,127. commentReadable uses current at thread-read.ts:37,51, src/features/item/core/shown-text.ts:56 and src/features/item/core/search-comments.ts:23. Keep the actual stored rule in Export reads and the current default on readGeneration and digestCoversThread.
+- Needs a step first: none
+
+### S37-9 Duplicate thread presence answer
+- Kind: removal
+- The Export planner asks separately if a thread exists to choose an empty node list.
+- Places: src/features/item/core/thread-read.ts:116-118 (`hasThread`), src/features/item-note/core/plan-source.ts:108.
+- Proof: The same batch reads comments by inner join on the identical stored generation (thread-read.ts:143-151, plan-source.ts:55-76). A null generation matches no rows. The existing empty group default passed to keptNodesOfItem already yields no nodes. Preserve threadPublished, which affects the display of unkept comments.
+- Needs a step first: none
+
+### S37-10 Unused comment metadata in the Markdown projection
+- Kind: removal
+- The planner selects byAuthor and postedAt for each comment solely to populate a Reader-shaped object.
+- Places: src/features/item/core/thread-read.ts:139,141,155-165 (`keptRowsOfItems`, `keptNodesOfItem`).
+- Proof: src/core/contract/comment-view.ts:123-141 copies both without using them for visibility. src/features/item-note/core/item-note.ts:117-151 renders only depth, kind, stub reason, handle and body. Both note paths use that renderer (src/features/backup/core/export-items.ts:74-87,184). Narrow only the note projection, preserving Reader values and backup records.
+- Needs a step first: none
+
+### S37-11 Fabricated Digest status for Markdown
+- Kind: removal
+- keptNodesOfItem supplies outcome, stored, provider and eligible to compute a view it discards.
+- Places: src/features/item/core/thread-read.ts:159-165.
+- Proof: src/core/contract/comment-view.ts:183-224 uses those fields only for the unfiltered explanation and action. The sole view distinction affecting returned nodes is removed, determined by publication and counts before those fields are consulted. Share the node selection without constructing a fictitious Digest report.
+- Needs a step first: none
+
+### S37-12 Null comment after SQL exclusion
+- Kind: removal
+- commentCandidates silently drops null bodies a second time.
+- Places: src/features/item/core/thread-selection.ts:68,73.
+- Proof: The same SELECT already requires a non-null body. No intervening read can change a returned row. Keep the SQL condition since ineligible and placeholder rows can have null bodies. Narrow the projection type there.
+- Needs a step first: none
+
+### S37-13 Missing dimensions after filtering
+- Kind: removal
+- The sized image mapper drops rows with missing dimensions or a missing key after selecting only complete rows.
+- Places: src/features/item/core/media-reads.ts:29-31,39-44,56.
+- Proof: src/features/item/core/detail-reads.ts:33 and src/features/item/core/item-detail.ts:69 pass the filtered rows directly. Width and height are non-null by query. The stored outcome requires a key, type and size by src/core/schema/media-tables.ts:38-40, also making the explicit non-null key predicate at line 56 redundant. Keep that constraint, Restore validation and checks on arbitrary keys.
+- Needs a step first: Verify the converted library satisfies media_stored_has_file before relying on it.
+
+### S37-14 Overwritten media role
+- Kind: removal
+- NO_DETAILS defaults the role to photo, including for author pictures.
+- Places: src/features/item/core/article-images.ts:25,116.
+- Proof: Every use spreads the defaults before the required candidate role. Lines 224,264-265 assign the actual role even for failed downloads.
+- Needs a step first: none
+
+### S37-15 Missing classification for an existing image
+- Kind: removal
+- The rewrite loop silently skips an image if its classification is missing.
+- Places: src/features/item/core/article-images.ts:260,280-284.
+- Proof: map classifies each image at the same index and every classify path returns an object. Both callers supply local arrays (src/features/item/core/store-media.ts:60-80,110-114, src/core/kernel/article.ts:86). No writer adds images across the await. Keep replacementOf's real leave-unchanged result.
+- Needs a step first: none
+
+### S37-16 Missing data URL type after splitting
+- Kind: removal
+- decoded supplies an empty string when the first split component is undefined.
+- Places: src/features/item/core/image-download.ts:62.
+- Proof: Splitting a string on a literal semicolon without a limit always gives a first component, including the empty string for a missing type. Keep the malformed payload and type refusals at lines 35-41,64-84.
+- Needs a step first: none
+
+### S37-17 Missing last object on a full page
+- Kind: removal
+- The full-page cursor path defaults to null if the last row or its ID is missing.
+- Places: src/core/stored-files/item-file-objects.ts:195 (`abandonedObjects`).
+- Proof: src/core/compose/file-cleanup.ts:19,80-84 passes 100 through src/core/stored-files/file-removal.ts:57. The last row of a full page exists and its ID is the primary key (src/core/schema/restore-tables.ts:75). Retain null for short pages and use the unfiltered page for progress.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/core/schema/note-tables.ts:15 supports date ordering and the cursor in src/features/item/core/highlights-page.ts:104-127.
+- src/core/schema/thread-tables.ts:23,41 binds both sources to the owning Item via foreign keys. X still emits “more” when replies are missing (src/features/source/core/thread-parse.ts:82).
+- src/core/schema/threadsift-bot-tables.ts:12-19 supports normal installation, refusal and skill update reporting (src/features/ai/core/bot-install.ts:24-53,98-111).
+- src/core/schema/x-api-tables.ts:38-41 supports independent check and read reservations, and yesterday's posts and users are logged at src/features/x/core/x-api-usage.ts:58-65.
+- src/core/stored-files/item-file-objects.ts:32-39 handles direct writes after Restore, cancelled runs, and absent or unpublished copies. Ordinary jobs still write directly (src/features/item/core/post-text-files.ts:24).
+- src/core/stored-files/item-file-objects.ts:166 handles Export and Restore keys from src/features/backup/core/export-job.ts:52 and src/features/backup/core/restore-unit.ts:116.
+- src/features/item/core/article-images.ts:190 reuses a saved image after a transient fetch failure. src/features/item/core/cover-sources.ts:14 uses indexed text for file-backed posts.
+- src/features/item/core/post-text-files.ts:8 permits unchanged text at src/features/item/core/fetch-content.ts:18. src/features/item/core/x-post-rows.ts:15 handles empty X posts (src/features/x/core/x-thread.ts:149).
+- src/features/ai/core/ai-task-progress.ts:76-80 handles the latest task including closed attempts and reports that still need charging (src/features/ai/core/bot-task-rows.ts:25-33, src/features/ai/core/bot-step.ts:146-169).
+
+## Files
+
+- read `src/core/schema/note-tables.ts`
+- read `src/core/schema/pending-page-tables.ts`
+- read `src/core/schema/related-tables.ts`
+- read `src/core/schema/restore-tables.ts`
+- read `src/core/schema/schema-checks.ts`
+- read `src/core/schema/schema.ts`
+- read `src/core/schema/search-tables.ts`
+- read `src/core/schema/supplied-digest-tables.ts`
+- read `src/core/schema/thread-tables.ts`
+- read `src/core/schema/threadsift-bot-tables.ts`
+- read `src/core/schema/x-api-tables.ts`
+- read `src/core/schema/x-settings-tables.ts`
+- read `src/core/schema/x-verification-tables.ts`
+- read `src/core/stored-files/file-pages.ts`
+- read `src/core/stored-files/file-removal.ts`
+- read `src/core/stored-files/item-file-objects.ts`
+- read `src/features/ai/core/ai-settings-revision.ts`
+- read `src/features/ai/core/guarded-outcome.ts`
+- read `src/features/related/core/related-links-dropped.ts`
+- read `src/core/ai-tasks/ai-task-state.ts`
+- read `src/features/ai/core/ai-task-progress.ts`
+- read `src/features/ai/core/ai-task-writes.ts`
+- read `test/live-deploy.test.ts`
+- read `src/features/item/core/article-images.ts`
+- read `src/features/item/core/captured-page.ts`
+- read `src/features/item/core/cover-sources.ts`
+- read `src/features/item/core/image-download.ts`
+- read `src/features/item/core/image-serving.ts`
+- read `src/features/item/core/item-reading.ts`
+- read `src/features/item/core/media-reads.ts`
+- read `src/features/item/core/media-removal.ts`
+- read `src/features/item/core/media-writes.ts`
+- read `src/features/item/core/post-text-files.ts`
+- read `src/features/item/core/post-text.ts`
+- read `src/features/item/core/store-media.ts`
+- read `src/features/item/core/thread-generation.ts`
+- read `src/features/item/core/thread-read.ts`
+- read `src/features/item/core/thread-removal.ts`
+- read `src/features/item/core/thread-selection.ts`
+- read `src/features/item/core/thread-store.ts`
+- read `src/features/item/core/thread-view-columns.ts`
+- read `src/features/item/core/x-author-rows.ts`
+- read `src/features/item/core/x-post-rows.ts`
+- read `src/features/item/core/x-reader-columns.ts`
+- read `src/features/item/http/file-routes.ts`

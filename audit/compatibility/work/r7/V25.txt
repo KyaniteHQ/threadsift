@@ -1,0 +1,130 @@
+### V25-1 Mixed-build warning in the deletion lint
+- Kind: removal
+- Remove only “a newer build” from the diagnostic.
+- Places: tools/checks/lint/listed-file-deletes.ts:109, message `listed`.
+- Proof: A newer writer sharing storage with a running cleaner is deployment overlap. Restore and later writes can still race a listing in one build. Keep the rule, key filtering and tests (src/core/compose/file-cleanup.ts:67–79, test/guard-lint.test.ts:47).
+- Needs a step first: none for the message. Stop old writers before running a build that changes file kinds.
+
+### V25-2 SQL rollback rehearsal
+- Kind: removal, my choice
+- The optional rollback comparison tests a return to a previous schema. Removing it loses the local check of undo SQL against schema, data, migration names and ID counters.
+- Places: tools/checks/migration-compare.ts:1,16,66–77,171–212 (`SequenceSchema`, `sequencesOf`, `sameText`, `runInTransaction`, `rolledBack`).
+- Proof: Commit 60599b73 added it for the old 0016 overview job rollback. That SQL file is gone. Only a supplied `--rollback` file triggers it (tools/checks/migration-dry-run.ts:104). It remains useful for future undo scripts as described in docs/architecture/ci-releases-and-rollback.md:73,192. Keep the forward comparison, shared helpers and migration runner.
+- Needs a step first: Retain through any planned rehearsal of the owner's conversion. Retire the CLI option and instructions together if dropping this capability.
+
+### V25-3 Nullable Vitest failure list
+- Kind: removal
+- Drop the accepted null and empty-array substitute for `failureMessages`.
+- Places: test/network-guard.test.ts:21,51 (`ReportSchema`, `said`).
+- Proof: Only freshly generated JSON enters here (test/network-guard.test.ts:26–48, test/network-guard-cases/vitest.config.ts:12). Vitest 5.1.2 (package.json:85, installed node_modules/vitest/dist/chunks/cli-api.9v9AxcPO.js:10318) maps errors to an array or writes `[]`. A malformed null can fail schema validation. Keep the file-level message for cleanup errors.
+- Needs a step first: none
+
+### V25-4 Path exemption left over from planned documentation
+- Kind: removal
+- Retire the exemption that skips every path on a line containing “not built”.
+- Places: tools/checks/doc-refs.ts:13,152 (`PLANNED`).
+- Proof: Commit 6b807cb8 introduced it for planned Cloudflare deploy files. A case-insensitive search of tracked Markdown in the permitted tree found no such line in the docs this check reads. Removing it restores ordinary checks. Future authors would lose this escape for planned paths.
+- Needs a step first: none
+
+### V25-5 Missing issue inside an issue iteration
+- Kind: removal
+- Drop the missing-index case from `alternativesAt` by passing the issue directly.
+- Places: src/core/contract/zod-reasons.ts:3–6,18–20,69–71.
+- Proof: Both callers are inside `error.issues.map`, passing the same array's current index. No absent element invokes the callback. Keep the non-union case and all union alternatives for today's two intake forms (src/core/contract/x-intake-contract.ts:30–40, d9e76258).
+- Needs a step first: none
+
+### V25-6 Unused multiple-schema input
+- Kind: removal
+- Narrow `fieldNamesOf` to one schema and drop the outer variadic flattening.
+- Places: src/core/contract/zod-reasons.ts:53–59.
+- Proof: The only calls, src/core/contract/x-intake-contract.ts:37 and src/features/x/core/x-thread.ts:190, each supply one schema, as they have since d9e76258. Nested objects, arrays and union branches still need the recursive traversal.
+- Needs a step first: none
+
+### V25-7 Impossible fields in the case folding generator
+- Kind: removal
+- Drop the absent first split element, fallback empty list and missing first field. The undefined target after checking length is also unreachable.
+- Places: tools/case-folding/build.ts:34,48.
+- Proof: Splitting even an empty string on a nonempty literal yields a first string. Keep handling lines without a status or mapping, including comments. `hexList` at line 21 maps a dense split to numbers, so a one-element result always has a target. Retain the length and digest checks. Use typed extraction that still satisfies tsconfig.json:12.
+- Needs a step first: none
+
+### V25-8 Fold mappings that normalization always removes
+- Kind: removal
+- Only mappings whose source character changes under NFKC are unreachable. Preserve remaining members of partially affected runs.
+- Places: src/core/contract/case-folding-table.ts:7,11–12,16,47–52,54–55,82–85,87–90,92,119,129–131,133,135,137–141,143,145,195,219,223,228,295,299,309–320. Generator at tools/case-folding/build.ts:29–42.
+- Proof: Both callers normalize before folding (src/core/contract/catalog-key.ts:7, src/features/x/core/x-reply-repeat.ts:14). The replacement in the second adds only ASCII. Expanding the runs and checking each source character against NFKC found these affected lines, including U+00B5 and the fullwidth capitals. They belong to the full Unicode data set. Filtering would narrow the helper to normalized input only.
+- Needs a step first: Filter individual source points in the generator and regenerate as required by docs/architecture/database-and-search.md:65. Verify equivalent keys on both targets and the web before changing the table. No stored key should change.
+
+### V25-9 Impossible doc parser defaults
+- Kind: removal
+- Drop fallback first split values, empty substitutes for required regex captures, and the second missing line-number check.
+- Places: tools/checks/doc-refs.ts:40,51,72,77–78,145–146,158,170.
+- Proof: Each split here has at least one entry. LINK, SPAN, PAIR and REPOSITORY_LINK require their captures in every match (lines 14–23). At line 63 `to` already defaults to `from`, so once `from` exists the second check cannot fire. Preserve unmatched path handling, real empty strings and strict indexed access (tsconfig.json:12).
+- Needs a step first: none
+
+### V25-10 Missing COPY capture
+- Kind: removal
+- Drop the substitute empty source string on a successful COPY match.
+- Places: tools/checks/automation.ts:27,177–178.
+- Proof: `matchAll(COPY)` yields only successful matches with a mandatory named sources group. A captured empty string is distinct from a missing group. Keep the refusal when no checkout sources are found at line 184.
+- Needs a step first: none
+
+### V25-11 Automation fixture's missing file substitute
+- Kind: removal
+- Drop the silent empty text for a missing fixture path.
+- Places: test/check-automation.test.ts:139–141.
+- Proof: The checker receives the keys of the same string map. Its two direct reads, Containerfile and .dockerignore, are also in the fixed tree (lines 128–137, tools/checks/automation.ts:211–229). A missing lookup can fail the fixture instead.
+- Needs a step first: none
+
+### V25-12 Non-identifier scope lookup
+- Kind: removal
+- Narrow `variableOf` and remove its non-identifier return.
+- Places: tools/checks/lint/syntax.ts:27–28,43–44,95–96.
+- Proof: The private function receives only `Name` (type Identifier) or `BindingIdentifier`, also type Identifier in the installed node_modules/@oxlint/plugins/index.d.ts:1519–1525. Keep the null result for an unresolved name.
+- Needs a step first: none
+
+### V25-13 Missing parent on identifier references
+- Kind: removal
+- Drop the two absent-parent checks in `pushedInto` and the optional access on the reference parent.
+- Places: tools/checks/lint/listed-file-deletes.ts:38–46, tools/checks/lint/syntax.ts:95–98.
+- Proof: `usesOf` returns the reference identifiers, widened to Node. Identifier references always have a parent (installed node_modules/@oxlint/plugins/index.d.ts:1511–1517). Even independently of that contract, line 41 sets call to null without a member parent, so the call check can exclude both cases. Keep checking for a push on the same variable.
+- Needs a step first: none
+
+### V25-14 Unused address classification and override
+- Kind: removal
+- Narrow the result of `reachOfAddress` to local or outside. Drop the unused address-list argument of `childNetworkEnvironment`, retaining its call to `ownAddresses`.
+- Places: tools/checks/host-reach.ts:9,13–14,29–46.
+- Proof: The address function returns a binary BlockList result. Only the hostname function can return reserved. The only child environment invocation passes no arguments (tools/checks/test-network-guard.ts:69). Keep explicit lists for the host and address functions used together by test/network-guard.test.ts:85–101.
+- Needs a step first: none
+
+## Looked old but stays
+- tools/checks/automation.ts:24–26,126 and test/check-automation.test.ts:81 guard a real build failure before a live migration (tools/live-deploy.sh:53–56). The Wrangler example tests refusal of a command, without granting an older client access.
+- tools/checks/migration-compare.ts:60–67 must handle a supplied empty SQLite file before initialization. The dry run snapshots the original before opening the copy (tools/checks/migration-dry-run.ts:94–100).
+- tools/checks/library-change-triggers.ts:4–8 supports both full generation and rebuilding individual tables (docs/architecture/export-backup-and-restore.md:11).
+- test/check-writes.test.ts:19 models database identity. The check explicitly requires the table (tools/checks/writes/write-findings.ts:146). Older holders at lines 105–108 can be concurrent claims of this build.
+- tools/checks/lint/bound-encryption.ts:8–10,36–47 and test/guard-lint.test.ts:22–43 reject unbound use of either API. They provide no old secret reader.
+
+## Files
+- `src/core/contract/case-folding-table.ts` — read
+- `src/core/contract/zod-reasons.ts` — read
+- `test/check-automation.test.ts` — read
+- `test/check-writes.test.ts` — read
+- `test/guard-lint.test.ts` — read
+- `test/lint-cases.ts` — read
+- `test/network-guard.test.ts` — read
+- `test/state-owner-lint.test.ts` — read
+- `test/stored-state-rules.test.ts` — read
+- `tools/case-folding/build.ts` — read
+- `tools/checks/automation.ts` — read
+- `tools/checks/check-automation.ts` — read
+- `tools/checks/check-size.ts` — read
+- `tools/checks/check.ts` — read
+- `tools/checks/doc-refs.ts` — read
+- `tools/checks/host-reach.ts` — read
+- `tools/checks/library-change-triggers.ts` — read
+- `tools/checks/lint/bound-encryption.ts` — read
+- `tools/checks/lint/index.ts` — read
+- `tools/checks/lint/listed-file-deletes.ts` — read
+- `tools/checks/lint/no-item-insert.ts` — read
+- `tools/checks/lint/require-tsconfigs.ts` — read
+- `tools/checks/lint/syntax.ts` — read
+- `tools/checks/migration-compare.ts` — read

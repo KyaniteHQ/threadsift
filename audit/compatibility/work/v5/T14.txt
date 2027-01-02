@@ -1,0 +1,47 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 14, hunt round 4
+
+Checked at d87f10a4. I repeated the searches for the three addresses, `BOT_ADDRESSES`, `servedPath`, `kindForBot` and the removed task kinds over the whole repository, and searched the tests for addresses that are built from a word list. They find no place that the known entries lack. The script comments name `src/http/app.ts:15` as unknown in most finds; T14-1 holds it (`:15-17` and `:19-23`).
+
+## Covered
+The three old addresses (T14-1, with CHANGE T14-1: the callers in tests and smoke can move to `/api/v1` now):
+- H03-7 -> T14-1
+- H04-1 -> T14-1
+- H05-3 -> T14-1
+- H11-19 -> T14-1 (its `src/http/app.ts:31` is line 27; of its script lines `29-46` only 31-34 and 37 change)
+- H12-9 -> T14-1
+- P09-1 -> T14-1
+- P17-12 -> T14-1 (`test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`)
+- P26-2 -> T14-1 and its CHANGE (`test/request-rights.test.ts:59,62`)
+- P34-3 -> T14-1 (`AGENTS.md:46`, `CHANGELOG.md:27`, `roadmap.md:27`)
+- P35-10 -> T14-1 and its CHANGE (`smoke/saved-item.ts:24`; `smoke/delete-flow.ts:16` only calls the helper and does not change)
+- P36-1 -> T14-1 and its CHANGE (`smoke/saved-item.ts:24`; `:55` only calls the helper and does not change)
+- Q10-1 -> T14-1 (it also asks to look at `test/bot-script-contract.test.ts` and `test/bot-script-commands.ts`: neither names an address)
+- Q11-1 -> T14-1
+- Q12-4 -> T14-1
+- Q2-14 -> T14-1
+- U6-1 -> T14-1
+- Q13-1 -> T14-1 (the exception for `BOT_ADDRESSES`) and T19-10 with its CHANGE in v2 (the sentences that "must not change"; reading `code` and `scope` instead swaps one check for another)
+
+The smoke step that holds back the Item:
+- P36-2 -> T14-3 (the candidate also allows deleting the helper; T14-3 rightly repairs it)
+
+The old addresses together with the old task kinds (T14-4 is merged into T15-1 and T15-2):
+- H01-17 -> T14-1, T15-1, T15-2
+- H06-14 -> T14-1, T15-1, T15-2
+- H09-8 -> T14-1, T15-1, T15-2
+- H10-7 -> T14-1, T15-1
+- U3-22 -> T14-1, T15-1
+
+A Tidying sent as `proposals`, and the removed task kinds:
+- P09-2 -> T15-1, T15-2 (its `bot-task-kinds.ts:42-44` is 25-27, its `ai-tasks-and-providers.md:78` is line 36)
+- P21-3 -> T15-1, T15-2 (`tidy-task.ts:7` and `tidy-kind.ts:175` hold the current kind `tidy` and do not change)
+- Q4-2 -> T15-1 (`test/bot-kinds-apply.test.ts:27` and `:38` are both listed there)
+- U5-7 -> T15-1, T15-2
+
+## Changes to known entries
+None.
+
+## New entries
+None.

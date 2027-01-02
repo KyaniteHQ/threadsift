@@ -1,0 +1,54 @@
+# T12, hunt round 1
+
+Checked at d87f10a4. "Ran" means: in a copy of the tree, deleted afterwards.
+
+## Covered
+- P03-1 -> T12-1
+- P05-2 -> T12-1
+- P12-1 -> T12-1
+- P23-20 -> T12-1 (`docs/architecture/database-and-search.md:65`)
+- P30-1 -> T12-1
+- Q12-6 -> T12-1
+- P31-12 -> T12-3. It asks for removal, but the known "stays" is right. The rule it cites against such an address in a Restore (`src/features/backup/core/restore-cell-schemas.ts:52-59`) is used only for Waiting links. `ITEM_CELLS` (`src/features/backup/core/restore-item-cells.ts:13-18`) has no rule for `original_url`, and `test/restore-row-rules.test.ts:73` lists the column among those that take any text. So an altered Export can still bring a password into an Item of today's build, and the test row is the only cover for the demo in that case.
+
+## Changes to known entries
+### CHANGE T12-1
+- From: P05-3, P08-8
+- Add places: none; `src/features/item/core/captured-page.ts:43` and `src/core/contract/link-place.ts:14` are in the entry.
+- Correct: the last line of "Step first" says that, if the step is skipped, "a Restore can refuse an Export that holds a waiting page" for an old key. The fault comes earlier. The Export itself checks each waiting page with the same function (`capturesItsItem`, `src/features/backup/core/export-record-line.ts:38-43`) and ends as failed with `record-refused`, for the whole library. A Daily copy fails in the same way. This needs an Item with an old key AND a waiting page in `pending_pages` at the time. Read-only check: `select i.id, i.normalized_url, p.address from pending_pages p join items i on i.id = p.item_id;`. Each `normalized_url` must be what `parseLink(address)` gives. The conversion of `items.normalized_url` in step 3 repairs it; `pending_pages` needs no change.
+  If R1-T12-1 is done too, the Export ends ready instead and reports the Item as a refused record, and no Instance can restore that zip.
+- Verdict changes to: no change (delete after a step)
+
+## New entries
+### R1-T12-1 The Export stops at a waiting page that a Restore could not read (`record-refused`)
+- Verdict: delete after a step
+- Merged from: Q2-16 (its second half, the re-parsed key in `capturesItem`, is T12-1). P05-12 in the raw file of T25 and P08-12 in the raw file of T29 speak about the same thing.
+- What it is, and which older thing it serves: While an Export writes an Item with a page from the Extension that no fetch has read yet, it checks the page, its address and the size of the record. If one fails, the whole Export ends with the failure `record-refused`. It was made on 13 and 14 December 2026, when stored pages could come from a build without today's limits and an Export had no other way to say that a Restore would refuse it. Since 26 December every record of an Export is checked with the rules of the Restore, and the Export reports the refused ones. So this is an older second path to the same finding.
+- Places:
+  - `src/features/backup/core/export-record-line.ts:15` (`NEWLINE_BYTES`), `:19` (`PendingPageCell`), `:21-29` (`ExportRecordRefused`): delete
+  - `src/features/backup/core/export-record-line.ts:31-46` (`optionalCell`): only `name === OPEN_WORK_FIELD ? OpenWorkCell.parse(cell) : cell` stays; the parameter `row` goes
+  - `src/features/backup/core/export-record-line.ts:58-63` (size check in `recordOf`): delete
+  - `src/features/backup/core/export-record-line.ts:3,6,7,10,11,13`: the imports that only these used go
+  - `src/features/backup/core/export-refusal.ts:2,4,6,21-25`: delete the import of `ExportRecordRefused` and of `loggable`, the value `"record-refused"` in `Refused`, and the branch. `library-busy` stays
+  - `src/features/backup/core/export-job.ts:75` (`attemptSlice`): only `built === "library-busy"` stays
+  - `src/features/backup/core/daily-copy-status.ts:19` (`PROBLEMS`): delete the line
+  - `src/core/contract/export-contract.ts:43` (`EXPORT_FAILURES`) and `:54` (`SHOWN_EXPORT_FAILURES`): delete the value
+  - `src/features/backup/http/export-routes.ts:82` (description of the status): delete the words "`record-refused` (an Item holds a saved page that Restore could not read back)" and repair the list around them
+  - `web/src/settings/export-text.ts:75-76` (`FAILURE_TEXT`): delete
+  - `src/features/backup/core/restore-rules.ts:27` (`capturesItsItem`): drop the word `export`; the function stays for the Restore
+  - Stay: `isStoredPage`, `takesPage` and `capturesItem` in `src/features/item/core/captured-page.ts`, and their use in `restore-item-cells.ts:16-17` and `restore-rules.ts:40-44`. They refuse an altered zip.
+  - `docs/architecture/speed.md:62` names the file `export-record-line.ts`; the file stays, so no edit. No test names `record-refused`.
+- Proof:
+  - Only two writers fill `pending_pages`. A save checks the host, the size of the page, the length of the address and of both stored links (`src/features/paste/core/page-save.ts:34-73`), and inside the write the length of an `original_url` that is already stored (`holdsShortAddress`, `src/features/paste/core/item-held.ts:22-28`). The page is stored under the Item with the key of its own address, and short links take no page (`src/core/contract/supplied-page.ts:37-39`), so no alias can lead it to another Item. A Restore checks the same rules. No code changes `original_url` or `normalized_url` of a stored Item. So the page check and the address check cannot fail for a row that today's build wrote.
+  - f62944a4 (#1028, 13 December) and 7091034e (#1048, 14 December) brought it in. 581dbaf8 (#1317, 26 December) brought the general check: `refusedRecord` (`src/features/backup/core/export-refused-records.ts:24-51`) tests the line length (`RESTORE_LINE_BYTES`), every cell and the row rule, the page included. It runs on each record (`export-record-files.ts:43`, `export-change-slice.ts:144`). Its commit says: "The Export still ends ready, because the zip holds every Note as a readable file."
+  - Ran: a waiting page with the address of another website was put into the database by hand. Today the Export ends `failed`, `record-refused`. With the code removed it ends `ready` with `refusedRecords: 1` and names the Item in `refusedItems`.
+  - Ran: with the code removed as listed (all but the description text), typecheck and 17 test files pass (Export, Restore finish, table and row rules, Daily copy).
+- What you tried to save it:
+  - A corrupt or hand-edited database: the general check finds the same row and names the Item, which the old failure does not. Settings then says that no Instance can restore the zip and to delete the Item (`EXPORT_TEXT.refused`, `web/src/settings/export-text.ts:33-34`).
+  - The size check: a record of hostile text might still pass 8 MiB, because signs are escaped twice. I did not settle whether it can. It does not matter, because the general check compares the same line with the same limit.
+  - The Daily copy: a copy with a refused record ends as `copy-not-restorable` and is not uploaded (`src/features/backup/core/copy-upload.ts:24-30`). Settings shows the same problem for both, `not-restorable` (`daily-copy-status.ts:18-19`).
+  - Stopping early: the Export now runs to its end and gives a zip that cannot be restored. That is what it does today for every other refused record.
+- Must keep working, and how to check it: a Restore refuses a page that is not valid or belongs to another address (`test/backup-tables.test.ts`, `test/restore-row-rules.test.ts`); a waiting page comes back with a Restore (`test/restore-finish.test.ts:104-109`); a Daily copy that no Restore would take is not uploaded (`test/daily-copy.test.ts:216`); `library-busy` is still reported.
+- Step first: look for a finished run that carries the old value, read-only: `select id, state, failure from exports where failure = 'record-refused';`. No row: nothing to do. If there is one, a newer Export or Daily copy replaces it as the shown one. Until then the status of a manual Export would read as "none", and the Daily copy would show no problem. The column has no CHECK on its values, so the schema does not change.
+- Goes before or with: independent of T12-1, in either order. After this removal the conversion step of T12-1 shows a missed Item as a refused record instead of a failed Export.
+- Rough lines that go: about 55

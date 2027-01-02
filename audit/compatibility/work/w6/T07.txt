@@ -1,0 +1,71 @@
+A: 1, B: 2, C: 8, wrong: 0, changes kept: 0, changes dropped: 0
+
+## Kept
+### R5-T07-6 Conversation identifiers requested after the root lookup
+- Class: B
+- Verdict: delete now
+- Merged from: S19-11
+- What it is, and which older thing it serves: An unused field requested from X on quote, author and reply reads.
+- Places:
+  - `src/features/x/core/x-api-plan.ts:6-10,18,24` (`POST_FIELDS`): take `conversation_id` out of the shared list. Keep the other fields and expansions.
+  - `src/features/x/core/x-api-plan.ts:102-110` (`lookup`): add it back to `tweet.fields` only for `step === "root"`. Searches at lines 130-140 then inherit the smaller list.
+  - `src/features/x/core/x-api-posts.ts:38` (`ApiPostSchema`): keep optional validation for root and any unsolicited value.
+- Proof: Introduced together in e6f10e3a. A tree search for `conversation_id` found one response read, `src/features/x/core/x-api-map.ts:237-252`, on `reads.root?.data`. Only `rootStep` sets that property. No substitute field is needed on the three later request types. Later pages append to separate arrays at `src/features/x/core/x-api-steps.ts:68-115`.
+- What you tried to save it: Even when a search returns the root again, the original lookup controls the plan. Keep the root comparison at `src/features/x/core/x-api-plan.ts:236` and query operators at lines 172 and 182. Validation still rejects malformed supplied IDs.
+- Must keep working, and how to check it: Check the root versus quote field lists and the conversation searches. The x-api-plan, x-api-map and x-api-room tests passed in the prior review. Check URLs offline.
+- Step first: none
+- Goes before or with: independent of the Bot.
+- Rough lines that go: one field from three request types. The conditional may add a line.
+
+### R5-T07-7 Revocation counter for overlapping token requests
+- Class: A (overlapping revokes allowed by the former Cancel and Ask transitions)
+- Verdict: delete now
+- Merged from: S34-8
+- What it is, and which older thing it serves: Identifiers and stale completion branches from when Cancel could release a pending revoke.
+- Places:
+  - `web/src/settings/TokenList.tsx:31,49-53,61,71` (`useRevoke`): drop the counter and request arguments. Keep id for begin, the API call, failure and removal. Send only next with success. Keep useRef for the separate budget flow.
+  - `web/src/settings/token-revoke.ts:4,10-12,20-22,31-37` (`RevokeFlow`, `RevokeEvent`, `isRevoking`, `reduceRevoke`): drop request, the success id and the helper. Return failed with the sent id or idle with next directly. Keep ask, cancel and begin guards and the UI's `askedId`.
+  - `test/token-revoke-orders.test.ts:45,86,96` (`confirmed`, `MOVES`): pass id on begin and refusal, next on success. Keep the walk's own request numbers for tracking outstanding calls independently at lines 39-50 and 107-112.
+- Proof: 82a6a08c tracked requests. a0b1c2e1 handled two DELETEs after Cancel. 31159479 made ask and cancel inert during revocation. `web/src/base/use-flow.ts:11-17` updates the private ref before rendering. Begin cannot pass again until the sole accepted callback finishes.
+- What you tried to save it: Rapid double press, cancel then confirm, another row, retry after timeout, remount and another tab cannot supply a second completion to this ref. A late server write does not resettle a promise. Only this hook and the order test dispatch these events.
+- Must keep working, and how to check it: The prior review reports `test/token-revoke-orders.test.ts` passed its depth-eight walk, including both outcomes for both tokens. Keep neighbour focus and failure display.
+- Step first: none
+- Goes before or with: change the hook, reducer and test together.
+- Rough lines that go: about ten.
+
+### R5-T07-10 Unread module and table on write comparisons
+- Class: B
+- Verdict: delete now
+- Merged from: S50-7
+- What it is, and which older thing it serves: Two private fields copied into each recognized equality and never used.
+- Places:
+  - `tools/checks/writes/comparison-findings.ts:44-49` (`Equality`): drop module and table.
+  - `tools/checks/writes/comparison-findings.ts:83,124` (`equalitiesOf`, `equalitiesIn`): construct `{ column: column.column, value }` for both calls and SQL fragments.
+- Proof: Introduced by 4f09c6d6. The private recursive results reach only the column and value checks at lines 159-175 and the name collection at 277-279. No serialization or external consumer.
+- What you tried to save it: A table is needed to resolve a column and elsewhere to qualify a fence. Keep `columnOf` at `tools/checks/writes/source-writes.ts:325`, its module argument, both type imports, and the separate qualified name logic at lines 51-56 and 185-212. The equality consumers never disambiguate by table.
+- Must keep working, and how to check it: The prior review reports both typecheck and the write checker passed with the two producers narrowed.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: two declarations and two object members per result.
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T07-1 Missing captures in the documentation checker: Mandatory captures still have potentially undefined indexed reads under `tsconfig.json:12`. String conversions replace the defaults.
+- R5-T07-2 Empty cursor on a full Node file page: Overflow guarantees a key, but `at(-1)` remains typed as possibly undefined. Slice and join replace the type accommodation at `src/targets/node/file-store.ts:287`.
+- R5-T07-3 Second failure after waiting for a Related question: Changing the predicate to select the narrowing overload at `test/library-fixtures.ts:74-79` only simplifies the test helper.
+- R5-T07-4 Empty byte input after validating the sealing key: The 64-digit check guarantees matches. Switching to matchAll and extracting each pair replaces nullable match handling at `src/core/kernel/sealed-secret.ts:26-28`.
+- R5-T07-5 Invented table metadata in ZIP test edits: The helpers index a string-keyed record at `test/zip-fixtures.ts:170,193-195`. Assertions replace the defaults to narrow the entry.
+- R5-T07-9 Missing first or last field after splitting a string: The listed splits produce at least one string, but array types leave these reads potentially undefined. String conversions or different extraction expressions are type-related cleanup.
+- R5-T07-11 Missing names on import and export specifiers: A new specialized reader replaces the nullable general key reader at `tools/checks/writes/source-model.ts:178-196` solely to narrow its return type.
+- R5-T07-12 Zero delay for a held job: The first tuple element exists at `src/core/contract/job-contract.ts:52`. Direct indexing replaces a call typed for arbitrary attempts at `src/core/jobs/job-retry.ts:9-10` to avoid its optional result.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T07-1, R5-T07-2, R5-T07-3, R5-T07-4, R5-T07-5, R5-T07-6, R5-T07-7, R5-T07-8 (stays, excluded), R5-T07-9, R5-T07-10, R5-T07-11, R5-T07-12. U3-32 already routed to T09-2 and T07-4 with T06-2, no CHANGE requested.

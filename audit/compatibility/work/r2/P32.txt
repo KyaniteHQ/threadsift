@@ -1,0 +1,121 @@
+# P32 - finder
+
+### P32-1 Restore checks the release again in every unit, and "failed after it wrote"
+- Kind: removal
+- What / which older thing it serves: A Restore that one build started and a newer build continues after an update. Only that turns a running Restore into `failed` with `other-release` or `other-build` after rows were written, which then "holds the library".
+- Places:
+  - `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`) and its five calls at `:38-48`; the per-unit migration read `migrationRead(db)` and `migration` in `src/features/backup/core/restore-job.ts:32-58,111-117` (the check phase still needs one value); the `held.migration === migration` key of `releaseFor` at `restore-check-unit.ts:49-68`
+  - `src/core/library-hold/restore-hold.ts:20` (the branch `state = 'failed' and wrote = 1`); `"failed"` in `STOPPABLE`, `src/features/backup/core/restore-lifecycle.ts:16`, but only for `undo` at `:28` (`cancelUnwritten` at `:27` stays, see below)
+  - `holdsLibrary`: `src/core/contract/restore-contract.ts:269`, `src/features/backup/core/restore-state.ts:176`, `src/features/backup/http/restore-route-text.ts:71`, `web/src/settings/RestoreBlock.tsx:183-184`
+  - `web/src/settings/restore-text.ts:132-162,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`)
+  - text "or it failed after it wrote records" at `src/http/openapi.ts:96`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit")
+  - tests: `test/restore-holding.test.ts` (whole file), `test/restore-steps.test.ts:90` (the "after an update" half) and `:99-108`, `test/restore-object-recovery.test.ts:70-81`, the `failed`+`wrote` cases of `test/library-hold.test.ts:28-54`, `"other-release"` in `holdLibrary` `test/restore-fixtures.ts:211`, `holdsLibrary: false` in `test/restore-check.test.ts:47` and `test/restore-upload.test.ts:126`
+- Proof: `refuse` is the only move from `running` to `failed` (`restore-lifecycle.ts:26`), and `refusedUnit` is its only caller (`restore-check-unit.ts:93`). `checkUnit` calls it in phase `check`, before any row is written. `verifiedRelease` is the only caller in a later phase, and only for `other-release` and `other-build`. Both compare a zip that already passed the same check with the same migration and column list, so within one build the answer cannot change. Every other error of a later phase is thrown and ends as `paused`. Commit 5de583c0 names the case: "A Restore that a newer migration ended with `other-release` past the check". The tests reach it only by inserting `9999_newer.sql` into `d1_migrations`. `holdsLibrary` is therefore always false today.
+- What stays: the later phases still need the directory and manifest (`releaseFor`); the check phase still refuses a mismatch; `paused`, `cancel-failed`, `restores.wrote` (used by cancel, undo and `item-file-objects.ts:26`). Cancel of a `failed` Restore that wrote nothing also stays (`test/restore-cancel-traces.test.ts:109` covers it). If a Restore does cross an update anyway, `readManifest` still throws on the other migration and the run pauses after its tries, so nothing foreign is written.
+- Needs a step first: On every Instance finish or cancel an open Restore, and cancel one that failed after it wrote, before the update.
+
+### P32-2 Own codes and advice for a zip of another release
+- Kind: removal
+- What / which older thing it serves: A zip of an earlier (or later) Threadsift is recognised as such and gets its own two codes, with the advice to restore it on the old release and then update. The refusal itself stays.
+- Places: `src/core/contract/restore-contract.ts:130-131` (`other-release`, `other-build`); `src/features/backup/core/restore-check.ts:24` (`ReleaseSchema`) and `:49-59` (first a loose read of `migration` alone, then the real schema); `src/features/backup/core/restore-check-unit.ts:32-39`; `web/src/settings/restore-text.ts:105-108`; `test/restore-check-variants.ts:119-130` ("a manifest of the release before this one", with `format: 3` and `0001_daily_copy.sql`) and `:137-146`; `docs/architecture/export-backup-and-restore.md:36`
+- Proof: Today's build writes only `format: 4` with its own newest migration and columns (`export-format.ts:18,155-200`), so a zip of today's build never gets either code. The two-step read exists only so that a manifest with an older shape says `other-release` instead of `format`; commit 71e9f1fc changed the test to exactly that older manifest (`format: 3`). Nothing branches on the codes except the texts and P32-1.
+- What rejects that input afterwards: one read with `ManifestSchema` (`format: z.literal(4)`), the comparison of `migration` with the running one, and `tableOfOtherBuild`. All three can refuse with the existing code `format`. Keep the comparisons. The owner loses only the more helpful message.
+- Needs a step first: none for the code. A stored `restores.failure` may hold one of the two codes, and `RestoreRefusalSchema.parse` (`restore-state.ts:175`) would then fail for the newest Restore, so clear or convert such a row in the one-time conversion.
+
+### P32-3 A manifest and a database without a migration
+- Kind: removal
+- What / which older thing it serves: `migration` may be null in an Export manifest and in the running database. No build state produces it; origin not linked to one version.
+- Places: `src/features/backup/core/restore-check.ts:24,52` (`.nullable()`, `migration === null ||`); `src/features/backup/core/export-format.ts:37,200` (`nullable()`, `?? null`); `string | null` for it in `restore-job.ts:34,54,58` and `restore-check-unit.ts:22,28,49,74,98`
+- Proof: Both targets apply the migrations before they serve (`src/targets/node/database.ts:226`, `src/targets/worker/migrate.ts`), so `max(name)` from `d1_migrations` always has a value. A hostile manifest with null is refused by a plain string schema (`format`). The null in SQL typing of `max()` needs one assertion or a thrown error where the value is read.
+- Needs a step first: none
+
+### P32-4 The old bot addresses, kept alive by a test in this share
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/...` for the bot script written before the fixed API (commit fc8e5564). Roadmap item 3 plans this removal but not the callers below.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27` (`getPath: servedPath`); in this share `test/request-rights.test.ts:59-62`, which asks `/api/items?cursor=damaged`; other callers: `bot/scripts/threadsift.sh:31-34`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`; `src/targets/node/index.ts:7,22` (`servedPath` again); the exception in `AGENTS.md:46` and in `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`
+- Proof: The routes are registered only under `/api/v1` (`src/features/item/http/item-routes.ts:26`, `src/features/paste/http/save-route.ts:41`, `src/features/paste/http/batch-routes.ts:39`, `src/features/catalog/http/topic-list-route.ts:19`). The web app and the Extension do not call the short forms; the bot script is the only product caller, and it can use `/api/v1` directly. The test checks the damaged cursor, not the address, so it only needs the path `v1/items`. Without that edit it would get 404 after the removal.
+- Needs a step first: Change the paths in `bot/scripts/threadsift.sh`, publish that bot release and update the installed Grok Bot. The same applies to any own script that uses the short addresses.
+
+### P32-5 Daily copy: check that the database belongs to this build (seen from this share)
+- Kind: removal
+- What / which older thing it serves: An older process that still runs after a newer build migrated the same database (deploy overlap).
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`), used at `src/features/backup/core/copy-upload.ts:48` and `src/features/backup/core/daily-copy.ts:73`; `test/daily-copy-races.test.ts:205-219` ("by a build that is older than the database")
+- Proof: Each build applies its migrations before it serves, so the newest applied name equals the newest name of the build unless another build changed the database. The test can reach the other case only by inserting `9999_next.sql`. In those minutes the old build could start a copy, or count one as good, that the new build cannot restore; the new build makes its own copy anyway.
+- Needs a step first: Stop the Instance before an update. On Cloudflare, where the old Worker cannot be stopped first, look at the next Daily copy after the update.
+
+### P32-6 Daily copy: the layout hash that starts a new copy after an update (seen from this share)
+- Kind: removal, my choice
+- What / which older thing it serves: A general mechanism for every future update: a copy with another migration, format or column list does not count as today's copy, so a new one starts at once.
+- Places: `src/features/backup/core/export-format.ts:137-142` (`buildLayout`); `src/features/backup/core/daily-copy-rules.ts:4,12,16-18,35` (journal import, `NEWEST_MIGRATION`, `currentLayout`); `src/features/backup/core/daily-copy.ts:75,80`; `docs/architecture/export-backup-and-restore.md` ("`copy_layout` is the hash of ...")
+- Proof: Within one build the hash is a constant. The column `copy_layout` has a second, current use: the start of a Restore empties it (`src/core/export-runs/export-state.ts:115`, read at `daily-copy-status.ts:44`), so that a copy of the library before the Restore no longer counts. That mark must stay, as this column or as a flag.
+- He loses: after an update that changes the schema, the newest good copy cannot be restored by the new build until the next daily copy, up to a day.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/restore-check-variants.ts:131-136` `unknown-column`, and `unknown-table`: refusals of an invalid zip.
+- `test/record-lines.test.ts:36` optional `open_work`, `pending_page`: today's Export writes them only for an Item with unfinished work.
+- `test/restore-finish.test.ts:87` "old Digests start no Tidying": restored Digests of today's build would count as new without the claimed run.
+- `ResetKeyResponseSchema` with and without `activateWithinMs` (`test/owner-key-reset.test.ts:185`): a reset code from the log has a time limit, one from the configuration has none.
+- `test/related-jobs.test.ts:15` "not for an older Digest": a Digest made before a Provider was saved.
+- `test/passkeys.test.ts:199` `https://old.example`: an address other than the public origin, a real refusal.
+- Passkey counter that stays 0: real authenticators do this.
+- `made:codex` in `test/pasted-text.test.ts:261`: today's marker of a made picture.
+- `attachEvent` and `detachEvent` in `test/popup-page.ts:75`: React asks for them in the test page.
+- `test/paged-reads.test.ts:50` Highlight status `lost`: never a real status at any time (the list was always `attached`, `gone`, `ambiguous`), so a careless fixture value and not an old form.
+- `items/` and `objects/` file keys (`test/restore-deletion.test.ts`): normal files and files that a Restore wrote, both current.
+- `scheduled_runs`, `stale_requeues`, `ai_tasks.purpose`, `x_checks` columns used in the fixtures: each is read by current code.
+
+## Files
+- `/home/user/ts-src/test/opening-reads.test.ts`: read
+- `/home/user/ts-src/test/origin-fetch.test.ts`: read
+- `/home/user/ts-src/test/outside-server.ts`: read
+- `/home/user/ts-src/test/owed-reads.test.ts`: read
+- `/home/user/ts-src/test/own-host-name.ts`: read
+- `/home/user/ts-src/test/owner-key-lost-answer.test.ts`: read
+- `/home/user/ts-src/test/owner-key-reset.test.ts`: read
+- `/home/user/ts-src/test/page-paste.test.ts`: read
+- `/home/user/ts-src/test/paged-reads.test.ts`: read
+- `/home/user/ts-src/test/parsers.test.ts`: read
+- `/home/user/ts-src/test/passage-fixtures.ts`: read
+- `/home/user/ts-src/test/passkey-device.ts`: read
+- `/home/user/ts-src/test/passkeys.test.ts`: read
+- `/home/user/ts-src/test/pasted-text-tabs.test.ts`: read
+- `/home/user/ts-src/test/pasted-text.test.ts`: read
+- `/home/user/ts-src/test/pasting-tab.ts`: read
+- `/home/user/ts-src/test/plan-guard.ts`: read
+- `/home/user/ts-src/test/planted-row.ts`: read
+- `/home/user/ts-src/test/popup-page.ts`: read
+- `/home/user/ts-src/test/post-text-file.test.ts`: read
+- `/home/user/ts-src/test/provider-change-reopens.test.ts`: read
+- `/home/user/ts-src/test/python-zip.ts`: read
+- `/home/user/ts-src/test/react-page.ts`: read
+- `/home/user/ts-src/test/reader-steps.test.ts`: read
+- `/home/user/ts-src/test/reader-text.test.ts`: read
+- `/home/user/ts-src/test/reader-thread-fixtures.ts`: read
+- `/home/user/ts-src/test/reading-fixtures.ts`: read
+- `/home/user/ts-src/test/reading-targets.ts`: read
+- `/home/user/ts-src/test/record-lines.test.ts`: read
+- `/home/user/ts-src/test/reddit-fixtures.ts`: read
+- `/home/user/ts-src/test/reddit-link.test.ts`: read
+- `/home/user/ts-src/test/redirect-private-host.test.ts`: read
+- `/home/user/ts-src/test/refresh-fixtures.ts`: read
+- `/home/user/ts-src/test/refused-storage.test.ts`: read
+- `/home/user/ts-src/test/related-candidates.test.ts`: read
+- `/home/user/ts-src/test/related-dropped.test.ts`: read
+- `/home/user/ts-src/test/related-fixtures.ts`: read
+- `/home/user/ts-src/test/related-items.test.ts`: read
+- `/home/user/ts-src/test/related-jobs.test.ts`: read
+- `/home/user/ts-src/test/related-pick-tasks.ts`: read
+- `/home/user/ts-src/test/related-picks.test.ts`: read
+- `/home/user/ts-src/test/request-limits.test.ts`: read
+- `/home/user/ts-src/test/request-rights.test.ts`: read
+- `/home/user/ts-src/test/reset-wait.test.ts`: read
+- `/home/user/ts-src/test/restore-altered-zip.test.ts`: read
+- `/home/user/ts-src/test/restore-cancel-traces.test.ts`: read
+- `/home/user/ts-src/test/restore-cancel.test.ts`: read
+- `/home/user/ts-src/test/restore-changes.test.ts`: read
+- `/home/user/ts-src/test/restore-check-variants.ts`: read
+- `/home/user/ts-src/test/restore-check.test.ts`: read
+- `/home/user/ts-src/test/restore-deletion.test.ts`: read
+- `/home/user/ts-src/test/restore-file-cleanup.test.ts`: read
+- `/home/user/ts-src/test/restore-finish.test.ts`: read

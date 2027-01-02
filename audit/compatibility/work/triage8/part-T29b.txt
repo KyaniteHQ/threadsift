@@ -1,0 +1,232 @@
+<!-- nearest known entries: T29-10, R5-T14-4, R5-T19-12, R6-T29-103; places not in those: test/owner-key-reset.test.ts:91, test/owner-key-reset.test.ts:182; places in no known entry at all: test/owner-key-reset.test.ts:91, test/owner-key-reset.test.ts:182 -->
+### Y09-6 Omitted revocation choice in reset requests
+- Kind: removal
+- The test helper sends a code alone and relies on an implicit false. Keep the unchecked option and explicit false behavior.
+- Places: test/owner-key-reset.test.ts:22–26,50–58,63,91,182 (`reset`, `issueResetKey` and default wording).
+- Proof: Both web flows supply a boolean (web/src/access/use-configured-reset.ts:59 and web/src/access/use-log-reset.ts:82), serialized at web/src/data/access-api.ts:100. This route is outside the agent API (fc8e5564). Only tests need omission, including test/passkeys.test.ts:276. Send false in those cases and require a boolean at src/core/contract/access-wire.ts:43 so validation rejects omissions before src/features/access/http/access-routes.ts:145.
+- Needs a step first: Reload owner tabs and update any private reset scripts to send the selection.
+
+<!-- nearest known entries: T29-3, R6-T02-3, R6-T29-2, R5-T02-15; places not in those: none; places in no known entry at all: none -->
+### Y10-14 Highlights sends the Item save time
+- Kind: removal
+- Drop item.savedAt from the Highlights response and its saved-date promise.
+- Places: src/features/item/http/highlights-page-route.ts:26,43, src/features/item/core/highlights-page.ts:143,162, src/core/contract/highlights-page-contract.ts:19, test/highlights-page.test.ts:97–98.
+- Proof: The page groups by id and renders topic color, picture, title and source (web/src/highlights/highlight-groups.ts:13–25, web/src/highlights/HighlightGroups.tsx:17–25). The Item save time is never used for entry order or display. This route falls outside the published agent document (src/http/served-document.ts:84–89). Keep savedAt on library Items.
+- Needs a step first: Update the page parser and reload tabs with the Instance. Check owner scripts using this unversioned read-scoped route before dropping fields.
+
+<!-- nearest known entries: T29-3, R6-T02-3, T29-2, R1-T19-3; places not in those: none; places in no known entry at all: none -->
+### Y10-15 Highlights returns the internal cursor date
+- Kind: removal
+- Remove entry.date from the serialized entries only.
+- Places: src/features/item/http/highlights-page-route.ts:26,43, src/features/item/core/highlights-page.ts:164–178, src/core/contract/highlights-page-contract.ts:25.
+- Proof: The server needs the date for ordering and formatCursor. The client follows next and keys by kind and id (web/src/store/queries.ts:215–216, web/src/highlights/highlight-groups.ts:9–11). Neither web/src/highlights/HighlightEntry.tsx:18–59 nor the group renders dates. Strip it after pageTail and keep date in the cursor and sort.
+- Needs a step first: Coordinate parser, tabs and any owner scripts as in Y10-14.
+
+<!-- nearest known entries: R5-T29-101, R5-T30-4, R6-T11-1, T10-1; places not in those: src/core/contract/item-cursor.ts:13, src/core/contract/item-cursor.ts:20; places in no known entry at all: src/core/contract/item-cursor.ts:13, src/core/contract/item-cursor.ts:20 -->
+### Y12-1 SavedPosition export after Topic pages
+- Kind: removal
+- Drop only the export of the saved-date position type.
+- Places: src/core/contract/item-cursor.ts:7,13,20
+- Proof: ccddf067 removed parseSavedCursor and the Topic page imports. The remaining SavedPosition uses are local to ItemCursor and CursorRow. Keep both of those exports, including CursorRow for web/src/store/list-order.ts:2.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T29-117, R5-T10-103, T31-18, R4-T31-2; places not in those: web/src/kit/Countdown.tsx:23-35; places in no known entry at all: web/src/kit/Countdown.tsx:23 -->
+### Y17-8 Settings variant of the expired-key screen
+- Kind: removal
+- Remove the unreachable h3 and Settings class option from KeyNotActivated and its forwarding. Keep the regular reveal's two headings.
+- Places: web/src/kit/OwnerKeyReveal.tsx:24-25,54-56, web/src/kit/Countdown.tsx:23-35.
+- Proof: Only the log reset supplies expiry, always with h1 and door-title (web/src/access/ResetScreen.tsx:24-33,67-71). Setup and Settings omit expiry (web/src/access/SetupScreen.tsx:64-72, web/src/settings/OwnerKeySection.tsx:55-63). Neither reaches that screen.
+- Needs a step first: none.
+
+<!-- nearest known entries: T29-11, R5-T14-4, T20-2, R5-T20-2; places not in those: none; places in no known entry at all: none -->
+### Y19-6 Omitted daily budget on the owner token route
+- Kind: removal
+- Retire the omitted-field form of token creation and its description. Keep explicit null for unlimited and the default amount for the UI and Bot.
+- Places: src/features/access/http/access-contract.ts:27,186,191, src/core/contract/access-wire.ts:86.
+- Proof: web/src/data/access-api.ts:141-146 always sends a number or null, as does tools/extension-save-target.ts:139-143. This owner route is outside the served agent contract (src/http/served-document.ts:84-89). test/agent-token.ts:12 permits omission. The internal call in src/features/ai/core/bot-install.ts:83 still relies on src/features/access/core/tokens.ts:75.
+- Needs a step first: Update owner clients and test requests and close old tabs. Require the field in the request schema so omissions fail validation.
+
+<!-- nearest known entries: T29-10, T29-2, R5-T21-16, T29-11; places not in those: none; places in no known entry at all: none -->
+### Y19-7 Omitted token decision on owner reset
+- Kind: removal
+- Retire the form that supplies only the reset code and implicitly keeps tokens.
+- Places: src/features/access/http/access-contract.ts:134, src/core/contract/access-wire.ts:43-48, src/features/access/http/access-routes.ts:144-145.
+- Proof: 15e9d695 added the choice. Both configured and log resets read an explicit boolean (web/src/access/use-configured-reset.ts:59 and web/src/access/use-log-reset.ts:82-83). web/src/data/access-api.ts:99-100 sends it in both cases. test/owner-key-reset.test.ts:22-26,50-51 still allows omission. Keep both boolean outcomes.
+- Needs a step first: Finish ongoing resets and update tabs and test callers. Require the boolean so an incomplete request fails validation.
+
+<!-- nearest known entries: R1-T29-2, R5-T30-110, R6-T23-104, R5-T05-7; places not in those: none; places in no known entry at all: none -->
+### Y20-11 Null quote map
+- Kind: removal
+- Drop the extra `null` option for the direction plugin's quote map.
+- Places: web/src/reader/post-direction.ts:12, web/src/reader/highlight-marks.ts:174, web/src/reader/x-quote-lines.ts:23.
+- Proof: web/src/reader/ReaderContent.tsx:41 builds a map via `quoteLines` even for nullable post text. web/src/reader/PostTextComponents.tsx:169 returns the map or undefined and web/src/reader/PostText.tsx:48 passes that through. Keep the omitted-map behavior.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T29-2, R5-T14-7, T29-13, R5-T10-123; places not in those: none; places in no known entry at all: none -->
+### Y20-12 GitHub settings read without a signal
+- Kind: removal
+- Remove optionality from `fetchGithubSettings`' signal.
+- Places: web/src/settings/github-api.ts:13.
+- Proof: Its sole registration at web/src/settings/settings-reads.ts:14–23,30–34 requires an AbortSignal. web/src/base/loaded.ts:7–12 always passes it through to the read.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T29-2, R5-T30-202, R5-T04-6, R5-T30-208; places not in those: none; places in no known entry at all: none -->
+### Y20-13 Claimless callback renewal
+- Kind: removal
+- Retire the optional job claim for renewal only.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:103–107, test/ai-task-lifecycle.test.ts:328.
+- Proof: The only production call at src/features/ai/core/bot-task-rows.ts:54 supplies `holding(job)` for a resend. The test alone omits it. Exercise the transition with a held claim. Initial sends still need a claimless path for verification at src/features/ai/core/bot-verify-task.ts:26.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-2, R5-T28-1, T29-10, R5-T02-109; places not in those: src/http/served-document.ts:45; places in no known entry at all: src/http/served-document.ts:45 -->
+### Y20-19 Patternless document
+- Kind: removal
+- Drop the early return for an empty source list.
+- Places: src/http/served-document.ts:45–64,124.
+- Proof: Both document modes inspect all registered routes before path filtering matters to the pattern list. src/http/app.ts:34–41 registers the setup response at src/features/access/http/access-contract.ts:65–72, whose owner key always has a regex at src/core/contract/access-wire.ts:68. All callers use the assembled app.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-4, R5-T10-13, R5-T25-13, R2-T01-1; places not in those: none; places in no known entry at all: none -->
+### Y22-4 AI settings response revision
+- Kind: removal
+- Drop revision from the owner GET and successful PUT view only.
+- Places: src/core/contract/ai-settings-contract.ts:111,118
+- Proof: src/features/ai/core/ai-settings.ts:39 emits the server’s revision. web/src/data/ai-api.ts:25 parses the view but the settings form and language picker never read that counter and neither input schema sends it back (src/core/contract/ai-settings-contract.ts:21,116). Keep the internal concurrency guard at src/features/ai/core/ai-settings.ts:84.
+- Needs a step first: Update the shared schema and reload old tabs that require the field.
+
+<!-- nearest known entries: R1-T29-2, R5-T14-7, R5-T02-10, R5-T29-119; places not in those: none; places in no known entry at all: none -->
+### Y23-8 Activation without a cancellation signal
+- Kind: removal
+- Remove optionality from the signal of activateOwnerKey.
+- Places: web/src/data/access-api.ts:90–91.
+- Proof: f9abb515 replaced the one-argument activation call. web/src/data/reset-retry.ts:32,49–50,87 always supplies an AbortSignal, including on an immediate attempt. Other access requests still use optional signals.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T29-2, R5-T29-202, R4-T24-1, R5-T04-124; places not in those: src/core/jobs/job-finish.ts:169-196; places in no known entry at all: src/core/jobs/job-finish.ts:169 -->
+### Y24-10 Missing due row after requeue
+- Kind: removal
+- Remove the fallback to the requested until value when the saved due time is absent.
+- Places: src/core/jobs/job-finish.ts:169-196 queueLater.
+- Proof: src/core/kernel/guards.ts:101-116 puts the holding guard, update and read in one batch. Lost claims return at :188. Deferred writes and closing hooks do not delete the claimed job, and src/core/schema/job-tables.ts:61 requires nextAttemptAt. Keep the saved-time read because deferredDue can move it earlier. An invalid batch result should fail explicitly.
+- Needs a step first: none.
+
+<!-- nearest known entries: R6-T29-101, R5-T10-17, R5-T07-3, R5-T24-3; places not in those: none; places in no known entry at all: none -->
+### Y31-13 Zero IDs for fixed-size Related fixtures
+- Kind: removal
+- Drop the destructuring defaults in the fixed-size paste results.
+- Places: test/related-picks.test.ts:112,131,193
+- Proof: others constructs 6, 2 or 1 entries respectively. test/library-fixtures.ts:158-168 appends one ID per entry or throws. No successful call can lack the requested positions. This proof does not cover the separate ranking query at line 155.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-10, T24-8, T29-15, R5-T28-4; places not in those: src/core/contract/access-wire.ts:41; places in no known entry at all: src/core/contract/access-wire.ts:41 -->
+### Y34-5 Reset with no token decision
+- Kind: unsure
+- The reset route treats omission of revokeTokens as false.
+- Places: src/features/access/http/access-routes.ts:144–145, src/core/contract/access-wire.ts:41–48.
+- Proof: Both current forms send a boolean through web/src/data/access-api.ts:98–105. Only tests omit it in the repository, including test/passkeys.test.ts:276. The schema describes the default and test/owner-key-reset.test.ts:63 explicitly promises it. A current manual caller could rely on that promise. If the owner route is web-only, require a boolean and test explicit false.
+- Needs a step first: Confirm whether direct reset requests without this field are supported today.
+
+<!-- nearest known entries: R1-T29-2, R5-T23-104, R5-T23-117, R5-T02-118; places not in those: none; places in no known entry at all: none -->
+### Y34-14 Omitted highlight plugin arguments
+- Kind: removal
+- markPlugins permits omitted quotes and defaults headPicture to null.
+- Places: web/src/reader/highlight-marks.ts:174–175.
+- Proof: web/src/reader/PostText.tsx:27,48 always supplies both, already defaulting the picture. Keep explicit null for absent pictures and allow undefined as a supplied quotes value from web/src/reader/PostTextComponents.tsx:165–170.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T29-2, R5-T14-7, T29-13, T28-2; places not in those: none; places in no known entry at all: none -->
+### Y38-7 Optional signal for the Bot update read
+- Kind: removal
+- Remove the no-argument call form of fetchBotUpdate.
+- Places: web/src/settings/bot-update-api.ts:7.
+- Proof: Its sole registration requires AbortSignal at web/src/settings/settings-reads.ts:14-21,30-34. web/src/settings/use-settings-load.ts:39 passes it and web/src/base/loaded.ts:12 forwards it. Neither the route nor autoInstall depends on an omitted argument.
+- Needs a step first: none.
+
+<!-- nearest known entries: R1-T29-2, R5-T14-7, R5-T25-106, T10-1; places not in those: none; places in no known entry at all: none -->
+### Y39-3 Export status without a cancellation signal
+- Kind: removal
+- The optional signal admits an unused call form.
+- Places: `web/src/settings/export-api.ts:12` (`fetchExportStatus`).
+- Proof: Refresh passes the ticket signal at `web/src/settings/use-backup.ts:26` and initial load passes the controller signal through `web/src/settings/use-settings-load.ts:36`, `web/src/settings/settings-reads.ts:20,34` and `web/src/base/loaded.ts:12`. These are the only paths.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T29-2, R5-T14-7, R1-T30-1, R5-T04-17; places not in those: none; places in no known entry at all: none -->
+### Y41-4 Passkey list without a signal
+- Kind: removal
+- Require the signal on this private web helper.
+- Places: web/src/data/passkey-api.ts:113 (`fetchPasskeys`)
+- Proof: Both web/src/settings/settings-reads.ts:25,34 and web/src/settings/OwnerKeySection.tsx:38 go through web/src/base/loaded.ts:7-12, which always supplies the signal. No other callers.
+- Needs a step first: none
+
+<!-- nearest known entries: T29-16, T13-3, T29-15, R5-T29-114; places not in those: src/core/contract/related-contract.ts:3; places in no known entry at all: src/core/contract/related-contract.ts:3 -->
+### Y43-5 Related Item source label
+- Kind: unsure
+- The old Reader showed the source of each Related Item. The API still sends it.
+- Places: src/core/contract/related-contract.ts:3,10 RelatedEntrySchema.source
+- Proof: Commit 5218ebc4 removed SOURCE_LABELS[entry.source]. src/features/item/core/digest-reads.ts:27 still selects it and test/related-items.test.ts:45-56 asserts it. web/src/reader/Related.tsx:14-19 uses id, title and reason. GET /api/v1/items/{id} also serves agents (src/features/item/http/item-detail-route.ts:19-32). A current agent could use the source without fetching each linked Item. Confirm whether that is intended before dropping it.
+- Needs a step first: If removed, update any agent consuming this field and reload the Reader with the new schema.
+
+<!-- nearest known entries: R5-T29-107, R5-T10-12, T29-2, R5-T14-3; places not in those: src/features/access/http/access-routes.ts:157-169; places in no known entry at all: src/features/access/http/access-routes.ts:157 -->
+### Y44-2 Reset time sent with usable log codes
+- Kind: removal
+- Omit nextAt when a code was just written or an unspent one is available.
+- Places: src/features/access/core/log-recovery.ts:26,110, src/features/access/http/access-routes.ts:157-169, src/core/contract/access-wire.ts:57,63, src/features/access/http/access-contract.ts:126
+- Proof: The owner screen reads it only when issuedAt is null (web/src/access/use-log-reset.ts:21-26, web/src/base/reset-messages.ts:30). A usable code uses issuedAt and useWithinMs. Keep nextAt for the spent response, including the recent request calculation at log-recovery.ts:98. Update the documented response.
+- Needs a step first: Update the response parser with the server and reload owner tabs.
+
+<!-- nearest known entries: R1-T29-2, R5-T14-7, T29-13, R5-T04-17; places not in those: none; places in no known entry at all: none -->
+### Y44-4 Optional signals on the two bot reads
+- Kind: removal
+- Require the signal on both fetchGrokBotSettings and fetchGrokBotAddress.
+- Places: web/src/grok-bot/grok-bot-api.ts:24,28
+- Proof: web/src/bot-setup/BotSetupPage.tsx:13-16 and web/src/settings/settings-reads.ts:14-34 go through web/src/base/loaded.ts:7-12, which always supplies an AbortSignal.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T29-121, R5-T02-8, R5-T04-124, R5-T05-13; places not in those: web/src/settings/ai-form-input.ts:15; places in no known entry at all: web/src/settings/ai-form-input.ts:15 -->
+### Y45-14 Grok Bot with a custom CLI choice
+- Kind: removal
+- The provider exclusion in lacksCustomChoice cannot change its result.
+- Places: web/src/settings/ai-form-input.ts:15–18
+- Proof: savedOf gives Grok Bot no choice (web/src/settings/saved-ai-fields.ts:11–16). Initial selection and provider changes use that value, which becomes cli-defaults for the bot (web/src/settings/use-ai-fields.ts:23–27,104–122). The choice picker is absent for the bot (web/src/settings/AiFields.tsx:29–33). Keep the bot branch in settingsInput.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T29-1, R2-T29-2, T23-3, R1-T10-1; places not in those: none; places in no known entry at all: none -->
+### Y46-5 Unguarded single-link queue write
+- Kind: removal
+- Remove optionality from Around.guard.
+- Places: src/features/paste/core/item-queue.ts:42-44,62
+- Proof: The sole writeQueued call builds a SQL guard unconditionally from the claim and standing condition (src/features/paste/core/save-link.ts:82-83). Keep commit's general guard support.
+- Needs a step first: none.
+
+<!-- nearest known entries: T29-10, R5-T28-4, R5-T23-117, T29-11; places not in those: src/core/contract/access-wire.ts:41; places in no known entry at all: src/core/contract/access-wire.ts:41 -->
+### Y48-5 Reset without an explicit token decision
+- Kind: removal
+- The owner reset route accepts a code alone and supplies false for revocation.
+- Places: src/core/contract/access-wire.ts:41–49 (ResetOwnerKeyRequestSchema).
+- Proof: The web request always includes a boolean (web/src/data/access-api.ts:99–100), including unchecked boxes in web/src/access/use-configured-reset.ts:59 and web/src/access/use-log-reset.ts:82. The omitted form survives in test/owner-key-reset.test.ts:22–26,50–51 and test/passkeys.test.ts:276. Require the field, remove the default at src/features/access/http/access-routes.ts:145 and let validation reject omission. Keep both choices.
+- Needs a step first: Refresh owner tabs and update any local reset script to send the decision explicitly.
+
+<!-- nearest known entries: R5-T29-113, R5-T10-22, R5-T21-1, R5-T04-121; places not in those: src/features/x/core/x-api-token.ts:177; places in no known entry at all: src/features/x/core/x-api-token.ts:177 -->
+### Y49-9 Missing batch result treated as a limit conflict
+- Kind: removal
+- Remove the absent-result fallback in saveXApiLimits while preserving a real empty RETURNING result.
+- Places: src/features/x/core/x-api-token.ts:177–185 (resultOf?.(saving) ?? []).
+- Proof: This call omits held, so src/core/jobs/job-waiting.ts:160,173–175 uses constant true. Only a failed guards_write check yields null (src/core/kernel/guards.ts:25–36,96–116). The batch has no other such guard. A stale limit changes zero rows and already gives an empty array. Preserve nullable results for other callers with a conditional guard.
+- Needs a step first: none.
+
+<!-- nearest known entries: T29-4, R5-T10-13, R5-T02-11, R5-T14-3; places not in those: web/src/data/ai-api.ts:21; places in no known entry at all: web/src/data/ai-api.ts:21 -->
+### Y52-4 AI settings revision on the wire
+- Kind: removal
+- Stop sending and requiring the settings revision on GET and successful PUT.
+- Places: web/src/data/ai-api.ts:21–30,46 AiView and AiSave, src/core/contract/ai-settings-contract.ts:111, src/features/ai/core/ai-settings.ts:39
+- Proof: 6a584e54 removed useModelList's view.revision input. No current Settings consumer reads the value (web/src/settings/use-ai-fields.ts:102, web/src/settings/use-ai-form.ts:127–137). Keep the internal revision and settingsAsLoaded guard at src/features/ai/core/ai-settings.ts:84.
+- Needs a step first: Update the web bundle with the server and reload existing tabs. Their old response parser requires the field.
+
+<!-- nearest known entries: R5-T29-201, T29-17, R5-T04-103, R5-T21-10; places not in those: web/src/settings/use-ai-form.ts:141; places in no known entry at all: web/src/settings/use-ai-form.ts:141 -->
+### Y53-7 Unreachable Verify task result
+- Kind: removal
+- Drop the second no-provider path that silently returns null inside useVerify.
+- Places: web/src/settings/use-ai-form.ts:101,110-115,141,156-161
+- Proof: A null settings value sets a non-null verifyReason in the same render. web/src/kit/use-settings-action.ts:81-91,113-115 passes that reason with the task and returns before invoking it. Even a stale callback closes over the pair. Keep the visible reason and server refusal for settings changed elsewhere.
+- Needs a step first: none
+

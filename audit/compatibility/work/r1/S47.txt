@@ -1,0 +1,103 @@
+# S47
+
+### S47-1 The removed `fill` field and the list form of `content` in two refusal tests
+- Kind: removal
+- What / which older thing it serves: `fill: true` was the request field with which an older Extension filled a saved Reddit Item with its thread, and `content: ["[]"]` is the list of Reddit thread parts that the same Extension sent. Neither is part of the API any more. The tests still send both as if a client could.
+- Places: `test/extension-refusals.test.ts:57-63` (case with `content: ["[]"]` and `fill: true`, expected state `"failed"` at line 77); `test/batch.test.ts:198` (`{ url: xLink(3_000_000_006), fill: true }`). No code, route, type, UI text or doc names `fill` as a field any more (`git grep -n "\bfill\b" -- src extension bot web/src docs skills test`, all other hits are unrelated functions, CSS or prose).
+- Proof: `src/core/contract/save-wire.ts:8-14` has no `fill`, and `content` is `z.string()`. `SaveItemRequestSchema` is a plain `z.object`, so `fill` is ignored there and has no effect on the result of the test. `BatchLinkSchema` in `src/core/contract/batch-wire.ts:8` is a `z.strictObject`, so the batch case passes for any unknown key. The current Extension sends only `url` and `page` (`SaveBody`, `extension/lib/save-request.ts:12`). The field came with 19a0cb04 (2026-11-10, #212) and ac93e6a2 (2026-11-11, #234); 1a54df54 (2026-12-30, #1438) removed it from the schema and made `content` one text again ("The list held the parts of a Reddit thread").
+- Must keep working: a 400 without a `code` still becomes `"failed"` in the Extension, and a batch entry with an unknown key is still refused with its index. In the Extension test drop `fill` and send a `content` of a wrong type that is not the old list, such as a number; the batch test can lose its `fill` entry, because the entry above it (line 197, `content`) is an unknown key of a batch link too.
+- Needs a step first: none
+- Confidence: high that the field is dead; the replacement cases were not run
+
+### S47-2 "a newer build" in the message of the lint rule `listed-file-deletes`
+- Kind: removal (part of one sentence; the rule stays)
+- What / which older thing it serves: the message tells the author that a listing can hold a file "that a Restore, a newer build or a later write put there". The words "a newer build" ask for code that spares the files of another build, so an older build can run beside or after a newer one.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109` ("a newer build or"). The rule is registered at `tools/checks/lint/index.ts:4,12`, tested at `test/guard-lint.test.ts:47-99` and described at `docs/architecture/development-environment.md:30`; none of those three names another build.
+- Proof: `git grep -n -i "newer build"` finds this message and two docs, `docs/architecture/access-owner-login-agent-tokens.md:24` and `docs/architecture/ci-releases-and-rollback.md:118`, which are outside this share. Added by 7a3cc556 (2026-12-28, #1397), before d912940c (2026-12-28, #1400) dropped support for older builds. `AGENTS.md:46` now says that nothing serves another build.
+- Must keep working: the rule itself. A Restore, or a fetch that writes while a cleanup runs, puts files into a listing in today's build, and a delete of the whole listing would lose them. `isSweptKey` stays for the same reason.
+- Needs a step first: none
+- Confidence: high
+
+### S47-3 Leftovers of deleted cases in the plug-in and Grok Bot test helpers
+- Kind: removal
+- What / which older thing it serves: no older build. These are parts of fixtures whose only test cases were deleted.
+- Places and proof, each part on its own:
+  - `test/fetcher-record.ts:11`: the value `"calls"` in the parameter `name: "asked" | "calls"` of `recordOf`. The only caller is `test/fetcher-private-host.test.ts:34`, with `"asked"`. `test/batch.test.ts:9` imports `calls` from `test/fetchers/batch.mts` directly, so the array itself stays. After the removal the parameter can go too.
+  - `test/fetchers/first.mts:4`: the host `"shared.test"`. `git grep "shared\.test"` finds only this line. It served the case "asks the plug-ins in listed order", which 28bc8046 (2026-12-24, #1162) deleted.
+  - `test/fetchers/flaky.mts:12`: the marker word `FLAKYMESSAGE`. `git grep FLAKYMESSAGE` finds only this line; no test looks for it. The rejection stays, only the marker goes.
+  - `test/grok-bot-provider-fixtures.ts:91,99,101`: `caller` in the results of `startedWait` and `verifyingTask`. No test reads it (`git grep -n "caller" -- test`). The case that did, in `test/grok-bot-provider-verify.test.ts`, was deleted by 28bc8046. The `AbortController` stays, because the clean-up at line 86 aborts it. `verifyingTask` can then return the promise alone.
+  - `test/grok-bot-provider-save.test.ts:23`: `delete from grok_bot_settings`. The Instance is new and nothing before this line saves Grok Bot settings (`beforeAll` only calls `saveProvider`). Earlier cases of the file planted an unreadable key, which this line cleared; 28bc8046 deleted those cases and kept the line.
+- Must keep working: the tests that remain: plug-in reads, batch, private host, Verify.
+- Needs a step first: none
+- Confidence: high for the unused values; low importance
+
+### S47-4 Default `private: false` for an answer of GitHub without that field
+- Kind: unsure
+- What / which older thing it serves: `private: z.boolean().default(false)` accepts a repository answer that lacks `private` and treats it as public. It is a dead fallback if GitHub always sends the field. No older Threadsift build is involved.
+- Places: `src/features/github/core/github-fetch.ts`, `RepositoryAnswerSchema`, the field `private`; `test/github-answers.test.ts:39-50` (`publicRepository`), whose answer leaves the field out and so is the only known input that uses the default.
+- Proof: the request pins `x-github-api-version: 2022-11-28` (`src/features/github/core/github-api.ts:18`). To my knowledge GitHub's published schema lists `private` as a required field of a repository, but I did not check that against the documentation here. Added by 5df10b8a (2026-11-08, #120) together with the token.
+- Must keep working: a private repository that the token can read is refused (`test/github-answers.test.ts:244`). Without the default, an answer that lacks the field would end as `unreadable`, which is the safer side.
+- Needs a step first: none
+- Confidence: low; GitHub's OpenAPI description of "Get a repository" would settle it. `topics` with its default `[]` in the same schema is a separate case and stays (see below).
+
+## Looked old but stays
+- `test/extension-alone.test.ts`, `tools/extension-alone.ts`: "before the first stable release" is the state of today. It is the current way to send 0.9.x to the stores (738ae13e raised the version to 0.9.2 for it on 2026-12-31). It serves no older build. It loses its use the day `v1.0.0` is tagged, because it refuses every run from then on.
+- `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG = "v2"`, asserted in `test/grok-bot.test.ts:34` and used in `test/github-answers.test.ts:335`: the tag only lets `open` refuse a value of another shape. No code reads a first form any more; d912940c (#1400) removed that.
+- `test/github-settings.test.ts:88-119`, the state `unreadable`: a changed or replaced sealing key causes it today (`docs/guides/self-hosting.md:22`).
+- `test/guard-lint.test.ts:15-45` `bound-encryption`: guards today's secrets against being moved to another purpose.
+- `test/guard-lint.test.ts:10-13` `no-item-insert`: keeps the Daily budget and the Restore guard on every insert.
+- `unsupported-reddit` (`src/core/contract/supplied-page.ts:14`, `extension/lib/refusal.ts:41`, `test/extension-refusals.test.ts:56`): 1a54df54 names an older Extension as one reason, but any agent can send a `page` for a Reddit link today and has to be refused. The code tells it why, as the codes for GitHub, X and short links do. The `case` in the Extension is there because its `switch` covers every code of the shared list.
+- `test/extension-refusals.test.ts:29` "never from its sentence": describes how today's Extension reads a refusal.
+- `test/export-run-states.test.ts`: `removing` and `expired` are both reached today, by an Export after its files are marked and after they are gone. `replaced`, `cancelled` and `x-post-removed` each have a current writer in `src/core/export-runs/export-state.ts`.
+- `test/exported-rows.ts:14,37` the array form of a line: today's Export writes it for a row that was deleted while the Export ran.
+- `test/exported-rows.ts:68` `line[column] ?? null`: today's Export leaves out the optional open-work and captured-page fields of an Item when they are empty (`src/features/backup/core/export-record-line.ts:48-56`).
+- `test/export-secrets.test.ts:16-23` `NOT_IN_USE`: these columns are empty only in this scenario; each has a current writer.
+- `test/fetch-job-fixture.ts:17-18` `attemptGeneration`, `attemptSupplied`: the claim of a job reads both to count attempts again when the text or the sent Digest changed (`src/core/jobs/job-engine.ts:109-111`).
+- `test/fetch-read.test.ts:128,262` plug-ins are not asked for Reddit or GitHub: rules of today.
+- `test/fetch-read.test.ts:173` the saved text stays when a refresh fails: an ordinary refresh of a page that has grown.
+- `test/github-answers.test.ts:248,299` renamed repositories: GitHub answers under the new name today.
+- `src/features/github/core/github-fetch.ts` `topics` with default `[]`: answer of an outside service, and the test's private repository leaves it out. I know no proof that GitHub always sends it.
+- `test/grok-bot-fixtures.ts:14-24` `updated_at`: `src/features/ai/core/bot-release-wake.ts:36` and `grok-bot-settings.ts:92` read the column, and `test/grok-bot.test.ts:117` compares the whole row.
+- `test/grok-bot-provider-verify.test.ts:63-87` `send-timeout`, `rejected-answer`, `bot-error`: three ways in which today's bot fails.
+- `test/extension-instance-origin.test.ts`: plain http for localhost and 127.0.0.1 is for an Instance on the owner's own machine.
+- `test/file-store-fixtures.ts:12` the key `post-1-1.md`: the form that `src/core/contract/file-keys.ts` writes and reads today.
+
+## Files
+- test/export-run-states.test.ts: read
+- test/export-secrets.test.ts: read
+- test/export-slices.test.ts: read
+- test/exported-rows.ts: read
+- test/exported-tables.test.ts: read
+- test/extension-alone.test.ts: read
+- test/extension-instance-origin.test.ts: read
+- test/extension-refusals.test.ts: read
+- test/failure-log.test.ts: read
+- test/fake-model.ts: read
+- test/fetch-image-waits.test.ts: read
+- test/fetch-job-fixture.ts: read
+- test/fetch-read.test.ts: read
+- test/fetch-replaced-files.test.ts: read
+- test/fetch-stand-in.ts: read
+- test/fetcher-plugins.test.ts: read
+- test/fetcher-private-host.test.ts: read
+- test/fetcher-record.ts: read
+- test/fetchers/batch.mts: read
+- test/fetchers/first.mts: read
+- test/fetchers/flaky.mts: read
+- test/fetchers/private-host.mts: read
+- test/fetchers/words.mts: read
+- test/file-store-fixtures.ts: read
+- test/filter-counts.test.ts: read
+- test/fitted-digest.test.ts: read
+- test/github-answers.test.ts: read
+- test/github-settings.test.ts: read
+- test/given-element.ts: read
+- test/grok-bot-fixtures.ts: read
+- test/grok-bot-network.test.ts: read
+- test/grok-bot-provider-fixtures.ts: read
+- test/grok-bot-provider-runner.test.ts: read
+- test/grok-bot-provider-save.test.ts: read
+- test/grok-bot-provider-verify.test.ts: read
+- test/grok-bot-provider-walk.ts: read
+- test/grok-bot.test.ts: read
+- test/guard-lint.test.ts: read

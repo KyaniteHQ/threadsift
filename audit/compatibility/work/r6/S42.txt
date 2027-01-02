@@ -1,0 +1,107 @@
+### S42-1 Separate missing Item result for restored text
+- Kind: removal
+- Collapse the internal `no-item` result into `withheld`. Keep the missing-row check.
+- Places: src/features/item/core/shown-text.ts:14,28 (ShownPostText, shownPostText), test/item-reads-neighbour.test.ts:139.
+- Proof: d912940c removed the Restore count that distinguished skipped Highlights from a missing Item. The only production caller at src/features/item/core/highlight-restored.ts:22-26 returns an empty display without counting bytes for either. Preserve that behavior if cancellation removes the row between reads.
+- Needs a step first: none
+
+### S42-2 Three-argument reply count
+- Kind: removal
+- Remove the empty default for `passages` and pass an explicit empty list in both tests.
+- Places: src/features/item/core/withdrawal-read.ts:193 (repliesStored), test/item-reads-neighbour.test.ts:114-115.
+- Proof: 6a78d6a0 added the fourth argument and changed the only production call at src/features/x/core/x-reply-drop.ts:70-73 to always pass an array. Keep the exclusion itself so a post also present as a reply counts once.
+- Needs a step first: none
+
+### S42-3 Per-case SQL for retired writers
+- Kind: removal
+- Remove `Case.script`, its destructuring and the empty suffix on FULL.
+- Places: test/item-writers-neighbour.test.ts:48,189,196.
+- Proof: f83b25e0 removed the merged Topic case and 623d12bd removed the unfetched Item promotion cases. No case at lines 79-150 supplies a script. Running FULL alone executes identical SQL.
+- Needs a step first: none
+
+### S42-4 Neighbour address for retired promotion
+- Kind: removal
+- Drop `Seeded.beside` and its initializer.
+- Places: test/item-writers-neighbour.test.ts:42,209.
+- Proof: 623d12bd removed the last case that tried to promote an Item to its neighbour’s address. The remaining callbacks use only address and held. Keep the two-ID assertion at line 205 and neighbour row comparison at line 216.
+- Needs a step first: none
+
+### S42-5 Pending pages seeded for promotion
+- Kind: unsure
+- The delete and synthetic pending pages may be left over from testing that promotion discarded the captured page.
+- Places: test/item-writers-neighbour.test.ts:31-32 (FULL).
+- Proof: 623d12bd removed the only cases expecting a pending page change. Neither X URLs nor an empty JSON object qualify for capture under src/core/contract/supplied-page.ts:18-23,31-35. However, test/x-withdraw-fixtures.ts:36-51 snapshots every Item table. Removing these rows would also stop detecting unintended page deletion by a remaining writer. Retain that protection if intended, using a capturable page.
+- Needs a step first: none
+
+### S42-6 Item ID from the former batch answer
+- Kind: removal
+- Drop the `items.id as itemId` projection and `RowSchema.itemId`.
+- Places: test/batch-new-links.test.ts:17,62.
+- Proof: d912940c removed the comparison against the Item in each batch result and the URL-to-ID map. Lines 69-80 and 137 consume only URL, job ID and row count. Keep the join and ordering by Item ID.
+- Needs a step first: none
+
+### S42-7 Migration during cancellation
+- Kind: removal
+- Remove the simulated update and “after an update” from the cancellation case. Keep cancellation with missing uploaded parts.
+- Places: test/restore-steps.test.ts:85,90.
+- Proof: The test inserts a migration name after cancellation starts. Normal migrations refuse a cancelling Restore (migrations/0008_highlight_note.sql:1, docs/architecture/database-and-search.md:34). Undo bypasses the archive check at src/features/backup/core/restore-phase.ts:49-50. Deleting the parts already proves undo needs no archive. Keep the distinct mismatch refusal at test/restore-steps.test.ts:99-108.
+- Needs a step first: none
+
+### S42-8 Empty defaults for fixed test inputs
+- Kind: removal
+- The five zero IDs and three empty URLs cover arrays that cannot be short.
+- Places: test/export-changes.test.ts:57, test/batch-new-links.test.ts:144.
+- Proof: The first creates 45 entries and test/library-fixtures.ts:158-169 pushes one ID per successful paste or rejects. The second constructs 60 URLs at lines 15-21. Use checked destructuring if the type checker needs narrowing.
+- Needs a step first: none
+
+### S42-9 Missing table and row fallbacks in the writer comparison
+- Kind: removal
+- Drop the empty-table substitute and optional lookup of a row after the equal-length check.
+- Places: test/item-writers-neighbour.test.ts:159-165 (differences).
+- Proof: test/x-withdraw-fixtures.ts:36-51 enumerates the same schema for both snapshots. The cases at lines 79-150 change data only. Equal-length dense result arrays have a row at every compared index. Explicit assertions can surface a missing table or row instead of substituting values.
+- Needs a step first: none
+
+### S42-10 Optional angle bracket and empty capture in changed image links
+- Kind: removal
+- The test accepts an extra opening angle bracket and supplies an empty string for a mandatory capture.
+- Places: test/export-changes.test.ts:105-106.
+- Proof: src/features/backup/core/export-change-files.ts:60-62,78 builds a relative path starting with ../ for these stored images. src/features/item-note/core/note-markdown.ts:21-29 and src/core/kernel/markdown-images.ts:107-116 emit it directly. The angle-bracket form there is a non-image external link. The regex requires one or more characters in its only capture. Keep checking both earlier and newly written files.
+- Needs a step first: none
+
+## Looked old but stays
+- test/restore-steps.test.ts:99-108 exercises rejection of a mismatched migration even though its simulated update bypasses normal guards. src/features/backup/core/restore-check.ts:50-56 refuses the archive.
+- test/restore-highlights.test.ts:52 and test/restore-finish.test.ts:111 cover correcting inconsistent positions and preserving them when text exceeds the current budget. Restore can also lose a referenced file (test/restore-rows.test.ts:110).
+- src/features/item/core/highlight-anchoring.ts:60-73,113-115 handles a first supplied thread before insertion (src/features/item/core/supplied-publish.ts:60-65) and Restore without a pre-read snapshot (src/features/item/core/highlight-restored.ts:62).
+- src/features/item/core/withdrawal-read.ts:99,171 tracks generations of the same Item. A refresh can retain the published thread (src/features/item/core/thread-store.ts:67-82), and src/features/x/core/x-passage-withdraw.ts:47 uses Digest age to decide whether to regenerate it.
+- src/features/item/core/replaced-content.ts:19-34 resolves current restored objects and ordinary files before replacement. Concurrent deletion can leave no stored row.
+- web/src/kit/TokenReveal.tsx:29-42 serves Settings and Bot setup (web/src/settings/TokensSection.tsx:32 and web/src/bot-setup/BotSetupToken.tsx:57). design/system/faces/cutive.css:1,16 supplies two character ranges for Desk (design/system/styles/desk.css:58-63).
+- .claude/skills/layout-check/SKILL.md:51 compares screenshots for a regression. Neither build has to consume the other’s data.
+- patches/drizzle-orm@0.45.4.patch:8,70,162,352,404 speeds up the pinned dependency (pnpm-workspace.yaml:26-27, docs/architecture/database-and-search.md:13-22). The View, placeholder and PostgreSQL enum cases preserve Drizzle’s existing SQL semantics within that rewrite, independent of Threadsift versions.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/kit/TokenReveal.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/reader-title.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-anchoring.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/revision-raised.ts
+- read ~/.cache/threadsift-compat/src/test/item-writers-neighbour.test.ts
+- read ~/.cache/threadsift-compat/src/test/supplied-thread-race.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/address-conditions.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/shown-text.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/withdrawal-read.ts
+- read ~/.cache/threadsift-compat/src/test/item-reads-neighbour.test.ts
+- read ~/.cache/threadsift-compat/src/test/export-changes.test.ts
+- read ~/.cache/threadsift-compat/src/test/job-claims.test.ts
+- read ~/.cache/threadsift-compat/src/test/job-endings.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-finish.test.ts
+- read ~/.cache/threadsift-compat/src/test/short-link-hops.test.ts
+- read ~/.cache/threadsift-compat/src/test/fetch-read.test.ts
+- read ~/.cache/threadsift-compat/src/.claude/skills/layout-check/SKILL.md
+- read ~/.cache/threadsift-compat/src/design/system/faces/cutive.css
+- read ~/.cache/threadsift-compat/src/test/restore-highlights.test.ts
+- read ~/.cache/threadsift-compat/src/test/restore-steps.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/replaced-content.ts
+- read ~/.cache/threadsift-compat/src/test/fetch-replaced-files.test.ts
+- read ~/.cache/threadsift-compat/src/test/job-queue-calls.test.ts
+- read ~/.cache/threadsift-compat/src/patches/drizzle-orm@0.45.4.patch
+- read ~/.cache/threadsift-compat/src/test/batch-new-links.test.ts
+- read ~/.cache/threadsift-compat/src/test/search-chunks.test.ts

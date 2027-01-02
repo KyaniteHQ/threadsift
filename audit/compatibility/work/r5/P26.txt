@@ -1,0 +1,147 @@
+# P26
+
+### P26-1 Aliases for the old bot addresses
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` and `servedPath` answer `/api/items`, `/api/items/batch` and `/api/topics` from their place under `/api/v1`. They serve the installed bot script that still calls the old paths.
+- Places: `src/http/app.ts:15` (`BOT_ADDRESSES`), `:19` (`servedPath`), `:27` (`getPath`); `src/targets/node/index.ts:7`, `:22`; the callers `bot/scripts/threadsift.sh:31-37`; the rule's exception in `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md` item 3.
+- Proof: the web app, the Extension and the API document use `/api/v1/...`. In the repository only the bot script calls the three bare paths, and AGENTS.md calls this the one exception "until the bot's redesign". Afterwards the three paths fall to `app.all("/api/*", unrouted(app), ...)` and answer 404.
+- Needs a step first: yes. Move `bot/scripts/threadsift.sh` to the `/api/v1` paths and update the installed Grok Bot.
+
+### P26-2 A test that reaches the Item list through the old bot address
+- Kind: removal
+- What / which older thing it serves: the damaged-cursor test asks `/api/items?cursor=damaged`, which exists only through the alias of P26-1. Nobody would notice, because the path is built from a word list.
+- Places: `test/request-rights.test.ts:59`, `:62` (`paths = ["items", "highlights"]`, `` `/api/${path}?cursor=damaged` ``).
+- Proof: no route `/api/items` is registered; the list route is `/api/v1/items`. `/api/highlights` is a real route and stays. Without the alias the first request gets 404 and the test fails, so it has to ask `/api/v1/items`.
+- Needs a step first: none (change it together with P26-1).
+
+### P26-3 The message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: `parsedBody` shows a Reload message when an answer does not fit the schema of the page. That is the special recognition of a tab that another build loaded.
+- Places: `web/src/base/calls.ts:7`, `:171` (`showOtherVersion()` in `parsedBody`); `web/src/base/version-message.ts` (whole file); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); the other caller is P26-4.
+- Proof: page and server take the same Zod schemas from `src/core/contract`, so with one build on both sides a JSON answer with a good status always fits. A body that is not JSON, such as a proxy's page, throws in `response.json()` before the schema check and never shows this message. AGENTS.md:46 says that nothing serves an older tab. What rejects the answer afterwards: the next line, `throw body.error`, stays, and the caller shows its normal failure.
+- Needs a step first: none. After an update the owner reloads open tabs himself.
+
+### P26-4 The deletion outcome `no-route`
+- Kind: removal
+- What / which older thing it serves: a 404 from the guarded delete is read as "this server has no such route", and the page then shows the message of P26-3. It serves a tab whose server is of another build.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16`, `:115`; `web/src/store/deletions.ts:64-65`, `:146`; `web/src/store/library-deletions.ts:5`, `:32-34`. In the share: its message helper behind `web/src/base/calls.ts` and the clock `web/src/base/instance-clock.ts:12`.
+- Proof: `POST /api/items/{id}/delete` (`src/features/item/http/guarded-delete-route.ts`) declares and returns 200, 400, 401, 403, 409 and 412, never 404; a missing Item answers 200 with `gone`. The second entrance, `press` with no `signIn` or no instance time, cannot happen to an owner either: a `signed-in` session always holds `signIn` (`src/core/contract/access-wire.ts:26-30`), and `gated` in `src/http/access.ts:173` puts the clock header on every answer, so the session read has set the time before an Item is on screen. Afterwards a 404 falls into `default`, which gives `refused`. The null check in `press` can stay as a type guard that only returns false.
+- Needs a step first: none
+
+### P26-5 Agent token scopes that "can't be read"
+- Kind: removal
+- What / which older thing it serves: a separate state `{"kind":"unreadable"}` in the token list, with its own text, for a stored scope list that today's `ScopeListSchema` does not know. Only a row written by another build (for example one with the former scope `digest`) or edited by hand holds such a list.
+- Places: `web/src/base/access-text.ts:200-201` (`scopesNone`); `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102`; `src/features/access/core/tokens.ts:13`, `:54`; `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:255-285`.
+- Proof: the only insert (`src/features/access/core/tokens.ts:84-94`) writes `JSON.stringify` of scopes that the request schema has checked, and nothing updates the column. Agent tokens are not in an Export or a Restore (commit 84605e5b says so). So with today's build alone the state has no entrance. The safe side stays: `verifyToken` still parses the cell and gives a token with an unknown list no scopes, so its calls get 403. The list can show an empty scope list in that case.
+- Needs a step first: check in Settings, Agent tokens, that no token shows "This token has no access because its scopes can't be read"; revoke one that does. Migration `0007_agent_change.sql` must have run.
+
+### P26-6 `unsupported-task` as an answer to reading a task
+- Kind: removal
+- What / which older thing it serves: `GET /api/ai-tasks/{id}` can answer 400 "The task's kind has nothing to read". It dates from task kinds that had no text to read, or serves a task that another build stored with a kind or context unknown today.
+- Places: `src/features/ai/http/ai-task-routes.ts` (the 400 of `readRoute` and `case "unsupported"` of its handler); `src/features/ai/core/ai-task-read.ts:22`, `:34`; the null results of `describe` in `src/features/ai/core/bot-task-answering.ts` (`BotAnswering`, `botAnswering`) and of `describerOf` in `src/features/ai/core/bot-task-kinds.ts`. The word itself is `UNSUPPORTED_TASK`, `src/http/task-answer.ts:3`.
+- Proof: `describerOf` covers every kind that today's build gives to the Grok Bot: `digest`, `related_pick` and `tidy` (the type `WorkKind` forces the list to be complete), `x_intake`, and the sample task for every purpose other than `work`. `describe` gives null only when the stored context does not fit its schema, and the same build writes it with `JSON.stringify` of that typed context (`src/features/ai/core/bot-task-kind.ts:34`). So the branch has no entrance. Keep `UNSUPPORTED_TASK` and the `unsupported` case of `answered`: a bot that sends an X link task to `/result`, or another task to `/intake`, still reaches them today.
+- Needs a step first: no Grok Bot task of an older build may be open. Let open tasks end before the update.
+
+### P26-7 The executor check behind the task credential
+- Kind: removal
+- What / which older thing it serves: `task.executor !== GROK_BOT_EXECUTOR` in `intakeOf` is a second check that can never be true. Its origin is not tied to one older build.
+- Places: `src/features/ai/core/bot-answer.ts:46` (the first half of the condition; `kind === null` stays), which feeds `unsupported` in `src/http/task-answer.ts:9`, `:17-18`.
+- Proof: `callbackTask` (`src/http/task-credential.ts:45`) finds a task only by its `callback_hash`. Today only `src/features/ai/core/bot-task-start.ts:85-88` inserts a hash, together with `executor: GROK_BOT_EXECUTOR`, and `credentialRenewed` renews it only for such a task in `bot-step.ts:114`. Tasks of a command-line Provider are stored with `callbackHash: null` (`src/features/ai/core/ai-tasks.ts:58-61`).
+- Needs a step first: none
+
+### P26-8 The real older release in the Restore variants
+- Kind: removal
+- What / which older thing it serves: the `other-release` case builds the manifest of one particular earlier release: format 3 and migration `0001_daily_copy.sql`.
+- Places: `test/restore-check-variants.ts:121` (title "a manifest of the release before this one"), `:126` (`format: 3`), `:127` (`migration: "0001_daily_copy.sql"`).
+- Proof: `readManifest` (`src/features/backup/core/restore-check.ts`) compares `migration` with the running one and refuses before it looks at `format`, so `format: 3` has no effect on the case. The file name belongs to the chain of migrations that the next single baseline drops. The refusal of a mismatch stays; the case needs only a made-up migration name that is not the running one, and a title such as "a manifest of another migration".
+- Needs a step first: none (do it with the new baseline)
+
+## Looked old but stays
+- `src/http/access.ts` `unrouted` and the closing `app.all("/*", ...)`: they give unknown API paths and wrong methods their 404, 405 and cache headers today.
+- `src/http/task-answer.ts` `unsupported` for the two POST routes: a bot can send a live task to the wrong route.
+- `src/http/task-credential.ts` `credentialOnly`: tells an owner session or agent token apart from a missing credential; no older client involved.
+- `src/http/route-input.ts:22` `?? ""` for a missing `threadsift-database` header: it makes an owner call without the header fail with 412, which is a refusal.
+- `src/http/response-headers.ts` and `web-headers.ts` `X-Frame-Options` beside `frame-ancestors`: for browsers, not for a Threadsift build.
+- `src/http/served-document.ts` pattern flags and the `under` parameter: a present fault of the schema output, and the tests that check every route.
+- `web/src/base/address.ts` trailing slashes, unknown Settings names and unknown paths: typed or damaged addresses; no former address is named there.
+- `web/src/base/address.ts:95` `refreshed`: the Share target of today writes `/?refreshed=<id>`.
+- `web/src/base/filters.ts` unknown `view` or `source`: refuses damaged addresses without naming a former value.
+- `web/src/base/instance-clock.ts` without a clock header: an answer of a proxy in front of the Instance has none.
+- `web/src/base/access-text.ts` `SPENT_RESET_CODE`, `usedOwn`, `expired`, `tokenFromFailedAttempt`: current states of a reset or a lost answer.
+- `test/record-lines.test.ts` optional columns of an Item record: today's Export leaves `open_work` and the pending page out when they are empty.
+- `test/restore-check-variants.ts` `unknown-column`, `other-build`: refusals of a zip that does not fit.
+- `test/related-jobs.test.ts` "not for an older Digest", `test/provider-change-reopens.test.ts` "old Provider": both are about one build.
+- `test/popup-page.ts` `attachEvent`: React asks for it in the stand-in document.
+
+## Files
+- /home/user/ts-src/test/popup-page.ts: read
+- /home/user/ts-src/test/post-text-file.test.ts: read
+- /home/user/ts-src/test/provider-change-reopens.test.ts: read
+- /home/user/ts-src/test/python-zip.ts: read
+- /home/user/ts-src/test/react-page.ts: read
+- /home/user/ts-src/test/reader-steps.test.ts: read
+- /home/user/ts-src/src/http/access.ts: read
+- /home/user/ts-src/src/http/app.ts: read
+- /home/user/ts-src/src/http/bearer.ts: read
+- /home/user/ts-src/src/http/derived-refusals.ts: read
+- /home/user/ts-src/src/http/document-path.ts: read
+- /home/user/ts-src/src/http/head-body.ts: read
+- /home/user/ts-src/src/http/item-view.ts: read
+- /home/user/ts-src/src/http/method-refusals.ts: read
+- /home/user/ts-src/src/http/openapi.ts: read
+- /home/user/ts-src/src/http/policy-check.ts: read
+- /home/user/ts-src/src/http/refusals.ts: read
+- /home/user/ts-src/src/http/response-headers.ts: read
+- /home/user/ts-src/src/http/route-input.ts: read
+- /home/user/ts-src/src/http/routes.ts: read
+- /home/user/ts-src/src/http/sender.ts: read
+- /home/user/ts-src/src/http/served-document.ts: read
+- /home/user/ts-src/src/http/session-cookie.ts: read
+- /home/user/ts-src/src/http/task-answer.ts: read
+- /home/user/ts-src/src/http/task-credential.ts: read
+- /home/user/ts-src/src/http/token-scopes.ts: read
+- /home/user/ts-src/test/reader-text.test.ts: read
+- /home/user/ts-src/test/reader-thread-fixtures.ts: read
+- /home/user/ts-src/test/reading-fixtures.ts: read
+- /home/user/ts-src/test/reading-targets.ts: read
+- /home/user/ts-src/test/record-lines.test.ts: read
+- /home/user/ts-src/test/reddit-fixtures.ts: read
+- /home/user/ts-src/test/reddit-link.test.ts: read
+- /home/user/ts-src/test/redirect-private-host.test.ts: read
+- /home/user/ts-src/test/refresh-fixtures.ts: read
+- /home/user/ts-src/test/refused-storage.test.ts: read
+- /home/user/ts-src/test/related-candidates.test.ts: read
+- /home/user/ts-src/test/related-dropped.test.ts: read
+- /home/user/ts-src/test/related-fixtures.ts: read
+- /home/user/ts-src/test/related-items.test.ts: read
+- /home/user/ts-src/test/related-jobs.test.ts: read
+- /home/user/ts-src/test/related-pick-tasks.ts: read
+- /home/user/ts-src/test/related-picks.test.ts: read
+- /home/user/ts-src/test/request-limits.test.ts: read
+- /home/user/ts-src/test/request-rights.test.ts: read
+- /home/user/ts-src/test/reset-wait.test.ts: read
+- /home/user/ts-src/src/http/unrouted.ts: read
+- /home/user/ts-src/src/http/web-headers.ts: read
+- /home/user/ts-src/web/src/base/access-text.ts: read
+- /home/user/ts-src/web/src/base/address.ts: read
+- /home/user/ts-src/web/src/base/blur-on-escape.ts: read
+- /home/user/ts-src/web/src/base/calls.ts: read
+- /home/user/ts-src/web/src/base/clamp.ts: read
+- /home/user/ts-src/web/src/base/clear-on-escape.ts: read
+- /home/user/ts-src/web/src/base/clock-deadline.ts: read
+- /home/user/ts-src/web/src/base/creation-attempt.ts: read
+- /home/user/ts-src/web/src/base/css-length.ts: read
+- /home/user/ts-src/web/src/base/early-reads.ts: read
+- /home/user/ts-src/web/src/base/field-voice-context.ts: read
+- /home/user/ts-src/web/src/base/filled.ts: read
+- /home/user/ts-src/web/src/base/filters.ts: read
+- /home/user/ts-src/web/src/base/float.ts: read
+- /home/user/ts-src/web/src/base/focus-watch.ts: read
+- /home/user/ts-src/web/src/base/highlights-page-text.ts: read
+- /home/user/ts-src/web/src/base/instance-clock.ts: read
+- /home/user/ts-src/web/src/base/keyed.ts: read
+- /home/user/ts-src/test/restore-altered-zip.test.ts: read
+- /home/user/ts-src/test/restore-cancel-traces.test.ts: read
+- /home/user/ts-src/test/restore-cancel.test.ts: read
+- /home/user/ts-src/test/restore-changes.test.ts: read
+- /home/user/ts-src/test/restore-check-variants.ts: read

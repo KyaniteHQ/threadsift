@@ -1,0 +1,164 @@
+<!-- nearest known entries: T31-20, R2-T31-2, T18-3, R2-T27-1; places not in those: none; places in no known entry at all: none -->
+### H09-10 CSS for `.field-area`
+- Kind: removal
+- What: two selectors style a field class that no component uses any more.
+- Places: `web/src/frame/page-parts.css:57` and `:70`.
+- Proof: a search of the whole repository finds `field-area` only in these two lines. I compared every class of `web/src` and `design/system` stylesheets with the code, and this is the only one without a user.
+- Needs a step first: none.
+
+<!-- nearest known entries: T31-1, T11-2, T25-13, T01-4; places not in those: src/core/contract/highlight-anchor.ts:52; places in no known entry at all: src/core/contract/highlight-anchor.ts:52 -->
+### H11-4 Guard for a Highlight with an empty passage
+- Kind: removal
+- What / which older thing it serves: `if (exact === "") return [];` keeps "a row stored before the check" from hanging the placing of a Highlight (#998, 5edeb461).
+- Places: `src/core/contract/highlight-anchor.ts:52`.
+- Proof: `anchorIn` is the only caller and reads only stored Highlights (`highlight-places.ts:43`). `ExactSchema` (`highlight-contract.ts:20`) refuses an empty passage at the one insert (`highlight-save.ts:51`) and in Restore (`restore-cell-schemas.ts:27`), and nothing else writes the column.
+- Needs a step first: check that no real library holds a Highlight with an empty `exact`, because such a row would loop without end.
+
+<!-- nearest known entries: T31-1, T10-7, R3-T10-1, T01-4; places not in those: src/features/backup/core/restore-cells.ts:5-13, src/features/backup/core/restore-cells.ts:44-45; places in no known entry at all: src/features/backup/core/restore-cells.ts:5, src/features/backup/core/restore-cells.ts:44 -->
+### P16-8 JSON test for columns without a cell rule
+- Kind: removal
+- What / which older thing it serves: A restore cell rule for JSON columns that declare no schema. No such column is left; origin is the first Restore (ee2b375f).
+- Places: `src/features/backup/core/restore-cells.ts:5-13` (`isJson`), `:44-45` (`case "SQLiteTextJson"`)
+- Proof: I listed the column types of all 20 tables in `BACKUP_TABLES` with Drizzle. The five `SQLiteTextJson` columns (`github_repos.topics`, `digests.key_points`, `supplied_digests.tags`, `.key_points`, `.kept_comments`) all declare a cell, so `cellOf` never calls `valueOf` for them. Afterwards a new JSON column without a cell stops the start with the error of the `default` branch, which is stricter.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-22, R3-T31-2, R2-T27-1, R1-T31-2; places not in those: web/src/library/library.css:413; places in no known entry at all: web/src/library/library.css:413 -->
+### P32-7 Variables with one value, left from removed Styles
+- Kind: removal
+- What / which older thing it serves: switches that let a former Style differ. The Styles that used them went in 086f5bd0 (#910) and f2110d1e (#1145, Ink and Reading room).
+- Places:
+  - `--acc-lift: none` and `--off-edge: dashed` in `design/system/tokens.css:71`, read in `design/system/components.css:25` (`filter`) and `:29` (`border-style`). A Style before #910 set `brightness(1.07)` and `solid`.
+  - `--btn-bg: transparent` in `desk.css:48`, `field.css:50`, `gallery.css:47`, `marker.css:51`, and again in `web/src/reader/reader-layouts.css:44`; read in `components.css:17`. One of the Styles removed in #1145 set `var(--surface-2)`.
+  - `--read-text: var(--text)` in all four Styles; read in `web/src/reader/post-text.css:4` and `web/src/reader/reader.css:397`, `:536`, `:623`, `:895`. Ink and Reading room had their own colours.
+  - `--on-topic-quote` in all four Styles, always equal to `--on-topic` (in Desk both are `var(--text)`); read in `web/src/library/library.css:413`. One of the removed Styles set `#f6e5a4`.
+  - `--shadow: none` in all four Styles; read only in `components.css:31`, where `box-shadow: none` changes nothing.
+- Proof: no Style, theme, width band or script sets another value today, so each can be replaced by its value, and the `filter` and `box-shadow` declarations can go. The pages look the same.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T31-7, T31-22, T27-10, R2-T31-3; places not in those: none; places in no known entry at all: none -->
+### P32-8 Role colours that equal another colour in every Style
+- Kind: unsure
+- What / which older thing it serves: `--line-2` (= `--line`), `--acc-ink` (= `--text`), `--acc-soft` (= `--surface-2`) and `--ok` (= `--text`) had values of their own in the Styles before 5218ebc4 (#1140).
+- Places: the first lines of `design/system/styles/{desk,field,gallery,marker}.css`; `design/system/theme.css` (`--color-line-2`, `--color-acc-ink`)
+- Proof: all four Styles give the same alias, and no sepia block changes one. Against removal: `DESIGN.md:141` gives `--acc-ink` a role (accent as text), and `DESIGN.md:14` lists `line-2`, so they may be kept on purpose as names of roles and not as leftovers.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-20, R2-T31-2, T29-15, T14-1; places not in those: none; places in no known entry at all: none -->
+### Q14-2 CSS class `.field-area`
+- Kind: removal
+- What / which older thing it serves: The text area of the former Import page.
+- Places: `web/src/frame/page-parts.css:57` and `:70`.
+- Proof: These two selectors are the only hits in the repository. The only user, `web/src/import/ImportParts.tsx`, went with 623d12bd (#1443).
+- Needs a step first: none
+
+<!-- nearest known entries: T31-23, T19-5, T19-10, T21-5; places not in those: none; places in no known entry at all: none -->
+### Q14-4 Theme entries that no utility class uses
+- Kind: removal
+- What / which older thing it serves: Entries of `@theme inline reference` exist only to make Tailwind utilities; these make none that is used.
+- Places: `design/system/theme.css`: color `acc` 9, `ok` 12, `highlight` 15, `topic` 16; font `brand` 18, `read` 21, `quote` 23, `day` 24, `points` 25; text `title` 33, `display` 36, `brand` 37, `page` 38, `day` 40, `quote` 41, `points` 42; leading `display` 44, `title` 46, `read` 50, `code` 51; tracking `brand` 52, `display` 53, `title` 55, `day` 56, `quote` 57; container `pop` 69, `help` 71; radius `card` 76; shadow `card` 79, `pic` 80.
+- Proof: `reference` emits no CSS variables, and nothing reads the names as `var()`. A script over all class strings and a second grep in `web`, `design`, `extension` and `tools` found no utility for them (only `outline-acc-ink`, another entry). The underlying tokens (`--acc`, `--t-title`, …) are used by plain CSS and stay. This is a text search, so compare the built CSS before and after.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-5, R3-T31-2, R1-T31-1, T21-5; places not in those: design/system/components.css:70, web/src/app/messages.css:12, web/src/base/float.ts:34, web/src/paste/paste.css:135, web/src/reader/reader-layouts.css:19, web/src/reader/reader.css:356, web/src/reader/reader.css:786; places in no known entry at all: design/system/components.css:70, web/src/app/messages.css:12, web/src/base/float.ts:34, web/src/paste/paste.css:135, web/src/reader/reader-layouts.css:19, web/src/reader/reader.css:356, web/src/reader/reader.css:786 -->
+### U4-1 `scrollbar-gutter: auto`
+- Kind: removal
+- What / which older thing it serves: `auto` is the initial value. It was written only because a CSS check demanded "Set scrollbar-gutter: stable, or auto".
+- Places: `design/system/components.css:61` (`.st-pop:modal`), `design/system/components.css:70` (`.st-body`), `web/src/app/messages.css:12`, `web/src/paste/paste.css:135`, `web/src/reader/reader.css:356`, `web/src/reader/reader.css:786`, `web/src/reader/reader-layouts.css:19`, and the class `[scrollbar-gutter:auto]` in `web/src/base/float.ts:34` (`LIST_CLASS`)
+- Proof: No other rule gives these elements another value, and the property is not inherited. The check (`tools/css-rules.ts`) came with 5122ec31 and was deleted in 5a4f4fcb (#1430). The `stable` declarations do something and stay. So does `tools/sample-instance/signed-in-page.ts:34`, which overrides them.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-20, R2-T31-2, T02-3, T03-1; places not in those: none; places in no known entry at all: none -->
+### U4-3 `.field-area`
+- Kind: removal
+- What / which older thing it serves: the text area of a form that is gone.
+- Places: `web/src/frame/page-parts.css:57`, `web/src/frame/page-parts.css:70` (one branch of each `:is()` list)
+- Proof: No markup carries the class. The last user left in 623d12bd (#1443).
+- Needs a step first: none
+
+<!-- nearest known entries: T31-23, T31-22, T26-7, T30-19; places not in those: none; places in no known entry at all: none -->
+### U4-4 Theme names that no utility class uses
+- Kind: removal
+- What / which older thing it serves: entries of Tailwind's theme. An entry has an effect only through a utility class with that name.
+- Places: `design/system/theme.css`, by line: color-acc 9, color-ok 12, color-highlight 15, color-topic 16, font-brand 18, font-read 21, font-quote 23, font-day 24, font-points 25, text-title 33, text-display 36, text-brand 37, text-page 38, text-day 40, text-quote 41, text-points 42, leading-display 44, leading-title 46, leading-read 50, leading-code 51, tracking-brand 52, tracking-display 53, tracking-title 55, tracking-day 56, tracking-quote 57, container-pop 69, container-help 71, radius-card 76, shadow-card 79, shadow-pic 80
+- Proof: None of these names is in the compiled utilities, and a search of the TSX files and `web/src/base/float.ts` finds no such class. The block is `@theme inline reference`, so it writes no custom property that other CSS could read. The tokens behind the names stay, because the stylesheets use them directly.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-21, T31-9, T23-1, T23-2; places not in those: none; places in no known entry at all: none -->
+### U4-16 Class names without a rule
+- Kind: removal
+- What / which older thing it serves: hooks for the look before 5218ebc4 (#1140), which deleted the rules for the first two.
+- Places: `ps-item` in `web/src/paste/PasteCard.tsx:115`, `rd-count` in `web/src/reader/ReaderColumn.tsx:31`, `cm-by` in `web/src/reader/KeptComment.tsx:108`
+- Proof: No CSS, script or test names `ps-item` or `rd-count`. `cm-by` never had a rule in any stylesheet, and only `smoke/reader-flows.ts:56` looks it up.
+- Needs a step first: for `cm-by` only, let the smoke check find the label by its text
+
+<!-- nearest known entries: R2-T31-2, T28-2, T31-18, R1-T31-2; places not in those: web/src/bot-setup/bot-setup-page.css:70; places in no known entry at all: web/src/bot-setup/bot-setup-page.css:70 -->
+### U4-21 Layout of several buttons in `.ai-actions`
+- Kind: removal
+- What / which older thing it serves: a row of several buttons, as the first AI settings form had.
+- Places: `flex-wrap` and `gap` in `web/src/access/access.css:153-154`, `web/src/access/access.css:156-158`, and the `.ai-actions` branch in `web/src/bot-setup/bot-setup-page.css:70`
+- Proof: Outside Settings, `SettingsActions` (`web/src/kit/SettingsForm.tsx:97`) is drawn by three callers, each with exactly one button: `web/src/bot-setup/BotSetupToken.tsx:18`, `web/src/bot-setup/BotSetupTask.tsx:30` and `web/src/grok-bot/use-grok-bot-form.ts:150`. In Settings it uses other classes. Remove the phone column and its counter-rule together. The rule for the disabled button (`access.css:163`) stays.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T31-2, T31-20, T05-14, T14-2; places not in those: web/src/access/access.css:86-88, web/src/access/access.css:108-112, web/src/access/access.css:145-149; places in no known entry at all: web/src/access/access.css:86, web/src/access/access.css:108, web/src/access/access.css:145 -->
+### U4-23 Touch sizes that already hold
+- Kind: removal
+- What / which older thing it serves: larger targets from the time when these controls also stood in Settings, with a smaller base size (a2cc8b59, #888).
+- Places: `web/src/access/access.css:108-112` (`.tok-scope-name`), `web/src/access/access.css:145-149` (`.cmd-copy`), `web/src/access/access.css:86-88` (`.reveal-row .btn`)
+- Proof: All three are drawn only on the sign-in screens (`.door`) and the bot setup page. There `web/src/frame/page-parts.css:43` sets `--ctl-h` to `--target`, which `.tok-scope-name` uses already. `web/src/frame/page-parts.css:1-7` comes later with the same weight and sets `min-height: var(--target)` on the other two. In Settings the same components use utility classes.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T31-2, R2-T31-1, T31-12, T31-18; places not in those: web/src/frame/page-parts.css:64-66; places in no known entry at all: web/src/frame/page-parts.css:64 -->
+### U4-24 Border of `.cmd`
+- Kind: removal
+- What / which older thing it serves: a framed command on the old Settings page.
+- Places: `border` in `design/system/components.css:47`, and the rule that undoes it, `web/src/frame/page-parts.css:64-66`
+- Proof: `Command` is used in `web/src/access/ResetInstructions.tsx:13`, `web/src/access/LogWriteSection.tsx:73`, `web/src/bot-setup/BotSetupAddress.tsx:28` and `web/src/bot-setup/BotSetupTemplate.tsx:12`. All are on a sign-in screen or the bot setup page, where the border is 0. The Extension draws no `.cmd`.
+- Needs a step first: none
+
+<!-- nearest known entries: R3-T31-2, T31-12, T31-22, R1-T31-7; places not in those: design/system/components.css:117, web/src/frame/page-parts.css:74-76; places in no known entry at all: design/system/components.css:117, web/src/frame/page-parts.css:74 -->
+### U4-25 Side padding of `.noresults`
+- Kind: removal
+- What / which older thing it serves: an inset for a place that no longer draws this box.
+- Places: the `var(--s4)` in `design/system/components.css:117`, and the rule that undoes it, `web/src/frame/page-parts.css:74-76`
+- Proof: The box is drawn only in the Library (`.lib .noresults` sets all four sides, `web/src/library/library.css:49-53`) and on pages (`.pg .noresults` sets the sides to 0). Write `padding: var(--s5) 0`.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-21, R1-T31-1, R3-T31-2, R3-T31-3; places not in those: design/system/components.css:55, design/system/components.css:57, web/src/frame/frame.css:116-118; places in no known entry at all: design/system/components.css:57, web/src/frame/frame.css:116 -->
+### U4-26 Base size and font of the Look button
+- Kind: removal
+- What / which older thing it serves: the button's own look before it stood in the masthead and the Reader bar.
+- Places: `design/system/components.css:55` (`.look-btn`, whole rule); `font-family`, `font-size`, `font-weight` and `letter-spacing` in `design/system/components.css:57` (`.look-mark`); `web/src/frame/frame.css:116-118` (`.mh-end .look-btn` width)
+- Proof: `LookPanel` is drawn only in `web/src/frame/Masthead.tsx:34` and `web/src/reader/ReaderActions.tsx:83`. `web/src/frame/frame.css:105-124` and `web/src/reader/reader.css:59-70` and `:117-120` set the padding, a minimum width of `--target` and the font there. The letter is narrower than that minimum, so neither `width` changes the button. `line-height` and `text-box` on `.look-mark` stay. The masthead still uses them.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T31-3, R1-T31-1, T31-5, T31-12; places not in those: none; places in no known entry at all: none -->
+### U4-27 Base look of `.st-sel`
+- Kind: removal
+- What / which older thing it serves: the select of the old Settings page.
+- Places: `min-height`, `padding`, `border-radius`, `background` and `font` in `design/system/components.css:78`, and the whole rule `design/system/components.css:79`
+- Proof: The class is used once, `web/src/settings/AiProviderFields.tsx:47`, together with `SETTING_BOX` (`web/src/kit/SettingParts.tsx:16`) and `pe-s6`. Those utilities are in the later layer and set the height, padding, radius and background. `font: inherit` repeats `design/system/components.css:13`. Width, border style and colour, and the phone font size (`components.css:38`) stay.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T31-2, T02-4, T07-5, T10-7; places not in those: web/src/reader/reader-layouts.css:60-62, web/src/reader/reader-layouts.css:129, web/src/reader/reader-layouts.css:168-170, web/src/reader/reader-layouts.css:198-200, web/src/reader/reader-layouts.css:255; places in no known entry at all: web/src/reader/reader-layouts.css:60, web/src/reader/reader-layouts.css:129, web/src/reader/reader-layouts.css:168, web/src/reader/reader-layouts.css:198, web/src/reader/reader-layouts.css:255 -->
+### U4-30 Reader gaps repeated per Style
+- Kind: removal
+- What / which older thing it serves: gaps that differed per Style before the common layout rules.
+- Places: `web/src/reader/reader-layouts.css:60-62` (Marker), `:129` (Desk), `:168-170` (Desk, `.rel`), `:198-200` (Field), `:255` (Gallery)
+- Proof: They set `--rd-lead-gap: var(--s7)` and `--rd-part-gap: var(--s8)`, which `web/src/reader/reader.css:16-17` already sets. The only other values (`reader.css:30-31`) are for the single-column width, which these rules exclude. `.rel` already gets `--rd-part-gap`. 4cf0345f (#1247) made the values equal. The `--s6` lead gaps of Desk and Gallery differ and stay.
+- Needs a step first: none
+
+<!-- nearest known entries: T31-17, R1-T31-1, R2-T31-2, R3-T31-2; places not in those: design/system/components.css:92, web/src/access/access.css:89-92, web/src/bot-setup/bot-setup-page.css:51, web/src/frame/frame.css:210, web/src/library/library-desk.css:3, web/src/library/library-layouts.css:73-74, web/src/library/library.css:183-188, web/src/library/library.css:195-197, web/src/library/waiting-links.css:6-8, web/src/settings/settings.css:10-12, web/src/settings/settings.css:13-15; places in no known entry at all: design/system/components.css:92, web/src/access/access.css:89, web/src/bot-setup/bot-setup-page.css:51, web/src/frame/frame.css:210, web/src/library/library-desk.css:3, web/src/library/library-layouts.css:73, web/src/library/library.css:183, web/src/library/library.css:195, web/src/library/waiting-links.css:6, web/src/settings/settings.css:10, web/src/settings/settings.css:13 -->
+### U4-31 Rules that repeat another rule
+- Kind: removal
+- What / which older thing it serves: most come from 5218ebc4 (#1140) and repeat what a second rule of today already sets on the same element.
+- Places:
+  - `web/src/library/library.css:195-197` (`.fl-empty` colour, same as `design/system/components.css:92`)
+  - `web/src/settings/settings.css:10-12` (title size, same as `.pg-title` in `web/src/frame/frame.css:210`)
+  - `web/src/settings/settings.css:13-15` (`.st-list` colour, same as inherited from `.app`; Gallery sets its own below)
+  - `web/src/library/library-desk.css:3` (`min-width: 0`, same as `.it` in `web/src/library/library.css`)
+  - `web/src/library/library-layouts.css:73-74` (`flex-wrap` and `gap`, same as `.fl-group` in `web/src/library/library.css:183-188`)
+  - `web/src/library/waiting-links.css:6-8` (`p` margin, same as `.lib p` in `web/src/library/library.css:22-24`)
+  - `web/src/access/access.css:89-92` (`overflow-wrap`, inherited from `.bs-body` in `web/src/bot-setup/bot-setup-page.css:51`, the only place that draws `.reveal`)
+- Proof: Each was compared with the named rule by hand. In the browser none of them changed a computed value wherever it applied. `.fl-empty` was settled by reading only, because the seeded Library always has Topics.
+- Needs a step first: none
+

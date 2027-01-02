@@ -1,0 +1,165 @@
+### R5-T19-1 Missing first media type segment
+- Verdict: stays (an independent judge: Missing first media type segment: The split default at `src/core/contract/body-text.ts:5` satisfies unchecked indexing rules at `tsconfig.json:12`. Replacing the split with a regex rewrites the same parsing operation.)
+- Merged from: Q14-43
+- What it is, and which older thing it serves: An unreachable empty-string default inside the destructuring. No earlier format.
+- Places:
+  - `src/core/contract/body-text.ts:5` (`mediaTypeOf`): use `const mediaType = (contentType ?? "").replace(/;.*/su, "");`. Keep line 7.
+- Proof: A literal semicolon split without a limit always has a first string, even when empty. The default dates to 2effa494 (#29, 2026-11-06). The array type alone cannot prove this.
+- What you tried to save it: A missing header needs the inner null substitute. A leading semicolon already gives an empty string. Dot-all handles line breaks in the suffix.
+- Must keep working, and how to check it: HTML and image recognition at `src/core/contract/body-text.ts:11` and `src/core/contract/image-type.ts:35`. Seven direct comparisons passed including null, empty, leading delimiter, parameters and newlines.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one default in one rewritten line
+
+### R5-T19-2 Array handling for five Node response headers
+- Verdict: stays (an independent judge: Array handling for five Node response headers: The five reads at `src/core/kernel/network.ts:10-14,39-41` need no arrays, but the string index permits them. Replacing `firstHeader` at `src/targets/node/network.ts:75-77,123` with string conversion and a missing-value guard swaps type adapters.)
+- Merged from: S02-12
+- What it is, and which older thing it serves: A first-element selection for an array the Node adapter never receives for these names.
+- Places:
+  - `src/targets/node/network.ts:75-77` (`firstHeader`): delete.
+  - `src/targets/node/network.ts:123` (`exchange`): read `const value = response.headers[name]` and return `value === undefined ? null : String(value)`. The general string index type also includes cookie arrays.
+- Proof: 3bbd209d (#130, 2026-11-08) added the helper. Both paths in `src/targets/shared/network-transport.ts:31-46` pass the private result straight to `src/core/kernel/network.ts:10-14,32-42`. Only location, content-type, retry-after and two x-ratelimit headers are read. The separate request API uses originFetch.
+- What you tried to save it: Fed duplicate lines to Node 26.15.1 IncomingMessage. The first three produced the first string, the rate pair comma-joined strings. Only the set-cookie control yielded an array. The Worker uses Headers.get.
+- Must keep working, and how to check it: Repeat the duplicate-header probe and check absent headers return null. Preserve redirect, decoding and rate-limit values.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: three helper lines, partly offset by the typed read
+
+### R5-T19-3 Second newline trim on release tags
+- Class: B
+- Verdict: delete now
+- Merged from: S06-10
+- What it is, and which older thing it serves: An unreachable suffix match in the Bash tag reader. No older format.
+- Places: Delete only the second assignment to `found` in `tag_in` at `bot/scripts/threadsift.sh:376`. Use `tools/bot-release.sh:215-228` (`release`) to regenerate `bot/VERSION:1`, the release heading under `bot/CHANGELOG.md:3`, the script checksum at `bot/SHA256SUMS:3`, the manifest at `bot/RELEASE.sha256:1-7`, the pins at `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17`, and `EXPECTED_BOT_RELEASE` at `src/features/ai/core/expected-bot-release.ts:1-4`.
+- Proof: Bash command substitution at `bot/scripts/threadsift.sh:375` removes all trailing line feeds from the bounded output before the suffix match runs.
+- What you tried to save it: This includes multiple newlines and a newline at the 64-byte cutoff. An internal newline still fails `TAG` at `bot/scripts/threadsift.sh:20,377`.
+- Must keep working, and how to check it: Retain the file check, read limit and tag validation. Check tags with zero, one, several and internal newlines. Run the update cases at `test/bot-script-events.test.ts:114` and the release check at `test/bot-release.test.ts:10`.
+- Step first: none
+- Goes before or with: next Bot release. Publish its tag before releasing the Instance, then update the Bot.
+- Rough lines that go: 1
+
+### R5-T19-4 Missing claim reported only after an assertion has thrown
+- Verdict: stays (an independent judge: Missing claim reported only after an assertion has thrown: Reordering `test/grok-bot-provider-walk.ts:27-29` improves the diagnostic and preserves both the null narrowing and ID check.)
+- Merged from: S08-9
+- What it is, and which older thing it serves: The null path through the optional ID read makes the specific failure message unreachable.
+- Places:
+  - `test/grok-bot-provider-walk.ts:27-29` (`claimedAgain`): put the non-null assertion with its message first, then compare `claimed.id` directly to `job.id`.
+- Proof: 53b462e6 (#343, 2026-11-13) supplied the comparison and b18827cf (#1092, 2026-12-20) the later diagnostic. `src/core/compose/jobs.ts:20` returns a row or null. Both calls at `test/grok-bot-provider-runner.test.ts:70,80` pass an actual claimed job with a numeric ID. Undefined never compares equal.
+- What you tried to save it: Losing a claim is a real test failure. It throws at line 27 today. A different job must still fail the ID comparison.
+- Must keep working, and how to check it: Both grok-bot-provider-runner tests passed with the reordered checks.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one optional access, no net lines
+
+### R5-T19-5 GitHub test heading describes more than the remaining case
+- Verdict: stays
+- Merged from: S16-13
+- What it is, and which older thing it serves: Naming or style only. The heading describes current product behavior, though two assertions were retired.
+- Places:
+  - `test/github-settings.test.ts:88` (describe): no compatibility edit. The remaining test at 111-118 reads and replaces the token.
+- Proof: a155b0fb (#784, 2026-11-25) added the heading. 28bc8046 (#1162, 2026-12-24) removed the Verify and deletion cases. Both operations still exist at `src/features/github/http/github-routes.ts:80-82`.
+- What you tried to save it: A token sealed with another key is unreadable today. Removal still deletes it and verification returns secret-missing at `src/features/github/core/github-token.ts:71-76,103`. The heading retains no old behavior.
+- Must keep working, and how to check it: Keep the foreign-seal replacement case. The Verify at line 82 covers a missing key separately.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T19-6 Reading the same newly pasted URL again
+- Class: B
+- Verdict: delete now
+- Merged from: S25-4
+- What it is, and which older thing it serves: The second lookup for same-run repeats returns rows that are always overwritten. No older format.
+- Places: At `src/features/paste/core/item-queue.ts:108` in `writeRun`, restrict the existing flatMap to `each.kind === "held" ? [each.normalizedUrl] : []`. Keep `knownRead` at line 95 and the merge and outcomes at lines 124-138.
+- Proof: `runOf` at `src/features/paste/core/batch-paste.ts:187-210` emits a repeat only after its new entry in the same prefix. `queuedGroup` at `src/features/item/core/pasted-item.ts:63-84` reads every new key after writing. Both queries use the same unpaginated `itemRead` at `src/features/item/core/item-selection.ts:93-95` in one guarded batch at `src/core/library-hold/change.ts:85-89`. The group row wins in the map. With only new and repeated links, the entire extra query disappears.
+- What you tried to save it: Earlier groups produce held entries. Concurrent inserts and deletions still face `saveRun` at `src/features/paste/core/item-save.ts:76-86` and individual retry at `src/features/paste/core/batch-paste.ts:230`.
+- Must keep working, and how to check it: Check added/known for [A,A], then added/known/known for [B,A,B]. Keep the race and ordering cases at `test/batch-new-links.test.ts:117,140,162`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression narrowed
+
+### R5-T19-7 Empty substitutes for mandatory bot command captures
+- Verdict: stays (an independent judge: Empty substitutes for mandatory bot command captures: At `test/bot-script-commands.ts:103-110,130-135` the proposed assertions replace defaults required by general match and array types. The scanner still needs the same captures.)
+- Merged from: S47-6
+- What it is, and which older thing it serves: Synthetic strings and group objects for matches the scanner cannot produce.
+- Places:
+  - `test/bot-script-commands.ts:103` (`labelsIn`): assert groups and a defined indent, then destructure directly. Keep the optional before check at 105.
+  - `test/bot-script-commands.ts:107-110` (`labelsIn`): drop the block default, assert it is defined, assert the label object and nonempty names, then compare at directly and split names.
+  - `test/bot-script-commands.ts:130-135` (`routesIn`): assert groups, destructure the four captures, assert name, method, credential and a defined template, then return them directly.
+- Proof: 7201a96f (#1396, 2026-12-28) added the scanner. Every success of lines 99, 108 and 120 creates named groups. Only before can be absent. Splitting on the literal newline, indent and esac always returns a first string. Assertions narrow TypeScript's general match types without supplying fake captures.
+- What you tried to save it: Zero spaces and an empty template are matched strings. A malformed route fails to match and still faces the independent label comparison at 137. Preserve the indentation filter, nonempty labels assertion and route comparison.
+- Must keep working, and how to check it: Direct run matched all 20 command examples and 12 routes, accepted an empty template and rejected a lowercase method. Run bot-script-contract with loopback.
+- Step first: none
+- Goes before or with: independent of bot releases
+- Rough lines that go: eight default expressions plus optional accesses, offset by narrowing assertions
+
+### R5-T19-8 Missing words inside a complete search window
+- Verdict: stays (an independent judge: Missing words inside a complete search window: At `src/core/contract/search-marks.ts:24-30` removing optional accesses requires rewriting the typed loop. At line 37 the zero is just a redundant arithmetic operand after line 34’s empty-input exit.)
+- Merged from: S55-12
+- What it is, and which older thing it serves: Missing-entry paths and a maximum floor that never affect current searches.
+- Places:
+  - `src/core/contract/search-marks.ts:24-30` (`startOf`): iterate recent.entries() from the first covered index, skipping earlier entries. Save the first entry's offset. Compare each key directly with the corresponding term word, using startsWith for only the final non-whole word. Return undefined on mismatch. In the trial the last string came from `words.slice(-1).join("")`, which can be computed once per term.
+  - `src/core/contract/search-marks.ts:37` (`hits`): remove the initial zero from Math.max.
+- Proof: 058f65f8 (#1445, 2026-12-30) introduced both. `src/core/contract/search-terms.ts:40-43,65-67` emits complete records and splits each string into at least one word. Line 34 returns early for an empty term list. Lines 40-42 maintain a dense array. After line 22 the requested suffix exists in full.
+- What you tried to save it: Short text, multiple lengths, unspaced phrases and an empty query still need the early exits. No caller injects a sparse recent array. Both `web/src/library/Marked.tsx:6` and `src/features/item/core/item-search.ts:32-38` enter through hits.
+- Must keep working, and how to check it: All 13 search-marks tests passed, including matched strings and excerpts. Keep exact single-character matching and overlapping marks.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: three optional accesses, one boolean comparison and one floor. The typed loop can cost extra lines.
+
+### R5-T19-9 Second initialization of the Markdown extension list
+- Verdict: stays (an independent judge: Second initialization of the Markdown extension list: `src/core/contract/gfm-markdown.ts:105-106,123` needs narrowing before the push because the property is optional. Replacing initialization with an order assertion exchanges one guard for another.)
+- Merged from: U3-22
+- What it is, and which older thing it serves: An unused initializer in the parser limits plugin.
+- Places:
+  - `src/core/contract/gfm-markdown.ts:105` (`remarkParserLimits`): remove the empty-array assignment. For the optional Data property, assert the plugin order with `if (!data.micromarkExtensions) throw new Error("Install remarkGfm first");`. Keep the push and line 123 order.
+- Proof: 183eceb7 (#676, 2026-11-20) added the initializer. The private plugin is supplied only after remarkGfm. Installed `node_modules/remark-gfm/lib/index.js:31-38` initializes and appends to this processor's list first.
+- What you tried to save it: Independent processors for images, projected text, covers and the browser each use the complete list at `src/core/kernel/markdown-images.ts:45`, `src/core/contract/text-projection.ts:66`, `src/features/item/core/cover-excerpt.ts:15` and `web/src/reader/MarkdownTree.tsx:110`. Even a new processor starts the limits plugin with the GFM entry. Never skip installing the limits silently.
+- Must keep working, and how to check it: All eight markdown-tree tests passed with the invariant check. Retain the container and delimiter limits.
+- Step first: none
+- Goes before or with: independent, keep GFM first
+- Rough lines that go: one assignment replaced by an invariant check
+
+### R5-T19-10 Extra fields in synthetic X answers
+- Verdict: stays
+- Merged from: U5-36
+- What it is, and which older thing it serves: Current vendor response shapes exercise acceptance of extra fields at four different nesting levels.
+- Places:
+  - `test/x-api-fixtures.ts:60,64-67` (`post`): keep edit history and extra public metrics.
+  - `test/x-api-fixtures.ts:77` (`photo`): keep dimensions.
+  - `test/x-api-fixtures.ts:106-107,109,111` (`absent`): keep title, resource type, parameter and detail. Type, resource_id and value are directly used.
+- Proof: e6f10e3a (#845, 2026-11-28) supplied the fixtures. `src/features/x/core/x-api-posts.ts:34,46,72,85` accepts additional keys before mapping. The lookup parser sees the entire JSON at `test/x-api-fixtures.ts:117`, including photos at `test/x-api-map.test.ts:72` and missing or protected posts at 200-204.
+- What you tried to save it: Changed only those four loose objects to strict in the copy. All four x-api-map tests failed. Removing the proposed extras made all four pass with the regression still present. Restoring both files passed all four. This loss of coverage occurs before any byte-limit question. Trimming individual examples within a group would just tidy the fixture.
+- Must keep working, and how to check it: A post with additional counts still maps, and a detailed absence response still identifies the missing post. Repeat the strict-schema mutation.
+- Step first: none
+- Goes before or with: independent of T30-12's unused fixture parameters
+- Rough lines that go: 0
+
+### R5-T19-11 Testing guide still names the previously served document
+- Class: A (the single published API document before fc8e5564)
+- Verdict: delete now
+- Merged from: U6-22 (testing guide)
+- What it is, and which older thing it serves: The guide still equates the test contract with the former all-routes public document.
+- Places: At `docs/testing.md:41` under Core tests, replace the first sentence with “For matching routes under `/api/`, including internal routes, the test Instance checks the response status against the route’s declarations for that mode. Declare each new refusal on its route.” Keep the `expectFault` sentence and the historical example at `docs/testing.md:20`.
+- Proof: fc8e5564 changed publication to default to `/api/v1/` at `src/http/served-document.ts:7,84-88` and explicitly selected `/api/` for tests at `test/declared-answers.ts:47`. The public handler uses the default at `src/http/app.ts:41`. The Bot’s internal `task-open` at `bot/scripts/threadsift.sh:38` illustrates the difference.
+- What you tried to save it: Both use the same generator, including demo adjustments at `src/http/served-document.ts:91-120`. They select different paths.
+- Must keep working, and how to check it: Preserve public path checks at `test/openapi.test.ts:112-121` and method matching, default responses and expected 500s at `test/declared-answers.ts:72-84,95-99`. Documentation only.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one obsolete phrase
+
+
+None.
+
+### R5-T19-12 The Bot uses the OpenAPI contract
+- Verdict: stays
+- Merged from: U6-22 (architecture guide)
+- What it is, and which older thing it serves: The opening sentence describes the route contract. It does not call it public.
+- Places:
+  - `docs/architecture/extension-and-threadsift-bot.md:3` (first sentence): retain. T14-1 and T19-10 address separate clauses.
+- Proof: 3f025dee (#1155, 2026-12-24) used this wording before fc8e5564 (#1449, 2026-12-30). The Bot reads tasks at `bot/scripts/threadsift.sh:37`. That internal operation still uses createRoute and app.openapi at `src/features/ai/http/ai-task-routes.ts:16,63-64`.
+- What you tried to save it: Filtering a route out of the public JSON leaves its registered contract in force. Adding “including internal routes” would be clarification only.
+- Must keep working, and how to check it: Keep task calls and their declared responses. Compare the registration with the script template.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+

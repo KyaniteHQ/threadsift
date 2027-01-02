@@ -1,0 +1,29 @@
+# Theme 04, hunt round 4
+
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+Checked at d87f10a4. H02-13 was tried in a throwaway copy, since deleted.
+
+## Covered
+- P01-1 -> T01-1 (every place outside the nearest entries lies in `0002_one_digest.sql` and `0006_tidy.sql`, which T01-1 deletes as whole files. It leaves out `test/change-scope-migration.test.ts` and `test/migration-fixtures.ts`; the entry has them)
+
+H02-13 is the new entry R4-T04-1. T04-1 already says that these two triggers are needed, but not what to think of moving their work into code.
+
+## Changes to known entries
+None.
+
+## New entries
+### R4-T04-1 The triggers that count a saved Provider
+- Verdict: stays
+- Merged from: H02-13
+- What it is, and which older thing it serves: `settings_revision_insert` and `settings_revision_update` raise the AI settings revision when a Provider is saved. The finder wants the code to raise it instead. Part of the reason for the trigger form was old: the message of cdca9772 (2026-11-08, #146) says that it counts through triggers "so writers that predate it move it". The counting itself serves today's build.
+- Places (nothing to do):
+  - `migrations/0000_library.sql:1459-1465` and `migrations/0002_one_digest.sql:85-91` (both triggers): these files go with T01-1, and the new baseline takes both triggers over
+  - `src/features/ai/core/provider-row.ts:49` (`chosenProviderWrite`), `src/features/ai/core/ai-settings-revision.ts:13` (`settingsAsLoaded`) and `:37` (`languageSet`)
+  - `tools/checks/writes/derived-rows.ts:165` (`KEPT_BY_TRIGGERS`), `test/library-change-triggers.test.ts:19`
+- Proof: they have a concrete current case. An AI answer that was asked for before the owner saved another Provider is checked against the revision (`src/features/ai/core/ai-tasks.ts:72`). I removed both triggers in the copy and ran 12 test files. Two tests failed: `test/provider-change-reopens.test.ts` ("asks the new Provider when the refusal of the old login arrives after the save": the new Digest never came) and `test/grok-bot-provider-save.test.ts` (the revision did not rise).
+- What you tried to remove it: the finder's replacement works. I added a second write that raises the revision beside both calls of `chosenProviderWrite` (`src/features/ai/core/ai-settings.ts:86`, `src/features/ai/core/bot-provider.ts:48`). The typecheck, `check:writes` and the five test files on the Provider, the Grok Bot and the triggers then passed. But it only swaps one way of counting for another. About 8 lines of SQL go and about 5 lines of code come. No state, stored form, field or branch goes away. A later third place that saves a Provider would have to remember the count, which the triggers do by themselves.
+- Must keep working, and how to check it: `node_modules/.bin/vitest run test/provider-change-reopens.test.ts test/grok-bot-provider-save.test.ts`. They fail when the new baseline forgets one of these triggers.
+- Step first: none
+- Goes before or with: if the owner prefers the count in code anyway, the new baseline (T01-1) is the moment for it. `settings_revision_delete` still goes, see T04-1.
+- Rough lines that go: 0

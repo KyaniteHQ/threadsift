@@ -1,0 +1,14 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Q14-18 -> R5-T23-9 (`test/bot-skills-examples.ts:48-51`), R5-T02-14 (`test/grok-bot-provider-verify.test.ts:43-44`), R5-T19-4 (`test/grok-bot-provider-walk.ts:27-29`), R5-T04-8 (`test/x-oembed-fixtures.ts:20-24`), R5-T11-2 (`test/x-posts.test.ts:296-297`, `test/x-intake-answer.test.ts:46-47`, `test/restore-run.test.ts:107-108`): all stay. `test/served-reads.test.ts:81-86` goes with T11-1. `test/x-verify.test.ts:47-48` is rewritten by R4-T13-2. Only `test/x-verify.test.ts:63-65` is new, see R7-T11-1.
+- U5-32 -> T11-1 (deletes the test at `test/digest-state.test.ts:138-158` with its helper `digested`, so `columns` goes with it)
+- Y34-11 -> T30-15 with its CHANGE in v2 (deletes the default at `src/features/item/core/thread-generation.ts:10`), then T11-1 (deletes the parameter)
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T11-1 Early return after the "ready" assertion in the X check test
+- Verdict: stays. Merged from: Q14-18 (one of its places). Class C, tidying only.
+- `test/x-verify.test.ts:65` (`if (progress.kind !== "ready") return;`) narrows the union for `progress.thread`, because `assert.equal` at `:63` does not. Another narrowing assertion would have to replace it.

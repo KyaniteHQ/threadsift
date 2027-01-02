@@ -1,0 +1,149 @@
+### S26-1 Version-specific reload prompt
+- Kind: removal, my choice
+- What: Schema failure triggers a message blaming another Threadsift version and offering a reload.
+- Places: web/src/base/calls.ts:7,171 (parsedBody), web/src/base/version-message.ts:5, web/src/base/text.ts:327.
+- Proof: No version comparison occurs. The hint helps a tab open across incompatible deployments. Keep safeParse and the throw at web/src/base/calls.ts:167–172 to reject malformed data. The other caller at web/src/store/library-deletions.ts:32–34 similarly interprets a missing delete route as a version mismatch.
+- Needs a step first: Close old tabs before switching builds and reopen afterwards. Otherwise an incompatible answer still fails but loses the reload hint.
+
+### S26-2 General absent-response interface after Imports and Topics
+- Kind: removal
+- What: The export, variable method and absent status, and default options of parsedOrNull survive its other callers.
+- Places: web/src/base/calls.ts:192–212 (parsedOrNull, parsedOrGone).
+- Proof: ccddf067 removed the Topic caller and 623d12bd removed the Import caller. Only line 210 calls it, always with GET, 404 and an options object. Keep 404 → gone, validation and signal forwarding, including an undefined signal from web/src/store/library-items.ts:102.
+- Needs a step first: none
+
+### S26-3 Omitted options on callOk
+- Kind: removal
+- What: The empty-object default on callOk never runs.
+- Places: web/src/base/calls.ts:151.
+- Proof: All direct calls supply options, including the wrappers at web/src/base/calls.ts:181,199 and web/src/base/unavailable.ts:34. Keep the separate defaults on parsedFrom for web/src/settings/github-api.ts:22 and call for web/src/settings/restore-api.ts:66. Keep the tolerates default for web/src/store/waiting-api.ts:13.
+- Needs a step first: none
+
+### S26-4 Same-screen arrival exclusion
+- Kind: removal
+- What: The second comparison in useArrival cannot change its result.
+- Places: web/src/app/use-arrival.ts:11–17.
+- Proof: Initially previous is loading, which fails the first comparison. Every subsequent state assigns previous and current only when they differ. Keep the loading exclusion used by web/src/app/Library.tsx:19 and web/src/library/use-library-view.ts:87.
+- Needs a step first: none
+
+### S26-5 Missing breakpoint at a valid index
+- Kind: removal
+- What: The zero fallback for an absent array element in bandsOf is unreachable.
+- Places: web/src/app/bands.ts:12–18.
+- Proof: Every non-null limits array comes from mapping the same five BANDS that supply the filter indices. Invalid or missing CSS already yields a null array at line 14. Keep that case and the load remeasurement.
+- Needs a step first: none
+
+### S26-6 Reader pane without a component
+- Kind: removal
+- What: The pane accepts a missing Reader component and treats it as an unread Item.
+- Places: web/src/app/Library.tsx:16,23–26, web/src/app/lazy-pages.tsx:49–52, web/src/reader/ReaderPane.tsx:22,35.
+- Proof: The only mount requires covered, exactly a non-null route.openId at web/src/library/use-library-view.ts:57. With that same ID the hook returns a component, suspends or throws. Keep the null hook result for the list and the missing Item case. Only the nullable pane prop and second unread condition are dead.
+- Needs a step first: none
+
+### S26-7 Non-Item path inside Reader arrival
+- Kind: removal
+- What: The non-Item fallback of placeAt repeats the Reader mount check.
+- Places: web/src/base/address.ts:184–185, web/src/app/Library.tsx:23.
+- Proof: Only web/src/reader/place-arrival.ts:34 calls it, from web/src/reader/ReaderPane.tsx:32. The pane requires an open ID derived from that same route address at web/src/base/routing.ts:154–166. Keep validation of external addresses and the null result from placeIn for an Item without a valid place.
+- Needs a step first: none
+
+### S26-8 Unread configured reset results
+- Kind: removal
+- What: The hook exposes renew and busy to a form that reads neither.
+- Places: web/src/access/use-configured-reset.ts:87,91–102.
+- Proof: The sole caller web/src/access/ConfiguredResetForm.tsx:15–49 derives busy from attempt.kind and uses toggleOwn, generated, own, ownCode, attempt, revokeBox and onSubmit. Only remove the two exposed properties. The internal renew at line 82 handles a spent generated code, and the submit guard prevents duplicate sends.
+- Needs a step first: none
+
+### S26-9 Empty first message fragment default
+- Kind: removal
+- What: The default for before cannot be selected.
+- Places: web/src/base/messages.ts:26–29 (partsOf).
+- Proof: A plain message supplies [text]. Splitting a string on the nonempty literal TITLE always yields at least one string, even when it begins with the title. Keep the after default for plain messages such as web/src/library/Tidied.tsx:78.
+- Needs a step first: none
+
+### S26-10 Acting on a message with no action
+- Kind: removal
+- What: act tolerates an absent action after closing the message.
+- Places: web/src/base/messages.ts:76–78, web/src/app/MessageStack.tsx:40–42,54–58, web/src/app/message-escape.ts:20–22.
+- Proof: Only the action button and Escape on an action with onEscape true call act. Both capture the checked message object. Updates replace objects at web/src/base/messages.ts:45,56. Pass a known action to act and retain plain dismissal for actionless messages.
+- Needs a step first: none
+
+### S26-11 Missing field announcer on application screens
+- Kind: removal
+- What: useVoiceWhile and useAnnounceWhile silently skip announcements when no provider exists.
+- Places: web/src/base/field-voice-context.ts:18–21,30,39,44,48–51.
+- Proof: web/src/app/Screen.tsx:70–72 wraps screen content in FieldAnnouncer, which supplies both functions at web/src/kit/FieldAnnouncer.tsx:35–41. Only web/src/settings/SettingsSection.tsx:18,23 wraps that voice, and both waiting callers (web/src/access/use-configured-reset.ts:95 and web/src/kit/use-key-activation.ts:50) descend from it or the root provider. Keep hidden-section suppression and retraction. A missing provider can be treated as an invariant failure.
+- Needs a step first: none
+
+### S26-12 Filtering page keys by membership in their own object
+- Kind: removal
+- What: The rejection path of the PAGE_NAMES filter never runs.
+- Places: web/src/base/pages.ts:51–55.
+- Proof: Object.keys(PAGE) returns only own keys and the predicate asks Object.hasOwn of the same fixed object. Preserve the PageName typing when dropping the runtime filter. Keep isPageName for mixed screen names at web/src/frame/screens.ts:28,56.
+- Needs a step first: none
+
+### S26-13 Missing template value
+- Kind: unsure
+- What: filled preserves an unmatched placeholder verbatim.
+- Places: web/src/base/filled.ts:4.
+- Proof: Current templates such as web/src/frame/head-label.ts:42–53 supply matching values. I could not establish completeness for every indirect template and caller, including the recommendation spread in web/src/settings/AiProviderFields.tsx:73 and plural forwarding in web/src/base/plural.ts:10. Check all template and argument combinations before dropping this fallback.
+- Needs a step first: none
+
+## Looked old but stays
+- web/src/access/use-log-reset.ts:14–26 and web/src/access/reset-code-memory.ts:32–44 support reloading this tab after writing a code. Clock jumps also produce unknown time at web/src/base/clock-deadline.ts:19.
+- web/src/access/use-log-reset.ts:90 keeps an untimed key because the same reset endpoint checks configured codes even in log mode (src/features/access/core/owner-keys.ts:152–178 and src/features/access/http/access-routes.ts:148–150).
+- web/src/access/use-login.ts:11 handles an owner key change during sign-in at src/features/access/core/owner.ts:155.
+- web/src/base/access-text.ts:200 explains refused corrupt scopes at src/features/access/core/tokens.ts:43–54,222.
+- web/src/base/address.ts:18–19 selects two live settings sections at web/src/settings/GrokBotSection.tsx:34 and web/src/settings/BotUpdateSection.tsx:75.
+- web/src/base/address.ts:54,95 handles an empty link query and current shared-link refreshes (src/core/contract/share-address.ts:41–49,70–72 and src/features/paste/http/share-routes.ts:46).
+- web/src/app/ModuleBoundary.tsx:37–42 and web/src/base/module-unavailable.ts:15 recover from a current lazy chunk network failure.
+- web/src/app/ui-notes.tsx:34 is imported by the launcher at tools/ui-notes/dev-server.ts:20–24.
+- web/src/app/use-session-view.ts:49–64,149–165 covers database changes and delayed sign-out crossing a new login. A Restore changes database identity in this build.
+- web/src/app/message-escape.ts:4 protects native modal and auto-popover dismissal (web/src/kit/panel-dom.ts:222 and web/src/reader/HighlightAction.tsx:269).
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/access/door.css
+- read ~/.cache/threadsift-compat/src/web/src/access/reset-code-memory.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/use-configured-reset.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/use-log-reset.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/use-login.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/App.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/Library.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/LibraryProviders.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/LibraryScreen.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/MessageStack.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/ModuleBoundary.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/PartsProvider.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/Screen.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/bands.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/lazy-pages.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/message-escape.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/messages.css
+- read ~/.cache/threadsift-compat/src/web/src/app/ui-notes.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/use-arrival.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/use-revealed.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/use-root.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/use-session-view.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/zod-jitless.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/access-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/address.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/calls.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/clamp.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/clear-on-escape.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/clock-deadline.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/creation-attempt.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/css-length.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/field-voice-context.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/filled.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/filters.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/float.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/focus-watch.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/highlights-page-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/instance-clock.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/keyed.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/list-paging.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/messages.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/module-unavailable.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/navigate-context.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/pages.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/place.ts

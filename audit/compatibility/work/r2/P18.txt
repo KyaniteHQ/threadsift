@@ -1,0 +1,194 @@
+# P18: web/src/settings (first part)
+
+### P18-1 The "failed after it wrote records" Restore and its messages
+- Kind: removal
+- What / which older thing it serves: A Restore that an older build started and that a newer build picks up in the middle, after an update changed the migration or the stored columns. It gives that one case a status (`failed` with `holdsLibrary: true`), a library hold, two long messages and a rule in the file picker.
+- Places: `web/src/settings/restore-text.ts:132-159` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`) and `:183`; `web/src/settings/RestoreBlock.tsx:183-184`; `src/core/contract/restore-contract.ts:269` (`holdsLibrary`); `src/features/backup/core/restore-state.ts:176`; `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`); `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`); the branch `state = 'failed' and wrote = 1` in `src/core/library-hold/restore-hold.ts:20`; texts in `src/features/backup/http/restore-route-text.ts:49,71,73` and `src/http/openapi.ts:96`; "checks this again before each unit" in `docs/architecture/export-backup-and-restore.md:36` and the "failed after it wrote rows" part of `:38`; tests `test/restore-holding.test.ts` (whole), `test/library-hold.test.ts:38-49`, `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between"), `test/restore-object-recovery.test.ts:75-76`.
+- Proof: `refuse` (running to failed) has one caller, `refusedUnit`, which only `checkUnit` and `verifiedRelease` use. `checkUnit` runs in the phase `check`, before `libraryWritten` sets `wrote`. After it, `verifiedRelease` turns only `other-release` and `other-build` into a refusal, and the zip already passed both checks in the phase `check` with the same uploaded parts. So a second result needs another migration name or other `BACKUP_TABLES`, which only an update during the Restore brings. Any other error in a later phase ends in `paused`. Commit 5de583c0 (#844) names the case: "A Restore that a newer migration ended with `other-release` past the check". The tests reach it only by inserting `9999_newer.sql` or staging the row. Afterwards `checkUnit` still refuses a zip of another build. A Restore caught by an update throws in `releaseFor` in the phases that read the zip and becomes `paused`, which the owner can cancel. The column `wrote` itself stays: cancel and `item-file-objects.ts:26` use it.
+- Needs a step first: on every Instance finish or cancel a Restore that is open, paused or failed. Do the same before each later update.
+
+### P18-2 `partBytes` in the Restore answers
+- Kind: removal
+- What / which older thing it serves: The server tells the browser the part size, so that a tab of one build can upload to an Instance whose build has another part size. In one build both sides hold the same constant.
+- Places: `web/src/settings/restore-upload.ts:31,42,58,79,85,111,113`; `src/core/contract/restore-contract.ts:245` (status `uploading`), `:281` (`StartedRestoreSchema`), `:283` (second parameter of `partsOf`); `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/http/restore-routes.ts:63,99,108,183` (descriptions and answer); `src/features/backup/http/restore-route-text.ts:93`; `test/restore-fixtures.ts:37-43`, `test/restore-upload.test.ts:66-77`.
+- Proof: The server always sends the constant `RESTORE_PART_BYTES`. The browser imports `partsOf` from the same contract module, and already uses that constant before it has an answer (`restore-upload.ts:69`, `partsOf(file.size)`). Commit d912940c (#1400) dropped the stored column `part_bytes` and kept the field "because the browser cuts the zip with it", but the browser can use the constant. A part of another length still gets 400 "The body is not the length this part must have" (`partLength`).
+- Needs a step first: reload open Settings tabs after the update. If the constant ever changes, cancel an open upload first.
+
+### P18-3 `parts` in the request that opens a Restore
+- Kind: removal, my choice
+- What / which older thing it serves: The browser sends the number of parts and the server refuses it unless it equals its own calculation from `bytes`. With one build on both sides the two are always equal, so it only finds a tab or script with another part size.
+- Places: `web/src/settings/restore-api.ts:32-39`, `web/src/settings/restore-upload.ts:69`; `src/core/contract/restore-contract.ts:276-279` (`NewRestoreSchema.parts`) and `RESTORE_MAX_PARTS` at `:44`; `src/features/backup/core/restore-upload.ts:18,24-26` (`wrong-parts`); `src/features/backup/http/restore-routes.ts:65,184`; `WRONG_PARTS` in `restore-route-text.ts:93`.
+- Proof: `createRestore` compares `parts` with `partsOf(bytes)` and could store that value itself. The stored column `parts` stays, because the upload and the resume read it. What he loses: a mismatch shows at the first part (400, wrong length) and not at the opening call. This is a refusal, so keeping it is defensible.
+- Needs a step first: none
+
+### P18-4 `{"kind":"unreadable"}` as the scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: A token whose stored scope list holds a name that this build does not know, such as `reddit` or `digest` from earlier builds. Settings shows "This token has no access because its scopes can't be read", and the token list has a second form for it.
+- Places: `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102-104` (the only reason that `TokenSchema` and `CreatedTokenSchema` differ); `src/features/access/core/tokens.ts:43-57,65-67,222` (`scopesOf`, `token-scopes-unreadable`, `createdOf`); `test/token-scopes.test.ts`, describe "a token with stored scopes that the instance does not know"; the description of `GET /api/tokens`.
+- Proof: `createToken` is the only code that writes `agent_tokens.scopes`, from a list that `ScopeListSchema` checked. No Export or Restore carries tokens. So only a migration, another build or a hand edit leaves another value. 935ac07e (#311) brought the text together with tokens that existed before scopes. 1a54df54 (#1438) relies on it: "The `reddit` scope of an agent token is no longer read, so a token that holds it stops working." `migrations/0007_agent_change.sql` also leaves a list with an unknown name as it is. Afterwards a strict `ScopeListSchema` parse still refuses such a token. It then answers 500 and not 403, and one bad row fails the whole token list (that is why 84605e5b, #668, made it lenient), so the step below matters.
+- Needs a step first: on every Instance open Settings, Agent tokens, and revoke each token that says its scopes can't be read.
+
+### P18-5 The "restoring" text and answer of `SavedToggle`
+- Kind: removal
+- What / which older thing it serves: The removed Reddit archive setting, whose save could answer that a Restore holds the library. The one toggle that is left, "Install bot updates", never gets that answer.
+- Places: `web/src/settings/SavedToggle.tsx:1,13,28`; `web/src/settings/BotUpdateSection.tsx:19` (`restoring: BOT_UPDATE_TEXT.saveFailed`, a filler).
+- Proof: `SavedToggle` has one user. Its `save` is `saveBotUpdate`, which calls `savedSetting` and `parsedFrom` and returns only a `BotUpdateView` or throws. The server write (`src/features/ai/core/bot-install.ts:63`) uses no `heldBatch`, so it does not refuse during a Restore. 1a54df54 (#1438) removed the other user, `ArchiveFillRow` with `REDDIT_TEXT.restoring`. `useSaveOnPick` keeps its `restoring`, because `ReadingLanguagePicker` really gets it; make it optional there or give the toggle a save without it.
+- Needs a step first: none
+
+### P18-6 `exception` as an optional prop of `LoadedSection`
+- Kind: removal
+- What / which older thing it serves: The removed Reddit archive part, which was the last section without a mark in the Settings list.
+- Places: `web/src/settings/LoadedSection.tsx:17` (`exception?`) and `:51` (`exception === undefined ? null :`).
+- Proof: All four users pass it: `AiSection.tsx:15`, `BotUpdateSection.tsx:78`, `GithubSection.tsx:56`, `GrokBotSection.tsx:39`. In 1a54df54 (#1438) the deleted `RedditSection.tsx` holds the last `LoadedPart` without `exception`. The branch cannot run.
+- Needs a step first: none
+
+### P18-7 `revision` in the AI settings answer
+- Kind: removal
+- What / which older thing it serves: The removed OpenRouter Connect and the live model list of the Providers with an API key, which sent or compared the revision in the browser.
+- Places: `src/core/contract/ai-settings-contract.ts:111` (`AiSettingsViewSchema.revision`, the last field); `src/features/ai/core/ai-settings.ts:39`.
+- Proof: No file of `web/src` reads `revision` of the AI view; the only `revision` reads there are of Items and notes. Its last readers, `useModelList(..., view.revision)` and the Connect start `{ model, revision }`, went with 6a584e54 (#1439). The server keeps its own `loaded.revision` for the guard `settingsAsLoaded`, so the table `ai_settings_revision` stays.
+- Needs a step first: none
+
+### P18-8 `data-choice` on the rows of `ChoiceList`
+- Kind: removal
+- What / which older thing it serves: A layout measurement tool that counted the rows of the model list. The tool part is gone.
+- Places: `web/src/settings/ChoiceList.tsx:91`.
+- Proof: It is the only hit for `data-choice` in the repository: no CSS, test or tool selects it. 5218ebc4 (#1140) added it together with `querySelectorAll("[data-choice]")`, and 6a584e54 (#1439) deleted the last such line.
+- Needs a step first: none
+
+### P18-9 Advice for a zip or a Restore of an older release
+- Kind: removal
+- What / which older thing it serves: Exports that an earlier build made. The texts tell the owner to go back to that build and then update, and the guide names one exact old image.
+- Places: `web/src/settings/restore-text.ts:105-106` (from "Restore it with the release that made it"); `docs/guides/self-hosting.md:167` (from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker"); `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library").
+- Proof: With one baseline no update converts an older library, so the advice also stops being true: CHANGELOG "Before you update" says that nothing an earlier build stored can move to it. The refusal stays: `readManifest` still answers `other-release` and `tableOfOtherBuild` still answers `other-build`; a plain "This zip was made by another release. Nothing was restored." is enough.
+- Needs a step first: make a fresh Export of every Instance with the final build and prove that it restores. Convert first any older zip he still wants, with the image that the guide names.
+
+### P18-10 The bot state "ahead"
+- Kind: removal, my choice
+- What / which older thing it serves: An Instance that runs an older build than its bot, after a rollback or beside a newer Bot template.
+- Places: `web/src/settings/bot-update-text.ts:19-20,44-45`; `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; the sentence in `src/features/ai/http/bot-install-routes.ts:36`; `test/bot-install.test.ts`. The bot has the other half: the word `older`, `told_once older` and `notice-older` in `bot/scripts/threadsift.sh:409,806,828,881-882`, `bot/skills/threadsift/SKILL.md:43`, `bot/skills/threadsift-setup/SKILL.md:23`.
+- Proof: With today's Instance and today's bot, `version` equals `EXPECTED_BOT_RELEASE.tag`, and an update only makes it `waits` first. d64a5542 (#847) gives the reason: "An Instance rolled back to an older build cannot move the bot back by itself". The bot never moving back is a refusal and stays. What he loses: after a rollback Settings would show the bot as `waits` and promise an update that never comes, unless the text of `waits` is made neutral.
+- Needs a step first: update every Instance to a build that expects the release its bot runs.
+
+### P18-11 A new Daily copy after an update that changes the layout
+- Kind: removal, my choice
+- What / which older thing it serves: Copies in the bucket that an earlier build made and that the new build cannot restore. The layout hash makes them not count, so the new build copies at once.
+- Places: `web/src/settings/daily-copy-text.ts:14` ("and after an update that changes the database"); `src/features/backup/core/daily-copy-rules.ts:12-18,31-40` (`NEWEST_MIGRATION`, `currentLayout`, `copyIsCurrent`); `src/features/backup/core/daily-copy.ts:75,80`; `src/core/schema/export-tables.ts:44` (`copy_layout`); `docs/architecture/export-backup-and-restore.md:26`; `docs/guides/self-hosting.md` ("An update that changes the database starts a new copy at once"); `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`.
+- Proof: Within one build `currentLayout` never changes, so comparing the hash only separates copies of different builds. One use of the column is current: the start of a Restore sets it to `''` (`src/core/export-runs/export-state.ts:115`), so that copies of the library before the Restore stop counting (`daily-copy-status.ts:44`). A plain yes/no column would do that. What he loses: after such an update the bucket holds no restorable copy for up to a day.
+- Needs a step first: none. After the removal, start an Export by hand after an update that changes the schema.
+
+### P18-12 `DATABASE_IS_OF_THIS_BUILD` in the Daily copy
+- Kind: removal
+- What / which older thing it serves: The minutes in which an old Worker or container still runs on a database that the new build has already migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; uses in `src/features/backup/core/daily-copy.ts:73` and `src/features/backup/core/copy-upload.ts:48`.
+- Proof: Both targets apply the pending migrations before they serve, so the newest applied migration is always the newest of the running build. It differs only when another build migrated the database. Without it an old process could store, in those minutes, a copy that is marked good and that no build restores. The next Daily copy replaces it.
+- Needs a step first: none. Instead of the check, stop the container before an update; on Cloudflare start an Export after the new Worker serves.
+
+### P18-13 HTTP `status` in the refusals of the AI and X settings
+- Kind: unsure
+- What / which older thing it serves: Every refused save or Verify carries the number that the outside service answered, and no client reads it. I could not link it to one earlier client.
+- Places: `src/core/contract/ai-contract.ts:45` as sent through `AiSaveResponseSchema` and `VerifyResultSchema`; `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`) with `refusedXApi`'s second argument at `src/features/x/core/x-api-token.ts:208,210`.
+- Proof: `web/src/settings/use-ai-form.ts:38` reads only `reason` and `levels`, and `web/src/settings/use-x-token-form.ts` reads only `reason`. For X the value is made only to be sent. For AI the server itself needs it (`retriesAi`, the failed task row), so only the field on the wire is without a reader. Unsure, because it can count as plain API information for the owner's own debugging.
+- Needs a step first: none
+
+### P18-14 The `{ id }` bodies of start, cancel and resume of a Restore
+- Kind: unsure
+- What / which older thing it serves: The three calls repeat the id that the caller put in the path. No screen reads the body, and I found no older client that did.
+- Places: `src/features/backup/http/restore-routes.ts:119,141,164` (`StartedRestoreSchema.pick({ id: true })`) and the three `c.json({ id }, 202)`.
+- Proof: `web/src/settings/restore-api.ts:63-85` looks at the status only. Nothing is lost with an empty 202, as `POST /api/export` already answers. Unsure, because nothing shows that it served an earlier build; it can be a plain habit.
+- Needs a step first: none
+
+## Looked old but stays
+- `restore-text.ts` `other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column` as refusals: they reject a zip that does not fit; only the advice (P18-9) and the held forms (P18-1) go.
+- `restore-upload.ts:44` `view.database !== database`: a second tab or a Restore can give the library another identity today.
+- `restore-text.ts` `resumable: false` (`GAVE_UP_NO_ZIP`, `GAVE_UP_EMPTY_NO_ZIP`): today's parts are released after 24 hours.
+- `restore-api.ts:27` and the optional `code` of `RestoreErrorSchema`: a guard against a 400 without a code; I found no older build behind it.
+- `export-text.ts:22,78` "imports": the Import page is gone, but GLOSSARY.md still defines Import as adding many Items at once (bookmarks, a pasted list, a file).
+- `export-text.ts:33` and `refusedRecords`: today's data can pass Restore's size limits, for example a row over the D1 limit (`test/restore-limits.test.ts`).
+- `use-ai-fields.ts:24-27` `fallsBack` and `ai-text.ts` `recommendationFallback`: the installed Claude Code or Codex can lack the recommended model today.
+- `use-ai-fields.ts:103` a saved Provider that is not offered: the program can be missing from the container after a restart.
+- `AiModelFields.tsx:44` a saved model that is not in the list: the owner can type any name, and the CLI's list changes by itself.
+- `ai-text.ts` texts by refusal reason (`declined`, `model-not-found`, `provider-busy`, `no-json`, `unreachable`): the Codex, Claude Code and Grok Bot code still answers them.
+- `ai-text.ts:14` "older items that have text but no digest": older Items are a feature.
+- `credential-reasons.ts` and `github-text.ts` `unreadable`: a changed or lost sealing key gives it today.
+- `bot-update-text.ts` `waits`, `skill-waits`, `refused` and `unreported`: the normal update of the bot.
+- `XLimitForm.tsx` `previous` and `limits-changed`: two tabs of one build can edit the limits.
+- `XCheckPanel.tsx:57` `library-changed`: a Restore in another tab replaces the library.
+- `PasskeyPart.tsx:65` `origin`: one Instance can have several addresses today.
+
+## Files
+- read: /home/user/ts-src/web/src/settings/AccessActions.tsx
+- read: /home/user/ts-src/web/src/settings/AiFields.tsx
+- read: /home/user/ts-src/web/src/settings/AiForm.tsx
+- read: /home/user/ts-src/web/src/settings/AiModelFields.tsx
+- read: /home/user/ts-src/web/src/settings/AiNotes.tsx
+- read: /home/user/ts-src/web/src/settings/AiOutcome.tsx
+- read: /home/user/ts-src/web/src/settings/AiProviderFields.tsx
+- read: /home/user/ts-src/web/src/settings/AiSection.tsx
+- read: /home/user/ts-src/web/src/settings/BackupSection.tsx
+- read: /home/user/ts-src/web/src/settings/BackupState.tsx
+- read: /home/user/ts-src/web/src/settings/BotUpdateSection.tsx
+- read: /home/user/ts-src/web/src/settings/BudgetEdit.tsx
+- read: /home/user/ts-src/web/src/settings/BudgetField.tsx
+- read: /home/user/ts-src/web/src/settings/ChangeOwnerKeyForm.tsx
+- read: /home/user/ts-src/web/src/settings/ChoiceList.tsx
+- read: /home/user/ts-src/web/src/settings/DailyCopyBlock.tsx
+- read: /home/user/ts-src/web/src/settings/ExportForm.tsx
+- read: /home/user/ts-src/web/src/settings/GithubSection.tsx
+- read: /home/user/ts-src/web/src/settings/GrokBotSection.tsx
+- read: /home/user/ts-src/web/src/settings/LoadedSection.tsx
+- read: /home/user/ts-src/web/src/settings/LookSection.tsx
+- read: /home/user/ts-src/web/src/settings/OwnerKeySection.tsx
+- read: /home/user/ts-src/web/src/settings/PageGhost.tsx
+- read: /home/user/ts-src/web/src/settings/PasskeyAdd.tsx
+- read: /home/user/ts-src/web/src/settings/PasskeyPart.tsx
+- read: /home/user/ts-src/web/src/settings/PasskeyRemoval.tsx
+- read: /home/user/ts-src/web/src/settings/ReadingLanguagePicker.tsx
+- read: /home/user/ts-src/web/src/settings/RestoreBlock.tsx
+- read: /home/user/ts-src/web/src/settings/SavedToggle.tsx
+- read: /home/user/ts-src/web/src/settings/ScopePicker.tsx
+- read: /home/user/ts-src/web/src/settings/SettingIcon.tsx
+- read: /home/user/ts-src/web/src/settings/SettingsColumns.tsx
+- read: /home/user/ts-src/web/src/settings/SettingsList.tsx
+- read: /home/user/ts-src/web/src/settings/SettingsPage.tsx
+- read: /home/user/ts-src/web/src/settings/SettingsSection.tsx
+- read: /home/user/ts-src/web/src/settings/SettingsSections.tsx
+- read: /home/user/ts-src/web/src/settings/TokenForm.tsx
+- read: /home/user/ts-src/web/src/settings/TokenFormFields.tsx
+- read: /home/user/ts-src/web/src/settings/TokenList.tsx
+- read: /home/user/ts-src/web/src/settings/TokenRow.tsx
+- read: /home/user/ts-src/web/src/settings/TokensSection.tsx
+- read: /home/user/ts-src/web/src/settings/XCheckPanel.tsx
+- read: /home/user/ts-src/web/src/settings/XForms.tsx
+- read: /home/user/ts-src/web/src/settings/XLimitForm.tsx
+- read: /home/user/ts-src/web/src/settings/XReaderChoice.tsx
+- read: /home/user/ts-src/web/src/settings/XSection.tsx
+- read: /home/user/ts-src/web/src/settings/XTokenForm.tsx
+- read: /home/user/ts-src/web/src/settings/ai-buttons.ts
+- read: /home/user/ts-src/web/src/settings/ai-form-input.ts
+- read: /home/user/ts-src/web/src/settings/ai-text.ts
+- read: /home/user/ts-src/web/src/settings/bot-update-api.ts
+- read: /home/user/ts-src/web/src/settings/bot-update-text.ts
+- read: /home/user/ts-src/web/src/settings/credential-reasons.ts
+- read: /home/user/ts-src/web/src/settings/daily-copy-api.ts
+- read: /home/user/ts-src/web/src/settings/daily-copy-text.ts
+- read: /home/user/ts-src/web/src/settings/export-api.ts
+- read: /home/user/ts-src/web/src/settings/export-text.ts
+- read: /home/user/ts-src/web/src/settings/github-api.ts
+- read: /home/user/ts-src/web/src/settings/github-text.ts
+- read: /home/user/ts-src/web/src/settings/restore-api.ts
+- read: /home/user/ts-src/web/src/settings/restore-context.tsx
+- read: /home/user/ts-src/web/src/settings/restore-fingerprint.ts
+- read: /home/user/ts-src/web/src/settings/restore-text.ts
+- read: /home/user/ts-src/web/src/settings/restore-upload.ts
+- read: /home/user/ts-src/web/src/settings/running-upload.ts
+- read: /home/user/ts-src/web/src/settings/saved-ai-fields.ts
+- read: /home/user/ts-src/web/src/settings/settings-load-types.ts
+- read: /home/user/ts-src/web/src/settings/settings-reads.ts
+- read: /home/user/ts-src/web/src/settings/settings.css
+- read: /home/user/ts-src/web/src/settings/token-budget.ts
+- read: /home/user/ts-src/web/src/settings/token-kinds.ts
+- read: /home/user/ts-src/web/src/settings/token-marks.ts
+- read: /home/user/ts-src/web/src/settings/token-revoke.ts
+- read: /home/user/ts-src/web/src/settings/use-ai-fields.ts
+- read: /home/user/ts-src/web/src/settings/use-ai-form.ts

@@ -1,0 +1,72 @@
+<!-- nearest known entries: T12-1, T24-3, T30-7, R5-T12-7; places not in those: src/core/contract/share-addresses.ts:43-76; places in no known entry at all: src/core/contract/share-addresses.ts:43 -->
+### H02-19 Direct mobile video keys in identity tests
+- Kind: removal
+- Replace the old stored mobile watch?v=abc123 and watch?v=abc123&z=1 seeds. Keep incoming mobile URL examples.
+- Places: `test/kernel-reads.test.ts:239-275`, `test/item-list-order.test.ts:124`, `src/core/contract/share-addresses.ts:43-76`.
+- Proof: youtubeAddress checks for a video both before and after filtering and always folds a visible valid v to the desktop host without extra parameters. The old seeds bypass that writer. A current odd input such as m.youtube.com/watch?t=1&??v=abc123 can leave watch??v=abc123 on the mobile host, which resolves to the video on a second pass. Use reachable intermediate keys for the collision and ordering cases.
+- Needs a step first: none for tests
+
+<!-- nearest known entries: T12-1, T03-2, T02-3, T25-8; places not in those: src/features/item/core/item-filters.ts:95; places in no known entry at all: src/features/item/core/item-filters.ts:95 -->
+### H09-2 Unread link on Naming
+- Kind: removal
+- Drop the link member of the search result and its assignment.
+- Places: `src/core/kernel/link-naming.ts:14,106-112` Naming, `src/features/item/core/item-filters.ts:63,95,134` namedItem.
+- Proof: After the identity changes in 72853412 and 2aeca0e7 the consumer uses addresses or shortLink only. The best link still supplies an address and storedLink at `src/core/kernel/link-naming.ts:94`.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T12-1, T12-1, T12-2, R5-T13-14; places not in those: none; places in no known entry at all: none -->
+### H11-2 Restore accepts a capture against a re-normalized key
+- Kind: removal
+- Drop only the second equality in capturesItem.
+- Places: src/features/item/core/captured-page.ts:41–43, src/features/backup/core/restore-rules.ts:29–36.
+- Proof: f62944a4 explicitly added this for old key spellings. savePage passes the actual address and its storedLink key (src/features/paste/core/page-save.ts:68–80). After H11-1 the key is exactly parseLink(address).normalizedUrl. A short link saved first can still give a different original URL. Keep the separate capture address, byte limits, URL checks and refusal for mismatches.
+- Needs a step first: H11-1, including checking pending_pages addresses against converted keys and replacing old zips that must remain restorable.
+
+<!-- nearest known entries: R5-T12-4, R5-T25-6, R5-T04-122, R5-T23-103; places not in those: none; places in no known entry at all: none -->
+### U3-48 Missing Highlight slice bounds
+- Kind: removal
+- Cuts substitute value.length for an out-of-range conversion and zero for a missing preceding edge.
+- Places: web/src/reader/highlight-marks.ts:38-39,81
+- Proof: cutOf intersects the span with a piece of contiguous code points from this node (src/core/contract/text-projection.ts:254-270). The endpoints fit, including the exclusive end. The map iterates edges.slice(1), so its index always exists in edges.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T12-1, T04-3, T04-1, T04-5; places not in those: migrations/0002_one_digest.sql:50-56; places in no known entry at all: migrations/0002_one_digest.sql:50 -->
+### Y03-6 Export touches for jobs outside the exported set
+- Kind: removal
+- Exclude related_pick and tidy from the jobs insert and state-change triggers' Item logging.
+- Places: `migrations/0002_one_digest.sql:50-56`, `src/core/jobs/job-rows.ts:68-69`.
+- Proof: The only job-derived Item field is open work (`src/features/backup/core/export-records.ts:24`). Its query includes only fetch, digest and x_verify (`src/core/contract/job-contract.ts:5-7`). Changes to exported data are logged on the affected tables. Keep logging for the three exported kinds.
+- Needs a step first: Update the trigger generator in the baseline work. Finish any active Export first.
+
+<!-- nearest known entries: R2-T12-1, R2-T16-1, R5-T24-13, T01-5; places not in those: migrations/0002_one_digest.sql:44; places in no known entry at all: migrations/0002_one_digest.sql:44 -->
+### Y03-12 Duplicate open job kind handling
+- Kind: removal
+- Drop DISTINCT in openItemJobKinds.
+- Places: `src/core/jobs/job-rows.ts:54-58,68-69`, `migrations/0002_one_digest.sql:44`.
+- Proof: The subquery reads one table for one Item with the same open predicate as the unique index (`src/core/schema/job-tables.ts:78-80`). Two open rows of one kind for that Item cannot coexist. Preserve the unique index.
+- Needs a step first: none
+
+<!-- nearest known entries: T12-1, R5-T23-111, R5-T03-5, R5-T04-4; places not in those: none; places in no known entry at all: none -->
+### Y24-3 Empty best-address bucket
+- Kind: removal
+- The undefined-best branch silently skips an empty bucket.
+- Places: src/core/kernel/link-naming.ts:31 storedAddressesRead.
+- Proof: matchingAddresses starts with an empty map and its only insertions at :71 and :77 always include key. A missing match produces no entry. The separate default at :91 is reachable.
+- Needs a step first: none.
+
+<!-- nearest known entries: R6-T12-5, T07-5, R1-T12-1, R5-T01-12; places not in those: test/record-lines.test.ts:36-43; places in no known entry at all: test/record-lines.test.ts:36 -->
+### Y39-13 Explicit null for omitted work fields
+- Kind: removal
+- Restore accepts explicit null as a second empty representation for open_work, pending_page and pending_page_address.
+- Places: `src/features/backup/core/restore-rules.ts:23-24,40-43`, `test/record-lines.test.ts:36-43`, `src/features/backup/core/restore-registry.ts:223`.
+- Proof: Both base and changed records use recordOf at `src/features/backup/core/export-pages.ts:191,245`, which omits null optional cells at `src/features/backup/core/export-record-line.ts:54-55`. Only skip undefined for these fields, letting `src/features/backup/core/restore-item-cells.ts:15-17` reject explicit null as format. Keep null handling for required nullable columns. The test's all-null required cells already fail before optional validation, so use an otherwise valid row to distinguish the forms.
+- Needs a step first: Check any retained archives for explicit nulls and replace them with verified fresh Exports before relying on strict reads. Finish outstanding Restores.
+
+<!-- nearest known entries: T12-1, R5-T23-10, R5-T28-4, R5-T04-2; places not in those: src/core/kernel/link-naming.ts:85-113; places in no known entry at all: src/core/kernel/link-naming.ts:85 -->
+### Y54-2 Mobile YouTube keys in the deletion race
+- Kind: removal
+- The test requires two Items stored under mobile watch addresses for one video and a lookup that falls through from the first to the second.
+- Places: test/item-list-order.test.ts:122-142, src/core/kernel/link-naming.ts:85-113,130-135, test/kernel-reads.test.ts:238-275.
+- Proof: Both literal keys at lines 124-126 turn into https://youtube.com/watch?v=abc123 before storage (src/core/contract/links.ts:198-228, src/core/contract/share-addresses.ts:22-25,43-60). The test injects normalized keys directly. Commit d912940c swapped in these fixtures for old youtu.be keys. Keep the deletion race with a current key and expect an empty result if it disappears. This proves the fixture obsolete without assuming all unusual query strings normalize in one pass.
+- Needs a step first: Before dropping matching for stored mobile spellings, inventory actual keys, reconcile collisions and references without losing either Item's data, and verify a fresh Export and Restore.
+

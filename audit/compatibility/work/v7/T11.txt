@@ -1,0 +1,32 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- Q14-51 -> R5-T23-9, R5-T02-14, R5-T19-4, R5-T04-8, R4-T13-2, R5-T11-2 and T11-1. The pending list assertion at `test/x-verify.test.ts:48` changes with R4-T13-2. The ready check at `test/x-verify.test.ts:63-65` repeats the same assertion pattern as R5-T02-14. Shortening it is tidying only. T11-1 removes the served-read case.
+- V01-1 -> T29-16. The Reader dropped the label, but the current agent response still promises it at `src/features/item/http/item-detail-route.ts:22-32`, `src/core/contract/item-detail-wire.ts:33` and `src/core/contract/related-contract.ts:10`. Keep the projection and test.
+- V42-2 -> T11-1. Its search edits already include both predicates, their SQL arguments and all four conditional writes. The fresh write follows Digest replacement in the same sequence at `src/features/digest/core/digest-writes.ts:27-39`. The rebuild reads existing rows, so retain T11-1's separate data checks before simplifying it.
+- V50-8 -> R5-T11-4. Both remaining callers supply setup at `test/restore-rows.test.ts:78` and `test/missing-text-fixtures.ts:98-101`. The entry includes both helper signatures, invocation and suite title.
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T11-1 Last record without a newline in an uploaded zip
+- Class: B (proposed dead branch, reachable)
+- Verdict: stays
+- Merged from: V14-20
+- What it is, and which older thing it serves: Restore treats the end of a record file as the end of a complete JSON value. This has been part of Restore since ee2b375f (#428, 2026-11-15).
+- Places:
+  - `src/features/backup/core/restore-lines.ts:30-50` (`completeLines`): keep the final-window distinction, end position and consumed-byte clamp.
+  - `src/features/backup/core/restore-check-scan.ts:131-161` (`scanned`): keep checking the last record and advancing by its actual byte count.
+  - `src/features/backup/core/restore-records.ts:77-98,157-165` (`windowLines`, `tablesUnit`): keep the same splitting and cursor rules during insertion.
+- Proof: Both Export writers append LF, including to deletion keys (`src/features/backup/core/export-record-files.ts:37`, `src/features/backup/core/export-change-records.ts:33`). A user can repack a current zip with the final LF stripped from a record file, preserving its rows and updating the entry size and CRC. The scanner validates the last value, CRC and counts (`src/features/backup/core/restore-check-scan.ts:154,174-182,236-256`). No old format or independent archive generator is needed.
+- What you tried to save it: Checked both callers of `completeLines` and the altered-zip fixture at `test/restore-altered-zip.test.ts:50-54`. The fixture adds LF, but the uploaded bytes are external. Breaking on every missing LF would leave the final bytes unconsumed. Explicit refusal would newly reject an accepted upload.
+- Must keep working, and how to check it: Ran `completeLines` and `rowsOf` in a copy at d87f10a4 with two JSON objects. Final windows returned both rows and consumed 17 bytes without the last LF, 18 with it. The nonfinal window without the last LF consumed 9 bytes and returned only the first row. This was a parser check. For an upload check, restore the repacked zip above and compare row counts.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R6-T11-2 Logging detail shared by Paste and bot refusals
+- Merged from: V32-14
+- Verdict: stays (Class C, tidying only). Both parsers returned `logged` for malformed JSON and schema errors in a local probe. Paste reads just `reason` at `src/features/paste/core/thread-paste.ts:46-48`. Removing `logged` from the shared result at `src/features/x/core/x-thread.ts:192-225` would break bot intake at `src/features/x/core/x-intake-answer.ts:60-63` and `src/features/x/http/x-intake-route.ts:49`. Skipping its computation only for Paste requires splitting or changing the shared parser. No separate Paste logging path exists to delete.
+

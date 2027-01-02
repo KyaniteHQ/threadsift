@@ -1,0 +1,114 @@
+# Theme 23, hunt round 4
+New removals: 3, new places or corrections: 1, new unsure: 0, new stays: 1
+
+Checked at d87f10a4. The three new removals and the change of T30-12 were made together in a throwaway copy (deleted since). `pnpm run typecheck`, oxlint on the six changed files, `check:writes` and `check:stored-state` passed. So did 17 test files, among them `x-intake-answer`, `reader-text`, `comment-view`, `clock-set-back`, `x-daily-check`, `library-list`, `restore-finish`, `correction` and the `x-withdraw-*` tests. The smoke flows and the Worker tests were not run.
+
+## Covered
+- H02-6 -> T23-3, T23-2, and T23-5 for `thread-parse.ts:10` (`parentId` and `depth` of the `more` node stay, as T23-3 explains)
+- H02-7 -> T23-1
+- H07-6 -> T23-1
+- H12-8 -> T23-2 (the wish for a new CHECK is no removal)
+- P01-5 -> T03-2 and T02-8 (the two columns and the index `items_id_source`), T23-8 (the three filters)
+- P03-5 -> T23-1
+- P10-5 -> T23-1 and T23-2
+- P15-12 -> T23-5 (`x-thread.ts:148` and `:185` only set the two values and need no change)
+- P32-1 -> T23-1 and T23-2 (`Comments.tsx:73` has no `source`; the lines that have one are all in T23-1)
+- P34-5 -> T23-4 (`item-note.ts:128` only prints the text and needs no change)
+- P35-4 -> T23-1
+- Q1-4 -> T23-8
+- U3-2 -> T23-1 and T23-2
+- U5-17 -> R2-T30-7 (`test/noted-library.ts:31`), T18-1 (`test/table-rows.ts:137`) and T23-8 (`"reddit"` at `test/restore-row-rules.test.ts:39` stays as a value that must be refused; if T03-2 is done, the whole group goes)
+
+H06-17 is split: its `authors` part is T23-5, the rest is R4-T23-4. P30-3 is a change of T30-12. P12-3, P29-1 and P35-5 are new entries.
+
+## Changes to known entries
+
+### CHANGE T30-12
+- From: P30-3
+- Add places, all in `test/x-intake-bodies.ts` (`largeThreadOf`):
+  - `:25-28` (`entries[0]` to `entries[3]`): delete
+  - `:30` (`entries[99]`): delete
+  - `:32`: `entries.toReversed()` becomes `entries`
+  - Stay: the 100 plain replies with `LONG_TEXT` and `entries[98]` at `:29`, the reply that the one caller picks
+- Proof: the one caller is `test/x-intake-answer.test.ts:85`. It asserts only that the reply with offset 99 is kept, because the Digest that the owner supplied names it. The five other special replies (no likes, missing parent, blank text, nested, by the author) and the turned order came with 25362822 (#581) for a test of the exact list of kept replies. 28bc8046 (2026-12-24, #1162) deleted that test.
+- Must keep working: the test passes with the smaller fixture. Checked the other way too: with the pick taken out of the supplied Digest the test fails. So the fixture still proves that the pick is what keeps the reply.
+- Rough lines that go: 5 more
+- Verdict changes to: no change (delete now)
+
+## New entries
+
+### R4-T23-1 The daily X check asks whether the database has an identity
+- Verdict: delete now (small)
+- Merged from: P12-3
+- What it is, and which older thing it serves: before the X check takes its lease, its SQL asks if the table `database_identity` has a row. If the row is missing, the check ends without a word. Every database has had that row since its first migration, so both halves are dead. No older version is behind them.
+- Places, all in `src/features/x/core/x-check-lease.ts`:
+  - `:60` (the guard of `claimingRun` in `underCheckLease`): becomes `holdsNoRow(db, scheduledRuns, LEASE_ROWS)`
+  - `:12` (import): take out `databaseIdentity`
+  - `:53` (`[, claimed, [library]]`): becomes `[, claimed, library]`
+  - `:68`: becomes `return await work({ task, library: libraryName(library) });`
+  - `:10` (import): add `libraryName`
+  - Run the formatter afterwards. No test, tool or doc names the condition.
+- Proof:
+  - `migrations/0000_library.sql:1616` inserts the row, and the CHECK at `:125` allows only the id 1. The only write in `src` is an update (`libraryRenamed`, `src/core/library-hold/library-identity.ts:54-56`). `git grep` for `database_identity` and `databaseIdentity` finds no delete in code, SQL or tools.
+  - Both halves came with c3acc90f (2026-12-22, #1121), whose subject is the guard against a replaced library. That guard is `showsLibrary(lease.library)` in `holdsCheckLease` and stays.
+- What you tried to save it:
+  - A Restore that replaces the library during the claim: it updates the value and never removes the row. The claim and the read of the value are in one batch.
+  - A database without migrations: the table itself is missing there, so the query fails with or without the condition.
+  - A database damaged by hand, without the row: `libraryName` throws "The database has no identity", and the `finally` gives the lease back. The refusal stays and is now visible. The manual check also refuses this case with an error (`src/features/x/core/x-check-manual.ts:38`).
+- Must keep working, and how to check it: only one check runs at a time, and a check stops when a Restore replaces the library. Run `test/clock-set-back.test.ts`, `test/x-daily-check.test.ts`, `test/x-withdraw-*.test.ts` and `pnpm run check:writes`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R4-T23-2 The mark `focus` in the request to bring a row into view
+- Verdict: delete now
+- Merged from: P29-1
+- What it is, and which older thing it serves: when the Reader closes or you press Try again, the list scrolls to a row and focuses its link. The request carries `focus: boolean`, from the time when some requests only scrolled. Now it is always `true`.
+- Places:
+  - `web/src/store/use-attention.ts:6` (`Attention`): becomes `Readonly<{ id: number }> | null`
+  - `web/src/store/use-attention.ts:24-26`: keep `link.current?.focus({ preventScroll: true });`, delete the `if` around it
+  - `web/src/store/use-return-focus.ts:50`: `attend({ id });`
+  - `web/src/frame/use-list-actions.ts:143`: `attend({ id: item.id });`
+  - `web/src/frame/use-list-actions.ts:46-50` (`lostRow`): becomes `if (attention === null || !readFor(list, query)) return false;` and `return !drawnRows(list).some((item) => item.id === attention.id);`. `readFor` also tests the status `ready` (`web/src/store/list-state.ts:40-42`).
+  - No test, smoke flow or doc names the field. `web/src/library/ItemGroups.tsx:42` and `ItemRow.tsx` only pass the object on.
+- Proof: `git grep "attend("` finds two calls in the whole repository, both with `focus: true`, and nothing else makes an `Attention`. The calls with `focus: false` or a condition were in `use-auto-open.ts`, `use-navigation.ts` and `use-step.ts`. 5218ebc4 (2026-12-24, #1140) removed them all.
+- What you tried to save it:
+  - Try again while the list reloads for other filters: `lostRow` then keeps the request today, and does so after the change.
+  - Phone width and a row behind the Reader: `useRowAttention` drops the request when an Item is open, without asking for `focus`.
+- Must keep working, and how to check it: after you close the Reader the keyboard focus is on the row you came from, and after Try again on that row. Try both by hand. The type check and `test/library-list.test.ts` passed; no unit test covers the focus.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 4
+
+### R4-T23-3 The browser's own test for a comment whose parent is missing
+- Verdict: delete now
+- Merged from: P35-5
+- What it is, and which older thing it serves: the Reader puts a comment at the top level when its parent is not in the answer. The Instance always sends a placeholder ("wasn't saved") for such a parent, so the browser's test never finds a missing one. It is a dead second path.
+- Places, all in `web/src/reader/use-comment-pages.ts`:
+  - `:18-19` (`parentOf`): delete
+  - `:24-27`: use `node.parentId` in `first.get(...)` and `first.set(...)`; the constant `parent` goes
+  - `:30` and `:48`: take out `parentOf`
+  - `:85`: `replies(node.parentId).push({`
+  - Stay: `positions`, `first` and `next`, and the test for `null` in `replyCounts` (`:37`)
+  - `test/reader-text.test.ts` needs no change: each parent in its list is in the list.
+- Proof:
+  - Only `commentsViewOf` builds the list (`src/core/contract/comment-view.ts:207-226`). `visibleNodes` (`:144-163`) adds a `not-saved` node for each parent that it does not show, before the child. I ran `commentsViewOf` on 50,000 random threads with missing, hidden, later and circular parents, once as it is and once with the change of T23-3. In no answer did a node name a parent that the answer lacks.
+  - The placeholder came with 02cf270d (2026-11-18, #565). The browser's test came in this form with 72853412 (2026-12-01, #899), when the placeholder already existed.
+- What you tried to save it:
+  - A reply that X withdraws while the page is open: the page gets the whole list again, built by the same function.
+  - A Restore of an edited zip with a wrong parent: the placeholder covers it (part of the random run).
+  - A thread in pages: the pages are cut in the browser from the full list, and `positions` is made from the full list.
+- Must keep working, and how to check it: a reply whose parent was not kept stands below "wasn't saved", and a long thread loads its next comments. `test/comment-view.test.ts` and `test/reader-text.test.ts` passed.
+- Step first: none
+- Goes before or with: nothing. It is independent of T23-3.
+- Rough lines that go: 4
+
+### R4-T23-4 The general type of a parsed thread (`ThreadParse<Thread>`, `parsing<Thread>`)
+- Verdict: stays
+- Merged from: H06-17 (its `authors` part is T23-5)
+- What it is, and which older thing it serves: a result type and a helper that take the kind of thread as a parameter. Reddit and X once shared the base type.
+- Places: `src/features/source/core/thread-parse.ts:8-15`, `:30-32`, `:43-47`: keep (only the type of `author` at `:10` changes, see T23-5)
+- Proof: X alone uses both forms today. `parseXThreadValue` (`src/features/x/core/x-thread.ts:167`) returns a plain `ParsedThread`; `src/features/x/core/x-replies-ranked.ts:191` and `x-thread.ts:227` call it before the posts and authors are joined. `parseJoinedXThread` (`:171`) returns a `StoredThread`. Without the parameter the joined result would lose `posts` and `authors` from its type.
+- What you tried to remove it: two written-out types instead of one with a parameter. No path, value or line of behaviour goes away. Naming or style only.
+- Step first: none
+- Rough lines that go: 0

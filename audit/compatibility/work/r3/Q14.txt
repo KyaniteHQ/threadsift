@@ -1,0 +1,156 @@
+# Q14: dead second paths
+
+### Q14-1 CSS class `field-area`
+- Kind: removal
+- What / which older thing it serves: Styles for the big text area of the Import page. That page went away in 623d12bd (#1443).
+- Places: `web/src/frame/page-parts.css:57` and `:70` (the `.field-area` halves of two `:is(...)` lists; `.field` stays)
+- Proof: No tsx, ts or html file produces the class. Its only user was `className="field-area imp-box"`, which 623d12bd deleted.
+- Needs a step first: none
+
+### Q14-2 Token `--highlight-flash` in all four Styles
+- Kind: removal
+- What / which older thing it serves: The colour of a former flash on a Highlight.
+- Places: `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`, `design/system/styles/gallery.css:23`, `design/system/styles/marker.css:24`
+- Proof: No `var(--highlight-flash)` and no code reads it. b3a62fcb (#1416) removed its last consumer, the alias `--color-highlight-flash` in `theme.css`, and left the four values behind.
+- Needs a step first: none
+
+### Q14-3 Tailwind theme aliases that no utility uses
+- Kind: removal
+- What / which older thing it serves: Names that would make utilities such as `bg-ok`, `font-brand` or `text-title` possible. No such utility is written anywhere.
+- Places: `design/system/theme.css`, 28 lines:
+  - colour: `--color-acc` (9), `--color-ok` (12), `--color-highlight` (15), `--color-topic` (16)
+  - font: `--font-brand` (18), `--font-read` (21), `--font-quote` (23), `--font-day` (24), `--font-points` (25)
+  - text: `--text-title` (33), `--text-display` (36), `--text-brand` (37), `--text-page` (38), `--text-day` (40), `--text-quote` (41), `--text-points` (42)
+  - leading: `--leading-display` (44), `--leading-title` (46), `--leading-read` (50), `--leading-code` (51)
+  - tracking: `--tracking-brand` (52), `--tracking-display` (53), `--tracking-title` (55), `--tracking-day` (56), `--tracking-quote` (57)
+  - other: `--radius-card` (76), `--shadow-card` (79), `--shadow-pic` (80)
+- Proof: The block is `@theme inline reference`, so it emits no CSS variable; an alias has an effect only through a utility class or a `var()` on the alias. Searches over web, design, extension and tools found neither for these 28. The tokens they point to (`--acc`, `--t-title`, ...) are used directly in CSS and stay. `--color-acc-ink` is used and stays. The roadmap's open question about layouts drawn with Tailwind alone (`roadmap.md:65`) could want some of them again; each comes back as one line.
+- Needs a step first: none
+
+### Q14-4 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: They became direct dependencies so that `wrangler.jsonc` could alias them to their Node builds (2effa494). 3e2dc7b1 (#1219) moved to the Vite plugin and deleted the alias lines.
+- Places: `package.json:51` (`turndown`), `package.json:36` (`@mixmark-io/domino`), their importer entries in `pnpm-lock.yaml`, and the sentence in `docs/architecture/fetchers.md:21` "The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML.", which is no longer true
+- Proof: No file in the repository imports either package and no build config names them. `defuddle` brings `turndown` itself as an optional dependency, and `turndown` brings `domino`, so both stay installed.
+- Needs a step first: after removing them, run a Worker build and its article tests once, because the packages then resolve only through `defuddle`. I did not run that.
+
+### Q14-5 Two Wrangler environment names that nothing reads
+- Kind: removal
+- What / which older thing it serves: Settings of the Wrangler command line, which 5ab47c6f replaced with `cf`.
+- Places: `tools/check-worker-build.ts:22` `WRANGLER_HIDE_BANNER`, `:24` `WRANGLER_SEND_ERROR_REPORTS`
+- Proof: A search of the whole installed `node_modules/.pnpm` finds no reader of either name, in `cf` 1.4.0 or elsewhere. The neighbours stay: `cf` reads `WRANGLER_SEND_METRICS` and `CF_SEND_TELEMETRY`, and miniflare reads `CLOUDFLARE_CF_FETCH_ENABLED`.
+- Needs a step first: none
+
+### Q14-6 Extension: check whether `webRequest` exists
+- Kind: removal
+- What / which older thing it serves: A guard from the first draft of c9415780 (#822), when `webRequest` was an optional permission.
+- Places: `extension/lib/instance-call.ts:105` `if (!("webRequest" in browser)) return NO_WATCH;`
+- Proof: `extension/wxt.config.ts:50` always asks for `webRequest` as a fixed permission, in Chrome and Firefox alike, so the namespace is always there. `NO_WATCH` (`:56`) stays, because the catch at `:120` returns it too.
+- Needs a step first: none
+
+### Q14-7 Extension: origins that the manifest requires
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` kept fixed hosts and content-script hosts out of the clean-up of old permissions. They existed for the Reddit fill (12ade1e9, #327), which 1a54df54 (#1438) removed.
+- Places: `extension/lib/access.ts:12-24` `ManifestSchema`, `requiredOrigins`; its use in `reconcile` at `:48` and `:51`; then also the `zod` import at `:2`
+- Proof: Today's manifest declares only `optional_host_permissions` (`extension/wxt.config.ts:47-52`), and no entrypoint is a declared content script (`extension/entrypoints/` has background, capture, options, popup; `capture.ts` is injected by script). So the set is always empty.
+- Needs a step first: none. Look once at the built `manifest.json` of both browsers; I read the config and did not build.
+
+### Q14-8 Three types nobody uses
+- Kind: removal
+- What / which older thing it serves: Exported type names without a reference.
+- Places: `src/core/contract/import-contract.ts:72` `ImportState`; `src/core/contract/item-route-wire.ts:52` `ItemList`; `src/core/contract/highlights-page-wire.ts:29` `HighlightsPage`
+- Proof: A TypeScript reference search over the whole project (1,741 files) finds only the declarations. The schemas they are inferred from are used and stay.
+- Needs a step first: none
+
+### Q14-9 Optional parameters that no product caller passes
+- Kind: removal
+- What / which older thing it serves: A second way to call a function that no caller uses any more.
+- Places:
+  - `src/core/jobs/job-rows.ts:50` `hasOpenJob(kind, itemId?)`: the second parameter and its branch
+  - `src/features/item/core/item-selection.ts:58` `selectItems(..., rule = "current")`: the parameter; its only value is the default
+  - `src/features/item/core/highlight-publish.ts:34` `anchoredOutcome(..., taken?)`: the parameter and its default
+- Proof: The call search found 11 callers of `hasOpenJob` and 3 of `selectItems`, and none passes the argument. The only product caller of `anchoredOutcome` is `highlight-restored.ts:62`, which omits it; one test passes it (`test/item-writers-neighbour.test.ts:69`) and would have to change.
+- Needs a step first: none
+
+### Q14-10 `servedDocument` parameter `under`, for tests only
+- Kind: removal, my choice
+- What / which older thing it serves: It lets a test read the description of routes outside `/api/v1/`. The product never uses it.
+- Places: `src/http/served-document.ts:84`; the product call at `src/http/app.ts:41`; tests that pass `"/api/"`: `test/credential-states.test.ts:33`, `test/declared-answers.ts:47`, `test/openapi.test.ts:35` and `:121`, `test/paged-reads.test.ts:94`, `test/route-auth.test.ts:46`, `test/served-reads.ts:98`, `test/served-routes.test.ts:133`
+- Proof: `app.ts:41` passes two arguments. The parameter came with fc8e5564 (#1449). Loss: those tests could no longer check the web app's own routes through the same document, unless they get another way to read it.
+- Needs a step first: none
+
+### Q14-11 `-webkit-mask-image` beside `mask-image`
+- Kind: removal
+- What / which older thing it serves: Browsers from before unprefixed CSS masks.
+- Places: `web/src/reader/reader.css:568`, `web/src/reader/post-text.css:145`
+- Proof: The unprefixed property with the same value stands next to each. Unprefixed masks became Baseline in December 2023 and so Widely available in June 2026, which is the repository's browser target.
+- Needs a step first: none
+
+### Q14-12 Two helpers of the tests without a caller
+- Kind: removal
+- What / which older thing it serves: Leftover helpers.
+- Places: `smoke/screen-checks.ts:35` `jumpToComments`; `test/instance.ts:324` `signedInInstance`
+- Proof: The reference search finds no use of either in src, web, extension, tools, test or smoke. (`web/src/reader/jump-to-comments.ts` is another thing and is used.)
+- Needs a step first: none
+
+### Q14-13 Class names and a marker attribute without any reader
+- Kind: removal
+- What / which older thing it serves: Names whose CSS is gone.
+- Places: `web/src/paste/PasteCard.tsx:115` `ps-item`; `web/src/reader/ReaderColumn.tsx:31` `rd-count`; `web/src/settings/ChoiceList.tsx:91` `data-choice`
+- Proof: Each name appears once in the whole repository, in the element that sets it. No stylesheet, script, test or smoke check selects it. The elements stay.
+- Needs a step first: none
+
+### Q14-14 Root attribute `data-sort`
+- Kind: removal
+- What / which older thing it serves: The sort order is written on the page root like a Look setting, left from the older look table (8a450418, #1005).
+- Places: `design/system/settings-table.ts:52` `attribute: "data-sort"`; `attribute` in the row type at `:16` (becomes optional); the readers `design/system/settings.ts:80` and `web/src/look/use-settings.ts:46-55`; the comment `design/system/tokens.css:4`
+- Proof: No CSS selector, script or test reads `data-sort`. The setting `sort` itself is used for the list and stays.
+- Needs a step first: none
+
+### Q14-15 Null check after `fileRouteOf`
+- Kind: removal
+- What / which older thing it serves: Nothing; the function never returns null.
+- Places: `src/features/x/core/x-passage-writes.ts:46` `route !== null &&`
+- Proof: `fileRouteOf` (`src/core/contract/file-keys.ts:259`) returns `string` and throws for a bad key. The check came with the code in 190f4993 (#1321). The `key === null` check above it stays.
+- Needs a step first: none
+
+### Q14-16 Fallback for a stored look value that today's build does not know
+- Kind: removal, my choice
+- What / which older thing it serves: `storedLook` shows the default when the database holds an option that is not in today's list, such as a Style that an older build offered.
+- Places: `src/core/contract/look-contract.ts:55-64` (the `parsed.success ? ... : LOOK_SETTINGS[key].default` branch)
+- Proof: The only writers, `initializedLook` and `writeLook` (`src/features/access/core/instance-look.ts`), take values that `LookValuesSchema` has already checked against the same lists. Restore does not bring the table in (`test/backup-tables.test.ts:34`, "destination-owns"). So only another build can have written such a row. Loss: after a future removal of an option, an Instance that stored it would fail to read its look unless the same change converts the row. A plain parse that throws must stay in its place for the type.
+- Needs a step first: save the look once on each Instance with today's build, or check that `instance_look` holds only today's values.
+
+### Q14-17 Agent tokens with unreadable scopes
+- Kind: removal, my choice
+- What / which older thing it serves: A token whose stored scope list today's build cannot read still appears in Settings, marked as unreadable, and can do nothing.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (the `kind: "unreadable"` member, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-49` `scopesOf`, `:54`, `:222`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `test/token-scopes.test.ts:283`
+- Proof: Scopes are written only from a list that the schema has checked, and Restore does not bring tokens in. So only another build's scope names, or a damaged row, reach this state. Loss: after a later rename of a scope, old tokens would make the token list fail instead of showing as unreadable. The refusal must stay: a list that cannot be read must never grant anything.
+- Needs a step first: revoke any token that Settings shows with unreadable scopes.
+
+## Looked old but stays
+- `"locks" in navigator` (`web/src/look/look-queue.ts:212`, `web/src/data/entered-library.ts:41`): browsers hide Web Locks on a plain `http` address, which a container in a home network can have.
+- `@supports (field-sizing: content)` (`web/src/reader/reader.css:853`), `@supports (position-area: block-end)` (`extension/entrypoints/pages.css:99`), `@supports (text-box: ...)` (`design/system/components.css:56`): not Widely available yet.
+- `-webkit-box-decoration-break` (`web/src/reader/post-text.css:204`), `-webkit-line-clamp` with `-webkit-box`, and the progress and search pseudo-elements: still the form that browsers need.
+- `"setAccessLevel" in browser.storage.local` (`extension/lib/credentials.ts:30`): Chrome and Firefox differ.
+- `"closeAllConnections" in server` (`src/targets/node/http-server.ts:22`): narrows the server type.
+- `run.stdout ?? ""` (`tools/check-worker-build.ts:28`): null when the command cannot start.
+- `.wrangler` in `.gitignore:21` and `.dockerignore:20`, and `WRANGLER_OUTPUT_FILE_PATH` in the deploy script: `cf` still writes and reads them.
+- Verdicts `*-without-recipients`: made by a template string in `src/core/contract/x-verdict.ts:87`.
+- `optional` columns in an Export (`src/features/backup/core/backup-item-table.ts:32`): today's Export leaves open work out when there is none.
+- `.optional()`, `.default()` and `.catch()` in the schemas for X, GitHub, Reddit, Claude Code and Codex answers, and the old HTTP date forms in `retry-after.ts`: outside input.
+- `cachedValues` (`web/src/look/look-storage.ts:24`): browser storage can hold anything, and the parse gives the type.
+- `data-projection-ignore`: read as `dataset.projectionIgnore` in `web/src/reader/dom-projection.ts:60`. `data-tone`: set through `dataset.tone`. `cm-by`: used by `smoke/reader-flows.ts:56`.
+- `--bp-*` tokens: read by `web/src/app/bands.ts`.
+- `nodeEnvironment(environment = process.env)`, and `fakeFailure` in `tools/sample-instance/fake-claude.ts`: seams that only tests use, without a second product path.
+- `fetchTokens(signal?)`: a reader table passes the signal (`web/src/settings/settings-reads.ts:26`).
+
+## Covered
+- TypeScript program over all 1,741 files: every export, object and interface member, optional parameter, default parameter and null or undefined condition. The flagged ones were settled one by one.
+- All string enums, literal unions and constant lists in src, web, extension and design: each value compared with the places that produce it. Every internal value has a producer; the rest are outside input or library names.
+- All members of constant text and config objects: members not read by name are reached by key, by spread or by iteration.
+- All CSS classes, ids, keyframes, custom properties, data attributes and Tailwind aliases against tsx, ts, html, css, tests and smoke. Names built at run time were checked by hand.
+- All dependencies, all environment names, all `@supports`, prefixed properties and feature checks.
+- Every `.optional()`, `.default()` and `.catch()` in src. Column defaults in the schema were compared with the inserts for only part of the tables; the ones compared are used.
+- Partial: about 150 `catch` places were listed and read over, not each traced to a thrown error. None looked dead. CHECK values were compared only through the enums they are built from.
+- Not run: a Worker build without the two dependencies, and a build of the Extension.

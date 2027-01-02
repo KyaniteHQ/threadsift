@@ -1,0 +1,139 @@
+# S31: waiting-link text, access screens, app shell, Bot setup page, filters
+
+No file of this share reads, converts or sends an older build's data. The candidates are leftovers of the web app itself (small). None changes the API or stored data on the server.
+
+### S31-1 Late reading of the breakpoints on the window's `load` event
+- Kind: removal
+- What / which older thing it serves: a second reading of the `--bp-*` lengths, for a stylesheet that is not applied yet when `App` mounts. It comes from the first slice of the web app. Nothing in today's build produces that case.
+- Places: `web/src/app/bands.ts:9-15` (the `null` answer of `readBreakpoints`), `:17-19` (the `limits === null` branch), `:28` (`let limits`), `:39-44` (`remeasure` and `addEventListener("load", ...)`), `:48` (its removal). No test, doc or lint exception names it (searched `"load"`, `--bp-`, `breakpoint`, `bands` in `test`, `smoke`, `docs/architecture`, `DESIGN.md`).
+- Proof: the five values are constants in pixels at `design/system/tokens.css:122` and are set nowhere else (`grep -rn -- "--bp-" design web/src tools vite*.ts`). `tokens.css` reaches the page through `web/src/app.css`, which `web/src/main.tsx:6` imports statically before `createRoot`. In a production build Vite puts that CSS in a stylesheet link in the document head. By the HTML standard a parser-inserted module script without `async` waits for stylesheets that block scripts, so the CSS has applied, or has failed for good, before `App` renders. In development Vite's CSS modules run as imports before the body of `main.tsx`. A stylesheet that failed does not arrive by `load` either. Brought in by d30ec59a (2026-11-04, #12), which gave no reason; 5218ebc4 (2026-12-24, #1140) and 34bef84c (2026-12-12, #1026) reworked the file and c64b366c (2026-12-27, #1364) last touched it.
+- Must keep working: the first `measure()` and the `ResizeObserver`; an app without CSS must still render with no bands (a width of 0 never exceeds the app's width, so `?? 0` alone gives that).
+- Needs a step first: none
+- Confidence: medium. This rests on the HTML rule and Vite's normal output; no browser was run. It is settled by loading a production build with the CSS answer delayed by some seconds and logging whether `readBreakpoints()` ever answers `null` or differs at `load`.
+
+### S31-2 Length check on the reset code that the page stored itself
+- Kind: unsure
+- What / which older thing it serves: `savedResetCode` replaces a stored code shorter than 32 characters. No build has ever written such a code.
+- Places: `web/src/access/reset-code-memory.ts:29` (`kept.length >= RESET_CODE_MIN`) and its import at `:1`. The other users of `RESET_CODE_MIN` stay: `src/features/access/core/access-refusal.ts:29`, `owner-keys.ts:152,203`, `owner.ts:78`, `web/src/base/access-text.ts:154`. `test/refused-storage.test.ts` calls `savedResetCode` but does not test a short code.
+- Proof: the only writer of `threadsift.reset-code` is `replaceResetCode` (`:17-22`), with `madeCode` (`:8-15`): 32 random bytes in base64url, always 43 characters. The key occurs in no other file. The first version (f9abb515, 2026-12-10, #997) already wrote 32 bytes and already had the check, so it never served an older form. Only a value edited by hand in the browser's storage, or a later rise of `RESET_CODE_MIN` above 43, reaches it.
+- Must keep working: a new code when none is stored (`null`), and a code that is made but not stored when the read is refused (`undefined`).
+- Needs a step first: none. The value is in `sessionStorage`, so it ends with the tab.
+- Confidence: high that no build triggers it; the open point is only whether it counts as rejecting corrupt input, which the brief keeps. If removed, the server still refuses a short configured code with `reset-short`.
+
+### S31-3 CSS of the old scope list in Settings (`.tok-scope`)
+- Kind: removal
+- What / which older thing it serves: the padding and the dividing line between rows of the scope list that Settings had before its redesign. Bot setup is the only remaining user and switches both off again.
+- Places: `web/src/access/access.css:97-98` (`padding-block`, `border-block-end` in `.tok-scope`, block at `:93-99`) and the undoing rule `web/src/bot-setup/bot-setup-page.css:60-63` (`.bs-token .tok-scope`). Only use of the class: `web/src/bot-setup/BotSetupToken.tsx:36`.
+- Proof: `grep -rnE "tok-scope" web/src design docs test smoke` finds no other element with the class `tok-scope` (`tok-scope-name` is a different class). That element always sits in `.bs-token` (`BotSetupToken.tsx:33`), and both rules are in the `components` layer (`web/src/app.css:7,21`), so the more specific `.bs-token .tok-scope` always wins. The row in Settings lost the class in 5218ebc4 (2026-12-24, #1140, `ScopePicker`: `<li className="tok-scope">` became `<li>`), and the same commit added the undoing rule.
+- Must keep working: the column layout and `gap` of `.tok-scope`, and `.tok-scope .fld-help` (`access.css:119-121`), which indents the help under "Let the bot read the library". Also `.tok-scope-name` (`:100-118`), used by `web/src/kit/CheckOption.tsx:13` and `web/src/access/ResetParts.tsx:82`.
+- Needs a step first: none
+- Confidence: high
+
+### S31-4 CSS rule `.pg-col > p` that matches nothing
+- Kind: removal
+- What / which older thing it serves: help text that earlier pages put directly in the page column.
+- Places: `web/src/access/access.css:39-41`
+- Proof: `pg-col` is set in four places: `web/src/frame/Unreachable.tsx:37` (`NotLoaded`, which also serves the library's not-loaded page), `web/src/bot-setup/BotSetupPage.tsx:27`, `web/src/settings/SettingsColumns.tsx:37`, `web/src/highlights/HighlightsMain.tsx:26`. None has a `<p>` as a direct child: their children are `div.acts`; `span.vh` and `div.ghosts` or `ol.bs-steps`; the settings list and `main`; `div.hp-tools`, `div.empty` (`web/src/kit/EmptyState.tsx`), `div.noresults` (`web/src/frame/ListParts.tsx`), `ol.hp-list`, `div.load-more` and `output.vh`. History of the rule: cdc7d942 (2026-11-29, #887), 5218ebc4 (2026-12-24, #1140). The commit that removed the last such paragraph was not identified.
+- Must keep working: `--measure-help` stays, because `.fld-help` uses it (`design/system/components.css:42`).
+- Needs a step first: none
+- Confidence: high
+
+### S31-5 Class names that outlived their feature
+- Kind: removal (rename only, no behaviour)
+- What / which older thing it serves: `gh-steps` was made for the steps of the GitHub token guide and now styles only the reset steps for Cloudflare.
+- Places: `web/src/access/ResetInstructions.tsx:25`, `web/src/access/access.css:167-176`
+- Proof: brought in by 5df10b8a (2026-11-08, #120, GitHub token guide); second use by f9abb515 (2026-12-10, #997); the GitHub use ended in 5218ebc4 (2026-12-24, #1140). `grep -rn gh-steps web design docs test smoke tools` finds only the two files above.
+- Must keep working: the list's layout and the space above the code box.
+- Needs a step first: none
+- Confidence: high on the facts; low importance, and the owner may count it as style.
+
+## Looked old but stays
+- `web/src/access/LoginScreen.tsx`, `use-login.ts:9-12` "The owner key changed": a sign-in that races a key change in another browser (`src/features/access/core/owner.ts:155`).
+- `web/src/access/CodeStep.tsx:38-43` `owner-exists`, `setup-missing`, `setup-short`: a second tab finished setup, or the operator changed the variable while the page was open.
+- `web/src/access/ConfiguredResetForm.tsx` "Use a code you already set": an operator who set `OWNER_RESET_CODE` before opening the page, or opens it in another browser.
+- `web/src/access/ResetInstructions.tsx` `environment` and `secret`: the container without the log reset, and Cloudflare.
+- `web/src/access/use-log-reset.ts:14-18` `history`, and `web/src/access/reset-code-memory.ts:32-36`: a reload of the same tab after a code was written to the log.
+- `web/src/access/use-log-reset.ts:21-26` `spent` and `recent`: a second request inside 60 seconds (`src/features/access/http/access-routes.ts:161-169`).
+- `web/src/access/use-log-reset.ts:90` and `ResetScreen.tsx:70`, a deadline that can be null: `ResetKeyResponseSchema` answers without a limit when the code was a configured one.
+- `web/src/app/ModuleBoundary.tsx`: a code chunk that did not load because of the network. It also covers a tab left open across a deploy, but has no code of its own for that.
+- `web/src/app/opening-reads.ts:7`: the database that this same build last entered; null is a first visit or a signed-out browser.
+- `web/src/app/use-session-view.ts:53-57, 64, 80-90, 187-205`: races between tabs, sign-ins and the preloaded session answer.
+- `web/src/app/message-escape.ts`, `use-search-key.ts`: key presses that a dialog or a text field already handles.
+- `web/src/app/zod-jitless.ts` and its lint exception (`oxlint.config.ts:96`): without it Zod probes `new Function` and the page's security policy reports it (`docs/architecture/web-app.md:5`).
+- `web/src/app/ui-notes.tsx`: entry of the current tool `tools/ui-notes/serve.ts`.
+- `web/src/app/App.tsx:45` `data-demo` and the visitor redirect: the read-only demo mode.
+- `web/src/app.css:29` `@source "./base/float.ts"`: that file holds Tailwind classes in use.
+- `web/src/app/bands.ts:7`, all five bands: each occurs in CSS selectors.
+- `web/src/bot-setup/bot-setup-text.ts:47` "An earlier token keeps working": a second press of Create token on today's build; only the newest token may report the install (`src/features/ai/http/bot-install-routes.ts:64`).
+- `web/src/bot-setup/bot-setup-text.ts:20-28` the two routines: both are created by today's `bot/setup.md` steps 7 and 8.
+- `web/src/bot-setup/bot-setup-text.ts:69-91`, all eleven task results: `src/features/ai/core/grok-bot-task-test.ts` produces each of them.
+- `web/src/bot-setup/BotSetupTask.tsx:17` `restoring`: a test press during a Restore.
+- `web/src/bot-setup/BotSetupAddress.tsx` `unset` and `unusable`: an Instance with no public origin, or one that is not public HTTPS.
+- `web/src/bot-setup/use-bot-token.ts:40` `unconfirmed`: an answer lost on the network.
+- `web/src/library/waiting-text.ts:23-29`, all five states: `src/features/paste/core/open-link.ts` creates each. Null times: a link not opened yet, and a link that is no longer tried (`src/core/waiting-links/waiting-rows.ts:103-113, 203-230`).
+- `web/public/manifest.webmanifest` `share_target`: `/share` is `SHARE_PATH` in `src/core/contract/share-address.ts:6`. The icons are made by `tools/build-icons.ts:13-15`.
+- `web/src/access/access.css` `.reveal*`, `.cmd-*`, `.ai-actions`, `.ai-form`, `.pg-ghost`: each still has an element outside or inside Settings (`TokenReveal`, `CopyableSecret`, `Command`, `SettingsForm`, `PageGhost`).
+- `web/src/access/door.css` rules per Style and per band: the four current Styles.
+- Texts of `SETUP`, `LOGIN`, `PASSKEY`, `OWNER_KEY`, `RESET`, `SETTINGS`, `BOT_SETUP_TEXT` and `WAITING_LINKS`: a script found a use for every key.
+
+## Files
+- `web/src/library/waiting-text.ts`: read
+- `web/public/icon.svg`: read
+- `web/public/manifest.webmanifest`: read
+- `web/src/access/CodeStep.tsx`: read
+- `web/src/access/CodeText.tsx`: read
+- `web/src/access/ConfiguredResetForm.tsx`: read
+- `web/src/access/LogResetForm.tsx`: read
+- `web/src/access/LogWriteSection.tsx`: read
+- `web/src/access/LoginScreen.tsx`: read
+- `web/src/access/PasskeySignIn.tsx`: read
+- `web/src/access/ResetInstructions.tsx`: read
+- `web/src/access/ResetParts.tsx`: read
+- `web/src/access/ResetScreen.tsx`: read
+- `web/src/access/SetupScreen.tsx`: read
+- `web/src/access/StartStep.tsx`: read
+- `web/src/access/access.css`: read
+- `web/src/access/door.css`: read
+- `web/src/access/reset-code-memory.ts`: read
+- `web/src/access/use-configured-reset.ts`: read
+- `web/src/access/use-log-reset.ts`: read
+- `web/src/access/use-login.ts`: read
+- `web/src/app.css`: read
+- `web/src/app/App.tsx`: read
+- `web/src/app/Library.tsx`: read
+- `web/src/app/LibraryProviders.tsx`: read
+- `web/src/app/LibraryScreen.tsx`: read
+- `web/src/app/MessageStack.tsx`: read
+- `web/src/app/ModuleBoundary.tsx`: read
+- `web/src/app/PartsProvider.tsx`: read
+- `web/src/app/Screen.tsx`: read
+- `web/src/app/bands.ts`: read
+- `web/src/app/lazy-pages.tsx`: read
+- `web/src/app/message-escape.ts`: read
+- `web/src/app/messages.css`: read
+- `web/src/app/opening-reads.ts`: read
+- `web/src/app/ui-notes.tsx`: read
+- `web/src/app/use-arrival.ts`: read
+- `web/src/app/use-revealed.ts`: read
+- `web/src/app/use-root.ts`: read
+- `web/src/app/use-search-key.ts`: read
+- `web/src/app/use-session-view.ts`: read
+- `web/src/app/zod-jitless.ts`: read
+- `web/src/bot-setup/BotSetupAddress.tsx`: read
+- `web/src/bot-setup/BotSetupPage.tsx`: read
+- `web/src/bot-setup/BotSetupStep.tsx`: read
+- `web/src/bot-setup/BotSetupSteps.tsx`: read
+- `web/src/bot-setup/BotSetupTask.tsx`: read
+- `web/src/bot-setup/BotSetupTemplate.tsx`: read
+- `web/src/bot-setup/BotSetupToken.tsx`: read
+- `web/src/bot-setup/BotSetupWebhook.tsx`: read
+- `web/src/bot-setup/bot-setup-page.css`: read
+- `web/src/bot-setup/bot-setup-text.ts`: read
+- `web/src/bot-setup/bot-token-api.ts`: read
+- `web/src/bot-setup/use-bot-token.ts`: read
+- `web/src/frame/FilterChips.tsx`: read
+- `web/src/frame/FilterDialog.tsx`: read
+- `web/src/frame/FilterGroups.tsx`: read
+- `web/src/frame/FilterRow.tsx`: read
+- `web/src/frame/Filters.tsx`: read
+- `web/src/frame/Ghosts.tsx`: read

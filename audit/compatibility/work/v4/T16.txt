@@ -1,0 +1,25 @@
+# T16, hunt round 3
+
+Checked against the code at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run.
+
+## Covered
+- P02-2 -> T16-5 (all places; its conversion is the one in the entry)
+- P03-8 -> T16-1 (the send part may go at once, CHANGE T16-1 in `v3/T16.md`)
+- P03-9 -> T16-3 (the same thing as T30-2)
+- P04-2 -> T16-4 (also T15-4). It deletes the whole test because "the test above it" covers the 409. That test (`test/bot-task-route.test.ts:101-126`) only posts answers; this is the only one that reads a closed task, so the case stays with a current kind.
+- P04-7 -> T16-2 (its doubt, a damaged row, is settled there: the parse still throws, so the row is still refused)
+- P04-8 -> T16-1 (its doubt is settled in the same way. The `null` of `botKindOf` stays, as it says)
+- P04-11 -> R2-T16-3 (stays. The finder is right that no X link task reaches `apply`, but its replacement, a face without `apply` and a failure in `botStep`, is as unreachable as the line it removes)
+- P09-4 -> T16-9 (stays. The case that the finder read but did not run is the one that the entry ran on an empty database: the sweep opened the Digest. Its order, first open the Digest at the end of the fetch and then remove the sweep, is in CHANGE T16-9 of `v2/T16.md`)
+- Q11-24 -> T16-1, and T16-4 for the test
+- Q12-11 -> T16-1
+- Q12-12 -> T16-4 (also T15-4)
+- Q2-12 -> T16-1 and T16-2 (its "no step" is weaker than the check in the entries; use the entries)
+- Q7-9 -> T16-2, and T16-1 for the unreadable context (its open question, whether a second parse of a normalised answer is stable, was run there: yes)
+- Q9-15 -> T21-1 (another theme. Its step is not needed: after the change in the entry an unknown stored value counts as not chosen)
+
+## Changes to known entries
+None.
+
+## New entries
+None.

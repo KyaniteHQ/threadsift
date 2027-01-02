@@ -1,0 +1,201 @@
+# S09 findings (src/features/item/core publish-sequence … x-reader-columns, http delete-item/file routes)
+
+Method: every file read in full; proof is by reading, `git grep`, `git log -S/-G` and `git show`. No test was run and no code was changed. The SQL checks are read-only and were not run on any Instance.
+
+### S09-1 A Digest that is ahead of its Item
+- Kind: removal
+- What / which older thing it serves: rows where `digests.generation > items.generation`. An Export of an older build could read the Item before a refresh and its Digest after it, and a Restore then stored that pair.
+- Places:
+  - `src/core/digest-state/digest-stored.ts:23` `coversGeneration`, `:27` `DigestRule`, `:29-32` `digestOn(rule)`, `:35-41` `generationOfItem`/`currentDigestOf`, `:43` `hasCurrentDigest` (becomes "has a Digest"), `:47` `hasAheadDigest`, `:55-61` `digestGenerationBy(rule)`, `:64-73` `aheadDigestDeletes`, `:77`. (`generationOfItem` stays for `:52`, the older Digest.)
+  - Core callers: `src/core/digest-state/digest-opening.ts:14,69`; `digest-sweep.ts:13,35`; `tidying-rows.ts:61`; `src/core/compose/owed-reads.ts:43`.
+  - `src/features/item/core/`: `publish-sequence.ts:7,77`; `search.ts:11,131,152`; `search-rebuilt.ts:17,88,125,129,170,171`; `similar-items.ts:5,25,38`; `thread-generation.ts:4,5,10,12,21,30`; `thread-store.ts:6,7,21,26,29,37,41,68`; `thread-read.ts:116,119,127,148`; `digest-reads.ts:18,32,66`; `item-selection.ts:9,58,70`; `highlights-page.ts:149`; `made-picture.ts:57`.
+  - Other features: `src/features/catalog/core/filing.ts:9,40,41`; `src/features/item-note/core/plan-source.ts:50`; `src/features/related/core/related-after-digest.ts:3,16`, `related-input.ts:51,73`, `related-write.ts:3,35`.
+  - Tests: `test/digest-state.test.ts:13-16,76-77,138-158`; `test/served-reads.test.ts:70-116,118-146`; `test/restore-fixtures.ts:119-121,145` (`ahead` in the rebuild step's answer).
+  - Tool: `tools/checks/writes/derived-rows.ts:34-35,251,252`. Doc: `docs/architecture/module-rules.md:45`.
+- Proof:
+  - The writers of today keep the Digest at or below the Item. The Item's number only rises (`publish-sequence.ts`, `item-withdrawal.ts:60,76`, `content-withdraw.ts:194`). A Digest write is guarded by `generationCurrent` (`src/core/digest-state/digest-input.ts:54-57`), and a supplied Digest takes its Item's number in the same batch.
+  - The only source was the torn Export. Brought in by 654bde46 (2026-12-13, #1039), whose message says the Export "read the Item row before a refresh and the Digest after it". Spread by e53e7dae (2026-12-29, #1426), 058f65f8 (#1445), d33f7b97 (#1448).
+  - Need ended by b18827cf (2026-12-20, #1092): an Export writes every change made while it runs and ends only when quiet, Restore takes the last copy of a row (`src/features/backup/core/export-changes.ts`, `restore-changes.ts`), and a zip of another build is refused.
+  - The tool's own reason reads "a Digest ahead of its Item exists only after a Restore".
+  - A hand-made zip can still hold such a pair. Nothing refuses it: `restore-rules.ts` has no rule that compares the two numbers. Today's code tolerates it rather than rejecting it. If it should be rejected, add one rule to Restore's check; it replaces all of the places above.
+- Must keep working: an older Digest (`digest.generation < item.generation`) stays shown until it is replaced (`hasOlderDigest`, `x-check-refresh.ts:60`). `keptByDigest("stored")` and `("current")` differ by more than this case: "current" also asks that the Digest covers the comment's own thread generation (`covered`). Do not merge those two blindly.
+- Needs a step first: re-fetch or delete such Items if any exist. `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation;` must give 0.
+- Confidence: medium-high. A run of the Export race tests with a check for such a pair after Restore would settle it.
+
+### S09-2 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads saved by older builds.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; the snapshot `migrations/meta/0008_snapshot.json`; `test/restore-row-rules.test.ts:39` (its table lists only `threads`, because the comments' CHECK still lets "reddit" through).
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and `threads` already has CHECK `source = 'x'` (`thread-tables.ts:33`). Reddit threads ended with 1a54df54 (2026-12-30, #1438). 71e9f1fc (2026-12-30, #1441) deleted those rows in `migrations/0002_one_digest.sql` but narrowed only `threads`.
+- Must keep working: a forged Export row with another source stays refused. `= 'x'` refuses it, and "reddit" too.
+- Needs a step first: `select count(*) from thread_comments where source = 'reddit';` must give 0. 0002 already deletes them.
+- Confidence: high
+
+### S09-3 Filters `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: told X replies from Reddit comments.
+- Places: `src/features/item/core/thread-removal.ts:40`; `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; `test/x-removed-copies.test.ts:414` (same filter in a test).
+- Proof: the only writer is `threadWrites` (`thread-store.ts:90,108`), called for X threads only: a fetch gives content kind "thread" only from the X reader, and a paste requires `statusIdOf` (`src/features/paste/core/thread-paste.ts`). Need ended with 1a54df54 and the delete in 0002.
+- Must keep working: X removal checks still find every reply.
+- Needs a step first: the check of S09-2.
+- Confidence: high
+
+### S09-4 Column `source` on `threads` and `thread_comments`, and the index `items_id_source`
+- Kind: removal, my choice
+- What / which older thing it serves: a thread of Reddit or of X. The column now holds the constant 'x'.
+- Places: `src/core/schema/thread-tables.ts:13,23,28-33,41,58-63`; `src/core/schema/item-tables.ts:72`; `migrations/0000_library.sql:59,743-744` and the `threads` table in `0002_one_digest.sql`; `src/core/contract/item-contract.ts:14,16` `THREAD_SOURCES`/`ThreadSource`; `src/features/item/core/thread-store.ts:5`, `Owner.source` with `ownerOfItem`/`ownerOf`, `:90`, `:108`; the thread columns in `src/features/backup/core/backup-tables.ts:36,41`; the filters of S09-3; `docs/architecture/database-and-search.md:64`; tests that insert the column: `one-digest-migration.test.ts:27-28`, `restore-row-rules.test.ts:39`, `bot-kinds-apply.test.ts:116`, `item-saved-rules.test.ts:48`, `item-withdraw-neighbour.test.ts:35-36`, `item-reads-neighbour.test.ts:27-28`.
+- Proof: one possible value, see S09-2 and S09-3. No reader selects it for anything but the filters of S09-3.
+- Must keep working: the composite foreign key with the CHECK does one job today. It refuses a forged Export that gives a thread to an Item that is not from X. A plain `item_id` key does not, so Restore's check would need a rule for it.
+- Needs a step first: rebuild of both tables, which a new baseline gives for free; the Export format changes with it.
+- Confidence: medium. The value is certainly constant; whether the refusal is worth the column is the owner's choice.
+
+### S09-5 `items.source = 'x'` joins in the search for removed X posts
+- Kind: removal
+- What / which older thing it serves: kept Reddit comment ids out of the X removal check.
+- Places: `src/features/item/core/withdrawal-read.ts:216-222` `markedXReplies`; `src/features/x/core/x-check-locate.ts:115-116` `passages`; `:130-131` `leftOut`. (`x-check-locate.ts:41` stays: it finds X Items by address.)
+- Proof: a Highlight gets a `comment_id` only from a readable comment, and only X Items have comments. `x_posts` and `digest_x_posts` rows are written only for X threads. `markedXReplies` came with 190f4993 (2026-12-27, #1321), when Reddit threads still had comments; that ended with 1a54df54 (2026-12-30).
+- Must keep working: a Highlight on a removed X reply is still found.
+- Needs a step first: yes. `0002_one_digest.sql` kept Highlights of deleted Reddit comments as `gone` with their `comment_id`. Without the filter their ids would go to X. `select count(*) from highlights h join items i on i.id = h.item_id where h.comment_id is not null and i.source <> 'x';` must give 0. Same for `x_posts` and `digest_x_posts` joined to `items`.
+- Confidence: medium-high
+
+### S09-6 `statusIdOf(job.address) === null` before storing the media of a thread
+- Kind: removal
+- What / which older thing it serves: Reddit threads, whose pictures were not stored.
+- Places: `src/features/item/core/store-media.ts:1` (import) and `:56`.
+- Proof: came with cc91bdfd (2026-11-16, #447). Content of kind "thread" comes only from the X reader, which has parsed the same address as a status address (`src/features/x/core/x-api-read.ts:99`); the job that checks an X Item uses the Item's own X address. 1a54df54 removed the neighbouring `thread.source !== "x"` and left this half.
+- Must keep working: a thread without text still stores no media (`postText === null`).
+- Needs a step first: none
+- Confidence: high
+
+### S09-7 Optional `authors` of a stored thread
+- Kind: removal
+- What / which older thing it serves: Reddit threads, which had no author pictures.
+- Places: `src/features/source/core/stored-thread.ts:20` `authors?`; `src/features/item/core/x-author-rows.ts:13` `authors = []`; `src/features/item/core/store-media.ts:62` `thread.authors ?? []`.
+- Proof: the only production builder is `parseJoinedXThread` (`src/features/x/core/x-thread.ts`), and it always sets `authors`. Optional since 7112e979 (2026-12-04, #930); the threads without it ended with 1a54df54.
+- Must keep working: an empty list, when X names no profile.
+- Needs a step first: none. A test that builds a `StoredThread` by hand may need `authors: []` (the type check names it; see `test/write-order.test.ts:60`).
+- Confidence: high
+
+### S09-8 `null` author of a parsed thread
+- Kind: removal
+- What / which older thing it serves: a Reddit post whose author is deleted.
+- Places: `src/features/source/core/thread-parse.ts:10` `ParsedThread.author: string | null`.
+- Proof: the only builder is `parseThread` in `x-thread.ts`, with `author: post.author`, a string. `title` stays nullable: `postTitle` (`src/features/x/core/x-joined-post.ts:37`) returns null for some texts.
+- Must keep working: `items.author` stays nullable, because other sources have no author.
+- Needs a step first: none
+- Confidence: high; the gain is one type
+
+### S09-9 `null` author of a kept comment
+- Kind: removal
+- What / which older thing it serves: Reddit comments with a deleted author.
+- Places: `src/core/contract/comment-node.ts:15`; `src/features/item-note/core/item-note.ts:131-134` (`handle === ""`); `web/src/reader/KeptComment.tsx:94` (`comment.author !== null`); `web/src/reader/Comments.tsx:85`; tests `test/comment-view.test.ts:127`, `test/item-note-format.test.ts:167`; the generated API description, if it lists the node.
+- Proof: `ReplyEntry.author` is a string (`thread-parse.ts:38`) and `nodeOf` copies it. Only "more" rows have a null author (`moreNode` in `thread-rows.ts`), and those become nodes without an author.
+- Must keep working: the DB column stays nullable for "more" rows, so the view needs one place that turns a comment row without an author into an error or a stub. `handleOf(…, null)` stays for Items. "Replies" without a name (`web/src/reader/reader-text.ts:186,242`) stays for stubs.
+- Needs a step first: `select count(*) from thread_comments where kind = 'comment' and author is null;` must give 0.
+- Confidence: medium-high
+
+### S09-10 Comments of a source other than X
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads in the Reader and in the Markdown note.
+- Places: `web/src/reader/KeptComment.tsx:6,89-110` (`source === "x"` / `source !== "x"` branches and `.cm-author`); the `source` property handed down in `web/src/reader/Comments.tsx:31,51,67,69,113,117,161`; `web/src/reader/reader.css:534` `.cm-author`; the `source` parameter of `commentLines`/`commentSection` in `src/features/item-note/core/item-note.ts:117,131,148`.
+- Proof: a comment exists only on an X Item (S09-3), so `source` is always "x" there and the branch that prints `.cm-author` is never reached. Ended by 1a54df54.
+- Must keep working: `.cm-head` with the "Author" label for a reply by the author. `handleOf` keeps its Reddit form for Item authors, which Reddit's embed service still gives.
+- Needs a step first: the check of S09-2.
+- Confidence: high
+
+### S09-11 "removed … from a bot" in the texts about dropped comments
+- Kind: removal
+- What / which older thing it serves: the Reddit rules for `[removed]`, `[deleted]` and AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12` `STUB_TEXTS.dropped` (shown in `web/src/reader/Comments.tsx:25` and `item-note.ts:128`); `web/src/reader/reader-text.ts:96-97` `ALL_REMOVED` (used in `reader-sections.ts:75`).
+- Proof: the only rule left is `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts`): empty, or only a short agreement. 1a54df54 deleted `DELETED_BODY`, `REMOVED_BODY` and `BOT_ACCOUNTS` from that file.
+- Must keep working: the stub and the note, saying "empty or only a short agreement".
+- Needs a step first: none
+- Confidence: high
+
+### S09-12 A "more" row below a comment
+- Kind: removal
+- What / which older thing it serves: Reddit trees, which had "load more" at any depth (cc67dbce, 2026-11-08, #109).
+- Places: `src/core/contract/comment-view.ts:115` (`|| shown.has(row.parentId)`; the test on `parentId` for "more" goes entirely).
+- Proof: the only creator is `moreNode` (`src/features/source/core/thread-rows.ts:16-31`), called once at the end of `threadNodesOf` (`thread-parse.ts:82`), with `parentId: null` and depth 0.
+- Must keep working: the last "more" line of an X thread is shown.
+- Needs a step first: `select count(*) from thread_comments where kind = 'more' and parent_id is not null;` must give 0.
+- Confidence: medium-high
+
+### S09-13 Dropping a supplied Digest because of a captured page, on a pasted X thread
+- Kind: removal
+- What / which older thing it serves: pasted Reddit threads, whose Item could hold a captured page.
+- Places: `src/features/item/core/supplied-publish.ts:21` (import) and `:76` `staleDigestCleared(db, at.where, null)`; then `replacement: string | null` in `src/features/item/core/settle.ts:118` can be `string`, because the only other caller (`pasted-item.ts:133`) passes a page.
+- Proof: the statement acts only when the Item holds a captured page. The Item here is always an X post (`thread-paste.ts` requires `statusIdOf`), and a page for an X address is refused as `unsupported-x` (`src/core/contract/supplied-page.ts:33`), so it never matches. From f62944a4 (2026-12-13, #1028) and 8405b1ec (#1195); need ended by 1a54df54.
+- Must keep working: a pasted page of an article still clears the older supplied Digest. `readingStopped` stays; it also stops the open fetch.
+- Needs a step first: `select count(*) from pending_pages p join items i on i.id = p.item_id where i.source = 'x';` must give 0.
+- Confidence: medium-high
+
+### S09-14 `storedReplies` looks for the newest thread that has comments
+- Kind: unsure
+- What / which older thing it serves: perhaps reads by the old command-line reader, which could store a newer thread without replies (793c7533, 2026-11-14).
+- Places: `src/features/item/core/stored-x-replies.ts:27-30` (`commented`).
+- Proof: today a read with fewer replies than stored is refused, so the newest thread normally has the comments. It can still be reached: X removes the only reply of the newest thread while an older thread, kept by the Digest, holds another one.
+- Must keep working: the refusal of a read with fewer replies.
+- Needs a step first: none
+- Confidence: low. A test that builds that case and compares both answers would settle it.
+
+### Lead for another share (not traced fully here)
+- `items.reading_progress` with the CHECKs `items_reading_progress` and `items_read_at_end`: `src/core/schema/item-tables.ts:22-23,33-36,54,62-65`, left out of the Export in `src/features/backup/core/backup-item-table.ts`. `test/restore-row-rules.test.ts:27-29` says "no code writes the column and no Export holds it".
+
+## Looked old but stays
+- `search-link.ts` `linkPartWrites`, guard "holds no row": a save that meets an existing Item must not add a second set of parts.
+- `post-text-files` branch of `postTextKey`: long texts are kept in a file today.
+- Older thread generations, `supersededDeletes`, `latestThreadMoved`, `selectionWrites`: a refresh before the next Digest leaves two threads.
+- `thread-store.ts` upserts `REFRESHED_HEADER`/`REFRESHED_COMMENT`: the same text read again with new counts or likes.
+- `community` and `communityOf`: Reddit's embed service gives the community (`oembed-details.ts:52`).
+- `settle.ts` `content === null`, "unread" and "not-requested": an embed title without text, a page too large to read, a read not asked for.
+- `score` nullable and `reported`: likes rank the replies, and X's reply count drives "more".
+- `text-compared.ts` `item.generation > 0`: the first publication of an Item.
+- `note` optional on a concluded read: only some X reads carry one.
+- `digest_x_posts`: posts that a Digest used and a refresh left out.
+- `text-compared`/`postMarkdown` for pasted Reddit text: an owner can still paste text for a Reddit Item.
+- `search-rebuilt.ts`: Restore builds the search index with it.
+- `search-chunks.ts` and the vocab repair: current index form.
+- `filedPartWrites`: tidying, a correction and its undo write them.
+- `olderThreads` and the cause "older": shown when the text changed after the Digest.
+- `fetchedMediaDropped` and `MADE_PICTURE`: a paste replaces fetched media but keeps the made picture.
+- `withoutImageAttempts`: the current retry of pictures.
+- Stub kinds "not-saved" and "dropped": X replies whose parent was not read, or that are empty.
+- `delete-item-route.ts` 412 and library guard: a second tab after a Restore.
+- `file-routes.ts`: serves today's files, no older path form.
+- `isByAuthor` without an author id: pasted X threads have none (`x-wire.ts:103`).
+
+## Files
+All under `src/features/item/`.
+- core/publish-sequence.ts: read
+- core/replaced-content.ts: read
+- core/repositories.ts: read
+- core/revision-raised.ts: read
+- core/search-chunks.ts: read
+- core/search-comments.ts: read
+- core/search-highlights.ts: read
+- core/search-link.ts: read
+- core/search-near.ts: read
+- core/search-part-facts.ts: read
+- core/search-rank.ts: read
+- core/search-rebuilt.ts: read
+- core/search.ts: read
+- core/settle.ts: read
+- core/shown-text.ts: read
+- core/similar-items.ts: read
+- core/store-media.ts: read
+- core/stored-x-replies.ts: read
+- core/supplied-publish.ts: read
+- core/text-compared.ts: read
+- core/thread-generation.ts: read
+- core/thread-read.ts: read
+- core/thread-removal.ts: read
+- core/thread-selection.ts: read
+- core/thread-store.ts: read
+- core/thread-view-columns.ts: read
+- core/withdrawal-read.ts: read
+- core/x-author-rows.ts: read
+- core/x-post-rows.ts: read
+- core/x-reader-columns.ts: read
+- http/delete-item-route.ts: read
+- http/file-routes.ts: read

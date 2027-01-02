@@ -1,0 +1,271 @@
+A: 2, B: 0, C: 15, wrong: 0, changes kept: 1, changes dropped: 0
+
+## Kept
+### R5-T23-8 Default post and quote ids in X test helpers
+- Class: A (X examples removed in 28bc8046)
+- Verdict: delete now
+- Merged from: S04-11, S04-12
+- What it is, and which older thing it serves: Fixed ids supplied by the helpers for tests that omitted them.
+- Places: `test/x-thread-fixtures.ts:1` delete POST_ID. At `test/x-thread-fixtures.ts:32-39` require thread's post argument with type `Record<string, string> & { readonly id: string }`, remove the initial id and keep the spread. At `test/x-thread-fixtures.ts:44` require `postId: string` in authored and keep its explicit id at `test/x-thread-fixtures.ts:71`. At `test/x-thread-fixtures.ts:74-80` delete QUOTE_ID and require `id: string` in withQuote, retaining text and time defaults.
+- Proof: 28bc8046 removed calls including authored(), thread with only text in the post, and withQuote without an id in the X parser and cover tests. All current importers pass ids. The initial post id is always overwritten.
+- What you tried to save it: Even refusal cases pass ids at `test/x-thread-refusals.test.ts:20,54,59,87,91`. The separate thread at `test/x-verify.test.ts:24` is local. `test/x-short-link-refetch.test.ts:32` still uses later defaults.
+- Must keep working, and how to check it: Typecheck all importers and run the X storage and refusal tests. Preserve the same post and quote values.
+- Step first: none
+- Goes before or with: coordinate authored with T30-17
+- Rough lines that go: 6
+
+### R5-T23-14 Unused Kept list in the library Paste fixture
+- Class: A (removed Export and related Item examples)
+- Verdict: delete now
+- Merged from: S16-9
+- What it is, and which older thing it serves: A fixture option once used to request the reply c1.
+- Places: `test/library-fixtures.ts:51` delete Fixture.kept. At `test/library-fixtures.ts:184` retain the explicit empty keptComments array in paste and delete the override. Keep SuppliedDigest for `test/library-fixtures.ts:44-45`.
+- Proof: 28bc8046 removed the c1 overrides from export-restore-fixtures and related-candidates. No current paste caller supplies this option, including through the batch loop at `test/library-fixtures.ts:164-166`.
+- What you tried to save it: `test/restore-rows.test.ts:32-35` supplies keptComments through readerOf, a different helper. Production picks still matter at `src/features/digest/core/digest-publish.ts:114`.
+- Must keep working, and how to check it: Typecheck fixture users and check an empty-list Paste and the separate Restore case.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 1
+
+## Changes kept
+### CHANGE T23-7
+- From: H06-15
+- Add places: Include both pending stores in conversion. `src/features/item/core/pasted-item.ts:103` passes the supplied Digest through `src/core/digest-state/supplied-digest.ts:91-107,115-122` (digestSupplied, suppliedChanged). `src/features/x/core/x-intake-answer.ts:66-68,81-85` (stored) passes a bot or saved Digest via `src/features/x/core/x-intake-writes.ts:48-56` (storedIntake), `src/features/x/core/x-verify-store.ts:38-43` (queuedVerification) and `src/core/x-verifications/x-verification-rows.ts:15-20` (verificationStarted). No extra reader edit beyond T24-2.
+- Correct: Highlights are not the only possible survivors. `src/core/contract/comment-id.ts:3-9` and `src/core/contract/digest-schema.ts:25-30` accept unmatched alphanumeric picks, including zero and leading zeros, which cannot identify X replies under `src/core/contract/x-wire.ts:11-14,74-75`. Ranking intersects picks with candidates at `src/features/x/core/x-replies-ranked.ts:135-137` without changing the saved list. Publication filters at `src/features/digest/core/digest-publish.ts:60-70`, too late for pending jobs.
+- Consequence: One invalid pick makes verificationOf return a null Digest at `src/core/x-verifications/x-verification-read.ts:43` via `src/core/digest-state/supplied-digest.ts:26-27` and `src/core/kernel/parsed-json.ts:9-11`. The separate suppliedRead and suppliedOf path at `src/core/digest-state/supplied-digest.ts:44-76` currently passes decoded fields through. Restore validates that list at `src/features/backup/core/restore-digest-cells.ts:32-38`. Published lines parse on read at `src/core/schema/digest-tables.ts:24`. Keep the verdict and the selection examples at `test/digest-prompt.test.ts:121-134`, which bypass CommentId.
+- Before narrowing: Let current jobs finish where possible, then pause writes and jobs on each Instance. Validate JSON and expected shapes first, resolving damaged records separately. Require no results below in addition to T23-6. Preserve detached Highlights via T23-6. Reconcile restored replies and parents and any published references against actual posts, never by stripping zeros. Exclude synthetic more rows. Remove only demonstrably impossible pending picks, keeping the rest of each Digest. Check again, coordinate with R1-T13-2 and T24-2, then export afresh.
+
+```sql
+WITH refs(place,ref) AS (
+ SELECT 'highlight',comment_id FROM highlights WHERE comment_id IS NOT NULL
+ UNION ALL SELECT 'line',json_extract(j.value,'$.comment') FROM digests d,json_each(d.from_comments) j
+ UNION ALL SELECT 'supplied',j.value FROM supplied_digests s,json_each(s.kept_comments) j
+ UNION ALL SELECT 'verification',j.value FROM x_verifications v,json_each(v.digest,'$.keptComments') j
+ UNION ALL SELECT 'reply',id FROM thread_comments WHERE kind='comment'
+ UNION ALL SELECT 'parent',parent_id FROM thread_comments WHERE kind='comment' AND parent_id IS NOT NULL
+)
+SELECT place,count(*) FROM refs WHERE typeof(ref)<>'text' OR length(ref) NOT BETWEEN 1 AND 29
+ OR instr(ref,char(0))>0 OR ref NOT GLOB '[1-9]*' OR ref GLOB '*[^0-9]*' GROUP BY place;
+```
+
+## Tidying only
+- R5-T23-1 Second null filter: SQL excludes null at `src/features/item/core/thread-selection.ts:68`, but deleting the narrowing at line 73 needs a replacement non-null projection for CommentCandidate.
+- R5-T23-2 Markdown metadata: `src/features/item/core/thread-read.ts:155-165` builds the same CommentRow and CommentNode as the Reader. Removing two fields requires a new projection and type split at `src/core/contract/comment-view.ts:123-144`.
+- R5-T23-3 Scheduled check: `src/core/schema/x-api-tables.ts:73,113-115` permits nullable jobId generally. Replacing the narrowing return at `src/features/x/core/x-check-step.ts:138` with a throw changes the response to inconsistent storage.
+- R5-T23-4 Batch slot: `src/features/item/core/search-near.ts:109` needs a defined array for repairs. Indexed access requires a guard or assertion under `tsconfig.json:12`.
+- R5-T23-5 Cover defaults: `src/features/item/core/cover-excerpt.ts:51,100,125-126` narrows potentially undefined code point, array and iterator results. Each deletion needs other narrowing, and `oxlint.config.ts:88` forbids non-null assertions.
+- R5-T23-7 Unicode split: `tools/case-folding/build.ts:34-35` needs defined strings for both split and trim under `tsconfig.json:12`. Removing defaults requires another way to establish presence.
+- R5-T23-9 Bot example: `test/bot-skills-examples.ts:48-51` repeats the preceding assertion within the parse assertion. Only the duplicate comparison goes.
+- R5-T23-10 Case mappings: Both callers normalize, but `tools/case-folding/build.ts:29-42,119-121` generates the Unicode table. Omitting normalized-away keys requires a new maintained exclusion set. Direct edits would be regenerated away under `docs/architecture/database-and-search.md:65`.
+- R5-T23-11 Totals: `src/features/item/core/highlights-page.ts:73-77,192-201` gets count rows even on empty input, but the array types require replacement narrowing.
+- R5-T23-12 Single Paste: `src/features/paste/core/save-link.ts:208-225,234-237` returns an array without a length guarantee in its type. Removing the default needs another presence check or a tuple contract.
+- R5-T23-13 Parent lookup: `src/features/x/core/x-author-thread.ts:29-39` handles absent parents and cycles today. Combining has and get rewrites that loop to narrow the Map result.
+- R5-T23-15 Note chunking: Every Note takes the shortcut at `src/features/item/core/search-chunks.ts:70-77`, avoiding UTF-8 sizing. Its output duplicates the short-text case at lines 44-47 within `src/core/contract/note-contract.ts:7-18`. No obsolete format or conversion follows from that equivalence.
+- R5-T23-16 Release notes: `tools/release-plan.ts:163-169,182-184` needs a defined image at the write. Repacking two optional values into one validated object only moves the narrowing.
+- R5-T23-17 Reset results: `web/src/access/use-configured-reset.ts:82-102` spreads live source and submission objects. Hiding fields requires an explicit projection while renewal and submission guarding remain.
+- R5-T23-18 Highlight conflict: `web/src/data/keeping-api.ts:56-74` passes through a validated object. Picking id and note for `web/src/reader/Highlights.tsx:154-157` adds a projection and removes no conflict handling or wire fields.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+CHANGE T23-7, R5-T23-1, R5-T23-2, R5-T23-3, R5-T23-4, R5-T23-5, R5-T23-6 (stays, excluded), R5-T23-7, R5-T23-8, R5-T23-9, R5-T23-10, R5-T23-11, R5-T23-12, R5-T23-13, R5-T23-14, R5-T23-15, R5-T23-16, R5-T23-17, R5-T23-18.
+
+A: 3, B: 0, C: 11, wrong: 0, changes kept: 2, changes dropped: 0
+## Kept
+### R5-T23-110 Two refusals that cannot be the last stored Digest attempt
+- Class: A (former HTTP AI executor's invalid-effort refusal). The companion bot-busy clause is B, counted once with the same entry.
+- Verdict: delete after a step
+- Merged from: S36-5
+- What it is, and which older thing it serves: Two generated SQL WHEN clauses. Commit 6a584e54 removed the executor that could report invalid-effort during execution. Bot-busy entered the generated list through the shared enum in b18827cf.
+- Places: At `src/core/contract/digest-failure.ts:58` exclude both values from DIGEST_FAILURE_OF_REFUSAL before mapping. This removes both arms from failureOfLastTask at `src/core/digest-state/digest-marker.ts:42-47`. Keep its gave-up default and the full digestFailureOf switch at `src/core/contract/digest-failure.ts:30-56`.
+- Proof: Before 6a584e54, ai-executor.ts returned invalid-effort and ai-tasks.ts recorded execution failures. Today selection at `src/targets/node/slotted-cli.ts:117-123` fails before startTask at `src/features/ai/core/ai-tasks.ts:118-126`. Only later execution failures are stored at `src/features/ai/core/ai-tasks.ts:144-155`. Verify returns bot-busy only without a task at `src/features/ai/core/bot-verify.ts:32`.
+- What you tried to save it: Bot send failures use a closed map at `src/features/ai/core/bot-task-send.ts:23-45`. Callbacks record bot-error at `src/core/ai-tasks/ai-task-lifecycle.ts:125`. A crash can expose an earlier stored refusal.
+- Must keep working, and how to check it: Preserve immediate refusals at `src/features/digest/core/digest-kind.ts:75`, settings and Verify. Check grok-bot-provider-verify and digest-key-retry, including timeout and no-task gave-up.
+- Step first: On each Instance quiesce writers and run `SELECT j.id FROM jobs j WHERE j.kind='digest' AND j.state<>'done' AND (SELECT refusal FROM ai_tasks WHERE job_id=j.id AND state<>'running' ORDER BY id DESC LIMIT 1) IN ('bot-busy','invalid-effort');` If any match, let those jobs finish with the existing mapping, quiesce again and recheck. Keep task history.
+- Goes before or with: after settling those jobs
+- Rough lines that go: two generated WHEN clauses, no source lines
+
+### R5-T23-112 Omitting the intermediate reply's author ID property
+- Class: A (Reddit comment entries without an authorId property)
+- Verdict: delete now
+- Merged from: S38-8
+- What it is, and which older thing it serves: The optional key survived the conversion of CommentEntry to ReplyEntry when 1a54df54 removed Reddit's reddit-json.ts constructor, which omitted it.
+- Places: At `src/features/source/core/thread-parse.ts:39` require `readonly authorId: string | undefined` on ReplyEntry.
+- Proof: The X constructor entryOf at `src/features/x/core/x-thread.ts:118-126` and comment fixture at `test/source-rules.test.ts:17-25` both set the key even when its value is undefined.
+- What you tried to save it: X input may omit the ID. Keep Writer optional at `src/features/source/core/thread-parse.ts:19` and the handle comparison at `src/features/source/core/thread-parse.ts:22-27`.
+- Must keep working, and how to check it: Typecheck and check ID and handle matching at `test/source-rules.test.ts:30-49`.
+- Step first: none
+- Goes before or with: independent of T23-5
+- Rough lines that go: 0, one question mark
+
+### R5-T23-113 Synchronous page reader return values
+- Class: A (synchronous Reddit oEmbed reader)
+- Verdict: delete now
+- Merged from: S38-9
+- What it is, and which older thing it serves: Two callback signatures still accept direct Concluded results. Commit 77519df1 made detailsOfOembed async.
+- Places: Remove `| Concluded` from callback returns in readOrTimeOut at `src/features/source/core/details.ts:134` and fetchedOf at `src/features/source/core/details.ts:151`. Keep Promise<Concluded>.
+- Proof: `src/features/fetch/core/page-source-reader.ts:22,29-36` uses async readers at `src/features/source/core/details.ts:99,112`. `src/features/reddit/core/oembed-details.ts:34,74` also returns a promise. The forwarding callback at `src/features/source/core/details.ts:158` preserves it.
+- What you tried to save it: The callback at `test/source-rules.test.ts:120-121` throws synchronously and returns never, which still typechecks.
+- Must keep working, and how to check it: Keep try/await/catch and the non-page outcome. Check source-rules and typecheck.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0, two union members
+
+## Changes kept
+### CHANGE R1-T29-2
+- From: S32-10, U2-24
+- Add places: At `web/src/reader/highlight-marks.ts:174-175` require both markPlugins positions as `quotes: QuoteLines | undefined, headPicture: string | null`. Drop the picture default. Remove null from optional rehypeDirection quotes at `web/src/reader/post-direction.ts:12` and quoteAt quotes at `web/src/reader/x-quote-lines.ts:23`. Keep undefined and missing offsets.
+- Correct: Requiring the third argument resolves optional-before-required ordering. The sole call at `web/src/reader/PostText.tsx:48` always passes four values. Keep the component default at `web/src/reader/PostText.tsx:27` and plugin guard at `web/src/reader/highlight-marks.ts:179`. X gets a Map even for an empty chain at `web/src/reader/ReaderContent.tsx:40-42` and `web/src/reader/x-quote-lines.ts:8-15`. Absent attribution yields undefined at `web/src/reader/PostTextComponents.tsx:169` and `web/src/reader/XQuote.tsx:31-33`.
+- Verdict changes to: delete now for the previously retained default. Other verdicts stand.
+
+### CHANGE T23-1
+- From: S33-2
+- Add places: At `web/src/reader/reader.css:526-528` remove flex-wrap, align-items and gap from .cm-head with the Reddit author branch. Keep flex display, muted color and toggle clearance at `web/src/reader/reader.css:525,529,531-533`.
+- Correct: 1a54df54 removed Reddit thread intake. After the Reddit cleanup at `migrations/0002_one_digest.sql:153`, the X byline sits outside the paragraph at `web/src/reader/KeptComment.tsx:95-110`. Only the Author label remains inside, even if its text wraps. Keep the label check at `smoke/reader-flows.ts:56`, T23-1 preflight and separate annotation preservation under T23-6.
+
+## Tidying only
+- R5-T23-101 Retry without a target: The null check at `web/src/reader/ReaderNote.tsx:50` narrows a nullable helper result. The proposal moves retry eligibility into caller props and handler binding.
+- R5-T23-102 Running comments without an announcement: Removing the narrowing at `web/src/reader/ReaderNote.tsx:103` needs a new correlated section type and changed prop plumbing because kept views allow null notes.
+- R5-T23-103 Missing start of a Highlight slice: The dense edges read at `web/src/reader/highlight-marks.ts:81` needs narrowing under `tsconfig.json:12` or a rewritten iteration.
+- R5-T23-104 Missing attribute on the selected Markdown body: The selector guarantees presence but dataset remains optional at `web/src/reader/highlight-draft.ts:46`. An explicit guard would replace the invalid-key refusal.
+- R5-T23-105 Folding against the outer comment: The mounted child exists, but querySelector remains nullable at `web/src/reader/comment-fold.ts:12,34`. Capturing and guarding the child replaces the two DOM defaults.
+- R5-T23-106 Holes in a comment page: Bounds hold but `web/src/reader/use-comment-pages.ts:22-24,61,70,82-90` needs checked reads under noUncheckedIndexedAccess and still handles null parents.
+- R5-T23-107 A horizontal scroller with no wrapper or label: The matching selector and renderers establish the pair, but parentElement and dataset still need narrowing at `web/src/reader/scroll-fades.ts:15-16,34`.
+- R5-T23-108 A failed X check with no reason: The database enforces the invariant at `src/core/schema/x-api-tables.ts:120`. Eliminating the nullable read at `web/src/settings/x-check-line.ts:52` requires new schema variants and row validation or narrowing.
+- R5-T23-109 Reading an unused job result after page capture: The shared read at `src/features/item/core/pasted-item.ts:105` serves ordinary and group pastes. Wrapping the step at `src/features/item/core/pasted-item.ts:136` substitutes a null reader and retains every SQL statement and the shared implementation.
+- R5-T23-111 Missing media type segment: Split has a head, but removing the default at `src/features/item/core/image-download.ts:62` needs another guard before checked at `src/features/item/core/image-download.ts:82`.
+- R5-T23-114 Fetch test doubles that silently ignore missing signals: Assertions replace RequestInit signal narrowing at `test/reset-wait.test.ts:89` and `test/opening-reads.test.ts:180-181`. This improves regression diagnostics only.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R1-T29-2, T23-1, R5-T23-101, R5-T23-102, R5-T23-103, R5-T23-104, R5-T23-105, R5-T23-106, R5-T23-107, R5-T23-108, R5-T23-109, R5-T23-110, R5-T23-111, R5-T23-112, R5-T23-113, R5-T23-114
+
+A: 3, B: 4, C: 7, wrong: 0, changes kept: 0, changes dropped: 0
+## Kept
+
+### R5-T23-115 Boolean sample for the removed read marker
+- Class: A (Mark as read or unread)
+- Verdict: delete now
+- Merged from: S48-5
+- What it is, and which older thing it serves: the sample builder for the former read boolean, 7a3cc556 (#1397, Dec 28). 0bc2eac0 (#1440, Dec 30) removed the route.
+- Places:
+  - `test/served-routes.test.ts:72-73` (sampleOf) remove the boolean case.
+- Proof: lines 54-84 and 225-237 synthesize required fields of selected writes only. Notes, highlights, pasted text and guarded deletion need no boolean (`src/core/contract/note-contract.ts:23`, `src/core/contract/highlight-contract.ts:44-48,69`, `src/core/contract/pasted-text-contract.ts:22-33`, `src/core/contract/guarded-delete-contract.ts:15-24`).
+- What you tried to save it: optional fields and read responses do not enter this recursion. The replacement opened route takes only params at `src/features/item/http/open-item-route.ts:26`. Keep the separate boolean check at `test/served-routes.test.ts:110`.
+- Must keep working, and how to check it: retain the replaced-library refusal loop and its assertions.
+- Step first: none
+- Goes before or with: independent of R2-T23-1
+- Rough lines that go: 2
+
+### R5-T23-117 Two unused defaults in the write checker
+- Class: B
+- Verdict: delete now
+- Merged from: S51-12
+- What it is, and which older thing it serves: an absent slot prefix and an omitted call path, 4f09c6d6 (#1391, Dec 28).
+- Places:
+  - `tools/checks/writes/source-writes.ts:625,1049` (argumentAt, asksFor) remove the empty string and empty array defaults respectively.
+- Proof: slotOf at 601-613 prefixes a numeric index. Splitting on a dot always returns a first element. Number accepts the split result directly at line 626. The sole asksFor call at line 1085 supplies through.
+- What you tried to save it: a missing member or argument remains possible at 628-632. mayAsk at 1062 relies on asksAny's own default at 1073. An explicit empty path still controls caching.
+- Must keep working, and how to check it: typecheck and check-writes tests for indirect calls.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R5-T23-125 Unread Tag facet attribute
+- Class: B
+- Verdict: delete now
+- Merged from: U4-8
+- What it is, and which older thing it serves: a Tag DOM attribute without a consumer, 5218ebc4 (#1140, Dec 24).
+- Places:
+  - `web/src/frame/FilterGroups.tsx:158` (TagSelect) remove data-facet.
+- Proof: repository searches for data-facet and dataset facet reads found only source selectors in `web/src/library/library-layouts.css:71-79`.
+- What you tried to save it: no generic presence selector, script or smoke locator consumes the others. Keep ChoiceGroup at `web/src/frame/FilterGroups.tsx:70-72,131`. Suppressing Topic alone adds a conditional to a live shared binding and is C. TagSelect supplies its label and selection directly at `web/src/frame/FilterGroups.tsx:159-162`.
+- Must keep working, and how to check it: inspect all three filters at the layout breakpoint and verify source wrapping, headings and selection.
+- Step first: none
+- Goes before or with: keep the source selector through the T31 layout changes
+- Rough lines that go: 0
+
+### R5-T23-126 Unread verification job ID
+- Class: B
+- Verdict: delete now
+- Merged from: U5-18
+- What it is, and which older thing it serves: an unused selected column in a test helper, 793c7533 (#335, Nov 14).
+- Places:
+  - `test/x-intake-rows.ts:68-69` (verifyJobStates) remove id from the Zod object and SELECT list. Keep the two filters.
+- Proof: `test/x-verify-job.test.ts:153,163` maps to state. `test/x-verify-stored-fixtures.ts:60-61` checks length and every state. No other callers.
+- What you tried to save it: tests advancing specific claims read IDs separately at `test/x-verify-job.test.ts:178,244`. No DISTINCT or grouping means repeat states retain their multiplicity.
+- Must keep working, and how to check it: x-verify-job retry, completion and stopped cases.
+- Step first: none
+- Goes before or with: independent of T30-12's itemRow edit
+- Rough lines that go: 0
+
+### R5-T23-127 Uncalled popup observer method
+- Class: B
+- Verdict: delete now
+- Merged from: U5-20
+- What it is, and which older thing it serves: an unused method of the fake ResizeObserver, c12384c7 (#1452, Dec 31).
+- Places:
+  - `test/popup-page.ts:11` (WATCHER) remove unobserve only.
+- Proof: the double at 34-38 returns this object. Repository search finds no unobserve calls. `web/src/reader/use-placed-popover.ts:34,46` observes and disconnects.
+- What you tried to save it: unmount invokes disconnect. The fake is not required to implement every browser method, as the inferred object is returned directly at `test/popup-page.ts:36-38`.
+- Must keep working, and how to check it: open and dismiss a Highlight note in highlight-note-box.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R5-T23-128 Unused identities in X thread fixtures
+- Class: A (removed tests that omitted post and quote IDs)
+- Verdict: delete now
+- Merged from: U5-37
+- What it is, and which older thing it serves: test posts and quotes supply defaults for callers that omitted IDs. 37c1f6b0 (#303, Nov 12) introduced the thread helpers. 28bc8046 (#1162, Dec 24) removed authored() calls and b538b343 (#1431, Dec 29) removed thread([]). 5218ebc4 added the quote ID default. 28bc8046 removed single-argument withQuote calls and b3a62fcb retained the default.
+- Places:
+  - `test/x-thread-fixtures.ts:1,32-39,44` remove POST_ID, the empty post default and the overwritten id. Require a post with a string id and require a string postId in authored.
+  - `test/x-thread-fixtures.ts:74-80` remove QUOTE_ID and require a string second argument of withQuote. Keep text and time defaults.
+- Proof: callers importing this fixture pass post IDs, including the internal call at `test/x-thread-fixtures.ts:45-71`. The one-argument thread calls at `test/x-verify.test.ts:38,88` use a different helper. Optional quotes pass a defined ID inside their branches at `test/x-check-fixtures.ts:145` and `test/x-posts.test.ts:47`.
+- What you tried to save it: keep reply at `test/x-thread-fixtures.ts:18-30`. Narrowing Partial<Reply> with Omit is C because it removes no runtime path. Nested replies supply positional parent IDs and the spread supplies text, author, timestamps and likes.
+- Must keep working, and how to check it: typecheck and X storage, verification and quote tests. Keep all current reply data unless changed separately by the AutoModerator entry.
+- Step first: none
+- Goes before or with: independent of T30-17 as changed in v4
+- Rough lines that go: 5
+
+### R5-T23-129 Reddit examples with Kept replies
+- Class: A (Reddit thread intake removed in 1a54df54)
+- Verdict: delete now
+- Merged from: U6-3
+- What it is, and which older thing it serves: design examples pair Reddit attribution with saved comment counts. 5218ebc4 (#1140, Dec 24) supplied the Reader example. The Library example still shows this combination in 71e9f1fc (#1441, Dec 30).
+- Places:
+  - `.impeccable/design.json:379` (Library row) use @someone in place of r/selfhosted. Keep the count.
+  - `.impeccable/design.json:387` (Reader head) use @someone as the origin and remove the separate u/someone element. Keep date and count.
+- Proof: 1a54df54 (#1438, Dec 30) stopped Reddit thread intake. `migrations/0002_one_digest.sql:153` deletes old Reddit comments. `src/core/contract/item-contract.ts:14` and `src/core/schema/thread-tables.ts:33` restrict threads to X. `web/src/store/kept-strip.ts:13-16,31-42` puts the X handle first and suppresses a duplicate author.
+- What you tried to save it: Reddit authors, communities and saved comment links are current, but pasting text creates no nodes (`src/features/item/core/pasted-text.ts:96`). The saved-comment label at `web/src/store/kept-strip.ts:8` is not a Kept reply count. Zero received comments yield no count at `src/core/contract/comment-view.ts:172-178,236-247`.
+- Must keep working, and how to check it: parse the JSON and compare both examples with X row and Reader facts. Leave runtime Reddit attribution alone.
+- Step first: none
+- Goes before or with: independent of T23-1
+- Rough lines that go: 0, two examples change
+
+## Changes kept
+
+## Tidying only
+- R5-T23-116 Missing raw text in a parsed template: `tools/checks/writes/source-writes.ts:117,124-128` and `tools/checks/writes/comparison-findings.ts:271` need typed strings. Joining or checking indexed parts replaces the guards required by `tsconfig.json:12`.
+- R5-T23-118 A listed Topic with zero Items: `src/features/catalog/core/topic-list.ts:11-13` excludes zero. Changing min(0) to min(1) at `src/core/contract/topic-list-contract.ts:4` tightens the live response contract without deleting a separate path.
+- R5-T23-119 Missing initials and missing spelling results: `src/features/item/core/search-near.ts:79,109,128` guards indexed reads. Requiring a batch result and rearranging flattening replace those checks. No independent repair mode disappears.
+- R5-T23-120 Empty AI instructions stored for agent corrections: `src/features/catalog/core/correction.ts:120` supplies empty steps consumed at `src/features/catalog/core/tidyings.ts:29-40` for the four required counts at `src/core/contract/tidying-contract.ts:27-30`. SQL NULL requires a new representation, CHECK and count branch for current agent writes.
+- R5-T23-121 Empty page with a continuation cursor: `src/core/contract/item-route-wire.ts:34-37` permits this malformed combination. Replacing the safe exit at `web/src/store/queries.ts:115` with an error changes input handling and still needs the guard.
+- R5-T23-123 Empty substitute for a Reddit path prefix: `src/core/contract/links.ts:135` needs a string for Set.has. The dense split guarantees the prefix at runtime, but an explicit presence check merely replaces the indexed-read default.
+- R5-T23-124 Full caches without a first key: The guards at `src/targets/node/database.ts:149-150` and `src/features/item/core/cover-excerpt.ts:125-126` narrow iterator values for delete. A loop rewrites the same eviction operation.
+
+## Wrong
+
+## Changes dropped
+
+## Covered
+R5-T23-115 R5-T23-116 R5-T23-117 R5-T23-118 R5-T23-119 R5-T23-120 R5-T23-121 R5-T23-122 (stays, excluded) R5-T23-123 R5-T23-124 R5-T23-125 R5-T23-126 R5-T23-127 R5-T23-128 R5-T23-129

@@ -1,0 +1,129 @@
+# Share Y33
+
+### Y33-1 "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: when an answer does not fit its schema, the web app shows a message with **Reload**. It serves only a tab of one build that talks to an Instance of another build.
+- Places: `web/src/base/calls.ts:7`, `web/src/base/calls.ts:171` (`parsedBody`); `web/src/base/version-message.ts` (whole file); `web/src/base/text.ts:327-330` (`OTHER_VERSION`). Second caller: see Y33-2.
+- Proof: server and web app take their schemas from the same `src/core/contract` modules, so an answer of the same build parses. An answer that is not JSON (a proxy or sign-in page) throws in `response.json()` at `calls.ts:167`, before the message. The commit that added it (5218ebc4) says: "a page that the Instance does not serve any more shows the message about versions". After the removal the mismatch is still refused: `throw body.error` at `calls.ts:172` stays and reaches the normal failure text of each screen. `reloadPage` stays, because `ModuleBoundary.tsx`, `HighlightList.tsx` and `ReaderBody.tsx` use it.
+- Needs a step first: none. In the minutes of an update an open tab shows a plain failure; the owner reloads open tabs after an update.
+
+### Y33-2 Refusal `no-route` of a deletion
+- Kind: removal
+- What / which older thing it serves: a 404 from the delete route means "this Instance has no such route", so an Instance older or newer than the tab.
+- Places: `web/src/store/library-deletions.ts:32-34` (calls `showOtherVersion`); `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16`, `:115`; `web/src/store/deletions.ts:65`, `:146`. Found through `calls.ts`, outside the share.
+- Proof: `src/features/item/http/guarded-delete-route.ts:50-60` declares no 404, and a deletion of a missing Item is no 404 there. Without the case, a 404 falls to `{ kind: "refused" }` in the `default` of `deleteItem`.
+- Keep: the guard at `deletions.ts:64` (no sign-in time or no Instance clock known yet). Only the reason it gives, `no-route`, goes; give it `refused`. Whether today's build can reach that guard at all was not established.
+- Needs a step first: none
+
+### Y33-3 Other Sources than X in the comments of the Reader
+- Kind: removal
+- What / which older thing it serves: the `source` prop that runs through the comment tree, and the author line "u/name" for comments that are not from X. Both served the Reddit threads that Threadsift stored until 1a54df54 (#1438).
+- Places: `web/src/reader/Comments.tsx:28`, `:31`, `:44`, `:47`, `:51`, `:55-59`, `:67`, `:69`, `:100`, `:113`, `:117`, `:161` (prop `source`); `web/src/reader/KeptComment.tsx:92`, `:95`, `:103-107` (`source === "x"`, `source !== "x"`, `handleOf`, `cm-author`); `web/src/reader/reader.css:534` (`.cm-author`).
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only caller of `threadNodesOf` is `src/features/x/core/x-thread.ts:152`, and only a `StoredThread` writes `thread_comments` (`src/features/item/core/thread-store.ts:103`). So `source` is always `"x"` here. Keep `.cm-head` with `AUTHOR_LABEL` for a reply by the post's author, and keep `handleOf` with its `u/` form, because `web/src/store/kept-strip.ts` uses it for the author of a Reddit Item.
+- Same chain, outside the share: the value `'reddit'` in the CHECK `thread_comments_source_check` (`src/core/schema/thread-tables.ts:63`).
+- Needs a step first: run the present migrations on every Instance before they become one baseline. `migrations/0002_one_digest.sql:153` deletes the stored Reddit comments.
+
+### Y33-4 `null` as the author of a comment
+- Kind: removal
+- What / which older thing it serves: a shown comment without an author, which was a deleted Reddit account.
+- Places: `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()` of kind `comment`).
+- Proof: `ReplyEntry.author` is a plain `string` (`src/features/source/core/thread-parse.ts:38-45`); 1a54df54 took the `null` out of `Writer` there. Only the row of kind `more` has a null author, and it has no author field in its node. Keep the nullable column and row type for `more`, and keep `null` in `FoldButton` (`web/src/reader/Comments.tsx:85`), which needs it for a stub.
+- Needs a step first: as Y33-3
+
+### Y33-5 Words "was removed" and "from a bot" in the text of a dropped comment
+- Kind: removal
+- What / which older thing it serves: `STUB_TEXTS.dropped` says "This comment was removed, empty, from a bot or only a short agreement." "Removed" and "from a bot" describe the Reddit bodies `[deleted]` and `[removed]` and the account AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12`; drawn by `web/src/reader/Comments.tsx:25` and written into Notes files by `src/features/item-note/core/item-note.ts:128`.
+- Proof: a comment is dropped only when `isPlainCodeDrop(body)` holds, which is an empty body or a short agreement (`src/features/source/core/comment-filter.ts:4`). 1a54df54 deleted `DELETED_BODY`, `REMOVED_BODY` and `BOT_ACCOUNTS` from that file and left this text. Keep "empty" and "only a short agreement".
+- Needs a step first: none
+
+### Y33-6 A "more" entry below another comment
+- Kind: removal
+- What / which older thing it serves: the mark "Further replies weren't saved" under one comment, which Reddit's nested "more" entries needed.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`) and the `parentId` and `depth` of kind `more` in `src/core/contract/comment-node.ts:25`. Drawn by `web/src/reader/Comments.tsx:34-35`.
+- Proof: `moreNode` always sets `parentId: null` and `depth: 0` (`src/features/source/core/thread-rows.ts:16-29`). 1a54df54 removed its parameters `parentId` and `depth`. Keep the kind `more` itself: X threads with replies left out end with one (`src/features/x/core/x-thread.ts:138-152`).
+- Needs a step first: as Y33-3
+
+### Y33-7 Second condition in `drawsCommentText`
+- Kind: removal
+- What / which older thing it serves: `comments.view.filter !== "absent" &&` repeats what the next condition already proves. No older version is known for it; it is a dead check.
+- Places: `web/src/reader/Comments.tsx:173`
+- Proof: `filter` is `absent` only when `received === 0` (`src/core/contract/comment-view.ts:176`, `:190`), and `received` counts the rows of kind `comment`. Then no node has kind `comment`, so `nodes.some(...)` is false by itself. `NO_COMMENTS` has no nodes either.
+- Needs a step first: none
+
+### Y33-8 Check that a migration runs after the build
+- Kind: removal
+- What / which older thing it serves: `earlyMigrations` refuses a script that migrates a live database before it builds. It protects the Worker that already runs, which is an older build on a newer schema.
+- Places: `tools/checks/automation.ts:12-18` (`RUNS_COMMANDS`), `:20` (`IS_CODE`), `:23-26` (`PLACED_BUILD`, `MIGRATION`), `:99-131` (`commandsOf`, `withoutRemarks`, `unitsOf`, `earlyMigrations`), `:226`; its cases in `test/check-automation.test.ts`; the words about a migration before the build in `docs/architecture/development-environment.md:33`.
+- Proof: its own message names the reason: "a failed build leaves the running Worker on a schema it does not know". Only an older build can be that Worker. The one real place it looks at is `tools/live-deploy.sh:53-54`. Today's Worker applies its own migrations before its first request, and the live deploy migrates first only "because its rollback must know the time of the last migration" (`docs/architecture/decisions-and-evidence.md:104`). So the step, the rollback to an older build and this check keep each other alive. The other two checks of the file (secrets in pull request runs, private files in the image) stay.
+- Needs a step first: remove `cf d1 migrations apply` and the rollback from `tools/live-deploy.sh` together with it. What he loses: a failed deploy no longer returns to the earlier Worker by itself. If he keeps that rollback, he keeps this check.
+
+### Y33-9 Named import cursors: `GET /api/imports/{name}`
+- Kind: unsure
+- What / which older thing it serves: a caller stores a cursor under a name of its choice with a batch (`import`) and reads it back here. The older bot and the Import page of the web app used it.
+- Places: `src/features/paste/http/import-route.ts` (whole file); `src/core/contract/import-contract.ts:5`, `:11-38`, `:64`, `:68-72`; `src/core/contract/batch-wire.ts:17`, `:21`, `:33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:284-288`; table `imports` (`src/core/schema/import-tables.ts:7`) and its entry in `src/features/backup/core/backup-tables.ts:151`.
+- Proof so far: no part of today's build uses it. The web app sends only `links` (`batchOf`, `src/core/contract/import-list.ts:33`). The bot uses only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which is another route with its own table `bookmark_window`. The older bot sent `body["import"]` (a6bbff8a, `bot/scripts/threadsift.sh:240`) until b18827cf, and the Import page is gone since 623d12bd. What is not proven: `import` is a documented field of the public `POST /api/v1/items/batch`, so an agent or script of the owner could use it. Nothing in the docs or guides describes it.
+- If it goes, `ImportNameSchema`'s refusal of the name `x-bookmarks-marker` (`import-contract.ts:17-19`) goes too, because it only parts the two routes. `bookmark_window` and its route stay.
+- Needs a step first: the owner checks that no script of his sends `import` or reads `/api/imports/<name>`.
+
+### Y33-10 DESIGN.md: inner ring of the danger button
+- Kind: removal
+- What / which older thing it serves: "The danger button shows its press with an inner ring, because its mark loses contrast on the press fill." It describes the class `.btn-danger`, which no longer exists.
+- Places: `DESIGN.md:187`
+- Proof: bb30299c added `.btn-danger:active { ... box-shadow: inset 0 0 0 1px var(--warn) }`, and 5218ebc4 removed the class. Today's `DANGER_BUTTON` (`web/src/kit/SwapButton.tsx:10`) is `.btn` with a border and text in `--warn`, and its press is the plain `.btn:active` fill (`design/system/components.css:23`). The only inner ring on a press belongs to `.btn-acc` (`components.css:26`).
+- Needs a step first: none
+
+### Y33-11 DESIGN.md: checked segment in forced colours
+- Kind: removal
+- What / which older thing it serves: "In forced colours a checked segment uses `Highlight` and `HighlightText` with `forced-color-adjust` off, because Chromium otherwise draws a backplate behind its text." It describes the segmented control of an earlier look.
+- Places: `DESIGN.md:188`
+- Proof: `HighlightText` appears nowhere else in the tree, and no control in `design/system` or `web/src` fills with those colours when checked. The two uses of `forced-color-adjust: none` are the dot of a row (`web/src/library/library.css:388`) and a Highlight mark (`web/src/reader/post-text.css:209`). A checked Style tile takes a double border in `Highlight` (`design/system/components.css:81`). 5218ebc4 is the last commit that changed a use of `HighlightText`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/repository-ref.ts:11` `withoutGitSuffix`: `parseLink` strips `.git` only from a link with exactly two path parts, so `github.com/o/r.git/issues` still needs it.
+- `src/features/ai/http/grok-bot-routes.ts:101`, `:114` "the saved address fails the address rule": every save passes the same rule, but `grok-bot-ready.ts:26` is a check that refuses a bad address before a request leaves, so it stays.
+- `src/features/ai/http/grok-bot-routes.ts` `unreadable`, and `github-token.ts` `unreadable`: a changed or lost `THREADSIFT_SECRET_KEY` causes it today.
+- `src/features/ai/http/grok-bot-routes.ts` two tests (`/test`, `/task-test`): the settings page uses the first and Bot setup the second.
+- `src/core/contract/digest-fields.ts`: the web app reads all four fields, `digestTopicColor` in `ItemRow.tsx:49`, `WallPeek.tsx:23` and `Reader.tsx:111`.
+- `src/features/backup/core/restore-cell-schemas.ts`: every list is used by `backup-tables.ts` and only refuses bad cells; none accepts an earlier form.
+- `src/features/paste/core/waiting-sweep.ts:46` `unknown-token`: an agent token can be removed while its Waiting link is tried.
+- `src/features/paste/core/waiting-sweep.ts:23` `existing: "keep"`: the other value, `refresh`, is what one saved link uses (`paste.ts:43`).
+- `web/src/base/filters.ts:108` unknown `view` falls back to the library: this is how any mistyped address is read, and no old name is recognised.
+- `web/src/base/calls.ts:192` `absentStatus`: the one caller left passes 404. It is a tidy-up, not support for anything older.
+- `web/src/base/calls.ts:109` `askEarly`, `:52` `database`: current behaviour (reads during the session check; a Restore that replaced the library).
+- `web/src/reader/PostText.tsx:25-29` defaults: a comment passes none of these props.
+- `test/refresh-fixtures.ts`: pasting a saved link again opens a fetch today (`pasted-item.ts:96`).
+- `test/import-list.test.ts` Reddit `saved_posts.csv` and the Netscape bookmarks file: current formats of outside services.
+- `design/system/styles/stroke-6.svg`: used by `marker.css:176`.
+- `DESIGN.md` front matter: matches the Marker style, which is the default look.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/item/core/pasted-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/waiting-sweep.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-token.ts: read
+- ~/.cache/threadsift-compat/src/test/digest-prompt.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-daily-check.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-fields.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/grok-bot-routes.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/automation.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-6.svg: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cell-schemas.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/setting-ids.ts: read
+- ~/.cache/threadsift-compat/src/test/refresh-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/x-cover-excerpt.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-after-digest.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/calls.ts: read
+- ~/.cache/threadsift-compat/src/DESIGN.md: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/import-route.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/PostText.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-check-wire.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/repository-ref.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Comments.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderMine.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ChoiceList.tsx: read
+- ~/.cache/threadsift-compat/src/test/import-list.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/messages.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-context.tsx: read
+- ~/.cache/threadsift-compat/src/test/database-calls.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/filters.ts: read

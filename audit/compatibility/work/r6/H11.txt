@@ -1,0 +1,144 @@
+# H11
+
+### H11-1 Migration chain after the first consolidation
+- Kind: removal
+- Replace the nine migrations with one baseline. Retire the intermediate schemas, data conversions, migration-specific fixtures and tests, and regenerate the journal and snapshots.
+- Places: `migrations/0000_library.sql:1` through `migrations/0008_highlight_note.sql:1`, especially `migrations/0002_one_digest.sql:1`, `migrations/meta/_journal.json:1`, `migrations/meta/0008_snapshot.json:1`, `test/migration-fixtures.ts:22`, `test/daily-copy-races.test.ts:232`, `test/one-digest-migration.test.ts:15`, `test/change-scope-migration.test.ts:8`, `test/tidy-migration.test.ts:14`, `test/highlight-note-migration.test.ts:14`, `docs/architecture/database-and-search.md:34`, `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: c1269568 already consolidated the preceding chain. Empty installs need the final schema, seeds, triggers and guards, with no old rows to transform. Retain the runner, D1 coverage (`test/d1-migrations.test.ts:11`), final invariants and race tests. Replace references to specific migration numbers and preserve the warning about modifying applied migrations.
+- Needs a step first: Owner approval per `roadmap.md:7`. Stop intake, settle jobs, Daily copies and Exports, finish or safely abandon Restores including failed holds, then stop writers on every Instance. Back up databases and files together. Rehearse conversion on copies, preserve IDs, counters and relationships, compare contents and final schema before switching ledgers. Verify a fresh Export restores with files before retiring old copies. Switch clients together and reopen tabs.
+
+### H11-2 Fractional reading progress
+- Kind: removal
+- Drop `reading_progress`, its two range checks, dedicated type and bounds, backup field, revision tracking, checker entries and fixture rules.
+- Places: `src/core/schema/item-tables.ts:19,30,54,65`, `migrations/0000_library.sql:48,55`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`.
+- Proof: `migrations/0002_one_digest.sql:210-220` folds a non-null fraction into the opened flag and clears it. The old reading and resurfacing model (8c2f1d99, 740da0e2, d5784da4) has no current producer or consumer for the fraction. Copying it through Restore does not resume a reading position.
+- Needs a step first: During H11-1 preserve opened for any remaining non-null progress. Avoid dropping a populated parent with cascading children (`docs/architecture/database-and-search.md:38`).
+
+### H11-3 Reddit as a stored comment source
+- Kind: removal
+- Remove the Reddit alternative from the comment source CHECK and align Restore rejection coverage.
+- Places: `src/core/schema/thread-tables.ts:41,63`, `src/core/contract/item-contract.ts:14` THREAD_SOURCES, `src/features/backup/core/restore-cells.ts:45`, `test/restore-row-rules.test.ts:40`.
+- Proof: The parent thread check at `src/core/schema/thread-tables.ts:33` and current source list allow X only. `migrations/0002_one_digest.sql:153,170,173` retires Reddit thread data. Reddit links still work without stored Reddit comment trees.
+- Needs a step first: Check existing databases for those rows and complete the old conversion with a retained backup before tightening the constraint.
+
+### H11-4 Digest comment evidence default
+- Kind: removal
+- Remove SQL and Drizzle defaults of `[]` for `digests.from_comments`. Supply the array explicitly in bare fixture inserts.
+- Places: `migrations/0002_one_digest.sql:206`, `src/core/schema/digest-tables.ts:36-38`, `test/made-picture.test.ts:151`, `test/digest-placed.test.ts:28`, `test/topic-fixtures.ts:18`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/x-posts.test.ts:350`.
+- Proof: The added non-null column needed a value for existing rows. Publication supplies it (`src/features/digest/core/digest-publish.ts:77-82,108`, `src/features/digest/core/fitted-digest.ts:91`, `src/features/digest/core/digest-writes.ts:29`). Restore requires the column (`src/features/backup/core/backup-tables.ts:90`). Empty evidence remains valid.
+- Needs a step first: Apply the backfill to pre-column data in H11-1 and stop old writers.
+
+### H11-5 Stored Digest option on general Item selection
+- Kind: removal
+- Remove the selectable Digest rule from `selectItems` and use the current rule there.
+- Places: `src/features/item/core/item-selection.ts:55-70,75`, `src/features/item/core/detail-reads.ts:16`, `src/features/item/core/search-rank.ts:60`.
+- Proof: All calls omit the option. The stored read needed for Notes since 654bde46 has its own join at `src/features/item-note/core/plan-source.ts:50`.
+- Needs a step first: none
+
+### H11-6 Unused thread visibility options
+- Kind: removal
+- Remove the stored-rule option on `commentReadable` and the unused rule defaults on `keptByDigest` and `publishedGeneration`.
+- Places: `src/features/item/core/thread-store.ts:21-36`, `src/features/item/core/thread-generation.ts:10,23,32`.
+- Proof: `src/features/item/core/thread-read.ts:37,51`, `src/features/item/core/search-comments.ts:23` and `src/features/item/core/shown-text.ts:56` use current visibility. Both lower helpers always receive their rule, including the direct stored call at `src/features/item/core/thread-read.ts:127`. Preserve the item ID choice and lower-level stored reads.
+- Needs a step first: none
+
+### H11-7 Separate no-thread Note path
+- Kind: removal
+- Remove the `hasThread` projection and empty-list branch in Note planning.
+- Places: `src/features/item/core/thread-read.ts:116,148`, `src/features/item-note/core/plan-source.ts:55,74,85,108`.
+- Proof: The same stored generation selects the batched comments. Equality with a null generation matches no rows, absent map entries become empty arrays, and `src/core/contract/comment-view.ts:207-224` yields no kept nodes for that input. Preserve publication state used for omitted replies.
+- Needs a step first: none
+
+### H11-8 Unread Note comment metadata
+- Kind: removal
+- Stop selecting comment `byAuthor` and `postedAt` solely to build Note nodes. Narrow the Note projection through the shared tree builder.
+- Places: `src/features/item/core/thread-read.ts:139,141,155`, `src/features/item-note/core/plan-source.ts:108`, `src/features/item-note/core/item-files.ts:90`.
+- Proof: The renderer at `src/features/item-note/core/item-note.ts:117-136` uses depth, kind, reason, author and body. Neither copied value affects the Note. Preserve the Item date and Reader comment metadata.
+- Needs a step first: none
+
+### H11-9 Worker wrapper identity after resealing
+- Kind: unsure
+- The Worker caches Drizzle wrappers by binding to preserve identity across requests.
+- Places: `src/targets/worker/ports.ts:39-51,61` DATABASES and databaseOf.
+- Proof: 5edeb461 gave the one-time reseal a stable key. d912940c removed that consumer. The live migration guard sees raw D1 before wrapping (`src/targets/worker/handlers.ts:32-34`, `src/targets/worker/migrate.ts:32,60`). I found no remaining identity guard on the wrapper, but reuse still avoids construction and I could not establish whether that matters on Worker.
+- Needs a step first: Verify secret conversion on each Instance and check repeated adapter construction on Worker. Keep the raw migration cache.
+
+### H11-10 Three unversioned bot routes
+- Kind: removal
+- Move the script to the versioned Items, batch and Topics routes and remove BOT_ADDRESSES, its rewrite and the documented exception.
+- Places: `src/http/app.ts:15-22,27`, `bot/scripts/threadsift.sh:31-34,37`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: The script still targets /api/items, /api/items/batch and /api/topics. The aliases dispatch to the existing v1 handlers. The separate bot install report is live.
+- Needs a step first: Release and pin the updated script, pause routines, install and verify it on all Bot computers before dropping aliases. Otherwise saves and Topics calls fail.
+
+### H11-11 Bot task translation and retired examples
+- Kind: removal
+- Send `tidy` directly and drop `kindForBot`. Replace `proposals` in the skill, remove `topic_overview`, `topic_proposals`, `disagreement_proposals` and the example Digest's `summary`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `bot/skills/threadsift/SKILL.md:61,121`, `test/bot-task-route.test.ts:132`.
+- Proof: Only the translation maintains the proposals spelling for Tidy. The remaining retired kinds have no producers and `src/core/contract/digest-schema.ts:27` has no summary. Use an arbitrary unsupported kind for the route rejection test. See `roadmap.md:27`.
+- Needs a step first: Drain or cancel outstanding tasks and webhook retries. Install and save the matching skill and routines with H11-10 before resuming.
+
+### H11-12 Setup recovery across bot releases
+- Kind: removal, my choice
+- Remove setup instructions for borrowing a different installed release's setup guide and interpreting its update and staging results.
+- Places: `bot/skills/threadsift-setup/SKILL.md:14,17,19-26`.
+- Proof: A matching installation fetches only the missing skill. The extra procedure requires a mismatched template and shared installation. Losing it means new Bots cannot bootstrap through that mismatch automatically. Keep refusal to overwrite shared files, same-release repair and normal updates.
+- Needs a step first: Align templates, staged skills, installed scripts and Instance pins across all shared Bot computers.
+
+### H11-13 Old Bot tag in token fixture
+- Kind: removal
+- Replace the fixed bot-v14 VERSION in the report authorization test with the current tag.
+- Places: `test/bot-script-links.test.ts:156`, `bot/scripts/threadsift.sh:478`.
+- Proof: A valid installation is required to attempt the report. The token determines refusal independently of the release age. Keep the refusal assertion.
+- Needs a step first: none
+
+### H11-14 Pre-consolidation Export recovery instructions
+- Kind: removal
+- Retire the pinned intermediate container and Worker recovery directions and claims that updating through the old migrations converts a restored library.
+- Places: `docs/guides/self-hosting.md:167`, `docs/architecture/export-backup-and-restore.md:36`, `web/src/settings/restore-text.ts:106,133`.
+- Proof: The sha-0bc2eac bridge serves earlier archives only. H11-1 ends that upgrade path. Keep mismatch refusal at `src/features/backup/core/restore-check.ts:51-59` and `src/features/backup/core/restore-check-unit.ts:36,116`.
+- Needs a step first: Inventory retained Exports and Daily copies. Recover needed ones in isolated matching builds and convert with the owner’s one-time procedure, then verify replacement archives before losing access to the old builds.
+
+### H11-15 Optional backward migration rehearsal
+- Kind: removal, my choice
+- Drop the dry-run tool's optional rollback SQL and comparison with the previous layout.
+- Places: `tools/checks/migration-dry-run.ts:19,75-77,88,104`, `tools/checks/migration-compare.ts:177,189`, `docs/architecture/ci-releases-and-rollback.md:73-75`.
+- Proof: c1269568 retired the prior concrete rollback scripts. The generic hook still lets an operator prove a future down migration against a copy. Removing it loses that rehearsal. Keep forward checks, seed input for testing pending migrations, backups and ordinary deployment.
+- Needs a step first: Finish any one-time rollback rehearsal for the owner’s conversion.
+
+### H11-16 Second missing-source refusal
+- Kind: removal
+- Remove the unreachable second missing-input error from the migration dry run.
+- Places: `tools/checks/migration-dry-run.ts:36,60,82,93` seeded, present, dryRun.
+- Proof: The first guard requires exactly one file or seed. For a supplied path present returns a string or throws, and seeded returns a string or throws. Preserve the first guard and nonexistent-file errors.
+- Needs a step first: none
+
+### H11-17 Guidance to tolerate earlier clients
+- Kind: removal, my choice
+- Remove the recommendation to ignore unknown wire fields specifically for first-party version overlap.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294`.
+- Proof: Updating all first-party parts together removes the cross-version rationale. This gives up guidance for independent future rollouts. Preserve handling of variable external payloads and hostile input.
+- Needs a step first: none
+
+### H11-18 Export start before nonpositive row IDs
+- Kind: unsure
+- Check whether the special unrestricted first slice for zero and negative row IDs still serves any current table.
+- Places: `src/features/backup/core/export-slice.ts:49-52,78,101,111,213`, `src/features/backup/core/export-pages.ts:127,216`.
+- Proof: 7091034e preserves rows at or below zero. Current generated IDs normally start positive and integer primary keys are constrained on Restore (`src/features/backup/core/restore-cells.ts:39`, `src/features/backup/core/backup-tables.ts:27`). I could not exclude every implicit SQLite row ID case. Keep the null initial cursor for paging and prefetch until proven equivalent.
+- Needs a step first: Check minimum row IDs on every exported table in each real database and prove the bound for implicit IDs before narrowing the first slice.
+
+## Looked old but stays
+
+- `src/features/digest/core/digest-kind.ts:90` — caller-supplied Digests can still lack a comments-read count. Empty evidence does not establish a count.
+- `src/core/digest-state/digest-stored.ts:47,64` — a crafted Restore can supply inconsistent generations. Keep defensive comparisons.
+- `src/features/item/core/captured-page.ts:43` — a current URL such as `https://m.youtube.com/watch?t=1&??v=a` can normalize differently on the second pass after query filtering (`src/core/contract/share-addresses.ts:43-72`, `src/core/kernel/link-naming.ts:48,72,93`, `src/features/paste/core/page-save.ts:68`).
+- `src/core/contract/highlight-anchor.ts:52` — rejecting empty exact text prevents a nonadvancing search on bad data.
+- `src/features/backup/core/export-format.ts:36` — the format and migration checks refuse incompatible archives. Current interrupted runs still need retry checks.
+- `web/src/data/entered-library.ts:11` — same-build tabs can race a library replacement or credential reset.
+- `src/features/x/core/x-api-steps.ts:62` and `src/features/github/core/github-rate-limit.ts:47` — current external services still impose retry times.
+- `tools/extension-chrome-upload.ts:124` — a prior pending store review can exist during normal delivery.
+
+## Covered
+
+Read all 109 full H11 commit messages from 0f1f93cc through 8430304d and checked surviving forms at d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Traced migration consolidation, database guards, Export, Restore and Daily copy, authentication and resealing, Item reading, capture, highlights, thread visibility, Digest publication, Notes, search, jobs, provider and bot protocols, web storage, UI, Extension, release tools, tests, rules and docs. Checked later deletions including d912940c for the old read state, reseal and password bridges, obsolete bot hints, earlier archive layouts, upgrade rehearsal, obsolete tab and Note settings and retired work counters. Changelog history excluded from removals.
+
+Recovered the truncated message batch by reading the saved output in slices. Reran an unsupported log invocation and narrowed broad searches. Static review only. No live data, installed client or runtime checks. H11-9 and H11-18 remain unresolved.

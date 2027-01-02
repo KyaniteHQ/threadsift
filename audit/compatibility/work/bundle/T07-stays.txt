@@ -1,0 +1,4 @@
+### R7-T07-2 Counts requested with a quoted post
+- Class: C. Verdict: stays, tidying only. Merged from: Y32-10 (its `public_metrics` half).
+- No code reads the counts of a looked-up quote (`src/features/x/core/x-api-map.ts:126-139`), but the root and both searches need the field (`:182-183`, `:208`, `:251`). Leaving it out for quotes removes nothing from the code and needs one more field list in `src/features/x/core/x-api-plan.ts:6-28,102-110`.
+

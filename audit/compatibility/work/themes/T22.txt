@@ -1,0 +1,224 @@
+# Theme 22 web page of another version, delete refusals, history entry
+
+### S10-1 The page's "different version" message and the delete answer `no-route`
+- Kind: removal
+- What / which older thing it serves: a browser tab whose build differs from the build of the Instance: an old tab after an update, or a new page that meets an older Instance without the route `POST /api/items/{id}/delete` or without the header `threadsift-now`.
+- Places:
+  - `web/src/base/version-message.ts:1-9` (`showOtherVersion`, whole file)
+  - `web/src/base/text.ts:327-330` (`OTHER_VERSION`, "This page is from a different version of Threadsift.")
+  - `web/src/base/calls.ts:7` (import) and `:171` (the call in `parsedBody`)
+  - `web/src/store/delete-api.ts:51-52` (`case 404: return { kind: "no-route" }`)
+  - `web/src/store/deletion.ts:16` (`"no-route"` in `Refusal`), `:115` (its case), `:73` (`?? this.calls.now()`, see below)
+  - `web/src/store/deletions.ts:64-68` (`press` refuses with `no-route`) and `:146` (silences the "couldn't delete" message for it)
+  - `web/src/store/library-deletions.ts:5` (import) and `:32-34` (its case)
+  - No test names it now. No doc names it.
+- Proof:
+  - Today's route answers 200 `gone` for an Item that is not there (`src/features/item/http/guarded-delete-route.ts:81-83`), 400 for a malformed id and 401, 403, 409 or 412 otherwise. It never answers 404. Only an Instance that lacks the route does.
+  - Every gated API answer carries `threadsift-now` (`src/http/access.ts:170-173`, `src/http/response-headers.ts:30-32`), and `asked` in `web/src/base/calls.ts:137` hears it from every answer, so `instanceNow()` is null only before the first answer, when no Item is on the screen.
+  - `parsedBody` shows the message when an answer does not match the schema. Server and page import the same schemas from `src/core/contract`, so with one build this means a bug, not a version.
+  - Brought in by 5218ebc4 (2026-12-24, #1140). Its tests modelled the case as `if (this.oldRelease) return { kind: "no-route" }` and expected "This page and Threadsift have different versions."; 28bc8046 (2026-12-24, #1162) deleted those tests. The rule in `AGENTS.md:46` ("nothing serves ... an older tab") ends the need.
+  - Searches: `no-route`, `showOtherVersion`, `OTHER_VERSION`, `different version`, `instanceNow`, `threadsift-now`, over `src web smoke test test-worker tools docs design *.md`.
+- Must keep working:
+  - `parsedBody` still throws on a body that does not match (the check that refuses stays; the caller then shows its ordinary failure).
+  - A 404 to a delete falls into the `default` branch of `deleteItem` and becomes `refused`, so the page keeps the Item and says that it could not delete it.
+  - `press` still returns false when `signIn` is null (the type of a session that is not signed in) and may keep the null check of the clock; only the version message goes.
+  - The clock itself, the header and the 409 codes stay: they serve a device whose clock is wrong and a late or repeated request of the same build.
+  - `reloadPage` in `web/src/base/module-unavailable.ts` stays: `HighlightList.tsx`, `ReaderBody.tsx` and `ModuleBoundary.tsx` use it.
+- Needs a step first: none. After each update the owner reloads his open tabs; an old tab then shows an ordinary error instead of this hint.
+- Confidence: high for `no-route`; high that `parsedBody` shows the message only for a mismatch of builds (or for a bug, or for a proxy that answers foreign JSON with 200, where the text would be wrong anyway).
+
+
+### S22-1 Message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: the web app recognises that its tab comes from another build than the Instance and offers Reload. It serves only a tab left open across an update or a rollback.
+- Places:
+  - `web/src/base/version-message.ts:1-9` (`showOtherVersion`, the whole file)
+  - `web/src/base/text.ts:327-330` (`OTHER_VERSION`)
+  - `web/src/base/calls.ts:7` (import), `web/src/base/calls.ts:171` (call in `parsedBody`)
+  - `web/src/store/library-deletions.ts:5`, `:32-34` (case `no-route`, see S22-2)
+  - No test, doc, smoke flow or design file names it.
+- Proof: `parsedBody` calls it when a JSON answer fails its contract schema. The page and the server take that schema from the same `src/core/contract` module, so in one build a mismatch needs a bug. The second caller is the `no-route` refusal, which one build cannot produce (S22-2). Searches over the whole tree: `showOtherVersion`, `OTHER_VERSION`, `different version`, `version-message`, `"version"`. Brought in by 5218ebc4 (2026-12-24, #1140), whose body says "A shelf request from a page that the Instance does not serve any more shows the message about versions". The need ended with the rule in `AGENTS.md:46` (nothing serves an older tab).
+- Must keep working: `parsedBody` still refuses the answer and throws `body.error` (`calls.ts:167-172`), so each caller shows its own failure text. `reloadPage` in `module-unavailable.ts` stays: `ModuleBoundary.tsx`, `HighlightList.tsx` and `ReaderBody.tsx` use it when a chunk does not load, also after a network failure.
+- Needs a step first: none in stored data. After an update, reload every open tab.
+- Confidence: high
+
+
+### S22-2 Delete refusal `no-route`, and the null clock and null sign-in that lead to it
+- Kind: removal
+- What / which older thing it serves: a tab whose Instance is another build: one without `POST /api/items/{id}/delete`, without the header `threadsift-now`, or without `signIn` in the session answer.
+- Places:
+  - `web/src/store/delete-api.ts:51-52` (`case 404: no-route`)
+  - `web/src/store/deletion.ts:16` (`Refusal` member), `:115` (case), `:73` (`?? this.calls.now()`)
+  - `web/src/store/deletions.ts:64-68` (`signIn === null || instanceNow() === null` answers `refused("no-route")`), `:146` (silences the failure message for `no-route` only)
+  - `web/src/store/library-deletions.ts:32-34`
+- Proof:
+  - The route answers 200 with `gone` for an Item that is not there, and otherwise 401, 409 or 412 (`src/features/item/http/guarded-delete-route.ts:54-101`). A demo answers 403 (`src/http/access.ts:149-152`). No path of today's route answers 404.
+  - Every gated answer carries `threadsift-now` (`src/http/access.ts:173`, `response-headers.ts:30-32`; `test/route-auth.test.ts:68` checks it). `web/src/base/instance-clock.ts:4` never goes back to null. The page has read the session and the Item before anyone can press Delete, so the clock is set.
+  - `signIn` is a required string of the `signed-in` state (`src/core/contract/access-wire.ts:29`). It is null only for the demo's visitor (`web/src/data/database-context.ts:58`), who is no owner.
+  - `deletion.ts:73` is a second fallback behind the same guard: a `Deletion` starts only when `instanceNow()` is not null, so `?? now()` never runs.
+  - Brought in by 5218ebc4 (2026-12-24, #1140).
+- Must keep working: a 404 falls to `default` in `delete-api.ts:57-60` and becomes `refused`, which keeps the Item and says that the delete failed. The types still allow null for `signIn` (visitor) and for the clock (before the first answer), so `press` keeps a plain `return false`, or the types get narrower. The refusals `signed-out`, `signed-in-again`, `library-changed` and `refused` stay.
+- Needs a step first: none. Reload open tabs after an update.
+- Confidence: high for the 404, the `no-route` name and `deletion.ts:73`; medium for the null guard in `press`, which can stay as a type guard. A look at whether a demo visitor can reach the Delete control would settle that guard.
+
+
+### S22-3 Field-by-field repair of the browser's history entry
+- Kind: removal
+- What / which older thing it serves: a history entry `{ back, at }` in which one field is missing or has another form, as another build could have written it.
+- Places: `web/src/base/routing.ts:40` (the inner `.catch(null)` of `back` and the inner `.catch(null)` of `at`)
+- Proof: the only writers of `history.state` in `web/src` are `routing.ts:49-50`, and both always write both fields in the valid form. The searches `history.state`, `pushState` and `replaceState` found otherwise only mocks in `test/library-list.test.ts:71` and `test/pasting-tab.ts:79`. A new tab or a typed address has the state `null`, which the OUTER `.catch({ back: null, at: null })` on line 41 handles. The entry form before 5218ebc4 (2026-12-24, #1140) was `{ from }`; the outer catch would cover it too once the inner ones are gone.
+- Must keep working: the outer `.catch` on line 41, because `history.state` is null for every fresh entry, and `.nullable()`, because `back` is null outside an Item.
+- Needs a step first: none. A tab kept open across the update loses at most its way back and opens the Library.
+- Confidence: medium. Browsers keep what `replaceState` stored, and no other script of the app writes there. An extension of the browser that writes `history.state` would be the only other source, and the outer catch handles it.
+
+
+### S22-4 Check of the stored back address (`returnAddress`)
+- Kind: unsure
+- What / which older thing it serves: a `back` address in a history entry that this build would not write, such as the address of a page that has been removed.
+- Places: `web/src/base/address.ts:153-157` (`returnAddress`), `web/src/base/route-state.ts:1` and `:98` (its only caller), `test/address.test.ts:6`, `:26-51`, `test/route-state.test.ts:27-28` (entries that name `/items/2` and `//evil.example`)
+- Proof: `back` comes only from `backFrom` (`route-state.ts:121-123`), which returns `settled(address)` of a page that is no Item, or an earlier `back`. `returnAddress` accepts exactly those, so it never refuses what this build wrote. `history.state` can be written only by scripts of the same origin. Brought in by 5218ebc4 (2026-12-24, #1140).
+- Must keep working: the way back from an Item to its list, also after a reload.
+- Needs a step first: none
+- Confidence: low. It can also be read as a check that refuses invalid input, which the brief keeps. What would settle it: whether the owner wants `history.state` treated as untrusted.
+
+
+### S23-1 The "no-route" answer to a delete, kept for an Instance of an older build
+- Kind: removal
+- What / which older thing it serves: `POST /api/items/{id}/delete` answering 404 because the Instance runs a build without that route (a rollback, or a newer tab beside an older server). The tab then hides its own failure message and shows "This page is from a different version of Threadsift."
+- Places: `web/src/store/delete-api.ts:51-52` (`case 404`); `web/src/store/deletion.ts:16` (`Refusal`), `:115`; `web/src/store/deletions.ts:65` (`refused("no-route")`, see S23-2), `:146` (the silence of the failure message); `web/src/store/library-deletions.ts:5` (import), `:32-34` (`showOtherVersion()`). No test, tool or doc names it now.
+- Proof: today's route has no 404. `src/features/item/http/guarded-delete-route.ts:54-65` declares 200, 401, 403, 409 and 412, and an Item that is not there answers 200 with `outcome: "gone"` (`:81-83`, `src/core/compose/guarded-delete.ts:49,64`). The only 404 for an `/api/` path is the unrouted one (`src/http/app.ts:48`), so the route itself must be missing. The page always sends a numeric id. `grep -rn "no-route"` finds only the places above. Came with 5218ebc4 (2026-12-24, #1140); its test stand-in was a field named `oldRelease` (`git show 5218ebc4:test/deleting-instance.ts`, lines 13 and 54), and that test went in 28bc8046 (#1162). AGENTS.md:46 ends the need.
+- Must keep working: a refusal that is no 5xx still ends in "Couldn't delete" with a Delete button. Without the case, a 404 falls to `default` (`delete-api.ts:57-60`) and becomes `refused`, which does exactly that.
+- Needs a step first: none. Reload open tabs after an update.
+- Confidence: high
+
+
+### S23-2 Delete works around an Instance that sends no `threadsift-now` header
+- Kind: removal
+- What / which older thing it serves: an Instance of a build from before the header. `press` refuses with the version message when no Instance time was heard, and `Deletion` falls back to the browser's clock.
+- Places: `web/src/store/deletions.ts:64` (second half of the condition) and `:65`; `web/src/store/deletion.ts:32` (`number | null`), `:73` (`?? this.calls.now()`); `web/src/base/instance-clock.ts:4` and `:12-14` (the null state).
+- Proof: every gated API answer carries the header (`applyClock` at `src/http/access.ts:173`, `src/http/response-headers.ts:30-32`), and `web/src/base/calls.ts` `asked` hears it on every answer. Library screens mount only after the `/api/session` answer, so the time is known before a Delete button exists, and `ahead` is never set back to null. Even with an old Instance, the fallback in `deletion.ts:73` cannot run, because `deletions.ts:64` already refused. The header, the check and the fallback all came with 5218ebc4 (#1140). The other half, `signIn === null`, holds only for a demo visitor (`web/src/data/database-context.ts:58`), whose Reader draws no Delete (`web/src/reader/ReaderMore.tsx:65`); it is a type guard and can just return false.
+- Must keep working: `notAfter` counted from the Instance's clock, not the browser's. The variable needs some start value before the first answer, so either throw when it is unset or keep one plain `return false`; drop the message and the clock fallback.
+- Needs a step first: none
+- Confidence: high for the fallback at `deletion.ts:73`; medium for the null check, because a reverse proxy that strips unknown headers would also reach it. No doc names such a proxy as supported.
+
+
+### S23-3 The message "This page is from a different version of Threadsift."
+- Kind: removal
+- What / which older thing it serves: a browser tab that an older or newer build served, talking to today's Instance. Any answer that does not match the page's schema shows the message with a Reload button.
+- Places: `web/src/base/version-message.ts` (whole file); `web/src/base/calls.ts:7` (import), `:171` (call in `parsedBody`); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/store/library-deletions.ts:5,33` (S23-1). `reloadPage` in `web/src/base/module-unavailable.ts:3` stays, because the message for a code chunk that did not load uses it. No test, smoke flow or doc names the message.
+- Proof: page and Instance build their schemas from the same `src/core/contract` files, so within one build an answer of the Instance parses. An answer that is no JSON (a proxy's page) throws in `response.json()` before the message. `grep -rnE "showOtherVersion|OTHER_VERSION|different version"` gives only the places above. Came with 5218ebc4 (#1140), whose message says "A shelf request from a page that the Instance does not serve any more shows the message about versions"; the text was reworded in 203daa81 (#1200). AGENTS.md:46: "nothing serves [...] an older tab".
+- Must keep working: `parsedBody` still throws the parse error, so each screen shows its own failure text and nothing wrong is drawn. What is lost: a tab left open across an update shows a general failure without the hint to reload.
+- Needs a step first: none in the data. After each update the owner reloads his open tabs.
+- Confidence: high that it serves only another build. It also helps with every later update, so the owner may want to treat it as "my choice".
+
+
+### S23-6 The `outcome` of a guarded delete, which the web app does not read
+- Kind: unsure
+- What / which older thing it serves: no older build that I could find. `{ "outcome": "deleted" | "gone" }` is sent on each 200, and the one client throws it away.
+- Places: `src/core/contract/guarded-delete-contract.ts:28`; `src/features/item/http/guarded-delete-route.ts:15,56-59,83`; `src/core/compose/guarded-delete.ts:27,49,64`; `web/src/store/delete-api.ts:9,46`; tests `test/guarded-delete-fixtures.ts:19,52-54`, `test/guarded-delete.test.ts:21,23,62`, `test/guarded-delete-session.test.ts:52`.
+- Proof: `deleteItem` parses the body and returns `gone` for both values. The route is for the owner's session only, so no agent token can call it. No commit shows a client that read the value (`git log -S'outcome === "gone"'` is empty).
+- Must keep working: a repeated delete still answers 200, and the tests still tell a delete from a repeat (they could look in the database).
+- Needs a step first: none
+- Confidence: low that it is compatibility burden; it looks like plain API description. The owner decides.
+
+
+### A5-8 "This page is from a different version of Threadsift."
+- Kind: removal, my choice
+- What / which older thing it serves: a tab that was open while the Instance got another version: the answer does not fit the tab's schema, or the delete route is missing.
+- Places: `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/version-message.ts:1-9` (whole file); `web/src/base/calls.ts:7`, `:171`; `web/src/store/library-deletions.ts:5`, `:32-34`; the refusal `"no-route"`: `web/src/store/delete-api.ts:51-52` (404), `web/src/store/deletion.ts:16`, `:115`, `web/src/store/deletions.ts:65`, `:146`.
+- Proof: server and web app ship in one image and share the schemas, so today's answers always fit. `POST /api/items/{id}/delete` has no 404 of its own: a missing Item is 200 `gone` (`src/features/item/http/guarded-delete-route.ts:80-81`). `deletions.ts:65` uses the refusal when there is no sign-in or no Instance time; every answer carries the time header (`src/http/response-headers.ts:31`), so no time means an older server, and the delete control belongs to a signed-in owner. Added in #1140 (`5218ebc4`, 2026-12-24), whose message says a tab whose route the Instance "does not serve any more shows the message about versions". No test names it (`git grep '"no-route"\|OTHER_VERSION\|showOtherVersion'`).
+- Must keep working: `parsedBody` still throws when an answer does not fit, so each page shows its normal failure. `press` must still return `false` without a sign-in or time (silently, or with `"refused"`). A 404 on delete then falls into the `default` branch, `refused`. `reloadPage` stays for code chunks that do not load.
+- Loss: after a deploy, a tab left open shows a general error instead of this message with a Reload button. The owner reloads the tab himself.
+- Needs a step first: none
+- Confidence: high on what it serves; whether to drop it is the owner's choice.
+
+
+### A5-9 Tolerance per field for a browser history entry
+- Kind: unsure
+- What / which older thing it serves: an entry whose state has only one of `back` and `at`. Today every entry has both or none.
+- Places: `web/src/base/routing.ts:39-41` (`.catch(null)` and `nullable()` on each field), `web/src/base/route-state.ts:94` (`entry.back === null` beside `entry.at === null`). Tests: `test/route-history.ts:36-37` (`openTab` with a `back` but no `at`), `test/route-state.test.ts` (the lines with `openTab("/items/4", "/items/2")` and `openTab("/items/4", "//evil.example")`).
+- Proof: `written` (`routing.ts:47-54`) is the only writer and always writes `{ back, at }`, `at` never null. A new entry has state `null`, which the outer `.catch` turns into both-null. I found no released form with only `back`; the earlier form was `{ from }` (`d31e7c7d`, #94), which the outer catch handles too. So this is more likely caution than support for an old form.
+- Must keep working: state `null` (first load, typed address, a `#...` link), `back: null` with a number in `at`, and `returnAddress(entry.back)`, which refuses an address that is not one of today's pages.
+- Needs a step first: none; an entry from an older tab would count as new.
+- Confidence: medium that it is unused, low that it is there for compatibility.
+
+
+### A6-8 Web: `no-route`, a server without the delete route
+- Kind: removal
+- What / which older thing it serves: a page that is newer or older than its Instance, whose `POST /api/items/{id}/delete` answers 404.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16` (`Refusal`), `:115`; `web/src/store/deletions.ts:65`, `:146`; `web/src/store/library-deletions.ts:5`, `:32-34`.
+- Proof: `src/features/item/http/guarded-delete-route.ts` answers 200 `gone` for an Item that is not there and has no 404, and an id in a page's address is always a valid number. So only a build without the route answers 404. No test names `no-route`. In: 5218ebc4, 2026-12-24, #1140, moved by 0bc2eac0, 2026-12-30, #1440.
+- Must keep working: `deletions.ts:64-67` uses the same word when the page holds no sign-in value or has not heard the Instance's time. That guard is needed for the types and must refuse the press in another way, for example `refused`, or `signed-out` when `signIn` is null. After removal a 404 falls to the `default` branch, `refused`, and the message says that the delete failed.
+- Needs a step first: none. A tab left open over a deploy shows an ordinary failure until he reloads it.
+- Confidence: high
+
+
+### A6-9 Web: "This page is from a different version of Threadsift."
+- Kind: removal, my choice
+- What / which older thing it serves: a tab of another build, whose schemas do not fit the Instance's answer.
+- Places: `web/src/base/version-message.ts` (whole file); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/calls.ts:7`, `:171`; `web/src/store/library-deletions.ts:5`, `:33` (goes with A6-8).
+- Proof: the page and the server read the same schema files, so an answer of the same build always fits, and the server checks no answer against another version. The message has no other caller. In: 5218ebc4, 2026-12-24, #1140. `AGENTS.md:46` says that nothing serves an older tab.
+- Must keep working: `parsedBody` still throws, and each screen shows its own load or save failure ("Couldn't load … Reload the page."). `web/src/base/module-unavailable.ts` stays (see below). What he loses: after a deploy an open tab says "couldn't load" instead of naming the cause. A proxy or a sign-in page that answers 200 with other JSON would also lose the hint.
+- Needs a step first: none; reload open tabs after a deploy
+- Confidence: high on the purpose
+
+
+### C1-1 "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: tells the person in a tab of one build that the Instance runs another build, and offers Reload.
+- Places:
+  - `web/src/base/version-message.ts:1-9` (`showOtherVersion`, whole file)
+  - `web/src/base/text.ts:327-330` (`OTHER_VERSION`)
+  - `web/src/base/calls.ts:7,171` (import and the call in `parsedBody`)
+  - `web/src/store/library-deletions.ts:5,33` (goes with C1-2)
+  - No test, smoke test, tool or doc names it.
+- Proof: `parsedBody` shows it when an answer does not match the shared Zod schema. Server and web app of one build compile from the same schema in `src/core/contract`, so only another build (or a bug) gets there. Searches over the whole repo: `showOtherVersion`, `OTHER_VERSION`, `different version`. Brought in by 5218ebc4 (2026-12-24, #1140); the text was shortened in 203daa81 (#1200). d912940c (#1400, 2026-12-28) ended the support for older builds.
+- Must keep working: the schema parse and `throw body.error` in `parsedBody`. After the removal the same throw reaches each screen's ordinary failure text ("Couldn't load …"). `reloadPage` in `web/src/base/module-unavailable.ts` stays, because the page-load failure uses it.
+- Needs a step first: none. After an update the owner reloads tabs that were open.
+- What he loses: a schema bug inside one build would show only the ordinary failure text, not this one.
+- Confidence: high
+
+
+### C1-2 The "no-route" refusal of a delete
+- Kind: removal
+- What / which older thing it serves: a page of today's build that talks to an Instance without `POST /api/items/{id}/delete`, without the sign-in id in the session answer, or without the `threadsift-now` header.
+- Places:
+  - `web/src/store/delete-api.ts:51-52` (`case 404`)
+  - `web/src/store/deletion.ts:16` (`Refusal`), `:115` (`case "no-route"`)
+  - `web/src/store/deletions.ts:64-68` (the `press` guard), `:146` (the silence for a failed "no-route")
+  - `web/src/store/library-deletions.ts:32-34`
+- Proof: the route (`src/features/item/http/guarded-delete-route.ts`) answers 200 `gone` for a missing Item and never 404. `signIn` is a required string for a signed-in session (`src/core/contract/access-wire.ts`, `SessionStateSchema`), and `applyClock` (`src/http/response-headers.ts:30`, called in `src/http/access.ts:173`) puts the header on every gated API answer, so both are known before a delete control can show. `git log -S'"no-route"' -- web/src`: 5218ebc4 (#1140, 2026-12-24), rewritten in 0bc2eac0 (#1440, 2026-12-30).
+- Must keep working: `signIn` is `string | null` in `LibraryDatabase` because the demo has none, and `instanceNow()` is nullable before the first answer. TypeScript still needs a plain guard in `press` (`return false`). A 404 then falls into the `default` branch as `refused`: the Item comes back with the ordinary "failed" message.
+- Needs a step first: none
+- Confidence: high for the 404 branch, the type member and the silence; medium for the `press` guard, where only the reported reason goes, not the check.
+
+
+### C1-6 History entries without a whole `{ back, at }`
+- Kind: unsure
+- What / which older thing it serves: `history.state` of a tab from before 5218ebc4, which held `{ from }`, or of any later shape. A browser keeps it through an update.
+- Places: `web/src/base/routing.ts:40` (the two inner `.catch(null)`), `web/src/base/route-state.ts` in `arrived` (`entry.back !== null` while `entry.at === null`)
+- Proof: every write today is `{ back, at }` with a number `at` (`written`, `routing.ts:47-54`), and `git grep` finds no other `pushState` or `replaceState` in `web/src`. An entry the browser makes (typed address, link in the page) has the state `null`, which the outer `.catch({ back: null, at: null })` covers. A half-valid object therefore comes from another build only. All of it came in one commit, 5218ebc4 (#1140), whose message does not name old entries.
+- Must keep working: the outer catch, `at === null` for entries made by the browser, and `returnAddress(entry.back)`. `test/route-history.ts:36-40` (`openTab`) builds entries with `back` set and `at` null, used in `test/route-state.test.ts:27-28`; these need a number for `at`.
+- Needs a step first: none. After the removal an entry of another shape counts as one the browser made: Back in the Reader leads to the library.
+- Confidence: low. The saving is two words, and the inner catches also read as ordinary caution. The owner's word would settle it.
+
+
+### S31-1 Late reading of the breakpoints on the window's `load` event
+- Kind: removal
+- What / which older thing it serves: a second reading of the `--bp-*` lengths, for a stylesheet that is not applied yet when `App` mounts. It comes from the first slice of the web app. Nothing in today's build produces that case.
+- Places: `web/src/app/bands.ts:9-15` (the `null` answer of `readBreakpoints`), `:17-19` (the `limits === null` branch), `:28` (`let limits`), `:39-44` (`remeasure` and `addEventListener("load", ...)`), `:48` (its removal). No test, doc or lint exception names it (searched `"load"`, `--bp-`, `breakpoint`, `bands` in `test`, `smoke`, `docs/architecture`, `DESIGN.md`).
+- Proof: the five values are constants in pixels at `design/system/tokens.css:122` and are set nowhere else (`grep -rn -- "--bp-" design web/src tools vite*.ts`). `tokens.css` reaches the page through `web/src/app.css`, which `web/src/main.tsx:6` imports statically before `createRoot`. In a production build Vite puts that CSS in a stylesheet link in the document head. By the HTML standard a parser-inserted module script without `async` waits for stylesheets that block scripts, so the CSS has applied, or has failed for good, before `App` renders. In development Vite's CSS modules run as imports before the body of `main.tsx`. A stylesheet that failed does not arrive by `load` either. Brought in by d30ec59a (2026-11-04, #12), which gave no reason; 5218ebc4 (2026-12-24, #1140) and 34bef84c (2026-12-12, #1026) reworked the file and c64b366c (2026-12-27, #1364) last touched it.
+- Must keep working: the first `measure()` and the `ResizeObserver`; an app without CSS must still render with no bands (a width of 0 never exceeds the app's width, so `?? 0` alone gives that).
+- Needs a step first: none
+- Confidence: medium. This rests on the HTML rule and Vite's normal output; no browser was run. It is settled by loading a production build with the CSS answer delayed by some seconds and logging whether `readBreakpoints()` ever answers `null` or differs at `load`.
+
+
+### S31-2 Length check on the reset code that the page stored itself
+- Kind: unsure
+- What / which older thing it serves: `savedResetCode` replaces a stored code shorter than 32 characters. No build has ever written such a code.
+- Places: `web/src/access/reset-code-memory.ts:29` (`kept.length >= RESET_CODE_MIN`) and its import at `:1`. The other users of `RESET_CODE_MIN` stay: `src/features/access/core/access-refusal.ts:29`, `owner-keys.ts:152,203`, `owner.ts:78`, `web/src/base/access-text.ts:154`. `test/refused-storage.test.ts` calls `savedResetCode` but does not test a short code.
+- Proof: the only writer of `threadsift.reset-code` is `replaceResetCode` (`:17-22`), with `madeCode` (`:8-15`): 32 random bytes in base64url, always 43 characters. The key occurs in no other file. The first version (f9abb515, 2026-12-10, #997) already wrote 32 bytes and already had the check, so it never served an older form. Only a value edited by hand in the browser's storage, or a later rise of `RESET_CODE_MIN` above 43, reaches it.
+- Must keep working: a new code when none is stored (`null`), and a code that is made but not stored when the read is refused (`undefined`).
+- Needs a step first: none. The value is in `sessionStorage`, so it ends with the tab.
+- Confidence: high that no build triggers it; the open point is only whether it counts as rejecting corrupt input, which the brief keeps. If removed, the server still refuses a short configured code with `reset-short`.
+

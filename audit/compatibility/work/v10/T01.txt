@@ -1,0 +1,29 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 01, hunt round 9
+
+Checked at d87f10a4, by comparing each named place with the entries (k8 text first) and by opening the code, SQL, tests and docs at those places. Nothing was run in a copy.
+
+## Covered
+- H01-1 -> T01-1 (files, tests, `test/restore-check-variants.ts:127`, the steps, the ledger, the demo); T06-3 (`docs/architecture/database-and-search.md:34`, `docs/architecture/export-backup-and-restore.md:38`, the opening statements). `migrations/meta/0008_snapshot.json` is in T01-1. It counts three first rows, but `catalog_version` (`migrations/0000_library.sql:1614`) is not needed, as T01-1 says. Its remark on the form of three CHECKs -> T01-6, T02-7 (stays, tidying only)
+- H05-11 -> T01-1. Its second way, "install empty and restore", works only with an Export made after the ledger is rewritten, as it says itself and as the v2 change to T01-1 says
+- H06-2 -> T02-1 (T01-4 is part of it). Its range `src/core/schema/item-tables.ts:19-35` also spans `digestMarkerColumn` at `:22-28`, which is in use and stays (T01-6), and the start of the table at `:35`. The entry has the right lines, `:19-20` and `:30-33`
+- H07-7 -> T01-1
+- H07-8 -> T02-1 (its range `:19-33` spans the same column that stays)
+- H11-4 -> T02-1 (the same)
+- H11-6 -> T01-1
+- Q10-20 -> T02-4 (T01-5 is part of it)
+- Q10-27 -> T06-3, which has both doc lines, the statements in the five migrations, the fixtures, and that `guards_restore` stays. Its "step first: none" is wrong: until the owner's databases are converted, the rule protects them, as T06-3 says
+- Q12-1 -> T01-1; the doc rules -> T06-3, T05-4 (`docs/architecture/database-and-search.md:44-46`). Of its range `:34-46`, the lines `:35`, `:41` and `:42` stay, as T06-3 says
+- Q2-9 -> T01-1, T06-3
+- Y02-4 -> T01-6, T02-7 (stays, tidying only). `migrations/0002_one_digest.sql:27` is the rebuilt `jobs` table, a file that T01-1 deletes whole. The find says itself that the rules stay and only move
+- Y21-8 -> T01-1 (the whole test file and `test/migration-fixtures.ts`). T01-1 also asks for one small test in its place, because `test/one-digest-migration.test.ts:98-108` is the only test that a failed migration leaves a container's database whole. So "no test of today's behaviour is in the file" is not quite right
+- Y32-1 -> T02-4 (the default, with its five raw test inserts and three typed ones that the find misses); the form of the CHECK -> T01-6, T02-7 (stays, tidying only)
+- Y46-3 -> T02-1 (the column and its part of the sentence at `docs/architecture/database-and-search.md:38`); T03-2, T03-3 (`src/core/schema/thread-tables.ts:63` and the last clause); T06-3 (the rule "Never rebuild `items`", with what is lost when it goes)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

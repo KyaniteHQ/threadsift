@@ -1,0 +1,67 @@
+## Covered
+- P01-5 -> T01-1 (the SQL in all five files, `0004:1-5` included), T06-3 (the Restore stop), T10-13 (the whole recipe, `0004` included) and T01-2 (both doc lines)
+- P08-4 -> T06-1 and T06-2 (`migrationRead`, `export-format.ts:163`, itself stays: the Export and the first read of each job attempt use it)
+- P09-1 -> T06-1 and T06-2
+- P09-2 -> T06-1
+- P09-9 -> T06-4 and T04-7 (the doc sentence "A Restore that wrote nothing deletes nothing" stays, as the candidate says)
+- P18-1 -> T06-1
+- P23-13 -> T06-1 and T06-2
+- P23-14 -> T06-3, T10-13, T01-2, and T01-1 for the SQL and `test/migration-fixtures.ts`
+- P30-2 -> T01-1 (test file, migration, `test/migration-fixtures.ts`), T01-2 (doc rule), T02-6 (the default of `note_revision` stays)
+- P32-1 -> T06-1 and T06-2
+- P33-3 -> T06-1 (`test/restore-steps.test.ts:85-97`)
+- Q12-9 -> T06-1 and T06-2
+- Q2-1 -> T06-1, T06-2 and T06-3
+- Q7-3 -> T06-1 (its idea to keep `test/restore-holding.test.ts` with another failure code does not hold: with any code, `failed` with `wrote = 1` is the state that goes)
+- Q9-14 -> T06-1
+
+P03-2, P33-1 and Q8-1 are covered too, apart from the points below.
+
+## Changes to known entries
+### CHANGE T06-1
+- From: P03-2, P33-1, Q8-1
+- Add places:
+  - `CHANGELOG.md:114`: change "carries `failure` and `holdsLibrary`" to "carries `failure`".
+  - `CHANGELOG.md:15` ("also one that failed after it had restored a part"): keep it until every Instance has the build that brings this change, because it is the step the owner must do. Then it goes with T08-7 and T08-11.
+  - `src/features/backup/core/restore-cancel.ts:99` (`case "failed"` in `cancelRestore`): stays. A Restore that the check refused is still cancelled there.
+- Correct:
+  - The entry calls `CHANGELOG.md:114` a past entry that stays. It is not past: the only `##` heading in the file is `## Unreleased` (`:3`), so the line becomes part of the notes of v1.0.0 and would name a field that no build has.
+  - The step first is stricter than the entry says. It says that the new build "could not undo" a stored row with `failed` and `wrote = 1`. In fact pressing Cancel there never ends. `settledByCancel` (`restore-cancel.ts`) finds neither the short cancel (needs `wrote = 0`) nor the undo (no longer starts from `failed`), and calls `cancelRestore` again without a limit. I ran this in a copy with `failed` taken out of `undo`: the call was still repeating after 60 database batches, where I stopped it. So run the check of the step on every Instance, and cancel such a row with the OLD build. No extra code is needed for it, because today's build alone cannot make such a row.
+  - T07-6 contradicts this entry. It lists `test/restore-holding.test.ts`, `test/restore-object-recovery.test.ts:75`, `test/restore-steps.test.ts:99-108`, `test/library-hold.test.ts:31` and `test/restore-fixtures.ts:211` as "keep". This entry is right about them: they all test the repeated comparison or the hold after it, which T07-6 itself calls burden. The needed refusal in the phase `check` is tested by `test/restore-check-variants.ts:119-130`, which stays.
+
+### CHANGE T06-3
+- From: P01-5, P23-14
+- Correct: the same two doc lines stand in four entries: T06-3, T08-11, T10-13 and T01-2. It is one choice, so the report should ask it once. The verdicts differ ("delete now" here, "after a step" in the others). "After a step" is right: the owner's own databases still get one more conversion, and the rule protects it. `database-and-search.md:34` also points to `0008_highlight_note.sql`, which exists until the single baseline replaces it.
+- Verdict changes to: my choice, delete after a step. The step: finish or cancel every Restore, convert the owner's databases to the single baseline (T01-1), then delete the lines. What he loses stays as written.
+
+### CHANGE T06-4
+- From: P09-9
+- Correct:
+  - T04-6 and T04-7 are the same two things. Report them once, together with this entry.
+  - History: the check in `undoUnit` came in 1a57abff (#649, 2026-11-20), not in 9b0b8b6e (#667, 2026-11-20), which only gave it the name `wroteNothing(run)`. The message of 1a57abff names the old thing it serves: "An undo job that the previous release queued for such a Restore is still safe after an upgrade."
+  - The verdicts differ: "delete now" here, "after a step" in T04-6 and T04-7. Within the builds since the present baseline (d912940c, #1400, 2026-12-28) no such row can arise, so "delete now" holds for the code. Without the line, an undo of a Restore that wrote nothing would empty the library. The one-line check of T04-7 (`select id, state, wrote from restores where state in ('cancelling','cancel-failed') and wrote = 0;` gives no row) is therefore worth running with the check of T06-1.
+
+## New entries
+### R1-T06-1 The write check lets a change of a backed-up row skip the Restore hold when it names the row's `state`
+- Verdict: delete now
+- Merged from: P25-2
+- What it is, and which older thing it serves: `check:writes` demands that each write of a table in `BACKUP_TABLES` asks whether a Restore holds the library. It makes one exception: an update or delete whose condition reads the `state` column of the same table. The exception was needed while the table `ai_tasks` was in the Export. That table left the Export, and no write in `src` uses the exception any more.
+- Places:
+  - `tools/checks/writes/write-findings.ts:583-593` (`needsHold`): reduce to `return this.backedUp.has(write.table?.name ?? "");`
+  - `tools/checks/writes/write-findings.ts:595-613` (`readsState`): delete. The constant `STATE` (`:26`) stays, because `movesState` (`:538-543`) uses it.
+  - `test/check-writes.test.ts:457-458` (accepted example "a library row that moves out of a state it names"): delete.
+  - `test/check-writes.test.ts:466` (accepted example "a replaced value compared together with the time of the last write"): put the update inside `heldBatch(db, [...])`. What the example tests stays.
+  - `test/check-writes.test.ts:105` and `:181` (refused examples "a claim's counter set back to the start" and "a claim's counter lowered through a name"): write `heldBatch(db, [...], open)` in place of `guardedBatch(db, open, [...])`. Otherwise they report two problems and the test expects one.
+  - No doc names the exception. `docs/architecture/development-environment.md:27` only says that the check asks for the Restore hold, which becomes fully true.
+- Proof:
+  - Of the tables in `BACKUP_TABLES` only `waiting_links` has a `state` (`src/features/backup/core/backup-tables.ts`). Its writers in `src/core/waiting-links/waiting-rows.ts` ask for the hold through `holdsNoRestore` or `heldBatch`, or are handed to a batch that does.
+  - I removed the exception in a copy. `check:writes` over today's `src` reports nothing. `test/check-writes-guards.test.ts` passes unchanged. In `test/check-writes.test.ts` exactly the four examples above failed, and after the edits above all 114 tests pass. Type check and the lint of the changed files pass.
+  - History: it came with the check in 4f09c6d6 (#1391, 2026-12-28), when `ai_tasks` was in `BACKUP_TABLES`. d912940c (#1400, 2026-12-28) took that table out.
+- What you tried to save it:
+  - A write of today that is safe without the hold and would now be refused: there is none, the check is silent.
+  - A weaker check after the removal: no, the rule becomes stricter. Today the exception could let a later write of `waiting_links` that names its `state` land in a library that a Restore is filling.
+  - A later backed-up table with open work: its writes can use `heldBatch`, as all others do.
+- Must keep working, and how to check it: `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: about 30

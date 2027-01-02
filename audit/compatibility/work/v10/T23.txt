@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H04-6 -> T23-1 (k8). It lists `web/src/reader/KeptComment.tsx:91-92,95-102,103-110` and the two imports; line 89 is only the function's own line, which stays. All places in `Comments.tsx` and the rule `.cm-author` are listed too.
+- H06-1 -> T01-1 (k8: migrations, meta, the four tests and `test/migration-fixtures.ts`). The sentence in `docs/architecture/database-and-search.md:38` is in T02-1 (`reading_progress`), T03-3 (the CHECK) and T06-3 (the whole line).
+- H06-5 -> T23-1 (k8). It also lists the Reddit Item with a comment in `test/item-note-format.test.ts`.
+- H08-5 -> T03-1 (k8: the three filters, delete now) and T03-2 (k8: the columns, my choice). T03-2 answers the open question: only an edited zip reaches the refusal of a thread on an Item that is not from X, and one condition in Restore replaces it.
+- Y01-5 -> T23-3 (k8). It lists the condition at `src/core/contract/comment-view.ts:115`, and says why `parentId` and `depth` of a "more" node stay (`comment-view.ts:126`, `src/core/contract/comment-node.ts:25`). `STUB_TEXTS.more` stays, as the find says.
+- Y04-1 -> T23-4 (k8). It lists both texts. `web/src/reader/Comments.tsx:24-26` only draws the text and needs no edit. The step that the find asks for is not needed: migration 0002 deleted the stored Reddit comments, and only words change.
+- Y28-5 -> T03-3 (k8, which took in T23-8 and T02-2). `src/features/backup/core/backup-tables.ts:37-57` lists the column, not its values, so it needs no edit for this; T03-2 has its line 41 for the removal of the column.
+- Y44-2 -> T23-7 (k8), with the old Highlights on Reddit comments in its step and in T23-6. The CHECK that the find also names is T03-3.
+- Y55-4 -> T23-3 (k8), the same condition.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

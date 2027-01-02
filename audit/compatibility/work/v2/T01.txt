@@ -1,0 +1,63 @@
+## Covered
+- P01-2 -> T01-1 (tables made in `0000` and dropped later; seeds `:1614`, `:1618`; drops in `0002:109-145` and `0006:80` lie in its ranges)
+- P01-6 -> T01-4, T02-1
+- P01-11 -> T01-3
+- P01-12 -> T01-1
+- P02-1 -> T01-4, T02-1
+- P02-11 -> T01-5 and T02-4 (`from_comments`), T02-5 (`language`), T02-6 (`note_revision` stays); see also the change to T01-1
+- P02-12 -> T01-6, T02-7 (verdict "stays" checked again, see the change to T01-6)
+- P02-15 -> T01-1, T01-2
+- P05-4 -> T01-4, T02-1
+- P05-9 -> T01-5, T02-4
+- P08-10 -> T01-1, T01-2, T08-1, T08-10, T08-11
+- P11-8 -> T01-5, T02-4
+- P12-7 -> T01-4, T02-1
+- P23-6 -> T01-4, T02-1; the rule "Never rebuild `items`" -> T01-2
+- P24-12 -> T01-4, T02-1
+- P34-10 -> T01-4, T02-1
+- Q1-1 -> T01-1 (the line it gives as `database-and-search.md:33` is `:34`)
+- Q1-5 -> T01-3; the counter comparison in `tools/checks/migration-compare.ts` -> T05-1, T05-2
+- Q1-6 -> T01-5, T02-4
+- Q10-3 -> T01-4, T02-1
+- Q12-1 -> T01-1
+- Q12-2 -> T01-4, T02-1
+- Q5-6 -> T01-3
+- Q5-7 -> T01-5, T02-4 (its claim that `made-picture.test.ts:151` is the only insert without the column is wrong; the entries list eight)
+- Q6-7 -> T01-1
+- Q7-4 -> T01-1
+- Q7-5 -> T01-1 (the statements in the files), T01-2, T06-3, T08-11, T10-13 (the rule)
+- Q7-6 -> T01-4, T02-1
+- Q7-13 -> T01-5, T02-4
+- Q7-14 -> T01-6, T02-7
+- Q9-1 -> T01-1, T01-2, T01-3
+- Q9-5 -> T01-5, T02-4, T02-5, T02-6
+- Q9-32 -> T01-2, T05-7 (`AGENTS.md:46`, `extension-and-threadsift-bot.md:3`), T08-10, T08-11; the exception for `BOT_ADDRESSES` -> T14-1. The sentences that forbid support for older builds stay, as those entries say.
+
+Raw ids with a change below: P29-3, P34-1, Q1-8, Q8-18, Q9-2, Q9-6, Q13-7.
+
+## Changes to known entries
+### CHANGE T01-1
+- From: P34-1, Q9-2, Q13-7, P02-11, Q9-5
+- Add places: none
+- Correct: two points.
+  - The seed `ai_settings_revision` (1, 0) under "Must keep working" is enough only while the column `language` keeps its default. T02-5 drops that default in the same baseline, so the seed must then be ``INSERT INTO `ai_settings_revision` (`id`, `revision`, `language`) VALUES (1, 0, 'en')``. Today `migrations/0000_library.sql:1612` names two columns and `migrations/0002_one_digest.sql:93` adds the third with `DEFAULT 'en'`.
+  - "An Export cannot carry the library over" is true only for an Export made before the ledger is rewritten. After step 6, an Export that the new build makes on the converted database carries the new name, because the manifest takes it from `max(name)` in `d1_migrations` (`NEWEST_APPLIED`, `src/features/backup/core/export-format.ts:161`). Its table and column lists come from the code, not from the database (`layoutOf`, `:131-135`). So it restores into a new, empty Instance of the same build. That gives a second way to reach the exact baseline schema, which matters on Cloudflare (see T01-4). P34-1 and Q9-2 propose to restore without this order, and that fails with `other-release`.
+- Verdict changes to: no change
+
+### CHANGE T01-4
+- From: Q13-7, Q8-18, Q9-2
+- Add places:
+  - `test/one-digest-migration.test.ts:22` (the insert that names `reading_progress`): goes with the file, T01-1
+- Correct: two points.
+  - In `test/restore-row-rules.test.ts` the filter that uses `NOT_COMPARED` is at `:160` (`declared`), not `:158`. Delete `declared` and use `names` at `:180`, as T02-1 says.
+  - For Cloudflare there is a way to lose the column too; leaving it is not the only choice. First convert the ledger and deploy the new build (T01-1). That build works on a database that still has the column. Then take a fresh Export there and restore it into a new, empty Instance made from the baseline. The Export never held the column (`leftOut`, `src/features/backup/core/backup-item-table.ts:31`), and no cascade of `items` runs. Keep the old Instance until the counts of Items, Notes, Highlights and Digests agree. The price: an Export holds no saved secret, owner key, passkey or agent token (`docs/architecture/export-backup-and-restore.md:6`) and only the tables of `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts:27`). So set up the owner, the Provider, the X token, the bucket, the agent tokens, the Extension and the bot again. I read this from the code and did not run it. The same way removes the other differences that only a table rebuild removes (T01-5, T02-2, T02-5).
+- Verdict changes to: no change
+
+### CHANGE T01-6
+- From: P29-3, Q1-8, Q9-6 (also P02-12, Q7-14)
+- Add places: none; the candidates name the same five columns
+- Correct: the reason for this form is recorded in commits, against what Q1-8 says. cb111184 (#955, 2026-12-05) put the CHECK on the column "to keep Drizzle Kit from rebuilding the Items table". c689b7f8 (#966) and 0511eadb (#967), both 2026-12-06, cite the SQLite page on `ALTER TABLE` for it. Today's columns came with b18827cf (#1092: `digest_marker`, `attempt_supplied`), 51d299ff (#1432: `copy_state`) and 71e9f1fc (#1441: `language`, `from_comments`).
+- Verdict changes to: no change. Five candidates call it a removal, three of them "my choice". I looked again: the origin is old, but all five rules are current, and each would be written again as a `check(...)`. `fromCommentsColumn` also stays a custom type for its JSON conversion or needs a `mode: "json"` column. So the change moves text and takes no rule, state or stored form away. If the owner wants one way to write a CHECK, the new baseline is the moment to do it, because a later change needs a rebuild of each table. The next column added to a filled table with a CHECK would need the old form again.
+
+## New entries
+None. Every thing in the raw file has a known entry.

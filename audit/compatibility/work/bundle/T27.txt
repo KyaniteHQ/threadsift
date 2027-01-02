@@ -1,0 +1,358 @@
+<!-- from v1/T27.md -->
+### T27-1 Rules and guards for the data files of the deleted design prototype
+- Verdict: delete after a step
+- Merged from: S42-4, S46-6, S61-10, S62-3, S63-3, D1-12, H1-17, H5-17
+- What it is, and which older thing it serves: `design/prototype/` was a static mockup from before the web app. It loaded `data.json` and `img/`, which held the owner's real saves and were never in Git. The mockup is gone; the rules that keep its two data paths out of Git, out of the image and off the dev server stayed.
+- Places:
+  - `.gitignore:1-2`: delete both lines
+  - `.dockerignore:3` (`design/prototype`): delete
+  - `vite.web.config.ts:21-22` (two entries of `PRIVATE_FILES`): delete, then run the formatter on the file
+  - `test/dev-server-files.test.ts:18` (entry of `PRIVATE`): delete
+  - `AGENTS.md:88`, first sentence: replace with "The owner's saves and all fetched content stay out of git." The rest of the paragraph stays.
+  - `AGENTS.md:56`: delete only ", and its `live` mode never edits the prototype's data files" and join the sentence that is left
+  - `docs/architecture/development-environment.md:65`: "the private docs, the prototype's data and `.env` files" becomes "the private docs, saved data and `.env` files"
+- Proof: `git ls-files design` lists only `design/system/`. A search for `prototype` over the whole repository finds only these places and JavaScript prototypes, so nothing creates or reads the paths. c26d4c76 (2026-11-04) brought the mockup; d320395e (2026-12-24, #1160) deleted its tracked files.
+- What you tried to save it: Does the `Containerfile` need the ignore line? No. It copies named folders, and only `design/system` of `design/`; `check:automation` passes without the line. Does the UI notes server need it? It uses the same `vite.web.config.ts`, and nothing can write these files today. The only thing that can still need the rules is an old copy of the files on the owner's disk, and that is the step below.
+- Must keep working, and how to check it: the dev server refuses `.env`, `.dev.vars*`, `.data`, `.cloudflare` and `docs/private` (`node_modules/.bin/vitest run test/dev-server-files.test.ts`). `check:automation` and `check:doc-refs` pass.
+- Step first: delete the folder `design/prototype/`, or move it out of the repository, in every checkout and every worktree on every machine. Deleting the tracked files did not remove these ignored ones. If the ignore lines go first, `git add -A` can commit real saves to a public repository, and the UI notes server can serve them. Read-only check, in each clone: `git worktree list --porcelain | sed -n 's/^worktree //p' | while read -r d; do ls -la "$d/design/prototype"; done`. Every line must say "No such file or directory".
+- Goes before or with: all places in one commit. While `.gitignore` names the paths, `check:doc-refs` accepts them in `AGENTS.md`. Once the ignore lines go, it fails on `AGENTS.md:88` (tested: "2 broken doc references").
+- Rough lines that go: 6, and parts of 3 sentences
+
+<!-- from v1/T27.md -->
+### T27-2 Two class names of the deleted prototype in the screen measurement
+- Verdict: delete now
+- Merged from: S42-1, S25-9
+- What it is, and which older thing it serves: the tool that measures small touch targets looks for saved text by `.prose` and `.cm-text`. `.cm-text` was a class of the prototype's design kit. The app draws saved text in `.md`.
+- Places:
+  - `tools/screenshots/measure.ts:42` (`savedText`): becomes `"blockquote"`. Its reader at `tools/screenshots/measure.ts:112` stays.
+- Proof: no component, stylesheet, Extension page, test or tool has either class; the only other hit for `prose` is English text. Saved text is `.md` (`web/src/reader/PostText.tsx:55`). f83eee00 (2026-11-26, #795) added `cm-text` in the prototype, d320395e (2026-12-24, #1160) deleted it, and 4cf0345f (2026-12-25, #1247) wrote this line one day later. So the two names never matched the app.
+- What you tried to save it: classes that begin with `cm-` do exist for comments (`web/src/reader/KeptComment.tsx`, `Comments.tsx`), but none is `cm-text`. Saved HTML cannot bring the class either, because the app builds its own elements from Markdown.
+- Must keep working, and how to check it: `blockquote` stays, because `web/src/reader/NoteBox.tsx:40` and `XQuote.tsx:23` draw it. The exception for a link inside a sentence (`measure.ts:113`) stays. Do not put `.md` in as part of the removal: that would change what the tool reports.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+<!-- from v1/T27.md -->
+### T27-3 The doc check skips lines that say "not built"
+- Verdict: delete now
+- Merged from: S37-13
+- What it is, and which older thing it serves: `check:doc-refs` accepts a missing file on any line that contains "not built". That was for docs that described planned files.
+- Places:
+  - `tools/checks/doc-refs.ts:13` (`PLANNED`): delete
+  - `tools/checks/doc-refs.ts:152`: `PLANNED.test(text) ? [] : refs` becomes `refs`
+- Proof: a search for "not built" in any letter case finds no tracked Markdown file. 6b807cb8 (2026-11-15, #423) added the exemption. 3f025dee (2026-12-24, #1155) removed the last six docs and the README line that used the words. Without it the check passes.
+- What you tried to save it: no rule in `AGENTS.md` or the docs tells anybody to mark a planned file this way, and `roadmap.md` does not use the words. The exemption only makes the check miss a broken reference on a line that happens to contain them.
+- Must keep working, and how to check it: `pnpm run check:doc-refs`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1, and part of 1
+
+<!-- from v1/T27.md -->
+### T27-5 The exemption for `keptSelection` in the stored-state check
+- Verdict: delete now
+- Merged from: S38-7
+- What it is, and which older thing it serves: an entry that lets `keptSelection` change comments without waking the jobs that wait for the Grok Bot. An earlier shape of the code that publishes a Digest needed it.
+- Places:
+  - `tools/checks/writes/derived-rows.ts:97-98` (entry in `unaffected` of `"grok-bot"`): delete. The entry for `preparedBot` above it stays.
+- Proof: `check:stored-state` passes without the entry. It was needed when 15868267 (2026-12-28, #1384) added it: in that tree the check reports three writes without it. I repeated this for the commits that followed. The need ended with b3a62fcb (2026-12-29, #1416). Today the writes of `keptSelection` run in the same change as `wokenBotWaits` (`src/features/digest/core/digest-writes.ts`, `digestWrites`), so the waiting jobs are woken.
+- What you tried to save it: an unused exemption could be harmless, but this one hides a real mistake. If somebody takes `wokenBotWaits` out of that change, the entry keeps the check silent about these writes. The check does not report an unused exemption by itself.
+- Must keep working, and how to check it: `pnpm run check:stored-state`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+<!-- from v1/T27.md -->
+### T27-6 The rule about a pause in the row of a sealed credential
+- Verdict: my choice, delete now
+- Merged from: S38-8, S39-2, S39-3
+- What it is, and which older thing it serves: `undeclaredHolds` refuses a column such as `limited_until` in a row that also holds a sealed credential, unless a derivation says that a new credential ends the pause. It was written for the Reddit account (`limitedUntil`, `windowResetsAt`, `busyUntil`) and the Obsidian copy (`nextAttemptAt`, `rateFailures`, `leaseUntil`). Both features and tables are gone. The words in `HELD_BACK`, with the exception for `lease` and `busy`, are the names of their columns and go with the rule.
+- Places:
+  - `tools/checks/writes/stored-state-rules.ts:287-312` (`CREDENTIAL`, `HELD_BACK`, `undeclaredHolds`): delete
+  - `tools/checks/writes/check-stored-state.ts:18` (import) and `:103` (call): delete
+  - `test/stored-state-rules.test.ts:6` (import) and `:228-247` (test "names a pause that no relation ends when the credential in its row is replaced"): delete
+  - `docs/architecture/development-environment.md:31`: delete "and a pause in the row of a sealed credential that no relation ends"
+- Proof: three tables have a `sealed…` column: `github_settings` (`src/core/schema/github-tables.ts:8`), `grok_bot_settings` (`grok-bot-tables.ts:9`) and `x_api_settings` (`x-api-tables.ts:20`). None has a column that `HELD_BACK` matches, so the rule can report nothing. It came with 15868267 (2026-12-28, #1384). The Obsidian copy went with 11b9f845 (2026-12-29, #1434), the Reddit account with 1a54df54 (2026-12-30, #1438), their tables with 71e9f1fc (2026-12-30, #1441).
+- What you tried to save it: the one pause that belongs to a credential today is the GitHub cooldown. It has its own table, and another rule guards it (`staleDerived` through the `githubCooldown` entry in `derived-rows.ts`). Lint, the check and the other tests pass without the rule.
+- Must keep working, and how to check it: `staleDerived`, `unreadEndTimes` and the type `Derivation` stay. Run `pnpm run check:stored-state` and `node_modules/.bin/vitest run test/stored-state-rules.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- What you lose (only for "my choice"): if a later table keeps a pause beside a sealed key, no check says that a new key must end the pause. Calls could then stay blocked after the key was replaced. If you keep the rule, keep its word list too; trimming only the list gains nothing.
+- Rough lines that go: 50
+
+<!-- from v1/T27.md -->
+### T27-7 Tables made by a factory function in `check:writes`
+- Verdict: delete now
+- Merged from: S39-1
+- What it is, and which older thing it serves: `tableCall` follows a table that is made by a function which returns `sqliteTable(...)`. The only such function was `declinedPairs()`, for the declined Tag and Topic merges. Those tables are gone.
+- Places, all in `tools/checks/writes/source-writes.ts`:
+  - `:243-255` (`tableCall`): delete
+  - `:261-267` (in `declaredTable`): instead of calling `tableCall`, store and return `null` unless `node` is a `CallExpression` whose callee is an `Identifier` named `sqliteTable`
+  - `:269-270`: becomes `const [outside, columns, extra] = node.arguments;`
+  - `:274`, `:280`, `:288`: `module: call.module` becomes `module`
+- Proof: every `sqliteTable(` in `src` is a direct declaration. b18827cf (2026-12-20, #1092) brought the factory, 4f09c6d6 (2026-12-28, #1391) wrote `tableCall` while it existed, and d912940c (2026-12-28, #1400) removed the factory. With the change above, the full lint with its type check, `check:writes` and both `check-writes` test files pass.
+- What you tried to save it: `sqlite_sequence` in `src/features/backup/core/restore-sequences.ts:12` is not exported, but it is a direct declaration. No test covers a factory.
+- Must keep working, and how to check it: `functionOf`, `resultsOf` and `columnsAt` have other users and stay. Run `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Note: if somebody writes a table factory again, `check:writes` will stay silent about writes to its tables (tested). The table list of `check:stored-state` (`isTable` in `write-graph.ts`) does not know factories today either.
+- Rough lines that go: 14
+
+<!-- from v1/T27.md -->
+### T27-10 Small leftovers in tool settings and the release workflow
+Four separate one-line changes with the same verdict; each can be made alone.
+- Verdict: delete now
+- Merged from: S60-2, S60-4, S61-9, S62-7 (only its comment pattern; the other half is T27-12)
+- What it is, and which older thing it serves:
+  - a. A design detector exemption for a quote stripe that the look before the six Styles had.
+  - b. A `mkdir` from the first release job, which had no step that filled the folder.
+  - c. A formatter exemption for the copy of the Impeccable skill that stood in the repository with its scripts.
+  - d. A lint exemption for comments such as `@vite-ignore` and `__PURE__`, which no source file has.
+- Places:
+  - a. `.impeccable/config.json:14-20` (the `side-tab` entry of `ignoreValues`): delete. The `cream-palette` entry stays, because the Sepia Theme exists.
+  - b. `.github/workflows/release.yml:268` (`mkdir -p "$RUNNER_TEMP/release-files"`): delete
+  - c. `.oxfmtrc.json:5` (`".claude/skills/**"` in `ignorePatterns`): delete this entry only
+  - d. `oxlint.config.ts:82-85`: becomes `"eslint/no-inline-comments": "error",`
+- Proof:
+  - a. I ran the detector (engine 0.1.55, the version pinned in the repository's last copy of the skill) on `design/system/components.css` in an empty folder without any exemption: no finding. On the version of the file before 5218ebc4 (2026-12-24, #1140) it reports `side-tab`. That commit also deleted the `.md blockquote` rule that the entry names. The entry came with d81fa6a7 (2026-11-04).
+  - b. 55f99ef2 (2026-11-28, #825) added the line when nothing else made the folder. 51089814 (2026-11-28, #867) added the download into it (`release.yml:198-201`). That step has no condition and fails when `extension-files` is missing, and `publish` needs the `extension` job (`release.yml:173`).
+  - c. fd7ca2b5 (2026-11-04) added it; 5a4f4fcb (2026-12-29, #1430) deleted `.claude/skills/impeccable/`. The tracked files left there are Markdown, which `**/*.md` already covers, and `LICENSE` files. `oxfmt --check` over the whole tree reports nothing under `.claude` without the entry.
+  - d. The only tracked files with such a comment are patches of packages (`patches/`), which are not linted. 5a4f4fcb (#1430) removed the older home-made comment rule, which had the same list. The full lint passes with the plain rule.
+- What you tried to save it: b. Rerunning only the failed `publish` job downloads the files again or fails before this line; if the folder were missing, `find` fails and the comparison below stops the release. d. The build tools do understand such comments, but none is in use; add the pattern back with the first one. a. The quote style today is in another file (`web/src/reader/post-text.css:70-73`) and has no side border, so the exemption can only hide a new stripe.
+- Must keep working, and how to check it: `pnpm run lint`, `pnpm run fmt:check`, `pnpm run check:automation`; the comparison of the release files (`release.yml:269-272`) stays.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 12
+
+<!-- from v1/T27.md -->
+### T27-11 `MultiEdit` in the edit hook
+- Verdict: delete now
+- Merged from: S60-3
+- What it is, and which older thing it serves: the name of an edit tool of older Claude Code versions, in the hook that lints a file after an edit.
+- Places:
+  - `.claude/settings.json:29`: `Edit|MultiEdit|Write` becomes `Edit|Write`
+- Proof: the tools reference of Claude Code (https://code.claude.com/docs/en/tools-reference, read on 2026-12-31) lists every built-in tool and has `Edit` and `Write` but no `MultiEdit`. The examples in its hooks guide use `Edit|Write`. fd7ca2b5 (2026-11-04) wrote the line. It is the only place in the repository with the name.
+- What you tried to save it: Codex does not use this hook; its edits are linted at the commit (`docs/architecture/development-environment.md`). A Claude Code so old that it still has the tool would miss the lint after an edit, and the commit hook would still catch it.
+- Must keep working, and how to check it: edit a `.ts` file with a lint mistake in Claude Code; the hook reports it.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+<!-- from v3/T27.md -->
+### R2-T27-1 The comment about a host that draws the app in a frame or scaled
+- Verdict: delete now (half a sentence; the variable stays)
+- Merged from: P18-10
+- What it is, and which older thing it serves: the comment on the design token `--vh` says that it is `100dvh` "unless a host that draws the app inside a frame or scaled sets it". That host was the Compare page of the deleted design prototype, which drew several copies of the app at a smaller scale.
+- Places:
+  - `design/system/tokens.css:21-22`: becomes "`--vh` is the app's visible height: 100dvh."
+  - Stays: `--vh: 100dvh` (`design/system/tokens.css:70`), all its readers, and `tools/screenshots/measure.ts:29` (`stretchApp`)
+- Proof: a search for `--vh` over the whole repository finds one place that sets it besides the token itself: `stretchApp`, which keeps the height of the window while it makes the app taller for a picture of the full page. It neither frames nor scales the app. The sentence came with the prototype in c26d4c76 (2026-11-04). The prototype's `.pane-scale` rule set `--vh` and scaled the app; d320395e (2026-12-24, #1160) deleted it.
+- What you tried to save it: could the web app itself be drawn in a frame? The only frame in `web/` is the one for official posts inside the app (`web/src/reader/OfficialBox.tsx:57`), and it does not set `--vh`. Is the screenshot tool the "host"? No, as said above.
+- Must keep working, and how to check it: nothing runs differently, only a comment changes.
+- Step first: none
+- Goes before or with: nothing. T31-22 changes other lines of the same comment (`:9-10`).
+- Rough lines that go: 1
+
+<!-- from v3/T27.md -->
+### R2-T27-2 The name of a unit in the stored-state check
+- Verdict: delete now
+- Merged from: P29-10
+- What it is, and which older thing it serves: the check notes a `name` for every function and object it reads, and nothing reads that name. It is dead code; no older version is known to be behind it.
+- Places, all in `tools/checks/writes/write-graph.ts`:
+  - `name` in `interface Unit` (`:26`): delete
+  - `name` in the object that `added` builds (`:315`): delete
+  - the parameter `name` of `added` (`:311`), and the argument in its two calls in `unitsOf` (`:291` the last `name`, `:304` `` `${name}.${key}` ``): delete
+  - Stays: the parameter `name` of `unitsOf`, which builds the id
+- Proof: units are found by their id, the key of the map `units`. With the field and the parameter removed, the type check passes, so no reader exists. `check:stored-state` still prints "stored state ok" and `test/stored-state-rules.test.ts` passes. 15868267 (2026-12-28, #1384) brought the check.
+- What you tried to save it: a message that prints the name would need it, but the type check would have found such a reader. The tests build their graph with `writeGraph` and never make a `Unit` by hand.
+- Must keep working, and how to check it: `pnpm run check:stored-state` and `node_modules/.bin/vitest run test/stored-state-rules.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2, and parts of 3
+
+<!-- from v3/T27.md -->
+### R2-T27-3 The question whether a picture's address is null when an X passage is removed
+- Verdict: delete now
+- Merged from: Q14-15
+- What it is, and which older thing it serves: `withdrawnPhotos` asks `route !== null` for a value that is never null. It is left over from an earlier line of the same function, `key === null ? null : fileRouteOf(key)`.
+- Places:
+  - `src/features/x/core/x-passage-writes.ts:46`: becomes `return before.includes(route) && !text.includes(route);`
+  - Stays here: the check `key === null` at `:42`. R1-T04-1 changes that one.
+- Proof: `fileRouteOf` (`src/core/contract/file-keys.ts:259-261`) returns a `string`, and throws for a key that is not a picture's file key. It has had this return type since 2ab51b74 (2026-11-09, #182). 190f4993 (2026-12-27, #1321) replaced the line that could give null with the separate check at `:42` and kept the comparison.
+- What you tried to save it: a damaged key in the database. `fileRouteOf` throws for it before the comparison, so the comparison refuses nothing.
+- Must keep working, and how to check it: a photo goes with the X post that held it, and a photo that the remaining text still shows stays. `node_modules/.bin/vitest run test/x-posts.test.ts test/x-removed-copies.test.ts test/x-passage-marks.test.ts` passes without the comparison.
+- Step first: none
+- Goes before or with: R1-T04-1 rewrites the same function. Either order works.
+- Rough lines that go: part of 1
+
+<!-- from v5/T27.md -->
+### R4-T27-1 The case of a missing X API token while post ids are uploaded
+- Verdict: delete now
+- Merged from: P12-4
+- What it is, and which older thing it serves: `uploadedBatch` sends the ids of stored posts to X for the Daily check. It returns without a word when the batch has no X API token. No caller can pass such a batch. It is dead code; no older version is behind it.
+- Places, both in `src/features/x/core/x-check-end.ts`:
+  - `:70` (parameter `batch` of `uploadedBatch`): `Readonly<Batch>` becomes `Readonly<OpenBatch>`
+  - `:76` (`if (token === null) return;`), with the empty line after it: delete
+  - Stays: the same test in `cancelledQuietly` (`:21`) and in `endedBatch` (`:53`), and `token: string | null` in `Batch` (`:13`)
+- Proof: `uploadedBatch` has two callers, `openedBatch` (`src/features/x/core/x-check-batch.ts:57`) and `uploadedAgain` (`src/features/x/core/x-check-step.ts:107`). Both hold an `OpenBatch`, whose token is a string. In the second case `steppedBatch` has already returned when the token is null. The line came with 337c131f (#963, 2026-12-06). 6c6e1ca7 (#1342, 2026-12-27) gave the batch with a token its own type `OpenBatch`, but did not use it here.
+- What you tried to save it:
+  - The owner removes the token while a check runs: the batch keeps the token that was read at the start of the step, so it does not become null here. X then refuses the call, and that refusal is handled below the line.
+  - The token is gone at the next step: `steppedBatch` ends a job that is past its deadline through `failedBatchJob` and otherwise returns. That path reaches `cancelledQuietly` and `endedBatch` without a token, so their tests stay.
+- Must keep working, and how to check it: the Daily check uploads its ids and ends with a reason when X refuses. With the change, `pnpm run typecheck`, Oxlint on `src/features/x` and ten test files for the X checks passed (45 tests, among them `test/x-daily-check.test.ts`, `test/x-check-wire.test.ts` and `test/x-check-charge.test.ts`).
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+<!-- from v5/T27.md -->
+### R4-T27-3 The warning about the script once stored in the Amp settings
+- Verdict: delete after a step
+- Merged from: U6-46
+- What it is, and which older thing it serves: a doc sentence tells the reader to leave the pre-setup script in the Amp project settings empty, "because the one stored there overwrote `.agents/resume`". It speaks of one script, from the time before the repository held the setup of an Amp machine.
+- Places:
+  - `docs/architecture/development-environment.md:74`: delete the sentence "Leave the pre-setup script in the Amp project settings empty, because the one stored there overwrote `.agents/resume`." The rest of the paragraph stays.
+- Proof: 0aa6acf4 (#1134, 2026-12-22) moved the stored script into `.agents/setup` and `.agents/resume`. Its message says to clear the stored one "just before this merges", because it would overwrite the tracked `.agents/resume`. A search for "pre-setup" finds no other place, and no script or check reads that setting.
+- What you tried to save it: the finder would keep the advice and delete only its reason. But the advice has no other reason: a new pre-setup script does no harm unless it writes `.agents/resume`, as the old one did. That `.agents/setup` and `.agents/resume` prepare the machine is said in the sentence before, which stays.
+- Must keep working, and how to check it: a new Amp machine starts with the devenv environment. `pnpm run check:doc-refs`
+- Step first: open the Amp project settings and check that the pre-setup script is empty. If it is not, clear it. The repository cannot show this.
+- Goes before or with: nothing. T27-1 changes line 65 of the same file.
+- Rough lines that go: 1 sentence
+
+<!-- from w6/T27.md -->
+### R5-T27-3 Unused property on the unmatched API handler
+- Class: B
+- Verdict: delete now
+- Merged from: S09-9
+- What it is, and which older thing it serves: An unread copy of the access category on the middleware function. No former consumer established.
+- Places:
+  - `src/http/access.ts:218` — Give `unrouted` the return type `MiddlewareHandler<BlankEnv>` already returned by `gated` at `src/http/access.ts:161`.
+  - `src/http/access.ts:221-231` — Return the existing `gated<BlankEnv>(...)` call directly. Delete only this `Object.assign`.
+- Proof: The sole caller, `app.all` at `src/http/app.ts:48`, takes ordinary middleware. Even before a155b0fb split out this handler, `whoOf` used the registry (5f9f8fe6). The direct `gate.who` reads at `src/http/openapi.ts:47` and `src/http/openapi.ts:66` use declared routes. Keep `gateOf` at `src/http/access.ts:188`.
+- What you tried to save it: Policy checks at `src/http/policy-check.ts:19-22` and origin checks at `src/http/access.ts:96` call `whoOf` at `src/http/access.ts:247-248`. Keep the registration at `src/http/access.ts:178` and facts including `who` at `src/http/access.ts:222`.
+- Must keep working, and how to check it: Run access tests. Check unknown API paths with and without credentials, body limits and route-specific cache behavior.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2 plus part of 1
+
+<!-- from w6/T27.md -->
+### R5-T27-4 Empty text after highlight validation
+- Class: A (nullable post text passed straight to highlight projection before fdecfec6)
+- Verdict: delete now
+- Merged from: S13-14
+- What it is, and which older thing it serves: The final empty string used to handle a null post body. Earlier normalization now handles that case.
+- Places:
+  - `src/features/item/core/highlights.ts:166` — In `createHighlight`, remove the target-kind conjunct. Keep the early no-comment result for `text === null`.
+  - `src/features/item/core/highlights.ts:168` — Pass `text` directly to `projectText`. The preceding return narrows it to a string.
+- Proof: In 15075039 the post branch returned nullable `postTextOf` directly. Commit fdecfec6 moved the default ahead of Markdown conversion at `src/features/item/core/highlights.ts:164`. `postMarkdown` at `src/core/contract/pasted-text-contract.ts:13-20` always returns a string. Only the comment lookup at `src/features/item/core/highlights.ts:163` can now yield null.
+- What you tried to save it: Keep the default before conversion even for missing files so Reddit text still receives its fences. Empty strings still reach selector validation.
+- Must keep working, and how to check it: Run highlight-note and check missing comments, missing post text, stale revisions and selector mismatch.
+- Step first: none
+- Goes before or with: remove both redundant expressions together
+- Rough lines that go: parts of 2
+
+<!-- from w6/T27.md -->
+### R5-T27-6 Optional Markdown node
+- Class: A (react-markdown component contract replaced by 029a4b54)
+- Verdict: delete now
+- Merged from: S31-4
+- What it is, and which older thing it serves: The former renderer allowed a missing node in component props.
+- Places:
+  - `web/src/reader/PostTextComponents.tsx:22-24` — Require `readonly node: HastNode` in `WithNode`, shared by `Block` at `web/src/reader/PostTextComponents.tsx:105`, `Table` at `web/src/reader/PostTextComponents.tsx:115` and `Pasted` at `web/src/reader/PostTextComponents.tsx:149`.
+  - `web/src/reader/PostTextComponents.tsx:40-43` — Require `Readonly<HastNode>` in `columnsOf` and call `firstRow(node)` directly.
+  - `web/src/reader/PostTextComponents.tsx:85-86` — Require `Readonly<HastNode>` in `codePartsOf` and start the lookup with `node.children?.find`.
+- Proof: cbe7e6f7 carried optional props into this module under react-markdown. Since 029a4b54, `PartProps` requires the node at `web/src/reader/MarkdownTree.tsx:13-15`. The component maps go through `PostText` at `web/src/reader/PostText.tsx:43` and `web/src/reader/PostText.tsx:58`. The only custom component dispatch, `elementOf` at `web/src/reader/MarkdownTree.tsx:94`, supplies the node after spreading attributes.
+- What you tried to save it: Even malformed Markdown reaches these private components with a node. Keep optional children, missing rows and empty code handling.
+- Must keep working, and how to check it: Run markdown-tree and reader-text with a table, code and pasted text.
+- Step first: none
+- Goes before or with: update both helpers with WithNode
+- Rough lines that go: parts of 5
+
+
+None.
+
+<!-- from w6/T27.md -->
+### R5-T27-11 Unreachable for-of initializer
+- Class: B
+- Verdict: delete now
+- Merged from: S51-1
+- What it is, and which older thing it serves: An attempt to bind an uninitialized declaration to a loop iterable. No older form identified.
+- Places: `tools/checks/writes/tested-findings.ts:915-919` in `boundByDeclaration`, delete both parent lookups and use `const value = declaration.init`. Keep the null return at `tools/checks/writes/tested-findings.ts:921`.
+- Proof: Both calls at `tools/checks/writes/tested-findings.ts:851` and `tools/checks/writes/tested-findings.ts:864` use the binding from `named` at `tools/checks/writes/tested-findings.ts:840`. Local lookup at `tools/checks/writes/source-model.ts:293-309` and export lookup at `tools/checks/writes/source-model.ts:255-270` use direct block or program statements. See `tools/checks/writes/source-model.ts:208` and `tools/checks/writes/source-model.ts:152-166` for map construction and named export unwrapping. A loop's left declaration is a child of ForOfStatement.
+- What you tried to save it: A shadowed outer declaration still has its own parent. Indexing the loop node does not register its left binding.
+- Must keep working, and how to check it: Run check-writes for uninitialized let and ordinary destructuring.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 4
+
+<!-- from w6/T27.md -->
+### R5-T27-13 Impossible assertion depth at entry
+- Class: B
+- Verdict: delete now, depth condition only
+- Merged from: S51-14
+- What it is, and which older thing it serves: An unreachable depth cutoff in a nonrecursive entry point. No older form identified.
+- Places: `tools/checks/writes/tested-findings.ts:439` in `columnsAsserted`, delete only `|| hops > MAX_HOPS`. Retain the call narrowing.
+- Proof: The sole invocation at `tools/checks/writes/tested-findings.ts:424` passes zero. MAX_HOPS is eight at `tools/checks/writes/tested-findings.ts:23`. The visitor at `tools/checks/writes/tested-findings.ts:451-459` calls itself and passes incremented depth to columnsRead, never back to columnsAsserted.
+- What you tried to save it: Recursive reads still need their own cutoffs. The remaining call, member and pattern checks in S51-14 are class C. Removing them requires narrower parameter types or moving tests into callers, including the callback and argument binding paths.
+- Must keep working, and how to check it: Run typecheck and check-writes for assertion functions and nested reads. Preserve depth propagation at `tools/checks/writes/tested-findings.ts:445` and `tools/checks/writes/tested-findings.ts:453`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+<!-- from w6/T27.md -->
+### R5-T27-20 Unused module override in write traversal
+- Class: B
+- Verdict: delete now
+- Merged from: U2-26, U5-41 (each)
+- What it is, and which older thing it serves: An unused option to traverse a list in a different module. No older form identified.
+- Places: `tools/checks/writes/source-writes.ts:656-659` in `gather`, delete the local `each` parameter `from = module` and use the enclosing `module` in the object passed to gather.
+- Proof: All five calls at `tools/checks/writes/source-writes.ts:665-669` pass only nodes. The only other use passes the helper to gatherCall at `tools/checks/writes/source-writes.ts:701`, whose callback signature at `tools/checks/writes/source-writes.ts:715` and calls at `tools/checks/writes/source-writes.ts:757-761` take only nodes.
+- What you tried to save it: Cross-module values, results and arguments use direct calls at `tools/checks/writes/source-writes.ts:675-686`, `tools/checks/writes/source-writes.ts:738` and `tools/checks/writes/source-writes.ts:754`. Preserve their modules and visited sets.
+- Must keep working, and how to check it: Run check-writes for imported builders and list operations.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 2
+
+<!-- from w6/T27.md -->
+### R5-T27-21 Second empty traversal default
+- Class: B
+- Verdict: delete now
+- Merged from: U2-27, U5-41 (asksFor)
+- What it is, and which older thing it serves: An unused default for the private traversal path. No older form identified.
+- Places: `tools/checks/writes/source-writes.ts:1049` in `asksFor`, delete ` = []` from `through: Through`.
+- Proof: The only caller at `tools/checks/writes/source-writes.ts:1085` always passes through. The enclosing asksAny supplies its own default at `tools/checks/writes/source-writes.ts:1073`, including for explicit undefined.
+- What you tried to save it: An empty path enables caching at `tools/checks/writes/source-writes.ts:1050-1053`. Preserve those checks and the bypass for nonempty paths.
+- Must keep working, and how to check it: Run check-writes for direct and forwarded conditions.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+
+None.
+
+<!-- from w7/T27.md -->
+### R6-T27-1 Scope lookup for a non-identifier
+- Class: A (removed lint rules that passed general syntax nodes)
+- Verdict: delete now
+- Merged from: V25-12
+- What it is, and which older thing it serves: The private scope lookup still accepts arbitrary syntax nodes and returns null for non-identifiers. The former tool cleanup rule passed member calls through this path.
+- Places: `tools/checks/lint/syntax.ts:27-29` (`variableOf`) narrow `identifier` to the existing `Name` at `tools/checks/lint/syntax.ts:5` and delete the early return and blank line.
+- Proof: Before 5a4f4fcb, `tools/oxlint/threadsift/rules/tool-cleanup.ts:66-68` (`givenToHolder`) passed the callee even for a member call like `holder.own(...)` to `tools/oxlint/threadsift/shared/bindings.ts:274-275` (`importedModule`), which forwarded it to `variableOf`. That commit removed those callers and made the lookup private. Its only callers now are `tools/checks/lint/syntax.ts:43-44` (`definitionOf`, taking `Name`) and `tools/checks/lint/syntax.ts:95-96` (`usesOf`, taking `BindingIdentifier`). The latter has type tag `Identifier` at `node_modules/@oxlint/plugins/index.d.ts:1519-1525`.
+- What you tried to save it: Keep the identifier checks in `tools/checks/lint/listed-file-deletes.ts:20` (`picksByKind`), `tools/checks/lint/listed-file-deletes.ts:36-38` (`pushedInto`), `tools/checks/lint/listed-file-deletes.ts:67-69` (`sourcesOf`), `tools/checks/lint/state-owner.ts:32` (`importedFrom`), `tools/checks/lint/state-owner.ts:114-117` (`isDatabase`) and `tools/checks/lint/syntax.ts:66-68` (`valueOf`). They already exclude destructuring, member expressions and other non-identifiers. Keep the unresolved-name return at `tools/checks/lint/syntax.ts:40`.
+- Must keep working, and how to check it: Typecheck both projects and run the guard and state-owner lint tests. The earlier isolated check reported both typechecks and 26 guard plus 23 state-owner tests passing with linked dependency verification disabled and an empty interface list for the child proxy. This review verified the call paths by inspection.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+<!-- from v8/T27.md -->
+### R7-T27-1 The null check before comparing the Grok Bot address on Remove
+- Class: B
+- Verdict: delete now
+- Merged from: Y45-15
+- What it is, and which older thing it serves: after the owner removes the Grok Bot, the form empties the address field if it still shows the saved address. The line first asks whether the saved address is null. The comparison behind it already gives false in that case. No older version is behind it.
+- Places:
+  - `web/src/grok-bot/use-grok-bot-form.ts:115` (`useRemove`): becomes `if (grokBotAddressOf(value) === view.webhookUrl) set("");`
+- Proof: `grokBotAddressOf` always returns a string (`src/core/contract/grok-bot-contract.ts:36-40`), and a string is never equal to null. `webhookUrl` is null only when no bot is configured (`grok-bot-contract.ts:55`, `src/features/ai/core/grok-bot-settings.ts:61`). Both forms then do nothing. `keyIsRequired` at `use-grok-bot-form.ts:45` already compares the same two values without the check. 16b3da46 (#1144, 2026-12-24) wrote the line in this form.
+- What you tried to save it: an empty field without a saved bot gives `"" === null`, which is false. A second tab that removed the bot first does not change the result either. The type checker does not need the check: `pnpm run typecheck`'s main project passed in a throwaway copy without it. R2-T27-3 is the same kind of comparison in another file.
+- Must keep working, and how to check it: Remove empties a field that shows the saved address, and keeps a new address that was typed but not saved. No test file covers this, so check it in Settings. Oxlint was not run on the change.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+

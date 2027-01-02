@@ -1,0 +1,141 @@
+### Y46-1 Agent change migration
+- Kind: removal
+- Fold the two columns into the baseline. Retire this upgrade's Restore interlock, Export invalidation, change-log reset, job cleanup and scope conversion.
+- Places: migrations/0007_agent_change.sql:1,3,5,7,9,11,13
+- Proof: A fresh baseline has no prior runs, change rows or digest-scoped tokens. Commit fc8e5564 explains the privilege mapping and agent corrections. Keep nullable caller and title for automated Tidying (src/features/catalog/core/tidy-kind.ts:138-142).
+- Needs a step first: With owner approval, stop writers, resolve blocking Restores, finish or retire affected Exports and jobs and convert each database once. For recognized scope arrays convert digest to change only alongside add, otherwise drop digest. Reconcile migration records and verify a fresh Export restores before discarding earlier backups (roadmap.md:7).
+
+### Y46-2 Wake a behind-version Bot with a sample Digest
+- Kind: removal, my choice
+- The release task and retry ledger wake an idle older Bot to check for an update. Removing the wake outright loses proactive checks until other activity or manual update.
+- Places: src/features/ai/core/bot-release-wake.ts:24-45,48-74 (releaseDispatch, checkRelease, wakeBotForRelease)
+- Proof: Line 59 requires a reported version below the expected one. The sample answer serves no library or user verification request. The script ends a ping at bot/scripts/threadsift.sh:514 but checks for updates after task completion at :960. Keep the owner's setup test Digest in bot/setup.md:16.
+- Needs a step first: To keep automatic wake, implement the ping update check and install that Bot everywhere first (roadmap.md:26). Replace sample dispatch with a ping and retain bounded wake frequency. Settle outstanding release tasks and reconcile stored release-wake rows before dropping their purpose and release bookkeeping.
+
+### Y46-3 Missing authors on a newly fetched thread
+- Kind: removal
+- Drop the empty-array fallback and make parsed authors required.
+- Places: src/features/item/core/store-media.ts:62, src/features/source/core/stored-thread.ts:20, src/features/item/core/x-author-rows.ts:13
+- Proof: Reddit thread fetching ended in 1a54df54. Both current paths (src/features/x/core/x-api-stored.ts:40 and src/features/x/core/x-verify-thread.ts:20) and direct Paste (src/features/x/core/x-thread.ts:237) use parseJoinedXThread, which supplies authors at :185. A missing picture remains valid.
+- Needs a step first: none. These are in-memory parse results.
+
+### Y46-4 Non-status address in thread media processing
+- Kind: removal
+- Remove the second status-link test on a freshly fetched thread.
+- Places: src/features/item/core/store-media.ts:1,56
+- Proof: The API reader requires a status address before fetching (src/features/x/core/x-source-reader.ts:58, src/features/x/core/x-api-read.ts:99). Bot intake validates the normalized status and queues its matching spelling (src/features/x/core/x-intake-answer.ts:56,82, src/core/contract/link-place.ts:9-16). Continuations reuse that address (src/features/x/core/x-verify-publish.ts:41). Direct Paste bypasses storeMedia. Keep external URL validation and the separate null text case.
+- Needs a step first: Check and finish or requeue older X verification jobs with inconsistent addresses before switching.
+
+### Y46-5 Unguarded single-link queue write
+- Kind: removal
+- Remove optionality from Around.guard.
+- Places: src/features/paste/core/item-queue.ts:42-44,62
+- Proof: The sole writeQueued call builds a SQL guard unconditionally from the claim and standing condition (src/features/paste/core/save-link.ts:82-83). Keep commit's general guard support.
+- Needs a step first: none.
+
+### Y46-6 Batch insert result nobody reads
+- Kind: removal
+- Drop the created flag from the grouped result passed to writeRun.
+- Places: src/features/paste/core/item-queue.ts:107-137, src/features/item/core/pasted-item.ts:52,80-82
+- Proof: saveRun guards that the new URLs are absent (src/features/paste/core/item-save.ts:76-82). writeRun reads only queued jobs and items and determines added versus known from the original run. Keep insertion, budget checks and the single-link created result at item-queue.ts:67-74.
+- Needs a step first: none.
+
+### Y46-7 Missing language predicate fallback
+- Kind: removal
+- The SQL false fallback after and cannot fire.
+- Places: src/features/ai/core/ai-kind.ts:29
+- Proof: Drizzle and returns undefined for no defined conditions. Even when the kind omits holds, languageHolds always returns a SQL expression (src/features/ai/core/ai-settings-revision.ts:17-19). Preserve the language condition and optional kind condition, composing them explicitly to satisfy the type.
+- Needs a step first: none.
+
+### Y46-8 Tidying with a Digest id but no title
+- Kind: removal
+- Remove the second independent null case in tidyInput by representing the joined Digest as present or absent.
+- Places: src/features/catalog/core/tidy-kind.ts:96
+- Proof: filingReads left joins the same digests row for id and title (src/features/catalog/core/filing.ts:31-32,40). Title is NOT NULL (src/core/schema/digest-tables.ts:34). Missing joins still need skipping and filedAs still compares Items whose Digest disappeared.
+- Needs a step first: none.
+
+### Y46-9 Maximum Digest id recorded on a Tidying
+- Kind: removal
+- No reader uses this computed revision of a Tidying.
+- Places: src/features/catalog/core/tidy-kind.ts:205
+- Proof: The model and Bot paths forward inputRevision for insertion. Its behavioral reads are limited to Digest text withdrawal (src/core/ai-tasks/ai-task-text.ts:22-29) and X intake (src/features/x/core/x-intake-writes.ts:36). Tidying checks actual Digest ids at :203 and compares the sent fields at :122-130. Keep those and the shared column for its users.
+- Needs a step first: Supply a neutral value for unused revisions at the shared insert boundary while src/core/schema/ai-task-tables.ts:15 requires a number.
+
+### Y46-10 Screenshot theme fallback
+- Kind: removal
+- Drop the fallback to DEFAULTS.theme inside shoot.
+- Places: tools/screenshots/shoot.ts:97-102,171
+- Proof: An unknown theme throws before any screenshot is scheduled. An omitted option already selects light at :51. Pass the validated theme into shoot if needed for narrowing.
+- Needs a step first: none.
+
+### Y46-11 Verification fixture's obsolete caller result
+- Kind: removal
+- Remove the caller property returned through startedWait and verifyingTask.
+- Places: test/grok-bot-provider-fixtures.ts:91,99-101
+- Proof: Commit 28bc8046 deleted the test that called caller.abort(). All remaining callers take only result or verdict (test/grok-bot-provider-verify.test.ts:37,51,65,72,84). Keep the local controller and cleanup at :82-88 in the fixture.
+- Needs a step first: none.
+
+### Y46-12 Unreachable bot command parser defaults
+- Kind: removal
+- Remove fallback values for guaranteed captures and the empty first split element fallback. Keep the optional route prefix test.
+- Places: test/bot-script-commands.ts:103,107,110,131-134
+- Proof: CHOICE at :99 has named groups and mandatory indent (possibly empty). Splitting a string on the nonempty esac delimiter always produces a first string. The label regex at :108 requires both captures and ROUTE at :120 requires all four, even when template is empty. A malformed line fails to match and route coverage is still checked at :137.
+- Needs a step first: none. Use explicit capture assertions where TypeScript needs narrowing.
+
+### Y46-13 Unarmed activation callback defaults
+- Kind: removal
+- The initial send and sending stubs cannot run.
+- Places: web/src/data/held-activation.ts:19-23,29-33,43-49,69
+- Proof: live requires armed before attempt can invoke either callback. Only arm sets it and synchronously installs both callbacks together (web/src/kit/use-activation.ts:38-40). Represent the unarmed case without dummy functions. Keep the real other outcome for stopped, changed and expired attempts.
+- Needs a step first: none.
+
+## Looked old but stays
+- web/src/base/address.ts:18-19,54,95 — both bot panels exist. Empty link input can normalize to no share parameters, and current Share emits refreshed (src/features/paste/http/share-routes.ts:46).
+- src/features/backup/core/backup-item-table.ts:32 — current Exports omit null optional cells (src/features/backup/core/export-record-line.ts:52-53), including when no work or page is pending.
+- src/features/backup/core/restore-file-window.ts:29,44,64 — later passes replace files during an Export. Item key matching allows long numeric suffixes, so filename length checks and repair byte limits still protect Restore.
+- test/bot-script-commands.ts:71,79-82,92 — bot-v15 is arbitrary valid test data. task-answer is the public way to exercise task-intake (bot/scripts/threadsift.sh:456,554-555).
+- bot/setup.md:10,14,16,20 — both bootstrap skills exist, staging can fail on first setup, Settings ping and setup verification differ, and bot/update.md:13 reads version memory for change summaries.
+- test/highlights-paging.test.ts:20,27 — the read-scoped API exposes dates to token callers even though the web list omits them (src/features/item/http/highlights-page-route.ts:15-26, test/openapi.test.ts:197).
+- web/src/data/held-activation.ts:53-55 and test/owner-key-lost-answer.test.ts:62 — losing a successful activation response leaves today's tab with a stale cookie.
+- test/library-list.test.ts:172,213,244,286,379,410 — delayed reads and writes race within one build.
+- web/src/kit/use-countdown.ts:49 — clock divergence makes the remaining time unknown (web/src/base/clock-deadline.ts:18-21).
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/library/Tidied.tsx
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind.ts
+- read ~/.cache/threadsift-compat/src/migrations/0007_agent_change.sql
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-metered.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/thread-paste.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/address.ts
+- read ~/.cache/threadsift-compat/src/test/bot-script-commands.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/item-queue.ts
+- read ~/.cache/threadsift-compat/src/test/worker-adapters.test.ts
+- read ~/.cache/threadsift-compat/src/tools/screenshots/shoot.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/change-trigger.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-file-window.ts
+- read ~/.cache/threadsift-compat/src/test/digest-model.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-kind.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/AuthShell.tsx
+- read ~/.cache/threadsift-compat/src/bot/routines/threadsift-webhook.md
+- read ~/.cache/threadsift-compat/src/bot/setup.md
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-failed-picture.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-focus-new-rows.ts
+- read ~/.cache/threadsift-compat/src/test/grok-bot-provider-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/library-list.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/pending-page-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-wake.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/SettledAnnouncement.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-paste-field.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/PagePaste.tsx
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/backup-item-table.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/Tooltip.tsx
+- read ~/.cache/threadsift-compat/src/src/core/schema/github-tables.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/held-activation.ts
+- read ~/.cache/threadsift-compat/src/web/src/highlights/use-highlights-page.ts
+- read ~/.cache/threadsift-compat/src/test/x-intake-bodies.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/use-countdown.ts
+- read ~/.cache/threadsift-compat/src/test/x-withdraw-item.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/store-media.ts
+- read ~/.cache/threadsift-compat/src/test/highlights-paging.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-off-choice.ts
+- read ~/.cache/threadsift-compat/src/test/owner-key-lost-answer.test.ts

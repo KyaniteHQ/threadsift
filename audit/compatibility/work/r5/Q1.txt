@@ -1,0 +1,121 @@
+# Q1: writers against readers, database (commit d87f10a4)
+
+### Q1-1 Migrations 0001 to 0008 and their conversion statements
+- Kind: removal
+- What / which older thing it serves: the chain that turns a database of an earlier build into today's. It ends open Exports, closes jobs, rewrites token rights (`digest` to `change`), resets reading positions, wipes Reddit text, rebuilds `jobs`, `settings` and `threads`, and drops tables that 0000 still creates.
+- Places: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`; the tables in `migrations/0000_library.sql` that a later file drops (for example `catalog_version`, `log_entries`, `log_start`, the proposal and pin tables) and their first rows at the end of that file; `migrations/meta/`.
+- Proof: on an empty database every `UPDATE`, `DELETE`, guard insert and copy between tables in these files finds no user row. Only the final tables, indexes, triggers and first rows matter, and one baseline file can create those. I built the whole chain on an empty local SQLite database and it ran through; I did not build a baseline to compare.
+- Needs a step first: every database of the owner must have all nine migrations applied, its migration records must be rewritten to the one baseline name, and a fresh Export must be made and restored once on the new build. Rebuild and `ALTER` steps left another column order than the schema, so compare objects by name, not by position.
+
+### Q1-2 Column defaults that exist for rows older than the column
+- Kind: removal
+- What / which older thing it serves: `digests.from_comments` DEFAULT `'[]'` and `ai_settings_revision.language` DEFAULT `'en'` were needed by `ALTER TABLE ... ADD ... NOT NULL` on tables that already held rows.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `src/core/schema/ai-settings-tables.ts:55`; `migrations/0002_one_digest.sql:93,206`.
+- Proof: the only writer of `digests` outside a Restore is `digestReplaced` (`src/core/digest-state/digest-stored.ts`), called by `digestWrites`, whose input type requires every column; a Restore names the column too (`backup-tables.ts:90`). `ai_settings_revision` is inserted once, by the first rows of migration 0000, and afterwards only updated (`ai-settings-revision.ts:39`).
+- Needs a step first: the baseline of Q1-1, whose first row must name the language itself. Without the `digests` default, `digestReplaced` should take a type that requires the field.
+
+### Q1-3 Column `source` of `threads` and `thread_comments`
+- Kind: removal
+- What / which older thing it serves: it told Reddit threads from X threads. Reddit threads are no longer stored since 71e9f1fc (#1441).
+- Places: `src/core/schema/thread-tables.ts:23,41` with both composite foreign keys and both checks; `uniqueIndex("items_id_source")` in `src/core/schema/item-tables.ts:72`, which exists for those keys; `THREAD_SOURCES`, `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; `Owner.source` in `src/features/item/core/thread-store.ts`; filters in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts:36-41`.
+- Proof: `threads_source_check` allows only `'x'`, and the value is copied from the Item at each write. Every filter on it is therefore always true. What would go with it is the database rule that a thread belongs to an X Item; the callers already store threads for X only. A plain foreign key on `item_id` stays needed.
+- Needs a step first: schema change through the baseline, and a fresh Export, because the column is in the Export.
+
+### Q1-4 `'reddit'` in `thread_comments_source_check`
+- Kind: removal
+- What / which older thing it serves: it still allows comments of the Reddit threads that earlier builds stored.
+- Places: `src/core/schema/thread-tables.ts`, check `thread_comments_source_check`; `migrations/0000_library.sql`.
+- Proof: the one writer, `threadWrites` (`src/features/item/core/thread-store.ts:149`), first inserts the `threads` row with the same source, and that table refuses everything but `'x'`. A Reddit comment can therefore never be written. Migration 0002 deleted the stored ones. Falls away with Q1-3; on its own it becomes `= 'x'`.
+- Needs a step first: schema change through the baseline.
+
+### Q1-5 Agent token rights that cannot be read
+- Kind: removal
+- What / which older thing it serves: a token row whose `scopes` hold something this build does not know, such as the former right `digest`.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-56` (`scopesOf`, log `token-scopes-unreadable`); `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:283`; the web code that shows this state. Added by b18827cf (#1092).
+- Proof: `scopes` is written only when a token is created, as JSON of a checked list of `SCOPES`. Tokens are not in an Export. Only a row of another build, or a hand-edited database, reaches the branch. A plain parse afterwards fails the request, so such a token still gets no rights.
+- Needs a step first: none once migration 0007 has run on the owner's databases.
+
+### Q1-6 Look values this build does not know
+- Kind: removal
+- What / which older thing it serves: `instance_look` rows with a choice that an earlier build offered, such as the former Styles `library`, `broadsheet` and `workbench`. They are shown as the default.
+- Places: `src/core/contract/look-contract.ts`, `storedLook` (the `parsed.success ? ... : default` branch); `src/features/access/core/instance-look.ts:12`.
+- Proof: both writers, `writeLook` and `initializedLook`, take values that `LookValuesSchema` has checked against the same lists, and the table is not in an Export. With today's build alone the fallback is never taken. Rows with gone keys (`font`, `accent` and others) are not read at all.
+- Needs a step first: on each Instance, choose the Style, Theme, Card images and Text width once, or delete rows of `instance_look` with unknown keys or values. Otherwise a plain parse fails on such a row.
+
+### Q1-7 Restore turns the Digest mark `key-refused` into `interrupted`
+- Kind: removal
+- What / which older thing it serves: the Restore finish of an earlier build queued Items marked `key-refused` again, and this rewrite (49a5577f, #1027) kept that from happening to an open Digest.
+- Places: `src/features/backup/core/restore-rewrites.ts:55`, and the parameter `replaced` of `failedWhen` (lines 29-50).
+- Proof: since a18fc5a9 (#1326) the retry looks at `provider-unset` only (`src/core/digest-state/digest-sweep.ts:78`), so the reason is gone. One visible effect remains: after a Restore, an Item that had a refused key and an open Digest job says "interrupted" instead of "key refused". Without the special case the original mark stays, as it already does for the other marks.
+- Needs a step first: none.
+
+### Q1-8 Daily copy: a copy counts only for the same build
+- Kind: removal, my choice
+- What / which older thing it serves: `exports.copy_layout` holds a hash of the newest migration, the Export format and the columns. A good copy made by an earlier build does not count as today's copy.
+- Places: `src/features/backup/core/daily-copy-rules.ts:16-38` (`currentLayout`, `copyIsCurrent`); `src/features/backup/core/export-format.ts` (`buildLayout`); `src/features/backup/core/daily-copy.ts` (`dueCondition`); `src/features/backup/core/export-job.ts:93-96`; `docs/architecture/export-backup-and-restore.md:26`. Added by 51d299ff (#1432).
+- Proof: within one build the hash never changes, so the comparison can only fail for a copy of another build. He loses the copy that starts right after an update; the next one comes with the daily rhythm. Until then the newest copy may be one that the new build refuses to restore.
+- Must stay: `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112`) empties the column at the start of a Restore, and `dueCondition`, the running copy and `ofThisLibrary` in `daily-copy-status.ts:44` need that mark. A yes or no column is enough for it.
+- Needs a step first: schema change through the baseline.
+
+### Q1-9 Daily copy: the database must be of this build
+- Kind: removal, my choice
+- What / which older thing it serves: the minutes of an update, when an old program still runs on a database that the new one has already migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`); uses in `src/features/backup/core/daily-copy.ts:73` and `src/features/backup/core/copy-upload.ts:48`.
+- Proof: a program that runs alone has applied its own migrations, so the condition is always true. Without it, an old program could finish or start a daily copy during the update, and that copy could miss new tables or be refused later. The owner deletes nothing by hand: he waits for the next daily copy, or makes an Export after the update. The `rebuild` branch in `copy-upload.ts` stays for the other parts of its condition.
+- Needs a step first: none.
+
+### Q1-10 Restore refusals `other-release` and `other-build`
+- Kind: removal, my choice
+- What / which older thing it serves: recognises a zip of another build, by the migration name and the table columns in its manifest, and says so.
+- Places: the values in `src/core/contract/restore-contract.ts:130-131`, stored in `restores.failure`; `src/features/backup/core/restore-check.ts:54`; `src/features/backup/core/restore-check-unit.ts:32-36,116`; `tableOfOtherBuild` in `src/features/backup/core/export-format.ts:149`; `web/src/settings/restore-text.ts:105-107,140-142`.
+- Proof: a zip made by this build always carries this build's migration and columns. Afterwards a zip with other columns or values is still refused by the checks of each record, with a general message. A zip whose columns are the same but mean something else would no longer be refused, which is the protection he gives up.
+- Needs a step first: a fresh Export on the current build. I saw this only from the column's side; the zip format belongs to another angle.
+
+### Q1-11 X checks in progress that cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: an `x_verifications` row whose stored thread or verdicts do not fit this build, which means it was written before an update.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-48` (kind `unreadable`); `src/features/x/core/x-verify-publish.ts:35`; `src/features/x/core/x-verify-job.ts:59-63` (log `stored-unreadable`); `test/x-verifications.test.ts:96`.
+- Proof: both writers in that folder store typed values of this build, and the table is not in an Export. The test makes the state only by writing broken text into the row. With plain parsing, a row left open over an update that changes its form makes the job fail until its attempts end, and the Item then gets the note `x-unconfirmed` (`exhausted` in `x-verify-job.ts`).
+- Needs a step first: none; no X check should be open during the update that removes it.
+
+### Q1-12 Grok Bot tasks whose stored context cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: an open `ai_tasks` row whose `context` was written before an update that changed its form.
+- Places: `src/features/ai/core/bot-task-kind.ts:23-27` (`currentOf`) and `:89-93`; `src/features/ai/core/bot-task-answering.ts:57-59` ("context: unreadable") and `:83-87`; `src/features/ai/core/bot-task-apply.ts:18-22` ("no longer fits its task"); the null answer of `describe` in `src/features/ai/core/bot-task-send.ts:58` and `src/features/ai/core/ai-task-read.ts:32-34`.
+- Proof: the context is written by `startOf` from the same typed value that the schema describes, and the answer was checked by the same schema before it was stored. Within one build the second parse gives the same result. He loses a clean refusal when an update meets an open task; the task would fail with an error and end at its deadline.
+- Stays: refusing an answer that does not fit its schema, and `unsupported` for a task whose kind has no Bot answer. A task that ends at the same moment has no context any more, so the readers need a plain check for NULL in its place.
+- Needs a step first: none; no Grok Bot task should be open during the update that removes it.
+
+### Q1-13 The bookmark window under the old import name
+- Kind: removal, my choice
+- What / which older thing it serves: `x-bookmarks-marker` was a row name in `imports`, where the Bot kept its bookmark position. Since b18827cf (#1092) the window has its own table, but it kept the address, and the name is reserved.
+- Places: `src/core/contract/import-contract.ts:9,17-19` (`BOOKMARK_IMPORT` and the refusal); `src/features/paste/http/bookmark-window-route.ts:22`; `bot/scripts/threadsift.sh:35-36`; `test/bookmark-window.test.ts:8`, `test/openapi.test.ts:198,205`.
+- Proof: no code reads or writes an `imports` row of that name. The reservation is needed only because the address lies inside `/api/imports/{name}`. With an address of its own, the name and the refusal go. Nothing else is lost.
+- Needs a step first: the Bot release and the Instance must change together, because today's Bot calls this address.
+
+## Looked old but stays
+
+- `ALIAS_RULE` (`src/features/backup/core/restore-rules.ts:70`): refuses a Reddit share link as the opened address of an alias. Today's build never writes one (`open-link.ts:146-150`), so it is a check of invalid input; I found no proof that it targets an old form.
+- `items.reason`, `items.fetch_result`, `items.x_note`, `items.digest_marker`, `exports.failure`, `restores.failure`: every allowed value has a writer today.
+- `highlights.status = 'gone'` with empty `prefix` and `suffix` and `hint = 1`: migration 0002 wrote it, and `reanchoredPost` in `highlight-places.ts` writes it today.
+- `highlights.note_revision` DEFAULT 0: added by `ALTER TABLE`, but `highlight-save.ts` leaves the column out.
+- All other column defaults (`exports`, `restores`, `items`, `item_revisions`, `ai_tasks`, `threadsift_bot`, `x_api_settings`, `x_api_spend`): at least one insert of today leaves the column out.
+- `tidyings.caller` and `tidied_items.title` NULL: added to older rows, but NULL today means the owner's own run and a title that did not change.
+- `x_api_spend.posts` and `users`: read only for the daily log line `x-api-usage`, which compares them with X's own count.
+- `thread_comments.kind = 'more'`, `thread_comments.score`, `threads.reported`, `digests.comments_read`: written and read for X threads.
+- `x_checks.job_name`, `slice`, `bound`, state `claimed`: all used by today's daily X check.
+- `x_settings` without a row, `waiting_links.day_started_at` NULL, `notes.body` NULL: normal states of today's build.
+- `guards` without the number 1: 1 is the value that passes, not a leftover.
+- `media.outcome = 'failed'`: a picture that could not be loaded, and the counter of empty answers for drawn pictures.
+- `RENAMED_TALLY` inside `restores.restored`: marks that a running Restore has already renamed the library.
+- `threadsift_bot` version columns and `ai_tasks.purpose = 'release-wake'` with `release`: the normal way in which the Bot is updated.
+- Triggers `restores_insert_guard` and `restores_update_guard`: they state today's rules for a Restore row.
+- Reddit kinds and `reddit` in `items.source`: Reddit links and hand-pasted Reddit text are still saved.
+
+## Covered
+
+- All 43 tables of `src/core/schema`, column by column: each writer, each reader, NULL, the default, the allowed values and the checks. I also read the columns that the Export, the Restore and the daily copy carry, and migrations 0001 to 0008.
+- `migrations/0000_library.sql`: final tables and indexes; the triggers by their heads, not each body. The `library_changes_*` and `item_revisions_*` families are generated from one list and I did not compare each one.
+- Method: a reference listing by the TypeScript language server for every `table.column`, then reading. The listing does not see columns read from a whole row, so I checked the columns with no reference by hand. Nothing was sampled on purpose.
+- Partial: whether the web app shows each state was checked only where a candidate needed it. The browser queue that calls `/api/settings/look/initialize` and the zip format itself belong to other angles and were not settled here.
+- No tests were run. No search failed in the end; two early searches used wrong options and were repeated.

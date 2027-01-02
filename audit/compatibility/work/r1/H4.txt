@@ -1,0 +1,197 @@
+# H4: commits 09c6fecb (2026-11-28) to 7ef430de (2026-12-12)
+
+All paths are relative to the repository at `d87f10a4`. Nothing was changed there. "Searches" are `grep -rn` over `src web extension test test-worker tools docs bot skills smoke migrations` unless a line says otherwise.
+
+### H4-1 Old spellings of YouTube addresses
+- Kind: removal
+- What / which older thing it serves: Items saved before 2026-12-01, when `parseLink` did not yet turn every YouTube spelling into `https://youtube.com/watch?v=<id>`. Each save, lookup and budget check still searches `items` for other stored spellings of the same video and prefers the oldest.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-80` `storedAddressPaths`
+  - `src/core/kernel/link-naming.ts:7` (import), `:22-45` `storedAddressesRead` and `storedAddresses`, `:47-83` `matchingAddresses` (the `candidates` range scan and the loop that parses stored keys again), `:85-92` `addressesOf`, `:94-99` `storedLink`, `:101-114` `namingOf` (`addresses`), `:130-138` `firstStored` and `namedItem`, `:9-11` `Naming.addresses`
+  - Callers that become a plain comparison with `parseLink(...).normalizedUrl`: `src/features/paste/core/links-held.ts:3,21,30-43`, `src/features/paste/core/page-save.ts:13,68`, `src/features/paste/core/save-link.ts:10,98,242`, `src/features/access/core/agent-token-budget.ts:13,164`, `src/features/item/core/item-filters.ts:19,63`
+  - Tests: `test/kernel-reads.test.ts:11,238-277` (the block "the Item that an address names")
+  - Docs: `docs/architecture/database-and-search.md:65` ("Existing duplicates stay") says that a rule change leaves old rows. No doc names this lookup.
+- Proof: `72853412` (2026-12-01, #899) brought it in. Its message says "When only older spellings exist, reuse the lowest matching Item id" and "Keep stored keys and aliases intact so Restore preserves Item ids". `1196e3e8` (#1180) and `884108e5` (#1255) made it a batch read. Today every stored `normalized_url` comes from `parseLink`. I ran `parseLink(parseLink(x))` against `parseLink(x)` over 158,184 generated YouTube addresses and found no difference, so today's build cannot store a second spelling. `storedAddressPaths` returns nothing for every other host.
+- Must keep working: the rules of `parseLink` themselves, so that all spellings give one Item (`test/link-identity.test.ts`). Short-link aliases (`item_aliases`, `aliasedItemsRead`, the alias branch of `namingOf` and `namedItem`). `heldRead` still has to answer which links are held.
+- Needs a step first: yes. A stored Item with an old spelling would no longer be found, and a new save would make a second Item. Read-only check: read `id, normalized_url` from `items` where the host is a YouTube host, and list the rows where `parseLink(normalized_url).normalizedUrl` differs. Convert those addresses, or merge or delete duplicates, before the code goes.
+- Confidence: high
+
+### H4-2 The column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress of builds from 2026-12-06 to 2026-12-30. It stayed because D1 cannot drop a column that a table CHECK names.
+- Places:
+  - `src/core/schema/item-tables.ts:19-20` `READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`; `:30-33` `readingProgressColumn`; `:54` the column; `:64-67` `items_read_at_end_check`
+  - `src/features/item/core/item-revision-triggers.ts:8` `READING_COLUMNS` holds `reading_progress`, and the generated triggers follow from it
+  - `src/features/backup/core/backup-item-table.ts:31` `leftOut`
+  - `tools/checks/writes/derived-rows.ts:320`
+  - `test/restore-row-rules.test.ts:28-29`, `test/one-digest-migration.test.ts:22`
+  - `docs/architecture/database-and-search.md:38`
+  - `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`, `migrations/meta/0008_snapshot.json`
+- Proof: `0511eadb` (2026-12-06, #967) added it. `0bc2eac0` (2026-12-30, #1440) ended the feature, and `71e9f1fc` (2026-12-30, #1441) emptied it and says it "stays and is empty". No code writes it. The search for `reading_progress|READING_PROGRESS|readingProgress|items_read_at_end` gives only the places above.
+- Must keep working: `items.opened` and its trigger rule. Keep "opened" in `READING_COLUMNS`.
+- Needs a step first: it goes with the new baseline (H4-4), because a migration cannot drop it on D1. Read-only check: `select count(*) from items where reading_progress is not null` must give 0.
+- Confidence: high
+
+### H4-3 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments of builds before 2026-12-30.
+- Places: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json`, `docs/architecture/database-and-search.md:38` (last clause). `migrations/0000_library.sql:759` has the same for `threads`, which `migrations/0002_one_digest.sql:170` already narrowed.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads.source` is checked against `'x'` alone (`src/core/schema/thread-tables.ts:33`). `migrations/0002_one_digest.sql:153` deletes the Reddit rows (`71e9f1fc`, #1441). No writer can produce the value.
+- Must keep working: the `source` columns, the unique index `items_id_source` and the composite foreign keys. The docs give the foreign keys as the reason for the index (`database-and-search.md:64`).
+- Needs a step first: goes with the new baseline (H4-4). Read-only check: `select count(*) from thread_comments where source = 'reddit'` must give 0.
+- Confidence: high
+
+### H4-4 The migration chain 0001 to 0008 and its conversions
+- Kind: removal
+- What / which older thing it serves: databases of builds between the baseline of 2026-12-28 and today.
+- Places:
+  - `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`, folded into a new `migrations/0000_library.sql`; `migrations/meta/_journal.json`, `migrations/meta/0008_snapshot.json`
+  - The conversion statements inside them: `0002_one_digest.sql:1-11,36-42,75-79,95-161,173-177,204-222`; `0004_waiting_links.sql:1-5`; `0006_tidy.sql:1-7,32-38,80`; `0007_agent_change.sql:1-7,13` (scope `digest` to `change`); `0008_highlight_note.sql:1-7`
+  - Tests: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`, and the test in `test/daily-copy-races.test.ts` that applies `0000_library.sql` and then `0001_daily_copy.sql` (around `:215-255`, second file at `:237`)
+  - `test/restore-check-variants.ts:127` names `0001_daily_copy.sql` as the other release. Any other name works, so change it.
+  - Docs: `docs/architecture/database-and-search.md:34` points to the first four statements of `0008_highlight_note.sql`; `:38`
+  - `roadmap.md:7-14` (item 1)
+- Proof: `c1269568` (2026-12-10, #1003) and `d912940c` (2026-12-28, #1400) did the same squash before. Files 0001 to 0008 came with #1432, #1441, #1442, #1443, #1445, #1448, #1449 and #1451. An empty database gets the same final schema from one file.
+- Must keep working: both runners (`src/targets/node/database.ts:49-78`, `src/targets/worker/migrate.ts`), `test/d1-migrations.test.ts`, `NEWEST_MIGRATION` in `src/features/backup/core/daily-copy-rules.ts:12` (reads the journal), seed rows and FTS setup that only a later file adds (for example `0002_one_digest.sql:222`, `0005_search_vocab.sql`), and all triggers.
+- Needs a step first: yes. Bring every real database to 0008 with today's build and finish or cancel any Restore. Then rewrite its `d1_migrations` rows to the one new name, or make a fresh Export and restore it into a new Instance. An Export made before the new baseline is refused by the new build with `other-release`. Read-only check: `select name from d1_migrations order by name`.
+- Confidence: high
+
+### H4-5 Tools and guide text that try or undo a migration over an existing database
+- Kind: removal, my choice
+- What / which older thing it serves: a general mechanism for converting an older database and for going back to an older build.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`, `docs/architecture/ci-releases-and-rollback.md:64-77` ("A migration that copies a table", "Dry run of a migration") and `:179-193` ("Rollback"), the first-statements rule in `docs/architecture/database-and-search.md:34-42`, `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: the dry run is imported by nothing except its own compare module. The search for `migration-dry-run|migration-compare` gives the two files and `ci-releases-and-rollback.md:73`. The gate does not run it.
+- Must keep working: `migrationChanges` (`tools/release-git.ts:105`, `tools/release.ts:5,62`) refuses a migration in a patch release. It serves future releases, not an old build.
+- Needs a step first: use it for the conversion of H4-4 if that helps, then delete it.
+- Confidence: medium. What is lost: a rehearsal of the next migration on a copy of real data, and the written way back.
+
+### H4-6 A Restore that an update crosses: the second release check and the "failed but holds the library" state
+- Kind: removal
+- What / which older thing it serves: a Restore that an older build started and a newer build continues.
+- Places:
+  - `src/features/backup/core/restore-check-unit.ts:102-120` `VerifiedRelease`, `verifiedRelease`; `src/features/backup/core/restore-phase.ts:4,14-23` `afterRelease` and its uses for the phases after `check`
+  - `src/core/library-hold/restore-hold.ts:20` the `failed` and `wrote = 1` half of `HOLDS_LIBRARY`
+  - `src/features/backup/core/restore-state.ts:176` and `src/core/contract/restore-contract.ts:269` `holdsLibrary` of a failed Restore; `src/features/backup/http/restore-route-text.ts:49,71`; `src/http/openapi.ts:96` ("or it failed after it wrote records")
+  - `src/features/backup/core/restore-lifecycle.ts:16,28`: `failed` in `STOPPABLE` as a start of `undo`. `cancelUnwritten` (`:27`) shares the list and still needs `failed`, so split it.
+  - `web/src/settings/restore-text.ts:132-159` `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`; `:183`; `web/src/settings/RestoreBlock.tsx:184`
+  - Tests: `test/restore-steps.test.ts:99-108`, `test/restore-object-recovery.test.ts:70-81`, `test/restore-holding.test.ts` (whole file), `test/library-hold.test.ts:26-46`, `test/migration-fixtures.ts:61-74`; `holdsLibrary: false` in `test/restore-check.test.ts:47` and `test/restore-upload.test.ts:126`
+  - Docs: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"), `:38` ("or while the newest one failed after it wrote rows")
+- Proof: `5de583c0` (2026-11-28, #844) and `861bee23` (2026-11-28, #865) brought the state in. Two moves lead to `failed`: `refuseStart` from `uploading`, before anything is written, and `refuse`, which only `refusedUnit` makes (`restore-lifecycle.ts:20,26`, `restore-check-unit.ts:93`). `refusedUnit` is called from `checkUnit`, which runs before any record is written, and from `verifiedRelease`, which passes on only `other-release` and `other-build` (`:116`). `wrote` is set in `libraryWritten` (`restore-lifecycle.ts:225-230`), after the check phase. So `failed` with `wrote = 1` needs a migration or build that changed during the Restore. The two tests produce it by inserting `9999_newer.sql` by hand.
+- Must keep working: the first check in the `check` phase, which refuses a zip of another release or layout before anything is written. `readRelease` still has to open the manifest and directory for each later phase. The column `wrote` stays: `restore-undo.ts:48`, `restore-lifecycle.ts:177`, `src/core/stored-files/item-file-objects.ts:26` use it. `paused`, `cancelling` and `cancel-failed` stay.
+- Needs a step first: finish or cancel an open Restore before each update. Read-only check: `select state, wrote, failure from restores order by id desc limit 1` must not show an unfinished state, nor `failed` with `wrote = 1`.
+- Confidence: medium. The reachability is proven by reading. The owner decides whether an update in the middle of a Restore may end in a mixed library instead of a clear refusal. A cheaper form is to keep the re-check and let it throw, which pauses the Restore.
+
+### H4-7 Daily copy: rules for a build that is older than the database
+- Kind: removal
+- What / which older thing it serves: the previous Worker that still runs beside a migrated database, and a copy that the previous build began.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` `DATABASE_IS_OF_THIS_BUILD`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48`; the layout half of `copyIsCurrent` in `daily-copy-rules.ts:30-41`, read at `src/features/backup/core/export-job.ts:93-97`; `test/daily-copy-races.test.ts:187-225` (two tests).
+- Proof: `51d299ff` (2026-12-29, #1432) brought it in, outside my slice. Within one build the newest applied migration always equals `NEWEST_MIGRATION`, because both runners apply every file before they serve. The tests reach the rule only by inserting `9999_next.sql` or by writing a foreign `copy_layout`.
+- Must keep working: `inBucket` in `copyIsCurrent` (a changed bucket is a current case) and the failure `replaced`. `copy_layout` itself stays for the empty value that the start of a Restore sets (`src/core/export-runs/export-state.ts:115`, `daily-copy-status.ts:44`). Its hash also makes a new copy at once after an update. That use is general and "my choice".
+- Needs a step first: none. What fails: in the minutes of a Cloudflare deploy the old Worker can store a copy that the new build cannot restore, and count it as good until the next one.
+- Confidence: medium. Another round has to confirm it from the side of the Daily copy.
+
+### H4-8 Three old addresses for the bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: the installed Grok Bot script, which calls `/api/items`, `/api/items/batch` and `/api/topics`.
+- Places: `src/http/app.ts:15-23` `BOT_ADDRESSES`, `servedPath`; `:27` `getPath: servedPath`; `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh:31-34,37`; `test/bot-script-links.test.ts:49` (calls `/api/items`); `AGENTS.md:46` (the exception); `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`
+- Proof: `fc8e5564` (2026-12-30, #1449) moved the routes to `/api/v1` and kept these. The web app and the Extension do not call the three old addresses (search for `/api/items` and `/api/topics` without `v1`).
+- Must keep working: `/api/items/{id}/...`, which are current web routes and are not in the map. After the removal the three addresses answer as any unrouted path.
+- Needs a step first: change the script, release a new bot version, raise `src/features/ai/core/expected-bot-release.ts:1-4` and update the installed bot. Read-only check: Settings shows the bot on the new release (`threadsift_bot.version`).
+- Confidence: high
+
+### H4-9 `kindForBot` and the old task kinds and `summary` in the bot's skill
+- Kind: removal
+- What / which older thing it serves: the installed skill, which knows `proposals` but not `tidy`. The skill also still lists the kinds of removed features and a Digest `summary`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10,62`; `src/features/ai/core/ai-task-read.ts:7,38`; `test/bot-kinds-apply.test.ts:38`; `test/bot-task-route.test.ts:132` (uses the kind `topic_proposals`); `docs/architecture/ai-tasks-and-providers.md:36`; `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`) and `:121` (`summary`); `roadmap.md:27`
+- Proof: `d33f7b97` (2026-12-30, #1448) added `kindForBot`. `71e9f1fc` (#1441) removed the four kinds and the Summary. No server code creates the four kinds. The word `proposals` is produced only by `kindForBot`.
+- Must keep working: the skill's rule "Any other kind: `task-error <taskId> unsupported-kind`". The installed skill answers `tidy` that way until it is updated.
+- Needs a step first: the same new bot release as H4-8, and a chat turn that saves the new skill. The script version alone does not prove that the skill was saved.
+- Confidence: high
+
+### H4-10 A sent Digest may still hold a `summary` and longer lists
+- Kind: removal, my choice
+- What / which older thing it serves: callers that write a Digest by the rules before 2026-12-30.
+- Places: `src/core/contract/digest-schema.ts:9-16` `ACCEPTED_POINTS_MAX` 12 and `ACCEPTED_POINT_MAX` 1200 (today's form is 5 points of 200 characters, `src/core/contract/digest-text.ts:9,13`); `:27-31` `SuppliedDigestSchema` is `z.object`, so an unknown `summary` is dropped without a word, while the entry around it is strict (`src/core/contract/batch-wire.ts:8`); used by `src/core/contract/save-wire.ts:10` and `src/core/contract/x-intake-contract.ts:31`; `src/features/backup/core/restore-digest-cells.ts:27,36`; `test/library.test.ts:134-154`; `bot/skills/threadsift/SKILL.md:121`
+- Proof: `71e9f1fc` (2026-12-30, #1441) says "A caller that still sends a `summary` or longer lists is not refused". The test is named "a caller wrote by the old rules".
+- Must keep working: `fittedDigest` (`src/features/digest/core/fitted-digest.ts`), which trims the answer of a model. A stored `supplied_digests` row can hold a list of 6 to 12 points until its Digest is made, so tighten the Restore cell and the send together.
+- Needs a step first: the bot release of H4-9, or the bot's Digests are refused. Read-only check: `select count(*) from supplied_digests where json_array_length(key_points) > 5`.
+- Confidence: medium. What is lost: an agent that overshoots is refused with 400 instead of trimmed. That leniency also helps a current agent, so the limits can stay while only `summary` is refused.
+
+### H4-11 Named import cursors
+- Kind: unsure
+- What / which older thing it serves: the removed web Import page and the bookmark sync of an earlier bot, which both kept a cursor under a name.
+- Places:
+  - `src/core/contract/import-contract.ts:5,7,11-38,64,68-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema` and the types)
+  - `src/core/contract/batch-wire.ts:4,17,20-22,33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:3,22,39,284-296`; `src/features/paste/core/paste-refusal.ts:36` (text); `src/features/paste/http/import-route.ts`; `src/features/paste/http/batch-routes.ts:12-13,41,46,50,54,60,71-92`; `src/http/routes.ts:31,59`
+  - `src/core/schema/import-tables.ts:7-11`; `src/core/schema/schema.ts:30`; `src/features/backup/core/backup-tables.ts:151`; `migrations/0000_library.sql:289,1163-1173`; `tools/checks/table-owners.json:23`
+  - Tests: `test/batch.test.ts:6,26-40,77,84,205`, `test/token-budget.test.ts:66-113`, `test/restoring.test.ts:5,28-44`, `test/waiting-links.test.ts:132,174,187,548`, `test/token-scopes.test.ts:120,183`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`, `test/restore-limits.test.ts:105`, `test/restore-row-rules.test.ts:85`
+  - Docs: `docs/architecture/export-backup-and-restore.md:44` ("such as the import cursor")
+- Proof: `ac93e6a2` (2026-11-11, #234) added it and `681bacbc` (2026-11-28, #869) added the guarded form. `623d12bd` (2026-12-30, #1443) removed the web Import page with `web/src/import/import-api.ts`. No caller is left in the repository: the web app sends no `import`, the Extension and `skills/threadsift-api/SKILL.md` do not name it, and the bot uses only `/api/imports/x-bookmarks-marker`, which is the table `bookmark_window`. The text of `POST /api/v1/items/batch` still offers it to agents, but the route that reads the cursor is `/api/imports/{name}`, outside the fixed `/api/v1`.
+- Must keep working: `POST /api/v1/items/batch` with `links`, `results`, and the bookmark window (`src/features/paste/core/bookmark-window.ts`, `BookmarkWindow*`, `BOOKMARK_*`). `BATCH_LINKS_MAX` is in the same file and stays. The table goes with a new baseline and changes the Export form.
+- Needs a step first: yes. Read-only check: `select name, updated_at from imports`. A recent row means that an agent uses it.
+- Confidence: medium. The owner's answer to "does any agent of mine send `import`?" settles it.
+
+### H4-12 `x-bookmarks-marker`, the old name of the bookmark window
+- Kind: removal
+- What / which older thing it serves: the time when the bookmark sync was one of the named imports. The window now has its own table, but keeps the address and the reserved name.
+- Places: `src/core/contract/import-contract.ts:9,17-19` `BOOKMARK_IMPORT` and the refusal "This name is reserved for the bookmark window"; `src/features/paste/http/bookmark-window-route.ts:6,22` `PATH`; `bot/scripts/threadsift.sh:35-36`; `test/bookmark-window.test.ts:8`, `test/bot-bookmark-sync-harness.ts:28`, `test/openapi.test.ts:198,205`, `test/served-reads.test.ts:27`
+- Proof: `a6bbff8a` (2026-12-03, #911) introduced the marker as a named import. `b18827cf` (2026-12-20, #1092) gave it the table `bookmark_window`.
+- Must keep working: the two calls of the bot (read and `PUT`).
+- Needs a step first: the address can change only with the bot release of H4-8. The reserved-name rule can go with H4-11 at once.
+- Confidence: medium. The address works as it is, so this is a rename and not dead code.
+
+### H4-13 First look taken from the browser (`/api/settings/look/initialize`)
+- Kind: removal, my choice
+- What / which older thing it serves: browsers that held a look before 2026-12-04, when the look moved to the Instance.
+- Places: `src/features/access/http/look-routes.ts:7,25-37`; `src/features/access/core/instance-look.ts:23-31` `initializedLook`; `web/src/look/look-api.ts:21-26` `initializeLook`; `web/src/look/look-queue.ts:9,43-49` `initialized`, and the `missing` and `filled` part of `firstRead` (`:187-207`)
+- Proof: `2c719f20` (2026-12-04, #940): "Initialize missing choices without replacing a concurrent pick". Today a pick is saved as a waiting choice (`threadsift.look-pending.`) and sent with `PATCH`. The cache holds a value that the Instance lacks only when it comes from an older build or from another Instance at the same address. The look panel is drawn only on pages behind the session (`web/src/frame/Masthead.tsx:34`, `web/src/reader/ReaderActions.tsx:83`).
+- Must keep working: the cache for the first paint, the waiting choices and `PATCH /api/settings/look`. `guardFirstRead` still protects a pick made during the first read.
+- Needs a step first: open the web app once in the browser whose look should win. Read-only check: `select key, value from instance_look` holds `theme`, `style`, `images` and `width`, or the owner accepts the default for a missing one.
+- Confidence: medium. What is lost: a new, empty Instance at the same address no longer takes the look over from the browser. No test covers the route directly (search for `initializedLook|look/initialize` in `test`).
+
+### H4-14 Default for a stored look value that no longer exists
+- Kind: removal, my choice
+- What / which older thing it serves: rows of `instance_look` with a value of an earlier build, such as a removed Style.
+- Places: `src/core/contract/look-contract.ts:55-65` `storedLook` (`:61` the default), used by `src/features/access/core/instance-look.ts:3,12`
+- Proof: `2c719f20` (2026-12-04, #940) added `instance_look`, and `5218ebc4` (2026-12-24, #1140) replaced the look's settings. `LookValuesSchema` checks every write, and `instance_look` is not in an Export (`test/backup-tables.test.ts:34`), so today's build cannot store an unknown value.
+- Must keep working: a missing key still means "no choice stored".
+- Needs a step first: read-only check `select key, value from instance_look`; every value must be an option in `LOOK_SETTINGS`. Delete others.
+- Confidence: medium. What is lost: `docs/architecture/decisions-and-evidence.md:16` says one of the four Styles stays in the end, and this default would cover that day. Without it the owner deletes one row then.
+
+### H4-15 The format tag `v2` in sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: it told the second sealed form from the first, which had no purpose bound to it.
+- Places: `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG`, `:40` (the check), `:64` (the write); tests that name the form: `test/grok-bot.test.ts:34`, `test/github-answers.test.ts:335`
+- Proof: `5edeb461` (2026-12-10, #998) introduced it with a re-seal of old values, and `d912940c` (2026-12-28, #1400) removed the reading of the first form. One form is left.
+- Must keep working: a value that cannot be opened reads as `unreadable`. AES-GCM refuses a wrong value without the tag.
+- Needs a step first: every saved secret has to be saved again, because the stored text begins with `v2.`. Read-only check: count the rows of `x_api_settings` and `github_settings` whose `sealed_token` begins with `v2.`, and of `grok_bot_settings` whose `sealed_key` does.
+- Confidence: medium. It refuses a foreign form, and refusing is not support. The gain is a few characters, so I would leave it.
+
+## Looked old but stays
+
+- `quoted` with `.default([])` in `src/core/contract/x-wire.ts` (`XBotThreadSchema`, `XThreadSchema`): an agent that pastes a thread may leave it out today. The bot always sends it.
+- `COMMENT_KINDS` `more`: `moreNode` (`src/features/source/core/thread-rows.ts:14`) still writes it when an X thread leaves replies out.
+- `isPlainCodeDrop`, `eligible`, and `thread_comments.score`: used for X replies and for their order (`src/features/item/core/thread-selection.ts:71`).
+- `x_verifications.revision` and `digests.comments_read`: both are written and read today.
+- The cause `older` in `src/core/contract/comment-view.ts`: a refresh changed the comments and the stored Digest covers the earlier ones.
+- `occurrences()` answering no place for an empty `exact` (`src/core/contract/highlight-anchor.ts`): the commit names a stored row, but without the check an empty text would loop. It is a safe guard.
+- `source` in `threads` and `thread_comments`, with `items_id_source`: the composite foreign keys need them.
+- `database_identity` and the `threadsift-database` value: a Restore or a new volume changes the library while a tab is open.
+- `restores.wrote`: the undo and the object lookup need it.
+- `exports.failure` `replaced`: a changed bucket and the start of a Restore still produce it.
+- `other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column` in the first check of a Restore: they refuse a zip and convert nothing.
+- The bot's `older`, `waits` and `installed` words and `bot-release-wake.ts`: the normal way the bot updates itself.
+- `refused_with` in the bot script: it matches sentences that today's server sends.
+- `tools/live-deploy.sh` rollback: it answers a failed deploy.
+- `tools/ui-notes/dev-server.ts:49` `ui-notes-proxy-guard`: it guards a proxy that exists today.
+- `.git-blame-ignore-revs` and `tools/ui-notes`: current tools.
+
+Gone without a trace outside changelogs and migrations: `x-reread`, `cli_attempts`, `grok-cli`, the Item note format number, `COLUMNS_OF_ANOTHER_BUILD`, `provider-may-not-read`, the rollback and seed SQL files, `resurfaced_on`, the Read state of Items, `LEGACY_SEAL_TAG`, Note drafts, `sharedMediaKeys`. `docs/architecture/decisions-and-evidence.md:28` still says why the Grok CLI is no X reader. That is a decision record, not support.
+
+## Covered
+
+- The list has 217 commits. **Partial:** I read the first 12 or so messages in fuller form. For the rest except the `docs(roadmap)` commits, I read the subject and the paragraphs that hold compatibility words ("older", "until", "keep", "still", "migrate", "rename", "remove" and the like), each cut to 520 characters. The `docs(roadmap)` commits I read by subject only. A note worded without such a word can be missed.
+- I checked the old side of each lead against the tree by search, and the final schema by building it in memory from all nine migrations.
+- One small run: the address check of H4-1. No repository test was run.
+- **Not finished:** `.impeccable` and `design` exceptions (#910, #912), unused CSS in `web/src/kit`, `tools/docs-skip.sh`, `renovate.json`, `patches/`, the overrides in `pnpm-workspace.yaml`, `items_posted_at_id`, `file_cleaning` cursors, `digest_x_posts`, the `dropped` counts of a Restore, and the minimum browser versions of the Extension. I make no claim about them.
+- Places for H4-6 come from reading, not from a trial removal.

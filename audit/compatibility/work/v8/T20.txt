@@ -1,0 +1,23 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# T20 Agent token scopes: hunt round 7
+
+Checked at d87f10a4 by reading the code. Nothing was run for this theme.
+
+## Covered
+- H03-7 -> T01-1 (`migrations/0007_agent_change.sql:13`) and T20-1 (the query that finds the affected tokens). `src/core/contract/agent-token-contract.ts:5`, which the script marks as unknown, is today's list of scope names and does not change
+- Q12-4 -> T01-1 (the whole test file and the migration) and T20-1
+- Q14-17 -> T20-2
+- Q2-5 -> T01-1 and T20-1 (as H03-7)
+- Y07-7 -> R5-T14-3, judged as "stays": a narrower answer needs a new schema and a projection on the server. The finder brings no new fact
+- Y34-6 -> T29-11 ("delete now"). Its doubt is settled there: only the owner's session may call the route, and both callers send the field. `src/features/access/http/access-routes.ts:176-180` only passes the value on and needs no change
+
+Y29-15 is the new entry.
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T20-1 The empty list for a file input without `files`
+- Verdict: stays (class C, tidying only). Merged from: Y29-15.
+- `web/src/kit/use-file-picker.ts:16` (`event.target.files ?? []`): the DOM types give `FileList | null`. Without the default the destructuring needs an assertion or another guard in its place.

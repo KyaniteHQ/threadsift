@@ -1,0 +1,119 @@
+# P21: web paste, highlights page, Extension
+
+### P21-1 `onInstalled` access clean-up in the Extension
+- Kind: removal
+- What / which older thing it serves: After each update of the Extension the worker compares the hosts it holds with the stored address and gives the rest back. That serves an installed older Extension that held reddit.com for Fill and Connect Reddit.
+- Places: `extension/entrypoints/background.ts:14-16` (`browser.runtime.onInstalled.addListener`). `reconcileAccess` and the `onStartup` listener at `:11-13` stay.
+- Proof: On a first install the Extension holds no host, because every host is optional (`extension/wxt.config.ts:51`), so the call finds nothing to drop. The only other events are an update of the Extension and an update of the browser, and neither adds a host. The Reddit requests went in commit 1a54df54, whose message says "The Extension asks for no access to reddit.com and gives back what it holds when it updates". Today only Save settings requests a host (`extension/lib/settings.ts:110`), and the worker reconciles in that same change (`extension/lib/change.ts:48`). A Save cut short by a crash or a closed worker is repaired by `onStartup` at the next browser start and by the next Save.
+- Needs a step first: update the installed Extension to today's build once (this listener then gives reddit.com back), or check in the browser's extension settings that it holds only the Threadsift host. `onStartup` also drops it at the next browser start.
+
+### P21-2 Hosts that the manifest requires (`requiredOrigins`)
+- Kind: removal
+- What / which older thing it serves: The clean-up spares hosts named in `host_permissions` or `content_scripts` of the manifest. No manifest of today's build has either key; the code is a dead guard from commit 12ade1e9.
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`), `:48` and `:51` (`required`), the `zod` import `:2`; `extension/store-listing.md:3` (the words on a "required host permission (of `host_permissions` or a content script's `matches`)" and the sentence "A required host permission needs a heading ... of its own").
+- Proof: `extension/wxt.config.ts:46-58` writes only `permissions` and `optional_host_permissions`. Both entry points besides the pages are the background worker and `capture.ts`, an unlisted script that adds no `content_scripts`. So the set is always empty in the Chrome and Firefox builds. The store listing has no such heading. The one place where the set is not empty is a check tool, which edits a copy of the built manifest: `tools/extension-chrome-save.ts:42-55` (`grantedCopy`) writes `host_permissions` for the Instance and `article.test`.
+- Needs a step first: change `tools/extension-chrome-save.ts` in the same change. Without the guard the worker tries to remove the required host `article.test`, the browser refuses, and "Save settings" there reads `checkWorks` plus `accessNotRemoved`, so the check fails (`:107`). No data or client depends on it.
+
+### P21-3 Branch for a browser without `webRequest`
+- Kind: removal
+- What / which older thing it serves: `watchErrors` returns `NO_WATCH` when the browser object has no `webRequest`. That was possible only in the first draft of the feature, where `webRequest` was an optional permission.
+- Places: `extension/lib/instance-call.ts:105`. `NO_WATCH` at `:56-59` stays, because the `catch` at `:120-125` uses it.
+- Proof: `webRequest` is a fixed permission in both builds (`extension/wxt.config.ts:50`), so the API exists whenever the worker runs, in Chrome and in Firefox 140 or newer (`strict_min_version`, `:14`). Commit c9415780 brought the line and, in its own second part, "`webRequest` moves to the fixed permissions". No test loads this module without the API: the tests import only `extension/lib/refusal.ts` and `instance-origin.ts`.
+- Needs a step first: none
+
+### P21-4 Test requests that only an older Extension sent
+- Kind: removal
+- What / which older thing it serves: Two cases of the refusal test send what the older Extension sent from a Reddit tab: a `page` for a Reddit link, and `content: ["[]"]` with `fill: true`.
+- Places: `test/extension-refusals.test.ts:56-63`, the two `"failed"` at `:77-78`, and `reddit` at `:49` with the import at `:11`.
+- Proof: Today's Extension sends a Reddit link alone (`extension/lib/save.ts:56`) and checks that the captured page has the origin of the tab (`:62`), so it never sends a page for Reddit. It never sends `content` or `fill` (`SaveBody`, `extension/lib/save-request.ts:12`). No schema has `fill` any more, and `content` is one text (`src/core/contract/save-wire.ts:9`). Commit 1a54df54 rewrote these lines and gives the reason: "an installed older Extension still sends them". The server's refusal of a Reddit `page` (`src/core/contract/supplied-page.ts:34`) stays for agents that call the API; a server test should cover it, not a test of the Extension.
+- Needs a step first: none
+
+### P21-5 `.it-pic::after` reset on the loading Highlights
+- Kind: removal
+- What / which older thing it serves: The rule hides an overlay that the removed Style Ink drew over pictures.
+- Places: `web/src/highlights/highlights-page.css:162-164` (`.app .bones .it-pic::after { content: none; }`).
+- Proof: No stylesheet gives `.it-pic` an `::after` any more; this is the only rule in the tree with that selector. The overlay was `[data-style="ink"] :is(.it-pic, .rd-pic)::after` in `web/src/page-parts.css` of commit 5218ebc4. Commit f2110d1e removed the Style Ink and left the reset, and ccddf067 moved it here. Without `content` a pseudo-element draws nothing, so the picture of the loading page stays the same.
+- Needs a step first: none
+
+## Looked old but stays
+- `extension/entrypoints/background.ts:11-13` `onStartup` clean-up: repairs a Save settings that the browser or worker cut short between the grant and the clean-up.
+- `extension/lib/access.ts:46-59` dropping hosts that are not needed: a changed Threadsift address leaves the previous host held.
+- `extension/lib/worker-ports.ts:23-36` page check of a port: it came with the removed relay script, but `capture.js` still runs inside web pages, and a script there passes the check of `sender.id`. It refuses hostile input.
+- `extension/lib/credentials.ts:9-12,38-52` optional `instance` and `token`: storage is empty before the first Save settings. The checks for an empty token and a bad address refuse invalid stored values.
+- `extension/lib/credentials.ts:30` test for `setAccessLevel`: a difference between browsers, not between versions.
+- `extension/lib/refusal.ts:39-41` `unknown-token`, `too-large` and `unsupported-reddit` at status 400: no answer to today's Extension gets there, but the switch must name every code of the shared lists. They fall into the general "failed".
+- `extension/lib/refusal.ts:22,55`, `state.ts:33` and `text.ts:18` `delete-refused`: a token with Read and Add that saves a page the library already holds gets it.
+- `extension/lib/refusal.ts:66,68` `not-instance` for a 401 or 403 without the code or scope: a proxy or login page in front of the address.
+- `extension/lib/address-check.ts` and `GET /api/scopes`: the current check at Save settings.
+- `extension/lib/text.ts:72-75` "previous address": the address the owner just replaced.
+- `extension/entrypoints/pages.css:99-103` `@supports (position-area)`: the lowest Firefox the manifest allows is 140, and the hint has to show without anchor positioning.
+- `extension/lib/gecko-id.ts`, `extension/store-public-key.pem`: the identity of the Extension in the stores.
+- `extension/store-listing.md:42,54` dated facts about the stores: they describe today's state of the store pages.
+- `web/src/paste/paste-card.ts:106-108` `x-kept` and `x-unreadable`: reached when the stored X verification of an Item cannot be read (`src/features/x/core/x-verify-publish.ts:35`), which refuses a corrupt row without a note.
+- `web/src/paste/paste-card.ts:195` `bot-timed-out`: written by SQL in `src/features/x/core/x-intake-state.ts:9`, so a search for the literal in quotes misses it.
+- `web/src/paste/use-paste.ts:79` `known` shown as `refreshed`: a press of Try again on an Item that is still being read.
+- `web/src/paste/use-shown-card.ts:45-52` and `?saved=`: the current answer of `/share` and of adding a link from another page.
+- `web/src/paste/FileButton.tsx:41` `.csv` and `.html`: files of today's Reddit export and browser bookmarks.
+- `web/src/main.tsx:2-5` fonts loaded at the start: the default Style Marker uses both.
+
+## Files
+- read: /home/user/ts-src/web/src/highlights/highlights-page.css
+- read: /home/user/ts-src/web/src/highlights/use-highlights-page.ts
+- read: /home/user/ts-src/web/src/main.tsx
+- read: /home/user/ts-src/web/src/paste/FileButton.tsx
+- read: /home/user/ts-src/web/src/paste/PagePaste.tsx
+- read: /home/user/ts-src/web/src/paste/PasteAnnouncements.tsx
+- read: /home/user/ts-src/web/src/paste/PasteBox.tsx
+- read: /home/user/ts-src/web/src/paste/PasteCard.tsx
+- read: /home/user/ts-src/web/src/paste/batch-api.ts
+- read: /home/user/ts-src/web/src/paste/batch-run.ts
+- read: /home/user/ts-src/web/src/paste/many-text.ts
+- read: /home/user/ts-src/web/src/paste/paste-card.ts
+- read: /home/user/ts-src/web/src/paste/paste.css
+- read: /home/user/ts-src/web/src/paste/shown-face.ts
+- read: /home/user/ts-src/web/src/paste/shown.ts
+- read: /home/user/ts-src/web/src/paste/use-card-actions.ts
+- read: /home/user/ts-src/web/src/paste/use-many-links.ts
+- read: /home/user/ts-src/web/src/paste/use-page-paste.ts
+- read: /home/user/ts-src/web/src/paste/use-paste-field.ts
+- read: /home/user/ts-src/web/src/paste/use-paste.ts
+- read: /home/user/ts-src/web/src/paste/use-pressed.ts
+- read: /home/user/ts-src/web/src/paste/use-shown-card.ts
+- read: /home/user/ts-src/extension/.gitignore
+- read: /home/user/ts-src/extension/entrypoints/background.ts
+- read: /home/user/ts-src/extension/entrypoints/capture.ts
+- read: /home/user/ts-src/extension/entrypoints/options/index.html
+- read: /home/user/ts-src/extension/entrypoints/options/main.ts
+- read: /home/user/ts-src/extension/entrypoints/options/settings-section.ts
+- read: /home/user/ts-src/extension/entrypoints/pages.css
+- read: /home/user/ts-src/extension/entrypoints/popup/index.html
+- read: /home/user/ts-src/extension/entrypoints/popup/main.ts
+- read: /home/user/ts-src/extension/lib/access.ts
+- read: /home/user/ts-src/extension/lib/address-check.ts
+- read: /home/user/ts-src/extension/lib/capture-page.ts
+- read: /home/user/ts-src/extension/lib/change.ts
+- read: /home/user/ts-src/extension/lib/config.ts
+- read: /home/user/ts-src/extension/lib/credentials.ts
+- read: /home/user/ts-src/extension/lib/gecko-id.ts
+- read: /home/user/ts-src/extension/lib/instance-call.ts
+- read: /home/user/ts-src/extension/lib/instance-origin.ts
+- read: /home/user/ts-src/extension/lib/log.ts
+- read: /home/user/ts-src/extension/lib/newest-request.ts
+- read: /home/user/ts-src/extension/lib/one-at-a-time.ts
+- read: /home/user/ts-src/extension/lib/page-look.ts
+- read: /home/user/ts-src/extension/lib/ports.ts
+- read: /home/user/ts-src/extension/lib/refusal.ts
+- read: /home/user/ts-src/extension/lib/save-port.ts
+- read: /home/user/ts-src/extension/lib/save-request.ts
+- read: /home/user/ts-src/extension/lib/save-state-facts.ts
+- read: /home/user/ts-src/extension/lib/save.ts
+- read: /home/user/ts-src/extension/lib/settings.ts
+- read: /home/user/ts-src/extension/lib/state.ts
+- read: /home/user/ts-src/extension/lib/tab-result.ts
+- read: /home/user/ts-src/extension/lib/text.ts
+- read: /home/user/ts-src/extension/lib/worker-ports.ts
+- read: /home/user/ts-src/extension/package.json
+- read: /home/user/ts-src/extension/store-listing.md
+- read: /home/user/ts-src/extension/store-public-key.pem
+- read: /home/user/ts-src/extension/tsconfig.json
+- read: /home/user/ts-src/extension/wxt.config.ts

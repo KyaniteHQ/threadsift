@@ -1,0 +1,83 @@
+# Theme 17: release wake; a bot newer than its Instance
+
+Tested together in a throwaway copy (now deleted): with both things below removed (server, web, script, tests, and the CHECK edited in `migrations/0000_library.sql`), the main type check passes and so do these test files: `ai-task-lifecycle`, `bot-install`, `bot-script-events`, `grok-bot-provider-verify`, `ai-task-texts`, `bot-task-route`, `bot-task-steps`, `provider-change-reopens`, `sweep`, `d1-migrations`. Lint of the changed server and web folders and `tools/checks/writes/check-writes.ts` reported nothing. Not run: the browser smoke tests, the whole suite, a real Bot.
+
+### T17-1 The release wake: a sample Digest task that makes an outdated bot look for its update
+- Verdict: my choice, delete after a step
+- Merged from: S06-9, S16-3, A1-9, A3-4, A6-7, C3-13, H2-7, H3-19, H7-15
+- What it is, and which older thing it serves: every minute tick asks whether the bot last reported a release below the one this Instance expects. If so, the Instance fetches the published hash list from GitHub, sends the bot a Digest task for a sample text and throws the answer away. The only purpose is that the script runs `update auto` after it answers a task. It serves an installed bot of an earlier release, whichever that is. A setting (`THREADSIFT_BOT_RELEASE_ORIGIN`), a task purpose, a column and half of a CHECK exist only for it.
+- Places (the whole wake goes):
+  - `src/features/ai/core/bot-release-wake.ts:1-74` (`releaseDispatch`, `checkRelease`, `wakeBotForRelease`): delete the file
+  - `src/features/ai/core/bot-release-ready.ts:1-31` (`releasePublished`, `botReachesRelease`): delete the file; its only caller is the wake
+  - `src/core/compose/tick.ts:3`, `:11` (imports of `wakeBotForRelease` and `BOT_TASK_KINDS`): delete
+  - `src/core/compose/tick.ts:42-48` (`tick`): delete the `Promise.allSettled` wrapper; `sweepWhenDue` becomes the exported `tick`
+  - `src/features/ai/core/bot-task-start.ts:44-47` (`wakeOwner`): delete. `:17` (`BOT_TASK_DEADLINE_MS`): stays, without `export`. `:90` (`...owner.purpose`): becomes `purpose: owner.purpose`
+  - `src/features/ai/core/ai-task-writes.ts:12-18` (`TaskPurpose`, `WORK`, `VERIFICATION`): only the values `work` and `verify` remain, with no `release`; the two constants can become the plain words
+  - `src/features/ai/core/ai-tasks.ts:22`, `:63` (`VERIFICATION : WORK`): follow that change. No finder listed this place; the type check fails without it
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:148` (`abandonedBotTasks`): delete `and ${ne(aiTasks.purpose, "release-wake")}`; the exemption of the kept kind stays
+  - `src/core/schema/ai-task-tables.ts:7` (`AI_TASK_PURPOSES`): drop `release-wake`; `:30` (`release`): delete the column; `:38` (`ai_tasks_purpose_check`): keep only `purpose in ('work', 'verify')`
+  - `migrations/0000_library.sql:92` and `migrations/meta/0008_snapshot.json` (the column `release` of `ai_tasks` and the check at `:284`): replaced by the new single baseline
+  - `src/core/contract/bot-install-contract.ts:8`, `:10` (`BOT_RELEASE_ORIGIN`, `BOT_RELEASE_REPOSITORY`): delete
+  - `src/core/contract/instance-config.ts:15` (`botReleaseOrigin`): delete
+  - `src/targets/shared/settings.ts:14`, `:32`, `:54` (`THREADSIFT_BOT_RELEASE_ORIGIN`, `botReleaseOrigin`): delete
+  - `src/targets/shared/public-origin.ts:4`, `:6` (imports `isRefusedHost`, `BOT_RELEASE_ORIGIN`), `:39-52` (`BOT_RELEASE_ORIGIN_INVALID`, `botReleaseOriginOf`): delete. `originOnlyUrl` stays (`copy-destination.ts` uses it)
+  - `src/targets/shared/ports.ts:5`, `:16`, `:28` (`botReleaseOriginOf`, `botReleaseOrigin`): delete
+  - `test/bot-release-wake.test.ts:1-130`: delete the file
+  - `test/ai-task-lifecycle.test.ts:59` (`"release"` in `Staging`), `:287-289` (the `release-wake` case): delete
+  - `test/instance.ts:49`, `:153` (`UNSENT_BOT_RELEASE_ORIGIN`): delete
+  - `bot/README.md:19`: delete the sentence "When the Instance expects a newer release than the bot last reported, it sends a webhook task even if bookmark sync is paused."
+  - `bot/README.md:29`: delete the last sentence, "An Instance that starts before the tag is readable waits: it sends no release wake until ...". The rule to push the tag first stays
+  - `roadmap.md:26` (the ping in place of the sample Digest): delete the bullet
+  - `bot/CHANGELOG.md:42` and `CHANGELOG.md:108`: history, stay
+- Proof: the wake sends only when `REPORTED_RELEASE < RELEASE` (`bot-release-wake.ts:59`). `RELEASE` comes from `EXPECTED_BOT_RELEASE` (bot-v24), and `tools/bot-release.sh check` refuses a tree where that constant, `bot/VERSION` and the pins of both skills differ. So today's bot beside today's Instance never triggers it. Searches for `release-wake`, `wakeOwner`, `wakeBotForRelease`, `botReachesRelease`, `botReleaseOrigin` and `aiTasks.release` over the whole repository find no other writer or reader. Brought in by 33db13e8 (2026-12-05, #949). The need has not "ended" in history: it returns with each bot release. That is why this is a choice and not dead code.
+- What you tried to save it:
+  - A bot set up for the first time: it has no reported version, so the comparison is NULL and no wake is sent. It updates after the test task of its setup.
+  - Verify and "Send test task" share `sendVerificationDigest`, but use `VERIFY_OWNER`. They do not need the wake, and their tests pass without it.
+  - Restore: `threadsift_bot` and `ai_tasks` are not in the Export (`test/backup-tables.test.ts:48`, `:50`), so a Restore cannot bring an old version back.
+  - Two ticks or Worker isolates at once: matters only while a wake is due.
+  - "It is the normal way to update": the normal way works without it. The script itself runs `update auto` after each answered task and after `bookmarks-cursor` (`bot/scripts/threadsift.sh:902-907`, `:960`), and "update threadsift" in the chat works at any time.
+  - A bot tag that is not pushed yet: the script handles this alone, because a failed fetch prints `waits` and it tries again later.
+- Must keep working, and how to check it: Verify and the test task (`test/grok-bot-provider-verify.test.ts`); the purpose `verify`, which `bot-task-kinds.ts:30` reads; `EXPECTED_BOT_RELEASE` with its hash, which the install report answers (`bot-install.ts:112`) and Settings shows; the sweep (`test/sweep.test.ts`); the update after a task, by hand on the real Bot.
+- Step first: the column and the CHECK change with the new single baseline. An Instance that ever sent a wake still has those rows, because only a Restore clears tasks that belong to no Item. Check on each Instance: `select state, count(*) from ai_tasks where purpose = 'release-wake' or release is not null group by state;`. The conversion must run `delete from ai_tasks where purpose = 'release-wake';` before it copies the table, or the new CHECK refuses the copy (tried on SQLite). The rows hold only the sample text and its answer. If one is still `running`, wait until it ends (its deadline is one hour), because the bot’s answer to a deleted task is refused as an unknown credential (`callbackTaskOf` in `callback-credential.ts`). Remove `THREADSIFT_BOT_RELEASE_ORIGIN` from an Instance's settings if you ever set it. No bot release is needed.
+- Goes before or with: the single baseline of the migrations; T17-2, after which `releaseNumber` has no user.
+- What you lose: a bot that gets no task while its bookmark sync is paused learns of a new release only at its next task, or when you say "update threadsift". A bot that syncs every 3 hours still updates by itself.
+  - The roadmap's other choice is a ping in place of the sample Digest. Today's script stops at a ping without looking for an update (`bot/scripts/threadsift.sh:514`), so it needs a bot release first. It also needs a new place to remember "already sent" and the growing wait after a refusal, because the `release-wake` rows hold that today. Then `wakeOwner`, the purpose, the column and the exemption still go, but `bot-release-ready.ts`, the setting and most of `bot-release-wake.ts` stay. Recommendation: delete the whole wake, since the owner is the only user and one chat message replaces it.
+- Rough lines that go: 330 (about 170 code, 135 tests, the rest SQL and docs)
+
+### T17-2 A bot newer than its Instance: the state `ahead` and the word and alert `older`
+- Verdict: my choice, delete after a step
+- Merged from: S03-10, S16-4, S17-11, S28-7, S29-5, S34-7, S35-7, S36-11, S43-6, C3-12, H7-16, T1-14
+- What it is, and which older thing it serves: special recognition of an Instance that runs an older build than the bot, after a rollback or before it was updated. Settings has a state and a sentence for it, and the script has its own word, a one-time alert and marker files. The refusal to install a lower release is a separate thing and stays.
+- Places on the Instance:
+  - `src/core/contract/bot-install-contract.ts:56` (`ahead` in `BotStateSchema`): delete
+  - `src/features/ai/core/bot-install.ts:40-42` (branch in `stateOf`), `:6` (import `releaseNumber`): delete. A higher number then falls under `waits`
+  - `src/core/contract/bot-install-contract.ts:16-18` (`releaseNumber`): delete once T17-1 is done too (`bot-release-wake.ts:48` is the only other user in `src`). `:6` (`BOT_RELEASE_PREFIX`) then stays without `export`. The digit limit in the tag pattern stays, because it refuses bad input
+  - `src/features/ai/http/bot-install-routes.ts:36` (`VIEW_TEXT`): delete "`ahead` (it runs a newer release, which it keeps)," and let `waits` say "it runs another release"
+  - `web/src/settings/bot-update-text.ts:19-20` (`stateAhead`), `:44-45` (`case "ahead"`): delete
+  - `web/src/settings/bot-update-text.ts:16`, `:18` (`stateWaitsOn`, `stateWaitsOff`): change "is on an older release" to "isn’t on the expected release", and promise the install only for a newer one, so the sentence stays true in every case
+  - `web/src/settings/bot-update-text.ts:12` (`helpOn`): stays, it describes the refusal
+  - `test/bot-install.test.ts:35`, `:42`, `:57` (`newer`, the `ahead` row): delete; `:48`: "five reports"; `:7`, `:9`, `:41`: make `older` the literal `"bot-v9"`; `:80-86` (compares releases as numbers): delete, since the state no longer compares numbers
+- Places in the bot (needs a bot release):
+  - `bot/scripts/threadsift.sh:853` (`settled`): keep the comparison, return 6 instead of 7, so the script prints `current <tag>` and installs nothing
+  - `bot/scripts/threadsift.sh:880-883` (case 7 in `followed`): delete
+  - `bot/scripts/threadsift.sh:409` (`noticed`): drop `older` from the list
+  - `bot/scripts/threadsift.sh:806` (`released`): drop `notice-older` and `told-older-*`
+  - `bot/scripts/threadsift.sh:826-831` (`stale_notices_dropped`): keep it for `refused` only; the loop goes
+  - `bot/skills/threadsift/SKILL.md:43`: drop `older <tag>` from the words of `update` and of `notice`; `:181`: drop the sentence "On `older <tag>`, wake the owner once: ..."
+  - `bot/update.md:6`: delete the bullet
+  - `bot/skills/threadsift-setup/SKILL.md:21`: drop "including `older <tag>`"; `:23`: delete the bullet
+  - `test/bot-script-events.test.ts:156`: expect `current bot-v15`; the test "never moves back" stays
+  - Rewritten by `tools/bot-release.sh release`, not by hand: `bot/VERSION`, `bot/SHA256SUMS`, `bot/RELEASE.sha256`, `bot/CHANGELOG.md` (new entry), the pins at `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17`, `src/features/ai/core/expected-bot-release.ts`
+- What stays: `threadsift.sh:853` as a refusal; the refusal of a newer install in the fallback line `bot/skills/threadsift/SKILL.md:188`; the sentences that say the bot never moves back (`bot/update.md:4`, `bot/README.md:19`, `bot/skills/threadsift/SKILL.md:180`, `bot/skills/threadsift-setup/SKILL.md:19`, `docs/architecture/extension-and-threadsift-bot.md:36`); `bot/skills/threadsift-setup/SKILL.md:26`, which covers a template older than the installed files; `bot/CHANGELOG.md:7` and `CHANGELOG.md:40` as history.
+- Proof: the bot installs only the release its Instance names, or the one the setup line pins, and `tools/bot-release.sh check` keeps those equal. So with one build of each part `releaseNumber(version) > releaseNumber(expected)` is never true. d64a5542 (2026-11-29, #847) gives the only reason: "An Instance rolled back to an older build cannot move the bot back by itself: the bot installs nothing, tells the owner once, and Settings says the bot runs a newer release." d912940c (2026-12-28, #1400) dropped support for older builds and is the last change of the bot's release number (bot-v24, whose changelog says the bot never moves back, also on request).
+- What you tried to save it:
+  - Two updates at once: the script reads `VERSION` again under the install lock, but with one Instance build both updates name the same release.
+  - A false report from someone who holds the bot's token: it can show any number. `waits` with both versions beside it is as true as `ahead`, and nothing is installed because of it.
+  - A Bot set up from the new template before the Instance is updated: this is real, but it is an Instance of an earlier build, the time between two releases. `bot/README.md:29` even orders the tag before the Instance release. Update the Instance first and then publish the template.
+  - A second Bot on the shared computer: with `current` the setup skill still ends well. It finds no staged skill, tries `update` once and reaches `:26`, which tells the owner which side is older. With the word `waits` it would tell him that "update threadsift" installs it, which is false, so do not use `waits` there.
+  - Dropping the comparison itself, as S36-11 suggests: wrong. The bot would then install a lower release. That refusal stays.
+- Must keep working, and how to check it: `current`, `skill-waits`, `waits`, `refused`, `unreported` (`test/bot-install.test.ts`); no install of a lower release and none with a changed file (`test/bot-script-events.test.ts`); after the bot release `tools/bot-release.sh check` and `test/bot-release.test.ts`.
+- Step first: for the Instance half, none for data, because the state is computed and never stored. Update each Instance to the newest build and see that Settings, Threadsift bot shows "Bot version" equal to "Expected release" (or `select version, skill_version from threadsift_bot;`). The bot half needs one bot release, in this order: change on `main`, push the bot tag, update the Instance, then the bot updates itself. The two halves do not depend on each other: the Instance never reads the word `older`, and the script never reads the state. Marker files `~/threadsift/state/notice-older` and `told-older-*` may remain on the Bot's computer. Nothing reads them afterwards; delete them once if you like.
+- Goes before or with: the next bot release; T17-1 for `releaseNumber`.
+- What you lose: after you roll an Instance back, or set up a Bot from a newer template, no alert says that the Instance is the older side. Settings still shows both versions, but its sentence says only that the bot is not on the expected release.
+- Rough lines that go: 45 (about 15 on the Instance and web, 15 in the bot's files, 15 in tests)

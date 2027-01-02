@@ -1,0 +1,128 @@
+### Y43-1 Processing Item with a failed Digest
+- Kind: removal
+- Drop the processing plus failed Digest arm and narrow the processing return. Keep checks for inconsistent failures.
+- Places: src/core/contract/shown-status.ts:48,81 ShownStatusSchema and shownStatus, src/core/contract/item-wire.ts:76
+- Proof: src/features/item/core/item-selection.ts:64-65 selects both states together. Processing needs an open fetch, x_verify or digest (src/core/jobs/item-status.ts:13, src/core/jobs/job-rows.ts:50, src/core/contract/job-contract.ts:1-5). The first two force none and otherwise an open digest forces pending before any failure marker is read (src/core/digest-state/digest-stored.ts:96,114). The remaining union rejects that combination. A failed Item has different rules because a reason takes precedence.
+- Needs a step first: none
+
+### Y43-2 Ready Item silently loses a pending Digest
+- Kind: removal
+- Drop only the implicit pending-to-none conversion on the ready path. Reject an inconsistent pair instead.
+- Places: src/core/contract/shown-status.ts:83-88 shownStatus
+- Proof: Pending requires an open digest and ready requires no open Item job in the same statement (src/core/digest-state/digest-stored.ts:96, src/core/jobs/item-status.ts:13, src/features/item/core/item-selection.ts:64-65). Keep the retry calculation for none. ShownStatusSchema already rejects ready plus pending.
+- Needs a step first: none
+
+### Y43-3 GitHub save accepts verification failures
+- Kind: removal
+- Narrow the refusal in GithubSaveResponseSchema to secret-missing. The shared shape also accepts not-configured, wrong-token, unreachable, timeout, github-error and rate-limited on save.
+- Places: src/core/contract/github-contract.ts:15-31,46
+- Proof: PUT goes straight to saveGithubToken (src/features/github/http/github-routes.ts:77-79, src/features/github/core/github-token.ts:48-66). It seals locally or refuses for absent secrets. Other exceptions cannot become these successful response bodies. Keep the six reasons on Verify at src/features/github/core/github-token.ts:83-119. A narrower save parser rejects an unexpected reason.
+- Needs a step first: none
+
+### Y43-4 Numeric GitHub refusal status
+- Kind: removal
+- Remove the numeric status and null padding from owner settings responses. Preserve whether github-error means an HTTP error or an unreadable answer with distinct reasons or a flag.
+- Places: src/core/contract/github-contract.ts:27-30,48-49 GithubRefusedSchema and refusedGithub
+- Proof: Commit 42d1a11d removed the displayed number. Only github-error tests nullness at web/src/settings/github-text.ts:63-76. No other refusal reads status, including wrong-token. Keep HTTP classification inside src/features/github/core/github-token.ts:86-90. Update the shape assertions at test/github-answers.test.ts:240 and test/github-settings.test.ts:78,83.
+- Needs a step first: Update the settings client with the Instance and reload open settings tabs. The old parser requires status.
+
+### Y43-5 Related Item source label
+- Kind: unsure
+- The old Reader showed the source of each Related Item. The API still sends it.
+- Places: src/core/contract/related-contract.ts:3,10 RelatedEntrySchema.source
+- Proof: Commit 5218ebc4 removed SOURCE_LABELS[entry.source]. src/features/item/core/digest-reads.ts:27 still selects it and test/related-items.test.ts:45-56 asserts it. web/src/reader/Related.tsx:14-19 uses id, title and reason. GET /api/v1/items/{id} also serves agents (src/features/item/http/item-detail-route.ts:19-32). A current agent could use the source without fetching each linked Item. Confirm whether that is intended before dropping it.
+- Needs a step first: If removed, update any agent consuming this field and reload the Reader with the new schema.
+
+### Y43-6 Singular file count on a finished Export
+- Kind: removal
+- Remove READY_DETAIL.one only.
+- Places: web/src/settings/export-text.ts:50,115-116 readyDetailLabel
+- Proof: web/src/settings/ExportForm.tsx:42-43 uses this only for ready. Even an empty library finishes topics and tags before the changes stream (src/features/backup/core/export-records.ts:17,42-47, src/features/backup/core/export-slice.ts:238-244). Each finished table gets at least one entry including empty tables (src/features/backup/core/export-record-files.ts:69-78). Counts accumulate at src/features/backup/core/export-zip.ts:27. A running slice can still end partway through the first table.
+- Needs a step first: none
+
+### Y43-7 Out-of-range byte unit
+- Kind: removal
+- Drop the fallback to B for a missing unit. Keep B at index zero.
+- Places: web/src/settings/export-text.ts:83,93-100 scaled
+- Proof: byteLabel starts at zero. The only recursion increments by one strictly below the final index. Even an arbitrarily large value stops at TB.
+- Needs a step first: none
+
+### Y43-8 Empty success response in a library refusal fixture
+- Kind: removal
+- Drop the empty body substitute and optional code in sentFromLibrary.
+- Places: test/session-fixtures.ts:13,30 CodeSchema and sentFromLibrary
+- Proof: Commit 28bc8046 removed the successful 204 DELETE call. The sole remaining call at test/restore-run.test.ts:141-146 requires 412 with library-changed, returned as JSON at src/http/refusals.ts:32. Require that refusal body and keep the stale tab test.
+- Needs a step first: none
+
+### Y43-9 Missing menu trigger class
+- Kind: removal
+- Remove the optional className and its empty default.
+- Places: web/src/frame/Menu.tsx:100,105 MenuTrigger
+- Proof: Both callers always pass literal classes, mh-menu at web/src/frame/PagesMenu.tsx:14 and btn-plain at web/src/reader/ReaderMore.tsx:31. The ref and label really are omitted by different callers.
+- Needs a step first: none
+
+### Y43-10 Missing meta attributes after selection
+- Kind: removal
+- Drop the nullish attribute fallbacks for http-equiv and content while retaining malformed refresh handling.
+- Places: src/core/kernel/meta-refresh.ts:90-95 metaRefreshTarget
+- Proof: The selector requires both attributes in the parsed document. There is no mutation or yield between selection and either getAttribute. Empty attributes still give strings, and parseRefresh rejects an empty content string at line 67.
+- Needs a step first: none
+
+### Y43-11 Skill formatting exception with no remaining files to format
+- Kind: removal
+- Remove the .claude/skills/** ignore entry for the current tree.
+- Places: .oxfmtrc.json:5 ignorePatterns
+- Proof: The tracked .claude/skills tree contains only Markdown and extensionless LICENSE files. **/*.md already covers every Markdown file and the LICENSE files have no formatter in the ordinary oxfmt --check scan (package.json:24). This loses blanket exclusion of future non-Markdown skill sources.
+- Needs a step first: none
+
+### Y43-12 Missing lines in the Digest prompt fixture
+- Kind: removal
+- Drop the two empty-string defaults when reading the serialized prompt lines. Keep assertions that the lines parse.
+- Places: test/digest-prompt.test.ts:43,109
+- Proof: src/features/digest/core/digest-prompt.ts:58 emits the catalog, a literal newline and the record on every ready result. The test rejects too-large before splitting. Even an empty string split has element zero. If the second line ever disappears, parsing an empty string cannot recover it.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/paste/http/share-routes.ts:80 supports GET prefill from an untrusted link since the original POST share target in 9bc35fc5. A competing save or removal can also leave neither Item nor waiting link at src/features/paste/core/save-link.ts:181-187.
+- test/backup-tables.test.ts:94-106 excludes three virtual Item fields from physical columns. Current exports derive them from open jobs and captured pages at src/features/backup/core/export-records.ts:23-37.
+- src/features/backup/core/restore-files.ts:87-99 repairs missing or unusable entries and fences publication. A present-day zip can lack a referenced file or contain an overlong key, and a competing reservation can invalidate a write.
+- web/src/settings/export-text.ts:33-34 retains a real refusal. GitHub descriptions enter as unrestricted strings at src/features/github/core/github-fetch.ts:27 and Restore limits them at src/features/backup/core/restore-cell-schemas.ts:48.
+- src/core/jobs/job-waiting.ts:86-88 excludes fetch when switching AI settings because X fetches can independently use the bot at src/features/x/core/x-source-reader.ts:62-65.
+- src/targets/node/job-loop.ts:53-55 handles an interrupted process and a stop during startup, exercised at test/node-job-loop.test.ts:106-108.
+- web/src/base/clock-deadline.ts:7,19 handles reset history without a live timer and wall-clock jumps. web/src/access/use-log-reset.ts:17 still uses UNKNOWN_DEADLINE.
+- web/src/settings/use-tokens.ts:44-54,73-88 handles overlapping reads and an unconfirmed revocation followed by a fresh list.
+- test/check-writes.test.ts:103-106,178-182 protects against reusing a counter while a current writer still holds its earlier value.
+- test/x-api-spend.test.ts:68 uses a synthetic request path. The mock measures spend before sending and never dispatches to X.
+- src/core/contract/item-wire.ts:74 allows normal list rows without a search match. The excerpt and repository description still supply cover text at src/core/contract/cover-text.ts:25-26.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/core/contract/github-contract.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/clock-deadline.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/export-text.ts
+- read ~/.cache/threadsift-compat/src/test/digest-prompt.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/related-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-waiting.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/shown-status.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/Mark.tsx
+- read ~/.cache/threadsift-compat/src/test/x-api-spend.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/meta-refresh.ts
+- read ~/.cache/threadsift-compat/src/test/backup-tables.test.ts
+- read ~/.cache/threadsift-compat/src/.oxfmtrc.json
+- read ~/.cache/threadsift-compat/src/test/item-saved-rules.test.ts
+- read ~/.cache/threadsift-compat/src/test/loopback-server.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/thread-refusal.ts
+- read ~/.cache/threadsift-compat/src/test/node-environment.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-wire.ts
+- read ~/.cache/threadsift-compat/src/test/highlights-page-size.test.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/job-loop.ts
+- read ~/.cache/threadsift-compat/src/test/library-frame.ts
+- read ~/.cache/threadsift-compat/src/test/session-fixtures.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-chrome-save.ts
+- read ~/.cache/threadsift-compat/src/test/check-writes.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/http/share-routes.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/SwapText.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-focus-moved.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/Menu.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-tokens.ts
+- read ~/.cache/threadsift-compat/src/test/passage-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-files.ts

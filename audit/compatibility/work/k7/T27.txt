@@ -1,0 +1,40 @@
+### R6-T27-1 Scope lookup for a non-identifier
+- Class: A (removed lint rules that passed general syntax nodes)
+- Verdict: delete now
+- Merged from: V25-12
+- What it is, and which older thing it serves: The private scope lookup still accepts arbitrary syntax nodes and returns null for non-identifiers. The former tool cleanup rule passed member calls through this path.
+- Places: `tools/checks/lint/syntax.ts:27-29` (`variableOf`) narrow `identifier` to the existing `Name` at `tools/checks/lint/syntax.ts:5` and delete the early return and blank line.
+- Proof: Before 5a4f4fcb, `tools/oxlint/threadsift/rules/tool-cleanup.ts:66-68` (`givenToHolder`) passed the callee even for a member call like `holder.own(...)` to `tools/oxlint/threadsift/shared/bindings.ts:274-275` (`importedModule`), which forwarded it to `variableOf`. That commit removed those callers and made the lookup private. Its only callers now are `tools/checks/lint/syntax.ts:43-44` (`definitionOf`, taking `Name`) and `tools/checks/lint/syntax.ts:95-96` (`usesOf`, taking `BindingIdentifier`). The latter has type tag `Identifier` at `node_modules/@oxlint/plugins/index.d.ts:1519-1525`.
+- What you tried to save it: Keep the identifier checks in `tools/checks/lint/listed-file-deletes.ts:20` (`picksByKind`), `tools/checks/lint/listed-file-deletes.ts:36-38` (`pushedInto`), `tools/checks/lint/listed-file-deletes.ts:67-69` (`sourcesOf`), `tools/checks/lint/state-owner.ts:32` (`importedFrom`), `tools/checks/lint/state-owner.ts:114-117` (`isDatabase`) and `tools/checks/lint/syntax.ts:66-68` (`valueOf`). They already exclude destructuring, member expressions and other non-identifiers. Keep the unresolved-name return at `tools/checks/lint/syntax.ts:40`.
+- Must keep working, and how to check it: Typecheck both projects and run the guard and state-owner lint tests. The earlier isolated check reported both typechecks and 26 guard plus 23 state-owner tests passing with linked dependency verification disabled and an empty interface list for the child proxy. This review verified the call paths by inspection.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R6-T27-2 Optional Markdown children
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U2-37. `web/src/reader/MarkdownTree.tsx:15,89-94` supplies children even when undefined. Requiring the property there and in `web/src/reader/PostTextComponents.tsx:111,115` changes only types. No missing-child branch disappears.
+
+### R6-T27-3 Shared address and hostname result type
+- Verdict: stays
+- Class C, stays (tidying only). Merged from V25-14. `tools/checks/host-reach.ts:9,29-46` returns only local or outside for IPs. Reserved is live for .test and .invalid hostnames. A narrower return annotation removes no classification or handling.
+
+### R6-T27-4 Indexed SQL template part
+- Verdict: stays
+- Class C, stays (tidying only). Merged from V26-10. `tools/checks/writes/source-writes.ts:121-128` maps each expression, but `tsconfig.json:12` leaves the indexed read at `tools/checks/writes/comparison-findings.ts:115-118` possibly undefined. Removing the guards needs replacement narrowing or a traversal rewrite. Keep the genuinely optional next part at line 119.
+
+### R6-T27-5 Loop lookup can follow a function parameter
+- Verdict: stays
+- Class: B
+- Merged from: V27-3
+- What it is, and which older thing it serves: The checker can follow the iterable of a for-of statement through the function on the left side. No older build is involved.
+- Places:
+  - `tools/checks/writes/write-findings.ts:390,395` (`startedBy`): keep the lookup and listed traversal.
+  - `tools/checks/writes/write-findings.ts:434-442` (`listedIn`): keep the parent checks and iterable result.
+- Proof: `tools/checks/writes/source-model.ts:301-305` returns the function itself for a parameter. For `for (function(x){void x}.prototype of [db.delete(items)]) {}`, its parent is the member expression and its grandparent is the loop. The member expression is exactly the loop's left side. `tools/checks/writes/write-findings.ts:343-361` starts at the unary operand x. The lookup dates to 4f09c6d6 (#1391, 2026-12-28).
+- What you tried to save it: A plain `for (const x of [db.delete(items)]) await x` in an async function gave no hit, as predicted. But the parameter case reaches the lookup without resolving a loop declaration. R5-T27-11 concerns a different helper requiring a variable declarator and remains unchanged.
+- Must keep working, and how to check it: Ran `writeProblems(new SourceModel(new Map([["src/a.ts", code]])))` in the copy on the function example. Filtering to src/a.ts yielded one unconditional delete warning for db.delete(items). Removing the lookup, concatenation and helper reduced that to zero. Whether this unusual case deserves the warning is a separate checker policy question.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+

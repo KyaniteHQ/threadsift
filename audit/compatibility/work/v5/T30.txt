@@ -1,0 +1,70 @@
+New removals: 2, new places or corrections: 13, new unsure: 0, new stays: 0
+
+# T30 AI server parts and test leftovers: results of hunt round 4
+
+Checked against the code at d87f10a4. "Tried in a copy" means: all code changes of T29 and T30 below were made together in a throwaway copy, now deleted. `pnpm run typecheck` and oxlint on the changed files passed, and so did 63 test files. The full suite, the smoke test and the builds were not run. Run `oxfmt` after the edits, because some lines then fit on one line.
+
+## Covered
+- H08-3 -> T30-1
+- P01-12 -> T30-4
+- P06-3 -> T30-3 (`what-waits.ts:49` only passes the list of failures on and needs no edit)
+- P19-11 -> T30-3 (its doubt, a check before a key leaves the Instance, is answered there: the key is sealed together with the address)
+- P21-4 -> R2-T30-1 (which goes further: the whole column goes)
+- Q14-6 -> T30-12 (`signedInInstance`)
+- U5-9 -> T30-12 (`signedInInstance`) and its change of round 2 (`jumpToComments`)
+
+Covered in part, with the rest below: U5-18. Already known from it: `nextToken` of `searchPage` (change to T30-12 in `v3/T22.md`) and `own` of `childNetworkEnvironment` (change to T30-15 in `v4/T30.md`).
+
+## Changes to known entries
+### CHANGE T30-12
+- From: U5-18
+- Add places: 13 parameters of test helpers that no call passes. Delete the parameter and use its default value in the body:
+  - `test/bot-task-fixtures.ts:59` and `:65` (`secondCandidate` of `relatedLibrary`): delete both lines
+  - `test/bot-task-fixtures.ts:207` (`attempts` of `openJob`): delete; `:216`: drop `attempts`, because `queuedJob` (`:158`) already starts at 0. That default stays.
+  - `test/bot-task-fixtures.ts:241-242` (`reason` of `picksFor`): write the sentence into the object
+  - `test/token-budget-fixtures.ts:30` (`extra` of `addLink`): delete; `:31`: drop `...extra`; `:3`: delete the import of `Json`
+  - `test/guarded-delete-fixtures.ts:51-52` (`press` of `deleteAnswer`): delete. `Press` and the parameter of `deletePress` stay.
+  - `test/export-restore-fixtures.ts:138` and `:141` (`deadlineMs` of `readyExport`): delete. The one of `stoppedExport` (`:130`) stays, `test/export-change-run.ts:58` passes it.
+  - `test/instance.ts:285` and `:290` (`deadlineMs` of `settledItem`): delete
+  - `test/bot-script-world.ts:107` (`env` of `opened`): delete; `:111`: `this.env()`. The change in `v2/T14.md` takes `kind` out of the same function, so edit it once.
+  - `test/batch.test.ts:22-23` (`headers` of `batch`): delete
+  - `test/x-oembed-fixtures.ts:99-100` (`resolved` of `BAND`): delete and pass `BAND_RESOLVED`
+  - `test/cli-sign-in.test.ts:21` and `:24` (`stdout` of `finished`): delete; `:24` becomes `stdout: "",`
+  - `test/x-removed-copies.test.ts:197` and `:201` (`answer` of `readAndDigested`): delete and call `repeating(prompt)`
+  - `test/passkeys.test.ts:73` (`device` of `added`): delete and make the device in the first line of the body
+- Proof: all calls were read, and typecheck passes without the parameters. `settledItem`, `readyExport`, `openJob` and `relatedLibrary` had tests that passed the value. The last change to such calls is 28bc8046 (#1162, 2026-12-24), which removed most tests. For the others I did not look for a former user. No older version of Threadsift is behind them.
+- Tried in a copy: typecheck and the test files that use the bot, budget, delete and oEmbed helpers pass, and so do `batch`, `cli-sign-in`, `x-removed-copies`, `passkeys`, `export-lifecycle`, `export-slices`, `daily-copy-races` and `restore-upload`.
+- Rough lines that go: 8 more
+- Verdict changes to: no change (delete now)
+
+## New entries
+### R4-T30-1 Uploading the daily check of X posts without a token
+- Verdict: delete now
+- Merged from: P13-4
+- What it is, and which older thing it serves: the function that uploads the post ids to X returns without a word when there is no X API token. Both callers always have one. It is dead code; no older version is behind it.
+- Places:
+  - `src/features/x/core/x-check-end.ts:70` (`batch` of `uploadedBatch`): `Readonly<OpenBatch>`; the type stands in the same file (`:16`)
+  - `src/features/x/core/x-check-end.ts:76` (`if (token === null) return;`) and the empty line after it: delete
+- Proof: the two calls are in `openedBatch` (`src/features/x/core/x-check-batch.ts:57`) and `uploadedAgain` (`src/features/x/core/x-check-step.ts:107`). Both take an `OpenBatch`, whose token is a text. The line came with the check itself, 337c131f (#963, 2026-12-06).
+- What you tried to save it: an owner who removes the token while a check runs. `steppedBatch` reads the token anew at each step and stops before this point when it is gone (`x-check-step.ts:144`). The same test in `cancelledQuietly` (`x-check-end.ts:21`) and the one in `endedBatch` (`:53`) stay, because a check that timed out is also ended without a token (`x-check-step.ts:140-142`).
+- Must keep working, and how to check it: the daily check and **Check now**. Tried in a copy: typecheck and the `test/x-check*.test.ts`, `x-daily-check` and `x-removed-copies` files pass.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R4-T30-2 Showing a row of the library without moving the focus to it
+- Verdict: delete now
+- Merged from: U2-6
+- What it is, and which older thing it serves: when the library brings a row into view, the request says with `focus` whether the link in the row also gets the keyboard focus. Every request of today says yes. The other value served the web app before its redesign of 24 December 2026.
+- Places:
+  - `web/src/store/use-attention.ts:6` (`Attention`): `Readonly<{ id: number }> | null`
+  - `web/src/store/use-attention.ts:24-26` (`useAttention`): keep the call `link.current?.focus({ preventScroll: true });`, delete the `if` around it
+  - `web/src/frame/use-list-actions.ts:48` (`lostRow`): `const reloading = !readFor(list, query);`
+  - `web/src/frame/use-list-actions.ts:143` (`tryAgain`): `attend({ id: item.id });`
+  - `web/src/store/use-return-focus.ts:50` (`useReturnFocus`): `attend({ id });`
+- Proof: a search for `attend(` and `Attention` in `web/src` finds these two places that make a request, both with `focus: true`. The rest only pass it on (`use-reader-controls.ts`, `LibraryContents.tsx`, `ItemGroups.tsx`, `ItemRow.tsx`). 5218ebc4 (#1140, 2026-12-24) removed the requests with `focus: false`, `focus: !covers` and `focus: !fromReader`.
+- What you tried to save it: a row that must not take the focus, for example while the search key was pressed or the Reader covers the list. Both are decided before or beside this value: `useReturnFocus` returns early when `focusTaken` is set, and `useRowAttention` drops the request while an Item is open. `focus` in `web/src/base/use-form.ts` and `web/src/settings/TokenList.tsx` is something else.
+- Must keep working, and how to check it: close the Reader, and the link of its row has the focus; press **Try again** on a row, and the row stays in view with the focus. Tried in a copy: typecheck and `test/library-list.test.ts` pass. I did not try it in a browser.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2

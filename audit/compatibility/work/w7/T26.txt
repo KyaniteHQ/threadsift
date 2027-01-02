@@ -1,0 +1,61 @@
+## Kept
+### R6-T26-2 Selecting ZIP64 by directory size alone
+- Class: B
+- Verdict: delete now
+- Merged from: V11-10
+- What it is, and which older thing it serves: An independent trigger for a wide archive ending that the Export writer cannot reach.
+- Places:
+  - `src/features/backup/core/zip.ts:164-169` (`needsZip64`): drop `directorySize` from the destructuring and the last comparison. Keep the entry count and offset comparisons.
+  - `src/features/backup/core/export-zip.ts:25-32` and `src/features/backup/core/zip.ts:161,184,187,194`: keep the size calculation, argument and encoded fields.
+- Proof: Added in 706087d0. With both other tests false there are at most 65,534 entries and every local header precedes the 32-bit limit. Each directory record costs 46 bytes plus the UTF-8 name, with no offset extension (`src/features/backup/core/zip.ts:4-6,32,106-108,150-152`). Even allowing 1,024 bytes per name gives only 70,121,380 bytes against 4,294,967,295. Root, manifest, table and change paths use fixed labels, dates, known tables and numbers (`src/features/backup/core/export-format.ts:50-72,208`, `src/features/backup/core/export-records.ts:43-44`, `src/features/backup/core/export-change-records.ts:10,53`). Note slugs stop at 240 bytes (`src/features/item-note/core/item-note.ts:25,177-198`). Item keys have at most 16 owner digits and under 255 ASCII filename bytes (`src/core/contract/canonical-number.ts:3`, `src/core/contract/file-keys.ts:10-12,47-56,241-245`).
+- What you tried to save it: Restored or malformed keys cannot supply long names. The initial plan checks ownership via parseFileKey (`src/features/item-note/core/item-files.ts:59-60,102-115`), and changed files pass `storedRead` at `src/features/backup/core/export-change-files.ts:147-149,170-172` and `src/features/backup/core/export-items.ts:197-199`. Resumption checkpoints entries and both byte totals together (`src/features/backup/core/export-checkpoint.ts:48-51`). The only other endOfArchive calls use packed test directories (`test/zip-directory.test.ts:47,100`, `test/zip-fixtures.ts:107`).
+- Must keep working, and how to check it: Keep uploaded ZIP size detection at `src/features/backup/core/zip-directory.ts:77`. Check classic archives, large counts and wide offsets with `test/zip-directory.test.ts:30,41,98`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 comparison and one destructured name
+
+### R6-T26-4 Early return for an unseen bot state
+- Class: B
+- Verdict: delete now
+- Merged from: V21-15
+- What it is, and which older thing it serves: The test walk treats a route to an unknown vertex as a route to untried work.
+- Places:
+  - `test/bot-task-orders.ts:324` (`towardsUntried`): delete only `|| !seen.has(state)`.
+  - `test/bot-task-orders.ts:321,350`: keep the destructuring defaults because Map.get can return undefined by type and replacing them with an assertion is tidying only. Keep the actual first-visit creation at 350.
+- Proof: The walk and exit arrived together in 7201a96f. The sole caller inserts the start before searching. Each recorded destination is LOST, skipped at `test/bot-task-orders.ts:327`, or inserted by the next recursive call before another search (`test/bot-task-orders.ts:348-361`). Nothing deletes a vertex.
+- What you tried to save it: The state getter reads disk twice across the recursive call. It uses sorted filenames, discarding timestamps and content (`test/bot-task-orders.ts:140-145`, `test/bot-script-commands.ts:149-166`). Both reads follow the awaited operation with no intervening yield or file change. Even the overlapping commands finish first (`test/bot-task-orders.ts:105-110`). A thrown operation stops traversal. A reset retains the map and registers its own start (`test/bot-task-orders.ts:364-370`).
+- Must keep working, and how to check it: Keep the queue, cycle prevention and return for an untried operation. `test/bot-script-tasks.test.ts:91` invokes the coverage check at `test/bot-task-orders.ts:379-386`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R6-T26-5 Null failure lists in the network guard report
+- Class: B
+- Verdict: delete now
+- Merged from: V25-3
+- What it is, and which older thing it serves: The test accepts a second JSON shape that its only reporter never emits.
+- Places:
+  - `test/network-guard.test.ts:21` (`ReportSchema`): remove `.nullable()` from the failureMessages array.
+  - `test/network-guard.test.ts:51` (`said`): remove `?? []`. Keep the separate file message.
+- Proof: Both arrived in 58525a68. The test invokes local Vitest for a fresh temporary report (`test/network-guard.test.ts:12-13,26-31,42-48`, `test/network-guard-cases/vitest.config.ts:12`). The pinned 5.1.2 reporter (`package.json:85`, installed `node_modules/vitest/dist/chunks/cli-api.9v9AxcPO.js:10318`) maps errors to an array or supplies an empty array. Removing both pieces leaves the inferred array type intact.
+- What you tried to save it: Missing results and skipped assertions take the empty array. File-level cleanup errors use message independently. A missing or truncated report fails reading or parsing. A malformed null list should fail schema validation.
+- Must keep working, and how to check it: Run `test/network-guard.test.ts:57-82` and check that caught refusals and cleanup failures still identify the host through the combined messages.
+- Step first: none
+- Goes before or with: both edits together
+- Rough lines that go: parts of 2
+
+## Changes kept
+None.
+
+## Tidying only
+None among entries requiring judgment.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R6-T26-1 (V10-18, stays), R6-T26-2 (V11-10, B), R6-T26-3 (V19-17, stays), R6-T26-4 (V21-15, B), R6-T26-5 (V25-3, B).
+

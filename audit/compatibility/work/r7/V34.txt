@@ -1,0 +1,165 @@
+### V34-1 One-Digest upgrade
+- Kind: removal
+- Fold migration 0002 into the baseline. Keep the final schema and live triggers without replaying the conversions.
+- Places: `migrations/0002_one_digest.sql:1` Restore guard, :3–11 Export invalidation, change log and job resets, :13–60 jobs rebuild, :62–95 Provider conversion, :97–147 AI task and schedule cleanup, summary stripping, 19 obsolete tables and sequence cleanup, :149–202 Reddit purge and X thread rebuild, :204–222 Digest and opened conversion, shelf removal and search optimization.
+- Proof: Commit `71e9f1fc` describes the one-time conversion. A fresh library has none of the displaced schemas, rows, in-flight work or deleted search entries. Even the intermediate jobs schema predates tidy (`migrations/0006_tidy.sql:27`).
+- Needs a step first: With owner approval, back up every Instance, resolve unfinished Restores including failed ones that wrote data, finish or reconcile Exports and jobs, stop old writers and convert once. Preserve current rows and sequence high-water marks, reconcile migration records and verify a fresh Export restores before retiring old copies (`roadmap.md:7`). Avoid replaying destructive cleanup on current data.
+
+### V34-2 Empty reading progress column
+- Kind: removal
+- Leave out `items.reading_progress`, its range check and `items_read_at_end_check` from the baseline.
+- Places: `migrations/0002_one_digest.sql:210-218`, `src/core/schema/item-tables.ts:30,54,66`.
+- Proof: The conversion transfers any progress into opened and clears the column. `docs/architecture/database-and-search.md:38` explains why the column survived. No writer remains and Export explicitly omits it (`src/features/backup/core/backup-item-table.ts:31`).
+- Needs a step first: Preserve opened status for all old progress rows during V34-1. Avoid dropping a live parent table with cascading children.
+
+### V34-3 Empty From the comments SQL default
+- Kind: removal
+- Remove only the default supplying an empty array for pre-existing Digests.
+- Places: `migrations/0002_one_digest.sql:206`, `src/core/schema/digest-tables.ts:36-38`.
+- Proof: `src/features/digest/core/digest-writes.ts:16,29` requires the full stored row. Fitting supplies the array even for caller Digests (`src/features/digest/core/fitted-digest.ts:91`, `src/features/digest/core/digest-publish.ts:108`). Restore includes and validates the cell (`src/features/backup/core/backup-tables.ts:90`, `src/features/backup/core/restore-digest-cells.ts:28`). Fixture inserts such as `test/topic-fixtures.ts:18` still omit it.
+- Needs a step first: Materialize existing values during V34-1 and give fixtures explicit arrays. Keep NOT NULL and the array check.
+
+### V34-4 Provider deletion trigger
+- Kind: removal
+- Omit the revision bump on deleting the saved Provider row.
+- Places: `migrations/0002_one_digest.sql:81-83` settings_revision_delete.
+- Proof: The sole Provider writer inserts or updates id 1 (`src/features/ai/core/provider-row.ts:49`). No parent cascades into settings, Restore excludes it (`test/backup-tables.test.ts:42`), and disconnecting the bot deletes a different row (`src/features/ai/core/grok-bot-settings.ts:164`). Only test setup directly deletes settings, e.g. `test/tidy-opening.test.ts:108`. Keep insert and update triggers.
+- Needs a step first: none.
+
+### V34-5 AI settings revision on the wire
+- Kind: removal
+- Stop sending and requiring the revision on GET and successful PUT of AI settings.
+- Places: `src/core/contract/ai-settings-contract.ts:111,118`, `src/features/ai/core/ai-settings.ts:39`.
+- Proof: `6a584e54` removed the model list refresh keyed by view.revision and the OpenRouter connection request that sent it. Current fields consume inline models (`web/src/settings/use-ai-fields.ts:102`), and the input at :21 accepts no revision. The server independently loads the revision for its save guard (`src/features/ai/core/ai-settings.ts:78-84`).
+- Needs a step first: Update the web reader and server together and reload old tabs whose parser requires the field.
+
+### V34-6 Ended Digest result cleanup
+- Kind: removal
+- Drop the result CASE in sentRepliesCleared and the matching synthetic ended-result expectation.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28`, `test/ai-task-texts.test.ts:66-75`.
+- Proof: `d33f7b97` stopped saving final Digest results. Completion and failure clear results, and charging follows a report that cleared them (`src/core/ai-tasks/ai-task-lifecycle.ts:79-82,122-132,181-186`). The direct answer-to-done path is jobless with no Item (`src/features/ai/core/bot-task-start.ts:40-46`), excluded by :30. Keep running answers intact.
+- Needs a step first: Clear any historical ended Item Digest results once on each Instance after stopping old writers. Preserve outstanding work.
+
+### V34-7 Second check for withdrawn reply IDs
+- Kind: removal
+- Remove the second sentReply scan and replyIds argument from sentRepliesCleared. Keep the first scan in holdsSentReply.
+- Places: `src/core/ai-tasks/ai-task-text.ts:16,21-22`, `src/features/x/core/x-derived-withdraw.ts:22-29`.
+- Proof: The only production caller first wakes jobs and supersedes precisely those unanswered Digest tasks containing the withdrawn replies in the same ordered batch. Superseding changes running to failed and clears inputs (`src/core/ai-tasks/ai-task-lifecycle.ts:37,75,216-217`). No still-unanswered match remains. The standalone call in `test/ai-task-texts.test.ts:68` skips that step.
+- Needs a step first: Test the ordered withdrawal path. Keep stale-generation input cleanup.
+
+### V34-8 Reddit comment ID normalization
+- Kind: removal
+- Retire case folding and the alphabetic ID allowance for actual comment references. Keep the length bound and X ID validation.
+- Places: `src/core/contract/comment-id.ts:5-9`, `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19`.
+- Proof: `c41ba5df` added folding for Reddit base-36 IDs. Only X creates threads now (`migrations/0002_one_digest.sql:170`), with numeric reply IDs (`src/core/contract/x-wire.ts:11-14,73-76`). Missing-reply markers use an underscore and cannot be selected. Validate references with the X rule, leaving Reddit link parsing alone.
+- Needs a step first: Preserve gone Reddit Highlights whose comment_id survived `migrations/0002_one_digest.sql:149`, including their text and target meaning, during conversion. Check Exports before tightening reads. Account for V34-9.
+
+### V34-9 Tolerance of unmatched caller picks
+- Kind: unsure
+- Tightening the shared CommentId for caller-supplied keptComments would reject an entire Paste for an alphabetic or leading-zero pick that currently matches nothing.
+- Places: `src/core/contract/comment-id.ts:8`, `src/core/contract/digest-schema.ts:25`.
+- Proof: `src/features/digest/core/digest-publish.ts:60-70` intersects picks with stored comments. No such ID can select an X reply, but external callers can send unmatched picks today. I could not establish whether accepting the rest of that Digest is intentional for malformed IDs.
+- Needs a step first: Settle whether the caller contract must tolerate these picks separately from valid stored references. Check pending supplied Digests before changing the parser.
+
+### V34-10 Promote missing parents in the Reader
+- Kind: removal
+- Remove the fallback treating a non-null parent outside the index as a root.
+- Places: `web/src/reader/use-comment-pages.ts:18-19,85` parentOf.
+- Proof: `src/core/contract/comment-view.ts:144-162` already emits a root stub for every missing parent before returning children. The Reader indexes the entire array before paging (:15,48-55). Even a partial X thread therefore has a parent entry. Keep the server stub and normal null roots.
+- Needs a step first: none.
+
+### V34-11 Absent comments with readable text
+- Kind: removal
+- Drop the absent-filter test in drawsCommentText only.
+- Places: `web/src/reader/Comments.tsx:171-174`.
+- Proof: `src/core/contract/comment-view.ts:79-83,175-177,207-225` produces absent only with zero comment rows. A more marker may survive, but the existing node-kind test already excludes it. Keep the section visibility check in `web/src/reader/reader-sections.ts:72-73`.
+- Needs a step first: none.
+
+### V34-12 Redundant first comment root
+- Kind: removal
+- Remove the separate root insertion into rows.
+- Places: `web/src/reader/use-comment-pages.ts:67-68`.
+- Proof: Page zero starts loaded and updates only add pages (:102-106). For a nonempty current thread index zero is a root or a synthesized root stub (`src/features/x/core/x-thread.ts:94-115`, `src/core/contract/comment-view.ts:154-159`). It is already in visible at :59-62. Empty arrays have no root. Keep child and sibling load controls.
+- Needs a step first: none.
+
+### V34-13 Unread Highlight flash colours
+- Kind: removal
+- Drop the four --highlight-flash declarations.
+- Places: `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`, `design/system/styles/gallery.css:23`, `design/system/styles/marker.css:24`.
+- Proof: `b3a62fcb` removed the theme alias. The four definitions are the only remaining references across the tree. Highlight and selection colours have separate consumers.
+- Needs a step first: none.
+
+### V34-14 Overridden narrow Highlight sizes
+- Kind: removal
+- Remove the narrow --t-quote overrides only.
+- Places: `design/system/styles/desk.css:141`, `design/system/styles/field.css:148`, `design/system/styles/gallery.css:149`, `design/system/styles/marker.css:148`.
+- Proof: The only rendered use is .hp-quote (`web/src/highlights/highlights-page.css:26-28`). The more specific narrow rule at :148-150 sets --t-quote-narrow as the font size for all four Styles. No markup uses the text-quote utility from `design/system/theme.css:41`.
+- Needs a step first: none.
+
+### V34-15 Reading room button background
+- Kind: removal
+- Retire the per-Style --btn-bg variation and the Reader reset. Keep the transparent button rest colour.
+- Places: `design/system/styles/desk.css:48`, `design/system/styles/field.css:50`, `design/system/styles/gallery.css:47`, `design/system/styles/marker.css:51`, `web/src/reader/reader-layouts.css:44`, `.impeccable/design.json:340`.
+- Proof: `f2110d1e` removed Reading room's surface fill. Every remaining assignment is transparent. Use that value directly for --button-rest at `design/system/components.css:17` and in the example. Keep the accent and hover overrides.
+- Needs a step first: none.
+
+### V34-16 Skip button shadow
+- Kind: removal
+- Retire the no-op --shadow token and its focused skip button example metadata.
+- Places: `design/system/styles/desk.css:49`, `design/system/styles/field.css:51`, `design/system/styles/gallery.css:48`, `design/system/styles/marker.css:52`, `.impeccable/design.json:273-275`.
+- Proof: `5218ebc4` replaced the old nonempty shadows with none in every Style. Only `design/system/components.css:31` reads this token, giving the focused skip button no shadow. Preserve the focus indicator and separate floating, card and picture shadows.
+- Needs a step first: none.
+
+### V34-17 Inert accent hover filter
+- Kind: removal
+- Drop the --acc-lift filter in the accent button example together with its live counterpart.
+- Places: `.impeccable/design.json:348`, `design/system/components.css:25`, `design/system/tokens.css:71`.
+- Proof: The sole definition is none and no Style overrides it. The separate --acc-hover fill and border produce the hover effect.
+- Needs a step first: none.
+
+## Looked old but stays
+- `web/src/data/entered-library.ts:9-11,40-46` handles clock changes, unavailable browser locks and same-build tab races. Sign-out writes null at `web/src/data/library-switch.ts:38`.
+- `web/src/settings/restore-fingerprint.ts:13-21` backs up unavailable browser storage during an upload. Another browser can genuinely lack the fingerprint (`web/src/settings/restore-upload.ts:48-54`).
+- `web/src/reader/jump-to-comments.ts:37-73` waits for a section when a row already has counts and the Reader still shows a loading fallback (`web/src/reader/ReaderActions.tsx:74`).
+- `web/src/reader/Comments.tsx:34` displays incomplete X captures (`src/features/x/core/x-thread.ts:142-152`).
+- `web/src/store/note-writes.ts:19` lets an immediate reopen wait for outstanding saves (`web/src/store/queries.ts:185`).
+- `migrations/0002_one_digest.sql:93` supplies English to the singleton seed that omits language (`migrations/0000_library.sql:1612`). Keep that initial value in the baseline.
+- `migrations/0002_one_digest.sql:169-170` enforces X ownership through the composite foreign key even with only one allowed source.
+- `src/core/contract/ai-settings-contract.ts:43-65,128-134` covers CLI aliases, catalog failures, typed models and Claude-only answer attribution.
+- `smoke/live.spec.ts:128-161` exercises different live install capabilities. A separately selected intake test can start with an uninitialized owner.
+- `docs/related-items.md:3-5` describes current generation-sensitive link retention (`src/features/related/core/related-after-digest.ts:16-24`).
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/data/entered-library.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/library-entries.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/library-switch.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/ItemArt.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemRowParts.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryContents.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/LoadingLibrary.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ViewLinks.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/Comments.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderBar.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderContents.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderMore.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/arrival-cancel.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/jump-to-comments.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/place-arrival.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/reader-layouts.css
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-comment-pages.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/restore-fingerprint.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-early.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/note-writes.ts
+- read ~/.cache/threadsift-compat/src/.impeccable/design.json
+- read ~/.cache/threadsift-compat/src/design/system/styles/desk.css
+- read ~/.cache/threadsift-compat/src/design/system/styles/field.css
+- read ~/.cache/threadsift-compat/src/design/system/styles/gallery.css
+- read ~/.cache/threadsift-compat/src/design/system/styles/marker.css
+- read ~/.cache/threadsift-compat/src/docs/related-items.md
+- read ~/.cache/threadsift-compat/src/migrations/0002_one_digest.sql
+- read ~/.cache/threadsift-compat/src/smoke/live.spec.ts
+- read ~/.cache/threadsift-compat/src/smoke/reader-flows.ts
+- read ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/delete-item.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/ai-settings-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/comment-id.ts

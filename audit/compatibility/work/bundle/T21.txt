@@ -1,0 +1,284 @@
+<!-- from v1/T21.md -->
+### T21-1 A stored look value that this build does not know is read as the default
+- Verdict: delete now
+- Merged from: S04-3, S17-2, S25-2, S50-5, S59-1, S61-4, A1-5, A3-12, A5-12, C1-4, H3-21 (server part), H4-14, H5-10, H7-19 (server part), T1-13
+- What it is, and which older thing it serves: the table `instance_look` holds one row for each shared setting (Theme, Style, Card images, Text width). `storedLook` turns a value that is no longer offered into the default of its setting. Only an older build can have written such a value, for example the Styles `library`, `broadsheet`, `workbench`, `ink` or `reading-room`.
+- Places:
+  - `src/core/contract/look-contract.ts:55-64` (`storedLook`): delete the function.
+  - `src/features/access/core/instance-look.ts:3` (import): import `knownLook` instead.
+  - `src/features/access/core/instance-look.ts:12` (`lookOf`): return `knownLook(Object.fromEntries(rows.map(({ key, value }) => [key, value])))`.
+  - `test/look-routes.test.ts:29-31` (`style: "library"`, `font: "plex"`, `density: "compact"`): optional. The test proves a refusal and stays. Only the retired names can become invented ones.
+  - Stay: `knownLook` (`look-contract.ts:44-53`), and `default` in `LOOK_SETTINGS`, which `design/system/settings-table.ts:39` reads.
+- Proof:
+  - The only writers of the table are `initializedLook` and `writeLook` (`instance-look.ts:23-42`). Their routes accept only `LookValuesSchema`, a strict object of today's options (`look-contract.ts:38-40`, `look-routes.ts:29,38`). An unknown value or key gets a 400 (`test/look-routes.test.ts:27-41`).
+  - A Restore does not write the table (`test/backup-tables.test.ts:34`, "destination-owns"; `test/look-routes.test.ts:55-80`).
+  - `git grep storedLook` finds the definition and one caller. No test covers the default.
+  - It came with 2c719f20 (2026-12-04, #940), whose doc said "An obsolete option reads as the default." 5218ebc4 (#1140) and f2110d1e (#1145), both of 2026-12-24, removed Styles and kept the old rows on purpose for a rollback to an earlier build.
+- What you tried to save it:
+  - A damaged or hand-edited row: `knownLook` leaves it out, and the web app then shows its cached value or the default. Tried with the rows `('style','ink')` and `('font','plex')`: today the route answers 200 with `style: "marker"`; after the change it answers 200 without `style`, and a new pick overwrites the row.
+  - The day three of the four trial Styles go (`docs/architecture/decisions-and-evidence.md`, "The four Styles are a trial"): the page still opens, because an unknown Style counts as not chosen.
+  - Do not use `LookValuesSchema.parse` on the rows, as some finders proposed. One leftover row would then make the read of the look fail.
+- Must keep working, and how to check it: a setting without a row stays absent from the answer of `GET /api/settings/look`. Run `test/look-routes.test.ts`.
+- Step first: none. Nothing breaks when an old row is still there: that setting counts as not chosen, and a browser that has a valid cached value for it shows that value. To tidy up, list leftover rows with `SELECT key, value FROM instance_look WHERE key NOT IN ('theme','style','images','width') OR (key='theme' AND value NOT IN ('light','dark','sepia','system')) OR (key='style' AND value NOT IN ('marker','desk','field','gallery')) OR (key='images' AND value NOT IN ('on','off')) OR (key='width' AND value NOT IN ('narrow','medium','wide'));`. Pick a listed known setting again in the Look panel, and delete rows with another key.
+- Goes before or with: independent. It touches the same file as T21-2.
+- Rough lines that go: 10
+
+<!-- from v1/T21.md -->
+### T21-2 A browser hands its cached look to an Instance that has none (`POST /api/settings/look/initialize`)
+- Verdict: my choice, delete after a step
+- Merged from: S17-10, S25-1, S50-6, S59-8, S61-3, A5-14, A6-10, C1-3, H4-13, H5-11, T1-12; also the `initialize` parts of A5-13, A6-11 and C1-5
+- What it is, and which older thing it serves: until 2026-12-04 each browser kept its look alone. When the Instance got its own table, this route let the first signed-in browser fill the rows that were missing. Today a signed-in pick goes to the Instance by `PATCH` and waits in the browser until it is accepted, so normal use does not need the route.
+- Places:
+  - `src/features/access/http/look-routes.ts:24-32` (the POST route): delete. `:8`: drop the import of `initializedLook`. Keep `knownLook` in `:4` and `:41` (see T21-4).
+  - `src/features/access/core/instance-look.ts:23-31` (`initializedLook`): delete.
+  - `web/src/look/look-api.ts:21-26` (`initializeLook`): delete. `:3`: drop the import of `post`.
+  - `web/src/look/look-queue.ts:9`: drop the import of `initializeLook`. `:43-49` (`initialized`): delete.
+  - `web/src/look/look-queue.ts:187-207` (`firstRead`): delete `missing` (`:193-196`), `filled` (`:197-202`) and `found` (`:204`), read `stored[key]` in `:206`, and take only `unchanged` from the guard (`:188`). Keep `signal.throwIfAborted()` (`:203`).
+  - `web/src/look/look-queue.ts:149` (`start` in the object that `guardFirstRead` returns): delete. The constant at `:134` stays, because `unchanged` compares with it.
+  - `test/look-routes.test.ts:43-53` ("takes from a browser that opens it for the first time only what the Instance does not hold"): delete.
+  - `CHANGELOG.md:10`: this line is still under "Unreleased" and names the route. Take the route out of it and say in the entry of the removal that the route is gone.
+  - No current doc, tool or smoke flow names the route.
+- Proof:
+  - `firstRead` is the only caller. It calls the route for a setting that the cache `threadsift.settings` holds, that the Instance has no row for, and for which no pick waits.
+  - A signed-in pick is stored as `threadsift.look-pending.*` before it is cached (`use-settings.ts:119-124`, `look-queue.ts:220-233`). It is sent again at the next start (`sendWaiting`, `:160-179`). Other cached values come from the Instance (`use-instance-look.ts:26-28`). No code deletes a row of `instance_look`.
+  - 2c719f20 (2026-12-04, #940) brought it in. Its doc said under "Deploy window": "The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows." It also said "The first browser that has a stored choice for a setting fills its missing row." Neither sentence is in today's docs.
+- What you tried to save it: four cases of today's build reach it, so the finders who called it unreachable are wrong.
+  1. A new, empty database at an address that the browser already used, for example after a lost data volume and a Restore. The Export does not carry the look, so the browser is the only place that still has it. Tried with a cached Theme "dark" and a new Instance: today the page sends the POST and the Instance stores "dark".
+  2. A visitor of a demo picks a look, which is only cached (`App.tsx:32-33`, `Masthead.tsx:33-35`), and then the owner signs in with that browser.
+  3. The browser refuses to store the waiting pick but stores the cache, the send fails, and the page is closed. The route helps only when that setting has never had a row.
+  4. The look of a browser that was used with the build before the new baseline, on an Instance that now starts empty at the same address. This is the old-data case.
+  In all of them only appearance is at stake, and the same probe after the removal showed that the browser keeps its own cached look. No commit or current doc names cases 1 to 3 as a purpose. So this is a decision for the owner and not proven dead code.
+- Must keep working, and how to check it: the first paint from the cache, `GET` and `PATCH /api/settings/look`, waiting picks and their order between tabs, and the rule that a stored choice wins over an unchanged cache. Run `test/look-routes.test.ts` and `test/opening-reads.test.ts`. By hand: pick a Style in one browser and reload another one that is signed in.
+- Step first: on each Instance, sign in once with the browser whose look should count, and let the page load with a build that still has the route. Read-only check: `SELECT key, value FROM instance_look;` shows each of `theme`, `style`, `images` and `width` that is not at its default. A missing row means that other browsers show the default. If the step is forgotten, pick the settings again afterwards; nothing else is lost.
+- Goes before or with: update the web app and the Instance together, as every update does. A tab of the build before the removal gets an error from the missing route, ignores it (`look-queue.ts:46-48`) and keeps its look; reload it.
+- What you lose: after a move to a new, empty Instance at the same address, or after picking a look as a demo visitor, the Instance does not take over that look. That browser still shows it, other browsers show the defaults, and you pick it once more.
+- Rough lines that go: 55, of them 11 in the test
+
+<!-- from v1/T21.md -->
+### T21-3 The look queue for a browser without Web Locks
+- Verdict: delete now
+- Merged from: S25-10
+- What it is, and which older thing it serves: a second way to send look picks one at a time, inside one tab only, for a browser without `navigator.locks`. It is a dead fallback. No older version of Threadsift is behind it.
+- Places:
+  - `web/src/look/look-queue.ts:209-218` (`oneAtATime`): replace with a function `inTurn(limit, work)` that only awaits `navigator.locks.request(LOCK, { signal: limit }, work)`.
+  - `web/src/look/look-queue.ts:248` (`const inTurn = oneAtATime();`): delete.
+  - `web/src/look/look-queue.ts:6` (import of `serialQueue`): delete. `web/src/base/serial-queue.ts` stays for `web/src/reader/Highlights.tsx:178`.
+  - Do not touch the similar test in `web/src/data/entered-library.ts:41`. It also runs before a sign-in and for demo visitors, who can use plain HTTP from another device, where `navigator.locks` is missing.
+- Proof: browsers offer Web Locks only in a secure context, and every major engine has had them since March 2022. The queue opens only for a signed-in owner (`use-instance-look.ts:23-25`, `App.tsx:32-33`). The session cookie always has the `__Host-` prefix and `secure: true` (`src/http/session-cookie.ts:10-16`), so a browser keeps no session on an insecure page. The same module chain calls `toSorted` (`look-storage.ts:102`), which browsers got later than Web Locks. The branch was already there in the first version of the queue, 2c719f20 (2026-12-04, #940).
+- What you tried to save it:
+  - The documented address `http://127.0.0.1:8080` (`README.md:138`) and `localhost` are secure contexts, so the locks are there.
+  - Plain HTTP from another device: the guide asks for a proxy with HTTPS (`docs/guides/self-hosting.md:42`), and without it the browser refuses the cookie, so nobody is signed in.
+  - Blocked storage: the property `navigator.locks` is still there and the request is refused. Both callers catch that today and still do (`look-queue.ts:255,266,271`).
+  - Tests: they run on Node 26, which has `navigator.locks`. They passed without the branch.
+- Must keep working, and how to check it: one tab sends at a time, and the wait ends with its time limit. Run `test/opening-reads.test.ts`. By hand: pick a Style in two tabs quickly; both end on the later pick.
+- Step first: none
+- Goes before or with: independent. It touches the same file as T21-2.
+- Rough lines that go: 9
+
+[v2/T21.md] ### CHANGE T21-3
+- From: Q3-13
+- Add places: `web/src/data/entered-library.ts:41` (`acrossTabs`, `if (!("locks" in navigator)) return step();`): delete the line and the blank line after it. Keep the `try` and its `catch` (`:43-47`), because a lock request can fail.
+- Correct: the entry says "Do not touch the similar test in `entered-library.ts:41`. It also runs before a sign-in and for demo visitors". That is wrong. Delete this sentence from the places. Every caller of `acrossTabs` runs only for a signed-in owner:
+  - `enterDatabase` from `answer`: any view other than `signed-in` has returned before the call (`web/src/app/use-session-view.ts:53-60`), also a demo visitor's.
+  - `enterDatabase` from `useAdopt`, and `whenLater`: both are called only by the Restore section of Settings (`web/src/settings/use-restore.ts:159,162`).
+  - `forgetLibraryEntries`: only after a sign-out that worked (`use-session-view.ts:157-164`).
+  So the proof about the `Secure` session cookie in the entry covers this line too.
+- Also, the line changes nothing even where the locks are missing: `navigator.locks.request` then throws inside the `try`, and the `catch` runs the same `step()`.
+- Check: `test/session-first-read.test.ts` (it holds the lock `threadsift.database`) and `test/opening-reads.test.ts`. Both passed without the line.
+- Rough lines that go: 11 instead of 9
+
+<!-- from v1/T21.md -->
+### T21-4 `knownLook` after the strict schema in the look routes
+- Verdict: stays
+- Merged from: A5-13, A6-11, C1-5
+- What it is, and which older thing it serves: the finders say that `knownLook` has nothing left to filter once `LookValuesSchema` has accepted the values. That is true of the values, but the call is needed for the types.
+- Places:
+  - `src/features/access/http/look-routes.ts:4` and `:41` (`PATCH`): keep.
+  - `src/features/access/http/look-routes.ts:31` and `web/src/look/look-queue.ts:45`: they go only as part of T21-2.
+- Proof: with the call removed from `PATCH`, `pnpm run typecheck` fails with TS2379 at `look-routes.ts`. The parsed request may hold `undefined` for a key, `writeLook` does not take that, and the project compiles with `exactOptionalPropertyTypes`. `knownLook` is what drops such keys, and the call would have to be replaced by another conversion.
+- What you tried to save it: not applicable; removing it was tried and failed.
+- Must keep working, and how to check it: `pnpm run typecheck`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+[v2/T21.md] ### CHANGE T21-4
+- From: P03-5, P11-4, P16-7, P31-8, Q4-12, Q8-10
+- Verdict changes to: delete now (small, no effect on behaviour). The entry kept the call in `PATCH` only because its removal broke the typecheck, and said it would need another conversion. It does not: zod 4.6.7, which the repository has, offers `.exactOptional()`. The parsed type then has no `undefined`, and the call is a second check that no request can trigger.
+- Add places:
+  - `src/core/contract/look-contract.ts:32-35` (`sharedChoices`): add `.exactOptional()` to each of the four `z.enum(...)`.
+  - `src/core/contract/look-contract.ts:38-42`: replace `instanceChoices` and the `.partial()` with `export const LookValuesSchema = z.strictObject(sharedChoices);`, `export type LookValues = Readonly<z.infer<typeof LookValuesSchema>>;` and `export const sharedKeys = LookValuesSchema.keyof().options;`.
+  - `src/core/contract/look-contract.ts:49` (`knownLook`), and `:60` (`storedLook`) if T21-1 is not done yet: `instanceChoices.shape` becomes `LookValuesSchema.shape`.
+  - `src/features/access/http/look-routes.ts:41`: `writeLook(ports, c.req.valid("json"))`. `:4`: drop the import of `knownLook`.
+  - `src/features/access/http/look-routes.ts:31` and `web/src/look/look-queue.ts:45`: they go with T21-2. If T21-2 is not done, take the call out there too; both were tried.
+- Stay: `knownLook` itself and all its other calls. `look-queue.ts:206`, which P03-5 and P31-8 name, also stays: it drops the keys for which the Instance has no row. The calls at `look-queue.ts:113,199,278`, `look-storage.ts:35,92`, `use-settings.ts:121`, `tools/sample-instance/signed-in-page.ts:78` and `tools/screenshots/session.ts:26` read looser values (`:199` goes with T21-2).
+- Correct: most finders say that the server call served browsers of another build. History does not show that. The body was already checked by the strict schema when the route came (2c719f20, 2026-12-04, #940), so the call was always without effect there. Only the web app once read the answers loosely (`LookRecord`, removed in d912940c, 2026-12-28, #1400), and that commit put `knownLook` into `initialized`.
+- Proof from a run: the new schema accepts `{}` and `{theme:"dark"}`. It refuses an unknown key, an unknown value, `null` and an explicit `undefined`, which JSON cannot carry. `knownLook({theme: undefined, style: "ink", width: "wide"})` still gives `{width: "wide"}`.
+- Must keep working, and how to check it: an unknown key or value gets a 400. Run `pnpm run typecheck`, `test/look-routes.test.ts` and `test/openapi.test.ts`.
+- Goes before or with: after or together with T21-1 and T21-2, which touch the same files. T21-2 says to keep `knownLook` in `look-routes.ts:4,41`; with this change it goes.
+- Rough lines that go: 2, and two or three calls
+
+<!-- from v2/T21.md -->
+### R1-T21-1 A second check for a stop inside the page reader
+- Verdict: delete now
+- Merged from: P13-3
+- What it is, and which older thing it serves: the container's page reader checks twice in a row whether the read was stopped or ran out of time. The second check can never find anything. No older version is behind it.
+- Places:
+  - `src/targets/node/page-reader.ts:112` (`PageThreads.read`, `if (signal.aborted) throw this.interrupted();`): delete the line and the blank line after it.
+  - Stay: the check at `:80`, the one at `:88`, and `interrupt` with its listener at `:115-117,125`.
+- Proof: `read` is private and its only caller is `ask` (`:86`). `ask` checks the same signal at `:80`. Between the two checks there is only `takeWorker()` (`:82`), which has no `await`, so no timer and no stop can run in between. The line came with 8a01648e (2026-12-28, #1392), a sweep over waits without a limit. The check at `:80` is older (72853412, 2026-12-01, #899).
+- What you tried to save it:
+  - A deadline that passes while a new worker thread is made: the timer fires only after the running code returns, so the listener at `:125` is there in time.
+  - Dropping `:80` instead: wrong. A stop can come between getting a slot and going on (`:75-80`), and then a worker would be started for nothing.
+  - A lint rule that asks for the check: oxlint passes without it.
+  - A run of the real reader with and without the line gave the same five results: a normal read, a deadline that had passed before the call, a stop in the same step as the call, a deadline of 30 ms on a long page, and `stop()` during a read.
+- Must keep working, and how to check it: a page that takes too long ends with "the page was not read before the deadline", and a shutdown with "the page reader stopped". No test covers these ends of the container's reader; typecheck and a short script over `threadPageReader()` do.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+<!-- from v2/T21.md -->
+### R1-T21-2 The job loop that is stopped while it is still starting
+- Verdict: delete now
+- Merged from: P13-5
+- What it is, and which older thing it serves: the container's job loop keeps three states, `idle`, `running` and `stopped`, so that a stop during its start wins. Nothing can stop it during its start. No older version is behind it; it is a guard for a case that only a test makes.
+- Places:
+  - `src/targets/node/job-loop.ts:37` (`life`): back to `private running = false;`.
+  - `src/targets/node/job-loop.ts:55` (`if (this.life !== "idle") return;`): delete, with the blank line after it.
+  - `src/targets/node/job-loop.ts:57`: `this.running = true;`. `:70`: `this.running = false;`.
+  - `src/targets/node/job-loop.ts:106` (`wake`): `if (!this.running) return;`. `:147` (`startJobs`): `if (!this.running || this.runs.size >= CAPACITY.jobs) return;`. Both checks stay.
+  - `test/node-job-loop.test.ts:99-115` ("stays stopped when the stop comes while it is still starting"): delete, with the blank line after it. `:8` (import of `JobLoop`): delete.
+  - No doc names it.
+- Proof:
+  - `new JobLoop` stands in one place of the product, inside `startNode` (`src/targets/node/ports.ts:34`), and the loop does not leave that function. `startNode` waits for `loop.start()` (`:63`) before it returns the only function that calls `loop.stop()` (`:69-75`).
+  - `src/targets/node/index.ts:28` waits for `startNode`, and only `:72` listens for SIGTERM and SIGINT. The tests start the container's code through the same `startNode` (`test/instance.ts:157`).
+  - `start` is called once in a process, so the loop never starts again after a stop.
+  - 4f09c6d6 (2026-12-28, #1391) replaced the plain `running` with the three states during a sweep over values that are set after a wait. The lint rule on such late writes that it wrote was dropped in the same commit, so nothing asks for the form.
+- What you tried to save it:
+  - A signal during the start: no handler exists yet. The signal either ends the process or, for the first process of a container, is ignored until the handlers are there. In neither case does `stop` run.
+  - An error in `start`: `startNode` fails, and nobody gets a `stop`.
+  - A wake before or during the start: `running` is still false, so it does nothing, as today. `start` wakes the loop itself at the end (`:58`).
+  - Cloudflare does not use this class.
+- Must keep working, and how to check it: after a stop no new job starts and the timers end. At the start the loop takes over the jobs of the last process. Run `test/node-job-loop.test.ts`; its other three cases passed after the change.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 21, of them 19 in the test
+
+<!-- from v3/T21.md -->
+### R2-T21-1 The setting `pattern` of a form field
+- Verdict: delete now
+- Merged from: P30-5
+- What it is, and which older thing it serves: a text field can carry a regular expression that the browser checks. No field sets one. It served the address field of an AI Provider with an address of its own, which is gone.
+- Places, all in `web/src/kit/FormField.tsx`:
+  - `:16` (`InputKind.pattern`): delete
+  - `:31` (`checkedUnder`): becomes `` return `${kind.type} ${String(kind.required)} ${value}`; ``
+  - `:103` (`pattern={kind.pattern}`): delete
+  - No test, doc, style or smoke flow names it.
+- Proof:
+  - `git grep -nE "\bpattern\b" -- web design smoke` finds only these three lines. Every `kind` object of the callers of `FormField` was listed by its fields; none has a `pattern`.
+  - It came with 9bc69921 (2026-11-06, #39), where `PUBLIC_URL_KIND` set `pattern: "https://.+"`. 6a584e54 (2026-12-30, #1439) removed that constant together with the Provider, and with it the last value.
+- What you tried to save it:
+  - The address field of the Grok Bot (`web/src/grok-bot/GrokBotFields.tsx:13`): it is `type: "url"` without a pattern. The browser's own check of the type stays.
+  - A `kind` that is built at run time: `InputKind` is not exported, and each caller passes a constant or one of two constants.
+  - `checkedUnder` only compares two results of itself, so the missing empty word changes nothing.
+- Must keep working, and how to check it: a required or wrong field is still marked through `:user-invalid`. `pnpm run typecheck`, and by hand: leave the Grok Bot address empty or without `https:` and press Save.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2, and part of a third
+
+<!-- from w6/T21.md -->
+### R5-T21-4 Second abort check during process creation
+- Class: B
+- Verdict: delete now
+- Merged from: S03-8
+- What it is: a second synchronous path for an already aborted signal, added in 8a01648e.
+- Places: `src/targets/node/cli-process.ts:122-123` (`Execution.run`) delete the immediate call and the `else`, leaving the listener registration unconditional for a started child.
+- Proof: `src/targets/node/cli-process.ts:209-226` (`runProcess`) checks the signal before entering a synchronous promise executor. Construction and setup at `src/targets/node/cli-process.ts:81-121` pass no signal to spawn. `src/targets/node/slots.ts:66-68` (`holdSlotUntil`) only records the promise. Neither caller at `src/targets/node/claude-code.ts:219` or `src/targets/node/codex-process.ts:119` supplies a synchronous abort hook.
+- What you tried to save it: timers and shutdown handlers cannot run during that stack, even on a slow spawn. Throws and missing PIDs take separate paths.
+- Must keep working, and how to check it: preserve preflight at `src/targets/node/cli-process.ts:210` and listener cleanup at `src/targets/node/cli-process.ts:192`. Check running-child cancellation at `test/cli-process-ends.test.ts:61-70`. The prior trial reported all three passing and three other failures on both versions.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+<!-- from w6/T21.md -->
+### R5-T21-7 Owner text as a visitor default
+- Class: A (the removed Log's shared empty message)
+- Verdict: delete now
+- Merged from: S29-5
+- What it is: the visitor fallback to the ordinary line when no demo message was supplied.
+- Places: `web/src/kit/EmptyState.tsx:15` (`EmptyState`) delete only `?? line` from the visitor arm. Keep the owner arm, optional prop and hook. No caller edit needed.
+- Proof: before b2670498, `web/src/log/LogPage.tsx:51-55` supplied only the ordinary line on a reader route (`src/features/wiki/http/log-route.ts:50` in that parent). That commit removed the Log. Today `web/src/highlights/HighlightsBody.tsx:23-27` always supplies both messages and `web/src/library/ListBody.tsx:28` and `web/src/library/ListBody.tsx:48-49` exclude visitors from the provider prompt.
+- What you tried to save it: both empty and hidden Highlights use the same call. The Library and child read the same viewer via `web/src/data/database-context.ts:31-32`.
+- Must keep working, and how to check it: check empty Highlights as owner and visitor, and the Library prompt as owner only.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+<!-- from w6/T21.md -->
+### R5-T21-11 Substitute random word
+- Class: B
+- Verdict: delete now
+- Merged from: S31-14
+- What it is: a zero substitute for a missing random word.
+- Places: `web/src/look/look-storage.ts:84` (`choiceAfter`) delete ` = 0` from the destructuring.
+- Proof: the fresh Uint32Array has exactly one element. getRandomValues fills and returns that array or throws. The existing String call at `web/src/look/look-storage.ts:85` requires no narrowing. Both `web/src/look/look-queue.ts:227` and `tools/screenshots/session.ts:26` call this producer.
+- What you tried to save it: a real random zero survives destructuring. An unavailable API fails before the default.
+- Must keep working, and how to check it: round-trip a choice with a zero suffix and compare equal-time choices.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+<!-- from w6/T21.md -->
+### R5-T21-16 Omitted post text in a search update
+- Class: B
+- Verdict: delete now
+- Merged from: U2-13
+- What it is: an unused input shape in which the postText property itself is absent.
+- Places: `src/features/item/core/search.ts:109` (`FetchedTexts.postText`) delete only the optional marker. Keep explicit undefined and null.
+- Proof: `src/features/item/core/publish-sequence.ts:84` always constructs the key, even without text. `src/features/item/core/item-withdrawal.ts:115-119` requires it on the cut passed at `src/features/item/core/item-withdrawal.ts:138`. The remaining caller at `test/file-store-fixtures.ts:43` passes just that key.
+- What you tried to save it: the file fixture requires omission of other fields. Missing fetch content still reaches the undefined skip at `src/features/item/core/search.ts:97`.
+- Must keep working, and how to check it: typecheck all callers. Check undefined skips, null clears and a file move preserves the title index.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 optional marker
+
+
+
+None.
+
+<!-- from w7/T21.md -->
+### R6-T21-1 Database identity left over from per-library appearance queues
+- Class: A (pending appearance picks and locks keyed by database)
+- Verdict: delete now
+- Merged from: V05-5
+- What it is, and which older thing it serves: App passes a database ID through the root hook for a former queue that selected pending picks by library and moved them when the library changed.
+- Places:
+  - `web/src/app/App.tsx:32-33` (`App`): delete `ownerDatabase` and call `useRoot(settings, view.state === "signed-in")`.
+  - `web/src/app/use-root.ts:7-10` (`useRoot`): replace `database: string | null` with `signedIn: boolean` and call `useSettings(initial, signedIn)`.
+- Proof: 2c719f20 introduced `ownerDatabase`. Commit 5218ebc4 removed the database-specific prefix, lock and `movePendingLook`, switching settings to a boolean. Today's `CHOICE_PREFIX` and `LOCK` are fixed at `web/src/look/look-storage.ts:16` and `web/src/look/look-queue.ts:25`. The only caller already checks sign-in and the hook only tests for null. No other callers, imports or tests reference the old signature.
+- What you tried to save it: `fetchSession` at `web/src/data/access-api.ts:75` validates both signed-in and demo IDs as nonempty strings at `src/core/contract/access-wire.ts:16-27`. Keep the explicit state check to exclude demo. Restore supplies a nonempty ID at `src/core/contract/restore-contract.ts:226`. Adopting it at `web/src/data/session-state.ts:84-87` already leaves the flag unchanged. Preserve the separate database uses in `web/src/app/opening-reads.ts:11-12`, `web/src/app/use-session-view.ts:49` and `web/src/app/App.tsx:54`.
+- Must keep working, and how to check it: `useSettings` at `web/src/look/use-settings.ts:108-111` passes the same boolean to the effect at `web/src/look/use-instance-look.ts:17-43`. Verify demo picks stay local, sign-in opens the queue and sign-out stops it. Typecheck and run `test/opening-reads.test.ts` and `test/session-first-read.test.ts` after removal. Judged by source and history only.
+- Step first: none
+- Goes before or with: independent of R6-T21-2 and R6-T21-3
+- Rough lines that go: 1 plus the null comparison
+
+<!-- from v8/T21.md -->
+### R7-T21-1 Leaving out the page when a link is saved inside the server
+- Class: A (the MCP `add` tool and the share route, when they still called `paste` without a page)
+- Verdict: delete now
+- Merged from: U2-12
+- What it is, and which older thing it serves: the internal type `Supplied` lets a caller of `paste` leave out the key `page`. The MCP tool and the share route once did so. Today the only caller always gives the key.
+- Places:
+  - `src/features/paste/core/paste.ts:20` (`Supplied.page`): delete only the `?`, so that it reads `readonly page: SuppliedPage | undefined;`
+- Proof:
+  - `paste` has one caller, `src/features/paste/http/save-route.ts:76-82`, which always writes the key. No test or tool imports `paste` from this file. `Supplied` is not exported, and `savedBy` (`paste.ts:27-50`) gets the same object from `paste`.
+  - b5899d57 (#188, 2026-11-09) brought the key in. Until 37d38deb (#622, 2026-11-20), `src/http/mcp-add-tool.ts` called `paste` with `{ digest }` and `src/http/share-routes.ts` with `{}`. That commit moved both to `pasteLink`, which takes no page. c34b3243 (#1429, 2026-12-29) then removed the MCP tool itself.
+- What you tried to save it:
+  - A request without a page: the route still gives the key with the value `undefined`, so `| undefined` and the two comparisons at `paste.ts:33` and `:64` stay.
+  - The share route of today: it calls `pasteLink`, which does not use `Supplied`.
+  - The same change for `content`, `digest` and `replaces`: not part of this entry. Their `?` comes from `SaveItemInput`, the body of the API, where leaving them out is current. Requiring them here would need more type code, not less.
+- Must keep working, and how to check it: a link with a page, with content, and with neither. Run the type check.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0, one question mark
+

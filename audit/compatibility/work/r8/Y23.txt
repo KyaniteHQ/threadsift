@@ -1,0 +1,173 @@
+### Y23-1 Retired bot task in the closed-task test
+- Kind: removal
+- Drop the fabricated `topic_proposals` kind, its `merges` answer and the old-kind cleanup requirement. Retain the closed read and answer assertions with a failed current task.
+- Places: test/bot-task-route.test.ts:128–140, also the failed task at :101–126.
+- Proof: f83b25e0 added this case while removing Proposals. migrations/0002_one_digest.sql:97 deletes these tasks and src/core/compose/bot-kinds.ts:9–17 has no producer. Current late calls still get 409 through src/features/ai/core/ai-task-read.ts:30 and src/features/ai/core/bot-answer.ts:42 before dispatch by kind.
+- Needs a step first: none for the test. Before dropping old task support on an Instance, settle or retire outstanding old tasks and clear their bot work.
+
+### Y23-2 Daily Copy layout fingerprint
+- Kind: removal, my choice
+- Remove the per-build hash from the copy creation arguments and storage. Preserve the distinction between this library and a library replaced by Restore.
+- Places: src/core/export-runs/export-state.ts:43–49,70–75,112–116 (`CopyColumns`, `openedCopy`, `copiesNoLongerCurrent`).
+- Proof: src/features/backup/core/daily-copy-rules.ts:16–18 and src/features/backup/core/export-format.ts:137–142 produce one layout per build. The only other current value is the empty Restore marker, used by src/features/backup/core/daily-copy-status.ts:44–52 and src/features/backup/core/daily-copy.ts:75. Losing automatic replacement immediately after a format change means a previous successful copy can delay a usable new one. Keep independent mismatch refusals, bucket checks and the Restore marker.
+- Needs a step first: Stop overlapping builds, finish or cancel outstanding copies, convert retained rows to a current-library flag, preserving cleared markers and invalidating other layouts. Make and verify a fresh restorable copy at cutover and after each future format change.
+
+### Y23-3 Install report refusing the installed release
+- Kind: removal
+- Replace the impossible `version: older, refused: older` test row with a different refused release from both installed and expected.
+- Places: test/bot-install.test.ts:51–57, especially :55.
+- Proof: bot/scripts/threadsift.sh:478–481 clears an equal refusal before sending at :588–589. A refusal of a different intervening release still tests the live distinction at src/features/ai/core/bot-install.ts:44–46. Keep the numeric comparison and normal update tests.
+- Needs a step first: none
+
+### Y23-4 Running check inside due
+- Kind: removal
+- The second running-state branch can never return false to the scheduler.
+- Places: src/features/x/core/x-check-slice.ts:33 (`due`).
+- Proof: src/features/x/core/x-check.ts:27–29 returns directly to steppedBatch on the same row before calling due. test/clock-set-back.test.ts:54,157 passes claimed or done rows. Keep the scheduler's running path.
+- Needs a step first: none
+
+### Y23-5 Retry from epoch zero and failure without reason
+- Kind: removal
+- Remove the null-ended retry fallback and the null-reason alternative for failed checks.
+- Places: src/features/x/core/x-check-slice.ts:17–22,37 (`scopeAfter`, `due`).
+- Proof: src/core/schema/x-api-tables.ts:117–120 enforces both values for failed rows, as does migrations/0000_library.sql:896–897. src/features/x/core/x-check-state.ts:88–105,233–239 supplies them. Narrow the failed row type or reject inconsistent rows at read time. Keep actual retry timing and splitting.
+- Needs a step first: verify those constraints on the owner's databases during conversion.
+
+### Y23-6 Note states excluded before dispatch
+- Kind: removal
+- Remove the saving case inside typedAttempt and the terminal-state test at the end of take-newer.
+- Places: web/src/reader/note-state.ts:92,116–118,124.
+- Proof: The sole typedAttempt caller already returns unchanged during saving. Both terminal answers clear newer at :69–72, and no transition creates a terminal attempt with newer present. The first test at :124 already covers both. Preserve the outer saving guard and the check against adopting a conflicting note during a save.
+- Needs a step first: none
+
+### Y23-7 Initially open toggle
+- Kind: removal
+- The initial-state parameter survived the last variable initial state.
+- Places: web/src/base/use-toggle.ts:3–4.
+- Proof: 34bef84c removed the startsOpen caller. The only remaining call in web/src/frame/FilterGroups.tsx:110 passes false. Keep toggling and the collapsed initial state.
+- Needs a step first: none
+
+### Y23-8 Activation without a cancellation signal
+- Kind: removal
+- Remove optionality from the signal of activateOwnerKey.
+- Places: web/src/data/access-api.ts:90–91.
+- Proof: f9abb515 replaced the one-argument activation call. web/src/data/reset-retry.ts:32,49–50,87 always supplies an AbortSignal, including on an immediate attempt. Other access requests still use optional signals.
+- Needs a step first: none
+
+### Y23-9 Empty last item on an overflowing page
+- Kind: removal
+- The variable page size and the no-last-row fallback after detecting overflow have no current use.
+- Places: src/core/contract/paging.ts:3,7–15 (`pageTail`).
+- Proof: src/features/catalog/core/topic-list.ts:16, src/features/item/core/item-selection.ts:141 and src/features/item/core/highlights-page.ts:172–175 all pass PAGE_SIZE (50). For their dense result rows, overflow implies 50 rows in the slice. Keep the null cursor for a non-overflowing page, including empty results.
+- Needs a step first: none
+
+### Y23-10 Pending Look choice without an operation
+- Kind: removal
+- A missing operation currently becomes an empty string. Reject a missing operation instead.
+- Places: web/src/look/look-storage.ts:88–92 (`choiceNamed`).
+- Proof: :73–85,105–111 always write a dot and a timestamp-random pair. :98 already requires the dot when enumerating choices. Only a malformed storage event can introduce the missing component into web/src/look/look-queue.ts:122–126,138–139. Keep valid removal events with null newValue.
+- Needs a step first: none
+
+### Y23-11 Empty random draw
+- Kind: removal
+- Drop the zero default on destructuring a one-element random array.
+- Places: web/src/look/look-storage.ts:84 (`choiceAfter`).
+- Proof: getRandomValues fills the supplied Uint32Array(1) or throws. It cannot return an empty array. A genuine zero still works.
+- Needs a step first: none
+
+### Y23-12 Null choice after matching its complete prefix
+- Kind: removal
+- The optional chain on choice in storedChoices has no null case.
+- Places: web/src/look/look-storage.ts:95–101.
+- Proof: The name at :98 starts with the exact prefix, a shared key and a dot. The keys at src/core/contract/look-contract.ts:31–42 contain no dots. Consequently :89–92 recognizes that key even if another tab removes the value before getItem. Keep filtering undefined values for that race.
+- Needs a step first: none
+
+### Y23-13 Empty trigger target
+- Kind: removal
+- The trigger scanner substitutes an empty table name on a successful match.
+- Places: tools/checks/writes/check-stored-state.ts:29,64–65.
+- Proof: The sole regex has a mandatory named table group with one or more word characters after either verb. No match reaches the mapping without that capture. Keep scanning the resulting database after the baseline.
+- Needs a step first: none
+
+### Y23-14 Mismatched source node types
+- Kind: removal
+- The wrong-kind alternatives inside gatherPushed, assignedTo and callsOf cannot run.
+- Places: tools/checks/writes/source-model.ts:322,339–341,357–359.
+- Proof: :227–240 indexes immutable parsed nodes by their own type. Each loop requests precisely the tested type. In the last two, a mismatch would also have already produced null on the preceding line. Type nodesOf by its argument to retain narrowing. Keep the member-expression and unresolved-target checks.
+- Needs a step first: none
+
+### Y23-15 Missing source parameter after resolving it
+- Kind: removal
+- The no-parameter fallback in givenTo has no caller that can take it.
+- Places: tools/checks/writes/source-model.ts:505–509.
+- Proof: :301–305 creates a parameter binding only after the identical namesBound test on the same function succeeds. :559 and tools/checks/writes/source-writes.ts:1063–1066,1080–1082 pass only such bindings. Keep :517 for callers omitting an argument.
+- Needs a step first: none
+
+### Y23-16 Empty member name after a successful lookup
+- Kind: removal
+- Remove the empty-string substitute in the property lookup.
+- Places: tools/checks/writes/source-model.ts:564–566.
+- Proof: memberName at :87–91 only reads the AST. The same node passed its non-null check at :564. Retain the checked name for :566.
+- Needs a step first: none
+
+### Y23-17 Empty cookie pair after matching the session prefix
+- Kind: removal
+- Drop the empty-string fallback for the first split component.
+- Places: test/instance-session.ts:15–23.
+- Proof: A matching header starts with the cookie name and equals sign. Splitting it at semicolons always yields a first string. Keep both no header and an explicitly cleared cookie.
+- Needs a step first: none
+
+### Y23-18 Poll interval measured from epoch zero
+- Kind: removal
+- Drop the zero substitute for a missing preceding timestamp.
+- Places: test/item-polling.test.ts:18,28,56.
+- Proof: asked starts empty and grows only by pushing Date.now(). Each element of slice(1) has a predecessor in the original array, including during delayed responses. Preserve the actual cadence assertion.
+- Needs a step first: none
+
+## Looked old but stays
+- test/bot-install.test.ts:53–57,80–86 and test/bot-release.test.ts:9–17 protect ordinary staged updates, numerical ordering across digit counts and the current release pins. The bot still reports before updating at bot/scripts/threadsift.sh:589,927.
+- web/src/data/access-api.ts:67–71 handles both configured and log codes on the same endpoint. src/features/access/core/owner-keys.ts:153–158 gives configured codes precedence.
+- web/src/base/settings-text.ts:4 describes a changed sealing key on the same build.
+- web/src/settings/use-ai-fields.ts:24–27 preserves a saved recommendation when a CLI version probe fails at src/targets/node/claude-code.ts:229–232.
+- src/features/x/core/x-passage-withdraw.ts:47 distinguishes generations of the same Item at src/features/item/core/withdrawal-read.ts:171. The quote omission note at src/core/contract/x-quote-block.ts:8 is still written by src/features/x/core/x-joined-post.ts:80.
+- src/features/paste/core/item-save.ts:104 checks an existing original URL, which may exceed the page limit even when the new normalized address fits (src/features/paste/core/item-held.ts:22–27).
+- web/src/frame/FilterDialog.tsx:13,42 has both caller shapes in web/src/library/LibraryFilters.tsx:36–38 and web/src/highlights/HighlightsTools.tsx:64–66.
+- src/core/export-runs/export-state.ts:155–159 protects against late uploads after cancellation. test/restore-altered-zip.test.ts:181–228 exercises missing or refused files in a damaged current archive.
+- test/clock-set-back.test.ts:43–158 concerns a changed clock during a current run. The old slice in src/features/x/core/x-check-slice.ts:21 is based on post age.
+- docs/demo-library.md:17,37–85 pins source revisions for attribution.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/clock-set-back.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/use-toggle.ts
+- read ~/.cache/threadsift-compat/src/smoke/saved-item.ts
+- read ~/.cache/threadsift-compat/src/test/instance-session.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/look-storage.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-download.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/check-stored-state.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/source-model.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/catalog-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-withdraw.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-route.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/settings-text.ts
+- read ~/.cache/threadsift-compat/src/test/exported-tables.test.ts
+- read ~/.cache/threadsift-compat/src/docs/demo-library.md
+- read ~/.cache/threadsift-compat/src/web/src/reader/note-state.ts
+- read ~/.cache/threadsift-compat/src/test/bot-install.test.ts
+- read ~/.cache/threadsift-compat/src/test/item-polling.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/made-picture.ts
+- read ~/.cache/threadsift-compat/src/test/bot-release.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-slice.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-contents.ts
+- read ~/.cache/threadsift-compat/src/test/restore-altered-zip.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderPane.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/plain-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-quote-block.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/item-save.ts
+- read ~/.cache/threadsift-compat/src/src/features/related/core/related-links-dropped.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/FilterDialog.tsx
+- read ~/.cache/threadsift-compat/src/web/src/data/access-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/SortSelect.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-ai-fields.ts
+- read ~/.cache/threadsift-compat/src/src/core/export-runs/export-state.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/paging.ts
+- read ~/.cache/threadsift-compat/src/test/copy-bucket-fixtures.ts

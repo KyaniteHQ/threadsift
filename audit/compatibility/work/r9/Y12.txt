@@ -1,0 +1,98 @@
+# Y12
+
+### Y12-1 The general import cursor (`import` of the batch call)
+- Kind: removal
+- What: a caller may store a cursor of its own under a name with each batch (`import: {name, cursor, previous, previousUpdatedAt}`) and read it back. It was built for the web app's Import screen and for earlier bot releases. Neither uses it any more.
+- Places in the share: `src/features/paste/http/batch-routes.ts:12-13` (imports of the two maxima), `:41` (the description, from "`import` is optional" to "the cursor stored now"), `:46`, `:51`, `:54` (the cursor half sentences), `:62` (`field: "import"`), `:71`, `:75` (the `cursor` argument), `:92` (the answer field `import`). The rest of the chain: `src/features/paste/core/import-cursor.ts` (whole), `src/features/paste/http/import-route.ts` (whole, `GET /api/imports/{name}`), `src/http/routes.ts:31,59`, `src/core/contract/import-contract.ts:5-36` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with its reserved name, `StoredCursorSchema`, both write schemas) and `:64` (`ImportStateSchema`), `src/core/contract/batch-wire.ts:17,21,33`, `src/features/paste/core/batch-paste.ts:39,284-288`, `src/features/paste/core/paste-refusal.ts:36` (half a sentence), table `imports` in `src/core/schema/import-tables.ts:7`, `src/features/backup/core/backup-tables.ts:151`, `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`, the three triggers `library_changes_imports_*` at `migrations/0000_library.sql:1163-1172`, `docs/architecture/export-backup-and-restore.md:44` ("the import cursor"). Tests: `test/batch.test.ts` (`:161`, `:181` and the cursor parts of others), `test/restoring.test.ts:12-44`, `test/token-budget.test.ts:66-113`, `test/token-scopes.test.ts:84-183`, `test/restore-limits.test.ts:100-118`, `test/restore-row-rules.test.ts:85`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`.
+- Proof: commit 623d12bd (#1443, 30 December) deleted `web/src/import/` and says "The web app sends no cursor any more ... The cursor stays for the Grok Bot". But today's bot does not use this cursor. Its batch request is only `{"links": [...]}` (`bot/scripts/threadsift.sh`, the `write("request", {"links": ...})` of the page step), and it keeps its position with GET and PUT on `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36,203`). That address is served by `bookmark-window-route.ts` from another table, `bookmark_window`. The bot moved to that window in a6bbff8a (#911), and its last code that sent `body["import"]` went in d912940c (#1400, 28 December). No file in `web/`, `extension/`, `skills/threadsift-api` or `tools/` sends `import` or reads `GET /api/imports/{name}`.
+- What goes with it: an agent of the owner's that he wrote himself could use this documented part of `/api/v1`. After the removal the batch schema (`z.object`, not strict) ignores a sent `import` without an error.
+- Must stay: `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT` and the bookmark window parts of `import-contract.ts`, the table `bookmark_window` and its route.
+- Needs a step first: the owner's Bot must run bot-v24 (the release this build expects) or later, and no script of his own may send `import`. The table goes with the next baseline, and its rows need no conversion.
+
+### Y12-2 `previous` as text beside `previousUpdatedAt`
+- Kind: removal (only matters if Y12-1 is not done)
+- What: the guarded cursor write compares both the earlier cursor text and its `updatedAt`. The text was the whole guard before #869 and stayed as a second check when the time was added.
+- Places: `src/features/paste/http/batch-routes.ts:41` ("With ... `previous` and `previousUpdatedAt`"), `src/core/contract/import-contract.ts:28`, `src/features/paste/core/import-cursor.ts:42`, `test/batch.test.ts:161-179`
+- Proof: each overwrite of a row sets `updated_at` to `max(now, updated_at + 1)` (`import-cursor.ts:28`), so the same name with the same `updatedAt` always holds the same text. Commits 681bacbc (#869) and 418af93a (#876) show the order in which the two came. The newer bookmark window does the same job with `previousUpdatedAt` alone (`bookmark-window.ts:37`). `previous: null` for "only while the name is new" is a separate, real case.
+- Needs a step first: none
+
+### Y12-3 `?? good.createdAt` for the last good copy
+- Kind: removal (dead fallback, not linked to an older build)
+- What: the time of the last good Daily copy falls back to its start when it has no end time.
+- Places: `src/features/backup/core/daily-copy-status.ts:56`
+- Proof: a run becomes `good` only in `copyStored` (`src/core/export-runs/export-state.ts:119-137`), whose one caller requires `state = 'ready'` in the same batch (`src/features/backup/core/copy-upload.ts:46-49`). Only `exportAdvanced` sets `ready`, and it sets `finishedAt` in the same statement (`export-state.ts:95`). Nothing sets `finishedAt` back to null, and runs are not restored from an Export. The fallback came with the feature itself (51d299ff, #1432). The column is nullable, so the type still has to be narrowed in some other way; the gain is small.
+- Needs a step first: none
+
+### Y12-4 `MultiEdit` in the hook matcher
+- Kind: unsure
+- What: the lint hook also listens for the tool `MultiEdit`, which earlier versions of Claude Code had.
+- Places: `.claude/settings.json:29`
+- Proof: the matcher dates from fd7ca2b5 (4 November) in this or a similar form. The Claude Code session that wrote this report has `Edit` and `Write` and no `MultiEdit`. I could not confirm the removal in the public documentation, because the network refused `code.claude.com`. If the tool is gone, `Edit|Write` loses nothing.
+- Needs a step first: check the tool list in the Claude Code documentation
+
+### Y12-5 `migrations/0003_passkeys.sql`
+- Kind: removal
+- What: one link of the chain of migrations. It only brings a database of an earlier build to the tables `passkeys` and `spent_passkey_challenges`.
+- Places: `migrations/0003_passkeys.sql:1-15`
+- Proof: with empty storage one baseline creates the same two tables. The tables and all their columns stay: `src/features/access/core/passkeys.ts:44-46,160-162,192-198` reads `name`, `origin`, `created_at`, `public_key` and `counter`.
+- Needs a step first: the step of the whole chain (roadmap item 1): bring each real database to the newest migration, rewrite its migration records, and prove that a fresh Export restores.
+
+## Looked old but stays
+- `src/core/compose/tick.ts:45` and `src/features/ai/core/bot-verify-task.ts` (wake the Bot for a release with a Digest of a sample): today's bot script stops at a `ping` without looking for an update (`bot/scripts/threadsift.sh:514`), so this is how today's Bot learns of a release. Roadmap item 3 replaces the sample Digest by a ping once the Bot has a release that updates on a ping; until then it is needed. The Verify button uses `sendVerificationDigest` in any case.
+- `src/features/backup/core/daily-copy-status.ts:44` (`copyLayout <> ''`): the start of a Restore empties the field (`copiesNoLongerCurrent`), so that copies of the earlier library no longer count. The comparison of the layout hash and `DATABASE_IS_OF_THIS_BUILD` serve updates, but they stand outside this share (`daily-copy.ts:73-75`, `daily-copy-rules.ts:30-35`, `copy-upload.ts:49`).
+- `src/features/item/core/post-text.ts:47,51` (`refused-key`, `foreign-key`): refusals of a corrupt row, no support of an old key form.
+- `src/features/item/core/post-text.ts:16` (`over`): reached through `shown-text.ts:38`.
+- `src/features/item/core/post-text.ts:93` (text in the row or in a file): both forms are read today, chosen by `postTextKey`.
+- `web/src/settings/use-ai-form.ts:28-34` (`invalid-effort` with and without levels): a model in Codex's catalog can have an empty list of levels (`codex-protocol.ts`).
+- `web/src/settings/use-ai-form.ts:79` (`answeredBy` may be absent): only Claude Code reports it; Codex and Grok Bot do not.
+- `src/features/digest/core/digest-instructions.ts:16` (Reddit text "copied by hand"): the Reddit text that the owner pastes, a current feature (`GLOSSARY.md:72`).
+- `src/core/contract/filter-counts-contract.ts` (`providerSaved`, `total`, `sources`): all read by the web app (`LibraryPage.tsx:54`, `head-label.ts`, `Filters.tsx:39`).
+- `src/features/access/core/owner.ts:102` (`UninitializedDatabase`): a refusal, no conversion.
+- `src/features/paste/core/short-link-aliases.ts:47` (`address`): read by `src/core/kernel/link-naming.ts:123`.
+- `src/targets/node/codex-home.ts`: reserves names so that Codex reads no instructions from its home folder. No old form is recognised.
+- `test/x-oembed-rules.test.ts:86` (`pic.twitter.com` beside `pic.x.com`): forms in which X answers today.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/item/core/x-post-rows.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-ai-form.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reply-order.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/WebhookForm.tsx`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-tasks.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/post-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-room.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-publish.ts`: read
+- `~/.cache/threadsift-compat/src/.vscode/extensions.json`: read
+- `~/.cache/threadsift-compat/src/tools/git-hooks/pre-push.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-off-choice.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-instructions.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/shoot.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/tick.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-types.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-tidying.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/filter-counts-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/reset-wait.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/FilterChips.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/settings-load-types.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0003_passkeys.sql`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/owner.ts`: read
+- `~/.cache/threadsift-compat/src/test/stored-state-rules.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-budget-paths.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/token-budget.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/batch-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-opened.ts`: read
+- `~/.cache/threadsift-compat/src/test/exported-tables.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed-rules.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsPage.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/short-link-aliases.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/comment-fold.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/scroll-fades.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/LoadComments.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-part-facts.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/save.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-status.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-task.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SwapText.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-home.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-lease-apply.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/style-pictures.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/settings.json`: read

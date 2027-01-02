@@ -1,0 +1,142 @@
+# Q4: API bodies, both directions
+
+Tree: main at d87f10a4. "Clients" below means the web app (`web/src`), the Extension (`extension`), the bot (`bot/scripts/threadsift.sh` and its skill) and the agent skill (`skills/threadsift-api/SKILL.md`).
+
+### Q4-1 Three old addresses for the installed bot script
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers `/api/items`, `/api/items/batch` and `/api/topics` as their `/api/v1` places. It serves the bot script released before #1449.
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `:19` `servedPath`, `:27` `getPath`; `src/targets/node/index.ts:7`, `:22`; callers `bot/scripts/threadsift.sh:31-34`, `:37`; `smoke/saved-item.ts:24`; `test/bot-script-links.test.ts:49`; text `AGENTS.md:46` ("One exception stands ..."), `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`
+- Proof: Web app, Extension and skill call `/api/v1` only (`web/src/store/api.ts:71`, `web/src/paste/batch-api.ts:23`, `extension/lib/save-request.ts:43`). Commit fc8e5564: "The installed bot script calls three old addresses, so one map answers them." Today's script in the repository still uses them, so the script has to move in the same change. Afterwards `unrouted` answers these paths with 404.
+- Needs a step first: release the bot script with the `/api/v1` addresses and let the Grok Bot install it. Change the smoke helper and the test, or they fail.
+
+### Q4-2 `kindForBot`: a Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: The task kind `tidy` is renamed to `proposals` in the webhook body and in the answer of `GET /api/ai-tasks/{id}`, because the installed bot skill refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`; uses `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`
+- Proof: `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts`) has `digest`, `related_pick` and `tidy`, and no `proposals`. Only the skill's list of kinds (`bot/skills/threadsift/SKILL.md:61`) makes the alias necessary. Commit d33f7b97.
+- Needs a step first: release a skill that knows `tidy`, and save it in the Grok Bot. Without that the bot answers `unsupported-kind` and no Tidying runs through it.
+
+### Q4-3 Four dead task kinds in the bot's skill
+- Kind: removal
+- What / which older thing it serves: The skill answers `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, tasks of features removed on 29 and 30 December.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: `BOT_TASK_KINDS` produces none of them, and `migrations/0002_one_digest.sql:97` deletes their tasks. Only `proposals` still arrives, through the alias of Q4-2. The line "Any other kind" refuses them afterwards.
+- Needs a step first: `proposals` goes only together with Q4-2, and the list must gain `tidy`. The Instance and the skill have to be changed in the order of Q4-2.
+
+### Q4-4 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: The bot is told to send a `summary`, a Digest field that #1441 removed.
+- Places: `bot/skills/threadsift/SKILL.md:121`; `roadmap.md:27`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27`) has no `summary`, and the parse drops it. No column and no answer holds it.
+- Needs a step first: none for the text. It reaches the bot with the next bot release.
+
+### Q4-5 A supplied Digest may still carry `summary` or unknown fields
+- Kind: removal
+- What / which older thing it serves: `SuppliedDigestSchema` is a plain `z.object`, so a caller written for the earlier Digest is accepted and its extra fields are dropped in silence.
+- Places: `src/core/contract/digest-schema.ts:27`; used by `src/core/contract/save-wire.ts:10`, `src/core/contract/batch-wire.ts` (`BatchLinkSchema.digest`), `src/core/contract/x-intake-contract.ts:31`
+- Proof: Commit 71e9f1fc names the purpose: "A caller that still sends a `summary` or longer lists is not refused." The objects around it (`BatchLinkSchema`, `IntakeAnswerSchema`) are strict already. With `z.strictObject` the 400 names the unknown field.
+- Needs a step first: Q4-4 must be live in the Grok Bot. Otherwise each X task answer with a `summary` gets 400.
+
+### Q4-6 Longer Key points than today's Digest has
+- Kind: removal
+- What / which older thing it serves: `KeyPointsSchema` accepts 12 points of 1,200 characters, the size of the earlier Digest. Today's form is 5 points of 200 characters.
+- Places: `src/core/contract/digest-schema.ts:9` `ACCEPTED_POINTS_MAX`, `:11` `ACCEPTED_POINT_MAX`, `:13`; also read through `ReaderDigestSchema` (`:52`)
+- Proof: `src/core/contract/digest-text.ts:9`, `:13` state today's limits. `fittedPoints` (`src/features/digest/core/fitted-digest.ts`) drops a longer line and cuts the list before it is published, so the surplus of a request never shows. The commit sentence of Q4-5 gives the reason. Keep a limit for refusal, with today's two numbers. A caller that sends more then gets 400 instead of a silent cut.
+- Needs a step first: convert stored Digests and waiting supplied Digests whose `key_points` are longer. The same schema reads them for the Reader, so otherwise they become unreadable.
+
+### Q4-7 Import cursor of a batch
+- Kind: removal
+- What / which older thing it serves: The field `import` of `POST /api/v1/items/batch`, the `import` in its answer and `GET /api/imports/{name}` kept the position of the former Import page and of the bot's earlier bookmark sync.
+- Places: `src/core/contract/batch-wire.ts:17`, `:33`; `src/core/contract/import-contract.ts:5`, `:7`, `:14`, `:21`, `:25`, `:32`, `:38`, `:64`, `:70-72`; `src/features/paste/http/import-route.ts:17`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts` (`pasteAll`, `pasteLinksThenSaveCursor`); `src/features/paste/http/batch-routes.ts:41` and its two texts on the cursor, and the `import` branch of `invalidBatch`; `src/core/schema/import-tables.ts:7` `imports`; `src/features/backup/core/backup-tables.ts:151`; `migrations/0000_library.sql:289`, `:1163-1173`; "Import cursors" in `src/features/backup/http/restore-route-text.ts:41`, `:71`
+- Proof: No client sends or reads it. The web app sends links only and reads `results` only (`web/src/paste/batch-api.ts:23`); commit 623d12bd: "The web app sends no cursor any more ... The cursor stays for the Grok Bot." The bot sends `{"links": [...]}` only (`bot/scripts/threadsift.sh:237`) and keeps its position in the separate bookmark window (`:35-36`). The agent skill does not name it. The read route is not under `/api/v1`, so `openapi.json` does not show agents how to read a cursor back. The one weak point: the description of the batch route still offers `import` to agents.
+- Keep: the bookmark window (`src/features/paste/http/bookmark-window-route.ts`, table `bookmark_window`), `BOOKMARK_IMPORT` as its address, and `BATCH_LINKS_MAX`. The rule that reserves the bookmark name in `ImportNameSchema` goes with the names.
+- Needs a step first: check in Settings that the Grok Bot reports bot-v24 or newer, because the script of an older release still sends `import` (removed in d912940c). A script of the owner's own that sends `import` has to stop too. The table goes with the new baseline, so he needs a fresh Export afterwards.
+
+### Q4-8 Import cursor without a guard (`previous` left out)
+- Kind: removal
+- What / which older thing it serves: `import` without `previous` overwrites a cursor unchecked, the form of the bot's earlier bookmark sync. Report it separately in case Q4-7 is refused.
+- Places: `src/core/contract/import-contract.ts:32` `UnguardedImportSchema` (`z.null().optional()`); `src/features/paste/core/import-cursor.ts` (`onConflictDoUpdate` in `cursorWrite`, and `previous === undefined` in `saveImport`)
+- Proof: Commit 418af93a: "the X bookmark sync of the Threadsift bot sends that form as the only writer of its cursors". The script sent `import` until #1400 (d912940c), released as bot-v24, whose changelog says that Import all "stores no second cursor". No client of today sends the form.
+- Needs a step first: as Q4-7
+
+### Q4-9 "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: When an answer does not fit its schema, the web app shows a message with Reload. Its only case is a tab of another build than the Instance.
+- Places: `web/src/base/version-message.ts:5` `showOtherVersion`; `web/src/base/calls.ts:7`, `:171`; `web/src/store/library-deletions.ts:5`, `:33`; `web/src/base/text.ts:327` `OTHER_VERSION`
+- Proof: Server and web app parse with the same schemas of `src/core/contract`, so an answer of the same build fits. An answer that is not JSON, as from a proxy, fails earlier in `response.json()` and never reaches the message. Afterwards `parsedBody` still throws, and the screen shows its usual failure. `reloadPage` and `ModuleUnavailable` have other users and stay.
+- Needs a step first: none. After a deploy the owner reloads open tabs.
+
+### Q4-10 `no-route`: a delete that meets an Instance without the route
+- Kind: removal
+- What / which older thing it serves: The web app reads 404 on `POST /api/items/{id}/delete`, or a missing `threadsift-now` header, as an Instance of another build.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16`, `:115`; `web/src/store/deletions.ts:64-65`, `:146`; `web/src/store/library-deletions.ts:32-33`
+- Proof: The route never answers 404: an absent Item is 200 with `gone` (`src/features/item/http/guarded-delete-route.ts`), and the ids the app sends are always valid. Every answer behind a gate carries the clock header (`applyClock` in `src/http/access.ts`, `gated`), and an Item is on screen only after such an answer. A 404 then falls into the `default` of `deleteItem`, which is `refused`.
+- Keep: some answer for `signIn === null` and `instanceNow() === null` in `deletions.ts:64`, because the types need one; `refused` fits.
+- Needs a step first: none
+
+### Q4-11 `revision` in the AI settings answer
+- Kind: removal
+- What / which older thing it serves: `GET` and `PUT /api/settings/ai` send the number of the settings row. No client reads it and no request sends it back.
+- Places: `src/core/contract/ai-settings-contract.ts:111`; `src/features/ai/core/ai-settings.ts:39`
+- Proof: No file under `web/src/settings` or `web/src/data` reads a `revision` of this view, and `AiSettingsInputSchema` has no such field. The server guards a save with the revision it loaded itself (`ai-settings.ts:84`). Origin not traced; it is a field without a reader.
+- Keep: the column `ai_settings_revision.revision` and its guards.
+- Needs a step first: none
+
+### Q4-12 Default for a stored look value that no longer exists
+- Kind: removal
+- What / which older thing it serves: `GET /api/settings/look` answers the default when a stored value is not an option any more, such as the Styles removed in #1140.
+- Places: `src/core/contract/look-contract.ts:55-61` `storedLook`; `src/features/access/core/instance-look.ts:12`
+- Proof: Both writers take `LookValuesSchema`, a strict object of today's options (`src/features/access/http/look-routes.ts`), so today's build cannot store such a value. Commit 5218ebc4: "The stored rows of removed values stay in the database, so an earlier release shows its own look again after a rollback." Without the fallback, read the row with the schema; a wrong value is then refused or treated as not set.
+- Needs a step first: on each Instance, pick Theme, Style, Card images and Text width once, or delete rows of `instance_look` whose key or value is not in `LOOK_SETTINGS`.
+
+### Q4-13 Agent token with `unreadable` scopes
+- Kind: unsure
+- What / which older thing it serves: The token list answers `scopes: {"kind":"unreadable"}` for a stored list this build does not know, such as a scope of another build.
+- Places: `src/core/contract/agent-token-contract.ts:11-18`; `src/features/access/core/tokens.ts:43-54`; `web/src/settings/TokenRow.tsx` `Facts` (`SETTINGS.scopesNone`); text of `listTokensRoute` in `src/features/access/http/access-contract.ts`; `test/token-scopes.test.ts:255`
+- Proof: `createToken` stores a validated list only, and `migrations/0007_agent_change.sql:13` converts every known older list. The test makes the state by writing the column by hand. Open question: whether the view also counts as the handling of a corrupt row, since it lets the owner see and revoke such a token. The refusal of calls with such a token stays in any case.
+- Needs a step first: check that no token in Settings shows unreadable scopes; revoke one that does.
+
+### Q4-14 `unsupported-task` when the bot reads a task
+- Kind: unsure
+- What / which older thing it serves: `GET /api/ai-tasks/{id}` answers 400 for a kind or a stored context that this build does not know, as a task sent by an older build has.
+- Places: `src/features/ai/core/ai-task-read.ts:22`, `:34`; `src/features/ai/http/ai-task-routes.ts:70` and the 400 of `readRoute`
+- Proof: Today's build sends only kinds of `BOT_TASK_KINDS` and `x_intake`, and `describerOf` knows all of them, so only an old kind or an unreadable context gives null. Open question: whether it counts as the refusal of a corrupt row. The same word on the two answer routes stays: an `x_intake` task posted to `/result`, or another task posted to `/intake`, reaches it today.
+- Needs a step first: let open bot tasks end before the update.
+
+### Q4-15 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: `/share` also takes its fields from the query of a GET and only fills the paste box. No part of today's build sends a GET.
+- Places: `src/features/paste/http/share-routes.ts:80`; `src/features/paste/http/share-fields.ts:10`; `src/features/paste/http/share-trust.ts:9`; `smoke/document-checks.ts:17`; `test/openapi.test.ts:124`
+- Proof: The manifest declares POST (`web/public/manifest.webmanifest:23`), and the first version 9bc35fc5 did so too, so no older manifest explains the GET. The commit lists GET among the arrivals that write nothing. A hand-made link or a sign-in page in front of the Instance can still cause one. Without it the address answers 405 as JSON.
+- Needs a step first: none
+
+### Q4-16 `POST /api/settings/look/initialize`
+- Kind: unsure
+- What / which older thing it serves: The first signed-in browser gives its cached look to an Instance that has none. It came with #940, when the look moved from the browser to the Instance.
+- Places: `src/features/access/http/look-routes.ts:28`; `src/features/access/core/instance-look.ts:23`; `web/src/look/look-api.ts:21`; `web/src/look/look-queue.ts:45` `initialized` and the `missing` part of `firstRead`
+- Proof: Today a signed-in pick goes both to the queue and to the cache (`web/src/look/use-settings.ts`, `commit`), so a cached value without a row on the Instance does not arise from ordinary use. It does arise when the same address gets a new, empty database, and the browser's look then moves over. Whether that is a wanted behaviour is not stated anywhere.
+- Needs a step first: open each Instance once signed in, in the browser whose look should stay, so that its rows exist.
+
+## Looked old but stays
+- `digest` in `POST /api/v1/items` and in a batch link: no client of the repository sends it, but the change scope offers it to agents (`web/src/base/access-text.ts:197`) and the demo plan uses it (`roadmap.md:18`).
+- `content` in `POST /api/v1/items`: the bot's `save` with a thread file sends it. `page`: the Extension sends it. `replaces`: the web app sends it.
+- `images` and `quoted` with a default in the X thread: the skill leaves `images` out for a post without a photo, and the description of `content` for agents names neither.
+- `check` and the other 403 sentences that the bot script compares (`refused_with`): today's script reads them for a token without Read or Delete.
+- `DELETE /api/v1/items/{id}` beside `POST /api/items/{id}/delete`: agents and the web app, each with its own guard.
+- `GET /api/imports/x-bookmarks-marker` and its `PUT`: the bookmark sync of today's bot.
+- 412 `library-changed` for a missing `threadsift-database` header: a refusal, and a tab of the same build meets it after a Restore.
+- Bot states `waits`, `ahead`, `skill-waits`, `refused`: the normal way the bot updates; not a particular old release.
+- `commentsRead` optional in the Digest answer: a Digest that a caller supplied has no such number.
+- Comment cause `older`: a Digest of earlier text after a refetch of the same build.
+- `unsupported-reddit` and `unsupported-short`: refusals of a `page` that an agent can send today.
+- Counts only on the first page of `GET /api/v1/items` and `GET /api/highlights`: current behaviour, both forms are read by the web app.
+- Restore codes `other-release`, `other-build`, `format`: refusals. Their texts belong to another angle.
+- Redirect of `/index.html` and the `/_headers` rule in `src/targets/node/web-routes.ts`: same answers on both install targets.
+
+## Covered
+- Server: every file under `src/features/*/http` and `src/http`, read in full, plus the wire and contract modules of `src/core/contract` that these routes use.
+- Clients: the API modules of the web app (`web/src/data`, `web/src/store/*-api.ts`, `web/src/store/api.ts`, `web/src/settings/*-api.ts`, `web/src/grok-bot`, `web/src/paste`, `web/src/look`, `web/src/base/calls.ts`), all of `extension/lib` and `extension/entrypoints/*.ts`, `bot/scripts/threadsift.sh` in full, `bot/setup.md`, most of `bot/skills/threadsift/SKILL.md`, and `skills/threadsift-api/SKILL.md` in full.
+- Response fields: checked by name search in `web/src`, `extension`, `bot` and `skills`, then by reading the hits for names with few of them. The search was not done with the type checker. A field with a common name (`id`, `kind`, `status`, `title`) could hide an unread copy; angle U1 covers that.
+- Error codes: owner sign-in, AI, GitHub, X check, Export, Restore, fetch and X read codes were searched for a producer. `bot-failed` has its producer in `src/features/x/core/x-intake-state.ts:9`.
+- Partial: the last part of the bot's skill (from "Search" on), `bot/update.md` and the setup skill were read only in part; angle Q11 owns them. `tools/` and `smoke/` were searched for addresses, not read.
+- Nothing was run: no test, no build, no copy of the tree. All proofs are from reading the code and the commits.

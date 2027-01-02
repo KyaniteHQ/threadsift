@@ -1,0 +1,145 @@
+# C2 Clients: Extension (server <-> Extension, versions, store and release tools)
+
+Overall: `d912940c` (#1400) and `1a54df54` (#1438) already took out most of it. There is no version check between Extension and Instance, no minimum Extension version, no "update your Extension" text, and no version header. What is left is small.
+
+### C2-1 Hosts that the Extension's own manifest requires
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins()` spares hosts listed in `host_permissions` or in a content script's `matches` of the running manifest. Neither built manifest has either key, so the set is always empty in a shipped Extension. Its only non-empty case is a copy whose manifest the package check rewrites.
+- Places:
+  - `extension/lib/access.ts:2` (`z`, used only here), `:12-15` `ManifestSchema`, `:17-23` `requiredOrigins`, `:48` `required`, `:51` `&& !required.has(origin)`
+  - Kept alive by `tools/extension-chrome-save.ts:42-55` `grantedCopy`, which writes `host_permissions` into a copy of the Chrome build, and by the expectation at `:92`
+  - Doc sentences for the same absent manifest keys: `extension/store-listing.md:3` ("required host permission (of `host_permissions` or a content script's `matches`)" and "A required host permission needs a heading ... of its own")
+- Proof: `extension/wxt.config.ts:47-53` declares only `optional_host_permissions`. I built both targets from a copy of the tree: neither `manifest.json` has `host_permissions` or `content_scripts`. No entrypoint is a content script (`capture.ts` is an unlisted script). `git grep host_permissions` finds only the places above and `wxt.config.ts:51`. Came in with `12ade1e9` (2026-11-13, #327); the Reddit content scripts of that time were registered at run time and went with `1a54df54` (2026-12-30, #1438). `grantedCopy` is from `ad95a08d` (2026-12-13, #1038).
+- Must keep working: `neededOrigins`, `reconcile` and `drop` (they give back the host of the previous address, and a host granted by a Save that was cut short). The package check must still pass. It cannot answer a permission prompt, so it needs the rewritten manifest. Without `requiredOrigins` the Extension tries to remove the article host, the browser refuses because the host is required, and the settings page shows `TEXT.checkWorks` followed by `TEXT.accessNotRemoved`. So line 92 must then expect that text, or the check must grant hosts another way.
+- Needs a step first: none for data. Change `tools/extension-chrome-save.ts:92` in the same commit and run `pnpm run package:extension`.
+- Confidence: high that no shipped build reaches it; medium on whether the owner wants it, because the check tool now leans on it. I did not run the package check without the function.
+
+### C2-2 `"webRequest" in browser`
+- Kind: removal
+- What / which older thing it serves: a branch for a browser where the `webRequest` permission is not granted. It dates from the draft in which that permission was optional.
+- Places: `extension/lib/instance-call.ts:105`
+- Proof: `webRequest` is in the fixed `permissions` (`extension/wxt.config.ts:50`, and in both built manifests), so the API object exists whenever the worker runs. Commit `c9415780` (2026-11-27, #822) says both things in one squash message: first "`webRequest` is an optional permission, asked with the Instance's host at Save settings", then "`webRequest` moves to the fixed permissions". `docs/architecture/extension-and-threadsift-bot.md:10` states the fixed form.
+- Must keep working: the error causes in popup and settings (name not found, refused, timed out, no secure connection). `NO_WATCH` (`:56-59`) stays for now, because the `catch` at `:120-125` also returns it.
+- Needs a step first: none
+- Confidence: high
+
+### C2-3 Give back hosts when the Extension is installed or updated
+- Kind: removal
+- What / which older thing it serves: the `runtime.onInstalled` listener. A first install holds no optional host, so what is left is an Extension update or a browser update. `1a54df54` names the use: "The Extension asks for no access to reddit.com and gives back what it holds when it updates."
+- Places: `extension/entrypoints/background.ts:14-16`; the changelog line that promises it is `CHANGELOG.md:31` ("it gives up its access to reddit.com", unreleased)
+- Proof: three things call `reconcileAccess`: `onStartup` (`background.ts:11-13`), each Save settings (`extension/lib/change.ts:48`) and this listener. Today's build leaves an unneeded host only when the settings page dies between the grant and the message to the worker, or when the browser refuses a removal. The next browser start or the next Save settings repairs both. `12ade1e9` (2026-11-13, #327) lists onInstalled as "install, update, browser update" and says such a host stays "until the next browser start or extension update".
+- Must keep working: the `onStartup` listener and the call in `change.ts`.
+- What today's build would lose: after an Extension update without a browser restart, a leftover host stays granted until the next browser start or Save settings.
+- Needs a step first: install the current Extension in each of the owner's browsers, then restart the browser or press Save settings once. Read-only check: the browser's extension settings page lists site access for the Threadsift host only, and none for reddit.com.
+- Confidence: medium. The listener also has a small current effect (an earlier repair). What settles it: the owner accepts that the repair waits for the next browser start.
+
+### C2-4 `.pick({ scopes: true })` on the scopes answer
+- Kind: removal
+- What / which older thing it serves: the rule that the Extension picks only the fields it reads, "so that an answer of another build still parsed" (words of `d912940c`).
+- Places: `extension/lib/address-check.ts:11` `HeldScopesSchema`, used at `:30`; import at `:1`
+- Proof: `src/core/contract/access-wire.ts:115` `CallerScopesResponseSchema` has the single field `scopes`, so the pick changes nothing. Added by `9a7f5831` (2026-12-28, #1387) together with the lint rule. `d912940c` (2026-12-28, #1400) changed the rule ("let the Extension read a whole answer of its own build") and left the pick.
+- Must keep working: the address check. Use `CallerScopesResponseSchema.safeParse(json)`.
+- Needs a step first: none
+- Confidence: high
+
+### C2-5 `.pick({ url: true })` on the answer to a save
+- Kind: unsure
+- What / which older thing it serves: possibly the same tolerance for another build's answer as C2-4: a saved Item whose other fields differ still reads as saved.
+- Places: `extension/lib/save-request.ts:10` `SavedSchema`, used at `:18`
+- Proof: from `85d48f90` (2026-11-21, #686), "narrowed with pick where the Extension needs a subset", before the rule of C2-4 existed. The full `SavedItemResponseSchema` (`src/core/contract/item-route-wire.ts:10`) is what the same build's server sends (`src/features/paste/http/save-route.ts:88`), so the full schema would parse too. The Extension reads only `url`.
+- Must keep working: "Saved" with the link to the Item. `url` in the answer stays: the Extension is its reader.
+- Needs a step first: none
+- Confidence: low. It is also plain "read what you need". Settled by the owner's taste, not by a fact; no current behaviour changes either way.
+
+### C2-6 Requests of the old Extension in the refusal test
+- Kind: removal
+- What / which older thing it serves: the Extension from before 1a54df54, which sent a Reddit thread as `content` (a list) with `fill: true`, and a `page` for a Reddit link.
+- Places: `test/extension-refusals.test.ts:57-63` (list `content` and `fill`), `:56` (Reddit link with `page`), `:49` `reddit`, `:11` import `redditAddressOf`, `:77-78` the two expected `"failed"`
+- Proof: today's Extension sends only `url`, or `url` with `page` (`extension/lib/save-request.ts:12`), and for a Reddit link only `url` (`extension/lib/save.ts:56`). `fill` is in no schema (`src/core/contract/save-wire.ts:8-14`), and `content` is one text (`:9`). `1a54df54` (2026-12-30, #1438) rewrote the case from a real thread to `["[]"]` instead of deleting it.
+- Must keep working: the other five cases. The refusal of a Reddit link with a `page` is a current rule for agents (see C2-8). If line 56 is its only test, move it to a test of the API instead of deleting it.
+- Needs a step first: none
+- Confidence: high for lines 57-63; medium for line 56
+
+### C2-7 A stored empty token
+- Kind: removal
+- What / which older thing it serves: `token !== ""` in two reads of the Extension's storage. No build that I found wrote an empty token.
+- Places: `extension/lib/credentials.ts:42`, `:50`; the fixture that makes the value: `tools/extension-chrome-settings.ts:89` (`token: ""`), with its expectation `tokenKept: false` at `:93`
+- Proof: the only writer is `storeConfig` (`credentials.ts:24-26`), called only at `extension/lib/change.ts:18` when `token !== null`. The only sender turns an empty field into `null` (`extension/lib/settings.ts:123`, `:137`). The check has been there since `b5899d57` (2026-11-09, #188), where an empty field also stored only the address (`storeOrigin`).
+- Must keep working: `token !== undefined` (empty storage). The package check wants a stored address without a token; it can remove the key `token` instead, though today's build cannot write that state either.
+- Needs a step first: none
+- Confidence: medium. Proven dead, but linked to no older version. It can also be read as a check against a corrupt value; without it an empty token would be sent and the Instance would answer 401.
+
+### C2-8 The separate code `unsupported-reddit`
+- Kind: unsure
+- What / which older thing it serves: `1a54df54` says the server answers a Reddit `page` or `content` with this code "because an installed older Extension still sends them". For `content` nothing special is left (`src/features/paste/core/thread-paste.ts:44` refuses every link that is not an X post).
+- Places: `src/core/contract/supplied-page.ts:14`, `:34`; `src/features/paste/http/save-route-text.ts:12` (API text); `extension/lib/refusal.ts:41`; `test/extension-refusals.test.ts:56`, `:77`
+- Proof: no client in the repository tells it apart. The Extension maps it to `failed`, the same as no code. The web app looks only for `refused-host` (`web/src/store/api.ts:102`). The bot script does not name it (`git grep unsupported-reddit`). The code is older than that commit: `db8f32e4` (2026-12-04, #941).
+- Must keep working: **the refusal itself**. An agent with an agent token can send a `page` for a Reddit link today, and Threadsift must not store Reddit text that way. `pageHostRefusal` must also stay non-null for Reddit, because it keeps fetcher plug-ins away from Reddit links (`src/features/fetch/core/fetch-read.ts:15`, `src/features/fetch/core/plugin-fetch.ts:72`) and guards captured pages (`src/features/item/core/captured-page.ts:27`). Only the wire value could go; a 400 without `code` would then carry the sentence alone.
+- Needs a step first: none
+- Confidence: low. The code is documented for agents and sits in one list with the GitHub, X and short-link codes, which the Extension does read. I would keep it.
+
+### C2-9 "The Extension version this Instance expects" in the release-note rule
+- Kind: removal
+- What / which older thing it serves: a reader who runs an Extension of another version than the Instance.
+- Places: `docs/architecture/ci-releases-and-rollback.md:141`, the words "the Extension and bot versions this Instance expects" (the "rollback floor" in the same bracket is a matter for the release angle)
+- Proof: no code holds an expected Extension version. `git grep` for "Extension" in `src` finds only text about other things, and for version headers finds nothing. The sentence came with `4f97f244` (2026-12-08, #988) and `bef6b4c2` (2026-11-28, #826).
+- Must keep working: the bot half, for as long as the Instance compares the bot's reported release with the one it expects.
+- Needs a step first: none
+- Confidence: medium. After v1.0.0 with real users such a line can become useful again; today it asks agents to write compatibility notes.
+
+### C2-10 Text about the store listing 0.9.0
+- Kind: removal
+- What / which older thing it serves: one past version in the stores.
+- Places: `docs/architecture/ci-releases-and-rollback.md:163` (whole bullet: "The first listing in both stores is `0.9.0` ... the workflow cancels that review and submits `1.0.0`"); the last sentence of `:168` ("The submission of 0.9.1 on 2026-12-27 used the token.")
+- Proof: `132f2f44` (2026-12-27, #1369) submitted 0.9.1 and `738ae13e` (2026-12-31, #1460) raised the version to 0.9.2 for the stores, so 0.9.0 is no longer the version whose review could be pending at 1.0.0.
+- Must keep working: the code that cancels an older pending review (`tools/extension-chrome-upload.ts:124-137` `cancelOlderReview`). It works for any version, and Chrome takes no new submission beside a pending one.
+- Needs a step first: none. Read-only check: a manual run of the release workflow with `dry_run` on prints what both stores show.
+- Confidence: medium. The repository cannot show whether 0.9.1 and 0.9.2 were accepted.
+
+### C2-11 Chrome store sign-in with a stored service account key
+- Kind: unsure
+- What / which older thing it serves: no older Threadsift. A second way to sign in to the Chrome Web Store, used only when the Google sign-in step gave no token. `docs/architecture/ci-releases-and-rollback.md:168`: "The key secrets are only a fallback."
+- Places: `tools/extension-store-access.ts:1` (`createSign`), `:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24`, `:30-32` (`kind: "key"`), `:52` `GoogleTokenSchema`, `:64-75` (second branch of the union), `:77` (message), `:177-201` (all of `chromeAuthorization` after its first line); `tools/extension-stores.ts:98-102` `unusedChrome`; `.github/workflows/release.yml:357-358`; `.github/workflows/extension-stores.yml:69-70`; the condition `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` at `release.yml:339` and in the `google` step of `extension-stores.yml`; doc line 168
+- Proof: both ways came together in `51089814` (2026-11-28, #867), "with the service account key secrets as the fallback". When the variable is set, the token is always chosen: it is the first branch of the union, and a failed sign-in step stops the job before the tool runs.
+- Must keep working: the token way, for submit, status and dry run.
+- Needs a step first: check that the repository variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set (`gh variable list --env extension-stores` and `gh variable list`). If the two key secrets exist, delete them, and the key in Google Cloud.
+- Confidence: medium that it is dead with the owner's settings; I could not see those settings.
+
+## Looked old but stays
+- `extension/lib/access.ts:46-69` reconcile and `background.ts:11-13` onStartup: today's Save settings can be cut off between the browser's grant and the write; also drops the previous address's host.
+- `extension/lib/credentials.ts:10-11` optional `instance` and `token`: a fresh install has empty storage.
+- `extension/lib/credentials.ts:21` `{}` on a failed parse, and `instanceOrigin(instance ?? "")` at `:40`, `:49` and `access.ts:27`: refuse corrupt storage. The address rule is unchanged since the first build (`b5899d57`), so no old form is read here.
+- `extension/lib/credentials.ts:30` `"setAccessLevel" in browser.storage.local`: a browser difference; the manifest admits Firefox from 140. I did not check the newest Firefox.
+- `extension/lib/instance-call.ts:120-125` catch around `addListener`: turns a browser error into "cause unknown" instead of a failed save; not tied to an older version.
+- `extension/lib/instance-call.ts:12-24` two error tables: Chrome and Firefox name failures differently.
+- `extension/entrypoints/pages.css:99-103` `@supports (position-area)`: the manifest sets Firefox 140 as the lowest version and no lowest Chrome, and older supported ones lack anchor positioning.
+- `extension/wxt.config.ts:14` `strict_min_version` 140.0: the first Firefox with the consent screen for the declared data; a platform limit.
+- `extension/lib/refusal.ts:9-10` optional `code` and `scope`: a scope refusal carries `scope` and no `code`; schema errors carry neither.
+- `extension/lib/refusal.ts:38-42` `undefined`, `unknown-token`, `too-large`: the shared list has them and the switch must be complete; schema errors answer 400 without a code.
+- `delete-refused` (`refusal.ts:55`, `save-state-facts.ts:66`, `text.ts:18`): a token with Read and Add saves a page over an Item that already has content (`page-save.ts:85`).
+- `unsupported-short`, `unsupported-github`, `unsupported-x`, `private-link`, `budget-spent`, `too-large`: each is reachable by pressing the button on such a tab, or with such a token.
+- `not-instance`, `opaqueredirect`, `URL.parse(saved.url)` null, a 401 without `unknown-token`: the owner can type the address of another website or sit behind a proxy that asks for a sign-in; these are refusals.
+- `saved-link` and `isRedditLink` (`save.ts:56`): the current Reddit rule.
+- `src/core/contract/supplied-page.ts:21-22` optional `author`, `published`: today's Extension always sends both, but agents may leave them out (documented in the API).
+- `GET /api/scopes` (`src/features/access/http/access-contract.ts:209-221`): only the Extension calls it, at every Save settings.
+- `url` in the answer of `POST /api/v1/items`: the Extension opens the Item with it. `item` there is read by the web app (`web/src/store/api.ts:109`).
+- `SaveStateSchema` literal `saving` (`extension/lib/state.ts:20`): the worker never sends it, but the popup shows it and the type comes from the schema.
+- `change.ts:63` `check-failed` when the stored connection is gone right after the write: the read can fail or storage can be cleared; the type needs the case.
+- `fromOwnPage` (`worker-ports.ts:23`): a content script passes a check of `sender.id` alone.
+- Ports, `ask`, `newestRequest`, `deferWhileWorking`: closed popup, second settings page and late answers of the same build.
+- Upload of the Extension alone (`tools/extension-alone.ts`, `test/extension-alone.test.ts`, `extension_version` in `release.yml:12-15`, `beforeFirstStable`, doc lines 157-161): today the only way to update the store copies, because no `v*` tag exists. It refuses itself once `v1.0.0` is tagged, so it is dead code from that day; remove it with roadmap item 5.
+- `tools/extension-store-tags.ts` `supersedingTag`, `holdsVersion`, `isOlder`, `refuseDraft`: reruns and store states that Chrome and Firefox really return; they refuse or skip, they convert nothing.
+- `tools/extension-package.ts:148` version with a `-rc` suffix: WXT writes the bare version for a release candidate, which the roadmap plans.
+- `OTHER_STORES` and `CHROME_API_VERSION` in `tools/extension-stores.ts`: steer today's `wxt submit`.
+- `extension/store-listing.md`, `SOURCE_CODE_REVIEW.md`: describe the current build and store forms, apart from the phrases in C2-1.
+- `docs/architecture/extension-and-threadsift-bot.md:3`: the rule against compatibility; its one exception (`BOT_ADDRESSES`) belongs to angle C3.
+
+## Covered
+- Read in full: every source file in `extension/` (entrypoints, lib, CSS, HTML, config, manifest settings, store listing), `SOURCE_CODE_REVIEW.md`, `docs/architecture/extension-and-threadsift-bot.md`, all `tools/extension-*.ts`, `.github/workflows/release.yml` and `extension-stores.yml`, `test/extension-*.test.ts`.
+- Server side: `POST /api/v1/items` with its refusals, `GET /api/scopes`, `supplied-page.ts`, `error-wire.ts`, `save-wire.ts`, `agent-token-contract.ts`, `access-wire.ts`, `token-scopes.ts`, `http/access.ts`, `captured-page.ts`.
+- Each text key, CSS class and export of `extension/lib` checked by script for a user: none unused.
+- Searched the whole repository for "Extension", older, installed, version headers, `chrome-extension`, `moz-extension`, `host_permissions`, `onInstalled`.
+- History: list of all commits on `extension/`; full messages or diffs of `12ade1e9`, `85d48f90`, `c9415780`, `7a017c8e`, `9a7f5831`, `d912940c`, `666c506a`, `cfbdb701`, `1a54df54`, and `git log -S` for each candidate.
+- Built both manifests once from a copy under `/tmp`, since deleted.
+- Partial: I did not run the package check in Chromium or anything in Firefox. I could not see the GitHub variables and secrets, the store dashboards or the owner's installed Extension.
+- For the owner: an Extension installed before 30 December can still hold the unused key `fill` in its local storage. No code reads or clears it; removing and reinstalling the Extension clears it.

@@ -1,0 +1,48 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-13 -> T01-5, T02-4
+- H04-15 -> T01-1 (the numbered example in the doc: T01-2)
+- H05-4 -> T01-5, T02-4
+- H06-11 -> T01-1, T01-2
+- H09-13 -> T01-1, T01-2
+- H10-2 -> T01-1, T01-2
+- Q1-1 -> T01-1 (`0006_tidy.sql` and the journal are listed there as whole files)
+- Q10-8 -> T01-1, T01-2 (access at issuers: R6 change to T01-1)
+- Q12-8 -> T01-5, T02-4 (`test/one-digest-migration.test.ts:57` goes with its file, T01-1)
+- Q2-6 -> T01-4, T02-1 (the conversion at `0002_one_digest.sql:210-212` goes with T01-1)
+- Q5-1 -> T01-1, T01-2
+- U5-4 -> T01-1 (whole file)
+- U5-5 -> T01-1 (whole file)
+- U6-1 -> T01-1, T01-2
+- Y03-1 -> T01-1 (whole file `0002`)
+- Y07-1 -> T01-1 (whole file `0005`, its table goes into the baseline)
+- Y18-1 -> T01-1 (whole file `0003`, its tables and index go into the baseline)
+
+Raw id with a new entry: Y40-10.
+
+The comments above the finds call parts of `0002`, `0003`, `0005`, `0006` and the journal "in no known entry". T01-1 lists all of them as whole files.
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T01-1 The earlier time as an alternative after a Restore fence check
+- Class: B
+- Verdict: delete now
+- Merged from: Y40-10
+- What it is, and which older thing it serves: after a successful check, `unitFence` stores the larger of the old and the new time. The new time is always the larger one. No older version is behind it.
+- Places:
+  - `src/features/backup/core/restore-unit.ts:59` (`unitFence`): `seenAt = Math.max(seenAt, sentAt)` becomes `seenAt = sentAt`. Everything else in the function stays.
+- Proof:
+  - Line 59 is reached only when `sentAt - seenAt >= FENCE_MS` (2000, lines 41-46). So `sentAt` is larger than the `seenAt` of that moment.
+  - `seenAt` is local to one fence and only line 59 changes it. Another value could come in only through a second call during the read at line 48, and no caller overlaps. `src/features/backup/core/restore-job.ts:118` makes one fence for each unit. `src/features/backup/core/restore-phase.ts:41,50` passes it to one of two users. `src/features/backup/core/restore-files.ts:52-63` awaits each call in one promise chain, and `src/features/backup/core/restore-undo.ts:66-68` with `src/core/stored-files/file-removal.ts:78` calls it once. A search for `fence`, `UnitFence` and `beforeDelete` in `src`, `test` and `test-worker` finds no other use of this fence.
+  - 4f09c6d6 (#1391, 2026-12-28) changed the line from `seenAt = sentAt` to today's form. Its message first adds a lint rule against "a shared value set after a wait without another look" and later drops that rule. The line probably served that rule; this link is an inference.
+- What you tried to save it:
+  - Two jobs, a retry or two Worker isolates: each attempt makes its own fence, so they share no `seenAt`.
+  - A clock that goes back: line 44 refuses it before line 59. R6-T25-4 keeps that refusal. Its words "maximum seen time" under "Must keep working" do not need `Math.max` while line 44 stays.
+  - A check in the gate that asks for this form: none today, see the run below.
+- Must keep working, and how to check it: all refusals at lines 39-57. In a copy with only this change, typecheck of the main project, oxlint on the file, `check-writes.ts` and `check-stored-state.ts` passed. So did `test/restore-steps.test.ts`, `test/restore-run.test.ts`, `test/restore-object-recovery.test.ts`, `test/restore-cancel.test.ts` and `test/run-objects-removal.test.ts` (17 tests).
+- Step first: none
+- Goes before or with: independent. Do not combine it with a removal of line 44.
+- Rough lines that go: one expression

@@ -1,0 +1,114 @@
+# Share Y21
+
+### Y21-1 The colour token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: The wash that an earlier Reader put on the Highlight it jumped to. Every Style still defines it and nothing reads it.
+- Places: `design/system/styles/desk.css:24`; the same token in `design/system/styles/field.css:23`, `gallery.css:23`, `marker.css:24`
+- Proof: `git grep highlight-flash` finds only these four definitions: no `var(--highlight-flash)`, no utility class, no script, test or doc. Its last reader, `--color-highlight-flash` in the theme, went with b3a62fcb (#1416), and the check that named it (`READER_WASHES`) with 5a4f4fcb (#1430).
+- Needs a step first: none
+
+### Y21-2 The `unreadable` form of an agent token's scopes
+- Kind: removal
+- What / which older thing it serves: A special answer, log line, type branch and UI text for a token whose stored scope list this build does not know, such as a scope name of another build.
+- Places: `src/features/access/http/access-contract.ts:204` (the sentence on `{"kind":"unreadable"}`); `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-49,54,66`; `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts` ("a token with stored scopes that the instance does not know")
+- Proof: The only insert into `agent_tokens` is `createToken` (`tokens.ts:88-97`), and it writes `JSON.stringify` of scopes typed by `SCOPES`. Its callers are the route, behind `ScopeListSchema`, and `createBotToken`. The table is in no Export or Restore (commit text of 84605e5b, and no mention of it in `src/features/backup`). So only another build, or damage to the database, gives such a value. Scope names did change between builds: migration 0007 rewrites `digest` to `change` and deliberately leaves lists it does not know.
+- What must stay: the refusal. `verifyToken` (`tokens.ts:222`) must go on granting nothing when the list does not parse; keep `?? []` there, or let the parse throw. Before 84605e5b a parse that threw in the list made `GET /api/tokens` answer 500 for all tokens, so a damaged row would do that again unless the list also falls back to `[]`.
+- Needs a step first: apply migration 0007 on every Instance, open Settings, and revoke each token that shows "its scopes can't be read".
+
+### Y21-3 `dailyBudget` may be left out of `POST /api/tokens`
+- Kind: removal
+- What / which older thing it serves: A caller that creates a token without naming a budget, as every caller did before budgets existed (c7e750ab, #341).
+- Places: `src/features/access/http/access-contract.ts:191` ("it defaults to 200"), with the import at line 27; `src/core/contract/access-wire.ts:86` (`.optional()`)
+- Proof: The route takes only the owner's session (`OWNER`, `access-contract.ts:44,185`), so no agent, bot or Extension can call it. The web app always sends the field, as a number or `null` (`web/src/data/access-api.ts:141-146`, `web/src/settings/use-token-create.ts:68`), and so does `tools/extension-save-target.ts:142`.
+- What must stay: the default inside `createToken` (`tokens.ts:75`), because `createBotToken` (`src/features/ai/core/bot-install.ts:78-96`) names no budget, and `DEFAULT_TOKEN_BUDGET`, which also fills the web form. Test fixtures that leave the field out must send it.
+- Needs a step first: none
+
+### Y21-4 `revokeTokens` may be left out of `POST /api/owner-key/reset`
+- Kind: removal
+- What / which older thing it serves: A caller of the reset from before the choice to revoke tokens existed (15e9d695, #927).
+- Places: the request of `resetOwnerKeyRoute`, `src/features/access/http/access-contract.ts:131-134`; `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."); `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`)
+- Proof: The only product caller is the web app, and both of its forms send a boolean (`web/src/data/access-api.ts:99-100`, `web/src/access/use-configured-reset.ts:59`, `web/src/access/use-log-reset.ts:82-83`). The route needs no session, so the owner could call it by hand; no guide was found that tells them to. Tests that send only `code` must add the field.
+- Needs a step first: none
+
+### Y21-5 The CSS rule `.pg-col > p`
+- Kind: removal
+- What / which older thing it serves: The help width of a paragraph directly inside a page column, left from pages that are gone.
+- Places: `web/src/access/access.css:39-41`
+- Proof: Four elements have the class `pg-col`, and none has a `<p>` as a direct child: `web/src/bot-setup/BotSetupPage.tsx:27` (ghosts or the `<ol>` of steps), `web/src/highlights/HighlightsMain.tsx:26` (tools, list, `EmptyState`, `Notice` and `LoadMore`, each with a root `<div>` or list, and an `<output>`), `web/src/frame/Unreachable.tsx:37` (one `<div>`), `web/src/settings/SettingsColumns.tsx:37` (the list and `<main>`). 623d12bd (#1443) removed the Import page and the other half of this rule. `--measure-help` stays; `.fld-help` uses it.
+- Needs a step first: none
+
+### Y21-6 The parameter `buttonClass` of the retry regions
+- Kind: removal
+- What / which older thing it serves: The earlier look, in which the Reader's retry button had the classes `btn btn-block`. Now every value is `btn`, which is also the default.
+- Places: `web/src/reader/ReaderNotices.tsx:31,37`; `web/src/reader/ReaderUnread.tsx:22`; `web/src/frame/RetryRegions.tsx:7,12,16,23,35,44,65,75`
+- Proof: These three uses are the only ones that pass it, all with `"btn"`; `HighlightList.tsx` and `ReaderNote.tsx` leave it out. 5218ebc4 (#1140) replaced the last other value.
+- Needs a step first: none
+
+### Y21-7 The plan reader passes over statements that name an unknown table, column or index
+- Kind: unsure
+- What / which older thing it serves: Probably statements that tests run on an older schema, such as the steps of the migration chain, which the plan guard judges on a database of today's schema.
+- Places: `test/statement-plans.ts:29` (`UNKNOWN_HERE`), `:93` (`return null`), and with them the `| null` of `stepsOf` (`:87`) and the `under === null` branch (`:262`)
+- Proof so far: In a copy, the branch wrote a line each time it was taken. It was taken 0 times in 18 test files that passed, among them `change-scope-migration`, `highlight-note-migration`, `one-digest-migration`, `tidy-migration`, `restore-steps` (548 statements judged), `daily-copy` and `paged-reads`. The whole suite was not run (limit of the brief), and `d1-migrations` and `live-deploy` failed in the copy, so another file may need it. To settle it, delete the branch and run the whole suite once: a statement that needs it then fails with "This statement has no plan".
+- Needs a step first: none; best done after the migrations are one baseline
+
+## Looked old but stays
+- `src/features/backup/core/export-slice.ts:60` (`is no stream`): refuses a position that no table matches; without it `indexOf` gives -1 and the Export goes on from a wrong place.
+- `src/features/backup/core/export-slice.ts:56` (`stream === ""`): the start of every new Export (column default in `src/core/schema/export-tables.ts:32`).
+- `src/features/item/core/highlight-restored.ts:20,39` (`itemId === null`): the shared snapshot type has this case for an Item that is not there.
+- `src/targets/node/claude-models.ts:34` (`DOCUMENTED_MODELS`) and the optional fields at `:17-19`: the installed Claude Code is an outside program; it can fail, time out or leave a field out.
+- `src/targets/node/codex-pictures.ts:43`: checks the output of an outside program.
+- `tools/git-hooks/install-hooks.sh:8-10` (`ours`): the store path of a hook changes with each change of the hook, so replacing an earlier link is the normal update.
+- `tools/theme-script.ts:21` (falls back to the default option): needed in every new browser, which has no stored setting.
+- `test/restore-fixtures.ts:211` (`other-release`): the refusal of a zip from another release is a check and stays.
+- `test/x-posts.test.ts:201-212` (an X Item with the facts of a repository): no Export of today's build makes one, but Restore accepts such a zip, and the removal of a deleted post must still end.
+- `test/bot-skills.test.ts:33` (optional `~/threadsift/` before the script name): no bot text leaves it out in a heredoc, but the expression had this form from the start (8994525d), so it serves no older text.
+- `web/src/access/access.css` `.gh-steps`: named after the GitHub steps, now used by the reset steps (`web/src/access/ResetInstructions.tsx:25`).
+- `web/src/access/access.css` `.reveal*`, `.tok-scope*`, `.ai-actions`, `.ai-form`: Settings no longer uses them, but the Bot setup and door pages do.
+- `web/src/kit/InternalLink.tsx:17` (`"true"`): `PrimaryNav.tsx:15` sends it while a screen under the page is open.
+- `src/features/item/http/item-detail-route.ts:38-51` (`related-pick`) beside `relatedPending`: the web app starts to poll on the field and polls the route.
+- `SOURCE_CODE_REVIEW.md`: its versions and commands match `.node-version`, `package.json` and `extension/package.json`.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/library-hold.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/claude-models.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/links-held.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/access-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/outside.ts`: read
+- `~/.cache/threadsift-compat/src/SOURCE_CODE_REVIEW.md`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/whole-count.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AccessActions.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/InternalLink.tsx`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/desk.css`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/TopicLink.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/github-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-pictures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/listeners.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderNotices.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-slice.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/network-transport.ts`: read
+- `~/.cache/threadsift-compat/src/test/zip-read.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-3.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/PagePaste.tsx`: read
+- `~/.cache/threadsift-compat/src/test/node-files-page.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/git-hooks/install-hooks.sh`: read
+- `~/.cache/threadsift-compat/src/test/bot-skills.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/access.css`: read
+- `~/.cache/threadsift-compat/src/test/restore-changes.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-opening.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/vitest.config.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/item-detail-route.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/PlaceLink.tsx`: read
+- `~/.cache/threadsift-compat/src/smoke/restore-flow.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/newest-request.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/http/github-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-restored.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-posts.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/refresh-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/tools/theme-script.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/DemoNotice.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/page-reader-worker.ts`: read
+- `~/.cache/threadsift-compat/src/test/statement-plans.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/bot-kinds.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-near.ts`: read

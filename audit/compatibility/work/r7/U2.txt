@@ -1,0 +1,1244 @@
+### U2-1 Selector left by cross-Item job checks
+- Kind: removal
+- Drop only `hasOpenJob`’s optional itemId forwarding.
+- Places: src/core/jobs/job-rows.ts:50
+- Proof: All 11 calls use the enclosing Item. 11b9f845 removed the mirror key caller and 6a584e54 removed the job itemId caller. Keep the explicit key on hasOpenJobOf for src/core/jobs/job-engine.ts:72.
+- Needs a step first: none
+
+### U2-2 Item selection rule
+- Kind: removal
+- Remove the stored-Digest option on selectItems and keep the current join.
+- Places: src/features/item/core/item-selection.ts:55
+- Proof: The list at :75, src/features/item/core/detail-reads.ts:16 and src/features/item/core/search-rank.ts:60 omit rule. Other joins use stored directly, including src/features/item-note/core/plan-source.ts:50.
+- Needs a step first: none
+
+### U2-3 Thread rule defaults
+- Kind: removal
+- Remove the defaults on publishedGeneration and keptByDigest. commentReadable and its private covered helper only need the current rule.
+- Places: src/features/item/core/thread-generation.ts:8, src/features/item/core/thread-store.ts:21,25,36
+- Proof: All three publishedGeneration calls pass a rule. commentReadable gets current explicitly at src/features/item/core/thread-read.ts:51 or by default at :37, src/features/item/core/search-comments.ts:23 and src/features/item/core/shown-text.ts:56. keptByDigest always gets a rule, and :127 in thread-read still needs stored and omits the item key. Keep readGeneration and digestCoversThread defaults.
+- Needs a step first: none
+
+### U2-4 Search part without metadata
+- Kind: removal
+- Remove partJson’s empty object default.
+- Places: src/features/item/core/search.ts:52
+- Proof: src/features/item/core/search-link.ts:21 passes link and kind. src/features/item/core/search-rebuilt.ts:197 passes Item, kind and Highlight key.
+- Needs a step first: none
+
+### U2-5 Restore anchoring overload
+- Kind: removal
+- Remove the snapshot override and caller-provided outcome from anchoredOutcome. Construct the empty writes there.
+- Places: src/features/item/core/highlight-publish.ts:30
+- Proof: Only src/features/item/core/highlight-restored.ts:62 calls it, with empty writes and no snapshot. test/item-writers-neighbour.test.ts:69 injects a snapshot, so read the seeded rows or use anchoredOutcomeAt there. Keep snapshots on the deeper helper for src/features/item/core/publish-sequence.ts:107 and src/features/item/core/highlight-publish.ts:68.
+- Needs a step first: none
+
+### U2-6 Optional guard when saving a link
+- Kind: removal
+- Require Around.guard.
+- Places: src/features/paste/core/item-queue.ts:43
+- Proof: saveAt in src/features/paste/core/save-link.ts:82 always builds the SQL guard from ownership and standing. Keep the guard and the guarded commit.
+- Needs a step first: none
+
+### U2-7 Optional claim on credential renewal
+- Kind: removal
+- Require claim on credentialRenewed.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:103
+- Proof: src/features/ai/core/bot-task-rows.ts:54 always passes holding(job). Only test/ai-task-lifecycle.test.ts:328 omits it. Supply the test predicate and retain UNSENT and the claim check.
+- Needs a step first: none
+
+### U2-8 Redundant refusal fields
+- Kind: removal
+- Drop the inherited top-level taskId option and the empty writes default only from refusalOutcome.
+- Places: src/features/ai/core/guarded-outcome.ts:89
+- Proof: src/features/ai/core/ai-kind-model.ts:27 always supplies writes, even for an absent refused handler. The callee reads result.taskId exclusively. f83b25e0 removed another caller.
+- Needs a step first: none
+
+### U2-9 Digest failure selector
+- Kind: removal
+- Specialize unusableInput to text-empty.
+- Places: src/core/digest-state/digest-marker.ts:83
+- Proof: src/features/digest/core/digest-prepare.ts:36 is the only call. 1a54df54 removed the variable failure there. Keep both marker writes and all other reasons used by other operations.
+- Needs a step first: none
+
+### U2-10 Default bearer grammar
+- Kind: removal
+- Remove bearerOf’s rest default.
+- Places: src/features/access/core/bearer.ts:30
+- Proof: presentedToken at :43 supplies its own defaulted grammar. src/features/ai/core/callback-credential.ts:37 and src/http/task-credential.ts:37 pass callback. Both grammars stay.
+- Needs a step first: none
+
+### U2-11 Implicit error message
+- Kind: removal
+- Require the message in ClassifiedError.
+- Places: src/core/contract/classified-error.ts:4
+- Proof: All 51 constructor calls through NetworkFailure, RestoreRefused and ZipRefused supply a message. The detail fallback never runs.
+- Needs a step first: none
+
+### U2-12 X withdrawal without passages
+- Kind: removal
+- Remove the empty passages default on repliesStored.
+- Places: src/features/item/core/withdrawal-read.ts:189
+- Proof: src/features/x/core/x-reply-drop.ts:70 always builds the fourth argument. test/item-reads-neighbour.test.ts:114–115 can pass [] explicitly. Keep filtering even if the array is empty.
+- Needs a step first: none
+
+### U2-13 Default demo mode
+- Kind: removal
+- Remove demo = false on servedDocument.
+- Places: src/http/served-document.ts:84
+- Proof: src/http/app.ts:41 supplies ports.config.demoMode. All eight test calls also pass it. Keep the path filter and both demo branches.
+- Needs a step first: none
+
+### U2-14 Generic missing-response parser
+- Kind: removal
+- Specialize parsedOrNull to GET and 404 and remove its unused options default. Remove callOk’s unused options default independently.
+- Places: web/src/base/calls.ts:148,192,210
+- Proof: ccddf067 removed the Topic page caller. Only parsedOrGone passes { signal } to parsedOrNull. All 17 callOk sites supply options. Keep 404 handling, other status refusals and parsedFrom’s own default.
+- Needs a step first: none
+
+### U2-15 Settings loaders without a signal
+- Kind: removal
+- Require AbortSignal on fetchAiSettings, fetchPasskeys, fetchGrokBotSettings, fetchGrokBotAddress, fetchBotUpdate, fetchDailyCopy, fetchExportStatus, fetchGithubSettings, fetchXSettings, readReader and readSpend.
+- Places: web/src/data/ai-api.ts:25, web/src/data/passkey-api.ts:113, web/src/grok-bot/grok-bot-api.ts:24,28, web/src/settings/bot-update-api.ts:7, web/src/settings/daily-copy-api.ts:4, web/src/settings/export-api.ts:12, web/src/settings/github-api.ts:13, web/src/settings/x-api.ts:22,26,30
+- Proof: web/src/settings/settings-reads.ts:14–34 and web/src/base/loaded.ts:7 always pass a signal. So do web/src/bot-setup/BotSetupPage.tsx:15, web/src/settings/OwnerKeySection.tsx:38, web/src/settings/use-backup.ts:29 and web/src/settings/use-x-settings.ts:14–48. Keep fetchTokens optional for web/src/settings/use-tokens.ts:46.
+- Needs a step first: none
+
+### U2-16 Activation without a signal
+- Kind: removal
+- Require the signal on activateOwnerKey.
+- Places: web/src/data/access-api.ts:90
+- Proof: web/src/data/reset-retry.ts:87 passes limit from repeatUntil, either the caller signal or a combined deadline.
+- Needs a step first: none
+
+### U2-17 Settings without an exception callback
+- Kind: removal
+- Remove the missing callback branch. A callback can still return null.
+- Places: web/src/settings/LoadedSection.tsx:17,51
+- Proof: web/src/settings/AiSection.tsx:15, web/src/settings/GithubSection.tsx:56, web/src/settings/BotUpdateSection.tsx:78 and web/src/settings/GrokBotSection.tsx:39 all pass callbacks. 11b9f845 removed a settings section.
+- Needs a step first: none
+
+### U2-18 Linkless empty state
+- Kind: removal
+- Drop link = null, optionality and the no-link branch.
+- Places: web/src/kit/EmptyState.tsx:9–16
+- Proof: web/src/library/ListBody.tsx:49 passes ai-settings and web/src/highlights/HighlightsBody.tsx:23 passes library. ccddf067 removed a linkless Topic page. Heading and demoLine still vary.
+- Needs a step first: none
+
+### U2-19 Unstyled menu trigger
+- Kind: removal
+- Remove className’s optionality and empty fallback.
+- Places: web/src/frame/Menu.tsx:100,105
+- Proof: web/src/frame/PagesMenu.tsx:14 passes mh-menu and web/src/reader/ReaderMore.tsx:31 passes btn-plain.
+- Needs a step first: none
+
+### U2-20 Missing masthead children
+- Kind: removal
+- Remove the children default and optional marker. Keep null as an explicit child.
+- Places: web/src/frame/Masthead.tsx:16–17
+- Proof: web/src/library/LoadingLibrary.tsx:10, web/src/library/LibraryMasthead.tsx:13 and web/src/frame/PageFrame.tsx:74 all pass children, including conditional null.
+- Needs a step first: none
+
+### U2-21 Missing backup help
+- Kind: removal
+- Narrow SettingHeading to required help and SettingRow to required help and helpId. Leave NamedPart’s broader shape alone.
+- Places: web/src/kit/SettingParts.tsx:111,119
+- Proof: web/src/settings/BackupSection.tsx:36, web/src/settings/RestoreBlock.tsx:213 and web/src/settings/DailyCopyBlock.tsx:41 all pass help. web/src/settings/SavedToggle.tsx:41 and web/src/settings/XReaderChoice.tsx:52 pass both row props. 11b9f845 removed a row without help.
+- Needs a step first: none
+
+### U2-22 Reader status style options
+- Kind: removal
+- StatusRegion always gets rd-notice and btn. Remove that choice locally.
+- Places: web/src/frame/RetryRegions.tsx:63
+- Proof: Only web/src/reader/ReaderNotices.tsx:35 renders it, with both constants. AlertRegion also uses RegionProps so keep its independently variable props.
+- Needs a step first: none
+
+### U2-23 Reader picture options
+- Kind: removal
+- Drop the unused src member of StoredPicture’s internal props and the redundant headPicture default on markPlugins.
+- Places: web/src/reader/StoredPicture.tsx:74,125, web/src/reader/highlight-marks.ts:171
+- Proof: Picture consumes src and passes href instead. web/src/reader/PostText.tsx:27,48 already defaults headPicture and supplies all four arguments. Make quotes a required position allowing undefined if necessary. Keep null and missing source handling on the outer component.
+- Needs a step first: none
+
+### U2-24 Source analyzer defaults
+- Kind: removal
+- Remove each’s from override and asksFor’s default through.
+- Places: tools/checks/writes/source-writes.ts:656,1049
+- Proof: All five local calls at :665–669 use the captured module. :1085 always supplies through. Keep the actual traversal across modules and tablesNamed’s own defaults.
+- Needs a step first: none
+
+### U2-25 Unreachable assertion depth check
+- Kind: removal
+- Remove the hops parameter and only the depth arm of the first guard in columnsAsserted.
+- Places: tools/checks/writes/tested-findings.ts:433,439
+- Proof: Its sole call at :424 passes 0 and MAX_HOPS is 8 at :23. Keep the call-expression check and pass depths 0 and 1 to downstream walkers.
+- Needs a step first: none
+
+### U2-26 Bot errors without explanation
+- Kind: removal
+- Remove the empty-second-argument branch of stop.
+- Places: bot/scripts/threadsift.sh:112
+- Proof: Every stop call at lines 129–923 supplies a nonempty explanatory string. Keep the status word, stderr and exit 2.
+- Needs a step first: Publish and install a matching Bot release if changing the script, regenerating its manifest and pins.
+
+### U2-27 Bot input in multiple roots
+- Kind: removal
+- Remove the extra root arguments accepted by inside.
+- Places: bot/scripts/threadsift.sh:114,129
+- Proof: Only take invokes inside with one root, HERE/tmp. Keep realpath, directory boundary and regular-file validation.
+- Needs a step first: Update the Bot script, manifest, pins and installed release together.
+
+### U2-28 Sample Digest sent only to wake an older Bot
+- Kind: removal
+- Remove the release-wake use of sendVerificationDigest and the sample parameter routed into the release check. Keep actual verification.
+- Places: src/features/ai/core/bot-release-wake.ts:24,53–71, src/core/compose/tick.ts:45, src/features/ai/core/bot-verify-task.ts:9, src/features/ai/core/bot-task-start.ts:44
+- Proof: Only a lower reported release passes the SQL predicate. The caller ignores the task id and sends null instead of a request signal. The other caller in src/features/ai/core/bot-verify.ts:24 supplies VERIFY_OWNER, its verification deadline and a signal, then awaits the verdict. Drop the wake-only owner, release dispatch and purpose cases at src/core/schema/ai-task-tables.ts:7,38 and src/core/ai-tasks/ai-task-lifecycle.ts:148. Keep null signals for real job sends at src/features/ai/core/bot-step.ts:42.
+- Needs a step first: Teach the installed Bot to check on ping first (roadmap.md:26), switch the wake notification to ping, drain or settle wake tasks and convert the owner’s task rows before removing release metadata.
+
+### U2-29 Old Bot task label
+- Kind: removal
+- Remove the tidy to proposals return override of kindForBot on both outputs.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38
+- Proof: The function otherwise returns its argument. roadmap.md:27 identifies the older skill as the consumer. Keep botKindOf’s unsupported-kind refusal.
+- Needs a step first: Teach the Bot skill tidy and update it and the Instance together. Finish any tasks still using the older spelling.
+
+### U2-30 Bot-only path result override
+- Kind: removal
+- Remove BOT_ADDRESSES and the path substitution from servedPath.
+- Places: src/http/app.ts:15–22, bot/scripts/threadsift.sh:31–37
+- Proof: Only items, items/batch and topics receive this remapping. The bundled script still uses them. roadmap.md:27 calls for the v1 forms. Keep normal path extraction and route refusals.
+- Needs a step first: Move check, search, save, topics and bookmarks-send to /api/v1, update installed Bot and Instances together and remove the exception in AGENTS.md. Leave the marker and callback paths as registered.
+
+### U2-31 Daily copy layout argument
+- Kind: removal, my choice
+- Remove migration-derived layout hashing for triggering an immediate new copy on a build change. This loses the automatic replacement after a format change.
+- Places: src/features/backup/core/export-format.ts:137, src/features/backup/core/daily-copy-rules.ts:16,35, src/features/backup/core/daily-copy.ts:69–88
+- Proof: Only currentLayout passes NEWEST_MIGRATION. The hash is constant for one build. test/daily-copy.test.ts:97 synthesizes its predecessor. Preserve Restore invalidation, which clears copyLayout at src/core/export-runs/export-state.ts:115 and affects src/features/backup/core/daily-copy-status.ts:44, plus bucket changes, retry timing and refusal of mismatched Restore input.
+- Needs a step first: Finish open copies, mark prior-library copies separately during conversion and take a fresh copy after each incompatible change. Keep database mismatch checks for refusal.
+
+### U2-32 Useless result of a lease callback in production
+- Kind: removal
+- Remove the forwarded success value and null sentinel from the product use of underCheckLease.
+- Places: src/features/x/core/x-check-lease.ts:47
+- Proof: src/features/x/core/x-check.ts:35 and src/features/x/core/x-check-manual.ts:151 await completion only. test/x-lease-apply.ts:50 and test/x-withdraw-marks.test.ts:151 observe the result. Capture it in their callbacks instead. Keep exclusion, lost-lease handling and finally cleanup.
+- Needs a step first: none
+
+### U2-33 Fingerprint write acknowledgement
+- Kind: removal
+- Only tests read the boolean returned by writeFingerprint.
+- Places: web/src/data/library-entries.ts:30
+- Proof: web/src/settings/restore-fingerprint.ts:21 discards it. test/sign-out-forgets.test.ts:57,70 can check storage directly. Preserve the database comparison and short circuit.
+- Needs a step first: none
+
+### U2-34 Look save response
+- Kind: removal
+- Remove the forwarded Response from saveLook’s contract.
+- Places: web/src/look/look-api.ts:28
+- Proof: web/src/look/look-queue.ts:36 only awaits success or catches failure. Keep callOk and its refusal handling.
+- Needs a step first: none
+
+### U2-35 Exposed mutable collections
+- Kind: removal
+- Discard the implicit Map and Set results from keep and change.
+- Places: web/src/look/look-queue.ts:110,150
+- Proof: The two methods return the collections only because set and add return their receiver. Their callers use only the mutations.
+- Needs a step first: none
+
+### U2-36 X polling values
+- Kind: removal
+- The inner read callbacks return null on either path and poll collects the two nulls for no reader.
+- Places: web/src/settings/use-x-settings.ts:24–32,57, web/src/base/use-polling.ts:6
+- Proof: reload discards the promise, the timer waits for settlement, and web/src/settings/use-x-token-form.ts:74,95 discard refreshReader’s value. Preserve rejection handling, stale-signal checks and joining both requests.
+- Needs a step first: none
+
+### U2-37 Missing Markdown element nodes
+- Kind: removal
+- Require node on WithNode and ElementProps and remove missing-node branches in columnsOf, codePartsOf and QuoteParagraph. The renderer also always supplies children, possibly undefined, for PartProps, Inline and Table.
+- Places: web/src/reader/PostTextComponents.tsx:23,40,85,111,115, web/src/reader/XQuote.tsx:11,32–34, web/src/reader/MarkdownTree.tsx:15,89–94
+- Proof: All these components enter via the maps at web/src/reader/PostTextComponents.tsx:133–162. elementOf always attaches node and children. Keep optional child arrays, absent row/code/quote checks, and optional node on ReaderLink because web/src/reader/StoredPicture.tsx:68 renders Link directly.
+- Needs a step first: none
+
+### U2-38 Bot send result variants
+- Kind: removal
+- Drop status from the failed return value and merge sent and unchanged as a nonfailure return.
+- Places: src/features/ai/core/bot-task-send.ts:18–21,49–51,104
+- Proof: src/features/ai/core/bot-step.ts:42–46 only distinguishes failed and reads reason. src/features/ai/core/bot-verify-task.ts:26 discards the result. test/x-intake-fixtures.ts:72 checks failed. Keep storing and reporting HTTP status and distinguishing a failed write from an overtaken one.
+- Needs a step first: none
+
+### U2-39 Read failure argument
+- Kind: removal
+- Remove the choice of fallback value on readStorage while preserving a distinct null sentinel.
+- Places: web/src/base/storage-change.ts:3
+- Proof: All six reads supply null, at :15, web/src/data/entered-library.ts:23, web/src/data/library-switch.ts:7, web/src/look/look-queue.ts:52, web/src/look/look-early.ts:9 and web/src/look/look-storage.ts:25. Preserve the type exclusion and the difference between a missing key and denied access.
+- Needs a step first: none
+
+### U2-40 Requeue without attempts
+- Kind: removal
+- Require attempts and remove the null/coalesce route.
+- Places: test/job-fixtures.ts:34
+- Proof: test/x-intake-giveup.test.ts:25 supplies MAX_ATTEMPTS. test/bot-kinds-fixtures.ts:56 supplies zero or job.attempts.
+- Needs a step first: none
+
+### U2-41 Plugin fixture page injection
+- Kind: removal
+- Drop Supplied and the override chain through pasted and paste.
+- Places: test/fetcher-plugins.test.ts:15,31,34
+- Proof: All three calls at :43,59,67 pass only a URL. Keep the actual plug-in outputs.
+- Needs a step first: none
+
+### U2-42 Unused fixture attempt count
+- Kind: removal
+- Drop JobSeed.attempts and always insert zero here.
+- Places: test/job-claims.test.ts:33,57
+- Proof: None of 20 job calls passes attempts. Preserve the required SQL column and subsequent attempt increments.
+- Needs a step first: none
+
+### U2-43 X feed fixture variants
+- Kind: removal
+- Remove the createdAt override on post, searchPage’s nextToken option and conditional next_token field, and reads’ unused quotes and size overrides.
+- Places: test/x-api-fixtures.ts:18,33,87–92,127–147
+- Proof: 24 post calls omit createdAt, eight searchPage calls omit the token and three reads calls supply no quote lookup array. The two contextual search entries omit size. Keep the separate post.quotes reference and actual pagination parser.
+- Needs a step first: none
+
+### U2-44 Unused fixture insert id
+- Kind: removal
+- Drop the id returned by the local task helper.
+- Places: test/ai-task-texts.test.ts:32,49
+- Proof: All seven calls at :61–67 await insertion and discard the id. Retain the successful insertion assertion.
+- Needs a step first: none
+
+### U2-45 Unused fixture storage pair
+- Kind: removal
+- Remove the return object from freshStorage.
+- Places: test/browser-storage.ts:48,55
+- Proof: test/library-storage.ts:24 calls it only for installing both storage objects.
+- Needs a step first: none
+
+### U2-46 Unused detail result after refresh
+- Kind: removal
+- Drop the forwarded detail result while retaining the read if it serves as an assertion.
+- Places: test/refresh-fixtures.ts:10,30
+- Proof: test/save-again.test.ts:341,363 await completion and check heldOf separately. Neither reads the result.
+- Needs a step first: none
+
+### U2-47 libraryHeader fixture argument session
+- Kind: removal
+- Remove the unused session override and keep its current default behavior.
+- Places: smoke/library-header.ts:9 libraryHeader
+- Proof: The sole direct call omits session. See smoke/saved-item.ts:71.
+- Needs a step first: none
+
+### U2-48 Unused recognizesOwner result
+- Kind: removal
+- Drop only the value forwarded by recognizesOwner. Keep the operation, waits and failure propagation.
+- Places: smoke/passkey-flow.ts:31 recognizesOwner
+- Proof: All 2 resolved calls ignore the completed value, including smoke/passkey-flow.ts:65.
+- Needs a step first: none
+
+### U2-49 thread fixture argument post
+- Kind: removal
+- Require post and drop its omitted-argument fallback.
+- Places: test/x-thread-fixtures.ts:32 thread
+- Proof: All 45 calls pass post. See test/x-thread-fixtures.ts:45, test/library-fixtures.ts:30.
+- Needs a step first: none
+
+### U2-50 authored fixture argument postId
+- Kind: removal
+- Require postId and drop its omitted-argument fallback.
+- Places: test/x-thread-fixtures.ts:44 authored
+- Proof: All 7 calls pass postId. See test/x-verify-stored-fixtures.ts:13, test/token-budget-paths.test.ts:26.
+- Needs a step first: none
+
+### U2-51 withQuote fixture argument id
+- Kind: removal
+- Require id and drop its omitted-argument fallback.
+- Places: test/x-thread-fixtures.ts:76 withQuote
+- Proof: All 10 calls pass id. See test/x-withdraw-item.ts:53, test/x-picture-fixtures.ts:101.
+- Needs a step first: none
+
+### U2-52 Unused jobLoopIdle result
+- Kind: removal
+- Drop only the value forwarded by jobLoopIdle. Keep the operation, waits and failure propagation.
+- Places: test/library-fixtures.ts:128 jobLoopIdle
+- Proof: All 19 resolved calls ignore the completed value, including test/library-fixtures.ts:144.
+- Needs a step first: none
+
+### U2-53 settledItem fixture argument deadlineMs
+- Kind: removal
+- Remove the unused deadlineMs override and keep its current default behavior.
+- Places: test/instance.ts:285 settledItem
+- Proof: The compiler resolved 60 calls, all omitting deadlineMs. See test/library-fixtures.ts:193, test/batch.test.ts:96.
+- Needs a step first: none
+
+### U2-54 relatedLibrary fixture argument secondCandidate
+- Kind: removal
+- Remove the unused secondCandidate override and keep its current default behavior.
+- Places: test/bot-task-fixtures.ts:57 relatedLibrary
+- Proof: The compiler resolved 6 calls, all omitting secondCandidate. See test/ai-task-read-http.ts:19, test/bot-script-world.ts:86.
+- Needs a step first: none
+
+### U2-55 openJob fixture argument attempts
+- Kind: removal
+- Remove the unused attempts override and keep its current default behavior.
+- Places: test/bot-task-fixtures.ts:204 openJob
+- Proof: The compiler resolved 2 calls, all omitting attempts. See test/bot-task-lifecycle.ts:37, test/grok-bot-provider-runner.test.ts:35.
+- Needs a step first: none
+
+### U2-56 picksFor fixture argument reason
+- Kind: removal
+- Remove the unused reason override and keep its current default behavior.
+- Places: test/bot-task-fixtures.ts:241 picksFor
+- Proof: The compiler resolved 10 calls, all omitting reason. See test/bot-task-orders.ts:30, test/bot-script-tasks.test.ts:62.
+- Needs a step first: none
+
+### U2-57 addLink fixture argument extra
+- Kind: removal
+- Remove the unused extra override and keep its current default behavior.
+- Places: test/token-budget-fixtures.ts:26 addLink
+- Proof: The compiler resolved 13 calls, all omitting extra. See test/token-budget-paths.test.ts:39, test/token-budget-paths.test.ts:44.
+- Needs a step first: none
+
+### U2-58 Unused hold result
+- Kind: removal
+- Drop only the value forwarded by hold. Keep the operation, waits and failure propagation.
+- Places: test/batch-new-links.test.ts:57 hold
+- Proof: All 3 resolved calls ignore the completed value, including test/batch-new-links.test.ts:141.
+- Needs a step first: none
+
+### U2-59 batch fixture argument headers
+- Kind: removal
+- Remove the unused headers override and keep its current default behavior.
+- Places: test/batch.test.ts:22 batch
+- Proof: The compiler resolved 6 calls, all omitting headers. See test/batch.test.ts:35, test/batch.test.ts:38.
+- Needs a step first: none
+
+### U2-60 opened fixture argument env
+- Kind: removal
+- Remove the unused env override and keep its current default behavior.
+- Places: test/bot-script-world.ts:104 opened
+- Proof: The compiler resolved 7 calls, all omitting env. See test/bot-script-tasks.test.ts:40, test/bot-script-tasks.test.ts:41.
+- Needs a step first: none
+
+### U2-61 appliedUnderLease fixture argument deadline
+- Kind: removal
+- Remove the unused deadline override and keep its current default behavior.
+- Places: test/x-lease-apply.ts:41 appliedUnderLease
+- Proof: The compiler resolved 11 calls, all omitting deadline. See test/x-lease-apply.ts:70, test/bot-kinds-stale.test.ts:104.
+- Needs a step first: none
+
+### U2-62 run fixture argument env
+- Kind: removal
+- Remove the unused env override and keep its current default behavior.
+- Places: test/bot-script-tasks.test.ts:23 run
+- Proof: The compiler resolved 6 calls, all omitting env. See test/bot-script-tasks.test.ts:66, test/bot-script-tasks.test.ts:70.
+- Needs a step first: none
+
+### U2-63 finished fixture argument stdout
+- Kind: removal
+- Remove the unused stdout override and keep its current default behavior.
+- Places: test/cli-sign-in.test.ts:21 finished
+- Proof: The compiler resolved 5 calls, all omitting stdout. See test/cli-sign-in.test.ts:34, test/cli-sign-in.test.ts:35.
+- Needs a step first: none
+
+### U2-64 readyExport fixture argument deadlineMs
+- Kind: removal
+- Remove the unused deadlineMs override and keep its current default behavior.
+- Places: test/export-restore-fixtures.ts:138 readyExport
+- Proof: The compiler resolved 18 calls, all omitting deadlineMs. See test/export-restore-fixtures.ts:161, test/daily-copy-races.test.ts:123.
+- Needs a step first: none
+
+### U2-65 deleteAnswer fixture argument press
+- Kind: removal
+- Remove the unused press override and keep its current default behavior.
+- Places: test/guarded-delete-fixtures.ts:51 deleteAnswer
+- Proof: The sole direct call omits press. See test/guarded-delete-session.test.ts:52.
+- Needs a step first: none
+
+### U2-66 Unused pressOnly result
+- Kind: removal
+- Drop only the value forwarded by pressOnly. Keep the operation, waits and failure propagation.
+- Places: test/deleting-page.ts:112 pressOnly
+- Proof: All 2 resolved calls ignore the completed value, including test/delete-answers.test.ts:42.
+- Needs a step first: none
+
+### U2-67 digested fixture argument columns
+- Kind: removal
+- Remove the unused columns override and keep its current default behavior.
+- Places: test/digest-state.test.ts:46 digested
+- Proof: The compiler resolved 3 calls, all omitting columns. See test/digest-state.test.ts:139, test/digest-state.test.ts:139.
+- Needs a step first: none
+
+### U2-68 Unused untilCooldown result
+- Kind: removal
+- Drop only the value forwarded by untilCooldown. Keep the operation, waits and failure propagation.
+- Places: test/github-answers.test.ts:133 untilCooldown
+- Proof: The sole direct call ignores the completed value at test/github-answers.test.ts:202.
+- Needs a step first: none
+
+### U2-69 sent fixture argument body
+- Kind: removal
+- Require body and drop its omitted-argument fallback.
+- Places: test/guarded-delete-writes.test.ts:24 sent
+- Proof: All 3 calls pass body. See test/guarded-delete-writes.test.ts:52, test/guarded-delete-writes.test.ts:61.
+- Needs a step first: none
+
+### U2-70 Unused enter result
+- Kind: removal
+- Drop only the value forwarded by enter. Keep the operation, waits and failure propagation.
+- Places: test/library-storage.ts:11 enter
+- Proof: All 2 resolved calls ignore the completed value, including test/library-storage.ts:25.
+- Needs a step first: none
+
+### U2-71 Unused jobsAfter result
+- Kind: removal
+- Drop only the value forwarded by jobsAfter. Keep the operation, waits and failure propagation.
+- Places: test/library.test.ts:157 jobsAfter
+- Proof: All 2 resolved calls ignore the completed value, including test/library.test.ts:177.
+- Needs a step first: none
+
+### U2-72 standIn fixture argument answers
+- Kind: removal
+- Require answers and drop its omitted-argument fallback.
+- Places: test/opening-reads.test.ts:36 standIn
+- Proof: All 8 calls pass answers. See test/opening-reads.test.ts:84, test/opening-reads.test.ts:95.
+- Needs a step first: none
+
+### U2-73 start fixture argument options
+- Kind: removal
+- Require options and drop its omitted-argument fallback.
+- Places: test/passkeys.test.ts:31 start
+- Proof: All 2 calls pass options. See test/passkeys.test.ts:37, test/passkeys.test.ts:97.
+- Needs a step first: none
+
+### U2-74 added fixture argument device
+- Kind: removal
+- Remove the unused device override and keep its current default behavior.
+- Places: test/passkeys.test.ts:73 added
+- Proof: The compiler resolved 9 calls, all omitting device. See test/passkeys.test.ts:111, test/passkeys.test.ts:129.
+- Needs a step first: none
+
+### U2-75 Unused digested result
+- Kind: removal
+- Drop only the value forwarded by digested. Keep the operation, waits and failure propagation.
+- Places: test/pasted-text.test.ts:90 digested
+- Proof: All 5 resolved calls ignore the completed value, including test/pasted-text.test.ts:120.
+- Needs a step first: none
+
+### U2-76 Unused waits result
+- Kind: removal
+- Drop only the value forwarded by waits. Keep the operation, waits and failure propagation.
+- Places: test/pasted-text.test.ts:149 waits
+- Proof: All 2 resolved calls ignore the completed value, including test/pasted-text.test.ts:158.
+- Needs a step first: none
+
+### U2-77 Unused digested result
+- Kind: removal
+- Drop only the value forwarded by digested. Keep the operation, waits and failure propagation.
+- Places: test/provider-change-reopens.test.ts:51 digested
+- Proof: All 4 resolved calls ignore the completed value, including test/provider-change-reopens.test.ts:73.
+- Needs a step first: none
+
+### U2-78 send fixture argument action
+- Kind: removal
+- Remove the unused action override and keep its current default behavior.
+- Places: test/restore-cancel.test.ts:32 send
+- Proof: The compiler resolved 2 calls, all omitting action. See test/restore-cancel.test.ts:41, test/restore-cancel.test.ts:44.
+- Needs a step first: none
+
+### U2-79 Unused started result
+- Kind: removal
+- Drop only the value forwarded by started. Keep the operation, waits and failure propagation.
+- Places: test/restore-rows.test.ts:45 started
+- Proof: The sole direct call ignores the completed value at test/restore-rows.test.ts:54.
+- Needs a step first: none
+
+### U2-80 Unused shownDone result
+- Kind: removal
+- Drop only the value forwarded by shownDone. Keep the operation, waits and failure propagation.
+- Places: test/restore-visits.test.ts:22 shownDone
+- Proof: All 2 resolved calls ignore the completed value, including test/restore-visits.test.ts:108.
+- Needs a step first: none
+
+### U2-81 Unused press result
+- Kind: removal
+- Drop only the value forwarded by press. Keep the operation, waits and failure propagation.
+- Places: test/sign-out-all.test.ts:19 press
+- Proof: All 3 resolved calls ignore the completed value, including test/sign-out-all.test.ts:41.
+- Needs a step first: none
+
+### U2-82 comment fixture argument authorId
+- Kind: removal
+- Require authorId and drop its omitted-argument fallback.
+- Places: test/source-rules.test.ts:17 comment
+- Proof: All 3 calls pass authorId. See test/source-rules.test.ts:31, test/source-rules.test.ts:31.
+- Needs a step first: none
+
+### U2-83 xAnswering fixture argument answers
+- Kind: removal
+- Require answers and drop its omitted-argument fallback.
+- Places: test/x-check-fixtures.ts:53 xAnswering
+- Proof: All 2 calls pass answers. See test/x-check-fixtures.ts:118, test/x-withdraw-marks.test.ts:282.
+- Needs a step first: none
+
+### U2-84 checkedByX fixture argument answers
+- Kind: removal
+- Require answers and drop its omitted-argument fallback.
+- Places: test/x-check-fixtures.ts:112 checkedByX
+- Proof: All 2 calls pass answers. See test/x-check-fixtures.ts:122, test/x-daily-check.test.ts:33.
+- Needs a step first: none
+
+### U2-85 BAND fixture argument resolved
+- Kind: removal
+- Remove the unused resolved override and keep its current default behavior.
+- Places: test/x-oembed-fixtures.ts:99 BAND
+- Proof: The compiler resolved 3 calls, all omitting resolved. See test/x-oembed-rules.test.ts:32, test/x-oembed-rules.test.ts:128.
+- Needs a step first: none
+
+### U2-86 readAndDigested fixture argument answer
+- Kind: removal
+- Remove the unused answer override and keep its current default behavior.
+- Places: test/x-removed-copies.test.ts:197 readAndDigested
+- Proof: The compiler resolved 2 calls, all omitting answer. See test/x-removed-copies.test.ts:368, test/x-removed-copies.test.ts:400.
+- Needs a step first: none
+
+### U2-87 reply fixture argument text
+- Kind: removal
+- Remove the unused text override and keep its current default behavior.
+- Places: test/x-verify.test.ts:14 reply
+- Proof: The compiler resolved 8 calls, all omitting text. See test/x-verify.test.ts:38, test/x-verify.test.ts:38.
+- Needs a step first: none
+
+### U2-88 thread fixture argument reported
+- Kind: removal
+- Remove the unused reported override and keep its current default behavior.
+- Places: test/x-verify.test.ts:24 thread
+- Proof: The compiler resolved 2 calls, all omitting reported. See test/x-verify.test.ts:38, test/x-verify.test.ts:88.
+- Needs a step first: none
+
+### U2-89 requireGenerated fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (path="extension/.wxt/tsconfig.json"). Preserve the current value and operation.
+- Places: tools/checks/lint/require-tsconfigs.ts:20 requireGenerated
+- Proof: The only product call is tools/checks/lint/require-tsconfigs.ts:35.
+- Needs a step first: none
+
+### U2-90 choose fixed argument
+- Kind: removal
+- Only the screenshot tools call choose, always with DEFAULTS and style. Remove those two choices from this wrapper.
+- Places: design/system/settings.ts:61 choose
+- Proof: The same choice occurs at tools/readme-images/capture.ts:40, tools/screenshots/shoot.ts:171.
+- Needs a step first: none
+
+### U2-91 elapsedDeadline fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (durationMs=600000). Preserve the current value and operation.
+- Places: src/core/contract/deadline.ts:6 elapsedDeadline
+- Proof: The same choice occurs at src/features/backup/core/restore-job.ts:78, src/features/backup/core/restore-job.ts:131.
+- Needs a step first: none
+
+### U2-92 startDeadline fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (milliseconds=8000). Preserve the current value and operation.
+- Places: src/core/contract/deadline.ts:23 startDeadline
+- Proof: The only product call is src/core/kernel/fetch-guard.ts:132.
+- Needs a step first: none
+
+### U2-93 plainText fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (max=160). Preserve the current value and operation.
+- Places: src/core/contract/plain-text.ts:11 plainText
+- Proof: The only product call is src/features/related/core/related-task.ts:20.
+- Needs a step first: none
+
+### U2-94 resultInTab fixed argument
+- Kind: removal
+- Only page capture calls this helper. The failure event and timeout are always the page capture constants. Keep validation, logging and the timeout.
+- Places: extension/lib/tab-result.ts:17 resultInTab
+- Proof: The only product call is extension/lib/save.ts:33.
+- Needs a step first: none
+
+### U2-95 nextBatch fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (most=20). Preserve the current value and operation.
+- Places: src/core/contract/import-list.ts:112 nextBatch
+- Proof: The only product call is web/src/paste/batch-run.ts:47. Align the fixture calls at test/import-list.test.ts:168.
+- Needs a step first: none
+
+### U2-96 resultFrom fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (path="/api/settings/grok-bot/test"). Preserve the current value and operation.
+- Places: web/src/base/calls.ts:184 resultFrom
+- Proof: The only product call is web/src/grok-bot/grok-bot-api.ts:49.
+- Needs a step first: none
+
+### U2-97 pageTail fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (size=50). Preserve the current value and operation.
+- Places: src/core/contract/paging.ts:7 pageTail
+- Proof: The same choice occurs at src/features/item/core/item-selection.ts:141, src/features/catalog/core/topic-list.ts:16, src/features/item/core/highlights-page.ts:172.
+- Needs a step first: none
+
+### U2-98 openItemJob fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (kind="related_pick"). Preserve the current value and operation.
+- Places: src/core/jobs/job-rows.ts:220 openItemJob
+- Proof: The only product call is src/features/item/core/digest-reads.ts:38.
+- Needs a step first: none
+
+### U2-99 refusedAs fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (refusal="timeout"). Preserve the current value and operation.
+- Places: src/features/ai/core/ai-task-progress.ts:49 refusedAs
+- Proof: The only product call is src/features/ai/core/ai-task-progress.ts:53.
+- Needs a step first: none
+
+### U2-100 hasRunningTask fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (kind="x_intake"). Preserve the current value and operation.
+- Places: src/features/ai/core/bot-task-rows.ts:37 hasRunningTask
+- Proof: The only product call is src/features/x/core/x-intake-state.ts:13.
+- Needs a step first: none
+
+### U2-101 latestTaskTimedOut fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (kind="x_intake"). Preserve the current value and operation.
+- Places: src/features/ai/core/bot-task-rows.ts:43 latestTaskTimedOut
+- Proof: The only product call is src/features/x/core/x-intake-state.ts:9.
+- Needs a step first: none
+
+### U2-102 objectsOfRun fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (limit=1000). Preserve the current value and operation.
+- Places: src/core/stored-files/item-file-objects.ts:199 objectsOfRun
+- Proof: The only product call is src/core/stored-files/file-removal.ts:74.
+- Needs a step first: none
+
+### U2-103 removeAbandonedObjects fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (limit=100). Preserve the current value and operation.
+- Places: src/core/stored-files/file-removal.ts:52 removeAbandonedObjects
+- Proof: The only product call is src/core/compose/file-cleanup.ts:80.
+- Needs a step first: none
+
+### U2-104 hasLength fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (field="reason"). Preserve the current value and operation.
+- Places: src/features/backup/core/restore-rules.ts:54 hasLength
+- Proof: The only product call is src/features/backup/core/restore-rules.ts:61.
+- Needs a step first: none
+
+### U2-105 fieldsOf fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (table="paged"). Preserve the current value and operation.
+- Places: src/features/backup/core/export-pages.ts:38 fieldsOf
+- Proof: The only product call is src/features/backup/core/export-pages.ts:164.
+- Needs a step first: none
+
+### U2-106 startRefused fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (failure="too-many-entries"). Preserve the current value and operation.
+- Places: src/features/backup/core/restore-lifecycle.ts:136 startRefused
+- Proof: The only product call is src/features/backup/core/restore-start-clearing.ts:32. Align the fixture calls at test/restore-lifecycle.test.ts:106, test/restore-lifecycle.test.ts:319.
+- Needs a step first: none
+
+### U2-107 clamped fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (floor=20, ceiling=40). Preserve the current value and operation.
+- Places: src/features/x/core/x-replies-ranked.ts:28 clamped
+- Proof: The only product call is src/features/x/core/x-replies-ranked.ts:154.
+- Needs a step first: none
+
+### U2-108 enqueueDue fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (limit=100). Preserve the current value and operation.
+- Places: src/core/compose/jobs.ts:24 enqueueDue
+- Proof: The only product call is src/core/compose/sweep.ts:16.
+- Needs a step first: none
+
+### U2-109 dueTries fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (limit=10). Preserve the current value and operation.
+- Places: src/core/waiting-links/waiting-rows.ts:199 dueTries
+- Proof: The only product call is src/features/paste/core/waiting-sweep.ts:12. Align the fixture calls at test/waiting-links.test.ts:82, test/waiting-links.test.ts:99.
+- Needs a step first: none
+
+### U2-110 arm fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (afterMs=5000). Preserve the current value and operation.
+- Places: src/targets/node/cli-process.ts:131 arm
+- Proof: The same choice occurs at src/targets/node/cli-process.ts:141, src/targets/node/cli-process.ts:143, src/targets/node/cli-process.ts:155.
+- Needs a step first: none
+
+### U2-111 answerWithin fixed argument
+- Kind: removal
+- The unanswered value is always unknown. Keep the deadline and error handling.
+- Places: src/targets/node/cli-process.ts:279 answerWithin
+- Proof: The only product call is src/targets/node/slotted-cli.ts:143. Align the fixture calls at test/cli-sign-in.test.ts:157.
+- Needs a step first: none
+
+### U2-112 fileReservation fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (name="skills"). Preserve the current value and operation.
+- Places: src/targets/node/codex-home.ts:36 fileReservation
+- Proof: The only product call is src/targets/node/codex-home.ts:54.
+- Needs a step first: none
+
+### U2-113 useAnnounceWhile fixed argument
+- Kind: removal
+- Both callers supply RESET.secretWaiting. Only the active condition varies.
+- Places: web/src/base/field-voice-context.ts:47 useAnnounceWhile
+- Proof: The same choice occurs at web/src/kit/use-key-activation.ts:50, web/src/access/use-configured-reset.ts:95.
+- Needs a step first: none
+
+### U2-114 limited fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (places=4). Preserve the current value and operation.
+- Places: web/src/store/item-polling.ts:13 limited
+- Proof: The only product call is web/src/store/item-polling.ts:37.
+- Needs a step first: none
+
+### U2-115 showPort fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (port=5174). Preserve the current value and operation.
+- Places: tools/ui-notes/show-link.ts:73 showPort
+- Proof: The only product call is tools/ui-notes/serve.ts:30.
+- Needs a step first: none
+
+### U2-116 useToggle fixed argument
+- Kind: removal
+- Remove only the fixed argument choice (initial=false). Preserve the current value and operation.
+- Places: web/src/base/use-toggle.ts:3 useToggle
+- Proof: The only product call is web/src/frame/FilterGroups.tsx:110.
+- Needs a step first: none
+
+### U2-117 useRead fixed argument
+- Kind: removal
+- Only Bot setup calls useRead. The initial state is always null and the failure state is always FAILED. Retain both states.
+- Places: web/src/base/use-read.ts:3 useRead
+- Proof: The only product call is web/src/bot-setup/BotSetupPage.tsx:23.
+- Needs a step first: none
+
+### U2-118 Redundant child address override
+- Kind: removal
+- Remove childNetworkEnvironment’s own parameter and obtain the address list inside.
+- Places: tools/checks/host-reach.ts:13
+- Proof: tools/checks/test-network-guard.ts:69 is the only caller and supplies no arguments. Keep reachOfHost’s test injection for test/network-guard.test.ts:90–100.
+- Needs a step first: none
+
+### U2-119 Shutdown wait override
+- Kind: removal
+- Use STOP_WAIT_MS directly inside settleWithin.
+- Places: src/targets/node/job-loop.ts:77
+- Proof: The only caller at :74 always passes this constant. Keep the timer and cancellation.
+- Needs a step first: none
+
+### U2-120 Fixed PATCH and DELETE deadlines
+- Kind: removal
+- The two helpers have no alternative deadline user. Remove only the choice if it can stay within the existing dependency direction.
+- Places: web/src/base/calls.ts:71,75
+- Proof: Both PATCH and all ten DELETE calls use DATABASE_WRITE_DEADLINE, including web/src/data/access-api.ts:151,163,171 and web/src/look/look-api.ts:29. Preserve timeout behavior and the variable deadlines of other methods.
+- Needs a step first: none
+
+### U2-121 Item heading vocabulary
+- Kind: removal
+- Drop the words choice on headLabel.
+- Places: web/src/frame/head-label.ts:56
+- Proof: The sole call at :84 uses ITEM_HEAD. Keep the vocabulary parameter on matchLabel for Highlights.
+- Needs a step first: none
+
+### U2-122 Theme row argument
+- Kind: removal
+- Specialize followsDevice to THEME.
+- Places: design/system/settings.ts:84
+- Proof: Only web/src/look/use-settings.ts:101 calls it. Keep the id lookup and device preference logic.
+- Needs a step first: none
+
+### U2-123 Schema CASE map
+- Kind: removal
+- Remove the unused choice of result mapping on caseOf.
+- Places: src/core/schema/schema-checks.ts:16
+- Proof: Only src/core/schema/item-tables.ts:70 calls it with SOURCE_OF_KIND. Keep the check and its mapping in the schema owner.
+- Needs a step first: none
+
+### U2-124 Fixture travel direction
+- Kind: removal
+- Only backward navigation uses travel.
+- Places: test/route-history.ts:46
+- Proof: test/route-state.test.ts:20–21 both pass -1. Keep arrival and history changes.
+- Needs a step first: none
+
+### U2-125 Fixed Restore cancellation method
+- Kind: removal
+- The local send helper only sends DELETE.
+- Places: test/restore-cancel.test.ts:32
+- Proof: Both calls at :41,44 use DELETE and no suffix. Keep the second cancellation assertion.
+- Needs a step first: none
+
+### U2-126 Fixture for a fixed set of Highlight passages
+- Kind: removal
+- Remove the alternate passages choice from the sample-only helper.
+- Places: tools/sample-instance/seed.ts:35
+- Proof: tools/sample-instance/hard-items.ts:94 only passes MARKED. Preserve creating the Highlights.
+- Needs a step first: none
+
+### U2-127 Test-only OpenAPI path override
+- Kind: removal
+- Separate the test view of all routes from servedDocument’s public signature.
+- Places: src/http/served-document.ts:84,88
+- Proof: Only src/http/app.ts:41 calls this in the product and it always uses the v1 prefix. test/served-routes.test.ts:133 and seven other test calls use /api/ to check current internal routes. Preserve those checks through the internal document builder.
+- Needs a step first: none
+
+### U2-128 Restore text budget override
+- Kind: unsure
+- Only tests vary the byte budget to restoredHighlightsAnchored.
+- Places: src/features/item/core/highlight-restored.ts:51
+- Proof: src/features/backup/core/restore-highlights.ts:58 passes RESTORE_ANCHOR_BYTES. Keep the bounded read logic and a way to exercise boundaries in tests.
+- Needs a step first: none
+
+### U2-129 settingEntry fixed fixture input
+- Kind: removal
+- Remove only the choice of id here. Keep the existing fixture value.
+- Places: smoke/screen-checks.ts:40 settingEntry
+- Proof: The compiler found only one literal value per named input across one direct call. See smoke/places-flow.ts:72.
+- Needs a step first: none
+
+### U2-130 heading fixed fixture input
+- Kind: removal
+- Remove only the choice of name here. Keep the existing fixture value.
+- Places: smoke/places-flow.ts:54 heading
+- Proof: The compiler found only one literal value per named input across one direct call. See smoke/places-flow.ts:70.
+- Needs a step first: none
+
+### U2-131 deleteItem fixed fixture input
+- Kind: removal
+- Remove only the choice of id here. Keep the existing fixture value.
+- Places: test/library-fixtures.ts:68 deleteItem
+- Proof: The compiler found only one literal value per named input across one direct call. See test/tidying.test.ts:321.
+- Needs a step first: none
+
+### U2-132 unmoved fixed fixture input
+- Kind: removal
+- Remove only the choice of name here. Keep the existing fixture value.
+- Places: test/ai-task-lifecycle.test.ts:260 unmoved
+- Proof: The compiler found only one literal value per named input across 7 direct calls. See test/ai-task-lifecycle.test.ts:272, test/ai-task-lifecycle.test.ts:273.
+- Needs a step first: none
+
+### U2-133 loggedAttempts fixed fixture input
+- Kind: removal
+- Remove only the choice of kind here. Keep the existing fixture value.
+- Places: test/job-fixtures.ts:86 loggedAttempts
+- Proof: The compiler found only one literal value per named input across 2 direct calls. See test/daily-copy.test.ts:185, test/export-lifecycle.test.ts:114.
+- Needs a step first: none
+
+### U2-134 pasteThread fixed fixture input
+- Kind: removal
+- Remove only the choice of statusId here. Keep the existing fixture value.
+- Places: test/bot-skills-examples.ts:69 pasteThread
+- Proof: The compiler found only one literal value per named input across one direct call. See test/bot-script-links.test.ts:119.
+- Needs a step first: none
+
+### U2-135 recordOf fixed fixture input
+- Kind: removal
+- Remove only the choice of name here. Keep the existing fixture value.
+- Places: test/fetcher-record.ts:9 recordOf
+- Proof: The compiler found only one literal value per named input across one direct call. See test/fetcher-private-host.test.ts:34.
+- Needs a step first: none
+
+### U2-136 descending fixed fixture input
+- Kind: removal
+- Remove only the choice of start, length here. Keep the existing fixture value.
+- Places: test/bot-bookmark-sync-harness.ts:11 descending
+- Proof: The compiler found only one literal value per named input across one direct call. See test/bot-bookmark-sync.test.ts:36.
+- Needs a step first: none
+
+### U2-137 read fixed fixture input
+- Kind: removal
+- Remove only the choice of path here. Keep the existing fixture value.
+- Places: test/bot-script-links.test.ts:35 read
+- Proof: The compiler found only one literal value per named input across one direct call. See test/bot-script-links.test.ts:49.
+- Needs a step first: none
+
+### U2-138 releaseClaim fixed fixture input
+- Kind: removal
+- Remove only the choice of task here. Keep the existing fixture value.
+- Places: test/claim-fixtures.ts:5 releaseClaim
+- Proof: The compiler found only one literal value per named input across 2 direct calls. See test/claim-fixtures.ts:18, test/node-job-loop.test.ts:56.
+- Needs a step first: none
+
+### U2-139 holdClaim fixed fixture input
+- Kind: removal
+- Remove only the choice of task, at here. Keep the existing fixture value.
+- Places: test/claim-fixtures.ts:9 holdClaim
+- Proof: The compiler found only one literal value per named input across one direct call. See test/sweep.test.ts:39.
+- Needs a step first: none
+
+### U2-140 claims fixed fixture input
+- Kind: removal
+- Remove only the choice of task here. Keep the existing fixture value.
+- Places: test/claim-fixtures.ts:24 claims
+- Proof: The compiler found only one literal value per named input across 3 direct calls. See test/node-job-loop.test.ts:59, test/node-job-loop.test.ts:63.
+- Needs a step first: none
+
+### U2-141 pastedThread fixed fixture input
+- Kind: removal
+- Remove only the choice of post here. Keep the existing fixture value.
+- Places: test/reader-thread-fixtures.ts:50 pastedThread
+- Proof: The compiler found only one literal value per named input across 15 direct calls. See test/digest-after-fetch.test.ts:13, test/digest-model.test.ts:82.
+- Needs a step first: none
+
+### U2-142 heldOnce fixed fixture input
+- Kind: removal
+- Remove only the choice of held here. Keep the existing fixture value.
+- Places: test/copy-bucket-fixtures.ts:66 heldOnce
+- Proof: The compiler found only one literal value per named input across 4 direct calls. See test/daily-copy-races.test.ts:64, test/daily-copy-races.test.ts:116.
+- Needs a step first: none
+
+### U2-143 entryMatching fixed fixture input
+- Kind: removal
+- Remove only the choice of part here. Keep the existing fixture value.
+- Places: test/zip-fixtures.ts:80 entryMatching
+- Proof: The compiler found only one literal value per named input across one direct call. See test/restore-check-variants.ts:114.
+- Needs a step first: none
+
+### U2-144 occupyBot fixed fixture input
+- Kind: removal
+- Remove only the choice of places here. Keep the existing fixture value.
+- Places: test/grok-bot-provider-fixtures.ts:104 occupyBot
+- Proof: The compiler found only one literal value per named input across 2 direct calls. See test/grok-bot-provider-runner.test.ts:33, test/grok-bot-provider-verify.test.ts:90.
+- Needs a step first: none
+
+### U2-145 removed fixed fixture input
+- Kind: removal
+- Remove only the choice of url here. Keep the existing fixture value.
+- Places: test/waiting-fixtures.ts:40 removed
+- Proof: The compiler found only one literal value per named input across one direct call. See test/waiting-links.test.ts:335.
+- Needs a step first: none
+
+### U2-146 longComments fixed fixture input
+- Kind: removal
+- Remove only the choice of count here. Keep the existing fixture value.
+- Places: test/digest-prompt.test.ts:113 longComments
+- Proof: The compiler found only one literal value per named input across one direct call. See test/digest-prompt.test.ts:117.
+- Needs a step first: none
+
+### U2-147 fetchJob fixed fixture input
+- Kind: removal
+- Remove only the choice of address here. Keep the existing fixture value.
+- Places: test/fetch-job-fixture.ts:4 fetchJob
+- Proof: The compiler found only one literal value per named input across 2 direct calls. See test/fetch-image-waits.test.ts:34, test/fetch-replaced-files.test.ts:26.
+- Needs a step first: none
+
+### U2-148 settled fixed fixture input
+- Kind: removal
+- Remove only the choice of postText here. Keep the existing fixture value.
+- Places: test/fetch-image-waits.test.ts:28 settled
+- Proof: The compiler found only one literal value per named input across one direct call. See test/fetch-image-waits.test.ts:73.
+- Needs a step first: none
+
+### U2-149 save fixed fixture input
+- Kind: removal
+- Remove only the choice of key here. Keep the existing fixture value.
+- Places: test/grok-bot.test.ts:82 save
+- Proof: The compiler found only one literal value per named input across 2 direct calls. See test/grok-bot.test.ts:92, test/grok-bot.test.ts:111.
+- Needs a step first: none
+
+### U2-150 enter fixed fixture input
+- Kind: removal
+- Remove only the choice of database here. Keep the existing fixture value.
+- Places: test/library-storage.ts:11 enter
+- Proof: The compiler found only one literal value per named input across 2 direct calls. See test/library-storage.ts:25, test/sign-out-forgets.test.ts:73.
+- Needs a step first: none
+
+### U2-151 noteLibraryAsAnotherTab fixed fixture input
+- Kind: removal
+- Remove only the choice of database here. Keep the existing fixture value.
+- Places: test/library-storage.ts:16 noteLibraryAsAnotherTab
+- Proof: The compiler found only one literal value per named input across one direct call. See test/session-first-read.test.ts:128.
+- Needs a step first: none
+
+### U2-152 ready fixed fixture input
+- Kind: removal
+- Remove only the choice of next here. Keep the existing fixture value.
+- Places: test/list-fixtures.ts:67 ready
+- Proof: The compiler found only one literal value per named input across 2 direct calls. See test/reader-steps.test.ts:9, test/search-page.test.ts:13.
+- Needs a step first: none
+
+### U2-153 tokens fixed fixture input
+- Kind: removal
+- Remove only the choice of length here. Keep the existing fixture value.
+- Places: test/highlights-page-size.test.ts:10 tokens
+- Proof: The compiler found only one literal value per named input across one direct call. See test/highlights-page-size.test.ts:16.
+- Needs a step first: none
+
+### U2-154 reattributed fixed fixture input
+- Kind: removal
+- Remove only the choice of author here. Keep the existing fixture value.
+- Places: test/item-detail-edits.test.ts:28 reattributed
+- Proof: The compiler found only one literal value per named input across one direct call. See test/item-detail-edits.test.ts:138.
+- Needs a step first: none
+
+### U2-155 objectAt fixed fixture input
+- Kind: removal
+- Remove only the choice of id here. Keep the existing fixture value.
+- Places: test/item-file-places.test.ts:23 objectAt
+- Proof: The compiler found only one literal value per named input across one direct call. See test/item-file-places.test.ts:81.
+- Needs a step first: none
+
+### U2-156 shownBy fixed fixture input
+- Kind: removal
+- Remove only the choice of itemId here. Keep the existing fixture value.
+- Places: test/item-withdraw-neighbour.test.ts:41 shownBy
+- Proof: The compiler found only one literal value per named input across one direct call. See test/item-withdraw-neighbour.test.ts:164.
+- Needs a step first: none
+
+### U2-157 files fixed fixture input
+- Kind: removal
+- Remove only the choice of owner here. Keep the existing fixture value.
+- Places: test/item-writers-neighbour.test.ts:56 files
+- Proof: The compiler found only one literal value per named input across 4 direct calls. See test/item-writers-neighbour.test.ts:92, test/item-writers-neighbour.test.ts:97.
+- Needs a step first: none
+
+### U2-158 again fixed fixture input
+- Kind: removal
+- Remove only the choice of itemId here. Keep the existing fixture value.
+- Places: test/item-writers-neighbour.test.ts:58 again
+- Proof: The compiler found only one literal value per named input across 3 direct calls. See test/item-writers-neighbour.test.ts:112, test/item-writers-neighbour.test.ts:117.
+- Needs a step first: none
+
+### U2-159 reanchored fixed fixture input
+- Kind: removal
+- Remove only the choice of itemId here. Keep the existing fixture value.
+- Places: test/item-writers-neighbour.test.ts:68 reanchored
+- Proof: The compiler found only one literal value per named input across one direct call. See test/item-writers-neighbour.test.ts:147.
+- Needs a step first: none
+
+### U2-160 deployed fixed fixture input
+- Kind: removal
+- Remove only the choice of command here. Keep the existing fixture value.
+- Places: test/live-deploy.test.ts:47 deployed
+- Proof: The compiler found only one literal value per named input across one direct call. See test/live-deploy.test.ts:121.
+- Needs a step first: none
+
+### U2-161 tabAt fixed fixture input
+- Kind: removal
+- Remove only the choice of address here. Keep the existing fixture value.
+- Places: test/pasting-tab.ts:76 tabAt
+- Proof: The compiler found only one literal value per named input across 2 direct calls. See test/page-paste.test.ts:62, test/page-paste.test.ts:120.
+- Needs a step first: none
+
+### U2-162 changedFirstLine fixed fixture input
+- Kind: removal
+- Remove only the choice of table here. Keep the existing fixture value.
+- Places: test/restore-check-variants.ts:27 changedFirstLine
+- Proof: The compiler found only one literal value per named input across one direct call. See test/restore-check-variants.ts:135.
+- Needs a step first: none
+
+### U2-163 withTableLayout fixed fixture input
+- Kind: removal
+- Remove only the choice of table here. Keep the existing fixture value.
+- Places: test/restore-check-variants.ts:42 withTableLayout
+- Proof: The compiler found only one literal value per named input across one direct call. See test/restore-check-variants.ts:142.
+- Needs a step first: none
+
+### U2-164 withLines fixed fixture input
+- Kind: removal
+- Remove only the choice of table here. Keep the existing fixture value.
+- Places: test/restore-rows.test.ts:59 withLines
+- Proof: The compiler found only one literal value per named input across one direct call. See test/restore-rows.test.ts:65.
+- Needs a step first: none
+
+### U2-165 seededLibrary fixed fixture input
+- Kind: removal
+- Remove only the choice of words here. Keep the existing fixture value.
+- Places: test/served-reads.ts:58 seededLibrary
+- Proof: The compiler found only one literal value per named input across one direct call. See test/served-reads.test.ts:46.
+- Needs a step first: none
+
+### U2-166 pasteVia fixed fixture input
+- Kind: removal
+- Remove only the choice of short here. Keep the existing fixture value.
+- Places: test/short-link-fixtures.ts:54 pasteVia
+- Proof: The compiler found only one literal value per named input across one direct call. See test/short-link-alias.test.ts:33.
+- Needs a step first: none
+
+### U2-167 raisedBy fixed fixture input
+- Kind: removal
+- Remove only the choice of by here. Keep the existing fixture value.
+- Places: test/short-link-alias.test.ts:77 raisedBy
+- Proof: The compiler found only one literal value per named input across 2 direct calls. See test/short-link-alias.test.ts:84, test/short-link-alias.test.ts:87.
+- Needs a step first: none
+
+### U2-168 names fixed fixture input
+- Kind: removal
+- Remove only the choice of count here. Keep the existing fixture value.
+- Places: test/short-links-together.test.ts:17 names
+- Proof: The compiler found only one literal value per named input across one direct call. See test/short-links-together.test.ts:75.
+- Needs a step first: none
+
+### U2-169 withPage fixed fixture input
+- Kind: removal
+- Remove only the choice of address here. Keep the existing fixture value.
+- Places: test/token-budget-paths.test.ts:20 withPage
+- Proof: The compiler found only one literal value per named input across one direct call. See test/token-budget-paths.test.ts:45.
+- Needs a step first: none
+
+### U2-170 withContent fixed fixture input
+- Kind: removal
+- Remove only the choice of postId here. Keep the existing fixture value.
+- Places: test/token-budget-paths.test.ts:23 withContent
+- Proof: The compiler found only one literal value per named input across one direct call. See test/token-budget-paths.test.ts:46.
+- Needs a step first: none
+
+### U2-171 pastedItem fixed fixture input
+- Kind: removal
+- Remove only the choice of path here. Keep the existing fixture value.
+- Places: test/x-api-spend.test.ts:82 pastedItem
+- Proof: The compiler found only one literal value per named input across one direct call. See test/x-api-spend.test.ts:94.
+- Needs a step first: none
+
+### U2-172 withParagraph fixed fixture input
+- Kind: removal
+- Remove only the choice of name here. Keep the existing fixture value.
+- Places: test/x-oembed-fixtures.ts:29 withParagraph
+- Proof: The compiler found only one literal value per named input across one direct call. See test/x-oembed-rules.test.ts:75.
+- Needs a step first: none
+
+### U2-173 SHORT fixed fixture input
+- Kind: removal
+- Remove only the choice of text here. Keep the existing fixture value.
+- Places: test/x-oembed-fixtures.ts:102 SHORT
+- Proof: The compiler found only one literal value per named input across one direct call. See test/x-oembed-rules.test.ts:30.
+- Needs a step first: none
+
+### U2-174 remove fixed fixture input
+- Kind: removal
+- Remove only the choice of status here. Keep the existing fixture value.
+- Places: test/x-withdraw-restore.test.ts:51 remove
+- Proof: The compiler found only one literal value per named input across one direct call. See test/x-withdraw-restore.test.ts:53.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/targets/node/codex-cli.ts:111 uses the default login reader through SlottedCli at src/targets/node/slotted-cli.ts:143. The explicit plan reader serves a different probe.
+- src/core/jobs/job-waiting.ts:53 receives optional early wake conditions through src/core/jobs/job-finish.ts:178. src/features/ai/core/bot-step.ts:32 and src/features/x/core/x-source-reader.ts:53 supply them.
+- src/core/jobs/job-engine.ts:27 receives handlers from composition. Digest supplies a second input column at src/features/digest/core/digest-input.ts:51, other Jobs can lack it. Keep jobEngine’s registry and the Bot task registry passed through both routes in src/features/ai/http/ai-task-routes.ts:65,85.
+- src/features/backup/core/restore-lifecycle.ts:125 needs EMPTY_LIBRARY from src/features/backup/core/restore-start.ts:37 even though the expression is fixed. It evaluates against changing rows. test/restore-lifecycle.test.ts:324 exercises a failing predicate.
+- src/features/backup/core/daily-copy-rules.ts:14 and src/features/backup/core/copy-upload.ts:48 refuse database mismatches. Keep the refusal and the same-library marker independently of U2-31.
+- src/core/export-runs/export-state.ts:147,165,172 and src/features/ai/core/bot-release-wake.ts:40 return lazy writes. Awaiting executes them even when the row result is immaterial.
+- src/features/access/core/owner-keys.ts:203,212 pass different policy constants that happen to equal 32 in src/core/contract/setup-code.ts:5,7. Both checks are live.
+- src/targets/node/environment.ts:38 and tools/checks/host-reach.ts:42 take injected environments or interface lists in current tests, including test/node-environment.test.ts:23 and test/network-guard.test.ts:90. They isolate real platform behavior.
+- src/targets/worker/handlers.ts:70 and extension/wxt.config.ts:31 have positional framework arguments. The ignored arguments of source readers, task handlers, tokenizers and collection callbacks likewise occupy shared signatures or positions before a used argument.
+- web/src/access/reset-code-memory.ts:24 is called as a lazy initializer at web/src/access/use-configured-reset.ts:31. Reducers, query callbacks and settings loaders can similarly lack direct product calls.
+- web/src/settings/use-restore.ts:110 returns a status that ending actions inspect at :243–256. Reconciliation receives non-null ids there as well as null at :126.
+- web/src/frame/Ghosts.tsx:18 needs its child fallback for web/src/bot-setup/BotSetupPage.tsx:29. web/src/reader/ReaderMore.tsx:67 also omits children. Markdown component registries supply additional callers outside JSX.
+- web/src/base/calls.ts:47–52 shares request options. Restore uploads supply bytes and web/src/store/api.ts:56 supplies keepalive. Narrower callers omitting them do not justify deleting either field.
+- tools/release-git.ts:19–21 receives env and input from tools/release-publish.ts:27–38 and raw at :116 in release-git. tools/extension-package.ts:187 supplies input directly to spawned.
+- tools/extension-chrome-upload.ts:189 returns the submission state through the chained call at :225–226. Only the upload value is ignored.
+- test/delete-answers.test.ts:102–116 supplies alternate library and cookie through a case table. test/restore-rows.test.ts:111 passes restored as a callback. Keep those indirect options.
+- test/item-file-places.test.ts:60, test/restore-limits.test.ts:24 and test/x-withdraw-fixtures.ts:9 return writes or a batch needed for execution. Keep them awaited.
+- A single source expression such as env.DB, env.FILES, a repository root or a named check policy still supplies the active platform binding or rule. The two WORDS passed to web/src/settings/credential-reasons.ts:34 come from separate forms.
+
+## Covered
+
+- Read the supplied tree at d87f10a4. Used the TypeScript 5.9.3 compiler API on a disposable copy with the repository’s strict options and an expanded source list including Extension, tools, design, tests and smoke. Enumerated 1,773 TS/TSX/MTS paths, traversed 1,767 non-declaration program sources, indexed 14,887 function bodies, 484 optional property signatures and 22,697 resolved call sites to bodies. No project code or live clients ran.
+- Compared positional arguments, defaults, literal types, shorthand references, JSX attributes, contextual options, direct discarded results, overload calls and repeated named expressions. Checked indirect paths and selected removal history. Fixed argument entries concern only the unused choice. Keep the active constant, limit, guard, log, wait, assertion or write. A fixed parameter alone does not date the code to a previous release.
+- Limits: 7,983 bodies had no directly resolved call, including anonymous callbacks and framework hooks. The pass cannot prove completeness for dispatch through registries, callback result chains, spreads, inferred optional shapes, cross-function constant propagation or code embedded in shell and generated strings. Bot and tool shell functions were examined textually, not through TypeScript. I did not establish every indirect case. No test suite was run.

@@ -1,0 +1,34 @@
+# T27, hunt round 1
+
+Checked against the code at d87f10a4. Experiments ran in a throwaway copy, which is deleted again.
+
+## Covered
+- P24-10 -> T27-3
+- P24-11 -> T27-4 (stays: the list of endings makes the check notice a wrong path)
+- P25-1 -> T27-6 (all places; what he loses is the same)
+- P26-5 -> T27-2
+- P36-1 -> T27-1 (all places and the same step first)
+- P37-4 -> T27-1
+- P38-3 -> T27-1
+- Q13-13 -> T27-1
+- P36-10 -> T27-10 (part a)
+- P37-5 -> T27-10 (part a)
+- P37-7 -> T27-10 (part b)
+- P38-7 -> T27-10 (part d)
+- P36-12 -> T27-11 (its doubt is settled there: the tools reference of Claude Code names no `MultiEdit`)
+
+## Changes to known entries
+None.
+
+## New entries
+### R1-T27-1 The doc check skips files named `UPSTREAM.md`
+- Verdict: stays
+- Merged from: P24-9
+- What it is, and which older thing it serves: `check:doc-refs` does not check the notes that say where a copied skill comes from. The finder said that no file of that name is left. That is wrong.
+- Places: `tools/checks/doc-refs.ts:8` (`UPSTREAM` in `NOT_CHECKED`): keep
+- Proof: three such files are tracked: `.claude/skills/codebase-design/UPSTREAM.md`, `.claude/skills/typescript-best-practices/UPSTREAM.md` and `.claude/skills/ub-mode/UPSTREAM.md`. They name paths in the repositories they were copied from. I removed the word in a copy and ran the check: it failed with "3 broken doc references", such as `.claude/skills/codebase-design/UPSTREAM.md:3: skills/engineering/codebase-design/ does not exist`. With the word it passes. 5a4f4fcb (#1430, 2026-12-29) deleted only the note of the Impeccable skill.
+- What you tried to save it: not needed, the failing check is the case.
+- Must keep working, and how to check it: `pnpm run check:doc-refs`
+- Step first: none
+- Goes before or with: nothing. It can go only when no copied skill with such a note is left.
+- Rough lines that go: 0

@@ -1,0 +1,191 @@
+### R5-T24-1 Unreachable Paste token case
+- Class: B
+- Verdict: delete now, token case only
+- Merged from: H02-18, S31-9, S31-10
+- What: The cause mapper cannot receive a token error.
+- Places: Narrow the private noteOfCause parameter at `web/src/paste/paste-card.ts:53` to `Exclude<ReadCause, "github-token">` for the exhaustive check at `web/src/paste/paste-card.ts:71`. Delete the case label at `web/src/paste/paste-card.ts:68`.
+- Proof: noteOf returns the token key at `web/src/paste/paste-card.ts:104` before the sole call at `web/src/paste/paste-card.ts:110`.
+- What could need it: A titled Item still needs the early token return. The wider rewrite is tidying. Failed Items can reach the gave-up and rate-limited labels even though reasonOf ignores their result at `web/src/paste/paste-card.ts:145`. Keep the mapper for those inputs.
+- Check: Typecheck and compare the card and Reader for a token error with a title and a failed X read with retained text.
+- Step first: none
+- Goes before or with: independent of T24-1. Leave X notices alone.
+- Rough lines that go: one case label
+
+### R5-T24-2 Fallback to the same job claim
+- Verdict: stays (an independent judge: Fallback to the same job claim: Drizzle's optional conjunction result requires narrowing at `src/features/backup/core/restore-job.ts:83` and `src/core/jobs/job-finish.ts:44`. Handwritten conditional SQL replaces it.)
+- Merged from: H08-23
+- What it is, and which older thing it serves: A second claim expression for an impossible empty conjunction.
+- Places:
+  - `src/features/backup/core/restore-job.ts:1,83` (`savedUnit`): use the claim alone for no precondition, otherwise SQL joining the claim and parenthesized predicate with AND. Import sql and retain and for handedOver.
+  - `src/core/jobs/job-finish.ts:1,43-44` (`whileHolding`): same change for also, replacing the and import with sql.
+- Proof: `src/core/jobs/job-rows.ts:72-74` always constructs SQL. Installed Drizzle 0.45.4 (`package.json:42`, `node_modules/drizzle-orm/sql/expressions/conditions.js:26-40`) returns undefined only for zero defined operands. Both sites date to 2026-12-25, 302f2835 (#1251) and 266a07dd (#1253).
+- What you tried to save it: A lost claim evaluates false in SQLite or D1. It cannot change the JS expression into undefined. Do not remove the optional second fence or its grouping.
+- Must keep working, and how to check it: Run restore-run and job-endings separately, including claim loss and rebuild.
+- Step first: none
+- Goes before or with: independent of T06-2, which concerns migration reads.
+- Rough lines that go: two fallback expressions, no net line reduction required
+
+### R5-T24-3 Null Digest after a successful wait
+- Verdict: stays (an independent judge: Null Digest after a successful wait: Removing two optional chains at `test/digest-model.test.ts:160` and `test/digest-model.test.ts:224` only simplifies assertions already narrowed by the predicate at `test/digest-model.test.ts:73`.)
+- Merged from: Q14-151
+- What it is, and which older thing it serves: Two unreachable optional-chain results in assertions.
+- Places:
+  - `test/digest-model.test.ts:160,224` (`commentsRead`, `fromComments`): use direct access.
+- Proof: `digestOf` at lines 69-74 returns the very value that passed the non-null predicate. `test/library-fixtures.ts:74-79,108-122` narrows it and fails on timeout. Added by 64b08ffa (#1304, 2026-12-26) and 71e9f1fc (#1441, 2026-12-30).
+- What you tried to save it: A later deletion cannot mutate the parsed response. A timeout never returns it.
+- Must keep working, and how to check it: Run digest-model with both assertions unchanged apart from access.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two optional operators
+
+### R5-T24-4 Retired Reddit input in the library fixture
+- Class: A (Reddit thread Paste test removed by fa661e31)
+- Verdict: delete now
+- Merged from: S04-7
+- What: Unused content option on the test-local Paste helper.
+- Places: Delete only Supplied.content at `test/library.test.ts:23`.
+- Proof: fa661e31 removed the Reddit call passing serialized thread content. The local paste at `test/library.test.ts:67` and jobsAfter at `test/library.test.ts:157` receive only page, digest or neither across this file.
+- What could need it: Other tests use separate helpers. Keep Json for page and digest and keep the X input contract.
+- Check: Typecheck and run library.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T24-5 Empty verdict key in the X publication test
+- Verdict: stays (an independent judge: Empty verdict key: The fixed reply exists, but removing the fallback at `test/x-verify-job.test.ts:62` needs a replacement assertion under `tsconfig.json:12`.)
+- Merged from: S08-12
+- What it is, and which older thing it serves: An empty key when the fixed fixture has no first reply.
+- Places:
+  - `test/x-verify-job.test.ts:60-62` (first reply): assert first exists and use first.id for the rejected verdict.
+- Proof: `test/x-verify-stored-fixtures.ts:13,18-24` parses authored and applies the override. `test/x-thread-fixtures.ts:44-48` always provides a reply. Its id passes `src/core/contract/x-wire.ts:11-14,73-75`. Present since 793c7533 (#335, 2026-11-14).
+- What you tried to save it: No network response or selection precedes this lookup. A broken fixture should fail before seeding judgments.
+- Must keep working, and how to check it: x-verify-job passed all eight tests with the explicit assertion.
+- Step first: none
+- Goes before or with: omit if the rejected-reply seed itself goes
+- Rough lines that go: one fallback expression
+
+### R5-T24-6 Missing guard on a published X thread
+- Verdict: stays (an independent judge: Missing guard on a published X thread: The thread path reaches anchored storage at `src/features/item/core/item-publish.ts:90-108`, but settledThread at `src/features/item/core/fetch-content.ts:88` returns the general outcome. Removing the guards requires new narrowing or a reworked publication contract.)
+- Merged from: S15-7
+- What it is, and which older thing it serves: Two SQL true substitutes and one rebuild path for a thread without an anchor check.
+- Places:
+  - `src/features/item/core/fetch-content.ts:4,80-88` (`settledThread`): expose the anchored result for threads. Narrow at this boundary, leaving general settledFetch alone.
+  - `src/features/x/core/x-verify-store.ts:9,76,86-89` (`guarded`): take AnchoredOutcome, use precondition.holds directly and decide between rebuilds by guardHolds alone.
+  - `src/features/x/core/x-api-publish.ts:61` (`apiPublished`): use outcome.precondition.holds directly alongside both other checks.
+- Proof: Both callers use settledThread (`src/features/x/core/x-verify-publish.ts:85-99`, `src/features/x/core/x-api-publish.ts:55-64`). Media keeps thread content (`src/features/item/core/store-media.ts:56-91,106`). Even null post text reaches storedSequence (`src/features/item/core/settle.ts:34,96-107`, `src/features/item/core/item-publish.ts:82-108`). Its rebuild is anchored again (`src/features/item/core/publish-sequence.ts:99-127`, `src/core/jobs/job-outcome.ts:148-149`). Verification fallback from cc91bdfd (#447, 2026-11-16), API fallback from 5839febe (#1078, 2026-12-17).
+- What you tried to save it: A link may retain held text at `src/features/item/core/fetch-content.ts:26-30`. A thread cannot take that branch. A lost reply-count check still requires the full rebuild.
+- Must keep working, and how to check it: Run x-verify-job and x-api-stored. Keep supplied-Digest, reply-count, text and highlight checks. A throw on missing anchors in the trial copy did not fire in x-verify-job.
+- Step first: none
+- Goes before or with: coordinate guarded edits with R4-T24-1
+- Rough lines that go: three fallback expressions
+
+### R5-T24-7 Second Item left by the orphan-file test
+- Class: A (cross-Item orphan and empty-folder checks removed by 28bc8046)
+- Verdict: delete now
+- Merged from: S16-7
+- What: A second Paste survives the tests that used its ID.
+- Places: Delete the entire without-images Paste in beforeAll at `test/item-files.test.ts:133`.
+- Proof: 28bc8046 removed otherId and the checks using it. The media query at `test/item-files.test.ts:135` filters on the first Item. The image and text assertions at `test/item-files.test.ts:144-174` use only that Item.
+- What could need it: The two tokens at `test/item-files.test.ts:176-187` request the same stored PNG.
+- Check: Run item-files with the byte, text and 200/403 assertions intact.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T24-8 Second rejection of a missing X root
+- Verdict: stays (an independent judge: Second rejection of a missing X root: The first check at `src/features/x/core/x-api-steps.ts:78` holds, but threadOf is nullable at `src/features/x/core/x-api-map.ts:216`. Dropping `src/features/x/core/x-api-stored.ts:31` needs replacement logic to carry a narrowed final mapping through planning, completion and reselection.)
+- Merged from: S19-10
+- What it is, and which older thing it serves: An unreachable refusal after a completed X API read. Both checks came with e6f10e3a (#845, 2026-11-28).
+- Places:
+  - `src/features/x/core/x-api-stored.ts:7-8,17,26,29-31,35,40,43` (`storedOf`, `ApiRead`): accept the mapped thread and status ID, retain them for reselection and drop the second mapping and null refusal.
+  - `src/features/x/core/x-api-map.ts:237-244` (`factsOf`): expose the thread already computed beside the planning facts through a shared helper. Keep the existing facts shape for callers.
+  - `src/features/x/core/x-api-read.ts:7-8,41-67,70-89,103-118` (`stepOf`, `readAll`, `fetchedByXApi`): carry that iteration's mapping on finished results, narrowing to a present thread for storage. Never freeze the initial mapping before reading later pages.
+  - `src/features/x/core/x-api-publish.ts:21-24` (`reselected`): pass the retained mapping and ID, ranking anew with the new picks.
+- Proof: With no root, planning requests it or hits the budget (`src/features/x/core/x-api-plan.ts:102-110,230`). Missing, refused, failed and unaffordable initial reads end without storage. The only root assignment passes threadOf first (`src/features/x/core/x-api-steps.ts:54-80,118-133`). The only null conditions are absent root data or invalid handle (`src/features/x/core/x-api-map.ts:193-196`).
+- What you tried to save it: A hostile later page can repeat an author, but lookups begin with the root and usersOf preserves the first username (map lines 37-48,59-64). Quote and search steps append without replacing root (steps lines 83-115). Reselection uses those same in-memory reads, never Restore data.
+- Must keep working, and how to check it: Run x-api-map and x-api-stored. Reject invalid initial responses, retain a valid post after a later failure and keep both ranking and joined-thread refusals at stored lines 37-44.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one refusal and a redundant mapping call. Carrying the result may add type declarations.
+
+### R5-T24-9 First root on the Reader's initial page
+- Verdict: stays
+- Merged from: S33-9
+- What it is, and which older thing it serves: A deferred first root can be outside the initial page and its ancestors. This works for current-format restored data.
+- Places:
+  - `web/src/reader/use-comment-pages.ts:66-68` (`branches`): keep the insertion, added in 72853412 (#899, 2026-12-01).
+- Proof: Restore carries position and parent_id (`src/features/backup/core/backup-tables.ts:37-46`). Neither the table constraints (`src/core/schema/thread-tables.ts:37-64`) nor the parent checks (`src/features/backup/core/restore-rows.ts:51-59`) require parents first. Reading orders by position (`src/features/item/core/thread-read.ts:64`). A parent present later gets no preceding stub (`src/core/contract/comment-view.ts:144-160`).
+- What you tried to save it: Fresh X traversal is parent-first (`src/features/x/core/x-thread.ts:103-108`) and page zero stays loaded. That does not constrain imported positions. Ran commentsViewOf and branches on 32 readable children of 34 followed by independent roots 33 and 34. With page zero loaded, roots were [33,34], then [34] without the insertion. The sibling walk only moves forward. All 34 rows separately passed lineVerdict (`src/features/backup/core/restore-registry.ts:217`). I tested the view directly without importing an archive.
+- Must keep working, and how to check it: The first deferred root must remain available to load in `web/src/reader/Comments.tsx:47-51,154-158`. Repeat the ordering above. R4-T23-3's parent lookup simplification does not change this case because both roots exist.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T24-10 Item ID from the old batch response
+- Class: A (per-answer Item ID comparison removed by d912940c)
+- Verdict: delete now
+- Merged from: S42-6
+- What: A test still projects the ID used to compare each batch answer with storage.
+- Places: Remove itemId from RowSchema at `test/batch-new-links.test.ts:17` and `items.id as itemId` from the stored projection at `test/batch-new-links.test.ts:62`.
+- Proof: 884108e5 added the comparison. d912940c dropped it. The assertions at `test/batch-new-links.test.ts:69-80` use status, URL and job ID. `test/batch-new-links.test.ts:137` uses length.
+- What could need it: Keep items.id in the join and ordering. Neither requires returning it.
+- Check: Run batch-new-links for URL order and queue membership.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two fields
+
+### R5-T24-11 Discarded detail request after refresh
+- Class: A (refresh tests that consumed the returned detail, replaced by 7a3cc556)
+- Verdict: delete now
+- Merged from: S48-9
+- What: The extracted helper still returns the former tests' detail response.
+- Places: Remove the blank line and return from refreshed at `test/refresh-fixtures.ts:29-30`. Keep the settlement wait at `test/refresh-fixtures.ts:28`.
+- Proof: 7a3cc556 removed the assignments. Both remaining calls at `test/save-again.test.ts:341` and `test/save-again.test.ts:363` discard the result. The comparisons at `test/save-again.test.ts:344` and `test/save-again.test.ts:366` use heldOf at `test/save-again.test.ts:234-235`, which repeats the validated GET in `test/instance.ts:300-307`.
+- What could need it: The site response reset affects outgoing fetches. The refresh has settled and the GET reads stored data.
+- Check: Run save-again with the site request count, full state and picture comparisons intact.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T24-12 Unused waiting-link fields returned to the sweep
+- Class: B
+- Verdict: delete now
+- Merged from: S54-10
+- What: Four fields of each claimed row have no reader in this result.
+- Places: Narrow dueTries at `src/core/waiting-links/waiting-rows.ts:229` to `.returning({ normalizedUrl, typedUrl: waitingLinks.typedUrl, addedByToken, dayStartedAt })`.
+- Proof: The claimed map at `src/core/waiting-links/waiting-rows.ts:231` reads normalizedUrl and dayStartedAt. The sweep at `src/features/paste/core/waiting-sweep.ts:12-25` uses normalizedUrl, typedUrl and addedByToken. Tests at `test/waiting-links.test.ts:85` and `test/waiting-links.test.ts:104-105` use length.
+- What could need it: Keep state, lastTriedAt, nextTryAt and claim in storage. The lease uses the UUID created at `src/core/waiting-links/waiting-rows.ts:201` and returned separately at `src/core/waiting-links/waiting-rows.ts:233`.
+- Check: Run waiting-links for lease expiry, token limits, retries and Restore.
+- Step first: none
+- Goes before or with: independent of baseline
+- Rough lines that go: four result fields, no stored columns
+
+### R5-T24-13 Duplicate elimination in Tidying Undo
+- Class: B
+- Verdict: delete now
+- Merged from: S56-15
+- What: DISTINCT can never eliminate a row in this selection.
+- Places: Drop DISTINCT by using select in undoReads.itemIds at `src/core/digest-state/tidying-rows.ts:102`.
+- Proof: goingBack at `src/core/digest-state/tidying-rows.ts:88` fixes tidyingId. Both key components are non-null at `src/core/schema/tidying-tables.ts:28-33` and the composite primary key at `src/core/schema/tidying-tables.ts:40` guarantees unique Item IDs within that run.
+- What could need it: Other runs may repeat an Item, but the scalar lookup and NOT EXISTS cannot multiply rows. The consumer at `src/features/catalog/core/tidyings.ts:57` uses IN.
+- Check: Run tidying for later edits, changed Digests and repeated Undo.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one SQL keyword
+
+
+None.
+
+### R5-T24-14 CSV fields with neither capture
+- Verdict: stays (an independent judge: CSV fields with neither capture: The bare alternative covers malformed fields too, but removing the guards at `src/core/contract/import-list.ts:47-49` requires replacing nullable regex access and cell extraction with another parser loop or type assertions.)
+- Merged from: U3-46
+- What it is, and which older thing it serves: An impossible early stop and a fabricated empty cell in csvRecords since 548aec19 (#247, 2026-11-11).
+- Places:
+  - `src/core/contract/import-list.ts:17,41-52` (`CSV_FIELD`, `csvRecords`): remove the no-match break and terminal empty fallback. One typed option is global sticky matchAll over the same field pattern, skipping the zero-length terminal match. Use the unescaped quoted capture when present and otherwise the full match stripped of its final delimiter.
+- Proof: At every in-range position the bare alternative consumes every character until comma, CR, LF or end. The delimiter then matches. One named capture always participates, even for empty fields. The next position follows an ASCII delimiter or reaches end, so it cannot split a surrogate pair.
+- What you tried to save it: Unclosed quotes fall through to bare. Replaced both fallback paths with throws in the copy and ran 299,593 strings of length zero through six over a letter, comma, CR, LF, quote, high and low surrogates and U+2028. Neither throw fired. The matchAll version then produced identical records on all 299,593 inputs.
+- Must keep working, and how to check it: Run import-list for quoted commas, doubled quotes, CRLF and short rows. Keep the separate missing-column default in columnAddresses. Do not treat an empty quoted field as absent.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two fallback branches
+

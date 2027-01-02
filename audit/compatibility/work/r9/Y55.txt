@@ -1,0 +1,105 @@
+# Finder 9, share Y55
+
+Paths are relative to `~/.cache/threadsift-compat/src`, commit d87f10a4.
+
+### Y55-1 Newest applied migration read from the database for each Restore unit
+- Kind: removal
+- What / which older thing it serves: Restore learns "the running migration" by reading the ledger in the database, and reads it again in the batch of every unit. That only matters when another build migrates the database, or takes over the Restore, while it runs (deploy overlap, a run started by an older build).
+- Places: `src/features/backup/core/export-format.ts:161` `NEWEST_APPLIED`, `:163` `migrationRead`; `src/features/backup/core/restore-job.ts:34`, `:45-58` (`standingReads`, `standingOf`), `:111`; `src/features/backup/core/restore-check-unit.ts:22`, `:49-61` (memo keyed by migration), `:98`, `:106-121` (`verifiedRelease`, branch `refused`); `src/features/backup/core/restore-phase.ts:14-23` `afterRelease`; tests that insert `9999_newer.sql`: `test/restore-steps.test.ts:90`, `:101`, `test/restore-object-recovery.test.ts:72`; doc `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"), `:37` ("and the migration").
+- Proof: both targets apply every migration of their own build before they work (`src/targets/node/database.ts:49-73`, `src/targets/worker/migrate.ts`, `docs/architecture/decisions-and-evidence.md:104`). So with one build the ledger's newest name always equals the constant `NEWEST_MIGRATION` (`src/features/backup/core/daily-copy-rules.ts:12`), and it cannot change between two units.
+- What stays: the refusal of a zip whose migration differs (`src/features/backup/core/restore-check.ts:52`). It compares with `NEWEST_MIGRATION` instead. Reading the manifest again in a new job also stays, because the units need it. `manifestFile` (`export-format.ts:174-182`, `:200`) writes the constant too.
+- `verifiedRelease` catches `other-release` and `other-build` in the phases after `check`. That refusal can only come from a run that another build checked, so the catch (`restore-check-unit.ts:113-119`) goes too. With one build, the phase `check` has already refused such a zip.
+- What would fail in the overlap: an older Worker that still runs could go on writing rows of an old zip into a migrated database.
+- Needs a step first: finish or cancel every Restore and stop the Instance before an update.
+
+### Y55-2 `migration` may be null in the Export manifest
+- Kind: removal
+- What / which older thing it serves: a manifest without a migration name. No build that runs can write one.
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`string | null`), `:200` (`migration?.name ?? null`); `src/features/backup/core/restore-check.ts:24`, `:39` (`running: string | null`), `:52` (`migration === null ||`); `string | null` in `restore-job.ts:34`, `:54`, `:58` and `restore-check-unit.ts:22`, `:28`, `:49`, `:74`, `:98`.
+- Proof: `max(name)` is null only for an empty ledger. Both targets fill the ledger before the first request or job, so no Export starts with an empty one. With Y55-1 the value is a constant string. A hostile zip with `null` is still refused, by the schema (`format`).
+- Needs a step first: none
+
+### Y55-3 `DATABASE_IS_OF_THIS_BUILD` in the Daily copy
+- Kind: removal
+- What / which older thing it serves: an older build that still runs on a database which a newer build already migrated.
+- Places: in the share only its source `src/features/backup/core/export-format.ts:161` `NEWEST_APPLIED`; users `src/features/backup/core/daily-copy-rules.ts:14`, `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`; test `test/daily-copy-races.test.ts:205-212` ("by a build that is older than the database"); doc `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build").
+- Proof: same fact as Y55-1: with one build the condition is always true. The other half of the guard in `copy-upload.ts:48` (run `ready`, copy `open`) covers the races of one build and stays.
+- What would fail in the overlap: the older build could start a copy, or count one as good, that the new build cannot restore.
+- Needs a step first: stop the Instance before an update, or ignore a copy made in those minutes.
+
+### Y55-4 The layout hash of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. It makes a later build start a new copy at once, and makes it give up a copy that an earlier build began.
+- Places: `src/features/backup/core/export-format.ts:137-141` `buildLayout`; `src/features/backup/core/daily-copy-rules.ts:16-18` `currentLayout`, `:35`; `src/features/backup/core/daily-copy.ts:75`, `:80`; `src/core/schema/export-tables.ts:44`; tests `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:185-203`; doc `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: within one build the hash is a constant, so the comparison separates only builds. Commit 51d299ff gives that reason ("at once when the newest migration or the exported columns differ"). One current behaviour uses the column: the start of a Restore sets it to `''` (`src/core/export-runs/export-state.ts:115`), so that copies of the library before the Restore no longer count (`daily-copy-status.ts:44`, `daily-copy.ts:75`). That needs a yes/no mark, not a hash.
+- What he loses: after an update that changes the schema, the first copy that the new build can restore comes up to a day later.
+- Needs a step first: none for the code; the column changes in the new baseline.
+
+### Y55-5 The migration is read before the rest of the manifest
+- Kind: removal
+- What / which older thing it serves: `ReleaseSchema` reads only `migration` from the manifest first, so that a zip in an older Export format is named `other-release` instead of `format`.
+- Places: found through `src/features/backup/core/export-format.ts:34` `ManifestSchema`; `src/features/backup/core/restore-check.ts:24`, `:50`; test variant "a manifest of the release before this one" with `format: 3`, `test/restore-check-variants.ts:120-131`.
+- Proof: today's build always writes `format: 4` and the full shape, so the first read changes nothing for its own zips. It changes only the message for a zip of another shape. Afterwards one parse with `ManifestSchema` refuses that zip with `format`, and the comparison of the migration stays behind it for a zip of the same shape.
+- What he loses: the hint "Restore it with the release that made it" for a zip of another format.
+- Needs a step first: none
+
+### Y55-6 Column order is ignored when the manifest is compared with the build
+- Kind: removal
+- What / which older thing it serves: `sameNames` compares the column lists as sets. That accepts only a zip of another build that had the same columns in another order.
+- Places: `src/features/backup/core/export-format.ts:143-147` `sameNames`, used at `:155`.
+- Proof: the writer (`:193`) and the check (`:153`) take both lists from the same `layoutOf(table)`, so one build always has the same order. `buildLayout` (`:137`) already treats another order as another layout. A plain comparison in order keeps the refusal `other-build`.
+- Needs a step first: none (an Export whose build had another order would be refused; take a fresh one).
+
+### Y55-7 Waking the Bot for a newer release
+- Kind: removal, my choice
+- What / which older thing it serves: each tick checks whether the Bot reported an older release than this build expects. If so, it sends a Digest task for a sample text, only to make the Bot run and update itself.
+- Places: `src/features/ai/core/bot-release-wake.ts:1-74` (whole file); `src/core/compose/tick.ts:3`, `:45`; `src/features/ai/core/bot-release-ready.ts` (only caller is this file); `src/features/ai/core/bot-task-start.ts:44-47` `wakeOwner`; `src/features/ai/core/ai-task-writes.ts:14`; `src/core/ai-tasks/ai-task-lifecycle.ts:148` (`release-wake` exception); `src/core/schema/ai-task-tables.ts:7`, `:38` (purpose `release-wake`, column `release`); `test/bot-release-wake.test.ts`; `test/ai-task-lifecycle.test.ts:287`.
+- Proof: the condition is `REPORTED_RELEASE < RELEASE` (`:59`). With today's build of every part both numbers are equal, so it never sends. It serves every future bot release, not one old version. `roadmap.md` item 3 keeps the wake but replaces the sample task with a ping.
+- What he loses: a Bot with automatic install that gets no other work updates only when he or a routine runs it. Settings still shows that an update waits (`bot-install.ts` `stateOf`).
+- Needs a step first: update the Grok Bot to the expected release.
+
+### Y55-8 Theme names `--container-pop` and `--container-help`
+- Kind: removal
+- What / which older thing it serves: they made the classes `max-w-pop` and `max-w-help`, which the Tooltip used before commit 819a82df (28 December 2026).
+- Places: `design/system/theme.css:69`, `:71`.
+- Proof: no file in `web`, `extension` or `design` uses a class `…-pop` or `…-help` made from them, nor `var(--container-pop)` or `var(--container-help)`. `web/src/kit/Tooltip.tsx:9-10` now reads `var(--pop-w)` and `var(--help-w)` directly. Those two variables in `tokens.css` stay.
+- Needs a step first: none
+
+### Y55-9 Theme names that no class has used
+- Kind: unsure
+- What / which older thing it serves: no older version. They came with Tailwind in commit 5218ebc4, and no screen uses a class made from them.
+- Places: `design/system/theme.css`: `--color-acc` `:9`, `--color-ok` `:12`, `--color-highlight` `:15`, `--color-topic` `:16`, `--font-brand` `:18`, `--font-read` `:21`, `--font-quote` `:23`, `--font-day` `:24`, `--font-points` `:25`, `--text-title` `:33`, `--text-display` `:36`, `--text-brand` `:37`, `--text-page` `:38`, `--text-day` `:40`, `--text-quote` `:41`, `--text-points` `:42`, `--leading-display` `:44`, `--leading-title` `:46`, `--leading-read` `:50`, `--leading-code` `:51`, `--tracking-brand` `:52`, `--tracking-display` `:53`, `--tracking-title` `:55`, `--tracking-day` `:56`, `--tracking-quote` `:57`, `--radius-card` `:76`, `--shadow-card` `:79`, `--shadow-pic` `:80`.
+- Proof: a search for each utility in `web`, `extension`, `design/system` and `index.html` finds nothing, and a history search of the `.tsx` files for the most likely utility of each name finds no earlier use. The block is `@theme inline reference`, so an unused name gives no CSS. Unsure because `docs/architecture/web-app.md:17` calls this file the list of names that work, and the roadmap's open question about layouts in Tailwind alone would use them.
+- Needs a step first: the owner's answer to that roadmap question.
+
+## Looked old but stays
+
+- `src/features/backup/core/export-format.ts:15`, `:36` `EXPORT_FORMAT = 4`: only lets Restore refuse a mismatch. Do not set it back to 1 with the new baseline: if that baseline is again named `0000_library.sql`, an Export from the days of the first baseline can carry the same migration name, and then only the format number and the column lists refuse it.
+- `src/features/backup/core/export-format.ts:29-30`, `:149-159` `columns`, `optional` and `tableOfOtherBuild`: refuse a zip that does not fit, they do not read an old one.
+- `src/features/backup/core/export-format.ts:30`, `:132` `optional`: fields for open work (`OPEN_WORK_FIELDS`) that a record holds only while the Item has such work; not an older form.
+- `src/features/backup/core/export-format.ts:114` `pass > EXPORT_CHANGE_PASSES`: guards against a hostile zip.
+- `src/features/x/core/x-check-locate.ts:49` `fetchedAt is null`: an Item that was saved but never read.
+- `src/features/x/core/x-check-locate.ts:115-116`, `:130-131` the join on `items` only for `source = 'x'`: looks like a second check, because X posts come from X threads. It came with a current rule (190f4993) and points to no older build, so it is at most a simplification.
+- `src/features/x/core/x-check-locate.ts:100-109` `repliesOrMarked`: a Highlight can hold a reply that a later read no longer stores.
+- `src/features/x/core/x-author-sources.ts:25-27` the filter for an empty author: the Grok Bot sends no name or picture, by contract (`x-wire.ts:101`).
+- `src/core/contract/import-list.ts:9`, `:15`, `:19` `permalink`, `url`, relative links and the bookmarks file: files that Reddit, browsers and other tools export today.
+- `src/core/contract/import-list.ts:34` `{ url }` around each link: the same batch entry also takes a `digest` (`batch-wire.ts:9-12`).
+- `src/core/contract/pasted-text-contract.ts:32` `revision`: guards against a second tab of the same build.
+- `web/src/access/LogResetForm.tsx:14`, `:27` `restarted`: moves the focus after the owner starts the reset again.
+- `web/src/access/LogResetForm.tsx:38` `notice={null}`: the other reset form passes a real notice.
+- `test/item-file-places.test.ts:76-82` several Restores in one database: the owner can restore more than once with today's build.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/test/item-file-places.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-arrival-focus.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-format.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/pasted-text-contract.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/access-flow.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/theme.css`: read
+- `~/.cache/threadsift-compat/src/web/src/access/LogResetForm.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/catalog-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/import-list.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-locate.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-author-sources.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-wake.ts`: read

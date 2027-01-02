@@ -1,0 +1,113 @@
+# P13: src/targets
+
+All places are in `/home/user/ts-src`. The files of this share hold no reading of old settings, old keys or old data; commit d912940c already removed that part (the reseal step in `src/targets/shared/ports.ts`).
+
+### P13-1 Setting `THREADSIFT_BOT_RELEASE_ORIGIN` and the wake of an older Bot
+- Kind: removal, my choice
+- What / which older thing it serves: The address from which the server reads whether a new Bot release is published. Its one reader is the minute check that sends a sample Digest task to a Bot whose installed version is older than the one this build expects.
+- Places: in this share `src/targets/shared/settings.ts:14` (`SETTING_NAMES`), `:31` and `:54` (`botReleaseOrigin`), `src/targets/shared/public-origin.ts:39-52` (`BOT_RELEASE_ORIGIN_INVALID`, `botReleaseOriginOf`, with its imports of `isRefusedHost` and `BOT_RELEASE_ORIGIN`), `src/targets/shared/ports.ts:5,16,28`. Chain: `src/core/contract/instance-config.ts:15`, `src/features/ai/core/bot-release-ready.ts` (whole file), `src/features/ai/core/bot-release-wake.ts` (whole file), the call `src/core/compose/tick.ts:45`, the task purpose `release-wake` and column `ai_tasks.release`, `test/bot-release-wake.test.ts`, `test/instance.ts:49,153`.
+- Proof: `bot-release-wake.ts:59` acts only when `REPORTED_RELEASE < RELEASE`, so it can act only for a Bot installed from an earlier release. A Bot installed today reports the expected release and never meets the condition. `botReleaseOrigin` has no other reader (`git grep botReleaseOrigin -- src`). The setting itself has no current text in the docs (its description went in 4f97f244), and only `test/instance.ts:153` sets it.
+- What he loses: the installed Bot is no longer told by the server that a release exists; he updates it by hand or through the Bot's own update command. If he wants to keep an automatic update, roadmap item 3 plans a ping in place of the sample Digest; the published-release check and this origin then may stay. Even then the setting could be a constant, if the tests get another way to stay off the network.
+- Needs a step first: update the installed Grok Bot to the current release, and make sure that it can still be updated without this wake.
+
+### P13-2 Column `applied_at` of the migration ledger, and the automatic rollback that reads it
+- Kind: removal, my choice
+- What / which older thing it serves: The time of each migration. Only the live deploy reads it, to decide whether the Worker build before this one may be put back.
+- Places: `src/targets/node/database.ts:53`, `src/targets/worker/migrate.ts:25`; the one reader is `tools/live-deploy.sh:74`, in its rollback part (`previous`, `version`, and everything after the failed session check). The same script runs `cf d1 migrations apply` at `:54`, only for that rollback. `test/live-deploy.test.ts`; `docs/architecture/decisions-and-evidence.md:104`; "The live demo" in `docs/architecture/ci-releases-and-rollback.md:193`.
+- Proof: The app reads only `name` (`database.ts:58`, `migrate.ts:37`, `export-format.ts:161`), and nothing in a container reads the time at all. The Worker applies its own migrations (`migrate.ts:60`, called by `handlers.ts:32`); `decisions-and-evidence.md:104` says that the live deploy still migrates first "because its rollback must know the time of the last migration".
+- What he loses: a live deploy that fails its check stays failed until the next deploy, instead of going back to the previous Worker by itself. The column goes only together with the rollback. As long as he runs `cf d1 migrations apply` against any database, the table should keep the shape of that tool, so keep the column then. `name` with its UNIQUE rule stays: it refuses the second of two isolates that migrate at once.
+- Needs a step first: none. Existing databases keep the column, because the table is made with `IF NOT EXISTS`; it has a default, so it does no harm there.
+
+### P13-3 Second look at an aborted signal in the page reader
+- Kind: removal
+- What / which older thing it serves: No older version; a dead second check behind a first one.
+- Places: `src/targets/node/page-reader.ts:112` (`PageThreads.read`, `if (signal.aborted) throw this.interrupted()`).
+- Proof: The only caller is `ask` in the same class. It makes the same check on the same signal at `:80` and then calls `takeWorker()` and `read()` without a wait between them, so the signal cannot change. Added in 8a01648e by the sweep over waits. The check at `:80` stays: a stop can come between the hand-over of a slot and the continuation.
+- Needs a step first: none
+
+### P13-4 Guard against a second release of a slot
+- Kind: removal
+- What / which older thing it serves: No older version; a dead guard for a caller that never existed.
+- Places: `src/targets/node/slots.ts:47-52` (`held` in `Slots.grant`).
+- Proof: Both callers release exactly once: `inSlot` (`slots.ts:84`, one `then(release)`) and `PageThreads.ask` (`page-reader.ts:102-104`, one `finally`). The commit that added it, 6d71d048, says that the callers of that time already "release once, in a finally", and it showed the fault only with a script. No test of the repository releases twice. `grant` can then return `() => { this.pass(); }`.
+- Needs a step first: none
+
+### P13-5 The job loop that is stopped while it is still starting
+- Kind: removal
+- What / which older thing it serves: The check after `abandonRunning` and the third state `idle`, which exists only for that check.
+- Places: `src/targets/node/job-loop.ts:55` and the union at `:37` (`life`); test `test/node-job-loop.test.ts`, case "stays stopped when the stop comes while it is still starting".
+- Proof: `loop` is private to `startNode` (`src/targets/node/ports.ts:34`). `startNode` awaits `loop.start()` (`:63`) before it returns the `stop` function (`:69`), and `index.ts` registers the signal handlers only after that (`index.ts:28,72`). `start` is called once. So `stop` cannot come before `start` has ended; a signal earlier ends the process at once. Only the test builds a `JobLoop` by itself. A boolean `running`, as before 4f09c6d6, is enough: `wake` before the start must still do nothing.
+- Needs a step first: none
+
+### P13-6 A child process that reports an error although it has started
+- Kind: removal
+- What / which older thing it serves: No older version; a branch that no use of the child can reach.
+- Places: `src/targets/node/cli-process.ts:175` (`Execution.failedToStart`, `if (this.child.pid !== undefined) return`).
+- Proof: Node emits `error` on a child for a failed start, a failed `child.kill()`, a failed message or an abort through the `signal` option. This class signals with `process.kill(-pid)` (`:46`), opens no message channel and passes no `signal` to `spawn` (`:87-93`). So `error` comes only after a failed start, and then there is no `pid`. The listener itself stays: without it a missing program would end the Instance. From reading the code and Node's documentation, not from a run.
+- Needs a step first: none
+
+## Looked old but stays
+- Migration runners `node/database.ts:49-73` and `worker/migrate.ts`, with `migration-applied-by-another-isolate`: the brief keeps the runner, and two isolates of one build can both start on an empty database.
+- Table name `d1_migrations`: it is the ledger of `cf d1 migrations apply`, and the Export reads the newest name from it.
+- `claude-code.ts:48` `supportsSonnet56` (2.1.354): the version of a program that the owner installs himself, not of Threadsift. Today's build can meet an older one.
+- `claude-models.ts:34` `DOCUMENTED_MODELS` with source `fixed`: used when the `claude` program does not answer in time or gives no list.
+- Optional and nullable fields in `EnvelopeSchema`, `ModelSchema`, `CatalogSchema`, `EventSchema`, `PromptItemSchema`: output of outside programs that varies.
+- `codex-home.ts` (reserved names) and `codex-boundary.ts`: they refuse foreign instructions and close files to Codex today.
+- `codex-check.ts`: added in 71d21ae9 for the current guide; the owner runs it after he installs Codex.
+- `worker/handlers.ts:29` `JobBodySchema`: refuses a malformed queue message; it recognises no old form.
+- `worker/handlers.ts:26` `ScheduledController.cron`: read by nobody, but only a type for what the platform passes.
+- `web-routes.ts:38` `/index.html` to `/`: present since the first slice (d30ec59a), the same answer on both targets (`smoke/document-checks.ts:16`), not kept for a saved link.
+- `web-routes.ts:47` `/_headers`: hides the file that the web build writes for Cloudflare.
+- `environment.ts:34` `withoutEmpty` and `settings.ts` `unsetWhenEmpty`: an empty variable is input that an operator can give today.
+- `THREADSIFT_X_API_ORIGIN`: no longer described in the docs and set only by tests, but it serves no other version.
+- `node/file-store.ts:28` `ENOTDIR`, `ENAMETOOLONG`: a changed folder or a file system with shorter names can give them.
+- `slots.ts:31-36` a waiter whose signal is already aborted: a stop aborts several signals in turn, and one listener can free the slot of another.
+- `database.ts:167` refusal of the `get` method, and `:124` refusal of unkeyable columns: they refuse, they support nothing old.
+- `origin-fetch.ts` Cloudflare status 530: today's answer of Cloudflare for an address it cannot reach.
+- `network.ts` `DECODERS` and `job-loop.ts` `abandonRunning`: outside servers vary, and a crash of today's build leaves running jobs.
+
+## Files
+- read: /home/user/ts-src/src/targets/node/capacity.ts
+- read: /home/user/ts-src/src/targets/node/claude-code.ts
+- read: /home/user/ts-src/src/targets/node/claude-models.ts
+- read: /home/user/ts-src/src/targets/node/cli-capture.ts
+- read: /home/user/ts-src/src/targets/node/cli-process.ts
+- read: /home/user/ts-src/src/targets/node/codex-boundary.ts
+- read: /home/user/ts-src/src/targets/node/codex-check.ts
+- read: /home/user/ts-src/src/targets/node/codex-cli.ts
+- read: /home/user/ts-src/src/targets/node/codex-home.ts
+- read: /home/user/ts-src/src/targets/node/codex-pictures.ts
+- read: /home/user/ts-src/src/targets/node/codex-process.ts
+- read: /home/user/ts-src/src/targets/node/codex-protocol.ts
+- read: /home/user/ts-src/src/targets/node/database.ts
+- read: /home/user/ts-src/src/targets/node/environment.ts
+- read: /home/user/ts-src/src/targets/node/fetcher-modules.ts
+- read: /home/user/ts-src/src/targets/node/file-store.ts
+- read: /home/user/ts-src/src/targets/node/http-server.ts
+- read: /home/user/ts-src/src/targets/node/index.ts
+- read: /home/user/ts-src/src/targets/node/job-loop.ts
+- read: /home/user/ts-src/src/targets/node/network.ts
+- read: /home/user/ts-src/src/targets/node/operator-code.ts
+- read: /home/user/ts-src/src/targets/node/page-reader-worker.ts
+- read: /home/user/ts-src/src/targets/node/page-reader.ts
+- read: /home/user/ts-src/src/targets/node/ports.ts
+- read: /home/user/ts-src/src/targets/node/setup-code.ts
+- read: /home/user/ts-src/src/targets/node/slots.ts
+- read: /home/user/ts-src/src/targets/node/slotted-cli.ts
+- read: /home/user/ts-src/src/targets/node/unread-body.ts
+- read: /home/user/ts-src/src/targets/node/web-routes.ts
+- read: /home/user/ts-src/src/targets/shared/copy-destination.ts
+- read: /home/user/ts-src/src/targets/shared/crypto.ts
+- read: /home/user/ts-src/src/targets/shared/network-transport.ts
+- read: /home/user/ts-src/src/targets/shared/origin-fetch.ts
+- read: /home/user/ts-src/src/targets/shared/ports.ts
+- read: /home/user/ts-src/src/targets/shared/public-origin.ts
+- read: /home/user/ts-src/src/targets/shared/settings.ts
+- read: /home/user/ts-src/src/targets/worker/file-store.ts
+- read: /home/user/ts-src/src/targets/worker/handlers.ts
+- read: /home/user/ts-src/src/targets/worker/index.ts
+- read: /home/user/ts-src/src/targets/worker/migrate.ts
+- read: /home/user/ts-src/src/targets/worker/network.ts
+- read: /home/user/ts-src/src/targets/worker/own-answers.ts
+- read: /home/user/ts-src/src/targets/worker/page-reader.ts
+- read: /home/user/ts-src/src/targets/worker/ports.ts

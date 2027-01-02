@@ -1,0 +1,155 @@
+### Y16-1 Tidying sent as proposals
+- Kind: removal
+- The Instance renames tidy to proposals for the installed Grok Bot.
+- Places: src/features/ai/core/bot-task-kinds.ts:25 kindForBot, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, test/bot-kinds-apply.test.ts:38, docs/architecture/ai-tasks-and-providers.md:36.
+- Proof: f83b25e0 removed Proposals. d33f7b97 introduced the translation. Jobs and the internal work lookup already use tidy (src/core/contract/job-contract.ts:7, src/features/ai/core/bot-task-kinds.ts:32). Only the webhook and task read translate it. The current bot still requires the alias (bot/skills/threadsift/SKILL.md:61, roadmap.md:27).
+- Needs a step first: Pause dispatch, finish or reconcile outstanding proposals notifications and tasks, update the owner's bot skill to accept tidy, switch both Instance outputs together and resume. An unchanged bot refuses tidy.
+
+### Y16-2 Missing delete route treated as another build
+- Kind: removal
+- The no-route refusal replaces a normal failed delete with a version and reload warning.
+- Places: web/src/store/deletion.ts:16,115, web/src/store/delete-api.ts:51, web/src/store/deletions.ts:64,146, web/src/store/library-deletions.ts:32.
+- Proof: The guarded POST exists and returns 200 even for a missing Item (src/features/item/http/guarded-delete-route.ts:50,80). The 404 in test/guarded-delete-session.test.ts:67 belongs to the separate v1 DELETE. A proxy 404 can follow the existing refused path at delete-api.ts:57. Keep refusing to start without sign-in or Instance time, with an ordinary failure notice. A stripped header does not establish a version mismatch.
+- Needs a step first: Update the Instances and reload open tabs together after settling outstanding deletes.
+
+### Y16-3 Browser time substituted after the Instance clock is known
+- Kind: removal
+- Deletion.instanceNow falls back to local wall time for the deadline and retries.
+- Places: web/src/store/deletion.ts:72,87,155,163.
+- Proof: web/src/store/deletions.ts:64-74 refuses to construct Deletion until instanceNow is non-null. web/src/base/instance-clock.ts:4-13 only replaces the offset with another number. Navigation loses the in-memory deletion too. Preserve local elapsed-time checks and timers, and require the known offset for the deadline.
+- Needs a step first: none
+
+### Y16-4 Already consumed Worker response
+- Kind: removal
+- wireResponseOf substitutes an empty body for a response the former 530 handler had consumed.
+- Places: src/core/kernel/network.ts:56.
+- Proof: a155b0fb explicitly fixed the consumed original. The Worker passes originFetch directly to the adapter (src/targets/worker/network.ts:13). src/targets/shared/origin-fetch.ts:27-45 reads a clone and only cancels the original when throwing. Keep chunksOf's handling of genuinely null bodies.
+- Needs a step first: none
+
+### Y16-5 Reclassifying the selected page reader's address
+- Kind: removal
+- The generic reader parses its address again to support a title-only response for non-link kinds.
+- Places: src/features/fetch/core/page-source-reader.ts:36, src/features/source/core/details.ts:115,120.
+- Proof: src/features/fetch/core/fetch-read.ts:46-52 selects and calls the reader with the same job address, even after a redirect. src/features/fetch/core/source-readers.ts:7-10 dispatches Reddit, X statuses and GitHub repositories first. Those exhaust the non-link results of src/core/contract/links.ts:198-228. Keep the host prohibition at page-source-reader.ts:27 for other X and Reddit URLs and keep null content handling for Reddit oEmbed (src/features/reddit/core/oembed-details.ts:53).
+- Needs a step first: none
+
+### Y16-6 First verification request over budget
+- Kind: removal
+- sliceOf exempts the first post from the request ceiling.
+- Places: src/features/x/core/x-verify-state.ts:59,72-76.
+- Proof: The root costs 40 and any other post costs at most 2 + 20 (src/features/x/core/x-oembed.ts:14). With zero chosen, total cannot exceed 40. The earlier planned >= 40 break also yields the same decision as the total check because every next cost is positive. Keep the total limit.
+- Needs a step first: none
+
+### Y16-7 Unused list on asking progress
+- Kind: removal
+- progressOf returns pending posts that only a test inspects.
+- Places: src/features/x/core/x-verify-state.ts:14,95-97, test/x-verify.test.ts:48.
+- Proof: src/features/x/core/x-verify-job.ts:37,68 and src/features/x/core/x-verify-publish.ts:40 only branch on kind for asking. The sender builds its own queue with sliceOf (src/features/x/core/x-verify.ts:186). Keep the pending existence test and verify the actual slice's IDs in the test.
+- Needs a step first: none
+
+### Y16-8 Setup failure outside both settled reads
+- Kind: removal
+- BotSetupPage provides a separate fallback for readBotSetup rejecting.
+- Places: web/src/bot-setup/BotSetupPage.tsx:11,13-23.
+- Proof: Both loads run inside web/src/base/loaded.ts:7-16, which turns throws and rejections into failed values. Promise.all therefore resolves even when both fail. The separate FAILED argument only feeds the catch in web/src/base/use-read.ts:19-20. Keep both individual failures and the ability to render either or both. Use a read path for a settled result without changing other callers' failure handling.
+- Needs a step first: none
+
+### Y16-9 SQL fallback for an empty list of conditions
+- Kind: removal
+- attemptedTask supplies SQL false if combining the start guards gives no condition.
+- Places: src/features/ai/core/ai-kind-model.ts:60, src/features/ai/core/ai-kind.ts:28-29.
+- Proof: Drizzle and can yield undefined for no defined conditions. Here declaration.holds is required (src/features/ai/core/ai-kind-types.ts:51) and always supplies at least the language predicate (src/features/ai/core/ai-settings-revision.ts:17). Only startsWhile is optional. Build from the required predicate and conjoin the optional one when present, preserving both checks.
+- Needs a step first: none
+
+### Y16-10 Empty projection for an ignored root
+- Kind: removal
+- projectDom substitutes an empty tree when the root is skipped.
+- Places: web/src/reader/dom-projection.ts:57-63,79.
+- Proof: The production caller selects .md[data-target] around the selection (web/src/reader/highlight-draft.ts:14-17,40-47, web/src/reader/highlight-target.ts:6). PostText renders this as a div (web/src/reader/PostText.tsx:55). The ignore marker is on a descendant span (web/src/reader/XPostByline.tsx:81). Keep child filtering and the null span for a selection with no projected text.
+- Needs a step first: none
+
+### Y16-11 Invalid first stable constant
+- Kind: removal
+- beforeFirstStable silently returns false if the built-in version cannot parse.
+- Places: tools/release-versions.ts:10,85-87.
+- Proof: The only input to that parse is the literal 1.0.0, which matches lines 12-18 and 33-40. Use a definite parsed constant or versionIn. Keep validation of incoming versions and the pre-stable comparison used by tools/extension-alone.ts:20 and tools/release.ts:164.
+- Needs a step first: none
+
+### Y16-12 Impossible file response alternatives in the demo test
+- Kind: removal
+- The test also accepts 200 and 400 for a fixed nonexistent file.
+- Places: test/openapi.test.ts:91-97.
+- Proof: concrete supplies the name 1 for an article saved without images at lines 55-58. Both params pass string validation (src/features/item/http/file-routes.ts:13). No media row names this file, so servedImage returns null and the route answers 404 (src/features/item/core/image-serving.ts:21-36, src/features/item/http/file-routes.ts:43-45). Keep testing demo access and no-store.
+- Needs a step first: none
+
+### Y16-13 Former empty Export tally in the state fixture
+- Kind: removal
+- The fixture supplies the removed database default "{}" by hand.
+- Places: test/export-run-states.test.ts:48.
+- Proof: d912940c dropped that column default and inserted its exact value here. openedExport writes JSON.stringify(NO_TALLY) (src/core/export-runs/export-state.ts:53) and tallyOf rejects an empty object (src/core/contract/export-contract.ts:113-131). The fixture only exercises state transitions, so use the current initializer as at test/export-run-states.test.ts:31. Keep the transition tests.
+- Needs a step first: none
+
+### Y16-14 Unused sent array in the note fixture
+- Kind: removal
+- opened exposes the request history separately from count.
+- Places: test/highlight-note-box.test.ts:118-120,164-166.
+- Proof: All uses of opened in this file destructure specific helpers and none reads sent. Keep the internal history used by count. The writes under test always supply their method (web/src/base/calls.ts:103), and only PUT and DELETE counts are queried, so the GET substitute also serves no assertion.
+- Needs a step first: none
+
+### Y16-15 Fixed fixture values with missing-element defaults
+- Kind: removal
+- The tests substitute empty strings or zero for entries their own constructors always supply.
+- Places: test/highlight-note-box.test.ts:37, test/item-planner.test.ts:37,59.
+- Proof: test/passage-fixtures.ts:8-12 surrounds the literal separator with fixed prose, so splitting always gives both parts. test/item-planner.test.ts:8 constructs 30 sequential IDs and each use spreads or maps the array without shortening it. Use definite fixture values or assert their presence.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/ai/core/bot-task-kinds.ts:30 and src/features/ai/core/bot-task-answering.ts:70 still serve explicit bot tests (src/features/ai/http/grok-bot-routes.ts:163) even after replacing release wake tasks.
+- src/features/item/core/highlight-places.ts:38,139 protects a surviving highlight whose position was lost in an X withdrawal (src/features/x/core/x-passage-highlights.ts:152).
+- src/features/item/core/settle.ts:79 handles both a cut article and a refresh that keeps held text with a null title (src/features/item/core/fetch-content.ts:28-30).
+- web/src/look/LookPanel.tsx:63 uses both placements (web/src/frame/Masthead.tsx:34, web/src/reader/ReaderActions.tsx:83, design/system/components.css:60).
+- web/src/app/use-session-view.ts:54 handles another tab entering the library while the session check is in flight.
+- src/core/kernel/guards.ts:40 is consumed by the write checker at tools/checks/writes/source-writes.ts:72.
+- test/openapi.test.ts:66 exercises demo redaction of unsafe stored URLs even though a fresh paste strips credentials.
+- test/x-oembed-rules.test.ts:86 and test/x-oembed/long-cut-bare.json:5 cover external X media spellings and truncation.
+- test/export-run-states.test.ts:119 covers current X withdrawals (src/features/x/core/x-derived-withdraw.ts:11,25).
+
+## Files
+- ~/.cache/threadsift-compat/src/test/guard-lint.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/library/EmptyResult.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/app/use-session-view.ts — read
+- ~/.cache/threadsift-compat/src/test/x-oembed-rules.test.ts — read
+- ~/.cache/threadsift-compat/src/test/highlight-note-box.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-post-text-root.ts — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kinds.ts — read
+- ~/.cache/threadsift-compat/src/test/job-queue-calls.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/look/LookPanel.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/dom-projection.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-slice.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-state.ts — read
+- ~/.cache/threadsift-compat/src/tools/release-versions.ts — read
+- ~/.cache/threadsift-compat/src/web/src/store/deletion.ts — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-model.ts — read
+- ~/.cache/threadsift-compat/src/web/src/data/reset-retry.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-send.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/network.ts — read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterChips.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/app/message-escape.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/image-size.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/tree-nodes.ts — read
+- ~/.cache/threadsift-compat/src/test/item-planner.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/topic-color.ts — read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-bare.json — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-answering.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Wordmark.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/jump-to-comments.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-boundary.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/settle.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/http/topic-list-route.ts — read
+- ~/.cache/threadsift-compat/src/test/openapi.test.ts — read
+- ~/.cache/threadsift-compat/src/test/export-run-states.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupPage.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/store/library-early.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/guards.ts — read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/page-source-reader.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-places.ts — read

@@ -1,0 +1,150 @@
+# Y25
+
+### Y25-1 The three old bot addresses
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/...`. This serves the installed Threadsift bot script, which still calls the old addresses.
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `:19` `servedPath`, `:27` `getPath: servedPath`, `:2` import of `getPath`; `src/targets/node/index.ts:7`, `:22` (the outer Hono app needs the same rewrite only because of this). Callers: `bot/scripts/threadsift.sh:31-34`, `:37`; tests that call the old form: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`. Docs: `AGENTS.md:46`, `roadmap.md:27`.
+- Proof: AGENTS.md names it as the one exception to "nothing serves an older client". The routes themselves are registered under `API_V1`. Without the map `servedPath` is Hono's own `getPath`, so both `getPath` options go too. After that an old address answers the normal 404 of `app.all("/api/*")`.
+- Needs a step first: today's bot script in the repository uses these addresses too. Move the script to `/api/v1`, release it, and update the owner's installed bot before the map goes.
+
+### Y25-2 Test for a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: it rewrites a task row to the removed kind `topic_proposals` and expects 409. It serves tasks that a build before #1435 (30 December) sent.
+- Places: `test/bot-task-route.test.ts:128-140`
+- Proof: no code in `src` names `topic_proposals`; only migrations 0000 and 0002, the bot skill (`bot/skills/threadsift/SKILL.md:61`) and the roadmap do. Migration 0002 line 97 deletes such tasks. The 409 comes from `acceptsAnswer` in `readableTask` (`src/features/ai/core/ai-task-read.ts:30`), which runs before the kind is looked at, so any closed task gets it. The test at `:101` covers the 409 to an answer with current kinds. The 409 to a READ of a closed task is asserted only here, so move that one assertion to a closed task of a current kind.
+- Needs a step first: none
+
+### Y25-3 Test of migration 0007 (agent token scopes)
+- Kind: removal
+- What / which older thing it serves: it proves that stored scopes `digest` become `change` in an older database.
+- Places: `test/change-scope-migration.test.ts:1-41` (whole file). It is one of four users of `test/migration-fixtures.ts` (`olderLibrary`, `converted`, `reading`); the others are the `highlight-note`, `one-digest` and `tidy` migration tests, and the fixture goes with the last of them.
+- Proof: its only subject is `0007_agent_change.sql`, a conversion of older rows. A single baseline has no row to convert, and today's build writes only current scopes.
+- Needs a step first: every Instance of the owner has run migration 0007 before the chain becomes one baseline.
+
+### Y25-4 Second identity comparison in `capturesItem`
+- Kind: removal
+- What / which older thing it serves: `|| identity === parseLink(key).normalizedUrl` accepts a captured page for an Item whose stored key was spelled by an older `parseLink`.
+- Places: `src/features/item/core/captured-page.ts:43` (keep `identity === key`). Used by `src/features/backup/core/restore-rules.ts:36`, and through it by `src/features/backup/core/export-record-line.ts:38`.
+- Proof: for a key that today's `parseLink` made, `parseLink(key).normalizedUrl` is `key`, so the second comparison repeats the first. I ran today's `parseLink` twice over 91,989 addresses (X, Reddit, YouTube, GitHub, Spotify, short links, trackers, `www.`, ports, fragments): no key changed on the second pass. Different keys come only from an older rule: commit 72853412 changed the YouTube and GitHub identities and kept "older spellings" stored on purpose, and f62944a4 added this line afterwards. Without it an Export or Restore refuses the pending page of such an old row.
+- Needs a step first: stored `items.normalized_url` values that differ from `parseLink(normalized_url).normalizedUrl` must be converted, or at least no such Item may have an open captured page (`pending_pages`) when he exports.
+
+### Y25-5 Doc: `items.reading_progress` stays, and `thread_comments` still names Reddit
+- Kind: removal
+- What / which older thing it serves: the sentence explains two database leftovers that exist only because the migrations could not rebuild `items` in place: an always-null column of the removed reading progress, and a CHECK value of the removed Reddit threads.
+- Places: `docs/architecture/database-and-search.md:38`. The leftovers: `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67` (`items_read_at_end_check`); `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`.
+- Proof: the doc itself says "always null". No code writes the column, and migration 0002 line 212 empties it. `THREAD_SOURCES` is only `["x"]` (`src/core/contract/item-contract.ts:14`, since 71e9f1fc), and the sibling CHECK on `threads` already allows only `x`. The stated reason ("never rebuild `items`") does not apply to a new baseline.
+- Needs a step first: his databases must be moved to the new baseline by the one-time conversion, because D1 cannot drop a column that a table CHECK names.
+
+### Y25-6 Doc: "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: the section describes the minutes in which the previous Worker serves the migrated database.
+- Places: `docs/architecture/database-and-search.md:44-46` (heading and paragraph)
+- Proof: it is about deploy overlap only, and it says itself that no migration has to avoid the problem until v1.0.0. What fails in those minutes: writes of the old Worker to a dropped or renamed table, a new NOT NULL column or a new foreign key. The owner accepts a short downtime or stops using the Instance during the deploy. No link in the repository points to this heading.
+- Needs a step first: none
+
+### Y25-7 Doc: open each migration with the four statements of 0008
+- Kind: removal
+- What / which older thing it serves: the rule makes every migration refuse a running Restore, fail open Exports, empty `library_changes` and close Export jobs. That protects runs which an older build started.
+- Places: `docs/architecture/database-and-search.md:34`; the pattern itself: `migrations/0008_highlight_note.sql:1-7`
+- Proof: a migration runs only when a newer build opens an older database, so the only Restore or Export it can meet was started by another build. The rule also points at a file that disappears with the single baseline. It tells agents to write more of this.
+- Needs a step first: finish or cancel any open Restore and Export on each Instance before the conversion to the baseline.
+
+### Y25-8 Doc: how to convert stored rows in a migration
+- Kind: removal, my choice
+- What / which older thing it serves: general advice for future conversions of existing databases, tied to no particular old version: carry over `sqlite_sequence`, create the triggers again, avoid `DROP CONSTRAINT`, measure text with NULs.
+- Places: `docs/architecture/database-and-search.md:36`, `:37`, `:39`, `:40`; also the last sentence of `:28` (a migration over a limit fails only on D1)
+- Proof: each bullet matters only when a migration rebuilds or checks tables that already hold rows. A baseline creates empty tables. Lines `:35`, `:41` and `:42` also apply to generating the baseline and stay.
+- Loses: the known traps of D1 and SQLite for the first real migration after v1.0.0. Keeping them is reasonable, since the migration runner stays.
+- Needs a step first: none
+
+### Y25-9 Doc: existing duplicates after a changed identity rule
+- Kind: removal, my choice
+- What / which older thing it serves: "A change to a rule of `parseLink` or `catalogKey` changes the identity of stored rows. Existing duplicates stay" accepts rows that an older rule stored.
+- Places: `docs/architecture/database-and-search.md:65`, first sentence and the first half of the second. The refusal by Restore and the case folding table stay.
+- Proof: with one rule since empty storage, `normalized_url` is unique and no such duplicate can exist. The sentence tells an agent to leave old spellings in place; Y25-4 is the code that then has to live with them.
+- Loses: the warning that changing the rule needs a conversion. A replacement could say just that.
+- Needs a step first: the conversion of Y25-4, if his library holds such keys.
+
+### Y25-10 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: unsure
+- What / which older thing it serves: they let a deploy bind a database and bucket that are not named after the Worker. They came with #1221 (b51bfc0e), when names began to follow the Worker; the changelog entry and the update guide offer them to Instances whose resources have other names.
+- Places: `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-69`, `:71-77` (values `old-library`, `old-files`); `docs/guides/self-hosting.md:234`; `CHANGELOG.md:7` (history, stays)
+- Proof so far: today's build always creates `<worker>` and `<worker>-files`, so a fresh Instance never needs them. Against removal: an owner can choose to use them today, for example after giving the Worker a new name or to bind a database restored under another name. No doc names such a case, and the live deploy ignores both.
+- Needs a step first: read the names under Bindings of each of his Workers. If one differs from the Worker name, move the data or keep the variables, or the next deploy starts with an empty library.
+
+### Y25-11 Saved Grok Bot address that is "refused"
+- Kind: unsure
+- What / which older thing it serves: `connectionOf` checks the saved address again and answers `refused`. Only an address that was saved under a looser rule can fail there.
+- Places: `src/core/contract/grok-bot-contract.ts:158` (`"refused"` in `GROK_BOT_UNREADY`); `src/features/ai/core/grok-bot-ready.ts:26`, and the `refused` mapping at `:46`; through `X_BOT_STATES` also `src/core/contract/x-settings-contract.ts:12`
+- Proof so far: `GrokBotInputSchema` (`grok-bot-contract.ts:42-48`) applies the same `allowedGrokBotUrl` before every Save. No Export holds the table. The key is sealed to the address (`grok-bot-settings.ts:44`), so a changed address in the row already ends as `unreadable` in the check before it. `hopTarget` in `src/core/kernel/fetch-guard.ts:173` refuses a private host again at the send. Against removal: it is a check that refuses bad input, and the send guard does not repeat the rules on https, credentials, query and fragment.
+- Keep in any case: `refused` in `GROK_BOT_RESULTS` and `GrokBotTaskResultSchema`, which the network guard and `webhookBodyOf` produce.
+- Needs a step first: save the bot address once more on each Instance.
+
+### Y25-12 `source` on `threads` and `thread_comments`, with the index `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: commit 4a79c3ab added the column, the composite foreign key and the index to tell Reddit threads from X threads. Reddit threads are gone since 71e9f1fc, so the column has one possible value.
+- Places: `docs/architecture/database-and-search.md:64` (says the index must stay); `src/core/schema/item-tables.ts:72`; `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/core/contract/item-contract.ts:14`, `:16`; always-true filters `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; writers `src/features/item/core/thread-store.ts:45`, `:52`, `:62`, `:90`, `:108`; Export columns `src/features/backup/core/backup-tables.ts:36`, `:41`
+- Proof so far: `threads_source_check` allows only `x`, so no reader can tell rows apart by it. The index is used by no query I found, only by the two foreign keys. Against removal: the pair refuses a thread under an Item that is not from X, for example from a forged Export. A plain foreign key on `item_id` would keep the cascade but lose that refusal.
+- Needs a step first: part of the new baseline; it changes the Export records, so make a fresh Export afterwards.
+
+## Looked old but stays
+- `test/node-file-cut.test.ts` `OLD`, "stored before": a write cut by a full disk or a crash today.
+- `test/session-revocation.test.ts` "old owner key", "earlier session": current key change and sign-out.
+- `test/grok-bot.test.ts:34` `v2.`: the one sealed form today's build writes (`sealed-secret.ts:7`); any other tag is only refused.
+- `src/core/contract/grok-bot-contract.ts:142` "the saved key cannot be opened": happens when `THREADSIFT_SECRET_KEY` changes.
+- `src/core/contract/grok-bot-contract.ts:77-78` `not-found`, `bot-error`: `grok-bot-post.ts` makes both from the bot's HTTP status.
+- `src/core/compose/owed-reads.ts` releases: retries after an outage of a Provider or X reader, not a sweep of old rows.
+- `src/core/compose/owed-reads.ts:43` `isNotNull(commentsRead)`: a Digest sent by a caller stores null today (`digest-publish.ts:112`).
+- `src/core/jobs/job-close.ts:50-54`, `:69`: optional `itemId`, `when` and `answering` all have current callers.
+- `src/features/item/core/thread-selection.ts:71` `depth`, `score`: X replies carry both (`x-thread.ts:126`).
+- `src/features/item/core/thread-selection.ts:68` null `body`: a dropped reply is stored without its text.
+- `src/features/item/core/thread-selection.ts:88-95`: deletes the earlier generation of a refreshed Item.
+- `src/features/x/core/x-passage.ts:54`, `:69` null answers: refuse post places that do not fit the text, for example from a damaged Export; the Item is then cleared and fetched again.
+- `test/x-short-link-refetch.test.ts`: an Item saved through a short link today.
+- `src/features/backup/core/restore-records.ts:50`, `:158`: cursor check after a crash, and changes logged while an Export runs.
+- `src/features/backup/core/export-record-files.ts:69-71`: an empty file for a table without rows in today's Export.
+- `src/targets/node/job-loop.ts:53` `abandonRunning`: jobs that a crash or restart of the same build left running.
+- `src/targets/node/codex-cli.ts:74-79` recommendation that may be missing: depends on the installed Codex, an outside program.
+- `cloudflare.config.ts:9` `keep_bindings`: keeps the variables an owner sets in the dashboard.
+- `tools/extension-crx-sign.ts:107` manual run on main: the release workflow has that run today (`release.yml:305`).
+- `docs/architecture/database-and-search.md:22` Drizzle patch: about a dependency version, not about Threadsift.
+- `docs/architecture/database-and-search.md:54` rebuild after a changed folding: explains today's stored form; I found no code that serves an older one.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/node-file-cut.test.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/LICENSE: read
+- ~/.cache/threadsift-compat/src/test/grok-bot.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-crx-sign.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-close.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader-sections.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/json-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/grok-bot-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/session-revocation.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-context.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/bot-update-api.ts: read
+- ~/.cache/threadsift-compat/src/test/fetch-job-fixture.ts: read
+- ~/.cache/threadsift-compat/src/test/highlight-selector.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/use-highlights-page.ts: read
+- ~/.cache/threadsift-compat/src/test/agent-token.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/owed-reads.ts: read
+- ~/.cache/threadsift-compat/src/test/job-claims.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage.ts: read
+- ~/.cache/threadsift-compat/src/src/http/app.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/ports.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-route.test.ts: read
+- ~/.cache/threadsift-compat/src/cloudflare.config.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-selection.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/captured-page.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-korean.json: read
+- ~/.cache/threadsift-compat/src/test/change-scope-migration.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-files.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-cli.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/public-origin.ts: read
+- ~/.cache/threadsift-compat/src/test/x-short-link-refetch.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-records.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/change-trigger.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/job-loop.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/database-and-search.md: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-chunk.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/index.ts: read

@@ -1,0 +1,170 @@
+# S04 · Threadsift d87f10a4
+
+### S04-1 Supplied Digest with a Summary
+- Kind: removal
+- Drop the old-rules wording, URL and requirement that a Paste with a Summary succeeds.
+- Places: test/library.test.ts:134-145
+- Proof: 71e9f1fc explicitly retained acceptance for previous callers. SuppliedDigestSchema at src/core/contract/digest-schema.ts:27 has no Summary. Ordinary parsing discards unknown keys. No special rejection is needed. Retain the Tags check at lines 147-151 with current input. A Correction can file an Item without a Digest (src/features/catalog/core/correction.ts:97).
+- Needs a step first: update the bot example at bot/skills/threadsift/SKILL.md:121 and any scripts still sending Summary before tightening input.
+
+### S04-2 Supplied Digest with 12 points and a 201-character line
+- Kind: removal
+- Retire the success expectation for oversized caller input and the old maxima of 12 points and 1,200 UTF-16 units per point.
+- Places: test/library.test.ts:135-144, src/core/contract/digest-schema.ts:9-16,29,54
+- Proof: 71e9f1fc preserved the old maxima for callers. Today's limit is five points of 200 code points (src/core/contract/digest-text.ts:9-13). Use current limits for caller validation and Reader data, counting code points so valid emoji survive. Keep model-answer fitting and post-size rules at src/features/digest/core/fitted-digest.ts:38-58. Models can still overshoot.
+- Needs a step first: update callers, finish pending saves and X verifications or convert their input. Check digests and supplied_digests for oversized values and preserve their content before narrowing shared validation, including Restore (src/features/backup/core/restore-digest-cells.ts:27,36). Convert needed Exports too.
+
+### S04-3 Tidying disguised as proposals
+- Kind: removal
+- Remove the instruction explaining why the installed Grok Bot receives the former task kind.
+- Places: docs/architecture/ai-tasks-and-providers.md:36
+- Proof: src/features/ai/core/bot-task-kinds.ts:25-26 translates tidy on delivery and read (src/features/ai/core/bot-task-send.ts:62 and src/features/ai/core/ai-task-read.ts:38). The skill allowlist at bot/skills/threadsift/SKILL.md:61 still lacks tidy. See roadmap.md:27.
+- Needs a step first: pause delivery and settle in-flight work, update the installed skill to accept tidy and switch the Instances together. Otherwise the skill refuses the task.
+
+### S04-4 Removed Pins in the Tidying explanation
+- Kind: removal
+- Drop only the historical comparison to Pins.
+- Places: docs/architecture/ai-tasks-and-providers.md:34
+- Proof: The preceding sentences explain why a formerly merged name can reappear. The comparison names a retired feature and adds no current rule beyond the absence of an alias table. Keep the explanation of reappearance and subsequent Tidying.
+- Needs a step first: none
+
+### S04-5 Preload smoke intercepts the former Item address
+- Kind: removal
+- Replace the old list/detail URL matcher in loadsTextCodeBeforeAnyItem with one that holds today's list and detail requests.
+- Places: smoke/reader-flows.ts:9-26,57
+- Proof: cfde2e19 added the ordering check. fc8e5564 moved the reads to /api/v1/items and /api/v1/items/{id} (web/src/store/api.ts:41,71). The regex still matches ancillary requests such as status, related-pick and opened at lines 37,46,54, so those can wait while the Item itself arrives unblocked. Preserve the preload proof and current ancillary endpoints.
+- Needs a step first: none
+
+### S04-6 Smoke helper for removed comment jumps
+- Kind: removal
+- Remove the unused jumpToComments helper and its COMMENTS_TITLE import.
+- Places: smoke/screen-checks.ts:3,35-38
+- Proof: 344f84bf removed both smoke callers. The Reader uses its own implementation (web/src/reader/ReaderMore.tsx:9,26). Keep openReaderMenu and menuEntry for smoke/delete-flow.ts:30 and the other menu flows.
+- Needs a step first: none
+
+### S04-7 Supplied content in the library test
+- Kind: removal
+- Remove the unused content option from the local Supplied interface.
+- Places: test/library.test.ts:21-25,67
+- Proof: All local paste and jobsAfter calls use an empty object, page or digest. The former Reddit thread case disappeared in 28bc8046. X thread content still has real callers, including test/x-thread-storage.test.ts:38.
+- Needs a step first: none
+
+### S04-8 Supplied page path in the plug-in test
+- Kind: removal
+- Remove the local Supplied type, Json import, optional arguments and object spread used to bypass plug-ins with supplied pages.
+- Places: test/fetcher-plugins.test.ts:12-17,31-35
+- Proof: 28bc8046 removed the page precedence and page limit cases. All remaining calls at lines 43,59,67 pass only a URL. Keep the ordinary fetch and failed refresh assertions.
+- Needs a step first: none
+
+### S04-9 Shared plug-in host
+- Kind: removal
+- Remove shared.test from the first plug-in's matches and the need for a two-host set.
+- Places: test/fetchers/first.mts:4,7
+- Proof: 28bc8046 removed the shared-host precedence case. The suite has no other shared.test address. test/fetcher-plugins.test.ts:19,43,59 uses first.test and flaky.test. The real loader still needs ordered imports.
+- Needs a step first: none
+
+### S04-10 Removed calls recorder
+- Kind: removal
+- Remove the calls option and dynamic name argument from recordOf. Remove the empty-array fallback after parsing the required asked array.
+- Places: test/fetcher-record.ts:9-15, test/fetcher-private-host.test.ts:34
+- Proof: 28bc8046 removed the calls reader. The only invocation reads asked from test/fetchers/private-host.mts:3-5. A missing or invalid array throws before the fallback. test/batch.test.ts:9 imports its separate calls array directly. Keep the private-host check and recordingFetcher.
+- Needs a step first: none
+
+### S04-11 X fixture default post
+- Kind: removal
+- Remove POST_ID, the empty post override default, the overwritten post id and the authored default. Require an id in the post argument so inferred results still expose it.
+- Places: test/x-thread-fixtures.ts:1,32-35,44,71
+- Proof: 28bc8046 removed calls using the default post, including authored() and thread with only replies. Every current thread caller passes an id in the second argument, which overwrites line 34 at line 39. All authored calls pass a status id, including test/x-thread-storage.test.ts:38,134 and test/x-verify-stored-fixtures.ts:13.
+- Needs a step first: none
+
+### S04-12 X fixture default quote
+- Kind: removal
+- Remove QUOTE_ID and require the second argument to withQuote.
+- Places: test/x-thread-fixtures.ts:74-80
+- Proof: 28bc8046 removed the implicit quote case. Every call now supplies an id, including both refusals at test/x-thread-refusals.test.ts:54,59. Keep the text and date defaults used by test/x-short-link-refetch.test.ts:32.
+- Needs a step first: none
+
+### S04-13 Batch fixture header override
+- Kind: removal
+- Remove the local batch helper's unused custom headers argument and default.
+- Places: test/batch.test.ts:22-23
+- Proof: All calls at lines 35,38,80,106,186,203 pass just a body. The helper is private. Instance.send already supplies the identical empty default (test/instance.ts:222-230), and separate token tests can still set headers.
+- Needs a step first: none
+
+### S04-14 Batch examples still name Reddit archive fill and list content
+- Kind: removal
+- Retire fill and the array-shaped content in the negative examples. Keep testing rejection of extra keys using a current single-save-only field and scalar content.
+- Places: test/batch.test.ts:195-199
+- Proof: CHANGELOG.md:31 records removal of fill and list content. BatchLinkSchema accepts only url and digest (src/core/contract/batch-wire.ts:8-11). Its strict object check rejects all extra keys without recognizing either old form. Keep the indexed 400, atomicity and cursor assertions.
+- Needs a step first: none
+
+### S04-15 Already-aborted lookup before plug-in matching
+- Kind: removal
+- Remove only the pre-aborted null return in lookedUp.
+- Places: src/targets/node/fetcher-modules.ts:20,36-44,128-129
+- Proof: The sole production call of loaded matches goes through beforeDeadline (src/features/fetch/core/plugin-fetch.ts:51,77-96), which returns EXPIRED before starting on an aborted signal. Invocation, public-host check and lookup entry are synchronous until the lookup promise. Keep the abort listener, DNS error handling and post-await timeout check for cancellation during resolution.
+- Needs a step first: none
+
+### S04-16 Empty visitor scopes behind the demo gate
+- Kind: removal
+- Remove the successful empty-scope answer for a visitor in heldScopes. Preserve fail-closed handling if a visitor reaches a protected helper.
+- Places: src/http/token-scopes.ts:52-63
+- Proof: Only GET scopes (src/features/access/http/access-routes.ts:198, src/features/access/http/access-contract.ts:46,209-212) and POST save (src/features/paste/http/save-route.ts:37-40,81) call it. Neither grants demo reads. src/http/access.ts:149-154 returns 403 before either handler in demo mode. Normal credentials set only owner or token (src/http/access-steps.ts:52,64). Keep visitor refusals in callerOf and requireScopes and the actual demo GET principal.
+- Needs a step first: none
+
+### S04-17 Related Item with no Digest
+- Kind: unsure
+- The fixture inserts a pair pointing at a never-digested Item and expects a fetched title. Check whether a supported Restore can create that state before retiring the fallback.
+- Places: test/related-items.test.ts:23-27,36,43-53,65, src/features/item/core/digest-reads.ts:22-34
+- Proof: Picks require current Digests and recheck them (src/features/related/core/related-input.ts:50-74). Withdrawals remove links (src/features/item/core/pasted-text.ts:126-127, src/features/x/core/x-derived-withdraw.ts:9-13). Migration 0002 deletes Reddit Digests without explicitly deleting pairs (migrations/0002_one_digest.sql:155). Restore validates the pair independently of a Digest (src/features/backup/core/restore-rules.ts:61, src/core/schema/related-tables.ts:17-35). I could not establish that all supported restored libraries preserve the stronger invariant.
+- Needs a step first: verify Restore and interrupted exports, inspect existing pairs and preserve any links without current Digests. Keep shared itemTitle for ordinary undigested Items and keep ordering, gap and cascade coverage.
+
+## Looked old but stays
+
+- test/library.test.ts:147-151 and test/related-candidates.test.ts:73-79 cover independent filing and candidate eligibility. Corrections can assign Tags and Topics without a Digest.
+- test/batch.test.ts:77,161-179 covers distinct unconditional, create-only and compare-and-set writes (src/features/paste/core/import-cursor.ts:30-43).
+- test/digest-prompt.test.ts:94-103 protects a size refusal. Supplied page titles are strings without a separate length cap (src/core/contract/supplied-page.ts:18-21, src/core/kernel/article.ts:151).
+- test/related-jobs.test.ts:15-44 and docs/architecture/ai-tasks-and-providers.md:7 distinguish a Provider saved later from upgrading an Instance.
+- test/x-thread-storage.test.ts:130-147 and smoke/reader-flows.ts:38 exercise current caller-selected replies. The bot still specifies keptComments (bot/skills/threadsift/SKILL.md:114).
+- test/grok-bot.test.ts:34 checks the only accepted sealing tag (src/core/kernel/sealed-secret.ts:7,40,64). No alternate reader or conversion.
+- src/targets/node/fetcher-modules.ts:83-92 handles both current module forms (test/batch.test.ts:55 and test/fetcher-record.ts:19). A plug-in can return a rejected promise despite the synchronous matches contract.
+- .github/actions/main-head/action.yml:15-20 prevents stale publication. tools/image-digest.sh:11-16 and tools/start-check.sh:11-30 support current image publication and retries (.github/workflows/gate.yml:286-324).
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/library.test.ts
+- read ~/.cache/threadsift-compat/src/test/parsers.test.ts
+- read ~/.cache/threadsift-compat/src/test/batch.test.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/fetcher-modules.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/operator-code.ts
+- read ~/.cache/threadsift-compat/src/test/fetcher-plugins.test.ts
+- read ~/.cache/threadsift-compat/src/test/fetcher-private-host.test.ts
+- read ~/.cache/threadsift-compat/src/test/fetcher-record.ts
+- read ~/.cache/threadsift-compat/src/test/fetchers/first.mts
+- read ~/.cache/threadsift-compat/src/test/fetchers/flaky.mts
+- read ~/.cache/threadsift-compat/src/test/fetchers/words.mts
+- read ~/.cache/threadsift-compat/src/test/digest-prompt.test.ts
+- read ~/.cache/threadsift-compat/src/test/import-list.test.ts
+- read ~/.cache/threadsift-compat/src/.agents/resume
+- read ~/.cache/threadsift-compat/src/.agents/setup
+- read ~/.cache/threadsift-compat/src/.github/workflows/live-check.yml
+- read ~/.cache/threadsift-compat/src/test/related-candidates.test.ts
+- read ~/.cache/threadsift-compat/src/test/related-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/related-items.test.ts
+- read ~/.cache/threadsift-compat/src/test/related-jobs.test.ts
+- read ~/.cache/threadsift-compat/src/smoke/screen-checks.ts
+- read ~/.cache/threadsift-compat/src/.github/actions/main-head/action.yml
+- read ~/.cache/threadsift-compat/src/tools/image-digest.sh
+- read ~/.cache/threadsift-compat/src/tools/start-check.sh
+- read ~/.cache/threadsift-compat/src/smoke/reader-flows.ts
+- read ~/.cache/threadsift-compat/src/test/x-thread-client.ts
+- read ~/.cache/threadsift-compat/src/test/x-thread-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/x-thread-refusals.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-thread-storage.test.ts
+- read ~/.cache/threadsift-compat/src/test/grok-bot-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/grok-bot-network.test.ts
+- read ~/.cache/threadsift-compat/src/test/grok-bot.test.ts
+- read ~/.cache/threadsift-compat/src/test/own-host-name.ts
+- read ~/.cache/threadsift-compat/src/src/http/web-headers.ts
+- read ~/.cache/threadsift-compat/src/tools/worker-headers.ts
+- read ~/.cache/threadsift-compat/src/src/http/token-scopes.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/ai-tasks-and-providers.md

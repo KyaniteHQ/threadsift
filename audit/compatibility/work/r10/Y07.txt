@@ -1,0 +1,134 @@
+# Y07: candidates
+
+### Y07-1 The delete answer `no-route` of an Instance without the delete route
+- Kind: removal
+- What / which older thing it serves: A web page whose Instance is another build. A 404 to `POST /api/items/{id}/delete` means "this Instance does not have the route yet", and the page then shows "This page is from a different version of Threadsift."
+- Places: `web/src/store/deletion.ts:16` (`Refusal`), `web/src/store/deletion.ts:115`; chain: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletions.ts:65` and `:146`, `web/src/store/library-deletions.ts:32-34` (`showOtherVersion`)
+- Proof: Today's route answers 200, 401, 403, 409 or 412, and an Item that is gone gets 200 `gone` (`src/features/item/http/guarded-delete-route.ts:55-68`, `:78-81`). A 404 comes only from `notFound` for an unknown `/api/*` path (`src/http/app.ts:48`), so only from a build without the route. The commit that added it says so in its test double: `if (this.oldRelease) return { kind: "no-route" }` (`git show 5218ebc4:test/deleting-instance.ts`, line 54). After the removal a 404, also one from a reverse proxy, falls to `default` in `delete-api.ts` and becomes `refused`: nothing is deleted, the Item comes back and the "failed" message stays.
+- Keep: `showOtherVersion` has a second caller, `web/src/base/calls.ts:171` (an answer that does not fit the schema). It is outside this share and needs its own verdict.
+- Needs a step first: none (reload open tabs after the update)
+
+### Y07-2 The press of Delete that is refused because the Instance sent no time or no `signIn`
+- Kind: removal
+- What / which older thing it serves: An Instance that does not yet send the header `threadsift-now` or the session field `signIn`. The press is refused with `no-route`, the "different version" message.
+- Places: `web/src/store/deletions.ts:64-68`; in the share the nullable clock it goes with, `web/src/store/deletion.ts:32` (`instanceNow: () => number | null`); `web/src/base/instance-clock.ts:12-14`
+- Proof: The time is read from every answer (`web/src/base/calls.ts`, `hearInstanceTime` in `asked`) and the server sets it in `applyClock` (`src/http/response-headers.ts:30-32`). The page has to read `/api/session` and the Items before a Delete button exists, and `ahead` never goes back to null. `signIn` is a required string of the signed-in state (`src/core/contract/access-wire.ts:29`); it is null only for the demo visitor (`web/src/data/database-context.ts:58`).
+- Keep: the types need some answer for null. A plain `return false` is enough. What goes is the special refusal and its message. The later step should confirm that no visitor of the demo reaches a Delete button.
+- Needs a step first: none
+
+### Y07-3 Second fallback for a missing Instance time: `?? this.calls.now()`
+- Kind: removal
+- What / which older thing it serves: Counts the deadline of a delete from the browser's clock when the Instance sent no time. Dead since it was written.
+- Places: `web/src/store/deletion.ts:72-74` (`Deletion.instanceNow`)
+- Proof: The only `new Deletion(` is `web/src/store/deletions.ts:74`, after the press was refused for `instanceNow() === null` (`:64`). The heard time never becomes null again (`web/src/base/instance-clock.ts:4-10` only assigns a number), so the right side cannot run. Both lines came with the same commit, 5218ebc4. Do it together with Y07-2: one of the two null checks has to remain for the type.
+- Needs a step first: none
+
+### Y07-4 The "unreadable" scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: A token row whose stored scopes this build does not know, such as a scope name of another build. It gets its own form in the API (`{"kind":"unreadable"}`), a text in Settings and a test.
+- Places: `test/token-scopes.test.ts:6`, `:241-286`; `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:54`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200-201` (`scopesNone`); the sentence at `src/features/access/http/access-contract.ts:204`
+- Proof: The only writer stores `JSON.stringify` of scopes that `ScopeListSchema` accepted (`tokens.ts:94`, `access-wire.ts:85`). `agent_tokens` is in no Export and no Restore (commit 84605e5b says so, and `src/features/backup` does not name it). So only a row of another build or a hand-edited row gets here; the test has to write the row by SQL.
+- Keep: the refusal. `scopesOf(...) ?? []` at `tokens.ts:222` must stay, so such a token still gets 403 on each call. The list must not answer 500 for it either (the fault that 84605e5b fixed), so list it with no scopes.
+- Needs a step first: run `migrations/0007_agent_change.sql` on every Instance, which turns the old scope `digest` into `change`, before the baseline replaces it. Else an old token loses its rights without a word.
+
+### Y07-5 Test name for a token created without scopes
+- Kind: removal
+- What / which older thing it serves: The time when `POST /api/tokens` took a request without `scopes` and gave the default.
+- Places: `test/token-scopes.test.ts:163` (`scopes?.join(" and ") ?? "no scopes in its request"`)
+- Proof: Every row of `TOKENS` has `scopes`, and the type requires it (`:56-59`). The request schema requires it too (`src/core/contract/access-wire.ts:85`). Commit d912940c ("drop support for older builds") removed the optional field from the type and left this text. `scopes.join(" and ")` is enough.
+- Needs a step first: none
+
+### Y07-6 The empty record file for a table without rows
+- Kind: removal
+- What / which older thing it serves: The form of the first Export (706087d0, format 1), which wrote a file for every table. Today an Export still writes a file of 0 bytes, `records/<table>.1.jsonl`, for each empty table, and Restore has code that leaves it out again.
+- Places: `src/features/backup/core/restore-record-entries.ts:23` (`holdsRows`), `:28`, `:43`; writer: `src/features/backup/core/export-record-files.ts:68-71`, and `ended`/`finished` there as far as they serve only this
+- Proof: Nothing reads the empty file. `placed` returns null for it and `starts` counts it as 0 files. The manifest already names each table with `rows: 0` and its columns, and `checkedManifest` (`src/features/backup/core/restore-check.ts:66-94`) asks for the table, not for a file. Without the file `files` is `[]`, which every check accepts. Then `file.pass !== null || holdsRows(...)` and the count in `starts` can take the plain number of files.
+- Keep: `held.size > 0` in `src/features/backup/core/restore-records.ts:60`. It skips an empty file in any zip, so a zip that still holds such files restores. The tests of the Export may expect the files; not run here.
+- Needs a step first: none
+
+### Y07-7 Selectors `.prose` and `.cm-text` in the screen measure
+- Kind: removal
+- What / which older thing it serves: Class names of the design prototype for the text of a post and of a comment.
+- Places: `tools/screenshots/measure.ts:42` (`savedText = ".prose, .cm-text, blockquote"`)
+- Proof: No file under `web`, `design` or `extension` has either class. `.cm-text` existed in the prototype kit (`git show 5218ebc4:design/prototype/kits/kit.css`), and `git log -S'.prose' -- web design` finds no commit. Post and comment text is drawn as `.md` (`web/src/reader/PostText.tsx:55`). So both parts match nothing, and only `blockquote` works.
+- Note: the intent, "a link inside saved text is no small target", is current. Putting `.md` in their place would restore it, but that changes what the tool reports.
+- Needs a step first: none
+
+### Y07-8 Second check of the branch in the image build
+- Kind: removal
+- What / which older thing it serves: Nothing current. The layer cache asks again whether the run is on `main`.
+- Places: `.github/workflows/gate.yml:291`, `:292` (`&& github.ref == 'refs/heads/main'`)
+- Proof: The step `mode` of the same job ends the job with exit 1 when `PUBLISH` is true and the ref is not `main` (`:264-267`), and a push runs the workflow only on `main` (`:5-6`). So with `env.PUBLISH == 'true'` the ref is always `main` at this step. No link to an older build; it is dead, not harmful.
+- Needs a step first: none
+
+### Y07-9 The wake of a Grok Bot that reports an older release
+- Kind: removal, my choice
+- What / which older thing it serves: A Bot whose installed script is older than the one this build expects. Each tick compares the two numbers and sends the Bot a sample Digest task, whose answer is thrown away, so that it updates itself.
+- Places: `src/core/compose/tick.ts:3`, `:11`, `:42-48` (`wakeBotForRelease`, and the `Promise.allSettled` that exists for it); `src/features/ai/core/bot-release-wake.ts` (whole file); `test/bot-release-wake.test.ts`; the purpose `release-wake` and the column `release` of `ai_tasks`
+- Proof: The query holds only when the reported release is below the expected one (`bot-release-wake.ts:59`, `REPORTED_RELEASE < RELEASE`). With a Bot and an Instance of the same build it never sends anything. Roadmap item 3 plans to replace the sample task with a ping, so check that plan first.
+- What he loses: the Bot no longer hears of a new release by itself. He has to tell it to update after each bot release. `BOT_TASK_KINDS.sample` stays, because the connection test uses it (`src/features/ai/http/ai-routes.ts:131`, `grok-bot-routes.ts:163`).
+- Needs a step first: update the Bot to the expected release (`bot-v24`)
+
+## Looked old but stays
+
+- `src/features/backup/core/restore-record-entries.ts:15` `isFolderEntry`: today's Export writes no folder entry, but an owner who unpacks a zip and packs it again without compression gets them.
+- `src/features/backup/core/restore-record-entries.ts:45-52` and `RecordStream.pass`: the change passes of today's Export, for Items that change while it runs.
+- `web/src/store/deletion.ts` `signed-in-again`, `library-changed`, `too-late`, `asleep`, `unknown`: a second sign-in, a Restore, a late request, a sleeping computer and a lost answer, all possible in one build.
+- `web/src/app/ModuleBoundary.tsx`: a part of the page can fail to load because the network fails, not only after an update.
+- `web/src/reader/XPostByline.tsx:52` (`StatusIdSchema.safeParse`): refuses a stored id that is too long or malformed before a link is made from it.
+- `web/src/reader/XPostByline.tsx:77` (`isImageRouteOf`): refuses a foreign picture address.
+- `src/features/backup/core/copy-bucket.ts:80`: the early return when the bucket already holds the copy serves a retry after a crash.
+- `src/features/item/core/image-download.ts:44-76`: escaped and broken-up base64 comes from web pages of today.
+- `src/features/x/core/x-api-steps.ts:25-48`: each ending comes from an answer of the X API or from a credential removed during a read.
+- `test-worker/migrate.test.ts`: tests the migration runner, which stays. It reads the list of files, so it also fits one baseline.
+- `.github/workflows/gate.yml:49-62` (`previous`) and `:64-74` (`tested`): about the order of pushes and the reuse of checks, not about an older build.
+- `.github/workflows/gate.yml:282-287` (`published`): a rerun of the same commit finds its image.
+- `.claude/skills/layout-check/SKILL.md:51` ("build the old code too"): compares a change with the code before it during development.
+- `tools/screenshots/measure.ts:40` (`summary`, `role='button'`, `'tab'`, `'switch'`, `'radio'`): a grep finds none of them in `web/src` now, but the list names every kind of control that the tool must catch in a later change.
+- `test/x-lease-apply.ts:47` (`deadline`): no caller passes it. That is only tidiness.
+
+## Files
+
+All read in full, under `~/.cache/threadsift-compat/src/`:
+
+- `~/.cache/threadsift-compat/src/src/features/x/http/x-routes.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/produce.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-write.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/XPostByline.tsx`: read
+- `~/.cache/threadsift-compat/src/test/digest-model.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-desk.css`: read
+- `~/.cache/threadsift-compat/src/test/passkey-device.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/migrate.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/StylePictures.tsx`: read
+- `~/.cache/threadsift-compat/src/test/fetch-image-waits.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/item-focus.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Tooltip.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/measure.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/copy-bucket.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/arabic.json`: read
+- `~/.cache/threadsift-compat/src/web/src/look/setting-ids.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/image-download.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-dropped.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/BackupSection.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-lease-apply.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-state.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/page-look.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/ModuleBoundary.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/stop-deadline.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/whole-count.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/layout-check/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-steps.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-record-entries.ts`: read
+- `~/.cache/threadsift-compat/src/test/topic-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-ticket.ts`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/gate.yml`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/deadline.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/panel-dismissal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/SkipButton.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/deletion.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SwapButton.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/tick.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-scopes.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetch-replaced-files.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-masthead-fit.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/list-paging.ts`: read

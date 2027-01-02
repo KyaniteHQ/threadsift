@@ -1,0 +1,162 @@
+# S45: findings
+
+### S45-1 Test that applies migration 0001 on top of 0000
+- Kind: removal
+- What / which older thing it serves: a database made by a build from before the Daily copy (only `0000_library.sql` applied) that holds an Export and its job. With one baseline there is no such step.
+- Places: `test/daily-copy-races.test.ts:221-259` (the whole last test), with the imports only it uses: `readFileSync` `:2`, `join` `:3`, `DatabaseSync` `:4`. The migration itself: `migrations/0001_daily_copy.sql:1-5`.
+- Proof: the test reads both files by name, inserts an old row between them and checks that its new columns are null. Brought in by 51d299ff (2026-12-29, #1432: "Its new columns are empty for the Exports that exist"). Starting from empty storage no `exports` row exists before the last migration has run.
+- Must keep working: two current rules that only this test covers (search for `exports_one_live|exports_copy_check` in `test/` finds no other test): one live run of each kind (`src/core/schema/export-tables.ts:49-51`) and the CHECK `exports_copy_check` (`:22`). Keep lines 248-258 as a test on the full schema (`instanceDatabase()`). `test/export-run-states.test.ts` covers only two Exports of the owner.
+- Needs a step first: fold the migrations into one baseline (roadmap item 1); until then the test still passes and protects the owner's own databases. Check: `select name from d1_migrations order by id` on each database.
+- Confidence: high
+
+### S45-2 "This database is newer than this build" checks of the Daily copy
+- Kind: removal
+- What / which older thing it serves: deploy overlap and rollback. An old build that still runs, or runs again, beside a database that a newer build has migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`) and its import of `NEWEST_APPLIED` `:10`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48` (the last `and` of `holds`) and `:49` (`rebuild` that ends the run as `replaced`); test `test/daily-copy-races.test.ts:205-218`.
+- Proof: both targets migrate before the first request, job or tick (`src/targets/node/database.ts:50-70`, `src/targets/worker/migrate.ts`), so with one build `max(name)` always equals the newest file of the build. Only another build can make it differ; the test has to insert `9999_next.sql` by hand. In `copy-upload.ts` the `rebuild` write needs the same row with the same `updated_at` to be still live; if that holds, `state = 'ready'` and `copy_state = 'open'` hold too, so only the build clause can lead to an effective `replaced` there. Brought in by 51d299ff (2026-12-29, #1432).
+- Must keep working: the `exists (... thisRun and state = 'ready' and copy_state = 'open')` half of `holds`, because a Restore, a removed X post or a second attempt can end the run during the upload; `rebuild` can then return no writes. `NEWEST_APPLIED` (`export-format.ts:161`) stays: the manifest and Restore's refusal of another migration read it.
+- Needs a step first: from then on stop the Instance before an update. In the overlap minutes an old build could otherwise store a copy of the new database under its old format and count it as good.
+- Confidence: high for "only another build reaches it"; medium for the `rebuild` simplification, settled by `test/daily-copy-races.test.ts` after the change
+
+### S45-3 `copy_layout` as a hash of the build
+- Kind: removal, my choice
+- What / which older thing it serves: copies that an earlier build made, and a copy that an earlier build started and this one would finish.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12` (`NEWEST_MIGRATION`), `:16-18` (`currentLayout`), `:35` (second half of `copyIsCurrent`); `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy.ts:70,75,80`; `openedCopy` in `src/core/export-runs/export-state.ts:70-76`; the column `src/core/schema/export-tables.ts:44`, `migrations/0001_daily_copy.sql:3`; tests `test/daily-copy-races.test.ts:187-203` (`of the next build`), `:114`, `test/daily-copy.test.ts:36-46` (the journal test) and `:97-99` (`of the build before`) with "after an update of the database" in the title `:85`; docs `docs/architecture/export-backup-and-restore.md:26`, `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once").
+- Proof: the value is written only by `openedCopy` and is a constant for one build, so comparing it can fail only after an update. The one other write is the empty text at the start of a Restore (`export-state.ts:112-117`, called from `restore-start-clearing.ts:20`). 51d299ff (2026-12-29, #1432) gives the reason: "at once when the newest migration or the exported columns differ ... because a Restore refuses a zip of another build".
+- Must keep working: the empty text does a current job. After a Restore the older copies hold another library, so Settings must not show one as the last good copy (`daily-copy-status.ts:44`) and a new copy must start at once. So the column can shrink to a yes/no mark, but cannot just go. `inBucket` in `copyIsCurrent` stays: a changed bucket ends a running copy as `replaced` (`test/daily-copy.test.ts:118-120`), and so does taking the four settings away. So the failure `replaced` stays as well.
+- What he loses: after an update that changes the database, up to 24 hours pass before the bucket holds a zip that the new build can restore; and an update in the middle of a copy could finish a zip whose parts come from two builds.
+- Needs a step first: wait until no copy runs, then update. Check: `select count(*) from exports where copy_url is not null and state in ('running','ready')` is 0.
+- Confidence: high
+
+### S45-4 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: Workers whose D1 database and R2 bucket were made by an earlier deploy tool, under names of the owner's own choice (`wrangler.jsonc`, then `cloudflare.names.json`).
+- Places: `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-69`, `:73-74` and the words "whatever the environment names" in `:71`; `docs/guides/self-hosting.md:234` (the paragraph from "**If yours have other names**"). `CHANGELOG.md:7` is history.
+- Proof: a deploy with today's build creates `<worker>` and `<worker>-files` itself (b51bfc0e, 2026-12-25, #1221, "name every resource after its Worker"), so from empty accounts the names always match. The same commit's guide told older copies to set the two variables with the names they read under Bindings ("Move an older GitHub copy to `cf`"); d912940c (2026-12-28, #1400) deleted those steps but left the variables. The test calls its values `old-library` and `old-files`. Search for both names in the whole repository: only the places above.
+- Must keep working: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, which Workers Builds sets and which names a second Worker; the live demo's own names; `keep_bindings`.
+- Needs a step first: check that the owner's Worker uses the standard names. Read-only check: Worker, Settings, Bindings in the Cloudflare dashboard; `DB` must be named like the Worker and `FILES` like it plus `-files`. If not, Export, deploy under a new Worker name and Restore there. Otherwise the next deploy starts with an empty library (the old one stays in the account).
+- Confidence: medium. A person could also use them to point a Worker at a database of any other name; no doc offers that as a feature.
+
+### S45-5 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads that builds before 30 December 2026 saved.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744` (and `:759` for `threads`, which `0002_one_digest.sql:170` already narrowed); `migrations/meta/0008_snapshot.json:2834`; the last clause of `docs/architecture/database-and-search.md:38`. The case `threads: [{ source: ["x", "reddit", UNKNOWN] }]` in `test/restore-row-rules.test.ts:39` checks that `threads` refuses it; when both CHECKs are the same, `thread_comments` at `:40` can take the same list.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the only writer copies the source of an Item whose content was parsed as an X thread (`src/features/item/core/thread-store.ts` `commentInsert`; `threads` with the same source refuses anything but `x`). Reddit content ended with 1a54df54 (2026-12-30, #1438); the literal list came with 71e9f1fc (2026-12-30, #1441), and `migrations/0002_one_digest.sql:153` deletes the Reddit rows. The doc line says it stays only because rebuilding is awkward, which a baseline removes.
+- Must keep working: refusal of any other source in a forged Restore zip; the narrowed CHECK does that.
+- Needs a step first: the new baseline. Check: `select count(*) from thread_comments where source = 'reddit'` is 0.
+- Confidence: high
+
+### S45-6 The `source` column of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: the time when both Reddit and X had stored threads. Today the value is always `x`.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `THREAD_SOURCES` and `ThreadSource` `src/core/contract/item-contract.ts:14-16`; `src/features/item/core/thread-store.ts` (`:45,52,62,90,108`); filters that are always true: `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; `src/features/backup/core/backup-tables.ts:36,41`; the unique index `items_id_source` `src/core/schema/item-tables.ts:72`, which exists for these two foreign keys (no other `foreignColumns: [items.id, items.source]` in `src`); `test/restore-row-rules.test.ts:39-40`.
+- Proof: see S45-5 for the only possible value. Nothing reads `threads.source`; the three reads of `threadComments.source` compare it with `x`.
+- Must keep working: the pair of foreign key and CHECK is also a live rule: it stops a thread from hanging on an Item that is not from X, for example out of a forged Restore zip.
+- Needs a step first: the new baseline. It changes the Export format, so do it in that one change.
+- Confidence: medium. Settled by the owner's answer to: is that database rule worth a constant column and an extra index on `items`?
+
+### S45-7 Comment heading for a thread that is not from X
+- Kind: removal
+- What / which older thing it serves: the display of saved Reddit comments (`u/name`).
+- Places: `web/src/reader/KeptComment.tsx:95` (`source === "x" &&`), `:103` (`source !== "x" ||`), `:105-107` (the `cm-author` span) and the prop `source` `:91-92`, with its passage through `web/src/reader/Comments.tsx:28,31,44,47,51,58,67,69,100,113,117,161` and the import of `handleOf` in `KeptComment.tsx:6`; CSS `.cm-author` `web/src/reader/reader.css:534`.
+- Proof: comments exist only for X Items (S45-5), so `source` is always `x` here. The class `cm-author` appears in those two places only. The need ended with 1a54df54 (#1438) and the deletion in `migrations/0002_one_digest.sql:153`.
+- Must keep working: `XPostByline` and the "author" label. `handleOf` itself stays: the author of a Reddit Item still shows as `u/name` (`web/src/store/kept-strip.ts:14,37`), and `src/features/item-note/core/item-note.ts:131` uses it for X comments.
+- Needs a step first: none beyond S45-5's check
+- Confidence: high
+
+### S45-8 A comment without an author
+- Kind: removal
+- What / which older thing it serves: Reddit comments whose author was deleted.
+- Places: `src/core/contract/comment-node.ts` (`author: z.string().nullable()` of the kind `comment`); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/features/item-note/core/item-note.ts:131-134` (the branch for an empty handle); tests that pass null: `test/comment-view.test.ts:127`, `test/item-note-format.test.ts:167`.
+- Proof: each X reply needs an author, and `ReplyEntry.author` and `Writer.author` are `string` since 1a54df54 (#1438), which removed the null case from `src/features/source/core/thread-parse.ts`. No code sets a stored author back to null: a withdrawn reply is deleted (`src/features/item/core/thread-removal.ts:45`).
+- Must keep working: the column `thread_comments.author` and `CommentRow.author` stay nullable, because the row for replies that were not saved has none, and `keptRowsOfItems` hides the author of an unkept comment. So `nodeOf` in `src/core/contract/comment-view.ts:132-141` needs one explicit narrowing.
+- Needs a step first: none beyond S45-5's check. A row of kind `comment` without author in a forged zip would need a rule in `backup-tables.ts`, or the Reader's answer fails for that Item.
+- Confidence: medium, because the type gain may not be worth that narrowing and the extra Restore rule
+
+### S45-9 "Further replies" placed under a parent
+- Kind: removal
+- What / which older thing it serves: Reddit's "more comments" entries, which could stand below any comment.
+- Places: `src/core/contract/comment-view.ts:115` (`(row.parentId === null || shown.has(row.parentId))`); `...Place` of the kind `more` in `src/core/contract/comment-node.ts:25` (`parentId` and `depth` are always null and 0).
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16-30`) is the only creator and sets `parentId: null, depth: 0`. 1a54df54 (2026-12-30, #1438) removed its two parameters and `MoreEntry` but left the reader. The branch came with cc67dbce (2026-11-08, #109).
+- Must keep working: the kind `more` itself. `threadNodesOf` adds it when replies are missing (`thread-parse.ts:82`), and `test/x-verify-job.test.ts:77` covers it. The web tree reads `parentId` and `depth` of every node, so the wire fields are only worth dropping if that stays simple.
+- Needs a step first: none
+- Confidence: high for the branch at `:115`, low for the wire fields
+
+### S45-10 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: reading progress, a feature that is gone.
+- Places: `src/core/schema/item-tables.ts:30-33` (`readingProgressColumn`), `:54`, the CHECK at `:66` and the constants at `:19-20`; `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210-212`; `docs/architecture/database-and-search.md:38`; `test/one-digest-migration.test.ts:22`.
+- Proof: found while following S45-5 through the same doc line, which says the column "stays, always null, because a table CHECK names it". `test/restore-row-rules.test.ts:28` says "no code writes the column and no Export holds it". Search for `readingProgress|reading_progress`: no reader outside the list.
+- Must keep working: the exclusion of `opened` in `item-revision-triggers.ts:8`.
+- Needs a step first: the new baseline. Check: `select count(*) from items where reading_progress is not null` is 0.
+- Confidence: high
+
+### S45-11 Second message form of "an Export already runs"
+- Kind: removal
+- What / which older thing it serves: a dead alternative; origin unknown.
+- Places: `src/features/backup/core/export-start.ts:10`, the part `|exports\.` of `ONE_LIVE_EXPORT`.
+- Proof: SQLite writes `exports.<column>` only for a unique index on plain columns. `exports_one_live` has been on an expression from the start of the present baseline (`migrations/0000_library.sql:195`, `(1)`) and is now on `"copy_url" is null`. A second live run on a throwaway database with all migrations gives `UNIQUE constraint failed: index 'exports_one_live'`. The one other unique key of the table is the AUTOINCREMENT id, which the insert does not set. The pattern dates from 706087d0 (2026-11-15, #396).
+- Must keep working: the answer `running` to a second start. `test/daily-copy-races.test.ts:249-254` shows the message.
+- Needs a step first: none
+- Confidence: high for Node's SQLite; D1 was not tried, but its messages come from SQLite too
+
+### S45-12 Way back for an Export from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: zips of builds before 71e9f1fc (2026-12-30, #1441).
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac...`" to "deploy the new release to the same Worker."
+- Proof: found while tracing the Daily copy. The text names one older image and the conversion that its database gets at the next start. No fresh Instance has such a zip.
+- Must keep working: the rest of the paragraph: a copy needs a build with the same database, restore first and update afterwards, and set the four values only after the Restore.
+- Needs a step first: the owner updates his Instances and takes a fresh Export that restores; then no older zip matters. Check: the field `migration` in `threadsift.json` inside the zip he keeps.
+- Confidence: high
+
+### S45-13 Separate migration step and dated rollback of the live deploy
+- Kind: removal, my choice
+- What / which older thing it serves: going back to the Worker version before the deploy, and the older Worker that serves until then.
+- Places: `tools/live-deploy.sh:54` (`cf d1 migrations apply`) and the check of the newest migration's time (the block from `latest=$(cf d1 query` to "could not be dated after the latest D1 migration."); `test/d1-migrations.test.ts:11-33`; `test/live-deploy.test.ts:102-107,125-129,168-175`; the last two sentences of "Worker migrations" in `docs/architecture/decisions-and-evidence.md:104`; `docs/architecture/ci-releases-and-rollback.md:193`.
+- Proof: the Worker applies its own migrations before the first request, job or tick (`src/targets/worker/migrate.ts`), and the Deploy to Cloudflare button runs no migration. The doc says why the step is still there: "The live deploy still migrates first, because its rollback must know the time of the last migration."
+- What he loses: a failed migration stops the deploy before the new Worker is public, and a deploy that does not answer goes back by itself. Both are normal deploy safety and name no particular old build, so keeping them is reasonable.
+- Must keep working: `test/d1-migrations.test.ts` also proves that D1 accepts the migration files; `test-worker/migrate.test.ts` covers that through the Worker's own path.
+- Needs a step first: none
+- Confidence: low that he wants it gone; high that the step is not needed to migrate
+
+## Looked old but stays
+- `test/check-writes.test.ts` (all cases): synthetic source for the current gate rule `check:writes`. "an older holder" is a job whose claim ran out while it still works, a race of one build. `databaseIdentity` and `showsLibrary` in its sample are there because the check refuses to run when it does not find that table (`write-findings.ts:142-149`).
+- `test/check-writes.test.ts:496-522`: the "no longer finds" message guards against renames in the source, not against an older version.
+- `test/claim-fixtures.ts`, `test/clock-fixtures.ts`, `test/copy-bucket-fixtures.ts`: helpers for the present tick, clock and bucket behaviour.
+- `test/cli-process-ends.test.ts`: how a child process ends today (stop, too much output, missing program).
+- `test/cli-sign-in.test.ts:66-74` (Claude Code 2.1.354): the owner installs the CLI himself, so an outdated one is a present outside input. It is no version of Threadsift.
+- `test/cli-sign-in.test.ts:95-124`: different wordings of the outside service for an empty balance.
+- `test/clock-set-back.test.ts`: a machine clock that jumps back; the rows dated ahead come from the same build.
+- `test/cloudflare-config.test.ts:24-39` (`keep_bindings`, no required secret): keeps what an owner sets in the dashboard on every deploy, and the Deploy button asks for no secret.
+- `test/cloudflare-config.test.ts:41-47`: previews off, because Access does not guard them.
+- `cloudflare.config.ts:7` (`production`): the mode name that Vite gives a normal build (3e2dc7b1, #1219); not run here.
+- `test/codex-fixtures.ts`, `test/codex-outcome.test.ts`, `test/codex-surface.test.ts`, `test/codex-pictures.test.ts`: output and login texts of the Codex CLI, whose version is outside our control. The folder `older` in the picture test is another Codex run's folder that must survive.
+- `test/codex-surface.test.ts:59-79` ("the check before an update"): checks the next Codex, part of the normal way to update (`src/targets/node/codex-check.ts`).
+- `test/comment-view.test.ts:157-168`, cause `older`: today's build reaches it when a new capture brings changed comments while the stored Digest covers the earlier capture.
+- `test/comment-view.test.ts:142-155`, stub `not-saved`: a Grok Bot answer can hold a reply whose parent it left out (02cf270d, #565).
+- `test/comment-view.test.ts:19` ("the script's first step"): old wording for the live filter `isPlainCodeDrop`; the behaviour is current, only the title is dated.
+- `test/correction.test.ts`: the 409, 412 and 503 answers are races of one build; the repeated call after a lost answer is a retry.
+- `test/credential-states.test.ts`: a missing or changed sealing key is an operator error that can happen today.
+- `test/d1-migrations.test.ts`: works unchanged with one baseline, and the migration runner stays (see S45-13 for the choice).
+- `test/daily-copy-races.test.ts:43-185`: lost answers, removed X posts, a second Export and a Restore during an upload.
+- `test/daily-copy-races.test.ts:60-85` (`open` runs that stay owed for a day): a bucket can store an upload after it answered the DELETE.
+- Failure `replaced` (`src/core/contract/export-contract.ts:41`): a new Export of the owner replaces the ready one, and a changed bucket ends a copy.
+
+## Files
+- test/check-writes.test.ts: read
+- test/claim-fixtures.ts: read
+- test/cli-process-ends.test.ts: read
+- test/cli-sign-in.test.ts: read
+- test/clock-fixtures.ts: read
+- test/clock-set-back.test.ts: read
+- test/cloudflare-config.test.ts: read
+- test/codex-fixtures.ts: read
+- test/codex-outcome.test.ts: read
+- test/codex-pictures.test.ts: read
+- test/codex-surface.test.ts: read
+- test/comment-view.test.ts: read
+- test/copy-bucket-fixtures.ts: read
+- test/correction.test.ts: read
+- test/credential-states.test.ts: read
+- test/d1-migrations.test.ts: read
+- test/daily-copy-races.test.ts: read

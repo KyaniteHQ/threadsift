@@ -1,0 +1,5 @@
+// node new-database.mjs <folder of migrations> <new file>: an empty database as the container's runner makes it.
+import {DatabaseSync} from 'node:sqlite';import {readdirSync,readFileSync,existsSync} from 'node:fs';
+const [dir,out]=process.argv.slice(2);if(existsSync(out))throw new Error(`STOP: ${out} exists`);const db=new DatabaseSync(out);
+db.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)');
+for(const f of readdirSync(dir).filter(f=>f.endsWith('.sql')).sort()){db.exec(readFileSync(dir+'/'+f,'utf8'));db.prepare('insert into d1_migrations(name) values(?)').run(f)}

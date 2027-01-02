@@ -1,0 +1,207 @@
+### V19-1 Stored X verification identity fields
+- Kind: removal
+- Drop displayName and profileImageUrl on stored roots, quotes and replies, plus authorId on stored roots and replies. Preserve the in-memory X API types.
+- Places: src/core/contract/x-wire.ts:54,59,73,85,101,139 (IDENTITY, StoredQuoted, StoredReply, StoredXThreadSchema and inferred types).
+- Proof: Only Bot intake queues verification (src/features/x/core/x-intake-writes.ts:56). Its parser prohibits all eight fields at x-wire.ts:105-127. Ranking copies the input and later slices change only text (src/features/x/core/x-verify.ts:206-216). The X API creates identity at src/features/x/core/x-api-map.ts:98,178,204 but publishes directly via src/features/x/core/x-api-stored.ts:38 and x-api-publish.ts:55. Strict parsing can reject extras at src/core/x-verifications/x-verification-read.ts:36.
+- Needs a step first: Finish pending X verifications on each Instance or convert their JSON first.
+
+### V19-2 Missing quoted array in Bot task answers
+- Kind: unsure
+- The Bot parser supplies an empty chain for the pre-photo Bot shape.
+- Places: src/core/contract/x-wire.ts:125 (XBotThreadSchema only).
+- Proof: bot/CHANGELOG.md:82 identifies the older answer. Today's skill explicitly requires an empty array at bot/skills/threadsift/SKILL.md:73. But a model writes the answer by hand and d912940c deliberately kept this default on the wire. It is unclear whether current omissions should get a retryable refusal at src/features/x/core/x-intake-answer.ts:60-63.
+- Needs a step first: If requiring the array, update the installed skill and finish outstanding answers first.
+
+### V19-3 Digest task used to wake the Bot
+- Kind: removal
+- Replace the sample Digest workaround for a script that exits on ping. Keep normal release notification and verification.
+- Places: src/features/ai/core/bot-release-wake.ts:24-74 (releaseDispatch, checkRelease), src/features/ai/core/bot-task-start.ts:44 (wakeOwner), src/core/schema/ai-task-tables.ts:7,29-30,36-39 (release-wake, release and its CHECK).
+- Proof: Only an older reported release passes line 59. Commit 33db13e8 introduced the wake. bot/scripts/threadsift.sh:514 exits before checking for updates while task completion calls again auto at line 960. roadmap.md:26 specifies the replacement. The task deadline, callback, cap slot, supersession, release-specific task matching and exception at src/core/ai-tasks/ai-task-lifecycle.ts:148 serve this transport. Preserve duplicate suppression, backoff, publication checks and Restore exclusion for the ping. Work and verification still differ at src/features/ai/core/bot-task-kinds.ts:30.
+- Needs a step first: Ship and install a script that checks updates on ping, confirm its report on every Instance, stop old senders and settle or retire pending wake tasks before converting the schema. Otherwise an idle Bot can miss updates.
+
+### V19-4 Optional Item on a work task
+- Kind: removal
+- Remove the itemless OwningJob form and ownerOf's null fallback.
+- Places: src/features/ai/core/bot-task-start.ts:31-37.
+- Proof: src/features/ai/core/bot-step.ts:51,62 passes a ClaimedItemJob, which rejects null itemId at src/core/jobs/job-outcome.ts:85. The model path also supplies a ClaimedItemJob (src/features/ai/core/ai-kind-model.ts:35-60) or a null owner for verification. Keep NO_JOB and nullable task columns.
+- Needs a step first: none
+
+### V19-5 Unread copy of task inputs
+- Kind: removal
+- Drop inputs from StartedTask and the start result only.
+- Places: src/features/ai/core/bot-task-start.ts:49-51,96-100.
+- Proof: The webhook uses id, kind and context (src/features/ai/core/ai-kind-types.ts:74), waiting uses id, deadline and context (bot-step.ts:26-32), and bot-verify-task.ts:25-27 returns the id. The Bot fetches the input from the database at src/features/ai/core/ai-task-read.ts:38. Keep the insert at line 82.
+- Needs a step first: none
+
+### V19-6 Cap alone as an insertion condition
+- Kind: removal
+- Remove the fallback to cap alone.
+- Places: src/features/ai/core/bot-task-start.ts:92.
+- Proof: Drizzle and returns undefined only without defined operands. Even without a claim, start.holds is required at line 23 and underCap constructs SQL at line 64. Preserve the full guard and fail closed on an invariant violation.
+- Needs a step first: none
+
+### V19-7 Empty session for Bot token creation
+- Kind: removal
+- Drop the synthetic empty session id.
+- Places: src/features/ai/http/bot-install-routes.ts:104.
+- Proof: The owner middleware at lines 55-59 excludes tokens and requires ownerHasSession (src/http/access-steps.ts:54-68). That reads the same request cookie and requires a defined id at src/http/session-cookie.ts:32-35. Revocation during the request still requires the live check at src/features/access/core/tokens.ts:101 and the 401 at line 106.
+- Needs a step first: none
+
+### V19-8 Reparse of just-created scopes
+- Kind: removal
+- Remove only the unreadable-scopes fallback and reparse on creation.
+- Places: src/features/access/core/tokens.ts:51-66,84-97,112.
+- Proof: Creation serializes held and passes that same array to createdOf. It overwrites summaryOf's parsed scopes unconditionally. No creation response uses that read or its sentinel. Keep validation, logging and refusal for previously stored rows at lines 43-48,121,148,222.
+- Needs a step first: none
+
+### V19-9 Unwritten cancellation after failed undo
+- Kind: removal
+- Remove cancel-failed from cancelUnwritten's source states only, including the corresponding direct transition in the database.
+- Places: src/features/backup/core/restore-lifecycle.ts:16,27-30,173-193,225-229.
+- Proof: Only undoStarted enters cancelling and requires wrote = 1. Only cancelling exhausts to cancel-failed. No product write resets wrote. Thus the wrote = 0 path cannot accept this state. migrations/0000_library.sql:1209 and test/restore-lifecycle.test.ts:51,67-74 allow the impossible combination. Keep retry through cancelling and ordinary failed-before-writing cancellation.
+- Needs a step first: Finish or cancel outstanding Restores, checking especially for existing cancel-failed rows with wrote = 0.
+
+### V19-10 Release flag on a refused upload
+- Kind: removal
+- Drop the special partsReleased = true write for an upload refused before it starts and its matching trigger clause.
+- Places: src/features/backup/core/restore-lifecycle.ts:59,136-139.
+- Proof: src/features/backup/core/restore-start-clearing.ts:30-40 removes parts directly. The sweep retains uploading and running rows and checks this bit only for paused rows (restore-parts.ts:42-43). Failed rows can never resume. Only migrations/0000_library.sql:1217 and test/restore-lifecycle.test.ts:107 require this value. Keep the flag for expired pauses.
+- Needs a step first: Change the trigger with the writer in the baseline, with the old Instance stopped.
+
+### V19-11 Column-style uniqueness error for Restore
+- Kind: unsure
+- ONE_OPEN_RESTORE also accepts any uniqueness error beginning with `restores.`
+- Places: src/features/backup/core/restore-upload.ts:14,47.
+- Proof: The competing key is an index on constant 1 (src/core/schema/restore-tables.ts:64-66). The insert supplies no primary key (restore-lifecycle.ts:91-100). SQLite normally names this expression index. I could not confirm whether deployed D1 translates that error to a column form. Retain the named-index match and restore guard.
+- Needs a step first: Verify simultaneous upload creation error text on both targets before dropping the alternative.
+
+### V19-12 Deferred Restore unit
+- Kind: removal
+- Narrow Restore phase results to settled outcomes and remove the deferredUntil exclusion.
+- Places: src/features/backup/core/restore-job.ts:65-70.
+- Proof: Every arm of src/features/backup/core/restore-phase.ts:34-54 returns a step, an ending, or a snapshot of one. No Restore phase constructs a deferral. Continuations schedule more work, and exceptions go through job retries. Keep both mechanisms and deferrals for other job kinds.
+- Needs a step first: none
+
+### V19-13 Restore guard alternatives
+- Kind: removal
+- Remove both fallback expressions that would discard a condition.
+- Places: src/features/backup/core/restore-job.ts:83,100-103.
+- Proof: holding always returns SQL (src/core/jobs/job-rows.ts:72-74). Handover supplies an id equality and a state predicate. Neither and call can have zero defined operands. Keep the full conjunctions, including the optional precondition when supplied.
+- Needs a step first: none
+
+### V19-14 Missing migration result row
+- Kind: removal
+- Remove only the missing-row fallback in migrations[0]?.name ?? null.
+- Places: src/features/backup/core/restore-job.ts:52-58.
+- Proof: src/features/backup/core/export-format.ts:161-164 selects one scalar from (select 1), including when max(name) is null. A failed query throws. Retain nullable name, mismatch rejection at restore-check.ts:52 and the genuinely optional Restore row.
+- Needs a step first: none
+
+### V19-15 Previous highlight cursor for an empty group
+- Kind: removal
+- Drop the fallback to last and the initial after argument used only to seed it.
+- Places: src/features/backup/core/restore-highlights.ts:44-57,67,83-87.
+- Proof: Empty owners exit before anchored. The loop enters only at an existing offset and slices up to eight owners (src/core/contract/restore-contract.ts:81). Every group has a final id before the byte-limit break.
+- Needs a step first: none
+
+### V19-16 Empty table batch and absent page
+- Kind: removal
+- Remove the empty-batch return and missing-result substitution in firstPages.
+- Places: src/features/backup/core/export-pages.ts:217-224.
+- Proof: src/features/backup/core/export-slice.ts:74-86,146-164 only calls this for a real table before ITEM_FILES, with TABLES_AHEAD = 12. The slice includes at least that table. A successful batch has one result per query, even for an empty table (src/targets/node/database.ts:119-121). Fail on a missing result instead of treating it as an empty table.
+- Needs a step first: none
+
+### V19-17 Undefined export cell
+- Kind: removal
+- Drop the conversion of undefined to null in cellsOf.
+- Places: src/features/backup/core/export-pages.ts:30-36,116-121,173.
+- Proof: PageRowSchema first checks all own enumerable values for string, finite number or null. Iterating those same keys synchronously cannot yield undefined. Real null values already pass unchanged.
+- Needs a step first: none
+
+### V19-18 Zero totals without a count row
+- Kind: removal
+- Drop the synthetic all-zero Unfinished result.
+- Places: src/features/backup/core/export-pages.ts:252-265.
+- Proof: The outer ungrouped count query always returns one row, even with no Items. In that case the scalar supplied-digest count still executes. Query failures throw.
+- Needs a step first: none
+
+### V19-19 Missing last object on a full page
+- Kind: removal
+- Remove the inner null fallback for a full page, keeping the terminal null for a short page.
+- Places: src/core/stored-files/item-file-objects.ts:195.
+- Proof: src/core/compose/file-cleanup.ts:20,80-84 passes 100 through src/core/stored-files/file-removal.ts:57. A full page therefore has a last row with a required id, even when the abandoned subset is empty.
+- Needs a step first: none
+
+### V19-20 Overwritten photo role
+- Kind: removal
+- Drop the photo default from NO_DETAILS.
+- Places: src/features/item/core/article-images.ts:24-32,116.
+- Proof: The sole spread immediately overwrites role with the required candidate role. Both photo and author-picture are assigned explicitly at lines 224,264-265, including on failure.
+- Needs a step first: none
+
+### V19-21 Missing classification at an image index
+- Kind: removal
+- Remove the undefined-entry alternative in the edit loop.
+- Places: src/features/item/core/article-images.ts:260,280-284.
+- Proof: map classifies the very array later traversed by forEach. Every visited index gets a Classified value, and neither download workers nor saved-image lookup receive or mutate that array. Keep replacementOf's real leave and unsaved cases.
+- Needs a step first: none
+
+### V19-22 Unread image failure distinctions
+- Kind: removal
+- Collapse internal too-large, not-an-image, type-mismatch and other non-refused reasons once the checks have run.
+- Places: src/features/item/core/image-download.ts:18-41,60-84,93-113 and src/features/item/core/article-images.ts:149-158.
+- Proof: d912940c removed media.reason. The sole consumer only distinguishes refused from other remote failures when deciding whether to reuse a saved image. No inline failure reason is read. Keep every rejection, the refused distinction and the shared fetch guard's detailed results for other callers.
+- Needs a step first: none
+
+### V19-23 Missing first data-URL component
+- Kind: removal
+- Drop the empty-string destructuring default for type.
+- Places: src/features/item/core/image-download.ts:62.
+- Proof: Splitting a string on a literal semicolon always produces a first string, even when the input is empty or starts with a semicolon. Keep the comma, encoding and image checks.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/contract/x-wire.ts:44,48,134 — bot/skills/threadsift/SKILL.md:74,137 explicitly omits images. src/features/paste/http/save-route-text.ts:9 documents a current agent Paste with no quoted array.
+- src/core/schema/note-tables.ts:15 — the Highlights page orders and paginates notes on updatedAt through the UNION at src/features/item/core/highlights-page.ts:104,116-129.
+- src/core/schema/x-api-tables.ts:21-23,38-41 — settings can insert just id, and daily spend can start from either kind of reservation (src/features/x/core/x-api-token.ts:178, x-api-spend.ts:100, x-check-spend.ts:43).
+- src/core/stored-files/item-file-objects.ts:34-37,207 and src/features/backup/core/restore-files.ts:90 — ordinary new files still use logical keys after Restore. Missing mappings also raise the future job counter even after references are cleared (src/features/backup/core/restore-sequences.ts:48). Oversized digit runs can pass the Item pattern but fail the bounded storage key pattern (src/core/contract/file-keys.ts:49,70-79,241).
+- src/features/ai/core/bot-install.ts:24-54,98-112, src/core/schema/threadsift-bot-tables.ts:12-25, src/features/ai/core/expected-bot-release.ts:1-4 and src/features/ai/http/bot-install-routes.ts:35-51 — current update reporting, integrity verification and no-downgrade behavior. Routine updates cannot save the skill until a chat turn (docs/architecture/extension-and-threadsift-bot.md:36-37). The single pin identifies the current release.
+- src/features/backup/core/library-changes.ts:43-52 — item_tags relies on a unique index for row identity (src/core/schema/item-tables.ts:112).
+- src/features/backup/core/restore-job.ts:45-49 — migration matching refuses incompatible archives. No conversion is attempted.
+- src/features/backup/http/export-routes.ts:82,115 — web/src/settings/ExportForm.tsx:41-82 and export-text.ts:126-157 consume progress and Restore warnings. A same-build stale tab can delete the wrong Export without the id.
+- src/features/item/core/fetch-content.ts:20-30,86 — a link-only refresh can follow a readable capture. X verification omits the note at src/features/x/core/x-verify-publish.ts:85 while X API supplies it at x-api-publish.ts:55.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/core/contract/x-wire.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/kernel/fetcher.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/kernel/page-reader.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/schema/ai-task-tables.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/schema/guard-tables.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/schema/import-tables.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/schema/media-tables.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/schema/note-tables.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/schema/restore-tables.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/schema/threadsift-bot-tables.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/schema/x-api-tables.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/stored-files/item-file-objects.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/access/core/tokens.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-install.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-wake.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-start.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/expected-bot-release.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/ai/http/bot-install-routes.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-pages.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-records.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/library-changes.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-files.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-highlights.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-job.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-lifecycle.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-manifest.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-source.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-upload.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/export-routes.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/page-answer.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/item/core/article-images.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/item/core/fetch-content.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/item/core/image-download.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/item/core/x-reader-columns.ts` — read

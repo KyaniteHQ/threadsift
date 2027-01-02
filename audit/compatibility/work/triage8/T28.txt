@@ -1,0 +1,88 @@
+<!-- nearest known entries: T28-6, R5-T25-9, T30-10, R5-T28-5; places not in those: none; places in no known entry at all: none -->
+### H02-11 Extension thread and Fill refusal fixtures
+- Kind: removal
+- Retire the old Reddit capture and fill-on-open payloads as Extension examples.
+- Places: `test/extension-refusals.test.ts:48,56-63,76`, `extension/lib/save.ts:56,62`.
+- Proof: ae95eb8b and 19a0cb04 supplied Reddit content and fill. Today's Extension sends the URL alone. The content array fails the current wire schema (`src/core/contract/save-wire.ts:9`), and a Reddit page is refused by `src/features/paste/core/page-save.ts:56`. Keep invalid body, forbidden page and unknown field coverage (`test/reddit-link.test.ts:40`, `test/batch.test.ts:198`) and generic failure handling.
+- Needs a step first: none for fixtures
+
+<!-- nearest known entries: T28-4, T28-13, R5-T29-3, R1-T22-2; places not in those: src/core/contract/item-route-wire.ts:10-13; places in no known entry at all: src/core/contract/item-route-wire.ts:10 -->
+### Q11-11 Two Extension response projections
+- Kind: removal, my choice
+- Drop the scopes-only and URL-only schema picks if the Extension should check the complete same-build responses.
+- Places: `extension/lib/address-check.ts:11,30`, `extension/lib/save-request.ts:10,18`, `src/core/contract/access-wire.ts:115`, `src/core/contract/item-route-wire.ts:10-13`.
+- Proof: d912940c explains the removed cross-version lint rule. 9a7f5831 added the scopes pick, which selects every field. The save pick predates the rule (85d48f90). `src/features/paste/http/save-route.ts:86` sends both item and url. Full parsing loses tolerance for missing or incompatible Item data and validates fields the popup never uses.
+- Needs a step first: align Extension and Instances and check both new and duplicate saves. Keep URL parsing and failure handling.
+
+<!-- nearest known entries: T28-6, T30-10, T28-12, R5-T28-5; places not in those: none; places in no known entry at all: none -->
+### Q11-12 Reddit Fill and page submissions in the Extension test
+- Kind: removal
+- Retire the two obsolete client requests, especially the array content with `fill: true`, and their paired generic failure expectations.
+- Places: `test/extension-refusals.test.ts:11,49,56-63,77-78`, `extension/lib/refusal.ts:41`.
+- Proof: 1a54df54 removed Fill. `extension/lib/save.ts:55-66` sends just the Reddit URL and `extension/lib/save-request.ts:12` permits only url and page. Array content fails `src/core/contract/save-wire.ts:9`. A Reddit page remains invalid for any API caller via `src/core/contract/supplied-page.ts:34`. Keep that server check and generic failure coverage. The Extension case merely groups the shared enum into failed and cannot be deleted alone under the exhaustive switch.
+- Needs a step first: none for the tests. Update the owner’s Extension before relying on URL-only Reddit saves.
+
+<!-- nearest known entries: T28-1, T28-2, R5-T25-9, R5-T27-1; places not in those: extension/lib/access.ts:12-22; places in no known entry at all: extension/lib/access.ts:12 -->
+### Q11-13 Static content-script host exemptions
+- Kind: removal
+- Remove the content_scripts.matches arm of the manifest reader for required origins.
+- Places: `extension/lib/access.ts:12-22` ManifestSchema and requiredOrigins.
+- Proof: The production manifest has optional hosts only (`extension/wxt.config.ts:46-55`). Capture is an unlisted script injected into one tab (`extension/entrypoints/capture.ts:5`, `extension/lib/save.ts:33-36`). No current entrypoint declares static matches. The package check adds host_permissions only (`tools/extension-chrome-save.ts:42-52`), so leave that arm intact.
+- Needs a step first: none for the shipped manifest. Keep reconciling grants on install, startup and settings changes.
+
+<!-- nearest known entries: T28-5, R2-T10-7, R5-T31-3, T28-2; places not in those: none; places in no known entry at all: none -->
+### Q3-6 Empty token as another settings page's write
+- Kind: removal
+- Replace the synthetic empty-token write with a storage clear if testing loss of credentials, or a full pair for another successful Save.
+- Places: tools/extension-chrome-settings.ts:89 (followOtherPages).
+- Proof: extension/lib/settings.ts:137 sends null for blank input. The worker reuses a complete same-origin pair or refuses without writing (extension/lib/change.ts:17-25). Keep the typing race and rejection of empty credentials.
+- Needs a step first: none.
+
+<!-- nearest known entries: T28-5, R5-T23-104, T10-9, T28-2; places not in those: extension/lib/credentials.ts:9-21; places in no known entry at all: extension/lib/credentials.ts:9 -->
+### Q3-7 Independently optional connection keys
+- Kind: unsure
+- The reader accepts a lone instance or token, preserving one half of a connection for display or access decisions.
+- Places: extension/lib/credentials.ts:9-21, extension/lib/credentials.ts:45, extension/lib/access.ts:26.
+- Proof: Fresh storage has neither key. The only product write sets both together (extension/lib/credentials.ts:25), and c9415780 removed the independent origin write. A partial read can keep a host grant or show a token placeholder. I could not establish whether interrupted browser storage writes can leave one key on either target. Keep handling empty storage and refusing incomplete credentials for use.
+- Needs a step first: establish partial-write behavior and check each installed profile for a complete pair before changing recovery.
+
+<!-- nearest known entries: T28-4, T28-13, R1-T22-2, T28-6; places not in those: src/core/contract/item-route-wire.ts:10; places in no known entry at all: src/core/contract/item-route-wire.ts:10 -->
+### Q4-27 Extension answer projections
+- Kind: unsure
+- The former cross-build field-picking rule is gone but two schema projections remain.
+- Places: extension/lib/address-check.ts:11, extension/lib/save-request.ts:10, src/core/contract/access-wire.ts:115, src/core/contract/item-route-wire.ts:10–13.
+- Proof: 9a7f5831 introduced picking and d912940c explains why the rule went away. The scopes pick is identical to the whole schema. URL-only parsing accepts a missing or invalid Item but also avoids validating unrelated data on a successful save, a potential current benefit.
+- Needs a step first: If switching to full validation, coordinate installed Extensions and Instances.
+
+<!-- nearest known entries: R5-T28-2, T30-12, R5-T07-9, R5-T10-26; places not in those: none; places in no known entry at all: none -->
+### Y16-15 Fixed fixture values with missing-element defaults
+- Kind: removal
+- The tests substitute empty strings or zero for entries their own constructors always supply.
+- Places: test/highlight-note-box.test.ts:37, test/item-planner.test.ts:37,59.
+- Proof: test/passage-fixtures.ts:8-12 surrounds the literal separator with fixed prose, so splitting always gives both parts. test/item-planner.test.ts:8 constructs 30 sequential IDs and each use spreads or maps the array without shortening it. Use definite fixture values or assert their presence.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T28-2, R5-T07-9, R5-T11-8, R5-T23-111; places not in those: test/digest-prompt.test.ts:43; places in no known entry at all: test/digest-prompt.test.ts:43 -->
+### Y43-12 Missing lines in the Digest prompt fixture
+- Kind: removal
+- Drop the two empty-string defaults when reading the serialized prompt lines. Keep assertions that the lines parse.
+- Places: test/digest-prompt.test.ts:43,109
+- Proof: src/features/digest/core/digest-prompt.ts:58 emits the catalog, a literal newline and the record on every ready result. The test rejects too-large before splitting. Even an empty string split has element zero. If the second line ever disappears, parsing an empty string cannot recover it.
+- Needs a step first: none
+
+<!-- nearest known entries: T28-13, R1-T22-2, T28-6, R5-T29-121; places not in those: extension/lib/save-request.ts:16-22; places in no known entry at all: extension/lib/save-request.ts:16 -->
+### Y54-9 URL-only success parser in the Extension
+- Kind: removal, my choice
+- The Extension accepts success even when the Item is missing or has a different shape. Using the full shared contract gives up tolerance of unrelated Item changes.
+- Places: extension/lib/save-request.ts:10,16-22 (SavedSchema).
+- Proof: Both 200 and 201 return { item, url } at src/features/paste/http/save-route.ts:86-88. Commit d912940c explicitly retired the rule requiring picks for other builds. Commit 85d48f90 also notes the practical reason for picking only what is used. Full parsing would reject malformed successes and validate the unused Item. Keep the URL parse against the Instance origin and the failure handling.
+- Needs a step first: Update the Extension and Instance together and align any URL-only success stubs.
+
+<!-- nearest known entries: T28-12, R5-T04-119, R6-T10-103, T02-3; places not in those: src/features/x/core/x-thread.ts:201, src/features/x/core/x-thread.ts:214; places in no known entry at all: src/features/x/core/x-thread.ts:201, src/features/x/core/x-thread.ts:214 -->
+### Y55-9 Intake log codes on direct Paste
+- Kind: removal
+- Stop producing the logged field only on the direct Paste refusal path.
+- Places: src/features/x/core/x-thread.ts:201,214,222–225.
+- Proof: saveThread reads only parsed.reason (src/features/paste/core/thread-paste.ts:46–48). Keep both refusal messages and keep the codes for readXBotThreadValue, where src/features/x/core/x-intake-answer.ts:60–63 passes them to the intake log.
+- Needs a step first: none.
+

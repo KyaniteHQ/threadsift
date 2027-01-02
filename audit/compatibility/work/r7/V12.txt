@@ -1,0 +1,180 @@
+### V12-1 Reddit exclusion in X reply queries
+- Kind: removal
+- Remove only the X source predicates once the database enforces X-only comments.
+- Places: src/features/item/core/thread-removal.ts:40 `xRepliesOf`, src/features/x/core/x-check-ids.ts:12 `storedIds`
+- Proof: Commit 1a54df54 retired Reddit threads. `THREAD_SOURCES` is just X (src/core/contract/item-contract.ts:14). The header and comments use the same parent source in one write (src/features/item/core/thread-store.ts:90,108,155), and Restore checks that enum (src/features/backup/core/restore-cells.ts:46–49). The comment CHECK still permits Reddit (src/core/schema/thread-tables.ts:63).
+- Needs a step first: Convert existing libraries, including the Reddit cleanup in migrations/0002_one_digest.sql:149–161. Verify no non-X comments remain and narrow the CHECK to X before dropping the filters. Preserve the composite parent FK and the `comment` kind filter.
+
+### V12-2 Generic JSON cell validator
+- Kind: removal
+- Remove the `SQLiteTextJson` case and its private `isJson` helper.
+- Places: src/features/backup/core/restore-cells.ts:5,44–45,55–59
+- Proof: The registry passes explicit validators first (src/features/backup/core/restore-registry.ts:97). Every exported JSON-mode column has one, covering repository topics, Digest key points and the three supplied Digest lists (src/features/backup/core/backup-tables.ts:34,96,103, src/features/backup/core/restore-cell-schemas.ts:49, src/features/backup/core/restore-digest-cells.ts:27,35–37). The remaining JSON-mode column, verification judgements, is outside the registry. Invalid cells still fail the declared schemas.
+- Needs a step first: none
+
+### V12-3 Unused ZIP64 argument
+- Kind: removal
+- Drop `start` from the tail object and parameter type.
+- Places: src/features/backup/core/zip-directory.ts:37,78 `zip64Placement`
+- Proof: The locator index is relative to the buffer and the end record position comes straight from the locator at lines 39–51. Keep the local `start` for reading the tail at line 65.
+- Needs a step first: none
+
+### V12-4 Impossible empty ZIP roots
+- Kind: removal
+- Drop the empty-string substitutes for an absent first segment and absent first root.
+- Places: src/features/backup/core/zip-directory.ts:237,246 `sameRoot`
+- Proof: Line 294 handles empty directories separately. Lines 94–103 and 202 reject empty and absolute names. Removing a trailing slash leaves a first segment on every accepted name. Keep the explicit empty string for a file without a slash and the mixed-root refusal.
+- Needs a step first: none
+
+### V12-5 Missing ZIP entry limit
+- Kind: removal
+- Remove the second fallback to the directory offset.
+- Places: src/features/backup/core/zip-directory.ts:256 `limited`
+- Proof: Lines 250–253 key the map by the same entry objects in a sorted copy and supply a numeric limit even for the final entry. Keep that first fallback and the bounds check at line 258.
+- Needs a step first: none
+
+### V12-6 Missing ordinary file count
+- Kind: removal
+- Drop the optional lookup and zero default on the true arm only.
+- Places: src/features/backup/core/restore-record-entries.ts:43 `starts`
+- Proof: `holdsRows` at line 23 can only succeed for a present table. Its files array is required by src/features/backup/core/export-format.ts:25–32. Keep zero for a table without rows.
+- Needs a step first: none
+
+### V12-7 Null post in highlight projection
+- Kind: removal
+- Remove `null` from `DisplayedAfter.post` and the empty-string substitute after the undefined check.
+- Places: src/features/item/core/highlight-places.ts:13,57 `anchorOf`
+- Proof: Publication already normalizes null before `postMarkdown` (src/features/item/core/publish-sequence.ts:113). Restore supplies text or omits the field (src/features/item/core/highlight-restored.ts:20–28). Comment-only paths omit it (src/features/item/core/highlight-publish.ts:54–56 and highlight-places.ts:163). Keep undefined to skip untouched posts.
+- Needs a step first: none
+
+### V12-8 Upload without X credentials
+- Kind: removal
+- Use `OpenBatch` for `uploadedBatch` and remove its null-token return.
+- Places: src/features/x/core/x-check-end.ts:69–76
+- Proof: Both callers take `OpenBatch` (src/features/x/core/x-check-batch.ts:30–31,57 and src/features/x/core/x-check-step.ts:93–94,107). The latter checks the token before stepping at lines 144–154. Keep nullable credentials for timeout cancellation at lines 140–142.
+- Needs a step first: none
+
+### V12-9 Unbounded all-post slice with a bound
+- Kind: removal
+- Drop the second disjunct `slice === "all"` after `bound === null`.
+- Places: src/features/x/core/x-check-ids.ts:44 `inScope`
+- Proof: `EVERY_ID` at line 22 pairs all with null. `scopeAfter` only creates bounds for old and recent slices (src/features/x/core/x-check-slice.ts:14–27). The persisted equivalence is enforced by src/core/schema/x-api-tables.ts:102.
+- Needs a step first: none
+
+### V12-10 Missing aggregate count
+- Kind: removal
+- Remove the missing-row and null-count fallback.
+- Places: src/features/x/core/x-check-ids.ts:71 `storedPostCount`
+- Proof: Lines 67–69 issue an ungrouped `count(*)` without HAVING. Empty input yields one row containing zero. Query failure rejects the await.
+- Needs a step first: none
+
+### V12-11 Missing unique compliance job
+- Kind: removal
+- Drop the inner `?? null` only.
+- Places: src/features/x/core/x-check-wire.ts:138 `activeOwnJob`
+- Proof: The parsed job array contains objects (src/core/contract/x-compliance-contract.ts:31–33). Filtering produces a dense array at line 136. When exactly one job matches, index zero exists. Keep null for zero or multiple matches and the optional external data array.
+- Needs a step first: none
+
+### V12-12 Negative measured X charge
+- Kind: removal
+- Remove the lower clamp on `measured`.
+- Places: src/features/x/core/x-check-charge.ts:28 `chargedMicros`
+- Proof: Line 22 already returns the reservation if either balance is missing or the balance increased. The remaining difference is nonnegative before adding 200,000 micros (src/core/contract/x-api-contract.ts:19). Keep the upper cap.
+- Needs a step first: none
+
+### V12-13 Nonzero X reservation without a day
+- Kind: removal
+- Remove the redundant null-day branch after checking for zero, preserving the database constraint.
+- Places: src/features/x/core/x-check-charge.ts:36 `settledReservation`
+- Proof: src/core/schema/x-api-tables.ts:135 requires a day for nonzero reservations. Claims begin at zero (src/features/x/core/x-check-batch.ts:82–83) and recording writes both fields together (src/features/x/core/x-check-state.ts:155–156). A null day with positive spend is impossible for a valid row.
+- Needs a step first: none
+
+### V12-14 Verification publication without a precondition
+- Kind: removal
+- Drop the SQL `1` substitute and the undefined-precondition branch. Keep rebuilding on a changed reply set.
+- Places: src/features/x/core/x-verify-store.ts:76,86–90 `guarded`
+- Proof: The only initial call uses `settledThread` (src/features/x/core/x-verify-publish.ts:85–99). Thread content survives media processing (src/features/item/core/store-media.ts:53–91,106) and yields string or null at src/features/item/core/settle.ts:33–34. Only undefined bypasses `storedSequence` (src/features/item/core/item-publish.ts:82–108). Both the outcome and recursive rebuild have a precondition (src/features/item/core/publish-sequence.ts:100–127).
+- Needs a step first: none
+
+### V12-15 Empty statement cache at eviction
+- Kind: removal
+- Drop the `oldest !== undefined` alternative when evicting.
+- Places: src/targets/node/database.ts:149–150 `Connection.prepared`
+- Proof: The private map has string keys from SQL (lines 109,135–151). At the eviction threshold of 500 there is a first key, with no asynchronous gap between reads.
+- Needs a step first: none
+
+### V12-16 Empty page with another key
+- Kind: removal
+- Remove the null cursor default inside the more-results branch.
+- Places: src/targets/node/file-store.ts:287 `dataFileStore`
+- Proof: src/core/kernel/file-store.ts:57–59 passes a checked integer from 1 through 1000 (src/core/contract/file-keys.ts:4,290–295). If more keys exist than the limit, the dense string slice at lines 284–285 has a last key. Keep null on the final page.
+- Needs a step first: none
+
+### V12-17 Missing token after length check
+- Kind: removal
+- Remove the undefined-token arm inside `marked`.
+- Places: src/features/x/core/x-oembed.ts:148
+- Proof: `tokensOf` spreads regex matches into a dense array at line 121. Line 140 requires at least one token per anchor in both matching modes. Keep the agreement check and the independent missing-token handling in `resolutionsNeeded`.
+- Needs a step first: none
+
+### V12-18 Missing Markdown node for X quotes
+- Kind: removal
+- Require the node on both quote components and drop the node-absent paths in `QuoteParagraph`.
+- Places: web/src/reader/XQuote.tsx:10–12,32–34
+- Proof: The only registrations are Markdown parts (web/src/reader/PostTextComponents.tsx:159–163). The renderer replacing react-markdown in 029a4b54 requires and passes `node` (web/src/reader/MarkdownTree.tsx:13–14,89–94). Keep ordinary paragraphs for missing quote metadata or an unexpected first child. `Link` separately has a direct caller without a node.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/core/schema/change-trigger.ts:1–8 describes SQLite row aliases and generated trigger metadata checked against the live schema in test/library-change-triggers.test.ts:65–77.
+- src/features/ai/core/grok-bot-ready.ts:26 refuses unsafe stored addresses. src/features/ai/core/callback-credential.ts:39–50 rejects invalid or superseded task credentials.
+- src/features/backup/core/export-zip.ts:16–17 separates retry writes. Line 65 refuses incomplete stored metadata.
+- src/features/backup/core/zip-directory.ts:77 handles large current exports as well as ordinary ZIP files (src/features/backup/core/zip.ts:164–197).
+- src/features/item/core/highlight-places.ts:36–47,139–140 prevents reattachment after a current X withdrawal loses the exact place (src/features/x/core/x-passage-highlights.ts:152).
+- src/features/item/core/thread-removal.ts:41 excludes current missing-reply markers (src/features/x/core/x-thread.ts:142–152 and src/features/source/core/thread-rows.ts:16–29).
+- src/features/x/core/x-oembed.ts:286–290 allows omitted recipients on eligible replies only (src/features/x/core/x-verify-state.ts:53). The strict pass protects author continuations.
+- src/targets/node/database.ts:49–73 remains the migration runner for a fresh baseline.
+- web/src/access/ResetScreen.tsx:70 can receive an untimed key if a configured code succeeds through the shared reset endpoint, including after a configuration change (src/features/access/core/owner-keys.ts:120–128,152–156).
+- web/src/data/session-state.ts:43–56 protects against overlapping library observations during Restore. Line 111 prevents late logout from undoing a fresh sign-in (web/src/app/use-session-view.ts:149–163).
+- web/src/reader/StoredPicture.tsx:83–90 allows a file route absent from the size map because src/features/item/core/media-reads.ts:26–32 filters out missing dimensions. Its direct link at line 68 explains web/src/reader/ReaderLink.tsx:51.
+- web/src/settings/restore-upload.ts:41–76 handles a competing upload or lost creation response. The current HTTP contract supplies part size for splitting uploads (src/features/backup/http/restore-routes.ts:63,99).
+
+## Files
+
+- read `~/.cache/threadsift-compat/src/src/core/schema/change-trigger.ts`
+- read `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-answering.ts`
+- read `~/.cache/threadsift-compat/src/src/features/ai/core/callback-credential.ts`
+- read `~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ready.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-zip.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cells.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-record-entries.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/zip-directory.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/highlight-places.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/repositories.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/thread-removal.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-check-charge.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-check-chunk.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-check-end.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-check-ids.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-check-lookup.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-check-wire.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-oembed.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-paragraph.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-quote-link.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-store.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/codex-home.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/database.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/file-store.ts`
+- read `~/.cache/threadsift-compat/src/web/src/access/ResetScreen.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/data/session-state.ts`
+- read `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsMain.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/kit/ActivateKey.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/kit/SequencedAnnouncement.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/kit/TokenReveal.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/kit/panel-dismissal.ts`
+- read `~/.cache/threadsift-compat/src/web/src/library/ListBody.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/reader/Mark.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/reader/ReaderLink.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/reader/StoredPicture.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/reader/XQuote.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/settings/restore-upload.ts`

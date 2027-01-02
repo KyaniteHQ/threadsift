@@ -1,0 +1,124 @@
+A: 2, B: 4, C: 7, wrong: 0, changes kept: 2, changes dropped: 0
+## Kept
+
+### R5-T13-1 Resuming an X check that already has a final verdict
+- Class: B
+- Verdict: delete after a step
+- Merged from: H08-7, S08-4, S15-5
+- What it is, and which older thing it serves: Two paths publish or refuse from a saved final verdict. No current producer saves one.
+- Places:
+  - `src/features/x/core/x-verify-job.ts:65-70` (attemptVerification): after validating the row, call slice. Keep ended at 37-40.
+  - `src/features/x/core/x-verify-publish.ts:37-42` (rebuilt): return the reopened continuation for a valid row. Keep the missing-row exit, rejection of corrupt data, publication guards and ended at 102.
+  - `src/features/x/core/x-verify-state.ts:91-97` (progressOf): Reject a rejected root or no remaining slice as inconsistent before asking X. Do not treat either as permission to publish. Keep progressOf for live results. The smallest change keeps both existing progress checks and routes non-asking stored rows through the existing withdrawn path instead of ended. Keep the imports and pass the stored revision to withdrawn. `src/core/x-verifications/x-verification-read.ts:35-47` checks shape only. Simply skipping validation could let an empty slice publish a corrupt row.
+  - `test/x-verify-stored-fixtures.ts:5,18-24,26-53` (allJudged, storedForVerification): replace the completed seed helper with a pending seed and controlled last slice. For fixtures that need author metadata, return their prepared thread from that slice. Preserve waiting mode.
+  - `test/x-verify-job.test.ts:22,61-64,85-87,111-113,134,147-150,221`: complete the first four through the controlled slice, including dropped reply and rejected roots. Seed only partial progress for cancellation and the stale write. Skip the stale-write edit if R4-T24-1 deletes that test. Keep the retry cases.
+  - `test/bot-kinds-stale.test.ts:26,72`: switch the capture to the same finishing helper.
+  - `test/x-picture-fixtures.ts:10,40-43` (namedItem): use the helper with the named thread and optional Digest.
+  - `test/x-verifications.test.ts:68-77`: use a partial verdict and match it in the readback if enforcing the invariant at the storage reader. This storage-only test does not run the handler.
+- Proof: Both branches date to 793c7533 (#335, 2026-11-14). Intake goes through `src/features/x/core/x-intake-answer.ts:66-85`, `src/features/x/core/x-replies-ranked.ts:191-209` and `src/features/x/core/x-thread.ts:25-33,43-55,138-139`. Duplicate IDs including the root are refused. startingJudged at `src/features/x/core/x-verify-state.ts:85-89` rejects only replies, leaving the root open. `src/features/x/core/x-intake-writes.ts:56` queues through `src/features/x/core/x-verify-store.ts:38-56`. The only advance at `src/features/x/core/x-verify-job.ts:29-47` writes the same thread and judgments just evaluated as asking. The full-tree search for verificationStarted and verificationAdvanced found no other product writer.
+- What you tried to save it: A cut quote chain and corrected reply text are evaluated before saving. Thread and judgments change together at `src/core/x-verifications/x-verification-rows.ts:31-42`. A crash leaves prior partial progress. A competing write can remove or restart work, never persist the terminal slice. Work in flight is excluded from backup (`test/backup-tables.test.ts:60`). A failed publication guard still needs the reread and reopening.
+- Must keep working, and how to check it: Run the named job and stale tests, X picture tests, x-verifications and x-verify. Exercise missing, malformed and inconsistent rows, a guard retry, the last real slice and exhausted attempts. Keep refusal without publishing unverified content.
+- Step first: Pause intake, let queued verifications finish on the current build, check `SELECT count(*) FROM x_verifications` is zero on every Instance, then stop the old workers and switch. Reconcile stuck checks on the old build before switching.
+- Goes before or with: Coordinate with T24-1, R4-T24-1 and R4-T13-2. Keep the same assertion if the storage reader changes to throwing.
+- Rough lines that go: Two stored-result calls to ended and the completed seed setup. Keep the refusal checks.
+
+### R5-T13-3 Public type left by Reddit thread publication
+- Class: A (Reddit thread publication through Paste)
+- Verdict: delete now
+- Merged from: Q14-83
+- What it is, and which older thing it serves: The export let the Paste code extract the published result of a Reddit thread.
+- Places:
+  - `src/features/item/core/supplied-publish.ts:89` (SuppliedThread): drop only export.
+- Proof: c991d561 (#1239, 2026-12-25) introduced it. 1a54df54 (#1438, 2026-12-30) removed the import and Extract when Reddit became title-only. All remaining references are local at 89, 98 and 110.
+- What you tried to save it: No test, re-export or tool names it. threadSupplied can still return this local type.
+- Must keep working, and how to check it: Run both typechecks without the export. Keep the two local return annotations.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one keyword
+
+### R5-T13-9 A second copy of the Look choice ID
+- Class: B
+- Verdict: delete now
+- Merged from: S29-19
+- What it is, and which older thing it serves: inputValue sets the native radio value independently of the value used to change Look.
+- Places:
+  - `web/src/kit/RadioChoice.tsx:12,22,37` (RadioChoice): drop inputValue from destructuring, props and input.
+  - `web/src/look/LookChoices.tsx:31` (LookChoice): delete inputValue, retain value at 28.
+- Proof: c82dc1be (#513, 2026-11-17) introduced the prop. 11b9f845 (#1434, 2026-12-29) removed the Obsidian use. Look already passed this prop before Obsidian, so its removal does not establish a compatibility purpose. The sole remaining inputValue caller supplies the same ID twice. `web/src/kit/RadioChoice.tsx:26-28` calls pick(value), `web/src/look/look-row.ts:35` derives checked from settings and `web/src/kit/panel-dom.ts:112-123` uses the focus key. No form, selector or script consumes this native value.
+- What you tried to save it: The Look panel at `web/src/look/LookPanel.tsx:74` has no submitting form. Native radio grouping uses name. The DOM value becomes the browser default. The prior review found no selection difference in isolated Chromium and Firefox probes.
+- Must keep working, and how to check it: Run typecheck. Retain name, id, checked, focusKey and pick. Check arrow selection, closing and reopening Look and persisted settings. Leave the separate StyleInput untouched.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 4
+
+### R5-T13-10 Empty-library result heading
+- Class: B
+- Verdict: delete now
+- Merged from: S30-4
+- What it is, and which older thing it serves: itemsHeadText returns an empty string for a list excluded from this component.
+- Places:
+  - `web/src/frame/head-label.ts:73` (itemsHeadText): delete the zero-total return only.
+- Proof: 5218ebc4 (#1140, 2026-12-24) introduced it. The only production call at `web/src/library/ListTools.tsx:46` requires ready via `web/src/store/list-state.ts:40-41`. For that same snapshot `web/src/store/list-state.ts:85` countsOf returns list.counts. At zero, `web/src/library/use-library-view.ts:87` sets empty and `web/src/library/LibraryPage.tsx:57` excludes `web/src/library/LibraryContents.tsx:72` and `web/src/library/LibraryFilters.tsx:34`.
+- What you tried to save it: A failed or loading answer cannot pass readFor. A last deletion either preserves old counts or excludes the subtree on the next render. A filtered empty result with positive total still gets its count. The Highlights function is separate.
+- Must keep working, and how to check it: Run typecheck and `test/search-page.test.ts:15` for positive totals. Check the empty library and a no-match search separately.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T13-13 Renaming a short link during Digest retry
+- Class: A (in-place promotion of a saved short link)
+- Verdict: delete now
+- Merged from: S43-1
+- What it is, and which older thing it serves: A test trigger models promotion of an already saved short-link Item to its destination.
+- Places:
+  - `test/digest-key-retry.test.ts:44-49,55-58`: retitle for a retry by ID, use a neutral slug, remove the renamed trigger and URL assertion. Keep 51-54.
+- Proof: c2c88078 (#1313, 2026-12-26) covered this race. 623d12bd (#1443, 2026-12-30) removed in-place promotion. Destination resolution precedes saving at `src/features/paste/core/save-link.ts:242`. Searches for normalizedUrl writes and normalized_url updates found no remaining equivalent.
+- What you tried to save it: Redirects and aliases affect lookup. Restore can replace a library but the retry checks its identity and reads the Item by ID inside the held batch at `src/features/digest/core/digest-retry.ts:62-74`. The trigger alone rewrites the URL on marker change.
+- Must keep working, and how to check it: Run digest-key-retry. Keep the 200 and same Item ID assertions and the separate wrong-key reopening test.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 8
+
+### R5-T13-14 Fractional numbers in Restore row sizing
+- Class: B
+- Verdict: delete now
+- Merged from: S49-11
+- What it is, and which older thing it serves: A separate eight-byte path for non-integers after cell validation.
+- Places:
+  - `src/features/backup/core/restore-row-size.ts:20` (numberBytes): delete the non-integer branch. Keep 19 and 21-22 including the large-integer default.
+- Proof: 72ac10db (#1428, 2026-12-29). Both fitsRecord callers validate before sizing non-null rows, at `src/features/backup/core/export-refused-records.ts:34-35` and `src/features/backup/core/restore-check-scan.ts:59-65,97-117`. `src/features/backup/core/restore-registry.ts:204-225` checks all columns. `src/features/backup/core/restore-cells.ts:39-49` accepts safe integers and 0/1. Overrides in `src/features/backup/core/restore-cell-schemas.ts:26-44` and `src/features/backup/core/restore-digest-cells.ts:25-29` use literal 1, int, WholeCount or DigestIdSchema.
+- What you tried to save it: A hostile fractional cell is refused before sizing. Nested JSON is text. Pending page fields are strings at `src/features/backup/core/restore-item-cells.ts:16-17`. `src/features/backup/core/restore-rewrites.ts:12-15` returns text or null. Deletions with null row skip fitsRow. Both database targets share the code.
+- Must keep working, and how to check it: Run typecheck, restore-limits and restore-rows. Keep oversized-row refusal and large signed integers.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+## Changes kept
+
+### CHANGE T13-2
+- From: H03-7
+- Correct: Replace the proposed SQL length check and destructive UPDATE. SQLite text length stops at NUL, so a, NUL and 200 b’s can measure as one character. Dropping whole lines can empty a Digest. Pause writes, finish in-flight Restores and verify a backup on each Instance. Read `SELECT item_id,key_points FROM digests ORDER BY item_id`. Parse in JS, flag invalid JSON, non-arrays or non-string elements separately, then flag more than five entries or any string s with `s !== s.trim() || !s || Array.from(s).length > 200`. Preserve empty arrays. Trim padding and agree replacements for excess or blank content with the owner. Retain every Digest. Bind JSON.stringify of reviewed arrays by unique item_id (`src/core/schema/digest-tables.ts:44`), rerun the check, rebuild search, renew copies and check retained Exports including change records.
+- Correct: Split `src/core/contract/digest-schema.ts:13-16,29,54` into sent and stored rules. Keep transforming trim and the present supplied limits for SuppliedDigestSchema and `src/features/backup/core/restore-digest-cells.ts:36`. Use the already-trimmed, nonempty, five-by-200-code-point rule for ReaderDigestSchema and DIGEST_CELLS at `src/features/backup/core/restore-digest-cells.ts:27`. This matches fittedPoints at `src/features/digest/core/fitted-digest.ts:38-58`. The jsonCell check at `src/features/backup/core/restore-digest-cells.ts:14-16` discards transformed results. Both insertion paths at `src/features/backup/core/restore-rows.ts:35-45,65-95` use the original cell. Check 200 emoji, 201 code points including NUL, lone surrogates, Unicode padding and six supplied points.
+
+### CHANGE R1-T13-1
+- From: H05-9
+- Correct: Keep the size check until the raw stored strings are bounded as in T13-2. A single “a” followed by 310,000 spaces passes today's DIGEST_CELLS check and also a five-point schema that trims before counting. That string alone exceeds the 300,000-byte limit at `src/core/contract/ai-contract.ts:125,134-136`. The raw read and serialization at `src/features/related/core/related-input.ts:65-69,117-140` make pickPrompt skip even one small candidate. Restore bypasses fitting. Keep the old fixture removal at `test/related-picks.test.ts:18-19,169-189` with the cap removal. Keep pasteInOrder at `test/related-picks.test.ts:86`.
+- Correct: Before deleting the cap, run `SELECT item_id FROM item_tags GROUP BY item_id HAVING count(*) > 3` and check Digest titles and Topic/Tag names against `src/features/backup/core/restore-digest-cells.ts:18-27` and `src/features/backup/core/restore-rules.ts:47-49`. Include any retained undo data in `src/core/schema/tidying-tables.ts:26-37` because `src/features/catalog/core/tidyings.ts:64-71` can reapply titles and Tag lists. Reconcile exceptions first. With the limits at `src/core/contract/digest-text.ts:5-13,37-41` and `src/features/backup/core/backup-tables.ts:105`, each of 21 Items has five fields of at most 240 units and up to 1,000 point characters. Six bytes each gives 277,200 bytes. Even allowing 200 bytes per Item for keys, quotes, delimiters and ID plus 100 for the envelope gives 281,500 bytes. Keep the empty-candidate result. No verdict change.
+
+## Tidying only
+- R5-T13-5 Defaulting supplied comment IDs again after storage: The optional wire type at `src/core/contract/digest-schema.ts:30` necessitates the default at `src/features/digest/core/digest-publish.ts:114` until both the stored and publishing types change.
+- R5-T13-6 Impossible defaults in Markdown parsing: Array.at and codePointAt return possibly undefined values at `src/core/contract/gfm-markdown.ts:43-48,72`. Both proposals rewrite access to satisfy library types.
+- R5-T13-7 Returning the whole string on a hard cut: RegExp.exec remains nullable at `src/core/contract/shortened.ts:9`. Removing the defaults requires changing how the prefix is extracted.
+- R5-T13-8 Measuring an empty masthead: The permanent end div at `web/src/frame/Masthead.tsx:32` still leaves a nullable DOM lookup at `web/src/frame/use-masthead-fit.ts:11-13`. The proposal moves that check to a second ref.
+- R5-T13-11 Reader metadata fetched only to discard it in Markdown: The shared builder consumes both fields at `src/core/contract/comment-view.ts:138-140`. Removing them for Markdown requires a separate projection and node type through the planner.
+- R5-T13-12 Invented Digest report for Markdown: The shared view at `src/core/contract/comment-view.ts:207-225` controls removed-thread suppression. Replacing the report at `src/features/item/core/thread-read.ts:159-165` requires extracting a new selection interface.
+- R5-T13-15 Four unused counts on an agent correction: All four fields remain live for AI and required by the current owner response at `src/core/contract/tidying-contract.ts:23-35`. Omitting the zeros needs a new union, server branch and UI narrowing.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T13-1, R5-T13-2 (stays), R5-T13-3, R5-T13-4 (stays), R5-T13-5, R5-T13-6, R5-T13-7, R5-T13-8, R5-T13-9, R5-T13-10, R5-T13-11, R5-T13-12, R5-T13-13, R5-T13-14, R5-T13-15, R5-T13-16 (stays), CHANGE T13-2, CHANGE R1-T13-1.

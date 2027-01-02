@@ -1,0 +1,112 @@
+### S06-1 Three unversioned bot addresses
+- Kind: removal
+- Move check, search and save to `/api/v1/items`, topics to `/api/v1/topics` and bookmarks-send to `/api/v1/items/batch`.
+- Places: bot/scripts/threadsift.sh:31-34,37 (`route_of`).
+- Proof: fc8e5564 identifies this installed script as the reason for the three rewrites. The same methods already reach the versioned endpoints through those rewrites. The bookmark window, task and install addresses at lines 35-36,38-42 are current.
+- Needs a step first: Publish a newly pinned bot release, pause runs and update the owner's script before dropping both targets' aliases. Otherwise those five commands lose their routes.
+
+### S06-2 Tidying under the Proposals name
+- Kind: removal
+- Replace the test title's installed-skill exception and the expected `proposals` with `tidy`. Keep the actual Tidying and context cleanup checks.
+- Places: test/bot-kinds-apply.test.ts:27,34-38.
+- Proof: The job and answer are already Tidying. Only `kindForBot` translates the name at src/features/ai/core/bot-task-kinds.ts:25-27 for the webhook and read. The skill still dispatches `proposals` at bot/skills/threadsift/SKILL.md:61. Roadmap item 3 confirms the dependency.
+- Needs a step first: Drain outstanding Tidying tasks and update the live skill together with both producers. A staged skill alone leaves the bot dispatching the old name.
+
+### S06-3 Closed Topic Proposal callback
+- Kind: removal
+- Retire the synthetic `topic_proposals` row, `{ merges: [] }` payload and special cleanup expectation. Drop its `readOf` import if unused.
+- Places: test/bot-task-route.test.ts:7,128-140.
+- Proof: f83b25e0 added this test while removing Proposals. migrations/0002_one_digest.sql:97 deletes those tasks. Today's read and answer reject a closed task before kind lookup (src/features/ai/core/ai-task-read.ts:30 and src/features/ai/core/bot-answer.ts:44). Keep ordinary 409 coverage at lines 101-126 and use a current closed kind for the read assertion.
+- Needs a step first: None for the test. Before dropping old records verify the owner's conversion and settle outstanding callbacks.
+
+### S06-4 Bot error explanations discarded on receipt
+- Kind: removal
+- Remove the three reason sentences and reason argument in favor of a single explicit failure signal. Keep reporting failure, including when a task cannot be understood.
+- Places: bot/scripts/threadsift.sh:70-77,633-636,649-650 (`reason_of` and body construction), test/bot-task-route.test.ts:183 (`no quota`).
+- Proof: src/features/ai/http/ai-task-routes.ts:87 passes the string as `text`. src/features/ai/core/bot-answer.ts:48-52 uses only the error discriminant, logs IDs and records a report. src/features/ai/core/bot-step.ts:167-170 charges a generic failure. No reason reaches the owner or changes retries. The test only needs that wakeup.
+- Needs a step first: Coordinate the skill, script, strict request schema and fixtures after draining old callbacks. Retain strict validation and the X intake prohibition.
+
+### S06-5 Webhook task ID as a JSON string
+- Kind: unsure
+- The script accepts quoted decimal IDs as well as numbers.
+- Places: bot/scripts/threadsift.sh:500-507.
+- Proof: src/core/contract/grok-bot-contract.ts:174 and src/features/ai/core/bot-task-send.ts:61 send numbers. The read response also requires an integer at bot/scripts/threadsift.sh:720. Both input types date to f2fc4bc3. The routine has Grok write the event to a file, so a current intermediary might quote the number.
+- Needs a step first: Verify the event format through Grok and the file-writing step. If numeric throughout, require an integer excluding booleans and keep the decimal range check and bad-input refusal.
+
+### S06-6 Event kind copied into a discarded field
+- Kind: removal
+- Drop the third field of the private parser output and the unused read destination.
+- Places: bot/scripts/threadsift.sh:509,515.
+- Proof: `read -r id token _` discards the kind. The script reports the authenticated response's kind at lines 933-939 and reads it back at 552. Keep ping detection and validation at 496-507.
+- Needs a step first: none
+
+### S06-7 Unused budget fixture overrides
+- Kind: removal
+- Remove the `extra` argument, empty default, spread and now-unused `Json` import from `addLink`.
+- Places: test/token-budget-fixtures.ts:3,26-31.
+- Proof: All uses in test/token-budget.test.ts:37-122, test/token-budget-race.test.ts:22, test/token-budget-paths.test.ts:39-44 and test/token-list.test.ts:48-63 pass three arguments. Page and thread requests have separate producers at test/token-budget-paths.test.ts:20-27. No override reaches a request.
+- Needs a step first: none
+
+### S06-8 Second refusal after polling succeeds
+- Kind: removal
+- Remove the impossible “the Related pick has nothing to ask” branch in `startedTask`.
+- Places: test/bot-task-lifecycle.ts:21-27.
+- Proof: test/library-fixtures.ts:74-79,111-118 returns only a value satisfying the supplied predicate and fails on timeout. Express the predicate as a type guard on the whole prepared value to keep TypeScript narrowing. Keep the independent start failure at line 31.
+- Needs a step first: none
+
+### S06-9 Missing context converted into empty text in sentTask
+- Kind: removal
+- Replace the fixture's `?? ""` with a required context assertion for these sent work tasks only.
+- Places: test/bot-kinds-fixtures.ts:75.
+- Proof: The Digest, Tidying and Related work preparations provide objects (src/features/digest/core/digest-kind.ts:55, src/features/catalog/core/tidy-kind.ts:201, src/features/related/core/related-kind.ts:39). src/features/ai/core/bot-task-kind.ts:34 serializes them. test/bot-task-fixtures.ts:29-31,131 captures and restores that context before this read. The only consumers parse it as JSON at test/bot-kinds-stale.test.ts:85,125-127. Empty text cannot serve them. Keep nullable context for closed rows.
+- Needs a step first: none
+
+### S06-10 Second trailing newline removal
+- Kind: removal
+- Drop the second newline trim in `tag_in`.
+- Places: bot/scripts/threadsift.sh:375-376.
+- Proof: Bash command substitution on line 375 already removes all trailing newlines from the bounded output, including multiple final newlines. The suffix on line 376 cannot match. Keep the tag grammar check.
+- Needs a step first: none
+
+### S06-11 Rechecking the original installed tag
+- Kind: removal
+- Remove only the final `installed =~ TAG` operand of the refusal in `followed`.
+- Places: bot/scripts/threadsift.sh:478,858,927.
+- Proof: The sole caller passes the unchanged output of `tag_in`, which validates the tag at lines 372-379 or stops the command at line 478. Keep validation of the incoming tag and manifest and the fresh read under the install lock at 786-787, which handles another updater winning the race.
+- Needs a step first: none
+
+## Looked old but stays
+- bot/SHA256SUMS:1-3 is checked on fresh bootstrap and recovery (bot/skills/threadsift-setup/SKILL.md:17 and bot/skills/threadsift/SKILL.md:188). The fuller update manifest includes the skill that pins this smaller list.
+- bot/setup.md:20 and bot/VERSION:1 supply the version memory and release pin. bot/update.md:13 uses that memory to explain changes. Past bot/CHANGELOG.md entries stay.
+- bot/scripts/threadsift.sh:57-60 distinguishes live scope and install refusals. Add-only Bot setup tokens are current, and replacing saved content still needs Delete (src/features/paste/http/save-route.ts:81).
+- bot/scripts/threadsift.sh:180-203 preserves a current rolling bookmark window after removals. d912940c removed the separate legacy cursor. A malformed response can still fail page validation.
+- bot/scripts/threadsift.sh:270-275,338,399 handle missing host tools after setup. A changed runtime can trigger them even though bot/setup.md:6 checks initial availability.
+- bot/scripts/threadsift.sh:340-368 handles interrupted writes, empty task directories, orphan locks and credentials left between writing done and removing the token at 949-950.
+- bot/scripts/threadsift.sh:479,802,843-853 handles bootstrap without a staged version, interrupted installs and downgrade refusal. Bootstrap omits the changelog and routine files, so even a same-tag explicit install can have work.
+- bot/setup.md:16 and bot/scripts/threadsift.sh:497-499 distinguish the Settings ping (src/features/ai/core/grok-bot-ping.ts:11) from a Bot setup Digest test.
+- test/bot-kinds-fixtures.ts:53-68 needs the last-attempt path for the third timeout at test/grok-bot-provider-runner.test.ts:81. Stale counters exercise retries after current content changes.
+- test/bot-task-http.ts:5-18 supports hostile IDs, missing credentials and intake requests. test/bot-task-rows.ts:42-63 supplies a wrong task for the live refusal at test/x-intake-answer.test.ts:130.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/bot-task-http.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-lifecycle.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-route.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-rows.ts
+- read ~/.cache/threadsift-compat/src/test/bot-task-steps.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-kinds-apply.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-kinds-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/bot-kinds-stale.test.ts
+- read ~/.cache/threadsift-compat/src/test/token-budget-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/token-budget-paths.test.ts
+- read ~/.cache/threadsift-compat/src/test/token-budget-race.test.ts
+- read ~/.cache/threadsift-compat/src/test/token-budget-settings.test.ts
+- read ~/.cache/threadsift-compat/src/test/token-budget.test.ts
+- read ~/.cache/threadsift-compat/src/bot/CHANGELOG.md
+- read ~/.cache/threadsift-compat/src/bot/README.md
+- read ~/.cache/threadsift-compat/src/bot/SHA256SUMS
+- read ~/.cache/threadsift-compat/src/bot/VERSION
+- read ~/.cache/threadsift-compat/src/bot/profile.md
+- read ~/.cache/threadsift-compat/src/bot/routines/threadsift-bookmarks.md
+- read ~/.cache/threadsift-compat/src/bot/routines/threadsift-webhook.md
+- read ~/.cache/threadsift-compat/src/bot/scripts/threadsift.sh
+- read ~/.cache/threadsift-compat/src/bot/setup.md

@@ -1,0 +1,183 @@
+# H06 · November 19–25
+
+### H06-1 Frozen fetch-result ordering
+- Kind: removal
+- The leading and trailing guard lists place redirect-stopped inside the old enumeration.
+- Places: `src/core/contract/fetch-results.ts:1-18` LEADING_GUARD_FAILURES, TRAILING_GUARD_FAILURES.
+- Proof: a399794a records the OpenAPI order constraint. The wire enum (`src/core/contract/item-wire.ts:55`) and storage (`src/core/schema/item-tables.ts:57`) use the words, with no ordinal reader. Keep the results and guard membership.
+- Needs a step first: none
+
+### H06-2 Private-only response policy
+- Kind: removal
+- Drop the private CacheKind and HEADERS entry left by the removed OpenRouter connection.
+- Places: `src/http/response-headers.ts:3,12`.
+- Proof: 0c2a2740 removed that route. Today's policies use file (`src/features/item/http/file-routes.ts:17`, `src/features/backup/http/export-routes.ts:42`) or no-store (`src/features/access/http/access-contract.ts:51`). Unrouted requests inherit policy at `src/http/unrouted.ts:17`. Keep PRIVATE_HEADERS used by file responses.
+- Needs a step first: none
+
+### H06-3 Undo of a Restore that never wrote
+- Kind: removal
+- Drop successful undo for wrote=false and cancelUnwritten from cancel-failed. Keep the retry of a failed undo with writes.
+- Places: `src/features/backup/core/restore-undo.ts:48` undoUnit, `src/features/backup/core/restore-lifecycle.ts:16,27-30` STOPPABLE, `test/restore-lifecycle.test.ts:51,67,159,213`.
+- Proof: 1a57abff kept the shortcut for previously queued work. Now `src/features/backup/core/restore-cancel.ts:74-76` cancels unwritten runs directly. The guarded transitions at `src/features/backup/core/restore-lifecycle.ts:177-187,228` require wrote=1 to start undo, never clear it, and only undo can enter cancel-failed. Correct fixtures that stage these phases without writes.
+- Needs a step first: Finish old cancellations and check persisted states. Enforce the invariant or reject impossible states before deletion. Simply falling through could erase a library.
+
+### H06-4 Undo silently skips a missing table definition
+- Kind: removal
+- Remove the two empty-list substitutions for missing specs and the no-first-query success case.
+- Places: `src/features/backup/core/restore-undo.ts:15-36` DEPENDENTS, UNDO_TABLES, nextTable.
+- Proof: `src/features/backup/core/restore-registry.ts:152-198` builds RESTORE_ORDER from those same registered definitions or throws. Each has rebuiltInto and `src/features/backup/core/backup-tables.ts:26-37` registers multiple tables. Assert registry consistency. Keep empty dependents, actual empty tables and rejection of unknown names in input.
+- Needs a step first: none
+
+### H06-5 Generic JSON Restore cell
+- Kind: removal
+- Remove SQLiteTextJson's generic isJson success path.
+- Places: `src/features/backup/core/restore-cells.ts:5,44,55`.
+- Proof: The exported JSON columns at `src/core/schema/digest-tables.ts:35`, `src/core/schema/supplied-digest-tables.ts:16-18` and `src/core/schema/item-tables.ts:88` already have specific rules in `src/features/backup/core/restore-digest-cells.ts:27,35-37` and `src/features/backup/core/restore-cell-schemas.ts:49`, wired by `src/features/backup/core/backup-tables.ts:33,87-99`. The JSON at `src/core/schema/x-verification-tables.ts:13` isn't exported. Keep failure on unsupported types.
+- Needs a step first: none
+
+### H06-6 Export with no migration name
+- Kind: removal
+- Retire the null manifest migration produced for a missing or empty ledger result.
+- Places: `src/features/backup/core/export-format.ts:37,161,200` NEWEST_APPLIED and manifest writer.
+- Proof: Both targets record migrations (`src/targets/node/database.ts:50`, `src/targets/worker/migrate.ts:60`). Even if storage is damaged, `src/features/backup/core/restore-check.ts:24,52` won't restore this output. Fail the export there instead, still refusing null or incompatible imports.
+- Needs a step first: Confirm both ledgers have their baseline recorded.
+
+### H06-7 Reddit in thread child constraints
+- Kind: removal
+- Retire the Reddit source alternative on comments and more rows from the two-source thread store.
+- Places: `src/core/schema/thread-tables.ts:41,63`, `migrations/0000_library.sql:744`, `migrations/0002_one_digest.sql:153,170`, `docs/architecture/database-and-search.md:38`.
+- Proof: Compare 4a79c3ab with 1a54df54. THREAD_SOURCES at `src/core/contract/item-contract.ts:14`, the parent at `src/core/schema/thread-tables.ts:33` and writes at `src/features/item/core/thread-store.ts:90,108` now allow only X threads. Keep Reddit Items and the composite source foreign keys. Recheck redundant child source predicates at `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86` and `src/features/item/core/thread-removal.ts:40` after narrowing.
+- Needs a step first: Check existing threads and dependents including Highlights, preserve owner content in conversion and verify foreign keys.
+
+### H06-8 Reading progress storage
+- Kind: removal
+- Remove readingProgress, its custom type, limits and two constraints after conversion to opened.
+- Places: `src/core/schema/item-tables.ts:19,30,54,66`, `migrations/0000_library.sql:48,55`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`.
+- Proof: `migrations/0002_one_digest.sql:210-218` derives opened and clears progress. No current progress writer or reader remains. Remove corresponding handling in `test/restore-row-rules.test.ts:28-29`, `tools/checks/writes/derived-rows.ts:320` and `docs/architecture/database-and-search.md:38`.
+- Needs a step first: Verify conversion on every library and preserve opened. Avoid cascading away Item dependents during the rebuild.
+
+### H06-9 Empty from_comments database default
+- Kind: removal
+- Remove the implicit [] used to add the column to existing Digests.
+- Places: `src/core/schema/digest-tables.ts:38`, `migrations/0002_one_digest.sql:206`.
+- Proof: `src/features/digest/core/digest-writes.ts:16,29` takes the stored shape from `src/core/digest-state/digest-stored.ts:145`. Supplied Digests explicitly give [] at `src/features/digest/core/digest-publish.ts:108`. Restore requires the field (`src/features/backup/core/backup-tables.ts:87`, `src/features/backup/core/restore-registry.ts:206`). Keep actual empty arrays, including `test/digest-placed.test.ts:28`.
+- Needs a step first: Carry the populated field into the baseline.
+
+### H06-10 AI settings language database default
+- Kind: removal
+- Retire the default used to give the existing singleton a language.
+- Places: `src/core/schema/ai-settings-tables.ts:55`, `migrations/0000_library.sql:1612`, `migrations/0002_one_digest.sql:93`.
+- Proof: The original seed predates the column. Settings changes update that row. The explicit language in `test/restore-worker-fixtures.ts:26` illustrates the complete seed. Keep the initial English choice.
+- Needs a step first: Seed en explicitly on fresh installs and copy the owner's actual setting.
+
+### H06-11 Historical library construction and teardown
+- Kind: removal
+- Replace 0000 through 0008 and associated migration metadata with a single current baseline. Retire tests and instructions only for crossing those versions.
+- Places: `migrations/0000_library.sql:265,278,368,1484`, `migrations/0002_one_digest.sql:1,7,93,97-161,204-222`, `docs/architecture/database-and-search.md:34`, `roadmap.md:7-14`.
+- Proof: The earlier slice's numbered migrations have already been superseded. Today's chain still constructs then dismantles old proposal, log, provider, vault and Reddit state and transforms AI jobs and library rows. See `test/one-digest-migration.test.ts:22,36-39,65`, `test/daily-copy-races.test.ts:232,237`, `test/tidy-migration.test.ts:22`, `test/change-scope-migration.test.ts:27`, `test/highlight-note-migration.test.ts:34`, `test/migration-fixtures.ts:77`. Keep final invariants, race coverage and both runners cited in H06-6.
+- Needs a step first: Follow roadmap approval and conversion procedure. Back up, quiesce writes, settle runs and queues, reconcile both ledgers, verify content, counters, budgets, search and foreign keys, and test a fresh Export and Restore before retiring the old path.
+
+### H06-12 Base-36 comment identifiers
+- Kind: unsure
+- The letter allowance and lowercasing served Reddit IDs (4cc5f0d4, c41ba5df).
+- Places: `src/core/contract/comment-id.ts:5-9`, `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19,25,39`.
+- Proof: X writes decimal IDs (`src/core/contract/x-wire.ts:11,72`, `src/features/x/core/x-thread.ts:152`). Supplied Digests and restored comment rows can still introduce strings independently (`src/features/backup/core/backup-tables.ts:37`, `test/restore-row-rules.test.ts:76`). Model input also needs validation.
+- Needs a step first: Establish whether arbitrary supplied or restored IDs must round-trip and reconcile saved references including Highlights before narrowing.
+
+### H06-13 Nested more rows
+- Kind: unsure
+- Handling a more marker below a parent looks left over from nested Reddit stubs.
+- Places: `src/core/contract/comment-view.ts:115`, `src/features/source/core/thread-rows.ts:16-22`.
+- Proof: The current source builds root markers with null parent and depth zero. Check the separate parse path at `src/features/source/core/thread-parse.ts:82` and Restore before excluding a crafted nested marker. Real comment nesting and root pagination stay.
+- Needs a step first: Verify accepted archive shapes and convert any saved nested markers before narrowing.
+
+### H06-14 Old bot task vocabulary
+- Kind: removal
+- Remove kindForBot's tidy to proposals translation and the skill's proposals, topic_overview, topic_proposals and disagreement_proposals instructions.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `bot/skills/threadsift/SKILL.md:61`.
+- Proof: `src/core/compose/bot-kinds.ts:9-17` registers digest, related_pick and tidy as work. Preserve separate sample and X intake behavior. Change expectations at `test/bot-kinds-apply.test.ts:38` and `docs/architecture/ai-tasks-and-providers.md:36`. See `roadmap.md:27`.
+- Needs a step first: Drain outstanding tasks and update the installed skill to tidy, script, pinned release and Instances together.
+
+### H06-15 Closed proposal task fixture
+- Kind: removal
+- Replace the fabricated topic_proposals task and its merge answer.
+- Places: `test/bot-task-route.test.ts:128-140`.
+- Proof: `migrations/0002_one_digest.sql:97` retires old work. A closed current task still tests the 409 race at `src/features/ai/core/bot-answer.ts:42,46`. Keep unsupported-kind refusal at `src/features/ai/core/ai-task-read.ts:30`.
+- Needs a step first: none
+
+### H06-16 Bot Digest example summary
+- Kind: removal
+- Delete summary from the supplied Digest example.
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: SuppliedDigestSchema at `src/core/contract/digest-schema.ts:27` has no such field. The obsolete example is also identified at `roadmap.md:27`.
+- Needs a step first: Refresh the installed skill with the corrected example.
+
+### H06-17 Three bot address rewrites
+- Kind: removal
+- Drop BOT_ADDRESSES for /api/items, /api/items/batch and /api/topics and its exception in the agent rules.
+- Places: `src/http/app.ts:15-27` servedPath, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: The map just redirects dispatch to identical /api/v1 handlers. Move check, topics, search, save and bookmarks-send plus `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. Keep genuinely unversioned task endpoints and normal API refusal.
+- Needs a step first: Install the new script everywhere before removing aliases on both targets.
+
+### H06-18 Exact English 403 matching
+- Kind: unsure
+- The script couples three refusal distinctions to old literal messages, including punctuation.
+- Places: `bot/scripts/threadsift.sh:47,57-60` refused_with, `src/core/contract/agent-token-contract.ts:67`, `src/http/token-scopes.ts:40`, `src/features/ai/http/bot-install-routes.ts:33,104`, `test/token-scopes.test.ts:210`.
+- Proof: Current check, read diagnostics, save-with-copy and install refusal actually depend on the distinction. Only a freeze for the previous script can go. The install-specific case needs an unambiguous alternative before removing the match.
+- Needs a step first: Verify machine-readable reasons cover all three, supply missing ones and switch installed scripts first. Keep 403 behavior.
+
+### H06-19 X intake apply stub
+- Kind: removal
+- Remove the lostOutcome application path for answered X intake.
+- Places: `src/features/ai/core/bot-task-kind.ts:94`, `src/features/ai/core/ai-task-progress.ts:24,81`.
+- Proof: Apply runs for running answered tasks. Intake answers and completes atomically at `src/features/x/core/x-intake-writes.ts:54,64` and `src/core/ai-tasks/ai-task-lifecycle.ts:189-190`. Ordinary bot results cannot answer intake through the work registry. Encode that distinction or reject impossible states.
+- Needs a step first: Check for old running answered intake rows and settle them.
+
+### H06-20 Discarded bot failure prose
+- Kind: removal
+- Remove the script's internal error text and distinctions transmitted only in that text.
+- Places: `bot/scripts/threadsift.sh:70-74,634-650`, `bot/skills/threadsift/SKILL.md:62`, `src/features/ai/http/ai-task-routes.ts:51,87`.
+- Proof: `src/features/ai/core/bot-answer.ts:20,31,48-51` consumes the failure signal and records identifiers without using answer.text. Keep the failure signal, validation, size bounds and actionable local diagnostics.
+- Needs a step first: Coordinate request schema, script and skill so neither end requires a missing field.
+
+### H06-21 String webhook task IDs
+- Kind: unsure
+- The script accepts digit strings alongside numeric task IDs.
+- Places: `bot/scripts/threadsift.sh:500-515`, `bot/skills/threadsift/SKILL.md:53`.
+- Proof: `src/features/ai/core/bot-task-send.ts:61` sends a number and the skill asks for the unchanged event. The external agent might still reserialize it (see 5edce44b). The ordinary kind printed alongside the ID is discarded and the task read supplies it again at `bot/scripts/threadsift.sh:933`. Keep ping recognition and validation.
+- Needs a step first: Verify actual webhook handoff preserves types before dropping string acceptance.
+
+### H06-22 Sample task as release wake-up
+- Kind: removal
+- Retire release-only sample Digests, their discarded answers and release-specific task tracking after installing ping support.
+- Places: `src/features/ai/core/bot-release-wake.ts:24,66`, `src/core/schema/ai-task-tables.ts:7,38`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`, `test/bot-release-wake.test.ts:23`, `test/ai-task-lifecycle.test.ts:287`.
+- Proof: Today's script exits on ping (`bot/scripts/threadsift.sh:514,960`). The throwaway task currently triggers a real update check. Once ping does that per `roadmap.md:26`, no Digest is needed for release notification. Keep Verify samples, authentication, retries, deduplication and routine updates.
+- Needs a step first: Implement and verify ping-triggered updating, confirm installed release, then settle outstanding wakes and switch senders.
+
+### H06-23 Automatic rollback to prior Worker
+- Kind: removal, my choice
+- Retire the previous deployment snapshot and automatic rollback including the migration-date gate if adopting forward-only recovery.
+- Places: `tools/live-deploy.sh:18-31,48,68-94`, `test/live-deploy.test.ts:135,152`, `docs/architecture/ci-releases-and-rollback.md:193`, `docs/architecture/decisions-and-evidence.md:104` (rollback clause).
+- Proof: 5266bb0e anticipates reuse of the previous Worker. Removing it loses automatic traffic restoration after failed publish or health checks, including a CLI failure after publication. Keep deployment, migrations, session health checks and failure stops.
+- Needs a step first: Choose that trade-off and establish manual forward recovery and downtime handling before disabling rollback.
+
+### H06-24 Pre-passkey rollback warning
+- Kind: removal
+- Retire the instruction to remove passkeys after changing the owner key on a build that predates passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: Only a pre-`migrations/0003_passkeys.sql:1` build misses revocation. Current change and reset revoke passkeys. Keep the warning at line 22 about restoring a database copy.
+- Needs a step first: Exclude those builds from recovery and verify or revoke surviving passkeys if such a key change occurred.
+
+## Looked old but stays
+
+- `src/features/backup/core/restore-check-unit.ts:106` rejects incompatible or damaged input. It does not convert it.
+- `src/features/backup/core/restore-start.ts:97` and `src/features/backup/core/restore-cancel.ts:72` protect a newer run from another tab of this build.
+- `src/features/backup/core/restore-check-scan.ts:251` checks current openItems. The old exportedAt fallback is gone.
+- `extension/lib/access.ts:46` removes stale origin permissions after a current switch or interruption.
+- `extension/lib/save-request.ts:34` handles current save failures. The previous optional fetch on 429 is gone.
+- `src/core/contract/x-verdict.ts:91` handles real X response keys and `src/features/item/core/thread-selection.ts:71` uses current scores.
+- `src/core/contract/file-keys.ts:290` rejects invalid keys. Relaxing the check would accept bad input.
+
+## Covered
+
+Read all 99 full messages in angles5/H06.txt (974e42de through 51ff2cb9), rereading clipped ranges in smaller batches. Checked surviving sides against d87f10a4efd9d31225bddd3fbb5e70bf36aca144 across source, migrations, web, Extension, bot, tests, tools, design and docs. Followed changes to access, headers, fetch and file limits, thread sources, comments and selection, AI and bot protocols, Export and Restore, deployment, removed UI styles and design material. Supplemented message-led searches with diff declaration names across the slice (2,802 distinct, 1,567 word matches in current TS/TSX/JS/MJS). This lexical check cannot establish identity across renames. Retried a malformed grep and a shell input failure. Static review only. Installed copies, external event serialization and persisted state were outside scope.

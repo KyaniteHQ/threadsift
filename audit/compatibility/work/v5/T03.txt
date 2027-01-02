@@ -1,0 +1,25 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 03, hunt round 4
+
+Checked at d87f10a4, by comparing each named place with the entries and the code.
+
+## Covered
+- H02-4 -> T03-2, T03-1
+- H06-3 -> T03-2, T03-1
+- H07-4 -> T03-2, T03-1
+- P03-4 -> T03-2
+- P10-3 -> T03-3 and T02-2 (`reddit` in the CHECK), T03-1 (the filter), T03-2 (the columns)
+- P15-3 -> T03-2, T03-1
+- P27-6 -> T03-2, T03-1
+- P29-8 -> T03-3 and T02-2, T03-2, T03-1
+- U3-5 -> T03-3 and T02-2, T03-2
+
+The ranges `thread-store.ts:44-64`, `:44-65` and `:61-66`, which the script marked as new, hold only the three lines that T03-2 names (`:45`, `:52`, `:62`). The rest of `Owner`, `ownerOfItem` and `ownerOf` stays.
+The candidates that want the index `items_id_source` gone are answered by the change to T03-2 in v2: it stays, because the count by Source and the X check read it. Those that want to keep the double foreign key against an edited zip are answered by T03-2: a condition in `parentsPresent` keeps that refusal in a Restore.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

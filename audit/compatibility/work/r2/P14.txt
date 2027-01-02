@@ -1,0 +1,142 @@
+# P14 candidates (round r2)
+
+### P14-1 Old addresses of the bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to their place under `/api/v1`. Only bot scripts written before commit fc8e5564 (30 December 2026) need it. The script in this tree still is one, so the script moves first.
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `:19` `servedPath`, `:27` `getPath: servedPath` (and the `getPath` import `:2`); `src/targets/node/index.ts:7,22` (the outer app passes `servedPath` only for this map); `bot/scripts/threadsift.sh:31-34,37`; callers of the old addresses `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`; texts `AGENTS.md:46` ("One exception stands ..."), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md` item 3.
+- Proof: The routes are registered under `/api/v1` (`src/features/paste/http/save-route.ts` path `/api/v1/items`), and the web app calls those (`web/src/store/api.ts:90`). In product code only the five lines of the bot script use the old addresses. Commit fc8e5564 says: "The installed bot script calls three old addresses, so one map answers them." After removal both apps fall back to Hono's own path reader, and an old address gets the ordinary unrouted answer (401 or 404).
+- Needs a step first: change the five `template=` lines of the bot script to `/api/v1/...`, release that bot version and let the owner's Grok Bot install it. Otherwise its check, topics, search, save and bookmark commands fail.
+
+### P14-2 "This page is from a different version of Threadsift" message
+- Kind: removal
+- What / which older thing it serves: a message with a Reload button for a browser tab whose build differs from the server's. That happens only around a deploy.
+- Places: `web/src/base/version-message.ts` (whole file); `web/src/base/text.ts:327` `OTHER_VERSION`; `web/src/base/calls.ts:7,171` (`parsedBody`); `web/src/store/library-deletions.ts:5,32-34`.
+- Proof: `parsedBody` shows it when an answer fails its schema. Server and page of one build share those schemas from `src/core/contract`, so a mismatch means another build (or a broken answer, for which the sentence is wrong). The refusal stays without it: `throw body.error` remains, and callers already show their own failure text. Overlap: during a deploy an old tab would show the ordinary failure of that screen, and the owner reloads the tab.
+- Needs a step first: none (reload open tabs after a deploy).
+
+### P14-3 `no-route` answer of the guarded delete
+- Kind: removal
+- What / which older thing it serves: a page that asks a server without the route `POST /api/items/{id}/delete`, that is, a server of another build. It only leads to the message of P14-2.
+- Places: `web/src/store/delete-api.ts:51-52` (`case 404`); `web/src/store/deletion.ts:16` (`Refusal`), `:115`; `web/src/store/deletions.ts:64-68`, `:146`; `web/src/store/library-deletions.ts:32-34`.
+- Proof: The route of today never answers 404: `src/features/item/http/guarded-delete-route.ts` declares 200, 401/403, 409 and 412, and an Item that is gone gives 200 with `gone`. The test in `test/guarded-delete-session.test.ts:69` expects 404 from the other delete, not from this route. Without the case a 404 falls into `default` and becomes `refused`, so the Item is kept and the owner is told. The second producer, `deletions.ts:64`, tests `signIn === null` or no Instance time. A signed-in session always carries `signIn` (`src/core/contract/access-wire.ts:29`), and every gated answer carries the clock header (`src/http/access.ts` `applyClock`), so the page has both before it can show an Item. Keep a plain guard there for the null types, without the version message.
+- Needs a step first: none
+
+### P14-4 Forgiving single fields in the history state of the browser
+- Kind: removal
+- What / which older thing it serves: `.catch(null)` on `back` and on `at`, and `.nullable()` on `at`, accept a history entry that lacks one of the two or holds another form. Only an entry written by another build can look so.
+- Places: `web/src/base/routing.ts:39-41` `EntrySchema`; the condition `entry.back === null` beside `entry.at === null` in `web/src/base/route-state.ts:94` (`madeByBrowser`); the helper `test/route-history.ts:37`, which builds an entry with a `back` and `at: null`.
+- Proof: The only writer of history state in `web/src` is `written` (`routing.ts:48-51`), and it always writes both, with `at` a number (`Write.at`, `route-state.ts:32`). An entry the browser makes itself has the state `null`, which the outer `.catch({ back: null, at: null })` handles. That outer catch stays, and it also takes over every malformed state. So `at` null and `back` set cannot occur together.
+- Needs a step first: none (an old tab only loses its way back to the filtered list; close or reload it).
+
+### P14-5 Second check of the stored way back (`returnAddress`)
+- Kind: unsure
+- What / which older thing it serves: it drops a `back` address that is not a canonical page, for example `/topics`, which an earlier build had as a page.
+- Places: `web/src/base/address.ts:153` `returnAddress`; `web/src/base/route-state.ts:98`; `test/address.test.ts:26-51`; `test/route-state.test.ts` (the two cases with `/items/2` and `//evil.example`).
+- Proof: `back` comes only from `backFrom` (`route-state.ts`), which gives `settled(address)` of a page that is no Item, so today's own value always passes. History state can be written only by the page itself. Its possible second purpose is a plain check of stored input against an outside address; the test names `//evil.example`. That is why this is not reported as proven.
+- Needs a step first: none
+
+### P14-6 Shown state "scopes can't be read" of an agent token
+- Kind: removal
+- What / which older thing it serves: a token row whose stored scopes hold a name this build does not know, such as the former scope `digest`. The list gives it a state of its own, and Settings shows a sentence for it.
+- Places: `web/src/base/access-text.ts:200` `scopesNone`; `web/src/settings/TokenRow.tsx:248-249`; `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts` `TokenSchema`; `src/features/access/core/tokens.ts:13,54`; `test/token-scopes.test.ts` (last test).
+- Proof: The only insert is `createToken` (`tokens.ts:89`), which stores `JSON.stringify` of scopes that the request schema or the bot install already checked. No other code writes the column, and no file under `src/features/backup` names the table. The one source of an unknown name is an older build: commit fc8e5564 renamed `digest` to `change` and its migration `migrations/0007_agent_change.sql:13` leaves lists it does not know alone. The refusal itself stays: `scopesOf` still parses, reports `token-scopes-unreadable` and gives such a token no scopes, so its calls get 403.
+- Needs a step first: open Settings, Agent tokens on each Instance and revoke any token that shows this sentence.
+
+## Looked old but stays
+- `src/http/served-document.ts:84` parameter `under`: only tests pass another value, but they use it to check all routes, no older build.
+- `src/http/route-input.ts:22` `?? ""` for a missing library header: it refuses the call with 412, it does not serve an old tab.
+- `src/http/bearer.ts`, `src/features/access/core/bearer.ts` two grammars: any agent may send the scheme in another case, and the bot's callback is strict.
+- `src/http/web-headers.ts` `X-Frame-Options` beside `frame-ancestors`: about browsers, not about a build of Threadsift.
+- `src/http/task-answer.ts` `unsupported-task`: refuses a wrong route for a task's kind.
+- `src/http/task-credential.ts` "an earlier send of this task": tasks are sent again today.
+- `web/src/base/module-unavailable.ts`: a code chunk also fails to load when the network drops.
+- `web/src/base/address.ts` unknown path to Library and unknown setting name to Settings: any mistyped address, no named old one.
+- `web/src/base/instance-clock.ts` tolerance for a missing clock header: refusals from before the app (`refusedHost`, `failedRequest`) carry none.
+- `web/src/base/clock-deadline.ts` `UNKNOWN_DEADLINE`: used for a log reset code remembered after a reload.
+- `web/src/base/settings-text.ts` "saved with an earlier secret key": the owner can change the key today.
+- `web/src/base/x-api-text.ts` `partOld` / `partRecent`: slices of the Daily check by post age.
+- `web/src/base/text.ts` `interrupted`: a Restore writes it today (`src/features/backup/core/restore-rewrites.ts:55`).
+- `src/http/openapi.ts` 403 sentences that the bot script compares (`refused_with`): today's script reads them.
+
+## Files
+- /home/user/ts-src/src/http/access-steps.ts: read
+- /home/user/ts-src/src/http/access.ts: read
+- /home/user/ts-src/src/http/app.ts: read
+- /home/user/ts-src/src/http/bearer.ts: read
+- /home/user/ts-src/src/http/derived-refusals.ts: read
+- /home/user/ts-src/src/http/document-path.ts: read
+- /home/user/ts-src/src/http/head-body.ts: read
+- /home/user/ts-src/src/http/item-view.ts: read
+- /home/user/ts-src/src/http/method-refusals.ts: read
+- /home/user/ts-src/src/http/openapi.ts: read
+- /home/user/ts-src/src/http/policy-check.ts: read
+- /home/user/ts-src/src/http/refusals.ts: read
+- /home/user/ts-src/src/http/response-headers.ts: read
+- /home/user/ts-src/src/http/route-input.ts: read
+- /home/user/ts-src/src/http/routes.ts: read
+- /home/user/ts-src/src/http/sender.ts: read
+- /home/user/ts-src/src/http/served-document.ts: read
+- /home/user/ts-src/src/http/session-cookie.ts: read
+- /home/user/ts-src/src/http/task-answer.ts: read
+- /home/user/ts-src/src/http/task-credential.ts: read
+- /home/user/ts-src/src/http/token-scopes.ts: read
+- /home/user/ts-src/src/http/unrouted.ts: read
+- /home/user/ts-src/src/http/web-headers.ts: read
+- /home/user/ts-src/web/src/base/access-text.ts: read
+- /home/user/ts-src/web/src/base/address.ts: read
+- /home/user/ts-src/web/src/base/blur-on-escape.ts: read
+- /home/user/ts-src/web/src/base/calls.ts: read
+- /home/user/ts-src/web/src/base/clamp.ts: read
+- /home/user/ts-src/web/src/base/clear-on-escape.ts: read
+- /home/user/ts-src/web/src/base/clock-deadline.ts: read
+- /home/user/ts-src/web/src/base/creation-attempt.ts: read
+- /home/user/ts-src/web/src/base/css-length.ts: read
+- /home/user/ts-src/web/src/base/early-reads.ts: read
+- /home/user/ts-src/web/src/base/field-voice-context.ts: read
+- /home/user/ts-src/web/src/base/filled.ts: read
+- /home/user/ts-src/web/src/base/filters.ts: read
+- /home/user/ts-src/web/src/base/float.ts: read
+- /home/user/ts-src/web/src/base/focus-watch.ts: read
+- /home/user/ts-src/web/src/base/highlights-page-text.ts: read
+- /home/user/ts-src/web/src/base/instance-clock.ts: read
+- /home/user/ts-src/web/src/base/keyed.ts: read
+- /home/user/ts-src/web/src/base/list-paging.ts: read
+- /home/user/ts-src/web/src/base/listeners.ts: read
+- /home/user/ts-src/web/src/base/loaded.ts: read
+- /home/user/ts-src/web/src/base/messages.ts: read
+- /home/user/ts-src/web/src/base/module-unavailable.ts: read
+- /home/user/ts-src/web/src/base/navigate-context.ts: read
+- /home/user/ts-src/web/src/base/pages.ts: read
+- /home/user/ts-src/web/src/base/place.ts: read
+- /home/user/ts-src/web/src/base/plural.ts: read
+- /home/user/ts-src/web/src/base/poll-interval.ts: read
+- /home/user/ts-src/web/src/base/provided.ts: read
+- /home/user/ts-src/web/src/base/reset-messages.ts: read
+- /home/user/ts-src/web/src/base/reveal.ts: read
+- /home/user/ts-src/web/src/base/route-state.ts: read
+- /home/user/ts-src/web/src/base/routing.ts: read
+- /home/user/ts-src/web/src/base/saved-label.ts: read
+- /home/user/ts-src/web/src/base/scope-text.ts: read
+- /home/user/ts-src/web/src/base/serial-queue.ts: read
+- /home/user/ts-src/web/src/base/setting-context.ts: read
+- /home/user/ts-src/web/src/base/setting-exceptions.ts: read
+- /home/user/ts-src/web/src/base/settings-text.ts: read
+- /home/user/ts-src/web/src/base/storage-change.ts: read
+- /home/user/ts-src/web/src/base/text.ts: read
+- /home/user/ts-src/web/src/base/topmost-modal.ts: read
+- /home/user/ts-src/web/src/base/unavailable.ts: read
+- /home/user/ts-src/web/src/base/use-escape-dismissal.ts: read
+- /home/user/ts-src/web/src/base/use-flow.ts: read
+- /home/user/ts-src/web/src/base/use-form.ts: read
+- /home/user/ts-src/web/src/base/use-hidden-result.ts: read
+- /home/user/ts-src/web/src/base/use-latest.ts: read
+- /home/user/ts-src/web/src/base/use-polling.ts: read
+- /home/user/ts-src/web/src/base/use-read.ts: read
+- /home/user/ts-src/web/src/base/use-ticket.ts: read
+- /home/user/ts-src/web/src/base/use-toggle.ts: read
+- /home/user/ts-src/web/src/base/version-message.ts: read
+- /home/user/ts-src/web/src/base/wait-text.ts: read
+- /home/user/ts-src/web/src/base/when-on-page.ts: read
+- /home/user/ts-src/web/src/base/write-deadlines.ts: read
+- /home/user/ts-src/web/src/base/x-api-text.ts: read
+- /home/user/ts-src/web/src/base/x-text.ts: read

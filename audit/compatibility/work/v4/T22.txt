@@ -1,0 +1,64 @@
+# T22, hunt round 3
+
+Checked against the code at d87f10a4. The new entry was made in a throwaway copy (deleted since). `pnpm run typecheck` and oxlint on the file passed, and so did the nine test files named there.
+
+## Covered
+- P03-13 -> R2-T22-1
+- P05-3 -> T22-1
+- P05-4 -> T22-2 (the message: T22-1)
+- P08-1 -> T22-2
+- P08-2 -> T22-3 (the sign-in half of `press`: T22-2)
+- P12-3 -> T22-2
+- P12-4 -> T22-6
+- P13-5 -> T22-6 (`src/core/compose/guarded-delete.ts:64`, which it also names, already answers `gone` and needs no change)
+- P13-6 -> T22-2 and T22-3
+- P16-5 -> T22-2 and T22-3
+- P22-5 -> T22-8 (stays; no new fact: that only `replaceResetCode` writes the code is already in the entry)
+- P24-5 -> T22-7 (stays; no new fact: that today's build never writes such a `back` is already in the entry, and the function refuses any address that is not a page, without naming an old form)
+- P24-6 -> T22-4
+- P25-3 -> T22-4 (`.nullable()` on `at` stays, for the type of the outer default)
+- P25-4 -> T22-7 (the raw "unsure" is settled there: stays; the two rows of the Topics page go with T22-4)
+- P29-9 -> T22-1 and T22-2
+- P31-1 -> T22-1 (the raw "my choice" does not change the verdict: the message only recognises a tab of another build, which the brief names as burden)
+- P31-2 -> T22-2
+- P31-3 -> T22-3
+- P31-9 -> T22-4 (`.nullable()` as for P25-3)
+- Q14-12 -> T22-4
+- Q3-6 -> T22-1
+- Q3-7 -> T22-2 and T22-3
+- Q3-8 -> T22-3
+- Q3-10 -> T22-4
+- Q3-11 -> T22-7 (stays, as for P25-4)
+- Q3-16 -> T22-8 (stays, as for P22-5)
+- Q4-11 -> T22-1, T22-2 and T22-3 (the same answer to "my choice" as for P31-1)
+- Q9-24 -> T22-1 (the same)
+
+P11-5 is a new entry.
+
+## Changes to known entries
+None.
+
+## New entries
+### R3-T22-1 The second, longer name pattern for files in the file store
+- Verdict: delete now (small)
+- Merged from: P11-5
+- What it is, and which older thing it serves: the file store checks each name against two patterns that differ only in length: 225 characters for a file, 255 for a file still being written, whose name has 30 more characters in front (`.tmp-<24 hex>-`). The second pattern matters only for a file whose own name has 196 to 225 characters. Nothing writes one. It is a dead path; no older version is behind it.
+- Places, all in `src/core/contract/file-keys.ts`:
+  - `:49-54` (`keyPattern`) and `:56` (`KEY`): fold into one constant `KEY` with `{1,${FILE_NAME_MAX}}`
+  - `:58` (`STORED_KEY`): delete
+  - `:191-201` (`parseStoredKey`): the body becomes `return named(storeKeyOf(KEY, finalKeyOf(key))) === null ? null : storeKeyOf(KEY, key);`
+  - Stay: `FOLDER_NAME_MAX` and `FILE_NAME_MAX` (`:10-12`), `TEMPORARY` (`:60-63`), `finalKeyOf` (`:100`), `requireFileKey`, `requireStoredKey` and their callers
+  - No test, tool or doc names the second pattern.
+- Proof:
+  - Every name that is written is short. `objects/`, `exports/` and `restores/` have name patterns of at most about 50 characters (`:16-23`). Under `items/` the app makes `post-<job>-<attempt>.md` and `img-<job>-<attempt>-<position>.<ext>` (`src/core/jobs/job-rows.ts:31-38`, `src/features/item/core/made-picture.ts`). With the 30 characters in front, all stay far below 225.
+  - 657457de (#210, 2026-11-10) brought the pair in and says: "No file the app writes comes near it". Its tests with names of 225, 226 and 255 characters went with ea99975a (#215, 2026-11-10).
+  - I compared the old and the new `parseStoredKey` on 13 names under all four roots, plain and with the temporary prefix. They differ only for temporary files under `items/` whose own name is over 195 characters or is `..`.
+- What you tried to save it:
+  - A hostile zip with a long file name: a Restore does not write the file under that name. It writes `objects/<item>/<restore>-<32 hex>` (`physicalKey`, `src/core/stored-files/item-file-objects.ts:20-26`), so its temporary file is short too.
+  - A crash during a write: the leftover `.tmp-...` must stay visible to the cleanup. It does, through `TEMPORARY` and `finalKeyOf`.
+  - Cloudflare writes no temporary files (`src/targets/worker/file-store.ts:37`).
+  - The raw candidate keeps one pattern of 255 instead. Keep 225: then a zip with a name of 226 to 255 characters is refused as today, and every name that `put` accepts still fits with its prefix into the 255 that a folder allows.
+- Must keep working, and how to check it: leftovers of a crashed write are listed and cleaned, and a name that is too long is refused. With the change these passed: `sweep`, `restore-temporary-parts`, `restore-altered-zip`, `node-files-page`, `node-file-cut`, `item-file-places`, `restore-object-recovery`, `export-cleanup` and `restore-cancel`.
+- Step first: none
+- Goes before or with: independent. T10-1 relies on the limit of 225, which stays.
+- Rough lines that go: 14

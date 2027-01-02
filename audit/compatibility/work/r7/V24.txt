@@ -1,0 +1,168 @@
+### V24-1 Old Markdown lint waiver
+- Kind: removal
+- The side-tab exception still exempts the former home of the Reader's blockquote.
+- Places: .impeccable/config.json:14–20, detector.ignoreValues
+- Proof: design/system/components.css no longer contains that rule. The blockquote is in web/src/reader/post-text.css:70 after the style and screen moves (5218ebc4, fd01c7ae). The wildcard now only hides unrelated future hits in the former file.
+- Needs a step first: none
+
+### V24-2 Orphan file test setup
+- Kind: removal
+- The second Paste created a different Item to own an orphan file.
+- Places: test/item-files.test.ts:133, beforeAll
+- Proof: 28bc8046 removed otherId and the orphan test, leaving the Paste. The media query at :137 restricts results to the first Item and all remaining requests use that Item or its PNG.
+- Needs a step first: none
+
+### V24-3 Lost Bot token answer fixture
+- Kind: removal
+- Drop the bot-token path from this test's simulated lost responses.
+- Places: test/token-controls.test.ts:23, lost
+- Proof: 28bc8046 removed the BotTokenScreen case. The remaining cases at :37 and :54 use TokensSection and useTokenSection. The actual Bot setup request in web/src/bot-setup/bot-token-api.ts:5 stays.
+- Needs a step first: none
+
+### V24-4 Default grammar on the inner parser
+- Kind: removal
+- bearerOf has an unused default for an omitted grammar.
+- Places: src/features/access/core/bearer.ts:30
+- Proof: presentedToken supplies its resolved grammar at :43. The direct calls at src/http/task-credential.ts:37 and src/features/ai/core/callback-credential.ts:37 explicitly select callback. Keep both grammars and the outer default at :41 used by src/http/access-steps.ts:48.
+- Needs a step first: none
+
+### V24-5 Partial wait pair
+- Kind: removal
+- The fallback for a wait reason with no retry time cannot fire.
+- Places: src/http/item-view.ts:31, waitOf, retryAt !== null
+- Proof: src/features/item/core/item-view-columns.ts:30 selects both fields from WAIT_VIEW_COLUMNS. Both subqueries use the same waiting-job predicate in one statement (src/core/jobs/job-waiting.ts:23–38), and next_attempt_at is required (src/core/schema/job-tables.ts:61). Model the pair together, keeping the no-job and status checks.
+- Needs a step first: none
+
+### V24-6 Missing last change aggregate
+- Kind: removal
+- The JS fallback to from duplicates the SQL result.
+- Places: src/features/backup/core/export-changes.ts:32–38, lastChange
+- Proof: A successful ungrouped max query returns one row even for an empty span. coalesce already substitutes from and a rejected read throws. Keep the SQL empty-span handling.
+- Needs a step first: none
+
+### V24-7 Manifest deferred for lack of space
+- Kind: removal
+- quiet cannot take the branch that returns a paused Export after trying to append the manifest. Its early record flush also has nothing to flush.
+- Places: src/features/backup/core/export-changes.ts:46–54,72–79,121 and src/features/backup/core/export-change-slice.ts:39,120–131,148
+- Proof: advanced requires an untouched writer before lastChange. Spending calls adds no bytes and every pending line includes a newline. Thus used is zero, records are still the input tally, and take always accepts even an oversized first file. Keep normal file overflow handling and the final records flush for slices that actually write rows.
+- Needs a step first: none
+
+### V24-8 Missing change page cursor
+- Kind: removal
+- The right side of page.last ?? after cannot run.
+- Places: src/features/backup/core/export-change-records.ts:42, tableRecords
+- Proof: after starts as the numeric pass.after. src/features/backup/core/export-pages.ts:172–181,235–249 already returns the numeric row marker or the supplied after. Empty pages also return through the done branch at :38 of tableRecords.
+- Needs a step first: none
+
+### V24-9 Missing source row for an encoded line
+- Kind: removal
+- takenFrom substitutes an empty object for a row that must exist.
+- Places: src/features/backup/core/export-record-files.ts:37–44
+- Proof: The first map creates one line per row and the second uses exactly those indexes synchronously. src/features/backup/core/export-pages.ts:188–198 builds the rows from validated records. Pair the row with its line instead of inventing a row.
+- Needs a step first: none
+
+### V24-10 Finished table without a taken page
+- Kind: removal
+- The separate finished list, union with its keys, missing-group fallback and ended.has test support impossible combinations.
+- Places: src/features/backup/core/export-slice.ts:40,116–117,179 and src/features/backup/core/export-record-files.ts:55–70
+- Proof: takeRows appends a Taken even for an empty page before recording its completion. A group with zero lines has only empty pages, which are done by src/features/backup/core/export-pages.ts:172–181. Iterate the groups directly. Keep the zero-byte entry for a table with no prior file and no lines.
+- Needs a step first: none
+
+### V24-11 Missing stream names inside a slice
+- Kind: removal
+- Four array lookups fall back to the empty initial stream name.
+- Places: src/features/backup/core/export-slice.ts:50,78,95,212
+- Proof: streamPosition at :55–62 returns zero or a valid index and rejects unknown streams. fill only advances one place at a time before CHANGES, the last element (src/features/backup/core/export-records.ts:42–47). The unfinished return is also guarded at :242. Keep the real initial empty string from src/core/schema/export-tables.ts:32.
+- Needs a step first: none
+
+### V24-12 Second Item file batch in a slice
+- Kind: removal
+- takeItemFiles carries prior itemCount and itemFiles into another batch that never starts.
+- Places: src/features/backup/core/export-slice.ts:129,138–139,146–163,180–181
+- Proof: Each slice starts with zero and an empty array. src/features/backup/core/export-items.ts:234–261,280–300 either fills the byte budget early (full), consumes the entire count limit including gone Items, or finishes and moves to CHANGES. All three stop fill. Keep the per-slice limits, cursor, partial Item and files from the single batch.
+- Needs a step first: none
+
+### V24-13 Unknown table in the Export refusal counter
+- Kind: removal
+- restorable treats a missing table specification as an unrestorable row.
+- Places: src/features/backup/core/export-refused-records.ts:29–35
+- Proof: Both table lists originate in BACKUP_TABLES (src/features/backup/core/export-records.ts:42 and src/features/backup/core/export-change-records.ts:10). The registry builds one spec per key or throws at initialization (src/features/backup/core/restore-registry.ts:175–192). Keep validation of the row and rejection of unknown external tables in Restore.
+- Needs a step first: none
+
+### V24-14 Unknown table after Restore layout validation
+- Kind: removal
+- scannedOf has an unreachable missing-spec case for record streams. The second stream === null test also cannot succeed after spec is defined.
+- Places: src/features/backup/core/restore-check-scan.ts:41–47
+- Proof: src/features/backup/core/restore-check.ts:151–161 validates ordinary and changed table names before supplying the layout. src/features/backup/core/restore-record-entries.ts:35–68 assigns positions only for RESTORE_ORDER. Keep the non-record path for other zip entries and the earlier unknown-table refusal.
+- Needs a step first: none
+
+### V24-15 Floating point row sizing
+- Kind: removal
+- numberBytes has a branch for a nonintegral numeric cell.
+- Places: src/features/backup/core/restore-row-size.ts:20
+- Proof: Both callers validate non-null rows before sizing (src/features/backup/core/export-refused-records.ts:34–35 and src/features/backup/core/restore-check-scan.ts:98–100,115–116). Numeric storage cells require integers or 0/1 in restore-cells.ts:39–44. The numeric overrides are whole counts, positions, literal 1 and Digest IDs (src/core/contract/digest-schema.ts:46–50). Rewrites produce text or null. Keep the eight-byte case for large integers.
+- Needs a step first: none
+
+### V24-16 Missing key on a deletion
+- Kind: removal
+- fitsRecord contemplates a null row with no key.
+- Places: src/features/backup/core/restore-row-size.ts:68, row === null ? undefined
+- Proof: Deletions come from changeLine with a validated key (src/features/backup/core/restore-changes.ts:57–65) or changedPage with a required string key (src/features/backup/core/export-pages.ts:242–246). Both callers forward it at restore-check-scan.ts:116 and export-change-slice.ts:144. Preserve deriving a key for ordinary Export rows and refusing invalid keys.
+- Needs a step first: none
+
+### V24-17 Wrangler state exclusion
+- Kind: unsure
+- The old local Worker state directory remains ignored beside .cloudflare.
+- Places: .gitignore:21
+- Proof: 13e91943 switched local runs to cf, and playwright.config.ts:73 and vitest.worker.config.ts:12 use .cloudflare. Some current cf tooling still uses Wrangler environment names (tools/live-deploy.sh:56). Source alone does not establish whether the installed tooling can still write .wrangler.
+- Needs a step first: Check a clean local build, dev run and Worker tests for generated state and protect any existing local state from being committed before lifting the exclusion.
+
+## Looked old but stays
+- src/core/contract/share-addresses.ts:47–52,63–77 — Filtering can expose a video ID (8e9fe1cb, test/link-identity.test.ts:38). Even today m.youtube.com/watch?t=1&??v=abc can leave /watch??v=abc after the search setter consumes one question mark. Reparsing that stored key exposes v=abc, so the mobile path lookup in src/core/kernel/link-naming.ts:54–77 still has a case.
+- src/features/backup/core/restore-rewrites.ts:53–55 — A wrong key still produces key-refused (src/core/contract/digest-failure.ts:31–33). Opening a fresh Digest job leaves the marker in place (src/core/digest-state/digest-opening.ts:23–28). Restore needs the interruption rule.
+- src/features/backup/core/restore-check-scan.ts:222,241 — checkUnit runs a final unit after the last entry to read committed changes. Zero-row tables have no counted stream (src/features/backup/core/restore-record-entries.ts:25–29).
+- test/restore-limits.test.ts:36,87 — A restored file can outlive its originating job. The synthetic large import cursor exercises the two current storage limits and hostile zip input.
+- test-worker/migrate.test.ts:12 — Concurrent first requests must apply even a single baseline once.
+- test/bot-bookmark-sync.test.ts:25–65 — Keep reordering, deletion and budget cases. Move the underlying script and harness addresses together (bot/scripts/threadsift.sh:37, test/bot-bookmark-sync-harness.ts:31). No old literal route in these cases.
+- src/features/item/http/with-counts.ts:5 — Cursor pages omit counts while first pages supply them (src/features/item/core/item-selection.ts:174–183, listItems).
+- .github/workflows/release.yml:140–144,158–163 — Per-attempt digests preserve evidence when runtime checks fail. Only checked digests publish (17cbeb07).
+- .github/workflows/release.yml:339–358 — The key path supports a current installation without a configured identity provider (docs/architecture/ci-releases-and-rollback.md:168).
+- .github/workflows/gate.yml:49–74,223–234 — Prior delivery and head checks prevent skipped checks or a stale deployment during current concurrent runs.
+
+## Files
+- read `~/.cache/threadsift-compat/src/.github/workflows/release.yml`
+- read `~/.cache/threadsift-compat/src/test/node-database-crash.test.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/share-addresses.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-change-records.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-change-slice.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-changes.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-record-files.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-refused-records.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/export-slice.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-scan.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rewrites.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-row-size.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-limits.test.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/filter-counts-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/bearer.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/http/with-counts.ts`
+- read `~/.cache/threadsift-compat/src/src/http/document-path.ts`
+- read `~/.cache/threadsift-compat/src/src/http/item-view.ts`
+- read `~/.cache/threadsift-compat/src/src/http/sender.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/worker/own-answers.ts`
+- read `~/.cache/threadsift-compat/src/test-worker/instance.ts`
+- read `~/.cache/threadsift-compat/src/test-worker/migrate.test.ts`
+- read `~/.cache/threadsift-compat/src/test/agent-token.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-bookmark-sync.test.ts`
+- read `~/.cache/threadsift-compat/src/test/item-files.test.ts`
+- read `~/.cache/threadsift-compat/src/test/share.test.ts`
+- read `~/.cache/threadsift-compat/src/test/token-budget-race.test.ts`
+- read `~/.cache/threadsift-compat/src/test/token-controls.test.ts`
+- read `~/.cache/threadsift-compat/src/.claude/settings.json`
+- read `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/UPSTREAM.md`
+- read `~/.cache/threadsift-compat/src/.github/workflows/gate.yml`
+- read `~/.cache/threadsift-compat/src/.gitignore`
+- read `~/.cache/threadsift-compat/src/.impeccable/config.json`
+- read `~/.cache/threadsift-compat/src/.oxfmtrc.json`
+- read `~/.cache/threadsift-compat/src/design/system/font-faces.ts`
+- read `~/.cache/threadsift-compat/src/oxlint.config.ts`

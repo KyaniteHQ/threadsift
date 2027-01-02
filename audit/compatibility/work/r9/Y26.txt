@@ -1,0 +1,88 @@
+# Share Y26
+
+### Y26-1 The rule for a Digest "ahead" of its Item, and the two-valued `DigestRule`
+- Kind: removal
+- What / which older thing it serves: `"current"` and `"stored"` differ only for a Digest whose `generation` is above its Item's. Such a row came from a Restore of a zip whose Export read the Item before a refresh and the Digest after it (commit 654bde46, 2026-12-13).
+- Places: in this share: the parameter `rule: DigestRule = "current"` of `selectItems` (`src/features/item/core/item-selection.ts:58`, `:70`, type import `:9`) and `digestOn("stored")` (`src/core/digest-state/tidying-rows.ts:61`). Root: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule`, `digestOn`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`). Users: `src/features/catalog/core/filing.ts:40-41`, `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search-rebuilt.ts:125,170-171`, `src/features/item/core/search.ts:131,152`, `src/features/item/core/thread-generation.ts`, `thread-store.ts:21-45`, `thread-read.ts:116-148`, `digest-reads.ts:66`, `src/features/item-note/core/plan-source.ts:50`. Test `test/digest-state.test.ts:136-158`, doc `docs/architecture/module-rules.md:45`.
+- Proof: Commit b18827cf (2026-12-20, "write every change made while an Export runs into its zip") removed the cause. An Export now ends only when no library change is left (`src/features/backup/core/export-changes.ts:72-79`), so the last record of the Item and of the Digest agree. Outside Restore an Item's `generation` only rises (`+ 1` in `publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`), and a Digest takes the Item's own number under a guard on it (`digest-publish.ts:83,120`, `digest-opening.ts:57`). Not run as an experiment; this rests on reading the code. Keep `hasOlderDigest`: a Digest of an older text is current behaviour. Only a hand-made zip could still bring such a row. I found no check of it in the Restore files I searched for `generation`, so Restore should refuse it if the rule goes; without the delete, 654bde46 says the next fetch fails on the primary key of `threads`.
+- Needs a step first: count `digests` joined to `items` where `digests.generation > items.generation` in each Instance. Where there are rows, refresh those Items (the next fetch that stores a text deletes the ahead Digest) before the removal.
+
+### Y26-2 `selectItems` takes a rule that no caller passes
+- Kind: removal
+- What / which older thing it serves: the third parameter was added for file planning, which read Items through `selectItems` in December (654bde46). File planning now has its own query.
+- Places: `src/features/item/core/item-selection.ts:55-72` (`rule`), import `:9`
+- Proof: the three callers pass two arguments: `item-selection.ts:75`, `detail-reads.ts:16`, `search-rank.ts:60`. `plan-source.ts:50` calls `digestOn("stored")` itself. This can go alone, also when Y26-1 is refused.
+- Needs a step first: none
+
+### Y26-3 `copy_layout`: a new Daily copy at once after an update that changes the database
+- Kind: removal, my choice
+- What / which older thing it serves: each Daily copy stores a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. A copy or a running copy of another build then does not count.
+- Places: in this share: `src/core/export-runs/export-state.ts:43` (`CopyColumns`), `:70-76` (`openedCopy`), `:112-117` (`copiesNoLongerCurrent`); `web/src/settings/daily-copy-text.ts:14` ("and after an update that changes the database"). Elsewhere: `src/core/schema/export-tables.ts:22,44`, `src/features/backup/core/daily-copy-rules.ts:16-18,35` (`currentLayout`), `daily-copy.ts:75,80`, `daily-copy-status.ts:44`, `export-format.ts:137` (`buildLayout`), `test/daily-copy.test.ts:84,97`, `test/daily-copy-races.test.ts:114,187-202`, `docs/architecture/export-backup-and-restore.md:26`, `docs/guides/self-hosting.md:146`.
+- Proof: within one build the hash is a constant, so the comparison can differ only for a row of another build, or for the empty value that the start of a Restore writes. Commit d912940c (2026-12-28) had already dropped the stored layout of an Export run; 51d299ff brought it back for copies the next day. He loses: after an update with a new migration, the first copy that the new build can restore comes up to a day later, and a copy that the old build began is finished by the new one.
+- Current part to keep: the empty value marks copies of the library from before a Restore (`restore-start-clearing.ts:20`, `daily-copy-status.ts:44`, `daily-copy.ts:75`). A plain mark does that. Keep `inBucket` too, because the owner can change the bucket.
+- Needs a step first: update only while no Daily copy is running.
+
+### Y26-4 Protection of the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype/` was deleted from the repository on 2026-12-24 (d320395e). Ignore rules, dev server denials, a test line and doc sentences for its local data stayed.
+- Places: in this share: `test/dev-server-files.test.ts:18`. Elsewhere: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `AGENTS.md:88` (first sentence up to the colon), `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: `design/` holds only `system`. No file of the tree reads or writes `design/prototype/data.json` or `design/prototype/img/`; the only mentions are the ones above. The rule "all fetched content stays out of git" in AGENTS.md stays.
+- Needs a step first: delete or move the folder `design/prototype/` in every checkout of the owner that still has it. It holds real saves, and without these rules git would offer it and the dev server would serve it.
+
+### Y26-5 "The bot never moves back to an older release"
+- Kind: unsure
+- What / which older thing it serves: the branch for an Instance that expects an older bot release than the installed one, which needs an Instance rolled back to an older build.
+- Places: in this share: `bot/README.md:19` (last clause, and "when it is newer than the bot's"). Chain: `bot/scripts/threadsift.sh` (`settled` outcome 7, `told_once older`, `notice-older`), `bot/update.md` step 2 (`older <tag>`), `docs/architecture/extension-and-threadsift-bot.md:36`, the state `ahead` in `src/core/contract/bot-install-contract.ts:56` and `src/features/ai/core/bot-install.ts:41`, `test/bot-install.test.ts:57`.
+- Proof: with only today's build of both parts the tags are equal and nothing reaches it. It is unsure because the comparison also refuses a downgrade, and a refusal stays by the brief. The separate word, notice and Settings state for that case are the part that looks like burden; a plain refusal would do.
+- Needs a step first: a new bot release, installed by the owner's Bot.
+
+## Looked old but stays
+- `src/features/x/core/x-check-slice.ts:39` `startedAt > now + DAY_MS`: a clock that was set back (`test/clock-set-back.test.ts`).
+- `src/features/x/core/x-check-slice.ts:10` `OLD_POST_AGE_MS`: old posts, not an old build; splits a check that X could not finish.
+- `src/features/catalog/core/tidy-kind.ts:180` `tidying-stale`: ends a run whose earlier answer went stale, so that a run asks the AI at most 3 times (d33f7b97).
+- `src/core/export-runs/export-state.ts:36` `retiredExportRuns`: Exports that hold a removed X post.
+- `src/core/export-runs/export-state.ts:156-159` `open` copies kept for 24 hours: a bucket can store a late upload after the DELETE.
+- `src/features/backup/core/export-changes.ts:76` `Math.max(changes.from, slice.floor)`: the tally starts at 0 and the run at `changes_from`.
+- `src/core/kernel/retry-after.ts:13-17` the RFC 850 and asctime dates: the HTTP standard tells a reader to accept them.
+- `src/core/contract/addresses.ts:93-117` the retired address blocks: they refuse, and cost nothing.
+- `web/src/settings/ai-text.ts:51` `recommendationFallback` ("yet"): the CLI in the container is another program with its own version.
+- `web/src/settings/ai-text.ts:12-118`: every sentence is used, by name or as `AI_TEXT[reason]` in `use-ai-form.ts:42`.
+- `src/core/schema/supplied-digest-tables.ts:10` `id` beside the unique `item_id`: it tells a replaced supplied Digest from the one a job read (`digest-input.ts:57`).
+- `web/src/settings/use-setting-arrival.ts:30` `previous`: the setting the owner just left.
+- `bot/README.md:9`, `:11`, `:39`, `:46`, `:49` the dated trials: they explain why the template carries one skill and no routine today.
+- `bot/README.md:29` an Instance that starts before the tag is readable waits: the normal order of a release.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-changes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/log-recovery.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/door.css: read
+- ~/.cache/threadsift-compat/src/test/dev-server-files.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-replies-ranked.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/StyleTiles.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/schema/supplied-digest-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-slice.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/waiting-api.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-slice.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/addresses.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/LoadingFilters.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/retry-after.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-part-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/code-points.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-selection.ts: read
+- ~/.cache/threadsift-compat/src/test/ai-task-read.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/tidying-rows.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/fetcher-modules.ts: read
+- ~/.cache/threadsift-compat/src/src/core/export-runs/export-state.ts: read
+- ~/.cache/threadsift-compat/src/bot/README.md: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-kind.ts: read
+- ~/.cache/threadsift-compat/src/test/copy-bucket-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/frame.css: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-setting-arrival.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-backup.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/LICENSE: read
+- ~/.cache/threadsift-compat/src/web/src/base/serial-queue.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-rows.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-refusal.ts: read

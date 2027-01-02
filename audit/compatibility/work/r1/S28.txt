@@ -1,0 +1,155 @@
+# S28: web/src/settings (screens A to X)
+
+### S28-1 A Restore that failed after it wrote records (`holdsLibrary`)
+- Kind: removal
+- What / which older thing it serves: the state `failed` with `holdsLibrary: true`. It appears only when the Instance is updated to a build with another migration or record layout while a Restore is running or paused past its check. The file picker is hidden for it, two messages exist only for it, and the library hold has a branch of its own for it. It is overlap between two builds.
+- Places:
+  - UI: `web/src/settings/RestoreBlock.tsx:183-184` (`!view.holdsLibrary`; becomes `return true`), `web/src/settings/restore-text.ts:132` (`OTHER_RELEASE_HELD`), `:135` (`OTHER_BUILD_HELD`), `:138-160` (`heldRefusalLabel`), `:183` (the choice between the two texts)
+  - Contract and status: `src/core/contract/restore-contract.ts:269` (`holdsLibrary`), `src/features/backup/core/restore-state.ts:176`
+  - Hold: `src/core/library-hold/restore-hold.ts:20` (only the part `or (state = 'failed' and wrote = 1)` of `HOLDS_LIBRARY`)
+  - Job: `src/features/backup/core/restore-check-unit.ts:102-121` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`; it becomes a plain `await input.zip.releaseFor(input.migration)`)
+  - API text: `src/http/openapi.ts:96` ("or it failed after it wrote records and waits to be resumed or cancelled"), `src/features/backup/http/restore-route-text.ts:49` ("or it failed after it wrote records") and the part about `holdsLibrary` in `:71`
+  - Docs: `docs/architecture/export-backup-and-restore.md:36` ("checks this again before each unit") and `:38` (the rule that every migration that changes rows starts with an insert into `guards`)
+  - Migrations that carry that guard: `migrations/0002_one_digest.sql:1`, `0006_tidy.sql:1`, `0007_agent_change.sql:1`, `0008_highlight_note.sql:1`. They go with the single baseline.
+  - Tests: `test/restore-holding.test.ts` (whole file), `test/library-hold.test.ts:35-45` (the "failed after it wrote" steps), `test/restore-steps.test.ts:98-108`, `test/restore-object-recovery.test.ts:70-81`, `test/migration-fixtures.ts:58-73` (`FAILED_RESTORE` and its entry), `test/restore-fixtures.ts:208-216` (the `"other-release"` and `wrote` parameters of `holdLibrary`), and the expected field in `test/restore-check.test.ts:47` and `test/restore-upload.test.ts:126`
+- Proof:
+  - `restores.wrote` becomes true only in `libraryWritten` (`src/features/backup/core/restore-lifecycle.ts:225`), called only from `src/features/backup/core/restore-records.ts:117`, so only in the phase `tables`, after the check.
+  - The move `refuse` (running to failed) is made only by `endedUnit(... move: "refuse")` in `restore-check-unit.ts:93`. Its two callers are `checkUnit` (phase `check`, nothing written yet) and `verifiedRelease`. `verifiedRelease` answers a refusal only for `other-release` and `other-build` and rethrows everything else.
+  - The check has already compared the same frozen zip with the migration and layout of the running build. A later mismatch therefore needs another build or another migration in the same database.
+  - The tests produce it only by inserting `9999_newer.sql` into `d1_migrations`, or by staging the row.
+  - Commits: 5de583c0 (2026-11-28, #844) says "A Restore that a newer migration ended with `other-release` past the check kept the rows it had written". 861bee23 (2026-11-28, #865) added the texts.
+- Must keep working:
+  - The comparison in phase `check` (`readManifest`, `tableOfOtherBuild`). It refuses an incompatible zip before a row is written, with state `failed` and nothing held.
+  - The comparison may also stay in the later phases as a plain error. The job then uses up its tries and the Restore becomes `paused`, which holds the library and offers Cancel. That is what rejects the mismatch afterwards.
+  - `wrote` itself stays: it selects between the short cancel and the undo (`restore-lifecycle.ts:177`, `:186`, `restore-undo.ts:48`) and names the current file generation (`src/core/stored-files/item-file-objects.ts:26`).
+  - `failed` stays cancellable.
+- Needs a step first: on each Instance, finish or cancel any Restore before the update, and do the same before every later update. Read-only check: `select id, state, wrote from restores where id = (select max(id) from restores)` must not show `uploading`, `running`, `paused`, `cancelling`, `cancel-failed`, or `failed` with `wrote = 1`.
+- Confidence: high that only a build change reaches it. Medium on removing the `guards` rule for later migrations: that one is "my choice", and without it a later migration can meet a half-restored library if he forgets the step.
+
+### S28-2 Codes and texts that explain a zip of another release
+- Kind: removal, my choice
+- What / which older thing it serves: `other-release` and `other-build` tell the owner that a zip comes from another Threadsift build, and that he should restore it with that build and then update. A zip of today's build restored by today's build never gets them. The comparison only refuses a mismatch and stays. The separate recognition and the advice about running the older build serve only another build.
+- Places: `src/core/contract/restore-contract.ts:130-131`, `src/features/backup/core/restore-check.ts:52-57`, `src/features/backup/core/restore-check-unit.ts:34-38`, `:116`, `web/src/settings/restore-text.ts:105-108` (`REFUSAL_TEXT`), `:140-143`, shown by `web/src/settings/RestoreBlock.tsx:224`; tests `test/restore-check-variants.ts:120`, `:138`; `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library") and the steps it links in `docs/guides/self-hosting.md`, section "Keep a daily copy in a bucket"
+- Proof: `grep -rnE "other-release|other-build"` finds only these producers and texts, plus the places of S28-1. `readManifest` throws the first when `d1_migrations` differs, `readRelease` throws the second when the column names differ. 861bee23 (2026-11-28) and b18827cf (2026-12-20, #1092) last changed the wording.
+- Must keep working: both comparisons. Afterwards the zip is refused with the existing code `format` ("The zip isn't in the export format ... Nothing was restored").
+- Needs a step first: none in the code. Any zip or Daily copy he still wants from an older build has to be restored with that build and converted first.
+- Confidence: medium. What he loses is the reason: with `format` alone, an old Daily copy looks like a damaged file. Keeping one code with one neutral sentence is a fair middle way.
+
+### S28-3 Agent token with "unreadable" scopes
+- Kind: removal
+- What / which older thing it serves: a list entry, an API form and a sentence for a token whose stored `scopes` are not a list of today's scope names. Only a build with other scope names writes such a value, for example the removed `digest` or `reddit`.
+- Places: `web/src/settings/TokenRow.tsx:248-250`, `web/src/base/access-text.ts:200-201` (`scopesNone`), `web/src/settings/token-marks.ts:11`, `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:13`, `:102` (`TokenSchema` can use `ScopeListSchema.readonly()`, which makes `CreatedTokenSchema` in `:104` the same schema), `src/features/access/core/tokens.ts:13`, `:43-49`, `:54`, `createdOf` (its only reason is to give the created token readable scopes), `src/features/access/http/access-contract.ts:204` (the words `{"kind":"unreadable"}` when the Instance cannot read them), `test/token-scopes.test.ts:6` and the block "a token with stored scopes that the instance does not know" (to the end of the file)
+- Proof:
+  - The only writer of `agent_tokens.scopes` is `createToken` (`tokens.ts`), which stores `JSON.stringify` of scopes that `CreateTokenRequestSchema` or `botTokenScopes` allowed. The only other writer is the conversion in `migrations/0007_agent_change.sql:13`.
+  - `agent_tokens` is not in an Export or a Restore (84605e5b says so, and the Restore text "no agent tokens").
+  - The test makes the state by writing SQL into the table.
+  - 1a54df54 (2026-12-30, #1438) relied on it: "The `reddit` scope of an agent token is no longer read, so a token that holds it stops working." Introduced by 935ac07e (2026-11-12, #311) and 84605e5b (2026-11-20, #668), turned into its own state by b18827cf (2026-12-20, #1092).
+- Must keep working: a bad value must never grant access. A strict `ScopeListSchema.parse` rejects it: calls with that token then answer 500 and `GET /api/tokens` fails for the whole list, which 84605e5b fixed on purpose. If he wants damaged storage to stay harmless, keep `scopesOf(...) ?? []` and drop only the separate state and its text. The row then shows no scopes and can still be revoked.
+- Needs a step first: on each Instance revoke or convert tokens with old names. Read-only check: `select id, name, scopes from agent_tokens where not json_valid(scopes) or exists (select 1 from json_each(iif(json_valid(scopes), scopes, '[]')) where value not in ('read','add','change','delete'))` returns nothing.
+- Confidence: high that no current input makes the value. Medium on the label, because damaged storage would also reach it.
+
+### S28-4 The "during a restore" branch of the bot update toggle
+- Kind: removal
+- What / which older thing it serves: `SavedToggle` accepts the answer "a Restore is running" and asks for a `restoring` text. The removed Reddit archive toggle needed it. The one toggle left never gets that answer.
+- Places: `web/src/settings/SavedToggle.tsx:1` (import of `Restoring`), `:13` (`restoring` in `SavedToggleText`), `:28` (`| Restoring`), `web/src/settings/BotUpdateSection.tsx:19` (`restoring: BOT_UPDATE_TEXT.saveFailed`, which repeats the failed text)
+- Proof: `grep -rn SavedToggle` gives one user, `BotUpdateSection.tsx:57`. Its `saveBotUpdate` (`web/src/settings/bot-update-api.ts:11`) uses `savedSetting`, which parses a `BotUpdateView` or throws and never returns `RESTORING`. On the server `saveBotUpdate` (`src/features/ai/core/bot-install.ts`) writes without the library hold, and its route lists no 503. In `1a54df54^` the other user was `RedditSection.tsx:33` with its own `REDDIT_TEXT.restoring`. 1a54df54 (2026-12-30, #1438) removed that user.
+- Must keep working: `useSaveOnPick` (`web/src/look/use-save-on-pick.ts`) keeps the branch for `ReadingLanguagePicker.tsx`, whose save does answer `RESTORING`. Its `texts.restoring` has to become optional, or the toggle has to pass a text.
+- Needs a step first: none
+- Confidence: high
+
+### S28-5 Optional `exception` of `LoadedSection`
+- Kind: removal
+- What / which older thing it serves: a settings part without an entry in the list's warnings. The removed Reddit archive toggle was the last one.
+- Places: `web/src/settings/LoadedSection.tsx:17` (`exception?:` becomes required), `:51` (the `exception === undefined ? null :` branch)
+- Proof: `grep -rnE "<LoadedSection"` gives four users, and all pass `exception`: `AiSection.tsx:15`, `BotUpdateSection.tsx:78`, `GithubSection.tsx:56`, `GrokBotSection.tsx:39`. In `1a54df54^:web/src/settings/RedditSection.tsx` the last `LoadedPart` passed none. 1a54df54 (2026-12-30, #1438) removed it.
+- Must keep working: `after` stays optional, because only the Grok Bot section passes it.
+- Needs a step first: none
+- Confidence: high
+
+### S28-6 Attribute `data-choice`
+- Kind: removal
+- What / which older thing it serves: a hook for the measuring code of the removed model picker.
+- Places: `web/src/settings/ChoiceList.tsx:91`
+- Proof: `grep -rnE "data-choice|dataset.choice"` over the whole repository gives this line only. The reader was `web/src/settings/ModelRegion.tsx:88` (`querySelectorAll("[data-choice]")`). 5218ebc4 (2026-12-24, #1140) added both, and 6a584e54 (2026-12-30, #1439) removed the reader with the API-key Providers.
+- Must keep working: nothing uses it.
+- Needs a step first: none
+- Confidence: high
+
+### S28-7 Bot state "ahead"
+- Kind: removal, my choice
+- What / which older thing it serves: the case that the Threadsift bot runs a newer release than the Instance expects. That needs an Instance of an older build, for example after a rollback, or a published template that is newer than the Instance.
+- Places: `web/src/settings/bot-update-text.ts:19-20` (`stateAhead`), `:44-45`, shown by `web/src/settings/BotUpdateSection.tsx:53-55`; `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `src/features/ai/http/bot-install-routes.ts:35-36` (the words on `ahead`); `test/bot-install.test.ts:42`, `:57`. The bot has a matching part: outcome 7 and the word `older` in `bot/scripts/threadsift.sh:880-883`, `:409`, `:806`, `:828`.
+- Proof: `stateOf` returns `ahead` only when the reported number is above `EXPECTED_BOT_RELEASE`. The bot installs only the release that the Instance names in its answer, so with today's bot and Instance the two are equal. Added by d64a5542 (2026-11-29, #847).
+- Must keep working: `waits`, `skill-waits`, `refused` and `unreported`. They are steps of the normal update of the bot and of its first report. `releaseNumber` also serves `src/features/ai/core/bot-release-wake.ts:48`. The bot's own refusal to install an older release may stay as a plain refusal.
+- Needs a step first: update every Instance, so that none expects an older release than his bot has. Read-only check: Settings, Threadsift bot, compare "Bot version" with "Expected release".
+- Confidence: medium. Without the state such a bot would show as `waits`, "on an older release", which is wrong. So he loses a true sentence after a rollback of the Instance or an early update of the bot.
+
+## Looked old but stays
+- `web/src/settings/AiProviderFields.tsx:68-72`, `fallsBack` and `recommendationFallback`: Claude Code and Codex are programs the owner installs on the data volume (`Containerfile:22`), so their version differs from the build, and a failed version probe gives no recommendation.
+- `web/src/settings/AiProviderFields.tsx:114-122` and `AiNotes.tsx:41`, unavailable Providers: a container without the program, and Cloudflare, where only Grok Bot runs.
+- `web/src/settings/AiFields.tsx:13`, `listed === undefined`: `models` is a partial record, and the check narrows it for the type.
+- `web/src/settings/AiModelFields.tsx:44-46`, a saved model that is not in the list: the owner can type any name under Other, and the list of the CLI changes.
+- `web/src/settings/AiModelFields.tsx:55-68`, `:109`, `runs`, `label` and `source === "fixed"`: Claude Code lists aliases, and the documented list is used when its probe fails.
+- `web/src/settings/AiModelFields.tsx:131-139`, the free effort field: Codex gives no levels for a typed model.
+- `web/src/settings/AiProviderFields.tsx:19`, `AiSelect` beside `ChoiceList`: both are used today (Provider, choice and language; model and effort).
+- `web/src/settings/ExportForm.tsx:66-92`, refused records and Items: `github-fetch.ts` stores GitHub's description without a limit of its own, while Restore has one.
+- `web/src/settings/ExportForm.tsx:86`, `title ?? UNTITLED`: the API allows an Item without a title, and a link save can have none.
+- `web/src/settings/RestoreBlock.tsx:47-48`, `unknownFile`: a second browser, or cleared storage, during an upload.
+- `web/src/settings/RestoreBlock.tsx:46`, `cancelledKept`: links saved after the cancel make the library not empty.
+- `web/src/settings/RestoreBlock.tsx:126`, `resumable`: the uploaded parts of a paused Restore are deleted after a day.
+- `web/src/settings/RestoreBlock.tsx:228`, `onlyWaitingLinks`: Waiting links are a current feature and block a Restore.
+- `web/src/settings/BotUpdateSection.tsx:25`, `unreported`: a new Instance, or a bot that has not run yet.
+- `web/src/settings/PasskeyPart.tsx:65`, passkeys of another address: one Instance can be opened at two addresses, and a passkey works only at its own.
+- `web/src/settings/PasskeyAdd.tsx:51` and `PasskeyRemoval.tsx:46`, the default text: refusal codes without a text of their own, such as `passkey-refused` and `not-asked`.
+- `web/src/settings/OwnerKeySection.tsx:18-29`, spent reset code: the owner left the used `OWNER_RESET_CODE` in the configuration.
+- `web/src/settings/GithubSection.tsx:35` and the state `unreadable` of a key: a changed or missing `THREADSIFT_SECRET_KEY`.
+- `web/src/settings/TokenRow.tsx:255-259`, "May be from the failed attempt": a lost answer to a create request.
+- `web/src/settings/TokensSection.tsx`, `AccessActions.tsx:41`, the answer `changed`: a second tab created or revoked a token.
+- `web/src/settings/XCheckPanel.tsx:56-59`, `restoring` and `library-changed`: a Restore that starts in another tab.
+- `web/src/settings/SettingIcon.tsx:4`, the id `x-posts` beside the Source `x`: the current address of that setting, not an alias.
+- `web/src/settings/DailyCopyBlock.tsx:28`, `not-set-up`: a new Instance has no bucket.
+
+## Files
+- web/src/settings/AccessActions.tsx: read
+- web/src/settings/AiFields.tsx: read
+- web/src/settings/AiForm.tsx: read
+- web/src/settings/AiModelFields.tsx: read
+- web/src/settings/AiNotes.tsx: read
+- web/src/settings/AiOutcome.tsx: read
+- web/src/settings/AiProviderFields.tsx: read
+- web/src/settings/AiSection.tsx: read
+- web/src/settings/BackupSection.tsx: read
+- web/src/settings/BackupState.tsx: read
+- web/src/settings/BotUpdateSection.tsx: read
+- web/src/settings/BudgetEdit.tsx: read
+- web/src/settings/BudgetField.tsx: read
+- web/src/settings/ChangeOwnerKeyForm.tsx: read
+- web/src/settings/ChoiceList.tsx: read
+- web/src/settings/DailyCopyBlock.tsx: read
+- web/src/settings/ExportForm.tsx: read
+- web/src/settings/GithubSection.tsx: read
+- web/src/settings/GrokBotSection.tsx: read
+- web/src/settings/LoadedSection.tsx: read
+- web/src/settings/LookSection.tsx: read
+- web/src/settings/OwnerKeySection.tsx: read
+- web/src/settings/PageGhost.tsx: read
+- web/src/settings/PasskeyAdd.tsx: read
+- web/src/settings/PasskeyPart.tsx: read
+- web/src/settings/PasskeyRemoval.tsx: read
+- web/src/settings/ReadingLanguagePicker.tsx: read
+- web/src/settings/RestoreBlock.tsx: read
+- web/src/settings/SavedToggle.tsx: read
+- web/src/settings/ScopePicker.tsx: read
+- web/src/settings/SettingIcon.tsx: read
+- web/src/settings/SettingsColumns.tsx: read
+- web/src/settings/SettingsList.tsx: read
+- web/src/settings/SettingsPage.tsx: read
+- web/src/settings/SettingsSection.tsx: read
+- web/src/settings/SettingsSections.tsx: read
+- web/src/settings/TokenForm.tsx: read
+- web/src/settings/TokenFormFields.tsx: read
+- web/src/settings/TokenList.tsx: read
+- web/src/settings/TokenRow.tsx: read
+- web/src/settings/TokensSection.tsx: read
+- web/src/settings/XCheckPanel.tsx: read
+- web/src/settings/XForms.tsx: read

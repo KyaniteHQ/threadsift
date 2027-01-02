@@ -1,0 +1,131 @@
+# S23: web/src/base/x-*, web/src/data, web/src/store
+
+### S23-1 The "no-route" answer to a delete, kept for an Instance of an older build
+- Kind: removal
+- What / which older thing it serves: `POST /api/items/{id}/delete` answering 404 because the Instance runs a build without that route (a rollback, or a newer tab beside an older server). The tab then hides its own failure message and shows "This page is from a different version of Threadsift."
+- Places: `web/src/store/delete-api.ts:51-52` (`case 404`); `web/src/store/deletion.ts:16` (`Refusal`), `:115`; `web/src/store/deletions.ts:65` (`refused("no-route")`, see S23-2), `:146` (the silence of the failure message); `web/src/store/library-deletions.ts:5` (import), `:32-34` (`showOtherVersion()`). No test, tool or doc names it now.
+- Proof: today's route has no 404. `src/features/item/http/guarded-delete-route.ts:54-65` declares 200, 401, 403, 409 and 412, and an Item that is not there answers 200 with `outcome: "gone"` (`:81-83`, `src/core/compose/guarded-delete.ts:49,64`). The only 404 for an `/api/` path is the unrouted one (`src/http/app.ts:48`), so the route itself must be missing. The page always sends a numeric id. `grep -rn "no-route"` finds only the places above. Came with 5218ebc4 (2026-12-24, #1140); its test stand-in was a field named `oldRelease` (`git show 5218ebc4:test/deleting-instance.ts`, lines 13 and 54), and that test went in 28bc8046 (#1162). AGENTS.md:46 ends the need.
+- Must keep working: a refusal that is no 5xx still ends in "Couldn't delete" with a Delete button. Without the case, a 404 falls to `default` (`delete-api.ts:57-60`) and becomes `refused`, which does exactly that.
+- Needs a step first: none. Reload open tabs after an update.
+- Confidence: high
+
+### S23-2 Delete works around an Instance that sends no `threadsift-now` header
+- Kind: removal
+- What / which older thing it serves: an Instance of a build from before the header. `press` refuses with the version message when no Instance time was heard, and `Deletion` falls back to the browser's clock.
+- Places: `web/src/store/deletions.ts:64` (second half of the condition) and `:65`; `web/src/store/deletion.ts:32` (`number | null`), `:73` (`?? this.calls.now()`); `web/src/base/instance-clock.ts:4` and `:12-14` (the null state).
+- Proof: every gated API answer carries the header (`applyClock` at `src/http/access.ts:173`, `src/http/response-headers.ts:30-32`), and `web/src/base/calls.ts` `asked` hears it on every answer. Library screens mount only after the `/api/session` answer, so the time is known before a Delete button exists, and `ahead` is never set back to null. Even with an old Instance, the fallback in `deletion.ts:73` cannot run, because `deletions.ts:64` already refused. The header, the check and the fallback all came with 5218ebc4 (#1140). The other half, `signIn === null`, holds only for a demo visitor (`web/src/data/database-context.ts:58`), whose Reader draws no Delete (`web/src/reader/ReaderMore.tsx:65`); it is a type guard and can just return false.
+- Must keep working: `notAfter` counted from the Instance's clock, not the browser's. The variable needs some start value before the first answer, so either throw when it is unset or keep one plain `return false`; drop the message and the clock fallback.
+- Needs a step first: none
+- Confidence: high for the fallback at `deletion.ts:73`; medium for the null check, because a reverse proxy that strips unknown headers would also reach it. No doc names such a proxy as supported.
+
+### S23-3 The message "This page is from a different version of Threadsift."
+- Kind: removal
+- What / which older thing it serves: a browser tab that an older or newer build served, talking to today's Instance. Any answer that does not match the page's schema shows the message with a Reload button.
+- Places: `web/src/base/version-message.ts` (whole file); `web/src/base/calls.ts:7` (import), `:171` (call in `parsedBody`); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/store/library-deletions.ts:5,33` (S23-1). `reloadPage` in `web/src/base/module-unavailable.ts:3` stays, because the message for a code chunk that did not load uses it. No test, smoke flow or doc names the message.
+- Proof: page and Instance build their schemas from the same `src/core/contract` files, so within one build an answer of the Instance parses. An answer that is no JSON (a proxy's page) throws in `response.json()` before the message. `grep -rnE "showOtherVersion|OTHER_VERSION|different version"` gives only the places above. Came with 5218ebc4 (#1140), whose message says "A shelf request from a page that the Instance does not serve any more shows the message about versions"; the text was reworded in 203daa81 (#1200). AGENTS.md:46: "nothing serves [...] an older tab".
+- Must keep working: `parsedBody` still throws the parse error, so each screen shows its own failure text and nothing wrong is drawn. What is lost: a tab left open across an update shows a general failure without the hint to reload.
+- Needs a step first: none in the data. After each update the owner reloads his open tabs.
+- Confidence: high that it serves only another build. It also helps with every later update, so the owner may want to treat it as "my choice".
+
+### S23-4 `databaseOfKey` still tells old forms of the Restore fingerprint key apart
+- Kind: removal
+- What / which older thing it serves: keys of earlier builds under `threadsift.restore.`, above all `threadsift.restore.<id>` without a database. The strict parse makes a switch of library skip such a key.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-20` (`databaseOfKey`); `web/src/data/library-switch.ts:4,15-19` (its one caller). No test names it (`test/sign-out-forgets.test.ts` tests only read, write and sign-out).
+- Proof: the only writer is `keyOf` (`library-entries.ts:22-24`, `threadsift.restore.<database>.<id>`), called through `writeFingerprint` from `web/src/settings/restore-fingerprint.ts:21`. So the `undefined` result for a missing id, an empty database, an id that is no number or extra parts cannot occur with today's keys. The form without a database ended in 5165a806 (2026-11-28, #857). `WHOLE_ID` and the parse came with that commit; d912940c (2026-12-28, #1400) removed the reading of the old form and left the parse that recognises it.
+- Must keep working: entering another library deletes the fingerprints of every other library and keeps its own. `isLibraryEntry(key) && !key.startsWith(PREFIX + database + ".")` does that, and it also deletes a leftover old key instead of keeping it.
+- Needs a step first: none. A look in the browser's console, `Object.keys(localStorage).filter((key) => key.startsWith("threadsift"))`, shows old keys; signing out already deletes every `threadsift.restore.` key.
+- Confidence: high that no key of today reaches it, medium that it counts as support for the old form rather than plain caution
+
+### S23-5 The file name `kept-strip.ts`
+- Kind: removal (a rename)
+- What / which older thing it serves: the strip in the Reader and the Library that showed the share of kept comments. The strip is gone; the file now makes the facts line of a row and the header of the Reader.
+- Places: `web/src/store/kept-strip.ts`; imports in `web/src/library/ItemRowLines.tsx:8` and `web/src/reader/ReaderColumn.tsx:11`.
+- Proof: the file came with 2dd35abc (#824). 5218ebc4 (#1140) says "Remove the kept bar (keptShare, rd-share, it-share, --kept, --kept-h, --strip-share)". Its two exports are `rowFacts` and `readerFacts`, and both are used. `grep -rnE "keptShare|kept-h|it-share|rd-share"` over web, design, smoke, tools and docs finds nothing.
+- Must keep working: both functions, unchanged.
+- Needs a step first: none
+- Confidence: high; it is only a name
+
+### S23-6 The `outcome` of a guarded delete, which the web app does not read
+- Kind: unsure
+- What / which older thing it serves: no older build that I could find. `{ "outcome": "deleted" | "gone" }` is sent on each 200, and the one client throws it away.
+- Places: `src/core/contract/guarded-delete-contract.ts:28`; `src/features/item/http/guarded-delete-route.ts:15,56-59,83`; `src/core/compose/guarded-delete.ts:27,49,64`; `web/src/store/delete-api.ts:9,46`; tests `test/guarded-delete-fixtures.ts:19,52-54`, `test/guarded-delete.test.ts:21,23,62`, `test/guarded-delete-session.test.ts:52`.
+- Proof: `deleteItem` parses the body and returns `gone` for both values. The route is for the owner's session only, so no agent token can call it. No commit shows a client that read the value (`git log -S'outcome === "gone"'` is empty).
+- Must keep working: a repeated delete still answers 200, and the tests still tell a delete from a repeat (they could look in the database).
+- Needs a step first: none
+- Confidence: low that it is compatibility burden; it looks like plain API description. The owner decides.
+
+### S23-7 Doc sentence about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: a rollback to a build without passkeys, and the way forward again.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` (outside this share, found while following `web/src/data/passkey-api.ts`).
+- Proof: the sentence speaks only of "A build from before passkeys" and what to do "After a rollback". Nothing in the code refers to it.
+- Must keep working: line 22, that a new owner key removes every passkey, stays.
+- Needs a step first: none
+- Confidence: high
+
+## Looked old but stays
+- `web/src/base/x-api-text.ts:93-191`, `web/src/base/x-text.ts:25-69`: every note, refusal and check reason has a producer today in `src/features/x/core` (`bot-failed` and `bot-timed-out` in `x-intake-state.ts:9`, the rest as literals); `x-kept` and `x-unreadable` come from `web/src/paste/paste-card.ts:107`.
+- `web/src/base/x-api-text.ts:43-46` (`partOld`, `partRecent`): the Daily check splits by post age after a timeout.
+- `web/src/base/x-api-text.ts:20`, "restore the original THREADSIFT_SECRET_KEY": the operator can change the key today.
+- `web/src/data/access-api.ts:67-72` (`activateWithinMs` or null): a configured reset code really has no time limit, a code from the log has one.
+- `web/src/data/access-api.ts:37`, `?? "failed"`: request refusals carry no access code.
+- `web/src/data/entered-library.ts:11` (a time in the future counts as 0): the device's clock can be set back.
+- `web/src/data/entered-library.ts:41-47` (no Web Locks): browsers offer them only in a secure context, and a container can be opened over plain `http`.
+- `web/src/data/entered-library.ts:10` (nullable `database`): sign-out writes null, so other tabs know.
+- `web/src/data/library-switch.ts:37-40` (`forget`): sign-out in today's build deletes today's fingerprints.
+- `web/src/data/reset-retry.ts`: a new reset code takes time to reach a running Worker.
+- `web/src/data/held-activation.ts`: a lost answer to an activation, within one tab.
+- `web/src/data/session-state.ts:43-57` (`dropped`): a late answer that names the library from before a Restore.
+- `web/src/data/keeping-api.ts:71,99,125,127`: another tab or a Restore changed the Item, Highlight or library.
+- `web/src/data/passkey-api.ts`, three algorithms: authenticators of today differ.
+- `web/src/store/api.ts:113` (`known` or `refreshed`): a Paste of a known link either reads it again or not.
+- `web/src/store/api.ts:97-103` (400 without a code): an address that is no HTTP URL.
+- `web/src/store/queries.ts:94` (`search = null`): the Instance leaves `search` out when `q` holds no word.
+- `web/src/store/known-items.ts:17-23` (`opened` merged on its own): opening raises no revision, so two copies of one build can disagree.
+- `web/src/store/deletion.ts` second and last request, `asleep`, `too-late`: lost answers and sleeping tabs.
+- `web/src/store/deletions.ts:7` (`Hiding` values): `web/src/paste/shown-face.ts:33` reads `sending`.
+- `web/src/store/list-state.ts` `undrawn`: hides the last Items of a library while their delete waits.
+- `web/src/store/item-focus.ts:23-24`, `web/src/store/use-attended-row.ts:4`: the classes and `data-key` exist in today's markup.
+
+## Files
+- web/src/base/x-api-text.ts: read
+- web/src/base/x-text.ts: read
+- web/src/data/access-api.ts: read
+- web/src/data/ai-api.ts: read
+- web/src/data/database-context.ts: read
+- web/src/data/entered-library.ts: read
+- web/src/data/held-activation.ts: read
+- web/src/data/item-text.ts: read
+- web/src/data/keeping-api.ts: read
+- web/src/data/library-entries.ts: read
+- web/src/data/library-switch.ts: read
+- web/src/data/passkey-api.ts: read
+- web/src/data/reset-retry.ts: read
+- web/src/data/session-state.ts: read
+- web/src/data/setting-save.ts: read
+- web/src/store/api.ts: read
+- web/src/store/delete-api.ts: read
+- web/src/store/delete-text.ts: read
+- web/src/store/deletion-messages.ts: read
+- web/src/store/deletion.ts: read
+- web/src/store/deletions.ts: read
+- web/src/store/item-focus.ts: read
+- web/src/store/item-polling.ts: read
+- web/src/store/kept-strip.ts: read
+- web/src/store/known-items.ts: read
+- web/src/store/library-deletions.ts: read
+- web/src/store/library-early.ts: read
+- web/src/store/library-items.ts: read
+- web/src/store/library-query.ts: read
+- web/src/store/library-store.ts: read
+- web/src/store/library.ts: read
+- web/src/store/list-counts.ts: read
+- web/src/store/list-order.ts: read
+- web/src/store/list-state.ts: read
+- web/src/store/note-writes.ts: read
+- web/src/store/pressed-item.ts: read
+- web/src/store/queries.ts: read
+- web/src/store/reading-order.ts: read
+- web/src/store/tidying-api.ts: read
+- web/src/store/use-attended-row.ts: read
+- web/src/store/use-attention.ts: read

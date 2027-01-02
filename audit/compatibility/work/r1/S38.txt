@@ -1,0 +1,117 @@
+# S38: tools/checks (migration tools, table owners, network guard, writes/)
+
+All experiments ran in a copy of the tree in /tmp, since deleted.
+
+### S38-1 A Digest "ahead of its Item" (rule, deletes and the `current`/`stored` switch)
+- Kind: removal
+- What / which older thing it serves: a Digest whose `generation` is higher than its Item's. Only an Export made before 20 December 2026 (#1092) could hold one, because it read the Item row before a refresh and the Digest after it. Today's Export repairs that itself.
+- Places:
+  - Share: `tools/checks/writes/derived-rows.ts:34-35` (`DIGEST_AHEAD`) and its uses at `:251-252`. The two exemptions exist because of the deletes in `publish-sequence.ts`, so run `check:stored-state` afterwards: it says whether they go or need another reason.
+  - Rule: `src/core/digest-state/digest-stored.ts:23` `coversGeneration`, `:27` `DigestRule`, `:29` `digestOn(rule)`, `:39` `currentDigestOf`, `:43` `hasCurrentDigest` (becomes `hasDigest`), `:47` `hasAheadDigest`, `:55` `digestGenerationBy(…, rule)`, `:64` `aheadDigestDeletes`.
+  - Direct uses: `src/features/item/core/publish-sequence.ts:7,77`; `src/features/item/core/search.ts:11,131,152` (`placed`); `src/features/item/core/search-rebuilt.ts:17,125,170-171` (`ahead`); `src/features/catalog/core/filing.ts:9,41`.
+  - The `rule` argument, which then has one meaning: `filing.ts:40`, `src/features/item-note/core/plan-source.ts:50`, `src/features/related/core/related-input.ts:51,73`, `src/features/related/core/related-after-digest.ts:16`, `src/features/item/core/item-selection.ts:9,58,70`, `src/features/item/core/highlights-page.ts:149`, `search-rebuilt.ts:88,129`, `src/features/item/core/digest-reads.ts:18,32,66`, `src/features/item/core/made-picture.ts:57`, `src/features/item/core/thread-generation.ts:5,10,21,30`, `src/features/item/core/thread-store.ts:7,21,26,37,68`, `src/features/item/core/thread-read.ts:50,119,127`, `src/core/digest-state/tidying-rows.ts:61`, `src/core/digest-state/digest-opening.ts:69`, `src/core/compose/owed-reads.ts:43`.
+  - `hasCurrentDigest`: `src/features/related/core/related-write.ts:3,35`, `src/features/item/core/similar-items.ts:5,25,38`, `src/core/digest-state/digest-sweep.ts:13,35`.
+  - Tests: `test/served-reads.test.ts:70` ("shows no Digest that is ahead of its Item") and `:118` ("keeps a restored Digest ahead of its Item out of AI tasks until replaced"); `test/digest-state.test.ts:12-16,76-77,138-158`. They make the state with raw SQL (`update digests set generation = generation + 1`).
+  - Doc: `docs/architecture/module-rules.md:45`.
+- Proof:
+  - Origin: 654bde46 (2026-12-13, #1039): "A restored library can hold an Item at one generation and a Digest, thread and comments at a later one, when the Export read the Item row before a refresh and the Digest after it."
+  - End of the need: b18827cf (2026-12-20, #1092), "fix(export): write every change made while an Export runs into its zip". Triggers log each change of `items` and `digests` (`migrations/0000_library.sql:960,1026`). Change passes write the changed rows again (`src/features/backup/core/export-changes.ts`). The last slice commits only when `library_changes` holds nothing newer (`src/features/backup/core/export-checkpoint.ts:22-39`, `quietAfter`). An Export that never gets quiet fails (`ExportLibraryBusy`). Restore takes the last pass of each row (`restore-changes.ts`, `survivingRows`). So the zip is one consistent state.
+  - Writers today: `digest-publish.ts:83` stores the generation it read, guarded by `generationCurrent` in the same batch (`:120`). `digestCarried` (`digest-opening.ts:57`) sets it to the Item's own. The only write that changes `items.generation` adds 1 (`publish-sequence.ts:80`).
+  - A Restore cannot mix two libraries: it starts only in an empty one (`restore-start.ts`, `EMPTY_LIBRARY`).
+- Must keep working: a Digest OLDER than its Item stays shown and is made again (`hasOlderDigest` in `x-check-refresh.ts`, `digestStillOwed`, `related-after-digest.ts`). Several generations of a thread stay possible. A hand-altered zip could still hold such a Digest; today nothing refuses it, it is only hidden. After the removal it would show as current, and the next stored text could fail on the primary key of `threads`. If that matters, let Restore refuse it.
+- Needs a step first: stored data, because a library restored from a zip made before #1092 can still hold one. Read-only check on each Instance: `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation;` must give 0. The same for `threads` and `thread_comments`. If not, refresh those Items with today's build first.
+- Confidence: medium. The Export argument is read from the code, not tested under load. A test that refreshes an Item during each slice of an Export and compares generations would settle it.
+
+### S38-2 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress that #1440 removed on 30 December 2026. The column is always null and stays only because an existing `items` table cannot be rebuilt in place.
+- Places: `tools/checks/writes/derived-rows.ts:320` (`SOURCE_OF_NOTHING.items`, "readingProgress"); `src/core/schema/item-tables.ts:19-20` (both limits), `:30-33` (`readingProgressColumn`, `items_reading_progress_check`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (the entry `reading_progress`; `opened` stays); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`; `added_by_token` stays); `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries); `migrations/0000_library.sql:48,55`; `migrations/0002_one_digest.sql:210-212`; `migrations/meta/0008_snapshot.json:1408,1506`; `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`.
+- Proof: a search for `readingProgress|reading_progress|READING_PROGRESS` over ts, tsx, md, sql, sh and json finds no write and no read outside the places above. `test/restore-row-rules.test.ts:28` says "no code writes the column and no Export holds it". The doc line says it "stays, always null, because a table CHECK names it". Added by 0511eadb (2026-12-06, #967); need ended by 0bc2eac0 (2026-12-30, #1440).
+- Must keep working: `opened`, and the rule that opening an Item does not raise its revision (`item-revision-triggers.ts`).
+- Needs a step first: the new single baseline, with the owner's libraries moved into it, because `items` must not be rebuilt in place. The value itself needs no saving: migration 0002 sets it to null.
+- Confidence: high
+
+### S38-3 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads that builds before #1438 saved. No build stores one now.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`); `migrations/0000_library.sql:744`; the same CHECK in `migrations/meta/0008_snapshot.json`; `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit"). `test/restore-row-rules.test.ts:39-40` tries "reddit" for `threads` only and leaves it out for `thread_comments`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads` already has the narrow CHECK (`thread-tables.ts:33`). `thread-store.ts:90,108` copies the source of the Item, and only an X link yields a thread. Migration 0002 deletes the Reddit comments and left the CHECK alone. Need ended by 1a54df54 (2026-12-30, #1438) and 71e9f1fc (2026-12-30, #1441).
+- Must keep working: the CHECK itself, narrowed to X as in `threads`, and the composite foreign key to `items (id, source)`.
+- Needs a step first: the new baseline. Read-only check: `select count(*) from thread_comments where source = 'reddit';` must give 0 (migration 0002 deletes them).
+- Confidence: high
+
+### S38-4 The option `--rollback` of the migration dry run
+- Kind: removal, my choice
+- What / which older thing it serves: going back from a migrated database to an older build. It checks a hand-written SQL file that undoes a migration.
+- Places: `tools/checks/migration-dry-run.ts:17` (import of `rolledBack`), `:20` (usage), `:76` (option), `:88`, `:104`; `tools/checks/migration-compare.ts:16` (`SequenceSchema`), `:66-77` (`sequencesOf`), `:171-212` (`sameText`, `runInTransaction`, `rolledBack`); `docs/architecture/ci-releases-and-rollback.md:73` (second sentence), `:191-192` (undoing a schema with a rollback file).
+- Proof: `rolledBack` has one caller, and no script, workflow, package.json entry or test runs the tool. The repository holds no rollback file. Origin 60599b73 (2026-11-28, #855).
+- Must keep working: going back by putting back a copy of the database file or by D1 Time Travel, with the data from before the update (doc line 190).
+- Needs a step first: none
+- Confidence: high that nothing of today's build uses it. What he loses: a tested way to undo a schema and keep the writes made since the migration.
+
+### S38-5 The rest of the migration dry run
+- Kind: removal, my choice
+- What / which older thing it serves: no particular version. It shows what the pending migrations do to a copy of a real or seeded database, so it helps only with a change from an older schema.
+- Places: `tools/checks/migration-dry-run.ts` (whole), `tools/checks/migration-compare.ts` (whole), `docs/architecture/ci-releases-and-rollback.md:71-77` and the link to that section at `:192`.
+- Proof: the search for `migration-dry-run` and `migration-compare` finds only the two files and that doc. On a fresh install it has nothing to compare. `--seed` applies every migration but the newest (`migration-dry-run.ts:44`), so with a single baseline the seed meets an empty database: tried with only `0000_library.sql`, it stops with "no such table: owner".
+- Must keep working: the migration runner (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`) and `check:stored-state`, which applies `migrations/*.sql` itself.
+- Needs a step first: do the owner's one conversion first. The tool can rehearse it on a copy of his container's database.
+- Confidence: high on the facts. What he loses: a rehearsal of every future migration on real data. Keeping S38-5 and removing only S38-4 is sensible.
+
+### S38-6 The reason "a merged Restore keeps the tasks of the library it adds to"
+- Kind: removal (of the sentence, not of the exemption)
+- What / which older thing it serves: it describes a Restore that adds to a library with content. No such Restore exists.
+- Places: `tools/checks/writes/derived-rows.ts:182-183`.
+- Proof: `startRestore` refuses a library that is not empty (`src/features/backup/core/restore-start.ts`, `library-not-empty`; `restore-state.ts`, `EMPTY_LIBRARY`), as it did in its first version ee2b375f (2026-11-15, #428). Since d912940c (2026-12-28, #1400) the start also deletes all AI tasks (`restore-start-clearing.ts:18`). The sentence came with 15868267 (2026-12-28, #1384). With the exemption removed, `check:stored-state` fails on `restore-records.ts#tablesUnit`, so the entry stays.
+- Must keep working: the exemption, with the true reason: the start of the Restore already deleted every AI task.
+- Needs a step first: none
+- Confidence: high
+
+### S38-7 The exemption for `keptSelection`
+- Kind: removal
+- What / which older thing it serves: an exemption in `check:stored-state` that today's code does not need. Which change made it unnecessary is not established.
+- Places: `tools/checks/writes/derived-rows.ts:97-98`.
+- Proof: with only these two lines deleted, `node tools/checks/writes/check-stored-state.ts` still prints "stored state ok". The check does not report it itself: an exempted function ends its search, so the entry always looks used. I tried the entries of all derivations and of `DUE_JOBS` one by one; this is the only unneeded one. Added by 15868267 (2026-12-28, #1384).
+- Must keep working: the check. Without the entry it follows the write up to the job that stores the Digest, which is stricter.
+- Needs a step first: none
+- Confidence: high that it is unneeded; low that it has to do with an older version
+
+### S38-8 The rule about a pause beside a saved credential (`undeclaredHolds`)
+- Kind: unsure
+- What / which older thing it serves: tables that keep a sealed credential and a waiting time in one row. `reddit_account` (`limited_until`, `busy_until`) and `vault_settings` (`lease_until`, `next_attempt_at`) did, and both are gone. The exceptions `lease|busy` in `HELD_BACK` name two of their columns.
+- Places: `tools/checks/writes/stored-state-rules.ts:287-312` (`CREDENTIAL`, `HELD_BACK`, `undeclaredHolds`); `tools/checks/writes/check-stored-state.ts:18,103`; `test/stored-state-rules.test.ts:6,228-247`.
+- Proof: the tables with a `sealed…` column today are `githubSettings`, `grokBotSettings` and `xApiSettings`. None has a column that `HELD_BACK` matches; the GitHub pause has its own table, `github_cooldown`. So the rule cannot report anything, and `check:stored-state` passes without it. Added by 15868267 (2026-12-28, #1384). The Vault went with 11b9f845 (2026-12-29, #1434), the Reddit account with 1a54df54 (2026-12-30, #1438), their tables with 71e9f1fc (#1441).
+- Must keep working: the derivation `githubCooldown` from `githubSettings` (`derived-rows.ts:197-202`), which `staleDerived` checks.
+- Needs a step first: none
+- Confidence: medium. The rule is written in general terms and would guard a future table, so the owner decides whether it may wait for one.
+
+## Looked old but stays
+- `tools/checks/writes/derived-rows.ts:91-92,245-246,271-272` (changes of the name of a Topic or Tag): nothing updates a name today, and nothing did when the entries were added. But `readPick` and the inputs of the bot read the names, so the check demands an entry for the first two pairs. They guard against a future write and serve no older version.
+- `tools/checks/writes/derived-rows.ts:101` (`"x-verify"` with empty lists): a current wait reason, used when X does not answer (`x-verify-job.ts:45`); the type demands a key for each reason.
+- `tools/checks/writes/derived-rows.ts:28,32` (`OPEN_READ`, `BOT_READS_NO_API`): the Grok Bot reads X links today.
+- `tools/checks/writes/derived-rows.ts:306-359` (`SOURCE_OF_NOTHING`, except S38-2): `check:stored-state` fails when a column of a followed table is missing here. I also traced `commentsRead`, `staleRequeues`, `checkMicros`, `checkLimitMicros`, `posts`, `users` and `xNote` to a current reader.
+- `tools/checks/table-owners.json`: each table exists, each listed module or folder writes its table today, and the five `unnamedTableWrites` still write without a table name.
+- `tools/checks/tables.ts`: the lint rule `state-owner` and `check:stored-state` read it.
+- `tools/checks/test-network-guard.ts:8,37` (exception for publish.x.com): with it removed, `test/x-verify-job.test.ts` fails, because it tests an X that does not answer.
+- `tools/checks/test-network-guard.ts:74` (`connect.refusedHosts ??`): `vitest.config.ts` sets `isolate: false`, so the setup file can meet a guard that is already in place.
+- `tools/checks/writes/check-stored-state.ts:53-71` (reads all migrations): it finds the triggers in the real schema and works the same with one baseline.
+- `tools/checks/writes/claim-findings.ts:9,11,15` (`previous`, `expected`, `Lease`, `sessionId`, `holder`): names of current values such as `previousUpdatedAt`, the lease of an X check and the session of an owner.
+- `tools/checks/writes/claim-findings.ts:76` and `comparison-findings.ts:55,257` ("read earlier", "older holder", "several generations"): races between jobs or tabs of the same build, and threads that hold an old and a new text until the Digest is stored.
+- `tools/checks/writes/comparison-findings.ts:16-42` (`glob`, `like`, `<>`, joins): general SQL grammar of the check, not old forms.
+- `tools/checks/writes/revision-findings.ts`: `ai_settings_revision`, `item_revisions`, `notes` and `x_verifications` have a `revision` that current writes compare.
+- `tools/checks/writes/source-model.ts`: a general reader of TypeScript source that names nothing of Threadsift.
+- `tools/checks/writes/check-writes.ts:5` (optional folder argument): `test/check-writes.test.ts:499` runs the check on a made-up tree.
+
+## Files
+- `tools/checks/migration-compare.ts`: read
+- `tools/checks/migration-dry-run.ts`: read
+- `tools/checks/table-owners.json`: read
+- `tools/checks/tables.ts`: read
+- `tools/checks/test-network-guard.ts`: read
+- `tools/checks/writes/check-stored-state.ts`: read
+- `tools/checks/writes/check-writes.ts`: read
+- `tools/checks/writes/claim-findings.ts`: read
+- `tools/checks/writes/comparison-findings.ts`: read
+- `tools/checks/writes/derived-rows.ts`: read
+- `tools/checks/writes/revision-findings.ts`: read
+- `tools/checks/writes/source-model.ts`: read

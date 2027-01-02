@@ -1,0 +1,136 @@
+### Y30-1 Exception for the installed bot
+- Kind: removal
+- Remove only the sentence exempting BOT_ADDRESSES from the rule against older clients.
+- Places: AGENTS.md:46, Traps.
+- Proof: src/http/app.ts:15–22 maps three old paths. The current bot still calls them (bot/scripts/threadsift.sh:31–37). Roadmap item 3 (roadmap.md:27) ties removal to the script update. Keep the one-time conversion and preservation rules.
+- Needs a step first: Move the three calls under /api/v1, update the owner's bot and finish outstanding calls before dropping the aliases and exception.
+
+### Y30-2 Damaged cursor test depends on a bot alias
+- Kind: removal
+- Change the Items case to request /api/v1/items. Keep /api/highlights and both 400 assertions.
+- Places: test/request-rights.test.ts:58–70, paths and interpolated URL.
+- Proof: test/instance.ts:228 passes the path through. Only src/http/app.ts:15–22 takes /api/items to the route with cursor validation at src/features/item/http/item-routes.ts:24–38. Highlights still uses the unversioned path at src/features/item/http/highlights-page-route.ts:19.
+- Needs a step first: none. Change the test before removing the mapping.
+
+### Y30-3 Reload prompt for another build
+- Kind: removal, my choice
+- Remove the special diagnosis and reload action for a tab talking to a different Instance version. This loses the shortcut to reload across incompatible deployments.
+- Places: web/src/base/version-message.ts:1–9, showOtherVersion.
+- Proof: web/src/base/calls.ts:167–172 already rejects a malformed response. web/src/store/library-deletions.ts:32–34 also shows this message for a missing route or missing sign-in or clock data (web/src/store/delete-api.ts:51, web/src/store/deletions.ts:64). Today's route returns 200 even for a missing Item (src/features/item/http/guarded-delete-route.ts:80–83). Keep validation, refusal to delete without prerequisites and ordinary failure feedback, including when a proxy strips the clock header.
+- Needs a step first: Close old tabs and reload after updating. Ensure the failed deletion notice is no longer silenced at web/src/store/deletions.ts:146.
+
+### Y30-4 Non-X comment bylines
+- Kind: removal
+- Stop passing the Item source down the comment tree for the former Reddit byline.
+- Places: web/src/reader/Comments.tsx:28–31,44–51,58–69,100–117,161, Node, RowProps, Row, Replies, Thread and CommentTree.
+- Proof: src/features/item/core/thread-read.ts:78–95 requires a thread before showing comments. Even Restore must satisfy the composite Item/source foreign key and X-only thread check at src/core/schema/thread-tables.ts:29–33 and src/core/contract/item-contract.ts:14. The looser comment check alone cannot create a visible Reddit thread. Remove the non-X path at web/src/reader/KeptComment.tsx:95–108 and its sole .cm-author style at web/src/reader/reader.css:534. Keep X bylines and the author badge.
+- Needs a step first: Complete the owner's Reddit thread conversion from 1a54df54 and verify no non-X threads remain.
+
+### Y30-5 Absent view with a readable comment
+- Kind: removal
+- Drop the filter comparison in drawsCommentText and retain the comment-node test.
+- Places: web/src/reader/Comments.tsx:171–174.
+- Proof: src/core/contract/comment-view.ts:79–83,176,211–224 gives absent only with zero comment rows. A more row remains a more node and synthesized parents are stubs (lines 126,155). Neither can satisfy the node test. Keep the absent section handling at web/src/reader/reader-sections.ts:72.
+- Needs a step first: none
+
+### Y30-6 Unused smoke navigation helper
+- Kind: removal
+- Remove the smoke helper jumpToComments and its COMMENTS_TITLE import.
+- Places: smoke/screen-checks.ts:3,35–38.
+- Proof: 344f84bf removed the callers in reader-arrival-flow and reader-side-flow. No remaining import of screen-checks uses this function. The Reader calls its own implementation (web/src/reader/ReaderMore.tsx:9,26), and tools/readme-images/capture.ts:44 checks a shot option.
+- Needs a step first: none
+
+### Y30-7 Undo of an unwritten Restore
+- Kind: removal
+- Remove the successful early finish for an undo run with wrote false. Reject inconsistent state before destructive work.
+- Places: src/features/backup/core/restore-undo.ts:48, undoUnit.
+- Proof: src/features/backup/core/restore-lifecycle.ts:173–188 cancels unwritten runs directly and permits entry to undoing only with wrote = 1. No undo step clears it. A retry from cancel-failed passes the same gate. The cursor increment stays because src/features/backup/core/restore-unit.ts:54,76 fences late work by cursor.
+- Needs a step first: Finish or resolve pending cancellations under the existing build and verify no unwritten undo run can resume.
+
+### Y30-8 Missing undo table specifications
+- Kind: removal
+- Remove the silent skips for missing specifications and the empty plan exit. Treat a broken registry or missing batch result as an error before proceeding to file deletion.
+- Places: src/features/backup/core/restore-undo.ts:15–25,36,40, DEPENDENTS, UNDO_TABLES and nextTable.
+- Proof: src/features/backup/core/restore-registry.ts:152,156–199 builds order from the same map used by tableSpec, visits only listed parents and always supplies a rebuiltInto array. src/features/backup/core/backup-tables.ts:28 includes at least items. Each probe returns one result array even when empty. Keep the final null when all tables really are empty.
+- Needs a step first: none
+
+### Y30-9 Empty catalog version fallback
+- Kind: removal
+- Remove the synthetic empty string in catalogOf. Report a missing result as a failed read.
+- Places: src/features/catalog/core/catalog.ts:48.
+- Proof: The caller at src/features/digest/core/digest-kind.ts:35–46 passes the batch from catalogReads. Its third query selects from a single constant row (src/features/catalog/core/catalog.ts:36). Both aggregates coalesce to strings and the separator is mandatory (lines 54–58), so even an empty library returns `|`. Keep the version comparison at src/features/catalog/core/digest-placed.ts:64.
+- Needs a step first: none
+
+### Y30-10 Two impossible endings after an X API read starts
+- Kind: removal
+- Narrow the read's refusal type and remove the secret-missing and not-configured cases from stoppedNoteOf.
+- Places: src/features/x/core/x-api-steps.ts:16–18,35–36,122–124.
+- Proof: src/features/x/core/x-api-read.ts:93–106 starts with a token. Each call reuses it (src/features/x/core/x-api-send.ts:44–57). src/features/x/core/x-api-request.ts:85–116 and src/features/x/core/x-api-answer.ts:59–78 produce transport failures, malformed answers, rate limits and HTTP refusals only. A revoked token can still give api-key-rejected. Keep both configuration errors before reads.
+- Needs a step first: none
+
+### Y30-11 Unused supplied Digest count in the Item fixture
+- Kind: removal
+- Drop the supplied count subquery and schema member from itemRow.
+- Places: test/x-intake-rows.ts:27,34.
+- Proof: test/x-intake-answer.test.ts:41–48, test/x-intake-stale.test.ts:55–60 and test/x-verify-job.test.ts:72–74,89–91,136 use only reason, fetch_result and generation. Counting rows always produces a number regardless of presence. The supplied Digest itself is checked at test/x-intake-answer.test.ts:77–92.
+- Needs a step first: none
+
+### Y30-12 Ownership checks on an X intake callback
+- Kind: unsure
+- The null job and Item paths appear impossible for a newly issued X intake task. They also reject inconsistent stored state.
+- Places: src/features/x/core/x-intake-answer.ts:37–40,102–104,126–128, intakeTaskOf.
+- Proof: src/features/x/core/x-source-reader.ts:64 starts intake from a claimed Item job. src/features/ai/core/bot-step.ts:62 and src/features/ai/core/bot-task-start.ts:33–46,86–87 supply both IDs. Other kinds can lack them and the table permits null (src/core/schema/ai-task-tables.ts:22–24). The callback lookup checks credentials without validating ownership (src/features/ai/core/callback-credential.ts:45–52). Keep refusal unless an equivalent invariant is enforced at that boundary.
+- Needs a step first: Resolve outstanding tasks and establish that every accepted intake row has both IDs. Keep rejection of credentials for another task kind.
+
+## Looked old but stays
+
+- src/core/schema/alias-tables.ts:5–14 remembers current short links. A repeat paste reuses the destination for fetch (src/features/paste/core/save-link.ts:258–271, src/features/item/core/pasted-item.ts:96). The Item index supports cascading deletes.
+- src/features/access/core/sessions.ts:51–67 distinguishes sign-ins during delayed deletes and accepts the database clock (src/core/compose/guarded-delete.ts:41).
+- src/features/item/core/notes.ts:29–43,51–52 handles first saves and conflicts. The Highlights page orders Notes using updatedAt (src/features/item/core/highlights-page.ts:104).
+- src/features/x/core/x-intake-answer.ts:66–68 uses a supplied Digest when the bot omits one, exercised at test/x-intake-answer.test.ts:77–92.
+- test/x-replies-ranked.test.ts:59 and test/x-intake-rows.ts:44–45 reflect omitted zero leftOut (src/features/x/core/x-replies-ranked.ts:170–174). The whole verification snapshot is compared at test/x-verify-job.test.ts:219–224.
+- test/x-intake-rows.ts:68–69 includes job IDs in timeout diagnostics via test/x-verify-stored-fixtures.ts:58–62 and test/library-fixtures.ts:96–97.
+- src/features/ai/http/grok-bot-routes.ts:93–131 exposes current settings tests and setup address reads (web/src/grok-bot/grok-bot-api.ts:28–29,48–62).
+- src/targets/node/claude-models.ts:34–37,55–65 handles an external CLI with incomplete or unavailable model discovery (src/targets/node/claude-code.ts:246).
+- tools/image-build.sh:4–10 still takes the local smoke label at devenv.nix:30. CI also builds without it at .github/workflows/gate.yml:116.
+- test/x-paid-read-once.test.ts:143–239 covers same-build retries after crashes, changes of reader and UTC rollovers.
+- web/src/reader/Comments.tsx:34–35 still shows incomplete X threads (src/features/x/core/x-thread.ts:142–152).
+- test/x-posts.test.ts:201–212,343–366 protects withdrawal against mismatched related records. Keep those data guards.
+
+## Files
+
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-opened.ts
+- read ~/.cache/threadsift-compat/src/src/targets/worker/own-answers.ts
+- read ~/.cache/threadsift-compat/src/test/zip-directory.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-paid-read-once.test.ts
+- read ~/.cache/threadsift-compat/src/tools/worker-headers.ts
+- read ~/.cache/threadsift-compat/src/test/x-replies-ranked.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-undo.ts
+- read ~/.cache/threadsift-compat/src/smoke/screen-checks.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/sessions.ts
+- read ~/.cache/threadsift-compat/src/test/topic-list.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/Comments.tsx
+- read ~/.cache/threadsift-compat/src/src/features/source/core/comment-filter.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog.ts
+- read ~/.cache/threadsift-compat/src/test/held-timers.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/FileButton.tsx
+- read ~/.cache/threadsift-compat/src/test/request-rights.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/LoadingLibrary.tsx
+- read ~/.cache/threadsift-compat/src/web/src/base/version-message.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/access-refusal.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/cli-process.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-answer.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/claude-models.ts
+- read ~/.cache/threadsift-compat/src/AGENTS.md
+- read ~/.cache/threadsift-compat/src/tools/image-build.sh
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryContents.tsx
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-steps.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/http/grok-bot-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/notes.ts
+- read ~/.cache/threadsift-compat/src/test/x-posts.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/LookSection.tsx
+- read ~/.cache/threadsift-compat/src/src/core/kernel/batch-results.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/library-query.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/TokenList.tsx
+- read ~/.cache/threadsift-compat/src/src/core/schema/alias-tables.ts
+- read ~/.cache/threadsift-compat/src/test/x-intake-rows.ts

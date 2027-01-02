@@ -1,0 +1,121 @@
+# P32
+
+### P32-1 The deleted design prototype in the dev server's deny list
+- Kind: removal
+- What / which older thing it serves: Two patterns keep the dev server from serving `design/prototype/data.json` and `design/prototype/img/**`. They belong to the design prototype, whose tracked files commit d320395e (#1160, "delete the tracked files of the old design prototype") deleted.
+- Places: `vite.web.config.ts:21-22` (`PRIVATE_FILES`); also `.gitignore:1-2`, `.dockerignore:3`, `AGENTS.md:88` (first sentence up to "stay out of git"; the rule that fetched content stays out of git remains), `docs/architecture/development-environment.md:65` ("the prototype's data"), `test/dev-server-files.test.ts:18`
+- Proof: `git ls-files design` holds only `design/system`. No code, tool or doc of today's build reads or writes either path; the list above is every mention outside CHANGELOG.md and the migrations. Starting from an empty checkout nothing can create these files. The other patterns of `PRIVATE_FILES` protect paths in use and stay.
+- Needs a step first: delete or move out of the checkout any local `design/prototype/` folder (it was ignored by Git, so it can still hold his real saves). Without that step the files would become visible to Git, to an image build and to the dev server.
+
+### P32-2 File name patterns of the former test runner
+- Kind: unsure
+- What / which older thing it serves: `"**/*[-_]test.*"` and `"**/test-*.*"` repeat the default file names of Node's own test runner, which ran the tests before Vitest.
+- Places: `vitest.config.ts:13` (`include`)
+- Proof: `tools/test-shards.ts` at 157ee3cf^ line 34 held `test/**/{test,test/**/*,test-*,*[._-]test}.{js,mjs,...}`; 157ee3cf (#1169) moved to Vitest and carried the names over. No file under `test/` matches either pattern without also matching `**/*.test.*`, and `vitest.worker.config.ts:35` does without them. Unsure only because that commit says "find every file name that says it is a test", so they can also be read as a net for a future misnamed file; no present file needs that net.
+- Needs a step first: none
+
+### P32-3 `status` in a refusal of the X API settings
+- Kind: removal
+- What / which older thing it serves: The answers of `PUT /api/settings/x-api` and `POST /api/settings/x-api/verify` carry the HTTP status that X gave. Nobody reads it in either answer.
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`), `:180-185` (`refusedXApi`'s second parameter); `src/features/x/core/x-api-token.ts:208,210`
+- Proof: The only readers are `web/src/settings/use-x-token-form.ts`: a save shows the one text `copy.missingSecret` for any refusal, and a verify shows `VERIFY_REFUSALS[result.reason]`. Both routes are for the owner's session only, so no agent reads them. GitHub's form does read its own `status` (`web/src/settings/github-text.ts:63-76`); X's never did since e6f10e3a (#845). Inside the server the status of an answer is still needed: `src/features/x/core/x-api-usage.ts:62` logs it. So keep it in the internal `XApiAnswer` type (`x-api-answer.ts:38-41`, which now borrows `XApiRefused`) and drop it from the wire schema. No link to an older client is proven; it is simply an answer nobody reads.
+- Needs a step first: none
+
+### P32-4 The name `not_found_handling` in the web app doc
+- Kind: removal
+- What / which older thing it serves: The sentence names a key of the former Wrangler configuration file. The Worker is now configured in `cloudflare.config.ts`, whose keys are camelCase.
+- Places: `docs/architecture/web-app.md:9`
+- Proof: The sentence dates from d30ec59a (4 November 2026). 3e2dc7b1 (#1219) moved the Worker to `cloudflare.config.ts`, where `assets` holds `runWorkerFirst` and the matching option is `notFoundHandling` (`@cloudflare/vite-plugin/dist/index.d.mts`). `not_found_handling` occurs nowhere else in the tree. Only the old spelling goes: the reason not to turn on single-page mode is still true, so the sentence stays with the new name.
+- Needs a step first: none
+
+### P32-5 `X-Frame-Options` beside `frame-ancestors`
+- Kind: unsure
+- What / which older thing it serves: `X-Frame-Options: DENY` forbids framing for browsers that do not know `frame-ancestors 'none'`, which the same answer sends.
+- Places: `src/http/web-headers.ts:36` (`DOCUMENT_HEADERS`; its twin is `src/http/response-headers.ts:18`)
+- Proof: The CSP specification tells a browser to ignore `X-Frame-Options` when the policy has `frame-ancestors`, and every browser that the build can run in (Vite 8's default target) supports that directive. So the header changes nothing in a supported browser. Unsure because it serves old browsers, not an older Threadsift, and the owner may want it for security scanners.
+- Needs a step first: none
+
+### P32-6 The sender id check in front of the page check in the Extension
+- Kind: unsure
+- What / which older thing it serves: `servePort` first returns when `sender.id` is not the Extension's own id, and then refuses every sender whose address is not one of the Extension's own pages. The second check covers the first.
+- Places: `extension/lib/worker-ports.ts:30`
+- Proof: The listener is registered on `runtime.onConnect` only (`extension/entrypoints/background.ts:18`); ports of other extensions arrive on `onConnectExternal`, which nothing listens to. An own page or own content script always has the own id, and `fromOwnPage(sender.url)` refuses anything else. The line dates from b5899d57 (#188) and is a defensive check, with no older version behind it. If it goes, `fromOwnPage(port.sender?.url)` still rejects every foreign or missing sender. Unsure because it is a refusal and costs nothing.
+- Needs a step first: none
+
+### P32-7 The option `size` of the X API test helper
+- Kind: removal
+- What / which older thing it serves: `reads()` in the fixtures takes a `size` for each search page. No test passes one.
+- Places: `test/x-api-fixtures.ts:135,144` (the type and the default `size = 100`; the value 100 itself goes straight into the object at `:147`)
+- Proof: `reads` is imported only by `test/x-api-map.test.ts`, and its two searches give `step`, `minLikes` and `page`. The option came with 5839febe (#1078) and the history of that test file shows no use. The field `XApiReads.size` in `src` is live (`x-api-map.ts:256-259`).
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/x-api-contract.ts:102` slices `old` and `recent`: the age of X posts; a failed full check is split in two (`x-check-slice.ts`).
+- `src/core/contract/x-api-contract.ts:98` row state `claimed`: a crash between claim and start leaves it, and `due` frees it.
+- `src/core/contract/x-api-contract.ts:124` `looked`: shown as progress of Check now (`web/src/settings/x-check-line.ts`).
+- `src/core/contract/x-api-contract.ts:155` `limits-changed`: a second tab; the form tells the two answers apart by `reason`.
+- `src/features/item/core/withdrawal-read.ts:171` `older`: a Digest of an earlier text of the same Item, which every refetch can leave.
+- `src/features/item/core/withdrawal-read.ts:99` `latest` and the `olderThreads` it feeds: a refetch keeps the replies of an earlier generation.
+- `src/core/waiting-links/waiting-rows.ts:55` `case when next_try_at is not null`: a Waiting link that is no longer tried must not start again because of a pressed Try again that crashed.
+- `src/core/waiting-links/waiting-rows.ts:154` `coalesce(excluded.last_tried_at, ...)`: a batch that ran out of time stores `unopened` over a link that was tried before.
+- `src/core/schema/waiting-link-tables.ts:24` index on `next_try_at`: used by both statements of `dueTries` on every sweep.
+- `src/features/x/core/x-api-answer.ts:16-23`: problem types and a text of X itself, an outside service.
+- `vite.web.config.ts:30` `exclude: Features.DirSelector`: keeps the one native `:dir(rtl)` rule; Lightning CSS would otherwise replace it by language selectors that miss Arabic in an English page (4899147c).
+- `extension/wxt.config.ts:14` `strict_min_version`: the first Firefox with `data_collection_permissions`, a platform limit.
+- `extension/wxt.config.ts:44` `charset: "ascii"`: an option of the current bundler; no older build involved.
+- `src/targets/node/web-routes.ts:38,47` `/index.html` and `/_headers`: give the container the same answers as Cloudflare's asset server; `_headers` is a file of today's build.
+- `web/src/kit/WaitText.tsx:7` `MAX_TIMEOUT_MS`: an outside `Retry-After` may ask for up to 365 days (`src/core/kernel/retry-after.ts:5`), which a browser timer cannot hold.
+- `docs/architecture/web-app.md:11`: the `vendor` chunk saves a download after any normal update.
+- `tools/checks/writes/write-graph.ts:91,638` raw SQL writes and `:191` `export *`, and the branches of `write-findings.ts` that a run over today's `src` never enters: they look for faults in code still to be written, not for an older form.
+
+## Files
+- `/home/user/ts-src/tools/readme-images/views.ts`: read
+- `/home/user/ts-src/vite.config.ts`: read
+- `/home/user/ts-src/vite.web.config.ts`: read
+- `/home/user/ts-src/test/network-guard-cases/vitest.config.ts`: read
+- `/home/user/ts-src/vitest.config.ts`: read
+- `/home/user/ts-src/vitest.worker.config.ts`: read
+- `/home/user/ts-src/web/src/base/wait-text.ts`: read
+- `/home/user/ts-src/web/src/store/waiting-api.ts`: read
+- `/home/user/ts-src/src/core/contract/waiting-contract.ts`: read
+- `/home/user/ts-src/test/waiting-fixtures.ts`: read
+- `/home/user/ts-src/src/core/schema/waiting-link-tables.ts`: read
+- `/home/user/ts-src/web/src/library/waiting-links.css`: read
+- `/home/user/ts-src/test/waiting-links.test.ts`: read
+- `/home/user/ts-src/src/features/paste/http/waiting-routes.ts`: read
+- `/home/user/ts-src/src/core/waiting-links/waiting-rows.ts`: read
+- `/home/user/ts-src/src/features/paste/core/waiting-sweep.ts`: read
+- `/home/user/ts-src/web/src/library/waiting-text.ts`: read
+- `/home/user/ts-src/src/core/waiting-links/waiting-tries.ts`: read
+- `/home/user/ts-src/web/src/library/WaitingLinks.tsx`: read
+- `/home/user/ts-src/web/src/kit/WaitText.tsx`: read
+- `/home/user/ts-src/web/src/library/WallPeek.tsx`: read
+- `/home/user/ts-src/docs/architecture/web-app.md`: read
+- `/home/user/ts-src/src/http/web-headers.ts`: read
+- `/home/user/ts-src/src/targets/node/web-routes.ts`: read
+- `/home/user/ts-src/web/src/grok-bot/WebhookForm.tsx`: read
+- `/home/user/ts-src/src/core/compose/what-waits.ts`: read
+- `/home/user/ts-src/web/src/base/when-on-page.ts`: read
+- `/home/user/ts-src/src/core/contract/whole-count.ts`: read
+- `/home/user/ts-src/src/features/item/http/with-counts.ts`: read
+- `/home/user/ts-src/web/src/library/WithBreaks.tsx`: read
+- `/home/user/ts-src/src/features/item/core/withdrawal-read.ts`: read
+- `/home/user/ts-src/web/src/kit/Wordmark.tsx`: read
+- `/home/user/ts-src/test/fetchers/words.mts`: read
+- `/home/user/ts-src/test/worker-adapters.test.ts`: read
+- `/home/user/ts-src/tools/worker-headers.ts`: read
+- `/home/user/ts-src/test/worker-page-tags.test.ts`: read
+- `/home/user/ts-src/extension/lib/worker-ports.ts`: read
+- `/home/user/ts-src/smoke/worker-server.ts`: read
+- `/home/user/ts-src/web/src/base/write-deadlines.ts`: read
+- `/home/user/ts-src/tools/checks/writes/write-findings.ts`: read
+- `/home/user/ts-src/tools/checks/writes/write-graph.ts`: read
+- `/home/user/ts-src/test/write-order.test.ts`: read
+- `/home/user/ts-src/tools/checks/writes/write-rules.ts`: read
+- `/home/user/ts-src/extension/wxt.config.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-answer.ts`: read
+- `/home/user/ts-src/src/core/contract/x-api-contract.ts`: read
+- `/home/user/ts-src/src/features/x/core/x-api-credits.ts`: read
+- `/home/user/ts-src/test/x-api-fixtures.ts`: read
+- `/home/user/ts-src/web/src/settings/x-api-form.ts`: read
+- `/home/user/ts-src/test/x-api-map.test.ts`: read

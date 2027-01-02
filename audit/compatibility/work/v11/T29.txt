@@ -1,0 +1,27 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Q4-12 -> T29-1 (the same three addresses, already "delete after a step" with the search of own scripts as the step). The place outside it, `test/openapi.test.ts:85-86` (`publicGets`), needs no change: that set holds what the demo serves without a sign-in, and the new gate keeps `demoRead: true`.
+- Q4-14 -> T29-10 (`revokeTokens`) and T29-11 (`dailyBudget`). T29-11 also gives the bot's token its budget explicitly, so the default in `createToken` is not needed.
+- Q4-15 -> T29-6 (`id` in the 202 answers), T29-5 (`itemRevision`) and R5-T29-103 (codes on refused Cancel and Resume, with `incomplete-upload` of Resume as `PARTS_GONE`). `src/features/backup/http/restore-routes.ts:118-166` is the route blocks that T29-6 and R5-T29-103 edit.
+- U2-14 -> R1-T29-2 (`bearerOf`, `partJson`, `callOk`), T30-15 (`keptByDigest`, `publishedGeneration`), R5-T04-119 (`ClassifiedError`), R5-T29-3 (`parsedOrNull` goes as a whole) and R5-T23-117 (`asksFor`, `tools/checks/writes/source-writes.ts:1049`)
+- Y02-7 -> T29-14 (stays). The raw find names the same case, an address that somebody types or a bookmark, and brings no fact against it. `smoke/document-checks.ts:17` expects the 303 today.
+- Y11-8 -> T29-10 and T29-11
+- Y17-4 -> T29-10 (`test/owner-key-reset.test.ts:22`, `:50` and `:63` are listed there)
+- Y49-8 -> T29-16 (stays). `src/core/contract/related-contract.ts:3` is only the import of `SOURCES` for that field and stays with it.
+
+## Changes to known entries
+None.
+
+## New entries
+### R10-T29-1 The Read scope that the Extension asks for
+- Class: none (a current requirement)
+- Verdict: stays
+- Merged from: Q11-20
+- What it is: the Extension asks for an agent token with the scopes Read and Add, though saving a page needs only Add, or Add and another scope to replace text. The raw find takes Read for a leftover of the Reddit fill.
+- Places: nothing to do at any of them: `extension/lib/address-check.ts:13` (`EXTENSION_SCOPES`), `extension/lib/refusal.ts` (`addressCheckOfRefusal`, the case 403), `extension/lib/text.ts` (`scopeRefused`, `tokenHint`, `checkScopeRefused`), `extension/store-listing.md:18` and `:153`, `src/features/access/http/access-contract.ts:211` (`callerScopesRoute`)
+- Concrete case: the owner enters a token with only Add and presses Save settings. The Extension then calls `GET /api/scopes` (`extension/lib/address-check.ts:68`). That route is gated by `access("read")` (`src/features/access/http/access-contract.ts:46`, `:212`), so it answers 403 with `scope: "read"`, and the page says that the token needs Read and Add. If only the words or the constant went, the Extension would tell the owner to make a token that its own check then refuses.
+- History: the fill is the older part, against what the raw find says: 19a0cb04 (#212, 2026-11-10) brought it in, and 935ac07e (#311, 2026-11-12) brought the scopes. But c9415780 (#822, 2026-11-27) gave Read a second reason of its own, the address check, and put `GET /api/scopes` under `read` on purpose ("as every GET must"). That reason is still there after 1a54df54 (#1438, 2026-12-30) removed the fill.
+- The narrow part: after a 200 the token always holds Read, so `"read"` in `EXTENSION_SCOPES` never changes the result of `missingScope`. It states the same requirement as the texts. Tidying only.
+- For the owner, outside this work: an Extension token with only Add would be a smaller risk when it leaks. That needs a new rule for who may call `GET /api/scopes`, so it is a product decision and not a removal.
+

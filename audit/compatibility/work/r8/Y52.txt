@@ -1,0 +1,246 @@
+# Y52 — Threadsift d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### Y52-1 Daily copy upgrade
+- Kind: removal
+- Fold the separate Daily copy migration into the baseline.
+- Places: migrations/0001_daily_copy.sql:1–5
+- Proof: The drop and three ALTERs assume the earlier exports table and single global slot. Create the final columns, consistency check and unique index directly. Manual and bucket Exports still need distinct slots and all four copy states (src/core/export-runs/export-state.ts:59–75,136–157, test/daily-copy-races.test.ts:251–254).
+- Needs a step first: With owner approval, finish active runs, stop writers, convert each real database and align its migration ledger with the new baseline. Keep the prior backup until a fresh Export restores successfully (roadmap.md:7).
+
+### Y52-2 Reading progress exception
+- Kind: removal
+- Remove only reading_progress from the revision trigger exclusions alongside the retired column and its checks.
+- Places: src/features/item/core/item-revision-triggers.ts:8,82–84 READING_COLUMNS
+- Proof: 0bc2eac0 removed progress tracking. migrations/0002_one_digest.sql:210–218 converts progress to opened and clears it. Export omits it (src/features/backup/core/backup-item-table.ts:31). The current writer sets only opened, which must still leave the revision unchanged (src/features/item/core/item-opened.ts:26–28).
+- Needs a step first: Verify the conversion on every Instance, preserving both prior read-to-end and any progress as opened. Remove the column in the approved baseline conversion before simplifying the exclusion.
+
+### Y52-3 Unused tag and related link UPDATE triggers
+- Kind: removal
+- Drop only item_revisions_item_tags_update and item_revisions_related_items_update.
+- Places: src/features/item/core/item-revision-triggers.ts:24,30–31,72–77 PARTS and partTriggers
+- Proof: Both writers delete and insert (src/core/digest-state/item-tags.ts:13–30, src/features/related/core/related-write.ts:19–21). Restore inserts with conflicts ignored (src/features/backup/core/restore-rows.ts:98). The references cascade deletes only (src/core/schema/item-tables.ts:101–114, src/core/schema/related-tables.ts:17–35). No current UPDATE reaches either trigger. Preserve INSERT and DELETE and regenerate the SQL with the generator.
+- Needs a step first: Include the trigger changes in the approved baseline conversion of each database.
+
+### Y52-4 AI settings revision on the wire
+- Kind: removal
+- Stop sending and requiring the settings revision on GET and successful PUT.
+- Places: web/src/data/ai-api.ts:21–30,46 AiView and AiSave, src/core/contract/ai-settings-contract.ts:111, src/features/ai/core/ai-settings.ts:39
+- Proof: 6a584e54 removed useModelList's view.revision input. No current Settings consumer reads the value (web/src/settings/use-ai-fields.ts:102, web/src/settings/use-ai-form.ts:127–137). Keep the internal revision and settingsAsLoaded guard at src/features/ai/core/ai-settings.ts:84.
+- Needs a step first: Update the web bundle with the server and reload existing tabs. Their old response parser requires the field.
+
+### Y52-5 Signal-free AI settings read
+- Kind: removal
+- Remove the optional signal form from fetchAiSettings.
+- Places: web/src/data/ai-api.ts:25–26
+- Proof: a0b1c2e1 added it for a page restore read removed in f1a13651. The only remaining reference is SETTINGS_READS.ai (web/src/settings/settings-reads.ts:14–19,30–34). settled always supplies the controller signal (web/src/base/loaded.ts:7–12).
+- Needs a step first: none
+
+### Y52-6 Missing author array on a stored thread
+- Kind: removal
+- Require StoredThread.authors and drop the two empty-array defaults for an absent property.
+- Places: src/features/source/core/stored-thread.ts:19–21, src/features/item/core/store-media.ts:62, src/features/item/core/x-author-rows.ts:13
+- Proof: 1a54df54 removed Reddit threads. X intake and pasted threads converge on parseJoinedXThread (src/features/x/core/x-api-stored.ts:40, src/features/x/core/x-verify-thread.ts:20, src/features/x/core/x-thread.ts:237). It always assigns authorSources at line 185, including an empty array when no metadata qualifies. Keep nullable individual names and pictures.
+- Needs a step first: none, this is an in-memory parse result.
+
+### Y52-7 Dates on nonquoted X post spans
+- Kind: unsure
+- Only quoted spans appear to need PlacedXPost.postedAt. The follow-up date may have independent archival value.
+- Places: src/features/source/core/stored-thread.ts:14, src/features/x/core/x-joined-post.ts:186–187, src/features/x/core/x-author-thread.ts:134–143
+- Proof: src/features/item/core/x-post-rows.ts:119 stores dates for all roles. The Reader selects only quoted dates (src/features/item/core/x-reader-columns.ts:16), the root already has items.posted_at, and cuts use id, role and offsets (src/features/x/core/x-passage.ts:9). Export preserves all dates (src/features/backup/core/backup-tables.ts:58–59). I found no use of the follow-up date beyond that record.
+- Needs a step first: Establish whether preserving original follow-up timestamps is part of the backup requirement. Preserve existing dates pending that decision and keep quoted dates.
+
+### Y52-8 Empty state without a link
+- Kind: removal
+- Retire the omitted or null link and the no-link rendering branch.
+- Places: web/src/kit/EmptyState.tsx:9–10,16
+- Proof: ccddf067 removed the unlinked Topic empty state. Both remaining callers pass a destination (web/src/library/ListBody.tsx:48–50 and web/src/highlights/HighlightsBody.tsx:23–28).
+- Needs a step first: none
+
+### Y52-9 Visitor fallback to owner copy
+- Kind: removal
+- Remove the fallback from absent demoLine to line for visitors.
+- Places: web/src/kit/EmptyState.tsx:8,15
+- Proof: The only caller omitting demoLine excludes visitors before rendering (web/src/library/ListBody.tsx:48–50). Highlights supplies both texts (web/src/highlights/HighlightsBody.tsx:23–28). Choose its visitor line there and keep the owner-only Library message.
+- Needs a step first: none
+
+### Y52-10 Removing a nonexistent Export from Settings
+- Kind: removal
+- Drop the refresh-only action for a null removal id.
+- Places: web/src/settings/use-backup.ts:99–103,119,133–142 removalTask
+- Proof: Only state none yields null. ExportForm attaches stop or remove only for running, ready or failed (web/src/settings/ExportForm.tsx:147–154,171–180). useAction captures the task for that render (web/src/kit/use-settings-action.ts:102–115). A stale press still has its original id. Keep the server-side missing Export handling and lost-answer reread.
+- Needs a step first: none
+
+### Y52-11 Same failed Export returning to running
+- Kind: removal
+- Drop the special running success arm in the lost start answer check. A nonempty view with a different id already covers it.
+- Places: web/src/settings/use-backup.ts:81–85 startTask
+- Proof: Start is offered only for none or failed (web/src/settings/ExportForm.tsx:151,160–169). Running starts with an insert using an autoincrement id (src/core/export-runs/export-state.ts:45–67, src/core/schema/export-tables.ts:28). A failed row cannot restart. Another tab starting a run also gets a new id.
+- Needs a step first: none
+
+### Y52-12 Unreachable retry predicate fallback
+- Kind: removal
+- Remove the SQL zero alternative after the fixed conjunction, retaining the full guard.
+- Places: src/features/digest/core/digest-retry.ts:61 live
+- Proof: Drizzle and returns undefined for no defined predicates. Here eq is unconditional, NOT_FAILED is a SQL fragment (src/core/jobs/item-status.ts:9) and digestStillOwed returns SQL (src/core/digest-state/digest-stored.ts:76). Use a nonoptional SQL expression without weakening any predicate.
+- Needs a step first: none
+
+### Y52-13 Missing Item after a successful retry batch
+- Kind: removal
+- Remove the second normal missing-Item outcome after the guard succeeds.
+- Places: src/features/digest/core/digest-retry.ts:63–82 queuedDigest
+- Proof: The same batch guards existence by id, opens a job, updates a marker and reads that id with left joins (src/core/library-hold/restore-hold.ts:64–71, src/features/item/core/item-selection.ts:69–71,93–95). Neither write deletes an Item. An impossible empty result can fail as an invariant. Keep the missing results at lines 37 and 57 and the reread on refusal for concurrent deletion.
+- Needs a step first: none
+
+### Y52-14 Out-of-set Item planning
+- Kind: removal
+- Retire the group-undefined route to planAlone.
+- Places: src/features/item-note/core/plan-source.ts:158–169,192–200 itemPlanner
+- Proof: bySize groups every input id. Both production consumers iterate the exact ids returned with that planner (src/features/backup/core/export-items.ts:280–291 and src/features/backup/core/export-change-files.ts:113–120). Even a deleted Item remains in that id set. Keep missing rows and asked.has retries for files that moved.
+- Needs a step first: none
+
+### Y52-15 Reusing the planner after an exception
+- Kind: removal
+- The catch that evicts a failed batch for the next Item only affects a test.
+- Places: src/features/item-note/core/plan-source.ts:173–181, test/item-planner.test.ts:56–65
+- Proof: Both Export walks await one Item before continuing. A thrown read ends the walk and the next job builds another planner (src/features/backup/core/export-items.ts:161–166,226–240,280, src/features/backup/core/export-change-files.ts:78–84,113). src/core/kernel/read-again.ts:5–7 retries returned missing values only. Keep that retry. The test deliberately reuses the planner after a rejection.
+- Needs a step first: none
+
+### Y52-16 Outer zero in plan sizing
+- Kind: removal
+- Drop the second coalesce around PLAN_BYTES.
+- Places: src/features/item-note/core/plan-source.ts:129,195 plansOfChosen
+- Proof: The inner coalesce already gives missing post text zero bytes. STORED_COMMENTS is a scalar count without grouping (src/features/item/core/thread-read.ts:124), so it returns zero even for an unmatched left join. Their sum cannot be null.
+- Needs a step first: none
+
+### Y52-17 Separate thread presence flag for Markdown
+- Kind: removal
+- Drop the hasThread projection and the alternate empty result for an Item without a thread.
+- Places: src/features/item-note/core/plan-source.ts:47,107–108, src/features/item/core/thread-read.ts:115–118
+- Proof: keptRowsOfItems joins on the same stored generation (src/features/item/core/thread-read.ts:145–149) in the same batch. A null generation matches no row. The existing empty-array default then yields no nodes (src/core/contract/comment-view.ts:207–225). Keep threadPublished for the removed versus kept distinction.
+- Needs a step first: none
+
+### Y52-18 Unused comment metadata in Markdown plans
+- Kind: removal
+- Omit byAuthor and postedAt from the Export note-only comment read and projection.
+- Places: src/features/item-note/core/plan-source.ts:74,107–108, src/features/item/core/thread-read.ts:126–165
+- Proof: The shared view copies these fields to nodes, but neither decides visibility (src/core/contract/comment-view.ts:94–157). The Markdown renderer uses depth, kind, reason, author and body (src/features/item-note/core/item-note.ts:117–147). Keep both values on Reader nodes and in the actual backup records.
+- Needs a step first: none
+
+### Y52-19 Null image after an equality join
+- Kind: removal
+- Drop the null-key discard in loggedImages.
+- Places: src/features/backup/core/export-change-files.ts:35–49
+- Proof: The inner join requires media.file_key to equal the logged key. SQL equality cannot match a null on either side. Unstored media are already excluded. Preserve holderOf's missing-log case for images in the original pass.
+- Needs a step first: none
+
+### Y52-20 Old Worker build dependencies
+- Kind: removal
+- Remove direct root declarations of turndown and @mixmark-io/domino and correct the claim about explicit Node build aliases.
+- Places: package.json:36,51, docs/architecture/fetchers.md:21
+- Proof: 3e2dc7b1 removed both aliases when switching to the Vite plugin (vite.config.ts:1–11). No tracked runtime or config imports either directly. Defuddle still pulls turndown and turndown pulls domino (pnpm-lock.yaml:6052–6059,7638–7640). Retain those transitive dependencies.
+- Needs a step first: Regenerate the lockfile and verify article-to-Markdown conversion on the built Worker and container before shipping.
+
+### Y52-21 Removed Item promotion fixture inputs
+- Kind: removal
+- Drop Case.script, its empty suffix and Seeded.beside with the unused second address.
+- Places: test/item-writers-neighbour.test.ts:42,48,189,196,209
+- Proof: f83b25e0 and 623d12bd removed the cases supplying SQL and the last promotion using the other address. No case at lines 79–150 supplies script or reads beside. Keep FULL, the second id and the untouched-neighbour assertion.
+- Needs a step first: none
+
+### Y52-22 Missing table fallback in the neighbour comparison
+- Kind: removal
+- Remove the missing-table default and optional row access in differences.
+- Places: test/item-writers-neighbour.test.ts:159–165
+- Proof: Both snapshots use itemRows on the same schema (test/x-withdraw-fixtures.ts:35–50). The cases execute row writes only. Every table has a dense array even when empty, and line 161 handles unequal lengths before comparing columns. A missing table should fail the test.
+- Needs a step first: none
+
+### Y52-23 Unused job id projection
+- Kind: removal
+- Remove the selected id and its fixture schema field, preserving ORDER BY id.
+- Places: test/related-jobs.test.ts:32–42
+- Proof: The local result is consumed only for the ordered kinds and Digest state. SQLite can order by the unprojected id. The pre-Provider job check still matters for current libraries.
+- Needs a step first: none
+
+### Y52-24 Empty list of bot file pieces
+- Kind: removal
+- Drop the empty-string fallback for no first piece and narrow the helper to nonempty input.
+- Places: test/bot-script-run.ts:142–151 madeInParts
+- Proof: made wraps its argument in a singleton. The only other invocation supplies multiple pieces (test/bot-script-tasks.test.ts:160). An actual empty string remains a valid first piece.
+- Needs a step first: none
+
+### Y52-25 Unreachable claim failure message
+- Kind: removal
+- The second assertion's null-claim message cannot fire.
+- Places: test/grok-bot-provider-walk.ts:27–29 claimedAgain
+- Proof: A null claim already fails the equality against the required numeric job id (src/core/schema/job-tables.ts:50). Assert non-null first for type narrowing and then compare ids directly, removing the optional lookup.
+- Needs a step first: none
+
+### Y52-26 Second store read failure filter
+- Kind: removal
+- Remove the impossible non-read arm of the second pass in storesToSubmit.
+- Places: tools/extension-stores.ts:114–125
+- Proof: StoreRead has only read and failed (tools/extension-store-status.ts:38–40). Any failure throws at line 119 before the second pass. Partition once and preserve the aggregated error, held-version skip and independent post-upload check at lines 202–215.
+- Needs a step first: none
+
+## Looked old but stays
+
+- test/d1-migrations.test.ts:11 and test/restore-worker-fixtures.ts:16–27 exercise fresh installation and the current migration identity even with one baseline.
+- src/features/paste/core/import-cursor.ts:30–44 supports documented unconditional, create-only and revision-checked saves (src/features/paste/http/batch-routes.ts:41). test/restoring.test.ts:22–45 checks a refused batch preserves its cursor.
+- test/bot-task-http.ts:20 uses current task endpoints for both result and intake (test/x-intake-fixtures.ts:82). Neither is among the three aliases in src/http/app.ts:15–17.
+- src/core/digest-state/digest-withdraw.ts:27 closes a current tidy job tied to the newest Digest's Item (src/core/digest-state/tidy-opening.ts:33–40).
+- src/core/contract/tidying-contract.ts:25 distinguishes automatic tidying from a named correction. The UI displays all counts (web/src/library/tidied-text.ts:15–23).
+- src/features/backup/core/export-job.ts:95–103 must handle a changed bucket or disabled Daily copy and upload a ready copy. The layout check also rejects invalidated copies (src/core/export-runs/export-state.ts:112–116).
+- web/src/store/api.ts:109 ignores the returned url, but extension/lib/save-request.ts:10–22 uses it to open the Item.
+- extension/lib/text.ts:18–19 covers a current captured page replacing content without Delete scope (src/features/paste/core/page-save.ts:85).
+- tools/extension-stores.ts:175–186 still supports standalone pre-v1 uploads and tagged releases under distinct workflow rules (tools/extension-alone.ts:11–27).
+- web/src/reader/arrival-cancel.ts:33–48 cancels pending Highlight or Note jumps on user input after reading progress was removed (0bc2eac0).
+- src/targets/shared/origin-fetch.ts:22–36 classifies Cloudflare origin errors from outside services.
+- design/system/styles/stroke-2.svg:1 remains referenced by design/system/styles/marker.css:160.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/web/src/library/ItemRowLines.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsList.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Alert.tsx — read
+- ~/.cache/threadsift-compat/src/test/restore-worker-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/test/related-jobs.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterRow.tsx — read
+- ~/.cache/threadsift-compat/src/migrations/0001_daily_copy.sql — read
+- ~/.cache/threadsift-compat/src/tools/extension-stores.ts — read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-2.svg — read
+- ~/.cache/threadsift-compat/src/src/targets/node/operator-code.ts — read
+- ~/.cache/threadsift-compat/src/test/file-store-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/tidying-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/admission.ts — read
+- ~/.cache/threadsift-compat/src/web/src/data/ai-api.ts — read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-withdraw.ts — read
+- ~/.cache/threadsift-compat/src/web/src/store/list-counts.ts — read
+- ~/.cache/threadsift-compat/src/test/item-writers-neighbour.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-backup.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/text.ts — read
+- ~/.cache/threadsift-compat/src/test/x-api-stored.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-retry.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-script-run.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/focus-watch.ts — read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/import-cursor.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/arrival-cancel.ts — read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-walk.ts — read
+- ~/.cache/threadsift-compat/src/test/markdown-tree.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/address-conditions.ts — read
+- ~/.cache/threadsift-compat/src/test/restoring.test.ts — read
+- ~/.cache/threadsift-compat/src/package.json — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-files.ts — read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-sign-out.ts — read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/stop-deadline.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/in-order.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/EmptyState.tsx — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-job.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/plan-source.ts — read
+- ~/.cache/threadsift-compat/src/src/features/source/core/stored-thread.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-task-http.ts — read
+- ~/.cache/threadsift-compat/src/web/src/store/api.ts — read
+- ~/.cache/threadsift-compat/src/test/d1-migrations.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-revision-triggers.ts — read
+- ~/.cache/threadsift-compat/src/web/src/frame/shell-context.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/shared/origin-fetch.ts — read
+- ~/.cache/threadsift-compat/src/test/node-database-crash.test.ts — read

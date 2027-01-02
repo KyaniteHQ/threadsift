@@ -1,0 +1,161 @@
+# S56
+
+### S56-1 Convert the pre-Tidying database
+- Kind: removal
+- Fold the final jobs and Tidying definitions into the baseline. Retire the Restore veto, Export invalidation, change-log purge, Export job closure, jobs copy and sequence transfer, and drop of catalog_version.
+- Places: migrations/0006_tidy.sql:1–7,9–38,40–56,58–80
+- Proof: A fresh baseline has no old jobs, counters, transfers or catalog_version. Commit d33f7b97 derives the catalog version from the names sent. Keep current job constraints, indexes, change triggers and undo tables in their final form.
+- Needs a step first: Resolve outstanding Restores including failed writes, finish or retire open Exports and stop writers. Convert each real database once preserving jobs and counters, verify migration records on both targets and restore a fresh Export before retiring old backups (roadmap.md:7).
+
+### S56-2 Upgrade AI-only Tidyings
+- Kind: removal
+- Retire the second transfer cleanup and the two ALTERs that implicitly assign null to older rows.
+- Places: migrations/0007_agent_change.sql:1–11
+- Proof: The baseline can create caller and title directly. New AI runs still write null caller and changes without retitling still record null title (src/features/catalog/core/tidy-kind.ts:139, src/core/digest-state/tidying-rows.ts:54–56).
+- Needs a step first: As in S56-1, preserve existing undo rows and assign those nulls to pre-0007 rows.
+
+### S56-3 Rewrite digest scopes
+- Kind: removal
+- Retire the one-time token list conversion including its old scope whitelist.
+- Places: migrations/0007_agent_change.sql:13
+- Proof: src/core/contract/agent-token-contract.ts:5 admits read, add, change and delete. Only earlier tokens need the distinction in fc8e5564. Keep rejection of invalid scopes.
+- Needs a step first: Apply the conversion once to eligible old lists. Replace digest with change only alongside add, otherwise strip digest. Leave malformed or unknown lists untouched and review any tokens needing reissue.
+
+### S56-4 Historical migration tests and fixtures
+- Kind: removal
+- Retire the pre-0006 library, job counter, failed Export and Restore refusal tests and shared historical database builders.
+- Places: test/tidy-migration.test.ts:16–63, test/migration-fixtures.ts:11–85
+- Proof: olderLibrary copies a strict prefix of the old chain. Its module's importers are the tidy, change-scope, one-digest and highlight-note migration tests (imports at lines 14, 8, 15 and 14 respectively). None can exercise that transition on a single baseline.
+- Needs a step first: Keep these through the one-time conversion checks. Retire the other historical tests with the chain. Keep runner and fresh-schema coverage.
+
+### S56-5 AI step placeholders for agent corrections
+- Kind: removal
+- Agent rows store and parse an empty topics/moves/tags object solely to fit the AI shape.
+- Places: src/features/catalog/core/correction.ts:26,120, src/core/digest-state/tidying-rows.ts:32–47,72, src/core/schema/tidying-tables.ts:14–20, src/features/catalog/core/tidyings.ts:29–30, tools/sample-instance/seed-tidying.ts:17–24
+- Proof: lastUndoneRuns filters out agent rows (src/core/digest-state/tidying-rows.ts:21). Undo uses the item snapshots at lines 91–103. The only other use yields ignored zeros (S56-6). Keep validated steps for AI rows and constrain absence to agent rows.
+- Needs a step first: Convert agent placeholders with the baseline, preserving caller, snapshots and undo timing. Update the seed and reader together.
+
+### S56-6 Four unused counts on agent responses
+- Kind: removal
+- Omit topicsJoined, groupsMoved, tagsJoined and tagsDropped only when caller is non-null.
+- Places: src/core/contract/tidying-contract.ts:23–31, src/features/catalog/core/tidyings.ts:32–40, web/src/store/tidying-api.ts:8–9, web/src/library/tidied-text.ts:15–23
+- Proof: The owner route (src/features/catalog/http/tidying-routes.ts:24–33) sends four zeros for every correction. The UI returns after caller and items, before using any count. The parser alone requires them. AI lines consume all four.
+- Needs a step first: Update the schema and UI together and refresh old tabs, whose parser requires the counts.
+
+### S56-7 Unread pasted-text success revision
+- Kind: removal
+- The owner PUT returns itemRevision even though both actions reload the Item.
+- Places: web/src/reader/PastedText.tsx:46–54,142–147, web/src/data/keeping-api.ts:84–102, src/features/item/http/pasted-text-routes.ts:30–32,56, src/features/item/core/pasted-text.ts:76,129,143
+- Proof: sendPastedText consumes status alone. No other client in the tree reads this response. The post-write revision query exists only for that body. Keep the request revision, stale-write check, idempotent success, job read and shared schema for other routes.
+- Needs a step first: none.
+
+### S56-8 Unused maximum Digest id on tidy tasks
+- Kind: removal
+- The computed maximum is carried as inputRevision to model and bot task storage.
+- Places: src/features/catalog/core/tidy-kind.ts:191–205
+- Proof: Consumers compare this column for digest (src/core/ai-tasks/ai-task-text.ts:22–30) and X intake (src/features/x/core/x-intake-writes.ts:36). Tidying checks the full list at start and individual snapshots at publication (tidy-kind.ts:121–131,203). No comparison uses the maximum.
+- Needs a step first: Keep the shared non-null column (src/core/schema/ai-task-tables.ts:15) and use a constant for this kind, as verification does at src/features/ai/core/verify-model.ts:33.
+
+### S56-9 Correction spelling fallbacks
+- Kind: removal
+- The raw topic and tag fallbacks after map lookup cannot fire.
+- Places: src/features/catalog/core/correction.ts:58,62,91–95
+- Proof: Both maps contain every supplied name before wordsOf runs. spellingsOf sets the first spelling under exactly the lookup key (src/core/contract/catalog-key.ts:10–19). Keep first-spelling selection and omission semantics.
+- Needs a step first: none.
+
+### S56-10 Tidy key as display name
+- Kind: removal
+- nameOf falls back to the normalized key.
+- Places: src/features/catalog/core/tidy-rules.ts:61–68,85–87,184,198,242,261–262
+- Proof: keysOf emits only keys built from the same values passed to spellingsOf. wanted registers each new key before returning it. No path deletes spellings. Keep filtering unknown provider ids.
+- Needs a step first: none.
+
+### S56-11 Missing catalog names in consistent reads
+- Kind: removal
+- A missing topic lookup silently becomes null and a missing tag disappears. The shelf also substitutes null for a missing non-null topic id.
+- Places: src/features/catalog/core/filing.ts:61–62, src/features/catalog/core/tidy-rules.ts:113
+- Proof: filingReads reads complete dictionaries in the same batch (filing.ts:25–45). Foreign keys cover item topics, item tags and snapshot topics (src/core/schema/item-tables.ts:51,107–109, src/core/schema/tidying-tables.ts:36). Snapshot tag ids come from live links. Names remain after a move (docs/architecture/ai-tasks-and-providers.md:25), and Restore clears undo history first (src/features/backup/core/restore-start-clearing.ts:21). Keep actual null topics and reject broken references.
+- Needs a step first: Verify catalog references including JSON snapshot tag ids in the owner's data.
+
+### S56-12 Duplicate revision predicate for corrections
+- Kind: removal
+- The changed subset gets checked twice in the correction commit.
+- Places: src/features/catalog/core/filing.ts:71,77, src/features/catalog/core/correction.ts:120–127
+- Proof: itemsUnchanged tests every supplied pair (src/features/item/core/item-rows.ts:19–22). No subset can fail when the full read passes in that same condition. Keep the full check including unchanged requested Items (fc8e5564), spelling guards and the subset check for AI and Undo.
+- Needs a step first: none.
+
+### S56-13 Missing successful Undo result
+- Kind: removal
+- The success path substitutes zero for a missing run.
+- Places: src/features/catalog/core/tidyings.ts:72–85, src/core/digest-state/tidying-rows.ts:93–100,106–116
+- Proof: The guard requires the run in the write batch. Undo updates that row and deletes only child snapshots, then reads the same run by id without an open filter. Zero remaining children yields a real zero count. A missing result would be an invariant failure.
+- Needs a step first: none.
+
+### S56-14 Second null check on a joined Digest
+- Kind: removal
+- After digest is non-null the title-null skip cannot run.
+- Places: src/features/catalog/core/tidy-kind.ts:95–96, src/features/catalog/core/filing.ts:31–32,40
+- Proof: Both fields come from the same left join. Digest id is the primary key and title is required (src/core/schema/digest-tables.ts:30–34). Keep the no-Digest skip and paired type narrowing.
+- Needs a step first: none.
+
+### S56-15 Duplicate elimination in undo item selection
+- Kind: removal
+- selectDistinct guards against duplicate item ids for one run.
+- Places: src/core/digest-state/tidying-rows.ts:87–88,102
+- Proof: goingBack fixes tidying_id and adds scalar and existence predicates without multiplying rows. The primary key already guarantees one row per item in that run (src/core/schema/tidying-tables.ts:40).
+- Needs a step first: none.
+
+### S56-16 Fixed fixture defaults
+- Kind: removal
+- The small rule fixture substitutes a null topic or empty names for indexes outside fixed arrays. The integration cases substitute empty lists for two always-present properties.
+- Places: test/tidy-rules.test.ts:9,30–37, test/tidying.test.ts:14–24,47,136,216
+- Proof: The three ranges are exactly 1–10, 1–3 and 1–4 for arrays of those lengths. WHOLE defines tags and CLIMATE defines topics. Keep the sparse TAGS_OF default and optional partial answers used by other cases.
+- Needs a step first: none.
+
+### S56-17 Old bot label for a Tidying
+- Kind: removal
+- Tidy tasks still cross the bot boundary as proposals.
+- Places: src/features/catalog/core/tidy-task.ts:7,29 and src/features/catalog/core/tidy-kind.ts:175 are the current producers to keep. The translation is src/features/ai/core/bot-task-kinds.ts:25–26.
+- Proof: Both notification and task read translate the current kind (src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38). docs/architecture/ai-tasks-and-providers.md:36 identifies the installed skill as the reason. bot/skills/threadsift/SKILL.md:61 still lists proposals.
+- Needs a step first: Finish outstanding bot work, pause dispatch, update the shipped and installed skill to accept tidy and switch both senders together. Otherwise the skill refuses the task.
+
+## Looked old but stays
+
+- web/src/reader/official-box.ts:48 handles today's automatic reader with neither service available (src/features/x/core/x-reader.ts:37,72 and src/features/x/core/x-source-reader.ts:71).
+- web/src/reader/OfficialBox.tsx:23–25,62–64 keeps origin checks and allows a late resize after silence. Reddit community may be absent from oEmbed (src/features/reddit/core/oembed-details.ts:52).
+- web/src/reader/PastedText.tsx:21–24,60–62,170 handles concurrent edits in this build (test/pasted-text-tabs.test.ts:88–92).
+- src/core/digest-state/tidy-opening.ts:28 handles a first sweep without a previous run (test/tidy-opening.test.ts:54–62). src/features/catalog/core/tidy-kind.ts:180 handles settings changes after dispatch (test/tidying.test.ts:235–250).
+- src/features/catalog/core/filing.ts:41 excludes a restored Digest ahead of its Item (test/served-reads.test.ts:118). A correction can file an Item without a Digest, so nullable snapshot digest ids stay.
+- src/core/schema/tidying-tables.ts:41 supports item-wide deletion and later-run lookup (src/core/digest-state/tidying-rows.ts:88,120). Retained undone steps prevent repeats and skipped rows protect newer edits (test/tidying.test.ts:114,292,355).
+- skills/threadsift-api/SKILL.md:22,67–81,90 uses the current versioned API and change scope. Partial fields and repeat success protect selective edits and retries (src/core/contract/correction-contract.ts:22–32, src/features/catalog/core/correction.ts:107–118).
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/reader/OfficialBox.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/PastedText.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/official-box.ts — read
+- ~/.cache/threadsift-compat/src/migrations/0006_tidy.sql — read
+- ~/.cache/threadsift-compat/src/src/core/contract/tidying-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/tidy-opening.ts — read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/tidying-rows.ts — read
+- ~/.cache/threadsift-compat/src/src/core/schema/tidying-tables.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-names.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/filing.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-kind.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-rules.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-task.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidyings.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/http/tidying-routes.ts — read
+- ~/.cache/threadsift-compat/src/test/migration-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/test/tidy-migration.test.ts — read
+- ~/.cache/threadsift-compat/src/test/tidy-opening.test.ts — read
+- ~/.cache/threadsift-compat/src/test/tidy-rules.test.ts — read
+- ~/.cache/threadsift-compat/src/test/tidying-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/test/tidying.test.ts — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed-tidying.ts — read
+- ~/.cache/threadsift-compat/src/web/src/library/Tidied.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/library/tidied-text.ts — read
+- ~/.cache/threadsift-compat/src/web/src/store/tidying-api.ts — read
+- ~/.cache/threadsift-compat/src/migrations/0007_agent_change.sql — read
+- ~/.cache/threadsift-compat/src/skills/threadsift-api/SKILL.md — read
+- ~/.cache/threadsift-compat/src/src/core/contract/correction-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/correction.ts — read

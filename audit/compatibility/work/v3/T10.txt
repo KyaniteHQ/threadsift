@@ -1,0 +1,204 @@
+# T10 Small dead parts of Export and Restore: round R2
+
+How this was checked: every place was opened at d87f10a4. The removals of R2-T10-1 to R2-T10-8 were made together in a throwaway copy, now deleted. There the typecheck, the full lint, the format check, `check:writes` and `check:stored-state` passed. So did `bot-bookmark-sync`, `check-writes`, `credential-states`, `item-files`, `restore-upload` and `restore-lifecycle`. `stored-state-rules` failed only in the one test that R2-T10-6 deletes. `pnpm run build:worker` passed too. Browser and Worker (D1) tests were not run. Other experiments are named in the entries.
+
+## Covered
+- P01-3 -> T10-5
+- P01-4 -> T10-7
+- P01-6 -> T10-4 (with the R1 change)
+- P01-8 -> T10-8
+- P01-10 -> T10-19 (stays, with the R1 change; the field, the column and the refusal are all there)
+- P02-4 -> T10-8
+- P02-6 -> T10-7
+- P02-7 -> T10-6
+- P03-11 -> T10-17 (stays; no new fact)
+- P12-6 -> T10-1 (the two code places are there; `test/restore-altered-zip.test.ts:59-60` tests Restore's own refusal, which stays. Its other way, a stricter `isRestorableFile`, is not needed: Restore already clears such a name.)
+- P20-5 -> T30-12
+- P24-3 -> T10-10
+- P25-4 -> T10-5 (the step it asks for is not needed, see that entry)
+- P32-4 -> T10-11 and T10-12
+- Q1-16 -> T10-17
+- Q2-22 -> T10-6
+- Q3-14 -> T10-10
+- Q6-6 -> T10-11 and T10-12
+- Q9-9 -> T01-1, with T01-2 for the rules in `database-and-search.md`, T10-13 for `export-backup-and-restore.md:38`, and T05-6 (with the R1 change of T08-12) for `decisions-and-evidence.md:95`
+
+With a change below: P01-5, P03-1, P03-10, P04-14, P24-11. New: P01-7, P02-9, P12-8, P15-6, P22-4, P29-2, P29-9, P32-6, Q11-6.
+
+## Changes to known entries
+
+### CHANGE T10-1
+- From: P03-1
+- Add places: none
+- Correct: P03-1 wants the whole answer `left-out` gone, also for a file over its byte limit (`src/features/backup/core/export-items.ts:189`, `:207`, and the `null` in `src/features/backup/core/export-change-files.ts:149`). That half stays, as the entry says. The entry gives no reason; here it is. P03-1 says that post texts are limited to the same size before they are stored. They are not: `placePostText` (`src/features/item/core/post-text-files.ts:12-31`) writes a text of any length. The container reads pages of up to 5 MB (`src/targets/node/page-reader.ts:22`), and the Markdown can be longer than the page, because marks are escaped. I ran `readArticle` on an invented page of 4,998,794 bytes full of `*`: the text had 9,793,918 bytes, over the limit of 8,388,608 (`ITEM_FILE_BYTES`, `src/core/contract/file-references.ts:14-17`). So today's build can reach this branch without any older data.
+- Verdict changes to: no change
+
+### CHANGE T10-3
+- From: P03-10
+- Correct: the place in `copy-upload.ts` is `src/features/backup/core/copy-upload.ts:25` (`zip === null ||`), not `:99`. The other places are right.
+- Verdict changes to: no change
+
+### CHANGE T10-11
+- From: P24-11
+- Add places:
+  - `tools/checks/lint/listed-file-deletes.ts:12-23` (`asksKind`, `picksByKind`): delete
+  - `tools/checks/lint/listed-file-deletes.ts:95` (the exception for a filter by kind): delete
+  - `tools/checks/lint/listed-file-deletes.ts:105` (description): delete ", or pick the keys of a kind that this code writes"
+  - `tools/checks/lint/listed-file-deletes.ts:109` (message): delete everything from ", or first keep only the keys whose kind this code writes", not only "such as isSweptKey"
+  - `test/guard-lint.test.ts:49-51` and `:56-58` (the two accepted examples that filter with `itemFileOf` and `isImageKey`): delete
+- Correct: the entry drops only the name `isSweptKey` from the message. The message would then still tell authors to write the same filter that the entry removes. No code in `src` or `tools` needs the exception: I switched it off and the lint found nothing. With the entry and these places applied together, typecheck and lint pass, `test/restore-file-cleanup.test.ts` passes, and in `test/guard-lint.test.ts` only the two named examples fail. The lint exception at `src/core/compose/file-cleanup.ts:76` is still needed. The rule itself stays. In: 7a3cc556 (#1397, 2026-12-28).
+- What you lose, in addition: a later cleanup that really has to pick files by kind needs a lint exception with a reason.
+- Rough lines that go: about 25 instead of 5
+- Verdict changes to: no change (my choice, delete now)
+
+### CHANGE T10-14
+- From: P01-5
+- Add places (for the record, nothing to do): `EntrySchema` and `entry` at `src/core/contract/restore-contract.ts:168` and `:173`; `src/features/backup/core/restore-records.ts:36`, `:44-55`, `:66-70`, `:163`.
+- Correct: P01-5 says that the error can come only when another build goes on with the saved position. Two of its facts are right: the parts are fixed at Start since 47cd2d3c, and the same bytes give the same order of files. But the bytes in the file store can also be damaged after the check phase. Each step reads the zip's directory and the local header again (`entrySpan`, `src/features/backup/core/zip-read.ts:124-136`) and checks no checksum of the record file in this phase. A changed length in that header moves the start without a word, and this comparison is what notices it. That is a refusal of corrupt state, not support for an old form. P01-5 reports that a position of only `file` and `offset` passes the Restore tests, so the entry's "little would go" is too strong: about 20 lines would go, for the price of that refusal. `line` is T10-6 and goes.
+- Verdict changes to: no change (stays)
+
+### CHANGE R1-T10-3
+- From: P04-14
+- Add places (nothing to do), the other parts of the zip reader that no Export of Threadsift needs: `src/features/backup/core/zip-directory.ts:20` and `:63-82` (search for the end record behind a comment), `:86-92` (`segmentsOf`, a name that ends in `/`), `:117-145` (64-bit sizes in `zip64Fields` and `located`), and the skip of extra fields in `localDataStart` (`src/features/backup/core/zip-read.ts:111`).
+- Correct: P04-14 asks whether an owner's repacked zip counts. It does, see the entry. I ran it with an Export of today's build, unpacked and packed again with Info-ZIP:
+  - `zip -0 -r` writes 28 bytes of extra fields in the local headers and adds folder entries. The Restore ends `done`.
+  - The same with a zip comment (`-z`): `done`.
+  - With forced 64-bit records (`-fz`): refused as `not-a-zip`, because that tool writes two different sizes. A well-formed zip with 64-bit sizes, which I wrote by hand, is read correctly.
+- So the comment, the folder entries and the extra fields have a case that works today. For the 64-bit sizes I found no common tool that needs them for a zip of this kind. They stay all the same: they are a standard form of the format, they share their code with the 64-bit offsets that Exports over 4 GB need, and they recognise no older Threadsift. All of it came with ee2b375f (#428, 2026-11-15).
+- Verdict changes to: no change (stays)
+
+### CHANGE R1-T11-1
+- From: no raw candidate. Found while checking this theme: it contradicts R1-T10-2, which is about the same lines (`src/features/backup/core/restore-rewrites.ts:33`, `:39`, `:46-49`, `:55`).
+- Correct: R1-T11-1 tested only the end of the Restore, where no Digest job opens in either case. It leaves out the daily retry: `owedByProvider` (`src/core/digest-state/digest-sweep.ts:70-72`), used in `src/core/compose/owed-reads.ts:41`. R1-T10-2 ran that case: without the exception, a tick a day later opens a Digest job by itself. That breaks the current rule "a Restore never contacts a site or bills a Provider or X" (`docs/architecture/export-backup-and-restore.md:50`). I read the code again for this note and did not run it again.
+- Verdict changes to: stays. R1-T10-2 is the entry that holds.
+
+## New entries
+
+### R2-T10-1 Sorting the received parts of a Restore upload
+- Verdict: delete now
+- Merged from: P02-9
+- What it is, and which older thing it serves: the status of an upload sorts the numbers of the received parts. That was needed while they came from a listing of files, in any order. Today they come from the part list of the upload and are already in order.
+- Places:
+  - `src/features/backup/core/restore-state.ts:134` (`uploadingStatus`): `received: [...(await receivedParts(files, run))]` in place of the `toSorted` call. The copy is there for the type only: the status wants an array that can be changed. Or let `receivedParts` return `Promise<Array<number>>` and drop the copy.
+- Proof: `receivedParts` walks the map of `selectedParts`, which a loop fills from part 1 to `run.parts` (`src/features/backup/core/restore-manifest.ts:15-38`). A JavaScript map keeps that order, and the filter keeps it too. In: ee2b375f (#428, 2026-11-15). Need ended: 47cd2d3c (#1127, 2026-12-22), which brought the part list.
+- What you tried to save it: two tabs that send parts in any order. The stored part list can then have any order of keys, but the loop reads it by number.
+- Must keep working, and how to check it: going on with an upload. The browser does not depend on the order either (`web/src/settings/restore-upload.ts:99-100` makes a set). Tests: `test/restore-upload.test.ts`.
+- Step first: none
+- Goes before or with: nothing. T10-8 changes the line above it.
+- Rough lines that go: 0 (half a line)
+
+### R2-T10-2 The second check that a stored picture is a picture
+- Verdict: delete now
+- Merged from: P12-8
+- What it is, and which older thing it serves: the note of an Item in an Export lists its stored pictures and filters the list for names of pictures. The list never holds anything else. No older form was found behind it; it is a condition that is always true.
+- Places:
+  - `src/features/item-note/core/item-files.ts:91` (`noteInputOf`): `storedImages: stored.map(({ key }) => key)`
+  - `src/features/item-note/core/item-files.ts:3`: drop the import of `itemFileOf`. `parseFileKey` stays.
+- Proof: the list comes only from `media.file_key` (`storedFilesOfItems`, `src/features/item/core/media-reads.ts:47-58`). Two places make such a name, and both make a picture name: the download of pictures (`src/features/item/core/article-images.ts:163`) and the made picture (`src/features/item/core/made-picture.ts:72-73`). A Restore is the third writer and refuses a `media` row whose name is not a picture of its Item (`validFileReference`, `src/features/backup/core/restore-registry.ts:210-225`, through `holdsFileReference`, `src/core/contract/file-references.ts:31`). The text file of an Item has its own column. In: 72853412 (#899, 2026-12-01).
+- What you tried to save it: a hand-made zip that names a text file in `media`. The check of the Restore refuses it before any row is written.
+- Must keep working, and how to check it: `ownedBy` in the same file stays. It turns away a name of another Item. Tests: `test/item-files.test.ts`.
+- Step first: none
+- Goes before or with: can go with T10-1, which edits the same file
+- Rough lines that go: 0 (half a line)
+
+### R2-T10-3 `not-configured` as an answer when a model of a command-line program is chosen
+- Verdict: delete now
+- Merged from: P15-6
+- What it is, and which older thing it serves: the type `CliSelection` says that the choice of a model can be refused with `not-configured`. No code gives that answer there.
+- Places:
+  - `src/core/contract/ai-contract.ts:100` (`CliSelection`): drop `| "not-configured"`
+- Proof: `SlottedCli.resolve` with `select` (`src/targets/node/slotted-cli.ts:94-124`) is the only implementation. It gives the connection, `model-not-found` or `invalid-effort`. Claude Code and Codex inherit it. The typecheck passes without the value. It was put in when `CliSelection` was written (d43acd85, #592, 2026-11-18).
+- What you tried to save it: a program that is not signed in. That answer comes from two other places, which stay: `src/features/ai/core/ai-settings.ts:66` at Save and `signInRefusal` (`slotted-cli.ts:146-152`) during a run.
+- Must keep working, and how to check it: `pnpm run typecheck`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 (one word)
+
+### R2-T10-4 Units of the upload size that the build tool never prints
+- Verdict: delete now
+- Merged from: P22-4
+- What it is, and which older thing it serves: the check of the built Worker accepts B, KiB, MiB and GiB in the line "Total Upload". It was written for `wrangler` and carried over to `cf`, which always prints KiB.
+- Places, all in `tools/check-worker-build.ts`:
+  - `:6` (`UNITS_PER_MIB`): delete
+  - `:7` (`TOTAL_UPLOAD`): ` KiB` in place of the group `unit`
+  - `:9-14` (`mebibytesOf`): read `amount` and divide it by 1024, or return null
+- Proof: the installed `cf` 1.4.0, pinned in `package.json:75`, builds the line with a fixed unit: `` `${(e/ll).toFixed(2)} KiB / gzip: ...` `` (`node_modules/cf/dist/upload-error-79b56249.mjs`). In: 77519df1 (#995, 2026-12-10), when the check ran `wrangler`. Changed to `cf`: 13e91943 (#1211, 2026-12-25). Whether that `wrangler` printed other units was not checked. With the change, `pnpm run build:worker` prints "Worker bundle: 5.57 MiB uncompressed, limit 64 MiB".
+- What you tried to save it: a later `cf` with another unit. The pattern then finds nothing, and the check already fails in that case (`:33`). So nothing passes by mistake.
+- Must keep working, and how to check it: the limit of 64 MiB and the failure without the line. Run `pnpm run build:worker`.
+- Step first: none
+- Goes before or with: T26-4 edits the same file
+- Rough lines that go: 3
+
+### R2-T10-5 `failed` in the announcement of the library screen
+- Verdict: delete now
+- Merged from: P29-9
+- What it is, and which older thing it serves: the hidden message for screen readers on the library screen carries a mark "this is an error". It was true only when marking an Item as read failed. Read state is gone, and the mark is always false.
+- Places:
+  - `web/src/kit/use-announcement.ts:5` (type `Announcement`): delete; `:8` and `:11`: keep only the text in the state
+  - `web/src/app/LibraryScreen.tsx:56`: `<Announcement text={announcement} failed={false} />`
+  - `web/src/kit/Announcement.tsx:2` (import of the type): delete; `:8`: write the props out: `Readonly<{ text: string; failed: boolean; messageId?: number | undefined }>`
+- Proof: the hook has one user (`LibraryScreen.tsx:42`), and both writes of its state set `failed: false`. Need ended: 8a450418 (#1005, 2026-12-11), "remove Read state", which deleted `READ_FAILED`.
+- What you tried to save it: other messages through the same component. `web/src/kit/FieldAnnouncer.tsx:40` and `web/src/kit/SequencedAnnouncement.tsx:102` pass their own `failed` and need the property of the component. Only the hook loses it.
+- Must keep working, and how to check it: the library screen still speaks its messages politely, and form errors still interrupt. Check with the typecheck.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 3
+
+### R2-T10-6 Writes in raw SQL in the check of stored state
+- Verdict: my choice, delete now
+- Merged from: P29-2
+- What it is, and which older thing it serves: `check:stored-state` also looks for `insert`, `update` and `delete` inside an `sql` text. When it was written, the code that sealed the secrets of an older build again wrote that way. That code is gone, and no raw write is left for it to find.
+- Places:
+  - `tools/checks/writes/write-graph.ts:91-92` (`RAW_WRITE`): delete
+  - `tools/checks/writes/write-graph.ts:638-664` (`writtenRaw`): delete
+  - `tools/checks/writes/write-graph.ts:807` (its call in `visit`): delete
+  - `test/stored-state-rules.test.ts:85-95` (test "follows a write in raw SQL"): delete
+  - `tableNames` stays: `tools/checks/writes/check-stored-state.ts:70` reads it for the triggers.
+- Proof: a search of `src` finds no `sql` text with a write. The other hits are the ledger of the migrations, which goes through `prepare` (`src/targets/node/database.ts:70`, `src/targets/worker/migrate.ts:46`), and the texts of triggers. In: 15868267 (#1384, 2026-12-28), whose message says "follow raw SQL". Need ended: d912940c (#1400, 2026-12-28), which deleted `src/core/compose/sealed-reseal.ts`.
+- What you tried to save it: a raw write that somebody adds later. The lint rule `threadsift/state-owner` already refuses one (`tools/checks/lint/state-owner.ts:135-157`), except in the five files under `unnamedTableWrites` (`tools/checks/table-owners.json:76-82`).
+- Must keep working, and how to check it: `pnpm run check:stored-state`, `pnpm run check:writes`, and the rest of `test/stored-state-rules.test.ts`.
+- Step first: none
+- Goes before or with: T27-6 edits the same test file
+- What you lose: if somebody adds a raw write to one of those five files, this check no longer says that it leaves other rows out of date.
+- Rough lines that go: 42
+
+### R2-T10-7 The word `connected` in the test of saved credentials
+- Verdict: delete now
+- Merged from: P32-6
+- What it is, and which older thing it serves: the test accepts "saved" or "connected" as the sign that a credential is stored. "connected" was the word of the Reddit account, which is gone.
+- Places:
+  - `test/credential-states.test.ts:22` (`SAVED_WORDS`): delete
+  - `test/credential-states.test.ts:108`: `settings.get(at) === "saved"`
+- Proof: a search for `"connected"` in `src`, `web/src`, `test`, `bot`, `extension` and `tools` finds only this line. The three credentials of `test/saved-credentials.ts` (GitHub, Grok Bot, X API) answer `saved`. In: 7a3cc556 (#1397, 2026-12-28). Need ended: 1a54df54 (#1438, 2026-12-30).
+- What you tried to save it: another setting that answers this word. There is none, and the test passes without it.
+- Must keep working, and how to check it: `test/credential-states.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R2-T10-8 The second stop rule of the bookmark sync (`shifted`)
+- Verdict: delete after a step
+- Merged from: Q11-6
+- What it is, and which older thing it serves: the bot stops reading bookmarks when the last id of a page is one it remembers. A second rule also stops when the first page equals the remembered first page with one bookmark removed. It was needed while the remembered list could be as short as one page. That happened when the bot took over the single remembered id of bot-v15.
+- Places:
+  - `bot/scripts/threadsift.sh:206-210` (`shifted`): delete
+  - `bot/scripts/threadsift.sh:220`: `if ids[-1] in known:`
+  - `bot/CHANGELOG.md` and the version and hash files that `tools/bot-release.sh` writes: change with the normal bot release, as in T18-2
+  - No test changes. `test/bot-bookmark-sync.test.ts` covers a removal on page one and passes without the function.
+- Proof: today a first run reads to the end of the list or to 2,000 ids, and a run is never finished after a failed read or send (`bot/skills/threadsift/SKILL.md:151`, `:153`). Each later run stores its new pages in front of the whole remembered list, up to 2,000 ids (`finish`, `threadsift.sh:192-204`). If one bookmark of the first page is removed, the next one moves up to the end of that page. That one is in the remembered list, so the first rule stops the run. In: a6bbff8a (#911, 2026-12-03), which also read the old single id ("legacy"). That reading is no longer in the script.
+- What you tried to save it: I simulated 300,000 runs of the two rules with small pages (4 ids a page, 5 pages), in which bookmarks were added and removed: the second rule never decided anything alone. In 300,000 more runs, hidden posts also came back into the list. It decided 55 times, and the same ids were sent each time with no extra page read.
+- Must keep working, and how to check it: a deleted Item stays out while its id is remembered. Run `test/bot-bookmark-sync.test.ts`.
+- Step first: check that the remembered list is longer than one page. Read only, on each Instance with the bot: `select 1 + length(pages) - length(replace(replace(pages, ',', ''), ';', '')) as ids from bookmark_window;`. More than 100, or as many as you have bookmarks, needs no step. With fewer, say "import all my bookmarks" to the bot once; note that this can add deleted Items again that are still bookmarked. If you skip the step with a short list, the next sync after a removal can read on and do the same.
+- Goes before or with: the next bot release, best together with T18-2
+- Rough lines that go: 6
+
+### R2-T10-9 The second reset of the X check at the end of a Restore
+- Verdict: stays
+- Merged from: P01-7
+- What it is, and which older thing it serves: `resetCheckProgress(db)` in `src/features/backup/core/restore-finish.ts:36` (import `:12`) deletes the rows of `x_checks`. The first written record already did that (`src/features/backup/core/restore-records.ts:118`). It serves no older version.
+- Places: none to change
+- Proof that it stays: a Restore of a zip without any record never reaches the first reset, because that one waits for the first inserted row (`namedWrites`, `restore-records.ts:104-120`). I exported an empty library and restored it into an empty Instance that held a finished X check. Today the row is gone afterwards. Without the second reset the Restore also ends `done`, but the row stays. Settings would then show the result of a check of the library that the Restore replaced (`checkView`, `src/features/x/core/x-check-view.ts:36-54`). The rule is current: "the progress of a check belongs to the library that a Restore replaces" (`tools/checks/writes/derived-rows.ts:294-299`). In: c3acc90f (#1121, 2026-12-22).
+- What you tried to remove it: with any record in the zip it does nothing, and the case of an empty zip is rare. But it is a case of today's build, and a wrong result would be shown.
+- Must keep working, and how to check it: no test covers the empty zip, and `pnpm run check:stored-state` passes without the line as well. So nothing would warn you.
+- Step first: none
+- Rough lines that go: 0

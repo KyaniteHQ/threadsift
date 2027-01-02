@@ -1,0 +1,31 @@
+# T09 Daily copy: hunt round 2
+
+Checked at d87f10a4 by reading the code. Nothing was run for this theme.
+
+## Covered
+- P01-14 -> T09-2
+- P03-4 -> T01-1 and T09-2 (both list `test/daily-copy-races.test.ts:221-259` and keep the checks of one live run of each kind and of `exports_copy_check`)
+- P03-5 -> T09-2
+- P03-6 -> T09-2 (the hash check in `runWithCopyCheck`, `daily-copy-rules.ts:35`, and the test at `:187-203`)
+- P03-7 -> T09-1 (its step "let no copy run" is made exact in the CHANGE in v2: the old Worker can also start a copy)
+- P19-9 -> T01-1 (`0004_waiting_links.sql:1-5`), also T08-11 with its CHANGE in v2, and T10-13; that the failure `replaced` stays is T09-3 and T01-1
+- P33-6 -> T09-1 (`module-rules.md:54` included)
+- P35-6 -> T09-2 (the hash also covers `EXPORT_FORMAT` and the exported columns, not only the name of the migration, as the finder says)
+- Q1-19 -> T09-2; its places `daily-copy.ts:73` and `copy-upload.ts:10,48` -> T09-1
+- Q12-2 -> T01-1 and T09-2 (as P03-4)
+- Q12-18 -> T09-1 (the database half) and T09-2 (the hash half, which stays "my choice": it serves every future update and no particular old build)
+- Q12-19 -> T09-2
+- Q2-20 -> T09-2
+- Q2-21 -> T09-1
+- Q6-9 -> T09-1 (the test at `:187-203` belongs to T09-2; that `replaced` stays is T09-3)
+- Q7-11 -> T09-2
+- Q8-16 -> T09-1 (the test at `:187-203` belongs to T09-2)
+- Q9-22 -> T09-1 and T09-2
+
+Q6-9, Q8-16 and Q9-22 call T09-1 "my choice". "Delete now" stands, as v2 answered for P09-14: the check matters only while an old and a new build share one database.
+
+## Changes to known entries
+None. Each place the candidates name was checked against T09-1, T09-2, T09-3 and T01-1, with the changes of v2. None is missing there, and no claim contradicts them with a case that holds.
+
+## New entries
+None.

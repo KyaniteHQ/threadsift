@@ -1,0 +1,15 @@
+### R3-T06-3 The step of a Restore that finds the place of each Highlight again
+- Verdict: stays
+- Merged from: P13-8
+- What it is, and which older thing it serves: the phase `highlights` looks up every Highlight in the restored text and stores its place and status. The finder asked whether only an Export of another build needs it.
+- Places, all unchanged: `src/features/backup/core/restore-highlights.ts`, `src/features/item/core/highlight-restored.ts`, `src/features/backup/core/restore-phase.ts:45-46`, the phase name in `src/core/contract/restore-contract.ts`, in the trigger (`migrations/0000_library.sql:1212`) and in `src/features/backup/http/restore-route-text.ts:13`, and the tests `test/restore-highlights.test.ts`, `test/x-posts.test.ts:251`, `test/item-reads-neighbour.test.ts:155-212`
+- Proof: today's Restore accepts a zip that lacks a post text file, for example a damaged or edited one. It empties the Item's text (`namedFilesMissing`, `src/features/item/core/item-rows.ts:30`), reports one missing file and ends `done` (`test/restore-altered-zip.test.ts:204`). I ran that case with a Highlight in the lost text, on today's build:
+  - with the phase, the Highlight comes back as `unattached`, which is right, because the Item has no text;
+  - with the phase skipped, it comes back as `attached` at position 1,004,076 of a text that does not exist.
+  The check does not compare a stored place with the text either (`HIGHLIGHT_RULE`, `restore-rules.ts:63` only asks that a place is there when the status says so). So a zip with wrong places is also repaired only here.
+- What you tried to save it: not needed. For a complete Export of the same build the phase changed nothing in my run: the same place came back with and without it. The phase came with the first Restore in 66095817 (#459, 2026-11-16), not as a conversion.
+- Must keep working, and how to check it: `node_modules/.bin/vitest run test/restore-highlights.test.ts test/restore-altered-zip.test.ts`. No test covers a Highlight in a lost text file.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+

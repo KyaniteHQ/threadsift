@@ -1,0 +1,10 @@
+docs/architecture/speed.md
+docs/guides/github-token.md
+skills/threadsift-api/SKILL.md
+roadmap.md
+test/highlights-page.test.ts
+web/src/highlights/HighlightEntry.tsx
+web/src/highlights/highlights-page.css
+CHANGELOG.md
+GLOSSARY.md
+docs/architecture/ai-tasks-and-providers.md

@@ -1,0 +1,116 @@
+# P38: root configuration, patch, roadmap, smoke tests
+
+### P38-1 Smoke tests save through an old address of the bot
+- Kind: removal
+- What / which older thing it serves: `savedItem` posts to `/api/items`. That address exists only in `BOT_ADDRESSES`, which answers the installed older bot script.
+- Places: `smoke/saved-item.ts:24` (`request.post("/api/items", ...)`); the map is `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`)
+- Proof: No route in `src` declares `/api/items`; the declared save route is `/api/v1/items` (`src/features/paste/http/save-route.ts:41`). The web app and the Extension use that one (`web/src/store/api.ts:90`, `extension/lib/save-request.ts:43`). Commit fc8e5564 moved the addresses and says that tests keep the old ones only for the bot script and one test per target. Every smoke and live flow that saves an Item goes through this helper, so all of them fail with 404 once the map is gone. Change the line to `/api/v1/items`.
+- Needs a step first: none for this line. For the map itself: the bot script must use `/api/v1` (`bot/scripts/threadsift.sh:31-34` still names `/api/items`) and the owner must update his Bot.
+
+### P38-2 Smoke test holds back Item reads at the address of before /api/v1
+- Kind: removal (of the old address form; the check itself needs the new one)
+- What / which older thing it serves: `loadsTextCodeBeforeAnyItem` delays every request that matches `/\/api\/items/u` until the code of the text is asked for. The reads it was written for moved to `/api/v1/items` in fc8e5564.
+- Places: `smoke/reader-flows.ts:10` (`itemAnswers`), used at `:18-21` and `:25`
+- Proof: `/api/v1/items` does not contain `/api/items`. The web app reads the list and the Item detail only under `/api/v1/items` (`web/src/store/api.ts:41`, `:71`). Under `/api/items/` it has only `status`, `related-pick`, `opened`, `delete`, `text`, `note` and `highlights` calls, and none of them brings the Item text. So the pattern no longer holds what the function name says, and the step passes also when the code is asked for after the Item. It was added in cfde2e19 on 26 December, before the move. Match `/api/v1/items` instead, or delete the function; deleting it loses only a check that today checks nothing. Found by reading the code, not by running the smoke.
+- Needs a step first: none
+
+### P38-3 Rules that hide the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: Two dev server denials, with ignore lines, a test entry and doc sentences, protect `design/prototype/data.json` and `design/prototype/img/`. They belong to the first design prototype, which was deleted.
+- Places: `vite.web.config.ts:21-22` (`PRIVATE_FILES`); `test/dev-server-files.test.ts:18`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:88` (first sentence, the prototype part) and `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"); `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: d320395e (#1160) says "delete the tracked files of the old design prototype". No tracked file is left under `design/prototype`, and nothing in `src`, `web`, `tools` or `design` reads or writes it. Only these guards name it. The other entries of `PRIVATE_FILES` protect current data and stay, and so does the rule that fetched content stays out of git.
+- Needs a step first: the two paths were never tracked, so they can still exist in the owner's checkouts with his real saves. He must delete or move `design/prototype` in every checkout first. Otherwise git would offer the files for a commit and a dev server would serve them.
+
+### P38-4 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: They were direct dependencies only so that the alias of the earlier Worker build (Wrangler, then esbuild) could resolve them from the project root. That build was replaced by the Cloudflare Vite plugin.
+- Places: `package.json:36` (`@mixmark-io/domino`), `package.json:51` (`turndown`), their two entries under the root importer in `pnpm-lock.yaml`; the doc sentence `docs/architecture/fetchers.md:21`
+- Proof: 77519df1 wrote the reason into the docs ("esbuild resolves aliases from the project root, so both packages are direct dependencies"). 3e2dc7b1 (#1219) removed the alias lines. Today no source, tool or config file names either package. `defuddle` brings `turndown` as its own optional dependency and `turndown` brings `domino` (`pnpm-lock.yaml:6052-6059`), and neither `pnpm install` in the `Containerfile` (`:15`, `:34`) leaves optional dependencies out. In a copy without both entries and without their root links, `cf build` passed, the bundle still held `domino.createDocument`, and `test-worker/built-worker.test.ts` passed 7 of 7, including the one that turns a page into text. The doc sentence describes the removed alias. The container install was not run.
+- Needs a step first: none (refresh the lockfile with `pnpm install`)
+
+### P38-5 Test file patterns of the earlier test runner
+- Kind: removal
+- What / which older thing it serves: `"**/*[-_]test.*"` and `"**/test-*.*"` repeat the default file names of Node's own test runner, which the core tests used before Vitest.
+- Places: `vitest.config.ts:13` (second and third entry of `include`)
+- Proof: 157ee3cf (#1169) replaced `tools/test-shards.ts`, whose `NODE_DEFAULT_TEST_FILES` held `test-*` and `*[._-]test`, with this config. No tracked file under `test/` matches the two patterns; the test files are all named `*.test.*`, which the first entry takes.
+- Needs a step first: none
+
+### P38-6 `--disable-warning=ExperimentalWarning` for the core tests
+- Kind: unsure
+- What / which older thing it serves: Silences Node's experimental warnings in test workers. It came with the move to Vitest (157ee3cf) and may serve only an earlier Node.
+- Places: `vitest.config.ts:16` (`execArgv`)
+- Proof: On Node 26.15 `require("node:sqlite")` prints no warning, and three test files (`dev-server-files`, `openapi`, `bot-script-links`) ran without the flag and without a warning. The other files were not run, so another experimental feature may still need it. To settle it, run all core tests without the line and search the output for `ExperimentalWarning`.
+- Needs a step first: none
+
+### P38-7 Lint exemption for bundler comments that nobody writes
+- Kind: removal
+- What / which older thing it serves: `eslint/no-inline-comments` lets `@vite-ignore`, `@__PURE__` and `@__NO_SIDE_EFFECTS__` comments pass. No linted file holds one.
+- Places: `oxlint.config.ts:82-85` (the `ignorePattern` option)
+- Proof: The only other matches in the repository are in `patches/drizzle-orm@0.45.4.patch`, which is not linted. In a copy, the whole lint run passed without the option (exit 0). `git log -S` finds no `@__PURE__` or `@__NO_SIDE_EFFECTS__` in `src`, `web`, `tools`, `extension`, `design` or `test`, ever; `@vite-ignore` was there until 5a4f4fcb (29 December). Keep the rule itself. The next such comment would need the exemption again.
+- Needs a step first: none
+
+### P38-8 Parameter `session` of the smoke's `libraryHeader`
+- Kind: removal
+- What / which older thing it serves: A second address for the session read, left from smoke tests that no longer exist. It is dead code.
+- Places: `smoke/library-header.ts:11` (parameter), `:13` and `:15` (uses)
+- Proof: The only caller is `smoke/saved-item.ts:71`, which passes one argument, so the value is always `/api/session`. The parameter came with c93c3c4e; 344f84bf then cut the browser tests from six to two and removed most callers.
+- Needs a step first: none
+
+### P38-9 Roadmap text about the old bot and the migration chain
+- Kind: removal
+- What / which older thing it serves: Plan sentences that describe support for the installed older bot and the several migrations. They end with the code they describe.
+- Places: `roadmap.md:7` (baseline, "The code holds several migrations and serves no older build"), `roadmap.md:26` (ping instead of a sample Digest task), `roadmap.md:27` (`kindForBot`, `BOT_ADDRESSES`, the old kinds and `summary` in the skill)
+- Proof: They are to-do entries, not behaviour. "Serves no older build" in line 7 is not true today: `BOT_ADDRESSES` (`src/http/app.ts:15`) and `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25`) serve the installed older bot, as line 27 itself says. The exception for `BOT_ADDRESSES` in `AGENTS.md:46` goes at the same time. The open schema and Export changes in lines 8 to 12 and the four bot faults in line 27 are current work and stay.
+- Needs a step first: the removals themselves, which need the bot update and the new baseline with a fresh Export that has been restored once
+
+## Looked old but stays
+- `smoke/reader-items.ts:3` `/oldname/` in the X link: an X link may carry a name other than the author's; current input.
+- `smoke/access-flow.ts:54-58` old session cookie: proves that a sign out ends the session.
+- `smoke/restore-flow.ts:114-119` tab that read the earlier library: a real race of one build with Restore.
+- `smoke/document-checks.ts:16` `/index.html` answers 307: the container's route (`src/targets/node/web-routes.ts:38`) gives the same answer that the smoke expects of the Worker.
+- `smoke/document-checks.ts:17` GET `/share`: part of the Share target since its first commit (9bc35fc5), not an older form.
+- `smoke/x-live-flow.ts:95-99` `postedAt: null`, `likes: null`: X's embed service gives neither value.
+- `playwright.config.ts:12` target `node`: the documented fast local run (`docs/testing.md:60`).
+- `package.json:14` `cf deploy --force`: needed after any change in the Cloudflare dashboard, not for an older build.
+- `pnpm-workspace.yaml:7-15` overrides: every named parent version is still in the lockfile.
+- `patches/drizzle-orm@0.45.4.patch`: speeds up the pinned version; branches for views and enums are drizzle's own.
+- `oxlint.config.ts` other exemptions: a lint run without each of them reported errors, except `env: { node: true }` (line 112), which changes no result today and has no link to an older version.
+- `oxlint.config.ts:169` `.claude/**`: nothing there is linted today, but the folder belongs to the agent tool; no link to an older version.
+- `renovate.json` disabled packages: they follow the Nix lock file.
+- `roadmap.md:3` and `:83` pointers to the earlier roadmap: links into history that the plan still uses.
+- `roadmap.md:42` update of a button install to a release with a migration: the normal way to update.
+
+## Files
+All under `/home/user/ts-src/`.
+- `/home/user/ts-src/oxlint.config.ts`: read
+- `/home/user/ts-src/package.json`: read
+- `/home/user/ts-src/patches/drizzle-orm@0.45.4.patch`: read
+- `/home/user/ts-src/playwright.config.ts`: read
+- `/home/user/ts-src/pnpm-workspace.yaml`: read
+- `/home/user/ts-src/renovate.json`: read
+- `/home/user/ts-src/roadmap.md`: read
+- `/home/user/ts-src/smoke/access-flow.ts`: read
+- `/home/user/ts-src/smoke/backup-screen.ts`: read
+- `/home/user/ts-src/smoke/delete-flow.ts`: read
+- `/home/user/ts-src/smoke/document-checks.ts`: read
+- `/home/user/ts-src/smoke/library-header.ts`: read
+- `/home/user/ts-src/smoke/live-reads.ts`: read
+- `/home/user/ts-src/smoke/live.spec.ts`: read
+- `/home/user/ts-src/smoke/many-links-flow.ts`: read
+- `/home/user/ts-src/smoke/passkey-flow.ts`: read
+- `/home/user/ts-src/smoke/places-flow.ts`: read
+- `/home/user/ts-src/smoke/reader-flows.ts`: read
+- `/home/user/ts-src/smoke/reader-items.ts`: read
+- `/home/user/ts-src/smoke/restore-flow.ts`: read
+- `/home/user/ts-src/smoke/saved-item.ts`: read
+- `/home/user/ts-src/smoke/saved-page-flow.ts`: read
+- `/home/user/ts-src/smoke/screen-checks.ts`: read
+- `/home/user/ts-src/smoke/smoke.spec.ts`: read
+- `/home/user/ts-src/smoke/worker-server.ts`: read
+- `/home/user/ts-src/smoke/x-live-flow.ts`: read
+- `/home/user/ts-src/smoke/x-live-thread.json`: read
+- `/home/user/ts-src/tsconfig.json`: read
+- `/home/user/ts-src/vite.config.ts`: read
+- `/home/user/ts-src/vite.web.config.ts`: read
+- `/home/user/ts-src/vitest.config.ts`: read
+- `/home/user/ts-src/vitest.worker.config.ts`: read

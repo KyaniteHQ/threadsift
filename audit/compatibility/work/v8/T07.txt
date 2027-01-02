@@ -1,0 +1,49 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# T07, hunt round 7
+
+Checked at d87f10a4. "Ran" means in a throwaway copy, which is deleted again.
+
+## Covered
+- H07-11 -> T06-1 (`test/restore-object-recovery.test.ts:70-81`, `test/restore-steps.test.ts:85-108`, `test/restore-holding.test.ts` whole, `test/library-hold.test.ts:26-45`), with its CHANGE in v2 that settles the contradiction with T07-6
+- Y12-6 -> R5-T07-1 (stays: `tools/checks/doc-refs.ts:77,146,158,170`) and R5-T07-9 (stays: `:40,51,78,145`)
+- Y21-10 -> R6-T07-4 (the count: delete now) and R5-T07-9 (the name: stays). Lines 102-105 and 99 are proof only
+- Y22-10 -> R6-T07-3 (stays: `test/restore-check-variants.ts:28,102,116`; `:135` is only a call that uses line 28)
+- Y24-7 -> T06-1 (`web/src/settings/restore-text.ts:132-159`, the whole function with these eleven cases)
+- Y32-10 -> R5-T07-6 for `conversation_id`. Its `public_metrics` half is R7-T07-2 below
+- Y40-16 -> R6-T07-5 (stays: `test/x-api-room.test.ts:17,56`) and R5-T07-9 (stays: `:39`)
+- Y42-6 -> R5-T07-7 (every place, `TokenList.tsx:49-61` included)
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R7-T07-1 A confirmation that is answered when nothing is pending
+- Class: A (the former race between a 30-second timeout and the late answer of the same delete)
+- Verdict: delete now
+- Merged from: Y42-7
+- What it is, and which older thing it serves: the reducer of the inline confirmation ignores `refuse` and `changed` unless a call is pending. An answer could once arrive after a separate timeout event had already ended the pending state. That event is gone, so an answer now always meets `pending`.
+- Places:
+  - `web/src/kit/confirm-flow.ts:20` (`reduceConfirm`, case `changed`): `return { kind: "asking" };`
+  - `web/src/kit/confirm-flow.ts:28` (`reduceConfirm`, case `refuse`): `return { kind: "failed" };`
+  - Stay: the conditions on `ask`, `cancel` and `confirm` (`:22,24,26`), and the events themselves
+- Proof:
+  - `reduceConfirm` has one user, `useConfirmation` (`web/src/kit/ConfirmAction.tsx:16`). It sends `changed` and `refuse` only from the one `then` of `act()` (`:36-39`), and calls `act()` only after `confirm` was accepted (`:35`).
+  - `useFlow` stores the new state in its ref before `send` returns (`web/src/base/use-flow.ts:13-17`). While `pending`, the cases `ask`, `cancel` and `confirm` return the same state. So nothing leaves `pending` before the promise settles, and it settles once.
+  - `done` (`:29-30`) comes from the same place and never had such a condition.
+  - History: 82a6a08c (#333, 2026-11-13) wrote the condition on `refuse` in `web/src/delete-flow.ts`, with an attempt number and an event `time-out`. c59c543c (#380, 2026-11-15) gave every write a deadline and removed both. 15e9d695 (#927, 2026-12-04) copied the condition to `changed`.
+- What you tried to save it:
+  - Double press, Escape or Cancel during the call: refused by the three conditions that stay.
+  - A retry after a failure: the first promise has settled before `failed` shows, so it cannot send again.
+  - The component goes away during the call (`key={revision}` in `web/src/reader/PastedText.tsx:169`, a sign-out): the next one has its own ref. The old one is still `pending` when its answer comes.
+  - Another tab that changes the tokens: this gives the result `changed` in the normal way (`web/src/settings/use-tokens.ts`), from `pending`.
+  - `web/src/settings/PasskeyRemoval.tsx` uses only the buttons (`Answers`), not this reducer.
+- Must keep working, and how to check it: a refused action shows its failure and can be pressed again, and a changed token list asks again. Ran with the change: the main type check and the lint of `web/src/kit` pass, and so do `test/sign-out-all.test.ts` and `test/pasted-text-tabs.test.ts`. No test covers the result `changed`; check it by hand with Revoke all tokens in two tabs.
+- Step first: none
+- Goes before or with: nothing. R5-T07-7 removes the same kind of leftover from the revoke of one token.
+- Rough lines that go: 0 whole lines, two conditions
+
+### R7-T07-2 Counts requested with a quoted post
+- Class: C. Verdict: stays, tidying only. Merged from: Y32-10 (its `public_metrics` half).
+- No code reads the counts of a looked-up quote (`src/features/x/core/x-api-map.ts:126-139`), but the root and both searches need the field (`:182-183`, `:208`, `:251`). Leaving it out for quotes removes nothing from the code and needs one more field list in `src/features/x/core/x-api-plan.ts:6-28,102-110`.

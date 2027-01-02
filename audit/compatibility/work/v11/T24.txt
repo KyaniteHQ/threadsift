@@ -1,0 +1,23 @@
+New removals: 0, new places or corrections: 1, new unsure: 0, new stays: 0
+
+## Covered
+- Q1-13 -> T24-1 (thread and verdicts that cannot be read), T24-2 (`readSuppliedDigest`)
+- Q11-25 -> T24-8 (stays: the Grok Bot is a language model and can leave `quoted` out; the find brings no new fact)
+- Q12-15 -> T24-1, T24-2; its test `test/x-verifications.test.ts:96-126` is in T24-1 (`:96-112`) and T24-2 (`:114-126`)
+- Q2-20 -> T24-1, T24-2. The "matching case" it names in `test/x-verify-job.test.ts` does not exist: none of the eight tests there plants a row that cannot be read
+- Y43-16 -> T24-1 (with T28-14). `web/src/base/text.ts:69` (`...X_NOTICES`) needs no edit: the spread stays for the texts of the real X notes and follows the shorter record
+- Y47-3 -> R4-T24-1 for every place it names (see also the change below). Its warning that a check for the existing row must stay does not hold: every path that drops the row closes the job in the same batch (`src/features/item/core/item-reading.ts:12-24`), and a closed job fails `holding` (`src/core/jobs/job-rows.ts:72-74`). `InputFact.version` needs no other answer either, because `input` is optional (`src/core/jobs/job-spec.ts:38`) and R4-T24-1 deletes it for `x_verify`
+
+## Changes to known entries
+### CHANGE R4-T24-1
+- From: Y47-3 (found while checking its remark on `InputFact`)
+- Add places:
+  - `src/core/jobs/job-spec.ts:26` (`InputFact.supplied`): becomes required, `readonly supplied: InputColumn`
+  - `src/core/jobs/job-engine.ts:27` (`inputCase`, parameter `pick`): returns `InputColumn`, without `| undefined`
+  - `src/core/jobs/job-engine.ts:30-32` (`inputCase`, `column`): delete the constant; ``return input === undefined ? [] : [sql`when ${kind} then ${inputValue(pick(input))}`];``
+- Correct: the entry deletes `VERIFICATION_INPUT`, the only job input without `supplied`. The one input left, `DIGEST_INPUT` (`src/features/digest/core/digest-input.ts:48-52`), always has it. So the case "an input without `supplied`" is dead after this entry. It is alive until then, so make this edit together with the entry, not before. `input === undefined` stays, because the other kinds of job have no input. R5-T30-111 changes line 35 of the same function; the two do not conflict.
+- Checked in a copy, with these edits, `input` removed from `src/features/x/core/x-verify-job.ts:75` and `verificationEnded` replaced in `unreadableWrites` as the entry says: `test/job-claims.test.ts`, `test/x-verify-job.test.ts`, `test/job-endings.test.ts` and `test/x-verifications.test.ts` pass. The type check of the main project reported only the unused parameter `revision` of `unreadableWrites`, which the entry deletes at `src/features/x/core/x-verify-store.ts:64`. The rest of the entry was not applied in this copy. `input` and the end of the row must change together: with `input` alone removed, one test of `test/x-verify-job.test.ts` fails, because `attemptGeneration` is then null and the row is not deleted when the tries run out.
+
+## New entries
+None.
+

@@ -1,0 +1,157 @@
+### S09-1 AI settings revision on the wire
+- Kind: removal
+- Drop revision from the owner’s GET and successful PUT responses.
+- Places: src/core/contract/ai-settings-contract.ts:111 AiSettingsViewSchema, src/features/ai/core/ai-settings.ts:39 aiView.
+- Proof: 6a584e54 removed both useModelList(view.revision) and the connection flow that submitted it. The web client parses the view at web/src/data/ai-api.ts:26,46 but no longer reads its revision. Keep server guards at src/features/ai/core/ai-settings.ts:84 and src/features/ai/core/ai-kind-model.ts:93.
+- Needs a step first: refresh open Settings tabs with the new build. The prior parser requires the field.
+
+### S09-2 Provider status on Save and Verify refusals
+- Kind: removal
+- Omit nested status from owner-facing refusals, including the synthetic 404 for an unknown local model. Keep HTTP response codes and internal Provider failure information.
+- Places: src/core/contract/ai-contract.ts:45 AiRefusedSchema, src/core/contract/ai-settings-contract.ts:118,136, src/targets/node/slotted-cli.ts:119, src/features/ai/http/ai-routes.ts:110,133.
+- Proof: web/src/settings/use-ai-form.ts:38,57,81 reads reason and levels only. These routes are outside the agent document (src/http/served-document.ts:84-89). Project the response at both routes, including bot verification. Keep internal status for no-json retry at src/core/contract/ai-contract.ts:66 and task recording. test/grok-bot-provider-verify.test.ts:55,75,99 asserts the unused null field.
+- Needs a step first: reload the web client alongside the change because its parser requires status.
+
+### S09-3 Impossible CLI selection refusal
+- Kind: removal
+- Remove just the not-configured member of CliSelection’s reason union.
+- Places: src/core/contract/ai-contract.ts:100, src/targets/node/slotted-cli.ts:94-124.
+- Proof: Both concrete CLIs inherit resolve. It returns defaults, a selection, model-not-found or invalid-effort. The separate sign-in check at src/features/ai/core/ai-settings.ts:66 and execution at src/targets/node/slotted-cli.ts:151 still need not-configured.
+- Needs a step first: none.
+
+### S09-4 Bot branches in model job retry
+- Kind: removal
+- Narrow retriesAi’s input and drop bot-error, bot-busy and refused there only.
+- Places: src/core/contract/ai-contract.ts:58-76 retriesAi.
+- Proof: Its sole call at src/features/ai/core/guarded-outcome.ts:105 comes through src/features/ai/core/ai-kind-model.ts:27,84-96. src/features/ai/core/ai-tasks.ts:110-126 returns readiness, missing runner, selection or CLI execution failures, none of those three. Bot work handles failed sends, full capacity and reported errors separately at src/features/ai/core/bot-step.ts:44,74,167. Verify still uses bot refusals.
+- Needs a step first: none.
+
+### S09-5 Save accepts verification-only failures
+- Kind: removal
+- Restrict AiSaveResponseSchema’s refusal branch to invalid-effort, model-not-found and not-configured. Keep the wider Verify schema.
+- Places: src/core/contract/ai-settings-contract.ts:118, src/core/contract/ai-contract.ts:18-47.
+- Proof: src/features/ai/core/ai-settings.ts:49-66 only selects and probes sign-in. src/features/ai/http/ai-routes.ts:106-120 returns bot setup failures, unavailable recommendations and unoffered Providers separately as 400. No Save returns wrong-key, no-json, declined, unreachable, timeout, provider-busy, cli-not-started, provider-unavailable, refused, secret-missing, bot-error or bot-busy in the 200 refusal branch. The narrower parser rejects those unexpected answers.
+- Needs a step first: none.
+
+### S09-6 Reddit comment identifiers
+- Kind: removal
+- Retire letters and case normalization for references to actual comments. Keep the 29-character bound used by X.
+- Places: src/core/contract/comment-id.ts:5-9 CommentId, src/core/contract/highlight-contract.ts:15, src/core/contract/digest-schema.ts:19, web/src/reader/highlight-target.ts:19.
+- Proof: 1a54df54 stopped ingesting Reddit comments while preserving saved threads. X supplies reply IDs directly (src/features/x/core/x-thread.ts:118-121) through StatusIdSchema (src/core/contract/x-wire.ts:11-14,74,111 and src/features/x/core/x-api-posts.ts:35). No letter-bearing ID selects a new reply. Separate agent input at src/core/contract/digest-schema.ts:25 from real references. Agents can still submit unmatched IDs, stored at src/core/digest-state/supplied-digest.ts:107 and filtered at src/features/digest/core/digest-publish.ts:60-70. Preserve that tolerance.
+- Needs a step first: inventory every Instance and convert old thread IDs and all parent, Digest, Highlight and pending references together without losing saved content. Verify reading and a fresh Export/Restore. Keep support until that succeeds.
+
+### S09-7 Sample Digest used to wake the installed bot
+- Kind: removal
+- Replace the release wake’s sample task with a ping once supported. Preserve automatic bot updates and real verification.
+- Places: src/core/compose/tick.ts:11,45 BOT_TASK_KINDS.sample passed to wakeBotForRelease.
+- Proof: src/features/ai/core/bot-release-wake.ts:59-67 sends a sample only for a lower reported release and ignores the answer. bot/scripts/threadsift.sh:514 exits immediately on ping. roadmap.md:26 identifies the transition. A wake still matters when bookmark sync is paused (bot/CHANGELOG.md:42).
+- Needs a step first: implement update-on-ping, update the owner’s bot and confirm its report on each Instance. Let outstanding release-wake tasks finish or expire before retiring their state.
+
+### S09-8 Unreachable unrouted origin branch
+- Kind: removal
+- Remove only the unrouted comparison in originCheck.
+- Places: src/http/access.ts:90,95-106,218-229.
+- Proof: Who excludes unrouted at line 60. The other caller, src/http/derived-refusals.ts:59, runs at src/http/app.ts:36 before the catch-all is added at line 48. Real unmatched requests get csrf none directly from src/http/unrouted.ts:15. Keep that plan and the self check.
+- Needs a step first: none.
+
+### S09-9 Duplicate unrouted middleware property
+- Kind: removal
+- Drop the attached who property and corresponding Gate return requirement for unrouted only.
+- Places: src/http/access.ts:218,222,231.
+- Proof: src/http/app.ts:48 passes this middleware directly to app.all. Policy checks read the WeakMap via whoOf at src/http/access.ts:247. The direct property readers in src/http/openapi.ts:46-68 only receive declared gates. Keep their properties and the WeakMap registration.
+- Needs a step first: none.
+
+### S09-10 Empty route group fallback
+- Kind: removal
+- Drop the first === undefined alternative for an empty handler group while retaining the check for an unrecognized first handler.
+- Places: src/http/policy-check.ts:17-23,37,51.
+- Proof: problemsOf is private and gets only groups from handlersByRoute. Every set appends a handler even for a newly seen key. A nonempty tuple type can express this. Keep rejection of missing access and the independent empty-app check at line 50.
+- Needs a step first: none.
+
+### S09-11 Filter for additional ports middleware
+- Kind: removal
+- Stop excluding later withPorts handlers from the groups checked by verifyPolicies.
+- Places: src/http/policy-check.ts:46-47.
+- Proof: The only registration is src/http/app.ts:32, once before registerRoutes. Destructuring has already taken it out of entries. The WeakSet at src/http/access.ts:87,242 still verifies the first route. An unexpected extra registration would now also face the ordinary route checks.
+- Needs a step first: none.
+
+### S09-12 Unreachable split defaults
+- Kind: removal
+- Drop the empty-string destructuring defaults for head, CIDR text and length, and mediaType. Preserve null input handling.
+- Places: src/core/contract/addresses.ts:56,76, src/core/contract/body-text.ts:5.
+- Proof: Splitting a string on these nonempty separators always supplies element zero, even for empty input. Every blockOf input at src/core/contract/addresses.ts:93-117 is a literal containing a slash and length. Keep address validation and reject a malformed internal block if a checked extraction is needed.
+- Needs a step first: none.
+
+### S09-13 Folding entries unreachable after normalization
+- Kind: removal
+- Omit mappings whose input changes under NFKC from the generated lookup used here. Preserve the remaining parts of mixed runs.
+- Places: src/core/contract/case-folding-table.ts:7,11-12,16,47-52,54-55,82-85,87-90,92,119,129-131,133,135,137-141,143,145,195,219,223,228,295,299,309-320.
+- Proof: Both callers normalize first (src/core/contract/catalog-key.ts:7 and src/features/x/core/x-reply-repeat.ts:14, whose replacement inserts ASCII). A read-only scan of the table with Node Unicode 17 found 118 source points where char.normalize("NFKC") differs from char, including fullwidth capitals and ligatures. Those keys never reach src/core/contract/case-folding.ts:22. This concerns only the normalized callers.
+- Needs a step first: filter through tools/case-folding/build.ts:32-44, preserving the Unicode 18 source and licence. Verify equivalent keys on both targets and the web before changing generated data. Do not remove mappings for newer characters based solely on a newer normalizer.
+
+### S09-14 Old Worker cap name
+- Kind: removal
+- Replace the reference to the former Worker MAX_HTML_BYTES with HTML_LIMITS.bytes. Keep the measurements and warning.
+- Places: docs/architecture/decisions-and-evidence.md:71.
+- Proof: 1004c9a5 replaced the Worker constant at src/targets/worker/page-reader.ts:5. The remaining MAX_HTML_BYTES at src/targets/node/page-reader.ts:22 is a different container limit.
+- Needs a step first: none.
+
+### S09-15 Cross-build rollback evidence
+- Kind: removal, my choice
+- Retire the older-build round-trip observation if dropping cross-build assurances. This loses the recorded result for that specific rollback.
+- Places: docs/architecture/decisions-and-evidence.md:95.
+- Proof: The observation only covers moving between builds with identical migrations. It proves nothing about fresh baseline installation. Keep the actual rollback safety check and its explanation at line 104 while tools/live-deploy.sh:74-79 uses the latest migration time to refuse unsafe rollback.
+- Needs a step first: none.
+
+## Looked old but stays
+- .github/workflows/release.yml:139-163 records pre-check proof separately from publishable digests (17cbeb07). Lines 218-228 and 277-290 cover reruns of the same release.
+- .github/workflows/release.yml:12-15,339-358 still support pre-v1 store submissions and a configured alternative sign-in (docs/architecture/ci-releases-and-rollback.md:157-168). The bot publication check at line 69 protects current installs.
+- .github/workflows/update-from-upstream.yml:47-87 updates independent copies and reconciles repeated runs, including an already-open update.
+- docs/architecture/decisions-and-evidence.md:84 covers same-build binding changes. Line 104 covers first installation through a button that runs no migration.
+- src/core/contract/agent-token-contract.ts:13,18 keeps a damaged token visible for revocation while authentication grants no scopes (src/features/access/core/tokens.ts:43-54,222). The current script still compares lacksScope text at bot/scripts/threadsift.sh:57-60.
+- src/core/contract/access-contract.ts:23,40,43 remains necessary for Worker configuration. The short-code startup refusal at src/targets/node/environment.ts:51-52 is container-specific.
+- src/targets/node/slotted-cli.ts:103-110 handles a changed CLI catalog or failed version probe after settings were saved (src/features/ai/core/ai-settings.ts:54-59). Claude and Codex produce different lists and Verify metadata.
+- src/core/compose/file-cleanup.ts:67-92 covers ordinary attempts and separately reserved Restore objects (src/core/stored-files/item-file-objects.ts:107-129). A running job or Restore can still own files.
+- src/core/compose/sweep.ts:15-23 covers newly configured Providers, interrupted work and Restore cleanup. src/core/compose/jobs.ts:50 handles a same-build container restart.
+- test/x-oembed/long-cut-korean.json:5 is a current external truncation case used at test/x-oembed-cut.test.ts:61. External iframe spellings and charset fallbacks likewise remain current.
+
+## Files
+- read ~/.cache/threadsift-compat/src/docs/architecture/decisions-and-evidence.md
+- read ~/.cache/threadsift-compat/src/.github/workflows/release.yml
+- read ~/.cache/threadsift-compat/src/.dev.vars.example
+- read ~/.cache/threadsift-compat/src/.github/workflows/update-from-upstream.yml
+- read ~/.cache/threadsift-compat/src/CLA.md
+- read ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-korean.json
+- read ~/.cache/threadsift-compat/src/src/targets/node/capacity.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/slotted-cli.ts
+- read ~/.cache/threadsift-compat/src/src/http/access-steps.ts
+- read ~/.cache/threadsift-compat/src/src/http/access.ts
+- read ~/.cache/threadsift-compat/src/src/http/bearer.ts
+- read ~/.cache/threadsift-compat/src/src/http/policy-check.ts
+- read ~/.cache/threadsift-compat/src/src/http/response-headers.ts
+- read ~/.cache/threadsift-compat/src/src/http/unrouted.ts
+- read ~/.cache/threadsift-compat/src/src/http/sender.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/environment.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/ports.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/public-origin.ts
+- read ~/.cache/threadsift-compat/src/src/targets/shared/settings.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/delete-item.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/file-cleanup.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/job-handlers.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/jobs.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/sweep.ts
+- read ~/.cache/threadsift-compat/src/src/core/compose/tick.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/access-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/addresses.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/agent-token-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/ai-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/ai-settings-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/article-embed-links.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/article-media.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/body-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/case-folding-table.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/case-folding.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/catalog-key-limit.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/catalog-key.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/code-points.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/comment-id.ts

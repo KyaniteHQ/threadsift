@@ -1,0 +1,96 @@
+# Share Y32
+
+### Y32-1 `digests.from_comments`: DEFAULT and CHECK in the shape of an added column
+- Kind: removal
+- What / which older thing it serves: Migration 0002 adds the column with `ALTER TABLE ... ADD`, which needs a default for a NOT NULL column and can carry only a column CHECK. The default fills Digests of a library from before commit 71e9f1fc, and a custom column type smuggles the CHECK into the type text so that the schema matches that statement.
+- Places: `src/core/schema/digest-tables.ts:17-25` (`fromCommentsColumn`, constraint text in `dataType`), `:36-38` (the `.default` of an empty JSON array); `migrations/0002_one_digest.sql:206`. Kept alive by raw test inserts that leave the column out: `test/tidy-opening.test.ts:33`, `test/digest-placed.test.ts:28`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`.
+- Proof: The one app insert is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`). Its caller `digestWrites` takes every column (`$inferSelect` without `id`, `src/features/digest/core/digest-writes.ts`), and Restore lists `from_comments` as a normal column (`src/features/backup/core/backup-tables.ts:90`). No app insert leaves it out, and `docs/architecture/database-and-search.md` (Migrations) allows a DEFAULT only when one does. Drop the default, and write the CHECK as a table check beside `digests_key_points_check` with `jsonArray(table.fromComments)`.
+- Keep: the NOT NULL, the CHECK itself (it refuses a non-array) and the JSON conversion with `FromCommentsSchema` (today's reads use it; only its CHECK-in-the-type trick goes).
+- Needs a step first: part of the new single baseline, so existing databases need the same rebuild. The five test inserts must name the column.
+
+### Y32-2 `PLANNED` ("not built") exemption in the doc reference check
+- Kind: removal
+- What / which older thing it serves: Lines that say "not built" may name files that do not exist. It served the v1 design docs, which ran ahead of the code (commit 6b807cb8).
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`), `:152` (`for (const ref of PLANNED.test(text) ? [] : refs)`)
+- Proof: No tracked Markdown file contains "not built" in any case today (`git grep -i "not built" -- '*.md'` is empty). At 6b807cb8 the README and several architecture pages did. The condition is therefore always false, and the loop can read `refs` directly. What he loses: a future doc line cannot excuse a missing file with these words.
+- Needs a step first: none
+
+### Y32-3 `session` parameter of the smoke helper `libraryHeader`
+- Kind: removal
+- What / which older thing it serves: The browser smoke tests passed a full session address. Commit 5a4f4fcb removed the last such calls, and the parameter stayed.
+- Places: `smoke/library-header.ts:11` (`session = "/api/session"`), used at `:13` and `:15`
+- Proof: The only caller is `smoke/saved-item.ts:71`, `libraryHeader(page.request)`. `test/instance-session.ts:10` is a different function with the same name.
+- Needs a step first: none
+
+### Y32-4 "unreadable" state of a stored X verification, and its Digest that turns into null
+- Kind: unsure
+- What / which older thing it serves: `verificationOf` has a separate answer for a row whose thread or verdicts no longer fit the schema, and silently drops a caller's Digest that no longer fits. Only another build's row or a damaged row gets there.
+- Places: `src/core/x-verifications/x-verification-read.ts:27`, `:35-48` (the Digest at `:43`); users `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`), `src/features/x/core/x-verify-publish.ts:35` and the default `note = null` at `:25`, which only these two calls use; `readSuppliedDigest` in `src/core/digest-state/supplied-digest.ts:26`, which has no other caller; tests in `test/x-verifications.test.ts` ("is unreadable when its stored thread or verdicts are not whole", "goes on without a Digest that it cannot read").
+- Proof: The row is written only by `verificationStarted` and `verificationAdvanced` from typed values, and the Digest is `JSON.stringify` of a checked one (`src/features/x/core/x-intake-answer.ts:66-84`). The table is not exported (`test/backup-tables.test.ts:60`, "work-in-flight"), so Restore brings no foreign row. Not a removal, because it can also be read as a refusal of corrupt data, which stays. If it goes, a strict parse that throws still refuses the row. I expect the job's `exhausted` step to then end it as `x-unconfirmed`, but I did not run that.
+- Needs a step first: let all open `x_verify` jobs finish, because an open row can hold an earlier form.
+
+### Y32-5 `-webkit-mask-image` beside `mask-image`
+- Kind: unsure
+- What / which older thing it serves: Browsers without the unprefixed property (Chrome before 120, from general knowledge).
+- Places: `web/src/reader/post-text.css:145`; the same pair at `web/src/reader/reader.css:568`
+- Proof: I found no stated minimum browser version in the docs, `package.json` or `vite.web.config.ts`, so I cannot say whether such a browser is supported. Without the prefix it would lose only the fade at the end of folded code.
+- Needs a step first: the owner names the oldest browser he supports.
+
+### Y32-6 keys `targetWhere` and `where` of `onConflictDoUpdate` in the write check
+- Kind: unsure
+- What / which older thing it serves: `where` is Drizzle's deprecated spelling of the two newer keys (`node_modules/drizzle-orm/sqlite-core/query-builders/insert.d.ts:51`).
+- Places: `tools/checks/writes/tested-findings.ts:247`
+- Proof: `src` uses only `setWhere` (`src/core/jobs/scheduled-run.ts:41`, `src/core/waiting-links/waiting-rows.ts:159`, `src/features/x/core/x-check-state.ts:113`). The installed Drizzle still accepts all three, so the check covers code that somebody could write today.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/schema/guard-tables.ts:8-13`: the numbers skip 1 because 1 is the passing value (`src/core/kernel/guards.ts:33`), not a retired refusal.
+- `src/core/contract/x-read-note.ts`: every note has a writer today. `bot-failed` and `bot-timed-out` are written in SQL (`src/features/x/core/x-intake-state.ts:9`).
+- `src/core/contract/x-read-note.ts:73` `X_OWED_READ_NOTES` with `bot-not-set-up` and `api-not-set-up`: the owner can choose a reader that is not set up (`src/features/x/core/x-reader.ts:82-88`).
+- `src/features/backup/core/restore-source.ts:79` `listsTooManyEntries`: refuses a zip over the entry limit before the Restore starts.
+- `src/features/backup/core/restore-rewrites.ts:55`: `key-refused` becomes `interrupted` for an Item whose Digest job was open in the Export, which today's Export writes.
+- `src/core/schema/digest-tables.ts:44` unique `digests_item`: one Digest for each Item, and the target of the foreign key of `digest_x_posts`.
+- `src/core/schema/digest-tables.ts:40` `generation`: tells a Digest of earlier text from a current one (`src/core/digest-state/digest-stored.ts:24`, `:52`).
+- `web/src/paste/PasteBox.tsx:79` origin `queue`: still set at `web/src/paste/use-paste.ts:236`.
+- `web/src/app/opening-reads.ts:7` `enteredBefore`: a browser that entered this library before, not an older build.
+- `web/src/reader/post-text.css:204` `-webkit-box-decoration-break`: Safari needs the prefix, from general knowledge.
+- `tools/checks/doc-refs.ts:8` `UPSTREAM.md`: three such files exist under `.claude/skills`.
+- `tools/checks/doc-refs.ts:10` `edn`, `csv`, `ico`: a general list of file endings. No `.edn` file was ever tracked, so no removed feature stands behind it.
+- `test/related-jobs.test.ts:15` "older Digest": a Digest stored before a Provider was saved, which is current behaviour.
+- `test/grok-bot-provider-fixtures.ts:58` `previous`: the highest task id before the call.
+
+## Files
+- `~/.cache/threadsift-compat/src/smoke/live.spec.ts`: read
+- `~/.cache/threadsift-compat/src/vite.config.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/doc-refs.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/keyed.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-source.ts`: read
+- `~/.cache/threadsift-compat/src/test/stepped-clock.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/digest-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/guard-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/pending-page-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-opening.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/tested-findings.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/ResetParts.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/PasteBox.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-text.css`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rewrites.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/library-header.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-read-note.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/QuoteText.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/app/opening-reads.ts`: read
+- `~/.cache/threadsift-compat/src/docs/demo-library.md`: read
+- `~/.cache/threadsift-compat/src/web/src/app/message-escape.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/.dev.vars.example`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-publish.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-tidying.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-jobs.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/use-grok-bot-form.ts`: read
+- `~/.cache/threadsift-compat/src/test/zip-read.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/PasteCard.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-read.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/ConfiguredResetForm.tsx`: read

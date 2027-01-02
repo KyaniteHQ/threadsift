@@ -1,0 +1,81 @@
+# Finder 11, share Y55
+
+Paths are relative to `~/.cache/threadsift-compat/src`. The share is mostly clean: four candidates.
+
+### Y55-1 A captured page may belong to an Item whose link was normalized by an older build
+- Kind: removal
+- What / which older thing it serves: `capturesItem` accepts a page when the stored link equals the normalized address, or when the stored link becomes equal after it is normalized AGAIN. The second half serves only Items stored before the current link rules (YouTube mobile, short and playlist links). It is one end of the "older spellings" chain below.
+- Places: in reach of the share: `src/features/backup/core/export-record-line.ts:38` (`optionalCell` calls `capturesItsItem`, `src/features/backup/core/restore-rules.ts:27`). The branch: `src/features/item/core/captured-page.ts:43`, `|| identity === parseLink(key).normalizedUrl`. Rest of the chain, outside the share: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:36-114` (`storedAddresses`, the path half of `matchingAddresses`, `addressesOf`, `storedLink`, the `addresses` list of `Naming`) and `:130` (`firstStored`); `src/features/paste/core/links-held.ts:21`, `save-link.ts:98,242`, `page-save.ts:68`; `src/features/access/core/agent-token-budget.ts:164`; `src/features/item/core/item-filters.ts:63`. Tests `test/kernel-reads.test.ts:238-280`, `test/item-list-order.test.ts:122-146`; doc `docs/architecture/speed.md:35`.
+- Proof: The branch matters only when `parseLink(key).normalizedUrl !== key` for a stored key. Today's build stores only results of `parseLink`, and `parseLink` applied to its own result changes nothing: 0 differences in 1,500,000 random addresses over 20 hosts (YouTube, GitHub, Reddit, X, www chains), and `test/link-identity.test.ts` asserts the same for its list. The commit that added the lookup, 72853412 (2026-12-01), says so: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". The tests insert such rows straight into the database. Keep: the exact match on the normalized address and the lookup of short-link aliases, which are current. Afterwards `identity === key` still refuses a page of another Item.
+- Needs a step first: yes. Rewrite every `items.normalized_url` (and keys that copy it) that differs from `parseLink(...)` of itself, and merge or delete Items that then share one address. Without it, a Paste of such a video makes a second Item, and an Export that holds a waiting page of such an Item is refused. An Export made before the step holds the old keys too, so make a fresh one afterwards.
+
+### Y55-2 The single-address answer of the DNS lookup
+- Kind: unsure
+- What / which older thing it serves: `globalAddressesOnly` answers a list when Node asks for `all`, and one address otherwise. Node asks without `all` only when its automatic choice between IPv4 and IPv6 is switched off.
+- Places: `src/targets/node/network.ts:67-71` (the `else` branch, and with it `const [first]` at `:65`)
+- Proof: Measured on Node 26.15.1 with the same call shape (`agent: false`, no `family`, no `localAddress`): `http` and `https` both pass `all: true`. They pass `all: undefined` only under `--no-network-family-autoselection`. `package.json` requires Node >= 26, and the repository sets neither that flag nor `NODE_OPTIONS` anywhere. The branch dates from the first version of the file (c66a93c9, 2026-11-05). Unsure because an owner can still pass that flag to the container through `NODE_OPTIONS`; without the branch every outside request would then fail. Setting `autoSelectFamily: true` in `CONNECT_OPTIONS` (`:21`) should rule that out; I did not test it.
+- Needs a step first: none
+
+### Y55-3 `image:build` task of devenv
+- Kind: removal
+- What / which older thing it serves: a devenv task that builds the image to publish. It was made for the publish job of the gate, which has not used devenv since 44c6f1dd (2026-12-24, "ci: run the gate without Nix").
+- Places: `devenv.nix:175-180`
+- Proof: No workflow, script, doc or other task names `image:build` or the tag `localhost/threadsift:publish-<slot>` that it makes. `.github/workflows/gate.yml:293` calls `tools/image-build.sh localhost/threadsift:publish` itself. 44c6f1dd removed the only call, `devenv tasks run image:build`. A local build loses nothing: `container:build` (`devenv.nix:172`) runs the same script with a label and a cleanup, and the script can be run directly.
+- Needs a step first: none
+
+### Y55-4 `details` of the X reader
+- Kind: removal
+- What / which older thing it serves: a second way to read an X link, which answers "not requested". No older version is known; it is a dead path that the type of `SourceReader` asks for.
+- Places: `src/features/x/core/x-source-reader.ts:59`. In the share: `src/features/source/core/source-reader.ts:21-32`, where `details` is required although `read` replaces it
+- Proof: The only caller of `details` is `src/features/fetch/core/fetch-read.ts:52`, and line 48 returns before it whenever the reader has `read`. `xReader` always has `read`. To remove it, let a reader have either `details` or `read`. Keep `details` for Reddit, GitHub and web pages, and keep the constant `NOT_REQUESTED`, which `xReader.read` and the page reader use.
+- Needs a step first: none
+
+## Looked old but stays
+- `design/system/settings.ts:40` `withKnown`, default per missing or unknown key: today's build stores partial sets itself (`cacheChoices`, `web/src/look/look-storage.ts:46`), and a damaged value is refused.
+- `src/core/contract/x-verdict.ts:5` verdicts `...-without-recipients`: `judgedBy` writes them today and `x-joined-post.ts:270` reads them.
+- `src/features/backup/core/export-record-line.ts:34-43,71`: refuses a record that Restore would refuse; a refusal, not support.
+- `src/core/contract/provider-families.ts:6` `blankAsUnset`: the form in Settings sends "" for an empty model or effort (`web/src/settings/ai-form-input.ts:11`).
+- `src/targets/shared/settings.ts:39` `unsetWhenEmpty`: an env file with an empty value is current input.
+- `tools/checks/test-network-guard.ts:8` exemption for `publish.x.com`: every saved X thread asks it today (`docs/testing.md:46`).
+- `src/targets/node/network.ts:79,114` content encodings and their refusal: outside servers vary.
+- `src/features/reddit/core/oembed-details.ts:15-16` optional `author_name` and `html`: an answer of Reddit, not of our build.
+- `src/features/digest/core/digest-input.ts:57` `not hasOpenJob("fetch")`: a refresh can open while the AI answers.
+- `src/features/item/core/search.ts:43,47` null `id` and `highlight_id`: columns of an insert from a select.
+- `test/codex-pictures.test.ts:48` folder `older`: pictures of another Codex run, which must survive.
+- `test/typing.ts:3-5` `attachEvent`, `detachEvent`: make React notice typing in the test DOM; I did not run the tests without them.
+- `devenv.nix:80` `legacyPackages`: the current Nix name.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/library/ViewLinks.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-input.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/network.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-derived-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/reddit/core/oembed-details.ts`: read
+- `~/.cache/threadsift-compat/src/test/typing.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/provider-families.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/MarkdownTree.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/index.ts`: read
+- `~/.cache/threadsift-compat/src/devenv.nix`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/source-reader.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-latest.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-record-line.ts`: read
+- `~/.cache/threadsift-compat/src/extension/wxt.config.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search.ts`: read
+- `~/.cache/threadsift-compat/src/test/fitted-digest.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/lint-cases.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/settings.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-verdict.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-announcement.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/test-network-guard.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/catalog.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LoadingLibrary.tsx`: read
+- `~/.cache/threadsift-compat/src/test/given-element.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-focus-new-rows.ts`: read
+- `~/.cache/threadsift-compat/src/test/codex-pictures.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/x-verification-tables.ts`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/live-check.yml`: read
+- `~/.cache/threadsift-compat/src/test/screens-owner.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetch-image-waits.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/settings.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/font-faces.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-temporary-parts.test.ts`: read

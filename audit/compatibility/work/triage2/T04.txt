@@ -1,0 +1,89 @@
+<!-- nearest known entries: T04-3, T01-5, T02-4 -->
+### P01-3 Columns, CHECK branches and indexes that are created and then dropped
+- Kind: removal
+- What: `0000` holds columns of removed features (Digest summary, Today page, Reddit thread facts, OpenAI-style Provider address and key in `settings`, Topic jobs), older names, and older CHECK lists. Later files drop, rename or rebuild them.
+- Places: dropped or renamed in `migrations/0002_one_digest.sql:204` `digests.summary`, `:208` `supplied_digests.summary`, `:214-216` `items_resurfaced_on` and `items.resurfaced_on`, `:218` `read_to_end` to `opened`, `:220` `database_identity.no_older_on`; replaced by the rebuilds of `jobs` (`:13-59`, again in `migrations/0006_tidy.sql:9-57`), `settings` (`:62-91`) and `threads` (`:163-202`). Older `threads` form: `migrations/0000_library.sql:750-761` (`archived_at`, `linked_url`, `post_link`, `threads_reddit_columns`, `'reddit'`). `migrations/0001_daily_copy.sql:1` drops the first `exports_one_live`, and line 5 creates its new form.
+- Proof: The final schema has only the later forms, so creating the earlier ones serves only the chain.
+- Needs a step first: with P01-1.
+
+<!-- nearest known entries: T04-4, T23-5, T10-3 -->
+### P05-11 Rows for pictures that could not be fetched
+- Kind: unsure
+- What / which older thing it serves: a photo or author picture whose download failed is stored in `media` with `outcome = 'failed'`. No feature reads such a row; the origin is the first version of stored pictures (2ab51b74), which kept a failure reason with it.
+- Places: `src/features/item/core/article-images.ts:118` (`rowOf`); `src/features/item/core/withdrawal-read.ts:71` and `src/features/x/core/x-passage-writes.ts:38-49` (`unsaved`), which only delete them; `src/features/item/core/item-rows.ts:41` (Restore marks a missing file so instead of deleting the row).
+- Proof: every read of `media` asks for `stored` or for a file key (`media-reads.ts:10,29,56`, `media-writes.ts:16,23`, `image-serving.ts:33`, `made-picture.ts:44`, `x-reader-columns.ts`). A failed re-fetch could delete the row, which `mediaWrites` already does for each address that is not in the new list. Not proven: whether the owner wants the address kept in the Export.
+  Keep `failed` for the made picture (`made:codex`): there the row counts the empty answers (`made-picture.ts:45,131`).
+- Needs a step first: `delete from media where outcome = 'failed' and source_url <> 'made:codex'`.
+
+<!-- nearest known entries: T04-8, T04-6, T06-4 -->
+### P08-7 Dead alternative in `ONE_LIVE_EXPORT`
+- Kind: removal
+- What / which older thing it serves: The regex alternative `exports\.` expects an error text that this index never gives. It serves no known older form; it is a dead fallback.
+- Places: `src/features/backup/core/export-start.ts:10`.
+- Proof: `exports_one_live` is an index on an expression, so SQLite names the index: `UNIQUE constraint failed: index 'exports_one_live'` (checked in an in-memory database with Node's SQLite, not on D1). The only other unique key of the table is its automatic id. The alternative is there since 706087d0.
+- Needs a step first: none.
+
+<!-- nearest known entries: T04-6, T06-4, T06-1 -->
+### P09-10 `cancel-failed` as a start of the short cancel
+- Kind: removal
+- What / which older thing it serves: The short cancel for a run without records also accepts `cancel-failed`, which always has records. It is a transition nobody can make.
+- Places: `core/restore-lifecycle.ts:16,27` (`STOPPABLE` shared by `cancelUnwritten` and `undo`), `migrations/0000_library.sql` in `restores_update_guard` (`'cancel-failed to cancelled'`).
+- Proof: `cancel-failed` is reached only from `cancelling` (`giveUpUndo`), so with `wrote = 1` (see P09-9). `unwrittenCancelled` requires `wrote = 0` (`:177`). After a removal `cancelUnwritten` starts from `running`, `paused` and `failed`, and `undo` from `running`, `paused` and `cancel-failed` (plus `failed` until P09-2 is done).
+- Needs a step first: none
+
+<!-- nearest known entries: T04-8, T09-2, T07-4 -->
+### P09-11 Second form of the "one open Restore" and "one live Export" database error
+- Kind: removal
+- What / which older thing it serves: The patterns also accept `UNIQUE constraint failed: restores.<column>`, the message of an index on a plain column. Both indexes are on an expression, so SQLite never writes this form.
+- Places: `core/restore-upload.ts:14` (`|restores\.`), `core/export-start.ts:10` (`|exports\.`, another share).
+- Proof: `restores_one_open` is on `(1)` (`migrations/0000_library.sql:330`) and was on `((1))` when it was added (ee2b375f, migration 0063). `exports_one_live` is on `("copy_url" is null)` (`migrations/0001_daily_copy.sql:5`). Run on `node:sqlite` of Node 26.15: an index on `(1)` gives `UNIQUE constraint failed: index 'restores_one_open'`, and one on a plain column gives `restores.state`. The two tables have no other unique rule except the AUTOINCREMENT id, which no insert sets. D1 is SQLite too, but D1 was not run here.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-5, T05-3, T04-2 -->
+### P24-3 Table names as arguments of the trigger generator
+- Kind: removal, my choice
+- What / which older thing it serves: `node tools/checks/library-change-triggers.ts <table>...` prints the triggers of single tables, for an incremental migration that adds or rebuilds one table. A single baseline needs all triggers, which the call without arguments prints.
+- Places: `tools/checks/library-change-triggers.ts:4-8`; the parameter `tables` of `libraryChangeTriggers` (`src/features/backup/core/library-change-triggers.ts`) and of `itemRevisionTriggers` (`src/features/item/core/item-revision-triggers.ts`), with its filter; the words "or a rebuilt one" in `docs/architecture/export-backup-and-restore.md:11`
+- Proof: the only call with an argument is `tools/checks/library-change-triggers.ts:8`; `test/library-change-triggers.test.ts` calls both functions without one. Keep the generator and the call without arguments. He loses the short output for one table in a later migration.
+- Needs a step first: one baseline (roadmap item 1)
+
+<!-- nearest known entries: T04-8, T09-2, T01-1 -->
+### P28-2 Test that migration 0001 adds the copy columns to an older database
+- Kind: removal
+- What / which older thing it serves: the last test of `daily-copy-races.test.ts` applies `0000_library.sql`, stores an Export and a job as the build before the Daily copy did, then applies `0001_daily_copy.sql`.
+- Places: `test/daily-copy-races.test.ts:221-259`; its imports `readFileSync`, `join`, `DatabaseSync` at `:2-4`
+- Proof: the first half (`:232-247`) only shows that an older row survives the `ALTER TABLE`, and it names two migration files that go with the baseline. The second half (`:248-258`) checks live constraints: one live Export of each kind (`exports_one_live`) and `exports_copy_check`, both in `src/core/schema/export-tables.ts:22,49-51`. Keep that half as a test on the baseline schema if it is wanted.
+- Needs a step first: none for the test; the migration file goes with the baseline, after every Instance has run it.
+
+<!-- nearest known entries: T04-5, T05-7, T05-9 -->
+### Q13-19 Pointers to the earlier roadmap
+- Kind: removal, my choice
+- What / which older thing it serves: a roadmap that is only in git history.
+- Places: `roadmap.md:3` (`git show 45209431:roadmap.md`) and `:83` ("items 25 to 31 of the earlier roadmap")
+- Proof: no tool reads them. Loss: the way to the full earlier criteria; line 83 already lists the checks in words.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-6, T06-4, T06-1 -->
+### Q5-11 The Restore move from `cancel-failed` straight to `cancelled`
+- Kind: removal
+- What / which older thing it serves: Nothing found. It is an unreachable state change and not tied to a version.
+- Places: `src/features/backup/core/restore-lifecycle.ts:16` `STOPPABLE` as used by `cancelUnwritten` (`:27`); `'cancel-failed to cancelled'` in the trigger `restores_update_guard`, `migrations/0000_library.sql:1209`.
+- Proof: `cancel-failed` is reached only from `cancelling`, and `cancelling` only through `undo`, which requires `wrote = 1`. Nothing resets `wrote`, and `cancelUnwritten` requires `wrote = 0`. `undo` itself still needs `cancel-failed`, so the two moves need separate lists.
+- Needs a step first: none for the code; the trigger text goes with the new baseline.
+
+<!-- nearest known entries: T04-7, T10-6, T26-2 -->
+### Q6-19 Restore refuses a Reddit share link as an alias address
+- Kind: unsure
+- What / which older thing it serves: `ALIAS_RULE` singles out a Reddit `/s/` link as the resolved address of a short link. It came with d912940c, the commit that dropped older builds.
+- Places: `src/features/backup/core/restore-rules.ts:70-74`; `src/features/backup/core/backup-tables.ts:15,29`; `test/restore-row-rules.test.ts:232-237`.
+- Proof: Today's opening never stores one (`opened` in `src/features/paste/core/open-link.ts` ends in `unsaved` while the address still needs resolving), so no Export of today holds one. Without the special case nothing else refuses it. I could not tell whether the rule was meant for old rows or only for forged Exports; as a check against forged input it stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-5, T05-9, T01-2 -->
+### Q9-30 Roadmap pointers to the earlier roadmap
+- Kind: removal, my choice
+- What / which older thing it serves: The earlier version of the roadmap.
+- Places: `roadmap.md:3` (`git show 45209431:roadmap.md`) and `:83` ("items 25 to 31 of the earlier roadmap").
+- Proof: Text only. Lost: the pointer to the longer criteria; line 83 already names the seven safety checks.
+- Needs a step first: none.
+

@@ -1,0 +1,17 @@
+CHANGELOG.md
+extension/lib/save-request.ts
+src/features/access/core/sessions.ts
+web/src/reader/use-highlight-panel.ts
+src/core/schema/grok-bot-tables.ts
+web/src/reader/highlights-context.ts
+src/core/contract/format.ts
+web/src/kit/LoadMore.tsx
+extension/lib/worker-ports.ts
+test/bot-script-contract.test.ts
+test/clock-set-back.test.ts
+web/src/base/listeners.ts
+web/src/reader/ReaderContent.tsx
+web/src/base/wait-text.ts
+web/src/settings/export-text.ts
+docs/architecture/development-environment.md
+web/src/reader/Comments.tsx

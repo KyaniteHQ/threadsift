@@ -1,0 +1,151 @@
+### Y53-1 Non-X comment header
+- Kind: removal
+- Drop the former Reddit byline, source tests, source prop chain and cm-author style. Keep the X byline, cm-head and the byAuthor badge.
+- Places: web/src/reader/KeptComment.tsx:5-6,89-109, web/src/reader/Comments.tsx:28-51,67-69,113-117,161, web/src/reader/reader.css:534
+- Proof: 71e9f1fc left only X in src/core/contract/item-contract.ts:14. The foreign key and CHECK in src/core/schema/thread-tables.ts:29-33 require an X Item for a thread. Even a stray Reddit comment row cannot produce a Reader comment without that thread (src/features/item/core/thread-generation.ts:19-26 and src/features/item/core/thread-read.ts:91-99). The X badge still has a smoke assertion at smoke/reader-flows.ts:56.
+- Needs a step first: Back up and convert any remaining Reddit threads on each Instance as in migrations/0002_one_digest.sql:153-170. Refresh open Readers.
+
+### Y53-2 Item save date in Highlights
+- Kind: removal
+- Drop item.savedAt from the Highlights query and response only.
+- Places: src/features/item/core/highlights-page.ts:143,162, src/core/contract/highlights-page-contract.ts:19, src/features/item/http/highlights-page-route.ts:26, test/highlights-page.test.ts:72,97-98
+- Proof: Before 5218ebc4, web/src/HighlightEntry.tsx:56 rendered SavedTime. Its replacement web/src/highlights/HighlightGroups.tsx:14-28 uses id, topic color, picture, title and source only. The internal /api/highlights route is outside the served agent API (src/http/served-document.ts:82-89). Only validation and the test still demand this field.
+- Needs a step first: Update the web schema together with the Instance and reload older tabs before they request another page.
+
+### Y53-3 Entry date on the Highlights wire
+- Kind: removal
+- Stop sending date for every entry. Keep it in the server's sort and cursor.
+- Places: src/features/item/core/highlights-page.ts:164,171-178, src/core/contract/highlights-page-contract.ts:25
+- Proof: The time label in pre-5218ebc4 web/src/HighlightEntry.tsx:36 disappeared. web/src/highlights/HighlightEntry.tsx:19-60 renders the content and links, web/src/highlights/highlight-groups.ts:9-25 keys by kind and id, and web/src/store/queries.ts:219-240 pages by next. Run pageTail on the dated rows before mapping to the response so formatCursor still has all three fields.
+- Needs a step first: Deploy the matching web schema and reload older tabs.
+
+### Y53-4 Extension scopes projection
+- Kind: removal, my choice
+- Remove HeldScopesSchema and use CallerScopesResponseSchema directly. This gives up ignoring any future required response fields missing on another build.
+- Places: extension/lib/address-check.ts:11,30
+- Proof: 9a7f5831 replaced direct parsing with this pick. d912940c removed the rule requiring partial answers for cross-build compatibility. The pick selects the entire current schema (src/core/contract/access-wire.ts:115), so direct safeParse rejects exactly the same invalid scopes.
+- Needs a step first: none
+
+### Y53-5 Shelf query examples
+- Kind: removal
+- Delete both reading and without from SEEDED.
+- Places: test/served-reads.ts:38-39
+- Proof: 0bc2eac0 removed the Shelf GET that declared them (parent src/features/item/http/shelf-routes.ts:37-38). The fixture only looks up parameters found in registered paths and GET queries at test/served-reads.ts:94-109. Neither name is registered today.
+- Needs a step first: none
+
+### Y53-6 Unused guarded delete test options
+- Kind: removal
+- Retire deleteAnswer's optional press argument and alternate code/status comparison by using deletePress directly in the remaining assertion.
+- Places: test/guarded-delete-fixtures.ts:51-55, test/guarded-delete-session.test.ts:52
+- Proof: Before 28bc8046, restore and timing tests passed overrides and expected refusal codes from this helper. The sole remaining call passes no overrides and expects deleted. Assert the complete success object as in test/guarded-delete.test.ts:21, retaining deletePress and its refusal handling for actual conflicts.
+- Needs a step first: none
+
+### Y53-7 Unreachable Verify task result
+- Kind: removal
+- Drop the second no-provider path that silently returns null inside useVerify.
+- Places: web/src/settings/use-ai-form.ts:101,110-115,141,156-161
+- Proof: A null settings value sets a non-null verifyReason in the same render. web/src/kit/use-settings-action.ts:81-91,113-115 passes that reason with the task and returns before invoking it. Even a stale callback closes over the pair. Keep the visible reason and server refusal for settings changed elsewhere.
+- Needs a step first: none
+
+### Y53-8 Empty aggregate fallbacks
+- Kind: removal
+- Remove both missing-row defaults for highlightTotal and noteTotal.
+- Places: src/features/item/core/highlights-page.ts:73-77,192-201
+- Proof: Both SQL queries select only count(*) without GROUP BY or HAVING. SQLite on either target returns exactly one row with a non-null count, including zero for an empty table or all cleared Notes. An absent aggregate row would be a broken batch result. Require the row instead of fabricating zero.
+- Needs a step first: none
+
+### Y53-9 Empty cursor fallback on a full file page
+- Kind: removal
+- Drop the inner null fallback for page.at(-1), retaining the terminal null cursor.
+- Places: src/targets/node/file-store.ts:283-287
+- Proof: src/core/kernel/file-store.ts:57-59 calls requireListLimit (src/core/contract/file-keys.ts:290-295), which passes only positive integers up to 1000. When after.length exceeds limit, its slice has exactly limit entries. keysFrom at src/targets/node/file-store.ts:145-156 pushes only strings, so the last key exists even if a file is concurrently removed.
+- Needs a step first: none
+
+### Y53-10 GitHub repository path defaults
+- Kind: removal
+- Remove both empty-string defaults from repositoryRootPath. Keep githubKind's missing-segment handling.
+- Places: src/core/contract/links.ts:194-195,219-222
+- Proof: Its sole call requires exactly two segments and a positive githubKind. segmentsOf at line 109 returns a dense array of nonempty strings, and githubKind at lines 159-167 already checks both names. A host-only URL or an owner link never reaches the second defaults.
+- Needs a step first: none
+
+### Y53-11 Reddit prefix fallback
+- Kind: removal
+- Drop the empty-string substitute for segments[0] in hasPrefix.
+- Places: src/core/contract/links.ts:134-135
+- Proof: Short-circuiting requires comments at index 2 before testing the prefix. The only caller at lines 206-207 passes the dense split and filtered array from line 109. Index 0 must exist. Keep recognition of current Reddit URLs.
+- Needs a step first: none
+
+### Y53-12 String run ids in file constructors
+- Kind: removal
+- Narrow exportId and restoreId to numbers in the Export prefix, private key builder, piece and tail helpers and the Restore prefix and part helpers.
+- Places: src/core/contract/file-keys.ts:210,214,221,229,233,237
+- Proof: src/features/backup/core/export-zip.ts:37-39,68-71 and src/core/export-runs/export-removal.ts:16-19,90 use numeric row ids or numeric parameters. src/features/backup/core/restore-manifest.ts:8,22,32 and src/features/backup/core/restore-upload.ts:61,73 likewise use numeric ids. Tests pass numbers. String owner ids are still needed by the generic store parser and the Item route (src/features/item/http/file-routes.ts:13,43).
+- Needs a step first: none
+
+### Y53-13 Variable-length temporary nonce
+- Kind: removal
+- Stop treating arbitrary positive hex lengths as Node temporary file markers. Keep the current temporary file grammar and crash sweep.
+- Places: src/core/contract/file-keys.ts:8,60-63,100-104,200, src/core/compose/file-cleanup.ts:73-75
+- Proof: src/targets/node/file-store.ts:235-246,267-269 always encodes 12 random bytes as 24 hex digits before rename. Even an interrupted write has the entire name. The Worker writes directly at src/targets/worker/file-store.ts:36-39. Only that width needs to be stripped or recognized as a temporary exception to normal key validation. Keep the general Item key parser separate.
+- Needs a step first: Inspect stored temporary leftovers on each Instance and reconcile any genuine older non-24-digit staging files before narrowing recognition. Do not delete unknown files by pattern alone.
+
+### Y53-14 Update during cancellation fixture
+- Kind: removal
+- Remove the simulated upgrade and the phrase “and after an update” from the cancellation case only.
+- Places: test/restore-steps.test.ts:85,90
+- Proof: The synthetic migration tests carrying an already cancelling run across an update. Undo dispatches without opening the zip or comparing migrations (src/features/backup/core/restore-phase.ts:49-50). Keep the missing-parts cancellation assertions and the separate mismatch refusal at test/restore-steps.test.ts:99-108.
+- Needs a step first: Let cancellation and undo finish before upgrading each Instance. A stopped process alone can leave a pending Restore.
+
+### Y53-15 Generic unseeded GET parameter values
+- Kind: removal, my choice
+- Remove the unseeded path fallback and integer/string guess for unknown query parameters, including the type field used only by the guess. This loses automatic sample values for newly added parameters.
+- Places: test/served-reads.ts:16,88,94,104
+- Proof: Current GET placeholders are id and name, both seeded. src/http/route-input.ts:50-78 provides q, seeded topic/tag/url and enum source/view/sort. cursor is explicitly excluded, including the sole Topic query at src/features/catalog/http/topic-list-route.ts:13. The Export id query at src/features/backup/http/export-routes.ts:109-112 is for DELETE. Require explicit examples for future unknowns so the test still exercises every route.
+- Needs a step first: none
+
+## Looked old but stays
+
+- test/restore-steps.test.ts:99-108 checks rejection of a mismatched release. src/features/backup/core/restore-check.ts:52-55 refuses the archive without converting it.
+- test/restore-file-cleanup.test.ts:16 and src/core/compose/file-cleanup.ts:67-86 protect current Restore reservations alongside normal fetch files. The synthetic a.png is a logical key used to test a hold.
+- src/core/kernel/read-again.ts:1 serves a file lost between row and byte reads in src/features/item/core/item-detail.ts:61,85-88 and src/features/backup/core/export-items.ts:161,176.
+- src/features/x/core/x-check-batch.ts:19-27,43-55 recovers a live X job after a lost creation answer. A same-name active job may already be processing.
+- test/x-withdraw-rows.test.ts:75-108,130-134 covers surviving quotes and damaged coordinates. A refresh can orphan a Highlight and withdrawal must still remove copied text.
+- src/core/contract/agent-token-contract.ts:11-22 handles damaged scopes and current defaults. The bot creation at src/features/ai/core/bot-install.ts:83 omits the budget and web/src/settings/use-token-create.ts:13 initializes the selected scopes.
+- src/core/contract/save-wire.ts:13,17 supports Waiting link replacement at web/src/library/WaitingLinks.tsx:39 and uncoded invalid input at src/features/paste/core/paste-refusal.ts:95-101.
+- web/src/reader/KeptComment.tsx:95 can still encounter null author through the nullable stored column at src/core/schema/thread-tables.ts:48 and restored rows at src/features/backup/core/backup-tables.ts:37-56. Keep the null guard independently of source.
+- test/reset-wait.test.ts:22-102 exercises configured secret propagation in web/src/access/use-configured-reset.ts:61 and web/src/access/ResetScreen.tsx:81.
+- web/src/settings/use-ai-form.ts:67-70 handles verification without model names. src/features/ai/core/verify-model.ts:57-60 sends them conditionally and src/targets/node/claude-code.ts:188 supplies them.
+- web/src/app.css:29 scans the live utility class strings in web/src/base/float.ts:28-37.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/tools/sample-instance/hard-items.ts — read
+- ~/.cache/threadsift-compat/src/test/guarded-delete-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/src/core/schema/x-settings-tables.ts — read
+- ~/.cache/threadsift-compat/src/test/x-oembed/arabic.json — read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/options/main.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-file-cleanup.test.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/address-check.ts — read
+- ~/.cache/threadsift-compat/src/web/src/app.css — read
+- ~/.cache/threadsift-compat/src/test/planted-row.ts — read
+- ~/.cache/threadsift-compat/src/src/core/compose/file-cleanup.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-batch.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/read-again.ts — read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-rows.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-ai-form.ts — read
+- ~/.cache/threadsift-compat/src/test/served-reads.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/agent-token-contract.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/job-queue.ts — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/library-x.ts — read
+- ~/.cache/threadsift-compat/src/web/src/library/EmptyLibrary.tsx — read
+- ~/.cache/threadsift-compat/src/test/reset-wait.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlights-page.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-steps.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/file-keys.ts — read
+- ~/.cache/threadsift-compat/src/test/owed-reads.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/save-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/file-store.ts — read
+- ~/.cache/threadsift-compat/src/src/features/digest/http/digest-retry-route.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/links.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/KeptComment.tsx — read
+- ~/.cache/threadsift-compat/src/test/related-fixtures.ts — read

@@ -1,0 +1,60 @@
+## Kept
+### R6-T25-6 Exact GitHub HTTP number on Verify
+- Class: A (former Settings message displaying GitHub’s HTTP code)
+- Verdict: delete now
+- Merged from: V03-5 (Save covered by R5-T25-10)
+- What it is: Verify still sends the exact upstream status. The UI only distinguishes HTTP errors from unreadable answers.
+- Places:
+  - `src/core/contract/github-contract.ts:15-30` add github-http-error to GithubRefusalSchema and remove status from GithubRefusedSchema. At `src/core/contract/github-contract.ts:48-49` remove the parameter and returned property from refusedGithub. Keep GithubVerifyResultSchema at `src/core/contract/github-contract.ts:35-44`.
+  - `src/features/github/core/github-token.ts:86-90` in refusalOf pass only `rejectsToken(outcome) ? "wrong-token" : "github-http-error"`. Keep github-error for stopped and unreadable responses at `src/features/github/core/github-token.ts:84,119`.
+  - `web/src/settings/github-text.ts:63,75-76` remove status from refusalText and return githubError for github-error and githubErrorStatus for github-http-error.
+  - `test/github-settings.test.ts:83` remove status from the missing-key Verify expectation. At `test/github-answers.test.ts:237-241` remove status from the wrong-token expectation. Coordinate the Save expectation at `test/github-settings.test.ts:75-79` with R5-T25-10 because `src/core/contract/github-contract.ts:46` shares the refusal schema.
+- Proof: 42d1a11d removed String(status) interpolation from refusalText. The Verify consumer at `web/src/settings/use-github-form.ts:54-58` only displays that text. Both the route at `src/features/github/http/github-routes.ts:69,82` and parser at `web/src/settings/github-api.ts:26` use the shared schema. Every status failure carries a number at `src/core/kernel/fetch-guard.ts:25-26,89-90`, so the new reason preserves the old null distinction.
+- What you tried to save it: Keep internal status logging at `src/core/kernel/fetch-guard.ts:274`, token rejection at `src/features/github/core/github-api.ts:74-75`, rate limiting at `src/features/github/core/github-token.ts:112` and the outer HTTP 200.
+- Must keep working, and how to check it: Run both GitHub tests and typecheck. Compare Verify messages for a 500, malformed success body, 401 and missing key.
+- Step first: Ship Instance and web together and reload Settings tabs. An old parser requires status on refusals. No data conversion.
+- Goes before or with: With or after R5-T25-10. This removes only the exact number left by T25-5 and R1-T25-2.
+- Rough lines that go: One field, a parameter and two Verify status assertions, partly offset by the new reason.
+
+### R6-T25-8 Unmatchable DNS error in X delivery accounting
+- Class: B
+- Verdict: delete now
+- Merged from: V15-2
+- What it is: One NOT_CONNECTED member can never match.
+- Places: `src/features/x/core/x-api-request.ts:14` remove only EAI_AGAIN from NOT_CONNECTED.
+- Proof: In sent at `src/features/x/core/x-api-request.ts:75-81`, both the thrown value and its cause pass through errnoCodeOf. ErrnoSchema at `src/core/kernel/failure-log.ts:63-69` permits only uppercase letters and digits after E. The underscore makes EAI_AGAIN yield none on either platform.
+- What you tried to save it: A real DNS failure can supply that code. It cannot reach the set intact. Keep pre-abort handling at `src/features/x/core/x-api-request.ts:62` and the regex unchanged.
+- Must keep working, and how to check it: Throw each code directly and under cause. Expect unknown for EAI_AGAIN alone and not-sent for ECONNREFUSED and ENOTFOUND. Preserve worst-case charging versus no charge at `src/features/x/core/x-api-metered.ts:46-49`.
+- Step first: none
+- Goes before or with: independent of T25-5
+- Rough lines that go: One set element.
+
+### R6-T25-9 Unread refresh tag on X withdrawal
+- Class: B
+- Verdict: delete now
+- Merged from: V30-14
+- What it is: The refresh object carries an unused kind field.
+- Places: Remove only kind from After at `src/features/x/core/x-check-withdraw.ts:23`, the refresh object in attempted at `src/features/x/core/x-passage-withdraw.ts:39` and the whole fixture argument at `test/x-withdraw-order.test.ts:130`.
+- Proof: All decisions compare after with the string absent at `src/features/x/core/x-check-withdraw.ts:33,50,57,74,80`. This still narrows to the object. The fixture inherits the parameter type at `test/x-withdraw-order.test.ts:101`.
+- What you tried to save it: A failed passage rewrite still needs refetch at `src/features/x/core/x-passage-withdraw.ts:35-44`. Preserve address for reopening and revision for competing writes at `src/features/x/core/x-check-withdraw.ts:37,80`. Keep the absent caller at `src/features/x/core/x-check-apply.ts:89`.
+- Must keep working, and how to check it: Typecheck and run x-withdraw-order for both absent and reread cases.
+- Step first: none
+- Goes before or with: independent of T25-7
+- Rough lines that go: One line and parts of two others.
+
+## Changes kept
+
+
+## Tidying only
+- R6-T25-3 Two nonfailure labels on the bot send result: Both outcomes occur at `src/features/ai/core/bot-task-send.ts:49-51,102-104`. Even though 28bc8046 removed tests asserting unchanged, the callback race remains. Merging requires a replacement result for both paths because `src/features/ai/core/bot-step.ts:44` reads kind.
+- R6-T25-4 Backward clock checks during Restore: These are defensive refusals of invalid elapsed samples at `src/features/backup/core/restore-unit.ts:41-51`. Without them a negative interval would skip revalidation or accept a suspect read. An attempt-local start at `src/core/contract/deadline.ts:6-10` alone does not establish that both platforms exclude this.
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+R6-T25-1, R6-T25-2, R6-T25-3, R6-T25-4, R6-T25-6, R6-T25-7, R6-T25-8, R6-T25-9, R6-T25-10, R6-T25-11
+

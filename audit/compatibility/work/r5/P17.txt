@@ -1,0 +1,191 @@
+# P17: Restore core and the bot tests
+
+### P17-1 The release check before every later step of a Restore, and the "failed but holds the library" state that only it makes
+- Kind: removal, my choice
+- What: every step after the check phase verifies again that the zip fits the running migration and layout. This serves only an Instance that is updated to another build while a Restore runs or is paused.
+- Places: `src/features/backup/core/restore-phase.ts:14-23,37-48` (`afterRelease`); `restore-check-unit.ts:22,46-63` (`releaseFor(migration)`, its cache keyed by migration), `:102-123` (`VerifiedRelease`, `verifiedRelease`); `restore-job.ts:32,45-58,91-97` (the migration read again with every saved unit); `restore-state.ts:176` and `src/core/contract/restore-contract.ts:269` (`holdsLibrary`); `src/core/library-hold/restore-hold.ts:20` (`or state = 'failed' and wrote = 1`); `web/src/settings/restore-text.ts:132-163,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`); `web/src/settings/RestoreBlock.tsx:184`; `restore-lifecycle.ts:16` (`failed` in `STOPPABLE` for `undo`) and `migrations/0000_library.sql` `restores_update_guard` (`failed to cancelling`). Tests: `test/restore-holding.test.ts` (whole file), `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming"), `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between", and the `9999_newer.sql` line of the undo test), `failed` with `wrote` in `test/restore-lifecycle.test.ts`, `test/library-hold.test.ts:31`. Doc: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: `move: "refuse"` is written only by `refusedUnit`, which only `checkUnit` and `verifiedRelease` call. `checkUnit` runs in phase `check`, and `wrote` becomes 1 only in phase `tables` (`libraryWritten`, called by `namedWrites`). `verifiedRelease` rethrows everything except `other-release` and `other-build`. Within one build neither the newest migration, `BACKUP_TABLES` nor the zip (versioned parts, frozen at Start) can change after the check passed. So with one build no Restore becomes `failed` with `wrote = 1`. All other later faults throw and end as `paused`.
+- Stays: the same check in phase `check` (it refuses a zip of another migration or layout), opening the directory and manifest once for each job, `failed` with nothing written and its `failed to cancelled`, and `paused`, `cancel-failed` and their holds.
+- What he loses: an update during a Restore would go on with the new build's column list. Afterwards a mismatch is caught only by SQL errors, or by a migration that starts with the guard described at `docs/architecture/export-backup-and-restore.md:38`.
+- Needs a step first: finish or cancel any open Restore, also one that shows `failed` and holds the library, before this update and every later one.
+
+### P17-2 Separate refusals for a zip of an older layout: `unknown-column`, `missing-column`, `unknown-table`
+- Kind: removal, my choice
+- What: three refusal codes, each with its own sentence, which told an owner that the zip came from a release with other tables or fields. That case is now caught earlier as `other-release` or `other-build`.
+- Places: `src/features/backup/core/restore-registry.ts:202-208,217-220` (`LineVerdict`, `columnsVerdict`); `restore-check.ts:71-76,97-102,127-133`; `src/core/contract/restore-contract.ts:132-134`; `web/src/settings/restore-text.ts:109-113,151-153`; `test/restore-check-variants.ts` (`unknown-column` case); `test/record-lines.test.ts:42-43`. The codes are also in the CHECK-free enum `restores.failure`.
+- Proof: the codes date from the first Restore (ee2b375f). `tableOfOtherBuild` (`export-format.ts`) later began to compare the full column lists of each known table before any record is read. An Export of this build always writes exactly those columns (`recordOf`). Only a damaged or hand-made zip still reaches the three codes, and for that `format` ("a record file in it is damaged") is the answer.
+- Stays: the checks themselves. They then refuse with `format`.
+- Needs a step first: none (a stored `failed` Restore with one of these codes would not parse in `restoreStatus`, so cancel it first if one exists).
+
+### P17-3 The first, partial reading of the manifest
+- Kind: removal, my choice
+- What: `readManifest` parses only `migration` first and the whole manifest afterwards, so that a zip with an older manifest format gets `other-release` and not `format`.
+- Places: `src/features/backup/core/restore-check.ts:23` (`ReleaseSchema`), `:50-60`; the variant "a manifest of the release before this one" with `format: 3` and `0001_daily_copy.sql` in `test/restore-check-variants.ts:117-130`.
+- Proof: for a zip of today's format one parse with `ManifestSchema` gives the same `migration`. The first parse changes the answer only when the rest of the manifest does not fit, which is a zip of another format or a damaged one.
+- Stays: the comparison of the migration, after the one parse. An old format is then refused as `format` by `z.literal(EXPORT_FORMAT)`.
+- What he loses: the sentence "made by another release" for zips of another manifest format.
+- Needs a step first: none
+
+### P17-4 `line` in the cursor of the tables phase
+- Kind: removal
+- What: a stored line counter that no code reads. Origin unknown: it is there since the first Restore (ee2b375f).
+- Places: `src/core/contract/restore-contract.ts:175` (`CursorSchema.line`), `:181` (`START_CURSOR`); `src/features/backup/core/restore-records.ts:34` (`Opened`), `:54`, `:73`, `:165`.
+- Proof: `restore-records.ts` only copies the number and adds to it. Progress uses `file`, `entry` and `offset`. The precondition compares the whole cursor text, and `offset` or `file` changes in every step that changes `line`. The `line` of `CheckCursorSchema` is another field, and it is used for messages and row counts.
+- Needs a step first: none (a Restore stored in the middle of `tables` still parses, because `z.object` drops the extra key)
+
+### P17-5 The undo step for a Restore that wrote nothing
+- Kind: removal
+- What: `if (!run.wrote) return endedUnit(...)` in `undoUnit`. It served runs that were put into `cancelling` before the cancel of an unwritten run had a path of its own.
+- Places: `src/features/backup/core/restore-undo.ts:48`.
+- Proof: phase `undoing` is entered only by `undoStarted` (`restore-lifecycle.ts:182-189`), whose condition is `wrote = 1`. An unwritten run goes through `unwrittenCancelled` straight to `cancelled`. Nothing sets `wrote` back to 0. Only the test helper `stagedRestore` (`test/restore-fixtures.ts:169-206`) can stage `cancelling` with `wrote = 0`. Without the line such a run finds empty tables and ends the same way.
+- Needs a step first: none
+
+### P17-6 The second wording of the "one open Restore" error
+- Kind: removal
+- What: the alternative `restores\.` in `ONE_OPEN_RESTORE`. SQLite uses that wording only for an index on plain columns.
+- Places: `src/features/backup/core/restore-upload.ts:14`; the same dead alternative `exports\.` in `src/features/backup/core/export-start.ts:10`.
+- Proof: both indexes are on expressions (`restores_one_open` on `1`, `exports_one_live` on `copy_url is null`). SQLite then always answers `UNIQUE constraint failed: index '<name>'`, which I ran on Node's SQLite for both, and `test/daily-copy-races.test.ts:251` expects the same. The tables have no other unique index, and their ids come from AUTOINCREMENT. `restores_one_open` was on `1` in its first commit too, so for Restore the alternative never matched.
+- Needs a step first: none
+
+### P17-7 `createdAt` as a second proof that a Restore is the same one
+- Kind: removal
+- What: three writes of an upload compare `created_at` besides the id, as if an id could be used again.
+- Places: `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:105,118` (`partSelected`, called at `restore-upload.ts:77`), `:143` (`uploadCancelled`); `test/restore-lifecycle.test.ts:313,322`.
+- Proof: `restores.id` is `PRIMARY KEY AUTOINCREMENT` (`migrations/0000_library.sql:310`), no code deletes a row of `restores`, and the counter writes of a Restore (`restore-sequences.ts`) only raise counters and only for `BACKUP_TABLES` and `jobs`. So an id names one run for the life of the database, and `created_at` is never updated. The comparison of `part_manifest` and `state` in the same conditions does the real work and stays. Added by 47cd2d3c. The one thing it could catch is a request that overlaps a rewind of the whole database by hand (D1 Time Travel). After this, no code reads `restores.created_at` (only `test/restore-upload.test.ts:79`), so the column can go too.
+- Needs a step first: none for the condition; the column goes with the new baseline
+
+### P17-8 `parts_released` is set when Start refuses an upload
+- Kind: removal
+- What: `startRefused` marks the parts as released on a run that ends `failed`, and a trigger demands it. No reader looks at the mark of a `failed` run.
+- Places: `src/features/backup/core/restore-lifecycle.ts:137` and `:59` (`partsReleased` in `MoveSetting`); `migrations/0000_library.sql:1217` (`uploading` to `failed` with `parts_released = 0`); `test/restore-lifecycle.test.ts:107`. Called from `restore-start-clearing.ts:32`.
+- Proof: the readers are `holdingParts` (`restore-parts.ts:43`, only with `paused`), `unresumablePartsReleased` (only `paused`) and `KEPT_FOR_RESUME` (only from `paused`). A `failed` run can never become `paused` (`MOVES`). Its parts are deleted at once by `removeParts` and otherwise by the sweep, because `failed` is not among the states that hold parts.
+- Stays: the column and `unresumablePartsReleased` for paused runs.
+- Needs a step first: none; the trigger line must go first or in the same change
+
+### P17-9 The size of a part as an answer of the API
+- Kind: removal, my choice
+- What: `partBytes` in the answer of `POST /api/restore` and in the status `uploading`, with the second parameter of `partsOf`. It comes from the time when each Restore stored its own part size (`part_bytes`, dropped in d912940c), so that an upload begun on one build could go on with another.
+- Places: `src/features/backup/core/restore-upload.ts:17,45`; `restore-state.ts:133`; `src/core/contract/restore-contract.ts:245,281,283`; `src/features/backup/http/restore-routes.ts:183`; `web/src/settings/restore-upload.ts:31,42,58,79,85,111-113`; `test/restore-upload.test.ts:66,75-77`, `test/restore-fixtures.ts:37-43`.
+- Proof: it is always the constant `RESTORE_PART_BYTES`. The web app already has that constant: `createRestore(file.size, partsOf(file.size))` (`web/src/settings/restore-upload.ts:68`) computes the number of parts with it before any answer arrives, and the server refuses another number (`wrong-parts`). The routes take only the owner's session, not an agent token.
+- What he loses: a script that uses the owner's session would read the part size from the OpenAPI text instead. `restore-route-text.ts:93` and the route texts then have to name the size.
+- Needs a step first: none
+
+### P17-10 A branch for real optional columns in the test of the backup lists
+- Kind: removal
+- What: `columnProblems` accepts optional names that are columns of a table, and excludes the three open-work names for `items`. No table has such an optional column.
+- Places: `test/backup-tables.test.ts:10-14,94-106,112`. `listed` can be `columns.concat(leftOut)`.
+- Proof: the type is `optional?: ReadonlyArray<OpenWorkField>` (`backup-table-types.ts:13`), only `items` sets it (`backup-item-table.ts`), and the filter removes exactly those three names. So the filter always gives an empty list, and "optional" in the message at line 112 names nothing.
+- Needs a step first: none
+
+### P17-11 The bot accepts a stored bookmark window in another form and starts afresh
+- Kind: removal
+- What: `start` in the bot's script reads a cursor that is not a list of valid pages as "no window". It was written in a6bbff8a together with the move from the one-id cursor of bot-v15.
+- Places: `bot/scripts/threadsift.sh:188-189` (`if len(pages) <= page_limit and all(valid_page(...))`); exercised through `test/bot-bookmark-sync-harness.ts`.
+- Proof: the address answers only from `bookmark_window`. Each write passes `BookmarkWindowSchema` (at most 20 pages of 1 to 100 ids of 1 to 30 digits), a Restore passes the same schema (`BOOKMARK_WINDOW_CELLS`), and the limits are the same as in the script (`page_limit` 20, `page_size` 100, `id_length` 30). No Instance of today can answer a window that fails the test, and an Instance without one answers 404.
+- Stays: a check that ends the run on a malformed answer, as the one for `updatedAt` two lines above does. Today this malformed answer alone is silently taken as an empty window.
+- Needs a step first: a new bot release; take it together with the one that item 3 of the roadmap plans
+
+### P17-12 Tests that keep the three old bot addresses alive
+- Kind: removal
+- What: two test helpers read `/api/items`, which exists only through `BOT_ADDRESSES` for the script of an installed bot. The script commands under test use the same old addresses.
+- Places: `test/bot-bookmark-sync-harness.ts:31`; `test/bot-script-links.test.ts:49`; the cause is `src/http/app.ts:15-23`, and `bot/scripts/threadsift.sh:31-34,37`.
+- Proof: the routes are registered as `/api/v1/items`, `/api/v1/items/batch` and `/api/v1/topics` only. The web app does not use the three short addresses. Item 3 of the roadmap names the map.
+- Needs a step first: release and install a bot script that uses `/api/v1`, then drop the map
+
+### P17-13 The Tidying under the name `proposals`
+- Kind: removal
+- What: the test fixes that a job of kind `tidy` reaches the bot as `proposals`, "the name its installed skill knows".
+- Places: `test/bot-kinds-apply.test.ts:27` (title) and `:38`; the cause is `kindForBot`, `src/features/ai/core/bot-task-kinds.ts:25-27`, used in `ai-task-read.ts:38` and `bot-task-send.ts:62`.
+- Proof: the kind is `tidy` everywhere else. Only the list of kinds in the installed `SKILL.md` lacks it. Item 3 of the roadmap names it. The rest of the test (the answer is applied) is current.
+- Needs a step first: release and install a skill that knows `tidy`
+
+### P17-14 The release wake sends a sample Digest task
+- Kind: removal
+- What: to make the bot look for a newer release, the Instance sends it a full sample Digest task and throws the answer away. That serves installed scripts that ask for an update only after an answered task, not after a ping.
+- Places: `test/bot-release-wake.test.ts:7,69` (`BOT_TASK_KINDS.sample`); `src/features/ai/core/bot-release-wake.ts:51-77`; in the script, `bot/scripts/threadsift.sh:497-514` ends a ping without an update.
+- Proof: the wake needs no answer. Item 3 of the roadmap plans the ping. The wake itself is the normal way to update and stays, and so do its waits and the check of the published hash.
+- Needs a step first: release and install a bot script that looks for an update on a ping
+
+### P17-15 `summary` in the skill's example Digest
+- Kind: removal
+- What: the example that `assertExamplesAccepted` and `intakeExample` send holds a `summary`, a field of the Digest before 71e9f1fc.
+- Places: `bot/skills/threadsift/SKILL.md:121`; `test/bot-skills-examples.ts:44,60` parses the example with a schema that drops unknown fields, so the test does not notice it.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts`) has no `summary`, and nothing stores or reads one. Item 3 of the roadmap names it.
+- Needs a step first: a new bot release
+
+### P17-16 A task id as text in a webhook event
+- Kind: unsure
+- What: the script takes `taskId` as a number or as a string. The Instance has only ever sent a number.
+- Places: `bot/scripts/threadsift.sh:502-504` (`isinstance(task, (int, str))`); `test/bot-script-events.test.ts:26-32,36` uses string ids, so those cases would fail for a second reason after a removal and should then use numbers.
+- Proof: `WebhookBody.taskId` is `number` (`src/core/contract/grok-bot-contract.ts:174`) and `webhookBodyOf` sends `task.id`, since the first version (f2fc4bc3). What speaks for it: the Grok Bot types the event body into the file itself, so a model could put quotes around the number. I know no record of that.
+- Needs a step first: a new bot release
+
+## Looked old but stays
+- `src/features/backup/core/restore-rewrites.ts:55` `["key-refused"]`: a run with today's build can export an Item whose marker is `key-refused` while its Digest job is open again (`sweepOwedReads` opens the job and leaves the marker).
+- `restore-rewrites.ts:54`, `OPEN_WORK_FIELDS`: an Export taken during work of today's build.
+- `restore-registry.ts:223` `isAbsent` for optional cells: an Export leaves the cell out when there is no open work.
+- `restore-rules.ts:70-74` `ALIAS_RULE`: it only refuses a share link as the resolved address of an alias, which no save writes.
+- `restore-rules.ts:54-61` the NUL test: it matches the `length()` of SQLite for hostile input.
+- `restore-parts.ts:67` `finalKeyOf`: the container writes a file under a temporary name first, and a crash leaves it.
+- `restore-parts.ts:71-79`: a crash between the end of a run and the deletion of its parts.
+- `restore-manifest.ts:28-35`: a part can be missing from the store, and a part sent again leaves an earlier version.
+- `restore-sequences.ts:23-35`: an empty database has no counter row yet.
+- `restore-sequences.ts:47-51`: restored file keys hold job ids, and `jobs` starts at 1 on a new Instance.
+- `restore-state.ts:80` `RENAMED_TALLY` and `restore-records.ts:100-120`: each Restore renames the library once, with its first record.
+- `restore-rows.ts:65-71` `null` for a name outside the list: today's left-out columns (`added_by_token`, `reading_progress`, `next_try_at`).
+- `restore-check-unit.ts` `other-release` and `other-build` in the check phase: a plain refusal of a zip that does not fit.
+- `restore-undo.ts:15-20` `rebuiltInto`: `search_parts` is filled by today's `search` phase.
+- `test/bot-install.test.ts:53-57,80-86` and `test/bot-script-events.test.ts:143-159` (`waits`, `skill-waits`, `ahead`, `older`): the normal way to update the bot, and a refusal to move back.
+- `test/bot-script-events.test.ts`, `bot-script-commands.ts` `bot-v14` to `bot-v16`: made-up tags for the served release, not support for those releases.
+- `test/batch.test.ts:161-179` `previous: null` without a time: the first guarded write of a cursor, which an agent can send today.
+- `test/bot-script-links.test.ts:139-162` `check` prints `ok` without the Read scope: Bot setup offers such a token today.
+- `test/bot-skills-examples.ts:33-39,55` `withoutImages`: a Paste refuses photos today, a task answer takes them.
+- `test/bot-script-run.ts:89-99` closed standard input: a state of the shell that runs the script, not an older bot.
+
+## Files
+- /home/user/ts-src/test/backup-tables.test.ts: read
+- /home/user/ts-src/test/batch-fixtures.ts: read
+- /home/user/ts-src/test/batch-new-links.test.ts: read
+- /home/user/ts-src/test/batch-results.test.ts: read
+- /home/user/ts-src/test/batch.test.ts: read
+- /home/user/ts-src/test/bookmark-window.test.ts: read
+- /home/user/ts-src/test/bot-bookmark-sync-harness.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-manifest.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-parts.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-phase.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-record-entries.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-records.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-refusal.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-registry.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-rewrites.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-row-size.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-rows.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-rules.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-search.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-sequences.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-source.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-start-clearing.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-start.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-state.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-undo.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-unit.ts: read
+- /home/user/ts-src/src/features/backup/core/restore-upload.ts: read
+- /home/user/ts-src/test/bot-bookmark-sync.test.ts: read
+- /home/user/ts-src/test/bot-install.test.ts: read
+- /home/user/ts-src/test/bot-kinds-apply.test.ts: read
+- /home/user/ts-src/test/bot-kinds-fixtures.ts: read
+- /home/user/ts-src/test/bot-kinds-stale.test.ts: read
+- /home/user/ts-src/test/bot-release-wake.test.ts: read
+- /home/user/ts-src/test/bot-release.test.ts: read
+- /home/user/ts-src/test/bot-script-commands.ts: read
+- /home/user/ts-src/test/bot-script-contract.test.ts: read
+- /home/user/ts-src/test/bot-script-events.test.ts: read
+- /home/user/ts-src/test/bot-script-links.test.ts: read
+- /home/user/ts-src/test/bot-script-run.ts: read
+- /home/user/ts-src/test/bot-script-tasks.test.ts: read
+- /home/user/ts-src/test/bot-script-world.ts: read
+- /home/user/ts-src/test/bot-skills-examples.ts: read
+- /home/user/ts-src/test/bot-skills-reader.ts: read
+- /home/user/ts-src/test/bot-skills.test.ts: read
+- /home/user/ts-src/test/bot-task-answer.test.ts: read
+- /home/user/ts-src/test/bot-task-credential.test.ts: read

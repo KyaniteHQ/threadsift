@@ -1,0 +1,67 @@
+7286e058 2026-11-04 Initial commit
+c26d4c76 2026-11-04 docs: add the Library spec, design system and prototype
+a1585147 2026-11-04 docs(spec): record the design decisions made after the first spec
+542ae3b3 2026-11-04 docs(spec): count Style among the stored settings
+01725729 2026-11-04 docs(spec): add delete, sharing, highlights, MCP and export to v1
+707a1739 2026-11-04 docs(context): add Highlight, Note and Highlights page
+9d1fcf90 2026-11-04 docs(spec): make Threadsift a self-hostable product with a library wiki
+12a06792 2026-11-04 docs(agents): point issue tracking at the renamed repo
+f377d2fb 2026-11-04 chore(license): switch from MIT to AGPL-3.0-only
+bfc70e3f 2026-11-04 docs(architecture): choose the tech stack for both install targets
+f19e7db2 2026-11-04 docs(design): name settings.js as the owner of setting defaults
+fd7ca2b5 2026-11-04 chore(tooling): add oxlint, oxfmt, the comment ban and the implementer agent
+3a5c2e7a 2026-11-04 chore(editor): recommend the oxc extension and run oxlint and oxfmt on save
+d81fa6a7 2026-11-04 chore(agents): add module design, interface text, Renovate and PRODUCT.md
+8403bd82 2026-11-04 docs(agents): add the TypeScript and writing skills and record the design review setup
+3ef5cbb0 2026-11-04 docs(design): add DESIGN.md and narrow the non-text contrast rule
+aa0baad8 2026-11-04 docs(agents): route screen work to DESIGN.md
+f254c35c 2026-11-04 docs(spec): take Reddit threads through one signed-in .json request
+d30ec59a 2026-11-04 feat: paste a link and see it in the list on both install targets (#12)
+542cbac1 2026-11-04 docs(spec): add the Reddit archive fill and the owner's Reddit account
+3643cad3 2026-11-04 ci: approve the devenv.lock PR's own gate run instead of dispatching one (#15)
+c66a93c9 2026-11-05 feat: fetch link titles behind a fetch guard on both install targets (#16)
+051d5294 2026-11-05 feat: set the look in a settings panel kept in the browser (#18)
+c74942eb 2026-11-05 fix(tooling): lint edits made in a git worktree of the project
+4ab54feb 2026-11-05 feat: put the Instance behind an owner login with agent tokens (#20)
+8f9a7254 2026-11-05 docs(spec): connected Reddit account first, hidden replies by permalink, on both builds
+78ff27b3 2026-11-05 refactor: clean up the slice 2 and 3 code after a /simplify pass (#22)
+fc292624 2026-11-06 build: keep the prototype's local saves out of the image build
+c2054136 2026-11-06 refactor: apply the outside review's findings outside slice 5's files (#24)
+4f94e1c5 2026-11-06 feat: ingest links through a job runner and show a paste card (#25)
+a9c8adcc 2026-11-06 refactor: apply the outside review's second half and slice 5's test gaps (#27)
+2effa494 2026-11-06 feat: read article text through Defuddle on both targets (#29)
+993635ce 2026-11-06 feat: deploy a Cloudflare copy of each pull request (#32)
+d0d2b3ab 2026-11-06 ci: shard end-to-end suites across independent runners (#35)
+ab4ed52f 2026-11-06 ci: use cached Corepack and fix the pnpm store path (#40)
+9bc69921 2026-11-06 feat: add AI settings with a sealed key and Verify (#39)
+d99cfab7 2026-11-06 feat: add the ten reading Styles (#43)
+34d472d7 2026-11-06 ci: let runtimes allocate end-to-end Instance ports (#44)
+59c14f10 2026-11-06 feat: generate a Digest for each fetched Item (#45)
+9ed1ccf0 2026-11-06 fix: isolate checkout images and preserve tooling output (#47)
+1fc979a0 2026-11-06 build: keep the vendored lint plugin out of the type check (#50)
+1de6252f 2026-11-06 fix: wait for SQLite locks in the container app and e2e helpers (#52)
+8797b4ed 2026-11-07 feat(ci): add the live copy and sweep leftover PR copies (#51)
+85517be1 2026-11-07 feat: catalog Topics and Tags and accept caller Digests (#53)
+7cd64976 2026-11-07 docs: record Impeccable's live address and how it signs in
+91b22557 2026-11-07 feat: change and recover the owner password (#61)
+0e6a2d3b 2026-11-07 feat: search and filter the library with faceted counts (#62)
+c4676af9 2026-11-07 fix: keep a token made while the token list is still loading (#63)
+b3b5adb8 2026-11-07 feat(ci): check a pull request copy on Cloudflare (#58)
+ed0271c3 2026-11-07 ci: give every deployed copy its own R2 bucket (slice 7b1c) (#71)
+06b5832d 2026-11-07 fix(ci): retry a demo call that got no answer from a fresh copy (#74)
+04829156 2026-11-07 feat: keep post text in a file store and read it back (slice 7b1) (#70)
+8114957b 2026-11-07 fix(e2e): remove the causes of four intermittent gate failures (#79)
+a34356dd 2026-11-07 feat(ci): stage an optional Workers AI binding in copies (#77)
+d3fe5caf 2026-11-07 feat(ci): check Workers AI through the binding on a pull request copy (#81)
+6621d614 2026-11-07 feat: run Workers AI through the Worker's AI binding (slice 20) (#82)
+b6a3679b 2026-11-07 feat: read an Item in the Reader in the List layout (slice 11) (#73)
+0b0cf195 2026-11-07 docs: record the OpenRouter Verify on a free model (#83)
+9bc35fc5 2026-11-07 feat: make Threadsift an installable app with a Share target (slice 18) (#84)
+924acf47 2026-11-07 feat: write long post text to the file store and clean up stray files (slice 7b2) (#85)
+01f5d252 2026-11-07 fix(ci): wait for the Queue to read back its delivery pause (#95)
+fc87ea29 2026-11-07 fix(ci): decode copy answers with check-owned schemas (#93)
+9c92efc3 2026-11-07 feat: add Anthropic, OpenAI and xAI Providers (slice 19a) (#91)
+d31e7c7d 2026-11-07 feat: add the Grid Layout and Open items as (slice 13) (#94)
+8720203c 2026-11-07 test: prove the open row's bar and decline the forced-colours side-tab finding (#103)
+29f8ca20 2026-11-07 feat: record which Item owns each AI task (slice 14a) (#100)
+f51f3c36 2026-11-07 fix(e2e): settle four flaky gate tests (#105)

@@ -1,0 +1,104 @@
+## Covered
+- P07-10 -> T01-2 (`database-and-search.md:34`, `:36-41`; `:35` and `:42` stay), T10-13 and T06-3 (the Restore stop), T01-1 (the first four statements of `0008_highlight_note.sql`). Its step agrees with theirs: convert the owner's databases first
+- P23-1 -> T06-1 (every place; the `failed`/`wrote` clause in `0002`, `0006`, `0007`, `0008` is in T06-3 and T01-1)
+- P23-2 -> T06-2. It says "step: none"; the step of T06-2 (finish or cancel every Restore before a deploy) stays right
+- P23-19 -> T10-18 (stays, naming only: the file name, `restoredVersion`, its importers and the title in `test/restore-object-recovery.test.ts:70`)
+- P24-1 -> T06-1 (every place). `web/src/settings/RestoreBlock.tsx:118` (`view.state === "failed"` in `canCancel`) stays: a Restore that the check refused can still be cancelled
+- P24-2 -> T06-2 (every place, also doc line 37)
+- Q1-10 -> T06-4 (also T04-7)
+- Q12-14 -> T06-1. It says "my choice" because an update could mix old rows into a new schema without a stop. That loss does not happen: each job attempt still compares the migration in `readManifest`, and the Restore pauses. "Delete after a step" stays right
+- Q2-3 -> T06-1 and T06-2 (every place)
+- Q5-12 -> T06-1 and T06-2. The lost comparison of the record columns without a migration is the choice of T07-1, not of this entry
+- Q8-4 -> T06-1. It says "step: none"; the step of T06-1 stays needed, because the new build cannot cancel a stored `failed` row with `wrote = 1`
+
+P23-3 and P23-14 are changes, P13-8, P23-13 and P24-9 are new entries; see below.
+
+## Changes to known entries
+### CHANGE T06-1
+- From: P23-14
+- Add places:
+  - `src/features/backup/core/restore-lifecycle.ts:82` (`KEPT_FOR_RESUME`): drop `NEWEST_RESTORE` there too. Write `` movable("resume", sql`${restoreRuns.partsReleased} = 0 and ${restoreRuns.updatedAt} >= ${SWEEP_CLAIMED_AT} - ${RESTORE_PARTS_KEEP_MS}`) ``.
+- Correct: the entry keeps `NEWEST_RESTORE` for `restore-lifecycle.ts` and names only `undoStarted` (`:186`) as a place where it has no effect. It has none in `KEPT_FOR_RESUME` either. That condition also asks for `paused`. A paused Restore is open, so the unique index `restores_one_open` (`migrations/0000_library.sql:330`) lets no newer row in. A paused Restore is therefore always the newest.
+  - After this, `unwrittenCancelled` (`:177`) is the only user of `NEWEST_RESTORE`. It stays there: a stale tab can send the id of an old `failed` Restore that a newer one follows.
+  - `isNewestRestore` in Cancel (`restore-cancel.ts:72`) and Resume (`restore-start.ts`, `resumeRefusal`) also stays. It gives an old id the answer `superseded`.
+  - Tested in a copy with the condition taken out of `:82`: type check, lint, `check:writes` and the lifecycle, upload, cancel, steps and run tests of Restore pass.
+- Verdict: unchanged. This one place needs no step.
+
+### CHANGE T06-2
+- From: P23-3
+- Add places: `src/features/backup/core/restore-check-unit.ts:62-65` (`held = opened` and the `opened.release.catch(...)` that empties `held`): delete the `.catch` as well.
+- Correct: the entry says "Keep the part that forgets a failed read, because a later try must read again". That is wrong. A later try never sees the remembered promise:
+  - The opened zip lives in one job attempt (`zip ??= openedZip(...)`, `restore-job.ts:132-137`), and the next attempt makes a new one.
+  - Each unit calls `releaseFor` once. When it fails, the error either leaves `attemptUnits` and ends the attempt, or becomes a refusal (`refusedUnit`). A refusal has no continuation, so `goesOn` (`restore-job.ts:65-72`) stops.
+  - Without the `.catch` no rejection goes unhandled, because the caller awaits the same promise.
+  - Tested in a copy without these lines: type check and lint pass, and so do `test/restore-run.test.ts`, `test/restore-steps.test.ts`, `test/restore-limits.test.ts`, `test/restore-holding.test.ts` and `test/restore-cancel.test.ts`.
+- What is left of `openedZip` is one remembered promise: `releaseFor: () => (release ??= readRelease(...))`.
+
+### CHANGE R2-T08-1
+- From: P24-9
+- Correct: the entry (`v3/T08.md`) says "The five writes themselves are needed". Four are. The fifth, `db.delete(restoreChanges)` (`restore-start-clearing.ts:22`), never finds a row; see R3-T06-1. If R3-T06-1 is done, delete the line in place of rewriting it.
+
+## New entries
+### R3-T06-1 The start of a Restore empties the list of changed rows, which is already empty
+- Verdict: delete now
+- Merged from: P24-9
+- What it is, and which older thing it serves: `restore_changes` holds, during a Restore, the rows that changed while the Export was made. Start deletes all of its rows, as if an earlier Restore could have left some. Every way a Restore ends already deletes them. It is dead code; no older build is known that left rows behind.
+- Places:
+  - `src/features/backup/core/restore-start-clearing.ts:22` (`db.delete(restoreChanges)` in `clearedAtStart`): delete
+  - `src/features/backup/core/restore-start-clearing.ts:10` (import of `restoreChanges`): delete
+  - `src/features/backup/core/restore-start-clearing.ts:1` (import of `sql`): delete, unless R2-T08-1 is done first and uses it
+  - Stay: the deletes at the end, `restore-unit.ts:114` (`endedUnit`) and `restore-cancel.ts:41` (`cancelledUnwritten`)
+- Proof:
+  - The only writer is `changeWrites` (`restore-changes.ts:112`), called only by `checkUnit` (`restore-check-unit.ts:131`). Its writes are saved only while that Restore is still `running` at the same step (`stillAt`, `restore-unit.ts`).
+  - A Restore that has started ends in one of four ways. Done, refused and undone go through `endedUnit`; a cancel before the first record goes through `cancelledUnwritten`. Both delete the rows in the same batch as the change of state.
+  - A Restore that ends while it is still uploading never wrote a row.
+  - Start needs a row in `uploading`, and `restores_one_open` allows one open Restore. So the one before it has ended.
+  - Search: `grep -rn restoreChanges src`. History: the table, the delete at the start and both deletes at the end came together in b18827cf (#1092, 2026-12-20).
+- What you tried to save it:
+  - A check step that saves late, after a cancel: its batch asks whether the Restore still runs, so nothing is written.
+  - A crash between the end and the cleanup: both are one batch, on SQLite and on D1.
+  - A paused Restore: its rows must stay for Resume, and Resume does not call `clearedAtStart`.
+  - In a copy without the line, type check, lint, `check:writes` and `check:stored-state` passed, and so did `test/restore-run.test.ts`, `test/restore-steps.test.ts`, `test/restore-changes.test.ts`, `test/restore-cancel.test.ts` and `test/restore-lifecycle.test.ts`.
+- Must keep working, and how to check it: a Restore of an Export that was made while the library changed, also after a cancelled one: `node_modules/.bin/vitest run test/restore-changes.test.ts test/restore-cancel.test.ts`.
+- Step first: none. A leftover row would make a later Restore skip that record, so run this check once together with the one of T06-1: with no Restore open, `select count(*) from restore_changes;` must give 0. The one-time conversion to the new baseline should carry no row of this table over.
+- Goes before or with: R2-T08-1 (same function)
+- Rough lines that go: 3
+
+### R3-T06-2 The mark "parts released" on a Restore that is refused at Start
+- Verdict: delete after a step
+- Merged from: P23-13
+- What it is, and which older thing it serves: when a zip lists too many entries, Start ends the upload as `failed` and also sets `parts_released = 1`, and a trigger demands that. Nothing reads the mark on a `failed` Restore. It is dead; 47cd2d3c (#1127, 2026-12-22), the release that ran two upload layouts beside each other, brought it in. The column itself stays for a paused Restore.
+- Places:
+  - `src/features/backup/core/restore-lifecycle.ts:137` (`startRefused`): `{ failure }` in place of `{ failure, partsReleased: true }`
+  - `src/features/backup/core/restore-lifecycle.ts:59` (`MoveSetting`): delete `| "partsReleased"`
+  - `migrations/0000_library.sql:1217` (trigger `restores_update_guard`, the line `OR (OLD.state = 'uploading' AND NEW.state = 'failed' AND NEW.parts_released = 0)`): leave out of the new baseline
+  - `test/restore-lifecycle.test.ts:107`: delete `partsReleased: true`
+  - `test/restore-lifecycle.test.ts:251,255`: delete `, parts_released = ?` and its value `to === "failed" ? 1 : 0`
+  - Stay: the column (`src/core/schema/restore-tables.ts:45`), `KEPT_FOR_RESUME`, `unresumablePartsReleased`, `holdingParts` (`restore-parts.ts:43`), the trigger lines `:1196`, `:1215` and `:1216`, and the tests at `:269` and `:347`
+- Proof:
+  - `grep -rnE "partsReleased|parts_released" src web bot tools` finds three readers: `KEPT_FOR_RESUME` (`restore-lifecycle.ts:82`), `unresumablePartsReleased` (`:163`) and `holdingParts` (`restore-parts.ts:43`). Each also asks for the state `paused`.
+  - A `failed` Restore never becomes `paused` (`MOVES`, `restore-lifecycle.ts:18-31`).
+  - The other way to `failed`, a refusal by the check, leaves the mark at 0, and its parts are removed in the same way.
+- What you tried to save it:
+  - The parts of the refused upload are not deleted because the file store fails at that moment: the sweep removes them. `holdingParts` keeps only parts of `uploading`, `running` and unreleased `paused` Restores, whatever the mark of a `failed` one is.
+  - A stale tab that presses Resume on it: `restoreResumed` asks for `paused`.
+  - In a copy without the mark and the trigger line, type check and lint passed, and so did the lifecycle, upload, limits and run tests of Restore.
+- Must keep working, and how to check it: a zip with too many entries ends as `failed` with `too-many-entries`, and its parts are gone: `node_modules/.bin/vitest run test/restore-lifecycle.test.ts test/restore-upload.test.ts test/restore-limits.test.ts`.
+- Step first: the database must have the new trigger before the new code runs. With today's trigger the changed code could not refuse such a zip: the update would be aborted and Start would answer with a server error. So ship it with the new single baseline and convert the owner's databases to it (T01-1). Read-only check: `select sql from sqlite_master where name = 'restores_update_guard';` must no longer hold `NEW.parts_released = 0)`. No stored row has to change; an old `failed` row may keep its 1.
+- Goes before or with: T01-1, and the other changes to the same trigger in T06-1 and T06-4
+- Rough lines that go: 2, and three short pieces
+
+### R3-T06-3 The step of a Restore that finds the place of each Highlight again
+- Verdict: stays
+- Merged from: P13-8
+- What it is, and which older thing it serves: the phase `highlights` looks up every Highlight in the restored text and stores its place and status. The finder asked whether only an Export of another build needs it.
+- Places, all unchanged: `src/features/backup/core/restore-highlights.ts`, `src/features/item/core/highlight-restored.ts`, `src/features/backup/core/restore-phase.ts:45-46`, the phase name in `src/core/contract/restore-contract.ts`, in the trigger (`migrations/0000_library.sql:1212`) and in `src/features/backup/http/restore-route-text.ts:13`, and the tests `test/restore-highlights.test.ts`, `test/x-posts.test.ts:251`, `test/item-reads-neighbour.test.ts:155-212`
+- Proof: today's Restore accepts a zip that lacks a post text file, for example a damaged or edited one. It empties the Item's text (`namedFilesMissing`, `src/features/item/core/item-rows.ts:30`), reports one missing file and ends `done` (`test/restore-altered-zip.test.ts:204`). I ran that case with a Highlight in the lost text, on today's build:
+  - with the phase, the Highlight comes back as `unattached`, which is right, because the Item has no text;
+  - with the phase skipped, it comes back as `attached` at position 1,004,076 of a text that does not exist.
+  The check does not compare a stored place with the text either (`HIGHLIGHT_RULE`, `restore-rules.ts:63` only asks that a place is there when the status says so). So a zip with wrong places is also repaired only here.
+- What you tried to save it: not needed. For a complete Export of the same build the phase changed nothing in my run: the same place came back with and without it. The phase came with the first Restore in 66095817 (#459, 2026-11-16), not as a conversion.
+- Must keep working, and how to check it: `node_modules/.bin/vitest run test/restore-highlights.test.ts test/restore-altered-zip.test.ts`. No test covers a Highlight in a lost text file.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

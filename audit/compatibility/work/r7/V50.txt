@@ -1,0 +1,118 @@
+### V50-1 Damaged cursor sent to the bot alias
+- Kind: removal
+- Use `v1/items` for the Items case. Keep both 400 assertions and the unversioned Highlights path.
+- Places: `test/request-rights.test.ts:58-70` paths and interpolated GET.
+- Proof: `src/http/app.ts:15-22` rewrites the generated /api/items for the installed bot (fc8e5564). `src/features/item/http/item-routes.ts:26-28` registers /api/v1/items and `src/http/route-input.ts:35-49,73` rejects the damaged cursor there. `src/features/item/http/highlights-page-route.ts:19` is already current.
+- Needs a step first: none for the test. Update the installed bot before dropping the server aliases.
+
+### V50-2 Restore refused after writing under another release
+- Kind: removal
+- The whole test stages a failed Restore with other-release and wrote=true to keep Paste and a second upload out until Cancel. Drop the constant false holdsLibrary expectation in the upload test if the corresponding failed-state field goes.
+- Places: `test/restore-holding.test.ts:10-45`, particularly the forced state at line 22, and `test/restore-upload.test.ts:126`.
+- Proof: Commit 5de583c0 identifies the mid-run migration. Initial mismatches fail before tables (`src/features/backup/core/restore-check.ts:52-55`, `src/features/backup/core/restore-check-unit.ts:128-153`). The selected parts can change only during upload (`src/features/backup/core/restore-lifecycle.ts:113-119`). With unchanged zip and migration the later comparison at `src/features/backup/core/restore-check-unit.ts:106-119` cannot newly find another release. `test/restore-steps.test.ts:101-106` inserts a newer migration to cause it. Keep initial incompatible-zip refusal, ordinary holds and cancellation of partial writes.
+- Needs a step first: Finish or cancel every open Restore including paused and held failures, wait for undo to finish, then stop processing before migration. Otherwise a newer build could let a Paste into a partial library and a later Cancel could delete it.
+
+### V50-3 Shelf query fixtures
+- Kind: removal
+- Drop both reading and without from SEEDED.
+- Places: `test/served-reads.ts:38-39,94,104-110`.
+- Proof: 0bc2eac0 removed both parameters with GET /api/shelf. Neither occurs in today's GET path placeholders or query schemas (`src/http/route-input.ts:52-87`, `src/features/catalog/http/topic-list-route.ts:13`).
+- Needs a step first: none
+
+### V50-4 HEAD exception for the OpenRouter callback
+- Kind: removal
+- Remove RefusesOtherMethods and the filter on documented 405 responses. Iterate over all reads.
+- Places: `test/served-routes.test.ts:22,154-158`.
+- Proof: 0c2a2740 made HEAD on that callback answer 405. 6a584e54 removed its declaration with OpenRouter. No GET declares 405 in the route definitions used at `src/http/served-document.ts:84-89`. The runtime 405 at `src/http/refusals.ts:36` still handles wrong methods.
+- Needs a step first: none
+
+### V50-5 AI task exception in library replacement test
+- Kind: removal
+- Drop ANSWERED_BY_THE_BOT and the first disjunct that excludes it.
+- Places: `test/served-routes.test.ts:26,226-228`.
+- Proof: d912940c removed AI tasks from Export. The remaining membership check already excludes ai-tasks because ai_tasks is absent from `src/features/backup/core/backup-tables.ts:27-171`. Task callbacks still need their own authentication tests.
+- Needs a step first: none
+
+### V50-6 Boolean request sample for the removed Read mark
+- Kind: removal
+- Drop the boolean branch of sampleOf.
+- Places: `test/served-routes.test.ts:72-73,225-237`.
+- Proof: 0bc2eac0 removed the required boolean read with /api/items/{id}/read. Its replacement has no body (`src/features/item/http/open-item-route.ts:23-26`). The remaining selected bodies take text, numbers and nested objects or literal targets (`src/core/contract/pasted-text-contract.ts:22-32`, `src/core/contract/note-contract.ts:23`, `src/core/contract/highlight-contract.ts:13-16,37-48,69`, `src/core/contract/guarded-delete-contract.ts:15-24`). No boolean reaches this generator.
+- Needs a step first: none
+
+### V50-7 Unused generated GET argument defaults
+- Kind: removal
+- Remove the integer and arbitrary string guesses in valuesOf, the schema type read solely for them, and the unknown path parameter default. Fail clearly if a new parameter needs a fixture.
+- Places: `test/served-reads.ts:16,86-94,104-110`.
+- Proof: After cursor exclusion, q gets the supplied word, source/view/sort have enums, and topic/tag/url have seeds (`src/http/route-input.ts:52-87`, `src/features/catalog/http/topic-list-route.ts:13`). GET placeholders are id and name, both seeded at lines 33-36, including files, imports, AI tasks and Export downloads (`src/features/item/http/file-routes.ts:21`, `src/features/paste/http/import-route.ts:17`, `src/core/contract/grok-bot-contract.ts:18`, `src/core/contract/export-contract.ts:12`).
+- Needs a step first: none
+
+### V50-8 Restore preparation without a callback
+- Kind: removal
+- Make preparation required in both test helpers and call it directly. Drop the claim in the suite title that it checks Highlight anchoring.
+- Places: `test/restore-rows.test.ts:20,45-54,78,110-112`.
+- Proof: 28bc8046 removed the calls without preparation, including the Highlight status case. The remaining callers pass saveProvider or install a repair watcher (`test/missing-text-fixtures.ts:98`). Actual Restore anchoring remains at `src/features/backup/core/restore-highlights.ts:75-94`.
+- Needs a step first: none
+
+### V50-9 Impossible global flag result
+- Kind: removal
+- Drop only the “sets flags” arm. Keep compilation and the check for literal flag suffixes.
+- Places: `test/served-routes.test.ts:113-120` faultOf.
+- Proof: The constructor always receives the explicit flags string u. No pattern text can set the resulting expression's global property. Invalid syntax still goes to catch.
+- Needs a step first: none
+
+### V50-10 Empty first-save sequence
+- Kind: removal
+- Remove the synthetic Item id zero fallback.
+- Places: `test/save-again.test.ts:103-134,298-304`.
+- Proof: All five cases supply at least one first request. Each successful request appends an actual id, and a failure throws before lookup (lines 182-192). Require a nonempty sequence or assert the last id exists.
+- Needs a step first: none
+
+### V50-11 Missing first cookie segment
+- Kind: removal
+- Drop the empty-string fallback after splitting the session cookie.
+- Places: `test/session-revocation.test.ts:18-23` signedInCookie.
+- Proof: The preceding assertion requires a cookie. Splitting any string on a nonempty literal semicolon without a limit always gives a first string, even for an empty input. Keep the cookie checks.
+- Needs a step first: none
+
+### V50-12 Missing countdown components in the short-link test
+- Kind: removal
+- Remove the two destructuring defaults in the stepped clock mock.
+- Places: `test/short-links-together.test.ts:92-105`.
+- Proof: Split always supplies its first component. Every initial short URL has a hyphen and count, and every recursive redirect at line 99 supplies both again. Final targets exit before splitting. Zero remains the real end of the chain.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/restore-upload.test.ts:66-77,147-176` checks part size and retry after interruption. The current browser slices both new and resumed uploads by partBytes (`web/src/settings/restore-upload.ts:42-58,79-85,111-113`).
+- `test/restore-run.test.ts:139-157` and `test/served-routes.test.ts:211-255` protect a current tab against ids reused by Restore.
+- `test/served-reads.test.ts:105-146` tests suppression of inconsistent restored data, including an altered Digest generation. A damaged zip remains possible.
+- `test/restoring.test.ts:12-45` protects the preceding Import cursor on a refused batch in the same build.
+- `test/served-routes.test.ts:87-114` rejects invalid OpenAPI 3.1 output, including 3.0 keywords.
+- `test/short-link-fixtures.ts:18-51` covers real redirects and both keep and refresh (`test/short-link-alias.test.ts:45-51,71-86`).
+- `test/restore-altered-zip.test.ts:181-228` covers file store refusal and missing files in a damaged current archive.
+
+## Files
+- read `~/.cache/threadsift-compat/src/test/paged-reads.test.ts`
+- read `~/.cache/threadsift-compat/src/test/passkeys.test.ts`
+- read `~/.cache/threadsift-compat/src/test/post-text-file.test.ts`
+- read `~/.cache/threadsift-compat/src/test/reader-thread-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/reddit-link.test.ts`
+- read `~/.cache/threadsift-compat/src/test/redirect-private-host.test.ts`
+- read `~/.cache/threadsift-compat/src/test/related-items.test.ts`
+- read `~/.cache/threadsift-compat/src/test/request-limits.test.ts`
+- read `~/.cache/threadsift-compat/src/test/request-rights.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-altered-zip.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-cancel-traces.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-holding.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-rows.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-run.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-upload.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restoring.test.ts`
+- read `~/.cache/threadsift-compat/src/test/route-auth.test.ts`
+- read `~/.cache/threadsift-compat/src/test/save-again.test.ts`
+- read `~/.cache/threadsift-compat/src/test/served-reads.test.ts`
+- read `~/.cache/threadsift-compat/src/test/served-reads.ts`
+- read `~/.cache/threadsift-compat/src/test/served-routes.test.ts`
+- read `~/.cache/threadsift-compat/src/test/session-revocation.test.ts`
+- read `~/.cache/threadsift-compat/src/test/short-link-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/short-links-together.test.ts`

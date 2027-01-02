@@ -1,0 +1,37 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading the code and the history. Nothing was run for this file.
+
+## Covered
+- H01-2 -> T19-10 with its change in v2 (reading a code instead of the sentence swaps one check for another and removes nothing)
+- H04-8 -> T19-3 (the raw "unsure" is settled there: the skill asks for a lost address before the next link)
+- H06-1 -> T19-13
+- H06-18 -> T19-10 with its change in v2 (`test/token-scopes.test.ts:210` checks today's answer and stays)
+- Q11-7 -> T19-5 (the clause about older wording: T19-6)
+- Q11-9 -> T19-9 (stays unsure; its test lines are in the entry)
+- U5-29 -> T30-12 with its change in v5
+- Y02-20 -> T19-7 (the entry tried a tag without the manifest: `refresh`, `check` and `published` still fail)
+- Y03-8 -> T14-1 with its change in v2 (`test/bot-script-links.test.ts:49`, can switch now). The other lines run the script and name no address, so they need no edit
+- Y09-7 -> T29-11 (`test/agent-token.ts:16` and `test/token-scopes.test.ts:217` are in the entry)
+- Y13-3 -> R1-T14-1 (`bot/scripts/threadsift.sh:509,515`, together with the field itself)
+- Y45-18 -> R6-T19-3 (stays: the library's type allows a single construct)
+
+Y26-4 is a new entry.
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T19-1 The task folder as an allowed place for answer files, in a test title
+- Class: A (the answer file that could lie in the task's own folder, before 8994525d)
+- Verdict: delete now (small, text only)
+- Merged from: Y26-4
+- What it is, and which older thing it serves: the title of a test says that file arguments may come from "the task folder and ~/threadsift/tmp". The first script allowed both for `task-answer`. Today only `tmp` is allowed.
+- Places:
+  - `test/bot-script-events.test.ts:192` (test title): "outside the task folder and ~/threadsift/tmp" becomes "outside ~/threadsift/tmp". The test body stays.
+- Proof: every file argument goes through `take` (`bot/scripts/threadsift.sh:128-131`), which accepts only `$HERE/tmp`. Its callers are `:326`, `:469-472` and `:486`. In f2fc4bc3 (#342, 2026-11-13) line 184 of the script read `inside "$second" "$folder" "$HERE/tmp"` with the reason "in the task folder or in ~/threadsift/tmp". 8994525d (#345, 2026-11-13) replaced it with `take` and left the title. A search for "task folder" over the repository without the changelogs finds one other place, `bot/skills/threadsift/SKILL.md:46`. It tells where `errors.txt` is, which is right today.
+- What you tried to save it: a current command that reads an argument from `tasks/<id>`. There is none. The script reads `token`, `task.json` and `done` there by itself.
+- Must keep working, and how to check it: the three `bad-input` cases at `:199-201`. Run `test/bot-script-events.test.ts`.
+- Step first: none
+- Goes before or with: independent, no bot release. R6-T19-7 edits another title in the same file.
+- Rough lines that go: part of 1

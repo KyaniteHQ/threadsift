@@ -1,0 +1,24 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- U1-11 -> T22-6 (all three places are listed there. The open question, whether the parse is wanted as a check, is settled there: the answer becomes a 204 without a body.)
+- Y05-1 -> T22-2 (its import at `web/src/store/library-deletions.ts:5` is in T22-1, which goes in the same change)
+- Y08-7 -> T22-7 (stays; its two test rows for the old Topics page are in T22-4. Checked again, because the find contradicts the verdict: see below.)
+- Y09-1 -> T22-1 and T22-2
+- Y17-2 -> T22-2 and T22-1
+- Y30-2 -> T22-2. It proposes that the null check in `press` reports `refused`; T22-2 returns false without a message. Both remove the same thing, so this is no correction.
+- Y41-2 -> T22-2 and T22-1
+- Y41-9 -> T22-4 (`test/address.test.ts:43-44`)
+
+### Why T22-7 still stays against Y08-7
+- The one place outside the known entries, `web/src/base/route-state.ts:1`, is only the import of `returnAddress`. It stays with the function.
+- The find is right that only this origin writes `history.state` and that today's writer never produces a refused value. T22-7 already says so.
+- Its new argument is that a wrong `back` does little, because `leave` passes it through `opened`. That does not cover every reader. `gone` (`web/src/base/route-state.ts:215-217`) hands `now.back` to `replaced`, which writes it unchanged as the address (`:114-118`). With `//evil.example`, `history.replaceState` would get an address of another origin, which the browser refuses with an error. This is from reading the code, not from a browser run.
+- So it is a refusal of damaged input that knows no old form, and the brief keeps such a refusal.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

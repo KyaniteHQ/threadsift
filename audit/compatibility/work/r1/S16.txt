@@ -1,0 +1,216 @@
+# S16: src/features/ai/core and ai-routes.ts
+
+Paths are relative to `/home/user/ts-src`. "Today's build" is d87f10a4 with bot-v24.
+
+### S16-1 `AiSettingsView.revision` in the answer of the AI settings
+- Kind: removal
+- What / which older thing it serves: a field of every `GET` and `PUT /api/settings/ai` answer. It was read by the web app of the time before 2026-12-30, for the model list of the API-key Providers and for the OpenRouter **Connect**. Both are gone.
+- Places: `src/core/contract/ai-settings-contract.ts:111` (`revision: z.number().int().min(0)` in `AiSettingsViewSchema`); `src/features/ai/core/ai-settings.ts:39` (`revision: loaded.revision` in `aiView`). Keep `LoadedAi.revision` (`ai-load.ts:16`), `ai-settings-revision.ts` and the column `ai_settings_revision.revision`.
+- Proof: `git grep revision -- web/src/settings web/src/data` finds no reader of the view's field (only Note and Item revisions). `web/src/data/ai-api.ts` and `use-ai-fields.ts:102` take `settings, providers, recommendations, models, unavailable`. The Extension and the bot never call this owner route. `git grep revision -- smoke` finds none for it; the tests read the revision from the database (`test/grok-bot-provider-fixtures.ts:33-40`), not from the answer. Brought in by cdca9772 (2026-11-08, #146, OpenRouter Connect). Its last readers were `use-connect.ts` and `use-model-list.ts`, deleted by 6a584e54 (2026-12-30, #1439).
+- Must keep working: the save guard `settingsAsLoaded(loaded.revision)`, which reads the database and not the answer.
+- Needs a step first: none (reload open tabs: an older tab's schema demands the field)
+- Confidence: high
+
+### S16-2 `kindForBot`: a Tidying is sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed skill of bot-v24, which knows the kind of the removed weekly Proposals and not `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`); its uses `src/features/ai/core/ai-task-read.ts:7,38` and `src/features/ai/core/bot-task-send.ts:10,62`; test `test/bot-kinds-apply.test.ts:27` (title "under the name its installed skill knows") and `:38`; doc `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`. Same chain in the bot: `bot/skills/threadsift/SKILL.md:61` lists `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`; the server creates none of these kinds (`src/core/compose/bot-kinds.ts:9-17` has `digest`, `related_pick`, `tidy` and the X intake).
+- Proof: added by d33f7b97 (2026-12-30, #1448). The doc gives the installed skill as the only reason. The script itself accepts any kind that matches `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh`, `task-open`), so only the skill text needs the new name.
+- Must keep working: the bot follows `instructions` for a Tidying.
+- Needs a step first: yes. bot-v24 answers `task-error unsupported-kind` for `tidy`, so the job fails. Release a bot whose SKILL.md lists `digest`, `related_pick` and `tidy`, move `EXPECTED_BOT_RELEASE` with it, and let the owner's bot install it and save the skill. Read-only check: Settings, Bot updates shows the state `current` (not `skill-waits`), or `select version, skill_version from threadsift_bot`.
+- Confidence: high
+
+### S16-3 The sample Digest that wakes an older bot after an Instance update (`release-wake`)
+- Kind: removal, my choice
+- What / which older thing it serves: a bot that reports a release older than the one this Instance expects. Every tick checks for it, and one whole Digest of a sample text is made and thrown away, only so that the bot's script runs `update auto` afterwards.
+- Places:
+  - `src/features/ai/core/bot-release-wake.ts` (whole file) and `src/features/ai/core/bot-release-ready.ts` (whole file, only caller is the former)
+  - `src/core/compose/tick.ts:3,43-47` (`wakeBotForRelease`; without it `tick` is `sweepWhenDue`)
+  - `src/features/ai/core/bot-task-start.ts:44-47` (`wakeOwner`), `src/features/ai/core/ai-task-writes.ts:12-18` (the `release-wake` branch of `TaskPurpose`, and `release: null` in `WORK` and `VERIFICATION`)
+  - `src/core/schema/ai-task-tables.ts:7,29-30,36-39` (purpose value `release-wake`, column `release`, second half of `ai_tasks_purpose_check`), `migrations/0000_library.sql:92`, `migrations/meta/0008_snapshot.json`
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:148` (`ne(purpose, 'release-wake')` in `abandonedBotTasks`)
+  - the setting that only this check reads: `src/core/contract/instance-config.ts:15`, `src/targets/shared/settings.ts:14,32,54`, `src/targets/shared/public-origin.ts:6,39-48` (`botReleaseOriginOf`), `src/targets/shared/ports.ts:5,16,28`, `src/core/contract/bot-install-contract.ts:8,10` (`BOT_RELEASE_ORIGIN`, `BOT_RELEASE_REPOSITORY`), `test/instance.ts:49,153`
+  - `limits.deadlineMs` stays for Verify; `signal: null` of `sendVerificationDigest` goes
+  - tests `test/bot-release-wake.test.ts`, `test/ai-task-lifecycle.test.ts:59,287`
+- Proof: `releaseDispatch` runs only when `REPORTED_RELEASE < RELEASE` (`bot-release-wake.ts:59`), so with today's bot it does nothing. Added by 33db13e8 (2026-12-05, #949; bot-v17 changelog). `git grep botReleaseOrigin` has one reader, `bot-release-ready.ts:13`.
+- Must keep working: the normal bot update. The script itself runs `update auto` after each answered task and after `bookmarks-cursor` (last lines of `bot/scripts/threadsift.sh`), and "update threadsift" in the chat works. Verify and the task test use `sendVerificationDigest` too.
+- What he loses: a bot that gets no task and syncs no bookmarks stays on its release until the next task or his request. `roadmap.md:26` plans the cheaper form: the script looks for an update when it gets a ping. That form keeps the check and drops only the sample Digest, the purpose and the column.
+- Needs a step first: dropping the column belongs in the one baseline. Check that no such task is open: `select count(*) from ai_tasks where purpose = 'release-wake' and state = 'running'`.
+- Confidence: high on what it does; whether to keep a wake is his choice
+
+### S16-4 The state `ahead`: a bot newer than its Instance
+- Kind: removal, my choice
+- What / which older thing it serves: an Instance that was rolled back, or not yet updated, beside a newer bot. The bot learns its release only from the Instance (`update` installs `expected`) or from the bootstrap line, and moves only forward, so one line of builds never gives this state.
+- Places: `src/features/ai/core/bot-install.ts:40-42`; `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/http/bot-install-routes.ts:36` (the words on `ahead`); `web/src/settings/bot-update-text.ts:19-20,44-45` (`stateAhead`); `test/bot-install.test.ts:57`. The bot's side of the same case: `settled` return 7, the word `older`, `notice-older` and `told-older-*` in `bot/scripts/threadsift.sh`; `bot/skills/threadsift/SKILL.md:43` and its update section; `bot/skills/threadsift-setup/SKILL.md:23`; `bot/update.md:6`; `test/bot-script-events.test.ts:143`; `docs/architecture/extension-and-threadsift-bot.md:36`; `bot/README.md:19`.
+- Proof: `stateOf` compares the reported number with the constant `EXPECTED_BOT_RELEASE`. Added by d64a5542 (2026-11-29, #847).
+- Must keep working: `current`, `waits`, `skill-waits`, `refused`, `unreported`. The numeric refusal in the script (`tag < now`) is a refusal and can stay as a plain failure word; only its own word, notice and texts serve the skew.
+- What he loses: a new bot added from a fresh template to an Instance that he has not updated would show as `waits`, and the text would say that the bot is on an older release.
+- Needs a step first: none on the server. The bot's side needs a bot release.
+- Confidence: medium. The template case is reachable when he publishes a template before he updates the Instance.
+
+### S16-5 A stored Grok Bot answer that "no longer fits its task"
+- Kind: removal
+- What / which older thing it serves: an answer that an earlier build accepted and stored and that today's schema or context refuses, so an update between answer and apply.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23` (the branch `answer.kind === "invalid"`, its `failedAiTask(..., "no-json")` and the error; imports `failedAiTask` and `holding`); `src/core/ai-tasks/ai-task-lifecycle.ts:63` (`"no-json"` in `ENDS_AN_ANSWERED_TASK`, which exists only for this call); `test/ai-task-lifecycle.test.ts:168-172` (event "an unreadable answer").
+- Proof:
+  - The result is stored only by `answeredWrites` from `intakeOf` (`bot-answer.ts:54-61`), after `kind.parse(task.context, body)` accepted it, and it stores `JSON.stringify(parsed.data)`. `appliedFor` parses that text with the same `answerOf(declaration, context, …)`.
+  - `task(context)` is a pure function of the context for all three kinds (`digest-kind.ts:32`, `related-kind.ts:24-28`, `tidy-kind.ts:178`), and `ai_tasks.context` does not change while the task runs (`moved` empties it only for `done` and `failed`). The schemas only trim, drop ignorable characters and check, so a second parse of their output succeeds.
+  - `no-json` from a CLI goes through the same function while the task is unanswered, where `refuse` (from UNANSWERED) does the same as `discard`.
+  - No test reaches the branch: `git grep "no longer fits"` finds the source only. Brought in by 5cc6509f (2026-11-13, #336), kept by df303f8c (#621).
+- Must keep working: `apply` still parses the stored text to get the typed result; a failure can throw, and the job then ends its task as `stale` when it gives up (`givenUpTasks`). `"stale"` stays in the set. `"no-json"` stays in `AiRefusal` for the CLI Providers.
+- Needs a step first: none, or stop the Instance when no answered task waits: `select count(*) from ai_tasks where state = 'running' and answered_at is not null`
+- Confidence: high that today's build cannot reach it; medium that he wants no net for a damaged row
+
+### S16-6 Task contexts that do not parse, and the reading `unsupported`
+- Kind: removal
+- What / which older thing it serves: an open bot task whose `context` or `kind` an earlier build wrote (another shape, or a kind that is gone).
+- Places:
+  - `src/features/ai/core/bot-task-kind.ts:23-28` (a null parse answers the SQL `0`) and `:89-93` (`describe` answers null)
+  - `src/features/ai/core/bot-task-answering.ts:25` (`| null`), `:59` (`context: unreadable`), `:83-87`
+  - `src/features/ai/core/ai-task-read.ts:22,32-34` (`unsupported`; `?? null`), `src/features/ai/http/ai-task-routes.ts:26-29,70-71` (the 400 of the read route)
+  - `src/features/ai/core/bot-task-send.ts:54-58,88` (`webhookBodyOf` answers null, the send fails as `refused`). With it go the parameter `kind` of `sendBotTask` (`:72,78`), its arguments in `bot-step.ts:42`, `bot-verify-task.ts:26` and `test/x-intake-fixtures.ts:65`, and `context` of `SentTask` (`ai-kind-types.ts:74`)
+  - `test/bot-task-route.test.ts:128-140` ("a closed task of a kind that is gone, so the bot cleans up", with the kind `topic_proposals`), last changed by f83b25e0 (2026-12-30, #1435)
+- Proof: the context has one writer, `JSON.stringify(context)` in `startOf` (`bot-task-kind.ts:34`), typed by the schema that reads it back. An open task keeps it, and every caller asks only about an open task: `readableTask` checks `acceptsAnswer` first, `botStep` calls `current` only for `resend`, `wait` and `expire`. The kinds written are `digest`, `related_pick`, `tidy` and `x_intake`, and `describerOf` knows all four. A task with purpose `verify` or `release-wake` takes the sample's `describe`, which never answers null. `ai_tasks` is in no Export (d912940c, #1400: "an Export no longer carries AI tasks"), so Restore brings none.
+- Must keep working: `unsupported` of the answer route stays (`bot-answer.ts:25,46`): the bot can post an X link task to `/result`, and `botKindOf` then answers null. The intake route's `unsupported` stays too. `closed` before `describe` stays. After the removal, a context that cannot be read throws and gives a 500 or a failed job attempt.
+- Needs a step first: end the open bot tasks of an earlier build. Check: `select id, kind, context from ai_tasks where state in ('running','reported') and executor = 'grok-bot'` is empty. A task closes by itself one hour after it was sent, at the latest a day later.
+- Confidence: medium. The branches are unreachable from empty storage; he may see the SQL `0` as a check against a damaged row.
+
+### S16-7 `isNotNull(callbackHash)` when Verify reads its own task
+- Kind: removal
+- What / which older thing it serves: a Restore that put a row of the zip under the id of the running Verify task, at the time when an Export carried `ai_tasks`.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` (`isNotNull(aiTasks.callbackHash)`, and the imports `and`, `isNotNull` on line 1).
+- Proof: added by a9a050a2 (2026-11-28, #863, "delete the AI tasks no Digest names when a Restore starts"), whose other half (`deletedUndigestedTasks`) is gone. d912940c (2026-12-28, #1400) took AI tasks out of the Export; `git grep "aiTasks\|ai_tasks" -- src/features/backup src/core/library-hold` finds nothing. `taskId` comes from `sendVerificationDigest`, whose insert always sets `callbackHash` (`bot-task-start.ts:88`), nothing sets it to null, and the id is AUTOINCREMENT.
+- Must keep working: a deleted task still gives `unreachable` (`task === null`).
+- Needs a step first: none
+- Confidence: high
+
+### S16-8 The executor check on a bot answer
+- Kind: removal
+- What / which older thing it serves: nothing that exists; a dead second check.
+- Places: `src/features/ai/core/bot-answer.ts:46` (`task.executor !== GROK_BOT_EXECUTOR ||`) and the import on line 4. The parameter `executor` of `insertedTask` in `test/bot-task-rows.ts:42-50` always gets `grok-bot` (one caller, `test/x-intake-answer.test.ts:130`).
+- Proof: a task arrives only through `callbackTaskOf` (`callback-credential.ts:45-50`), which matches `callback_hash`. The only insert with another executor, `startTask` in `ai-tasks.ts:58-61`, writes `callbackHash: null`. In place since 5cc6509f (#336).
+- Must keep working: `kind === null` on the same line (an X link task posted to `/result`).
+- Needs a step first: none
+- Confidence: high
+
+### S16-9 The saved Grok Bot address that "fails the address rule" (`refused` as an unready reason)
+- Kind: removal
+- What / which older thing it serves: a `webhook_url` that was saved under another address rule than today's. Every save checks the same rule.
+- Places:
+  - `src/features/ai/core/grok-bot-ready.ts:26`, `:35-41` (its case in `unreadyAsProvider`), `:43-47` (`unreadyAsSave`, which then only returns its argument; also `bot-provider.ts:15,20,39`)
+  - `src/core/contract/grok-bot-contract.ts:158` (`"refused"` in `GROK_BOT_UNREADY`)
+  - the X reader's use: `src/core/contract/x-settings-contract.ts:12`, `src/features/x/core/x-reader.ts:43`, `src/core/contract/x-read-note.ts:19,52` (`bot-address-refused`), `web/src/base/x-text.ts:53`; the state list in the OpenAPI text of `src/features/x/http/x-routes.ts:26` follows
+  - "the saved address fails the address rule" in `src/features/ai/http/grok-bot-routes.ts:101` and `:114`
+- Proof: `GrokBotInputSchema` refuses such an address (`grok-bot-contract.ts:42-48`), and `saveGrokBot` is the only writer of `grok_bot_settings` (`tools/checks/table-owners.json:14`; `git grep grokBotSettings`). It stores `grokBotAddressOf(input)`. I ran 66,462 random accepted addresses through `grokBotAddressOf`: every stored form passes `allowedGrokBotUrl` again and is stable. The table is in no Export. Both the rule and this check came with 11fba7c4 (2026-11-12, #304).
+- Must keep working: `refused` stays in `GROK_BOT_RESULTS`, `AiRefusal` and the task test, because on the container the network layer refuses a public name that resolves to private addresses (`src/targets/node/network.ts:97`, `lookup: globalAddressesOnly`). `assertPublicHost` still guards every POST.
+- Needs a step first: none. Check: `select webhook_url from grok_bot_settings` is a public `https` address without `?`, `#` or credentials.
+- Confidence: medium. It is dead for every value today's build writes, but it can be read as a second lock on where the key is sent (only `https`, no credentials), which the network layer does not check.
+
+### S16-10 `no-json` as the verdict of a Grok Bot verification
+- Kind: removal
+- What / which older thing it serves: a stored answer of a verification task that is not a Digest. The result route refuses such an answer before it stores it.
+- Places: `src/features/ai/core/bot-verify-wait.ts:29` (`"no-json"` in `BotRefusalSchema`), `:102` (`digest === null ? refusedAi("no-json")`); `src/features/ai/core/grok-bot-task-test.ts:20` (`"no-json": "bad-answer"`).
+- Proof: a verification task has no job, so an accepted answer goes to `done` with `result` = the output of `ModelDigestSchema` (`answerWithoutJob`). `VerifiedDigestSchema` is `z.object(READABLE_TEXT)`, the same three fields (`ai-settings-contract.ts:120`, `digest-schema.ts:35-40`). `no-json` is written to a bot task only by `bot-task-apply.ts:20`, which runs for tasks with a job. A wrong shape gets 400 and shows as `rejected-answer` (`test/grok-bot-provider-verify.test.ts:63-70`).
+- Must keep working: `bad-answer` for `rejected-answer`; the parse, which can throw instead; the fallback `unreachable` for a stored refusal outside the list, because `abandoned` is reachable: the owner replaces the bot's key while Verify waits (`replacedBotWrites`).
+- Needs a step first: none
+- Confidence: high on reachability; it is a dead fallback, with no older version that I could prove
+
+### S16-11 The text of a reported bot error inside the server
+- Kind: removal
+- What / which older thing it serves: a log line that is gone. The text the bot sends in `error` is carried on and never read.
+- Places: `src/features/ai/core/bot-answer.ts:31` (`readonly text: string` of `StoredAnswer`); `src/features/ai/http/ai-task-routes.ts:87` (`text: body.error`).
+- Proof: `intakeOf` tests `answer.kind === "error"` and reads no `text`; `git grep "answer\.text" -- src/features/ai` finds nothing. 5cc6509f (2026-11-13, #336) logged it (`report("grok-bot-error", { …, text: answer.text })`); e06d162f (2026-11-18, #560) removed that.
+- Must keep working: the field `error` of the route and its limit `ERROR_TEXT_MAX`, because bot-v24 sends it and it tells an error from a result. As a follow-up in a bot release, the three sentences of `reason_of` in `bot/scripts/threadsift.sh` reach nobody either.
+- Needs a step first: none
+- Confidence: high
+
+### S16-12 Test rows with executors of removed code
+- Kind: removal
+- What / which older thing it serves: fixtures that insert finished tasks of the executors `http` (API-key Providers) and `caller` (a supplied Digest).
+- Places: `test/write-order.test.ts:31` (`'http'`, with an `inputs` text and a `result` that a finished task no longer keeps); `test/x-withdraw-order.test.ts:54` (`'caller'`, also with a kept `result`).
+- Proof: the build writes only `cli` and `grok-bot` (`ai-task-writes.ts:20-22`). `http` ended with 6a584e54 (2026-12-30, #1439), and `caller` is not in `src` any more (`git grep '"caller"' -- src/features/digest src/core/ai-tasks`). A task that ends keeps neither text nor answer (`moved`, `failed`, `completedAiTask`). The one exception is a finished verification, which has no Item.
+- Must keep working: what both tests prove, that a withdrawal deletes the Item's task rows. Write the rows as `cli` with `inputs` empty and `result` null.
+- Needs a step first: none
+- Confidence: high
+
+### S16-13 The second key header `x-automation-key`
+- Kind: unsure
+- What / which older thing it serves: the POST to the bot's webhook sends the key twice, as `Authorization: Bearer` and as `X-Automation-Key`.
+- Places: `src/features/ai/core/grok-bot-post.ts:66`; `test/bot-task-credential.test.ts:61`.
+- Proof: added with the first ping by 11fba7c4 (2026-11-12, #304), which gives no source for it. The public page on webhook triggers of automations (https://cursor.com/docs/cloud-agent/automations.md, read 2026-12-31; the same host `api2.cursor.sh` as in `test/grok-bot-fixtures.ts:6`) names only `Authorization: Bearer`. No doc in this repository names the second header.
+- Must keep working: the ping and every task send.
+- Needs a step first: send one ping with the Bearer header only, from a build without the line, to the owner's bot. It has to answer `ok`.
+- Confidence: low. Only that live call settles it. I was not allowed to make it.
+
+## Looked old but stays
+- `ai-settings.ts:54-60`, a save of `recommended` without a recommendation when it is already saved: Claude Code's version cannot be read at a start, or the CLI in the container changed (`claude-code.ts:226`, `codex-cli.ts:74`), so a saved choice loses its recommendation today.
+- `ai-settings.ts:47,113` `recommendation-unavailable`: the same case for a new choice, for example in a stale tab.
+- `ai-settings.ts:111-115` and `grok-bot-settings.ts:132-140`, digests reopened and owed reads made due at a save: Items saved before any Provider was set.
+- `ai-kind-model.ts:88-98` `run-again`: the owner saves other settings while a job runs.
+- `ai-load.ts:27` `saved === null`: no Provider was ever set.
+- `ai-settings-revision.ts:32` `UninitializedDatabase`: refuses a database without its first rows.
+- `ai-task-writes.ts` and `ai_tasks.input_revision`: read by `x-intake-writes.ts:36` and `ai-task-text.ts:22`.
+- `ai-tasks.ts` `VERIFICATION` and a null owner: Verify has no job.
+- `bot-answer.ts:87` `answerRefused`: feeds `rejected-answer` of Verify.
+- `bot-install.ts:26-31` null checks: a bot token was made and the bot has not reported yet.
+- `bot-install.ts:36-46` `waits`, `skill-waits`, `refused` and `bot-install.ts:98`: the normal way a bot updates, with a skill that only a chat turn can save.
+- `expected-bot-release.ts`: names and pins the release that the bot installs.
+- `bot-provider.ts:23-28` tasks abandoned except X links: the owner chooses another Provider while the bot works.
+- `bot-step.ts:105-135` `resend` and `expire`: a crash between insert and send, and a bot that does not answer.
+- `bot-step.ts:74-81` `full`: ten open bot tasks.
+- `bot-task-rows.ts:30` the executor in `latestTask`: one job can have a CLI task and then a bot task after a change of Provider.
+- `bot-task-rows.ts:37-47`: used by the X read notes (`x-intake-state.ts`).
+- `bot-task-send.ts:23-33` `REFUSAL_OF_RESULT`: results of the live POST and of unready settings.
+- `bot-task-send.ts:60-64` `kind` in the webhook body: bot-v24's `task-open` refuses an event without it.
+- `callback-credential.ts`: the credential of today's tasks.
+- `grok-bot-ping.ts`: the Test button.
+- `grok-bot-ready.ts:18-24` `secret-missing` and `unreadable`: the sealing key is missing or was replaced.
+- `grok-bot-settings.ts:108-112` a save without a key: the form sends none when the saved key is unchanged.
+- `grok-bot-settings.ts:77-95,172-179`: two tabs save or remove at once.
+- `grok-bot-contract.ts:39` `?? trimmed`: the form calls `grokBotAddressOf` while the owner types an address that is not yet a URL.
+- `guarded-outcome.ts`: overtaken jobs and lost claims.
+- `provider-row.ts:13-29` two row shapes and `cliChoice`: CLI Providers and Grok Bot are both current, and the CHECKs of `settings` hold the same two shapes.
+- `verify-model.ts` `answeredBy`, `levels`, `status`: shown by the AI settings form.
+- `ai-routes.ts:60-68` codes `not-configured`, `secret-missing`, `unreadable`, `settings-changed`: read by `use-ai-form.ts` and reachable today.
+- `ai-run.ts` `recommendationsOf`, `modelListsOf`, `signedIn`: read by the AI settings form.
+
+## Files
+- src/features/ai/core/ai-kind-model.ts: read
+- src/features/ai/core/ai-kind-publish.ts: read
+- src/features/ai/core/ai-kind-types.ts: read
+- src/features/ai/core/ai-kind.ts: read
+- src/features/ai/core/ai-load.ts: read
+- src/features/ai/core/ai-run.ts: read
+- src/features/ai/core/ai-settings-revision.ts: read
+- src/features/ai/core/ai-settings.ts: read
+- src/features/ai/core/ai-task-progress.ts: read
+- src/features/ai/core/ai-task-read.ts: read
+- src/features/ai/core/ai-task-writes.ts: read
+- src/features/ai/core/ai-tasks.ts: read
+- src/features/ai/core/bot-answer.ts: read
+- src/features/ai/core/bot-install.ts: read
+- src/features/ai/core/bot-provider.ts: read
+- src/features/ai/core/bot-release-ready.ts: read
+- src/features/ai/core/bot-release-wake.ts: read
+- src/features/ai/core/bot-step.ts: read
+- src/features/ai/core/bot-task-answering.ts: read
+- src/features/ai/core/bot-task-apply.ts: read
+- src/features/ai/core/bot-task-kind.ts: read
+- src/features/ai/core/bot-task-kinds.ts: read
+- src/features/ai/core/bot-task-rows.ts: read
+- src/features/ai/core/bot-task-send.ts: read
+- src/features/ai/core/bot-task-start.ts: read
+- src/features/ai/core/bot-verify-task.ts: read
+- src/features/ai/core/bot-verify-wait.ts: read
+- src/features/ai/core/bot-verify.ts: read
+- src/features/ai/core/callback-credential.ts: read
+- src/features/ai/core/expected-bot-release.ts: read
+- src/features/ai/core/grok-bot-ping.ts: read
+- src/features/ai/core/grok-bot-post.ts: read
+- src/features/ai/core/grok-bot-ready.ts: read
+- src/features/ai/core/grok-bot-settings.ts: read
+- src/features/ai/core/grok-bot-task-test.ts: read
+- src/features/ai/core/guarded-outcome.ts: read
+- src/features/ai/core/provider-row.ts: read
+- src/features/ai/core/verify-model.ts: read
+- src/features/ai/http/ai-routes.ts: read

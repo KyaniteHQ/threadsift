@@ -1,0 +1,196 @@
+### Q5-1 Nine migrations for one unreleased schema
+- Kind: removal
+- Replace the chain, intermediate schemas, conversions, migration-specific guards and journal entries with one current baseline and its snapshot.
+- Places: migrations/0000_library.sql:1 through migrations/0008_highlight_note.sql:11, migrations/meta/_journal.json:1, docs/architecture/database-and-search.md:34, roadmap.md:7.
+- Proof: The empty run creates and drops Reddit settings, proposals and other obsolete tables and rebuilds jobs twice. The revision bump in migrations/0002_one_digest.sql:95 invalidates no outstanding settings read on a new install. Keep singleton seeds, FTS, active guards, the runner and mismatch refusal (src/features/backup/core/restore-check.ts:52). Replace the doc's reference to 0008 with the actual precautions.
+- Needs a step first: With owner approval, finish or undo Restores, stop writers and queue consumers, reconcile open work and Exports, back up and convert both targets once including migration records, sequence marks, files, identities and search. Verify populated copies and restore a fresh Export before retiring old backups. Never drop a live parent table under cascades.
+
+### Q5-2 Percentage read
+- Kind: removal
+- Remove items.reading_progress, items_reading_progress_check and items_read_at_end_check. Keep opened.
+- Places: src/core/schema/item-tables.ts:19,30,54,65, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, tools/checks/writes/derived-rows.ts:320, test/restore-row-rules.test.ts:28, test/one-digest-migration.test.ts:22, docs/architecture/database-and-search.md:38.
+- Proof: migrations/0002_one_digest.sql:210 converts any percentage to opened and clears the value. Paste omits it (src/features/item/core/item-insert.ts:26), item-opened.ts:26 changes the flag and Export excludes the percentage. Both checks are vacuous for NULL. Retire the documentation exception with the baseline.
+- Needs a step first: Preserve any progress as opened per 0002 before copying the owner's Items. Verify dependent rows in the new baseline.
+
+### Q5-3 Reddit in the reply constraint
+- Kind: removal
+- Narrow thread_comments_source_check to X. Remove the second exception in docs/architecture/database-and-search.md:38.
+- Places: migrations/0000_library.sql:744, src/core/schema/thread-tables.ts:63, src/core/contract/item-contract.ts:14.
+- Proof: migrations/0002_one_digest.sql:153 removes Reddit rows. threadWrites always inserts a header of the same source (src/features/item/core/thread-store.ts:85,156), and threads_source_check already requires X. Reddit oEmbed and pasted text supply no thread. Reject non-X rows at Restore and in the CHECK, preserving the composite foreign key.
+- Needs a step first: Check existing replies and preserve owner annotations through the one-time conversion. Keep both Reddit Item kinds.
+
+### Q5-4 Empty From comments default
+- Kind: removal
+- Remove only DEFAULT '[]' from digests.from_comments.
+- Places: migrations/0002_one_digest.sql:206, src/core/schema/digest-tables.ts:36.
+- Proof: ALTER needed a value for existing rows. Both Digest paths supply the list even when empty (src/features/digest/core/digest-publish.ts:62,81,108, fitted-digest.ts:91). Restore requires the cell (src/features/backup/core/backup-tables.ts:88, restore-digest-cells.ts:28). Keep NOT NULL and array validation.
+- Needs a step first: Materialize the old default for rows predating 0002 and make fixture inserts explicit.
+
+### Q5-5 Settings deletion revision
+- Kind: removal
+- Drop settings_revision_delete.
+- Places: migrations/0002_one_digest.sql:81, src/features/ai/core/provider-row.ts:49.
+- Proof: Selection inserts or updates. Disconnect deletes grok_bot_settings (src/features/ai/core/grok-bot-settings.ts:164), a separate table. Restore excludes settings. Raw fixture deletes at test/x-removed-copies.test.ts:370 and test/tidy-opening.test.ts:108 do not establish a product path.
+- Needs a step first: none
+
+### Q5-6 Update triggers on insert-only or replace-by-delete tables
+- Kind: removal
+- Drop library_changes_{topics,tags,digest_x_posts,item_aliases,item_tags,pending_pages,related_items,supplied_digests}_update and item_revisions_{item_tags,related_items}_update.
+- Places: migrations/0000_library.sql:946,1012,1057,1181,1227,1243,1383,1422,1435,1472, src/features/backup/core/library-change-triggers.ts:80, src/features/item/core/item-revision-triggers.ts:30.
+- Proof: Catalog and alias inserts ignore conflicts (src/features/catalog/core/catalog-names.ts:42, src/features/paste/core/short-link-aliases.ts:42). Replacement uses delete/insert (src/core/digest-state/item-tags.ts:26, supplied-digest.ts:80, src/features/item/core/x-post-rows.ts:82, captured-page.ts:89, src/features/related/core/related-write.ts:20). No FK updates these tables. Generic Restore inserts or ignores (src/features/backup/core/restore-rows.ts:98). Keep insert/delete effects on changing children, including ordered tag replay.
+- Needs a step first: none
+
+### Q5-7 Whole-table deletions outside Export
+- Kind: removal
+- Drop library_changes_{topics,tags,imports,bookmark_window}_delete.
+- Places: migrations/0000_library.sql:951,991,1017,1172, src/features/backup/core/library-change-triggers.ts:96.
+- Proof: No cascade into these four tables. Normal catalog writes only insert, and cursor/window writes insert or advance (src/features/paste/core/import-cursor.ts:27, bookmark-window.ts:29). Generic undo deletes at src/features/backup/core/restore-undo.ts:59, but Restore ends running Exports (restore-start-clearing.ts:19) and blocks new ones including Daily copies (export-start.ts:24, daily-copy.ts:87). The trigger requires a running Export.
+- Needs a step first: none
+
+### Q5-8 Logging moves of immutable keys
+- Kind: removal
+- Remove old-key logging for unchanged identifiers in library_changes_{items,bookmark_window,digests,github_repos,highlights,imports,media,notes,waiting_links,x_authors,x_posts}_update, including old owner logging for digests, highlights and media.
+- Places: src/features/backup/core/library-change-triggers.ts:46,56, migrations/0000_library.sql:960,1026,1312, migrations/0004_waiting_links.sql:24.
+- Proof: These updates modify content, counters or references within one row. No writer moves the row key or Item owner (e.g. src/features/item/core/media-writes.ts:70, thread-removal.ts:64, src/core/waiting-links/waiting-rows.ts:148). Keep NEW logging, changed file keys and the OLD thread and comment keys because latestThreadMoved changes generation (src/features/item/core/thread-removal.ts:30).
+- Needs a step first: none
+
+### Q5-9 Revision triggers watching immutable fields
+- Kind: removal
+- Drop id, normalized_url, original_url, saved_at and added_by_token from item_revisions_items_update's UPDATE OF list. The OLD arm duplicates NEW in revision targets for Items, Highlights, Notes, Digests including linked Items, threads, media and GitHub repos.
+- Places: migrations/0000_library.sql:974,1043, src/features/item/core/item-revision-triggers.ts:12,47,78.
+- Proof: src/features/item/core/item-insert.ts:26 sets identity and attribution once. publish-sequence.ts:79 can change source and kind (settle.ts:51), but none of those five fields. Child updates never transfer ownership, including generation moves. Keep OLD for deletes.
+- Needs a step first: none
+
+### Q5-10 Child revision bumps when the Item itself disappears
+- Kind: unsure
+- item_revisions_notes_delete and item_revisions_github_repos_delete appear to have no surviving revision consumer.
+- Places: migrations/0000_library.sql:1100,1358, src/features/item/core/item-revision-triggers.ts:28,35.
+- Proof: Notes clear by upsert and repositories refresh by upsert (src/features/item/core/notes.ts:52, repositories.ts:28). Item deletion cascades through item_revisions too. Undo can delete children before the parent (src/features/backup/core/restore-undo.ts:59). Verify whether a concurrent read during undo relies on these intermediate revisions before dropping them. Keep Export tombstones.
+- Needs a step first: Resolve visibility during undo and check revision consumers between batches.
+
+### Q5-11 Unwritten failed undo
+- Kind: removal
+- Remove the direct cancel-failed to cancelled allowance, cancel-failed from cancelUnwritten only, and the unwritten undo shortcut.
+- Places: migrations/0000_library.sql:1209, src/features/backup/core/restore-lifecycle.ts:16,27,177,186,228, src/features/backup/core/restore-undo.ts:48.
+- Proof: Only cancelling can reach cancel-failed. Entry to cancelling requires wrote=1 in the guarded batch (src/features/backup/core/restore-cancel.ts:54). No update clears wrote. A second cancel must retry undo. Preserve cancelling to cancelled and the other unwritten paths. The transition guard should reject the impossible direct move.
+- Needs a step first: Settle any existing Restore with its matching build before conversion.
+
+### Q5-12 Job deletion logging
+- Kind: removal
+- Drop library_changes_jobs_delete, keeping insert and completion tracking.
+- Places: migrations/0006_tidy.sql:54, src/features/backup/core/library-changes.ts:107, src/core/jobs/job-close.ts:17.
+- Proof: Closing changes state. The only deletion of an Item job in the running product is the Item cascade. It logs the same Item key as library_changes_items_delete (migrations/0000_library.sql:966). Export collapses changes to the last per key (src/features/backup/core/export-pages.ts:137). Run jobs have NULL item_id and emit nothing.
+- Needs a step first: none
+
+### Q5-13 Language default on the singleton
+- Kind: removal
+- Move the initial English value into the baseline seed and remove the column DEFAULT.
+- Places: migrations/0000_library.sql:1612, migrations/0002_one_digest.sql:93, src/core/schema/ai-settings-tables.ts:55.
+- Proof: The seed predates the column. ALTER supplies 'en' for that row, observed as (1,1,'en') after migration. No product insert follows. Missing singleton raises an error and language edits only update (src/features/ai/core/ai-settings-revision.ts:32,39). Keep the language and validation.
+- Needs a step first: Seed explicitly on fresh installs and preserve each existing choice during conversion.
+
+## Looked old but stays
+
+- items_id_source enforces the composite parent key for threads and thread_comments even with X alone (src/core/schema/thread-tables.ts:29,59).
+- X authors can update through ON DELETE SET NULL on picture_media_id even without an explicit UPDATE (src/core/schema/thread-tables.ts:97).
+- The interrupted Digest marker comes from current Restore of unfinished work (src/features/backup/core/restore-rewrites.ts:55).
+- Empty copy_layout invalidates a prior library's Daily copies after Restore (src/core/export-runs/export-state.ts:114).
+- Removing tags from an Item can reorder surviving tags. Keep ordered insert/delete logging (src/features/backup/core/library-changes.ts:99).
+- Search write protection and Restore transition guards reject invalid writes, even where current code never issues them.
+
+## Covered
+
+Applied all nine files in lexical order to empty in-memory SQLite 3.54.1 from a disposable copy of d87f10a4efd9d31225bddd3fbb5e70bf36aca144. integrity_check returned ok and foreign_key_check returned no rows. Inspected sqlite_schema and table_info, including SQLite objects. The map below covers 63 tables, 348 visible columns and 28 explicit defaults. All 80 named CHECKs follow the columns. Singleton checks keep one settings or coordination row per Instance. IDs identify rows, foreign keys link owners and govern cleanup. Candidate exceptions above take precedence.
+
+- **agent_tokens** (`id, name, digest, created_at, last_used_at, scopes, daily_budget`) Agent credential lookup, token management dates and labels, scope enforcement and daily Paste limit.
+- **ai_settings_revision** (`id, revision, language='en'`) Provider write concurrency and Digest language. Seed needs a two-letter language and nonnegative revision. See Q5-13. Checks `ai_settings_language_check, ai_settings_revision_is_one_row, ai_settings_revision_not_negative`.
+- **ai_tasks** (`id, kind, inputs, input_revision, executor, deadline, state, result, refusal, status, item_id, callback_hash, job_id, context, sent_at, answered_at, answer_refusals=0, purpose, release`) Executor dispatch, input and revision fence, deadline, callback authentication, answer application and retry counters. Work, verification and release wake are distinct. Only wakes deduplicate by release (src/features/ai/core/bot-release-wake.ts:26). Checks `ai_tasks_purpose_check`.
+- **bookmark_window** (`id, pages, updated_at`) Bot bookmark overlap tracking with optimistic timestamp. Pages bound the numeric list length and page count and reject malformed separators. Checks `bookmark_window_is_one_row, bookmark_window_pages`.
+- **database_identity** (`id, value`) Reject stale browser and worker writes across library replacements. Checks `database_identity_is_one_row`.
+- **digest_x_posts** (`item_id, id`) Track X IDs that invalidate a Digest on withdrawal.
+- **digests** (`id, item_id, title, key_points, comments_read, generation, created_at, from_comments='[]'`) Reader text, comments read, generation matching and creation time for tidying. Both line lists must be JSON arrays. Q5-4. Checks `digests_from_comments_check, digests_key_points_check`.
+- **exports** (`id, state, created_at, finished_at, stream='', cursor=0, entries=0, data_bytes=0, dir_bytes=0, tail_bytes=0, parts=0, tally, failure, updated_at, changes_from, copy_url, copy_layout, copy_state`) Running ZIP checkpoints start empty with zero offsets, byte counts and part counts. Track change passes, ready downloads, failure, retention, removing and expired runs. Daily copies alone require destination, layout and open, good, removing or removed status (src/core/export-runs/export-state.ts:47). Checks `exports_copy_check, exports_values_check`.
+- **file_cleaning** (`id, cursor, object_cursor, mapping_cursor`) Resume independent sweeps of files, objects and mappings. Checks `file_cleaning_is_one_row`.
+- **github_cooldown** (`id, until`) Defer GitHub calls through the shared rate limit. Checks `github_cooldown_is_one_row`.
+- **github_repos** (`item_id, description, stars, language, license, topics, pushed_at`) Repository details and metadata on cards and in the Reader.
+- **github_settings** (`id, sealed_token`) Authenticated GitHub reads. Checks `github_settings_is_one_row`.
+- **grok_bot_settings** (`id, webhook_url, sealed_key, updated_at`) Webhook delivery, sealed credentials and invalidation on rotation. Checks `grok_bot_settings_is_one_row`.
+- **guards** (`ok`) Abort stale writes, Restore conflicts, changed outcomes and exceeded budgets separately (src/core/kernel/guards.ts:25). Checks `guards_write, guards_restore, guards_outcome, guards_budget`.
+- **highlights** (`id, item_id, comment_id, exact, prefix, suffix, hint, created_at, status, start, note, note_revision=0`) Post or reply quote, context and location for reattachment. Only attached quotes have a start. New Highlight has no note and revision zero (src/features/item/core/highlight-save.ts:51). Date orders entries. Checks `highlights_start_when_attached`.
+- **imports** (`name, cursor, updated_at`) Named import resume with timestamp guarding concurrent cursor changes.
+- **instance_look** (`key, value`) Instance appearance preferences by key.
+- **item_aliases** (`normalized_url, address, item_id`) Resolve a pasted short link to its saved address and Item.
+- **item_file_objects** (`id, restore_id, key, published, absent`) Restore file resolution and cleanup. Validate random hex object identity, Item path, publication and missing-file flags. Checks `item_file_objects_id, item_file_objects_key, item_file_objects_published, item_file_objects_absent`.
+- **item_revisions** (`item_id, revision=0`) Guard Item mutations. Item insert trigger leaves revision at zero.
+- **item_tags** (`item_id, tag_id`) Ordered filing, tag filter and counts.
+- **items** (`id, source, kind, normalized_url, original_url, saved_at, title, author, community, post_text, post_text_key, posted_at, fetched_at, topic_id, generation=0, reason, fetch_result, x_note, added_by_token, reading_progress, opened=false, digest_marker`) Link identity, website and Reader fields, dates, Topic, inline or external text, initial generation zero, initially unopened, agent budget and fetch status. Reddit post/comment, X post, GitHub repo, article and plain link enforce their respective sources. Timeout/network on retries, gave-up and rate-limited on failed fetch. Digest refusals map key, provider, text, answer and model failures, unset provider, unreadable/long/empty input, exhaustion and interrupted Restore (src/core/contract/digest-failure.ts:30, src/features/item/core/settle.ts:86). Q5-2. Checks `items_reading_progress_check, items_digest_marker_check, items_post_text_check, items_reason_check, items_read_at_end_check, items_source_kind_check`.
+- **jobs** (`id, kind, item_id, export_id, restore_id, address, state, attempts, stale_requeues, attempt_generation, next_attempt_at, claim_expires, wait_reason, attempt_supplied`) Queue, running lease, retries, stale work and completion. Fetch and X verification need addresses. Digest alone tracks the supplied input. Related pick and tidy also use Item subjects. Export and Restore use their own run IDs. Checks `jobs_attempt_supplied_check, jobs_values_check, jobs_subject_check, jobs_address_check`.
+- **library_changes** (`seq, table_name, row_key`) Sequence of changed row keys for concurrent Export.
+- **media** (`id, item_id, role, source_url, position, alt, width, height, outcome, file_key, content_type, size`) Photos and author pictures, order, accessibility, dimensions and download state. Stored files require key, type and byte length. Checks `media_role_check, media_stored_has_file`.
+- **notes** (`item_id, body, revision, updated_at`) Editable Item Note with cleared-body revision and recent-entry order.
+- **owner** (`id, key_digest`) Owner sign-in. Checks `owner_is_one_row`.
+- **passkeys** (`id, credential_id, public_key, counter, origin, name, created_at`) Credential verification including origin and authenticator counter, listing and removal.
+- **pending_owner_keys** (`flow, key_digest, proof_digest, revoke_tokens`) Verified setup, reset and change handshakes. Only reset permits token revocation. Checks `pending_owner_key_flow, pending_owner_key_revoke`.
+- **pending_pages** (`item_id, address, page`) Captured page and address waiting for fetch.
+- **related_items** (`item_id, related_id, position, reason`) Five ordered, explained recommendations, excluding self. Checks `related_items_distinct, related_items_position_range, related_items_reason`.
+- **restore_changes** (`table_name, row_key, pass`) Latest change pass per archived row to avoid restoring superseded data.
+- **restores** (`id, state, phase='upload', cursor='{}', restored='{}', dropped='{}', wrote=false, bytes, parts, failure, created_at, updated_at, part_manifest, parts_released=false`) Upload size, part manifest and versions, creation/expiry, resume cursor and tallies, failure and undo. Defaults initialize upload, empty counts and cursor, no writes and unreleased parts (src/features/backup/core/restore-lifecycle.ts:91). Failed alone has failure detail. Cancelling and cancel-failed require undoing. Cancelled may follow upload, ordinary work or undo. Q5-11. Checks `restores_values_check, restores_wrote_check, restores_failure_check, restores_phase_check`.
+- **scheduled_runs** (`task, last_run_at`) Throttle scheduled tasks independently.
+- **search_parts** (`id, item_id, kind, body, highlight_id, folded`) Search result ranking and snippets, searchable folded text and Highlight linkage.
+- **search_vocab** (`term, doc, cnt`) FTS vocabulary supplies close matches. SQLite defines frequency columns.
+- **search_words** (`folded`) FTS external content index for folded text.
+- **search_words_config** (`k, v`) FTS configuration.
+- **search_words_data** (`id, block`) FTS index blocks.
+- **search_words_docsize** (`id, sz`) FTS token counts for ranking.
+- **search_words_idx** (`segid, term, pgno`) FTS segment lookup.
+- **sessions** (`digest, expires_at`) Sign-in session lookup and expiration.
+- **settings** (`id, provider, model, effort, cli_choice`) Claude Code and Codex allow recommended, CLI defaults or custom with model or effort. Reject empty strings. Grok Bot takes no CLI fields. Checks `settings_is_one_row, settings_provider_check, settings_cli_columns, settings_bot_columns, settings_no_empty_text`.
+- **spent_passkey_challenges** (`digest, ends_at`) Prevent challenge reuse until expiration.
+- **spent_reset_codes** (`digest`) Prevent reset code replay.
+- **sqlite_sequence** (`name, seq`) SQLite AUTOINCREMENT high-water marks preserve deleted IDs.
+- **supplied_digests** (`id, item_id, title, topic, tags, key_points, kept_comments`) Supplied Digest identity and pending publication. Validate arrays for tags, key points and retained comments. Checks `supplied_digests_lists_check`.
+- **tags** (`id, key, name`) Tag naming, lookup and display.
+- **thread_comments** (`item_id, source, generation, position, id, parent_id, depth, kind, author, body, score, posted_at, eligible, kept, by_author`) X reply tree and missing nodes, ordering, likes for ranking, displayed author/date, eligibility, retention and author distinction. Q5-3. Checks `thread_comments_source_check`.
+- **threads** (`item_id, source, generation, reported`) X-only header per generation and reported reply count. Checks `threads_source_check`.
+- **threadsift_bot** (`id, auto_install=true, version, skill_version, refused, reported_at, token_id`) Bot update preference defaults on for token-first creation (src/features/ai/core/bot-install.ts:88). Pair script and skill reports with timestamp, optional refusal and authorized reporting token. Checks `threadsift_bot_is_one_row, threadsift_bot_reported`.
+- **tidied_items** (`tidying_id, item_id, digest_id, topic_id, tag_ids, title`) Undo filing and title changes against the matching Digest.
+- **tidyings** (`id, at, steps, undone_at, caller`) Retention, operation steps as JSON object, undo and caller history. Checks `tidyings_steps_check`.
+- **topics** (`id, key, name`) Topic naming, lookup and display.
+- **waiting_links** (`normalized_url, typed_url, state, day_started_at, last_tried_at, next_try_at, claim, added_by_token`) Retry leases, budget attribution and last attempt. Unopened or unreached can retry automatically. No host, not found and refused await another Paste. Checks `waiting_links_state_check`.
+- **x_api_item_spend** (`item_id, day, micros`) Nonnegative daily Item cost for X API reads. Checks `x_api_item_spend_micros`.
+- **x_api_settings** (`id, sealed_token, item_limit_micros=1000000, day_limit_micros=3000000, check_limit_micros=5000000`) Sealed X credential and initial Item, day and check budgets. Require positive Item limit within day limit (src/features/x/core/x-api-token.ts:178). Checks `x_api_settings_is_one_row, x_api_settings_limits`.
+- **x_api_spend** (`day, micros=0, posts=0, users=0, check_micros=0`) Daily read and check reservations and usage totals. Either path may open a day with the other counters zero (src/features/x/core/x-api-spend.ts:100, x-check-spend.ts:43). Checks `x_api_spend_counts`.
+- **x_authors** (`item_id, handle, display_name, picture_media_id`) X handles, display names and optional author photos.
+- **x_checks** (`id, trigger, run, state, job_id, job_name, started_at, touched_at, ended_at, slice, bound, ids, looked, removed, refreshed, cursor, downloaded_at, attempts, reserved_micros, reserved_day, balance_micros, reason`) Scheduled slot 1 claims a named job, runs by job ID with all or bounded old/recent slices and a download fence. Manual slot 2 runs all with cursor and no remote job or batch reservation. Run and timestamps fence takeover and retries. Done/failed have end dates, failed has a reason. Nonnegative progress, attempts and reservations with day support accounting and balance warnings. Budget, timeout, conflict, failed job, upload refusal/expiry, download failure/expiry, unreadable result, secret/configuration and API authentication, enrollment, IP, credit, rate, refusal, transport and answer failures feed status and retry (src/features/x/core/x-check-step.ts:32, x-check-wire.ts:84, x-api-answer.ts:54, x-check-batch.ts:26). Checks `x_checks_id, x_checks_trigger, x_checks_job_name, x_checks_state, x_checks_slice, x_checks_reason, x_checks_claimed, x_checks_running, x_checks_ended, x_checks_failed, x_checks_manual, x_checks_trigger_columns, x_checks_counts, x_checks_reservation`.
+- **x_posts** (`item_id, id, role, position, author, posted_at, start, length`) Root, quote and follow-up IDs, authors, dates, order and nonnegative spans for Reader and targeted withdrawal. Checks `x_posts_role_check, x_posts_span`.
+- **x_settings** (`id, reader`) Automatic, Grok Bot or X API reader selection. Checks `x_settings_is_one_row, x_settings_reader`.
+- **x_verifications** (`item_id, revision, thread, digest, judged`) Resume verification of a thread and optional Digest with revision fencing and accumulated judgements.
+
+### Index inventory
+
+EXPLAIN QUERY PLAN on the reconstructed schema with foreign keys on, using reduced query shapes. These are local plan choices, not measurements on D1.
+
+- DELETE by Item id searched ai_tasks_item, highlights_item, item_aliases_item, jobs_by_item, related_items_related, search_parts_item and tidied_items_item for cascading references. Tag, Topic and media deletion searched item_tags_tag, items_topic and x_authors_picture respectively. See src/features/item/core/item-rows.ts:47 and src/features/backup/core/restore-undo.ts:59.
+- The date-ordered UNION ALL of Highlights and Notes scanned highlights_created_at and notes_updated_at in its two arms (src/features/item/core/highlights-page.ts:116). Item date ordering scanned items_posted_at_id and items_saved_at_id (src/features/item/core/item-selection.ts:107).
+- Executor/state and job equality searched ai_tasks_executor_state and ai_tasks_job for bot capacity and task closure (src/features/ai/core/bot-task-start.ts:64, src/core/jobs/job-close.ts:35). Export state equality searched exports_state for each change trigger (src/features/backup/core/library-change-triggers.ts:7).
+- Logical key and Restore id searches used item_file_objects_copies and item_file_objects_run. Text key equality used items_post_text_key for file references (src/core/stored-files/item-file-objects.ts:133,203).
+- Due-time ranges searched jobs_state_next_attempt and waiting_links_next_try (src/core/jobs/job-engine.ts:81, src/core/waiting-links/waiting-rows.ts:211). Table equality with sequence range searched library_changes_table_seq (src/features/backup/core/export-pages.ts:137).
+
+The 19 explicit unique indexes enforce these rules.
+
+- agent_tokens_digest_unique, passkeys_credential_id_unique and pending_owner_keys_key_digest_unique prevent ambiguous credentials.
+- items_normalized_url_unique deduplicates Paste. items_id_source is the parent key above. tags_key_unique and topics_key_unique arbitrate catalog conflicts. item_tags_item_tag prevents duplicate filing and names the archived row.
+- digests_item and supplied_digests_item allow one published and one pending Digest per Item respectively. The former also backs the digest_x_posts foreign key.
+- media_file_key prevents file collisions and media_item_source targets refresh conflict resolution. related_items_position protects recommendation slots. search_parts_highlight gives each Highlight one combined searchable entry. thread_comments_id disallows duplicate IDs within a generation.
+- exports_one_live permits one running or ready run per destination class. restores_one_open protects upload, running, paused and both undo states. jobs_one_open_per_item_kind prevents concurrent duplicate work while allowing history. item_file_objects_current allows only one published mapping per Restore and key.
+
+All 20 sqlite_autoindex_<table>_1 entries are primary-key enforcement. The tables are digest_x_posts, imports, instance_look, item_aliases, item_file_objects, pending_owner_keys, related_items, restore_changes, scheduled_runs, sessions, spent_passkey_challenges, spent_reset_codes, thread_comments, threads, tidied_items, waiting_links, x_api_item_spend, x_api_spend, x_authors and x_posts. Other INTEGER PRIMARY KEY lookups use rowid. SQLite owns FTS shadow storage.
+
+### Trigger inventory
+
+- 66 library_changes_<table>_{insert,update,delete} triggers cover bookmark_window, digest_x_posts, digests, github_repos, highlights, imports, item_aliases, item_tags, items, jobs, media, notes, pending_pages, related_items, supplied_digests, tags, thread_comments, threads, topics, waiting_links, x_authors and x_posts. They replay concurrent changes, tombstones, ordered tags, fresh file references and affected Item records into running Exports (src/features/backup/core/library-changes.ts:91, export-records.ts:24). Jobs and pending pages change derived Item fields. See Q5-6 through Q5-8 and Q5-12.
+- 28 item_revisions triggers initialize the Item on insert, invalidate stale reads on non-reading updates and invalidate linking Items on visible changes (items_insert, items_update, items_linked). Insert, update and delete on digests, github_repos, highlights, item_tags, media, notes, related_items and threads invalidate the owner, with linked invalidation for Digests. thread_comments_delete handles removed replies (src/features/item/core/item-revision-triggers.ts:26,86). See Q5-6, Q5-9 and Q5-10.
+- settings_revision_{insert,update,delete} invalidate stale Provider saves (migrations/0002_one_digest.sql:81, Q5-5). search_parts_write_once refuses in-place text changes and search_parts_words_insert/delete maintain external content FTS (migrations/0000_library.sql:1443).
+- restores_insert_guard and restores_update_guard enforce an initial upload, legal transitions, immutable selected parts after upload, monotonic release, and upload/check/tables/files/search/highlights/finish/undoing phases (migrations/0000_library.sql:1193, src/features/backup/core/restore-lifecycle.ts:18). See Q5-11.
+
+The review used schema introspection, source and fixture searches, writer and reader inspection and local plans. It did not execute live application flows, inspect owner data or replay a populated D1 migration. Initial shell heredoc and inventory parsing failures were recovered with inline Python and JSON row selection. Two nonexistent search globs were replaced with tree searches. Q5-10 remains unresolved.

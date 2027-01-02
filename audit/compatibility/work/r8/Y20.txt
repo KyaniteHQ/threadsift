@@ -1,0 +1,191 @@
+### Y20-1 Reddit comment storage after the X-only switch
+- Kind: removal
+- The comment table still accepts Reddit rows. Three filters still distinguish them from X rows.
+- Places: src/core/contract/item-contract.ts:14–18 (`THREAD_SOURCES`, `ThreadSource`), src/core/schema/thread-tables.ts:41,63, src/features/item/core/thread-removal.ts:40, src/features/x/core/x-check-locate.ts:86, src/features/x/core/x-check-ids.ts:12.
+- Proof: 1a54df54 stopped ingesting Reddit threads. migrations/0002_one_digest.sql:153 deletes those comments, yet the SQL check still lists Reddit. Match the X-only header check at src/core/schema/thread-tables.ts:33 before removing the three constant source predicates. Keep the composite foreign keys and X-only checks that reject a mismatched Item, including on Restore.
+- Needs a step first: Stop writers, preserve the owner's library, reconcile any remaining Reddit rows and their Highlights, verify conversion on every Instance, and validate a fresh Export and Restore under the narrower baseline.
+
+### Y20-2 Retired credential state
+- Kind: removal
+- Drop `connected` from the saved-credential test.
+- Places: test/credential-states.test.ts:22,108 (`SAVED_WORDS`).
+- Proof: 1a54df54 and 6a584e54 removed the Reddit account and former Provider responses. 71e9f1fc dropped the remaining account enum. No current source produces this state. Compare with `saved` directly and retain the missing-key and wrong-key assertions.
+- Needs a step first: none
+
+### Y20-3 Reset variable in setup-only formatting
+- Kind: removal
+- Remove the `OWNER_RESET_CODE` alternative from `CODE_NAMES`.
+- Places: web/src/access/CodeText.tsx:3.
+- Proof: f9abb515 removed the reset and login callers. Only web/src/access/CodeStep.tsx:57,60 passes text, from web/src/base/access-text.ts:7–9. Both remaining patterns occur there. Reset instructions still use the variable separately at web/src/access/ResetInstructions.tsx:13.
+- Needs a step first: none
+
+### Y20-4 Former import textarea
+- Kind: removal
+- Drop both `.field-area` selector arms, including the focus variant.
+- Places: web/src/frame/page-parts.css:57,70.
+- Proof: 623d12bd removed the import box with class `field-area imp-box`. The two selectors are the only remaining occurrences. Keep the corresponding `.field` rules.
+- Needs a step first: none
+
+### Y20-5 Search magnifier
+- Kind: removal
+- Remove the unused `PATHS.search` drawing.
+- Places: web/src/kit/Icon.tsx:20.
+- Proof: 5218ebc4 removed the search icon call. web/src/kit/SearchField.tsx:55–70 now uses search as an input type and keyboard hint and draws only the close icon. Dynamic names in ReaderActions, ItemRowParts, SourceSign, Comments and PasteCard also exclude search.
+- Needs a step first: none
+
+### Y20-6 Topic colour from a key hash
+- Kind: removal
+- Retire the instruction to obtain a Topic's colour from `tagHue`.
+- Places: DESIGN.md:250, last clause.
+- Proof: web/src/reader/Tags.tsx:11 uses that hash for Tags. Topics take an ID-based colour from src/core/contract/topic-color.ts:14, returned through src/core/digest-state/digest-stored.ts:110–111. Use the supplied colour or `none` as web/src/library/ItemRow.tsx:49 does. Keep the data attribute.
+- Needs a step first: none
+
+### Y20-7 Mixed-build explanation in file deletion lint
+- Kind: removal
+- Remove only “a newer build” from the diagnostic's list of competing writers.
+- Places: tools/checks/lint/listed-file-deletes.ts:109 (`listed`).
+- Proof: A Restore or another write on the same build can still add files. src/core/compose/file-cleanup.ts:73 still filters by known kind. The diagnostic's cross-build example is separable from the safety rule.
+- Needs a step first: none
+
+### Y20-8 Unreachable X details reader
+- Kind: removal
+- The shared reader contract requires a dummy `details` fallback even when `read` handles every request.
+- Places: src/features/source/core/source-reader.ts:21–32, src/features/x/core/x-source-reader.ts:57–60.
+- Proof: src/features/fetch/core/fetch-read.ts:46–52 returns immediately for readers with `read`. X supplies it unconditionally. Make the two entry points alternatives and drop the dummy added in e6696d51. Keep the real X no-reader result at src/features/x/core/x-source-reader.ts:69–72 and the other Sources' details readers.
+- Needs a step first: none
+
+### Y20-9 Reader's second missing-parent fallback
+- Kind: removal
+- Drop the promotion of an unmatched parent reference to a root in `parentOf`.
+- Places: web/src/reader/use-comment-pages.ts:18–19,24,85.
+- Proof: Missing X parents are real, but src/core/contract/comment-view.ts:144–159,223 already synthesizes one root stub for every absent referenced parent before returning nodes. web/src/reader/Comments.tsx:137–142,191–201 passes the whole list. Use `node.parentId` directly. Keep the server stubs, the position index and the reveal fallback for non-comment Highlights.
+- Needs a step first: none
+
+### Y20-10 Sparse comment array branches
+- Kind: removal
+- Remove the undefined-node skips and the missing-node parts of the optional lookups.
+- Places: web/src/reader/use-comment-pages.ts:22–23,61,70,83–90.
+- Proof: src/core/contract/comment-view.ts:43–48,144–163 returns a dense array of validated nodes. The reverse loop is bounded, visible indices come from bounded pages or that array's positions, and extra rows come only from the same first/sibling maps. Page numbers retained after a shorter refresh still pass through the length bound at line 55. Preserve termination on null parents and missing map entries.
+- Needs a step first: none
+
+### Y20-11 Null quote map
+- Kind: removal
+- Drop the extra `null` option for the direction plugin's quote map.
+- Places: web/src/reader/post-direction.ts:12, web/src/reader/highlight-marks.ts:174, web/src/reader/x-quote-lines.ts:23.
+- Proof: web/src/reader/ReaderContent.tsx:41 builds a map via `quoteLines` even for nullable post text. web/src/reader/PostTextComponents.tsx:169 returns the map or undefined and web/src/reader/PostText.tsx:48 passes that through. Keep the omitted-map behavior.
+- Needs a step first: none
+
+### Y20-12 GitHub settings read without a signal
+- Kind: removal
+- Remove optionality from `fetchGithubSettings`' signal.
+- Places: web/src/settings/github-api.ts:13.
+- Proof: Its sole registration at web/src/settings/settings-reads.ts:14–23,30–34 requires an AbortSignal. web/src/base/loaded.ts:7–12 always passes it through to the read.
+- Needs a step first: none
+
+### Y20-13 Claimless callback renewal
+- Kind: removal
+- Retire the optional job claim for renewal only.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:103–107, test/ai-task-lifecycle.test.ts:328.
+- Proof: The only production call at src/features/ai/core/bot-task-rows.ts:54 supplies `holding(job)` for a resend. The test alone omits it. Exercise the transition with a held claim. Initial sends still need a claimless path for verification at src/features/ai/core/bot-verify-task.ts:26.
+- Needs a step first: none
+
+### Y20-14 Applied bot fixture without an answer
+- Kind: removal
+- Remove the impossible null answer timestamp from the applied-task case. Keep the step assertion with an answered fixture.
+- Places: test/bot-task-steps.test.ts:21–26.
+- Proof: `SENT` inherits `answeredAt: null`. src/features/ai/core/bot-task-rows.ts:26–32 selects only Grok Bot tasks. src/core/ai-tasks/ai-task-lifecycle.ts:24–32,113–119 requires an answer for completion or stamps it on direct completion. CLI completion without a timestamp does not enter this lookup.
+- Needs a step first: none
+
+### Y20-15 Sample Digest as a bot update notification
+- Kind: removal, my choice
+- The extra task wakes an older installed bot even with no normal work. Removing it alone loses immediate automatic updating for an idle bot.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:148 (`release-wake` exemption), bot/README.md:19,29 (idle webhook and wake gating).
+- Proof: src/features/ai/core/bot-release-wake.ts:49–67 requires a reported version below the expected one. It sends a verification Digest whose answer nobody waits for. bot/scripts/threadsift.sh:514 exits on ping before the update hook at line 945. roadmap.md:26 identifies the replacement. Keep normal verified updates, release publication checks, real verification tasks and the Settings controls.
+- Needs a step first: Teach the bot to check for updates on ping, install it on the owner's Bot, verify the release report, and settle outstanding wake tasks before retiring the sample task and its special handling. Preserve publication readiness and duplicate suppression for a replacement ping.
+
+### Y20-16 Empty final-line fallback
+- Kind: removal
+- Drop the undefined alternative after splitting the output of `show`.
+- Places: tools/ui-notes/show-link.ts:85.
+- Proof: Splitting a string on a newline without a limit always yields at least one element. Empty output already gives an empty string. URL parsing and the HTTPS check at lines 86–88 still reject it.
+- Needs a step first: none
+
+### Y20-17 Implicit non-demo document
+- Kind: removal
+- Drop the default `demo = false`.
+- Places: src/http/served-document.ts:84.
+- Proof: src/http/app.ts:41 passes the required boolean from src/targets/shared/settings.ts:49. Every test call supplies a boolean too, including test/credential-states.test.ts:33. The default API prefix still serves production.
+- Needs a step first: none
+
+### Y20-18 Missing regex capture
+- Kind: removal
+- Drop the empty-string default on the extracted pattern.
+- Places: src/http/served-document.ts:14,56.
+- Proof: The first capture is mandatory on every match. Its contents can be empty, which already gives the empty string. Keep the conversion for patterns emitted with flags.
+- Needs a step first: none
+
+### Y20-19 Patternless document
+- Kind: removal
+- Drop the early return for an empty source list.
+- Places: src/http/served-document.ts:45–64,124.
+- Proof: Both document modes inspect all registered routes before path filtering matters to the pattern list. src/http/app.ts:34–41 registers the setup response at src/features/access/http/access-contract.ts:65–72, whose owner key always has a regex at src/core/contract/access-wire.ts:68. All callers use the assembled app.
+- Needs a step first: none
+
+### Y20-20 Missing table and column in the credential inventory
+- Kind: removal
+- Remove the two empty-string defaults in the sealed-column split.
+- Places: test/credential-states.test.ts:17–18,80.
+- Proof: The SQL concatenates table name, a literal dot and column name. The row parser requires a string, so the split always has at least two elements. Keep the independent inventory and its coverage checks.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/item/core/similar-items.ts:47 keeps Topic neighbours for titles and Tags containing only words filtered at src/features/related/core/related-candidates.ts:26–29.
+- src/core/contract/item-contract.ts:7,18 keeps Reddit comment links and X “more” nodes. src/core/contract/links.ts:153 and src/features/x/core/x-thread.ts:142–152 produce them today.
+- src/features/item/core/content-withdraw.ts:59,109,147 distinguishes generations of the same Item during redigestion. src/features/x/core/x-reply-drop.ts:52–58 selects both paths.
+- src/core/ai-tasks/ai-task-lifecycle.ts:28–31,220–230 covers current jobless verification, bot error reports and abandoned work after crashes.
+- src/core/contract/error-wire.ts:39–48 covers plain, coded and scope errors. src/http/derived-refusals.ts:101–102 and src/http/token-scopes.ts:40 still produce different shapes.
+- src/targets/worker/handlers.ts:29–32,55–60 keeps migration startup and rejection of malformed queue messages. The scheduler's first argument is the platform callback slot.
+- docs/architecture/web-app.md:12,47–52 covers same-build races including Restore in another tab and reopening an Item during a Note save.
+- bot/README.md:9–11,19,29–49 records vendor import constraints, verified releases and downgrade refusal. These also matter for a fresh template and a shared bot computer.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/item/core/similar-items.ts — read
+- ~/.cache/threadsift-compat/src/test/x-oembed/japanese-line-breaks.json — read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/serve.ts — read
+- ~/.cache/threadsift-compat/src/web/public/icon.svg — read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-contract.ts — read
+- ~/.cache/threadsift-compat/src/test/reader-thread-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/DESIGN.md — read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/listed-file-deletes.ts — read
+- ~/.cache/threadsift-compat/src/web/src/frame/page-parts.css — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/page-read-timeout.ts — read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/show-link.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/catalog-key-limit.ts — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/batches.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-comment-pages.ts — read
+- ~/.cache/threadsift-compat/src/tools/checks/check-size.ts — read
+- ~/.cache/threadsift-compat/src/web/src/access/CodeText.tsx — read
+- ~/.cache/threadsift-compat/src/docs/architecture/web-app.md — read
+- ~/.cache/threadsift-compat/src/test/codex-outcome.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/access/ResetParts.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/post-direction.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/content-withdraw.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/Icon.tsx — read
+- ~/.cache/threadsift-compat/src/smoke/passkey-flow.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/XTokenForm.tsx — read
+- ~/.cache/threadsift-compat/src/test/credential-states.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/store/note-writes.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-task-steps.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/page-answer.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsSections.tsx — read
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-lifecycle.ts — read
+- ~/.cache/threadsift-compat/src/bot/README.md — read
+- ~/.cache/threadsift-compat/src/web/src/settings/github-api.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/error-wire.ts — read
+- ~/.cache/threadsift-compat/src/src/features/source/core/source-reader.ts — read
+- ~/.cache/threadsift-compat/src/src/http/served-document.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/worker/handlers.ts — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-tasks.ts — read
+- ~/.cache/threadsift-compat/src/web/src/kit/SettingParts.tsx — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-order.ts — read
+- ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DEEPENING.md — read

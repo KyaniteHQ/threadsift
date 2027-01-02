@@ -1,0 +1,120 @@
+# Y20
+
+### Y20-1 The message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: the web app recognises an answer from another build and tells an open tab to reload. It serves only a tab that is older or newer than the Instance.
+- Places: `web/src/base/version-message.ts:1-9` (`showOtherVersion`, whole file), `web/src/base/text.ts:327` (`OTHER_VERSION`), `web/src/base/calls.ts:7,171` (the call in `parsedBody`), `web/src/store/library-deletions.ts:5,32-34`
+- Proof: `parsedBody` calls it only when an answer with a wanted status is valid JSON but fails the shared Zod schema. Web app and server import the same schema from `src/core/contract`, so one build cannot produce that. An HTML page of a proxy throws earlier, in `response.json()`, and never reaches the message. The second caller is Y20-2. `AGENTS.md:46` says that nothing serves an older tab.
+- What stays: the `safeParse` refusal. `parsedBody` must still throw, so each caller shows its ordinary failure text. `reloadPage` in `module-unavailable.ts` is a separate export; check its other users before touching it.
+- Needs a step first: none. After an update the owner reloads his open tabs himself.
+
+### Y20-2 The delete refusal "no-route"
+- Kind: removal
+- What / which older thing it serves: a delete from a tab whose Instance does not know `POST /api/items/{id}/delete` or sends no `threadsift-now` header, so a server of another build.
+- Places: `web/src/store/library-deletions.ts:32-34`; found from there: `web/src/store/delete-api.ts:51-52` (status 404), `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:64-68,146`
+- Proof: the route of today declares and returns 200, 401, 409 and 412 (`src/features/item/http/guarded-delete-route.ts`); an Item that is already gone answers 200 with `gone`, not 404. A 404 comes only from the catch-all for unknown API paths (`src/http/app.ts:48`). The header is set in `src/http/response-headers.ts:31`, and `hearInstanceTime` has read it before a library can be drawn. `signIn` is null only for the demo visitor or without a library (`web/src/data/database-context.ts:58`).
+- What stays: the null check in `press` is still needed for the types and as a guard; let it end as `refused`. A stray 404 then falls into the `default` branch of `deleteItem`, which also gives `refused`.
+- Needs a step first: none. Remove it together with Y20-1.
+
+### Y20-3 The CHECK of the Daily copy states, written inside a column type
+- Kind: removal (of the special form; the rule itself stays)
+- What / which older thing it serves: `exports_copy_check` is hidden in a `customType` of the column `copy_state`, a form that lets `ALTER TABLE ... ADD` bring the CHECK to a table that an earlier build made.
+- Places: `src/core/contract/daily-copy-contract.ts:6` (`COPY_STATES`, its input, stays); `src/core/schema/export-tables.ts:14-23,45` (`NO_COPY`, `copyStateColumn`); `migrations/0001_daily_copy.sql:2-4`
+- Proof: a baseline creates `exports` in one statement, where an ordinary `check("exports_copy_check", ...)` beside `exports_values_check` and `text("copy_state", { enum: COPY_STATES })` say the same. Only the added-column migration needs the constraint inside the type. This is an inference from the migration's SQL; the commit (51d299ff) does not state the reason.
+- Same form outside this share, not followed: `src/core/schema/ai-settings-tables.ts:46`, `digest-tables.ts:17`, `item-tables.ts:22,30`, `job-tables.ts:30`.
+- Needs a step first: do it inside the change to one baseline (roadmap item 1).
+
+### Y20-4 The layout mark of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` stores a hash of the newest migration, the Export format and the exported columns, so a copy made by an older build does not count as today's copy.
+- Places: seen from `src/core/contract/daily-copy-contract.ts` in this share, all code is outside it: `src/core/schema/export-tables.ts:44`, `src/features/backup/core/daily-copy-rules.ts:16-18,35`, `src/features/backup/core/daily-copy.ts:57-80`, `src/core/export-runs/export-state.ts:75,112-117`, `src/features/backup/core/daily-copy-status.ts:44`, `src/features/backup/core/export-job.ts:93-98` (ends a copy that another build started as `replaced`), `docs/architecture/export-backup-and-restore.md:26`
+- Proof: within one build the hash is a constant, so apart from the emptied field below the comparison can only differ for a copy of another build. The doc says so: "an update that changes any of them brings a new one at once".
+- What stays: the value `""`, which the start of a Restore writes (`copiesNoLongerCurrent`) so that a copy of the replaced library no longer counts. That is current behaviour and needs one flag instead of a hash.
+- What he loses: after an update that changes the schema, the next copy waits up to a day, and until then the newest copy may be one that the new build cannot restore.
+- Needs a step first: drop or convert the column in the baseline change.
+
+### Y20-7 The check that the database is of this build, in the Daily copy
+- Kind: removal
+- What / which older thing it serves: deploy overlap. A build starts and uploads no Daily copy while the newest applied migration is not its own.
+- Places (all outside this share, met while following Y20-4): `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`), `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`, `docs/architecture/module-rules.md:54`. `NEWEST_APPLIED` has another user in `export-format.ts:164` and stays.
+- Proof: with one build and its own migrations applied the condition is always true. It is false only when a build runs on the database of another one.
+- What fails in those minutes: a copy can be counted as good though the build that made it does not fit the database. The owner stops the Instance before he migrates, or lets no copy run during the update.
+- Needs a step first: none
+
+### Y20-5 The stored status "ambiguous" of a Highlight
+- Kind: unsure
+- What / which older thing it serves: a second value beside `gone` for a Highlight without a place. No link to an older build found; it is a stored difference that nobody reads.
+- Places: `src/core/schema/highlight-tables.ts:20` (`status`), `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18,89`
+- Proof so far: every reader asks only whether the status is `attached` (`src/features/item/core/highlights.ts`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34`); the API answers `unattached` for both. `"ambiguous"` stands in no test, doc or web file. The one reader that names `gone` is `placeWithdrawn` (`src/features/item/core/highlight-places.ts:39`): it also wants an empty prefix and suffix and a hint above 0, the mark of words that X withdrew.
+- Why unsure: with one value for both, an ambiguous Highlight with an empty prefix and suffix could be taken for a withdrawn one and never get its place back. I did not prove that such a row is impossible.
+- Needs a step first: if removed, convert stored `ambiguous` rows in the baseline change, and make an Export after it.
+
+### Y20-6 The `inputValue` of a radio button
+- Kind: unsure
+- What / which older thing it serves: an optional `value` attribute on the radios of the Look panel. Dead as far as I can see, with no link to an older build.
+- Places: `web/src/kit/RadioChoice.tsx:12,22,37`, `web/src/look/LookChoices.tsx:31`
+- Proof so far: a choice is saved by the closure `pick(value)`, not by the DOM value. I found no `[value=` selector in web, test, smoke, tools, design or extension, and the panel finds its controls by `:checked` and `data-focus-key` (`web/src/kit/panel-dom.ts`). The two other users, `SavedToggle` and `XReaderChoice`, leave it out.
+- Why unsure: this may be general code quality only, which the brief leaves out.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/schema/highlight-tables.ts:27` index `highlights_created_at`: the Highlights page uses it. `EXPLAIN QUERY PLAN` on a throwaway database with all migrations, for a hand-written copy of the page's query, shows it for the first page and for the cursor page.
+- `src/core/schema/highlight-tables.ts:23` `note_revision` default 0: `highlightInsert` (`highlight-save.ts`) leaves the column out and relies on it.
+- `src/features/item/core/withdrawal-read.ts:171` `older`: a Digest is older than its Item while a refresh waits for a new Digest; `x-passage-withdraw.ts` decides by it.
+- `src/features/item/core/withdrawal-read.ts:51,99` `latestGeneration`: replies of an earlier read of the same thread, not of an earlier build.
+- `src/features/x/core/x-passage-highlights.ts:125` `heldBySource`: a second path for a post with a footnote or a link reference (`docs/architecture/decisions-and-evidence.md:48`).
+- `src/core/contract/article-embed-links.ts:8,29,51` `/v/`, `/embed/Tweet.html`, `platform.twitter.com`: old web pages and X's own embeds hold these addresses today.
+- `src/core/contract/time-units.ts:17` `isLongAgo` for a time in the future: a clock that was wrong.
+- `src/targets/node/codex-boundary.ts:29` `null`: a container or machine without `setpriv`, or a Codex outside a global package folder, offers no pictures.
+- `web/src/reader/use-selection-draft.ts:86` `unavailable`: a code chunk also fails to load when the network drops.
+- `web/src/base/unavailable.ts:37-39` a 503 that is not a Restore: a proxy or Cloudflare can send one.
+- `test/restore-lifecycle.test.ts:276-287` changes that the database refuses: refusing is not supporting, and the triggers guard today's states.
+- `test/restore-lifecycle.test.ts:66` cursor `{"staged":1}`: no cursor of today has this form and I found no older one that had; it is only a marker that must survive a move.
+- `test/ai-task-lifecycle.test.ts:287` `release-wake`: today's bot script does not look for an update on a ping, so the release task still wakes it. It can go after the bot release in roadmap item 3.
+- `docs/architecture/jobs-leases-and-the-schedule.md`: every sentence describes a rule of today. I compared the limit of 20 pictures, the owed reads and the 10 seconds of a container stop with the code, not every number.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-passage-highlights.ts`: read
+- `~/.cache/threadsift-compat/src/test/ai-task-lifecycle.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-boundary.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupSteps.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/page.css`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/classified-error.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-map.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/joined-post.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/public/manifest.webmanifest`: read
+- `~/.cache/threadsift-compat/src/test/restore-file-cleanup.test.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/hooks/lint-fix.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/base/unavailable.ts`: read
+- `~/.cache/threadsift-compat/src/test/reader-steps.test.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-3.svg`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/time-units.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-use.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetch-stand-in.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/item-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightEntry.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/page-reader.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-selection-draft.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-thread-storage.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/daily-copy-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/fetcher-modules.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/version-message.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-lifecycle.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/page-reader-worker.ts`: read
+- `~/.cache/threadsift-compat/src/test/short-links-together.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/reading-order.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/jobs-leases-and-the-schedule.md`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/topic-list-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-worker.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/frame.css`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/highlight-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/held-activation.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/SelectionActions.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/encoding.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/withdrawal-read.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/article-embed-links.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-paste-field.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/UPSTREAM.md`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/RadioChoice.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-item-detail.ts`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/popup/index.html`: read

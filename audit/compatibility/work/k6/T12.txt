@@ -1,0 +1,118 @@
+### R5-T12-1 Weaker job and backup guards after a nonempty conjunction
+- Verdict: stays (an independent judge: Job and backup conjunctions: Drizzle types `and` as possibly undefined even with a mandatory operand. All five replacements merely satisfy that type with SQL templates.)
+- Merged from: H07-13
+- What it is, and which older thing it serves: Five fallbacks offer a weaker or repeated predicate when Drizzle returns no SQL.
+- Places:
+  - `src/core/jobs/job-finish.ts:1,43-44` (`whileHolding`): import `sql` and wrap the complete `and(...)` in a Drizzle SQL template. Drop the repeated claim.
+  - `src/features/backup/core/restore-job.ts:1,83` (`savedUnit`): do the same, preserving the optional precondition.
+  - `src/features/backup/core/restore-job.ts:100-103` (`handedOver`): wrap both conditions together and remove the ID-only substitute.
+  - `src/features/backup/core/export-checkpoint.ts:12-19` (`atParts`): keep ID, running state and part count together in the template. Remove the ID-only substitute.
+  - `src/features/backup/core/export-checkpoint.ts:39` (`sliceHolds`): wrap the conjunction and remove the held-only substitute. Keep the real null checkpoint case at line 30.
+- Proof: Installed Drizzle `sql/expressions/conditions.js:20-41` returns undefined only after filtering out every operand. Each call has at least one SQL expression from `holding` (`src/core/jobs/job-rows.ts:72-74`), equality or EXISTS. The job guards date to 15075039 (#171, 2026-11-09) and c245565b (#194, 2026-11-10), combined by 266a07dd (#1253, 2026-12-25). Export added these in 7091034e (#1048, 2026-12-14) and b18827cf (#1092, 2026-12-20). Restore added both in 302f2835 (#1251, 2026-12-25).
+- What you tried to save it: A lost claim or changed run makes the SQL false at execution. It cannot remove the expression at construction. An absent extra condition leaves the claim. Keep `src/features/backup/core/restore-rows.ts:50-62`, where the parent list can be empty.
+- Must keep working, and how to check it: Preserve every predicate, especially rejection of late writes and changes after the last slice. Ran `test/restore-finish.test.ts` and `test/export-refused-records.test.ts`.
+- Step first: none
+- Goes before or with: independent of T06-2's read changes.
+- Rough lines that go: five fallback clauses, about zero net lines.
+
+### R5-T12-2 Two unused type exports
+- Class: B
+- Verdict: delete now
+- Merged from: Q14-89, Q14-90
+- What: Neither module has a consumer for its exported type name.
+- Places: Remove only `export` from HeldLinks at `src/features/paste/core/links-held.ts:9` and Refused at `src/features/backup/core/export-refusal.ts:6`.
+- Proof: The local signatures of heldRead at `src/features/paste/core/links-held.ts:13` and refusing at `src/features/backup/core/export-refusal.ts:11` still use the aliases. The only backup importer at `src/features/backup/core/export-job.ts:17` takes the function. Paste consumers at `src/features/paste/core/save-link.ts:29`, `src/features/paste/core/batch-paste.ts:25`, `test/short-link-fixtures.ts:6` and `test/waiting-links.test.ts:11` import functions only. Other types named Refused are independent.
+- Must keep working: Preserve both return types. Check with the app and Extension typechecks.
+- Step first: none
+- Goes before or with: independent of R1-T12-1's narrowing of Refused.
+- Rough lines that go: two export modifiers.
+
+### R5-T12-3 Missing session cookie inside owner-only handlers
+- Verdict: stays (an independent judge: Owner session cookies: Admission checks the cookie at `src/http/access-steps.ts:54-69`, but sessionIdOf still returns an optional ID at `src/http/session-cookie.ts:18-20`. Removing the guards requires another check or carrying the checked ID through dispatch.)
+- Merged from: S12-4
+- What it is, and which older thing it serves: After owner admission, logout can skip ending a session and eight handlers can substitute an empty ID.
+- Places:
+  - `src/http/session-cookie.ts:18-20,32-36` (`sessionIdOf`, `ownerHasSession`): keep these optional reads. Add a required accessor for admitted handlers that fails closed on a broken invariant, or carry the checked ID from admission.
+  - `src/features/access/http/access-routes.ts:12,114-118,139,179,186,206`: import the required accessor, call `endSession` directly and use the required ID for owner key change and token creation, budget change and revocation. Keep the optional read at line 67.
+  - `src/features/access/http/passkey-routes.ts:19,131,141,149`: switch the import and three owner calls to the required ID.
+  - `src/features/ai/http/bot-install-routes.ts:19,104`: use it for `createBotToken`.
+  - `src/features/item/http/guarded-delete-route.ts:30,71`: use it before comparing sign-ins. Keep the comparison and write guard.
+- Proof: Owner gates are at `src/features/access/http/access-contract.ts:44,91,108,151,185,225,237`, `passkey-routes.ts:32,52,66,80`, `bot-install-routes.ts:28,58` and `guarded-delete-route.ts:33,51` in the directories above. `src/http/access-steps.ts:44-69` rejects tokens and requires the same cookie to be defined and checked. Logout dates to 4ab54feb (#20, 2026-11-05). Empty IDs occur in 15e9d695 (#927, 2026-12-04), db6831d1 and 5edeb461 (#996 and #998, 2026-12-10), 5218ebc4 (#1140, 2026-12-24), a18fc5a9 (#1326, 2026-12-27) and 94d0bedd (#1442, 2026-12-30).
+- What you tried to save it: Demo rejects writes (`src/http/access.ts:149-155`). A second tab can revoke the session row, but cannot change the request header. Malformed or absent cookies fail before dispatch. Retain all live-session checks at write time.
+- Must keep working, and how to check it: Sign-out, refusals, passkeys and stale sign-ins. Ran `test/access.test.ts`, `test/passkeys.test.ts`, `test/owner-key-reset.test.ts` and `test/guarded-delete-session.test.ts`.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: four logout lines and eight empty-string defaults, offset by the required accessor.
+
+### R5-T12-4 End-of-text substitutes in clipped Highlight spans
+- Verdict: stays (an independent judge: Clipped Highlight offsets: The nullable conversion at `src/core/contract/code-points.ts:15-25` still needs narrowing at `web/src/reader/highlight-marks.ts:38-39`. A bounded converter or invariant check replaces the defaults.)
+- Merged from: S32-13
+- What it is, and which older thing it serves: Two offsets default to the full node length after clipping already bounded them.
+- Places:
+  - `web/src/reader/highlight-marks.ts:30-41` (`cutOf`): drop both `?? value.length` clauses. Narrow the nullable results together with an invariant check or use a bounded conversion. Keep the empty-intersection case.
+- Proof: `src/core/contract/text-projection.ts:99-108,111-147,162-169,190-193,243,254-270` builds contiguous runs by code point and source unit index. `web/src/reader/highlight-marks.ts:26-39,165` uses that same value immediately. Neither offset can exceed the remaining points, the only way `src/core/contract/code-points.ts:15-25` returns null. Both substitutes arrived in cbe7e6f7 (#198, 2026-11-10).
+- What you tried to save it: Collapsed gaps split runs at discontinuities, synthetic separators have no node, and image text comes from the same function. A stale span is clipped or discarded. Keep selector validation and the shared nullable API.
+- Must keep working, and how to check it: Ran `markPlugins` with throwing checks on 1,330 spans over emoji, collapsed spaces, a lone surrogate, image text and code. Neither check fired. A one-point span marked precisely the emoji.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: two fallback clauses.
+
+### R5-T12-5 Grouped paste insert IDs and creation flags
+- Class: B
+- Verdict: delete now
+- Merged from: S35-9
+- What: Grouped inserts return IDs solely to compute unused creation flags.
+- Places:
+  - `src/features/item/core/item-insert.ts:11-47` — keep the insert and conflict clause in this module as required by `oxlint.config.ts:134-141`. Separate the plain grouped statement from the single-item Change. Only the single path needs RETURNING, the boolean reader, individual budget guard, waiting-link cleanup and search writes.
+  - `src/features/item/core/pasted-item.ts:48-85,88-117` — in queuedGroup and queuedSteps separate the shared job steps from the single-save creation result. For each group member prepend the plain insert to the job writes and retain the job reader. Keep the shared timestamp, group budget guard, waiting-link cleanup, search writes and final Item read. Return a readonly array of Queued directly. Remove the sequence wrapper for each group member.
+  - `src/features/paste/core/item-queue.ts:121,125` — in writeRun read opened and item directly.
+- Proof: The only caller, writeRun at `src/features/paste/core/item-queue.ts:107-138`, determines added versus known from the run, including repeats. The guard at `src/features/paste/core/item-save.ts:76-87` detects competing insertion and deletion. groupWithinBudget at `src/features/access/core/agent-token-budget.ts:114-122` adds a statement without reading IDs. No replacement flag is needed on either database.
+- Must keep working: Preserve single-save creation results at `src/features/paste/core/item-queue.ts:67-74`, `src/features/paste/core/item-save.ts:118` and `src/features/item/core/supplied-publish.ts:113-117`. Check typechecking, lint and `test/batch-new-links.test.ts:1` for repeated links, concurrent deletion and reduced budgets. The earlier probe left a placeholder reader, so it did not verify the final signature split.
+- Step first: none
+- Goes before or with: independent of T12-1.
+- Rough lines that go: about five plus the group result fields.
+
+### R5-T12-6 Counting an unknown Export table as a refused row
+- Verdict: stays (an independent judge: Unknown Export table: The optional lookup at `src/features/backup/core/export-refused-records.ts:29-35` needs narrowing. Switching to knownTable at `src/features/backup/core/restore-rows.ts:158-163` moves the same check into a throwing helper. No separate refusal mechanism disappears.)
+- Merged from: S45-12
+- What it is, and which older thing it serves: Export has a row refusal for a missing table specification that its own table selection cannot produce.
+- Places:
+  - `src/features/backup/core/export-refused-records.ts:8,29-35` (`restorable`): replace the optional lookup with `knownTable` from `src/features/backup/core/restore-rows.ts:158-163`. Drop only `spec !== undefined &&`.
+- Proof: Both callers are internal. Initial records at `src/features/backup/core/export-record-files.ts:36-43` come from `src/features/backup/core/export-slice.ts:74-105`. Both prefetched and direct pages require columns at `src/features/backup/core/export-pages.ts:147,161`. `src/features/backup/core/export-records.ts:42-50` and `src/features/backup/core/backup-tables.ts:173-176` already reject an unlisted table. Changes at `src/features/backup/core/export-change-slice.ts:144` use only registry keys selected at `src/features/backup/core/export-change-records.ts:10,30-35,53-63`. `src/features/backup/core/restore-registry.ts:174-199` builds every specification from those keys or throws during initialization. The branch arrived with refusal reporting in 581dbaf8 (#1317, 2026-12-26).
+- What you tried to save it: Even an unexpected table in the change log only affects an inclusion test against known names. A delete record can lack a row, never its table. External zips still need the optional lookup and rejection at `src/features/backup/core/restore-check-scan.ts:43`.
+- Must keep working, and how to check it: Preserve length, row, size and deletion checks. Ran `test/export-refused-records.test.ts` and `test/restore-altered-zip.test.ts`.
+- Step first: none
+- Goes before or with: T07-4 also touches the row verdict. Keep the general refusal reporting required by R1-T12-1.
+- Rough lines that go: one condition.
+
+### R5-T12-7 Missing group maps after successful named matches
+- Verdict: stays (an independent judge: Named capture maps: All 19 reads account for optional groups in the native match type. Positional access changes how the captures are read. No-match and nonparticipating capture handling still matter.)
+- Merged from: U3-57
+- What it is, and which older thing it serves: Successful matches of these expressions always have a named group map. Only the fallback for an absent map is dead.
+- Places: Use `exec(...)?.[1]` for the first capture unless indicated. Preserve no-match handling and each actual value fallback. This avoids TypeScript's optional `groups` type without a non-null assertion.
+  - `src/core/contract/addresses.ts:13,27-33` (`DOTTED_TAIL`): check `quad === null` and parse `quad[0]`. The entire match is the dotted tail. Keep the IPv4 checks.
+  - `src/core/contract/article-embed-links.ts:8-9,16,22` (`YOUTUBE_PATH`, `VIMEO_PATH`): first capture for each. Keep the watch query path.
+  - `src/core/contract/body-text.ts:2,15` (`CHARSET`): first capture, keeping the UTF-8 default.
+  - `src/features/reddit/core/oembed-details.ts:11,24` (`SUBREDDIT_LINK`): first capture.
+  - `src/features/x/core/x-oembed.ts:27,80` (`IdOfUrl`): first capture.
+  - `src/features/x/core/x-paragraph.ts:15-20,111-119` (`WEIGHTED_TOKEN`): test `match[2] === undefined`. Emoji is capture one, single is capture two.
+  - `src/features/backup/core/export-format.ts:119,125` (`RECORD_NAME`): first capture. Keep prefix and null handling.
+  - `web/src/reader/official-box.ts:14-15,53` (`REDDIT_POST`): first capture.
+  - `test/statement-plans.ts:16,18,28,54-59,74,120,154` (`named`, `growingRead`, `READ`, `SCANNED`): first capture at all four reads. The three patterns supplied at lines 80, 84 and 231 all capture the name first.
+  - `test/exported-rows.ts:16,32` (`RECORDS`): first capture.
+  - `test/restore-altered-zip.test.ts:12,46` (same `RECORDS`): first capture.
+  - `test/owner-key-reset.test.ts:156` (reset log) and `test/share.test.ts:51` (saved ID): first capture in each inline expression.
+  - `tools/checks/doc-refs.ts:19,118` (`SYMBOL_SPAN`): first capture.
+  - `tools/sample-instance/instance.ts:27,151` (`LISTENING`): first capture.
+- Proof: A repository search for `.groups?.` found these 19 reads. Each expression declares a named capture, including all alternatives of the dynamic pattern callers considered together. A successful native match therefore has a map even if a particular group did not participate. Examples span c66a93c9 (#16, 2026-11-05), 2ab51b74 (#182, 2026-11-09), 793c7533 (#335, 2026-11-14), fd4eee87 (#583, 2026-11-18), b18827cf (#1092, 2026-12-20) and fdecfec6 (#1447, 2026-12-30). Test and tool sites include 87114f4f and 7a3cc556 (#1388 and #1397, 2026-12-28) and 5a4f4fcb (#1430, 2026-12-29).
+- What you tried to save it: Malformed URLs, headers and log lines can fail to match. Keep the first optional chain. X's catch-all and emoji alternatives really lack a single-character capture. A browser without named capture syntax would fail parsing the literal before this check. Do not remove guards on variables such as `RECORD_FILE.exec(key)?.groups` at `src/features/backup/core/export-format.ts:87-90` where no match also yields undefined.
+- Must keep working, and how to check it: Both typechecks and `test/address.test.ts`, `test/x-oembed-cut.test.ts`, `test/owner-key-reset.test.ts`, `test/share.test.ts` and `test/restore-altered-zip.test.ts` passed. Keep the capture indices aligned if the expressions change.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: 19 optional map reads, no whole lines required.
+
+### CHANGE T12-1
+- From: S43-12
+- Correct: Keep the requirement to stabilize YouTube keys before conversion. Reject both the unanchored replacement and the proposed replacement after every ampersand in `src/core/contract/links.ts:89-93` (untrackedQuery). Preserve distinct values such as `playlist?x=a??b` and `playlist?x=a?b`. Also preserve `watch?x=1&?v=a&v=b`. Today videoId reads the real v and selects b. Rewriting &?v to &v makes the first v win and selects a instead.
+- Places: Keep the first videoId lookup in `src/core/contract/share-addresses.ts:15-28,43-55` (youtubeAddress). Only if it fails, handle extra leading question marks on the first surviving pair after filtering. Strip those marks, recheck the exposed key for tracking, t and non-playlist list, and advance past empty or discarded pairs until the first retained pair is stable. Preserve subsequent pair names and values. Set a nonempty search with its explicit delimiter and retry videoId. Keep the existing mobile case at `test/link-identity.test.ts:38,49-60`. Check both first and second parses for the examples above, mobile watch???v=abc, playlist???utm_source=a and playlist?t=1&??t=2&list=P.
+- Step first: Apply the repair before inventory, collision resolution and conversion, including pending pages and Export. Only then replace the identity lookup in `src/core/kernel/link-naming.ts:131-139` (firstStored and namedItem) with equality in the list statement against the unique key at `src/core/schema/item-tables.ts:41`. Keep alias lookup and Restore's page identity and length checks at `src/features/backup/core/restore-rules.ts:36` and `src/features/item/core/captured-page.ts:31-43`. Remove only the alternative that reparses the stored key once canonical keys are guaranteed.

@@ -1,0 +1,106 @@
+# Y46
+
+### Y46-1 Digest "ahead" of its Item
+- Kind: removal
+- What / which older thing it serves: a Digest whose `generation` is higher than its Item's. It came only from Exports of builds before b18827cf (20 Dec 2026), which could read the Item before a refresh and its Digest after it.
+- Places: `src/core/digest-state/digest-stored.ts:23` `coversGeneration`, `:27` `DigestRule`, `:29` `digestOn(rule)`, `:39` `currentDigestOf`, `:43` `hasCurrentDigest` (becomes `hasDigest`), `:47` `hasAheadDigest`, `:55` `digestGenerationBy(rule)`, `:64` `aheadDigestDeletes`. Callers: `src/features/item/core/publish-sequence.ts:77`, `src/features/catalog/core/filing.ts:41`, `src/features/item/core/search.ts:152` (`placed`), `src/features/item/core/search-rebuilt.ts:125`, `:170`, `:171` (`ahead`); the `rule` parameters in `src/features/item/core/thread-generation.ts:10`, `:21`, `:30`, `thread-store.ts:21`, `:26`, `:37`, `item-selection.ts:58`, and every `digestOn("current")` / `digestOn("stored")`. Tests: `test/digest-state.test.ts:137` (the `ahead` cases), `test/served-reads.test.ts:70` and `:118`. Doc: `docs/architecture/module-rules.md:45`.
+- Proof: 654bde46 (#1039) added it and names the torn Export as the cause. b18827cf then made an Export write every change made while it runs, and today the last slice commits only when no later change exists (`src/features/backup/core/export-checkpoint.ts:22` `sliceHolds`, `quietAfter`), so Item and Digest in a finished zip agree. Live writes cannot create the state: a Digest is inserted with the Item's own generation under `generationCurrent` (`src/features/digest/core/digest-input.ts:54`), `digestCarried` copies the Item's generation in the same batch, and an Item's generation is only raised (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`). The tests reach it only by an `update digests set generation = generation + 1`.
+- Keep: `hasOlderDigest` and the comparison of thread generations. A Digest older than its Item is normal after a refresh. `keptByDigest` and `commentReadable` differ between the two rules by more than this case ("stored" skips `covered`), so do not merge those two blindly.
+- After it: a hand-made zip with such a Digest is accepted today and would then show it as current, and the next changed fetch could collide on the `threads` key. If that matters, let Restore refuse the record.
+- Needs a step first: on each Instance check that `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation` is 0. Refresh or re-digest any Item it finds.
+
+### Y46-2 Optional `authors` of a stored thread
+- Kind: removal
+- What / which older thing it serves: `authors?` was optional because Reddit threads had no author list. Reading Reddit threads ended with 1a54df54 (#1438).
+- Places: `src/features/source/core/stored-thread.ts:20`, `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`), `src/features/item/core/x-author-rows.ts:13` (`authors = []`).
+- Proof: the one producer of a `StoredThread` is `parseJoinedXThread`, which always sets `authors` (`src/features/x/core/x-thread.ts:185`); `parseXThread`, `x-api-stored.ts:40` and `x-verify-thread.ts:20` all go through it. Make the field required and drop both defaults. A test that builds a thread by hand may then need the field.
+- Needs a step first: none
+
+### Y46-3 File keys that `parseFileKey` refuses, in Export and Item notes
+- Kind: removal
+- What / which older thing it serves: a second path that leaves a stored file out when its key has the form of an Item file but is too long for `parseFileKey`. No row can hold such a key.
+- Places: `src/features/backup/core/export-items.ts:199` (`storedRead`, the whole condition; `itemId` and `kind` still have to come from `itemFileOf`), `src/features/item-note/core/item-files.ts:102` `unstorable` and its uses at `:104` and `:111`.
+- Proof: today's writers build short keys (`imageKey`, `POST_TEXT_STEM`). A zip can bring a long one, but Restore counts that file as missing (`src/features/backup/core/restore-file-window.ts:44`) and `namedFilesMissing` sets the column to null (`restore-files.ts:89`); `test/missing-text-fixtures.ts:21` proves this with a key of 2,100 digits. The checks in Restore are what refuses the input, and they stay. I did not find which build the path was written for.
+- Needs a step first: none. An invalid key left by an older build would make an Export stop with "The file ... is missing" instead of leaving the file out.
+
+### Y46-4 Size cut of a changed file in an Export
+- Kind: unsure
+- What / which older thing it serves: `storedRead` leaves out a file over `ITEM_FILE_BYTES`, silently. The main pass of the same Export has no such limit (`readEach`).
+- Places: `src/features/backup/core/export-items.ts:189` (`left-out`), `:205`, `:207`.
+- Proof: downloaded images are held to the same `IMAGE_MAX_BYTES` (`image-download.ts:82`). Two writers have no explicit check against the limit: the picture Codex makes (`made-picture.ts`, `codex-pictures.ts:47`) and long post text (`post-text-files.ts:25`). I could not show that neither can pass it. If both are bounded, `left-out` goes completely together with Y46-3.
+- Needs a step first: none
+
+### Y46-5 A patch release may carry no migration
+- Kind: removal, my choice
+- What / which older thing it serves: no particular build. The release tool compares `migrations/*.sql` with the newest stable tag, so that an install that follows a tag such as `1.4` can update and go back without a schema change.
+- Places: `tools/release-git.ts:8` `MIGRATION_FILES`, `:83` `hasCommit`, `:90` `fetchTag`, `:105` `migrationChanges`; `tools/release.ts:61` `refuseMigrations`, `:116` to `:122`, `:130` (the "with no migration file changed" text), `:164` to `:176`; `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: it has never applied: no stable release exists, and `check` returns early before 1.0.0 (`release.ts:164`, `beforeFirstStable`).
+- What he loses: after 1.0.0 nothing stops a patch release that changes the schema. `patchBaseline` also refuses a patch number that does not follow the newest stable release; that part is version order and can stay.
+- Needs a step first: none
+
+### Y46-6 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: saved comments of Reddit threads. Found while tracing `StoredThread`; the file is outside this share.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check`; `migrations/0000_library.sql:744`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), migration 0002 deletes every Reddit comment (`migrations/0002_one_digest.sql:153`), and the sibling check on `threads` already allows only `x` (`thread-tables.ts:33`).
+- Needs a step first: every Instance has applied migration 0002. Change it with the next baseline.
+
+## Looked old but stays
+- `digest-stored.ts:51` `hasOlderDigest`: the daily X check refreshes Items whose Digest is older than their text.
+- `thread-parse.ts:19`, `:23`, `:39` optional `authorId` and the comparison by name: an X thread from the Grok Bot or a caller carries no `authorId` (`x-wire.ts` `NO_AUTHOR_ID`).
+- `thread-parse.ts:30` generic `ThreadParse`: a thread is parsed both before and after its author parts are joined.
+- `export-record-line.ts:34`, `:38` refusals of a captured page: they refuse a record that Restore would not read.
+- `export-contract.ts:38` all eight `EXPORT_FAILURES`: each has a writer today, and four are never shown in Settings on purpose.
+- `export-contract.ts:122` `unfinished: null`: the state of an Export that still runs.
+- `export-contract.ts:119` `generations`: names the stored pieces of each try of the Export job.
+- `restore-state.ts:78` to `:84` defaults of 0: a running Restore has not written these counts yet.
+- `restore-sequences.ts:17` update and insert: `sqlite_sequence` has no row for a table that never had one.
+- `restore-sequences.ts:47` `jobKeyWrites`: names of restored files hold job ids, so new jobs must count on from them.
+- `zip.ts` ZIP64 parts: large Exports need them.
+- `origin-fetch.ts:4` status 530 pages: how Cloudflare reports an unreachable site today.
+- `use-countdown.ts:15` phase `unknown`: `deadline.left()` can be null.
+- `CopyableSecret.tsx:42` two looks: inside Settings and on the sign-in pages.
+- `package.json` `turndown` and `@mixmark-io/domino`: no import in the repository, but `defuddle` uses `turndown` and the Worker build points at both (`docs/architecture/fetchers.md:21`). I did not check the build.
+- `package.json` `deploy` with `--force`: a deploy after a change in the dashboard would stop without it.
+- `test/instance-database.ts:192` `latestMigration`: fills `d1_migrations` of the local D1 in the Restore tests.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/store/item-polling.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-line.ts: read
+- ~/.cache/threadsift-compat/src/test/check-writes-guards.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-toggle.ts: read
+- ~/.cache/threadsift-compat/src/test/instance-database.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-items.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-checkpoint.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/stored-thread.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-records.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/capacity.ts: read
+- ~/.cache/threadsift-compat/src/test/x-thread-client.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-names.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/CopyableSecret.tsx: read
+- ~/.cache/threadsift-compat/src/test/import-list.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/highlight-groups.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/page-answer.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/zip.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-short.json: read
+- ~/.cache/threadsift-compat/src/src/core/contract/export-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-sign-out.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-countdown.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-state.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/module-unavailable.ts: read
+- ~/.cache/threadsift-compat/src/test/held-timers.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/ports.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-stored.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-sequences.ts: read
+- ~/.cache/threadsift-compat/src/package.json: read
+- ~/.cache/threadsift-compat/src/test/item-files.test.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/local-answers.case.ts: read
+- ~/.cache/threadsift-compat/src/test/fitted-digest.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ServiceLines.tsx: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/origin-fetch.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/frame.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/thread-parse.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SettledAnnouncement.tsx: read
+- ~/.cache/threadsift-compat/src/test/waiting-links.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/release-git.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/GithubSection.tsx: read

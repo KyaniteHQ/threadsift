@@ -1,0 +1,163 @@
+### Y10-1 Tidy still reaches the bot as proposals
+- Kind: removal
+- Task reads repeat the old task name used by the webhook.
+- Places: src/features/ai/http/ai-task-routes.ts:65–69, src/features/ai/core/ai-task-read.ts:38, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/bot-task-kinds.ts:25–27.
+- Proof: The work registry names tidy (src/core/compose/bot-kinds.ts:13). Only kindForBot makes it proposals. Commit d33f7b97 and roadmap.md:27 explain the mismatch. Keep the route and unsupported-kind refusals.
+- Needs a step first: Teach and install tidy in the owner's bot skill (bot/skills/threadsift/SKILL.md:61–62), settle outstanding proposals deliveries and cached tasks, then switch both send and read. Otherwise the bot reports an unsupported task.
+
+### Y10-2 Missing quote list on bot intake
+- Kind: unsure
+- The bot callback accepts a post without quoted, the pre-bot-v8 form, as an empty chain.
+- Places: src/core/contract/x-wire.ts:125 (XBotThreadSchema), src/features/x/core/x-thread.ts:218–219, src/features/x/core/x-intake-answer.ts:60.
+- Proof: Commit 9b0f384e introduced the bot quote chain. The skill requires [] even for no quote (bot/skills/threadsift/SKILL.md:73). But d912940c kept the wire default while dropping the stored default. A current model may omit the field. The tree cannot establish whether accepting such answers is still wanted. Keep the separate Paste default at line 134 because the current agent contract omits quoted (src/features/paste/http/save-route-text.ts:9).
+- Needs a step first: Confirm whether the bot must tolerate omissions. If tightening, update the installed skill, settle pending callbacks and give valid bot fixtures explicit quote lists. Missing lists will then fail normal schema validation.
+
+### Y10-3 Single failed opening cannot return zero results
+- Kind: removal
+- Drop the synthetic OVERTAKEN for an empty successful result in saveOpened.
+- Places: src/features/paste/core/save-link.ts:235–237, saveUnopened at lines 210–225.
+- Proof: The caller supplies one element. Refusal, storage and settlement elsewhere each append exactly one pair or return Closed. The closed case is handled separately. Assert the single-result invariant and keep the real race outcome at line 192.
+- Needs a step first: none
+
+### Y10-4 Export cannot prefetch zero tables
+- Kind: removal
+- firstPages accepts an empty list and returns an empty map.
+- Places: src/features/backup/core/export-pages.ts:217–219, src/features/backup/core/export-slice.ts:25,74–96,146–161.
+- Proof: The sole caller takes up to 12 streams starting at a table. fill stops before changes and dispatches the file stream separately. Every earlier position is a table (src/features/backup/core/export-records.ts:42–47). Pass a nonempty list or assert that invariant. Empty tables still yield valid empty pages.
+- Needs a step first: none
+
+### Y10-5 Missing batch result treated as an empty table
+- Kind: removal
+- pages[at] ?? [] fabricates an empty page for a missing statement result.
+- Places: src/features/backup/core/export-pages.ts:217–224 (firstPages).
+- Proof: Each table produces one SELECT in order. A successful batch returns one result per statement including [] for zero rows. A failed batch rejects. Reject a broken result count instead of marking the table complete via pageOf at lines 172–180.
+- Needs a step first: none
+
+### Y10-6 Missing aggregate treated as no unfinished work
+- Kind: removal
+- unfinishedItems substitutes three zero counts when the aggregate yields no row.
+- Places: src/features/backup/core/export-pages.ts:256–265.
+- Proof: The COUNT expressions without GROUP BY or HAVING always produce one row, even with no Items. The scalar suppliedDigests count also returns zero on empty input. Preserve the actual counts and fail if the result is missing.
+- Needs a step first: none
+
+### Y10-7 Export cell fallback after validation
+- Kind: removal
+- cellsOf substitutes null for an undefined property.
+- Places: src/features/backup/core/export-pages.ts:30–36,116–121,173,191,245.
+- Proof: Both callers iterate the same plain row's own keys after PageRowSchema validated every value as null, a string or a finite number. Actual SQL null already passes through. Copy entries directly and keep the metadata filter.
+- Needs a step first: none
+
+### Y10-8 Unused readyExport deadline
+- Kind: removal
+- Retire the optional second argument and forward only the instance to stoppedExport.
+- Places: test/export-restore-fixtures.ts:138–141.
+- Proof: Commit 7091034e added the override and 28bc8046 removed the two-minute call. Every current readyExport fixture call passes one argument. Keep stoppedExport's override at line 130 for test/export-change-run.ts:58.
+- Needs a step first: none
+
+### Y10-9 GitHub test title describes deleted cases
+- Kind: removal
+- Remove “or a removal, and Verify names it” from the unreadable-token suite description.
+- Places: test/github-settings.test.ts:88,111–118.
+- Proof: Commit 28bc8046 deleted the foreign-seal removal and Verify cases. The surviving case observes unreadable and replaces the token. The other suite verifies a missing key, a different condition. Keep real unreadable-token handling and the replacement case.
+- Needs a step first: none
+
+### Y10-10 Bot update toggle cannot return Restoring
+- Kind: removal
+- Remove the bot toggle's restoring message slot and its Restoring result alternative.
+- Places: web/src/settings/BotUpdateSection.tsx:19,57–64, web/src/settings/SavedToggle.tsx:13,28–31.
+- Proof: The only SavedToggle user passes saveBotUpdate (web/src/settings/bot-update-api.ts:11–13). It uses savedSetting and parsedFrom, which return a validated BotUpdateView or throw (web/src/data/setting-save.ts:6–11, web/src/base/calls.ts:175–181). The PUT returns that view directly (src/features/ai/http/bot-install-routes.ts:109–111). Keep ordinary failure text and the shared hook's real Restore branch for web/src/data/ai-api.ts:55–64.
+- Needs a step first: none
+
+### Y10-11 Ended X checks without an end time
+- Kind: removal
+- checkLine silently hides a finished run lacking endedAt.
+- Places: web/src/settings/x-check-line.ts:66–72, src/core/contract/x-api-contract.ts:119–128.
+- Proof: After never and running, only done and failed remain. The database requires ended_at for both (migrations/0000_library.sql:896). runViewOf copies it and maps claimed to running (src/features/x/core/x-check-view.ts:21–32). Reject invalid combinations in the response schema and keep null for live and never states.
+- Needs a step first: none
+
+### Y10-12 Failed X check without a reason
+- Kind: removal
+- endedLine silently omits the failure reason when null.
+- Places: web/src/settings/x-check-line.ts:37–52, src/core/contract/x-api-contract.ts:119–128.
+- Proof: Only failed reaches this arm. The database enforces a non-null reason exactly for failed (migrations/0000_library.sql:897), copied at src/features/x/core/x-check-view.ts:32. Reject a malformed failed view at the boundary. Keep null for the other states.
+- Needs a step first: none
+
+### Y10-13 Unread X check response fields
+- Kind: removal
+- The settings response sends scheduled.looked and manual.slice even though only manual progress and scheduled slices are displayed.
+- Places: web/src/settings/x-check-line.ts:21–24,37–55,64–74, web/src/settings/XCheckPanel.tsx:115–116, src/features/x/core/x-check-view.ts:25–32,45–46.
+- Proof: Scheduled progress uses fixed waiting text. A manual run always covers all IDs (migrations/0000_library.sql:898). Neither field has another web reader. Narrow the two wire shapes with their parsers (src/core/contract/x-api-contract.ts:119–134). Keep stored values for scheduling and logging, including src/features/x/core/x-check-end.ts:34–36.
+- Needs a step first: Update the Instance and reload settings tabs together. Old parsers require both fields.
+
+### Y10-14 Highlights sends the Item save time
+- Kind: removal
+- Drop item.savedAt from the Highlights response and its saved-date promise.
+- Places: src/features/item/http/highlights-page-route.ts:26,43, src/features/item/core/highlights-page.ts:143,162, src/core/contract/highlights-page-contract.ts:19, test/highlights-page.test.ts:97–98.
+- Proof: The page groups by id and renders topic color, picture, title and source (web/src/highlights/highlight-groups.ts:13–25, web/src/highlights/HighlightGroups.tsx:17–25). The Item save time is never used for entry order or display. This route falls outside the published agent document (src/http/served-document.ts:84–89). Keep savedAt on library Items.
+- Needs a step first: Update the page parser and reload tabs with the Instance. Check owner scripts using this unversioned read-scoped route before dropping fields.
+
+### Y10-15 Highlights returns the internal cursor date
+- Kind: removal
+- Remove entry.date from the serialized entries only.
+- Places: src/features/item/http/highlights-page-route.ts:26,43, src/features/item/core/highlights-page.ts:164–178, src/core/contract/highlights-page-contract.ts:25.
+- Proof: The server needs the date for ordering and formatCursor. The client follows next and keys by kind and id (web/src/store/queries.ts:215–216, web/src/highlights/highlight-groups.ts:9–11). Neither web/src/highlights/HighlightEntry.tsx:18–59 nor the group renders dates. Strip it after pageTail and keep date in the cursor and sort.
+- Needs a step first: Coordinate parser, tabs and any owner scripts as in Y10-14.
+
+### Y10-16 Highlights returns unused image alt text
+- Kind: removal
+- Narrow the Highlights thumbnail to its URL, leaving the shared library image contract intact.
+- Places: src/features/item/http/highlights-page-route.ts:26,43, src/features/item/core/highlights-page.ts:145,161, src/core/contract/highlights-page-contract.ts:18.
+- Proof: web/src/highlights/ItemPicture.tsx:6–19 reads only image.url and renders a decorative picture with empty alt beside the title. The shared helper adds alt at src/core/contract/item-image.ts:14–15. Library rows actually use image.alt at web/src/frame/ItemArt.tsx:50.
+- Needs a step first: Coordinate parser, tabs and any owner scripts as in Y10-14.
+
+## Looked old but stays
+- src/core/contract/x-wire.ts:44,48,154 — the skill omits images on real answers (bot/skills/threadsift/SKILL.md:74), and bot replies lack the reply count supplied by the X API at src/features/x/core/x-api-map.ts:183.
+- src/features/paste/core/links-held.ts:15–40 — a current short link needs its alias on retry. test/x-short-link-refetch.test.ts:35–56 distinguishes the original short URL from the refetch address.
+- src/features/item/core/highlight-removal.ts:42–58 and src/features/ai/core/ai-settings-revision.ts:13–18 — another current tab can change the note, library or settings.
+- test/sweep.test.ts:44–95 — interrupted queue delivery and in-flight fetch files occur on the current build.
+- web/src/kit/SettingsForm.tsx:38,97,108 — the setup wizard uses WebhookForm outside Settings (web/src/bot-setup/BotSetupWebhook.tsx:11).
+- web/src/settings/BotUpdateSection.tsx:25–64 — missing reports, version differences and interrupted skill installs inform ordinary updates.
+- src/targets/node/claude-code.ts:226–249 — version and discovery failures concern the installed external CLI.
+- src/features/backup/core/restore-check.ts:50–59 — a migration mismatch is refused before parsing the full manifest. No old format is converted.
+- .github/workflows/extension-stores.yml:53–70 — current authentication alternatives are both parsed by tools/extension-store-access.ts:65–77.
+- test/x-oembed/status-404.html:1 — real external HTML exercises status-first 404 handling even with a non-JSON body (test/x-oembed.test.ts:14, src/features/x/core/x-oembed.ts:94–95).
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/ai/http/ai-task-routes.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-wire.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/AiForm.tsx
+- read ~/.cache/threadsift-compat/src/tools/ui-notes/look-file.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/save-link.ts
+- read ~/.cache/threadsift-compat/src/web/src/main.tsx
+- read ~/.cache/threadsift-compat/src/test/github-settings.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-github-form.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-waiting.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-thread.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/thread-view-columns.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/highlight-removal.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings-revision.ts
+- read ~/.cache/threadsift-compat/src/test/export-restore-fixtures.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/highlights-page-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/links-held.ts
+- read ~/.cache/threadsift-compat/src/test/sweep.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/StyleGroup.tsx
+- read ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/UPSTREAM.md
+- read ~/.cache/threadsift-compat/src/web/src/settings/BotUpdateSection.tsx
+- read ~/.cache/threadsift-compat/src/src/targets/node/claude-code.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/SharedItem.tsx
+- read ~/.cache/threadsift-compat/src/src/http/web-headers.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/SettingsForm.tsx
+- read ~/.cache/threadsift-compat/src/test/x-short-link-refetch.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/ItemArt.tsx
+- read ~/.cache/threadsift-compat/src/tools/readme-images/views.ts
+- read ~/.cache/threadsift-compat/src/test/delete-answers.test.ts
+- read ~/.cache/threadsift-compat/src/test/node-network-encoding.test.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-save-target.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/x-check-line.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-pages.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/reader-url.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/capture.ts
+- read ~/.cache/threadsift-compat/src/.github/workflows/extension-stores.yml
+- read ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md
+- read ~/.cache/threadsift-compat/src/test/x-oembed/status-404.html

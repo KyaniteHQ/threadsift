@@ -1,0 +1,127 @@
+# S03 · d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### S03-1 Exception for a removed Proposal test
+- Kind: removal
+- The test Instance still offers a way to let one undeclared HTTP 500 through.
+- Places: test/instance.ts:99,108,116,166,170 (`expectFault`), test/declared-answers.ts:87,90,95,105, test/declared-answers.test.ts:23,45, docs/testing.md:41 (last sentence).
+- Proof: f83b25e0 removed the call in test/topic-accept-units.test.ts with Proposals. The only invocation left tests the exemption itself on a synthetic app. Keep calling `checkAnswers` and checking undeclared responses, including the negative 500 case at test/declared-answers.test.ts:39.
+- Needs a step first: none
+
+### S03-2 Fetcher test timeout override
+- Kind: removal
+- `settledItem` still takes the longer wait of a deleted plug-in test.
+- Places: test/instance.ts:285,290 (`deadlineMs`).
+- Proof: 28bc8046 removed `own.settledItem(item.id, FETCH_DEADLINE_MS)` in test/fetcher-plugins.test.ts. Every remaining caller passes only the id. Omitting argument four of `until` preserves its default at test/library-fixtures.ts:90.
+- Needs a step first: none
+
+### S03-3 A final Save reply of “Saving…”
+- Kind: removal
+- The popup accepts its local progress state as the sole answer from the worker. The badge table also assigns that state a result badge.
+- Places: extension/lib/state.ts:19-21,44 (`SaveStateSchema`), extension/entrypoints/popup/main.ts:68-71, extension/lib/save-state-facts.ts:40-45.
+- Proof: extension/lib/save-port.ts:39-57 posts only the result of `savePage`. Its exits at extension/lib/save.ts:55-78 and extension/lib/save-request.ts:14-52 are terminal. Keep local “saving” for rendering and the explicit badge clear at extension/lib/save-port.ts:32. Exclude it from the reply type and parser so `ask` rejects it at extension/lib/state.ts:114-117 instead of leaving the popup waiting forever.
+- Needs a step first: none
+
+### S03-4 Unused permission result on a token conflict
+- Kind: removal
+- The worker sends `access` on `write: "token-needed"` and the options page requires it but ignores its value.
+- Places: extension/lib/state.ts:83-87 (`ChangeAnswerSchema`), extension/lib/change.ts:57, extension/lib/settings.ts:76-86.
+- Proof: Only “done” and “failed” use `accessKept`. The token conflict always becomes “new-address-token” with the stored view. Keep the conflict for concurrent settings changes and keep running `reconcileAccess` at extension/lib/change.ts:48 even on that path.
+- Needs a step first: update worker and options page together and reopen any old settings tabs.
+
+### S03-5 Colour for inline Extension hints
+- Kind: removal
+- The muted colour predates the move from inline help to popovers in 5218ebc4.
+- Places: extension/entrypoints/pages.css:81-83 (`.ext-hint` colour only).
+- Proof: Both hints at extension/entrypoints/options/settings-section.ts:36-37 go through `field` at lines 62-77,242-243. Before insertion, extension/lib/page-look.ts:26 sets `popover` on each. The more specific rule at extension/entrypoints/pages.css:85-93 sets the foreground on those popovers. Keep the positioning fallback for browsers without `position-area`.
+- Needs a step first: none
+
+### S03-6 Missing webRequest API after the grant became fixed
+- Kind: unsure
+- The worker can skip listening for request failures as though it had no webRequest permission.
+- Places: extension/wxt.config.ts:50, extension/lib/instance-call.ts:105.
+- Proof: c9415780 introduced an optional grant then made it fixed in the same change (docs/architecture/extension-and-threadsift-bot.md:10). I found no build omitting it. Whether either supported browser can still withhold the API in a running worker with this manifest needs platform confirmation. Keep `NO_WATCH` for actual listener registration failures at extension/lib/instance-call.ts:117-125.
+- Needs a step first: verify API availability in both browser targets before dropping the presence check.
+
+### S03-7 Refused recommended selection before Codex inspection
+- Kind: removal
+- The startup check handles a recommendation that fails its own model or effort check.
+- Places: src/targets/node/codex-cli.ts:90-93 (`surfacesPass`).
+- Proof: Lines 74-77 retain a recommendation only if the same catalog lookup already found the model and effort. Otherwise src/targets/node/slotted-cli.ts:102-105 returns CLI defaults directly. The second lookup at lines 117-123 cannot disagree on this fixed catalog. Pass a resolved recommendation or defaults directly, retaining both actual surface probes and refusal for invalid custom choices.
+- Needs a step first: none
+
+### S03-8 Second pre-abort path during synchronous spawn
+- Kind: removal
+- `Execution.run` handles an already aborted signal a second time before installing the listener.
+- Places: src/targets/node/cli-process.ts:122-123,210-226.
+- Proof: `runProcess` already returns for an aborted signal. Construction, slot bookkeeping and `run` execute synchronously with no yield or caller callback between the checks (src/targets/node/slots.ts:66-68). The child does not receive the signal in its spawn options. Keep the first check and the listener for later aborts.
+- Needs a step first: none
+
+### S03-9 Missing PID when signalling a running child
+- Kind: removal
+- `signalChildGroup` silently skips signalling if the spawned child lacks a PID.
+- Places: src/targets/node/cli-process.ts:101,162-165.
+- Proof: The early return on line 101 precedes registration of every event that can call `stop` or `exited`, including abort. The no-PID error path at lines 174-178 calls neither. Carry the established PID into the callbacks to eliminate only the second missing-PID branch. Keep ESRCH handling for a process group that has gone away.
+- Needs a step first: none
+
+### S03-10 Wait with a reason but no retry time
+- Kind: removal
+- The last condition in `waitOf` silently hides a wait when only the retry time is null.
+- Places: src/http/item-view.ts:31 (`retryAt !== null` after the reason check).
+- Proof: Both scalar subqueries at src/core/jobs/job-waiting.ts:23-39 use the identical predicate in one SELECT (src/features/item/core/item-view-columns.ts:30, src/features/item/core/item-selection.ts:60-67). A non-null reason proves a matching job exists and every match has a non-null time (src/core/schema/job-tables.ts:61). Represent the pair together or assert the invariant. Keep the no-job case and status filtering.
+- Needs a step first: none
+
+### S03-11 Missing first field in the case-folding generator
+- Kind: removal
+- `mappingsOf` falls back to no fields and to a missing first field.
+- Places: tools/case-folding/build.ts:34 (`?.split`, `?? []`, `from = ""`).
+- Proof: Splitting a string on a literal nonempty separator without a limit always yields a first string, including the empty string for a blank or comment line. Both splits therefore have element zero. Keep handling absent later fields and checking the downloaded bytes at lines 112-119.
+- Needs a step first: none
+
+## Looked old but stays
+- src/targets/node/web-routes.ts:38,47 — d30ec59a established the same index redirect on both targets. vite.web.config.ts:35 and tools/worker-headers.ts:22 still emit a real _headers file that would otherwise be served.
+- src/targets/node/claude-code.ts:48,226,249 — the installed external CLI varies independently of Threadsift. Its version gates the recommendation and a failed model listing uses the documented list.
+- src/targets/node/cli-process.ts:38-39,184 — src/targets/node/codex-pictures.ts:34 reads partial stdout to identify even an interrupted picture run.
+- extension/entrypoints/background.ts:11-16 — a permission grant can outlive an interrupted settings write today (extension/lib/settings.ts:131-139). Reconciliation also runs on browser updates, with no Reddit-specific cleanup left in the listener.
+- extension/lib/credentials.ts:9-21 — first use has neither key and damaged local storage must still fail closed. The removed origin-only writer already required a stored token (c9415780).
+- extension/lib/save.ts:56 and extension/lib/text.ts:4 — the current Reddit path deliberately saves a link without captured content. GLOSSARY.md:71-72 still describes a separate manual action at src/features/item/http/pasted-text-routes.ts:32.
+- smoke/smoke.spec.ts:31,65 — logout and Restore invalidate sessions or library state even with two tabs of the same build.
+
+## Files
+- read `~/.cache/threadsift-compat/src/src/targets/node/claude-code.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/cli-capture.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/cli-process.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/setup-code.ts`
+- read `~/.cache/threadsift-compat/src/docs/guides/github-token.md`
+- read `~/.cache/threadsift-compat/src/src/targets/node/unread-body.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/web-routes.ts`
+- read `~/.cache/threadsift-compat/src/GLOSSARY.md`
+- read `~/.cache/threadsift-compat/src/src/targets/node/codex-cli.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/codex-home.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/codex-process.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/codex-protocol.ts`
+- read `~/.cache/threadsift-compat/src/tools/case-folding/build.ts`
+- read `~/.cache/threadsift-compat/src/src/http/routes.ts`
+- read `~/.cache/threadsift-compat/src/extension/.gitignore`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/background.ts`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/capture.ts`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/options/index.html`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/options/main.ts`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/pages.css`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/popup/index.html`
+- read `~/.cache/threadsift-compat/src/extension/entrypoints/popup/main.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/capture-page.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/config.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/credentials.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/page-look.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/save.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/state.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/text.ts`
+- read `~/.cache/threadsift-compat/src/extension/package.json`
+- read `~/.cache/threadsift-compat/src/extension/tsconfig.json`
+- read `~/.cache/threadsift-compat/src/extension/wxt.config.ts`
+- read `~/.cache/threadsift-compat/src/src/http/item-view.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/tab-result.ts`
+- read `~/.cache/threadsift-compat/src/smoke/live.spec.ts`
+- read `~/.cache/threadsift-compat/src/smoke/smoke.spec.ts`
+- read `~/.cache/threadsift-compat/src/test/access.test.ts`
+- read `~/.cache/threadsift-compat/src/test/instance.ts`

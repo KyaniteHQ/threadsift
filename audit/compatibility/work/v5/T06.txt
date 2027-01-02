@@ -1,0 +1,26 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T06, hunt round 4
+
+Checked at d87f10a4.
+
+## Covered
+- H06-8 -> T06-1 and T06-2. It says "my choice" because a Restore could go on with rows of the old form after an update. With both entries each job attempt still compares the migration once in `readManifest`, and the Restore pauses. "Delete after a step" stays right
+- H09-2 -> T06-1 and T06-2 (every place)
+- H11-5 -> T06-1 and T06-2. `restore-check-unit.ts:96` is `UnitInput`, which T06-2 names (`migration` goes, the rest stays). `test/restore-steps.test.ts:95-108` is the end of one test and the whole next one: T06-1 deletes only `:90` and the title words of the first, and the second whole
+- P01-11 -> T06-1. Its `restore-lifecycle.ts:6,7` is a misread of `0006` and `0007`, the migrations whose guards are in T06-3 and T01-1
+- P10-16 -> T06-2, which answers its open question: the read at the start of a job attempt already exists (`attemptUnits`, `restore-job.ts:130-142`), so one read is enough and costs no extra call. The `fence` of a unit is made from the run and the deadline (`restore-job.ts:120`) and does not use the migration
+- P16-1 -> T06-1 and T06-2 (`restore-job.ts:79-91` is `savedUnit` in T06-2)
+- P17-1 -> T06-1 and T06-2. Its loss, "a mismatch is caught only by SQL errors", does not hold for a new migration: `readManifest` refuses at the next job attempt. Only the case of two builds running at once is lost, and T06-2 names it
+- P17-8 -> R3-T06-2 (the same thing as R3-T10-2, so report it once; the value in the test is at `test/restore-lifecycle.test.ts:255`, as R3-T06-2 says). `restore-start-clearing.ts:32` only calls `startRefused` and needs no change. Its step "none" is too weak: the new trigger must be in the database first
+- P27-1 -> T06-1 (every place, also the guard in `createRestore` at `restore-upload.ts:31-45`)
+- Q12-12 -> T06-1 and T06-2
+- Q14-9 -> T06-1 and T06-2
+- Q2-1 -> T06-1, and T06-3 for the condition in the migrations. `restore-routes.ts:69` needs no edit of its own: it prints the constant `OPEN`, which T06-1 shortens, and its sentence about an open restore that has written records stays true for `running` and `paused`
+- Q2-2 -> T06-1 and T06-2
+
+## Changes to known entries
+None.
+
+## New entries
+None.

@@ -1,0 +1,40 @@
+<!-- nearest known entries: T08-6, R4-T16-1, T10-4, T11-2; places not in those: none; places in no known entry at all: none -->
+### H08-6 Superseding AI tasks at Restore finish
+- Kind: removal
+- Drop the finish batch's oldTasks write left after a9a050a2.
+- Places: src/features/backup/core/restore-finish.ts:35, src/features/backup/core/restore-start.ts:40, src/features/backup/core/restore-start-clearing.ts:18, src/core/ai-tasks/ai-task-lifecycle.ts:233.
+- Proof: Start deletes all tasks. The zip excludes them (src/features/backup/core/backup-tables.ts:27, test/backup-tables.test.ts:50). The only insertion uses heldBatch (src/features/ai/core/ai-task-writes.ts:38, src/core/library-hold/restore-hold.ts:20,48), blocked while running or paused. Keep Start invalidation including pending Verify calls.
+- Needs a step first: finish or cancel any earlier Restore.
+
+<!-- nearest known entries: T08-2, T05-14, T05-2, R5-T05-5; places not in those: migrations/0003_passkeys.sql:1; places in no known entry at all: migrations/0003_passkeys.sql:1 -->
+### H12-19 Pre-passkey rollback warning
+- Kind: removal
+- Retire the special instructions for an owner-key change on a build that cannot revoke passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`, `migrations/0003_passkeys.sql:1`.
+- Proof: Only rollback before 94d0bedd creates the described blind spot. Keep current key rotation and passkey revocation.
+- Needs a step first: Exclude that rollback and check for surviving credentials if an old build ever changed the key.
+
+<!-- nearest known entries: R5-T08-1, R5-T04-122, R5-T30-110, R5-T12-4; places not in those: none; places in no known entry at all: none -->
+### U3-49 Missing Highlight siblings and rewritten tree
+- Kind: removal
+- The current sibling and top-level rewrite have optional fallbacks.
+- Places: web/src/reader/highlight-marks.ts:103-104,167
+- Proof: The index comes from siblings.flatMap at 152. The root has no piece of its own, so rewrite returns one unchanged or rebuilt root. Keep neighbor checks and the optional value.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-7, T17-2, R3-T25-6, T28-2; places not in those: none; places in no known entry at all: none -->
+### Y17-10 Earlier deploy, configuration and browser instructions
+- Kind: removal
+- Retire advice for pre-cf GitHub copies and former secrets files, old vault credentials, unsaved drafts before the browser change, PASSWORD_RESET_CODE, removed Provider keys and Grok CLI environment switches.
+- Places: CHANGELOG.md:7,21,32,38-39,43.
+- Proof: These Unreleased clauses address installations predating the removals (11b9f845 for vault, 71e9f1fc for Providers, c8dedb30 for Grok CLI). A fresh install has no former settings or drafts to migrate. Keep current resource naming, reset code requirements, Note loss warnings, X reader choices and spending notices.
+- Needs a step first: save open drafts, check each deployment's bindings and configuration and account for obsolete credentials before retiring those instructions.
+
+<!-- nearest known entries: R6-T08-1, R5-T08-13, R5-T27-13, R5-T27-10; places not in those: none; places in no known entry at all: none -->
+### Y50-14 Repeated node and depth tests
+- Kind: removal
+- Narrow internal parameters and remove unreachable fallbacks in chainedResults, all, columnsAsserted, columnsOfCallback, passed, columnsAnswered, answeredRows and destructured.
+- Places: tools/checks/writes/tested-findings.ts:80,121,439,470,505,650,738,973.
+- Proof: The function buckets at lines 116–120 match isFunction exactly (tools/checks/writes/source-model.ts:73–78,228–240). Keep body checks. Lines 423–429,629–635,715–729 already narrow calls, and columnsAsserted only receives depth zero. Callback matching requires a member via source-model.ts:87–90. All passed callers at 445,654,748,1022 have resolved a call. Line 960 requires ObjectPattern before destructured. Keep the actual recursion limits and method-name tests.
+- Needs a step first: none.
+

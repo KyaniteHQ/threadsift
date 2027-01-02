@@ -1,0 +1,51 @@
+A: 2, B: 0, C: 4, wrong: 0, changes kept: 0, changes dropped: 0
+## Kept
+### R5-T11-4 Restore helpers still accept missing setup
+- Class: A (retired Restore tests that ran without setup)
+- Verdict: delete now
+- Merged from: S16-12
+- What it is: The optional callback and the suite's Highlight claim survive the tests that used them.
+- Places:
+  - `test/restore-rows.test.ts:20` (`describe`): end the description after “leaves out”.
+  - `test/restore-rows.test.ts:45-48` (`started`): require `prepare` and call `await prepare(target)`.
+  - `test/restore-rows.test.ts:53-56` (`restored`): require the same callback and keep forwarding it.
+- Proof: 28bc8046 removed calls including `restored(repeated)`, `started(withCopiedLines(...))` and the Highlight placement case with `restored(lost)`. The remaining direct call at `test/restore-rows.test.ts:78` passes `saveProvider`. Neither surviving test checks Highlight placement.
+- What you tried to save it: The missing-file case at `test/restore-rows.test.ts:111` needs no Provider, but `test/missing-text-fixtures.ts:85-106` requires setup and supplies the repair observer.
+- Must keep working, and how to check it: Run restore-rows for queued Digests, dropped rows, missing files and repair bounds. Keep production Highlight anchoring.
+- Step first: none
+- Goes before or with: independent.
+- Rough lines that go: three optional markers and one clause.
+
+### R5-T11-5 Arbitrary replacement destination in the visitor redirect
+- Class: A (canonical Topic page redirect)
+- Verdict: delete now
+- Merged from: S27-2
+- What it is: The deleted Topic page could redirect to a different Topic key. The only remaining sender always redirects to the Library.
+- Places:
+  - `web/src/app/App.tsx:38` (visitor effect): call `replace(visit)`. Keep the Library import for `web/src/app/App.tsx:18`.
+  - `web/src/base/routing.ts:32` (`Route.replace`) and `web/src/base/routing.ts:131-133` (callback): drop the destination parameter and omit `to` from the dispatched event.
+  - `web/src/base/route-state.ts:43` (`RouteEvent`): remove `to` only from the replace variant. At `web/src/base/route-state.ts:200-204` (`reduceRoute`), return `replaced(now, { address: settled(LIBRARY_PATH), back: null })`.
+- Proof: ccddf067 deleted `useCanonicalAddress` and its call to `replace(topicPath(answeredKey), visit)`. The remaining sender at `web/src/app/App.tsx:28-39` always passes `LIBRARY_PATH`, defined as `/` at `web/src/base/address.ts:9`. That address cannot be an Item.
+- What you tried to save it: History writes are outputs. Rapid opens and Item steps still use `replaced` separately at `web/src/base/route-state.ts:167` and `web/src/base/route-state.ts:198`. Preserve the stale visit guard at `web/src/base/route-state.ts:189`.
+- Must keep working, and how to check it: Run route-state tests. Check visitor replacement without a history push, a late effect after navigation and Back after stepping through Items.
+- Step first: none
+- Goes before or with: change sender and reducer together.
+- Rough lines that go: two lines and a parameter across three files.
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T11-1 Note planning checks for a thread twice: Both branches at `src/features/item-note/core/plan-source.ts:108` run today. A threadless Item skips building the view. The join at `src/features/item/core/thread-read.ts:143-150` makes the two empty results equivalent, but the projection has a live consumer.
+- R5-T11-6 Fixed SQL operands: Drizzle declares `SQL | undefined` at `node_modules/drizzle-orm/sql/expressions/conditions.d.ts:63` and `node_modules/drizzle-orm/sql/expressions/conditions.d.ts:80`. Replacing type-driven defaults with SQL wrappers, as at `src/core/jobs/job-finish.ts:44`, trades one way of satisfying the types for another.
+- R5-T11-7 Item revision trigger columns: The generator at `src/features/item/core/item-revision-triggers.ts:82-93` watches all non-reading columns. Narrowing it adds four exceptions to a current rule. URL updates actually fire it in `test/digest-key-retry.test.ts:48`, `test/openapi.test.ts:66` and `test/x-intake-answer.test.ts:62`, even though those tests do not require the bump.
+- R5-T11-9 Job fixture attempt count: The local helper at `test/job-claims.test.ts:33`, `test/job-claims.test.ts:59` and `test/job-claims.test.ts:71` always supplies zero. Substituting a literal simplifies test setup. The reset case sets two separately at `test/job-claims.test.ts:189`, and the history shows no retired caller.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T11-1, R5-T11-2 (stays), R5-T11-3 (stays), R5-T11-4, R5-T11-5, R5-T11-6, R5-T11-7, R5-T11-8 (stays), R5-T11-9. H11-6 was already assigned to T11-1. No CHANGE entries.

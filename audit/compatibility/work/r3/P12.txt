@@ -1,0 +1,129 @@
+# P12 (third round): Highlights and Notes, Item notes, UI notes tool
+
+### P12-1 The Highlight status `ambiguous` beside `gone`
+- Kind: removal
+- What / which older thing it serves: A Highlight that lost its place is stored as either `gone` (words missing) or `ambiguous` (words found more than once). Only the lost-Highlight Proposals kept that difference, as their `reason`; the reason went in b18827cf (#1092) and the Proposals themselves in f83b25e0 (#1435).
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18` and `:89` (`Anchor`, `anchorIn`), stored through `src/features/item/core/highlight-places.ts:77` (`placeOf`), column `src/core/schema/highlight-tables.ts:20`; the value list is also walked by `test/restore-row-rules.test.ts:60`
+- Proof: Today's build does write `ambiguous`, but nothing tells it from `gone`. Every reader asks only "attached or not": `highlights.ts:66` (answers `unattached` for both), `highlights-page.ts:87` (`found`), `item-files.ts:86` (`found`), `highlight-save.ts:39`, `HIGHLIGHTED_COMMENT`. The Reader text covers both cases in one sentence (`NOT_FOUND`: "missing or appears more than once"). The one place that names `gone`, `placeWithdrawn` (`highlight-places.ts:38`), needs an empty prefix and suffix with `hint` above 0, which only `reanchoredPost` writes, and it writes `gone` itself. `anchorsHold` only compares the stored value with itself. The logic that refuses to guess between two places stays; only the separate stored word goes, so `anchorIn` answers `gone` there. At b18827cf^ `HIGHLIGHT_REASONS = ["gone", "ambiguous"]` was the list of Proposal reasons.
+- Needs a step first: change stored rows from `ambiguous` to `gone` in the one-time conversion (`update highlights set status = 'gone' where status = 'ambiguous'`) and take a new Export. An Export and a Restore judge the column by this list, so a row left behind would be refused. There is no CHECK on the value in the database.
+
+### P12-2 CSS rule `.app .bones .it-pic::after`
+- Kind: removal
+- What / which older thing it serves: It hides a pseudo-element on the picture placeholder of the loading screens. No stylesheet draws such a pseudo-element.
+- Places: `web/src/highlights/highlights-page.css:162-164`
+- Proof: The whole of `web/src` and `design` has `::after`/`::before` only on `.it-open`, `.it-topic-link, .wl-url`, a Topic filter choice, `.frame`, the gallery `.lib-main`, `.hp-open`, and the parts at `library.css:119` and `page-parts.css:16`; none is on `.it-pic` (its rules are `page-parts.css:78`, `library.css:282,369,397,400,404,625` and the Style files). The rule came with the Styles in 5218ebc4 (#1140) and was moved here by ccddf067 (#1436). `content: none` on an element without generated content does nothing.
+- Needs a step first: none
+
+### P12-3 The migration test of the Highlight note
+- Kind: removal
+- What / which older thing it serves: The whole file tests that migration `0008_highlight_note.sql` converts a library of the build before it (Highlights without a note, an open Export, an open Restore).
+- Places: `test/highlight-note-migration.test.ts:1-64`; it is one of the users of `olderLibrary`, `converted`, `reading`, `OPEN_RESTORES`, `assertRefusedWhole` in `test/migration-fixtures.ts`
+- Proof: `olderLibrary(folder, "0008", ...)` builds a database from migrations 0000 to 0007 only, which no empty start of today's build leaves behind. With a single baseline the file `0008` and the state before it no longer exist. What today's build does with notes is covered by `test/highlight-note.test.ts`. The default 0 of `highlights.note_revision` is not part of this: see the last section.
+- Needs a step first: the single baseline must replace 0000 to 0008, and every Instance must have run 0008 (or its data been converted) before
+
+### P12-4 The `aliases` line in the front matter of an Item note
+- Kind: unsure
+- What / which older thing it serves: Each Markdown note in an Export carries `aliases: ["<title>"]`, a property that Obsidian reads. It was added for the copy in an Obsidian vault, which 11b9f845 (#1434) removed.
+- Places: `src/features/item-note/core/item-note.ts:71-73` (`frontMatter`); test text `test/item-note-format.test.ts:14`
+- Proof: The notes of the Export (#398) had no such line. f08217b5 (#562) added it with the reason in its doc: the vault file was named `note-<Item id>.md`, so the alias gave the note its title. Only the vault used names with the id; the Export names the file after the title (`noteFileName`) and puts the title in the `# ` heading. Nothing in the repository reads the line, and Restore does not read the notes. The doubt: an owner who opens an unpacked Export in Obsidian can still find a note by its exact title, because the file name holds only a shortened, lower-case form. No doc or test states that as a wanted feature, and `roadmap.md:93` names an Obsidian copy only among the later ideas that the owner has not promoted.
+- Needs a step first: none
+
+### P12-5 `savedAt` of the Item, and `date`, in the answers of the Highlights page
+- Kind: unsure
+- What / which older thing it serves: The groups of the Highlights page once showed the saved date of the Item and the age of each entry. The redesign 5218ebc4 (#1140) removed both from the screen, and the fields stayed in the answer.
+- Places: `src/core/contract/highlights-page-contract.ts:19` (`savedAt`) and `:25` (`date`), filled at `src/features/item/core/highlights-page.ts:143,162,164`, described at `src/features/item/http/highlights-page-route.ts:26`; tests `test/highlights-page.test.ts:96-98`, `test/highlights-paging.test.ts:20,27`
+- Proof: At 5218ebc4^ `web/src/HighlightEntry.tsx:36,56` drew both. In today's `web/src/highlights` nothing reads `item.savedAt` or `entry.date`, and the Extension and the bot do not call `GET /api/highlights`. `CHANGELOG.md:37` states the owner's rule that answers carry no field that these three do not read. The doubt: the route also takes an agent token with the `read` scope (`test/openapi.test.ts:197`) and its description promises both fields, so an agent of today can use them. `date` is in any case needed inside the server, because `formatCursor` builds `next` from it; only sending it would stop. `savedAt` could go whole.
+- Needs a step first: decide whether agents should get these dates; if not, check that no script of the owner reads them
+
+### P12-6 A stored Item file whose name is too long is left out of the Export
+- Kind: unsure
+- What / which older thing it serves: `unstorable` recognises a file key that Restore accepts but that the file store can never hold, because its name is above `FILE_NAME_MAX`, and plans the Item without that file.
+- Places: `src/features/item-note/core/item-files.ts:102-104` and `:111`; the same case in `storedRead`, `src/features/backup/core/export-items.ts:199` (`parseFileKey(key) === null`), and in `test/restore-altered-zip.test.ts:59-60` and the test "counts a text file as missing when the file store refuses its name"
+- Proof: Today's builds make names such as `post-<job>-<n>.md` and `img-<job>-<n>-<n>.<ext>`, always far below the limit, and no earlier build is known to have made longer ones. The only way in is a zip changed by hand, whose `post_text_key` passes `isRestorableFile` (`src/core/contract/file-references.ts:23`), which has no length limit. So this tolerates odd input and does not refuse it. If `isRestorableFile` also asked `parseFileKey(key) !== null`, Restore would refuse such a row with `format` and these branches would have no input. The doubt: this is a choice about altered zips, not proven support for an older build, and the change has to come with that refusal, or an Export of such a library fails.
+- Needs a step first: none for his own data, unless he once restored a hand-made zip
+
+### P12-7 The `mouseup` event in the sample Instance's Highlight step
+- Kind: removal
+- What / which older thing it serves: The tool sends a made-up `mouseup` after it selects a passage. Nothing in the app listens for it; the origin is the first screenshot script (00cd0c87, #882).
+- Places: `tools/sample-instance/seed-highlights.ts:40`
+- Proof: No file in `web/src`, `tools`, `test` or `extension` has a `mouseup` listener. The selection is read on `selectionchange`, which the tool also sends one line earlier, and on `pointerup` and `pointercancel` (`web/src/reader/use-selection-draft.ts:48-51`, `watchSelection`). `pressed` starts false and the script sends no `pointerdown`, so `selectionchange` alone opens the box.
+- Needs a step first: none
+
+### P12-8 The second check that a stored picture is a picture
+- Kind: removal
+- What / which older thing it serves: `noteInputOf` keeps only those stored files whose key has the form of an image key. Every file in that list is an image, so the condition is always true.
+- Places: `src/features/item-note/core/item-files.ts:91` (`itemFileOf(key)?.kind === "image" ? [key] : []`, which becomes `key`; the import of `itemFileOf` at `:3` goes with it)
+- Proof: The list comes only from `storedFilesOfItems` (`src/features/item/core/media-reads.ts:59`), which reads `media.file_key`. Post text has its own column and is not in the list. Restore refuses a media row whose key is not an image key of the same Item (`FILE_REFERENCES.media.kind`, `holdsFileReference` in `file-references.ts:31`, called at `restore-registry.ts:214`), and the reader of the pictures names each file with `IMAGE_STEM`. A key of an unknown form would also serve no picture, because `noteMarkdown` only looks up addresses that stand in the text. No older form is known, so this is a plain double check since 72853412 (#899).
+- Needs a step first: none
+
+## Looked old but stays
+- `highlights.note_revision` default 0 (`highlight-tables.ts:23`): `highlightInsert` names no note revision, so each new Highlight takes the default.
+- Indexes `highlights_created_at` and `notes_updated_at`: SQLite's plan for the page order of the Highlights page uses both (checked on a database built from the migrations). `highlights_item` serves the reads and deletes of one Item.
+- `placeWithdrawn` and `WITHDRAWN_HINT` (`highlight-places.ts:36-40`): the Daily check writes this mark today, so that a later refresh does not attach the Highlight to other words again.
+- `hint` beside `start`: the last known place, used when a Highlight without a place is looked for again.
+- `notes` rows with `body` null: a cleared Note keeps its revision, so a late save from another tab is refused.
+- A repeat of a Highlight note save answers 200 (`highlight-note.ts:59`) and an existing passage answers 200 and not 201: retries after a lost answer.
+- `unansweredRevision` and the attempts in `note-state.ts`: lost answers and a second tab of the same build; `test/note-orders.test.ts` reaches each one.
+- `planAlone` and `asked` in `plan-source.ts:152-169`: `readAgainOnce` asks again for an Item whose file went missing during the read.
+- `ownedBy` in `item-files.ts:59`: refuses a key of another Item, so corrupt data ends the Export with a named file.
+- The escapes for `[[`, `![` and `%%` in `note-markdown.ts:97`: they keep a stranger's text from acting in a note app; the Export writes these notes today.
+- The name prefix `note-` and the limits of the slug in `item-note.ts`: the note lies beside `post-` and `img-` files, and the title is free text.
+- `id:` in the front matter: older than the vault copy, part of the Export since #398.
+- The optional `counts` in `HighlightsReadResponseSchema`: a page read with a cursor leaves them out.
+- `HIGHLIGHTS_PAGE` texts and all other `hp-` and `fl-bones` classes: each has a user.
+- `tools/ui-notes/*` and `web/src/app/ui-notes.tsx`: a current tool for the owner; the 12 hours in `show-link.ts` are the life of its link.
+- "older" and "old revision" in the note tests: a stale screen of the same build.
+
+## Files
+- /home/user/ts-src/test/highlight-note-box.test.ts: read
+- /home/user/ts-src/test/highlight-note-migration.test.ts: read
+- /home/user/ts-src/test/highlight-note.test.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-note.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-places.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-publish.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-removal.ts: read
+- /home/user/ts-src/src/features/item/http/highlight-routes.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-save.ts: read
+- /home/user/ts-src/test/highlight-selector.ts: read
+- /home/user/ts-src/src/core/schema/highlight-tables.ts: read
+- /home/user/ts-src/web/src/reader/highlight-target.ts: read
+- /home/user/ts-src/web/src/reader/highlights-context.ts: read
+- /home/user/ts-src/src/core/contract/highlights-page-contract.ts: read
+- /home/user/ts-src/test/highlights-page-fixtures.ts: read
+- /home/user/ts-src/src/features/item/http/highlights-page-route.ts: read
+- /home/user/ts-src/test/highlights-page-size.test.ts: read
+- /home/user/ts-src/web/src/base/highlights-page-text.ts: read
+- /home/user/ts-src/src/core/contract/highlights-page-wire.ts: read
+- /home/user/ts-src/web/src/highlights/highlights-page.css: read
+- /home/user/ts-src/test/highlights-page.test.ts: read
+- /home/user/ts-src/src/features/item/core/highlights-page.ts: read
+- /home/user/ts-src/test/highlights-paging.test.ts: read
+- /home/user/ts-src/src/features/item/core/highlights.ts: read
+- /home/user/ts-src/src/features/item-note/core/item-files.ts: read
+- /home/user/ts-src/test/item-note-format.test.ts: read
+- /home/user/ts-src/src/features/item-note/core/item-note.ts: read
+- /home/user/ts-src/tools/ui-notes/look-file.ts: read
+- /home/user/ts-src/test/note-conflict.test.ts: read
+- /home/user/ts-src/src/core/contract/note-contract.ts: read
+- /home/user/ts-src/test/note-hostile-text.test.ts: read
+- /home/user/ts-src/test/note-late-save.test.ts: read
+- /home/user/ts-src/src/features/item-note/core/note-markdown.ts: read
+- /home/user/ts-src/test/note-orders.test.ts: read
+- /home/user/ts-src/test/note-page.ts: read
+- /home/user/ts-src/test/note-refused-save.test.ts: read
+- /home/user/ts-src/src/features/item/http/note-routes.ts: read
+- /home/user/ts-src/web/src/reader/note-state.ts: read
+- /home/user/ts-src/src/core/schema/note-tables.ts: read
+- /home/user/ts-src/web/src/store/note-writes.ts: read
+- /home/user/ts-src/test/noted-library.ts: read
+- /home/user/ts-src/src/features/item/core/notes.ts: read
+- /home/user/ts-src/test/passage-fixtures.ts: read
+- /home/user/ts-src/src/features/item-note/core/plan-source.ts: read
+- /home/user/ts-src/src/features/item/core/search-highlights.ts: read
+- /home/user/ts-src/tools/sample-instance/seed-highlights.ts: read
+- /home/user/ts-src/tools/ui-notes/serve.ts: read
+- /home/user/ts-src/tools/ui-notes/show-link.ts: read
+- /home/user/ts-src/tools/ui-notes/stop-deadline.ts: read
+- /home/user/ts-src/web/src/app/ui-notes.tsx: read
+- /home/user/ts-src/web/src/reader/use-highlight-panel.ts: read
+- /home/user/ts-src/web/src/highlights/use-highlights-page.ts: read

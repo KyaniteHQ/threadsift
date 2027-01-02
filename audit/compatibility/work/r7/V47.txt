@@ -1,0 +1,173 @@
+### V47-1 Bot address exception and smoke Paste
+- Kind: removal
+- Drop the three-address exception and move the smoke POST from /api/items to /api/v1/items.
+- Places: docs/architecture/extension-and-threadsift-bot.md:3 (BOT_ADDRESSES), smoke/saved-item.ts:24 (savedItem).
+- Proof: fc8e5564 moved the handler to src/features/paste/http/save-route.ts:41. The helper still relies on the alias. extension/lib/save-request.ts:43 already uses the destination. Status and guarded delete have their own handlers.
+- Needs a step first: update the installed bot's check, topics, search, save and bookmarks-send calls with the Instance and smoke helper or they lose their routes (roadmap.md:27).
+
+### V47-2 Freeze on three 403 sentences
+- Kind: unsure
+- The final sentence freezes two missing-scope messages and the install reporting refusal.
+- Places: docs/architecture/extension-and-threadsift-bot.md:3, src/core/contract/agent-token-contract.ts:66 (lacksScope).
+- Proof: Today's script itself compares all three at bot/scripts/threadsift.sh:47,57-60. Read and delete refusals carry scope (src/core/contract/error-wire.ts:33), but the install refusal still only specifies a message (src/features/ai/http/bot-install-routes.ts:99). The address change alone cannot retire the rule.
+- Needs a step first: if retiring sentence matching, give the install refusal a machine-readable discriminator and update the installed script to distinguish all three. Keep the refusals.
+
+### V47-3 Incremental agent migration
+- Kind: removal
+- Fold caller and title into the baseline. Retire the restore guard, export invalidation, change-log clear, export job completion and digest-scope conversion from fresh installs.
+- Places: migrations/0007_agent_change.sql:1,3,5,7,9,11,13.
+- Proof: Empty storage has no runs, changes or tokens to convert. New tokens use change (src/core/contract/agent-token-contract.ts:5,62). Current corrections and Undo use both columns (src/core/digest-state/tidying-rows.ts:47,56).
+- Needs a step first: with owner approval finish or cancel blocking Restores, stop writers, preserve backups and convert each actual database once. Reconcile exports, change tracking and jobs, apply the scope rule (digest becomes change only alongside add), verify tokens and align migration records. Prove a fresh Export restores before discarding old copies (roadmap.md:7). Keep the runner.
+
+### V47-4 Stored digest option left by the mirror reader
+- Kind: removal
+- Drop the third parameter of selectItems and use the current digest join there.
+- Places: src/features/item/core/item-selection.ts:9,58,70.
+- Proof: 654bde46 introduced the stored path and f1fc6bac moved the mirror read away. All calls omit the parameter (same file:75, src/features/item/core/detail-reads.ts:16, src/features/item/core/search-rank.ts:60). Keep separate stored joins for filing and Undo.
+- Needs a step first: none.
+
+### V47-5 Processing with a failed Digest
+- Kind: removal
+- Remove this union arm and narrow the processing return. Keep failed Items separate.
+- Places: src/core/contract/shown-status.ts:48,81, src/core/digest-state/digest-stored.ts:96,113-120.
+- Proof: Processing requires an open fetch, x_verify or digest job (src/core/jobs/item-status.ts:13, src/core/jobs/job-rows.ts:50, src/core/contract/job-contract.ts:1-5). In the same SELECT, intake forces none and otherwise an open digest forces pending. Neither reaches the failure marker. The remaining schema rejects this impossible pair.
+- Needs a step first: none.
+
+### V47-6 Shadowed reason selection
+- Kind: removal
+- Drop the first reason field from ITEM_FETCHED.
+- Places: src/features/item/core/item-selection.ts:39,44-52,62-64.
+- Proof: Every list, detail and ranked selection spreads STATUS_VIEW_COLUMNS after fields. Its reason at src/core/jobs/item-status.ts:16 always replaces this property before Drizzle sees it. Keep the actual reason and status calculation.
+- Needs a step first: none.
+
+### V47-7 Missing spellings for submitted names
+- Kind: removal
+- Remove the fallback to the raw submitted Topic and each raw Tag after lookup.
+- Places: src/features/catalog/core/correction.ts:58,62,91-95.
+- Proof: Both maps contain stored spellings followed by every submitted name, keyed by the same catalogKey (src/core/contract/catalog-key.ts:10-19). Even a brand-new name is present. Keep first-spelling precedence and omitted-field branches.
+- Needs a step first: none.
+
+### V47-8 Missing catalog names in filing and Undo
+- Kind: removal
+- Retire silently converting an unresolved non-null Topic id to null or an unresolved Tag id to an empty list. Retain an invariant error for broken references.
+- Places: src/features/catalog/core/filing.ts:43-44,61-62, src/features/catalog/core/tidyings.ts:54-68.
+- Proof: The batch reads the full catalog. Live links have foreign keys (src/core/schema/item-tables.ts:51,109), as does the saved Topic (src/core/schema/tidying-tables.ts:36). Undo Tag ids come from live links at src/core/digest-state/tidying-rows.ts:58. Tidying leaves unused names in storage (docs/architecture/ai-tasks-and-providers.md:25), and Restore clears the runs at src/features/backup/core/restore-start-clearing.ts:21.
+- Needs a step first: verify existing Undo tag-id arrays resolve or let affected runs expire. Preserve genuinely absent Topics and empty Tag lists.
+
+### V47-9 Duplicate correction revision guard
+- Kind: removal
+- Omit only the subset revision check when doing a correction.
+- Places: src/features/catalog/core/correction.ts:120,127, src/features/catalog/core/filing.ts:77,92.
+- Proof: The first check tests the changed subset of read. The second requires every row of that same read to pass the identical predicate in one statement (src/features/item/core/item-rows.ts:19-22). Keep the full check for unchanged requested Items, both spelling checks, and subset checks for AI Tidying and Undo.
+- Needs a step first: none.
+
+### V47-10 Empty AI steps and zero counts on corrections
+- Kind: removal
+- Remove the dummy three empty arrays for corrections and their four always-zero response counts. Keep AI steps and counts.
+- Places: src/features/catalog/core/correction.ts:26,120, src/core/schema/tidying-tables.ts:14,18-21, src/core/digest-state/tidying-rows.ts:47, src/features/catalog/core/tidyings.ts:30-39, src/core/contract/tidying-contract.ts:25-30.
+- Proof: fc8e5564 reused the AI record for corrections. With a named caller the UI exits after caller and Item count (web/src/library/tidied-text.ts:15-17). The AI history query excludes named callers (src/core/digest-state/tidying-rows.ts:21). Undo uses the saved Item rows, never those empty steps.
+- Needs a step first: adapt storage and the web schema together, convert named runs while preserving their Undo rows and reload tabs. Keep the object check for AI steps.
+
+### V47-11 Missing run after successful Undo
+- Kind: removal
+- Remove the synthetic zero kept count for a missing reread row.
+- Places: src/features/catalog/core/tidyings.ts:76-85.
+- Proof: The guard requires the run, then tidyingUndone deletes only child rows and updates the parent (src/core/digest-state/tidying-rows.ts:106-116). The reread is inside that guarded batch (src/core/library-hold/change.ts:76-87, src/core/library-hold/restore-hold.ts:61-68). Zero children already yield a real count of zero. Keep the pre-commit missing and repeat cases.
+- Needs a step first: none.
+
+### V47-12 Second null test on joined Digest
+- Kind: removal
+- The title-null skip after excluding a missing Digest is unreachable.
+- Places: src/features/catalog/core/tidy-kind.ts:96, src/features/catalog/core/filing.ts:31-32,40.
+- Proof: Both values come from the same left join. Digest title is NOT NULL (src/core/schema/digest-tables.ts:34). Keep a type invariant for the joined pair and continue skipping Items without a Digest.
+- Needs a step first: none.
+
+### V47-13 Maximum Digest id on a Tidying task
+- Kind: removal
+- Stop computing and storing a synthetic input revision for Tidying.
+- Places: src/features/catalog/core/tidy-kind.ts:191,203-205.
+- Proof: Model and bot writers persist it (src/features/ai/core/ai-tasks.ts:56, src/features/ai/core/bot-task-start.ts:83). Revision readers concern digest reply removal and X intake (src/core/ai-tasks/ai-task-text.ts:22-30, src/features/x/core/x-intake-writes.ts:36). Tidying checks individual ids at start and compares sent filings at publication (tidy-kind.ts:122-130). Keep those checks.
+- Needs a step first: allow absent revisions for this kind in the shared writer and NOT NULL schema (src/core/schema/ai-task-tables.ts:15) during baseline conversion. Preserve pending tasks and their context.
+
+### V47-14 Empty string session after owner admission
+- Kind: removal
+- Remove the empty cookie substitute on guarded delete.
+- Places: src/features/item/http/guarded-delete-route.ts:33,51,71.
+- Proof: Tokens are refused and the owner gate requires a defined cookie from the same request (src/http/access-steps.ts:54-69, src/http/session-cookie.ts:32-35). Revocation during the request cannot remove that request header. Keep the live session check at deletion and reject a missing credential.
+- Needs a step first: none.
+
+### V47-15 Guarded delete response details
+- Kind: unsure
+- The web client ignores the distinction between deleted and gone, and the Item carried specifically for too-early.
+- Places: src/features/item/http/guarded-delete-route.ts:56-62,81-83,90-95.
+- Proof: web/src/store/delete-api.ts:21-29,45-48 validates both success bodies then returns gone and uses no Item for too-early. The route is owner-only. However test/guarded-delete.test.ts:21-23,48 requires these details and docs/architecture/web-app.md:56 requires an affirmative answer to settle retries. Unclear whether the distinction itself is an intended receipt outside the UI.
+- Needs a step first: settle the receipt requirement before changing the contract. Preserve validated success, repeat handling, deadline rejection and changed/late Item recovery.
+
+### V47-16 SQL fallbacks with nonempty inputs
+- Kind: removal
+- Remove both constant-false substitutes and the empty-array substitute around json_group_array.
+- Places: src/core/digest-state/digest-stored.ts:32,77,81.
+- Proof: Both Drizzle combinators have two definite SQL operands, so neither has an empty condition list. Use definite SQL expressions to retain the return types. SQLite already aggregates zero rows to [] (local SQLite 3.54.1 returned [] and IS NULL = 0). The same contract is used without a substitute at lines 87 and 91. Preserve sorted ids for Related comparisons.
+- Needs a step first: none.
+
+### V47-17 Empty restore fixture ids
+- Kind: removal
+- Drop the invented first id 0 and the fallback from last to first.
+- Places: smoke/restore-flow.ts:23-25,69-78.
+- Proof: PAGE_SIZE is 50 (src/core/contract/paging.ts:3) and an 8 MiB slice adds 11 rows (src/core/contract/export-contract.ts:18). The awaited reduction either returns 61 ids or fails. Assert the endpoints instead of testing a substitute Item.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- extension/lib/save-request.ts:16-30 handles a known link and a new one (src/features/paste/http/save-route.ts:88), and rejects malformed replies.
+- docs/architecture/extension-and-threadsift-bot.md:29,35-37 describes current integrity checks and the staged skill update when a routine cannot save a skill.
+- smoke/document-checks.ts:16 probes noindex on the container's actual redirect to the root (src/targets/node/web-routes.ts:38). It dates to the first Paste UI, d30ec59a.
+- src/core/library-hold/library-identity.ts:17,23,33 bypasses identity for token requests (src/http/route-input.ts:21-22). The same-build stale tab case is exercised in smoke/restore-flow.ts:114-118.
+- src/core/contract/agent-token-contract.ts:11-18 marks unreadable scopes without granting any. Corrupt credentials still need refusal.
+- src/core/contract/item-route-wire.ts:39-46 allows counts to disappear after page one and search to appear only for a search (src/features/item/core/item-selection.ts:174,183 and src/features/item/core/item-search.ts:56).
+- src/features/item/core/item-detail.ts:25 omits commentsRead for a supplied Digest (src/features/digest/core/digest-publish.ts:112). Model results carry the count.
+- src/core/schema/tidying-tables.ts:13,34-36,41 supports AI runs, corrections of undigested Items, unchanged titles and absent Topics. The Item index serves later-run checks and Item deletion.
+- src/core/digest-state/digest-stored.ts:47-72 distinguishes generations within one build. X refresh uses older Digests at src/features/x/core/x-check-refresh.ts:60.
+- src/features/backup/http/restore-route-text.ts:71 describes live recovery. web/src/settings/restore-upload.ts:99-117 uses received parts after interruption and web/src/settings/RestoreBlock.tsx:126,184 checks resume and hold status.
+
+## Files
+- read ~/.cache/threadsift-compat/src/docs/architecture/extension-and-threadsift-bot.md
+- read ~/.cache/threadsift-compat/src/extension/lib/save-request.ts
+- read ~/.cache/threadsift-compat/src/migrations/0007_agent_change.sql
+- read ~/.cache/threadsift-compat/src/smoke/access-flow.ts
+- read ~/.cache/threadsift-compat/src/smoke/delete-flow.ts
+- read ~/.cache/threadsift-compat/src/smoke/document-checks.ts
+- read ~/.cache/threadsift-compat/src/smoke/live-reads.ts
+- read ~/.cache/threadsift-compat/src/smoke/places-flow.ts
+- read ~/.cache/threadsift-compat/src/smoke/restore-flow.ts
+- read ~/.cache/threadsift-compat/src/smoke/saved-item.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/agent-token-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/catalog-key.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/correction-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/digest-fields.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-detail-wire.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-route-wire.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-wire.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/shown-status.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/tidying-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-stored.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/tidying-rows.ts
+- read ~/.cache/threadsift-compat/src/src/core/library-hold/library-identity.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/tidying-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/http/restore-route-text.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-names.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/correction.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/filing.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-kind.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/tidyings.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/http/correction-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/http/tidying-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/http/topic-list-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/http/digest-retry-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/detail-reads.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-detail.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-search.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-selection.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/delete-item-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/guarded-delete-route.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/item-routes.ts

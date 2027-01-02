@@ -1,0 +1,45 @@
+## Kept
+### R6-T12-2 A source-less inline chunk
+- Class: B
+- Verdict: delete now
+- Merged from: V14-14
+- What it is, and which older thing it serves: Two private types admit a chunk with text but no source node. No older producer was found.
+- Places:
+  - `src/core/contract/text-projection.ts:42` (`Chunk.node`) delete ` | null`.
+  - `src/core/contract/text-projection.ts:116` (`collapse.put`) delete ` | null` from the node parameter.
+- Proof: Since cbe7e6f7, every chunk object carries its node. `Projector.visit` at `src/core/contract/text-projection.ts:190-194` supplies text and raw nodes, and `Projector.element` at `src/core/contract/text-projection.ts:243` supplies images. The sole call to `put` at `src/core/contract/text-projection.ts:139` passes that node. Both types narrow without casts or replacement logic.
+- What you tried to save it: A break pushes a null chunk at `src/core/contract/text-projection.ts:242`, handled separately at `src/core/contract/text-projection.ts:131-135`. Keep that sentinel and nullable `Cell.node` at `src/core/contract/text-projection.ts:37` for `BREAK` and `TAB` at `src/core/contract/text-projection.ts:95-97`.
+- Must keep working, and how to check it: Typecheck both changes together and check projected text and Highlight positions across blocks, breaks and images with `test/reader-text.test.ts`.
+- Step first: none
+- Goes before or with: change both annotations together.
+- Rough lines that go: two union members.
+
+### R6-T12-3 Empty array check after splitting open work
+- Class: B
+- Verdict: delete now
+- Merged from: V15-8
+- What it is, and which older thing it serves: An unreachable minimum length failure in Restore. The rule has been redundant since its introduction in 49a5577f.
+- Places: `src/core/contract/open-work.ts:27` (`OpenOperationsSchema`) delete only `.min(1)`.
+- Proof: `ITEM_CELLS` at `src/features/backup/core/restore-item-cells.ts:15` uses the full schema. The string check and comma split at `src/core/contract/open-work.ts:19-23` always supply at least one token to the array validator. No caller supplies an array directly. Removing the length check preserves the inferred array type.
+- What you tried to save it: Even an empty string in a hostile archive produces one empty token. Keep the enum at `src/core/contract/open-work.ts:26`, which rejects that token and unknown kinds, and the duplicate check at `src/core/contract/open-work.ts:28`.
+- Must keep working, and how to check it: Check `test/record-lines.test.ts` and probe `lineVerdict` with `fetch` and `fetch,digest` (accepted), empty text, `fetch,fetch`, a trailing comma and an unknown kind (format errors).
+- Step first: none
+- Goes before or with: independent of R2-T12-1's writer change.
+- Rough lines that go: one.
+
+## Changes kept
+None.
+
+## Tidying only
+- R6-T12-1 Missing filename after a temporary folder matched: The mandatory captures at `src/core/contract/file-keys.ts:60-63` succeed together. Dropping the second operand at `src/core/contract/file-keys.ts:103` trims a guard for possibly undefined regex group values while retaining both outcomes of the same match check.
+- R6-T12-4 Parentless identifier references in the file deletion lint rule: Only the broad `ESTree.Node` annotation at `tools/checks/lint/syntax.ts:95-98` admits a parentless Program. Inferring identifiers removes type-driven guards at `tools/checks/lint/listed-file-deletes.ts:41-46` without removing any listing or push handling.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R6-T12-1, R6-T12-2, R6-T12-3, R6-T12-4. Already marked stays and excluded from counts — R6-T12-6, R6-T12-7, R6-T12-8, R6-T12-9.
+

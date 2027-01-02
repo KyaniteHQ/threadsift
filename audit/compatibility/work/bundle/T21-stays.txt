@@ -1,0 +1,32 @@
+### T21-5 Checking each value of the browser's look cache on its own
+- Verdict: stays
+- Merged from: S25-3, A5-11, H3-21 (browser part), H7-19 (browser part)
+- What it is, and which older thing it serves: the page reads `threadsift.settings` from the browser's storage and takes each setting only when its value is one of today's options. The finders say that one check of the whole object would do, because only another build writes an unknown value.
+- Places: all stay.
+  - `web/src/look/look-storage.ts:14` (`Cache`), `:24-32` (`cachedValues`), `:34-36` (`knownCache`), `:53`
+  - `web/src/look/look-storage.ts:92` and `web/src/look/look-queue.ts:113,206,278` (`knownLook`)
+  - `design/system/settings.ts:30-51` (`storedEntries`, `withKnown`, `parseStored`)
+  - `tools/theme-script.ts:21` (the default for each setting before the first paint)
+- Proof: this is the check of untrusted storage, which a person or another script on the page can change. It names no old value, key or format; d912940c (2026-12-28, #1400) already removed the readers of old forms. The cache is also incomplete in today's build: the first pick in an empty browser stores only that setting (`cacheChoices`, `look-storage.ts:46-55`), so each missing setting needs its own default. `withKnown` also serves `withChoices` and `choose` (`settings.ts:57-63`), and `knownLook` drops settings that have no waiting pick or no row.
+- What you tried to save it: not applicable. The proposed change replaces one check with another, and no code goes away. A single bad value would then also reset Sort order and Text size, which only the browser keeps.
+- Must keep working, and how to check it: a page with no cache, damaged JSON or only some settings opens with defaults for the rest.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R2-T21-2 The command names `pins`, `pin-send`, `pin-drop`, `pin` and `unpin` in a test of the bot script
+- Verdict: stays (naming or style only)
+- Merged from: Q10-27 (bot part)
+- What it is, and which older thing it serves: a test gives a small made-up script to the helper `commandsIn` and expects these five names back. The names resemble the removed Pins. They are sample text and serve no older bot.
+- Places: `test/bot-script-contract.test.ts:140-161`: keep. Other words would do as well, if you want them gone.
+- Proof: the sample proves that the helper finds a command in each of the forms a shell script can use: a `case` arm, two names in one arm, a comparison, and a second `case`. The next lines use the helper on the real script (`:164`). Nothing would go away with other names.
+- What you tried to save it: not applicable
+- Must keep working, and how to check it: `test/bot-script-contract.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R7-T21-2 `putNote` without the key `highlight`
+- Verdict: stays (class C, tidying only). Merged from: U2-22.
+- `web/src/data/keeping-api.ts:111` (`putNote`): the note of an Item has no highlight, and `test/item-detail-edits.test.ts:33-34` leaves the key out. Requiring it means writing `highlight: undefined` there, and nothing goes away as a whole.
+

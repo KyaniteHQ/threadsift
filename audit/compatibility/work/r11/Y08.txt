@@ -1,0 +1,117 @@
+# Y08
+
+### Y08-1 Test for a bot task of a removed kind
+- Kind: removal
+- What / which older thing it serves: The test "answers 409 to a read and an answer for a closed task of a kind that is gone, so the bot cleans up" turns a task into `topic_proposals`. That kind was removed in f83b25e0 (#1435); the test covers a bot that still holds such a task from before.
+- Places: `test/bot-task-route.test.ts:128-140`
+- Proof: `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts:9-17`) holds `digest`, `related_pick`, `tidy`, the intake and the sample; nothing in `src` writes `topic_proposals`. `migrations/0002_one_digest.sql:97` even deletes every `ai_tasks` row of that kind. What today needs, 409 to a second, a late and a failed task of a current kind, is the test before it (`:101-126`). The code order "state before kind" (`src/features/ai/core/ai-task-read.ts:30`, `src/features/ai/core/bot-answer.ts:42`) stays: it costs nothing and a closed task of a current kind uses it.
+- Needs a step first: none for the test. Related, outside this share: `bot/skills/threadsift/SKILL.md:61` still lists the removed kinds `topic_overview`, `topic_proposals` and `disagreement_proposals`.
+
+### Y08-2 Comment Highlights kept on a Reddit Item when its pasted text is removed
+- Kind: removal
+- What / which older thing it serves: Until 1a54df54 (#1438) Threadsift stored Reddit comments, so a Reddit Item could hold Highlights in comments. Removing the pasted text spares exactly those (`comment_id` not null).
+- Places: `test/pasted-text.test.ts:256-259` (the inserted `'c1'`, `'gone'` row), `:269-276` (its `["a reply"]` expectation; the Note and opened checks stay); the distinction in `postHighlightsDropped`, `src/features/item/core/item-withdrawal.ts:44-46`, called only from `src/features/item/core/pasted-text.ts:101`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and a CHECK enforces it (`src/core/schema/thread-tables.ts:33`). A comment Highlight is saved only when `readableBody` finds the comment (`src/features/item/core/highlights.ts:144-160`), so none can arise on a Reddit Item, and `storePastedText` refuses every other Source. The fixture row has the form that `migrations/0002_one_digest.sql:149` gave the old Highlights: `gone`, empty prefix and suffix, no start. For today's data, dropping every Highlight of the Item gives the same result. The drop of post Highlights itself is current and stays.
+- Needs a step first: yes. The owner decides what happens to Highlights with a `comment_id` on his Reddit Items (`select ... from highlights join items ... where source = 'reddit' and comment_id is not null`): keep their words, for example in the Note, or delete them. If the condition goes first, the next removal of a pasted text deletes them silently.
+
+### Y08-3 Generic JSON cell rule in Restore
+- Kind: removal
+- What / which older thing it serves: The case `"SQLiteTextJson"` and its helper `isJson` accept any valid JSON for a JSON column without a declared schema. It is a dead fallback from the time when exported JSON columns had no cell schema.
+- Places: `src/features/backup/core/restore-cells.ts:5-13` (`isJson`), `:44-45`
+- Proof: `cellOf` calls `valueOf` only when a column has no declared cell (`:55-59`). I loaded `BACKUP_TABLES` with the schema and listed the exported columns by type: the five JSON columns (`github_repos.topics`, `digests.key_points`, `supplied_digests.tags`, `.key_points`, `.kept_comments`) all declare one. Input cannot change that, because it depends only on the code. Without the case, a new undeclared JSON column hits the `default` and throws when the registry is built, which is stricter. The Boolean, Integer and Text cases are all used.
+- Needs a step first: none
+
+### Y08-4 "Unreadable" scopes of an agent token as a state of its own
+- Kind: removal
+- What / which older thing it serves: The list of tokens reports `{"kind":"unreadable"}` when the stored scopes do not parse. The only builds that stored such a list are older ones, for example with the scope `reddit`, which 1a54df54 (#1438) stopped reading on purpose ("a token that holds it stops working").
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102`; `src/features/access/core/tokens.ts:54`; `src/features/access/http/access-contract.ts:204` (description); `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); the list half of `test/token-scopes.test.ts:255-285`
+- Proof: The only insert (`src/features/access/core/tokens.ts:89-94`) writes scopes of the type `Scope`, which the route checks with `ScopeListSchema.min(1)` (`access-wire.ts:85`). The two updates of the table change only `dailyBudget` and `lastUsedAt`. `agent_tokens` is not in a backup, so a Restore cannot bring one. Refusal stays: `verifyToken` turns an unparsable list into no scopes (`tokens.ts:222`), so every call that needs a scope answers 403. The list can use the same empty list; it must not throw, or one damaged row would block the page on which the owner revokes it.
+- Needs a step first: revoke each token that Settings shows as having unreadable scopes, and create a new one where needed.
+
+### Y08-5 Condition parameter of `clearedAtStart`
+- Kind: removal
+- What / which older thing it serves: The parameter `starting` is a leftover of an earlier Start of a Restore, which passed `exists (select 1 from restores where ...)`. It serves no stored data and no client.
+- Places: `src/features/backup/core/restore-start-clearing.ts:16-24`; its one call `src/features/backup/core/restore-start.ts:40`; the same always-true parameter in `tidyingsCleared` (`src/core/digest-state/tidying-rows.ts:123`) and `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112-117`)
+- Proof: 27d67e5e (#870) introduced it with a real condition; 47cd2d3c (#1127) replaced that with `` sql`true` ``, the only value passed today. The condition now sits in `guardedWrite(db, holds, ...)` at the call. `tidyingsCleared` and `copiesNoLongerCurrent` have no other caller. The five writes themselves are current and stay, as do the parameters of `deletedTasks` and `endedExport`, which have other callers.
+- Needs a step first: none
+
+### Y08-6 Unused `script` and `beside` in the neighbour test
+- Kind: removal
+- What / which older thing it serves: `Case.script` and `Seeded.beside` served the cases that promoted an unfetched Item to another address (`itemPromoted`), a flow that was removed in 623d12bd (#1443).
+- Places: `test/item-writers-neighbour.test.ts:42` (`beside`), `:48` (`script?`), `:189` and `:196` (`script ?? ""`), `:209` (`beside: beside.address`)
+- Proof: No entry of `CASES` (`:79-150`) sets `script`, and no `change` reads `seeded.beside`. In c991d561 (#1239) four cases set `script` and two read `beside`. The local row `beside` (`:198-205`) is still used to prove that the second Item has id 3.
+- Needs a step first: none
+
+### Y08-7 AGENTS.md: the prototype
+- Kind: removal
+- What / which older thing it serves: Two sentences speak about the design prototype, which left the repository in d320395e (#1160).
+- Places: `AGENTS.md:88` (first sentence, up to the rule that fetched content stays out of git, which is current) and `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"). Same chain outside the share: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: `design/` holds only `system`. No code, tool or doc reads `design/prototype`; all remaining mentions only hide it.
+- Needs a step first: yes. `data.json` and `img/` were never in git, so they can still lie in the owner's checkout with his real saves. Move or delete them there first. Without the ignore lines a `git add` would take them into the public repository, and the dev server would serve them.
+
+### Y08-8 AGENTS.md: the exemption for `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: The sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`" exempts the three old addresses that the installed bot script calls.
+- Places: `AGENTS.md:46`; the code is `src/http/app.ts:15-23`
+- Proof: It only permits a piece of support for an older client, and roadmap item 3 plans to drop it. It is also incomplete: `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25`) is a second exception, because it sends `tidy` as `proposals` to a skill that does not know the new kind.
+- Needs a step first: move the bot's script to `/api/v1`, teach its skill `tidy`, release that bot and update the owner's Grok Bot. Then remove both pieces of code and the sentence together.
+
+### Y08-9 AGENTS.md: the rule that each schema change converts old data
+- Kind: removal, my choice
+- What / which older thing it serves: "a schema change converts the owner's own Instances once" and "A conversion loses no saved Item, Digest, Note or Highlight. Prove it with the edge values the old build accepted: ..." tell agents to write code that converts data of an older build.
+- Places: `AGENTS.md:46`; connected: the bullet "a migration that deletes or rewrites saved data" `AGENTS.md:26`
+- Proof: Nothing in today's build uses the rule; it only leads to more conversions such as `migrations/0002` to `0008`. The sentence that nothing serves an older build, client or tab is the owner's goal and stays. What he loses: the written duty to prove that a later schema change keeps his library. If he still wants to change the schema between the new baseline and v1.0.0 without losing data, he should keep it.
+- Needs a step first: convert his Instances to the new single baseline (roadmap item 1) and check them.
+
+## Looked old but stays
+- `AGENTS.md:12`, `:14`, `:76`: design before a migration, `drizzle-kit generate` and the pointer to deploy and rollback belong to the migration runner and the normal deploy.
+- `src/features/ai/core/bot-answer.ts:46` `unsupported`: an X intake task sent to the result route reaches it today.
+- `src/features/backup/core/export-run.ts:34-36`, `:119`: a running Export really has no `unfinished` and can have no piece; these lines narrow the type for a ready one and refuse a damaged row.
+- `src/features/backup/core/export-run.ts:75-77`: `removing` and `expired` are states that today's cleanup sets.
+- `src/features/backup/core/restore-start-clearing.ts:26-43`: the entry count is known only after the upload, so this is the first check of it.
+- `src/features/backup/core/restore-cells.ts:50-51`: refuses at startup a column type that Restore does not know.
+- `src/core/jobs/scheduled-run.ts`: each task name and both delete helpers have current callers.
+- `src/features/fetch/core/fetch-job.ts:18`, `:22`: `closing` is used by the GitHub reader and `gaveUpNote` by the X reader.
+- `src/http/unrouted.ts:7-9`: an unknown path under `/api/files/` still needs the strict file headers.
+- `web/src/data/entered-library.ts:41-47`: a container opened over plain HTTP has no `navigator.locks`.
+- `web/src/data/entered-library.ts:11`: a clock that was set back is a current case.
+- `web/src/reader/detail-state.ts:3` `earlier`, `rereading`: the saved copy during and after a failed reread in today's Reader.
+- `web/src/store/library.ts:34` `undrawn`: hides rows that are being deleted when nothing else is left.
+- `web/src/base/x-api-text.ts`: every text has a current reader and every reason code a current producer.
+- `test/pasted-text.test.ts:261`: a `made:codex` picture is a current feature.
+- `test/reading-fixtures.ts:15-26`: the wrapper `Target` lets `test/reading-targets.ts` run a test on both install targets.
+- `tools/checks/writes/source-model.ts:186-189`, `:269`: no file in `src` uses `export *` today, but the check must understand it in new code.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/base/x-api-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/image-rules.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/Unreachable.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-bare.json`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/file-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cells.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/meta-refresh.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/filled.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasted-text.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/unrouted.ts`: read
+- `~/.cache/threadsift-compat/src/test/reading-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/caught-refusal.case.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/entered-library.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/agent-token-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/job-queue.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/scheduled-run.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/source-model.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/detail-state.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-writers-neighbour.test.ts`: read
+- `~/.cache/threadsift-compat/src/AGENTS.md`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-run.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/held-activation.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/Tidied.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-revoke-orders.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/resources.ts`: read
+- `~/.cache/threadsift-compat/src/test/browser-storage.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-route.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-start-clearing.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/lazy-pages.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-job.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library.ts`: read

@@ -1,0 +1,52 @@
+### V60-1 Rollback floor in release notes
+- Kind: removal, my choice
+- Drop the requirement to identify the oldest build usable with the new schema. Keep actual update steps and required companion versions.
+- Places: docs/architecture/ci-releases-and-rollback.md:141,181
+- Proof: The floor answers only which earlier binary can return. The live job independently compares timestamps (tools/live-deploy.sh:73–79). CHANGELOG.md:9 requires a coordinated update. Removing the rule loses a downgrade compatibility promise.
+- Needs a step first: none.
+
+### V60-2 Manual return to an earlier binary
+- Kind: removal, my choice
+- Retire the older image and Worker traffic-switch instructions and the advice for recovering a matching older database when that binary cannot use the new schema.
+- Places: docs/architecture/ci-releases-and-rollback.md:179–190
+- Proof: These steps deliberately put an older build into service. A forward deployment uses neither Worker command pair nor an old database (tools/live-deploy.sh:53–63). Losing this recovery route means fixing forward. Preserve backup and restore advice, including the warning about later writes and R2.
+- Needs a step first: Preserve a tested recovery copy for the owner's conversion and verify the new Export restores (roadmap.md:7).
+
+### V60-3 Reverse migration file and its rehearsal
+- Kind: removal, my choice
+- Drop the narrowed-CHECK remedy, instructions to undo schema and ledger changes, and the matching dry-run option.
+- Places: docs/architecture/ci-releases-and-rollback.md:73 (second sentence),191–192
+- Proof: The stated beneficiary is a writer producing values the new schema refuses. tools/checks/migration-dry-run.ts:99–104 finishes the forward check independently, then optionally runs rolledBack (tools/checks/migration-compare.ts:192–209). Removing this loses rehearsal of downgrade SQL and schema-only reversal while retaining newer data.
+- Needs a step first: Retain the owner's recovery procedure until conversion is verified. Keep forward checks and ordinary failed-transaction rollback.
+
+### V60-4 Live Worker automatic reversion
+- Kind: removal, my choice
+- Retire the automatic return to the previous Worker and the rollback-specific reason for excluding manual deploys.
+- Places: docs/architecture/ci-releases-and-rollback.md:193,54 (last clause)
+- Proof: tools/live-deploy.sh:49,68–94 records the earlier version and restores it only after a failed deployment or health check. Without it a faulty Worker can remain live until fixed forward. The age and identity checks must stay as long as reversion exists. Keep the queue, database existence check and session probe.
+- Needs a step first: Change the job together with the guidance. For incompatible schema changes stop HTTP, Queue and scheduled writers before migration at tools/live-deploy.sh:54 and resume only on the verified new build.
+
+### V60-5 Replaying an intermediate migration
+- Kind: removal, my choice
+- Remove the recipe for selecting a historical end of the migration directory.
+- Places: docs/architecture/ci-releases-and-rollback.md:75 (second sentence)
+- Proof: tools/checks/migration-dry-run.ts:36–44,86–91 seeds the schema just before the last supplied file. After the single baseline (roadmap.md:7) there is no earlier file to select. This loses the shortcut for testing intermediate upgrades if a chain grows again. A custom directory can still test a proposed baseline.
+- Needs a step first: Finish and verify the one-time conversion before retiring instructions for intermediate steps.
+
+### V60-6 First Chrome review still pending at launch
+- Kind: removal
+- Drop the sentence anticipating cancellation of the 0.9.0 review by 1.0.0.
+- Places: docs/architecture/ci-releases-and-rollback.md:163 (second sentence)
+- Proof: The guide records submission of 0.9.1 at line 168 (commit 041a3a10). The uploader cancels an older pending submission before uploading another (tools/extension-chrome-upload.ts:124–135,218–224). A later review can still be pending at launch, so retain the general cancellation behavior and limit.
+- Needs a step first: none.
+
+## Looked old but stays
+- docs/architecture/ci-releases-and-rollback.md:51–55,106–118,133–137 — Deployment ordering, disabling preview access and diagnosing what actually runs still matter after failed or out-of-band deploys.
+- docs/architecture/ci-releases-and-rollback.md:64–69,73–77 — Table rebuild constraints and forward rehearsals help verify the owner's populated conversion. Commit d912940c already removed the specific 0023 reference.
+- docs/architecture/ci-releases-and-rollback.md:146–149 — Patch restrictions and publication ordering protect moving tags during normal releases (tools/release.ts:55–65).
+- docs/architecture/ci-releases-and-rollback.md:157–162 — Standalone pre-v1 submission is still available at 0.9.2 (package.json:3, .github/workflows/release.yml:12–13).
+- docs/architecture/ci-releases-and-rollback.md:168 — Key sign-in is reachable when the identity provider variable is unset (.github/workflows/release.yml:339, .github/workflows/extension-stores.yml:53, tools/extension-store-access.ts:66–73).
+- docs/architecture/ci-releases-and-rollback.md:195–200 — A killed current container can leave uncheckpointed writes. CHANGELOG.md:14 also links here for backup.
+
+## Files
+- ~/.cache/threadsift-compat/src/docs/architecture/ci-releases-and-rollback.md — read (in full, lines 1–200)

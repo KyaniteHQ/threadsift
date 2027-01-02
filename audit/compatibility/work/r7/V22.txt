@@ -1,0 +1,96 @@
+# V22 · d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### V22-1 Direct cancellation after failed undo
+- Kind: removal
+- The transition matrix expects an unwritten `cancel-failed` Restore to move directly to `cancelled`. Remove that source only from the short cancel and its SQL allowance, keeping the retry through `cancelling`.
+- Places: test/restore-lifecycle.test.ts:51,158–168,213,229,246 (STOPPABLE, MOVES, CHANGES), migrations/0000_library.sql:1209.
+- Proof: src/features/backup/core/restore-lifecycle.ts:27–30,173–192,225–229 requires `wrote = 1` to enter undo. Only undo can exhaust attempts into `cancel-failed` and nothing resets the flag. The test manufactures the combination via test/restore-fixtures.ts:191–203. The same invariant makes the successful unwritten undo shortcut at src/features/backup/core/restore-undo.ts:48 unreachable. Preserve protection against deleting library rows on inconsistent input by refusing it.
+- Needs a step first: Before changing runtime handling, inspect each Instance for unfinished undo, especially `cancelling` or `cancel-failed` with `wrote = 0`. Resolve those runs on the prior build and verify the library before updating the baseline.
+
+### V22-2 Undo across a deployment
+- Kind: removal
+- Drop the simulated update and “after an update” promise from the missing-parts cancellation test.
+- Places: test/restore-steps.test.ts:85,90.
+- Proof: The test inserts a fictitious migration after Cancel. Same-build undo still needs to finish without the uploaded parts. It uses saved database state directly (src/features/backup/core/restore-phase.ts:49–50), so keep lines 87–89 and 93–96. A migration changing library rows already refuses unfinished Restore (docs/architecture/export-backup-and-restore.md:38).
+- Needs a step first: Finish or cancel pending Restores before updating. An undo crossing an update would otherwise depend on the new build understanding the previous run and table layout.
+
+### V22-3 Default root post ID
+- Kind: removal
+- Remove the optional post argument of `thread`, its fallback ID and the default argument of `authored`, including POST_ID.
+- Places: test/x-thread-fixtures.ts:1,32–39,44,71.
+- Proof: All callers of this fixture's `thread` supply an ID, including `authored`. Every caller of `authored` supplies its own post ID (e.g. test/x-verify-stored-fixtures.ts:13 and test/x-verify-job.test.ts:107,128). Commit 28bc8046 removed the zero-argument calls. The one-argument calls at test/x-verify.test.ts:38,88 use a separate helper.
+- Needs a step first: none
+
+### V22-4 Default quote ID
+- Kind: removal
+- Remove QUOTE_ID and the default for the second argument of `withQuote`.
+- Places: test/x-thread-fixtures.ts:74,78.
+- Proof: Commit 28bc8046 removed calls that generated quotes without an ID. Every current caller supplies it, including the conditional call at test/x-check-fixtures.ts:145. That caller still uses the default text and time.
+- Needs a step first: none
+
+### V22-5 Lease fixture deadline override
+- Kind: removal
+- Drop the sixth argument of `appliedUnderLease`, keeping its 20-second deadline locally.
+- Places: test/x-lease-apply.ts:47,55.
+- Proof: Commit 28bc8046 removed the test that passed an explicit deadline. The longest remaining call passes five arguments (test/x-withdraw-restore.test.ts:52). The actual Daily check still needs the deadline.
+- Needs a step first: none
+
+### V22-6 Discarded failed-send credential
+- Kind: removal
+- Stop returning the original token from `failedIntake`. Keep using it for the attempted send.
+- Places: test/x-intake-fixtures.ts:59,68,73,77–78.
+- Proof: Commit 28bc8046 made the helper private. Its sole consumer spreads `acceptedByBot` last, replacing the token with the newly issued credential whose hash was stored (test/bot-task-fixtures.ts:127–137). Keep the ID used to accept the task.
+- Needs a step first: none
+
+### V22-7 Empty verdict key
+- Kind: removal
+- Drop the empty-string fallback for the first rejected reply ID. Assert the fixture has a first reply.
+- Places: test/x-verify-job.test.ts:58–62.
+- Proof: test/x-verify-stored-fixtures.ts:13 parses `authored`, which always supplies six replies (test/x-thread-fixtures.ts:44–72). Parsing validates the array without filtering it (src/core/contract/x-wire.ts:50–52,130–137). An empty key cannot select a reply.
+- Needs a step first: none
+
+### V22-8 Explicit GET option
+- Kind: removal
+- Narrow the optional StoreCall method to POST when present. Keep the omitted-method GET default.
+- Places: tools/extension-store-access.ts:46,134,145.
+- Proof: All three reads omit the method (tools/extension-chrome-item.ts:66–73 and tools/extension-store-status.ts:103–118). The only explicit methods are POST for Google sign-in and Chrome uploads or actions (tools/extension-store-access.ts:191 and tools/extension-chrome-upload.ts:72,86). No outside input supplies the option.
+- Needs a step first: none
+
+## Looked old but stays
+- test/restore-steps.test.ts:99–108 checks refusal when the migration changes. The mismatch check prevents applying more incompatible records (src/features/backup/core/restore-check-unit.ts:106–118).
+- test/restore-worker.test.ts:38–53 checks NUL preservation and a restored object. Ordinary Item files still use the keys in test/x-picture-fixtures.ts:51 and test/x-withdraw-fixtures.ts:20 (src/core/contract/file-keys.ts:65–80).
+- test/x-intake-answer.test.ts:114 and test/x-intake-fixtures.ts:81 use the current task route (src/features/x/http/x-intake-route.ts:20), outside the three aliases at src/http/app.ts:15–17.
+- test/x-left-out-posts.test.ts:55–76, test/x-passage-race.ts:29–45 and test/x-withdraw-publish.test.ts:182–224 exercise replacement by another Paste in the same build.
+- test/x-picture-fixtures.ts:88 needs the empty attribution fallback for a failed picture with no display name (test/write-order.test.ts:61,75–89 and src/features/item/core/x-reader-columns.ts:10).
+- tools/extension-alone.ts:11–26 and tools/extension-crx-sign.ts:107 allow the current pre-v1 manual submission (docs/architecture/ci-releases-and-rollback.md:157–162).
+- tools/extension-package.ts:148 accepts WXT's numeric manifest version for a release candidate (75df8746).
+- tools/extension-store-access.ts:64–75,181–200 supports two sign-in configurations introduced together in 51089814. The workflows still supply key inputs when workload identity is unconfigured (.github/workflows/extension-stores.yml:53–70 and .github/workflows/release.yml:339–358).
+- tools/extension-store-status.ts:53–65,83,123 checks publication delay and prevents duplicate uploads on a partial rerun (tools/extension-stores.ts:114–124).
+
+## Files
+- read `~/.cache/threadsift-compat/src/test/restore-lifecycle.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-steps.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restore-worker.test.ts`
+- read `~/.cache/threadsift-compat/src/test/restoring-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/screens-tokens.ts`
+- read `~/.cache/threadsift-compat/src/test/until.ts`
+- read `~/.cache/threadsift-compat/src/test/x-author-pictures.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-cover-excerpt.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-intake-answer.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-intake-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/x-lease-apply.ts`
+- read `~/.cache/threadsift-compat/src/test/x-left-out-posts.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-passage-race.ts`
+- read `~/.cache/threadsift-compat/src/test/x-picture-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/x-thread-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/x-verify-job.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-withdraw-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/x-withdraw-publish.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-alone.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-chrome-check.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-crx-sign.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-files.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-package.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-store-access.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-store-error.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-store-status.ts`

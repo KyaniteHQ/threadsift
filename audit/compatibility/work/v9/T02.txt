@@ -1,0 +1,28 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H01-8 -> T02-4 (default of `from_comments`), T02-5 (default of `language`)
+- H03-4 -> T02-4, T02-5; the seed of the baseline is in T02-5
+- H05-6 -> T02-4, T02-5; the insert in `test/restore-worker-fixtures.ts:26` is in T02-5
+- H08-5 -> T02-4, T02-5 for the two defaults; T02-7 (stays) for the CHECKs in column types; `migrations/0001_daily_copy.sql:4` belongs to T01-1
+- H10-3 -> T02-7 (stays); `readingProgressColumn` is in T02-1
+- H11-5 -> T01-1 (migration chain and its tests); the CHECKs in column types are T02-7 (stays), T02-1 for `item-tables.ts:30`
+- H12-6 -> T02-4, T02-5; every named test insert is listed there
+- Q1-8 -> T02-4, T02-5
+- Q5-8 -> T02-7 (stays); `item-tables.ts:30-33` is in T02-1
+- U5-23 -> R5-T02-107 (`cookie`), T30-12 (`input_revision` and `item_id` at `test/related-pick-tasks.ts:11,14,20`); R2-T30-1 names `input_revision` too
+- Y02-7 -> T02-7 (stays), T02-1 for the reading progress column; the places in `migrations/` belong to T01-1
+- Y05-7 -> T02-7 (stays); the import and `DIGEST` only serve that CHECK, which stays
+- Y05-8 -> T02-7 (stays); the default on the same column is T02-5
+- Y08-5 -> T02-7 (stays); the import of `customType` only serves that CHECK, which stays
+- Y19-10 -> T02-7 (stays); the places in `migrations/` belong to T01-1
+- Y42-5 -> T23-3 (`src/core/contract/comment-view.ts:115`, same edit and same proof)
+- Y47-2 -> T02-7 (stays); `migrations/0006_tidy.sql:23` belongs to T01-1
+- Y52-3 -> T02-7 (stays); the import of `customType` stays with `digestMarkerColumn`, as T02-1 says
+
+## Changes to known entries
+None. The finds on CHECKs in column types (H08-5, H10-3, H11-5, Q5-8, Y02-7, Y05-7, Y05-8, Y08-5, Y19-10, Y47-2, Y52-3) call them a removal, against T02-7. They bring no new fact: each says itself that the rule is current and has to be written again as a table `check()`, so nothing goes away as a whole (class C).
+
+## New entries
+None.
+

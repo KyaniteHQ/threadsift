@@ -1,0 +1,205 @@
+### T06-1 The Restore that an update interrupts: state "failed, but still holds the library" (`holdsLibrary`)
+- Verdict: delete after a step
+- Class: A
+- What it is: A Restore first checks the whole zip (phase `check`) and then writes records. Before each later step it compares the zip with the newest migration and the record layout again. On a mismatch the run becomes `failed` although it already wrote records. Only an update between two steps can cause that: one build started the Restore and another build goes on with it. This special ending has its own hold rule, an API field, two messages, a way to undo a `failed` run, and tests. The plain refusal in the phase `check` stays.
+- Places: 
+  - `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`): delete
+  - `src/features/backup/core/restore-phase.ts:4` (import of `verifiedRelease`): drop that name, keep `checkUnit`
+  - `src/features/backup/core/restore-phase.ts:11` (import of `Release`): delete
+  - `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`): delete
+  - `src/features/backup/core/restore-phase.ts:25-29` (`phaseUnit`): make the function `async`
+  - `src/features/backup/core/restore-phase.ts:37-42` (cases `tables` and `files`): pass `await input.zip.releaseFor(input.migration)` straight to `tablesUnit` and `filesUnit`; with T06-2 the call has no argument
+  - `src/features/backup/core/restore-phase.ts:43-46` (cases `search` and `highlights`): call `searchUnit(ports, run)` and `highlightsUnit(ports, run)` directly; they never use the release
+  - `src/features/backup/core/restore-phase.ts:47-48` (case `finish`): pass `await input.zip.releaseFor(input.migration)` straight to `finishUnit`
+  - `src/core/library-hold/restore-hold.ts:20` (`HOLDS_LIBRARY`): reduce to `${restoreRuns.state} in (${listed(HOLDING_RESTORE_STATES)})`; `NEWEST_RESTORE` in line 18 stays for `restore-lifecycle.ts`
+  - `src/features/backup/core/restore-upload.ts:7` (import of `guardsCleared`): replace by `evenIfOvertaken` from the same file, keep `refusedBy`
+  - `src/features/backup/core/restore-upload.ts:8` (import of `restoreGuard`, `whileOpen`): delete
+  - `src/features/backup/core/restore-upload.ts:31-43` (`createRestore`): replace the guarded batch and the `"kind" in created` branch by `const [created] = await evenIfOvertaken(restoreCreated(db, { bytes, parts }))`, and keep the error "The restore insert returned no row"; the index `restores_one_open` (caught in line 47) already answers `restore-open`
+  - `src/features/backup/core/restore-lifecycle.ts:16` (`STOPPABLE`): replace by two lists, see the next two lines
+  - `src/features/backup/core/restore-lifecycle.ts:27` (`cancelUnwritten`): from `running`, `paused`, `failed`
+  - `src/features/backup/core/restore-lifecycle.ts:28` (`undo`): from `running`, `paused`, `cancel-failed`
+  - `src/features/backup/core/restore-lifecycle.ts:82` (`KEPT_FOR_RESUME`): drop `NEWEST_RESTORE`, which has no effect, because a paused Restore is open and the index `restores_one_open` lets no newer one in: `` movable("resume", sql`${restoreRuns.partsReleased} = 0 and ${restoreRuns.updatedAt} >= ${SWEEP_CLAIMED_AT} - ${RESTORE_PARTS_KEEP_MS}`) ``
+  - `src/features/backup/core/restore-lifecycle.ts:186` (`undoStarted`): drop `${NEWEST_RESTORE} and`
+  - `src/features/backup/core/restore-lifecycle.ts:187` (`undoStarted`): drop `failure: null`; in `unwrittenCancelled` (lines 177-178) both pieces stay
+  - `src/features/backup/core/restore-state.ts:176` (`holdsLibrary`): delete
+  - `src/core/contract/restore-contract.ts:269` (`holdsLibrary`): delete
+  - `src/features/backup/http/restore-route-text.ts:49` (`OPEN`): end the sentence at "or its cancel stopped"
+  - `src/features/backup/http/restore-route-text.ts:71` (`STATUS_DESCRIPTION`): delete the sentence that starts "`holdsLibrary` is true while the failed run"
+  - `src/features/backup/http/restore-route-text.ts:73` (`START_DESCRIPTION`): delete ", and while it is `failed` after it wrote records"
+  - `src/features/backup/http/restore-routes.ts:142` (202 text of the cancel route): "`running`, `paused`, `cancel-failed` or `failed`" becomes "`running`, `paused` or `cancel-failed`"
+  - `src/http/openapi.ts:96` (`restoringResponse`): "it runs, or it failed after it wrote records and waits to be resumed or cancelled" becomes "it runs, or it stopped after a failed step and waits to be resumed or cancelled"
+  - `web/src/settings/restore-text.ts:5` (import of `RestoreRefusal`): delete
+  - `web/src/settings/restore-text.ts:132-159` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`): delete
+  - `web/src/settings/restore-text.ts:183` (`failureLabel`): return `REFUSAL_TEXT[view.failure]`
+  - `web/src/settings/RestoreBlock.tsx:183-184` (`takesZip`): move `case "failed"` to the cases in lines 187-190 that return `true`
+  - `migrations/0000_library.sql:1207` (trigger `restores_update_guard`): leave `'failed to cancelling'` out of the new baseline; `'failed to cancelled'` stays
+  - `test/restore-holding.test.ts:1` (whole file): delete the file
+  - `test/restore-steps.test.ts:13` (import of `restoreStatus`): delete
+  - `test/restore-steps.test.ts:85` (title): delete "and after an update"
+  - `test/restore-steps.test.ts:90` (insert of `9999_newer.sql`): delete
+  - `test/restore-steps.test.ts:99-108` ("fails as an Export of another release when an update runs in between"): delete
+  - `test/restore-object-recovery.test.ts:70-81` ("refuses a migration change before resuming versioned files"): delete; or keep it as a test of the plain refusal and replace lines 74-76 by `await settledAfterRetries(target, "paused");`
+  - `test/library-hold.test.ts:26-45` (`restore` and the first test): stage a `running` Restore in place of the `failed` one that wrote, end it, and keep the check that a `failed` Restore does not hold the library
+  - `test/restore-lifecycle.test.ts:51` (`STOPPABLE`): replace by the two lists of lines 27 and 28 above
+  - `test/restore-lifecycle.test.ts:159` ("cancel before the first record"): `running`, `paused`, `failed`
+  - `test/restore-lifecycle.test.ts:165` ("cancel after the first record"): `running`, `paused`, `cancel-failed`
+  - `test/restore-lifecycle.test.ts:304-305` (undo of a `failed` run): delete
+  - `test/restore-fixtures.ts:211` (`holdLibrary`, value `"other-release"`): delete the value
+  - `test/restore-fixtures.ts:212` (`holdLibrary`, parameter `wrote`): delete
+  - `test/restore-fixtures.ts:215` (`holdLibrary`, `wrote` in the call): delete; `stagedRestore` keeps its own `wrote`
+  - `test/restore-check.test.ts:47` (`holdsLibrary: false`): delete the line
+  - `test/restore-upload.test.ts:126` (`holdsLibrary: false`): delete the line
+  - `test/migration-fixtures.ts:61-65` (`FAILED_RESTORE`): goes with the old migrations
+  - `test/migration-fixtures.ts:69-73` (its entry in `OPEN_RESTORES`): goes with the old migrations
+  - `test/one-digest-migration.test.ts:9` (import of `FAILED_RESTORE`): goes with the old migrations
+  - `test/one-digest-migration.test.ts:110-123` (a library whose failed Restore was cancelled or followed): goes with the old migrations
+  - `docs/architecture/export-backup-and-restore.md:36`: delete ", and checks this again before each unit"
+  - `docs/architecture/export-backup-and-restore.md:38`: delete ", or while the newest one failed after it wrote rows"; T06-3 decides about the rest of the line
+  - `CHANGELOG.md:114`: "carries `failure` and `holdsLibrary`" becomes "carries `failure`"; the line stands under `## Unreleased`, so it is no history yet
+- Proof: `failed` is written in two places. `startRefused` acts on an upload, before anything is written. `refusedUnit` (`src/features/backup/core/restore-check-unit.ts:81-94`) has two callers: `checkUnit` in the phase `check`, and `verifiedRelease` in the later phases, which passes on only `other-release` and `other-build`. `wrote` becomes true only in `libraryWritten` (`src/features/backup/core/restore-lifecycle.ts:225-230`), in the phase `tables`, so after the check. The zip cannot change after the start, because the trigger `restores_update_guard` refuses a new `part_manifest`. Damaged bytes give other codes, which end as `paused`. So `failed` with `wrote = 1` needs another migration or another build between two steps, and the tests reach it only by inserting `9999_newer.sql` or by writing the row by hand. The comparison before each step came in 4a79c3ab (#685, 2026-11-21, "a Restore that meets this migration mid-run"), `verifiedRelease` in a155b0fb (#784, 2026-11-25), the hold and `holdsLibrary` in 5de583c0 (#844, 2026-11-28), the texts in 861bee23 (#865, 2026-11-28), `wrote` and `other-build` in b18827cf (#1092, 2026-12-20). The change was made in a copy: type check, lint, `check:writes`, `check:stored-state` and 32 test files passed. If an update does come in the middle after the removal, the manifest check still throws, the run becomes `paused`, still holds the library, and Cancel removes everything (tried).
+- Must keep working: A zip of another migration or layout is refused in the phase `check`, nothing is written and a new upload is offered (`test/restore-check.test.ts`). `running`, `paused`, `cancelling` and `cancel-failed` hold the library (`test/library-hold.test.ts`, `test/restoring.test.ts`). A refused Restore can still be cancelled, so `case "failed"` in `src/features/backup/core/restore-cancel.ts:99` stays. An old id still gets the answer `superseded` (`isNewestRestore`). The column `restores.wrote` stays: it chooses the kind of cancel, and `src/core/stored-files/item-file-objects.ts:26` finds the current files by it. Run `pnpm run check:writes` and the Restore tests.
+- Step first: On every Instance finish or cancel any open Restore with the OLD build, before the update that brings this change and before every later update. Read-only check, which must give no row: `select id, state, phase, wrote, failure from restores where state in ('uploading','running','paused','cancelling','cancel-failed') or (state = 'failed' and wrote = 1 and id = (select max(id) from restores));`. If a `failed` row with `wrote = 1` shows, press Cancel restore in the old build. In the new build the library would be open half restored, and Cancel on that row would repeat its database calls without end (tried: still going after 60 batches).
+- Goes with: T06-2 (same files) and T04-6 with T04-7 (they split the same list `STOPPABLE` and change the same trigger). R3-T06-2 changes the same trigger. The change of the trigger has to be in the same commit as the lists in `test/restore-lifecycle.test.ts`, because the test in lines 225-263 compares the two; at run time the extra allowed change in the trigger does no harm. T07-1 loses two of its places when this entry goes first.
+- Lines: about 60 in `src`, 35 in `web`, 110 in tests, 7 sentences in docs and API texts
+
+### T06-2 Reading the newest migration again with every saved Restore step
+- Verdict: delete after a step
+- Class: A
+- What it is: One Restore job does many steps for up to 5 seconds. Every saved step also reads the newest migration again, and the opened zip is remembered per migration. That matters only when a migration is applied while a job of the old build runs. One read at the start of each job attempt is enough.
+- Places: 
+  - `src/features/backup/core/restore-job.ts:34` (`Standing.migration`): delete
+  - `src/features/backup/core/restore-job.ts:45-59` (`standingReads`, `StandingRows`, `standingOf`): a saved step reads only the run
+  - `src/features/backup/core/restore-job.ts:79-80` (`savedUnit`, the reads): read only the run
+  - `src/features/backup/core/restore-job.ts:89-91` (`savedUnit`, the results): use only the run
+  - `src/features/backup/core/restore-job.ts:111` (`unitsFrom`): drop `migration`
+  - `src/features/backup/core/restore-job.ts:117` (`unitsFrom`, input of `phaseUnit`): delete the line
+  - `src/features/backup/core/restore-job.ts:130-142` (`attemptUnits`): keep one batch that reads the run and `migrationRead` once, and give the migration to `openedZip`; the import in line 23 stays
+  - `src/features/backup/core/restore-check-unit.ts:22` (`OpenedZip.releaseFor`): no argument
+  - `src/features/backup/core/restore-check-unit.ts:44-70` (`openedZip`): take the migration as an argument and remember one promise without a key: `releaseFor: () => (release ??= readRelease(...))`; the `.catch` in lines 62-65 that empties `held` goes too
+  - `src/features/backup/core/restore-check-unit.ts:72-79` (`environment`): drop the parameter `migration`
+  - `src/features/backup/core/restore-check-unit.ts:98` (`UnitInput.migration`): delete
+  - `src/features/backup/core/restore-check-unit.ts:125` (`checkUnit`): drop `migration`
+  - `src/features/backup/core/restore-check-unit.ts:129` (`checkUnit`): call `environment(zip)`
+  - `src/features/backup/core/restore-phase.ts:20` (`afterRelease`): gone with T06-1, which calls `releaseFor` directly
+  - `docs/architecture/export-backup-and-restore.md:37`: "which also reads the run and the migration for the next unit" becomes "which also reads the run for the next unit"
+- Proof: `d1_migrations` changes only when a migration is applied. A container applies migrations before it serves, so one process never sees two values. On Cloudflare a deploy applies them while the old Worker may still run a job. The phase `check` and every later attempt still read the value once. 302f2835 (#1251, 2026-12-25) put many steps into one job and kept the comparison for each step. A crash, a repeated job and a second Worker of the same build all start a new attempt. The lost case was run: a migration row inserted between two steps of one running job; the job ended `done`, where today it ends `failed`. The `.catch` is not needed: the opened zip lives in one attempt (`src/features/backup/core/restore-job.ts:132-137`), each step calls `releaseFor` once, and a failure ends the attempt. Type check, lint and the Restore tests passed without these pieces, apart from the one that tests the overlap.
+- Must keep working: `test/restore-steps.test.ts` ("goes on after the saved step", "does its steps in one job") and the refusal `other-release` in `test/restore-check.test.ts`. `migrationRead` (`src/features/backup/core/export-format.ts:163`) stays, because the Export uses it too.
+- Step first: Finish or cancel every Restore before a deploy, with the check of T06-1. If this is forgotten on Cloudflare, the old Worker can go on writing the old zip into the new tables for a few seconds, until its job hands over. On a container this cannot happen.
+- Goes with: T06-1 (same functions; the same step). T07-4 changes the type of the same values and has less to do after this entry.
+- Lines: about 30
+
+### T06-3 The rules and tools for migrations that convert a library in use
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: Docs tell agents how to write a migration over a filled database: refuse while a Restore is unfinished, end every open Export with its job, empty `library_changes`, rebuild tables with their counters and triggers, and prove the conversion. They protect data and unfinished work of the build before the update. They serve no particular old version, but would help with every future change of the schema. It is one choice for all these places.
+- Places: 
+  - `docs/architecture/export-backup-and-restore.md:38`: delete the line; put "Finish or cancel a Restore before an update." in its place
+  - `docs/architecture/database-and-search.md:34` (open a migration with the first four statements of `0008_highlight_note.sql`): delete; if you keep the rule, write the statements into the doc, because the named file goes with the old migrations
+  - `docs/architecture/database-and-search.md:36` (a rebuild carries over `sqlite_sequence`): delete
+  - `docs/architecture/database-and-search.md:37` (a rebuild drops the triggers): delete
+  - `docs/architecture/database-and-search.md:38` (never rebuild `items`): delete; its second sentence, on `items.reading_progress`, goes in any case together with that column
+  - `docs/architecture/database-and-search.md:39` (D1 refuses `DROP CONSTRAINT`): delete
+  - `docs/architecture/database-and-search.md:40` (text with a NUL in a migration): delete
+  - `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release"): delete; T05-4 deletes this section whatever you choose here
+  - `AGENTS.md:46`: delete "a schema change converts the owner's own Instances once, and" and the last two sentences, from "A conversion loses no saved Item" to the end. Say instead what a schema change does from then on, for example "a schema change goes into the one baseline". Keep "Until v1.0.0 nothing serves an older build, an older client or an older tab" and "no code stays that reads the old form", because they stop new burden. The sentence on `BOT_ADDRESSES` goes with T14-1
+  - `docs/testing.md:25`: take "a migration," out of the list
+  - `CHANGELOG.md:15` (finish or cancel a Restore before you update): keep it until every Instance has the build that brings T06-1, then delete it
+  - `migrations/0002_one_digest.sql:1` (insert into `guards` and the statements after it): goes with the file, do not edit it before
+  - `migrations/0004_waiting_links.sql:1-5` (end open Exports, empty `library_changes`, close the jobs; no Restore check): goes with the file
+  - `migrations/0006_tidy.sql:1` (insert into `guards` and the statements after it): goes with the file
+  - `migrations/0007_agent_change.sql:1` (insert into `guards` and the statements after it): goes with the file
+  - `migrations/0008_highlight_note.sql:1-8` (the four statements): goes with the file
+  - `test/migration-fixtures.ts:58-74` (`UNFINISHED_RESTORE`, `FAILED_RESTORE`, `OPEN_RESTORES`): goes with the tests of the old migrations
+  - `test/one-digest-migration.test.ts:100` (use of `OPEN_RESTORES`): goes with the file
+  - `test/tidy-migration.test.ts:61` (use of `OPEN_RESTORES`): goes with the file
+  - `test/highlight-note-migration.test.ts:62` (use of `OPEN_RESTORES`): goes with the file
+  - `docs/architecture/ci-releases-and-rollback.md:64-69` ("A migration that copies a table"): delete the section
+  - `docs/architecture/export-backup-and-restore.md:11`: delete the words ", or a rebuilt one,"
+  - `docs/architecture/repository-layout.md:15`: in the third sentence delete ", so a change to it needs a migration that converts the stored rows". The rest of the paragraph stays
+- Proof: A migration over data runs only when a newer build starts on an existing database. On an empty database there is no Restore, Export, job or row, so each of these statements touches nothing. No code or check reads the doc lines. A search for a raw insert into `guards` finds only the four migrations; every guard of today's features goes through `insertGuard`. The Restore rule came with d912940c (#1400, 2026-12-28) and 71e9f1fc (#1441, 2026-12-30), and the line in the second doc with a13ac505 (#1461, 2026-12-31). What the rule refuses is the open work of an older build, not invalid input. The part about a `failed` Restore that wrote has no use at all after T06-1. 7cef8164 (#1399, 2026-12-28) wrote the rule in `AGENTS.md` in place of "A migration keeps every row the previous build accepted", and the sentence in `repository-layout.md`. `AGENTS.md:12` (design a migration, a Restore or a deletion first) and `AGENTS.md:26` (ask the owner before a migration that deletes or rewrites saved data) stay.
+- Must keep working: A new Instance starts on an empty database (`test/d1-migrations.test.ts`). The table `guards`, its CHECK `guards_restore` (`src/core/schema/guard-tables.ts:17-26`) and `restoreGuard` (`src/core/library-hold/restore-hold.ts:40-42`) stay, because every guarded write of today's build uses them. In `docs/architecture/database-and-search.md` the lines 35, 41 and 42 stay, because they also hold for a baseline. "migrations" in `docs/testing.md:7` and `AGENTS.md:60` stays, because a new Instance needs a tested migration runner. Check the docs with `pnpm run check:doc-refs`.
+- Step first: Convert every one of your own databases to the single baseline, or start them fresh on it. Before that, finish or cancel each Restore and let each Export end. Read-only check: `select state, wrote from restores order by id desc limit 1; select id, state, copy_state from exports where state = 'running' or copy_state = 'open';`. The Restore must be missing, `done`, `cancelled`, or `failed` with `wrote` 0, and no Export may show. Until then these rules protect your library.
+- Goes with: T01-1 (the chain of nine migrations), which removes the SQL files and their tests. T04-5 (printing the triggers of single tables) is the tool for the same future migrations; decide both alike. T05-4 (advice for the minutes when the old and the new Worker run together) deletes the section at `docs/architecture/database-and-search.md:44-46` whatever you choose here. T09-2 removes the other protection against a Daily copy that two builds wrote; if you take both, let no copy run during an update.
+- You lose: The written warning before the next change of a schema that holds your data. Without the refusal, an update with a forgotten open Restore runs: converted and old rows can mix, the Restore pauses at its next step, and its Cancel deletes from converted tables. You also lose the notes on lost triggers, reused ids and the cascades from `items`. If you expect more schema changes on Instances that you want to keep, keep `docs/architecture/database-and-search.md:36-40` and one short line with the refusal for the open states, and delete the rest. With the section "A migration that copies a table" you also lose facts about D1 that stand nowhere else in the repository: how much free room a copy needs, how to read the size of the database, the measured time (500,000 comments in about 6 seconds on local D1), the order for rebuilding a table that others reference (`PRAGMA defer_foreign_keys = on`), and that a table renamed in place keeps its old CHECK names. In `AGENTS.md` you lose the written promise that your library survives the next schema change.
+- Lines: about 12 in docs; the SQL and about 20 test lines count with T01-1
+
+(`T01-2` is now part of T06-3.)
+
+(`T05-3` is now part of T06-3.)
+
+(`T05-7` is now part of T06-3.)
+
+(`T10-13` is now part of T06-3.)
+
+(`T08-11` is now part of T06-3.)
+
+### R1-T06-1 The write check lets a change of a backed-up row skip the Restore hold when it names the row's `state`
+- Verdict: delete now
+- Class: A
+- What it is: `check:writes` demands that each write of a table in `BACKUP_TABLES` asks whether a Restore holds the library. It makes one exception: an update or delete whose condition reads the `state` column of the same table. The exception was needed while the table `ai_tasks` was in the Export. That table left the Export, and no write in `src` uses the exception any more.
+- Places: 
+  - `tools/checks/writes/write-findings.ts:583-593` (`needsHold`): reduce the body to `return this.backedUp.has(write.table?.name ?? "");`
+  - `tools/checks/writes/write-findings.ts:595-613` (`readsState`): delete; the constant `STATE` (line 26) stays, because `movesState` uses it
+  - `test/check-writes.test.ts:457-458` (accepted example "a library row that moves out of a state it names"): delete
+  - `test/check-writes.test.ts:466` (accepted example "a replaced value compared together with the time of the last write"): put the update inside `heldBatch(db, [...])`
+  - `test/check-writes.test.ts:105` (refused example "a claim's counter set back to the start"): `heldBatch(db, [...], open)` in place of `guardedBatch(db, open, [...])`, or the example reports two problems where the test expects one
+  - `test/check-writes.test.ts:181` (refused example "a claim's counter lowered through a name"): the same change
+- Proof: Of the tables in `BACKUP_TABLES` only `waiting_links` has a `state` (`src/features/backup/core/backup-tables.ts`), and its writers in `src/core/waiting-links/waiting-rows.ts` ask for the hold through `holdsNoRestore` or `heldBatch`. The exception was removed in a copy of the audited commit and in a copy of the newest main: `check:writes` reports nothing in either. At the audited commit, with the test edits above, the type check and all 115 tests of `test/check-writes.test.ts` and `test/check-writes-guards.test.ts` pass. The exception came with the check in 4f09c6d6 (#1391, 2026-12-28), when `ai_tasks` was in `BACKUP_TABLES`; d912940c (#1400, 2026-12-28) took that table out. The rule becomes stricter, not weaker: today the exception could let a later write of `waiting_links` land in a library that a Restore is filling.
+- Must keep working: `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: about 30
+
+### R3-T06-1 The start of a Restore empties the list of changed rows, which is already empty
+- Verdict: delete now
+- Class: B
+- What it is: `restore_changes` holds, during a Restore, the rows that changed while the Export was made. Start deletes all of its rows, as if an earlier Restore could have left some. Every way a Restore ends already deletes them, so the delete never finds a row.
+- Places: 
+  - `src/features/backup/core/restore-start-clearing.ts:22` (`clearedAtStart`, `db.delete(restoreChanges)`): delete
+  - `src/features/backup/core/restore-start-clearing.ts:10` (import of `restoreChanges`): delete
+  - `src/features/backup/core/restore-start-clearing.ts:1` (import of `sql`): delete, unless R2-T08-1 is done first and uses it
+- Proof: The only writer is `changeWrites` (`src/features/backup/core/restore-changes.ts:112`), called only by `checkUnit`, and its writes are saved only while that Restore still runs at the same step. A started Restore ends as done, refused or undone through `endedUnit` (`src/features/backup/core/restore-unit.ts:114`), or as a cancel before the first record through `cancelledUnwritten` (`src/features/backup/core/restore-cancel.ts:41`). Both delete the rows in the same batch as the change of state. A Restore that ends while it is still uploading never wrote a row. The index `restores_one_open` allows one open Restore, so the one before has ended when Start runs. A paused Restore keeps its rows for Resume, which does not call `clearedAtStart`. The table and all three deletes came together in b18827cf (#1092, 2026-12-20). In a copy without the line, the type check, `check:writes`, `check:stored-state` and the Restore tests passed.
+- Must keep working: The two deletes at the end stay. A Restore of an Export that was made while the library changed, also after a cancelled one: `node_modules/.bin/vitest run test/restore-changes.test.ts test/restore-cancel.test.ts`.
+- Step first: none
+- Goes with: R2-T08-1 (the always-true condition in the same function): with this entry, delete the line instead of rewriting it. A leftover row would make a later Restore skip that record, so look once together with the check of T06-1: with no Restore open, `select count(*) from restore_changes;` must give 0.
+- Lines: 3
+
+### R3-T06-2 The mark "parts released" on a Restore that is refused at Start
+- Verdict: delete after a step
+- Class: B
+- What it is: When a zip lists too many entries, Start ends the upload as `failed` and also sets `parts_released = 1`, and a trigger demands that. Nothing reads the mark on a `failed` Restore. The column itself stays for a paused Restore, where it stops a Resume while the cleanup deletes the parts.
+- Places: 
+  - `src/features/backup/core/restore-lifecycle.ts:137` (`startRefused`): `{ failure }` in place of `{ failure, partsReleased: true }`
+  - `src/features/backup/core/restore-lifecycle.ts:59` (`MoveSetting`): delete `| "partsReleased"`
+  - `migrations/0000_library.sql:1217` (trigger `restores_update_guard`, the line `OR (OLD.state = 'uploading' AND NEW.state = 'failed' AND NEW.parts_released = 0)`): leave out of the new baseline
+  - `test/restore-lifecycle.test.ts:107` (expected row of "a refused start"): delete `partsReleased: true`
+  - `test/restore-lifecycle.test.ts:251` (the update statement): delete `, parts_released = ?`
+  - `test/restore-lifecycle.test.ts:255` (its value `to === "failed" ? 1 : 0`): delete the line; it is there only to satisfy the trigger
+- Proof: `grep -rnE "partsReleased|parts_released" src web bot tools` finds three readers: `KEPT_FOR_RESUME` (`src/features/backup/core/restore-lifecycle.ts:82`), `unresumablePartsReleased` (`src/features/backup/core/restore-lifecycle.ts:156-167`) and `holdingParts` (`src/features/backup/core/restore-parts.ts:43`). Each also asks for the state `paused`, and neither `MOVES` nor the trigger lets a Restore go from `failed` to `paused`. The other way to `failed`, a refusal by the check, leaves the mark at 0, and its parts are removed all the same. When the file store fails while Start removes the parts, the sweep removes them, because it spares only the parts of `uploading`, `running` and unreleased `paused` Restores. The mark came in this form with the column in 47cd2d3c (#1127, 2026-12-22). In a copy without the mark and the trigger line, type check, lint and the lifecycle, upload, limits and run tests of Restore passed.
+- Must keep working: A zip with too many entries ends as `failed` with `too-many-entries`, its parts go, and a new upload can start: `node_modules/.bin/vitest run test/restore-lifecycle.test.ts test/restore-upload.test.ts test/restore-limits.test.ts`. The column, the other trigger lines on `parts_released` (`migrations/0000_library.sql:1196`, `:1215`, `:1216`) and the tests in `test/restore-lifecycle.test.ts:269` and `:347` stay.
+- Step first: Each Instance must have the new trigger before the new code runs. With today's trigger the changed code could not refuse such a zip: the database would abort the update and Start would answer with a server error. Put the change into the baseline that you convert to; on a database that already has that baseline, drop the trigger `restores_update_guard` and create it again from the edited file. Read-only check: `select sql from sqlite_master where name = 'restores_update_guard';` must no longer hold `NEW.parts_released = 0)`. No stored row has to change.
+- Goes with: T01-1 (the single baseline), and T06-1 and T04-6, which change the same trigger.
+- Lines: 2, and three short pieces
+
+(`R3-T10-2` is now part of R3-T06-2.)
+
+### R5-T06-7 Two fields of a recognized comparison in the write check that nobody reads
+- Verdict: delete now
+- Class: B
+- What it is: The write check `check:writes` copies the module and the table into each comparison it recognizes (`Equality`). No code reads them; only the column and the value are used. They date to the first version of the check, and no older form of it is known.
+- Places: 
+  - `tools/checks/writes/comparison-findings.ts:45-46` (`Equality`): delete `module` and `table`
+  - `tools/checks/writes/comparison-findings.ts:83` (`equalitiesOf`): return `{ column: column.column, value }`; the `null` results stay
+  - `tools/checks/writes/comparison-findings.ts:124` (`equalitiesIn`): push `{ column: column.column, value }`
+- Proof: The methods are private, and recursive calls only pass results on. `returningValues` (`tools/checks/writes/comparison-findings.ts:148-179`) reads column and value, and `columnsNamed` (`tools/checks/writes/comparison-findings.ts:274-282`) reads only the column. The fields came with 4f09c6d6 (#1391, 2026-12-28). In a copy of the audited commit without them, the type check, `check:writes` and the 115 tests of the check passed.
+- Must keep working: `columnOf` in `tools/checks/writes/source-writes.ts:325` keeps its table, because `repeatedKeys` uses it. Both type imports in the file stay. Run `pnpm run check:writes` and `test/check-writes.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 2, and two fields in each of two objects
+
+(`R5-T07-10` is now part of R5-T06-7.)
+
+### R3-T06-3 The step of a Restore that finds the place of each Highlight again: `src/features/backup/c
+- Verdict: stays
+- The step of a Restore that finds the place of each Highlight again: `src/features/backup/core/restore-highlights.ts:1`. Today's Restore accepts a zip that lacks a post text file, and such a zip has to give `unattached` Highlights. Without the step, a Highlight in the lost text came back as `attached` at a place in a text that does not exist (tried), and no check compares a stored place with the text.
+

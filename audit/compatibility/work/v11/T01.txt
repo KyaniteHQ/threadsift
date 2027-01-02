@@ -1,0 +1,24 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by opening the named places and comparing them with the known entries. Nothing was run for this file. In k8, T01-4 is part of T02-1 and T01-5 is part of T02-4.
+
+## Covered
+- H03-8 -> T01-1 (the four conversion tests and `test/migration-fixtures.ts`, which only those four import)
+- H06-10 -> T01-1. Its order "take an Export, then rewrite the ledger" gives an Export that the new build refuses with `other-release`. The order in T01-1 is right: rewrite the ledger first, then make a fresh Export.
+- H09-6 -> T01-1 (same wrong order of the Export as H06-10)
+- H11-7 -> T01-1 (same wrong order of the Export as H06-10)
+- Q10-17 -> T01-1 and T06-3 (`docs/architecture/database-and-search.md:34`); T02-1, T03-3 and T06-3 (`:38`); T08-3 (`docs/architecture/ai-tasks-and-providers.md:34`); R5-T31-951 (`GLOSSARY.md:107`, "Proposals": my choice, delete now); T01-1 (`roadmap.md:7`); T14-1, T14-4 and T15-3 (`roadmap.md:27`). Note for the report: in k8, T08-12 still says that `GLOSSARY.md:107`, `:143` and `:171` stay, while R5-T31-951 offers the same words as "my choice". Print that choice once. The reason an earlier version of T08-12 gave for `:107`, that the bot still gets the kind `proposals`, ends with T14-4.
+- Q12-2 -> T02-1 (was T01-4). Its range `src/core/schema/item-tables.ts:19-33` is too wide: `digestMarkerColumn` at `:22-28` is in use and stays (T01-6). The entry names the right lines, `:19-20` and `:30-33`.
+- Q13-9 -> T01-1 (the chain, `roadmap.md:7-14`); T02-1 (`reading_progress` and both CHECKs); T03-3, or T03-2 in its place (`"reddit"` at `src/core/schema/thread-tables.ts:63`)
+- Q13-11 -> T01-1
+- Q5-15 -> T01-1 (the four tests, the fixtures, and `test/daily-copy-races.test.ts:221-247`, where the check of one live Export of each kind stays)
+- U6-31 -> T01-1 (`roadmap.md:7-14`, with `:12`); T14-1, T14-4 and T15-3 (`roadmap.md:27`). The other open work in `:27` stays.
+- Y04-9 -> T02-4 (was T01-5). It names two tests that insert without the column. The entry lists all eight that stay, and the two that go with T01-1. The new place in the script's comment, `migrations/0002_one_digest.sql:136`, is a misread of `0000:136`, the baseline table `digests`; both files are in T01-1.
+- Y21-5 -> T01-6, T02-7 (stays, tidying only). It brings no new fact: it says itself that the rule stays and has to be written again as a `check(...)`, so nothing goes away as a whole. Its `readingProgressColumn` goes with T02-1.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,13 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H06-19 -> T19-13 (every line that changes in `src/core/contract/fetch-results.ts`, 1, 3, 5, 8 and 10, is listed there; no other file names the two lists)
+- Q10-23 -> T19-1 (`bot/scripts/threadsift.sh:399` in `again`, with the same step first: `command -v flock timeout`)
+- Y29-3 -> T19-13 (the same lines and the same commit a399794a)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

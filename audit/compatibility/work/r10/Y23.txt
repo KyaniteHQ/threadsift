@@ -1,0 +1,113 @@
+# Y23
+
+### Y23-1 Guide to restore a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: The guide tells how to bring over an Export made before 30 December 2026: start the image `sha-0bc2eac0…`, restore there, then update. On Cloudflare it says to deploy that commit as a new Worker.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" up to and including "deploy the new release to the same Worker."
+- Proof: Added by 71e9f1fc (#1441), whose message says "The guide says how the last build before this one brings such a zip over". It names one old build and one old form. It also relies on "the start converts the library", which is `migrations/0002_one_digest.sql` and goes with the single baseline. Keep the sentences around it: same database needed, restore first and update afterwards, and the four values only after the Restore.
+- Needs a step first: bring over any such old zip that is still wanted, then make a fresh Export or Daily copy with the current build and check that it restores.
+
+### Y23-2 Own refusal code `unknown-table` of a Restore
+- Kind: removal (of the code and its text; two of its three checks stay and refuse with `format`, the third is Y23-3)
+- What / which older thing it serves: A separate answer, "The zip holds a kind of data this instance doesn't recognize", for a zip whose manifest names a table that this build lacks. Only a zip of another build, or a forged one, can do that.
+- Places: `src/features/backup/core/restore-check.ts:71-76`, `:97-102`, `:127-133`; `src/core/contract/restore-contract.ts:132`; `web/src/settings/restore-text.ts:109`, `:151`
+- Proof: `manifestFile` (`src/features/backup/core/export-format.ts`) writes exactly the tables of `BACKUP_TABLES`. `readManifest` has already refused another migration (`restore-check.ts:52`), so what is left is an unreleased build with the same migration, or a forged zip. Refusing those must stay, a distinct code for them need not: `format` already answers the opposite case, a manifest that leaves out a table (`:67-69`). No file under `test/` names the code.
+- Needs a step first: a stored `restore_runs.failure` is parsed with the enum (`src/features/backup/core/restore-state.ts:175`), so the one-time conversion must leave no row with `unknown-table`.
+
+### Y23-3 Third check for an unknown table, on the zip entries
+- Kind: removal
+- What / which older thing it serves: `if (!known(table)) throw … "unknown-table"` for a record file in the zip. It is a second check behind two others and only changes the code of the refusal.
+- Places: `src/features/backup/core/restore-check.ts:128-133`
+- Proof: `checkedManifest` and `checkedChanges` run first (`:154-155`) and refuse every unknown table in `tables` and `changes`. `listed` is built from those two only, so a record file of an unknown table is never in it, and the next statement (`:135-138`) refuses it with `format`. Without the branch nothing more is accepted.
+- Needs a step first: none
+
+### Y23-4 `null` as the migration of an Export and of the running database
+- Kind: removal
+- What / which older thing it serves: The manifest schema and the Restore check allow "no migration", as if an Instance could export or restore before any migration was applied.
+- Places: `src/features/backup/core/restore-check.ts:24` (`.nullable()`), `:39` (`running: string | null`), `:52` (`migration === null ||`). Same chain outside this share: `src/features/backup/core/export-format.ts` (`ManifestSchema.migration`, `migration?.name ?? null`, `NEWEST_APPLIED`), `restore-job.ts` (`standingOf`), `restore-check-unit.ts:22`, `:28`, `:49`, `:74`, `:98`
+- Proof: Both targets apply their migrations before the first request or job (`applyMigrations` in `src/targets/node/database.ts`; `src/targets/worker/migrate.ts`), so `max(name)` of `d1_migrations` is always a name. With `migration: z.string()` a forged `null` is refused as `format`, so nothing is let in. The type of `max()` needs one assertion where it is read.
+- Needs a step first: none
+
+### Y23-5 Reading the migration before the rest of the manifest, for the message `other-release`
+- Kind: removal, my choice
+- What / which older thing it serves: `ReleaseSchema` reads only `migration` from a manifest of any shape, so that a zip of an older release gets "made by another release … Restore it with the release that made it" instead of "isn't in the export format".
+- Places: `src/features/backup/core/restore-check.ts:24`, `:26` (the generic schema parameter), `:50-57`, `:59`; text `web/src/settings/restore-text.ts:105`
+- Proof: A zip of today's build always passes `ManifestSchema`, so for it the first parse adds nothing. The comparison with the running migration must stay, because it refuses a mismatch; it can run after the one full parse. The test case "a manifest of the release before this one" (`test/restore-check-variants.ts:120`, `format: 3`) exists for the early read and would then expect `format`.
+- What he loses: a zip with an older manifest shape is called damaged or not an Export, with no hint to use the older release. A zip with the same shape but another migration still gets `other-release`.
+- Needs a step first: none
+
+### Y23-6 Dry run of a migration, with `--seed` and `--rollback`
+- Kind: removal, my choice
+- What / which older thing it serves: A hand tool that applies pending migrations to a copy of an older database, and with `--rollback` checks an SQL file that takes the database back for an older build. It serves no current feature.
+- Places: `tools/checks/migration-dry-run.ts` (whole file; `--seed`: `seeded()` `:36-59`, `:77`, `:89-91`; `--rollback`: `:76`, `:88`, `:104`); its only helper `tools/checks/migration-compare.ts` (`rolledBack`, `runInTransaction`, `sequencesOf`, `sameText` serve `--rollback` only); `docs/architecture/ci-releases-and-rollback.md:71-77` and the bullet "Undo a schema with a rollback file"
+- Proof: No script, workflow or test calls it; the only references are that doc and its own usage text. With a single baseline nothing is pending on a current database. `--seed` also stops working then: `files.slice(0, -1)` is empty, so the seed SQL runs on a database without tables. `--rollback` only prepares a return to an older build.
+- What he loses: a rehearsal on a copy before a later migration. `--rollback` and `--seed` can go alone, and the plain dry run can stay until his databases are converted.
+- Needs a step first: if he wants a rehearsal for the one-time conversion, run it before he deletes the tool.
+
+### Y23-7 A new Daily copy at once after an update that changes the database
+- Kind: removal, my choice
+- What / which older thing it serves: The sentence describes `copy_layout`: a copy made by a build with another migration or table layout does not count, so the next build starts a new one at once.
+- Places: `docs/guides/self-hosting.md:146`, last sentence; mechanism `src/features/backup/core/daily-copy-rules.ts:16-18`, `:35` and `daily-copy.ts:69-76` (outside this share)
+- Proof: While only one build ever runs, every row has the same layout, so the comparison always holds. It differs only for a copy of another build. `DATABASE_IS_OF_THIS_BUILD` (`daily-copy-rules.ts:14`) belongs to the same question. `copyLayout <> ''` in `daily-copy-status.ts:44` has a meaning of its own ("of this library") and must be looked at before the column goes.
+- What he loses: after a later update, up to a day in which the newest copy cannot be restored by the new build.
+- Needs a step first: none
+
+### Y23-8 Other names for the database and the bucket on Cloudflare
+- Kind: unsure
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` let a deploy bind resources that are not named after the Worker. They came with the change from `cloudflare.names.json` and Wrangler, for Instances made before it.
+- Places: `docs/guides/self-hosting.md:234`, from "**If yours have other names" to the end of the paragraph; `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-78` (values `old-library`, `old-files`)
+- Proof: b51bfc0e (#1221) added them, and its changelog line points to the steps "Move an older GitHub copy to `cf`"; d912940c (#1400) deleted those steps and kept the variables. Every install of today creates `<Worker>` and `<Worker>-files`. Not settled: a Worker that is renamed later keeps its old database name, and then these variables are the only way to bind it. No doc names that case.
+- Needs a step first: check the names under **Bindings** of his own Worker. If they differ, he needs the variables, or must move to an Instance with matching names, or a deploy starts with an empty library.
+
+### Y23-9 `status` in the answer when the Provider refuses
+- Kind: unsure
+- What / which older thing it serves: The HTTP status that the Provider gave, sent to the browser with every refused Save or Verify of the AI settings. No older reader found; it looks like an answer nobody reads.
+- Places: `src/features/ai/core/verify-model.ts:42`; `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema`), used by `AiSaveResponseSchema` and the Verify answer in `src/core/contract/ai-settings-contract.ts:118`, `:136`
+- Proof: The only web reader, `refusalText` (`web/src/settings/use-ai-form.ts:38`), takes `reason` and `levels`. Inside the server the value is needed: `retriesAi` (`ai-contract.ts:58`) decides retries with it. So at most the field on the wire can go, not the internal one. I did not trace whether another caller of the route wants it.
+- Needs a step first: none
+
+## Looked old but stays
+- `docs/guides/self-hosting.md:242` "If your GitHub copy has no update workflow": the Cloudflare button makes copies without workflow files (live run of 2026-11-19, text of 3454599e), so a new install needs it.
+- `docs/guides/self-hosting.md:179` deploy command without `--force`: a new owner who skips step 4 of the README gets this today.
+- `docs/guides/self-hosting.md:19-22`, `:32`, `:46` original key, old passkeys, old address: changes by the owner within one build.
+- `docs/guides/self-hosting.md:230-244` the normal way to update.
+- `bot/CHANGELOG.md`: the released sections are history, and `## Unreleased` is empty.
+- `src/features/backup/core/restore-check.ts:52` comparison of migrations: refuses a zip that does not fit (only `migration === null` goes, Y23-4).
+- `src/core/jobs/job-waiting.ts` every exported helper has a current caller; `except: "fetch"` keeps X reads by Grok Bot waiting when only the Provider or the language changes.
+- `src/features/x/core/x-oembed.ts:27` `twitter.com`, and `http://` in `withoutMedia`: varied forms in X's answers and posts.
+- `src/features/x/core/x-settings.ts:41` `?? "auto"`: a new Instance has no row.
+- `src/core/contract/highlights-page-wire.ts:25` optional `counts`: the first page has them, a page after a cursor does not.
+- `src/http/policy-check.ts:11` `"ALL"`: without it an `ALL` route with a write scope would pass the check.
+- `web/src/settings/ai-text.ts:14` "older items": Items saved before a Provider was chosen. `:51` `recommendationFallback`: the installed CLI is an outside program.
+- `src/features/access/core/owner.ts:102` `UninitializedDatabase`: refuses a broken database, converts nothing.
+- `test/restore-altered-zip.test.ts`: altered and incomplete zips of the current format, none of an older one.
+
+## Files
+Root: `~/.cache/threadsift-compat/src/`
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetcher.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-oembed.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/owner.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-bookmark-sync-harness.ts: read
+- ~/.cache/threadsift-compat/src/bot/CHANGELOG.md: read
+- ~/.cache/threadsift-compat/src/smoke/reader-flows.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightGroups.tsx: read
+- ~/.cache/threadsift-compat/src/tools/checks/migration-dry-run.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/verify-model.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/save-route-text.ts: read
+- ~/.cache/threadsift-compat/src/src/http/policy-check.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-waiting.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/hard-items.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-3-sepia.svg: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-settings.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-draft.ts: read
+- ~/.cache/threadsift-compat/src/docs/guides/self-hosting.md: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/shrink.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-altered-zip.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/LibraryContents.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterChips.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/passkey-challenge.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/shell-context.ts: read

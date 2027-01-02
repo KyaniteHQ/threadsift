@@ -1,0 +1,109 @@
+# Share Y46
+
+### Y46-1 A Restore that is `failed` after it wrote records
+- Kind: removal
+- What / which older thing it serves: The branch `state = 'failed' and wrote = 1` of the library hold, and everything that reports, explains or cancels that state. It serves only an Instance that got a new build (a newer migration, or other record columns) while a Restore was running or paused.
+- Places (in the share): `src/core/library-hold/restore-hold.ts:20` (`HOLDS_LIBRARY`, second half of the `or`). Main places outside it:
+  - The source of the state: `src/features/backup/core/restore-check-unit.ts:106-120` (`verifiedRelease`, its `refused` result) and `src/features/backup/core/restore-phase.ts:14-23,37-49` (`afterRelease`).
+  - Cancel: `"failed"` in `STOPPABLE` for the move `undo`, `src/features/backup/core/restore-lifecycle.ts:16,26`. The move `cancelUnwritten` still needs it for a failed check.
+  - API: `holdsLibrary` in `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176`. Sentences in `src/features/backup/http/restore-route-text.ts:49,71,73` and `src/http/openapi.ts:96`.
+  - Web: `web/src/settings/RestoreBlock.tsx:184`; `web/src/settings/restore-text.ts:132-143,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`).
+  - Migrations: the `OR (state = 'failed' AND wrote = 1 ...)` in the first statement of `0002`, `0006`, `0007` and `0008`.
+  - Docs: `docs/architecture/export-backup-and-restore.md:36` ("checks this again before each unit") and `:38`.
+  - Tests: `test/restore-holding.test.ts` (whole file), `test/library-hold.test.ts:35-45`, `test/restore-steps.test.ts:99-108`, `test/restore-object-recovery.test.ts:70-82`, the `wrote` parameter and `"other-release"` of `holdLibrary` in `test/restore-fixtures.ts:208-216`, `holdsLibrary: false` in `test/restore-upload.test.ts:126` and `test/restore-check.test.ts:47`.
+- Proof:
+  - A running Restore becomes `failed` only through `refusedUnit` (`restore-check-unit.ts:81-94`, the only `move: "refuse"`). `startRefused` acts on an upload, before anything is written.
+  - In the phase `check` nothing is written yet: `wrote` is set only by `libraryWritten` in the phase `tables` (`restore-records.ts:117`), and no move goes back to `check`.
+  - In later phases `verifiedRelease` turns only `other-release` and `other-build` into a refusal. Both compare the same stored zip with the database's newest migration and the build's columns. The phase `check` of the same build already passed both, so they can differ only when another build took over.
+  - Commit 5de583c0 (#844) gives exactly this reason: "A Restore that a newer migration ended with `other-release` past the check". All tests of the state insert `9999_newer.sql` into `d1_migrations` or write the row by hand.
+  - What stays: the check in the phase `check`, which refuses a zip of another build; the column `wrote`, which Cancel and `item-file-objects.ts:26` use; and the hold for `running`, `paused`, `cancelling` and `cancel-failed`.
+  - What refuses afterwards: `readManifest` (`restore-check.ts:52`) still throws on a mismatch. Without the special branch the job uses up its attempts and the Restore ends `paused`, which holds the library and can be cancelled.
+  - What fails in the overlap: a Restore that is open during an update stops as `paused` instead of `failed`. The owner finishes or cancels it before he updates.
+- Needs a step first: on each Instance, finish or cancel any open Restore, and cancel a `failed` one that still holds the library (`holdsLibrary: true` in `GET /api/restore`). Without the branch such a row would no longer hold the library.
+
+### Y46-2 Test name "a failed run that gave up"
+- Kind: removal (words only)
+- What / which older thing it serves: The title names the former state of a Restore that used up its attempts, `failed` with the failure `gave-up`. Today that state is `paused`.
+- Places: `test/restoring.test.ts:115`
+- Proof: The body stages `holdLibrary(instance, "paused", null)` (line 118). `RESTORE_REFUSALS` (`src/core/contract/restore-contract.ts:122-136`) has no `gave-up`, and `attemptsExhausted` moves a run to `paused` or `cancel-failed`. The title dates from 5193796b (2026-11-21); b18827cf (#1092) put the stage of a Restore into its state. The test itself stays, with "a paused run" in its name.
+- Needs a step first: none
+
+### Y46-3 Reading language column in the shape of an `ALTER TABLE ... ADD`
+- Kind: removal (of the form; the column and its check stay)
+- What / which older thing it serves: `languageColumn` is a `customType` that hides a CHECK inside the column's type, so that migration 0002 could add the column to a table that already existed.
+- Places: `src/core/schema/ai-settings-tables.ts:2` (`customType`), `:46-48`, `:55` (`.default(...)`); `migrations/0002_one_digest.sql:93`; the seed `migrations/0000_library.sql:1612`, which names no language. The same form outside the share: `digest-tables.ts:17`, `export-tables.ts:20`, `item-tables.ts:22,30`, `job-tables.ts:30`.
+- Proof: All other checks of this table and of `settings` are normal `check(...)` entries. The type has no `toDriver` or `fromDriver`, so it does nothing but carry the constraint text. Commit 71e9f1fc (#1441) added it together with the `ALTER TABLE`. In one baseline `text("language").$type<ReadingLanguage>().notNull()` with `check("ai_settings_language_check", ...)` gives the same rule. The default is used only by rows made without a language: the existing row at the `ALTER`, and the seed row of the baseline. No code inserts into this table (`languageSet` only updates), so the seed can name `'en'` and the default can go.
+- Needs a step first: part of the new single baseline, with the owner's one conversion of his databases.
+
+### Y46-4 `json_valid` branch in `readsItem`
+- Kind: removal
+- What / which older thing it serves: `case when json_valid(context) then ... else 0 end` is a second path for an AI task whose `context` is not JSON. No build writes such a context now; I could not link it to one older form.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31`
+- Proof: The only insert that sets a context is `startBotTask` (`src/features/ai/core/bot-task-start.ts:89`). Its value is `JSON.stringify(context)` (`bot-task-kind.ts:34`) or null (`bot-verify-task.ts:20`); tasks on a CLI store null (`ai-tasks.ts:62`), and the end of a task sets null (`ai-task-lifecycle.ts:75`). `ai_tasks` is in no Export, so no zip brings a context. A null needs no branch: `json_tree(NULL)` has no rows, so `exists` is false (tried in SQLite). The `exists (...)` alone gives the same answer. Commit 190f4993 (#1321) added it beside a like-worded check for `topic_overview` contexts, which is gone.
+- Needs a step first: none when his databases hold only contexts of these writers. If he wants to be sure: `select count(*) from ai_tasks where context is not null and not json_valid(context)` must give 0, because `json_tree` raises an error on such a row.
+
+### Y46-5 "The Worker's `MAX_HTML_BYTES`" in the decisions doc
+- Kind: removal (words only)
+- What / which older thing it serves: The sentence names a constant that the Worker no longer has.
+- Places: `docs/architecture/decisions-and-evidence.md:71`
+- Proof: `MAX_HTML_BYTES` exists only in `src/targets/node/page-reader.ts:22`, the container's 5 MiB cap. The Worker's cap is `HTML_LIMITS.bytes` in `src/targets/worker/page-reader.ts:5`, since 1004c9a5 (#1322). The fact about the 128 MB stays, with the right name.
+- Needs a step first: none
+
+### Y46-6 `data-facet="tag"` on the Tag filter
+- Kind: removal
+- What / which older thing it serves: An attribute that nothing reads. I found no older reader either.
+- Places: `web/src/frame/FilterGroups.tsx:158`
+- Proof: The only selectors on `data-facet` are `[data-facet="source"]` (`web/src/library/library-layouts.css:71,76,77`). No test, smoke script, tool or Extension file names the attribute. `git log -S'data-facet="tag"'` shows only the commit that added it (5218ebc4, #1140). `data-facet={facet}` at line 70 stays, because the Source group needs it.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/live-deploy.sh` and `test/live-deploy.test.ts`: the way back to the earlier Worker answers a failed deploy of today, and the test of the migration time only refuses a mismatch.
+- `docs/architecture/decisions-and-evidence.md:92,95`: dated results about a new deploy and a rollback. They are evidence for the rollback that stays; they go if the owner ever drops it.
+- `docs/architecture/decisions-and-evidence.md:104`: the Worker applies its own migrations and the live deploy does too. Both are the normal way to deploy and update.
+- `docs/architecture/decisions-and-evidence.md:47`: clearing the Item when a stored place does not fit. The same path runs when the stored text is missing, and a changed zip can bring wrong places, because `X_POST_RULE` does not compare them with the text.
+- `docs/architecture/decisions-and-evidence.md:84`: ports for each request. The reason is a deploy that changes only bindings, not an older build.
+- `.github/workflows/update-from-upstream.yml`: the normal update of a copy made with the Deploy to Cloudflare button. Closing its pull request when nothing differs is reachable when the owner updates the copy by hand.
+- `src/core/schema/schema-checks.ts:24` `UninitializedDatabase`: only refuses a database without its seed row.
+- `src/core/schema/schema-checks.ts:12` `jsonArray`: a CHECK that rejects bad input, unlike Y46-4.
+- `src/core/schema/ai-settings-tables.ts:30-42`: the checks of `settings` name only today's Providers.
+- `src/features/item/core/highlight-save.ts:54-57`: `hint` and `start` get the same value at the save, but `start` changes or is emptied later, and `hint` marks a withdrawn place.
+- `src/core/ai-tasks/ai-task-state.ts:16` `reported`: entered today when the Grok Bot reports an error.
+- `web/src/kit/ConfirmAction.tsx:13`: `"changed"` and `"done"` are answers of Revoke all when another tab changed the tokens.
+- `src/features/backup/core/copy-bucket.ts:80`: no upload when the object is there. This serves a second try after a lost answer.
+- `test/live-deploy.test.ts:23`: the database `threadsift-old` is only a second name that the filter must skip.
+- `web/src/library/use-library-view.ts:87`: `noItems` while the counts are missing is the first paint of an empty library.
+
+## Files
+- `~/.cache/threadsift-compat/src/docs/architecture/decisions-and-evidence.md`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-rank.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SharedItem.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/FilterGroups.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/ConfirmAction.tsx`: read
+- `~/.cache/threadsift-compat/src/test/live-deploy.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/library-hold/restore-hold.ts`: read
+- `~/.cache/threadsift-compat/src/test/restoring.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/item-detail-route.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/schema-checks.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reply-repeat.ts`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/update-from-upstream.yml`: read
+- `~/.cache/threadsift-compat/src/test/supplied-thread-race.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/ai-task-read.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-upload.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-rows.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/ai-settings-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/operator-code.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-library-view.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-hidden-result.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-run.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-types.ts`: read
+- `~/.cache/threadsift-compat/src/docs/demo-library.md`: read
+- `~/.cache/threadsift-compat/src/test/related-candidates.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-save.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/EmptyState.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/copy-bucket.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/ports.ts`: read
+- `~/.cache/threadsift-compat/src/test/worker-page-tags.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/main.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-end.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-check-charge.test.ts`: read

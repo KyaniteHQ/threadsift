@@ -1,0 +1,62 @@
+# T25, hunt round 2
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy of the tree, which is deleted again.
+
+## Covered
+- P08-10 -> T25-5
+- P08-11 -> T25-16 (its "unsure" is settled: the case was run there. With the plain newest thread, a save without replies would replace a thread whose Digest still uses reply A)
+- P09-2 -> T25-3
+- P11-2 -> T25-13
+- P12-1 -> T25-13 (`placeOf`, `src/features/item/core/highlight-places.ts:77`, only passes the status on and follows by itself)
+- Q1-23 -> T25-13 (its worry about `placeWithdrawn` is answered there, with a read-only check)
+- P12-4 -> T25-14
+- P20-10 -> T25-11
+- Q6-7 -> T25-11 ("my choice" does not win over "stays". The finder names the case himself: a host clock that is set back leaves GitHub links waiting, and nothing but saving or removing the token ends that)
+- P32-5 -> T25-9
+- P33-7 -> T25-15 (it names the current case itself: the container and Cloudflare can have different Unicode versions. Its test places, `test/name-identity.test.ts:14,53-58`, stay with the code)
+
+P10-5 and P11-6 are covered by T25-7 except for one place, see below. P14-3 and P15-4 are covered by R1-T25-2 and R1-T25-3 except for two places, see below.
+
+## Changes to known entries
+### CHANGE T25-7
+- From: P10-5, P11-6
+- Add places: `web/src/reader/x-quote-lines.ts:12` (`quoteLines`, the `line === null` branch): keep. The Reader gets the same stored `start`. A restored backup with a start beyond the text, or an Item whose text file is missing (`postText` null), gives null here, and the Reader then shows the post without the line that names the quoted author.
+- Correct: nothing. The "unsure" of both candidates is settled: Restore accepts a start that does not fit, and this was run in the first round.
+- Verdict: unchanged (stays)
+
+### CHANGE R1-T25-2
+- From: P14-3, P15-4
+- Add places: `src/features/ai/core/verify-model.ts:42` (`verifyAi`, `status: result.status`): delete the line. The type check does not ask for it, because the result has no written type.
+- Correct: nothing else. Ran: with the field removed from `AiRefusedSchema` and this line deleted, `pnpm run typecheck` passed, and of `test/model-verify.test.ts` and `test/grok-bot-provider-verify.test.ts` only the case at `:99` failed, which the entry already tells you to change.
+
+### CHANGE R1-T25-3
+- From: P14-3, P15-4
+- Add places: `src/features/ai/core/bot-verify-wait.ts:37` (`BotVerdict`): `Pick<AiRefused, "kind" | "status">` becomes `Pick<AiRefused, "kind">`. The type check passed with it.
+- Correct: nothing. P14-3 explains the column by the Providers that were called over HTTP (removed in 6a584e54, #1439). That does not change the steps. The number between a CLI program and `retriesAi` stays in memory, as the entry says.
+
+## New entries
+### R2-T25-1 `excerpt` and `description` in every Item answer
+- Verdict: stays
+- Merged from: P23-8
+- What it is, and which older thing it serves: the first words of a post or article, and the description of a repository, in each Item answer. The finder thought that no screen has read them since the six Styles came (5218ebc4, 2026-12-24, #1140). That is wrong.
+- Places, all unchanged: `src/core/contract/item-wire.ts:72-73`; `src/features/item/core/item-view-columns.ts:13`, `:23-24`; `src/features/item/core/cover-excerpt.ts`; `src/features/item/core/cover-sources.ts`; `src/core/contract/cover-text.ts`; `web/src/frame/ItemArt.tsx:59-73`; `test/x-cover-excerpt.test.ts`; `test/restore-run.test.ts:121`; `docs/architecture/speed.md:37`.
+- Proof: `coverTextOf` (`src/core/contract/cover-text.ts:24-31`) reads both fields. `Cover` in `web/src/frame/ItemArt.tsx:59-73` calls it and shows the words as a quotation in place of a picture. `ItemArt` is used in each row of the library (`web/src/library/ItemRow.tsx:59`) and in `web/src/library/WallPeek.tsx:24`. The finder searched only in `web/src`, `extension` and `bot`, and the reader is in `src/core/contract`. 5218ebc4 did not drop the reader, it brought `coverTextOf` in.
+- What would break without it: with card images on, an Item without a picture, or with a picture that does not load, shows only the sign of its Source where its first words stand today.
+- What you tried to save it: not needed. Both fields are used: `description` is the second choice, for a repository without a picture that has no text of its own to quote.
+- Step first: none
+- Rough lines that go: 0
+
+### R2-T25-2 The guide's paragraph for npm 12
+- Verdict: stays
+- Merged from: P15-11
+- What it is, and which older thing it serves: `docs/guides/providers.md:60` tells the owner to allow the install script of Claude Code "On npm 12". It serves no older Threadsift.
+- Places: `docs/guides/providers.md:60`: keep.
+- Proof: the image of today has npm 11. Its digest in `Containerfile:1` is Node 26.15.1 (read from the public registry), and the Node release list names npm 11.21.3 for that version. But an owner can have npm 12 in the same container today:
+  - npm 11.21.3 itself tells its user to run `npm install -g npm@<latest>` when a newer version exists (`lib/cli/update-notifier.js:62` of npm). The latest version is 12.2.3.
+  - `Containerfile` sets `NPM_CONFIG_PREFIX=/data/cli` and puts `/data/cli/bin` first in `PATH`. So that command installs npm 12 into the volume, and every later `npm` is that one, also after an update of the image.
+  - `@anthropic-ai/claude-code` has a `postinstall` script, so the setting matters for it.
+- What would break without it: after that npm update the install of Claude Code skips its script, and the guide no longer says what to do. That npm 12 skips the script is the guide's statement; it was not run.
+- What you tried to save it: not needed.
+- Step first: none
+- Goes before or with: nothing. When a later image brings npm 12 itself, only the words "On npm 12" lose their use.
+- Rough lines that go: 0

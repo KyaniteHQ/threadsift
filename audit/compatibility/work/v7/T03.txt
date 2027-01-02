@@ -1,0 +1,39 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 4
+
+## Covered
+- H02-5 -> T03-3 (or T03-2 if the columns go), T23-1 and the change to T30-17 for the comparison at `test/x-thread-storage.test.ts:20`.
+- H12-12 -> T03-3, T03-2. The generic enum reader at `src/features/backup/core/restore-cells.ts:58` already excludes Reddit for this column.
+- Q10-20 -> T18-3. Keep the import at `src/core/contract/item-route-wire.ts:7` for ItemPage at line 49.
+- U2-96 -> R5-T03-7. The one caller supplies its live endpoint. Fixing it inside the shared helper just moves the path.
+- V07-12 -> R5-T03-3. The selector and map already figured in the verdict. Map.get still returns a possibly undefined level.
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T03-1 Reply order left over from rebuilding comment search text
+- Class: A (the ordered list of kept reply bodies used to update search)
+- Verdict: delete now
+- Merged from: V42-13
+- What it is, and which older thing it serves: Withdrawal sorts distinct reply versions by position even though it no longer constructs search text from that list.
+- Places:
+  - `src/features/item/core/withdrawal-read.ts:119-120` (`replyWithdrawalRead`): end the batch element after `.where(xRepliesOf(itemId)),` and delete the sort. Keep DISTINCT on id, body and kept.
+- Proof: 337c131f (#963, 2026-12-06) passed ordered remaining bodies to commentPartWrites. 190f4993 (#1321, 2026-12-27) retained the sort in the batched read. 4f09c6d6 (#1391, 2026-12-28) made the rows distinct. 058f65f8 (#1445, 2026-12-30) removed keptBodies. Now `src/features/item/core/content-withdraw.ts:124` marks comment search data stale. A repository search for replyWithdrawalRead found one product caller. `src/features/x/core/x-reply-drop.ts:28-54` checks membership, existence and whether any dropped reply was kept. It passes the requested IDs to deletion, independent of row order.
+- What you tried to save it: Multiple generations, tied positions, repeated phrases and restored rows can change the set of bodies. `src/features/x/core/x-reply-repeat.ts:13-20,35-54` builds word runs within each body and tests set membership. No phrase crosses a row boundary. Neither a retry nor different SQLite or D1 row order changes those tests. The neighbour tests read other fields. Preserve the independent passage ordering at `src/features/item/core/withdrawal-read.ts:59`.
+- Must keep working, and how to check it: Removing any kept version or a reply uniquely repeated in the Digest must still trigger regeneration. Check the surviving-text exception too. In an isolated copy without the sort, pnpm run typecheck passed. Single-file runs passed 4 tests in test/x-withdraw-order.test.ts, 9 in test/x-reply-repeat.test.ts and 13 in test/x-withdraw-marks.test.ts (rerun with local server access after listen returned EPERM). Test scratch and caches were confined to the copy and interface discovery used loopback addresses because the sandbox refused enumeration.
+- Step first: none
+- Goes before or with: independent of the T03-1 change to xRepliesOf.
+- Rough lines that go: 1
+
+### R6-T03-2 Narrowing Highlight and passage snapshots
+- Class: C. Verdict: stays. Merged from: U1-28, V42-16. Tidying only. `test/item-reads-neighbour.test.ts:90,104` uses Highlight itemId to detect leakage across Items. Removing other fields from the whole-row reads at `src/features/item/core/highlight-anchoring.ts:46` and `src/features/item/core/withdrawal-read.ts:41,59,61` requires new projections and narrower contracts at `src/features/item/core/highlight-anchoring.ts:18,57`, `src/features/item/core/highlight-places.ts:108` and `src/features/x/core/x-passage-writes.ts:13-14`. No separate field selection can simply go.
+
+### R6-T03-3 Loading filter values
+- Class: C. Verdict: stays. Merged from: V06-4. Tidying only. The busy panel uses only source controls, but `web/src/frame/loading-filtering.ts:4-18` supplies the shared Filtering shape required by `web/src/frame/Filters.tsx:12-22,84-96` and `web/src/highlights/HighlightsTools.tsx:18-32`. Removing the placeholders requires a separate loading contract and narrowing the ready consumers.
+
+### R6-T03-4 Post IDs on edit lookups
+- Class: C. Verdict: stays. Merged from: V21-7. Tidying only. Edits use just itemId at `src/features/x/core/x-check-apply.ts:53-70`. The same three projections at `src/features/x/core/x-check-locate.ts:82,113,128` supply the deletion unions at lines 100-109 and 134-145. Deletion groups actual IDs at `src/features/x/core/x-check-apply.ts:27-34`. Omitting them for edits requires new query variants.
+
+### R6-T03-5 Optional test action calls
+- Class: C. Verdict: stays. Merged from: V54-13. Tidying only. Both keys exist, but the string-indexed Record at `test/note-orders.test.ts:93-108` makes both lookups at lines 151-152 possibly undefined under `tsconfig.json:12`. Direct calls require changing the declaration. Keep the Save attempt when Keep mine returns null.
+

@@ -1,0 +1,437 @@
+### T25-1 Dropping a supplied Digest because of a captured page when an X thread is pasted
+- Verdict: delete now
+- Class: A
+- What it is: a statement in the save of a pasted thread that removes the Item's supplied Digest when the Item holds a captured page. It served pasted Reddit threads, whose Item could hold such a page. Only X threads can be pasted now, and an X Item never holds a captured page.
+- Places: 
+  - `src/features/item/core/supplied-publish.ts:76` (`staleDigestCleared(db, at.where, null)`): delete the line
+  - `src/features/item/core/supplied-publish.ts:21` (import of `staleDigestCleared`): remove this name from the import
+  - `src/features/item/core/settle.ts:118` (`staleDigestCleared`, parameter `replacement: string | null`): make it `string`
+- Proof: the statement acts only where `capturedPageOf(items.id)` is not null (`src/features/item/core/settle.ts:120-125`). The save of a thread refuses every link without an X status id (`src/features/paste/core/thread-paste.ts:42-44`). A page for an X address is refused by `pageHostRefusal` (`src/core/contract/supplied-page.ts:31-35`), at a save (`src/features/paste/core/page-save.ts:56`) and at Restore (`takesPage`, `src/features/item/core/captured-page.ts:22-29`). `pageCaptured` is the only writer besides Restore. The only other caller of `staleDigestCleared`, `src/features/item/core/pasted-item.ts:133`, passes a page. It came with f62944a4 (13 December 2026, #1028) and 8405b1ec (25 December 2026, #1195). The need ended with 1a54df54 (30 December 2026, #1438), which removed pasted Reddit threads. A page under a short link that leads to X, a hostile backup and a page and a thread sent at the same time were tried, and all are refused before a write.
+- Must keep working: a pasted article page still clears an older supplied Digest (`src/features/item/core/pasted-item.ts:133` stays), and `readingStopped` at `src/features/item/core/supplied-publish.ts:77` still stops an open fetch. Run `test/supplied-thread-race.test.ts`, `test/x-thread-refusals.test.ts` and `test/x-thread-storage.test.ts`.
+- Step first: none. As a read-only check for an old row, `select count(*) from pending_pages p join items i on i.id = p.item_id where i.source = 'x';` should give 0. If it does not, let the open fetch of those Items end before the update.
+- Goes with: none
+- Lines: 2
+
+### T25-3 `created_at` in the fields asked of X's compliance job
+- Verdict: delete now
+- Class: B
+- What it is: Threadsift asks X for the creation time of a compliance job, and nothing reads the answer. No older build is behind it.
+- Places: 
+  - `src/core/contract/x-compliance-contract.ts:15` (`JOB_FIELDS`): remove `created_at,` from the text
+- Proof: `ComplianceJobSchema` (`src/core/contract/x-compliance-contract.ts:19-27`) has no such field, so the parser drops it. The age of a job comes from `x_checks.started_at`. The choice of a job after a conflict uses `name`, `status` and `id` (`src/features/x/core/x-check-wire.ts:126-138`). The field came with 337c131f (6 December 2026, #963), whose schema did not have it either.
+- Must keep working: the other five names in `JOB_FIELDS`. Run `test/x-daily-check.test.ts` and `test/x-check-charge.test.ts`. It was not tried against X itself, so watch the next Daily check.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### T25-4 Refusal reasons that no answer of the X API carries
+- Verdict: delete now
+- Class: B
+- What it is: cases for `secret-missing`, `not-configured` and `api-rate-limited` in code that only ever gets refusals made from an answer of X. They exist because the type is too wide. No older build is behind them.
+- Places: 
+  - `src/features/x/core/x-api-answer.ts:91-94` (`concludedOfRefusal`, cases `secret-missing` and `not-configured`): delete
+  - `src/features/x/core/x-api-answer.ts:96` (`concludedOfRefusal`, case `api-rate-limited`): delete
+  - `src/features/x/core/x-api-steps.ts:35-36` (`stoppedNoteOf`, cases `secret-missing` and `not-configured`): delete
+  - `src/features/x/core/x-api-answer.ts:38` (`XApiAnswer`): add above it `type AnswerRefusal = Exclude<XApiRefusal, "secret-missing" | "not-configured" | "api-rate-limited">`
+  - `src/features/x/core/x-api-answer.ts:41` (`XApiAnswer`, the refused member): use `AnswerRefusal` as the type of its `reason`. T25-5 rewrites the same line.
+  - `src/features/x/core/x-api-answer.ts:47` (`refused`, parameter `reason`): `AnswerRefusal`
+  - `src/features/x/core/x-api-answer.ts:51` (`forbiddenReason`, return type): `AnswerRefusal`
+  - `src/features/x/core/x-api-answer.ts:89` (`concludedOfRefusal`, parameter `reason`): `AnswerRefusal`
+- Proof: a refused answer is made only by `answerOf` and `forbiddenReason` (`src/features/x/core/x-api-answer.ts:51-79`) and by `src/features/x/core/x-api-request.ts:46` and `src/features/x/core/x-api-request.ts:103`. None gives one of the three reasons. A rate limit has the kind `limited`, and `failedStep` handles it before it calls `concludedOfRefusal` (`src/features/x/core/x-api-steps.ts:122-133`). A missing or unreadable token never starts a read (`src/features/x/core/x-reader.ts:60-64`). With the narrow type the compiler accepts both switches without the cases. This was run together with T25-5: the type check passed, and so did `test/x-api-stored.test.ts` and `test/x-settings.test.ts`. The cases came with e6f10e3a (28 November 2026, #845).
+- Must keep working: `api-rate-limited` stays in `stoppedNoteOf` and in `Ending`, because a 429 in the middle of a read gives it. The notes `api-key-unopened` and `api-not-set-up` stay, because `NOTE_OF_API_STATE` in `src/features/x/core/x-reader.ts` writes them. The three reasons stay in `X_API_REFUSALS`, because Save, Verify and the Daily check answer them. Run `pnpm run typecheck` and the `test/x-api-*.test.ts` files.
+- Step first: none
+- Goes with: T25-5 (the HTTP status in the answers of Save and Verify of the X API token), because both change the type `XApiAnswer`
+- Lines: 7 go, about 4 come for the narrower type
+
+### T25-5 The HTTP status in the answers of Save and Verify of the X API token
+- Verdict: delete now
+- Class: B
+- What it is: a refused Save or Verify sends X's HTTP status to the browser, and no screen has ever read it.
+- Places: 
+  - `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`): delete. The schemas of Verify (`:171-174`) and Save (`:178`) follow by themselves.
+  - `src/core/contract/x-api-contract.ts:182` (`refusedXApi`, parameter `status`): delete
+  - `src/core/contract/x-api-contract.ts:184` (`refusedXApi`): remove `status` from the returned object
+  - `src/features/x/core/x-api-token.ts:208` (`refusedXApi("api-rate-limited", null)`): remove the argument `null`
+  - `src/features/x/core/x-api-token.ts:210` (`refusedXApi(answer.reason, answer.status)`): remove the argument `answer.status`
+  - `src/features/x/core/x-api-answer.ts:41` (`XApiAnswer`): write out the refused member as `{ readonly kind: "refused"; readonly reason: AnswerRefusal; readonly status: number | null }`. `AnswerRefusal` comes from T25-4; without T25-4 write `XApiRefusal`.
+  - `src/features/x/core/x-api-answer.ts:4` (import): remove `XApiRefused`
+  - `test-worker/built-worker.test.ts:25` (`VerifiedSchema.status`): delete
+  - `test-worker/built-worker.test.ts:165` (expected answer): remove `status: 302`
+  - `test-worker/built-worker.test.ts:172` (expected answer): delete `status: null`
+- Proof: the web app reads only whether `kind` is there after Save (`web/src/settings/use-x-token-form.ts:71`) and `reason` after a refused Verify (`web/src/settings/use-x-token-form.ts:129`). Both routes are open only to the owner's session (`src/features/x/http/x-api-routes.ts`), so no agent, bot or Extension reads them. The field came with e6f10e3a (28 November 2026, #845), and the form of 2581b855 (4 December 2026, #921) did not read it either. The change was run together with T25-4: the type check and `test/x-settings.test.ts` passed. The Worker tests were not run.
+- Must keep working: the internal `status` of `XApiAnswer`, which `src/features/x/core/x-api-usage.ts:62` logs. The `status` of the GitHub settings stays, because its text uses it. Run `pnpm run typecheck`, `test/x-settings.test.ts` and `pnpm run test:worker`. The Worker test of Cloudflare's 530 page loses one distinction: a raw 530 and a host that was not found then give the same answer, `api-unreachable`. To keep it, compare `select coalesce(sum(micros), 0) from x_api_spend` before and after that call. It must not change, because a host that was not found costs nothing and a raw 530 would be charged. This check is a proposal and was not run.
+- Step first: none. Reload an open Settings tab after the update, because its old code requires the field.
+- Goes with: T25-4 (refusal reasons that no answer of the X API carries), because both change `XApiAnswer`
+- Lines: 8
+
+### T25-8 `twitter.com` accepted in the address of an oEmbed answer
+- Verdict: unsure
+- Class: A
+- What it is: the check of X's oEmbed answer accepts an answer that names the post at `twitter.com` beside `x.com`. It serves an older form of X's answer, if X no longer sends that form.
+- Places: 
+  - `src/features/x/core/x-oembed.ts:27` (`IdOfUrl`): change `(?:x|twitter)\.com` to `x\.com`
+- Proof: Threadsift asks only `https://publish.x.com/oembed` (`src/features/x/core/x-embed-address.ts:3`). All 13 recorded answers in `test/x-oembed/*.json` with an address have `x.com`, and no test covers the other host. An archived page of X's documentation shows an example answer with `twitter.com` addresses, and no complete current example for a single post was found. Both hosts came with 793c7533 (14 November 2026, #335), which gives no reason.
+- Must keep working: links to `twitter.com` that a person pastes (`X_HOSTS`, `src/core/contract/links.ts:33`) and the display of `pic.twitter.com`. Run `test/x-oembed.test.ts`, `test/x-oembed-rules.test.ts` and `test/x-oembed-cut.test.ts`. A wrong removal would make a good answer unusable, so a quote or a reply would be rejected.
+- Step first: get the missing fact
+- Goes with: none
+- Missing fact: whether X still answers any post with a `twitter.com` address in `url`. Ask X for some old and some new posts, for example with `curl -s "https://publish.x.com/oembed?url=https://x.com/i/status/<post id>"`, and look at `url`. The command is untested, because this work may not contact X. If you do not want to check, keep the code: it costs one alternative in a pattern.
+- Lines: part of 1
+
+### T25-9 The page reader's branch for links that have a reader of their own, and `details` of the X reader
+- Verdict: delete now
+- Class: A
+- What it is: two leftovers of the time when the general page reader also met Reddit, X and GitHub links. One is a branch that takes only the title of such a link. The other is a `details` function of the X reader that is never called and exists only because the interface demands it. They can go separately.
+- Places: 
+  - `src/features/source/core/details.ts:120` (`detailsOfPage`, the branch `link.kind !== "link"`): delete
+  - `src/features/source/core/details.ts:115` (`detailsOfPage`, parameter `link`): delete
+  - `src/features/source/core/details.ts:9` (type import `Link`): delete
+  - `src/features/source/core/details.ts:79` (`titleOnly`, `content: Content | null`): make it `Content`
+  - `src/features/fetch/core/page-source-reader.ts:36` (argument `parseLink(address)`): delete
+  - `src/features/fetch/core/page-source-reader.ts:1` (import): remove `parseLink`
+  - `test/source-rules.test.ts:81` (argument `parseLink(ADDRESS)`): delete
+  - `test/source-rules.test.ts:6` (import of `parseLink`): delete
+  - `src/features/x/core/x-source-reader.ts:59` (`xReader.details`): delete
+  - `src/features/source/core/source-reader.ts:21-39` (`SourceReader`, `ClaimingReader`): make them types that need either `details` or `read`
+- Proof: `pageSourceReader` is used only when no other reader takes the address (`src/features/fetch/core/source-readers.ts:7-11`). The readers for Reddit, X and GitHub take exactly the kinds `reddit-post`, `reddit-comment`, `x-post` and `github-repo`, by the same functions that `parseLink` uses (`src/core/contract/links.ts:198-229`). So every address left has the kind `link`. The only call of `.details(` is `src/features/fetch/core/fetch-read.ts:52`, after the return at `src/features/fetch/core/fetch-read.ts:48` for a reader with `read`, and `xReader` has `read`. The branch became unreachable with e6696d51 (25 December 2026, #1184) at the latest. The other route to `details` was deleted by 1a54df54 (30 December 2026, #1438). A page that redirects to GitHub or X does not reach the branch, because it looks at the address that was asked for.
+- Must keep working: `isArticleCandidate`, `isRedditOrXLink` at `src/features/fetch/core/page-source-reader.ts:27`, `NOT_REQUESTED`, and the null content of Reddit's embed answer. `src/features/fetch/core/fetch-read.ts:48-52` needs no change. Run `pnpm run typecheck`, `test/source-rules.test.ts` and `test/x-reader-waits.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 8; the interface keeps about its length
+
+### T25-10 The limit of 45 outside requests for Cloudflare's free plan
+- Verdict: delete now
+- Class: B
+- What it is: when a call saves links, a Worker may make 45 outside requests to open them, and the container 200. The lower number exists only because a Worker on the free plan may make 50. Threadsift cannot run on that plan, so the reason is dead. It serves no older version.
+- Places: 
+  - `src/core/contract/request-waits.ts:13` (`OPENING_REQUESTS`): make it the one number `200`
+  - `src/targets/worker/ports.ts:4` (import of `OPENING_REQUESTS`): delete
+  - `src/targets/worker/ports.ts:57` (`openingRequestLimit`): delete
+  - `src/targets/node/ports.ts:1` (import of `OPENING_REQUESTS`): delete
+  - `src/targets/node/ports.ts:48` (`openingRequestLimit`): delete
+  - `src/targets/shared/ports.ts:11` (list of limits): remove `"openingRequestLimit"`
+  - `src/core/contract/instance-config.ts:9` (`openingRequestLimit`): delete
+  - `src/features/paste/core/batch-paste.ts:121` (`ports.config.openingRequestLimit`): use `OPENING_REQUESTS` and import it
+  - `src/features/paste/core/save-link.ts:275` (`ports.config.openingRequestLimit`): use `OPENING_REQUESTS` and import it
+  - `src/features/paste/core/waiting-sweep.ts:19` (`Math.min(SWEEP_REQUESTS, config.openingRequestLimit)`): use `SWEEP_REQUESTS`, because the smaller number is always 20
+  - `src/features/paste/core/waiting-sweep.ts:11` (`const { db, config } = ports`): remove `config`
+  - `docs/architecture/speed.md:56` (the reason with the free plan): delete the clause "because a Worker on Cloudflare's free plan may make 50"
+  - `test/bot-script-links.test.ts:180-186` (`oneOpened`): replace this stub of the config. The case needs another way to make one post wait.
+- Proof: `docs/architecture/one-codebase-two-install-targets.md:37` says that the Worker needs the paid plan and that the free plan refuses a configuration with a CPU limit. `cloudflare.config.ts:51` sets such a limit and allows 30,000 subrequests. 623d12bd (30 December 2026, #1443) brought the number in and gives only the free plan as its reason. Cloudflare's limit on open connections does not depend on it, because a call opens 5 links at once. The number has an effect today: a Worker leaves the rest of a batch of 100 new links to the minute tick, while the container opens them all if the time allows. So the change makes such a batch faster on Cloudflare.
+- Must keep working: one bound for a call, the limits of 10 seconds a link and 45 seconds a call, and the state of a link that is not opened yet. The code change passed the type check. Replacing the constant with a module mock did not reach the code under test. `openedLinks` still takes the limit as a parameter, so a direct test with 1 is possible (`test/link-opening.test.ts` calls it so). Check live on Cloudflare with one batch of about 60 new links.
+- Step first: none
+- Goes with: none
+- Lines: 9
+
+### T25-12 The default `private: false` for an answer of GitHub without that field
+- Verdict: delete now
+- Class: B
+- What it is: a repository answer that lacks `private` counts as public. GitHub always sends the field, so this is a fallback that nothing reaches. No older build is behind it.
+- Places: 
+  - `src/features/github/core/github-fetch.ts:33` (`private`): `z.boolean().default(false)` becomes `z.boolean()`
+  - `test/github-answers.test.ts:39-50` (`publicRepository`): add `private: false` to the answer
+- Proof: GitHub's published OpenAPI description for the API version that Threadsift asks for (`2022-11-28`, `src/features/github/core/github-api.ts:18`) lists `private` among the required fields of the answer to `GET /repos/{owner}/{repo}`. This was read on 31 December 2026 in `github/rest-api-description`. The default came with 5df10b8a (8 November 2026, #120). The only input that uses it is the test's own answer. A renamed repository and a request without a token give the same kind of answer.
+- Must keep working: a private repository is refused. `topics` keeps its default `[]`, because the description does not list it as required. An answer without `private` then ends as unreadable, which is safer than counting as public. Run `test/github-answers.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: part of 1
+
+### T25-13 The Highlight status `ambiguous` beside `gone`
+- Verdict: delete after a step
+- Class: A
+- What it is: the reason why a Highlight has no place, which the API sent as `reason` until 28 December 2026. Today both values mean the same: no place in the text.
+- Places: 
+  - `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`): remove `"ambiguous"`
+  - `src/core/contract/highlight-anchor.ts:18` (`Anchor`): remove the member
+  - `src/core/contract/highlight-anchor.ts:89` (`anchorIn`): answer `{ status: "gone" }`
+- Proof: a search for `ambiguous` over the repository finds only these three code places. `src/core/schema/highlight-tables.ts:20` and `test/restore-row-rules.test.ts:60` use the list and follow by themselves. Every reader asks only whether the status is `attached`: `src/features/item/core/highlights.ts:66`, `src/features/item/core/highlights-page.ts:87`, `src/features/item/core/highlight-save.ts:39`, `src/features/item/core/thread-store.ts:34`, `src/features/item-note/core/item-files.ts:86` and `src/features/backup/core/restore-rules.ts:64`. The value came with 15075039 (9 November 2026, #171). The need ended with d912940c (28 December 2026, #1400), which removed the reasons from the API. `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`) treats a `gone` row with empty context and a `hint` above 0 as withdrawn for ever. A normal row does not fall into that: a Highlight after the first character has a prefix, and one at the start has `hint` 0.
+- Must keep working: a quote that stands at several equally good places loses its place and gets it back when the text allows. A withdrawn X passage stays withdrawn. Run `test/highlight-anchor.test.ts`, `test/restore-highlights.test.ts`, `test/restore-row-rules.test.ts` and the `test/x-withdraw-*.test.ts` files. They passed with the change at the audited commit.
+- Step first: convert the stored rows, because the new build's backup rules no longer know the value. Look first with `select count(*) from highlights where status = 'ambiguous'`. Then `select count(*) from highlights where status = 'ambiguous' and prefix = '' and suffix = '' and hint > 0` must give 0. Then run `update highlights set status = 'gone' where status = 'ambiguous'`. Make a new backup afterwards, because an older one can hold the value.
+- Goes with: R3-T25-4 (the wider test for a Highlight whose place X withdrew), because both convert rows of the same table. Run the two counts of this entry before the update of R3-T25-4.
+- Lines: 1, and one value
+
+### T25-14 `aliases:` in the front matter of exported Item notes
+- Verdict: unsure
+- Class: A
+- What it is: a line that lets Obsidian find a note by its title. It came with the copy of the library in an Obsidian vault, which was removed on 29 December 2026.
+- Places: 
+  - `src/features/item-note/core/item-note.ts:71-73` (`frontMatter`, the `aliases` line): delete
+  - `test/item-note-format.test.ts:14` (`aliases: ["A *plain* title"]`): delete
+- Proof: nothing in the repository reads the line. f08217b5 (18 November 2026, #562) added it with the vault, and 11b9f845 (29 December 2026, #1434) removed the vault. The notes now serve only the Export, and the title is also the heading of the note. The line can still help, because the exported Markdown files can be opened in Obsidian and the file name holds only a short form of the title.
+- Must keep working: the other front matter lines. Run `test/item-note-format.test.ts` and `test/note-hostile-text.test.ts`.
+- Step first: none
+- Goes with: none
+- Missing fact: whether you open the Markdown files of an Export in Obsidian and want to find them there by title. Only you can answer this. If you do not, delete the line.
+- Lines: 4
+
+### R1-T25-1 The reserved amount and day as inputs of a new X check
+- Verdict: delete now
+- Class: B
+- What it is: a new check run takes the amount it has reserved and the day of it from its caller. Both callers always pass 0 and nothing, and the real reservation is written later. No older build is behind these inputs.
+- Places: 
+  - `src/features/x/core/x-check-state.ts:43` (`Claim`): remove `| "reservedMicros" | "reservedDay"`
+  - `src/features/x/core/x-check-state.ts:102` (`claimedRun`): write `reservedMicros: 0`
+  - `src/features/x/core/x-check-state.ts:103` (`claimedRun`): write `reservedDay: null`
+  - `src/features/x/core/x-check-batch.ts:82-83` (`startedBatch`): delete both lines
+  - `src/features/x/core/x-check-manual.ts:139-140` (`startedManual`): delete both lines
+  - `test/clock-set-back.test.ts:68-69` (argument of `claimedRun`): delete both lines. Lines 37-38 stay, because they describe a stored row.
+- Proof: `claimedRun` has two callers in `src` and one in a test, and all pass `0` and `null`. The real values are written by `recordedRun` (`src/features/x/core/x-check-state.ts:155-156`), called from `src/features/x/core/x-check-charge.ts:67`. Both inputs came with 337c131f (6 December 2026, #963), whose two callers already passed `0` and `null`. A check that takes over after a crash also starts with `claimedRun` and gets the same constants.
+- Must keep working: both columns, and their reset at each new claim. Without the reset a new run would give back the reservation of the run before it. Run `test/x-daily-check.test.ts`, `test/x-check-charge.test.ts` and `test/clock-set-back.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 6
+
+### R1-T25-2 The HTTP status in the answers of Save and Verify of the AI settings
+- Verdict: delete now
+- Class: A
+- What it is: a refused Save or Verify of the AI settings sends the HTTP status of the AI Provider to the browser. An earlier web app showed it in brackets behind "the Provider is busy". Nothing has read it since 27 November 2026.
+- Places: 
+  - `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema.status`): delete
+  - `src/core/contract/ai-contract.ts:49` (`AiRefused`): keep the field for the server with `export interface AiRefused extends z.infer<typeof AiRefusedSchema> { readonly status: number | null }`
+  - `src/features/ai/http/ai-routes.ts:110` (`saveRoute`, case `refused`): `c.json(AiSaveResponseSchema.parse(saved), 200)`, because the type check does not notice that the number is still sent
+  - `src/features/ai/http/ai-routes.ts:133` (`verifyRoute`): `c.json(VerifyResultSchema.parse(verified), 200)`, for the same reason
+  - `src/features/ai/core/verify-model.ts:42` (`verifyAi`, `status: result.status`): delete
+  - `src/targets/node/slotted-cli.ts:119` (`refusedAi("model-not-found", 404)`): remove the second argument. This number is made up for a local lookup, and nothing reads it.
+  - `web/src/settings/use-ai-form.ts:38` (`refusalText`, parameter type): `Omit<AiRefused, "status">`
+  - `test/grok-bot-provider-verify.test.ts:99` (`status: null` in the answer of the route): delete. Lines 55 and 75 call the server function directly and stay.
+- Proof: the web app reads only `reason` and `levels` of a refusal (`web/src/settings/use-ai-form.ts:38-43`). Both routes are open only to the owner's session, so no agent, bot or Extension reads them. `smoke/live.spec.ts:100` and `smoke/live.spec.ts:109` read only successful answers. The field came with 9bc69921 (6 November 2026, #39), where the web app read it. 42d1a11d (27 November 2026, #813) removed that reader. The made-up 404 came with d43acd85 (18 November 2026, #592). The removal from the schema was run: the type check passed, and only the test case at line 99 failed.
+- Must keep working: `levels` in the answer. The decision whether a failed call is tried again (`retriesAi`, `src/core/contract/ai-contract.ts:58-80`) needs the number for `no-json`, but only inside the server. Keep the real 404 of a program's answer at `src/targets/node/slotted-cli.ts:55-56`. The `status` of the GitHub settings stays. Run `pnpm run typecheck`, `test/grok-bot-provider-verify.test.ts`, `test/model-verify.test.ts` and `test/grok-bot-provider-save.test.ts`.
+- Step first: none. Reload an open Settings tab after the update, because its old code requires the field.
+- Goes with: before or together with R1-T25-3 (the column `ai_tasks.status`), whose only reader ends here
+- Lines: 3; about as many come for the server's own type
+
+### R1-T25-3 The column `ai_tasks.status`
+- Verdict: delete after a step
+- Class: A
+- What it is: each failed AI task stores the HTTP status of the Provider. Its only reader puts it into the answer of Verify with the Grok Bot, which R1-T25-2 stops sending. After that the column is only written.
+- Places: 
+  - `src/core/schema/ai-task-tables.ts:21` (`status`): delete
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:54` (`Setting`): remove `"status"`
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:57` (`Failure`): remove the field `status`
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:59` (`TIMED_OUT`): remove `status: null`
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:61` (`STALE`): remove `status: null`
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:83` (`failed`): delete `status: failure.status`
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:150` (`abandonedBotTasks`): remove `status: null`
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:185` (`completedAiTask`): delete `status: null`
+  - `src/features/ai/core/bot-verify-wait.ts:37` (`BotVerdict`): `Pick<AiRefused, "kind" | "status">` becomes `Pick<AiRefused, "kind">`
+  - `src/features/ai/core/bot-verify-wait.ts:96` (`refusalOf`): `refusedAi(reason)`
+  - `src/features/ai/core/bot-verify-wait.ts:107` (`timedOut`): remove `status: null`
+  - `src/features/ai/core/bot-task-send.ts:21` (`BotSend`): remove the field `status`
+  - `src/features/ai/core/bot-task-send.ts:38` (`failedSend`, parameter `failure`): remove the field `status`
+  - `src/features/ai/core/bot-task-send.ts:45` (`failedSend`): remove `status: failure.status`
+  - `src/features/ai/core/bot-task-send.ts:51` (`failedSend`): remove `status: failure.status`
+  - `src/features/ai/core/bot-task-send.ts:88` (`sendBotTask`): remove `status: null`
+  - `src/features/ai/core/bot-task-send.ts:93` (`sendBotTask`): remove `status: null`
+  - `src/features/ai/core/bot-task-send.ts:100` (`sendBotTask`): remove `status` from the argument. Lines 96 and 98 stay, because the log line uses the number.
+  - `src/features/ai/core/guarded-outcome.ts:41` (`currency`): delete `status: null`
+  - `src/features/ai/core/bot-task-apply.ts:20` (`failedAiTask`): remove `status: null`
+  - `src/features/x/core/x-intake-writes.ts:74` (`failedAiTask`): remove `status: null`
+  - `test/ai-task-lifecycle.test.ts:158` (`failedAiTask`): remove `status: 500`
+  - `test/ai-task-lifecycle.test.ts:159` (expected row): remove `status: 500`
+  - `test/ai-task-lifecycle.test.ts:164` (`failedAiTask`): remove `status: null`
+  - `test/ai-task-lifecycle.test.ts:170` (`failedAiTask`): remove `status: null`
+  - `test/ai-task-lifecycle.test.ts:282` (`refusal`): remove `status: null`
+  - `test/bot-task-rows.ts:14` (`TaskRowSchema`): delete `status`
+  - `test/bot-task-rows.ts:29` (`taskRows`, the select): remove `status`
+  - `test/bot-task-fixtures.ts:131` (the update): remove `status = null`
+- Proof: the one read of the value is `task.status` at `src/features/ai/core/bot-verify-wait.ts:96`. No other code reads it from a task row, and no SQL in `src` or `tools` names the column. `retriesAi` takes the number from the answer of the running call, never from the row. The `status` in the result of `failedSend` has no reader either; the type check passes without it. The Export leaves the table out (`test/backup-tables.test.ts:50`). The column came with 9bc69921 (6 November 2026, #39).
+- Must keep working: `refusal` in the row, the log line `grok-bot-send` with the number, and the retry decision. For Claude Code and Codex the number is then kept nowhere; no screen, tool or guide uses it. Run `test/ai-task-lifecycle.test.ts`, `test/grok-bot-provider-verify.test.ts`, `test/grok-bot-provider-runner.test.ts`, `test/bot-task-steps.test.ts` and `test/bot-task-route.test.ts`.
+- Step first: the column leaves the database with a schema change, in the same release as the schema file. No value has to be saved, so no data check is needed. The code can go earlier, because the column may be empty.
+- Goes with: after or together with R1-T25-2 (the HTTP status in the answers of Save and Verify of the AI settings). Best in one schema change with the other columns that go (T01-1, and R2-T30-1, which removes `ai_tasks.input_revision`).
+- Lines: 6 whole lines, and parts of about 20 more
+
+### R3-T25-1 Emptying the cursor and the download time of an X check that ended well
+- Verdict: delete now
+- Class: B
+- What it is: when an X check ends as done, two columns are set to null. When it ends as failed, the same two lines write each column back to itself. Nobody reads either value afterwards, and the next check sets both itself. No older build is behind these writes.
+- Places: 
+  - `src/features/x/core/x-check-state.ts:240` (`endedRun`, `cursor`): delete
+  - `src/features/x/core/x-check-state.ts:241` (`endedRun`, `downloadedAt`): delete
+- Proof: `cursor` has two readers. `continuedManual` (`src/features/x/core/x-check-manual.ts:176`) goes on with a running check. `manualInputs` (`src/features/x/core/x-check-manual.ts:40-41`) takes it only from a check that failed with `over-limit`. So the cursor of a check that is done is never read. `downloadedAt` is read only by `stampedDownload` (`src/features/x/core/x-check-state.ts:172-176`) while the check is running. Each new check writes both columns in `claimedRun` (`src/features/x/core/x-check-state.ts:99-100`). The table is not in an Export (`test/backup-tables.test.ts:61`). The check `x_checks_trigger_columns` (`src/core/schema/x-api-tables.ts:125-128`) looks at the kind of the check and not at its state. The line for `cursor` came with 337c131f (6 December 2026, #963), the one for `downloadedAt` with b18827cf (20 December 2026, #1092).
+- Must keep working: both columns, their reset in `claimedRun`, and the cursor after `over-limit`. Run `test/x-daily-check.test.ts`, `test/x-withdraw-restore.test.ts`, `test/x-withdraw-marks.test.ts` and `test/clock-set-back.test.ts`.
+- Step first: none. An ended row then keeps its last cursor and time until the next check.
+- Goes with: none. It is easiest together with R1-T25-1 (the reserved amount and day as inputs of a new X check), in the same file.
+- Lines: 2
+
+### R3-T25-2 `requireResidentKey` in the options for a new passkey
+- Verdict: delete now
+- Class: A
+- What it is: a second way to ask the browser for a passkey that it can find by itself. It serves browsers that know only the first version of the passkey standard (WebAuthn Level 1). The line before it, `residentKey: "required"`, asks for the same.
+- Places: 
+  - `web/src/data/passkey-api.ts:71` (`newPasskeyOf`, `requireResidentKey: true`): delete
+- Proof: the standard (WebAuthn Level 3) lets the browser look at `requireResidentKey` only when `residentKey` is not present, and says that the member "is retained for backwards compatibility with WebAuthn Level 1". The browser target is Baseline Widely available (`AGENTS.md:56`). MDN's compatibility data 8.1.14 gives `residentKey` for Chrome from 89, Firefox from 114 and Firefox for Android from 128. It names neither member for Safari, but WebKit's current source has both. At the audited commit the browser library reads the member only to choose the code of an error, which the screen does not show. The line came with the passkeys, 94d0bedd (30 December 2026, #1442), and no test names it. The standard also advises sites to set the member, for no other purpose than Level 1. A password manager that reads only the old member was not found and not tested.
+- Must keep working: `residentKey` and `userVerification`. `test/passkeys.test.ts` passed without the line at the audited commit, but it did not run this function. So add one passkey by hand in Chrome, Firefox and Safari, and sign in with it.
+- Step first: none. Passkeys that exist are not affected.
+- Goes with: none
+- Lines: 1
+
+### R3-T25-4 The wider test for a Highlight whose place X withdrew
+- Verdict: delete after a step
+- Class: A
+- What it is: when X withdraws the words under a Highlight, Threadsift marks the row so that it never attaches again: no place, no context and the number 1 in `hint`. The reader of this mark accepts every number above 0. That also takes in rows from before 27 December 2026, which kept the place they once had as their number. The gain is very small: one comparison becomes exact.
+- Places: 
+  - `src/features/item/core/highlight-places.ts:39` (`placeWithdrawn`): `hint === WITHDRAWN_HINT` in place of `hint > 0`. The rest of the function and the constant stay.
+- Proof: `reanchoredPost` (`src/features/item/core/highlight-places.ts:140`) is the only code that writes the mark, and it writes 1. `migrations/0002_one_digest.sql:149` writes 1 too. Before 6a78d6a0 (27 December 2026, #1324) the same function emptied the contexts and left `hint` as it was. That commit brought in the constant and the wider test together, and does not say why the test is wider. A new Highlight after the first character always has a prefix, and one at the start has `hint` 0. Today's build can make one other row with empty contexts and a number above 1: when left-out quoted posts are withdrawn from an Item whose text is in a file (`src/features/x/core/x-passage-writes.ts:88-92`, `src/features/item/core/content-withdraw.ts:189`). That row still has its place. If its words later vanish and come back, the exact test attaches it again, which is right, because its words were not withdrawn. This case was read from the code and not run.
+- Must keep working: a Highlight on a withdrawn X passage stays unattached after a refresh and after a Restore. Run the `test/x-withdraw-*.test.ts` files, `test/restore-highlights.test.ts` and `test/highlight-anchor.test.ts`.
+- Step first: convert the old rows, or a Highlight on withdrawn words could attach again at the next refresh. Check with `select count(*) from highlights where status = 'gone' and comment_id is null and prefix = '' and suffix = '' and hint > 1`. If it is not 0, run `update highlights set hint = 1 where status = 'gone' and comment_id is null and prefix = '' and suffix = '' and hint > 1`. Make a new backup afterwards, because an older one can bring old rows back.
+- Goes with: T25-13 (the Highlight status `ambiguous` beside `gone`), whose checks run first, because they ask about the same kind of row
+- Lines: 0 (one comparison)
+
+### R4-T25-1 Dates in the `Retry-After` header
+- Verdict: delete now
+- Class: A
+- What it is: a reader for a wait that a site gives as a date instead of a number of seconds. It was written for several sites. Reddit and the AI Providers called over HTTP are gone since 30 December 2026. GitHub is the only one left, and it gives seconds.
+- Places: 
+  - `src/core/kernel/retry-after.ts:10-77` (`IMF_FIXDATE`, `RFC850_DATE`, `ASCTIME_DATE`, `MONTHS`, `TWO_DIGIT_YEAR_WINDOW`, `CENTURY`, `DigitsSchema`, `DateFieldsSchema`, `twoDigitYearOf`, `httpDateAt`): delete
+  - `src/core/kernel/retry-after.ts:1` (import of `z`): delete
+  - `src/core/kernel/retry-after.ts:79-85` (`retryAfterMs`): remove the parameter `now`, and read only `const wait = wholeMillisecondsOf(header?.replaceAll(OUTER_BLANKS, "") ?? "");`. The return stays as it is.
+  - `src/features/github/core/github-rate-limit.ts:34` (`retryAfterMs(value, now)`): `retryAfterMs(value)`
+  - `test/kernel-reads.test.ts:201-215` ("is read from a number of seconds and from each way to write a date"): keep `"300"` and `"soon"`, delete the three dates and the past date
+- Proof: `retryAfterMs` has one caller, `src/features/github/core/github-rate-limit.ts:34`. It is reached only for an answer from `https://api.github.com` that says it is a rate limit (`src/features/github/core/github-api.ts:53`). GitHub's page "Rate limits for the REST API" says that `retry-after` counts seconds (read on 1 January 2027). 9027e347 (20 November 2026, #675) wrote the reader for GitHub, the Vault mirror and Reddit. 08148083 (13 December 2026, #1035) added the HTTP Providers. 1a54df54 (#1438) and 6a584e54 (#1439), both 30 December 2026, removed the callers for Reddit and the Providers. If GitHub sent a date after all, the header would count as missing, and Threadsift would wait until the reset time that GitHub names, or 60 seconds, and then 120.
+- Must keep working: seconds in `retry-after`, `rateLimitResetAt` and `OUTER_BLANKS`. The type check, the linter, `test/kernel-reads.test.ts`, `test/github-answers.test.ts` and `test/github-settings.test.ts` passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 75, and 10 in the test
+
+### R4-T25-2 The smoke test accepts the card title "Refreshed" for a second paste of an X link
+- Verdict: delete now
+- Class: A
+- What it is: the smoke test pastes an X link twice and accepts two titles on the card. The second title needs an X post that was read. The container could read one without a setup step in Threadsift only while it had the reader with the Grok command line. That this was the reason is an inference; the commits do not say it.
+- Places: 
+  - `smoke/saved-page-flow.ts:91-93` (`pasteXLink`): write `await expect(cardTitle(page, CARD_TITLES.unchanged)).toBeVisible();`
+- Proof: the card says "Refreshed" only when the fetch of the Item succeeded (`web/src/paste/paste-card.ts:123-124`). In this step the Instance is new and has no Grok Bot and no X API token, so the X reader answers "not requested", and there is no other way to read an X link. `pasteXLink` is used only at `smoke/smoke.spec.ts:36`. The line came with 42d1a11d (27 November 2026, #813). c8dedb30 (10 December 2026, #1002) removed the command line reader. The first smoke test on the target `node` with Chromium passed without the alternative. The container and the Worker were not run; they use the same reader code.
+- Must keep working: the title "Refreshed" in the app, for websites and for X with a reader. Run `devenv tasks run smoke:worker` and `devenv tasks run smoke:container`.
+- Step first: none
+- Goes with: none
+- Lines: 2
+
+### R5-T25-1 One database wrapper per Worker binding, kept for the removed conversion of secrets
+- Verdict: delete now
+- Class: A
+- What it is: a map that keeps one Drizzle wrapper for each database binding of the Worker. It stopped the startup conversion of old sealed secrets from running twice in one isolate. That conversion is gone.
+- Places: 
+  - `src/targets/worker/ports.ts:10` (type import `Database`): delete
+  - `src/targets/worker/ports.ts:39-51` (`DATABASES`, `databaseOf`): delete, with the blank line after it
+  - `src/targets/worker/ports.ts:61` (`databaseOf(env.DB)`): `drizzle(env.DB)`
+- Proof: 5edeb461 (10 December 2026, #998) tied the identity of the wrapper to the guard of that conversion. d912940c (28 December 2026, #1400) removed the guard and the conversion. Nothing left compares the wrapper or uses it as a key: the collections at `src/http/access.ts:81-87` hold middleware. A new wrapper uses the same binding, so only one small allocation a request is added. The type check and `test/worker-adapters.test.ts` passed with the change.
+- Must keep working: migrations still run once an isolate, because `UP_TO_DATE` (`src/targets/worker/migrate.ts:32`) is keyed by the raw binding. Run `pnpm run typecheck`, `test/worker-adapters.test.ts` and `pnpm run test:worker`.
+- Step first: none
+- Goes with: none
+- Lines: 14
+
+### R5-T25-12 Model retry reasons that no model call returns
+- Verdict: delete now
+- Class: A
+- What it is: the decision whether a failed model call is tried again still lists `refused`, the answer for a Provider address that was not allowed. The Providers with an address are gone. The same switch lists `bot-error` and `bot-busy`, which no model call ever returned.
+- Places: 
+  - `src/core/contract/ai-contract.ts:49` (`AiRefused`): add after it `export type ModelRefused = AiRefused & { readonly reason: Exclude<AiRefusal, "bot-error" | "bot-busy" | "refused"> }`
+  - `src/core/contract/ai-contract.ts:58` (`retriesAi`, parameter type): `Readonly<ModelRefused>`
+  - `src/core/contract/ai-contract.ts:63-64` (`retriesAi`, cases `bot-error` and `bot-busy`): delete
+  - `src/core/contract/ai-contract.ts:72` (`retriesAi`, case `refused`): delete
+  - `src/features/ai/core/ai-tasks.ts:9` (import of `AiRefused`): import `ModelRefused` instead
+  - `src/features/ai/core/ai-tasks.ts:29` (`RefusedTask`): use `ModelRefused`
+  - `src/features/ai/core/guarded-outcome.ts:6` (import of `AiRefused`): import `ModelRefused` instead
+  - `src/features/ai/core/guarded-outcome.ts:99` (`refusalOutcome`, `result`): use `ModelRefused`
+- Proof: 6a584e54 (30 December 2026, #1439) deleted the only model path that returned `refusedAi("refused")`. A model task (`src/features/ai/core/ai-tasks.ts:110-126` and `src/features/ai/core/ai-tasks.ts:144-169`) can return only failures of readiness, selection and execution, whose types (`src/core/contract/ai-contract.ts:18-29` and `src/core/contract/ai-contract.ts:83-108`) exclude all three reasons. `src/features/ai/core/guarded-outcome.ts:105` is the only caller of `retriesAi`, and only `src/features/ai/core/ai-kind-model.ts:27-32` hands it a result. The type check, `test/related-jobs.test.ts` and `test/digest-key-retry.test.ts` passed with the change.
+- Must keep working: the three reasons stay in the general list, because the Grok Bot still gives them, with handling of its own in `src/features/ai/core/bot-step.ts`. Keep the check of `status` for `no-json`, the final `never` check and `secret-missing`. Run `pnpm run typecheck`, the two tests above and `test/bot-task-steps.test.ts`.
+- Step first: none
+- Goes with: none. R1-T25-2 (the HTTP status in the answers of Save and Verify of the AI settings) changes the type `AiRefused` beside it.
+- Lines: 3 go, about 3 come for the narrower type, so the gain is small
+
+### R5-T25-17 Second escape for `>` at the start of a line
+- Verdict: delete now
+- Class: B
+- What it is: one alternative in a pattern that can never match. The pattern escapes signs that start a Markdown block, and `>` is already escaped before it runs.
+- Places: 
+  - `src/core/kernel/markdown-escape.ts:5` (`BLOCK_MARKER`): change `[>+-]` to `[+-]`
+- Proof: `BLOCK_MARKER` is used only in `plainMarkdown` (`src/core/kernel/markdown-escape.ts:71-80`), after `escapeInline`, which puts a backslash before every `>` (`src/core/kernel/markdown-escape.ts:3` and `src/core/kernel/markdown-escape.ts:13-14`). No step between them removes it, and the pattern allows only blanks before the sign. Both escapes came with a155b0fb (25 November 2026, #784).
+- Must keep working: a line of saved text that starts with `>` still shows that sign and no quotation, and the other signs are escaped as before. Run `test/note-hostile-text.test.ts` and `test/item-note-format.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: one character
+
+### R6-T25-9 The unread tag `refresh` on the withdrawal of an X post
+- Verdict: delete now
+- Class: B
+- What it is: the object that says "fetch this Item again" carries a field `kind: "refresh"` that nothing reads. No older build is behind it.
+- Places: 
+  - `src/features/x/core/x-check-withdraw.ts:23` (`After`): remove `readonly kind: "refresh";`
+  - `src/features/x/core/x-passage-withdraw.ts:39` (`refresh`, `kind: "refresh"`): delete the line
+  - `test/x-withdraw-order.test.ts:130` ("a post that is read again"): remove `kind: "refresh",`
+- Proof: every decision compares the value with the text `"absent"` (`src/features/x/core/x-check-withdraw.ts:33`, `:50`, `:57`, `:74` and `:80`), which tells the object apart without the tag. The tag came with c3acc90f (#1121). The type check and `test/x-withdraw-order.test.ts` passed with the change.
+- Must keep working: `address` and `revision` of the object, which open the new fetch and guard against a newer write. Run `pnpm run typecheck` and `test/x-withdraw-order.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 1, and parts of 2
+
+### T25-2 `counts` on a failed end of an X check: `src/features/x/core/x-check-state.ts:223`. Tidyin
+- Verdict: stays
+- `counts` on a failed end of an X check: `src/features/x/core/x-check-state.ts:223`. Tidying only. No caller fills this optional type field, but without it line 239 needs an extra condition, so nothing gets smaller and nothing runs differently.
+
+### T25-6 Save token accepts ten refusal reasons, and the server gives one: `src/core/contract/x-api
+- Verdict: stays
+- Save token accepts ten refusal reasons, and the server gives one: `src/core/contract/x-api-contract.ts:178`. Tidying only. The refusal is needed on an Instance without a sealing key. A narrower schema would be new code in place of a shared one and serves no removed thing.
+
+### T25-7 Clearing and fetching a whole Item when a stored place does not fit the post text: `src/fe
+- Verdict: stays
+- Clearing and fetching a whole Item when a stored place does not fit the post text: `src/features/x/core/x-passage.ts:40`. Two cases of today need it, and both were run: a restored backup whose stored place does not fit the text, and a long post whose text is in a file. The same holds for `quoteLines` at `web/src/reader/x-quote-lines.ts:12`, `startsQuoted` at `src/features/x/core/x-joined-post.ts:75-77` and the tests of this path.
+
+### T25-11 Cutting a stored GitHub wait that is more than an hour ahead: `src/features/github/core/gi
+- Verdict: stays
+- Cutting a stored GitHub wait that is more than an hour ahead: `src/features/github/core/github-cooldown.ts:30-47`. If the clock of a home server ran days ahead when GitHub limited it, the stored wait would block every GitHub link until then. The cut ends it within an hour.
+
+### T25-15 Taking unassigned characters out of Topic and Tag names: `src/core/contract/digest-text.ts
+- Verdict: stays
+- Taking unassigned characters out of Topic and Tag names: `src/core/contract/digest-text.ts:26`. Cloudflare updates its runtime without a new deployment, so the two install targets can know different Unicode versions. A name with such a character could then get another key, and a Restore would refuse it.
+
+### T25-16 `storedReplies` looks for the newest thread that has comments: `src/features/item/core/sto
+- Verdict: stays
+- `storedReplies` looks for the newest thread that has comments: `src/features/item/core/stored-x-replies.ts:29-30`. Today's build reaches the case, and it was run: an X post saved twice, whose newer reply is then reported gone. Without the code a later save would replace the thread that the Digest uses.
+
+### R1-T25-4 The escapes for `[[`, `%%` and similar marks in the notes of an Export: `src/features/item
+- Verdict: stays
+- The escapes for `[[`, `%%` and similar marks in the notes of an Export: `src/features/item-note/core/note-markdown.ts:97-103`. Text from strangers goes into Markdown files that are made to be opened in other programs, and must show there as plain characters. This includes the check for `%%` at `src/features/item-note/core/note-markdown.ts:50` and `plainMarkdown` in `src/core/kernel/markdown-escape.ts`.
+
+### R2-T25-1 `excerpt` and `description` in every Item answer: `src/core/contract/item-wire.ts:72-73`. 
+- Verdict: stays
+- `excerpt` and `description` in every Item answer: `src/core/contract/item-wire.ts:72-73`. `coverTextOf` reads both, and the library shows the words in place of a missing picture (`web/src/frame/ItemArt.tsx:59-73`).
+
+### R2-T25-2 The guide's paragraph for npm 12: `docs/guides/providers.md:60`. An owner can install npm 
+- Verdict: stays
+- The guide's paragraph for npm 12: `docs/guides/providers.md:60`. An owner can install npm 12 into the volume of today's container, and the install of Claude Code then needs this step.
+
+### R3-T25-3 `taskId` and an empty list of writes as inputs of a refused AI task: `src/features/ai/core
+- Verdict: stays
+- `taskId` and an empty list of writes as inputs of a refused AI task: `src/features/ai/core/guarded-outcome.ts:96`. Tidying only. An optional input that no caller passes and a default that never applies would be replaced by a written-out type, and no line goes. R7-T25-1 is the same kind of thing.
+
+### R3-T25-5 Other spellings of a link in the check of a Grok Bot answer against X: `src/features/x/cor
+- Verdict: stays
+- Other spellings of a link in the check of a Grok Bot answer against X: `src/features/x/core/x-oembed.ts:110-130`. A language model types these texts by hand, so a link can come as its `t.co` address, as the shown words or as its target. Without the code a true reply or quote would be dropped.
+
+### R3-T25-6 The version of Claude Code that the recommended model needs: `src/targets/node/claude-code
+- Verdict: stays
+- The version of Claude Code that the recommended model needs: `src/targets/node/claude-code.ts:43-58`. The owner installs and updates Claude Code by himself, so today's build can meet a version that does not support the recommended model.
+
+### R5-T25-8 Public type name for an internal X read ending: `src/features/x/core/x-api-steps.ts:18`. T
+- Verdict: stays
+- Public type name for an internal X read ending: `src/features/x/core/x-api-steps.ts:18`. Tidying only. The type itself is used. Only the word `export` is unneeded, and no older user of it was found.
+
+### R5-T25-10 Unused status on the GitHub token Save refusal: `src/core/contract/github-contract.ts:46`.
+- Verdict: stays
+- Unused status on the GitHub token Save refusal: `src/core/contract/github-contract.ts:46`. Tidying only. Save shares the refusal form of Verify, where the web app reads the status (`web/src/settings/github-text.ts:75-76`). Without it in Save, a second refusal schema and a second text lookup would have to be written.
+
+### R5-T25-106 Angle brackets around picture addresses in the Export test: `test/export-changes.test.ts:1
+- Verdict: stays
+- Angle brackets around picture addresses in the Export test: `test/export-changes.test.ts:105`. Tidying only. Two characters make a test pattern a little too tolerant. The pattern was written so in 64b08ffa (#1304), after the notes had their present form, so it serves no older one.
+
+### R6-T25-6 Exact GitHub HTTP number on Verify: `src/core/contract/github-contract.ts:30`. Tidying onl
+- Verdict: stays
+- Exact GitHub HTTP number on Verify: `src/core/contract/github-contract.ts:30`. Tidying only. The web app needs to know whether there was a status, to choose between two messages. The number would have to be replaced by a new refusal reason.
+
+### R6-T25-8 `EAI_AGAIN` in the list of errors before a connection to X: `src/features/x/core/x-api-req
+- Verdict: stays
+- `EAI_AGAIN` in the list of errors before a connection to X: `src/features/x/core/x-api-request.ts:14`. This is a bug and not a leftover. The container gets this code when the name server does not answer, which today's build can meet. The entry never matches, because the pattern at `src/core/kernel/failure-log.ts:63` refuses the underscore. Repair the pattern and keep the entry.
+
+### R7-T25-1 The optional last input of `sentAiTask`: `src/core/ai-tasks/ai-task-lifecycle.ts:96`. Tidy
+- Verdict: stays
+- The optional last input of `sentAiTask`: `src/core/ai-tasks/ai-task-lifecycle.ts:96`. Tidying only. The one call always passes the input, so only its type would be written differently and nothing goes away.
+

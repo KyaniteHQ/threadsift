@@ -1,0 +1,146 @@
+### Y15-1 Pre-0002 library conversion tests
+- Kind: removal
+- The whole file tests converting a populated old library, refusing the conversion atomically, and allowing it after cancellation or a later successful Restore.
+- Places: test/one-digest-migration.test.ts:17 NEXT, :19 LIBRARY, :42 LATER_RESTORE, :47, :99, :110 test groups
+- Proof: All cases build the schema before 0002. They depend on removed fields and tables including summary, reading_progress, proposals and log_entries, or deliberately break items_resurfaced_on. No fresh baseline runs that conversion. Keep independent checks of current Restore, schema and migration runner behaviour.
+- Needs a step first: With owner approval, settle open Restores, convert and verify each existing database while the old chain and tests remain available, then rebaseline its migration records. Verify a fresh Export restores before retiring earlier backups (roadmap.md:7).
+
+### Y15-2 Extension without webRequest
+- Kind: removal
+- Drop only the missing-namespace shortcut in watchErrors.
+- Places: extension/lib/instance-call.ts:105
+- Proof: c9415780 started with optional webRequest and made it fixed after a late grant missed events. Both browser manifests require it at extension/wxt.config.ts:50. Host grants remain optional but do not supply the namespace. Keep NO_WATCH for registration failures at extension/lib/instance-call.ts:117–125 and the unknown result for missing or ambiguous events.
+- Needs a step first: none
+
+### Y15-3 Empty byte array after key validation
+- Kind: removal
+- The null-match fallback in sealingKey cannot run.
+- Places: src/core/kernel/sealed-secret.ts:26
+- Proof: Lines 4 and 22 require precisely 64 hex characters before the global pair match, so it always returns 32 pairs. Keep the invalid-key refusal and the v2 tag check.
+- Needs a step first: none
+
+### Y15-4 Empty cooldown predicate
+- Kind: removal
+- Drop the fallback SQL false expression in cooldownActive.
+- Places: src/features/github/core/github-cooldown.ts:19
+- Proof: Both eq and gt supply SQL expressions unconditionally. Drizzle and only returns undefined for zero defined predicates. The stored timestamp or absence of the row affects the query result, never its construction. Preserve the two comparisons.
+- Needs a step first: none
+
+### Y15-5 Empty bot context in the sent-task fixture
+- Kind: removal
+- Replace the empty-string substitution with an assertion that the sent task has context.
+- Places: test/bot-kinds-fixtures.ts:75 sentTask
+- Proof: The callers in test/bot-kinds-apply.test.ts:35, :86, :108, test/bot-kinds-stale.test.ts:37, :79, :123 and test/grok-bot-provider-runner.test.ts:56 use tidy or digest. Both serialize context at src/features/ai/core/bot-task-kind.ts:34. The trigger in test/bot-task-fixtures.ts:28–31 captures it and acceptedByBot restores it before this read. Verify tasks and terminal rows can lack context but are outside this helper.
+- Needs a step first: none
+
+### Y15-6 Unseen destination in the bot command walk
+- Kind: removal
+- Remove the synthetic empty applicable list, empty transition map and unseen-state exit from towardsUntried.
+- Places: test/bot-task-orders.ts:321–324
+- Proof: walked registers the starting state before searching (:352). Each transition it adds (:359) points to LOST, which the search skips, or to the state registered by the immediate recursive call before the next search (:361). A missing entry should fail the test. Keep the first-operation fallback for a search starting in the current state.
+- Needs a step first: none
+
+### Y15-7 String requests during a bot operation
+- Kind: removal
+- The spy silently skips string arguments during the operation. Assert the observed input is a Request instead.
+- Places: test/bot-task-orders.ts:174–180 OneTask.run
+- Proof: The slice starts after fixture creation. The commands reach fetch only through test/bot-script-world.ts:44 or test/bot-task-orders.ts:77, both passed Requests by test/loopback-server.ts:21–26. Resending edits the database directly (:204–210). String calls possible through test/instance.ts:197 outside the operation are already excluded by the slice.
+- Needs a step first: none
+
+### Y15-8 Unread write-graph unit name
+- Kind: removal
+- Drop Unit.name and the separate name argument and member-name construction for Reader.added.
+- Places: tools/checks/writes/write-graph.ts:26, :291, :304, :311–315
+- Proof: The graph indexes each unit by its full id (:328). Its consumers in tools/checks/writes/check-stored-state.ts:27, tools/checks/writes/stored-state-rules.ts:134–161 and test/stored-state-rules.test.ts:45–52 use that id for traversal and diagnostics. None reads the second name. Keep the names in Target and the id.
+- Needs a step first: none
+
+### Y15-9 Missing units during query traversal
+- Kind: removal
+- The two empty-array fallbacks in queried cannot handle any current graph.
+- Places: tools/checks/writes/write-graph.ts:271–283
+- Proof: Seeds come from the units map. A member edge is added after its unit (:304–305). Other edges come from use (:747–755), which requires an existing member or a resolved held declaration. Every held declaration gets a unit before visits (:230–249, :291). No unit is removed.
+- Needs a step first: none
+
+### Y15-10 Missing declaration after successful resolution
+- Kind: removal
+- Remove the empty target-name substitutions, the second failed lookup path for a proven table and the missing module/declaration alternatives for a resolved constant.
+- Places: tools/checks/writes/write-graph.ts:422–427 typeNamed, :506–519 nodeOf and tableOf, :682–688 constantNames
+- Proof: found returns a target only from a module containing the requested declaration (:351–370). The maps are fixed after parsing. With a null target the holder is undefined and optional chaining skips the empty-name expression. tableOf excludes locals and only repeats found after nodeOf resolved that same identifier to a table. Retain null for genuinely unresolved names and the recursion guard.
+- Needs a step first: none
+
+### Y15-11 Non-property after filtering
+- Kind: removal
+- Remove the empty list alternative inside the memberKeys flatMap.
+- Places: tools/checks/writes/write-graph.ts:543–551
+- Proof: The preceding filter admits only Property nodes, even for an unknown member name. Keep the unknown-column result when the filter finds nothing.
+- Needs a step first: none
+
+### Y15-12 Missing raw SQL verb
+- Kind: removal
+- The empty-string default for verb is unreachable.
+- Places: tools/checks/writes/write-graph.ts:91–92 RAW_WRITE, :642 writtenRaw
+- Proof: Every match must capture insert, update or delete in group one. The table name can be absent for interpolation, so keep that separate handling and operation validation.
+- Needs a step first: none
+
+### Y15-13 Second member-expression check
+- Kind: removal
+- The second condition on the callee cannot reject anything once memberName returned a name.
+- Places: tools/checks/writes/write-graph.ts:719 visitCall
+- Proof: tools/checks/writes/source-model.ts:87–90 returns null for every other node. Preserve TypeScript narrowing when consolidating the checks.
+- Needs a step first: none
+
+### Y15-14 Double slot release
+- Kind: removal
+- The held flag and second-release return in grant protect a call pattern no current consumer makes.
+- Places: src/targets/node/slots.ts:46–53
+- Proof: The page reader calls release once in finally (src/targets/node/page-reader.ts:75–103). inSlot registers it once on a single allSettled promise (src/targets/node/slots.ts:75–84). Neither exposes the closure to the work. The direct test acquisitions at test/cli-process-ends.test.ts:136, :197 never call it twice. Keep waiting for process cleanup.
+- Needs a step first: none
+
+### Y15-15 Already aborted waiter at handover
+- Kind: unsure
+- The second aborted check passes the slot onward if an aborted waiter remains queued.
+- Places: src/targets/node/slots.ts:28–36
+- Proof: The abort listener removes the waiter synchronously (:23–26), and both release sites run after asynchronous work (src/targets/node/page-reader.ts:103 and src/targets/node/slots.ts:84). I found no synchronous release from another abort listener. Confirm whether a supported Node composite signal can be marked aborted before its listener runs across a release, or lose notification. Removing this branch in that case would grant a cancelled task a slot.
+- Needs a step first: Establish signal delivery ordering on Node 26 (Containerfile:1) before removal.
+
+## Looked old but stays
+- test/address.test.ts:43–44 rejects former Topic URLs through the same canonical check as arbitrary unknown paths (web/src/base/address.ts:153). No redirect or special parser.
+- test/ai-task-read-http.ts:41 and test/bot-task-orders.ts:42–45 exercise current task endpoints (bot/scripts/threadsift.sh:38–41). The three aliases at src/http/app.ts:15–17 cover other paths.
+- src/features/item/http/item-routes.ts:44 supplies the current polling read at web/src/store/api.ts:37 and web/src/store/item-polling.ts:45. The v1 list and delete routes remain current.
+- src/core/kernel/sealed-secret.ts:40 refuses a mismatched tag. There is only one reader and no conversion.
+- src/features/github/core/github-cooldown.ts:30–47 caps a stored deadline after wall-clock reversal or a concurrent later write. The optional guard at :53 distinguishes token save from removal (src/features/github/core/github-token.ts:58, :74).
+- src/features/backup/core/restore-cancel.ts:72–100 handles repeated cancellation and concurrent state changes. Pause and failed undo are both written by attemptsExhausted in src/features/backup/core/restore-lifecycle.ts:191.
+- src/features/item/core/item-withdrawal.ts:99 accepts an omitted fetch for reply removal and null for omitted posts when an older Digest remains (src/features/x/core/x-reply-drop.ts:53, src/features/x/core/x-passage-withdraw.ts:47–60 and src/features/x/core/x-passage-writes.ts:83–85).
+- src/features/x/core/x-passage.ts:67–77 handles empty follow-ups and a note already appended by src/features/x/core/x-author-thread.ts:134–144, :182–183. Restore checks individual spans without proving their layout (src/features/backup/core/restore-rules.ts:76–90).
+- test/x-verifications.test.ts:96–123 checks refusal of incomplete data and discarding an invalid Digest. Neither reads an older form.
+- design/system/styles/stroke-5.svg:1 is selected by design/system/styles/marker.css:171–172 for an attainable Topic color (src/core/contract/topic-color.ts:14).
+- .github/actions/setup-podman/action.yml:6 and :16 both serve jobs at .github/workflows/gate.yml:110 and :275.
+
+## Files
+- read `~/.cache/threadsift-compat/src/test/bot-task-orders.ts`
+- read `~/.cache/threadsift-compat/src/test/address.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-passage-marks.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/checks/writes/write-graph.ts`
+- read `~/.cache/threadsift-compat/src/extension/lib/instance-call.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/http/item-routes.ts`
+- read `~/.cache/threadsift-compat/src/docs/guides/providers.md`
+- read `~/.cache/threadsift-compat/src/design/system/fonts/LICENSE`
+- read `~/.cache/threadsift-compat/src/.github/actions/setup-podman/action.yml`
+- read `~/.cache/threadsift-compat/src/extension/lib/page-look.ts`
+- read `~/.cache/threadsift-compat/src/src/core/kernel/sealed-secret.ts`
+- read `~/.cache/threadsift-compat/src/src/features/github/core/github-cooldown.ts`
+- read `~/.cache/threadsift-compat/src/test/bot-kinds-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/age-groups.test.ts`
+- read `~/.cache/threadsift-compat/src/test/note-refused-save.test.ts`
+- read `~/.cache/threadsift-compat/src/test/ai-task-read-http.ts`
+- read `~/.cache/threadsift-compat/src/design/system/styles/stroke-5.svg`
+- read `~/.cache/threadsift-compat/src/src/features/item/http/delete-item-route.ts`
+- read `~/.cache/threadsift-compat/src/web/src/frame/screens.ts`
+- read `~/.cache/threadsift-compat/src/test/one-digest-migration.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cancel.ts`
+- read `~/.cache/threadsift-compat/src/src/features/github/core/repository-asked.ts`
+- read `~/.cache/threadsift-compat/src/web/src/settings/x-api-form.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/item-withdrawal.ts`
+- read `~/.cache/threadsift-compat/src/test/x-verifications.test.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-passage.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/slots.ts`

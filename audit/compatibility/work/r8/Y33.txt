@@ -1,0 +1,86 @@
+### Y33-1 Re-parsing the stored key to recover an earlier spelling
+- Kind: removal
+- Compare the parsed original with the stored key directly in `spellingOf`. Remove only the second normalization.
+- Places: `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl).normalizedUrl`).
+- Proof: Commit `72853412` changed exactly that comparison to support earlier share keys. Today's X keys are built at `src/core/contract/links.ts:182` and GitHub roots at `src/core/contract/links.ts:221`. Those are the only kinds whose path affects `whereOf` at `src/core/contract/link-place.ts:50`, and the other callers use X posts. Keep the mismatch fallback and URL check. A current short link can supply the original while its destination supplies the key (`src/features/paste/core/save-link.ts:79`, `src/features/paste/core/save-link.ts:242`).
+- Needs a step first: Check existing keys against current parsing, convert earlier spellings and resolve collisions without losing Item references. Preserve the original URLs.
+
+### Y33-2 Daily budget credits for noncanonical YouTube keys
+- Kind: removal
+- Remove the search for earlier stored spellings from the preflight count. Count exact normalized Item keys and real short-link aliases.
+- Places: `src/features/access/core/agent-token-budget.ts:150` (`possiblyNew`, especially lines 151–156, 164 and 171), `src/core/kernel/link-naming.ts:22` and `src/core/kernel/link-naming.ts:47`.
+- Proof: Commit `72853412` explicitly included old keys at the budget limit. Only YouTube still gets the extra path search (`src/core/contract/share-addresses.ts:63`). Commit `8e9fe1cb` closed the case where dropping query fields revealed a video ID too late. Today's writer checks again and emits the watch key at `src/core/contract/share-addresses.ts:52`. The alternative keys in `test/kernel-reads.test.ts:246` are seeded directly. Only the keys of the result map affect the count, so the input map's Link values and the selected alternate spelling can go with the lookup. Keep deduplication and the known-link exception at `test/token-budget.test.ts:46`.
+- Needs a step first: Reconcile stored YouTube variants and duplicates, including their Notes, Highlights and alias targets, before changing all lookups together. Use fresh Exports or convert the old keys before Restore, which otherwise copies them directly (`src/features/backup/core/restore-rows.ts:91`).
+
+### Y33-3 Force a new daily copy on each layout change
+- Kind: removal, my choice
+- Remove the test requirement that a different build's copy layout alone causes an immediate extra backup. Losing that trigger can leave the bucket without a compatible copy until the next scheduled backup.
+- Places: `test/daily-copy.test.ts:85`, `test/daily-copy.test.ts:97`–99 and subsequent count offsets at 104, 117 and 119.
+- Proof: The test manufactures a prior build's value. One build computes a fixed hash from its migration, format and table lists (`src/features/backup/core/daily-copy-rules.ts:16`, `src/features/backup/core/export-format.ts:137`). Only the nonempty cross-build distinction in `src/features/backup/core/daily-copy.ts:75` needs to go. Restore clears the field for a real library replacement (`src/core/export-runs/export-state.ts:115`), so preserve that distinction, including in the fixture at `test/daily-copy.test.ts:276`. Keep the journal check at line 36 while the migration mismatch refusal uses it.
+- Needs a step first: Finish or cancel active copies before switching builds, then make and verify a fresh restorable backup after conversion. Repeat this on future incompatible updates if immediate coverage matters.
+
+### Y33-4 Browser clock fallback after deletion admission
+- Kind: removal
+- The deletion deadline falls back to the browser wall clock after the Instance clock has already been required.
+- Places: `web/src/base/instance-clock.ts:4`–13, `web/src/store/deletions.ts:64`, `web/src/store/deletion.ts:73` (`?? this.calls.now()`).
+- Proof: The sole constructor call at `web/src/store/deletions.ts:74` follows a non-null check. The production dependency at `web/src/store/library-deletions.ts:58` reads a module variable that can only change from null to a number or between numbers. Even a bad later header leaves it intact. Keep the initial refusal, header validation and local clock for elapsed UI time.
+- Needs a step first: none
+
+### Y33-5 Always-passing owner budget guard
+- Kind: removal
+- Omit the dummy budget statement for a single owner insert. Keep the owner exemption.
+- Places: `src/features/access/core/agent-token-budget.ts:80`, `src/features/access/core/agent-token-budget.ts:105` (`addedWithinBudget`).
+- Proof: The condition is literally 1. The guard counts one row, writes success and cannot take the budget refusal path (`src/core/kernel/guards.ts:25`–43). The sole caller spreads the statements and reads the insert by identity at `src/features/item/core/item-insert.ts:43`–47. No result slot is required. Group inserts already skip the guard for owners at `src/features/access/core/agent-token-budget.ts:119`.
+- Needs a step first: none
+
+### Y33-6 Missing bot read expectation after an assertion
+- Kind: removal
+- Remove the undefined alternative in `READS[name]?.says`.
+- Places: `test/bot-script-tasks.test.ts:98` (`writtenBy`).
+- Proof: Both calls at lines 120–121 use the same name just checked by `assert.ok(expected)` at line 118. The local constant table never changes. Pass the checked expectation through and retain the assertion for newly added commands.
+- Needs a step first: none
+
+### Y33-7 Missing split points in a fixed pair
+- Kind: removal
+- Both zero defaults for the sorted byte offsets are unreachable.
+- Places: `test/bot-script-tasks.test.ts:156`.
+- Proof: Lines 154–155 produce two numbers even if the characters are absent, since a failed index lookup gives -1 before adding one. Sorting the two-element literal preserves both entries. Keep the positive and ordered bounds assertion at line 158.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/core/contract/repository-ref.ts:11` still strips .git for deep GitHub links. Only two-segment paths get root normalization at `src/core/contract/links.ts:221`. Even the empty segment defaults have a current edge case, since stripping `.git` from `...git` produces a parent path segment that URL parsing collapses.
+- `src/core/x-verifications/x-verification-rows.ts:47` takes the nullable claim version on exhaustion at `src/features/x/core/x-verify-job.ts:77`. Missing input must never authorize deleting a newer verification.
+- `src/features/x/core/x-part-withdraw.ts:55` and line 78 handle a withdrawal that leaves the Digest intact (`src/features/x/core/x-passage-withdraw.ts:47`).
+- `test/bot-script-tasks.test.ts:66` rejects direct use of a current internal route. The script selects it for X answers at `bot/scripts/threadsift.sh:555`.
+- `test/digest-placed.test.ts:167` covers a changing live catalog. The partial contexts at lines 214–218 were introduced with tidying in `d33f7b97` to exercise the id and digest lookup at `src/core/ai-tasks/ai-task-state.ts:31`.
+- `test/provider-change-reopens.test.ts:63` and line 98 cover changed credentials or provider settings during current work.
+- `tools/extension-store-status.ts:59` handles a release with no stable tag yet (`tools/extension-stores.ts:35`). The holds fields at lines 83 and 123 prevent duplicate uploads (`tools/extension-stores.ts:124`).
+- `web/src/library/library-desk.css:83` and line 97 serve the visitor flag at `web/src/app/App.tsx:45`. The sibling selector at line 110 handles multiple facts such as repository stars and language (`web/src/store/kept-strip.ts:27`).
+
+## Files
+- read `src/core/contract/link-place.ts`
+- read `src/features/related/core/related-write.ts`
+- read `tools/readme-images/build.ts`
+- read `test/lost-answers.test.ts`
+- read `src/core/contract/repository-ref.ts`
+- read `smoke/reader-flows.ts`
+- read `test/token-budget.test.ts`
+- read `src/features/access/core/agent-token-budget.ts`
+- read `src/core/x-verifications/x-verification-rows.ts`
+- read `src/features/x/core/x-part-withdraw.ts`
+- read `test/shown-messages.ts`
+- read `test/bot-script-tasks.test.ts`
+- read `web/src/paste/use-pressed.ts`
+- read `index.html`
+- read `vite.web.config.ts`
+- read `tools/extension-store-status.ts`
+- read `.impeccable/design.json`
+- read `test/digest-placed.test.ts`
+- read `web/src/library/WaitingLinks.tsx`
+- read `web/src/app/lazy-pages.tsx`
+- read `web/src/base/instance-clock.ts`
+- read `test/provider-change-reopens.test.ts`
+- read `src/core/contract/file-references.ts`
+- read `test/daily-copy.test.ts`
+- read `web/src/library/library-desk.css`

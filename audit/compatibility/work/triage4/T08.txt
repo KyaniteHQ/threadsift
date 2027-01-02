@@ -1,0 +1,213 @@
+<!-- nearest known entries: T08-7, T20-1, T01-4 -->
+### P01-1 Migration chain 0000 to 0008
+- Kind: removal
+- What / which older thing it serves: eight migrations that turn the database of 28 December into today's. They convert or delete rows of old builds, and 0000 creates tables that a later file drops.
+- Places:
+  - whole files `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`
+  - in `migrations/0000_library.sql`, tables created only to be dropped by 0002 or 0006: `catalog_version` :115, `disagreement_pins` :158, `proposals` :265 and its kind tables (from :278, :368, :550, :708, :781), `log_entries` :431, `log_start` :459, `merge_runs` :487, `mirror_files` :498, `mirror_notes` :508, `openrouter_connect_transactions` :536, `pins` :585, `reddit_account` :603, `reddit_settings` :622, `topic_checks` :775, `topic_pages` :799, `vault_settings` :808, with their triggers and seed rows (about :1612-1615)
+  - in the same file, columns dropped later: `digests.summary`, `supplied_digests.summary`, `items.resurfaced_on`, `database_identity.no_older_on`, `jobs.topic_id`, the old HTTP columns of `settings`, the Reddit thread columns
+  - conversions of old rows: `0002_one_digest.sql:97-107`, `:147-161`, `:210-212`, `:222`; `0007_agent_change.sql:13` (scope `digest` to `change`)
+  - kept alive by `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/migration-fixtures.ts`, parts of `test/d1-migrations.test.ts`, `test/daily-copy-races.test.ts:220-260`
+- Proof: on empty storage the chain only builds the final schema, and every conversion matches no row. One baseline with the final schema and its live seed rows gives the same result. The migration runners (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`) stay, because every new database and every later migration uses them.
+- Needs a step first: every copy's database must be at 0008 and its migration ledger (on D1, `d1_migrations`) rewritten to the new baseline name. An Export names the migration it was made at, so take a fresh Export afterwards.
+
+<!-- nearest known entries: T08-3, T14-4, T15-1 -->
+### P02-18 The removed Pins in the doc of a Tidying
+- Kind: removal
+- What / which older thing it serves: A sentence explains today's behaviour by a removed feature.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("There is no table of old names, because that would be the removed Pins.")
+- Proof: Pins left in f83b25e0 (#1435). The two sentences before it say all that holds today: an old name can come back, and the next Tidying joins it again.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-7, T08-7, T20-1 -->
+### P05-6 "Before you update" in the changelog
+- Kind: removal
+- What / which older thing it serves: 40 lines under `## Unreleased` tell users of earlier builds, scripts, bots and Extensions what breaks and how to convert. No release exists, so nobody but the owner has such a build.
+- Places: `CHANGELOG.md:5-45`, for example `:10` (database of an earlier build), `:15` (stored Summaries and older zips), `:16` (finish a Restore before the update), `:30` (`/api/items` "answer only until the next Threadsift bot"), `:31` (scope `digest`), `:34-45`; the rule that makes agents write more: `docs/architecture/ci-releases-and-rollback.md:141` ("Before you update" with "the rollback floor ... the Extension and bot versions this Instance expects") and `:181`
+- Proof: The section is not history of a past release: `git tag` holds only `bot-v*` tags, and `tools/release.ts` would cut this text as the notes of the first stable release. It also contradicts itself: line 10 says that nothing from an earlier build can move to this release, line 15 that the update converts the library. `tools/release-changelog.ts` needs only the heading `## Unreleased` with some text below it. Facts about the product of today in these lines stand in the guides (`THREADSIFT_PUBLIC_ORIGIN`, companions of the database file, the length of codes); check each against `docs/guides/self-hosting.md` before the cut.
+- Needs a step first: the owner updates his own Instances, Extension and bot, because these lines are his only list of manual steps
+
+<!-- nearest known entries: T08-7, T13-2, T08-8 -->
+### P05-7 Comparisons with earlier builds in the rest of `## Unreleased`
+- Kind: removal, my choice
+- What / which older thing it serves: Added, Changed, Fixed and Security describe differences to builds that were never released ("Before, ...", "**Breaking:** ...", "Update a script that reads ..."). A first release needs the features, not the differences.
+- Places: `CHANGELOG.md:76-189`, for example `:78` ("Items you saved before keep their Key points until their next Digest"), and the sentences with "Update a script" in the entries about the Export status, the settings reads and `GET /api/restore`
+- Proof: no `v*` tag exists, so no reader has the "before". The bot's changelog differs: its sections belong to tagged releases, are history and stay.
+- Needs a step first: none. What he loses: the written record of why each behaviour changed; the commits keep it.
+
+<!-- nearest known entries: T08-9, T05-6, T05-1 -->
+### P06-9 Guide for a rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: The section Rollback says how to run an older image or Worker version on a newer database, and how to undo a schema with a hand-written rollback file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-193`; the sentence "or a rollback after a newer one migrated the database" at 118
+- Proof: No part of today's build reads or writes a rollback file, and the repository holds none. The section only serves another build. What he loses: the steps to go back after a bad release once others use it, among them the D1 Time Travel command, which also recovers from data loss without any older build; keep that command as a recovery step. Line 193 describes the live demo's own answer to a failed deploy in `tools/live-deploy.sh` and belongs to the normal deploy, so it stays there or moves to Live demo. "Copying a container's database file" (195-200) stays as the way to back up.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-7, T05-1, T08-9 -->
+### P06-12 "Before you update" in every release note
+- Kind: removal, my choice
+- What / which older thing it serves: The release steps tell agents to write, for each change, the rollback floor, manual steps and the Extension and bot versions that this Instance expects. All of it speaks to somebody who comes from an older build.
+- Places: `docs/architecture/ci-releases-and-rollback.md:141` (the part in quotes and brackets), 181 (last sentence)
+- Proof: No tool reads the heading: `releaseSection` and `unreleasedNotes` in `tools/release-changelog.ts` copy the section whole. The rule keeps producing text about older callers; the present `## Unreleased` holds a long list of "Breaking" entries for agents, scripts and bots that do not exist. Past entries are history and stay. What he loses: after v1.0.0 self-hosters need such a part, so the rule could come back then. Until then "what changed" is enough.
+- Needs a step first: he has updated his own Instances, Extension and bot, since the present text is his list of steps
+
+<!-- nearest known entries: T08-9, T28-9, T05-6 -->
+### P06-14 The newest migration as a cross-check of the running build
+- Kind: removal, my choice
+- What / which older thing it serves: Step 5 of "Which build an Instance runs" compares the newest applied migration with that of a commit, to tell an older from a newer build.
+- Places: `docs/architecture/ci-releases-and-rollback.md:106-118`
+- Proof: With one baseline each build has the same newest migration, so the comparison always matches and says nothing. The text itself says "the digest decides", and steps 1 to 4 give that answer alone. What he loses: a rough second sign once new migrations exist.
+- Needs a step first: the new baseline
+
+<!-- nearest known entries: T08-10, T05-4, T01-5 -->
+### P07-11 Doc section "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: it explains which schema changes break the previous Worker while the new one is not yet live, and then says that no migration has to avoid that.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: pure deploy overlap. The section asks for nothing today ("Until v1.0.0 a migration need not avoid that"), but its "Until v1.0.0" announces compatible migrations for later. What fails in those minutes: writes of the old Worker. He accepts it as a short downtime.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-11, T06-3, T10-13 -->
+### P09-7 Rule that a migration refuses while an older build's Restore is unfinished
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore that the previous build started and did not finish before the update.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; the inserts into `guards` in the migrations (outside the share)
+- Proof: An Instance with empty storage never has such a Restore. He loses the protection if he updates in the middle of one: the migration would then change a half-restored library. Instead he finishes or cancels the Restore before the update.
+- Needs a step first: No Instance has an unfinished or failed Restore.
+
+<!-- nearest known entries: T08-11, T10-13, T05-5 -->
+### P09-8 Document text about carrying a library between builds
+- Kind: removal
+- What / which older thing it serves: Restoring an old zip with the build that made it and then updating, and taking an Export during a Cloudflare deploy.
+- Places: `docs/architecture/export-backup-and-restore.md:36` (from "So a new migration makes every earlier Export unusable…" to the end of the line, and the linked steps in `docs/guides/self-hosting.md`, outside the share)
+- Proof: The text guides the use of an older build; nothing in the code reads it. The refusals `other-release` and `other-build` stay, with one sentence that says so. He loses the written way to recover an older zip.
+- Needs a step first: Take a new Export with today's build on each Instance, so that no older zip is the only copy.
+
+<!-- nearest known entries: T08-4, T25-12, T28-3 -->
+### P18-2 `response.bodyUsed` branch in `wireResponseOf`
+- Kind: removal
+- What / which older thing it serves: a second path that gives an empty body when the body was already read. It served the first Worker adapter (993635ce), whose check for Cloudflare's 530 page read the body of the answer itself.
+- Places: `src/core/kernel/network.ts:56` (`response.bodyUsed ? null : response.body` becomes `response.body`). Keep the null check in `chunksOf` (`:46-50`), because answers without a body exist.
+- Proof: the only caller in the product is `src/targets/worker/network.ts:13`, which passes the answer of `originFetch`. `src/targets/shared/origin-fetch.ts:27` now peeks at `response.clone().body` (since a155b0fb, 2026-11-25). It cancels the original body only on the path that then throws (`:30-37`), so a returned answer always has an unread body. The tests that call `wireResponseOf` (`test/kernel-reads.test.ts:102`, `test/outside-server.ts:53`, `test/provider-change-reopens.test.ts:141`, `test/short-links-together.test.ts:21`, `test/x-verify-job.test.ts:39`) pass fresh answers.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-3, T25-14, T28-9 -->
+### P21-12 "Settings takes no API key of an AI service"
+- Kind: unsure
+- What / which older thing it serves: the sentence came with the commit that removed the Providers reached by an API key (6a584e54, #1439), and tells a reader that the former field is gone.
+- Places: `docs/guides/providers.md:9`, second sentence
+- Proof: nothing else in the guide offers such a field. A new reader could still look for one, since step 3 for Claude Code (`:52-54`) describes a key set as an environment variable, so the sentence has some present use.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-11, R2-T01-1, T08-5 -->
+### Q10-4 Migrations that convert the removed features
+- Kind: removal
+- What / which older thing it serves: The steps from a database with Proposals, Pins, Topic pages, the Log, the vault, Reddit and the old Providers to today's tables.
+- Places: `migrations/0002_one_digest.sql` (drops those tables, rewrites jobs, settings, AI tasks and search parts), `0006_tidy.sql`, `0007_agent_change.sql`, and the opening guards of `0004`, `0006`, `0007`, `0008`; `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`; the migration rules in `docs/architecture/database-and-search.md`.
+- Proof: On empty storage these statements create tables and drop them again, and the data rewrites touch no row. One baseline with today's schema gives the same database.
+- Needs a step first: the owner's databases must be moved to the baseline or started again. An Export from before the change is refused afterwards, because the copy format holds the hash of the newest migration.
+
+<!-- nearest known entries: T08-12, T05-14, T08-2 -->
+### Q10-17 Docs that explain today by what was removed
+- Kind: removal
+- What / which older thing it serves: Words about Pins and Proposals, and a rollback to a build from before passkeys.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins"); `GLOSSARY.md:107` (`Proposals` in the words to avoid); `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them in the database").
+- Proof: They describe no behaviour of today's build. The first keeps its fact ("There is no table of old names") without the clause.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-10, T05-6, T08-9 -->
+### Q10-18 Rollback to an older build over a migrated schema
+- Kind: unsure
+- What / which older thing it serves: The instructions for running an older build against a newer schema, with a hand-written rollback file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:189-192` and the dry run of a rollback file it links to; `docs/architecture/database-and-search.md:44-46`.
+- Proof: They serve an older build only. The second place already says that until v1.0.0 a migration need not care for the previous Worker, so it asks for no work and is a short warning about downtime. Going back to the data from before the migration is the simpler way and is in the same list. Whether the owner wants the rollback file as well is his choice.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-1, T07-2, T05-5 -->
+### Q13-4 Restoring a zip from before the change to one Digest form
+- Kind: removal
+- What / which older thing it serves: the guide names an old image tag and a commit to deploy, restores an old zip there and then lets the new build convert the library. It serves only copies made before 71e9f1fc (#1441) by never released builds.
+- Places: `docs/guides/self-hosting.md:167` from "The last build that restores a zip" to "deploy the new release to the same Worker"; `CHANGELOG.md:14` last sentence; `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library")
+- Proof: `sha-0bc2eac0…` is main of 2026-12-30 with the migrations 0000 and 0001 only. The path works only because 0002 to 0008 convert rows. An Instance that starts empty on today's build never makes such a zip, and Restore refuses another migration with `other-release`. Once the migrations are one file, nothing converts a library restored in that image any more, so the text becomes wrong.
+- Needs a step first: bring every copy worth keeping onto today's build, then make a fresh Export there. After one baseline, zips from before it are lost.
+
+<!-- nearest known entries: T08-9, T08-9, T05-6 -->
+### Q13-8 Going back to an older build over a newer database
+- Kind: removal, my choice
+- What / which older thing it serves: instructions to run an older image or Worker after an update, with schema rollback files, a narrowed CHECK and edits of the migration ledger.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179` "Rollback", chiefly `:190` to `:192`; `:141` ("the rollback floor", part of every "Before you update"); `:118` ("or a rollback after a newer one migrated the database"); `docs/architecture/decisions-and-evidence.md:95` (a proven rollback)
+- Proof: no stable release exists (`git tag -l 'v*'` is empty), so there is no released build to return to. No rollback file is in the repository.
+- Needs a step first: none. What he loses: a written way back after a bad update. Without it, a fix goes forward, or he puts back a copy of the database. Keep the section "Copying a container's database file", which backups need.
+
+<!-- nearest known entries: T08-10, T05-4, T01-2 -->
+### Q13-10 "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: a section about the previous Worker that writes to a migrated database until the new one takes traffic. It already says that nothing must avoid this.
+- Places: `docs/architecture/database-and-search.md:44` to `:46`
+- Proof: it demands nothing today. Its "Until v1.0.0 a migration need not avoid that" announces code for running beside an older build later. In the overlap, writes of the old Worker that use a dropped or renamed column, or that leave out a new required one, answer an error. The owner does nothing except repeat a save that failed.
+- Needs a step first: none. If he wants the downtime recorded, one sentence is enough.
+
+<!-- nearest known entries: T08-7, T08-7, T17-1 -->
+### Q13-21 The unreleased changelog as an update guide for earlier builds
+- Kind: removal, my choice
+- What / which older thing it serves: 38 points under "Before you update", and many "Before, …" sentences below, tell users of never released builds how to move to this one. Several describe conversions.
+- Places: `CHANGELOG.md:5` to `:44`, above all `:7`, `:14`, `:15`, `:28` (converted `digest` scope), `:31`, `:32`, `:39` (rename `PASSWORD_RESET_CODE`), `:40`, `:43`
+- Proof: this section becomes the notes of v1.0.0 (`tools/release-changelog.ts`, `docs/architecture/ci-releases-and-rollback.md:141`), and no `v*` tag exists, so no reader has an earlier release. It also contradicts itself: line 9 says that nothing an earlier build stored can move over, while lines 14, 28 and 31 say that the update converts the library. Past entries are history, but this section is not released yet.
+- Needs a step first: none. What he loses: the record of breaking changes, which stays in the commits. Keep what a new user needs, such as the database's companion files at line 12, in the guides.
+
+<!-- nearest known entries: T08-3, T14-4, T15-1 -->
+### Q13-24 A remark about the removed Pins
+- Kind: removal
+- What / which older thing it serves: the Tidying page explains a missing table by a feature that is gone.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("because that would be the removed Pins")
+- Proof: no Pins exist in the code or the glossary, so the reason explains nothing to a reader today. The fact before it, that an old name can come back and is joined again, is current.
+- Needs a step first: none
+
+<!-- nearest known entries: T08-3, T10-11, R1-T19-3 -->
+### Q14-2 Cache kind `"private"`
+- Kind: removal
+- What: A third kind of cache headers. Its last users were the OpenRouter sign-in routes, removed in 6a584e54 (#1439).
+- Places: `src/http/response-headers.ts:3` (`CacheKind`), `:12` (the `private` entry).
+- Proof: No route passes `cache: "private"`; only `"no-store"` and `"file"` occur. Keep the headers of `PRIVATE_HEADERS`, because `file` spreads them (`:14`).
+- Needs a step first: none
+
+<!-- nearest known entries: T08-5, T19-9, T26-9 -->
+### Q14-18 Direct dev dependency `typescript`
+- Kind: unsure
+- What: The type check moved to `tsrs` in 939e4796 (#1295), and no script, import or check uses `typescript` since.
+- Places: `package.json:83`; `docs/architecture/development-environment.md:24`.
+- Proof: No reference in scripts, tools or workflows; it remains only as an optional peer of `wxt` and for editors. Against removal: the document names `typescript` as the authority when the two disagree. Recommendation: keep it until the owner drops that fallback.
+- Needs a step first: decide whether the documented way back to `oxlint-tsgolint` is still wanted
+
+<!-- nearest known entries: T08-1, T07-2, T08-1 -->
+### Q6-17 How to restore a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: The guide names the image `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41` as the last one that restores such a zip, and explains the way through it.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change" to "deploy the new release to the same Worker." The sentence before it (same database on both sides) describes today's check and stays.
+- Proof: Today's Restore refuses each zip whose migration differs (`src/features/backup/core/restore-check.ts:50-55`). The passage works only through the conversion in migration 0002.
+- Needs a step first: yes. Make a fresh Export of each library and restore it once, then delete the older zips. Do it together with the single baseline, after which that way no longer works at all.
+
+<!-- nearest known entries: T08-10, T05-4, T05-6 -->
+### Q8-15 Rollback of a schema
+- Kind: removal, my choice
+- What / which older thing it serves: guides for running an older build on a newer database, and the "rollback floor" in release notes.
+- Places: `docs/architecture/ci-releases-and-rollback.md:190-192` and "the rollback floor" in Releases step 1; `docs/architecture/database-and-search.md:44-46` "Deploying beside the previous release".
+- Proof: these lines describe only an older build beside a newer schema. The second section itself says that a migration need not care before v1.0.0. He loses the written steps for undoing a migration; restoring the database copy from before the update remains, so keep that sentence and "Copying a container's database file".
+- Needs a step first: none.
+
+<!-- nearest known entries: T08-1, T05-5, T07-2 -->
+### Q9-18 Self-hosting steps for a zip of an older build
+- Kind: removal
+- What / which older thing it serves: How to restore a zip from before the single Digest form through the image `sha-0bc2eac0...` and convert it.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip" to "deploy the new release to the same Worker"; `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library"); `CHANGELOG.md` Unreleased ("An older zip still comes back")
+- Proof: It works only through the conversion in 0002, which goes with Q9-1. The rule "same database as the one that made the copy" stays true.
+- Needs a step first: restore and convert any old zip he still wants, then export again
+
+<!-- nearest known entries: T08-7, T19-8, T05-11 -->
+### Q9-19 Update notes for earlier builds in Unreleased
+- Kind: removal, my choice
+- What / which older thing it serves: `### Before you update` tells what changes against builds that nobody but the owner ran.
+- Places: `CHANGELOG.md`, `## Unreleased`, `### Before you update`
+- Proof: No stable release exists, so a reader of v1.0.0 updates from nothing. He loses the record of breaking changes outside `git log`. Points that hold for a new install (WAL files, `OWNER_RESET_CODE`, `THREADSIFT_PUBLIC_ORIGIN`) must be in the guides first.
+- Needs a step first: update his own Instances, Extension and bot
+

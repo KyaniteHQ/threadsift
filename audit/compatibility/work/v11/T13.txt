@@ -1,0 +1,53 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# Theme 13, hunt round 11
+
+Checked at d87f10a4. The new removal was applied in a throwaway copy: the typecheck of the main `tsconfig.json`, the lint of the changed file, all 42 `test/x-*.test.ts` files (212 tests), `test/supplied-thread-race.test.ts` and `test/bot-skills.test.ts` passed. The Extension's own typecheck was not run; the change touches no file of the Extension.
+
+## Covered
+- H12-10 -> T13-2 (stored Digests), T13-3 (sent Digests, stays), T13-4 (not strict, stays); `test/library.test.ts:134` -> T15-3; `test/related-picks.test.ts:19` -> R1-T13-1
+- Q12-12 -> T13-2, T13-3, T15-3 (the `summary` in the test)
+- Q4-5 -> T13-2, T13-3; the conversion and the new Export it asks for are the step of T13-2
+- U5-13 -> T15-3 (newest text of T13-1: title, address and `summary` of the test, and `bot/skills/threadsift/SKILL.md:121`), T13-4
+- Y18-1 -> T13-2, R1-T13-1; the same warning about code points and UTF-16 units is in T13-2
+- Y18-2 -> T13-3, T13-4, T15-3
+- Y24-1 -> T13-2, T13-3, R1-T13-1
+
+H12-10, Q12-12 and Y24-1 want to refuse a longer list from a caller. None brings a new fact against T13-3 ("stays"). Y18-2 itself names the case that T13-3 protects: a bot of today that sends 6 points would lose its whole save.
+
+The script calls `test/related-picks.test.ts:12` (Y18-1) a place in no known entry. That is a misreading of "12 points". Line 12 is the import of `paste`, `pasteInOrder`, `saveProvider` and `until`, and it stays. With lines 18-19 and 169-189 deleted as R1-T13-1 says, no import or constant of the file is left unused (typecheck passes).
+The script calls `test/library.test.ts:134-157` (Y18-2) new as well. T15-3 changes lines 134, 136 and 138; the rest checks the cut and the Tags and stays.
+
+## Changes to known entries
+None.
+
+## New entries
+### R10-T13-1 The length check of the ids of X replies
+- Class: B
+- Verdict: delete now
+- Merged from: Y03-7
+- What it is, and which older thing it serves: When an X thread is read, `checkedReplies` refuses a reply whose `id` or `parentId` is longer than 4,096 bytes. Every such id has already passed a schema that allows at most 29 digits, so these two checks can never refuse anything. No older version is behind them: the check and the schema came in the same commit.
+- Places:
+  - `src/features/x/core/x-thread.ts:35` (`checkedReplies`, entry "the id of reply"): delete
+  - `src/features/x/core/x-thread.ts:37` (`checkedReplies`, entry "the parentId of reply"): delete
+  - `src/features/x/core/x-thread.ts:28` (the loop): drop `parentId`, which is then unused; `id` stays
+  - No change: `src/features/x/core/x-thread.ts:36` (the author of a reply), `:58` (the author of a quoted post), `:136` (the author of the post), `checkedText`, and the helper `checkedMetadata` with `METADATA_BYTES` in `src/core/contract/thread-refusal.ts:4,22-28`
+- Proof: `StatusIdSchema` (`src/core/contract/x-wire.ts:11-14`) takes digits only and at most `COMMENT_ID_MAX` = 29 (`src/core/contract/comment-id.ts:3`). `StoredReply` uses it for `id` and `parentId` (`src/core/contract/x-wire.ts:74-75`), and `XBotThreadSchema` and `XThreadSchema` extend that form without changing the two fields. `checkedReplies` is called only by `parseThread` (`src/features/x/core/x-thread.ts:138`), and every way into it starts with a schema:
+  - a thread sent with a Paste: `XThreadSchema` in `parseXThread` (`src/features/x/core/x-thread.ts:222-237`)
+  - an answer of the Grok Bot: `XBotThreadSchema` in `readXBotThreadValue` (`src/features/x/core/x-thread.ts:218-220`)
+  - the X API: `StatusIdSchema` for the id of a post and of the post it answers (`src/features/x/core/x-api-posts.ts:31,35`), from which `src/features/x/core/x-api-map.ts:158-176` builds the replies
+  - a waiting X check: `StoredXThreadSchema` in `src/core/x-verifications/x-verification-read.ts:36`
+
+  37c1f6b0 (#303, 12 November 2026) brought in the two checks together with a schema that already had a maximum length for both ids. The quoted posts, added in 80193886 (#422), have only their author checked, not their id. A search for the two texts finds only lines 35 and 37; no test, doc or file of the bot names them.
+- What you tried to save it: (1) A hostile or corrupt id: the schema refuses it first, with its own message, and still does after the removal. (2) A path that joins posts after the schema has run: `rankedThread` picks replies that were read, and `joinedPost` may give a reply another `parentId`, but always one that was read (`survivingParent` in `src/features/x/core/x-author-thread.ts:21-44`). Neither makes a new id. (3) An altered row of `x_verifications`: it is read through `StoredXThreadSchema`, and a Restore does not bring that table. (4) The whole check: it has to stay for authors, because `XHandle` (`src/core/contract/x-wire.ts:16-18`) has no maximum length. (5) "Tidying only", like R7-T13-1: here two checks go away and nothing is written in their place, so it is B. R5-T13-14 (a size rule for numbers that an earlier check refuses) was judged the same way.
+- Must keep working, and how to check it: The refusal of an id over 29 digits (by the schema), of an author over 4,096 bytes, of a text that is too long and of a repeated reply id. Run `pnpm run typecheck`, `test/x-thread-refusals.test.ts`, `test/x-thread-storage.test.ts` and the other `test/x-*.test.ts` files.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2
+
+### R10-T13-2 `opened` in the result of `digestAfterFetch`
+- Class: none, it is in use
+- Verdict: stays
+- Merged from: Y47-4
+- The find is wrong: there is a third caller. `redigested` reads it (`src/features/x/core/x-redigest.ts:15,19`, `read: digest.opened`). `partWithdrawn` (`src/features/x/core/x-part-withdraw.ts:76-78`) then hands the opened Digest job to the queue. Concrete case: X no longer shows a reply, or leaves out a passage, that the Digest used (`src/features/x/core/x-reply-drop.ts:52-54`, `src/features/x/core/x-passage-withdraw.ts:55-61`). Without `opened` the new Digest job would be stored but not queued at once. `src/core/digest-state/digest-opening.ts:7,89` stay; the callers `src/features/item/core/publish-sequence.ts:53` and `src/features/item/core/item-publish.ts:77` simply do not need the value.
+

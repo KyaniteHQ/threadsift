@@ -1,0 +1,47 @@
+309e637b 2026-11-28 fix(extension): say the relay script runs on every port of the Threadsift host in the store texts (#880)
+2dd35abc 2026-11-28 feat(design): build the Reader in the Library Style (#824)
+5fcc6701 2026-11-28 fix(web): grow the card into the Reader and run it back on every open and close (#848)
+e7414f3f 2026-11-28 fix(reader): keep the earlier copy through a failed Try again, show it busy, and leave a gone Item (#861)
+5e3e2f53 2026-11-28 feat(design): build the library pages in the Library Style (#839)
+b87c1ff3 2026-11-28 fix(web): say why a press did nothing while a restore holds the library, and when pressing again works (#871)
+5de583c0 2026-11-28 fix(restore): keep holding the library after a failure that wrote records (#844)
+861bee23 2026-11-28 fix(restore): stop saying nothing was restored after records were written (#865)
+27d67e5e 2026-11-28 fix(export): refuse an Export start while a Restore holds the library (#870)
+8fb179c4 2026-11-28 fix(extension): state in the store texts what the webRequest listener reports and when (#881)
+e6f10e3a 2026-11-28 feat(x): read X links through the X API (#845)
+60599b73 2026-11-28 fix(wiki): name the Topic of an overview job on the job (#855)
+5165a806 2026-11-28 fix(web): keep Note drafts and Restore fingerprints per database (#857)
+00cd0c87 2026-11-28 docs(readme): show the library with framed screenshots of made-up Items (#882)
+e99f584b 2026-11-28 docs(guides): correct when a Reddit account expires and reword the guide
+4f42c75f 2026-11-28 docs(roadmap): record the state of 2.6, 6.5 and 4.11 after the Reader, the pages, the X API reader and the README pictures landed
+7a017c8e 2026-11-28 fix(github,extension): prefill a 365-day token expiry and require Firefox 140 (#886)
+805aaba3 2026-11-28 docs: correct facts in the GitHub token, Provider and self-hosting guides
+eb28253e 2026-11-29 fix(bot): let a resend take over an open task and run the task commands of one task one at a time (#885)
+d3fa396d 2026-11-29 fix(extension): say that Fill also runs in background Reddit tabs (#889)
+cdc7d942 2026-11-29 feat(web): add a masthead with page navigation, the Instance menu, the Look button and one shared page width (#887)
+a2cc8b59 2026-11-29 feat(web): list the Settings sections in a rail and move the Obsidian settings into Settings (#888)
+8a52797d 2026-11-29 feat(web): Log table, shared empty states, two-part Import and Highlights counts (#891)
+800aa3fa 2026-11-29 feat(web): resize the List panes and size the rail from the Read state control (#892)
+d2419184 2026-11-29 feat(ai): choose Model and Effort from the Provider's own list, and send a typed key only to its Base URL (#890)
+a94611d2 2026-11-29 feat(ai): choose an Effort for Anthropic, xAI and OpenRouter from the levels their model lists report (#893)
+d64a5542 2026-11-29 feat(bot): follow the bot release the Instance expects (#847)
+10e9fd37 2026-11-30 perf(image): rebuild fewer layers after a source edit (#898)
+72853412 2026-12-01 fix: close 32 defects in access, fetching, Restore, search, Providers, the Vault mirror and tooling (#899)
+487142c5 2026-12-01 docs: drop the open item about the unpushed bot-v15 tag (#902)
+8cebf4b1 2026-12-01 fix(deps): update npm dependencies, oxlint, the Node image and the lockfile (#903)
+952498c5 2026-12-01 docs(roadmap): reconcile the list with the repository on 2026-12-01
+f222f125 2026-12-01 docs(roadmap): put item 4.15 back on its own line
+0bb96dd8 2026-12-01 feat(web): put Contents, the Highlights list and the Note box in a side column beside a wide Reader (#874)
+64464a25 2026-12-03 fix(web): stop content from moving on load and after a press (#906)
+6fd8eb51 2026-12-03 test(smoke): fail on a layout shift on five phone screens (#907)
+f50fe966 2026-12-03 feat(tools): add the seeded Instance and the screen list of the layout shift sweep (#908)
+21c7a34c 2026-12-03 perf(web): load the Reader, Highlights, the Index and the Topic page as their own chunks (#904)
+6797523b 2026-12-03 docs(readme): regenerate the screenshots (#909)
+2841605c 2026-12-03 docs(roadmap): compare the list with main and name the Codex implementer
+d0c7b339 2026-12-03 docs(roadmap): give every open issue an item and record the run decisions
+cd856af0 2026-12-03 docs(roadmap): tick 7.26 and add 7.27 for the Topic cleanup #830 still needs
+407b7d58 2026-12-03 docs(self-hosting): document how to let another email address through Cloudflare Access
+3a940906 2026-12-03 docs(agents): say where the private docs folder lives and how to reach it
+9ec96c18 2026-12-03 docs(roadmap): record what 2.6, 2.7 and 5.8 wait for
+b95917a7 2026-12-03 fix(wiki): clean up the overview when an Item leaves its Topic (#913)
+fc169e62 2026-12-03 docs(roadmap): tick 7.27, the Topic cleanup of #830

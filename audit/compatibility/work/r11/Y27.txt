@@ -1,0 +1,111 @@
+# Y27
+
+### Y27-1 Placeholder text of the removed Grok CLI reader
+- Kind: removal
+- What / which older thing it serves: `NO_TEXT = "(No text content)"` and `withoutPlaceholder` undo the placeholder that the tools of the Grok CLI X reader printed for a post without text. That reader was removed in c8dedb30 (#1002); these two stayed.
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `:59-63` (`withoutPlaceholder`); `src/features/x/core/x-replies-ranked.ts:6`, `:25` (`trimmed !== NO_TEXT` in `hasText`), `:171`, `:175`, `:179`. The constant `NO_TEXT` in `src/features/item/core/settle.ts:27` is another thing and stays.
+- Proof: added in 8fbc3197 (#435) and cc91bdfd (#447), whose docs call it "the CLI placeholder" and "the tool's `(No text content)` placeholder" (deleted docs, last text visible in 4f97f244). `rankedThread` now has two callers: the X API reader (`x-api-stored.ts:35`) and the Grok Bot's answer (`x-intake-answer.ts:24`). The API reader copies the text of X API v2 JSON. The bot is told to copy text from "the X API v2 answers" and to send `""` when nothing is left (`bot/skills/threadsift/SKILL.md:68`, `:74`). Nothing in the repository writes the phrase and no test names it. What today's build would lose: a real post whose whole text is that phrase is now emptied or not ranked, which is itself wrong. The check `trimmed !== ""` in `hasText` stays. Limit of the proof: what Grok's built-in X tools print for a post without text cannot be seen from the repository.
+- Needs a step first: none
+
+### Y27-2 Task kinds in the skill that no Instance sends
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `topic_proposals` and `disagreement_proposals` are kinds of features removed in ccddf067 (#1436) and f83b25e0 (#1435). `proposals` is only the disguise of a Tidying for an installed skill that does not know `tidy`.
+- Places: `bot/skills/threadsift/SKILL.md:61`; with it `kindForBot` at `src/features/ai/core/bot-task-kinds.ts:25-27` (used in `ai-task-read.ts:38`, `bot-task-send.ts:62`), `docs/architecture/ai-tasks-and-providers.md:36`, `test/bot-kinds-apply.test.ts:38`.
+- Proof: `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts:9-18`) holds only `digest`, `related_pick`, `tidy`, the X intake and the sample Digest. The docs line gives the only reason for `proposals`: "because its installed skill refuses a kind it does not know". The skill must name `tidy` instead, or a Tidying ends as an unknown kind. Also planned in roadmap item 3 (`roadmap.md:27`).
+- Needs a step first: release the skill with `tidy`, and let the Grok Bot install it and save the skill, before `kindForBot` goes
+
+### Y27-3 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the Summary of a Digest, removed in 71e9f1fc (#1441). The bot still writes it into each X answer.
+- Places: `bot/skills/threadsift/SKILL.md:121`. Same chain, outside this share: `test/library.test.ts:132-138` ("a Digest that a caller wrote by the old rules without its Summary").
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:28-32`) has `title`, `topic`, `tags`, `keyPoints` and `keptComments`. It is not strict, so `summary` is dropped unread. The commit says a caller that still sends `summary` or longer lists "is not refused", which is support for older callers. The same sentence covers the wider limits `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` (`digest-schema.ts:9-11`) against the 5 points of 200 characters that are shown; the finder of that file should judge them, because the skill states no limits to the bot today.
+- Needs a step first: none for the line in the skill; if the schema later refuses `summary`, the Bot must have the new skill first
+
+### Y27-4 Answer for a task kind the bot does not know
+- Kind: removal, my choice
+- What / which older thing it serves: a bot older than its Instance, which gets a kind that its skill does not name.
+- Places: `bot/skills/threadsift/SKILL.md:62` (first sentence, "Any other kind: `task-error <taskId> unsupported-kind`"), `bot/scripts/threadsift.sh:72` (`unsupported-kind` in `reason_of`). `unreadable-input` and `no-answer` stay.
+- Proof: today's Instance sends only the kinds of `BOT_TASK_KINDS`, and all of them are named in the skill once Y27-2 is done (`proposals` stands for `tidy` until then). `ping` is answered by the script before the skill acts. So no task of the same build reaches the sentence. What he loses: when a later Instance adds a kind before the bot is updated, the task runs to its deadline instead of failing at once with a clear sentence.
+- Needs a step first: Y27-2, otherwise `tidy` is such an unknown kind
+
+### Y27-5 Alert that the Instance expects an older bot release
+- Kind: removal, my choice
+- What / which older thing it serves: an Instance of an older build beside a newer bot, for example after the Instance was rolled back.
+- Places: `bot/skills/threadsift/SKILL.md:43` (`older <tag>` of `update` and of `notice`) and `:181` ("On `older <tag>`, wake the owner once ..."); `bot/scripts/threadsift.sh` (`notice-older`, `told-older-*` in `noticed`, `released`, `stale_notices_dropped`, and case 7 of `followed`); `bot/update.md:6`, `bot/skills/threadsift-setup/SKILL.md:23`, `test/bot-script-events.test.ts:156`.
+- Proof: the Instance names one release, the constant in `src/features/ai/core/expected-bot-release.ts:2`, and the bot installs only what an Instance names. The bot can be newer only if an Instance of a newer build named that release before. The comparison in `settled` (`threadsift.sh`, return 7) is a refusal and stays, so the bot still never moves back; only the word, the stored notice and the alert go, and `update` can end with a general word. What he loses: the bot no longer says why it ignores the release after a rollback.
+- Needs a step first: none
+
+### Y27-6 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: a Worker whose D1 database or R2 bucket got another name from the earlier deploy (`cloudflare.names.json`, Wrangler). Since b51bfc0e (#1221) each resource is named after the Worker.
+- Places: `test/cloudflare-config.test.ts:64-69` (whole test) and `:73-74` (the two stubs in the live demo test); `cloudflare.config.ts:20-21`; `docs/guides/self-hosting.md:234` (the paragraph about other names).
+- Proof: an install by today's build, by checkout or by button, always creates `<worker>` and `<worker>-files`. b51bfc0e added the two variables together with the new naming, and the test was called "keeps the database and bucket that an older Instance names"; d912940c only changed that title to "that the environment names" and removed the guide for moving an older copy. The values in the test are still `old-library` and `old-files`. One case to weigh: if he renames a Worker in the Cloudflare dashboard, its database keeps the old name, and these variables are the only way to point a deploy at it; no guide describes such a rename.
+- Needs a step first: in Cloudflare, compare the names of the bindings `DB` and `FILES` of his Worker with `<worker>` and `<worker>-files`. If they differ, make an Export, deploy to resources with the new names and restore it. Without that the next deploy starts with an empty library.
+
+### Y27-7 Service account key as second Chrome sign-in
+- Kind: unsure
+- What / which older thing it serves: a second way to sign in to the Chrome Web Store with a stored private key. It serves no older version; it is a fallback for a repository without Google workload identity.
+- Places: `tools/extension-store-access.ts:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24`, `:30-32` (`ChromeSignIn`), `:52`, `:64-77`, `:177-201`; `tools/extension-stores.ts:98-102` (`unusedChrome`); `.github/workflows/release.yml:357-358`, `.github/workflows/extension-stores.yml:69-70`; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: the docs say "The key secrets are only a fallback. The submission of 0.9.1 on 2026-12-27 used the token." While the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, the step `google` runs; if it fails, the job stops, because it has no `continue-on-error`, and if it succeeds, the union takes the token first. So the key path runs only after that variable is emptied. Unsure because the repository cannot show its settings, and because a local run of the tool with the key is possible. The `scope` argument of `chromeAuthorization` serves the key path only.
+- Needs a step first: check that the variable is set in the repository; then delete the two key secrets and the key in Google Cloud
+
+### Y27-8 Optional `authors` of a stored thread
+- Kind: removal
+- What / which older thing it serves: threads from a source without author rows. No such source exists now.
+- Places: `src/features/item/core/x-author-rows.ts:13` (`authors = []`), `src/features/source/core/stored-thread.ts:20` (`authors?`).
+- Proof: `StoredThread` is built at one place only, `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`), which always sets `authors`. The one full literal in a test (`test/write-order.test.ts:50-62`) sets it too, and `test/x-stored-replies.test.ts:35` passes only `nodes` and `posts` to a narrower type. So the default never applies. An empty list stays valid. The optional field came with 7112e979 (#930).
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/skills/threadsift/SKILL.md:188` guard "this install is newer than $TAG": a check that refuses to overwrite a newer script when the live skill is not the newest one; it is a refusal, and a staged skill that is not saved yet makes that state normal.
+- `bot/skills/threadsift/SKILL.md:43` `waits <tag>`: an Instance from `main` can name a bot release before its tag is pushed, and automatic install can be off.
+- `bot/skills/threadsift/SKILL.md:181` `routines <tag>` and the staged skill: the normal update, because a routine run may change neither.
+- `bot/skills/threadsift/SKILL.md:19`, `:140`, `:156`, `:177` token without Read: Bot setup offers that choice today ("Let the bot read the library").
+- `bot/skills/threadsift/SKILL.md:182` "isn't the newest one Bot setup made": the owner can create a second token today.
+- `src/core/compose/owed-reads.ts:43` `isNotNull(digests.commentsRead)`: tells a Digest of the Provider from one an agent supplied (`digest-publish.ts:82`, `:112`), not an old row from a new one.
+- `src/core/compose/owed-reads.ts:54-83` the two runs of a task: one try a day while a service fails, then the rest; current behaviour since fdecfec6.
+- `src/features/fetch/core/page-source-reader.ts:27` no fetch for Reddit or X: still reached by X links that are no post, which `xReader.takes` does not claim.
+- `src/targets/worker/handlers.ts:58` a Queue message without a `jobId` is dropped: a check of input, with no special form.
+- `src/core/contract/share-address.ts` `saved`, `refreshed` and every notice: each is written by `share-routes.ts` today.
+- `src/features/backup/http/export-routes.ts:82` all named fields and the four failure words: written by today's Export and read by `ExportForm.tsx` and `export-text.ts`.
+- `src/core/contract/x-images.ts:3` `PHOTO_NOT_SAVED` read back from stored text (`x-passage-writes.ts:39`): today's build writes that line.
+- `test/cloudflare-config.test.ts:24-31` `keep_bindings`: keeps the secrets and `THREADSIFT_PUBLIC_ORIGIN` that the owner sets outside the configuration.
+- `test/digest-key-retry.test.ts:28` "still shows an older one": an Item keeps its Digest while a new one fails.
+- `web/src/reader/note-state.ts:5` `replaced`, `gone`, `newer`: a Restore, a deletion and a second tab cause them today.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/store/use-attention.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/revision-raised.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-change-run.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-hidden.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed-cut.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-access.ts`: read
+- `~/.cache/threadsift-compat/src/test/digest-key-retry.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/owed-reads.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-short.json`: read
+- `~/.cache/threadsift-compat/src/test/library-change-triggers.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/handlers.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTask.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/service-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/cloudflare-config.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/guarded-delete-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/note-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/share-address.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/CodeStep.tsx`: read
+- `~/.cache/threadsift-compat/src/bot/skills/threadsift/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/extension/tsconfig.json`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/export-routes.ts`: read
+- `~/.cache/threadsift-compat/src/test/failure-log.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/http/topic-list-route.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/quote-text.css`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/page-source-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetcher-private-host.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/FileButton.tsx`: read
+- `~/.cache/threadsift-compat/src/extension/lib/config.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/x-author-rows.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/remove-and-refocus.ts`: read
+- `~/.cache/threadsift-compat/src/test/exported-rows.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/use-search-key.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/KeptComment.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-images.ts`: read

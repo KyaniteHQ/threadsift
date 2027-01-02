@@ -1,0 +1,20 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H06-23 -> T05-2 (the two tool files and "Dry run of a migration") and T06-3 ("A migration that copies a table", `docs/architecture/database-and-search.md:34`, `docs/architecture/export-backup-and-restore.md:38`)
+- H11-2 -> T10-4 (which also has the place the find lacks: `tools/checks/writes/derived-rows.ts:177-185`)
+- Q14-15 -> R2-T27-3 (`src/features/x/core/x-passage-writes.ts:46`), R3-T31-5 (`src/http/served-document.ts:108`), R6-T10-2 (`tools/checks/lint/listed-file-deletes.ts:43`, `:74`), and R5-T08-1 with R5-T04-122 (`web/src/reader/highlight-marks.ts:104`: judged "stays", no new fact: only a `?.` on a node that line 103 has already checked, tidying only)
+- Q2-4 -> T10-6 (the place the script marks as outside, `src/core/contract/restore-contract.ts:170-181`, is the block around its lines 175 and 181)
+- Y05-4 -> T10-8 (the one place it adds, `web/src/settings/restore-api.ts:32-44`, needs no edit: the function takes its type from `StartedRestoreSchema` and passes the parsed answer on)
+- Y18-6 -> R2-T05-2 (its extra claim about `web/src/kit/FieldAnnouncer.tsx:12,15,21-22,40` is wrong: `web/src/base/use-form.ts:34` and `web/src/settings/ChoiceList.tsx:55` call the same `announce` with `true` through `FieldVoiceContext`, so a refused field is spoken at once. `failed` stays there, as the entry already says)
+- Y18-11 -> T10-8 (its reason for "unsure", a script of the owner that reads the size from the answer, is the "You lose" of the entry, so "my choice" stands)
+- Y34-2 -> T01-1 (deletes `test/tidy-migration.test.ts` and the whole of `test/migration-fixtures.ts:1-85`, whose only users are the four migration tests)
+- Y35-5 -> T10-1 and R8-T10-1, with CHANGE T10-1 in k9 (limit for the digits in `POST_TEXT` and `IMAGE`, the filter in `restore-files.ts:90`, the check in `restore-file-window.ts:44`, `unstorable`, `export-items.ts:199`, both test files, and the word `export` at `src/core/contract/file-references.ts:23`. `restorableFileOf` at `:19-21` stays, `restore-file-window.ts:40` uses it. The query of R8-T10-1 replaces the limit of 225 characters in the find, which would miss names with 17 or more digits)
+- Y36-3 -> T10-8 (this is the find about `partBytes`; the Y36-3 named in k9 is another find with the same id)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

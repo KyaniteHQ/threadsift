@@ -1,0 +1,104 @@
+<!-- nearest known entries: T19-10, R5-T29-104, R6-T29-103, R3-T19-3; places not in those: none; places in no known entry at all: none -->
+### H01-2 Frozen 403 wording
+- Kind: removal
+- The script identifies two scope refusals and a wrong installation token by exact sentences. Retire the wording guarantee in docs/architecture/extension-and-threadsift-bot.md:3.
+- Places: bot/scripts/threadsift.sh:47,57–60 refused_with, src/http/token-scopes.ts:36–40, src/core/contract/error-wire.ts:33–34, src/features/ai/http/bot-install-routes.ts:32,99.
+- Proof: Scope errors already identify the missing scope structurally (test/token-scopes.test.ts:210). Installation still relies on prose. Keep refusal, check without Read and the outcome that confirms the saved copy was kept.
+- Needs a step first: Give the installation refusal a machine-readable discriminator, switch the script to structured checks and replace installed scripts before changing messages.
+
+<!-- nearest known entries: T19-3, R1-T19-2, R3-T19-2, R1-T19-1; places not in those: none; places in no known entry at all: none -->
+### H04-8 Update-time address recovery
+- Kind: unsure
+- The update guide separately prompts for an Instance address missing from memory.
+- Places: `bot/update.md:3`, `bot/setup.md:12,20`, `bot/skills/threadsift/SKILL.md:128-134`.
+- Proof: 4cd508a7 connects the prompt to bot-v5 installations with only a secret address. Setup now verifies and remembers it, and save independently recovers it before linking. Lost memory or interrupted setup could still make proactive recovery useful. Keep save-time recovery and same-address verification.
+- Needs a step first: Verify remembered addresses on the owner's bots and decide whether recovery can wait until save.
+
+<!-- nearest known entries: T19-13, T10-6, T25-13, R5-T01-2; places not in those: src/core/contract/fetch-results.ts:1-18; places in no known entry at all: src/core/contract/fetch-results.ts:1 -->
+### H06-1 Frozen fetch-result ordering
+- Kind: removal
+- The leading and trailing guard lists place redirect-stopped inside the old enumeration.
+- Places: `src/core/contract/fetch-results.ts:1-18` LEADING_GUARD_FAILURES, TRAILING_GUARD_FAILURES.
+- Proof: a399794a records the OpenAPI order constraint. The wire enum (`src/core/contract/item-wire.ts:55`) and storage (`src/core/schema/item-tables.ts:57`) use the words, with no ordinal reader. Keep the results and guard membership.
+- Needs a step first: none
+
+<!-- nearest known entries: T19-10, R5-T29-104, R5-T14-3, R5-T29-207; places not in those: test/token-scopes.test.ts:210; places in no known entry at all: test/token-scopes.test.ts:210 -->
+### H06-18 Exact English 403 matching
+- Kind: unsure
+- The script couples three refusal distinctions to old literal messages, including punctuation.
+- Places: `bot/scripts/threadsift.sh:47,57-60` refused_with, `src/core/contract/agent-token-contract.ts:67`, `src/http/token-scopes.ts:40`, `src/features/ai/http/bot-install-routes.ts:33,104`, `test/token-scopes.test.ts:210`.
+- Proof: Current check, read diagnostics, save-with-copy and install refusal actually depend on the distinction. Only a freeze for the previous script can go. The install-specific case needs an unambiguous alternative before removing the match.
+- Needs a step first: Verify machine-readable reasons cover all three, supply missing ones and switch installed scripts first. Keep 403 behavior.
+
+<!-- nearest known entries: R1-T19-1, T19-5, T17-2, T19-2; places not in those: none; places in no known entry at all: none -->
+### Q11-7 Different-release setup recovery
+- Kind: removal, my choice
+- The template can hand setup to a different installed release’s guides and script, including a separate update and retry conversation.
+- Places: `bot/skills/threadsift-setup/SKILL.md:14,17,19-26`, `bot/CHANGELOG.md:33` (history only).
+- Proof: The special continuation requires VERSION different from the pinned tag. A fresh install or re-fetch of the same skill follows lines 17 and 27-30. Dropping the continuation loses automatic setup across mismatched shared homes and templates. Keep the lock, refusal to overwrite another release, staged-save retry and saved/enabled checks.
+- Needs a step first: align the template, each shared installation and the saved skill. A mismatch would require updating separately before setup.
+
+<!-- nearest known entries: T19-9, R1-T14-1, T14-4, T15-1; places not in those: bot/scripts/threadsift.sh:500-509, test/bot-script-events.test.ts:26-37; places in no known entry at all: test/bot-script-events.test.ts:26 -->
+### Q11-9 String task id at webhook intake
+- Kind: unsure
+- The event parser accepts decimal strings as well as numbers.
+- Places: `bot/scripts/threadsift.sh:500-509`, `test/bot-script-events.test.ts:26-37`.
+- Proof: `src/features/ai/core/bot-task-send.ts:60-66` serializes a numeric id. The skill asks for unchanged JSON at `bot/skills/threadsift/SKILL.md:52-54`. Grok delivery or model transcription might stringify it. The hostile examples prove refusal only.
+- Needs a step first: verify the delivered and transcribed type on the current Bot before requiring numbers. Preserve the integer, boolean exclusion, bounds and path safety checks.
+
+<!-- nearest known entries: T19-9, R3-T29-6, R4-T23-2, R5-T07-5; places not in those: test/token-budget-fixtures.ts:26; places in no known entry at all: test/token-budget-fixtures.ts:26 -->
+### U5-29 Unused token-budget request additions
+- Kind: removal
+- Remove `extra` and the spread from `addLink`.
+- Places: test/token-budget-fixtures.ts:26–31
+- Proof: All 13 resolved calls pass only Instance, token and number. The sent body is always just the constructed URL.
+- Needs a step first: none
+
+<!-- nearest known entries: T19-7, R5-T10-120, R5-T31-1, R5-T02-118; places not in those: tools/bot-release.sh:252; places in no known entry at all: tools/bot-release.sh:252 -->
+### Y02-20 Missing release manifest sentinel
+- Kind: unsure
+- The special none result might be left from bot tags before bot-v14.
+- Places: tools/bot-release.sh:55–58 manifest_hash_at, comparisons at 202,242,252
+- Proof: d64a5542 introduced the sentinel with the manifest (bot/CHANGELOG.md:54–56). Today's generated tags have the file and none never matches its digest. A malformed tag or missing Git object can still hit this path. Remove the sentinel only if a failed read still fails all three callers, including shell conditionals. Preserve the refusal and diagnostics.
+- Needs a step first: Check missing-file and failed-read cases in refresh, check and published before substituting direct failure.
+
+<!-- nearest known entries: R6-T19-2, T14-1, T19-10, R6-T08-7; places not in those: test/bot-script-links.test.ts:90-99, test/bot-script-links.test.ts:121-131, test/bot-script-links.test.ts:191; places in no known entry at all: test/bot-script-links.test.ts:90, test/bot-script-links.test.ts:121, test/bot-script-links.test.ts:191 -->
+### Y03-8 Bot test's old Item address
+- Kind: removal
+- Switch the test's independent ID lookup to /api/v1/items. The check, save, topics and bookmarks tests also exercise the script's old paths.
+- Places: `test/bot-script-links.test.ts:48-50,90-99,121-131,142-154,191`.
+- Proof: Commit fc8e5564 retained precisely these aliases for the installed script. The helper is an ordinary API caller. Keep the assertions on command results and permissions.
+- Needs a step first: The helper can switch now. Update and verify the installed Bot before dropping aliases, or those commands will miss their routes (`roadmap.md:27`).
+
+<!-- nearest known entries: R1-T19-3, T28-2, T29-11, T17-2; places not in those: test/agent-token.ts:12; places in no known entry at all: test/agent-token.ts:12 -->
+### Y09-7 Omitted budget in token creation requests
+- Kind: removal
+- Stop using the HTTP default in the agent token fixture. Keep the default amount and the distinct unlimited value.
+- Places: test/agent-token.ts:12–18 (`createAgentToken`).
+- Proof: The Settings client sends a number or null every time (web/src/settings/use-token-create.ts:62–68, web/src/data/access-api.ts:146), as does tools/extension-save-target.ts:142 with a number. This owner route is outside the agent API. Supply the default explicitly in fixtures and require the field at src/core/contract/access-wire.ts:86, updating src/features/access/http/access-contract.ts:191. The internal default at src/features/access/core/tokens.ts:75 still serves bot creation at src/features/ai/core/bot-install.ts:83.
+- Needs a step first: Reload Settings tabs and update any private token creation scripts. Preserve invalid-scope tests by supplying a valid budget (test/token-scopes.test.ts:217).
+
+<!-- nearest known entries: T19-9, R1-T14-1, T14-4, T15-1; places not in those: none; places in no known entry at all: none -->
+### Y13-3 Discarded event kind in the parser output
+- Kind: removal
+- Drop the third printed field and its throwaway shell destination.
+- Places: bot/scripts/threadsift.sh:509,515.
+- Proof: The shell discards the validated kind into `_`. It reads the actual kind again from the authenticated task response at lines 932–939 and from task.json at 552. Keep ping and the input check at 496–508.
+- Needs a step first: none.
+
+<!-- nearest known entries: R6-T19-7, R5-T30-202, T19-2, T19-9; places not in those: test/bot-script-events.test.ts:192; places in no known entry at all: test/bot-script-events.test.ts:192 -->
+### Y26-4 Former task answer directory
+- Kind: removal
+- Drop “the task folder and” from the outside-file test description.
+- Places: test/bot-script-events.test.ts:192
+- Proof: 8994525d replaced the two allowed roots for task answers with take. Today save, search and task-answer all use only tmp (bot/scripts/threadsift.sh:129,469–472). Keep the outside-file rejection cases.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T19-3, R5-T22-6, R5-T29-121, R5-T30-110; places not in those: src/core/contract/gfm-markdown.ts:14; places in no known entry at all: src/core/contract/gfm-markdown.ts:14 -->
+### Y45-18 Single micromark construct
+- Kind: removal
+- Drop the single-object wrapping branch in startsConstruct. Keep the missing-code check.
+- Places: src/core/contract/gfm-markdown.ts:14–19
+- Proof: micromark 4.0.3 lib/parse.js:27–28 builds the table via micromark-util-combine-extensions 2.0.1 index.js:58–65,82–92. Every present entry is an array even for a single extension. The pins are at pnpm-lock.yaml:3416,3452.
+- Needs a step first: none
+

@@ -1,0 +1,76 @@
+# U1 Unread members
+
+### U1-1 The named import cursor: `import` of a batch, `GET /api/imports/{name}` and the table `imports`
+- Kind: removal
+- What / which older thing it serves: a batch of links can store a text of the caller under a name and read it back later. Only older releases of the Grok Bot script used it, for the names `x-bookmarks` and `x-bookmarks-all`; the Bookmark window replaced it.
+- Places:
+  - Contract: `src/core/contract/import-contract.ts:5` `IMPORT_NAME_MAX`, `:7` `IMPORT_CURSOR_MAX`, `:11-38` `ImportNameSchema` (with the refusal of the reserved name), `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `:64` `ImportStateSchema`, `:68-72` `ImportWrite`, `StoredCursor`, `ImportState`; `src/core/contract/batch-wire.ts:17` request field `import`, `:21` the value `"import"` of `field`, `:33` answer field `import`.
+  - Server: all of `src/features/paste/core/import-cursor.ts` and `src/features/paste/http/import-route.ts`; `src/http/routes.ts:31,59`; `src/features/paste/core/batch-paste.ts:39` `BatchDone.import`, `:266-300` `cursor` in `pasteAll` and `pasteLinksThenSaveCursor`; `src/features/paste/http/batch-routes.ts:40-53` texts, `:61` the `import` branch of `invalidBatch`, `:72,92`; the words "and so does the import cursor" in `src/features/paste/core/paste-refusal.ts:36`.
+  - Database: `src/core/schema/import-tables.ts:7` `imports`; `migrations/0000_library.sql:289` and its three triggers `:1163-1173`; `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`.
+  - Tests: parts of `test/batch.test.ts`, `test/restoring.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/waiting-links.test.ts`, `test/restore-limits.test.ts:100-126`, `test/restore-row-rules.test.ts:85`, `test/table-rows.ts:137`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`. Doc: `docs/architecture/export-backup-and-restore.md:44` ("the import cursor").
+- Proof: no client in the tree sends `import` or reads `import` of the answer. The web app sends only `links` (`web/src/paste/batch-api.ts:23`, `batchOf`), the script sends only `{"links": [...]}` (`bot/scripts/threadsift.sh`, `bookmark_io send`), and the Extension and `skills/threadsift-api` never name it. The compiler search finds `BatchResponseSchema.import` and `ImportStateSchema.updatedAt` read by tests alone. The last sender, `body["import"] = {"name": mode, ...}` with the names `x-bookmarks` and `x-bookmarks-all`, left the script in d912940c (#1400); the server side stayed. The sync now keeps its state in `bookmark_window` through `/api/imports/x-bookmarks-marker`. The read route also stands outside `/api/v1`, so the fixed API for agents offers only half of the feature: an agent cannot read the `updatedAt` that a guarded write needs.
+- Keep: the two routes at `/api/imports/x-bookmarks-marker`, `BOOKMARK_IMPORT`, `BookmarkWindow*`, `BATCH_LINKS_MAX`, the table `bookmark_window`, and the index number in `field` of a refused batch. Afterwards `BatchRequestSchema` is a plain `z.object`, so a sent `import` is ignored; an unknown name gets the normal 404.
+- Needs a step first: update the Grok Bot to the current release, because an older script still sends `import`. The rows in `imports` hold only old sync positions and can be dropped with the table. The change alters the schema and the Export, so make it part of the one baseline.
+
+### U1-2 `revision` in the answer of the AI settings
+- Kind: removal
+- What / which older thing it serves: `GET` and `PUT /api/settings/ai` send the revision of the AI settings. The form for HTTP Providers and its model list used it, and both are gone.
+- Places: `src/core/contract/ai-settings-contract.ts:111` `AiSettingsViewSchema.revision`; `src/features/ai/core/ai-settings.ts:39` `aiView`.
+- Proof: no code in `web/src`, `extension`, `bot` or `tools` reads it. Its readers were `useModelList(..., view.revision)` and `start({ model, revision })` in the web app, which 6a584e54 (#1439) deleted with the HTTP Providers. The route is not part of `/api/v1`.
+- Keep: the column `ai_settings_revision.revision` and `LoadedAi.revision`. The server needs them for `settingsAsLoaded`, which guards a save and an AI task against a change in between.
+- Needs a step first: none
+
+### U1-3 `savedAt` of the Item in an entry of the Highlights page
+- Kind: removal
+- What / which older thing it serves: each Highlight and Note in `GET /api/highlights` carries the time at which its Item was saved. The Highlights page before 24 December showed it as "saved 3 days ago".
+- Places: `src/core/contract/highlights-page-contract.ts:19` `ItemRefSchema.savedAt`; `src/features/item/core/highlights-page.ts` in `pageQuery` (`savedAt: items.savedAt`) and `:162` `entryOf`; `test/highlights-page.test.ts:97-98`; `test/highlights-paging.test.ts:27`.
+- Proof: `web/src/highlights` is the only client of this route and never reads the field; `HighlightGroups.tsx` draws the title, the picture, the Source and the Topic colour. 5218ebc4 (#1140) deleted the reader, `<SavedTime savedAt={item.savedAt} />` in `HighlightEntry.tsx`. The page orders by the date of the entry. The route is not in `/api/v1`. Only tests read the field.
+- Needs a step first: none
+
+### U1-4 `source` of a Related Item
+- Kind: unsure
+- What / which older thing it serves: each entry of `related` names the Source of the other Item. The Reader before 24 December printed it under the title.
+- Places: `src/core/contract/related-contract.ts:10` `RelatedEntrySchema.source`; `src/features/item/core/digest-reads.ts:27` `relatedRows`.
+- Proof: the web app's `web/src/reader/Related.tsx` reads `id`, `title` and `reason` only. 5218ebc4 (#1140) deleted `<p className="rel-src">{SOURCE_LABELS[entry.source]}</p>`. What keeps it open: `GET /api/v1/items/{id}` also gives `related` to agents, and the API document describes the field. No skill in the repository mentions it.
+- Needs a step first: none
+
+### U1-5 `digest` for a single link of a batch
+- Kind: unsure
+- What / which older thing it serves: a batch entry can bring its own Digest. The first bot sent typed threads and Digests with its bookmarks; since c4239e49 (#355) of 13 November it sends post ids only.
+- Places: `src/core/contract/batch-wire.ts:10` `BatchLinkSchema.digest`; `src/features/paste/core/batch-paste.ts:73,197,207`; `src/features/paste/core/item-queue.ts:27` `digest`; `src/features/paste/http/batch-routes.ts:32` `BATCH_DIGEST_SCOPE` and the `requireScopes` call; the batch cases with a digest in `test/token-scopes.test.ts`.
+- Proof: no client in the tree sends it. The web app and the bot send `url` alone, and `skills/threadsift-api` shows a batch of `url` alone. What keeps it open: the description of `/api/v1/items/batch` offers it to any agent, so it can be a wanted feature of the fixed API. I found no commit that says so.
+- Keep in any case: `digest` of the single save `POST /api/v1/items`. The sample library sends it (`tools/sample-instance/seed.ts:63`), and roadmap item 2 plans the demo with it.
+- Needs a step first: none
+
+### U1-6 `pending` in the progress of an X check
+- Kind: removal
+- What / which older thing it serves: `progressOf` returns the list of posts that still need an answer from X. No older build is involved; it is a value that nothing in the product reads.
+- Places: `src/features/x/core/x-verify-state.ts:14` `Progress`, `:97` `progressOf`; `test/x-verify.test.ts:48`.
+- Proof: both callers (`x-verify-job.ts:29,66` and `x-verify-publish.ts:38`) do not read the list when `kind` is `asking`. The next slice comes from `sliceOf`, which computes its own list. Only the test reads the returned one; it can check `sliceOf` instead.
+- Needs a step first: none
+
+## Looked old but stays
+- `excerpt` and `description` of an Item (`item-wire.ts:72-73`): `coverTextOf` in `cover-text.ts` reads them for the picture of an Item without an image.
+- `language` of the Digest that the model writes (`digest-schema.ts:36`): `digest-kind.ts:89` compares it with the reading language.
+- `previousUpdatedAt` and `updatedAt` of the Bookmark window: the script reads and sends them.
+- `expected` and `autoInstall` of `BotInstallAnswerSchema`, and `taskId`, `instructions`, `input`, `schema` of a task: the bot script reads them with Python, which the TypeScript search cannot see.
+- `items`, `id` and `revision` in the answers of a Correction, `library`, `next`, `itemCount` and `scope` of a refusal: `skills/threadsift-api` tells agents to use them.
+- `counts` of `GET /api/v1/items`: the web filters use them, and the bot skill reads `counts.tags`.
+- `status` of `AiRefused` and `XApiRefused`: no screen prints it, but the server decides with it (`retriesAi`), and the answer is the same object.
+- `error` and `code` of refusals that no client reads (`in-use`, `selector-mismatch`, `limits-changed`, `not-resumable`, `too-large`): the web app goes by the HTTP status or checks the whole schema; they are the form of every refusal. I searched the history of `web` and `extension` for the first four and found no deleted code that read them.
+- `outcome` of `GuardedDeleteResponseSchema` and `field` of `BatchInvalidSchema`: unread by the web app. They describe the answer, and I found no older client that they serve, but I did not trace `field` through the whole history.
+- `kept` in `look-contract.ts:10`: only its type is used, to derive `SharedKey`.
+- `leftOut` of `BackupTable`: only tests read it; they use it to prove that every column is exported or left out on purpose.
+- `kind` fields that no code compares (`JobSpec`, `ReadyPrompt`, `Opened` and similar): they separate the members of a union for the compiler.
+- `tool_mode`, `shell_type` and similar in `codex-protocol.ts`, `media` to `calls` in `x-api-posts.ts`, `rawId` and `clientExtensionResults` in `passkey-wire.ts`: outside programs send or need them.
+- `columns` and `format` in the Export manifest: Restore refuses a mismatch with them.
+- `source` of `threads` and `thread_comments`: part of the foreign key to `items`, and X removals filter by it.
+- Several `{ one: sql`1` }` selects and `returning({ id })`: only the number of rows counts.
+
+## Covered
+- Method: a script with the TypeScript 6.0.3 compiler API over a throwaway copy, one program for `src`, `web/src`, `design/system`, `tools` and the tests, and one for the Extension. The installed TypeScript 7.1.2 has no classic API. The script listed every property signature, property of an object literal, class member and column: 21,322 in the product and the tools. It marked reads by property access, destructuring, `in`, literal index, rest, `JSON.stringify` and `Object.keys/values/entries`, and carried each read back through assignments, arguments, returns, JSX props and the output types of Zod schemas.
+- 4,507 had no read. Of these, library options (React, Hono, Drizzle, Zod, Node, browser, Playwright, lint rules), values inserted into tables, route descriptions, log fields, HTTP headers and tables looked up by a computed key went out as groups by their receiver. I went through the lists of the rest by name, and opened the code where the name or the type did not explain the missing read: all type members, Zod objects and selects, returned literals, the constants, and the tools.
+- A second run asked for each member of `src/core/contract` whether the web app or the Extension reads it, apart from reads on the server. I compared the members that neither reads with the bot script, its skill and `skills/threadsift-api` by hand, and looked for a deleted reader in the history.
+- `bot/` holds no TypeScript. I read the script and the skills for the fields they send and read. The first output of both was cut off; for the rest of the script I searched every place that reads a JSON field, and of the rest of the skill I read the bookmark and update sections in part.
+- Limits: a read through a spread into another object can hide an unread member (a false "read"), and so can a member that flows into a wider type and is not read there. Columns that are only written belong to Q1 and Q5; I did not settle them here. The API tables of refusal texts belong to U3.
+- `/tmp/exp-U1` is deleted.

@@ -1,0 +1,120 @@
+<!-- nearest known entries: T25-13, T11-1, T02-6 -->
+### P05-8 The Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: the stored difference between a passage that is gone and one that fits several places. The API once sent it as the `reason` of an unattached Highlight; d912940c removed that field, and nobody reads the difference since.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`); `src/core/contract/highlight-anchor.ts:18,89`; written by `src/features/item/core/highlight-places.ts:74-80`. `test/restore-row-rules.test.ts:60` follows the list.
+- Proof: every reader asks only whether the status is `attached`: `highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34` (`HIGHLIGHTED_COMMENT`), `item-files.ts:86`. `placeWithdrawn` (`highlight-places.ts:38`) asks for `gone` with an empty prefix and suffix, which an ambiguous Highlight does not reach, because an empty context means the whole text. `anchorsHold` compares the status only with the value read before. The rule itself stays: several equal places give no place.
+- Needs a step first: `update highlights set status = 'gone' where status = 'ambiguous'`, or the Restore of an earlier Export refuses those rows.
+
+<!-- nearest known entries: T25-14, T26-2, T08-11 -->
+### P05-10 Obsidian syntax in the notes of an Export
+- Kind: unsure
+- What / which older thing it serves: the note header `aliases:` and the escapes for `[[` and `%%` came with the copy of the library in an Obsidian vault (f08217b5), which 11b9f845 removed.
+- Places: `src/features/item-note/core/item-note.ts:71-73`; `src/features/item-note/core/note-markdown.ts:54` (`%%`, and `[[` through `[`) and `:97-103` (`noteSyntax`); `joinNoteParts` and `plainMarkdown` in `src/core/kernel/markdown-escape.ts` for the same marks; `test/item-note-format.test.ts:14`, `test/hostile-text.ts:30-33`; `docs/architecture/export-backup-and-restore.md:7`.
+- Proof: no reader in Threadsift uses the notes; Restore reads the records. Only Obsidian and programs like it know `aliases`, `[[...]]` and `%%`. But the notes are made for the owner to open in a Markdown program, the security note about `obsidian://` links still counts on Obsidian, and the escapes keep strangers' text from making links or hidden text there. The escape of a stray `!` before `[` and of raw HTML is needed in every case.
+- Needs a step first: none; the owner decides whether an exported note should still suit Obsidian.
+
+<!-- nearest known entries: T25-1, T12-1, T10-1 -->
+### P05-12 Export checks a captured page a second time
+- Kind: unsure
+- What / which older thing it serves: `optionalCell` stops an Export when a stored captured page is not a valid page or does not match its Item. f62944a4 added it when older builds had stored pages without the limits that a Paste checks now.
+- Places: `src/features/backup/core/export-record-line.ts:19,34-44`; `isStoredPage` in `src/features/item/core/captured-page.ts:18` stays for Restore.
+- Proof: today a page reaches `pending_pages` only through `savePage`, which checks size, link, refused hosts and both stored links (`page-save.ts:52-73`), or through Restore, which checks the same rules. So neither error can occur with today's rows. It is also a self-check that keeps an Export from holding what Restore refuses, so the owner may want it as such.
+- Needs a step first: none, if the pages in `pending_pages` were saved by today's build.
+
+<!-- nearest known entries: T25-1, T23-5, T02-3 -->
+### P06-7 Clearing a captured page's Digest when an X thread is saved
+- Kind: removal
+- What / which older thing it serves: `staleDigestCleared(db, at.where, null)` drops the supplied Digest that came with a captured page. It served Items whose link could take both a page and a thread, which was possible for Reddit.
+- Places: `src/features/item/core/supplied-publish.ts:76`; `src/features/item/core/settle.ts:115-126` (`replacement: string | null` becomes `string`).
+- Proof: `threadSupplied` runs only for a link with an X status id (`thread-paste.ts` `saveThread`). A captured page is refused for every X host (`supplied-page.ts:31` `pageHostRefusal`, checked in `page-save.ts` and, for a Restore, through `capturesItem` -> `takesPage`), and `capturesItem` compares the page address with the Item's. So such an Item never has a `pending_pages` row and the delete never matches. The other caller, `pasted-item.ts:133`, passes a page and stays.
+- Needs a step first: check that no `pending_pages` row belongs to an Item with `source = 'x'`.
+
+<!-- nearest known entries: T25-9, T02-3, T23-1 -->
+### P06-8 Page reading for a link that has its own reader
+- Kind: removal
+- What / which older thing it serves: The branch `if (link.kind !== "link") return titleOnly(..., null)` reads only the title of a GitHub, Reddit or X page. It is from 2effa494 (6 Nov), before these Sources had readers of their own.
+- Places: `src/features/source/core/details.ts:120`, with the `link` parameter of `detailsOfPage` (`:112`), the `| null` of `titleOnly`, and the argument in `src/features/fetch/core/page-source-reader.ts:36`; the argument in `test/source-rules.test.ts:77-83`. Found from `settle.ts:76`.
+- Proof: `parseLink` gives only `reddit-post`, `reddit-comment`, `x-post`, `github-repo` or `link`. `readerOf` (`source-readers.ts:7-10`) gives the first four to the Reddit, X and GitHub readers, so the page reader, the only caller, always gets `link`. `settle.ts:76` (`content === null`) stays, because the Reddit reader answers with it (`oembed-details.ts:53`).
+- Needs a step first: none
+
+<!-- nearest known entries: T25-7, T23-6, T12-2 -->
+### P07-3 A whole Item is cleared and read again when the stored place of a post does not fit
+- Kind: unsure
+- What / which older thing it serves: when `passageWrites` returns null, `withdrawnPost` empties the Item and opens a new fetch (`After` kind `refresh`). It came with migration 0020 (b18827cf), whose backfill left places it could not find as NULL; d912940c then made `x_posts.start` and `length` NOT NULL "so removing a post never has to guess".
+- Places: `src/features/x/core/x-passage-withdraw.ts:37-45`; `src/features/x/core/x-check-withdraw.ts:21-23` (`After`), `:26-47` (`jobsRestarted`), `:55-64` (`countedWithdrawal`), `:79`; the null returns in `src/features/x/core/x-passage.ts` and `x-passage-writes.ts`; `EmptiedFor` value `refetch` in `src/features/item/core/item-withdrawal.ts:48`; `test/x-withdraw-rows.test.ts` (`misplaced`), `test/x-withdraw-order.test.ts:130`; last sentence of `docs/architecture/decisions-and-evidence.md:47`.
+- Proof: today's writer computes each place from the same text it stores (`joinedParts`, `blockOf`, `offsetAfter` in `store-media.ts`, `passageCut`), and the test reaches the path only by writing `start = 1000000` by hand. Two cases stop me from calling it dead. (1) `before === null`: a joined text just under 1,000,000 bytes can grow past that limit when picture addresses become longer file routes, and `placePostText` then puts it in a file while the quoted posts keep their rows. I read this from the code and did not run it. (2) `X_POST_RULE` (`src/features/backup/core/restore-rules.ts:82-90`) checks only the row itself, not whether the place fits the text, so a damaged or forged zip can bring a misfit in. If the path goes, something must still remove the gone words in both cases.
+- Needs a step first: read every X Item again whose `x_posts` places came from the old backfill, or check that all places fit their text.
+
+<!-- nearest known entries: T25-4, T29-8, T29-12 -->
+### P07-5 Refusals `secret-missing` and `not-configured` inside a running X API read
+- Kind: removal
+- What / which older thing it serves: `concludedOfRefusal` and `stoppedNoteOf` turn "no token" and "token not opened" into notes of an Item. That decision now falls before the read starts. No older version is proven to have used these cases.
+- Places: `src/features/x/core/x-api-answer.ts:91-94`; `src/features/x/core/x-api-steps.ts:35-36`. In `concludedOfRefusal` also the case `api-rate-limited` (`x-api-answer.ts:96`).
+- Proof: `xRouteOf` starts a read only with an opened token (`x-reader.ts`, `apiRoute`) and writes the notes `api-not-set-up` and `api-key-unopened` itself through `NOTE_OF_API_STATE`. A running read gets its reasons from `answerOf`, from `UNREACHABLE` and from the literal `api-answer-refused`, and none of these is one of the three. A 429 has the kind `limited`, which `failedStep` handles before it calls `concludedOfRefusal`. The cases exist because the switch covers the shared type `XApiRefusal`, so narrow the type for the reader. The two reasons stay in the contract for Verify, Save token and Check now, and `stoppedNoteOf` keeps `api-rate-limited`.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-2, T02-3, T05-9 -->
+### P07-8 Values of a check run that are always the same
+- Kind: removal
+- What / which older thing it serves: `Outcome` allows `counts` on a failed run, and a new claim takes `reservedMicros` and `reservedDay` as input. No older version is proven; these are inputs that no caller varies.
+- Places: `src/features/x/core/x-check-state.ts` (`Outcome` variant `failed`, `Claim`, `claimedRun`); `src/features/x/core/x-check-batch.ts:80-81`; `src/features/x/core/x-check-manual.ts` (`startedManual`, `claim`).
+- Proof: the only `counts` is passed with `done` (`x-check-step.ts:89`). Both callers of `claimedRun` pass `0` and `null`, and the reservation is written later by `recordedRun` (`x-check-charge.ts`, `reservedBatch`). `claimedRun` must still reset the two columns to `0` and `null`, so only the inputs go; the columns stay.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-9, T02-3, T23-1 -->
+### P12-3 Page reader branch for an address that is not a plain link
+- Kind: removal
+- What / which older thing it serves: `detailsOfPage` gives "title only, no content" when the address is a Reddit, X or GitHub post. It dates from 2effa494 (6 November 2026), when the general page reader also read those Sources.
+- Places: `src/features/source/core/details.ts:120` (`link.kind !== "link"`), its parameter `link` at `:115` and the import of `Link`; the argument `parseLink(address)` in `src/features/fetch/core/page-source-reader.ts:36`; the argument in `test/source-rules.test.ts:82`.
+- Proof: `detailsOfPage` has one caller in `src`, `pageSourceReader`. `readerOf` (`src/features/fetch/core/source-readers.ts:9`) picks that reader only when no other takes the address. `redditReader` takes every `source === "reddit"`, `githubReader` every `github-repo`, and `xReader` every address with a status id, which is the condition under which `parseLink` answers `x-post`. The remaining `kind` that `parseLink` can answer is `link`, so the condition is never true.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-5, T25-10, T29-4 -->
+### P18-13 HTTP `status` in the refusals of the AI and X settings
+- Kind: unsure
+- What / which older thing it serves: Every refused save or Verify carries the number that the outside service answered, and no client reads it. I could not link it to one earlier client.
+- Places: `src/core/contract/ai-contract.ts:45` as sent through `AiSaveResponseSchema` and `VerifyResultSchema`; `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema.status`) with `refusedXApi`'s second argument at `src/features/x/core/x-api-token.ts:208,210`.
+- Proof: `web/src/settings/use-ai-form.ts:38` reads only `reason` and `levels`, and `web/src/settings/use-x-token-form.ts` reads only `reason`. For X the value is made only to be sent. For AI the server itself needs it (`retriesAi`, the failed task row), so only the field on the wire is without a reader. Unsure, because it can count as plain API information for the owner's own debugging.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-5, T25-4, T29-8 -->
+### P19-5 HTTP `status` in the refusals of the X API settings
+- Kind: removal
+- What / which older thing it serves: `PUT /api/settings/x-api` and `POST /api/settings/x-api/verify` send `status` with each refusal. Nothing reads it; no older reader was found in the web app's history either.
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema`, field `status`) and `:182` (`refusedXApi`), `src/features/x/core/x-api-token.ts:210`; readers of the answer: `web/src/settings/use-x-token-form.ts` (`useTokenSave`, `useVerify`), `web/src/settings/x-api.ts`
+- Proof: Both routes are owner-only and the web app is their one client. `useTokenSave` tests only `"kind" in result` and then shows one fixed text. `useVerify` reads only `result.reason`. The save route can refuse only with `secret-missing`, where `status` is always null. The GitHub twin is different: `github-text.ts` `refusalText` does read `status`. Inside the server the number is still used: `x-api-usage.ts:62` reads `answer.status` of `XApiAnswer`, whose type borrows `XApiRefused` (`x-api-answer.ts:41`). So the field leaves the two answers and stays in the internal type.
+- Needs a step first: none
+
+<!-- nearest known entries: T25-11, T08-6, T16-2 -->
+### P29-6 Cut of a stored GitHub wait that is more than an hour ahead
+- Kind: unsure
+- What / which older thing it serves: `cooldownUntil` shortens a stored wait of more than one hour and writes it back. Commit c245565b gives the reason "so a row stored before this change ends within the hour".
+- Places: `src/features/github/core/github-cooldown.ts:30-47`; the second use of `MAX_COOLDOWN_MS` (`src/features/github/core/github-rate-limit.ts:19`)
+- Proof: Today's writer already limits every wait: `rateLimitOf` cuts to now plus one hour (`github-rate-limit.ts:52`) and `limitedUntil` gives at most two minutes otherwise. So a longer row cannot come from today's code while the clock runs forward. The one case left is a host clock that was ahead when the row was stored and was corrected backwards; then the cut ends the wait within an hour. No doc or test names that case. If he does not want to cover it, `cooldownUntil` can return `row?.until ?? null`.
+- Needs a step first: `delete from github_cooldown` once, or let the running wait end
+
+<!-- nearest known entries: T25-13, T11-1, T25-5 -->
+### P30-6 Stored Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: A Highlight that lost its place is stored as `gone` or `ambiguous`. The difference fed the `reason` field of an earlier API answer, which d912940c dropped.
+- Places: `src/core/contract/highlight-contract.ts:11` `HIGHLIGHT_STATUSES`; `src/core/contract/highlight-anchor.ts:15-18` (`Anchor`) and `:87-89` (`anchorIn`).
+- Proof: Every reader asks only whether the status is `attached`: `highlights.ts:66` (answers `unattached`), `item-files.ts:86`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34`. The one text for the owner covers both ("missing or appears more than once", `src/core/contract/reader-text.ts:17-18`). The only code that names `gone` is `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`). It recognises rows whose context was emptied on purpose, by an empty prefix and suffix with a hint above 0. A Highlight that somebody creates cannot look like that, because a hint above 0 means that there is text before it and the save checks the prefix. So answering `gone` for both cases changes nothing that anybody sees. `ambiguous` as a result of `anchorIn` can simply become `gone`; the rule not to guess between equal places stays.
+- Needs a step first: set `ambiguous` to `gone` in `highlights` of each real library, or a later Export of it holds a value that Restore refuses.
+
+<!-- nearest known entries: T25-7, T23-6, T11-1 -->
+### P35-7 "The stored place does not fit the text": clear and fetch again
+- Kind: unsure
+- What / which older thing it serves: When the place of a quoted post or follow-up in `x_posts` does not match the post text, the whole Item is emptied and fetched again. This began as the way out for Items converted by the old migration 0020, which could leave `start` and `length` empty.
+- Places: the `null` results in `src/features/x/core/x-passage.ts` (`spansOf`, `quotedEdit` with `startsQuoted`, `followUpEdits`, `passageCut`) and `src/features/x/core/x-passage-writes.ts` (`cutWrites`, `before === null`); the branch `passage === null` in `src/features/x/core/x-passage-withdraw.ts`; everything only it uses: the `refresh` form of `After`, `jobsRestarted` and `countedWithdrawal` in `src/features/x/core/x-check-withdraw.ts`, `EmptiedFor` value `refetch` in `src/features/item/core/item-withdrawal.ts:41,62`; `test/x-short-link-refetch.test.ts` ("whose place is outside the post text clears the Item"); the last sentence of `docs/architecture/decisions-and-evidence.md:47`
+- Proof: Migration 0020 of b18827cf (#1092) wrote `x_posts` rows with `NULL` places, and `spansOf` answered `null` for them. d912940c (#1400) made both columns `NOT NULL` "so removing a post never has to guess", but kept the path. Today text and places are written in one batch from the same thread (`postWrites`), photo edits move the places too (`store-media.ts`, `offsetAfter`), a cut rewrites both, and the withdrawal reads both in one batch and commits only at the same revision. So I found no way for today's build to make a mismatch. What keeps this unsure: Restore checks only that a place is a whole number (`X_POST_RULE`, `src/features/backup/core/restore-rules.ts:82`), so an edited zip can bring a wrong place, and then this path is what still removes the post that X reports gone. If it goes, a mismatch should stop with an error or Restore should check the place.
+- Needs a step first: read every X Item whose converted places do not fit once again.
+
+<!-- nearest known entries: T25-7, T12-2, T15-4 -->
+### Q2-15 A passage that cannot be cut, so the X post is fetched again
+- Kind: unsure
+- What / which older thing it serves: When a stored position in `x_posts` does not fit the saved text, `passageCut` answers null and the whole post is withdrawn and fetched again. This may have been for posts saved before positions or the `[@` header existed.
+- Places: `src/features/x/core/x-passage.ts:32-41,57-64,74-76,119-130`; `src/features/x/core/x-passage-writes.ts:53,91`; `src/features/x/core/x-passage-withdraw.ts:37-45`.
+- Proof: Today the text and the positions come from the same function and are saved in one batch, and d912940c removed unplaced posts. I did not establish that a restored zip with positions off by a few characters is refused; such a zip passes as valid input would and reaches this branch. The branch also protects a removal that X requires, so a wrong deletion would leave removed text in place.
+- Needs a step first: read `X_POST_RULE` against `startsQuoted` and `PART_SEPARATOR` before any removal.
+

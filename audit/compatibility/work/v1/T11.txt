@@ -1,0 +1,104 @@
+# T11: a Digest that is ahead of its Item
+
+Checked at d87f10a4. The removal of T11-1 was carried out in a copy of the tree. All results below that say "ran" come from that copy.
+
+### T11-1 The special handling of a Digest that is ahead of its Item (the "current" and "stored" rules, the hiding and the delete)
+- Verdict: delete after a step
+- Merged from: S06-1, S09-1, S18-1, S38-1, S46-1, S54-1, A3-2, H5-12, T2-5
+- What it is, and which older thing it serves: Each Item has a number for its text (`items.generation`), and its Digest stores the number of the text it was made from (`digests.generation`). A Digest is "ahead" when its number is higher than that of the Item. Only an Export made by a build before 20 December 2026 could bring this about: it read the Item before a refresh and the Digest after it, and a Restore stored that pair. Because of it every read chooses between two rules (`"current"` leaves such a Digest out, `"stored"` keeps it), search and tidying skip such an Item, and each stored fetch first deletes such a Digest with its Tags. Without such rows both rules give the same rows.
+- Places. The names `digestOfItem` and `digestGeneration` are only suggestions for what is left of `digestOn` and `digestGenerationBy`.
+  - The rule, `src/core/digest-state/digest-stored.ts`
+    - `src/core/digest-state/digest-stored.ts:23-25` (`coversGeneration`): delete
+    - `src/core/digest-state/digest-stored.ts:27` (`DigestRule`): delete
+    - `src/core/digest-state/digest-stored.ts:29-33` (`digestOn`): drop the parameter, so that it returns only `eq(digests.itemId, items.id)`
+    - `src/core/digest-state/digest-stored.ts:39-41` (`currentDigestOf`): delete
+    - `src/core/digest-state/digest-stored.ts:43-45` (`hasCurrentDigest`): delete; callers use the existing `hasDigest` (`:19`)
+    - `src/core/digest-state/digest-stored.ts:47-49` (`hasAheadDigest`): delete
+    - `src/core/digest-state/digest-stored.ts:55-62` (`digestGenerationBy`): drop the parameter `rule`; it always reads `digestOf(itemId)`
+    - `src/core/digest-state/digest-stored.ts:64-74` (`aheadDigestDeletes`): delete
+    - `src/core/digest-state/digest-stored.ts:77` (`digestStillOwed`): `hasCurrentDigest` becomes `hasDigest`
+    - `src/core/digest-state/digest-stored.ts:1,13`: the imports `and` and `itemTagsRemoved` go
+    - `src/core/digest-state/digest-stored.ts:35-37,51-53` (`generationOfItem`, `hasOlderDigest`): stay
+  - `src/core/digest-state/item-tags.ts:8-21` (`itemTagsRemoved`): delete the parameter `condition` and its branch; only `aheadDigestDeletes` passed it. `itemId` can then be a plain `number`, and the import of `SQLWrapper` (`:2`) goes
+  - The special effects
+    - `src/features/item/core/publish-sequence.ts:7,77` (`aheadDigestDeletes`): delete import and call; `stores` (`:71`) is then used once (`:72`) and can be inlined
+    - `src/features/item/core/search.ts:11,130-132,151-152,157-160` (`hasDigestToIndex`, `current`, `placed`): delete; the four parts are written without a condition
+    - `src/features/item/core/search.ts:71,77,86,88` (parameter `also` of `written` and `writtenChunks`): delete, it has no other user. The imports `not` (`:1`) and `digests` (`:14`) go too
+    - `src/features/item/core/search-rebuilt.ts:17,125,170-171` (`ahead`): delete the import and the column; `topic: item.topic`, `tags: item.tagNames.join("\n")`
+    - `src/features/item/core/search-rebuilt.ts:16,88,129` (`digestOn("current")`): plain join
+    - `src/features/catalog/core/filing.ts:1,7,9,40-41` (`filingReads`): plain join and `.where(which)`; the imports `and`, `not` and `hasAheadDigest` go
+  - Callers that only choose a rule: drop the argument
+    - `src/core/compose/owed-reads.ts:12,43`
+    - `src/core/digest-state/digest-opening.ts:14,69`
+    - `src/core/digest-state/digest-sweep.ts:13,35` (`hasCurrentDigest` becomes `hasDigest`)
+    - `src/core/digest-state/tidying-rows.ts:9,61`
+    - `src/features/item-note/core/plan-source.ts:8,50`
+    - `src/features/item/core/digest-reads.ts:3,18,32,66`
+    - `src/features/item/core/highlights-page.ts:13,149`
+    - `src/features/item/core/made-picture.ts:7,57`
+    - `src/features/item/core/similar-items.ts:5,25,38` (`hasCurrentDigest` becomes `hasDigest`)
+    - `src/features/item/core/item-selection.ts:8,9,58,70` (`selectItems`): delete the parameter `rule`; none of its three callers passes it
+    - `src/features/related/core/related-input.ts:9,51,73`
+    - `src/features/related/core/related-write.ts:3,35` (`hasCurrentDigest` becomes `hasDigest`)
+    - `src/features/related/core/related-after-digest.ts:3,16`
+  - The parameter `rule` in the thread reads
+    - `src/features/item/core/thread-generation.ts:4,5,10,12,21,23,30,32` (`publishedGeneration`, `readGeneration`, `digestCoversThread`): delete the parameter
+    - `src/features/item/core/thread-store.ts:6,7,21-22,25-32,36-41,68` (`covered`, `keptByDigest`, `commentReadable`, `supersededDeletes`): delete the parameter. In `keptByDigest` keep the second form (`kept = 1` and `covered`)
+    - `src/features/item/core/thread-read.ts:50,51`: drop `"current"`
+    - `src/features/item/core/thread-read.ts:116,119,148`: drop `"stored"`
+    - `src/features/item/core/thread-read.ts:127` (`keptByDigest("stored")`): write `${threadComments.kept} = 1` there, so that notes and the Export read exactly what they read today
+    - `src/features/item/core/highlight-anchoring.ts:40,79` and `src/features/item/core/thread-view-columns.ts:14`: no edit; they use the default
+  - Tests
+    - `test/digest-state.test.ts:138-158` ("counts a Digest of an older text as current, but not one of a text that is still to be saved"): delete, with its helpers `:46-58` (`digested`) and `:76-77` (`shown`) and the imports `:12-14,16,21` and `digests` in `:22`
+    - `test/served-reads.test.ts:70-115` ("shows no Digest that is ahead of its Item"): delete, with `:18` (`ABSENT`), `:20` (`ANY_CASE`), `:34` (`SHOWN_CURRENT`), `:36-37` (`relatedShown`) and the import `:11`. The test at `:52` stays
+    - `test/served-reads.test.ts:118-147` ("keeps a restored Digest ahead of its Item out of AI tasks until replaced"): delete, with the imports `:3,6,8,10,12`
+    - `test/served-reads.test.ts:16` (`WORDS = "Zzzahead"`): stays, any unusual word will do
+    - `test/restore-fixtures.ts:120` (`StepReadSchema`): it recognises a search step by the column `ahead`. Use another column of that read, for example `digestTitle: z.string().nullable()`. If this is forgotten, `test/restore-search.test.ts` and `test/restore-worker.test.ts` see no step
+  - Check tool, `tools/checks/writes/derived-rows.ts`
+    - `tools/checks/writes/derived-rows.ts:34-35` (`DIGEST_AHEAD`): replace the reason, for example: "a stored text leaves the Digest as it is, and the next Digest drops the Related Items made from the old one"
+    - `tools/checks/writes/derived-rows.ts:251-252` (`publishFetched`, `storedSequence`): the two exemptions STAY, with the new reason. Without them `check:stored-state` fails (ran)
+    - `tools/checks/writes/derived-rows.ts:373-375` (`items.generation` and `digests.generation` in `alsoReads`): delete; the check then calls both "for nothing" and fails while they stand (ran). No finder listed these lines
+  - Doc
+    - `docs/architecture/module-rules.md:45` (the sentence about `aheadDigestDeletes`): delete
+- Proof:
+  - Who writes `digests.generation` today: `digestStored` stores the number of the Item it read (`src/features/digest/core/digest-publish.ts:83`), and its batch holds only while the Item still has that number (`generationCurrent`, `src/features/digest/core/digest-input.ts:54-58`). `digestCarried` copies the number of the Item (`src/core/digest-state/digest-opening.ts:57`). Restore is the only other writer.
+  - Who writes `items.generation` today: `+ 1` in `src/features/item/core/publish-sequence.ts:80` and `src/features/item/core/item-withdrawal.ts:60`. `src/features/item/core/item-withdrawal.ts:76` writes a number that was read before and raised by one in `src/features/item/core/content-withdraw.ts:194`; that batch is refused when the revision of the Item moved (`src/features/x/core/x-part-withdraw.ts:69`), and it deletes the Digest first (`src/features/x/core/x-redigest.ts:17-18`).
+  - An Export of today is consistent. Triggers log each changed row while it runs (`migrations/0000_library.sql:960,1021-1035`). It writes changed rows again in passes until none is left, and otherwise fails (`src/features/backup/core/export-changes.ts:72-87`). Its last slice is stored only when no later change exists (`sliceHolds`, `src/features/backup/core/export-checkpoint.ts:22-40`). Restore takes only the last version of a row (`survivingRows`, `src/features/backup/core/restore-changes.ts:197-221`) and starts only in an empty library (`src/features/backup/core/restore-start.ts:37,65`).
+  - Brought in by 654bde46 (#1039, 13 December 2026): "when the Export read the Item row before a refresh and the Digest after it". The need ended with b18827cf (#1092, 20 December 2026): "write every change made while an Export runs into its zip". a9df2f67 (#1402, 28 December) and e53e7dae (#1426, 29 December) spread the rule further after the need had ended. Since d912940c (#1400, 28 December) a database that an earlier build made is refused, and Restore refuses a zip of another migration.
+  - Both tests make the state by hand with `update digests set generation = generation + 1`.
+  - Ran: database triggers that abort as soon as a Digest or a thread gets ahead of its Item, over 30 test files (172 tests: fetches, pasted texts, X withdrawals, Digests, tidying, pictures, Export, Restore). None fired. A separate test showed that they do fire on a hand-made row.
+  - Ran: six Items were refreshed while an Export ran, once at its first piece and once at its last. The zips held change passes, and the restored numbers of Items and Digests equalled those of the source.
+  - Ran: with the code removed as listed, `pnpm run typecheck`, `check:stored-state`, `check:writes` and the lint of `src` pass. So do the 30 test files above and a second set of 41 files (367 tests; a few files are in both). The whole suite was not run.
+- What you tried to save it:
+  - Two jobs at once, a crash or a second tab: the number is checked inside the batch that writes, so a late Digest is refused, not stored.
+  - The one write that sets the number of an Item to a fixed value: guarded by the revision, and the Digest is gone by then.
+  - A row that is too long for a Restore: the Export still writes its newest version and only counts it as refused (`src/features/backup/core/export-change-slice.ts:136-145`), so no older Item stays behind.
+  - Cloudflare D1: the guards are SQL conditions inside one `db.batch`, the same code as in the container. This part was read, not run on D1.
+  - The condition "a Digest exists" in `digestPartWrites`: its only caller runs after `digestReplaced` inserted the Digest in the same batch (`src/features/digest/core/digest-writes.ts:29-39`).
+  - `keptByDigest("stored")` differs from `"current"` in more than this rule, because it does not ask whether the Digest covers the thread. That is why the plain `kept = 1` stays at its one user.
+  - A zip altered by hand: it can still bring such a pair, because Restore compares no two tables here. Today the pair is stored and hidden, not refused, so no refusal is lost. Afterwards its Digest is shown. Ran with an X thread: the next paste of the thread worked, and Item and Digest had the same number again. If this should be refused, it is one new check in Restore, not this code.
+- Must keep working, and how to check it:
+  - A Digest of an OLDER text stays shown until the new one is stored: `hasOlderDigest`, `digestCarried`, the comparison in `digestAfterFetch` (`src/core/digest-state/digest-opening.ts:69`), `src/features/item/core/withdrawal-read.ts:171`, and the choice between the published and the latest thread in `readGeneration`.
+  - Run `pnpm run typecheck`, `pnpm run check:stored-state`, `pnpm run check:writes`, and the tests `digest-state`, `digest-after-fetch`, `served-reads`, `restore-search`, `restore-worker`, `restore-changes`, `export-changes`, `tidying`, `x-withdraw-*`, `pasted-text`.
+- Step first: stored data. On each Instance run, read-only: `select d.item_id, i.generation, d.generation from digests d join items i on i.id = d.item_id where d.generation > i.generation;` and `select t.item_id, i.generation, t.generation from threads t join items i on i.id = t.item_id where t.generation > i.generation;`. Both must give no row. Rows can only come from a Restore of a zip made before 20 December 2026, or from a library that was converted by hand from one. If there is a row, refresh that Item while today's build still runs: a fetch that stores its text deletes such a Digest and a new one is made. Then run the two queries again. If a row is overlooked, nothing is lost: its Digest is shown although it was made from another text, until the next refresh.
+- Goes before or with: independent of the schema, the bot and the Extension. If the data is converted once for the new baseline, run the two queries on the converted data too.
+- Rough lines that go: about 85 net in `src` (164 removed, 79 added, mostly shortened calls), about 110 in tests, 4 in the check tool and docs.
+
+### T11-2 The sentence about a "merged Restore" in the check of stored state
+- Verdict: delete now (the sentence only; the exemption stays)
+- Merged from: S38-6
+- What it is, and which older thing it serves: `check:stored-state` lets the Restore replace the library name without ending the open AI tasks. The reason it gives is "a merged Restore keeps the tasks of the library it adds to". There is no Restore that adds to a library with content. No older build is known to have had one either, so this is a false reason, not support for an older version.
+- Places:
+  - `tools/checks/writes/derived-rows.ts:183`: replace the text with the true reason, for example "the start of the Restore already deleted every AI task". The key in `:182` (`restore-records.ts#tablesUnit`) stays
+- Proof: `startRestore` refuses a library that is not empty (`src/features/backup/core/restore-start.ts:65-67`), and the write that starts the Restore checks it again (`EMPTY_LIBRARY`, `:37`). The same batch deletes all AI tasks (`clearedAtStart(db, sql\`true\`)` at `:40`; `deletedTasks`, `src/features/backup/core/restore-start-clearing.ts:18`). The first version of Restore (ee2b375f, #428, 15 November 2026) already refused a library with content. The sentence came with 15868267 (#1384, 28 December 2026). A search for "merg" in `src/features/backup`, `src/core/library-hold` and `docs/architecture/export-backup-and-restore.md` finds nothing.
+- What you tried to save it: ran `check:stored-state` without the whole entry; it fails on `tablesUnit`. So the exemption is needed and only its reason is wrong.
+- Must keep working, and how to check it: `pnpm run check:stored-state` passes.
+- Step first: none
+- Goes before or with: T11-1 edits the same file; otherwise independent.
+- Rough lines that go: 1 replaced
+
+## Looked old but stays
+- `src/core/digest-state/digest-stored.ts:51` `hasOlderDigest` and `:35` `generationOfItem`: the Daily check of X asks for Items whose Digest is older than their text (`src/features/x/core/x-check-refresh.ts:60`).
+- `src/features/item/core/thread-store.ts:128-147` (`REFRESHED_HEADER`, `REFRESHED_COMMENT`): a refresh that finds the same text keeps the number of the Item and writes the thread again under the same key.
+- `src/features/item/core/thread-store.ts:67-83` (`supersededDeletes`): keeps the thread that an older Digest was made from while a newer thread is stored beside it.
+- The two exemptions at `tools/checks/writes/derived-rows.ts:251-252`: a stored fetch or pasted text changes the Item without touching its Related Items; the check needs them (ran).

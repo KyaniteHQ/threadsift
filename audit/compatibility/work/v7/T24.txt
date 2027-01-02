@@ -1,0 +1,50 @@
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H05-3 -> T24-8. A current model can omit the list inside the free-text content. The bot parser at `src/features/x/core/x-thread.ts:219` still needs the default.
+- H08-2 -> R4-T24-1. It already removes the second close, its import, helper and direct double enqueue test. Keep `closeIntakeJobs` at `src/core/jobs/job-close.ts:66-81`.
+- Q11-9 -> T24-8. The skill requires the list but the outer answer schema checks only a string at `src/core/contract/x-intake-contract.ts:31`.
+- Q14-52 -> R5-T26-3, R5-T24-3, R5-T02-10. R5-T02-108 also lists the offsets with the opposite verdict. Follow R5-T26-3 under class C. Both numbers are required at `src/features/source/core/stored-thread.ts:15-16` and dropping the defaults only shortens the test helper. Keep the optional signal check.
+- Q2-7 -> T24-4. The context uses `z.object` at `src/core/contract/x-intake-contract.ts:21`, so open tasks with extra keys still parse. Keep the bot input.
+- Q2-8 -> T24-6 as corrected in v3. No change to the reader or writers. Strict objects reject extra keys after the schema change.
+- Q4-32 -> T24-8. Requiring the array would spend a correction on a current no-quote answer.
+- U2-46 -> R5-T24-11. The later `heldOf` reads cover the detail check.
+- V19-1 -> T24-6 as corrected in v3, including the inferred types and picture fixture. The bot has refused identity fields since their introduction.
+- V21-18 -> R5-T05-17. The SQL aggregate gives a row but the array type still needs narrowing.
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T24-1 Item ID returned by the verification lookup
+- Class: B
+- Verdict: delete now
+- Merged from: U1-21
+- What it is, and which older thing it serves: The query returns the key it already filters on. No older reader was found.
+- Places:
+  - `src/core/x-verifications/x-verification-read.ts:31` (`verificationOf`): destructure `revision`, `thread`, `digest` and `judged` from `xVerifications` under non-conflicting local names or qualify each column in the select object. Return only these four columns. Keep the Item predicate.
+- Proof: The five columns are at `src/core/schema/x-verification-tables.ts:6-14`. The row stays local. Lines 33-48 of the reader check its presence and consume only the other four values. The whole-tree search for `verificationOf` found only the job at `src/features/x/core/x-verify-job.ts:55`, the rebuild at `src/features/x/core/x-verify-publish.ts:31` and `test/x-verifications.test.ts:53,111`. None receives the row. The full select dates to 793c7533 (#335, 2026-11-14).
+- What you tried to save it: A replacement or deletion can change which row exists, but neither SQLite nor D1 needs the key in the result to filter on it. The primary key, conflict target and job input key use the table column independently. Restore excludes this work in flight (`test/backup-tables.test.ts:60`).
+- Must keep working, and how to check it: Run `test/x-verifications.test.ts` and `test/x-verify-job.test.ts` separately for absent rows, stored verdicts, Digest and publication.
+- Step first: none
+- Goes before or with: Independent of T24-1 and T24-2. Omit `revision` too when applying R4-T24-1.
+- Rough lines that go: one result field. An explicit projection can add source lines.
+
+### R6-T24-2 Multiple top-level schemas in the log field list
+- Class: B
+- Verdict: delete now
+- Merged from: V25-6
+- What it is, and which older thing it serves: An unused option to combine zero or several independent schemas when collecting safe field names.
+- Places:
+  - `src/core/contract/zod-reasons.ts:53-59` (`fieldNamesOf`): take `schema: z.ZodType` and return the existing `namesIn(...)` expression directly. Delete the rest parameter collection and outer `schemas.flatMap`.
+- Proof: Whole-tree searches for the symbol and module show exactly two calls, each with one schema, at `src/core/contract/x-intake-contract.ts:37` and `src/features/x/core/x-thread.ts:190`. Both build separate sets at module initialization. The variadic form and both single arguments arrived together in d9e76258 (#364, 2026-11-14). History shows no multi-schema caller.
+- What you tried to save it: The intake union is one schema. Nested alternatives, objects and array elements still use `namesIn` at `src/core/contract/zod-reasons.ts:45-51`. Bad bot answers affect issue paths after initialization, never the number of schemas. Flattening a one-element list of string arrays returns the same names in the same order.
+- Must keep working, and how to check it: Typecheck and run `test/x-intake-refused.test.ts:31-85` for issue codes on the outer answer and nested post without logging caller-supplied keys or text.
+- Step first: none
+- Goes before or with: independent of T24-6. Keep deriving each set from its own schema.
+- Rough lines that go: two wrapper lines.
+
+### R6-T24-3 Fixed post ID in the Reader fixture
+- Class: C. Verdict: stays. Merged from: U2-141.
+- Tidying only. All 15 calls share the value, but `test/reader-thread-fixtures.ts:50-54` uses it for both URL and content. Passing the same ID as `replyOf` at `test/digest-model.test.ts:27,30,82` makes the relationship explicit. Hardcoding it inside the helper only moves fixture data.
+

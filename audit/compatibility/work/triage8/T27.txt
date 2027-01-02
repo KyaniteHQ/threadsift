@@ -1,0 +1,96 @@
+<!-- nearest known entries: R4-T27-2, T27-10, R3-T31-2, T31-22; places not in those: none; places in no known entry at all: none -->
+### H01-16 Side-tab lint waiver
+- Kind: removal
+- Remove the components.css exception for the retired side-tab treatments.
+- Places: .impeccable/config.json:14–20.
+- Proof: d81fa6a7 and 8720203c changed the treatments. The blockquote and open item no longer draw the exempted bars in components.css. See web/src/reader/post-text.css:70 and web/src/library/library.css:386–395.
+- Needs a step first: none
+
+<!-- nearest known entries: T27-1, R2-T30-5, R5-T10-25, R5-T13-1; places not in those: none; places in no known entry at all: none -->
+### Y09-2 Retired design prototype in Docker context exclusions
+- Kind: removal
+- The exclusion covers the old prototype and any private files left beside it.
+- Places: .dockerignore:3 (`design/prototype`).
+- Proof: d320395e removed the tracked prototype. The remaining exclusions for its data and images (.gitignore:1 and vite.web.config.ts:21) and test/dev-server-files.test.ts:18 protect local remnants. No current producer recreates the prototype.
+- Needs a step first: Check every build checkout for ignored data and images and move any private copies outside the build context before dropping this protection.
+
+<!-- nearest known entries: R5-T27-9, R5-T30-203, R5-T01-4, R5-T02-25; places not in those: test/check-writes-guards.test.ts:42-51; places in no known entry at all: test/check-writes-guards.test.ts:42 -->
+### Y11-10 Empty source for a missing mutation target
+- Kind: removal
+- Drop the empty-string substitute for a missing path in withLosses.
+- Places: test/check-writes-guards.test.ts:42-51
+- Proof: The test copies the same TEXTS map that supplied every mutation target at lines 10-18. tools/checks/writes/source-model.ts:222-239 builds modules from those keys. The copy only replaces entries. A missing key would be a broken test invariant.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T27-9, R5-T27-16, R5-T26-9, R5-T27-14; places not in those: test/check-writes-guards.test.ts:118-120; places in no known entry at all: test/check-writes-guards.test.ts:118 -->
+### Y11-12 Missing table argument in a recognized write
+- Kind: removal
+- Drop the table === undefined alternative from conditionsPastTheKey.
+- Places: test/check-writes-guards.test.ts:118-120
+- Proof: tools/checks/writes/source-writes.ts:532-598 creates a write only with exactly one argument and stores that call as node. Wrapper and builder paths retain the original node. An unresolved table or missing key still warrants the separate key check.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T27-9, R5-T01-4, R5-T04-111, R5-T04-112; places not in those: test/check-writes-guards.test.ts:145-147; places in no known entry at all: test/check-writes-guards.test.ts:145 -->
+### Y11-13 Null revision value after isRaised
+- Kind: removal
+- Drop the empty-list path for null after filtering to raised revisions.
+- Places: test/check-writes-guards.test.ts:145-147
+- Proof: tools/checks/writes/source-writes.ts:470-472 explicitly requires a non-null value for isRaised. No mutation intervenes. Preserve that check in the predicate and carry the narrowed type forward.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T27-19, R5-T28-2, R5-T04-10, R5-T05-6; places not in those: test/passkey-device.ts:35-44; places in no known entry at all: test/passkey-device.ts:35 -->
+### Y11-14 Empty coordinates in the passkey fixture
+- Kind: removal
+- Drop the two empty-string defaults for x and y.
+- Places: test/passkey-device.ts:35-44
+- Proof: The fixture creates a P-256 EC public key itself and exports that key as JWK. Both coordinates are required for this key, and the fixture already encodes two fixed 32-byte lengths. Missing coordinates should fail fixture setup instead of emitting a malformed key. Keep the zero counter, which models a real device.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T27-19, R5-T02-12, R5-T02-22, R5-T04-9; places not in those: test/highlight-anchor.test.ts:160-167; places in no known entry at all: test/highlight-anchor.test.ts:160 -->
+### Y18-15 Textless paragraph in the selection fixture
+- Kind: removal
+- Remove the missing-node and empty-string substitutes when finding the phrase in the mock DOM.
+- Places: test/highlight-anchor.test.ts:160-167
+- Proof: The fixture creates five paragraphs with the same nonempty literal at line 67. Each first child is a text node. Missing text would mean the fixture failed before the selection, so assert that precondition. Keep the assertions that exercise real draft selection.
+- Needs a step first: none
+
+<!-- nearest known entries: R4-T27-1, R4-T30-1, T25-3, R5-T14-6; places not in those: none; places in no known entry at all: none -->
+### Y24-8 Missing token during X upload
+- Kind: removal
+- Narrow uploadedBatch to OpenBatch and remove its silent null-token return.
+- Places: src/features/x/core/x-check-end.ts:69-76.
+- Proof: Both callers require OpenBatch at src/features/x/core/x-check-batch.ts:30-31,57 and src/features/x/core/x-check-step.ts:93-94,107. Token presence is checked at :69 and :144 of those files respectively. Cancellation and settlement still need nullable tokens because timeout occurs before the latter check at :140.
+- Needs a step first: none.
+
+<!-- nearest known entries: T27-10, R2-T19-1, R5-T04-110, T07-5; places not in those: none; places in no known entry at all: none -->
+### Y43-11 Skill formatting exception with no remaining files to format
+- Kind: removal
+- Remove the .claude/skills/** ignore entry for the current tree.
+- Places: .oxfmtrc.json:5 ignorePatterns
+- Proof: The tracked .claude/skills tree contains only Markdown and extensionless LICENSE files. **/*.md already covers every Markdown file and the LICENSE files have no formatter in the ordinary oxfmt --check scan (package.json:24). This loses blanket exclusion of future non-Markdown skill sources.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T27-10, R5-T10-113, R5-T23-117, R5-T30-203; places not in those: tools/checks/writes/source-writes.ts:1016-1025; places in no known entry at all: tools/checks/writes/source-writes.ts:1016 -->
+### Y44-11 Wrong AST node types after indexed lookup
+- Kind: removal
+- Remove the alternate node types in the constructor, findMarker and opensDoor by narrowing the indexed result type.
+- Places: tools/checks/writes/source-writes.ts:195,216,218,1016-1025
+- Proof: tools/checks/writes/source-model.ts:227-240 indexes exclusively by node.type. These loops ask for VariableDeclarator or CallExpression respectively. Keep checks for absent initializers, destructuring and missing arguments, and checks on general tree walks.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T27-12, R5-T23-117, R5-T01-4, R5-T07-9; places not in those: none; places in no known entry at all: none -->
+### Y44-12 Impossible empty captures and index in the write checker
+- Kind: removal
+- Remove empty-string substitutes for an unmatched key list, a missing column capture and a missing slot index.
+- Places: tools/checks/writes/source-writes.ts:85-86,291-293,625
+- Proof: Each TABLE_KEY alternative captures either primary or unique, even for an empty list. Every inner match captures a nonempty column. Splitting on a dot always yields a first part and slotOf constructs it from the parameter index at lines 601-613. Keep support for parameters with no member.
+- Needs a step first: none
+
+<!-- nearest known entries: R2-T27-3, R5-T10-127, R5-T10-130, R5-T29-207; places not in those: web/src/grok-bot/use-grok-bot-form.ts:115; places in no known entry at all: web/src/grok-bot/use-grok-bot-form.ts:115 -->
+### Y45-15 Null saved webhook during removal
+- Kind: removal
+- Drop the separate non-null check in useRemove while retaining the normalized address comparison.
+- Places: web/src/grok-bot/use-grok-bot-form.ts:115
+- Proof: grokBotAddressOf always returns a string (src/core/contract/grok-bot-contract.ts:36–40), which cannot equal null. Also, lines 181–185 disable remove when unconfigured. Keep the comparison so an unsaved replacement survives.
+- Needs a step first: none
+

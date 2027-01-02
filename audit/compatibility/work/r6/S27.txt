@@ -1,0 +1,113 @@
+### S27-1 Different-version reload prompt
+- Kind: removal, my choice
+- The browser interprets a response shape mismatch or missing delete route as a different build and offers Reload.
+- Places: web/src/base/version-message.ts:5 showOtherVersion, web/src/base/text.ts:327 OTHER_VERSION.
+- Proof: web/src/base/calls.ts:167–172 already rejects invalid JSON shapes. The other caller at web/src/store/library-deletions.ts:32 handles no-route from web/src/store/delete-api.ts:51 and web/src/store/deletions.ts:64. A missing time header or malformed response can happen today, but neither establishes version skew. Keep the refusal and generic failure feedback, including removing the special suppression at web/src/store/deletions.ts:146. Commit 5218ebc4 introduced the prompt. Removing it loses the shortcut for tabs open across updates.
+- Needs a step first: Close old tabs before switching builds and reopen on the new Instance.
+
+### S27-2 Replacement navigation to an Item
+- Kind: removal
+- Drop the Item destination arm of the replace event and its arbitrary destination parameter.
+- Places: web/src/base/route-state.ts:43,200–204 reduceRoute, web/src/base/routing.ts:32,131–133 Route.replace.
+- Proof: web/src/app/App.tsx:28,38 only replaces an owner-only page with LIBRARY_PATH, which is / at web/src/base/address.ts:9. Commit ccddf067 removed the topic redirect. The visit guard still matters. Item stepping and rapid opens use replaced directly at web/src/base/route-state.ts:167,198 and still need back.
+- Needs a step first: none
+
+### S27-3 Bot setup double failure fallback
+- Kind: removal
+- The outer FAILED value and failed-result parameter of useRead have no remaining rejecting loader.
+- Places: web/src/bot-setup/BotSetupPage.tsx:11–23 readBotSetup, web/src/base/use-read.ts:6,15–21.
+- Proof: Both promises passed to Promise.all run through web/src/base/loaded.ts:7–15 settled, which catches even synchronous load errors and returns a failed value. Neither rejection reaches the outer catch. Commit 1a54df54 removed the Reddit useRead caller. Keep the abort guard and both per-request failure states, including when both fail.
+- Needs a step first: none
+
+### S27-4 Signal-free AI settings read
+- Kind: removal
+- Remove optionality from fetchAiSettings signal.
+- Places: web/src/data/ai-api.ts:25–26.
+- Proof: a0b1c2e1 made the signal optional for a no-argument refresh removed in f1a13651. The only remaining binding at web/src/settings/settings-reads.ts:15–19,30–34 passes through web/src/base/loaded.ts:12 with an AbortSignal. Keep fetchTokens optional because web/src/settings/use-tokens.ts:46 still omits it.
+- Needs a step first: none
+
+### S27-5 Signal-free owner key activation
+- Kind: removal
+- Remove optionality from activateOwnerKey signal.
+- Places: web/src/data/access-api.ts:90–91.
+- Proof: f9abb515 replaced the direct one-argument activation with the retry path. web/src/data/reset-retry.ts:49–50,87 always supplies the caller signal or a combined deadline. The shared askAccess options still serve requests without a signal.
+- Needs a step first: none
+
+### S27-6 Initially open toggle
+- Kind: removal
+- The initial parameter survives the removal of the variable starting state.
+- Places: web/src/base/use-toggle.ts:3–4 useToggle.
+- Proof: 34bef84c removed useToggle(startsOpen). The sole caller at web/src/frame/FilterGroups.tsx:110 passes false. Keep toggling after mount.
+- Needs a step first: none
+
+### S27-7 Zero as a separate timer off switch
+- Kind: removal
+- Only the armed === 0 branch is dead.
+- Places: web/src/base/use-form.ts:87–89 useAfter.
+- Proof: All calls pass booleans except web/src/kit/use-copy-text.ts:23. That expression yields false until copied is true, which is set together with incrementing presses at lines 30–31 in the same async completion. The count never resets. Keep numeric dependencies so successive copies restart the timer, the behavior added in 2e04d320.
+- Needs a step first: none
+
+### S27-8 Unarmed activation callback defaults
+- Kind: removal
+- The initial send returning other and sending returning false cannot be called.
+- Places: web/src/data/held-activation.ts:18–23 holdActivation.
+- Proof: settleActivation checks live before attempt at lines 43–49,69–73. An armed hold can only come from arm at lines 29–32, which installs both actual callbacks synchronously. web/src/kit/use-activation.ts:29–39 registers and arms the hold. Keep the unarmed state and real other outcome at web/src/kit/use-activation.ts:19–23.
+- Needs a step first: none
+
+## Looked old but stays
+
+- web/src/base/routing.ts:39–44 and web/src/base/route-state.ts:94–110 handle browser-created history entries and in-page navigation. The old from field removed in 5218ebc4 is never interpreted.
+- web/src/data/access-api.ts:69 and web/src/base/reset-messages.ts:35 handle current configuration changes. A configured code takes precedence even on a log form and has no timer, and restarting without log recovery can return a short-code refusal (src/features/access/core/owner-keys.ts:120,152–161).
+- web/src/base/reset-messages.ts:16 history restores a same-build write after reload (web/src/access/use-log-reset.ts:14–18).
+- web/src/base/x-text.ts:67–68 cover unreadable stored verification with a null note for new and existing Items (src/features/x/core/x-verify-publish.ts:21–35, web/src/paste/paste-card.ts:96–108).
+- web/src/base/text.ts:308 interrupted is written when restoring an open Digest (src/features/backup/core/restore-rewrites.ts:55).
+- web/src/bot-setup/bot-setup-text.ts:47 describes creating two tokens today. Only the newest can report an install (src/features/ai/core/bot-install.ts:86–94,104–108). web/src/base/setting-exceptions.ts:50–51 flags a refused normal bot update (same file lines 44–46).
+- web/src/bot-setup/bot-setup-page.css:53 excludes live announcements rendered beside the webhook form by web/src/grok-bot/WebhookForm.tsx:39 and web/src/kit/Announcement.tsx:12–15.
+
+## Files
+
+- read web/src/base/plural.ts
+- read web/src/base/poll-interval.ts
+- read web/src/base/provided.ts
+- read web/src/base/reset-messages.ts
+- read web/src/base/reveal.ts
+- read web/src/base/route-state.ts
+- read web/src/base/routing.ts
+- read web/src/base/saved-label.ts
+- read web/src/base/setting-context.ts
+- read web/src/base/setting-exceptions.ts
+- read web/src/base/settings-text.ts
+- read web/src/base/storage-change.ts
+- read web/src/base/text.ts
+- read web/src/base/topmost-modal.ts
+- read web/src/base/unavailable.ts
+- read web/src/base/use-escape-dismissal.ts
+- read web/src/base/use-flow.ts
+- read web/src/base/use-form.ts
+- read web/src/base/use-hidden-result.ts
+- read web/src/base/use-latest.ts
+- read web/src/base/use-polling.ts
+- read web/src/base/use-read.ts
+- read web/src/base/use-ticket.ts
+- read web/src/base/use-toggle.ts
+- read web/src/base/version-message.ts
+- read web/src/base/wait-text.ts
+- read web/src/base/when-on-page.ts
+- read web/src/base/write-deadlines.ts
+- read web/src/base/x-api-text.ts
+- read web/src/base/x-text.ts
+- read web/src/bot-setup/BotSetupAddress.tsx
+- read web/src/bot-setup/BotSetupPage.tsx
+- read web/src/bot-setup/BotSetupStep.tsx
+- read web/src/bot-setup/BotSetupSteps.tsx
+- read web/src/bot-setup/BotSetupTask.tsx
+- read web/src/bot-setup/BotSetupTemplate.tsx
+- read web/src/bot-setup/BotSetupToken.tsx
+- read web/src/bot-setup/BotSetupWebhook.tsx
+- read web/src/bot-setup/bot-setup-page.css
+- read web/src/bot-setup/bot-setup-text.ts
+- read web/src/bot-setup/use-bot-token.ts
+- read web/src/data/access-api.ts
+- read web/src/data/ai-api.ts
+- read web/src/data/database-context.ts
+- read web/src/data/held-activation.ts

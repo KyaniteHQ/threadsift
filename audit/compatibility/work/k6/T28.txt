@@ -1,0 +1,267 @@
+### R5-T28-1 Empty content for a registered response that has content
+- Class: B
+- Verdict: delete now
+- Merged from: Q14-8
+- What it is, and which older thing it serves: an unreachable second empty media map, with no older format involved.
+- Places:
+  - `src/http/served-document.ts:29` (`registeredSchemas`): use `"content" in response ? response.content : {}`.
+- Proof: the source is route registration at :20-28. The response builders provide actual maps, including JSON at `src/http/openapi.ts:30` the image map at `src/features/item/http/file-routes.ts:27` and ZIP at `src/features/backup/http/export-routes.ts:97`. A search of HTTP declarations found no explicit null or undefined map. The fallback dates to 4cc5f0d4 (#677, 2026-11-20).
+- What you tried to save it: bodyless responses and references still take the absent arm. Neither runtime response bodies nor uploaded documents populate the registry.
+- Must keep working, and how to check it: OpenAPI schema and pattern checks in `test/served-routes.test.ts` and `test/openapi.test.ts`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression shortens.
+
+### R5-T28-2 Missing first or last piece of a split string
+- Verdict: stays (an independent judge: Missing first or last piece of a split string: Indexed access under `tsconfig.json:12` accounts for the defaults. Slices, regexes, coercions and new fixture exports reimplement string extraction. The few directly droppable destructuring defaults are the same type housekeeping.)
+- Merged from: Q14-45, Q14-48, Q14-50, Q14-51, Q14-52, Q14-54, Q14-55, Q14-56, Q14-57
+- What it is, and which older thing it serves: defaults on guaranteed string pieces. These are dead alternatives, unrelated to a data version.
+- Places (use slices or remove the suffix from the first separator onward to keep a string under `tsconfig.json:12`, which checks indexed access):
+  - `tools/ui-notes/show-link.ts:85` (`link`): trim once, then slice from the last newline index plus one. Keep validation of the resulting link.
+  - `tools/checks/writes/stored-state-rules.ts:244` (`table`): use `column.replace(/\..*$/su, "")`.
+  - `test/session-revocation.test.ts:23` (cookie pair): use `cookie.replace(/;.*$/su, "")`.
+  - `test/activation-fixture.ts:113` (`jar.cookie`): same for `set`, retaining the missing-header guard.
+  - `test/instance-session.ts:21` (`pair`): same for `header`, keeping :19 and :23.
+  - `tools/sample-instance/instance.ts:202` (`cookie`): same for `first`.
+  - `test/guarded-delete-session.test.ts:42` (`name`): take the prefix before equals in the same way.
+  - `test/x-api-room.test.ts:39` (`id`): use `pathname.slice(pathname.lastIndexOf("/") + 1)`.
+  - `test/owed-reads.test.ts:43` (`id`): same. Preserve the numeric check.
+  - `test/digest-prompt.test.ts:109` (catalog): remove the suffix with `/\n.*$/su` before JSON parsing.
+  - `test/credential-states.test.ts:80` (`table`, `column`): slice around the dot inserted by the SQL at :18.
+  - `test/openapi.test.ts:144` (`method`, `path`): slice around the first space. Both producers at :130,133 put one there.
+  - `test/highlight-note-box.test.ts:27,37` (`BEFORE`, `AFTER`): import the two strings directly and delete the split. Keep `textHolding` for :115.
+  - `test/passage-fixtures.ts:8,10`: export the two existing strings for that import. Line 12 concatenates them around the marker.
+  - `tools/checks/doc-refs.ts:40,51` (`topLevel`, `isPath`): take the prefix before slash, use `path.includes("/")` for the nonempty rest tests at :53,55,57.
+  - `tools/checks/doc-refs.ts:78,145` (`target`, `spans`): strip from the first hash or question mark, or from the first pair of whitespace characters respectively. Keep the comma split.
+  - `tools/checks/writes/source-writes.ts:625` (`index`): drop its default. Number at :626 accepts the inferred type. Preserve the member check.
+  - `tools/case-folding/build.ts:34-35` (`from`): strip comments with `line.replace(/#.*$/su, "")`, split directly on semicolon, remove the first default and trim `String(from)`. Keep status and destination defaults for incomplete rows.
+  - `src/core/contract/addresses.ts:56-57,76-78` (`head`, `text`): remove first-element defaults only. Use `String(head)` at parseGroups and bind the CIDR first piece to a string before its uses. Preserve null input handling, tail, extra and length checks.
+  - `src/core/contract/body-text.ts:5` (`mediaType`): strip the suffix from the semicolon. Keep the null header default.
+  - `src/features/item/core/image-download.ts:62,82` (`type`): remove the default and pass `String(type)` to checked. Keep the parameter and payload checks.
+  - `web/src/base/messages.ts:27-29` (`before`): drop the first default. Both [text] and splitting on the nonempty TITLE give a first piece. Return `before: String(before)` and keep the absent suffix handling.
+  - `web/src/settings/ai-text.ts:153-155` (`signedOutParts`): slice around the command placeholder in both templates (:133,144).
+  - `test/short-links-together.test.ts:92-99` (`name`): remove the name default and use its string value in both interpolations.
+  - `test/sealed-secret.test.ts:54` (`tag`): remove its default. Keep the tests for malformed parts.
+  - `test/bot-script-commands.ts:107-108` (`block`): take the prefix before the newline, indent and esac marker, or the whole remainder when absent.
+- Proof: the separators consume at least one character and there is no zero limit. Even an empty input yields one empty string. The first and last pieces thus always exist. The credential, OpenAPI and highlight pairs have stronger producer guarantees above. History for the reported lines, in raw order (all 2026): 1b02de17 (#1006 Dec 11), 15868267 (#1384 Dec 28), 0d1ad16f (#1085 Dec 17), 16b3da46 (#1144 Dec 24), a18fc5a9 (#1326 Dec 27), c22a4f2d (#1284 Dec 26), 7a3cc556 (#1397 Dec 28), a230d510 (#926 Dec 4), c12384c7 (#1452 Dec 31).
+- Further first-piece defaults found by searching indexed access and destructuring in the tree. Line history (2026) includes the sample cookie in 1b02de17 above, session cookies in b7b7c984 (#1001 Dec 10) and c458c58e (#1375 Dec 27), owed reads in fdecfec6 (#1447 Dec 30), docs checks in 5a4f4fcb (#1430 Dec 29), writes in 4f09c6d6 (#1391 Dec 28), case folding in c9d3e59e (#161 Nov 8), addresses in c66a93c9 (#16 Nov 5), media parsing in 2ab51b74 (#182 Nov 9), messages in 5218ebc4 (#1140 Dec 24), AI text in 42d1a11d (#813 Nov 27), short links in 1834cc15 (#1297 Dec 26), the sealed test in 11b9f845 (#1434 Dec 29) and bot checks in 7201a96f (#1396 Dec 28).
+- What you tried to save it: no separator returns the input, trailing separators give an empty last string, and a missing cookie header is handled before splitting. A second piece in arbitrary input has no such guarantee. Preserve missing fields, bad input rejection and every independent validation.
+- Must keep working, and how to check it: compare prefixes and suffixes for empty, absent, repeated, leading and trailing separators. 54 direct comparisons passed. Run the named tests and the owner-key lost-answer test for the activation fixture.
+- Step first: none
+- Goes before or with: change both highlight files together. Other sites are independent.
+- Rough lines that go: one fixture line and one fallback per extraction. A named separator index can cost a line.
+
+### R5-T28-3 Export of the HTTP gate type
+- Class: A (Reddit account route gates)
+- Verdict: delete now
+- Merged from: Q14-66
+- What it is, and which older thing it serves: the type export served AccountGate in the removed Reddit account routes.
+- Places:
+  - `src/http/access.ts:69` (`Gate`): drop only `export`.
+- Proof: repository-wide word search finds the type only here and in the local signatures at :183,191,195,218. 5f9f8fe6 introduced the export. 1a54df54 removed the last import and AccountGate alias in reddit-account-routes.ts.
+- What you tried to save it: route declarations infer the return type of access. No external import, re-export consumer or published client needs the name. The type still constrains middleware internally.
+- Must keep working, and how to check it: typecheck both projects and run the served route tests.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one keyword.
+
+### R5-T28-4 Missing keys in a custom CLI settings submission
+- Verdict: stays (an independent judge: Missing keys in a custom CLI settings submission: Today’s live smoke script sends a model without effort at `smoke/live.spec.ts:93-102` and expects success. The owner PUT at `src/features/ai/http/ai-routes.ts:49-53` accepts this through `src/core/contract/ai-settings-contract.ts:18-28`. Requiring both keys breaks that caller. Editing it to send a blank hides the loss. Model alone is a current choice at `docs/guides/providers.md:21`.)
+- Merged from: Q4-15
+- What it is, and which older thing it serves: the private form accepts omitted model and effort keys as an alternative to blank strings. The distinction disappears before saving.
+- Places:
+  - `src/core/contract/ai-settings-contract.ts:18` (`cliField`): remove `.optional()`.
+  - `src/core/contract/ai-settings-contract.ts:27-28`: pipe into `custom.shape.model.unwrap()` and `custom.shape.effort.unwrap()`. Removing only the first optional fails typecheck because the pipes still accept undefined.
+  - `smoke/live.spec.ts:96`: include `effort: ""` in the request only. Keep the saved expectation at :101.
+- Proof: `src/features/ai/http/ai-routes.ts:49-53` is the owner PUT, outside the agent API. Searches for the path, custom choice and save function found just one product sender, `web/src/settings/use-ai-form.ts:127`, whose `web/src/settings/ai-form-input.ts:10-11` always sends both strings. The smoke request dates to e16c8ea4 (#597, 2026-11-18), the optional input wrapper to 72853412 (#899, 2026-12-01).
+- What you tried to save it: model alone and effort alone are real choices (`docs/guides/providers.md:21`). Keep `src/core/contract/provider-families.ts:6-12,22-30` intact for blanks, stored choices and views. The sample at `tools/sample-instance/seed.ts:105-108` uses recommended and `test/library-fixtures.ts:62-65` uses CLI defaults. The smoke caller can still select just the model. An omitted key now fails request validation.
+- Must keep working, and how to check it: directly parsed six combinations in the copy. Each single blank normalized to undefined, two populated strings passed, both blanks and both omission cases failed as intended. No live Provider call.
+- Step first: none
+- Goes before or with: smoke request change in the same patch
+- Rough lines that go: one optional modifier, no whole lines.
+
+### R5-T28-5 Wrong status and code together in a Save refusal
+- Verdict: stays
+- Merged from: Q4-36 (Reddit also covered by T28-12)
+- What it is, and which older thing it serves: the Extension refuses mismatched 400 replies from the configured server. It gives these combinations no old-client meaning.
+- Places:
+  - `extension/lib/refusal.ts:7-11,30-45,48-59,63-69` (`RefusalSchema`, `refusedState` and callers): keep.
+  - `extension/lib/save-request.ts:37-38`: keep parsing the response independently of status.
+- Proof: `src/core/contract/error-wire.ts:12` names both request codes. The schema accepts them without inspecting HTTP status. The exhaustive switch (including b18827cf, #1092, 2026-12-20) maps them to failure for 400. Reddit joined that failure group with the link-only change (1a54df54, #1438, 2026-12-30).
+- What you tried to save it: the normal Instance uses 401 and 413, and `extension/lib/save.ts:56` sends Reddit URLs alone. But a misconfigured endpoint returning 400 with a valid error body reaches these cases today. Deleting the labels leaves `code satisfies never` invalid and would return a string instead of a failure object. Replacing the exhaustive switch with a catch-all just restyles the refusal and loses exhaustiveness.
+- Must keep working, and how to check it: parsed 400 bodies with each of the three codes and got `{ kind: "failed" }` in all three cases. Keep 401, 413 and address checking distinct.
+- Step first: none
+- Goes before or with: independent of deleting the old Extension requests
+- Rough lines that go: 0
+
+### R5-T28-6 Rejecting an already checked Codex recommendation
+- Verdict: stays (an independent judge: Rejecting an already checked Codex recommendation: `src/targets/node/codex-cli.ts:91-94` narrows the shared resolver’s result. Removing the guard requires duplicating the live configuration logic in `src/targets/node/slotted-cli.ts:94-105`.)
+- Merged from: S03-7
+- What it is, and which older thing it serves: a second catalog validation during startup that cannot refuse.
+- Places:
+  - `src/targets/node/codex-cli.ts:91-94` (`surfacesPass`): build text config directly as `{ kind: "cli", model: this.recommendation?.model ?? null, effort: this.recommendation?.effort } as const`. Delete the early refusal.
+- Proof: :74-77 retains only a slug and level found together. The same catalog and exact slug lookup at :122-125 produce the same slug in `src/targets/node/slotted-cli.ts:102-105,117-123`. An absent recommendation goes straight to defaults. The probe was added by 71d21ae9 (#1462, 2026-12-31). Its startup caller is `src/targets/node/codex-check.ts:6-9`.
+- What you tried to save it: a changed CLI installation can fail the actual probes, but no second catalog read or intervening mutation precedes the duplicate check. Preserve both probes at :95-108, picture selection at :197-200 and selection errors for custom settings.
+- Must keep working, and how to check it: all six fake CLI cases in `test/codex-surface.test.ts` passed.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two checks/lookup lines replaced by one configuration.
+
+### R5-T28-7 Unrouted requests in the registered route origin check
+- Class: B
+- Verdict: delete now
+- Merged from: S09-8
+- What it is, and which older thing it serves: a second route to bypass origin checking, unused since the separate unmatched plan.
+- Places:
+  - `src/http/access.ts:90` (`originCheck`): keep only `who === "self"` in the first condition.
+- Proof: 4cc5f0d4 (#677, 2026-11-20) added both paths. `Who` at :60 excludes unrouted from `planOf` at :101-106. The sole other caller, via :95-98 and `src/http/derived-refusals.ts:59,111-123`, inspects registered operations at `src/http/app.ts:36` before :48 adds the catch-all.
+- What you tried to save it: an unknown API route or unsupported method hits `src/http/access.ts:218-231` and `src/http/unrouted.ts:15` directly. Keep their explicit none policy. Later verification at `src/http/app.ts:54` uses handler identity, not this function.
+- Must keep working, and how to check it: served route and OpenAPI tests, including the demo.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one comparison.
+
+### R5-T28-8 Empty policy handler group
+- Verdict: stays (an independent judge: Empty policy handler group: `src/http/policy-check.ts:16-37` needs the guard for indexed array access. Changing the map construction and tuple types restates the grouping invariant.)
+- Merged from: S09-10
+- What it is, and which older thing it serves: an empty member list inside a nonempty route group. It has no producer.
+- Places:
+  - `src/http/policy-check.ts:16,22` (`problemsOf`): take `readonly [H, ...Array<H>]` and test only `whoOf(first) === undefined`.
+  - `src/http/policy-check.ts:31-37` (`handlersByRoute`): return readonly nonempty tuples, store mutable `[H, ...Array<H>]` values, insert `[handler]` on first sight and append thereafter.
+- Proof: :37 adds a handler on every insertion. The only invocation at :51 iterates this map directly. Policy check from 5f9f8fe6 (#640, 2026-11-20), shared grouping from ffbdaa21 (#1102, 2026-12-20).
+- What you tried to save it: filtering out every handler creates no group. Preserve the ports check at :50 and the missing access and method diagnostics. The other consumer at `src/http/derived-refusals.ts:123` supplies an empty array for an absent key to its own reader, never to `problemsOf`.
+- Must keep working, and how to check it: typecheck and start the app through the OpenAPI tests. Direct policy checks also rejected empty apps and ordinary middleware first, accepted a gate first and preserved group order.
+- Step first: none
+- Goes before or with: both type changes together
+- Rough lines that go: one condition, about neutral after typing.
+
+### R5-T28-9 Synthetic root on the article server
+- Verdict: stays (an independent judge: Synthetic root on the article server: `tools/extension-save-target.ts:47` handles the broad IncomingMessage type. String coercion or a new guard replaces it.)
+- Merged from: S22-14
+- What it is, and which older thing it serves: the package check supplies "/" for an absent server request target.
+- Places:
+  - `tools/extension-save-target.ts:47` (`serveArticle`): use `articlePage(String(request.url))` for the broad Node type or narrow to a string with an explicit invalid-request refusal.
+- Proof: :45-48 is registered only via :202 and :55-57 as a Node HTTP server listener. Node 26.15.1's `internal/http/incoming` initializes url to a string. `internal/http/common` substitutes the accumulated parser URL when headers arrived in pieces, then assigns it before dispatch. Four in-memory HTTP requests through Node's server parser delivered strings for root, query, article and OPTIONS star targets. The fixture dates to ad95a08d (#1038, 2026-12-13).
+- What you tried to save it: client responses also use IncomingMessage but cannot call this listener. Empty strings already bypass the substitute. Invalid requests remain subject to HTTP parsing. Do not change the separate forwarding code.
+- Must keep working, and how to check it: the Chromium package check should still see path-specific titles and article text. No browser run here.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one default.
+
+### R5-T28-10 A session answer that says loading
+- Class: B
+- Verdict: delete now
+- Merged from: S28-14
+- What it is, and which older thing it serves: the completed check event permits a local pending state that no check returns.
+- Places:
+  - `web/src/data/session-state.ts:25` (`SessionEvent`): use `Session | typeof UNREACHABLE` for answer.view.
+  - `web/src/data/session-state.ts:33`: infer `UNREACHABLE` from the object with `as const` instead of annotating it as View.
+  - `test/session-unreachable.test.ts:18` (`answered`): narrow the parameter to `Exclude<View, { state: "loading" }>` so :22 can construct an answer.
+- Proof: the sole app producer `web/src/app/use-session-view.ts:20-27,43-51` awaits `web/src/data/access-api.ts:74-75`. `src/core/contract/access-wire.ts:18-31` permits setup, demo, signed-out and signed-in. Failures produce unreachable. Current event shape from c93c3c4e (#1043, 2026-12-13), broad constant from 82a6a08c (#333, 2026-11-13).
+- What you tried to save it: abort, malformed JSON and stale answers cannot produce loading. Retain View, LOADING and local transitions at `web/src/data/session-state.ts:4,32,92,109` and the stale-answer rules at :59-77.
+- Must keep working, and how to check it: the submitted trial reports both session-unreachable and session-first-read passed, including retention of an open library.
+- Step first: none
+- Goes before or with: the test helper change
+- Rough lines that go: one type alternative.
+
+### R5-T28-11 Mixed required fields when there are no required fields
+- Class: A (old AI Provider form with variable field lists)
+- Verdict: delete now
+- Merged from: S29-16
+- What it is, and which older thing it serves: general counting left after other forms stopped asking whether any field was required.
+- Places:
+  - `web/src/kit/FormField.tsx:191-196` (`isMixed`): remove. Keep InputKind and RequiredLegend.
+  - `web/src/grok-bot/GrokBotFields.tsx:6,44`: drop that import name and set marked to `!inSetting && !keyRequired`.
+- Proof: the sole call passes exactly two fields. Address is always required (:11-18), and key kind follows keyRequired (:27-29,42). The count is one or two. Generic check introduced in 21027ace (#503, 2026-11-17), variable-list AiFields call removed in 5218ebc4 (#1140, 2026-12-24).
+- What you tried to save it: changing the address can require the key again. Reading keyRequired preserves this, whereas testing whether a key was saved would be wrong. Settings still suppresses the legend.
+- Must keep working, and how to check it: outside Settings the legend appears only for an optional key. All four combinations of inSetting and keyRequired gave the same result in the submitted comparison.
+- Step first: none
+- Goes before or with: change both files together
+- Rough lines that go: 6
+
+### R5-T28-12 Missing cursor after successful page validation
+- Verdict: stays (an independent judge: Missing cursor after successful page validation: `test/item-list-order.test.ts:61,91,110` repeats the required-field assertion already enforced by `src/core/contract/item-route-wire.ts:34-45`.)
+- Merged from: S44-8
+- What it is, and which older thing it serves: three impossible undefined alternatives after a required nullable field was parsed.
+- Places:
+  - `test/item-list-order.test.ts:61,91,110`: retain each non-null assertion and remove only the conjunction testing undefined.
+- Proof: page at :25-30 calls `test/instance.ts:265` with `ItemReadResponseSchema`. It inherits required next from `src/core/contract/item-route-wire.ts:34-45` (fcef1de7, #656, 2026-11-20). Assertions from e3c57445 (#1290) and 1834cc15 (#1297), both 2026-12-26.
+- What you tried to save it: a malformed page missing next already fails parsing. An exhausted page gives null and must still fail these assertions. Keep optional counts checks. No change to the boundary refusal.
+- Must keep working, and how to check it: all five tests in this file passed, including cross-order refusal.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: three comparisons.
+
+### R5-T28-13 Null text of a sample highlight text node
+- Verdict: stays (an independent judge: Null text of a sample highlight text node: `tools/sample-instance/seed-highlights.ts:27-30` sees Node’s nullable textContent despite SHOW_TEXT. String coercion merely satisfies that type.)
+- Merged from: S45-11
+- What it is, and which older thing it serves: an empty-string substitute for the text of a Text node.
+- Places:
+  - `tools/sample-instance/seed-highlights.ts:30` (passage offset): use `String(node.textContent).indexOf(text)` to retain the string type under the broader Node declaration.
+- Proof: :27-29 calls nextNode with SHOW_TEXT. Only Text nodes pass, and their textContent is their string data. This code came with 520bbf5f (#1300, 2026-12-26).
+- What you tried to save it: the root is the body but is never returned by nextNode. Empty or detached Text still has a string. Null from traversal ends the loop before this expression.
+- Must keep working, and how to check it: seed the sample library and verify the range endpoints at :35-36 still select the exact passage. Four Text nodes, including an empty one, gave identical strings in a LinkeDOM check. No sample browser run here.
+- Step first: none
+- Goes before or with: independent of the later dispatch at :40
+- Rough lines that go: one fallback.
+
+### R5-T28-14 Global flag diagnostic for a Unicode-only regular expression
+- Class: B
+- Verdict: delete now
+- Merged from: S48-7
+- What it is, and which older thing it serves: a pattern diagnostic that cannot fire.
+- Places:
+  - `test/served-routes.test.ts:117` (`faultOf`): compile with `Reflect.construct(RegExp, [value, "u"])`, then return null. This keeps compilation without a lint failure for a discarded new expression.
+- Proof: :113 requires a string, and the sole supplied flag is u. No string adds a global flag to that constructor. Introduced by 7a3cc556 (#1397, 2026-12-28). The diagnostic occurs only here. The submitted checks confirmed a malformed bracket still throws and no accepted sample enabled global matching.
+- What you tried to save it: a trailing flag in the serialized text is detected separately at :114. Invalid syntax still throws into :118-120. Keep both checks.
+- Must keep working, and how to check it: run the four served-routes tests. Check that bad syntax still reports the offending pattern.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one unreachable diagnostic.
+
+### R5-T28-15 Omitting the description prop of a choice group
+- Class: A (Obsidian destination selector)
+- Verdict: delete now
+- Merged from: U2-23
+- What it is, and which older thing it serves: the removed Obsidian destination selector omitted this prop altogether.
+- Places:
+  - `web/src/kit/SettingParts.tsx:41` (`Choices`): use `describedBy: string | undefined`. Keep the attribute binding at :47.
+- Proof: 5218ebc4 (#1140, 2026-12-24) included the prop-less Destination call. 11b9f845 (#1434, 2026-12-29) deleted it. All remaining calls supply the key at `web/src/settings/SavedToggle.tsx:42`, `web/src/settings/XReaderChoice.tsx:53` and `web/src/look/LookChoices.tsx:44`.
+- What you tried to save it: no notes in `web/src/look/look-row.ts:55-58` yields undefined, still a permitted value. React can still omit the attribute.
+- Must keep working, and how to check it: typecheck all callers and inspect radio groups with and without a note.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one question mark.
+
+### R5-T28-16 Zero delay when an unavailable X check has exhausted retries
+- Verdict: stays (an independent judge: Zero delay when an unavailable X check has exhausted retries: `src/features/x/core/x-verify-job.ts:39-44` needs narrowing for the separate lookup. Inlining the predicate from `src/core/jobs/job-retry.ts:9-14` reorganizes the same decision and retains the available-slice zero.)
+- Merged from: U3-7
+- What it is, and which older thing it serves: a dead immediate retry after the terminal check.
+- Places:
+  - `src/features/x/core/x-verify-job.ts:3`: drop the isLastAttempt import only.
+  - `src/features/x/core/x-verify-job.ts:39-44` (`slice`): compute `const delay = asked.unavailable ? retryDelayMs(job.attempts) : 0`, take the existing gave-up return if delay is undefined, then use `Date.now() + delay`.
+- Proof: `src/core/jobs/job-retry.ts:9-14` defines the predicate as exactly this lookup returning undefined. No await or write intervenes. Terminal handling from 793c7533 (#335, 2026-11-14), lookup form from 974e42de (#619, 2026-11-19).
+- What you tried to save it: a missing delay even for an out-of-range attempt already ends an unavailable check. An available partial slice still needs zero and must not consume an attempt. Keep :37 and :45-47.
+- Must keep working, and how to check it: all eight tests in `test/x-verify-job.test.ts` passed.
+- Step first: none
+- Goes before or with: independent of stored verification changes
+- Rough lines that go: one fallback and one lookup.
+
+### R5-T28-17 Overridden Marker navigation stroke width
+- Verdict: stays (an independent judge: Overridden Marker navigation stroke width: `web/src/frame/frame.css:163-164` repeats a size in one rule. Folding the winning size into the shorthand only restyles the declaration.)
+- Merged from: U4-41
+- What it is, and which older thing it serves: a background size overridden in the same declaration block. The Marker stroke is a URL, as defined in `design/system/styles/marker.css:56,152-192`.
+- Places:
+  - `web/src/frame/frame.css:163-164` (Marker current link): put `/ 100% 0.42em` in the shorthand in place of `/ auto 0.42em`, then delete the separate background-size declaration.
+- Proof: both declarations arrived in 5218ebc4 (#1140, 2026-12-24). The later longhand wins for every match of the same rule.
+- What you tried to save it: the narrower tab selector at :167-170 still overrides the width and position. Keep the stroke variable, no-repeat, position and text decoration. Both sizes are valid with the same image and position.
+- Must keep working, and how to check it: computed Marker sizes should be 100% by 0.42em for a regular current link and 5.5em by 0.42em for a current tab.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### CHANGE R1-T28-1
+- From: S20-16
+- Add places: `src/targets/node/slots.ts:31-37` (`handOver`), delete the aborted branch including its recursive pass. Keep :14, :23-29, :38-42 and :84. Abort still removes a queued waiter. Handover still unregisters its listener.
+- Correct: the earlier entry calls this a real race. In 6d71d048 (#308, 2026-11-12) a script could release synchronously from an earlier abort listener. No current owner can do so. Node 26.15.1's internal `abortSignal` sets dependent flags before dispatch but calls `runAbort` synchronously for the source and dependents. A release must run *within* that dispatch to see a still-queued aborted waiter. The two acquire sites keep release private. `src/targets/node/page-reader.ts:74-103` runs the finally on an async continuation and `src/targets/node/slots.ts:75-85` schedules a promise reaction even with no holds. Neither job completion nor shutdown runs those continuations inside an abort listener. Text and picture calls use fresh composite signals (`src/targets/node/slotted-cli.ts:161-171`, `src/targets/node/codex-cli.ts:156-158`). No listener stops abort propagation. A later abort after a grant cannot be caught here either.
+- Check: in the submitted trial without both guards, six runs varied listener order and when the holder finished relative to abort. Every canceled waiter got null and the next got the slot. Keep cleanup holds and the page reader's post-acquire check. Same verdict, delete now, seven more lines.

@@ -1,0 +1,164 @@
+# P03: candidates
+
+### P03-1 Lookup of a YouTube Item under other stored spellings
+- Kind: removal
+- What / which older thing it serves: Every lookup of a link also searches the Items stored under another spelling of a YouTube address (`m.youtube.com/watch?...`, or a query that is dropped today), and picks the oldest. It serves Items saved before the present normalisation.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-141` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, the database read in `storedLink`, `addresses` of `Naming`, `firstStored`); callers `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/paste/core/page-save.ts:68`, `src/features/item/core/item-filters.ts:63,95`, `src/features/access/core/agent-token-budget.ts:164`; the second half of the return in `src/features/item/core/captured-page.ts:43` (`identity === parseLink(key).normalizedUrl`); tests `test/kernel-reads.test.ts:237-290` and `test/item-list-order.test.ts:124`; `docs/architecture/speed.md:35`.
+- Proof: Introduced by 72853412 (1 December): "When only older spellings exist, reuse the lowest matching Item id". d912940c (28 December) kept it only for spellings "a Paste can store", with `https://m.youtube.com/watch?t=1&?v=abc123` as the proof case. 8e9fe1cb (29 December) fixed `youtubeAddress`, so that address is now stored as `youtube.com/watch?v=...`, and the test was changed to say so. Every new `items.normalized_url` comes from `parseLink`. I ran `parseLink` over its own output for about 630,000 generated YouTube addresses. The output changed only for queries with two adjacent question marks inside them, such as `?t=1&??v=abc`. An exact match on the normalised address is therefore enough. The exact lookup, `item_aliases` for short links and `needsResolving` stay.
+- What is lost: for a malformed address with `&??`, the stored spelling and the clean spelling can become two Items. A loop or a `?` strip in `youtubeAddress` closes that, if it matters.
+- Needs a step first: yes. In each Instance, find the Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, rewrite them, and merge or delete the pairs that collide. Without it, such an Item is saved a second time when its link is pasted again.
+
+### P03-2 A Restore that an update interrupts: `failed` while it still holds the library
+- Kind: removal
+- What / which older thing it serves: Each unit after the check compares the zip with the running migration and record layout again, and ends the run as `failed` with `other-release` or `other-build` after rows were written. It serves a Restore that an earlier build started and a newer build continues.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` `verifiedRelease`/`VerifiedRelease` and `src/features/backup/core/restore-phase.ts:14-23` `afterRelease` (the read of the release itself stays); the `failed` and `wrote = 1` branch of `HOLDS_LIBRARY` in `src/core/library-hold/restore-hold.ts:20`; `holdsLibrary` in `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176`; `web/src/settings/restore-text.ts:132-159` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`) and `:183`; `web/src/settings/RestoreBlock.tsx:184`; API texts in `src/features/backup/http/restore-route-text.ts:71,73` and `src/http/openapi.ts:96`; the same condition at the top of `migrations/0002`, `0006`, `0007` and `0008`; tests `test/restore-holding.test.ts` and the third case of `test/restore-object-recovery.test.ts`; `docs/architecture/export-backup-and-restore.md:36` ("checks this again before each unit") and `:38`.
+- Proof: The migration and `BACKUP_TABLES` cannot change while one build runs, and the `check` phase has already compared both. The check phase runs before `wrote` is set (`src/features/backup/core/restore-lifecycle.ts:228`). After it, `verifiedRelease` turns only `other-release` and `other-build` into a refusal and throws every other error, which ends as `paused`. So `failed` with `wrote = 1` has no other source. The test reaches it only by inserting `9999_newer.sql` into `d1_migrations`. 861bee23 names the case: "A Restore that a newer migration ended with `other-release` past the check".
+- What stays: the comparison in the check phase, the column `wrote` (undo, cancel and `item-file-objects.ts:26` use it), and the state `failed` for a zip refused by the check. If someone still updates during a Restore, a changed zip layout ends the run as `paused`, and Cancel works.
+- Needs a step first: yes. Finish or cancel every Restore before the update, also a failed one that wrote rows. `CHANGELOG.md:15` already asks for this.
+
+### P03-3 Filling the Instance's look from a browser's stored look
+- Kind: removal
+- What / which older thing it serves: When the Instance holds no value for a look setting but the browser does, the browser sends its own through `/api/settings/look/initialize`. It moved the look from the time when each browser kept its own (before 2c719f20, 4 December) to the Instance.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts:23` `initializedLook`; `web/src/look/look-api.ts:21` `initializeLook`; `web/src/look/look-queue.ts:43` `initialized` and the `missing`/`filled` part of `firstRead` at `:187`; test `test/look-routes.test.ts` ("takes from a browser that opens it for the first time ...").
+- Proof: The look controls appear only on the library, Reader, Highlights and Settings screens, which need a session; the sign-in, setup and reset screens have none (`web/src/app/Screen.tsx`). A pick there goes into a waiting entry in browser storage and is sent with PATCH until the Instance accepts it (`look-queue.ts:161` `sendWaiting`), so a failed or offline save is recovered without this route. The cache gets other values only from the Instance's own answer. A browser value without an Instance value is therefore a leftover from the older build.
+- What is lost: two thin cases. One is a new empty Instance at an address where the browser has a cached look from an earlier library. The other is a pick whose waiting entry could not be stored although the cache could, whose PATCH also failed, and whose tab was then closed. In both the default look shows, and the owner picks again.
+- Needs a step first: open each Instance once with the present build in the browser that holds the wanted look, or pick the look again.
+
+### P03-4 Default for a stored look value that no longer exists
+- Kind: removal
+- What / which older thing it serves: `storedLook` replaces an unknown value of an `instance_look` row by the default. It serves rows with Styles that were removed, such as `ink`, `reading-room` or `library`.
+- Places: `src/core/contract/look-contract.ts:53-64` `storedLook` (the branch `LOOK_SETTINGS[key].default`), used by `src/features/access/core/instance-look.ts:12`.
+- Proof: The only writers are `writeLook` and `initializedLook`, and both take values that `LookValuesSchema` (strict, enums only) accepted. A Restore does not write the table (`test/backup-tables.test.ts:34`, `destination-owns`). f2110d1e says why the row can hold another value: "The stored row stays, so an earlier build shows the old Style again after a rollback." After the removal, the rows can be parsed with `LookValuesSchema`, which refuses an unknown value.
+- Needs a step first: yes. In each Instance, delete the rows of `instance_look` whose key or value is not in `LOOK_SETTINGS`, or pick the look again. A leftover row would otherwise make the read of the look fail.
+
+### P03-5 Second filter over look values that a strict schema already accepted
+- Kind: removal
+- What / which older thing it serves: `knownLook` drops unknown keys and values from request bodies and answers. It dates from the build that had to read values of "newer clients" (2c719f20) and took any record (`LookRecord`, removed in d912940c).
+- Places: `src/features/access/http/look-routes.ts:31,41`; `web/src/look/look-queue.ts:45,206` (the answer of `initializeLook` and of `readLook`, both parsed with `LookValuesSchema` in `web/src/look/look-api.ts:10,22`). `knownLook` in `src/core/contract/look-contract.ts:41` itself stays for browser storage and for picks that mix shared and browser settings (`web/src/look/use-settings.ts` `commit`).
+- Proof: `LookValuesSchema` is a strict object of the same four enums, so a value that passes it passes `knownLook` unchanged. An unknown key or value answers 400 before the handler runs (`test/look-routes.test.ts`). The only thing the call still does is leave out keys that are `undefined`, which JSON cannot carry; `look-queue.ts:206` builds such keys itself and needs a plain filter for them.
+- Needs a step first: none
+
+### P03-6 `partBytes` in the answers of a Restore upload
+- Kind: removal
+- What / which older thing it serves: The Instance tells the browser how large a part is, although both use the constant `RESTORE_PART_BYTES`. It serves a tab of another build, or an upload that began with another part size.
+- Places: `src/core/contract/restore-contract.ts:245,281` and the second parameter of `partsOf` at `:283`; `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/http/restore-routes.ts:63,99,108,183` and `restore-route-text.ts:93`; `web/src/settings/restore-upload.ts:31,42,58,79-85,111-113`.
+- Proof: d912940c removed the column `part_bytes` and made the size a constant, but kept the field "because the browser cuts the zip with it". The browser already imports the same constant through `partsOf(file.size)` to create the upload (`web/src/settings/restore-upload.ts:69`), and a wrong count is refused before any `partBytes` is sent (`restore-upload.ts:26`). The server checks each part against the constant (`partLength`), so another value in the answer could never work. The routes take only the owner's session.
+- What is lost: a script of the owner that reads the size from the answer has to read it from the API description, which prints the number.
+- Needs a step first: none. An upload that is open during the update continues, because the size is the same.
+
+### P03-7 `source` of each Related Item
+- Kind: unsure
+- What / which older thing it serves: Each entry of `related` in an Item answer carries the Source of that Item. The Reader showed it until 5218ebc4 (24 December) redrew the page.
+- Places: `src/core/contract/related-contract.ts:10`; `src/features/item/core/digest-reads.ts:27` `relatedRows`.
+- Proof: No code in `web/`, `extension/` or `bot/` reads it: `web/src/reader/Related.tsx` uses `id`, `title` and `reason`. It is unsure only because agents read the same answer through `GET /api/v1/items/{id}`, and `skills/threadsift-api/SKILL.md:42` names `related` without its fields.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/kernel/sealed-secret.ts:6` `SEAL_TAG = "v2"`: no other tag is read. It only lets the parser refuse a value of another form, which shows as "unreadable".
+- `src/core/contract/restore-contract.ts` refusals `other-release` and `other-build` in the check phase: they refuse a zip that does not match. Only their use after the check is P03-2.
+- `src/core/kernel/retry-after.ts` `RFC850_DATE`, `ASCTIME_DATE`: old date forms that HTTP still requires a reader of `Retry-After` to accept from outside servers.
+- `src/core/contract/links.ts` `twitter.com`, `mobile.`, `/u/`, repeated `.git`, `redd.it`: addresses that people paste today.
+- `src/core/contract/x-wire.ts` `images` and `quoted` with `.default([])`: the bot's skill tells it to leave `images` out for a post without a photo, and agents send varied threads.
+- `src/core/contract/x-wire.ts` optional `authorId`, `displayName`, `profileImageUrl`, `leftOut`: only the X API reader fills the first three; the Grok Bot's threads have none today.
+- `src/core/contract/x-verdict.ts` verdicts `...-without-recipients`: written today by `x-verify.ts:171` and read by `x-joined-post.ts:270`.
+- `src/core/contract/x-api-contract.ts` slices `old` and `recent`: the age of a post in the Daily check, not of a build.
+- `src/core/contract/x-read-note.ts`: every note has a writer in `src/features/x` or `src/features/item/core` and a text in `web/src/base`.
+- `src/core/contract/restore-contract.ts` `code` optional in `RestoreErrorSchema`: a 400 for a bad path has no code, and the browser treats that as an unexpected answer.
+- `src/core/kernel/guards.ts` optional `: SQLITE_...` ending and `src/core/kernel/failure-log.ts` two ways to find a code: the container's SQLite and D1 word their errors differently.
+- `src/core/kernel/file-store.ts` wider keys for `get` and `delete` than for `put`: temporary names that a crash during a write leaves behind.
+- `src/core/kernel/markdown-images.ts` `withoutImageAttempts`: compares today's image names, which hold a job and an attempt number.
+
+## Files
+- /home/user/ts-src/src/core/contract/links.ts: read
+- /home/user/ts-src/src/core/contract/look-contract.ts: read
+- /home/user/ts-src/src/core/contract/note-contract.ts: read
+- /home/user/ts-src/src/core/contract/nothing.ts: read
+- /home/user/ts-src/src/core/contract/official-box.ts: read
+- /home/user/ts-src/src/core/contract/open-work.ts: read
+- /home/user/ts-src/src/core/contract/paging.ts: read
+- /home/user/ts-src/src/core/contract/passkey-wire.ts: read
+- /home/user/ts-src/src/core/contract/pasted-text-contract.ts: read
+- /home/user/ts-src/src/core/contract/pause.ts: read
+- /home/user/ts-src/src/core/contract/plain-text.ts: read
+- /home/user/ts-src/src/core/contract/projection-markers.ts: read
+- /home/user/ts-src/src/core/contract/provider-families.ts: read
+- /home/user/ts-src/src/core/contract/read-outcome.ts: read
+- /home/user/ts-src/src/core/contract/reader-text.ts: read
+- /home/user/ts-src/src/core/contract/reader-url.ts: read
+- /home/user/ts-src/src/core/contract/reading-language.ts: read
+- /home/user/ts-src/src/core/contract/related-contract.ts: read
+- /home/user/ts-src/src/core/contract/repository-ref.ts: read
+- /home/user/ts-src/src/core/contract/request-waits.ts: read
+- /home/user/ts-src/src/core/contract/restore-check-contract.ts: read
+- /home/user/ts-src/src/core/contract/restore-contract.ts: read
+- /home/user/ts-src/src/core/contract/revised-item.ts: read
+- /home/user/ts-src/src/core/contract/save-wire.ts: read
+- /home/user/ts-src/src/core/contract/sealed-credential.ts: read
+- /home/user/ts-src/src/core/contract/search-contract.ts: read
+- /home/user/ts-src/src/core/contract/search-marks.ts: read
+- /home/user/ts-src/src/core/contract/search-terms.ts: read
+- /home/user/ts-src/src/core/contract/secret-input.ts: read
+- /home/user/ts-src/src/core/contract/setup-code.ts: read
+- /home/user/ts-src/src/core/contract/share-address.ts: read
+- /home/user/ts-src/src/core/contract/share-addresses.ts: read
+- /home/user/ts-src/src/core/contract/shared-link.ts: read
+- /home/user/ts-src/src/core/contract/shortened.ts: read
+- /home/user/ts-src/src/core/contract/shown-status.ts: read
+- /home/user/ts-src/src/core/contract/supplied-page.ts: read
+- /home/user/ts-src/src/core/contract/sync-crypto.ts: read
+- /home/user/ts-src/src/core/contract/text-projection.ts: read
+- /home/user/ts-src/src/core/contract/thread-refusal.ts: read
+- /home/user/ts-src/src/core/contract/tidying-contract.ts: read
+- /home/user/ts-src/src/core/contract/time-units.ts: read
+- /home/user/ts-src/src/core/contract/topic-color.ts: read
+- /home/user/ts-src/src/core/contract/topic-list-contract.ts: read
+- /home/user/ts-src/src/core/contract/tree-nodes.ts: read
+- /home/user/ts-src/src/core/contract/waiting-contract.ts: read
+- /home/user/ts-src/src/core/contract/whole-count.ts: read
+- /home/user/ts-src/src/core/contract/x-api-contract.ts: read
+- /home/user/ts-src/src/core/contract/x-attribution.ts: read
+- /home/user/ts-src/src/core/contract/x-compliance-contract.ts: read
+- /home/user/ts-src/src/core/contract/x-images.ts: read
+- /home/user/ts-src/src/core/contract/x-intake-contract.ts: read
+- /home/user/ts-src/src/core/contract/x-post-contract.ts: read
+- /home/user/ts-src/src/core/contract/x-quote-block.ts: read
+- /home/user/ts-src/src/core/contract/x-read-note.ts: read
+- /home/user/ts-src/src/core/contract/x-reader-wire.ts: read
+- /home/user/ts-src/src/core/contract/x-settings-contract.ts: read
+- /home/user/ts-src/src/core/contract/x-verdict.ts: read
+- /home/user/ts-src/src/core/contract/x-wire.ts: read
+- /home/user/ts-src/src/core/contract/zod-reasons.ts: read
+- /home/user/ts-src/src/core/kernel/ai-runtime.ts: read
+- /home/user/ts-src/src/core/kernel/article-extractor.ts: read
+- /home/user/ts-src/src/core/kernel/article.ts: read
+- /home/user/ts-src/src/core/kernel/batch-results.ts: read
+- /home/user/ts-src/src/core/kernel/batches.ts: read
+- /home/user/ts-src/src/core/kernel/capped.ts: read
+- /home/user/ts-src/src/core/kernel/catalog-uses.ts: read
+- /home/user/ts-src/src/core/kernel/database.ts: read
+- /home/user/ts-src/src/core/kernel/failure-log.ts: read
+- /home/user/ts-src/src/core/kernel/fetch-guard.ts: read
+- /home/user/ts-src/src/core/kernel/fetch-policies.ts: read
+- /home/user/ts-src/src/core/kernel/fetcher.ts: read
+- /home/user/ts-src/src/core/kernel/file-store.ts: read
+- /home/user/ts-src/src/core/kernel/guards.ts: read
+- /home/user/ts-src/src/core/kernel/in-order.ts: read
+- /home/user/ts-src/src/core/kernel/item-title.ts: read
+- /home/user/ts-src/src/core/kernel/job-queue.ts: read
+- /home/user/ts-src/src/core/kernel/json-arrays.ts: read
+- /home/user/ts-src/src/core/kernel/link-naming.ts: read
+- /home/user/ts-src/src/core/kernel/markdown-escape.ts: read
+- /home/user/ts-src/src/core/kernel/markdown-images.ts: read
+- /home/user/ts-src/src/core/kernel/meta-refresh.ts: read
+- /home/user/ts-src/src/core/kernel/network.ts: read
+- /home/user/ts-src/src/core/kernel/page-read-timeout.ts: read
+- /home/user/ts-src/src/core/kernel/page-reader.ts: read
+- /home/user/ts-src/src/core/kernel/page-unreadable.ts: read
+- /home/user/ts-src/src/core/kernel/parsed-json.ts: read
+- /home/user/ts-src/src/core/kernel/ports.ts: read
+- /home/user/ts-src/src/core/kernel/provider-saved.ts: read
+- /home/user/ts-src/src/core/kernel/public-host.ts: read
+- /home/user/ts-src/src/core/kernel/read-again.ts: read
+- /home/user/ts-src/src/core/kernel/retry-after.ts: read
+- /home/user/ts-src/src/core/kernel/sealed-secret.ts: read
+- /home/user/ts-src/src/core/kernel/sql-expressions.ts: read

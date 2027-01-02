@@ -1,0 +1,101 @@
+# Y03
+
+### Y03-1 Guarded form of the named import cursor, and the route that serves it
+- Kind: removal
+- What: `import.previous` / `previousUpdatedAt` in a batch, and `GET /api/imports/{name}`. They served the Import page of earlier web builds ("Continue from 7 of 20"), which needed a cursor that two tabs could not move back.
+- Places: `src/core/contract/import-contract.ts:25-36` (`GuardedImportSchema`, `previous: z.null().optional()` of `UnguardedImportSchema`), `:38`, `:64` (`ImportStateSchema`), `:72`; `src/features/paste/core/import-cursor.ts:18-22` (`readImport`), `:28-45`, `:62-66`; `src/features/paste/http/import-route.ts` (whole); the `previous` sentences in `src/features/paste/http/batch-routes.ts:41`; `test/batch.test.ts:170-176`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`
+- Proof: 681bacbc (#869) and 418af93a (#876) added the guard; #876 names the web Import run as the case. 623d12bd (#1443) deleted `web/src/import/` and says "The web app sends no cursor any more ... The cursor stays for the Grok Bot". The bot does not use it: `bot/scripts/threadsift.sh:36-37,203,237` reads and writes only the bookmark window and sends `{"links": ...}` alone in a batch. `web/src/paste/batch-api.ts` sends `batchOf(links)` and reads only `results`. No file of `extension/`, `bot/` or `skills/threadsift-api/SKILL.md` names the route or the fields. `previousUpdatedAt` can be learned only from the GET route, and `/api/v1/openapi.json` leaves that route out (`src/http/served-document.ts:86-91` keeps only `/api/v1/`).
+- Limit of the proof: the batch description does offer the fields to agents, so a private script of the owner could send them.
+- Needs a step first: the owner checks that no script of his sends `import.previous`.
+
+### Y03-2 The rest of the named import cursor: `import` of a batch and the table `imports`
+- Kind: unsure
+- What: `{name, cursor}` stored after a batch. Same origin as Y03-1 (the Import page).
+- Places: `src/core/contract/import-contract.ts:5,7,11-23,68,70`; `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts` (`saveImport`, `BatchDone.import`); `src/features/paste/http/batch-routes.ts:41,46,51,54,62,71,92`; `src/features/paste/core/paste-refusal.ts:36`; `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151-156`; `src/features/backup/http/restore-route-text.ts:41,71`; `tools/checks/table-owners.json` (`imports`)
+- Proof: no client in the repository sends `import` or reads `import` of the answer (see Y03-1). Once Y03-1 is gone, nothing reads the stored row either, except Export and Restore, which copy it. What keeps it from being proven: `/api/v1/openapi.json` documents the field as optional for agents today, although the agent guide (`skills/threadsift-api/SKILL.md`, Save) does not mention it and says that sending a batch again is safe.
+- Needs a step first: same check as Y03-1. Dropping the table belongs in the new baseline, and his stored cursors are lost with it.
+
+### Y03-3 The name `x-bookmarks-marker`, its reservation, and the word `cursor` for the window
+- Kind: removal
+- What: the bookmark window has its own table but still sits at an import-cursor address, under a name chosen so that it did not collide with the cursor `x-bookmarks` of the older bot.
+- Places: `src/core/contract/import-contract.ts:9` (`BOOKMARK_IMPORT`), `:17-19` (the `refine` and its error), `:55` and `:60` (`cursor` of `BookmarkWindowWrite` and `BookmarkWindowStateSchema`, stored as `pages`); users `src/features/paste/http/bookmark-window-route.ts:22,138`, `bot/scripts/threadsift.sh:35-36,187,203,707`
+- Proof: a6bbff8a (#911) says "Keep the legacy cursor separate while the new skill is staged". The window itself is current and stays. The reservation exists only because the two share `/api/imports/`. With an address of its own (or with Y03-1 and Y03-2 gone) no name can clash. `BookmarkWindowSchema` and the stale check on `updatedAt` stay and refuse bad or late input.
+- Needs a step first: today's bot script calls this address, so the move goes into the bot release of roadmap item 3, and the owner updates his Grok Bot in the same step. The stored window needs no conversion.
+
+### Y03-4 `unreadable` result of a stored X verification, in the rebuild step
+- Kind: unsure
+- What: a path that withdraws an Item's X read when the `x_verifications` row does not parse. In practice it meets a row that another build wrote.
+- Places: `src/features/x/core/x-verify-publish.ts:35`; its source `src/core/x-verifications/x-verification-read.ts:27,35-48`; twin `src/features/x/core/x-verify-job.ts:59-63`; `test/x-verifications.test.ts` ("is unreadable when its stored thread or verdicts are not whole")
+- Proof: only `src/core/x-verifications/x-verification-rows.ts` writes `thread` and `judged`, from typed values of the same build. The table is work in flight and is never exported or restored (`test/backup-tables.test.ts:60`), so no outside data reaches it, and the test has to plant the bad row by hand. Without the branch a parse error would fail the job, and after its last attempt `exhausted` (`x-verify-job.ts:77`) runs the same `unreadableWrites`. Not proven, because the branch also answers a damaged row, and I found no commit that names an older build as its reason.
+- Needs a step first: let open X checks finish (no row in `x_verifications`) before the update.
+
+### Y03-5 Doc rule: a changed table needs a migration that converts the stored rows
+- Kind: removal, my choice
+- What: tells every agent to keep rows, queued job kinds and file names of an earlier build usable when it rewrites a module.
+- Places: `docs/architecture/repository-layout.md:15`: "The file that defines the columns of a table, with their checks, is the stored format, so a change to it needs a migration that converts the stored rows", and "the kinds of job" and "the names of stored files" in the list of what must stay. The list's other parts (imported names, routes, triggers, limits) guard today's build and stay.
+- Proof: it serves no current behaviour, only data of an earlier build. It repeats in a stronger form what `AGENTS.md:46` already limits to one conversion of the owner's own Instances.
+- He loses: the reminder that his own library must survive a schema change. Keep that in one place only (`AGENTS.md:46`).
+- Needs a step first: none
+
+### Y03-6 Doc sentence about the Grok CLI as an X reader
+- Kind: unsure
+- What: explains why a reader that an earlier build had is gone.
+- Places: `docs/architecture/decisions-and-evidence.md:28`
+- Proof: the reader came with 793c7533 (#335) and was removed; `CHANGELOG.md:43` tells it. Apart from the changelog, this line is the only mention of the Grok CLI in the repository. It can also be read as a standing decision not to build it again, which is why it is unsure.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/import-contract.ts:3,40-57`: `BATCH_LINKS_MAX`, the window schema and `previousUpdatedAt` of the window. The bot script uses them, and two bot runs can race.
+- `src/core/digest-state/digest-waiting.ts`: wakes a Digest job with a supplied Digest that waits out a normal retry delay (`queueLater` with `wait` null).
+- `src/targets/node/codex-protocol.ts`: nullable and optional catalog fields, `additional_tools`, `BASE_TEXT`. The owner installs Codex himself in any version (`docs/guides/providers.md:62-67`), so this is outside input.
+- `src/features/x/core/x-check-view.ts:28` `slice` with `old` and `recent`: a daily check that timed out is split in two, and `web/src/settings/x-check-line.ts:64` shows the part.
+- `src/features/x/core/x-check-manual.ts:40-44`: resumes Check now after the daily limit stopped it.
+- `src/features/ai/core/ai-task-progress.ts` `reported`: today's `ai-task-lifecycle.ts:29` enters it when the bot reports an error.
+- `src/core/stored-files/file-removal.ts` `absent`: a Restore of a zip that misses a file writes it today.
+- `src/features/backup/core/restore-parts.ts:67`: `finalKeyOf(key) === key` spares a part that is still being uploaded.
+- `web/src/store/queries.ts:94` `search = null`: the server sends `search` only with a search text.
+- `docs/architecture/decisions-and-evidence.md:96,105`: `tools/live-deploy.sh` goes back to the earlier version when a deploy fails its check. That is the normal deploy, tied to no particular build.
+- `docs/architecture/decisions-and-evidence.md:49` `hint` above 0: marks a state that today's withdrawal writes.
+- `tools/release-plan.ts`: comparisons with newer and earlier tags decide which moving tags a release of today moves.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-protocol.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-highlights.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-view.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard.test.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/repository-layout.md: read
+- ~/.cache/threadsift-compat/src/test/paged-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/PasskeyPart.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-publish.ts: read
+- ~/.cache/threadsift-compat/src/test/x-verify-stored-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/SourceLogo.tsx: read
+- ~/.cache/threadsift-compat/src/test/note-orders.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/queries.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Alert.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/paste/FileButton.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-highlights.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/page.css: read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader-title.ts: read
+- ~/.cache/threadsift-compat/src/test/worker-page-tags.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-progress.ts: read
+- ~/.cache/threadsift-compat/src/.mcp.json: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/item-status.ts: read
+- ~/.cache/threadsift-compat/src/smoke/reader-flows.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/decisions-and-evidence.md: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Related.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-metered.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-manual.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/pending-page-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/detail-reads.ts: read
+- ~/.cache/threadsift-compat/src/src/core/stored-files/file-removal.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-parts.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/import-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListTools.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/compose/jobs.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/clamp.ts: read
+- ~/.cache/threadsift-compat/src/bot/profile.md: read
+- ~/.cache/threadsift-compat/src/src/http/token-scopes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-waiting.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-source.ts: read
+- ~/.cache/threadsift-compat/src/tools/release-plan.ts: read
+- ~/.cache/threadsift-compat/src/test/missing-text-fixtures.ts: read

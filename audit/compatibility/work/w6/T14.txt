@@ -1,0 +1,96 @@
+A: 1, B: 4, C: 3, wrong: 0, changes kept: 1, changes dropped: 0
+
+## Kept
+
+### R5-T14-2 Unused export of the bot test names
+- Class: B
+- Verdict: delete now
+- Merged from: Q14-77
+- What it is, and which older thing it serves: an unused type export introduced in 7201a96f (#1396, 2026-12-28). No older caller established.
+- Places:
+  - `test/bot-script-commands.ts:8` (`Names`): remove only `export`.
+- Proof: whole-tree searches for Names and bot-script-commands found imports in `test/bot-script-contract.test.ts:18`, `test/bot-script-tasks.test.ts:14` and `test/bot-task-orders.ts:8-9`. None imports Names.
+- What you tried to save it: exported constants and functions still use the local interface at `test/bot-script-commands.ts:13-18,33`. Their callers can infer it.
+- Must keep working, and how to check it: typecheck the command examples and task fixtures.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one keyword
+
+### R5-T14-5 Checking for a non-Item route inside Reader arrival
+- Class: B
+- Verdict: delete now
+- Merged from: S26-7
+- What it is, and which older thing it serves: the unreachable non-Item branch in placeAt, added in 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `web/src/base/address.ts:184-185` (placeAt): return `placeIn(partsOf(address).search)`.
+- Proof: the sole call at `web/src/reader/place-arrival.ts:31-34` runs from `web/src/reader/ReaderPane.tsx:32`. The only mount at `web/src/app/Library.tsx:23-24` requires covered, defined by openId at `web/src/library/use-library-view.ts:57`. That id uses itemIdOf(pathOf(address)) at `web/src/base/routing.ts:154-166`, exactly the test at `web/src/base/address.ts:149-150`.
+- What you tried to save it: navigation can change window.location during rendering, but the hook and props use the same drawn route (`web/src/app/Screen.tsx:67-71`, `web/src/app/LibraryScreen.tsx:30`). Even while Item data is missing, the route is an Item.
+- Must keep working, and how to check it: preserve canonicalization, other isItem calls and `web/src/base/place.ts:15` for invalid or absent places. Check direct Note and Highlight links plus back navigation.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one conditional expression
+
+### R5-T14-7 AI settings read without a cancellation signal
+- Class: A (former page restoration read)
+- Verdict: delete now
+- Merged from: S27-4
+- What it is, and which older thing it serves: a0b1c2e1 made the signal optional for a page restoration refresh. f1a13651 removed the no-argument call.
+- Places:
+  - `web/src/data/ai-api.ts:25` (fetchAiSettings): require signal: AbortSignal. Keep forwarding it at `web/src/data/ai-api.ts:26`.
+- Proof: searching fetchAiSettings finds only the binding in `web/src/settings/settings-reads.ts:15-19`. The caller at `web/src/settings/use-settings-load.ts:39` supplies the signal through readSetting at `web/src/settings/settings-reads.ts:30-34` and `web/src/base/loaded.ts:12`.
+- What you tried to save it: no separate retry, demo or refresh calls it. The no-argument read in `web/src/settings/use-tokens.ts:46` calls fetchTokens, whose optional argument stays.
+- Must keep working, and how to check it: Typecheck with the required argument and verify cancellation when leaving Settings.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one question mark
+
+### R5-T14-8 Resetting list membership on a different Item within one Reader
+- Class: B
+- Verdict: delete now
+- Merged from: S33-7
+- What it is, and which older thing it serves: the cross-Item reset within useListDrop from 684311e6 (#1040, 2026-12-13). No old stored state involved.
+- Places:
+  - `web/src/reader/use-item-detail.ts:55-67` (useListDrop): drop id from parameters and dependencies. Store listed directly in the ref. For a known value update it and reread only on true to false.
+  - `web/src/reader/use-item-detail.ts:136` (call): pass listed and reload.
+- Proof: `web/src/reader/Reader.tsx:109` receives the same item whose id keys SharedItem above it at `web/src/reader/ReaderPane.tsx:45-48`. Switching ids remounts the hook. The other useItemDetail call, `test/item-detail-edits.test.ts:55-59`, captures one fixed item.
+- What you tried to save it: rapid switches and back navigation either preserve that id or get a new ref. Same-Item list refreshes can pass through unknown membership. Preserve the last known value through null.
+- Must keep working, and how to check it: Check that true to null to false triggers one reread and opening another Item triggers no inherited drop.
+- Step first: none
+- Goes before or with: keep the keyed subtree
+- Rough lines that go: 2 plus id plumbing
+
+### R5-T14-9 Budget save counter that cannot see a stale completion
+- Class: B
+- Verdict: delete now
+- Merged from: S34-9
+- What it is, and which older thing it serves: request numbers and rejected completion branches in the single active budget edit, introduced in c7e750ab (#341, 2026-11-13).
+- Places:
+  - `web/src/settings/TokenList.tsx:83,101-105` (useBudget): drop the counter and request number. Keep the early return when begin is refused.
+  - `web/src/settings/TokenList.tsx:112-118` (saveBudget): send refuse or saved with id alone, reread on failure and call changed(token) after saved unconditionally.
+  - `web/src/settings/token-budget.ts:18,24-26` (BudgetFlow, BudgetEvent): remove request.
+  - `web/src/settings/token-budget.ts:36-38,48,51-53` (isSaving, reduceBudget): delete isSaving, omit request in saving, return failed or idle with the same id or focus directly.
+- Proof: only useBudget calls this reducer. `web/src/base/use-flow.ts:8-17` advances the ref synchronously. Edit, cancel and begin cannot replace saving (`web/src/settings/token-budget.ts:42-49`). Only the one accepted await at `web/src/settings/TokenList.tsx:110` can leave it, once.
+- What you tried to save it: another tab or remount has a separate ref. Revoke and refresh can replace rows but cannot send a budget event. Keep useRef and the separate revoke logic at `web/src/settings/TokenList.tsx:31` and the list's id-based replacement and read guards at `web/src/settings/use-tokens.ts:40-54`.
+- Must keep working, and how to check it: Try two ids. During saving verify edit, cancel and begin leave the state unchanged. Verify success focuses the original row and refusal allows retry. Keep the reread on an uncertain write.
+- Step first: none
+- Goes before or with: change both files together
+- Rough lines that go: about 8 plus request fields
+
+## Changes kept
+### CHANGE T30-12
+- From: U5-24
+- Add places: `test/bot-script-tasks.test.ts:23-24` (`run`): drop the second parameter and call `world.folder.run(args, world.env())`. Commit 28bc8046 removed the two task-answer calls overriding the server address. All six calls at `test/bot-script-tasks.test.ts:66,70,78,85,98,168` pass only args. The three credential cases at `test/bot-script-tasks.test.ts:40-42` vary event data. Keep environment overrides on the general folder runner. The parallel change to `test/bot-script-world.ts:107,111` concerns the separate task-open helper.
+
+## Tidying only
+- R5-T14-3 Bot setup token reply: The reveal uses only name, scopes and value at `web/src/bot-setup/use-bot-token.ts:35`, but narrowing the shared record at `src/core/contract/access-wire.ts:104-109` requires a new schema and server projection at `src/features/ai/http/bot-install-routes.ts:106`. No retired consumer established.
+- R5-T14-4 Owner error codes on plain agent errors: The optional code at `src/core/contract/error-wire.ts:41` still feeds `web/src/data/access-api.ts:35-37`. Separating the public description requires a replacement owner schema and literal narrowing at `src/features/catalog/http/correction-route.ts:86`. The v1 split retired no identified code consumer.
+- R5-T14-6 Missing announcer fallback: The nullable context at `web/src/base/field-voice-context.ts:16-21,44-52` needs a replacement guard, and `test/screens-tokens.ts:13` actually renders without a provider through `test/settings-frame.ts:37-49`. Requiring the provider changes the fixture and how absence is handled.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T14-1 (stays, excluded), R5-T14-2, R5-T14-3, R5-T14-4, R5-T14-5, R5-T14-6, R5-T14-7, R5-T14-8, R5-T14-9, CHANGE T30-12.

@@ -1,0 +1,38 @@
+New removals: 0, new places or corrections: 5, new unsure: 0, new stays: 0
+
+# T29 API fields and routes nobody reads: results of hunt round 4
+
+Checked against the code at d87f10a4. "Tried in a copy" means: changed in a throwaway copy (deleted), `pnpm run typecheck` and oxlint on the changed files passed there, and so did the 63 test files that touch the changes of T29 and T30 together. The full suite was not run.
+
+## Covered
+- P02-10 -> T29-11 (`access-routes.ts:177-179` only passes the value on and needs no edit)
+- P08-13 -> R1-T29-1 (`item-view-columns.ts:16-20` uses the shared text and follows by itself)
+- P09-9 -> T29-9 for the server, R3-T29-1 for the bot. Its wish to change the request form too is answered there: the form stays
+- P20-6 -> T29-10 (the default `revokeTokens = false` in the two test helpers covers every call at `test/owner-key-reset.test.ts:22-58`)
+- P20-7 -> T29-11
+- P23-4 -> T29-15 (the verdict "stays" holds: the served API document describes `field` to agents)
+- P25-3 -> T29-10
+- Q4-10 -> T29-15 (same answer as P23-4)
+- Q4-14 -> T29-10
+- U1-4 -> T29-16 (the verdict "stays" holds: part of the documented answer of `GET /api/v1/items/{id}`)
+- U2-11 -> T29-10 and T29-11
+
+Covered in part, with the rest below: U2-10. Already known from it: `bearerOf`, `partJson`, `servedDocument`, `callOk`, `parsedOrNull` and `markPlugins` (R1-T29-2, where `markPlugins` stays), `publishedGeneration` and `keptByDigest` (T30-15 with its change of round 1), `Around.guard` (R2-T29-2).
+
+## Changes to known entries
+### CHANGE R1-T29-2
+- From: U2-10
+- Add places. They are of the same kind: a default or a `?` that no product call uses. The parameter itself stays:
+  - `src/features/item/core/withdrawal-read.ts:193` (`passages` of `repliesStored`): delete `= []`. `test/item-reads-neighbour.test.ts:114` and `:115`: pass `[]` as the fourth argument
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:103` (`claim?` of `credentialRenewed`): `claim: SQL`. `test/ai-task-lifecycle.test.ts:328`: pass `` sql`1` `` as the fourth argument. `claim?` of `sentAiTask` (`:96`) is not part of this.
+  - `src/http/access.ts:191` (`limits?` in the form of `access` for `"callback"`): `limits: Limits`. The other form (`:192-195`) and the default at `:197` stay, because many gates pass no limits.
+  - `web/src/data/access-api.ts:90` (`signal?` of `activateOwnerKey`): `signal: AbortSignal`
+  - `web/src/settings/export-api.ts:12` (`signal?` of `fetchExportStatus`): `signal: AbortSignal`
+- Correct: U2-10 also names `itemRevision?` of `stored` (`web/src/reader/HighlightNote.tsx:54`) with its default `null` (`web/src/reader/Highlights.tsx:209`). That is wrong, both stay. `HighlightNote.tsx` gives the same function to `useNote` as `changed`, and `web/src/reader/use-note.ts:61` calls it with the Note alone when another tab saved a newer Note. Then the default `null` applies.
+- Proof: each has one product caller or a few, and all pass the value: `x-reply-drop.ts:70` (`repliesStored`), `bot-task-rows.ts:54` (`credentialRenewed`), `ai-task-routes.ts:19,41` and `x-intake-route.ts:21` (`access("callback", ...)`), `web/src/data/reset-retry.ts:87` (`activateOwnerKey`), `web/src/settings/use-backup.ts:29` and the list in `settings-reads.ts:20`, whose type always gives a signal (`fetchExportStatus`). No older version is behind them.
+- Tried in a copy: typecheck, `item-reads-neighbour`, `ai-task-lifecycle` and `route-auth` pass.
+- Rough lines that go: 0; five places get shorter. The gain is very small.
+- Verdict changes to: no change (delete now)
+
+## New entries
+None.

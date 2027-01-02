@@ -1,0 +1,168 @@
+# Q1 – Writers against readers, database
+
+Tree: `~/.cache/threadsift-compat/src`, main at d87f10a4. Paths are relative to it.
+
+### Q1-1 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading position of builds before the one-Digest change (#1441). Migration 0002 folded it into `read_to_end` (now `opened`) and set it to NULL in every row.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30` (`readingProgressColumn` with `items_reading_progress_check`), `:54` (column), `:66` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`, keep `opened`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `migrations/0002_one_digest.sql:210-212`. Kept alive by `test/restore-row-rules.test.ts:28-29` (`NOT_COMPARED`) and `docs/architecture/database-and-search.md:38`.
+- Proof: no code in `src/` or `web/` writes it or reads its value; the lines above are all its uses in `src/`. The architecture doc says that it stays "always null" only because a table CHECK names it and `items` must not be rebuilt. With a new baseline that reason is gone. Both CHECKs are always true for NULL.
+- Needs a step first: part of the new baseline (Q1-5). SQLite cannot drop the column while the CHECK names it, and a rebuild of `items` runs every cascade, so the owner creates an empty database from the baseline and copies all tables into it, instead of an in-place rebuild (an Export of the old chain is refused there). First check that `select count(*) from items where reading_progress is not null` is 0.
+
+### Q1-2 CHECK of `thread_comments` still allows `reddit`
+- Kind: removal
+- What / which older thing it serves: comments of stored Reddit threads, which builds before #1441 saved. Migration 0002 deleted them.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, literal list `["reddit", "x"]`); `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` (`thread-tables.ts:33`) takes only `x`. The one writer, `commentInsert` (`src/features/item/core/thread-store.ts:108`), runs in the same batch as `headerInsert`, whose source is the same Item's, so a Reddit comment would fail there already. Restore checks `source` against the same enum (`src/features/backup/core/restore-cells.ts:58`). The doc says that the value only remains because of the rebuild rule.
+- Needs a step first: part of the new baseline (Q1-5); check that no row has `source = 'reddit'`.
+
+### Q1-3 `source` columns of `threads` and `thread_comments`
+- Kind: removal, my choice
+- What / which older thing it serves: they told Reddit threads from X threads (#685). Only X threads exist now.
+- Places: `src/core/schema/thread-tables.ts:23`, `:33`, `:41` and the two composite foreign keys; `src/core/schema/item-tables.ts:72` (`items_id_source`, which only those keys need); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:90`, `:108` and `Owner.source`; conditions that are always true: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts` (`threads`, `thread_comments`).
+- Proof: the CHECK and the enum allow one value, so the column says nothing and no reader shows it. Its only effect is the foreign key `(item_id, source)`, which refuses a thread on an Item that is not from X. All of today's thread writers work on X Items. The owner loses that database guard, and a later second thread Source would need the column again. If he keeps the columns, only Q1-2 applies.
+- Needs a step first: part of the new baseline. It changes the layout of the Export, so earlier Exports no longer restore.
+
+### Q1-4 Rule for a Digest that is ahead of its Item
+- Kind: removal
+- What / which older thing it serves: libraries restored from Exports that had no change log. Such an Export could read an Item before a refresh and its Digest after it (#1039, commit 654bde46, 13 Dec 2026).
+- Places: `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27-32` (`DigestRule`, `digestOn`), `:39-48` (`currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`), `:55-60` (`digestGenerationBy`), `:64-72` (`aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; `src/features/catalog/core/filing.ts:41`; `src/features/item/core/search.ts:152`; `src/features/item/core/search-rebuilt.ts:125`, `:170-171`; the `rule` parameter in `src/features/item/core/thread-generation.ts:10-30`, `thread-store.ts:21-37`, `thread-read.ts:116-148`, `item-selection.ts:58`. Kept alive by `test/served-reads.test.ts:106`, `:118` ("keeps a restored Digest ahead of its Item…"), `test/digest-state.test.ts:139`, `test/restore-fixtures.ts:120` and the text `DIGEST_AHEAD` at `tools/checks/writes/derived-rows.ts:34`.
+- Proof: a Digest is stored with the generation its Item has in that same transaction (`generationCurrent`, `src/features/digest/core/digest-input.ts`; `digest-publish.ts:83`). `items.generation` only rises (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`). So a live library has none. Restore cannot bring one either: since `library_changes` (commit b18827cf, 20 Dec 2026) an Export ends only when no change came after the last pass, checked in the closing transaction (`src/features/backup/core/export-changes.ts:42-90`, `export-checkpoint.ts:22-36`), and Restore keeps only the last record of each row (`survivingRows`, `restore-changes.ts`). So the zip holds Item and Digest at one moment. Exports of other migrations are refused. The tests reach the state only with a direct `update digests set generation = generation + 1`. Nothing is lost. "Current" and "stored" then mean the same. The older side stays: a Digest with a lower generation than its Item is normal (`hasOlderDigest`, `:51`).
+- Needs a step first: on each database, `select i.id from digests d join items i on i.id = d.item_id where d.generation > i.generation`. For each hit, fetch the Item again with the present build, which deletes the ahead Digest. Otherwise an old Digest would show as current.
+
+### Q1-5 Migrations 0001 to 0008 and their conversions
+- Kind: removal
+- What / which older thing it serves: databases of the builds since 28 Dec 2026 (#1400). The chain creates old shapes and converts them: Reddit threads, old job kinds, `read_to_end` to `opened`, `reading_progress`, the scope names in 0007.
+- Places: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`, `migrations/0000_library.sql` (still has the old shape, for example `:55`, `:744`, `:759`), `migrations/meta/`; tests `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`; rule text `docs/architecture/database-and-search.md:34-42`. The runner stays.
+- Proof: I applied all nine files to an empty SQLite database. The result is 63 tables with only two seed rows (`ai_settings_revision`, `database_identity`). On an empty database every UPDATE, DELETE and copy of 0001 to 0008 meets no row, so one file with the final schema and the two seeds gives the same start. The four opening statements of each migration (guard on `restores`, end of Exports, `library_changes`, `jobs`) also meet no row there.
+- Needs a step first: every database on 0008, no Restore open, a fresh Export of each. Then replace its migration records with the name of the new baseline, or start from an empty database and copy the rows. An Export of the old chain is refused by the new build (`other-release`), so the owner also converts or keeps one old build for his stored copies. This is roadmap item 1.
+
+### Q1-6 Defaults that only `ALTER TABLE … ADD` needed
+- Kind: removal
+- What / which older thing it serves: rows that existed when migration 0002 added `digests.from_comments` and `ai_settings_revision.language`.
+- Places: `src/core/schema/digest-tables.ts:38` (`default '[]'`), `src/core/schema/ai-settings-tables.ts:55` (`default 'en'`); `migrations/0002_one_digest.sql:93`, `:206`.
+- Proof: the only insert into `digests` in the product, `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), always gets `fromComments` from `fittedDigest` (`src/features/digest/core/digest-publish.ts:64-84`), and Restore gives every listed column a value. The one row of `ai_settings_revision` comes from the baseline seed (`migrations/0000_library.sql:1612`) and is only updated; the new seed can name `language`. The repo's own rule allows a default only when an insert leaves the column out (`docs/architecture/database-and-search.md:42`). Test fixtures leave out `from_comments` (for example `test/topic-fixtures.ts:18`, `test/tidying.test.ts:133`) and must name it then. Inserts of today leave out the columns of all other defaults, see below.
+- Needs a step first: none beyond the new baseline.
+
+### Q1-7 CHECKs hidden in column types
+- Kind: removal
+- What / which older thing it serves: columns that a migration added to an existing table. D1 refuses `ADD CONSTRAINT`, so the CHECK was written into the column type.
+- Places: `src/core/schema/item-tables.ts:22` (`digestMarkerColumn`), `:30` (`readingProgressColumn`, goes with Q1-1); `src/core/schema/digest-tables.ts:22` (`fromCommentsColumn`, keep its JSON mapping); `src/core/schema/ai-settings-tables.ts` (`languageColumn`); `src/core/schema/export-tables.ts:22` (`copyStateColumn`).
+- Proof: a baseline creates each table whole, where a normal `check(...)` works, as in all other tables. The rules themselves stay. Only the detour goes; no behaviour changes.
+- Needs a step first: none beyond the new baseline.
+
+### Q1-8 Old YouTube spellings in stored addresses
+- Kind: removal
+- What / which older thing it serves: Items saved before #899 (commit 72853412, 1 Dec 2026) under `m.youtube.com` or with extra query parts. Today one video has one address.
+- Places: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:22` (`storedAddressesRead`), `:36` (`storedAddresses`), `:47` (`matchingAddresses`), `:85` (`addressesOf`), `:94` (`storedLink`), `:101` (`namingOf`, field `addresses`), `:130` (`firstStored`); callers `src/features/paste/core/links-held.ts:21`, `page-save.ts:68`, `save-link.ts:98`, `:242`, `src/features/item/core/item-filters.ts:63`. Tests: `test/item-list-order.test.ts:124`, `test/kernel-reads.test.ts:239`.
+- Proof: every insert of an Item stores `parseLink(...).normalizedUrl` (`src/features/item/core/item-insert.ts`). That function gives its own result back: I ran it over 14,742 generated YouTube addresses and found no exception. So for an Item of today's build the stored key equals the searched key, and the exact match finds it. The range scan over `path?…` can only find older keys. After the removal `storedLink` is `parseLink`.
+- Needs a step first: find Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, then rewrite the key, or merge when the new key already exists (keep Notes and Highlights). Do the same for `item_aliases.normalized_url` and `waiting_links.normalized_url`. Without it, pasting such a video again makes a second Item.
+
+### Q1-9 Restore rule against Reddit share links in aliases
+- Kind: removal
+- What / which older thing it serves: alias rows whose `address` is itself a Reddit share link (`/s/…`), which older builds could store and resolved again on use.
+- Places: `src/features/backup/core/restore-rules.ts:70-74` (`ALIAS_RULE`, import `:5`); `src/features/backup/core/backup-tables.ts:29` (`rule: ALIAS_RULE`).
+- Proof: the rule came with the commit that removed support for older builds (d912940c, "resolve a short link once"). Today `recordAlias` gets an address only from `opened()`, which answers `unsaved` when the target still needs resolving (`src/features/paste/core/open-link.ts:142-148`). The rule names one old form only: an address on `t.co` or any other short host passes it. The plain column check (text, not null) still refuses a missing address; the special refusal is lost, and no Export of today holds such a row.
+- Needs a step first: `select address from item_aliases` and check that no address is a Reddit `/s/` link; delete such an alias (the next paste resolves it again).
+
+### Q1-10 `waiting_links.day_started_at` in the Export
+- Kind: removal
+- What / which older thing it serves: no older form; it is exported and restored, but never used after a Restore. The column itself stays, because live retries use it.
+- Places: `src/features/backup/core/backup-tables.ts:166` (move to `leftOut`); `test/table-rows.ts:143`.
+- Proof: Restore brings a waiting link back with `next_try_at` NULL. The only reader of the stored day, `dueTries` (`src/core/waiting-links/waiting-rows.ts:202-231`), takes only rows with `next_try_at <= now`. "Try again" sets the day of a claimed link to null (`:65`), so `storedUnopened` starts a new day (`:106`, `:153`). The screen shows `last_tried_at`, not this.
+- Needs a step first: none. It changes the Export layout, so do it together with the baseline.
+
+### Q1-11 Agent token with unreadable scopes
+- Kind: removal
+- What / which older thing it serves: tokens whose stored scope list names a scope that this build no longer has (#668, commit 84605e5b).
+- Places: `src/core/contract/agent-token-contract.ts:13`, `:18` (`UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-49` (`scopesOf`, report `token-scopes-unreadable`), `:54`, `:222`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:249` with the text `scopesNone` (`web/src/base/access-text.ts:200`); `test/token-scopes.test.ts`.
+- Proof: `agent_tokens.scopes` is written only from a list that the same scope schema has checked, and the table is not in `BACKUP_TABLES`, so no Restore fills it. Only a renamed or removed scope makes it unreadable; migration 0007 already renamed `digest` to `change`. Afterwards the plain parse throws, so such a token still opens nothing.
+- Needs a step first: open the token list on each Instance. Delete and re-create every token that shows unreadable scopes, otherwise the whole list fails to load.
+
+### Q1-12 Look value that is no longer an option
+- Kind: removal
+- What / which older thing it serves: a row of `instance_look` whose value a later build dropped from the choices.
+- Places: `src/core/contract/look-contract.ts:55-65` (`storedLook`, the `LOOK_SETTINGS[key].default` fallback at `:61`); caller `src/features/access/core/instance-look.ts:12`.
+- Proof: the table is written only with values that `instanceChoices` accepted, and it is not exported or restored. A missing row is handled before (`stored === undefined`). So the failed parse needs another build's row. Afterwards a strict parse refuses it.
+- Needs a step first: save the Look once on each Instance, or check that every row holds a current option.
+
+### Q1-13 Unreadable stored X verification
+- Kind: removal
+- What / which older thing it serves: a row of `x_verifications` whose `thread`, `judged` or `digest` was written by a build with another shape.
+- Places: `src/core/x-verifications/x-verification-read.ts:27`, `:48` (kind `unreadable`), `:43`; `src/core/digest-state/supplied-digest.ts:26` (`readSuppliedDigest`, which turns an unreadable Digest into none); `src/features/x/core/x-verify-job.ts:59-63` (report `stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`.
+- Proof: the writers are `verificationStarted` and `verificationAdvanced` (same folder), which store what the same schemas produced. The table is not exported. A row lives only while its `x_verify` job is open. `unreadableWrites` itself stays: a refused answer and the last failed try use it. Afterwards a strict parse throws and the job ends after its last try through `exhausted`.
+- Needs a step first: update when no `x_verify` job is open (`select count(*) from x_verifications` is 0); stop the Instance first.
+
+### Q1-14 Stored context or answer of a bot task that does not parse
+- Kind: removal
+- What / which older thing it serves: an open row of `ai_tasks` that another build wrote with another context or answer schema.
+- Places: `src/features/ai/core/bot-task-answering.ts:59` ("context: unreadable"); `src/features/ai/core/bot-task-apply.ts:20-23` ("no longer fits its task"); `src/features/ai/core/bot-task-kind.ts:24-26` (`currentOf` gives `0`), `:89-92`; `src/features/ai/core/bot-task-send.ts:58` (`webhookBodyOf` gives null); the null from `describe` in `src/features/ai/core/ai-task-read.ts:32-34`.
+- Proof: `context` is the JSON of a value that the kind's own `prepare` built, and `result` is the normalized text that the same `parse` accepted (`bot-answer.ts:56-62`). The table is not exported. `readableTask` first asks `acceptsAnswer`, so a closed task, whose texts are cleared, never reaches the parse. The answer `unsupported` stays for a kind that has no such route (`describerOf` or `botKindOf` is null). Afterwards a strict parse throws: the job fails and retries.
+- Needs a step first: update when no bot task is open (no row in state `running` or `reported`); stop the Instance first. An open task is otherwise lost and its job must run again.
+
+### Q1-15 Daily copy waits while the database is of another build
+- Kind: removal, my choice
+- What / which older thing it serves: the minutes of a deploy, in which the previous Worker runs on the migrated database, or the new one on the old database.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`), `src/features/backup/core/daily-copy.ts:73` (start), `src/features/backup/core/copy-upload.ts:48` (mark as good).
+- Proof: code and database of one build always have the same newest migration, so the condition is always true outside a deploy. Without it, an old Worker could start or finish a copy in those minutes, whose manifest names the new migration but whose layout is the old one. The owner would stop the Instance before the migration; the migration also ends every open copy itself (second statement of `migrations/0008_highlight_note.sql`).
+- Needs a step first: none; from then on stop the Instance before each update that has a migration.
+
+### Q1-16 `exports.copy_layout` as the mark of another build
+- Kind: removal, my choice
+- What / which older thing it serves: copies that an earlier build made. The hash of migration, format and columns makes them not count as today's copy, so an update brings a new one at once.
+- Places: `src/core/schema/export-tables.ts:44`; `src/features/backup/core/export-format.ts:137` (`buildLayout`); `src/features/backup/core/daily-copy-rules.ts:16` (`currentLayout`), `:30-38` (`runWithCopyCheck`, `copyIsCurrent`); `src/features/backup/core/daily-copy.ts:75`, `:80`; `src/features/backup/core/export-job.ts:96`; `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`; `docs/architecture/export-backup-and-restore.md` ("The Daily copy").
+- Proof: within one build all layouts are equal. One other use is current and must stay in some form: the start of a Restore empties the field, so that copies of the replaced library no longer count (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112`; `daily-copy-status.ts:44`). A plain "copy of this library" mark would do that. The owner loses: after an update the first copy that the new build can restore comes up to a day later.
+- Needs a step first: none; after an update, start an Export by hand.
+
+### Q1-17 Parent and depth of a "more" row
+- Kind: removal
+- What / which older thing it serves: "load more" places inside Reddit comment trees. Only one such row remains, at the end of an X thread.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`), `:126`; `src/core/contract/comment-node.ts:25` (`...Place` on `more`); `web/src/reader/Comments.tsx:34`.
+- Proof: the only writer is `moreNode` (`src/features/source/core/thread-rows.ts:16`), called once by `threadNodesOf` (`thread-parse.ts:82`), always with `parentId: null` and `depth: 0`. So the second half of the condition never decides, and the wire fields never differ. The row kind itself stays.
+- Needs a step first: none. Check `select count(*) from thread_comments where kind = 'more' and parent_id is not null`; migration 0002 deleted the Reddit rows.
+
+### Q1-18 Small dead fallbacks on stored values
+- Kind: removal
+- What / which older thing it serves: no origin known for either; both are branches on values that today's build cannot store.
+- Places: (a) `src/features/backup/core/daily-copy-status.ts:56` (`good.finishedAt ?? good.createdAt`); (b) `src/features/ai/core/bot-answer.ts:46` (`task.executor !== GROK_BOT_EXECUTOR`).
+- Proof: (a) a copy becomes `good` only from `ready`, and the step to `ready` sets `finished_at`, so the value is never null there; the type needs the column narrowed instead. (b) the answer route finds a task by its callback hash, and only a task for the Grok Bot gets one; `kind === null` in the same line stays.
+- Needs a step first: none.
+
+### Q1-19 Name `proposals` for the task kind `tidy`
+- Kind: removal
+- What / which older thing it serves: the installed Threadsift bot of an older release, which knows the task kind only as `proposals`. The column `ai_tasks.kind` holds `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-26` (`kindForBot`); `src/features/ai/core/ai-task-read.ts:38`; `src/features/ai/core/bot-task-send.ts:62`.
+- Proof: no row and no code of today's build holds `proposals`; the name exists only on the wire to the bot. Migration 0002 removed the job kind. This is roadmap item 3 and belongs mainly to the angle on clients; it is listed here because the stored value and the sent value differ.
+- Needs a step first: release a bot that reads `tidy`, install it, and let open bot tasks end. Without that the bot does not know its task.
+
+## Looked old but stays
+
+- `restore-rewrites.ts:55` with `["key-refused"]`: an open Digest job that retries after a refused key keeps this marker today.
+- `exports.copy_layout = ''`: set by the start of every Restore, see Q1-16.
+- `exports` states `removing` and `expired`: the hourly deletion of files uses both.
+- `digests.comments_read` NULL: a Digest that a caller supplied read no comments.
+- `digests.generation` lower than the Item's (`hasOlderDigest`): a refreshed Item keeps its Digest until the next one.
+- `notes.body` NULL: a cleared Note keeps its revision, which a stale tab needs.
+- `highlights.status` `gone` and `ambiguous`, and the empty prefix with `hint` 1: today's re-anchoring and withdrawal write them.
+- `items.x_note` `bot-failed` and `bot-timed-out`: no quoted writer in the lists, but `botFailureNote` (`x-intake-state.ts:8`) writes both in SQL.
+- `items.fetch_result = 'not-requested'` with no note (`OWES_A_READER`): an X Item saved while no reader is set up.
+- `thread_comments.kind = 'more'`, `score`, `eligible`, NULL `body`: an X thread with missing replies, the likes, and a reply that is only code.
+- `x_api_spend.posts` and `users`: only the daily usage line in the log reads them (`x-api-usage.ts:58`); that is a current use.
+- `x_checks.slice` `all` with NULL `bound`: the check that the owner starts by hand.
+- `tidyings.caller` NULL: a run that the Instance made itself.
+- `agent_tokens.daily_budget` NULL: no limit.
+- `items.added_by_token`, `waiting_links.added_by_token`: left out of the Export, but the Daily budget counts them.
+- `x_posts` spans that do not fit the text (`passageCut` null, `x-passage.ts:114`): today's writer always stores fitting spans, but the same null path serves a post text that lies in a file, and I found no proof that a cut text can never miss.
+- Cover of a post with "Quoted posts were not saved." (`cover-sources.ts:16`): today's joined post writes this line.
+- Import write without `previousUpdatedAt` (`import-cursor.ts:30`): the documented first or unguarded write of an API caller.
+- The used defaults in `exports`, `restores`, `ai_tasks.answer_refusals`, `highlights.note_revision`, `items.generation`, `items.opened`, `item_revisions.revision`, `threadsift_bot.auto_install`, `x_api_settings` and `x_api_spend`: an insert of today leaves each group out.
+- `threadsift_bot.version` and `ai_tasks.purpose` `release-wake`: the current update of the bot; they go or stay with roadmap item 3.
+
+## Covered
+
+- List: final schema built from all nine migrations on a throwaway SQLite database: 63 tables, about 300 columns, 62 indexes, 102 triggers, all CHECKs, all defaults. Each column was matched to its writers and readers in `src/`, and where needed in `web/src`.
+- Read whole: `src/core/schema/*`, migrations 0001 to 0008, and the database code in `src/core/{jobs,ai-tasks,compose,digest-state,export-runs,library-hold,stored-files,waiting-links,x-verifications,kernel}` and `src/features/{access,ai,backup,catalog,digest,github,item,item-note,paste,related,x}/core`.
+- Value sets checked for a writer of each value: sources, kinds, fetch results, failure reasons, X notes, wait reasons, job kinds and states, Digest failures, highlight, media and X post roles, Export and Restore states, phases and refusals, X check states, slices and failures, waiting states, search parts.
+- Partial: the text of `0000_library.sql` was not read line by line; its final schema was. Indexes and triggers were only judged where a column finding touched them (that is another angle). For multi-column enums I proved a writer by search, not by running each path.
+- Run: one script that imports `links.ts` and `share-addresses.ts` from the source and checks 14,742 addresses; the migration chain on a local database. No repo tests were run. The claims about today's Export and Restore (Q1-4) come from reading the code, not from a run under load.
+- Searches that gave too much at first (output limit) were repeated in parts; none was left failed.

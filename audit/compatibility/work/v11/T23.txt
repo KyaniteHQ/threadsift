@@ -1,0 +1,39 @@
+New removals: 0, new places or corrections: 0, new unsure: 1, new stays: 0
+
+## Covered
+- H02-4 -> T23-1 (`KeptComment.tsx:5-6,91-110`, every `source` in `Comments.tsx`, `reader.css:526-528,534-539`, `item-note.ts:5,17,119,131,134,141,148,171`)
+- Q1-17 -> T23-3 (`comment-view.ts:115`). `parentId` and `depth` of a `more` node (`comment-node.ts:25`, `comment-view.ts:126`) stay there, because the readers take both from every kind of node. The find brings no new fact
+- U3-17 -> T24-5 (`store-media.ts:56` and the import at `:1`) and T23-5 (`store-media.ts:62`, `stored-thread.ts:20`)
+- U4-9 -> T31-21 (`ps-item`, `PasteCard.tsx:115`) and T31-9 (`rd-count`, `ReaderColumn.tsx:31`)
+- U5-4 -> T23-1 (`test/item-note-format.test.ts:15-18,58-64,105-109,125-137`), T30-17 (title at `test/x-thread-storage.test.ts:20`, optional wording) and R2-T30-7 (`test/noted-library.ts:31`)
+- Y11-3 -> T23-1
+- Y12-2 -> T23-4 (both texts) and T30-17 (the `AutoModerator` reply, with the expectations that depend on it)
+- Y12-4 -> T23-2 (author), T23-1 (`source`) and T03-3 (`thread-tables.ts:63`). The find also lists `content-withdraw.ts:60` and the nullable `AuthorsShown.replies[].author`. Checked again: both stay, as T23-2 says. `authorsShownReads` (`src/features/item/core/withdrawal-read.ts:95-104`) selects the rows of every kind, so the "further replies" row with its null author arrives there, and `author.toLowerCase()` would throw without the test
+- Y18-3 -> T23-7, with the step of T23-6 first (Highlights on old Reddit comments), and T03-3 (`thread-tables.ts:63`)
+- Y23-10 -> T23-3
+- Y33-5 -> T23-4. `Comments.tsx:25` and `item-note.ts:128` only read the text and need no edit
+- Y33-6 -> T23-3, same answer as for Q1-17. `Comments.tsx:34-35` draws the current row at the end of a thread and stays
+
+## Changes to known entries
+None.
+
+## New entries
+### R10-T23-1 A second name, `posts`, for the included posts in the cost count of the X API
+- Class: B, only if the missing fact below is confirmed. No older version of Threadsift is behind it
+- Verdict: unsure
+- Merged from: U3-23
+- What it is, and which older thing it serves: Threadsift counts the posts in an answer of the X API to know what X charges. It counts those under `includes.tweets` and also those under `includes.posts`. The code that reads the content of the answer knows only `includes.tweets`. If X never sends `includes.posts`, the second name is dead.
+- Places:
+  - `src/features/x/core/x-api-posts.ts:137` (`CountedSchema`, `posts`): delete the line, if the fact is confirmed
+  - `src/features/x/core/x-api-posts.ts:163-165` (`resourcesOf`, `included`): becomes `const included = new Set((includes?.tweets ?? []).map(({ id }) => id));`
+- Proof: e6f10e3a (2026-11-28, #845) brought in both names at once and gives no reason for the second. `resourcesOf` has one caller, `chargeOf` (`src/features/x/core/x-api-metered.ts:55`). The map to a thread takes only `tweets` (`src/features/x/core/x-api-map.ts:65`). The requests ask with the old names (`referenced_tweets.id`, `src/features/x/core/x-api-plan.ts:7-25`). Searches of `src`, `test` and `docs` found no sample answer, test or text with `includes.posts`. This makes it likely that the name is unused, but does not prove it, because X decides what it sends.
+- What you tried to save it: The input comes from an outside service, so the repository cannot show that it never arrives. If X does send `posts`, today's count is exact. Without the name, the closed list (`strictObject`) refuses the answer, and `chargeOf` counts the worst case of the request. The owner's limits are then reached too early, but the cost is not counted too low. In a copy without the name, the type check of the main `tsconfig.json` and `test/x-api-spend.test.ts`, `test/x-api-map.test.ts` and `test/x-api-plan.test.ts` passed. None of these tests covers the name, so that shows only that the edit is complete.
+- Must keep working, and how to check it: posts under `includes.tweets` are counted once per id, and an unknown key in `includes` still counts the worst case. Keep `strictObject` and the other keys. Run `pnpm run typecheck` and the three tests above.
+- Step first: establish the missing fact
+- Goes before or with: none
+- Missing fact (only for "unsure"): whether the X API v2 can send `includes.posts` in the answer to a post lookup or a full-archive search. Look in X's public API reference, or its public OpenAPI file, at the properties of the schema `Expansions`. If it names only `tweets`, delete the second name. If it names `posts`, the name stays. It was not looked up here: the sandbox refused the one request, which went to X's API host
+- Rough lines that go: 3
+
+## Looked old but stays
+None beyond the known entries.
+

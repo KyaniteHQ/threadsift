@@ -1,0 +1,38 @@
+# T20, hunt round 1
+
+Checked against the code at d87f10a4 by reading and searching; nothing was run again. Every place that the candidates name was compared with the entry and opened in the code.
+
+## Covered
+- P02-10 -> T20-1
+- P11-1 -> T20-1
+- P14-6 -> T20-1
+- P15-6 -> T20-1 (its doubt is settled there: the refusal of a damaged list and the working token list stay, only the extra state goes. `fetchTokens` and `changeBudget` in `web/src/data/access-api.ts` only parse the shared schema and need no edit)
+- P18-4 -> T20-1
+- P19-6 -> T20-1 (its open question is the "my choice" of the entry)
+- P28-1 -> T01-1 (the whole test file, `migrations/0007_agent_change.sql` and the whole of `test/migration-fixtures.ts` are listed there; T20-1 points to it)
+- P28-12 -> T20-1
+- P34-11 -> T20-1
+- P34-12 -> T20-2
+- Q1-11 -> T20-1
+- Q10-14 -> T20-1 (the title in `test/change-scope-migration.test.ts:26` goes with T01-1)
+- Q12-13 -> T20-1 (its lines `tokens.ts:173` and `TokenRow.tsx:246-247` are wrong; the entry has the right ones, `:222` and `:248-252`)
+- Q2-4 -> T20-1
+- Q4-13 -> T20-1
+- Q6-18 -> T20-1
+- Q7-12 -> T20-1 (the title in `test/change-scope-migration.test.ts:26` goes with T01-1)
+- Q8-6 -> T20-1 (see the note on the changelog under CHANGE T20-1)
+- Q9-13 -> T20-1
+
+Q1-11, Q10-14, Q12-13, Q2-4, Q7-12 and Q8-6 propose or accept a strict parse, which makes one bad row fail the whole token list. T20-1 already rejects that. `listTokens` maps every row through `summaryOf` (`src/features/access/core/tokens.ts:51-57`), so the lenient read must stay.
+
+## Changes to known entries
+### CHANGE T20-1
+- From: Q8-6, and the step named in P11-1, P14-6, P18-4, P28-12, P34-11, Q1-11, Q10-14, Q12-13, Q2-4, Q4-13, Q9-13
+- Add places: none
+- Correct:
+  - Nothing in the entry is wrong. Add a warning to "Step first": looking in Settings for "its scopes can’t be read" is not enough, and the SQL query of the entry is needed. Migration 0007 turns a token that held only `digest` into `[]` (`test/change-scope-migration.test.ts`, the row `["digest"]`). `[]` passes `ScopeListSchema`, so Settings shows an empty line for it today and not that sentence (`web/src/settings/TokenRow.tsx:248-252`). Such a token has no access either.
+  - Q8-6 says that the changelog entry stays. Deleting `CHANGELOG.md:11` is right: it stands under `## Unreleased`, no `v*` tag exists, and after the removal the sentence would be false. Add to "Goes before or with": the line also goes with T08-7 if the owner clears "Before you update" first.
+- Verdict: unchanged (my choice, delete after a step). Several candidates call it a plain removal. It stays "my choice" because a damaged row also reaches the state today, and its only loss is the explanation in Settings.
+
+## New entries
+None.

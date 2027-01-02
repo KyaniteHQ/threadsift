@@ -1,0 +1,61 @@
+# T26, hunt round 2
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy of the tree, which is deleted again.
+
+## Covered
+- P01-16 -> T26-2 and T07-3 (the test zip gets a made-up migration name and loses `format: 3`. Counting `EXPORT_FORMAT` from 1 again is naming only)
+- P22-3 -> T26-4
+- Q13-23 -> T26-4
+- Q14-5 -> T26-4 (P22-3 and Q14-5 keep `WRANGLER_SEND_METRICS`. T26-4 is right to delete it too: `cf` looks at it only when `CF_SEND_TELEMETRY` is unset, and line 23 sets that)
+- P27-10 -> R1-T26-1 (its open question was run there: a deploy that Cloudflare refuses for a slow start can still write into `.wrangler`)
+- Q10-29 -> R1-T26-1 (the same)
+- P28-1 -> T26-3
+- P35-5 -> T26-3
+- Q13-21 -> T26-3 (`CHANGELOG.md:7` is history and stays)
+- Q2-23 -> T26-3
+- Q7-12 -> T26-3
+- Q9-25 -> T26-3
+- P32-8 -> T26-7
+- Q13-24 -> T26-5
+- Q12-20 -> T07-3
+- Q2-19 -> T07-3, and T07-4 for the migration that may be null (`src/features/backup/core/export-format.ts:37`, `restore-check.ts:52`)
+- Q7-10 -> T07-1 (`other-build` and the column lists), T07-3 (the double reading), T07-6 and T26-2 (the comparison of the migration and the format number stay). Its wish to drop `other-release` too does not hold: the finder says himself that a zip with the same fields but another migration would then be accepted
+- Q7-20 -> T26-10 (its open question, whether the button copies workflow files, was answered by the run recorded in 3454599e)
+- Q9-26 -> T26-10 (the same)
+
+## Changes to known entries
+None.
+
+## New entries
+### R2-T26-1 Empty record files in an Export, and the rules that step over them
+- Verdict: my choice, delete now
+- Merged from: P01-17
+- What it is, and which older thing it serves: for each table without rows the Export writes a file of 0 bytes, such as `records/topics.1.jsonl`. Two conditions in Restore exist only to step over such files. Nothing reads them. No older version was found as the reason, so this is a small leftover and not support for an old build.
+- Places:
+  - `src/features/backup/core/export-record-files.ts:68-71` (`written`): delete, and use `entries` in the lines after it
+  - `src/features/backup/core/export-record-files.ts:55`, `:58-59` (`finished`, `ended`, `tables`): delete, and go through `takenByTable` alone. A table without rows is in it too, because `takeRows` always adds its result
+  - `src/features/backup/core/export-slice.ts:40`, `:117`, `:179` (`Progress.finished`): delete; nothing else reads it. `BuiltSlice.finished` at `:201` is another field and stays
+  - `src/features/backup/core/restore-check.ts:136` (`checkedEntries`): `layout(entry) !== null` in place of `(entry.size === 0 || layout(entry) !== null)`
+  - `src/features/backup/core/restore-record-entries.ts:23-29` (`holdsRows`, `placed`): delete; `:43` becomes `files: manifest.tables[table]?.files.length ?? 0`, and `recordLayout` calls `recordFileOf` directly in place of `placed`
+- Proof: the manifest lists every table with its number of rows, also when its list of files is empty (`manifestFile`, `src/features/backup/core/export-format.ts:184-197`), and `checkedManifest` asks only that the table is listed. The writing came with 706087d0 (2026-11-15, #396), which gives no reason beyond "an empty table gets an empty record file". The stepping over came with 2cb3b796 (2026-12-13, #1041), the reader for Export format 2, which is replaced since.
+- What you tried to save it:
+  - A library with no rows at all: ran, its Export restores.
+  - A zip of today's build that lists empty files: ran, it still restores after the change. So existing backups of the same migration are not affected.
+  - A hostile zip that lists a file for a table with "0 rows" and puts a row with a wrong field into it: ran, still refused. A hidden row that fits the table was not run; it is caught by `rowsMatch` (`src/features/backup/core/restore-check-scan.ts:236-250`), which compares the counts.
+  - A table that is cut over several slices: its later slices already write no empty file today.
+- Must keep working, and how to check it: `isFolderEntry` stays (R1-T10-3). Run `pnpm run typecheck` and the test files `test/export-*.test.ts`, `test/restore-*.test.ts`, `test/daily-copy*.test.ts` and `test/exported-tables.test.ts`. With the change to the empty files and the two conditions, 35 such files passed (358 tests). With `finished` removed as well, the type check and the 8 closest files passed.
+- Step first: none
+- Goes before or with: easiest together with the other changes to the Export (T07-1, T07-3)
+- What you lose: a person or a script that opens the zip finds no file for an empty table, and has to look into `threadsift.json` to see that the table had no rows. A zip made after the change was not tried on an older build.
+- Rough lines that go: 17
+
+### R2-T26-2 A queue message without a job id is confirmed and dropped
+- Verdict: stays
+- Merged from: Q2-25
+- What it is, and which older thing it serves: the Worker checks that a queue message has the form `{ jobId }` (`JobBodySchema`), and confirms any other message without running a job. The finder asks whether this was made for messages of another build.
+- Places: `src/targets/worker/handlers.ts:29`, `:55`, `:58`: keep.
+- Proof: it is a check of untyped input from an outside service, and it refuses without recognising any old form. Cloudflare hands over `body` as unknown. Today's build sends only `{ jobId }` (`src/targets/worker/ports.ts:68-77`), but the Queue belongs to the Cloudflare account, and anyone with access to the account can put a message into it. That is knowledge about Cloudflare; it was not run. The queue handler came with 4f94e1c5 (2026-11-06, #25), the first job runner, so there was no earlier form to serve.
+- What would break without it: a message without a whole number would reach `runJob` as a job id.
+- What you tried to save it: not needed. That the drop writes no log line is a question of style, not of an old version.
+- Step first: none
+- Rough lines that go: 0

@@ -1,0 +1,115 @@
+# P19: web settings hooks (tail) and web/src/library
+
+### P19-1 Colours for the controls of the removed shelf on the Gallery wall
+- Kind: removal
+- What / which older thing it serves: Seven custom properties that recolour buttons, lines, warnings and muted text on the dark Gallery wall. They served the shelf ("Continue reading" with its button and progress) and the summary line of the wall picture, which earlier builds showed there.
+- Places: `web/src/library/library-layouts.css:3-7` (`--muted`, `--ctl-line`, `--line-2`, `--on-acc`, `--warn`), `web/src/library/library-gallery.css:21-22` (`--acc`, `--acc-hover`)
+- Proof: The two rules match only `.peek`, `.zero h2` and `.zero > p:first-of-type`. `WallPeek.tsx` draws only `ItemArt` and a `<strong>` in `.peek`. `EmptyLibrary.tsx` puts plain text in the heading and the first paragraph. No rule that applies to those elements or their children (`.it-pic`, `.it-cover`, `.it-cover-text`, `.src-logo`, `.ic`, the wall's own rules) reads one of the seven. The derived tokens in `design/system/styles` are resolved higher up, on the element that declares them, so an override here does not reach them. Commit 0bc2eac0 (#1440) took `.shelf-lead`, `.shelf` and their `.btn` out of the same selectors and left the values. Commit 71e9f1fc (#1441) removed `.peek p { color: var(--muted) }`, the last reader of `--muted`. Keep `--text` (read by `.zero h2`, `library.css:445`), `--acc-ink` (focus outline, `design/system/components.css:15`), `background` and `color`. The `--band-*` tokens stay, because `web/src/access/door.css` and other pages read them.
+- Needs a step first: none
+
+### P19-2 Second `.peek` block left from the shared shelf rule
+- Kind: removal
+- What / which older thing it serves: Two `.peek` rules follow each other in the same parent. The first was `:is(.shelf-lead, .peek)`, shared with the removed shelf; the second held what only the wall picture needed.
+- Places: `web/src/library/library-gallery.css:54` and `:75`
+- Proof: The diff of 0bc2eac0 for this file turns `:is(.shelf-lead, .peek)` into `.peek` and leaves the separate block. The split has no effect now. Only the second selector goes; its declarations (`z-index`, `strong`) move into the first block. This is a leftover shape, not dead behaviour, so it is the smallest entry here.
+- Needs a step first: none
+
+### P19-3 `h1` in the Library's heading reset
+- Kind: removal
+- What / which older thing it serves: The reset of margins inside `.lib` also names `h1`. No older use inside `.lib` was found; the selector part is dead, origin unknown.
+- Places: `web/src/library/library.css:22` (`.lib :is(h1, h2, h3, p, ul, ol)`)
+- Proof: `className="lib"` exists only in `LibraryPage.tsx:45` and `LoadingLibrary.tsx:13`. Everything drawn inside uses `h2` and `h3`. The page's `h1` is `kit/Wordmark.tsx:11` in the masthead, which `LibraryMasthead.tsx` and `LoadingLibrary.tsx` draw outside `.lib`. The other `h1` elements are on access pages, `Unreachable` and `PageHead`, none inside `.lib`. The commit that added the rule (5218ebc4, #1140) already had no `h1` there.
+- Needs a step first: none
+
+### P19-4 `display: block` and `overflow: visible` on a row title
+- Kind: removal
+- What / which older thing it serves: Two declarations that reset a row title to what an `h3` already is. They have had nothing to reset since they were written; the look before #1140 clipped the title of a bare row (`.it-bare .it-title { overflow: clip }`).
+- Places: `web/src/library/library.css:234-235` (in `.lib .it-title`)
+- Proof: Every `.it-title` is an `h3` (`ItemRowTitle.tsx`, `frame/ListParts.tsx`), whose default is `display: block` and `overflow: visible`. A search for `it-title` in `web/src` and `design/system` finds rules only in the `library*.css` files, and none of them sets `display` or `overflow`. Commit 5218ebc4 removed the `.it-bare .it-title` rule and added this block in one go.
+- Needs a step first: none
+
+### P19-5 HTTP `status` in the refusals of the X API settings
+- Kind: removal
+- What / which older thing it serves: `PUT /api/settings/x-api` and `POST /api/settings/x-api/verify` send `status` with each refusal. Nothing reads it; no older reader was found in the web app's history either.
+- Places: `src/core/contract/x-api-contract.ts:166` (`XApiRefusedSchema`, field `status`) and `:182` (`refusedXApi`), `src/features/x/core/x-api-token.ts:210`; readers of the answer: `web/src/settings/use-x-token-form.ts` (`useTokenSave`, `useVerify`), `web/src/settings/x-api.ts`
+- Proof: Both routes are owner-only and the web app is their one client. `useTokenSave` tests only `"kind" in result` and then shows one fixed text. `useVerify` reads only `result.reason`. The save route can refuse only with `secret-missing`, where `status` is always null. The GitHub twin is different: `github-text.ts` `refusalText` does read `status`. Inside the server the number is still used: `x-api-usage.ts:62` reads `answer.status` of `XApiAnswer`, whose type borrows `XApiRefused` (`x-api-answer.ts:41`). So the field leaves the two answers and stays in the internal type.
+- Needs a step first: none
+
+### P19-6 Agent token whose scopes cannot be read, as a state of its own
+- Kind: unsure
+- What / which older thing it serves: `scopes` of a listed token is either a list or `{"kind":"unreadable"}`, with its own text in Settings. No current writer stores scopes that fail the check, so it serves only a damaged row or scope names of another build.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/features/access/core/tokens.ts:41-57` (`scopesOf`, `summaryOf`), `src/core/contract/access-wire.ts:102-104` (`TokenSchema` beside `CreatedTokenSchema`), `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200` (`scopesNone`); in this share `use-tokens.ts` only carries the two token types
+- Proof: `createToken` stores a list that `CreateTokenRequestSchema` has checked against `SCOPES`, and no other code writes `scopes`. The names did change (`digest` became `change` in fc8e5564, `reddit` went in 1a54df54), and `migrations/0007_agent_change.sql:13` rewrites stored rows. What remains is a row damaged by hand or on disk. The refusal has to stay: `verifyToken` gives such a token no scopes, so it can do nothing. The open question is whether showing "its scopes can’t be read" in the list is wanted for a damaged row. If not, the list can show an empty scope list and the union, the second token type and the text go.
+- Needs a step first: if removed, let the current build start once on each Instance, so that migration 0007 has rewritten the scopes of the stored tokens. Otherwise a token with an old scope name silently has no access.
+
+## Looked old but stays
+- `web/src/library/age-groups.ts` "Older" and `x-check-line.ts` `partOld`/`old`/`recent`: age of Items and posts, and the split of today's daily check after a time-out (`src/features/x/core/x-check-slice.ts`).
+- `web/src/settings/use-restore.ts` `useUploadOfEarlierVisit`: the owner leaves Settings during an upload and returns in the same tab.
+- `web/src/settings/use-restore.ts` and `restore-upload.ts` "superseded", `reconcile`, database name checks: races with a Restore that replaces the library, second tabs and lost answers in one build.
+- `web/src/settings/use-backup.ts` `lostAnswer`: a lost answer to start, stop or remove.
+- `web/src/settings/use-tokens.ts` reread loop, `markedIds`, `revoked` set: lost answers and races between create, revoke and list.
+- `web/src/settings/x-api.ts` 409 for limits and 412 for Check now: another tab changed the limits, and a Restore replaced the library during the request; the server sends both.
+- `previous` in the limits request: compares with the stored limits, so that a second tab does not overwrite them. It has nothing to do with an earlier version.
+- `web/src/library/ItemRowLines.tsx:78` both `digestTopic` and `digestTopicKey` tested for null: they come from one topic row and are null together, but TypeScript needs both checks for two nullable fields.
+- `web/src/library/RowMatch.tsx` `match === undefined`: rows from a list without a search have no match.
+- `web/src/library/service-text.ts`, `waiting-text.ts`, `tidied-text.ts`: every service, state, cause and count is written by today's server.
+- `web/src/library/use-waiting-links.ts` `?.promise ... ?? data`: TanStack Query may hold no running read.
+- `web/src/library/library.css` `-webkit-box` and `-webkit-line-clamp`: the current way to cut text after some lines in every supported browser.
+- `web/src/library/library-gallery.css` `repeat(8, auto)`: rows for today's children of `.lib-main`; not proven to be left from the shelf.
+- All other class names, data attributes and custom properties of the eight stylesheets: a scan found a current producer or reader for each.
+
+## Files
+- /home/user/ts-src/web/src/settings/use-backup.ts: read
+- /home/user/ts-src/web/src/settings/use-github-form.ts: read
+- /home/user/ts-src/web/src/settings/use-restore.ts: read
+- /home/user/ts-src/web/src/settings/use-setting-arrival.ts: read
+- /home/user/ts-src/web/src/settings/use-settings-load.ts: read
+- /home/user/ts-src/web/src/settings/use-token-create.ts: read
+- /home/user/ts-src/web/src/settings/use-tokens.ts: read
+- /home/user/ts-src/web/src/settings/use-x-settings.ts: read
+- /home/user/ts-src/web/src/settings/use-x-token-form.ts: read
+- /home/user/ts-src/web/src/settings/x-api-form.ts: read
+- /home/user/ts-src/web/src/settings/x-api.ts: read
+- /home/user/ts-src/web/src/settings/x-check-line.ts: read
+- /home/user/ts-src/web/src/library/EmptyLibrary.tsx: read
+- /home/user/ts-src/web/src/library/EmptyResult.tsx: read
+- /home/user/ts-src/web/src/library/ItemGroups.tsx: read
+- /home/user/ts-src/web/src/library/ItemRow.tsx: read
+- /home/user/ts-src/web/src/library/ItemRowLines.tsx: read
+- /home/user/ts-src/web/src/library/ItemRowParts.tsx: read
+- /home/user/ts-src/web/src/library/ItemRowTitle.tsx: read
+- /home/user/ts-src/web/src/library/LibraryContents.tsx: read
+- /home/user/ts-src/web/src/library/LibraryFilters.tsx: read
+- /home/user/ts-src/web/src/library/LibraryMasthead.tsx: read
+- /home/user/ts-src/web/src/library/LibraryPage.tsx: read
+- /home/user/ts-src/web/src/library/LibraryPaste.tsx: read
+- /home/user/ts-src/web/src/library/ListBody.tsx: read
+- /home/user/ts-src/web/src/library/ListRows.tsx: read
+- /home/user/ts-src/web/src/library/ListTools.tsx: read
+- /home/user/ts-src/web/src/library/LoadingLibrary.tsx: read
+- /home/user/ts-src/web/src/library/Marked.tsx: read
+- /home/user/ts-src/web/src/library/RowMatch.tsx: read
+- /home/user/ts-src/web/src/library/ServiceLines.tsx: read
+- /home/user/ts-src/web/src/library/SkipButton.tsx: read
+- /home/user/ts-src/web/src/library/SortSelect.tsx: read
+- /home/user/ts-src/web/src/library/Tidied.tsx: read
+- /home/user/ts-src/web/src/library/ViewLinks.tsx: read
+- /home/user/ts-src/web/src/library/WaitingLinks.tsx: read
+- /home/user/ts-src/web/src/library/WallPeek.tsx: read
+- /home/user/ts-src/web/src/library/WithBreaks.tsx: read
+- /home/user/ts-src/web/src/library/age-groups.ts: read
+- /home/user/ts-src/web/src/library/library-desk.css: read
+- /home/user/ts-src/web/src/library/library-field.css: read
+- /home/user/ts-src/web/src/library/library-filtering.ts: read
+- /home/user/ts-src/web/src/library/library-gallery.css: read
+- /home/user/ts-src/web/src/library/library-layouts.css: read
+- /home/user/ts-src/web/src/library/library-marker.css: read
+- /home/user/ts-src/web/src/library/library.css: read
+- /home/user/ts-src/web/src/library/service-text.ts: read
+- /home/user/ts-src/web/src/library/tidied-text.ts: read
+- /home/user/ts-src/web/src/library/use-library-paste.ts: read
+- /home/user/ts-src/web/src/library/use-library-view.ts: read
+- /home/user/ts-src/web/src/library/use-near-end.ts: read
+- /home/user/ts-src/web/src/library/use-waiting-links.ts: read
+- /home/user/ts-src/web/src/library/waiting-links.css: read
+- /home/user/ts-src/web/src/library/waiting-text.ts: read

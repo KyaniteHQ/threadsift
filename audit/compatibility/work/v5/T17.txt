@@ -1,0 +1,20 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 17, hunt round 4
+
+Checked against the code at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run.
+
+## Covered
+- H12-22 -> T17-2 (the test "never moves back to an older release" at `test/bot-script-events.test.ts:143-156` stays. Only the word it expects at `:156` changes, which the entry and its change in `v2/T17.md` say)
+- P09-11 -> T17-2 (same test; the last sentence of `bot/skills/threadsift/SKILL.md:180` stays as well)
+- P17-14 -> T17-1 (`bot/scripts/threadsift.sh:497-514`, where the script ends a ping without looking for an update, changes only if the owner takes the other choice, a ping in place of the sample Digest. The entry names `:514` there. When the whole wake goes, these lines stay as they are, because the Instance still sends a ping to test the saved address and key (`src/features/ai/http/grok-bot-routes.ts:159`), and no bot release is needed)
+- Q11-17 -> T17-1 (the check, its file, the setting and the last sentence of `bot/README.md:29` go there with the wake. The bot's own answer to a missing tag stays: `bot/scripts/threadsift.sh:739`, `:875` and `bot/update.md:8`. The script fetches the release itself, so it still has to tell "not published" from `failed` when an Instance is installed before the tag is pushed. `waits` is also the word for "automatic install is off", `:863`)
+- Q12-6 -> T17-1 (`src/features/ai/core/expected-bot-release.ts` stays, as the entry says)
+- Q12-7 -> R1-T19-3 (stays: the comparison, the install and the two routes are the normal way to update the bot), with T17-2 for `ahead` and `older`. `bot-v14` in `test/bot-script-links.test.ts:156` is only a sample version and stays. `test/bot-script-events.test.ts:143` is the test named under H12-22
+- Q2-15 -> T17-1 (`src/core/schema/ai-task-tables.ts:28-39`: only the purpose at `:7`, the column at `:30` and the CHECK at `:38` change, and the entry lists all three. `answer_refusals` at `:28` is not part of the wake)
+
+## Changes to known entries
+None.
+
+## New entries
+None.

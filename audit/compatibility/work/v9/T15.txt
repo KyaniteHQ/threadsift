@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 15, hunt round 9
+
+Checked at d87f10a4 by reading the code and the known entries. Nothing was run.
+
+## Covered
+- H03-8 -> T15-3 (with T13-1). It names the skill line, the test places and `roadmap.md:27`. The entry on unknown fields in T13 already says why the plain `z.object` stays.
+- H10-17 -> T16-4 (with T15-4). Only the old kind goes. The case stays, because it is the only one in the file that READS a closed task; the test before it (`test/bot-task-route.test.ts:101-126`) only posts answers.
+- H12-11 -> T16-4 (with T15-4). It asks for the same thing: keep the read, with a kind of today.
+- Q10-12 -> T14-4 (with T15-1). In `test/bot-kinds-apply.test.ts:26-38` only the title (`:27`) and the expected kind (`:38`) change, and T14-4 lists both. Line 26 is blank. T14-4 also holds the step with the bot release.
+- Q10-16 -> T16-4 (as H10-17)
+- U5-8 -> T16-4 for the test. The product side, the `null` of `describerOf` and the branch at `src/features/ai/core/ai-task-read.ts:32-34`, is in T16-1. Its step is not needed for the test: migration 0002 deleted the rows of that kind (`migrations/0002_one_digest.sql:97`), as T16-4 says.
+- Y22-3 -> T16-4 (as H10-17). The order "closed first" stays there too.
+- Y37-2 -> T15-3. It renames the test and its address and takes `summary` out. `test/library.test.ts:12` is the import of `NoteResponseSchema` and has nothing to do with the find; the script probably read "12 Key points" as a line. The find would delete the part with 12 points. That stays wrong: callers of today are language models that may send too many or too long points, and the limits allow that on purpose (`src/core/contract/digest-schema.ts:9-16`; the entry on longer Key point lists in T13).
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

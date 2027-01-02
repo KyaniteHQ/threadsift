@@ -1,0 +1,24 @@
+### T16-8 Second expiry of a Grok Bot task, one day after its deadline
+- Verdict: stays
+- Merged from: S06-4
+- What it is, and which older thing it serves: `ABANDONED_AFTER_MS` (`src/core/ai-tasks/ai-task-lifecycle.ts:45,227`) ends an open task a day after its deadline, also when a job owns it. It serves no older version.
+- Proof: today's build reaches it. A Digest job is not run while its Item has an open fetch (`src/features/digest/core/digest-job.ts:31`, `blockedBy: INTAKE_JOB_KINDS`). A fetch that hits the daily limit of the X API waits until the next UTC midnight (`x-api-steps.ts:59-61`), and again on the next day when the limit is used up again. All that time nobody runs the Digest job, so nobody ends its task. In the run, such a job was not due, its task still held the sent text 25 hours after the deadline, and this branch emptied it.
+- What you tried to save it: the finder's claim that the job always ends the task. It does, but only when it runs. Without the branch the text sent to the bot stays as long as the fetch waits, against the owner's rule that no prompt is kept once the wait ends (`docs/architecture/ai-tasks-and-providers.md:11`). An Instance that was off for more than a day reaches it too.
+- Must keep working, and how to check it: `test/ai-task-lifecycle.test.ts:211-217,274`.
+- Step first: none
+- Rough lines that go: 0
+
+### R2-T16-3 The step "apply" of an X link task
+- Verdict: stays
+- Merged from: P05-9
+- What it is, and which older thing it serves: `botOnlyFace` has an `apply` that throws an answered X link task away (`src/features/ai/core/bot-task-kind.ts:94`). The finder is right that no X link task gets there. It serves no older version.
+- Proof: the intake marks a task as answered and done in one guarded batch (`src/features/x/core/x-intake-writes.ts:53-54,63-64`), and the result route refuses the kind (`src/features/ai/core/bot-answer.ts:46`). So the steps of this kind are start, resend, wait and expire.
+- Why it stays: nothing goes away. `botStep` is shared by all kinds and its `switch` must answer the step "apply" for each of them (`src/features/ai/core/bot-step.ts:158-174`). Without the function that `switch` needs another branch for a kind without `apply`, which is just as unreachable, and a second type for the faces. That moves one line; it is a question of style.
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Rough lines that go: 0
+
+### R7-T16-1 Ready Item with a pending Digest in `shownStatus`
+- Class: C. Verdict: stays. Merged from: Y43-2.
+- Tidying only. The pair cannot occur: an open Digest job makes the Item "processing" in the same SELECT (`src/core/jobs/item-status.ts:13`, `src/core/digest-state/digest-stored.ts:96`). But the literal `digestOutcome: "none"` at `src/core/contract/shown-status.ts:88` also serves every ordinary ready Item and narrows the type for `ShownStatusSchema`. The proposal puts a new check in its place, so nothing goes away.
+

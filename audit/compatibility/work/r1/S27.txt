@@ -1,0 +1,111 @@
+# S27: web/src/reader (styles, texts, hooks)
+
+### S27-1 The coloured dot of a Tag and its whole hue chain
+- Kind: removal
+- What / which older thing it serves: earlier looks drew a coloured dot before each Tag, on Library rows and in the Reader. Tags are now drawn in one place only, the Reader's head, and there the dot is always `display: none`. The hue is still computed and written for every Tag.
+- Places:
+  - `web/src/reader/tag-hue.ts:1-14` (`tagHue`, `HUES`, `HASH_FACTOR`): the whole file
+  - `web/src/reader/Tags.tsx:3` (import), `:11` (`data-tag={tagHue(text)}`), `:12` (`<i className="tag-dot" />`)
+  - `web/src/reader/reader.css:244-246` (`.rd-filed .tag-dot { display: none }`)
+  - `design/system/components.css:52` (`.tag-dot`); in `:51` (`.tag`) the `display: inline-flex`, `align-items` and `gap` only place the dot beside the name (optional tidy-up, check the look)
+  - `design/system/tokens.css:30` (`--mark: 8px`), `:48` (`--tag-c`), `:86-94` (`[data-tag]`, `--tag`, `--tag-h`), `:9-10` (header comment on `--tag-h`, `data-tag`, `--tag`)
+  - `DESIGN.md:250`: "the number `tagHue` gives for the Topic's key" is already untrue (S27-2)
+- Proof: `git grep "<Tags\|Tags.tsx"` gives one user, `ReaderDigest.tsx:27`, always inside `<p className="rd-filed">`, so the hiding rule always matches. `tagHue` has one caller. `--tag`, `--tag-c`, `--tag-h` and `--mark` are used only by the lines above (`--mark-bg` is another name and stays). No test, smoke flow or tool names `tag-dot` or `data-tag`. The dot came with c26d4c76 (2026-11-04) and b6a3679b (2026-11-07, #73); 40a1c3a0 (2026-12-04, #928) showed Tags on rows and cards; 5218ebc4 (2026-12-24, #1140) replaced the look and added the rule that hides the dot.
+- Must keep working: the Tag names in the Reader's head, their `list` and `listitem` roles, and `.tags` hidden on a phone (`reader.css:247`). `catalogKey` has other users.
+- Needs a step first: none
+- Confidence: high
+
+### S27-2 DESIGN.md says a Topic's colour comes from `tagHue`
+- Kind: removal (one clause in a doc)
+- What / which older thing it serves: the earlier rule that hashed the Topic's key in the browser. The colour now comes from the Topic's id on the Instance.
+- Places: `DESIGN.md:250`, last sentence: "the number `tagHue` gives for the Topic's key, or `none`". Replace it with the Topic's colour from the API (`digestTopicColor`, `topicColor`), or `none`.
+- Proof: `src/core/contract/topic-color.ts:14` computes `topicId % 8`. The writers of a Topic's `data-topic` read an API field: `Reader.tsx:111,114`, `ItemRow.tsx:49`, `WallPeek.tsx:23`, `HighlightGroups.tsx:17`; `FilterGroups.tsx:42` takes a `color` prop. `tagHue` is called only in `Tags.tsx:11`. The sentence came with 5218ebc4 (2026-12-24, #1140).
+- Must keep working: the rest of the sentence (put `data-topic` on an element that uses `--topic` or `--stroke`).
+- Needs a step first: none
+- Confidence: high
+
+### S27-3 CSS selector `.reader .nt-field + .nt-text`
+- Kind: removal
+- What / which older thing it serves: a Note text directly after the Note field. No component draws that. I did not find a version that did, so the origin is unknown.
+- Places: `web/src/reader/reader.css:902` (only this selector; `.reader .rd-h + .nt-text` on `:903` stays)
+- Proof: `nt-text` is drawn in three places: `NoteBox.tsx:40` (inside `.nt-newer`, after `p.nt-msg`), `HighlightAction.tsx:89` (in the Highlight popover, which has no field beside it) and `ReaderMine.tsx:13` (after `h3.rd-h`). `nt-field` is drawn in `NoteBox.tsx:162` and `PastedText.tsx:90`; what follows it is the `Refusals` notes or a `.nt-acts` row. Added by 5218ebc4 (#1140), where the same three places already existed.
+- Must keep working: the gap above the public Note of the demo (`.rd-h + .nt-text`).
+- Needs a step first: none
+- Confidence: high
+
+### S27-4 Italic base style of `.rd-note` and the rule that undoes it
+- Kind: removal
+- What / which older thing it serves: the earlier look, where notes were italic and small. Every `.rd-note` is now inside `.reader`, whose rule sets them upright and at the inherited size.
+- Places:
+  - `design/system/components.css:110`: `font-size: var(--t-meta); font-style: italic`
+  - `web/src/reader/reader.css:308` (`font-style: normal`) and `:310` (`font-size: inherit`), which exist only to undo that
+  - `DESIGN.md:149`: "Reader notes are upright, not italic." can go with it
+- Proof: `git grep rd-note -- web` finds only files of `web/src/reader` and `web/src/frame/RetryRegions.tsx:43,74`. The two regions there (`AlertRegion`, `StatusRegion`) are used only by `HighlightList`, `ReaderNote`, `ReaderNotices` and `ReaderUnread`, all inside `.reader`; `LibraryPage` uses `RetryNotice`, which draws no `.rd-note`. Before 5218ebc4 (#1140) the base rule covered `.rd-note, .nt-msg` and `.reader .rd-note { font-style: normal }` already undid it. Italic goes back to c26d4c76 (2026-11-04).
+- Must keep working: the colour and font family of `components.css:110`, and the width and wrapping in `reader.css:307-313`. Remove both sides together: `.rd-note` is also put on `<p>` and `<span>`, which then inherit size and style as they do now.
+- Needs a step first: none
+- Confidence: high for "no effect today"; medium that the owner counts it as compatibility rather than a style tidy-up
+
+### S27-5 Class name `rd-count`
+- Kind: removal
+- What / which older thing it serves: the styled comment count of an earlier Reader. No stylesheet, test or tool reads the class now.
+- Places: `web/src/reader/ReaderColumn.tsx:31` (`className="rd-count"`; the `<span>` and its text stay)
+- Proof: `git grep rd-count` over the whole repository returns only that line. Introduced by 2b9ec70d (2026-11-14, #366). The design prototype styled `.rd-count`; d320395e (2026-12-24, #1160) deleted the tracked prototype files.
+- Must keep working: the comment count in the head, and `.rd-meta > *`, which needs the `<span>`.
+- Needs a step first: none
+- Confidence: high
+
+### S27-6 Hand-written `-webkit-mask-image`
+- Kind: removal
+- What / which older thing it serves: Chrome before 120 and Safari before 15.4. The build writes this prefix itself when its browser target needs it, so the source line changes nothing.
+- Places: `web/src/reader/reader.css:568`, `web/src/reader/post-text.css:145`
+- Proof: `mask-image` needs no prefix from Chrome 120, Safari 15.4 and Firefox 53 (`@mdn/browser-compat-data` 8.1.10 in `node_modules`). I ran the repository's Lightning CSS 1.33.0 on the rule with and without the prefixed line: the output was identical, both with Chrome 111 / Safari 16.4 as targets (prefix added) and with Chrome 120 (prefix dropped). `vite.web.config.ts` sets no `build.target` and no other minifier.
+- Must keep working: the fade at the end of a folded comment and a folded code block (`mask-image` on the next line). The other `-webkit-` lines (`-webkit-box`, `-webkit-line-clamp`, `-webkit-box-orient`) are the working form today and stay.
+- Needs a step first: none. After the removal, `grep -r "webkit-mask" dist/web` on a fresh build shows whether the build still adds it.
+- Confidence: medium. I tested Lightning CSS directly with assumed targets, not a full build. The dev server may serve the CSS without the prefix, which matters only in those old browsers.
+
+## Looked old but stays
+- `reader-text.ts:93` cause `older` ("made from earlier text", `comment-view.ts:89`): a Digest exists, the newest thread has no Digest of its own, and a new fetch is open, which reports `digestOutcome` as `none` (`digest-stored.ts`, `DIGEST_ACTIVITY`). A refresh without a Provider reaches it.
+- `reader-text.ts:87-92` causes `pending`, `failed`, `no-provider`, `not-run`: each is returned by `causeOf` from current state.
+- `reader-text.ts:77` `commentsReadLabel(undefined)` and the optional `commentsRead`: a Digest supplied by a caller stores `null` (`digest-publish.ts:112`).
+- `reader-sections.ts:93` blank `postText` counts as none: article extraction stores `(contentMarkdown ?? "").trim()`, which can be empty (`article.ts:141`).
+- `reader-sections.ts:79` `view.action ?? null`: the API leaves `action` out while a Digest runs or when the Item is not eligible.
+- `reader-text.ts:20` `READER_STALE` ("an earlier copy"): a failed reread of the open Item in the same build.
+- `reader-text.ts:58,67,144` and `use-note.ts` `replaced`: a Restore replaced the library while the page was open.
+- `reader-text.ts:56,65,114,142` and `restoring`: a write during a running Restore.
+- `reader-text.ts:122` `KEEP_STALE`, `:130` `HIGHLIGHT_NOTE.changed`, `:146` `NOTE_GONE`, `:149-153` newer version: two tabs or devices, or a refresh, at the same time.
+- `reader-text.ts:118` `SELECT_FAILED` and the caught import in `use-selection-draft.ts`: a code chunk can fail to load on a bad network. It also covers a tab left open across a deploy, but that is not its only case.
+- `reader-text.ts:28-33` `OFFICIAL_BOX`, `:36` the missing Reddit text, `:71` `NO_README`: current answers of X, Reddit and GitHub.
+- `use-item-detail.ts:21,107` `itemRevision: number | null`: removing a Highlight that is already gone answers 404 without a revision (`keeping-api.ts:71`).
+- `use-item-detail.ts` `useAgreement`, `useListDrop`, `useRelatedPick`: races between the list, the detail and a running Related Items pick.
+- `use-selection-draft.ts` `revisions.comments` null: an Item without a stored thread.
+- `use-highlight-panel.ts:26` `Number.isInteger`: refuses an unreadable `data-highlights`; it knows no old form.
+- `use-reveal.ts:17` `.rd-nt[tabindex]`: the public Note in demo mode (`ReaderMine.tsx:11`).
+- `x-quote-lines.ts:10` null line: a quote's start that does not lie in the text shown now.
+- `reader.css:853-858` `@supports (field-sizing: content)` and `resize: vertical` before it: Firefox has `field-sizing` only from 152 and Safari from 26.2, so somewhat older browsers still need a way to enlarge the Note field. The repository names no lowest browser version.
+- `reader.css:162` `.rd-head[inert]`: the hidden head while the Reader loads.
+- `reader.css:872` `.pt-acts:has(fieldset)`: the open question of `ConfirmAction`.
+- `KeptComment.tsx:108` class `cm-by`: no CSS, but `smoke/reader-flows.ts:56` finds the author label by it.
+- `reader-layouts.css`: Marker, Desk, Field and Gallery are the four current Styles. Every class in the two stylesheets of this share is drawn by a component.
+
+## Files
+- web/src/reader/reader-layouts.css: read
+- web/src/reader/reader-sections.ts: read
+- web/src/reader/reader-text.ts: read
+- web/src/reader/reader-title.ts: read
+- web/src/reader/reader.css: read
+- web/src/reader/remove-and-refocus.ts: read
+- web/src/reader/scroll-fades.ts: read
+- web/src/reader/tag-hue.ts: read
+- web/src/reader/use-comment-pages.ts: read
+- web/src/reader/use-contents.ts: read
+- web/src/reader/use-failed-picture.ts: read
+- web/src/reader/use-focus-moved.ts: read
+- web/src/reader/use-highlight-panel.ts: read
+- web/src/reader/use-item-detail.ts: read
+- web/src/reader/use-note.ts: read
+- web/src/reader/use-placed-popover.ts: read
+- web/src/reader/use-post-text-root.ts: read
+- web/src/reader/use-reveal.ts: read
+- web/src/reader/use-section-in-view.ts: read
+- web/src/reader/use-selection-draft.ts: read
+- web/src/reader/x-quote-lines.ts: read

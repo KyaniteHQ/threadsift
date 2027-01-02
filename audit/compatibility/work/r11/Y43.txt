@@ -1,0 +1,163 @@
+# Y43
+
+### Y43-1 Migration 0002 as a whole
+- Kind: removal
+- What / which older thing it serves: `migrations/0002_one_digest.sql` converts a library of the build before #1441 (long and short Digest, Topic pages, Proposals, Vault mirror, Reddit reader, OpenRouter). On an empty database it only changes the 0000 schema into a later one.
+- Places: `migrations/0002_one_digest.sql:1-222`; `test/one-digest-migration.test.ts` (its only test). Data conversions inside it: 1 (refuse during a Restore), 3, 5, 7, 9, 11 (open Exports and jobs), 36 and 38 (job copy without dropped kinds), 75, 95, 97-107, 147 (`sqlite_sequence`), 149-161 (Reddit text, Digests, Highlights), 173, 210-212 (reading progress to opened), 222 (search index `optimize`).
+- Proof: every UPDATE, DELETE and INSERT ... SELECT acts on rows, and a new library has none when migrations run. What today's build needs is the end schema only (tables `jobs`, `settings`, `threads` with their triggers and indexes, `ai_settings_revision.language`, `digests.from_comments`, `items.opened`); the next baseline must hold these. Roadmap item 1 plans that baseline.
+- Needs a step first: run all migrations on every own Instance (demo included), then rewrite its migration record to the new baseline, as roadmap item 1 says. Take a fresh Export after it and restore it once as a test, because earlier Exports stop being restorable.
+
+### Y43-2 `items.reading_progress`, always null
+- Kind: removal
+- What / which older thing it serves: the reading percentage of the build before "an Item is only new or opened". 0002 sets it to NULL everywhere and keeps the column only because `items` could not be rebuilt in a migration.
+- Places: `migrations/0002_one_digest.sql:210-212`; `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (constants, column, `items_reading_progress_check`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38` (the sentence that explains the leftover).
+- Proof: no code in `src`, `web` or `extension` writes or reads it apart from the places above, which only describe, exclude or check it. `items_read_at_end_check` is always true while the column is null. `opened` carries the current behaviour.
+- Needs a step first: goes with the new baseline (Y43-1); own databases need `items` rebuilt or a fresh database plus Restore.
+
+### Y43-3 "reddit" in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: comments of Reddit threads, which the build before #1441 stored. 0002 deletes those rows (line 153) but leaves the CHECK.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); the second half of the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the sister table already checks `= 'x'` (`thread-tables.ts:33`), and Restore refuses another value by the column's enum (`src/features/backup/core/restore-cells.ts:46-49`). The CHECK should become the one of `threads`.
+- Needs a step first: goes with the new baseline (Y43-1).
+
+### Y43-4 Three `source = 'x'` tests on `thread_comments`
+- Kind: removal
+- What / which older thing it serves: they kept Reddit comments out of the daily X check and of the removal of X replies, when the table still held both.
+- Places: `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; `src/features/item/core/thread-removal.ts:40`.
+- Proof: the only insert copies `items.source` (`src/features/item/core/thread-store.ts:104-110`), the header row of the same batch in `threads` must be `'x'` by CHECK, and Restore accepts only `'x'`. So the condition is always true. The `kind = 'comment'` test beside each stays.
+- Needs a step first: every own Instance has run migration 0002, which deletes the Reddit comments.
+
+### Y43-5 The one-valued `source` columns of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: the column told Reddit threads from X threads. Since #1441 it can hold only `x`.
+- Places: `migrations/0002_one_digest.sql:163-173`; `src/core/schema/thread-tables.ts:23,28-33,41,58-63`; `THREAD_SOURCES` and `ThreadSource` at `src/core/contract/item-contract.ts:14-16`; `src/features/item/core/thread-store.ts:90,108`; `src/features/backup/core/backup-tables.ts:36`; the index `items_id_source` at `src/core/schema/item-tables.ts:72` and its doc line `docs/architecture/database-and-search.md:64`; `test/restore-row-rules.test.ts:39-40`.
+- Proof: no read depends on the value (the three of Y43-4 are always true). What is left is a guard: the composite foreign key makes the database refuse a thread on an Item that is not from X, for example from a crafted Export. I did not find another check in Restore that refuses such a row, so this may be a wanted refusal. If the columns go, a plain foreign key on `item_id` is enough and `items_id_source` goes too.
+- Needs a step first: goes with the new baseline, and changes the Export format.
+
+### Y43-6 DEFAULT 'en' on `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: `ALTER TABLE ... ADD ... NOT NULL` needs a default to fill the row that already exists.
+- Places: `migrations/0002_one_digest.sql:93`; `src/core/schema/ai-settings-tables.ts:55` (`.default(DEFAULT_READING_LANGUAGE)`).
+- Proof: the table has one row, which the migration chain itself inserts without a language (`migrations/0000_library.sql:1612`) before 0002 adds the column. No code in `src` inserts one; `src/features/ai/core/ai-settings-revision.ts:39` only updates it. The new baseline can insert `(1, 0, 'en')`. The project's own rule says the same: a DEFAULT only when an insert leaves the column out (`docs/architecture/database-and-search.md`, Migrations). The constant `DEFAULT_READING_LANGUAGE` stays for the sample task (`src/core/compose/bot-kinds.ts:16`).
+- Needs a step first: goes with the new baseline. `test/restore-worker-fixtures.ts:26` inserts the row without a language and must name it.
+
+### Y43-7 DEFAULT '[]' on `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: it filled the Digests that existed before the column did.
+- Places: `migrations/0002_one_digest.sql:206`; `src/core/schema/digest-tables.ts:36-38`.
+- Proof: the one insert, `src/core/digest-state/digest-stored.ts:145`, gets a whole stored Digest: its type is `Omit<typeof digests.$inferSelect, "id">` (`src/features/digest/core/digest-writes.ts:17`), so `fromComments` is required. Restore has the column in its list (`src/features/backup/core/backup-tables.ts:90`). The CHECK on the column stays.
+- Needs a step first: goes with the new baseline. Raw inserts in tests lean on the default and must name the column: `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`.
+
+### Y43-8 The message "This page is from a different version of Threadsift."
+- Kind: removal
+- What / which older thing it serves: a browser tab that an older (or newer) build served, which cannot read the answers of the build that runs now.
+- Places: `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/version-message.ts` (whole file); `web/src/base/calls.ts:7` and the call `showOtherVersion()` in `parsedBody` (line 171); `web/src/store/library-deletions.ts:5,32-34`.
+- Proof: `parsedBody` shows it when an answer fails its schema. Page and server of one build share these schemas from `src/core/contract`, so only another build gets there. AGENTS.md:46 says that nothing serves an older tab. The refusal stays: `throw body.error` follows, and each screen shows its own failure text.
+- Needs a step first: reload open tabs after each update.
+
+### Y43-9 The refusal "no-route" of the web app's delete
+- Kind: removal
+- What / which older thing it serves: a tab whose Instance has no `POST /api/items/{id}/delete`, or sends no `threadsift-now` header, because it runs another build.
+- Places: `web/src/store/delete-api.ts:51-52` (status 404); `web/src/store/deletion.ts:16,115`; `web/src/store/deletions.ts:64-68,146`; `web/src/store/library-deletions.ts:32-34`.
+- Proof: today's route answers 200 `gone` for a missing Item and never 404 (`src/features/item/http/guarded-delete-route.ts:57-72,91-94`). `src/http/response-headers.ts:31` sets the time header on API answers, and the page has read its session before it shows a library, so `instanceNow()` is not null. Without the case a 404 falls to `default` and becomes `refused`. Keep a plain `return false` in `press` for `signIn === null` (demo, or a sign-out at that moment) and for the null that the type of `instanceNow()` allows.
+- Needs a step first: none.
+
+### Y43-10 Inner `.catch(null)` and `at` nullable in the browser history entry
+- Kind: removal
+- What / which older thing it serves: history entries with only some of the fields. The build before #1140 pushed `{ from }` and no `at`.
+- Places: `web/src/base/routing.ts:40` (`.nullable().catch(null)` on `at`, `.catch(null)` on `back`).
+- Proof: the only writes are lines 49-50, and both always store `back` and a number `at` (`Write` in `web/src/base/route-state.ts` has `at: number`). The other real case is an entry that the browser made, whose state is null; the outer `.catch` at line 41 covers it. So `z.object({ back: z.string().nullable(), at: WholeCount }).catch(...)` behaves the same, also for an old entry. `Entry.at` stays nullable for the browser's entries.
+- Needs a step first: none.
+
+### Y43-11 `manifest_hash_at` answers "none" for a tag without a manifest
+- Kind: removal
+- What / which older thing it serves: bot releases before bot-v14, which have no `bot/RELEASE.sha256`. #847 added both, when the pinned tag was still such a release.
+- Places: `tools/bot-release.sh:56` (the `cat-file -e ... || { printf none; return 0; }` line).
+- Proof: the function is asked only about the tag that `SKILL.md` pins, now bot-v24, and every tag from bot-v14 on holds the file (checked with `git cat-file -e` on all tags). Without the line, `git show` fails and the hash of empty input still differs from the manifest, so `check`, `refresh` and `published` refuse as before.
+- Needs a step first: none.
+
+### Y43-12 Copy of the expected release into the work folder
+- Kind: removal
+- What / which older thing it serves: a dead step; "if the file exists" fits only a tree from before `expected-bot-release.ts` was committed.
+- Places: `tools/bot-release.sh:107` and `109` (in `building`), `125` (`mkdir -p` in `installed`).
+- Proof: after `building`, both modes call `expected_written` (`:212`, `:227`), which makes the folder itself (`:187`) and overwrites the file. Nothing between reads the copy. The target folder of line 125 is tracked in Git and holds the module that `src` imports, so it always exists.
+- Needs a step first: none.
+
+### Y43-13 Colour `--highlight-flash` of every Style
+- Kind: removal
+- What / which older thing it serves: the flash of a mark in an earlier Reader. Its last link, `--color-highlight-flash` in `design/system/theme.css`, went with #1416 (b3a62fcb).
+- Places: `design/system/styles/marker.css:24`; `design/system/styles/desk.css:24`; `design/system/styles/field.css:23`; `design/system/styles/gallery.css:23`.
+- Proof: a search of the whole tree finds only these four definitions and no `var(--highlight-flash)` or utility class.
+- Needs a step first: none.
+
+### Y43-14 Second modulo in `topicColor`
+- Kind: removal
+- What / which older thing it serves: a dead branch for negative Topic ids, no known origin (#1140).
+- Places: `src/core/contract/topic-color.ts:15` (`(... + TOPIC_COLORS) % TOPIC_COLORS`).
+- Proof: both callers pass a Topic id (`src/core/schema/catalog-tables.ts:12`, `src/core/digest-state/digest-stored.ts:110-112`). SQLite gives ids from 1, and Restore accepts a primary id only from 1 on (`src/features/backup/core/restore-cells.ts:41`). `topicId % TOPIC_COLORS` gives the same colour.
+- Needs a step first: none.
+
+### Y43-15 Bot state "ahead"
+- Kind: removal, my choice
+- What / which older thing it serves: a bot that is newer than the release its Instance expects, so an Instance that was not updated or was rolled back. It serves no particular version.
+- Places: `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `web/src/settings/bot-update-text.ts` (`stateAhead`, `case "ahead"`); `test/bot-install.test.ts:42,57`.
+- Proof: a bot installs only what its Instance expects, and a fresh install takes the release pinned in the same tree, so with one build of every part the two are equal. He loses the one sentence in Settings that explains why such a bot does not update; the state would then read `waits` ("on an older release"), which is wrong for that case. The refusal to move back is in the bot's script (`settled`, answer 7) and does not depend on this state. `releaseNumber` stays for `bot-release-wake.ts`.
+- Needs a step first: update Instance and bot together.
+
+### Y43-16 Branch for a stored X check that cannot be read
+- Kind: unsure
+- What / which older thing it serves: a row of `x_verifications` whose JSON does not fit today's schema, as an older build could have left in the queue.
+- Places: `src/features/x/core/x-verify-publish.ts:35` and the default `note = null` at `:25`; `src/features/x/core/x-verify-job.ts:59-63`; `src/core/x-verifications/x-verification-read.ts:27,40-48`. Texts that only this branch can reach: `x-unreadable` and `x-kept` in `web/src/base/x-text.ts:47,67-68` (spread into `web/src/base/text.ts:69`), chosen in `web/src/paste/paste-card.ts` by `item.source === "x" && read.cause === "unreadable"`.
+- Proof: the rows are written only from parsed threads and verdicts of the same schemas (`src/core/x-verifications/x-verification-rows.ts:16-43`) and no Export holds them, so one build alone never leaves an unreadable one. The two texts need an X Item with `unreadable` and no note: every other `unreadable` of an X post carries a note (`x-api-answer.ts:87,99`, `x-api-publish.ts:47`), a fetch plugin is never asked about an X link (`src/core/contract/supplied-page.ts:33`), and other X pages are not fetched. But the branch can also be seen as the refusal of a damaged row, and something has to end such a job. If it goes, a parse error would end the job through `exhausted` (`x-verify-job.ts:77`) after three tries, with the note `x-unconfirmed`.
+- Needs a step first: let open X checks finish before the update.
+
+## Looked old but stays
+- `web/src/base/text.ts:307-308` `gave-up`, `interrupted`: a Digest job that ran out of tries, and a Restore of an Export taken while a Digest was open (`restore-rewrites.ts:55`).
+- `src/targets/node/page-reader.ts:112` abort test right behind the one at line 80: it can never be true, but the project's lint rule from #1392 asks for it in each function that listens for `abort`.
+- `src/core/contract/bot-install-contract.ts:55,57,58` `waits`, `skill-waits`, `refused`: the normal update of the bot.
+- `src/core/contract/bot-install-contract.ts:14` `bot-v0`: part of the one canonical number form, same pattern as in the script; it serves no old release.
+- `tools/bot-release.sh` `SHA256SUMS` beside `RELEASE.sha256`: the bootstrap line checks exactly the three files it downloads.
+- `tools/bot-release.sh:161-166` tag not on origin: each new release is in this state until its tag is pushed.
+- `src/features/ai/core/grok-bot-settings.ts:132-140` wakes and re-queues on save: with the reader on Auto, a saved bot takes over waiting X links today.
+- `src/features/ai/core/grok-bot-settings.ts:70` `unreadable` key: the owner changed the sealing secret.
+- `web/src/data/session-state.ts:81-89` `adopt`: a Restore gives the library a new database name while the tab is open.
+- `test/x-withdraw-rows.test.ts:74-108` replies that only a Highlight holds: a refresh can bring other replies than the stored ones.
+- `test/x-withdraw-rows.test.ts:130` a quoted post outside the text: Restore checks that start and length are whole numbers, not that they fit the text (`restore-rules.ts:82`), so a crafted Export can hold it.
+- `test/served-reads.test.ts:27-28` 404 of the import routes: no bookmark sync or import has run in the seeded library.
+- `migrations/0002_one_digest.sql:46` index `jobs_by_item`: the foreign key to `items` needs an index that also covers closed jobs.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/digest/http/digest-retry-route.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/routing.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-rows.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/page-reader.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/bot-install-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-settings.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/file-references.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsTools.tsx: read
+- ~/.cache/threadsift-compat/src/smoke/x-live-thread.json: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-order.ts: read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/dev-server.ts: read
+- ~/.cache/threadsift-compat/src/tools/bot-release.sh: read
+- ~/.cache/threadsift-compat/src/test/job-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/topic-color.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/XQuote.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-page.css: read
+- ~/.cache/threadsift-compat/src/test/served-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-reveal.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/ai-runtime.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/marker.css: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-shown-card.ts: read
+- ~/.cache/threadsift-compat/src/test/database-connection.ts: read
+- ~/.cache/threadsift-compat/src/src/http/policy-check.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/item-status.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/LookPanel.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-deletion.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/settings.css: read
+- ~/.cache/threadsift-compat/src/web/src/data/session-state.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0002_one_digest.sql: read
+- ~/.cache/threadsift-compat/src/web/src/base/text.ts: read
+- ~/.cache/threadsift-compat/src/test/token-budget-paths.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-publish.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-none.svg: read

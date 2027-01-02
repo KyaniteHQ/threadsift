@@ -1,0 +1,54 @@
+42d1a11d 2026-11-27 feat(copy): give the interface text a voice and let Gemini 4 Neon write every text in it (#813)
+caa8a8ac 2026-11-27 docs(roadmap): give the daily X check its own spend cap and record how a use case reaches X
+cd6cb7e6 2026-11-27 docs(architecture): put the release pipeline and the operator in the scope of a security review
+6a1bca41 2026-11-27 docs(architecture): put a stolen owner session or password in the scope of a security review
+132e8603 2026-11-27 docs(roadmap): add the containment, the Access wall and the token budget of the owner's Instance
+d6543208 2026-11-27 ci: deploy the live copy from its own Cloudflare account
+ad01b81d 2026-11-27 docs(roadmap): record the wall, the two addresses and the account move
+6bdc28b7 2026-11-27 docs(architecture): say why the reading place saved at a close can differ (#818)
+10d3dd4c 2026-11-27 docs(roadmap): tick the reading place item and add the Reader bar focus jump
+1db78ae2 2026-11-27 docs(roadmap): tick the Access wall of the owner's Instance
+9aec819e 2026-11-27 docs(roadmap): deploy the proof copy by hand in the update check
+1a314ba4 2026-11-27 feat(design): build the Library Style's tokens and the brand's controls (#816)
+d8c6ee37 2026-11-27 docs(roadmap): add the Extension's address check and the grok CLI's own update
+c27680e1 2026-11-27 feat(design): build the List row and Grid card in the Library Style (#821)
+c9415780 2026-11-27 feat(extension): check the address at Save settings and name why a save failed (#822)
+81974ea4 2026-11-27 feat(x): accept a grok CLI by its probe and update it from the container (#823)
+df3b5653 2026-11-28 docs(roadmap): tick the Extension's address check and the grok CLI's own update
+babd76bc 2026-11-28 docs(roadmap): reconcile the list with the issues and the merged pull requests
+8fcbf1ee 2026-11-28 docs(roadmap): write the owner's decisions of 2026-11-28 into the list
+55f99ef2 2026-11-28 ci(release): decide what a tag moves in one script, and publish the GitHub Release from the changelog (#825)
+a0ba33b6 2026-11-28 docs(roadmap): tick the release workflow's tag decision
+bef6b4c2 2026-11-28 feat(release): set every version from one release command and add the changelog (#826)
+4ffc92dd 2026-11-28 docs(roadmap): tick the changelog and the release command
+80977852 2026-11-28 fix(items): find an Item by the short link it was saved from (#828)
+db9139f9 2026-11-28 fix(reddit): order late Reddit session answers by their request start (#835)
+c41ba5df 2026-11-28 fix(comments): name a comment by its id in any letter case (#834)
+75df8746 2026-11-28 feat(extension): package both store zips and the source archive, version 0.9.0 (#827)
+d8320ed9 2026-11-28 fix(ai): start no model task after the owner chooses Grok Bot (#840)
+aa51d417 2026-11-28 fix(x): give a newer X answer its own verification job (#849)
+2b3260b2 2026-11-28 fix(extension): give the Firefox listing a reason for every permission (#852)
+3cd14cac 2026-11-28 docs(roadmap): tick 4.13, the Extension's package command
+535f7e53 2026-11-28 fix(x): let one process break a stale grok update lock (#846)
+da80cd64 2026-11-28 fix(ai): take a CLI's answer when it exits, before the held-pipe wait (#850)
+5130fbc6 2026-11-28 fix(ai): wake a job that waits on the Grok Bot when its input moves (#836)
+7e17053b 2026-11-28 fix(wiki): answer done when the merges stage finished the claimed merge (#843)
+56271dad 2026-11-28 test(wiki): show each weekly check woken when its input moves, and name its input in the docs (#868)
+04df7db1 2026-11-28 fix(restore): refuse every owner write that takes a key the zip holds (#842)
+51089814 2026-11-28 feat(extension): submit each stable release to both stores and check them daily (#867)
+4c733703 2026-11-28 docs(roadmap): tick 7.12, the Extension's release process
+b49e9ce1 2026-11-28 fix(export): remove an Export past its 24 hours while a Restore holds the library (#856)
+a9a050a2 2026-11-28 fix(restore): delete the AI tasks no Digest names when a Restore starts (#863)
+09c6fecb 2026-11-28 fix(web): put the answered read state into the list before it reloads (#860)
+7055e566 2026-11-28 fix(export): resume an Item's entries by name, so a refresh between slices leaves no new file out (#866)
+681bacbc 2026-11-28 fix(import): keep a late batch from moving the cursor back, and stop a run whose last cursor was not saved (#869)
+d6a7a309 2026-11-28 test(restore): wait for the parts of an undone Restore to be deleted (#872)
+418af93a 2026-11-28 fix(import): refuse a text import.previous without previousUpdatedAt (#876)
+0cdb8adb 2026-11-28 docs(extension): say which address changes keep the token and why the host grant has no port (#879)
+e4123fb5 2026-11-28 fix(access): check the Daily budget in each Item insert of an agent token (#841)
+8dd39c9f 2026-11-28 fix(web): return the AI form to idle when the OpenRouter navigation never commits (#853)
+82c37d51 2026-11-28 fix(web): refuse Load more while a paged list reads its first page again (#854)
+3628005e 2026-11-28 fix(web): start an Import from the saved cursor when the screen's check is stale (#858)
+0383f26f 2026-11-28 fix(web): follow a settings change made in another tab (#859)
+6085889f 2026-11-28 fix(restore): refuse a Resume once a sweep has judged the parts expired (#875)
+556709c2 2026-11-28 fix(restore): keep a cancelled Restore's late file writes out of the next Restore (#877)

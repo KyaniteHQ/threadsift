@@ -1,0 +1,152 @@
+<!-- nearest known entries: R5-T04-6, R2-T16-3, T16-1, R5-T25-105; places not in those: none; places in no known entry at all: none -->
+### H06-19 X intake apply stub
+- Kind: removal
+- Remove the lostOutcome application path for answered X intake.
+- Places: `src/features/ai/core/bot-task-kind.ts:94`, `src/features/ai/core/ai-task-progress.ts:24,81`.
+- Proof: Apply runs for running answered tasks. Intake answers and completes atomically at `src/features/x/core/x-intake-writes.ts:54,64` and `src/core/ai-tasks/ai-task-lifecycle.ts:189-190`. Ordinary bot results cannot answer intake through the work registry. Encode that distinction or reject impossible states.
+- Needs a step first: Check for old running answered intake rows and settle them.
+
+<!-- nearest known entries: R5-T04-6, T30-1, T16-3, R5-T25-105; places not in those: none; places in no known entry at all: none -->
+### H08-7 Bot Verify polling for a reused CLI task id
+- Kind: removal
+- Drop only the extra non-null callback hash predicate on the internal waiter's id lookup.
+- Places: src/features/ai/core/bot-verify-wait.ts:77–83 readTask, src/features/ai/core/bot-task-start.ts:87, src/core/schema/ai-task-tables.ts:12.
+- Proof: Bot tasks begin with a hash. Renewal replaces it and completion never nulls it. CLI tasks start with null (src/features/ai/core/ai-tasks.ts:61) but cannot acquire that autoincrement id. Restore deletes tasks without restoring them or rewinding their sequence. Keep the missing-row refusal at src/features/ai/core/bot-verify-wait.ts:120 and callback authentication.
+- Needs a step first: finish active waits before replacing the database.
+
+<!-- nearest known entries: T04-8, T01-1, T09-2, T23-8; places not in those: none; places in no known entry at all: none -->
+### Q12-1 Export before Daily copy
+- Kind: removal
+- Retire the queued Export upgrade scenario and its two-stage SQL setup.
+- Places: `test/daily-copy-races.test.ts:221-247` apply, opened, `migrations/0000_library.sql:195`, `migrations/0001_daily_copy.sql:1-5`.
+- Proof: Only the first schema can start an Export before copy columns exist. Run the live Export and copy uniqueness and malformed-state cases at `test/daily-copy-races.test.ts:248-259` on the baseline.
+- Needs a step first: baseline step.
+
+<!-- nearest known entries: T04-4, R5-T04-5, T11-1, T04-2; places not in those: none; places in no known entry at all: none -->
+### Q5-8 Logging moves of immutable keys
+- Kind: removal
+- Remove old-key logging for unchanged identifiers in library_changes_{items,bookmark_window,digests,github_repos,highlights,imports,media,notes,waiting_links,x_authors,x_posts}_update, including old owner logging for digests, highlights and media.
+- Places: src/features/backup/core/library-change-triggers.ts:46,56, migrations/0000_library.sql:960,1026,1312, migrations/0004_waiting_links.sql:24.
+- Proof: These updates modify content, counters or references within one row. No writer moves the row key or Item owner (e.g. src/features/item/core/media-writes.ts:70, thread-removal.ts:64, src/core/waiting-links/waiting-rows.ts:148). Keep NEW logging, changed file keys and the OLD thread and comment keys because latestThreadMoved changes generation (src/features/item/core/thread-removal.ts:30).
+- Needs a step first: none
+
+<!-- nearest known entries: T04-4, R5-T04-7, R5-T11-7, T11-1; places not in those: src/features/item/core/item-revision-triggers.ts:47; places in no known entry at all: src/features/item/core/item-revision-triggers.ts:47 -->
+### Q5-9 Revision triggers watching immutable fields
+- Kind: removal
+- Drop id, normalized_url, original_url, saved_at and added_by_token from item_revisions_items_update's UPDATE OF list. The OLD arm duplicates NEW in revision targets for Items, Highlights, Notes, Digests including linked Items, threads, media and GitHub repos.
+- Places: migrations/0000_library.sql:974,1043, src/features/item/core/item-revision-triggers.ts:12,47,78.
+- Proof: src/features/item/core/item-insert.ts:26 sets identity and attribution once. publish-sequence.ts:79 can change source and kind (settle.ts:51), but none of those five fields. Child updates never transfer ownership, including generation moves. Keep OLD for deletes.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-3, R5-T06-3, T10-4, R5-T04-123; places not in those: src/core/jobs/job-close.ts:17; places in no known entry at all: src/core/jobs/job-close.ts:17 -->
+### Q5-12 Job deletion logging
+- Kind: removal
+- Drop library_changes_jobs_delete, keeping insert and completion tracking.
+- Places: migrations/0006_tidy.sql:54, src/features/backup/core/library-changes.ts:107, src/core/jobs/job-close.ts:17.
+- Proof: Closing changes state. The only deletion of an Item job in the running product is the Item cascade. It logs the same Item key as library_changes_items_delete (migrations/0000_library.sql:966). Export collapses changes to the last per key (src/features/backup/core/export-pages.ts:137). Run jobs have NULL item_id and emit nothing.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T04-8, R5-T04-105, R5-T06-2, R6-T06-1; places not in those: src/core/kernel/database.ts:35; places in no known entry at all: src/core/kernel/database.ts:35 -->
+### U1-42 Restore lookup returns unused status and count data
+- Kind: removal
+- Omit restored, dropped, partsReleased, wrote, failure and updatedAt from the shared by-id projection.
+- Places: src/features/backup/core/restore-state.ts:52 (`restoreById`), src/core/kernel/database.ts:35
+- Proof: Upload, start and cancel need identity, creation time, state, size and selected parts at src/features/backup/core/restore-upload.ts:63–77, src/features/backup/core/restore-start.ts:50–101 and src/features/backup/core/restore-cancel.ts:82–102. The rechecks at src/features/backup/core/restore-unit.ts:48–53,143–146 need phase and cursor for search and Highlights retries. Keep SQL retention and cancellation checks and separate job and status projections.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-8, R5-T04-18, R5-T04-1, T23-8; places not in those: none; places in no known entry at all: none -->
+### Y05-9 Column-style Export collision
+- Kind: removal
+- Drop the exports-dot alternative in ONE_LIVE_EXPORT.
+- Places: src/features/backup/core/export-start.ts:10,38
+- Proof: The concurrency constraint is an expression index on copy_url is null (migrations/0001_daily_copy.sql:5, src/core/schema/export-tables.ts:49–51). SQLite names the index in this error, as checked at test/daily-copy-races.test.ts:251. The only other unique key is the generated id, which openedRun omits (src/core/export-runs/export-state.ts:47–58). A failure there must propagate. Keep the named-index match.
+- Needs a step first: ensure each Instance uses the current expression index
+
+<!-- nearest known entries: R6-T04-17, R5-T11-7, R5-T04-7, R5-T29-216; places not in those: tools/sample-instance/saved-dates.ts:9; places in no known entry at all: tools/sample-instance/saved-dates.ts:9 -->
+### Y07-12 Missing sample id
+- Kind: removal
+- saveEarlier silently binds null to a missing id.
+- Places: tools/sample-instance/saved-dates.ts:9–24,32
+- Proof: The sole caller seeds exactly these twelve keys before moving dates (tools/sample-instance/seed.ts:22–26,68,109–111). All twelve occur in tools/sample-instance/library-x.ts:165–250 and tools/sample-instance/library-articles.ts:5–110. A failed save or parse stops the seed. A future mismatch should fail explicitly.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T04-13, R5-T10-20, R5-T04-8, R5-T04-10; places not in those: test/bot-kinds-fixtures.ts:75; places in no known entry at all: test/bot-kinds-fixtures.ts:75 -->
+### Y15-5 Empty bot context in the sent-task fixture
+- Kind: removal
+- Replace the empty-string substitution with an assertion that the sent task has context.
+- Places: test/bot-kinds-fixtures.ts:75 sentTask
+- Proof: The callers in test/bot-kinds-apply.test.ts:35, :86, :108, test/bot-kinds-stale.test.ts:37, :79, :123 and test/grok-bot-provider-runner.test.ts:56 use tidy or digest. Both serialize context at src/features/ai/core/bot-task-kind.ts:34. The trigger in test/bot-task-fixtures.ts:28–31 captures it and acceptedByBot restores it before this read. Verify tasks and terminal rows can lack context but are outside this helper.
+- Needs a step first: none
+
+<!-- nearest known entries: R6-T04-19, R5-T05-16, R5-T24-5, R5-T02-22; places not in those: none; places in no known entry at all: none -->
+### Y18-13 Synthetic search fixture ids
+- Kind: removal
+- Remove the zero-id fallbacks for thread and note in setup.
+- Places: test/search.test.ts:83,85
+- Proof: The note is in LIBRARY at line 35 and its id is set in the awaited loop at lines 74-76. The thread id is set immediately before use. Both helpers return ids or throw (test/reading-fixtures.ts:48, test/reader-thread-fixtures.ts:47). A missing lookup should fail setup.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T04-6, R2-T30-3, R5-T02-11, R5-T02-118; places not in those: test/bot-task-steps.test.ts:21; places in no known entry at all: none -->
+### Y20-14 Applied bot fixture without an answer
+- Kind: removal
+- Remove the impossible null answer timestamp from the applied-task case. Keep the step assertion with an answered fixture.
+- Places: test/bot-task-steps.test.ts:21–26.
+- Proof: `SENT` inherits `answeredAt: null`. src/features/ai/core/bot-task-rows.ts:26–32 selects only Grok Bot tasks. src/core/ai-tasks/ai-task-lifecycle.ts:24–32,113–119 requires an answer for completion or stamps it on direct completion. CLI completion without a timestamp does not enter this lookup.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T04-113, R5-T07-3, R5-T17-1, R5-T21-10; places not in those: web/src/kit/SequencedAnnouncement.tsx:33, web/src/kit/SequencedAnnouncement.tsx:75-76; places in no known entry at all: web/src/kit/SequencedAnnouncement.tsx:33, web/src/kit/SequencedAnnouncement.tsx:75 -->
+### Y21-11 Repeated announcement change check
+- Kind: removal
+- Drop the repeated text-or-press change condition inside advance. Keep the nonempty text test.
+- Places: web/src/kit/SequencedAnnouncement.tsx:33,75-76
+- Proof: The only call is behind the identical predicate with the same sequence, text and press. It cannot reach the unchanged branch even on a React rerender.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T04-122, R3-T25-4, R5-T25-6, T25-13; places not in those: web/src/reader/highlight-target.ts:32; places in no known entry at all: web/src/reader/highlight-target.ts:32 -->
+### Y22-12 Highlight comparison with missing span
+- Kind: removal
+- Drop the missing-element fallback in other?.id when comparing spans.
+- Places: web/src/reader/highlight-target.ts:32–36,49–64
+- Proof: Equal lengths are checked first. Both arrays are dense, built from singletons and push, with previous indexes coming from the same builder or NO_INDEX (web/src/reader/highlights-context.ts:68–70). Keep the missing-key check for a new target.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T04-122, R5-T05-4, R5-T25-6, R5-T27-5; places not in those: test/item-polling.test.ts:18, test/item-polling.test.ts:28; places in no known entry at all: test/item-polling.test.ts:18, test/item-polling.test.ts:28 -->
+### Y23-18 Poll interval measured from epoch zero
+- Kind: removal
+- Drop the zero substitute for a missing preceding timestamp.
+- Places: test/item-polling.test.ts:18,28,56.
+- Proof: asked starts empty and grows only by pushing Date.now(). Each element of slice(1) has a predecessor in the original array, including during delayed responses. Preserve the actual cadence assertion.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T04-1, R5-T04-22, R5-T04-1, R6-T19-5; places not in those: none; places in no known entry at all: none -->
+### Y28-11 Unmatched image after classification
+- Kind: removal
+- Drop the silent undefined-entry path and overwritten default photo role.
+- Places: src/features/item/core/article-images.ts:25,116,260,280-284.
+- Proof: Every image is mapped to a classification before storage, then visited at the same index. The callers at src/features/item/core/store-media.ts:70,110 use local parsed arrays and no storage step changes their length. Every Candidate already carries a role from candidatesOf, overwriting NO_DETAILS.role even on failure. Keep undefined replacements for real leave and unsaved cases.
+- Needs a step first: none.
+
+<!-- nearest known entries: R6-T04-19, R5-T04-10, R5-T04-13, R5-T01-6; places not in those: none; places in no known entry at all: none -->
+### Y40-17 Restore search fixture id sentinels
+- Kind: removal
+- Drop zero substitutes for small[7], small[9] and small[0].
+- Places: test/restore-search.test.ts:91,94,191
+- Proof: Lines 88–90 request eight inline and twelve link-only Items, excluding only the two filed texts. test/export-restore-fixtures.ts:76–89,105–108 checks batch additions and creates the groups. A missing fixture id should fail setup, never target Item zero.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T04-116, R5-T02-121, R5-T08-3, R5-T02-5; places not in those: none; places in no known entry at all: none -->
+### Y44-8 Missing cells in spelling distance
+- Kind: removal
+- The five zero substitutes in errorsBetween and the optional best result access in repairs are unreachable.
+- Places: src/features/item/core/search-near.ts:36-40,50,66
+- Proof: Every completed row has held.length + 1 numbers, the current row starts with one and gains one per column, and the swap reads a completed row only after both indices exceed zero. Even the initial row has a last cell. The flatMap callback runs only for a nonempty slice. Express the invariants with checked access under tsconfig.json:12.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T04-111, R5-T08-9, R6-T08-2, R5-T23-117; places not in those: none; places in no known entry at all: none -->
+### Y50-16 Missing parameter and destructuring slots
+- Kind: removal
+- Retire the impossible missing parameter, mismatched identifier and missing array element alternatives when tightening the binding lookup.
+- Places: tools/checks/writes/tested-findings.ts:881,937,948.
+- Proof: tools/checks/writes/source-model.ts:302–305 requires the exact namesBound match repeated at line 878 and parametersBound preserves indices. Variable declarations are indexed by namesBound of their own pattern (source-model.ts:161–164). Recursion follows the matched name through defaults and array elements, and a hole binds nothing (source-model.ts:93–112). Keep handling of unsupported patterns.
+- Needs a step first: none.
+

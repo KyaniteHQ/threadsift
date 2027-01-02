@@ -1,0 +1,164 @@
+### S31-1 Non-X comment bylines
+- Kind: removal
+- Drop the old Reddit handle, cm-author span and source switches, including the source prop threaded through the tree. Keep the X byline and byAuthor badge.
+- Places: web/src/reader/KeptComment.tsx:6,89-109, web/src/reader/Comments.tsx:28-31,44-51,55-69,100-117,161, web/src/reader/reader.css:534
+- Proof: 1a54df54 stopped fetching Reddit comments but initially kept old threads readable. migrations/0002_one_digest.sql:153,170-173 removes them and restricts threads to X. src/core/schema/thread-tables.ts:29-33 binds that source to the Item, and src/features/item/core/thread-read.ts:91 returns no comments without a thread. The broader thread_comments check alone cannot create a visible Reddit thread.
+- Needs a step first: Account for old Reddit threads in the owner's one-time conversion before relying on the X-only baseline.
+
+### S31-2 Missing author on a readable reply
+- Kind: removal
+- Drop the null-author exception for a comment byline once the readable comment contract requires an author.
+- Places: web/src/reader/KeptComment.tsx:95, src/core/contract/comment-node.ts:15
+- Proof: src/core/contract/x-wire.ts:73-83,111-137 requires a handle. src/features/x/core/x-thread.ts:118-127 and src/features/source/core/thread-parse.ts:49-64 copy it even for filtered replies. The authorless marker from src/features/source/core/thread-rows.ts:16-29 and stubs take separate paths at web/src/reader/Comments.tsx:29-35. Keep those paths and reject malformed readable comments at the schema boundary.
+- Needs a step first: Check existing readable reply rows for missing authors and reconcile any found during conversion.
+
+### S31-3 Absent thread with visible comments
+- Kind: removal
+- Drop the extra filter comparison in drawsCommentText.
+- Places: web/src/reader/Comments.tsx:171-174
+- Proof: src/core/contract/comment-view.ts:79-83,176,207-225 makes absent mean zero comment rows. Even if a more marker survives, the existing some test cannot find a comment. Keep the section-level absent check in web/src/reader/reader-sections.ts:72.
+- Needs a step first: none
+
+### S31-4 Optional Markdown node
+- Kind: removal
+- Remove the missing-node alternative for Block, Pasted and Table and their helpers.
+- Places: web/src/reader/PostTextComponents.tsx:22-24,40-43,85-86,105,115,149
+- Proof: The app replaced react-markdown in 029a4b54. web/src/reader/MarkdownTree.tsx:13-15,83-95 requires and unconditionally passes node to each part. Empty code content and missing children are distinct from an absent node.
+- Needs a step first: none
+
+### S31-5 Explicit null post ID
+- Kind: removal
+- Narrow the optional itemId prop to a number when supplied. Keep the default for comments.
+- Places: web/src/reader/PostText.tsx:25,34
+- Proof: web/src/reader/post-text-module.tsx:30-41 forwards the props. The only callers are web/src/reader/OriginalPost.tsx:42 with a numeric Item ID and web/src/reader/KeptComment.tsx:71 with the prop omitted. No caller sends null.
+- Needs a step first: none
+
+### S31-6 Empty highlight removal row
+- Kind: removal
+- Drop the second empty-list fallback inside RemoveAction.
+- Places: web/src/reader/HighlightAction.tsx:195-207,251-279
+- Proof: Popover returns null for a remove panel with no matches before rendering RemoveAction. After the multiple-row branch, the dense filtered array has exactly one entry. Keep the outer lost check and dismissal effect for a concurrent removal.
+- Needs a step first: none
+
+### S31-7 Unused Paste title class
+- Kind: removal
+- Remove only the ps-item class from the title paragraph.
+- Places: web/src/paste/PasteCard.tsx:115
+- Proof: The only occurrence of ps-item in the tree is this assignment. web/src/paste/paste.css:155-171 styles paragraphs directly and singles out other classes. The shown title still matters.
+- Needs a step first: none
+
+### S31-8 Non-item actions in the deletion map
+- Kind: removal
+- Remove stop and dismiss as input cases of WITHOUT_OPEN. Keep dismiss as an output.
+- Places: web/src/paste/shown-face.ts:7-17,28-33
+- Proof: Only a shown Item can have a hiding state. web/src/paste/paste-card.ts:219,236,251,255-265 produces open, open-retry, none or retry for Items. Only batch and notice faces produce stop or dismiss. Narrow the map input accordingly.
+- Needs a step first: none
+
+### S31-9 GitHub token fallthrough
+- Kind: removal
+- Remove the github-token case from the inner cause mapper and narrow its input. Keep the earlier token message.
+- Places: web/src/paste/paste-card.ts:53,68,104-110
+- Proof: The only call to noteOfCause follows an unconditional return for that cause. The earlier return matters for Items with a retained title.
+- Needs a step first: none
+
+### S31-10 Failed-only causes in the generic notice mapper
+- Kind: removal
+- Drop gave-up and rate-limited handling from the generic cause mapper by routing failed Items to their existing failure title first.
+- Places: web/src/paste/paste-card.ts:55-56,91-110,145,158-172
+- Proof: Both values are reasons, never fetch results (src/core/contract/fetch-results.ts:7-16). Only failed Items carry a reason (src/core/contract/shown-status.ts:32-51). Their mapped key is ignored by reasonOf and when xNote is null the saved-copy suffix is already suppressed. Keep the X note checks for failed Items with a note, and keep not-requested for ready Items.
+- Needs a step first: none
+
+### S31-11 Empty list fallback on field submission
+- Kind: removal
+- Remove the default empty string for a missing first link. Keep the empty-string submission path itself.
+- Places: web/src/paste/use-paste.ts:196,219-225
+- Proof: The sole supplier at web/src/paste/use-paste-field.ts:16-23,137-143 returns a nonempty array even for whitespace, in which case the first string is already empty. Express that guarantee in the return type.
+- Needs a step first: none
+
+### S31-12 Missing page attribute
+- Kind: removal
+- Drop the undefined branch in usePageAttributes.
+- Places: web/src/look/use-settings.ts:46-54,94-99
+- Proof: design/system/settings.ts:4,65-82 derives PAGE_SETTINGS from SETTINGS and rootAttributes emits a resolved string for every row of that same table. Missing or invalid cache values have already fallen back to valid settings at lines 40-50.
+- Needs a step first: none
+
+### S31-13 Unread sort attribute
+- Kind: removal
+- Stop emitting data-sort on the app element. Keep sort storage, selection and query behavior.
+- Places: web/src/look/use-settings.ts:94,141, design/system/settings-table.ts:49-53, design/system/settings.ts:75-81, design/system/tokens.css:4
+- Proof: web/src/app/use-root.ts:14-18 and web/src/app/App.tsx:45 spread the attribute. A tree search finds only its declaration and token comment, no selector or dataset reader. web/src/library/LibraryFilters.tsx:30 uses settings.sort directly.
+- Needs a step first: none
+
+### S31-14 Missing random word
+- Kind: removal
+- Drop the zero default on the operation ID's random component.
+- Places: web/src/look/look-storage.ts:84-85
+- Proof: getRandomValues fills and returns the one-element Uint32Array or throws. Even an actual zero is a present word. The default cannot handle a failure.
+- Needs a step first: none
+
+### S31-15 Pending choice without an operation
+- Kind: removal
+- Drop the inferred empty operation for a bare setting key. Ignore malformed names instead of treating them as pending changes.
+- Places: web/src/look/look-storage.ts:73-75,85,88-100, web/src/look/look-queue.ts:121-128,137-140
+- Proof: nameOf always appends a dot and a time-random ID. storedChoices already requires the dot. Only storage event handlers can accept the shorter name and count it as a change. No current producer writes that form.
+- Needs a step first: Check each browser's pending choices and settle any real outstanding picks before abandoning malformed or older names.
+
+### S31-16 Rechecking the initialization response
+- Kind: removal
+- Remove the outer knownLook filtering of the already parsed initialize response.
+- Places: web/src/look/look-queue.ts:43-48, web/src/look/look-api.ts:21-25
+- Proof: web/src/base/calls.ts:163-181 parses the body against LookValuesSchema. src/core/contract/look-contract.ts:31-52 already rejects unknown keys and invalid values using the same options. No extra entry can be dropped on a successful JSON response. Keep the schema and failure catch.
+- Needs a step first: none
+
+## Looked old but stays
+- web/src/look/look-queue.ts:187-206 can initialize a missing key today. A pending storage write can fail and the network send fail too while the separate settings cache succeeds (lines 225-232,269-271 and web/src/look/use-settings.ts:119-124). A reload then finds only the cache. The insert at src/features/access/core/instance-look.ts:27 protects a concurrent choice.
+- web/src/look/look-queue.ts:209-217 serializes writes locally when Web Locks are unavailable, including an insecure browser context.
+- web/src/paste/paste-card.ts:106-108 handles a current unreadable verification record. src/features/x/core/x-verify-publish.ts:21-35 defaults its note to null and src/features/x/core/x-verify-store.ts:61-69 records unreadable.
+- web/src/paste/use-page-paste.ts:34-46 keeps a local card while a deletion is sending. web/src/store/deletions.ts:84-86,105-114 cancels only waiting deletions.
+- web/src/paste/paste.css:29,49 serves the live search input and clear button at web/src/kit/SearchField.tsx:48-70.
+- web/src/reader/Comments.tsx:32-35 still draws missing ancestors and more markers for X (src/core/contract/comment-view.ts:144-159 and src/features/x/core/x-thread.ts:141-152).
+- web/src/reader/OriginalPost.tsx:39-40 and web/src/reader/PostTextComponents.tsx:149-157 display owner-pasted Reddit text fenced by src/core/contract/pasted-text-contract.ts:13-20.
+- web/src/reader/Highlights.tsx:154-169 and web/src/reader/NoteBox.tsx:29-56 handle concurrent changes, including another current tab clearing a note.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/look/LookPanel.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/StyleGroup.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/StylePictures.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/StyleTiles.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/look-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/look-queue.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/look-row.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/look-storage.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/look.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/setting-ids.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/style-pictures.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/use-instance-look.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/use-save-on-pick.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/use-settings.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/PagePaste.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/PasteAnnouncements.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/PasteBox.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/PasteCard.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/paste-card.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/paste.css
+- read ~/.cache/threadsift-compat/src/web/src/paste/shown-face.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/shown.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-card-actions.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-page-paste.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-paste.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-pressed.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-shown-card.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/BackControl.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/CodeBlock.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/Comments.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/DescriptionRow.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/HighlightAction.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/HighlightList.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/Highlights.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/KeptComment.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/LoadComments.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/Mark.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/NoteBox.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/OriginalPost.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/PostText.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/PostTextComponents.tsx

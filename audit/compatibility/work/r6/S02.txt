@@ -1,0 +1,149 @@
+### S02-1 Three unversioned bot aliases on both targets
+- Kind: removal
+- The map rewrites /api/items, /api/items/batch and /api/topics for every method, even PATCH on the collection.
+- Places: src/http/app.ts:2,15-23,27 (getPath, BOT_ADDRESSES, servedPath), src/targets/node/index.ts:7,22 (outer Hono getPath).
+- Proof: fc8e5564 explains both matching layers. Each target already serves the same handlers at /api/v1. Removing both overrides leaves src/http/app.ts:48 to reject unknown routes. Keep API_V1, the document and separate owner subroutes.
+- Needs a step first: The current script still uses all three. Switch check, topics, search, save and bookmarks-send at bot/scripts/threadsift.sh:31-37 to /api/v1, update corresponding smoke and test callers, install the new bot and switch any scripts on all Instances. Let in-flight calls finish.
+
+### S02-2 Container ledger bookkeeping
+- Kind: removal
+- The container duplicates D1's id INTEGER PRIMARY KEY AUTOINCREMENT and applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL.
+- Places: src/targets/node/database.ts:50-54 (applyMigrations).
+- Proof: The container only reads and inserts unique names at lines 58,70. Export reads max(name) and filters out the ledger sequence at src/features/backup/core/export-format.ts:161,178-184. The comparison tool reads names and excludes its sequence at tools/checks/migration-compare.ts:60-71. Keep name uniqueness and the runner. D1 has its own ledger for cf and live rollback (docs/architecture/decisions-and-evidence.md:104, tools/live-deploy.sh:74).
+- Needs a step first: During the offline baseline conversion carry the correct applied name into the container ledger. Preserve a copy first if historical times or application order matter.
+
+### S02-3 Stop during JobLoop startup
+- Kind: removal
+- The idle versus stopped distinction and early return handle a stop while start awaits recovery or a second start.
+- Places: src/targets/node/job-loop.ts:37,52-57,70 (life, start), src/targets/node/ports.ts:34,63-70.
+- Proof: The sole production constructor starts once and awaits completion before exposing stop. Signal handlers are installed later at src/targets/node/index.ts:28,65-72. Only test/node-job-loop.test.ts:99-115 directly creates this overlap (4f09c6d6). Keep the running check for wakes and recursive drains after shutdown, and abandonRunning for crashes.
+- Needs a step first: Retire that synthetic overlap test together with the distinction.
+
+### S02-4 Page reader checks the same abort twice
+- Kind: removal
+- The private read method repeats the already-aborted check in ask.
+- Places: src/targets/node/page-reader.ts:80-86,112 (PageThreads.ask, read).
+- Proof: The sole call passes the same combined signal. Between checks takeWorker only refs an idle thread or constructs a thread and attaches listeners synchronously (41-60). Neither deadline callbacks nor stop can run between them. The second check arrived in 8a01648e. Keep the checks across awaits and the abort listener.
+- Needs a step first: none
+
+### S02-5 Unused error message for unreadable pages
+- Kind: removal
+- The thread serializes a message even for a PageUnreadable reply.
+- Places: src/targets/node/page-reader-worker.ts:23-25 (reply), src/targets/node/page-reader.ts:24-26,99-101 (Reply, ask).
+- Proof: The parent throws a new PageUnreadable before reading message. Only generic errors need the message, including the fallback for thrown non-Errors. Keep the unreadable discriminator.
+- Needs a step first: Change the two ends of the in-process reply type together.
+
+### S02-6 Worker cron value forwarded to a handler that ignores it
+- Kind: removal
+- The lazy wrapper carries the controller with its required cron string into the internal scheduled call.
+- Places: src/targets/worker/index.ts:1,9-10 (ScheduledController, scheduled).
+- Proof: src/targets/worker/handlers.ts:25-27,70-71 ignores the controller and runs scheduledTick with env. cloudflare.config.ts:44 configures one minute trigger. Keep the external first argument position so env stays second, and keep lazy loading.
+- Needs a step first: none
+
+### S02-7 Empty last key on an overflowing file page
+- Kind: removal
+- The overflow branch falls back to a null cursor for an empty page.
+- Places: src/targets/node/file-store.ts:283-287 (list, page.at(-1) ?? null).
+- Proof: src/core/kernel/file-store.ts:57-59 and src/core/contract/file-keys.ts:290-295 enforce an integer limit of 1 through 1000. When after.length exceeds it, the dense string array from keysFrom (145-156) has at least one key in the slice. Keep null on the last page.
+- Needs a step first: none
+
+### S02-8 Truncated R2 page without a cursor
+- Kind: removal
+- BucketListing permits truncated true without a cursor and turns that into end of listing.
+- Places: src/targets/worker/file-store.ts:10-14,62 (BucketListing, list).
+- Proof: The actual binding is R2 (cloudflare.config.ts:35). The [R2 pagination example](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#r2objects) uses the cursor whenever truncated is true. Express that pair in the type. Reject an invalid truncated response if checking it at runtime. Keep null for completed listings, including empty ones.
+- Needs a step first: none
+
+### S02-9 Conditional R2 put result
+- Kind: removal
+- FilesBucket.put admits a null result for a failed conditional write.
+- Places: src/targets/worker/file-store.ts:27,36-38 (FilesBucket.put).
+- Proof: Both the interface and the call only take key and bytes. There is no onlyIf option to fail under the [R2 conditional operation contract](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#conditional-operations). Keep ordinary write failures.
+- Needs a step first: none
+
+### S02-10 Network interface without an address array
+- Kind: removal
+- ownAddresses substitutes an empty list for a nullish interface entry.
+- Places: src/targets/node/network.ts:33-36 (ownAddresses).
+- Proof: [Node networkInterfaces](https://nodejs.org/api/os.html#osnetworkinterfaces) returns arrays for listed interfaces. Object.values enumerates present keys only. No interfaces already gives an empty result. Keep the refusal on exceptions at lines 48-55.
+- Needs a step first: none
+
+### S02-11 HTTP client status zero fallback
+- Kind: removal
+- exchange manufactures status 0 when a response has no statusCode.
+- Places: src/targets/node/network.ts:99-111,122 (exchange).
+- Proof: [Node message.statusCode](https://nodejs.org/api/http.html#messagestatuscode) is set on client responses. The callback only receives these. Transport errors reject at lines 129-131. If checking for a malformed response, fail the request instead of inventing a status.
+- Needs a step first: none
+
+### S02-12 Array-valued network header
+- Kind: removal
+- firstHeader flattens arrays to select a first element.
+- Places: src/targets/node/network.ts:75-77,123 (firstHeader).
+- Proof: src/targets/shared/network-transport.ts:31-46 hands the wire response to src/core/kernel/network.ts:10-14,31-41. Those readers only request location, content-type and three rate limit headers. [Node IncomingMessage.headers](https://nodejs.org/api/http.html#messageheaders) reserves array handling for set-cookie, which none requests. Keep null for absent headers.
+- Needs a step first: none
+
+### S02-13 Sort order written to the DOM
+- Kind: removal
+- The settings table emits data-sort on the root and supplies a look flag for SORT that no reset reads.
+- Places: design/system/settings-table.ts:17-18,49-53,89-115 (SORT), design/system/settings.ts:80 (rootAttributes).
+- Proof: web/src/app/App.tsx:45 spreads the attributes. The only other literal data-sort is a comment in design/system/tokens.css:4. No selector or dataset reader consumes it. Reset filters LOOK_ROWS alone at web/src/look/use-settings.ts:134-137. Keep sort in SETTINGS, storage, the select and the opening request (web/src/main.tsx:30). Generate root attributes from LOOK_ROWS and retain the other rows' look flags.
+- Needs a step first: none
+
+### S02-14 Old Topic colour instruction
+- Kind: removal
+- The Styles rule tells authors to compute data-topic with tagHue from the Topic key.
+- Places: DESIGN.md:250 (Styles, last clause).
+- Proof: 5218ebc4 replaced the Topic name hash with digestTopicColor. src/core/digest-state/digest-stored.ts:110-111 derives it from the id via src/core/contract/topic-color.ts:14. web/src/library/ItemRow.tsx:49 and web/src/reader/Reader.tsx:111-114 use that value or none. Keep tagHue for Tags (web/src/reader/Tags.tsx:11).
+- Needs a step first: none
+
+### S02-15 Singular empty-library action
+- Kind: removal
+- The design description and sample still name the old Add a link action.
+- Places: .impeccable/design.json:346-347 (Accent button).
+- Proof: 623d12bd changed EMPTY_LIST.add to Add links for multiple links (web/src/base/text.ts:256-259). web/src/paste/PasteBox.tsx:64 uses that label on the empty page. Keep the accent button example with the current wording.
+- Needs a step first: none
+
+## Looked old but stays
+- Containerfile:22,26 links /app/.data to the volume for a current empty or unset DATA_DIR (src/targets/node/environment.ts:20,34-48, commit 7451bfcd).
+- design/system/settings.ts:30-50 and tools/theme-script.ts:21 handle partial first writes from web/src/look/look-storage.ts:46-54, blocked storage and bad values.
+- src/http/openapi.ts:46-69 supplies internal route contracts still checked through test/openapi.test.ts:35,121 even though the public document filters them out.
+- src/http/refusals.ts:47-54 handles both message and JSON exceptions from src/http/token-scopes.ts:23-24,39-41.
+- src/targets/node/database.ts:49-73 remains the migration runner. The baseline replaces its input SQL, and both database handles at lines 231-232 are live.
+- src/targets/node/file-store.ts:235-250 creates temporary names today. A crash before rename leaves entries that listing and deletion must handle.
+- .github/workflows/gate.yml:49-74,223-234,282-324 checks current delivery, reuses tested trees and handles repeated publication of the same commit.
+- web/public/manifest.webmanifest:26 sends all three fields used by src/core/contract/shared-link.ts:20-31, including title-only shares.
+
+## Files
+- ~/.cache/threadsift-compat/src/.impeccable/design.json — read
+- ~/.cache/threadsift-compat/src/DESIGN.md — read
+- ~/.cache/threadsift-compat/src/.github/actions/setup-devenv/action.yml — read
+- ~/.cache/threadsift-compat/src/.github/workflows/gate.yml — read
+- ~/.cache/threadsift-compat/src/Containerfile — read
+- ~/.cache/threadsift-compat/src/drizzle.config.ts — read
+- ~/.cache/threadsift-compat/src/playwright.config.ts — read
+- ~/.cache/threadsift-compat/src/src/http/app.ts — read
+- ~/.cache/threadsift-compat/src/src/http/document-path.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/database.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/index.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/worker/index.ts — read
+- ~/.cache/threadsift-compat/src/vite.config.ts — read
+- ~/.cache/threadsift-compat/src/web/src/main.tsx — read
+- ~/.cache/threadsift-compat/src/src/targets/node/network.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/worker/network.ts — read
+- ~/.cache/threadsift-compat/src/design/system/settings.ts — read
+- ~/.cache/threadsift-compat/src/tools/theme-script.ts — read
+- ~/.cache/threadsift-compat/src/src/http/openapi.ts — read
+- ~/.cache/threadsift-compat/src/src/http/refusals.ts — read
+- ~/.cache/threadsift-compat/src/src/http/session-cookie.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/ports.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/shared/crypto.ts — read
+- ~/.cache/threadsift-compat/src/.dockerignore — read
+- ~/.cache/threadsift-compat/src/src/targets/node/job-loop.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/page-reader-worker.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/page-reader.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/worker/page-reader.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/worker/ports.ts — read
+- ~/.cache/threadsift-compat/src/design/system/settings-table.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/file-store.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/worker/file-store.ts — read
+- ~/.cache/threadsift-compat/src/web/public/manifest.webmanifest — read

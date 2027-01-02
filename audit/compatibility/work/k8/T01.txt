@@ -1,0 +1,104 @@
+### T01-1 The chain of nine migrations, with the tests and docs of its steps
+- Verdict: delete after a step
+- Class: A
+- What it is: `0000_library.sql` creates tables of removed features, and `0001` to `0008` drop, rename, rebuild and convert them. Only a database made by a build of 28 to 30 December 2026 needs these steps. A new database needs only the final schema and two seed rows. The migration runner itself stays.
+- Places: 
+  - `migrations/0000_library.sql:1-1629`: replace with one file that holds the final schema. Its name must be one that no earlier baseline had. Used so far: `0000_init.sql`, `0000_schema.sql`, `0000_baseline.sql`, `0000_library.sql`.
+  - `migrations/0000_library.sql:1614` (`catalog_version`): do not carry this seed into the new file
+  - `migrations/0000_library.sql:1618` (`log_start`): do not carry this seed into the new file
+  - `migrations/0001_daily_copy.sql:1-5`: delete the file, its columns and index go into the new one
+  - `migrations/0002_one_digest.sql:1-222`: delete the file, only the final shape of its tables and columns goes into the new one
+  - `migrations/0003_passkeys.sql:1-15`: delete the file, its tables go into the new one
+  - `migrations/0004_waiting_links.sql:1-30`: delete the file, its table, index and triggers go into the new one
+  - `migrations/0005_search_vocab.sql:1`: delete the file, `search_vocab` goes into the new one
+  - `migrations/0006_tidy.sql:1-80`: delete the file, its tables go into the new one
+  - `migrations/0007_agent_change.sql:1-13`: delete the file, the final schema already has its result
+  - `migrations/0008_highlight_note.sql:1-11`: delete the file, its columns go into the new one
+  - `migrations/meta/_journal.json:1-69`: one entry with the new name
+  - `migrations/meta/0008_snapshot.json:1`: becomes the one snapshot of the new baseline. `pnpm exec drizzle-kit generate` makes it again.
+  - `test/one-digest-migration.test.ts:1-123`: delete the file
+  - `test/tidy-migration.test.ts:1-63`: delete the file
+  - `test/change-scope-migration.test.ts:1-41`: delete the file
+  - `test/highlight-note-migration.test.ts:1-64`: delete the file
+  - `test/migration-fixtures.ts:1-85`: delete the file, only these four tests use it
+  - `test/daily-copy-races.test.ts:2-4`: delete the three Node imports, and import `instanceDatabase` and `databaseOf` from `./instance-database.ts`
+  - `test/daily-copy-races.test.ts:221-225`: rename the test to "lets one Export of each kind live" and replace the setup with `using instance = instanceDatabase()` and `const database = databaseOf(instance.file)`
+  - `test/daily-copy-races.test.ts:232`: delete the first `apply(...)`
+  - `test/daily-copy-races.test.ts:234-247`: delete the queued job, the second `apply(...)` and the check of the converted row. Keep `opened(1, "")` at line 233, because without it the first `assert.throws` has nothing to collide with.
+  - `test/restore-check-variants.ts:121`: change the label to "a manifest of another migration". The refusal `other-release` stays.
+  - `test/restore-check-variants.ts:127`: replace `0001_daily_copy.sql` with an invented name
+  - `docs/architecture/database-and-search.md:34`: it names `0008_highlight_note.sql`, which goes. Delete the line, or write the four statements into the doc (see T01-2).
+  - `docs/architecture/export-backup-and-restore.md:36`: delete the sentence "The build that made it still restores it, and an update then converts that library" with its link
+  - `docs/guides/self-hosting.md:167`: delete from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker"
+  - `CHANGELOG.md:9`: it stands under "Unreleased", so it is not history yet. Put in the new file name.
+  - `CHANGELOG.md:14`: delete the sentences about the conversion at the first start and about the older zip that comes back
+  - `CHANGELOG.md:15`: delete, it describes a Restore that blocks the conversion
+  - `roadmap.md:7-14`: delete item 1 when it is done. Its open schema changes are features and stay until they are done.
+- Proof: On an empty database no `UPDATE`, `DELETE` or `INSERT ... SELECT` of the chain meets a library row. Afterwards only `ai_settings_revision` and `database_identity` hold rows. `grep -rn "migration-fixtures\|olderLibrary" test` finds only the conversion tests, and `grep -rnE "000[0-9]_[a-z]"` outside `migrations/` finds only the places above. One file gave an equal schema on `node:sqlite`, on local D1 and in the Worker, and the tests for Restore, Export, Daily copy, triggers, search, tidying and both migration runners passed with it. The chain came with d912940c (#1400), 51d299ff (#1432), 71e9f1fc (#1441), 94d0bedd (#1442), 623d12bd (#1443), 058f65f8 (#1445), d33f7b97 (#1448), fc8e5564 (#1449) and ea72726c (#1451). Earlier chains were joined into one file in the same way in 0f6ab1cb (#533), c1269568 (#1003) and d912940c (#1400).
+- Must keep working: Both runners (`src/targets/node/database.ts:49-73`, `src/targets/worker/migrate.ts`), the ledger table `d1_migrations`, `cf d1 migrations apply` in `tools/live-deploy.sh:54`, `NEWEST_MIGRATION` (`src/features/backup/core/daily-copy-rules.ts:12`), `NEWEST_APPLIED` (`src/features/backup/core/export-format.ts:161`), the Export failure `replaced` and all four CHECKs of `guards`. Check with `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`, `test/daily-copy.test.ts` and `test/daily-copy-races.test.ts`. `test/one-digest-migration.test.ts:98-108` is the only test that a failed migration leaves a container's database whole. Replace it with one small test: open a database that holds a table of the baseline and a row but has no ledger entry, and expect a refusal with "already exists" and no change. drizzle-kit writes no triggers, no FTS5 table, no `search_vocab` and no seeds, so take the new file from a dump of `sqlite_master` without the shadow tables `search_words_*`. Add the seeds of `database_identity` (1, random) and `ai_settings_revision` (1, 0, 'en'). The language must be named, because T02-5 drops its default.
+- Step first: These steps move a database to one file whose schema equals the nine files. For the baseline of the newest main they are not enough, see "Newest main". Rehearse all of it on copies first. (1) Read only, for each Instance: `SELECT id, name FROM d1_migrations ORDER BY id`. On a container run it with `sqlite3` on `threadsift.db` in the data folder, on Cloudflare with `pnpm exec cf d1 query <database id> --sql "..."`. The names must be the nine of `migrations/meta/_journal.json`, or the first part of that list. Compare the real schema too. An unexplained difference means stop. A filled database from before `0000_library.sql` needs its own conversion, because that file collides with its tables. (2) With the build that matches the database, finish or cancel each Restore, also a last one that failed after writing rows, and let Exports and jobs end. These must both give 0: `SELECT count(*) FROM restores WHERE state IN ('uploading','running','paused','cancelling','cancel-failed') OR (state = 'failed' AND wrote = 1 AND id = (SELECT max(id) FROM restores))` and `SELECT count(*) FROM exports WHERE state = 'running'`. (3) Stop all writers, on Cloudflare also queues and scheduled runs. Only then copy the database together with its stored files: on a container with the `-wal` and `-shm` files, on Cloudflare a D1 recovery point and the bucket. This copy must come before any missing migration is applied, because `0002_one_digest.sql` deletes Provider settings, Summaries, Reddit text and the data of removed features. Deleting a stored credential does not revoke it at its issuer. (4) If names are missing, update to d87f10a4, so that all nine are applied. Never write a name into the ledger for a file that did not run. (5) Apply what the new baseline changes beside the chain. (6) Container, stopped, in one transaction, with `0000_first.sql` standing for the new name: `UPDATE d1_migrations SET name = '0000_first.sql' WHERE name = '0008_highlight_note.sql'; DELETE FROM d1_migrations WHERE name <> '0000_first.sql';`, then start the new build. Cloudflare: `INSERT INTO d1_migrations (name) VALUES ('0000_first.sql')`, deploy the new build, then `DELETE FROM d1_migrations WHERE name <> '0000_first.sql'`. For the live demo do the insert before the merge, because each push to `main` runs the migrations. (7) Check that the ledger holds the one name, compare the counts of Items, Notes, Highlights, Digests and files, make a fresh Export and restore it into an empty Instance. Only then delete old copies and old zips. Tried with the container's runner: with an untouched ledger the new build refuses and changes nothing. If the new file reuses a name that the ledger already holds, the build starts as if all were well. An old build refuses a rewritten ledger. Not tried on a remote D1 database.
+- Goes with: all other schema removals, in the same new file, because every new migration makes every earlier Export unusable. In this theme T01-3 (zeros in `sqlite_sequence`), T01-4 (`items.reading_progress`) and T01-5 (default of `digests.from_comments`). Also T02-5 (default of the reading language) and T03-2 or T03-3 (the Source of stored comments).
+- Lines: about 1430 (1055 of migrations, 376 of tests)
+
+### T01-3 Zeros written into `sqlite_sequence` by the baseline
+- Verdict: delete now
+- Class: A
+- What it is: nine counters at 0 that table rebuilds of earlier chains left behind. They were copied so that a new database matched a converted one. Five of the nine tables no longer exist.
+- Places: 
+  - `migrations/0000_library.sql:1619-1629` (`sqlite_sequence`): leave the separator and the insert out of the new baseline. Do not edit the applied file for this alone. Do not carry over the zeros that the chain leaves for `jobs` and `library_changes` either.
+  - `migrations/0002_one_digest.sql:147`: goes with the file, it deletes the counters of dropped tables
+- Proof: SQLite adds the row itself at the first insert into an `AUTOINCREMENT` table. The Export takes the rows that exist (`src/features/backup/core/export-format.ts:176-184`). `raised` in `src/features/backup/core/restore-sequences.ts:17-39` updates a row or inserts a missing one. A baseline without these seeds passed all tests named in T01-1. Brought in by c1269568 (#1003, 10 December 2026) and d912940c (#1400, 28 December 2026).
+- Must keep working: ids of deleted rows are not given out again. `src/features/backup/core/restore-sequences.ts` and `sequences` in the manifest stay. Check with `test/restore-run.test.ts`, `test/restore-limits.test.ts` and `test/export-slices.test.ts`.
+- Step first: none. In a database in use these rows are real counters, so never delete them there.
+- Goes with: T01-1 (the chain of migrations), in the same new file
+- Lines: 11
+
+### R5-T01-16 A lint message that explains the former form of `itemInsert`
+- Verdict: delete now
+- Class: A
+- What it is: the message of the rule against direct inserts into `items` tells the reader that `itemInsert` returns a guard and an insert "as a pair" to commit through `heldBatch`. That form is gone.
+- Places: 
+  - `tools/checks/lint/no-item-insert.ts:8` (`description`): delete ", which pairs it with the Daily budget guard"
+  - `tools/checks/lint/no-item-insert.ts:11` (`messages.door`): replace the two sentences on the pair with "Use itemInsert and commit the complete Change through commit, so the Restore guard runs first. For a group of inserts, apply groupWithinBudget to the group." Keep why both refusals matter and the link to the doc.
+- Proof: e1a328a8 (#1218, 25 December 2026) replaced the pair with a Change, and 2d7d7609 (#1257, 25 December 2026) moved the budget of a group to the group. `itemInsert` (`src/features/item/core/item-insert.ts:38-47`) now returns a Change that also holds the writes for waiting links and search.
+- Must keep working: the rule itself and its message id `door`. Run `test/guard-lint.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 2 clauses
+
+### R6-T01-3 The floor of zero on the length of a zip read
+- Verdict: delete now
+- Class: B
+- What it is: `Math.max(..., 0)` guards against a negative length that cannot occur. Every window that reaches the line holds at least one checked entry before the end of the directory. No older zip form is behind it.
+- Places: 
+  - `src/features/backup/core/zip-read.ts:214` (`entriesBytes`): replace `Math.max(end - extent.from, 0)` with `end - extent.from`. Keep the empty return at line 210 and the cap at line 212.
+- Proof: The only caller, `putWindow` (`src/features/backup/core/restore-files.ts:46-50`), takes its entries from the same directory. When that directory is read, `limited` (`src/features/backup/core/zip-directory.ts:249-260`) checks that each entry with its header of 30 bytes ends before the next header or before the directory, and refuses the zip otherwise. So `directory.offset` is larger than every `headerOffset`. The other bound, from `extentWith` (`src/features/backup/core/zip-read.ts:177-186`), is larger too. A zip that is cut off later does not change these numbers, and `bytesAt` refuses missing bytes. The floor came with b0980376 (#646, 20 November 2026).
+- Must keep working: a damaged zip is refused as before, by `checkedEnd`, `bytesAt` and the CRC check, which all stay. Run `test/restore-run.test.ts` and `test/zip-directory.test.ts`. Both passed with the change in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 1 expression
+
+### R7-T01-1 The earlier time as an alternative after a Restore check
+- Verdict: delete now
+- Class: B
+- What it is: after a check succeeds, `unitFence` stores the larger of the old and the new time. The new time is always the larger one. No older version is behind it.
+- Places: 
+  - `src/features/backup/core/restore-unit.ts:59` (`unitFence`): replace `Math.max(seenAt, sentAt)` with `sentAt`. Everything else in the function stays.
+- Proof: Line 59 is reached only when `sentAt - seenAt` is at least `FENCE_MS` (lines 41 to 46). `seenAt` belongs to one fence and only line 59 changes it. Calls do not overlap: `src/features/backup/core/restore-job.ts:118` makes one fence for each unit, `src/features/backup/core/restore-files.ts:52-63` awaits its calls one after another, and `src/features/backup/core/restore-undo.ts:66-68` calls it once. A second job or Worker makes its own fence. 4f09c6d6 (#1391, 28 December 2026) changed the line from `seenAt = sentAt` to this form, probably for a lint rule that the same change dropped again.
+- Must keep working: all refusals in lines 39 to 57, above all the refusal at line 44 when the clock goes back. Run `test/restore-steps.test.ts`, `test/restore-run.test.ts` and `test/restore-cancel.test.ts`. They passed with the change in a copy.
+- Step first: none
+- Goes with: none. Do not combine it with a removal of line 44, which R6-T25-4 keeps.
+- Lines: 1 expression
+
+### T01-6 CHECKs written into column types: `src/core/schema/item-tables.ts:22-28`, `src/core/schema
+- Verdict: stays
+- CHECKs written into column types: `src/core/schema/item-tables.ts:22-28`, `src/core/schema/digest-tables.ts:17-25`, `src/core/schema/ai-settings-tables.ts:46-48`, `src/core/schema/export-tables.ts:20-23`, `src/core/schema/job-tables.ts:30-33`. Tidying only. All five rules limit what today's build may store, and each would have to be written again as a `check(...)`.
+
+### R2-T01-1 The CHECK of the reading language accepts any two small letters: `src/core/schema/ai-setti
+- Verdict: stays
+- The CHECK of the reading language accepts any two small letters: `src/core/schema/ai-settings-tables.ts:47`. It refuses bad values such as `EN` or an empty text today. The exact list of 12 languages is checked before the write, and nothing here serves a later language.
+
+### R3-T01-1 The roadmap's trial of an update with a new migration: `roadmap.md:42` (`roadmap.md:33` on
+- Verdict: stays
+- The roadmap's trial of an update with a new migration: `roadmap.md:42` (`roadmap.md:33` on the newest main). It tests the normal way to update an Instance on Cloudflare, which has never run with a migration. Do the trial with a copy made from the new baseline.
+

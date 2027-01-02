@@ -1,0 +1,161 @@
+# S36: architecture docs (second half), demo library, guides
+
+The share is prose. Each candidate starts at a sentence of the share and names the code behind it. Line numbers are those of commit d87f10a4.
+
+### S36-1 The three old API addresses for the installed bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are answered from `/api/v1/...` only for the bot script, which still names the addresses from before 30 December 2026.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (the sentence "One exception stands until the bot's redesign"); `AGENTS.md:46` (the same exception); `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27` (`getPath: servedPath`); `src/targets/node/index.ts:7`, `:22` (outer app uses `servedPath`); `bot/scripts/threadsift.sh:31-34`, `:37` (`route_of`: the callers to move); `roadmap.md:27`; tests that use the old addresses: `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`. The released hashes change with the script: `bot/SHA256SUMS`, `bot/RELEASE.sha256`, `bot/VERSION`, `bot/CHANGELOG.md`.
+- Proof: `grep BOT_ADDRESSES|servedPath` finds only these users. Commit fc8e5564 (2026-12-30, #1449) brought the map and says "The installed bot script calls three old addresses, so one map answers them." The web app, the Extension and the API document use `/api/v1`.
+- Must keep working: the bot's `check`, `search`, `topics`, `save` and `bookmarks-send`. The other addresses in `route_of` (`/api/imports/...`, `/api/ai-tasks/...`, `/api/bot/install`) are current and are not in the map. Without the map an old address gives the ordinary answer of an unknown path.
+- Needs a step first: yes. Change the five lines of the script to `/api/v1`, release the bot and update the owner's Grok Bot. Read-only check: Settings, Threadsift bot shows that release as the reported bot version. Any home-made script or shortcut of the owner that calls the old addresses must change too; the access log of the Instance would show them.
+- Confidence: high
+
+### S36-2 The kind `proposals` that the bot gets for a Tidying (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: the installed skill does not know the kind `tidy`, so the Instance renames it. It is a second exception for an old client, which `docs/architecture/extension-and-threadsift-bot.md:3` ("One exception stands") does not mention.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10`, `:62`; `src/features/ai/core/ai-task-read.ts:7`, `:38`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; `bot/skills/threadsift/SKILL.md:61`, which lists `proposals` and also `topic_overview`, `topic_proposals` and `disagreement_proposals`; `test/bot-task-route.test.ts:132` writes the kind `topic_proposals` by hand.
+- Proof: no current job kind is called `proposals`; the only source of the word in `src` is `kindForBot`. The doc gives the reason: "because its installed skill refuses a kind it does not know".
+- Must keep working: a Tidying made by the Grok Bot. The skill must list `tidy` in the place of `proposals`.
+- Needs a step first: release the skill with `tidy`, and see that the bot reports it, skill included (state `current`, not `skill-waits`). An AI task that is open during the change should finish first. Read-only check: `select kind, state from ai_tasks where state not in ('done','failed')`.
+- Confidence: high
+
+### S36-3 The rule that three error sentences "must not change"
+- Kind: removal
+- What / which older thing it serves: the installed bot script compares the text of three 403 answers. Every other client reads `code` and `scope`.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence); `bot/scripts/threadsift.sh:47` (`refused_with`), `:57-60`; the sentences: `src/core/contract/agent-token-contract.ts:67` and `src/features/ai/http/bot-install-routes.ts:32-33`; `test/bot-script-links.test.ts:154`. The assertion of the sentence in `test/token-scopes.test.ts:210` can stay as a test of the answer.
+- Proof: a missing scope already answers `{ error, scope: "read" }` (`test/token-scopes.test.ts:210`), so the script can ask for `scope`. For `update:403` the script only chooses a line for the error output and prints `forbidden` either way, so that comparison can go.
+- Must keep working: `check` answers `ok` for a token without `read`; `save` answers `saved-copy-kept` for a token without `delete`. Both are current cases, because Bot setup makes tokens without these scopes. So change the comparison to `scope`, do not drop the branches.
+- Needs a step first: same bot release as S36-1. Until it is installed, the sentences must stay.
+- Confidence: medium. The sentences themselves serve today's bot script too, so only the rule and the text comparison are burden. It would settle it to read `scope` in the script and run `test/bot-script-links.test.ts`.
+
+### S36-4 A Restore that an update interrupts: the second release check and the state "failed, but holds the library"
+- Kind: removal
+- What / which older thing it serves: an Instance that is updated in the middle of a Restore. The new build meets a run that the older build started, ends it with `other-release` or `other-build` after rows were written, and keeps the library closed until the owner cancels.
+- Places:
+  - Check again before each unit: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`); `src/features/backup/core/restore-phase.ts:4`, `:14-23` (`afterRelease`), `:38-48`. The release itself is still needed by `tablesUnit`, `filesUnit` and `finishUnit`, so replace the call by `input.zip.releaseFor(input.migration)`.
+  - The state it makes: `src/core/library-hold/restore-hold.ts:20` (the part `or (state = 'failed' and wrote = 1)`); `src/features/backup/core/restore-state.ts:176` and `src/core/contract/restore-contract.ts:269` (`holdsLibrary`); `web/src/settings/RestoreBlock.tsx:183-184`; `web/src/settings/restore-text.ts:132-158` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`) and `:183`; the API texts `src/features/backup/http/restore-route-text.ts:49`, `:71` and `src/http/openapi.ts:96`.
+  - Tests: `test/restore-holding.test.ts` (whole file); `test/restore-steps.test.ts:85` onwards ("and after an update": only the line that adds `9999_newer.sql`) and the test "fails as an Export of another release when an update runs in between"; `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files"); `test/library-hold.test.ts:35-46` (the `failed` + `wrote` case); `holdsLibrary` in `test/restore-check.test.ts:47` and `test/restore-upload.test.ts:126`; `test/restore-fixtures.ts:211` (`other-release`).
+  - Docs: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: `refusedUnit` is the only place that ends a running Restore as `failed`, and it has two callers. `checkUnit` runs in the phase `check`, before the first library write (`libraryWritten` sets `wrote` in the later phases). `verifiedRelease` catches only `other-release` and `other-build` and throws every other refusal again, which ends as `paused`. The zip parts and the newest migration do not change while one build runs, so after a passed check only another build can cause these two codes. Therefore `failed` with `wrote = 1` cannot arise with today's build alone. The case came from a155b0fb (2026-11-25, #784) and 861bee23 (2026-11-28, #865), whose message starts "A Restore that a newer migration ended with `other-release` past the check".
+- Must keep working: the first check of the zip in the phase `check` with both codes (it refuses an incompatible zip); `restores.wrote`, which chooses between a short cancel and an undo and names the stored copies (`src/core/stored-files/item-file-objects.ts:26`); the hold during `running`, `paused`, `cancelling` and `cancel-failed`. If somebody updates during a Restore anyway, `releaseFor` throws, the run becomes `paused`, still holds the library, and the owner cancels it.
+- Needs a step first: finish or cancel any Restore before the update. Read-only check: `select id, state, wrote, failure from restores order by id desc limit 1` must not show an open state, nor `failed` with `wrote` 1.
+- Confidence: high for the reachability, medium for the exact edit of each test.
+
+### S36-5 "The database is of this build" in the Daily copy
+- Kind: removal
+- What / which older thing it serves: the minutes in which an older Worker or container still runs on a database that a newer build has already migrated. The older build must then start no copy and not count one as good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/daily-copy.ts:24`, `:73`; `src/features/backup/core/copy-upload.ts:10`, `:48`; `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build"); `test/daily-copy-races.test.ts:205-218` ("is not counted as good, and starts no other, by a build that is older than the database").
+- Proof: each build applies its own migrations before the first request, job or tick (`docs/architecture/decisions-and-evidence.md:104`), so with one build the condition is always true. The test makes it false only by inserting a migration `9999_next.sql` by hand. Commit 51d299ff (2026-12-29, #1432).
+- Must keep working: the rest of the guard in `copy-upload.ts:48` (run `ready`, copy `open`), which meets a cancel, a Restore and a removed X post. `NEWEST_APPLIED` stays for the manifest and for Restore.
+- Needs a step first: none for stored data. During a deploy the older build could mark one copy as good whose zip names the new migration but was made by old code. The owner stops the Instance before the update, or lets the next copy replace it.
+- Confidence: high
+
+### S36-6 The layout hash of a Daily copy (`copy_layout`)
+- Kind: removal, my choice
+- What / which older thing it serves: a change of build. The hash of the newest migration, `EXPORT_FORMAT` and the exported columns makes a copy of an earlier layout stop counting, so an update starts a new copy at once, and a copy that an older build began ends as `replaced`.
+- Places: `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy-rules.ts:12` (`NEWEST_MIGRATION`), `:16-18` (`currentLayout`), `:35`; `src/features/backup/core/daily-copy.ts:69`, `:75`, `:80-81`, `:89`; `src/core/export-runs/export-state.ts:43`, `:73-75`, `:112-117`; `src/core/schema/export-tables.ts:22`, `:44`; `migrations/0001_daily_copy.sql:3-4`; docs `docs/architecture/export-backup-and-restore.md:26` and `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once"); tests `test/daily-copy.test.ts:36-46` (`NEWEST_MIGRATION`), the block in the test at `:85` that writes `'of the build before'`, and `test/daily-copy-races.test.ts:187-203` ("is not finished by another build than the one that started it").
+- Proof: within one build `currentLayout` is a constant, so the comparison distinguishes only another build and the empty value. Commit 51d299ff (2026-12-29, #1432).
+- Must keep working: the empty value. The start of a Restore writes `''` (`copiesNoLongerCurrent`, called in `src/features/backup/core/restore-start-clearing.ts:20`), so that Settings does not show a copy of the replaced library as the last good one and a new copy starts at once (`daily-copy-status.ts:44`; tests at `test/daily-copy-races.test.ts:131` and `:159`). Keep that as a plain yes/no column. The bucket check in `runWithCopyCheck` stays too, because the owner can change the bucket.
+- What the owner loses: after an update that changes the database, the newest copy in the bucket is one that the new build refuses, for up to a day, until the daily copy runs.
+- Needs a step first: the column changes, so do it in the new baseline and convert the existing `exports` rows, or drop their finished runs only after a new good copy exists. Read-only check: `select id, state, copy_state, copy_layout = '' from exports where copy_url is not null`.
+- Confidence: high for the facts; the choice is the owner's.
+
+### S36-7 The four opening statements of a migration, and the rule that asks for them
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore, an Export or a list of changes that an older build left open when the newer build converts the database.
+- Places: docs `docs/architecture/export-backup-and-restore.md:38` and `docs/architecture/database-and-search.md:34`; the statements at the top of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql` (all four), and the last three of them in `0004_waiting_links.sql`; tests `test/migration-fixtures.ts:58-90` (`UNFINISHED_RESTORE`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`) with their users `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/change-scope-migration.test.ts`.
+- Proof: a fresh database has no rows in `restores`, `exports`, `library_changes` and `jobs`, so on empty storage each statement changes nothing. They act only on what an earlier build stored. The commits that brought the insert into `guards`: 71e9f1fc, d33f7b97, fc8e5564, ea72726c (all 2026-12-30).
+- Must keep working: the table `guards` and its CHECK `guards_restore`, which every write of today uses (`restoreGuard`). The migration runner.
+- What the owner loses: the refusal to convert a half-restored library. He has to look himself before each conversion.
+- Needs a step first: the SQL goes with the new single baseline. Before it, no Restore may be open and no Export may run: `select id, state, wrote from restores order by id desc limit 1` and `select id, state from exports where state = 'running'`.
+- Confidence: high for the SQL and its tests, medium for the doc rule, because the next conversion of the owner's own Instances can still use it once.
+
+### S36-8 Help for a zip of an older release
+- Kind: removal
+- What / which older thing it serves: Exports made by an earlier build. The refusal is needed; the instructions to bring the zip through an old build are not.
+- Places: `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library (steps)"); the linked steps in `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac...`" to "deploy the new release to the same Worker"; `web/src/settings/restore-text.ts:106` (the last sentence of `other-release`).
+- Proof: the route needs a chain of migrations that converts the old library. The paragraph with the image tag came with 71e9f1fc (2026-12-30, #1441) for exactly one change of format. After the new single baseline no newer build converts that library any more, so the steps would also be wrong.
+- Must keep working: the code `other-release` and its first sentence, "This zip was made by another release of Threadsift. Nothing was restored." The advice in the guide to give a new Instance the bucket only after the Restore also stays.
+- Needs a step first: yes. Old zips and Daily copies of the owner become unusable for the new build. He updates his Instances, makes a fresh Export and restores it once as a test before he deletes older zips. Read-only check: `migration` in the `threadsift.json` of each zip he still wants to keep.
+- Confidence: high for the guide paragraph, medium for the sentence in the app.
+
+### S36-9 "On Cloudflare, take an Export only after the new Worker serves traffic"
+- Kind: removal
+- What / which older thing it serves: the minutes of a deploy in which the older Worker still answers over a migrated database and would write an Export with the new migration name and the old records.
+- Places: `docs/architecture/export-backup-and-restore.md:36` (last sentence). The same overlap has its own section, `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release").
+- Proof: deploy overlap only; the sentence names no code. It came to this file with 3f025dee (2026-12-24, #1155), and the `other-build` check of the first Restore unit refuses such a zip when the columns differ.
+- Must keep working: nothing.
+- Needs a step first: none. During an update the owner starts no Export and waits until the deploy has ended.
+- Confidence: medium. It is one sentence of advice and not support in code.
+
+### S36-10 The limit of 45 outside requests for Cloudflare's free plan
+- Kind: removal
+- What / which older thing it serves: not an older version, but a plan on which the Worker cannot run. It is a dead reason.
+- Places: `docs/architecture/speed.md:56` ("because a Worker on Cloudflare's free plan may make 50"); `src/core/contract/request-waits.ts:13` (`OPENING_REQUESTS.cloudflare`); `src/targets/worker/ports.ts:4`, `:57`; `src/targets/node/ports.ts:1`, `:48`; `src/targets/shared/ports.ts:11` and `src/core/contract/instance-config.ts:9` (`openingRequestLimit`); readers `src/features/paste/core/batch-paste.ts:121`, `src/features/paste/core/save-link.ts:275`, `src/features/paste/core/waiting-sweep.ts:19`; `test/bot-script-links.test.ts:180-182`, which sets the field to 1.
+- Proof: `docs/architecture/one-codebase-two-install-targets.md:37` says that the Worker needs the paid plan and that the free plan refuses its configuration (`limits.cpu_ms`). `cloudflare.config.ts:51` sets `subrequests: 30_000`. The commit that brought the number, 623d12bd (2026-12-30, #1443), gives only this reason: "45 outside requests on Cloudflare, whose free plan allows 50". In `waiting-sweep.ts:19`, `Math.min(20, limit)` is always 20, because the limits are 45 and 200.
+- Must keep working: a bound for one call. The simplest change gives both targets the container's 200 as one constant and drops the field from the ports; the test then needs another way to reach the limit. The deadline of 45 seconds, 5 links at once and 10 seconds for each link stay. So does the state `unopened` for links that a call had no time for.
+- Needs a step first: none
+- Confidence: medium. The free-plan reason is dead for certain. Whether the owner wants a lower number on Cloudflare for another reason is not written anywhere.
+
+### S36-11 A bot that is newer than the Instance: `older` and `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: an Instance that runs an older build than the bot, after a rollback of the Instance or with two Instances of different builds.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:36`; `bot/scripts/threadsift.sh:409` (the word `older`), `:806`, `:828`, `:853` (`return 7` in `settled`) and `:880-883` (case 7); `bot/update.md:6`; `bot/skills/threadsift/SKILL.md:43`, `:180-181`; `bot/skills/threadsift-setup/SKILL.md:23`; `bot/README.md:19`; `src/core/contract/bot-install-contract.ts:56` (`ahead`); `src/features/ai/core/bot-install.ts:40-42`; `src/features/ai/http/bot-install-routes.ts:36` (the text on `ahead`); `web/src/settings/bot-update-text.ts:12`, `:19-20`, `:44-45`; tests `test/bot-script-events.test.ts:143-159`, `test/bot-install.test.ts:42`, `:57`.
+- Proof: the bot takes its release only from the Instance (`expected`), and a build names one release, so with one build the bot cannot be ahead. Commit d64a5542 (2026-11-29, #847).
+- Must keep working: the normal update from an older to a newer bot, with `waits`, `skill-waits`, `refused` and `current`. `releaseNumber` stays, because `bot-release-wake.ts:48` uses it.
+- What the owner loses: when he rolls the Instance back, the bot would also go back to the release that the older Instance expects, and Settings would show `waits` until then. Without the comparison the script installs the expected release in either direction.
+- Needs a step first: it changes the bot's script and skill, so it belongs to the same bot release as S36-1. Read-only check: Settings shows the bot version equal to the expected one.
+- Confidence: medium. A bot with a bot tag installed by hand before the Instance is updated can also be ahead for a while; the owner has to say whether he does that.
+
+### S36-12 "a change to it needs a migration that converts the stored rows"
+- Kind: removal, my choice
+- What / which older thing it serves: a rule for agents to write a conversion with each change of a stored format, and to list the routes and stored file names as things that must stay.
+- Places: `docs/architecture/repository-layout.md:15` (the third sentence; in the second one, "the routes" and "the names of stored files"); `docs/architecture/export-backup-and-restore.md:11` ("or a rebuilt one", which speaks of a table that a migration rebuilds). Compare `AGENTS.md:46`, which allows one conversion of the owner's own Instances and nothing else.
+- Proof: commit 7cef8164 (2026-12-28, #1399) added the sentence. No code depends on it.
+- Must keep working: the advice to list what other code imports before a rewrite. The rule that a new table in `BACKUP_TABLES` needs its triggers.
+- What the owner loses: a reminder that his own data has to be converted once when the format changes. A shorter sentence can say that and point to `AGENTS.md`.
+- Needs a step first: none
+- Confidence: low. It would settle it if the owner says whether conversions are written as migrations or as one-time commands from now on.
+
+## Looked old but stays
+- `docs/architecture/development-environment.md:14`: the warning against prek's hook shims stops a developer of today from choosing them again; the devenv module still offers them.
+- `docs/architecture/development-environment.md:24`: `oxlint-tsgolint` is the way out when `tsrs` and `typescript` disagree, which a dependency update can cause any day.
+- `docs/architecture/development-environment.md:74-75` (Amp pre-setup script, `.envrc`, the 1 MiB file): traps of the current cloud sessions.
+- `docs/architecture/export-backup-and-restore.md:21` (`fitting` as a `findIndex` scan): Node 26 is the current runtime.
+- `docs/architecture/export-backup-and-restore.md:36` (`other-release`, `other-build` in the first check): they refuse an incompatible zip. Only the second check (S36-4) and the help text (S36-8) go.
+- `docs/architecture/export-backup-and-restore.md`, the empty `copy_layout` after a Restore: a Restore of today replaces the library, so the older copies hold another one.
+- `docs/architecture/extension-and-threadsift-bot.md:35` (seven fixed file names, `RELEASED`): the script refuses a release list that does not match, which is a check of downloaded files.
+- `docs/architecture/extension-and-threadsift-bot.md:37` (new script under the previous skill, `skill-waits`): part of the normal bot update, because a routine run cannot save a skill.
+- `docs/architecture/extension-and-threadsift-bot.md:41` (a Waiting link prints `failed`): describes how today's script answers a 202; no code serves an older copy.
+- `docs/architecture/extension-and-threadsift-bot.md`, "Only that token's report of the installed release is accepted": a permission check between tokens of today.
+- `docs/architecture/fetchers.md`, a refresh through a Short-link alias: a paste of a known short link does this today.
+- `docs/architecture/jobs-leases-and-the-schedule.md`, `MAX_STALE_REQUEUES`, owed reads, overlapping runners: races and failed services of today.
+- `docs/architecture/web-app.md:11` (the `vendor` chunk keeps its address): saves a download after an update; it keeps no old file and no old client alive.
+- `docs/architecture/web-app.md`, a lazy chunk that failed to load needs a reload: a lost connection does it with one build.
+- `docs/architecture/web-app.md`, "keep the copy with the higher Item revision": two tabs of the same build.
+- `docs/architecture/one-codebase-two-install-targets.md:32` (`.dev.vars.example`): the deploy button's page of today reads it.
+- `docs/architecture/speed.md`, the Drizzle patch: speed on the current version.
+- `docs/guides/providers.md`, the aliases when `claude` gives no list (`src/targets/node/claude-models.ts:9`, `:36`): the installed program can fail to answer.
+- `docs/guides/providers.md`, "npm 12 skips the install script": a setting of the current npm.
+- `docs/guides/install-with-an-agent.md:128` (`git pull` and `pnpm run deploy`): the normal update.
+- `docs/guides/install-with-an-agent.md`, names other than `threadsift` in `.env`: a taken name happens on a first install.
+- `docs/guides/github-token.md`, an unreadable token: the owner can change or lose `THREADSIFT_SECRET_KEY`.
+- `docs/demo-library.md`: the seed list for a demo that is still planned; "expected Topic" is used for that.
+
+## Files
+- docs/architecture/development-environment.md: read
+- docs/architecture/export-backup-and-restore.md: read
+- docs/architecture/extension-and-threadsift-bot.md: read
+- docs/architecture/fetchers.md: read
+- docs/architecture/jobs-leases-and-the-schedule.md: read
+- docs/architecture/module-rules.md: read
+- docs/architecture/one-codebase-two-install-targets.md: read
+- docs/architecture/repository-layout.md: read
+- docs/architecture/security-model.md: read
+- docs/architecture/speed.md: read
+- docs/architecture/web-app.md: read
+- docs/demo-library.md: read
+- docs/guides/github-token.md: read
+- docs/guides/install-with-an-agent.md: read
+- docs/guides/providers.md: read

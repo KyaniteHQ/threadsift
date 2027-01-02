@@ -1,0 +1,216 @@
+# P02
+
+Paths are relative to `/home/user/ts-src`. "New baseline" means one migration for today's schema, into which the owner's database is converted once. The migration chain itself is not repeated here.
+
+### P02-1 `items.reading_progress`, a column nothing writes
+- Kind: removal
+- What / which older thing it serves: Older builds stored how far an Item was read. Today only `opened` exists, and the column stays null because D1 cannot drop it.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN/MAX`), `:30-32` (`readingProgressColumn`), `:54`, `:65-66` (`items_read_at_end_check`). Also `src/features/backup/core/backup-item-table.ts:31` (left out of an Export), `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `test/one-digest-migration.test.ts:22`, `docs/architecture/database-and-search.md:38`.
+- Proof: No code writes the column. The docs line says it "stays, always null, because a table CHECK names it", and commit 71e9f1fc (#1441) says the same. The test says "no code writes the column and no Export holds it". With the column always null, `items_read_at_end_check` can never fail.
+- Needs a step first: convert the owner's database into the new baseline. Never rebuild `items` in place, because deleting the old table runs every cascade on it.
+
+### P02-2 "reddit" in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: It allows comments of Reddit threads, which older builds stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` in `src/core/contract/item-contract.ts:14` is `["x"]`, and `threads_source_check` (`thread-tables.ts:33`) allows only X. Migration `0002_one_digest.sql` removed the Reddit comments. The docs line names the CHECK as a leftover that only a rebuild could change.
+- Needs a step first: new baseline.
+
+### P02-3 Filters `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: They kept Reddit comments out of the X checks and out of thread removal.
+- Places: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86` (found through `src/core/schema/thread-tables.ts:41`).
+- Proof: Today's build writes only X comments (see P02-2). The similar filters on `items.source` are needed and stay.
+- Needs a step first: none, if the owner's database has run migration 0002.
+
+### P02-4 `source` columns in `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: They date from when Reddit and X both had threads. Today they hold the constant `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:30-33`, `:41`, `:60-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`, the target of the composite foreign keys); `THREAD_SOURCES` in `item-contract.ts:14`; `src/features/item/core/thread-store.ts:90`, `:108`; the "source" columns in `src/features/backup/core/backup-tables.ts`.
+- Proof: One value is possible, so the columns hold no information of their own. They still do one job today: the composite key makes the database refuse thread rows on an Item that is not from X, for example from a damaged or edited zip in a Restore. A plain foreign key to `items.id` keeps the cascade and loses that refusal.
+- Needs a step first: new baseline. The layout of an Export changes, so make a new Export afterwards.
+
+### P02-5 CHECKs hidden inside the type of a column
+- Kind: removal (of the workaround; the rules stay)
+- What / which older thing it serves: A `customType` puts a constraint into the column type, so that an existing database could get the column with `ALTER TABLE ADD COLUMN` and no rebuild.
+- Places: `src/core/schema/item-tables.ts:22-28`, `:53` (`digestMarkerColumn`); `src/core/schema/job-tables.ts:30`, `:60` (`attemptSuppliedColumn`). `readingProgressColumn` goes with P02-1. Same trick outside this share: `ai-settings-tables.ts:46`, `export-tables.ts:20`, `digest-tables.ts:17`.
+- Proof: D1 refuses `ADD CONSTRAINT` (`docs/architecture/database-and-search.md:39`), and the columns came with 0511eadb (#967) and b18827cf (#1092) for databases that already existed. A table created from one baseline can have a plain column and an ordinary `check()` with the same rule.
+- Needs a step first: new baseline.
+
+### P02-6 Texts and state for a Restore that an update overtook
+- Kind: removal, my choice
+- What / which older thing it serves: The state `failed` with records already written arises only when a new build with another layout takes over a running Restore.
+- Places: `web/src/settings/restore-text.ts:132-160` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `:183`. Chain: `src/core/contract/restore-contract.ts:269` (`holdsLibrary`), `src/features/backup/core/restore-state.ts:176`, `src/core/library-hold/restore-hold.ts:20` (`failed` with `wrote = 1`), `src/features/backup/core/restore-check-unit.ts:106-118` (`verifiedRelease`), `web/src/settings/RestoreBlock.tsx:184`, `src/features/backup/core/restore-lifecycle.ts` (stopping a `failed` Restore that wrote), `src/features/backup/http/restore-route-text.ts:49`, `:71`, `src/http/openapi.ts:96`, `test/restore-holding.test.ts`, `test/restore-steps.test.ts:99`, `test/restore-object-recovery.test.ts:75`, `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: `wrote` is set only at `restore-lifecycle.ts:228`, after the check phase. The only refusal after that point comes from `verifiedRelease`, and it compares the zip with the build that runs now. Within one build that answer cannot change. The other eleven branches of `heldRefusalLabel` are not reachable even with an update, because those refusals come before the first write. The code came with 5de583c0 (#844) and 861bee23 (#865).
+- What he loses: If an update with a migration lands during a Restore, the new build goes on writing an old zip, or stops at a failed step and shows `paused`. Instead he finishes or cancels a Restore before he updates. The column `wrote` stays: cancelling (`restore-undo.ts:48`) and file cleaning (`item-file-objects.ts:26`) use it.
+- Needs a step first: no Restore may be in `failed` with records written.
+
+### P02-7 Separate refusals for a zip of another build
+- Kind: removal, my choice
+- What / which older thing it serves: Five codes explain that a zip comes from a Threadsift with another database layout, and one tells the owner to restore it with the release that made it.
+- Places: `web/src/settings/restore-text.ts:105-113` (`other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column`), `src/core/contract/restore-contract.ts:130-134` (`RESTORE_REFUSALS`), `src/features/backup/core/restore-check-unit.ts:106-118`.
+- Proof: A zip made by today's build always has today's migration and columns. Only a zip of another build, or an edited one, reaches these texts. The comparisons must stay, because they keep an incompatible zip out. Only the separate codes and texts can go, and one general refusal (`format`) then answers.
+- What he loses: After each later migration, an older zip is refused without saying why. The codes are also stored in `restores.failure`.
+- Needs a step first: none
+
+### P02-8 Agent token scopes that are "unreadable"
+- Kind: unsure
+- What / which older thing it serves: A stored scope list that this build cannot parse is shown in the token list as a token without usable access. That happens when another build wrote a scope this one does not know.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:102-104` (`TokenSchema` beside `CreatedTokenSchema`), `web/src/settings/TokenRow.tsx:248-249`, `web/src/base/access-text.ts:200` (`scopesNone`), `src/features/access/core/tokens.ts:43-54`, `src/features/access/http/access-contract.ts:204`, `test/token-scopes.test.ts:255-282`.
+- Proof: The one write (`tokens.ts:94`) stores a list checked against the enum, and no Export holds `agent_tokens`. So today's build cannot store an unreadable list. Only another build or a damaged row can (84605e5b, #668). I am unsure because the same code is also the display for damage. The bearer check must go on refusing a list it cannot parse. Without the special form, one bad row would make the whole token list fail.
+- Needs a step first: revoke any token that Settings shows with this problem.
+
+### P02-9 `revokeTokens` may be left out of an owner key reset
+- Kind: removal
+- What / which older thing it serves: A caller that does not send the field gets `false`. No such caller is left.
+- Places: `src/core/contract/access-wire.ts:43`, `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`).
+- Proof: The only caller, `web/src/data/access-api.ts:99-100`, always sends it. Only `test/owner-key-reset.test.ts` leaves it out. I found no commit that names an older client. Afterwards the schema answers 400 to a body without it.
+- Needs a step first: none
+
+### P02-10 `dailyBudget` may be left out when a token is made
+- Kind: unsure
+- What / which older thing it serves: A request without the field gets the default budget. The web app no longer needs that.
+- Places: `src/core/contract/access-wire.ts:86`, `src/features/access/http/access-routes.ts:177-179`.
+- Proof: The only product caller, `web/src/data/access-api.ts:144-146`, always sends it, and agent tokens cannot call this route. Tests and tools leave it out. No commit ties it to an older client, so it may be plain convenience. The default in `src/features/access/core/tokens.ts:75` stays, because the bot's token uses it.
+- Needs a step first: none
+
+### P02-11 `partBytes` in the Restore answers
+- Kind: unsure
+- What / which older thing it serves: The server tells the page how large each part is. That only matters when page and server are of different builds.
+- Places: `web/src/settings/restore-upload.ts:31`, `:42`, `:58`, `:79`, `:85`, `:111-113`; `src/core/contract/restore-contract.ts` (uploading state, `StartedRestoreSchema`, second parameter of `partsOf`); `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:45`.
+- Proof: The server always sends the constant `RESTORE_PART_BYTES`. The page already uses the same constant at `web/src/settings/restore-upload.ts:69` to compute `parts`, and the server refuses any other number of parts. It exists since ee2b375f (#428), which names no older build. During a deploy, an open page of another build with another part size is refused at the start anyway; the owner reloads.
+- Needs a step first: none
+
+### P02-12 Named import cursors in `/items/batch` and `/api/imports/{name}`
+- Kind: removal, my choice
+- What / which older thing it serves: They kept the position of the old Import page and of older bots between batches. The page is gone, and the bot keeps its window in `bookmark_window`.
+- Places: `src/core/schema/import-tables.ts:7-11` (table `imports`), `src/core/contract/batch-wire.ts:17`, `:21`, `:33`, `src/core/contract/import-contract.ts:5-38`, `:64-70` (without what `bookmark_window` uses), `src/features/paste/core/import-cursor.ts`, `src/features/paste/core/batch-paste.ts:286`, `src/features/paste/http/import-route.ts`, `src/features/paste/http/batch-routes.ts:41-71`, `src/features/backup/core/backup-tables.ts:151`, the three `library_changes_imports_*` triggers, texts in `src/features/backup/http/restore-route-text.ts:41`, `:71`, and `src/features/paste/core/paste-refusal.ts:36`.
+- Proof: No product caller sends `import` or reads a named cursor. `web/src/paste/batch-api.ts:23-30` sends only `links` and reads only `results`. `bot/scripts/threadsift.sh:35-36` uses only `/api/imports/x-bookmarks-marker`, which has its own route and table since a6bbff8a (#911). `skills/threadsift-api/SKILL.md` does not mention it. The Import page (548aec19, #247) is gone (`CHANGELOG.md:35`), and its use of `previousUpdatedAt` went with 623d12bd (#1443). Only tests call it.
+- What he loses: a script of his own that uses named cursors, which the OpenAPI document still offers, and the cursors already stored. `BatchRequestSchema` is a plain `z.object`, so a sent `import` would then be ignored without an error. Keep the route and table of the bookmark window.
+- Needs a step first: ask the owner whether any script of his uses it. New baseline for the table, then a new Export.
+
+### P02-13 `previous` may be left out of an import cursor write
+- Kind: removal (falls under P02-12 if that is chosen)
+- What / which older thing it serves: A caller that sends no `previous` overwrites the cursor without any check, as before the guard existed.
+- Places: `src/core/contract/import-contract.ts:32-36` (`UnguardedImportSchema`, `.optional()`), `src/features/paste/core/import-cursor.ts:30-33` (the `onConflictDoUpdate` branch).
+- Proof: Commit 681bacbc (#869) added the guarded form and says that callers without the new field keep the old behaviour. `previous: null` is still needed for the first write, and the guarded form for later ones. No product code sends the field at all. Afterwards the schema answers 400. Several tests leave it out (`test/batch.test.ts`, `test/restoring.test.ts`, `test/token-budget.test.ts`, `test/waiting-links.test.ts`).
+- Needs a step first: none
+
+### P02-14 Bot state "ahead"
+- Kind: removal, my choice
+- What / which older thing it serves: Settings says that the installed bot is newer than this Instance expects. That happens when the Instance goes back to an older build, or when the bot was installed from a newer template.
+- Places: `src/core/contract/bot-install-contract.ts:56`, `web/src/settings/bot-update-text.ts:19`, `:44-45`, `src/features/ai/core/bot-install.ts:41`, `src/features/ai/http/bot-install-routes.ts:36`.
+- Proof: An Instance and a bot of the same release never reach it. An Instance that the owner has not updated yet, next to a newly installed bot, does reach it, so it is not dead code.
+- What he loses: the sentence that explains this mismatch. Another state must then cover a newer version, and must not offer an "update" to an older one.
+- Needs a step first: none
+
+### P02-15 A new daily copy after each database change
+- Kind: removal, my choice
+- What / which older thing it serves: A copy of an older layout does not count as today's copy, so an update with a migration causes a new one at once.
+- Places: `web/src/settings/daily-copy-text.ts:14` (help text), `src/core/schema/export-tables.ts:44` (`copy_layout`), `src/features/backup/core/daily-copy-rules.ts:35`, `src/features/backup/core/daily-copy.ts:75`.
+- Proof: Within one build the layout never changes, so the comparison matters only after an update. `copy_layout` also has a second use, the empty value at `src/core/export-runs/export-state.ts:115` and `daily-copy-status.ts:44`, which must keep a place.
+- What he loses: For up to a day after such an update, no copy in the bucket can be restored by the new build, because Restore refuses other layouts. I advise keeping it.
+- Needs a step first: none
+
+### P02-16 `status` in the answer of a refused AI check
+- Kind: unsure
+- What / which older thing it serves: The answer carries the HTTP status of the AI Provider. I found no reader in the web app and no record of which earlier client read it.
+- Places: `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema`); similar `XApiRefusedSchema` in `src/core/contract/x-api-contract.ts:166`; `ai_tasks.status`, read only by `src/features/ai/core/bot-verify-wait.ts:96` to send it again.
+- Proof: A search of `web/src` finds no use of `status` from such a refusal. Inside the server `retriesAi` (`ai-contract.ts:58-67`) needs it, so only the field in the answer, and perhaps the stored column, could go. This may be plain surplus rather than compatibility.
+- Needs a step first: none (new baseline if the column goes too)
+
+## Looked old but stays
+- `src/core/contract/addresses.ts`: `/api/v1` is today's agent API.
+- `src/core/contract/article-embed-links.ts`: YouTube `/v/` and `/embed/` and the `platform.twitter.com` addresses stand in pages that are saved today.
+- `src/core/contract/access-wire.ts:53`, `:70`: both forms of each union are current (log reset and configured reset).
+- `src/core/contract/ai-contract.ts:35`, `:76`, `:84`: `secret-missing` is still the state of a missing bot key.
+- `src/core/contract/ai-contract.ts`: `kind: "cli"` looks left over from API-key Providers, but still separates a resolved connection from a refusal.
+- `src/core/contract/ai-settings-contract.ts` and `web/src/settings/ai-form-input.ts`: fallback model lists and a Provider that is not offered depend on the installed CLI, not on an older build.
+- `src/core/schema/highlight-tables.ts`: the highlight status `gone` with empty context is written today after an X post is withdrawn.
+- `src/core/schema/x-verification-tables.ts`: "unreadable" in `src/core/x-verifications/x-verification-read.ts:25-50` checks stored JSON. I did not establish whether only another build can cause it; `test/x-verifications.test.ts` tests a thread without `images`, which resembles an older form.
+- `web/src/settings/restore-text.ts:120-130`: the "can't be resumed" texts are current, because a daily sweep releases uploaded parts.
+- `web/src/settings/restore-fingerprint.ts`: an unknown fingerprint means another browser, not an older page.
+- `web/src/settings/credential-reasons.ts`: a credential that cannot be opened means the sealing key changed.
+- `web/src/settings/bot-update-text.ts`: the other bot states belong to a normal bot update.
+
+## Files
+- /home/user/ts-src/web/src/settings/ScopePicker.tsx — read
+- /home/user/ts-src/web/src/settings/SettingIcon.tsx — read
+- /home/user/ts-src/web/src/settings/SettingsColumns.tsx — read
+- /home/user/ts-src/src/core/schema/highlight-tables.ts — read
+- /home/user/ts-src/src/core/schema/import-tables.ts — read
+- /home/user/ts-src/src/core/schema/item-tables.ts — read
+- /home/user/ts-src/src/core/schema/job-tables.ts — read
+- /home/user/ts-src/src/core/schema/library-change-tables.ts — read
+- /home/user/ts-src/src/core/schema/media-tables.ts — read
+- /home/user/ts-src/src/core/schema/note-tables.ts — read
+- /home/user/ts-src/src/core/schema/pending-page-tables.ts — read
+- /home/user/ts-src/src/core/schema/related-tables.ts — read
+- /home/user/ts-src/src/core/schema/restore-tables.ts — read
+- /home/user/ts-src/src/core/schema/schema-checks.ts — read
+- /home/user/ts-src/src/core/schema/schema.ts — read
+- /home/user/ts-src/src/core/schema/search-tables.ts — read
+- /home/user/ts-src/src/core/schema/supplied-digest-tables.ts — read
+- /home/user/ts-src/src/core/schema/thread-tables.ts — read
+- /home/user/ts-src/src/core/schema/threadsift-bot-tables.ts — read
+- /home/user/ts-src/src/core/schema/tidying-tables.ts — read
+- /home/user/ts-src/src/core/schema/waiting-link-tables.ts — read
+- /home/user/ts-src/src/core/schema/x-api-tables.ts — read
+- /home/user/ts-src/src/core/schema/x-settings-tables.ts — read
+- /home/user/ts-src/web/src/settings/SettingsList.tsx — read
+- /home/user/ts-src/web/src/settings/SettingsPage.tsx — read
+- /home/user/ts-src/web/src/settings/SettingsSection.tsx — read
+- /home/user/ts-src/web/src/settings/SettingsSections.tsx — read
+- /home/user/ts-src/web/src/settings/TokenForm.tsx — read
+- /home/user/ts-src/web/src/settings/TokenFormFields.tsx — read
+- /home/user/ts-src/web/src/settings/TokenList.tsx — read
+- /home/user/ts-src/web/src/settings/TokenRow.tsx — read
+- /home/user/ts-src/web/src/settings/TokensSection.tsx — read
+- /home/user/ts-src/web/src/settings/XCheckPanel.tsx — read
+- /home/user/ts-src/web/src/settings/XForms.tsx — read
+- /home/user/ts-src/web/src/settings/XLimitForm.tsx — read
+- /home/user/ts-src/web/src/settings/XReaderChoice.tsx — read
+- /home/user/ts-src/web/src/settings/XSection.tsx — read
+- /home/user/ts-src/web/src/settings/XTokenForm.tsx — read
+- /home/user/ts-src/web/src/settings/ai-buttons.ts — read
+- /home/user/ts-src/web/src/settings/ai-form-input.ts — read
+- /home/user/ts-src/web/src/settings/ai-text.ts — read
+- /home/user/ts-src/web/src/settings/bot-update-api.ts — read
+- /home/user/ts-src/web/src/settings/bot-update-text.ts — read
+- /home/user/ts-src/src/core/schema/x-verification-tables.ts — read
+- /home/user/ts-src/src/core/contract/access-contract.ts — read
+- /home/user/ts-src/src/core/contract/access-wire.ts — read
+- /home/user/ts-src/src/core/contract/addresses.ts — read
+- /home/user/ts-src/src/core/contract/agent-token-contract.ts — read
+- /home/user/ts-src/src/core/contract/ai-contract.ts — read
+- /home/user/ts-src/src/core/contract/ai-settings-contract.ts — read
+- /home/user/ts-src/src/core/contract/article-embed-links.ts — read
+- /home/user/ts-src/src/core/contract/article-media.ts — read
+- /home/user/ts-src/src/core/contract/batch-wire.ts — read
+- /home/user/ts-src/src/core/contract/body-text.ts — read
+- /home/user/ts-src/src/core/contract/bot-install-contract.ts — read
+- /home/user/ts-src/src/core/contract/canonical-number.ts — read
+- /home/user/ts-src/src/core/contract/case-folding-table.ts — read
+- /home/user/ts-src/src/core/contract/case-folding.ts — read
+- /home/user/ts-src/src/core/contract/catalog-key-limit.ts — read
+- /home/user/ts-src/src/core/contract/catalog-key.ts — read
+- /home/user/ts-src/src/core/contract/classified-error.ts — read
+- /home/user/ts-src/src/core/contract/code-points.ts — read
+- /home/user/ts-src/src/core/contract/comment-id.ts — read
+- /home/user/ts-src/web/src/settings/credential-reasons.ts — read
+- /home/user/ts-src/web/src/settings/daily-copy-api.ts — read
+- /home/user/ts-src/web/src/settings/daily-copy-text.ts — read
+- /home/user/ts-src/web/src/settings/export-api.ts — read
+- /home/user/ts-src/web/src/settings/export-text.ts — read
+- /home/user/ts-src/web/src/settings/github-api.ts — read
+- /home/user/ts-src/web/src/settings/github-text.ts — read
+- /home/user/ts-src/web/src/settings/restore-api.ts — read
+- /home/user/ts-src/web/src/settings/restore-context.tsx — read
+- /home/user/ts-src/web/src/settings/restore-fingerprint.ts — read
+- /home/user/ts-src/web/src/settings/restore-text.ts — read
+- /home/user/ts-src/web/src/settings/restore-upload.ts — read
+- /home/user/ts-src/web/src/settings/running-upload.ts — read
+- /home/user/ts-src/web/src/settings/saved-ai-fields.ts — read
+- /home/user/ts-src/web/src/settings/settings-load-types.ts — read
+- /home/user/ts-src/web/src/settings/settings-reads.ts — read
+- /home/user/ts-src/web/src/settings/settings.css — read

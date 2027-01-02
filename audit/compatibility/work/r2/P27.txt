@@ -1,0 +1,191 @@
+# P27 (r2): tools (ui-notes and others), test-worker, tests access to bot-task
+
+### P27-1 Named import cursors (`import` of a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: a store of named cursors on the Instance. Its two writers were the bot up to bot-v23 (`x-bookmarks`, `x-bookmarks-all`) and the web page `/import`; both are gone.
+- Places: `src/core/contract/import-contract.ts:14-46,79` (`ImportNameSchema`, `StoredCursorSchema`, both write schemas, `ImportStateSchema`); `src/core/contract/batch-wire.ts:21,25,38`; `src/features/paste/core/import-cursor.ts` (whole); `src/features/paste/http/import-route.ts` (whole); `src/features/paste/http/batch-routes.ts:41` (text), `:73,89,105`; `src/core/schema/import-tables.ts:7-11`, its three triggers `migrations/0000_library.sql:289,1163-1172`; `src/features/backup/core/backup-tables.ts` (`imports`); `tools/checks/table-owners.json:23`; tests `test/batch.test.ts:25-51,75-85,161-190,205,218`, `test/restore-limits.test.ts:100-126`, `test/waiting-links.test.ts:548`; `docs/architecture/export-backup-and-restore.md:44` ("the import cursor").
+- Proof: The bot sends only `{links}` (`bot/scripts/threadsift.sh:237`) and keeps its window in its own table through `PUT /api/imports/x-bookmarks-marker`. The web app posts only links (`web/src/paste/batch-api.ts:23`); commit 623d12bd deleted `web/src/import/*`, the last user of `previous`/`previousUpdatedAt`. Neither the skill `skills/threadsift-api` nor the Extension mentions it. The read route lies outside `/api/v1`, and `servedDocument` serves only paths under `/api/v1/`, so an agent that reads the document cannot learn where `previousUpdatedAt` comes from.
+- What stays open: the description of `POST /api/v1/items/batch` still offers `import` to every agent, so a routine of the owner's own could use it. If not, it is a removal. `BOOKMARK_IMPORT`, `bookmark_window` and its two routes stay; the reservation of that name (`import-contract.ts:20-22`) goes with this entry.
+- Needs a step first: the owner confirms that no script or agent routine of his sends `import`. Rows left in `imports` (`x-bookmarks`, `x-bookmarks-all`, `list-…`) can be dropped.
+
+### P27-2 The three bot addresses outside `/api/v1`
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers `/api/items`, `/api/items/batch` and `/api/topics`, the addresses from before the fixed API (fc8e5564), for the installed bot script.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`); `bot/scripts/threadsift.sh:31-34,37`; tests that use the old addresses: `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`, `smoke/saved-item.ts:24`; `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md` item 3.
+- Proof: The map only rewrites these paths to the same routes under `/api/v1`. The web app and the API skill call `/api/v1`. The only product caller is the bot script, which can call the new addresses directly.
+- Needs a step first: change the script, release that bot version and install it on the owner's Grok Bot. Then remove the map.
+
+### P27-3 A Tidying goes to the bot under the name `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` for a skill (bot-v24) that knows only `proposals`, a feature removed in f83b25e0.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10,62`; `src/features/ai/core/ai-task-read.ts:7,38`; `test/bot-kinds-apply.test.ts:27` (title), `:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md` item 3.
+- Proof: The doc line gives the only reason: "its installed skill refuses a kind it does not know". The stored kind and the answer path use `tidy` (`botKindOf`); the name `proposals` is only shown to the bot.
+- Needs a step first: a bot release whose skill lists `tidy`, saved in the owner's skill library (the skill is saved only in a chat turn, so check that Settings shows no waiting skill).
+
+### P27-4 Dead task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `topic_proposals` and `disagreement_proposals` (and `proposals` after P27-3) name task kinds of removed features.
+- Places: `bot/skills/threadsift/SKILL.md:61`.
+- Proof: The kinds that today's Instance sends are the item job kinds of `BotTaskKinds.work`, the X intake and the sample (`bot-task-kinds.ts:12-16`). `grep` finds none of the three names in `src`; f83b25e0 and ccddf067 removed their features.
+- Needs a step first: none for these three. Any edit of the skill needs a new bot release.
+
+### P27-5 The `summary` of a supplied Digest
+- Kind: removal
+- What / which older thing it serves: the Digest form before 71e9f1fc ("A caller that still sends a `summary` or longer lists is not refused").
+- Places: `bot/skills/threadsift/SKILL.md:121` (the example that the bot copies and that `test/bot-skills-examples.ts:44,56` parses); `test/library.test.ts:133-152` (test "a caller wrote by the old rules without its Summary").
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`; Zod drops the key, so the bot writes text that nobody reads. The object is not strict, so an unknown key is ignored without any special code. If the owner wants such a key refused, the schema can become strict after the skill has changed.
+- Needs a step first: a bot release without `summary` in the example. It must come first only if the schema becomes strict.
+
+### P27-6 Wider limits for Key points than the Digest has
+- Kind: unsure
+- What / which older thing it serves: 12 points of 1,200 characters are accepted although a Digest keeps 5 of 200. 71e9f1fc says that this is for a caller that still sends longer lists.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`), used for supplied Digests, for the Reader's answer (`:54`) and for Restore (`src/features/backup/core/restore-digest-cells.ts:27,36`); test `test/library.test.ts:133-147`; the cut is in `src/features/digest/core/fitted-digest.ts:50`.
+- Proof: Stored Digests are fitted, so the Reader's answer and `digests.key_points` never need more than 5 points. For supplied Digests the open point is today's bot: its skill names no limit for `keyPoints`, so a model can send 6 today, and a tighter schema would refuse the whole answer. That tolerance of a model is current behaviour until the skill names the limits.
+- Needs a step first: the bot skill states 5 points of 200 characters; stored `supplied_digests` with longer lists are cut once.
+
+### P27-7 Fixed sentences of three 403 answers
+- Kind: removal
+- What / which older thing it serves: the rule that three error sentences must not change, because the bot script recognises a refusal by its sentence instead of its `scope`.
+- Places: `bot/scripts/threadsift.sh:47` (`refused_with`), `:57-60`; `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence); sentences in `src/core/contract/agent-token-contract.ts:67` and `src/features/ai/http/bot-install-routes.ts:32-33`; `test/bot-script-links.test.ts:151-161` covers the behaviour and stays.
+- Proof: A scope refusal already carries `scope` (`scopeRefusal`, `src/core/contract/error-wire.ts`), which the Extension reads. Today's build needs the distinction, not the frozen wording. The refusal of the install report has no `code` yet and needs one.
+- Needs a step first: give the install refusal a code, release a bot script that reads `scope` and `code`, install it, then drop the rule.
+
+### P27-8 The script runs without `flock`
+- Kind: removal
+- What / which older thing it serves: bots installed before bot-v14, whose setup did not ask for `flock` (eb28253e; bot changelog bot-v14: "The setup check now also asks for `flock`").
+- Places: `bot/scripts/threadsift.sh:270-275` (with the file `state/told-no-flock`) and `:338`; the same kind of check for `timeout` at `:399` (`command -v timeout … || return 0`, d64a5542).
+- Proof: Today's setup stops when `flock` or `timeout` is missing (`bot/setup.md` step 4). Both bootstrap lines run `flock -w 30 9` under `set -e`, so without `flock` nothing is installed at all (`bot/skills/threadsift-setup/SKILL.md` step 4, `bot/skills/threadsift/SKILL.md`, Setup and update). Bookmark runs already stop without it (`:573`). Afterwards a computer that lost `flock` gets the word `failed`.
+- Needs a step first: `command -v flock timeout` on the owner's Bot computer prints both paths.
+
+### P27-9 The bot accepts a window it cannot read as an empty one
+- Kind: removal
+- What / which older thing it serves: `start` in `bookmark_io` keeps `previous=[]` when the stored window is not made of valid pages. The first form of the window allowed `-` for an empty one (a6bbff8a).
+- Places: `bot/scripts/threadsift.sh:187-189` (the condition before `old = pages`).
+- Proof: The Instance stores a window only through `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:55-60`, the same limits of 20 pages, 100 ids and 30 digits), Restore uses that schema (`restore-cell-schemas.ts:34-37`), and the table has a CHECK (`src/core/schema/import-tables.ts:21-29`). `finish` writes only this form. So the condition is always true. An unreadable answer should end the run, as the line above does for the revision.
+- Needs a step first: none. The CHECK already refuses `-` and other characters; only the schema limits the ids for each page.
+
+### P27-10 A task id sent as text
+- Kind: removal
+- What / which older thing it serves: `task-open` takes `taskId` as a number or a string. No earlier Instance that sent text was found; it dates from the first bot commit f2fc4bc3.
+- Places: `bot/scripts/threadsift.sh:502-504` (`isinstance(task, (int, str))`, `str(task)`); hostile events with a text id in `test/bot-script-events.test.ts:26-32,36` then have to use a number where they test another field.
+- Proof: The only sender builds `taskId: task.id`, a number (`src/features/ai/core/bot-task-send.ts:60-64`), and has done so since the first commit. The skill writes the event body unchanged, and the read answer must hold an integer as well (`threadsift.sh:720`). Text ids are then refused as `bad-input`.
+- Needs a step first: none
+
+### P27-11 Bot newer than the Instance: `older` and `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: words, notices and texts for an Instance that expects an older bot release than the one that runs, so an Instance that was rolled back or not yet updated.
+- Places: `bot/scripts/threadsift.sh:409,411,806,828` (`older` notices), `:853,880-883`; `bot/skills/threadsift/SKILL.md:43` and Self-update; `bot/update.md` step 2; `bot/skills/threadsift-setup/SKILL.md` step 4; `src/core/contract/bot-install-contract.ts:55`; `src/features/ai/core/bot-install.ts:41-43`; `src/features/ai/http/bot-install-routes.ts:36`; `web/src/settings/bot-update-text.ts:20-21,44-45`; tests `test/bot-install.test.ts:35,42,57`, `test/bot-script-events.test.ts:143-159`.
+- Proof: One Instance and one bot of today's build always name the same release, so the state needs another build of one of them. The comparison that never installs an older release is a refusal and stays; it can answer `current` or `failed`.
+- He loses: a clear message when he rolls the Instance back or adds a Bot from a newer template before he updates the Instance.
+- Needs a step first: update the Instance before the bot.
+
+### P27-12 The update guide asks for the Instance address
+- Kind: removal
+- What / which older thing it serves: a bot set up before bot-v6, which had no memory of the address (4cd508a7; bot changelog bot-v6: "A bot without the memory … asks for the address … in later 'update threadsift' runs").
+- Places: `bot/update.md` step 1, from "Then check your memories" to its end.
+- Proof: Today's setup saves the memory (`bot/setup.md` step 9). When it is missing for another reason, such as a stopped setup or a deleted memory, the skill asks at the next saved link (`bot/skills/threadsift/SKILL.md:131`), as step 1 itself says. The update does not use the address.
+- Needs a step first: the owner's Bot has the memory; the next saved link shows it.
+
+### P27-13 The sentence about the 3-hour schedule in the update guide
+- Kind: removal
+- What / which older thing it serves: routines from before c4239e49, which changed the schedule from weekdays at 9, 13 and 18 to every 3 hours.
+- Places: `bot/update.md` step 4: "and only a new install gets the 3-hour schedule from `setup.md`".
+- Proof: The same commit added the sentence to explain why an installed bot kept the old schedule. The rule before it, never to change the schedule, protects a schedule that the owner chose and stays.
+- Needs a step first: none
+
+### P27-14 A bot tag without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: `manifest_hash_at` answers `none` for a tag before bot-v14, the first release with that file (d64a5542).
+- Places: `tools/bot-release.sh:56`; run by `test/bot-release.test.ts`.
+- Proof: The function reads only the commit of the tag that `SKILL.md` pins (`:202,242,252`), now bot-v24, and the number only rises. Every tag from bot-v14 on holds the file. Without the line, `git show` fails and the script stops.
+- Needs a step first: none
+
+### P27-15 Test for a task of a kind that is gone
+- Kind: removal
+- What / which older thing it serves: an AI task of the removed kind `topic_proposals` that an older build sent and the bot answers after the update.
+- Places: `test/bot-task-route.test.ts:128-140` (outside this share, found from `test/bot-task-fixtures.ts`).
+- Proof: No code of today writes this kind. The 409 comes from `awaitsAnswer`/`acceptsAnswer`, which come first for every closed task (`src/features/ai/core/bot-answer.ts:42`, `ai-task-read.ts:30`), and the test before it covers a closed task. The `null` of `botKindOf` stays: an `x_intake` task answered at `/result` reaches it.
+- Needs a step first: no open task of a removed kind in the owner's database (`select kind, state from ai_tasks`).
+
+### P27-16 Addresses of removed Topic pages in a test
+- Kind: removal
+- What / which older thing it serves: `/topics` and `/topics/web%2Edev`, pages removed in ccddf067, which moved the rows from "accepts" to "refuses".
+- Places: `test/address.test.ts:43-44`.
+- Proof: `web/src/base/address.ts` has no case for `/topics`; both take the same path as `/unknown` in the next row (`libraryForm`), which stays.
+- Needs a step first: none
+
+### P27-17 The removed field `fill` in a test
+- Kind: removal
+- What / which older thing it serves: `fill` was a field of the single save until 1a54df54, and the batch refused it by name in its description.
+- Places: `test/batch.test.ts:198`.
+- Proof: No schema in `src` has `fill`; the strict entry schema (`batch-wire.ts:9`) refuses it like any unknown key, and the row above (`content`) covers that.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/theme-script.ts:21`, the fallback to a row's default: a first visit has no stored settings.
+- `tools/tested-tree.sh`: compares a merged pull request with its own tested tree, no older build.
+- `test/bot-install.test.ts:80-86` ("bot-v9 is older than two digits"): numeric comparison that the update decision needs; the state `waits` is the normal way to update.
+- `test/bot-release-wake.test.ts` and `bot-release-wake.ts`: today's normal way to start a bot update; roadmap item 3 wants a ping instead of the sample task.
+- `skill-waits`, `skill-staged`, `skill-saved`: a routine run cannot save a skill, also in today's release.
+- `threadsift.sh` `whole()`: the bootstrap line installs no changelog and no routine texts, so a fresh install reaches it.
+- `bot/SHA256SUMS` beside `RELEASE.sha256`: today's bootstrap lines read it.
+- Setup skill, "files of another release" on the shared computer: the template keeps its release while an installed bot updates itself, so a second Bot meets it.
+- `test/access.test.ts:77-82` (Basic header): refuses an unsupported scheme, no old login.
+- `test/access.test.ts:44-57`, `test/bot-task-credential.test.ts` and `test/bot-install.test.ts:88-97`: replaced keys, credentials and tokens are current races.
+- `test/backup-tables.test.ts:33-78`: every excluded table still exists and has a user in `src`; `optional` fields of `items` are absent on Items without open work today. The entry `imports` goes with P27-1 (it is in `BACKUP_TABLES`).
+- `test/address.test.ts` rows `/?saved=4` and `/?refreshed=4`: today's share arrival (`src/core/contract/share-address.ts`).
+- `test/bot-skills-examples.ts:51`, `parseXThread` refuses photos that `readXBotThreadValue` takes: a Paste and an X intake differ today.
+- `threadsift-database` header in `test-worker/instance.ts:47`: guards against a restored or replaced library.
+
+## Files
+- /home/user/ts-src/tools/tested-tree.sh: read
+- /home/user/ts-src/tools/theme-script.ts: read
+- /home/user/ts-src/tools/ui-notes/dev-server.ts: read
+- /home/user/ts-src/tools/ui-notes/look-file.ts: read
+- /home/user/ts-src/tools/ui-notes/serve.ts: read
+- /home/user/ts-src/tools/ui-notes/show-link.ts: read
+- /home/user/ts-src/tools/ui-notes/stop-deadline.ts: read
+- /home/user/ts-src/tools/worker-headers.ts: read
+- /home/user/ts-src/test-worker/bindings.d.ts: read
+- /home/user/ts-src/test-worker/built-worker.test.ts: read
+- /home/user/ts-src/test-worker/instance.ts: read
+- /home/user/ts-src/test-worker/migrate.test.ts: read
+- /home/user/ts-src/test-worker/outside.ts: read
+- /home/user/ts-src/test/access.test.ts: read
+- /home/user/ts-src/test/activation-fixture.ts: read
+- /home/user/ts-src/test/address.test.ts: read
+- /home/user/ts-src/test/age-groups.test.ts: read
+- /home/user/ts-src/test/agent-token.ts: read
+- /home/user/ts-src/test/ai-task-lifecycle.test.ts: read
+- /home/user/ts-src/test/ai-task-read-http.ts: read
+- /home/user/ts-src/test/ai-task-read.test.ts: read
+- /home/user/ts-src/test/ai-task-texts.test.ts: read
+- /home/user/ts-src/test/backup-tables.test.ts: read
+- /home/user/ts-src/test/batch-fixtures.ts: read
+- /home/user/ts-src/test/batch-new-links.test.ts: read
+- /home/user/ts-src/test/batch-results.test.ts: read
+- /home/user/ts-src/test/batch.test.ts: read
+- /home/user/ts-src/test/bookmark-window.test.ts: read
+- /home/user/ts-src/test/bot-bookmark-sync-harness.ts: read
+- /home/user/ts-src/test/bot-bookmark-sync.test.ts: read
+- /home/user/ts-src/test/bot-install.test.ts: read
+- /home/user/ts-src/test/bot-kinds-apply.test.ts: read
+- /home/user/ts-src/test/bot-kinds-fixtures.ts: read
+- /home/user/ts-src/test/bot-kinds-stale.test.ts: read
+- /home/user/ts-src/test/bot-release-wake.test.ts: read
+- /home/user/ts-src/test/bot-release.test.ts: read
+- /home/user/ts-src/test/bot-script-commands.ts: read
+- /home/user/ts-src/test/bot-script-contract.test.ts: read
+- /home/user/ts-src/test/bot-script-events.test.ts: read
+- /home/user/ts-src/test/bot-script-links.test.ts: read
+- /home/user/ts-src/test/bot-script-run.ts: read
+- /home/user/ts-src/test/bot-script-tasks.test.ts: read
+- /home/user/ts-src/test/bot-script-world.ts: read
+- /home/user/ts-src/test/bot-skills-examples.ts: read
+- /home/user/ts-src/test/bot-skills-reader.ts: read
+- /home/user/ts-src/test/bot-skills.test.ts: read
+- /home/user/ts-src/test/bot-task-answer.test.ts: read
+- /home/user/ts-src/test/bot-task-credential.test.ts: read
+- /home/user/ts-src/test/bot-task-fixtures.ts: read
+- /home/user/ts-src/test/bot-task-http.ts: read
+- /home/user/ts-src/test/bot-task-lifecycle.ts: read

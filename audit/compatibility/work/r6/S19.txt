@@ -1,0 +1,144 @@
+### S19-1 Token save accepts Verify refusals
+- Kind: removal
+- Save accepts nine impossible refusal reasons and numeric status. Even for its sole real refusal, the browser ignores reason and the always-null status.
+- Places: src/core/contract/x-api-contract.ts:163–184 XApiSaveResponseSchema. src/features/x/core/x-api-token.ts:126–127 saveXApiToken. src/features/x/http/x-api-routes.ts:67–68.
+- Proof: Save only seals a token or returns secret-missing when sealing is unavailable. It never calls X. web/src/settings/use-x-token-form.ts:66–74 selects the missing-key message by the presence of kind alone. Use a single refusal shape for save, preserving that distinction and rejecting unknown kinds. Keep Verify reasons.
+- Needs a step first: update both ends together and reload Settings tabs.
+
+### S19-2 Verify echoes upstream status
+- Kind: removal
+- The owner response carries a nullable X HTTP status alongside the reason.
+- Places: src/core/contract/x-api-contract.ts:166,173,180–184. src/features/x/core/x-api-token.ts:208–210 verifyXApiToken. src/features/x/http/x-api-routes.ts:111–112.
+- Proof: web/src/settings/use-x-token-form.ts:126–129 uses only kind, balanceUsd and reason. This endpoint is outside the agent API (fc8e5564). test-worker/built-worker.test.ts:22–26,157–178 pins 302 and null. Preserve redirect isolation, the distinct refusal reasons and the synthetic 530 transport check by observing transport directly. Keep internal status for src/features/x/core/x-api-usage.ts:62.
+- Needs a step first: update both ends and reload Settings tabs.
+
+### S19-3 Surplus check response fields
+- Kind: removal
+- The common run response sends manual.slice and scheduled.looked. It also sends progress and result fields in states where they have no reader.
+- Places: src/core/contract/x-api-contract.ts:119–134 XCheckRunViewSchema. src/features/x/core/x-check-view.ts:10–33 NEVER and runViewOf.
+- Proof: web/src/settings/x-check-line.ts:21–24,37–55,64–74 uses slice only for scheduled runs and looked only for running manual checks. Never needs only state. Running needs no endedAt, reason, removed or refreshed, and scheduled running needs no ids. Failed needs no counts. Done needs no reason or looked. Keep stored counters and logs (src/features/x/core/x-check-end.ts:34–39).
+- Needs a step first: change the schema, producer and web reader together and reload Settings tabs.
+
+### S19-4 Impossible terminal check shapes
+- Kind: removal
+- Done and failed parse without an end time, and failed without a reason.
+- Places: src/core/contract/x-api-contract.ts:120–127. web/src/settings/x-check-line.ts:52,70.
+- Proof: src/features/x/core/x-check-state.ts:84–105,221–243 sets endedAt and reason on immediate failure and every failed close, and endedAt on success. A claimed row maps to running (src/features/x/core/x-check-view.ts:25). Require terminal fields so malformed responses fail validation instead of disappearing or losing their reason.
+- Needs a step first: check existing x_checks terminal rows for missing values and reconcile any found.
+
+### S19-5 Local token failures inside paid reads
+- Kind: removal
+- Drop secret-missing and not-configured from the wire answer, the stopped-reply switch and the root refusal mapper.
+- Places: src/features/x/core/x-api-answer.ts:38–41,91–94. src/features/x/core/x-api-steps.ts:16–18,35–36. src/core/contract/x-api-contract.ts:81–94.
+- Proof: src/features/x/core/x-reader.ts:32–35,60–64 handles both before starting a read. src/features/x/core/x-api-request.ts:85–116 and src/features/x/core/x-api-answer.ts:59–78 cannot produce either from the network, even if credentials change mid-read. Keep both for Verify and Check now, and keep the reader's local notes.
+- Needs a step first: none.
+
+### S19-6 Rate limit mapped to network failure
+- Kind: removal
+- The api-rate-limited arm of concludedOfRefusal is unreachable.
+- Places: src/features/x/core/x-api-answer.ts:96 and src/features/x/core/x-api-steps.ts:18,122–133.
+- Proof: An uncapped 429 yields limited at src/features/x/core/x-api-answer.ts:69–75. Before the root it waits, afterwards it produces a stopped note. Neither calls this mapper. Its only other call is for api-answer-refused at src/features/x/core/x-api-stored.ts:21. Keep the explicit rate-limit ending when narrowing wire reasons.
+- Needs a step first: none.
+
+### S19-7 Successful X answer converted to a refusal
+- Kind: removal
+- The final api-refused alternative of refusalOf only handles success.
+- Places: src/features/x/core/x-api-answer.ts:81–85.
+- Proof: src/features/x/core/x-check-lookup.ts:41–49 returns early on ok. src/features/x/core/x-check-wire.ts:72–81 returns early for every answered 2xx. Only an answered 200 can be ok (src/features/x/core/x-api-request.ts:101–115 and src/features/x/core/x-api-answer.ts:60). Keep ordinary api-refused errors.
+- Needs a step first: none.
+
+### S19-8 Missing limits write result treated as conflict
+- Kind: removal
+- Only the optional call and empty-array substitute in resultOf?.(saving) ?? [] are dead.
+- Places: src/features/x/core/x-api-token.ts:177–185 saveXApiLimits.
+- Proof: No held guard is passed. src/core/jobs/job-waiting.ts:160–181 defaults it to SQL 1. The guard selects one row and cannot refuse (src/core/kernel/guards.ts:25–37,109–116). The batch includes saving and a short result throws at src/core/kernel/batch-results.ts:12–25. Keep the real empty RETURNING array and 409 for conflicting tabs.
+- Needs a step first: none.
+
+### S19-9 Missing publish precondition
+- Kind: removal
+- The successful thread path substitutes SQL 1 for an absent guard.
+- Places: src/features/x/core/x-api-publish.ts:55–62 apiPublished.
+- Proof: settledThread makes a thread and storeThreadMedia preserves its kind (src/features/item/core/settle.ts:96–108, src/features/item/core/store-media.ts:53–92). Its postText is string or null, never undefined (src/features/source/core/thread-parse.ts:11). Thus src/features/item/core/item-publish.ts:82–108 takes storedSequence, which always supplies the precondition at src/features/item/core/publish-sequence.ts:123–124. Require it and keep all three guards.
+- Needs a step first: none.
+
+### S19-10 Second missing root check at storage
+- Kind: removal
+- The null thread arm after a finished read repeats a check the root already passed.
+- Places: src/features/x/core/x-api-stored.ts:29–31 storedOf.
+- Proof: src/features/x/core/x-api-steps.ts:54–80,87–124 ends a bad root before storage. Only a read with a valid root can finish. Later pages append and usersOf preserves the first username (src/features/x/core/x-api-map.ts:37–48,61–64,193–196). Reselection uses those same reads (src/features/x/core/x-api-publish.ts:21–24). Carry the validated root forward. Keep both later ranking and joined-thread refusals.
+- Needs a step first: none.
+
+### S19-11 Unused conversation identifiers on later requests
+- Kind: removal
+- The shared tweet.fields asks for conversation_id on quote lookups and both kinds of search.
+- Places: src/features/x/core/x-api-plan.ts:6–26,102–110,130–140 POST_FIELDS. src/features/x/core/x-api-posts.ts:38.
+- Proof: Only src/features/x/core/x-api-map.ts:238–252 reads this field, exclusively from reads.root.data. Later results go into separate arrays (src/features/x/core/x-api-steps.ts:83–115). Keep the field for the root and keep the conversation_id search operator.
+- Needs a step first: none.
+
+### S19-12 Duplicate user ID inside the map value
+- Kind: removal
+- usersOf retains id both as key and in the merged value.
+- Places: src/features/x/core/x-api-map.ts:26–33,41–55.
+- Proof: Known exposes only username, name and profile_image_url on the value. handleOf and profileOf at lines 92–101 index by key and never read the duplicate. Keep the source ID for indexing and the separate author IDs for matching replies.
+- Needs a step first: none.
+
+### S19-13 Empty replacement for an unknown link
+- Kind: removal
+- The fallback to empty text after shown.get(url) is unreachable.
+- Places: src/features/x/core/x-api-posts.ts:193–205 replacedOnce.
+- Proof: urlAt returns only keys copied from this same local Map. Lines 214–225 insert strings only and nothing changes the map during replacement. Keep intentional empty replacements for media and displayed quotes, and the original character when no key matches.
+- Needs a step first: none.
+
+### S19-14 Second failed store read filter
+- Kind: removal
+- The read.kind check in the second pass of storesToSubmit can never exclude a failed read.
+- Places: tools/extension-stores.ts:114–125.
+- Proof: The first pass collects every failed result and throws before the second pass. readStores returns settled objects (tools/extension-store-status.ts:154–169), with no intervening mutation. Keep the aggregated error and the holds check that prevents resubmission.
+- Needs a step first: none.
+
+### S19-15 Explicit GET in the store call type
+- Kind: removal
+- StoreCall.method permits an explicit GET in addition to the implicit default.
+- Places: tools/extension-store-access.ts:43–49,134,145.
+- Proof: All read callers omit method (tools/extension-chrome-item.ts:66–72 and tools/extension-store-status.ts:103–118). The only explicit methods are POST at tools/extension-chrome-upload.ts:72,86 and tools/extension-store-access.ts:191. Drop only the unused explicit type alternative, keeping GET as the default in the request and its diagnostic.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- test/restore-holding.test.ts:10–44 checks a hold after an incompatible Restore wrote data. Commit 5de583c0 shows Cancel could otherwise delete newly pasted Items. A mismatch still requires refusal at src/features/backup/core/restore-check.ts:52 and the hold depends on wrote at src/features/backup/core/restore-state.ts:176.
+- tools/extension-store-access.ts:64–75 and .github/workflows/extension-stores.yml:53–70 allow two current sign-in configurations. Both shipped together in 51089814.
+- tools/extension-stores.ts:59–68,175–190 supports current pre-v1 standalone submission, dry run and safe retry. tools/extension-package.ts:148 allows a release candidate's numeric manifest version.
+- extension/lib/gecko-id.ts:1 identifies the current Firefox build and checks the store account's add-on at tools/extension-store-status.ts:129.
+- smoke/reader-items.ts:3,26–34 exercises a changed handle and case differences in current pasted content. test/batch-fixtures.ts:14 has both usages at test/batch.test.ts:87,123.
+- src/core/contract/x-api-contract.ts:71–73 previous protects concurrent edits. The old optional form was removed in d912940c. The old and recent slices at line 102 follow current timeout recovery in src/features/x/core/x-check-slice.ts:17–26.
+- src/features/x/core/x-api-posts.ts:9,75–82,137,164 handles external links and X expansions. The closed metering list including posts and tweets shipped with the reader in e6f10e3a. Removing an accepted expansion changes charges to worst case.
+- src/features/x/core/x-api-send.ts:94–96 and src/features/x/core/x-api-usage.ts:58–66 still use daily post and user totals for concurrent reservations and comparison with X.
+
+## Files
+
+- read ~/.cache/threadsift-compat/src/tools/extension-package.ts
+- read ~/.cache/threadsift-compat/src/.github/workflows/extension-stores.yml
+- read ~/.cache/threadsift-compat/src/extension/lib/gecko-id.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-files.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-store-access.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-store-status.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-stores.ts
+- read ~/.cache/threadsift-compat/src/test/batch-fixtures.ts
+- read ~/.cache/threadsift-compat/src/smoke/reader-items.ts
+- read ~/.cache/threadsift-compat/src/test/restore-holding.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-api-contract.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-answer.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-map.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-metered.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-plan.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-posts.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-publish.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-read.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-request.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-send.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-spend.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-steps.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-stored.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-token.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-usage.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/http/x-api-routes.ts

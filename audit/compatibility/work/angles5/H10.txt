@@ -1,0 +1,90 @@
+180e0781 2026-12-03 fix(web): clear the detector findings of the Library Style (#912)
+086f5bd0 2026-12-03 feat(web): replace the borrowed Styles with Broadsheet and Workbench (#910)
+a6bbff8a 2026-12-03 fix(bot): sync new bookmarks behind a re-added bookmark (#911)
+b2737ad2 2026-12-03 docs(roadmap): add the Instance's webhook task to 5.4 and tick 5.8
+355f0ec0 2026-12-03 docs(roadmap): tick 2.7
+a5582021 2026-12-03 fix: clarify Backup Topic counts, Extension Delete refusals and Settings key help (#914)
+80284fd0 2026-12-03 docs(roadmap): tick 4.21
+eac39331 2026-12-03 fix: keep a clone's history when checking the bot release tag (#916)
+31a1714e 2026-12-03 fix(web): keep the library's pane rules off other pages (#915)
+b9ecddf1 2026-12-03 docs(roadmap): tick 2.6
+30768960 2026-12-04 fix(web): keep the reading place when focus moves in the Sheet's bar (#917)
+ecdfdb79 2026-12-04 feat(restore): say that a Restore waits for earlier file writes, and how long (#918)
+cd2a1532 2026-12-04 docs(roadmap): tick 4.16 and 4.19
+bace5e53 2026-12-04 feat(web): align Grid card titles and footers with subgrid (#919)
+e85e708b 2026-12-04 docs(roadmap): tick 3.1
+030d2df1 2026-12-04 feat(web): preview the look in the panel and expand Grid Sheets (#920)
+ad491e31 2026-12-04 docs(roadmap): tick 2.8
+2581b855 2026-12-04 feat(settings): add the X API controls to the X posts section (#921)
+b5ae1686 2026-12-04 docs(roadmap): record the X API controls of 6.5
+76938933 2026-12-04 docs(roadmap): tick 2.9
+8ea998e1 2026-12-04 feat(web): show first-run guidance in the library and Paste progress (#922)
+92a55d76 2026-12-04 feat(web): add the Atkinson Hyperlegible Font pair (#923)
+76c40453 2026-12-04 feat(grid): show a Cover on cards without a stored picture (#924)
+72b7845d 2026-12-04 docs(roadmap): tick 4.4
+c9829c79 2026-12-04 fix(web): keep the Paste card above an open Grid Sheet (#925)
+fcec813a 2026-12-04 docs(roadmap): tick 3.3, 2.12 and 4.20
+a230d510 2026-12-04 feat(access): add a read-only demo mode (#926)
+15e9d695 2026-12-04 feat(access): sign out of every browser and revoke all agent tokens (#927)
+cf6a00ae 2026-12-04 docs(roadmap): tick 7.5
+40a1c3a0 2026-12-04 feat(library): show Tags and Summary on List rows and Grid cards (#928)
+d148578d 2026-12-04 fix(web): keep the empty library, Read state counts, lockout notices and the Model field from shifting (#931)
+61c884d4 2026-12-04 feat(reader): add Hyphenation and Justification to Look settings (#932)
+880a27c4 2026-12-04 test(library): check that Card images Off requests no picture (#933)
+bd0f056a 2026-12-04 docs(x): add the guide for the X API Bearer token and describe the reader as built (#936)
+d1304b6d 2026-12-04 docs(roadmap): tick 2.10, 3.8 and 4.18, and record 6.6
+551f3a3a 2026-12-04 feat(reader): carry the Grid card and its title into the Reader with a view transition (#938)
+bd7db241 2026-12-04 feat(library): show the newest Highlight's first line on List rows and Grid cards (#937)
+2daabbc7 2026-12-04 feat(library): show small stored pictures whole on cards and rows (#939)
+db8f32e4 2026-12-04 feat(web): show what an X read kept, queue a Digest from Comments and name what an Import or a setting refused (#941)
+78b0c346 2026-12-04 docs(roadmap): compare the list with the repository again, tick 3.5, 3.6, 4.2, 4.8, 4.10, 4.15 and 6.9
+7112e979 2026-12-04 feat(reader): show an X Item with the author's picture, name, links and View on X (#930)
+2c719f20 2026-12-04 feat(web): keep the look on the Instance for every signed-in browser (#940)
+862fe2a4 2026-12-04 docs(roadmap): tick 2.11 and 6.6, state 4.2 as built and hold 5.9 for the bot release
+b2ba4188 2026-12-04 feat(library): set Grid columns and card spacing by Density (#942)
+4899147c 2026-12-05 fix(reader): read each text block in its own direction (#943)
+1fda716d 2026-12-05 docs(roadmap): tick 3.7, 4.14 and 4.22 and add 2.14
+dcb0c7e8 2026-12-05 fix(web): apply the shared Look before the first Items (#946)
+72f61de8 2026-12-05 docs(roadmap): tick 2.14 and 4.7, add 4.25 and state what 2.13 and 7.13 wait for
+a7912097 2026-12-05 fix(web): let Orca speak each live region change once (#950)
+33db13e8 2026-12-05 feat(bot): wake the Bot when the Instance expects a newer release (#949)
+835a11d0 2026-12-05 docs(roadmap): tick 4.25 and 5.9, record the Check of 5.4, add 4.26 and 7.28
+652e7ec5 2026-12-05 feat(brand): replace the interim icon and wordmark with Margin cut (#948)
+a9424c0e 2026-12-05 docs(roadmap): tick 2.13, 4.24 and 7.13
+e03dfde8 2026-12-05 docs(roadmap): tick 5.4 after the refusal notice ran on the owner's Bot
+88c120cc 2026-12-05 fix(smoke): give the smoke scenario a measured deadline on both targets (#954)
+c400af2f 2026-12-05 fix(tools): make the README image tool write the same images on every run (#953)
+74bbc711 2026-12-05 docs(roadmap): tick 4.26, 5.5, 7.14 and 7.28
+cb111184 2026-12-05 feat(library): show an Article's reading time on its List row and Grid card (#955)
+0f8aff07 2026-12-05 docs(roadmap): tick 4.1 after the reading time landed
+e58d8ecc 2026-12-05 fix(copy): name the address and the settings page in the Extension's lookup notices (#956)
+52a26d97 2026-12-05 docs(roadmap): tick 4.5 and add 4.27 for the texts it left open
+83be3608 2026-12-05 docs(roadmap): tick 6.5 after probes S4 and S5, the System Theme screenshots and the owner's look
+6d82bbdf 2026-12-05 docs: list licensed reading for the demo library (#945)
+ab355904 2026-12-05 docs(roadmap): tick 7.6, record the published Chrome item and add 4.28 for signed updates
+9d937012 2026-12-05 docs(roadmap): rewrite the list with only the open items
+6dcb0f1e 2026-12-05 docs: say that only collaborators can open a pull request
+8bcb3e73 2026-12-05 docs(roadmap): number the items by their position in the list
+103bf195 2026-12-05 docs(roadmap): fix contradictions and merge repeated rules
+55152341 2026-12-05 docs(roadmap): tighten the issue rule, the screen rule and the release checks
+200b8c80 2026-12-05 docs(roadmap): name no orchestrator model, run Sonnet 5.5 implementers and gpt-6.2-sol reviewers
+f81a67e3 2026-12-05 docs(roadmap): define the implementer's scope, the reviewer's inputs and the agent watch
+e8fc1500 2026-12-05 docs(roadmap): make this file the only list of future work, close the issues into its items and renumber
+93f65d9f 2026-12-05 docs(roadmap): merge items, drop item 26, fix stale lines and renumber
+bd124265 2026-12-06 docs(agents): place the private docs folder on the owner's development machine
+586e8d2f 2026-12-06 docs: allow capped X API and Workers AI runs by hand, and record the run of items 1 to 10 and 15
+a8d1ec92 2026-12-06 feat(x): send text read through the X API to the owner's Provider (#962)
+31db4253 2026-12-06 docs(roadmap): tick 1 after the X API Digest landed
+794f8c8d 2026-12-06 docs(roadmap): name the required checks and the two proof runs in item 1's record
+337c131f 2026-12-06 feat(x): check stored X posts once a day and on Check now (#963)
+40d81b34 2026-12-06 fix(copy): reword the Import, Backup, Obsidian, Highlights, Look and Extension texts through the copy script (#964)
+7bbb7fcc 2026-12-06 docs(roadmap): tick 2 after the daily check of stored X posts landed
+af2e4621 2026-12-06 fix(import): name every place that holds the refused address (#965)
+ca30a442 2026-12-06 docs(roadmap): tick 3 after the interface texts landed
+c689b7f8 2026-12-06 feat(digest): store the reason of a failed Digest and name it in the Reader (#966)
+c8b72ac2 2026-12-06 docs(roadmap): tick 4 after the reason of a failed Digest landed
+0511eadb 2026-12-06 feat(reader): keep reading progress on the Instance and draw it on rows and cards (#967)
+28e15f41 2026-12-06 docs(roadmap): tick 5 after the reading progress landed
+a7ecef79 2026-12-07 feat(bot): set up the Threadsift bot from the Bot setup page (#968)
+1fe0492b 2026-12-07 fix(bot): carry a setup skill in the template and save the threadsift skill in the bot's library (#971)
+7083b4b0 2026-12-07 test(smoke): look up a Settings result by the text the owner sees, not the announcer copy (#974)

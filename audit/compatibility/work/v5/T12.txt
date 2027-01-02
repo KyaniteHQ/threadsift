@@ -1,0 +1,30 @@
+# T12, hunt round 4
+
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4, by reading the code. Nothing was run. A new search of the whole repository for the names in T12-1 found no place that the entry with its changes (`v2/T12.md`, `v3/T12.md`, `v4/T12.md`) leaves out.
+
+## Covered
+- H01-1 -> T12-1. `src/features/item/core/item-filters.ts:19` is only the import of `namedItem` and `namingOf`; both stay.
+- H02-1 -> T12-1
+- H02-2 -> T12-1 (`src/core/contract/link-place.ts:14`). The callers it lists, `link-place.ts:47` among them, need no edit, as the entry says.
+- H07-1 -> T12-1
+- H07-2 -> T12-1. It is "unsure" because a Restore row with a hand-made key could be refused. The entry settles that: the refusal is right, and only a key that today's build does not write is affected.
+- H09-1 -> T12-1. `src/features/paste/core/batch-paste.ts:117` needs no edit, because `heldRead` stays (`v4/T12.md`, P16-1). The malformed links with repeated question marks are in the entry; the repair to use is the one in `v4/T12.md`.
+- H11-1 -> T12-1. `item-filters.ts:95` needs no edit, because `namedItem` stays (`v4/T12.md`, P17-1).
+- P04-1 -> T12-1. Its idea of a repair inside `youtubeAddress` is not enough; `v4/T12.md` shows why and gives the right place.
+- P05-1 -> T12-1
+- P07-1 -> T12-1. The failed Export that it names is in the CHANGE of round 1.
+- P08-1 -> T12-1. `item-filters.ts:31` (`link: Naming | undefined`) needs no edit, because the type `Naming` stays.
+- P18-2 -> T12-1
+- P18-3 -> T12-1 (`src/features/item/core/captured-page.ts:43`)
+- P22-3 -> T12-1
+- U3-16 -> T12-1
+- P25-4 -> T12-3. It is "unsure", but it names the deciding case itself: a Restore takes an `original_url` with a password for an Item, so an altered Export can bring one in. The test row is the only cover for the demo in that case, so it stays.
+- P27-7 -> R3-T06-3 (`v4/T06.md`, stays). It found no case where the phase repairs something, and says that a missing text file leaves the exported place as it is. The code shows otherwise: the Restore empties the text key of such an Item (`namedFilesMissing`, `src/features/item/core/item-rows.ts:30`), `shownPostText` then answers with an empty text (`src/features/item/core/shown-text.ts:30-36`), and the Highlight loses its place. R3-T06-3 ran that case. The tests and the constants that the script marks as new places belong to the phase and stay with it.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

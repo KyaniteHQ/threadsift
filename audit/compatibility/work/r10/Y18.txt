@@ -1,0 +1,135 @@
+# Y18
+
+### Y18-1 Passkeys and a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: one bullet that explains what an older build does to passkeys, and what to do after a rollback to it.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: it is only about running a build older than migration `0003_passkeys.sql` and then the newer one again. Today's build removes every passkey with a new owner key (line 22). Added in 94d0bedd (2026-12-30).
+- Needs a step first: none
+
+### Y18-2 CSS token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: a wash colour whose last reader is gone. Every Style still defines it.
+- Places: `design/system/styles/marker.css:24`, `design/system/styles/desk.css:24`; the same token at `design/system/styles/field.css:23` and `design/system/styles/gallery.css:23`
+- Proof: `git grep highlight-flash` finds only these four definitions in the whole tree. b3a62fcb (#1416) removed the only `var(--highlight-flash)` (`--color-highlight-flash` in `theme.css`), and 5a4f4fcb (#1430) removed the check that listed the token (`READER_WASHES`).
+- Needs a step first: none
+
+### Y18-3 devenv task `image:build`
+- Kind: removal
+- What / which older thing it serves: the build step of the former Nix CI job for the published image.
+- Places: `devenv.nix:175-180`
+- Proof: nothing in the tree names the task except its definition. 44c6f1dd (#1158) replaced the workflow call `devenv tasks run image:build` with `tools/image-build.sh localhost/threadsift:publish` (`.github/workflows/gate.yml:293`), and 4f97f244 (#988) removed its docs. `container:build` is the documented local build. The tag `publish-$slot` is read by nothing. `checkoutEnv` and `tools/image-build.sh` stay, other tasks use them. What goes: building the unlabelled image by hand through devenv; the script still does that.
+- Needs a step first: none
+
+### Y18-4 Named import cursors (`import` of a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: unsure
+- What / which older thing it serves: the cursor store of the removed Import page (`/import`), and of the bot before it had its own bookmark window.
+- Places: `src/core/contract/import-contract.ts:5-7,11-38,64,68-72` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17,33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts`; `src/core/schema/import-tables.ts:7`; `imports` in `src/features/backup/core/backup-tables.ts`
+- Proof: no client of today's build sends `import` or reads the route. The web app's last use of `/api/imports/` and `previousUpdatedAt` went in 623d12bd (#1443) together with the Import page. The bot script calls only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which has its own table `bookmark_window`. What keeps it unsure: the description of `POST /api/v1/items/batch` (`src/features/paste/http/batch-routes.ts:41`) still offers `import` to any agent, so an outside agent may use it today. Against that, `GET /api/imports/{name}` is the only source of `previousUpdatedAt` and is not in the served `/api/v1` document, and `skills/threadsift-api` does not mention cursors.
+- Needs a step first: the owner decides whether agents keep this feature. If not: his `imports` rows can go with the table, and the change of schema makes earlier Exports impossible to restore, so take a fresh Export afterwards.
+
+### Y18-5 Reserved import name `x-bookmarks-marker`
+- Kind: unsure
+- What / which older thing it serves: the bookmark window was first one reserved row among the named imports (a6bbff8a, #911). Name, address and refusal still come from that shape.
+- Places: `src/core/contract/import-contract.ts:9,17-19` (`BOOKMARK_IMPORT`, the `refine` on `ImportNameSchema`); `src/features/paste/http/bookmark-window-route.ts:22,71` (address, and the error text that still says "bookmark marker")
+- Proof: the window has its own table, so a named import of this name could not overwrite it. The refusal only keeps the shared address `/api/imports/{name}` unambiguous. It has no purpose once Y18-4 goes or the window gets an address of its own. Today's bot calls the address, so the address itself is current.
+- Needs a step first: Y18-4 for the `refine`. For a new address, a bot release that calls it.
+
+### Y18-6 `failed` in the announcement state of the library screen
+- Kind: removal
+- What / which older thing it serves: the announcement "marking as read failed" of the removed Read state.
+- Places: `web/src/kit/use-announcement.ts:5,8,11`; the same leftover in `web/src/kit/FieldAnnouncer.tsx:12,15,21-22,40` (`failed = false`)
+- Proof: both writers in `useAnnouncement` set `failed: false`, and no caller can pass another value. 8a450418 (#1005, "remove Read state") deleted the only writer of a true value here. The one caller of the `announce` of `FieldAnnouncer` passes only a text (`FieldAnnouncer.tsx:56`). Keep the `failed` prop of `web/src/kit/Announcement.tsx`: `SequencedAnnouncement` uses it with `failed: true` from `web/src/look/look-row.ts:50`. The type `Announcement` is also the props type of that component, so the prop has to move there.
+- Needs a step first: none
+
+### Y18-7 Parameter `supplied` and interface `Supplied` in the plug-in test
+- Kind: removal
+- What / which older thing it serves: test cases that sent a `page` beside the link. They are gone.
+- Places: `test/fetcher-plugins.test.ts:12,15-17,31-32,34-35`
+- Proof: every call of `pasted` passes only a link (lines 43, 59, 67), and `paste` is called only by `pasted`, so `supplied` is always `{}`. The cases that used it came with 451aeae6 (#236) and are no longer in the file. The import of `Json` goes too.
+- Needs a step first: none
+
+### Y18-8 Parameter `taken` of `anchoredOutcome`
+- Kind: removal
+- What / which older thing it serves: a snapshot that no caller in the app hands in. No link to an older build or to stored data is established; it is only a dead parameter.
+- Places: `src/features/item/core/highlight-publish.ts:34,42`; `test/item-writers-neighbour.test.ts:69-74`
+- Proof: the only caller in the app, `src/features/item/core/highlight-restored.ts:62`, passes three arguments. Only a test passes `taken` (`test/item-writers-neighbour.test.ts:69-74`); it has to call `anchoredOutcomeAt` or read its snapshot from the database instead. `taken` of `anchoredOnKeptComments` (line 51) stays: `src/features/digest/core/digest-publish.ts:90` passes it. `anchoredOutcomeAt` keeps its parameter for that path.
+- Needs a step first: none
+
+### Y18-9 HTTP dates in `Retry-After`
+- Kind: unsure
+- What / which older thing it serves: one reader for GitHub, the Vault mirror and Reddit, later also for HTTP Providers. Only GitHub is left.
+- Places: `src/core/kernel/retry-after.ts:10-77,81-82` (`IMF_FIXDATE`, `RFC850_DATE`, `ASCTIME_DATE`, `MONTHS`, `DateFieldsSchema`, `twoDigitYearOf`, `httpDateAt`); `test/kernel-reads.test.ts:206-213`
+- Proof: `retryAfterMs` has one caller, `src/features/github/core/github-rate-limit.ts:34`, for answers of `api.github.com`. The commit that wrote it (9027e347, #675) cites GitHub's docs: `retry-after` is in seconds. The other callers left with 1a54df54 (#1438), 6a584e54 (#1439) and the Vault. It stays unsure because RFC 9110 lets any server or proxy send a date. Without it, a date gives null, and the existing fallback of 60 s (`limitedUntil`) applies.
+- Needs a step first: none
+
+### Y18-10 Filter for optional columns in the backup table test
+- Kind: unsure
+- What / which older thing it serves: a case for an `optional` name that is a real column. No table has one now.
+- Places: `test/backup-tables.test.ts:11-14,97-106,112`
+- Proof: only `items` has `optional`, and it is exactly `OPEN_WORK_FIELDS` (`src/features/backup/core/backup-item-table.ts:32`), the three names that the filter drops. The type allows no other name (`OpenWorkField`, `src/features/backup/core/backup-table-types.ts:13`). So `listed` always equals `columns.concat(leftOut)`, and the word "optional" in the message on line 112 names a set that cannot hold a column. I did not establish that an older Export form was the reason. `optional` in `named` (line 96) still guards against a name in two sets.
+- Needs a step first: none
+
+### Y18-11 `partBytes` in the answers of a Restore
+- Kind: unsure
+- What / which older thing it serves: a page that was built with another part size than the Instance. Within one build the value is a constant.
+- Places: `src/features/backup/http/restore-routes.ts:63,183` and the texts on lines 99 and 108; `src/core/contract/restore-contract.ts:245,281,283`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:45`; `web/src/settings/restore-upload.ts:42,79-113`
+- Proof: both writers send `RESTORE_PART_BYTES`, nothing stores it per Restore, and the web app, the only client of these owner routes in the tree, shares the constant's module. It stays unsure because the route text tells a script with the owner's session to cut the zip by this value.
+- Needs a step first: none; reload open tabs after the update.
+
+### Y18-12 Old address `/api/items` in the bot link test
+- Kind: removal
+- What / which older thing it serves: a read of the list through an address that only `BOT_ADDRESSES` (`src/http/app.ts:15`) answers for the installed bot script.
+- Places: `test/bot-script-links.test.ts:49`
+- Proof: `idOf` is the test's own read, not a call of the script. The list is served at `/api/v1/items`, and the map rewrites `/api/items` to it. The test fails when the map goes, although it does not test the map.
+- Needs a step first: none for this line. The map itself needs the bot release of roadmap item 3.
+
+## Looked old but stays
+- `src/core/contract/repository-ref.ts:11` `withoutGitSuffix`: `parseLink` strips `.git` only from a link with exactly two path segments, so `/owner/repo.git/tree/main` still needs it.
+- `tools/checks/writes/comparison-findings.ts:324-378` generations: `threads` and `thread_comments` still have `generation` in their keys, and `readGeneration` chooses between the Digest's and the latest one.
+- `src/core/contract/guarded-delete-contract.ts` `gone`, `too-late`, `too-early`: second tab, slow request and refusal of a wrong deadline.
+- `src/features/backup/http/restore-routes.ts` `superseded`, `incomplete-upload`, `not-resumable`: reached by a second tab, an expired part or a race in today's build.
+- `src/features/related/core/related-after-digest.ts:16` `firstOfText`: a new Digest of the same text keeps its Related Items.
+- `src/features/backup/core/export-pages.ts` `openItems`, `pendingPages`, `suppliedDigests`: unfinished work of today's queue.
+- `test/bot-script-links.test.ts:156` `bot-v14`: only needs some valid release tag, and the answer is about the token.
+- `test/codex-pictures.test.ts:48` folder `older`: a picture folder of another run that must survive, not an older Codex.
+- `docs/architecture/access-owner-login-agent-tokens.md:22` "an old copy of the database file": a file backup that the owner puts back.
+- `devenv.nix:80` `legacyPackages`: the name of a Nix flake output.
+- `src/features/github/core/github-api.ts:18` `2022-11-28`: GitHub's API version header.
+
+## Files
+- `~/.cache/threadsift-compat/src/design/system/styles/marker.css`: read
+- `~/.cache/threadsift-compat/src/test/backup-tables.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-publish.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/admission.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/guarded-delete-contract.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/font-faces.ts`: read
+- `~/.cache/threadsift-compat/src/test/codex-pictures.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-links.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/credential-states.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/environment.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/retry-after.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetcher-plugins.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/serve.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/desk.css`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Dialog.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-after-digest.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/catalog-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-copy-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-post-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/import-contract.ts`: read
+- `~/.cache/threadsift-compat/src/devenv.nix`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-long-whole.json`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-api.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/access-owner-login-agent-tokens.md`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/repository-ref.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/comparison-findings.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-temporary-parts.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/clock-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-field.css`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-pages.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-announcement.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/thread-paste.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-budget-race.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/restore-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader-title.ts`: read

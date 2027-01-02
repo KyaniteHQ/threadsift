@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H08-18 -> T18-1 (v2 covers the advertised batch operation and the missing revision in its answer. Check owner scripts before removal. T18-4 keeps the separate bookmark endpoint.)
+- Q14-2 -> T18-3 (`HighlightsPage`, `ItemList`) and T18-1 (`ImportState`, also removable immediately).
+- V16-6 -> T18-2 (k6 covers raw reads and repacking an invalid window into a valid write. Remove only the silent reset and preserve the 404 start and revision check.)
+- V40-8 -> T18-1 (deletes all of `src/features/paste/core/import-cursor.ts:1-67`, including both readbacks).
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T18-1 Markdown capture defaults in the bot tests
+- Class C, stays (tidying only). Merged from V04-11. The patterns at `test/bot-skills-reader.ts:6,56` guarantee language, body and span at runtime. Only label can be absent.
+- Removing just those three defaults failed `pnpm run typecheck` in a copy with TS2322 at `test/bot-skills-reader.ts:44,56`. Under `tsconfig.json:12`, indexed captures need narrowing to return strings. Restoring the defaults passed both type checks.
+

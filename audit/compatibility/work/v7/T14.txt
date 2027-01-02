@@ -1,0 +1,33 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H04-1 -> T14-1 (includes `src/http/app.ts:15-17` and both path hooks)
+- H04-2 -> T14-1
+- H04-11 -> T19-9 (still unsure whether the routine quotes numeric IDs)
+- H05-9 -> T14-1
+- H05-10 -> T15-1 (`test/bot-kinds-apply.test.ts:34` already creates `tidy`. The expectation changes at line 38.)
+- H06-15 -> T14-1
+- H06-17 -> T19-9
+- H07-15 -> T14-1
+- H08-11 -> T15-1
+- H08-14 -> T14-1
+- H10-6 -> T15-1, T15-2
+- Q10-7 -> T14-1 (removing the map also removes the PATCH alias)
+- Q12-11 -> T15-1, T15-2
+- Q13-6 -> T14-1
+- Q14-44 -> R5-T14-2 (`Names`), T01-1 (the whole migration fixture including `everything`), R5-T29-4 (`SAVED_PAGE`)
+- Q4-12 -> R5-T14-3 (stays. Narrowing the shared reply requires a separate schema and projection.)
+- U2-60 -> T30-12 (v5 correction for `opened`)
+- U5-8 -> T15-1
+- U5-26 -> T30-12 (v5 correction for `opened`)
+- V05-7 -> R5-T14-6 (stays. `test/token-controls.test.ts:62` also calls `useTokenSection` through a probe without a field announcer at `test/hook-page.ts:23`, `test/library-frame.ts:13-25`. Its `useField` at `web/src/settings/use-tokens.ts:180` needs the nullable context handling at `web/src/base/use-form.ts:22,34,46`.)
+- V16-8 -> R1-T14-1 (covers the discarded kind at `bot/scripts/threadsift.sh:509,515` and keeps ping detection)
+- V50-1 -> T14-1 (v2 correction covers `test/request-rights.test.ts:59,62`. Keep both 400 assertions and the Highlights address.)
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T14-1 Default IDs in the Related Items fixture
+- Class: C. Verdict: stays. Merged from: V30-18. Reason: tidying only. All five pairs at `test/related-dropped.test.ts:35-41` have both IDs. Replacing the two zero defaults with a tuple type only tells TypeScript the pairs are complete under `noUncheckedIndexedAccess` (`tsconfig.json:12`).
+

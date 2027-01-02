@@ -1,0 +1,171 @@
+### Y05-1 Omitted token scopes in the test name
+- Kind: removal
+- Drop the optional chain and “no scopes in its request” alternative in the case title.
+- Places: test/token-scopes.test.ts:163 tokenCases
+- Proof: d912940c made scopes mandatory and replaced the omitted case. Every row at test/token-scopes.test.ts:56–71 supplies an array. Even “listed default” at line 226 sends explicit read and add via test/agent-token.ts:16. Keep that listing assertion.
+- Needs a step first: none
+
+### Y05-2 Empty scopes for a demo visitor
+- Kind: removal
+- Retire the successful empty-list answer for a visitor in heldScopes.
+- Places: src/http/token-scopes.ts:60
+- Proof: The only calls are the save handler after callerOf (src/features/paste/http/save-route.ts:76–81) and the scopes route (src/features/access/http/access-routes.ts:198). The latter uses access("read") without demoRead (src/features/access/http/access-contract.ts:46,212). Demo middleware admits only opted-in GETs (src/http/access.ts:149–154). Keep the demo refusal and deny unexpected visitor access as callerOf already does.
+- Needs a step first: none
+
+### Y05-3 Pending save accepted as a worker reply
+- Kind: removal
+- Remove saving from the incoming message schema only. Keep the local popup state and text.
+- Places: extension/lib/state.ts:19–20 SaveStateSchema
+- Proof: extension/entrypoints/popup/main.ts:68–71 shows saving before asking. extension/lib/save-port.ts:39–57 waits for savePage and sends a final result only. extension/lib/save.ts:55–78 and extension/lib/save-request.ts:20–51 produce successes or failures. A pending reply would strand the popup because ask disconnects on the first message (extension/lib/state.ts:110–117). The narrowed schema rejects it.
+- Needs a step first: reload the Extension with both halves together and reopen any popup
+
+### Y05-4 Unused access result on token-needed
+- Kind: removal
+- Omit access from the token-needed reply alone.
+- Places: extension/lib/state.ts:83–87 ChangeAnswerSchema
+- Proof: extension/lib/change.ts:46–57 reconciles permissions and sends the result for every write. extension/lib/settings.ts:76–86 computes accessKept but discards it on token-needed. Keep reconciliation, stored, the refusal itself (the saved address can change under a settings tab), and access for done and failed. Adjust the indexed type in extension/lib/access.ts:46,61.
+- Needs a step first: update worker and settings page together and reopen old settings tabs
+
+### Y05-5 Missing spelling in Tidying
+- Kind: removal
+- Remove the fallback that shows a normalized key as its own display name.
+- Places: src/features/catalog/core/tidy-rules.ts:65 vocabulary.nameOf
+- Proof: Lines 61–68 build both maps from the same names using catalogKey (src/core/contract/catalog-key.ts:10–19). Unknown ids drop out. Every new target passes wanted, which stores its spelling before returning the key (lines 79–87). The outputs at 184,198,242,261–262 use only those two sources. Keep rejection of invalid model names.
+- Needs a step first: none
+
+### Y05-6 Missing topic after a successful library read
+- Kind: removal
+- Retire the second null path for a non-null topicId in shelf.
+- Places: src/features/catalog/core/tidy-rules.ts:113
+- Proof: src/features/catalog/core/tidy-kind.ts:53–66,123 reads Items and the entire topic map in one batch via src/features/catalog/core/filing.ts:19–39. The reference at src/core/schema/item-tables.ts:51 requires a matching topic. No model input supplies these Item records. Preserve real null topics and fail on an inconsistent reference instead of treating it as unfiled.
+- Needs a step first: check existing libraries for orphan topic references before conversion
+
+### Y05-7 Zero counts when the count query returns no row
+- Kind: removal
+- Drop the synthetic zero pair in storedReplyCounts.
+- Places: src/features/item/core/stored-x-replies.ts:41–45
+- Proof: FROM (select 1) always produces exactly one row. Both columns use scalar counts (lines 27–34), which already give zero for an absent Item or generation. A database error rejects the query. Keep both counts and the generation selection.
+- Needs a step first: none
+
+### Y05-8 Successful X lease without a library
+- Kind: removal
+- Remove the second no-library result after a successful claim.
+- Places: src/features/x/core/x-check-lease.ts:68 underCheckLease
+- Proof: Claiming requires an identity in the same batch (lines 53–65, src/core/jobs/scheduled-run.ts:20–42). The following unfiltered read selects that identity (src/core/library-hold/library-identity.ts:26). No write between them can remove it. Use the existing libraryName invariant check. Keep the failed claim and later LeaseLost handling for a racing Restore.
+- Needs a step first: none
+
+### Y05-9 Column-style Export collision
+- Kind: removal
+- Drop the exports-dot alternative in ONE_LIVE_EXPORT.
+- Places: src/features/backup/core/export-start.ts:10,38
+- Proof: The concurrency constraint is an expression index on copy_url is null (migrations/0001_daily_copy.sql:5, src/core/schema/export-tables.ts:49–51). SQLite names the index in this error, as checked at test/daily-copy-races.test.ts:251. The only other unique key is the generated id, which openedRun omits (src/core/export-runs/export-state.ts:47–58). A failure there must propagate. Keep the named-index match.
+- Needs a step first: ensure each Instance uses the current expression index
+
+### Y05-10 Empty batch substituted for a refused write
+- Kind: removal
+- Drop the invented three empty result arrays. Preserve checks for missing returned rows.
+- Places: src/features/backup/core/export-start.ts:24–31 started
+- Proof: heldBatch returns null only for a write guard failure (src/core/library-hold/restore-hold.ts:48–70, src/core/kernel/guards.ts:97–99). This call supplies no condition, so only the restore guard runs. openedExport and openingRunJob add no write guard (src/core/export-runs/export-state.ts:60–70, src/core/jobs/job-rows.ts:146–149,173). A restore refusal goes to whileOpen. An unexpected null can fail explicitly.
+- Needs a step first: none
+
+### Y05-11 Retrying a failed zip open in the same attempt
+- Kind: removal
+- Drop the rejected-promise eviction and its identity comparison.
+- Places: src/features/backup/core/restore-check-unit.ts:63–65 openedZip
+- Proof: Each attempt owns its own zip. Units await one another and only a continuation reuses the zip (src/features/backup/core/restore-job.ts:65–72,109–140). A failed release read throws or ends the unit through refusedUnit (src/features/backup/core/restore-check-unit.ts:93,113–119,148–154). endedUnit supplies no continuation (src/features/backup/core/restore-unit.ts:107–117). Retries start fresh. Keep manifest, migration and table checks.
+- Needs a step first: none
+
+### Y05-12 Missing page setting attribute
+- Kind: removal
+- Remove the skip for an undefined page attribute.
+- Places: web/src/look/use-settings.ts:49–53 usePageAttributes
+- Proof: The sole input at lines 94–99 is rootAttributes. It assigns a string for every SETTINGS row, and PAGE_SETTINGS is a subset of those same rows (design/system/settings.ts:4,64–82). Invalid or unavailable storage already resolves to valid options before that step.
+- Needs a step first: none
+
+### Y05-13 Unlabelled horizontal scroller
+- Kind: removal
+- Drop the empty-string substitute for missing data-label.
+- Places: web/src/reader/scroll-fades.ts:34 update
+- Proof: Both producers of .sxw > .sx set data-label on the scroller (web/src/reader/CodeBlock.tsx:68, web/src/reader/PostTextComponents.tsx:118). Both helpers return strings (web/src/reader/reader-text.ts:225,229). Keep removing the accessible label when the element fits.
+- Needs a step first: none
+
+### Y05-14 Field immediately followed by note text
+- Kind: removal
+- Drop only the .nt-field + .nt-text selector.
+- Places: web/src/reader/reader.css:902
+- Proof: The editable field precedes actions or refusal messages. Conflict text sits inside .nt-newer after a message (web/src/reader/NoteBox.tsx:38–43,194–201, web/src/reader/HighlightNote.tsx:104–105). Pasted text also precedes actions (web/src/reader/PastedText.tsx:90–97). Highlight text belongs to the separate action popup (web/src/reader/HighlightAction.tsx:89). Keep .rd-h + .nt-text for web/src/reader/ReaderMine.tsx:12–13.
+- Needs a step first: none
+
+### Y05-15 Measuring obsolete panel controls
+- Kind: removal
+- Drop select, button and a from the measured body controls.
+- Places: web/src/kit/panel-place.ts:19,65–66 CONTROLS
+- Proof: Only LookPanel uses usePanel (web/src/look/LookPanel.tsx:50,72–78). The body contains labelled radio inputs and notes (web/src/look/StyleTiles.tsx:15–26, web/src/look/LookChoices.tsx:25–33,44–51, web/src/kit/RadioChoice.tsx:30–43). The reset button sits in the separately measured footer. Keep measuring labels.
+- Needs a step first: none
+
+### Y05-16 Measuring a panel without its body
+- Kind: removal
+- Remove the missing-body return and zero-height substitution.
+- Places: web/src/kit/panel-place.ts:63,75 sizeRow and leastOf
+- Proof: web/src/kit/panel-dom.ts:223,237,243 measures the mounted dialog. web/src/look/LookPanel.tsx:59–78 always renders .st-body with that dialog, including in modal mode. A missing offsetParent is a different layout condition and can still defer placement.
+- Needs a step first: none
+
+### Y05-17 Partially reported bot
+- Kind: removal
+- Collapse the three null tests to one report discriminator. Keep the unreported state.
+- Places: src/features/ai/core/bot-install.ts:26–31 stateOf
+- Proof: migrations/0000_library.sql:772 requires version, skill_version and reported_at to be null together. Token and settings writes can leave the whole trio empty, and reportBotInstall writes all three together (lines 68–72,87–93,104–108). Once version is present, either additional null branch is impossible. Keep the database constraint and reject inconsistent rows.
+- Needs a step first: verify the report constraint on existing libraries
+
+## Looked old but stays
+- src/features/ai/core/bot-install.ts:36–46 tracks ordinary automatic updates, skill refresh, refusal and avoiding a downgrade. The bot reads the expected tag, hash and auto-install setting at bot/scripts/threadsift.sh:888. No specific older release is selected here.
+- src/features/backup/core/restore-check-unit.ts:31–39,116 rejects incompatible archives. A resumed Restore can encounter a different migration (test/restore-object-recovery.test.ts:70).
+- src/core/contract/digest-schema.ts:30,36,53 handles caller-supplied picks, imperfect model language and a missing read count on caller Digests (src/features/digest/core/digest-publish.ts:108–114). X withdrawals use comment ids (src/features/x/core/x-reply-repeat.ts:36).
+- web/src/access/ResetScreen.tsx:70 can receive a configured code in the log form. The server checks configured codes first and issues an untimed key (src/features/access/core/owner-keys.ts:120–128,150–158).
+- web/src/settings/saved-ai-fields.ts:19 supports both effort-only and model-only custom choices (src/core/contract/provider-families.ts:24–29).
+- test/token-scopes.test.ts:241 tests refusal of corrupt stored permissions. test/pasted-text-tabs.test.ts:87 and test/list-copies.test.ts:18 cover same-build races.
+- src/features/related/core/related-input.ts:50–57 guards against changes to the Digest, Topic or Tags while the model works (src/features/related/core/related-kind.ts:29–41).
+- web/src/base/when-on-page.ts:28–29 observes class changes because revealing a highlight can unfold its existing comment (web/src/reader/use-reveal.ts:13–22).
+- extension/entrypoints/popup/index.html:2 uses the current system color scheme (design/system/tokens.css:76).
+
+## Files
+- ~/.cache/threadsift-compat/src/test/dev-server-files.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/float.ts — read
+- ~/.cache/threadsift-compat/src/test/typing.ts — read
+- ~/.cache/threadsift-compat/src/web/src/look/look.ts — read
+- ~/.cache/threadsift-compat/src/.envrc — read
+- ~/.cache/threadsift-compat/src/src/http/token-scopes.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/SelectionActions.tsx — read
+- ~/.cache/threadsift-compat/src/src/core/kernel/ai-runtime.ts — read
+- ~/.cache/threadsift-compat/src/test/pasted-text-tabs.test.ts — read
+- ~/.cache/threadsift-compat/src/src/http/openapi.ts — read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-home.ts — read
+- ~/.cache/threadsift-compat/src/.vscode/settings.json — read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupSteps.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/reader/scroll-fades.ts — read
+- ~/.cache/threadsift-compat/src/web/src/settings/saved-ai-fields.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-schema.ts — read
+- ~/.cache/threadsift-compat/src/web/src/library/age-groups.ts — read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-rules.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader.css — read
+- ~/.cache/threadsift-compat/src/test/list-copies.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-unit.ts — read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/popup/index.html — read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-input.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lease.ts — read
+- ~/.cache/threadsift-compat/src/web/src/access/ResetScreen.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/app/opening-reads.ts — read
+- ~/.cache/threadsift-compat/src/web/src/app/ui-notes.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/WaitText.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-place.ts — read
+- ~/.cache/threadsift-compat/src/test/token-scopes.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-refused-records.ts — read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-install.ts — read
+- ~/.cache/threadsift-compat/src/extension/lib/state.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/when-on-page.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/storage-change.ts — read
+- ~/.cache/threadsift-compat/src/src/features/item/core/stored-x-replies.ts — read
+- ~/.cache/threadsift-compat/src/web/src/look/use-settings.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-start.ts — read
+- ~/.cache/threadsift-compat/src/smoke/live.spec.ts — read
+- ~/.cache/threadsift-compat/src/web/src/base/use-polling.ts — read

@@ -1,0 +1,60 @@
+# Theme 28 Extension and store tools: round 3
+
+Checked against the code at d87f10a4. The Extension was not built or opened in a browser in this round, and no workflow was run.
+
+## Covered
+- P02-11 -> T28-1
+- P02-12 -> T28-1 (its open question is answered there: the host part can go too, because the package check then expects the longer text; that was run in Chrome)
+- P02-13 -> T28-4
+- P11-3 -> T28-9 (the error form of Google's token address is in the change of round 1)
+- P11-4 -> T28-6
+- P14-9 -> T28-3
+- P22-8 -> T28-9
+- Q11-15 -> T28-3
+- Q11-16 -> T28-1 (it wants to keep `host_permissions`; T28-1 shows that this half can go too)
+- Q11-17 -> T28-1
+- Q13-17 -> T28-9
+- Q3-1 -> T28-1
+- Q3-2 -> T28-1
+- Q3-3 -> T28-2
+- Q3-4 -> T28-3
+- Q4-6 -> T18-1 (the form without `previous` is named there for the case that the owner keeps the cursor)
+
+Not covered, handled below: Q3-5 (change to T28-5), P29-10 (R3-T28-1), P32-6 (R3-T28-2).
+
+## Changes to known entries
+### CHANGE T28-5
+- From: Q3-5
+- Add places (both stay):
+  - `extension/lib/credentials.ts:40` (`loadConfig`): keep the call of `instanceOrigin` on the stored address
+  - `extension/lib/access.ts:27` (`neededOrigins`): keep it too. The call at `credentials.ts:49` goes only because `loadConfigView` then uses `loadConfig` (change of round 1).
+- Correct: the entry does not say why the stored address is read through `instanceOrigin` again. Q3-5 is right that `storeConfig` only ever stores a clean origin (`extension/lib/change.ts:12-18`), so the call changes no value of today. But it also refuses a damaged stored address. Without it, `hostPattern` (`extension/lib/instance-origin.ts:15-16`) would throw on such a value, and an `http:` address of another host would be used with the token. That is a refusal of damaged input and recognises no old form, so it stays. The empty-token half of Q3-5 is T28-5 itself.
+- Verdict: unchanged (delete now)
+
+## New entries
+### R3-T28-1 `devenv.nix` in the list of files that change how the gate runs
+- Verdict: delete now
+- Merged from: P29-10
+- What it is, and which older thing it serves: after a merge, `tools/tested-tree.sh` lets `main` reuse the result of the pull request, unless the pull request changed a file that decides how the gate itself runs. `devenv.nix` is on that list from the time when the jobs of the gate ran inside the devenv shell.
+- Places:
+  - `tools/tested-tree.sh:21`: delete `. == "devenv.nix" or `. The other entries stay.
+- Proof: c36961e3 (#744) wrote the list. 44c6f1dd (#1158, 2026-12-24) took Nix out of the gate. Before it, `check.yml` ran `devenv tasks run ci:check` and similar. The same commit added `.node-version` and `tools/image-build.sh` to the list, which took over the role, and left the old entry. A search for `devenv` and `nix` in `.github` finds only `live-check.yml`, `extension-stores.yml`, `release.yml` and the action `setup-devenv`, none of which the gate uses. `docs/architecture/ci-releases-and-rollback.md:17` says it too: the jobs of a pull request and of a push to `main` use no Nix.
+- What you tried to save it:
+  - The static check reads the text of `devenv.nix` (`tools/checks/automation.ts:115`). It did that in the pull request as well, on the same tree: the script reuses a result only when the tested tree and the merged tree are equal. Every other checked file is missing from the list for the same reason.
+  - A change that breaks the devenv setup: the full gate would not notice it, because it does not use devenv. It shows in the live check, the store workflow or a release.
+- Must keep working, and how to check it: a pull request that changes a workflow, an action, `.node-version`, `tools/image-build.sh`, `tools/docs-skip.sh` or the script itself still gets a full gate on `main`. The script has no test. After the change, the merge of a pull request that touches `devenv.nix` should print "PR run ... passed on tree ..." in the job `changes`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0; one line gets shorter. Each merge that touches `devenv.nix` saves one full gate run.
+
+### R3-T28-2 The check of the sender's id in front of the check of its page
+- Verdict: stays
+- Merged from: P32-6
+- What it is, and which older thing it serves: the worker of the Extension ignores a connection whose sender is not the Extension itself, and then refuses one that does not come from a page of the Extension. It serves no older build.
+- Places: `extension/lib/worker-ports.ts:30`: keep
+- Proof: the finder is right that the second check (`:32`) alone also refuses every foreign sender, and that only `runtime.onConnect` is listened to (`extension/entrypoints/background.ts:18`). The line came with the first Extension, b5899d57 (#188, 2026-11-09).
+- What you tried to save it: no current sender reaches it. But it only refuses, it guards the path to the stored token, and it recognises no old form. A second refusal in front of the first is caution, not support for another build.
+- Must keep working, and how to check it: the popup and the settings page still get their answers.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

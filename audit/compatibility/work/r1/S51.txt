@@ -1,0 +1,106 @@
+# S51
+
+### S51-1 Tests that convert a library of an older schema
+- Kind: removal
+- What / which older thing it serves: the four tests that build a database from the migrations before 0002, 0006, 0007 or 0008, fill it with rows of that older schema and run the later migrations. They test only the conversion of data that an earlier build stored (Summaries, Reddit threads, OpenRouter settings, `proposals`, `log_entries`, scope `digest`, open Exports). The brief wants the chain replaced by one baseline; then no file 0002 to 0008 exists and these tests have no subject.
+- Places: `test/one-digest-migration.test.ts:1-123` (this share, whole file; `LIBRARY`, `LATER_RESTORE`, three tests); `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts` (whole files); `test/migration-fixtures.ts:1-85` (whole file: `olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`; only these four tests import it). The code under test: `migrations/0002_one_digest.sql:1-221`, `migrations/0006_tidy.sql`, `migrations/0007_agent_change.sql`, `migrations/0008_highlight_note.sql`. The doc rule that asks for the refusing first statement: `docs/architecture/export-backup-and-restore.md:38`. The rule that asks for conversion proofs: `AGENTS.md:46` (last two sentences).
+- Proof: `grep -rln "migration-fixtures\|olderLibrary"` gives exactly the four tests and the fixture. The inserts in `test/one-digest-migration.test.ts:19-40` use columns and tables that today's schema lacks (`reading_progress`, `read_to_end`, `digests.summary`, `settings.base_url`, `log_entries`, `proposals`). An empty database runs the same SQL over no rows, so the conversions reach nothing today. Brought in by 71e9f1fc (2026-12-30, #1441), extended by d33f7b97 (#1448), fc8e5564 (#1449) and ea72726c (#1451), all 2026-12-30.
+- Must keep working: a fresh database gets the whole schema on both targets (`test/d1-migrations.test.ts` and every test that opens an Instance); the runner `applyMigrations` in `src/targets/node/database.ts` with its transaction per file; the `guards_restore` CHECK, which current writes use through `src/core/kernel/guards.ts`; the Restore's refusal of a zip of another migration.
+- Needs a step first: yes. Update every Instance to today's build (0008 applied), with no unfinished Restore and no newest Restore that failed after it wrote rows, or 0002 refuses. Then rewrite the records in `d1_migrations` for the baseline (roadmap item 1). Read-only check on each database: `SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1` must answer `0008_highlight_note.sql`.
+- Confidence: high
+
+### S51-2 Tool and guide for trying out a conversion
+- Kind: removal, my choice
+- What / which older thing it serves: a dry run that applies pending migrations to a copy of an existing database, seeds a database at the migration before the newest, and checks a rollback file. It serves no particular old version. It helps with every future change of a filled database.
+- Places: `tools/checks/migration-dry-run.ts` (whole file, `seeded` at :36-60), `tools/checks/migration-compare.ts` (whole file; imported only by it), `docs/architecture/ci-releases-and-rollback.md:64-77` (sections "A migration that copies a table" and "Dry run of a migration"), and the link to the dry run at `docs/architecture/ci-releases-and-rollback.md:192`.
+- Proof: `grep -rn "migration-dry-run\|migration-compare"` finds no workflow, package script or test, only the tool and that guide.
+- Must keep working: the migration runner, and the fresh install test `test/d1-migrations.test.ts`.
+- Needs a step first: do the baseline change of S51-1 first, because the tool can prove that change on a copy of the real library.
+- Confidence: high that nothing automatic uses it. What he loses: a rehearsal on a copy before any later schema change of his real library.
+
+### S51-3 Named import cursor of a batch save
+- Kind: removal
+- What / which older thing it serves: a caller may send `import: {name, cursor, previous, previousUpdatedAt}` with `POST /api/v1/items/batch` and read the text back with `GET /api/imports/{name}`. Only the removed Import page of the web app and the bookmark sync of bot releases up to `bot-v23` used it. Today's bot keeps its place in the separate table `bookmark_window`.
+- Places:
+  - Contract: `src/core/contract/import-contract.ts:5` `IMPORT_NAME_MAX`, `:7` `IMPORT_CURSOR_MAX`, `:11-19` `ImportNameSchema`, `:21-23` `StoredCursorSchema`, `:25-38` `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `:64` `ImportStateSchema`, `:68-72` `ImportWrite`, `StoredCursor`, `ImportState`. `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT` and all `Bookmark*` names stay.
+  - Contract of the batch: `src/core/contract/batch-wire.ts:4` (import), `:17` request field `import`, `:21` the value `"import"` of `field`, `:33` answer field `import`.
+  - Code: `src/features/paste/core/import-cursor.ts` (whole file: `readImport`, `cursorWrite`, `saveImport`); `src/features/paste/core/batch-paste.ts:3`, `:22`, `:39` (`BatchDone.import`), `:266`, `:284-288`, `:291-295` (`pasteLinksThenSaveCursor` loses its last argument and its name).
+  - Routes: `src/features/paste/http/import-route.ts` (whole file), `src/http/routes.ts:31`, `:59`; `src/features/paste/http/batch-routes.ts:12-13`, `:41` (sentences from "`import` is optional" to "The answer holds the cursor stored now."), `:46`, `:51`, `:54`, `:62`, `:71`, `:75`, `:92`.
+  - Error and route texts: `src/features/paste/core/paste-refusal.ts:36` ("and so does the import cursor"), `src/features/backup/http/restore-route-text.ts:41` and `:71` ("Import cursors").
+  - Database: `src/core/schema/import-tables.ts:7-11` table `imports`, `src/core/schema/schema.ts:30`; `migrations/0000_library.sql:289` table, `:1163-1175` its three `library_changes_imports_*` triggers; `migrations/meta/0008_snapshot.json:1012`.
+  - Export and Restore: `src/features/backup/core/backup-tables.ts:151-156`.
+  - Checks: `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`.
+  - Docs: `docs/architecture/export-backup-and-restore.md:44` ("such as the import cursor").
+  - Tests: `test/openapi.test.ts:199` (this share), `test/served-reads.test.ts:28`, `test/batch.test.ts:6`, `:25-32`, `:37-51`, `:77`, `:84`, the cases "moves a cursor only from the value and the time its writer read" and "reads the cursor back, and a call without import leaves it alone", and `:205`, `:215-216`; `test/token-budget.test.ts:66`, `:76`, `:82`, `:89`, `:101`, `:113`; `test/token-scopes.test.ts:84` (`cursor`), `:116`, `:120`, `:183-184`; `test/restoring.test.ts:5`, `:28`, `:35`, `:41-44`; `test/waiting-links.test.ts:132`, `:174`, `:187`, and the case "a library that a Restore brought gets no cursor of a batch" at `:533-549`; `test/table-rows.ts:137`; `test/restore-row-rules.test.ts:85`. `test/restore-limits.test.ts:87-129` uses the table only as a place for a long text, so it needs another table.
+- Proof: today's web app sends no `import` (`web/src/paste/batch-api.ts:23` sends `batchOf(links)`) and reads only `results` (`:30`). The bot script posts only `{"links": ...}` (`bot/scripts/threadsift.sh:158-255`, function `send`) and checks only `results`. It reads and writes only `/api/imports/x-bookmarks-marker` (`:35-36`), which is another route and table (`bookmark-window-route.ts`, `bookmark-window.ts`). The Extension calls only `/api/v1/items` and `/api/scopes`. The API guide `skills/threadsift-api/SKILL.md` does not mention the field, and `GET /api/imports/{name}` is not in the document served to agents, which holds only `/api/v1`. History: ac93e6a2 (2026-11-11, #234) added it, 548aec19 (2026-11-11, #247) made the Import page use it, 681bacbc (2026-11-28, #869) added `previousUpdatedAt` for that page. a6bbff8a (2026-12-03, #911) moved the bot to the window and called the cursor "legacy". d912940c (2026-12-28, #1400, tag `bot-v24`) took `body["import"]` out of the script; `git grep` finds it in every tag from `bot-v15` to `bot-v23` and not in `bot-v24`. 623d12bd (2026-12-30, #1443) removed the page and says "The web app sends no cursor any more" and "The cursor stays for the Grok Bot", which by then no longer used it.
+- Must keep working: a batch save with its outcomes and codes; the bookmark window with its 409 for a second run; the daily budget; the Restore's demand for an empty library through the other tables. After the removal `BatchRequestSchema` is a plain `z.object`, so a sent `import` is dropped in silence. Make it `z.strictObject` if it should be refused.
+- Needs a step first: yes. Install bot release 24 or later in the owner's Grok Bot. An older one would still send `import` for "all bookmarks", get its results, and only lose the stored text. Any script of his own that uses the field must change. The removal of the table changes the schema, so put it in the baseline change. Read-only check: `SELECT name, updated_at FROM imports` shows names and dates of the last use; rows that no longer change are leftovers and can go.
+- Confidence: high for this repository's own clients; medium only for an unknown script of the owner that sends `import`, which the read-only check settles.
+
+### S51-4 Agent tokens on three routes that only the web app calls
+- Kind: unsure
+- What / which older thing it serves: `GET /api/items/{id}/status`, `GET /api/items/{id}/related-pick` and `GET /api/highlights` accept an agent token with `read`. Before the fixed API of 30 December agents were told to use the whole `/api`. Now the calls for agents stand under `/api/v1`, and these three are not in the document an agent gets.
+- Places: `src/features/item/http/item-routes.ts:22` `READER` and `:42-58`; `src/features/item/http/item-detail-route.ts:18` and `:38-52`; `src/features/item/http/highlights-page-route.ts:15`; their entries in `tokenRoutes`, `test/openapi.test.ts:194`, `:196`, `:197`. The routes themselves stay, because `web/src/store/api.ts:37`, `:46`, `:84` call them.
+- Proof: a search for the three paths in `bot/`, `extension/` and `skills/` finds nothing. `skills/threadsift-api/SKILL.md` tells an agent to read `/items/{id}` again. fc8e5564 (2026-12-30, #1449) moved the agent calls to `/api/v1` and limited the document to them. `access()` has no token-free gate with `demoRead` in use today: `access("owner")` never comes with `demoRead`, and these routes need the demo read.
+- Must keep working: the owner's session and the public demo read all three. `GET /api/scopes`, `/api/imports/x-bookmarks-marker`, `/api/bot/install` and `/api/ai-tasks/...` keep their credentials, because the Extension and the bot call them.
+- Needs a step first: move any own script that uses these three addresses with a token to `/api/v1`. No stored data depends on it.
+- Confidence: low. Unknown is whether the owner wants a `read` token to read every library address or only `/api/v1`. The shared gate costs no extra code, so this may be plain policy and not compatibility.
+
+### S51-5 Test row with a password in a saved address
+- Kind: unsure
+- What / which older thing it serves: the demo test writes `https://alice:s3cret@...` straight into `items.original_url`, a form that only a build before 4 December 2026 stored. Today's save removes user name and password, and the same test proves that three lines earlier.
+- Places: `test/openapi.test.ts:66` (the `UPDATE`), and the part `s3cret` of `:102`. The code `itemAddressFor` (`src/core/contract/link-place.ts:69-79`) stays: it strips them on each save, and strips the query and fragment for the demo.
+- Proof: the insert in `src/features/item/core/item-insert.ts:31` and `page-save.ts:70` apply `itemAddressFor(..., "owner")`; `parseLink` clears both for `normalized_url` (`src/core/contract/links.ts:202-203`). a230d510 (2026-12-04, #926) brought the rule ("Drop credentials from new Item addresses") and this test row in one commit. In a copy of the tree without line 66, `test/openapi.test.ts` passes (3 of 3): the saved address still holds `token=abc`, so the demo's removal of the query stays tested.
+- Must keep working: the demo shows no query, fragment, user name or password of a saved address.
+- Needs a step first: none for the test. Read-only check for old rows: `SELECT count(*) FROM items WHERE original_url GLOB '*://*@*'` (an `@` in a path also counts, so read the hits).
+- Confidence: low. A Restore refuses such an address only for Waiting links (`restore-cell-schemas.ts:52-59`), so a zip altered by hand might still bring one for an Item. I did not run that. If it can, the row stands for a current case and stays.
+
+## Looked old but stays
+- `test/node-database-crash.test.ts`, `test/node-database-busy.test.ts`: a kill in the middle of a write and a second process that writes are real today; the `migrations` argument belongs to the runner that stays.
+- `test/node-environment.test.ts:21-23`, "empty settings as unset": container setups pass a variable with no value today.
+- `test/node-file-cut.test.ts` `OLD`, `WORDS` and the `.tmp-` name: a full disk or a crash of today's build leaves them; "old" is the file being replaced.
+- `test/node-files-page.test.ts` Item numbers 1, 10, 100: the order of today's folder names.
+- `test/node-job-loop.test.ts:117`, "the job that the last process was running": every container restart of the same build.
+- `jobs.stale_requeues` in the inserts of `test/node-job-loop.test.ts`: `job-retry.ts` and `digest-publish.ts` use it to space and end repeats of a Digest whose Topics changed meanwhile.
+- `test/node-network-encoding.test.ts` `deflate`: websites answer in it today, and the app offers it.
+- `test/note-conflict.test.ts:56` "older", `test/note-late-save.test.ts`, `test/note-orders.test.ts`, `test/note-refused-save.test.ts`: a second tab or device and lost answers of the same build.
+- `test/note-hostile-text.test.ts` with `test/noted-library.ts`: strangers' text in columns that the Export shows today; the column list comes from today's schema.
+- `test/official-box.test.ts` `/r/all/comments/...`: the address form that `parseLink` stores for every Reddit post today; both answer forms (text and object) come from the outside embed pages.
+- `items.x_note` null with `not-requested` (`test/owed-reads.test.ts:225`, `OWES_A_READER`): `NO_READER` in `x-reader.ts:37` writes it today when the choice is automatic and no reader is set up.
+- `bot-not-set-up`, `api-not-set-up`, `bot-failed`, `bot-timed-out`, `api-refused`, `api-not-repeated`, `api-unreachable`, `api-key-rejected` in the same test: I found a current writer in `src/features/x/core` for each value of `X_READ_NOTES`.
+- `x_checks.balance_micros`, `x_api_spend.check_micros`: `xCreditRead` uses both for the credit warning.
+- `test/openapi.test.ts:112-119`: the served document holds only `/api/v1`, a current promise to agents. The third argument of `servedDocument` lets this test walk every route.
+- `test/openapi.test.ts:122-128` `/share`, `/api/unknown`: `/share` is the current target of the phone's share menu, and unknown addresses must be refused in the demo.
+- `test/openapi.test.ts:198`, `:205`, `:206` bookmark window and bot install: `bot/scripts/threadsift.sh:35`, `:36`, `:42` call them today.
+- `test/openapi.test.ts:201` files with a token: an Item's pictures are served there, and an agent that reads an Item can load them.
+- `test/opening-reads.test.ts:213` `threadsift.look-pending.style.1-1`: the key form that `storeChoice` in `look-storage.ts` writes today.
+- `test/opening-reads.test.ts:146` "another Library": a Restore changes the library's identity today.
+- `test/owner-key-reset.test.ts:185` `activateWithinMs` in only one of two answers: a code from the log has a time limit, and a configured code has none.
+- `test/owner-key-lost-answer.test.ts`, `test/origin-fetch.test.ts`, `test/outside-server.ts`, `test/own-host-name.ts`, `test/note-page.ts`, `test/page-paste.test.ts`: current behaviour, no earlier form found.
+
+## Files
+- test/node-database-busy.test.ts: read
+- test/node-database-crash.test.ts: read
+- test/node-environment.test.ts: read
+- test/node-file-cut.test.ts: read
+- test/node-files-page.test.ts: read
+- test/node-job-loop.test.ts: read
+- test/node-network-encoding.test.ts: read
+- test/note-conflict.test.ts: read
+- test/note-hostile-text.test.ts: read
+- test/note-late-save.test.ts: read
+- test/note-orders.test.ts: read
+- test/note-page.ts: read
+- test/note-refused-save.test.ts: read
+- test/noted-library.ts: read
+- test/official-box.test.ts: read
+- test/one-digest-migration.test.ts: read
+- test/openapi.test.ts: read
+- test/opening-reads.test.ts: read
+- test/origin-fetch.test.ts: read
+- test/outside-server.ts: read
+- test/owed-reads.test.ts: read
+- test/own-host-name.ts: read
+- test/owner-key-lost-answer.test.ts: read
+- test/owner-key-reset.test.ts: read
+- test/page-paste.test.ts: read

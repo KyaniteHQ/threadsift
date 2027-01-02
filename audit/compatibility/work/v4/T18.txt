@@ -1,0 +1,42 @@
+# Theme 18, hunt round 3
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run again. Every place that the candidates name was compared with the entries.
+
+## Covered
+- P03-3 -> T18-1 (says "unsure"; the check in step 2 of the entry answers its question)
+- P03-5 -> T18-4 (address) and T18-1 (reserved name)
+- P14-6 -> T18-1
+- P14-7 -> T18-1 (says "unsure"; same answer as P03-3)
+- P14-8 -> T18-1 (reserved name) and T18-4 (constant, address and the word "marker")
+- P26-11 -> T18-1 (says "unsure"; same answer as P03-3)
+- P29-13 -> T18-2
+- Q1-15 -> T18-1 (its "the table stays for the bookmark window" is wrong, see the note)
+- Q1-16 -> T18-1 (the paragraph "If the owner decides to keep the cursor")
+- Q10-13 -> T18-3 (`ItemList`, `HighlightsPage`) and T18-1 (`ImportState`)
+- Q11-6 -> T18-1
+- Q11-7 -> T18-1 (same paragraph as Q1-16)
+- Q11-8 -> T18-2
+- Q14-8 -> T18-3 and T18-1 (`ImportState`)
+- Q4-5 -> T18-1
+- Q4-13 -> T18-2 (for the type it names as well, see the note)
+- Q6-4 -> T18-1 (its "keep the table `imports`" is wrong, see the note)
+- Q6-5 -> T18-1 (T18-3 says that this type can also go at once)
+- Q6-6 -> T18-3
+- Q7-5 -> T18-1 (same paragraph as Q1-16)
+- Q7-6 -> T18-1
+- Q7-13 -> T18-2 (v2 already shows that no sync is needed first; for its line `:186` see the note)
+- Q9-12 -> T18-1
+
+Note on Q1-15 and Q6-4, which keep the table `imports`. The window does not use it: it has the table `bookmark_window` (`src/core/schema/import-tables.ts`, `bookmarkWindow`). In `src`, only `src/features/paste/core/import-cursor.ts` queries `imports`; the Export and Restore carry it because `backup-tables.ts:151` lists it. So the table goes as a whole, as T18-1 says.
+
+Note on Q11-6, Q4-5, Q6-4, Q7-6, Q1-15 and Q9-12, which call the cursor either a plain removal or "my choice". The verdict of T18-1 stays "delete after a step". What the owner loses is in the v2 change.
+
+Note on Q4-13, which also names `BookmarkWindowStateSchema.cursor: z.string()` (`src/core/contract/import-contract.ts:60`). It is the only schema of the answer and today's bot needs that answer. A stricter type there would make nothing go away: naming or style only, as T18-4 says of this field.
+
+Note on Q7-13, which also names `bot/scripts/threadsift.sh:185-186` ("invalid marker revision"). These lines stay. They recognise no old form, they refuse an answer whose `updatedAt` is not a whole number. `shaped` checks only `cursor` for this command (`:706-707`), so nothing else in the script refuses it. `:903` prints that refusal and stays too.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

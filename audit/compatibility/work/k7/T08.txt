@@ -1,0 +1,141 @@
+### R6-T08-1 Non-call exits in the write checker
+- Verdict: stays (an independent judge: Non-call exits in the write checker: Dispatch already proves a call at `tools/checks/writes/tested-findings.ts:428-429,629-635,715-729`. The five guards narrow broad `Node` parameters for TypeScript to allow access to `callee` or `arguments`. Removing them requires moving that narrowing into five signatures and rewriting the live non-call check in `memberAnswered` at `tools/checks/writes/tested-findings.ts:1017-1022`.)
+- Class: B
+- Merged from: V27-6 (the `columnsAsserted` guard itself is already R5-T08-13 and R5-T27-13).
+- What it is, and which older thing it serves: Five helpers allow a non-call after dispatch already established a call. No older format involved.
+- Places: Use `Extract<Node, {type: "CallExpression"}>` for the node or call parameter at each of the first five sites.
+  - `tools/checks/writes/tested-findings.ts:79-80` (`chainedResults`): keep only the member-name check for `then`.
+  - `tools/checks/writes/tested-findings.ts:466-473` (`columnsOfCallback`): drop the call check. Keep the member narrowing for access to `object`.
+  - `tools/checks/writes/tested-findings.ts:498-513` (`passed`): remove the enclosing call condition and run the parameter loop directly.
+  - `tools/checks/writes/tested-findings.ts:645-650` (`columnsAnswered`): call `functionOf(module, call.callee)` directly.
+  - `tools/checks/writes/tested-findings.ts:734-738` (`answeredRows`): delete the early non-call return.
+  - `tools/checks/writes/tested-findings.ts:1017-1022` (`memberAnswered`): express the existing non-call refusal as an early return before resolving the callee so the compiler knows the node is a call at `passed`.
+- Proof: Repository search for all five names finds dispatch at `tools/checks/writes/tested-findings.ts:428-429,629-635,715-729`. All three paths narrow to calls. The four uses of `passed` at lines 445, 654, 748 and 1022 follow successful callee resolution. Blame dates all five tests to 36a07dc2 (#1398, 2026-12-28).
+- What you tried to save it: A plain identifier, computed property, unresolved function, missing argument or nested callback can occur in current source. The dispatch or later checks already handle each. `tools/checks/writes/source-model.ts:87-90` returns a name only for a member, but the name test does not narrow the callee type. Replacing that narrowing or moving the initial map and zero inside `columnsAsserted` is tidying only. Keep recursive depth limits.
+- Must keep working, and how to check it: Preserve findings through assertions, callbacks, chained results and parameter bindings. In a disposable copy with both new removals and R5-T08-13, both typechecks and `check:writes` passed. `test/check-writes.test.ts` passed 115/115 and `test/check-writes-guards.test.ts` passed 1/1, run separately. Scratch stayed local and the network guard used loopback only for child setup. The original subprocess stderr assertion failed on unchanged and changed code because sandboxed Node pipes returned EPERM. Capturing stderr in a local file instead passed the same assertion.
+- Step first: none
+- Goes before or with: Independent of R5-T08-13 if its existing call guard remains. If deleting that guard, narrow its input as that entry specifies.
+- Rough lines that go: Five non-call alternatives, about three net lines.
+
+### R6-T08-2 Rechecking an object pattern in the write checker
+- Verdict: stays (an independent judge: Rechecking an object pattern in the write checker: `taken` passes only object patterns at `tools/checks/writes/tested-findings.ts:960-962`. The guard at `tools/checks/writes/tested-findings.ts:973` narrows `Node` for `pattern.properties` at line 985. Replacing it with an `ObjectPattern` parameter at line 967 only changes where TypeScript enforces the same constraint.)
+- Class: B
+- Merged from: V27-7 (identifier and array already R5-T08-9, missing parameter already R5-T04-111).
+- What it is, and which older thing it serves: The helper repeats its caller's object-pattern check. No older syntax involved.
+- Places:
+  - `tools/checks/writes/tested-findings.ts:967-973` (`destructured`): narrow `pattern` to `Extract<Node, {type: "ObjectPattern"}>` and delete the early return.
+- Proof: The only invocation in the tree is `tools/checks/writes/tested-findings.ts:960-962`. The true arm passes exactly the node it checked. The guard dates to 36a07dc2 (#1398, 2026-12-28).
+- What you tried to save it: Arrays and defaults recurse through `taken` at lines 940–957 and still meet the dispatch. Rest and unmatched properties can fail at lines 962 and 996. Keep both exits. Indexing at lines 879 and 946 still needs narrowing even after a successful name lookup.
+- Must keep working, and how to check it: Preserve destructured row reads, aliases and unresolvable patterns. The combined typecheck, checker and two test runs described in R6-T08-1 included this change.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one guard and its blank line
+
+### R6-T08-3 Shutdown timeout
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-119 | Tidying only. `src/targets/node/job-loop.ts:74-84` passes the shutdown limit to the timer. Inlining the constant only moves the limit.
+
+### R6-T08-4 Bot setup heading
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-130 | Tidying only. `smoke/places-flow.ts:54,70` needs the exact page title. The Proposals call left in f83b25e0. No Proposals selector remains here.
+
+### R6-T08-5 Item deleted during Tidying
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-131 | Tidying only. `test/library-fixtures.ts:68` builds the URL for the Item selected at `test/tidying.test.ts:321`. Moving 4 hides which neighbour is deleted. Topic page callers left in ccddf067.
+
+### R6-T08-6 Descending bookmarks
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-136 | Tidying only. `test/bot-bookmark-sync-harness.ts:11` uses both the starting ID and length to build the history at `test/bot-bookmark-sync.test.ts:36`. Earlier windows left in 28bc8046.
+
+### R6-T08-7 Bot test read path
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-137 | Tidying only. `test/bot-script-links.test.ts:35-49` uses the path for the authenticated read. Moving the literal would move the T14-1 route edit. The import cursor call left in 28bc8046.
+
+### R6-T08-8 Zip entry selection
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-143 | Tidying only. `test/zip-fixtures.ts:80-83` uses the fragment for lookup and diagnosis. `test/restore-check-variants.ts:114` selects the Note to corrupt. The removed Topics test left no separate lookup.
+
+### R6-T08-9 Waiting link removal
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-145 | Tidying only. `test/waiting-fixtures.ts:40` sends the URL chosen by the race at `test/waiting-links.test.ts:335`. Hardcoding it duplicates the test's LATE value.
+
+### R6-T08-10 Long comments
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-146 | Tidying only. `test/digest-prompt.test.ts:113-117` builds nine comments for the prompt budget. The other removed call also passed nine.
+
+### R6-T08-11 Fetch job address
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-147 | Tidying only. `test/fetch-job-fixture.ts:4` receives the address of the supplied article at `test/fetch-image-waits.test.ts:34` and `test/fetch-replaced-files.test.ts:26`. The job still needs that address.
+
+### R6-T08-12 Picture post text
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-148 | Tidying only. `test/fetch-image-waits.test.ts:28,73` supplies the text containing the pictures. d912940c removed the other text case. Inlining PICTURES only moves the input.
+
+### R6-T08-13 Bot key
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-149 | Tidying only. `test/grok-bot.test.ts:82,92,111` puts the selected key in both save scenarios. The key variation tests left in 28bc8046. No old key handling remains in the helper.
+
+### R6-T08-14 Highlight page boundary
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-153 | Tidying only. `test/highlights-page-size.test.ts:10-17` makes 50 tokens and names the 51st separately. The length states the tested boundary.
+
+### R6-T08-15 Changed author
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-154 | Tidying only. `test/item-detail-edits.test.ts:28,138-140` writes the author the test expects to see after saving a Note.
+
+### R6-T08-16 Restored object ID
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-155 | Tidying only. `test/item-file-places.test.ts:23,81` needs both IDs for the expected path. Inlining 2 only hides the selected object.
+
+### R6-T08-17 Withdrawal neighbour
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-156 | Tidying only. `test/item-withdraw-neighbour.test.ts:41,164` uses the ID to select the Item whose withdrawal state is read.
+
+### R6-T08-18 Restore table selection
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-164 | Tidying only. `test/restore-rows.test.ts:59-65` names the notes table for the orphan edit. The former Topics and Highlights calls left in 28bc8046. No table-specific branch remains.
+
+### R6-T08-19 Seed words
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-165 | Tidying only. `test/served-reads.ts:58` seeds the words used by the reads at `test/served-reads.test.ts:46-47`. Keeping them together makes the match visible.
+
+### R6-T08-20 Repeated short link
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-166 | Tidying only. `test/short-link-fixtures.ts:54` posts the same link resolved and checked at `test/short-link-alias.test.ts:22-33`. Baking that link into the helper would duplicate it.
+
+### R6-T08-21 Short-link batch size
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-168 | Tidying only. `test/short-links-together.test.ts:17,75` uses the count to make the batch. The call removed in 623d12bd also used 12.
+
+### R6-T08-22 Page budget address
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-169 | Tidying only. `test/token-budget-paths.test.ts:20,45` needs a distinct page address in the concurrent requests. Moving it leaves the same payload.
+
+### R6-T08-23 Content budget post ID
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-170 | Tidying only. `test/token-budget-paths.test.ts:23-26,46` uses the same ID in the address and authored content. The former success case left in 28bc8046.
+
+### R6-T08-24 Spend race path
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-171 | Tidying only. `test/x-api-spend.test.ts:82,94` names the page for the reservation race. Removing the parameter relocates the path.
+
+### R6-T08-25 Embed fixture filename
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U2-172 | Tidying only. `test/x-oembed-fixtures.ts:29` loads the reply example chosen at `test/x-oembed-rules.test.ts:75`. The other examples removed in 28bc8046 have no remaining branch here.
+
+### R6-T08-26 Heading depth
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U4-10 | Tidying only. `web/src/reader/ReaderContents.tsx:125` emits one attribute for all headings. `web/src/reader/reader.css:383,386` uses it for indentation. Suppressing 1 adds a special case and removes no separate field or rule.
+
+### R6-T08-27 Published article
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: U5-57 | Tidying only. `test/reading-fixtures.ts:90-102` forwards content unchanged. `test/guarded-delete-writes.test.ts:81` and `test/made-picture.test.ts:257,269,273` choose ARTICLE with different text and images. The other callers removed in 28bc8046 left no alternate publishing path.
+
+### R6-T08-28 Highlight revision result
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: V52-14 | Tidying only. `src/features/item/core/highlight-save.ts:81-83` destructures an empty array on refusal. Deleting the revised default alone produced TS2345 at line 83. A separate refusal check would replace the narrowing.
+
+### R6-T08-29 Waiting links poll snapshot
+- Verdict: stays
+- Class: C | Verdict: stays | Merged from: V55-12 | Tidying only. `web/src/library/use-waiting-links.ts:25-39` has an optional cache promise. Comparing the snapshot to itself skips reload on a miss. An explicit exit replaces the same decision. Preserve the poll's own promise for the replacement race in `test/library-list.test.ts:446-470`.
+

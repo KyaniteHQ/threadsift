@@ -1,0 +1,128 @@
+# P07: src/features/x/core, x-api-answer.ts to x-passage-withdraw.ts
+
+### P07-1 Source of a stored thread, kept from the time of Reddit threads
+- Kind: removal
+- What / which older thing it serves: `threads` and `thread_comments` carry a `source`, one CHECK still allows `reddit`, and the X reads filter on `source = 'x'`. This served stored Reddit threads, which commit 71e9f1fc (#1441, migration 0002) removed.
+- Places: `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; `src/core/schema/thread-tables.ts:23,41` (columns), `:61` (CHECK `in ('reddit','x')`); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, one value); `src/features/item/core/thread-store.ts` (`Owner.source`); unique index `items_id_source` at `src/core/schema/item-tables.ts:72`, which only the two foreign keys use.
+- Proof: `THREAD_SOURCES` is `["x"]` and the CHECK on `threads` accepts only `x`. Only the X path builds a `StoredThread`, and nothing reads the comments of a Reddit post (`docs/architecture/fetchers.md:33`). So each filter `source = 'x'` is always true and the `reddit` branch is never written. Two strengths: the `reddit` branch and the three filters are dead. The columns, the composite foreign keys and the index have one remaining effect, namely that the database (also during a Restore) refuses a thread on an Item that is not from X. If that refusal should stay, keep the columns with the CHECK `= 'x'`.
+- Needs a step first: every Instance must have applied migration 0002, which deletes the Reddit rows. The schema part belongs in the new single baseline.
+
+### P07-2 Filter that keeps comment Highlights of old Reddit Items out of the X check
+- Kind: removal
+- What / which older thing it serves: `markedXReplies` joins `items` and asks `source = 'x'` for Highlights that have a `comment_id`. The only such Highlights on other Items are those on comments of Reddit threads from before migration 0002.
+- Places: `src/features/item/core/withdrawal-read.ts:217-222` (`markedXReplies`), used at `src/features/x/core/x-check-ids.ts:13` and `src/features/x/core/x-check-locate.ts:101`. The same always-true join on `items.source` stands at `x-check-locate.ts:115-116` (`passages`) and `:130-131` (`leftOut`), over `x_posts` and `digest_x_posts`, which only an X thread fills.
+- Proof: a Highlight gets a `comment_id` only on a comment that the Reader shows, and only X Items have comments now. Migration `0002_one_digest.sql:149` set the old Reddit Highlights to `gone` but left their `comment_id`. Without the filter, today's build loses nothing.
+- Needs a step first: on each Instance, delete the Highlights that have a `comment_id` on a Reddit Item, or set that `comment_id` to null, and take a fresh Export. Otherwise their Reddit comment ids are sent to X as post ids.
+
+### P07-3 A whole Item is cleared and read again when the stored place of a post does not fit
+- Kind: unsure
+- What / which older thing it serves: when `passageWrites` returns null, `withdrawnPost` empties the Item and opens a new fetch (`After` kind `refresh`). It came with migration 0020 (b18827cf), whose backfill left places it could not find as NULL; d912940c then made `x_posts.start` and `length` NOT NULL "so removing a post never has to guess".
+- Places: `src/features/x/core/x-passage-withdraw.ts:37-45`; `src/features/x/core/x-check-withdraw.ts:21-23` (`After`), `:26-47` (`jobsRestarted`), `:55-64` (`countedWithdrawal`), `:79`; the null returns in `src/features/x/core/x-passage.ts` and `x-passage-writes.ts`; `EmptiedFor` value `refetch` in `src/features/item/core/item-withdrawal.ts:48`; `test/x-withdraw-rows.test.ts` (`misplaced`), `test/x-withdraw-order.test.ts:130`; last sentence of `docs/architecture/decisions-and-evidence.md:47`.
+- Proof: today's writer computes each place from the same text it stores (`joinedParts`, `blockOf`, `offsetAfter` in `store-media.ts`, `passageCut`), and the test reaches the path only by writing `start = 1000000` by hand. Two cases stop me from calling it dead. (1) `before === null`: a joined text just under 1,000,000 bytes can grow past that limit when picture addresses become longer file routes, and `placePostText` then puts it in a file while the quoted posts keep their rows. I read this from the code and did not run it. (2) `X_POST_RULE` (`src/features/backup/core/restore-rules.ts:82-90`) checks only the row itself, not whether the place fits the text, so a damaged or forged zip can bring a misfit in. If the path goes, something must still remove the gone words in both cases.
+- Needs a step first: read every X Item again whose `x_posts` places came from the old backfill, or check that all places fit their text.
+
+### P07-4 `statusId` and `url` in the stored context of an X link task
+- Kind: removal
+- What / which older thing it serves: the context of an `x_intake` task stores the status id and the link next to `itemId`, `generation` and `language`. I found no older reader, so the origin is unknown; both fields are there since the first version (f2fc4bc3).
+- Places: `src/core/contract/x-intake-contract.ts:20-28` (`IntakeContextSchema`), `src/features/x/core/x-intake.ts:45`.
+- Proof: the context is read only by `holds` (`itemAtGeneration`: `itemId`, `generation`) and `describe` (`language`), through `botOnlyFace` in `src/features/ai/core/bot-task-kind.ts`. The bot gets `url` and `statusId` from `inputs` (`intakeInputText`), which stays. The answer path takes the status id from the Item (`x-intake-answer.ts:55`). A search of the history for `context.statusId` and `context.url` finds nothing.
+- Needs a step first: none. The schema is a plain `z.object`, so the context of an open task that still holds the two fields parses.
+
+### P07-5 Refusals `secret-missing` and `not-configured` inside a running X API read
+- Kind: removal
+- What / which older thing it serves: `concludedOfRefusal` and `stoppedNoteOf` turn "no token" and "token not opened" into notes of an Item. That decision now falls before the read starts. No older version is proven to have used these cases.
+- Places: `src/features/x/core/x-api-answer.ts:91-94`; `src/features/x/core/x-api-steps.ts:35-36`. In `concludedOfRefusal` also the case `api-rate-limited` (`x-api-answer.ts:96`).
+- Proof: `xRouteOf` starts a read only with an opened token (`x-reader.ts`, `apiRoute`) and writes the notes `api-not-set-up` and `api-key-unopened` itself through `NOTE_OF_API_STATE`. A running read gets its reasons from `answerOf`, from `UNREACHABLE` and from the literal `api-answer-refused`, and none of these is one of the three. A 429 has the kind `limited`, which `failedStep` handles before it calls `concludedOfRefusal`. The cases exist because the switch covers the shared type `XApiRefusal`, so narrow the type for the reader. The two reasons stay in the contract for Verify, Save token and Check now, and `stoppedNoteOf` keeps `api-rate-limited`.
+- Needs a step first: none
+
+### P07-6 The daily read of X's usage count, which ends in a log line
+- Kind: unsure
+- What / which older thing it serves: once a UTC day the tick reads `/2/usage/tweets` and logs X's count beside its own. It was the input of a later comparison that was never built, and the column that kept the number (`x_api_spend.x_posts`) went in d912940c because nothing read it.
+- Places: `src/features/x/core/x-api-usage.ts` (whole file), `src/core/compose/tick.ts:29`; `docs/guides/x-api-token.md:22,27`; the text "daily usage read" in `src/features/x/http/x-api-routes.ts` (`VIEW`).
+- Proof: commit e6f10e3a says "The check that compares the two counts is not built". The only effects now are the log line `x-api-usage`, one row in `scheduled_runs` and up to 0.20 USD a day counted against the day limit. No code reads the result. I can't tell whether the owner reads the log line, which would make it a current diagnostic. `meteredUsageRead` stays, because Verify uses it.
+- Needs a step first: none
+
+### P07-7 `status` in the refusals that the X API settings answer
+- Kind: removal
+- What / which older thing it serves: Save token and Verify answer `{ kind, reason, status }`, and nothing reads `status`. No older reader found.
+- Places: `src/core/contract/x-api-contract.ts` (`XApiRefusedSchema.status`, `refusedXApi`); `src/features/x/core/x-api-token.ts` (`verifyXApiToken`, the calls of `refusedXApi`).
+- Proof: these routes are for the owner session only. The web app shows a refusal by its `reason` alone (`web/src/settings/use-x-token-form.ts`, `VERIFY_REFUSALS[result.reason]`), and no file for the X settings under `web/src` names the field. Inside the server the status of an `XApiAnswer` is still read, by the log line of P07-6, so only the field in the answers goes.
+- Needs a step first: none
+
+### P07-8 Values of a check run that are always the same
+- Kind: removal
+- What / which older thing it serves: `Outcome` allows `counts` on a failed run, and a new claim takes `reservedMicros` and `reservedDay` as input. No older version is proven; these are inputs that no caller varies.
+- Places: `src/features/x/core/x-check-state.ts` (`Outcome` variant `failed`, `Claim`, `claimedRun`); `src/features/x/core/x-check-batch.ts:80-81`; `src/features/x/core/x-check-manual.ts` (`startedManual`, `claim`).
+- Proof: the only `counts` is passed with `done` (`x-check-step.ts:89`). Both callers of `claimedRun` pass `0` and `null`, and the reservation is written later by `recordedRun` (`x-check-charge.ts`, `reservedBatch`). `claimedRun` must still reset the two columns to `0` and `null`, so only the inputs go; the columns stay.
+- Needs a step first: none
+
+## Looked old but stays
+- `x-owed-reads.ts` `OWES_A_READER` (no note and `not-requested`): today's `NO_READER` in `x-reader.ts` writes exactly this when `auto` finds no reader.
+- `x-check-refresh.ts` `hasOlderDigest`, `withdrawal-read.ts` `older` and `olderThreads`: "older" is a Digest or thread of an earlier read of the same Item after a refresh.
+- `x-check-ids.ts` `markedXReplies` itself: a refresh can drop a reply while its Highlight stays, so its id must still be checked. Only the filter goes (P07-2).
+- `x-check-slice.ts` slices `old` and `recent`: they split by the age of the X posts after a job that failed or timed out.
+- `x-check-slice.ts` `startedAt > now + DAY_MS`: guards against a clock that was set back.
+- `x-check-batch.ts` `adoptedJob` and the kept `jobName`: a crash after X created the job, before its id was stored, gives a 409 on the next try.
+- `x-check-state.ts` `resetCheckProgress`: a Restore replaces the library while a run is open.
+- `x-api-token.ts` `previous` in `saveXApiLimits`: two tabs of today's build.
+- `x-api-spend.ts` `posts` and `users`: `roomFor` in `x-api-send.ts` computes the settled spend from them.
+- `x-passage-highlights.ts` `heldBySource`: a footnote or link reference makes the projected whole differ from its parts.
+- `x-joined-post.ts` `joinedCut`: a long post with quotes or follow-ups can pass the text limit today.
+- `x-api-posts.ts` `twitter.com` links and the keys `tweets` and `posts` in `includes`; `x-oembed.ts` and `x-paragraph.ts` `twitter.com` and `pic.twitter.com`: input from X, an outside service.
+- `x-api-map.ts` `conversation_id ?? id` and the optional fields in `x-api-posts.ts`: X leaves fields out.
+- `x-intake-answer.ts` `unsupported`: a bot can send an intake answer for a task of another kind.
+- `x-check-batch.ts` `job-conflict`: another Instance or app can hold X's one active job.
+
+## Files
+- read: /home/user/ts-src/src/features/x/core/x-api-answer.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-credits.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-map.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-metered.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-plan.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-posts.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-publish.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-read.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-request.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-send.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-spend.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-steps.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-stored.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-token.ts
+- read: /home/user/ts-src/src/features/x/core/x-api-usage.ts
+- read: /home/user/ts-src/src/features/x/core/x-author-sources.ts
+- read: /home/user/ts-src/src/features/x/core/x-author-thread.ts
+- read: /home/user/ts-src/src/features/x/core/x-blocks.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-apply.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-batch.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-charge.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-chunk.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-end.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-ids.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-lease.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-locate.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-lookup.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-manual.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-ports.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-refresh.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-slice.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-spend.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-state.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-step.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-view.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-wire.ts
+- read: /home/user/ts-src/src/features/x/core/x-check-withdraw.ts
+- read: /home/user/ts-src/src/features/x/core/x-check.ts
+- read: /home/user/ts-src/src/features/x/core/x-derived-withdraw.ts
+- read: /home/user/ts-src/src/features/x/core/x-embed-address.ts
+- read: /home/user/ts-src/src/features/x/core/x-inline-room.ts
+- read: /home/user/ts-src/src/features/x/core/x-intake-answer.ts
+- read: /home/user/ts-src/src/features/x/core/x-intake-state.ts
+- read: /home/user/ts-src/src/features/x/core/x-intake-writes.ts
+- read: /home/user/ts-src/src/features/x/core/x-intake.ts
+- read: /home/user/ts-src/src/features/x/core/x-joined-post.ts
+- read: /home/user/ts-src/src/features/x/core/x-oembed.ts
+- read: /home/user/ts-src/src/features/x/core/x-owed-reads.ts
+- read: /home/user/ts-src/src/features/x/core/x-paragraph.ts
+- read: /home/user/ts-src/src/features/x/core/x-part-withdraw.ts
+- read: /home/user/ts-src/src/features/x/core/x-passage-highlights.ts
+- read: /home/user/ts-src/src/features/x/core/x-passage-withdraw.ts

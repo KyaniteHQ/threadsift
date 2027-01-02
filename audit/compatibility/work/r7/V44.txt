@@ -1,0 +1,121 @@
+### V44-1 Cross-version reload message
+- Kind: removal, my choice
+- The special warning and Reload action assume a tab and Instance from different builds. Removing them loses guided recovery during mixed deployments.
+- Places: web/src/base/text.ts:327–330 OTHER_VERSION, web/src/base/version-message.ts:5, web/src/base/calls.ts:171, web/src/store/library-deletions.ts:32, web/src/store/delete-api.ts:51.
+- Proof: The callers infer version skew from any JSON schema mismatch or a 404 on guarded delete (5218ebc4, 0bc2eac0). Neither proves a version change. Keep throwing the schema error at calls.ts:172 and treat a missing route as refused deletion, never as confirmation that the Item is gone.
+- Needs a step first: Close old tabs before switching builds and reopen on the new Instance.
+
+### V44-2 Unreachable X details reader
+- Kind: removal
+- A second entry point always returns NOT_REQUESTED.
+- Places: src/features/x/core/x-source-reader.ts:59 xReader.details, src/features/source/core/source-reader.ts:21–38.
+- Proof: src/features/fetch/core/source-readers.ts:7–10 selects the whole reader. The sole details dispatch at src/features/fetch/core/fetch-read.ts:44–52 returns early for a capture or any reader with read, including X even on failure. Allow read alone in the interface introduced by e6696d51. Keep NOT_REQUESTED at x-source-reader.ts:71 for a genuine no-reader result.
+- Needs a step first: none
+
+### V44-3 Empty predicate fallback for owed X reads
+- Kind: removal
+- The final SQL zero fallback in owedXRead cannot be selected.
+- Places: src/features/x/core/x-owed-reads.ts:20–28.
+- Proof: Drizzle and only returns undefined for no defined conditions. Even the first equality is unconditional, and the post, payment and job exclusions are present too. Keep the complete filter and express its nonempty SQL type without an alternate predicate.
+- Needs a step first: none
+
+### V44-4 Reservation inputs on an initial claim
+- Kind: removal
+- Claim advertises two variable inputs for a reservation that never exists at admission.
+- Places: src/features/x/core/x-check-state.ts:43,102–103 Claim and claimedRun.
+- Proof: Both callers supply zero and null (src/features/x/core/x-check-batch.ts:82–87 and src/features/x/core/x-check-manual.ts:139–144), as does test/clock-set-back.test.ts:68–69. Initialize those columns directly on insert and replacement. Keep the columns and later update at x-check-state.ts:155–156 because x-check-charge.ts:67 records an actual reservation after admission.
+- Needs a step first: none
+
+### V44-5 Failed check count override
+- Kind: removal
+- The failed variant of Outcome still permits replacing looked at completion.
+- Places: src/features/x/core/x-check-state.ts:223,239 Outcome, endedRun.
+- Proof: After 16ed2937 only successful scheduled download supplies counts (src/features/x/core/x-check-step.ts:87–90). Failures pass a reason alone via x-check-end.ts:56–58, x-check-step.ts:150–151 or x-check-manual.ts:73–77,98. Preserve accumulated progress for failures, manual completion and empty batches.
+- Needs a step first: none
+
+### V44-6 Explicit undefined retry count
+- Kind: removal
+- Recorded.attempts accepts an explicit undefined in addition to omission.
+- Places: src/features/x/core/x-check-state.ts:136 Recorded.
+- Proof: Only src/features/x/core/x-check-step.ts:36 supplies attempts, always a number. Other calls omit it (x-check-charge.ts:67, x-check-batch.ts:40,49 and x-check-manual.ts:172). Keep optionality and SQL preservation. The neighboring balanceMicros gets explicit undefined at x-check-batch.ts:38.
+- Needs a step first: none
+
+### V44-7 Retained terminal download timestamp and cursor
+- Kind: removal
+- Failure preserves the download timestamp and every failure preserves the cursor, although only manual over-limit recovery consumes a terminal cursor.
+- Places: src/features/x/core/x-check-state.ts:240–241 endedRun.
+- Proof: src/features/x/core/x-check-step.ts:73–82 uses the timestamp returned while running, and x-check-state.ts:100 resets it on the next claim. The schema limits cursors to manual checks and timestamps to scheduled checks (src/core/schema/x-api-tables.ts:127). Only x-check-manual.ts:40–41 resumes a failed cursor, for over-limit. Keep running checkpoints and that specific resume path.
+- Needs a step first: none
+
+### V44-8 Library rendered without its paste provider
+- Kind: removal
+- Both consumers silently render nothing when the context is absent.
+- Places: web/src/library/LibraryPaste.tsx:10,27,33.
+- Proof: web/src/app/Library.tsx:19–34 always wraps both screens. The only consumers are web/src/library/LibraryMasthead.tsx:16, EmptyLibrary.tsx:15 under LibraryPage.tsx:54, and LibraryPage.tsx:56. web/src/library/use-library-paste.ts:58 always returns an object. Replace the silent fallbacks with a required context assertion and retain owner and search visibility controls.
+- Needs a step first: none
+
+### V44-9 Reader retry without a target
+- Kind: removal
+- Note.retry cannot take the null-target exit.
+- Places: web/src/reader/ReaderNote.tsx:47–50,59,64,155–160.
+- Proof: HeadNote always passes fetchRetry, constructing a paste target directly. The only other caller, web/src/reader/ReaderColumn.tsx:124–128, enables the button only with non-null item.retry. web/src/paste/use-paste.ts:36–46 returns null only for null retry. A click closure uses the same item that enabled the button. Keep the nullable helper for other callers.
+- Needs a step first: none
+
+### V44-10 Duplicate GitHub token branch
+- Kind: removal
+- The github-token case in noteOfCause cannot run.
+- Places: web/src/paste/paste-card.ts:53,68,104,110.
+- Proof: The only caller already returned for that cause at line 104, before the title check. Narrow the helper input and keep the early return so a saved title cannot hide the credential warning.
+- Needs a step first: none
+
+### V44-11 Ready paste card for a timed-out bot
+- Kind: unsure
+- The dedicated bot-timed-out open-retry branch expects a ready Item with a failure note.
+- Places: web/src/paste/paste-card.ts:190–196,219,255–262.
+- Proof: src/features/x/core/x-source-reader.ts:74 supplies the timeout note through gaveUpFetch, which sets reason to gave-up (src/features/item/core/fetch-result.ts:51,60–69). That produces failed, with its own retry. Reopening clears reason while retaining the note (src/features/item/core/settle.ts:111–112), normally yielding processing until a result replaces it.
+- Needs a step first: Verify whether concurrent job closure can leave that reopened Item ready with its note intact and check existing ready rows. Keep the note itself and failed-card retry.
+
+## Looked old but stays
+- src/features/x/core/x-owed-reads.ts:18 and web/src/reader/official-box.ts:48 handle Auto without a ready reader (src/features/x/core/x-reader.ts:37,72–73). Explicit choices produce the separate setup notes tested at test/official-box.test.ts:37–38.
+- src/features/x/core/x-source-reader.ts:27,49 handle an interrupted paid request and a rate wait without readyWhen (src/features/x/core/x-api-steps.ts:130). The budget wait supplies it at line 62.
+- src/features/x/core/x-check-state.ts:49,116,172 support current crash takeover, adoption by job name and repeated application after a hold (src/features/x/core/x-check-batch.ts:42–43).
+- web/src/base/x-text.ts:67–68 handle unreadable verification data with no note, with or without a saved copy (src/features/x/core/x-verify-publish.ts:25,35).
+- web/src/base/text.ts:308 is written by a same-build Restore of unfinished digest work (src/features/backup/core/restore-rewrites.ts:55).
+- web/src/paste/paste-card.ts:311 allows absent attempt time for a shared waiting notice (src/core/contract/share-address.ts:10 and web/src/paste/use-shown-card.ts:14).
+- web/src/reader/OfficialBox.tsx:63–64 and web/src/reader/official-box.ts:78 accommodate current external iframe origins and message encodings. The lint exception accompanies the origin check at OfficialBox.tsx:23.
+- test/provider-change-reopens.test.ts:63–193 covers live provider changes, retries and withdrawal during a bot task.
+- docs/architecture/repository-layout.md:15 protects the owner's one-time data conversion and behavior during internal rewrites. It does not require retaining previous readers or a migration chain (AGENTS.md:46).
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-state.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-owed-reads.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-service-trouble.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-source-reader.ts
+- read ~/.cache/threadsift-compat/src/src/http/web-headers.ts
+- read ~/.cache/threadsift-compat/src/test/official-box.test.ts
+- read ~/.cache/threadsift-compat/src/test/provider-change-reopens.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/blur-on-escape.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/text.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/x-api-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/x-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/ConfirmAction.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/InternalLink.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/confirm-flow.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryPaste.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/ServiceLines.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/service-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/paste-card.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/CodeBlock.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/OfficialBox.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/OriginalPost.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/PastedText.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/PostText.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/PostTextComponents.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderNote.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderOriginal.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/official-box.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/post-text.css
+- read ~/.cache/threadsift-compat/src/web/src/settings/AccessActions.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/PasskeyRemoval.tsx
+- read ~/.cache/threadsift-compat/src/web/src/store/waiting-api.ts
+- read ~/.cache/threadsift-compat/src/docs/architecture/repository-layout.md

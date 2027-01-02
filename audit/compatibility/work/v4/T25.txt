@@ -1,0 +1,129 @@
+# T25, hunt round 3
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy of the tree, which is deleted again. R3-T25-1 to R3-T25-4 were applied together there. `pnpm run typecheck`, `pnpm run check:writes` and Oxlint on the four changed files reported nothing. 22 test files passed, run one by one: `clock-set-back`, `highlight-anchor`, `highlights-page`, `passkeys`, `restore-highlights`, `x-check-charge`, `x-check-wire`, `x-daily-check`, `x-short-link-refetch`, all six `x-withdraw-*`, `model-verify`, `owed-reads`, `digest-key-retry`, `digest-withdrawn-wait`, `related-jobs`, `related-picks`, `tidying`. The full suite, the browser tests and the Worker tests were not run.
+
+## Covered
+- P02-4 -> R2-T16-2
+- P02-8 -> R1-T25-2 (the answer) and R1-T25-3 (the column). Its open question, whether the owner reads the column by hand, is answered there: the stored `refusal` stays for that
+- P12-5 -> T25-12. Its request to check other GitHub test answers is done: only `test/github-answers.test.ts` holds such answers, and the other repository there (`:92`) already has `private`
+- P12-7 -> T25-11 (stays; the finder names the same case, a host clock that ran ahead and was set back)
+- Q6-9 -> T25-11 (the same; "my choice" does not win over that case)
+- P13-1 -> T25-13
+- P32-3 -> T25-5
+- P33-1 -> T25-5 (the GitHub form reads its `status` and keeps it; the AI half is R1-T25-2)
+- P36-4 -> T25-5
+- P34-3 -> T25-3
+- P34-5 -> T25-2
+- P34-8 -> T25-7 (its "unsure" was settled there: Restore accepts a place that does not fit, and this was run)
+- P35-7 -> T25-9
+- Q10-19 -> T25-14
+- Q8-6 -> T25-14
+
+P36-3 is covered by T25-7 and Q8-7 by R1-T25-4, each except for places named below.
+
+## Changes to known entries
+### CHANGE T25-7
+- From: P36-3
+- Add places, all stay: `src/features/x/core/x-joined-post.ts:75-77` (`startsQuoted`, called only by `quotedEdit` in `x-passage.ts`); `test/x-withdraw-rows.test.ts:147` (`Removal.misplaced`).
+- Correct: nothing. The "unsure" of the candidate is settled by the run with a restored backup.
+- Verdict: unchanged (stays)
+
+### CHANGE R1-T25-4
+- From: Q8-7
+- Add places, all stay: `src/features/item-note/core/note-markdown.ts:50` (`noteMarkdown`, the `%%` in the early return). Without it a text whose only special mark is `%%` would be returned before `noteSyntax` sees it.
+- Correct: nothing. The candidate also names the escapes of `==` and of `#` before a word. They are in `plainMarkdown` (`src/core/kernel/markdown-escape.ts:77`), which the entry lists, and they stay for the same reason: text from strangers must show as plain characters in the program that opens the note.
+- Verdict: unchanged (stays)
+
+## New entries
+### R3-T25-1 Emptying the cursor and the download time of an X check that ended well
+- Verdict: delete now
+- Merged from: P34-4
+- What it is, and which older thing it serves: when an X check ends as done, two columns are set to null. When it ends as failed, the same two lines write each column back to itself. Nobody reads either value afterwards, and the next check sets both itself. Dead writes, no older build behind them.
+- Places:
+  - `src/features/x/core/x-check-state.ts:240` (`endedRun`, `cursor`): delete
+  - `src/features/x/core/x-check-state.ts:241` (`endedRun`, `downloadedAt`): delete
+- Proof:
+  - `cursor` has two readers. `continuedManual` (`src/features/x/core/x-check-manual.ts:176`) goes on with a running check. `manualInputs` (`:40-41`) takes it only from a check that failed with `over-limit`. So the cursor of a check that is done is never read.
+  - `downloadedAt` is read only by `stampedDownload` (`x-check-state.ts:172-176`), and only while the state is `running`.
+  - Each new check writes both columns in `claimedRun` (`:99-100`), for a first row and for an existing one.
+  - `reportedEnd` and `settledReservation`, which get the ended row, use neither. The table is not in an Export (`test/backup-tables.test.ts:61`).
+  - The line for `cursor` came with 337c131f (2026-12-06, #963), the one for `downloadedAt` with b18827cf (2026-12-20, #1092).
+- What you tried to save it: a check started again after a crash (it begins with `claimedRun`); a manual check after one that hit X's limit (it needs the cursor of the failed check, which stays in the row because nothing overwrites it); the CHECK `x_checks_trigger_columns` (`src/core/schema/x-api-tables.ts:125-128`), which looks at the kind of the check and not at its state.
+- Must keep working, and how to check it: both columns, their reset in `claimedRun`, and the cursor after `over-limit`. Run `test/x-daily-check.test.ts`, `test/x-withdraw-restore.test.ts`, `test/x-withdraw-marks.test.ts`, `test/clock-set-back.test.ts`.
+- Step first: none. An ended row then keeps its last cursor and time until the next check.
+- Goes before or with: easiest with T25-2 and R1-T25-1, in the same file
+- Rough lines that go: 2
+
+### R3-T25-2 `requireResidentKey` in the form for a new passkey
+- Verdict: delete now
+- Merged from: Q14-10
+- What it is, and which older thing it serves: a second way to ask the browser for a passkey that it can find by itself. It serves browsers that know only the first version of the passkey standard (WebAuthn Level 1). The line before it, `residentKey: "required"`, asks for the same.
+- Places:
+  - `web/src/data/passkey-api.ts:71` (`newPasskeyOf`): delete
+- Proof:
+  - The standard (WebAuthn Level 3, section on creating a credential) lets the browser look at `requireResidentKey` only when `residentKey` is not present. It says that the member "is retained for backwards compatibility with WebAuthn Level 1".
+  - The browser target is Baseline Widely available (`AGENTS.md:56`). MDN's compatibility data 8.1.14 gives `residentKey` for Chrome from 89, Firefox from 114 and Firefox for Android from 128. For Safari that data names neither member; WebKit's current source has both in its interface.
+  - `@simplewebauthn/browser` reads the member only to choose the code of an error (`identifyRegistrationError.js`). `fromDevice` (`web/src/data/passkey-api.ts:24-33`) tells only "already registered" from everything else, so the screen says the same.
+  - It came with the passkeys, 94d0bedd (2026-12-30, #1442). No test names it.
+- What you tried to save it: the standard also says that a site should set the member to true when `residentKey` is "required". That advice has no other purpose than Level 1. A password manager that answers in place of the browser could read only the old member; no such case was found, and it was not tested.
+- Must keep working, and how to check it: `residentKey` and `userVerification`. The server side does not change. `test/passkeys.test.ts` passed, but it does not run this function. So make one passkey by hand in Chrome, Firefox and Safari, and sign in with it.
+- Step first: none. Passkeys that exist are not affected.
+- Goes before or with: nothing
+- Rough lines that go: 1
+
+### R3-T25-3 `taskId` and an empty list of writes as inputs of a refused AI task
+- Verdict: delete now
+- Merged from: Q14-13 (and the default beside it)
+- What it is, and which older thing it serves: `refusalOutcome` takes an optional `taskId` that it ignores, and a default for `writes` that never applies. Dead inputs, no older build behind them.
+- Places, in `src/features/ai/core/guarded-outcome.ts`:
+  - `:96` (`refusalOutcome`): `writes` without `= []`
+  - `:98`: in place of `Guarded &`, write `writes: JobWrites` as a field of the object type that follows
+  - Stays: the interface `Guarded` (`:18-21`), which `guardedOutcome` (`:51`) and `lostOutcome` (`:80`) use
+- Proof: the function takes the task from `result.taskId` (`:106`) and never reads the other one. Its only caller is `refusedOutcome` in `src/features/ai/core/ai-kind-model.ts:27-32`. It passes no `taskId` and always passes `writes`. The type check passes with the change.
+- What you tried to save it: a refusal without a task, for example before one is opened. `result.taskId` can be null for that.
+- Must keep working, and how to check it: a refused task is retried or closed as before. Run `pnpm run typecheck`, `test/digest-key-retry.test.ts`, `test/related-jobs.test.ts`, `test/tidying.test.ts`.
+- Step first: none
+- Goes before or with: nothing. It does no harm if it stays.
+- Rough lines that go: parts of 2
+
+### R3-T25-4 The wider test for a Highlight whose place X withdrew
+- Verdict: delete after a step
+- Merged from: P13-7
+- What it is, and which older thing it serves: when X withdraws the words under a Highlight, Threadsift marks the row so that it never attaches again: no place, no context and the number 1 in `hint`. The reader of this mark accepts every number above 0. That also takes in rows from before 27 December 2026, which kept the place they once had as their number. The gain is very small: one comparison becomes exact.
+- Places:
+  - `src/features/item/core/highlight-places.ts:39` (`placeWithdrawn`): `hint === WITHDRAWN_HINT` in place of `hint > 0`. The rest of the function and the constant stay.
+- Proof:
+  - `reanchoredPost` (`:140`) is the only code that writes the mark, and it writes 1. Before 6a78d6a0 (2026-12-27, #1324) the same function emptied the contexts and left `hint` as it was. That commit brought in the constant and the wider test together. It does not say why the test is wider.
+  - `migrations/0002_one_digest.sql:149` writes 1 too.
+  - A new Highlight after the first character always has a `prefix`, because the save compares it with the text (`src/features/item/core/highlights.ts:168`). One over the whole text has `hint` 0.
+- What you tried to save it:
+  - Today's build can make one other row with empty contexts and a number above 1. It happens when left-out quoted posts are withdrawn from an Item whose text is in a file: `reanchoredPost` then looks for the contexts in an empty text (`src/features/x/core/x-passage-writes.ts:88-92`, `src/features/item/core/content-withdraw.ts:189`). That row still has its place. If its words later vanish from the post and come back, the wider test keeps it unattached, and the exact test attaches it again. Its words were not withdrawn, so nothing is lost. This was read from the code; only the empty answer of `selectorAt` was run.
+  - A backup that was changed by hand can hold any number. With the exact test such a row could attach again, but only where its words still stand in the post.
+- Must keep working, and how to check it: a Highlight on a withdrawn X passage stays unattached after a refresh and after a Restore. Run the `test/x-withdraw-*.test.ts` files, `test/restore-highlights.test.ts` and `test/highlight-anchor.test.ts`.
+- Step first: convert the old rows, or a Highlight on withdrawn words could attach again at the next refresh. Check with `select count(*) from highlights where status = 'gone' and comment_id is null and prefix = '' and suffix = '' and hint > 1`. If it is not 0, run `update highlights set hint = 1 where status = 'gone' and comment_id is null and prefix = '' and suffix = '' and hint > 1`. A backup made before this can bring old rows back, so make a new one afterwards.
+- Goes before or with: the one-time conversion for the new baseline, together with T25-13. Do the check of T25-13 first, because it asks about the same kind of row.
+- Rough lines that go: 0 (one comparison)
+
+### R3-T25-5 Other spellings of a link in the check of a Grok Bot answer against X
+- Verdict: stays
+- Merged from: P35-9
+- What it is, and which older thing it serves: Threadsift compares each text that the Grok Bot sends with what X shows. It accepts a link as its `t.co` address, as the words X shows for it, or as the address it leads to. It accepts a link to a photo also as `pic.x.com/…`. The finder asks whether only the removed reader with the Grok command line needed this.
+- Places, all unchanged: `src/features/x/core/x-oembed.ts:110-130` (`withoutMedia`, `agrees`), `resolutionsNeeded`; `src/features/x/core/x-verify.ts` (`resolution`, `resolvedAll` and their use in `checkedPost`); `src/features/x/core/x-verify-state.ts:58-60` (`costOf`); `test/x-oembed-rules.test.ts`, `test/x-oembed-fixtures.ts` (`BAND_TEXT`, `BAND_RESOLVED`).
+- Proof:
+  - The check was not made for the command line alone. 793c7533 (2026-11-14, #335) says: "The check against X is a job step on both routes", and names the Grok Bot as the second one. The Grok Bot is still a reader of today.
+  - A language model types these texts into a file by hand (`bot/skills/threadsift/SKILL.md:66`). X's answer holds all the spellings for it: the same skill asks for `entities`, and names `display_url` and `expanded_url` (`:74`). So a text with the address or the shown words in place of the `t.co` link is varied input of today, even though the skill asks for a verbatim copy.
+- What would break without it: such a text would be rejected although it says what X shows. A reply or a quoted post would then be dropped, and for the post itself the whole read would be refused. The test "verifies the text of recorded posts" holds such a case (`BAND` with `BAND_TEXT`).
+- What you tried to save the finder's side: a bot that always copies exactly needs only the `t.co` form. The repository holds no recorded bot answer that shows how often it does not. But the input comes from outside, and the code does not recognise an old form.
+- Step first: none
+- Rough lines that go: 0
+
+### R3-T25-6 The version of Claude Code that the recommended model needs
+- Verdict: stays
+- Merged from: Q2-25
+- What it is, and which older thing it serves: at its start the container asks `claude --version` and offers the recommended choice, Sonnet 5.6, only from 2.1.354 on. The finder took it for support of an older program.
+- Places, all unchanged: `src/targets/node/claude-code.ts:43-58` (`VERSION_OUTPUT`, `VERSION_UNKNOWN`, `supportsSonnet56`), `:127`, `:226-233` (`recommendationOf`), `:260`; `test/cli-sign-in.test.ts:51-74`; `docs/guides/providers.md:19` and `:58`; `CHANGELOG.md:80`.
+- Proof: Claude Code is an outside program that the owner installs and updates by himself, in the volume `/data/cli` (`Containerfile:22`). An update of Threadsift's image does not touch it. So today's build can meet any version of it. b7638678 (2026-12-25, #1193) gives the reason: Sonnet 5.6 needs Claude Code 2.1.354. The check holds back a choice that the installed program cannot run; it does not serve an older Threadsift.
+- What would break without it: with an older Claude Code, Settings would offer the recommended choice, and Verify and each Digest would ask for a model that this version does not support. Today the choice falls back to the program's own defaults, and Settings says so. The failure itself was not run.
+- What you tried to save the finder's side: a new install of today gets the newest version from npm, so it always passes. But nothing updates it afterwards, and the check also covers a program that gives no readable version.
+- Step first: none
+- Rough lines that go: 0

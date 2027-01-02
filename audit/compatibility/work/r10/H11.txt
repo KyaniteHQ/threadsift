@@ -1,0 +1,105 @@
+# H11: history slice 0f1f93cc .. 8430304d (7 to 14 December 2026)
+
+### H11-1 Digest "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: A Digest whose `generation` is higher than its Item's. Only an old Export made such a pair: it read the Item row before a refresh and the Digest row after it (654bde46, #1039). The two rules "current" and "stored" (`DigestRule`) exist only to treat that row differently in the Reader and in files.
+- Places: `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; `src/features/catalog/core/filing.ts:41`; `src/features/item/core/search.ts:152`; `src/features/item/core/search-rebuilt.ts:125,170,171`; the `rule` parameter in `src/features/item/core/thread-generation.ts`, `thread-store.ts:21-40`, `thread-read.ts:116-148`, `item-selection.ts:58`, `digest-reads.ts:66`, `src/features/item-note/core/plan-source.ts:50`, `src/core/digest-state/tidying-rows.ts:61`; `tools/checks/writes/derived-rows.ts:34,251,252` (`DIGEST_AHEAD`); `docs/architecture/module-rules.md:45`; tests `test/served-reads.test.ts:70,118`, `test/digest-state.test.ts:136-160`.
+- Proof: A live Instance cannot make the pair. A Digest is published only while `items.generation` equals its own (`generationCurrent`, `digest-input.ts:54`), `digestCarried` copies the Item's number after it was raised (`digest-opening.ts:48`), and every other write only adds 1. An Export cannot make it either since b18827cf (#1092): triggers log each change, change passes write the changed rows again, and the last slice commits only when `library_changes` holds nothing newer (`export-checkpoint.ts`, `sliceHolds`). Restore takes only a zip of the same migration. Both tests make the state with a raw `update digests set generation = generation + 1`.
+- Keep: "no Digest at all" (`hasDigest`) and "Digest older than the text" (`hasOlderDigest`), which are current states. What is left of `hasCurrentDigest` is `hasDigest`.
+- After the removal: no check refuses a hand-edited zip with such a pair. Today Restore accepts it and the code above copes. If the owner wants it refused, that is a new rule in the Restore check, not a reason to keep this code.
+- Needs a step first: on each Instance, `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation`. An Instance once restored from an Export older than #1092 can hold such rows. Refresh those Items (the next fetch that stores text drops the Digest), or convert the rows once, before the code goes.
+
+### H11-2 Restore ends "old" AI tasks when it finishes
+- Kind: removal
+- What / which older thing it serves: `oldTasks: supersededTasks(db, true)` in the finishing unit. It failed the running `ai_tasks` rows that an older zip brought along (5edeb461, #998).
+- Places: `src/features/backup/core/restore-finish.ts:35` and its import at line 3. `supersededTasks` itself stays (`job-close.ts`, `digest-withdraw.ts` and others use it).
+- Proof: `ai_tasks` is not in `BACKUP_TABLES` (`backup-tables.ts:27`), so no zip holds a task. The start of a Restore deletes every task (`restore-start-clearing.ts:18`, `deletedTasks(db, true)`). Until the finish none can be added: `insertTask` writes through `heldBatch` (`src/features/ai/core/ai-task-writes.ts:38`), which refuses while a Restore holds the library. So the statement always matches 0 rows.
+- Needs a step first: none, if no Restore is running during the update.
+
+### H11-3 Job number read from restored file keys in the rows
+- Kind: removal
+- What / which older thing it serves: `EMBEDDED_JOB_ID`, the first half of `max(EMBEDDED_JOB_ID, mappedJobId)`. It served Restores that wrote files straight under their `items/` key, before each Restore got its own objects (47cd2d3c, #1127, "reads both layouts").
+- Places: `src/features/backup/core/named-files.ts:12` (`EMBEDDED_JOB_ID`, and `FOLDER` at line 10); `src/features/backup/core/restore-sequences.ts:9,48`.
+- Proof: The files phase goes through every key of `NAMED_FILES`. Each one that parses as a file key gets a row in `item_file_objects`, whether the file is present or missing (`restore-files.ts`, `filesUnit`, `restoredFiles`), and a key that does not parse is cleared as missing. `mappedJobId(restoreId)` reads the highest job number from exactly these rows, and the library takes no other file meanwhile. So the first half is never higher than the second.
+- Keep: `jobKeyWrites` with `mappedJobId` alone. Without it a new job could reuse a restored key and `resolvedFile` would answer with the restored object. Keep `NAMED_FILES` and `repairBytes`.
+- Needs a step first: none, if no Restore is running during the update.
+
+### H11-4 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading percent that was replaced by `opened`. The column is always null.
+- Places: `src/core/schema/item-tables.ts:19-33,54,64-67` (`READING_PROGRESS_MIN/MAX`, `readingProgressColumn`, checks `items_reading_progress_check` and `items_read_at_end_check`); `migrations/0000_library.sql:48,55`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30`; the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: No code in `src` reads or writes a value; the only uses are the list above. `0002_one_digest.sql:210-212` moved the old values to `read_to_end` (now `opened`) and set the column to null. The doc gives one reason for it to stay: `items` cannot be rebuilt in a migration. A new single baseline has no such limit.
+- Needs a step first: the new baseline (roadmap item 1). The owner's databases have to be moved to it by a copy of the rows, because a table CHECK names the column and D1 cannot drop it in place.
+
+### H11-5 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: Stored Reddit comments, which no longer exist.
+- Places: `src/core/schema/thread-tables.ts:63`; `migrations/0000_library.sql:744`; the second half of the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`item-contract.ts:14`), `threads` already allows only `x`, and `0002_one_digest.sql` deleted all Reddit comments. After the removal the CHECK refuses such a row, as the one of `threads` does.
+- Needs a step first: the new baseline, as in H11-4.
+
+### H11-6 Migrations 0001 to 0008 and their tests
+- Kind: removal
+- What / which older thing it serves: The chain that converts a database made at an earlier step, including the data conversions in 0002, 0006, 0007 and 0008. The same squash was done once before (c1269568, #1003) and the chain grew again.
+- Places: `migrations/0001_daily_copy.sql` to `0008_highlight_note.sql`, `migrations/meta`; `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`.
+- Proof: An empty database needs only the final schema. The runner, `test/d1-migrations.test.ts` and the seed rows stay.
+- Needs a step first: bring every Instance to 0008, move its ledger to the new baseline, and take a new Export, because every earlier zip is then refused (`other-release`).
+
+### H11-7 Undo of a schema with a rollback file
+- Kind: removal, my choice
+- What / which older thing it serves: `--rollback` of the migration dry run, and the guide to undo a migration so that an older build runs again. The repository holds no rollback file since c1269568 deleted them all.
+- Places: `tools/checks/migration-dry-run.ts:20,76,88,104`; `tools/checks/migration-compare.ts:189` (`rolledBack` and what only it uses); `docs/architecture/ci-releases-and-rollback.md:73` (second sentence), `:191`, `:192`.
+- Proof: No workflow, script or test calls the option (`git grep` finds only the tool and the doc). Its only purpose is to run an older build on a newer database.
+- What he loses: a tested way back that keeps the writes made after a migration. Going back to the database copy or D1 Time Travel from before the update (`:190`) still works and loses those writes.
+- Needs a step first: none
+
+### H11-8 Doc section "Deploying beside the previous release"
+- Kind: removal, my choice
+- What / which older thing it serves: The minutes in which the previous Worker serves the migrated database. Only documentation is left of the overlap rules of this slice (legacy columns, two-release drops).
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: The section itself says that no migration has to avoid the problem before v1.0.0, and no code refers to it.
+- What he loses: the note on which schema changes break the old Worker, useful again after v1.0.0. In those minutes writes of the old Worker can fail with a database error.
+- Needs a step first: none
+
+### H11-9 First store listing 0.9.0
+- Kind: removal
+- What / which older thing it serves: A doc bullet about the review of Extension version 0.9.0.
+- Places: `docs/architecture/ci-releases-and-rollback.md:163`.
+- Proof: Line 168 of the same file says that 0.9.1 was submitted on 2026-12-27, so the plan "if Chrome still reviews 0.9.0, the workflow cancels that review" describes a past state.
+- Keep: the cancel of a pending older review in `tools/extension-chrome-upload.ts:124`. Any two releases close together reach it.
+- Needs a step first: none
+
+### H11-10 Chrome sign-in with a stored service account key
+- Kind: unsure
+- What / which older thing it serves: The second way to sign in to the Chrome Web Store, from before a run had proven the short-lived token (51089814, #867).
+- Places: `tools/extension-store-access.ts:23,24,31,67-74,77,185` (kind `key`); `tools/extension-stores.ts:98-102`; `.github/workflows/release.yml:357,358`; `.github/workflows/extension-stores.yml:69,70`; `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback").
+- Proof: The submission of 0.9.1 used the token (041a3a10). The key path runs only when the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty. I cannot see the repository's variables and secrets, so I cannot prove that this never happens. It is not a retry: when the Google step fails, the job stops.
+- Needs a step first: check that the variable is set in the environment `extension-stores`, then delete the two key secrets.
+
+### H11-11 Guards for the files of the deleted design prototype
+- Kind: unsure
+- What / which older thing it serves: `design/prototype/`, whose tracked files went in d320395e (#1160).
+- Places: `.gitignore:1,2`; `.dockerignore:3`; `vite.web.config.ts:21,22`; `test/dev-server-files.test.ts:18`; `AGENTS.md:56` ("never edits the prototype's data files") and `:88`; `docs/architecture/development-environment.md:65`.
+- Proof: The folder is not in the tree and nothing reads it. But `data.json` and `img/` were never tracked and hold the owner's real saves, so a copy can still lie in his checkout. While it does, these lines keep it out of git, the image and the dev server.
+- Needs a step first: delete `design/prototype/` in every checkout, then remove the lines.
+
+## Looked old but stays
+- `BOT_ADDRESSES` (`src/http/app.ts:15`) and `kindForBot` (`bot-task-kinds.ts:25`): burden for the installed bot, but from later commits than this slice and already in roadmap item 3; left to the angles for the bot.
+- `forbidden` with and without the "Bot setup" line (`bot/scripts/threadsift.sh:59`, `bot/update.md`, setup skill): a token that is not the newest one is a current state. The branch for scripts older than bot-v21 is gone.
+- Bot words `older <tag>` and state `ahead`: the bot and the Instance are updated apart, and the check refuses to move back.
+- `other-release`, `other-build`, `EXPORT_FORMAT` and `RESTORE_ID_LIMIT`: they only refuse a zip.
+- `open_work`, `pending_page`, `pending_page_address` and `ITEM_REWRITES`: today's Export writes them for work it caught unfinished, and Try again uses them.
+- `threadsift-database` header and 412 `library-changed`: a tab of the same build is stale after a Restore.
+- `spent_reset_codes`, `spentResetCodeIn`, the three reset ways and "Use a code you already set": each belongs to a current install or reset.
+- `"locks" in navigator` (`entered-library.ts:41`, `look-queue.ts:212`): an Instance on plain HTTP has no Web Locks.
+- Comment kind `more`: the X reader still writes it (`thread-rows.ts:22`).
+- `.git-blame-ignore-revs`: serves reading the history, not an older build.
+- `projectScopedOptionalPeers` and the `css-what` and `minimatch` overrides: the parents they name are still in the lockfile.
+- `PRESET_RULES` and `PRESET_OVERRIDES`: they adjust the current lint preset.
+- Migration statements that insert into `guards`: they protect an unfinished Restore in any future migration; the ones in 0002 to 0008 go with H11-6.
+
+## Covered
+- Read in full: the messages of all 109 commits of the slice (5,057 lines, no filter).
+- Checked and found gone from today's tree: resealing of v1 secrets, the Grok CLI reader and its settings, owner password words, binding of the bot token by name, `legacyReadState`, `item_note_format`, `COLUMNS_OF_ANOTHER_BUILD`, `read_to_end` fallbacks, `recordsOpenWork` and the "unrecorded" counts, Export formats 1 and 2 (`again/`), the old Note draft key, the capped `related_pick` job, the baseline move steps, the upgrade rehearsal, the copy script, the vendored anti-slop rules, the UI notes server with its MCP entries and package, and the store refusal check.
+- Partial: for H11-1 I followed the callers by search and by reading, not by removing the code and running the tests. I ran no test and built no database. I read the changelogs only where a search led there.
+- Not followed: leftovers that come only from commits outside the slice, except H11-5, H11-8 and H11-11, which I met on the way.

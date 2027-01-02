@@ -1,0 +1,124 @@
+# P30
+
+All three entries are leftovers in test helpers of this share. None is reachable from the product, and none needs a data step. With all three removed in a throwaway copy, `x-intake-answer`, `x-intake-stale` and `x-verify-job` passed (16 tests); types and lint were not checked.
+
+### P30-1 Unread `supplied` column in the test helper `itemRow`
+- Kind: removal
+- What / which older thing it serves: `itemRow` counts the Item's rows in `supplied_digests` and returns them as `supplied`. It served earlier assertions of the X link tests that are gone.
+- Places: `test/x-intake-rows.ts:27` (`ItemRowSchema.supplied`), `test/x-intake-rows.ts:34` (the subselect `(select count(*) from supplied_digests ...) as supplied`)
+- Proof: The callers are `test/x-intake-answer.test.ts:41`, `test/x-intake-stale.test.ts:55` and `test/x-verify-job.test.ts:72`, `:89`, `:136`. They read only `reason`, `fetch_result` and `generation`, and none compares the whole row. `grep '\.supplied\b' test` finds nothing. Only the helper goes: the table `supplied_digests` itself is current and is not part of this entry.
+- Needs a step first: none
+
+### P30-2 Unread `leftOut` and `post.replies` in the test schema of a stored X thread
+- Kind: removal
+- What / which older thing it serves: `ThreadRepliesSchema` keeps the optional `leftOut` and the reply count `post.replies` of a stored thread. Their only reader was a test that commit 28bc8046 (24 December 2026, #1162) deleted.
+- Places: `test/x-intake-rows.ts:44` (`leftOut`), `:45` (`post`)
+- Proof: The deleted test asserted `[verification?.thread.post.replies, verification?.thread.leftOut]`. The callers of `verificationRow` today (`test/x-intake-answer.test.ts`, `test/x-verify-job.test.ts`) read `thread.replies`, `digest`, `judged` and `revision`, or compare two reads of the same row with each other (`test/x-verify-job.test.ts:219-224`). Without the two lines the schema drops the keys and every assertion stays the same. The product fields are current: `leftOut` is written in `src/features/x/core/x-replies-ranked.ts:170-174`, and `test/x-verify.test.ts:73` checks both by another way.
+- Needs a step first: none
+
+### P30-3 Special replies in `largeThreadOf` that only a deleted test needed
+- Kind: removal
+- What / which older thing it serves: The fixture builds a reply with a missing parent, a blank reply, a nested reply, a reply by the author and a reversed order. They were the cases of the deleted test that checked the exact list of kept replies.
+- Places: `test/x-intake-bodies.ts:25-28` (`entries[0]` to `entries[3]`), `:30` (`entries[99]`), `:32` (`toReversed()`)
+- Proof: Commit 28bc8046 (#1162) deleted the test that asserted the offsets `100, 99, 98, 43 to 4, 1`. The one caller left, `test/x-intake-answer.test.ts:85`, asserts only that the reply with offset 99 is kept because the owner's Digest picked it. That needs the 100 plain replies and `entries[98]` with no likes (`:29`), which stay. No assertion depends on the other five replies or on the order.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/x-oembed-rules.test.ts:86-94`, `pic.twitter.com` beside `pic.x.com`: X itself still writes `pic.twitter.com` in the recorded answers of its embed service, and a bot can send either form.
+- `src/features/x/core/x-oembed.ts:27`, `twitter.com` in the address of an embed answer (the recorded answers in `test/x-oembed/` all say `x.com`): an outside service decides the host, and no earlier Threadsift build is involved. It has been there since the first version of the check (793c7533).
+- `test/x-oembed/status-404.html` with its many `twitter.com` links: the recorded 404 page of X, read by `test/x-oembed.test.ts:14`.
+- `test/x-paid-read-once.test.ts:54`, an Item with `fetch_result` `not-requested` and no note: today's build stores this when the reader is `auto` and no reader is set up (`x-reader.ts`, `NO_READER`).
+- `test/x-paid-read-once.test.ts:73`, the task name `owed-x-release`: a current scheduled task built in `src/core/compose/owed-reads.ts:54`.
+- `x_api_spend.posts` and `users`, which the Settings view does not show: `roomFor` uses them for the room left once running reads settle, and the daily usage log prints them (`x-api-send.ts`, `x-api-usage.ts`).
+- `x_checks.job_name` taken from the previous row and the 409 case in `test/x-check-wire.test.ts:9`: after a crash between X creating the job and the Instance storing its id, the next run finds its own job by that name.
+- `test/x-daily-check.test.ts`, the slices `old` and `recent` behind it: they split a check by the age of the posts after X fails or times out on all of them.
+- `test/x-left-out-posts.test.ts`, "a newer version of the post": a second Paste of the same post, which is a current action.
+- `useInSetting()` branches with page classes in `web/src/kit`: the sign-in, setup, reset and Bot setup pages use the same parts outside Settings.
+- CSS names `ai-form`, `ai-actions` and `tok-scope-name` in `SettingsForm.tsx` and `CheckOption.tsx`: the names come from earlier pages, but Bot setup, and for `tok-scope-name` also the reset page, still use the rules.
+- `SequencedAnnouncement`'s `delay`, `RadioChoice`'s `focusKey`, `EmptyState`'s `demoLine`, `InternalLink`'s `aria-current="true"`: each has a caller today.
+- `view-text.ts` `EMPTY_VIEW.all`, an empty text: it completes the table for the type and serves no older build.
+- `FormField.tsx` and `SequencedAnnouncement.tsx`, hidden and repeated announcements: they serve screen readers of today.
+
+## Files
+- /home/user/ts-src/test/x-api-plan.test.ts: read
+- /home/user/ts-src/test/x-api-room.test.ts: read
+- /home/user/ts-src/test/x-api-spend.test.ts: read
+- /home/user/ts-src/test/x-api-stored.test.ts: read
+- /home/user/ts-src/web/src/store/use-filters.ts: read
+- /home/user/ts-src/web/src/store/use-hidden.ts: read
+- /home/user/ts-src/web/src/store/use-lookup.ts: read
+- /home/user/ts-src/web/src/store/use-navigation.ts: read
+- /home/user/ts-src/web/src/store/use-open-item.ts: read
+- /home/user/ts-src/web/src/store/use-opened.ts: read
+- /home/user/ts-src/web/src/store/use-return-focus.ts: read
+- /home/user/ts-src/web/src/store/view-text.ts: read
+- /home/user/ts-src/web/src/store/waiting-api.ts: read
+- /home/user/ts-src/web/src/kit/ActivateKey.tsx: read
+- /home/user/ts-src/web/src/kit/Alert.tsx: read
+- /home/user/ts-src/web/src/kit/Announcement.tsx: read
+- /home/user/ts-src/web/src/kit/AuthShell.tsx: read
+- /home/user/ts-src/web/src/kit/CheckOption.tsx: read
+- /home/user/ts-src/web/src/kit/Command.tsx: read
+- /home/user/ts-src/web/src/kit/ConfirmAction.tsx: read
+- /home/user/ts-src/web/src/kit/CopyableSecret.tsx: read
+- /home/user/ts-src/web/src/kit/Countdown.tsx: read
+- /home/user/ts-src/web/src/kit/DemoNotice.tsx: read
+- /home/user/ts-src/web/src/kit/Dialog.tsx: read
+- /home/user/ts-src/test/x-author-pictures.test.ts: read
+- /home/user/ts-src/test/x-check-charge.test.ts: read
+- /home/user/ts-src/test/x-check-fixtures.ts: read
+- /home/user/ts-src/test/x-check-wire.test.ts: read
+- /home/user/ts-src/test/x-cover-excerpt.test.ts: read
+- /home/user/ts-src/test/x-daily-check.test.ts: read
+- /home/user/ts-src/test/x-intake-answer.test.ts: read
+- /home/user/ts-src/test/x-intake-bodies.ts: read
+- /home/user/ts-src/test/x-intake-fixtures.ts: read
+- /home/user/ts-src/test/x-intake-giveup.test.ts: read
+- /home/user/ts-src/test/x-intake-refused.test.ts: read
+- /home/user/ts-src/test/x-intake-rows.ts: read
+- /home/user/ts-src/test/x-intake-stale.test.ts: read
+- /home/user/ts-src/test/x-lease-apply.ts: read
+- /home/user/ts-src/test/x-left-out-posts.test.ts: read
+- /home/user/ts-src/test/x-oembed-cut.test.ts: read
+- /home/user/ts-src/test/x-oembed-fixtures.ts: read
+- /home/user/ts-src/test/x-oembed-rules.test.ts: read
+- /home/user/ts-src/test/x-oembed.test.ts: read
+- /home/user/ts-src/test/x-oembed/arabic.json: read
+- /home/user/ts-src/web/src/kit/EmptyState.tsx: read
+- /home/user/ts-src/web/src/kit/FieldAnnouncer.tsx: read
+- /home/user/ts-src/web/src/kit/FieldTop.tsx: read
+- /home/user/ts-src/web/src/kit/FormField.tsx: read
+- /home/user/ts-src/web/src/kit/HelpTip.tsx: read
+- /home/user/ts-src/web/src/kit/Icon.tsx: read
+- /home/user/ts-src/web/src/kit/InternalLink.tsx: read
+- /home/user/ts-src/web/src/kit/LoadMore.tsx: read
+- /home/user/ts-src/web/src/kit/OwnerKeyField.tsx: read
+- /home/user/ts-src/web/src/kit/OwnerKeyReveal.tsx: read
+- /home/user/ts-src/web/src/kit/PanelHead.tsx: read
+- /home/user/ts-src/web/src/kit/PlaceLink.tsx: read
+- /home/user/ts-src/web/src/kit/PlainSelect.tsx: read
+- /home/user/ts-src/web/src/kit/QuoteText.tsx: read
+- /home/user/ts-src/web/src/kit/RadioChoice.tsx: read
+- /home/user/ts-src/web/src/kit/SearchField.tsx: read
+- /home/user/ts-src/web/src/kit/SequencedAnnouncement.tsx: read
+- /home/user/ts-src/web/src/kit/SettingParts.tsx: read
+- /home/user/ts-src/web/src/kit/SettingsForm.tsx: read
+- /home/user/ts-src/web/src/kit/SettledAnnouncement.tsx: read
+- /home/user/ts-src/test/x-oembed/japanese-line-breaks.json: read
+- /home/user/ts-src/test/x-oembed/link-and-hashtags.json: read
+- /home/user/ts-src/test/x-oembed/long-cut-bare.json: read
+- /home/user/ts-src/test/x-oembed/long-cut-korean.json: read
+- /home/user/ts-src/test/x-oembed/long-cut-link.json: read
+- /home/user/ts-src/test/x-oembed/long-cut-media.json: read
+- /home/user/ts-src/test/x-oembed/long-cut-two-links.json: read
+- /home/user/ts-src/test/x-oembed/long-whole-links.json: read
+- /home/user/ts-src/test/x-oembed/reply-long-whole.json: read
+- /home/user/ts-src/test/x-oembed/reply-media-and-text.json: read
+- /home/user/ts-src/test/x-oembed/reply-media-only.json: read
+- /home/user/ts-src/test/x-oembed/reply-short.json: read
+- /home/user/ts-src/test/x-oembed/status-403.json: read
+- /home/user/ts-src/test/x-oembed/status-404.html: read
+- /home/user/ts-src/test/x-paid-read-once.test.ts: read
+- /home/user/ts-src/test/x-passage-marks.test.ts: read
+- /home/user/ts-src/test/x-passage-race.ts: read
+- /home/user/ts-src/test/x-picture-fixtures.ts: read

@@ -1,0 +1,109 @@
+# U2: parameters, options, defaults and results
+
+Places are `path:line` in `src` at d87f10a4.
+
+### U2-1 A Tidying goes to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the task kind `tidy` to `proposals`, the name of a feature removed in f83b25e0 (#1435). It serves only an installed bot skill that does not know `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), its two callers `src/features/ai/core/bot-task-send.ts:62` and `src/features/ai/core/ai-task-read.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:28` ("under the name its installed skill knows", assertion on line 38)
+- Proof: added in d33f7b97 (#1448). The architecture doc gives the only reason: "because its installed skill refuses a kind it does not know". The value is used only as the `kind` of the webhook body and of the task read. The bot script accepts any kind that matches `[a-z][a-z_]{0,39}`; only the kind list in `bot/skills/threadsift/SKILL.md:61` decides, and it names `proposals` but not `tidy`. Once that list says `tidy`, every kind can go out under its own name.
+- Needs a step first: change the skill to `tidy` in a new bot release and install it on the bot, before or together with the Instance. With the old skill, a Tidying ends as `unsupported-kind`.
+
+### U2-2 Kinds in the bot skill that no Instance sends
+- Kind: removal
+- What / which older thing it serves: the skill still lists `topic_overview`, `topic_proposals` and `disagreement_proposals`. They belong to Topic pages (#1436) and Proposals (#1435), both removed.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: a task kind is a key of `BotTaskKinds.work` (`src/features/ai/core/bot-task-kinds.ts:9`), `x_intake`, or the sample Digest. The work kinds are `digest`, `related_pick` and `tidy` (`src/core/contract/job-contract.ts:7`). `proposals` on the same line stays only as long as U2-1 does.
+- Needs a step first: none for the three names; they can go in the bot release of U2-1
+
+### U2-3 Supplied Digests are accepted by the old limits (12 Key points of 1,200 characters)
+- Kind: removal
+- What / which older thing it serves: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the limits of the Digest before #1441. They let a caller that writes by the old rules through, and let rows of the old form be read and restored.
+- Places: `src/core/contract/digest-schema.ts:9`, `:11`, `:13` (`KeyPointsSchema`), used by `SuppliedDigestSchema`, `ReaderDigestSchema` and `src/features/backup/core/restore-digest-cells.ts:27` and `:36`; `test/library.test.ts` (test "stores a Digest that a caller wrote by the old rules without its Summary…", with its `summary` field and 12 points)
+- Proof: before 71e9f1fc, `DIGEST_KEY_POINTS_MAX` was 12 and `LONG_TEXT_MAX` was 1200. That commit cut the form to 5 points of at most 200 characters (`src/core/contract/digest-text.ts:9`, `:13`), kept the old numbers under the name `ACCEPTED_*`, and says "A caller that still sends a `summary` or longer lists is not refused". Every Digest stored today passes `fittedPoints` (`src/features/digest/core/fitted-digest.ts:42`), so it fits the new limits. AI answers use `ModelDigestSchema`, which has no limits, so their trimming is not touched. Afterwards the same schema, with the current limits, answers 400. What is lost: an API caller that sends 6 to 12 points, or a longer point, is refused instead of cut.
+- Needs a step first: cut the stored `digests.key_points` and `supplied_digests.key_points` to the current form. No migration from 0001 on touches these columns, so old rows can still hold the long form, and the Item answer would then not fit its own schema. An Export made before that step is refused afterwards, so make a new one.
+
+### U2-4 The bot skill's Digest example still holds a `summary`
+- Kind: removal
+- What / which older thing it serves: the Summary, removed in 71e9f1fc (#1441). The bot still writes the field, and the Instance drops it silently.
+- Places: `bot/skills/threadsift/SKILL.md:121`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:26`) has no `summary`; `z.object` drops unknown keys. No other place reads it.
+- Needs a step first: none; it goes with the bot release of U2-1
+
+### U2-5 `DEFAULT '[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `ALTER TABLE … ADD … NOT NULL` needs a default for the rows that already exist, so 0002 gave the Digests of the time before #1441 an empty list.
+- Places: `migrations/0002_one_digest.sql:206`; `src/core/schema/digest-tables.ts` (`.default(sql\`'[]'\`)` on `fromComments`)
+- Proof: the only product insert is `digestReplaced` (`src/core/digest-state/digest-stored.ts:139`). Its one caller passes `DigestWriteInput.stored`, typed from `$inferSelect`, so `fromComments` is required (`src/features/digest/core/digest-writes.ts:17`). Restore writes every column by name (`src/features/backup/core/restore-rows.ts:91`). Only tests leave the column out, for example `test/digest-state.test.ts:49` and `test/guarded-delete-writes.test.ts:73`; they then have to name it.
+- Needs a step first: none; do it with the single baseline, because SQLite cannot drop a default in place
+
+### U2-6 A stored Look value that today's build does not know becomes the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` replaces an unknown value in `instance_look` with the setting's default. Such a value comes only from another build, for example the Styles `ink` and `reading-room`, removed in f2110d1e (#1145).
+- Places: `src/core/contract/look-contract.ts:55` (`storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), called in `src/features/access/core/instance-look.ts:12`
+- Proof: the table has two writers, `initializedLook` and `writeLook`. Both get a body that passed `LookValuesSchema`, a strict object of enums (`src/features/access/http/look-routes.ts:30`, `:38`). The table is not in the Export (`test/backup-tables.test.ts:34`, "destination-owns"), so a Restore cannot bring a value in. Afterwards `LookValuesSchema` refuses an unknown value in the web app.
+- Needs a step first: pick Style, Theme, Images and Width once in the new build on each Instance, or delete rows of `instance_look` with unknown values
+
+### U2-7 Second filter over Look values that were already checked
+- Kind: unsure
+- What / which older thing it serves: `knownLook` drops unknown settings and values one by one. 2c719f20 (#940) names "newer clients" as a reason for its handling during initialization.
+- Places: `src/features/access/http/look-routes.ts:31`, `:41`; `web/src/look/look-queue.ts:45`
+- Proof: in these three places the input has just passed the strict `LookValuesSchema`, so the filter can drop nothing. Unsure only because it may also be there to narrow the type. The uses of `knownLook` on localStorage text (`web/src/look/look-storage.ts`) are not meant here.
+- Needs a step first: none
+
+### U2-8 Parameter `itemId` of `hasOpenJob`
+- Kind: removal
+- What / which older thing it serves: the Obsidian copy. Its stale check was the caller that named another column (`hasOpenJob(undefined, sql\`${mirrorNotes.subjectKey}\`)`), and it went with 11b9f845 (#1434).
+- Places: `src/core/jobs/job-rows.ts:50`
+- Proof: all 11 calls in product code pass no second argument, and no test passes one. `hasOpenJobOf` (`:61`) keeps its own `itemId`, because `src/core/jobs/job-engine.ts:72` passes it.
+- Needs a step first: none
+
+### U2-9 Parameter `rule` of `selectItems`
+- Kind: removal
+- What / which older thing it serves: a read of Items with the `stored` Digest rule. No caller asks for it; which older caller did was not established.
+- Places: `src/features/item/core/item-selection.ts:58`, `:70`
+- Proof: the three calls (`item-selection.ts:75`, `search-rank.ts:60`, `detail-reads.ts:16`) pass two arguments, so the join is always `digestOn("current")`. `DigestRule` itself stays: `digestOn("stored")` is used in `digest-reads.ts:66`, `plan-source.ts:50`, `filing.ts:40` and `tidying-rows.ts:61`.
+- Needs a step first: none
+
+### U2-10 Parameter `rule` of `commentReadable` and `covered`
+- Kind: removal
+- What / which older thing it serves: a `stored` variant of "which comments can be read" that nobody asks for; origin not established.
+- Places: `src/features/item/core/thread-store.ts:21` (`covered`), `:36` (`commentReadable`); the call `src/features/item/core/thread-read.ts:51`
+- Proof: every caller passes `"current"` or nothing. `keptByDigest("stored")` (`thread-read.ts:127`) is a real use, but its `stored` branch does not call `covered`, so `covered` only ever sees `"current"`.
+- Needs a step first: none
+
+### U2-11 Answers for a Grok Bot task that this build cannot describe
+- Kind: unsure
+- What / which older thing it serves: an open task whose kind or context another build wrote.
+- Places: `src/features/ai/core/ai-task-read.ts:22`, `:34` (`unsupported`); `src/features/ai/http/ai-task-routes.ts:26` (the 400 of the read route) and `:70`; `src/features/ai/core/bot-task-send.ts:58` (`webhookBodyOf` gives null)
+- Proof: today's build opens bot tasks only with the kinds of `BotTaskKinds`, and with a context that it serialised itself. `describerOf` knows all of them, and a task that ended is already `closed` before this point. So the null cases need a row from another build. Unsure because the check also catches a damaged context, and `describe` has to return something for it. The 400 `unsupported-task` of the two answer routes is NOT meant: the bot can post a task to the wrong route (`test/x-intake-answer.test.ts:139`).
+- Needs a step first: let the open bot tasks end, or stop them, before the update
+
+### U2-12 Defaults that no caller falls back to
+- Kind: unsure
+- What / which older thing it serves: no older build could be linked to any of these. Each default is dead because every product caller passes the value. They are listed so that nobody has to search again; removing them is tidying, not the end of a compatibility path.
+- Places: `src/features/access/core/bearer.ts:30` (`grammar = "rest"` of `bearerOf`; the same default of `presentedToken` at `:41` is used); `src/features/item/core/thread-generation.ts:10` (`rule` of `publishedGeneration`); `src/features/item/core/thread-store.ts:26` (`rule` of `keptByDigest`); `src/features/item/core/withdrawal-read.ts:193` (`passages = []`); `src/core/jobs/job-waiting.ts:55` (second argument of `deferredDue`); `src/http/served-document.ts:84` (`demo = false`); `web/src/base/calls.ts:197` (`options = {}` of `parsedOrNull`); `web/src/reader/highlight-marks.ts:174` (`quotes?`, `headPicture = null`)
+- Proof: the compiler API found no product call that leaves these arguments out.
+- Needs a step first: none
+
+## Looked old but stays
+- `except: "fetch"` of `wokenWaits` (`src/core/jobs/job-waiting.ts:86`): both callers that pass it pass the same value, but two others pass nothing. An X read stays with the bot when the Provider or the language changes.
+- `previous: null` and a missing `previous` in `import` (`src/core/contract/import-contract.ts:35`): two different writes, "only when new" and "without a check" (`src/features/paste/core/import-cursor.ts:30`).
+- `authorId` optional in X threads (`src/core/contract/x-wire.ts:77`): the X API gives it, and the bot's schema forbids it (`:103`); the comparison by name serves bot threads.
+- `default("false")`, `default([])`, `nullish()` in the schemas for GitHub, X, Claude Code and Codex answers and for environment variables: outside input.
+- `language` of `ModelDigestSchema` read through `preprocess`: an AI answer can leave it out.
+- Column defaults of `exports`, `restores`, `items`, `x_api_*`, `ai_tasks.answer_refusals`, `highlights.note_revision` and `threadsift_bot.auto_install`: the inserts of today leave these columns out. `ai_settings_revision.language` has a default because the seed row does not name it.
+- `under` of `servedDocument`: only tests pass it, to read the document of every route; no older build is involved.
+- `_attempts` in the page and Reddit readers: the shared reader interface, which the GitHub and X readers use.
+- `_context` in `taskAnswering` and `_job` in the bot-only kind: shared interfaces as well.
+- `POST /api/settings/look/initialize` and the upload of a browser's cached look: a browser can hold a look that the Instance lacks when storing or sending the choice failed. I did not prove that this is the only way left; Q3 or Q4 should judge the route.
+- `taken?`, `claim?`, `also?`, `signal?` and the depth, `seen` and retry counters: recursion, tests, or calls that really differ.
+
+## Covered
+- Tool: TypeScript 5.9.3 compiler API over one program of 1,767 files (root and Extension tsconfig), run in a copy. It lists parameters, option fields, union members, defaults and results by product callers, with test callers counted apart. Scripts in `scripts/`, raw lists in `lists/`.
+- Settled by reading the code or the callers: optional parameters never passed (P1, 37), always passed (P3, 32), or without a direct call (P0, 20); same value from several callers (P2, 19); optional fields never written (O1, 23 and O1b, 22) or always written (O3, 25); the one destructuring default on a required field (O4; `tags` can be undefined there); results nobody uses (F1, 19); functions without a product caller (F3, 32, mostly overloads and callbacks); parameters the callee does not read (41).
+- Settled from the list line, opening the code only where a name or value looked doubtful: same value from one caller (P2b, 104), fields with one value (O2, 380, mostly the tags of unions), union members never passed or written (P5, 89 and O5, 104), results used only through arrow functions (F2, 223). An old value with an ordinary name could hide there.
+- Zod `.optional()`, `.nullish()`, `.default()`, `.catch()` and Drizzle defaults: all of `src` and `extension` listed by search; own contracts read, outside answers judged as a group.
+- Partial: `tools/` was judged from the lists only, and nothing there pointed at an older build. The bot script is shell and Python, so the compiler does not see it; I read only the parts that U2-1 to U2-4 touch. CSS, SQL triggers and workflow inputs are not in this angle.
+- Limits of the tool: an optional field that arrives through a cast, `JSON.parse` or a wide record type is not seen as written; those cases were checked by hand where they appeared in O1 and O1b. The program showed 38 type errors, and every one printed was in the Extension (generated browser types), so its lists are a little less certain.
+- No test was run and no removal was tried.

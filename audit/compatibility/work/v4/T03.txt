@@ -1,0 +1,46 @@
+# Theme 03, hunt round 3
+
+Checked at d87f10a4, by comparing each named place with the entries and by opening the code for P20-1 and P33-4.
+
+## Covered
+- P01-4 -> T03-3 (the same CHECK as T23-8 and T02-2)
+- P01-5 -> T03-2, filters in T03-1
+- P07-5 -> T03-2, T03-3, T03-1
+- P14-2 -> T03-2
+- P15-7 -> T03-2
+- P28-5 -> T03-3, T03-1, columns in T03-2
+- P29-2 -> T03-1, T03-2
+- P33-3 -> T03-1, T03-3
+- P33-4 -> T03-4 and, in v2, the change to T23-6. It asks for the removal of the join in `markedXReplies` and leaves one question open: does Restore refuse an edited zip whose Highlight on another Item names a comment? It does not. `HIGHLIGHT_RULE` (`src/features/backup/core/restore-rules.ts:63-64`) does not look at the Item. Without the join such a Highlight and its note are deleted when X reports the id gone (tried in round 1). So "stays" is right, and the old Highlights on Reddit comments need no step.
+- P33-5 -> T03-2
+- P35-6 -> T03-2, T03-1
+- Q1-3 -> T03-2, T03-1
+- Q12-4 -> T03-2, T03-1
+- Q5-4 -> T03-2, T03-1. Its remark that many statements read the index `items_id_source` agrees with the change to T03-2 in v2.
+- Q6-2 -> T03-3
+- Q6-3 -> T03-2, T03-1
+- Q7-4 -> T03-2, T03-1
+
+The candidates that want the index `items_id_source` gone are answered by the change to T03-2 in v2: the index stays, because the count by Source and the X check read it. Those that are "unsure" because of the double foreign key are answered by T03-2: a condition in `parentsPresent` keeps the refusal in a Restore.
+
+## Changes to known entries
+None.
+
+P20-1 is the new entry R3-T03-1.
+
+## New entries
+### R3-T03-1 The ban on brackets, braces and straight quotation marks in the reason of a Related Item
+- Verdict: stays
+- Merged from: P20-1
+- What it is, and which older thing it serves: an AI answer that picks Related Items is refused when a reason holds `[`, `]`, `{`, `}`, `"` or a line break. The prompt asks the model to avoid the first five. The finder took it for a leftover of the overviews on the removed Topic pages.
+- Places: `src/core/contract/plain-text.ts:3` (`PLAIN_TEXT`) and `:11-13` (`plainText`), `src/core/contract/ai-contract.ts:140` (the end of `AI_REASON_RULE`), `src/features/related/core/related-task.ts:20` (`PickSchema`, the only caller): keep all.
+- Proof:
+  - It is a check of what an AI Provider sends today, and it reads no older form. Run on today's `relatedPickTask`: `Extends the advice in [12].`, `Both explain "backpressure".` and a reason with a line break are refused. The same sentence with curly quotation marks is accepted, and so is `See **this** note.`
+  - Concrete case: the model gets each candidate with its number (`id`), and can name that number in the reason. The Reader prints the reason as it is (`web/src/reader/Related.tsx:18-20`), so without the check `[12]` would stand there, a bare number that tells the reader nothing.
+  - The pattern also goes to the Provider, as `pattern` in the JSON schema of the task.
+  - History: the finder is right about the start. 793848fe (2026-11-11, #229) made the words for overview lines, which ended with ids in square brackets that the code read back. But 75b6f1c9 (2026-11-11, #251) put the rule on the reason of a Related Item on purpose, and 1bcfd87d (#264) and 6d43bbb4 (#292) on the reasons of Proposals. I found no code that read such a reason back. So on a reason it was a rule about wording from the first day. ccddf067 (2026-12-30, #1436) removed the overviews and changed nothing about that.
+- What you tried to remove it: no code needs the ban. The reason is written through JSON (`src/features/related/core/related-write.ts:17`), no Export note holds it, and Restore takes any reason that is not empty (`RELATED_RULE`, `src/features/backup/core/restore-rules.ts:60-61`). So nothing would break. What goes is only the refusal of a badly worded answer.
+- If the owner wants it looser for another reason: one reason with a straight quotation mark refuses the whole answer, with all its picks. Key points and titles of a Digest have no such ban (`src/core/contract/digest-text.ts:21-24`). That is a question of quality, not of backward compatibility.
+- Must keep working, and how to check it: `test/related-picks.test.ts`, `test/related-items.test.ts`. No test covers the ban itself.
+- Step first: none
+- Rough lines that go: 0

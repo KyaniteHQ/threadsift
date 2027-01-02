@@ -1,0 +1,60 @@
+### T15-3 The `summary` in the bot's example Digest and in one test
+- Verdict: delete now
+- Class: A
+- What it is: A Digest had a Summary until 30 December 2026. The skill of the Grok Bot still shows a `summary` in its example Digest, so the bot writes a text with each X post that the Instance throws away. One test still sends a `summary` to prove that callers with the old form are accepted.
+- Places:
+  - `bot/skills/threadsift/SKILL.md:121` (`"summary"` in the `json digest` block): delete the line. The word "summary" in line 68 is ordinary prose and stays.
+  - `test/library.test.ts:134` (test title): change "that a caller wrote by the old rules without its Summary, cut to the lines the Reader shows" to "that a caller sent with too many and too long Key points, cut to the lines the Reader shows". Keep the test.
+  - `test/library.test.ts:136` (`https://example.com/guides/old-rules`): rename the address, for example to `https://example.com/guides/long-points`.
+  - `test/library.test.ts:138`: delete `summary: "A line.\nAnother.", `. Keep the 12 points, the first of them with 201 characters.
+  - `roadmap.md:27`: delete the words ", and the `summary` of its example Digest," when it is done.
+  - `bot/CHANGELOG.md:3` (`## Unreleased`): add a line for the change under this heading. Then run `tools/bot-release.sh release` for the next bot release. It writes `bot/VERSION`, `bot/RELEASE.sha256`, the heading in `bot/CHANGELOG.md`, the pins in `bot/skills/threadsift/SKILL.md` and `bot/skills/threadsift-setup/SKILL.md:17`, and `src/features/ai/core/expected-bot-release.ts`. Edit none of these by hand.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`, and a plain `z.object` drops unknown fields, so nothing can read the value. The answer to an X link uses the same schema (`src/core/contract/x-intake-contract.ts:31`). A search for `summar` in `src`, `web`, `extension`, `skills`, `bot`, `docs`, `tools` and `test` finds no reader of a Digest's Summary. The example came with f2fc4bc3 (#342, 2026-11-13). The need ended with 71e9f1fc (#1441, 2026-12-30). In a copy without the skill line and the test value, `test/library.test.ts` and `test/bot-skills.test.ts` passed. Only `test/bot-release.test.ts` failed, because the hashes were not renewed.
+- Must keep working: an X link that the bot answers with a Digest, and the cut of a long list of Key points. Run `npx vitest run test/bot-skills.test.ts test/library.test.ts`, and after the release script also `test/bot-release.test.ts`.
+- Step first: none. The Instance accepts a Digest with and without the field, so the bot and the Instance can be updated in any order. The skill line reaches the bot with its next release.
+- Goes with: none needed. Put the skill line into the same bot release as T14-4 (the old task names between the Instance and the bot), because both change the same skill.
+- Lines: 1, and parts of 3 more
+- Newest main: still there, moved: `roadmap.md:18`. The lines in `bot/skills/threadsift/SKILL.md` and `test/library.test.ts` are the same. Main has released bot-v25 without this change, so it goes into the release after that.
+
+### R5-T15-3 Two checks in the toolbar of the library that can never decide anything
+- Verdict: delete now
+- Class: B
+- What it is: The toolbar hides itself for an empty library, and it treats missing counts of a failed read as zero. The page that contains it has already returned or left it out in both cases, so neither check can change the result.
+- Places:
+  - `web/src/library/ListTools.tsx:47` (`unread`): `(view.counts?.total ?? 0) === 0` becomes `view.counts?.total === 0`. Keep `list.status === "failed" &&`.
+  - `web/src/library/ListTools.tsx:48` (`shown`): delete `!view.empty &&`, so that the line reads `const shown = !unread;`.
+- Proof: On a failure without counts `LibraryPage` returns early (`web/src/library/LibraryPage.tsx:40`). For an empty library it does not render `LibraryContents` (`web/src/library/LibraryPage.tsx:57`). The only way to `ListTools` goes through `LibraryContents`, `LibraryTools` and `web/src/library/LibraryFilters.tsx:34`, which hand on the same `view` in the same render. Counts that are present always have a whole number as `total` (`src/core/contract/filter-counts-contract.ts:20`). Before 5218ebc4 (#1140, 2026-12-24) the list passed the empty case into the toolbar, which then hid itself. That commit moved the choice to the page. The type check passes with both changes.
+- Must keep working: A failed read with a known total of zero must still hide the tools, so the comparison with zero stays. Check by hand: a first read that fails shows the retry, a failed read with Items keeps the tools, an empty library shows no toolbar, and a search without results keeps it. The announcement in `web/src/library/ListTools.tsx:57` stays.
+- Step first: none
+- Goes with: none. R5-T10-106 (library tools test emptiness twice) is the same change of line 48, so do it once.
+- Lines: 0 whole lines, two parts of conditions
+- Newest main: still there, same lines
+
+### R6-T15-2 A signal that is already aborted when a command of the UI notes tool starts
+- Verdict: delete now
+- Class: B
+- What it is: The helper that runs a command for the UI notes tool first asks whether its stop signal has already fired. Every caller creates the signal in the same step, so it never has. No older version is involved.
+- Places:
+  - `tools/ui-notes/show-link.ts:45` (`signal.aborted` in `run`): delete the line.
+  - `tools/ui-notes/show-link.ts:46` (`signal.addEventListener`): delete the leading `else `, so that the listener is always attached.
+- Proof: `run` is private to the file and has four calls (`tools/ui-notes/show-link.ts:58,66,69,76`). Each passes a fresh `AbortSignal.timeout` of 30 seconds. Only `showPort` adds a second signal, from a controller that it creates two lines earlier (`:74`). The code from the call to line 45 runs without a pause, so no timer can fire in between. The release callback that aborts the controller (`:78-84`) is registered only after `run` has returned (`tools/sample-instance/resources.ts:28-36`). The exported functions take no signal from their only caller, `tools/ui-notes/serve.ts:16,30`. The branch came with 8a01648e (#1392, 2026-12-28). The type check and the lint pass without it.
+- Must keep working: a command that takes too long, or a stop of the tool while the link is being published, still ends the whole process group. Read `tools/ui-notes/show-link.ts:20-36` and `:46-49` after the change; no test covers the file. By hand: start the UI notes tool and stop it while it publishes the link.
+- Step first: none
+- Goes with: none
+- Lines: 1
+- Newest main: still there, same lines
+
+## Stays
+- R1-T15-1 The bot's answer to a task kind it does not know (`unsupported-kind`): `bot/skills/threadsift/SKILL.md:62`, `bot/scripts/threadsift.sh:72`. The line names no old kind. It refuses input that the skill cannot handle, and the Instance then records the error at once in place of waiting an hour for the deadline. It is also what rejects the four removed names once T14-4 is done.
+
+## Notes
+- T15-1 (the Instance renames a Tidying to `proposals` for the bot) and T15-2 (four removed task kinds in the bot's skill) are merged into T14-4. T14-4 as it stood lacks these points:
+  - `bot/CHANGELOG.md:3`: add a line under `## Unreleased` before `tools/bot-release.sh release` runs.
+  - `migrations/0000_library.sql:408-409,417`, `migrations/0002_one_digest.sql:38,97,107` and `test/one-digest-migration.test.ts` name the four old kinds at the audited commit. They go with the single baseline and are gone on the newest main (6de20535, #1595).
+  - `test/bot-task-route.test.ts:128-141` must not be deleted, as T14-4 first said. Only the old kind goes, as T16-4 says.
+  - The whole sentence in `roadmap.md:27` that starts "Take the kinds" goes only together with T15-3, because it also names the `summary`. On the newest main it is `roadmap.md:18`.
+  - Newest main for the places of T14-4: the lines in `src/features/ai/core/`, `bot/skills/threadsift/SKILL.md:61` and `test/bot-kinds-apply.test.ts:27,38` are the same. The line in `docs/architecture/ai-tasks-and-providers.md` moved from 36 to 38.
+- T13-1 (`summary` in the bot's example Digest and in one test) is merged into T15-3. All its places are there.
+- T15-4 (the test for a closed task "of a kind that is gone") is merged into T16-4.
+- R5-T10-106 (library tools test emptiness twice) is the second half of R5-T15-3. It calls the check class A, because an earlier layout needed it. One of the two should go.
+- R5-T15-3 is close to tidying, because it repeats a decision of the parent. It is kept because neither condition can ever change the result.

@@ -1,0 +1,29 @@
+## Kept
+### R6-T13-1 Zero floor on a measured X charge
+- Class: A (the former calculation that subtracted credit bought during a check)
+- Verdict: delete now
+- Merged from: V12-12
+- What it is, and which older thing it serves: When a balance rose by more than the usage read cost, the old calculation produced a negative charge. The floor reduced it to zero.
+- Places: At `src/features/x/core/x-check-charge.ts:28` in `chargedMicros`, remove only the inner `Math.max(0, measured)` wrapper, leaving `return Math.min(row.reservedMicros, measured);`. Keep the early return at `src/features/x/core/x-check-charge.ts:22`.
+- Proof: 337c131f introduced the floor. In 7609c2a7, a rising balance joined missing readings in charging the full reservation before subtraction. At `src/features/x/core/x-check-charge.ts:26`, the remaining difference is nonnegative and the read adds 200,000 micros (`src/core/contract/x-api-contract.ts:19`). Only `settledReservation` calls the calculation at `src/features/x/core/x-check-charge.ts:40`, from `endedBatch` at `src/features/x/core/x-check-end.ts:53` in production.
+- What you tried to save it: Negative balances, concurrent spending and stale readings after a retry cannot change the ordering required to reach subtraction. Both readings use `balanceMicrosOf` at `src/features/x/core/x-api-credits.ts:14`. The first is recorded at `src/features/x/core/x-check-batch.ts:37` and the second read at `src/features/x/core/x-check-charge.ts:38`. Restore excludes `x_checks` as work in flight (`test/backup-tables.test.ts:61`). A large fall still needs the upper cap.
+- Must keep working, and how to check it: Retain the falling, equal and rising cases at `test/x-check-charge.test.ts:26` and their spend assertion at `test/x-check-charge.test.ts:51`. Verify that a missing reading or a fall larger than the reservation releases nothing.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression
+
+## Changes kept
+
+
+## Tidying only
+
+
+## Wrong
+
+
+## Changes dropped
+
+
+## Covered
+R6-T13-1 (V12-12), R6-T13-2 (V35-6, stays as supplied, excluded from counts).
+

@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H12-27 -> T07-6 (`other-release` stays), T07-1 (`other-build`, `tableOfOtherBuild`), T06-1 (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `verifiedRelease`), T05-5 (the advice in the text). Folding `other-release` into `format` brings no new fact: the text of `format` says "or a record file in it is damaged" (`web/src/settings/restore-text.ts:103-104`), which is false for an intact zip of another migration
+- Q12-16 -> T07-6, T07-1, T05-5 (the advice in the texts), T07-3 (`format: 3` and `0001_daily_copy.sql` in the test variant), T06-1 (the texts of a held Restore). Same argument about `format` as H12-27
+- Q2-5 -> T07-1 (`columns`, `optional`, `sameNames`, `tableOfOtherBuild`, same loss), T07-3 (`ReleaseSchema`), T07-7 and T26-2 (`EXPORT_FORMAT` stays). `layoutOf` may not go with T07-1 alone, because `buildLayout` uses it (`src/features/backup/core/export-format.ts:137-141`); T07-1 says so. Its last line, that earlier Exports can no longer be restored, is not true for the removal of `columns` and `optional`: the schema ignores unknown fields, as T07-1 says
+- Q2-15 -> T26-1 (every place, the same loss and the same step)
+- Y05-4 -> T07-5 (every place, and the step for `restores.failure`; also `unknown-table`, which the find leaves out). The named place `test/restore-check-variants.ts:132-137` is the variant `unknown-column`, which T07-5 lists by its first line: only the expected code in line 132 changes. `restore-check-scan.ts:59-63` passes the verdict on and needs no change
+- Y30-4 -> T07-3 (`ReleaseSchema` at `src/features/backup/core/restore-check.ts:24`, the first parse, the test variant), T07-6 (the code `other-release` stays), T06-1 (`verifiedRelease`, the texts of a held Restore, `test/restore-steps.test.ts:99`), T05-5 (the advice). Its warning about `verifiedRelease` applies only if `other-release` becomes `format`, which T07-6 rejects
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

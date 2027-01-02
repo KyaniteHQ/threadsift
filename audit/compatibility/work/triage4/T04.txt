@@ -1,0 +1,86 @@
+<!-- nearest known entries: T04-8, T09-2, T01-1 -->
+### P07-9 Test that upgrades a database from the first to the second migration
+- Kind: removal
+- What / which older thing it serves: "adds the copy to a database that holds an Export and its jobs" applies `0000_library.sql`, writes rows of that older form, then applies `0001_daily_copy.sql`.
+- Places: `test/daily-copy-races.test.ts:221-247` (the upgrade), with the imports `readFileSync`, `join` and `DatabaseSync` at `:2-4`
+- Proof: the first half proves only that older rows survive the new columns; with one baseline neither file exists. The second half (`:248-258`: one live Export of each kind, and the three `copy_` columns set together) tests current rules. Keep it, on the normal migrated database.
+- Needs a step first: the one baseline.
+
+<!-- nearest known entries: T04-8, T10-7, T01-1 -->
+### P10-9 `exports\.` in the pattern for a second live Export
+- Kind: removal
+- What / which older thing it serves: The pattern accepts a second wording, "UNIQUE constraint failed: exports.<column>", which needs a unique index on a plain column. `exports` never had one; the alternative is there since the first version (706087d0).
+- Places: `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`); the same dead half in `src/features/backup/core/restore-upload.ts:14` (`restores\.`), which the finder of that file should confirm
+- Proof: The only unique index is `exports_one_live`, on the expression `copy_url is null`. SQLite names an index on an expression as "index 'exports_one_live'" (checked on Node 26: "UNIQUE constraint failed: index 'exports_one_live'"; `test/daily-copy-races.test.ts:251` expects the same). The primary key is autoincrement and no caller sets it.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-5, T01-3, T02-6 -->
+### P13-9 Test of migration 0008
+- Kind: removal
+- What / which older thing it serves: The file checks only that `0008_highlight_note.sql` converts a library of the build before it. It goes with the chain of migrations (roadmap item 1).
+- Places: `test/highlight-note-migration.test.ts` (whole file); its helper `test/migration-fixtures.ts`, shared with `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts` and `test/change-scope-migration.test.ts`
+- Proof: `olderLibrary` builds a database from the migrations before 0008 and `converted` runs the rest. With one baseline no such database exists. The behaviour of the note on a Highlight has its own tests in `test/highlight-note.test.ts`.
+- Needs a step first: every Instance of the owner has run migration 0008.
+
+<!-- nearest known entries: T04-5, T05-3, T04-2 -->
+### P15-8 The table filter of `itemRevisionTriggers`
+- Kind: removal, my choice
+- What / which older thing it serves: prints the triggers of only the named tables, for a later migration that rebuilds one table of a populated database.
+- Places: `src/features/item/core/item-revision-triggers.ts:107-115` (`tables`, `wanted`), `tools/checks/library-change-triggers.ts:4-8`, the same parameter of `libraryChangeTriggers` (`src/features/backup/core/library-change-triggers.ts:105`), and "or a rebuilt one" in `docs/architecture/export-backup-and-restore.md:11`.
+- Proof: the test that compares the triggers with the migrated database calls both functions without arguments (`test/library-change-triggers.test.ts:65,150`). Only the command-line tool passes names. A new baseline needs all triggers, which the tool prints without arguments. What he loses: for a later migration he has to pick the triggers of one table out of the full list.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-5, T05-3, T04-2 -->
+### P16-8 Triggers printed for chosen tables only
+- Kind: removal, my choice
+- What / which older thing it serves: The table arguments of the trigger tool print only the triggers of a table that a later migration adds or rebuilds. A baseline needs them all.
+- Places: `tools/checks/library-change-triggers.ts:4-8`; the parameter `tables` in `src/features/backup/core/library-change-triggers.ts:105-115` with its "logs no library change" error, and in `src/features/item/core/item-revision-triggers.ts:107-115`; `docs/architecture/export-backup-and-restore.md:11` ("or a rebuilt one"); `docs/architecture/database-and-search.md:37`.
+- Proof: The tool is the only caller that passes `tables`; the tests call both functions without it (`test/library-change-triggers.test.ts:65,150`), and the app calls neither. What he loses: a future migration that rebuilds one table has to pick its triggers out of the full list by hand. The full list stays, because the baseline SQL and the tests come from it.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T04-1, R2-T10-2, T04-4 -->
+### P18-3 `media` rows of fetched pictures that were not saved
+- Kind: removal
+- What / which older thing it serves: each photo or author picture that could not be downloaded, and each picture whose file a Restore does not find, keeps a row with `outcome = 'failed'`. The rows date from the first image store (2ab51b74), where they also held the reason; the reason column is gone and no feature reads the rows.
+- Places: writers `src/features/item/core/article-images.ts:118` (`rowOf`) and `src/features/item/core/item-rows.ts:39-42` (`namedFilesMissing`, which could delete the row). Code that exists only to delete such rows again: `src/features/item/core/withdrawal-read.ts:71` (the `or(... 'failed')` arm), `src/features/x/core/x-passage-writes.ts:39-42` (`unsaved`, `key === null`), the nullable `key` in `src/features/item/core/content-withdraw.ts:136,151`. Tests `test/x-posts.test.ts:131-182`, `test/fetch-image-waits.test.ts:83`, `test/made-picture.test.ts:265-292` (the cases with a failed photo). Doc `docs/architecture/decisions-and-evidence.md:52`.
+- Proof: every read of `media` was traced. The Library picture, the Reader sizes, the Export files, `savedImagesOf` and the made-picture check ask for `stored` (`src/features/item/core/media-reads.ts:10,29,56`, `src/features/item/core/media-writes.ts:23`, `src/features/item/core/made-picture.ts:44`). The file route and the file cleanup ask for a file key, which a failed row lacks. An author's picture is null both for a failed row and for no row (`src/features/item/core/x-reader-columns.ts:10`, a left join). The only reader of a failed photo is the withdrawal of an X post, which reads it to delete it, and the doc says "the app shows these rows nowhere". Without the row, `mediaWrites` still removes an earlier stored row of the same address (`src/features/item/core/media-writes.ts:57-61`), and the words "A photo was not saved." come from `unsaved` in the text, not from the row.
+- Keep: the value `failed` itself and `media_stored_has_file`, because the picture that Codex makes counts its empty answers in a failed row (`src/features/item/core/made-picture.ts:45,70,131`). `withSavedImages` must still see that a download was `lost`, so drop the row only after that step.
+- Needs a step first: delete the existing rows in the one conversion (`outcome = 'failed'` and `source_url <> 'made:codex'`), because the withdrawal would no longer delete the address of a removed X photo.
+
+<!-- nearest known entries: T04-5, T01-3, T01-2 -->
+### P18-4 Helpers for the tests of the migration chain
+- Kind: removal
+- What / which older thing it serves: `olderLibrary` builds a database with only the earlier migrations, and the rest checks its conversion by a later one.
+- Places: `test/migration-fixtures.ts` (whole file). Importers: `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`.
+- Proof: only these four tests import it, and each converts a library of an older build. With one baseline no migration runs over rows that exist. `test-worker/migrate.test.ts` covers the runner and needs none of it.
+- Needs a step first: squash the migrations to one baseline, after the owner has converted his own databases.
+
+<!-- nearest known entries: T04-8, T04-7, T04-6 -->
+### P24-7 Second error pattern for an open Restore
+- Kind: removal
+- What / which older thing it serves: The alternative `restores\.` in `ONE_OPEN_RESTORE` is a fallback for an error text that SQLite does not give here. It was never linked to an older version.
+- Places: `src/features/backup/core/restore-upload.ts:14`; the same dead half in `src/features/backup/core/export-start.ts:10` (`exports\.`)
+- Proof: `restores_one_open` is an index on the expression `1` (`src/core/schema/restore-tables.ts:64-66`) and has been since its first commit ee2b375f. SQLite names a unique index on an expression by the index: a local run with Node 26.15 gave `UNIQUE constraint failed: index 'restores_one_open'`. The form `restores.<column>` needs a unique column, and the only one is the automatic `id`, which `restoreCreated` never sets.
+- What stays: the pattern `index 'restores_one_open'`, which catches two uploads created at once.
+- Needs a step first: none
+
+<!-- nearest known entries: T04-3, T04-2, T04-5 -->
+### Q5-9 Triggers that no statement can fire
+- Kind: removal, my choice
+- What / which older thing it serves: three triggers per table come from one generator. Some of them fitted statements of removed features, such as merging Topics and Tags. Others never had a statement.
+- Places: `src/features/backup/core/library-change-triggers.ts` (`triggersOf`), `src/features/item/core/item-revision-triggers.ts` (`PARTS`), and the trigger SQL in `migrations/`.
+  - Never fired by an update: `library_changes_*_update` for `topics`, `tags`, `item_aliases`, `item_tags`, `related_items`, `supplied_digests`, `digest_x_posts`, `pending_pages`, `x_authors`; `item_revisions_item_tags_update`; `item_revisions_related_items_update`.
+  - Never fired by a delete: `settings_revision_delete`. `library_changes_*_delete` for `topics`, `tags`, `bookmark_window`, `imports` fire only when a Restore is undone (`restore-undo.ts:59`), where no Export runs, so their condition is false.
+  - Fire without effect: `item_revisions_notes_delete` and `item_revisions_github_repos_delete`. These rows go only together with their Item, whose revision row goes too.
+- Proof: no `update` and no `on conflict do update` for the nine tables and no delete of `settings` exists in `src`. The SQL recorded from the full test suite (1,054 different statements) agrees.
+- What he loses: the generators treat every table alike, so a new statement is covered without thought. With exceptions, someone who adds an update must also remember the trigger, or a running Export misses the change. I would take only `settings_revision_delete`, which is written by hand.
+- Needs a step first: part of the new baseline (Q5-1). `test/library-change-triggers.test.ts` compares the triggers with the generators.
+
+<!-- nearest known entries: T04-5, T05-5, T05-7 -->
+### Q9-2 Tests of the conversions
+- Kind: removal
+- What / which older thing it serves: They build a library of an older migration and check its conversion.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (`olderLibrary`)
+- Proof: `olderLibrary` copies only the files before a named migration. With Q9-1 there is no earlier file. `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts` test the runner and stay.
+- Needs a step first: together with Q9-1
+

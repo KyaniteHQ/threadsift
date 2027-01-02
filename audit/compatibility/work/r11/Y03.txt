@@ -1,0 +1,84 @@
+# Y03
+
+### Y03-1 Delete answer `no-route` (the Instance lacks the delete route)
+- Kind: removal
+- What / which older thing it serves: the web app reads a 404 on `POST /api/items/{id}/delete` as "this Instance is another build without this route". It then drops the failed notice and shows "This page is from a different version of Threadsift."
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16` (`Refusal`), `:115`; `web/src/store/deletions.ts:64-68` (see Y03-2), `:146` (`silence`); `web/src/store/library-deletions.ts:32-34`
+- Proof: today's build always registers the route, and its answers are 200, 400, 401, 409, 412 and the shared access refusals, never 404. An Item that is gone answers 200 with `outcome: "gone"` (`src/core/compose/guarded-delete.ts:49,64`, `src/features/item/http/guarded-delete-route.ts:80-84`). The route and the `no-route` branch came in the same commit, 5218ebc4, so only a tab of a build with the route against an Instance without it (deploy overlap, rollback) gets a 404. Afterwards a stray 404, for example from a proxy, falls into `default` and becomes `refused`, which shows the ordinary failed notice.
+- Needs a step first: none (reload open tabs after an update)
+
+### Y03-2 Delete press without a sign-in name or an Instance time
+- Kind: removal
+- What / which older thing it serves: `press` refuses with `no-route` when `signIn` is null or no answer carried `threadsift-now`. Both values were added with the guarded delete, so their absence marks an older Instance.
+- Places: `web/src/store/deletions.ts:64-68`; the second fallback behind it, `web/src/store/deletion.ts:73` (`?? this.calls.now()`)
+- Proof: `signIn` is a required string of the signed-in session answer (`src/core/contract/access-wire.ts:29`) and is null only for the demo visitor (`web/src/data/database-context.ts:58`). Every gated answer carries the time (`src/http/access.ts:173`), and `asked` reads it from each response (`web/src/base/calls.ts`, `hearInstanceTime`), the session read included, before the Library is drawn. `ahead` never returns to null (`web/src/base/instance-clock.ts:4-9`), so the `??` in `deletion.ts:73` cannot fire after `press` has passed. The types still need a narrowing: for example, pass both as non-null, or return false without a message. `refusal !== "signed-out" || signIn === ...` in `report` is a real race and stays.
+- Needs a step first: none
+
+### Y03-3 Message "This page is from a different version of Threadsift."
+- Kind: removal
+- What / which older thing it serves: the special message, with a Reload button, for a tab and an Instance of different builds.
+- Places: `web/src/base/version-message.ts` (whole file); callers `web/src/base/calls.ts:171` (`parsedBody`, which `web/src/store/delete-api.ts:19,46` uses) and `web/src/store/library-deletions.ts:33`; text `web/src/base/text.ts:327-330` (`OTHER_VERSION`)
+- Proof: client and server read one shared schema, so an answer of the same build parses, and `parsedBody` fails only on another build's answer or on a foreign or corrupt body. The refusal stays after the removal: `parsedBody` still throws `body.error`, and each caller shows its ordinary failure. He loses the hint to reload a tab that was open during an update.
+- Needs a step first: none (reload open tabs after an update)
+
+### Y03-4 Cleanup spares file names of another build (`isSweptKey`)
+- Kind: removal, my choice
+- What / which older thing it serves: the file cleanup skips each key under `items/` that is not `post-…md` or `img-…`. Commit eaf28d96 gives the reason: a file "of any other kind that a newer release stores there was lost when an older release ran a pass".
+- Places: `src/core/contract/file-keys.ts:145-147` (`isSweptKey`), `:19` (`items` is the only root with `name: null`, so its listing lets any name through); `src/core/compose/file-cleanup.ts:73`; the words "a newer build" in `tools/checks/lint/listed-file-deletes.ts:109`
+- Proof: today's build writes only two kinds of names under `items/`: `ATTEMPT_FILES` (`src/core/jobs/job-rows.ts:32-36`) and the made picture (`src/features/item/core/made-picture.ts:72`). Both match `itemFileOf`, and so do their `.tmp-` forms after `finalKeyOf`. So the filter is true for every key of this build. Keep `finalKeyOf`, because a crash in the Node store leaves temporary files, and keep the check of running fetches (`protectedKeys`). He loses the protection of a newer build's new file kinds after a rollback, and of files that someone put there by hand.
+- The lint rule accepts a listing only when it is filtered by kind, so its text, its example and `test/guard-lint.test.ts:50` change with it. Its other reason (a Restore or a later write put the file there) is current.
+- Needs a step first: files with names of an earlier build under `items/` are kept today and would then be deleted when no row names them. Check the folder or bucket once.
+
+### Y03-5 Verify wait looks for a bot task "with a callback hash"
+- Kind: removal
+- What / which older thing it serves: `isNotNull(aiTasks.callbackHash)` tells the bot task apart from a restored AI task row that took the same id. It served the Exports that carried `ai_tasks`.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` and its imports `and`, `isNotNull` at `:1`
+- Proof: a9a050a2 (#863) added the condition when a Restore began to delete running AI tasks and then wrote the zip's `ai_tasks` rows. d912940c (#1400) took `ai_tasks` out of the backup (`src/features/backup/core/backup-tables.ts` has no such table). The id waited for comes from `startBotTask`, which always stores `credential.hash` (`src/features/ai/core/bot-task-start.ts:88`), nothing sets the column back to null, and the key is `autoIncrement`, so no other row takes the id. The condition is always true. Keep `task === null` at `:120`: a Restore that starts during the wait deletes the row (`src/features/backup/core/restore-start-clearing.ts:18`).
+- Needs a step first: none
+
+### Y03-6 Verify result `no-json` of the bot
+- Kind: removal
+- What / which older thing it serves: a second check of the stored answer, with its own refusal, for a text that the same build has already validated. A dead fallback; I found no older form behind it.
+- Places: `src/features/ai/core/bot-verify-wait.ts:29` (enum value), `:99-103` (`answeredDigest`, `task.result ?? ""`); `src/features/ai/core/grok-bot-task-test.ts:20` (`"no-json": "bad-answer"`)
+- Proof: an answer is stored only after `kind.parse` validated it, as the normalized JSON of `ModelDigestSchema` (`src/features/ai/core/bot-answer.ts:53-61`, `bot-task-answering.ts:42-51`). That schema spreads the same `READABLE_TEXT` fields that `VerifiedDigestSchema` reads (`digest-schema.ts:37`, `ai-settings-contract.ts:120`). A verify task has no job, so its answer moves it straight to `done` with the result, and no later move starts from `done` (`ai-task-lifecycle.ts:26-41`). The stored refusal `no-json` is written only for a task with a job (`bot-task-apply.ts:20`), so the enum value never matches a verify row either. Use `VerifiedDigestSchema.parse`, as `verify-model.ts:59` does. `no-json` stays for model Providers and Digest jobs, and `bad-answer` stays for `rejected-answer`.
+- Needs a step first: none
+
+### Y03-7 Length check of the ids of X replies
+- Kind: removal
+- What / which older thing it serves: `checkedMetadata` refuses an `id` or `parentId` of a reply above 4096 bytes. It dates from when the shared thread reader took ids of any length.
+- Places: `src/features/x/core/x-thread.ts:35` and `:37` (the two id entries); the helper is `src/core/contract/thread-refusal.ts:22-28`
+- Proof: both fields are `StatusIdSchema`, digits only and at most 29 (`src/core/contract/x-wire.ts:11-14,74-75`, `comment-id.ts:3`), in the sent, bot and stored schemas. X API posts use the same schema (`src/features/x/core/x-api-posts.ts:31-38`). So the check behind the schema can never refuse. An overlong id is refused by the schema. The entries for `author` stay, because `XHandle` has no maximum length, and so do the helper and `checkedText`.
+- Needs a step first: none
+
+### Y03-8 Over-long file names in the note and Export readers
+- Kind: unsure
+- What / which older thing it serves: a stored key that has the right pattern but is longer than the file store accepts is left out quietly. It looks made for rows that an earlier Restore kept with such a key.
+- Places: `src/features/backup/core/export-items.ts:197-199` (`itemFileOf(key)` is null or `parseFileKey(key)` is null, `left-out`); `src/features/item-note/core/item-files.ts:102-104,112` (`unstorable`); they combine `parseFileKey` and `itemFileOf` of `src/core/contract/file-keys.ts:128,241`
+- Proof so far: this build's own keys are short and always match. A Restore of an edited zip accepts such a row at first (`holdsFileReference` has no length check), but its files phase counts the file as missing and clears the key (`restore-file-window.ts:44`, `namedFilesMissing` in `src/features/item/core/item-rows.ts:30`), so no finished Restore leaves one. A Restore also ends a running Export. What is open: between the rows phase and the files phase of such a Restore, a read of the Item can still meet the key. I did not prove that no answer changes there, though a normal key has no stored file in those moments either. The checks in the Restore itself (`restore-file-window.ts:44`, `restore-files.ts:90`) refuse hostile input and stay.
+- Needs a step first: look for over-long keys in `items.post_text_key` and `media.file_key` that an earlier build restored, and clear them
+
+## Looked old but stays
+- `TEMPORARY`, `STORED_KEY`, `finalKeyOf`, `parseStoredKey` (`file-keys.ts`): the Node file store writes `.tmp-` names today, and a crash leaves them.
+- `items/` beside `objects/` (`file-keys.ts:19-20`): a fetch writes the first, a Restore the second. Both are current.
+- `ceiling` of `itemFileOf` and `isItemFile`: refuses job ids of an edited zip that are too high for the sequence.
+- `"bot-error"`, `"refused"` and the fallback `"unreachable"` in `bot-verify-wait.ts:22-31,94`: written today by a reported error, a refused address, and `abandoned` or `stale` after the bot is changed or a Restore ends.
+- States `answered` and `reported` in `verifyStage`: a verify task never has them, but the exhaustive switch over the shared state type needs them.
+- `TOO_EARLY_CODE` as `refused` (`delete-api.ts:26`): the clock estimate of a tab can be wrong, for example after sleep.
+- `signed-in-again`, `changed`, `too-late` and 412 in `delete-api.ts`: races of a second tab, a second sign-in or a Restore.
+- `fetchRetry = false` in `ReaderNote.tsx:32`: `HeadNote` and the Digest note use the two values.
+- `SAVE_ITEM_REFUSED`, "Without `code`" (`save-route-text.ts:12`): a body of the wrong shape and refused `content` have no code today.
+- `storage` input of `setup-podman`: the smoke job uses `memory`, the image job the default `disk`.
+- `PARSES_MARKDOWN` and the three kinds of `GIVEN` in `linear-text.test.ts`: each still matches a module or function.
+- `restore-altered-zip.test.ts`: covers an edited zip of today's format, not an old one.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-wait.ts: read
+- ~/.cache/threadsift-compat/src/.github/actions/setup-podman/action.yml: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/save-route-text.ts: read
+- ~/.cache/threadsift-compat/src/test/linear-text.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/delete-api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/thread-refusal.ts: read
+- ~/.cache/threadsift-compat/src/test/job-queue-calls.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-altered-zip.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderNote.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/file-keys.ts: read

@@ -1,0 +1,327 @@
+# Theme 09 Daily copy build guards
+
+### S02-7 The build hash on a Daily copy (`exports.copy_layout`)
+- Kind: removal, my choice
+- What / which older thing it serves: copies made by another build. After an update that changes the database, the hash makes a new copy start at once. It also ends a copy that the previous build began.
+- Places:
+  - `src/features/backup/core/daily-copy-rules.ts:4,12,16-18,35,38`, `export-format.ts:137` (`buildLayout`), `daily-copy.ts:75,80-81,89`
+  - `src/core/schema/export-tables.ts:22,44`, `src/core/export-runs/export-state.ts:43,75,115`, `daily-copy-status.ts:44`, `export-job.ts:93-96`
+  - `migrations/0001_daily_copy.sql:3-4` and the `exports` table in the snapshot
+  - `test/daily-copy.test.ts:97` ("of the build before") and `:276-277` (raw insert that names the column); `test/daily-copy-races.test.ts:187-203` ("is not finished by another build than the one that started it") and `:114,228` (they name the column)
+  - `docs/architecture/export-backup-and-restore.md:26`
+- Proof: `git grep -E "copy_layout|copyLayout|currentLayout|copyIsCurrent|buildLayout"` finds the places above. The hash covers the newest migration, `EXPORT_FORMAT` and the columns, and it is only compared with the running build's own. Brought in by 51d299ff (#1432).
+- What you lose: after such an update, up to a day passes without a copy that the new build can restore. A copy that was running during the update may be finished by the new build.
+- Must keep working: the second use of the column. A Restore sets it to an empty text (`export-state.ts:115`), so a copy of the library before the Restore does not count as this library's (`daily-copy-status.ts:44`). That needs its own yes/no column or value. Keep the check that the copy lies in the bucket set today (`inBucket`).
+- Needs a step first: the column change belongs in the baseline of S02-1. No unfinished copy may exist: `SELECT count(*) FROM exports WHERE state IN ('running', 'ready') AND copy_state = 'open'` must be 0.
+- Confidence: medium. It is a useful general mechanism. Your answer to the loss above settles it.
+
+
+### S02-8 The Daily copy checks that the database is of this build
+- Kind: removal
+- What / which older thing it serves: an older Worker that still runs beside a database that the next build has already migrated. A rollback to an older build causes the same state.
+- Places:
+  - `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`), its uses in `daily-copy.ts:24,73` and `copy-upload.ts:10,48`
+  - `test/daily-copy-races.test.ts:205-219` ("is not counted as good, and starts no other, by a build that is older than the database")
+  - `docs/architecture/module-rules.md:54`
+  - Only if S02-7 goes too: `NEWEST_MIGRATION` (`daily-copy-rules.ts:12`), its journal import (`:4`), and `test/daily-copy.test.ts:9,40`
+- Proof: each build applies its own migrations before it works, so the newest name in the database differs from the build's only when the database is newer. The test makes the state by hand with `9999_next.sql`. Brought in by 51d299ff (#1432).
+- What fails without it: in the minutes of a deploy the old Worker could upload a copy that names the new migration but holds the old columns. That copy may not restore. Stop the Instance for the update, or wait: the next Daily copy replaces it.
+- Must keep working: `NEWEST_APPLIED` (`export-format.ts:161`), which the Export manifest and Restore use, and the refusal `other-release`.
+- Needs a step first: none for data. After the baseline of S02-1, `d1_migrations` must hold the baseline's name only, or this check stops every copy.
+- Confidence: medium. The check also protects after a rollback, so decide whether you want to lose that too.
+
+
+### S06-6 The layout stamp of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: copies that a build with another migration or other exported columns made. The stamp makes a new copy start at once after an update, and ends a copy that the build before the update had started.
+- Places:
+  - code: `src/core/schema/export-tables.ts:22,44` `copy_layout`; `src/core/export-runs/export-state.ts:43,70-75` (`openedCopy`), `:112-117` `copiesNoLongerCurrent`; `src/features/backup/core/daily-copy-rules.ts:16-18` `currentLayout`, `:30-43` `runWithCopyCheck`; `daily-copy.ts:24,65-83` (`dueCondition`, `startDueCopy`); `export-job.ts:89-98` `copyIsCurrent`; `export-format.ts:137-141` `buildLayout` (`layoutOf` stays, `tableOfOtherBuild` uses it for the `other-build` refusal); `daily-copy-status.ts:44`; `restore-start-clearing.ts:20`
+  - SQL: `migrations/0001_daily_copy.sql` (column and check), `migrations/meta/0008_snapshot.json`
+  - tests: `test/daily-copy.test.ts:85,97-99,276-277`, `test/daily-copy-races.test.ts:114,187-204,228`
+  - doc: `docs/architecture/export-backup-and-restore.md:26`
+- Proof: `openedCopy` writes the hash of the newest migration, `EXPORT_FORMAT` and the columns. Within one build the hash never changes, so `copy_layout = <hash>` is true for each copy of the current library. The only other value of today's build is `''`, which the start of a Restore writes. In since 51d299ff (2026-12-29, #1432).
+- Must keep working: after the start of a Restore the older copies do not count as copies of this library, in Settings and for the next due copy. Keep that as a yes or no column, or as the empty value. Also `inBucket`, and the end of a copy when the bucket settings are gone.
+- What he loses: after an update that changes the database, the next copy starts up to 24 hours later, and until then no copy in the bucket can be restored by the new build. A copy that was running during an update would mix two builds; stop the Instance only when no copy runs, or delete that copy.
+- Needs a step first: none for the data; the column goes with the new baseline. Check for a running copy: `select count(*) from exports where copy_url is not null and state in ('running','ready');`
+- Confidence: high on what it does, his choice whether to keep it
+
+
+### S06-7 A Daily copy checks that no newer build migrated the database
+- Kind: removal
+- What / which older thing it serves: deploy overlap. An old Worker still runs while the new one has already applied its migration, and must neither start a copy nor count one as good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` `DATABASE_IS_OF_THIS_BUILD` (`NEWEST_MIGRATION` `:12` stays while `currentLayout` uses it, see S06-6; `test/daily-copy.test.ts:9,40` imports it), `src/features/backup/core/daily-copy.ts:24,73`, `src/features/backup/core/copy-upload.ts:48` and its import; `test/daily-copy-races.test.ts:205-220` ("by a build that is older than the database"); `docs/architecture/module-rules.md:54` (the last words of the `copyStored` rule). `NEWEST_APPLIED` in `export-format.ts:161` stays for the manifest and Restore.
+- Proof: a build applies its own migrations before it does any work, so with one build running the two names are always equal. The test makes the state with `insert into d1_migrations (name) values ('9999_next.sql')`. In since 51d299ff (2026-12-29, #1432).
+- Must keep working: Restore still refuses a zip whose migration is another one (`other-release`).
+- What fails in those minutes: a copy that an old Worker finishes after the migration can be counted as good although the new build cannot restore it. Instead: deploy when no copy runs, and after the deploy wait for the next good copy.
+- Needs a step first: none
+- Confidence: medium. It rests on the claim that a build with a database newer than itself is only a deploy overlap; a container started again with an older image is a rollback, which the brief counts as burden too.
+
+
+### S13-1 The Daily copy's layout hash and "database is of this build" checks
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` stores a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. It differs from the running build only when another build wrote the row, so its effect is "an update brings a new copy at once" and "another build does not finish this copy". `DATABASE_IS_OF_THIS_BUILD` is false only when a newer build migrated the database while this (older) build still runs, which is deploy overlap or a rollback.
+- Places:
+  - `src/features/backup/core/daily-copy-rules.ts:4` (journal import, its only user), `:6` (`digestOf` import), `:10` (import), `:12` `NEWEST_MIGRATION`, `:14` `DATABASE_IS_OF_THIS_BUILD`, `:16-18` `currentLayout`, `:35` the `copyLayout =` half of `copyIsCurrent`
+  - `src/features/backup/core/export-format.ts:137-141` `buildLayout`
+  - `src/features/backup/core/daily-copy.ts:24` (import), `:69`, `:73`, `:75`, `:80-81` (the `layout` argument and both conditions), `:89`
+  - `src/features/backup/core/copy-upload.ts:10`, `:48` (only the last `and` of the precondition)
+  - `src/core/export-runs/export-state.ts:43`, `:70-75` (`layout` of `openedCopy`), `:112-117` `copiesNoLongerCurrent` (keep its meaning, see below)
+  - `src/core/schema/export-tables.ts:22` (CHECK), `:44` (`copy_layout`); `migrations/0001_daily_copy.sql:3-4` and the snapshot
+  - `src/features/backup/core/daily-copy-status.ts:44` (reads only the empty mark)
+  - Tests: `test/daily-copy.test.ts:9`, `:36-46`, `:85` (title), `:97-99`, `:276-277`; `test/daily-copy-races.test.ts:114`, `:187-203`, `:205-218`, `:228`
+  - Docs: `docs/architecture/export-backup-and-restore.md:26`, `docs/architecture/module-rules.md:54` (last clause), `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once.")
+- Proof: `rg copyLayout|currentLayout|DATABASE_IS_OF_THIS_BUILD` shows one writer of a hash (`openedCopy`), one writer of `''` (`copiesNoLongerCurrent`, at the start of a Restore), and the three readers above. Within one build and one database the hash is constant. Both tests that cover the refusals must fake another build by writing `'of the next build'` or a `9999_next.sql` row. Brought in by 51d299ff (2026-12-29, #1432), whose message gives the reason: "at once when the newest migration or the exported columns differ".
+- Must keep working: the empty mark is current behaviour. A Restore replaces the library, so the older copies must not count as today's copy or as the last good one (`daily-copy-status.ts:44`, `daily-copy.ts:75`). Keep one plain mark for that, such as a boolean set at the start of a Restore. Keep `inBucket` in `copyIsCurrent`: the owner can change the bucket while a copy runs. Keep the failure `replaced` and `<> 'replaced'` for that case. Keep `NEWEST_APPLIED` and `migrationRead`, which the manifest and Restore use to refuse a zip of another migration.
+- What he loses: after a later update with a new migration, the good copies in the bucket are of the old build, and the next one comes only when the last is a day old. Until then no copy fits the new build. In the overlap on Cloudflare an old isolate could also mark a copy of the wrong columns as good. Instead he updates, and starts an Export by hand if he wants one that day.
+- Needs a step first: the column change belongs in the new baseline. Convert `copy_layout = ''` to the new mark in his databases. Read-only check: `select id, copy_state, copy_layout = '' from exports where copy_url is not null`.
+- Confidence: high that it serves only another build; the choice is his.
+
+
+### S29-3 The Daily copy's mark of the build that made it
+- Kind: removal, my choice
+- What / which older thing it serves: copies in the bucket that another build made, and a copy that an old and a new build run at the same time. `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the columns. With one build that hash is a constant.
+- Places:
+  - UI text: `W/daily-copy-text.ts:14` ("and after an update that changes the database").
+  - Code: `B/daily-copy-rules.ts:4,12,14,16-18` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`), `:35` (the layout half of `copyIsCurrent`; the bucket half stays); `B/daily-copy.ts:70-76,80` (`dueCondition`: database of this build, `copyLayout = layout`); `B/copy-upload.ts:48` (`and DATABASE_IS_OF_THIS_BUILD`); `B/export-format.ts:137-141` (`buildLayout`); `src/core/export-runs/export-state.ts:43,69-76`.
+  - Column: `src/core/schema/export-tables.ts:22,44`, `migrations/0001_daily_copy.sql:3-4`.
+  - Tests: `test/daily-copy.test.ts:36-42` ("knows the newest migration of the build from the journal"), `:97-99`, the title of that case and `:276-277`; `test/daily-copy-races.test.ts:187-203` ("is not finished by another build than the one that started it"), `:205-219` ("… by a build that is older than the database"), `:228,248-257`.
+  - Docs: `docs/architecture/export-backup-and-restore.md:26`; `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once"). `CHANGELOG.md:54` is history.
+- Proof: the only writers of `copy_layout` are `openedCopy` (the current hash) and `copiesNoLongerCurrent` (the empty text). So for one build `copy_layout = current hash` means the same as `copy_layout <> ''`. `DATABASE_IS_OF_THIS_BUILD` is false only for a process whose build is older than the database, thus in a deploy overlap or after going back. Commit 51d299ff (2026-12-29, PR 1432): "at once when the newest migration or the exported columns differ from those of the last good copy, because a Restore refuses a zip of another build".
+- Must keep working: the empty text marks copies made before a Restore of this library (`export-state.ts:112-117`, `B/restore-start-clearing.ts:20`, `B/daily-copy-status.ts:44`, `B/daily-copy.ts:75`). Keep that as a plain flag, for example `copy_of_library` 0 or 1, and keep it in `dueCondition` and `copyIsCurrent`. Also a new bucket starts a copy, one copy a day, a retry after an hour.
+- Needs a step first: stop the Instance during an update, so that no old build uploads. What he loses: after an update with a migration, the newest copy in the bucket is one that the new build cannot restore, for up to a day. The remedy is an Export by hand after each such update.
+- Confidence: high on what it serves; the choice is his. This is the most useful of the general mechanisms, because he will run migrations on real data.
+
+
+### S36-5 "The database is of this build" in the Daily copy
+- Kind: removal
+- What / which older thing it serves: the minutes in which an older Worker or container still runs on a database that a newer build has already migrated. The older build must then start no copy and not count one as good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/daily-copy.ts:24`, `:73`; `src/features/backup/core/copy-upload.ts:10`, `:48`; `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build"); `test/daily-copy-races.test.ts:205-218` ("is not counted as good, and starts no other, by a build that is older than the database").
+- Proof: each build applies its own migrations before the first request, job or tick (`docs/architecture/decisions-and-evidence.md:104`), so with one build the condition is always true. The test makes it false only by inserting a migration `9999_next.sql` by hand. Commit 51d299ff (2026-12-29, #1432).
+- Must keep working: the rest of the guard in `copy-upload.ts:48` (run `ready`, copy `open`), which meets a cancel, a Restore and a removed X post. `NEWEST_APPLIED` stays for the manifest and for Restore.
+- Needs a step first: none for stored data. During a deploy the older build could mark one copy as good whose zip names the new migration but was made by old code. The owner stops the Instance before the update, or lets the next copy replace it.
+- Confidence: high
+
+
+### S36-6 The layout hash of a Daily copy (`copy_layout`)
+- Kind: removal, my choice
+- What / which older thing it serves: a change of build. The hash of the newest migration, `EXPORT_FORMAT` and the exported columns makes a copy of an earlier layout stop counting, so an update starts a new copy at once, and a copy that an older build began ends as `replaced`.
+- Places: `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy-rules.ts:12` (`NEWEST_MIGRATION`), `:16-18` (`currentLayout`), `:35`; `src/features/backup/core/daily-copy.ts:69`, `:75`, `:80-81`, `:89`; `src/core/export-runs/export-state.ts:43`, `:73-75`, `:112-117`; `src/core/schema/export-tables.ts:22`, `:44`; `migrations/0001_daily_copy.sql:3-4`; docs `docs/architecture/export-backup-and-restore.md:26` and `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once"); tests `test/daily-copy.test.ts:36-46` (`NEWEST_MIGRATION`), the block in the test at `:85` that writes `'of the build before'`, and `test/daily-copy-races.test.ts:187-203` ("is not finished by another build than the one that started it").
+- Proof: within one build `currentLayout` is a constant, so the comparison distinguishes only another build and the empty value. Commit 51d299ff (2026-12-29, #1432).
+- Must keep working: the empty value. The start of a Restore writes `''` (`copiesNoLongerCurrent`, called in `src/features/backup/core/restore-start-clearing.ts:20`), so that Settings does not show a copy of the replaced library as the last good one and a new copy starts at once (`daily-copy-status.ts:44`; tests at `test/daily-copy-races.test.ts:131` and `:159`). Keep that as a plain yes/no column. The bucket check in `runWithCopyCheck` stays too, because the owner can change the bucket.
+- What the owner loses: after an update that changes the database, the newest copy in the bucket is one that the new build refuses, for up to a day, until the daily copy runs.
+- Needs a step first: the column changes, so do it in the new baseline and convert the existing `exports` rows, or drop their finished runs only after a new good copy exists. Read-only check: `select id, state, copy_state, copy_layout = '' from exports where copy_url is not null`.
+- Confidence: high for the facts; the choice is the owner's.
+
+
+### S37-2 A Daily copy is counted by the database layout of the build that made it
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` stores a hash of the newest migration, the Export format and the backed-up columns. A copy with another hash does not count as today's copy, so the first minute after an update that changes the database starts a new one. It helps after every future change of the schema, not with one particular old version.
+- Places:
+  - doc: `docs/guides/self-hosting.md:146` (last sentence, "An update that changes the database starts a new copy at once."), `docs/architecture/export-backup-and-restore.md:26`
+  - code: `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`), `:35` (its use in `runWithCopyCheck`), `src/features/backup/core/daily-copy.ts:75` and `:80`, `src/features/backup/core/export-format.ts:137` (`buildLayout`, whose only caller is `currentLayout`), `src/core/export-runs/export-state.ts:43` and `:75`
+  - schema: `src/core/schema/export-tables.ts:22` and `:44`, `migrations/0001_daily_copy.sql:3-4`
+  - tests: `test/daily-copy.test.ts:85` (title) and `:97-99`, `test/daily-copy-races.test.ts:187-204`
+- Proof: brought in by 51d299ff (2026-12-29, #1432). With one build the hash is a constant, so `copy_layout = <layout>` is false only for a row of another build, or for a row that a Restore marked (next line).
+- Must keep working: the start of a Restore empties the field (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112-117`), and `daily-copy-status.ts:44` and `dueCondition` read the empty value to know that a copy holds the replaced library. That is current behaviour, so a plain mark for "copy of the library before a Restore" has to replace the hash. The test on `inBucket` stays too, because the owner can change the bucket.
+- What he loses: after an update that changes the database, the newest copy can be up to a day old and restores only with the previous build, until the next daily copy.
+- Needs a step first: none for the behaviour. The column change belongs in the one baseline.
+- Confidence: high for the facts; whether to drop it is the owner's choice
+
+
+### S37-3 The Daily copy asks whether the database belongs to this build
+- Kind: removal
+- What / which older thing it serves: deploy overlap and rollback. `DATABASE_IS_OF_THIS_BUILD` compares the newest applied migration with the newest one in the build, so that an older build which still runs beside a newer one, or after a rollback, starts no copy and does not call one good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`), `src/features/backup/core/daily-copy.ts:24` and `:73`, `src/features/backup/core/copy-upload.ts:10` and `:48`, `test/daily-copy-races.test.ts:205-218` ("by a build that is older than the database"). `NEWEST_MIGRATION` is also an input of `currentLayout` (S37-2).
+- Proof: both targets apply their migrations before the first request, job or tick (`docs/architecture/decisions-and-evidence.md:104`), so with one build the two names are always equal. The only test that makes them differ inserts `9999_next.sql` by hand. Brought in by 51d299ff (#1432).
+- Must keep working: the rest of the precondition in `copy-upload.ts:48` (this run, `ready`, `open`) and the ending `replaced`, which a changed run also reaches.
+- What would fail in the overlap: an old Worker isolate could mark a zip `good` that the new build cannot restore. The owner avoids it by letting no copy run while he deploys, and by checking the next copy after an update.
+- Needs a step first: none
+- Confidence: medium. Restore has its own check of the same kind (`other-release`), which refuses input and stays. Settled by a verifier who finds no other way to a differing ledger with one build.
+
+
+### S45-2 "This database is newer than this build" checks of the Daily copy
+- Kind: removal
+- What / which older thing it serves: deploy overlap and rollback. An old build that still runs, or runs again, beside a database that a newer build has migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`) and its import of `NEWEST_APPLIED` `:10`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48` (the last `and` of `holds`) and `:49` (`rebuild` that ends the run as `replaced`); test `test/daily-copy-races.test.ts:205-218`.
+- Proof: both targets migrate before the first request, job or tick (`src/targets/node/database.ts:50-70`, `src/targets/worker/migrate.ts`), so with one build `max(name)` always equals the newest file of the build. Only another build can make it differ; the test has to insert `9999_next.sql` by hand. In `copy-upload.ts` the `rebuild` write needs the same row with the same `updated_at` to be still live; if that holds, `state = 'ready'` and `copy_state = 'open'` hold too, so only the build clause can lead to an effective `replaced` there. Brought in by 51d299ff (2026-12-29, #1432).
+- Must keep working: the `exists (... thisRun and state = 'ready' and copy_state = 'open')` half of `holds`, because a Restore, a removed X post or a second attempt can end the run during the upload; `rebuild` can then return no writes. `NEWEST_APPLIED` (`export-format.ts:161`) stays: the manifest and Restore's refusal of another migration read it.
+- Needs a step first: from then on stop the Instance before an update. In the overlap minutes an old build could otherwise store a copy of the new database under its old format and count it as good.
+- Confidence: high for "only another build reaches it"; medium for the `rebuild` simplification, settled by `test/daily-copy-races.test.ts` after the change
+
+
+### S45-3 `copy_layout` as a hash of the build
+- Kind: removal, my choice
+- What / which older thing it serves: copies that an earlier build made, and a copy that an earlier build started and this one would finish.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12` (`NEWEST_MIGRATION`), `:16-18` (`currentLayout`), `:35` (second half of `copyIsCurrent`); `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy.ts:70,75,80`; `openedCopy` in `src/core/export-runs/export-state.ts:70-76`; the column `src/core/schema/export-tables.ts:44`, `migrations/0001_daily_copy.sql:3`; tests `test/daily-copy-races.test.ts:187-203` (`of the next build`), `:114`, `test/daily-copy.test.ts:36-46` (the journal test) and `:97-99` (`of the build before`) with "after an update of the database" in the title `:85`; docs `docs/architecture/export-backup-and-restore.md:26`, `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once").
+- Proof: the value is written only by `openedCopy` and is a constant for one build, so comparing it can fail only after an update. The one other write is the empty text at the start of a Restore (`export-state.ts:112-117`, called from `restore-start-clearing.ts:20`). 51d299ff (2026-12-29, #1432) gives the reason: "at once when the newest migration or the exported columns differ ... because a Restore refuses a zip of another build".
+- Must keep working: the empty text does a current job. After a Restore the older copies hold another library, so Settings must not show one as the last good copy (`daily-copy-status.ts:44`) and a new copy must start at once. So the column can shrink to a yes/no mark, but cannot just go. `inBucket` in `copyIsCurrent` stays: a changed bucket ends a running copy as `replaced` (`test/daily-copy.test.ts:118-120`), and so does taking the four settings away. So the failure `replaced` stays as well.
+- What he loses: after an update that changes the database, up to 24 hours pass before the bucket holds a zip that the new build can restore; and an update in the middle of a copy could finish a zip whose parts come from two builds.
+- Needs a step first: wait until no copy runs, then update. Check: `select count(*) from exports where copy_url is not null and state in ('running','ready')` is 0.
+- Confidence: high
+
+
+### S46-2 Daily copy: a new copy at once after an update of the database (`copy_layout` as a hash)
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. A copy with another hash does not count as today's copy, so the first tick after an update makes a new one; a copy that the build before the update started ends as `replaced`. Within one build the hash is always the same.
+- Places:
+  - `src/features/backup/core/daily-copy-rules.ts:4` (journal import), `:12` `NEWEST_MIGRATION`, `:16-18` `currentLayout`, `:35` (the half `copyLayout = currentLayout`)
+  - `src/features/backup/core/export-format.ts:137-141` `buildLayout` (only caller: `daily-copy-rules.ts:17`)
+  - `src/features/backup/core/daily-copy.ts:69,75,80-81,89` (`layout`)
+  - `src/core/export-runs/export-state.ts:43,73,75` ; `:112-117` `copiesNoLongerCurrent` stays in another form, see below
+  - `src/core/schema/export-tables.ts:22,44`, `migrations/0001_daily_copy.sql:3-4`, `migrations/meta/0008_snapshot.json:606-615`
+  - tests: `test/daily-copy.test.ts:9,36-46` (the whole test of `NEWEST_MIGRATION`), `:85` (the words "after an update of the database") and `:97-99`; `test/daily-copy-races.test.ts:187-203` "is not finished by another build than the one that started it"; `:114` sets `copy_layout = ''` and needs the new form; `:228,249-258`
+  - docs and text: `docs/architecture/export-backup-and-restore.md:25-26`, `docs/guides/self-hosting.md:146` (last sentence). `CHANGELOG.md:14,54` are history or unreleased notes: change `:54` only if the owner still edits that section.
+- Proof: created only by `openedCopy`; read by `dueCondition`, `runWithCopyCheck` and `daily-copy-status.ts:44`. Commit 51d299ff (2026-12-29, #1432): "at once when the newest migration or the exported columns differ from those of the last good copy, because a Restore refuses a zip of another build."
+- Must keep working: the second use of the column. The start of a Restore writes `''` (`copiesNoLongerCurrent`, called at `restore-start-clearing.ts:20`), so a copy of the library before the Restore is not shown as the last good one (`daily-copy-status.ts:44`) and a new copy starts at once. That needs one yes/no mark, not a hash. Also keep `inBucket` in `copyIsCurrent`: the owner can change the bucket and restart while a copy runs.
+- What he loses: after an update with a new migration, up to a day passes in which no copy in the bucket can be restored by the new build. He can press Export after an update instead.
+- Needs a step first: a schema change, so part of the new baseline. Let no copy run during the update. Check: `select count(*) from exports where copy_url is not null and state in ('running','ready');` is 0.
+- Confidence: high that it serves only another build; whether to keep it is his choice.
+
+
+### S46-3 Daily copy: check that the database is of this build (`DATABASE_IS_OF_THIS_BUILD`)
+- Kind: removal
+- What / which older thing it serves: deploy overlap. A Worker of the old build that is still running after the new one migrated the database starts no copy and marks none as good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:10,14`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48` (second half of `holds`); test `test/daily-copy-races.test.ts:205-218` "…by a build that is older than the database". With S46-2 also gone, `NEWEST_MIGRATION` (`daily-copy-rules.ts:12`) and the import of `_journal.json` have no reader left.
+- Proof: `NEWEST_APPLIED = NEWEST_MIGRATION` is always true for the build that migrated: the container migrates before it serves (`src/targets/node/database.ts:226`), the Worker before each use (`src/targets/worker/handlers.ts:32`). Only another build's migration makes it false. The test inserts `9999_next.sql` by hand. Searches: `DATABASE_IS_OF_THIS_BUILD`, `NEWEST_APPLIED`, `_journal` over the repository. Brought in by 51d299ff (2026-12-29, #1432).
+- Must keep working: `NEWEST_APPLIED` and `migrationRead` (`export-format.ts:161-165`) fill `migration` in the manifest and let Restore refuse a zip of another migration. The rest of `holds` (the run is still `ready` and `open`) stops a copy that a removal of an X post or a Restore ended meanwhile.
+- Needs a step first: none in the data. In the minutes of a Cloudflare deploy the old Worker could count a copy as good that the new build cannot restore, or start one. The next daily copy replaces it; or he takes the four `THREADSIFT_BACKUP_` values away during the update.
+- Confidence: high
+
+
+### S46-4 Failure `replaced` of a copy, seen from another build
+- Kind: unsure
+- What / which older thing it serves: `replaced` for a Daily copy means "another build or another bucket". After S46-2 and S46-3 only the bucket case is left, and the guard `failure <> 'replaced'` in `dueCondition` matters only when the owner changes the bucket and changes it back within an hour.
+- Places: `src/features/backup/core/daily-copy.ts:71`, `src/features/backup/core/copy-upload.ts:49` (`rebuild` writes `replaced`; once only the run's own state is checked, that write can match no row and can be empty), `src/features/backup/core/export-job.ts:96-97` (stays)
+- Proof: `endedExport` matches only a run that is `running`, or a `ready` copy, with the same `updated_at` (`export-state.ts:100-110`). If `holds` fails for a reason other than the build, that row has moved on. Without the build check nothing in `rebuild` has an effect.
+- Must keep working: a changed bucket ends the running copy; the owner's own Export replaced by a newer one keeps `replaced` (`openedExport`, `export-state.ts:59-69`).
+- Needs a step first: S46-2 and S46-3
+- Confidence: medium. The bucket changed back within an hour is a real, tiny case for `daily-copy.ts:71`; the `rebuild` write is dead once S46-3 is done.
+
+
+### A1-7 `exports.copy_layout` as a hash of the build
+- Kind: removal, my choice
+- What / which older thing it serves: Daily copies that another build began or finished. Within one build the hash never changes, so only two values matter: "of this library" and `''` (after a Restore).
+- Places: `src/features/backup/core/daily-copy-rules.ts:4,12` (`NEWEST_MIGRATION`), `:16-18` (`currentLayout`), `:30-41` (`copyIsCurrent`); `src/features/backup/core/export-format.ts` (`buildLayout`, used only for this); `src/features/backup/core/daily-copy.ts:24,69,75,80-81,89`; `src/features/backup/core/export-job.ts:93-97`; `src/features/backup/core/daily-copy-status.ts:44`; `src/core/export-runs/export-state.ts:43,70-75,115`; `src/core/schema/export-tables.ts:22,44`; `migrations/0001_daily_copy.sql:3-4`; `test/daily-copy.test.ts:9,40,97,276-277`; `test/daily-copy-races.test.ts:114,193,228`; `docs/architecture/export-backup-and-restore.md:26`
+- Proof: `grep -rn "copyLayout\|copy_layout\|currentLayout\|buildLayout"`. Writers: the current hash (`openedCopy`) and `''` (`copiesNoLongerCurrent`, called by `src/features/backup/core/restore-start-clearing.ts:20`). The tests that need a third value write it by hand and call it "of the build before" and "of the next build". Commit 51d299ff (2026-12-29, #1432).
+- Must keep working: after the start of a Restore the older copies no longer count and a new copy starts at once; a changed bucket ends a running copy as `replaced`; the retry after a failure.
+- What he loses: after an update that changes the layout, a new copy at once. The last copies then open only with the previous build until the next daily one, up to 24 hours. A copy in progress across the update would also no longer be ended by this check. Since a new build cannot restore older copies, this is the strongest reason to keep it.
+- Needs a step first: the new baseline if the column changes to a yes/no mark; let a running copy end before the update (`select id, state, copy_state from exports where copy_url is not null and (state = 'running' or copy_state = 'open')`).
+- Confidence: high for reach, low that removal is the better choice
+
+
+### A1-8 `DATABASE_IS_OF_THIS_BUILD`
+- Kind: removal, my choice
+- What / which older thing it serves: deploy overlap. An older Worker that still runs beside an already migrated database starts no Daily copy and does not mark one as good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48`; `test/daily-copy-races.test.ts:205-218` ("by a build that is older than the database")
+- Proof: `grep -rn DATABASE_IS_OF_THIS_BUILD`. Each build applies its migrations before its first request, job or tick, so with one build the newest applied migration is always its own. The test has to insert `9999_next.sql` by hand. Commit 51d299ff (2026-12-29, #1432).
+- Must keep working: `NEWEST_APPLIED` and `migrationRead` (`src/features/backup/core/export-format.ts:161-164`) write the migration into the manifest and are needed for the refusal of a zip of another build. In `copy-upload.ts:48` the condition that the run is still `ready` and `open` stays.
+- What he loses: during an update on Cloudflare an old Worker could finish a copy that was read partly after the migration and mark it good. It could be one that no build restores. Instead he waits until no copy runs, or lets the next daily copy replace it.
+- Needs a step first: none
+- Confidence: high for reach
+
+
+### A3-7 The Daily copy tells builds apart
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` (a hash of the newest migration, the export format and all columns) makes a new copy at once after an update and gives up a copy that another build began. `DATABASE_IS_OF_THIS_BUILD` keeps an old Worker, still running during a deploy, from starting or finishing a copy.
+- Places: `src/features/backup/core/daily-copy-rules.ts:4,6,10,12-18,35`; `src/features/backup/core/export-format.ts:129-141` `layoutOf`, `buildLayout` (the first also for A3-6); `src/features/backup/core/daily-copy.ts:24,69-76,80,89`; `src/features/backup/core/copy-upload.ts:10,48`; `src/features/backup/core/export-job.ts:95-98` (`!copyIsCurrent` gives `replaced`); `src/core/export-runs/export-state.ts:43,75`; `src/core/schema/export-tables.ts:22,44`; `migrations/0001_daily_copy.sql:3-4`; `docs/architecture/export-backup-and-restore.md:26`. Tests: `test/daily-copy.test.ts:9,40,97-99`; `test/daily-copy-races.test.ts:187-203,205` and the case after it.
+- Proof: within one build the hash is a constant. The one current meaning of the column is the empty value: the start of a Restore empties it (`export-state.ts:112-117` `copiesNoLongerCurrent`, `restore-start-clearing.ts:6,20`), and `daily-copy-status.ts:44` and `daily-copy.ts:75` then ignore copies of the library before the Restore. In by 51d299ff (2026-12-29, #1432).
+- Must keep working: that marker (as its own flag, for example a boolean "of this library"; `test/daily-copy-races.test.ts:114` uses it); the `replaced` end when the owner changes the bucket or turns copies off (`inBucket`).
+- Needs a step first: stop the Instance for the migration of `exports`; turn `copy_layout = ''` into the flag. Check: `select id, state, copy_state, copy_layout from exports where copy_url is not null;`.
+- Confidence: high on what it does. My advice is to keep the hash: without it, after an update up to 24 hours can pass with only copies that the new build cannot restore. `DATABASE_IS_OF_THIS_BUILD` alone is deploy overlap and can go first; without it an old Worker could finish one copy that is of no use to the new build.
+
+
+### A4-3 `copy_layout`: an update of the database starts a new Daily copy at once
+- Kind: removal, my choice
+- What / which older thing it serves: copies in the bucket that the build before the update made. A general mechanism for every future migration, not for one version.
+- Places: `src/features/backup/core/daily-copy-rules.ts:5,16-18,28-41` (`currentLayout`, `copyIsCurrent`; the `inBucket` part stays); `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy.ts:24,67-83` (`layout` in `dueCondition` and `startDueCopy`); `src/features/backup/core/export-job.ts:89-98` (ends a copy that another build started as `replaced`; still needed for a changed bucket); `src/core/export-runs/export-state.ts:43,70-76,112-118`; `src/core/schema/export-tables.ts:22,44`; `src/features/backup/core/daily-copy-status.ts:44`; `src/features/backup/core/restore-start-clearing.ts:7,20`; `migrations/0001_daily_copy.sql:3-4`; `migrations/meta/0008_snapshot.json:606-615`; `docs/architecture/export-backup-and-restore.md:25-26`; `docs/guides/self-hosting.md` section "Keep a daily copy in a bucket" (from line 146: "An update that changes the database starts a new copy at once."); tests `test/daily-copy.test.ts:84` (title), `:97-99`, `:276-277`, `test/daily-copy-races.test.ts:114,187-203,228`.
+- Proof: the value is `digestOf(newest migration, EXPORT_FORMAT, columns)`, all constants of one build, so one build always writes and compares the same value. The only other value today's code writes is `""`, at the start of a Restore. Brought in by 51d299ff (2026-12-29, #1432: "at once when the newest migration or the exported columns differ ... because a Restore refuses a zip of another build").
+- Must keep working: the `""` mark is CURRENT behaviour. After a Restore, Settings must not show a copy of the replaced library as the last good one, and a new copy must start at once (`test/daily-copy-races.test.ts:131-185`). Replace the text column by a yes/no "copy of the library held now", or the field cannot go. The daily rhythm, the retry after an hour and the fresh start for another bucket also stay.
+- What he loses: after an update with a migration, up to 24 hours in which every copy in the bucket is of the old database, so only the old build restores it.
+- Needs a step first: the column changes with a new baseline, so convert or drop the `exports` rows. A dropped row leaves its object in the bucket for ever, so list them first: `select id, copy_state, copy_url from exports where copy_state in ('open','good','removing')`.
+- Confidence: high.
+
+
+### A4-4 "The database is of this build" check of the Daily copy
+- Kind: removal
+- What / which older thing it serves: deploy overlap. The previous Worker still runs after the new one migrated the database, and must neither start a Daily copy nor count one as good.
+- Places: `src/features/backup/core/daily-copy-rules.ts:4` (import of `migrations/meta/_journal.json`), `:10` (`NEWEST_APPLIED`), `:12` (`NEWEST_MIGRATION`, also read by `currentLayout`, A4-3), `:14` (`DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48` (only the `and ${DATABASE_IS_OF_THIS_BUILD}` part); tests `test/daily-copy.test.ts:9,35-46`, `test/daily-copy-races.test.ts:205-219`.
+- Proof: a build applies its own migrations before its first request, job or tick (`src/targets/shared`, and `docs/architecture/decisions-and-evidence.md:104`), so `max(name)` equals the build's newest migration unless a newer build ran on the database. Only those two conditions read it (search `DATABASE_IS_OF_THIS_BUILD`). 51d299ff (2026-12-29, #1432).
+- Must keep working: the rest of the precondition at `copy-upload.ts:48` (run unchanged, still `ready`, copy still `open`) and its `replaced` rebuild: a Restore or a newer run can overtake the upload.
+- What fails in those minutes: the old Worker writes its old fields under the new migration's name into the manifest, marks that zip good, and the next copy comes a day later. Instead, have the owner make an Export by hand after an update, or remove the four backup variables during the deploy. The container has one process on the database, so nothing changes there. The same check also covers a build rolled back onto a newer database.
+- Needs a step first: none in stored data.
+- Confidence: high.
+
+
+### B1-9 `DATABASE_IS_OF_THIS_BUILD`: a Worker older than its database makes no Daily copy
+- Kind: removal
+- What / which older thing it serves: the overlap of a deploy, when the previous Worker still runs on a database that the next build has migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48` (this part of the precondition); `docs/architecture/module-rules.md:54` (last clause); `test/daily-copy-races.test.ts:205-218` ("is not counted as good, and starts no other, by a build that is older than the database").
+- Proof: a running build applies its own migrations before its first tick, so the two names differ only when a newer build has migrated the database. Brought in by 51d299ff (2026-12-29, #1432).
+- Must keep working: `NEWEST_MIGRATION`, used by `currentLayout` (B1-10) and `test/daily-copy.test.ts:36-40`; `NEWEST_APPLIED` for the manifest and Restore; the rest of the precondition (run `ready`, copy `open`, same bucket).
+- What would fail: a copy that the old Worker finishes in that window could count as today's good copy. Its manifest reads the migration from the database, but its columns are those of the old build, so a Restore could refuse it. The owner stops the Instance before an update, or lets the next day's copy replace it. With B1-10 kept, the new build ignores that copy and makes its own.
+- Needs a step first: none
+- Confidence: high
+
+
+### B1-10 `exports.copy_layout` as the hash of the build
+- Kind: removal, my choice
+- What / which older thing it serves: a Daily copy made by an earlier build. A copy of another migration, Export format or column list does not count, so an update brings a new copy at once instead of within a day.
+- Places: `src/features/backup/core/export-format.ts:137-141` (buildLayout); `src/features/backup/core/daily-copy-rules.ts:3,6,7,12,16-18` (currentLayout), `:35` (copyLayout part); `src/features/backup/core/daily-copy.ts:24,68-80`; `src/features/backup/core/export-job.ts:89-96` (copyIsCurrent); `src/core/export-runs/export-state.ts:43,75`; `src/core/schema/export-tables.ts:22,44`; `test/daily-copy.test.ts:97-99`; `test/daily-copy-races.test.ts:187-203` ("is not finished by another build than the one that started it"); `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: written only at the start of a copy and emptied only by `copiesNoLongerCurrent` (`export-state.ts:112-117`). Brought in by 51d299ff (2026-12-29, #1432).
+- Must keep working: the start of a Restore empties the field (`restore-start-clearing.ts:20`), so older copies stop counting as good (`daily-copy-status.ts:44`) and a new one starts. That is current behaviour, so a flag has to stay in its place. The check that a copy goes to the bucket set up now stays, and so does the failure `replaced`.
+- What the owner loses: for up to a day after an update with a migration, the newest copy cannot be restored by the running build, and a copy that crosses an update could mix two builds.
+- Needs a step first: let no copy be in progress during the update. Check: `select count(*) from exports where copy_url is not null and state in ('running','ready')` must give 0.
+- Confidence: medium. It also protects every later update, so keeping it is reasonable.
+
+
+### H4-7 Daily copy: rules for a build that is older than the database
+- Kind: removal
+- What / which older thing it serves: the previous Worker that still runs beside a migrated database, and a copy that the previous build began.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` `DATABASE_IS_OF_THIS_BUILD`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48`; the layout half of `copyIsCurrent` in `daily-copy-rules.ts:30-41`, read at `src/features/backup/core/export-job.ts:93-97`; `test/daily-copy-races.test.ts:187-225` (two tests).
+- Proof: `51d299ff` (2026-12-29, #1432) brought it in, outside my slice. Within one build the newest applied migration always equals `NEWEST_MIGRATION`, because both runners apply every file before they serve. The tests reach the rule only by inserting `9999_next.sql` or by writing a foreign `copy_layout`.
+- Must keep working: `inBucket` in `copyIsCurrent` (a changed bucket is a current case) and the failure `replaced`. `copy_layout` itself stays for the empty value that the start of a Restore sets (`src/core/export-runs/export-state.ts:115`, `daily-copy-status.ts:44`). Its hash also makes a new copy at once after an update. That use is general and "my choice".
+- Needs a step first: none. What fails: in the minutes of a Cloudflare deploy the old Worker can store a copy that the new build cannot restore, and count it as good until the next one.
+- Confidence: medium. Another round has to confirm it from the side of the Daily copy.
+
+
+### H6-14 The Daily copy's guard against a build older than the database
+- Kind: removal, my choice
+- What / which older thing it serves: an older Worker or container that still runs, or was rolled back to, after a newer build migrated the database.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`; `NEWEST_MIGRATION` at `:12` stays for the layout); `src/features/backup/core/copy-upload.ts:10,48`; `src/features/backup/core/daily-copy.ts:24,73`; test `test/daily-copy-races.test.ts:200-215`, and `:185-198` for the build that continues another's copy.
+- Proof: 51d299ff (2026-12-29, #1432). A build applies all its migrations before it answers, so with one build the condition is always true. `NEWEST_APPLIED` (`export-format.ts:161`) is also used for the zip and by Restore and stays.
+- Must keep working: `copy_layout` and `copyIsCurrent` (`daily-copy-rules.ts:35`, `export-job.ts:97`): they also stop a copy after a change of bucket, hide copies of the library before a Restore (`export-state.ts:115`), and bring a new copy at once after an update that changes the layout. That last use only matters across builds; without it the first copy that the new build can restore comes up to a day later.
+- Needs a step first: none. Without the guard, an old Worker in the minutes of a deploy could finish or start a copy that says it is good. The new build has another layout and makes its own anyway. The owner stops the old build, or accepts one extra zip.
+- Confidence: medium
+
+
+### H7-17 The layout hash of the Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: good copies in the bucket that an earlier build wrote.
+- Places: `src/core/schema/export-tables.ts:22,44`, `src/core/export-runs/export-state.ts:43,75,115`, `src/features/backup/core/daily-copy-rules.ts:35`, `src/features/backup/core/daily-copy.ts:75`, `src/features/backup/core/daily-copy-status.ts:44`, `docs/architecture/export-backup-and-restore.md:26`, `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:114,193`, `migrations/0001_daily_copy.sql:3-4`.
+- Proof: 51d299ff (2026-12-29, #1432); the doc: a copy of another layout does not count as today's copy.
+- Must keep working: the start of a Restore empties the field so that copies of the former library no longer count. That use is current and needs at least a mark.
+- Needs a step first: none
+- Confidence: low as a removal. Lost: after an update the newest copy could be one that Restore refuses, for up to a day.
+
+
+### T1-10 Daily copy guards against a build older than the database
+- Kind: removal
+- What / which older thing it serves: the minutes of a deploy in which the previous Worker still runs on the migrated database, or a rollback to an older build.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` `DATABASE_IS_OF_THIS_BUILD`; `src/features/backup/core/daily-copy.ts:24,73`; `src/features/backup/core/copy-upload.ts:10,48` (only the last `and`); `test/daily-copy-races.test.ts:205-218` ("by a build that is older than the database", writes `9999_next.sql` into `d1_migrations`); `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build")
+- Proof: each target applies its own migrations before it serves, so with one build the newest applied name always equals the newest of the journal. Only another build makes them differ. Brought in by 51d299ff (2026-12-29, #1432).
+- Must keep working: the other half of the guard in `copy-upload.ts` (the run is `ready`, its copy `open`); `NEWEST_APPLIED` in `export-format.ts:161`, which the manifest and Restore use to refuse another release; `NEWEST_MIGRATION` as long as T1-11 stays.
+- What fails without it: a copy that the old Worker makes or finishes in those minutes can be counted as good although it does not match the new build. What the owner does instead: after a deploy with a migration, take an Export, or stop the Instance during the deploy.
+- Needs a step first: none
+- Confidence: high that only another build reaches it.
+
+
+### T1-11 A new Daily copy at once after an update (`copy_layout` as a hash of the build)
+- Kind: removal, my choice
+- What / which older thing it serves: copies and copy runs of another build. The hash says whether a copy was made by the build that runs.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12` `NEWEST_MIGRATION`, `:16-18` `currentLayout`, `:30-41` `runWithCopyCheck` (the layout half); `src/features/backup/core/daily-copy.ts:24,72-80`; `src/features/backup/core/export-format.ts:137-141` `buildLayout`; `src/features/backup/core/export-job.ts:89-97` (`copyIsCurrent`); `src/core/export-runs/export-state.ts:43,75,115`; `src/core/schema/export-tables.ts:22,44`; `src/features/backup/core/daily-copy-status.ts:44`; `test/daily-copy-races.test.ts:114,187-203,228`; `test/daily-copy.test.ts:9,36-46,97-99,277`; `docs/architecture/export-backup-and-restore.md:26`; migration 0001
+- Proof: `currentLayout` is a constant of the build. A stored value differs from it only for a copy of another build, or when it is `""`. Tests write 'of the build before' and 'of the next build' with SQL. Origin 51d299ff (2026-12-29, #1432).
+- Must keep working: the `""` that the start of a Restore writes (`copiesNoLongerCurrent`), because the older copies then hold another library: Settings must not show one as the last good copy and a new one must start. Without the hash this can be a yes/no column. The bucket check `inBucket` stays too.
+- What he loses: after an update that changes the schema, the newest copy in the bucket cannot be restored by the new build until the next daily round, up to 24 hours. This is useful protection after v1 as well, so I would keep it.
+- Needs a step first: a schema change, so with the baseline, if chosen.
+- Confidence: high on the facts
+

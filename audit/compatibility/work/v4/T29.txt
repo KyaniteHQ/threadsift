@@ -1,0 +1,133 @@
+# T29 API fields and routes nobody reads: results of hunt round 3
+
+Checked against the code at d87f10a4. "Tried in a copy" means: changed in a throwaway copy (deleted), `pnpm run typecheck` passed there, and so did the test files named. Oxlint found nothing in the changed TypeScript files. The full suite was not run.
+
+## Covered
+- P01-11 -> T29-11 (it wants to keep the default inside `createToken`; T29-11 gives its one real user, the bot's token, the number instead)
+- P01-12 -> T29-10
+- P02-7 -> T29-4
+- P03-4 -> T29-15 (the verdict "stays" holds: the served API document describes `field` to agents)
+- P04-9 -> T29-8
+- P04-12 -> T29-9 for the server; its bot part is R3-T29-1. `test/bot-task-route.test.ts:183`, which it also names, does not change, because the request form stays
+- P13-2 -> T29-3
+- P13-3 -> T29-3
+- P22-2 -> T29-16 (the verdict "stays" holds: part of the documented answer of `GET /api/v1/items/{id}`)
+- P26-6 -> R2-T29-1
+- P30-4 -> T29-11
+- P31-7 -> T29-10
+- P31-8 -> T29-11
+- Q3-19 -> T29-14
+- Q4-9 -> T29-4
+- Q4-12 -> T29-10 and T29-11 (not "my choice": both are settled as "delete now" there)
+- Q9-13 -> T18-1 (`ImportState`; T18-3 says that it can also go at once)
+
+Not covered, handled below: P26-10 (change to T29-14), Q11-19 (R3-T29-1), P22-6 (R3-T29-2), P26-9 (R3-T29-3), Q14-14 (R3-T29-4), Q14-15 (R3-T29-5), P23-17 (R3-T29-6), P23-18 (R3-T29-7).
+
+## Changes to known entries
+### CHANGE T29-9
+- From: P04-12, Q11-19
+- Correct: the entry calls the three sentences in the bot script "a possible cleanup for the next bot release, not part of this entry". That cleanup is now R3-T29-1. The server part is unchanged and does not wait for it.
+
+### CHANGE T29-14
+- From: P26-10, Q3-19
+- Correct: the Cloudflare Access case explains only why the address answers GET. A browser that comes back that way sends no fields, so it does not explain why the link is read from the address (`src/features/paste/http/share-fields.ts:10-12`). The reason for that part is the commit itself: 9bc35fc5 (#84, 2026-11-07) lists GET among the arrivals that write nothing and put the link in the paste box. A person can open `/share?url=...` today, from a bookmark or a phone shortcut. Neither part served an older version.
+- Verdict: unchanged (stays). If the owner has no such bookmark and does not want the feature, removing it is a product decision, not a cleanup of old support.
+
+## New entries
+### R3-T29-1 The three sentences that the bot sends with a task it could not do
+- Verdict: delete after a step
+- Merged from: Q11-19, and the bot part of P04-12
+- What it is, and which older thing it serves: when the bot gives up on a task, its skill picks one of three reason words. The script turns the word into a sentence and sends it to the Instance. An older Instance wrote the sentence to its log. Today's Instance checks the length and throws the text away.
+- Places:
+  - `bot/scripts/threadsift.sh:70-77` (`reason_of`): keep only the check of the word, for example `unsupported-kind|unreadable-input|no-answer) ;;` and `*) return 1 ;;`
+  - `bot/scripts/threadsift.sh:635` (`arg1="$sentence"`): `arg1="$second"`, so that the word itself is sent
+  - `bot/CHANGELOG.md`: a line under `## Unreleased`. The release tool `tools/bot-release.sh` writes the hashes and the version, as T15-2 lists them.
+  - Stay: the three words in `bot/skills/threadsift/SKILL.md:62` (R1-T15-1 says why), the request form `{ "error": <1 to 200 characters> }`, and `ERROR_TEXT_MAX` (`src/core/contract/grok-bot-contract.ts:140`, `src/features/ai/core/bot-answer.ts:6,20`, `src/features/ai/http/ai-task-routes.ts:6,52`)
+- Proof: `reportedWrites` takes no text, and `intakeOf` reports only the task and job ids (`src/features/ai/core/bot-answer.ts:48-52`). The three sentences stand nowhere else in the repository. In: f2fc4bc3 (#342, 2026-11-13). The log line went with e06d162f (#560, 2026-11-18).
+- What you tried to save it:
+  - Taking the text out of the request too, as the finder wants. Then the old script and the new Instance do not fit: a reported error gets 400 and its task stays open until the deadline. The gain would be one length limit. Some value must still tell an error from a result, and a limit on a text from outside is a normal check. So the form stays.
+  - A person who reads the request: the script prints one word of its own and deletes its working files. Nobody sees the sentence.
+- Must keep working, and how to check it: an unknown word still prints `bad-input`, and a reported error still ends the task with `bot-error`. Tried in a copy: `bot-script-contract`, `bot-script-tasks` and `grok-bot-provider-verify` pass.
+- Step first: a bot release, published and installed the usual way. The order does not matter: the Instance of today and a later one accept the word and the sentence alike.
+- Goes before or with: best in the same bot release as T15-2 and T15-3
+- Rough lines that go: 2, and three sentences
+
+### R3-T29-2 "Reset code is too short" on the reset screen that uses the log
+- Verdict: delete now
+- Merged from: P22-6
+- What it is, and which older thing it serves: a line for an answer that this screen cannot get. It is dead code; no older version is behind it.
+- Places:
+  - `web/src/base/reset-messages.ts:35` (the `reset-short` line in `logFailureText`) and the empty line after it: delete
+  - Stay: `:47` and `RESET.short`, because a Worker can hold a reset code that is too short; and `reset-missing` in `NOT_YET` (`:9-12`)
+- Proof: the page shows this screen only when the Instance can write a reset code to its log (`resetWayOf`, `src/features/access/core/owner.ts:54-56`). Only the container can (`logRecoveryOf`, `src/targets/node/setup-code.ts:27`). While it can, a wrong code answers `wrong-reset-code` and never `reset-short` (`src/features/access/core/owner-keys.ts:158-162`). `logFailureText` has one caller, `web/src/access/use-log-reset.ts:95`. Both came with f9abb515 (#997, 2026-12-10).
+- What you tried to save it: a page that stays open while the owner restarts the container without the log option. The Instance then answers `reset-missing` or, with a configured code, `wrong-reset-code`. It cannot answer `reset-short`, because a container with a code that is too short refuses to start (`src/targets/node/environment.ts:51-53`).
+- Must keep working, and how to check it: a wrong code from the log still says so. Tried in a copy: typecheck passes. No test names this line.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R3-T29-3 A file in a field of a share
+- Verdict: delete now
+- Merged from: P26-9
+- What it is, and which older thing it serves: when a shared title, text or link is an uploaded file, the server reads it as an empty text. The installed app never asks a phone for a file. It is a dead path; no older version is behind it.
+- Places:
+  - `src/features/paste/http/share-fields.ts:5` (`FieldSchema`): `z.string().default("")`
+- Proof: the manifest declares three texts sent as `application/x-www-form-urlencoded` (`web/public/manifest.webmanifest:22-27`), and that form cannot carry a file. It has been so since the first version, 9bc35fc5 (#84, 2026-11-07), which also brought this line. No page of the web app sends a form to `/share`, and no doc or test names a file there.
+- What you tried to save it: a form with a file from another site or a hand-written tool. I sent one to both versions. Today the link beside the file lands in the paste box. Without the branch the schema refuses the form, and the library opens with the existing notice for an invalid share. Nothing is saved in either case, and there is no error page. No supported sender makes such a form.
+- Must keep working, and how to check it: sharing a link from the phone. Tried in a copy: typecheck and `share` pass.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0; one line gets shorter
+
+### R3-T29-4 A pause that cannot be stopped (`signal` may be null)
+- Verdict: delete now
+- Merged from: Q14-14
+- What it is, and which older thing it serves: the shared waiting function also accepts `null` instead of a stop signal. It served the OpenRouter **Connect** and other features that are gone.
+- Places:
+  - `src/core/contract/pause.ts:1`: `signal: AbortSignal`
+  - `src/core/contract/pause.ts:3`, `:11`, `:17`: `signal.aborted` in place of `signal?.aborted === true`, and `signal.` in place of `signal?.`
+- Proof: every call passes a signal: `src/features/x/core/x-api-send.ts:38`, `src/features/x/core/x-api-read.ts:84`, `src/features/ai/core/bot-verify-wait.ts:132`, `web/src/data/reset-retry.ts:61` and `test/short-links-together.test.ts:63`. `tools/extension-chrome-upload.ts:100` calls another function of the same name. The last call with `null` was `src/features/ai/core/openrouter-exchange.ts:52`, which went with 6a584e54 (#1439, 2026-12-30).
+- What you tried to save it: a caller whose signal may be null. `XApiRequest` has such a field (`src/features/x/core/x-api-request.ts:31`), but it does not reach `pause`. Typecheck passes without the null.
+- Must keep working, and how to check it: a wait ends at once when its signal stops. Tried in a copy: typecheck, `short-links-together`, `x-api-spend` and `grok-bot-provider-verify` pass.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0; four lines get shorter. The gain is very small.
+
+### R3-T29-5 Removing a Highlight without its entry in the list
+- Verdict: delete now
+- Merged from: Q14-15
+- What it is, and which older thing it serves: the function that removes a Highlight from the Reader's list and then moves the focus also accepts `null` for the entry. Its caller needed that until 31 December 2026.
+- Places:
+  - `web/src/reader/remove-and-refocus.ts:11` (`entry: Element | null`): `entry: Element`
+  - `web/src/reader/remove-and-refocus.ts:14`: `const neighbour = neighbourOf(entry);`
+  - `web/src/reader/remove-and-refocus.ts:15`: `const title = readerTitleOf(entry);`
+- Proof: the one caller returns before the call when it finds no entry (`web/src/reader/HighlightList.tsx:31-33`, call at `:46`). Before c12384c7 (#1452, 2026-12-31) it passed the result of `closest("li")` straight on, which can be null.
+- What you tried to save it: `neighbour` and `title` can still be null, because there may be no other entry or no title. The checks for that at `:20` stay.
+- Must keep working, and how to check it: remove a Highlight with the cross in the list; the focus moves to the next entry, or to the title after the last one. Tried in a copy: typecheck passes. No test in `test/` covers this function.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0; three lines get shorter. The gain is very small.
+
+### R3-T29-6 A refusal of a Restore without a `code`
+- Verdict: stays
+- Merged from: P23-17
+- What it is, and which older thing it serves: `code` is optional in the schema of a refused Restore call, and the web app stops with an error when it is missing. It serves no older build.
+- Places: `src/core/contract/restore-contract.ts:151`, `web/src/settings/restore-api.ts:27`: keep
+- Proof: the finder says that every refusal carries a code. That is wrong for a 400. An address whose id is not a number is refused with 400 and only an `error` by the general check of the request, on `POST /api/restore/{id}/start` and `/resume`. The Instance compares the described answers with that general answer when it starts (`answerSchema`, `src/http/derived-refusals.ts:98-109`).
+- What you tried to save it: tried to remove it. With `code` required, the Instance does not start: "POST /api/restore/{id}/start lists a 400 whose schema rejects the derived 400 answer". The check in the web app follows from the optional field, because the type would otherwise let `undefined` through. The page never sends a wrong id itself, but a second schema only for the browser would add code.
+- Must keep working, and how to check it: `test/restore-upload.test.ts`, `test/openapi.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R3-T29-7 404 accepted as an answer to Cancel of a Restore
+- Verdict: stays
+- Merged from: P23-18
+- What it is, and which older thing it serves: when the Instance does not know the Restore, the web app treats the cancel as answered and reads the status again. It dates from the first version of Cancel (380f90d0, #457, 2026-11-16) and serves no older build.
+- Places: `web/src/settings/restore-api.ts:77` (`tolerates: [404, 409]`): keep
+- Proof: today's Instance answers 404 for an unknown id (`src/features/backup/core/restore-cancel.ts`, `cancelRestore`; `src/features/backup/http/restore-routes.ts`, `registerCancelRoute`). No code deletes a row of `restores`, so the finder is right that the id must come from a database that was replaced.
+- What you tried to save it: that case exists today. The guide tells the owner to put back an earlier database file, or to use D1 Time Travel (`docs/architecture/ci-releases-and-rollback.md:190`, `:200`). A tab that stayed open then still shows a Restore that the earlier database does not hold. With the 404 accepted, the page reads the status and shows what is true. Without it, the page reaches nearly the same end through its path for a lost answer (`web/src/settings/use-restore.ts`, `end`), and could show "Couldn't confirm whether the restore was cancelled" although nothing is left to cancel. This is one number that handles an answer of today's server.
+- Must keep working, and how to check it: Cancel in a second tab after the Restore ended in the first
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

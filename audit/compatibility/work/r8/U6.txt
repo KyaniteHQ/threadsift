@@ -1,0 +1,233 @@
+### U6-1 Migration chain and instructions tied to it
+- Kind: removal
+- Replace the nine-step construction of a new library with the final baseline.
+- Places: `migrations/meta/_journal.json:5–65`, `migrations/0000_library.sql:1` through `migrations/0008_highlight_note.sql:1`, `migrations/meta/0008_snapshot.json:1`, `docs/architecture/database-and-search.md:34–35`, `roadmap.md:7–14`.
+- Proof: Empty storage has no rows to backfill or runs to terminate. `test/daily-copy-races.test.ts:232–237` explicitly applies the first two files. Retire that historical case and the instruction to copy 0008's preamble into the baseline. Keep the runner, final triggers and FTS, and safety checks for future migrations of populated databases (`docs/architecture/export-backup-and-restore.md:38`, `test/migration-fixtures.ts:68–72`).
+- Needs a step first: Back up every Instance and its files. Stop intake, settle jobs, Exports, partial Restores including failed ones and pending callbacks, then stop writers and consumers. Convert each database and ledger separately, compare rows, id counters, references, search and token budgets on both targets before switching.
+
+### U6-2 Reading progress exemptions
+- Kind: removal
+- Remove the old percentage column and both constraints involving it, plus instructions and tool exclusions that preserve it.
+- Places: `docs/architecture/database-and-search.md:38`, `src/core/schema/item-tables.ts:19–20,30–32,54,66`, `tools/checks/writes/derived-rows.ts:320`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`.
+- Proof: `migrations/0002_one_digest.sql:210–212` transfers the reading state and clears progress. No present writer populates it. The exclusions only keep the column out of revisions, derived data and backups. Keep opened and its current behavior.
+- Needs a step first: During U6-1 preserve the converted reading state. Never drop a live parent table with cascades enabled.
+
+### U6-3 Reddit comment exception
+- Kind: removal
+- Remove the Reddit arm of the stored comment source check and its defense in the database rules.
+- Places: `docs/architecture/database-and-search.md:38`, `src/core/schema/thread-tables.ts:33,63` (`thread_comments_source_check`).
+- Proof: `src/core/contract/item-contract.ts:14` and the parent thread accept X only. `migrations/0002_one_digest.sql:153` retires the old source. Reddit links and pasted text do not create Reddit comment trees.
+- Needs a step first: Inventory old threads and dependent Highlights, preserve needed content and references during U6-1. Retain the X check.
+
+### U6-4 Two-hop recovery for pre-Digest archives
+- Kind: removal
+- Remove the pinned image and Worker recovery recipe and the promise that updating in place converts every earlier archive.
+- Places: `docs/guides/self-hosting.md:167`, `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: The recipe boots `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41` to feed the old migration chain. A new baseline lacks that chain. Keep matching-layout Restore, the empty-bucket warning and mismatch refusals in `src/features/backup/core/restore-check.ts:52–55` and `src/features/backup/core/restore-check-unit.ts:32–37`.
+- Needs a step first: Inventory retained zips, including bucket copies. Recover needed ones on isolated matching builds, convert once and prove fresh zips restore before retiring the old recovery path.
+
+### U6-5 Pre-passkey key rotation
+- Kind: removal
+- Drop the rollback-specific instruction to manually remove every passkey.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: It assumes a build predating passkeys changed the key. `src/features/access/core/owner-keys.ts:234` invokes `removeAllPasskeys`, implemented at `src/features/access/core/passkeys.ts:53`. Restoring an old database file can still revive credentials, so keep line 22.
+- Needs a step first: Check for past rotations on such builds and revoke any surviving credentials from those rotations first.
+
+### U6-6 Merged Restore rationale
+- Kind: removal
+- Remove only the explanation about keeping the destination library's tasks during a merge.
+- Places: `tools/checks/writes/derived-rows.ts:182–183` (`tablesUnit`).
+- Proof: `src/features/backup/core/restore-start.ts:37,65` requires an empty library and `src/features/backup/core/restore-start-clearing.ts:18` clears tasks. The first records still reset library identity without writing tasks (`src/features/backup/core/restore-records.ts:110–119,169`). Keep the checker exemption for this write.
+- Needs a step first: none
+
+### U6-7 Three unversioned bot addresses
+- Kind: removal
+- Remove the route map, path rewriting and the explicit exception to the compatibility rule.
+- Places: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`, `src/http/app.ts:15–27` (`BOT_ADDRESSES`, `servedPath`), `bot/scripts/threadsift.sh:31–37`.
+- Proof: Only the script requires `/api/items`, `/api/items/batch` and `/api/topics` to resolve to `/api/v1` handlers. After the move the ordinary unmatched API path at `src/http/app.ts:48` handles them.
+- Needs a step first: Move check, search, save, topics and bookmarks-send together. For U6-7 through U6-14 pause bot activity, settle outstanding tasks, publish the coordinated pinned bot release with regenerated checksums via `tools/bot-release.sh` with owner authorization, update each installed script, saved skill and template and verify them against each Instance before retiring the old paths.
+
+### U6-8 Tidying disguised as proposals
+- Kind: removal
+- Remove the translation and teach the skill `tidy` in place of `proposals`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `docs/architecture/ai-tasks-and-providers.md:36`, `bot/skills/threadsift/SKILL.md:61`, `roadmap.md:27`.
+- Proof: `src/core/compose/bot-kinds.ts:9–16` registers Tidying. The old name exists at the boundary on both delivery and read because the skill still dispatches it.
+- Needs a step first: U6-7 including any queued task messages and callbacks.
+
+### U6-9 Retired bot tasks
+- Kind: removal
+- Delete `topic_overview`, `topic_proposals` and `disagreement_proposals` from answer instructions.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `roadmap.md:27`.
+- Proof: None has a producer in `src/core/compose/bot-kinds.ts:9–16`. The old kinds belong to the transition in `migrations/0002_one_digest.sql:38,97,107`. Keep digest, related_pick, tidy and the separate X intake instructions.
+- Needs a step first: U6-7 after checking for outstanding old work.
+
+### U6-10 Digest example summary
+- Kind: removal
+- Remove the sample answer's `summary` property.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:61`, `roadmap.md:27`.
+- Proof: `src/core/contract/digest-schema.ts:27–31` has no such field. Parsing the example can succeed while discarding it. Keep the live fields including keptComments.
+- Needs a step first: Refresh the installed skill with U6-7.
+
+### U6-11 Exact-only search advice
+- Kind: removal
+- Retire the assumption that all returned Items match the requested words directly.
+- Places: `bot/skills/threadsift/SKILL.md:140`, `skills/threadsift-api/SKILL.md:39`, `roadmap.md:27`.
+- Proof: `src/features/item/core/item-search.ts:54–56,76–81` can rerun a query and set `search.close` true. The API skill accounts for this distinction. Preserve search and tell the bot how to identify close results.
+- Needs a step first: Refresh the saved skill with U6-7.
+
+### U6-12 Release wake by sample Digest
+- Kind: removal
+- Remove the fabricated Digest used to get a bot to check for updates. Revise the ping and update instructions together.
+- Places: `src/features/ai/core/bot-release-wake.ts:51–70` (`sendVerificationDigest`), `test/bot-release-wake.test.ts:23`, `bot/skills/threadsift/SKILL.md:44,55,180`, `bot/setup.md:15`, `bot/README.md:19`, `roadmap.md:26`.
+- Proof: The existing ping path exits before the later update check (`bot/scripts/threadsift.sh:497,514,960`). The release wake needs an update check, never a Digest result. Keep genuine verification tasks and update consent.
+- Needs a step first: First make ping check automatically under the owner's setting and verify installation and wake behavior per U6-7. Finish any sample tasks before switching.
+
+### U6-13 Bot 403 sentence lock
+- Kind: removal
+- Retire the requirement to preserve exact read and delete refusal wording for the script.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3`, `bot/scripts/threadsift.sh:47,57–60` (`refused_with`), `src/core/contract/agent-token-contract.ts:67`.
+- Proof: `src/core/contract/error-wire.ts:34` already includes `scope`. The distinction between missing read, missing delete and unrelated refusals remains necessary. The install-report 403 at `src/features/ai/http/bot-install-routes.ts:99` supplies only a message, so keep that distinction until it has a structured equivalent.
+- Needs a step first: Switch the script to the structured scope and check all affected outcomes with U6-7. Preserve meaningful human-readable error messages.
+
+### U6-14 Old bot save procedure
+- Kind: removal
+- Remove the specific warning about following an installed update guide with superseded save wording.
+- Places: `bot/skills/threadsift-setup/SKILL.md:19–26`.
+- Proof: Line 19 anticipates another release's instructions. A shared computer, incomplete same-version installation, a disabled automatic update and a newer installed release still need protection. Keep their checks and refusal to downgrade.
+- Needs a step first: Verify the installed guide and saved skill on all shared installations with U6-7.
+
+### U6-15 Pins aside
+- Kind: removal
+- Remove the clause explaining the missing old-name table by reference to removed Pins.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`.
+- Proof: The preceding sentences describe the current behavior completely. An AI can choose a name again and Tidying can join it again. Neither consults Pins.
+- Needs a step first: none
+
+### U6-16 Direct Node build aliases and dependencies
+- Kind: removal
+- Drop direct dependencies `@mixmark-io/domino` and `turndown` and the instruction claiming the Worker selects their Node builds.
+- Places: `package.json:36,51`, `docs/architecture/fetchers.md:21`, `vite.config.ts:6–9`, `pnpm-lock.yaml:6052–6059,7638–7640`.
+- Proof: 3e2dc7b1 removed the build script whose aliases referred to those packages. Neither is imported directly or aliased by the current build. Defuddle still requires Turndown which requires Domino transitively.
+- Needs a step first: Regenerate the lockfile and check article extraction in the built Worker, including that it yields Markdown.
+
+### U6-17 Old standalone deploy sequence
+- Kind: removal
+- Remove the description of a CLI wrapper creating D1 before migrating and the wrapper's secrets-file test boundary.
+- Places: `docs/architecture/one-codebase-two-install-targets.md:33`, `docs/testing.md:92`.
+- Proof: b51bfc0e removed `tools/deploy-worker.ts`. `package.json:14` now invokes `cf deploy --force`, `cloudflare.config.ts:34–40` declares bindings and `src/targets/worker/migrate.ts:65` handles migrations. Preserve the separate live deploy in `tools/live-deploy.sh:54` and actual secret provisioning.
+- Needs a step first: none
+
+### U6-18 Wrangler output directories
+- Kind: unsure
+- The two `.wrangler` exclusions may be leftovers from the previous toolchain.
+- Places: `.gitignore:21`, `.dockerignore:20`.
+- Proof: 5ab47c6f dropped the old tooling. `docs/architecture/development-environment.md:41`, `vitest.worker.config.ts:12` and `playwright.config.ts:80` point to `.cloudflare`. I could not rule out a current CLI or local user creating `.wrangler` too.
+- Needs a step first: Verify clean runs of the pinned tools and protect existing local state from Git and Docker before considering removal.
+
+### U6-19 Wrangler build switches
+- Kind: unsure
+- The banner, error report and metrics environment variables may target the replaced CLI.
+- Places: `tools/check-worker-build.ts:22,24–25` (`WRANGLER_HIDE_BANNER`, `WRANGLER_SEND_ERROR_REPORTS`, `WRANGLER_SEND_METRICS`).
+- Proof: The build uses cf now. The absence of Wrangler as a package alone does not establish that cf ignores inherited options. `tools/live-deploy.sh:56–59` separately relies on Wrangler-style output.
+- Needs a step first: Check the pinned cf implementation for each variable and preserve telemetry suppression before removing any.
+
+### U6-20 Nonstandard resource names
+- Kind: unsure
+- The two deploy overrides can reconnect an Instance provisioned under the previous naming scheme.
+- Places: `cloudflare.config.ts:20–21`, `docs/guides/self-hosting.md:234`, `test/cloudflare-config.test.ts:65–74`.
+- Proof: b51bfc0e replaced the old names file. The examples use old resources but a fresh non-live deployment could deliberately bind custom D1 and R2 resources too. Removing these options would also remove that capability.
+- Needs a step first: Decide whether custom resource selection is intended. Verify actual bindings and migrate data and files before changing names or a deploy may expose an empty library.
+
+### U6-21 Missing update workflow recipe
+- Kind: unsure
+- The manual copy step may serve GitHub copies from before the update workflow shipped.
+- Places: `docs/guides/self-hosting.md:242`, `.github/workflows/update-from-upstream.yml:1`.
+- Proof: A full copy already has this file. I could not establish whether today's Cloudflare button can still omit workflow files or a supported setup excludes them. Keep normal weekly updates.
+- Needs a step first: Check the files produced by a new button install and repair any affected owner copies first.
+
+### U6-22 Unused inline-comment exceptions
+- Kind: removal
+- Retire the unused `@vite-ignore`, `#__PURE__`, `@__PURE__`, `#__NO_SIDE_EFFECTS__` and `@__NO_SIDE_EFFECTS__` bypasses.
+- Places: `oxlint.config.ts:84` (`no-inline-comments.ignorePattern`).
+- Proof: No linted JS or TS source uses those markers. A dependency patch containing a pure annotation is outside that lint input. Keep the comment rule.
+- Needs a step first: none
+
+### U6-23 Dormant documentation bypass
+- Kind: removal
+- Remove the phrase-based exemption from reference checking.
+- Places: `tools/checks/doc-refs.ts:13,152` (`PLANNED`).
+- Proof: The branch substitutes an empty reference list if the text contains `not built`. No checked Markdown currently needs that bypass. Removing it subjects future references to ordinary validation.
+- Needs a step first: none
+
+### U6-24 Advice to accommodate older clients
+- Kind: removal
+- Retire the old-client rationale for ignoring unknown fields on first-party wire formats.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294`, `AGENTS.md:46`.
+- Proof: The generic example recommends `ignoreUnknownFields` explicitly to preserve old clients. The project requires coordinated changes. Preserve tolerance required for outside services and their independent formats.
+- Needs a step first: none
+
+### U6-25 Removed checked segment
+- Kind: removal
+- Remove the forced-colors instruction for the former checked segment.
+- Places: `DESIGN.md:188`, `design/system/components.css:80–82`.
+- Proof: 5218ebc4 deleted `.st-b:has(:checked)`. Current checked tiles use a double Highlight border. Other forced-color adjustments in `web/src/library/library.css:388` and `web/src/reader/post-text.css:209` serve different controls.
+- Needs a step first: none
+
+### U6-26 Docs-only gate description
+- Kind: removal
+- Retire the description of a docs-specific check and the unconditional claim that a docs-only change has no deploy.
+- Places: `docs/architecture/ci-releases-and-rollback.md:8`, `AGENTS.md:18`, `tools/docs-skip.sh:6`.
+- Proof: The `docs` job runs `pnpm run check` (`.github/workflows/gate.yml:76–86`). Only classified changes with a successful predecessor qualify on a normal push. Full mode can deploy even for documentation (`.github/workflows/gate.yml:34,46–65,205–209`). Keep the gate and predecessor check.
+- Needs a step first: none
+
+### U6-27 Automatic Worker reversion
+- Kind: removal, my choice
+- Consider retiring the previous-version snapshot and switch-back branch together with the automatic rollback instructions.
+- Places: `tools/live-deploy.sh:19–32,49,68–92`, `test/live-deploy.test.ts:1`, `docs/architecture/ci-releases-and-rollback.md:181–193`, `docs/architecture/decisions-and-evidence.md:104`.
+- Proof: This is general support for returning traffic to a prior deployment after failure. Removing it loses automatic recovery even when the previous deployment safely postdates the latest migration. Retain deployment identity, health checks and failure reporting. Never strip safeguards while retaining the switch.
+- Needs a step first: Arrange downtime and manual recovery or a forward fix for a failed deploy.
+
+### U6-28 Reverse migration rehearsal
+- Kind: removal, my choice
+- Consider dropping the optional rollback SQL comparison and rollback-floor guidance.
+- Places: `tools/checks/migration-dry-run.ts:20,76,88,104`, `tools/checks/migration-compare.ts:177–209` (`rolledBack`), `docs/architecture/ci-releases-and-rollback.md:73,141,181–192`.
+- Proof: The optional path rehearses returning to the earlier schema and compares rows, schema, counters and ledger. Losing it removes that proof for future reversions. Keep ordinary forward dry runs, backups and recovery from damage.
+- Needs a step first: Keep the rehearsal through the owner's conversion if it is part of recovery. Retire only once rollback to previous builds is out of scope.
+
+### U6-29 Immediate Daily copy across layout changes
+- Kind: removal, my choice
+- Consider removing the update-only layout hash as a reason to start a new Daily copy immediately.
+- Places: `docs/architecture/export-backup-and-restore.md:26`, `docs/guides/self-hosting.md:146`, `src/features/backup/core/daily-copy-rules.ts:16–18,35`, `test/daily-copy-races.test.ts:193`.
+- Proof: A changed migration, format or backup column list makes yesterday's otherwise good copy obsolete. Removing automatic invalidation could leave no usable same-build backup until the next scheduled copy. Bucket changes and Restore invalidate copies even on one build (`src/core/export-runs/export-state.ts:115`), so preserve those semantics and mismatch refusals.
+- Needs a step first: Drain open uploads, take and verify a fresh copy at each layout change and ensure Settings cannot count an incompatible copy as good.
+
+### U6-30 Grandfathered identities
+- Kind: removal
+- Remove the rule that duplicates arising from previous link or catalog key algorithms simply stay.
+- Places: `docs/architecture/database-and-search.md:65` (`parseLink`, `catalogKey`).
+- Proof: Only a transition between identity rules can leave rows keyed by the previous rule. Keep current alias handling, Unicode folding and rejection of an inconsistent key on Restore. No blanket permission to merge similar Items follows from this.
+- Needs a step first: Recompute identities offline, inventory collisions and preserve every Item, alias, annotation and catalog reference in a reviewed one-time conversion.
+
+### U6-31 Mixed bot script and skill releases
+- Kind: removal, my choice
+- Consider retiring the assumption that a newly installed script must work with a previous saved skill.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:37`, `bot/skills/threadsift/SKILL.md:180–188`, `bot/update.md:3`.
+- Proof: An unattended routine can stage files but cannot save a skill. Activating the script ahead of the chat turn creates the overlap. Deferring activation loses immediate unattended use of the new script. Keep the staged download, verification, installation repair and owner consent.
+- Needs a step first: Coordinate the chat save with activation and pause routine work across the change. Verify the shared skill is enabled on each Bot.
+
+## Looked old but stays
+
+- `src/features/backup/core/daily-copy-rules.ts:12–14`, `daily-copy.ts:73` and `copy-upload.ts:48` refuse a database mismatch. An old Worker on a migrated database could otherwise publish an unusable copy. Stop traffic and scheduled work before migration even with this check.
+- `docs/architecture/database-and-search.md:46` describes real Cloudflare deployment timing. It accepts downtime and requires no compatibility bridge.
+- `tools/tested-tree.sh:21` still covers a checked file. `tools/checks/automation.ts:115` handles devenv.nix even though the gate moved off Nix.
+- `.github/workflows/release.yml:142,160,195` retains pushed digests for failed attempts and uses checked ones for publication. 17cbeb07 explicitly separates the two.
+- `docs/guides/self-hosting.md:179` covers a current deployment command without force after dashboard changes. The checkout and button have different inputs.
+- `docs/architecture/extension-and-threadsift-bot.md:35–36` protects the installed file set and refuses downgrades. The hash list verifies the release being installed.
+- `bot/update.md:3` covers lost address memory, which can occur independently of version.
+- `docs/architecture/export-backup-and-restore.md:40` protects a second tab of the same build from reused ids after Restore.
+
+## Covered
+
+Static review at `d87f10a4efd9d31225bddd3fbb5e70bf36aca144`. Inventoried tools, checks, configuration including hidden files, six workflows, four local actions, package scripts, dependencies, lockfile overrides, ignore patterns, suppressions and write-rule exceptions. Compared references, owners, callers, script inputs and outputs, and selected change history. Reviewed the root manuals, architecture and guides, testing and demo docs, API skill, bot documentation, skills and routines against source by reading and automated path, symbol and text searches. Excluded changelog history from removals.
+
+Partial coverage. Some tools and long documentation sections received reference and text scans only. I did not independently verify every rule, workflow condition, config value or sentence. Platform and external setup instructions, demo content, and upstream CLI internals remain unverified. No project execution, provider calls, private notes, live systems or owner state checks. No failed search left a known candidate without a location.

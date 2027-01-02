@@ -1,0 +1,131 @@
+# P11
+
+### P11-1 `post.quoted` may be missing from an X thread
+- Kind: removal
+- What / which older thing it serves: `.default([])` on `quoted` accepts a thread from a bot or script written before quoted posts existed. Today's sender always writes the field.
+- Places: `src/core/contract/x-wire.ts:125` (`XBotThreadSchema`), `src/core/contract/x-wire.ts:134` (`XThreadSchema`); kept alive by `test/x-thread-fixtures.ts:33-43` (`thread` builds a post without `quoted`, used by most X tests)
+- Proof: commit 80193886 added the default "so a Paste, a bot answer or a check stored before it reads as before". Commit d912940c removed it for stored rows (`StoredXThreadSchema`, line 96) but kept it on the two wire schemas. The only text that teaches a sender this shape is `bot/skills/threadsift/SKILL.md:73`: "Send `"quoted": []` when the post quotes nothing", also for `save`, which sends the thread "as above" without `images` (line 137). Neither `docs/` nor the Extension builds such a thread. Without the default, `readThread` (`src/features/x/core/x-thread.ts:196-216`) refuses a thread without the field and names it. The `images` default next to it stays: the skill tells the bot to leave `images` out.
+- Needs a step first: update the installed Grok Bot to the current skill, and any own script that sends X threads.
+
+### P11-2 Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: the database stores why a Highlight has no place, `gone` or `ambiguous`. That difference was for the field `reason` of the Highlight answer, which no longer exists.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18,89` (`Anchor`, `anchorIn`), column `src/core/schema/highlight-tables.ts:20`
+- Proof: commit d912940c removed `HIGHLIGHT_REASONS` and `reason: z.enum(HIGHLIGHT_REASONS)` from the answer, because no reader used it. Since then every reader asks only for `attached` or not: `src/features/item/core/highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34`, `src/features/item-note/core/item-files.ts:86`, `restore-rules.ts:64`. One place tests `gone`: `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`). It also needs empty text on both sides and `hint > 0`, and only `reanchoredPost` (same file, line 140) writes that state, always as `gone`; `postAnchor` then keeps it `gone`. So an `ambiguous` row behaves the same when it is stored as `gone`. The tie itself is real and must still end without a place; only its separate name goes. No test names the value.
+- Needs a step first: convert once, `update highlights set status = 'gone' where status = 'ambiguous'`. Take a new Export afterwards, because older ones can hold the value.
+
+### P11-3 Author id, display name and picture address in the stored X check
+- Kind: removal
+- What / which older thing it serves: `StoredXThreadSchema` reads `authorId`, `displayName` and `profileImageUrl` from `x_verifications.thread`, and no writer of that column puts them there. They are in the schema only because the TypeScript types of the X API read are derived from it.
+- Places: `src/core/contract/x-wire.ts:54-57` (`IDENTITY`), `:62`, `:77-78`, `:90-91`; the counterparts that forbid them again, `:101` (`NO_IDENTITY`), `:103` (`NO_AUTHOR_ID`), `:106`, `:112-113`, `:121-122`
+- Proof: `StoredXThreadSchema` parses in one place, `src/core/x-verifications/x-verification-read.ts:36`. The column has two writers. `queuedVerification` has one caller, `storedIntake` (`src/features/x/core/x-intake-writes.ts:56`), whose thread comes from `readXBotThreadValue`, and that schema forbids the three fields. `savedProgress` writes the same thread back with only reply texts changed. The X API read goes straight to `parseJoinedXThread` (`src/features/x/core/x-api-stored.ts:40`) and never becomes a stored check. The API types must keep the fields, so they move from the schema to `XReadThread`/`XReply`/`XQuoted`. The schemas are `strictObject`, so once the base lacks the fields, a bot or Paste that sends one is still refused, and the `never` entries go too. `leftOut` stays: `rankedThread` writes it for a bot thread.
+- Needs a step first: none
+
+### P11-4 The placeholder `(No text content)`
+- Kind: removal
+- What / which older thing it serves: it is what the X tools of the Grok CLI printed for a post with no text. The Grok CLI reader was removed in c8dedb30.
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `:59-63` (`withoutPlaceholder`); uses in `src/features/x/core/x-replies-ranked.ts:6,25` (`hasText`) and `:171,175,179` (`rankedThread`). The files are outside this share; the input comes through `x-wire.ts` and `x-verify-*`.
+- Proof: 8fbc3197 and cc91bdfd added it for "a reply the tools return as `(No text content)`", with `grok 1.0.77 x_thread_fetch and x_keyword_search` as the source. The two threads that reach `rankedThread` today are the X API answer and the bot's answer. The bot copies texts from X API v2 answers and sends `""` when nothing is left (`bot/skills/threadsift/SKILL.md:69,74`). X API v2 gives the `t.co` link or an empty text, never this sentence. No skill, test or doc contains the words. The check for an empty text in `hasText` stays.
+- Needs a step first: none
+
+### P11-5 Migration 0008 and its conversion steps
+- Kind: removal
+- What / which older thing it serves: it adds the note columns to a `highlights` table that an earlier build made, ends that build's open Export and its job, and refuses to run during that build's Restore.
+- Places: `migrations/0008_highlight_note.sql:1-11`; kept alive by `test/highlight-note-migration.test.ts` and by the rule in `docs/architecture/database-and-search.md:34`, which tells agents to open every migration with these four statements
+- Proof: on an empty database there is no Restore, Export, job or change row, so lines 1-7 do nothing. The two columns already stand in `src/core/schema/highlight-tables.ts:22-23` and belong in the single baseline. `DEFAULT 0` of `note_revision` stays: `highlightInsert` (`src/features/item/core/highlight-save.ts:46-58`) leaves the column out.
+- Needs a step first: bring every Instance to the last migration of the chain, then move it to the new baseline (roadmap item 1).
+
+### P11-6 A stored place of an X post that does not fit the text
+- Kind: unsure
+- What / which older thing it serves: when `x_posts.start` or `length` does not fit, the whole Item is cleared and fetched again instead of cutting out the one gone post. It was written for Items stored before the table `x_posts`, which had no places.
+- Places: `src/features/x/core/x-passage.ts:32-41` (the null of `spansOf`), `:54-59` (the null of `quotedEdit`, with `startsQuoted`), `:69-71` (the null of `followUpEdits`), `:121,127`; `src/features/x/core/x-passage-writes.ts:59`; kept alive by `test/x-withdraw-rows.test.ts:130-134` and `:205-211` (`misplaced`) and by a sentence in `docs/architecture/decisions-and-evidence.md:47`
+- Proof: until d912940c the doc gave the only reason: "An Item stored before that table has no places, so a gone quoted post or follow-up clears the whole Item". That commit made the columns NOT NULL, said that removing a post "never has to guess", and changed the test from `start = null` to `start = 1000000`, set by SQL. I found no writer that makes a misfit: `postRows` counts both numbers on the text stored with them, `storeMedia` moves them with each picture edit, and `passageCut` moves them with each cut. Why unsure: `X_POST_RULE` (`src/features/backup/core/restore-rules.ts:82`) checks that the numbers are whole but not that they fit the text, so a damaged or edited zip can restore a misfit. The code is then a check of corrupt input. The caller's branch for `null` stays in any case: `passageWrites` also returns null when the text file is missing (`x-passage-writes.ts:96`).
+- Needs a step first: if removed, refresh every X Item whose row came from the old conversion, or start from a library whose places all come from today's build.
+
+### P11-7 A supplied Digest in a stored X check that cannot be read
+- Kind: unsure
+- What / which older thing it serves: a waiting check goes on without its Digest when `x_verifications.digest` does not fit today's schema. Only a row written under another schema, or a damaged one, can be in that state.
+- Places: `src/core/x-verifications/x-verification-read.ts:43`, `src/core/digest-state/supplied-digest.ts:26-28` (`readSuppliedDigest`, its only use); `test/x-verifications.test.ts:114-126`
+- Proof: the column has one writer, `src/features/x/core/x-intake-answer.ts:84`. It stringifies either a Digest that the same `SuppliedDigestSchema` has just parsed, or the columns of `supplied_digests`, which hold such a Digest. So today's build always reads back what it wrote. Unlike the thread and the verdicts beside it, an unreadable Digest is not refused but dropped without a report. Why unsure: it also covers corrupt data. If it goes, an unreadable Digest should make the row `unreadable` like the other two columns.
+- Needs a step first: let all waiting X checks finish (no row in `x_verifications`).
+
+### P11-8 `item.savedAt` in the answer of the Highlights page
+- Kind: unsure
+- What / which older thing it serves: the Highlights page of the web app showed when the Item was saved, until the redesign in 5218ebc4. Since then no screen reads the field.
+- Places: `src/core/contract/highlights-page-contract.ts:19`, `src/features/item/core/highlights-page.ts:143,162`, the words "saved date" in `src/features/item/http/highlights-page-route.ts:26`, `test/highlights-page.test.ts:97-98`; the screen without it is `web/src/highlights/HighlightGroups.tsx:13-30`
+- Proof: 5218ebc4 removed the `SavedTime` lines from the web app. In `web/src/highlights` the Item of an entry is read for `id`, `title`, `source`, `topicColor` and `image` only. The entry's own `date` has no reader in `web/` either, but the server needs it for `formatCursor`, so it could leave only the answer. d912940c removed such fields from other answers as ones "that no reader uses". Why unsure: a token with the right `read` can call this route, and its OpenAPI text promises the saved date, so an agent may use it today.
+- Needs a step first: none
+
+### P11-9 `lease` in the list of varying columns of a test
+- Kind: removal
+- What / which older thing it serves: nothing known. The pattern skips a column named exactly `lease`, and no table has one.
+- Places: `test/x-withdraw-order.test.ts:29-30` (`VARIES`)
+- Proof: the columns are named `lease_until` and `lease_claim` (`migrations/0000_library.sql:815,819`). `until` matches the first through the other half of the pattern; `^lease$` matches no column of any migration. The pattern came with e1a328a8, when no such column existed either.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/x-verifications/x-verification-read.ts:48` `unreadable` and `x-verify-job.ts:59-63` `stored-unreadable`: a check that refuses a damaged stored thread or verdict. It knows no old form, and the owner gets Try again.
+- `src/core/contract/x-wire.ts:44` `images` default on the wire: the current bot skill leaves `images` out for a post without a photo.
+- `src/core/contract/x-wire.ts:48` `NoPhotoUrls`: refuses photos in a Paste, which the skill names as current behaviour.
+- `src/core/contract/x-wire.ts:86` `leftOut` in the stored thread: `rankedThread` writes it when it cuts the replies of a bot thread.
+- `src/core/contract/x-wire.ts:154` `XReadReply.replies`: the X API read fills it, and the ranking uses it to break ties.
+- `src/core/contract/x-verdict.ts:5-11` the combined verdicts and the prefix `no-photos:`: `judgedBy` writes all of them today.
+- `src/core/x-verifications/x-verification-rows.ts` `revision`: a second bot answer can replace a thread while X is asked about the first.
+- `src/features/x/core/x-verify-store.ts:64` `revision: number | null`: a job whose row is already gone ends with null.
+- `src/core/contract/highlight-anchor.ts` `hint`, and `row.start ?? row.hint` in `highlight-places.ts:43`: a Highlight that lost its place can find it again after a later refresh.
+- `test/x-withdraw-rows.test.ts:74-108` replies that only a Highlight still holds: a refresh that drops a reply leaves this state today.
+- `web/src/reader/highlights-context.ts` `noteChanged` and `NoteBox.tsx` `Newer`: a second tab of the same build.
+- `web/src/settings/AiNotes.tsx:41` "only Grok Bot": the Cloudflare install.
+- `tools/ui-notes/dev-server.ts:35-45` both `sec-fetch-site` and `origin`: a guard against other origins in a development tool.
+
+## Files
+- /home/user/ts-src/src/core/contract/x-verdict.ts: read
+- /home/user/ts-src/src/core/x-verifications/x-verification-read.ts: read
+- /home/user/ts-src/src/core/x-verifications/x-verification-rows.ts: read
+- /home/user/ts-src/src/core/schema/x-verification-tables.ts: read
+- /home/user/ts-src/test/x-verifications.test.ts: read
+- /home/user/ts-src/test/x-verify-job.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-job.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-publish.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-state.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-store.ts: read
+- /home/user/ts-src/test/x-verify-stored-fixtures.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify-thread.ts: read
+- /home/user/ts-src/test/x-verify.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-verify.ts: read
+- /home/user/ts-src/src/core/contract/x-wire.ts: read
+- /home/user/ts-src/src/features/x/core/x-withdraw-files.ts: read
+- /home/user/ts-src/test/x-withdraw-fixtures.ts: read
+- /home/user/ts-src/test/x-withdraw-item.ts: read
+- /home/user/ts-src/test/x-withdraw-marks.test.ts: read
+- /home/user/ts-src/test/x-withdraw-order.test.ts: read
+- /home/user/ts-src/test/x-withdraw-publish.test.ts: read
+- /home/user/ts-src/test/x-withdraw-rows.test.ts: read
+- /home/user/ts-src/test/x-withdraw-tables.test.ts: read
+- /home/user/ts-src/migrations/0008_highlight_note.sql: read
+- /home/user/ts-src/web/src/settings/AiNotes.tsx: read
+- /home/user/ts-src/web/src/reader/HighlightAction.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightEntry.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightGroups.tsx: read
+- /home/user/ts-src/web/src/reader/HighlightList.tsx: read
+- /home/user/ts-src/web/src/reader/HighlightNote.tsx: read
+- /home/user/ts-src/web/src/reader/Highlights.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsBody.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsList.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsMain.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsPage.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsTools.tsx: read
+- /home/user/ts-src/web/src/highlights/ItemPicture.tsx: read
+- /home/user/ts-src/web/src/highlights/LoadingHighlights.tsx: read
+- /home/user/ts-src/web/src/look/LookNotes.tsx: read
+- /home/user/ts-src/web/src/reader/NoteBox.tsx: read
+- /home/user/ts-src/web/src/reader/ReaderNote.tsx: read
+- /home/user/ts-src/tools/ui-notes/dev-server.ts: read
+- /home/user/ts-src/test/highlight-anchor.test.ts: read
+- /home/user/ts-src/src/core/contract/highlight-anchor.ts: read
+- /home/user/ts-src/src/features/item/core/highlight-anchoring.ts: read
+- /home/user/ts-src/src/core/contract/highlight-contract.ts: read
+- /home/user/ts-src/web/src/reader/highlight-draft.ts: read
+- /home/user/ts-src/web/src/highlights/highlight-groups.ts: read
+- /home/user/ts-src/web/src/reader/highlight-ids.ts: read
+- /home/user/ts-src/web/src/reader/highlight-marks.ts: read

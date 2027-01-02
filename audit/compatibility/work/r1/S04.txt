@@ -1,0 +1,221 @@
+# S04 candidates
+
+### S04-1 Lookup of an Item under an older spelling of its web address
+- Kind: removal
+- What / which older thing it serves: Items that a build before #899 (1 December 2026) stored under a YouTube address that today's `parseLink` would write differently (`m.youtube.com/watch?v=…`, `youtu.be/…`, extra query). Every address lookup also searches for those spellings and parses the hits again.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`.
+  - `src/core/kernel/link-naming.ts:7` import, `:16` `addresses` of the `identity` Naming, `:20` alias `held` (keep it only if still used), `:22-34` `storedAddressesRead`, `:36-43` `storedAddresses`, `:45-83` `StoredKeys` and `matchingAddresses`, `:85-92` `addressesOf`, `:94-99` `storedLink`, `:106-113` the identity branch of `namingOf`, `:130-135` `firstStored` and `namedItem`. Only the plain comparison `items.normalized_url = parseLink(address).normalizedUrl` is needed.
+  - Callers: `src/features/paste/core/links-held.ts:3,21,31,37-43`; `src/features/paste/core/save-link.ts:10,98,242`; `src/features/paste/core/page-save.ts:13,68,71` (`link.normalizedUrl` is then what `pageLinkRefusal` at `:38-42` already checked; the check of `originalUrl` stays); `src/features/access/core/agent-token-budget.ts:13,164`; `src/features/item/core/item-filters.ts:19,63,95`.
+  - Tests: `test/kernel-reads.test.ts:238-280` (block "the Item that an address names"; the `parseLink` assertions at 259-264 repeat `test/link-identity.test.ts:38`), `test/item-list-order.test.ts:122-146`.
+  - Doc: `docs/architecture/speed.md:35`.
+- Proof: today every write of `items.normalized_url` takes `parseLink(…).normalizedUrl`, or the older key that `storedLink` found. So with empty storage no other spelling can arise. `storedAddressPaths` returns `[]` for every host outside `YOUTUBE_HOSTS`. Commit 72853412 (2026-12-01, #899) says: "When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact so Restore preserves Item ids". 1196e3e8 (#1180), 884108e5 (#1255) and 2aeca0e7 (#1318) only made it faster. Both tests insert such rows by hand with `storedItem(db, { normalizedUrl: … })`. I ran `parseLink` twice on 400,000 generated links: the only results that change are malformed YouTube queries with two or more question marks (`/watch???v=abc`). Pasting that same link again still gives the same key, so nothing is lost for it, except that a caller who asks for the stored `normalizedUrl` itself of such a link would not find it.
+- Must keep working: canonical YouTube addresses for new links (`youtubeAddress`, `videoId`); short links and Reddit share links through `item_aliases` (`aliasedItemsRead`, the `alias` Naming); `?url=` filter; "known" in a batch; the Daily budget that does not count held links; one read for the lookup and the list.
+- Needs a step first: stored data. Items with an old spelling must get today's key, and two Items of one video must be merged or one deleted, otherwise a Paste makes a second Item. Read-only check on every Instance: `select id, normalized_url from items where normalized_url like 'https://youtu.be/%' or normalized_url like 'https://m.youtube.com/%' or normalized_url like 'https://youtube.com/watch?%&%' or normalized_url like 'https://youtube.com/%list=%' or normalized_url like 'https://youtube.com/%si=%'`, and exactly: read all `normalized_url` and list those where `parseLink(x).normalizedUrl !== x` (this also shows older GitHub or Spotify keys, which today's lookup does NOT find either).
+- Confidence: high
+
+### S04-2 `spellingOf` parses the stored address again
+- Kind: removal
+- What / which older thing it serves: the same old keys as S04-1. The comparison was `parseLink(originalUrl).normalizedUrl === normalizedUrl` until 72853412 wrapped the stored side in a second `parseLink`.
+- Places: `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl).normalizedUrl` becomes `normalizedUrl`). Callers are unchanged: `src/features/x/core/x-check-refresh.ts:35`, `x-intake-answer.ts:82`, `x-passage-withdraw.ts:41,49`, `x-reply-drop.ts:61`, `link-place.ts:47`.
+- Proof: `git show 72853412 -- src/core/contract/link-place.ts` shows the one-line change in the same commit as S04-1. A key written today is its own parse result (same test of 400,000 links; for the malformed YouTube exception the shorter form is even better, because it returns the original address).
+- Must keep working: returning `normalizedUrl` for an Item saved through a short link, whose `originalUrl` names another address; the handle and letter case in the place line.
+- Needs a step first: the same stored data and check as S04-1. If a row is left, only the shown spelling changes.
+- Confidence: high
+
+### S04-3 A stored Look value that the build does not know becomes the default
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` that hold a retired choice, such as the Styles `library`, `ink` or `reading-room`.
+- Places: `src/core/contract/look-contract.ts:55-64` `storedLook` (the default at `:61`), `src/features/access/core/instance-look.ts:3,11-13`. With it gone, `lookOf` can parse the rows with the strict schema or call `knownLook`. Do not remove `LOOK_SETTINGS[…].default`: `design/system/settings-table.ts:33` takes the whole table.
+- Proof: the only writers are `initializedLook` and `writeLook` (`instance-look.ts:23-44`), both behind `LookValuesSchema`, a strict schema (`look-routes.ts:29,40`). `instance_look` is "destination-owns" (`test/backup-tables.test.ts:34`), so no Restore writes it. f2110d1e (2026-12-24, #1145) removed two Styles and says: "An Instance … that saved one of them shows Marker until the owner chooses another Style. The stored row stays, so an earlier build shows the old Style again after a rollback." No test puts an unknown value in the table.
+- Must keep working: an unset key is left out of the answer, so that `POST /api/settings/look/initialize` can fill it.
+- Needs a step first: stored data. Choose Theme, Style, Pictures and Width once in the Look panel, and delete rows of keys that no longer exist. Check: `select key, value from instance_look`; allowed are `theme` light, dark, sepia, system; `style` marker, desk, field, gallery; `images` on, off; `width` narrow, medium, wide. With `parse` a leftover value would make the Look route answer 500; with `knownLook` it would count as unset, and the first browser fills it only if the key has no row, so clean first in both cases.
+- Confidence: high
+
+### S04-4 The placeholder "(No text content)"
+- Kind: removal
+- What / which older thing it serves: the answer format of the tool `x_thread_fetch` of the Grok CLI, an X reader that was removed on 10 December 2026.
+- Places: `src/core/contract/x-images.ts:15` `NO_TEXT`, `:59-63` `withoutPlaceholder`; `src/features/x/core/x-replies-ranked.ts:6` import, `:25` the second half of `hasText`, `:171`, `:175`, `:179` the three uses. (`NO_TEXT` in `src/features/item/core/settle.ts:27` is another constant and stays.)
+- Proof: 8fbc3197 (#435) and cc91bdfd (#447) introduced it for "a reply the tools return as (No text content)", with the source "grok 1.0.77 `x_thread_fetch`". c8dedb30 (2026-12-10, #1002) removed the Grok CLI reader. Search for the text in the whole tree finds only `x-images.ts:15`: no test, bot file, fixture or doc. The two readers of today are the X API reader (`x-api-map.ts`, text from X itself) and the Grok Bot, whose skill copies texts verbatim from X API v2 answers (`bot/skills/threadsift/SKILL.md:66-74`, `get_posts_by_id`, `search_posts_all`). X API v2 has no such placeholder.
+- Must keep working: a post that holds only photos has an empty text (`trimmed !== ""` in `hasText`), and only the author's own follow-ups keep their `images` (`:179`).
+- Needs a step first: none for the data (it is applied only to a fresh answer). The owner's Grok Bot has to run the current skill, not one that still reads with `x_thread_fetch`; check the version in Settings, Threadsift bot.
+- Confidence: high for the X API reader, medium for the Grok Bot: a language model writes that answer, and only a look at a real answer for a photo-only post would exclude the phrase fully.
+
+### S04-5 Texts that say a comment was "removed" or "from a bot"
+- Kind: removal
+- What / which older thing it serves: Reddit threads. `[removed]`/`[deleted]` bodies and AutoModerator were dropped by code only for Reddit comments.
+- Places: `src/core/contract/reader-text.ts:12` `STUB_TEXTS.dropped` ("This comment was removed, empty, from a bot or only a short agreement."), used by `web/src/reader/Comments.tsx:25` and `src/features/item-note/core/item-note.ts:128`; `web/src/reader/reader-text.ts:96-97` `ALL_REMOVED`, used by `web/src/reader/reader-sections.ts:75`. Only the words "removed," and "from a bot" go. The two reasons that are left are an empty body and a short agreement.
+- Proof: `src/features/source/core/comment-filter.ts:4-6` `isPlainCodeDrop` is the only source of `eligible = false` (`thread-parse.ts:50`). 1a54df54 (2026-12-30, #1438) removed `isRemovedBody` and `BOT_ACCOUNTS` (`automoderator`) from it and left the texts. Migration `0002_one_digest.sql:153` deleted the Reddit comments.
+- Must keep working: the `dropped` stub and the `removed` view themselves. An X reply that says only "+1" still produces both.
+- Needs a step first: none
+- Confidence: high
+
+### S04-6 The Import cursor: `import` in a batch, `GET /api/imports/{name}` and the table `imports`
+- Kind: removal
+- What / which older thing it serves: the Import page at `/import` (removed on 30 December 2026) and the older Grok Bot, which kept its place in the bookmarks as an Import cursor.
+- Places:
+  - Contract: `src/core/contract/import-contract.ts:5,7` `IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`; `:11-38` `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`; `:64` `ImportStateSchema`; `:68,70,72` the types. `src/core/contract/batch-wire.ts:4,17,21` (`"import"` as `field`) and `:34` (`import` of the answer).
+  - Code: `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/core/batch-paste.ts:3,22,38-40,266,282-288,291-303` (name `pasteLinksThenSaveCursor`); `src/features/paste/http/batch-routes.ts:41,46,51,54,62,73,75,92` and its imports; `src/http/routes.ts:31,59`; `src/features/paste/core/paste-refusal.ts:36`; `src/features/backup/http/restore-route-text.ts:41,71`.
+  - Database: `src/core/schema/import-tables.ts:7-11`, `src/core/schema/schema.ts:30`, `src/features/backup/core/backup-tables.ts:151-156`, `migrations/0000_library.sql:289` and the triggers at `:1163-1175`, `migrations/meta`.
+  - Tools: `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`.
+  - Tests: `test/batch.test.ts:19-60,164-215` (cursor parts), `test/token-budget.test.ts:66-113`, `test/token-scopes.test.ts:116-121,183`, `test/restoring.test.ts:26-45`, `test/waiting-links.test.ts:10,540-548`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`, `test/restore-row-rules.test.ts:85`, `test/table-rows.ts:137`. `test/restore-limits.test.ts:95-130` uses the table only as a place for a long row; move it to another table.
+  - Doc: `docs/architecture/export-backup-and-restore.md:44` ("such as the import cursor").
+- Proof: nothing of today's build sends or reads it. `web/src/paste/batch-api.ts:23` sends `batchOf(links)`, which holds `links` alone (`import-list.ts:33-35`). The bot sends its window through its own route and table (`bot/scripts/threadsift.sh:35-37`). The Extension has no batch call. 623d12bd (2026-12-30, #1443) removed `readImportState`, `importRequest` and the Import page; ac93e6a2 (#234) and 548aec19 (#247) had introduced both. The API guide for agents (`skills/threadsift-api/SKILL.md:52`) shows a batch with `links` only. The served API document leaves the read route out, because it lists only `/api/v1/` (`test/openapi.test.ts:111-118`), so an agent can store a cursor but is never told how to read it.
+- Must keep working: `POST /api/v1/items/batch` with links and Digests; the bookmark window (S04-7), which shares `import-contract.ts` and `import-tables.ts`; `BATCH_LINKS_MAX`.
+- Needs a step first: a schema change (table dropped), so do it with the new baseline. Ask whether a script of the owner sends `import`. Check: `select name, cursor, updated_at from imports` shows names other than the Import page's own ones; an `updated_at` after 30 December 2026 means that something still writes.
+- Confidence: medium. The served description of the batch still names `import`, so it is formally a feature for agents. The owner's answer whether he wants it for agents settles it.
+
+### S04-7 The address `/api/imports/x-bookmarks-marker` and the reserved name
+- Kind: removal
+- What / which older thing it serves: an installed bot script from before the bookmark window had its own table. The window is not an Import and is no marker.
+- Places: `src/core/contract/import-contract.ts:9` `BOOKMARK_IMPORT`, `:17-19` the refusal "This name is reserved for the bookmark window"; `src/features/paste/http/bookmark-window-route.ts:6,22` (path), `:71` ("bookmark marker"); the field name `cursor` for the pages (`import-contract.ts:55,60`, `bookmark-window.ts:21`); `bot/scripts/threadsift.sh:35,36,203,903`; tests `test/bookmark-window.test.ts:8`, `test/bot-bookmark-sync-harness.ts:28`, `test/openapi.test.ts:198,205`, `test/served-reads.test.ts:27`.
+- Proof: b18827cf (2026-12-20, #1092) wrote in the docs: "The route keeps the path `/api/imports/x-bookmarks-marker` … because an installed bot script calls that path until it updates itself. `ImportNameSchema` refuses the name, so no batch writes a cursor under it." The refusal therefore exists for a batch of an old bot, and for the clash of the two paths; with S04-6 done there is no batch name left and both reasons are gone.
+- Must keep working: the window itself (`bookmark_window`, `PUT` with `previousUpdatedAt`, 409 for a second run), because the current bot uses it. Only the address and names change, for example to `/api/bot/bookmarks`.
+- Needs a step first: a bot release that calls the new address, installed on the owner's Grok Bot before or together with the Instance (it fits item 3 of the roadmap). Until then the bookmark sync answers 404 at its first read and saves nothing. If only the refusal at `:17-19` is removed while S04-6 stays, a cursor saved under that name could not be read back.
+- Confidence: high that the address is kept for old scripts; the refusal alone is safe only after S04-6
+
+### S04-8 A Restore that an update of the Instance interrupts gets its own ending
+- Kind: removal
+- What / which older thing it serves: a Restore that an older build started and that a newer build continues. It then ends `failed` while it holds the library.
+- Places:
+  - `src/features/backup/core/restore-check-unit.ts:102-119` `VerifiedRelease` and `verifiedRelease`; `src/features/backup/core/restore-phase.ts:4,14-23` (`afterRelease` can await `releaseFor` directly).
+  - `src/core/library-hold/restore-hold.ts:20` the part `or (state = 'failed' and wrote = 1)`.
+  - `holdsLibrary`: `src/core/contract/restore-contract.ts:269`, `src/features/backup/core/restore-state.ts:176`, `src/features/backup/http/restore-route-text.ts:71`, `web/src/settings/RestoreBlock.tsx:183-184` (then plain `true`), `web/src/settings/restore-text.ts:183`.
+  - Texts: `web/src/settings/restore-text.ts` `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel` (about `:128-159`).
+  - Tests: `test/restore-holding.test.ts` (whole file), `test/restore-object-recovery.test.ts:69-81`, `test/restore-steps.test.ts:97-108` ("when an update runs in between"), the last statement of the step at `:85-95` that adds a newer migration, and the `holdsLibrary` lines in `test/restore-check.test.ts:47` and `test/restore-upload.test.ts:126`.
+  - Doc: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: after the phase `check` the uploaded zip and its manifest do not change, so `releaseFor` can answer `other-release` or `other-build` only when `d1_migrations` or `BACKUP_TABLES` changed, that is, when another build took over. All refusals of `checkUnit` happen before the first record is written, so `failed` with `wrote = 1` has no other source. 5de583c0 (#844): "A Restore that a newer migration ended with `other-release` past the check kept the rows it had written"; 861bee23 (#865): "A Restore that a deploy moved to a newer migration after its first `tables` slice". The tests reach it only by inserting `9999_newer.sql` or by writing the row.
+- Must keep working: the refusal of a zip of another release or build in the phase `check`. Afterwards a mismatch is still rejected: `readRelease` throws `RestoreRefused`, the step fails three times, the run becomes `paused`, still holds the library and can be cancelled. The column `wrote` stays, because Cancel uses it (`restore-lifecycle.ts:177,186`, `restore-undo.ts:48`).
+- Needs a step first: finish or cancel an open Restore before an update. Check: `select id, state, wrote, failure from restores order by id desc limit 1`; there must be no `running`, `paused`, `cancelling`, `cancel-failed`, and no `failed` with `wrote = 1` (such a library would open half restored; cancel it first).
+- Confidence: medium. The path is proven to need a second build. The search and highlights units do not use the release themselves, so keep one `releaseFor` call before every unit, or a new build could continue them without a check.
+
+### S04-9 The column `source` of the two thread tables
+- Kind: removal
+- What / which older thing it serves: Reddit threads, which stood in the same tables until 30 December 2026. Since then every row holds `x`.
+- Places:
+  - `src/core/contract/item-contract.ts:14` `THREAD_SOURCES`, `:16` `ThreadSource`.
+  - `src/core/schema/thread-tables.ts:13,23,28-33` (`threads`) and `:41,58-63` (`thread_comments`), where the foreign key can point to `items.id` alone. The CHECK at `:63` still allows `reddit`.
+  - `src/core/schema/item-tables.ts:72` index `items_id_source`, which serves only these two foreign keys, and `docs/architecture/database-and-search.md:64`.
+  - Writes: `src/features/item/core/thread-store.ts:5,90,108`. Filters that are always true: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`.
+  - Export: `src/features/backup/core/backup-tables.ts:36,41`. Tests: `test/restore-row-rules.test.ts:39,40`, `test/table-rows.ts` (rows of both tables). SQL: `migrations/0000_library.sql:59,744,759`, `migrations/0002_one_digest.sql:153,163-177`, `migrations/meta`.
+- Proof: 1a54df54 (#1438) ended the Reddit reading, and 71e9f1fc (#1441) with migration 0002 deleted the Reddit rows and narrowed `threads_source_check` to `x`; the CHECK of `thread_comments` was not narrowed. `git grep` for `threads.source` and `threadComments.source` finds only the places above. No read returns the value.
+- Must keep working: deletion of an Item removes its thread (cascade).
+- Needs a step first: a schema change, so with the new baseline. Check: `select 'threads', count(*) from threads where source <> 'x' union all select 'comments', count(*) from thread_comments where source <> 'x'` must give 0 twice.
+- Confidence: high for `reddit` in the CHECK at `:63` and for the three filters. Medium for the columns and the index: today they also make the database refuse a thread on an Item that is not from X. No current write can do that, but the owner may want the guard; then remove only `reddit` and the filters.
+
+### S04-10 Two exported types without a user
+- Kind: removal
+- What / which older thing it serves: `ImportState` served the removed Import page (623d12bd). `ItemList` has no user either; its origin is not established.
+- Places: `src/core/contract/import-contract.ts:72`, `src/core/contract/item-route-wire.ts:52-53`.
+- Proof: `git grep -w` for each name over `src`, `web`, `extension`, `test`, `tools` finds only the declaration. `ItemListResponseSchema` stays: only the type goes.
+- Must keep working: nothing uses them
+- Needs a step first: none
+- Confidence: high
+
+### S04-11 The colour of a Topic with a negative id
+- Kind: removal
+- What / which older thing it serves: no known older form; a dead second path.
+- Places: `src/core/contract/topic-color.ts:15`: `((topicId % TOPIC_COLORS) + TOPIC_COLORS) % TOPIC_COLORS` can be `topicId % TOPIC_COLORS`.
+- Proof: the only inputs are `topics.id` (`src/core/schema/catalog-tables.ts:12`, `src/core/digest-state/digest-stored.ts:111`), ids that SQLite gives out from 1, and Restore refuses a primary id below 1 (`src/features/backup/core/restore-cells.ts:41`).
+- Must keep working: the colour 0 to 7 of each Topic
+- Needs a step first: none; check `select count(*) from topics where id < 1`
+- Confidence: high that it is dead; it is a trifle
+
+## Looked old but stays
+- `src/core/contract/image-type.ts:22` `image/jpg`: web servers send this wrong type today.
+- `src/core/contract/import-list.ts` (byte order mark, CSV columns, Netscape bookmark file): files that Reddit and browsers export today and the owner drops in the paste box.
+- `src/core/contract/import-contract.ts:41-62`: the bookmark window of the current bot (its address is S04-7).
+- `src/core/contract/links.ts` (`twitter.com`, `mobile.`, `www.`, `/i/web/status/`, `u`/`user`, `redd.it`, `.git`, tracking parameters): people paste these forms today.
+- `src/core/contract/share-addresses.ts:1-61`: gives new YouTube links one address; only `storedAddressPaths` is old.
+- `src/core/contract/link-place.ts:13` `URL.canParse(originalUrl)`: Restore does not check that `original_url` is an address (`restore-rules.ts:27-37`), so a damaged or hand-made zip can hold one that is not.
+- `src/core/contract/link-place.ts:28-35` community from the link: a Reddit Item has no `community` before its first fetch and when Reddit's embed service does not answer.
+- `src/core/contract/link-place.ts:69-79` removal of a user name and password: a pasted address can hold them.
+- `src/core/contract/look-contract.ts:44-53` `knownLook`: the browser drops waiting or cached values that are not valid, and the same function picks the shared keys.
+- `POST /api/settings/look/initialize` with `sharedKeys`: a choice made in a browser before the Instance has one, also today.
+- `src/core/contract/item-contract.ts:5-12` the kinds `reddit-post` and `reddit-comment`: saved today with their title.
+- `src/core/contract/item-contract.ts:34` `gave-up` and `rate-limited`: written by today's jobs (`fetch-result.ts`, `x-verify-job.ts`).
+- `src/core/contract/item-contract.ts:18` `more`: the row that says that replies were left out of an X thread.
+- `src/core/contract/job-contract.ts:66-72`: every wait reason is written today (GitHub limit, Grok Bot, X check, X API budget and rate).
+- `src/core/contract/pasted-text-contract.ts:13-20` Reddit fence: text that the owner pastes on a Reddit Item since #1447.
+- `src/core/contract/reader-text.ts:13-15` the other stub texts: a missing parent, a comment that the Digest left out, more replies.
+- `src/core/contract/read-outcome.ts:35` `kept`: a failed refresh of an Item that already has content.
+- `src/core/contract/restore-contract.ts:85-89` the counters: a Restore of today's Export queues missing Digests, meets unfinished work and can miss files.
+- `src/core/contract/restore-contract.ts:122-136` the refusal codes, `other-release` and `other-build` included: they reject a zip that does not fit; each is still produced.
+- `src/core/contract/restore-contract.ts:245,281,283` `partBytes`: the API tells the browser the part size; both sides use the same constant, but it describes the upload to any caller.
+- `src/core/contract/save-wire.ts` `content`, `digest`, `page`, `replaces`: agents, agents, the Extension, and "edit a Waiting link" in the web app (`WaitingLinks.tsx:39`).
+- `src/core/contract/sealed-credential.ts` `unreadable`: a changed sealing key.
+- `src/core/contract/share-address.ts` `refreshed`: sharing a link that the library holds.
+- `src/core/contract/supplied-page.ts:10-15` the refusal codes: any API caller can send a page for such a link today; the Extension shares the function.
+- `src/core/contract/waiting-contract.ts`: all states have a writer in `open-link.ts` and `waiting-rows.ts`.
+- `src/core/contract/x-api-contract.ts` refusals, check states and failures: each has a writer in `src/features/x/core/`; `never` is the view of a check that has not run.
+- `src/core/contract/x-compliance-contract.ts:19-39` optional fields and `.catch(null)`: X's answers vary by the state of the job.
+- `src/core/contract/text-projection.ts:86-89` `nullish`: a picture in Markdown can have no `alt`.
+- `src/core/contract/open-work.ts`: work that is open when today's Export runs.
+
+## Files
+- src/core/contract/image-type.ts: read
+- src/core/contract/import-contract.ts: read
+- src/core/contract/import-list.ts: read
+- src/core/contract/instance-config.ts: read
+- src/core/contract/instant.ts: read
+- src/core/contract/item-contract.ts: read
+- src/core/contract/item-cursor.ts: read
+- src/core/contract/item-detail-wire.ts: read
+- src/core/contract/item-image.ts: read
+- src/core/contract/item-path.ts: read
+- src/core/contract/item-route-wire.ts: read
+- src/core/contract/item-wire.ts: read
+- src/core/contract/job-contract.ts: read
+- src/core/contract/json-text.ts: read
+- src/core/contract/limits.ts: read
+- src/core/contract/link-place.ts: read
+- src/core/contract/links.ts: read
+- src/core/contract/look-contract.ts: read
+- src/core/contract/note-contract.ts: read
+- src/core/contract/nothing.ts: read
+- src/core/contract/official-box.ts: read
+- src/core/contract/open-work.ts: read
+- src/core/contract/paging.ts: read
+- src/core/contract/passkey-wire.ts: read
+- src/core/contract/pasted-text-contract.ts: read
+- src/core/contract/pause.ts: read
+- src/core/contract/plain-text.ts: read
+- src/core/contract/projection-markers.ts: read
+- src/core/contract/provider-families.ts: read
+- src/core/contract/read-outcome.ts: read
+- src/core/contract/reader-text.ts: read
+- src/core/contract/reader-url.ts: read
+- src/core/contract/reading-language.ts: read
+- src/core/contract/related-contract.ts: read
+- src/core/contract/repository-ref.ts: read
+- src/core/contract/request-waits.ts: read
+- src/core/contract/restore-check-contract.ts: read
+- src/core/contract/restore-contract.ts: read
+- src/core/contract/revised-item.ts: read
+- src/core/contract/save-wire.ts: read
+- src/core/contract/sealed-credential.ts: read
+- src/core/contract/search-contract.ts: read
+- src/core/contract/search-marks.ts: read
+- src/core/contract/search-terms.ts: read
+- src/core/contract/secret-input.ts: read
+- src/core/contract/setup-code.ts: read
+- src/core/contract/share-address.ts: read
+- src/core/contract/share-addresses.ts: read
+- src/core/contract/shared-link.ts: read
+- src/core/contract/shortened.ts: read
+- src/core/contract/shown-status.ts: read
+- src/core/contract/supplied-page.ts: read
+- src/core/contract/sync-crypto.ts: read
+- src/core/contract/text-projection.ts: read
+- src/core/contract/thread-refusal.ts: read
+- src/core/contract/tidying-contract.ts: read
+- src/core/contract/time-units.ts: read
+- src/core/contract/topic-color.ts: read
+- src/core/contract/topic-list-contract.ts: read
+- src/core/contract/tree-nodes.ts: read
+- src/core/contract/waiting-contract.ts: read
+- src/core/contract/whole-count.ts: read
+- src/core/contract/x-api-contract.ts: read
+- src/core/contract/x-attribution.ts: read
+- src/core/contract/x-compliance-contract.ts: read
+- src/core/contract/x-images.ts: read

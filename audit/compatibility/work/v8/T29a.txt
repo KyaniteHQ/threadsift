@@ -1,0 +1,42 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H04-6 -> T29-9 (`src/features/ai/core/bot-answer.ts:82` is only the parameter type `StoredAnswer` of `acceptBotAnswer`; it needs no edit when the field at `:31` goes)
+- H05-11 -> T29-9 (server part), R3-T29-1 (script part). It asks to change the wire form too; R3-T29-1 already weighed that and keeps the form `{ "error": <text> }`
+- H06-20 -> T29-9, R3-T29-1 (same point; the three reason words stay by R1-T15-1)
+- H09-1 -> R5-T29-2
+- Q10-17 -> R5-T29-101 (`SavedPosition`), R5-T29-4 (`cursorParam`), R5-T29-3 (`parsedOrNull` goes as a whole), R5-T30-4 (`StubProvider`)
+- Q14-19 -> R5-T04-12 (`smoke/restore-flow.ts`), R6-T29-101 (`test/related-candidates.test.ts`; its `:10` is only the constant `MOST`), R5-T25-108 (`test/save-again.test.ts`). All three stay
+- Q14-28 -> R5-T22-2 (`DeletePress`, `guardedWrites`), R5-T29-101 (`DIGEST_OUTCOMES`, `SavedPosition`, `ServiceTroubleSchema`), R5-T29-4 (`Unopened`, `cursorParam`), R5-T28-3 (`Gate`)
+- Q14-31 -> R5-T30-4 (`NewTask`), R5-T29-4 (`SavedGrokBot`)
+- Q14-34 -> R5-T29-4 (`itemFound`, `ORDER`, `revisionRaised`; R5-T02-17 removes `itemFound` as a whole), R5-T13-3 (`SuppliedThread`)
+- Q14-37 -> R5-T25-8 (`Ending`), R5-T29-4 (the other nine)
+- Q14-39 -> R5-T29-3 (`parsedOrNull` goes as a whole), R5-T29-4 (the other nine)
+- Q2-14 -> T29-8
+- Q4-8 -> T29-10
+- Q4-9 -> T29-11
+- Q4-11 -> T29-4
+- Q4-22 -> R5-T29-106 (`web/src/settings/restore-text.ts:161`, `refusalLabel`, needs no edit: the narrower code still is a key of `REFUSAL_TEXT`)
+- Q4-26 -> T29-9, R3-T29-1
+- U1-15 -> T29-16 (stays)
+- U2-8 -> R1-T29-2 (its change in v5)
+- U2-20 -> R1-T29-2 (its changes in v5 and in k6/T29)
+- U2-21 -> R1-T29-2 (its change in v5)
+- U2-23 -> R1-T29-2 (its change in k6/T23)
+- U2-28 -> R5-T10-104 and R5-T28-15 (`describedBy` of `Choices`), R5-T29-120 (`ChoiceList`), R5-T29-118 (`SettingHeading`, stays)
+- U3-56 -> R5-T28-1 (`:29`), R5-T29-216 (`:38`, stays), R5-T25-5, R5-T29-215 and R5-T31-6 (`:56`, stays)
+- U3-59 -> R5-T29-208 (stays)
+- U5-48 -> R1-T29-2 (its change in k6/T25), also in the change to T30-12 in k6/T30
+- Y08-3 -> R1-T29-2 (its change in v5)
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T29-1 Reasons of Related Items that Restore accepts although no pick writes them
+- Class: C. Verdict: stays. Merged from: Q1-13. Tidying only: `RELATED_RULE` (`src/features/backup/core/restore-rules.ts:60-61`) asks for a text that is not empty and names no old form, so nothing can be deleted. The find would add a stricter check.
+- The limits on a pick's reason date from the commit that brought in Related Items (75b6f1c9, #251), so the history shows no older, looser form either.
+
+### R7-T29-2 Optional last parameter whose callers always pass a value that may be undefined
+- Class: C. Verdict: stays. Merged from: U2-35. Tidying only: `src/core/jobs/job-finish.ts:43` (`whileHolding`), `src/http/access-steps.ts:44` (`credentials`), `src/features/item/core/search.ts:67` (`written`), `web/src/base/calls.ts:208` (`parsedOrGone`).
+- The value is really absent today (a job without a precondition, a gate without a second scope, `fetchItem` without a signal), so `also?: X` would only become `also: X | undefined`. No branch, default or behaviour goes.

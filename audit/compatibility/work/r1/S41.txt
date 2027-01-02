@@ -1,0 +1,139 @@
+# S41: release, store, deploy and picture tools
+
+Summary: the share was already cleaned by #1399 and #1400, so little is left. One dead store sign-in path, one dead registry-error branch, one dead name filter, three general mechanisms ("my choice"), one sentence and one guide step.
+
+### S41-1 Chrome sign-in with a service account key, the unused second path
+- Kind: removal
+- What / which older thing it serves: a second way to sign in to the Chrome Web Store, with a stored private key instead of the one-hour token of Google's workload identity. It is a dead fallback, not a form of an older Threadsift.
+- Places:
+  - `tools/extension-store-access.ts:1` (`createSign`), `:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24` (`chromeEmail`, `chromeKey`), `:30-32` (`ChromeSignIn`, kind `key`), `:52` (`GoogleTokenSchema`), `:64-75` (the union, keep only the token half), `:77` (second half of `CHROME_SIGN_IN_NAMES`), `:177-201` (`chromeAuthorization`; only the `Bearer` line stays, the `scope` parameter goes). `encodedJwt` (`:103-112`) stays, because `firefoxAuthorization` uses it.
+  - Callers of the `scope` parameter: `tools/extension-store-status.ts:77` (`"read"`), `tools/extension-chrome-upload.ts:208` (`"write"`).
+  - `tools/extension-stores.ts:98-105` (`unusedChrome` and the dry-run half of the filter).
+  - `.github/workflows/release.yml:357-358`, `.github/workflows/extension-stores.yml:69-70` (the two key secrets), and the conditions `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` at `release.yml:339` and `extension-stores.yml:53`, which exist only so that the key path can run instead.
+  - `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback.").
+- Proof: both paths came together in 51089814 (#867, 2026-11-28; its message says "with the service account key secrets as the fallback"). The token comes from the step `google`. When that step fails, the job stops, because no step has `continue-on-error`, so the key never helps after a failure. It runs only when the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty. The doc line 168 records that the submission of 0.9.1 on 2026-12-27 used the token. Search: `git grep -nE 'CHROME_SERVICE_ACCOUNT_(PRIVATE_KEY|CLIENT_EMAIL|ACCESS_TOKEN)'` finds only the places above.
+- Must keep working: the token sign-in, the daily read-only status run, and the refusal of `storeAccess` when the token is missing.
+- Needs a step first: the owner confirms that the token path is the configured one. Read-only: `gh variable list --env extension-stores` (and without `--env`) shows `GCP_WORKLOAD_IDENTITY_PROVIDER`; `gh secret list --env extension-stores` shows whether the two key secrets still exist. Afterwards he deletes those secrets and the key in Google Cloud.
+- Confidence: medium. The repository settings decide it, and they are not visible here. If the owner wants the key as a spare for a loss of workload identity, it is a choice and not dead code.
+
+### S41-2 Registry errors "denied" and "name unknown" read as "no image yet"
+- Kind: removal
+- What / which older thing it serves: the very first publish, when the container package did not exist on ghcr.io.
+- Places: `tools/image-digest.sh:14`, the alternatives `name unknown`, `requested access to the resource is denied` and `unauthorized`. `manifest unknown` and `not found` stay. Callers: `.github/workflows/gate.yml:286`, `:322`, `:324`.
+- Proof: the only commit that touched the text is c9c1ff2c (#290, 2026-11-12), which created the package. All three callers ask for a tag of the existing package `ghcr.io/kyanitehq/threadsift`, after the job has logged in (`gate.yml`, step "Log in to ghcr.io"), and the job runs only in `KyaniteHQ/threadsift`. A missing tag of an existing package is `manifest unknown`. So these alternatives match only a package that does not exist, or a sign-in that fails, and then "no image" is the wrong answer.
+- Must keep working: an empty answer with exit code 0 for a commit without an image, so that the job builds one.
+- Needs a step first: none. If the package is ever deleted, the first publish then fails at this step with the registry's own error.
+- Confidence: medium. That ghcr.io answers `manifest unknown` for a missing tag to a signed-in caller was not tested here; one read with `skopeo inspect --no-tags docker://ghcr.io/kyanitehq/threadsift:none` by a signed-in user settles it.
+
+### S41-3 Filter for the Edge and Opera stores
+- Kind: removal
+- What / which older thing it serves: stores that Threadsift has never submitted to. No older build is linked.
+- Places: `tools/extension-stores.ts:32` (`OTHER_STORES`: `EDGE|OPERA`), used at `:104`. The `CHROME_` part stays: in a real run `wxt submit` serves Firefox only and must not see the Chrome values.
+- Proof: `git grep -nE '(EDGE|OPERA)_'` over the repository finds no place that sets such a variable; the step's `env` in `release.yml:351-361` names only Chrome and Firefox. Brought in by 0f1f93cc (#975, 2026-12-07).
+- Must keep working: the removal of `CHROME_*` from the environment of a real run.
+- Needs a step first: none.
+- Confidence: medium. It can be read as a guard against a variable that somebody adds to the environment later; nothing does so today.
+
+### S41-4 "A patch release never carries a migration"
+- Kind: removal, my choice
+- What / which older thing it serves: a later Instance that follows a moving image tag such as `1.4` and may want to go back to the earlier patch. It compares every patch with the previous stable release. Nothing of today's build is affected.
+- Places: `tools/release.ts:5` (imports), `:34` (`fetchMissing`), `:44-59` (`patchBaseline`), `:61-68` (`refuseMigrations`), `:116-122`, `:130` (the second half of the line), `:164-176` and `:184` (`fetchMissing`); `tools/release-git.ts:8` (`MIGRATION_FILES`), `:15` and `:53-69` (the `commit` of a tag, which only this reads), `:83-88` (`hasCommit`), `:90-103` (`fetchTag`), `:105-113` (`migrationChanges`); `docs/architecture/ci-releases-and-rollback.md:146`. `beforeFirstStable` (`tools/release-versions.ts:85-88`) stays while `tools/extension-alone.ts:20` uses it.
+- Proof: `git tag` holds no `v*` tag, so no stable release exists. `refuseVersion` (`release.ts:82-87`) then accepts only 1.0.0, whose patch is 0, and `check` returns early below 1.0.0 (`:164`). So none of this can run before the first patch after v1.0.0. Brought in by bef6b4c2 (#826, 2026-11-28). No test covers it.
+- Must keep working: the refusal of a version that is not above the newest tag, the rule for the first stable version, and `check:versions` (`package.json:22`), which compares the three version numbers.
+- Needs a step first: none.
+- Confidence: high that it serves only later versions. What he loses: the promise in the doc that `1.4` is always safe to follow, and the check that a patch belongs to the newest minor release (`:49-57`), which he may keep on its own.
+
+### S41-5 Moving image tags for an older release line
+- Kind: removal, my choice
+- What / which older thing it serves: users who stay on version 1 or 1.4 after a newer line exists, and the wish to publish a fix for such an older line.
+- Places: `tools/release-plan.ts:64-106` (`movesOf`: the two calls of `moving` for `<major>.<minor>` and `<major>` at `:88-95`, and the `within` parameter of `newer` at `:66-67`), `docs/guides/self-hosting.md:9`, and `docs/architecture/ci-releases-and-rollback.md:146` ("an image tag such as `1.4`").
+- Proof: `tools/release.ts:70-76` refuses every version that is not above the newest release tag, and `:49-57` refuses a patch of any minor release but the newest. So today's own release command cannot make a 1.4.x after 1.5.0, and from then on `1.4` never moves again. The per-line comparison can differ from "is this the newest stable tag" only when the plan of an older tag runs late, or when a tag was made by hand.
+- Must keep working: `latest`, the version tag, the branch `release` and the store submission stay on the newest stable tag when the plan of an older tag runs late. The single comparison `newerAny` does this.
+- Needs a step first: none; no stable release exists, so no such tag is published yet.
+- Confidence: medium. The tags `1` and `1.4` are also a documented offer to self-hosters. What he loses: a user cannot hold back a new major or minor version and still get fixes until the next one appears.
+
+### S41-6 Automatic rollback of the live demo to the earlier Worker version
+- Kind: removal, my choice
+- What / which older thing it serves: the build that ran before this deploy. When the new Worker does not answer, the job sends all traffic to the earlier version, if no migration came between.
+- Places: `tools/live-deploy.sh:4-5` (`run` is used only here; `message` also names the deployment), `:18-32` (`deployments`, `single_version`, `serving_version`), `:49` (`previous`, `version`), `:59` (the words "and rollback was skipped"), `:68-94`; `test/live-deploy.test.ts:12-13`, `:18-20`, `:24-32`, `:45`, `:53`, `:55`, `:78`, `:88`, `:135-177`; `docs/architecture/ci-releases-and-rollback.md:54` (last clause) and "The live demo" under "## Rollback"; `docs/architecture/decisions-and-evidence.md:104` (last sentence).
+- Proof: brought in by 5266bb0e (#743, 2026-11-21). The trigger is a current one, a deploy that fails, so this is not dead code. It serves no particular older version, only whichever build came before. It already gives up after every deploy with a migration (`:73-79`).
+- Must keep working: the check that the database exists (`:45-47`), the build before the migration (`:53-54`), a migration that fails stops the deploy (`test/live-deploy.test.ts:102-108`), and the job fails when `/api/session` does not answer 200.
+- Needs a step first: none.
+- Confidence: medium. What he loses: a broken push to `main` leaves the live demo down until the next push or a rollback by hand. A reviewer can fairly call this the normal way to deploy; then it stays whole. If it goes, the reason that `decisions-and-evidence.md:104` gives for `cf d1 migrations apply` in this script goes too, because the Worker applies its migrations itself; the reason that a failed migration publishes nothing remains.
+
+### S41-7 Release output line about the bot's own version number
+- Kind: unsure
+- What / which older thing it serves: a note that the release command leaves `bot/VERSION` and the bot skill's `TAG` alone. The first form of the command (inside #826) wrote both. The first text of the line gave as reason that "an installed bot finds only bot-v tags until its update follows the Instance".
+- Places: `tools/release.ts:28` (`BOT_VERSION_FILE`), `:131`.
+- Proof: `git log -G BOT_VERSION_FILE -- tools` gives bef6b4c2 (#826), 7cef8164 (#1399, changed the reason) and d912940c (#1400, removed the reason). The value is only printed, and no decision reads it.
+- Must keep working: the two lines of the plan output that name the version and the edits.
+- Needs a step first: none.
+- Confidence: low. It is harmless information for the owner, who releases the bot separately; he decides whether he still wants it.
+
+### S41-8 Guide step for a GitHub copy without the update workflow (outside the share, found on the way)
+- Kind: removal
+- What / which older thing it serves: a GitHub copy that the Deploy to Cloudflare button made before `update-from-upstream.yml` existed.
+- Places: `docs/guides/self-hosting.md:242` (step 3 of "An Instance that Cloudflare builds from your own GitHub copy").
+- Proof: a copy made today from the `release` branch or from `main` takes every tracked file, and `.github/workflows/update-from-upstream.yml` is one of them. The sentence came with 764c2ebd (#1055, 2026-12-14).
+- Must keep working: steps 1 and 2 and the paragraph below them, which a new copy needs.
+- Needs a step first: if the owner has such a copy of his own, he looks for the file there: `gh api repos/<owner>/<copy>/contents/.github/workflows/update-from-upstream.yml`. Also check that `git ls-tree -r --name-only origin/release` lists the file.
+- Confidence: medium. Not verified: whether Cloudflare's button copies the folder `.github/workflows`. If it leaves workflows out, the step is needed today.
+
+## Looked old but stays
+- `tools/extension-stores.ts:59-68`, `tools/extension-alone.ts` and the input `extension_version`: submit the Extension alone. It is the only way to the stores until v1.0.0. After the first stable tag it always refuses, so it can go in the change after v1.0.0.
+- `tools/release.ts:82-87` and `tools/release-versions.ts:10` (`FIRST_STABLE`): decide today's next release, v1.0.0 or its candidate. They also have no effect once v1.0.0 exists.
+- `tools/extension-stores.ts:227-233` (`superseded`), `tools/extension-store-tags.ts:35-39` and `:51-56` of `extension-stores.ts`: a real race, two stable tags pushed close together, or a rerun after a newer tag.
+- `tools/extension-stores.ts:114-126` (leave out a store that already holds the version): a rerun after one of the two stores failed.
+- `tools/extension-stores.ts:222` ("no store holds a release of this workflow yet"): true today, because no stable tag exists.
+- `tools/extension-stores.ts:109` (`CHROME_API_VERSION: "v2"`): input of `wxt submit` in the dry run; the installed publish-browser-extension 6.2.0 also knows v1.1.
+- `tools/extension-store-status.ts:16` and `:53-65` ("still shows ... days after"): the daily check that a review is stuck in a store.
+- `tools/extension-store-error.ts`: four forms of error, from Google's API, Google's sign-in and Mozilla's API. These are outside services. The sign-in form (`OAuthErrorSchema`) is reached only from the key path, so it goes with S41-1.
+- `tools/extension-package.ts:148` (a manifest version that is a prefix of the package version): a release candidate, whose `-rc.N` a browser manifest cannot hold.
+- `tools/extension-package.ts:254-260`, `:269-276`: remove half-made store files after a failure or a stop.
+- `tools/extension-save-target.ts:141` (scope `delete` of the check's token): the second of two Saves at once replaces the captured text of the first, and `save-route.ts:81` allows that only with this scope.
+- `tools/git-hooks/install-hooks.sh:8-10` (`ours`): each edit of a hook script gives a new Nix store path, so the link to the last one is replaced on a current checkout. The support for prek's own hook file went with #1400.
+- `tools/git-hooks/pre-push.sh:49-60`: handles a new branch, a deleted branch and a force push of today.
+- `tools/image-build.sh:9-10`, `:21-23`: the label is passed by `devenv.nix:30`, and the three variables by `gate.yml:118`, `:291`, `:292`.
+- `tools/live-deploy.sh:45-47`: stops when the live database is gone, because `cf deploy` would create an empty one.
+- `tools/release-plan.ts:46-62`, `:104`, `:127`: a late plan of an older tag must not move `latest`, the branch or the stores; `previous` starts the list of pull requests in the GitHub notes.
+- `tools/release-changelog.ts:34-43` ("## Unreleased"): the form in which notes are written today.
+- `tools/release-publish.ts:58-81`: a rerun after the push succeeded and `gh pr create` failed.
+- `tools/remove-folder.ts`, `tools/repository.ts`: every export has a current user.
+- `tools/readme-images/*`: each of the shots, columns, classes and tokens is used; `/?view=all` is a current address (`web/src/base/filters.ts:108`), and `.rd-comments` a current class.
+- `tools/sample-instance/clock.ts`: the Reddit half went with #1438; `requireSameYear` alone is used by `tools/social-preview/build.ts:127`.
+- `tools/sample-instance/fake-claude.ts`: each answer is read by `src/targets/node/claude-code.ts:60-69` and `claude-models.ts`; `modelUsage` gives `answeredBy`; 2.1.354 is the lowest version that today's build accepts (`test/cli-sign-in.test.ts:66`).
+- `tools/sample-instance/hard-items.ts`: long words, names and deep replies for the screen check; every field is in the current Digest, thread, note and Highlight forms.
+
+## Files
+- tools/extension-package.ts: read
+- tools/extension-save-target.ts: read
+- tools/extension-store-access.ts: read
+- tools/extension-store-error.ts: read
+- tools/extension-store-status.ts: read
+- tools/extension-store-tags.ts: read
+- tools/extension-stores.ts: read
+- tools/git-hooks/install-hooks.sh: read
+- tools/git-hooks/pre-commit.sh: read
+- tools/git-hooks/pre-push.sh: read
+- tools/image-build.sh: read
+- tools/image-digest.sh: read
+- tools/live-deploy.sh: read
+- tools/readme-images/build.ts: read
+- tools/readme-images/capture.ts: read
+- tools/readme-images/frame.css: read
+- tools/readme-images/frame.ts: read
+- tools/readme-images/produce.ts: read
+- tools/readme-images/render.ts: read
+- tools/readme-images/shrink.ts: read
+- tools/readme-images/views.ts: read
+- tools/release-changelog.ts: read
+- tools/release-git.ts: read
+- tools/release-plan.ts: read
+- tools/release-publish.ts: read
+- tools/release-versions.ts: read
+- tools/release.ts: read
+- tools/remove-folder.ts: read
+- tools/repository.ts: read
+- tools/sample-instance/clock.ts: read
+- tools/sample-instance/fake-claude.ts: read
+- tools/sample-instance/hard-items.ts: read

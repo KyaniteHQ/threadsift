@@ -1,0 +1,123 @@
+### Q10-1 AI settings revision on the wire
+- Kind: removal
+- GET and successful PUT still publish the revision that OpenRouter Connect and the remote model picker read.
+- Places: src/features/ai/core/ai-settings.ts:39, src/core/contract/ai-settings-contract.ts:111, src/features/ai/http/ai-routes.ts:101.
+- Proof: 6a584e54 deletes both consumers in use-connect and use-ai-fields. The current picker takes the models in the response (web/src/settings/use-ai-fields.ts:102). No client reads this revision or sends it back. Keep the internal revision and settingsAsLoaded guard at src/features/ai/core/ai-settings.ts:84.
+- Needs a step first: update the web bundle with the API and reload old tabs whose schema requires revision.
+
+### Q10-2 Settings deletion trigger
+- Kind: removal
+- settings_revision_delete increments the AI revision on an operation the product never performs.
+- Places: migrations/0002_one_digest.sql:81, tools/checks/table-owners.json:11.
+- Proof: Both Provider saves go through the upsert at src/features/ai/core/provider-row.ts:49. Disconnecting Grok Bot changes its connection (src/features/ai/core/grok-bot-settings.ts:165). Only fixtures delete settings directly (test/tidy-opening.test.ts:108, test/x-removed-copies.test.ts:370). Keep the insert and update triggers and coverage of an unconfigured Instance.
+- Needs a step first: omit from the new baseline after converting existing databases.
+
+### Q10-3 Provider refusal status in Settings responses
+- Kind: removal
+- Save and Verify serialize the upstream status in their JSON refusal even when it is null.
+- Places: src/core/contract/ai-contract.ts:45, src/core/contract/ai-settings-contract.ts:118, src/features/ai/http/ai-routes.ts:109,133, test/grok-bot-provider-verify.test.ts:55,75,99.
+- Proof: The Settings client acts on reason and levels (web/src/settings/use-ai-form.ts:38,57,81). No other product client consumes that field. Project it out only on the wire. The CLI runners still get real upstream errors and retriesAi uses status internally (src/core/contract/ai-contract.ts:67).
+- Needs a step first: update the response schemas and reload old tabs together.
+
+### Q10-4 Tidying disguised as Proposals
+- Kind: removal
+- kindForBot rewrites tidy to proposals on both the webhook and the subsequent read.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, bot/skills/threadsift/SKILL.md:61, test/bot-kinds-apply.test.ts:38, docs/architecture/ai-tasks-and-providers.md:36, roadmap.md:27.
+- Proof: f83b25e0 removed actual Proposals. d33f7b97 introduced Tidying. The installed skill rejects unlisted kinds at line 62. The script accepts tidy as written (bot/scripts/threadsift.sh:507,722).
+- Needs a step first: finish or close outstanding tasks and update the installed skill to recognize tidy in coordination with both Instance sends. Refresh bot release pins and hashes.
+
+### Q10-5 Three unused task kinds in the bot skill
+- Kind: removal
+- Drop topic_overview, topic_proposals and disagreement_proposals from the answer instructions.
+- Places: bot/skills/threadsift/SKILL.md:61, roadmap.md:27.
+- Proof: f83b25e0 and ccddf067 removed the producers. migrations/0002_one_digest.sql:38,97 removes the jobs and tasks. No alias sends these three. Keep the generic unsupported-kind response at line 62.
+- Needs a step first: convert all Instances and settle old webhook deliveries and local task folders before updating the bot.
+
+### Q10-6 Closed task fixture from a deleted feature
+- Kind: removal
+- The route test manufactures a failed topic_proposals task for a late callback.
+- Places: test/bot-task-route.test.ts:128-140.
+- Proof: migrations/0002_one_digest.sql:97 deletes even closed rows of this kind. Keep 409 and credential cleanup for late calls on current tasks (src/features/ai/core/ai-task-read.ts:30, src/features/ai/core/bot-answer.ts:44). Use a current closed task for that coverage. Leave rejection of corrupt kinds intact.
+- Needs a step first: none.
+
+### Q10-7 Bot addresses before API v1
+- Kind: removal
+- Three aliases map /api/items, /api/items/batch and /api/topics to v1 in both Hono apps.
+- Places: src/http/app.ts:15-27, src/targets/node/index.ts:7,22, bot/scripts/threadsift.sh:31-37, test/bot-script-links.test.ts:49, test/bot-bookmark-sync-harness.ts:31, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, roadmap.md:27.
+- Proof: fc8e5564 and CHANGELOG.md:27 identify the exception. Move check, topics, search, save and bookmarks-send and the two test reads. Remove the exception sentences and custom path mapping. Ordinary unknown API paths fall through to src/http/app.ts:48. Other unversioned web routes stay.
+- Needs a step first: update every bot script and other callers, finish running syncs, refresh release hashes and check the new paths before removing aliases.
+
+### Q10-8 Bot Digest example with a Summary
+- Kind: removal
+- The bot still teaches a summary field and the library test sends it by the old rules.
+- Places: bot/skills/threadsift/SKILL.md:121, test/library.test.ts:134-139, roadmap.md:27.
+- Proof: src/core/contract/digest-schema.ts:27-31 takes title, topic, tags, keyPoints and optional keptComments. The ordinary object parser strips extra fields. Keep the test of tag survival and point fitting, and the instruction against summarizing quoted material at skill line 68.
+- Needs a step first: refresh the released skill and its hashes when updating the bot.
+
+### Q10-9 Old Key point limits
+- Kind: unsure
+- The 12-point, 1,200 UTF-16 unit schema serves both supplied and finished Digests. The finished form fits five lines of 200 code points each.
+- Places: src/core/contract/digest-schema.ts:9-16,29,54, src/features/backup/core/restore-digest-cells.ts:27,36, test/library.test.ts:134, src/features/digest/core/fitted-digest.ts:39-50.
+- Proof: 71e9f1fc explicitly accommodates longer lists from old callers. Finished new Digests cannot need that headroom after fitting, but current external agents may send long lists and pending supplied Digests can store them. Confirm whether accepting and fitting them is still intended before tightening input. Keep fitting model output. Use code points for the finished limit.
+- Needs a step first: inventory and convert long saved and pending lists, including X verification payloads, and update any callers relying on trimming.
+
+### Q10-10 Sample Digest used to wake an older bot
+- Kind: removal
+- The release check starts an AI task just to cause an update check.
+- Places: src/features/ai/core/bot-release-wake.ts:24-68, src/features/ai/core/bot-task-start.ts:46, src/features/ai/core/ai-task-writes.ts:14, src/core/schema/ai-task-tables.ts:7,38, src/core/ai-tasks/ai-task-lifecycle.ts:148, test/bot-release-wake.test.ts:74, test/ai-task-lifecycle.test.ts:287, roadmap.md:26.
+- Proof: bot/CHANGELOG.md:42 describes the wake. A ping exits at bot/scripts/threadsift.sh:514 before the update hook at line 959. Once ping checks for updates, release-wake, its release column and sample answer handling can go. Keep Verify's sample, release readiness, duplicate suppression and retry delays for the replacement ping.
+- Needs a step first: install and verify a ping-aware bot, settle open release wakes and convert their rows before dropping the purpose and column.
+
+### Q10-11 Generic missing-response helper left by Topics and Import
+- Kind: removal
+- parsedOrNull still exports arbitrary method, missing status and optional request options.
+- Places: web/src/base/calls.ts:192-210.
+- Proof: ccddf067 removed the Topic page caller and 623d12bd removed the Import caller. The only remaining call always supplies GET, 404 and { signal }. Fold that behavior into parsedOrGone, preserving its gone result and errors on other statuses.
+- Needs a step first: none.
+
+### Q10-12 Removed features in the migration chain
+- Kind: removal
+- The first migration builds the obsolete storage, its indexes, CHECKs, seeds and triggers. The third migration removes it again.
+- Places: migrations/meta/_journal.json:9-65, migrations/0000_library.sql:158,265,388,431,487,498,536,585,675,775,799,808,1066,1618, migrations/0002_one_digest.sql:38,74,97-147, test/one-digest-migration.test.ts:22-39,65, roadmap.md:7.
+- Proof: 71e9f1fc supersedes the interim retention described in the removal commits. Omit vault_settings, mirror_notes/files, proposals and its five detail tables, merge_runs, pins, disagreement_pins, topic_pages/checks, log_entries/start, reddit_account/settings and openrouter_connect_transactions. Also omit jobs.topic_id, the old job, task and schedule kinds, settings.base_url/sealed_key and removed Provider choices. Collapse 0000 through 0008 and their snapshots and conversion tests into one final baseline, keeping current constraints, triggers, seeds and the runner.
+- Needs a step first: with owner approval back up and stop writers on both targets, finish or cancel Restores, settle jobs, Exports and callbacks, convert once and verify data and migration records. Revoke obsolete vault and Provider credentials separately. Restore a fresh Export before retiring old copies.
+
+### Q10-13 Reading progress column and exceptions
+- Kind: removal
+- The old reading position column survives solely because dropping the checked column in place was unsafe.
+- Places: src/core/schema/item-tables.ts:19-20,30-32,54,66, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, test/restore-row-rules.test.ts:28-29, docs/architecture/database-and-search.md:38.
+- Proof: migrations/0002_one_digest.sql:210-218 converts progress to opened and clears it. No current write sets it. Drop both progress checks, limits, custom column, exclusion entries and the obsolete doc clause. Keep opened and its revision treatment.
+- Needs a step first: verify conversion of each library and preserve dependent rows in the baseline transition. Dropping items in place can cascade.
+
+### Q10-14 Reddit in the thread comment CHECK
+- Kind: removal
+- thread_comments_source_check permits reddit alongside x.
+- Places: src/core/schema/thread-tables.ts:41,63, docs/architecture/database-and-search.md:38, test/restore-row-rules.test.ts:40.
+- Proof: THREAD_SOURCES is x alone (src/core/contract/item-contract.ts:14), as enforced on threads at src/core/schema/thread-tables.ts:33. migrations/0002_one_digest.sql:153 deletes Reddit comments. Match the parent check and exercise rejection of reddit. Keep Reddit Item kinds, pasted text and embeds.
+- Needs a step first: verify removal of old Reddit comment rows on each database during conversion.
+
+### Q10-15 Instructions to restore through an obsolete image
+- Kind: removal
+- The guide pins pre-conversion image 0bc2eac0 and gives a Worker equivalent. Related UI and architecture text promise that restoring on the original release then updating converts old zips.
+- Places: docs/guides/self-hosting.md:167, docs/architecture/export-backup-and-restore.md:36, web/src/settings/restore-text.ts:106,133.
+- Proof: The instructions rely on the intervening migration chain (71e9f1fc). A single baseline loses that upgrade path. Keep mismatch refusal at src/features/backup/core/restore-check.ts:52, cancellation guidance and the warning about starting empty Daily copies.
+- Needs a step first: recover any wanted old copies with matching builds and verify replacement Exports restore.
+
+### Q10-16 Daily copy layout fingerprint
+- Kind: removal, my choice
+- The layout hash forces a new Daily copy after migration or record layout changes and prevents another build completing the old upload.
+- Places: src/features/backup/core/daily-copy-rules.ts:16,35, src/features/backup/core/daily-copy.ts:75, src/core/schema/export-tables.ts:44, test/daily-copy-races.test.ts:187, docs/architecture/export-backup-and-restore.md:26, docs/guides/self-hosting.md:146.
+- Proof: With one build there is only one nonempty layout value. Keep the distinction between pre-Restore and current library copies, currently encoded by clearing that value (src/core/export-runs/export-state.ts:115, src/features/backup/core/daily-copy-status.ts:44). Keep bucket identity and Restore format checks. Losing automatic replacement could leave only incompatible backups until the next copy.
+- Needs a step first: drain uploads, retain the cleared marker's meaning during conversion and make and verify a fresh copy at each format change.
+
+## Looked old but stays
+- The configured Worker host check survived MCP for all requests (c34b3243). The X docs MCP client and Claude's strict MCP flag serve unrelated tools.
+- Obsidian URI escaping protects Markdown Exports (docs/architecture/export-backup-and-restore.md:7). GitHub repository reading still needs credentials.
+- Topic keys and colors drive filters and links (web/src/frame/FilterGroups.tsx:119 and web/src/frame/TopicLink.tsx:13). The bot consumes Topic itemCount (bot/skills/threadsift/SKILL.md:114).
+- Tidying can bring old names back without Pins. docs/architecture/ai-tasks-and-providers.md:34 explains that behavior.
+- X likes populate score for ranking (src/features/x/core/x-thread.ts:126, src/features/item/core/thread-selection.ts:71). Reddit author formatting has an oEmbed writer (src/features/reddit/core/oembed-details.ts:51).
+- Claude Code accepts ANTHROPIC_API_KEY (src/targets/node/claude-code.ts:207). Grok Bot still needs a sealed key (src/features/ai/core/grok-bot-settings.ts:111).
+- Keep mismatch refusals, including DATABASE_IS_OF_THIS_BUILD (src/features/backup/core/daily-copy-rules.ts:14), and protection against bot downgrades. Neither reads or converts an old format.
+
+## Covered
+At d87f10a4efd9d31225bddd3fbb5e70bf36aca144 I processed both changelogs (189 and 118 lines) and all six zero-context diffs with local text searches. The commits were c34b3243, 11b9f845, f83b25e0, ccddf067, b2670498 and 6a584e54 (80, 167, 252, 210, 89 and 169 file changes). I compared added and removed words, identifiers, members, routes, strings and CSS names against tracked text, checked migration SQL separately and followed surviving matches into product code, tests, bot files and docs. This was a mechanical pass over the full texts with manual reading of matches and selected hunks, not a manual reading of every deleted line. Generic names and dynamically constructed references have lower confidence. Initial shell heredocs failed and were rerun with inline commands. A guessed table-owners path was corrected to tools/checks/table-owners.json. No repository code, tests or live systems were run.

@@ -1,0 +1,8 @@
+# Task: settle the finds of a later hunt round (several themes)
+
+Read `TRIAGE.md` and `TRIAGE2.md` in `/home/user/audit-work/` in full first. Differences:
+- Your prompt names several themes, a raw folder, the known folders and a list file. Write ONE output file per theme, in the format of TRIAGE.md, to the output folder your prompt names. Do every theme named.
+- A script has already set aside the raw finds whose every place lies inside one known entry. What is left names at least one place outside. The comment above each raw find tells which places are not in the nearest known entries, and which are in no known entry at all. Start with those places: most of the work is to decide whether such a place really has to change. The comment is made by a script and can be wrong (a symbol named without a line, a wider range, a line 4 or more away).
+- Do not repeat what a known entry already holds. A note such as "line 41 rather than 42" is no change unless someone deleting from the entry would leave something behind or break something.
+- Count strictly. "New place" means: deleting by the known entry (with its changes) would leave this place wrong, dead or failing. Otherwise it is covered.
+- At the top of the file put one line: `New removals: n, new places or corrections: n, new unsure: n, new stays: n`.

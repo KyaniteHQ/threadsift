@@ -1,0 +1,30 @@
+# Theme 01, hunt round 4
+
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4, by comparing each named place with the entries and by opening the code and the docs where they differ. Nothing was run for this file.
+
+## Covered
+- H01-3 -> T01-4, T02-1 (its range `src/core/schema/item-tables.ts:19-33` also spans `digestMarkerColumn` at `:22-28`. That one is in use and stays, as T01-6 says. The entry names the right lines, `:19-20` and `:30-33`)
+- H04-9 -> T01-1
+- H05-5 -> T01-1
+- H07-9 -> T01-4, T02-1 (its range `:19-34` spans the same column that stays)
+- H10-13 -> T01-5, T02-4 (the default); T01-6, T02-7 (the form of the CHECKs: stays, style only)
+- H11-8 -> T01-1
+- H11-12 -> T01-2, T06-3, T08-11, T10-13 (the rules); T01-4 (the sentence on `reading_progress`); T05-7 (`AGENTS.md:46`). It would keep the notes on D1's limits and on NUL characters (`database-and-search.md:39-40`), because they also help a new baseline. They do not: the baseline drops no constraint and measures no stored text. T01-2 is right to delete them.
+- H12-1 -> T01-1 (it names `test/restore-check-variants.ts:120-131`, the whole case; the entry's `:121-127` holds the two texts that change)
+- P01-3 -> T01-4, T02-1
+- P15-10 -> T01-4, T02-1
+- P21-2 -> T01-5, T02-4 (all its tests are in the entry); the form of the CHECK -> T01-6
+- P24-8 -> T01-1 (`test/migration-fixtures.ts`, whole file)
+- P35-12 -> T01-1 (`roadmap.md:7-14`, which includes the planned check for one snapshot at `:12`); T14-1, T14-4, T15-1, T15-2 and T15-3 (`roadmap.md:27`). The rule at `roadmap.md:97` stays.
+- Q10-9 -> T01-1, T01-2; the two defaults -> T01-5, T02-4 and T02-5; the default of `note_revision` stays -> T02-6; the tools it would keep -> T05-1, T05-2. Its second way, "export on 0008 and restore into a new Instance", fails with `other-release` unless the migration records are rewritten first, as the v2 change to T01-1 says.
+- Q5-9 -> T01-6, T02-7 (five columns: stays, style only); T01-4 (`readingProgressColumn`)
+
+Two more candidates (H10-13, Q5-9) call the CHECKs inside column types a removal. Both also say that the rules stay and only move, so "stays (naming or style only)" is still right.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

@@ -1,0 +1,133 @@
+### V55-1 Non-X comment author
+- Kind: removal
+- Drop the old Reddit comment author styling, including the gap between author and badge. Keep the X byline and the original poster’s Author badge.
+- Places: web/src/reader/reader.css:528,534–539, web/src/reader/KeptComment.tsx:95–109
+- Proof: Only the non-X branch renders .cm-author. On X, .cm-head has at most one child. Commit 1a54df54 stopped ingesting Reddit threads. Only X can have a thread header matching the Item (src/core/contract/item-contract.ts:14, src/core/schema/thread-tables.ts:28–33), required to show comments at src/features/item/core/thread-read.ts:91.
+- Needs a step first: Complete the owner's Reddit conversion on each Instance, preserving Notes and Highlights (migrations/0002_one_digest.sql:149–170).
+
+### V55-2 Obsolete reasons for filtering comments
+- Kind: removal
+- Remove “removed” and “from a bot” from ALL_REMOVED. Keep the notice for empty replies and short agreements.
+- Places: web/src/reader/reader-text.ts:96–97
+- Proof: Commit 1a54df54 deleted the removed-body and AutoModerator checks. Eligibility now uses only body text (src/features/source/core/thread-parse.ts:50–61, src/features/source/core/comment-filter.ts:1–6). Withdrawn X replies are deleted, so they cannot count toward this notice (src/features/item/core/thread-removal.ts:45–46, src/core/contract/comment-view.ts:176–180,211–219).
+- Needs a step first: Same Reddit conversion as V55-1.
+
+### V55-3 Missing Highlight list entry
+- Kind: removal
+- Drop null from the entry parameter and both null branches in removeAndRefocus.
+- Places: web/src/reader/remove-and-refocus.ts:11,14–15
+- Proof: Commit c12384c7 added the early return in the sole caller (web/src/reader/HighlightList.tsx:30–46). A detached element still exists. Keep the connected-neighbour check and title fallback for removals at the end of the list.
+- Needs a step first: none
+
+### V55-4 Highlights immediately followed by Note
+- Kind: removal
+- Drop both .rd-hl + .rd-nt rules.
+- Places: web/src/reader/reader.css:609–611, web/src/reader/reader-layouts.css:347–349
+- Proof: web/src/reader/ReaderMine.tsx:33–38 puts the Note after HighlightList, which always ends with AlertRegion after the section (web/src/reader/HighlightList.tsx:103–109). Even with no message it renders a div (web/src/frame/RetryRegions.tsx:39–47, web/src/kit/Alert.tsx:18–27). That breaks adjacency.
+- Needs a step first: none
+
+### V55-5 Note text immediately after a field
+- Kind: removal
+- Drop only the .nt-field + .nt-text selector. The adjacent heading selector still styles visitor Notes.
+- Places: web/src/reader/reader.css:902–903
+- Proof: Item and pasted-text fields precede actions (web/src/reader/NoteBox.tsx:194–201, web/src/reader/PastedText.tsx:90–98). Highlight fields precede Refusals (web/src/reader/HighlightNote.tsx:104–105). Conflict text is inside .nt-newer after a message (web/src/reader/NoteBox.tsx:38–42). Other text appears under a heading or in a separate popover (web/src/reader/ReaderMine.tsx:12–13, web/src/reader/HighlightAction.tsx:89,185,209).
+- Needs a step first: none
+
+### V55-6 Empty Note action row
+- Kind: removal
+- The :not(:empty) condition on .nt-acts is always true. Preserve the margin and its cascade priority.
+- Places: web/src/reader/reader.css:865
+- Proof: Even without a Save button or Saved label, the row contains an output (web/src/reader/NoteBox.tsx:97–109, web/src/kit/SettledAnnouncement.tsx:28). The conflict and pasted-text rows always contain buttons (web/src/reader/NoteBox.tsx:43–54, web/src/reader/PastedText.tsx:97,156).
+- Needs a step first: none
+
+### V55-7 Retry with no target
+- Kind: removal
+- Drop the no-op alternative in the list row retry handler by carrying a non-null retry choice through the button.
+- Places: web/src/frame/use-list-actions.ts:139–146
+- Proof: The only row call closes over the same Item that passed the non-null check (web/src/library/ItemRowParts.tsx:44–47,66–69, web/src/library/LibraryContents.tsx:23–26). Both valid choices produce targets (web/src/paste/use-paste.ts:36–45). A later render supplies a new closure. Keep the button visibility check.
+- Needs a step first: none
+
+### V55-8 Retired test timer override
+- Kind: removal
+- Remove clearTimeout from Given.
+- Places: test/react-page.ts:64
+- Proof: Commit e0f70e5e removed the remaining giveWindow clearTimeout stub. The only calls now supply history (test/library-list.test.ts:71, test/pasting-tab.ts:79) or setTimeout (test/opening-reads.test.ts:60). Fake timer APIs still need clearTimeout.
+- Needs a step first: none
+
+### V55-9 Cursor parameter for the old list store tests
+- Kind: removal
+- Remove the ready fixture’s next argument and set next to null in the fixture.
+- Places: test/list-fixtures.ts:67–70,80, test/search-page.test.ts:13, test/reader-steps.test.ts:9
+- Proof: Commit e0f70e5e removed the tests passing cursor strings. Both surviving calls pass null. Production pagination and the multi-page tests at test/library-list.test.ts:172,275 still use real cursors.
+- Needs a step first: none
+
+### V55-10 Missing previous poll timestamp
+- Kind: removal
+- Drop the zero fallback in the interval calculation.
+- Places: test/item-polling.test.ts:56
+- Proof: The local array starts empty and only grows by pushing Date.now() at lines 18,28. Every index visited by slice(1).map has a previous timestamp in the original array. A pairwise calculation can retain the timing assertion without fabricating a time.
+- Needs a step first: none
+
+### V55-11 Filters passed beyond their final reader
+- Kind: removal
+- Stop requiring and forwarding filters into HighlightsList. Keep them on HighlightsBody and LoadedEntries.
+- Places: web/src/highlights/HighlightsList.tsx:11–22, web/src/highlights/HighlightsBody.tsx:14,22,30
+- Proof: LoadedEntries needs filters to distinguish an empty page from a filtered result after hiding rows. It spreads them into HighlightsList, which only reads state, entries, loadMore and clearAll and forwards no remaining props.
+- Needs a step first: none
+
+### V55-12 Waiting links poll substituting its own starting data
+- Kind: removal
+- Drop the fallback comparison against the same snapshot. Keep the poll’s own promise and skip comparison if it is absent.
+- Places: web/src/library/use-waiting-links.ts:25–26,31–39
+- Proof: WAITING parses a required object (web/src/store/queries.ts:242–245, web/src/store/waiting-api.ts:9). Rejection skips the fallback. Even if the cache lookup misses, data.links is exactly links, so the set contains every URL being checked and reload cannot run. Using a replacement request’s answer instead would break test/library-list.test.ts:446–470.
+- Needs a step first: none
+
+### V55-13 Show one folded line
+- Kind: unsure
+- The singular Show 1 line variant may exist solely to satisfy the plural wording check introduced in f900bc6a.
+- Places: web/src/reader/reader-text.ts:181,233–235
+- Proof: Only a folded block needs this button (web/src/reader/CodeBlock.tsx:56–59,74–77). Ordinary one-line code cannot exceed 14 lines with white-space pre (design/system/tokens.css:57, web/src/reader/post-text.css:129–133). The test measures actual height while the label counts LF characters (web/src/reader/fold.ts:10–18). I could not rule out browser line breaks or user text settings producing that mismatch. Keep CODE_ONE for unfolded blocks.
+- Needs a step first: Verify one-line height with unusual line separators and supported browser text settings before removing the label.
+
+## Looked old but stays
+- web/src/reader/reader-text.ts:77–80 handles caller-supplied Digests with no read count (src/features/digest/core/digest-publish.ts:105–115, src/features/item/core/item-detail.ts:21–26).
+- web/src/reader/reader-text.ts:93 describes earlier content. A Digest can predate the first saved thread, leaving no matching thread generation (src/core/digest-state/digest-stored.ts:23–32, src/features/item/core/thread-generation.ts:19–32).
+- web/src/reader/reader-text.ts:214 replaces the current stored picture marker in accessible names (src/core/contract/reader-url.ts:13–18).
+- web/src/reader/use-reveal.ts:17 targets both the owner’s editable Note and the visitor’s read-only section (web/src/reader/ReaderMine.tsx:11,34–37).
+- web/src/library/LibraryPage.tsx:54 needs the provisional provider value when session noItems shows an empty Library before counts arrive (web/src/library/use-library-view.ts:75–87).
+- web/src/base/list-paging.ts:23–29 and test/library-list.test.ts:298–330 preserve failure feedback during a same-build retry. Earlier answers and opened marks also race within one tab (web/src/store/known-items.ts:16–21).
+- web/src/highlights/use-highlights-page.ts:36 distinguishes retained results from the currently requested filters for the announcement at web/src/highlights/HighlightsMain.tsx:31.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/reader/reader-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/reader.css
+- read ~/.cache/threadsift-compat/src/web/src/reader/remove-and-refocus.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-highlight-panel.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-note.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-placed-popover.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-reveal.ts
+- read ~/.cache/threadsift-compat/src/test/deleting-page.ts
+- read ~/.cache/threadsift-compat/src/test/held-timers.ts
+- read ~/.cache/threadsift-compat/src/test/hook-page.ts
+- read ~/.cache/threadsift-compat/src/test/item-detail-edits.test.ts
+- read ~/.cache/threadsift-compat/src/test/item-polling.test.ts
+- read ~/.cache/threadsift-compat/src/test/library-frame.ts
+- read ~/.cache/threadsift-compat/src/test/library-list.test.ts
+- read ~/.cache/threadsift-compat/src/test/list-copies.test.ts
+- read ~/.cache/threadsift-compat/src/test/list-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/react-page.ts
+- read ~/.cache/threadsift-compat/src/test/search-page.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/Library.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/LibraryProviders.tsx
+- read ~/.cache/threadsift-compat/src/web/src/base/list-paging.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/use-polling.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/use-ticket.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-list-actions.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/use-reader-controls.ts
+- read ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsList.tsx
+- read ~/.cache/threadsift-compat/src/web/src/highlights/use-highlights-page.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/LibraryPage.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/Tidied.tsx
+- read ~/.cache/threadsift-compat/src/web/src/library/use-library-paste.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/use-library-view.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/use-waiting-links.ts

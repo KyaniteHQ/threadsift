@@ -1,0 +1,145 @@
+# P15 (round 4)
+
+### P15-1 The "Digest ahead of its Item" rule
+- Kind: removal
+- What / which older thing it serves: a Digest whose `generation` is higher than that of its Item. Only an Export of a build before 20 December 2026 could tear the two apart (it read the Item before a refresh and the Digest after it); the rule protects libraries restored from such a zip.
+- Places:
+  - In the share: `src/features/item/core/item-selection.ts:9,58,70` (`DigestRule` and the `rule` parameter), `src/core/digest-state/item-tags.ts:11,18` (`condition` of `itemTagsRemoved`, passed only by `aheadDigestDeletes`), `src/features/item/core/item-revision-triggers.ts:10` (`"generation"` in `LINKED_COLUMNS`, see P15-3).
+  - `src/core/digest-state/digest-stored.ts:23-75`: `coversGeneration`, `DigestRule`, the second half of `digestOn`, `currentDigestOf`, `hasCurrentDigest` (becomes `hasDigest`), `hasAheadDigest`, the `rule` of `digestGenerationBy`, `aheadDigestDeletes`.
+  - `src/features/item/core/publish-sequence.ts:7,77`; `src/features/item/core/search.ts:131,152`; `src/features/item/core/search-rebuilt.ts:125,170-171`; `src/features/catalog/core/filing.ts:41`; the `rule` parameters in `src/features/item/core/thread-generation.ts:8-33` and `thread-store.ts:21-41`; the `"stored"` arguments in `thread-read.ts:116-148`, `src/features/item-note/core/plan-source.ts:50`, `digest-reads.ts:66`, `tidying-rows.ts:61`, `digest-opening.ts:69`, `related-after-digest.ts:16`.
+  - What keeps it alive: `test/digest-state.test.ts:76-77,138-158`, `test/served-reads.test.ts:70-116,118-151`, `docs/architecture/module-rules.md:45`.
+- Proof:
+  - No code can write such a row. A Digest is inserted only by `digestReplaced` (`digest-writes.ts:29`) with the generation of the Item that was read, in a batch that holds only while `items.generation` is still equal (`generationCurrent`, `digest-input.ts:54-57`; `digest-publish.ts:83,120`). `digestCarried` sets it to the Item's own generation (`digest-opening.ts:54-57`). `items.generation` only rises (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`).
+  - The reason is in the message of 654bde46 (#1039, 13 December): "when the Export read the Item row before a refresh and the Digest after it". b18827cf (#1092, 20 December) then added the change passes. An Export now ends only when no change is left after its last pass (`export-changes.ts` `quiet`, `export-checkpoint.ts:31-37` `sliceHolds`), and Restore keeps only the last version of each row (`restore-changes.ts` `survivingRows`). So today's zip always holds a matching pair, and a zip of an older layout is refused anyway.
+  - Both tests make the state by hand with `update digests set generation = generation + 1`.
+  - Keep the other direction: a Digest OLDER than its Item is current behaviour (`hasOlderDigest`, `older` in `withdrawal-read.ts:171`, and threads of two generations while a new Digest is made).
+  - Restore does not refuse such a pair in a forged zip today and needs no new check for it. Without the rule, such a Digest would be shown as the current one. The next fetch that stores a thread could then fail on the primary key of `threads` if the forged thread has the next generation.
+- Needs a step first: on each Instance, `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation` must give 0, and the same for `threads`. For a row that is found, delete the Digest and its Tags, or refresh the Item, before the update.
+
+### P15-2 The `rule` parameter of `selectItems`
+- Kind: removal
+- What / which older thing it serves: lets a caller ask for the stored instead of the current Digest. No caller does so any more.
+- Places: `src/features/item/core/item-selection.ts:9` (import of `DigestRule`), `:58` (`rule: DigestRule = "current"`), `:70` (`digestOn(rule)`).
+- Proof: the only calls are `item-selection.ts:75`, `detail-reads.ts:16` and `search-rank.ts:60`, and each passes two arguments. The Item notes of the Export, which need the stored rule, have their own query (`plan-source.ts:27-53`). It can go also when P15-1 is not done.
+- Needs a step first: none
+
+### P15-3 `generation` in the trigger `item_revisions_items_linked`
+- Kind: removal (goes with P15-1)
+- What / which older thing it serves: raises the revision of every Item that lists this one among its Related Items whenever this Item's `generation` changes. That matters only if the change can make an ahead Digest current.
+- Places: `src/features/item/core/item-revision-triggers.ts:10` (`LINKED_COLUMNS`), `:85` and `:95-103`; the trigger `item_revisions_items_linked` in the migrations.
+- Proof: a Related Item shows `id`, `title`, `source` and `reason` (`digest-reads.ts:22-35`). `title` is `coalesce(digests.title, items.title)`. The columns `title` and `source` stay in the list, and the insert, update or delete of the Digest row raises the revision by the trigger on `digests` (`linked: true`, `:29`). The generation reaches the title only through `digests.generation <= items.generation` in `digestOn("current")`, which is always true (P15-1). Without it, a refresh that changes only the text no longer gives other Items a new `revision`.
+- Needs a step first: the step of P15-1. The trigger changes with the new baseline, or with a migration that drops and creates it.
+
+### P15-4 `items.reading_progress` with its CHECKs and exceptions
+- Kind: removal
+- What / which older thing it serves: the reading progress of builds before "one Digest". The column is always null and stays only because a migration must not rebuild `items`.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`); `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (both entries of `NOT_COMPARED`, which is then empty); `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`.
+- Proof: no code in `src` reads or writes `readingProgress`. `migrations/0002_one_digest.sql:212` sets every value to null, and the doc says that it "stays, always null, because a table CHECK names it". With null, `items_read_at_end_check` is always true.
+- Needs a step first: the new single baseline, or a one-time rebuild of `items` in each real database. Dropping the column alone fails, because the table CHECK names it.
+
+### P15-5 Column CHECKs hidden in `customType`
+- Kind: removal
+- What / which older thing it serves: a column type with the CHECK inside its type text, so that `ALTER TABLE ... ADD` could bring the column and its CHECK to a populated database without a rebuild. In a fresh baseline a plain column with `check()` does the same.
+- Places: `src/core/schema/item-tables.ts:22-28,53` (`digestMarkerColumn`) and `:30-33` (P15-4). The same form is in `job-tables.ts:30-33`, `digest-tables.ts:17`, `export-tables.ts:20` and `ai-settings-tables.ts:46`.
+- Proof: migration 0015 of b18827cf added it with "ALTER TABLE `items` ADD `digest_marker` text constraint items_digest_marker_check check (...)". `docs/architecture/database-and-search.md:39` names the cause: D1 refuses `ADD CONSTRAINT`. The neighbour `reason` has the same kind of rule as a normal `check()` (`item-tables.ts:63`). Only the form goes. The CHECK stays, because it refuses an invalid value.
+- Needs a step first: do it in the step that writes the new baseline, or the schema and the migrations no longer match.
+
+### P15-6 The `source = 'x'` filters and the Reddit branch for stored comments
+- Kind: removal
+- What / which older thing it serves: stored threads of Reddit, which the build of 30 December 2026 deleted. Every stored comment is now of X.
+- Places: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-locate.ts:86`, `src/features/x/core/x-check-ids.ts:12` (the three filters); `src/core/schema/thread-tables.ts:63` (`'reddit'` in `thread_comments_source_check`); `docs/architecture/database-and-search.md:38` (its last half sentence).
+- Proof: `THREAD_SOURCES` is `["x"]` (`item-contract.ts:14`). Only `threadWrites` inserts comments (`thread-store.ts:103-127`), always beside a `threads` row whose CHECK takes only `'x'`. `migrations/0002_one_digest.sql:153` deletes the Reddit rows. Keep the filter `kind = 'comment'` beside them: `more` rows exist.
+- Needs a step first: the filters need the database converted by migration 0002, and the CHECK needs the new baseline.
+
+### P15-7 The `source` columns of `threads` and `thread_comments`, and the index `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: 4a79c3ab (#685) stored the Source of each thread row to tell Reddit from X threads. With one Source left, the column always holds `'x'`, and `items_id_source` exists only as the target of its two composite foreign keys.
+- Places: `src/core/schema/item-tables.ts:72` (`items_id_source`), `src/core/schema/thread-tables.ts:23,29-33,41,59-63`, `src/features/item/core/thread-store.ts:45,53,63,90,108` (`Owner.source`), `THREAD_SOURCES` and `ThreadSource` in `item-contract.ts:14-16`, `"source"` in `backup-tables.ts:36,41`, `test/table-rows.ts:52,58`, `test/restore-row-rules.test.ts` (`threads`, `thread_comments`), `docs/architecture/database-and-search.md:64`.
+- Proof: after P15-6 no query reads the two columns, apart from the copy in Export and Restore. A foreign key on `item_id` alone would give the same cascade. What makes it unsure: the composite key also refuses a thread on an Item that is not from X, and a change of `source` while a thread exists. No current code path does either (`settle.ts:48-51` leaves `source` alone for a thread), but a forged zip could, and Restore would need its own rule for that.
+- Needs a step first: the new baseline and a new Export, because the record layout changes.
+
+### P15-8 The table filter of `itemRevisionTriggers`
+- Kind: removal, my choice
+- What / which older thing it serves: prints the triggers of only the named tables, for a later migration that rebuilds one table of a populated database.
+- Places: `src/features/item/core/item-revision-triggers.ts:107-115` (`tables`, `wanted`), `tools/checks/library-change-triggers.ts:4-8`, the same parameter of `libraryChangeTriggers` (`src/features/backup/core/library-change-triggers.ts:105`), and "or a rebuilt one" in `docs/architecture/export-backup-and-restore.md:11`.
+- Proof: the test that compares the triggers with the migrated database calls both functions without arguments (`test/library-change-triggers.test.ts:65,150`). Only the command-line tool passes names. A new baseline needs all triggers, which the tool prints without arguments. What he loses: for a later migration he has to pick the triggers of one table out of the full list.
+- Needs a step first: none
+
+### P15-9 Unused `script` and `beside` in the neighbour test
+- Kind: removal
+- What / which older thing it serves: cases of this test for features that are gone. No case sets or reads these fields any more.
+- Places: `test/item-writers-neighbour.test.ts:42` (`Seeded.beside`), `:48` (`Case.script?`), `:189` and `:196` (`script ?? ""`), `:209`.
+- Proof: none of the entries of `CASES` (`:79-150`) has `script`, and none reads `seeded.beside`. 623d12bd (30 December, links that do not open go to a list) removed the cases that did, such as the one for `itemPromoted`. The row `beside` that the test selects at `:198-205` is still checked there and stays.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/content-withdraw.ts:49,59` `olderThreads`, and the threads with generation -1 in `test/item-withdraw-neighbour.test.ts` and `test/item-reads-neighbour.test.ts`: an Item keeps its older thread while the Digest of the earlier text is still shown.
+- `src/core/jobs/job-engine.ts:181` `claimsAbandoned`: a container that was killed leaves `running` jobs of the same build.
+- `src/core/jobs/job-engine.ts:109` the attempts that start again at a new generation or a supplied Digest: the text changes during a job.
+- `src/core/jobs/job-retry.ts:3` `EARLY_STALE_DELAYS_MS`: two quick retries when a result went stale, a race of today.
+- `src/core/jobs/job-finish.ts:138` and `job-engine.ts:138` the later try during a Restore: a job can run when the owner starts one.
+- `src/core/kernel/job-queue.ts` `wake` beside `enqueue`: `wake` serves the loop of the container and `enqueue` the queue of Cloudflare.
+- `src/core/contract/job-contract.ts` all kinds, wait reasons and states: each has a writer today (`x-verify` in `x-verify-job.ts:45`).
+- `src/core/jobs/job-outcome.ts:85-117` `misfit`: refuses a job row without its subject and gives the types.
+- `src/core/contract/item-wire.ts:55-56` nullable `fetch` and `xNote`: a new Item has no result of a fetch yet.
+- `src/features/item/core/item-rows.ts:30` `namedFilesMissing`: a Restore of a zip whose files are missing.
+- `src/core/schema/item-tables.ts:76` `items_post_text_key`: the file sweep looks up an Item by its key (`item-file-objects.ts:133,157`).
+- `src/core/schema/item-tables.ts:52,55` the defaults of `generation` and `opened`: the insert of an Item leaves both out (`item-insert.ts:26-34`).
+- `src/features/item/core/item-selection.ts:114-124` `posted-newest` without a date: Sources still give no date.
+- `test/item-views.test.ts:140` `view=read`: an example of a value that is refused, with no special path behind it.
+
+## Files
+- `/home/user/ts-src/test/item-opened.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-opened.ts`: read
+- `/home/user/ts-src/src/core/contract/item-path.ts`: read
+- `/home/user/ts-src/test/item-planner.test.ts`: read
+- `/home/user/ts-src/test/item-polling.test.ts`: read
+- `/home/user/ts-src/web/src/store/item-polling.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-publish.ts`: read
+- `/home/user/ts-src/src/features/paste/core/item-queue.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-reading.ts`: read
+- `/home/user/ts-src/test/item-reads-neighbour.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-revision-read.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-revision-triggers.ts`: read
+- `/home/user/ts-src/src/core/contract/item-route-wire.ts`: read
+- `/home/user/ts-src/src/features/item/http/item-routes.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-rows.ts`: read
+- `/home/user/ts-src/src/features/paste/core/item-save.ts`: read
+- `/home/user/ts-src/test/item-saved-rules.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-search.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-selection.ts`: read
+- `/home/user/ts-src/src/core/jobs/item-status.ts`: read
+- `/home/user/ts-src/src/core/schema/item-tables.ts`: read
+- `/home/user/ts-src/src/core/digest-state/item-tags.ts`: read
+- `/home/user/ts-src/web/src/data/item-text.ts`: read
+- `/home/user/ts-src/src/core/kernel/item-title.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-view-columns.ts`: read
+- `/home/user/ts-src/src/http/item-view.ts`: read
+- `/home/user/ts-src/test/item-views.test.ts`: read
+- `/home/user/ts-src/src/core/contract/item-wire.ts`: read
+- `/home/user/ts-src/test/item-withdraw-neighbour.test.ts`: read
+- `/home/user/ts-src/src/features/item/core/item-withdrawal.ts`: read
+- `/home/user/ts-src/test/item-writers-neighbour.test.ts`: read
+- `/home/user/ts-src/web/src/frame/ItemArt.tsx`: read
+- `/home/user/ts-src/web/src/library/ItemGroups.tsx`: read
+- `/home/user/ts-src/web/src/highlights/ItemPicture.tsx`: read
+- `/home/user/ts-src/web/src/library/ItemRow.tsx`: read
+- `/home/user/ts-src/web/src/library/ItemRowLines.tsx`: read
+- `/home/user/ts-src/web/src/library/ItemRowParts.tsx`: read
+- `/home/user/ts-src/web/src/library/ItemRowTitle.tsx`: read
+- `/home/user/ts-src/test/x-oembed/japanese-line-breaks.json`: read
+- `/home/user/ts-src/test/job-claims.test.ts`: read
+- `/home/user/ts-src/src/core/jobs/job-close.ts`: read
+- `/home/user/ts-src/src/core/contract/job-contract.ts`: read
+- `/home/user/ts-src/test/job-endings.test.ts`: read
+- `/home/user/ts-src/src/core/jobs/job-engine.ts`: read
+- `/home/user/ts-src/src/core/jobs/job-finish.ts`: read
+- `/home/user/ts-src/test/job-fixtures.ts`: read
+- `/home/user/ts-src/src/core/compose/job-handlers.ts`: read
+- `/home/user/ts-src/src/targets/node/job-loop.ts`: read
+- `/home/user/ts-src/src/core/jobs/job-outcome.ts`: read
+- `/home/user/ts-src/test/job-queue-calls.test.ts`: read
+- `/home/user/ts-src/src/core/kernel/job-queue.ts`: read
+- `/home/user/ts-src/src/core/jobs/job-retry.ts`: read
+- `/home/user/ts-src/src/core/jobs/job-rows.ts`: read
+- `/home/user/ts-src/src/core/jobs/job-spec.ts`: read

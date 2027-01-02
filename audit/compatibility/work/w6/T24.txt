@@ -1,0 +1,112 @@
+A: 4, B: 3, C: 6, wrong: 0, changes kept: 0, changes dropped: 0
+## Kept
+### R5-T24-1 Unreachable Paste token case
+- Class: B
+- Verdict: delete now, token case only
+- Merged from: H02-18, S31-9, S31-10
+- What: The cause mapper cannot receive a token error.
+- Places: Narrow the private noteOfCause parameter at `web/src/paste/paste-card.ts:53` to `Exclude<ReadCause, "github-token">` for the exhaustive check at `web/src/paste/paste-card.ts:71`. Delete the case label at `web/src/paste/paste-card.ts:68`.
+- Proof: noteOf returns the token key at `web/src/paste/paste-card.ts:104` before the sole call at `web/src/paste/paste-card.ts:110`.
+- What could need it: A titled Item still needs the early token return. The wider rewrite is tidying. Failed Items can reach the gave-up and rate-limited labels even though reasonOf ignores their result at `web/src/paste/paste-card.ts:145`. Keep the mapper for those inputs.
+- Check: Typecheck and compare the card and Reader for a token error with a title and a failed X read with retained text.
+- Step first: none
+- Goes before or with: independent of T24-1. Leave X notices alone.
+- Rough lines that go: one case label
+
+### R5-T24-4 Retired Reddit input in the library fixture
+- Class: A (Reddit thread Paste test removed by fa661e31)
+- Verdict: delete now
+- Merged from: S04-7
+- What: Unused content option on the test-local Paste helper.
+- Places: Delete only Supplied.content at `test/library.test.ts:23`.
+- Proof: fa661e31 removed the Reddit call passing serialized thread content. The local paste at `test/library.test.ts:67` and jobsAfter at `test/library.test.ts:157` receive only page, digest or neither across this file.
+- What could need it: Other tests use separate helpers. Keep Json for page and digest and keep the X input contract.
+- Check: Typecheck and run library.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T24-7 Second Item left by the orphan-file test
+- Class: A (cross-Item orphan and empty-folder checks removed by 28bc8046)
+- Verdict: delete now
+- Merged from: S16-7
+- What: A second Paste survives the tests that used its ID.
+- Places: Delete the entire without-images Paste in beforeAll at `test/item-files.test.ts:133`.
+- Proof: 28bc8046 removed otherId and the checks using it. The media query at `test/item-files.test.ts:135` filters on the first Item. The image and text assertions at `test/item-files.test.ts:144-174` use only that Item.
+- What could need it: The two tokens at `test/item-files.test.ts:176-187` request the same stored PNG.
+- Check: Run item-files with the byte, text and 200/403 assertions intact.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T24-10 Item ID from the old batch response
+- Class: A (per-answer Item ID comparison removed by d912940c)
+- Verdict: delete now
+- Merged from: S42-6
+- What: A test still projects the ID used to compare each batch answer with storage.
+- Places: Remove itemId from RowSchema at `test/batch-new-links.test.ts:17` and `items.id as itemId` from the stored projection at `test/batch-new-links.test.ts:62`.
+- Proof: 884108e5 added the comparison. d912940c dropped it. The assertions at `test/batch-new-links.test.ts:69-80` use status, URL and job ID. `test/batch-new-links.test.ts:137` uses length.
+- What could need it: Keep items.id in the join and ordering. Neither requires returning it.
+- Check: Run batch-new-links for URL order and queue membership.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two fields
+
+### R5-T24-11 Discarded detail request after refresh
+- Class: A (refresh tests that consumed the returned detail, replaced by 7a3cc556)
+- Verdict: delete now
+- Merged from: S48-9
+- What: The extracted helper still returns the former tests' detail response.
+- Places: Remove the blank line and return from refreshed at `test/refresh-fixtures.ts:29-30`. Keep the settlement wait at `test/refresh-fixtures.ts:28`.
+- Proof: 7a3cc556 removed the assignments. Both remaining calls at `test/save-again.test.ts:341` and `test/save-again.test.ts:363` discard the result. The comparisons at `test/save-again.test.ts:344` and `test/save-again.test.ts:366` use heldOf at `test/save-again.test.ts:234-235`, which repeats the validated GET in `test/instance.ts:300-307`.
+- What could need it: The site response reset affects outgoing fetches. The refresh has settled and the GET reads stored data.
+- Check: Run save-again with the site request count, full state and picture comparisons intact.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T24-12 Unused waiting-link fields returned to the sweep
+- Class: B
+- Verdict: delete now
+- Merged from: S54-10
+- What: Four fields of each claimed row have no reader in this result.
+- Places: Narrow dueTries at `src/core/waiting-links/waiting-rows.ts:229` to `.returning({ normalizedUrl, typedUrl: waitingLinks.typedUrl, addedByToken, dayStartedAt })`.
+- Proof: The claimed map at `src/core/waiting-links/waiting-rows.ts:231` reads normalizedUrl and dayStartedAt. The sweep at `src/features/paste/core/waiting-sweep.ts:12-25` uses normalizedUrl, typedUrl and addedByToken. Tests at `test/waiting-links.test.ts:85` and `test/waiting-links.test.ts:104-105` use length.
+- What could need it: Keep state, lastTriedAt, nextTryAt and claim in storage. The lease uses the UUID created at `src/core/waiting-links/waiting-rows.ts:201` and returned separately at `src/core/waiting-links/waiting-rows.ts:233`.
+- Check: Run waiting-links for lease expiry, token limits, retries and Restore.
+- Step first: none
+- Goes before or with: independent of baseline
+- Rough lines that go: four result fields, no stored columns
+
+### R5-T24-13 Duplicate elimination in Tidying Undo
+- Class: B
+- Verdict: delete now
+- Merged from: S56-15
+- What: DISTINCT can never eliminate a row in this selection.
+- Places: Drop DISTINCT by using select in undoReads.itemIds at `src/core/digest-state/tidying-rows.ts:102`.
+- Proof: goingBack at `src/core/digest-state/tidying-rows.ts:88` fixes tidyingId. Both key components are non-null at `src/core/schema/tidying-tables.ts:28-33` and the composite primary key at `src/core/schema/tidying-tables.ts:40` guarantees unique Item IDs within that run.
+- What could need it: Other runs may repeat an Item, but the scalar lookup and NOT EXISTS cannot multiply rows. The consumer at `src/features/catalog/core/tidyings.ts:57` uses IN.
+- Check: Run tidying for later edits, changed Digests and repeated Undo.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one SQL keyword
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T24-2 Fallback to the same job claim: Drizzle's optional conjunction result requires narrowing at `src/features/backup/core/restore-job.ts:83` and `src/core/jobs/job-finish.ts:44`. Handwritten conditional SQL replaces it.
+- R5-T24-3 Null Digest after a successful wait: Removing two optional chains at `test/digest-model.test.ts:160` and `test/digest-model.test.ts:224` only simplifies assertions already narrowed by the predicate at `test/digest-model.test.ts:73`.
+- R5-T24-5 Empty verdict key: The fixed reply exists, but removing the fallback at `test/x-verify-job.test.ts:62` needs a replacement assertion under `tsconfig.json:12`.
+- R5-T24-6 Missing guard on a published X thread: The thread path reaches anchored storage at `src/features/item/core/item-publish.ts:90-108`, but settledThread at `src/features/item/core/fetch-content.ts:88` returns the general outcome. Removing the guards requires new narrowing or a reworked publication contract.
+- R5-T24-8 Second rejection of a missing X root: The first check at `src/features/x/core/x-api-steps.ts:78` holds, but threadOf is nullable at `src/features/x/core/x-api-map.ts:216`. Dropping `src/features/x/core/x-api-stored.ts:31` needs replacement logic to carry a narrowed final mapping through planning, completion and reselection.
+- R5-T24-14 CSV fields with neither capture: The bare alternative covers malformed fields too, but removing the guards at `src/core/contract/import-list.ts:47-49` requires replacing nullable regex access and cell extraction with another parser loop or type assertions.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T24-1, R5-T24-2, R5-T24-3, R5-T24-4, R5-T24-5, R5-T24-6, R5-T24-7, R5-T24-8, R5-T24-9 (stays, excluded), R5-T24-10, R5-T24-11, R5-T24-12, R5-T24-13, R5-T24-14.

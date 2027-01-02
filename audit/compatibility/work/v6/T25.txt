@@ -1,0 +1,420 @@
+New removals: 14, new places or corrections: 1, new unsure: 0, new stays: 3
+
+Checked T25a at d87f10a4. In a disposable copy with the proposed removals and the local 404 change, both typechecks and the write checker passed. I ran 11 files separately under Vitest, with 39 passing tests across github-settings, worker-adapters, x-posts, openapi, x-check-charge, x-check-wire, item-views, digest-key-retry, x-oembed-cut, x-oembed-rules and note-hostile-text. The copy used local scratch and omitted host interface discovery in test setup. The sandbox denied loopback listeners, so the six x-check-charge and x-check-wire cases passed with their responses injected in memory. The original socket runs timed out. No browser, live Worker or outside service was exercised.
+
+## Covered
+- Q1-7 -> R1-T25-3 and R1-T25-2 (task column and response, including the v3 changes)
+- Q10-3 -> R1-T25-2 (the direct calls at `test/grok-bot-provider-verify.test.ts:55,75` keep their internal field)
+- Q4-16 -> R1-T25-2 (v3 adds `src/features/ai/core/verify-model.ts:42`)
+- Q4-18 -> T25-5 (the calls without a second argument follow the changed helper)
+- Q4-19 -> T25-6 (same shared schema, same sole refusal on Save)
+- S13-3 -> R1-T25-2 including v3
+
+## Changes to known entries
+### CHANGE R1-T25-2
+- From: S09-2
+- Add places: `src/targets/node/slotted-cli.ts:119` (`SlottedCli` selection) delete the second argument of `refusedAi("model-not-found", 404)`. Keep the actual upstream 404 classification at lines 55–56.
+- Correct: projecting out the field at the two routes still leaves this invented HTTP code for a local model lookup. It came from d43acd85 (#592, 2026-11-18). Selection fails before opening a task (`src/features/ai/core/ai-tasks.ts:118-122`). Even on the job path `src/core/contract/ai-contract.ts:66-76` tests status only for no-json. Keep that test and the helper's default null. Reload Settings as already advised.
+
+## New entries
+
+### R5-T25-1 Worker database identity for the removed secret conversion
+- Verdict: delete now
+- Merged from: H11-9
+- What it is, and which older thing it serves: the Worker retained one Drizzle object per binding so that resealing old secrets ran once per isolate.
+- Places:
+  - `src/targets/worker/ports.ts:10` (`Database` import) delete.
+  - `src/targets/worker/ports.ts:39-51` (`DATABASES`, `databaseOf`) delete.
+  - `src/targets/worker/ports.ts:61` (`workerAdapters`) use `drizzle(env.DB)`.
+- Proof: 5edeb461 (#998, 2026-12-10) states the identity requirement. d912940c (#1400, 2026-12-28) deleted `resealedOnce`. Searches for database identity comparisons and weak collections found no remaining consumer. `src/targets/worker/handlers.ts:32-34` migrates the raw binding first.
+- What you tried to save it: reuse saves allocations. Installed Drizzle's `d1/driver.js:16-44` wraps the supplied client with no query or configured cache. Two adapter calls on a mock binding gave distinct wrappers with the same client. Separate isolates already have separate maps.
+- Must keep working, and how to check it: keep `UP_TO_DATE` in `src/targets/worker/migrate.ts:32,60-66`. Check repeated requests and queue handling on D1. Local `test/worker-adapters.test.ts` covers the adapter, not live D1.
+- Step first: none. This cache no longer converts any secret.
+- Goes before or with: independent of T25-10.
+- Rough lines that go: 14.
+
+### R5-T25-2 Silent settlement of a charge without a day
+- Verdict: delete now
+- Merged from: Q1-14
+- What it is, and which older thing it serves: a dead way to skip a nonzero reservation.
+- Places:
+  - `src/features/x/core/x-check-charge.ts:36` (`settledReservation`) return only for zero. Throw on a missing day after that, before asking for the balance.
+- Proof: `reservationOf` at lines 45–47 supplies both values. `src/features/x/core/x-check-state.ts:155-156` records them together. `src/core/schema/x-api-tables.ts:87,133-136` and `migrations/0000_library.sql:901` forbid the combination. Both paths date to 337c131f (#963, 2026-12-06).
+- What you tried to save it: a crash can leave the initial zero and null or the recorded pair. A corrupt pair should fail explicitly. A direct probe skipped zero and rejected one micro with no day.
+- Must keep working, and how to check it: keep settlement and release at line 40 for real reservations. Check `test/x-check-charge.test.ts`.
+- Step first: none.
+- Goes before or with: independent of R1-T25-1, which changes initial claims only.
+- Rough lines that go: one condition, replaced by an invariant check.
+
+### R5-T25-3 Dates copied to X positions other than quotes
+- Verdict: delete now
+- Merged from: Q1-19
+- What it is, and which older thing it serves: unused copies of root and follow-up dates in new position rows.
+- Places:
+  - `src/features/x/core/x-joined-post.ts:186-187` (`rootPost`) drop the date from destructuring and set `postedAt: null`.
+  - `src/features/x/core/x-author-thread.ts:134,143` (`joinedParts`) do the same for follow-ups.
+- Proof: these placements came with b18827cf (#1092, 2026-12-20). `src/features/item/core/x-post-rows.ts:17-25,119` can still write the nullable field unchanged. Searches for position consumers, `x_posts` and `posted_at` found only `src/features/item/core/x-reader-columns.ts:16` projecting the date, restricted to quotes. Keep those dates at `src/features/x/core/x-joined-post.ts:224-228`.
+- What you tried to save it: withdrawal reads whole rows but cuts by id, role and span (`src/features/x/core/x-passage.ts:9,32-37`). Backup and Restore carry the field. Sorting replies and showing the root use incoming dates and the Item date (`src/features/x/core/x-thread.ts:63-64,127,150`, `src/features/item/core/item-selection.ts:27`).
+- Must keep working, and how to check it: save a dated root, follow-up and quote, check the quote header, root date and order. Run `test/x-posts.test.ts`.
+- Step first: none. Leave existing rows and backups untouched. To inventory copies before refresh use `SELECT role,count(*) FROM x_posts WHERE role <> 'quoted' AND posted_at IS NOT NULL GROUP BY role;`. A fresh Export preserves them if wanted. Ordinary replacement will stop retaining these copies.
+- Goes before or with: no schema or Restore change.
+- Rough lines that go: parts of four lines.
+
+### R5-T25-4 The pagination fixture's lost Highlight
+- Verdict: stays
+- Merged from: Q12-21
+- What it is, and which older thing it serves: test data only. Replacing one arbitrary non-attached value with another tidies the fixture.
+- Places:
+  - `test/paged-reads.test.ts:49-50` (Highlight seed) keep the pagination case.
+- Proof: 87114f4f (#1388, 2026-12-28) seeded `lost` directly. `src/core/contract/highlight-anchor.ts:68-89` never writes it. `src/core/schema/highlight-tables.ts:30` checks attachment against start presence. No special reader or exception for this word exists.
+- What you tried to save it: a null start reaches today's unattached pagination path. Changing the word to gone removes no support. Naming or style only.
+- Must keep working, and how to check it: page and query-plan checks in the same file.
+- Step first: none.
+- Goes before or with: independent of T25-13.
+- Rough lines that go: 0.
+
+### R5-T25-5 Missing JSON pattern capture
+- Verdict: delete now
+- Merged from: Q14-10
+- What it is, and which older thing it serves: an unreachable empty-string default.
+- Places:
+  - `src/http/served-document.ts:14,56` (`JSON_PATTERNS`, `sourcesOf`) remove the capture default. One typed option is to make the group noncapturing and map each complete match to `full.slice('"pattern":"'.length, -1)`.
+- Proof: 4cc5f0d4 (#677, 2026-11-20) added the default. The group always participates. Only its contents can be empty.
+- What you tried to save it: escaped quotes match inside the group. Malformed patterns without a closing quote supply no match.
+- Must keep working, and how to check it: keep escaped JSON intact for the flag removal at lines 121–128. Run `test/openapi.test.ts`.
+- Step first: none.
+- Goes before or with: nothing.
+- Rough lines that go: one default.
+
+### R5-T25-6 Missing previous Highlight edge
+- Verdict: delete now
+- Merged from: Q14-12
+- What it is, and which older thing it serves: a dead fallback to the start of the text.
+- Places:
+  - `web/src/reader/highlight-marks.ts:80-81` (`textSlices`) carry the preceding edge starting at zero, update it to each successive `to` and drop the indexed fallback.
+- Proof: cbe7e6f7 (#198, 2026-11-10) added the expression. Lines 30–40 and 77–80 build nonnegative boundaries including zero. The sorted Set expansion is dense and iteration starts at the second edge.
+- What you tried to save it: duplicate cuts collapse, one edge gives no iterations and overlapping cuts still have predecessors.
+- Must keep working, and how to check it: a direct run over abcdef gave the expected five slices a, b, cd, e and f with ids 1, both 1 and 2, 2, 3 and none. Check rendering in `web/src/reader/PostText.tsx:48`.
+- Step first: none.
+- Goes before or with: nothing.
+- Rough lines that go: one fallback, no net saving.
+
+### R5-T25-7 Missing sole X job
+- Verdict: delete now
+- Merged from: Q14-32
+- What it is, and which older thing it serves: an impossible null substitute after proving there is exactly one match.
+- Places:
+  - `src/features/x/core/x-check-wire.ts:138` (`activeOwnJob`) use `own.length > 1 ? null : (own[0] ?? null)` so the absence case handles zero matches and needs no assertion.
+- Proof: 337c131f (#963, 2026-12-06) added this. `src/core/contract/x-compliance-contract.ts:19-31` validates job objects. Filtering at line 136 creates a dense local array.
+- What you tried to save it: omitted data gives zero matches, malformed members fail parsing, and concurrent jobs can give multiple matches but cannot mutate this array.
+- Must keep working, and how to check it: injected responses with zero, one and two active matching jobs yielded null, job 1 and null.
+- Step first: none.
+- Goes before or with: nothing.
+- Rough lines that go: part of one line, no net saving.
+
+### R5-T25-8 Public type name for an internal X read ending
+- Verdict: delete now
+- Merged from: Q14-111
+- What it is, and which older thing it serves: an unused module export.
+- Places:
+  - `src/features/x/core/x-api-steps.ts:18` (`Ending`) remove only `export`.
+- Proof: e6f10e3a (#845, 2026-11-28) exported the type. Repository references to this binding are local at lines 23 and 25. Removing the export passed typechecking.
+- What you tried to save it: the identically named types in the CLI process and X verification are separate declarations. No runtime import can use a type.
+- Must keep working, and how to check it: keep the union and `stoppedNoteOf`. Run typecheck.
+- Step first: none.
+- Goes before or with: independent of T25-4.
+- Rough lines that go: one keyword.
+
+### R5-T25-9 Missing metadata in a private tab capture
+- Verdict: delete now
+- Merged from: Q3-7
+- What it is, and which older thing it serves: the private result parser lets incomplete captures through to Save. Only outside callers need to omit these keys.
+- Places:
+  - `extension/lib/save.ts:14` (`CapturedSchema`) use `SuppliedPageSchema.required().extend({ url: z.string() })`. The type at line 18 follows.
+- Proof: b5899d57 (#188, 2026-11-09) reused the supplied-page schema. The sole injected producer `extension/entrypoints/capture.ts:5` runs `extension/lib/capture-page.ts:79,89-90`. Defuddle declares both strings (`node_modules/defuddle/dist/types.d.ts:9-10`) and returns empty strings for absent metadata (`node_modules/defuddle/dist/defuddle.js:254-255, metadata.js:256,561`).
+- What you tried to save it: empty metadata survives both browser transports. A failed injection or missing result goes through `extension/lib/tab-result.ts:27-31` and `extension/lib/save.ts:58-60`. The parser probe accepted both empty strings and rejected either missing key.
+- Must keep working, and how to check it: keep `src/core/contract/supplied-page.ts:21-22` optional for public saves. Check a page without byline or date in Chrome and Firefox. The public schema still accepted all four key combinations.
+- Step first: none. Both scripts ship together and the result is transient.
+- Goes before or with: the next normal Extension build.
+- Rough lines that go: two optional cases, no net lines.
+
+### R5-T25-10 Verification fields on a refused GitHub token save
+- Verdict: delete now
+- Merged from: Q4-20
+- What it is, and which older thing it serves: Save sends a null HTTP status and permits verification reasons even though it never contacts GitHub.
+- Places:
+  - `src/core/contract/github-contract.ts:46` (`GithubSaveResponseSchema`) use a refusal with only literal kind refused and reason secret-missing. Keep the shared Verify object and helper at lines 27–42 and 48–50.
+  - `src/features/github/core/github-token.ts:54` (`saveGithubToken`) return that two-field literal as const. `src/features/github/http/github-routes.ts:43,78` follows the schema and serializes the object directly.
+  - `web/src/settings/use-github-form.ts:45` (`useSave`) use `AI_TEXT["secret-missing"]` directly. Passing the new object to `refusalText` failed typecheck.
+  - `test/github-settings.test.ts:78` (refused Save) remove the status assertion. Keep Verify at line 83.
+- Proof: 5df10b8a (#120, 2026-11-08) introduced the status helper. Save either lacks a sealing key or seals and writes locally (lines 54–68). The web client parses with this schema (`web/src/settings/github-api.ts:18`). The missing-key branch at `web/src/settings/github-text.ts:63-66` uses only the reason.
+- What you tried to save it: Verify can receive a real upstream error and selects different text at lines 75–76. Keep its status. A concurrent token change cannot make Save issue a GitHub request.
+- Must keep working, and how to check it: a missing key leaves no token and shows the same message. Typecheck and all three GitHub settings tests passed.
+- Step first: none. Reload open Settings tabs with the new build because the old parser requires status.
+- Goes before or with: update both sides together. This qualifies the advice in T25-5 and R1-T25-2 to keep GitHub status, which holds for Verify.
+- Rough lines that go: one assertion and one response field, with a narrower schema added.
+
+### R5-T25-11 Hiding a job wait without a retry time
+- Verdict: delete now
+- Merged from: S03-10
+- What it is, and which older thing it serves: a dead way to hide a real wait.
+- Places:
+  - `src/http/item-view.ts:31-33` (`waitOf`) return null for non-processing status or no reason. Otherwise assert a non-null time and return the pair.
+- Proof: c245565b (#194, 2026-11-10) added the conjunction. `src/core/jobs/job-waiting.ts:23-39` uses the identical predicate in both scalar subqueries, selected together via `src/features/item/core/item-view-columns.ts:30`. A match has a non-null time (`src/core/schema/job-tables.ts:61`).
+- What you tried to save it: a job wake cannot split a single SQLite or D1 SELECT. Even if different matching rows were chosen, every one has a time. Searches for retryAt writers found no alternate input to itemView.
+- Must keep working, and how to check it: check processing with and without a waiting job and completed Items in Item views. Keep the wait schema at `src/core/contract/item-wire.ts:15`.
+- Step first: none.
+- Goes before or with: nothing.
+- Rough lines that go: one silent fallback replaced by an invariant check.
+
+### R5-T25-12 Bot reasons in the CLI job retry switch
+- Verdict: delete now
+- Merged from: S09-4
+- What it is, and which older thing it serves: three unreachable decisions in the retry policy for model jobs.
+- Places:
+  - `src/core/contract/ai-contract.ts:49,58,63-64,72` define a model refusal as `AiRefused` with reason narrowed to `Exclude<AiRefusal, "bot-error" | "bot-busy" | "refused">`. Use it for `retriesAi` and delete those cases.
+  - `src/features/ai/core/ai-tasks.ts:9,29` (`RefusedTask`) use the narrower type and import.
+  - `src/features/ai/core/guarded-outcome.ts:6,99` (`refusalOutcome`) use the same type and import.
+- Proof: the sole call at line 105 comes from `src/features/ai/core/ai-kind-model.ts:27-32,84-96`. `src/features/ai/core/ai-tasks.ts:110-126,150-169` returns readiness, runner lookup, selection, execution or unreachable failures. The unions in `src/core/contract/ai-contract.ts:18-29,83-108` exclude all three. 59c14f10 (#45, 2026-11-06) added refused and b18827cf (#1092, 2026-12-20) added the two bot cases. 6a584e54 (#1439, 2026-12-30) removed HTTP Providers.
+- What you tried to save it: a bot with unreadable credentials can yield secret-missing, which stays. Actual bot failures, capacity waits and reported errors go through `src/features/ai/core/bot-step.ts:42-44,62-74,166-168`. Verify uses its own result.
+- Must keep working, and how to check it: leave the general refusal schema, bot handling and live no-json status test intact. Check model retry and bot task tests.
+- Step first: none.
+- Goes before or with: compatible with R1-T25-2 and R3-T25-3.
+- Rough lines that go: three cases with a narrower type added.
+
+### R5-T25-13 Sharing AI refusal reasons between Save and Verify
+- Verdict: stays
+- Merged from: S09-5
+- What it is, and which older thing it serves: one shared validator. Naming or style only.
+- Places:
+  - `src/core/contract/ai-settings-contract.ts:118,136` keep the shared refusal branch subject to R1-T25-2.
+- Proof: `src/features/ai/core/ai-settings.ts:49-66` can return invalid-effort, model-not-found or not-configured on Save. Other setup errors receive 400 at `src/features/ai/http/ai-routes.ts:111-116`. The shared union dates to 9bc69921 (#39, 2026-11-06). The extra reasons belong to the shared schema at `src/core/contract/ai-contract.ts:18-47`. No Save-only alternatives or handlers disappear by adding another validator.
+- What you tried to save it: deleting the refusal arm breaks Save for a signed-out CLI. Verify still needs execution and bot errors. Like T25-6, making a second list only changes validation of hypothetical replies.
+- Must keep working, and how to check it: save with a signed-out runner and verify with a busy bot. Keep effort levels.
+- Step first: none.
+- Goes before or with: R2-T10-3 only narrows selection, leaving the sign-in check.
+- Rough lines that go: 0.
+
+### R5-T25-14 False SQL in the active GitHub cooldown predicate
+- Verdict: delete now
+- Merged from: S13-8
+- What it is, and which older thing it serves: a fallback for an empty list of predicates that always has two members.
+- Places:
+  - `src/features/github/core/github-cooldown.ts:19` (`cooldownActive`) return a definite SQL template joining the existing eq and gt expressions with AND. Remove the fallback to SQL zero.
+- Proof: a155b0fb (#784, 2026-11-25) added this expression. Installed Drizzle `sql/expressions/conditions.js:20-36,61-63` builds two SQL objects. Only zero defined operands make and return undefined.
+- What you tried to save it: absent or expired rows affect query results after construction. Neither changes the operands.
+- Must keep working, and how to check it: keep both tests for reading at line 26 and waking at line 72. Check absent, active and expired cooldowns. The write checker passed with this change alone in this file.
+- Step first: none.
+- Goes before or with: independent of T25-11.
+- Rough lines that go: one fallback.
+
+### R5-T25-15 Rechecking the ceiling when shortening a GitHub cooldown
+- Verdict: stays
+- Merged from: S13-9
+- What it is, and which older thing it serves: an explicit condition on the current write required by the repository's write checker.
+- Places:
+  - `src/features/github/core/github-cooldown.ts:32,41-42` (`cooldownUntil`) keep the early return and both update predicates.
+- Proof: 4f09c6d6 (#1391, 2026-12-28) added the SQL comparison with the write check. Removing just that comparison from the candidate failed `tools/checks/writes/check-writes.ts` at the update, citing a value that can change and return to the same value (`tools/checks/writes/comparison-findings.ts:179`). Restoring it passed.
+- What you tried to save it: equality implies the ceiling condition for the selected number. That runtime redundancy is real. It does not remove any old behavior, and the gate rejects the equality-only write.
+- Must keep working, and how to check it: run `pnpm run check:writes` and keep T25-11's clock correction.
+- Step first: none.
+- Goes before or with: nothing.
+- Rough lines that go: 0.
+
+### R5-T25-16 Double handling of too few X link tokens
+- Verdict: delete now
+- Merged from: S15-13
+- What it is, and which older thing it serves: an unreachable missing-token branch after prechecking the minimum size.
+- Places:
+  - `src/features/x/core/x-oembed.ts:140,145-148` (`marked`) check only `every && tokens.length > anchors.length` up front. Let the existing undefined-token test reject shortages for both modes. Keep the agreement test.
+- Proof: `tokensOf` at lines 120–121 spreads matchAll into a dense array. Both original length conditions guarantee a token for every anchor. The inner check came with 793c7533 (#335, 2026-11-14).
+- What you tried to save it: hostile input really can have too few links. Removing the earlier shortage tests makes the indexed check useful and satisfies unchecked-index typing. `resolutionsNeeded` at lines 165–175 lacks that guarantee and stays.
+- Must keep working, and how to check it: whole text refuses extra tokens, cut text may have extras, both reject shortages and wrong links. Run the oEmbed cut and rules tests.
+- Step first: none.
+- Goes before or with: preserve R3-T25-5's link spellings.
+- Rough lines that go: part of one line.
+
+### R5-T25-17 Second escape for Markdown block quotes
+- Verdict: delete now
+- Merged from: S16-15
+- What it is, and which older thing it serves: an alternative that cannot match after inline escaping.
+- Places:
+  - `src/core/kernel/markdown-escape.ts:5` (`BLOCK_MARKER`) change `[>+-]` to `[+-]`.
+- Proof: a155b0fb (#784, 2026-11-25) added the block alternative, retained by 72853412 (#899, 2026-12-01). Lines 3, 13–14 and 71–80 prefix every greater-than sign with a backslash before matching block markers. Only whitespace may precede the marker.
+- What you tried to save it: leading spaces, existing backslashes and hostile markup cannot remove that backslash. The intervening replacements affect other characters.
+- Must keep working, and how to check it: keep inline escapes, indentation handling, other block markers and R1-T25-4's note protections. Check literal quote lines and hostile note text.
+- Step first: none.
+- Goes before or with: nothing.
+- Rough lines that go: one character.
+
+New removals: 7, new places or corrections: 7, new unsure: 0, new stays: 2
+
+## Covered
+- S19-5 -> T25-4. Keep the shared list at `src/core/contract/x-api-contract.ts:81-94` for Check and Verify.
+- S25-1 -> T25-5. Its two Worker expectations are the ones at lines 165 and 172.
+- S35-8 -> T25-5. The parser at `web/src/settings/x-api.ts:72-77` imports the changed schema. The form reads no status.
+- S37-7 -> R3-T25-3
+- U2-9 -> R3-T25-3
+
+## Changes to known entries
+### CHANGE T25-6
+- From: S19-1, S35-7
+- Correct: Narrowing the reason alone would be a type cleanup. The separate reason field can go. The only refusal means the sealing key is missing. Save never checks the token with X. Its only browser consumer tests for `kind` and supplies the message itself (`web/src/settings/use-x-token-form.ts:66-73`). One literal `{ kind: "secret-missing" }` conveys the entire refusal and rejects unknown kinds. No stored data changes.
+- Add places: `src/core/contract/x-api-contract.ts:178` (XApiSaveResponseSchema) use that single-field object beside the settings view. At `:163-169,173` after T25-5 separates the internal answer, delete the shared refusal schema and type and put the refused object with the Verify reason enum directly in Verify. Keep the shared reason lists for Check and Verify.
+- Add places: `src/features/x/core/x-api-token.ts:16,126-127` (saveXApiToken) remove the type import, change the refusal member of the return type and return the literal directly. Keep `refusedXApi` for Verify. The route at `src/features/x/http/x-api-routes.ts:67-68,137` and parser at `web/src/settings/x-api.ts:43-44` already use the same schema.
+- Verdict changes to: delete now with T25-5. Ship both ends together and reload Settings tabs. In a copy, a PUT without a sealing key gave 200 and precisely that object. The ordinary save tests also passed.
+
+### CHANGE T25-5
+- From: S19-2
+- Correct: Removing the status assertions alone silently weakens the 530 test. Both a real 530 response (`src/features/x/core/x-api-answer.ts:77`) and a transport failure (`src/features/x/core/x-api-request.ts:46,88-90`) give `api-unreachable`. Only the latter has null status. Keep the Worker reason and request checks at `test-worker/built-worker.test.ts:157-178`, including no request at the redirect target. Describe the second test as checking the refusal seen by Settings.
+- Add places: `test/origin-fetch.test.ts:16-17,24-29` (loopback routes and assertions) keep the direct 302 check and serve HTTP 530 with body `error code: 1016` on a second path. Assert that `originFetch` rejects with code `ENOTFOUND` as required by `src/targets/shared/origin-fetch.ts:22-37`. Both transport checks passed locally. This proves the shared adapter on Node. The built Worker still checks the public result of that call but loses the direct distinction on its own runtime.
+
+### CHANGE T25-4
+- From: S19-7
+- Add places: `src/features/x/core/x-api-answer.ts:81-85` (refusalOf) exclude the ok member from the parameter. Return the refused reason or, for limited, `api-rate-limited`. Drop the synthetic `api-refused` for success. At `src/features/x/core/x-check-wire.ts:71-81` (answered) return `answer` early for ok so TypeScript sees the narrowing. Retain the delivery check for other 2xx responses.
+- Correct: The other caller already returns for ok (`src/features/x/core/x-check-lookup.ts:41-49`). Only a complete 200 creates ok, paired with that same delivery status (`src/features/x/core/x-api-request.ts:85-116`, `src/features/x/core/x-api-answer.ts:60`). Cuts, network failures and non-200 replies cannot reach the removed alternative. Keep genuine `api-refused` at lines 56 and 77. The extra alternative dates to 337c131f (#963, 2026-12-06).
+
+### CHANGE T25-3
+- From: S20-5
+- Correct: Keep the other fields only on the calls that read them. At `src/core/contract/x-compliance-contract.ts:14-15,85-90` remove JOB_FIELDS. Request `compliance_job.fields=name,upload_url` with `type=tweets` for listJobsCall and `compliance_job.fields=upload_url,upload_expires_at,download_url,download_expires_at` for readJobCall. Keep the parser at `:19-33` for the different replies, including unexpected fields it validates.
+- Proof: After a conflict, `src/features/x/core/x-check-wire.ts:126-138` selects by name and active status. Adoption uses id, status and upload path only (`src/features/x/core/x-check-batch.ts:19-27,47-57`, `src/features/x/core/x-check-end.ts:69-80`). Even a resumed upload or download reads fresh values by id at `src/features/x/core/x-check-step.ts:53-61,99-107,146-154`. No poll consults name. Local checks only, no request to X.
+
+### CHANGE T23-1
+- From: S35-3
+- Correct: Changing the source and byline still leaves an impossible terminal unkept child. `src/features/item/core/thread-read.ts:155-165` makes only kept rows readable. `src/core/contract/comment-view.ts:94-130,144-161` includes their ancestors and eligible more markers. An unkept leaf has no readable descendant to bring it in.
+- Add places: `test/item-note-format.test.ts:15-18,58-64,105-109,125-137` (full) use X metadata with an empty community, a depth-zero not-kept stub and its kept depth-one child. Expect the stub first, then the nested @someone and body. Preserve the Digest section at `:33-35,117`. Keep Reddit post metadata support. The reordered fixture passed. The old layout came from 3496d3b6 (#1210, 2026-12-25), before the Reddit thread removal in 1a54df54 (#1438, 2026-12-30).
+
+### CHANGE T30-12
+- From: S24-14, U5-23
+- Add places: `test/note-page.ts:30,36-41` (Editor) remove the destructuring and paragraph with its status text. Return just the textarea with its ref. Keep the layout effect and lastDrawn. The sole consumer `test/note-late-save.test.ts:51-52,76-99,108-121` checks the hook and stored Note, including failure and conflict. The paragraph from 5218ebc4 (#1140, 2026-12-24) is never read. The separate refused-save screen is unchanged.
+- Add places: `test/fetcher-plugins.test.ts:12,15-18,31-35` remove the Json import, Supplied, and both supplied arguments. Inline the one paste call into pasted with body `{ url }`. Keep Instance at line 11. Lines 43, 59 and 67 pass only URLs, including on failed refresh. The page option came with 451aeae6 (#236, 2026-11-11). Its last use went in 28bc8046 (#1162, 2026-12-24).
+
+### CHANGE R1-T29-2
+- From: S54-5
+- Add places: `test/passkeys.test.ts:31` (start) remove only `= {}`. Both calls at lines 37 and 97 pass an object. Even `restart()` passes one with undefined publicOrigin. Keep that case and the underlying Instance defaults. From 94d0bedd (#1442, 2026-12-30).
+
+## New entries
+
+### R5-T25-101 Resetting the manual X cursor after an empty lookup
+- Verdict: delete now
+- Merged from: S20-9, U3-35
+- What it is, and which older thing it serves: An unreachable null substitute for the last ID of a successful chunk. No earlier format involved.
+- Places:
+  - `src/features/x/core/x-check-chunk.ts:20,51-54,72` (Chunked, lookedChunk) take the last ID once. Use its absence for the existing over-limit return. Return count and cursor on success in place of the array.
+  - `src/features/x/core/x-check-manual.ts:109-110,117` (lookedThrough) pass the count and cursor directly and slice by the count.
+  - `src/features/x/core/x-check-state.ts:182` (Progress.cursor) require a string. Keep the column nullable.
+- Proof: The only calls to lookedChunk and progressedRun are at `src/features/x/core/x-check-manual.ts:96,104`. The ID list comes from mapped database rows and filtering (`:40-46,61-62`, `src/features/x/core/x-check-ids.ts:28-37,57-64`). A nonempty slice is dense and never mutated. The fallback dates to 84327930 (#1070, 2026-12-15).
+- What you tried to save it: A zero budget returns over-limit before lookup. No remaining IDs ends the run at line 92. A held lease or failed read skips progress. An empty list of deletions does not empty the requested IDs.
+- Must keep working, and how to check it: Initial null, continuation after over-limit, and guarded progress. Run x-daily-check and x-check-charge.
+- Step first: none
+- Goes before or with: Independent of R3-T25-1, which concerns ended runs.
+- Rough lines that go: One fallback and one nullable alternative. Returning count and cursor adds a field.
+
+### R5-T25-102 The lease helper's result annotation
+- Verdict: stays
+- Merged from: S22-16
+- What it is, and which older thing it serves: Naming or style only. The union is wider than the returned objects.
+- Places:
+  - `test/x-lease-apply.ts:48,60-66` (appliedUnderLease) leave the counted success and held return intact.
+- Proof: `src/features/x/core/x-check-apply.ts:16` has exactly applied and held. The helper adds counts only for applied. The wider annotation from 16ed2937 (#1072, 2026-12-15) supplies no alternate object or fallback at runtime.
+- What you tried to save it: Dropping the annotation's intersection alone leaves the same broad Applied type. Expressing the exact union would only refine inference. Neither change removes a compatibility path.
+- Must keep working, and how to check it: A withdrawal reports both counters (`test/x-posts.test.ts:358`). Held applications must not claim progress. Keep counting before ending the run.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R5-T25-103 General response helper left by Topics and Imports
+- Verdict: delete now
+- Merged from: S26-2
+- What it is, and which older thing it serves: The exported helper for variable methods and absence codes outlived its other consumers.
+- Places:
+  - `web/src/base/calls.ts:192-202` (parsedOrNull) delete the function, including the default already in R1-T29-2.
+  - `web/src/base/calls.ts:210-212` (parsedOrGone) call callOk with GET and `{ signal, tolerates: [404] }`. Return gone on 404, otherwise pick from the validated parsedBody.
+- Proof: The only remaining call in the tree is line 210. The three consumers at `web/src/store/api.ts:36-51` use object schemas. The helper came in f281ae24 (#338, 2026-11-13). ccddf067 (#1436) and 623d12bd (#1443), both 2026-12-30, removed the Topic and Import calls.
+- What you tried to save it: An omitted signal is still forwarded as undefined. A successful body cannot parse to null with these schemas. A deleted Item still needs 404 handling. Other errors still go through callOk.
+- Must keep working, and how to check it: Item status, detail, related picks, cancellation and validation. Typecheck and run library. Check a removed Item returns gone.
+- Step first: none
+- Goes before or with: Supersedes only the parsedOrNull edit of R1-T29-2.
+- Rough lines that go: 12
+
+### R5-T25-104 Silently hiding Library controls without a provider
+- Verdict: delete now
+- Merged from: S30-5
+- What it is, and which older thing it serves: Two absent-context fallbacks hide the paste box and waiting links. No older build identified.
+- Places:
+  - `web/src/library/LibraryPaste.tsx:10,25-27,31-33` (PasteContext, LibraryPasteBox, LibraryWaitingLinks) retain the null default for React, reject missing wiring in a shared hook and render directly in both consumers.
+- Proof: The only render sites are `web/src/library/LibraryMasthead.tsx:16`, `web/src/library/EmptyLibrary.tsx:15` and `web/src/library/LibraryPage.tsx:54-56`. The page and masthead are both under the provider at `web/src/app/Library.tsx:19-22`. Its value always exists (`web/src/library/use-library-paste.ts:58`). From 623d12bd (#1443, 2026-12-30).
+- What you tried to save it: Loading renders a separate PagePaste (`web/src/library/LoadingLibrary.tsx:11`). Search omits the waiting component entirely. No standalone test mounts either consumer outside this tree.
+- Must keep working, and how to check it: Check paste on empty and populated libraries and waiting links outside search. Typechecked with explicit throws at both reads. No browser run.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: Two null alternatives, offset by the required-context check.
+
+### R5-T25-105 Waiting for Verify before the bot task has been sent
+- Verdict: delete now
+- Merged from: S38-11
+- What it is, and which older thing it serves: Verify invokes a job progress classifier that distinguishes unsent from sent even though it waits only after the send finishes. No older task needs to resume here.
+- Places:
+  - `src/features/ai/core/bot-verify-wait.ts:16,56-74` (verifyStage) drop the stateOf import and the two timestamp inputs to this function. Switch on task.state. Running uses the deadline, done means answered, reported and failed return failure. Leave the full row for timeoutOf.
+- Proof: The only production waiter at `src/features/ai/core/bot-verify.ts:24-34` receives the ID after `src/features/ai/core/bot-verify-task.ts:25-27` awaits an unconditional send. Failure closes an unanswered task, success stamps every still-running unsent match (`src/features/ai/core/bot-task-send.ts:42-51,88-104`, `src/core/ai-tasks/ai-task-lifecycle.ts:96-100,193-206`). The unsent label came with 53b462e6 (#343, 2026-11-13).
+- What you tried to save it: A callback can win, but Verify has no job (`src/features/ai/core/bot-task-start.ts:40-42`), so acceptance and error directly produce done and failed (`src/core/ai-tasks/ai-task-lifecycle.ts:27-30,113-127`). A rejected answer leaves the send free to stamp the row. A crash loses the waiter. Deleted tasks read as missing. IDs auto-increment (`src/core/schema/ai-task-tables.ts:12`).
+- Must keep working, and how to check it: Keep send-timeout for a failed send without sentAt at `src/features/ai/core/bot-verify-wait.ts:86-96`. The test called unsent explicitly sets failed (`test/grok-bot-provider-verify.test.ts:77-86`). Keep stateOf for genuine job resends at `src/features/ai/core/ai-task-progress.ts:73-87`. Run grok-bot-provider-verify.
+- Step first: none
+- Goes before or with: Independent of R1-T25-3.
+- Rough lines that go: 3 and two picked fields
+
+### R5-T25-106 Extra forms of stored image links in the Export test
+- Verdict: delete now
+- Merged from: S42-10
+- What it is, and which older thing it serves: The test permits a leading angle bracket and supplies an empty path for a missing mandatory capture. Neither comes from the current writer.
+- Places:
+  - `test/export-changes.test.ts:105-106` (links) remove `<?` from the expression. Destructure link without a default and assert it is defined before joining it to the directory.
+- Proof: Both earlier and newly written files use the relative destination from `src/features/backup/core/export-change-files.ts:60-62,78`. It starts with ../ and goes unchanged into the image at `src/features/item-note/core/note-markdown.ts:21-23` and `src/core/kernel/markdown-images.ts:107-116`. The sole group uses + and participates in every match. From 64b08ffa (#1304, 2026-12-26).
+- What you tried to save it: The angle brackets at `src/features/item-note/core/note-markdown.ts:24-29` wrap an external destination in a plain link. It lacks the image marker. No match means no map callback.
+- Must keep working, and how to check it: Keep both image sets, count, archive membership and Restore assertions at lines 99-115. Run export-changes.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: Two parts of lines
+
+### R5-T25-107 Empty names in the query plan equality check
+- Verdict: delete now
+- Merged from: S46-4
+- What it is, and which older thing it serves: Two dead destructuring defaults in a test helper.
+- Places:
+  - `test/statement-plans.ts:132-136` (isTied) type the pair list with `as const` and destructure left and right without defaults.
+- Proof: The only input to the inner callback is a pair of table and row in either order. The only caller at line 156 receives names from readNames at lines 118-123 and 190-199. It drops absent captures. Both defaults came in 87114f4f (#1388, 2026-12-28).
+- What you tried to save it: Nested queries may inherit outer names. These also come from readNames. Empty lists skip the callbacks. Keep the separate scanned-alias handling at line 154.
+- Must keep working, and how to check it: Check both orientations of the equality in the repeated JSON scan detector. Run statement-plans.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: Two defaults on one line
+
+### R5-T25-108 Item zero in repeated-save fixtures
+- Verdict: delete now
+- Merged from: S48-11
+- What it is, and which older thing it serves: A dead placeholder ID if a test starts without a save.
+- Places:
+  - `test/save-again.test.ts:302` (id) remove the zero default. Assert the last ID is defined.
+- Proof: All five entries of SAVES at lines 109-134 have one or two initial requests. The loop at lines 298-300 awaits saved for each. Lines 182-191 read the validated Item and return its ID. From 7a3cc556 (#1397, 2026-12-28).
+- What you tried to save it: A short link that later dies still has an initial save. A rejected request or job timeout throws before the ID lookup. No external input populates the matrix.
+- Must keep working, and how to check it: Use the last ID for the two-save case. Keep the file-backed thread and failed refresh. Run save-again.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: One expression, replaced by an assertion
+
+### R5-T25-109 Checking the sole best Highlight match
+- Verdict: stays
+- Merged from: U3-41
+- What it is, and which older thing it serves: A type guard on an indexed read. No old form.
+- Places:
+  - `src/core/contract/highlight-anchor.ts:76-82` (anchorIn) keep the guard and unique winner branch.
+- Proof: The mapped and filtered scores are dense, so the finder is right about runtime values. Deleting only the undefined check in the copy failed `pnpm run typecheck` with TS18048 on first.start at line 82. The project enables noUncheckedIndexedAccess (`tsconfig.json:12`) and forbids non-null assertions (`oxlint.config.ts:88`). The guard dates to 72853412 (#899, 2026-12-01).
+- What you tried to save it: The length comparison does not narrow the destructured value. Replacing the guard with another proof of presence would be style only. No fallback result exists solely for this case.
+- Must keep working, and how to check it: A repeated quote with one best context still attaches there. Keep the separate no-match and tied-score handling. Restoring the guard passed typecheck.
+- Step first: none
+- Goes before or with: Independent of the status change in T25-13.
+- Rough lines that go: 0
+
+## Verification
+
+Checked d87f10a4. I used a disposable copy with linked dependencies, disabled pnpm's workspace layout check for that copy, and ran the test files individually in sandbox-run without external networking. The initial sandbox blocked Node's network interface enumeration before tests started. The final typecheck passed. All 14 files passed, 78 tests counting each file once. The files were x-check-wire, x-check-charge, x-daily-check, x-settings, origin-fetch, item-note-format, note-late-save, fetcher-plugins, passkeys, library, grok-bot-provider-verify, export-changes, statement-plans and save-again. These include the temporary no-key PUT and loopback 530 checks. I did not run the built Worker, browsers or external services.

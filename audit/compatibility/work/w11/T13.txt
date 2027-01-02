@@ -1,0 +1,42 @@
+## Kept
+### R10-T13-1 The length check of the ids of X replies
+- Class: B
+- Verdict: delete now
+- Merged from: Y03-7
+- What it is, and which older thing it serves: When an X thread is read, `checkedReplies` refuses a reply whose `id` or `parentId` is longer than 4,096 bytes. Every such id has already passed a schema that allows at most 29 digits, so these two checks can never refuse anything. No older version is behind them: check and schema limit came in the same commit.
+- Places:
+  - `src/features/x/core/x-thread.ts:35` (`checkedReplies`, entry "the id of reply"): delete
+  - `src/features/x/core/x-thread.ts:37` (`checkedReplies`, entry "the parentId of reply"): delete
+  - `src/features/x/core/x-thread.ts:28` (the loop of `checkedReplies`): drop `parentId` from the destructuring, it is then unused; `id` stays
+  - No change: `src/features/x/core/x-thread.ts:36` (the author of a reply), `:58` (the author of a quoted post), `:136` (the author of the post), `checkedText`, and the helper `checkedMetadata` with `METADATA_BYTES` (`src/core/contract/thread-refusal.ts:4,22-28`)
+- Proof: `StatusIdSchema` (`src/core/contract/x-wire.ts:11-14`) takes digits only and at most `COMMENT_ID_MAX` = 29 (`src/core/contract/comment-id.ts:3`). `StoredReply` uses it for `id` and `parentId` (`src/core/contract/x-wire.ts:74-75`); the Bot and Paste schemas extend that form without changing the two fields (`:111-137`). `checkedReplies` is called only by `parseThread` (`src/features/x/core/x-thread.ts:138`), which is reached only through `parseXThreadValue` (`:167`) and `parseJoinedXThread` (`:171`). Every source of their values starts with a schema:
+  - a thread sent with a Paste: `XThreadSchema` in `parseXThread` (`src/features/x/core/x-thread.ts:222-237`)
+  - an answer of the Grok Bot: `XBotThreadSchema` in `readXBotThreadValue` (`src/features/x/core/x-thread.ts:218-220`)
+  - the X API: `StatusIdSchema` for the id of a post and of the post it answers (`src/features/x/core/x-api-posts.ts:31,35`); `candidatesOf` and `replyOf` in `src/features/x/core/x-api-map.ts` build the replies from these, and `src/features/x/core/x-api-stored.ts:40` parses the result
+  - a waiting X check: `StoredXThreadSchema` in `verificationOf` (`src/core/x-verifications/x-verification-read.ts:36`), then `publishableThread` (`src/features/x/core/x-verify-thread.ts:20`)
+
+  Nothing makes a new id after the schema: `survivingParent` (`src/features/x/core/x-author-thread.ts:21-40`) returns a parent that was read or the id of the post. 37c1f6b0 (#303, 12 November 2026) brought in the two checks together with a schema that already limited both ids to 29 digits. No test, doc or file of the bot names the two texts.
+- Why B and not C: it is a refusal, but one that no input can reach, and two record entries go away with nothing written in their place and no type loosened. It is a small item (2 lines), at the edge of tidying.
+- What rejects such input afterwards: the schema, as it does today, with its own message ("must be at most 29 digits").
+- Must keep working, and how to check it: the refusal of an id over 29 digits, of an author over 4,096 bytes, of a text that is too long and of a repeated reply id. `test/x-thread-refusals.test.ts` covers the long text, but not the other three, so check those by reading. Run `pnpm run typecheck`, the linter, `test/x-thread-refusals.test.ts` and `test/x-thread-storage.test.ts`.
+- Needs a step first: none
+- Goes before or with: none
+- Rough lines that go: 2
+
+## Changes kept
+None; the file lists no changes.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R10-T13-1 (kept, B)
+
+Checked by reading the code and git history only; no test, type check or lint was run.
+

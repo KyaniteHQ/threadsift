@@ -1,0 +1,119 @@
+# Y45
+
+### Y45-1 Skill names three task kinds that no longer exist
+- Kind: removal
+- What / which older thing it serves: The webhook step lists `topic_overview`, `topic_proposals` and `disagreement_proposals`. They belong to the Topic overviews and weekly checks that were removed on 30 December 2026.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: Today's Instance can send the bot only `digest`, `related_pick`, `tidy` (renamed on the way, see Y45-2) and `x_intake`: `src/core/compose/bot-kinds.ts:10-18` and `describerOf` in `src/features/ai/core/bot-task-kinds.ts`. No file under `src` holds the three words. Commits f83b25e0, ccddf067 and 71e9f1fc took out their senders. Roadmap item 3 (`roadmap.md:27`) plans the same edit.
+- Needs a step first: none for the edit. It changes a released file, so it ships as a new bot release (`tools/bot-release.sh` rewrites the hashes, then the tag), and the owner says "update threadsift" so that the bot saves the new skill.
+
+### Y45-2 Skill takes a Tidying under the old kind name `proposals`
+- Kind: removal
+- What / which older thing it serves: `proposals` is the kind of a removed feature. The Instance still sends a `tidy` task under that name, because the installed skill refuses a kind it does not know.
+- Places: `bot/skills/threadsift/SKILL.md:61`; its other half is `kindForBot` in `src/features/ai/core/bot-task-kinds.ts:25`, used in `bot-task-send.ts:62` and `ai-task-read.ts:38`; the reason is written in `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: The doc gives the installed skill as the only reason. When the skill names `tidy`, the rename has no other reader: the script accepts any kind that matches `[a-z][a-z_]{0,39}` and treats only `ping` and `x_intake` specially.
+- Needs a step first: release the skill with `tidy`, and let the bot install and save it, before or together with the removal of `kindForBot`. Otherwise the bot answers a Tidying with `unsupported-kind`.
+
+### Y45-3 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: The example that the bot copies for an X link still holds a `summary`, a Digest field that commit 71e9f1fc (30 December 2026) removed.
+- Places: `bot/skills/threadsift/SKILL.md:121`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts`) has `title`, `topic`, `tags`, `keyPoints` and `keptComments`. It is a plain `z.object`, so it drops `summary` without a word. The bot writes a text in every X answer that nothing reads. The test that reads the example (`test/bot-skills-examples.ts:44`) passes only because of that dropping, and it asserts nothing about `summary`. Roadmap item 3 names it too.
+- Needs a step first: none for the edit; it ships as a new bot release (see Y45-1).
+
+### Y45-4 Skill answers a kind it does not know with `unsupported-kind`
+- Kind: removal, my choice
+- What / which older thing it serves: "Any other kind: `task-error <taskId> unsupported-kind`" serves a bot whose skill is older than its Instance.
+- Places: `bot/skills/threadsift/SKILL.md:62` (first sentence only); `reason_of` in `bot/scripts/threadsift.sh:72`
+- Proof: With a skill and an Instance of the same build, each kind that can be sent is named in the skill (after Y45-1 and Y45-2), so the sentence is never reached. `unreadable-input` and `no-answer` in the same line stay: a current task can end in both.
+- What he loses: after a future change that adds a kind, a bot that is not updated no longer refuses at once. The task then waits for its deadline.
+- Needs a step first: Y45-2.
+
+### Y45-5 The `older <tag>` result and its alert
+- Kind: removal, my choice
+- What / which older thing it serves: It tells the owner that the Instance expects an older bot release than the bot runs. That happens only when a bot runs beside an Instance of an earlier build.
+- Places: `bot/skills/threadsift/SKILL.md:43` (`older <tag>` of `update` and `notice`) and `:181` (the "Threadsift expects <tag>, which is older…" alert); also `bot/update.md` (the `older <tag>` line), `bot/skills/threadsift-setup/SKILL.md:23`, and `told_once older`, `notice-older` and `told-older-*` in `bot/scripts/threadsift.sh`
+- Proof: The expected release is fixed in each Instance build, and the bot only moves forward to it. So with today's build of both parts the two are equal or the bot is behind. The refusal itself stays: `settled` returns 7 for a lower tag, and the script must still install nothing then. Only the word, the alert and its state files go.
+- What he loses: the one message that says his Instance is behind his bot, for example after he rolls the Instance back.
+- Needs a step first: update the Instance before the bot. The edit ships as a new bot release.
+
+### Y45-6 `X-Frame-Options` on stored files
+- Kind: removal
+- What / which older thing it serves: It is a second ban on framing, for browsers that do not know the CSP directive `frame-ancestors`.
+- Places: `src/http/response-headers.ts:18`; the same pair is in `src/http/web-headers.ts:16` and `:36`
+- Proof: The `file` headers already send `frame-ancestors 'none'` one line above (`:17`). By the CSP Level 3 specification, a browser that enforces `frame-ancestors` ignores `X-Frame-Options`. I state that from knowledge and did not look it up again. The web app's own CSS needs `color-mix()` and `@layer` (`web/src/app.css:1`, `web/src/frame/frame.css:111`), which are years younger than `frame-ancestors`, so no browser that can run the app needs the old header. No test names the header. It came with commit 1e87b51d beside the CSP.
+- What is left: `frame-ancestors 'none'` refuses the frame. An outside security scanner may still ask for the old header.
+- Needs a step first: none
+
+### Y45-7 The `stored` rule of `commentReadable` is never asked for
+- Kind: removal
+- What / which older thing it serves: A dead branch; I could not link it to an older version. `commentReadable` takes a `rule`, and passes it to `covered`, but every caller wants `"current"`.
+- Places: `src/features/item/core/thread-store.ts:36-41` (parameter `rule`), `:21-23` (parameter `rule` of `covered`)
+- Proof: The four calls are `search-comments.ts:23`, `shown-text.ts:56` and `thread-read.ts:37` without arguments, and `thread-read.ts:51` with `"current"`. `keptByDigest("stored")` returns before it reaches `covered` (`:29-31`), so `covered` never sees `"stored"` either. No test calls them.
+- Keep: the `rule` of `keptByDigest` itself, because `thread-read.ts:127` uses `"stored"`, and the `"stored"` of `readGeneration` and `digestCoversThread` (`thread-read.ts:116-148`).
+- Needs a step first: none
+
+## Looked old but stays
+
+- `bot/SHA256SUMS`: lists three files, not the seven of `RELEASE.sha256`, because the bootstrap line in both skills checks every file it lists, and the skill cannot hold a hash of itself.
+- `bot/skills/threadsift/SKILL.md:186-188`, "refuses to replace an install of a newer release": after a normal automatic update the new script runs under the previous skill until the next chat turn, so that skill's line could otherwise put old files back.
+- `bot/skills/threadsift/SKILL.md:182`, "The earlier token still works": pressing Create token twice in today's Bot setup makes this case.
+- `bot/skills/threadsift/SKILL.md:180-183`, staged skill, `routines <tag>`, `waits <tag>`: the normal way the bot updates.
+- `bot/skills/threadsift/SKILL.md:147`, the 2,000 remembered ids: today's marker.
+- `tools/live-deploy.sh:49` and `:68-94`, rollback to the earlier version: today's reaction to a deploy that fails its check, not tied to a particular older build.
+- `tools/live-deploy.sh:54`, `cf d1 migrations apply`: the Worker also migrates itself, but the rollback needs the time of the last migration (`docs/architecture/decisions-and-evidence.md`, Worker migrations).
+- `tools/live-deploy.sh:69-72`, the check on the message of this run: a second attempt of the same GitHub run reaches it.
+- `src/features/x/core/x-owed-reads.ts:18`, `OWES_A_READER` (no note, `not-requested`): today's automatic choice with no reader connected stores exactly this (`NO_READER` in `x-reader.ts`).
+- `src/features/x/core/x-owed-reads.ts:44`, the `else` branch: the reader `auto`, and an Instance with no row in `x_settings`.
+- `src/features/item/core/post-text.ts`, text in the row or in a file: both are written today; the key checks only refuse bad input.
+- `src/features/item/core/thread-store.ts:67-83` and the two conflict updates: a repeated read of the same generation, and a thread that a newer one replaced.
+- `src/core/kernel/sql-expressions.ts:7`, `longAgo` also true for a time in the future: a clock that was set back.
+- `src/core/contract/body-text.ts:17-21`, UTF-8 for an unknown charset: websites send such labels today.
+- `extension/lib/credentials.ts:10-11`, optional fields: empty storage before the first save. `:30`, the test for `setAccessLevel`: Chrome and Firefox are both targets.
+- `extension/lib/refusal.ts:38-42`, codes that end as `failed`: the switch must name every code of the shared list, and `unsupported-reddit` is a real answer.
+- `src/http/task-credential.ts:60`, "an earlier send of this task": today's Instance sends a task again with a new credential.
+- `web/src/store/queries.ts:94`, `search = null`: a list without search words has no search report.
+- `web/src/store/queries.ts:195`, `itemRevision` null: a Highlight that is already gone answers 404 without a revision.
+- `web/src/kit/CheckOption.tsx:13`, the class `tok-scope-name` outside Settings: used by the owner key and Bot setup pages and styled in `access.css`.
+- `test/export-secrets.test.ts:16-23`, `NOT_IN_USE`: secret columns that this one test does not fill, not unused columns.
+- `test/demo-jobs.test.ts`: demo mode can be switched on over a library that has jobs.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/web/src/kit/CheckOption.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/live-deploy.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/library/RowMatch.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/body-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/plain-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-secrets.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-owed-reads.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/shared-link.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-headings.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-run.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-attended-row.ts`: read
+- `~/.cache/threadsift-compat/src/.codex/config.toml`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/post-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsTools.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-store.ts`: read
+- `~/.cache/threadsift-compat/src/extension/tsconfig.json`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-early.ts`: read
+- `~/.cache/threadsift-compat/src/bot/SHA256SUMS`: read
+- `~/.cache/threadsift-compat/src/test/export-change-run.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-activation.ts`: read
+- `~/.cache/threadsift-compat/src/test/plan-guard.ts`: read
+- `~/.cache/threadsift-compat/src/test/demo-jobs.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/ActivateKey.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look-early.ts`: read
+- `~/.cache/threadsift-compat/src/bot/skills/threadsift/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/extension/lib/credentials.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryFilters.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/json-arrays.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTask.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-api-room.test.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/settings-table.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/sql-expressions.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/queries.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/refusal.ts`: read
+- `~/.cache/threadsift-compat/src/test/sign-out-forgets.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/response-headers.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/task-credential.ts`: read

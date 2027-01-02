@@ -1,0 +1,99 @@
+# Share Y43
+
+### Y43-1 Layout hash that renews the Daily copy after an update
+- Kind: removal, my choice
+- What / which older thing it serves: `buildLayout` hashes the newest migration, `EXPORT_FORMAT` and the columns of every table, and the hash is stored with each Daily copy. It serves only the moment after an update: a copy that an earlier build made stops counting as today's copy, and a running or ready copy of an earlier build ends as `replaced`.
+- Places: `src/features/backup/core/export-format.ts:137` (`buildLayout`; `EXPORT_FORMAT` at line 15 stays for the manifest check); `src/features/backup/core/daily-copy-rules.ts:16` (`currentLayout`) and the layout comparison in `runWithCopyCheck` there; `src/features/backup/core/daily-copy.ts:69` (`dueCondition`) and `startDueCopy`; `openedCopy` in `src/core/export-runs/export-state.ts:75`; `exports.copy_layout` in `src/core/schema/export-tables.ts:44` and its branch of `exports_copy_check`; `docs/architecture/export-backup-and-restore.md:26`; `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`.
+- Proof: All three inputs of the hash are constants of one build, so within one build every copy has the same hash and the comparison is always true. Commit 51d299ff gives the reason: a copy starts "at once when the newest migration or the exported columns differ". He loses that: after an update with a new migration, the bucket can hold no copy that the new build can restore until the next daily one.
+- Keep: the second use of the column. The start of a Restore sets it to `""` (`copiesNoLongerCurrent`, `export-state.ts:115`), which ends the open copy, makes a new one due at once and hides older copies in Settings (`daily-copy-status.ts:44`). That is current behaviour and needs a plain mark in place of the hash. The bucket comparison (`inBucket`) stays too.
+- Needs a step first: none for the data of the library. The column changes the schema, so it belongs in the new baseline.
+
+### Y43-2 Daily copy asks whether the database is of this build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` compares the newest applied migration with the newest one in the code. It matters only while an old build still runs on a database that a newer build has migrated (deploy overlap, or a rollback).
+- Places: `src/features/backup/core/export-format.ts:161` (`NEWEST_APPLIED`, used here as a guard; its use in `migrationRead` stays for the manifest); `src/features/backup/core/daily-copy-rules.ts:12-14` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`; `test/daily-copy-races.test.ts:212`.
+- Proof: Both targets apply the migrations before they do any work (`migrate(env.DB)` in `build`, `src/targets/worker/handlers.ts`; `src/targets/node/database.ts:50-70`). With one build the two names are therefore always equal. The test reaches the other case only by inserting `9999_next.sql` into `d1_migrations`.
+- Without it, in those minutes: an old Worker could start or finish a copy that the new build cannot restore, and mark it good. What he does instead: stop the container before the update; on Cloudflare, update while no Daily copy runs and look for a new good copy afterwards.
+- Needs a step first: none. `NEWEST_MIGRATION` goes only together with Y43-1.
+
+### Y43-3 Restore checks migration and layout again before every unit
+- Kind: removal
+- What / which older thing it serves: After the `check` phase has accepted the zip, each later unit reads the newest migration again and can end with `other-release` or `other-build`. That serves only a Restore that one build started and another build continues.
+- Places: `src/features/backup/core/export-format.ts:163` (`migrationRead` as read by every unit) and `:149` (`tableOfOtherBuild` as run again after the check phase); `src/features/backup/core/restore-job.ts` (`standingReads`, `standingOf`, `Standing.migration`); `src/features/backup/core/restore-check-unit.ts` (`verifiedRelease`, the `held.migration` comparison in `openedZip`); `src/features/backup/core/restore-phase.ts` (`afterRelease`); `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"); `test/restore-steps.test.ts:90-106`, `test/restore-object-recovery.test.ts:72-75`, `test/restore-holding.test.ts:10-22`.
+- Proof: The zip does not change after the check, the table layouts are constants of the build, and `d1_migrations` gets a row only when another build starts. So within one build the repeated answer equals the first. The `search` and `highlights` phases do not even use the release they ask for (`() => searchUnit(ports, run)`), so there the call is only this check. The tests reach it only by inserting a made-up migration.
+- Keep: the whole first refusal in the `check` phase (`readManifest`, `tableOfOtherBuild`, both codes and their texts), because an Export of another build is incompatible input. Keep the reading of directory and manifest in each job for `tables`, `files` and `finish`, which use them.
+- Without it: a Restore that crosses an update would go on with rows of the old layout instead of stopping.
+- Needs a step first: finish or cancel every Restore before each update, this one included.
+
+### Y43-4 `null` answer of `storedZip` for an Export without generations
+- Kind: removal
+- What / which older thing it serves: `storedZip` answers `null` when the tally names no generation, and both callers have a branch for it. No older build is proven as its origin (the branch came with the first Export, 706087d0); it is a dead fallback.
+- Places: `src/features/backup/core/export-zip.ts:61,65` (the `| null` and the early return); `src/features/backup/core/export-run.ts:117-119` (`stored === null ? null`); `src/features/backup/core/copy-upload.ts` (`zip === null ||`).
+- Proof: Both callers pass only a run in state `ready`. `exportAdvanced` alone sets `ready`, together with the tally of a slice, and `attemptSlice` (`src/features/backup/core/export-job.ts:80-83`) always appends a generation to that tally first. A ready run therefore has at least one. The type of `at(-1)` still needs an answer, so an error thrown there replaces the branch, as `readyStatus` does for `unfinished`.
+- Needs a step first: none
+
+### Y43-5 File parts in the fields of a share
+- Kind: removal
+- What / which older thing it serves: `FieldSchema` also takes an uploaded file and reads it as an empty text. No sender of today's build, and none of an earlier one, sends a file to `/share`.
+- Places: `src/features/paste/http/share-fields.ts:5` (`z.union([..., z.file().transform(() => "")])`).
+- Proof: The only sender is the installed app's share target, and `web/public/manifest.webmanifest:22-27` declares `application/x-www-form-urlencoded` with three text params and no `files`. That encoding cannot carry a file. A hand-made multipart request with a file is still refused without the union: the parse fails, `fieldsOf` answers `null`, and the library opens with the notice `invalid`. No test sends one.
+- Keep: `.default("")`, because a share can lack a title, a text or a link.
+- Needs a step first: none
+
+### Y43-6 Class `ps-item` of the paste card
+- Kind: removal
+- What / which older thing it serves: The class had a rule in an earlier look of the paste card. Its rule is gone and the name stayed in the markup.
+- Places: `web/src/paste/PasteCard.tsx:115` (outside this share; its stylesheet `web/src/paste/paste.css` is inside and has no such rule).
+- Proof: `git grep ps-item -- web design` finds only that line. `git log -S'.ps-item' -- web design` shows the rule last touched in 5218ebc4 and d320395e. Only the class name goes; the line with the Item's title stays.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `EXPORT_FORMAT`, `format`, `migration`, `columns` and `optional` in the manifest, and `tableOfOtherBuild` in the check phase (`export-format.ts:15,26-37,149`): they only let Restore refuse a zip of another build.
+- `GET /share` (`share-fields.ts:10`, `document-path.ts:12`): a sign-in in front of the Instance, such as Cloudflare Access, can turn the POST of a share into a GET. I did not test that redirect. Commit 9bc35fc5 names GET as an arrival that only fills the paste box.
+- `pathname === "/api"` in `document-path.ts:8`: it gives an API answer and not the page for the bare address.
+- `coalesce(post_text, search part)` in `cover-sources.ts:12`: a long post text lives in a file, and then only its search part is in the database.
+- `QUOTES_NOT_SAVED_START` in `cover-sources.ts:20`: `blockOf` in `x-joined-post.ts` writes that note today when no quoted post fits or is saved, so no `quoted` row exists.
+- `width` and `height` as null in `media-reads.ts:30,41`: made pictures have no size, and `imageSize` can fail for a saved one.
+- Loose schemas, `nullish` fields and message patterns in `codex-protocol.ts`: the owner installs Codex without a fixed version, so its output varies today.
+- `counts?.providerSaved ?? true` in `LibraryPage.tsx:54`: `view.empty` can be true before the first counts arrive (`use-library-view.ts:87`).
+- `next: null` in `item-search.ts:54`: the plain list shares this answer and does have pages.
+- `previous` in `limitedToOnePost` (`test/x-check-fixtures.ts:128`): it guards against a second tab of the same build.
+- `holds` as optional in `defineAiKind` (`ai-kind.ts:23`): `tidyKind` passes none of its own.
+- "its spacing scale already held ours" in `DESIGN.md:154`: it gives the reason for the source of the rules and supports no older look.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/web/src/frame/SourceMark.tsx`: read
+- `~/.cache/threadsift-compat/src/test/waiting-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-process.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-format.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupStep.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/media-reads.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/paste.css`: read
+- `~/.cache/threadsift-compat/src/smoke/x-live-thread.json`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/cover-sources.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/LICENSE`: read
+- `~/.cache/threadsift-compat/src/src/http/document-path.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/share-fields.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/provider-saved.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-1.svg`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/address-conditions.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/limits.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/export-routes.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/library-articles.ts`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/capture.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/BudgetField.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind.ts`: read
+- `~/.cache/threadsift-compat/src/test/worker-adapters.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-search.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-changes.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-refused-records.ts`: read
+- `~/.cache/threadsift-compat/src/extension/.gitignore`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-protocol.ts`: read
+- `~/.cache/threadsift-compat/src/test/linear-text.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryPage.tsx`: read
+- `~/.cache/threadsift-compat/src/DESIGN.md`: read
+- `~/.cache/threadsift-compat/src/test/x-check-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-zip.ts`: read
+- `~/.cache/threadsift-compat/src/test/ai-task-read.test.ts`: read

@@ -1,0 +1,122 @@
+# Y22
+
+### Y22-1 The rule for a Digest "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: The `DigestRule` parameter (`"current"` / `"stored"`) and everything that recognises a Digest with a higher generation than its Item. Such rows came only from zips of builds before #1092 (b18827cf, 20 December 2026), whose Export could read an Item before a refresh and its Digest after it.
+- Places: in this share `src/features/item/core/thread-generation.ts:5,10,21,30` (the parameter and its defaults). Centre: `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27-33` (`DigestRule`, `digestOn`), `:39` (`currentDigestOf`), `:47` (`hasAheadDigest`), `:55-61` (`digestGenerationBy`), `:64-73` (`aheadDigestDeletes`). Users: `src/core/digest-state/digest-opening.ts:69`, `src/core/digest-state/tidying-rows.ts:61`, `src/core/compose/owed-reads.ts:43`, `src/features/catalog/core/filing.ts:9,40-41`, `src/features/item-note/core/plan-source.ts:50`, `src/features/related/core/related-after-digest.ts:16`, `src/features/related/core/related-input.ts:51,73`, and in `src/features/item/core/`: `publish-sequence.ts:77`, `item-selection.ts:58,70`, `thread-store.ts:21-41,68`, `thread-read.ts:116,119,148`, `digest-reads.ts:18,32,66`, `highlights-page.ts:149`, `made-picture.ts:57`, `search.ts:131,152`, `search-rebuilt.ts:88,125,129,170-171`. Kept alive by: `tools/checks/writes/derived-rows.ts:34-35,251-252` (`DIGEST_AHEAD`), `docs/architecture/module-rules.md:45`, `test/digest-state.test.ts:13,16,76,138-158`, `test/served-reads.test.ts:70,118` (both make the state with raw SQL).
+- Proof: Commit 654bde46 (13 December 2026) gives the only reason: an Export read the Item row before a refresh and the Digest after it. Since b18827cf triggers log every change during an Export and change passes write the changed rows again. The last slice commits only when no change came after it (`src/features/backup/core/export-checkpoint.ts:22-40`, `export-changes.ts:76-79`), so the zip holds one consistent state. Restore writes only the last version of each row (`restore-changes.ts`, `survivingRows`), so no half state appears either. Restore refuses a zip of another migration, so an older zip cannot come in. In the running app a Digest is saved only under `generationCurrent` (`src/features/digest/core/digest-publish.ts:120`) with the Item's own generation, `digestCarried` copies the Item's generation, and a fetch or withdrawal only raises the Item's. So `digests.generation <= items.generation` always holds, both rules give the same rows, and `aheadDigestDeletes` deletes nothing.
+- What stays: an OLDER Digest beside newer text is current behaviour. So `digestCoversThread`, `publishedGeneration`, `readGeneration`, `latestGeneration` and `hasOlderDigest` stay, without the parameter. What is lost: a zip edited by hand with such a row would show that Digest as current. Restore does not refuse it today, so add one comparison to its check if that matters.
+- Needs a step first: on each Instance, `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation` must give 0. If not, press Try again on those Items first (a refresh that replaces the text drops the row), or delete those Digests and their `item_tags`.
+
+### Y22-2 The check that the database belongs to this build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops an older build that still runs, or was rolled back to, on a database that a newer build migrated. It is deploy overlap and rollback support.
+- Places: `src/features/backup/core/copy-upload.ts:10,48` (the last term of `holds`); `src/features/backup/core/daily-copy-rules.ts:14` and `daily-copy.ts:24,73`; `test/daily-copy-races.test.ts:205-220` ("by a build that is older than the database").
+- Proof: Both targets apply every migration before they serve (`src/targets/worker/handlers.ts:32`, `src/targets/node/database.ts:50-72`), and nothing else writes `d1_migrations`. With one build the newest applied name always equals the newest of the journal, so the term is always true. The rest of `holds` stays: state `ready` and `copy_state` `open` guard against a run that ended during the upload, for example because an X post was removed. `rebuild` stays for that case too.
+- What fails in the overlap: the old Worker could start or finish a Daily copy of a database that the new build has already converted, and count a zip as good that no build may be able to restore.
+- Needs a step first: none for the removal. At an update, deploy while no Daily copy runs (stop the container; on Cloudflare check Settings first).
+
+### Y22-3 `copy_layout` as a hash of migration, format and columns
+- Kind: removal, my choice
+- What / which older thing it serves: The hash lets a new build see that the last Daily copy came from another build, and start a new one at once. It also ends a copy that another build started.
+- Places: `src/core/schema/export-tables.ts:44` (column) and `:22` (its part of the CHECK); `src/features/backup/core/daily-copy-rules.ts:16-18,35` (`currentLayout`); `daily-copy.ts:75,80`; `export-format.ts:137` (`buildLayout`); `src/core/export-runs/export-state.ts:43,70-75`; `docs/architecture/export-backup-and-restore.md:26`; `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187-203`.
+- Proof: Within one build `currentLayout` is a constant, so the comparison can only differ for a row of another build or for the value `""`. Commit 51d299ff names the reason: "a Restore refuses a zip of another build".
+- What stays: one mark that a copy is of the library before a Restore. `copiesNoLongerCurrent` writes `""` for it (`export-state.ts:112-117`), and `daily-copy-status.ts:44`, `daily-copy.ts:75` and `daily-copy-rules.ts:35` need it. A plain flag does that. What he loses: after an update with a new migration, the next copy comes up to 24 hours later and not at once, and until then the newest good copy is one that the new build cannot restore.
+- Needs a step first: none beyond the schema change of the new baseline.
+
+### Y22-4 The CHECK of `exports` hidden in a column type
+- Kind: removal
+- What / which older thing it serves: `copyStateColumn` is a `customType` whose type text carries the table rule `exports_copy_check`. That form exists only because migration 0001 added the columns to an existing table with `ALTER TABLE ... ADD`, which can carry a CHECK only inside a column.
+- Places: `src/core/schema/export-tables.ts:4,16-23,45`; `migrations/0001_daily_copy.sql:4`; `migrations/meta/0008_snapshot.json:615`.
+- Proof: Introduced in 51d299ff together with migration 0001. In one baseline the table is created whole, so the rule can be an ordinary `check("exports_copy_check", ...)` in the list at `:47-53`, beside `exports_values_check`, and `copy_state` an ordinary `text(..., { enum: COPY_STATES })`. The rule itself stays; only its form goes. Leads outside this share with the same shape, not examined: `ai-settings-tables.ts:46`, `digest-tables.ts:17`, `item-tables.ts:22,30`, `job-tables.ts:30`.
+- Needs a step first: the new single baseline.
+
+### Y22-5 "a newer build" in the lint message about listed files
+- Kind: removal
+- What / which older thing it serves: The message of `threadsift/listed-file-deletes` tells an agent to spare files that "a newer build" put there, so it asks for more code that serves another build.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109` (the words "a newer build").
+- Proof: Two builds on one file store happen only in a deploy overlap or after a rollback. The rule stays: a Restore or a later write by the same build can put a file there between the listing and the delete.
+- Needs a step first: none
+
+### Y22-6 Sparing files of an unknown kind in the cleanup
+- Kind: unsure
+- What / which older thing it serves: The second way out that the same lint rule offers ("keep only the keys whose kind this code writes ... such as isSweptKey") and its one user. It may exist only to spare files that another build writes under `items/`.
+- Places: `tools/checks/lint/listed-file-deletes.ts:105,109` (text), `:12-23,95` (`asksKind`, `picksByKind`); `src/core/compose/file-cleanup.ts:73`; `src/core/contract/file-keys.ts:145` (`isSweptKey`).
+- Proof: Today's build writes only two kinds under `items/`, post texts and images (`file-keys.ts:67-80`), and temporary names reduce to them through `finalKeyOf`. So the filter lets every own file pass. Not established: whether it is meant to protect foreign files that the owner or the system put in the folder, which would be a current reason.
+- Needs a step first: none
+
+### Y22-7 Second pattern for "an Export already runs"
+- Kind: removal
+- What / which older thing it serves: The alternative `exports\.` in `ONE_LIVE_EXPORT`, a dead second spelling of the error of the index `exports_one_live`.
+- Places: `src/features/backup/core/export-start.ts:10`; the index is `src/core/schema/export-tables.ts:49-51`.
+- Proof: The index is on an expression (`copy_url is null`, and `1` in migration 0000). For such an index SQLite names the index: a local test with 3.54.1 gave `UNIQUE constraint failed: index 'exports_one_live'`. The form `exports.<column>` comes only from a unique index on plain columns, and `exports` has none but its autoincrement key, which the insert never sets.
+- Needs a step first: none
+
+### Y22-8 Parameters `reading` and `without` in the read fixture
+- Kind: removal
+- What / which older thing it serves: Sample values for two query parameters of the removed shelf route.
+- Places: `test/served-reads.ts:38` (`reading`), `:39` (`without`).
+- Proof: `SEEDED` is read only by parameter name, for the GET routes of the served document (`:94,104`). At a9df2f67 the two names were fields in `src/features/item/http/shelf-routes.ts:37-38`. That route went in 0bc2eac0 (#1440). Today's query schemas (`src/http/route-input.ts:52-87`, `topic-list-route.ts:13`) and path parameters hold neither.
+- Needs a step first: none
+
+### Y22-9 `--acc-lift`
+- Kind: removal
+- What / which older thing it serves: A brightness filter on the hovered accent button, left from the borrowed Styles that 086f5bd0 (#910) replaced.
+- Places: `design/system/components.css:25` (`filter: var(--acc-lift)`), `design/system/tokens.css:71` (`--acc-lift: none`), `.impeccable/design.json:348`.
+- Proof: The token has one definition in the tree, `none`, and no Style, theme or script sets another, so the declaration never does anything. Before 086f5bd0 it was `brightness(1.07)`.
+- Needs a step first: none
+
+### Y22-10 `ArticleReadingSchema` as a schema
+- Kind: removal
+- What / which older thing it serves: A Zod schema from when the page worker's answer was parsed. dab4b3f3 (#524) removed the last parse and the export.
+- Places: `src/core/kernel/article.ts:19-28`, and the import of `MarkdownImageSchema` at `:16`.
+- Proof: The constant is not exported, and its only use is `z.infer` at `:28`. No code path parses with it. A plain `interface ArticleReading` keeps the type. `z` stays imported for `PublishedSchema`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/targets/worker/migrate.ts`: the runner stays by the brief. `migration-applied-by-another-isolate` is a race of two isolates of one build on an empty database.
+- `src/core/schema/export-tables.ts:42` `changes_from`: a Daily copy and an owner's Export can run at once, so the change log is not always empty at a start.
+- `src/core/schema/export-tables.ts:52` `exports_state`: the change triggers ask for a `running` Export at every library write.
+- `src/core/schema/export-tables.ts:32-38` column defaults: `openedRun` inserts without these columns.
+- `src/features/backup/core/copy-upload.ts:25` `zip === null`: `storedZip` returns null for a run without a slice; the type needs the check.
+- `src/core/waiting-links/waiting-rows.ts:154` `coalesce(excluded.last_tried_at, ...)`: a link that is saved again but not yet tried keeps its last time.
+- `src/core/waiting-links/waiting-rows.ts:221`: a deleted agent token ends the tries of its links.
+- `src/core/kernel/failure-log.ts:6-22` constant names: D1 reports an error as text, Node as `errcode`; both are targets.
+- `src/features/x/core/x-paragraph.ts:11` `pic.twitter.com`, and `src/core/contract/supplied-page.ts` optional `author` and `published`: X and web pages vary today.
+- `src/features/related/core/related-kind.ts:45` `basis: undefined`: the general AI kind needs the field for the Digest.
+- `tools/extension-chrome-item.ts:9,28-55` states and optional fields: answers of the Chrome Web Store API.
+- `tools/checks/lint/state-owner.ts:18-25`: each raw write form is refused, not supported.
+- `test/session-first-read.test.ts:81,103`: a clock that was set back is a current case.
+- `test/passkeys.test.ts:199` `old.example`: any host other than the public origin.
+- `design/system/tokens.css:68,71` `--float-edge`, `--off-edge`: one value each since 086f5bd0, but they still draw something; only style.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/targets/worker/migrate.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/state-owner.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-generation.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/copy-upload.ts: read
+- ~/.cache/threadsift-compat/src/test/x-intake-refused.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/article.ts: read
+- ~/.cache/threadsift-compat/src/design/system/components.css: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-view-columns.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/listed-file-deletes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/export-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/highlight-anchor.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/failure-log.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-item.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-files.ts: read
+- ~/.cache/threadsift-compat/src/test/passkeys.test.ts: read
+- ~/.cache/threadsift-compat/src/test/planted-row.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/item-polling.ts: read
+- ~/.cache/threadsift-compat/src/test/served-reads.ts: read
+- ~/.cache/threadsift-compat/src/test/session-first-read.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-rank.ts: read
+- ~/.cache/threadsift-compat/src/test/node-network-encoding.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-rows.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-kind.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/zod-jitless.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-revision-read.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-paragraph.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-request.ts: read
+- ~/.cache/threadsift-compat/src/test/token-list.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-names.ts: read

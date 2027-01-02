@@ -1,0 +1,56 @@
+### T28-12 The refusal code `unsupported-reddit`
+- Verdict: stays
+- Merged from: S33-8, A5-7 (the code line), C2-8, H7-18
+- What it is, and which older thing it serves: the `code` in the 400 answer when a `page` comes with a Reddit link. 1a54df54 (#1438) justified it with "an installed older Extension still sends them".
+- Places: nothing to change. `src/core/contract/supplied-page.ts:14,34`, `src/features/paste/http/save-route-text.ts:12`, `extension/lib/refusal.ts:41`
+- Proof: any agent with a token can send a `page` for a Reddit link to `POST /api/v1/items` today. The code is part of the documented answer, beside the same codes for X, GitHub and short links. It is older than the quoted reason: db8f32e4 (#941, 2026-12-04). `pageHostRefusal` must also answer for Reddit so that plug-ins are not asked (`src/features/fetch/core/fetch-read.ts:15`, `src/features/fetch/core/plugin-fetch.ts:72`) and a captured page is not used (`src/features/item/core/captured-page.ts:27`).
+- What you tried to save it: tried to remove it instead. Without the code, an agent would get "no `code`", which the API text defines as a body of the wrong shape or a wrong thread, so the answer would mislead. The Extension cannot receive the code today, but its `case` line is there because the `switch` must name every code of the shared list. Leaving the code out of the Extension's list would add code and remove none.
+- Must keep working, and how to check it: `test/reddit-link.test.ts:40-46`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### T28-13 Picking `url` from the answer to a Save
+- Verdict: stays
+- Merged from: S33-6, A5-5 (the url half), C2-5
+- What it is, and which older thing it serves: `SavedItemResponseSchema.pick({ url: true })` checks only the field that the popup uses.
+- Places: nothing to change. `extension/lib/save-request.ts:10,18`
+- Proof: it came with 85d48f90 (#686, 2026-11-21), "narrowed with pick where the Extension needs a subset", five weeks before the lint rule about other builds (9a7f5831, #1387). The current case is the link to the saved Item in the popup.
+- What you tried to save it: tried to remove it. Reading the full answer would check the whole Item for nothing and add a way for a finished Save to read as failed. No code or behaviour goes away, so this is naming or style only.
+- Must keep working, and how to check it: "Saved" with its link in the popup
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R3-T28-2 The check of the sender's id in front of the check of its page
+- Verdict: stays
+- Merged from: P32-6
+- What it is, and which older thing it serves: the worker of the Extension ignores a connection whose sender is not the Extension itself, and then refuses one that does not come from a page of the Extension. It serves no older build.
+- Places: `extension/lib/worker-ports.ts:30`: keep
+- Proof: the finder is right that the second check (`:32`) alone also refuses every foreign sender, and that only `runtime.onConnect` is listened to (`extension/entrypoints/background.ts:18`). The line came with the first Extension, b5899d57 (#188, 2026-11-09).
+- What you tried to save it: no current sender reaches it. But it only refuses, it guards the path to the stored token, and it recognises no old form. A second refusal in front of the first is caution, not support for another build.
+- Must keep working, and how to check it: the popup and the settings page still get their answers.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R4-T28-1 A Digest of your own for a link in a batch
+- Verdict: stays
+- Merged from: U1-5
+- What it is, and which older thing it serves: each link sent to `POST /api/v1/items/batch` may bring its own `digest`. The finder took it for a leftover of the first bot, which sent typed threads and Digests with its bookmarks. It is a documented feature of the API for agents.
+- Places, all stay: `src/core/contract/batch-wire.ts:10` (`BatchLinkSchema.digest`), `src/features/paste/core/batch-paste.ts:73,197,207`, `src/features/paste/core/item-queue.ts:27` (`Paste.digest`, which the save of one link needs too), `src/features/paste/http/batch-routes.ts:32-33` (`BATCH_DIGEST_SCOPE`) with the `requireScopes` call, and the cases in `test/batch.test.ts` and `test/token-scopes.test.ts`
+- Proof: the description of the route offers it today: "each with its `url` and optionally your own `digest`" (`batch-routes.ts`, `batchRoute`). An agent with the scopes for it can send 100 links with Digests that it wrote, and the Instance stores each one. `test/batch.test.ts` ("saves each new link of a long batch once, with its own Digest") shows that. The field came with the route itself in ac93e6a2 (#234, 2026-11-11), whose message describes the entries as `{url, digest?}` for any caller and names no bot. The change of the bot to post ids only (c4239e49, #355, 2026-11-13) says nothing about ending the field.
+- What you tried to save it: tried to remove it instead. It is true that the web app, the bot and the example in `skills/threadsift-api/SKILL.md:52` send `url` alone. But agents that call the API are users of today, and nothing marks the field as old. Without it, an agent's own Digests would need one call for each link. Dropping it would take away a feature, not support for an older build.
+- Must keep working, and how to check it: `test/batch.test.ts` and `test/token-scopes.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R7-T28-1 Defaults for first elements in two more tests
+- Class: C. Verdict: stays. Merged from: Y16-15 (`test/item-planner.test.ts:37,59`), Y43-12 (`test/digest-prompt.test.ts:43`).
+- Tidying only. Without the defaults the type check fails at `item-planner.test.ts:39,45,62-64` and `digest-prompt.test.ts:44`, because an indexed element can be undefined.
+
+### R7-T28-2 The log code of a refused X thread on direct Paste
+- Class: C. Verdict: stays. Merged from: Y55-9.
+- Tidying only. `readThread` (`src/features/x/core/x-thread.ts:196-216`) serves both the Grok Bot's answer, which logs `logged` (`x-intake-answer.ts:63`), and direct Paste, which ignores it. Both callers share the one refusal value. Leaving the field out on Paste needs new code to strip it or a second path, and nothing goes away as a whole.
+

@@ -1,0 +1,88 @@
+# Y26
+
+### Y26-1 The named Import cursor (`import` of a batch call, `GET /api/imports/{name}`, table `imports`)
+- Kind: removal
+- What / which older thing it serves: a caller-named resume cursor, stored after a batch. It served the Import page of the web app (gone since 623d12bd, 30 December 2026) and the Threadsift bot up to bot-v23 (names `x-bookmarks` and `x-bookmarks-all`).
+- Places:
+  - In the share, `src/core/contract/import-contract.ts`: `:5` `IMPORT_NAME_MAX`, `:7` `IMPORT_CURSOR_MAX`, `:11-19` `ImportNameSchema` with the refusal of the reserved name, `:21-23` `StoredCursorSchema`, `:25-38` `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `:64` `ImportStateSchema`, `:68`, `:70`, `:72` their types.
+  - Wire: `src/core/contract/batch-wire.ts:17` (request `import`), `:21` (`field` value `"import"`), `:33` (answer `import`).
+  - Code: `src/features/paste/core/import-cursor.ts` (whole file), `src/features/paste/http/import-route.ts` (whole file), `src/http/routes.ts:31,59`, `src/features/paste/core/batch-paste.ts:22,39,286,291`, `src/features/paste/http/batch-routes.ts:41,46,54,62`, `src/features/paste/core/paste-refusal.ts:36`.
+  - Storage: `src/core/schema/import-tables.ts:7-11`, `src/core/schema/schema.ts:30`, `src/features/backup/core/backup-tables.ts:151-156`, the `imports` change triggers near `migrations/0000_library.sql:1164-1173`, `src/features/backup/http/restore-route-text.ts:41,71`, `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`.
+  - Docs and tests: `docs/architecture/export-backup-and-restore.md:44`, `test/batch.test.ts`, `test/restoring.test.ts:41-44`, `test/token-budget.test.ts:66-113`, `test/token-scopes.test.ts:183`, `test/restore-limits.test.ts:100-118`, `test/restore-row-rules.test.ts:85`, `test/table-rows.ts:137`, `test/waiting-links.test.ts:540-548`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof:
+  - No client of today's build sends or reads it. The web app sends links only (`batchOf`, `src/core/contract/import-list.ts:33`) and reads only `results` (`web/src/paste/batch-api.ts:30`). The bot script sends only `links` and uses only the fixed address `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`, `"links"` in `bookmark_io`). The Extension and `skills/threadsift-api/SKILL.md` do not name it.
+  - Commit 623d12bd says why it was left: "The web app sends no cursor any more ... The cursor stays for the Grok Bot." That reason was already out of date. The tag bot-v24 is on d912940c (28 December), where the script no longer contains `"import"`; bot-v3 to bot-v23 do. Today's Instance expects bot-v24 (`src/features/ai/core/expected-bot-release.ts:2`).
+  - The one doubt for the next step: the description of `POST /api/v1/items/batch` still offers `import` to any agent. An outside agent that uses it would lose it. The offer is half dead, though: the read address is outside `/api/v1`, so `/api/v1/openapi.json` does not describe it, and the `updatedAt` that the guarded form needs as `previousUpdatedAt` comes only from that read.
+  - Keep the bookmark window: `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT` (it is the address of the window), `BOOKMARK_PAGES`, `BOOKMARK_WINDOW_MAX`, `BookmarkWindowSchema`, `BookmarkWindowWrite`, `BookmarkWindowStateSchema` and the table `bookmark_window`. Today's bot uses them.
+  - Afterwards an `import` key in a batch is ignored, because `BatchRequestSchema` is a plain `z.object`. Make it strict if it should be refused.
+- Needs a step first: update the Bot to bot-v24 and let one bookmark sync end well, so that nothing calls with `import` and the window is stored. Check that no script or agent of his own sends `import`. The rows of `imports` are dropped in the one-time conversion of the data; an Export that still holds the table does not restore into a build without it.
+
+### Y26-2 `partBytes` in the Restore answers
+- Kind: removal
+- What / which older thing it serves: the part size of one upload, sent to the browser. It had a meaning while each Restore stored its own size (`part_bytes`), so that an upload begun under another size could go on; d912940c dropped that column and kept the field.
+- Places:
+  - In the share, `src/features/backup/core/restore-state.ts:3,133`.
+  - `src/core/contract/restore-contract.ts:245` (uploading status), `:281` (`StartedRestoreSchema`), `:283` (second parameter of `partsOf`); `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/http/restore-routes.ts:63,108,183`; `src/features/backup/http/restore-route-text.ts:93`.
+  - `web/src/settings/restore-upload.ts:31,42,58,79,85,111,113`; `test/restore-fixtures.ts:37,43`, `test/restore-upload.test.ts:66-77`.
+- Proof:
+  - The value is always the constant `RESTORE_PART_BYTES` (`src/core/contract/limits.ts:13`). The server checks and reads every part with that constant (`partLength`, `restore-contract.ts:288`; `src/features/backup/core/restore-source.ts:47-48`), never with a stored size.
+  - The web app is built from the same contract and already cuts by the constant before it gets an answer: it sends `partsOf(file.size)`, and the server refuses any other count (`restore-upload.ts:26`). So the field can only differ for a page of another build.
+  - d912940c gives the reason "The upload answers still name it, because the browser cuts the zip with it." The browser can import the constant, so this is a small edit of `web/src/settings/restore-upload.ts`, not a plain deletion.
+  - The route texts must then name the size itself. `restore-routes.ts:99` already prints it.
+- Needs a step first: none. Finish or cancel an open upload and reload the page after the update.
+
+## Looked old but stays
+- `src/core/contract/import-contract.ts:9,59-62`: the name `x-bookmarks-marker` and the field `cursor` for the window are old words, but bot-v24 calls and reads exactly these.
+- `src/core/export-runs/export-removal.ts:73,84-96`: the stray-file sweep catches a late upload of a slice after its Export was removed, and the retired runs are Exports that held a post X has since removed. Today's build creates both.
+- `src/core/jobs/job-engine.ts:181` `claimsAbandoned`: frees the jobs of a container that stopped in the middle of work, also under the same build.
+- `src/features/backup/core/restore-state.ts:78-84`: the defaults of 0 are needed, because a tally key is written only when its step runs. `RENAMED_TALLY` is taken out because the current Restore stores it in the same column.
+- `src/features/backup/core/restore-state.ts:164-169`: `paused`, `cancelling` and `cancel-failed` are all entered by `MOVES` in `restore-lifecycle.ts`.
+- `src/features/x/core/x-reply-drop.ts:57` `olderThreads`: stored threads of an earlier read of the same Item, not of an earlier build.
+- `src/features/backup/core/export-refused-records.ts:34,46`: `row === null` is the line of a deleted record in a change pass.
+- `src/features/ai/core/grok-bot-ping.ts`: the kind `ping` is the connection test, and bot-v24 answers it.
+- `web/src/app/opening-reads.ts:7`: `database` is null after a sign-out, which today's build writes (`markEntered`).
+- `test/popup-page.ts:75-76`: `attachEvent` and `detachEvent` look like Internet Explorer, but React 19.3.1 calls them in the test DOM (`react-dom-client.development.js:3728,3755`).
+- `test/x-oembed-rules.test.ts:86-123` and `test/x-oembed/long-cut-media.json`: `pic.twitter.com` is what X's oEmbed answer shows today.
+- `.agents/setup:32-37`: the reinstall runs when `devenv.lock` names another nixpkgs, so it serves each update, not one old state.
+- `bot/CHANGELOG.md`: its entries for old releases are history.
+
+## Files
+- `src/features/item/core/search-chunks.ts`: read
+- `web/src/access/use-login.ts`: read
+- `src/features/fetch/core/fetch-settle.ts`: read
+- `src/core/contract/import-contract.ts`: read
+- `test/x-oembed-rules.test.ts`: read
+- `.agents/setup`: read
+- `src/features/backup/core/export-change-files.ts`: read
+- `src/features/backup/core/restore-search.ts`: read
+- `web/src/settings/ExportForm.tsx`: read
+- `test/post-text-file.test.ts`: read
+- `web/src/grok-bot/WebhookForm.tsx`: read
+- `test/popup-page.ts`: read
+- `src/core/export-runs/export-removal.ts`: read
+- `src/core/kernel/provider-saved.ts`: read
+- `bot/routines/threadsift-webhook.md`: read
+- `src/features/paste/core/save-link.ts`: read
+- `src/features/item/core/address-conditions.ts`: read
+- `src/features/ai/core/grok-bot-ping.ts`: read
+- `src/core/jobs/job-engine.ts`: read
+- `web/src/store/note-writes.ts`: read
+- `test/passage-fixtures.ts`: read
+- `test/statement-plans.test.ts`: read
+- `src/features/backup/core/export-refused-records.ts`: read
+- `web/src/app/opening-reads.ts`: read
+- `bot/CHANGELOG.md`: read
+- `src/core/contract/sealed-credential.ts`: read
+- `src/features/item/core/x-reader-columns.ts`: read
+- `web/src/settings/SettingIcon.tsx`: read
+- `web/src/base/wait-text.ts`: read
+- `web/src/settings/BotUpdateSection.tsx`: read
+- `src/features/digest/core/digest-prompt.ts`: read
+- `src/core/contract/filter-counts-contract.ts`: read
+- `src/features/item/http/note-routes.ts`: read
+- `src/features/backup/core/restore-state.ts`: read
+- `src/features/x/core/x-reply-drop.ts`: read
+- `test/x-oembed/long-cut-media.json`: read
+- `web/src/paste/PasteBox.tsx`: read
+- `src/features/catalog/http/correction-route.ts`: read
+- `src/features/x/core/x-api-usage.ts`: read

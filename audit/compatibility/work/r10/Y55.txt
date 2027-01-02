@@ -1,0 +1,75 @@
+# Share Y55
+
+Places are relative to `~/.cache/threadsift-compat/src`.
+
+### Y55-1 Skill rule: keep wire formats forward-compatible for old clients
+- Kind: removal
+- What / which older thing it serves: The TypeScript skill tells agents to parse wire formats with `ignoreUnknownFields` "so forward-compatible changes don't break old clients". It asks for new code that serves old clients.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294` (the whole bullet "Wire formats")
+- Proof: It is a rule for agents, and no code depends on it. `git grep ignoreUnknownFields` finds only this line, and the repository parses with zod, not with proto or JSON-RPC. It came with the vendored upstream skill (commit 8403bd82, 2026-11-04) and was never adapted. It contradicts commit d912940c, which lets each client read the whole answer of its own build. The sentence above it ("Validate once where data crosses in") and the "Boundary validation" row of `SKILL.md` stay and say what today's code does.
+- Needs a step first: none. Add the deletion to "Local changes" in `.claude/skills/typescript-best-practices/UPSTREAM.md`, or the next upstream update can bring it back.
+
+### Y55-2 Skill rule: store JSON as a versioned blob with a try/catch
+- Kind: removal
+- What / which older thing it serves: The same list tells agents to give persisted JSON a version and to catch a failed parse. A version inside stored data only helps a later build to read or discard the form of an earlier one.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:295` (the whole bullet "Persisted JSON")
+- Proof: It is a rule for agents, and no code depends on it. `git grep "versioned blob"` finds only this line. It has the same vendored origin as Y55-1. Stored JSON in this share is parsed with its one current schema and no version, for example `CountsSchema.parse(JSON.parse(run.restored))` and `CursorSchema.parse(JSON.parse(run.cursor))` in `src/features/backup/core/restore-records.ts`. The general rule to parse where data enters covers what remains.
+- Needs a step first: none. Same note for `UPSTREAM.md` as Y55-1.
+
+### Y55-3 Restore counts a `null` in an optional Item field as absent
+- Kind: unsure
+- What / which older thing it serves: `isAbsent` treats both a missing key and an explicit `null` as absent for the optional record fields `open_work`, `pending_page` and `pending_page_address`. Today's Export writes only the missing key. I found no older build that wrote the `null`.
+- Places: `src/features/backup/core/restore-rows.ts:155` (`openRows`). The same form is accepted in `restore-check-scan.ts:103`, `restore-registry.ts:223` and `restore-rules.ts:41-42` of that folder.
+- Proof: `recordOf` in `src/features/backup/core/export-record-line.ts` copies an optional cell only when `cell !== null`. Before commit 30ac1ee7 it also left a null cell out (`if (cell === null) return []`). So the `null` form is reachable only with a zip that someone edited. It is unsure because no older form is shown, and because this may be plain tolerance and not compatibility. If it goes, only the optional fields change: `undefined` stays absent, and `lineVerdict` then refuses an explicit `null` as `format`. `isAbsent` itself must keep `null` for the nullable columns `start`, `file_key`, `content_type` and `size` (`restore-rules.ts:64-68`).
+- Needs a step first: none
+
+### Y55-4 A "more" placeholder below a comment
+- Kind: removal
+- What / which older thing it serves: `shownIds` shows a `more` row when it has no parent or when its parent is shown. Only a Reddit thread had `more` rows below a comment ("more replies"), and nothing reads Reddit threads since commit 1a54df54.
+- Places: `src/core/contract/comment-view.ts:115`, the condition `(row.parentId === null || shown.has(row.parentId))`. Found through `test/comment-view.test.ts` of this share; the code is outside the share.
+- Proof: The only builder of the kind is `moreNode` (`src/features/source/core/thread-rows.ts:16`), which always sets `parentId: null` and `depth: 0`. Its only caller, `threadNodesOf` (`thread-parse.ts:82`), adds at most one, at the end of an X thread (`src/features/x/core/x-thread.ts:152`). So the first half is always true and the second is never asked. The condition came with Reddit threads (commit cc67dbce), whose tests had `more` rows with a parent and depth 1. Keep `row.kind === "more"`: the placeholder itself is current.
+- Needs a step first: none for the library after migration `0002_one_digest.sql`, which deletes the comments with the source `reddit` (line 153). A library that has not run it must run it first.
+
+### Y55-5 The source `reddit` of stored comments
+- Kind: removal
+- What / which older thing it serves: The CHECK on `thread_comments.source` still allows `reddit`, for the Reddit comments that older builds stored. Three queries still ask for `source = 'x'` to keep those rows out.
+- Places: `src/core/schema/thread-tables.ts:63` and `migrations/0000_library.sql:744` (CHECK); `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86` (conditions). All outside this share, found on the same trail as Y55-4.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sister table `threads` already allows only `x` (`thread-tables.ts:33`). Comments are written by `commentInsert` for an X thread, or by a Restore, which checks the column against that same enum and refuses `reddit` (`restore-cells.ts`, `valueOf`). Migration 0002 deleted the stored rows. So the conditions are always true and the extra CHECK value is never used. The CHECK itself can stay with `x` alone, like the one on `threads`. The column may have to stay, because the foreign key to `items (id, source)` uses it.
+- Needs a step first: run migration `0002_one_digest.sql` on every library before the new baseline. The CHECK changes with that baseline.
+
+## Looked old but stays
+
+- `test/comment-view.test.ts:157-166`, cause `older` and `stored: true`: a refresh raises the Item's generation above that of its stored Digest. With no job open and no failure, the Reader then shows this cause (`src/core/contract/comment-view.ts:89`).
+- `test/comment-view.test.ts:142`, stub for a parent that was not saved: a Grok Bot answer can hold a reply whose parent is not in it (commit 02cf270d).
+- `test/comment-view.test.ts:124`, `CommentRow.kind`: the other value, `more`, is still built by `moreNode` (`src/features/source/core/thread-rows.ts:16`), which `thread-parse.ts` imports.
+- `src/features/backup/core/restore-rows.ts:50` `parentsPresent`, with the `dropped` count: serves an altered or incomplete zip, covered by `test/restore-rows.test.ts:64`. It reads no older format.
+- `src/features/backup/core/restore-rows.ts:70` `null` for a column that the record does not name: today's backup leaves columns out on purpose, for example `next_try_at`, `claim` and `added_by_token` of `waiting_links`.
+- `src/features/backup/core/restore-rows.ts:110-137` first row wins, and Items already present are skipped: guards against repeated rows, and matches `onConflictDoNothing` of the Item insert.
+- `src/features/backup/core/restore-rows.ts:40` `rowSource`: one row above the bind limit is bound by column.
+- `src/core/kernel/ports.ts:15` `sizedBody`: does nothing on the container, but the Worker needs `FixedLengthStream` to send a size.
+- `src/core/contract/projection-markers.ts`: every marker is written by the Reader's components and read by `web/src/reader/dom-projection.ts`, `post-headings.ts` or `post-text.css`.
+- `src/features/item/http/highlight-routes.ts:66`, answer 200 for a passage already saved: serves a repeated save, such as a retry after a lost answer.
+- `src/features/item/http/highlight-routes.ts:71`, `code: selector-mismatch`: the web app reads it to tell this refusal from another 400 (`web/src/data/keeping-api.ts:46`).
+- `tools/release-plan.ts:46-98`, the "stay" decisions when a newer tag exists: `tools/release.ts` refuses a version that is not above the newest tag, but a tag can be deleted and pushed again after a newer one. They stop that tag from moving `latest`, the `release` branch or the stores back.
+- `tools/release-plan.ts:137-138`, `move_release` and `submit_stores` always hold the same value: two outputs with two current readers in `release.yml`, no older form.
+- `test/waiting-links.test.ts:203`, direct `update` to `unopened` with empty times: builds a current state, a link that a call did not get to. It is not an old row.
+- `test/waiting-links.test.ts:544`, `previous: null`: the first write of an Import cursor, when none is stored.
+- `test/codex-surface.test.ts:81-92`, a Codex that lists a tool or instructions of its own: Codex is an outside program whose version varies.
+- `test/x-intake-bodies.ts`: every exported helper is used by a current intake test.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/test/waiting-links.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiOutcome.tsx`: read
+- `~/.cache/threadsift-compat/src/test/comment-view.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-paging.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/highlight-routes.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/references/patterns.md`: read
+- `~/.cache/threadsift-compat/src/tools/release-plan.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderContents.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/ports.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/projection-markers.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-chunk.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-bodies.ts`: read
+- `~/.cache/threadsift-compat/src/test/codex-surface.test.ts`: read

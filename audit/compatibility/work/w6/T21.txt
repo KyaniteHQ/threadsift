@@ -1,0 +1,85 @@
+A: 1, B: 3, C: 11, wrong: 0, changes kept: 0, changes dropped: 0
+
+## Kept
+
+### R5-T21-4 Second abort check during process creation
+- Class: B
+- Verdict: delete now
+- Merged from: S03-8
+- What it is: a second synchronous path for an already aborted signal, added in 8a01648e.
+- Places: `src/targets/node/cli-process.ts:122-123` (`Execution.run`) delete the immediate call and the `else`, leaving the listener registration unconditional for a started child.
+- Proof: `src/targets/node/cli-process.ts:209-226` (`runProcess`) checks the signal before entering a synchronous promise executor. Construction and setup at `src/targets/node/cli-process.ts:81-121` pass no signal to spawn. `src/targets/node/slots.ts:66-68` (`holdSlotUntil`) only records the promise. Neither caller at `src/targets/node/claude-code.ts:219` or `src/targets/node/codex-process.ts:119` supplies a synchronous abort hook.
+- What you tried to save it: timers and shutdown handlers cannot run during that stack, even on a slow spawn. Throws and missing PIDs take separate paths.
+- Must keep working, and how to check it: preserve preflight at `src/targets/node/cli-process.ts:210` and listener cleanup at `src/targets/node/cli-process.ts:192`. Check running-child cancellation at `test/cli-process-ends.test.ts:61-70`. The prior trial reported all three passing and three other failures on both versions.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T21-7 Owner text as a visitor default
+- Class: A (the removed Log's shared empty message)
+- Verdict: delete now
+- Merged from: S29-5
+- What it is: the visitor fallback to the ordinary line when no demo message was supplied.
+- Places: `web/src/kit/EmptyState.tsx:15` (`EmptyState`) delete only `?? line` from the visitor arm. Keep the owner arm, optional prop and hook. No caller edit needed.
+- Proof: before b2670498, `web/src/log/LogPage.tsx:51-55` supplied only the ordinary line on a reader route (`src/features/wiki/http/log-route.ts:50` in that parent). That commit removed the Log. Today `web/src/highlights/HighlightsBody.tsx:23-27` always supplies both messages and `web/src/library/ListBody.tsx:28` and `web/src/library/ListBody.tsx:48-49` exclude visitors from the provider prompt.
+- What you tried to save it: both empty and hidden Highlights use the same call. The Library and child read the same viewer via `web/src/data/database-context.ts:31-32`.
+- Must keep working, and how to check it: check empty Highlights as owner and visitor, and the Library prompt as owner only.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T21-11 Substitute random word
+- Class: B
+- Verdict: delete now
+- Merged from: S31-14
+- What it is: a zero substitute for a missing random word.
+- Places: `web/src/look/look-storage.ts:84` (`choiceAfter`) delete ` = 0` from the destructuring.
+- Proof: the fresh Uint32Array has exactly one element. getRandomValues fills and returns that array or throws. The existing String call at `web/src/look/look-storage.ts:85` requires no narrowing. Both `web/src/look/look-queue.ts:227` and `tools/screenshots/session.ts:26` call this producer.
+- What you tried to save it: a real random zero survives destructuring. An unavailable API fails before the default.
+- Must keep working, and how to check it: round-trip a choice with a zero suffix and compare equal-time choices.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T21-16 Omitted post text in a search update
+- Class: B
+- Verdict: delete now
+- Merged from: U2-13
+- What it is: an unused input shape in which the postText property itself is absent.
+- Places: `src/features/item/core/search.ts:109` (`FetchedTexts.postText`) delete only the optional marker. Keep explicit undefined and null.
+- Proof: `src/features/item/core/publish-sequence.ts:84` always constructs the key, even without text. `src/features/item/core/item-withdrawal.ts:115-119` requires it on the cut passed at `src/features/item/core/item-withdrawal.ts:138`. The remaining caller at `test/file-store-fixtures.ts:43` passes just that key.
+- What you tried to save it: the file fixture requires omission of other fields. Missing fetch content still reaches the undefined skip at `src/features/item/core/search.ts:97`.
+- Must keep working, and how to check it: typecheck all callers. Check undefined skips, null clears and a file move preserves the title index.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 optional marker
+
+## Changes kept
+
+None.
+
+## Tidying only
+
+- R5-T21-1 Missing X settings snapshot: `src/features/x/core/x-reader.ts:55-57` needs narrowing for the destructured row. Replacing the default with an assertion exchanges guards.
+- R5-T21-2 Missing text before a Unicode comment: `tools/case-folding/build.ts:34` handles an unchecked index. Removing its guard requires rewriting comment stripping.
+- R5-T21-3 Pending setting name without an operation: `web/src/look/look-storage.ts:90-100` would need new malformed-input rejection. A trailing dot with a valid value passes the reload prefix too, so this changes stored-choice handling as well as events.
+- R5-T21-8 In-progress activation results: `web/src/kit/use-activation.ts:9-16` reuses the live Activation union. Splitting it and retyping activationAfter removes no independent state or result handler.
+- R5-T21-9 Library paste controls without a provider: `web/src/library/LibraryPaste.tsx:10-33` must narrow the nullable React context. A required-context hook replaces two checks with a throw.
+- R5-T21-10 Empty removal action: `web/src/reader/HighlightAction.tsx:195-207` checks an indexed element. The length check at line 251 does not give the child a tuple, so the change needs a new narrowing rule.
+- R5-T21-12 Second Markdown wait: `web/src/reader/post-text-module.tsx:36` needs a non-null export. The proposed invariant throw replaces the guard even with readiness established in `web/src/reader/ReaderBody.tsx:37-59`.
+- R5-T21-13 Empty children after matching two blocks: `web/src/reader/lead-picture.ts:45-55` still needs to handle optional children. Sharing a normalized array moves that handling.
+- R5-T21-14 Missing settings arguments in the sample browser: `tools/sample-instance/signed-in-page.ts:83-87` uses defaults for unchecked array access. A tuple assertion changes inference.
+- R5-T21-15 Second screenshot theme default: `tools/screenshots/shoot.ts:97-104` validates the theme, but the nested function at line 171 needs a narrowed binding or equivalent type handling.
+- R5-T21-19 Missing last Reader section: `web/src/reader/use-section-in-view.ts:32-36` must narrow the optional result of at(-1). The proposal moves this check to the empty-list guard.
+
+## Wrong
+
+None.
+
+## Changes dropped
+
+None.
+
+## Covered
+
+R5-T21-1, R5-T21-2, R5-T21-3, R5-T21-4, R5-T21-5 (stays), R5-T21-6 (stays), R5-T21-7, R5-T21-8, R5-T21-9, R5-T21-10, R5-T21-11, R5-T21-12, R5-T21-13, R5-T21-14, R5-T21-15, R5-T21-16, R5-T21-17 (stays), R5-T21-18 (stays), R5-T21-19.

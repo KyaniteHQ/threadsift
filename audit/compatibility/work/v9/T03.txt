@@ -1,0 +1,26 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by comparing every named place with the newest text of the entries (k8) and by opening the code, and by own searches for the symbols of the column (`THREAD_SOURCES`, `ThreadSource`, `items_id_source`, both CHECKs, `threads.source`, `threadComments.source`, `foreignKey(`) and for inserts into both tables. No test was run in this round.
+
+## Covered
+- H02-9 -> T01-1. The files, the four conversion tests and the doc sentence on `0008_highlight_note.sql` (`docs/architecture/database-and-search.md:34`) are all listed there. Its warning about the triggers `settings_revision_*` (`migrations/0002_one_digest.sql:81-90`) is met, because T01-1 takes the new file from a dump of `sqlite_master`, triggers included. Its "Needs a step first" (Export from the old build, then Restore in the new one) does not work: the new build refuses that zip with `other-release`. The step in T01-1 is the right one.
+- H05-5 -> T03-2, filters in T03-1
+- H06-4 -> T03-2, filter in T03-1
+- Q1-4 -> T03-2, filters in T03-1
+- Q5-4 -> T03-2, filters in T03-1. The range `src/features/item/core/thread-store.ts:43-65`, which the script marked as new, holds only the three lines that T03-2 names (`:45`, `:52`, `:62`). The rest of `Owner`, `ownerOfItem` and `ownerOf` stays. Its remark that the count by Source reads `items_id_source` agrees with T03-2.
+- U1-5 -> T03-2. The range `src/features/backup/core/backup-tables.ts:36-41` holds only the two lines that T03-2 names (`:36` and `:41`).
+- Y10-3 -> T03-2, filters in T03-1
+- Y25-12 -> T03-2, filters in T03-1
+- Y39-2 -> T03-2, filters in T03-1
+- Y51-3 -> T03-2, filters in T03-1. The filters need no step first (T03-1).
+
+Two points that the finds on the column raise are already answered in T03-2:
+- **The open question of the "unsure" finds (H06-4, Q1-4, U1-5, Y25-12, Y39-2, Y51-3):** does anything else refuse a thread on an Item that is not from X? Nothing else does today. Restore gets its parent check from the foreign keys of the schema (`specOf`, `src/features/backup/core/restore-registry.ts:140-148`, read by `parentsPresent`, `src/features/backup/core/restore-rows.ts:50-63`), so that refusal goes with the double foreign key. T03-2 therefore adds one condition in `parentsPresent`. The verdict stays "my choice", because the database itself then no longer refuses such a row.
+- **The index `items_id_source` (`src/core/schema/item-tables.ts:72`):** the finds that want it gone are wrong. It stays, because the count by Source (`src/features/item/core/item-filters.ts:132-137`) and the X check read it. Only the reason in `docs/architecture/database-and-search.md:64` changes.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,229 @@
+### Q2-1 Tidy sent as proposals
+- Kind: removal
+- What: The webhook and task JSON translate `tidy` to the retired `proposals` for the installed skill.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` kindForBot, `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `bot/skills/threadsift/SKILL.md:61`.
+- Proof: The actual work registry at `src/core/compose/bot-kinds.ts:9` runs tidy. The skill uses the supplied instructions and schema for all result tasks. The old spelling survives in `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36` and `roadmap.md:27`.
+- Needs a step first: Settle open tasks, update the skill to dispatch tidy, regenerate release checksums and install the matching bot including any staged update.
+
+### Q2-2 Three retired task kinds in the skill
+- Kind: removal
+- What: Drop `topic_overview`, `topic_proposals` and `disagreement_proposals` from the JSON answer instructions.
+- Places: `bot/skills/threadsift/SKILL.md:61`.
+- Proof: Neither the work registry at `src/core/compose/bot-kinds.ts:9` nor the job list at `src/core/contract/job-contract.ts:7` produces them. See `migrations/0002_one_digest.sql:38` and line 97. Keep refusal of closed or unrecognized tasks, including the negative case in `test/bot-task-route.test.ts:132`.
+- Needs a step first: Close old tasks and refresh the installed skill and its checksums.
+
+### Q2-3 Supplied Digest summary
+- Kind: removal
+- What: The bot's save example still instructs it to compose a JSON `summary`.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/library.test.ts:138`.
+- Proof: SuppliedDigestSchema at `src/core/contract/digest-schema.ts:27` strips this unknown property and the writer at `src/core/digest-state/supplied-digest.ts:94` has no destination for it. Keep the actual key point test and normal unknown-field handling.
+- Needs a step first: Update the distributed skill with its checksums.
+
+### Q2-4 Unversioned bot addresses
+- Kind: removal
+- What: The script encodes the old items, batch and topics addresses and the server translates them.
+- Places: `bot/scripts/threadsift.sh:31` route_of, `src/http/app.ts:15` BOT_ADDRESSES, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: The translation feeds the very same v1 routes. Move check, topics, search, save and bookmarks-send to /api/v1 and let ordinary routing reject unmatched requests. Bookmark marker and AI callback addresses are separate live routes.
+- Needs a step first: Release, verify and install the matching script before withdrawing aliases and their repository exception.
+
+### Q2-5 Numeric strings in event files
+- Kind: unsure
+- What: The event parser accepts decimal strings as well as integer task IDs.
+- Places: `bot/scripts/threadsift.sh:500`, `src/features/ai/core/bot-task-send.ts:61`, `test/bot-script-events.test.ts:26`.
+- Proof: The server emits a number and `test/bot-script-world.ts:99` does too. The file crosses an agent before parsing. I could not establish whether today's agent always preserves the number type. Keep the syntax, size and path checks.
+- Needs a step first: Verify the event file contract through the current bot's handoff before narrowing.
+
+### Q2-6 X task context repeats the input
+- Kind: removal
+- What: Remove `statusId` and `url` from the serialized context only.
+- Places: `src/core/contract/x-intake-contract.ts:24`, `src/features/x/core/x-intake.ts:45`, `src/features/ai/core/bot-task-kind.ts:34`.
+- Proof: The skill gets both from the separate input on line 46. Description uses language, currency uses item and generation, and `src/features/x/core/x-intake-answer.ts:56` checks the live item's address. Neither duplicate is authoritative.
+- Needs a step first: Settle pending intake tasks before enforcing a narrower strict context.
+
+### Q2-7 Placeholder input revisions
+- Kind: removal
+- What: The required task revision makes Related send the source Digest ID, Tidy the maximum Digest ID and verification the constant 1.
+- Places: `src/core/schema/ai-task-tables.ts:15`, `src/features/related/core/related-kind.ts:46`, `src/features/catalog/core/tidy-kind.ts:205`, `src/features/ai/core/verify-model.ts:33`, `src/features/ai/core/bot-verify-task.ts:19`.
+- Proof: The SQL comparison at `src/core/ai-tasks/ai-task-text.ts:22` is scoped to an item's Digest at line 30. The other comparison is intakeLive at `src/features/x/core/x-intake-writes.ts:36`. Neither sees these values. Actual work currency uses context including the full version set, e.g. `src/features/related/core/related-input.ts:54`.
+- Needs a step first: Allow absence for these tasks in the baseline and task builders. Preserve the generation requirement on intake and item Digest work.
+
+### Q2-8 Stored no-json refusal on bot verification
+- Kind: removal
+- What: Remove `no-json` from the stored refusal decoder only.
+- Places: `src/features/ai/core/bot-verify-wait.ts:29` BotRefusalSchema and refusalOf at line 94.
+- Proof: Delivery failure mapping at `src/features/ai/core/bot-task-send.ts:23` cannot produce it. Invalid replies count refusals at `src/features/ai/core/bot-answer.ts:86`, and reports without a job fail as bot errors or timeouts. CLI rows lack the callback hash required at line 80. Keep the live no-json verdict for unreadable results at line 102 and the unknown-refusal fallback.
+- Needs a step first: Finish outstanding verifications. Keep no-json in the verdict type independently.
+
+### Q2-9 Intermediate verification states
+- Kind: removal
+- What: The verification poll treats running-with-answer and reported as normal outcomes.
+- Places: `src/features/ai/core/bot-verify-wait.ts:64` verifyStage, `src/features/ai/core/ai-task-progress.ts:18` stateOf.
+- Proof: Verification has no backing job. Its answer and report go straight to done and failed respectively at `src/core/ai-tasks/ai-task-lifecycle.ts:28` and line 121. Intermediate states serve jobs waiting to apply or charge. Keep those states there and reject inconsistent verification rows.
+- Needs a step first: Settle outstanding verifications.
+
+### Q2-10 Applying an already answered X task
+- Kind: removal
+- What: The bot-only task face supplies a deferred apply callback that can only return lostOutcome.
+- Places: `src/features/ai/core/bot-task-kind.ts:94`, `src/features/ai/core/bot-step.ts:163`.
+- Proof: Apply requires a running row with an answer. Both available and unavailable X replies use answeredAndCompletedAiTask in the same write batch at `src/features/x/core/x-intake-writes.ts:54` and line 64. No committed intermediate row survives even a crash. Keep ordinary work apply and defensive rejection of impossible state.
+- Needs a step first: Settle old intake work.
+
+### Q2-11 Identity fields in queued X verification JSON
+- Kind: removal
+- What: The stored verification parser permits authorId on posts and replies and displayName and profileImageUrl on posts, replies and quotes.
+- Places: `src/core/contract/x-wire.ts:54` IDENTITY and StoredXThreadSchema at line 85, `src/core/x-verifications/x-verification-read.ts:36`.
+- Proof: Only bot intake queues these rows via `src/features/x/core/x-intake-writes.ts:56` and `src/features/x/core/x-verify-store.ts:43`. XBotThreadSchema at `src/core/contract/x-wire.ts:103` forbids those fields and verification does not add them. Rich X API values at `src/features/x/core/x-api-map.ts:178` bypass that queue via `src/features/x/core/x-api-stored.ts:35`. Keep their types and publication logic.
+- Needs a step first: Finish queued verifications and separate the persisted validator from the rich in-memory type.
+
+### Q2-12 Table Restore line number
+- Kind: removal
+- What: The tables cursor serializes a running line count that is never used to locate a record.
+- Places: `src/core/contract/restore-contract.ts:175` CursorSchema and START_CURSOR, `src/features/backup/core/restore-records.ts:54`, lines 73 and 165.
+- Proof: The reader carries, resets and increments line. File and byte offset already advance on every such step and distinguish the cursor for the write fence at `src/features/backup/core/restore-unit.ts:53`. Keep the separate check scanner's line counts at `src/features/backup/core/restore-check-scan.ts:155`.
+- Needs a step first: Complete or cancel existing Restores before changing serialized cursors.
+
+### Q2-13 Finish cursor
+- Kind: removal
+- What: Finish inherits file, entry, offset and line from START_CURSOR.
+- Places: `src/core/contract/restore-contract.ts:203` PHASE_STARTS, `src/features/backup/core/restore-finish.ts:25` finishUnit.
+- Proof: Finish consumes no table position and never advances one. An empty object suffices for cursor equality since the fence also checks phase at `src/features/backup/core/restore-unit.ts:53`.
+- Needs a step first: Finish or cancel active Restores.
+
+### Q2-14 Undo without writes
+- Kind: removal
+- What: Undo accepts a cancelling run with wrote false as successfully undone.
+- Places: `src/features/backup/core/restore-undo.ts:48`, `src/features/backup/core/restore-lifecycle.ts:182` undoStarted.
+- Proof: Entering cancellation requires wrote = 1. The write at line 228 only sets it true and undo never resets it. Zero-write runs cancel directly at line 177. Reject a corrupt combination before any deletion.
+- Needs a step first: Resolve outstanding cancellation and inspect inconsistent runs before tightening the invariant.
+
+### Q2-15 Direct cancel-failed to cancelled
+- Kind: removal
+- What: The zero-write transition includes cancel-failed as a source.
+- Places: `src/features/backup/core/restore-lifecycle.ts:16` STOPPABLE, lines 27 and 173, `migrations/0000_library.sql:1208`, `test/restore-lifecycle.test.ts:51`, lines 160 and 213.
+- Proof: Only cancelling can give up undo at line 30. It already has wrote = 1, so it cannot pass the zero-write guard. Narrow just the direct edge in code, fixtures and baseline trigger. Retry through cancelling still works.
+- Needs a step first: Resolve outstanding failed cancellations and check existing state.
+
+### Q2-16 Generic JSON Restore cell
+- Kind: removal
+- What: Remove the SQLiteTextJson branch that accepts any parseable JSON and its isJson helper.
+- Places: `src/features/backup/core/restore-cells.ts:5`, lines 44 and 56, `src/features/backup/core/restore-registry.ts:97`.
+- Proof: The fallback runs only without a declared rule. Repository topics have one at `src/features/backup/core/restore-cell-schemas.ts:48`. Digest key points and supplied tags, key points and kept comments all have rules at `src/features/backup/core/restore-digest-cells.ts:27` and lines 35–37. The custom from_comments column has one too. Unsupported column types still fail closed.
+- Needs a step first: none
+
+### Q2-17 Published Digest JSON still admits long points
+- Kind: removal
+- What: Published key points still accept 12 entries of 1,200 UTF-16 units each. Separate this from raw supplied input.
+- Places: `src/core/contract/digest-schema.ts:9` KeyPointsSchema and ReaderDigestSchema at line 54, `src/features/backup/core/restore-digest-cells.ts:27` DIGEST_CELLS.
+- Proof: Commit 71e9f1fc preserves existing Digests. The conversion at `migrations/0002_one_digest.sql:204` leaves key_points intact. Today's fittedPoints at `src/features/digest/core/fitted-digest.ts:38` trims and keeps at most five lines of 200 code points. Restore can propagate larger arrays solely because it uses the raw schema. Reject off-shape published rows at import.
+- Needs a step first: Inventory old Digests, preserve originals and agree how to convert any over-limit text without silent loss. Verify a fresh Export round trip.
+
+### Q2-18 Published comment lines
+- Kind: removal
+- What: The stored form admits arbitrarily long comment lines and several lines for the same comment.
+- Places: `src/core/contract/digest-schema.ts:18` FromCommentsSchema, `src/features/backup/core/restore-digest-cells.ts:28`.
+- Proof: chosenComments deduplicates IDs and lineAbout emits at most one trimmed line of at most 200 code points per chosen ID at `src/features/digest/core/fitted-digest.ts:69`, lines 77–94. Only permissive import can introduce the wider form. Keep loose model input and the separate list of kept comments.
+- Needs a step first: Check existing rows and retained zips for exceptions and convert any found before enforcing the stored shape.
+
+### Q2-19 Oversize Related candidate skipping
+- Kind: removal
+- What: Related tries adding one candidate at a time and skips those that would overflow the prompt. The fixture injects the old point shape.
+- Places: `src/features/related/core/related-input.ts:90` and pickPrompt at line 128, `test/related-picks.test.ts:19`, lines 165–185.
+- Proof: After Q2-17, 21 objects each carry at most 1,000 point characters and 1,200 title, topic and tag characters. Even six escaped bytes each plus 200 bytes per object and the envelope fit 300,000 bytes. See `src/core/contract/digest-text.ts:5`, `src/features/backup/core/backup-tables.ts:105` and `src/core/contract/ai-contract.ts:125`. Keep the overall limit and empty candidate case.
+- Needs a step first: Q2-17 including Restore. Until then old or imported data can exercise this branch.
+
+### Q2-20 Supplied point allowances
+- Kind: unsure
+- What: SuppliedDigestSchema also accepts 12 points of 1,200 units and queues them unchanged before fitting.
+- Places: `src/core/contract/digest-schema.ts:27`, `src/core/digest-state/supplied-digest.ts:94`, `src/features/backup/core/restore-digest-cells.ts:36`.
+- Proof: Commit 71e9f1fc explicitly mentions callers still sending long lists. Independent current agents can also send them. Narrowing here would refuse entire saves that currently succeed with fitted points, unlike narrowing published rows.
+- Needs a step first: Decide whether that tolerance remains part of agent intake. Preserve the matching pending-row Restore rule until supplied work has finished or been converted.
+
+### Q2-21 Empty comment JSON default
+- Kind: removal
+- What: The database supplies [] for an omitted from_comments column to backfill pre-comment-line Digests.
+- Places: `migrations/0002_one_digest.sql:206`, `src/core/schema/digest-tables.ts:36`.
+- Proof: The publisher supplies fromComments at `src/features/digest/core/digest-writes.ts:35` through `src/core/digest-state/digest-stored.ts:145`. Backup includes it and Restore requires the field at `src/features/backup/core/restore-digest-cells.ts:28`. Keep explicit empty arrays, NOT NULL and the JSON check.
+- Needs a step first: Materialize the conversion for existing libraries and require explicit arrays in fixture inserts before dropping the baseline default.
+
+### Q2-22 Reading language backfill
+- Kind: removal
+- What: The English column default and one-time revision bump upgrade a settings row that lacked language.
+- Places: `migrations/0000_library.sql:1612`, `migrations/0002_one_digest.sql:93`, line 95, `src/core/schema/ai-settings-tables.ts:55`.
+- Proof: The original seed inserts only id and revision. Current settings changes update the singleton at `src/features/ai/core/ai-settings-revision.ts:37`. Seed its language explicitly. Keep English as the initial choice, validation and live revision changes.
+- Needs a step first: Preserve each Instance's current language and revision when baselining.
+
+### Q2-23 Reading progress encoding
+- Kind: removal
+- What: The old numeric position survives as an empty column, custom type, bounds, cross-check with opened and explicit backup omission.
+- Places: `src/core/schema/item-tables.ts:30`, lines 54 and 66, `src/features/backup/core/backup-item-table.ts:31`, `test/restore-row-rules.test.ts:28`.
+- Proof: `migrations/0002_one_digest.sql:210` converts any position to read_to_end, clears it and renames the flag opened at line 218. Commit 71e9f1fc explains leaving the column to avoid cascading deletes. Current state uses opened. Unknown backup columns remain refused.
+- Needs a step first: Check for remaining positions and preserve opened flags and all dependent rows during one-time conversion. Omit the column from the new baseline.
+
+### Q2-24 Agent scope translation
+- Kind: removal
+- What: A JSON rewrite replaces digest with change when add is present and removes digest otherwise.
+- Places: `migrations/0007_agent_change.sql:13` agent_tokens.scopes.
+- Proof: Only the prior vocabulary needs translating. The migration deliberately skips unrecognized arrays. A fresh token uses current scopes and invalid grants must still be refused.
+- Needs a step first: Verify grants on each Instance and convert once or replace old tokens without widening privileges. Update clients holding replaced tokens.
+
+### Q2-25 Job and settings conversion
+- Kind: removal
+- What: The chain wakes Grok waits, clears reddit-limit, filters retired jobs and schedules, copies selected provider settings and later rebuilds jobs for Tidy.
+- Places: `migrations/0002_one_digest.sql:9`, lines 11, 38, 75 and 107, `migrations/0006_tidy.sql:32`, `roadmap.md:7`.
+- Proof: Fresh storage has no waits, sequence values or old settings to copy. The final job vocabulary at `src/core/contract/job-contract.ts:7` and current settings constraints can be created directly. Keep live bot wakeups, current schedules and the migration runner.
+- Needs a step first: Stop producers, settle or account for queued and claimed jobs and preserve IDs, sequences and current settings in the owner's conversion before replacing the chain with one baseline.
+
+### Q2-26 Task and verification JSON sweeps
+- Kind: removal
+- What: Conversion deletes retired tasks, fails open work, blanks Reddit task data and removes summary and nested digest.summary from AI results and verification Digests.
+- Places: `migrations/0002_one_digest.sql:97` through line 105, lines 149–173 and 222.
+- Proof: The retired tasks are absent from `src/core/compose/bot-kinds.ts:9`. The current Digest schemas at `src/core/contract/digest-schema.ts:27` and line 33 produce neither summary. The associated Reddit content, anchor, thread and search cleanup only transforms the old library.
+- Needs a step first: Preserve original data and settle work before the owner-approved conversion. Do not replay destructive sweeps against current data.
+
+### Q2-27 Export replacement during migrations
+- Kind: removal
+- What: Historical migrations stop unfinished Restores, fail running or available Exports as replaced, clear library_changes and close their jobs.
+- Places: `migrations/0002_one_digest.sql:1`, `migrations/0004_waiting_links.sql:1` (Export steps), `migrations/0006_tidy.sql:1`, `migrations/0007_agent_change.sql:1`, `migrations/0008_highlight_note.sql:1`.
+- Proof: A baseline starts without previous archives or work. Keep live replacement at `src/core/export-runs/export-state.ts:63` and refusal to convert a library held by an unfinished Restore. Current Export replacement still needs the failure word.
+- Needs a step first: Finish or cancel Restores including failed ones holding rows, secure verified backups, settle Export and copy jobs and stop the Instance before the one-time conversion.
+
+### Q2-28 Restore migration changes within a claim
+- Kind: removal, my choice
+- What: Each saved unit re-reads the migration and the same open zip can be reopened for a new migration during one attempt.
+- Places: `src/features/backup/core/restore-job.ts:48`, lines 81 and 137, `src/features/backup/core/restore-check-unit.ts:49`, `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: The attempt already reads the migration on entry and caches the release. Same-build progress cannot advance the migration journal. Reading it once loses detection of an overlapping schema change between units of the same claim. Keep the fresh run read, retry after read errors, cursor fence and all archive mismatch refusals.
+- Needs a step first: Require the Instance and its workers to stop before migration and resolve open Restores first.
+
+### Q2-29 Daily copy immediately after a layout change
+- Kind: removal, my choice
+- What: A different build layout bypasses the normal daily interval and failure retry delay.
+- Places: `src/features/backup/core/daily-copy.ts:69` dueCondition, `src/features/backup/core/daily-copy-rules.ts:16`, `src/features/backup/core/export-format.ts:137`, `test/daily-copy.test.ts:97`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: Migration, format and table columns cannot change within the build. Removing only this scheduling exception loses immediate replacement after upgrades and may leave no usable new copy until the normal interval. Keep bucket changes, wrong-layout refusal, and the empty layout marker after Restore at `src/core/export-runs/export-state.ts:115` because that can replace the library today.
+- Needs a step first: Make and verify a current copy at conversion and after each future layout change if immediate coverage is wanted.
+
+### Q2-30 Pre-Digest zip recovery instructions
+- Kind: removal
+- What: The guide pins image sha-0bc2eac083606212f7a1215d2a0835ea41d97e41 and describes restoring there and updating in place on both targets.
+- Places: `docs/guides/self-hosting.md:167`, `docs/architecture/export-backup-and-restore.md:36` and line 38.
+- Proof: That path depends on the migration chain from the pre-change database. It cannot convert via a fresh baseline. Keep same-layout Restore instructions, mismatch refusals and the warning about copying an empty replacement library.
+- Needs a step first: Account for any retained old zips and recover and re-export what the owner needs while the matching build and conversion path are available.
+
+## Looked old but stays
+
+- The zip format, migration, table layout, CRC and column checks refuse incompatible or damaged data. They do not import a second format.
+- Undo units distinguish repeated deletion batches at the same phase. Same-build retries must not commit an older batch twice.
+- Open job, pending page and supplied Digest metadata allow Restore to reconstruct interrupted work without copying credentials or live jobs.
+- Queue jobId is written at `src/targets/worker/ports.ts:72` and parsed at `src/targets/worker/handlers.ts:55`. Stale delivery and duplicate messages remain possible today.
+- Import and bookmark previousUpdatedAt protect concurrent saves, including two saves within one millisecond. Library identity protects tabs after Restore.
+- The bot's ping discriminator and event syntax checks protect its file parser. It discards the asserted task kind at `bot/scripts/threadsift.sh:515` and trusts the fetched kind at line 934.
+- Bootstrap and full bot checksums cover different file sets. The setup skill cannot embed its own final hash. Installed-version and callback-token hashes still distinguish retries and active releases.
+- Optional X leftOut is produced by ranking at `src/features/x/core/x-replies-ranked.ts:170`. Rich author identity remains live on direct X API reads.
+- Cached Look choices can outlive a replacement database on the same origin. Initialize only fills missing keys at `src/features/access/core/instance-look.ts:23`.
+- Cloudflare database and bucket names select actual provisioned resources at `cloudflare.config.ts:20`. A custom name alone does not establish an old binding.
+- Unreadable sealed settings, bad tokens and expired sessions can follow current configuration changes or invalid requests. Keep refusal and owner replacement paths.
+
+## Covered
+
+Static writer and reader review at d87f10a4efd9d31225bddd3fbb5e70bf36aca144. I inventoried schema JSON and text encodings, migrations 0000–0008, serialization and parsing sites, settings, job kinds, waits, details, AI context, inputs and answers, X verification and check state, Worker messages and container scheduling. I followed owner, agent, passkey, session, bot and provider credentials, cookies, hash and seal uses, marker and pagination cursors, file key and directory builders, backup table declarations, zip records, manifest, changes, all Restore phases and cancellation, Daily copy scheduling, upload and retention. I searched target, tool, release, bot, Extension and web configuration and binding references and checked supporting tests, history and docs for candidates.
+
+The review was static. No live data, deployments, installed clients or external event transformations were inspected and no tests ran. Filename-only queue searches missed the Worker implementation, which the sendBatch and handler searches located. Broad search output was bounded and followed by narrower reads. Indirect environment injection and external agent behavior cannot be proved from this tree. Q2-5 and Q2-20 remain uncertain.

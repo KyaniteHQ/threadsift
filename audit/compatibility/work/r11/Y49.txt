@@ -1,0 +1,142 @@
+# Share Y49
+
+All places are in `~/.cache/threadsift-compat/src` at d87f10a4.
+
+### Y49-1 The Grok Bot kind `proposals` for a Tidying
+- Kind: removal
+- What / which older thing it serves: the app sends a Tidying to the bot as `proposals`, because the bot skill installed today does not know `tidy`.
+- Places: `docs/architecture/ai-tasks-and-providers.md:36` (the sentence, in this share); `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`; its callers `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:38`; the kind list in `bot/skills/threadsift/SKILL.md:61`; the plan in `roadmap.md` item 3.
+- Proof: no job kind is called `proposals` any more. The name exists only as the return value of `kindForBot`, added with the Tidying in d33f7b97. The doc sentence gives the old skill as the only reason.
+- Needs a step first: teach the skill the kind `tidy`, release it, and update the installed Grok Bot. Until then the bot refuses a Tidying sent as `tidy`.
+
+### Y49-2 Test of migration 0006
+- Kind: removal
+- What / which older thing it serves: `test/tidy-migration.test.ts` builds a library from before migration 0006 and checks how 0006 converts it. It serves only older data.
+- Places: `test/tidy-migration.test.ts:1-63` (whole file); helpers in `test/migration-fixtures.ts` (`olderLibrary`, `converted`, `OPEN_RESTORES`, `assertRefusedWhole`), shared with `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts` and `test/one-digest-migration.test.ts`.
+- Proof: both tests in the file start from `olderLibrary(..., "0006", ...)`. With one baseline there is no "before 0006" to start from.
+- Needs a step first: convert every Instance to the newest migration, then squash the chain. The test goes together with the chain.
+
+### Y49-3 CHECK of `exports.copy_state` written as a column type
+- Kind: removal
+- What / which older thing it serves: the three-column rule `exports_copy_check` is hidden in the SQL type of one column through `customType`. That form lets the rule be added to an existing table with `ALTER TABLE ... ADD`.
+- Places: `src/core/schema/export-tables.ts:4` (import), `:16` `CopyState`, `:18` `NO_COPY`, `:20-23` `copyStateColumn`, `:45`; `migrations/0001_daily_copy.sql:4`.
+- Proof: the rule names `copy_url`, `copy_layout` and `copy_state`, so it is a table rule like `exports_values_check` at `:48`. `docs/architecture/database-and-search.md:39` says D1 refuses `ADD CONSTRAINT`, and the column and its rule arrived together as an `ALTER` in 51d299ff. In a fresh baseline a plain `text("copy_state", { enum: COPY_STATES })` and a `check("exports_copy_check", ...)` in the table list do the same. Keep the rule and its name: `test/daily-copy-races.test.ts:258` matches the name.
+- The same form is in other files: `src/core/schema/ai-settings-tables.ts:46`, `digest-tables.ts:17`, `item-tables.ts:22` and `:30`, `job-tables.ts:30`. I did not prove those one by one.
+- Needs a step first: do it together with the single baseline. On an existing database it would need a rebuild of `exports`.
+
+### Y49-4 Clearing the answer of an ended Digest task
+- Kind: removal
+- What / which older thing it serves: `sentRepliesCleared` sets `result` to null on tasks that have already ended. Only a row that kept its answer after its end needs that.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28` (the `result` line) and `:6` (import); `src/core/ai-tasks/ai-task-state.ts:28` `ENDED`, which has no other use; `test/ai-task-texts.test.ts:13`, `:66-67` and `:70-75`, which insert such rows by hand.
+- Proof: the update touches only tasks with `kind = 'digest'` and an `item_id`. `ownerOf` (`src/features/ai/core/bot-task-start.ts`) gives a bot task a job whenever it has an Item, and the sample task of a verification has neither. So `answerWithoutJob`, the one move that ends a task with its answer kept, never applies. Every other move to `done` or `failed` in `src/core/ai-tasks/ai-task-lifecycle.ts` writes `result: null`, or starts from `reported`, where it is null already. For a task that is not ended the expression writes back the same value. The line came with 190f4993.
+- Tried in a copy: without the line the types pass and `test/x-withdraw-order.test.ts` passes. `test/ai-task-texts.test.ts` fails only on its hand-made ended row that still holds "words".
+- Keep the rest of the function: it empties the text of an open task of an earlier generation, which today's build can have.
+- Needs a step first: clear `result` once on ended rows of his databases (`state in ('done','failed') and kind = 'digest' and item_id is not null`), because rows that ended before 190f4993 can still hold one.
+
+### Y49-5 `copy_layout` makes a new Daily copy after an update
+- Kind: removal, my choice
+- What / which older thing it serves: each Daily copy stores a hash of the newest migration, the Export format and the exported columns. A copy with another hash does not count as today's, so an update that changes the layout starts a new copy at once.
+- Places: `src/core/schema/export-tables.ts:44` and the `copy_layout` part of `:22`; `src/features/backup/core/daily-copy-rules.ts:16` `currentLayout` and `:35`; `src/features/backup/core/daily-copy.ts` `dueCondition` and `startDueCopy`; `src/features/backup/core/export-format.ts:137` `buildLayout`; `src/core/export-runs/export-state.ts:71` `openedCopy`; `test/daily-copy.test.ts:97`; `test/daily-copy-races.test.ts:193`; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: within one build the hash is a constant, so the comparison can differ only for a row of another build or for the empty value below.
+- Keep: the empty value is current behaviour. The start of a Restore sets it (`copiesNoLongerCurrent`, `export-state.ts:112`), so that copies of the former library stop counting (`daily-copy-status.ts:44`). A yes/no column would be enough for that.
+- What he loses: after an update that adds a migration he can wait up to a day for a copy that the new build can restore.
+- Related lead outside this share, not proven: `DATABASE_IS_OF_THIS_BUILD` (`daily-copy-rules.ts:14`) looks like a guard for an old Worker running on a newer database.
+- Needs a step first: none
+
+### Y49-6 Doc sentence about the removed Pins
+- Kind: removal
+- What / which older thing it serves: "There is no table of old names, because that would be the removed Pins." explains today's design by a feature that is gone.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` (last sentence)
+- Proof: "Pins" occurs nowhere else in `docs/`, `src/`, `GLOSSARY.md`, `PRODUCT.md` or `DESIGN.md`. The two sentences before it describe the behaviour completely.
+- Needs a step first: none
+
+### Y49-7 `item.savedAt` on the Highlights page answer
+- Kind: unsure
+- What / which older thing it serves: every entry of `GET /api/highlights` carries the saved date of its Item. The web app before 5218ebc4 (24 December) showed it with `SavedTime`.
+- Places: `src/features/item/core/highlights-page.ts:143` and `:162`; `src/core/contract/highlights-page-contract.ts:19`; the words "saved date" in `src/features/item/http/highlights-page-route.ts` (description of the 200).
+- Proof: `web/src/highlights` reads `id`, `source`, `title`, `topicColor` and `image` of `entry.item`, never `savedAt`; 5218ebc4 deleted the only reader. The route is not under `/api/v1`, so the served API document leaves it out, and no skill or guide names it.
+- Why unsure: a token with the `read` scope can call the route, and Settings says so (`web/src/base/access-text.ts:194`). An agent could read the field.
+- Needs a step first: none
+
+### Y49-8 `source` of a Related Item
+- Kind: unsure
+- What / which older thing it serves: each entry of `related` carries the Source of the other Item. The Reader before 5218ebc4 showed it as a label (`rel-src`).
+- Places: `src/core/contract/related-contract.ts:10` and the import at `:3`; the query that fills it.
+- Proof: `web/src/reader/Related.tsx` reads only `id`, `title` and `reason`, and 5218ebc4 deleted the line that showed the Source.
+- Why unsure: the field is in the answer of `GET /api/v1/items/{id}`, the current address for agents, where the Source is useful by itself.
+- Needs a step first: none
+
+### Y49-9 Filling the Instance's Look from a browser's cache
+- Kind: unsure
+- What / which older thing it serves: at its first read, a browser sends cached Look choices that the Instance lacks to `POST /api/settings/look/initialize`. It came with 2c719f20, which moved the Look from each browser to the Instance, and it carried over the choices made before.
+- Places: `web/src/look/look-queue.ts:43-49` `initialized` and `:193-204` in `firstRead`; `web/src/look/look-api.ts:21` `initializeLook`; `src/features/access/http/look-routes.ts:24-33`; `src/features/access/core/instance-look.ts` `initializedLook`; `test/look-routes.test.ts` ("takes from a browser that opens it for the first time ...").
+- Proof so far: in normal use the cache never holds a shared choice that the Instance lacks. A pick waits under its own key until the Instance takes it, and `firstRead` leaves out keys with a waiting pick. Otherwise the cache is filled from the Instance's own answer.
+- Why unsure: today's build can still reach it in two rare cases. One is a new empty database at the same address. The other is a browser that stored the cache but refused to store the waiting pick, where the page then closed before the Instance took it. Without the code the browser keeps its own look, but other browsers show the defaults until he picks again.
+- Needs a step first: open each Instance once in the browser whose look he wants to keep, and check that a second browser shows it.
+
+### Y49-10 Special state for token scopes that cannot be read
+- Kind: unsure
+- What / which older thing it serves: a token whose stored scopes are not a list of known names is listed as `{"kind":"unreadable"}`, with its own text in Settings. Within one build only damaged data gives that; a scope name of another build gives it too.
+- Places: `web/src/base/access-text.ts:200-201` `scopesNone`; `web/src/settings/TokenRow.tsx:248-249`; `src/core/contract/agent-token-contract.ts:13` and `:18` `UNREADABLE_SCOPES`; `src/features/access/core/tokens.ts:54`; `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:236-286`.
+- Proof so far: creating a token checks its scopes against the same list, so today's build never stores such a value. Migration 0007 renamed `digest` to `change` and leaves lists with other names as they are.
+- Why unsure: 84605e5b added the tolerant read because one damaged row made the whole token list answer 500, so he could not revoke any token. That protection must stay. At most the separate state and its text can go, and `scopesOf(...) ?? []` at `tokens.ts:222` still refuses every call of such a token.
+- Needs a step first: check in Settings that no token shows this text, and revoke any that does.
+
+## Looked old but stays
+- `web/src/look/look-queue.ts:45` `knownLook(...)` around an answer that is already checked: a leftover of the tolerant schema of 2c719f20, but the types need it (tried: TS2375 under `exactOptionalPropertyTypes`). The same holds for `src/features/access/http/look-routes.ts:31` and `:41`.
+- `web/src/look/look-queue.ts:212` queue without `navigator.locks`: an Instance opened over plain http on a home network has no Web Locks.
+- `src/core/stored-files/item-file-objects.ts:34` and `:37`, plain key when no restored object exists: every file saved without a Restore, after a finished one, or after a cancelled one.
+- `src/features/backup/core/restore-registry.ts:27` `optional` columns: today's Export writes `OPEN_WORK_FIELDS` only for an Item with open work.
+- `src/features/backup/core/restore-registry.ts:205-207` `unknown-column` and `missing-column`: they refuse an altered zip.
+- `src/core/schema/ai-task-tables.ts:7` `release-wake` with the `release` column: the current way to tell the Grok Bot about a release, and part of the normal update. Roadmap item 3 plans to replace the sample task by a ping.
+- `src/core/schema/ai-task-tables.ts:28` `answer_refusals`: two refused answers make the app send the task again.
+- `src/core/schema/export-tables.ts:52` index `exports_state`: queries and the change triggers search by `state`.
+- `src/core/contract/comment-view.ts` cause `older`, tested in `test/comment-view.test.ts:157`: the stored Digest covers an earlier generation of the same Item.
+- `src/http/access-steps.ts:41` `text/ping`: hono's `csrf` checks this type today, and the list describes that check.
+- `src/core/contract/batch-wire.ts:33` `import`: the web app does not read it, but callers of `/api/v1/items/batch` do.
+- `web/src/base/access-text.ts` `SPENT_RESET_CODE`, `KEY_TIME`, `CODE_TIME`: no direct property use, but the whole objects are imported and read by key.
+- `tools/image-build.sh` label and the three variables: used by `devenv.nix` and `.github/workflows/gate.yml`.
+- `docs/architecture/ai-tasks-and-providers.md:7` Digest jobs after a Provider save: for Items saved while no Provider was set, not for older data.
+
+## Files
+All paths under `~/.cache/threadsift-compat/src/`.
+- `~/.cache/threadsift-compat/src/web/src/look/look-queue.ts` read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-registry.ts` read
+- `~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-tries.ts` read
+- `~/.cache/threadsift-compat/src/test/refused-storage.test.ts` read
+- `~/.cache/threadsift-compat/src/web/src/base/use-escape-dismissal.ts` read
+- `~/.cache/threadsift-compat/src/tools/extension-crx-verify.ts` read
+- `~/.cache/threadsift-compat/src/test/bot-script-contract.test.ts` read
+- `~/.cache/threadsift-compat/src/src/targets/node/setup-code.ts` read
+- `~/.cache/threadsift-compat/src/web/src/base/access-text.ts` read
+- `~/.cache/threadsift-compat/src/test/list-fixtures.ts` read
+- `~/.cache/threadsift-compat/src/tools/test-passed-per-file.ts` read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupPage.tsx` read
+- `~/.cache/threadsift-compat/src/web/src/base/use-flow.ts` read
+- `~/.cache/threadsift-compat/src/test/comment-view.test.ts` read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlights-page.ts` read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/saved-dates.ts` read
+- `~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-text.ts` read
+- `~/.cache/threadsift-compat/src/src/core/stored-files/item-file-objects.ts` read
+- `~/.cache/threadsift-compat/src/src/targets/shared/crypto.ts` read
+- `~/.cache/threadsift-compat/src/src/core/schema/export-tables.ts` read
+- `~/.cache/threadsift-compat/src/test/statement-plans.ts` read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader-title.ts` read
+- `~/.cache/threadsift-compat/src/src/core/kernel/markdown-escape.ts` read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiSection.tsx` read
+- `~/.cache/threadsift-compat/src/src/core/schema/ai-task-tables.ts` read
+- `~/.cache/threadsift-compat/src/web/src/highlights/LoadingHighlights.tsx` read
+- `~/.cache/threadsift-compat/src/src/http/access-steps.ts` read
+- `~/.cache/threadsift-compat/src/test/tidy-migration.test.ts` read
+- `~/.cache/threadsift-compat/src/web/src/store/library-query.ts` read
+- `~/.cache/threadsift-compat/src/src/core/contract/related-contract.ts` read
+- `~/.cache/threadsift-compat/src/test/export-restore-fixtures.ts` read
+- `~/.cache/threadsift-compat/src/tools/image-build.sh` read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-source.ts` read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-model-input.ts` read
+- `~/.cache/threadsift-compat/src/web/src/library/EmptyResult.tsx` read
+- `~/.cache/threadsift-compat/src/src/core/contract/batch-wire.ts` read
+- `~/.cache/threadsift-compat/src/web/src/frame/LoadingFilters.tsx` read
+- `~/.cache/threadsift-compat/src/test/reader-steps.test.ts` read
+- `~/.cache/threadsift-compat/src/test/token-budget-fixtures.ts` read
+- `~/.cache/threadsift-compat/src/docs/architecture/ai-tasks-and-providers.md` read

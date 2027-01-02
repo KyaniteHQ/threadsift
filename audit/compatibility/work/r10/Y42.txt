@@ -1,0 +1,125 @@
+# Y42: candidates
+
+### Y42-1 Second key comparison of a captured page, and the lookup of other stored YouTube spellings behind it
+- Kind: removal
+- What / which older thing it serves: `capturesItem` also accepts an Item whose stored key only becomes today's key after it is parsed again. That serves Items that builds before 72853412 (1 December 2026) stored under another YouTube spelling, and the lookup that still finds and reuses such keys.
+- Places: `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`). The chain outside the share: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`), `src/core/kernel/link-naming.ts` (`matchingAddresses`, `addressesOf`, `storedAddressesRead`, `storedAddresses`, the lookup in `storedLink`, `addresses` in `namingOf`, `firstStored`), callers `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; tests `test/kernel-reads.test.ts` from `:240` ("the Item that an address names").
+- Proof: `savePage` passes one `absoluteUrl` as the page's `address` and, through `storedLink`, as the source of the Item's key. Without an older key both are `parseLink(absoluteUrl).normalizedUrl`, so `identity === key` holds. 72853412 says why the lookup exists: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". d912940c kept it for one spelling that a Paste could then still store (`m.youtube.com/watch?t=1&?v=...`); 8e9fe1cb made `parseLink` handle that one, and `test/kernel-reads.test.ts` now asserts it. In a throwaway copy without the second comparison, the 6 test files that mention pending pages passed.
+- Limit of the proof: `parseLink` is still not stable for YouTube addresses whose query keeps a stray `?` (`youtube.com/abc??&q=1`, `youtube.com/watch?si=x&?`). Random tests found this only on YouTube hosts. Today's build can store such a key, and a Paste of the cleaned address then finds it only through this lookup. After the removal that malformed link and its cleaned form become two Items. Making `parseLink` stable first closes the gap. Remove the lookup and the comparison together: the comparison alone would refuse the page of such an Item in an Export.
+- Needs a step first: rewrite every `items.normalized_url` that differs from `parseLink(normalized_url).normalizedUrl`, and decide about Items that then share a key.
+
+### Y42-2 The tag `v2` in front of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: The tag told the bound form from the unbound first form. That form went in d912940c ("open saved secrets in their one sealed form only"), so the tag has one value.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:38-42` (`partsOf`), `:64` (`seal`); tests `test/sealed-secret.test.ts` ("a change to its tag", the `v0` case), `test/grok-bot.test.ts:34`, `test/github-answers.test.ts:335`.
+- Proof: `seal` writes only `v2` and `open` accepts only `v2`. Without it, AES-GCM with the purpose as additional data still refuses a wrong key, purpose, nonce or text, and the count of parts still refuses a malformed value. An unbound value fails the same authentication.
+- What he loses: a later change of the form could not be told apart by its prefix.
+- Needs a step first: strip `v2.` from `github_settings.sealed_token`, the sealed token of the X API settings and `grok_bot_settings.sealed_key`, or enter the three secrets again. Otherwise they read as `unreadable`.
+
+### Y42-3 A new Daily copy at once after an update (`copy_layout` as a hash of the build)
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. A copy of another build then does not count as today's copy, and a run that another build started ends as `replaced`.
+- Places: `test/daily-copy.test.ts:85` (the words "after an update of the database"), `:97-99` (`'of the build before'`), `:9` and `:36-46` (`NEWEST_MIGRATION`); `src/features/backup/core/daily-copy-rules.ts:12-18` and `:35`, `src/features/backup/core/daily-copy.ts:75` and `:80`, `src/features/backup/core/export-format.ts:137` (`buildLayout`), `test/daily-copy-races.test.ts:187-202`, `docs/architecture/export-backup-and-restore.md:26`, `docs/guides/self-hosting.md` ("An update that changes the database starts a new copy at once").
+- Proof: within one build `currentLayout` is a constant, so the comparison is false only for a row of another build or for the value `""`.
+- Keep: the mark `""` that `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:111`) sets when a Restore starts. It is current behaviour: the earlier copies hold another library. A plain flag can carry it. Keep the bucket comparison too.
+- What he loses: after an update with a migration, up to a day passes before the bucket holds a zip that the new build can restore.
+- Needs a step first: none for the data. After an update with a migration, take an Export by hand.
+
+### Y42-4 `DATABASE_IS_OF_THIS_BUILD`: an older build that still runs beside the new one starts and finishes no Daily copy
+- Kind: removal
+- What / which older thing it serves: Deploy overlap. The condition is false only while an old build runs on a database that a newer build has already migrated.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`, `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`, `test/daily-copy-races.test.ts:205` ("by a build that is older than the database"). In the share: `test/daily-copy.test.ts:36-46` loses its last user when Y42-3 goes too.
+- Proof: the Worker calls `migrate` before every request, job and tick (`src/targets/worker/handlers.ts:31-35`), so the newest applied migration is the one of the running build, unless a newer build migrated after this one started.
+- What would fail in those minutes: the old build could write a zip of the new database with its own column list and count it as good.
+- Needs a step first: stop the Instance, or let no Daily copy run, during an update with a migration.
+
+### Y42-5 The release check before every later unit of a running Restore
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore that one build started and another build, with another migration, goes on with.
+- Places: `test/restore-object-recovery.test.ts:70-81` ("refuses a migration change before resuming versioned files"), `src/features/backup/core/restore-phase.ts` (`afterRelease`), `src/features/backup/core/restore-check-unit.ts:106-120` (`verifiedRelease`) and `:54-60` (the cache per migration in `releaseFor`), `migrationRead` in `standingReads` of `src/features/backup/core/restore-job.ts`, `OTHER_RELEASE_HELD` and `OTHER_BUILD_HELD` in `web/src/settings/restore-text.ts`, `test/restore-steps.test.ts:97-108`, `test/restore-holding.test.ts:10-22`, `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: the `check` phase compares the manifest with the running migration before a record is written. The migration and the column list cannot change afterwards while one build runs. Both tests reach the later refusal only by inserting a row `9999_newer.sql` into `d1_migrations`.
+- Keep: the comparison in the `check` phase (`readManifest`, `tableOfOtherBuild`), which refuses a zip of another build, and reading the manifest in later units, which need its contents.
+- What he loses: after an update in the middle of a Restore, the new build would go on writing records of an old zip instead of stopping.
+- Needs a step first: finish or cancel every Restore before an update.
+
+### Y42-6 The word "versioned files" in a test name
+- Kind: removal
+- What / which older thing it serves: It tells today's Restore files under `objects/` from the unversioned files of earlier builds.
+- Places: `test/restore-object-recovery.test.ts:70`.
+- Proof: d912940c: "A Restore has one form: ... puts its files under objects/. The columns generation_files ... go". No other form is left. Goes with Y42-5 if that test goes.
+- Needs a step first: none
+
+### Y42-7 A test zip "of the release before this one" with `format: 3`
+- Kind: removal
+- What / which older thing it serves: The variant imitates the zip of one particular earlier release, which `test/restore-check.test.ts` runs through `VARIANTS`.
+- Places: `test/restore-check.test.ts:57-63` (the loop), `test/restore-check-variants.ts:119-130` (name, `format: 3`, `migration: "0001_daily_copy.sql"`); `src/features/backup/core/restore-check.ts:24` and `:50` (`ReleaseSchema`, a first read of the manifest for its migration alone).
+- Proof: a manifest with another migration and today's format proves the same refusal. The separate first read only makes a zip of another format answer `other-release` instead of `format`. `ManifestSchema` with `z.literal(EXPORT_FORMAT)` refuses it afterwards, and the comparison of the migration stays.
+- Needs a step first: none
+
+### Y42-8 Migration `0003_passkeys.sql`
+- Kind: removal
+- What / which older thing it serves: One link of the chain that brings an existing database from the baseline to today's schema.
+- Places: `migrations/0003_passkeys.sql:1-15`.
+- Proof: with empty storage the two tables can be part of `0000_library.sql`. Both tables and all their columns are used today (`src/features/access/core/passkeys.ts`): only the separate step goes. Roadmap item 1 plans the single baseline.
+- Needs a step first: bring every real database to the newest migration, then rewrite its migration records to the new baseline. Take a fresh Export afterwards, because a zip from before no longer restores.
+
+### Y42-9 A second, stricter reading of the `Authorization` header for task credentials
+- Kind: unsure
+- What / which older thing it serves: `bearerOf` has two grammars. 4699b0cb kept the strict one for callbacks "as before, so the token lookup runs for the same requests".
+- Places: `src/features/access/core/bearer.ts:9` (`EXACT`), `:11` (`Grammar`), `:30-33`, `:41`; callers `src/features/ai/core/callback-credential.ts:37`, `src/http/task-credential.ts:21` and `:37`; `test/bot-task-route.test.ts:49-78`.
+- Proof: the commit names no reason except keeping the earlier behaviour. Today's script sends exactly `Bearer <token>` (`bot/scripts/threadsift.sh:684`), which both grammars read alike, and `callbackTaskOf` tests the value against `CREDENTIAL` anyway. Not proven: the two grammars give different `WWW-Authenticate` answers for a malformed header, and I did not establish whether a current caller needs that.
+- Needs a step first: none
+
+### Y42-10 Two permissions in `check:writes` that nothing uses
+- Kind: unsure
+- What / which older thing it serves: Two ways for a write to count as held: an update behind a job claim, and a write that follows another with `changes() > 0`. Their origin is 4f09c6d6; I could not link them to an older form of the product.
+- Places: `tools/checks/writes/write-findings.ts:66` (`JOB_CLAIM` in `update`), `:54` (`FOLLOWS`), `:662`, `:668-682` (`followsOn`).
+- Proof: in a throwaway copy I took out each one alone. `check:writes` still reported nothing, and all 116 tests of `test/check-writes.test.ts` and `test/check-writes-guards.test.ts` passed. The same trial with `JOB_CLAIM` or `IDENTITY` in `delete` failed a test or reported current code, so those two stay. It may be plain code quality and not compatibility.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/access/core/bearer.ts:21` `laxValue`: agents that call the API write the scheme in varied ways today.
+- `src/features/item/core/captured-page.ts:18-39` `isStoredPage`, `takesPage` and the length limits: they refuse a damaged or hostile zip and decide what an Export may write.
+- `src/features/item/core/captured-page.ts:129` `onConflictDoNothing`: an Export can write an Item again when it changed during the run, so one zip can hold it twice.
+- `src/core/jobs/job-retry.ts:3-7` stale requeues: an Item or Topic that changes during a Digest causes them in one build.
+- `src/features/x/core/x-joined-post.ts:75` `startsQuoted`: checks the place before a withdrawn quote is cut out of the stored text; a mismatch is refused, not converted.
+- `src/features/x/core/x-api-metered.ts:21-23` the two kinds of price: the usage read is `flat`, post reads are `resources`.
+- `src/targets/worker/handlers.ts:55-61` a queue message without a valid `jobId` is acknowledged and dropped: a refusal, not support for an older message.
+- `web/src/access/use-login.ts:11` `owner-key-changed`: a race between a sign-in and a key change.
+- `web/src/reader/ReaderOriginal.tsx:36` no note for Reddit: a Reddit link is saved with its title only, and `PastedText` shows its own sentence.
+- `test/codex-fixtures.ts:14-26` catalogue fields: `src/targets/node/codex-protocol.ts` reads each of them from the installed Codex.
+- `test/daily-copy.test.ts:220` "old copies" and `:268` "leftovers of a long outage": copies of the same build.
+- `smoke/saved-page-flow.ts:91-93` "unchanged" or "refreshed": both are answers of today's build to a second Paste.
+
+## Files
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-findings.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-metered.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/use-login.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/bearer.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/sealed-secret.ts: read
+- ~/.cache/threadsift-compat/src/bot/profile.md: read
+- ~/.cache/threadsift-compat/src/test/parsers.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/saved-label.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-retry.ts: read
+- ~/.cache/threadsift-compat/src/smoke/saved-page-flow.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderOriginal.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-hidden-result.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/fold.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/similar-items.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-navigation.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-joined-post.ts: read
+- ~/.cache/threadsift-compat/src/test/ai-task-texts.test.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-steps.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-object-recovery.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupAddress.tsx: read
+- ~/.cache/threadsift-compat/src/test/daily-copy.test.ts: read
+- ~/.cache/threadsift-compat/src/test/codex-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/captured-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListTools.tsx: read
+- ~/.cache/threadsift-compat/src/migrations/0003_passkeys.sql: read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokensSection.tsx: read
+- ~/.cache/threadsift-compat/src/src/targets/worker/handlers.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-intake-body.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/paste-outcome.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-check.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-buttons.ts: read

@@ -1,0 +1,173 @@
+### S21-1 Bookmark test uses the old Item list address
+- Kind: removal
+- What: Change the harness's own lookup to `/api/v1/items?url=…`.
+- Places: test/bot-bookmark-sync-harness.ts:29–32 (`idOf`).
+- Proof: src/http/app.ts:15–22 rewrites the path before routing. src/features/item/http/item-routes.ts:26 registers the versioned address. The harness already deletes through v1 at line 63. Keep the marker path at line 28, registered directly in src/features/paste/http/bookmark-window-route.ts:22.
+- Needs a step first: None for the harness. Update the installed Bot's calls before retiring the aliases (roadmap.md:27), after which unmatched paths go through src/http/app.ts:47–50.
+
+### S21-2 Setup with a different Bot release already installed
+- Kind: removal
+- What: Drop the alternate setup flow through another release's script, including the warning about old save wording, pre-setup credential collection, auto versus explicit update, repair retry, and special installed/current/waits/older/forbidden/refused and template-age instructions.
+- Places: bot/skills/threadsift-setup/SKILL.md:14,19–26,30 (the instruction to skip questions already answered on that detour).
+- Proof: Only a different VERSION can print the trigger at line 17. The setup pin and src/features/ai/core/expected-bot-release.ts:2 agree. Commit 1fe0492b distinguishes same-release skill recovery from cross-release takeover. Preserve the locked mismatch refusal at line 17 and ordinary failure stop at line 27, same-tag refetch, staged retries and normal updates. A mixed installation would stop instead of repairing itself through the installed script.
+- Needs a step first: Align the owner's shared installation, saved skill, template and Instances, finishing outstanding skill saves. Coordinate the replacement pin and template with the Bot release.
+
+### S21-3 Running check tested twice
+- Kind: removal
+- What: The scheduler cannot reach the running-row return in `due`.
+- Places: src/features/x/core/x-check-slice.ts:33.
+- Proof: src/features/x/core/x-check.ts:27–29 returns from the tick with `steppedBatch` first, using the same snapshot. The direct calls in test/clock-set-back.test.ts:54,157 supply claimed and done rows.
+- Needs a step first: none
+
+### S21-4 Failed check without reason or end time
+- Kind: removal
+- What: Drop the missing-reason alternative for splitting and the epoch-zero retry fallback for failed rows.
+- Places: src/features/x/core/x-check-slice.ts:19,37 (`scopeAfter`, `due`).
+- Proof: migrations/0000_library.sql:896–897 requires both fields on failure. src/features/x/core/x-check-state.ts:84–105,235–239 writes both together. Narrow failed rows or signal a broken invariant instead of treating them as ordinary retries. Keep hourly retry and the old/recent split.
+- Needs a step first: Check existing failed rows against both constraints during conversion.
+
+### S21-5 Running scheduled check without a job
+- Kind: removal
+- What: Remove the silent no-op for a null job ID in the scheduled step.
+- Places: src/features/x/core/x-check-step.ts:138 (`steppedBatch`).
+- Proof: src/features/x/core/x-check.ts:18–27 passes only the running schedule row. src/features/x/core/x-check-state.ts:88–89,151–152 starts it claimed and records running with the ID together. migrations/0000_library.sql:895 allows a running null ID only for manual checks. Preserve rejection of corrupt rows and the separate missing-token handling.
+- Needs a step first: Verify existing running schedule rows have IDs. Resolve any incomplete remote jobs before switching.
+
+### S21-6 Counts on a failed check
+- Kind: removal
+- What: Only the failed arm of `Outcome` need lose its optional counts override.
+- Places: src/features/x/core/x-check-state.ts:223,239.
+- Proof: The sole override comes from completed downloads (src/features/x/core/x-check-step.ts:87–90). Failures pass a reason through that file at line 151, src/features/x/core/x-check-end.ts:56–58 or src/features/x/core/x-check-manual.ts:73–77. Keep progress already committed on failure and the successful no-count path for manual or empty runs. Commit 16ed2937 moved removal and refresh counts into each batch.
+- Needs a step first: none
+
+### S21-7 Initial reservation parameters
+- Kind: removal
+- What: Remove the caller-supplied initial `reservedMicros` and `reservedDay` from Claim. Initialize them to zero and null inside the claim write.
+- Places: src/features/x/core/x-check-state.ts:43,102–103.
+- Proof: Both callers always pass that pair (src/features/x/core/x-check-batch.ts:81–87 and src/features/x/core/x-check-manual.ts:138–144), as does test/clock-set-back.test.ts:67–68. The actual reservation follows admission in src/features/x/core/x-check-charge.ts:56–69. Keep the columns and reset on conflict.
+- Needs a step first: none
+
+### S21-8 Unread refresh tag
+- Kind: removal
+- What: The refresh object's `kind: "refresh"` field has no reader.
+- Places: src/features/x/core/x-check-withdraw.ts:21–23,33–40,50,57,74–81.
+- Proof: Every branch compares against the string "absent". The object supplies only address and revision to the operations. Remove the tag also at src/features/x/core/x-passage-withdraw.ts:39 and test/x-withdraw-order.test.ts:130. Keep refetch when a passage cannot be cut.
+- Needs a step first: none
+
+### S21-9 Null withdrawal file keys
+- Kind: removal
+- What: The null-to-empty-array fallback cannot filter anything.
+- Places: src/features/x/core/x-withdraw-files.ts:18,22,29 (`itemFileKeys`).
+- Proof: Both contributing selects exclude null in SQL. They return captured values, so a later concurrent edit cannot put a null back into either result. Preserve the separate file-copy handling and non-null predicates.
+- Needs a step first: none
+
+### S21-10 Missing sole active X job
+- Kind: removal
+- What: Only the inner `own[0] ?? null` fallback is dead.
+- Places: src/features/x/core/x-check-wire.ts:135–138 (`activeOwnJob`).
+- Proof: Filtering the parsed array produces a dense array of job objects (src/core/contract/x-compliance-contract.ts:19–33). With length one, index zero exists. Preserve missing data handling and refusal to adopt zero or multiple matches. Use a typed single-element selection to respect tsconfig.json:12.
+- Needs a step first: none
+
+### S21-11 Bot verification capacity mapped to Digest failure
+- Kind: removal
+- What: Exclude `bot-busy` from Digest failure conversion and its generated SQL cases. Keep it for verification.
+- Places: src/core/contract/digest-failure.ts:38,58–60.
+- Proof: src/features/ai/core/bot-verify.ts:24–34 returns it only when verification created no task. Work gets "full" (src/features/ai/core/bot-step.ts:74), and CLI execution cannot yield it (src/core/contract/ai-contract.ts:18–29,102–108). Neither the Digest model callback at src/features/digest/core/digest-kind.ts:75 nor a job's last stored task at src/core/digest-state/digest-marker.ts:42–47 can supply it. Narrow the mapped input set and retain exhaustive checking.
+- Needs a step first: Check older AI task refusals for this value and settle affected open Digest jobs before dropping the SQL mapping.
+
+### S21-12 Invalid effort in the stored-task mapping
+- Kind: removal
+- What: Exclude `invalid-effort` only from the generated lookup for persisted refusals.
+- Places: src/core/contract/digest-failure.ts:58–60.
+- Proof: CLI selection reports this at src/targets/node/slotted-cli.ts:121. src/features/ai/core/ai-tasks.ts:118–124 returns it before inserting a task. Neither the execution refusals in src/core/contract/ai-contract.ts:18–29 nor Bot send failures in src/features/ai/core/bot-task-send.ts:23–33 include it. Keep the direct mapping at line 45 for the pre-task result.
+- Needs a step first: Check older task rows and settle any open Digest job depending on that stored refusal.
+
+### S21-13 Optional reset revocation choice
+- Kind: removal
+- What: The test helpers omit `revokeTokens` and exercise a missing-field default. Send explicit false for retention and keep the true case.
+- Places: test/owner-key-reset.test.ts:22–26,50–63,82,107,122,176,182,190.
+- Proof: Both reset forms compute a boolean (web/src/access/use-configured-reset.ts:59 and web/src/access/use-log-reset.ts:82–83). web/src/data/access-api.ts:99–100 always sends it. This owner route lies outside the served v1 API (src/http/served-document.ts:84). Remove optionality and default prose at src/core/contract/access-wire.ts:43–48 and the fallback at src/features/access/http/access-routes.ts:145. Update test/passkeys.test.ts:276 too. Missing choices then fail request validation.
+- Needs a step first: Reload older reset tabs with the new client before requiring the field.
+
+### S21-14 Next write time with a usable log code
+- Kind: removal
+- What: Omit `nextAt` from written and recent-with-code responses. Keep it for a recent request with every live code spent.
+- Places: src/features/access/core/log-recovery.ts:26,110 and test/owner-key-reset.test.ts:151 (shared parser).
+- Proof: web/src/access/use-log-reset.ts:21–26 consumes the timestamp only for null issuedAt, displayed at web/src/base/reset-messages.ts:30. Remove it from the usable-code shape at src/core/contract/access-wire.ts:57 and src/features/access/http/access-routes.ts:161,169 and narrow its description at src/features/access/http/access-contract.ts:126. Keep the recent calculation at src/features/access/core/log-recovery.ts:98 for the spent response at route line 168.
+- Needs a step first: Refresh clients together with the Instance because the old parser requires the field.
+
+### S21-15 Log reset accepted without log recovery
+- Kind: removal
+- What: The second alternative in `!fromLog || recovery === null` cannot change the answer.
+- Places: src/features/access/core/owner-keys.ts:120 (`resetKeyAnswer`).
+- Proof: The only caller at lines 156–178 sets fromLog true only after a non-null recovery admits the proof. Pass the correlated state together so a log reset cannot silently receive an untimed key. Keep configured resets, including closing any pending log activation.
+- Needs a step first: none
+
+### S21-16 Missing cookie pair after splitting
+- Kind: removal
+- What: The destructuring default to an empty string is unreachable.
+- Places: test/instance-session.ts:21 (`sessionPair`).
+- Proof: Lines 15–19 already found a header starting with the session cookie name and equals sign. Splitting on a nonempty literal semicolon always produces a first string. Keep both the no-header case and explicit empty-cookie deletion.
+- Needs a step first: none
+
+### S21-17 Missing last line of launcher output
+- Kind: removal
+- What: The empty-string fallback after `at(-1)` cannot run.
+- Places: tools/ui-notes/show-link.ts:85 (`showPort`).
+- Proof: Splitting a string on a newline produces at least one entry, even for empty trimmed stdout. Keep the HTTPS check at lines 86–88, which rejects empty output.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/features/x/core/x-check-slice.ts:17–27 splits current failed jobs by post age. A stale claim or clock rollback can happen today.
+- src/features/x/core/x-check-state.ts:49–50,172 and src/features/x/core/x-check-step.ts:93–107 support first creation, conflict adoption, interrupted uploads and repeated downloads under the same build.
+- src/features/x/core/x-derived-withdraw.ts:16–31 removes text still held in sent AI tasks, and src/features/x/core/x-reply-withdraw.ts:23–31 guards against current Restore and revision races.
+- src/core/contract/digest-failure.ts:16–17 covers exhausted attempts and interrupted jobs in a current Restore (src/core/digest-state/digest-marker.ts:47 and src/features/backup/core/restore-rewrites.ts:55).
+- bot/skills/threadsift-setup/SKILL.md:13–17,27–30 still needs same-release bootstrap hashes, staged save retries, enablement readback and routine setup. The current update guide at bot/update.md:11 lacks the extra enablement readback.
+- tools/extension-chrome-upload.ts:112–137 protects a real pending store review. The signing key check and CRX3 verification protect current uploads.
+- src/targets/worker/handlers.ts:25–26,54–61,70 describes the platform callback and rejects malformed queue messages. src/targets/worker/own-answers.ts:8–24 handles currently allowed origins and port spellings.
+- src/features/access/core/owner-keys.ts:287 permits a repeat activation after a lost success response. Log and configured codes have different activation windows today.
+- test/x-withdraw-fixtures.ts:20 uses the current job-and-attempt key format in src/core/contract/file-keys.ts:67–73.
+- .git-blame-ignore-revs:1 skips a mechanical lint rewrite (b7b7c984) for historical attribution.
+
+## Files
+
+- read src/features/x/core/x-check-slice.ts
+- read src/features/x/core/x-check-spend.ts
+- read src/features/x/core/x-check-state.ts
+- read src/features/x/core/x-check-step.ts
+- read src/features/x/core/x-check-wire.ts
+- read src/features/x/core/x-check-withdraw.ts
+- read src/features/x/core/x-check.ts
+- read src/features/x/core/x-derived-withdraw.ts
+- read src/features/x/core/x-reply-withdraw.ts
+- read src/features/x/core/x-withdraw-files.ts
+- read src/core/contract/digest-failure.ts
+- read bot/skills/threadsift-setup/SKILL.md
+- read extension/store-public-key.pem
+- read tools/extension-chrome-item.ts
+- read tools/extension-chrome-upload.ts
+- read tools/extension-crx-sign.ts
+- read tools/extension-crx-verify.ts
+- read tools/extension-store-error.ts
+- read tools/social-preview/build.ts
+- read tools/social-preview/card.css
+- read tools/git-hooks/install-hooks.sh
+- read tools/git-hooks/pre-commit.sh
+- read tools/git-hooks/pre-push.sh
+- read test/bot-bookmark-sync-harness.ts
+- read test/x-withdraw-fixtures.ts
+- read src/core/kernel/article-extractor.ts
+- read src/targets/worker/handlers.ts
+- read tools/check-worker-build.ts
+- read src/features/access/core/owner-keys.ts
+- read test/owner-key-reset.test.ts
+- read src/targets/worker/own-answers.ts
+- read test/instance-session.ts
+- read .git-blame-ignore-revs
+- read src/features/access/core/log-recovery.ts
+- read tools/ui-notes/dev-server.ts
+- read tools/ui-notes/look-file.ts
+- read tools/ui-notes/serve.ts
+- read tools/ui-notes/show-link.ts
+- read tools/ui-notes/stop-deadline.ts

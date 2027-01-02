@@ -1,0 +1,105 @@
+# Finder 11, share Y13
+
+### Y13-1 The rule for a "Digest ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: Every read and the next fetch treat a Digest with a higher `generation` than its Item as not current. Such a pair came only from an Export made before Exports had change passes (the Export read the Item row before a refresh and the Digest row after it).
+- Places: in this share `src/core/digest-state/digest-opening.ts:69` (the `"stored"` argument of `digestGenerationBy`), `tools/checks/writes/derived-rows.ts:34` (`DIGEST_AHEAD`), `:251`, `:252`. The core is `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27` (`DigestRule`, `digestOn`), `:47` (`hasAheadDigest`), `:55` (`digestGenerationBy`, its `rule`), `:64` (`aheadDigestDeletes`). Users: `src/features/item/core/publish-sequence.ts:77`, `src/features/catalog/core/filing.ts:41`, `src/features/item/core/search.ts:152` (`placed`), `src/features/item/core/search-rebuilt.ts:125` (`ahead`), the `rule` parameters in `thread-generation.ts`, `thread-store.ts`, `thread-read.ts` and `item-selection.ts` (all in `src/features/item/core/`), and each `digestOn("current" | "stored")`. Tests and docs: `test/digest-state.test.ts:138`, `test/served-reads.test.ts:70` and `:118`, `docs/architecture/module-rules.md:45`.
+- Proof:
+  - Origin: commit 654bde46 (13 December 2026) names the one cause: "when the Export read the Item row before a refresh and the Digest after it".
+  - The cause is gone since b18827cf (20 December 2026). Triggers log each change of `items` and `digests` while an Export runs, and change passes write the changed rows again. An Export ends only when nothing changed after its last pass (`export-changes.ts:79` `upto === from`, and `export-checkpoint.ts:30` `quietAfter` in the same batch that sets `ready`). If it never gets quiet it fails with `library-busy`.
+  - Restore keeps the last pass of each row (`restore-changes.ts`, `survivingRows`), so the pair comes back as it stood at one moment.
+  - Inside one database nothing makes the pair. An Item's `generation` is only raised (`publish-sequence.ts:80`, `item-withdrawal.ts:60`) or set to the value just read (`item-withdrawal.ts:76`). A Digest is stored only while the Item still has the number it was made from (`digest-input.ts:54` `generationCurrent`), and `digestCarried` copies the Item's own number.
+  - All the tests make the state with a direct SQL `update` or by seeding it.
+  - What stays: a Digest can be OLDER than its Item (`hasOlderDigest`, `digestCarried`, and the published thread generation beside the latest one). `hasCurrentDigest` becomes `hasDigest`; `digestStillOwed` keeps its `digestMarker` part.
+  - Open point for the check step: a zip altered by hand can still hold such a pair, and no Restore check refuses it today. After the removal its Digest would show as current, and the next fetch of that Item could fail on the primary key of `threads` (654bde46 describes this). If that input matters, one refusal in the Restore check replaces all of the above.
+- Needs a step first: on each Instance run `select i.id from items i join digests d on d.item_id = i.id where d.generation > i.generation`. An earlier Restore can have left such rows. Refresh those Items with today's build, so that `aheadDigestDeletes` removes the rows, and run the query again until it is empty. Throw away Exports made before 20 December 2026 (today's build already refuses an Export of another migration).
+
+### Y13-2 CSS class `ps-item`
+- Kind: removal
+- What / which older thing it serves: a class name of the earlier look of the paste card.
+- Places: `web/src/paste/PasteCard.tsx:115` (`className="ps-item"`; the paragraph itself stays)
+- Proof: No CSS file, test, smoke test or tool names `ps-item`. Its only rule, `.ps-item { color: var(--text); }`, was removed by 5218ebc4 ("replace the look with six Styles"). The other classes of this card all have rules in `web/src/paste/paste.css`.
+- Needs a step first: none
+
+### Y13-3 The reason "a merged Restore keeps the tasks of the library it adds to"
+- Kind: removal (of the sentence; the exemption itself stays with a true reason)
+- What / which older thing it serves: a sentence about a Restore that adds to an existing library. No such Restore exists.
+- Places: `tools/checks/writes/derived-rows.ts:182-183` (`unaffected` of `aiTasks`, `restore-records.ts#tablesUnit`)
+- Proof: A Restore starts only on an empty library: `src/features/backup/core/restore-start.ts:37` and `:65`, `restore-upload.ts:28`, `EMPTY_LIBRARY` in `restore-state.ts:39`. The refusal `library-not-empty` exists since the first upload of a zip (ee2b375f, 15 November 2026), so I found no older build that merged; the sentence is wrong rather than outdated. The true reason is that the start of a Restore already deletes the AI tasks (`restore-start-clearing.ts`, `clearedAtStart`, `deletedTasks`). The entry must stay, because `tablesUnit` changes `databaseIdentity` and the check asks for a reason.
+- Needs a step first: none
+
+### Y13-4 `good.finishedAt ?? good.createdAt` for the last good Daily copy
+- Kind: removal
+- What / which older thing it serves: a fallback for a good copy without an end time. Origin in an older build not shown; it is there because the column is nullable.
+- Places: `src/features/backup/core/daily-copy-status.ts:56`
+- Proof: `copyState` becomes `good` only in `copyStored` (`src/core/export-runs/export-state.ts`), which `copy-upload.ts:46` calls for a run in `ready`. A run becomes `ready` only in `exportAdvanced`, which sets `finishedAt` in the same update, and no code sets it back to null. So `createdAt` is never used here. The type still allows null, so the removal needs a throw or a condition in its place; that makes it a small gain.
+- Needs a step first: none
+
+### Y13-5 `armed === 0` in `useAfter`
+- Kind: removal
+- What / which older thing it serves: a second "off" value beside `false`. No older version found behind it.
+- Places: `web/src/base/use-form.ts:89` (`armed === 0`)
+- Proof: Of all callers only `web/src/kit/use-copy-text.ts:23` passes a number, as `copied && presses`. `copied` turns true in the same batch that raises `presses`, and `presses` never falls, so the value is `false` or at least 1. The number type stays, because each new press has to start the timer again.
+- Needs a step first: none
+
+### Y13-6 A new Daily copy at once after an update (`copy_layout` as a hash of the build)
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, the Export format and the exported columns, so that a copy made by another build does not count as today's copy. It serves every future change of build, not a particular old one.
+- Places: in this share `src/features/backup/core/daily-copy-status.ts:44` (`ne(copyLayout, "")`). The mechanism is in `daily-copy-rules.ts:16` (`currentLayout`) and `:35` (`copyIsCurrent`), `daily-copy.ts:75`, `src/core/schema/export-tables.ts:44`, `docs/architecture/export-backup-and-restore.md:26`, `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:193`.
+- Proof: With one build the hash never changes, so only one fact in the column is current behaviour: the empty text that `copiesNoLongerCurrent` writes when a Restore starts, which marks copies of the library that was there before. That fact must stay (the filter in this share reads it), and a yes/no column would hold it. The bucket is compared apart (`inBucket`), so the hash is not needed for a change of bucket.
+- What he loses: after an update that changes the schema the next copy waits up to a day instead of starting at once. Until then the newest copies are ones that the new build refuses to restore. A copy that is half made during an update would also go on with the new build's columns, so the Instance would have to be idle first.
+- Needs a step first: none for the data; the column changes, so it belongs in the one new baseline.
+
+## Looked old but stays
+- `extension/entrypoints/pages.css:85-103`, `margin: auto` and `@supports (position-area: block-end)`: the Extension supports Firefox from 140 (`extension/wxt.config.ts:14`), and as far as I know Firefox got `position-area` only after 140 (version not looked up).
+- `extension/entrypoints/pages.css:9-19`, `height: auto`, `min-height: 0`, `overflow: visible`: they undo the rules of `.app`, which the same element has.
+- `src/features/x/core/x-author-thread.ts:179`, `thread.leftOut ?? 0`: today's `x-replies-ranked.ts:174` sets `leftOut` only when it left replies out.
+- `src/features/x/core/x-author-thread.ts:21-67`, the `seen` sets against loops of parents: readers and the Grok Bot send the parents, so this is outside input.
+- `src/features/item/core/article-images.ts:47`, optional `pictures`: only X threads have authors with pictures.
+- `src/core/schema/restore-tables.ts:62`, `state = 'cancelled' or ...`: a Restore cancelled before it wrote keeps its earlier phase, and one that was undone keeps `undoing`.
+- `src/core/schema/restore-tables.ts:40-46`, column defaults: `restoreCreated` leaves these columns out of its insert.
+- `src/core/schema/restore-tables.ts:91`, index `item_file_objects_copies`: `copiesOf` and `resolvedFile` look rows up by key.
+- `src/features/access/core/agent-token-budget.ts`, the count before the write and the guard in the batch: two requests at once can both pass the count.
+- `tools/checks/writes/derived-rows.ts:101`, `"x-verify"` with empty lists: `x-verify-job.ts:45` still sets this wait, and nothing but time ends it.
+- `web/src/base/setting-context.ts:31-37`, "not in a setting" answers: the door pages and Bot setup use the same fields outside Settings.
+- `src/features/item/http/item-routes.ts:44`, `/api/items/{id}/status` outside `/api/v1`: the web app calls it (`web/src/store/api.ts:37`).
+- `web/src/access/SetupScreen.tsx:22`, the "short" setup code: `checkConfiguredCode` still gives it; the container refuses such a code at its start, the Cloudflare target is where the screen can show it (not run).
+- `test/reddit-link.test.ts:19`, a Reddit link with `content` or `page` is refused: both are fields of today's save request, and the rule is a current one.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/reader/PastedText.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/setting-context.ts: read
+- ~/.cache/threadsift-compat/src/test/joined-post.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/article-images.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-form.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/LoadComments.tsx: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/derived-rows.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidyings.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/shared-link.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/PageFrame.tsx: read
+- ~/.cache/threadsift-compat/src/test/job-claims.test.ts: read
+- ~/.cache/threadsift-compat/src/test/node-environment.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/agent-token-budget.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-revision-read.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-section-in-view.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/WaitingLinks.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-author-thread.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/Screen.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/schema/restore-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-manifest.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/jump-to-comments.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-generation-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/SetupScreen.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/access/ResetParts.tsx: read
+- ~/.cache/threadsift-compat/src/test/reddit-link.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/document-path.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-paste-field.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-status.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-sign-out.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-opening.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterRow.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-links-dropped.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/item-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/PasteCard.tsx: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/pages.css: read

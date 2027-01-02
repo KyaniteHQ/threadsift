@@ -1,0 +1,99 @@
+### S50-1 Retired reading position in the stored-state check
+- Kind: removal
+- What: The exemption still classifies readingProgress as an Item column.
+- Places: tools/checks/writes/derived-rows.ts:320 (SOURCE_OF_NOTHING.items).
+- Proof: 0bc2eac0 replaced reading position with opened. Only schema, trigger exclusions and Export omission remain in product code (src/core/schema/item-tables.ts:54, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31). The check accounts for each column at tools/checks/writes/stored-state-rules.ts:327. Keep opened.
+- Needs a step first: Preserve progress as opened on every database as in migrations/0002_one_digest.sql:210–212. Drop the exemption with the column in the baseline. Verify a fresh Export restores before retiring old copies.
+
+### S50-2 Cross-build warning in deletion lint
+- Kind: removal
+- What: Remove only “a newer build” from the diagnostic.
+- Places: tools/checks/lint/listed-file-deletes.ts:109 (listed).
+- Proof: A newer writer requires overlapping builds. Restore and later writes can still add files during a listing. Keep the rule and key filtering at src/core/compose/file-cleanup.ts:73.
+- Needs a step first: none for the message.
+
+### S50-3 Documentation exemption for planned paths
+- Kind: removal
+- What: “not built” exempts the entire line from path checks.
+- Places: tools/checks/doc-refs.ts:13,152 (PLANNED).
+- Proof: 3f025dee removed the last such wording. A case-insensitive search of current Markdown including hidden directories found no match. The exemption serves a former documentation convention. Ordinary missing-path diagnostics at lines 153–155 suffice.
+- Needs a step first: none.
+
+### S50-4 Reconstruct the schema before a selected migration
+- Kind: removal, my choice
+- What: Seed mode builds the earlier schema by copying every migration except the last. The folder override also permits stopping at a historical migration.
+- Places: tools/checks/migration-dry-run.ts:19–20,36–59,75–91,102 (seeded, --seed, --migrations).
+- Proof: 60599b73 introduced this for the overview job migration. With one baseline the earlier directory is empty and openDatabase creates only the ledger before seed SQL runs (src/targets/node/database.ts:49–70). Removing seed mode loses synthetic upgrade rehearsal. Keep the folder override for testing candidate SQL against a real database copy, the normal runner and forward comparison.
+- Needs a step first: Finish rehearsing the owner's conversion and replace the chain with the baseline.
+
+### S50-5 Rehearse a downgrade to the prior schema
+- Kind: removal, my choice
+- What: Optional rollback SQL runs on the migrated copy and compares it with the original database.
+- Places: tools/checks/migration-dry-run.ts:17–20,76,88,104 and tools/checks/migration-compare.ts:1,16,66–77,171–212 (rolledBack, sequence comparison and helpers).
+- Proof: 60599b73 used this to undo the overview migration. Only --rollback calls rolledBack. Removing it loses the general check of downgrade SQL against schema, data, ledger and ID counters. Forward checks at tools/checks/migration-compare.ts:158–169 remain useful. Keep transaction failure handling.
+- Needs a step first: Complete any rollback rehearsal needed for the owner's conversion.
+
+### S50-6 Duplicate missing-source refusal
+- Kind: removal
+- What: A second branch repeats the CLI argument refusal.
+- Places: tools/checks/migration-dry-run.ts:93 (dryRun).
+- Proof: Lines 82–84 require exactly one input. A defined path resolves or throws at lines 61–69, and seeded returns a path or throws. No successful selection at lines 89–91 can be undefined. Narrow the inputs at selection and retain the first rejection.
+- Needs a step first: none.
+
+### S50-7 Unread equality metadata
+- Kind: removal
+- What: The write checker carries the module and table on every internal equality without consulting either.
+- Places: tools/checks/writes/comparison-findings.ts:44–49,83,124 (Equality).
+- Proof: The only consumers are returningValues at lines 159–175 and columnsNamed at lines 277–279. They read only column and value. Keep the table lookup that establishes a column and the module passed into the lookup.
+- Needs a step first: none.
+
+### S50-8 Empty table name for a known claim
+- Kind: removal
+- What: The forgottenRow diagnostic falls back to an empty name even after proving that a table exists.
+- Places: tools/checks/writes/claim-findings.ts:99 (write.table?.variable).
+- Proof: Line 89 exits for empty fences. Every surviving fence requires table !== null at lines 155–161. Narrow the table explicitly here. The other message at line 76 lacks that guarantee.
+- Needs a step first: none.
+
+### S50-9 Duplicate raised-column test
+- Kind: removal
+- What: returningValues retests whether a column rises after excluding all rising names.
+- Places: tools/checks/writes/comparison-findings.ts:172–175 (second isRaised call).
+- Proof: risingNames at lines 133–145 visits the same CallExpressions and adds every raised changed column's name. If the names match and the name is absent from rising, the column cannot be raised. Keep the name match and the exclusion at line 172.
+- Needs a step first: none.
+
+## Looked old but stays
+- tools/checks/writes/derived-rows.ts:35,251–252 covers a Restore with inconsistent generations, including altered rows as exercised in test/served-reads.test.ts:118–131.
+- tools/checks/writes/derived-rows.ts:101 covers a current verification wait (test/x-verify-job.test.ts:264–268). No listed change ends it.
+- tools/checks/writes/derived-rows.ts:223,400 covers current Provider changes and periodic work (src/core/digest-state/digest-sweep.ts:56–79).
+- tools/checks/table-owners.json:63,78 both concern current ID counters. The local sqliteSequence declaration at src/features/backup/core/restore-sequences.ts:12 falls outside the import lookup in tools/checks/lint/state-owner.ts:54.
+- tools/checks/library-change-triggers.ts:6 supports emitting all triggers or regenerating those for a rebuilt table. The Worker still splits statements at src/targets/worker/migrate.ts:47.
+- tools/checks/writes/comparison-findings.ts:257 and tools/checks/writes/revision-findings.ts:36 protect against late answers from the same build.
+- tools/checks/test-network-guard.ts:37 still blocks the current X embed request (src/features/x/core/x-verify.ts:45). Only recording it as a test failure is exempted.
+
+## Files
+- read tools/checks/check-automation.ts
+- read tools/checks/check-screens.ts
+- read tools/checks/check-size.ts
+- read tools/checks/check.ts
+- read tools/checks/doc-refs.ts
+- read tools/checks/host-reach.ts
+- read tools/checks/library-change-triggers.ts
+- read tools/checks/lint/bound-encryption.ts
+- read tools/checks/lint/index.ts
+- read tools/checks/lint/listed-file-deletes.ts
+- read tools/checks/lint/no-item-insert.ts
+- read tools/checks/lint/preset-adjustments.ts
+- read tools/checks/lint/require-tsconfigs.ts
+- read tools/checks/lint/state-owner.ts
+- read tools/checks/lint/syntax.ts
+- read tools/checks/migration-compare.ts
+- read tools/checks/migration-dry-run.ts
+- read tools/checks/table-owners.json
+- read tools/checks/tables.ts
+- read tools/checks/test-network-guard.ts
+- read tools/checks/writes/check-stored-state.ts
+- read tools/checks/writes/check-writes.ts
+- read tools/checks/writes/claim-findings.ts
+- read tools/checks/writes/comparison-findings.ts
+- read tools/checks/writes/derived-rows.ts
+- read tools/checks/writes/revision-findings.ts

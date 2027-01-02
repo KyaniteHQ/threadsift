@@ -1,0 +1,115 @@
+# S42: sample Instance, screenshots, social preview, CI scripts, UI notes, Vite plugins
+
+### S42-1 Two CSS class names of the deleted prototype in the screen measurement
+- Kind: removal
+- What / which older thing it serves: `savedText = ".prose, .cm-text, blockquote"` looks for the containers of saved text by the class names of the design prototype. The prototype's files left the repository on 24 December. The app draws saved text in `.md`.
+- Places: `tools/screenshots/measure.ts:42` (`savedText`, the parts `.prose` and `.cm-text`), read at `tools/screenshots/measure.ts:112`. No other place: no CSS, component, test or doc names either class.
+- Proof: `git grep -E 'cm-text|\bprose\b' -- web design tools extension src` finds only this line and an English sentence in `tools/extension-save-target.ts:40`. The class on saved text is `md` (`web/src/reader/PostText.tsx:55`). `git log -S'cm-text'` gives three commits. f83eee00 (26 November 2026, #795) added it in `design/prototype/kits/`, d320395e (24 December 2026, #1160) deleted those files, and 4cf0345f (25 December 2026, #1247) wrote the selector into the first version of this tool, one day after the class was gone. `git log -S'"prose' -- web tools design` finds nothing. So the two names never matched the real app.
+- Must keep working: `blockquote` stays, because saved text and the note box draw it. The second half of the test, `sentence.length > ...`, stays: it is what exempts a link inside a sentence today. Do not swap in `.md` as part of the removal, because that would change what `smallTargets` reports.
+- Needs a step first: none
+- Confidence: high
+
+### S42-2 The sample library sends a `mouseup` event that nothing hears
+- Kind: removal
+- What / which older thing it serves: a dead step of the tool that keeps the sample Highlights. It sends a made-up `mouseup` after it selects the text. It serves no known older build: the web app listened to `selectionchange` and `pointerup` already on the day the line was written.
+- Places: `tools/sample-instance/seed-highlights.ts:40`
+- Proof: `git grep -E 'mouseup|onMouseUp'` finds only this line. The app reads a selection in `web/src/reader/use-selection-draft.ts:48-51` from `selectionchange`, `pointerdown`, `pointerup` and `pointercancel`. The line came with 00cd0c87 (28 November 2026, #882). In that commit `web/src/use-selection-draft.ts:48-51` has the same listeners. `git log -S'mouseup' -- web` and `git log -S'onMouseUp' -- web` find no commit.
+- Must keep working: the `selectionchange` event on line 39 and the click on lines 46 to 50. They open the Highlight button and press it.
+- Needs a step first: none
+- Confidence: high from reading. I did not run it. `pnpm run check:screens` keeps both sample Highlights and would fail at the wait for "Remove" if the event mattered.
+
+### S42-3 The keep-alive time of the stub AI server
+- Kind: removal
+- What / which older thing it serves: the time when the sample Instance called the stub as an OpenAI-compatible HTTP Provider and could reuse one connection for many calls. Those Providers are gone.
+- Places: `tools/sample-instance/stub-provider.ts:67` (the option `{ keepAliveTimeout: KEEP_ALIVE_MS }`) and the name `KEEP_ALIVE_MS` in the import on `tools/sample-instance/stub-provider.ts:6`. The constant in `tools/sample-instance/loopback.ts:6` stays, because `tools/extension-save-target.ts:16,56` uses it for servers that Chrome calls.
+- Proof: the only caller of the stub is the fake `claude` program, whose last branch starts a new `curl` for each task (`tools/sample-instance/fake-claude.ts`, `PROGRAM`). The program ends after one request, so its connection is never used again. 8a01648e (28 December 2026, #1392) added the option when the stub still answered `/v1/models` and chat requests over HTTP. 6a584e54 (30 December 2026, #1439) removed the OpenAI-compatible Provider and moved the stub behind the fake `claude`. No lint rule asks for the option now: `git grep -E 'keepAliveTimeout|bounded-waits' -- tools oxlint.config.ts` finds only the two servers.
+- Must keep working: `createServer`, `onFreePort` and `stopped` stay as they are.
+- Needs a step first: none
+- Confidence: high that no connection is reused; low effect either way
+
+### S42-4 Rules that guard the data files of the deleted prototype
+- Kind: unsure
+- What / which older thing it serves: `design/prototype/`, whose tracked files are gone. The UI notes and dev servers still refuse its `data.json` and `img/`. These files were never tracked, so a copy can still lie in the owner's checkout. Only that makes the rules useful.
+- Places: `vite.web.config.ts:21-22` (`PRIVATE_FILES`), `test/dev-server-files.test.ts:18`, `.gitignore:1-2`, `.dockerignore:3`, `AGENTS.md:88` (first sentence), `docs/architecture/development-environment.md:65` (the words "the prototype's data"). In my share the only link is `tools/ui-notes/dev-server.ts:128`, which loads `vite.web.config.ts`.
+- Proof: `design/` holds only `system/`. The prototype came with c26d4c76 (4 November 2026), and d320395e (24 December 2026, #1160) deleted its files. A search for `prototype` over the tree finds nothing that writes or reads these paths.
+- Must keep working: the refusal of `.env`, `.dev.vars`, `.data`, `.cloudflare` and `docs/private`, the test of it, and the general rule that saved content stays out of git.
+- Needs a step first: yes. The owner deletes `design/prototype/` or moves it out of every checkout. If a rule goes first, his real saves could be committed, copied into an image build or served on the UI notes link. Read-only check, in each checkout and worktree: `ls -A design/prototype`. "No such file or directory" means none is left.
+- Confidence: high that the current app needs none of it; the check above settles the removal
+
+### S42-5 The owner key in the info file of the screenshot server
+- Kind: unsure
+- What / which older thing it serves: no known older build. The screenshot server writes the owner key of its throwaway sample library into the info file, and nothing in the repository reads it.
+- Places: `tools/screenshots/info.ts:11` (`ownerKey` in `InfoSchema`), `tools/screenshots/serve.ts:37`
+- Proof: `readInfo` has one caller, `tools/screenshots/shoot.ts:63`, which uses `ids`, `empty`, `base` and `cookie`. `git grep ownerKey -- .claude docs skills` finds no instruction to use it, and `.claude/skills/layout-check/SKILL.md` names only the cookie and `base`. ea72726c (30 December 2026, #1451) added it on purpose and says only that the file is readable by its user alone.
+- Must keep working: `Instance.ownerKey` in `tools/sample-instance/instance.ts:47` stays, because `tools/ui-notes/serve.ts:26` writes it to the key file it prints.
+- Needs a step first: none
+- Confidence: medium. A person or an agent may read it from the file by hand to try a screen that asks for the owner key. The owner's word settles it.
+
+## Looked old but stays
+- `tools/theme-script.ts:21` falls back to a row's default: a first visit has nothing in browser storage, and `cacheChoices` stores only the settings it knows, so a key can be missing.
+- `tools/theme-script.ts:5,31` second address `/theme-script.js`: the dev server serves the script there, because a hashed file exists only in a build.
+- `tools/worker-headers.ts`: Cloudflare serves files without the Worker for most paths, so it needs `_headers`; the container uses the same constants.
+- `tools/sample-instance/instance.ts:90` `withoutSetupCode`: `src/targets/node/setup-code.ts:12` still prints that line, and the tool must not repeat the code.
+- `tools/sample-instance/instance.ts:241` database header: a write needs it today, so that a tab from before a Restore cannot change the new library.
+- `tools/sample-instance/library-x.ts`, `seed-wire.ts` thread JSON in `content`: the bot's `save` command sends the same form today (`bot/scripts/threadsift.sh:665`).
+- `tools/sample-instance/seed-wire.ts:11` `images: []`: the schema fills it in when absent, so it is redundant, but it is a valid value of today's form and serves no older one.
+- `tools/sample-instance/seed-types.ts:9-11` two ways to give a Digest: supplied with the Paste, or made by the Provider. Both are current.
+- `tools/sample-instance/stub-provider.ts:26` strips quotes and brackets from a reason: `plainText` in `src/core/contract/plain-text.ts` refuses them, and the owner can paste any title into the UI notes Instance.
+- `tools/sample-instance/stub-provider.ts:58` two kinds of input: Digest tasks and Related Items tasks both reach it.
+- `tools/sample-instance/seed-tidying.ts`, `seed-waiting-links.ts`: they write today's columns directly, because no route creates these states on demand. `caller` null means the app's own tidying, a name means an agent.
+- `tools/sample-instance/saved-dates.ts` changes `saved_at` in the database: the pictures need Items of different ages and no route sets a date.
+- `tools/sample-instance/signed-in-page.ts:78-88` and `tools/screenshots/session.ts:18-31` set the Look twice: the browser keeps its own copy for the first paint and pending choices, and the Instance keeps the shared one.
+- `tools/screenshots/measure.ts:26-31` `--vh`: `design/system/tokens.css:70` defines it for a host that draws the app at another height.
+- `tools/screenshots/measure.ts:39-40` `summary`, `[role='tab']`, `[role='switch']`: a general list of controls, so that the measurement also sees one that a later edit adds.
+- `tools/screenshots/measure.ts:38`, `tools/screenshots/shoot.ts:112,116` class names `.vh`, `.skip`, `.reader`, `.st-list`, `.pg-ghost`, `.it-ghost`: all still drawn by the web app.
+- `tools/screenshots/shoot.ts:71-90` paths and names: each page exists in `web/src/base/address.ts`.
+- `tools/social-preview/card.css`, `build.ts`: every class and token is used by the card, and Besley and Atkinson Hyperlegible Next are the faces of the default Style.
+- `tools/start-check.sh`: `gate.yml` and `release.yml` start the new image on an empty volume, which is a check of today's build.
+- `tools/tested-tree.sh`: reuses the check of a merged pull request for the same tree. The refusal of a renamed gate file and of a rerun without all jobs are safety checks.
+- `tools/test-scratch.ts:18-34` removal of old folders: a crashed or killed test run of today's build leaves them.
+- `tools/test-scratch.ts:42-51` second place for the folder: macOS and small containers have no large `/dev/shm`.
+- `tools/ui-notes/dev-server.ts:18,58` answers sign-out itself: a press of Sign out would end the one session that every device on the link shares.
+- `tools/ui-notes/dev-server.ts:81-93` removes Vite's own exit listener: the tool must stop its parts in order.
+- `tools/ui-notes/look-file.ts`: reads a Look in today's schema and refuses any other.
+- `tools/ui-notes/show-link.ts:11,64` 12 hours: the lifetime of a link of the owner's `show` command, not a support window.
+
+## Files
+- tools/sample-instance/instance.ts: read
+- tools/sample-instance/library-articles.ts: read
+- tools/sample-instance/library-x.ts: read
+- tools/sample-instance/loopback.ts: read
+- tools/sample-instance/pictures.ts: read
+- tools/sample-instance/resources.ts: read
+- tools/sample-instance/rig.ts: read
+- tools/sample-instance/saved-dates.ts: read
+- tools/sample-instance/scratch.ts: read
+- tools/sample-instance/seed-highlights.ts: read
+- tools/sample-instance/seed-tidying.ts: read
+- tools/sample-instance/seed-types.ts: read
+- tools/sample-instance/seed-waiting-links.ts: read
+- tools/sample-instance/seed-wire.ts: read
+- tools/sample-instance/seed.ts: read
+- tools/sample-instance/seeded.ts: read
+- tools/sample-instance/sequence.ts: read
+- tools/sample-instance/signed-in-page.ts: read
+- tools/sample-instance/stub-provider.ts: read
+- tools/screenshots/info.ts: read
+- tools/screenshots/measure.ts: read
+- tools/screenshots/serve.ts: read
+- tools/screenshots/session.ts: read
+- tools/screenshots/sheet.ts: read
+- tools/screenshots/shoot.ts: read
+- tools/social-preview/build.ts: read
+- tools/social-preview/card.css: read
+- tools/start-check.sh: read
+- tools/system-css.ts: read
+- tools/test-passed-per-file.ts: read
+- tools/test-scratch.ts: read
+- tools/tested-tree.sh: read
+- tools/theme-script.ts: read
+- tools/ui-notes/dev-server.ts: read
+- tools/ui-notes/look-file.ts: read
+- tools/ui-notes/serve.ts: read
+- tools/ui-notes/show-link.ts: read
+- tools/ui-notes/stop-deadline.ts: read
+- tools/worker-headers.ts: read

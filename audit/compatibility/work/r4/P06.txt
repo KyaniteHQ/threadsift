@@ -1,0 +1,168 @@
+# P06 findings
+
+### P06-1 Comment ids with letters and in any letter case
+- Kind: removal
+- What / which older thing it serves: `CommentId` accepts `[A-Za-z\d]`, lower-cases the id and allows 29 characters. Letters and case belong to Reddit's base-36 comment ids, which no build reads or stores any more.
+- Places: `src/core/contract/comment-id.ts:3-9` (`COMMENT_ID_MAX`, `CommentId`); users `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`; `src/core/contract/x-wire.ts:4,9` borrows the number for `X_STATUS_ID_MAX`
+- Proof: Commit c41ba5df (#834) added `.toLowerCase()` for Reddit ids and says "X reply ids are digits, so they keep their value". 29 is "32 less the prefix" `t1_` (commit de5a7793, #806). Commit 1a54df54 (#1438) removed every reader of Reddit comments. Today `threadNodesOf` has one caller, `src/features/x/core/x-thread.ts:152`, and its ids pass `StatusIdSchema` (digits only, `x-wire.ts:11-14,74`). The only other id is `more_<n>` (`src/features/source/core/thread-rows.ts:18`), which `CommentId` refuses already. `StatusIdSchema` can therefore take the place of `CommentId` and the file can go; the limit then lives in `x-wire.ts`. Afterwards an id with letters is refused (400) in `keptComments` and in a Highlight target, where today it is accepted and matches nothing. A limit must stay as an input check; only its origin is old.
+- Needs a step first: the owner's databases must have run `0002_one_digest.sql` (it deletes Reddit comments). That file sets Highlights of Reddit Items to `gone` but leaves their `comment_id` (line 149). `HighlightTargetSchema` also describes answers, and Restore checks `kept_comments` and `from_comments` with `CommentId`, so look for `highlights.comment_id`, `digests.from_comments` and `supplied_digests.kept_comments` that hold letters, and convert them without losing the Highlight.
+
+### P06-2 A comment without an author
+- Kind: removal
+- What / which older thing it serves: The `comment` kind of `CommentNodeSchema` allows `author: null`, for deleted Reddit accounts.
+- Places: `src/core/contract/comment-node.ts:15`; readers of the null: `web/src/reader/KeptComment.tsx:95`, `src/features/item-note/core/item-note.ts:131-134` (the branch for an empty handle)
+- Proof: Commit 1a54df54 changed the author of a parsed comment from `string | null` to `string` (`src/features/source/core/thread-parse.ts:38`, `Writer.author` at 21), and `StoredReply.author` is a required `XHandle` (`x-wire.ts:76`). Every `comment` row comes from there. A null author exists only in the `more` row (`thread-rows.ts:23`) and, in an Export, in rows that were not kept (`keptRowsOfItems`, `src/features/item/core/thread-read.ts:138`); both become `more` or `stub` nodes, which carry no author. `CommentRow.author` and the column stay nullable for those rows; `nodeOf` (`comment-view.ts:137`) needs a check or a union in their place.
+- Needs a step first: Reddit comments deleted by `0002_one_digest.sql`, as in P06-1
+
+### P06-3 Comments drawn for a Source other than X
+- Kind: removal
+- What / which older thing it serves: `KeptComment` has a second head with the author's name for every Source except X. It drew Reddit comments.
+- Places: `web/src/reader/KeptComment.tsx:95,103-107`; the class `.cm-author` at `web/src/reader/reader.css:534-539`; the `source` prop handed down only for it in `web/src/reader/Comments.tsx:28,31,44,47,51,58-69,100,113,117,161`
+- Proof: Found by following `CommentNode` from `comment-node.ts`. `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the `threads` table refuses another Source (`src/core/schema/thread-tables.ts:33`), and comments are shown only when the Item has a `threads` row (`commentsOf`, `thread-read.ts:91`). `source === "x"` is always true here. The `cm-head` line with `AUTHOR_LABEL` stays, for a reply by the post's author.
+- Needs a step first: `0002_one_digest.sql` applied, which drops Reddit rows from `threads`
+
+### P06-4 A "more" stub below another comment
+- Kind: removal
+- What / which older thing it serves: The code allows a `more` row with a parent and a depth. Reddit's trees had such stubs at any place; X has at most one, at the end of the top level.
+- Places: `src/core/contract/comment-node.ts:25` (`...Place` of the kind `more`); `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`)
+- Proof: `moreNode(position)` is the only maker of the kind, and it always writes `parentId: null, depth: 0` (`thread-rows.ts:16-30`). Commit 1a54df54 removed its `parentId` and `depth` parameters with `MoreEntry`. The second half of the condition is never reached. The two fields of the `more` node are always null and 0; they can be dropped from the schema or typed as these constants, because the web tree reads `parentId` and `depth` of every node alike.
+- Needs a step first: none beyond P06-1
+
+### P06-5 "Removed" and "from a bot" in the texts about dropped comments
+- Kind: removal
+- What / which older thing it serves: The text for the reason `dropped` says that a comment was "removed, empty, from a bot or only a short agreement". Two of the four causes were Reddit's `[deleted]`/`[removed]` bodies and AutoModerator.
+- Places: reason `dropped` in `src/core/contract/comment-node.ts:23`; the texts at `src/core/contract/reader-text.ts:12` and `web/src/reader/reader-text.ts:97`
+- Proof: `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4-6`) is the only thing that makes a comment not eligible (`thread-parse.ts:50`), and it knows two causes: an empty body and a short agreement. Commit 1a54df54 deleted `REMOVED_BODY`, `DELETED_BODY` and `BOT_ACCOUNTS` from it and left the texts. Only the words go. The reason `dropped` stays, for a reply such as "lol" that has an answer.
+- Needs a step first: none
+
+### P06-6 `OWNER_RESET_CODE` in the pattern of `CodeText`
+- Kind: removal
+- What / which older thing it serves: `CodeText` also marks `OWNER_RESET_CODE` as code. It served the reset screen that sent its texts through this component.
+- Places: `web/src/access/CodeText.tsx:3` (`CODE_NAMES`)
+- Proof: The only uses are `web/src/access/CodeStep.tsx:57,60`, with `SETUP.codeWhereContainer` and `SETUP.codeWhereWorker`, which explain the setup code and do not name `OWNER_RESET_CODE`. Commit f9abb515 (#997) removed the uses with `RESET.container`, `RESET.remove` and `LOGIN.needsKey`. The reset texts that name the variable today (`web/src/base/access-text.ts:129-180`) are drawn without `CodeText`.
+- Needs a step first: none
+
+### P06-7 The attribute `data-choice`
+- Kind: removal
+- What / which older thing it serves: A marker on each row of `ChoiceList`, for a script that measured the heights of the model and effort lists.
+- Places: `web/src/settings/ChoiceList.tsx:91`
+- Proof: No stylesheet, script, test or smoke file names `data-choice`; this line is the only hit in the repository. Its reader, `querySelectorAll("[data-choice]")` in `web/src/settings/ModelRegion.tsx`, came with commit 5218ebc4 and was removed by commits d912940c and 6a584e54 (#1439).
+- Needs a step first: none
+
+### P06-8 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: Two variables that let a deploy use a database and a bucket whose names do not follow the Worker. They serve Workers that an earlier build set up under other names.
+- Places: `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-69` and the stubs at 73-74; `docs/guides/self-hosting.md:234`
+- Proof: Today's build names each resource after its Worker, and `cf deploy` creates them under these names, so an install that starts empty never has others. Before, the names were free: they stood in `wrangler.jsonc` and then in `cloudflare.names.json` (commit 10a9d8e9, #1213). Commit b51bfc0e (#1221) replaced that file by the two variables. The changelog gives the same reason ("when yours have other names, give them on each deploy"), and the guide describes them only under Update. The test calls its values `old-library` and `old-files`. What is lost: a deploy onto an existing database or bucket with a name of its own. The live demo ignores both variables already.
+- Needs a step first: the owner compares the names of the D1 database and the R2 bucket of each of his own Workers with `<worker>` and `<worker>-files`. If one differs, he first moves that Instance with an Export and a Restore. Otherwise the next deploy binds an empty library.
+
+### P06-9 Guide for a rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: The section Rollback says how to run an older image or Worker version on a newer database, and how to undo a schema with a hand-written rollback file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-193`; the sentence "or a rollback after a newer one migrated the database" at 118
+- Proof: No part of today's build reads or writes a rollback file, and the repository holds none. The section only serves another build. What he loses: the steps to go back after a bad release once others use it, among them the D1 Time Travel command, which also recovers from data loss without any older build; keep that command as a recovery step. Line 193 describes the live demo's own answer to a failed deploy in `tools/live-deploy.sh` and belongs to the normal deploy, so it stays there or moves to Live demo. "Copying a container's database file" (195-200) stays as the way to back up.
+- Needs a step first: none
+
+### P06-10 Dry run of a migration, with its rollback and seed options
+- Kind: removal, my choice
+- What / which older thing it serves: The section tells how to try pending migrations on a copy of an existing database, and `--rollback` checks a file that turns the new schema back into the older one.
+- Places: `docs/architecture/ci-releases-and-rollback.md:71-77`, the link at 192; the tool is `tools/checks/migration-dry-run.ts` with `tools/checks/migration-compare.ts`
+- Proof: With empty storage and one baseline no migration is pending and nothing precedes the newest file. `--seed` fills a database at all migrations except the newest one (`seeded`, `migration-dry-run.ts:41-66`), so with one file it has no schema to fill. No script, hook or workflow calls the tool; the doc is its only reference. What he loses: a safe rehearsal for every later conversion of real data.
+- Needs a step first: convert his own databases first, because this tool is the rehearsal for that conversion
+
+### P06-11 How to write a migration that copies a table
+- Kind: removal, my choice
+- What / which older thing it serves: Rules for a migration that rebuilds a filled table, so they only serve data of an earlier schema.
+- Places: `docs/architecture/ci-releases-and-rollback.md:64-69`
+- Proof: The one baseline creates empty tables. Of today's files only the chain after `0000` copies tables (such as `migrations/0002_one_digest.sql:13-42,163-177`), and it goes with the baseline. What he loses: measured facts about D1 (the 30 s limit, `defer_foreign_keys`) that the first schema change after v1.0.0 needs again. Keep them if he expects such a change soon.
+- Needs a step first: the new baseline is in place on his Instances
+
+### P06-12 "Before you update" in every release note
+- Kind: removal, my choice
+- What / which older thing it serves: The release steps tell agents to write, for each change, the rollback floor, manual steps and the Extension and bot versions that this Instance expects. All of it speaks to somebody who comes from an older build.
+- Places: `docs/architecture/ci-releases-and-rollback.md:141` (the part in quotes and brackets), 181 (last sentence)
+- Proof: No tool reads the heading: `releaseSection` and `unreleasedNotes` in `tools/release-changelog.ts` copy the section whole. The rule keeps producing text about older callers; the present `## Unreleased` holds a long list of "Breaking" entries for agents, scripts and bots that do not exist. Past entries are history and stay. What he loses: after v1.0.0 self-hosters need such a part, so the rule could come back then. Until then "what changed" is enough.
+- Needs a step first: he has updated his own Instances, Extension and bot, since the present text is his list of steps
+
+### P06-13 "A patch release never carries a migration"
+- Kind: removal, my choice
+- What / which older thing it serves: A promise to somebody who follows an image tag such as `1.4`: a patch can replace or be replaced by another patch of the line on the same database.
+- Places: `docs/architecture/ci-releases-and-rollback.md:146`; the check is `refuseMigrations` and `patchBaseline` in `tools/release.ts:44-70,116-121,171-175` with `migrationChanges` in `tools/release-git.ts:105`
+- Proof: No stable release exists, so no patch release can be made today, and no running part depends on the rule: the container and the Worker apply pending migrations at their start whatever the version is. It is a general mechanism for later releases. What he loses: the promise in the self-hosting guide that `1.4` is a low-risk tag.
+- Needs a step first: none
+
+### P06-14 The newest migration as a cross-check of the running build
+- Kind: removal, my choice
+- What / which older thing it serves: Step 5 of "Which build an Instance runs" compares the newest applied migration with that of a commit, to tell an older from a newer build.
+- Places: `docs/architecture/ci-releases-and-rollback.md:106-118`
+- Proof: With one baseline each build has the same newest migration, so the comparison always matches and says nothing. The text itself says "the digest decides", and steps 1 to 4 give that answer alone. What he loses: a rough second sign once new migrations exist.
+- Needs a step first: the new baseline
+
+## Looked old but stays
+- `supportsSonnet56`, `src/targets/node/claude-code.ts:48-57`: the owner installs Claude Code himself, so its version varies; an older one cannot run the recommended model.
+- `DOCUMENTED_MODELS` with `source: "fixed"`, `src/targets/node/claude-models.ts:34`: used when the CLI gives no model list within its deadline.
+- Optional and nullable fields of `CatalogSchema`, `EnvelopeSchema` and `ModelSchema`, and `.catch`/`.default` beside them: answers of Codex and Claude Code, which are outside programs with their own releases.
+- `RELEASE_ID` with optional minor number and date, `claude-models.ts:11`: today's model names come in all these forms.
+- `reserveCodexHome` and `chmod`, `src/targets/node/codex-home.ts:80-94`: the home can be a folder that the operator made, and the check refuses foreign instructions in it.
+- The folder `older` in `test/codex-pictures.test.ts:48`: pictures of another Codex run in the same home.
+- `surfacesPass` and `src/targets/node/codex-check.ts` ("the check before an update"): a check of a new Codex version, not of a Threadsift version.
+- `MODES` with `production` in `cloudflare.config.ts:7`: a check of the mode that `cf` and Vite pass.
+- `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, `cloudflare.config.ts:19`: Workers Builds sets it today.
+- `keep_bindings`, `cloudflare.config.ts:46-50`: keeps variables that an owner sets in the dashboard today.
+- The stub reason `not-saved`: an X reply whose parent X did not return (`walk`, `x-thread.ts`), and `postedAt: null`, which the X reading still allows.
+- `AGREEMENT_ONLY`, `comment-filter.ts`: filters X replies too.
+- `isPlainCodeDrop` for an empty body: a pasted or bot-sent X reply can have an empty `text`.
+- `innerHeight` after `.reader-slot` in `web/src/reader/comment-fold.ts:16`, and `name`/`value` of `CheckOption`: no older build behind them, only general code quality.
+- `test/clock-set-back.test.ts`: a wrong clock of the machine, not older data.
+- Uploading the Extension alone before `v1.0.0`, `ci-releases-and-rollback.md:157-163`: the way to the stores today; it ends by itself with the first stable tag.
+- The service account key as a fallback for the Chrome sign-in, line 168: a second way to configure the workflow (`if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''`), not an older form.
+- "Copying a container's database file", lines 195-200: needed for any backup by hand.
+- The rules about `previous`, `expected` and claims in `claim-findings.ts` and `check-writes.test.ts`: races inside one build.
+
+## Files
+- /home/user/ts-src/test/check-writes.test.ts: read
+- /home/user/ts-src/tools/checks/writes/check-writes.ts: read
+- /home/user/ts-src/tools/checks/check.ts: read
+- /home/user/ts-src/.github/workflows/check.yml: read
+- /home/user/ts-src/web/src/kit/CheckOption.tsx: read
+- /home/user/ts-src/test/network-guard-cases/child-process.case.ts: read
+- /home/user/ts-src/web/src/settings/ChoiceList.tsx: read
+- /home/user/ts-src/docs/architecture/ci-releases-and-rollback.md: read
+- /home/user/ts-src/CLA.md: read
+- /home/user/ts-src/tools/checks/writes/claim-findings.ts: read
+- /home/user/ts-src/test/claim-fixtures.ts: read
+- /home/user/ts-src/web/src/base/clamp.ts: read
+- /home/user/ts-src/src/core/contract/classified-error.ts: read
+- /home/user/ts-src/src/targets/node/claude-code.ts: read
+- /home/user/ts-src/src/targets/node/claude-models.ts: read
+- /home/user/ts-src/web/src/base/clear-on-escape.ts: read
+- /home/user/ts-src/src/targets/node/cli-capture.ts: read
+- /home/user/ts-src/test/cli-process-ends.test.ts: read
+- /home/user/ts-src/src/targets/node/cli-process.ts: read
+- /home/user/ts-src/test/cli-sign-in.test.ts: read
+- /home/user/ts-src/web/src/base/clock-deadline.ts: read
+- /home/user/ts-src/test/clock-fixtures.ts: read
+- /home/user/ts-src/test/clock-set-back.test.ts: read
+- /home/user/ts-src/tools/sample-instance/clock.ts: read
+- /home/user/ts-src/test/cloudflare-config.test.ts: read
+- /home/user/ts-src/cloudflare.config.ts: read
+- /home/user/ts-src/src/core/contract/code-points.ts: read
+- /home/user/ts-src/web/src/reader/CodeBlock.tsx: read
+- /home/user/ts-src/web/src/access/CodeStep.tsx: read
+- /home/user/ts-src/web/src/access/CodeText.tsx: read
+- /home/user/ts-src/src/targets/node/codex-boundary.ts: read
+- /home/user/ts-src/src/targets/node/codex-check.ts: read
+- /home/user/ts-src/src/targets/node/codex-cli.ts: read
+- /home/user/ts-src/test/codex-fixtures.ts: read
+- /home/user/ts-src/src/targets/node/codex-home.ts: read
+- /home/user/ts-src/test/codex-outcome.test.ts: read
+- /home/user/ts-src/test/codex-pictures.test.ts: read
+- /home/user/ts-src/src/targets/node/codex-pictures.ts: read
+- /home/user/ts-src/src/targets/node/codex-process.ts: read
+- /home/user/ts-src/src/targets/node/codex-protocol.ts: read
+- /home/user/ts-src/test/codex-surface.test.ts: read
+- /home/user/ts-src/web/src/kit/Command.tsx: read
+- /home/user/ts-src/src/features/source/core/comment-filter.ts: read
+- /home/user/ts-src/web/src/reader/comment-fold.ts: read
+- /home/user/ts-src/src/core/contract/comment-id.ts: read
+- /home/user/ts-src/src/core/contract/comment-node.ts: read

@@ -1,0 +1,35 @@
+## Covered
+- P08-3 -> T07-1 (columns, optional, `sameNames`, `tableOfOtherBuild`, code, texts, variant, doc line) and T07-3 (the two reads of the manifest, `restore-check.ts:24,50`). Its "take a fresh Export afterwards" is not needed for reading: the schema ignores unknown fields, as T07-1 says
+- P09-4 -> T07-1 (every place, also the helper `withTableLayout`; `layoutOf` stays for the Daily copy, as in T07-1 and T09-2)
+- Q2-2 -> T07-1 (same places, same verdict "my choice", same loss)
+- P09-7 -> T07-4 (every place, also `test/zip-fixtures.ts:26`)
+- P32-3 -> T07-4
+- Q2-12 -> T07-4 (also `NEWEST_APPLIED`, `export-format.ts:161`)
+- P33-2 -> T06-2 (`Standing`, `standingReads`, `standingOf`, `openedZip`, `UnitInput.migration`, doc line 37); the repeated comparison itself is T06-1
+- P29-1 -> T26-1 (every place, same conversion); it contradicts T07-7, see the change below
+- Q2-6 -> T26-1; it contradicts T07-7, see the change below
+- P32-2 -> T07-1 (`other-build`), T07-3 (`ReleaseSchema`, the variant with `format: 3`), T07-2 (the advice in the texts) and T07-6 (`other-release`); its wish to drop the code `other-release` contradicts T07-6, see the change below
+
+## Changes to known entries
+### CHANGE T07-7
+- From: P29-1, Q2-6
+- Correct: the half about the tag `v2` of sealed secrets is wrong there and has to leave T07-7. T26-1 is right and is the only entry for it. T07-7 says the tag belongs to a check that refuses a mismatch. But the tag refuses nothing that would otherwise be accepted. `partsOf` still counts the parts (`src/core/kernel/sealed-secret.ts:38-42`), AES-GCM still checks key, purpose and bot address (`:58-61`, `:73-75`), and `open` turns both kinds of error into `null` (`:76-80`). Tested again in a throwaway copy without the tag: a fresh value opened. Fourteen broken or foreign texts (empty, only dots, wrong characters, a missing or extra part, the prefixes `v0.`, `v1.` and `v2.`, a changed nonce or a space in front) all gave `null`, with no exception. A value sealed by today's build opened after its first three characters were cut off.
+- Correct: also wrong is "the change would make you enter the Grok Bot key, the GitHub token and the X API token again". Cutting the prefix `v2.` in the one-time conversion is enough (SQL in T26-1).
+- Correct: new title "The format number of the Export". The places in `sealed-secret.ts`, `test/sealed-secret.test.ts`, `test/grok-bot.test.ts` and `test/github-answers.test.ts` leave the entry.
+- Verdict changes to: still "stays" for `EXPORT_FORMAT` (the same as T26-2). For the seal tag: "my choice, delete after a step", as T26-1
+
+### CHANGE T07-6
+- From: P32-2
+- Correct: nothing in the verdict. P32-2 wants one code `format` for `other-release` too, because no zip of today's build gets it. Checked again: the comparison (`src/features/backup/core/restore-check.ts:52-57`) has to stay as the refusal of an incompatible zip, and P32-2 agrees. Only the word would go. That word recognizes no old form: it is the same for an older and a newer build. The text of `format` says "a record file in it is damaged" (`web/src/settings/restore-text.ts:103-104`), which is false for a good backup of another release. The parts that serve only older zips are already T07-2 and T07-3.
+- Correct: "belongs to the theme on Restores that an older build started" can now name the entry. The repeated comparison, `OTHER_RELEASE_HELD` and the test `test/restore-steps.test.ts:99-108` are T06-1.
+
+### CHANGE T07-1
+- From: P08-3, P09-4, P32-2
+- Correct: "Goes before or with" lacks T06-1. T06-1 deletes the whole function `verifiedRelease` (`src/features/backup/core/restore-check-unit.ts:102-120`) and `heldRefusalLabel` with both held texts (`web/src/settings/restore-text.ts:132-159`). If T06-1 is done first, the places `restore-check-unit.ts:116` and `restore-text.ts:135-136,142-143` of T07-1 are already gone.
+
+### CHANGE T07-4
+- From: P09-7, P32-3, P33-2, Q2-12
+- Correct: "Goes before or with" lacks T06-2. T06-2 drops `migration` from `Standing`, `StandingRows` and `UnitInput` and the key of the remembered release. If T06-2 is done first, `restore-job.ts:34,54,58` and `restore-check-unit.ts:22,49,74,98` need no type change. What remains is the one read in `attemptUnits` with the throw for a missing row, and a plain `string` wherever the migration is still passed on.
+
+## New entries
+None.

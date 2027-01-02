@@ -1,0 +1,101 @@
+# Finder 9, share Y45
+
+### Y45-1 `null` signal of `pause`
+- Kind: removal
+- What / which older thing it serves: `pause` accepts `AbortSignal | null` and has two optional chains for it. `null` served the poll of the OpenRouter sign-in and the poll of the Proposals screen, both features that are gone.
+- Places: `src/core/contract/pause.ts:1` (type), `:3` and `:11`, `:17` (`signal?.`)
+- Proof: The callers that passed `null` were `src/features/ai/core/openrouter-exchange.ts:52` and `web/src/proposals/proposal-check.ts:27` (seen at 8a01648e). OpenRouter went with #1439 (6a584e54). Each caller left passes a real signal: `src/features/ai/core/bot-verify-wait.ts:132`, `src/features/x/core/x-api-read.ts:84`, `src/features/x/core/x-api-send.ts:38`, `web/src/data/reset-retry.ts:61`, `test/short-links-together.test.ts:63`. `tools/extension-chrome-upload.ts:100` calls a different `pause`. Nothing of today is lost.
+- Needs a step first: none
+
+### Y45-2 `session` parameter of `libraryHeader` in the smoke helper
+- Kind: removal
+- What / which older thing it serves: The second parameter, with the default `"/api/session"`, let browser flows pass an absolute session address. Those flows are deleted.
+- Places: `smoke/library-header.ts:11` (parameter), `:13` and `:15` (uses)
+- Proof: The only call is `smoke/saved-item.ts:71`, without a second argument. The last calls with one existed at 0d093b4c and are gone at 5a4f4fcb (#1430). The constant can stand in the function. (`libraryHeader` in `test/instance-session.ts:10` is another function.)
+- Needs a step first: none
+
+### Y45-3 `json_valid` guard around the context of an open AI task
+- Kind: removal
+- What / which older thing it serves: `readsItem` answers 0 when `ai_tasks.context` is not valid JSON. It came with #1321 (190f4993), beside clean-up code for texts left in older task rows (`LEFTOVER_TEXT`, `HOLDS_OVERVIEW`) that used the same guard and is gone. I did not find a text that says why the guard is there.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31`, the `case when json_valid(...) then ... else 0 end` in `readsItem`; the `exists (...)` inside stays
+- Proof: Every writer stores `JSON.stringify(context)` (`src/features/ai/core/bot-task-kind.ts:34`) or `null` (`src/features/ai/core/ai-tasks.ts:62`, `src/features/ai/core/bot-verify-task.ts:20`, and the end of a task in `src/core/ai-tasks/ai-task-lifecycle.ts:75`). `ai_tasks` is not in `backup-tables.ts`, so no Export brings a row in. For `null` the guard changes nothing: run in SQLite, the condition gives 0 with and without it, and the same answer for JSON contexts. Only a damaged row differs: the statement would then fail instead of skipping the row.
+- Needs a step first: none known, because no older writer of other text was found; a check of the owner's open rows is `select count(*) from ai_tasks where state in ('running','reported') and context is not null and not json_valid(context)`, which has to give 0
+
+### Y45-4 Roadmap sentences that plan the end of old forms
+- Kind: removal
+- What / which older thing it serves: Item 1 plans the single baseline of the migrations. Item 3 plans the end of `kindForBot`, `BOT_ADDRESSES`, four task kinds that no longer exist, and the `summary` of the example Digest, all kept for the installed bot.
+- Places: `roadmap.md:7` (several migrations, records of every real database, fresh Export), `roadmap.md:12` (gate check for more than one snapshot), `roadmap.md:27` (from "Teach the skill the kind `tidy` and drop `kindForBot`" to "out of the skill")
+- Proof: These lines only describe burden that other shares report in the code: `src/http/app.ts:15`, `src/features/ai/core/bot-task-kinds.ts:25`, `bot/skills/threadsift/SKILL.md:61` and `:121`, `migrations/0001` to `0008`. They go when that code goes. The other points of item 1 (stored count of a token, file passes in the manifest, reference of `digest_x_posts`, index on `items`) and the four faults of the bot's script are current work and stay.
+- Needs a step first: the code removals themselves. For the bot, release the new script and skill and update the owner's Grok Bot before `BOT_ADDRESSES` and `kindForBot` go, because today's `bot/scripts/threadsift.sh:31-37` still calls `/api/items`, `/api/topics` and `/api/items/batch`. For the baseline, stop each Instance and convert its migration records once.
+
+### Y45-5 Pointers to the earlier roadmap
+- Kind: unsure
+- What / which older thing it serves: Two places send the reader to a roadmap text that was replaced: "The full earlier criteria: `git show 45209431:roadmap.md`" and "(items 25 to 31 of the earlier roadmap)".
+- Places: `roadmap.md:3` (last sentence), `roadmap.md:83` (the words in brackets)
+- Proof: No code, test or tool reads them; `45209431` appears nowhere else in the tree. Unsure because they serve an earlier document, not an earlier build, and the old text may still hold criteria that the short list leaves out.
+- Needs a step first: the owner says whether he still wants those criteria
+
+## Looked old but stays
+- `src/core/ai-tasks/ai-task-state.ts:10` `REFUSALS_BEFORE_RESEND` and `answerRefusals`: the Grok Bot of today can send an invalid answer more than once.
+- `src/core/schema/access-tables.ts:28` `RENAMED_TALLY`: a Restore of today notes in its own counts that it gave the library a new name; `restore-records.ts:101` reads it.
+- `src/core/schema/access-tables.ts`, all tables and columns: each has a writer and a reader in `src/features/access/core/` today (`origin`: an Instance can have several addresses; `spent_reset_codes`: a used code stays configured).
+- `src/features/backup/core/restore-record-entries.ts:15` `isFolderEntry`: today's Export writes no folder entries, but a zip tool that packs an unpacked Export again can. There since the first Restore (ee2b375f).
+- `src/features/backup/core/restore-record-entries.ts:23` `holdsRows`: today's Export writes an empty file for an empty table (`export-record-files.ts`), and `checkedEntries` refuses a file with bytes for a table with 0 rows.
+- `src/features/x/core/x-passage-withdraw.ts:47` `older`: a Digest of an earlier read of the same Item, which a refresh leaves until the new Digest is stored.
+- `src/features/x/core/x-api-spend.ts` `posts` and `users`: `roomFor` in `x-api-send.ts` and the daily usage report read them.
+- `src/core/jobs/job-retry.ts` stale requeues: two changes of Topics or Tags during a Digest are a race of today.
+- `src/core/contract/batch-wire.ts` optional `digest`, `import` and `code`: agents, the web app and the bot send different subsets, and only a refused link has a `code`.
+- `src/features/catalog/http/tidying-routes.ts:30` `caller` null: the app's own AI, not an old row.
+- `src/features/item/core/pasted-text.ts` `not-reddit` and `changed`: wrong Source and a second tab of the same build.
+- `tools/checks/test-network-guard.ts:8` `X_POST_CHECK`: every saved X thread still asks `publish.x.com`.
+- `tools/checks/table-owners.json`: every named table exists; `sqliteSequence` is defined in `restore-sequences.ts`. The two migration runners need their place in `unnamedTableWrites`.
+- `tools/checks/writes/check-writes.ts:5` `root` argument: `test/check-writes.test.ts:499` passes one.
+- `web/src/kit/TokenReveal.tsx:24` and `web/src/kit/FieldTop.tsx:11` `inSetting`: both forms are drawn today, in Settings and on the Bot setup or sign-in pages.
+- `web/src/library/use-library-paste.ts:52` `toCard: null`: the paste page passes a function.
+- `test/cli-sign-in.test.ts:67` Claude Code versions below 2.1.354: an outside program that the owner of a container installs, not an older Threadsift.
+- `test/codex-pictures.test.ts:49` folder `older`: a picture folder of another Codex run, which the app must not delete.
+- `test/x-api-map.test.ts:58` `twitter.com` address: X still sends links in that form.
+- `DESIGN.md` `line-2`, `ok`, `accent-ink`: same value in the default Style, but the components use the separate token names.
+- `renovate.json` and `devenv.yaml`: each rule and input names a package or tool in use.
+- `roadmap.md:42` update of a button copy to a release with a new migration: a proof of the normal way to update.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-read.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/test-network-guard.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/pause.ts`: read
+- `~/.cache/threadsift-compat/src/renovate.json`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-1.svg`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/pasted-text.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/instance-origin.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/table-owners.json`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-kind.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-map.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/setting-ids.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/screen-checks.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-highlights.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/http/tidying-routes.ts`: read
+- `~/.cache/threadsift-compat/src/tools/git-hooks/pre-commit.sh`: read
+- `~/.cache/threadsift-compat/src/test/cli-sign-in.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/codex-pictures.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-state.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/library-header.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-record-entries.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/scratch.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/access-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-check-charge.test.ts`: read
+- `~/.cache/threadsift-compat/src/DESIGN.md`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-filters.ts`: read
+- `~/.cache/threadsift-compat/src/devenv.yaml`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/FieldTop.tsx`: read
+- `~/.cache/threadsift-compat/src/test/restore-holding.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-retry.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/check-writes.ts`: read
+- `~/.cache/threadsift-compat/src/roadmap.md`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-passage-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-library-paste.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/batch-wire.ts`: read
+- `~/.cache/threadsift-compat/src/test/guarded-delete-session.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-spend.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/TokenReveal.tsx`: read
+- `~/.cache/threadsift-compat/src/test/markdown-tree.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidying-fixtures.ts`: read

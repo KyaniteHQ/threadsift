@@ -1,0 +1,364 @@
+# Theme 21 stored and cached look
+
+### S04-3 A stored Look value that the build does not know becomes the default
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` that hold a retired choice, such as the Styles `library`, `ink` or `reading-room`.
+- Places: `src/core/contract/look-contract.ts:55-64` `storedLook` (the default at `:61`), `src/features/access/core/instance-look.ts:3,11-13`. With it gone, `lookOf` can parse the rows with the strict schema or call `knownLook`. Do not remove `LOOK_SETTINGS[…].default`: `design/system/settings-table.ts:33` takes the whole table.
+- Proof: the only writers are `initializedLook` and `writeLook` (`instance-look.ts:23-44`), both behind `LookValuesSchema`, a strict schema (`look-routes.ts:29,40`). `instance_look` is "destination-owns" (`test/backup-tables.test.ts:34`), so no Restore writes it. f2110d1e (2026-12-24, #1145) removed two Styles and says: "An Instance … that saved one of them shows Marker until the owner chooses another Style. The stored row stays, so an earlier build shows the old Style again after a rollback." No test puts an unknown value in the table.
+- Must keep working: an unset key is left out of the answer, so that `POST /api/settings/look/initialize` can fill it.
+- Needs a step first: stored data. Choose Theme, Style, Pictures and Width once in the Look panel, and delete rows of keys that no longer exist. Check: `select key, value from instance_look`; allowed are `theme` light, dark, sepia, system; `style` marker, desk, field, gallery; `images` on, off; `width` narrow, medium, wide. With `parse` a leftover value would make the Look route answer 500; with `knownLook` it would count as unset, and the first browser fills it only if the key has no row, so clean first in both cases.
+- Confidence: high
+
+
+### S17-2 A stored look value that this build does not know becomes the default
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` that hold a removed choice, such as the Styles `ink`, `reading-room`, `library`, `broadsheet` or `workbench`. Commit f2110d1e says so: "An Instance or a browser that saved one of them shows Marker until the owner chooses another Style. The stored row stays, so an earlier build shows the old Style again after a rollback."
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`). No test covers the branch.
+- Proof: both writers (`initializedLook`, `writeLook`) take values that the strict `LookValuesSchema` and `knownLook` checked, and `test/backup-tables.test.ts:34` classes the table as `destination-owns`, so no Restore writes it. Searches: `storedLook`, `instanceLook`, `instance_look`, `reading-room`. Brought in by b18827cf (2026-12-20, #1092); used by 5218ebc4 (#1140) and f2110d1e (2026-12-24, #1145), which removed Styles.
+- Must keep working: `GET /api/settings/look` returns only the keys that have a row. After the removal `storedLook` can be `knownLook` over the rows, which leaves out an unknown value; the browser then shows its own default. Afterwards `knownLook` rejects such a value silently.
+- Needs a step first: delete or convert old rows. Check: `select key, value from instance_look where not ((key='theme' and value in ('light','dark','sepia','system')) or (key='style' and value in ('marker','desk','field','gallery')) or (key='images' and value in ('on','off')) or (key='width' and value in ('narrow','medium','wide')))`. This also lists rows of removed keys (`font`, `accent`, `density`, `hyphenation`, `justify`), which nothing reads.
+- Confidence: high
+
+
+### S25-2 A stored Look value that no longer exists reads as the default (`storedLook`)
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` that an older build wrote with an option that is gone, such as Style `library`, `broadsheet` or `workbench`; also rows with a key that is gone (`font`, `accent`, `density`, `justify`, `hyphenation`), which are skipped silently.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`: the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default`), its only caller `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`). No test covers the branch.
+- Proof: the only writers are `writeLook` and `initializedLook`, both behind `LookValuesSchema` (a strict object of enums, `look-routes.ts:28,38`), so today's build never stores an unknown option. `instance_look` is not in the Export, so a Restore cannot bring one. Origin 2c719f20 (2026-12-04, #940), whose data model text said "An obsolete option reads as the default." The options changed in 5218ebc4 (2026-12-24, #1140).
+- Must keep working: a missing row stays missing in the answer (the browser then keeps its cache or the default). Afterwards an impossible value should be refused by parsing the rows with the schema, not replaced. `LOOK_SETTINGS[...].default` stays for the design system's table.
+- Needs a step first: stored data. Read-only check: `SELECT key, value FROM instance_look WHERE key NOT IN ('theme','style','images','width') OR (key='style' AND value NOT IN ('marker','desk','field','gallery')) OR (key='theme' AND value NOT IN ('light','dark','sepia','system')) OR (key='images' AND value NOT IN ('on','off')) OR (key='width' AND value NOT IN ('narrow','medium','wide'));` Any row: pick that setting again (this overwrites a known key), and delete rows with an unknown key.
+- Confidence: high
+
+
+### S25-3 Reading each value of the browser's Look cache on its own, so a dropped option loses only itself
+- Kind: removal, my choice
+- What / which older thing it serves: a cache under `threadsift.settings` that another build wrote, with an option or a key that this build does not have. The other valid values in it survive.
+- Places: `web/src/look/look-storage.ts:14` (`Cache`), `:24-32` (`cachedValues`, the check per key). The same tolerance on the paths that only draw: `design/system/settings.ts:46-53` (`withKnown`, used by `parseStored`), `tools/theme-script.ts:21` (`find(...)||find(default)`).
+- Proof: writers of the key today are `cacheChoices` (`look-storage.ts:46-55`) with values from the settings table or from the Instance, and nothing else in `web/src` (`grep STORAGE_KEY`). So an unknown value or key comes only from another build or from a hand edit. The per-key form was `z.record` plus `knownLook` before d912940c (2026-12-28, #1400) and has kept strangers out since then.
+- Must keep working: a missing key, because `cacheChoices` can write a partial cache (one pick into an empty cache), so each key still needs its default. Unreadable JSON must still not break the page. One strict partial schema with "whole cache invalid means empty" does both.
+- What he loses: after a later release drops an option, a browser that had it falls back to the defaults for every setting it keeps for itself (Sort order, Text size) instead of only for that one. The shared ones come back from the Instance.
+- Needs a step first: none that loses more than Text size and Sort order of a browser. Check in the browser console: `localStorage.getItem("threadsift.settings")`.
+- Confidence: medium. It doubles as the check of untrusted storage; only its per-key grain is the burden.
+
+
+### S25-10 The Look queue without Web Locks
+- Kind: removal
+- What / which older thing it serves: a browser without `navigator.locks`. It is a dead fallback, not tied to an older Threadsift.
+- Places: `web/src/look/look-queue.ts:209-218` (`oneAtATime`: the test `"locks" in navigator` and `queue(work)`), `:6` (import `serialQueue`), `:248`. `web/src/base/serial-queue.ts` stays for `web/src/reader/Highlights.tsx:178`.
+- Proof: `navigator.locks` is missing in two cases only: a page that is no secure context, and a browser from before Web Locks (all major engines have them since Safari 15.4, March 2022). The queue opens only for a signed-in owner (`use-instance-look.ts:23`). The session cookie is always `secure: true` (`src/http/session-cookie.ts:13`), so over plain HTTP from another device nobody is signed in, and `localhost` and `127.0.0.1` are secure contexts. A browser from before 2022 cannot run the app: it calls `toSorted` (2023) in this same module chain (`look-storage.ts:102`) and the Styles use `light-dark()` (2024). Came in with the Look queue and was carried through the folder moves.
+- Must keep working: one tab at a time through the lock, with the abort signal as its limit. Tests run on Node, which has `navigator.locks` (`test/session-first-read.test.ts:62` uses it).
+- Needs a step first: none
+- Confidence: medium-high. Unsettled: a browser that accepts a Secure cookie on an insecure origin, or a privacy mode that removes the API. In both the pick would show as not saved.
+
+
+### S50-5 Stored Look values of removed Styles
+- Kind: removal
+- What / which older thing it serves: rows in `instance_look` that an older build wrote: the Styles `library`, `broadsheet`, `workbench`, `ink` and `reading-room`, and the keys `font`, `accent`, `density`, `hyphenation` and `justify`. `storedLook` replaces an unknown value with the default and skips an unknown key.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `parsed.success ? parsed.data : LOOK_SETTINGS[key].default` at `:60-61`), its only caller `src/features/access/core/instance-look.ts:3,11-13`. After the removal, `knownLook` or `LookValuesSchema.parse` can read the rows. The values in the test `test/look-routes.test.ts:27-41` (`style: "library"`, `font: "plex"`, `density: "compact"`) are names of removed choices; the refusal stays, so any invented name does.
+- Proof: 5218ebc4 (2026-12-24, #1140): "The stored rows of removed values stay in the database, so an earlier release shows its own look again after a rollback." f2110d1e (2026-12-24, #1145) removed Ink and Reading room. Today's only writers are `initializedLook` and `writeLook` (`instance-look.ts:23-42`), behind `LookValuesSchema`, a strict object of the current options (`look-routes.ts:29,39`). `test/backup-tables.test.ts:34` lists the table as `destination-owns`, so no Restore writes it.
+- Must keep working: a setting that has no row stays absent in the answer, so the browser can tell "never set" from "default".
+- Needs a step first: stored data. Delete the old rows. Read-only check: `select key, value from instance_look where key not in ('theme','style','images','width') or (key = 'style' and value not in ('marker','desk','field','gallery'))`. If the branch goes first, `knownLook` would treat such a row as never set, and `LookValuesSchema.parse` would fail the read.
+- Confidence: high. The four Styles are a trial and one stays in the end (`docs/architecture/decisions-and-evidence.md:16`), so the same rows appear again when Styles go. Convert them in that change.
+
+
+### S59-1 Default for a stored look value that this release does not know (`storedLook`)
+- Kind: removal
+- What / which older thing it serves: a row in `instance_look` that an older build wrote with a Style that is gone (`library`, `broadsheet`, `workbench`, `ink`, `reading-room`). `storedLook` turns such a value into the default of its setting instead of leaving it out. The commit that removed Ink and Reading room says so: "The stored row stays, so an earlier build shows the old Style again after a rollback."
+- Places:
+  - `src/core/contract/look-contract.ts:55-64` `storedLook`, with the branch at `:60-61` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`). `knownLook` at `:44-53` does the same without the default.
+  - `src/features/access/core/instance-look.ts:3,11-13` `lookOf`, its only caller. It can call `knownLook(Object.fromEntries(...))` or parse the rows.
+  - `test/look-routes.test.ts:27-41` uses the names of removed things (`library`, `font`, `density`) as its bad input. The refusal it tests stays. Invented names would do the same.
+- Proof: only `writeLook` and `initializedLook` (`instance-look.ts:23-42`) write the table. Both take values that `LookValuesSchema` and `knownLook` have checked (`src/features/access/http/look-routes.ts:24-43`). A Restore leaves the table alone (`test/backup-tables.test.ts:34`, "destination-owns"). So every value of today's build passes the parse. The search `git grep storedLook` finds only the definition and that one caller. Brought in by b18827cf (2026-12-20, #1092), kept in use by 5218ebc4 (2026-12-24, #1140) and f2110d1e (2026-12-24, #1145). The test that inserted `('style', 'broadsheet'), ('font', 'plex')` into the table existed at f2110d1e and is gone today.
+- Must keep working: `GET /api/settings/look` leaves out settings that were never stored. `PATCH` and `/initialize` answer 400 for an unknown value or key, through the strict `LookValuesSchema`.
+- Needs a step first: choose a Style once on each Instance and delete old rows. Read-only check: `select key, value from instance_look where key not in ('theme','style','images','width') or (key = 'style' and value not in ('marker','desk','field','gallery')) or (key = 'theme' and value not in ('light','dark','sepia','system'))`. Without the step nothing breaks when `knownLook` takes its place: the unknown value counts as not stored.
+- Confidence: high
+
+
+### S61-4 The default for a stored Look value that this build does not know
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` that hold an option that is gone, such as Style `library`, `broadsheet`, `workbench`, `ink` or `reading-room`. They read as the default.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`: the `safeParse` with `: LOOK_SETTINGS[key].default`), `src/features/access/core/instance-look.ts:3` and `:11-13` (`lookOf`). Test data that names retired options: `test/look-routes.test.ts:30-42` (`style: "library"`, `font: "plex"`, `density: "compact"`). `CHANGELOG.md:10` lists the retired options.
+- Proof: the only writers are `writeLook` and `initializedLook`, both behind `LookValuesSchema` (a strict object of enums, `look-contract.ts:38-40`). Export and Restore do not carry the table. So today's build never stores an unknown value. The first version of the function (2c719f20, 2026-12-04) came with the doc sentence "An obsolete option reads as the default." The options went in 5218ebc4 and f2110d1e (2026-12-24, #1140 and #1145).
+- Must keep working: a missing row means "never chosen" and must stay missing in the answer. An unknown value needs no special reading afterwards; a plain parse refuses it.
+- The test itself (400 for an unknown Style or setting) proves a refusal and stays. Only its retired names could become invented ones.
+- Needs a step first: convert the owner's stored rows, or a plain parse would make his Look read fail. Read-only check: `SELECT key, value FROM instance_look WHERE key NOT IN ('theme','style','images','width') OR (key='style' AND value NOT IN ('marker','desk','field','gallery'))` returns nothing.
+- Confidence: high for the origin, medium for the gain (it is one expression).
+
+
+### A1-5 Stored look values that this build does not know
+- Kind: removal
+- What / which older thing it serves: a value in `instance_look` that an earlier build wrote and a later one removed, such as the Styles Ink and Reading room. It then shows the default.
+- Places: `src/core/contract/look-contract.ts:55-65` (`storedLook`: the `safeParse` fallback to `LOOK_SETTINGS[key].default`); caller `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`)
+- Proof: the only writers are `initializedLook` and `writeLook` (`src/features/access/core/instance-look.ts:23,34`), and both routes pass values through `LookValuesSchema` and `knownLook` (`src/features/access/http/look-routes.ts:31,41`). Restore does not fill the table (`test/backup-tables.test.ts:34`, `destination-owns`). So every stored value parses. No test covers the fallback (`test/look-routes.test.ts`). `storedLook` came with 2c719f20 (2026-12-04, #940); the fallback in this form with b18827cf (2026-12-20, #1092); options were removed in 5218ebc4 (#1140) and f2110d1e (#1145).
+- Must keep working: a key with no row stays absent, so the browser fills it once. Reading the rows through `knownLook` does that. `knownLook` itself also serves the browser's own storage and is not part of this candidate.
+- Needs a step first: stored rows. `select key, value from instance_look where not ((key='theme' and value in ('light','dark','sepia','system')) or (key='style' and value in ('marker','desk','field','gallery')) or (key='images' and value in ('on','off')) or (key='width' and value in ('narrow','medium','wide')))` must be empty. It also shows rows of the removed keys (`font`, `accent`, `density`, `justify`, `hyphenation`), which nothing reads.
+- Confidence: high
+
+
+### A3-12 A look value this build does not know
+- Kind: removal
+- What / which older thing it serves: rows in `instance_look` written by a build with another list of Styles, Themes or sizes. The unknown value reads as the default.
+- Places: `src/core/contract/look-contract.ts:55-63` `storedLook` (then `LookValuesSchema.parse` of the rows); `src/features/access/core/instance-look.ts:3,12`.
+- Proof: both writers pass `LookValuesSchema` first (`src/features/access/http/look-routes.ts:31,41`), which refuses an unknown value (`test/look-routes.test.ts:27`). `instance_look` is not in an Export (`test/backup-tables.test.ts:34`). In by 2c719f20 (2026-12-04, #940) and b18827cf (2026-12-20, #1092).
+- Must keep working: a setting without a row stays absent (`stored === undefined`), so that the first browser can supply it.
+- Needs a step first: `select key, value from instance_look;` and compare with the options in `look-contract.ts`; delete a row whose value is not there. Without that step the settings page and every start of the app would fail on such a row, so this one costs more than it saves if a later version drops a Style without converting the row.
+- Confidence: high. `knownLook` in the browser (`web/src/look/look-storage.ts:35,92`) reads browser storage and belongs to another angle.
+
+
+### A5-11 Reading the browser's look cache key by key
+- Kind: removal
+- What / which older thing it serves: a cache in localStorage `threadsift.settings` with a value or key this build does not know (removed Styles, `font`, `accent`, `density`, `layout`), without losing the other choices.
+- Places: `web/src/look/look-storage.ts:14` (`Cache`), `:24-32` (`cachedValues`), `:34-36` (`knownCache`), `:53`. Same tolerance in `design/system/settings.ts:40-51` (`withKnown`, `parseStored`) for the first paint; there the defaults for missing keys must stay.
+- Proof: the only writer is `cacheChoices` (`:46-55`), which writes today's keys with typed values. Styles went in #1145 (`f2110d1e`, 2026-12-24), whose message says "a browser that saved one of them shows Marker until the owner chooses another", and in #1140.
+- Must keep working: no cache, blocked storage (`undefined`), a corrupt text (refused as a whole, defaults), a cache that holds only some keys. One partial schema of the whole object does all of this.
+- Needs a step first: in each browser, run `localStorage.getItem("threadsift.settings")` in the console on the Instance's address. If it names a key other than `theme, style, images, width, sort, size` or a value outside `LOOK_SETTINGS`, pick that choice again, or accept that the browser starts from the defaults and takes the shared ones from the Instance (`sort` and `size` are kept only in the browser). `cachedValues` drops unknown keys at the next write.
+- Confidence: medium. The same code also survives a hand-damaged value, but nothing in today's product makes one.
+
+
+### A5-12 A stored look value the build does not know becomes the default
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` with a removed Style, or another removed value.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the fallback at `:61`), used by `src/features/access/core/instance-look.ts:3`, `:12`. Rows with an unknown key are skipped by the same function (it reads only `sharedKeys`).
+- Proof: PATCH and initialize take the strict schema (`look-contract.ts:38-40`), so today's server cannot store such a value; `test/look-routes.test.ts:20-39` shows the 400 and no row. A Restore keeps the destination's rows (`test/backup-tables.test.ts:34`, "destination-owns"), so an old Export cannot bring one. #1145: "An Instance ... that saved one of them shows Marker until the owner chooses another ... The stored row stays, so an earlier build shows the old Style again after a rollback"; #1140 says the same of its removed values. Function from #940 (`2c719f20`, 2026-12-04).
+- Must keep working: a missing row means "no choice".
+- Needs a step first: on each Instance `SELECT key, value FROM instance_look;`. Allowed: theme light, dark, sepia, system; style marker, desk, field, gallery; images on, off; width narrow, medium, wide. Delete every other row, or convert it. Without this, a strict read makes GET `/api/settings/look` fail. A rollback to an earlier release then loses the old Style.
+- Confidence: high
+
+
+### A5-13 Second filter after the strict look schema
+- Kind: removal
+- What / which older thing it serves: values and keys of another build, from the time when the schema let them through.
+- Places: `src/features/access/http/look-routes.ts:4`, `:31`, `:41`; `web/src/look/look-queue.ts:45`.
+- Proof: `c.req.valid("json")` and `parsedFrom(..., LookValuesSchema)` have already refused every unknown key and value, so `knownLook` returns its input here. The filter came with #940, whose message has "preserve shared choices from newer clients during initialization"; #1140 changed the route lines again and #1400 made old storage forms go.
+- Must keep working: `knownLook` itself stays, other callers use it to drop missing values (`look-queue.ts:113`, `:199`, `:206`, `:278`, `look-storage.ts:35`, `:92`).
+- Needs a step first: none
+- Confidence: high that it has no effect. An explicit `undefined` value cannot arrive in JSON.
+
+
+### A6-11 `knownLook` on values that are already checked
+- Kind: removal
+- What / which older thing it serves: a filter that drops unknown keys and values, from when a request could hold a look of another release.
+- Places: `src/features/access/http/look-routes.ts:4`, `:31`, `:41`; `web/src/look/look-queue.ts:45` (the answer of `initialize`, already parsed with `LookValuesSchema`)
+- Proof: `LookValuesSchema` is a partial `strictObject` of enums. A probe refuses `{theme:"x"}` and `{font:"x"}` with an error, so nothing is left to filter. `test/look-routes.test.ts:27-41` proves the 400. The function came with 2c719f20, #940.
+- Must keep working: `knownLook` itself, for the browser's cache and waiting entries (`web/src/look/look-storage.ts`, `use-settings.ts`) and in `tools/`.
+- Needs a step first: none
+- Confidence: high on dead, low on the origin
+
+
+### C1-4 `storedLook`: an unknown stored look value becomes the default
+- Kind: removal
+- What / which older thing it serves: rows in `instance_look` written by an earlier build (removed Styles) or by a newer one before a rollback.
+- Places:
+  - `src/core/contract/look-contract.ts:55-65` (`storedLook`)
+  - `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`)
+- Proof: both writers (`writeLook`, `initializedLook`) get values that `LookValuesSchema`, a strict object of today's options, has accepted. A Restore does not write the table (`test/look-routes.test.ts`, "stay as they were through a Restore"). So today's build cannot store an unknown value. The difference from `knownLook` is only that an unknown value counts as present with the default, so that C1-3 does not overwrite it. 2c719f20 (#940): "preserve shared choices from newer clients during initialization"; f2110d1e (#1145, 2026-12-24) kept rows of removed Styles for a rollback.
+- Must keep working: a key without a row stays absent. `knownLook(Object.fromEntries(rows))` does that and drops an unknown value, so the page shows its cached value or the default. `LOOK_SETTINGS[key].default` stays in use elsewhere.
+- Needs a step first: read-only check `select key, value from instance_look`. Every row should be a theme of light, dark, sepia, system; a style of marker, desk, field, gallery; images on, off; or width narrow, medium, wide. For another row, choose the setting again in the web app, or delete a row with an unknown key.
+- Confidence: high
+
+
+### C1-5 `knownLook` on values that a strict schema has just checked
+- Kind: removal
+- What / which older thing it serves: nothing any more. It drops unknown keys and values, which could arrive from another build only if the schema let them through.
+- Places: `src/features/access/http/look-routes.ts:4,31,41`; `web/src/look/look-queue.ts:45` (goes with C1-3)
+- Proof: `LookValuesSchema` is `z.strictObject(...).partial()` (`look-contract.ts:38-40`). The route has answered 400 for an unknown key or value before the handler runs, and `parsedFrom` has thrown. `knownLook` then returns the same object.
+- Must keep working: a present key with the value `undefined` cannot come out of JSON, so nothing is lost. `knownLook` itself stays: it reads the browser cache and pending choices (`web/src/look/look-storage.ts:35,92`), narrows types (`look-queue.ts:113,199,206,278`, `use-settings.ts:121`) and serves `tools/screenshots/session.ts:26` and `tools/sample-instance/signed-in-page.ts:78`.
+- Needs a step first: none
+- Confidence: high that it has no effect; that it was compatibility code is an inference.
+
+
+### H3-21 A stored Style that this build does not know
+- Kind: unsure
+- What / which older thing it serves: look choices stored by a build with other Styles, such as Broadsheet and Workbench.
+- Places: `src/core/contract/look-contract.ts:55-63` (`storedLook`, falls back to the default); `web/src/look/look-storage.ts:27-36` (`cachedValues`, skips an unknown value).
+- Proof: look values are validated before they are stored. 2c719f20 (2026-12-04, #940) added `storedLook`; 5218ebc4 (2026-12-24, #1140) replaced the Styles.
+- Must keep working: the default look when nothing is stored, and a page that opens when browser storage holds nonsense. That second need is a reason to keep the web part.
+- Needs a step first: stored data. Check: `select key, value from instance_look` holds only today's options.
+- Confidence: low. Settled by whether the server should fail or fall back on a bad row.
+
+
+### H4-14 Default for a stored look value that no longer exists
+- Kind: removal, my choice
+- What / which older thing it serves: rows of `instance_look` with a value of an earlier build, such as a removed Style.
+- Places: `src/core/contract/look-contract.ts:55-65` `storedLook` (`:61` the default), used by `src/features/access/core/instance-look.ts:3,12`
+- Proof: `2c719f20` (2026-12-04, #940) added `instance_look`, and `5218ebc4` (2026-12-24, #1140) replaced the look's settings. `LookValuesSchema` checks every write, and `instance_look` is not in an Export (`test/backup-tables.test.ts:34`), so today's build cannot store an unknown value.
+- Must keep working: a missing key still means "no choice stored".
+- Needs a step first: read-only check `select key, value from instance_look`; every value must be an option in `LOOK_SETTINGS`. Delete others.
+- Confidence: medium. What is lost: `docs/architecture/decisions-and-evidence.md:16` says one of the four Styles stays in the end, and this default would cover that day. Without it the owner deletes one row then.
+
+
+### H5-10 Default for a stored Look value that this build does not have
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` with a removed Style or value. Commit 5218ebc4 kept them on purpose, "so an earlier build shows the old Style again after a rollback".
+- Places: `src/core/contract/look-contract.ts:54-64` (`storedLook`, the fallback to `LOOK_SETTINGS[key].default`); `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`). Parse the rows strictly, or use `knownLook`, which leaves an unknown value out.
+- Proof: `writeLook` and `initializedLook` write only what `LookValuesSchema` accepted (`src/features/access/http/look-routes.ts`). From 5218ebc4 (2026-12-24, #1140).
+- Must keep working: a key with no row still means "not chosen". The tolerance for the browser's own storage (`knownCache`, `parseStored`) stays.
+- Needs a step first: `select key, value from instance_look`; delete rows that are not theme light/dark/sepia/system, style marker/desk/field/gallery, images on/off, width narrow/medium/wide.
+- Confidence: high
+
+
+### H7-19 A stored or cached look with a value that no longer exists
+- Kind: removal
+- What / which older thing it serves: rows with the Styles `library`, `broadsheet` and `workbench`, retired by 5218ebc4 (2026-12-24, #1140) and by the later choice of four Styles.
+- Places: `src/core/contract/look-contract.ts:55-65` (`storedLook`, the fall back to the default), used at `src/features/access/core/instance-look.ts:3,12`. Related tolerance in the browser: `knownLook` (`src/core/contract/look-contract.ts:44-53`) as used in `web/src/look/look-storage.ts:35,92` and `web/src/look/look-queue.ts:45,113,199,206,278`.
+- Proof: both writers of `instance_look` take only values of the strict `LookValuesSchema` (`src/features/access/http/look-routes.ts:31,41`), and Restore leaves the table alone (`test/backup-tables.test.ts:34`).
+- Must keep working: a missing row means the default. `knownLook` also drops absent keys and checks text from browser storage, which any page script or a person can change, so it stays; only `storedLook`'s special case is certain.
+- Needs a step first: `select key, value from instance_look`; correct a value that is not offered now by choosing it again in Settings.
+- Confidence: medium
+
+
+### T1-13 A stored look value that this build does not know becomes the default
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` from a build with another Style or option.
+- Places: `src/core/contract/look-contract.ts:55-64` `storedLook` (the branch `: LOOK_SETTINGS[key].default`); its only caller `src/features/access/core/instance-look.ts:3,12`
+- Proof: `PATCH` refuses unknown values (`test/look-routes.test.ts:27-40`), the table is written only from parsed `LookValues`, and a Restore leaves it alone (same file, last test). So an unknown value can come only from another build. `git grep storedLook`: one definition, one use. `knownLook` could read the rows instead: it leaves an unknown value out, and the web app then uses its default.
+- Must keep working: a missing row means "not chosen".
+- Needs a step first: none when `knownLook` replaces it. For a strict read: `select key, value from instance_look`, compared with `LOOK_SETTINGS`.
+- Confidence: medium; the saving is a few lines.
+
+
+### S17-10 A first sign-in uploads the look that the browser already had
+- Kind: unsure (leaning to removal)
+- What / which older thing it serves: a browser that held its look before the Instance stored it (before 2026-12-04). On the first read it sends each cached choice for which the Instance has no row.
+- Places: `src/features/access/http/look-routes.ts:8,24-32` (`POST /api/settings/look/initialize`), `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `web/src/look/look-api.ts:6,24-29` (`initializeLook`), `web/src/look/look-queue.ts:9,43-49` (`initialized`), `:193-204` (`missing`, `filled` in `firstRead`), `test/look-routes.test.ts:43-53`.
+- Proof: a signed-in pick is stored as a waiting choice (`look-pending`) before it is cached (`use-settings.ts:119-123`), waits until the Instance takes it, and `firstRead` leaves such keys out (`refused.latest(key) === undefined`). A choice that comes from the Instance has a row. So a cached choice with neither is normally from before the feature. Brought in by 2c719f20 (2026-12-04, #940): "Initialize missing choices without replacing a concurrent pick".
+- What can still reach it today: (1) demo mode, where `App.tsx:32` passes no database, so a pick is only cached; if the same address later runs without demo mode and the owner signs in from that browser, his demo choice is uploaded. (2) The browser refuses to store the waiting choice but accepts the cache, the save fails, and the page closes. (3) A new, empty Instance at an address where the browser has a cached look.
+- Must keep working: the queue of waiting choices, `GET` and `PATCH /api/settings/look`, and the cache for the first paint. Without the upload, this browser still shows its cached choice, because `adopt` changes only the keys the Instance has; other browsers do not get it until the owner picks it again.
+- Needs a step first: open each Instance once from the browser whose look should count. Check: `select key, value from instance_look`; a key with no row is at its default for other browsers.
+- Confidence: medium. The owner has to say whether one of the three cases matters to him.
+
+
+### S25-1 Filling the Instance's Look from a browser's cached Look (`/api/settings/look/initialize`)
+- Kind: removal
+- What / which older thing it serves: before #940 the Look lived only in each browser (`localStorage["threadsift.settings"]`). When the Instance got its table `instance_look`, the first signed-in browser of the new build sent its cached choices up for each missing row. That is a one-time move of data from an older build, and it still runs on every signed-in start where a row is missing.
+- Places:
+  - `web/src/look/look-queue.ts:9` (import `initializeLook`), `:43-49` (`initialized`), `:193-204` in `firstRead` (`missing`, `filled`, the spread in `found`; `found` becomes `stored`). `start` stays in the `Guard`, because `unchanged` at `:151-154` compares with it, but `firstRead` no longer needs it.
+  - `web/src/look/look-api.ts:21-26` (`initializeLook`), with the import `post` at `:3`.
+  - `src/features/access/http/look-routes.ts:7` (import `initializedLook`), `:24-32` (the POST route).
+  - `src/features/access/core/instance-look.ts:23-31` (`initializedLook`).
+  - Test: `test/look-routes.test.ts:43-54` ("takes from a browser that opens it for the first time only what the Instance does not hold").
+  - `CHANGELOG.md:10` names the route in a past entry: history, stays. No doc, smoke step or tool names the route (search for `settings/look`, `initializeLook`, `initializedLook` over src, web, test, test-worker, docs, smoke, extension, bot, tools, design).
+- Proof:
+  - Today every pick of a signed-in owner goes into the queue first (`use-settings.ts:119-125` -> `look-queue.ts:257-272`) as a `threadsift.look-pending.*` entry. It is sent with PATCH, stays until the Instance takes it, and is sent again at the next start (`sendWaiting`). So a pick never depends on the cache to reach the Instance.
+  - `instance_look` rows are never deleted: `grep instanceLook src` shows only select, insert and upsert, and a Restore keeps them (`test/restore-run.test.ts:62-71`). So with today's build "cached here, missing on the Instance" does not follow from an owner's pick.
+  - Origin: 2c719f20 (2026-12-04, #940). Its text for `docs/architecture/ci-releases-and-rollback.md` was: "Deploy window. The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows." `decisions-and-evidence.md` said "The first browser that has a stored choice for a setting fills its missing row." Neither sentence is in the docs now. 5218ebc4 / d912940c only adjusted it.
+  - What fresh storage and today's build can still reach (small side effects, no designed feature found for them): (a) on a demo Instance a visitor's pick goes only into the cache (`use-instance-look.ts:23,45-47`: no queue without an owner session), so an owner who tried a Look as a visitor and then signs in on that browser shares it; (b) a new, empty Instance at an address where the same browser used another one; (c) a browser that refuses the new pending entry but still overwrites the cache, and is closed before the direct send ends. Without the route the browser keeps showing its own cached Look in all three cases, and the other browsers show the default until the next pick.
+- Must keep working: the first paint from the cache, the PATCH queue with its waiting and refused choices, following other tabs, `readLook` and its early read, and a value from the Instance winning over an unchanged cache.
+- Needs a step first: once per Instance, the owner opens Settings > Look in the browser with the Look he wants and picks each shared choice once (or makes sure that browser loaded once with today's build). Read-only check: `SELECT key, value FROM instance_look;` shows a row for each of theme, style, images, width that he set. A missing row only means the default.
+- Confidence: medium-high. The origin and the normal flow are proven. Settled if the owner agrees that cases (a) to (c) are not wanted.
+
+
+### S50-6 Route that fills the Instance's Look from a browser
+- Kind: unsure
+- What / which older thing it serves: `POST /api/settings/look/initialize`. When the look moved from each browser to the Instance, this route took the choices a browser already had. Today every pick goes to the Instance at once, or waits in `threadsift.look-pending.*` and is sent later.
+- Places: `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `web/src/look/look-api.ts:21-26` (`initializeLook`), `web/src/look/look-queue.ts:9` (import), `:43-49` (`initialized`), `:193-204` (`missing` and `filled` in `firstRead`), test `test/look-routes.test.ts:43-53`.
+- Proof: 2c719f20 (2026-12-04, #940): "Initialize missing choices without replacing a concurrent pick." Before that commit the look lived only in the browser. Writers of the cache today: `cacheChoices` in `use-settings.ts:122` (beside the queue), in `use-instance-look.ts:27` (values the Instance answered) and in `look-queue.ts:66` (values the Instance accepted). `firstRead` skips a setting with a waiting choice (`refused.latest(key) === undefined`). So a cached value that the Instance lacks and that is not waiting needs one of two things: a look from before #940, or an Instance whose database was replaced by an empty one under the same address.
+- Must keep working: a waiting choice is sent after a failed save (`sendWaiting`), and the Instance's value wins over the browser's cache.
+- Needs a step first: open each of the owner's browsers once with today's build, or accept that a browser with an older look takes the Instance's look. Read-only check: `GET /api/settings/look` shows the four settings he chose.
+- Confidence: medium. The one current case is a new empty database under an address that a browser already knows: today the look comes back from the browser, afterwards the default shows until he picks again. The owner decides whether that is worth a route.
+
+
+### S59-8 `POST /api/settings/look/initialize`: a browser hands its look to an Instance that has none
+- Kind: unsure
+- What / which older thing it serves: until 2c719f20 (2026-12-04, #940) the look lived only in each browser. This route moved the choice of such a browser to the Instance at its first sign-in. Today a choice goes to the Instance when it is made.
+- Places:
+  - `src/features/access/http/look-routes.ts:24-32` the route, `src/features/access/core/instance-look.ts:23-31` `initializedLook`
+  - `web/src/look/look-api.ts:20-25` `initializeLook`; `web/src/look/look-queue.ts:43-49` `initialized`, and `:193-204` `missing` and `filled` in `firstRead`
+  - `test/look-routes.test.ts:43-53`
+- Proof: `firstRead` calls it only when the browser's cache holds a value, the Instance has no row for it and no choice waits. With today's build a signed-in choice waits in its own entry until the Instance takes it (`look-queue.ts:220-233`). Three states of today can still reach the route:
+  - A visitor of a demo Instance can open the Look panel (`web/src/frame/Masthead.tsx:34`, outside `OwnerOnly`). The choice goes only to the browser's cache (`web/src/look/use-settings.ts:119-126`, where the queue is null). If that browser then signs in, the route carries the choice over.
+  - The database behind an address is replaced by an empty one, while the browser keeps its cache.
+  - The browser stored the cache but not the waiting entry, and the tab closed before the save arrived.
+- Must keep working: `GET` and `PATCH /api/settings/look`, the waiting entries, and the rule that a stored choice wins over a browser's cache.
+- Needs a step first: open each Instance once, signed in, in the browser whose look should count. Read-only check: `select key, value from instance_look` shows the settings you changed.
+- Confidence: medium that the old move was its reason, low that nothing else needs it. What would settle it: the owner decides whether those three cases are worth a route. Without it, such a browser keeps showing its own cached look, and other browsers show the default, until he picks again.
+
+
+### S61-3 `POST /api/settings/look/initialize` and the browser code that fills missing Look rows
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: until 2026-12-04 the browser alone held the Look. When the Instance began to hold it, this route let a browser hand its old stored choices to the Instance for each row the Instance lacked.
+- Places:
+  - Server: `src/features/access/http/look-routes.ts:8` (import), `:24-32` (route), `src/features/access/core/instance-look.ts:23-31` (`initializedLook`).
+  - Web: `web/src/look/look-api.ts:21-26` (`initializeLook`; the import of `post` at `:3` goes too), `web/src/look/look-queue.ts:9` (import), `:43-49` (`initialized`), and in `firstRead` (`:187` onwards) the values `missing` and `filled` with the call at `:199`. `guardFirstRead.start` is still used by `unchanged`.
+  - Test: `test/look-routes.test.ts:43-52` ("takes from a browser that opens it for the first time only what the Instance does not hold").
+  - Text: `CHANGELOG.md:10` names the route. No current doc describes it.
+- Proof: added by 2c719f20 (2026-12-04, #940). Its doc text said "Deploy window. The previous build keeps appearance in the browser ... Once the new build serves requests, a signed-in browser can supply choices for missing rows." In today's build a pick is sent by `PATCH /api/settings/look` and is also kept in the browser under `threadsift.look-pending.*` until the Instance accepts it (`look-queue.ts` `chosen`, `sendWaiting`; `look-storage.ts` `storeChoice`). So a choice that failed to save is repeated by that path, not by `initialize`. The cache `threadsift.settings` is written only by `commit` (`use-settings.ts`), by an accepted choice and by an adopted answer. For a signed-in owner, then, no pick is cached without also waiting for the Instance. A Restore leaves `instance_look` alone (`test/backup-tables.test.ts:34`, "destination-owns").
+- Must keep working: the first paint from the cache, the read of the Instance's Look at sign-in, the pending choices and their order between tabs, and the PATCH route.
+- What today's build would lose: two side cases reach the route without any older build.
+  1. In demo mode a visitor can use the Look panel (`web/src/frame/Masthead.tsx:32-34` shows it outside `OwnerOnly`), and his pick is only cached, because `App.tsx` gives `useRoot` a database for `signed-in` alone. When the owner picks a look as a visitor and then signs in with the same browser, the route stores those picks for each row that is missing.
+  2. A browser that used one Instance opens a new, empty database at the same address and hands over its old look.
+  Without the route the page in that browser keeps the cached look until the owner picks again, and other browsers start with the defaults. Nothing saved is lost. No commit names either case as a purpose; the only stated purpose besides the deploy window is "The first browser that has a stored choice for a setting fills its missing row".
+- Needs a step first: the owner opens his Instance once, signed in, in the browser whose look he wants to keep. Read-only check: `SELECT key, value FROM instance_look` shows a row for each choice that is not a default.
+- Confidence: medium. The owner settles it by saying whether a look picked as a demo visitor should follow him when he signs in.
+
+
+### A5-14 Look "initialize": a browser fills what the Instance lacks
+- Kind: unsure
+- What / which older thing it serves: until #940 (`2c719f20`, 2026-12-04) each browser kept its look alone; the route lifts that look to the Instance on first contact.
+- Places: `src/features/access/http/look-routes.ts:8`, `:24-32`; `src/features/access/core/instance-look.ts:23-31`; `web/src/look/look-api.ts:21-26`; `web/src/look/look-queue.ts:9`, `:43-49`, `:193-204`; `test/look-routes.test.ts:42-53`. `CHANGELOG.md:10` names the path and stays.
+- Proof: today's picks go to the Instance first and to the cache after (`look-queue.ts:173-174`), so normally the cache never holds a shared key the Instance lacks. With today's build it still happens when (a) the Instance starts again with an empty database at the same address while the browser keeps its cache; (b) a visitor of a demo picks a look, which stays in that browser because only the owner's database opens the queue (`web/src/app/App.tsx:32-33`), and the same Instance later belongs to that person.
+- Must keep working: GET and PATCH `/api/settings/look`, waiting picks (`threadsift.look-pending.*`).
+- Needs a step first: open the web app once in the browser whose look should count, then `SELECT key FROM instance_look;` shows the keys.
+- Confidence: medium that the purpose was the old browser-only look. Settled by the owner: in (a) and (b), may the browser keep its own look while other browsers show the defaults until the next pick? If yes, it can go.
+
+
+### A6-10 `POST /api/settings/look/initialize`: upload of a look kept only in the browser
+- Kind: removal, my choice
+- What / which older thing it serves: browsers that held a Theme, Style, Card images or Text width before the look moved to the Instance. On the first read the page uploads what the Instance does not hold.
+- Places: `src/features/access/http/look-routes.ts:8`, `:24-32`; `src/features/access/core/instance-look.ts:23-31` (`initializedLook`); `web/src/look/look-api.ts:21-26`, with the import of `post`; `web/src/look/look-queue.ts:9`, `:43-49` (`initialized`), `:193-204` (the `missing` and `filled` parts of `firstRead`); test `test/look-routes.test.ts:43-53`; `CHANGELOG.md:10`.
+- Proof: a pick by the owner is stored as `threadsift.look-pending.*` and sent with PATCH until the Instance takes it (`look-queue.ts`, `chosen`, `sendWaiting`), and `missing` leaves out a key that still waits. So with an empty browser and an empty Instance no cached value exists that the Instance lacks. The pickers are drawn only in a library or its Settings. In: 2c719f20, 2026-12-04, #940 ("Initialize missing choices without replacing a concurrent pick").
+- Must keep working: the first read, the waiting picks, and `guardFirstRead` (another tab can pick during the read). Two current cases use it by chance, and he loses them: a new, empty Instance at the same address takes over the look of the browser that opens it, and so does a demo visitor's cached look once the owner signs in there. Without it the browser keeps showing its cached look, and other browsers show the default until the next pick.
+- Needs a step first: open each browser he uses once with today's build, or pick the look again. Check: `select key, value from instance_look` holds `theme`, `style`, `images` and `width`. A key that was never picked is missing too and means the default.
+- Confidence: medium. The origin is certain; the two chance uses make it his choice.
+
+
+### C1-3 A browser's saved look fills a new Instance (`look/initialize`)
+- Kind: removal
+- What / which older thing it serves: browsers that kept Theme and Look only locally, before the Instance kept them.
+- Places:
+  - `src/features/access/http/look-routes.ts:8,24-32` (route), `src/features/access/core/instance-look.ts:23-31` (`initializedLook`)
+  - `web/src/look/look-api.ts:21-26` (`initializeLook`), also the then unused import `post` in line 3
+  - `web/src/look/look-queue.ts:9`, `:43-49` (`initialized`), `:193-204` (`missing`, `filled`, `found` in `firstRead`)
+  - `test/look-routes.test.ts`, the test "takes from a browser that opens it for the first time only what the Instance does not hold"
+  - `CHANGELOG.md:10` names the route; it is history. The change itself needs its own changelog line.
+- Proof: the only caller is `firstRead`, for a key that the browser cache `threadsift.settings` holds and the Instance does not. Today a shared key enters that cache in two ways. `commit` (`web/src/look/use-settings.ts:119`) also queues a PATCH, whose unsent value stays in `threadsift.look-pending.*` and is excluded here by `refused.latest(key) === undefined`. `adopt` (`web/src/look/use-instance-look.ts`) stores values the Instance already has. The Look controls exist only on the library screens, so nothing is chosen before sign-in. From empty storage on both sides the branch is therefore not reached. Brought in by 2c719f20 (#940, 2026-12-04): "Initialize missing choices without replacing a concurrent pick".
+- Must keep working: the pending choices (`sendWaiting`, `sendOnce`), the guard `unchanged()` against a pick made during the first read, GET and PATCH. `test/opening-reads.test.ts` drives `openLookQueue`; run it.
+- Needs a step first: none that protects data. If an Instance has no `instance_look` row, open it once with today's build. Read-only check: `select key, value from instance_look`.
+- What he loses: with a new, empty Instance at an address where this browser used another library, the new Instance no longer takes over that browser's look. The page then still shows the cached value here while other browsers show the default, until he picks one.
+- Confidence: medium. That reinstall case is reachable with one build, so the owner may see it as a feature; the commit that added it describes a fill of missing choices.
+
+
+### H4-13 First look taken from the browser (`/api/settings/look/initialize`)
+- Kind: removal, my choice
+- What / which older thing it serves: browsers that held a look before 2026-12-04, when the look moved to the Instance.
+- Places: `src/features/access/http/look-routes.ts:7,25-37`; `src/features/access/core/instance-look.ts:23-31` `initializedLook`; `web/src/look/look-api.ts:21-26` `initializeLook`; `web/src/look/look-queue.ts:9,43-49` `initialized`, and the `missing` and `filled` part of `firstRead` (`:187-207`)
+- Proof: `2c719f20` (2026-12-04, #940): "Initialize missing choices without replacing a concurrent pick". Today a pick is saved as a waiting choice (`threadsift.look-pending.`) and sent with `PATCH`. The cache holds a value that the Instance lacks only when it comes from an older build or from another Instance at the same address. The look panel is drawn only on pages behind the session (`web/src/frame/Masthead.tsx:34`, `web/src/reader/ReaderActions.tsx:83`).
+- Must keep working: the cache for the first paint, the waiting choices and `PATCH /api/settings/look`. `guardFirstRead` still protects a pick made during the first read.
+- Needs a step first: open the web app once in the browser whose look should win. Read-only check: `select key, value from instance_look` holds `theme`, `style`, `images` and `width`, or the owner accepts the default for a missing one.
+- Confidence: medium. What is lost: a new, empty Instance at the same address no longer takes the look over from the browser. No test covers the route directly (search for `initializedLook|look/initialize` in `test`).
+
+
+### H5-11 Filling the Instance's Look from a browser
+- Kind: removal, my choice
+- What / which older thing it serves: looks that builds before 2026-12-04 kept only in the browser.
+- Places:
+  - `src/features/access/http/look-routes.ts:8,23-32` (`POST /api/settings/look/initialize`), `src/features/access/core/instance-look.ts:23-31` (`initializedLook`)
+  - `web/src/look/look-api.ts:21-26` (`initializeLook`), `web/src/look/look-queue.ts:9,43-49` (`initialized`), `:181-207` (`missing` and `filled` in `firstRead`)
+  - `test/look-routes.test.ts:42-54`; regenerate any OpenAPI output
+- Proof: today a browser puts a shared key into its cache when the Instance has accepted or served it (`acceptedIntoCache`), so a cached key that the Instance lacks comes from an older build or from another database at the same address. From 2c719f20 (2026-12-04, #940).
+- Must keep working: a choice that still waits in the browser is sent (`sendWaiting`); that is a different path.
+- What he loses: after a reinstall at the same address, the new empty Instance no longer takes over the look from his browser. Without the fill, `firstRead` has to give the default for a missing key, or that browser keeps showing a look that no other browser shows.
+- Needs a step first: open the app once with today's build in the browser whose look should count. Check: `select key from instance_look` lists the four keys, or he accepts the defaults.
+- Confidence: medium; settled by whether he wants the carry-over after a reinstall.
+
+
+### T1-12 `POST /api/settings/look/initialize`: a browser gives its look to the Instance
+- Kind: removal
+- What / which older thing it serves: browsers that kept Theme, Style, Images and Width only in `localStorage`, before the Instance kept them.
+- Places: `src/features/access/http/look-routes.ts:8,24-32` (the route); `src/features/access/core/instance-look.ts:23-31` `initializedLook`; `web/src/look/look-api.ts:20-26` `initializeLook`; `web/src/look/look-queue.ts:9,43-49` `initialized`, `:192-206` (`missing` and `filled` in `firstRead`); `test/look-routes.test.ts:42-52` ("takes from a browser that opens it for the first time only what the Instance does not hold")
+- Proof: `firstRead` calls it only when the browser's cache has a value that the Instance has never stored. With today's build a pick is stored as a waiting choice and sent by `PATCH` until it is accepted (`sendWaiting`, `sendOnce`), and other cached values come from the Instance (`adopt`). Look controls exist only on signed-in screens. Brought in by 2c719f20 (2026-12-04, #940), which moved the look to the Instance: "Initialize missing choices without replacing a concurrent pick".
+- Must keep working: the cache for the first paint, `guardFirstRead`, waiting choices and their retry, `PATCH` and `GET /api/settings/look`, Layout and Text size, which stay in the browser. `start` in `guardFirstRead` is still used by `unchanged`.
+- Two cases of today it also covers: a new, empty Instance at an address the browser used before takes the old look; and a pick whose waiting entry could not be stored and whose send failed, while the cache write worked. After removal the owner picks the look once more.
+- Needs a step first: open the web app once, signed in, with the browser whose look he wants. Check: `select key, value from instance_look` shows `theme`, `style`, `images` and `width`; a missing key means the default.
+- Confidence: medium; high once the owner accepts the two cases above.
+

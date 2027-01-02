@@ -1,0 +1,213 @@
+# Q14: dead second paths
+
+Lines are those of main `d87f10a4`. "With the new baseline" means: when the migrations are folded into one and the owner's database is converted once.
+
+### Q14-1 Bot addresses without `/v1`
+- Kind: removal
+- What / which older thing it serves: a second path that answers `/api/items`, `/api/items/batch` and `/api/topics` as if they were the `/api/v1/...` routes. It serves the bot script already installed.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/http/app.ts:27` (`getPath`), `src/targets/node/index.ts:22`; callers `bot/scripts/threadsift.sh:30-41` (`route_of`); docs `docs/architecture/extension-and-threadsift-bot.md:3`, `AGENTS.md:46`, `roadmap.md:27`
+- Proof: the web app, the extension and the API description use the `/api/v1` names. Only the bot script asks for the short ones, and it is part of this repository, so it can ask for the real ones.
+- Needs a step first: change `route_of` to `/api/v1/...`, release that bot version and install it on the owner's bot. Only then remove the server side.
+
+### Q14-2 The bot kind `tidy` sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the AI Task kind `tidy` to its former name on the way to the bot. It serves the installed skill, which does not know `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-26`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`; `bot/skills/threadsift/SKILL.md:61` (also lists the former kinds `topic_overview`, `topic_proposals`, `disagreement_proposals`); `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:38`
+- Proof: no task has the kind `proposals` in today's tables or contract. The name exists only in this mapping and in the bot's text. The former kinds in the skill are produced by nothing.
+- Needs a step first: a bot release whose skill knows `tidy` and no former kind, installed and with the skill saved on the owner's bot.
+
+### Q14-3 Bot newer than the Instance expects (`older` / `ahead`)
+- Kind: removal
+- What / which older thing it serves: a separate state, notice and text for a bot whose release is newer than the one the Instance expects. Commit `d64a5542` gives the reason: an Instance rolled back to an older build.
+- Places: `bot/scripts/threadsift.sh:409`, `:806`, `:828`, `:880-883` (`told_once older`, `older $tag`); `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `src/features/ai/http/bot-install-routes.ts:36`; `web/src/settings/bot-update-text.ts:19,44-45` (`stateAhead`); docs `bot/update.md:6`, `bot/skills/threadsift/SKILL.md:43,181`, `bot/skills/threadsift-setup/SKILL.md:23`
+- Proof: the expected release is fixed in the build, and the bot installs only the expected one. So the installed tag can be higher only if a newer build was running before.
+- Loses: the named message after a rollback. The comparison that never installs a lower release is a refusal and can stay, with one of the other answers.
+- Needs a step first: a bot release, because half of it is in the script.
+
+### Q14-4 Message "other version" in the web app
+- Kind: removal
+- What / which older thing it serves: a message with a reload button, shown when a server answer does not fit the page's own schema. It serves an open tab that is older or newer than the server.
+- Places: `web/src/base/version-message.ts` (whole file), `web/src/base/text.ts:327-330` (`OTHER_VERSION`), `web/src/base/calls.ts:7,171` (`parsedBody`), `web/src/store/library-deletions.ts:5,32-33`
+- Proof: page and server of one build share the schema in `src/core/contract`, so the check fails only between two builds, or through a bug. `parsedBody` still throws without the message, and the caller then shows its normal failure.
+- Loses: the hint to reload in a tab left open over an update.
+- Needs a step first: none
+
+### Q14-5 Deletion refusal `no-route`
+- Kind: removal (the 404 path); unsure (the null check in `press`)
+- What / which older thing it serves: a separate refusal for a server that has no delete route, from `0bc2eac0`. It serves a new page talking to an older server.
+- Places: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:64-67,146`, `web/src/store/library-deletions.ts:32-33`
+- Proof: today's route answers a missing Item with 200 `gone`, never 404. Without the case a 404 becomes the ordinary `refused`.
+- Unsure part: `deletions.ts:64` uses the same refusal when `signIn` or `instanceNow()` is null. Today's server always sends `threadsift-now` (`src/http/response-headers.ts:31`) and a signed-in session always has `signIn`. I did not establish whether the demo can reach this line, so check that first. The types need some guard there.
+- Needs a step first: none
+
+### Q14-6 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the former reading position. Nothing writes the column, and the docs call it "always null".
+- Places: `src/core/schema/item-tables.ts:27-34,54,64-67` (constants, column, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:212`; `docs/architecture/database-and-search.md:38`
+- Proof: the only statement that sets it is `0002_one_digest.sql:212`, which empties it. Every other place declares it, excludes it or checks it.
+- Needs a step first: with the new baseline. The docs warn that rebuilding `items` in place fires its cascades, so convert the database by copying.
+
+### Q14-7 `reddit` allowed as source of thread comments
+- Kind: removal
+- What / which older thing it serves: a CHECK value for the former Reddit comments, removed in #1438.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), `migrations/0000_library.sql:744,759`
+- Proof: `THREAD_SOURCES` in `src/core/contract/item-contract.ts:14` is `["x"]`, and no code writes a comment with another source.
+- Needs a step first: with the new baseline.
+
+### Q14-8 Daily copy only if the database is of this build
+- Kind: removal
+- What / which older thing it serves: a condition that the newest applied migration equals the build's newest. It serves an old Worker still running beside an already migrated database.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14` (`DATABASE_IS_OF_THIS_BUILD`), `src/features/backup/core/daily-copy.ts:24,73`, `src/features/backup/core/copy-upload.ts:10,48`
+- Proof: each target migrates its database at start, before jobs run. With one build the condition is always true.
+- Loses: protection of a daily copy made by the old build during a deploy. Keep `NEWEST_MIGRATION` while Q14-9 uses it.
+- Needs a step first: none
+
+### Q14-9 New daily copy because the layout changed
+- Kind: removal, my choice
+- What / which older thing it serves: a hash of migration, format and columns is stored with each copy. A copy made by another build counts as out of date, so a new one is made at once after an update.
+- Places: `src/features/backup/core/daily-copy-rules.ts:16-18,30-43` (`currentLayout`, `runWithCopyCheck`), `src/features/backup/core/daily-copy.ts:70-80`, `src/features/backup/core/export-job.ts:89-98`, `src/features/backup/core/export-format.ts:137` (`buildLayout`); `docs/architecture/export-backup-and-restore.md:26`
+- Proof: the hash is constant within one build, so the comparison separates only copies of different builds.
+- Loses: after an update, the newest copy may be one that the new build refuses to restore, until the next regular daily copy.
+- Must stay: the empty `copyLayout` that marks copies made before a Restore (`src/features/backup/core/export-state.ts:112-117`, used by `restore-start-clearing.ts:20` and `daily-copy-status.ts:44`). That is today's behaviour; a plain flag would do.
+- Needs a step first: none for the code. Replacing the column goes with the new baseline.
+
+### Q14-10 Release checked again in later phases of a Restore
+- Kind: removal
+- What / which older thing it serves: after the first phase, a Restore can still end with `other-release` or `other-build`. It serves a build change in the middle of a Restore (`a155b0fb`).
+- Places: `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `src/features/backup/core/restore-check-unit.ts:101-120` (`VerifiedRelease`, `verifiedRelease`), and the migration part of the cache key at `:48-66`
+- Proof: the archive's release was accepted in the check phase, and the build's own side cannot change while one build runs. Migrations also refuse to run during a Restore (`docs/architecture/export-backup-and-restore.md:36,38`).
+- Must stay: the same refusals in the check phase, and `releaseFor` itself, because later phases read directory and manifest from it.
+- Needs a step first: finish or cancel a running Restore before the update.
+
+### Q14-11 Direct dependencies `@mixmark-io/domino` and `turndown`
+- Kind: removal
+- What / which older thing it serves: two packages added in `2effa494` so that a Wrangler alias could name them. The alias went with `tools/build-worker.ts` in `3e2dc7b1` (#1219).
+- Places: `package.json:36,51`, the lockfile, `docs/architecture/fetchers.md:21`
+- Proof: no file imports them. `defuddle` brings `turndown`, which brings `domino`. In a throwaway copy I removed both from `package.json` and from the top of `node_modules`: the Worker build completed, and the article chunk still contained domino. I ran no article test.
+- Needs a step first: none
+
+### Q14-12 Thirty theme values and the variant `narrow`
+- Kind: removal
+- What / which older thing it serves: Tailwind theme entries from which no utility is used.
+- Places: `design/system/theme.css`:
+  - colours: 9 `--color-acc`, 12 `--color-ok`, 15 `--color-highlight`, 16 `--color-topic`
+  - fonts: 18 `--font-brand`, 21 `--font-read`, 23 `--font-quote`, 24 `--font-day`, 25 `--font-points`
+  - sizes: 33 `--text-title`, 36 `--text-display`, 37 `--text-brand`, 38 `--text-page`, 40 `--text-day`, 41 `--text-quote`, 42 `--text-points`
+  - line heights: 44 `--leading-display`, 46 `--leading-title`, 50 `--leading-read`, 51 `--leading-code`
+  - tracking: 52 `--tracking-brand`, 53 `--tracking-display`, 55 `--tracking-title`, 56 `--tracking-day`, 57 `--tracking-quote`
+  - others: 69 `--container-pop`, 71 `--container-help`, 76 `--radius-card`, 79 `--shadow-card`, 80 `--shadow-pic`, 84 `@custom-variant narrow`
+- Proof: I deleted each line singly in a throwaway copy and built the CSS each time. The result was byte for byte the same.
+- Loses: the names for future use.
+- Needs a step first: none
+
+### Q14-13 CSS class `.field-area`
+- Kind: removal
+- What / which older thing it serves: rules for a text area class whose last user went in `623d12bd` (#1443).
+- Places: `web/src/frame/page-parts.css:57,70`
+- Proof: no markup or string in the repository contains the class.
+- Needs a step first: none
+
+### Q14-14 CSS property `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: a colour for the former flash of a Highlight. Its reader went in `b3a62fcb` (#1416).
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`
+- Proof: no `var()` and no script reads it.
+- Needs a step first: none
+
+### Q14-15 `-webkit-mask-image` beside `mask-image`
+- Kind: removal
+- What / which older thing it serves: Chrome and Edge before 120.
+- Places: `web/src/reader/reader.css:568`, `web/src/reader/post-text.css:145`
+- Proof: the unprefixed property has been in all target browsers since December 2023, so it is Widely available. Removing both lines left the built CSS identical, because Lightning CSS writes the prefix itself.
+- Needs a step first: none
+
+### Q14-16 Extension check for `webRequest`
+- Kind: removal
+- What / which older thing it serves: `"webRequest" in browser` with a fallback. It dates from when the permission was optional.
+- Places: `extension/lib/instance-call.ts:105`; the fixed permission is at `extension/wxt.config.ts:50` (`c9415780`)
+- Proof: the permission is always granted in today's manifest and every target browser has the API. `NO_WATCH` itself stays, because the catch at `:124` uses it.
+- Needs a step first: none
+
+### Q14-17 Bookmark start with an unreadable cursor
+- Kind: unsure
+- What / which older thing it serves: if the stored cursor is not in today's form, the bot script silently starts with an empty window. That fits the cursor form of earlier bot versions.
+- Places: `bot/scripts/threadsift.sh:181-190` (`start`, the condition at `:188`)
+- Proof: `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:38-50`) and the database CHECK accept only today's form, so today's server cannot send another. But the script also validates an outside answer here, and a check that stops would be legitimate. Only the silent replacement by an empty window looks like compatibility.
+- Needs a step first: a bot release, if changed.
+
+### Q14-18 Default of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `default '[]'` filled the rows that existed when the column was added.
+- Places: `src/core/schema/digest-tables.ts:36-38`, `migrations/0002_one_digest.sql:206`
+- Proof: the only insert, `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-146`), always gives the value, and a Restore lists the column (`backup-tables.ts:90`).
+- Needs a step first: with the new baseline.
+
+### Q14-19 Three exported types without a user
+- Kind: removal
+- What / which older thing it serves: leftover type names; no older version established.
+- Places: `src/core/contract/import-contract.ts:72` (`ImportState`), `src/core/contract/item-route-wire.ts:52` (`ItemList`), `src/core/contract/highlights-page-wire.ts:29` (`HighlightsPage`)
+- Proof: each of the types is named nowhere else in the repository. The schemas beside them are used.
+- Needs a step first: none
+
+### Q14-20 Two test helpers without a user
+- Kind: removal
+- What / which older thing it serves: helpers whose last callers were removed (`1a54df54` and `f83b25e0`; `344f84bf`).
+- Places: `test/instance.ts:324` (`signedInInstance`), `smoke/screen-checks.ts:35` (`jumpToComments`)
+- Proof: no other file names them.
+- Needs a step first: none
+
+### Q14-21 Docs section "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: rules for a time in which the old and the new Worker use one database.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: it speaks only about deploy overlap, which the brief counts as a burden.
+- Needs a step first: none
+
+### Q14-22 AI Tasks of a kind that is gone
+- Kind: removal (the test); unsure (the branch)
+- What / which older thing it serves: tasks left in the database whose kind a later build removed. The test came with `f83b25e0` (#1435), which removed Proposals.
+- Places: `test/bot-task-route.test.ts:128-140`; `src/features/ai/core/ai-task-read.ts:22,32-34` (`unsupported`), `src/features/ai/http/ai-task-routes.ts:70-71`
+- Proof: today's build writes only the kinds in `src/core/compose/bot-kinds.ts:9-17`, so the test has to set `topic_proposals` by SQL.
+- Unsure part: `src/features/ai/core/bot-task-send.ts:58` sends no task that cannot be described, so one build should never reach `unsupported` when the bot reads a task. The types still need an answer there, because `kind` is a plain string. It would also catch an unreadable context. The `unsupported` in `bot-answer.ts:46` stays: an X task answered on the wrong route reaches it.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `"locks" in navigator` (`web/src/data/entered-library.ts:41`, `web/src/look/look-queue.ts:212`) and the clipboard catch: both are missing on a plain-http address in a home network.
+- `"setAccessLevel" in browser.storage.local` (`extension/lib/credentials.ts:30`): Firefox does not have it.
+- `@supports` for text-box (`design/system/components.css:56`), position-area (`extension/entrypoints/pages.css:99`) and field-sizing (`web/src/reader/reader.css:853`): not Widely available yet.
+- `-webkit-box-decoration-break` (`web/src/reader/post-text.css:204`): Safari needs the prefix. `-webkit-line-clamp` has no other usable form.
+- Seal tag `v2` (`src/core/kernel/sealed-secret.ts:8`), the export format number, and `other-release` / `other-build` in the check phase: they only refuse.
+- `parseStored`, `withKnown` and the look cache's `cachedValues`: they reject invalid stored values and read no older form.
+- `"closeAllConnections" in server` (`http-server.ts:22`): a type guard.
+- Catch in `body-text.ts:19`: a foreign page can name an unknown charset.
+- Old date forms in `retry-after.ts`: other servers may send them.
+- Catch "applied by another isolate" in the Worker's `migrate.ts`: a real race within one build.
+- `flock` missing (`bot/scripts/threadsift.sh:270-275,338,573`) and `timeout` missing (`:399`): doubtful, because setup checks the bot computer for `flock`. They concern that computer, not an older Threadsift.
+- `whole()` in the bot script: needed after the first install line, which fetches only three files.
+- Constant `source` columns of `threads` and `thread_comments`: doubtful, but their foreign key ensures that only X Items have threads.
+- Comment kind `more`, the stub reasons and `UnfilteredCause` `older`: written for X threads today.
+- Verdicts `*-without-recipients`, `setup-short`, `reset-short`, `bot-timed-out`, `bot-failed`, `text-unreadable`: all produced, but by templates, SQL or helpers, so a plain search misses them.
+- Three forms of an import write (`import-contract.ts`): general API for agents; Q4 judges it.
+- `choose` (`design/system/settings.ts:61`), `libraryChangeTriggers`, `itemRevisionTriggers`, `mountUiNotes`: used only by tools, but used.
+- `pnpm` overrides: each matches an installed version in the lockfile.
+- `wakeBotForRelease`: part of today's bot update; Q11 judges it.
+
+## Covered
+
+Gone through over the whole repository:
+- Exports without an importer, or with only tests and tools as importers, from an import graph. Type check with unused locals, and the repository's lint rules, on a throwaway copy: no findings.
+- Unreachable conditions and defaults: type-aware lint (48 hits). I read the 14 in `src`, `web`, `extension` and `tools`; none is a candidate. The rest are in tests.
+- Dependencies and overrides in `package.json`.
+- CSS classes, attributes, custom properties and theme values.
+- Values of enums, unions and CHECKs against the places that produce them; properties never read; text entries never read.
+- Catch branches, schema defaults and optional fields, and own error classes in `src`, `web` and `extension`.
+- Feature detection and prefixes, against the browser data in `node_modules`.
+- The bot script, read in full.
+
+Partial:
+- CSS classes were matched as words in strings. A dead class that shares its name with another word can be missed.
+- Docs were searched for words such as "older" and "previous", not read in full.
+- Not every file in `src` and `web` was read line by line; the lists above chose what was read.
+- Whether the demo reaches `deletions.ts:64` (Q14-5) is open.
+- No article test was run for Q14-11. The test file I tried does not exist.

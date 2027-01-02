@@ -1,0 +1,1094 @@
+### Q14-1 Reddit in the comment source CHECK
+- Kind: removal
+- Remove the Reddit arm and the resulting redundant X predicates once storage enforces X alone.
+- Places: src/core/schema/thread-tables.ts:63 thread_comments_source_check, src/features/item/core/thread-removal.ts:40, src/features/x/core/x-check-ids.ts:12, src/features/x/core/x-check-locate.ts:86
+- Proof: migrations/0002_one_digest.sql:153 deletes those Reddit rows. src/core/contract/item-contract.ts:14 admits only X. src/features/item/core/thread-store.ts:90,108,156 writes the same owner source for header and comments, and src/core/schema/thread-tables.ts:33 requires X for the header. Keep the composite foreign key and reject other sources on Restore.
+- Needs a step first: Apply the owner’s conversion and verify no non-X rows remain before tightening the baseline. Resolve unexpected data before dropping any checks in readers.
+
+### Q14-2 Nested missing-reply marker
+- Kind: unsure
+- The parent visibility test for a `more` row serves a nested marker.
+- Places: src/core/contract/comment-view.ts:115 shownIds
+- Proof: src/features/source/core/thread-rows.ts:16 always creates a root marker. src/features/source/core/thread-parse.ts:82 appends it once. Restore lists parent_id separately at src/features/backup/core/backup-tables.ts:44, so a modified archive might supply a nested marker. Check that boundary before simplifying. Keep missing-parent stubs for deleted real replies.
+- Needs a step first: Check stored markers and reject inconsistent new input before relying on root-only markers.
+
+### Q14-3 Direct Turndown dependency
+- Kind: removal
+- Drop only the direct root dependency and its lockfile importer entry.
+- Places: package.json:51, pnpm-lock.yaml:265
+- Proof: 3e2dc7b1 removed the build-worker alias. No current source imports Turndown directly. src/core/kernel/article-extractor.ts:1 uses Defuddle, whose dependency remains at pnpm-lock.yaml:6059.
+- Needs a step first: none
+
+### Q14-4 Direct Domino dependency
+- Kind: removal
+- Drop the direct root declaration and importer entry.
+- Places: package.json:36, pnpm-lock.yaml:220
+- Proof: 3e2dc7b1 removed the Domino alias. No current source imports it directly. Keep Turndown’s transitive dependency at pnpm-lock.yaml:7640.
+- Needs a step first: none
+
+### Q14-5 Old Worker alias instructions
+- Kind: removal
+- Remove the statement that the Worker build directs both libraries to Node builds.
+- Places: docs/architecture/fetchers.md:21
+- Proof: 3e2dc7b1 deleted those exact mappings with tools/build-worker.ts. vite.config.ts:6 no longer configures those aliases. Keep the check for usable Markdown.
+- Needs a step first: none
+
+### Q14-6 Field area selector
+- Kind: removal
+- Remove `.field-area` and its focus-visible branch, preserving `.field` and its input focus rule.
+- Places: web/src/frame/page-parts.css:57,70
+- Proof: The only two occurrences across markup, scripts and CSS are these selectors. No class builder supplies the name. 623d12bd removed `field-area imp-box` from the paste form.
+- Needs a step first: none
+
+### Q14-7 Highlight flash color
+- Kind: removal
+- Remove `--highlight-flash` from all four Styles.
+- Places: design/system/styles/field.css:23, design/system/styles/gallery.css:23, design/system/styles/desk.css:24, design/system/styles/marker.css:24
+- Proof: Only these declarations remain. No CSS var, Tailwind alias or script reads the token. Keep `--highlight`.
+- Needs a step first: none
+
+### Q14-8 OpenAPI content fallback
+- Kind: removal
+- Remove `?? {}` from the positive response content branch.
+- Places: src/http/served-document.ts:29 registeredSchemas
+- Proof: The preceding `in` check excludes absent content. The registered response objects use concrete media maps when present and exact optional properties disallow explicit undefined. Keep the absent branch.
+- Needs a step first: none
+
+### Q14-9 Demo path fallback
+- Kind: removal
+- Remove the second empty paths default and the optional method-map access.
+- Places: src/http/served-document.ts:97,108 servedDocument
+- Proof: Lines 87–89 have already assigned a fresh object. Registered route paths have concrete path items. Missing operations still take the line 109 skip. Keep the initial optional paths handling.
+- Needs a step first: none
+
+### Q14-10 Pattern capture fallback
+- Kind: removal
+- Remove the empty default for the captured JSON pattern.
+- Places: src/http/served-document.ts:56 sourcesOf
+- Proof: JSON_PATTERNS at line 14 has one mandatory capture. Even an empty match supplies a string.
+- Needs a step first: none
+
+### Q14-11 Redundant sibling lookup guard
+- Kind: removal
+- The second `siblings[at]?.` cannot short circuit.
+- Places: web/src/reader/highlight-marks.ts:104 isGapBetweenPictures
+- Proof: Line 103 already established a text node at that exact index with no intervening call. Keep adjacent-picture bounds checks.
+- Needs a step first: none
+
+### Q14-12 Highlight edge fallback
+- Kind: removal
+- Drop the fabricated zero at the previous edge.
+- Places: web/src/reader/highlight-marks.ts:81
+- Proof: The callback maps edges.slice(1) over a dense sorted Set expansion at lines 77–80. Every predecessor index exists.
+- Needs a step first: none
+
+### Q14-13 Missing final section
+- Kind: removal
+- Remove the fallback to first at the end of the scroller.
+- Places: web/src/reader/use-section-in-view.ts:36 sectionAt
+- Proof: Lines 32–34 already returned for empty sections. The section list is dense, so at(-1) exists. Keep first as a fallback when no section crosses the reading line.
+- Needs a step first: none
+
+### Q14-14 Byte unit fallback
+- Kind: removal
+- Remove the out-of-range `B` alternative.
+- Places: web/src/settings/export-text.ts:96 scaled
+- Proof: byteLabel starts at 0 and line 94 increments only below the last index of the fixed array at line 83.
+- Needs a step first: none
+
+### Q14-15 Missing band width
+- Kind: removal
+- Remove the indexed zero fallback for an existing limits array.
+- Places: web/src/app/bands.ts:18
+- Proof: Line 12 maps the same five BANDS in order. A failed parse already supplies a number. Keep handling for unavailable limits.
+- Needs a step first: none
+
+### Q14-16 Missing search distance entries
+- Kind: removal
+- Remove the numerical substitutes for the previous row, current row, transposition row and result.
+- Places: src/features/item/core/search-near.ts:36,37,40,50 errorsBetween
+- Proof: Line 30 initializes held.length + 1 entries. Each iteration starts with one value and pushes one per column. Swaps require both indices positive, so the prior prior row exists. Empty strings still leave an initialized cell.
+- Needs a step first: none
+
+### Q14-17 Missing repair prefix
+- Kind: removal
+- Remove both empty defaults in candidateQuery.
+- Places: src/features/item/core/search-near.ts:79
+- Proof: closeWords filters to errorsAllowed > 0 before repairsOf calls candidateQuery. Lines 11,21–25 require at least four code points, so both iterated characters exist.
+- Needs a step first: none
+
+### Q14-18 Absent first repair
+- Kind: removal
+- Remove the optional access on near[0] and looked[0].
+- Places: src/features/item/core/search-near.ts:66,128
+- Proof: The first callback only runs over a nonempty prefix of near. The second runs under terms.length === 1 and looked is its one-to-one map.
+- Needs a step first: none
+
+### Q14-19 Absent repair batch result
+- Kind: removal
+- Remove the empty list substitute for a missing query result.
+- Places: src/features/item/core/search-near.ts:109 repairsOf
+- Proof: Lines 103–107 submit exactly one query per term. An empty result occupies its slot. A failed batch rejects.
+- Needs a step first: none
+
+### Q14-20 Missing normalized URL
+- Kind: removal
+- Remove the empty-string substitute in queuedGroup.
+- Places: src/features/item/core/pasted-item.ts:82
+- Proof: The URLs and queued changes map the same group. src/core/library-hold/change.ts:60 eachOf preserves result order and src/features/access/core/agent-token-budget.ts:114 wraps the group. Keep handling an actual item lookup miss.
+- Needs a step first: none
+
+### Q14-21 Missing Export record
+- Kind: removal
+- Remove the empty object substituted for a source row.
+- Places: src/features/backup/core/export-record-files.ts:43
+- Proof: Line 37 maps the very rows indexed again by lines.map. There is no filter, reordering or intervening asynchronous change.
+- Needs a step first: none
+
+### Q14-22 Missing Export page
+- Kind: removal
+- Remove the empty array substitute for a missing batch slot.
+- Places: src/features/backup/core/export-pages.ts:224 firstPages
+- Proof: Lines 217–221 submit one query per table in order. Empty pages return an array in the corresponding slot. Failed reads reject.
+- Needs a step first: none
+
+### Q14-23 Export with no count row
+- Kind: removal
+- Drop the substitute all-zero object.
+- Places: src/features/backup/core/export-pages.ts:265 unfinishedItems
+- Proof: The ungrouped count query at lines 257–263 returns one row even for no Items. Keep zero counts themselves.
+- Needs a step first: none
+
+### Q14-24 Changed file key fallback
+- Kind: removal
+- Remove the second use of the original key on a successful match.
+- Places: src/features/backup/core/export-format.ts:116 storedFileOf
+- Proof: CHANGED_FILE at line 108 has a required key group. Line 114 already handles failed matches and excessive passes.
+- Needs a step first: none
+
+### Q14-25 Missing zip root segment
+- Kind: removal
+- Remove the empty substitute after indexing segmentsOf(name) in the slash branch.
+- Places: src/features/backup/core/zip-directory.ts:237 sameRoot
+- Proof: A slash creates at least two split elements and lines 86–91 pop at most one. Keep the no-slash rejection and checks on names.
+- Needs a step first: none
+
+### Q14-26 Missing zip entry limit
+- Kind: removal
+- Remove the second fallback to directoryOffset in the map lookup.
+- Places: src/features/backup/core/zip-directory.ts:256 limited
+- Proof: Lines 250–253 use the same object identities in a sorted copy and explicitly set the last limit. Keep the final entry’s real directory boundary and checkedEnd.
+- Needs a step first: none
+
+### Q14-27 Restore parent name fallback
+- Kind: removal
+- Remove the substitution of a child column name for a missing parent name.
+- Places: src/features/backup/core/restore-rows.ts:54, src/features/backup/core/restore-registry.ts:146
+- Proof: Both arrays describe the same declared foreign key. SQLite foreign keys pair the same number of columns. Neither list comes from the archive.
+- Needs a step first: none
+
+### Q14-28 Trigger difference fallback
+- Kind: removal
+- Remove empty SQL as a fallback in the one-element branch.
+- Places: src/features/backup/core/library-change-triggers.ts:50
+- Proof: The generated string array is dense and the branch tests length === 1. Preserve the multi-column expression.
+- Needs a step first: none
+
+### Q14-29 Missing stored reply counts
+- Kind: removal
+- Remove the substitute all-zero object.
+- Places: src/features/item/core/stored-x-replies.ts:45 storedReplyCounts
+- Proof: Lines 41–43 select scalar counts from (select 1). The outer row exists even when there are no replies.
+- Needs a step first: none
+
+### Q14-30 Missing X check count
+- Kind: removal
+- Remove optional access and zero fallback on the count row.
+- Places: src/features/x/core/x-check-ids.ts:71
+- Proof: Lines 68–69 use ungrouped count(*), which returns one numerical row even over an empty subquery.
+- Needs a step first: none
+
+### Q14-31 Missing reader settings snapshot
+- Kind: removal
+- Remove the null snapshot fallback.
+- Places: src/features/x/core/x-reader.ts:57 changedSinceNow
+- Proof: Lines 52–55 select json_array from a single constant row. Absent credentials yield nulls inside the array, never a missing array.
+- Needs a step first: none
+
+### Q14-32 Missing X job at length one
+- Kind: removal
+- Remove the inner null substitute for own[0].
+- Places: src/features/x/core/x-check-wire.ts:138
+- Proof: The local collection has exactly one member in this arm. Keep null when the number of matches differs from one.
+- Needs a step first: none
+
+### Q14-33 Missing catalog version
+- Kind: removal
+- Remove the empty-string version fallback.
+- Places: src/features/catalog/core/catalog.ts:48 catalogOf
+- Proof: Line 36 selects a scalar from (select 1). Lines 54–58 coalesce both sides and join with a pipe. Even an empty catalog returns `|`. src/features/digest/core/digest-kind.ts:46 consumes that batch.
+- Needs a step first: none
+
+### Q14-34 Missing library totals
+- Kind: removal
+- Remove the false and zero defaults in filterCounts.
+- Places: src/features/item/core/item-filters.ts:240,241
+- Proof: Lines 175–188 select an ungrouped count and a Boolean-mapped provider expression. Even an empty library returns one row. Keep empty facet handling.
+- Needs a step first: none
+
+### Q14-35 Missing Note and Highlight totals
+- Kind: removal
+- Remove both missing-row zero substitutes.
+- Places: src/features/item/core/highlights-page.ts:200,201
+- Proof: The batch at line 192 includes both ungrouped counts at lines 75–76. Filtering the input to count does not suppress the aggregate row.
+- Needs a step first: none
+
+### Q14-36 Missing empty-library result
+- Kind: removal
+- Remove the optional access on found.
+- Places: src/features/backup/core/restore-state.ts:44 libraryIsEmpty
+- Proof: Line 42 reads a single expression from (select 1). Keep the comparison to 1.
+- Needs a step first: none
+
+### Q14-37 Unused generic missing-status options
+- Kind: removal
+- Only the GET/404 path of parsedOrNull is used. Its default options object and other method/status possibilities serve no caller.
+- Places: web/src/base/calls.ts:192,197,210
+- Proof: parsedOrGone is the sole reference and always passes GET, 404 and an options object even without a signal. Retain the actual gone response.
+- Needs a step first: none
+
+### Q14-38 No-scopes test description
+- Kind: removal
+- Remove the missing-scopes label and optional join.
+- Places: test/token-scopes.test.ts:163
+- Proof: TOKENS requires scopes at line 57 and all eight cases supply arrays at lines 60–70. The loop at line 197 supplies only those cases.
+- Needs a step first: none
+
+### Q14-39 Joined post offset substitutes
+- Kind: removal
+- Remove both zero defaults in the slice comparison.
+- Places: test/joined-post.test.ts:50
+- Proof: The mapped offsets start and end are numbers from the joined post result. Real zero offsets pass through unchanged.
+- Needs a step first: none
+
+### Q14-40 Missing smoke paragraph text
+- Kind: removal
+- Drop the nullish empty text alternative.
+- Places: smoke/x-live-flow.ts:86
+- Proof: The selected paragraph is an Element in this arm. Its textContent is a string even when empty.
+- Needs a step first: none
+
+### Q14-41 Doc checker missing captures
+- Kind: removal
+- Drop the empty capture defaults for LINK, SPAN, both PAIR fields and REPOSITORY_LINK.
+- Places: tools/checks/doc-refs.ts:77,146,158,170
+- Proof: The expressions at lines 14–16 and 22–23 require each capture. matchAll only iterates successes.
+- Needs a step first: none
+
+### Q14-42 Missing column capture
+- Kind: removal
+- Remove the empty column-name alternative.
+- Places: tools/checks/writes/source-writes.ts:293
+- Proof: The successful match requires a nonempty captured word after the dot.
+- Needs a step first: none
+
+### Q14-43 Split fallback in body-text.ts
+- Kind: removal
+- Remove the missing-value substitute for the media type before `;`.
+- Places: src/core/contract/body-text.ts:5
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-44 Split fallback in cover-excerpt.ts
+- Kind: removal
+- Remove the missing-value substitute for the first quote line via src/core/contract/format.ts:25.
+- Places: src/features/item/core/cover-excerpt.ts:100
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-45 Split fallback in show-link.ts
+- Kind: removal
+- Remove the missing-value substitute for the last output line.
+- Places: tools/ui-notes/show-link.ts:85
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-46 Split fallback in instance.ts
+- Kind: removal
+- Remove the missing-value substitute for the first cookie component.
+- Places: tools/sample-instance/instance.ts:202
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-47 Split fallback in doc-refs.ts
+- Kind: removal
+- Remove the missing-value substitute for the first path, link and heading components.
+- Places: tools/checks/doc-refs.ts:40,78,145
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-48 Split fallback in stored-state-rules.ts
+- Kind: removal
+- Remove the missing-value substitute for the table prefix.
+- Places: tools/checks/writes/stored-state-rules.ts:244
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-49 Split fallback in build.ts
+- Kind: removal
+- Remove the missing-value substitute for the first split result before `#` and consequent empty array.
+- Places: tools/case-folding/build.ts:34
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-50 Split fallback in session-revocation.test.ts
+- Kind: removal
+- Remove the missing-value substitute for the first cookie component.
+- Places: test/session-revocation.test.ts:23
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-51 Split fallback in activation-fixture.ts
+- Kind: removal
+- Remove the missing-value substitute for the first cookie component.
+- Places: test/activation-fixture.ts:113
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-52 Split fallback in x-api-room.test.ts
+- Kind: removal
+- Remove the missing-value substitute for the last pathname component.
+- Places: test/x-api-room.test.ts:39
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-53 Split fallback in owed-reads.test.ts
+- Kind: removal
+- Remove the missing-value substitute for the last pathname component.
+- Places: test/owed-reads.test.ts:43
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-54 Split fallback in digest-prompt.test.ts
+- Kind: removal
+- Remove the missing-value substitute for the first prompt line.
+- Places: test/digest-prompt.test.ts:109
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-55 Split fallback in credential-states.test.ts
+- Kind: removal
+- Remove the missing-value substitute for the first table component.
+- Places: test/credential-states.test.ts:80
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-56 Split fallback in openapi.test.ts
+- Kind: removal
+- Remove the missing-value substitute for the first method component.
+- Places: test/openapi.test.ts:144
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-57 Split fallback in highlight-note-box.test.ts
+- Kind: removal
+- Remove the missing-value substitute for the first text component.
+- Places: test/highlight-note-box.test.ts:37
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-58 Split fallback in sealed-secret.test.ts
+- Kind: removal
+- Remove the missing-value substitute for the first tag component.
+- Places: test/sealed-secret.test.ts:54
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-59 Split fallback in ai-text.ts
+- Kind: removal
+- Remove the missing-value substitute for the first text component before `{command}`.
+- Places: web/src/settings/ai-text.ts:153
+- Proof: The split uses a nonempty delimiter or a pattern that consumes at least one character, with no zero limit. Even empty input supplies a first and last string. This does not guarantee a second component.
+- Needs a step first: none
+
+### Q14-60 Unused export of DropResult
+- Kind: removal
+- Keep `DropResult` local. Only its export is unused.
+- Places: web/src/data/keeping-api.ts:56 DropResult
+- Proof: The module uses it at 64. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-61 Unused export of Outcome
+- Kind: removal
+- Keep `Outcome` local. Only its export is unused.
+- Places: web/src/data/reset-retry.ts:12 Outcome
+- Proof: The module uses it at 14, 41. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-62 Unused export of StubProvider
+- Kind: removal
+- Keep `StubProvider` local. Only its export is unused.
+- Places: tools/sample-instance/stub-provider.ts:20 StubProvider
+- Proof: The module uses it at 63. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-63 Unused export of Opener
+- Kind: removal
+- Keep `Opener` local. Only its export is unused.
+- Places: web/src/base/route-state.ts:12 Opener
+- Proof: The module uses it at 17, 20, 76, 136. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-64 Unused export of Write
+- Kind: removal
+- Keep `Write` local. Only its export is unused.
+- Places: web/src/base/route-state.ts:32 Write
+- Proof: The module uses it at 36. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-65 Unused export of parsedOrNull
+- Kind: removal
+- Keep `parsedOrNull` local. Only its export is unused.
+- Places: web/src/base/calls.ts:192 parsedOrNull
+- Proof: The module uses it at 210. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-66 Unused export of Gate
+- Kind: removal
+- Keep `Gate` local. Only its export is unused.
+- Places: src/http/access.ts:69 Gate
+- Proof: The module uses it at 183, 191, 195, 218. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-67 Unused export of cursorParam
+- Kind: removal
+- Keep `cursorParam` local. Only its export is unused.
+- Places: src/http/route-input.ts:35 cursorParam
+- Proof: The module uses it at 73, 86. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-68 Unused signedInInstance
+- Kind: removal
+- Remove this uncalled Instance fixture.
+- Places: test/instance.ts:324 signedInInstance
+- Proof: The declaration is the only occurrence across the source and tests. f83b25e0 and 1a54df54 removed the callers and accountInstance alias.
+- Needs a step first: none
+
+### Q14-69 Unused export of everything
+- Kind: removal
+- Keep `everything` local. Only its export is unused.
+- Places: test/migration-fixtures.ts:47 everything
+- Proof: The module uses it at 79, 84. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-70 Unused export of Texts
+- Kind: removal
+- Keep `Texts` local. Only its export is unused.
+- Places: tools/checks/automation.ts:6 Texts
+- Proof: The module uses it at 64, 118, 174, 214. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-71 Unused export of Call
+- Kind: removal
+- Keep `Call` local. Only its export is unused.
+- Places: tools/checks/writes/write-graph.ts:20 Call
+- Proof: The module uses it at 28. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-72 Unused export of Named
+- Kind: removal
+- Keep `Named` local. Only its export is unused.
+- Places: tools/checks/writes/source-model.ts:30 Named
+- Proof: The module uses it at 215, 255, 279, 293. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-73 Unused export of isDatabase
+- Kind: removal
+- Keep `isDatabase` local. Only its export is unused.
+- Places: tools/checks/writes/source-writes.ts:92 isDatabase
+- Proof: The module uses it at 573, 588, 843, 923, 953, 1004. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-74 Unused export of raises
+- Kind: removal
+- Keep `raises` local. Only its export is unused.
+- Places: tools/checks/writes/source-writes.ts:160 raises
+- Proof: The module uses it at 471. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-75 Unused export of DetailPorts
+- Kind: removal
+- Keep `DetailPorts` local. Only its export is unused.
+- Places: src/features/source/core/source-reader.ts:15 DetailPorts
+- Proof: The module uses it at 23. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-76 Unused export of Unopened
+- Kind: removal
+- Keep `Unopened` local. Only its export is unused.
+- Places: src/core/waiting-links/waiting-rows.ts:39 Unopened
+- Proof: The module uses it at 100. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-77 Unused export of Names
+- Kind: removal
+- Keep `Names` local. Only its export is unused.
+- Places: test/bot-script-commands.ts:8 Names
+- Proof: The module uses it at 13, 14, 16, 18, 33. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-78 Unused export of shownOf
+- Kind: removal
+- Keep `shownOf` local. Only its export is unused.
+- Places: web/src/paste/use-paste.ts:69 shownOf
+- Proof: The module uses it at 124. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-79 Unused export of Save
+- Kind: removal
+- Keep `Save` local. Only its export is unused.
+- Places: web/src/paste/use-paste.ts:23 Save
+- Proof: The module uses it at 50, 180. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-80 Unused export of Paste
+- Kind: removal
+- Keep `Paste` local. Only its export is unused.
+- Places: web/src/paste/PasteBox.tsx:21 Paste
+- Proof: The module uses it at 31, 78. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-81 Unused export of Sent
+- Kind: removal
+- Keep `Sent` local. Only its export is unused.
+- Places: web/src/paste/batch-run.ts:7 Sent
+- Proof: The module uses it at 11, 31. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-82 Unused export of Outcome
+- Kind: removal
+- Keep `Outcome` local. Only its export is unused.
+- Places: web/src/paste/batch-run.ts:16 Outcome
+- Proof: The module uses it at 37. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-83 Unused export of SuppliedThread
+- Kind: removal
+- Keep `SuppliedThread` local. Only its export is unused.
+- Places: src/features/item/core/supplied-publish.ts:89 SuppliedThread
+- Proof: The module uses it at 98, 110. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-84 Unused export of itemFound
+- Kind: removal
+- Keep `itemFound` local. Only its export is unused.
+- Places: src/features/item/core/item-selection.ts:97 itemFound
+- Proof: The module uses it at 187. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-85 Unused export of ORDER
+- Kind: removal
+- Keep `ORDER` local. Only its export is unused.
+- Places: src/features/item/core/item-selection.ts:106 ORDER
+- Proof: The module uses it at 132, 137. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-86 Unused export of NewTask
+- Kind: removal
+- Keep `NewTask` local. Only its export is unused.
+- Places: src/features/ai/core/ai-task-writes.ts:24 NewTask
+- Proof: The module uses it at 35. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-87 Unused export of SAVED_PAGE
+- Kind: removal
+- Keep `SAVED_PAGE` local. Only its export is unused.
+- Places: test/served-reads.ts:30 SAVED_PAGE
+- Proof: The module uses it at 37. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-88 Unused export of SavedGrokBot
+- Kind: removal
+- Keep `SavedGrokBot` local. Only its export is unused.
+- Places: src/features/ai/core/grok-bot-settings.ts:20 SavedGrokBot
+- Proof: The module uses it at 23, 35. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-89 Unused export of HeldLinks
+- Kind: removal
+- Keep `HeldLinks` local. Only its export is unused.
+- Places: src/features/paste/core/links-held.ts:9 HeldLinks
+- Proof: The module uses it at 13. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-90 Unused export of Refused
+- Kind: removal
+- Keep `Refused` local. Only its export is unused.
+- Places: src/features/backup/core/export-refusal.ts:6 Refused
+- Proof: The module uses it at 11. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-91 Unused export of FACES
+- Kind: removal
+- Keep `FACES` local. Only its export is unused.
+- Places: design/system/font-faces.ts:5 FACES
+- Proof: The module uses it at 28, 38. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-92 Unused export of revisionRaised
+- Kind: removal
+- Keep `revisionRaised` local. Only its export is unused.
+- Places: src/features/item/core/revision-raised.ts:9 revisionRaised
+- Proof: The module uses it at 17. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-93 Unused export of Refusal
+- Kind: removal
+- Keep `Refusal` local. Only its export is unused.
+- Places: src/features/paste/core/thread-requirements.ts:13 Refusal
+- Proof: The module uses it at 17. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-94 Unused export of Around
+- Kind: removal
+- Keep `Around` local. Only its export is unused.
+- Places: src/features/paste/core/item-queue.ts:42 Around
+- Proof: The module uses it at 51. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-95 Unused export of Opened
+- Kind: removal
+- Keep `Opened` local. Only its export is unused.
+- Places: src/features/paste/core/open-link.ts:43 Opened
+- Proof: The module uses it at 47. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-96 Unused jumpToComments
+- Kind: removal
+- Remove this uncalled smoke helper.
+- Places: smoke/screen-checks.ts:35 jumpToComments
+- Proof: No smoke caller imports it. web/src/reader/ReaderMore.tsx:9 imports the reader helper, and tools/readme-images/capture.ts:44 reads a shot flag.
+- Needs a step first: none
+
+### Q14-97 Unused export of Tally
+- Kind: removal
+- Keep `Tally` local. Only its export is unused.
+- Places: src/features/backup/core/restore-lifecycle.ts:43 Tally
+- Proof: The module uses it at 45, 47, 212. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-98 Unused export of Item
+- Kind: removal
+- Keep `Item` local. Only its export is unused.
+- Places: src/features/x/core/x-paragraph.ts:32 Item
+- Proof: The module uses it at 45, 64, 75, 76, 91, 104, 126, 151. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-99 Unused ItemList
+- Kind: removal
+- Remove this unused type alias. Keep the corresponding response or state schema.
+- Places: src/core/contract/item-route-wire.ts:52 ItemList
+- Proof: No type reference resolves to this declaration.
+- Needs a step first: none
+
+### Q14-100 Unused export of DeletePress
+- Kind: removal
+- Keep `DeletePress` local. Only its export is unused.
+- Places: src/core/compose/guarded-delete.ts:20 DeletePress
+- Proof: The module uses it at 37. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-101 Unused export of StoredPost
+- Kind: removal
+- Keep `StoredPost` local. Only its export is unused.
+- Places: src/features/x/core/x-passage.ts:8 StoredPost
+- Proof: The module uses it at 12, 32, 116. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-102 Unused export of Reservation
+- Kind: removal
+- Keep `Reservation` local. Only its export is unused.
+- Places: src/features/x/core/x-api-spend.ts:66 Reservation
+- Proof: The module uses it at 84, 95, 123. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-103 Unused export of dueIds
+- Kind: removal
+- Keep `dueIds` local. Only its export is unused.
+- Places: src/core/compose/jobs.ts:8 dueIds
+- Proof: The module uses it at 25. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-104 Unused export of guardedWrites
+- Kind: removal
+- Keep `guardedWrites` local. Only its export is unused.
+- Places: src/core/kernel/guards.ts:101 guardedWrites
+- Proof: The module uses it at 114, 134. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-105 Unused export of Reserved
+- Kind: removal
+- Keep `Reserved` local. Only its export is unused.
+- Places: src/features/x/core/x-check-charge.ts:43 Reserved
+- Proof: The module uses it at 54. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-106 Unused export of Checked
+- Kind: removal
+- Keep `Checked` local. Only its export is unused.
+- Places: src/features/x/core/x-oembed.ts:53 Checked
+- Proof: The module uses it at 221, 250, 279. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-107 Unused export of Listed
+- Kind: removal
+- Keep `Listed` local. Only its export is unused.
+- Places: src/features/x/core/x-check-wire.ts:124 Listed
+- Proof: The module uses it at 126. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-108 Unused export of Read
+- Kind: removal
+- Keep `Read` local. Only its export is unused.
+- Places: src/features/x/core/x-check-wire.ts:157 Read
+- Proof: The module uses it at 162. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-109 Unused export of Downloaded
+- Kind: removal
+- Keep `Downloaded` local. Only its export is unused.
+- Places: src/features/x/core/x-check-wire.ts:172 Downloaded
+- Proof: The module uses it at 181. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-110 Unused export of Meter
+- Kind: removal
+- Keep `Meter` local. Only its export is unused.
+- Places: src/features/x/core/x-api-metered.ts:14 Meter
+- Proof: The module uses it at 61. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-111 Unused export of Ending
+- Kind: removal
+- Keep `Ending` local. Only its export is unused.
+- Places: src/features/x/core/x-api-steps.ts:18 Ending
+- Proof: The module uses it at 23, 25. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-112 Unused export of TimedKey
+- Kind: removal
+- Keep `TimedKey` local. Only its export is unused.
+- Places: src/features/access/core/owner-keys.ts:43 TimedKey
+- Proof: The module uses it at 119, 138. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-113 Unused ImportState
+- Kind: removal
+- Remove this unused type alias. Keep the corresponding response or state schema.
+- Places: src/core/contract/import-contract.ts:72 ImportState
+- Proof: No type reference resolves to this declaration.
+- Needs a step first: none
+
+### Q14-114 Unused export of DIGEST_OUTCOMES
+- Kind: removal
+- Keep `DIGEST_OUTCOMES` local. Only its export is unused.
+- Places: src/core/contract/item-contract.ts:36 DIGEST_OUTCOMES
+- Proof: The module uses it at 48. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-115 Unused HighlightsPage
+- Kind: removal
+- Remove this unused type alias. Keep the corresponding response or state schema.
+- Places: src/core/contract/highlights-page-wire.ts:29 HighlightsPage
+- Proof: No type reference resolves to this declaration. The component in web/src/highlights/HighlightsPage.tsx:9 is a distinct value.
+- Needs a step first: none
+
+### Q14-116 Unused export of SavedPosition
+- Kind: removal
+- Keep `SavedPosition` local. Only its export is unused.
+- Places: src/core/contract/item-cursor.ts:7 SavedPosition
+- Proof: The module uses it at 13, 20. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-117 Unused export of ServiceTroubleSchema
+- Kind: removal
+- Keep `ServiceTroubleSchema` local. Only its export is unused.
+- Places: src/core/contract/waiting-contract.ts:40 ServiceTroubleSchema
+- Proof: The module uses it at 51, 55. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-118 Unused export of KnownNames
+- Kind: removal
+- Keep `KnownNames` local. Only its export is unused.
+- Places: src/features/catalog/core/digest-placed.ts:28 KnownNames
+- Proof: The module uses it at 33, 49, 75. The repository symbol and import scan found no external reader of this binding.
+- Needs a step first: none
+
+### Q14-119 Unused Tailwind alias --color-acc
+- Kind: removal
+- Remove only the inline theme mapping for `--color-acc`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:9
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies a color utility with the exact suffix `-acc`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-120 Unused Tailwind alias --color-ok
+- Kind: removal
+- Remove only the inline theme mapping for `--color-ok`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:12
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies a color utility with the exact suffix `-ok`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-121 Unused Tailwind alias --color-highlight
+- Kind: removal
+- Remove only the inline theme mapping for `--color-highlight`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:15
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies a color utility with the exact suffix `-highlight`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-122 Unused Tailwind alias --color-topic
+- Kind: removal
+- Remove only the inline theme mapping for `--color-topic`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:16
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies a color utility with the exact suffix `-topic`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-123 Unused Tailwind alias --font-brand
+- Kind: removal
+- Remove only the inline theme mapping for `--font-brand`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:18
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `font-brand`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-124 Unused Tailwind alias --font-read
+- Kind: removal
+- Remove only the inline theme mapping for `--font-read`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:21
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `font-read`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-125 Unused Tailwind alias --font-quote
+- Kind: removal
+- Remove only the inline theme mapping for `--font-quote`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:23
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `font-quote`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-126 Unused Tailwind alias --font-day
+- Kind: removal
+- Remove only the inline theme mapping for `--font-day`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:24
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `font-day`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-127 Unused Tailwind alias --font-points
+- Kind: removal
+- Remove only the inline theme mapping for `--font-points`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:25
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `font-points`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-128 Unused Tailwind alias --text-title
+- Kind: removal
+- Remove only the inline theme mapping for `--text-title`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:33
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `text-title`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-129 Unused Tailwind alias --text-display
+- Kind: removal
+- Remove only the inline theme mapping for `--text-display`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:36
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `text-display`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-130 Unused Tailwind alias --text-brand
+- Kind: removal
+- Remove only the inline theme mapping for `--text-brand`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:37
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `text-brand`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-131 Unused Tailwind alias --text-page
+- Kind: removal
+- Remove only the inline theme mapping for `--text-page`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:38
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `text-page`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-132 Unused Tailwind alias --text-day
+- Kind: removal
+- Remove only the inline theme mapping for `--text-day`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:40
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `text-day`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-133 Unused Tailwind alias --text-quote
+- Kind: removal
+- Remove only the inline theme mapping for `--text-quote`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:41
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `text-quote`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-134 Unused Tailwind alias --text-points
+- Kind: removal
+- Remove only the inline theme mapping for `--text-points`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:42
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `text-points`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-135 Unused Tailwind alias --leading-display
+- Kind: removal
+- Remove only the inline theme mapping for `--leading-display`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:44
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `leading-display`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-136 Unused Tailwind alias --leading-title
+- Kind: removal
+- Remove only the inline theme mapping for `--leading-title`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:46
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `leading-title`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-137 Unused Tailwind alias --leading-read
+- Kind: removal
+- Remove only the inline theme mapping for `--leading-read`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:50
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `leading-read`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-138 Unused Tailwind alias --leading-code
+- Kind: removal
+- Remove only the inline theme mapping for `--leading-code`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:51
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `leading-code`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-139 Unused Tailwind alias --tracking-brand
+- Kind: removal
+- Remove only the inline theme mapping for `--tracking-brand`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:52
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `tracking-brand`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-140 Unused Tailwind alias --tracking-display
+- Kind: removal
+- Remove only the inline theme mapping for `--tracking-display`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:53
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `tracking-display`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-141 Unused Tailwind alias --tracking-title
+- Kind: removal
+- Remove only the inline theme mapping for `--tracking-title`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:55
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `tracking-title`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-142 Unused Tailwind alias --tracking-day
+- Kind: removal
+- Remove only the inline theme mapping for `--tracking-day`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:56
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `tracking-day`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-143 Unused Tailwind alias --tracking-quote
+- Kind: removal
+- Remove only the inline theme mapping for `--tracking-quote`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:57
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `tracking-quote`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-144 Unused Tailwind alias --container-pop
+- Kind: removal
+- Remove only the inline theme mapping for `--container-pop`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:69
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies a sizing or container utility for `pop`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-145 Unused Tailwind alias --container-help
+- Kind: removal
+- Remove only the inline theme mapping for `--container-help`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:71
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies a sizing or container utility for `help`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-146 Unused Tailwind alias --radius-card
+- Kind: removal
+- Remove only the inline theme mapping for `--radius-card`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:76
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `rounded-card`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-147 Unused Tailwind alias --shadow-card
+- Kind: removal
+- Remove only the inline theme mapping for `--shadow-card`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:79
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `shadow-card`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-148 Unused Tailwind alias --shadow-pic
+- Kind: removal
+- Remove only the inline theme mapping for `--shadow-pic`. Keep its underlying CSS variable.
+- Places: design/system/theme.css:80
+- Proof: web/src/app.css:26–29 limits utility detection to TSX and base/float.ts. Neither supplies `shadow-pic`. No CSS or script reads the alias directly.
+- Needs a step first: none
+
+### Q14-149 Already established test values
+- Kind: removal
+- Remove only the second nullish checks on asked, miss, verification, marked and cut.postText.
+- Places: test/tidying.test.ts:61, test/served-reads.test.ts:86, test/x-intake-answer.test.ts:47, test/restore-run.test.ts:108, test/x-posts.test.ts:297
+- Proof: The immediately preceding assertions at lines 52, 81, 46, 107 and 296 respectively already require these values. Keep those assertions.
+- Needs a step first: none
+
+### Q14-150 Test-only export surface
+- Kind: unsure
+- The listed live helpers and types are exported for direct tests. Their implementations still have local users.
+- Places: web/src/store/known-items.ts:17 newerCopy, web/src/paste/batch-run.ts:5 LINKS_AT_ONCE, tools/checks/automation.ts:64,118,172 pullRequestSecrets, earlyMigrations, privateFilesInImage, src/core/digest-state/supplied-digest.ts:91 digestSupplied, src/features/item-note/core/plan-source.ts:158 itemPlanner, src/features/backup/core/export-format.ts:129 TableLayout, src/features/backup/core/daily-copy-rules.ts:12 NEWEST_MIGRATION, src/core/contract/addresses.ts:159 isExternalAddress, src/features/related/core/related-input.ts:92 candidateDigests, src/features/x/core/x-check-withdraw.ts:45 postDataWithdrawn, src/core/compose/tick.ts:42 tick, src/core/compose/jobs.ts:20 claimNextDue and :8 executeClaimed, src/features/x/core/x-check-apply.ts:16 Applied, src/features/x/core/x-part-withdraw.ts:42 partChanges, src/core/contract/highlight-contract.ts:18 HIGHLIGHT_EXACT_BYTES, src/features/catalog/core/tidy-rules.ts:29 TidyQuestion
+- Proof: The symbol scan found external imports only in tests. It cannot establish that the same coverage is possible through public behavior. For example startNextDue joins two operations that tests can currently separate.
+- Needs a step first: Preserve the tests and their isolation unless equivalent coverage is established.
+
+### Q14-151 Missing Digest after waiting
+- Kind: removal
+- Remove both optional accesses on the awaited Digest.
+- Places: test/digest-model.test.ts:160,224
+- Proof: digestOf at lines 69–74 waits until the Digest is non-null. A timeout does not return a null result.
+- Needs a step first: none
+
+### Q14-152 Missing short-link answer
+- Kind: removal
+- Remove the optional access on opening.
+- Places: test/short-link-hops.test.ts:66
+- Proof: Lines 50–51 call the function returned by src/features/paste/core/open-link.ts:153. It returns an Opening even when the map misses, via unopened(address).
+- Needs a step first: none
+
+### Q14-153 Missing fetch init in reset test
+- Kind: removal
+- Remove `?.` on init only.
+- Places: test/reset-wait.test.ts:89
+- Proof: test/fetch-stand-in.ts:10–13 defaults init to an object before calling the stand-in. The signal itself is optional.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/features/source/core/thread-parse.ts:82 still adds a root `more` marker when X supplies incomplete replies at src/features/x/core/x-thread.ts:142–152.
+- src/core/contract/comment-view.ts:154 can encounter a missing parent after selective X reply deletion at src/features/item/core/thread-removal.ts:46.
+- src/features/item-note/core/plan-source.ts:178 needs the optional access because another waiting call can clear held on the same rejection.
+- web/src/data/reset-retry.ts:52, src/targets/node/page-reader.ts:88 and extension/lib/save-port.ts:46,55 recheck mutable cancellation or connection state after work that may change it.
+- tools/check-worker-build.ts:28 handles a subprocess that failed to spawn, for which the typed output strings can be absent.
+- web/src/data/entered-library.ts:41 and web/src/look/look-queue.ts:212 cannot assume a secure context just from browser age. Keep lock failure handling.
+- extension/lib/credentials.ts:30 checks an Extension API, outside the web Baseline guarantee. CSS support checks at extension/entrypoints/pages.css:99, design/system/components.css:56 and web/src/reader/reader.css:853 lack evidence of universal availability.
+- web/src/app/bands.ts:12 builds all five breakpoint names dynamically. Tailwind inline aliases with matching utilities also have real readers.
+- src/features/fetch/core/page-answer.ts:14 and src/core/kernel/article.ts:135 load article helpers dynamically. src/features/x/core/x-verify-job.ts:20 loads askedSlice the same way.
+- tools/ui-notes/dev-server.ts:23 injects mountUiNotes. test/token-controls.test.ts:18 and test/sign-out-all.test.ts:13 import their screens dynamically. test/fetcher-private-host.test.ts:34 reads asked by name.
+- tools/sample-instance/fake-claude.ts:38 is a deliberate fake failure for a current test. Config defaults, Worker and Extension entry points and test runner hooks have loaders outside ordinary imports.
+- src/features/x/core/x-api-spend.ts:29,38 can find no day or Item row yet. Those queries differ from ungrouped counts.
+- web/src/paste/batch-run.ts:61 indexes by an external response. web/src/paste/batch-api.ts:29 validates the shape without checking equal array lengths, so a malformed response could reach this path.
+
+## Covered
+
+- Checked main at d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Static scan only. No project code, build, database or test execution. I used the locally installed TypeScript 5.9.3 compiler API as a reader because the repository’s TypeScript 7 package lacks that JS API.
+- Inventoried 1,766 TS, TSX and MTS files including tests and tools. Classified 5,502 module exports by resolved symbol across files, including 82 with no ordinary outside reference and 579 with test or smoke references only. Checked dynamic consumers and local uses separately. Exports used only within a module are listed for the export modifier alone. No recommendation to remove a live function because a test imports it.
+- Scanned 6,451 Boolean operands and 2,599 optional or nullish operands for narrow types, 584 switch cases, 4,594 literal types, 42,552 string literal nodes, 154 catch clauses and 425 throws. Compared declared error classes, sparse literal references, schema enums, SQL counts, indexed defaults, test assertions and host feature checks. The scan does not treat exhaustiveness checks or invalid-input refusals as compatibility paths. Preserve strict indexed access checking when removing dead defaults.
+- Checked both package manifests against code, scripts, config and transitive lockfile entries. Compared 332 CSS class-like names, 352 custom-property names and 3 keyframe names across 36 stylesheets with source references. Checked the inline theme against its actual source set separately. History checks included 3e2dc7b1, 623d12bd, 1a54df54 and f83b25e0.
+- Partial coverage remains. A static match does not prove a rendered selector, a consumed text or a reachable transitive caller. I did not establish every value flow through arbitrary callbacks, database constraints, generated strings, external errors, shell scripts or every supported browser. The compiler pass used one root config and produced 40 diagnostics involving Extension types, modern typed arrays and navigation. These limit type-based conclusions in those areas. Initial shell heredoc and nested file-list attempts failed and were replaced by a direct input pipe. Broad output was sometimes truncated, so I used focused searches and counts. No exhaustive proof of all remaining branches or catch paths.

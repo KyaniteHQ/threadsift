@@ -1,0 +1,48 @@
+A: 0, B: 2, C: 5, wrong: 0, changes kept: 1, changes dropped: 0
+## Kept
+### R5-T12-2 Two unused type exports
+- Class: B
+- Verdict: delete now
+- Merged from: Q14-89, Q14-90
+- What: Neither module has a consumer for its exported type name.
+- Places: Remove only `export` from HeldLinks at `src/features/paste/core/links-held.ts:9` and Refused at `src/features/backup/core/export-refusal.ts:6`.
+- Proof: The local signatures of heldRead at `src/features/paste/core/links-held.ts:13` and refusing at `src/features/backup/core/export-refusal.ts:11` still use the aliases. The only backup importer at `src/features/backup/core/export-job.ts:17` takes the function. Paste consumers at `src/features/paste/core/save-link.ts:29`, `src/features/paste/core/batch-paste.ts:25`, `test/short-link-fixtures.ts:6` and `test/waiting-links.test.ts:11` import functions only. Other types named Refused are independent.
+- Must keep working: Preserve both return types. Check with the app and Extension typechecks.
+- Step first: none
+- Goes before or with: independent of R1-T12-1's narrowing of Refused.
+- Rough lines that go: two export modifiers.
+
+### R5-T12-5 Grouped paste insert IDs and creation flags
+- Class: B
+- Verdict: delete now
+- Merged from: S35-9
+- What: Grouped inserts return IDs solely to compute unused creation flags.
+- Places:
+  - `src/features/item/core/item-insert.ts:11-47` — keep the insert and conflict clause in this module as required by `oxlint.config.ts:134-141`. Separate the plain grouped statement from the single-item Change. Only the single path needs RETURNING, the boolean reader, individual budget guard, waiting-link cleanup and search writes.
+  - `src/features/item/core/pasted-item.ts:48-85,88-117` — in queuedGroup and queuedSteps separate the shared job steps from the single-save creation result. For each group member prepend the plain insert to the job writes and retain the job reader. Keep the shared timestamp, group budget guard, waiting-link cleanup, search writes and final Item read. Return a readonly array of Queued directly. Remove the sequence wrapper for each group member.
+  - `src/features/paste/core/item-queue.ts:121,125` — in writeRun read opened and item directly.
+- Proof: The only caller, writeRun at `src/features/paste/core/item-queue.ts:107-138`, determines added versus known from the run, including repeats. The guard at `src/features/paste/core/item-save.ts:76-87` detects competing insertion and deletion. groupWithinBudget at `src/features/access/core/agent-token-budget.ts:114-122` adds a statement without reading IDs. No replacement flag is needed on either database.
+- Must keep working: Preserve single-save creation results at `src/features/paste/core/item-queue.ts:67-74`, `src/features/paste/core/item-save.ts:118` and `src/features/item/core/supplied-publish.ts:113-117`. Check typechecking, lint and `test/batch-new-links.test.ts:1` for repeated links, concurrent deletion and reduced budgets. The earlier probe left a placeholder reader, so it did not verify the final signature split.
+- Step first: none
+- Goes before or with: independent of T12-1.
+- Rough lines that go: about five plus the group result fields.
+
+## Changes kept
+### CHANGE T12-1
+- From: S43-12
+- Correct: Keep the requirement to stabilize YouTube keys before conversion. Reject both the unanchored replacement and the proposed replacement after every ampersand in `src/core/contract/links.ts:89-93` (untrackedQuery). Preserve distinct values such as `playlist?x=a??b` and `playlist?x=a?b`. Also preserve `watch?x=1&?v=a&v=b`. Today videoId reads the real v and selects b. Rewriting &?v to &v makes the first v win and selects a instead.
+- Places: Keep the first videoId lookup in `src/core/contract/share-addresses.ts:15-28,43-55` (youtubeAddress). Only if it fails, handle extra leading question marks on the first surviving pair after filtering. Strip those marks, recheck the exposed key for tracking, t and non-playlist list, and advance past empty or discarded pairs until the first retained pair is stable. Preserve subsequent pair names and values. Set a nonempty search with its explicit delimiter and retry videoId. Keep the existing mobile case at `test/link-identity.test.ts:38,49-60`. Check both first and second parses for the examples above, mobile watch???v=abc, playlist???utm_source=a and playlist?t=1&??t=2&list=P.
+- Step first: Apply the repair before inventory, collision resolution and conversion, including pending pages and Export. Only then replace the identity lookup in `src/core/kernel/link-naming.ts:131-139` (firstStored and namedItem) with equality in the list statement against the unique key at `src/core/schema/item-tables.ts:41`. Keep alias lookup and Restore's page identity and length checks at `src/features/backup/core/restore-rules.ts:36` and `src/features/item/core/captured-page.ts:31-43`. Remove only the alternative that reparses the stored key once canonical keys are guaranteed.
+
+## Tidying only
+- R5-T12-1 Job and backup conjunctions: Drizzle types `and` as possibly undefined even with a mandatory operand. All five replacements merely satisfy that type with SQL templates.
+- R5-T12-3 Owner session cookies: Admission checks the cookie at `src/http/access-steps.ts:54-69`, but sessionIdOf still returns an optional ID at `src/http/session-cookie.ts:18-20`. Removing the guards requires another check or carrying the checked ID through dispatch.
+- R5-T12-4 Clipped Highlight offsets: The nullable conversion at `src/core/contract/code-points.ts:15-25` still needs narrowing at `web/src/reader/highlight-marks.ts:38-39`. A bounded converter or invariant check replaces the defaults.
+- R5-T12-6 Unknown Export table: The optional lookup at `src/features/backup/core/export-refused-records.ts:29-35` needs narrowing. Switching to knownTable at `src/features/backup/core/restore-rows.ts:158-163` moves the same check into a throwing helper. No separate refusal mechanism disappears.
+- R5-T12-7 Named capture maps: All 19 reads account for optional groups in the native match type. Positional access changes how the captures are read. No-match and nonparticipating capture handling still matter.
+## Wrong
+None.
+## Changes dropped
+None.
+## Covered
+R5-T12-1 (H07-13), R5-T12-2 (Q14-89, Q14-90), R5-T12-3 (S12-4), R5-T12-4 (S32-13), R5-T12-5 (S35-9), R5-T12-6 (S45-12), R5-T12-7 (U3-57), CHANGE T12-1 (S43-12, H02-4, H02-5, S18-3, U1-2, related T12-2).

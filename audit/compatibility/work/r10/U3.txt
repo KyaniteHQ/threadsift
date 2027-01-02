@@ -1,0 +1,186 @@
+# U3 Conditions that no value of today can reach
+
+Read at commit d87f10a4. All paths are from the repository root.
+
+### U3-1 `BOT_ADDRESSES` and `servedPath`
+- Kind: removal
+- What: answers `/api/items`, `/api/items/batch` and `/api/topics` as their `/api/v1` addresses. It serves only the installed bot script.
+- Places: `src/http/app.ts:15-23,27`; `src/targets/node/index.ts:7,22` (the outer app exists with the same `getPath`, so it can use the default); callers `bot/scripts/threadsift.sh:31-37`; text in `AGENTS.md:46` and `roadmap.md` (item 3), `docs/architecture/extension-and-threadsift-bot.md:3`
+- Proof: no file of `web/src`, `extension` or the API document names these three addresses for a caller. The bot script is the only one, and `AGENTS.md` calls it the one standing exception. Afterwards the old addresses answer 404 by the general `/api/*` rule.
+- Needs a step first: change the script to `/api/v1`, publish that bot release and see it installed on the Bot.
+
+### U3-2 `kindForBot` (the kind `tidy` is sent as `proposals`)
+- Kind: removal
+- What: renames one task kind for the installed skill, which does not know `tidy`. The skill still lists the gone kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; uses `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; `bot/skills/threadsift/SKILL.md:61`, and the field `summary` in its Digest example (`SKILL.md:121`), which `SuppliedDigestSchema` no longer has
+- Proof: `tidy` is the only kind it changes, and the Instance makes no task of the four old kinds (`src/core/contract/job-contract.ts`, `JOB_KINDS`). The server never reads the sent name back; it finds the task by its token.
+- Needs a step first: teach the skill `tidy`, drop the old kinds and the `summary` line, publish and install that bot release.
+
+### U3-3 Agent token with unreadable scopes
+- Kind: removal
+- What: the union member `{kind:"unreadable"}` and its path to the Settings page. It serves tokens whose stored scopes an older build wrote (for example `reddit`).
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-54,222` (`scopesOf`, event `token-scopes-unreadable`); `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`)
+- Proof: today's `createToken` stores only values of `SCOPES`, and `agent_tokens` is not part of an Export. `migrations/0007_agent_change.sql` converts `digest` to `change` and leaves every list with an unknown scope alone, so only such a row gets here. Afterwards `ScopeListSchema.parse` throws on a damaged row, so it still gives no access. The list of tokens then answers 500 until that row is gone, which is why the step matters.
+- Needs a step first: in each Instance, revoke every token that Settings shows with this problem.
+
+### U3-4 The notice "This page is from a different version of Threadsift"
+- Kind: removal
+- What: tells the owner to reload when an answer does not fit the page's schema. It serves a tab of one build against a server of another.
+- Places: `web/src/base/version-message.ts` (whole file); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/calls.ts:7,171`; `web/src/store/library-deletions.ts:5,32-34` (see U3-5)
+- Proof: server and page take the schema from the same file in `src/core/contract`, so a page of this build cannot get a JSON answer that fails it from a server of this build. `parsedBody` must still reject a foreign body (for example from a proxy), and it does: it throws `body.error` right after the notice, and every caller handles that as a failed call.
+- Needs a step first: none. After an update, reload open tabs.
+
+### U3-5 Delete refusal `no-route` and the missing clock or sign-in
+- Kind: removal
+- What: a 404 of the delete address, or a session or clock that the page does not have, is reported as "other version". It serves a new tab against an older server without this address, without `signIn` or without the time header.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16` (`Refusal`), `:115`, `:72-74` (`?? this.calls.now()`); `web/src/store/deletions.ts:64-68,146`; `web/src/store/library-deletions.ts:32-34`; `web/src/base/instance-clock.ts:12-14` (the `null`)
+- Proof: today's server answers 200 for an Item that is already gone, not 404. `signIn` is a required string of a signed-in session (`src/core/contract/access-wire.ts:29`), and only a demo visitor has `null`, who gets no delete button. The server sets the time header in `src/http/access.ts:173`, and the page has read the session before it shows an Item. A 404 from a proxy in front of a stopped Instance then falls into `default` of `deleteItem` and becomes `refused`, which takes the same `unsettled` path without the reload notice.
+- Needs a step first: none. Keep the types honest: `signIn` stays nullable for the demo, so one check for it must stay or the press must take the string.
+
+### U3-6 Bot task whose stored context cannot be read
+- Kind: removal
+- What: `describe` returns `null`, the GET answers `unsupported`, the send becomes `refused`, and the task counts as stale. It serves open tasks that an older build started with another context shape.
+- Places: `src/features/ai/core/bot-task-answering.ts:25,59,84-86`; `src/features/ai/core/bot-task-kind.ts:24-26,90-92`; `src/features/ai/core/bot-task-send.ts:58,86-88`; `src/features/ai/core/ai-task-read.ts:22,32-34`; `src/features/ai/http/ai-task-routes.ts` (case `unsupported` of the GET); the `?? ""` after `task.context` in these files and in `bot-step.ts:153` and `bot-answer.ts:54`
+- Proof: `startOf` (`bot-task-kind.ts:30-35`) writes the context from the typed value of the same kind that later reads it. The context is set to `null` only when a task ends (`src/core/ai-tasks/ai-task-lifecycle.ts:75`), and ended tasks are refused before the read (`guardHolds`). The verify and wake tasks have a `null` context but use `taskAnswering`, which ignores it. Afterwards use `schema.parse`, so a damaged row throws and the job fails.
+- Needs a step first: let all running Bot tasks finish, or wait until they time out, before the update.
+- Keep: `botKindOf` returning `null` and the `unsupported` of the POST, because the Bot can post a result for an `x_intake` task.
+
+### U3-7 "The Grok Bot answer no longer fits its task"
+- Kind: removal
+- What: the branch that fails a task when its stored answer no longer passes the schema. It serves an answer accepted by an older build and applied by a newer one.
+- Places: `src/features/ai/core/bot-task-apply.ts:15-23`
+- Proof: the answer was checked with the same context and the same schema before it was stored (`bot-answer.ts:54-62` stores `parsed.normalized`). The apply step reads that text and that context again. Within one build the second check gives the same result.
+- Needs a step first: the same as U3-6.
+
+### U3-8 Stored X check that cannot be read
+- Kind: removal
+- What: kind `unreadable` of `verificationOf`, the event `stored-unreadable` and the withdrawal that follows. It serves rows that an older build left in `x_verifications`.
+- Places: `src/core/x-verifications/x-verification-read.ts:27,35-48`; `src/features/x/core/x-verify-job.ts:59-63`; `src/features/x/core/x-verify-publish.ts:35`
+- Proof: only `src/core/x-verifications/x-verification-rows.ts` writes the table, from the typed values that the two schemas describe. The table is not part of an Export. The branch came with the first version of the feature (793c7533) as a guard against another build. Afterwards `parse` throws on a damaged row, and the job's own `exhausted` path ends it as `x-unconfirmed`.
+- Needs a step first: let open X checks finish; `x_verifications` must be empty before the update.
+
+### U3-9 `readSuppliedDigest` returns `null`
+- Kind: removal
+- What: a stored Digest of an X check that does not parse is silently dropped. It serves the same older rows as U3-8.
+- Places: `src/core/digest-state/supplied-digest.ts:26-28`; its only caller `src/core/x-verifications/x-verification-read.ts:43`
+- Proof: the value was parsed with the same `SuppliedDigestSchema` when it arrived. The caller already handles a `null` column by itself, so only the failed parse is lost.
+- Needs a step first: the same as U3-8.
+
+### U3-10 Stored look value that is no longer a choice
+- Kind: removal
+- What: `storedLook` replaces an unknown stored value with the default. It serves `instance_look` rows with values of removed themes, styles or widths.
+- Places: `src/core/contract/look-contract.ts:60-61`
+- Proof: `initializedLook` and `writeLook` (`src/features/access/core/instance-look.ts`) take `LookValues`, which the request schema `LookValuesSchema` has checked against the same options. There is no other writer. Commit 5218ebc4 (#1140) says that rows with removed values stay in the database.
+- Needs a step first: in each Instance, choose the theme, style, images and width once in Settings, which overwrites the rows, or delete the rows with unknown values.
+
+### U3-11 Unknown values in the browser's look cache
+- Kind: unsure
+- What: the page skips cached settings and waiting choices whose key or value it does not know. This also serves cache entries of an older build.
+- Places: `web/src/look/look-storage.ts:24-32` (`cachedValues`), `:88-92` (`choiceNamed`), `:100`; `knownLook` in `src/core/contract/look-contract.ts:44-53`
+- Proof: today's page writes only known keys and values. But browser storage is outside data that can be cleared, edited or cut, and the value is read before the server answers. The same few lines also reject that, so I cannot say that the per-key skip serves only old entries.
+- Needs a step first: none known. At most the strict form "reject the whole cache" could replace it.
+
+### U3-12 Older spellings of a stored YouTube address
+- Kind: removal
+- What: a Paste, an Import, the Daily budget and the `url` filter also look for an Item stored under another spelling, such as `m.youtube.com/watch?v=…`. It serves Items saved before YouTube addresses got one form (72853412, #899).
+- Places: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:14` (`addresses`), `:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:106-112,130-132`; callers `src/features/paste/core/links-held.ts:21`, `save-link.ts:98,242`, `page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`; the second half of `src/features/item/core/captured-page.ts:43`; the inner `parseLink(normalizedUrl)` in `src/core/contract/link-place.ts:14`; `docs/architecture/speed.md:35`; tests `test/kernel-reads.test.ts` and `test/item-list-order.test.ts`
+- Proof: every new Item gets `parseLink(address).normalizedUrl`, and normalizing that again changes nothing. I ran 7,200 address combinations, and all kept their form. One malformed form does not: a link with a doubled question mark (`youtube.com/watch?t=1&??v=abc`) is saved as `…/watch??v=abc` and would read as `…/watch?v=abc`. Without the lookup, that one broken link is not recognized as the same video. An exact match by key is all that is needed otherwise.
+- Needs a step first: in each Instance, find Items whose `normalized_url` is on `m.youtube.com/watch` or `youtu.be`, or is a `youtube.com/watch` address with more than `v`. Give them the new address, or delete and save them again where the new address is already taken. Then make a new Export, because Restore keeps the stored address as it is.
+
+### U3-13 Required origins of the Extension
+- Kind: removal
+- What: `requiredOrigins` reads `host_permissions` and `content_scripts` from the manifest and keeps those origins. It serves the time when the Extension had fixed rights or scripts for a site.
+- Places: `extension/lib/access.ts:12-23,48,51`
+- Proof: `extension/wxt.config.ts:47-53` declares only `optional_host_permissions`. The folder `extension/entrypoints` has no content script; `capture.ts` is an unlisted script. So both lists are absent and the set is always empty. `extension/package.json` has no command that starts WXT in development mode.
+- Needs a step first: none.
+
+### U3-14 A missing migration name in an Export
+- Kind: removal
+- What: `migration` can be `null` in the manifest, in the check and in the running value.
+- Places: `src/features/backup/core/export-format.ts:37,161,200`; `src/features/backup/core/restore-check.ts:24,39,52`; `src/features/backup/core/restore-check-unit.ts:22,28,49,54,74,98` (`string | null`)
+- Proof: the tables exist only after a migration ran, and that run wrote its name to `d1_migrations`. So a running Instance always has a name and writes it. A zip with `null` is then refused by the schema as `format` and not as `other-release`.
+- Needs a step first: none.
+
+### U3-15 `finishedAt ?? createdAt` of a good Daily copy
+- Kind: removal
+- What: a fallback time for a good copy without an end time.
+- Places: `src/features/backup/core/daily-copy-status.ts:56`
+- Proof: a copy becomes `good` only from state `ready` (`src/features/backup/core/copy-upload.ts:48`), and the write that sets `ready` also sets `finishedAt` (`src/core/export-runs/export-state.ts:95`). The column type is nullable, so the code needs another way to say this, such as a condition in the query.
+- Needs a step first: none.
+
+### U3-16 The executor check of a Bot answer
+- Kind: removal
+- What: `task.executor !== GROK_BOT_EXECUTOR` before an answer is taken.
+- Places: `src/features/ai/core/bot-answer.ts` in `intakeOf` (the first half of the `unsupported` condition)
+- Proof: the task is found by its callback hash (`src/features/ai/core/callback-credential.ts:49`). Only `bot-task-start.ts:85-88` starts a task with a hash, always with this executor, and `bot-step.ts:114` renews it for such a task. Tasks of the other Providers get `callbackHash: null` (`ai-tasks.ts:58-61`). The second half (`kind === null`) stays.
+- Needs a step first: none.
+
+### U3-17 Alias rule for Reddit share links in Restore
+- Kind: removal, my choice
+- What: Restore refuses an alias row whose stored address is itself a Reddit share link. Builds before the baseline stored such rows.
+- Places: `src/features/backup/core/restore-rules.ts:70-74` (`ALIAS_RULE`); `src/features/backup/core/backup-tables.ts:29`
+- Proof: today an alias is stored only after the link opened, and `src/features/paste/core/open-link.ts:144-150` never returns a share link as the opened address. Commit d912940c (#1400) added the rule together with "resolve a short link once". An older zip is already refused as `other-release`. What is lost: a hand-made zip could hold such a row, and that alias would then name a share link.
+- Needs a step first: make sure that no `item_aliases.address` in the Instances is a Reddit share link, and make a new Export.
+
+### U3-18 `reddit` as the source of stored comments
+- Kind: removal
+- What: the table check still allows `reddit`, and two queries filter on `source = 'x'`. It serves the Reddit threads that earlier builds saved.
+- Places: `src/core/schema/thread-tables.ts:63`; `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the Reddit reader returns no content (`src/features/reddit/core/oembed-details.ts:47-55`). `migrations/0002_one_digest.sql:153` deleted all Reddit comments and narrowed the same check on `threads`, but not this one. So both filters are always true.
+- Needs a step first: none for the two filters. The check needs a migration that rebuilds the table, in the same step as other table changes.
+
+### U3-19 `DATABASE_IS_OF_THIS_BUILD`
+- Kind: removal, my choice
+- What: a Daily copy starts and counts as good only when the newest migration in the database is the newest one of the running code. It serves the minutes of a deploy, when the old Worker runs on the migrated database.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`
+- Proof: after a finished deploy both names are equal, so the condition is always true. Without it, a copy that is made during a deploy can be marked good although the new build refuses its zip. The next build starts a new copy at once anyway, because its layout differs (`daily-copy-rules.ts:16-18`).
+- Needs a step first: stop the Instance before an update, or accept one useless copy.
+
+### U3-20 Release check before each unit of a running Restore
+- Kind: removal, my choice
+- What: every unit after the check phase can still end as `other-release` or `other-build`. It serves an update in the middle of a Restore.
+- Places: `src/features/backup/core/restore-check-unit.ts:54-55` (the comparison by migration), `:102-120` (`verifiedRelease`); `src/features/backup/core/restore-phase.ts:20`
+- Proof: the check phase has already compared the same zip with the same build, and the migration cannot change while one build runs. Removing it means that an update during a Restore goes on with a zip of the older form and can write wrong rows or stop with an error. The first check (`restore-check.ts:52`) and its two refusals must stay.
+- Needs a step first: finish or cancel a Restore before each update. The `guards` insert in the migrations covers only migrations that have it.
+
+### U3-21 Missing `language` in a model's Digest
+- Kind: unsure
+- What: a missing or wrong `language` becomes `""` and the answer is still accepted. It came with the new Digest form (71e9f1fc, #1441).
+- Places: `src/core/contract/digest-schema.ts:36`
+- Proof: the instructions and the schema always ask for `language`, so a Provider that follows the schema sends it. A model or the Bot can still leave it out today, and then the answer would be refused instead of used. The commit gives no reason, so I cannot tell whether the tolerance is for the installed Bot or for models in general.
+- Needs a step first: if it goes, first check that the Bot's answers hold `language`.
+
+### U3-22 A "more replies" row under a comment
+- Kind: removal
+- What: the comment tree shows a `more` row under its parent when the parent is shown. Only the saved Reddit threads of earlier builds had such rows.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`; only `row.kind === "more"` is needed)
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16-30`) is the only producer of `more`, and it always writes `parentId: null` and `depth: 0`. The Reddit rows were deleted by `migrations/0002_one_digest.sql:153`. An altered Export could still hold one; it would then show as a plain row.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- `unsupported-reddit` (`src/core/contract/supplied-page.ts:34`): #1438 added it for an installed older Extension, but any agent can send a `page` with a Reddit link today. The case in `extension/lib/refusal.ts:41` is only there because the list must be complete.
+- `SuppliedDigestSchema` accepts 12 Key points and 1,200 characters although 5 short ones are kept: agents write freely, and `fitted-digest.ts` trims for every writer.
+- `unsupported` of the POST for a task result and `botKindOf` returning `null`: today's Bot can answer an intake task at the wrong address.
+- `BotRefusalSchema` failing to `unreachable` (`bot-verify-wait.ts:93-94`): a given-up verify task stores the refusal `stale`, which is not in that list.
+- `other-release`, `other-build` and `EXPORT_FORMAT` in the first Restore check: they only refuse a zip that does not fit.
+- `copyLayout <> ''` (`daily-copy-status.ts:44`): `copiesNoLongerCurrent` writes the empty value today.
+- `copyLayout = layout` (`daily-copy.ts:75`, `daily-copy-rules.ts:35`): the same empty value makes it false within one build.
+- `stub`, `more`, `not-saved` and the cause `older` in the comment tree: X replies produce all of them.
+- `spellingOf` in `link-place.ts`: a short link keeps its typed address, which differs from the stored one. Only its inner `parseLink` goes (U3-12).
+- `isStoredPage` and `capturesItem` in Restore: they check a zip, which is outside data.
+- `ModuleUnavailable` and its reload notice: a page part can also fail to load on a bad network.
+- `"locks" in navigator`, `"setAccessLevel" in browser.storage.local`, `"webRequest" in browser`: these differ between plain-http pages and browsers. I did not verify the two Extension checks in a browser.
+- Notes such as `bot-timed-out`, `verified-without-recipients`, `setup-missing`: they look unproduced, but SQL or a template builds them.
+- `includes.posts` next to `includes.tweets` (`x-api-posts.ts`): X decides which one it sends.
+- `?? sql\`0\`` after `and()`/`or()` and defaults after an array index: the types need them; no older thing is behind them.
+
+## Covered
+
+- Type-aware lint (`no-unnecessary-condition`) on `src`, `web/src` and `extension`: 11 hits, all read, none a candidate.
+- Compiler API: 782 declared unions and 624 literals without a visible writer were listed and read for a producer, including values built in SQL and by templates.
+- A list of 7,037 condition places in 929 files (`if`, `??`, `?.`, `catch`, `case`, guards, early returns) was read in full. Places that looked unreachable were then followed to their writers. The list shows one condition at a time, so a pair of conditions that only together is impossible can be missed.
+- Commit messages that name an older or earlier build, from the baseline d912940c on, were used as leads and checked against today's code.
+- Run: one script of 7,200 address combinations for U3-12. No test was run, and nothing was tried on a browser, on Cloudflare or on a real Instance.
+- Partial: conditions inside `bot/scripts`, `tools`, CI files and the SQL of migrations were not listed, because the angle names only `src`, `web/src` and `extension`. I read the bot files only for U3-1 and U3-2.
+- Partial: stored data was not visible, so every "needs a step first" comes from the code and not from a look at a database.

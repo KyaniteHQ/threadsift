@@ -1,0 +1,57 @@
+# T12, hunt round 2
+
+Checked at d87f10a4. "Ran" means: in a copy of the tree, deleted afterwards.
+
+## Covered
+- P19-3 -> T12-1
+- P20-1 -> T12-1 (the malformed links with repeated question marks are there, with the one-line repair in `youtubeAddress`)
+- P20-2 -> T12-1 (`src/core/contract/link-place.ts:14`)
+- P20-3 -> T12-1 (`src/features/item/core/captured-page.ts:43`)
+- P21-1 -> T12-1
+- P26-1 -> T12-1
+- P35-1 -> T12-1
+- Q1-2 -> T12-1
+- Q12-9 -> T12-1
+- Q2-1 -> T12-1
+- Q2-2 -> T12-1
+- Q2-3 -> T12-1
+- Q7-1 -> T12-1
+- Q9-12 -> T12-1. It also names "parts of `test/link-identity.test.ts`". Nothing there goes: the file tests only what `parseLink` gives today, and that a saved address reads as itself, which the exact lookup relies on.
+- P03-12 -> R1-T12-1. It wants to keep the size check at `src/features/backup/core/export-record-line.ts:58-63`. The known verdict is right: the general check (`restorable`, `src/features/backup/core/export-refused-records.ts:26-39`) compares the line of every record with the same limit, `RESTORE_LINE_BYTES`, and names the Item. So `record-refused` is not needed for it.
+- P20-9 -> T12-2. The known "stays" holds: a Restore takes any text as `original_url`. A new check at Restore would make the guard dead, as the entry says.
+- P26-8 -> T12-2. It adds that `communityOf` and the answer of the API fail on such a value anyway. That is true for a Reddit Item and for the web app, but not for the daily check of X posts, which reads the rows itself and is the case named in the entry.
+- P33-5 -> T12-3. It asks for removal, but the known "stays" is right: an altered Export can bring a password into an Item of today's build, and this row is the only cover for the demo in that case.
+
+## Changes to known entries
+### CHANGE T12-1
+- From: P19-2
+- Add places: `src/features/item/core/captured-page.ts:34` (`!HttpUrlSchema.safeParse(key).success` in `capturesItem`): delete together with the second half of `:43`. It only keeps `parseLink(key)` from throwing on a key that is no web address. Afterwards the last two statements (`:41-43`) become `return parseLink(address).normalizedUrl === key;`, which is false for such a key. The checks of `takesPage(address)` and of the two lengths (`:33,35,36`) stay. The import of `HttpUrlSchema` stays, because `takesPage` uses it (`:25`).
+  Ran: `parseLink` gave a valid web address for all of 300,000 random valid addresses, so no other input changes its answer. Typecheck and 22 test files (Export, Restore check, rows, altered zip and finish, Daily copy, page paste, jobs) pass with this change and R2-T12-1 together.
+- Correct: nothing
+- Verdict changes to: no change (delete after a step)
+
+## New entries
+### R2-T12-1 Removing repeated job kinds from a list that cannot repeat one (`openOperationsCell`)
+- Verdict: delete now
+- Merged from: P33-9
+- What it is, and which older thing it serves: An Export writes the open work of each Item as a short list, such as `digest,fetch`, in the field `open_work`. The database builds the list. Then the code splits it, removes repeated kinds, sorts it and joins it again. No kind can be there twice, and no reader looks at the order. It is dead code; no older version is behind it.
+- Places:
+  - `src/core/contract/open-work.ts:31-33` (`openOperationsCell`): delete. `OPERATION_SEPARATOR` (`:19`) stays for the schema.
+  - `src/features/backup/core/export-record-line.ts:4,8` (imports `OPEN_WORK_FIELD`, `openOperationsCell`), `:17` (`OpenWorkCell`), `:32` (its use in `optionalCell`): delete; the cell is written as it comes
+  - `src/core/jobs/job-rows.ts:69` (`openItemJobKinds`): `group_concat(distinct …)` becomes `group_concat(…)`, because the unique index already excludes repeats
+  - Stays: `OpenOperationsSchema` (`src/core/contract/open-work.ts:21-29`) with its check for repeats. It refuses a wrong zip.
+  - No test and no doc names the function.
+- Proof:
+  - The only source of the cell is `openItemJobKinds` (`src/features/backup/core/export-records.ts:24`). It reads the open jobs of one Item, and the unique index `jobs_one_open_per_item_kind` (`src/core/schema/job-tables.ts:78-80`) allows one open job of a kind per Item, with the same condition `jobOpen`. `distinct` would remove a repeat as well.
+  - Readers of the order: none. A Restore looks for each kind between commas (`interrupted`, `src/features/backup/core/restore-rewrites.ts:17-27`) or in the split list (`:40-43`). All other uses only ask whether the field is there (`export-pages.ts:194,259`, `restore-rows.ts:155`, `restore-check-scan.ts:103`).
+  - 49a5577f (#1027, 12 December 2026) brought in the function, the `distinct` and the index-backed read together. The history gives no reason for the second removal.
+  - Ran: typecheck and the 22 test files named above pass with all three parts removed.
+- What you tried to save it:
+  - Two jobs at once or a race: the unique index refuses the second open job of a kind. Ran on a small database with the same kind of index.
+  - A finished and an open job of the same kind: the read takes only open ones.
+  - The same bytes in each Export: a row that is read again could list its kinds in another order. Nothing compares two versions of a row; a Restore takes the last one by its pass. The length is the same in any order.
+  - A wrong type of the cell: `group_concat` gives text or NULL, and NULL is left out before (`recordOf`, `export-record-line.ts:54-55`).
+- Must keep working, and how to check it: an Item with open work comes back from a Restore as interrupted (`test/restore-finish.test.ts`); `test/record-lines.test.ts` and `test/backup-tables.test.ts` pass.
+- Step first: none. Old zips stay readable, because the form of the field does not change.
+- Goes before or with: R1-T12-1 edits the same function. With both done, `optionalCell` does nothing any more and can go as a whole.
+- Rough lines that go: 11

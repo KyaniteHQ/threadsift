@@ -1,0 +1,93 @@
+New removals: 3, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H03-21 -> T17-1 (the ping alternative already covers the change of sender and delivery records)
+- H10-12 -> T17-1 (`bot/setup.md:16` describes the real setup test, which stays)
+- H11-13 -> R1-T19-3 (v5/T17 Q12-7 explicitly retains this fixture. At `test/bot-script-links.test.ts:156-161` any valid tag gets past the local check to the token refusal)
+- Q11-5 -> T17-1 (`src/core/schema/ai-task-tables.ts:28` counts answer refusals. The release column and purpose check are already listed)
+- Q13-6 -> T17-1 (`bot/skills/threadsift/SKILL.md:44,55,180` still describes connection tests and normal automatic updates if the entire wake goes)
+- S35-14 -> T17-2 (`test/bot-install.test.ts:80-86` tests numeric ordering with synthetic input. Delete with the comparison, retain while Settings distinguishes a higher release)
+- U6-17 -> T17-1 (only the alternative that sends a ping needs a ping-aware bot first)
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R5-T17-1 Second check of the same installed tag
+- Verdict: delete after a step
+- Merged from: S06-11
+- What it is, and which older thing it serves: An unreachable failure in the bot updater. No particular old release.
+- Places:
+  - `bot/scripts/threadsift.sh:858` (`followed`): delete only `&& "$installed" =~ $TAG`. Keep both checks on the response.
+  - Regenerate the release files listed under R5-T17-3 with the same bot release.
+- Proof: `tag_in` validates before printing (`bot/scripts/threadsift.sh:372-378`). The update command stops on failure at :478. The only call at :927 passes that unchanged value as argument four, bound at :857. Searches for `installed`, `followed`, `TAG` and `BASH_REMATCH` found no intervening reassignment or consumer of the match captures. Both checks arrived together in d64a5542 (#847, 2026-11-29).
+- What you tried to save it: A corrupt VERSION stops at :478. Another updater can replace the file but cannot change the string. Keep the fresh read and comparison under the lock at :785-787.
+- Must keep working, and how to check it: Refuse changed files and never downgrade. Both update cases in `test/bot-script-events.test.ts:115,143` passed in the copy.
+- Step first: Ship through the normal bot release procedure below. No data conversion or coordination with the server for this operand alone.
+- Goes before or with: R5-T17-3 or the next bot release, independently of T17-2.
+- Rough lines that go: 0 whole lines, one operand.
+
+### R5-T17-2 SQL alternatives for a condition list that cannot be empty
+- Verdict: delete now
+- Merged from: S12-9, U3-9
+- What it is, and which older thing it serves: 29 unreachable alternatives in nonempty Drizzle conjunctions and disjunctions. No previous data format is involved.
+- Places: At each listed expression remove just the nullish alternative. Keep every argument in order, including optional ones. Where the type requires definite SQL, use `` sql`${and(...)}` `` or `` sql`${or(...)}` ``, as in the interpolation at `src/features/x/core/x-owed-reads.ts:33`. Avoid casts and non-null assertions (`oxlint.config.ts:87-88`).
+  - `src/features/ai/core/ai-kind.ts:29` (`defineAiKind`): drop false, language is required.
+  - `src/features/ai/core/ai-kind-model.ts:60` (`attemptedTask`): drop false, the declaration supplies that guard.
+  - `src/features/ai/core/bot-task-kind.ts:53` (`preparedFor`): drop the second `chosen`.
+  - `src/features/ai/core/bot-task-rows.ts:96` (`timedOutTask`): drop the second `holds`.
+  - `src/features/ai/core/bot-task-start.ts:92` (`startBotTask`): drop the second `cap`.
+  - `src/core/jobs/job-finish.ts:1,44` (`whileHolding`): import `sql`, drop the second `holding(job)`.
+  - `src/features/backup/core/export-checkpoint.ts:14-18,39` (`atParts`, `sliceHolds`): drop the repeated ID equality and the second `held`. Keep the early return for null `quietAfter`.
+  - `src/features/backup/core/restore-job.ts:1,83,100-103` (`savedUnit`, `handedOver`): import `sql`, drop repeated claim and ID alternatives.
+  - `src/features/github/core/github-cooldown.ts:19` (`cooldownActive`): drop false, keep ID and time.
+  - `src/features/x/core/x-owed-reads.ts:22-28` (`owedXRead`): drop false, keep the kind equality and all exclusions.
+  - `src/core/digest-state/digest-marker.ts:65,79,86` (`markAttemptsSpent`, `keptNotUpdated`, `unusableInput`): drop three false alternatives. Each has a job predicate or explicit SQL.
+  - `src/core/digest-state/digest-opening.ts:19,35-39,45,65,69,73,77,85` (`eligibleDigest`, `owedDigest`, `digestCurrent`, `digestAfterFetch`): drop eight false alternatives. Each includes explicit SQL, equality, negation or the provider predicate.
+  - `src/core/digest-state/digest-source.ts:11` (`hasDigestSource`): drop false, keep both non-null checks and comments.
+  - `src/core/digest-state/digest-stored.ts:32,77` (`digestOn`, `digestStillOwed`): drop both false alternatives, keep the generation and marker rules.
+  - `src/core/digest-state/digest-sweep.ts:31-37` (`openingOwedDigests`): drop false, keep provider and Restore guards.
+  - `src/features/digest/core/digest-retry.ts:61` (`queuedDigest`): drop false, retain Item equality.
+  - `src/features/related/core/related-after-digest.ts:23` (`relatedAfterDigest`): drop false, retain Item equality.
+- Proof: Installed `node_modules/drizzle-orm/sql/expressions/conditions.js:26-55` filters only undefined inputs and returns undefined only for zero survivors. Its declarations at `conditions.d.ts:63,80` include undefined for every arity. The required SQL comes from `src/features/ai/core/ai-settings-revision.ts:17-18`, `src/core/kernel/provider-saved.ts:6-7,14-15`, `src/core/jobs/job-rows.ts:72-73`, `src/features/ai/core/bot-task-start.ts:63-64,76` or the explicit predicates above. A multiline search for `and` and `or` followed by `??` also found the Digest sites. History shows the required predicate already present on introduction, including the cap in e63b5d72 (#372, 2026-11-14), Export in b18827cf (#1092, 2026-12-20), Restore in 302f2835 (#1251, 2026-12-25), claim in 266a07dd (#1253, 2026-12-25) and language in d33f7b97 (#1448, 2026-12-30).
+- What you tried to save it: Verification can lack a job, a declaration can omit its own condition and a Restore can lack a precondition. The cap, language or claim still exists. Losing a race changes SQL truth after construction on both SQLite and D1. Keep `src/features/backup/core/restore-rows.ts:62`, where the spread can be empty for a table without parents.
+- Must keep working, and how to check it: Preserve refusal on lost claims, changed language, full capacity and stale checkpoints. Typecheck and all 130 tests in `test/ai-task-lifecycle.test.ts` passed in the copy. Recheck Export, Restore, Digest, X and GitHub flows when landing.
+- Step first: none
+- Goes before or with: independent. Retain the SQL import in `ai-kind.ts` and the existing import in `bot-task-kind.ts` if T16-1 lands too.
+- Rough lines that go: 29 alternative expressions, about zero net whole lines.
+
+### R5-T17-3 Zero as a published bot release
+- Verdict: delete after a step
+- Merged from: S20-4
+- What it is, and which older thing it serves: Both tag validators admit a pre-publication counter value as an installed or expected release.
+- Places:
+  - `src/core/contract/bot-install-contract.ts:12-14` (`BotReleaseTagSchema`): remove the zero branch and grouping. Keep the prefix and one to nine digits starting with 1–9. This covers :21,34-36,50,64.
+  - `bot/scripts/threadsift.sh:20` (`TAG`): use `^bot-v[1-9][0-9]{0,8}$`. Keep its uses at :377,394,428,858.
+  - `tools/bot-release.sh:12,67,235` (`tag_pattern`, `numbered`, check): keep deriving the grammar from the script. Say “positive whole number with no leading zero” in the :67 failure message.
+  - Regenerate via `tools/bot-release.sh:215-229` after adding the Unreleased note in `bot/CHANGELOG.md:3`. This updates `bot/VERSION:1`, `bot/SHA256SUMS:3`, `bot/RELEASE.sha256:2,6`, `bot/skills/threadsift/SKILL.md:188`, `bot/skills/threadsift-setup/SKILL.md:17`, the changelog heading and `src/features/ai/core/expected-bot-release.ts:1-4`. Preserve historical entries.
+- Proof: The history of `bot/VERSION` settles the bootstrap question. f2fc4bc3 (#342, 2026-11-13) seeded 0. 63814220 (#344, same day) changed it to 1 for the first release (`bot/CHANGELOG.md:116`). The updater arrived later in d64a5542 (#847, 2026-11-29). The current counter is 24 and release increments before pinning (:220-225). Refresh at :197-213 preserves the pin. A repository search found no literal zero tag, sentinel or separate zero producer. The script reports its installed tag at :478-481,589. An absent report uses null (`src/features/ai/core/bot-install.ts:25-32`).
+- What you tried to save it: Starting a new Instance or reinstalling the bot uses the release pin, never a new repository counter. Restore excludes bot state (`test/backup-tables.test.ts:48`). A token holder or damaged local file can supply zero, so check existing reports before tightening validation. Reject future zero input like any malformed tag.
+- Must keep working, and how to check it: In the copy both report and answer schemas accepted 1, 24 and 999999999 and rejected 0, 01 and 1000000000 with the prefix. All three `test/bot-install.test.ts` cases passed. Run `tools/bot-release.sh check` after publication preparation.
+- Step first: On each Instance run `SELECT count(*) FROM threadsift_bot WHERE 'bot-v0' IN (version, skill_version, refused);`. Check installed VERSION, saved skill, staged pin and refusal via `grep -lFw bot-v0 ~/threadsift/{VERSION,state/skill-version,state/refused,skill/SKILL.md}` and inspect the saved chat skill's TAG. If present, reinstall a verified current positive release and save its matching skill, clear any zero refusal and send `threadsift.sh update report` with the current bot token. Recheck for zero rows before deploying the narrower reader. For a retired installation reset only the four report fields (`version, skill_version, refused, reported_at`) together to NULL for affected rows, preserving token and preferences. Publish the new bot tag and verify it is readable, deploy the Instance, then update the bot and save its staged skill. Positive releases interoperate throughout.
+- Goes before or with: the next bot release, shared with R5-T17-1.
+- Rough lines that go: 0 whole lines, two regex alternatives.
+
+### R5-T17-4 Singleton IDs in complete settings rows
+- Verdict: stays
+- Merged from: U1-16
+- What it is, and which older thing it serves: Projection style only. No standalone unused ID selection or old form.
+- Places:
+  - `src/features/github/core/github-credential.ts:45-52` (`loadGithubAuth`): keep the row lookup and anonymous case.
+  - `src/features/x/core/x-api-token.ts:66-80` (`loadXApi`): keep the lookup for token and limits.
+  - `src/features/ai/core/ai-load.ts:25,38-45` (`readinessOf`, `loadAiConfig`): keep the two settings reads.
+  - `src/features/ai/core/grok-bot-settings.ts:20-23,33-51,84-92` (`SavedGrokBot`, `openedGrokBot`, `loadGrokBot`, `unchangedSince`): keep the row and concurrent-save guard.
+- Proof: The five calls use bare `select()`. Each explicit ID selects row 1. Dropping that operand changes the lookup. The returned ID has no separate expression to remove. A smaller projection would require listing other fields and changing the full-row bot types. Provider parsing already strips extra fields (`src/features/ai/core/provider-row.ts:13-31`).
+- What you tried to save it: The unused returned value is real. Omitting it alone would change only query shape. The singleton keys still support writes such as `provider-row.ts:49` and `x-api-token.ts:136-137`.
+- Must keep working, and how to check it: Read a configured provider, distinguish absent credentials from unreadable ones, and reject a save over changed bot settings.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+## Verification
+Checked d87f10a4. In a disposable copy with linked dependencies I disabled pnpm's workspace layout check for typecheck. The sandbox blocked interface enumeration, so the test copy supplied no extra host addresses and kept the network guard. The two fake-curl tests first failed because the child environment dropped TMPDIR. Passing the copy's writable directory to the child fixed both. No live bot, D1, publication or full suite was exercised.

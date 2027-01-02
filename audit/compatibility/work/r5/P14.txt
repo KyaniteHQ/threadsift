@@ -1,0 +1,106 @@
+# P14
+
+### P14-1 Placeholder `(No text content)` of the removed Grok CLI reader
+- Kind: removal
+- What / which older thing it serves: The Grok CLI's own X tools (`x_thread_fetch`, `x_keyword_search`) printed `(No text content)` for a post that holds only photos. That reader was removed on 2026-12-10 (c8dedb30), but the code that recognises its placeholder stayed.
+- Places: `src/core/contract/x-images.ts:15` `NO_TEXT`, `src/core/contract/x-images.ts:58-63` `withoutPlaceholder`; `src/features/x/core/x-replies-ranked.ts:6` (import), `:25` (`&& trimmed !== NO_TEXT` in `hasText`), `:171`, `:175` and `:179` (the three calls of `withoutPlaceholder`). No test and no doc names it. `NO_TEXT` in `src/features/item/core/settle.ts:27` is another constant and stays.
+- Proof: The string entered with 8fbc3197 ("a reply the tools return as "(No text content)"") and cc91bdfd ("A post or follow-up whose text is only photos has the tool's `(No text content)` placeholder replaced by an empty text"); both describe the CLI answer, and cc91bdfd says that the Grok Bot sent no photos then. The two readers left never write it. The X API reader takes the text from `note_tweet.text` or `text` and cuts the media link (`shownText`, `src/features/x/core/x-api-posts.ts:235-251`), so a photo post has the text `""`. The bot skill copies X API v2 texts verbatim and says "Send `""` when nothing else is left" (`bot/skills/threadsift/SKILL.md:74`). A Paste does not pass through this module. Today the code can only act on a person who really typed these words: their reply is not ranked, or the words of their photo post are dropped.
+- What stays: the empty-text half of `hasText` (`text.trim() !== ""`), because photo-only replies have an empty text, and `images: []` on replies that are not author parts. `post` then goes through unchanged, and an author part keeps its images: `partIds.has(reply.id) ? reply : { ...reply, images: [] }`.
+- If the bot ever typed the placeholder against its skill, the oEmbed check would refuse that post, as it does with any other wrong text.
+- Needs a step first: none. An Item that is already stored holds the cleaned text, and a check that is under way (`x_verifications`) holds a thread that was cleaned before it was stored.
+
+### P14-2 Media link spelled as its display text in the check against X
+- Kind: unsure
+- What / which older thing it serves: `withoutMedia` removes the media link of a post in four spellings: the `t.co` address, `pic.twitter.com/…`, `https://pic.twitter.com/…` and `http://pic.twitter.com/…`. The last three came with the Grok CLI reader (793c7533, 2026-11-14), whose model typed the post from a rendered text.
+- Places: `src/features/x/core/x-oembed.ts:112` (`https://${display}`, `http://${display}`, `display`; only `href` is the form X's API gives); test `test/x-oembed-rules.test.ts` "ignores only the media link X shows for the post, as pic.twitter.com, pic.x.com or its t.co address, once" (the rows `pic.twitter.com/Mm3Rt7Yy2B` and `https://pic.twitter.com/Mm3Rt7Yy2B`).
+- Proof so far: Only the Grok Bot's answers pass this check (`storedIntake` to `x-verify.ts`); the X API reader publishes without it, and a Paste is not checked. The skill tells the bot to copy `text` verbatim from the X API v2, where a media link is always `https://t.co/…`, and to leave that link out of a post whose `images` it sends (`bot/skills/threadsift/SKILL.md:69`, `:74`). In every recorded oEmbed answer (`test/x-oembed/*.json`) the anchor's `href` is that same `t.co` address, so `href` alone matches.
+- Why unsure: the bot is a language model and can type `display_url` (`pic.x.com/…`) in place of `url`, because the same answer holds both. Without the three forms such a post fails the check and is not saved. No commit or doc records that the bot does this. `http://` has no known source at all.
+- Needs a step first: none
+
+### P14-3 Chrome sign-in with a stored service account key
+- Kind: unsure
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store, for a repository without Google's Workload Identity. The docs call it "only a fallback", and the submission of 0.9.1 used the first way. Both ways came in one commit (51089814), so it serves no older build; it counts only as a possible dead fallback.
+- Places: `tools/extension-store-access.ts:23-24` (`chromeEmail`, `chromeKey`), `:30-32` (`ChromeSignIn` kind `key`), `:68-77` (second branch of `ChromeSignInSchema`, the end of `CHROME_SIGN_IN_NAMES`), and in `chromeAuthorization` everything after the `token` line, with `CHROME_SCOPES`, `GOOGLE_TOKEN_URL`, `GoogleTokenSchema` and the `scope` parameter; `tools/extension-stores.ts:98-105` (`unusedChrome` in `submitEnv`); `.github/workflows/release.yml:339` (`vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''`), `:357-358`; `.github/workflows/extension-stores.yml:53`, `:69-70`; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof so far: The step "Get a one-hour Chrome Web Store token" runs whenever `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, and its failure ends the job before the tool starts. So with that variable set the key is never read, also not when Google's sign-in fails. It acts only when the variable is empty.
+- Why unsure: the repository cannot show whether the variable and the two secrets are set. Clearing the variable turns the key way on, which may be wanted as a manual way out.
+- Needs a step first: check in the environment `extension-stores` that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set, then delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`.
+
+## Looked old but stays
+- `tools/live-deploy.sh` rollback (`previous`, `latest`, `current`): acts when today's deploy fails its `/api/session` check, and only back to a deployment made after the newest migration. It names no particular build.
+- `tools/live-deploy.sh:69-70` `startswith("Rollback of " + $run)`: a rerun of the same GitHub run meets its own earlier rollback.
+- `tools/release.ts` `patchBaseline`, `refuseMigrations` and `tools/release-git.ts` `migrationChanges`, `fetchTag`: refuse a patch release with a migration; a release rule, not support for an older build.
+- `FIRST_STABLE`, `beforeFirstStable`, `refuseVersion` (first release) and the upload of the Extension alone (`refuseUploadAlone`): the current way before v1.0.0. They lose their use on the day v1.0.0 is tagged, not before.
+- `tools/release.ts:131` line about `bot/VERSION`: the bot has its own number today.
+- `cancelOlderReview`, `supersedingTag`, `behind`, `storesToSubmit`: real states of the stores, such as a pending review, a rerun and a newer tag.
+- `tools/image-digest.sh` accepts "name unknown", "denied" and "unauthorized": the first publish of a package that does not exist yet, as in an empty registry.
+- `tools/git-hooks/install-hooks.sh` `ours`: replaces the hook of another devenv build in the Nix store, which happens after each change of a hook.
+- `COREPACK_HOME` in `tools/extension-package.ts:33`: devenv and the `setup-pnpm` action still run pnpm through Corepack.
+- `CHROME_API_VERSION: "v2"` and `OTHER_STORES` in `tools/extension-stores.ts`: the dry run signs in to Chrome through `wxt submit`, and a real run must hide the Chrome values from it.
+- `x-oembed.ts` `IdOfUrl` and `x-paragraph.ts` `MEDIA_DISPLAY` with `twitter.com`: addresses in X's answers, which the app does not control.
+- `recipientsMayBeOmitted`, `STRICT_REPLY` and the verdicts `…-without-recipients`: X's oEmbed answer leaves out the recipient handles of a reply today.
+- `x-passage.ts` returns `null` (a span outside the text, a quote that does not start with `[@`, a follow-up without its separator) and `x-passage-withdraw.ts:37-45` then clears and fetches the post again: a Restore can bring offsets that do not match the text, and a wrong cut would leave removed words. `item.postText` is also `null` when a post and its follow-ups have no text.
+- `x-passage-highlights.ts` `heldBySource`: a footnote or a link reference makes the joined projection differ from the parts (190f4993).
+- `digestXPosts` "older" (`x-passage-withdraw.ts:47`), `olderThreads` and `latest`: an older generation of the same Item, made by a refresh today.
+- `row.start === null` in the Highlight code: a Highlight that lost its place after a refresh.
+- `OWES_A_READER` with `xNote` null (`x-owed-reads.ts:18`): an X link saved while the choice is Auto and no reader is set up gets no note today (`NO_READER`, `x-reader.ts:37`).
+- `paidReadLost` with `nextAttemptAt - HOUR_MS`: a crash after a paid read, also across midnight UTC.
+- `readyWhen = sql\`0\`` in `x-source-reader.ts:49`: a wait for X's rate limit carries no condition; the wait for the spend limit does.
+- `XReadReply.replies` optional and dropped by `plainReply`: the X API reader sends it for the ranking, the bot does not.
+- `chosenXReader` returns `auto` without a row: a new Instance has none.
+- `tools/sample-instance/fake-claude.ts` answers `--version`, `auth status` and the model list: the Claude Code adapter asks all three.
+
+## Files
+- /home/user/ts-src/tools/extension-crx-sign.ts: read
+- /home/user/ts-src/tools/extension-crx-verify.ts: read
+- /home/user/ts-src/tools/extension-files.ts: read
+- /home/user/ts-src/tools/extension-package.ts: read
+- /home/user/ts-src/tools/extension-save-target.ts: read
+- /home/user/ts-src/tools/extension-store-access.ts: read
+- /home/user/ts-src/tools/extension-store-error.ts: read
+- /home/user/ts-src/tools/extension-store-status.ts: read
+- /home/user/ts-src/tools/extension-store-tags.ts: read
+- /home/user/ts-src/tools/extension-stores.ts: read
+- /home/user/ts-src/tools/git-hooks/install-hooks.sh: read
+- /home/user/ts-src/tools/git-hooks/pre-commit.sh: read
+- /home/user/ts-src/tools/git-hooks/pre-push.sh: read
+- /home/user/ts-src/tools/image-build.sh: read
+- /home/user/ts-src/tools/image-digest.sh: read
+- /home/user/ts-src/src/features/x/core/x-joined-post.ts: read
+- /home/user/ts-src/src/features/x/core/x-oembed.ts: read
+- /home/user/ts-src/src/features/x/core/x-owed-reads.ts: read
+- /home/user/ts-src/src/features/x/core/x-paragraph.ts: read
+- /home/user/ts-src/src/features/x/core/x-part-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage-highlights.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage-writes.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage.ts: read
+- /home/user/ts-src/src/features/x/core/x-quote-link.ts: read
+- /home/user/ts-src/src/features/x/core/x-reader.ts: read
+- /home/user/ts-src/src/features/x/core/x-redigest.ts: read
+- /home/user/ts-src/src/features/x/core/x-replies-ranked.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-drop.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-order.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-repeat.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-service-trouble.ts: read
+- /home/user/ts-src/src/features/x/core/x-settings.ts: read
+- /home/user/ts-src/src/features/x/core/x-source-reader.ts: read
+- /home/user/ts-src/tools/live-deploy.sh: read
+- /home/user/ts-src/tools/readme-images/build.ts: read
+- /home/user/ts-src/tools/readme-images/capture.ts: read
+- /home/user/ts-src/tools/readme-images/frame.css: read
+- /home/user/ts-src/tools/readme-images/frame.ts: read
+- /home/user/ts-src/tools/readme-images/produce.ts: read
+- /home/user/ts-src/tools/readme-images/render.ts: read
+- /home/user/ts-src/tools/readme-images/shrink.ts: read
+- /home/user/ts-src/tools/readme-images/views.ts: read
+- /home/user/ts-src/tools/release-changelog.ts: read
+- /home/user/ts-src/tools/release-git.ts: read
+- /home/user/ts-src/tools/release-plan.ts: read
+- /home/user/ts-src/tools/release-publish.ts: read
+- /home/user/ts-src/tools/release-versions.ts: read
+- /home/user/ts-src/tools/release.ts: read
+- /home/user/ts-src/tools/remove-folder.ts: read
+- /home/user/ts-src/tools/repository.ts: read
+- /home/user/ts-src/tools/sample-instance/clock.ts: read
+- /home/user/ts-src/tools/sample-instance/fake-claude.ts: read

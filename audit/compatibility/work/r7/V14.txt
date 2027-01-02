@@ -1,0 +1,196 @@
+### V14-1 Guarded delete treats 404 as a different build
+- Kind: removal
+- Drop the special 404 answer and the version warning and message suppression driven by it.
+- Places: web/src/store/delete-api.ts:51–52, web/src/store/deletion.ts:115, web/src/store/deletions.ts:146, web/src/store/library-deletions.ts:32–34
+- Proof: src/http/routes.ts:62 registers the POST. src/features/item/http/guarded-delete-route.ts:80–84 returns 200 even for a missing Item. The 404 in test/guarded-delete-session.test.ts:67–69 exercises the separate DELETE API. A proxy 404 can follow the existing generic refusal at delete-api.ts:60. Preserve the separate block on pressing without a sign-in or clock at deletions.ts:64–67.
+- Needs a step first: update Instances and reload open tabs together. A server without that route would otherwise give a generic refusal.
+
+### V14-2 Impossible full-text truncation fallback
+- Kind: removal
+- Drop both the empty match array and the default to the whole input in shortened.
+- Places: src/core/contract/shortened.ts:6–9
+- Proof: The first test returned for every string up to the limit. The exact-length dot-all Unicode expression must therefore match and supply element zero. All callers use integer limits (src/core/contract/cover-text.ts:7, src/core/contract/search-marks.ts:6,95, src/features/item/core/item-search.ts:15, src/core/kernel/article.ts:71,139). Keep the hard cut for a word without a boundary.
+- Needs a step first: none
+
+### V14-3 Empty pair defaults in plan checking
+- Kind: removal
+- Remove the empty-string defaults for left and right in isTied.
+- Places: test/statement-plans.ts:130–136
+- Proof: The only input to that callback is the two locally constructed pairs, each containing both strings. Neither orientation can omit a member. Preserve matching in both directions.
+- Needs a step first: none
+
+### V14-4 Absent Git object ID after splitting a line
+- Kind: removal
+- Remove the undefined check on commit alone.
+- Places: tools/release-git.ts:55–61 remoteTags
+- Proof: Splitting a string on a literal tab without a limit always yields at least one string, even for empty output. A missing ref still fails the name check. Keep support for peeled tags and the release tag filter.
+- Needs a step first: none
+
+### V14-5 Lease claimed but identity missing
+- Kind: removal
+- The second null return in underCheckLease cannot occur after a successful claim.
+- Places: src/features/x/core/x-check-lease.ts:53–68
+- Proof: The insert selects only if database_identity has a row (src/core/jobs/scheduled-run.ts:20–44). The next statement reads that same table unfiltered in the same transactional batch (src/core/library-hold/library-identity.ts:26–28). No intervening write removes it. Keep the claim guard, empty claim return, lease loss handling and cleanup.
+- Needs a step first: none
+
+### V14-6 Timeout guard fallback drops the job claim
+- Kind: removal
+- Remove the unreachable fallback to holds alone.
+- Places: src/features/ai/core/bot-task-rows.ts:96 timedOutTask
+- Proof: Both holding(job) and holds are unconditional SQL objects (src/core/jobs/job-rows.ts:72–74, src/core/ai-tasks/ai-task-lifecycle.ts:134–140). Installed Drizzle sql/expressions/conditions.js:26–41 returns undefined only for zero defined operands. Preserve both predicates.
+- Needs a step first: none
+
+### V14-7 Bot failure treated as having no refusal
+- Kind: removal
+- The inner coalesce to zero in latestTaskTimedOut covers a failed task with a null refusal.
+- Places: src/features/ai/core/bot-task-rows.ts:43–46
+- Proof: UNANSWERED uses a non-null state and IS NULL. TIMED_OUT can be null only for failed with null refusal (src/features/ai/core/ai-task-progress.ts:49–53). Current failures supply a reason, preserve a report carrying BOT_ERROR, or set ABANDONED_REFUSAL (src/core/ai-tasks/ai-task-lifecycle.ts:78–85,122–131,143–150,193–232). Keep the outer no-row null, which src/features/x/core/x-intake-state.ts:9 distinguishes from bot-failed.
+- Needs a step first: inspect failed X intake tasks for null refusal on each Instance and resolve any such rows before switching.
+
+### V14-8 Impossible disabled cooldown predicate
+- Kind: removal
+- Drop the SQL zero alternative in cooldownActive.
+- Places: src/features/github/core/github-cooldown.ts:19
+- Proof: eq and gt both return SQL expressions. Drizzle sql/expressions/conditions.js:26–41 only returns undefined from and when all arguments are undefined. A missing cooldown row still yields null at line 28.
+- Needs a step first: none
+
+### V14-9 Rechecking a stored cooldown against its ceiling
+- Kind: removal
+- The greater-than condition adds no protection to the guarded update.
+- Places: src/features/github/core/github-cooldown.ts:32–42
+- Proof: The early return leaves only row.until above ceiling. The update already requires the stored integer to equal that same value. Keep equality to protect a concurrent replacement and keep the clamp for clock changes.
+- Needs a step first: none
+
+### V14-10 Single Markdown construct alternative
+- Kind: removal
+- The non-array arm wrapping found is dead.
+- Places: src/core/contract/gfm-markdown.ts:14–19
+- Proof: The installed micromark parser combines all extensions before tokenization (micromark/lib/parse.js:28). micromark-util-combine-extensions/index.js:56–65 always creates arrays for present codes, including a single construct. Keep the undefined check for unregistered characters.
+- Needs a step first: none
+
+### V14-11 Markdown event and character defaults
+- Kind: removal
+- Remove the added existence test after finding the preceding event, and the zero code point fallback.
+- Places: src/core/contract/gfm-markdown.ts:43–46,72
+- Proof: An event at minus three implies a final event in the parser's dense event array. Array.from iterates nonempty characters from a fixed ASCII string, so codePointAt(0) always succeeds. Keep the previous-event type checks and overflow limits.
+- Needs a step first: none
+
+### V14-12 Markdown extension initialization
+- Kind: removal
+- Drop the empty-array fallback and optional filter on disable.null, and the redundant micromarkExtensions initialization.
+- Places: src/core/contract/gfm-markdown.ts:81,95,105,123
+- Proof: Installed micromark/lib/constructs.js:83 supplies disable.null as an array, and both assignments keep it an array. The private remarkParserLimits plugin runs after remarkGfm in GFM_PLUGINS, which initializes and pushes into micromarkExtensions first (remark-gfm/lib/index.js:31–38).
+- Needs a step first: none
+
+### V14-13 List spacing for an absent spread flag
+- Kind: removal
+- The child-count fallback in spacingOf never selects a list item.
+- Places: src/core/contract/gfm-markdown.ts:128–131
+- Proof: Both handler pipelines go directly from remark parsing with GFM to rehype (src/core/contract/text-projection.ts:64–67, web/src/reader/MarkdownTree.tsx:110–111). Installed mdast-util-from-markdown/lib/index.js:399,415,1128 initializes each list item's spread to false or true and passes it through. Keep spacing for loose lists.
+- Needs a step first: none
+
+### V14-14 Nullable source on an inline chunk
+- Kind: removal
+- Remove null from Chunk.node and the corresponding put parameter.
+- Places: src/core/contract/text-projection.ts:41–44,116,190–194,242–243
+- Proof: The only object pushes supply a real text, raw or image node. A break pushes null as the entire chunk and takes the separate branch at line 131. Keep null on generated separator cells and the run's break sentinel.
+- Needs a step first: none
+
+### V14-15 Compliance job fields with no reader
+- Kind: removal
+- Remove created_at from both queries, name from the single-job request, and the download fields and upload expiry from the list request.
+- Places: src/core/contract/x-compliance-contract.ts:14–15,19–27,85–90
+- Proof: The schema discards created_at. Only activeOwnJob checks name (src/features/x/core/x-check-wire.ts:126–138). Adoption uses the listed job's id, status and upload URL only (src/features/x/core/x-check-batch.ts:19–27,42–57, src/features/x/core/x-check-end.ts:69–88). Expiry checks and downloads use a fresh read by id (src/features/x/core/x-check-step.ts:53–55,99–107,146). Preserve those single-job fields.
+- Needs a step first: none
+
+### V14-16 Unused extra compliance result properties
+- Kind: removal
+- Stop retaining arbitrary extra properties on parsed result rows. Keep accepting X responses with extra fields.
+- Places: src/core/contract/x-compliance-contract.ts:35–39 ComplianceResultSchema
+- Proof: error is checked before returning results at line 60. The download passes the rows to src/features/x/core/x-check-apply.ts:19–22,48–49,136 which reads only action and id, including on repeated removal passes. A stripping object schema preserves these checks.
+- Needs a step first: none
+
+### V14-17 Export refusal without an Item id
+- Kind: removal
+- Remove the nullable id fallback from ExportRecordRefused.
+- Places: src/features/backup/core/export-record-line.ts:21–27,35–42,58–62, src/features/backup/core/export-refusal.ts:23
+- Proof: Every throw requires a captured page or its address. Only Items include these optional fields and id is selected with them (src/features/backup/core/backup-item-table.ts:9–10,32). Both ordinary and changed rows come from the database, and a missing changed row bypasses recordOf (src/features/backup/core/export-pages.ts:191,245). Keep all captured-page refusals.
+- Needs a step first: none
+
+### V14-18 Empty changed-column expression
+- Kind: removal
+- Remove the empty string alternative after checking differs.length.
+- Places: src/features/backup/core/library-change-triggers.ts:47–50 moved
+- Proof: The only sources are dense key arrays from schema columns, explicit file keys or a one-element sharing array (src/features/backup/core/library-changes.ts:32–53,87–103). Mapping one entry yields one SQL string.
+- Needs a step first: none
+
+### V14-19 Bookmark window cannot move to another key
+- Kind: removal
+- Omit the old-key insert for bookmark_window updates only.
+- Places: src/features/backup/core/library-change-triggers.ts:56–58 updateStatements, migrations/0000_library.sql:988
+- Proof: The only key is id and its CHECK fixes it at 1 (src/core/schema/import-tables.ts:14–21, migrations/0000_library.sql:102–106). OLD.id IS NOT NEW.id can never fire. Keep the new-key log and delete trigger, and keep key movement for tables whose keys can change.
+- Needs a step first: include the generator and generated SQL change in the baseline cutover. Finish or cancel active Exports and Restores, update each database and verify a fresh Export restores before retiring prior backups.
+
+### V14-20 Restore accepts an unterminated final record
+- Kind: unsure
+- completeLines accepts a final JSON value without a line feed.
+- Places: src/features/backup/core/restore-lines.ts:40–50
+- Proof: Both writers append a newline even to deletion keys (src/features/backup/core/export-record-files.ts:37, src/features/backup/core/export-change-records.ts:33). The reader is also used to check supplied archives (src/features/backup/core/restore-check-scan.ts:142–155). I could not establish whether independently prepared JSONL with no final newline is an intended input. If narrowed, reject it explicitly during checking and keep incomplete nonfinal windows.
+- Needs a step first: settle the accepted archive format and check any archives to retain before narrowing.
+
+## Looked old but stays
+- tools/release-git.ts:90–113 enforces the current patch rule for floating image tags (docs/architecture/ci-releases-and-rollback.md:146). It refuses a mismatch without converting anything.
+- tools/extension-chrome-upload.ts:104–136,212–224 handles live store drafts, overlapping reviews and reruns. Both store reads can see a concurrent publication.
+- test/statement-plans.ts:93 skips statements for other schemas because test/database-connection.ts:12–22 observes all local SQLite connections, including the shelves fixture in test/statement-plans.test.ts:17–28.
+- extension/lib/address-check.ts:68 uses the current GET /api/scopes route (src/features/access/http/access-contract.ts:209–220). The three bot aliases in src/http/app.ts:15–17 exclude it.
+- tools/extension-chrome-settings.ts:79–111 tests same-build settings races. src/core/contract/image-type.ts:22 accepts external image headers via src/features/item/core/image-download.ts:35.
+- src/features/ai/core/grok-bot-post.ts:65–66 sends both headers to the outside webhook service. Git history for x-automation-key introduces both together in the initial ping, before the bot task protocol.
+- src/features/ai/core/bot-task-rows.ts:30,60 distinguishes CLI tasks and jobless bot calls (src/features/ai/core/ai-tasks.ts:58, src/features/ai/core/bot-task-start.ts:40,85).
+- src/core/x-verifications/x-verification-rows.ts:47–51 accepts a missing attempt generation to avoid deleting a later verification (src/features/x/core/x-verify-job.ts:77).
+- src/features/item/core/post-text.ts:93–95 has two current writers in src/features/item/core/post-text-files.ts:21,28. src/core/stored-files/file-removal.ts:45 skips deliberately absent Restore objects created at src/core/stored-files/item-file-objects.ts:114–115.
+- src/features/x/core/x-api-metered.ts:46–57 distinguishes an aborted unsent request from an uncertain charge after a failed read (src/features/x/core/x-api-request.ts:62,104–115).
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/store/delete-api.ts
+- read ~/.cache/threadsift-compat/src/extension/lib/address-check.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-chrome-settings.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/image-type.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/shortened.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-attribution.ts
+- read ~/.cache/threadsift-compat/src/test/plan-guard.ts
+- read ~/.cache/threadsift-compat/src/test/statement-plans.test.ts
+- read ~/.cache/threadsift-compat/src/test/statement-plans.ts
+- read ~/.cache/threadsift-compat/src/.dockerignore
+- read ~/.cache/threadsift-compat/src/.github/actions/setup-pnpm/action.yml
+- read ~/.cache/threadsift-compat/src/.github/workflows/live-check.yml
+- read ~/.cache/threadsift-compat/src/tools/answer-json.ts
+- read ~/.cache/threadsift-compat/src/tools/check-worker-build.ts
+- read ~/.cache/threadsift-compat/src/tools/extension-chrome-upload.ts
+- read ~/.cache/threadsift-compat/src/tools/readme-images/shrink.ts
+- read ~/.cache/threadsift-compat/src/tools/release-git.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/scratch.ts
+- read ~/.cache/threadsift-compat/src/src/core/stored-files/file-removal.ts
+- read ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/sessions.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-rows.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-cooldown.ts
+- read ~/.cache/threadsift-compat/src/src/features/github/core/github-token.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lease.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-spend.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/deadline.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/gfm-markdown.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/instant.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/pause.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/text-projection.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/tree-nodes.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-compliance-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/failure-log.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/markdown-escape.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-post.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-line.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-refusal.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/library-change-triggers.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-lines.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/post-text.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/file-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-api-metered.ts

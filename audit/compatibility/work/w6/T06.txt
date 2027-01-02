@@ -1,0 +1,36 @@
+A: 0, B: 1, C: 5, wrong: 0, changes kept: 0, changes dropped: 0
+
+## Kept
+### R5-T06-7 Unread fields on equality results
+- Class: B
+- Verdict: delete now
+- Merged from: U1-13
+- What it is, and which older thing it serves: Two private result fields have no reader. Both date to 4f09c6d6. No earlier format identified.
+- Places:
+  - `tools/checks/writes/comparison-findings.ts:45-46` (`Equality`): delete the `module` and `table` members.
+  - `tools/checks/writes/comparison-findings.ts:83` (`equalitiesOf`) and `tools/checks/writes/comparison-findings.ts:124` (`equalitiesIn`): emit only `{ column: column.column, value }` for a successful match. Keep null results.
+- Proof: Recursive calls only forward results. At `tools/checks/writes/comparison-findings.ts:158-179`, `returningValues` reads column and value, gets keys from the write and reports the condition's location. At `tools/checks/writes/comparison-findings.ts:274-281`, `columnsNamed` reads only column. Neither field escapes the class.
+- What you tried to save it: Alias and SQL resolution still use the input module. Keep `columnOf` at `tools/checks/writes/source-writes.ts:325` intact. Other callers use its table, including `repeatedKeys` at `tools/checks/writes/comparison-findings.ts:303-307`. Keep both type imports.
+- Must keep working, and how to check it: Preserve repeated-key and returning-value diagnostics for calls and SQL templates. Check typecheck, lint of the edited file, check:writes and `test/check-writes.test.ts`. Static review here. The supplied result reports typecheck, the write checker and 115 tests passed.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two declarations and two fields from each constructor.
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T06-1 Restore progress counts outside the tables phase: The UI shows progress only during tables at `web/src/settings/RestoreBlock.tsx:93`, but removing counts elsewhere requires splitting the live running variant at `src/core/contract/restore-contract.ts:248-254` and branching in `src/features/backup/core/restore-state.ts:138-146`. This redesigns one shared response and also skips tally validation in other phases.
+- R5-T06-2 Library flags while another Restore cannot start: `takesZip` suppresses the picker at `web/src/settings/RestoreBlock.tsx:176-182`, but the same flags are still computed at `src/features/backup/core/restore-state.ts:98-117`. Omitting them selectively requires new projections and presence checks in place of shared destructuring at `web/src/settings/RestoreBlock.tsx:202`.
+- R5-T06-3 Counting the last failure on a closed job: The terminal count records the actual third failure in the database at `src/core/jobs/job-finish.ts:210` and `src/core/jobs/job-close.ts:33`. Reporting two would lose that diagnostic distinction and change the explicit expectations at `test/digest-model.test.ts:112-115` and `test/grok-bot-provider-runner.test.ts:87`.
+- R5-T06-5 Empty table name in a claim diagnostic: `fencesOf` excludes null tables at `tools/checks/writes/claim-findings.ts:155-161`, but `Write.table` remains nullable at `tools/checks/writes/source-writes.ts:53`. Removing the fallback at `tools/checks/writes/claim-findings.ts:99` requires an equivalent narrowing guard at line 89.
+- R5-T06-8 Reusing the previous Highlight cursor for an empty group: The slice at `src/features/backup/core/restore-highlights.ts:54-55` is nonempty, but `at(-1)` still has a possibly undefined result under `tsconfig.json:11-12`. Replacing the fallback at `src/features/backup/core/restore-highlights.ts:67` with an invariant check just changes how the type is narrowed.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T06-1 (Q4-29), R5-T06-2 (Q4-30), R5-T06-3 (S36-12), R5-T06-4 (S43-6, stays), R5-T06-5 (S50-8), R5-T06-6 (S50-9, stays), R5-T06-7 (U1-13), R5-T06-8 (U3-16). Earlier coverage only — H06-4, H06-5, H07-7, H07-8, H08-19, H09-11, Q12-2, Q12-3, Q4-31, Q5-12, S43-4, S56-2, U5-3, U5-5. Cross-references — T01-1, T04-6, T04-7, T06-1, T06-2, T06-3, T06-4, T10-13, R3-T06-3.

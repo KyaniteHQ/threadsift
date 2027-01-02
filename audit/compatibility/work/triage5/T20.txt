@@ -1,0 +1,129 @@
+<!-- nearest known entries: T20-1, R2-T20-1, T22-8, T30-7; places not in those: src/features/access/core/tokens.ts:43-54; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### H01-9 Agent tokens with unreadable scopes
+- Kind: removal, my choice
+- What / which older thing it serves: a token whose stored scopes this build cannot read, such as the former `reddit` and `digest` scopes. It is listed as `{"kind":"unreadable"}`.
+- Places: `src/core/contract/agent-token-contract.ts:13-18` `TokenScopesSchema`, `UNREADABLE_SCOPES`; `src/features/access/core/tokens.ts:43-54` `scopesOf` with the log event `token-scopes-unreadable`; `src/features/access/http/access-contract.ts:204`; separate `CreatedTokenSchema` in `access-wire.ts`; `test/token-scopes.test.ts:255`.
+- Proof: `createToken` is the only writer and writes only values of `SCOPES`, and tokens are in no Export. The test writes the bad values with SQL. Afterwards a strict parse must still grant nothing: an unreadable value has to fail, never widen access.
+- Needs a step first: yes. Revoke tokens that Settings lists without readable scopes.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T02-3, T29-11; places not in those: src/features/access/core/tokens.ts:43-58; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### H03-9 `UNREADABLE_SCOPES` in the token list
+- Kind: removal
+- What / which older thing it serves: A token row whose scope list another build wrote, such as one with the earlier scope `digest`. The list then shows "unreadable" in place of the scopes.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-58` (`summaryOf`, `createdOf`); `web/src/settings/TokenRow.tsx:249`; `web/src/base/access-text.ts:200` (`scopesNone`); `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:240-285`.
+- Proof: Only `createToken` inserts tokens, always as `JSON.stringify` of scopes that `SCOPES` checked, and no code updates the column. Export and Restore do not hold `agent_tokens`. The security part stays: `verifyToken` must go on giving no scope to a list it cannot parse, and that part of the test stays. The list can then treat such a row as one without scopes, or fail.
+- Needs a step first: migration 0007 has run on every Instance of the owner. A token that 0007 left alone because of an unknown scope must be revoked first.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T29-11, T23-3; places not in those: src/features/access/core/tokens.ts:43-54; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### H04-11 Unreadable token scopes
+- Kind: removal
+- What / which older thing it serves: A token that holds a scope name this build does not know, such as `reddit` or `digest`, is listed as `{"kind":"unreadable"}` with its own sentence.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:13,102`; `src/features/access/core/tokens.ts:43-54` (`scopesOf`, log `token-scopes-unreadable`); `src/features/access/http/access-contract.ts:204` (text); `web/src/settings/TokenRow.tsx:248`, `token-marks.ts:12`, `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:245-286`.
+- Proof: Only `createToken` writes `scopes`, always from the `SCOPES` enum, and tokens are not in an Export. The test reaches the state only by writing the column by hand. #360 and #668 made the chain for scope names of another release. What rejects it afterwards: `ScopeListSchema` itself; `verifyToken` (`scopesOf(...) ?? []`) must still give such a token no scope or refuse it.
+- Needs a step first: revoke every token that Settings shows with "This token has no access because its scopes can't be read". Otherwise one such row would break the token list.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T22-8, T29-11; places not in those: src/features/access/core/tokens.ts:43-55; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### H06-15 Agent token whose scopes cannot be read
+- Kind: unsure
+- What / which older thing it serves: A stored scope list with an unknown name. That can come from a build with other scope names, or from a row changed by hand.
+- Places: `TokenScopesSchema`, `UNREADABLE_SCOPES` (`src/core/contract/agent-token-contract.ts:11-18`); `src/features/access/core/tokens.ts:43-55` (log `token-scopes-unreadable`); text in `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:245-286`.
+- Proof: Today's only writer stores a list that was already checked, and tokens are in no Export. With empty storage and only today's build the state cannot occur. It is also a safe refusal of a damaged row, and the history (b18827cf, #1092) does not tie it to an old form. Without it, one bad row would make the token list fail, or need another refusal.
+- Needs a step first: if removed, check that every stored token has only `read`, `add`, `change`, `delete`.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T22-8, T29-2; places not in those: src/features/access/core/tokens.ts:43-56; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### H11-23 Agent token with unreadable rights
+- Kind: removal, my choice
+- What / which older thing it serves: A stored list of rights that this build does not know, such as one an earlier or later build wrote.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:100-104` (two token schemas instead of one); `src/features/access/core/tokens.ts:43-56` and `createdOf`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `test/token-scopes.test.ts:240-285`.
+- Proof: `createToken` is the only writer and stores a list it has just checked, and no Export or Restore carries tokens. The test writes the bad values with SQL. Without it a strict `parse` fails.
+- Needs a step first: every token in the real databases must hold only `read`, `add`, `change` and `delete` (0007 converted `digest`). He loses: one damaged token would make the whole token list fail, instead of showing that one token as unreadable.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T29-2, T31-1; places not in those: src/features/access/core/tokens.ts:43-56; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### H12-20 Token scopes that cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: Tokens whose stored scope words an older build wrote, or damaged rows.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`UNREADABLE_SCOPES`), `src/features/access/core/tokens.ts:43-56`, `src/features/access/http/access-contract.ts:204`, `web/src/base/access-text.ts:200`, `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `test/token-scopes.test.ts:250-287`.
+- Proof: Scopes are written only by the checked create route, and `agent_tokens` is not in an Export. He loses the label in Settings for a damaged row. A token whose scopes do not parse must still be refused.
+- Needs a step first: Check that every stored token has scopes of today's words (0007 renamed `digest` to `change`).
+
+<!-- nearest known entries: T20-1, R2-T20-1, T29-2, T31-1; places not in those: src/features/access/core/tokens.ts:43-54; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### P01-9 Agent tokens with unreadable scopes
+- Kind: removal
+- What / which older thing it serves: A token whose stored scopes this build cannot read is listed as "unreadable" and has no rights. Only a token written by another build, or a row changed by hand, can be in that state.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`UNREADABLE_SCOPES`, the union), `src/features/access/core/tokens.ts:43-54,222` (log line `token-scopes-unreadable`), `src/features/access/http/access-contract.ts:204`, `web/src/base/access-text.ts:200` (`scopesNone`), `web/src/settings/TokenRow.tsx:248-249`, `test/token-scopes.test.ts:242-287`. The column is `src/core/schema/access-tables.ts:77`.
+- Proof: The only insert, `createToken` in `tokens.ts:94`, stores scopes that the request schema accepted. Tokens are not part of an Export. 0007 converts the one scope that was renamed. Without the special state the value must still be parsed, so a bad row throws and gives no rights. He loses: one bad row then makes the token list and that token's calls answer 500, as before #668.
+- Needs a step first: every Instance on 0008, or make the old tokens again.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T29-11, T22-8; places not in those: src/features/access/core/tokens.ts:43-54; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### P02-8 Agent token scopes that are "unreadable"
+- Kind: unsure
+- What / which older thing it serves: A stored scope list that this build cannot parse is shown in the token list as a token without usable access. That happens when another build wrote a scope this one does not know.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:102-104` (`TokenSchema` beside `CreatedTokenSchema`), `web/src/settings/TokenRow.tsx:248-249`, `web/src/base/access-text.ts:200` (`scopesNone`), `src/features/access/core/tokens.ts:43-54`, `src/features/access/http/access-contract.ts:204`, `test/token-scopes.test.ts:255-282`.
+- Proof: The one write (`tokens.ts:94`) stores a list checked against the enum, and no Export holds `agent_tokens`. So today's build cannot store an unreadable list. Only another build or a damaged row can (84605e5b, #668). I am unsure because the same code is also the display for damage. The bearer check must go on refusing a list it cannot parse. Without the special form, one bad row would make the whole token list fail.
+- Needs a step first: revoke any token that Settings shows with this problem.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T31-1, T02-3; places not in those: src/features/access/core/tokens.ts:43-54; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### P03-2 Agent token rights that the Instance cannot read
+- Kind: removal
+- What / which older thing it serves: the state `{ kind: "unreadable" }` in a token's `scopes`. It recognises a stored list of rights that another build wrote, with unknown names or another shape.
+- Places: `web/src/settings/token-marks.ts:11`; `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-54,222` (`scopesOf`, event `token-scopes-unreadable`); `web/src/settings/TokenRow.tsx:248-249`; `test/token-scopes.test.ts:255-286`; text `SETTINGS.scopesNone`
+- Proof: The only writer of `agent_tokens.scopes` is today's create call, which stores a list that `ScopeListSchema` checked. The table is in no Export or Restore (commit 84605e5b says so, and `backup-tables.ts` does not name it). The list names are `read`, `add`, `change`, `delete`; only a build with other names, such as `digest` before migration 0007, leaves something else. Starting empty, nobody reaches the state; the test has to write the row by hand. Afterwards `ScopeListSchema.parse` rejects a damaged row with an error, and `Token.scopes` is a plain list like `CreatedToken.scopes`. What is lost: one damaged row makes the whole token list fail instead of showing one line.
+- Needs a step first: each Instance must have run migration 0007 (`digest` became `change`), or its old tokens must be revoked.
+
+<!-- nearest known entries: T20-1, T08-7, T02-4, T05-2; places not in those: none; places in no known entry at all: none -->
+### P18-9 Test of the migration that renamed the right `digest`
+- Kind: removal
+- What / which older thing it serves: It builds a database from before migration 0007 and checks the conversion of stored agent token rights.
+- Places: `test/change-scope-migration.test.ts` (whole file), with `migrations/0007_agent_change.sql:13` and `test/migration-fixtures.ts`
+- Proof: A fresh database has no token when 0007 runs, and today's build writes only `change`. The file tests nothing else.
+- Needs a step first: start each Instance once on a build with 0007, then join the migrations into one baseline.
+
+<!-- nearest known entries: T20-1, R2-T20-1, R2-T12-1, T29-2; places not in those: src/features/access/core/tokens.ts:43-56; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### Q1-5 Agent token rights that cannot be read
+- Kind: removal
+- What / which older thing it serves: a token row whose `scopes` hold something this build does not know, such as the former right `digest`.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-56` (`scopesOf`, log `token-scopes-unreadable`); `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:283`; the web code that shows this state. Added by b18827cf (#1092).
+- Proof: `scopes` is written only when a token is created, as JSON of a checked list of `SCOPES`. Tokens are not in an Export. Only a row of another build, or a hand-edited database, reaches the branch. A plain parse afterwards fails the request, so such a token still gets no rights.
+- Needs a step first: none once migration 0007 has run on the owner's databases.
+
+<!-- nearest known entries: T20-1, T29-11, R2-T20-1, T30-7; places not in those: src/features/access/core/tokens.ts:43-54; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### Q12-14 Agent tokens with unknown rights
+- Kind: removal
+- What / which older thing it serves: A token whose stored rights this build does not know is shown as "unreadable" and logged. Only another build can have written it.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` `UNREADABLE_SCOPES`; `src/features/access/core/tokens.ts:13,43-54,222` `scopesOf`, event `token-scopes-unreadable`; `web/src/settings/token-marks.ts:11`; `web/src/settings/TokenRow.tsx:248`. Test: `token-scopes.test.ts:241`.
+- Proof: The API writes only lists that its own schema accepted, and tokens are not in an Export. Migration 0007 converts the earlier names. Keep the sign-in closed for a value that does not parse: a parse that throws, or no rights, does that without a state of its own.
+- Needs a step first: check in Settings that no token is shown as unreadable, or revoke it.
+
+<!-- nearest known entries: T20-1, R2-T20-1, R3-T06-3, T29-2; places not in those: src/features/access/core/tokens.ts:42-54; places in no known entry at all: src/features/access/core/tokens.ts:42 -->
+### Q14-7 "Unreadable" scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: A token row whose scope list this build cannot parse, which only another build can have written (for example the former scope `digest`, renamed in `migrations/0007_agent_change.sql:13`).
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/features/access/core/tokens.ts:42-54` and the `?? []` in `verifyToken`, `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200` (`scopesNone`), `test/token-scopes.test.ts:255`.
+- Proof: The only writer of `agent_tokens.scopes` is `createToken`, with scopes that Zod checked, and a Restore does not carry tokens. So no row of this build can reach the branch. Afterwards the scope list is parsed strictly, so such a row ends the request as an internal error and still gives no access.
+- Needs a step first: start the newest build once so that migration 0007 has run, and revoke any token that Settings shows as having unreadable scopes. Otherwise one such row breaks the token list.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T01-1, T31-1; places not in those: src/features/access/core/tokens.ts:43-54; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### Q4-13 Token scopes shown as "unreadable"
+- Kind: removal, my choice
+- What / which older thing it serves: `GET /api/tokens` answers `{"kind":"unreadable"}` in place of the scope list when the stored list holds a word today's build does not know. Old scope lists held `reddit` and `digest`.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` `TokenScopesSchema`, `UNREADABLE_SCOPES`; `src/features/access/core/tokens.ts:43-54` and `:222`; `src/features/access/http/access-contract.ts:204` (text); `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` `scopesNone`; `test/token-scopes.test.ts:245-286`; `test/change-scope-migration.test.ts:26` (the unreadable part).
+- Proof: only `createToken` writes the column, from a list checked against `SCOPES`, and a Restore brings back no token. So a fresh Instance never reaches it. It also covers a damaged row or a rollback, so it is a general safety net and not written for one old form.
+- What he loses: a damaged or foreign list would make the token list fail instead of marking one token. The refusal of such a token's calls must stay in every case: an unreadable list may never grant a scope.
+- Needs a step first: check that every token row on the owner's Instances holds only `read`, `add`, `change` and `delete`.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T08-2, T29-11; places not in those: src/features/access/core/tokens.ts:43-54; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### U3-20 Agent token whose scopes cannot be read
+- Kind: removal
+- What / which older thing it serves: a token stored with scopes of another build (84605e5b, #668). Migration `0007_agent_change.sql:13` also leaves such rows as they are.
+- Places: `src/features/access/core/tokens.ts:43-54,224` (`scopesOf` null, report `token-scopes-unreadable`, `?? UNREADABLE_SCOPES`, `?? []`); `src/core/contract/agent-token-contract.ts:11-18`; `web/src/settings/TokenRow.tsx:248` with `SETTINGS.scopesNone`; `web/src/settings/token-marks.ts:11`; test `test/token-scopes.test.ts:255-283`.
+- Proof: tokens are stored only through `createToken`, from values that `ScopeListSchema` accepted. Tokens are not restored from an Export.
+- Needs a step first: after migration 0007, check `agent_tokens.scopes`. Revoke and make again any token that does not hold a list of `read`, `add`, `change`, `delete`.
+
+<!-- nearest known entries: T20-1, R2-T20-1, T31-1, T28-4; places not in those: src/features/access/core/tokens.ts:43-57; places in no known entry at all: src/features/access/core/tokens.ts:43 -->
+### U5-12 Agent token with scopes that the Instance cannot read
+- Kind: removal
+- What / which older thing it serves: The token list shows `{"kind":"unreadable"}` for stored scopes that do not parse, such as the older object form or a scope of another build.
+- Places: `UNREADABLE_SCOPES` in `src/core/contract/agent-token-contract.ts` and its part of the `scopes` wire schema; `scopesOf` and `summaryOf` in `src/features/access/core/tokens.ts:43-57` with the event `token-scopes-unreadable`; the display in `web/src/settings/TokenRow.tsx:248` and `token-marks.ts:11`; `test/token-scopes.test.ts:243-286`
+- Proof: Only `createToken` and the scope change write the column, both from a parsed list. Agent tokens are in no Export, so a Restore cannot bring one. Only another build or a hand edit gives such a value. A use of the token must still be refused when its scopes do not parse: keep that as a plain failure to parse.
+- Needs a step first: open the token list on each Instance and replace every token shown as unreadable. Otherwise the list answers an error while such a row exists.
+

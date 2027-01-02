@@ -1,0 +1,13 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H05-16 -> T05-4 (`docs/architecture/database-and-search.md:44-46`), T05-6 (`docs/architecture/decisions-and-evidence.md:95`), T05-1 (`docs/architecture/ci-releases-and-rollback.md:191-192`, and `--rollback` and `rolledBack` in the two tools). T08-9 and T08-10 were merged into T05-1 and T05-4. T05-4 is "delete now" and the other two are "my choice", so the find's single label "my choice" adds nothing.
+- Q10-2 -> T01-1 (all four test files and `test/migration-fixtures.ts`, each deleted whole; the search finds no other user of the fixtures). T01-1 also names the one check worth replacing, `test/one-digest-migration.test.ts:98-108`.
+- Y08-5 -> R2-T08-1 (the parameter at `src/features/backup/core/restore-start-clearing.ts:16`, lines 18-22 of its body, the call, both copied parameters and the imports). The same cause, 47cd2d3c (#1127), checked again in the history.
+
+## Changes to known entries
+none
+
+## New entries
+none
+

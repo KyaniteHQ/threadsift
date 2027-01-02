@@ -1,0 +1,327 @@
+### U5-1 Daily copy upgrade fixture
+- Kind: removal
+- Retire only the pre-copy Export and queued job conversion.
+- Places: test/daily-copy-races.test.ts:221–247, apply and opened
+- Proof: It reads 0000_library.sql and 0001_daily_copy.sql separately to prove an existing job survives. Seed a ready Export on the new baseline and retain the two live Export kinds, uniqueness and copy constraint checks at lines 248–258.
+- Needs a step first: Convert and verify the owner’s libraries before folding the migrations.
+
+### U5-2 One Digest conversion
+- Kind: removal
+- Retire the 0002 fixture and its success, refusal and recovery cases.
+- Places: test/one-digest-migration.test.ts:17,47,99,110
+- Proof: It stages pre-conversion Summaries, Reddit text, removed tables, Provider settings, jobs and Restores. It tests running a conversion that an empty baseline does not perform.
+- Needs a step first: Finish or resolve open and partially failed Restores. Verify the owner’s conversion and retained data before folding 0002.
+
+### U5-3 Tidying conversion
+- Kind: removal
+- Retire the 0006 job rewrite and interrupted upgrade tests.
+- Places: test/tidy-migration.test.ts:16,31,61
+- Proof: The test stages jobs and Exports before 0006 and checks their fate across the rewrite. The current schema starts after that rewrite.
+- Needs a step first: Verify job identities, Export handling and Restore state on the owner’s conversion before folding 0006.
+
+### U5-4 Token Change right conversion
+- Kind: removal
+- Retire the 0007 token rights backfill test.
+- Places: test/change-scope-migration.test.ts:10,26
+- Proof: It builds a database from before Change existed and checks conversion of tokens with and without Add and unreadable lists. Current scope enforcement has separate coverage in test/token-scopes.test.ts:116.
+- Needs a step first: Check the owner’s converted token rights before folding 0007.
+
+### U5-5 Highlight note conversion
+- Kind: removal
+- Retire the 0008 upgrade fixture and its open Restore refusal cases.
+- Places: test/highlight-note-migration.test.ts:16,33,62
+- Proof: These cases start with Highlights without the note columns, then apply the schema change. Current note conflict and deletion cases remain at test/highlight-note.test.ts:103,148.
+- Needs a step first: Verify retained Highlights and resolve interrupted Restores before folding 0008.
+
+### U5-6 Earlier library builder
+- Kind: removal
+- Retire the shared migration fixtures, including failed and open Restore SQL, whole database snapshots and refusal helpers.
+- Places: test/migration-fixtures.ts:17,36,47,54,61,67,76
+- Proof: Only U5-2 through U5-5 import this file. olderLibrary selects SQL filenames before a numbered boundary. No such intermediate database survives the baseline.
+- Needs a step first: Finish U5-2 through U5-5. Keep the migration runner and empty database checks.
+
+### U5-7 Unversioned Items calls
+- Kind: removal
+- Move these four test requests to /api/v1/items, preserving the queries and bodies.
+- Places: test-worker/built-worker.test.ts:121, smoke/saved-item.ts:24, test/bot-script-links.test.ts:49, test/bot-bookmark-sync-harness.ts:31
+- Proof: src/http/app.ts:15–22 redirects these paths internally for bot/scripts/threadsift.sh:31–37. The tests check lookup, saving and search. None asserts alias handling. The Worker already saves at the current path at test-worker/built-worker.test.ts:106.
+- Needs a step first: None for these calls. Update the installed bot and its three routes before removing BOT_ADDRESSES.
+
+### U5-8 Tidying advertised as Proposals
+- Kind: removal
+- Replace the old task name expectation and installed-skill wording. Keep the application check.
+- Places: test/bot-kinds-apply.test.ts:27,38, src/features/ai/core/bot-task-kinds.ts:25
+- Proof: Only kindForBot substitutes proposals for tidy on read and webhook delivery at src/features/ai/core/ai-task-read.ts:38 and src/features/ai/core/bot-task-send.ts:62. The skill still lists proposals at bot/skills/threadsift/SKILL.md:61.
+- Needs a step first: Update the skill and installed bot to accept tidy. Finish or resolve outstanding tasks before switching both sides.
+
+### U5-9 Closed Topic Proposals task
+- Kind: removal
+- Remove the retired topic_proposals row from the 409 test. Use a current failed task for the read and late answer.
+- Places: test/bot-task-route.test.ts:128–139
+- Proof: The test rewrites a real task to a removed kind. src/features/ai/core/ai-task-read.ts:30 checks closure before looking up the kind. Keep 409 for retries as documented at src/features/ai/http/ai-task-routes.ts:57.
+- Needs a step first: none
+
+### U5-10 Old supplied Digest payload
+- Kind: removal
+- Drop the summary field and old-rules wording and URL. Separate any test of current clipping and Tag survival.
+- Places: test/library.test.ts:134–151
+- Proof: Commit 71e9f1fc explicitly retained acceptance of old callers’ Summary and longer lists. src/core/contract/digest-schema.ts:26 has no summary field. The 12 points and 201-character first point still exercise clipping of accepted input, and deleting the Digest still exercises Tag survival.
+- Needs a step first: none
+
+### U5-11 Retired HTTP model executor
+- Kind: removal
+- Replace the http fixture value with cli in the non-bot cases. Preserve the transition checks and X deletion check.
+- Places: test/ai-task-lifecycle.test.ts:54,151,200,273,285 and test/write-order.test.ts:31
+- Proof: src/features/ai/core/ai-task-writes.ts:21–22 admits cli or the Grok Bot. The non-bot task writer uses cli at src/features/ai/core/ai-tasks.ts:58. The lifecycle distinguishes the bot at src/core/ai-tasks/ai-task-lifecycle.ts:24. test/write-order.test.ts:35–36 counts rows, so use a completed cli task with empty inputs and null result.
+- Needs a step first: none
+
+### U5-12 Hyphenated intake kind
+- Kind: removal
+- Remove the invented x-intake spelling from both the staged task and the keep argument.
+- Places: test/ai-task-lifecycle.test.ts:286–288
+- Proof: The test matches its own string. src/features/ai/core/bot-provider.ts:25 passes X_INTAKE_TASK, which is x_intake at src/core/contract/x-intake-contract.ts:8. Keep the exception and release wake checks.
+- Needs a step first: none
+
+### U5-13 Stored mobile YouTube identities
+- Kind: unsure
+- Two tests stage multiple database keys for one video and require fallback ordering.
+- Places: test/kernel-reads.test.ts:238–275 and test/item-list-order.test.ts:122–127
+- Proof: src/core/contract/share-addresses.ts:43–59 normalizes these inputs to one desktop key, including filtered queries since 8e9fe1cb. src/core/kernel/link-naming.ts:47–81 reparses stored alternatives. Restore accepts URL cells at src/features/backup/core/restore-cell-schemas.ts:57. I could not rule out accepted noncanonical records creating the same situation.
+- Needs a step first: Establish the Restore contract and check for collisions in the owner’s library. Preserve each Item and its references if keys are converted. Keep current input normalization tests.
+
+### U5-14 Unused signed-in Instance factory
+- Kind: removal
+- Remove signedInInstance alone.
+- Places: test/instance.ts:324
+- Proof: Repository reference search finds only its definition after 1a54df54. preparedInstance still has callers at test/export-secrets.test.ts:45 and test/bot-task-fixtures.ts:224.
+- Needs a step first: none
+
+### U5-15 Unused result fields
+- Kind: removal
+- Remove current from owner, sent from opened, and the freshStorage return object.
+- Places: test/activation-fixture.ts:72, test/highlight-note-box.test.ts:165, test/browser-storage.ts:48,55
+- Proof: test/owner-key-lost-answer.test.ts:17,45 takes instance and fresh. All eight opened calls at test/highlight-note-box.test.ts:192–349 omit sent. test/library-storage.ts:24 ignores both stores. Keep the current key for issuance, sent for count and both global installations.
+- Needs a step first: none
+
+### U5-16 Unused verification controller result
+- Kind: removal
+- Stop returning caller from startedWait and verifyingTask.
+- Places: test/grok-bot-provider-fixtures.ts:77–101
+- Proof: Only verifyingTask forwards the controller. test/grok-bot-provider-verify.test.ts:37,51,65,72,84 takes result or verdict. Keep the signal and abort cleanup inside startedWait.
+- Needs a step first: none
+
+### U5-17 Related pick query columns
+- Kind: removal
+- Remove task id, input_revision and item_id and job id, kind and attempts from the projections and matching Zod schemas.
+- Places: test/related-pick-tasks.ts:9–20,37–52
+- Proof: test/related-jobs.test.ts:12,43,65–68,90 and test/related-picks.test.ts:105–106 check task state and refusal, job state or an empty list. Keep the WHERE and ORDER BY columns in the SQL.
+- Needs a step first: none
+
+### U5-18 Verification job id
+- Kind: removal
+- Drop id from verifyJobStates and its row schema.
+- Places: test/x-intake-rows.ts:66–69
+- Proof: test/x-verify-job.test.ts:153,163 and test/x-verify-stored-fixtures.ts:60–61 read only states and length. Tests needing an id use separate queries at test/x-verify-job.test.ts:178,244.
+- Needs a step first: none
+
+### U5-19 Media position projection
+- Kind: removal
+- Remove position from the row schema and SELECT list only.
+- Places: test/item-files.test.ts:104,137
+- Proof: The comparison at line 146 reads content_type and the route requests at 152 and 180 use file_key. Keep ORDER BY position for the expected sequence.
+- Needs a step first: none
+
+### U5-20 Unused observer method
+- Kind: removal
+- Drop unobserve from the popup ResizeObserver double.
+- Places: test/popup-page.ts:11
+- Proof: The placement hook at web/src/reader/use-placed-popover.ts:29–39 observes and disconnects. No web source or test calls unobserve.
+- Needs a step first: none
+
+### U5-21 Unused wait overrides
+- Kind: removal
+- Remove the optional deadline arguments on settledItem, readyExport and appliedUnderLease.
+- Places: test/instance.ts:285–290, test/export-restore-fixtures.ts:138–141, test/x-lease-apply.ts:47–55
+- Proof: The 60, 18 and 11 resolved calls respectively omit those arguments. Keep the underlying until default, stoppedExport’s own timeout and the lease’s 20-second deadline.
+- Needs a step first: none
+
+### U5-22 Extra save request fields
+- Kind: removal
+- Remove batch’s custom headers option and addLink’s extra body spread.
+- Places: test/batch.test.ts:22–23, test/token-budget-fixtures.ts:26–31
+- Proof: The six batch calls pass just a body. The 13 addLink calls pass only Instance, token and number. Keep the token and URL.
+- Needs a step first: none
+
+### U5-23 Plug-in page bypass
+- Kind: removal
+- Remove Supplied, the Json import and supplied arguments and spreads from paste and pasted.
+- Places: test/fetcher-plugins.test.ts:11,15,31–35
+- Proof: All three pasted calls send just a URL. They require a plug-in to read it. The lone paste call only forwards the empty default.
+- Needs a step first: none
+
+### U5-24 Bot script environment overrides
+- Kind: removal
+- Remove env overrides on run and ScriptWorld.opened, keeping the world environment.
+- Places: test/bot-script-tasks.test.ts:23, test/bot-script-world.ts:104–111
+- Proof: Six run and seven opened calls omit env. The cases at test/bot-script-tasks.test.ts:40–42 vary event credentials. Other script helpers still supply alternate environments.
+- Needs a step first: none
+
+### U5-25 Bot task fixture options
+- Kind: removal
+- Remove secondCandidate, openJob’s attempts argument and picksFor’s configurable reason.
+- Places: test/bot-task-fixtures.ts:59–65,207–216,241
+- Proof: All six library setups use the fixed second Item. Both openJob calls start with zero attempts and all ten picksFor calls use the fixed reason. Keep the reason in the response and the lower-level queuedJob options.
+- Needs a step first: none
+
+### U5-26 Fixed transition stage
+- Kind: removal
+- Remove the variable name parameter of unmoved and use sent there.
+- Places: test/ai-task-lifecycle.test.ts:260–288
+- Proof: All seven negative transitions start from sent. Other stage builders still need their own choices.
+- Needs a step first: none
+
+### U5-27 Unused seed columns
+- Kind: removal
+- Remove the digested columns spread and JobSeed.attempts override.
+- Places: test/digest-state.test.ts:46–47, test/job-claims.test.ts:33,59,71
+- Proof: All three digested calls set only the Digest generation. The 20 job calls never override attempts. Keep Item generation 1 and seed zero attempts, including tests observing later increments.
+- Needs a step first: none
+
+### U5-28 Fixed sweep claim helpers
+- Kind: removal
+- Remove task selection in releaseClaim, holdClaim and claims and the implicit clock fallback in holdClaim.
+- Places: test/claim-fixtures.ts:5,9,24
+- Proof: test/sweep.test.ts:36,39 and test/node-job-loop.test.ts:56–63 plus the internal release at test/claim-fixtures.ts:18 only supply sweep. The one hold passes NOW. Retain the supplied timestamp.
+- Needs a step first: none
+
+### U5-29 Fixed Export observations
+- Kind: removal
+- Remove the method argument to heldOnce and kind argument to loggedAttempts.
+- Places: test/copy-bucket-fixtures.ts:66–71 and test/job-fixtures.ts:86
+- Proof: All four holds in test/daily-copy-races.test.ts:64,116,141,208 target PUT. test/export-lifecycle.test.ts:114 and test/daily-copy.test.ts:185 both select export. Preserve the filters.
+- Needs a step first: none
+
+### U5-30 Delete helper options
+- Kind: removal
+- Remove the unused press parameter on deleteAnswer, the default null body on sent and method and action choices on the local Restore send.
+- Places: test/guarded-delete-fixtures.ts:51, test/guarded-delete-writes.test.ts:28, test/restore-cancel.test.ts:32
+- Proof: test/guarded-delete-session.test.ts:52 uses the default press. All three sent calls at lines 52,61,65 pass bodies. Both local sends at lines 41 and 44 DELETE the bare Restore path. Keep lower-level press variations.
+- Needs a step first: none
+
+### U5-31 Passkey and CLI fixture defaults
+- Kind: removal
+- Remove the empty start options fallback, added’s device override and finished’s stdout override.
+- Places: test/passkeys.test.ts:31,73 and test/cli-sign-in.test.ts:21
+- Proof: Both start calls at lines 37 and 97 supply objects. All nine added calls create a new device and all five finished calls use empty stdout. Keep the actual device creation and stdout field.
+- Needs a step first: none
+
+### U5-32 Fixed test pages and session path
+- Kind: removal
+- Remove tabAt’s variable address, ready’s next argument, standIn’s empty answer default and libraryHeader’s session override.
+- Places: test/pasting-tab.ts:76, test/list-fixtures.ts:69, test/opening-reads.test.ts:36, smoke/library-header.ts:11
+- Proof: test/page-paste.test.ts:62,120 uses /bot-setup twice. Both ready calls pass null. All eight standIn calls supply answers. smoke/saved-item.ts:71 uses /api/session. Preserve these values.
+- Needs a step first: none
+
+### U5-33 Fixed neighbour and alias test inputs
+- Kind: removal
+- Remove owner selection in files, itemId selection in again and by selection in raisedBy.
+- Places: test/item-writers-neighbour.test.ts:56,58 and test/short-link-alias.test.ts:77
+- Proof: All four file changes and three retries at lines 92–122 target Item 1. Both revision checks at lines 84 and 87 expect an increment of one. Keep varying file keys, guards and the increment assertion.
+- Needs a step first: none
+
+### U5-34 X API timestamp and paging options
+- Kind: removal
+- Remove PostFields.createdAt and searchPage’s nextToken parameter, paging filter and spread.
+- Places: test/x-api-fixtures.ts:18,33,59,90–97
+- Proof: All 24 post calls omit the timestamp override and all eight searchPage calls omit the third argument. Keep the fixed created_at and meta.result_count. The planning tests at test/x-api-plan.test.ts:79–80 exercise pagination independently.
+- Needs a step first: none
+
+### U5-35 X API quote and size options
+- Kind: removal
+- Remove reads’ quotes option, quote parsing loop and per-search size option.
+- Places: test/x-api-fixtures.ts:127–147
+- Proof: Of three calls in test/x-api-map.test.ts:76,91,139 only the last supplies options and its searches omit size. Keep empty initial quoteLookups and size 100. Lines 102 and 124 construct quote scenarios directly.
+- Needs a step first: none
+
+### U5-36 Synthetic X response extras
+- Kind: unsure
+- Unused fields include edit_history_tweet_ids, retweet_count, quote_count, bookmark_count, impression_count, photo width and height and error title, resource_type, parameter and detail.
+- Places: test/x-api-fixtures.ts:60–67,77,105–111
+- Proof: src/features/x/core/x-api-posts.ts:33–90,128–155 reads none for mapping or counts. These loose objects also exercise tolerance for additional vendor fields, and removing all extras may narrow that coverage.
+- Needs a step first: Check whether tolerating extra fields is independently covered and whether any byte-limit case relies on response length.
+
+### U5-37 X thread identity defaults
+- Kind: removal
+- Remove the default post object and POST_ID fallback, authored’s default id, QUOTE_ID and withQuote’s default id. Exclude id and parentId from reply overrides.
+- Places: test/x-thread-fixtures.ts:1,21,32–34,44,74–78
+- Proof: All 45 resolved thread calls pass a post with id. Seven authored and ten withQuote calls pass IDs. None of the 52 reply calls overrides the positional identities through fields. Keep text and time defaults.
+- Needs a step first: none
+
+### U5-38 X check defaults
+- Kind: removal
+- Remove empty answers defaults on xAnswering and checkedByX.
+- Places: test/x-check-fixtures.ts:56,112
+- Proof: Both calls to each pass objects from test/x-check-fixtures.ts:118,121, test/x-daily-check.test.ts:33 and test/x-withdraw-marks.test.ts:282. Keep checkedInstance’s own default and upload and download origin overrides.
+- Needs a step first: none
+
+### U5-39 X verification and replay overrides
+- Kind: removal
+- Remove BAND’s resolved override, readAndDigested’s answer option, reply’s text argument and thread’s reported count option.
+- Places: test/x-oembed-fixtures.ts:99, test/x-removed-copies.test.ts:197, test/x-verify.test.ts:14,24
+- Proof: The three BAND calls use BAND_RESOLVED, both readAndDigested calls use repeating, eight local replies use the same text and both local thread calls use replies.length. Keep the corresponding fields.
+- Needs a step first: none
+
+### U5-40 Child network helper override
+- Kind: removal
+- Remove the own argument to childNetworkEnvironment and call ownAddresses internally.
+- Places: tools/checks/host-reach.ts:13
+- Proof: The sole call at tools/checks/test-network-guard.ts:69 passes nothing. Retain the actual host lookup, address exclusions and proxy settings.
+- Needs a step first: none
+
+### U5-41 Write checker traversal options
+- Kind: removal
+- Remove the from override on each and the empty through default on asksFor.
+- Places: tools/checks/writes/source-writes.ts:656–669,1049
+- Proof: All five direct each calls and the callback contract at line 715 take only nodes. Cross-module traversal uses gather directly at line 738. The only asksFor call at line 1085 passes through explicitly. Preserve that value.
+- Needs a step first: none
+
+### U5-42 Results retained on completed Item Digests
+- Kind: removal
+- Remove ENDED rows with result text and the expectation that withdrawal clears it for just one Item. Keep the tests of pending input removal.
+- Places: test/ai-task-texts.test.ts:13,66–75 and src/core/ai-tasks/ai-task-text.ts:28
+- Proof: Job completion and failure erase results at src/core/ai-tasks/ai-task-lifecycle.ts:81,181–186. The no-job shortcut at line 116 can retain an answer, but src/features/ai/core/bot-task-start.ts:36–46 gives those tasks no Item. The cleanup targets only Item Digests. Preserve running answers and the separate jobless verification path.
+- Needs a step first: Check existing ended Item tasks for retained text and clear it during conversion before dropping that product cleanup.
+
+### U5-43 Unused text fixture reads
+- Kind: removal
+- Remove context from TextSchema and the SELECT list and remove the returned id from task.
+- Places: test/ai-task-texts.test.ts:11,45–55
+- Proof: Lines 61–67 await insertions without consuming ids. The only texts consumer maps inputs, with results queried separately. Preserve the insert success check.
+- Needs a step first: none
+
+### U5-44 Historical Restore manifest label
+- Kind: removal
+- Remove the specific 0001_daily_copy.sql value and claim that format 3 describes the immediately preceding release. Keep a generic incompatible format example.
+- Places: test/restore-check-variants.ts:120–127
+- Proof: src/features/backup/core/export-format.ts:15,36–37 requires format 4 and parses migration as nullable text. Format 3 already fails independently of the migration name. Keep the other-release refusal.
+- Needs a step first: none
+
+## Looked old but stays
+
+- test/d1-migrations.test.ts:11 and test-worker/migrate.test.ts:12 exercise real deployment and concurrent initialization even with one baseline.
+- test/daily-copy-races.test.ts:205, test/restore-object-recovery.test.ts:70 and test/restore-steps.test.ts:90,101 test refusal when the database version changes underneath an operation.
+- test/bot-script-contract.test.ts:141–161 uses invented pin commands to exercise extraction of command names from nested shell syntax. No Pin request is sent.
+- test/bot-script-events.test.ts:115,143 and test/bot-install.test.ts:80 use release numbers for checksum, downgrade and numeric ordering checks. test/bot-release-wake.test.ts:23 exercises normal update notification.
+- test/hostile-text.ts:30–33 exercises external URI syntax and test/search.test.ts:199 uses a search term. Neither invokes an Obsidian copy.
+- test/source-rules.test.ts:54,71 passes a reader as a callback. Its deadline is checked at line 111 despite a direct call omitting it.
+- test/instance.ts:183,197 receives potentially undefined RequestInit fields. test/reader-thread-fixtures.ts:31,53–54 can receive undefined text. test/live-deploy.test.ts:118–126 forwards undefined options. Their defaults still run.
+- test/network-guard-cases/vitest.config.ts:10 discovers the five case files by glob. vitest.worker.config.ts:5 imports test-worker/outside.ts and test-worker/built-worker.test.ts:141–176 uses the recorded upload and authorization fields.
+- tools/sample-instance/seed.ts:59–60 resolves all seven picture names from tools/sample-instance/library-articles.ts:6,26,43,60,77,94,111. The log picture illustrates an article.
+
+## Covered
+
+Read-only review of d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Inventoried 421 files in test, 5 in test-worker, 20 in smoke and 127 in tools. Searched references across the four trees and product sources. Checked fixture filenames, dynamically loaded cases, the 15 oEmbed files, smoke JSON and sample picture references. No project code or tests ran.
+
+The TypeScript 5.9.3 syntax and symbol pass visited all 537 TS/MTS files, including 282 test files, two specs and five network cases. It indexed 10,260 named declarations, 7,181 function bodies, 5,318 object literals and 1,450 calls named it, test, describe or each. Compared parameters with resolved calls and checked destructured and forwarded results. Reviewed insert and request shapes using 613 potential row operations and 1,061 potential body or response calls, plus text searches for SQL, old values, removed features and route aliases. These are syntax counts with overlaps and unrelated matches, not counts of distinct operations.
+
+Partial semantic coverage. The checkout had no node_modules/typescript/lib/typescript.js. I used the host compiler without resolving the full project dependency graph. External types, dynamic calls, generated SQL, spreads, template bodies and whole-object comparisons limit static proof. I reviewed grouped projections and condensed payloads and followed suspect values to source. I did not independently trace every field of every nested payload or every assertion to a runtime consumer. The two unsure entries identify unresolved cases. Initial direct dependency lookup and two shell searches with a missing directory or invalid glob were superseded by the host compiler and corrected source searches.

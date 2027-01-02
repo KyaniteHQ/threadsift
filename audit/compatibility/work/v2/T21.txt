@@ -1,0 +1,103 @@
+# T21, hunt round 1
+
+Checked against the code at d87f10a4. In a throwaway copy these were applied together: both new entries, the new place of T21-3 (`entered-library.ts`) and the change of T21-4. `pnpm run typecheck` and oxlint on the touched files passed. So did the tests `node-job-loop`, `look-routes`, `openapi`, `opening-reads`, `session-first-read`, `session-unreachable`, `restore-run`, `worker-page-tags` and `source-rules`. No real browser was opened.
+
+## Covered
+- P03-3 -> T21-2
+- P03-4 -> T21-1 (its strict parse of the rows is the variant that T21-1 warns against)
+- P11-2 -> T21-2
+- P11-3 -> T21-1 (the old keys and Styles in the test are in the entry as optional)
+- P16-6 -> T21-1 (the reader it names, `look-queue.ts:192`, needs no change)
+- P16-8 -> T21-2 (both of its current cases are cases 1 and 2 there)
+- P16-9 -> T21-5 (stays; the change would also reset Text size and Sort order after one bad value, and it replaces one check with another)
+- P31-6 -> T21-2
+- P31-7 -> T21-1
+- P31-9 -> T21-1 (`test/look-routes.test.ts:29-31`, optional)
+- P36-3 -> T21-1
+- Q1-13 -> T21-1
+- Q12-18 -> T21-1 (what it says he loses holds only for a strict parse; with `knownLook` the read does not fail)
+- Q12-19 -> T21-2
+- Q2-5 -> T21-1
+- Q3-4 -> T21-1
+- Q3-5 -> T21-2
+- Q4-10 -> T21-2
+- Q4-11 -> T21-1
+- Q8-9 -> T21-1
+- Q8-11 -> T21-2
+- Q9-12 -> T21-1
+
+Several of these ask for a step before T21-1. With `knownLook` over the rows, as T21-1 says, none is needed: an unknown row counts as not chosen.
+
+## Changes to known entries
+### CHANGE T21-3
+- From: Q3-13
+- Add places: `web/src/data/entered-library.ts:41` (`acrossTabs`, `if (!("locks" in navigator)) return step();`): delete the line and the blank line after it. Keep the `try` and its `catch` (`:43-47`), because a lock request can fail.
+- Correct: the entry says "Do not touch the similar test in `entered-library.ts:41`. It also runs before a sign-in and for demo visitors". That is wrong. Delete this sentence from the places. Every caller of `acrossTabs` runs only for a signed-in owner:
+  - `enterDatabase` from `answer`: any view other than `signed-in` has returned before the call (`web/src/app/use-session-view.ts:53-60`), also a demo visitor's.
+  - `enterDatabase` from `useAdopt`, and `whenLater`: both are called only by the Restore section of Settings (`web/src/settings/use-restore.ts:159,162`).
+  - `forgetLibraryEntries`: only after a sign-out that worked (`use-session-view.ts:157-164`).
+  So the proof about the `Secure` session cookie in the entry covers this line too.
+- Also, the line changes nothing even where the locks are missing: `navigator.locks.request` then throws inside the `try`, and the `catch` runs the same `step()`.
+- Check: `test/session-first-read.test.ts` (it holds the lock `threadsift.database`) and `test/opening-reads.test.ts`. Both passed without the line.
+- Rough lines that go: 11 instead of 9
+
+### CHANGE T21-4
+- From: P03-5, P11-4, P16-7, P31-8, Q4-12, Q8-10
+- Verdict changes to: delete now (small, no effect on behaviour). The entry kept the call in `PATCH` only because its removal broke the typecheck, and said it would need another conversion. It does not: zod 4.6.7, which the repository has, offers `.exactOptional()`. The parsed type then has no `undefined`, and the call is a second check that no request can trigger.
+- Add places:
+  - `src/core/contract/look-contract.ts:32-35` (`sharedChoices`): add `.exactOptional()` to each of the four `z.enum(...)`.
+  - `src/core/contract/look-contract.ts:38-42`: replace `instanceChoices` and the `.partial()` with `export const LookValuesSchema = z.strictObject(sharedChoices);`, `export type LookValues = Readonly<z.infer<typeof LookValuesSchema>>;` and `export const sharedKeys = LookValuesSchema.keyof().options;`.
+  - `src/core/contract/look-contract.ts:49` (`knownLook`), and `:60` (`storedLook`) if T21-1 is not done yet: `instanceChoices.shape` becomes `LookValuesSchema.shape`.
+  - `src/features/access/http/look-routes.ts:41`: `writeLook(ports, c.req.valid("json"))`. `:4`: drop the import of `knownLook`.
+  - `src/features/access/http/look-routes.ts:31` and `web/src/look/look-queue.ts:45`: they go with T21-2. If T21-2 is not done, take the call out there too; both were tried.
+- Stay: `knownLook` itself and all its other calls. `look-queue.ts:206`, which P03-5 and P31-8 name, also stays: it drops the keys for which the Instance has no row. The calls at `look-queue.ts:113,199,278`, `look-storage.ts:35,92`, `use-settings.ts:121`, `tools/sample-instance/signed-in-page.ts:78` and `tools/screenshots/session.ts:26` read looser values (`:199` goes with T21-2).
+- Correct: most finders say that the server call served browsers of another build. History does not show that. The body was already checked by the strict schema when the route came (2c719f20, 2026-12-04, #940), so the call was always without effect there. Only the web app once read the answers loosely (`LookRecord`, removed in d912940c, 2026-12-28, #1400), and that commit put `knownLook` into `initialized`.
+- Proof from a run: the new schema accepts `{}` and `{theme:"dark"}`. It refuses an unknown key, an unknown value, `null` and an explicit `undefined`, which JSON cannot carry. `knownLook({theme: undefined, style: "ink", width: "wide"})` still gives `{width: "wide"}`.
+- Must keep working, and how to check it: an unknown key or value gets a 400. Run `pnpm run typecheck`, `test/look-routes.test.ts` and `test/openapi.test.ts`.
+- Goes before or with: after or together with T21-1 and T21-2, which touch the same files. T21-2 says to keep `knownLook` in `look-routes.ts:4,41`; with this change it goes.
+- Rough lines that go: 2, and two or three calls
+
+## New entries
+### R1-T21-1 A second check for a stop inside the page reader
+- Verdict: delete now
+- Merged from: P13-3
+- What it is, and which older thing it serves: the container's page reader checks twice in a row whether the read was stopped or ran out of time. The second check can never find anything. No older version is behind it.
+- Places:
+  - `src/targets/node/page-reader.ts:112` (`PageThreads.read`, `if (signal.aborted) throw this.interrupted();`): delete the line and the blank line after it.
+  - Stay: the check at `:80`, the one at `:88`, and `interrupt` with its listener at `:115-117,125`.
+- Proof: `read` is private and its only caller is `ask` (`:86`). `ask` checks the same signal at `:80`. Between the two checks there is only `takeWorker()` (`:82`), which has no `await`, so no timer and no stop can run in between. The line came with 8a01648e (2026-12-28, #1392), a sweep over waits without a limit. The check at `:80` is older (72853412, 2026-12-01, #899).
+- What you tried to save it:
+  - A deadline that passes while a new worker thread is made: the timer fires only after the running code returns, so the listener at `:125` is there in time.
+  - Dropping `:80` instead: wrong. A stop can come between getting a slot and going on (`:75-80`), and then a worker would be started for nothing.
+  - A lint rule that asks for the check: oxlint passes without it.
+  - A run of the real reader with and without the line gave the same five results: a normal read, a deadline that had passed before the call, a stop in the same step as the call, a deadline of 30 ms on a long page, and `stop()` during a read.
+- Must keep working, and how to check it: a page that takes too long ends with "the page was not read before the deadline", and a shutdown with "the page reader stopped". No test covers these ends of the container's reader; typecheck and a short script over `threadPageReader()` do.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R1-T21-2 The job loop that is stopped while it is still starting
+- Verdict: delete now
+- Merged from: P13-5
+- What it is, and which older thing it serves: the container's job loop keeps three states, `idle`, `running` and `stopped`, so that a stop during its start wins. Nothing can stop it during its start. No older version is behind it; it is a guard for a case that only a test makes.
+- Places:
+  - `src/targets/node/job-loop.ts:37` (`life`): back to `private running = false;`.
+  - `src/targets/node/job-loop.ts:55` (`if (this.life !== "idle") return;`): delete, with the blank line after it.
+  - `src/targets/node/job-loop.ts:57`: `this.running = true;`. `:70`: `this.running = false;`.
+  - `src/targets/node/job-loop.ts:106` (`wake`): `if (!this.running) return;`. `:147` (`startJobs`): `if (!this.running || this.runs.size >= CAPACITY.jobs) return;`. Both checks stay.
+  - `test/node-job-loop.test.ts:99-115` ("stays stopped when the stop comes while it is still starting"): delete, with the blank line after it. `:8` (import of `JobLoop`): delete.
+  - No doc names it.
+- Proof:
+  - `new JobLoop` stands in one place of the product, inside `startNode` (`src/targets/node/ports.ts:34`), and the loop does not leave that function. `startNode` waits for `loop.start()` (`:63`) before it returns the only function that calls `loop.stop()` (`:69-75`).
+  - `src/targets/node/index.ts:28` waits for `startNode`, and only `:72` listens for SIGTERM and SIGINT. The tests start the container's code through the same `startNode` (`test/instance.ts:157`).
+  - `start` is called once in a process, so the loop never starts again after a stop.
+  - 4f09c6d6 (2026-12-28, #1391) replaced the plain `running` with the three states during a sweep over values that are set after a wait. The lint rule on such late writes that it wrote was dropped in the same commit, so nothing asks for the form.
+- What you tried to save it:
+  - A signal during the start: no handler exists yet. The signal either ends the process or, for the first process of a container, is ignored until the handlers are there. In neither case does `stop` run.
+  - An error in `start`: `startNode` fails, and nobody gets a `stop`.
+  - A wake before or during the start: `running` is still false, so it does nothing, as today. `start` wakes the loop itself at the end (`:58`).
+  - Cloudflare does not use this class.
+- Must keep working, and how to check it: after a stop no new job starts and the timers end. At the start the loop takes over the jobs of the last process. Run `test/node-job-loop.test.ts`; its other three cases passed after the change.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 21, of them 19 in the test

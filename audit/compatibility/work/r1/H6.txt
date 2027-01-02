@@ -1,0 +1,183 @@
+# H6: commits 7b20cceb (#1238, 2026-12-25) to d87f10a4 (#1465, 2026-12-31)
+
+### H6-1 BOT_ADDRESSES: three API addresses without /v1
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/...` for the installed Grok Bot script (bot-v24).
+- Places:
+  - Code: `src/http/app.ts:15-17` (`BOT_ADDRESSES`), `:19-23` (`servedPath`), `:27` (`getPath: servedPath`), `:2` (import `getPath`); `src/targets/node/index.ts:7` (import), `:22` (`new Hono({ getPath: servedPath })`).
+  - Callers of the old addresses: `bot/scripts/threadsift.sh:31,32,33,34,37`; `smoke/saved-item.ts:24` (`POST /api/items`); `test-worker/built-worker.test.ts:121`; `test/bot-bookmark-sync-harness.ts:31`; `test/bot-script-links.test.ts:49`. These must move to `/api/v1`, or they fail.
+  - Text: `AGENTS.md:46` ("One exception stands..."), `roadmap.md:27`, `docs/architecture/extension-and-threadsift-bot.md:3`. `CHANGELOG.md` line of `/api/v1` says they answer "only until the next Threadsift bot" (still under Unreleased, so correct it with the change).
+  - A bot release also regenerates `bot/SHA256SUMS`, `bot/RELEASE.sha256`, the pins in both `SKILL.md` files and `src/features/ai/core/expected-bot-release.ts` (`tools/bot-release.sh`).
+- Proof: fc8e5564 (2026-12-30, #1449) brought it in. Search `/api/(items|topics)` without a further path segment over src, web, extension, bot, smoke, test, test-worker, tools: only the callers above. Web app, Extension and `skills/threadsift-api` use `/api/v1`. `test/declared-answers.ts:99` calls `app.getPath`, which exists without the option too.
+- Must keep working: `/api/v1/items`, `/items/batch`, `/topics`; the other unversioned routes (`/api/items/{id}/status`, `/note`, `/highlights`, `/opened`, `/text`, `/delete`, `/related-pick`), which are the owner's current web routes; `/api/imports/x-bookmarks-marker`.
+- Needs a step first: release a bot whose script calls `/api/v1`, and let the owner's Bot install it. Check: Settings, Threadsift bot shows that release as the one the bot runs (`select version, skill_version from threadsift_bot`). Without it, check, topics, search, save and bookmark sync answer 404.
+- Confidence: high
+
+### H6-2 kindForBot: a Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which refuses the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; test `test/bot-kinds-apply.test.ts:29-60` (name and the `"proposals"` assertion; the rest of the test stays); `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`.
+- Proof: d33f7b97 (2026-12-30, #1448). `rg kindForBot` finds only these. No task row holds `proposals`: the rewrite is applied on the way out only.
+- Must keep working: Tidying through the Grok Bot.
+- Needs a step first: a bot release whose `SKILL.md` lists `tidy` at step 4 (H6-3), and the owner's chat turn that saves the skill. Check: `threadsift_bot.skill_version` (Settings, Threadsift bot), not only `version`, because the script is installed before the skill.
+- Confidence: high
+
+### H6-3 Four removed task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals` of removed features.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `roadmap.md:27`. Replace by `tidy`, then regenerate the pins and hashes as in H6-1.
+- Proof: today's work kinds are digest, related_pick, tidy and x_intake (`src/core/contract/job-contract.ts:7`, `bot-task-kinds.ts`). Proposals ended in f83b25e0 (2026-12-30, #1435), Topic overviews in ccddf067 (#1436). Only `proposals` is still sent, by H6-2.
+- Must keep working: `digest`, `related_pick`, `x_intake`, and `tidy`.
+- Needs a step first: `proposals` may go only together with H6-2. Order: the skill that knows `tidy` first and still accepts `proposals`, or one planned gap in which a Tidying fails; the other three can go in any bot release.
+- Confidence: high
+
+### H6-4 `summary` in the example Digest of the bot skill
+- Kind: removal
+- What / which older thing it serves: the Summary, gone since 71e9f1fc (2026-12-30, #1441).
+- Places: `bot/skills/threadsift/SKILL.md:121`; `roadmap.md:27`. `test/bot-skills-examples.ts:44` parses the example and passes without it.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`; Zod drops the unknown key.
+- Must keep working: an X intake answer with a Digest.
+- Needs a step first: none. It ships with the next bot release.
+- Confidence: high
+
+### H6-5 Wide limits for Key points (12 points of 1,200 characters)
+- Kind: removal, my choice
+- What / which older thing it serves: callers that write a Digest by the old rules, and Digests stored before the short form, which 0002 kept with their old Key points.
+- Places: `src/core/contract/digest-schema.ts:9,11,13-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`), used at `:29` (supplied) and `:54` (`ReaderDigestSchema`); `src/features/backup/core/restore-digest-cells.ts:27` (`digests.key_points`), `:36` (`supplied_digests.key_points`); test `test/library.test.ts:134-157` ("by the old rules without its Summary").
+- Proof: today every new Digest passes `fittedDigest` (`src/features/digest/core/fitted-digest.ts:41-59`), so it stores at most `DIGEST_KEY_POINTS_MAX` 5 lines of `DIGEST_LINE_CHARACTERS_MAX` 200. The limits came with 71e9f1fc (#1441), whose message says that a caller which still sends a `summary` or longer lists is not refused.
+- Must keep working: a supplied Digest is cut to what the post allows; the model's own answer (`ModelDigestSchema`, no limits) is trimmed, not refused. That trimming is current behaviour. If the limits become 5 and 200, an agent, and the Grok Bot in `x_intake`, gets 400 for a sixth or a long point instead of a cut list; that is what the owner gives up. Neither `skills/threadsift-api` nor the bot skill states these limits, so state them there first.
+- Needs a step first: stored Digests over the new limit would break the Reader and be refused in a Restore. Read-only check: `select count(*) from digests d where json_array_length(d.key_points) > 5 or exists (select 1 from json_each(d.key_points) where length(value) > 200)`, and the same on `supplied_digests`. If any: trim them once, or make a new Digest.
+- Confidence: medium. The cut is a rule with a present use too; the owner decides whether refusing is better.
+
+### H6-6 items.reading_progress and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: Reading progress, removed by 0bc2eac0 (2026-12-30, #1440). The column is always null.
+- Places: `src/core/schema/item-tables.ts:19,20,30-33,54,64-67` (`READING_PROGRESS_MIN/MAX`, `readingProgressColumn`, `readingProgress`, `items_read_at_end_check`); `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210,212`; `migrations/meta/0008_snapshot.json:1408-1414,1506-1509`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; `opened` stays); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED` entries); `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`.
+- Proof: `rg 'readingProgress|reading_progress|READING_PROGRESS|read_at_end'` finds no writer and no reader besides these. The test itself says "no code writes the column and no Export holds it".
+- Must keep working: `items.opened` and its place in `READING_COLUMNS` (opening an Item does not raise its revision).
+- Needs a step first: the column is named by a table CHECK, so it goes only with the one baseline (H6-8) or a rebuild of `items`, which cascades. Check: `select count(*) from items where reading_progress is not null` is 0 after migration 0002.
+- Confidence: high
+
+### H6-7 `reddit` in the CHECK of thread_comments, and the constant `source` columns of the thread tables
+- Kind: removal (the `reddit` value); removal, my choice (the columns)
+- What / which older thing it serves: saved Reddit threads, whose reading ended in 1a54df54 (2026-12-30, #1438) and whose rows 0002 deleted.
+- Places:
+  - Value: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json:2834-2836`, `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts:41` leaves `reddit` out of the thread_comments case for this reason.
+  - Columns `threads.source`, `thread_comments.source`: `src/core/schema/thread-tables.ts:13,23,27-33,41,57-63`; unique index `items_id_source` (`src/core/schema/item-tables.ts:72`, `migrations/0000_library.sql:59`), which only the two foreign keys use; `src/core/contract/item-contract.ts:14,16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:5,90,108`; always-true filters `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts:36,41`; `test/table-rows.ts:52,58`; `test/restore-row-rules.test.ts:40,41`.
+- Proof: `threads` already allows only `x`, and today's only thread reader is X. `reddit` was kept because D1 cannot change a CHECK without a rebuild (doc line above). Source columns: 4a79c3ab (2026-11-21, #685).
+- Must keep working: X threads. With the columns gone, the database no longer refuses a thread on an Item that is not from X; that is the loss, so the columns may also stay.
+- Needs a step first: goes with the one baseline (H6-8). Check: `select count(*) from thread_comments where source <> 'x'` is 0. Dropping the columns changes the record layout, so older Exports are refused.
+- Confidence: high for the value, medium for the columns
+
+### H6-8 Migrations 0001 to 0008, their conversions and their tests
+- Kind: removal
+- What / which older thing it serves: databases that builds between d912940c (#1400) and ea72726c (#1451) created.
+- Places:
+  - `migrations/0000_library.sql` (rewrite as the one baseline), `0001_daily_copy.sql`, `0002_one_digest.sql` (deletes and converts Reddit threads, Summaries, removed features' tables; `read_to_end` to `opened`), `0003_passkeys.sql`, `0004_waiting_links.sql`, `0005_search_vocab.sql`, `0006_tidy.sql` (rebuild of `jobs`, drop of `catalog_version`), `0007_agent_change.sql` (scope `digest` to `change`), `0008_highlight_note.sql`; `migrations/meta/_journal.json`, `migrations/meta/0008_snapshot.json`.
+  - Tests that only prove a conversion: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, their only helper `test/migration-fixtures.ts`, and in `test/daily-copy-races.test.ts` the last case "adds the copy to a database that holds an Export and its jobs" (from line 221). That case also proves that one Export of each kind can be live; keep this half on a fresh database.
+  - Schema forms that exist because ALTER TABLE ADD needed them: CHECKs hidden in `customType` columns: `src/core/schema/item-tables.ts:22-28` (`items_digest_marker_check`), `digest-tables.ts:17-26` (`digests_from_comments_check`), `ai-settings-tables.ts:45-47` (`ai_settings_language_check`), `export-tables.ts:17-23` (`exports_copy_check`), `job-tables.ts:32-35` (`jobs_attempt_supplied_check`). They become ordinary `check(...)` entries; the rules themselves stay. The default of `digests.from_comments` (`digest-tables.ts:38`) is not needed: the one insert (`src/core/digest-state/digest-stored.ts:145`) always gets the value from its caller; drop it and let the type prove it.
+  - Docs: `docs/architecture/database-and-search.md:32-42` (the opening four statements of 0008, the snapshot rule, "Never rebuild items"), `docs/architecture/export-backup-and-restore.md:36,38`, `docs/guides/self-hosting.md` "Bring a copy back" (the image tag `sha-0bc2eac0...` that converts an older zip), `roadmap.md` item 1, and the "Before you update" lines under `## Unreleased` in `CHANGELOG.md` about converting the library and an unfinished Restore.
+- Proof: applied all nine files to an empty database in memory: every table that results is declared in `src/core/schema`, so nothing but H6-6 and H6-7 is left over in the final schema. The four preambles (`guards`, `exports`, `library_changes`, `jobs`) do nothing on an empty database.
+- Must keep working: the runners `src/targets/node/database.ts:49-77` and `src/targets/worker/migrate.ts`, with `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`, `test/node-database-crash.test.ts`; the seed rows of the baseline (`ai_settings_revision`, `database_identity`); every trigger and index of the final schema; the defaults an insert relies on: `highlights.note_revision` (`src/features/item/core/highlight-save.ts:51` leaves it out) and, unless the seed names it, `ai_settings_revision.language`.
+- Needs a step first: yes. Every real database (the owner's Instances and the live demo) must be on 0008 and then have its `d1_migrations` rows rewritten to the new baseline, or start empty and Restore a fresh Export made by the build that has the new migration name. Read-only check for each: `select name from d1_migrations order by id` ends with `0008_highlight_note.sql`. Rewriting only the records leaves the old physical column and CHECKs of H6-6 and H6-7 in place, so compare `sqlite_master` with a fresh database. An Export made before the change is refused with `other-release`.
+- Confidence: high
+
+### H6-9 Migration dry run with rollback file
+- Kind: removal, my choice
+- What / which older thing it serves: a general tool that tries a migration on an existing database and checks a way back to the earlier schema.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:64-69` (a migration that copies a table), `:71-77` (Dry run), `:192` (rollback file).
+- Proof: nothing imports them but each other, and no workflow or `package.json` script runs them (`git grep migration-dry-run`, `migration-compare`).
+- Must keep working: nothing in the app uses it.
+- Needs a step first: do the change of H6-8 first; the tool helps there.
+- Confidence: medium. He loses the check of a future migration on a copy.
+
+### H6-10 Named import cursor
+- Kind: removal, my choice
+- What / which older thing it serves: the resumable import of the removed `/import` page and of older bot versions. No client of today sends or reads it.
+- Places:
+  - Contract: `src/core/contract/import-contract.ts:5,7,11-19,21-23,25-38,64,68,70,72` (keep `BATCH_LINKS_MAX`, `BOOKMARK_IMPORT` and the bookmark window); `src/core/contract/batch-wire.ts:4,17,21,33`.
+  - Server: `src/core/schema/import-tables.ts:7-11` (`imports`), `src/core/schema/schema.ts:30`; `src/features/paste/core/import-cursor.ts` (whole); `src/features/paste/core/batch-paste.ts:3,22,39,266,284-288,291-303` (`pasteLinksThenSaveCursor`); `src/features/paste/core/paste-refusal.ts:36` (text); `src/features/paste/http/import-route.ts` (whole) and its registration `src/http/routes.ts:31,59`; `src/features/paste/http/batch-routes.ts:12,13,29,41,46,51,54,62,71,75,92`.
+  - Backup: `src/features/backup/core/backup-tables.ts:151-156`; `src/features/backup/http/restore-route-text.ts:41,71` (words "Import cursors"); `docs/architecture/export-backup-and-restore.md:44`.
+  - Database: table `imports` and triggers `library_changes_imports_insert/update/delete` (`migrations/0000_library.sql:289,1163-1174`, snapshot).
+  - Tools: `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`.
+  - Tests: `test/batch.test.ts:6,26-30,40,77,84,205`; `test/restoring.test.ts:5,28,35,41-44`; `test/token-budget.test.ts:76,82,101,113`; `test/token-scopes.test.ts:116-120,183`; `test/waiting-links.test.ts:10,132,174,187,540-549`; `test/served-reads.test.ts:28`; `test/openapi.test.ts:199`; `test/restore-limits.test.ts:100-126` (uses the table as a long-text sample; pick another table); `test/restore-row-rules.test.ts:85`; `test/table-rows.ts:137`.
+- Proof: added by ac93e6a2 (2026-11-11, #234). The web app lost its use in 623d12bd (2026-12-30, #1443), whose message says "The cursor stays for the Grok Bot". But `bot/scripts/threadsift.sh:35-37` uses only `/api/imports/x-bookmarks-marker`, which is `bookmark_window`, and its `bookmarks-send` sends links only. `web/src/paste/batch-api.ts` uses `batchOf` (`{ links }`). Searches for `cursor` in `skills/threadsift-api`, `extension`, `web/src/paste` and the guides: no use of this one.
+- Must keep working: `POST /api/v1/items/batch` with links; the bookmark window route and table; the list `cursor` of `GET /items` and `/topics`.
+- Needs a step first: `import` is documented in `/api/v1/openapi.json`, so a script of the owner's may use it. Check: `select name, updated_at from imports`. A row with a recent time that no removed page wrote means a script. After the removal a sent `import` is silently ignored, because `BatchRequestSchema` is not strict, and the GET answers 404. The table changes the Export layout, so do it with H6-8.
+- Confidence: medium. The empty or old table settles it.
+
+### H6-11 A bot task of a kind that is gone
+- Kind: removal, my choice
+- What / which older thing it serves: a Grok Bot task row that an earlier build left open with a kind this build no longer has.
+- Places: `src/features/ai/core/bot-task-kinds.ts:21-23,29-33` (`isWorkKind`, the `null` of `botKindOf`), `:35-40` (`null` of `describerOf`); `src/features/ai/core/bot-answer.ts:46` (`kind === null`); test `test/bot-task-route.test.ts:132-144` ("a closed task of a kind that is gone", `topic_proposals`).
+- Proof: `ai_tasks.kind` of a `work` task is written from the current kinds only, so with today's builds `isWorkKind` is always true. State-first order came with f83b25e0 (#1435). Tasks have a deadline and do not travel in an Export.
+- Must keep working: 409 for every closed task, which the bot reads as done; 400 `unsupported-task` for an intake task sent to `/result`, for a non-intake task sent to `/intake` (`src/features/x/core/x-intake-answer.ts:100`), for another executor, and for a `context` that does not parse. So the answer and `kind: "unsupported"` stay; only the unknown-kind branch goes.
+- Needs a step first: none open: `select kind, count(*) from ai_tasks where purpose = 'work' and state = 'running' group by kind` shows only digest, related_pick, tidy, x_intake.
+- Confidence: medium. The column is plain text, so a narrow type for it needs a cast or a CHECK in its place.
+
+### H6-12 Agent tokens with scopes the build does not know
+- Kind: removal, my choice
+- What / which older thing it serves: a token whose stored scopes hold a removed name. 1a54df54 (#1438) says a token with the `reddit` scope stops working, and migration 0007 leaves such a list untouched.
+- Places: `src/core/contract/agent-token-contract.ts:11-14,16,18` (`TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:13,102`; `src/features/access/core/tokens.ts:13,43-49,54,222` (`scopesOf`, event `token-scopes-unreadable`); `src/features/access/http/access-contract.ts:204`; test `test/token-scopes.test.ts:6,241-286`; `web/src/settings/TokenRow.tsx:248-251`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200-201` (`scopesNone`); `CHANGELOG.md` "Unreleased" line on `{"kind":"unreadable"}`.
+- Proof: b18827cf (2026-12-20, #1092). Scopes are written only from `SCOPES`, through a checked request, and tokens are in no Export, so today's builds never store an unreadable list.
+- Must keep working: a stored value is still parsed. A plain parse would make the whole token list, and each call with that token, answer 500, so a damaged row would hide the other tokens. That protection is the loss.
+- Needs a step first: revoke such tokens. Check: `select id, name, scopes from agent_tokens` and look for a name other than read, add, change, delete.
+- Confidence: medium. Also a guard against a damaged row, so keeping it is reasonable.
+
+### H6-13 The manifest reading in the Extension's access clean-up
+- Kind: removal
+- What / which older thing it serves: fixed site access and content scripts in the manifest. The published manifest has neither.
+- Places: `extension/lib/access.ts:12-15` (`ManifestSchema`), `:17-23` (`requiredOrigins`), `:48,50-52` (its use), and the `z` import at `:2`.
+- Proof: `extension/wxt.config.ts:47-59` sets only `permissions` and `optional_host_permissions`; `extension/entrypoints/` holds background, capture, options and popup, no content script. The page scripts `fill.ts` and `relay.ts` went in 1a54df54 (#1438). The reading came with 12ade1e9 (2026-11-13, #327).
+- Must keep working: the clean-up of the access to an earlier Instance address. The half for `host_permissions` has one user: `tools/extension-chrome-save.ts:42-55` adds that key to a copy of the build, because a test cannot press the browser's permission prompt. Without the half, the clean-up tries to remove the access that the tool forced in, when it is not the saved address. So remove `content_scripts` for certain; for `host_permissions` run that tool afterwards. WXT's development mode may add a host too.
+- Needs a step first: none
+- Confidence: high for `content_scripts`, medium for `host_permissions`; `tools/extension-chrome-save.ts` settles it. No Extension was built here.
+
+### H6-14 The Daily copy's guard against a build older than the database
+- Kind: removal, my choice
+- What / which older thing it serves: an older Worker or container that still runs, or was rolled back to, after a newer build migrated the database.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`; `NEWEST_MIGRATION` at `:12` stays for the layout); `src/features/backup/core/copy-upload.ts:10,48`; `src/features/backup/core/daily-copy.ts:24,73`; test `test/daily-copy-races.test.ts:200-215`, and `:185-198` for the build that continues another's copy.
+- Proof: 51d299ff (2026-12-29, #1432). A build applies all its migrations before it answers, so with one build the condition is always true. `NEWEST_APPLIED` (`export-format.ts:161`) is also used for the zip and by Restore and stays.
+- Must keep working: `copy_layout` and `copyIsCurrent` (`daily-copy-rules.ts:35`, `export-job.ts:97`): they also stop a copy after a change of bucket, hide copies of the library before a Restore (`export-state.ts:115`), and bring a new copy at once after an update that changes the layout. That last use only matters across builds; without it the first copy that the new build can restore comes up to a day later.
+- Needs a step first: none. Without the guard, an old Worker in the minutes of a deploy could finish or start a copy that says it is good. The new build has another layout and makes its own anyway. The owner stops the old build, or accepts one extra zip.
+- Confidence: medium
+
+### H6-15 The version tag of sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: `v2.` in front of a sealed secret tells it from the form before 5edeb461 (2026-12-10, #998), which no build can open.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:40` (the comparison), `:64` (written); `test/sealed-secret.test.ts:65` and its neighbours, `test/grok-bot.test.ts:34`, `test/github-answers.test.ts:335`.
+- Proof: one form is written and one is read. There is no reader of another tag. A value without the tag would fail decryption and read as unreadable in the same way.
+- Must keep working: Grok Bot key, GitHub token and X API token already saved, which carry `v2.`.
+- Needs a step first: every saved secret carries the tag, so dropping it means saving the three again, or it stays. He loses the marker for a later change of form.
+- Confidence: high that it is only a marker; low value
+
+## Looked old but stays
+- `src/core/contract/supplied-page.ts:14,34` and `extension/lib/refusal.ts:41`, `unsupported-reddit`: added for an older Extension (#1438), but it is today's answer to any agent that sends a `page` for a Reddit link, documented in `/api/v1` beside the GitHub and X codes, and a plug-in is not asked for the same reason (`fetch-read.ts:15`). The Extension sends no page for Reddit; its `case` only completes the switch.
+- `src/core/contract/digest-schema.ts` `language` with `z.preprocess`: a model that leaves the language out still gets its Digest stored; new with the short form (#1441), not an older bot's shape.
+- `COMMENT_KINDS` `more`, `thread_comments.score`: today's X reader writes both (`thread-rows.ts:22`, `x-thread.ts:126`), and `score` orders the comments for the AI (`thread-selection.ts:71`).
+- `UnfilteredCause` `older` (`comment-view.ts:89`): an Item whose stored Digest did not judge the current comments.
+- `digests.generation < items.generation` as `older` (`withdrawal-read.ts:171`): a Digest of the text before a refresh.
+- `items.community`, kinds `reddit-post` and `reddit-comment`, `REDDIT_ORIGIN` in `import-list.ts:7`: a Reddit link still gets title, author and community, and a pasted CSV with relative permalinks is read.
+- `src/features/item/core/pasted-text.ts`: text of a Reddit Item that the owner pastes is a new feature.
+- `replaces` in `save-wire.ts:13`: the "Fix address" of a Waiting link.
+- `other-release`, `other-build`, `EXPORT_FORMAT` (`export-format.ts:15`), manifest `migration` and `columns`: they refuse a zip that this build cannot read; no older zip is converted.
+- `guards_restore` and the number gaps in `guard-tables.ts`: every write during a Restore uses them.
+- `bot-release-wake.ts`, `bot-install.ts`, `ai_tasks.release`, purpose `release-wake`: today's way to bring the bot to the expected release. The sample Digest it sends in place of a ping is needed by bot-v24 and changes with roadmap item 3; the mechanism is not for one old version.
+- `bot/scripts/threadsift.sh` `whole`, `settled`, `older`, missing `state/skill-version`: a first setup installs three files only and `update` adds the rest, and a skill is saved later than the script.
+- `bot/scripts/threadsift.sh` `refused_with` and the three 403 sentences on the server: the current script tells the cases apart by them.
+- `/api/imports/x-bookmarks-marker` and `bookmark_window`: the current bookmark sync, in spite of the name "imports".
+- `extension/entrypoints/background.ts:11-16`: the clean-up at start and install also ends a Save that died between the browser's permission and the stored address.
+- `extension_version` in `.github/workflows/release.yml:12`, `tools/extension-alone.ts`, `tools/extension-stores.ts`, `test/extension-alone.test.ts` (132f2f44, #1369): submits the Extension alone before v1.0.0, which is still ahead. It refuses 1.0.0 and above, so it is dead from that release on.
+- `tools/live-deploy.sh:49-92`: puts the live demo back to the version before a failed deploy of today.
+- `migration-applied-by-another-isolate` in `src/targets/worker/migrate.ts`: two isolates of the same build start together.
+- `web/src/data/library-switch.ts`: removes browser entries of another library, not of an older build.
+- GLOSSARY "Avoid" lines for Proposals, Summary and Comment summary, and the `obsidian://` tests: wording rule and refusal of hostile links.
+- `test/x-oembed*`, "older holder" in `check-writes.test.ts`: the current lease rule and the current embed service.
+
+## Covered
+- All 219 commit messages of `commits-H6.txt`, read in full except a few hundred bytes cut at the edges of long outputs. For the removals (#1399, #1400, #1416, #1429, #1432 to #1443, #1445, #1447 to #1449, #1451, #1369) the tree was searched for what the message says stays.
+- Names of removed features (MCP, Obsidian, Proposals, Pins, overviews, Topic pages, Log, disagreement, Reddit account, relay, fill, OpenRouter and the other Providers, Read state, shelf, started view, Summary, Broadsheet and the old look keys) in src, web, extension, bot, tools, tests and docs.
+- All nine migrations applied in memory with Node; tables compared with the schema, and each column searched for a use outside the schema and the backup. All enum values of notes, failures, refusals and wait reasons searched for a producer.
+- Words older, earlier, previous, legacy, no longer, until, for now, migrat, compat over src, web, extension, smoke, tools, scripts, workflows and docs.
+- Partial: the web client was searched by name, not read file by file; unused CSS and texts of removed screens were not checked one by one. `docs/guides`, `bot/setup.md` and the setup skill were searched, not read whole.
+- Not run: no test, no Extension build, no comparison with a real Instance's data. No search failed.

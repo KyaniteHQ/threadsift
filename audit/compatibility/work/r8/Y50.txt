@@ -1,0 +1,163 @@
+### Y50-1 Three unversioned bot route aliases
+- Kind: removal
+- Drop the path translation for exactly /api/items, /api/items/batch and /api/topics, including the custom path hook and its Hono import.
+- Places: src/http/app.ts:2,15–23,27 (`BOT_ADDRESSES`, `servedPath`, `getPath`).
+- Proof: fc8e5564 identifies the installed bot as the reason for both router overrides. The map applies even to methods the bot never uses. The same handlers already live under /api/v1. Ordinary unmatched API handling remains at src/http/app.ts:48. Keep distinct owner subpaths such as the note route at test/fetcher-plugins.test.ts:62.
+- Needs a step first: Move check, topics, search, save and bookmarks-send in the shipped script to /api/v1, release it and verify the installed bot has switched before removing both router hooks. Otherwise even the current script loses these operations.
+
+### Y50-2 Highlight note upgrade
+- Kind: removal
+- Fold the two columns into the baseline. Retire this migration's Restore interlock, Export invalidation, change-log purge and export job closure with the incremental ALTER statements.
+- Places: migrations/0008_highlight_note.sql:1–11.
+- Proof: A fresh baseline has neither pre-note Highlights nor older running transfers. Keep nullable note and non-null note_revision DEFAULT 0. New inserts omit both at src/features/item/core/highlight-save.ts:51–59 and removal checks the revision at src/features/item/core/highlight-removal.ts:42.
+- Needs a step first: With owner approval, finish or safely resolve outstanding Restores, Exports and copies, stop writers, back up each Instance, apply outstanding conversions including these columns, preserve existing notes and revisions, verify schema and reconcile migration records. Prove a new Export restores before retiring old backups (roadmap.md:7). Keep the runner.
+
+### Y50-3 Immediate replacement copy on schema change
+- Kind: removal, my choice
+- The words “and after an update that changes the database” promise an extra backup across builds. Remove only with the corresponding scheduling feature.
+- Places: web/src/settings/daily-copy-text.ts:14 (`DAILY_COPY_TEXT.help`).
+- Proof: src/features/backup/core/daily-copy.ts:71–80 only lets runs with the matching layout suppress a new copy. The layout digest at src/features/backup/core/daily-copy-rules.ts:16–17 includes the migration, format and tables (src/features/backup/core/export-format.ts:137–140). These do not change during same-build use. Losing the extra trigger can leave only incompatible backups until the next copy. Keep same-build bucket and library changes, retries, rotation and mismatch rejection.
+- Needs a step first: Arrange and verify a restorable copy after conversion and each future layout change if retiring this guarantee. Keep the text if retaining automatic coverage.
+
+### Y50-4 Job owner without an Item
+- Kind: removal
+- Require itemId on OwningJob and drop the null fallback in ownerOf.
+- Places: src/features/ai/core/bot-task-start.ts:31–36.
+- Proof: The work caller at src/features/ai/core/bot-step.ts:62 and the model path at src/features/ai/core/ai-kind-model.ts:38,52–58 take ClaimedItemJob. Even tidy is an Item job (src/core/contract/job-contract.ts:13–18), and src/core/jobs/job-outcome.ts:85 rejects a missing ID. Verify and release wakes use NO_JOB separately. Keep their nulls and the model's null-owner case.
+- Needs a step first: none.
+
+### Y50-5 Cap-only insertion fallback
+- Kind: removal
+- Remove the alternative `?? cap` while retaining the complete set of predicates.
+- Places: src/features/ai/core/bot-task-start.ts:63–64,76,92.
+- Proof: underCap always constructs SQL and start.holds is required. Installed drizzle-orm 0.45.4 sql/expressions/conditions.js:26–36 returns undefined from and only when every argument is undefined. Even a jobless verification supplies both conditions.
+- Needs a step first: none.
+
+### Y50-6 Unused task revisions outside Digest work and X intake
+- Kind: removal
+- Stop manufacturing input revisions for related picks, tidy, verification and wake samples. Keep the generation for Digest work and X intake.
+- Places: src/features/ai/core/bot-task-start.ts:20,83 (`inputRevision`).
+- Proof: The reads compare Item generation for Digest rows of a specific Item (src/core/ai-tasks/ai-task-text.ts:16–30) and for X intake (src/features/x/core/x-intake-writes.ts:35–36). Samples have no Item. Related checks source and candidate versions in context (src/features/related/core/related-kind.ts:29,39–46), and tidy checks the actual Digest set (src/features/catalog/core/tidy-kind.ts:201–205). Neither consumes the extra scalar. test/related-pick-tasks.ts:11,20 reads it only into a fixture.
+- Needs a step first: Relax the unconditional NOT NULL at src/core/schema/ai-task-tables.ts:15 in the baseline, preserving required generations for the two readers. Reconcile stored tasks and finish or requeue affected work before switching.
+
+### Y50-7 Unused refresh label
+- Kind: removal
+- Drop only the object's literal kind field and its fixture value.
+- Places: src/features/x/core/x-check-withdraw.ts:21–23 (`After`).
+- Proof: c3acc90f replaced the string refresh with an object. All decisions use comparison with “absent” at lines 33, 50, 57, 74 and 80. The other path consumes address and revision only. The object is local to src/features/x/core/x-passage-withdraw.ts:38–44 and test/x-withdraw-order.test.ts:130.
+- Needs a step first: none.
+
+### Y50-8 Raw spelling on map miss
+- Kind: removal
+- Remove both missing-key alternatives for supplied Topic and Tag spellings. Keep omitted-field handling.
+- Places: src/features/catalog/core/correction.ts:58,62 (`wordsOf`).
+- Proof: Lines 91–105 feed all submitted names to spellingsOf before looking them up with the identical catalogKey. src/core/contract/catalog-key.ts:10–19 inserts the first spelling of every key. Even two differently spelled inputs leave a defined entry. Preserve first-spelling precedence (fc8e5564).
+- Needs a step first: none.
+
+### Y50-9 Supplied page in plug-in test helper
+- Kind: removal
+- Retire Supplied, its optional page, the Json import, both default arguments and the empty spread.
+- Places: test/fetcher-plugins.test.ts:12,15–17,31–35.
+- Proof: 28bc8046 removed the page-bearing cases. The only remaining calls at lines 43, 59 and 67 pass just a URL. Keep both tests and the real page API.
+- Needs a step first: none.
+
+### Y50-10 Unused window timer name
+- Kind: removal
+- Drop only clearTimeout from Given.
+- Places: test/react-page.ts:64–66.
+- Proof: e0f70e5e removed the final giveWindow call for clearTimeout. test/opening-reads.test.ts:60 supplies setTimeout and test/pasting-tab.ts:79 and test/library-list.test.ts:71 supply history.
+- Needs a step first: none.
+
+### Y50-11 Null node on a non-break chunk
+- Kind: removal
+- Narrow Chunk.node and collapse's put parameter to HastNode.
+- Places: src/core/contract/text-projection.ts:41–43,116,139.
+- Proof: Projector pushes text, raw and image chunks with real nodes at lines 192 and 243. A line break is a null chunk itself at line 242 and never enters put. Keep nullable Cell.node for synthetic break and tab cells at lines 95–97.
+- Needs a step first: none.
+
+### Y50-12 Missing array slots in Reader contents
+- Kind: removal
+- Retire the separate undefined cases for element and section when making the lookup types precise.
+- Places: web/src/reader/ReaderContents.tsx:42,65.
+- Proof: Lines 24–29 map each visited entry to an element or explicit null. Line 39 visits the same indices synchronously, and line 62 uses a singleton. Missing DOM targets still require null handling. Use a scalar lookup or paired iteration to satisfy tsconfig.json:12.
+- Needs a step first: none.
+
+### Y50-13 Impossible write diagnostic alternatives
+- Kind: removal
+- Drop the empty table-name substitute and the empty moving-set check in the tested-write checker.
+- Places: tools/checks/writes/tested-findings.ts:138,227.
+- Proof: Lines 182–188 return no findings for a null table and line 133 emits only nonempty findings. Table.variable is required (tools/checks/writes/source-writes.ts:18). Lines 195,224,234 use the same membership predicate on the same updates, so every column passed to movesWith has a move.
+- Needs a step first: none.
+
+### Y50-14 Repeated node and depth tests
+- Kind: removal
+- Narrow internal parameters and remove unreachable fallbacks in chainedResults, all, columnsAsserted, columnsOfCallback, passed, columnsAnswered, answeredRows and destructured.
+- Places: tools/checks/writes/tested-findings.ts:80,121,439,470,505,650,738,973.
+- Proof: The function buckets at lines 116–120 match isFunction exactly (tools/checks/writes/source-model.ts:73–78,228–240). Keep body checks. Lines 423–429,629–635,715–729 already narrow calls, and columnsAsserted only receives depth zero. Callback matching requires a member via source-model.ts:87–90. All passed callers at 445,654,748,1022 have resolved a call. Line 960 requires ObjectPattern before destructured. Keep the actual recursion limits and method-name tests.
+- Needs a step first: none.
+
+### Y50-15 Loop iterator fallback with no binding
+- Kind: removal
+- The attempt to recover an uninitialized declarator's value from a for-of header cannot run with today's name resolver.
+- Places: tools/checks/writes/tested-findings.ts:915–919 (`boundByDeclaration`).
+- Proof: Lines 840–864 obtain declarations only from source.named. tools/checks/writes/source-model.ts:152–166,208,255–264,291–309 indexes direct program and block declarations, parameters and exports. It never binds the declaration inside a ForOfStatement header. Keep the null exit for real uninitialized declarations. Removing this branch leaves loop analysis coverage unchanged.
+- Needs a step first: none.
+
+### Y50-16 Missing parameter and destructuring slots
+- Kind: removal
+- Retire the impossible missing parameter, mismatched identifier and missing array element alternatives when tightening the binding lookup.
+- Places: tools/checks/writes/tested-findings.ts:881,937,948.
+- Proof: tools/checks/writes/source-model.ts:302–305 requires the exact namesBound match repeated at line 878 and parametersBound preserves indices. Variable declarations are indexed by namesBound of their own pattern (source-model.ts:161–164). Recursion follows the matched name through defaults and array elements, and a hole binds nothing (source-model.ts:93–112). Keep handling of unsupported patterns.
+- Needs a step first: none.
+
+### Y50-17 Undotted column fallback
+- Kind: removal
+- Drop the empty property default in beyondKeys when passing structured names.
+- Places: tools/checks/writes/tested-findings.ts:809.
+- Proof: Filtered names must contain a dot at line 782. The other caller at line 609 gets names from columnsOf, which formats them with a dot at lines 580–585 and 831. An absent second part cannot arise.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- src/features/ai/core/expected-bot-release.ts:1–4 pins one release for current install verification, not a list of older hashes (src/features/ai/core/bot-install.ts:112).
+- src/features/ai/core/bot-task-start.ts:44–47 still wakes an idle bot for normal updates even with sync paused (bot/README.md:19). The replacement ping in roadmap.md:26 has yet to ship.
+- src/core/contract/pasted-text-contract.ts:13 accepts undefined because thread settlement omits source (src/features/item/core/settle.ts:49–50, src/features/item/core/supplied-publish.ts:69).
+- src/features/catalog/core/correction.ts:105–108 handles an Item with a revision but a Digest ahead of it, excluded by src/features/catalog/core/filing.ts:41.
+- src/features/x/core/x-replies-ranked.ts:33,39,157 preserves current nullable or absent counts and avoids shrinking a refreshed thread. src/core/contract/x-wire.ts:38,81,154 and src/features/item/core/stored-x-replies.ts:38–46 distinguish the inputs.
+- playwright.config.ts:12,28–34 supports direct local Node smoke runs documented at docs/testing.md:60.
+- tools/checks/writes/tested-findings.ts:247 recognizes a deprecated option still accepted by installed Drizzle sqlite-core/query-builders/insert.js:119–128. The checker processes new source too.
+- web/src/store/reading-order.ts:101–105 also serves deletion from a list without a Reader order (web/src/store/use-deletion.ts:37).
+- web/src/settings/daily-copy-text.ts:39 handles ordinary retention failures once the same build has made more than the retained number of copies.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/fetcher-plugins.test.ts
+- read ~/.cache/threadsift-compat/src/.github/actions/setup-devenv/action.yml
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/expected-bot-release.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/tested-findings.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderContents.tsx
+- read ~/.cache/threadsift-compat/src/src/core/kernel/catalog-uses.ts
+- read ~/.cache/threadsift-compat/src/playwright.config.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/text-projection.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-start.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-check-withdraw.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/pictures.ts
+- read ~/.cache/threadsift-compat/src/src/features/related/core/related-prepare.ts
+- read ~/.cache/threadsift-compat/src/src/targets/node/codex-cli.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/PasskeySignIn.tsx
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/digest-placed.ts
+- read ~/.cache/threadsift-compat/src/test/react-page.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderActions.tsx
+- read ~/.cache/threadsift-compat/src/src/targets/worker/index.ts
+- read ~/.cache/threadsift-compat/src/web/src/library/ItemRowTitle.tsx
+- read ~/.cache/threadsift-compat/src/src/core/contract/pasted-text-contract.ts
+- read ~/.cache/threadsift-compat/src/src/features/catalog/core/correction.ts
+- read ~/.cache/threadsift-compat/src/test/python-zip.ts
+- read ~/.cache/threadsift-compat/src/src/http/app.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/reading-order.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/tidy-opening.ts
+- read ~/.cache/threadsift-compat/src/migrations/0008_highlight_note.sql
+- read ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderUnread.tsx
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-replies-ranked.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-verify.ts

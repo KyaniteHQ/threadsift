@@ -1,0 +1,25 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- U5-26 -> T25-15 (stays. The find says it only serves a future runtime. But Cloudflare can change its Unicode tables under the same deployed build, and `normalize("NFKC")` in `src/core/contract/catalog-key.ts:7` uses the runtime's tables. A stored name could then get another key, and `src/features/backup/core/restore-rules.ts:49` would refuse it. The test `test/name-identity.test.ts:14,53-58` stays with the code; lines 60-65 test case folding, which is another matter)
+- Y23-9 -> R1-T25-2 (delete now. The entry lists both places of the find, the two routes and the type in the web app, and keeps the number inside the server for `retriesAi`. The open question, whether another caller wants the field, is answered there: both routes are open only to the owner's session)
+- Y47-11 -> T25-15 (stays. The find names the current case itself, and that is the reason in the entry. The sentence in `docs/architecture/database-and-search.md:65` is about rebuilding the case folding table, and stays too)
+
+## Changes to known entries
+None.
+
+## New entries
+### R9-T25-1 The test for the main mouse button in the click handlers of links
+- Class: B was tested, and it fails today
+- Verdict: stays
+- Merged from: Y04-7
+- What it is, and which older thing it serves: `event.button !== 0` lets the browser handle a `click` of another mouse button. It matters only in browsers that send `click`, and not `auxclick`, for the middle button. It serves no older build of Threadsift.
+- Places:
+  - `web/src/base/routing.ts:184` (`useInternalLink`): keep. Used by `web/src/kit/InternalLink.tsx:22`, `web/src/frame/Menu.tsx:142` and `web/src/library/ItemRowTitle.tsx:27`
+  - `web/src/reader/use-highlight-panel.ts:32` (`followsLink`): keep
+- Proof: the find says that the repository names no oldest browser. It does: "The browser target is Baseline Widely available" (`AGENTS.md:56`), which means features that all main browsers have had for 30 months. MDN's compatibility data in the repository's `node_modules` (8.1.10) gives `auxclick` for Safari and iOS Safari only from 18.2, released on 11 December 2024. So on 2 January 2027 it is not yet in the target, and Safari 17.5 to 18.1 still are.
+- The concrete case: a middle click on an internal link in Safari 17.5 to 18.1. Without the test, `useInternalLink` would call `preventDefault()` and open the page in the same tab instead of a new one. On a Highlight inside a link, the Remove panel would open instead of the link.
+- What was not run: that Safari before 18.2 sends `click` with `button` 1 for a middle click is knowledge about WebKit. MDN's data shows only that `auxclick` is missing there. No such Safari was available here.
+- What I tried in order to remove it: Chrome has had `auxclick` since 55, and Firefox has sent no `click` for other buttons since 68, so neither needs the test. I looked for something in the web app that already fails before Safari 18.2, and found nothing. `toBase64` and `fromBase64` (`src/core/contract/encoding.ts:42,46`) are called only on the server, and `navigation` (`web/src/app/ui-notes.tsx:9`) only in the development tool for UI notes.
+- Later: `auxclick` becomes Widely available on 11 June 2027. From then on both tests are dead by the repository's own target. `hasModifier` stays in any case, because Ctrl, Cmd or Shift with a click opens a tab or a window.
+

@@ -1,0 +1,34 @@
+### T22-7 The check of the stored way back (`returnAddress`)
+- Verdict: stays
+- Merged from: S22-4
+- What it is, and which older thing it serves: `returnAddress` accepts the `back` of a history entry only when it is a page of the app in its canonical form and no Item. It was written because "`history.state` outlives a release" (`docs/architecture/web-app.md` in 5218ebc4, #1140).
+- Places: `web/src/base/address.ts:153-157`, `web/src/base/route-state.ts:98`, `test/address.test.ts:26-51` (except the two rows of T22-4), `test/route-state.test.ts:27-28`: keep
+- Proof: it holds no special case for an old form. It refuses any value that is not one of today's pages, and the brief keeps such a refusal. The concrete case is a foreign or damaged entry: a `back` without a leading `/` makes `new URL` in `partsOf` (`address.ts:45-47`) fail or name another host.
+- What you tried to save it: the case against it was tested too. 60,000 random addresses in the form this build writes gave no refusal, so today's build alone never needs it, and only a script of the same origin can write the entry. That makes it a pure input check, not a support for old entries.
+- Must keep working, and how to check it: `test/address.test.ts`, `test/route-state.test.ts`
+- Step first: none
+- Rough lines that go: 0
+
+### T22-8 The length check on the reset code that the page stored
+- Verdict: stays
+- Merged from: S31-2
+- What it is, and which older thing it serves: `savedResetCode` replaces a stored code that is shorter than 32 characters. It serves no older thing.
+- Places: `web/src/access/reset-code-memory.ts:29` and the import at `:1`: keep
+- Proof: the only writer stores 43 characters (`:8-22`), and did so from the first version (f9abb515, #997, 2026-12-10). So no earlier form exists. The check refuses a damaged or hand-edited value of `sessionStorage`. The concrete case is an empty or cut value: without the check the page would show it as the code to copy, and the server would refuse it later as too short (`src/features/access/core/access-refusal.ts:29`).
+- What you tried to save it: nothing in today's build writes a short code. It stays only as a refusal of invalid input, which the brief keeps.
+- Must keep working, and how to check it: `test/refused-storage.test.ts`
+- Step first: none
+- Rough lines that go: 0
+
+### R7-T22-2 Null and kind checks in the callbacks of the paste card
+- Class: C. Verdict: stays (tidying only). Merged from: Y22-19.
+- `web/src/paste/use-card-actions.ts:15-20,31-34` narrows `Shown | null` for the types. Binding the callbacks where the state is already narrowed moves the code, and nothing goes away as a whole. R5-T22-8 was judged the same way.
+
+### R7-T22-3 Zero for a missing code point in a test message
+- Class: C. Verdict: stays (tidying only). Merged from: Y39-16.
+- `test/name-identity.test.ts:28` (`shown`) needs the default because `codePointAt` can return undefined by its type. R5-T22-11 was judged the same way.
+
+### R7-T22-4 Any length of random part in the name of a temporary file
+- Class: C. Verdict: stays (tidying only). Merged from: Y53-13.
+- `src/core/contract/file-keys.ts:61` accepts `[0-9a-f]+` where the container writes 24 digits. An exact length only tightens the pattern and removes no code. No older length is behind it: 924acf47 (#85, 2026-11-07), which added the pattern, already wrote names from `TEMPORARY_BYTES`.
+

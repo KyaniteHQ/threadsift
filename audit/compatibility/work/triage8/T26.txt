@@ -1,0 +1,24 @@
+<!-- nearest known entries: T26-10, T05-13, T05-12, R4-T26-2; places not in those: none; places in no known entry at all: none -->
+### H05-22 Fork without an update workflow
+- Kind: unsure
+- The manual copy step may exist for forks predating #566.
+- Places: `docs/guides/self-hosting.md:242`, `.github/workflows/update-from-upstream.yml:47`.
+- Proof: New copies include the workflow. A current owner could also remove the file manually and need recovery. Normal upstream updates still need the workflow itself.
+- Needs a step first: Check whether any maintained fork lacks the file and whether manual recovery is intended.
+
+<!-- nearest known entries: R1-T26-1, T26-3, T26-4, T19-12; places not in those: none; places in no known entry at all: none -->
+### U6-18 Wrangler output directories
+- Kind: unsure
+- The two `.wrangler` exclusions may be leftovers from the previous toolchain.
+- Places: `.gitignore:21`, `.dockerignore:20`.
+- Proof: 5ab47c6f dropped the old tooling. `docs/architecture/development-environment.md:41`, `vitest.worker.config.ts:12` and `playwright.config.ts:80` point to `.cloudflare`. I could not rule out a current CLI or local user creating `.wrangler` too.
+- Needs a step first: Verify clean runs of the pinned tools and protect existing local state from Git and Docker before considering removal.
+
+<!-- nearest known entries: T26-10, T05-13, R1-T26-2, R3-T01-1; places not in those: .github/workflows/update-from-upstream.yml:1; places in no known entry at all: .github/workflows/update-from-upstream.yml:1 -->
+### U6-21 Missing update workflow recipe
+- Kind: unsure
+- The manual copy step may serve GitHub copies from before the update workflow shipped.
+- Places: `docs/guides/self-hosting.md:242`, `.github/workflows/update-from-upstream.yml:1`.
+- Proof: A full copy already has this file. I could not establish whether today's Cloudflare button can still omit workflow files or a supported setup excludes them. Keep normal weekly updates.
+- Needs a step first: Check the files produced by a new button install and repair any affected owner copies first.
+

@@ -1,0 +1,120 @@
+# Y06
+
+### Y06-1 Resource names other than the Worker's (`THREADSIFT_DATABASE`, `THREADSIFT_BUCKET`)
+- Kind: removal
+- What / which older thing it serves: two deploy variables that name a D1 database and an R2 bucket not called `<worker>` and `<worker>-files`. Only Instances deployed through the old `wrangler.jsonc` can have such names.
+- Places: `cloudflare.config.ts:20-21`; tests `test/cloudflare-config.test.ts:64-69` and the two `stubEnv` lines `:73-74`; paragraph `docs/guides/self-hosting.md:234`
+- Proof: b51bfc0e (#1221) added both while it replaced the configurable names of `cloudflare.names.json`; the guide then told owners of an older copy to read the old names under Bindings and set these two. d912940c (#1400) deleted that guide section ("Move an older GitHub copy to `cf`") but left the variables. Today's deploy always creates and finds both resources by the name of the Worker (`docs/guides/self-hosting.md:200-234`), and no script, workflow or other guide sets them. Renaming or a second Instance goes through `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, which stays. What is lost: attaching a Worker to a database or bucket with a free name.
+- Needs a step first: on each Cloudflare Instance, look under Bindings. If `DB` is not named like the Worker or `FILES` is not `<worker>-files`, move the library first (Export, new Worker with the standard names, Restore). Otherwise the next deploy starts with an empty library.
+
+### Y06-2 The state "unreadable" of a stored X check
+- Kind: removal
+- What / which older thing it serves: a running check of an X thread whose saved `thread` or `judged` does not fit this build's schema is ended as `unreadable`. It was made for a row that another build wrote.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-28,38-48` (`StoredVerification`, `verificationOf`); `src/features/x/core/x-verify-job.ts:59-63` (with the log reason `stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`; default `note = null` of `withdrawn` at `:25`, and with it `WithdrawnNote`'s `null`, have no other user; test `test/x-verifications.test.ts:96-112`
+- Proof: until d912940c the test was called "is unreadable when another version of the app wrote its thread or its verdicts" (`git show 64b08ffa:test/x-verifications.test.ts`); that commit only renamed it and added a thread without `images`, an older form. The one origin of a row is `storedIntake` (`x-intake-writes.ts:48`), whose thread passed `XBotThreadSchema` and `rankedThread`; verdicts come only from `judgedBy`, `rejectedJudged` and `mergedJudged`, typed to the same constants. The table is not in the Export, so a Restore cannot bring a row. Keep the schema parse itself: let it throw. A corrupt row is then still refused, retried, and ended by `exhausted` of `xVerifyHandler` (`x-verify-job.ts:77`) as `x-unconfirmed`.
+- Needs a step first: let every running X check end before the update (no open `x_verify` job), or paste those links again.
+
+### Y06-3 An X check that goes on without a Digest it cannot read
+- Kind: removal
+- What / which older thing it serves: `readSuppliedDigest` turns a saved `x_verifications.digest` that fails today's Digest schema into `null`, so the check continues and the agent's Digest is silently dropped. Only a Digest in the form of another build can fail.
+- Places: `src/core/x-verifications/x-verification-read.ts:43`; test `test/x-verifications.test.ts:114-126`
+- Proof: the value is `JSON.stringify(digest)` of an answer that was just parsed, or of `suppliedDigestOf` (`src/features/x/core/x-intake-answer.ts:66,84`), so this build writes no digest it cannot read. Parse strictly instead; a corrupt value is then refused like the thread in Y06-2. Only this caller is meant: `null` for "no Digest was sent" stays.
+- Needs a step first: same as Y06-2
+
+### Y06-4 The migration and layout check before every unit of a Restore
+- Kind: removal, my choice
+- What / which older thing it serves: after the phase `check` has accepted the zip, each later unit reads the newest migration again and compares the zip again. It matters only when another build starts between two units.
+- Places: `src/features/backup/core/restore-job.ts:23,34,45-58,111,117` (`migrationRead`, `Standing.migration`); `restore-phase.ts:14-23` (`afterRelease`); `restore-check-unit.ts:102-120` (`verifiedRelease`) and the key `migration` of the cached release at `:49-68`; sentence part "and checks this again before each unit" and "and the migration" in `docs/architecture/export-backup-and-restore.md:36-37`; tests `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between"), `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files")
+- Proof: zip, migration and `BACKUP_TABLES` are fixed while one build runs, so the second comparison cannot come out differently. c9f74409 added it for the running migration moving under a Restore. The check in the phase `check` stays and refuses every foreign zip (`other-release`, `other-build`); the later units still need the opened release, only not the comparison. What he loses: an update in the middle of a Restore is no longer refused with a clear reason and could write rows of the old layout.
+- Needs a step first: none for data. From then on, finish or cancel a Restore before each update.
+
+### Y06-5 `copy_layout` as a mark of the build that made a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: each Daily copy stores a hash of newest migration, `EXPORT_FORMAT` and exported columns, so that a later build sees that the last copy came from an earlier one and makes a new copy at once, and so that no build finishes a copy another one started.
+- Places: `docs/architecture/export-backup-and-restore.md:26`; `src/core/export-runs/export-state.ts:43,68-76`; outside the share `daily-copy-rules.ts:12-18,30-40` (`currentLayout`, `NEWEST_MIGRATION`, `copyIsCurrent`), `daily-copy.ts:67-80`, `export-format.ts:137-141` (`buildLayout`), `export-job.ts:96`, `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once"), tests `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187-203`
+- Proof: with one build the hash is a constant, so `copy_layout = <layout>` only separates "made by this build" from the empty value. **Keep the empty value's meaning:** the start of a Restore sets it to `''` (`copiesNoLongerCurrent`, `export-state.ts:112`), and `daily-copy-status.ts:44`, the due condition and `copyIsCurrent` use that today to ignore copies of the library from before the Restore. A plain flag does that job. What he loses: after an update with a new migration the bucket holds no copy that the new build can restore until the next daily round, up to a day.
+- Needs a step first: the column is in `exports`, so it changes with the next baseline.
+
+### Y06-6 "This database is of this build" around a Daily copy
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops an old process from starting a copy, or calling one good, after a newer build has migrated the same database. This is deploy overlap only.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`, `daily-copy.ts:73`, `copy-upload.ts:48`; test `test/daily-copy-races.test.ts:205-221` (outside the share; found through `docs/architecture/export-backup-and-restore.md:26,28`)
+- Proof: each target applies its own migrations before the first request, job or tick (`docs/architecture/decisions-and-evidence.md`, "Worker migrations"), so for the only running build the comparison is always true. In the overlap without it, an old process could mark as good a zip that the new build refuses. The rest of the precondition in `copy-upload.ts:48` stays, because a Restore or a removed post can end the run during the upload.
+- Needs a step first: none. Stop the Instance before an update, or ignore the copy made in those minutes.
+
+### Y06-7 Doc: how an old Export reaches a new build
+- Kind: removal
+- What / which older thing it serves: the sentence "The build that made it still restores it, and an update then converts that library (steps)" and the steps it links to, which name one old image for zips from before the one Digest form.
+- Places: `docs/architecture/export-backup-and-restore.md:36`; target `docs/guides/self-hosting.md:167` (from "The last build that restores a zip from before..." to "...deploy the new release to the same Worker")
+- Proof: it only describes carrying a zip of an earlier build over, which works only through the conversion in `migrations/0002_one_digest.sql` and later; with one baseline that conversion is gone and the sentence is false. The refusal before it, and the advice to note which version made a copy, stay true.
+- Needs a step first: convert every Instance, then take a fresh Export and prove that it restores, before old zips are thrown away.
+
+### Y06-8 Rule: a migration that changes rows starts with an insert into `guards`
+- Kind: removal, my choice
+- What / which older thing it serves: a rule for writing conversions, so that a new build does not convert rows while a Restore that the previous build started is unfinished.
+- Places: `docs/architecture/export-backup-and-restore.md:38`; its uses are the first statements of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`
+- Proof: the four uses go with the single baseline. On an empty database no Restore can be open, so the guard cannot fire. What he loses: an update during an unfinished Restore would convert half a library instead of refusing to start. The rule costs nothing until the next conversion is written. The table `guards` itself stays, because running code writes to it.
+- Needs a step first: finish or cancel every Restore, then run the existing migrations once on each Instance.
+
+## Looked old but stays
+
+- `src/features/ai/core/bot-release-ready.ts`: asks whether the expected bot release can be fetched before the bot is woken; this is the normal way a bot update starts, and an Instance can be deployed before the bot's tag is pushed.
+- `.github/workflows/update-from-upstream.yml`: the normal update path of a copy made by the Deploy to Cloudflare button; no step names a particular older build.
+- `test/cloudflare-config.test.ts:24-31` (`keep_bindings`): keeps the variables and secrets that an owner sets in the dashboard, on every deploy.
+- `web/src/settings/use-ai-fields.ts:26` (`fallsBack`): saved choice `recommended` while the installed CLI offers no recommendation. `CliRunner.recommendation` can be undefined at run time, so an exchanged or older CLI on the machine reaches it.
+- `web/src/reader/official-box.ts:78`: accepts text and object from both boxes; the sender is X or Reddit, not our build.
+- `src/core/kernel/failure-log.ts:6-22`: the list of SQLite names reads the error texts of D1 and SQLite, which are outside input.
+- `src/core/export-runs/export-removal.ts:30-50,73` (`expiredKeys`): removes files that an overtaken slice wrote after its Export was deleted, a race of today's build.
+- `src/core/export-runs/export-removal.ts:84-96` (`removeRetiredExportFiles`): "retired" means that a removed X post ended the Export, not an old form.
+- `web/src/settings/restore-fingerprint.ts:7,14` (`inPage`): the second store serves a browser that refuses `localStorage`.
+- `src/features/paste/core/batch-paste.ts:207`: `originalUrl` and `address` are equal here but differ for a short link (`save-link.ts:82`) and a captured page (`page-save.ts:77`).
+- `src/features/backup/core/zip-read.ts`: all its faults refuse a damaged or foreign zip.
+- `test/search-chunks.test.ts:47-68`: `folded` is NOT NULL today and a search reads it; the test guards a present rule.
+- `docs/architecture/export-backup-and-restore.md:39`: refusing an id below 1 is a check of hostile input.
+- `.claude/skills/codebase-design/DEEPENING.md:34`: "Old unit tests" is general advice, not about Threadsift's history.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-job.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/publish-sequence.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-undo.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingIcon.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/projection-markers.ts: read
+- ~/.cache/threadsift-compat/src/test/note-refused-save.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/build.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/PasskeyAdd.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-trust.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/OwnerKeySection.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-ready.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-rules.ts: read
+- ~/.cache/threadsift-compat/src/extension/wxt.config.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/failure-log.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DEEPENING.md: read
+- ~/.cache/threadsift-compat/src/web/src/reader/official-box.ts: read
+- ~/.cache/threadsift-compat/src/test/search-chunks.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-ai-fields.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-note.ts: read
+- ~/.cache/threadsift-compat/src/.github/workflows/update-from-upstream.yml: read
+- ~/.cache/threadsift-compat/src/test/sign-out-all.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/CodeStep.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-intake-giveup.test.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/export-backup-and-restore.md: read
+- ~/.cache/threadsift-compat/src/web/src/library/age-groups.ts: read
+- ~/.cache/threadsift-compat/src/test/source-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-verifications.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/related-contract.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/zip-read.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/item-title.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-detail-wire.ts: read
+- ~/.cache/threadsift-compat/src/test/related-dropped.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/batch-paste.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-fingerprint.ts: read
+- ~/.cache/threadsift-compat/src/test/item-withdraw-neighbour.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/keyed.ts: read
+- ~/.cache/threadsift-compat/src/test/cloudflare-config.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/WaitText.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/export-runs/export-removal.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/cli-capture.ts: read
+- ~/.cache/threadsift-compat/src/vite.config.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiFields.tsx: read

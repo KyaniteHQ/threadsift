@@ -1,0 +1,134 @@
+# H08: history, 54 commits of 2026-11-27 to 2026-11-28
+
+### H08-1 The generic import cursor
+- Kind: removal, my choice
+- What / which older thing it serves: The `import` field of the batch call, `GET /api/imports/{name}` and the table `imports` keep a named cursor for a client that saves links in many calls. Their clients were the Import page (removed by `623d12bd`) and an earlier bot bookmark sync.
+- Places: `src/core/contract/import-contract.ts:5-7,11-38,64,68-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with the reserved name, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:4,17,21,34`; `src/features/paste/core/import-cursor.ts` (whole); `src/features/paste/core/batch-paste.ts:24,37,266-303` (`BatchDone.import`, `cursor`, `pasteLinksThenSaveCursor`); `src/features/paste/http/import-route.ts` (whole); `src/features/paste/http/batch-routes.ts:11-14,41,46,54,62,71,75`; `src/features/paste/core/paste-refusal.ts:36` (text); `src/core/schema/import-tables.ts:7-11`, `schema.ts:30`; `src/features/backup/core/backup-tables.ts:151`; `src/features/backup/http/restore-route-text.ts:41,71`; `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`; `docs/architecture/export-backup-and-restore.md:44`; tests `test/batch.test.ts`, `openapi.test.ts:199`, `restoring.test.ts:41`, `restore-limits.test.ts:100-126`, `restore-row-rules.test.ts:85`, `served-reads.test.ts:28`, `table-rows.ts:137`, `token-budget.test.ts:82,113`, `token-scopes.test.ts:183`, `waiting-links.test.ts:540-548`.
+- Proof: `web/src/paste/batch-api.ts` sends only `batchOf(links)` and reads only `results`. `623d12bd` says "The web app sends no cursor any more ... The cursor stays for the Grok Bot", but the bot does not use it: `bot/scripts/threadsift.sh:35-36` uses only `/api/imports/x-bookmarks-marker`, which has its own route, schemas and table `bookmark_window`, and its batch call sends only `links`. `skills/threadsift-api` does not name the cursor. Loss: the public batch description (`batch-routes.ts:41`) still offers it, so an agent the owner wrote himself could use it; I cannot see that from the repository. To keep: `BATCH_LINKS_MAX`, `BOOKMARK_*`, `BookmarkWindow*`, `bookmark_window`.
+- Needs a step first: The table leaves the schema and the Export, so this goes with the one conversion of his Instances. An Export made before it holds the table `imports`. He confirms that no agent of his own sends `import`.
+
+### H08-2 The value comparison `previous` in the cursor guard
+- Kind: removal (only if H08-1 is declined)
+- What / which older thing it serves: The guard first compared only the cursor's text. `681bacbc` gave it a strictly rising `updated_at`, and `418af93a` made `previousUpdatedAt` mandatory.
+- Places: `src/core/contract/import-contract.ts:28` (`GuardedImportSchema.previous`), `src/features/paste/core/import-cursor.ts:42`, `batch-routes.ts:41` (text).
+- Proof: Each update sets `max(now, updated_at + 1)` (`import-cursor.ts:28`), so an equal time already means the same row state. The bookmark window guards with the time alone. `previous: null` ("only while the name is new") is another rule and stays.
+- Needs a step first: none
+
+### H08-3 A Verify reads its task only when the row holds a callback hash
+- Kind: removal
+- What / which older thing it serves: `a9a050a2` added it because a Restore could put a task from the zip under the id of a waiting Verify. That was the time when Exports carried AI tasks.
+- Places: `src/features/ai/core/bot-verify-wait.ts:77-84` (`isNotNull(aiTasks.callbackHash)` in `readTask`).
+- Proof: No Export carries `ai_tasks` today (`test/backup-tables.test.ts:50` "work-in-flight", no entry in `backup-tables.ts`), so a Restore never inserts one. Ids are `autoincrement` (`ai-task-tables.ts`), so none is used twice. The only caller, `bot-verify.ts:34`, passes the id of its own bot task, and `bot-task-start.ts:88` always writes the hash. The `task === null` case stays, because a Restore start deletes the row.
+- Needs a step first: none
+
+### H08-4 A Restore start deletes all AI tasks
+- Kind: unsure
+- What / which older thing it serves: `deletedTasks(db, starting)` came with the same commit `a9a050a2`, so that a local Verify row could not take the id of a task in the zip.
+- Places: `src/features/backup/core/restore-start-clearing.ts:18`; `deletedTasks` itself has another user (`digest-withdraw.ts:28`).
+- Proof: The stated reason is gone, since the zip holds no tasks (see H08-3). A Restore starts only on an empty library, so only rows without an Item can be there: Verify and release-wake tasks. Not settled: whether the delete is now wanted so that a late bot answer finds no row during a Restore. `d912940c` rewrote this line with the baseline, without the old condition.
+- Needs a step first: none
+
+### H08-5 The `unreadable` state of a stored X verification
+- Kind: unsure
+- What / which older thing it serves: A stored thread or verdict list that fails today's schema withdraws the read. Only a build with another shape of `StoredXThreadSchema` or other verdicts writes such a row in normal operation.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-28,35-49`; `src/features/x/core/x-verify-job.ts:59-63`; `src/features/x/core/x-verify-publish.ts:36`; `test/x-verifications.test.ts:96-112`; the next test there ("goes on without a Digest that it cannot read") covers the same for `readSuppliedDigest` at line 43.
+- Proof: The only writers are `verificationStarted` and `verificationAdvanced`, with typed values of today's build, and `x_verifications` is not in the Export, so no Restore brings one. Not settled: whether every thread the X API reader and the bot answer produce passes the strict stored schema when read back. If one does not, the branch turns a job that would throw into a clean failure.
+- Needs a step first: no X read open when the new build starts.
+
+### H08-6 The revision of a stored X verification
+- Kind: unsure
+- What / which older thing it serves: `x_verifications.revision` told a running job that a newer X answer had replaced its input while the same job stayed open. Since `aa51d417` a newer answer closes that job and opens another.
+- Places: `src/core/schema/x-verification-tables.ts` (`revision`); `src/core/x-verifications/x-verification-rows.ts:11-13,26-29,42,47-51`; `x-verification-read.ts:12,20-23`; `src/features/x/core/x-verify-store.ts:44-70`; `x-verify-job.ts:42,62,76-77`; `x-verify-publish.ts:28,36,77,83,97`; `test/x-verifications.test.ts`.
+- Proof: `aa51d417` itself says "a job that holds its claim always finds its own revision" and removed part of the guard. Job results commit only while `holding(job)` is true (`src/core/jobs/job-rows.ts:72-74`), and `queuedVerification` closes the job in the batch that replaces the row (`x-verify-store.ts:39-43`). Not settled: whether each path that writes `verificationAdvanced` and `verificationEnded` runs under that claim. This is a left-over guard, not support for an older build.
+- Needs a step first: the column leaves the schema, so with the conversion.
+
+### H08-7 The default for a stored look value that is not an option
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored Style, Theme, width or image value that today's list does not hold into the default. Such a value comes only from a build that had another option.
+- Places: `src/core/contract/look-contract.ts:55-64` (the `parsed.success ? ... : default` branch).
+- Proof: Both writers in `src/features/access/core/instance-look.ts` take `LookValuesSchema`, which is strict, and `instance_look` is not restored (`test/backup-tables.test.ts:34` "destination-owns"). So today's build can only store known values. The commit that added the look (`0383f26f`, settings in the browser) is in my slice; the branch is from `b18827cf`. Consequence: when one of the four trial Styles is removed, the migration has to convert the row.
+- Needs a step first: his Instances hold only today's options.
+
+### H08-8 Known-value filters for the look in the browser
+- Kind: unsure
+- What / which older thing it serves: The cache `threadsift.settings` and the pending choices are read value by value, and an unknown value falls back or is skipped. With one build only, every stored value is known.
+- Places: `web/src/look/look-storage.ts:25-34` (`cachedValues`), `:86-91` (`choiceNamed`); `design/system/settings.ts:31-53` (`storedEntries`, `withKnown`); `tools/theme-script.ts` (the search for the option).
+- Proof: The writers are `cacheChoices` and `storeChoice`, with values from the settings table. Not settled: these readers also handle an absent key, a partly filled cache and broken JSON, and the types need some narrowing, so little code may go.
+- Needs a step first: open each of his browsers once on today's build.
+
+### H08-9 The branch without `webRequest` in the Extension
+- Kind: removal
+- What / which older thing it serves: The first version in `c9415780` had `webRequest` as an optional permission, so the API could be missing.
+- Places: `extension/lib/instance-call.ts:105` (`if (!("webRequest" in browser)) return NO_WATCH;`).
+- Proof: `extension/wxt.config.ts:50` lists `webRequest` as a fixed permission for both browsers, so the API is always there. `NO_WATCH` itself stays for the `catch` at line 124.
+- Needs a step first: none
+
+### H08-10 Required origins of the Extension
+- Kind: unsure
+- What / which older thing it serves: `requiredOrigins` keeps the fixed hosts and content-script hosts of the manifest when access is cleaned up. It is from `12ade1e9`, when the Extension still had Reddit scripts and hosts.
+- Places: `extension/lib/access.ts:12-23,48,51` (`ManifestSchema`, `requiredOrigins`, `required`); the parts on required hosts, content-script `matches` and optional permissions in `extension/store-listing.md:3`.
+- Proof: The store manifest has neither `host_permissions` nor `content_scripts` (`extension/wxt.config.ts:47-58`), so the set is empty in every released build. Not settled: `tools/extension-chrome-save.ts:50-52` writes `host_permissions` into its test copy of the Extension, and WXT's development mode may add some. Without the function a Save there could report "kept".
+- Needs a step first: none
+
+### H08-11 Chrome sign-in with the key of the service account
+- Kind: removal, my choice
+- What / which older thing it serves: A second way to sign in to the Chrome store beside the short-lived token. Both came with `51089814`, so it is a spare path and not support for an older build.
+- Places: `tools/extension-store-access.ts:16,23-24,30-32,68-77,160-184` (`JWT_SECONDS` and `encodedJwt` stay for Firefox), the `read`/`write` scope argument with its callers `extension-chrome-upload.ts:208` and `extension-store-status.ts:77`; `tools/extension-stores.ts:97-102`; `.github/workflows/release.yml:339,357-358`; `.github/workflows/extension-stores.yml:53,69-70`; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: The doc says "The key secrets are only a fallback. The submission of 0.9.1 on 2026-12-27 used the token." Both workflows fetch the token when `GCP_WORKLOAD_IDENTITY_PROVIDER` is set. Loss: a second way in when the Google sign-in breaks.
+- Needs a step first: He confirms that the variable is set, then deletes the two key secrets in GitHub and the key in Google Cloud.
+
+### H08-12 The sentence about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: A rollback to a build older than passkeys and the way forward again.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: It speaks only of a build older than `94d0bedd` (2026-12-30). With today's build alone, every new owner key removes every passkey (line 22 of the same page).
+- Needs a step first: none, once he no longer wants to go back to a build before 2026-12-30.
+
+### H08-13 No migration in a patch release
+- Kind: removal, my choice
+- What / which older thing it serves: The release tool refuses a patch release that changes a migration, so that an Instance can follow a tag such as `1.4` and go back within it (`bef6b4c2`).
+- Places: `tools/release.ts:44-70,116-121,171-174` (`patchBaseline`, `refuseMigrations`); `tools/release-git.ts:90,105` (`fetchTag`, `migrationChanges`); `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: No stable release exists, so nothing uses it yet. It is a general rule for releases after v1.0.0, not support for one older build. Loss: following a minor tag would no longer be safe by rule.
+- Needs a step first: none
+
+### H08-14 Rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: The instructions and the tool option for putting an older build back on a newer database.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-192`; `docs/architecture/decisions-and-evidence.md:95`; `--rollback` in `tools/checks/migration-dry-run.ts:20,76,88,104` and `tools/checks/migration-compare.ts:177-210`.
+- Proof: General means for a failed deploy; no product code depends on them. Loss: no written way back after a bad migration except a copy of the database. The automatic step back in `tools/live-deploy.sh` is a separate safeguard and refuses after a migration.
+- Needs a step first: none
+
+### H08-15 The guards for `design/prototype`
+- Kind: unsure
+- What / which older thing it serves: The ignore and deny rules for the private data of the old prototype. The last tracked files there went with `d320395e`.
+- Places: `.gitignore:1-2`; `.dockerignore:3`; `vite.web.config.ts:21-22`; `AGENTS.md:56` ("never edits the prototype's data files"), `AGENTS.md:88`; `docs/architecture/development-environment.md:65`; `test/dev-server-files.test.ts:18`.
+- Proof: Git tracks no file in the folder, and no code reads it. The rules protect files that may still be on the owner's machine: his real saves and other people's posts.
+- Needs a step first: He deletes `design/prototype` in every checkout. Before that the rules must stay, or private data could be committed or served.
+
+### H08-16 Old kinds in the first migrations
+- Kind: removal
+- What / which older thing it serves: The migration chain creates and later converts what the features of this slice stored, such as `topic_overview` jobs and proposals.
+- Places: `migrations/0000_library.sql:408-409` and the later files of the chain; the conversion of `x_verifications.digest` in `migrations/0002_one_digest.sql:105`; the tests of single migrations, such as `test/change-scope-migration.test.ts` and `test/migration-fixtures.ts`.
+- Proof: Today's schema has none of these kinds. This is item 1 of `roadmap.md` (one new baseline), named here only because the slice created the kinds.
+- Needs a step first: His Instances run all migrations up to 0008 and take the new baseline.
+
+## Looked old but stays
+- `UNREADABLE_SCOPES` (`src/features/access/core/tokens.ts:43-54,222`): same pattern as H08-7, since the only insert writes checked scopes; but its failure side denies access, so it is a safety rule. Not from this slice.
+- Numbers 0, 2, 3, 4 in `REFUSED_AS` (`src/core/schema/guard-tables.ts:8`): 1 is the value of a guard that holds (`src/core/kernel/guards.ts:33`).
+- `BOT_ADDRESSES`, and the old task kinds in the bot skill: the written exception until the bot's redesign (`roadmap.md` item 3).
+- `extension_version` and `tools/extension-alone.ts`: releases the Extension alone before v1.0.0; serves no older build and ends at v1.0.0.
+- `LINK_COLUMNS`, the bookmark-file reader and `batchOf` in `src/core/contract/import-list.ts`: used by today's paste box.
+- `pageshow` in `web/src/look/use-settings.ts:68`: the browser's back/forward cache, not the old Providers page.
+- Copy state `rereading` in `web/src/reader/use-item-detail.ts:143`: a current state of the Reader.
+- Comment kind `more` and the stub `not-saved`: written by `src/features/source/core/thread-rows.ts:22` and shown by the Reader.
+- `GET /api/scopes`: used by the Extension's address check (`extension/lib/address-check.ts:68`).
+- `moved: { kind: "library" }`, `readyWhen`, `unlessOpen` in the job waits: used by Related Items, the X API budget and the bot.
+- `EmptyState`'s optional `heading`, `demoLine` and `link`: each still has callers with and without it, and `line` is mandatory again.
+- "The Grok CLI is no X reader" (`docs/architecture/decisions-and-evidence.md:28`): a standing decision of the owner.
+- "Import" in `GLOSSARY.md:51`: names today's pasted lists and bookmark import, not the removed page.
+
+## Covered
+- Read in full: the messages of all 54 commits in `angles5/H08.txt`. Each changed or removed thing was searched by name in today's tree, and the related files were read.
+- Nothing found of: the CSS tokens removed in `1a314ba4` and `c27680e1`, the Grok CLI reader, the `write-copy` tool, the Quarto kit, the MCP connection, Proposals and Topic page merge code, the Export's names-and-count checkpoint, `useLeaveExit`, the reading place and Read state.
+- Partial: for `da80cd64` (`src/targets/node/cli-process.ts`), `b49e9ce1`, `6085889f` and `556709c2` (Export and Restore waits) I read the restore modules but did not trace each wait to a reason. For `c41ba5df` I did not settle whether an uppercase comment id still has a source for `.toLowerCase()` in `src/core/contract/comment-id.ts:8`. For `82c37d51` I read `list-paging.ts` but not every user. `tools/extension-chrome-*.ts` was only searched.
+- Proof is by reading and searching only. I ran no tests and built nothing. WXT is not installed in the tree, so its development manifest (H08-10) is unchecked.

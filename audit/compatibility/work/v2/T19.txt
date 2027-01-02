@@ -1,0 +1,105 @@
+# T19, hunt round 1
+
+Checked by reading the code at d87f10a4. Nothing was run for this file: the trial of the two install lines with a stand-in `curl` was refused by a safety check of this container, because the lines hold an `rm -rf` of their own stage folder. Every conclusion below rests on the code lines it names.
+
+## Covered
+- P10-11 -> T19-11 (stays unsure. The help page it cites now redirects to https://docs.grok.com/grok-bot/skills-routines-and-automations, which names no header at all when read on 2027-01-01, so it proves nothing in either direction)
+- P22-6 -> T19-1 (its two extra places `bot/scripts/threadsift.sh:573` and `:782` are in the entry as "stay": they refuse instead of going on)
+- P22-9 -> T19-3
+- P22-10 -> T19-4
+- P22-11 -> T19-6
+- P22-15 -> T19-2
+- P22-19 -> T19-7
+- P22-20 -> T19-9
+- P24-7 -> T19-7
+- P24-8 -> T19-7 (one `mkdir` of `:107` and `:187` must stay; the entry keeps `:187`. The `-f` test at `:247` stays as a clear refusal)
+- P27-8 -> T19-1
+- P27-10 -> T19-9 (says "removal". The entry stays unsure: the Bot's language model types the event into the file, so a quoted number is possible input today, and the finder shows only that the Instance sends a number)
+- P27-12 -> T19-3
+- P27-13 -> T19-4
+- P27-14 -> T19-7
+- Q11-8 -> T19-1
+- Q11-9 -> T19-1
+- Q11-10 -> T19-3
+- Q11-11 -> T19-4
+- Q11-12 -> T19-2 (the line in `bot/skills/threadsift/SKILL.md` is 188, not 185)
+- Q11-15 -> T19-7
+- Q11-16 -> T19-7
+- Q11-19 -> T19-9
+- Q13-12 -> T19-7
+
+P23-3, P27-7, Q11-7, Q4-6, Q6-5 and Q7-2 are under CHANGE T19-10. P22-12 and Q11-14 are under CHANGE T19-5. P22-7, P22-8 and Q2-14 are new entries.
+
+## Changes to known entries
+### CHANGE T19-5
+- From: P22-12, Q11-14
+- Add places:
+  - `bot/skills/threadsift-setup/SKILL.md:30` (step 7, "when its step 2 stages a skill, save it with steps 5 and 6 of this skill in place of that guide’s step 3"; Q11-14 wrote line 29): stays
+- Correct: Q11-14 wants that half sentence of step 7 gone too. That is wrong, because one release everywhere reaches it. The install line writes no `CHANGELOG.md` and no routine texts. So the first "update threadsift" after it finds the install incomplete (`whole`, `bot/scripts/threadsift.sh:843-848`), `settled` lets it go on although the tag is equal (`:852`), and `released` installs the same release again and stages its skill (`:800-804`).
+- Correct: P22-12 also lists "the `VERSION` part" of the line at `:17`. That part is the refusal to overwrite another release and the same-release form. Both stay, as the entry says.
+
+### CHANGE T19-10
+- From: P23-3, P27-7, Q11-7, Q4-6, Q6-5, Q7-2
+- Add places:
+  - `test/bot-script-links.test.ts:139-162` (the token without Read and the token that Bot setup did not create) and the `saved-copy-kept` case above it: stay; they hold the two sides together once the doc rule is gone
+- Correct: nothing in the verdict changes. All six ask for more: the script should read the field `scope` (`scopeRefusal`, `src/core/contract/error-wire.ts:33`), which the sentence matching is older than (5edeb461, 2026-12-10, against b18827cf, 2026-12-20). That is possible for `read` and `delete`, but it replaces one check by another and nothing goes away, so it is not part of the removal. The rule in the doc can go today, without waiting for a bot release, as long as nobody changes a sentence without changing the script.
+- Correct: Q11-7 says that the third sentence (`update:403`, `bot/scripts/threadsift.sh:59`) needs no replacement, because a 403 without `scope` always means "another token". That is wrong. On Cloudflare a request to an address other than the public one gets 403 "Host not allowed", also without `scope` (`src/targets/worker/own-answers.ts:25`). `bot/update.md:9` gives the owner another instruction for that case (check the address). Whoever wants to drop the sentence match must first give the refusal at `src/features/ai/http/bot-install-routes.ts:99` a `code`.
+
+## New entries
+### R1-T19-1 The second check of the skill library in the setup guide
+- Verdict: delete after a step
+- Merged from: P22-7
+- What it is, and which older thing it serves: before it creates the routines, `setup.md` reads the skill library again and, if the skill `threadsift` is missing, saves it. It serves a Bot added from the template before bot-v19. That template carried the full skill `threadsift` itself, so the skill ran without being saved in the library, and the routines then failed.
+- Places:
+  - `bot/setup.md:14` (step 7): delete from "The skill library is shared by all of the owner’s Bots" to "or to say "update threadsift", and stop." The step then starts with "The template carries no routine, so steps 7 and 8 create both."
+  - `bot/README.md:11`: "Both check that `threadsift` is saved and enabled for this Bot, and `setup.md` does so before it creates a routine." becomes "It checks that `threadsift` is saved and enabled for this Bot before it goes on to `setup.md`."
+  - Stay: `bot/skills/threadsift-setup/SKILL.md:12` and `:28-29` (steps 1, 5 and 6, the check that remains), `bot/update.md:11` (step 3, used by every update), the commands `skill-staged` and `skill-saved`, `bot/README.md:9` (why the template carries no full skill), `bot/CHANGELOG.md:32` (history)
+  - Rewritten by the bot release, not by hand: the hash files and pins
+  - No test covers the text. `test/bot-skills.test.ts` checks only the examples and the heredocs.
+- Proof: only two texts send a Bot to `setup.md`.
+  - The setup skill does so in its step 7 (`bot/skills/threadsift-setup/SKILL.md:30`). Step 6 (`:29`) has just read back that the skill is saved and enabled, and stops otherwise.
+  - The skill `threadsift` does so itself (`bot/skills/threadsift/SKILL.md:186`). Today's template does not carry it, so a Bot can run it only when it is saved and enabled.
+  - 1fe0492b (#971, 2026-12-07) added the check in the same change that took `threadsift` out of the template. bot-v18 has no such text in `setup.md`, bot-v19 has it.
+- What you tried to save it:
+  - The branch for an install of another release (T19-5): its bullets also end in steps 5 and 6, so the check has run there too.
+  - A setup that broke off before the save: "set up threadsift" starts the setup skill again, which finds the staged skill in its step 2.
+  - A new token entered later through "set up threadsift": the skill `threadsift` is running then, so the check passes without doing anything.
+  - An owner who disables or deletes the skill between two turns of the same setup. This is possible, but the check covers only the moment before step 7 and nothing later. The test task at the end of step 7 then fails visibly.
+- Must keep working, and how to check it: a first setup from the template ends with a saved skill, two routines and a passing test task. Run `test/bot-skills.test.ts` and `tools/bot-release.sh check`. Not tried with a real Bot.
+- Step first: make sure no Bot of yours still runs the skill from an old template. Ask each Bot: "Read your skill library. Is `threadsift` saved and enabled for this Bot?" Open the template address in `bot/README.md:16` and check that it carries `threadsift-setup` only. If it is older, publish it again.
+- Goes before or with: the bot release
+- Rough lines that go: most of one long line, and half a sentence
+
+### R1-T19-2 `chmod` and `mkdir` in the setup guide
+- Verdict: delete now
+- Merged from: P22-8
+- What it is, and which older thing it serves: step 4 of the setup guide sets file rights and makes three folders. The first script (f2fc4bc3, #342, 2026-11-13) made only `tmp` itself. Today the install lines and the script do all of it.
+- Places:
+  - `bot/setup.md:6`: change "Finish the install next to this file. First check that" to "Check that", and delete " Then:" at the end. The tool check and its stop stay.
+  - `bot/setup.md:7-9` (the code block with `chmod` and `mkdir`): delete
+  - `bot/setup.md:10` ("The bootstrap line ... already wrote `~/threadsift/VERSION`."): delete. It only tells the Bot that this step need not write the file. Step 9 (`:20`) reads the file and does not need the sentence.
+  - `bot/setup.md:11` (what the script deletes): stays
+  - Rewritten by the bot release, not by hand: the hash files and pins
+  - No test or other doc names the command.
+- Proof:
+  - Rights: both install lines run `chmod 700 ~/threadsift` every time and set 700 on the script before they move it into place (`bot/skills/threadsift-setup/SKILL.md:17`, `bot/skills/threadsift/SKILL.md:188`). A self-update sets it again (`bot/scripts/threadsift.sh:799`).
+  - Folders: `plain_dirs` (`bot/scripts/threadsift.sh:133-139`) makes `tmp`, `tasks` and `state` before every command except `mark` (`:441-443`), and `mark` needs no folder. The script sets `umask 077` (`:3`), so they are private. 8994525d (#345, 2026-11-13) moved all three into the script.
+- What you tried to save it: step 5, which comes next, starts with `threadsift.sh check`, so the folders exist before the Bot writes its first file with `write`. The setup skill can also reach the guide after its same-release form, which installs no script. Then the script and its rights are those of the first install. I found no command of the Bot that writes into `tasks` or `tmp` before the script has run once.
+- Must keep working, and how to check it: in an empty home folder, run one install line and then `~/threadsift/threadsift.sh check`. Afterwards `stat -c '%a %n' ~/threadsift ~/threadsift/{tmp,tasks,state,threadsift.sh}` must show 700 five times. Not run here (see the note at the top).
+- Step first: none
+- Goes before or with: the bot release
+- Rough lines that go: 4
+
+### R1-T19-3 The bot's update to the release its Instance expects, as a whole
+- Verdict: stays
+- Merged from: Q2-14
+- What it is, and which older thing it serves: the Instance names one bot release with its hash, the bot reports its own release, installs the named one and Settings shows both. Q2-14 offers all of it as one removal.
+- Places that stay: `src/features/ai/core/expected-bot-release.ts`, `src/features/ai/core/bot-install.ts`, `src/features/ai/http/bot-install-routes.ts`, `src/core/contract/bot-install-contract.ts`, the command `update` in `bot/scripts/threadsift.sh`, `bot/update.md`, `tools/bot-release.sh`. Two parts are removals with entries of their own:
+  - the release wake (`bot-release-wake.ts`, `bot-release-ready.ts`, the purpose `release-wake`, `THREADSIFT_BOT_RELEASE_ORIGIN`): T17-1
+  - the state `ahead` and the word `older`: T17-2
+- Proof: this is the normal way to update the bot, which the brief keeps. The bot's files are on another computer and get there only through it. "Update threadsift" runs `threadsift.sh update` (`bot/update.md:4`), which takes the tag and the hash from the answer of the Instance (`reportBotInstall`, `bot-install.ts:112`).
+- What you tried to save it (here: what you tried to remove it): Q2-14 says the owner would then update the bot by hand after each release. No such way is left without it. The install line in the saved skill pins the release that the skill came with (`bot/skills/threadsift/SKILL.md:188`), so it can never fetch a newer one. The line in the setup skill refuses an install of another release (`bot/skills/threadsift-setup/SKILL.md:17`).
+- Must keep working, and how to check it: `test/bot-install.test.ts`, `test/bot-script-events.test.ts`, `test/bot-release.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

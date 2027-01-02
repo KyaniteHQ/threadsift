@@ -1,0 +1,15 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Q2-18 -> T17-1 (the whole wake, and the smaller step with a ping under "You lose"). The one place outside, `sample` at `src/core/compose/bot-kinds.ts:16`, needs no change: Verify (`src/features/ai/http/ai-routes.ts:131`), the owner's test task (`src/features/ai/http/grok-bot-routes.ts:163`) and `botKindOf` (`src/features/ai/core/bot-task-kinds.ts:30`) use it. The find says "none" for a step first; that is wrong, the entry's step for the stored `release-wake` rows holds.
+- U6-30 -> T17-2 (word and alert `older`; its lines 21 and 23 of `bot/skills/threadsift-setup/SKILL.md`), and T19-5 with T19-6 for the other setup steps at `bot/skills/threadsift-setup/SKILL.md:19-26`. One Bot with two Instances reaches the word only when the Instances run different builds, so it gives no new reason to keep it.
+- Y25-4 -> T17-2. `web/src/settings/bot-update-text.ts:25-26` is the text `stateRefusedOn` of the state `refused`, which stays; the text of `ahead` is at lines 19-20, which the entry lists. The entry also rewrites the `waits` texts, so the loss the find names (the bot called "on an older release") does not occur.
+- Y31-6 -> T17-2. The test at `test/bot-script-events.test.ts:143-159` stays with line 156 changed, as the entry says. The find's replacement word `waits` is already rejected there in favour of `current`. Read again in the script: with `return 6`, a run without a word also clears the note about changed routine texts (`bot/scripts/threadsift.sh:877`, `:838-839`); that is harmless, because the same "update threadsift" goes on to compare the routine prompts (`bot/update.md:12`).
+- Y40-10 -> T17-2. `web/src/settings/BotUpdateSection.tsx:53-55` needs no change: it shows the text of every state except `current`, and `botStateText` takes its states from the contract type.
+
+## Changes to known entries
+none
+
+## New entries
+none
+

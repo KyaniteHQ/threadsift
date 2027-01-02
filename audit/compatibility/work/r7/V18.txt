@@ -1,0 +1,134 @@
+### V18-1 Replace the interim library schema
+- Kind: removal
+- Fold 0000 into one baseline reflecting the final schema. Keep the runner and live triggers, indexes and seeds.
+- Places: `migrations/0000_library.sql:1`. Obsolete definitions include resurfacing and no_older_on (49,71,124), summaries (140,699), exports_one_live (195), job subjects and indexes (388–421), Provider columns (672–687), Reddit thread metadata (749–760), catalog_version (115,995–1006,1614), log_start seed (1618) and the associated old triggers.
+- Proof: 0001 replaces the Export index. 0002 rebuilds jobs, settings and threads and drops the proposal, pin, merge, topic page/check, log, mirror, Vault, Reddit account/settings and OpenRouter transaction tables (original definitions at 158,265,278,368,431,459,487,498,508,536,550,585,603,622,708,775,781,799,808). 0006 replaces jobs again and drops catalog_version. Commit d912940c explains the previous consolidation.
+- Needs a step first: With owner approval, back up each Instance, finish or resolve Restores and Exports, stop writers, convert through the outstanding changes once and reconcile migration records. Preserve real ID high-water marks. Verify a fresh Export restores before retiring old backups (roadmap.md:7).
+
+### V18-2 Empty sequence records from earlier rebuilds
+- Kind: removal
+- Omit the nine explicit zero seeds for agent_tokens, digests, disagreement_pins, log_entries, media, mirror_notes, pins, proposals and supplied_digests.
+- Places: `migrations/0000_library.sql:1620–1629`.
+- Proof: d912940c reproduced the prior migrations' initial state. Five tables subsequently disappear. AUTOINCREMENT starts at one without a seed, as items already does. Export filters existing counters to backup tables and Restore accepts missing counters and can insert them (`src/features/backup/core/export-format.ts:39,178–184`, `src/features/backup/core/restore-sequences.ts:17–44`).
+- Needs a step first: Apply only to fresh baseline creation. Preserve existing counters, including those above the highest remaining row.
+
+### V18-3 Reading progress and its two checks
+- Kind: removal
+- Drop reading_progress, items_reading_progress_check and items_read_at_end_check. Keep opened.
+- Places: `migrations/0000_library.sql:48,50,55`.
+- Proof: 0bc2eac0 removed progress. 0002:210–218 converts it to the permanent opened flag and clears it. The table check prevented dropping the column in place (`docs/architecture/database-and-search.md:38`). The Export omits it (`src/features/backup/core/backup-item-table.ts:31`).
+- Needs a step first: Convert any non-null progress to opened before copying the library. Avoid cascading deletion of children when replacing items.
+
+### V18-4 Reddit comment source
+- Kind: removal
+- Restrict thread_comments_source_check to X. Keep the composite foreign key and Reddit Item kinds.
+- Places: `migrations/0000_library.sql:744`, `src/core/schema/thread-tables.ts:41,63`.
+- Proof: 0002:153 deletes Reddit comments and rebuilds threads for X alone. THREAD_SOURCES is X only (`src/core/contract/item-contract.ts:14`), including Restore's enum check (`src/features/backup/core/restore-cells.ts:46–61`). Reddit still writes community via oEmbed.
+- Needs a step first: Back up and complete the Reddit conversion, then verify no non-X comment rows remain.
+
+### V18-5 Release wake as an AI task
+- Kind: removal
+- Drop only the release-wake purpose, release column and corresponding check arm once the Bot updates on ping. Retain work and verify.
+- Places: `migrations/0000_library.sql:91–92`.
+- Proof: The sample Digest is dispatched only for a lower reported release (`src/features/ai/core/bot-release-wake.ts:47–66`). The shipped script exits on ping (`bot/scripts/threadsift.sh:514`), so removing this today would lose automatic wake-up. Roadmap item 3 calls for ping instead. Work and verification still require different answer handling (`src/features/ai/core/bot-task-kinds.ts:29–32`).
+- Needs a step first: Update every Bot to check on ping, switch dispatch while retaining retry and duplicate protection, settle outstanding wakes and convert or retire their records before tightening the check.
+
+### V18-6 Impossible direct cancellation after failed undo
+- Kind: removal
+- Remove only the allowed transition cancel-failed to cancelled and the corresponding unwritten cancellation alternative.
+- Places: `migrations/0000_library.sql:1209`, `src/features/backup/core/restore-lifecycle.ts:16,27–30,173–193`.
+- Proof: Only wrote=1 can enter cancelling, the only predecessor of cancel-failed. No writer resets wrote (`src/features/backup/core/restore-lifecycle.ts:228`). Direct cancellation requires wrote=0. Retry goes back through cancelling, then cancelled. The same invariant makes the unwritten undo shortcut at `src/features/backup/core/restore-undo.ts:48` unreachable.
+- Needs a step first: Resolve open Restores with the installed build, including failed undo. Verify there is no cancel-failed row with wrote=0.
+
+### V18-7 Export update triggers on tables never updated
+- Kind: removal
+- Omit `library_changes_*_update` for topics, tags, digest_x_posts, item_aliases, item_tags, pending_pages, related_items and supplied_digests. Also omit item_revisions_item_tags_update and item_revisions_related_items_update.
+- Places: `migrations/0000_library.sql:946,1012,1057,1181,1227,1243,1383,1422,1435,1472`.
+- Proof: Catalog names and aliases insert or ignore (`src/features/catalog/core/catalog-names.ts:42–43`, `src/features/paste/core/short-link-aliases.ts:42–53`). Other writers insert/delete (`src/core/digest-state/item-tags.ts:14–30`, `src/core/digest-state/supplied-digest.ts:97–98`, `src/features/item/core/x-post-rows.ts:41,82,98`, `src/features/item/core/captured-page.ts:89–116`, `src/features/related/core/related-write.ts:20–21`). No ON UPDATE cascade. Keep insert events and reachable deletes (see V18-8). The generators emit all three by default (`src/features/backup/core/library-change-triggers.ts:82–102`, `src/features/item/core/item-revision-triggers.ts:24–35`).
+- Needs a step first: Finish open Exports and update both generators and their schema comparisons with the baseline.
+
+### V18-8 Export deletion logs for permanent rows
+- Kind: removal
+- Omit `library_changes_*_delete` for topics, tags, bookmark_window and imports.
+- Places: `migrations/0000_library.sql:951,991,1017,1172`.
+- Proof: No incoming cascade deletes these rows. Catalog insertion, cursor writes and bookmark saves never delete them. Generic Restore undo can delete them (`src/features/backup/core/restore-undo.ts:59`), but starting Restore ends running Exports (`src/features/backup/core/restore-start-clearing.ts:19`) and both manual and daily starts use heldBatch (`src/features/backup/core/export-start.ts:24`, `src/features/backup/core/daily-copy.ts:87`). The trigger condition cannot hold then.
+- Needs a step first: Finish Exports and Restores and adjust the generator with the baseline.
+
+### V18-9 Export records for keys that cannot move
+- Kind: removal
+- Omit only the conditional OLD-key logs for unchanged identities and owners. Keep the NEW logs and the old keys of threads and thread_comments.
+- Places: `migrations/0000_library.sql:962,988,1028,1030,1085,1111,1113,1169,1314,1316,1343,1592,1605`.
+- Proof: bookmark_window.id is constrained to 1. Import writes move cursor and time, Digest updates change title or generation, and highlight, repository, media and note updates preserve owner and row identity. X author picture deletion sets only picture_media_id to null, and post cuts change spans (`src/features/item/core/thread-removal.ts:64–71`). The generator assumes every key can change (`src/features/backup/core/library-change-triggers.ts:51–58`). Thread generations really move (`src/features/item/core/thread-removal.ts:30–33`).
+- Needs a step first: Finish Exports and reflect immutable keys in the trigger generator.
+
+### V18-10 Post file at Item insertion
+- Kind: removal
+- Omit the files log within library_changes_items_insert only.
+- Places: `migrations/0000_library.sql:957`.
+- Proof: `src/features/item/core/item-insert.ts:26–35` creates the link without post_text_key. Publication supplies it by UPDATE (`src/features/item/core/publish-sequence.ts:79`), covered at SQL line 963. Restore inserts populated rows only after stopping Exports (`src/features/backup/core/restore-start-clearing.ts:19`).
+- Needs a step first: Finish Exports and adjust trigger generation. Keep media file logging on insert.
+
+### V18-11 Duplicate newly linked Tag record
+- Kind: removal
+- Drop the single NEW pair log preceding the ordered scan in the item_tags insert trigger.
+- Places: `migrations/0000_library.sql:1223–1224`.
+- Proof: AFTER INSERT sees the inserted pair in the same Item's ordered scan. Both writes occur atomically. Export groups by key and takes max(seq) (`src/features/backup/core/export-pages.ts:137`), so the first entry never wins. Keep the ordered scan and explicit deleted pair on delete.
+- Needs a step first: Finish Exports and update the generator.
+
+### V18-12 Revision trigger columns never updated
+- Kind: removal
+- Remove id, normalized_url, original_url, saved_at and added_by_token from the Item UPDATE OF list. The old and new Item IDs in its revision lookup always coincide.
+- Places: `migrations/0000_library.sql:974–975`.
+- Proof: `src/features/item/core/item-insert.ts:26–35` sets these at creation. Publication changes content and source, withdrawal clears content, and opening, filing and failure writes leave those five fields alone. The trigger generator includes every column except reading state (`src/features/item/core/item-revision-triggers.ts:82–95`). Keep source, which can change on article detection (`src/features/item/core/settle.ts:51–54`).
+- Needs a step first: Update generated SQL with the baseline.
+
+### V18-13 Provider deletion revision
+- Kind: removal
+- Omit settings_revision_delete when baselining.
+- Places: `migrations/0000_library.sql:1455–1457`.
+- Proof: The replacement table also gets this trigger in 0002:81. Provider saves upsert the singleton (`src/features/ai/core/provider-row.ts:49`). Removing a Bot connection deletes grok_bot_settings separately (`src/features/ai/core/grok-bot-settings.ts:164`). There is no settings delete writer, cascade or Restore import. Keep insert and update revisions.
+- Needs a step first: none
+
+### V18-14 Unknown stored Look choices
+- Kind: removal
+- Remove the substitution of a default for an unrecognized but present Instance choice while keeping the obsolete row. Keep validation, defaults on first use and initialization of missing keys.
+- Places: `src/core/contract/look-contract.ts:55–62`.
+- Proof: 2c719f20 explicitly preserved newer choices and f2110d1e kept removed Styles for rollback. Current writes pass the strict partial enum schema (`src/features/access/http/look-routes.ts:31,41`), and Restore leaves the Instance look alone. Invalid stored choices can still be rejected. Browser cache filtering handles untrusted storage independently.
+- Needs a step first: Normalize retired Instance choices to their displayed defaults once, including ink and reading-room to marker. Refresh old tabs.
+
+### V18-15 Nullable author of a visible comment
+- Kind: unsure
+- The visible comment schema still accepts an absent handle as null. Keep null storage for more rows.
+- Places: `src/core/contract/comment-node.ts:15`, `migrations/0000_library.sql:735`.
+- Proof: All X replies require XHandle (`src/core/contract/x-wire.ts:76`) and the parser carries it even on dropped comments (`src/features/source/core/thread-parse.ts:58`). However Restore validates this nullable cell independently of kind (`src/features/backup/core/backup-tables.ts:37–56`, `src/features/backup/core/restore-cells.ts:61`). A crafted current zip could supply a null author. The Reader handles it (`web/src/reader/KeptComment.tsx:95`).
+- Needs a step first: Verify stored comment rows and decide whether Restore must reject missing handles on visible comments before narrowing the wire type.
+
+### V18-16 Non-quote timestamps in X post rows
+- Kind: removal
+- Stop filling x_posts.posted_at for post and follow-up roles. Keep the column for quoted posts, the Item date, and timestamps used while ordering replies.
+- Places: `migrations/0000_library.sql:910`, `src/features/item/core/x-post-rows.ts:17–23,119`.
+- Proof: The writer copies all three roles, but only the quoted subset supplies dates to the Reader (`src/features/item/core/x-reader-columns.ts:16`). Withdrawal uses spans, IDs, roles and authors (`src/features/x/core/x-passage.ts:9,33`, `src/features/x/core/x-passage-writes.ts:63–64`). Backup copies the rest without a behavioral reader.
+- Needs a step first: none. Existing non-quote dates can remain untouched.
+
+## Looked old but stays
+
+- `src/core/contract/article-embed-links.ts:8–16,28–35,51` accepts outside embed URL forms still possible in captured pages. `src/core/contract/article-media.ts:4–8,29–33` handles missing bases and unfamiliar iframes.
+- `src/core/contract/import-contract.ts:9,17,25–38,54–61` reserves the live bookmark endpoint and distinguishes unconditional, create-only and compare-and-set writes (`src/features/paste/core/import-cursor.ts:30–44`, `bot/scripts/threadsift.sh:35–36,203`).
+- `src/core/contract/file-keys.ts:18–23,58–63,191–200` serves direct Item writes, isolated Restore objects, ZIP pieces, selected uploads and interrupted Node writes (`src/targets/node/file-store.ts:236`).
+- `src/core/contract/comment-node.ts:20–25` covers filtered ancestors, missing X parents and incomplete replies (`src/features/x/core/x-thread.ts:96–102,141–152`, `src/core/contract/comment-view.ts:129,155`).
+- `src/core/contract/sealed-credential.ts:3–13` distinguishes a missing sealing key from an unreadable saved credential. `src/core/contract/x-settings-contract.ts:18–22` feeds both auto help and explicit Bot errors (`web/src/settings/XReaderChoice.tsx:16–33`).
+- `src/core/contract/x-reader-wire.ts:4–7` supplies profiles and quote lines. Missing profile metadata yields null (`src/features/item/core/x-reader-columns.ts:10–16`, `web/src/reader/ReaderContent.tsx:36–43`).
+- `migrations/0000_library.sql:59,143–144,743,758` keeps the composite parent index for thread foreign keys and Digest creation time for Tidy (`src/core/digest-state/tidy-opening.ts:21–28`).
+- `migrations/0000_library.sql:765–772` supports normal Bot installation, update reporting and token ownership (`src/features/ai/core/bot-install.ts:25–54,88–110`).
+
+## Files
+- read `~/.cache/threadsift-compat/src/migrations/0000_library.sql`
+- read `~/.cache/threadsift-compat/src/src/core/contract/article-embed-links.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/article-media.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/comment-node.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/file-keys.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/import-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/look-contract.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/sealed-credential.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/x-reader-wire.ts`
+- read `~/.cache/threadsift-compat/src/src/core/contract/x-settings-contract.ts`

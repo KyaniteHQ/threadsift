@@ -1,0 +1,140 @@
+# S61 findings
+
+All places are in the tree at d87f10a4. "Searched" means `git grep` over the whole repository, history included where a commit is named.
+
+### S61-1 The rule's exception for `BOT_ADDRESSES`, and the three old API addresses behind it
+- Kind: removal
+- What / which older thing it serves: `AGENTS.md` exempts one piece of support from its own rule. That piece answers `/api/items`, `/api/items/batch` and `/api/topics` with the `/api/v1` routes, because the script of the installed bot (bot-v24) still calls the old addresses.
+- Places:
+  - Rule and docs: `AGENTS.md:46` (sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`."), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md:27` ("Move the script ... and drop `BOT_ADDRESSES`"), `CHANGELOG.md:27` (sentence "`/api/items`, `/api/items/batch` and `/api/topics` answer only until the next Threadsift bot").
+  - Code: `src/http/app.ts:15-17` (`BOT_ADDRESSES`), `src/http/app.ts:19-23` (`servedPath`), `src/http/app.ts:27` (`getPath`), `src/targets/node/index.ts:7` and `:22` (the container's outer app uses `servedPath` for the same reason).
+  - Callers to move first: `bot/scripts/threadsift.sh:31-34` and `:37` (`check`, `topics`, `search`, `save`, `bookmarks-send`).
+  - Test tools that lean on the old address: `smoke/saved-item.ts:24` (every smoke that saves an Item), `test-worker/built-worker.test.ts:121` (proves the old address), `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. Change them to `/api/v1/...` in the same step, or they fail.
+- Proof: the only non-test callers of the three bare addresses are the five lines of the bot script. The searches for `"/api/items"`, `/api/items?`, `/api/items/batch` and `/api/topics` found none in `web/`, `extension/` or `skills/`. Added by fc8e5564 (2026-12-30, #1449), whose message says "The installed bot script calls three old addresses, so one map answers them."
+- Must keep working: the owner-only routes that really live under `/api/items/{id}/...` (status, delete, highlights, note, text, related-pick). They are not in the map. The container's outer Hono app and the inner app must still read a path the same way; without the map both use Hono's default.
+- Needs a step first: change the five lines in `bot/scripts/threadsift.sh`, release the bot (bot-v25) and update the owner's Grok Bot. Read-only check: Settings, Threadsift bot, shows the release that the bot runs. Any script of the owner's own that calls the old addresses must move too.
+- Confidence: high
+
+### S61-2 The half of the AGENTS.md rule that tells agents to write and prove data conversions
+- Kind: removal, my choice
+- What / which older thing it serves: `AGENTS.md:46` says that a schema change "converts the owner's own Instances once", that "A conversion loses no saved Item, Digest, Note or Highlight", and that agents must "Prove it with the edge values the old build accepted". This is a standing order to add one conversion migration, with tests, for each schema change.
+- Places: `AGENTS.md:46` (second half of sentence one and the last two sentences). Related text that repeats the idea: `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release"), `docs/architecture/extension-and-threadsift-bot.md:3` ("Until v1.0.0 no route, field or command stays for an older copy").
+- Proof: written by 7cef8164 (2026-12-28, #1399). It replaced "A migration keeps every row the previous build accepted. Prove it with that build's edge values". The migrations `0001` to `0008`, added since the baseline of d912940c (2026-12-28), are its product.
+- Must keep working: the first part of the rule, "nothing serves an older build, an older client or an older tab ... no code stays that reads the old form". Keep it; it stops new burden. `AGENTS.md:26` (ask before a migration that deletes or rewrites saved data) protects real data and stays.
+- Needs a step first: the owner's one conversion to the new single baseline must be done, because until then this sentence protects his real library.
+- What he loses: after v1.0.0, or at the next schema change on his real data, no written rule reminds an agent to keep every row and to test the edge values.
+- Confidence: medium. The owner decides whether later conversions are still wanted.
+
+### S61-3 `POST /api/settings/look/initialize` and the browser code that fills missing Look rows
+- Kind: unsure (leans to removal)
+- What / which older thing it serves: until 2026-12-04 the browser alone held the Look. When the Instance began to hold it, this route let a browser hand its old stored choices to the Instance for each row the Instance lacked.
+- Places:
+  - Server: `src/features/access/http/look-routes.ts:8` (import), `:24-32` (route), `src/features/access/core/instance-look.ts:23-31` (`initializedLook`).
+  - Web: `web/src/look/look-api.ts:21-26` (`initializeLook`; the import of `post` at `:3` goes too), `web/src/look/look-queue.ts:9` (import), `:43-49` (`initialized`), and in `firstRead` (`:187` onwards) the values `missing` and `filled` with the call at `:199`. `guardFirstRead.start` is still used by `unchanged`.
+  - Test: `test/look-routes.test.ts:43-52` ("takes from a browser that opens it for the first time only what the Instance does not hold").
+  - Text: `CHANGELOG.md:10` names the route. No current doc describes it.
+- Proof: added by 2c719f20 (2026-12-04, #940). Its doc text said "Deploy window. The previous build keeps appearance in the browser ... Once the new build serves requests, a signed-in browser can supply choices for missing rows." In today's build a pick is sent by `PATCH /api/settings/look` and is also kept in the browser under `threadsift.look-pending.*` until the Instance accepts it (`look-queue.ts` `chosen`, `sendWaiting`; `look-storage.ts` `storeChoice`). So a choice that failed to save is repeated by that path, not by `initialize`. The cache `threadsift.settings` is written only by `commit` (`use-settings.ts`), by an accepted choice and by an adopted answer. For a signed-in owner, then, no pick is cached without also waiting for the Instance. A Restore leaves `instance_look` alone (`test/backup-tables.test.ts:34`, "destination-owns").
+- Must keep working: the first paint from the cache, the read of the Instance's Look at sign-in, the pending choices and their order between tabs, and the PATCH route.
+- What today's build would lose: two side cases reach the route without any older build.
+  1. In demo mode a visitor can use the Look panel (`web/src/frame/Masthead.tsx:32-34` shows it outside `OwnerOnly`), and his pick is only cached, because `App.tsx` gives `useRoot` a database for `signed-in` alone. When the owner picks a look as a visitor and then signs in with the same browser, the route stores those picks for each row that is missing.
+  2. A browser that used one Instance opens a new, empty database at the same address and hands over its old look.
+  Without the route the page in that browser keeps the cached look until the owner picks again, and other browsers start with the defaults. Nothing saved is lost. No commit names either case as a purpose; the only stated purpose besides the deploy window is "The first browser that has a stored choice for a setting fills its missing row".
+- Needs a step first: the owner opens his Instance once, signed in, in the browser whose look he wants to keep. Read-only check: `SELECT key, value FROM instance_look` shows a row for each choice that is not a default.
+- Confidence: medium. The owner settles it by saying whether a look picked as a demo visitor should follow him when he signs in.
+
+### S61-4 The default for a stored Look value that this build does not know
+- Kind: removal
+- What / which older thing it serves: rows of `instance_look` that hold an option that is gone, such as Style `library`, `broadsheet`, `workbench`, `ink` or `reading-room`. They read as the default.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`: the `safeParse` with `: LOOK_SETTINGS[key].default`), `src/features/access/core/instance-look.ts:3` and `:11-13` (`lookOf`). Test data that names retired options: `test/look-routes.test.ts:30-42` (`style: "library"`, `font: "plex"`, `density: "compact"`). `CHANGELOG.md:10` lists the retired options.
+- Proof: the only writers are `writeLook` and `initializedLook`, both behind `LookValuesSchema` (a strict object of enums, `look-contract.ts:38-40`). Export and Restore do not carry the table. So today's build never stores an unknown value. The first version of the function (2c719f20, 2026-12-04) came with the doc sentence "An obsolete option reads as the default." The options went in 5218ebc4 and f2110d1e (2026-12-24, #1140 and #1145).
+- Must keep working: a missing row means "never chosen" and must stay missing in the answer. An unknown value needs no special reading afterwards; a plain parse refuses it.
+- The test itself (400 for an unknown Style or setting) proves a refusal and stays. Only its retired names could become invented ones.
+- Needs a step first: convert the owner's stored rows, or a plain parse would make his Look read fail. Read-only check: `SELECT key, value FROM instance_look WHERE key NOT IN ('theme','style','images','width') OR (key='style' AND value NOT IN ('marker','desk','field','gallery'))` returns nothing.
+- Confidence: high for the origin, medium for the gain (it is one expression).
+
+### S61-5 The special state `{"kind":"unreadable"}` for the scopes of an agent token
+- Kind: unsure
+- What / which older thing it serves: a stored scope list that this build cannot read. In practice that is a token from an older build, such as one with the scope `reddit` or `digest`.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:13` and `:102`, `src/features/access/core/tokens.ts:13`, `:43-49` (`scopesOf` and its report `token-scopes-unreadable`), `:54` and `:222`, `src/features/access/http/access-contract.ts:204` (API text), `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200-201` (`scopesNone`), `test/token-scopes.test.ts:6` and `:241-287` (the refusal it proves stays, the listed form goes), `CHANGELOG.md:11`, and in `CHANGELOG.md:31` the sentence "An agent token that holds the `reddit` scope stops working".
+- Proof: every write of `agent_tokens.scopes` in today's build goes through the enum `SCOPES`. `agent_tokens` has no CHECK on the column (`migrations/0000_library.sql:1-9`). 1a54df54 (2026-12-30, #1438) removed `reddit` and says "a token that holds it stops working". The separate answer came with b18827cf (2026-12-20, #1092).
+- Must keep working: a token whose stored scopes do not parse must grant nothing (`tokens.ts:222`), and one bad row must not break the token list. That is a refusal of corrupt data and stays. Only the extra API form, its message and its branches are in question.
+- Needs a step first: revoke or convert old tokens. Read-only check: `SELECT id, name, scopes FROM agent_tokens` shows only `read`, `add`, `change` and `delete`.
+- Confidence: low. It depends on whether a visible state for a damaged row counts as wanted behaviour.
+
+### S61-6 The wide limits for Key points (12 points of 1,200 characters)
+- Kind: unsure
+- What / which older thing it serves: the Digest form before 71e9f1fc. `KeyPointsSchema` accepts 12 points of 1,200 characters, but the app now keeps at most 5 points of 200 characters. The wide limits serve callers that write by the old rules, stored Digests from before the change, and Exports of them.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`), `:29` (Digest sent by a caller), `:54` (Digest in an answer), `src/features/backup/core/restore-digest-cells.ts:27` and `:36` (Restore), `test/library.test.ts:134-152` ("stores a Digest that a caller wrote by the old rules without its Summary, cut to the lines the Reader shows"), `CHANGELOG.md:16` ("ignores a `summary` in the Digest you send, stores its Key points only as far as the new limits allow") and `CHANGELOG.md:78` ("Items you saved before keep their Key points until their next Digest"). The bot's example still sends a `summary`: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: every Digest is cut by `fittedPoints` (`src/features/digest/core/fitted-digest.ts:42-62`) to `DIGEST_KEY_POINTS_MAX` = 5 and `DIGEST_LINE_CHARACTERS_MAX` = 200 (`src/core/contract/digest-text.ts:9-13`). So a stored row in `digests` (`:54`, Restore `:27`) can exceed that only when an older build wrote it. 71e9f1fc (2026-12-30, #1441) says "A caller that still sends a `summary` or longer lists is not refused."
+- Must keep working: agents that call the API, and the Grok Bot, are models and send varied input today. Refusing a whole save because of a sixth point would be worse than cutting it. So the tolerance on input (`:29`, `supplied_digests` and Restore `:36`) has a current reason. The part that looks like burden is the use of the same wide schema for stored and answered Digests.
+- Needs a step first: Digests of the old form must be cut or made again. Read-only check: `SELECT count(*) FROM digests, json_each(digests.key_points) k WHERE k.key >= 5 OR length(k.value) > 200`.
+- Confidence: medium that stored Digests need no wide form, low that the input side is burden.
+
+### S61-7 "Before you update" and the other upgrade text in the Unreleased section
+- Kind: removal, my choice
+- What / which older thing it serves: people who update from an earlier build. v1 has no release and no such people. There is no `v*` tag in the repository, only `bot-v1` to `bot-v24`.
+- Places: `CHANGELOG.md:5-44` (the whole list "Before you update": renamed settings, removed routes, conversions, minimum bot), and the "Before, ..." comparisons and "Update a script that reads ..." sentences in `CHANGELOG.md:76-187`. The rule that asks for more of it: `docs/architecture/ci-releases-and-rollback.md:141` ("then "Before you update" (migrations, the rollback floor, manual steps, the Extension and bot versions this Instance expects)") and `:181` ("names the oldest build that works with the newest migrations").
+- Proof: it is not past history yet. `tools/release-changelog.ts:83-100` (`cutChangelog`) turns this section into the notes of the first stable release, so v1.0.0 would open with about 40 breaking changes against builds that nobody ran. Parts already contradict each other: line 9 says the release starts with an empty library and nothing can move to it, while lines 14, 15 and 28 describe how the update converts the library.
+- Must keep working: `tools/release-changelog.ts:34-43` needs exactly one `## Unreleased` heading, and `cutChangelog` needs notes under it. Setup facts that also hold for a new install have to stay or move to the guide: the `-wal` and `-shm` files and the local disk (line 12), `THREADSIFT_PUBLIC_ORIGIN` (line 42), the 32 characters of `SETUP_CODE` and `OWNER_RESET_CODE` (line 39), and Codex pictures (line 44).
+- Needs a step first: the owner has updated his own Instances, Extension and bot. Until then these lines are his own update guide, above all lines 13 to 15.
+- What he loses: the written record of what changed for a script he may still run. `git log` keeps it.
+- Confidence: medium. The brief keeps past entries; whether an unreleased section counts as past is his decision.
+
+### S61-8 Unreleased notes about features that no longer exist
+- Kind: removal
+- What / which older thing it serves: fixes in builds before the removals of 2026-12-30. No release ever contained these faults or these features.
+- Places: `CHANGELOG.md:176` ("The place you reached in an Item is sent again when you leave it within 5 minutes"; the reading place is gone by line 30), `CHANGELOG.md:164` ("The late write of a removed GitHub destination"; the copy of the library in a GitHub repository is gone by line 21), `CHANGELOG.md:156` (the words "and the `search` tool"; the MCP connection is gone by line 20).
+- Proof: `git grep` for `reading-progress` and `readToEnd` in `src`, `web`, `extension` and `docs` finds nothing. Lines 20, 21 and 30 of the same section announce the removals.
+- Must keep working: the rest of line 156 describes current behaviour.
+- Needs a step first: none
+- Confidence: high that the features are gone, medium that he wants unreleased notes edited (see S61-7).
+
+### S61-9 The ignore entry `.claude/skills/**` of the formatter
+- Kind: removal
+- What / which older thing it serves: the copy of the Impeccable skill that stood in the repository, with its `.js` and `.json` scripts. The skill is a plug-in now.
+- Places: `.oxfmtrc.json:5` (the entry `".claude/skills/**"` in `ignorePatterns`)
+- Proof: added by fd7ca2b5 (2026-11-04). 5a4f4fcb (2026-12-29, #1430) deleted `.claude/skills/impeccable/`. What is left under `.claude/skills` is `.md` files, which `**/*.md` already ignores, and three `LICENSE` files, which oxfmt does not format. Tested in a scratch copy of `.claude/skills` with oxfmt 0.85.0 and only `**/*.md` ignored: the only file it looked at was the test's own config.
+- Must keep working: the entries `**/*.md`, `design/system/*.css` (existing hand-set files) and `pnpm-lock.yaml`.
+- Needs a step first: none
+- Confidence: high. It would matter again only when a skill with scripts is copied into the repository.
+
+### S61-10 The rules and guards for the deleted prototype
+- Kind: removal
+- What / which older thing it serves: `design/prototype/`, the design prototype from before the web app. Its files left the repository; the text and guards for its two private data paths stayed.
+- Places: `AGENTS.md:88` (first sentence), `AGENTS.md:56` ("and its `live` mode never edits the prototype's data files"), `docs/architecture/development-environment.md:65` ("the prototype's data"), `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22` (`PRIVATE_FILES`), `test/dev-server-files.test.ts:18`.
+- Proof: `design/` holds only `system/`. d320395e (2026-12-24, #1160) deleted every tracked prototype file. No code, tool or doc reads `design/prototype` any more; the places above are all that `git grep -i prototype` finds, apart from JavaScript prototypes.
+- Must keep working: the rule that fetched content and the owner's saves stay out of Git (`AGENTS.md:88`), and the rest of that paragraph about `docs/private/`. The other entries of `PRIVATE_FILES` and of the test stay.
+- Needs a step first: this matters for private data. Deleting the files from Git left ignored files on disk, so `design/prototype/data.json` and `design/prototype/img/` may still lie in the owner's checkouts. He deletes or moves them first. If the ignore lines go before that, `git add -A` would publish his saves. Read-only check in each checkout: `ls design/prototype`. Worktrees and the image build context need the same look.
+- Confidence: high that nothing uses it, provided the check finds no folder.
+
+## Looked old but stays
+- `AGENTS.md:3` "v1 is not released": true today; `roadmap.md` item 5 removes it at the release.
+- `AGENTS.md:12` and `:26` (design first for a migration, ask before one that deletes data): the owner's library is real data.
+- `AGENTS.md:14` `pnpm exec oxfmt migrations/meta`: drizzle-kit still writes a snapshot for each schema change, also after a new baseline.
+- `AGENTS.md:18` the deploy step that is skipped when `main` has a newer commit: a current race between two merges.
+- `AGENTS.md:38`, `:39` and `:45` (late answers, stale reads, repeated writes): races and lost answers inside one build.
+- `AGENTS.md:76` and `:80` (rollback, which build an Instance runs): rows that point to general procedures, not to one older build. The linked sections belong to another share.
+- `AGENTS.md:37`, `:44`, `:48` and `:51-55`: each symbol and command named there exists (`unnamedTableWrites`, `startedAhead`, `bestEffort`, `readOrAssume`, `withCleanup`, `test:worker`).
+- `.impeccable/design.json`: an input of the Impeccable plug-in, which `.claude/settings.json` turns on. All 40 or so CSS variables that its samples use are declared in `design/system/`. Its fingerprint and the "Do" text lag behind `DESIGN.md`, which is staleness, not support for an older version.
+- `.impeccable/design.json` `line-2` equals `line`, and `accent-ink` and `ok` equal `accent`: `--line-2` and `--acc-ink` are current tokens of the same names, and some layouts set `--line-2` to another value.
+- `.impeccable/design.json:2` `schemaVersion` and `:455` `lf-v1`: the plug-in's own format.
+- `.mcp.json`: the X docs server, used with `.claude/settings.json` and `.codex/config.toml`.
+- `.node-version`: read by `.github/actions/setup-pnpm/action.yml:12` and `tools/tested-tree.sh:22`.
+- `.oxfmtrc.json` `design/system/*.css`: those files exist and are laid out by hand.
+- `.vscode/extensions.json` and `.vscode/settings.json`: the current formatter and linter.
+- `CLA.md`: current terms. The automatic check is gone, but `docs/architecture/ci-releases-and-rollback.md:47` still needs the signing comment, read by hand.
+- `CHANGELOG.md:13` `other-release` and `other-build`: Restore refuses a mismatch, which the brief keeps.
+- `CHANGELOG.md:58` and `:172` retries after a changed Provider or key: current failures, not older builds.
+- `CHANGELOG.md:32`, `:39` and `:43` settings that "do nothing" or were renamed: a search for `PASSWORD_RESET`, `GROK_HOME`, `GROK_AUTO`, `OPENROUTER` and `grok-cli` in code, tests and guides finds nothing, so no code recognises them. Only the text is left (S61-7).
+- Leads seen from this share that belong to other files and are not written up here: `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25`) with its sentence in `docs/architecture/ai-tasks-and-providers.md:36`, the old kinds in `bot/skills/threadsift/SKILL.md:61`, the migrations `0001` to `0008`, and `items.reading_progress`, which 71e9f1fc says stays empty.
+
+## Files
+- `.impeccable/design.json`: read
+- `.mcp.json`: read
+- `.node-version`: read
+- `.oxfmtrc.json`: read
+- `.vscode/extensions.json`: read
+- `.vscode/settings.json`: read
+- `AGENTS.md`: read
+- `CHANGELOG.md`: read
+- `CLA.md`: read

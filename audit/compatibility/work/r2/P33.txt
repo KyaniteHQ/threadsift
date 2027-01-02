@@ -1,0 +1,144 @@
+# P33
+
+Paths are relative to `/home/user/ts-src`. Nothing was run; every proof is from reading the code and the history.
+
+### P33-1 A Restore that "failed after it wrote records" and still holds the library
+- Kind: removal
+- What / which older thing it serves: the state `failed` with `wrote = 1`. Only a Restore whose copying was under way when another build was installed can reach it (commit 5de583c0: "A Restore that a newer migration ended with `other-release` past the check kept the rows").
+- Places:
+  - Cause: `src/features/backup/core/restore-check-unit.ts:100-120` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts:14-23,38-48` (`afterRelease`).
+  - Hold: `src/core/library-hold/restore-hold.ts:20` (the `or (failed and wrote = 1)` half of `HOLDS_LIBRARY`); `src/features/backup/core/restore-upload.ts:31-41` (`restoreGuard`, `whileOpen` and `guardsCleared` around the insert: every other holding state is already refused by the index `restores_one_open`).
+  - Undo from `failed`: `src/features/backup/core/restore-lifecycle.ts:16,28` (`STOPPABLE` for the move `undo`; `cancelUnwritten` keeps `failed`), and `'failed to cancelling'` in the trigger `restores_update_guard`, `migrations/0000_library.sql:1207`.
+  - Answer and screen: `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176` (`holdsLibrary`), `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:132-159,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), the text in `src/features/backup/http/restore-route-text.ts:71`.
+  - Tests: `test/restore-holding.test.ts` (whole file), `test/restore-object-recovery.test.ts:70-81`, `test/restore-steps.test.ts:99-108`, `test/library-hold.test.ts:35-45`, `test/restore-lifecycle.test.ts:51,163-169,299-306` (only the `failed` part of the undo), `test/restore-fixtures.ts:208-216` (the parameters `failure: "other-release"` and `wrote` of `holdLibrary`), `holdsLibrary: false` in `test/restore-check.test.ts:47` and `test/restore-upload.test.ts:126`, `test/migration-fixtures.ts:60-73`.
+  - Docs: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:38` ("or while the newest one failed after it wrote rows"). The same condition stands in the first statement of `migrations/0008_highlight_note.sql`.
+- Proof: the move to `failed` has three writers. `startRefused` acts on an upload. `checkUnit` acts in the phase `check`, which comes before any record and is entered only by `restoreStarted`. `verifiedRelease` acts in the later phases, and it ends the run only for `other-release` and `other-build`. The uploaded parts are fixed by `part_manifest`, and `checkUnit` already read the same manifest with the same two rules. So the second answer can differ only when the newest row of `d1_migrations` or the code's own column list changed in between, which means another build. Every other error of those phases is thrown, retried and ends as `paused`.
+- What rejects it afterwards: `checkUnit` still refuses a zip of another release or build. If an update still lands in the middle of a Restore, `releaseFor` throws in the phases `tables`, `files` and `finish`, the job uses up its attempts and the Restore is `paused`, where Cancel removes the rows. What he loses is the direct message in that case.
+- Needs a step first: finish or cancel every Restore on each Instance before the update. A stored row `failed` with `wrote = 1` has to be cancelled with the build of today, or it stops holding the library.
+
+### P33-2 Reading the applied migration again for every Restore unit
+- Kind: removal (follows P33-1)
+- What / which older thing it serves: each saved unit reads `max(name)` of `d1_migrations` again, and the opened zip is cached per migration name, so that a migration applied by a newer build during the Restore is noticed.
+- Places: `src/features/backup/core/restore-job.ts:32-36` (`Standing.migration`), `:45-58` (`standingReads`, `StandingRows`, `standingOf`); `src/features/backup/core/restore-check-unit.ts:44-70` (`held.migration === migration` in `openedZip`); `UnitInput.migration` at `:98`; `docs/architecture/export-backup-and-restore.md:37` ("which also reads the run and the migration for the next unit").
+- Proof: one build never changes `d1_migrations` while it serves; `openDatabase` or the deploy does that before. A comparison is needed in the phase `check` only. The read of the run in the same batch stays, because Cancel changes it.
+- Needs a step first: same as P33-1.
+
+### P33-3 Test half "and after an update" of the Restore undo
+- Kind: removal
+- What / which older thing it serves: a test inserts a newer migration row to show that an undo begun by one build ends under the next.
+- Places: `test/restore-steps.test.ts:85` (the words "and after an update") and `:90` (the insert of `9999_newer.sql`).
+- Proof: `undoUnit` (`src/features/backup/core/restore-undo.ts:43`) reads no migration, and no action of today's build adds such a row. The rest of the test (undo without the uploaded parts) is current behaviour and stays.
+- Needs a step first: none
+
+### P33-4 `items.reading_progress`, its two CHECKs and everything that steps around them
+- Kind: removal
+- What / which older thing it serves: the reading progress of the earlier Reader, removed on 30 December 2026 (0bc2eac0, `CHANGELOG.md:30`). The column stayed because a migration could not drop it without a rebuild of `items`.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`, `readingProgressColumn`, `items_reading_progress_check`, `items_read_at_end_check`); `migrations/0000_library.sql:48,55`; `src/features/backup/core/backup-item-table.ts:31` (`"reading_progress"` in `leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (one name of `READING_COLUMNS`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30,160` (`NOT_COMPARED`, which is empty afterwards, so the constant and the filter go); `docs/architecture/database-and-search.md:38`.
+- Proof: a search over `src`, `web`, `bot` and `extension` finds no write and no read of the column. The exception in the test says it itself: "no code writes the column and no Export holds it". The second CHECK can fail only for progress 100.
+- Needs a step first: the new baseline of the schema. Migration 0002 already emptied the column, so no value is lost.
+
+### P33-5 The `source` columns of `threads` and `thread_comments`
+- Kind: removal
+- What / which older thing it serves: they told Reddit threads from X threads. Commit 1a54df54 (30 December 2026) ended saved Reddit threads, and `THREAD_SOURCES` now holds the one value `x`.
+- Places: `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/core/schema/thread-tables.ts:23,28-33,41,59-63` (two columns, two composite foreign keys, `threads_source_check`, `thread_comments_source_check`); `src/core/schema/item-tables.ts:72` (unique index `items_id_source`, which exists only for those keys); `src/features/item/core/thread-store.ts:52,62,90,108` (`Owner.source`); the filters that are always true at `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86` and `src/features/item/core/thread-removal.ts:40`; `src/features/backup/core/backup-tables.ts:36` and the `source` entry of `thread_comments` below it; `test/restore-row-rules.test.ts:39-40`; `source` in the two rows of `test/table-rows.ts`; `docs/architecture/database-and-search.md:64`.
+- Proof: the schema type and the CHECK on `threads` allow only `x`, and nothing selects either column for an answer. The three reads only filter for `x`. After the change both tables need a plain foreign key to `items(id)` with the cascade. What is lost is a database check that a thread belongs to an X Item.
+- Needs a step first: the new baseline, and a check in his real libraries that no row holds `reddit`: `select count(*) from thread_comments where source <> 'x'`. The CHECK there still allows it.
+
+### P33-6 The value `reddit` in the CHECK of `thread_comments`
+- Kind: removal (part of P33-5, valid also on its own)
+- What / which older thing it serves: comments of Reddit threads that builds before 1a54df54 saved.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`, the half sentence "the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`.
+- Proof: the enum of the column is `THREAD_SOURCES`, which is `["x"]`, so no code can write `reddit`, and Restore refuses it as another enum value. The doc gives the cost of a rebuild as the only reason.
+- Needs a step first: the row check of P33-5.
+
+### P33-7 `restores.created_at` and the comparison with it
+- Kind: removal
+- What / which older thing it serves: a second identity check behind the id. It came with commit 47cd2d3c; no older data form was found behind it, it is proven dead.
+- Places: `src/core/schema/restore-tables.ts:50`; `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:97` (`restoreCreated`), `:105,118` (`partSelected`), `:143` (`uploadCancelled`); `migrations/0000_library.sql:320`; `test/restore-lifecycle.test.ts:313,322` (the cases `{ createdAt: 2 }`); `created_at` in the inserts at `test/restore-fixtures.ts:182`, `test/x-withdraw-fixtures.ts` and `test/migration-fixtures.ts:58`. `test/restore-upload.test.ts:79` compares `updated_at` with it and needs another value.
+- Proof: `restores.id` is `AUTOINCREMENT`. No code deletes a row of `restores` or lowers its counter in `sqlite_sequence`. No update sets `created_at`. So a row with the same id always has the same `created_at`, and the comparison cannot fail. These are the only reads of the column. The comparisons with `state` and `part_manifest` beside it catch the real races and stay.
+- Needs a step first: the schema baseline for the column; none for the comparison.
+
+### P33-8 `partBytes` in the Restore answers
+- Kind: removal
+- What / which older thing it serves: a browser tab and an Instance that disagree about the size of an upload part. Commit d912940c dropped the stored `part_bytes` and kept the field "because the browser cuts the zip with it".
+- Places: `src/core/contract/restore-contract.ts:245,281` and the second parameter of `partsOf` at `:283`; `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/http/restore-routes.ts:63,99,108,183`; `src/features/backup/http/restore-route-text.ts:93`; `web/src/settings/restore-upload.ts:31,42,58,79,85,111,113`; `test/restore-fixtures.ts:37,43`; `test/restore-upload.test.ts:66-77`.
+- Proof: the server always answers the constant `RESTORE_PART_BYTES`. The web app imports the same contract module and already cuts by that constant before the first answer (`partsOf(file.size)` at `web/src/settings/restore-upload.ts:69`). The two values differ only when tab and server come from different builds. Only the owner's session may call these routes, so no agent or bot reads the field.
+- Needs a step first: reload open tabs after the update.
+
+### P33-9 The number of parts that the browser sends and the row stores
+- Kind: removal
+- What / which older thing it serves: the same disagreement as P33-8, from the other side. `parts` in the request and `restores.parts` are always `partsOf(bytes)`.
+- Places: `src/core/contract/restore-contract.ts` (`NewRestoreSchema.parts`, `RESTORE_MAX_PARTS`, `parts` of the state `uploading`); `src/features/backup/core/restore-upload.ts:18,26` (`wrong-parts`); `src/features/backup/http/restore-routes.ts:65,184-185` (the 400) and `src/features/backup/http/restore-route-text.ts:93` (`WRONG_PARTS`); `src/core/schema/restore-tables.ts:48`; readers `src/features/backup/core/restore-state.ts:73,132`, `restore-upload.ts:65`, `restore-manifest.ts:19`, which can call `partsOf(run.bytes)`; web `restore-upload.ts:69`; tests that send `parts`, such as `test/restore-holding.test.ts:31` and `test/restore-upload.test.ts:50,57,71,145`.
+- Proof: `createRestore` refuses every value other than `partsOf(bytes)`, so the request field carries nothing, and the refusal only meets a client with another part size. The column can never hold another value. Weaker than P33-8: the stored number would also protect an upload begun before a change of the constant, which is again another build.
+- Needs a step first: finish or cancel a waiting upload; the schema baseline for the column.
+
+### P33-10 The browser reads a history entry that has `back` but no `at`
+- Kind: removal
+- What / which older thing it serves: entries of `history.state` that a build without the field `at` wrote, or one of another shape.
+- Places: `web/src/base/routing.ts:39-41` (the two inner `.catch(null)` of `EntrySchema`; the outer `.catch({ back: null, at: null })` stays); `web/src/base/route-state.ts:94` (`entry.back === null &&` in `madeByBrowser`); `test/route-state.test.ts:27-28` (`openTab` with a `back`) and the parameter `back` of `openTab` in `test/route-history.ts:36-37`.
+- Proof: `written` in `routing.ts:47-52` is the only caller of `pushState` and `replaceState` in `web/src`, and it always writes both fields. An entry made by the browser itself has the state `null`, which only the outer catch answers. So `at` is null exactly when `back` is null too, and the test builds a mix that nothing writes. The check of `back` by `returnAddress` is not part of this candidate.
+- Needs a step first: none. A tab restored from an older build opens its page without its way back.
+
+## Looked old but stays
+- `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG = "v2"` and the case `v0` in `test/sealed-secret.test.ts:61`: the tag only refuses a value of another form and no conversion hangs on it. The refusal would hold without it, because AES-GCM checks the bound purpose, so he may drop it.
+- `other-release` and `other-build` in the phase `check`: they refuse an incompatible zip. Only their second use in P33-1 goes.
+- `failed` to `cancelled` for a Restore that wrote nothing: today's owner dismisses a refused zip that way.
+- `restores.wrote`: Cancel, the undo and the place of restored files (`CURRENT_RUN` in `item-file-objects.ts`) read it after a normal pause.
+- `items/{id}/post-N-N.md` beside `objects/...`: the first is where a fetch writes, the second where a Restore writes. Both are written today.
+- `item_file_objects.absent`: marks a file that a zip lacks.
+- "keeps its old cursor" in `test/restoring.test.ts`: the cursor before a refused batch, not an old form.
+- Cookies and owner keys called "earlier" or "old" in `test/session-revocation.test.ts`: a key change within one build.
+- `threadsift.database` with a time in the future in `test/session-first-read.test.ts`: a clock that was set back.
+- `KEYWORDS_OF_3_0` in `test/served-routes.test.ts`: checks today's document against OpenAPI 3.1, which it names.
+- `/api/ai-tasks/...` without `v1` in `test/route-auth.test.ts`: the only address of these routes, and today's bot script calls it.
+- `prefix`, `suffix` and `hint` of a Highlight that is `gone`: a withdrawn X post makes such rows today.
+
+## Files
+- `/home/user/ts-src/test/restore-fixtures.ts` read
+- `/home/user/ts-src/test/restore-generation-fixtures.ts` read
+- `/home/user/ts-src/test/restore-highlights.test.ts` read
+- `/home/user/ts-src/test/restore-holding.test.ts` read
+- `/home/user/ts-src/test/restore-image-objects.test.ts` read
+- `/home/user/ts-src/test/restore-lifecycle.test.ts` read
+- `/home/user/ts-src/test/restore-limits.test.ts` read
+- `/home/user/ts-src/test/restore-object-recovery.test.ts` read
+- `/home/user/ts-src/test/restore-row-rules.test.ts` read
+- `/home/user/ts-src/test/restore-rows.test.ts` read
+- `/home/user/ts-src/test/restore-run.test.ts` read
+- `/home/user/ts-src/test/restore-search.test.ts` read
+- `/home/user/ts-src/test/restore-steps.test.ts` read
+- `/home/user/ts-src/test/restore-temporary-parts.test.ts` read
+- `/home/user/ts-src/test/restore-upload.test.ts` read
+- `/home/user/ts-src/test/restore-visits.test.ts` read
+- `/home/user/ts-src/test/restore-worker-fixtures.ts` read
+- `/home/user/ts-src/test/restore-worker.test.ts` read
+- `/home/user/ts-src/test/restoring-fixtures.ts` read
+- `/home/user/ts-src/test/restoring.test.ts` read
+- `/home/user/ts-src/test/route-auth.test.ts` read
+- `/home/user/ts-src/test/route-history.ts` read
+- `/home/user/ts-src/test/route-state.test.ts` read
+- `/home/user/ts-src/test/run-objects-removal.test.ts` read
+- `/home/user/ts-src/test/save-again.test.ts` read
+- `/home/user/ts-src/test/saved-credentials.ts` read
+- `/home/user/ts-src/test/screens-owner.ts` read
+- `/home/user/ts-src/test/screens-tokens.ts` read
+- `/home/user/ts-src/test/sealed-secret.test.ts` read
+- `/home/user/ts-src/test/search-chunks.test.ts` read
+- `/home/user/ts-src/test/search-marks.test.ts` read
+- `/home/user/ts-src/test/search-page.test.ts` read
+- `/home/user/ts-src/test/search.test.ts` read
+- `/home/user/ts-src/test/served-reads.test.ts` read
+- `/home/user/ts-src/test/served-reads.ts` read
+- `/home/user/ts-src/test/served-routes.test.ts` read
+- `/home/user/ts-src/test/session-first-read.test.ts` read
+- `/home/user/ts-src/test/session-fixtures.ts` read
+- `/home/user/ts-src/test/session-revocation.test.ts` read
+- `/home/user/ts-src/test/session-unreachable.test.ts` read
+- `/home/user/ts-src/test/settings-frame.ts` read
+- `/home/user/ts-src/test/share.test.ts` read
+- `/home/user/ts-src/test/short-link-alias.test.ts` read
+- `/home/user/ts-src/test/short-link-fixtures.ts` read
+- `/home/user/ts-src/test/short-link-hops.test.ts` read
+- `/home/user/ts-src/test/short-links-together.test.ts` read
+- `/home/user/ts-src/test/shown-messages.ts` read
+- `/home/user/ts-src/test/sign-out-all.test.ts` read

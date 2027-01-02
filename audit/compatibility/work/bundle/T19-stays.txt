@@ -1,0 +1,67 @@
+### T19-12 The release plan's line about the bot's own version number
+- Verdict: stays
+- Merged from: S41-7
+- What it is, and which older thing it serves: `tools/release.ts` prints that `bot/VERSION` and the skill's `TAG` keep the bot's own number.
+- Places: `tools/release.ts:28` (`BOT_VERSION_FILE`), `:131`: nothing to do
+- Proof: the line shows a current fact: the Instance and the bot are released separately, and the plan does not touch the bot's number. The part that spoke of older bots is gone since 7cef8164 (#1399, 2026-12-28), and d912940c (#1400) dropped the rest of the reason.
+- What you tried to save it: no decision reads the line, so removing it breaks nothing but the information. That makes it a question of taste, not of an older version.
+- Must keep working, and how to check it: the plan output of `node tools/release.ts v<version> --dry-run`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R1-T19-3 The bot's update to the release its Instance expects, as a whole
+- Verdict: stays
+- Merged from: Q2-14
+- What it is, and which older thing it serves: the Instance names one bot release with its hash, the bot reports its own release, installs the named one and Settings shows both. Q2-14 offers all of it as one removal.
+- Places that stay: `src/features/ai/core/expected-bot-release.ts`, `src/features/ai/core/bot-install.ts`, `src/features/ai/http/bot-install-routes.ts`, `src/core/contract/bot-install-contract.ts`, the command `update` in `bot/scripts/threadsift.sh`, `bot/update.md`, `tools/bot-release.sh`. Two parts are removals with entries of their own:
+  - the release wake (`bot-release-wake.ts`, `bot-release-ready.ts`, the purpose `release-wake`, `THREADSIFT_BOT_RELEASE_ORIGIN`): T17-1
+  - the state `ahead` and the word `older`: T17-2
+- Proof: this is the normal way to update the bot, which the brief keeps. The bot's files are on another computer and get there only through it. "Update threadsift" runs `threadsift.sh update` (`bot/update.md:4`), which takes the tag and the hash from the answer of the Instance (`reportBotInstall`, `bot-install.ts:112`).
+- What you tried to save it (here: what you tried to remove it): Q2-14 says the owner would then update the bot by hand after each release. No such way is left without it. The install line in the saved skill pins the release that the skill came with (`bot/skills/threadsift/SKILL.md:188`), so it can never fetch a newer one. The line in the setup skill refuses an install of another release (`bot/skills/threadsift-setup/SKILL.md:17`).
+- Must keep working, and how to check it: `test/bot-install.test.ts`, `test/bot-script-events.test.ts`, `test/bot-release.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R2-T19-1 The lint skips the folder `.claude`
+- Verdict: stays
+- Merged from: P28-10
+- What it is, and which older thing it serves: the lint leaves out everything under `.claude`. The line came when copied skills with scripts stood there, and those scripts are gone.
+- Places: `oxlint.config.ts:169` (`".claude/**"` in `ignorePatterns`): nothing to do
+- Proof: fd7ca2b5 (2026-11-04) added it in the change that copied the Impeccable skill with its scripts. 5a4f4fcb (2026-12-29, #1430) deleted that copy, and Git tracks no JavaScript or TypeScript file under `.claude` today. So the first reason is gone, but a current one remains:
+  - Claude Code, which the repository is set up for (`.claude/settings.json`), makes its worktrees in `.claude/worktrees/<name>/` by default (https://code.claude.com/docs/en/worktrees.md, read 2027-01-01). `AGENTS.md:11` tells agents to work in a worktree, and `.gitignore` does not list that folder.
+  - In a copy I put one faulty file into `.claude/worktrees/w/src/`. With the line, the lint passed. Without it, the lint of the main checkout failed with six errors in that other worktree's file.
+- What you tried to save it (here: what you tried to remove it): without any worktree in the folder the lint passes without the line, as the finder says. The push hook also would not notice, because it checks a clean copy of the commit. c74942eb (2026-11-05) says that the agents' worktrees then stood outside the repository. But the default place of the tool is enough for a real case, and `pnpm run lint` by hand or by an agent in the main checkout would report the unfinished work of another branch.
+- Difference from T27-10 c: the formatter's entry there names `.claude/skills/**` only. It never covered the worktrees, so its removal stands.
+- Must keep working, and how to check it: `pnpm run lint` in a checkout that holds a worktree under `.claude/worktrees`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R3-T19-2 "Installed template version" in the bot's memory rule
+- Verdict: stays (naming or style only)
+- Merged from: P27-7
+- What it is, and which older thing it serves: the skill says that memory holds "the Instance URL and the installed template version". What is stored is the installed release. The finder said that the words were right until bot-v18, when the template still carried the full skill.
+- Places: `bot/skills/threadsift/SKILL.md:17`: nothing has to change. If you edit the skill anyway, write "installed version", as `bot/setup.md:20` does.
+- Proof: the words never described an older arrangement. In bot-v1 the memory already held the number from `~/threadsift/VERSION` (`bot/setup.md:19` at that tag), and the README of that tag says "Each update installs a tagged release; the template itself does not change." So the word was inexact from the first version, f2fc4bc3 (#342, 2026-11-13).
+- What you tried to save it (here: what you tried to remove it): could the word make the Bot store the wrong number? Two places say exactly what to store: `bot/setup.md:20` ("the installed version from `~/threadsift/VERSION`") and step 5 of `bot/update.md:13` ("write the tag to the version memory"). The memory itself is needed, because that step uses it to tell the owner what changed.
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Goes before or with: if reworded, the bot release
+- Rough lines that go: 0
+
+### R3-T19-3 The doc line about the seven fixed file names of a bot release
+- Verdict: stays
+- Merged from: Q13-26
+- What it is, and which older thing it serves: the doc says that the names of the seven released files are fixed in every installed script, and that the bot has to be installed again after a name is added or changed.
+- Places: nothing to do in `docs/architecture/extension-and-threadsift-bot.md:35`, `bot/scripts/threadsift.sh:26` (`RELEASED`), `:753-765` (`listed`), `tools/bot-release.sh:22-29` (`released_path`) and `:33`
+- Proof: no code or file is kept for an older bot here.
+  - The list is the check of today's self-update: `listed` refuses a release whose list of files is not exactly the expected one (`:792`), before any file is replaced. That is a refusal, which the brief keeps.
+  - The doc line does not ask anybody to keep a name. It says what to do after changing one.
+- What you tried to save it (here: what you tried to remove it): without the line, whoever renames a file learns only from a failed update that "update threadsift" cannot carry that change to the installed bot. That holds for today's script and the next release, so the line describes current behaviour.
+- Must keep working, and how to check it: an update with an unexpected list of files installs nothing. No test covers that case; `test/bot-script-events.test.ts:115` covers a release with one changed file
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+

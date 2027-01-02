@@ -1,0 +1,170 @@
+### S25-1 X verification status in the Worker test
+- Kind: removal
+- The test pins the upstream HTTP status in the private settings refusal, including null for an unreachable origin.
+- Places: test-worker/built-worker.test.ts:25,165,172 (VerifiedSchema and both refusals)
+- Proof: src/features/x/core/x-api-token.ts:210 forwards it. web/src/settings/x-api.ts:72 parses it but web/src/settings/use-x-token-form.ts:126 uses only kind, balance or reason. Save uses the same refusal schema and only checks kind at line 70. Keep internal status for src/features/x/core/x-api-usage.ts:62, the reason assertions and the check that the redirect target got no request.
+- Needs a step first: Change the response schema and server together and reload open settings tabs. The existing parser requires status.
+
+### S25-2 X reader's unused details answer
+- Kind: removal
+- The X reader implements a second entry point that always returns NOT_REQUESTED.
+- Places: src/features/x/core/x-source-reader.ts:59 (xReader.details)
+- Proof: src/features/fetch/core/fetch-read.ts:44-52 returns early for a capture or a reader with read. X always has read. The sole details call is below that return. Allow a reader implementing read alone in src/features/source/core/source-reader.ts:21. Keep the actual no-reader answer at x-source-reader.ts:71.
+- Needs a step first: none
+
+### S25-3 Optional guard for a queued paste
+- Kind: removal
+- Remove the allowance to omit the guard, keeping the guard itself.
+- Places: src/features/paste/core/item-queue.ts:43,62 (Around.guard)
+- Proof: Commit 623d12bd unified held and newly opened saves. The only caller, src/features/paste/core/save-link.ts:82-84, supplies both the attempt and standing checks for every write.
+- Needs a step first: none
+
+### S25-4 Repeated links read twice
+- Kind: removal
+- Only held links need the separate known-item query. Keep the repeated outcome as known.
+- Places: src/features/paste/core/item-queue.ts:108,125 (writeRun)
+- Proof: src/features/paste/core/batch-paste.ts:200-207 emits repeated only after a new link with that normalized URL in this run. src/features/item/core/pasted-item.ts:64-84 reads all those new URLs after writing. Their rows overwrite the repeated entries in byUrl.
+- Needs a step first: none
+
+### S25-5 Unused grouped creation result
+- Kind: removal
+- The grouped insert carries a created flag to a caller that never reads it.
+- Places: src/features/paste/core/item-queue.ts:111,119-137 (writeRun), src/features/item/core/pasted-item.ts:52,80
+- Proof: The only queuedGroup consumer takes queued jobs and items. It derives added from the run under the absence guard at src/features/paste/core/item-save.ts:76-82. Keep the insert and the single-save created result at item-queue.ts:67-74.
+- Needs a step first: none
+
+### S25-6 Export planner for an unlisted ID
+- Kind: removal
+- Remove only the fallback to planAlone for an unknown group.
+- Places: src/features/item-note/core/plan-source.ts:165-167 (group === undefined)
+- Proof: Lines 159-160 and 192-200 build the index and request list from the same sized rows. Both consumers iterate that list, including on resume (src/features/backup/core/export-items.ts:236,280 and src/features/backup/core/export-change-files.ts:78,113). A concurrent deletion leaves the ID in the group and the plan missing. Keep the separate asked check for a missing-file retry.
+- Needs a step first: none
+
+### S25-7 Reusing a planner after an exception
+- Kind: removal
+- Only the planner test continues to the next item with the same planner after a rejected read.
+- Places: src/features/item-note/core/plan-source.ts:175-181 (catch and reset), test/item-planner.test.ts:58
+- Proof: src/core/kernel/read-again.ts:5 retries a returned missing result only. Both Export loops await each item and propagate exceptions out of the slice (src/features/backup/core/export-items.ts:159,236,280 and src/features/backup/core/export-change-files.ts:78,113). A later attempt constructs a fresh planner. No concurrent group switch happens in those loops either.
+- Needs a step first: none
+
+### S25-8 Null file key and size skips
+- Kind: removal
+- The plan accepts incomplete stored media and silently skips it.
+- Places: src/features/item-note/core/item-files.ts:38-40,111 (PlannedRead.storedFiles)
+- Proof: src/features/item/core/media-reads.ts:47-57 selects only stored media with non-null keys. migrations/0000_library.sql:480 requires both file key and size for stored rows. Narrow the query result or reject broken rows. Keep missing-location handling and ownership checks.
+- Needs a step first: none
+
+### S25-9 Special omission of overlong file names
+- Kind: removal
+- Export silently omits otherwise restorable text and image keys too long for the store.
+- Places: src/features/item-note/core/item-files.ts:102-104,111 (unstorable)
+- Proof: The exception dates to 7091034e. Current job IDs, timestamps and positions fit the name limit. Even an altered zip with hundreds of digits hits src/features/backup/core/restore-file-window.ts:44 and src/features/backup/core/restore-files.ts:89-96, which clear the text key or fail the media via src/features/item/core/item-rows.ts:38-42. Restore cancels existing Exports and holds new starts. Without these skips, ownedBy rejects such keys as missing. Keep Restore's refusal.
+- Needs a step first: Check existing item and media keys on each Instance and repair any overlong names and references before exporting again.
+
+### S25-10 Second null text fallback
+- Kind: removal
+- The successful plan still checks for a non-null text key with missing text.
+- Places: src/features/item-note/core/item-files.ts:121 (postText === null)
+- Proof: Line 106 already returns missing for exactly that combination. Keep that refusal and the null-key inline path. Construct the file in the checked branch.
+- Needs a step first: none
+
+### S25-11 Half-present digest fallback
+- Kind: removal
+- The note planner separately accepts missing fromComments on a row with keyPoints.
+- Places: src/features/item-note/core/plan-source.ts:100 (row.fromComments === null)
+- Proof: Both fields come from the same left join at lines 44-50 and both are NOT NULL (src/core/schema/digest-tables.ts:35-38, migrations/0002_one_digest.sql:206). Only the absent digest needs a null case. Keep empty arrays.
+- Needs a step first: none
+
+### S25-12 Separate thread existence field
+- Kind: removal
+- Export fetches hasThread to choose an empty list that the comment query already produces.
+- Places: src/features/item-note/core/plan-source.ts:47,108 and src/features/item/core/thread-read.ts:116-118
+- Proof: The same batch selects comments only for the same stored readGeneration (thread-read.ts:148). When it is null no rows match, and keptNodesOfItem on an empty list yields no nodes (src/core/contract/comment-view.ts:171-177,210-225). Preserve threadPublished for the visibility decision with actual rows.
+- Needs a step first: none
+
+### S25-13 Comment metadata carried into notes
+- Kind: removal
+- The export-only query carries byAuthor and postedAt through the generic comment view to a renderer that ignores both.
+- Places: src/features/item-note/core/plan-source.ts:74,108, src/features/item-note/core/item-note.ts:117-136, src/features/item/core/thread-read.ts:139,141
+- Proof: src/core/contract/comment-view.ts:95-158 selects visible nodes by readability and ancestry and only copies these fields. The note uses depth, kind, stub reason, author and body. Limit the change to the note projection. Keep those fields in the reader and backed-up records.
+- Needs a step first: none
+
+### S25-14 Vault title alias
+- Kind: unsure
+- The YAML aliases entry arrived with the Obsidian mirror.
+- Places: src/features/item-note/core/item-note.ts:71-73 (frontMatter)
+- Proof: f08217b5 introduced it and 11b9f845 removed the mirror. Restore does not consume note metadata. An owner opening today's exported notes in Obsidian can still use the full title as an alias for the slugged filename. Keep escaping for unsafe links per docs/architecture/export-backup-and-restore.md:7.
+- Needs a step first: Establish whether the exported Markdown should retain title aliases.
+
+### S25-15 Reset variable in setup-only formatter
+- Kind: removal
+- Remove the OWNER_RESET_CODE alternative from CODE_NAMES.
+- Places: web/src/access/CodeText.tsx:3
+- Proof: f9abb515 removed the login and reset calls. The only inputs at web/src/access/CodeStep.tsx:57,60 come from web/src/base/access-text.ts:8-9 and contain SETUP_CODE and “Setup code:” only. Reset instructions still use the variable directly.
+- Needs a step first: none
+
+### S25-16 Page-column paragraph rule
+- Kind: removal
+- The direct-child paragraph selector no longer matches a page.
+- Places: web/src/access/access.css:39 (`.pg-col > p`)
+- Proof: The four hosts are web/src/frame/Unreachable.tsx:37 (actions div), web/src/settings/SettingsColumns.tsx:37 (nav and main), web/src/bot-setup/BotSetupPage.tsx:27 (loading span and div or steps list), and web/src/highlights/HighlightsMain.tsx:26 (tools, loading elements, lists or wrapped notices, and output). Even the no-results paragraph sits inside a div at web/src/frame/ListParts.tsx:59.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/fetch/core/page-source-reader.ts:27 protects ordinary X profiles and Reddit community URLs that no post reader claims.
+- src/features/x/core/x-source-reader.ts:49 handles a rate wait without readyWhen as well as a budget wait with it (src/features/x/core/x-api-steps.ts:62,130).
+- src/features/item/core/item-withdrawal.ts:99 accepts an omitted fetch for replies and a null one for left-out passages (src/features/x/core/x-reply-drop.ts:53 and src/features/x/core/x-passage-writes.ts:85).
+- src/features/item-note/core/item-note.ts:126 still renders more nodes for incomplete X replies (src/features/x/core/x-thread.ts:142-152).
+- test/session-first-read.test.ts:103 covers Restore and same-build tab races. test-worker/instance.ts:47 sends the current library identity.
+- web/src/access/ResetScreen.tsx:70 handles a configured code entered with log recovery enabled. src/features/access/core/owner-keys.ts:153-156 gives it precedence and returns an untimed key.
+- web/src/access/LogWriteSection.tsx:16 suppresses re-announcing a current session's earlier write (web/src/access/use-log-reset.ts:14-26).
+- web/src/access/access.css:151 still styles bot setup through web/src/bot-setup/BotSetupWebhook.tsx:11 and web/src/grok-bot/WebhookForm.tsx:25.
+- test/zip-read.ts:17 reads the standard ZIP directory independently of the writer. test/fetch-stand-in.ts:13 lets the current opening request reach the test network.
+- tools/image-build.sh:21-23 serves both smoke and publication jobs in .github/workflows/gate.yml:116,291 and the local label in devenv.nix:30.
+
+## Files
+- read test-worker/built-worker.test.ts
+- read test-worker/instance.ts
+- read test-worker/outside.ts
+- read vitest.worker.config.ts
+- read design/system/fonts/LICENSE
+- read design/system/smart-faces.css
+- read .github/actions/setup-pnpm/action.yml
+- read .github/actions/setup-podman/action.yml
+- read tools/image-build.sh
+- read test/session-first-read.test.ts
+- read smoke/backup-screen.ts
+- read test/zip-read.ts
+- read test/fetch-stand-in.ts
+- read tools/test-passed-per-file.ts
+- read tools/test-scratch.ts
+- read vitest.config.ts
+- read src/features/item/core/item-withdrawal.ts
+- read test/state-owner-lint.test.ts
+- read test/x-withdraw-tables.test.ts
+- read src/features/fetch/core/page-source-reader.ts
+- read src/features/fetch/core/source-readers.ts
+- read src/features/github/core/github-reader.ts
+- read src/features/reddit/core/reddit-reader.ts
+- read src/features/x/core/x-source-reader.ts
+- read src/features/item-note/core/item-files.ts
+- read src/features/item-note/core/item-note.ts
+- read src/features/item-note/core/note-markdown.ts
+- read src/features/item-note/core/plan-source.ts
+- read src/features/paste/core/admission.ts
+- read src/features/paste/core/item-queue.ts
+- read src/features/item/core/holds-content.ts
+- read src/features/paste/core/paste-outcome.ts
+- read src/core/contract/sync-crypto.ts
+- read web/src/access/CodeStep.tsx
+- read web/src/access/CodeText.tsx
+- read web/src/access/ConfiguredResetForm.tsx
+- read web/src/access/LogResetForm.tsx
+- read web/src/access/LogWriteSection.tsx
+- read web/src/access/LoginScreen.tsx
+- read web/src/access/ResetInstructions.tsx
+- read web/src/access/ResetParts.tsx
+- read web/src/access/ResetScreen.tsx
+- read web/src/access/SetupScreen.tsx
+- read web/src/access/StartStep.tsx
+- read web/src/access/access.css

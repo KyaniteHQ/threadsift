@@ -1,0 +1,60 @@
+## Covered
+- P14-2 -> T22-1 (its `library-deletions.ts` place also in T22-2)
+- P14-3 -> T22-2 (the press guard on the clock: T22-3)
+- P14-5 -> T22-7 (the raw "unsure" is settled there: stays, as a check of the input)
+- P15-1 -> T22-2 (the press guard on the clock: T22-3)
+- P15-2 -> T22-1
+- P15-5 -> T22-6
+- P20-1 -> T22-1 and T22-2
+- Q3-1 -> T22-1 (the raw "my choice" does not change the verdict: the message only recognises a tab of another build, which the brief names as burden; T22-1 already answers this argument)
+- Q3-2 -> T22-2
+- Q3-3 -> T22-3
+- Q4-8 -> T22-2
+- Q4-9 -> T22-1
+- Q8-16 -> T22-1 and T22-2 (the same answer to "my choice" as for Q3-1)
+
+P14-4, P33-10 and Q3-6 are under the change of T22-4. P38-8 and Q3-12 are new entries.
+
+## Changes to known entries
+### CHANGE T22-4
+- From: P14-4, P33-10, Q3-6
+- Add places:
+  - `test/route-history.ts:36-37` (`openTab`): it builds an entry with a `back` and `at: null`, a mix that no writer makes. Line 37 becomes `const entry = { address, back, at: back === null ? null : 1 };`. The parameter `back` stays, because the two rows below need it.
+  - `test/route-state.test.ts:27-28` (the rows `"/items/2"` and `"//evil.example"`): keep unchanged. They test `returnAddress` (T22-7) and then use an entry of today's form.
+- Correct: "`openTab` in `test/route-history.ts:36-40` can stay as it is" is true only in that the tests pass. The helper keeps the half-read form alive in the tests. `written` (`web/src/base/routing.ts:47-52`) always writes both fields, `at` as a number, so `back` set with `at` null exists nowhere else. Tried in a throwaway copy together with the two code changes of T22-4: `pnpm run typecheck`, `oxlint` on the changed files, `test/route-state.test.ts` and `test/address.test.ts` passed.
+- The rest holds: P14-4, P33-10 and Q3-6 name the same two code places, and the outer `.catch(...)` stays.
+
+## New entries
+### R1-T22-1 The second argument `session` of the smoke helper `libraryHeader`
+- Verdict: delete now
+- Merged from: P38-8
+- What it is, and which older thing it serves: the helper of the browser test takes the address of the session read as an optional argument. Nobody passes it. It is dead code; no older version is behind it.
+- Places:
+  - `smoke/library-header.ts:11` (parameter `session = "/api/session"`): delete
+  - `smoke/library-header.ts:13` (`request.get(session)`): `request.get("/api/session")`
+  - `smoke/library-header.ts:15` (`expect(answer.status(), session)`): `expect(answer.status(), "/api/session")`
+  - `smoke/saved-item.ts:71` (the only caller): no change
+- Proof: `git grep "libraryHeader"` finds one caller of this helper, `smoke/saved-item.ts:71`, with one argument. The function of the same name in `test/instance-session.ts:10` is another one. The parameter came with c93c3c4e (#1043, 2026-12-13). The callers in that commit, and those before and after 5218ebc4 (#1140) and 344f84bf (#1161, both 2026-12-24), pass one argument too. So the raw claim that 344f84bf removed the need is not right: I found no use of it in any of these versions.
+- What you tried to save it: a caller that gives a demo or a second Instance its own address. There is none, and Playwright adds the base address to the relative one.
+- Must keep working, and how to check it: the helper still sends the `threadsift-database` value of the session. `pnpm run typecheck` and `oxlint` passed in a throwaway copy with the change. The smoke flow was not run.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1 to 3
+
+### R1-T22-2 The form `saving` in the answers that the Extension's popup accepts from its worker
+- Verdict: delete now
+- Merged from: Q3-12
+- What it is, and which older thing it serves: `SaveStateSchema` checks the one answer that the background worker sends to the popup. It also accepts `{ kind: "saving" }`, which the worker never sends. It is a dead value, and no older version is behind it. The gain is very small: the word moves from the message schema to the type.
+- Places:
+  - `extension/lib/state.ts:20` (`z.object({ kind: z.literal("saving") })` in `SaveStateSchema`): delete
+  - `extension/lib/state.ts:44` (`SaveState`): becomes `{ readonly kind: "saving" } | z.infer<typeof SaveStateSchema>`
+  - Stay unchanged: `extension/entrypoints/popup/main.ts:68` (the popup shows `saving` itself), `extension/lib/save-state-facts.ts:40` (its text) and `extension/lib/text.ts:2`. The `saving` of the settings page (`extension/lib/settings.ts:26`) is another state.
+- Proof: the worker answers once, with the result of `savePage` or `failed` (`extension/lib/save-port.ts:42`, `:52`, `:57`). `git grep 'kind: "'` in `save.ts`, `save-request.ts`, `save-port.ts` and `refusal.ts` shows no `saving`. The schema has one reader, `ask(SAVE_PORT, SaveStateSchema, ...)` in `popup/main.ts:71`. It came with b5899d57 (#188, 2026-11-09), where also only the popup set `saving`.
+- What you tried to save it:
+  - A progress message from the worker: `ask` closes the port after the first message, so a `saving` answer would leave the popup at "Saving…" for good. Refusing it is better.
+  - Popup and worker of different builds: both come from one package.
+  - The table `SAVE_STATE_FACTS` needs the kind: the type keeps it.
+- Must keep working, and how to check it: the popup shows "Saving…" and then the result. `pnpm run typecheck` (it includes the Extension), `oxlint` and `test/extension-refusals.test.ts` passed in a throwaway copy with the change. Save one page with the built Extension.
+- Step first: none
+- Goes before or with: nothing. It can wait for the next Extension build.
+- Rough lines that go: 1

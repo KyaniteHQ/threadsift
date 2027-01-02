@@ -1,0 +1,109 @@
+# P25
+
+### P25-1 Test file for the conversion to "one Digest" (migration 0002)
+- Kind: removal
+- What / which older thing it serves: the whole file tests only that a library of schema 0001 (with `reading_progress`, `read_to_end`, `summary`, `proposals`, `log_entries`, stored Reddit text, a Workers AI/OpenRouter Provider row) is converted by `0002_one_digest.sql`.
+- Places: `test/one-digest-migration.test.ts:1-123` (`LIBRARY` 19-40, `LATER_RESTORE` 42-45, the three tests 47-123). Its helpers `olderLibrary`, `converted`, `OPEN_RESTORES`, `FAILED_RESTORE`, `assertRefusedWhole` are in `test/migration-fixtures.ts`, which only the four `*-migration.test.ts` files import.
+- Proof: with empty storage and one baseline, no database ever holds the 0001 schema, so no current run executes the statements that this file checks. The Worker runner keeps its own test, `test-worker/migrate.test.ts`, which names no particular migration.
+- Needs a step first: convert every own Instance to the newest schema, then replace the chain with the baseline. The file goes together with migration 0002.
+
+### P25-2 A Highlight on a Reddit comment, planted in the pasted-text test
+- Kind: removal (test fixture and its expectation)
+- What / which older thing it serves: the row `comment_id = 'c1'`, `status = 'gone'` on a Reddit Item is what migration 0002 left of a Highlight made when Threadsift still stored Reddit comments. The test expects that it survives when the pasted text is removed.
+- Places: `test/pasted-text.test.ts:256-259` (the insert), `:271` and `:275` (the expected `["a reply"]`, which becomes an empty list).
+- Proof: only X stores comments today (`THREAD_SOURCES = ["x"]`, `src/core/contract/item-contract.ts:20`), and a Highlight on a comment is saved only against a stored comment (`src/features/item/core/thread-read.ts:25-35`, `highlights.ts:131`). So today's build cannot put a `comment_id` on a Reddit Item. The rows that did exist were set to `gone` by `migrations/0002_one_digest.sql:149`.
+- Needs a step first: none for the test alone; together with P25-5 see there.
+
+### P25-3 `revokeTokens` may be left out of a reset request
+- Kind: removal
+- What / which older thing it serves: `POST /api/owner-key/reset` accepts a body with only `code` and then assumes `false`. That is the request form from before the choice existed (added in 15e9d695, 4 December 2026, to a reset route that already existed).
+- Places: `test/owner-key-reset.test.ts:22`, `:26`, `:50-51`, `:58` (the only callers that leave it out); `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."); `src/features/access/http/access-routes.ts:145` (`?? false`).
+- Proof: the one caller in the product always sends a boolean: `web/src/data/access-api.ts:99-100` takes `revokeTokens: boolean`, and both reset forms fill it from the checkbox (`web/src/access/use-log-reset.ts:82-83`, `use-configured-reset.ts:59`). No guide, skill, bot script, smoke test or tool names the route. Afterwards the field is a plain `z.boolean()`, a request without it gets the normal 400, and the test sends `false`.
+- Needs a step first: none
+
+### P25-4 An Item address with a user name and password, planted in the demo test
+- Kind: unsure (test fixture)
+- What / which older thing it serves: the test writes `https://alice:s3cret@...` straight into `items.original_url`, a stored form that since a230d510 (4 December 2026) no save writes.
+- Places: `test/openapi.test.ts:66` (the `UPDATE`) and the `s3cret` part of the pattern in `:102`. The connection `db` from `:65` stays, because `:77` uses it.
+- Proof: the same test shows at `:63` that saving already removes the credentials. Every insert goes through `itemAddressFor(originalUrl, "owner")` (`src/features/item/core/item-insert.ts:31`), and no code updates `original_url` later. The doubt: a Restore checks credentials only in `waiting_links` (`src/features/backup/core/restore-cell-schemas.ts:52-58`), not in `items.original_url` (`restore-item-cells.ts:13`), so an Export that someone edited by hand could still bring one in. An Export of today's build cannot. Without the planted row the test still proves what the demo needs today: the saved address holds `?token=abc` and the public answers do not. `itemAddressFor` itself stays whole, because saving uses its removal of credentials and the demo its removal of the query.
+- Needs a step first: if the own library may hold an address saved before 4 December 2026, clean `original_url` once. The code would still hide the credentials in a demo, so this is only for tidiness.
+
+### P25-5 Removing a pasted text spares Highlights on comments
+- Kind: removal
+- What / which older thing it serves: `postHighlightsDropped` deletes only Highlights with `comment_id is null`. That condition spares the `gone` Highlights on Reddit comments of the time when Threadsift stored them.
+- Places: `src/features/item/core/item-withdrawal.ts:44-46`; only caller `src/features/item/core/pasted-text.ts:101`; kept alive by `test/pasted-text.test.ts:256-259,271,275` (P25-2).
+- Proof: the caller runs only for Reddit Items (`pasted-text.ts:74`), and such an Item has no Highlight on a comment today (proof in P25-2). Without the condition the delete covers all Highlights of the Item, which for today's data is the same set. What stays needed is the delete itself, with its search parts. `commentHighlightsDropped` (`:36-42`) stays for X.
+- Needs a step first: decide about old Highlights on Reddit comments in the own library. Without the condition they are deleted as soon as the pasted text of that Item is removed.
+
+## Looked old but stays
+- `src/targets/worker/migrate.ts:22-26,43-58` the ledger `d1_migrations` and `migration-applied-by-another-isolate`: the runner stays; two isolates of one build can start on an empty database together (`test-worker/migrate.test.ts`), and the live deploy's `cf d1 migrations apply` uses the same table.
+- `src/targets/worker/handlers.ts:29,55-58` `JobBodySchema.safeParse`: only today's `{ jobId }` is ever sent, but the check merely drops an invalid message and recognises no older form.
+- `src/targets/worker/handlers.ts:26` `ScheduledController.cron`: no code reads it and the history shows none that did; it describes the event Cloudflare sends, not an older build.
+- `src/targets/worker/file-store.ts:61` and `.tmp-` names in `test/node-file-cut.test.ts:95`: a crash during a write leaves such a file today.
+- `src/targets/node/web-routes.ts:47` `/_headers`: the container serves the same web build, which contains that file (`tools/worker-headers.ts:22`, `Containerfile:37`).
+- `src/targets/node/web-routes.ts:38` `/index.html` to `/`: gives the page one address, as the smoke test checks; no older link form is involved.
+- `src/targets/shared/origin-fetch.ts:4-38` status 530 and error 1016: Cloudflare's current answer for an unreachable host.
+- `src/targets/shared/settings.ts:39-41` empty means unset: a container file with an empty value is normal input.
+- `src/targets/shared/settings.ts:13-14` `THREADSIFT_X_API_ORIGIN`, `THREADSIFT_BOT_RELEASE_ORIGIN`: only tests set them, to keep test runs off the network; not for an older build.
+- `src/targets/node/slotted-cli.ts:99-111` no recommendation, model `null`: a CLI whose version cannot be read, or a custom choice without a model, reaches it today.
+- `src/http/access-steps.ts:37-42` `text/ping` and the other form types: copied from Hono's present CSRF rule.
+- `test/owed-reads.test.ts:225` an X Item with no note and `not-requested`: the "auto" choice with no reader connected leaves exactly that (`src/features/x/core/x-reader.ts:42,71-72`).
+- `test/official-box.test.ts:60-75` messages as text and as object: X and Reddit send both forms.
+- `test/passkeys.test.ts:197-202` `https://old.example`: a wrong host is refused; no older address is supported.
+- `test/note-conflict.test.ts:56-63`, `test/pasted-text-tabs.test.ts`: a stale tab of the same build.
+- `test/noted-library.ts:74` key `comment`: the present form of `digests.from_comments`.
+- `test/paged-reads.test.ts:50` status `'lost'`: never a real status; only a careless test value.
+
+## Files
+- read: /home/user/ts-src/test/node-file-cut.test.ts
+- read: /home/user/ts-src/test/node-files-page.test.ts
+- read: /home/user/ts-src/test/node-job-loop.test.ts
+- read: /home/user/ts-src/test/node-network-encoding.test.ts
+- read: /home/user/ts-src/test/note-conflict.test.ts
+- read: /home/user/ts-src/test/note-hostile-text.test.ts
+- read: /home/user/ts-src/test/note-late-save.test.ts
+- read: /home/user/ts-src/test/note-orders.test.ts
+- read: /home/user/ts-src/test/note-page.ts
+- read: /home/user/ts-src/test/note-refused-save.test.ts
+- read: /home/user/ts-src/test/noted-library.ts
+- read: /home/user/ts-src/test/official-box.test.ts
+- read: /home/user/ts-src/test/one-digest-migration.test.ts
+- read: /home/user/ts-src/test/openapi.test.ts
+- read: /home/user/ts-src/test/opening-reads.test.ts
+- read: /home/user/ts-src/test/origin-fetch.test.ts
+- read: /home/user/ts-src/test/outside-server.ts
+- read: /home/user/ts-src/test/owed-reads.test.ts
+- read: /home/user/ts-src/src/targets/node/slots.ts
+- read: /home/user/ts-src/src/targets/node/slotted-cli.ts
+- read: /home/user/ts-src/src/targets/node/unread-body.ts
+- read: /home/user/ts-src/src/targets/node/web-routes.ts
+- read: /home/user/ts-src/src/targets/shared/copy-destination.ts
+- read: /home/user/ts-src/src/targets/shared/crypto.ts
+- read: /home/user/ts-src/src/targets/shared/network-transport.ts
+- read: /home/user/ts-src/src/targets/shared/origin-fetch.ts
+- read: /home/user/ts-src/src/targets/shared/ports.ts
+- read: /home/user/ts-src/src/targets/shared/public-origin.ts
+- read: /home/user/ts-src/src/targets/shared/settings.ts
+- read: /home/user/ts-src/src/targets/worker/file-store.ts
+- read: /home/user/ts-src/src/targets/worker/handlers.ts
+- read: /home/user/ts-src/src/targets/worker/index.ts
+- read: /home/user/ts-src/src/targets/worker/migrate.ts
+- read: /home/user/ts-src/src/targets/worker/network.ts
+- read: /home/user/ts-src/src/targets/worker/own-answers.ts
+- read: /home/user/ts-src/src/targets/worker/page-reader.ts
+- read: /home/user/ts-src/src/targets/worker/ports.ts
+- read: /home/user/ts-src/src/http/access-steps.ts
+- read: /home/user/ts-src/test/own-host-name.ts
+- read: /home/user/ts-src/test/owner-key-lost-answer.test.ts
+- read: /home/user/ts-src/test/owner-key-reset.test.ts
+- read: /home/user/ts-src/test/page-paste.test.ts
+- read: /home/user/ts-src/test/paged-reads.test.ts
+- read: /home/user/ts-src/test/parsers.test.ts
+- read: /home/user/ts-src/test/passage-fixtures.ts
+- read: /home/user/ts-src/test/passkey-device.ts
+- read: /home/user/ts-src/test/passkeys.test.ts
+- read: /home/user/ts-src/test/pasted-text-tabs.test.ts
+- read: /home/user/ts-src/test/pasted-text.test.ts
+- read: /home/user/ts-src/test/pasting-tab.ts
+- read: /home/user/ts-src/test/plan-guard.ts
+- read: /home/user/ts-src/test/planted-row.ts

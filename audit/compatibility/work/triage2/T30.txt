@@ -1,0 +1,136 @@
+<!-- nearest known entries: T30-5, T16-1, T16-7 -->
+### P04-4 `json_valid` guard on the `context` of an AI task
+- Kind: removal
+- What / which older thing it serves: A stored `context` that is not JSON. No known build wrote one; the guard only protects against an unknown stored form.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31` (`readsItem`: `case when json_valid(...) then ... else 0 end`).
+- Proof: `context` has two sources: `JSON.stringify(context)` (`src/features/ai/core/bot-task-kind.ts:34`) and `null` (`bot-verify-task.ts:20`, `ai-tasks.ts:62`). `json_tree(null)` gives no row, so `exists` is already 0 for null. `ai_tasks` is not restored. Introduced with 190f4993 (#1321), without a reason for non-JSON text.
+- Needs a step first: none (open tasks of the owner's Instance hold JSON or null too).
+
+<!-- nearest known entries: T30-15, T11-1, T25-13 -->
+### P06-2 Rule parameters that no caller sets
+- Kind: removal
+- What / which older thing it serves: `selectItems(..., rule)` and `commentReadable(rule, ...)` could read by the "stored" rule. That served the file planning of 654bde46, which has its own reads now.
+- Places: `src/features/item/core/item-selection.ts:58,70`; `src/features/item/core/thread-store.ts:36-41`.
+- Proof: All callers of `selectItems` (`detail-reads.ts:16`, `search-rank.ts:60`, `item-selection.ts:75`) pass two arguments. All callers of `commentReadable` pass nothing or `"current"`. Falls away with P06-1, but is dead without it too.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-1, T17-1, T10-4 -->
+### P10-2 A waiting Verify checks that its own task row has a callback hash
+- Kind: removal
+- What / which older thing it serves: `isNotNull(aiTasks.callbackHash)` told the Verify's own row from a row that a Restore had put under the same id. That was possible only while Exports carried AI tasks.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` (`readTask`); the import of `isNotNull`
+- Proof: Commit a9a050a2 (#863) added it and says "the zip's task with the same id ... It now reads the row only when it holds a callback hash, which a restored task never does". Commit d912940c took `ai_tasks` out of the Export (`test/backup-tables.test.ts:50`, class `work-in-flight`). The id comes from `startBotTask`, which always writes a hash, no code clears a hash, and ids are never reused (`autoIncrement`). Keep `task === null`: a Restore start deletes the row while a Verify waits.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-3, T29-2, T12-2 -->
+### P10-3 The rule for the Grok Bot address is checked again on the saved address
+- Kind: removal
+- What / which older thing it serves: `connectionOf` applies `allowedGrokBotUrl` to the stored address and answers `refused`. Only an address that an earlier build saved under a looser rule can fail it.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26`, and its chain: `refused` in `unreadyAsProvider` (`:35`) and `unreadyAsSave` (`:43`), `GROK_BOT_UNREADY` (`src/core/contract/grok-bot-contract.ts:154`), `X_BOT_STATES` (`src/core/contract/x-settings-contract.ts:12`), `NOTE_OF_BOT_STATE.refused` (`src/features/x/core/x-reader.ts:43`), the note `bot-address-refused` (`src/core/contract/x-read-note.ts:19` and `:52`, `web/src/base/x-text.ts:53`), "the saved address fails the address rule" in `src/features/ai/http/grok-bot-routes.ts:101` and `:114`
+- Proof: The only write of `grok_bot_settings.webhook_url` is `saveGrokBot` (`grok-bot-settings.ts:127`), after `GrokBotInputSchema` refined the address with the same function. The table is not in an Export (`test/backup-tables.test.ts:45`). The host is still refused at the send: `network.post` refuses a non-public host on both targets (`test/grok-bot-network.test.ts`). So the result `refused` of a ping or a task test STAYS for that network refusal; only the "unready" reason goes. Objection to weigh: it is a refusal and not a conversion, so it could also stay as a cheap second security check; no test covers it.
+- Needs a step first: Settings shows a public https address without query, fragment or credentials for the Grok Bot; save it again if unsure.
+
+<!-- nearest known entries: T30-18, T17-2, T19-5 -->
+### P26-6 `ownerKey` in the info file of the screenshot server
+- Kind: removal
+- What / which older thing it serves: The server writes the sample library's owner key into its info file and the schema requires it, but nothing reads it. No link to an older version is known; it is an unused output.
+- Places: `tools/screenshots/info.ts:11`, `tools/screenshots/serve.ts:37`. `Instance.ownerKey` in `tools/sample-instance/instance.ts` stays, because `tools/ui-notes/serve.ts:26` writes it to a file for the owner.
+- Proof: `readInfo` has one caller, `tools/screenshots/shoot.ts:63`, which uses `ids`, `empty`, `base` and `cookie`. The `layout-check` skill (`.claude/skills/layout-check/SKILL.md:25-29`) signs in with the cookie or `signedInWith` and never names the key. It was added in ea72726c (#1451) with no reader. What goes is only the chance to read the key by hand from that file.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-9, T22-4, T22-7 -->
+### P27-16 Addresses of removed Topic pages in a test
+- Kind: removal
+- What / which older thing it serves: `/topics` and `/topics/web%2Edev`, pages removed in ccddf067, which moved the rows from "accepts" to "refuses".
+- Places: `test/address.test.ts:43-44`.
+- Proof: `web/src/base/address.ts` has no case for `/topics`; both take the same path as `/unknown` in the next row (`libraryForm`), which stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-1, T16-3, T16-1 -->
+### P29-4 `callback_hash is not null` in the read of a Verify task
+- Kind: removal
+- What / which older thing it serves: A condition that is always true. It came with the Verify wait in #863; no earlier form that needed it was found.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` (`readTask`), import of `isNotNull` in line 1
+- Proof: `awaitVerifiedDigest` has one product caller, `verifiedByBot` (`src/features/ai/core/bot-verify.ts:22-35`), which passes the id that `startBotTask` just inserted with `callbackHash: credential.hash` (`src/features/ai/core/bot-task-start.ts:88`). No write sets the column back to null: `credentialRenewed` only replaces it, and `moved` does not touch it (`src/core/ai-tasks/ai-task-lifecycle.ts`). Only model tasks have null (`src/features/ai/core/ai-tasks.ts:61`), and their ids never come here. A task that is gone still answers `null`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-12, T18-1, T10-8 -->
+### P29-5 Test plug-in leftovers `shared.test` and `"calls"`
+- Kind: removal
+- What / which older thing it serves: The host `shared.test` served the test of two plug-ins that claim one link. Its partner `second.mts` and that test were deleted in #1162; the order of plug-ins is tested in `test/fetch-read.test.ts` with its own stand-ins.
+- Places: `test/fetchers/first.mts:4`; `test/fetcher-record.ts:11` (the choice `"calls"` of `recordOf`)
+- Proof: `shared.test` stands in no other file. `recordOf` has one caller, `test/fetcher-private-host.test.ts:34`, and it asks for `"asked"`; `test/batch.test.ts:9` imports `calls` directly.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-4, T30-1, T16-3 -->
+### P34-13 The executor `http` in test rows
+- Kind: removal
+- What / which older thing it serves: AI tasks that an HTTP Provider ran. 6a584e54 (#1439) removed those Providers.
+- Places: `test/write-order.test.ts:31`; `test/ai-task-lifecycle.test.ts:54` (`MODEL = "http"`, used at :151, :200, :273, :285).
+- Proof: Today's code writes only `cli` and `grok-bot` (`src/features/ai/core/ai-task-writes.ts:21-22`, `ai-tasks.ts:58`, `bot-task-start.ts:85`). The tests need some executor that is not the bot, so write `cli`; do not delete the cases.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-17, T23-4, T23-1 -->
+### P35-10 Reddit leftovers in the X thread tests
+- Kind: removal
+- What / which older thing it serves: A fixture reply by Reddit's `AutoModerator` ("Remember the rules of the community.") and a test title that says an X thread is stored "like a Reddit thread". The app stores no Reddit thread any more.
+- Places: `test/x-thread-fixtures.ts:59-63`, `test/x-thread-storage.test.ts:20`
+- Proof: No code in `src` names `AutoModerator`; the word is left only in this fixture. No Reddit comment is read or stored since #1438. The reply counts as an ordinary one in `test/x-thread-storage.test.ts` (id ending in 14, total 6), so give it a plain author and text, or drop it and lower the counts.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-19, T05-14, T08-3 -->
+### P38-4 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: They were direct dependencies only so that the alias of the earlier Worker build (Wrangler, then esbuild) could resolve them from the project root. That build was replaced by the Cloudflare Vite plugin.
+- Places: `package.json:36` (`@mixmark-io/domino`), `package.json:51` (`turndown`), their two entries under the root importer in `pnpm-lock.yaml`; the doc sentence `docs/architecture/fetchers.md:21`
+- Proof: 77519df1 wrote the reason into the docs ("esbuild resolves aliases from the project root, so both packages are direct dependencies"). 3e2dc7b1 (#1219) removed the alias lines. Today no source, tool or config file names either package. `defuddle` brings `turndown` as its own optional dependency and `turndown` brings `domino` (`pnpm-lock.yaml:6052-6059`), and neither `pnpm install` in the `Containerfile` (`:15`, `:34`) leaves optional dependencies out. In a copy without both entries and without their root links, `cf build` passed, the bundle still held `domino.createDocument`, and `test-worker/built-worker.test.ts` passed 7 of 7, including the one that turns a page into text. The doc sentence describes the removed alias. The container install was not run.
+- Needs a step first: none (refresh the lockfile with `pnpm install`)
+
+<!-- nearest known entries: T30-21, T05-9, T10-8 -->
+### P38-6 `--disable-warning=ExperimentalWarning` for the core tests
+- Kind: unsure
+- What / which older thing it serves: Silences Node's experimental warnings in test workers. It came with the move to Vitest (157ee3cf) and may serve only an earlier Node.
+- Places: `vitest.config.ts:16` (`execArgv`)
+- Proof: On Node 26.15 `require("node:sqlite")` prints no warning, and three test files (`dev-server-files`, `openapi`, `bot-script-links`) ran without the flag and without a warning. The other files were not run, so another experimental feature may still need it. To settle it, run all core tests without the line and search the output for `ExperimentalWarning`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-4, T10-7, T12-3 -->
+### Q12-17 Test rows with the executor `http`
+- Kind: removal
+- What / which older thing it serves: The removed Providers that were called over HTTP.
+- Places: `MODEL = "http"` in `test/ai-task-lifecycle.test.ts`; `test/write-order.test.ts:31`
+- Proof: Today's code writes only `cli` and `grok-bot` as executor. No product code reads `http`, so only the value in the two tests changes to `cli`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-19, T08-4, T30-20 -->
+### Q14-1 Dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: Direct dependencies added for an esbuild alias of the old Worker build (2effa494, #29). The alias was deleted with the move to the Cloudflare Vite plugin (3e2dc7b1, #1219).
+- Places: `package.json:36`, `package.json:51`; importer entries in `pnpm-lock.yaml:220,265`
+- Proof: No file imports either one and no build file names them. Defuddle brings `turndown` itself (`pnpm-lock.yaml:6052-6059`) and turndown brings domino. In a throwaway copy without both root links, `vite build` passes, the Worker bundle still holds turndown's `lib/turndown.es.js` and domino, and a one-off test got correct Markdown from `defuddle/node`. That test ran in Node, not in workerd.
+- Needs a step first: none (refresh the lockfile, run the Worker test once)
+
+<!-- nearest known entries: T30-19, T05-14, T05-4 -->
+### Q14-2 Doc rule about the removed alias
+- Kind: removal
+- What / which older thing it serves: "The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML." describes the alias of Q14-1.
+- Places: `docs/architecture/fetchers.md:21`
+- Proof: `vite.config.ts` and `vite.web.config.ts` contain no such alias since 3e2dc7b1.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-15, T11-1, T22-6 -->
+### Q14-15 Optional inputs that no production caller gives
+- Kind: removal
+- What / which older thing it serves: Second paths for callers that do not exist; origin not traced.
+- Places: `itemId` of `hasOpenJob` `src/core/jobs/job-rows.ts:50` (the one of `hasOpenJobOf` is used); `Stored.also` `src/features/ai/core/guarded-outcome.ts:27,72`; `taken` of `anchoredOutcome` `src/features/item/core/highlight-publish.ts:34`; `rule` of `selectItems` `src/features/item/core/item-selection.ts:58` (always "current")
+- Proof: I checked every call. `hasOpenJob` has 11 and none passes an Item; nothing sets `also`; the one production call of `anchoredOutcome` (`highlight-restored.ts:62`) omits `taken`, which only `test/item-writers-neighbour.test.ts:69` gives (that test must then change); both calls of `selectItems` omit `rule`.
+- Needs a step first: none
+
+<!-- nearest known entries: T30-14, T21-3, T29-17 -->
+### Q3-14 `isSecureContext` before adding a passkey
+- Kind: removal
+- What / which older thing it serves: no older version; a dead fallback for a page on plain HTTP.
+- Places: `web/src/settings/PasskeyPart.tsx:89`, only `|| !isSecureContext`.
+- Proof: same reason as Q3-13: the passkey part is drawn only for a signed-in owner, and no browser keeps the session cookie in an insecure context. `!usable` and `browserSupportsWebAuthn()` stay, and so does the text `PASSKEY.nowhere`.
+- Needs a step first: none
+

@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H01-20 -> T05-9 (return of the live demo, script, tests, `docs/architecture/ci-releases-and-rollback.md:193`), T05-1 (`--rollback`, `:73`, `:191-192`), T05-6 (`:179-190`, `docs/architecture/decisions-and-evidence.md:95`)
+- H09-8 -> T05-6 (`docs/architecture/ci-releases-and-rollback.md:190`), T05-1 (`:191-192`, the words in `:141`, the last sentence of `:181`), T05-14 (`docs/architecture/access-owner-login-agent-tokens.md:24`)
+- H10-8 -> T05-4 (`docs/architecture/database-and-search.md:44-46`), T05-14 (`docs/architecture/access-owner-login-agent-tokens.md:24`)
+- Q13-11 -> T05-6 (`docs/architecture/ci-releases-and-rollback.md:179-190`, `:118`, `docs/architecture/decisions-and-evidence.md:95`, `AGENTS.md:76`; the section at `:195-200` stays there too), T05-1 (`:191-192`, `:141`, `:181`), T05-9 (`:193`)
+- Q13-22 -> T05-11 (`tools/release.ts:44-59` and `:61-68` are both listed. It keeps the refusal inside `patchBaseline`, because nothing else refuses 1.6.5 after 1.5.0; the find deletes the whole function and brings no fact against that)
+- Q5-11 -> T05-2 (both tools, `docs/architecture/ci-releases-and-rollback.md:71-77`), T05-1 (`:191-192`), T05-6 (`:190`), T06-3 (`:64-69`, the section "A migration that copies a table")
+- Q5-12 -> T06-3 (`docs/architecture/database-and-search.md:34`, `:36-40`, `docs/architecture/export-backup-and-restore.md:38`, and the four statements in `migrations/0008_highlight_note.sql:1-8`), T05-4 (`docs/architecture/database-and-search.md:44-46`). T06-3 already judged that `:35` stays, because it also holds for a baseline. The script's place `0008_highlight_note.sql:44-46` is no place in that file: the find means lines 44-46 of the doc
+- U6-22 -> T05-2 (both tools, `docs/architecture/ci-releases-and-rollback.md:71-77`), T06-3 (`:64-69`)
+- Y46-7 -> T05-11 (every place of the find is listed there, also `tools/release.ts:34`, `:116-122`, `:130`, `:164-176` and the helpers in `tools/release-git.ts`)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

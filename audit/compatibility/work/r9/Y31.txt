@@ -1,0 +1,135 @@
+# Y31
+
+### Y31-1 The Reddit guard in `markedXReplies`
+- Kind: removal
+- What: the join to `items` and the condition `items.source = 'x'`. They only keep out Highlights on comments of Reddit threads, which an older build saved and the update kept.
+- Places: `src/features/item/core/withdrawal-read.ts:217-222` (`markedXReplies`); used at `src/features/x/core/x-check-ids.ts:13` and `src/features/x/core/x-check-locate.ts:101`. Origin of the rows: `migrations/0002_one_digest.sql:149`, which sets Highlights of Reddit Items to `gone` but keeps their `comment_id`.
+- Proof: today only X has comments: `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`), and a CHECK on `threads` says the same. The only insert into `highlights` (`src/features/item/core/highlight-save.ts:51`) takes a comment target, whose text is read from `thread_comments` (`src/features/item/core/highlights.ts:131`). So with empty storage every Highlight with a `comment_id` belongs to an X Item and the condition is always true. `isNotNull(highlights.commentId)` stays.
+- Needs a step first: yes. In the real library, delete the Highlights of Reddit Items that have a `comment_id`, or set that column to null. Otherwise the Daily check would take Reddit comment ids for X post ids.
+
+### Y31-2 `xRepliesOf` tests a source that has one value
+- Kind: removal
+- What: `thread_comments.source = 'x'` in the filter that this share's reads use. It served saved Reddit threads beside X threads.
+- Places: used at `src/features/item/core/withdrawal-read.ts:119,202`; defined at `src/features/item/core/thread-removal.ts:40`. The same test is at `src/features/x/core/x-check-ids.ts:12` and `src/features/x/core/x-check-locate.ts` (`replies`). The column itself, and the CHECK that still allows `reddit` (`src/core/schema/thread-tables.ts:63`), belong to the same chain.
+- Proof: `THREAD_SOURCES` holds only `x`, and `thread-store.ts` copies the source from the Item, which has a thread only when it is an X Item. `migrations/0002_one_digest.sql` deletes the `reddit` rows. The test on `kind` stays, because `more` rows are written today (`src/features/source/core/thread-rows.ts:22`).
+- Needs a step first: the library must have run migration 0002 (no row with `source = 'reddit'` in `thread_comments`).
+
+### Y31-3 `databaseOfKey` leaves keys of another form alone
+- Kind: removal
+- What: the parser with `WHOLE_ID`, `id === undefined`, `rest.length > 0`, `database === ""` and the answer `undefined`. Its only effect is that a key of another form, such as the earlier `threadsift.restore.<id>` without a database name, is not removed on entering a library.
+- Places: `web/src/data/library-entries.ts:6` (`WHOLE_ID`), `:12-20` (`databaseOfKey`); `web/src/data/library-switch.ts:15-19` (`owner !== undefined`).
+- Proof: `keyOf` (`library-entries.ts:22`) is the only writer of the prefix and always writes `<database>.<number>`; the database name is `lower(hex(randomblob(16)))`, so it holds no dot and is never empty. The earlier key form is described in commit 5165a806; d912940c dropped the branch that read it but kept the parser. "Starts with the prefix, and not with the prefix plus this database and a dot" does the same work for every key that today's build writes. It also removes stray old keys, which `forgetLibraryEntries` already does by prefix alone.
+- Needs a step first: none
+
+### Y31-4 Reset for the removed Justification setting
+- Kind: removal
+- What: `.rd-orig .md :is(table, .code) { text-align: start; }`. It took tables and code out of the look setting Justification, which is gone.
+- Places: `web/src/reader/post-text.css:26-28`
+- Proof: commit 61c884d4 added it together with `.rd-orig .md :is(p, li) { text-align: var(--post-align) }`. `--post-align` and `--post-hyphens` no longer exist anywhere in `web`, `design/system`, `extension` or `src`, and no rule sets another `text-align` on `.rd-orig`, `.md` or an ancestor. `start` is the initial value. `text-align: start` on `th, td` (`post-text.css:172`) stays, because browsers centre a `th`.
+- Needs a step first: none
+
+### Y31-5 Spacing resets in `.md` for removed Styles
+- Kind: removal
+- What: `word-spacing: 0` and `letter-spacing: normal` on `.md`. The word spacing undid the Reader's `--body-word-spacing`, which only the removed Styles set to a value other than 0.
+- Places: `web/src/reader/post-text.css:7,10`. Likely the same: `web/src/reader/reader.css:627,633` (`.hl-quote`) and `:900` (`.nt-text`), outside this share.
+- Proof: commit f2110d1e removed `word-spacing: var(--body-word-spacing)` from `.reader` and the variable from every Style. Today `word-spacing` is set to another value only through `--display-word-spacing`, and `letter-spacing` only on headings, labels, marks and titles. None of them contains a `.md`, so both lines repeat the initial value. I proved the older origin only for `word-spacing`. `letter-spacing: normal` on `.il-code` (`:97`) stays, because inline code stands in headings that have tracking.
+- Needs a step first: none
+
+### Y31-6 Names of image failures that nobody reads
+- Kind: removal
+- What: the reasons `too-large`, `not-an-image` and `type-mismatch`, and every `GuardFailure` except `refused`, in the answer of an image download. They fed the stored column of media failures of an earlier schema.
+- Places: `src/features/item/core/image-download.ts:18` (`ImageFailure`), `:26`, `:33-41`, `:65-80`, `:109`
+- Proof: the only caller is `src/features/item/core/article-images.ts:149-158`. It reads `ok` and, for a remote picture, whether `reason` is `refused`; the row stores only `outcome: "failed"`. Commit d912940c removed `MEDIA_FAILURES` from `src/core/schema/media-tables.ts`, which listed the same names, and moved the type here. No test and no log reads them. The checks themselves stay, and so does the difference between refused and failed, because only a failed picture is replaced by the stored one (`lost`).
+- Needs a step first: none
+
+### Y31-7 The Extension's check for an empty stored token
+- Kind: removal
+- What: `token !== ""` beside `token !== undefined`, twice. No part of today's Extension can store an empty token; I found no older build that did.
+- Places: `extension/lib/credentials.ts:42,50`
+- Proof: `storeConfig` has one caller (`extension/lib/change.ts:18`), which runs only for a token that is not null, and `extension/lib/settings.ts:137` sends `null` for an empty field. `token !== undefined` stays for the first start.
+- Needs a step first: none
+
+### Y31-8 Changelog: the place you reached in an Item
+- Kind: removal
+- What: the Unreleased line "The place you reached in an Item is sent again when you leave it within 5 minutes". It describes a fix in Reading progress, which the same section says is gone.
+- Places: `CHANGELOG.md:176`; contradicted by `CHANGELOG.md:30`
+- Proof: `PUT /api/items/{id}/reading-progress` and the web code for it were removed in 0bc2eac0; what is left is the column in `src/core/schema/item-tables.ts:30,54,66`, outside this share. No release has carried the sentence, so it is not history yet, and it would be published as a note of v1.
+- Needs a step first: none
+
+### Y31-9 Changelog: the `search` tool
+- Kind: removal
+- What: the words "and the `search` tool" in an Unreleased line. The tool belonged to the MCP connection, which is gone.
+- Places: `CHANGELOG.md:156`; contradicted by `CHANGELOG.md:20`
+- Proof: the same section says that `/mcp` and its `search`, `read` and `add` tools are gone. The rest of the line describes current behaviour.
+- Needs a step first: none
+
+### Y31-10 Changelog: promise about the three old bot addresses
+- Kind: removal
+- What: "`/api/items`, `/api/items/batch` and `/api/topics` answer only until the next Threadsift bot". It documents the bridge for the installed bot.
+- Places: `CHANGELOG.md:27`; the bridge is `BOT_ADDRESSES` in `src/http/app.ts:15-22`, with its exemption in `AGENTS.md:46`
+- Proof: the sentence is true only while `BOT_ADDRESSES` exists, and roadmap item 3 removes that. Afterwards the three addresses belong in the list of addresses that answer 404 in the same entry.
+- Needs a step first: release and install the bot that uses `/api/v1`, then remove the bridge
+
+### Y31-11 Changelog: "Before you update" for builds that were never released
+- Kind: unsure
+- What: the whole block of steps and breaking changes for someone who comes from an earlier build, such as the conversion at the first start, `guards_restore`, `bot-v24`, `PASSWORD_RESET_CODE` and the removed routes.
+- Places: `CHANGELOG.md:5-44`. Lines 9, 14 and 15 describe the migration chain (`0000_library.sql`, the conversion in 0002 and its guard) and stop being true with one baseline. Line 9 (starts with an empty library) and line 14 (converts the library) also describe two different updates in one section.
+- Proof: there is no `v*` tag, so nobody but the owner can come from an earlier build, and the release tool publishes this section as the notes of the first release. Against removal: the brief keeps past entries, some lines are the only user text about a current fact (the `-wal` and `-shm` files in line 12, `THREADSIFT_PUBLIC_ORIGIN` in line 42), and the owner needs the steps for his own Instances. The heading stays a normal part of a release (`docs/architecture/ci-releases-and-rollback.md:141`).
+- Needs a step first: update and convert every Instance of the owner
+
+### Y31-12 `-webkit-mask-image` beside `mask-image`
+- Kind: unsure
+- What: the prefixed copy of the fade on folded code. It serves only browsers without the plain property (Chrome before 120, Safari before 15.4).
+- Places: `web/src/reader/post-text.css:145`; the same at `web/src/reader/reader.css:568`
+- Proof: the web app calls `Map.groupBy` (`web/src/library/age-groups.ts:26`) and `Promise.withResolvers` (`web/src/settings/running-upload.ts:33`), which rules out Safari before 17.4 and Chrome before 119. Chrome 119 itself stays possible, and I found no stated lowest browser version for the web app. Without the line such a browser shows folded code with a hard edge instead of a fade.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/access-contract.ts` `short`, `setup-short`, `reset-short`: on Cloudflare the owner can set a code that is too short; every refusal code has a sender today.
+- `src/features/item/core/withdrawal-read.ts:171` `older`: compares the Digest with the current text of the Item, not with an older build.
+- `src/features/item/core/withdrawal-read.ts:99` `latest`: a thread of an earlier generation stays while the shown Digest was made from it.
+- `src/features/x/core/x-passage-highlights.ts:125` `heldBySource`: needed when the parts of a post project differently alone than together, for example with a footnote.
+- `src/features/x/core/x-passage-highlights.ts:137,170` `row.start === null`: a Highlight that is no longer found has no start today.
+- `highlights.hint` in `test/supplied-thread-race.test.ts:17`: the place from which a Highlight that was lost is searched again.
+- `extension/lib/credentials.ts:10-11,21` optional fields and the empty answer: first start, and refusal of a corrupt store.
+- `extension/lib/credentials.ts:30` `"setAccessLevel" in`: the Extension supports Chrome and Firefox, which do not offer the same storage methods.
+- `web/src/reader/post-text.css:204` `-webkit-box-decoration-break`: Safari knows only the prefixed form.
+- `web/src/reader/post-text.css:67` `data-task-box`: written by `src/core/contract/projection-markers.ts:15`.
+- `src/core/contract/passkey-wire.ts:14` RS256: passkeys of current Windows devices.
+- `src/core/contract/passkey-wire.ts:22-24` `rawId`, `type`, `clientExtensionResults`: parts of what a browser sends for a passkey.
+- `.github/actions/setup-podman/action.yml` input `storage`: both values are used in `.github/workflows/gate.yml:110,275`.
+- `tools/checks/host-reach.ts:18-25` proxy names in both cases: programs that tests start read one or the other.
+- `web/src/paste/use-card-actions.ts:20` `"field" : "card"`: folds the current origin `queue` into `card`.
+- `CHANGELOG.md:46-189` sentences with "Before, ...": history, except Y31-8 and Y31-9.
+
+## Files
+- ~/.cache/threadsift-compat/src/CHANGELOG.md: read
+- ~/.cache/threadsift-compat/src/src/core/contract/access-contract.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/host-reach.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/image-download.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-reader-controls.ts: read
+- ~/.cache/threadsift-compat/src/test/supplied-thread-race.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/withdrawal-read.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlights-context.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/shell-context.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-card-actions.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/post-direction.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/library-entries.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/XQuote.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/highlights-page-text.ts: read
+- ~/.cache/threadsift-compat/src/smoke/live.spec.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-highlights.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-task.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-long-whole.json: read
+- ~/.cache/threadsift-compat/src/src/core/contract/secret-input.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/Marked.tsx: read
+- ~/.cache/threadsift-compat/src/extension/lib/credentials.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/library-early.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/tree-nodes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/canonical-number.ts: read
+- ~/.cache/threadsift-compat/src/.github/actions/setup-podman/action.yml: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-post-text-root.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/passkey-wire.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/post-text.css: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-focus-moved.ts: read

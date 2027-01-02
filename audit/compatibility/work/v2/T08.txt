@@ -1,0 +1,78 @@
+# T08, hunt round 1
+
+Checked at d87f10a4. "Ran" means in a throwaway copy, which is deleted again.
+
+## Covered
+- P09-3 -> T08-11 (line 1 of the four migrations and `export-backup-and-restore.md:38`; also T06-3)
+- P18-9 -> T08-1 (all three places; also T07-2)
+- P23-4 -> T08-2 (also T05-14)
+- P23-5 -> T08-1 (also T05-5, T07-2)
+- P23-21 -> T08-3
+- P25-4 -> T08-5
+- P37-9 -> T08-7 (the bot and Extension versions in the rule at `ci-releases-and-rollback.md:141` also in T28-8)
+- Q13-2 -> T08-1 (all places, `CHANGELOG.md:14` included)
+- Q13-6 -> T08-3
+- Q13-18 -> T08-7 (the facts it wants kept, `CHANGELOG.md:12,39,42,44`, are all judged there; its `:13` is a fact about two builds, and `export-backup-and-restore.md:36` holds it)
+- Q6-16 -> T08-9 for the tool, `:181` last sentence, `:191`, `:192`; T05-6 for the rest of the Rollback section
+- Q7-16 -> T08-9 and T05-6
+- Q8-19 -> T08-2 for the passkey line; T08-9 and T05-6 for the rest
+
+## Changes to known entries
+
+### CHANGE T08-1
+- From: P09-6 (and the comparison of T08-1 with T05-5, T07-2, T05-4 that it needed)
+- Add places:
+  - `web/src/settings/restore-text.ts:105-106` (`other-release`): no longer "decide at the same time" but delete the last sentence, "Restore it with the release that made it, then update that instance." This is what T07-2 says too.
+  - `web/src/settings/restore-text.ts:132-133` (`OTHER_RELEASE_HELD`): delete "To use the zip, restore it with the release that made it, then update that instance." No test holds either sentence (search for "release that made it" in `test`: nothing). The whole constant goes if the repeated check of the migration goes (T07-6).
+  - `docs/guides/self-hosting.md:167`, the words ", so note which version you run, and restore first and update afterwards": my choice. T08-1 and T05-5 keep them, T07-2 deletes them. They serve no particular old build, but they help only when the running build is not the one that made the copy. What he loses by deleting them: after the disk is lost and `latest` has moved past a migration, nobody has told him in advance which image still restores his Daily copy. Keep "The Instance must run a build with the same database as the one that made the copy." in any case.
+- Correct:
+  - The check of a zip does not work as written. The manifest lies in a folder inside the zip (`manifestName` in `src/features/backup/core/export-format.ts:58-59` returns `<root>/threadsift.json`). Use `unzip -p <zip> '*/threadsift.json'` and read `migration`.
+  - "Keep the two sentences before it and the one after it" for `export-backup-and-restore.md:36`: the one after it ("On Cloudflare, take an Export only after the new Worker serves traffic.") speaks only about the minutes in which two builds run, and T05-4 deletes it. Nothing in T08-1 needs it.
+- The other claim of P09-6, to answer `format` instead of `other-release`, does not hold. T07-6 ("stays") is right: the text of `format` at `restore-text.ts:103-104` says that the zip is not in the export format or is damaged. A good backup would then look broken and might be deleted. `src/features/backup/core/restore-check.ts:52-57` and `src/core/contract/restore-contract.ts:130` stay.
+
+### CHANGE T08-6
+- From: Q13-17
+- Correct: the proposed new reason, "the last unit of the Restore ends every open task", becomes false when T10-4 deletes `supersededTasks` from `src/features/backup/core/restore-finish.ts:35`. Use the reason of T11-2 instead: "the start of the Restore already deleted every AI task, and no task can begin while it holds the library". The code shows both halves. `clearedAtStart` runs `deletedTasks(db, starting)` (`src/features/backup/core/restore-start-clearing.ts:18`) in the batch that starts the Restore (`src/features/backup/core/restore-start.ts:39-42`). The only insert of a task is at `src/core/ai-tasks/ai-task-lifecycle.ts:91`, and T10-4 traces its one caller to a batch that refuses during a Restore. This also answers the question that Q13-17 left open. T08-6 and T11-2 are one change.
+
+### CHANGE T08-9
+- From: Q9-21
+- Add places:
+  - `tools/checks/migration-compare.ts:16` (`SequenceSchema`): delete. Only `sequencesOf` (`:74`) reads it. The entry names `sequencesOf` but not this schema (T05-1 has it).
+- Correct: nothing in the verdict. The remaining places of Q9-21 belong to other entries: `ci-releases-and-rollback.md:71-77` to T05-2, and `:181-190`, `:118`, `:141` and `decisions-and-evidence.md:95` to T05-6. The finder's advice to keep the dry run without `--rollback` agrees with T05-2. Ran: after the removal of `sameText`, `runInTransaction`, `rolledBack` and the option, the linter names `readFileSync` and `sequencesOf` as unused.
+
+### CHANGE T08-10
+- From: P23-10, Q6-15
+- Correct: T08-10 says "my choice, delete now", T05-4 says "delete now" for the same lines. T05-4 is right. The section speaks only about the minutes in which the old and the new Worker run together, it asks for nothing today ("Until v1.0.0 a migration need not avoid that"), and it announces a duty to support that overlap later. No check or link refers to it. What fails in those minutes: a save or a job of the old Worker on a changed table. What the owner does instead: save nothing and start no Export until the new version answers.
+- Verdict changes to: delete now
+
+### CHANGE T08-11
+- From: Q6-15, Q10-2
+- Add places:
+  - `docs/architecture/database-and-search.md:34` (first item under "Migrations"): delete, or write the statements out if the rule is kept, because the named file `0008_highlight_note.sql` goes. T05-3, T10-13 and T01-2 have this line; T08-11 lacked it.
+  - The statements after the first one at the top of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql` and `0008_highlight_note.sql`, and the opening statements of `0004_waiting_links.sql:1-5` (end each open Export, empty `library_changes`, close the jobs of those Exports): go with the chain (T01-1). `0004` has no insert into `guards`.
+- Correct: the rest of Q10-2 is in other entries. `database-and-search.md:36-40` is in T01-2 and T05-3, where `:35`, `:41` and `:42` stay because they also hold for a baseline. So the range `:34-42` of the finder is too wide. The dry run tool is T05-2.
+
+### CHANGE T08-12
+- From: P37-10, Q9-21
+- Add places:
+  - `GLOSSARY.md:143` (avoid "Sheet", "Reader pane"): stays. "Sheet" is a live word in the code for something else, the dialog (`web/src/kit/Dialog.tsx:23-26`, `web/src/library/library.css:524-595`), so the line keeps the Reader apart from it. "Reader pane" is an ordinary wrong name for the Reader.
+  - `GLOSSARY.md:171` (avoid "Read", "Unread", "Started", "Done", "Read state"): stays. All five are ordinary wrong words for Opened. Naming or style only.
+- Correct: `decisions-and-evidence.md:95` stays only while the guide for going back to an older build stays. If the owner chooses T05-6, this line goes with it, as T05-6 says. The two entries contradicted each other here.
+
+## New entries
+
+### R1-T08-1 An exemption in `check:writes` for a constant condition beside an answer that writes nothing
+- Verdict: delete now
+- Merged from: P25-3
+- What it is, and which older thing it serves: `check:writes` refuses a condition that always holds, such as ``current: () => sql`1` ``. One exemption lets it pass when another function of the same object returns `{ writes: [] }`. It fits a declaration of an AI task that had two separate conditions, `current` and `holds`. Since f83b25e0 such a declaration has only `holds`, and the exemption never applied to `holds`.
+- Places:
+  - `tools/checks/writes/write-findings.ts:107-118` (`isWithoutWrites`): delete
+  - `tools/checks/writes/write-findings.ts:717-718` (in `constantGuards`): delete `&&` and the whole line `(HOLDS.test(keyName(node.key) ?? "") || !this.writesNothing(node))`. `HOLDS` stays; the test a few lines above uses it.
+  - `tools/checks/writes/write-findings.ts:746-758` (`writesNothing`): delete
+  - `test/check-writes.test.ts:417-418` ("a constant condition for an answer that writes nothing"): delete. The neighbour at `:314`, which refuses the same object with `holds`, stays.
+- Proof: no object in `src` reaches it. Ran: a print statement in `writesNothing` stays silent when `check:writes` judges today's `src`, and also in the tree of 4f09c6d6 (28 December 2026, #1391), the commit that brought it in. `git grep "writes: \[\]"` finds one function in an object that returns it directly, `rebuild` in `src/features/backup/core/restore-unit.ts:90`; that one returns a promise, which the exemption does not recognise. At 4f09c6d6, `AiKindDeclaration` and `BotOnlyDeclaration` (`src/features/ai/core/ai-kind-types.ts`) both demanded `current` and `holds`. f83b25e0 (30 December 2026, #1435) removed `current` there and with it the last constant one, in `src/features/wiki/core/weekly-kind.ts`.
+- What you tried to save it: T27-9 keeps four shapes that no code has today, because without them an unsafe write passes silently. Here it is the other way round: without the exemption the check gets stricter and misses nothing. "A future kind that stores nothing would be refused": its condition is called `holds`, and that is refused today already (`test/check-writes.test.ts:314`). Any other constant can still be marked with `evenIfOvertaken()`, as `src/features/ai/core/bot-verify.ts:28` does.
+- Must keep working, and how to check it: `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`. Ran with the change: `check:writes` passes on `src`, the only test that failed was the one that goes, the main type check passes, and the linter finds nothing unused.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 28 of the tool, 2 of the test

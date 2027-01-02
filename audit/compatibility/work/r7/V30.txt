@@ -1,0 +1,190 @@
+### V30-1 Different-version prompt on schema failure
+- Kind: removal
+- A failed JSON shape check tells a tab it belongs to another build and offers Reload.
+- Places: web/src/base/calls.ts:7,171 parsedBody, web/src/base/version-message.ts:5, web/src/base/text.ts:327.
+- Proof: No version comparison occurs. Bad same-build responses still fail Zod and throw at web/src/base/calls.ts:172. The other caller at web/src/store/library-deletions.ts:32 treats a missing route as a version mismatch. Retain the delete refusal and remove that special prompt too.
+- Needs a step first: Reload open tabs with the new Instance. An older tab will otherwise lose the specific recovery hint on incompatible responses.
+
+### V30-2 Saved date on each Highlights Item
+- Kind: removal
+- The former SavedTime display still has a required field in the response and fixture.
+- Places: test/highlights-paging.test.ts:27, src/core/contract/highlights-page-contract.ts:19, src/features/item/core/highlights-page.ts:143,162, src/features/item/http/highlights-page-route.ts:26, test/highlights-page.test.ts:72,97.
+- Proof: 5218ebc4 removed SavedTime from HighlightEntry. web/src/highlights/HighlightGroups.tsx:17-26 renders the Item without savedAt. Grouping uses Item id at web/src/highlights/highlight-groups.ts:19. Keep the saved date on library Items.
+- Needs a step first: Update the web bundle and reload tabs alongside the route change. Old parsers require this field.
+
+### V30-3 Entry date in Highlights JSON
+- Kind: removal
+- The old age label used the separate date on each entry.
+- Places: test/highlights-paging.test.ts:20, src/core/contract/highlights-page-contract.ts:25, src/features/item/core/highlights-page.ts:164,172-178.
+- Proof: 5218ebc4 removed the time element. web/src/highlights/HighlightEntry.tsx:18-58 uses the text, kind, ids, note and found flag. The page hook concatenates entries in server order. Keep date through SQL ordering and formatCursor, then omit it from the serialized entries.
+- Needs a step first: Deploy the matching web parser and reload tabs.
+
+### V30-4 Decorative thumbnail alt field on Highlights
+- Kind: removal
+- The Highlights route also pays for the shared imageAlt subquery and sends alt text.
+- Places: src/features/item/core/media-reads.ts:14 IMAGE_VIEW_COLUMNS, src/features/item/core/highlights-page.ts:145,161, src/core/contract/highlights-page-contract.ts:18, web/src/highlights/ItemPicture.tsx:9,19.
+- Proof: The only picture here reads url and explicitly renders an empty alt. Return only the URL when present on this route. Keep alt in shared storage and other views such as web/src/frame/ItemArt.tsx:50.
+- Needs a step first: Ship the corresponding Highlights image schema with the server and reload tabs.
+
+### V30-5 Retired field-area styles
+- Kind: removal
+- Both the field border and focus rules include the old textarea class.
+- Places: web/src/frame/page-parts.css:57,70.
+- Proof: 623d12bd removed the Import page. These are the only field-area occurrences left in the tree. Keep the field and focused input arms.
+- Needs a step first: none
+
+### V30-6 Page-local demo padding
+- Kind: removal
+- The pg container sets an unused --frame-pad override.
+- Places: web/src/frame/frame.css:196.
+- Proof: Only .demo-notice reads it at design/system/components.css:130. The app notice is outside the page at web/src/app/Screen.tsx:69. Reader and panel notices are in the sibling Reader or Masthead trees at web/src/app/Library.tsx:22-24, web/src/frame/PageFrame.tsx:74-75 and web/src/kit/PanelHead.tsx:13. Keep the global token.
+- Needs a step first: none
+
+### V30-7 Topic on loading placeholders
+- Kind: removal
+- The skeleton gives each placeholder data-topic="none".
+- Places: web/src/highlights/LoadingHighlights.tsx:13.
+- Proof: The attribute sets topic and stroke variables. The only stroke use here at web/src/highlights/highlights-page.css:117-120 is overridden with background none for .bones at line 159. No placeholder consumes the topic colour. Keep the real groups' attribute at web/src/highlights/HighlightGroups.tsx:17.
+- Needs a step first: none
+
+### V30-8 Unreachable outer setup failure
+- Kind: removal
+- FAILED duplicates a double failure that the two individual reads already return as data.
+- Places: web/src/bot-setup/BotSetupPage.tsx:11,13-23, web/src/base/use-read.ts:6,19-20.
+- Proof: Both calls inside Promise.all use web/src/base/loaded.ts:7-15 settled, including synchronous throws and aborts. readBotSetup only packages those values. Even two failed requests resolve normally. This is the only useRead caller. Keep the per-read failed states and cancellation guard.
+- Needs a step first: none
+
+### V30-9 Old bot test import path
+- Kind: removal
+- The jobRow re-export preserves the former fixture address.
+- Places: test/bot-task-rows.ts:8, test/grok-bot-provider-runner.test.ts:17.
+- Proof: a155b0fb moved the implementation to test/job-fixtures.ts:22 and left this alias. Import directly as test/grok-bot-provider-walk.ts:9 does. Also switch test/bot-kinds-apply.test.ts:22, test/bot-kinds-stale.test.ts:22, test/bot-task-route.test.ts:12 and test/bot-task-answer.test.ts:9. Keep all assertions.
+- Needs a step first: none
+
+### V30-10 Null sized-image fallback
+- Kind: removal
+- sizedImagesOf silently skips rows lacking a key, width or height.
+- Places: src/features/item/core/media-reads.ts:29-32,39-43,56.
+- Proof: The sole input at src/features/item/core/detail-reads.ts:33 filters both dimensions in SQL. media_stored_has_file at src/core/schema/media-tables.ts:38-40 requires a file key for every stored row, also making the file-key predicate at line 56 redundant. Narrow the query types and keep the SQL dimension filters and stored constraint.
+- Needs a step first: Verify the owner's stored rows satisfy the constraint before relying on it. Repair any inconsistent rows during conversion.
+
+### V30-11 Missing count row in guardHolds
+- Kind: removal
+- The optional access handles a result with no row.
+- Places: src/core/kernel/guards.ts:49-54.
+- Proof: This aggregate has neither grouping nor HAVING. A false WHERE produces one row with count zero, and database failures throw. Preserve the comparison with 1 and fail closed for unexpected database results.
+- Needs a step first: none
+
+### V30-12 Variable page size and missing last row
+- Kind: removal
+- pageTail allows an arbitrary size and a tail beyond an empty or undefined last element.
+- Places: src/core/contract/paging.ts:7-15.
+- Proof: All calls pass PAGE_SIZE (50) at src/features/catalog/core/topic-list.ts:16, src/features/item/core/item-selection.ts:141 and src/features/item/core/highlights-page.ts:172-175. All inputs are dense query rows or mapped objects. When more rows exist, index 49 exists. Keep the short and empty page behavior and test/highlights-page-size.test.ts:31.
+- Needs a step first: none
+
+### V30-13 Zero-use Topic on the agent list
+- Kind: removal
+- ListedTopicSchema allows itemCount zero.
+- Places: src/core/contract/topic-list-contract.ts:4.
+- Proof: src/features/catalog/core/topic-list.ts:11-13 applies TOPIC_IN_USE and counts the identical relationship in the same statement (src/core/kernel/catalog-uses.ts:5-7). Only positive counts can be returned. Keep zero counts for filtered choices elsewhere.
+- Needs a step first: none
+
+### V30-14 Unread refresh tag
+- Kind: removal
+- The refresh object carries an unused kind field.
+- Places: src/features/x/core/x-check-withdraw.ts:23,33,50,57,74,80, src/features/x/core/x-passage-withdraw.ts:39.
+- Proof: Every branch distinguishes the literal absent from an object. Nothing inspects or forwards kind beyond this chain. Keep address for the new fetch and revision for unmoved.
+- Needs a step first: none
+
+### V30-15 X token save refusal variants
+- Kind: removal
+- The save response accepts all X API refusal reasons and carries a nullable status even though saving only seals the token.
+- Places: src/features/x/http/x-api-routes.ts:67-68,137, src/core/contract/x-api-contract.ts:164-166,178.
+- Proof: src/features/x/core/x-api-token.ts:123-141 can return only secret-missing with null status or settings. web/src/settings/use-x-token-form.ts:71 uses kind alone. Narrow the save refusal to the documented cause and omit status on that response. Keep the wider internal refusal model for actual requests to X.
+- Needs a step first: Deploy the matching web parser and reload tabs.
+
+### V30-16 Upstream status in X Verify refusal
+- Kind: removal
+- Verify includes the upstream HTTP status alongside the reason.
+- Places: src/features/x/http/x-api-routes.ts:111-112,149-150, src/features/x/core/x-api-token.ts:208-210, src/core/contract/x-api-contract.ts:166,173.
+- Proof: web/src/settings/use-x-token-form.ts:126-129 displays the reason alone. Only test-worker/built-worker.test.ts:25,165,172 requires the status field. Preserve its redirect and unreachable checks including the observed requests and refusal reasons. Keep internal HTTP status handling and the outer 200.
+- Needs a step first: Ship the changed Verify schema with the route and reload tabs.
+
+### V30-17 Byte label fallback
+- Kind: removal
+- scaled defaults to B on a missing unit.
+- Places: web/src/settings/export-text.ts:83,93-100.
+- Proof: byteLabel starts at index 0 and the only recursion increments while below the last index. Even an oversized value stops at TB.
+- Needs a step first: none
+
+### V30-18 Missing ids in the Related Items fixture
+- Kind: removal
+- Both destructured ids default to zero.
+- Places: test/related-dropped.test.ts:35-44.
+- Proof: All five constant pairs contain both ids. A tuple type can express that without inventing ids. Keep the withdrawal assertions.
+- Needs a step first: none
+
+### V30-19 Missing source text during write mutations
+- Kind: removal
+- withLosses substitutes empty text for a missing module.
+- Places: test/check-writes-guards.test.ts:10-12,42-51.
+- Proof: tools/checks/writes/source-model.ts:222-224 constructs modules from the same TEXTS keys copied into texts. Mutation only replaces values at existing paths. A missing path would be a test setup error and should fail explicitly.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/contract/item-cursor.ts:30-64 emits all three forms today, including unprefixed saved-newest and undated posted-newest.
+- src/core/kernel/guards.ts:11,40 supports both SQLite error formats and the current write checker marker.
+- src/features/ai/core/bot-step.ts:117,134,149-168 handles concurrent callbacks, expired claims and retries. src/features/ai/core/bot-task-apply.ts:15-23 rejects unreadable stored answers instead of interpreting them as an older form.
+- src/features/x/core/x-part-withdraw.ts:21-30,55,78 allows a revision race and a surviving Digest (src/features/x/core/x-passage-withdraw.ts:47-57). The older flag in test/item-reads-neighbour.test.ts:108 compares generations.
+- src/features/x/http/x-api-routes.ts:95,123-126 handles conflicting saves and Restore while Check now runs.
+- test/export-refused-records.test.ts:29-55,111 and web/src/settings/export-text.ts:34 warn about data Restore refuses. GitHub descriptions enter as unrestricted strings at src/features/github/core/github-fetch.ts:27 while Restore caps them at src/features/backup/core/restore-cell-schemas.ts:15,48. Keep malformed data tests.
+- web/src/settings/export-text.ts:22,78 still applies to bulk saves through web/src/paste/batch-run.ts:47-64 after the Import page disappeared.
+- test/sweep.test.ts:61,73 and test/restore-highlights.test.ts:33 protect current interruption recovery and reattachment.
+- web/src/kit/use-load-more-focus.ts:25-30 brands the handler required by web/src/kit/LoadMore.tsx:21 and distinguishes keyboard use from pointer clicks.
+
+## Files
+- test/export-refused-records.test.ts — read
+- test/highlights-page-fixtures.ts — read
+- test/highlights-page-size.test.ts — read
+- test/related-dropped.test.ts — read
+- test/restore-highlights.test.ts — read
+- test/session-fixtures.ts — read
+- test/sweep.test.ts — read
+- src/core/contract/item-cursor.ts — read
+- src/core/contract/topic-list-contract.ts — read
+- src/core/kernel/guards.ts — read
+- src/features/ai/core/bot-step.ts — read
+- src/features/ai/core/bot-task-apply.ts — read
+- src/features/item/core/media-reads.ts — read
+- src/features/x/core/x-check-withdraw.ts — read
+- src/features/x/core/x-part-withdraw.ts — read
+- src/features/x/http/x-api-routes.ts — read
+- test/check-writes-guards.test.ts — read
+- test/grok-bot-provider-runner.test.ts — read
+- test/highlights-paging.test.ts — read
+- test/item-reads-neighbour.test.ts — read
+- tools/readme-images/views.ts — read
+- web/src/frame/Filters.tsx — read
+- web/src/frame/PageFrame.tsx — read
+- web/src/frame/TopicLink.tsx — read
+- web/src/frame/frame.css — read
+- web/src/frame/style-parts.ts — read
+- web/src/highlights/HighlightGroups.tsx — read
+- web/src/highlights/HighlightsPage.tsx — read
+- web/src/highlights/ItemPicture.tsx — read
+- web/src/highlights/LoadingHighlights.tsx — read
+- web/src/kit/PlaceLink.tsx — read
+- web/src/kit/use-load-more-focus.ts — read
+- src/core/contract/paging.ts — read
+- src/features/catalog/core/catalog-budget.ts — read
+- test/bot-task-rows.ts — read
+- web/src/base/calls.ts — read
+- web/src/bot-setup/BotSetupPage.tsx — read
+- web/src/bot-setup/bot-setup-page.css — read
+- web/src/frame/Masthead.tsx — read
+- web/src/frame/PagesMenu.tsx — read
+- web/src/frame/PrimaryNav.tsx — read
+- web/src/frame/page-parts.css — read
+- web/src/highlights/HighlightsBody.tsx — read
+- web/src/kit/LoadMore.tsx — read
+- web/src/settings/export-text.ts — read

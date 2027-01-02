@@ -1,0 +1,380 @@
+A: 2, B: 1, C: 1, wrong: 0, changes kept: 0, changes dropped: 0
+## Kept
+### R5-T29-2 Old custom CLI values that Save refuses
+- Class: A (pre-#899 custom model and effort values)
+- Verdict: delete after a step
+- Merged from: H09-9
+- What it is, and which older thing it serves: Commit 72853412 deliberately allowed reads of older invalid preferences so the owner could replace them after Save started rejecting them.
+- Places:
+  - `src/core/contract/provider-families.ts:6-13` (`blankAsUnset`): import `isReadableText` from `./plain-text.ts` and add `.refine(isReadableText)` before `.trim()`. Keep limits, optional fields and the custom rule at `src/core/contract/provider-families.ts:25-30`.
+  - `src/core/contract/ai-settings-contract.ts:71-75` (`CliSettingsViewSchema`): move above the input union, after `cliProvider`. Retain the view use at `src/core/contract/ai-settings-contract.ts:92`.
+  - `src/core/contract/ai-settings-contract.ts:5,17-31` (`AiSettingsInputSchema`): remove the readability import and `cliField`. Replace the first union arm with the shared CLI schema. Keep the options destructuring, provider shape and strict bot input.
+- Proof: `src/features/ai/http/ai-routes.ts:53,104` validates Save before `src/features/ai/core/ai-settings.ts:78-86` sends the input to `chosenProviderWrite` at `src/features/ai/core/provider-row.ts:35-49`. Its other caller at `src/features/ai/core/bot-provider.ts:48` writes only bot settings. Stored CLI rows already use the shared schema at `src/features/ai/core/provider-row.ts:15-29`.
+- What you tried to save it: CLI discovery, retries, demo and sample data supply no alternate custom writer. Restore excludes settings from `BACKUP_TABLES` at `src/features/backup/core/backup-tables.ts:27`. The copy at `migrations/0002_one_digest.sql:75` can preserve older values.
+- Must keep working, and how to check it: For both providers test model alone and effort alone, trimming spaces, limits and rejecting all-blank input. Reject leading tabs, embedded NUL, U+0085 and lone surrogates on Save and read. Check `test/grok-bot-provider-save.test.ts` and typecheck.
+- Step first: Privately run `SELECT id, hex(model), hex(effort) FROM settings WHERE cli_choice='custom';` on each Instance. Decode each hex value as strict UTF-8. Flag decoding errors and U+0000–001F or U+007F–009F before trimming (`src/core/contract/plain-text.ts:5-8`). Hex preserves embedded NUL. Re-save flagged rows in current Settings with valid values in at least one field, clearing unwanted fields, or choose CLI defaults. Recheck. The tightened reader at `src/features/ai/core/ai-load.ts:43` would fail even before a corrective Save.
+- Goes before or with: Convert before deploying the tighter parser or copying settings into a new baseline.
+- Rough lines that go: about 10 net
+
+### R5-T29-3 General missing-response helper left after Topics and Import
+- Class: A (Topic overview retry, Topic page and Import state requests)
+- Verdict: delete now
+- Merged from: Q10-11, Q14-37, Q14-65
+- What it is, and which older thing it serves: The general method, absent status, options and intermediate null result supported callers that have gone away.
+- Places:
+  - `web/src/base/calls.ts:192-203` (`parsedOrNull`): delete the helper, including the default counted by R1-T29-2.
+  - `web/src/base/calls.ts:210-212` (`parsedOrGone`): await `callOk("GET", path, { signal, tolerates: [404] })`. Return `"gone"` for 404 and otherwise `pick(await parsedBody(response, schema))`.
+- Proof: f281ae24 introduced the helper. b87c1ff3 moved the Topic overview POST/409 off it. ccddf067 and 623d12bd removed the last external calls for Topics and Import. Only the local GET/404 call remains.
+- What you tried to save it: All three reads at `web/src/store/api.ts:36-50` use object schemas at `src/core/contract/item-route-wire.ts:15,30,32`. A successful null body cannot mean gone. Preserve a false pending value and the optional signal.
+- Must keep working, and how to check it: Check 200 projections, 404 without parsing, cancellation, 500 rejection and invalid response rejection through `web/src/base/calls.ts:148-173`. Run `test/opening-reads.test.ts`.
+- Step first: none
+- Goes before or with: supersedes only the `web/src/base/calls.ts:197` edit of R1-T29-2
+- Rough lines that go: 11
+
+### R5-T29-4 Module exports with only local uses
+- Class: B
+- Verdict: delete now
+- Merged from: Q14-60, Q14-61, Q14-63, Q14-64, Q14-67, Q14-76, Q14-78, Q14-79, Q14-80, Q14-81, Q14-82, Q14-84, Q14-85, Q14-87, Q14-88, Q14-92, Q14-95, Q14-98, Q14-101, Q14-102, Q14-105, Q14-106, Q14-107, Q14-108, Q14-109, Q14-110
+- What it is, and which older thing it serves: 26 unused module bindings. The declarations all have current local uses. No common older caller established.
+- Places:
+  - `web/src/data/keeping-api.ts:56` (`DropResult`): remove only `export`. Keep uses at :64.
+  - `web/src/data/reset-retry.ts:12` (`Outcome`): remove only `export`. Keep uses at :14,41.
+  - `web/src/base/route-state.ts:12` (`Opener`): remove only `export`. Keep uses at :17,20,76,136.
+  - `web/src/base/route-state.ts:32` (`Write`): remove only `export`. Keep uses at :36.
+  - `src/http/route-input.ts:35` (`cursorParam`): remove only `export`. Keep uses at :73,86.
+  - `src/core/waiting-links/waiting-rows.ts:39` (`Unopened`): remove only `export`. Keep uses at :100.
+  - `web/src/paste/use-paste.ts:69` (`shownOf`): remove only `export`. Keep uses at :124.
+  - `web/src/paste/use-paste.ts:23` (`Save`): remove only `export`. Keep uses at :50,180.
+  - `web/src/paste/PasteBox.tsx:21` (`Paste`): remove only `export`. Keep uses at :31,78.
+  - `web/src/paste/batch-run.ts:7` (`Sent`): remove only `export`. Keep uses at :11,31.
+  - `web/src/paste/batch-run.ts:16` (`Outcome`): remove only `export`. Keep uses at :37.
+  - `src/features/item/core/item-selection.ts:97` (`itemFound`): remove only `export`. Keep uses at :187.
+  - `src/features/item/core/item-selection.ts:106` (`ORDER`): remove only `export`. Keep uses at :132,137.
+  - `test/served-reads.ts:30` (`SAVED_PAGE`): remove only `export`. Keep uses at :37.
+  - `src/features/ai/core/grok-bot-settings.ts:20` (`SavedGrokBot`): remove only `export`. Keep uses at :23,35.
+  - `src/features/item/core/revision-raised.ts:9` (`revisionRaised`): remove only `export`. Keep uses at :17.
+  - `src/features/paste/core/open-link.ts:43` (`Opened`): remove only `export`. Keep uses at :47.
+  - `src/features/x/core/x-paragraph.ts:32` (`Item`): remove only `export`. Keep uses at :45,64,75,76,91,104,126,151.
+  - `src/features/x/core/x-passage.ts:8` (`StoredPost`): remove only `export`. Keep uses at :12,32,116.
+  - `src/features/x/core/x-api-spend.ts:66` (`Reservation`): remove only `export`. Keep uses at :84,95,123.
+  - `src/features/x/core/x-check-charge.ts:43` (`Reserved`): remove only `export`. Keep uses at :54.
+  - `src/features/x/core/x-oembed.ts:53` (`Checked`): remove only `export`. Keep uses at :221,250,279.
+  - `src/features/x/core/x-check-wire.ts:124` (`Listed`): remove only `export`. Keep uses at :126.
+  - `src/features/x/core/x-check-wire.ts:157` (`Read`): remove only `export`. Keep uses at :162.
+  - `src/features/x/core/x-check-wire.ts:172` (`Downloaded`): remove only `export`. Keep uses at :181.
+  - `src/features/x/core/x-api-metered.ts:14` (`Meter`): remove only `export`. Keep uses at :61.
+- Proof: This is a private application (`package.json:4`). The imports use other bindings. In particular, consumers of StoredPost use x-oembed, and consumers of Opened use x-check-wire. No export here is needed to infer an exported function’s return type. The earlier check reported both TypeScript projects passed with all 26 modifiers removed.
+- What you tried to save it: Checked imports and local references, including tests. The earlier search also found no reflective consumer. Keep each underlying declaration.
+- Must keep working, and how to check it: Keep the functions, constants, inferred return types and fixtures intact. Run `pnpm run typecheck` after removing the modifiers.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0, 26 export keywords
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T29-1 Missing unit in an Export size (H04-14): The fallback at `web/src/settings/export-text.ts:96` only covers the possibly undefined indexed type under `tsconfig.json:12`. The dense tuple, bounded recursion and zero start at `web/src/settings/export-text.ts:83,94,100` guarantee a unit. This is the type-only default exception.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T29-1, R5-T29-2, R5-T29-3, R5-T29-4. Earlier mappings only: H02-15 and Q10-1 → T29-4, H04-11 → T29-11, Q11-7 → T29-9 and R3-T29-1. No CHANGE entries.
+
+A: 1, B: 5, C: 5, wrong: 0, changes kept: 0, changes dropped: 0
+
+## Kept
+
+### R5-T29-101 Four module exports with only local uses
+- Class: A (former Digest response and web list paging, counted once for the grouped entry). Two individual exports below are B.
+- Verdict: delete now
+- Merged from: Q14-112, Q14-114, Q14-116, Q14-117
+- What it is, and which older thing it serves: Four unused export modifiers. All four definitions still have local uses.
+- Places: Remove only `export` from `src/core/contract/item-contract.ts:36` (DIGEST_OUTCOMES) and `src/core/contract/item-cursor.ts:7` (SavedPosition). Do the same for the two B cases at `src/features/access/core/owner-keys.ts:43` (TimedKey) and `src/core/contract/waiting-contract.ts:40` (ServiceTroubleSchema).
+- Proof: fc8e5564 removed the digest-fields.ts schema import and e0f70e5e removed the saved-order comparisons in list-paging.ts. No previous importer found for the other two. Whole-tree name matches are confined to each defining module.
+- What you tried to save it: Inferred types cross module boundaries. Local definitions still supply DigestOutcome, cursor types, key results and service validation.
+- Must keep working, and how to check it: Typecheck app and Extension.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0, four modifiers
+
+### R5-T29-103 Unread codes on Cancel and Resume
+- Class: B
+- Verdict: delete now
+- Merged from: Q4-28
+- What it is, and which older thing it serves: Four machine-readable fields on private Restore actions. The conflict codes date to 9b0b8b6e. No former machine reader established.
+- Places:
+  - `src/features/backup/http/restore-route-text.ts:58,63,68,90` — drop only code from FINISHED, NOT_RESUMABLE, SUPERSEDED and PARTS_GONE. At `src/features/backup/http/restore-route-text.ts:86` remove the code claim from RESUME_WITHOUT_PARTS.
+  - `src/features/backup/http/restore-routes.ts:149-152,167,170-173` — describe Cancel 409 and Resume 400/409 with `ErrorResponseSchema.pick({ error: true })`. Drop both 409 descriptions’ code claims.
+  - `src/core/contract/restore-contract.ts:156-159` — delete RestoreAnswerCode and use RestoreErrorCode in both generic positions of restoreAnswerSchema.
+  - `test/restore-run.test.ts:6,23,164-167` — delete the helper import, AnswerSchema and code comparison. Keep the 409 and final state assertions at `test/restore-run.test.ts:163,168`.
+  - `CHANGELOG.md:3` — record the answer change under Unreleased.
+- Proof: `web/src/settings/restore-api.ts:75-85` ignores both bodies. `web/src/base/calls.ts:148-161` tolerates the statuses without parsing. The handlers at `src/features/backup/http/restore-routes.ts:257-260,277-282` send these objects directly. Neither action is in the script API after fc8e5564 (`CHANGELOG.md:27`).
+- What you tried to save it: Another tab can supersede a run and a sweep can remove parts. Preserve every core result, HTTP status, explanation and refresh. Keep PARTS_MISSING at `src/features/backup/http/restore-route-text.ts:75-78` for Start.
+- Must keep working, and how to check it: Check restore-run and restore-upload, including Cancel after completion and Resume after part expiry.
+- Step first: none
+- Goes before or with: T29-2, T29-6 and R5-T29-106. Preserve R3-T29-7’s 404 handling.
+- Rough lines that go: 11
+
+### R5-T29-106 Zip failures in the immediate Restore error parser
+- Class: B
+- Verdict: delete now
+- Merged from: S10-9
+- What it is, and which older thing it serves: Eleven zip failures accepted as immediate errors only occur in Restore status.
+- Places:
+  - `src/core/contract/restore-contract.ts:142-147` — narrow the RESTORE_REFUSALS spread in RESTORE_ERROR_CODES to incomplete-upload and too-many-entries. Retain all three conflicts.
+  - `web/src/settings/restore-text.ts:120` — check REFUSAL_TEXT against `Record<RestoreErrorCode | RestoreRefusal, string>` to retain exhaustive status text.
+- Proof: `web/src/settings/restore-api.ts:24-73` reads Create and Part 409 and Start 400/409. The exhaustive branches at `src/features/backup/http/restore-routes.ts:181-192,204-215,226-241` send only the five retained codes. Resume’s missing parts also use a retained code.
+- What you tried to save it: Keep plain validation errors and the full RestoreRefusalSchema at `src/core/contract/restore-contract.ts:140,268`. A corrupt zip still needs the GET failure message at `web/src/settings/restore-text.ts:183`.
+- Must keep working, and how to check it: Typecheck, check restore-upload and restore-check, and verify GET reports a bad zip.
+- Step first: none
+- Goes before or with: R5-T29-103. Keep both Start codes.
+- Rough lines that go: 0 net, eleven values leave one union
+
+### R5-T29-107 Retry time alongside a usable log reset code
+- Class: B
+- Verdict: delete now
+- Merged from: S11-11, S21-14
+- What it is, and which older thing it serves: Unread nextAt on both live-code replies since f9abb515.
+- Places:
+  - `src/core/contract/access-wire.ts:57` — remove nextAt only from the numeric issuedAt arm of ResetCodeWrittenResponseSchema.
+  - `src/features/access/core/log-recovery.ts:26,110` — delete the written result’s nextAt field and calculation.
+  - `src/features/access/http/access-routes.ts:157,161,168-169` — delete the early destructuring and both live fields. Use `nextAt: request.nextAt` in the spent branch.
+  - `src/features/access/http/access-contract.ts:126` — limit writeResetCodeRoute’s nextAt explanation to all live codes spent.
+  - `CHANGELOG.md:3` — record the answer change under Unreleased.
+- Proof: `web/src/access/use-log-reset.ts:20-26` reads nextAt only for null issuedAt. Live codes use useWithinMs. This container-only route is outside the v1 script API. `test/owner-key-reset.test.ts:151` checks written through the shared parser.
+- What you tried to save it: Two tabs can spend every code during the write limit. Keep the recent result at `src/features/access/core/log-recovery.ts:29,98`, spent schema at `src/core/contract/access-wire.ts:63` and retry message at `web/src/base/reset-messages.ts:30`.
+- Must keep working, and how to check it: Check owner-key-reset and written, recent live and spent container replies.
+- Step first: Reload open reset tabs at cutover. The prior parser at `web/src/data/access-api.ts:117` requires the field on live replies.
+- Goes before or with: coordinate prose with T29-2
+- Rough lines that go: 4
+
+### R5-T29-108 Owner codes on invalid batch requests
+- Class: B
+- Verdict: delete now
+- Merged from: S11-12
+- What it is, and which older thing it serves: An unused inherited code field in the v1 batch 400 contract.
+- Places: `src/core/contract/batch-wire.ts:20` — omit code from BatchInvalidSchema using `ErrorResponseSchema.pick({ error: true }).extend(...)`. Keep the optional field. Record the v1 schema correction under Unreleased at `CHANGELOG.md:3`.
+- Proof: `src/features/paste/http/batch-routes.ts:59-65,97` returns error and sometimes field. Malformed JSON can produce plain error at `src/http/refusals.ts:54`. Admission refusals use 401, 429 or 503 at `src/features/paste/core/paste-refusal.ts:123-125`. No batch 400 sets the inherited code from `src/core/contract/error-wire.ts:39-42`.
+- What you tried to save it: Preserve owner codes elsewhere, plain errors for missing links, and indexed or import errors.
+- Must keep working, and how to check it: Check batch and openapi, including `test/batch.test.ts:212-214` for the indexed field.
+- Step first: none
+- Goes before or with: before T29-2’s document comparison. Independent of R5-T29-109.
+- Rough lines that go: 0, one inherited field removed
+
+### R5-T29-111 Extra accepted statuses in the demo probe
+- Class: B
+- Verdict: delete now
+- Merged from: S16-5
+- What it is, and which older thing it serves: Two impossible allowances on the file probe. ccddf067 removed the Topic probe, but the file probe already accepted both statuses.
+- Places: `test/openapi.test.ts:96-97` — remove 200 and 400 from the file alternative. Expect 404 there and 200 elsewhere.
+- Proof: `test/openapi.test.ts:54-64,89-95` saves an article without images and asks for file 1. Both strings satisfy FileParamsSchema at `src/features/item/http/file-routes.ts:13`. With no published image, servedImage returns null at `src/features/item/core/image-serving.ts:21-37` and the handler answers 404 at `src/features/item/http/file-routes.ts:40-46`.
+- What you tried to save it: A real published image can return 200. Preserve that separate case and the demo cache and no-write checks.
+- Must keep working, and how to check it: Check openapi and item-files with the precise file expectation confined to this fixture.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0, two allowed statuses
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T29-102 Missing opening in the short-link test: Removing optional chaining at `test/short-link-hops.test.ts:66` simplifies one assertion. The lookup already promises an Opening and supplies one on a miss at `src/features/paste/core/open-link.ts:157,209`.
+- R5-T29-104 Refusal fields under the wrong statuses: All fields are live. Splitting `src/core/contract/error-wire.ts:44-48` into status-specific schemas rewrites the description of current 401, 403 and 413 responses at `src/http/openapi.ts:60-68` and `src/features/paste/http/save-route.ts:65`.
+- R5-T29-105 Empty scopes for a demo visitor: Both calls exclude visitors via `src/http/access.ts:149-154`, but deleting the visitor arm at `src/http/token-scopes.ts:60-63` breaks the exhaustive switch. Throwing instead supplies a new policy for that type.
+- R5-T29-109 Refusal code on a successful batch result: The optional code at `src/core/contract/batch-wire.ts:27-30` serves real refusals. Restricting combinations requires a new union and replacement reader logic at `web/src/paste/batch-run.ts:60-61` and `test/batch-fixtures.ts:12`.
+- R5-T29-110 Immediate retry after exhausting X verification: `src/core/jobs/job-retry.ts:9-14` explains the duplicate lookup. Removing only the fallback at `src/features/x/core/x-verify-job.ts:39-44` leaves a possibly undefined delay. Sharing and narrowing the lookup is a type-driven rewrite.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T29-101, R5-T29-102, R5-T29-103, R5-T29-104, R5-T29-105, R5-T29-106, R5-T29-107, R5-T29-108, R5-T29-109, R5-T29-110, R5-T29-111
+
+A: 3, B: 0, C: 7, wrong: 0, changes kept: 0, changes dropped: 0
+## Kept
+### R5-T29-116 Reader pane without a Reader
+- Class: A (old side pane, replaced in 5218ebc4)
+- Verdict: delete now
+- Merged from: S26-6
+- What it is, and which older thing it serves: In the parent of 5218ebc4, `web/src/Library.tsx:32-33,40,49-51` mounted the side pane for a populated list even without an open id. `web/src/ReaderPane.tsx:78` showed a placeholder.
+- Places:
+  - `web/src/app/Library.tsx:15,23`: stop destructuring `covered` here and mount on `Reader !== null`.
+  - `web/src/reader/ReaderPane.tsx:22,35`: require `ReaderComponent` and test only `item === null`.
+- Proof: The sole mount reads the same open id at `web/src/app/Library.tsx:16` that defines covered at `web/src/library/use-library-view.ts:57`. `web/src/app/lazy-pages.tsx:49-52` returns null only for a closed reader.
+- What you tried to save it: A loading chunk suspends and a failed import throws. A pending or deleted Item can still be null with a loaded Reader. Keep the unread view and the hook's list result.
+- Must keep working, and how to check it: Run typecheck. Open the list, open a deep link before data arrives and retry a failed lookup.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0, one prop alternative and condition
+
+### R5-T29-120 Model and effort choices without help
+- Class: A (API model lists removed in 6a584e54)
+- Verdict: delete now
+- Merged from: S33-15
+- What it is, and which older thing it serves: Before 6a584e54, a non-CLI provider other than Workers AI could supply a live model list with neither help nor a fixed-list hint. See that commit's parent at `web/src/settings/AiFields.tsx:42-52,68,93-96`, `src/features/ai/core/provider-models.ts:45-48` and `web/src/settings/AiModelFields.tsx:183-190`.
+- Places:
+  - `web/src/settings/ChoiceList.tsx:6,22,124,156,178`: require help and described strings, always form the help id and append the error id only on error. Remove the joined import.
+  - `web/src/settings/AiModelFields.tsx:12,34-41,109`: return a string by joining model and catalog text with one space. Prefix the documentation hint and a space only for fixed lists. Drop the joined import.
+- Proof: The only instances at `web/src/settings/AiModelFields.tsx:102-109,143-150` pass model help or constant effort help. Both CLI entries at `web/src/settings/ai-text.ts:127-148` have model and catalog text. `web/src/kit/FormField.tsx:24-27` returns undefined only if every part is absent.
+- What you tried to save it: No recommendation selects fallback text. A live list omits only the documentation prefix. Typed effort uses FormField. Keep optional help on AiSelect and the general joined function.
+- Must keep working, and how to check it: Run typecheck. Check accessible descriptions for fixed and live lists and after a model error.
+- Step first: none
+- Goes before or with: independent of R5-T29-121
+- Rough lines that go: two imports and a conditional
+
+### R5-T29-122 Extra focus conditions on token rows
+- Class: A (separate question and focus state replaced in 82a6a08c)
+- Verdict: delete now
+- Merged from: S34-10
+- What it is, and which older thing it serves: Cancelling and asking again could leave both ids set to the same token in the parent of 82a6a08c at `web/src/TokenList.tsx:10-25`. The budget check is independently dead (B) since c7e750ab introduced it with idle-only focus, counted once with the revoke check under this id.
+- Places:
+  - `web/src/settings/TokenRow.tsx:284-287`: pass `focusRevoke` and `focusBudget` directly to `useRowFocus`.
+- Proof: The single mount at `web/src/settings/TokenList.tsx:146-163` derives each flag only from its own idle flow. In idle, `web/src/settings/token-revoke.ts:16-18` yields no asked id and `web/src/settings/token-budget.ts:32-34` returns idle for every row.
+- What you tried to save it: Budget and revoke actions may overlap, but each veto checks its own flow from the same render. Keep the actual asking and budget props for rendering the controls.
+- Must keep working, and how to check it: Run `token-controls` and `token-scopes`. Check keyboard focus after cancelling revocation and saving a budget in the browser.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0, two impossible vetoes
+
+## Changes kept
+None.
+## Tidying only
+- R5-T29-113 Missing result mistaken for an X limits conflict: The nullable lookup at `src/features/x/core/x-api-token.ts:182` requires a replacement assertion under `src/core/jobs/job-waiting.ts:160-181`. Empty RETURNING results still signal conflicts.
+- R5-T29-114 Verification capacity in the Digest failure map: Verify returns bot-busy without a task at `src/features/ai/core/bot-verify.ts:32`, but `src/core/contract/digest-failure.ts:30-60` calls the exhaustive conversion for every schema option. Removing the case requires a new filter and narrower contracts at `src/features/ai/core/ai-tasks.ts:29` and `src/features/ai/core/ai-kind-types.ts:57`.
+- R5-T29-115 Empty session substitute on guarded delete: The second cookie read at `src/features/item/http/guarded-delete-route.ts:71-73` remains nullable after middleware. Replacing the default requires another guard.
+- R5-T29-117 Settings heading on the expired reset screen: Reset supplies constants at `web/src/access/ResetScreen.tsx:27-28`. Inlining them in `web/src/kit/Countdown.tsx:35-37` only moves the heading choice and its class.
+- R5-T29-118 Settings heading and row props without help: Narrowing wrapper types at `web/src/kit/SettingParts.tsx:111,123` removes no behavior. The shared NamedPart still handles optional help at line 68.
+- R5-T29-119 Silent one-time announcements without a provider: The context is nullable at `web/src/base/field-voice-context.ts:16`. Replacing optional access at `web/src/kit/use-say-once.ts:11,19` with an explicit missing-provider failure requires a new guard.
+- R5-T29-121 Silent omission of custom fields for an offered CLI: The partial map at `src/core/contract/ai-settings-contract.ts:103-107` permits a missing key. Throwing at `web/src/settings/AiFields.tsx:11-13` changes malformed-view handling and retains the check.
+## Wrong
+None.
+## Changes dropped
+None.
+## Covered
+R5-T29-112 (stays, excluded), R5-T29-113, R5-T29-114, R5-T29-115, R5-T29-116, R5-T29-117, R5-T29-118, R5-T29-119, R5-T29-120, R5-T29-121, R5-T29-122
+
+A: 3, B: 2, C: 10, wrong: 0, changes kept: 1, changes dropped: 0
+
+## Kept
+
+### R5-T29-203 Missing Item versus withheld post text
+- Class: A (Restore's removed skipped-Highlight count)
+- Verdict: delete now
+- Merged from: S42-1
+- What it is, and which older thing it serves: Restore once counted skipped Highlights only when the Item existed.
+- Places:
+  - `src/features/item/core/shown-text.ts:14,28` (`ShownPostText`, `shownPostText`): drop the no-item arm and return withheld for a missing row.
+  - `test/item-reads-neighbour.test.ts:139`: expect withheld.
+- Proof: b76412ad (#1240, 2026-12-25) supplied the distinction. d912940c (#1400, 2026-12-28) removed that count. The only production call, `src/features/item/core/highlight-restored.ts:22-26`, returns an empty display without recording bytes for both.
+- What you tried to save it: cancellation can remove the Item. Keep the missing-row test and the distinct successful text result, including null inline text normalized to an empty string at `src/features/item/core/shown-text.ts:31`.
+- Must keep working, and how to check it: missing, oversized and readable posts. 
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+### R5-T29-204 Undeclared response alternatives
+- Class: B
+- Verdict: delete now
+- Merged from: S47-7
+- What it is, and which older thing it serves: an unused wildcard in the status checker from e64fba14 (#1394, 2026-12-28).
+- Places:
+  - `test/declared-answers.ts:79,82` (`requireDeclared`): drop only `|| declared.includes("default")` at line 82. Keep the empty array at line 79 as class C. The find callback does not narrow the indexed read under `tsconfig.json:12`.
+- Proof: :53-57 stores the keys for each operation and :73-77 requires the method. Search of response definitions, derived refusals (`src/http/derived-refusals.ts:129-148`) and demo replacement (`src/http/served-document.ts:67-82,116`) found only explicit codes.
+- What you tried to save it: the synthetic apps in `test/declared-answers.test.ts:6-23` declare numeric responses too. HEAD still uses GET and unmatched routes still return early.
+- Must keep working, and how to check it: undeclared statuses must fail except for explicitly injected faults. 
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of 1
+
+### R5-T29-205 Ignoring a non-object Settings answer
+- Class: B
+- Verdict: delete now
+- Merged from: S47-9
+- What it is, and which older thing it serves: a silent skip in the credential check from 7a3cc556 (#1397, 2026-12-28).
+- Places:
+  - `test/credential-states.test.ts:46-48` (`settingsOf`): keep only `return wordsIn(JSON.parse(body), path);` at line 48. Malformed JSON fails parsing. Adding object validation is separate test hardening.
+- Proof: :31-35 selects parameter-free Settings GETs from the actual document. The eight GETs serve JSON at `src/features/access/http/look-routes.ts:21-22`, `src/features/ai/http/ai-routes.ts:37-43`, `src/features/ai/http/grok-bot-routes.ts:42-48,121-127`, `src/features/ai/http/bot-install-routes.ts:70-73`, `src/features/github/http/github-routes.ts:23-29`, `src/features/x/http/x-routes.ts:19-25` and `src/features/x/http/x-api-routes.ts:53-56`. The submitted probe found object bodies throughout.
+- What you tried to save it: :84-106 exercises fresh and saved states, missing keys and a snapshot with a different key. Each produced objects. Keep the recursive leaf checks.
+- Must keep working, and how to check it: rerun credential-states and retain the recursive handling of null and non-string leaves.
+- Step first: none
+- Goes before or with: independent of the saved-word change in the same file
+- Rough lines that go: part of 1
+
+### R5-T29-212 Second discriminator on paste refusals
+- Class: A (MCP add tool removed in c34b3243)
+- Verdict: delete now
+- Merged from: U1-10
+- What it is, and which older thing it serves: the internal HTTP answer repeats a kind nobody reads. The former MCP add handler used `refusal.kind === "budget-spent"` for retry details until c34b3243 removed it. Original arms from 37d38deb (#622, 2026-11-20), needs-delete from 72853412 (#899, 2026-12-01), waiting, gone and overtaken from 623d12bd (#1443, 2026-12-30).
+- Places:
+  - `src/features/paste/core/paste-refusal.ts:68,73,79,85,90,95,103,108,113,118` (`Refusal`): delete each top-level kind.
+  - `src/features/paste/core/paste-refusal.ts:130,133,137,145,148,152-153,156,159,163` (`refusalOf`): remove those ten output properties.
+- Proof: the only route callers at `src/features/paste/http/save-route.ts:84` and `src/features/paste/http/batch-routes.ts:83` pass the values to `src/http/refusals.ts:68-108`. It selects by status and sends headers and body. AdmissionRefusal at :123 selects by status too.
+- What you tried to save it: several outcomes share 400, but clients read the body's code. Keep the input switch, body codes including overtaken, challenge and retry time. The Extension test's local refusalOf parses the wire body.
+- Must keep working, and how to check it: typecheck and extension-refusals (prior report).
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 12 and parts of 8
+
+### R5-T29-217 Unused fixture return values
+- Class: A (former lost-answer and remembered-Item test outputs, plus unused B fields)
+- Verdict: delete now
+- Merged from: U5-15
+- What it is, and which older thing it serves: three fixture outputs with no reader. b3a62fcb dropped the last destructuring of current in lostAnswer. 28bc8046 removed remembered-item.test.ts, which read local. The tab and sent fields have no identified former reader. The outputs date respectively to 16b3da46 (#1144, 2026-12-24), c12384c7 (#1452, 2026-12-31) and 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `test/activation-fixture.ts:72` (`owner`): return only instance and fresh.
+  - `test/highlight-note-box.test.ts:165` (`opened`): delete the sent property.
+  - `test/browser-storage.ts:48,55` (`freshStorage`): return void and drop the result object.
+- Proof: the only owner calls at `test/owner-key-lost-answer.test.ts:17,45` take instance and fresh. All eight opened calls at :192,220,244,265,278,297,316,349 omit sent. Only `test/library-storage.ts:24` calls freshStorage and discards its value.
+- What you tried to save it: retain the current key for issuance at :65-66, the sent array for count at :166 and both storage installations. Check both typecheck targets.
+- Must keep working, and how to check it: run owner-key-lost-answer, highlight-note-box, refused-storage and sign-out-forgets.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2 and parts of 2
+
+## Changes kept
+
+### CHANGE R1-T29-2
+- From: S34-12, S35-6, S41-7, S53-13, S54-4, U2-19, U2-3
+- Add places: require `signal: AbortSignal` in the following signatures. Keep forwarding the signal.
+  - `web/src/data/ai-api.ts:25` (`fetchAiSettings`)
+  - `web/src/data/passkey-api.ts:113` (`fetchPasskeys`)
+  - `web/src/grok-bot/grok-bot-api.ts:24,28` (`fetchGrokBotSettings`, `fetchGrokBotAddress`)
+  - `web/src/settings/bot-update-api.ts:7` (`fetchBotUpdate`)
+  - `web/src/settings/daily-copy-api.ts:4` (`fetchDailyCopy`)
+  - `web/src/settings/github-api.ts:13` (`fetchGithubSettings`)
+  - `web/src/settings/x-api.ts:22,26,30` (`readReader`, `readSpend`, `fetchXSettings`)
+- Proof: the v5 change already includes `fetchExportStatus`. All registry reads pass a controller signal through `web/src/settings/use-settings-load.ts:36-40`, `web/src/settings/settings-reads.ts:14-34` and `web/src/base/loaded.ts:7-12`. The other calls also pass one at `web/src/bot-setup/BotSetupPage.tsx:15-16`, `web/src/settings/OwnerKeySection.tsx:38`, `web/src/settings/use-backup.ts:26-29`, `web/src/settings/use-x-settings.ts:14,25-26,43,48` and `web/src/settings/x-api.ts:31`. Keep `fetchTokens()` for `web/src/settings/use-tokens.ts:46`. Earlier calls without signals for AI and X disappeared in f1a13651 and 2581b855. Also preserve `fetchTokens()` at `test/token-controls.test.ts:61`. The Grok settings signature widened in 51b1645b (#693, 2026-11-21).
+- Correct: extend the edit at `web/src/base/calls.ts:197` to remove `parsedOrNull` at :192-202 and its general method, absent status and options parameters. At :210-212 in `parsedOrGone`, call `callOk("GET", path, { signal, tolerates: [404] })`, return `"gone"` for 404 and otherwise pick from the validated `parsedBody`. The separate nullable helper dates to f281ae24 (#338, 2026-11-13). The Topic and Import callers went in ccddf067 (#1436) and 623d12bd (#1443), both 2026-12-30. Search finds only this fixed call for Item status, detail and Related pick (`web/src/store/api.ts:37,41,45`). Keep the outer optional signal for `fetchItem`. The no-signal call at `web/src/store/library-items.ts:102` needs `web/src/store/api.ts:36` and `web/src/base/calls.ts:208` to remain optional. The prior report records passing typechecks.
+
+## Tidying only
+
+- R5-T29-201 Verify without a provider: The refusal at `web/src/kit/use-settings-action.ts:82-91` cannot narrow the captured provider in `web/src/settings/use-ai-form.ts:110-115`. Another narrowing would replace the guard.
+- R5-T29-202 Requeue without a saved due time: `src/core/jobs/job-finish.ts:194-196` still needs to narrow a possibly absent indexed row under `tsconfig.json:12`, even though the guarded batch writes a non-null time.
+- R5-T29-207 Empty session IDs after owner admission: Admission cannot narrow separate cookie reads typed at `src/http/session-cookie.ts:18-20`. All nine substitutes need replacement checks or a changed accessor.
+- R5-T29-208 Blank address for a surplus batch result: `src/core/contract/batch-wire.ts:24-34` accepts arbitrary result counts. Rejecting mismatches adds validation and changes retries at `web/src/paste/batch-run.ts:23-26,60-64`. The indexed lookup still needs narrowing.
+- R5-T29-209 Raw spelling after correction lookup: Even populated maps return possibly undefined from get at `src/features/catalog/core/correction.ts:58,62`. Removing the defaults requires other narrowing.
+- R5-T29-211 Impossible defaults in fixed tidying inputs: `test/tidy-rules.test.ts:33,36-37` uses unchecked indices and `test/tidying.test.ts:47,216` uses optional fixture properties. Changing fixture typing only simplifies tests.
+- R5-T29-213 Shortening without a match: `src/core/contract/shortened.ts:9` must account for nullable exec results. A replacement check is needed and `oxlint.config.ts:88` forbids non-null assertions.
+- R5-T29-214 Empty scope list for a visitor: Removing the visitor arm breaks the exhaustive check at `src/http/token-scopes.ts:60-63`. Throwing a refusal replaces one policy with another.
+- R5-T29-215 Missing capture of an OpenAPI pattern: `src/http/served-document.ts:56` destructures an indexed capture that TypeScript cannot infer from the regex under `tsconfig.json:12`.
+- R5-T29-216 Missing schema on a registered media entry: `src/http/served-document.ts:37-39` narrows optional media and the library reference union. Removing it needs a replacement guard or cast.
+
+## Wrong
+
+None.
+
+## Changes dropped
+
+None.
+
+## Covered
+
+R5-T29-201, R5-T29-202, R5-T29-203, R5-T29-204, R5-T29-205, R5-T29-206 (stays), R5-T29-207, R5-T29-208, R5-T29-209, R5-T29-210 (stays), R5-T29-211, R5-T29-212, R5-T29-213, R5-T29-214, R5-T29-215, R5-T29-216, R5-T29-217, CHANGE R1-T29-2. Counts are per judged ID. Source and history review at d87f10a4. Test results are from the prior report, with no reruns here.

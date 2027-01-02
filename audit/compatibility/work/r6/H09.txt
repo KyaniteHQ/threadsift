@@ -1,0 +1,141 @@
+### H09-1 Old bot addresses
+- Kind: removal
+- The router maps /api/items, /api/items/batch and /api/topics to the v1 routes for the installed script.
+- Places: src/http/app.ts:15–27 BOT_ADDRESSES and servedPath, src/targets/node/index.ts:22, bot/scripts/threadsift.sh:31–37, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, roadmap.md:27.
+- Proof: Check, search, save, topics and bookmarks-send still call these names. The Extension already saves at extension/lib/save-request.ts:43. Update smoke/saved-item.ts:24, test-worker/built-worker.test.ts:121, test/bot-script-links.test.ts:49 and test/bot-bookmark-sync-harness.ts:31 too. The normal /api/* refusal at src/http/app.ts:49 handles obsolete paths. Leave separate Item subroutes, bookmark marker, install and task endpoints alone.
+- Needs a step first: release and install the v1 script on all Bots and let old runs finish before dropping both path overrides and the documented exception.
+
+### H09-2 Tidying sent as proposals
+- Kind: removal
+- Both the webhook and the fetched task use the old skill's proposals label for tidy.
+- Places: src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, test/bot-kinds-apply.test.ts:38, docs/architecture/ai-tasks-and-providers.md:36.
+- Proof: src/core/contract/job-contract.ts:7,23 names tidy. The installed skill rejects unknown kinds at bot/skills/threadsift/SKILL.md:61–62. Only that vocabulary requires the substitution.
+- Needs a step first: drain old events and tasks, install and enable the skill accepting tidy on every Bot, then switch both senders together. A staged skill alone is insufficient.
+
+### H09-3 Retired overview and proposal task instructions
+- Kind: removal
+- Remove topic_overview, topic_proposals and disagreement_proposals from the skill's dispatch list. Remove proposals with H09-2.
+- Places: bot/skills/threadsift/SKILL.md:61, roadmap.md:27.
+- Proof: The overview jobs of 60599b73 and b95917a7 and the three proposal kinds are gone from src/core/contract/job-contract.ts:7–31. migrations/0002_one_digest.sql:97 deletes their AI tasks. Keep digest, related_pick, X intake and unknown-kind rejection.
+- Needs a step first: settle old work and update all Instances and installed skills together.
+
+### H09-4 Digest example still supplies Summary
+- Kind: removal
+- Drop the summary property in the bot's Digest example.
+- Places: bot/skills/threadsift/SKILL.md:121, test/bot-skills-examples.ts:44,76.
+- Proof: src/core/contract/digest-schema.ts:27–32 and src/core/contract/digest-text.ts:37–41 take title, topic, tags, keyPoints and optional keptComments. Parsing the example strips the extra key, so passing the parsed value through intake does not prove a reader.
+- Needs a step first: include the corrected skill in the new bot release and install it.
+
+### H09-5 Sample Digest used to wake the updater
+- Kind: removal
+- A release wakes a bot reporting an earlier version by sending a verification Digest whose output is discarded.
+- Places: src/features/ai/core/bot-release-wake.ts:24–70, src/core/compose/tick.ts:45, src/features/ai/core/bot-task-start.ts:44, src/core/schema/ai-task-tables.ts:7,38, src/core/ai-tasks/ai-task-lifecycle.ts:148, test/bot-release-wake.test.ts:23, roadmap.md:26.
+- Proof: Only a lower reported release passes the dispatch guard. bot/scripts/threadsift.sh:514 exits on ping before checking for updates. Once ping runs the updater, remove this sample path, the release-wake purpose, task release field, special supersession rule and corresponding tests. Preserve normal verification, publication checks and wake deduplication where needed.
+- Needs a step first: ship ping support, verify every Bot reports the capable release, settle outstanding wake tasks and switch the sender. Removing the wake alone would strand idle Bots.
+
+### H09-6 Bot scope sentence matching
+- Kind: removal
+- The script pins exact read and delete refusal prose for check, topics, search, bookmarks-cursor and save.
+- Places: bot/scripts/threadsift.sh:47,57–60, docs/architecture/extension-and-threadsift-bot.md:3, test/token-scopes.test.ts:210.
+- Proof: src/core/contract/error-wire.ts:33–35 already supplies scope. Once the script reads it, these two wording freezes can go. Keep the 403, human-readable error, saved-copy-kept and missing-read behavior. The install refusal at src/features/ai/http/bot-install-routes.ts:98 still needs its separate discriminator, currently the third sentence.
+- Needs a step first: update all scripts before freeing those two sentences.
+
+### H09-7 String webhook task ids
+- Kind: unsure
+- task-open accepts a decimal string as well as a JSON integer.
+- Places: bot/scripts/threadsift.sh:500–509, bot/skills/threadsift/SKILL.md:52–54, test/bot-script-events.test.ts:26–38.
+- Proof: src/features/ai/core/bot-task-send.ts:60–66 serializes the numeric task id and the skill requests the unchanged body. f2fc4bc3 accepted both from inception. I could not establish whether external Grok event delivery can stringify numbers. Keep the boolean, range and syntax refusals.
+- Needs a step first: verify the event shape at the script boundary and drain any string-id events before tightening it.
+
+### H09-8 Unreachable Restore response on the bot update toggle
+- Kind: removal
+- The bot toggle carries a Restoring result type and a duplicate failure label inherited from the shared setting picker.
+- Places: web/src/settings/BotUpdateSection.tsx:19,57, web/src/settings/SavedToggle.tsx:13,28, web/src/look/use-save-on-pick.ts:12–23.
+- Proof: The only SavedToggle user calls web/src/settings/bot-update-api.ts:11, which parses only BotUpdateView through web/src/data/setting-save.ts:7. src/features/ai/http/bot-install-routes.ts:110 returns 200 without a Restore guard. Remove the impossible toggle alternative and dummy text. ReadingLanguagePicker.tsx:23 still needs the shared hook's real refusal at src/features/ai/http/ai-routes.ts:128.
+- Needs a step first: none.
+
+### H09-9 Permissive stored CLI settings
+- Kind: removal
+- Custom model and effort are checked for readable text on input only, so settings saved before 72853412 can still be displayed and replaced.
+- Places: src/core/contract/ai-settings-contract.ts:17–30,71–75, src/core/contract/provider-families.ts:6–13,19–31, src/features/ai/core/provider-row.ts:15–29,35–49.
+- Proof: 72853412 explicitly kept the old read contract. The writer takes the checked input and persists missing values as NULL. Share the raw readable-text check before trimming in the common preference schema and remove the special input overlay. Keep optional model or effort and the rule requiring at least one.
+- Needs a step first: inspect every Instance's custom settings and replace any invalid value while the old settings page can still open it.
+
+### H09-10 Obsolete mobile YouTube rows in tests
+- Kind: removal
+- Replace direct inserts of m.youtube.com/watch?v=abc123 with and without &z=1.
+- Places: test/kernel-reads.test.ts:238–275, test/item-list-order.test.ts:122–143.
+- Proof: src/core/contract/share-addresses.ts:43–60 now checks the video id again after filtering (8e9fe1cb). Both inserted keys would save as youtube.com/watch?v=abc123. Keep the normalization assertion and use reachable alternate keys for the deletion race and preference tests. The lookup itself has a current case below.
+- Needs a step first: none for fixtures.
+
+### H09-11 Old Restore held-message alternatives
+- Kind: removal
+- The held-refusal switch includes incomplete-upload, not-a-zip, too-many-entries, unsupported-compression, bad-entry-name, no-manifest, format, unknown-table, unknown-column, missing-column and crc.
+- Places: web/src/settings/restore-text.ts:138–158,183, src/core/contract/restore-contract.ts:265–269, src/features/backup/core/restore-state.ts:170–176.
+- Proof: Before writes, checkUnit can refuse malformed inputs. After writes only other-release and other-build can become a refusal at src/features/backup/core/restore-check-unit.ts:106–119. All other errors there propagate to retry or pause. Remove only the impossible held combinations. Keep ordinary zip rejection and its texts.
+- Needs a step first: check existing failed runs with wrote set and settle them before narrowing the stored status projection.
+
+### H09-12 Special recovery for a build change during Restore
+- Kind: removal, my choice
+- The distinct failed-after-writing hold and Cancel-only interface handle a changed migration or record layout between units. Removing them loses special recovery across an update.
+- Places: src/features/backup/core/restore-check-unit.ts:106–119 verifiedRelease, src/features/backup/core/restore-phase.ts:14–22, src/core/library-hold/restore-hold.ts:20, src/features/backup/core/restore-state.ts:176, src/core/contract/restore-contract.ts:269, web/src/settings/RestoreBlock.tsx:184, web/src/settings/restore-text.ts:132–143,183.
+- Proof: 5de583c0 and 861bee23 describe the deploy case. The selected parts are fixed at src/features/backup/core/restore-source.ts:63. test/restore-object-recovery.test.ts:70 and test/restore-steps.test.ts:99 insert a fictitious migration, and test/restore-holding.test.ts:22 stages the result. Keep rejecting mismatches, including a changed or damaged source. After writes make them take the existing held failure path for errors instead of releasing the library. Then remove failed+wrote handling, holdsLibrary and its API prose at src/features/backup/http/restore-route-text.ts:49,71,73. Keep wrote for undo.
+- Needs a step first: block new starts, finish or fully cancel all unfinished and held Restores before every switch, including Cloudflare. Verify post-write errors still block saves and second uploads through undo. Never simply drop the hold.
+
+### H09-13 Undo without any write
+- Kind: removal
+- undoUnit still has a successful shortcut for a run that never wrote.
+- Places: src/features/backup/core/restore-undo.ts:48, test/restore-lifecycle.test.ts:67–74,135–155.
+- Proof: src/features/backup/core/restore-lifecycle.ts:173–188 cancels unwritten runs directly. Only wrote=1 can enter undoing, and no move resets it. A retry of cancel-failed retains it. Keep the guard at the transition and stage cancellation fixtures with wrote=true.
+- Needs a step first: finish any preexisting cancellation and verify no undoing row has wrote=0.
+
+### H09-14 Empty undo registry fallbacks
+- Kind: removal
+- Undo silently skips a missing table specification and ends table cleanup if the query list is empty.
+- Places: src/features/backup/core/restore-undo.ts:15–38, src/features/backup/core/restore-registry.ts:177–199.
+- Proof: Both order and map come from the same fixed BACKUP_TABLES keys, including items at src/features/backup/core/backup-tables.ts:27–29. A missing schema table throws at initialization. Use the required lookup for these internal names. Keep the actual no-rows result and validation of outside table names.
+- Needs a step first: none.
+
+### H09-15 Pre-Digest-conversion recovery recipe
+- Kind: removal
+- The guide directs the owner to run image sha-0bc2eac083606212f7a1215d2a0835ea41d97e41 or that Worker commit to recover an old zip. The UI and architecture also prescribe restoring under the producing release and updating in place.
+- Places: docs/guides/self-hosting.md:167, docs/architecture/export-backup-and-restore.md:36, web/src/settings/restore-text.ts:106,133.
+- Proof: The recipe relies on the intermediate conversion in migrations/0002_one_digest.sql:1. After rebasing, an empty install has no such upgrade chain. Keep the mismatch refusal at src/features/backup/core/restore-check.ts:50–57 and the instruction to wait before enabling bucket copies.
+- Needs a step first: recover or convert any needed old backups while their builds are available and verify a fresh Export restores before retiring the recipe.
+
+### H09-16 Intermediate baseline and conversions
+- Kind: removal
+- Collapse the nine files 0000 through 0008 and their Drizzle history, including the obsolete overview owner, proposal, Vault, Reddit settings and HTTP effort schema.
+- Places: migrations/0000_library.sql:124,392,415,686,811, migrations/0002_one_digest.sql:1,38,62–97,111–143,220, migrations/0006_tidy.sql:1,38, migrations/meta/_journal.json:1, test/migration-fixtures.ts:11, test/one-digest-migration.test.ts:38, test/tidy-migration.test.ts:32, test/change-scope-migration.test.ts:27, test/highlight-note-migration.test.ts:34.
+- Proof: d912940c already folded the original 0015–0019 migrations. Today the baseline still constructs structures later rebuilt or dropped. Current jobs and Providers are enumerated at src/core/contract/job-contract.ts:7 and src/core/contract/provider-families.ts:33–38. Retire only old conversion fixtures and checks, keeping final constraints, identity seed, runtime migration runners and clean-install tests.
+- Needs a step first: follow roadmap.md:7–14 with owner approval. Stop writes and settle jobs, Exports and Restores, back up and convert each actual database and ledger once, verify data and search on both targets and restore a new Export.
+
+### H09-17 Daily copy layout changing between builds
+- Kind: removal, my choice
+- A migration, format or column change invalidates a prior copy for scheduling even within the same day. Removing that distinction loses the automatic immediate replacement on upgrade.
+- Places: src/features/backup/core/export-format.ts:137, src/features/backup/core/daily-copy-rules.ts:16,35, src/features/backup/core/daily-copy.ts:75,80, test/daily-copy.test.ts:97, test/daily-copy-races.test.ts:193, docs/architecture/export-backup-and-restore.md:26.
+- Proof: For one build the hash is constant. Keep the distinct cleared marker at src/core/export-runs/export-state.ts:115 and src/features/backup/core/daily-copy-status.ts:44 because a Restore replaces the library in this build. Preserve bucket identity, mismatch refusal and the check against a database of another build.
+- Needs a step first: drain pending copies, distinguish cleared from current rows during conversion and verify a fresh usable copy after each layout change.
+
+### H09-18 Missing webRequest namespace
+- Kind: unsure
+- watchErrors has an early no-watch path even before listener registration.
+- Places: extension/lib/instance-call.ts:105,117–124, extension/wxt.config.ts:14,50, docs/architecture/extension-and-threadsift-bot.md:10.
+- Proof: Both manifests require webRequest and the calls come from Extension code for saving and address checks. I could not establish whether a supported browser can withhold the namespace in those contexts despite the fixed permission. Keep the registration-failure fallback and generic network error.
+- Needs a step first: verify namespace availability in both packaged clients and supported permission states.
+
+## Looked old but stays
+
+- YouTube alternate lookup at src/core/kernel/link-naming.ts:47–98 can still matter. A supplied page may name https://m.youtube.com/watch?t=1&??v=abc123 (src/core/contract/supplied-page.ts:37). Filtering removes t and assigns ??v=abc123 to URL.search. The next parse assigns ?v=abc123 and recognizes the video. The first stored key thus differs from its reparsed identity. Keep short-link aliases too.
+- Database-specific fingerprints and cleanup at web/src/data/library-entries.ts:12–33 and web/src/data/library-switch.ts:15–19 protect same-origin replacement. The old bare-id and Note-draft cleanup of 5165a806 is gone.
+- Reader earlier-copy notices at web/src/reader/use-item-detail.ts:143 cover failed rereads. SharedItem motion and the lib-item rule are paired at web/src/frame/SharedItem.tsx:6–10 and design/system/components.css:95.
+- The Restore guard on Export starts and held-write notices protect current races. A paused or cancelling run still needs the hold even without upgrades.
+- Bot resend credential comparisons and lock cleanup at bot/scripts/threadsift.sh:254–276,337,518,946 protect duplicate or late deliveries today.
+- Both bot checksum lists are live. Bootstrap cannot hash the skill that pins its list, while the updater verifies all seven files (docs/architecture/extension-and-threadsift-bot.md:28–37). Keep ordinary updates, staged skill completion, refusal of downgrades and numeric release comparisons.
+- CLI fixed lists and custom names still handle missing CLI information (src/targets/node/claude-models.ts:35,79). Wrong-key failures remain possible for Codex and Claude Code.
+- tools/checks/migration-dry-run.ts:36,99–104 compares arbitrary conversions and rollback files. The specific 0016 seed and rollback are gone. Live deployment still applies migrations first at tools/live-deploy.sh:54.
+- The scoped esbuild override at pnpm-workspace.yaml:11 still targets the Drizzle loader in pnpm-lock.yaml:4566,6118.
+
+## Covered
+
+Read the 47 full H09 messages from 309e637b through fc169e62 with git show -s --format including %B. Re-read clipped portions in overlapping batches. Traced replacement names and consumers in the supplied main tree, including 72853412's combined changes and d912940c's later cleanup. Checked Extension consent and listing, Reader and library UI, motion, pane settings, chunks, screenshots and smoke tooling, browser identity, Restore and Export, X and Provider contracts, bot tasks and releases, link identity, removed wiki features, schema, packaging, deploy, guides and roadmap. Old Obsidian route, separate motion project, legacy storage readers, HTTP Provider paths and standalone Topic cleanup were already gone outside migration history and the listed remnants. Initial searches with unmatched file globs were repeated by directory or symbol. Static review only. No live owner data, external Bot event or packaged browser behavior verified. H09-7 and H09-18 remain uncertain.

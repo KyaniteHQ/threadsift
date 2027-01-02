@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4, against the entries in k8. I repeated the searches for the three addresses, `BOT_ADDRESSES`, `servedPath`, `kindForBot` and the task kind `proposals` over the whole repository. They find no place that the known entries lack.
+
+## Covered
+- H05-8 -> T14-1 (the place marked unknown, `bot/scripts/threadsift.sh:32`, is the `topics` line, which T14-1 lists; of the find's lines 32-45 only 32-34 and 37 change, and it misses 31, which T14-1 also lists)
+- Q10-28 -> T14-1 (`AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`), T14-4 (the two sentences on task kinds in `roadmap.md:27`) and T01-1 (`roadmap.md:7-14`, item 1)
+- Q14-1 -> T14-1 (the place marked unknown, `bot/scripts/threadsift.sh:30`, is only the line `case "$1" in` and does not change; lines 31-34 and 37 are listed)
+- Y09-3 -> T14-4 (`src/features/ai/http/ai-task-routes.ts:22-25` describes `kind` without naming a value, and `:69` passes on what `readableTask` returns, so neither changes)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

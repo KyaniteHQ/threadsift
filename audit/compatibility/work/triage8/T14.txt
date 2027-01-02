@@ -1,0 +1,144 @@
+<!-- nearest known entries: T14-1, R5-T19-12, R3-T17-1, T05-7; places not in those: src/http/app.ts:15-27, src/http/app.ts:48; places in no known entry at all: src/http/app.ts:15 -->
+### H05-12 Three bot address aliases
+- Kind: removal
+- Retire BOT_ADDRESSES and servedPath rewrites for /api/items, /api/items/batch and /api/topics and the compatibility exception.
+- Places: `src/http/app.ts:15-27,48`, `bot/scripts/threadsift.sh:31-37`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`.
+- Proof: The aliases feed the same /api/v1 handlers. The shipped script still needs them for checks, search, saves, topics and bookmark batches. `roadmap.md:27` identifies the coordinated switch. Keep imports and task endpoints.
+- Needs a step first: Update and verify every installed script and migrate the listed callers and assertions before removing the aliases.
+
+<!-- nearest known entries: T14-1, R5-T19-12, R3-T17-1, T05-7; places not in those: src/http/app.ts:15-27; places in no known entry at all: src/http/app.ts:15 -->
+### H06-17 Three bot address rewrites
+- Kind: removal
+- Drop BOT_ADDRESSES for /api/items, /api/items/batch and /api/topics and its exception in the agent rules.
+- Places: `src/http/app.ts:15-27` servedPath, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: The map just redirects dispatch to identical /api/v1 handlers. Move check, topics, search, save and bookmarks-send plus `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. Keep genuinely unversioned task endpoints and normal API refusal.
+- Needs a step first: Install the new script everywhere before removing aliases on both targets.
+
+<!-- nearest known entries: R1-T14-1, T19-9, R4-T28-1, T14-4; places not in those: bot/scripts/threadsift.sh:500-515; places in no known entry at all: none -->
+### H06-21 String webhook task IDs
+- Kind: unsure
+- The script accepts digit strings alongside numeric task IDs.
+- Places: `bot/scripts/threadsift.sh:500-515`, `bot/skills/threadsift/SKILL.md:53`.
+- Proof: `src/features/ai/core/bot-task-send.ts:61` sends a number and the skill asks for the unchanged event. The external agent might still reserialize it (see 5edce44b). The ordinary kind printed alongside the ID is discarded and the task read supplies it again at `bot/scripts/threadsift.sh:933`. Keep ping recognition and validation.
+- Needs a step first: Verify actual webhook handoff preserves types before dropping string acceptance.
+
+<!-- nearest known entries: T14-1, R5-T19-12, R3-T17-1, T05-7; places not in those: src/http/app.ts:15-27; places in no known entry at all: src/http/app.ts:15 -->
+### H09-16 Bot addresses on the agent API
+- Kind: removal
+- Retire BOT_ADDRESSES and servedPath rewrites once check, search, save, topics and bookmarks-send use current agent addresses directly.
+- Places: `src/http/app.ts:15-27`, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `smoke/saved-item.ts:24`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: The shared operations already have /api/v1/items, /api/v1/topics and /api/v1/items/batch handlers. The shipped script still depends on translation. Without it unmatched old requests go to notFound at `src/http/app.ts:48`. Keep private Bot endpoints.
+- Needs a step first: ship and install the new script and matching skills everywhere before dropping aliases and the documented exception.
+
+<!-- nearest known entries: T14-1, T18-4, R3-T17-1, T18-1; places not in those: src/http/app.ts:15-27; places in no known entry at all: src/http/app.ts:15 -->
+### H10-4 Three unversioned bot addresses
+- Kind: removal
+- The script and several checks still use the old Item, batch and Topic URLs. Both server entry points rewrite them.
+- Places: `src/http/app.ts:15-27` (BOT_ADDRESSES, servedPath), `src/targets/node/index.ts:7,22`, `bot/scripts/threadsift.sh:31-34,37`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`.
+- Proof: All three go to the corresponding /api/v1 handler unchanged. `roadmap.md:27` confirms the installed script is the reason. Once callers move, unmatched old paths reach `src/http/app.ts:48`. Leave the distinct bookmark marker, task, install and owner-only endpoints alone.
+- Needs a step first: Update the script, release pins, installed Bot and tests together. Otherwise check, save, search, topic lookup and bookmark batches fail.
+
+<!-- nearest known entries: T14-1, R5-T19-12, R3-T17-1, T05-7; places not in those: src/http/app.ts:15-27; places in no known entry at all: src/http/app.ts:15 -->
+### H12-8 Three pre-v1 Bot addresses
+- Kind: removal
+- Remove BOT_ADDRESSES and servedPath rewrites of /api/items, /api/items/batch and /api/topics. Move check, search, save, bookmarks-send and topics to /api/v1.
+- Places: `src/http/app.ts:15-27`, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: fc8e5564 remaps exactly these paths to the same handlers. Remove the two policy exceptions. Unmatched addresses go through normal routing. Keep separate owner Item subroutes and the bookmark marker.
+- Needs a step first: Update the actual script and test callers with the server, or the five commands break. For H12-8 through H12-13 regenerate release manifests and pins via `tools/bot-release.sh:34`, get approval for publishing and verify installed script and skill.
+
+<!-- nearest known entries: T14-1, T26-6, R5-T14-4, T18-4; places not in those: src/http/app.ts:15-27; places in no known entry at all: src/http/app.ts:15 -->
+### Q11-1 Three unversioned bot aliases on both targets
+- Kind: removal
+- Move check and search (GET) and save (POST) to `/api/v1/items`, topics to `/api/v1/topics`, and bookmarks-send to `/api/v1/items/batch`. Remove the rewrite, including its unintended PATCH alias.
+- Places: `bot/scripts/threadsift.sh:31-37` route_of, `src/http/app.ts:2,15-27` BOT_ADDRESSES and servedPath, `src/targets/node/index.ts:7,22`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`.
+- Proof: fc8e5564 names the installed script and outer container router. The map matches paths regardless of method, including `src/features/catalog/http/correction-route.ts:37`. The Extension and API skill already use v1 at `extension/lib/save-request.ts:43` and `skills/threadsift-api/SKILL.md:22`. Unmatched calls go through ordinary API access and routing refusals at `src/http/app.ts:48`.
+- Needs a step first: release and install the new script on every Bot while all Instances serve v1. Finish active bookmark runs and saves or pause them through cutover. Update the four test callers. Otherwise setup checks, reads, saves and sync hit missing routes.
+
+<!-- nearest known entries: T14-1, R3-T17-1, T05-7, T19-10; places not in those: none; places in no known entry at all: none -->
+### Q11-2 Exception to the rule against older clients
+- Kind: removal
+- Remove the sentence granting BOT_ADDRESSES an exception in both places and retire the corresponding roadmap clause.
+- Places: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: Both exceptions identify precisely the map in Q11-1. The conversion safeguards are independent.
+- Needs a step first: Q11-1.
+
+<!-- nearest known entries: T14-1, R5-T14-4, T18-4, R5-T19-12; places not in those: src/http/app.ts:15-27; places in no known entry at all: src/http/app.ts:15 -->
+### Q12-15 Unversioned bot endpoints
+- Kind: removal
+- Retire BOT_ADDRESSES and the servedPath translations for /api/items, /api/items/batch and /api/topics. Move all three to /api/v1 in the script and direct callers.
+- Places: `src/http/app.ts:15-27`, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`.
+- Proof: The four direct calls hit the first alias. The script uses the same mapping for search, save, bookmark submission and topics. They reach the same versioned handlers after translation (`roadmap.md:27`). Keep unrelated unversioned subresources.
+- Needs a step first: stop bot work, update every installed script and caller with the server and verify all three addresses. Old calls would miss the routes.
+
+<!-- nearest known entries: R5-T14-2, R5-T29-4, T01-1, R5-T01-6; places not in those: none; places in no known entry at all: none -->
+### Q14-26 Private fixture declarations
+- Kind: removal
+- Drop only the export modifiers.
+- Places: `test/migration-fixtures.ts:47` everything, `test/served-reads.ts:30` SAVED_PAGE, `test/bot-script-commands.ts:8` Names
+- Proof: Only local fixtures refer to these declarations. There is no corresponding import or dynamic lookup.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T14-1, T19-9, T14-4, T15-1; places not in those: bot/scripts/threadsift.sh:500-508; places in no known entry at all: none -->
+### Q2-21 String webhook task IDs
+- Kind: unsure
+- task-open accepts decimal strings as well as JSON integers.
+- Places: `bot/scripts/threadsift.sh:500-508,720`, `src/core/contract/grok-bot-contract.ts:174`, `bot/skills/threadsift/SKILL.md:52-54`.
+- Proof: The Instance sends numbers. The event goes through a bot routine and a file before parsing. The repository does not establish that the intermediary always preserves number types. Keep numeric bounds, boolean rejection and credential checks.
+- Needs a step first: Establish the routine's event serialization guarantee before narrowing.
+
+<!-- nearest known entries: R5-T14-3, T14-2, R2-T20-1, T20-1; places not in those: none; places in no known entry at all: none -->
+### Q4-10 Bot token details
+- Kind: removal
+- The bot-specific 201 sends token.id, token.lastUsedAt and token.budget unnecessarily.
+- Places: src/features/ai/http/bot-install-routes.ts:61,103–106, src/core/contract/access-wire.ts:95–109, web/src/bot-setup/bot-token-api.ts:5.
+- Proof: web/src/bot-setup/use-bot-token.ts:34–35 keeps name, scopes and value only. Narrow this parser and response together. Keep the stored id for install authorization and ordinary token creation’s row for web/src/settings/use-tokens.ts:23–27,134.
+- Needs a step first: none
+
+<!-- nearest known entries: R1-T14-1, R2-T17-1, T16-1, T19-9; places not in those: none; places in no known entry at all: none -->
+### U1-39 Webhook task kind duplicated by GET
+- Kind: removal
+- Omit the work kind from non-ping webhook events. This also frees `SentTask.kind` and the copy in the start result.
+- Places: src/core/contract/grok-bot-contract.ts:175, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-kind-types.ts:74, src/features/ai/core/bot-task-start.ts:50,100, bot/skills/threadsift/SKILL.md:52
+- Proof: bot/scripts/threadsift.sh:496–516 checks the spelling and discards the third word. Dispatch and the printed kind come from the GET answer at lines 552–553,933–939. Keep `kind: ping` at src/features/ai/core/grok-bot-ping.ts:11 and validate the event as a ping or a task id with a callback token. Keep the actual kind in the task row and GET.
+- Needs a step first: Switch the bot parser and skill with the server and finish or reissue in-flight webhook events. Coordinate with U1-8.
+
+<!-- nearest known entries: T14-4, T15-1, R5-T19-12, R1-T14-1; places not in those: none; places in no known entry at all: none -->
+### Y10-1 Tidy still reaches the bot as proposals
+- Kind: removal
+- Task reads repeat the old task name used by the webhook.
+- Places: src/features/ai/http/ai-task-routes.ts:65–69, src/features/ai/core/ai-task-read.ts:38, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/bot-task-kinds.ts:25–27.
+- Proof: The work registry names tidy (src/core/compose/bot-kinds.ts:13). Only kindForBot makes it proposals. Commit d33f7b97 and roadmap.md:27 explain the mismatch. Keep the route and unsupported-kind refusals.
+- Needs a step first: Teach and install tidy in the owner's bot skill (bot/skills/threadsift/SKILL.md:61–62), settle outstanding proposals deliveries and cached tasks, then switch both send and read. Otherwise the bot reports an unsupported task.
+
+<!-- nearest known entries: T14-1, R5-T23-9, R5-T30-205, R1-T28-2; places not in those: none; places in no known entry at all: none -->
+### Y14-16 Unset smoke result after successful polling
+- Kind: removal
+- Remove the two undefined fallbacks on settled in the final assertion.
+- Places: smoke/live-reads.ts:33–46 (pasteAndSettle).
+- Proof: The awaited poll can succeed only by assigning settled and reading its status. A failed read or timeout cannot continue to this assertion. Keep the ready and fetch checks.
+- Needs a step first: none.
+
+<!-- nearest known entries: T14-1, R5-T21-6, T29-3, R5-T21-18; places not in those: none; places in no known entry at all: none -->
+### Y30-2 Damaged cursor test depends on a bot alias
+- Kind: removal
+- Change the Items case to request /api/v1/items. Keep /api/highlights and both 400 assertions.
+- Places: test/request-rights.test.ts:58–70, paths and interpolated URL.
+- Proof: test/instance.ts:228 passes the path through. Only src/http/app.ts:15–22 takes /api/items to the route with cursor validation at src/features/item/http/item-routes.ts:24–38. Highlights still uses the unversioned path at src/features/item/http/highlights-page-route.ts:19.
+- Needs a step first: none. Change the test before removing the mapping.
+
+<!-- nearest known entries: T14-4, T15-1, T08-12, T29-8; places not in those: src/features/catalog/core/tidy-task.ts:7, src/features/catalog/core/tidy-task.ts:29; places in no known entry at all: src/features/catalog/core/tidy-task.ts:7, src/features/catalog/core/tidy-task.ts:29 -->
+### Y32-11 Obsolete bot name for a Tidying
+- Kind: removal
+- Keep the share's tidy kind. Remove its translation to proposals on the two outbound paths.
+- Places: src/features/catalog/core/tidy-task.ts:7,29 (current producer), src/features/ai/core/bot-task-kinds.ts:25-27 (alias)
+- Proof: src/features/ai/core/bot-task-send.ts:62 and src/features/ai/core/ai-task-read.ts:38 rename the task for bot/skills/threadsift/SKILL.md:61. The actual instructions and schema already describe tidy. roadmap.md:27 identifies the alias explicitly.
+- Needs a step first: teach and install the updated bot skill, coordinate both Instance paths and finish or reissue outstanding old webhook tasks before resuming work.
+
+<!-- nearest known entries: R5-T14-9, R5-T29-122, R5-T07-7, T02-3; places not in those: web/src/settings/token-budget.ts:47-53; places in no known entry at all: web/src/settings/token-budget.ts:47 -->
+### Y39-8 Budget replies for superseded requests
+- Kind: removal
+- The request counter and mismatched completion branches assume another budget save can supersede an outstanding one.
+- Places: `web/src/settings/token-budget.ts:18,24-26,36-37,47-53` (`request`, `isSaving`).
+- Proof: `web/src/settings/TokenList.tsx:81-118` starts a request only on an accepted begin and dispatches exactly one completion to that same flow. `web/src/base/use-flow.ts:11-17` changes the ref synchronously. While saving, edit, cancel and another begin all leave the state unchanged, even across rows. A remount creates a separate ref. Keep the begin guard and the saving state.
+- Needs a step first: none
+

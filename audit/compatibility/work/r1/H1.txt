@@ -1,0 +1,270 @@
+# H1: what the commits of 2026-11-04 to 2026-11-13 left behind
+
+Slice: the 208 commits in `commits-H1.txt`, 7286e058 (2026-11-04) to d2cb5d3e (2026-11-13, #324). Tree read: d87f10a4. Most data steps of those days are already gone, because the migrations were re-baselined on 2026-11-17 (0f6ab1cb, #533) and 2026-12-28 (d912940c, #1400). So several candidates below come from later commits that changed the same things again.
+
+No test was run. Line numbers are of d87f10a4.
+
+### H1-1 The three old addresses for the installed bot script (`BOT_ADDRESSES`)
+- Kind: removal
+- What / which older thing it serves: the Instance answers `/api/items`, `/api/items/batch` and `/api/topics` as `/api/v1/...`, only because the installed Grok Bot script calls the old addresses.
+- Places:
+  - `src/http/app.ts:2` (`getPath` import), `:15-17` (`BOT_ADDRESSES`), `:19-23` (`servedPath`), `:27` (`getPath: servedPath`)
+  - `src/targets/node/index.ts:7` (import), `:22` (`new Hono({ getPath: servedPath })`)
+  - The calls, which must move in the same step: `bot/scripts/threadsift.sh:31`, `:32`, `:33`, `:34`, `:37`; then `bot/RELEASE.sha256` and `bot/SHA256SUMS` (generated hashes) and a new bot release with an entry in `bot/CHANGELOG.md`
+  - Tests that use an old address: `test/bot-script-links.test.ts:49` (`/api/items`), `test/bot-bookmark-sync-harness.ts:31` (`/api/items?url=`), `test-worker/built-worker.test.ts:121` (`/api/items?q=`), `smoke/saved-item.ts:24` (`POST /api/items`). Move them to `/api/v1`, or they fail with 404.
+  - Docs: `AGENTS.md:46` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`"), `docs/architecture/extension-and-threadsift-bot.md:3` (same exception), `roadmap.md:27`
+- Proof: `git grep servedPath` and `git grep BOT_ADDRESSES` show no other use. The web app calls `/api/v1/items/batch` (`web/src/paste/batch-api.ts:23`). Brought in by fc8e5564 (2026-12-30, #1449): "The installed bot script calls three old addresses, so one map answers them."
+- Must keep working: the other `/api/...` addresses that are current and not under v1 (`/api/items/{id}/status`, `/note`, `/highlights`, `/opened`, `/text`, `/delete`, `/api/imports/...`, `/api/ai-tasks/...`, `/api/bot/install`).
+- Needs a step first: publish a bot release whose script calls `/api/v1`, and update the owner's Bot. Check without a change: in the Bot's chat, `grep -n 'template="/api/' ~/threadsift/threadsift.sh` shows no `/api/items` or `/api/topics`; Settings shows the bot's reported release. If the server goes first, `check`, `topics`, `search`, `save` and `bookmarks-send` answer 404 (word `failed`) until the bot is updated, and the bot's own `update` command still works because `/api/bot/install` does not change.
+- Confidence: high
+
+### H1-2 A Tidying sent to the bot under the removed kind `proposals` (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: the installed skill refuses a kind it does not know, so the task kind `tidy` goes out as `proposals`, a kind that was removed.
+- Places:
+  - `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`)
+  - `src/features/ai/core/ai-task-read.ts:7`, `:38`
+  - `src/features/ai/core/bot-task-send.ts:10`, `:62`
+  - `test/bot-kinds-apply.test.ts:27` (test name "under the name its installed skill knows"), `:38`
+  - `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`
+- Proof: `git grep kindForBot` lists only these. Brought in by d33f7b97 (2026-12-30, #1448).
+- Must keep working: `botKindOf`, `describerOf` and `BotTaskKinds` in the same file; the bot's answer to a Tidying.
+- Needs a step first: the skill must know `tidy` (H1-3) and the owner's Bot must run it. A skill is saved only at the owner's next chat turn, so check the reported skill version in Settings, not only the script version. If the server goes first, the bot answers `unsupported-kind` to each Tidying.
+- Confidence: high
+
+### H1-3 Removed kinds and `summary` in the bot skill
+- Kind: removal
+- What / which older thing it serves: Instances from before one Digest form. No build of today sends `topic_overview`, `topic_proposals` or `disagreement_proposals`, and `summary` in the example Digest is dropped by the Instance.
+- Places:
+  - `bot/skills/threadsift/SKILL.md:61` (the kinds `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`; put `tidy` there)
+  - `bot/skills/threadsift/SKILL.md:121` (`"summary"` in the example Digest)
+  - `bot/RELEASE.sha256`, `bot/SHA256SUMS` (generated)
+  - `test/bot-skills-examples.ts:44` parses that example with `SuppliedDigestSchema`; it passes with or without `summary`
+  - `roadmap.md:27`
+- Proof: `src` holds none of the three kinds. `proposals` is sent only through H1-2. The kinds and `summary` went away in 71e9f1fc (2026-12-30, #1441).
+- Must keep working: `digest`, `related_pick`, `x_intake`, `ping`, and `tidy` once H1-2 goes.
+- Needs a step first: none for the text; it reaches the Bot only with a bot release. Do H1-1, H1-2, H1-3 and H1-6 in one release.
+- Confidence: high
+
+### H1-4 A closed task of a kind that is gone (test only)
+- Kind: removal
+- What / which older thing it serves: a bot that still reads or answers a `topic_proposals` task which an older Instance opened.
+- Places: `test/bot-task-route.test.ts:128-142` (the test "answers 409 to a read and an answer for a closed task of a kind that is gone, so the bot cleans up")
+- Proof: only this test writes such a row, by raw SQL at `:132`. `migrations/0002_one_digest.sql:97` deleted those rows.
+- Must keep working: the 409 for any closed task (the test just above it covers that). Also keep the `null` result of `botKindOf` (`src/features/ai/core/bot-task-kinds.ts:29-33`) and the `unsupported` answer in `src/features/ai/core/bot-answer.ts`: an `x_intake` task and a task of another executor reach them today.
+- Needs a step first: none
+- Confidence: high
+
+### H1-5 Longer Digests than today's form, and an unread `summary`, accepted from callers
+- Kind: removal, my choice
+- What / which older thing it serves: callers written for the earlier Digest. Today's Digest holds at most 5 key points of 200 characters, but a supplied one may hold 12 of 1,200 and is then cut silently. Unknown keys such as `summary` are ignored.
+- Places:
+  - `src/core/contract/digest-schema.ts:9` (`ACCEPTED_POINTS_MAX`), `:11` (`ACCEPTED_POINT_MAX`), `:13-16` (`KeyPointsSchema`), `:27-31` (`SuppliedDigestSchema`, `z.object` and not `z.strictObject`)
+  - Readers of `KeyPointsSchema`, which must be decided with it: `src/core/contract/digest-schema.ts:54` (`ReaderDigestSchema`), `src/features/backup/core/restore-digest-cells.ts:6`, `:27`, `:36`
+  - Users of `SuppliedDigestSchema`: `src/core/contract/save-wire.ts:10`, `src/core/contract/x-intake-contract.ts:31`, `src/core/digest-state/supplied-digest.ts:27`
+  - Today's limits: `src/core/contract/digest-text.ts:9` (`DIGEST_KEY_POINTS_MAX`), `:13` (`DIGEST_LINE_CHARACTERS_MAX`)
+  - `bot/skills/threadsift/SKILL.md:121` is the known sender of `summary`
+- Proof: 71e9f1fc (2026-12-30, #1441) brought the wider limits in and says why: "A caller that still sends a `summary` or longer lists is not refused." `src/features/digest/core/fitted-digest.ts` cuts every new Digest to today's limits before it is stored, so today's build stores no longer list.
+- Must keep working: `fittedDigest`, because a model's own answer passes the loose `ModelDigestSchema` and is cut there. `KEPT_COMMENTS_MAX` has its own reason (picks among up to 500 replies).
+- Needs a step first: (1) the bot without `summary`, if the schema becomes strict. (2) Stored Digests: 0002 did not shorten `digests.key_points`, so converted ones can be longer, and a narrower `KeyPointsSchema` would make their Items unreadable. Check: `SELECT count(*) FROM digests WHERE json_array_length(key_points) > 5 OR EXISTS (SELECT 1 FROM json_each(key_points) WHERE length(value) > 200);`. If any are left, narrow only `SuppliedDigestSchema`, or let those Items be digested again.
+- What he loses: an agent that sends 6 points gets a 400 with the reason, where today its Digest is saved with 5.
+- Confidence: high that it was made for older callers; the choice is his
+
+### H1-6 Refusal sentences frozen for the bot script (`refused_with`)
+- Kind: removal
+- What / which older thing it serves: the script tells three 403 answers apart by their English sentence. The server already sends `scope` with the two scope refusals, so the sentences are frozen only for the installed script.
+- Places:
+  - `bot/scripts/threadsift.sh:47` (`refused_with`), `:57`, `:58`, `:59`, `:60`
+  - `docs/architecture/extension-and-threadsift-bot.md:3` (last sentence: "those sentences must not change")
+  - The sentences: `src/core/contract/agent-token-contract.ts:67` (`lacksScope`), `src/features/ai/http/bot-install-routes.ts:33`. They stay as error texts; only the rule that they may not change goes.
+  - `bot/RELEASE.sha256`, `bot/SHA256SUMS` (generated)
+- Proof: `src/core/contract/error-wire.ts:34` answers `{ error, scope }`. The Extension reads `code` and `scope` (same doc line). `git grep` finds each sentence read by a program only in the script.
+- Must keep working: `check` prints `ok` for a token without Read; `save` prints `saved-copy-kept` for a token without Delete; the hint for the wrong token at `update`. That third refusal carries no `scope`, so give it a `code` first.
+- Needs a step first: a bot release that reads `scope` and `code`; then update the owner's Bot (check as in H1-1).
+- Confidence: medium. The script is also today's build, so this is current code that ties today's server to an installed copy. The owner may see it as part of the bot redesign.
+
+### H1-7 Search among other stored spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Items saved before 2026-12-01 under another spelling, such as `m.youtube.com/watch?v=...` or `youtube.com/watch?v=...&z=1`.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-79` (`storedAddressPaths`)
+  - `src/core/kernel/link-naming.ts:7` (import), `:14` (`addresses` of `Naming`), `:20` (`held`), `:22-34` (`storedAddressesRead`), `:36-43` (`storedAddresses`), `:45` (`StoredKeys`), `:47-83` (`matchingAddresses`), `:85-92` (`addressesOf`), `:94-99` (`storedLink`), `:101-114` (`namingOf`), `:130-138` (`firstStored`, `namedItem`)
+  - Callers: `src/features/access/core/agent-token-budget.ts:13`, `:164`; `src/features/item/core/item-filters.ts:19`, `:63`, `:95`; `src/features/paste/core/links-held.ts:3`, `:21`; `src/features/paste/core/page-save.ts:13`, `:68`; `src/features/paste/core/save-link.ts:10`, `:98`, `:242`
+  - The same idea for a page capture: `src/features/item/core/captured-page.ts:43` (`identity === parseLink(key).normalizedUrl`), added by f62944a4 (2026-12-13, #1028)
+  - Tests: `test/kernel-reads.test.ts:11`, `:238-275` (the describe "the Item that an address names"); `test/item-list-order.test.ts:122-144`
+  - Docs: `docs/architecture/speed.md:35`; "Existing duplicates stay" in `docs/architecture/database-and-search.md:65`
+- Proof: brought in by 72853412 (2026-12-01, #899): "When only older spellings exist, reuse the lowest matching Item id... Keep stored keys and aliases intact". The one insert into `items` (`src/features/item/core/item-insert.ts:26`) takes its key from `parseLink` or from this lookup. I ran `parseLink` on its own result for 400,000 random YouTube addresses and 600,000 random addresses of other sites: the result never changed. So a key of today's build equals `parseLink(key)`, and with only such keys the lookup can find nothing but the exact key.
+- Must keep working: an exact lookup by `normalized_url` in each caller; short links through `item_aliases` (`aliasedItemsRead`, the `alias` branch of `namingOf` and `namedItem`); `youtubeAddress` and `videoId`, which make the key; the batch's single read of known links.
+- Needs a step first: convert the old keys on each Instance. Check: `SELECT id, normalized_url FROM items WHERE (normalized_url GLOB 'https://*youtu*') AND normalized_url NOT GLOB 'https://youtube.com/watch[?]v=*';` and `SELECT id, normalized_url FROM items WHERE normalized_url GLOB 'https://youtube.com/watch[?]v=*&*';`. Playlist and channel addresses in the first list are normal. For sure, run every `normalized_url` through `parseLink` and list those that change. Where the new key is taken, two Items exist: the owner must join them by hand, or the unique key refuses the change. Without the step, pasting such a video again makes a second Item. A Restore of a zip made before the step brings old keys back.
+- Confidence: high for the code, medium for `captured-page.ts:43` (random addresses, not a proof for every address)
+
+### H1-8 `items.reading_progress`, a column that is always null, with its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading position in percent, removed on 2026-12-30. The app no longer tracks how far the owner read.
+- Places:
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `_MAX`), `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`)
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut`; keep `added_by_token`)
+  - `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`; keep `opened`)
+  - `tools/checks/writes/derived-rows.ts:320`
+  - `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries)
+  - `migrations/0000_library.sql:48`, `:55`; `migrations/0002_one_digest.sql:210`, `:212`; `migrations/meta/0008_snapshot.json:1408-1410`, `:1508` (generated)
+  - `test/one-digest-migration.test.ts:22` (goes with H1-10)
+  - `docs/architecture/database-and-search.md:38`
+- Proof: `git grep -E 'reading_progress|readingProgress'` finds no writer and no reader in `src`. 71e9f1fc (#1441) set every value to null and kept the column only because a rebuild of `items` is dangerous on a filled database.
+- Must keep working: `items.opened`; the rule that opening an Item does not raise its revision.
+- Needs a step first: do it in the single baseline (H1-10). An existing database needs a rebuilt `items` table, or a fresh database filled by a Restore. Check: `SELECT count(*) FROM items WHERE reading_progress IS NOT NULL;` must be 0.
+- Confidence: high
+
+### H1-9 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: stored Reddit comments. Only X threads are stored now.
+- Places:
+  - `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`; use the form of `:33`)
+  - `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json` (generated; the value of `thread_comments_source_check`)
+  - `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit")
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` already allows only `x`. The rows were deleted by `migrations/0002_one_digest.sql:153`. Reddit comments ended with 1a54df54 (2026-12-30, #1438) and 71e9f1fc (#1441).
+- Must keep working: Reddit Items themselves (`reddit-post`, `reddit-comment`, a text pasted by hand).
+- Needs a step first: with the baseline (H1-10). Check: `SELECT count(*) FROM thread_comments WHERE source <> 'x';` must be 0.
+- Confidence: high
+
+### H1-10 The chain of nine migrations and what tests and explains the steps between them
+- Kind: removal
+- What / which older thing it serves: databases of the builds between 2026-12-28 and 2026-12-30. A fresh database needs one file only.
+- Places:
+  - `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/_journal.json`, `migrations/meta/0008_snapshot.json`: one new file and its snapshot instead.
+  - Statements in them that only convert: `0002_one_digest.sql:1-11`, `:36-38`, `:75`, `:95-107`, `:147-161`, `:173`, `:210-222`; `0004_waiting_links.sql` (first three statements); `0006_tidy.sql:1-7`, `:32-34`; `0007_agent_change.sql` (first four statements and the last `UPDATE agent_tokens`, which turns the scope `digest` into `change`); `0008_highlight_note.sql` (first four statements)
+  - Tests of single steps: `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/tidy-migration.test.ts` and their helper `test/migration-fixtures.ts`, whole files
+  - Docs: `docs/architecture/database-and-search.md:34` names `0008_highlight_note.sql` as the model for the first four statements, so give the statements in the doc or drop the rule; `:38`; `docs/guides/self-hosting.md:167` (see H1-13)
+  - `roadmap.md:7-14` (item 1)
+- Proof: I applied all nine files to an empty database without an error. Every `UPDATE`, `DELETE` and `INSERT ... SELECT` above works on rows an empty database does not have. History: the chain began again at d912940c (#1400), then #1432, #1441, #1442, #1443, #1445, #1448, #1449, #1451.
+- Must keep working:
+  - Both runners (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`), the `d1_migrations` ledger, `cf d1 migrations apply` in `tools/live-deploy.sh:54`, and `test/d1-migrations.test.ts`.
+  - The seed rows of `ai_settings_revision` and `database_identity` (`migrations/0000_library.sql:1612`, `:1616`) and the `sqlite_sequence` rows of tables that still exist (`:1620-1629`: `agent_tokens`, `digests`, `media`, `supplied_digests`). The seeds of gone tables go: `catalog_version` (`:1614`), `log_start` (`:1618`), and the names `disagreement_pins`, `log_entries`, `mirror_notes`, `pins`, `proposals` in `:1620-1629`.
+  - The virtual tables and all triggers, which drizzle-kit does not write.
+  - `guards_restore` (`src/core/schema/guard-tables.ts:8`) and the Export failure `replaced`: today's code uses both (`src/core/library-hold/restore-hold.ts:41`, `src/core/export-runs/export-state.ts:63`).
+  - Export and Restore compare the newest migration name, so a new baseline makes every zip made before it unusable.
+- Needs a step first: each existing Instance (live, home server) needs its ledger rewritten to the new single file after its schema was made equal, or a fresh database filled by a Restore. An old zip cannot fill it, because the migration differs, so the copying itself must be planned. It needs the owner's yes (roadmap item 1). Check: `SELECT name FROM d1_migrations ORDER BY id;` ends with `0008_highlight_note.sql` on every Instance before the change, and holds the one new name after it.
+- Confidence: high
+
+### H1-11 Column defaults that only an `ALTER TABLE ... ADD` or an older writer needed
+- Kind: removal
+- What / which older thing it serves: rows that existed when `digests.from_comments` was added.
+- Places:
+  - `src/core/schema/digest-tables.ts:36-38` (`.default(sql\`'[]'\`)` of `fromComments`)
+  - `migrations/0002_one_digest.sql:206`; `migrations/meta/0008_snapshot.json:427-429` (generated)
+- Proof: the one insert (`digestReplaced`, `src/core/digest-state/digest-stored.ts:139-146`) always gets `fromComments` from `src/features/digest/core/digest-publish.ts` (`...lines`). The project's own rule is "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`).
+- Must keep working: the CHECK on the column. Restore writes the column itself (`src/features/backup/core/backup-tables.ts:90`).
+- Needs a step first: with the baseline (H1-10). Raw inserts in tests that leave the column out would start to fail; run the database tests after the change.
+- Confidence: medium; typecheck and the tests after removal settle it. The default of `highlights.note_revision` stays: `src/features/item/core/highlight-save.ts:50-59` leaves it out. The default of `ai_settings_revision.language` stays unless the seed row names the language.
+
+### H1-12 "Unreadable" scopes of an agent token
+- Kind: removal, my choice
+- What / which older thing it serves: a scope list that this build does not know, such as one with the former scope `digest`, or a scope of a newer build after a rollback.
+- Places:
+  - `src/core/contract/agent-token-contract.ts:11-14` (the union in `TokenScopesSchema`), `:18` (`UNREADABLE_SCOPES`)
+  - `src/features/access/core/tokens.ts:13`, `:43-49` (`scopesOf` with the log line `token-scopes-unreadable`), `:54`, `:222` (`?? []`)
+  - `src/features/access/http/access-contract.ts:204` (API text)
+  - `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200-201` (`scopesNone`)
+  - `test/token-scopes.test.ts:6` and the test "lists its scopes as unreadable" (starts `:255`, ends `:286`)
+  - `test/change-scope-migration.test.ts:26` ("touches no unreadable list"; goes with H1-10)
+- Proof: tokens are written only with a list that passed `ScopeListSchema`. An Export holds no tokens (`git grep agentTokens -- src/features/backup` is empty), so a Restore brings none. The converting statement in `migrations/0007_agent_change.sql` left lists with an unknown word alone. The type came with b18827cf (2026-12-20, #1092).
+- Must keep working: a token whose stored list is damaged must never get access. If the parse throws instead, the token list and each call with that token answer 500, which refuses it but says less.
+- Needs a step first: `SELECT id, name, scopes FROM agent_tokens WHERE json_valid(scopes) = 0 OR EXISTS (SELECT 1 FROM json_each(iif(json_valid(scopes), scopes, '[]')) WHERE value NOT IN ('read','add','change','delete'));` must be empty. Revoke what it lists.
+- What he loses: the row that says "Revoke it and create a new one" after hand edits or a rollback.
+- Confidence: medium. It is also a general safeguard against damaged data.
+
+### H1-13 Texts about builds from before passkeys and before one Digest form
+- Kind: removal
+- What / which older thing it serves: a rollback to a build before 2026-12-30, and zips made before it.
+- Places:
+  - `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them in the database...")
+  - `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker." (names an image tag)
+- Proof: #1442 (94d0bedd) and #1441 (71e9f1fc) wrote them. The behaviour in the first line needs an older build to run. The second is a recipe for older zips.
+- Must keep working: the rest of `self-hosting.md:167`: restore with the same database version, restore first and update afterwards, and the warning about the empty first copy.
+- Needs a step first: he keeps no zip from before 2026-12-30 that he still wants, or restores it first with that image. Check the dates of the zips in the bucket. The image tag must stay in the registry as long as he may need it.
+- Confidence: high
+
+### H1-14 The rule for writing beside the previous release
+- Kind: removal, my choice
+- What / which older thing it serves: the previous Worker, which serves the migrated database for some minutes during a deploy.
+- Places: `docs/architecture/database-and-search.md:44-46` (section "Deploying beside the previous release")
+- Proof: it already ends with "Until v1.0.0 a migration need not avoid that: it counts as a short downtime." No code belongs to it.
+- Must keep working: the live deploy's own rollback and its check of the newest migration time (`tools/live-deploy.sh:74-79`), which guard today's deploy.
+- Needs a step first: none. In those minutes a save can fail with an error; the owner waits for the deploy and saves again.
+- What he loses: the explanation of why saves can fail during a deploy.
+- Confidence: medium
+
+### H1-15 Two Wrangler variables that no installed tool reads
+- Kind: removal
+- What / which older thing it serves: Wrangler, which `cf` replaced.
+- Places: `tools/check-worker-build.ts:22` (`WRANGLER_HIDE_BANNER`), `:24` (`WRANGLER_SEND_ERROR_REPORTS`). The old command in `test/check-automation.test.ts:81` (`wrangler d1 migrations apply db --remote`) can name `cf d1`; the case after it already does.
+- Proof: a search of the JavaScript files in `node_modules` finds neither name. Set for Wrangler by d32b5833 (2026-12-11, #1004); the build moved to the Cloudflare Vite plugin and `cf` in 3e2dc7b1 (2026-12-25, #1219).
+- Must keep working: `WRANGLER_SEND_METRICS` (`:25`) and `WRANGLER_OUTPUT_FILE_PATH` (`tools/live-deploy.sh:56`, `test/live-deploy.test.ts:38-39`), both read by the installed `cf` 1.4.0. `.wrangler` in `.gitignore:21` and `.dockerignore:20`: `cf` still names a `.wrangler` folder for temporary files.
+- Needs a step first: none
+- Confidence: medium; a tool could build a name from parts. One `pnpm run build:worker` after the removal settles it.
+
+### H1-16 The named import cursor (`import` of a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: unsure
+- What / which older thing it serves: the web app's Import screen and the bot's first bookmark sync, which stored their place here. Both have left it.
+- Places:
+  - `src/core/contract/import-contract.ts:5`, `:7`, `:11-19` (`ImportNameSchema`), `:21-23`, `:25-38` (`ImportWriteSchema`), `:64`, `:68`, `:70`, `:72` (keep the bookmark window parts and `BATCH_LINKS_MAX`)
+  - `src/core/contract/batch-wire.ts:4`, `:17`, `:21` (`"import"` in `field`), `:33`
+  - `src/features/paste/core/import-cursor.ts` (whole file), `src/features/paste/core/batch-paste.ts:3`, `:22`, `:266`, `:284-288`, `:295`
+  - `src/features/paste/http/import-route.ts` (whole file), registered in `src/http/routes.ts:31`, `:59`; `src/features/paste/http/batch-routes.ts:41` (text), `:46`, `:51`, `:54`, `:62`, `:71`, `:92`
+  - `src/core/schema/import-tables.ts:7-11`, `src/features/backup/core/backup-tables.ts:151-156`, the `imports` table and its triggers in `migrations/`
+  - Tools: `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`
+  - Tests: `test/batch.test.ts:26`, `:40-43`, `:77-84`, `:170-176`, `:205`; `test/openapi.test.ts:199`; `test/restoring.test.ts:28-41`, `:35`; `test/served-reads.test.ts:28`; `test/token-budget.test.ts:76-82`, `:101-113`; `test/token-scopes.test.ts:116-120`, `:183`; `test/waiting-links.test.ts:132`, `:174`, `:187`, `:548`; `test/table-rows.ts:137`; `test/restore-row-rules.test.ts:85`; `test/restore-limits.test.ts:105`
+- Proof: brought in by ac93e6a2 (2026-11-11, #234, in this slice). a6bbff8a (2026-12-03, #911) gave the bot its own bookmark window and kept "the legacy cursor separate". Today the web app sends only links (`web/src/paste/batch-api.ts:23`), the bot script uses only `x-bookmarks-marker`, and the agent guide `skills/threadsift-api/SKILL.md` never names `import`.
+- Must keep working: `/api/imports/x-bookmarks-marker` and the table `bookmark_window`, which the bot uses.
+- Needs a step first: `SELECT name, updated_at FROM imports;` shows whether a script of his keeps a place there. The table is in the Export, so remove it with the baseline.
+- Confidence: medium. Nothing of today's build uses it, but it is a documented field of the open API that any agent may use. The owner settles it.
+
+### H1-17 The gone prototype in ignore lists and rules
+- Kind: unsure
+- What / which older thing it serves: the design prototype, whose folder is no longer in the repository.
+- Places: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88`, `docs/architecture/development-environment.md:65`
+- Proof: `git ls-files design/prototype` is empty; the last commit on it is d320395e (2026-12-24, #1160).
+- Must keep working: the refusal of `docs/private`, `.data`, `.cloudflare`, `.dev.vars` and `.env` in the same lists.
+- Needs a step first: the owner's own checkout may still hold `design/prototype/data.json` and `design/prototype/img/`, which AGENTS.md calls his real saves. If the lists go first, git offers these private files for a commit and the image build can take them in. Check on his machine: `ls design/prototype`. Move or delete the folder first.
+- Confidence: medium; that one look settles it
+
+### H1-18 The column `source` of the thread tables and its composite foreign keys
+- Kind: unsure
+- What / which older thing it serves: threads of two Sources, Reddit and X. With X alone each row says the same.
+- Places: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:5`, `:90`, `:108`; the matching tables in `migrations/`; `docs/architecture/database-and-search.md:64`
+- Proof: `THREAD_SOURCES` has one value since #1441. No reader chooses by it.
+- Must keep working: the foreign key now makes sure that only an X Item has a thread. A plain key on `item_id` would drop that check.
+- Needs a step first: with the baseline (H1-10); the Export layout changes too if it holds the column.
+- Confidence: low that it should go: it is a working guard of today, not only a remnant
+
+## Looked old but stays
+- `src/features/github/core/github-cooldown.ts`, the upper bound on a stored wait: a clock set back after the write still reaches it.
+- `src/core/contract/links.ts`, repeated trimming of host dots and `.git`: people paste such spellings today and they must land on one Item.
+- `src/core/contract/share-addresses.ts:43` `youtubeAddress` with `t`, `list` and the second look for an id: decides the key of a new link.
+- `src/core/contract/file-keys.ts`, temporary file names and their parsing: a crash of today's writer leaves such files.
+- `item_aliases`, Reddit share links and `/share`: today's short links and the phone's share menu.
+- `src/core/contract/comment-view.ts:8`, `:89` cause `older`, and `hasOlderDigest`: a refresh raises the generation, and the Digest stays of the earlier one when no Provider is set.
+- `src/core/contract/item-contract.ts:18` comment kind `more`: `src/features/source/core/thread-rows.ts:22` writes it for cut X threads.
+- `items.community`: `src/features/reddit/core/oembed-details.ts:52` fills it from the embed of a Reddit link.
+- Text pasted by hand on a Reddit Item: current feature.
+- `src/core/contract/fetch-results.ts`, `digest-failure.ts`, `x-read-note.ts`, wait reasons, search part kinds: I found code that writes or handles each value.
+- `settings_revision_*` triggers: today they alone raise the AI settings revision when the settings row changes.
+- `src/features/backup/core/restore-rewrites.ts` (`gave-up`, `interrupted`): an Export of today can catch open work.
+- `src/core/x-verifications/x-verification-read.ts:27` `unreadable`: guards stored JSON before it is published; no older form is named there.
+- `src/core/contract/digest-schema.ts:36` `language` that may be missing: a model of today can leave it out.
+- `media.width`, `media.height` null and empty `alt`: pictures whose size or text cannot be read today (`src/features/item/core/article-images.ts:125`).
+- `web/src/look/look-storage.ts` and `tools/theme-script.ts:21` ignore unknown choices: damaged or blocked browser storage; no old name is recognised.
+- `extension/lib/credentials.ts:30`, `extension/lib/instance-call.ts:105`, `"locks" in navigator`: differences between browsers, not between builds.
+- `spent_reset_codes`, `case_folding`, `scheduled_runs`, `stale_requeues`, `attempt_generation`: used by today's sign-in, search and jobs.
+- `tools/checks/migration-dry-run.ts`, `migration-compare.ts` and the Rollback section of `ci-releases-and-rollback.md`: tools for the next migration, tied to no build.
+- `.git-blame-ignore-revs`: hides one formatting commit in blame.
+- The bot's word `older <tag>`: refuses to move back to an earlier release; it does not support one.
+- `--strict-mcp-config` in `src/targets/node/claude-code.ts`: a safety flag of the current CLI.
+
+## Covered
+- **Commits:** all 208 messages of the slice were dumped and read through a filter, not word for word. The filter dropped paragraphs about sources, interface text, proofs and test runs, and cut a paragraph at 900 characters. A note about something left behind inside a dropped or cut paragraph can be missed.
+- **Topics from those messages, checked in today's tree:** data steps and their runner, search rebuild on start, link identity (Reddit, X, GitHub, YouTube, shorteners), file keys and temporary files, cooldown, status and fetch results, thread and comment kinds, media size and alt text, Highlights, Digest form and kept replies, token scopes, sign-in and reset codes, settings revision, AI task kinds and the bot, batch and import cursor, browser storage, Extension settings and guards, Themes and Styles, preview and deploy tools, Wrangler, the prototype, the migration chain.
+- **Found nothing left of:** the data step runner, the search reconciler, the archive fill of Reddit threads, `openrouter` and `workers-ai` (only in migration 0000 and the test of 0002), topic overview and proposals code, the MCP server, pull request previews, the old password and its reset code, the `X-Automation-Key` header, `CONTEXT.md`.
+- **Whole-tree searches:** old addresses, removed kinds, `summary`, each symbol above, enum values against the code that writes them, schema columns against the code that uses them, `localStorage` keys, tolerant parsers (`safeParse`, `.catch`), and the words older, earlier, previous, legacy, no longer, for now, until v1.
+- **Partial:** the word search over the docs was read from cut lines. The list of raw SQL in tests that depends on the default in H1-11 was not made. The trigger and snapshot lines in `migrations/` are named by table, not line by line, because the baseline regenerates them. `docs/private` is not in this checkout.
+- **Not done:** no test file was run, and no code was removed in a copy to try it. H1-11 and H1-15 say what would settle them.

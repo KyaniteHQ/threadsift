@@ -1,0 +1,19 @@
+# T19, hunt round 4
+
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading the code and comparing each named place with the entries. Nothing was run for this file.
+
+## Covered
+- H06-12 -> T19-13 (the same lines of `src/core/contract/fetch-results.ts`)
+- H09-6 -> T19-1 (it also names the check for `flock` before the bookmark commands, `bot/scripts/threadsift.sh:573`, and the list of programs in `released`, `:782`. Both refuse instead of going on, and stay, as the entry says)
+- P11-1 -> T19-7 (the callers at `tools/bot-release.sh:202`, `:242` and `:252` need no change: without line 56 the hash of a tag without the file still differs, so each of them still refuses. The entry tried this with the commit of bot-v13)
+- Q11-6 -> T19-10 with its change in v2 (`src/http/token-scopes.ts:39` only sends the answer with `scope` and needs no change. Reading `scope` or a new code swaps one check for another and removes nothing)
+- U6-12 -> T19-6 (the clause in line 19 of the setup skill), T19-5 (line 26, one of the bullets `:20-26`)
+- U6-15 -> T19-7 (it wants to keep the `mkdir` at `:107` and delete the one at `:187`; one of the two must stay, and the entry keeps `:187`. The place `expected-bot-release.ts:107` in the script's comment does not exist: the file has 4 lines, and `:107` is a line of `tools/bot-release.sh`)
+
+## Changes to known entries
+None.
+
+## New entries
+None.

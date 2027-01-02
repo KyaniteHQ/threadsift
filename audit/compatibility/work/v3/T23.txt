@@ -1,0 +1,73 @@
+# Theme 23, hunt round 2
+
+Checked at d87f10a4. "Ran" means: in a throwaway copy, since deleted.
+
+## Covered
+- P07-1 -> T23-1
+- P07-2 -> T23-2
+- P07-3 -> T23-7 (the Highlights that must be converted first are in the step of T23-6)
+- P07-4 -> T23-3 (`parentId` and `depth` of the `more` node stay, as the entry explains)
+- P07-5 -> T23-4
+- P07-10 -> R1-T23-1
+- P08-5 -> T23-1
+- P08-6 -> T23-2, and T23-5 for `thread-parse.ts:10`
+- P08-7 -> T23-3
+- P08-8 -> T23-4
+- P08-9 -> T23-5
+- P21-2 -> T23-5
+- P23-6 -> T23-3
+- P23-7 -> T23-1 and T23-2
+- P25-1 -> T23-8 (the CHECK and the three filters) and T03-2 (`THREAD_SOURCES`, `ThreadSource`)
+- P27-6 -> T23-4
+- P27-7 -> T03-4, as changed in `v2/T02.md` and `v2/T03.md`: the join in `markedXReplies` stays. The candidate looks only at what today's build writes. A Restore accepts a Highlight with a comment id on an Item of any Source, and without the join the X check deletes that Highlight.
+- P27-8 -> T23-8 (the value `reddit`), T02-3 and T03-1 (the filters, among them `xRepliesOf`, which `withdrawal-read.ts:119,202` call), T03-2 (the columns, "my choice")
+- Q1-5 -> T23-8
+- Q1-8 -> T23-3
+- Q12-13 -> T23-6 (the candidate copies the words into the Note first; the step of the entry allows that)
+- Q12-14 -> T23-7
+- Q5-3 -> T23-8
+- Q6-17 -> T23-8
+- Q8-14 -> T23-8, and T03-2 for the `source` columns
+- Q9-5 -> T23-8, and T03-2 for the columns, the foreign keys and the index
+
+## Changes to known entries
+
+### CHANGE T23-2
+- From: Q1-9
+- Add places: none to delete. One to leave alone: `src/features/item/core/content-withdraw.ts:60` (`authorsWithdrawn`, `author === null`).
+- Correct: add that null test to the list under "Must keep working". The candidate wants it gone as far as it is for comments. It is needed today: `authorsShownReads` (`src/features/item/core/withdrawal-read.ts:95-102`) reads every row of `thread_comments` of the Item without a condition on `kind`. So it also gets the `more` row, whose author is null. Without the test, `author.toLowerCase()` would throw when X reports a reply gone in a thread that ends with "Further replies weren't saved."
+- Verdict changes to: unchanged
+
+## New entries
+
+### R2-T23-1 The exception for `ai-tasks` in the test of writes after a Restore
+- Verdict: delete now
+- Merged from: P35-9
+- What it is, and which older thing it serves: a test sends each write of the API to a library that a Restore has replaced, and expects a refusal. It skips paths of `ai-tasks` by name. That was needed while an Export carried the AI tasks. An Export no longer does, so the general condition beside it already skips them.
+- Places:
+  - `test/served-routes.test.ts:26` (`ANSWERED_BY_THE_BOT`): delete, with the blank line after it
+  - `test/served-routes.test.ts:228`: becomes `if (!(kind.replaceAll("-", "_") in BACKUP_TABLES)) continue;`
+- Proof: `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts`) has no `ai_tasks`, so the second half is true for the kind `ai-tasks`. The constant has no other user. 7a3cc556 (#1397) brought the exception in, when `ai_tasks` was still in that list. d912940c (2026-12-28, #1400) took the table out of the list and left the exception.
+- What you tried to save it: the paths `/api/ai-tasks/{id}`, `/intake` and `/result` still exist, but they are skipped either way. If a later build exports AI tasks again, the test would fail and ask for a decision, which is its purpose.
+- Must keep working, and how to check it: `npx vitest run test/served-routes.test.ts`. Ran with the change: all 4 tests passed, and the type check passed.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2, and half a condition
+
+### R2-T23-2 The test for a blank comment before it goes into the search
+- Verdict: stays
+- Merged from: P07-11
+- What it is, and which older thing it serves: `commentPartWrites` leaves out a comment whose text is null or only white space (`src/features/item/core/search-comments.ts:55`). No older version is behind the second half. It came with the search itself (058f65f8, 2026-12-30, #1445).
+- Proof: the candidate is right that today's own writers never store a blank comment (`src/features/source/core/thread-parse.ts:50,59`). But a Restore accepts one from an edited or damaged zip. Ran: `lineVerdict` answers "valid" for a comment with the text of three spaces. With such a row stored, `commentPartWrites` writes nothing today. Without the half condition it writes an empty search row (`folded` is an empty text).
+- What breaks without it: little, because no search word matches an empty row. It is a harmless check against bad input. All other texts follow the same rule, also when a Restore rebuilds the search (`partChunks`, `src/features/item/core/search-chunks.ts:67,75`). Without it, comments would be the one exception.
+- Step first: none
+- Rough lines that go: 0
+
+### R2-T23-3 The column `thread_comments.eligible` beside `body`
+- Verdict: stays
+- Merged from: Q1-10
+- What it is, and which older thing it serves: the column says if a comment may be read by the Digest and shown. In rows that today's build writes, it is 1 exactly when `body` is not null (`src/features/source/core/thread-parse.ts:50,59,62`, `src/features/source/core/thread-rows.ts:16-30`).
+- Proof that it is no leftover: the column was never a form of older data. The same function wrote both values together also before 1a54df54 (#1438), which only took reasons out of `isPlainCodeDrop`. Current behaviour reads it: what a Digest gets (`src/core/digest-state/digest-source.ts:7`, `src/features/item/core/thread-selection.ts:23,67`), what the Reader shows (`src/features/item/core/thread-store.ts:40`), the count (`src/features/item/core/thread-view-columns.ts:18`), and whether a hidden comment reads "not kept" or "dropped" (`src/core/contract/comment-view.ts:129`).
+- What you tried to remove it: each of these conditions could ask for `body is not null` instead. That replaces one condition by another in every place and drops no path. It is one fact stored twice, so a matter of style and not of an older version.
+- Step first: none
+- Rough lines that go: 0

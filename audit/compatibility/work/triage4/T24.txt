@@ -1,0 +1,116 @@
+<!-- nearest known entries: T24-1, T28-14, T28-12 -->
+### P20-5 X Items that are unreadable without a note
+- Kind: unsure
+- What / which older thing it serves: a stored X check whose thread or verdicts do not fit today's schema ends on a path of its own (`kind: "unreadable"`), and the web app has two messages for the Item it leaves, "This post couldn't be read" with and without a kept copy. The path came with the Grok CLI reader (793c7533), which was removed in c8dedb30.
+- Places: `web/src/paste/paste-card.ts:106-108`; `web/src/base/x-text.ts:47`, `:67-68` (`x-unreadable`, `x-kept`); `src/core/x-verifications/x-verification-read.ts:27`, `:31-52`; `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:25` (the default `note = null`), `:35`; `src/features/x/core/x-verify-store.ts:59` (`WithdrawnNote`, the `null` in it); `test/x-verifications.test.ts:96-112`
+- Proof: the two messages need an X Item with `fetch = "unreadable"` and no `xNote`. Every other writer of `unreadable` for an X Item gives a note: `x-api-answer.ts:87` and `:99`, `x-api-publish.ts:47`, and the named notes in `x-verify-publish.ts` and `x-verify-job.ts`. Supplied pages and plug-ins are refused for X hosts (`supplied-page.ts:33`, `fetch-read.ts:15`). So the only source is a row of `x_verifications` that fails its schema. Today's build writes each row from a value of the same schema in one statement, deletes it at the end and never exports it. That leaves a row of another build, or damage to the database.
+- Why unsure: the schema check itself refuses bad data and has to stay. Only its own ending is in question. If `verificationOf` simply threw, the job would fail, be tried again and end through `exhausted` with the note `x-unconfirmed`, which has its own message. So today's build would lose a quicker end, not a result.
+- Needs a step first: let every X check finish before the update (`x_verifications` is empty). Items that an older build left in this state keep a general message: `select id from items where source = 'x' and fetch_result = 'unreadable' and x_note is null`. Refresh those.
+
+<!-- nearest known entries: T24-5, T25-9, T23-5 -->
+### P28-2 "Is this really an X address" check before thread pictures are stored
+- Kind: removal
+- What / which older thing it serves: The condition `statusIdOf(job.address) === null` in `storeThreadMedia`. It kept Reddit threads out of the step that stores X photos.
+- Places: `src/features/item/core/store-media.ts:56` (only the second half of the `if`), then the import of `statusIdOf` at `:1`
+- Proof: Content of kind `thread` is made only by `fetchedThread` (`settle.ts:99-105`) and reaches `storeMedia` only through `settledThread`, which only `x-api-publish.ts` and `x-verify-publish.ts` call. A fetch job gets there only when `xReader.takes` (`x-source-reader.ts:58`) found a status id in its address; the API read parses the id again (`x-api-read.ts:99`), and the verify job is opened with the address of that intake job. So the condition is always false. It came with cc91bdfd (#447), when Reddit threads used the same function, and until 71e9f1fc it stood beside `thread.source !== "x"`, which that commit removed with Reddit threads. `postText === null` stays: an X post can have no text.
+- Needs a step first: none
+
+<!-- nearest known entries: T24-4, T30-5, R2-T30-1 -->
+### P34-2 `statusId` and `url` in the stored context of an X link task
+- Kind: removal
+- What / which older thing it serves: Two fields written into `ai_tasks.context` for each X link task and required when it is read. Nothing uses them.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`), `src/features/x/core/x-intake.ts:45` (`context: { ..., statusId, url, ... }`)
+- Proof: The context has two consumers: `describe` uses only `language` (`x-intake.ts:23`), and `holds: itemAtGeneration` uses only `itemId` and `generation` (`x-intake-writes.ts:28`). `readsItem` (`ai-task-state.ts:30`) searches the JSON for a key `id` with a `digest` beside it, which this context never has. The bot reads `statusId` from `input`, a separate value (`intakeInputText`, `x-intake.ts:46`), which stays. `acceptIntake` takes the status id from the Item (`x-intake-answer.ts:56`). The fields have been there since the first version of the task (f2fc4bc3) and df303f8c carried them over.
+- Needs a step first: none (the schema is not strict, so a task with the extra fields still parses)
+
+<!-- nearest known entries: T24-4, T15-3, T30-6 -->
+### P34-7 Expanded link addresses in the check of an X text
+- Kind: unsure
+- What / which older thing it serves: The check also accepts a link that stands in the text as the address its `t.co` link leads to, or as its display text, and asks `t.co` once for each such link. The Grok CLI returned texts of that form; today's Grok Bot is told to copy the `t.co` form.
+- Places: `src/features/x/core/x-oembed.ts:129` (`token === display || resolved.get(href) === token` in `agrees`), `:174-178` (the per-link part of `resolutionsNeeded`), `:112` (the forms `https://`, `http://` and bare `pic.x.com` of a media link in `withoutMedia`); tests `test/x-oembed-fixtures.ts:77,93-100` (`BAND_TEXT`, `BAND_RESOLVED`), `test/x-oembed-rules.test.ts:32-33,90-91`
+- Proof: The rules came in 793c7533, "fetch X posts through the grok CLI", and c8dedb30 removed that CLI. `x_verify` rows now come only from the bot's answer (`storedIntake`, `x-intake-writes.ts:48`). The skill takes `text` or `note_tweet` verbatim from X API v2 (`bot/skills/threadsift/SKILL.md:66-74`), where a link is always `t.co`, equal to the `href` of X's embed answer. Unsure for two reasons: a language model writes the answer and can expand a link in spite of the instruction, and 793c7533 already applied the rule to the bot as well. Without it such a root post ends as `x-unconfirmed` and such a reply is dropped.
+- What must stay in any case: the lookup of the LAST link when the text has one link fewer (`quoteLink`, `x-oembed.ts:169-179`, with `withoutQuoteLink`), because the skill tells the bot to leave the quote link out; and the `href` form of a media link, which the skill keeps for videos.
+- Needs a step first: if removed, install the current bot release
+
+<!-- nearest known entries: T24-1, T28-14, T24-2 -->
+### P35-2 The "unreadable" state of a stored X check
+- Kind: removal
+- What / which older thing it serves: A row in `x_verifications` whose thread or verdicts another build wrote in another shape. The test said so until d912940c renamed it: "is unreadable when another version of the app wrote its thread or its verdicts".
+- Places: `src/core/x-verifications/x-verification-read.ts:25-28` (`StoredVerification`, kind `unreadable`) and `:35-48`; `src/features/x/core/x-verify-job.ts:59-63` (with the log reason `stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`, and the default `note: WithdrawnNote = null` at `:25`; `src/features/x/core/x-verify-store.ts:59` (the `| null` of `WithdrawnNote`); `test/x-verifications.test.ts:96-112`
+- Proof: Only `verificationStarted` and `verificationAdvanced` write the row, in one statement each, from a typed thread and typed verdicts. The thread comes only from `acceptIntake`, where `XBotThreadSchema` has parsed it, and the output of that schema fits `StoredXThreadSchema`. The table is work in flight and is in no Export (`test/backup-tables.test.ts:60`), so no Restore brings a foreign row. Today's build therefore never reads an unreadable row. The case `imageless` in the test is the exact form that builds before d912940c could leave. Without the state, the read parses and throws on a bad row. The job engine then tries again and ends through `exhausted`, which writes `unreadable` with the note `x-unconfirmed` and deletes the row (`x-verify-job.ts:77`), so a bad row is still refused.
+- Needs a step first: let the open X checks finish before the update (`select count(*) from x_verifications` is 0). A row left behind ends as `x-unconfirmed` after three attempts, and the post can be pasted again.
+
+<!-- nearest known entries: T24-1, T28-14, T25-4 -->
+### P35-3 The notices "x-unreadable" and "x-kept" for an X Item without a note
+- Kind: removal
+- What / which older thing it serves: X Items whose read failed before every failure carried its own note. 793c7533 added both texts when a failed X read had no cause, and 1d8694be added the notes.
+- Places: `web/src/base/x-text.ts:47` (`XNoticeKey`), `:67`, `:68`; `web/src/paste/paste-card.ts:106-108`
+- Proof: The branch needs an X Item with `fetch = 'unreadable'` and `xNote = null`. The writers of `unreadable` for an X post are `concludedOfRefusal` and `NOT_REPEATED` (`x-api-answer.ts:87`, `:99`), `apiPublished` (`x-api-publish.ts:47`) and `unreadableWrites`. All set a note, except the two calls without one in P35-2. An X post reaches no plug-in and no page reader, because `readJob` returns from `reader.read` before both (`fetch-read.ts`), and a supplied page for an X link is refused. Other x.com pages have the Source `other` (`SOURCE_OF_KIND`), so the branch never sees them. So after P35-2 nothing creates the pair, and before it only a row of another build does. `X_COPY_RESULT` stays: the other notes use it.
+- Needs a step first: remove P35-2 with it. Look for old rows with `select id from items where source = 'x' and fetch_result = 'unreadable' and x_note is null`, and paste those links again or set the note `x-unconfirmed`. Without that they show the general text for an unreadable page.
+
+<!-- nearest known entries: T24-2, T24-1, T16-5 -->
+### P35-4 A stored check goes on without a Digest that it cannot read
+- Kind: removal
+- What / which older thing it serves: The `digest` text of an open X check in the form of another build, such as the one with `summary` that migration 0002 rewrites.
+- Places: `src/core/x-verifications/x-verification-read.ts:43`; `src/core/digest-state/supplied-digest.ts:30-32` (`readSuppliedDigest`, its only caller is that line; the `null` answer is the burden, the parse can stay); `test/x-verifications.test.ts:114-126`; `migrations/0002_one_digest.sql:105`
+- Proof: `acceptIntake` is the only writer. It stores `JSON.stringify` of a Digest that `SuppliedDigestSchema` has just parsed, or of the Item's own supplied Digest, which entered through the same schema. Parsing that output again succeeds, because the schema only trims and drops characters that are already gone. The table is not in an Export. So `null` for a text that is present never occurs with today's build. The `null` for a check without a Digest is real and stays.
+- Needs a step first: the same as P35-2, no open X check at the update
+
+<!-- nearest known entries: T24-6, T24-6, T24-3 -->
+### P35-10 Name, picture and author id in the stored form of an X check
+- Kind: unsure
+- What / which older thing it serves: `StoredXThreadSchema` accepts `displayName`, `profileImageUrl` and `authorId`, which no stored check holds. Not linked to an older build.
+- Places: `src/core/contract/x-wire.ts:54-57`, `:62`, `:77-78`, `:90-91`, and the counter-rules `NO_IDENTITY` and `NO_AUTHOR_ID` at `:101-103`, `:106`, `:112-113`, `:121-122`
+- Proof: Only bot answers are stored in `x_verifications`, and `XBotThreadSchema` refuses all three fields. Only the X API reader fills them, and it publishes directly, without this table (`x-api-stored.ts`, `x-api-publish.ts`). So the stored schema could refuse them, and the counter-rules would go. The fields must stay in the types `XReply`, `XPost` and `XQuoted`, which are derived from this schema, because the Reader shows the names and pictures. Whether this is burden or only the shape of the code is open.
+- Needs a step first: none
+
+<!-- nearest known entries: T24-1, T28-14, T24-2 -->
+### Q1-9 X verifications that cannot be read
+- Kind: removal
+- What / which older thing it serves: An `x_verifications` row whose `thread`, `judged` or `digest` has a shape that another build stored, left open across an update.
+- Places: `src/core/x-verifications/x-verification-read.ts:27,43,48` (kind `unreadable`, and a null from `readSuppliedDigest`); `src/features/x/core/x-verify-publish.ts:35`; `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `test/x-verifications.test.ts:111`
+- Proof: This build writes the three columns from values of the same schemas. The `digest` fallback is worse than the other two: it drops the sent Digest silently. `unreadableWrites` stays, because `exhausted` also uses it. Afterwards a strict parse fails the job, and its `exhausted` path still closes the Item's read.
+- Needs a step first: let open verifications finish before an update that changes these shapes (`select count(*) from x_verifications` is 0).
+
+<!-- nearest known entries: T24-8, R1-T13-2, T24-3 -->
+### Q11-25 Missing `quoted` in a thread from the bot
+- Kind: unsure
+- What / which older thing it serves: `XBotThreadSchema` fills in an empty list when `quoted` is missing. Skills before bot-v8 did not send it.
+- Places: `src/core/contract/x-wire.ts:125`.
+- Proof: today's skill always asks for `"quoted": []`, and the stored form requires the field. Without the default, a bot answer that leaves the field out gets 400 with the reason, and the skill corrects it once. A language model writes that JSON, so the default may also help today. The same default at `:134` serves API callers and stays.
+- Needs a step first: none.
+
+<!-- nearest known entries: T24-1, T24-2, T28-14 -->
+### Q12-13 A stored X check that cannot be read
+- Kind: removal
+- What / which older thing it serves: `x_verifications` rows whose thread, verdicts or Digest do not fit today's schema. The thread is given up, or its Digest is dropped.
+- Places: `verificationOf` and the kind `unreadable` (`src/core/x-verifications/x-verification-read.ts:24-51`), `readSuppliedDigest` returning null (`src/core/digest-state/supplied-digest.ts:26`), the branches in `src/features/x/core/x-verify-job.ts:59-63` and `src/features/x/core/x-verify-publish.ts:35`; `test/x-verifications.test.ts:96` and the case "goes on without a Digest that it cannot read"
+- Proof: the wire schemas extend `StoredXThreadSchema`, so a parsed thread always fits it again (`src/core/contract/x-wire.ts:85-137`). Verdicts come only from `judgedBy` and `rejectedJudged`, and the Digest passed the same `SuppliedDigestSchema`. The table is not exported. The tests make the state with `{`, `maybe` and `{}` by direct SQL. What remains is a damaged database, where a throwing parse lets the job fail three times and end through `exhausted`.
+- Needs a step first: let waiting X checks finish before the update. Do Q12-8 only with no row waiting, because a stored long Digest would then fail.
+
+<!-- nearest known entries: T24-1, T28-14, T24-2 -->
+### Q2-13 An X check whose stored thread cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: `x_verifications.thread`, `judged` and `digest` are parsed with a third result `unreadable`, which withdraws the fetch as unreadable. Only a row that another build wrote with other fields gets there.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-49`; `src/features/x/core/x-verify-job.ts:59-63` (log reason `stored-unreadable`); `x-verify-publish.ts:35`; `readSuppliedDigest` returning null (`src/core/digest-state/supplied-digest.ts:22`).
+- Proof: the only writers are `verificationStarted` and `verificationAdvanced` with values of the same types, and the table is in no Export. `unreadableWrites` itself stays for its other callers (`withdrawn`, `exhausted`).
+- What he loses: an X link whose check is open during an update that changes the thread's form fails as a job error and needs Try again.
+- Needs a step first: none.
+
+<!-- nearest known entries: T24-1, T28-14, T24-2 -->
+### Q5-13 A stored X check that cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: a row of `x_verifications` whose `judged` or `thread` does not fit today's schema.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-28`, `:35-48`; `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`.
+- Proof: only `x-verification-rows.ts:23-42` writes these rows, from values that already have these types, and the table is in no Export. So the branch needs a row of another build or a damaged row.
+- What he loses: today such an Item ends at once as unreadable. Without the branch the parse throws, the job uses up its attempts, and its `exhausted` step ends the Item as `x-unconfirmed`.
+- Needs a step first: let open X checks finish before the update that removes it.
+
+<!-- nearest known entries: T24-1, T28-14, T24-2 -->
+### Q7-8 X check whose stored thread or verdicts cannot be read
+- Kind: removal
+- What / which older thing it serves: `x_verifications` holds a check for the minutes it runs. Its reader has a state `unreadable` for a row whose JSON does not fit today's schema, which only a row of another build can be.
+- Places: `src/core/x-verifications/x-verification-read.ts:27` and `:48`; `src/features/x/core/x-verify-job.ts:59` with the reason `stored-unreadable`; `src/features/x/core/x-verify-publish.ts:35`; `test/x-verifications.test.ts` ("is unreadable when its stored thread or verdicts are not whole", "goes on without a Digest that it cannot read").
+- Proof: `verificationStarted` and `verificationAdvanced` (`x-verification-rows.ts`) are the only writers and store typed values of the same schemas; the table is not in the Export. The tests damage the row by hand. The same holds for `readSuppliedDigest` answering null for `digest` there. Afterwards parse strictly: a row that does not fit throws, and the job gives up through its `exhausted` path with `x-unconfirmed`.
+- Needs a step first: update an Instance while no X link is being checked. Otherwise that one Item ends as unconfirmed and needs Try again.
+

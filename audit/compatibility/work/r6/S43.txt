@@ -1,0 +1,114 @@
+### S43-1 Short-link rename during a Digest retry
+- Kind: removal
+- Retire the simulated rename and its assertion. Keep the retry response check by Item id.
+- Places: test/digest-key-retry.test.ts:44–59, trigger `renamed`.
+- Proof: c2c88078 names the original race. An existing short-link Item took its destination address while the retry was in flight. 623d12bd removed the in-place promotion in item-renamed.ts. Today the destination is resolved before insertion (src/features/paste/core/save-link.ts:242), and the retry reads by id in its write batch (src/features/digest/core/digest-retry.ts:62–71). Only the test trigger rewrites that address there.
+- Needs a step first: none
+
+### S43-2 Retired HTTP executor in the AI transition matrix
+- Kind: removal
+- Replace the fixture's `http` with `cli`. Keep coverage of non-bot completion, expiry and provider changes.
+- Places: test/ai-task-lifecycle.test.ts:54,151,200,273,285 (`MODEL`).
+- Proof: 6a584e54 removed HTTP Providers. src/features/ai/core/ai-task-writes.ts:20–22 permits only CLI and Grok Bot, and src/features/ai/core/ai-tasks.ts:58 writes `cli` even with the test runner.
+- Needs a step first: none
+
+### S43-3 Old model answer field in the fake Digest
+- Kind: removal
+- Drop the inherited `keptComments` from the model's `ANSWER` only. Keep it on the caller's `DIGEST`.
+- Places: test/digest-model.test.ts:22–36 (`...DIGEST`).
+- Proof: 71e9f1fc removed this field from ModelDigestSchema. src/core/contract/digest-schema.ts:27–40 strips it from model answers, and src/features/digest/core/digest-kind.ts:78–90 uses submitted ids and fromComments. Caller-supplied ids still matter at src/features/digest/core/digest-publish.ts:114.
+- Needs a step first: none
+
+### S43-4 Short cancel after a failed undo
+- Kind: removal
+- Remove `cancel-failed` only from the sources of `cancelUnwritten` and the corresponding direct transition to `cancelled`. Keep retrying undo from `cancel-failed`.
+- Places: src/features/backup/core/restore-lifecycle.ts:16,27–30,173–192,228, test/restore-lifecycle.test.ts:51,158–167,213,229, migrations/0000_library.sql:1209.
+- Proof: Only `undoStarted` enters cancelling, with wrote = 1. Only exhausted cancelling runs enter cancel-failed. No production write resets wrote. The test manufactures wrote = 0 for that move. The same impossible state underlies src/features/backup/core/restore-undo.ts:48. Preserve refusal of inconsistent rows before any destructive undo.
+- Needs a step first: Finish or resolve existing Restores, specifically checking for cancelling or cancel-failed rows with wrote = 0 before tightening the transition guard.
+
+### S43-5 Second identity for a Restore upload
+- Kind: removal
+- Drop the stored creation time and equality comparisons that can only distinguish uploads reusing one id. Retain the id, uploading state, manifest comparisons and updatedAt.
+- Places: src/features/backup/core/restore-lifecycle.ts:77,97,105,118,143, test/restore-lifecycle.test.ts:313,322, src/core/schema/restore-tables.ts:38,50, test/restore-upload.test.ts:79.
+- Proof: 47cd2d3c added the comparisons. The sole insert at restore-lifecycle.ts:91 omits the autoincrement id, and no production write replaces the row or changes createdAt. Restore imports no restores table and sequenceWrites only raises counters (src/features/backup/core/restore-sequences.ts:39). Only the fixture changes the timestamp for that id. Compare updatedAt before and after the part in the upload test.
+- Needs a step first: Stop old writers and settle open uploads before omitting created_at from the baseline.
+
+### S43-6 Resume state checked twice
+- Kind: removal
+- Remove the duplicate paused predicate in the composed resume guard and write. Keep the eligibility predicate used by other readers.
+- Places: src/features/backup/core/restore-lifecycle.ts:51–69,82,157–170.
+- Proof: `guardedMove("resume")` applies `movable` to both statements. The supplied scope already calls `movable("resume", NEWEST_RESTORE)` through KEPT_FOR_RESUME. In the release query the outer paused and partsReleased predicates likewise already hold inside the negated expression. Factor the common age and newest checks while preserving the independent check at src/features/backup/core/restore-state.ts:62.
+- Needs a step first: none
+
+### S43-7 Claimless callback credential renewal
+- Kind: removal
+- Remove optionality of the renewal claim and give the test a true claim predicate.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:103–108, test/ai-task-lifecycle.test.ts:328.
+- Proof: The sole production caller at src/features/ai/core/bot-task-rows.ts:54 always passes holding(job). Jobless verification sends a fresh credential directly (src/features/ai/core/bot-verify-task.ts:16–27). That path still needs the optional claim on sentAiTask.
+- Needs a step first: none
+
+### S43-8 Answered model and jobless tasks awaiting expiry
+- Kind: removal
+- Remove the extra answeredAt exclusion in the immediate expiry branch and the matrix expectations for open answered CLI or jobless tasks. The reported cases in those same two groups are also synthetic.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:27–30,113–128,220–230, test/ai-task-lifecycle.test.ts:198–209,242–254.
+- Proof: Only bot callbacks set answeredAt or report. With no job they go directly to done or failed. CLI tasks complete without a callback (src/features/ai/core/verify-model.ts:13, src/features/ai/core/ai-kind-publish.ts:21). Every open answered or reported task therefore has both a job and the bot executor, already excluded at line 225. Keep the day-late expiry for abandoned job tasks.
+- Needs a step first: Settle any old open tasks with an answer and no job or a non-bot executor.
+
+### S43-9 Repeat search for an already withdrawn reply
+- Kind: removal
+- Remove the second sentReply scan and replyIds argument from sentRepliesCleared. Keep the original search in holdsSentReply and the generation check.
+- Places: src/core/ai-tasks/ai-task-text.ts:12–22, src/features/x/core/x-derived-withdraw.ts:21–30.
+- Proof: The only caller first wakes affected jobs and supersedes every unanswered Digest matching the same Item and reply ids. That changes each match to failed and blanks inputs before the next statement in the same batch (src/core/ai-tasks/ai-task-lifecycle.ts:37,75,216–217). No remaining unanswered row can match the second scan.
+- Needs a step first: none
+
+### S43-10 Clearing results left on ended Item Digests
+- Kind: removal
+- Remove the result CASE and the rewrite of already ended Digest rows in sentRepliesCleared. Keep clearing stale unanswered inputs and preserving pending answers.
+- Places: src/core/ai-tasks/ai-task-text.ts:24–30, src/core/ai-tasks/ai-task-lifecycle.ts:75–84,113–131,181–187, test/ai-task-lifecycle.test.ts:38,76, test/x-withdraw-order.test.ts:54.
+- Proof: d912940c removed the earlier cleanup but retained this CASE. Item jobs clear results on completion, failure or report, and all moves blank inputs. Only jobless answers can end with a result, and their itemId is null (src/features/ai/core/bot-task-start.ts:40–46). The lifecycle fixture's kept result belongs on a jobless example. The withdrawal fixture explicitly inserts a retired caller task.
+- Needs a step first: Check existing ended Item tasks for retained texts and clear them once after settling old work. Preserve verification results in use.
+
+### S43-11 Unread sample answer and refusal count for release wakes
+- Kind: removal
+- Skip persisting the sample result and counting invalid answers solely for release-wake tasks. Keep verification and job answers, and the wake's delivery and answer markers.
+- Places: src/core/ai-tasks/ai-task-lifecycle.ts:113–119,153–158, src/features/ai/core/bot-answer.ts:60,87–88.
+- Proof: The wake discards the returned task id and checks sentAt, answeredAt, state and deadline (src/features/ai/core/bot-release-wake.ts:24–39,66). Only actual verification waits on the jobless result and refusal count (src/features/ai/core/bot-verify.ts:34, src/features/ai/core/bot-verify-wait.ts:86–102). The planned ping at roadmap.md:26 would also retire the sample task exception at ai-task-lifecycle.ts:148 and test/ai-task-lifecycle.test.ts:287, but today's bot uses the task to notice updates.
+- Needs a step first: none for the two unused values. Update the bot to handle the ping before retiring the sample dispatch or its provider-switch exception.
+
+### S43-12 Multiple stored spellings in the list filter
+- Kind: unsure
+- The speed guide protects fallback across stored YouTube spellings. Ordinary older mobile watch keys are a known source, but current unusual queries may also need it.
+- Places: docs/architecture/speed.md:35, src/core/kernel/link-naming.ts:47–81,100–112,130–137, src/core/contract/share-addresses.ts:43–77.
+- Proof: 72853412 explicitly preserved older keys. 8e9fe1cb canonicalizes video ids exposed by filtering, as tested at test/link-identity.test.ts:38. However, assigning a query beginning with multiple question marks to URL.search can consume one per pass. Check a fresh paste of `https://m.youtube.com/watch???v=abc` followed by a lookup of the canonical video and a delete during listing. Also, Restore accepts normalized_url without enforcing canonical spelling (src/features/backup/core/restore-rules.ts:92–101). I could not rule out current duplicates.
+- Needs a step first: Establish stable normalization on current writes and Restore, then inventory and reconcile stored collisions without losing Item ids, Notes, Highlights or aliases before simplifying the lookup and guide.
+
+## Looked old but stays
+- test/link-identity.test.ts:36–46 covers present external URL spellings, including old.reddit.com and twitter.com.
+- test/digest-key-retry.test.ts:28 and test/digest-model.test.ts:126 cover current wrong-key failures from Claude Code and Codex (src/targets/node/claude-code.ts:195, src/targets/node/codex-protocol.ts:146).
+- test/x-paid-read-once.test.ts:50–78 covers an unpaid Item created with no reader in auto mode (src/features/x/core/x-reader.ts:37, src/features/x/core/x-source-reader.ts:71). The release tick follows a successful read.
+- test/export-cleanup.test.ts:88 and test/restore-file-cleanup.test.ts:50 protect interrupted removals and active file reservations on the same build.
+- test/item-detail-edits.test.ts:226 and test/lost-answers.test.ts:34 cover same-build lost responses, pending edits and stale copies.
+- web/src/reader/MarkdownTree.tsx:61–93 handles GFM table whitespace, raw text and ordinary elements without custom renderers. The root lacks a tag name.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/restore-file-cleanup.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-lifecycle.ts — read
+- ~/.cache/threadsift-compat/src/test/restore-lifecycle.test.ts — read
+- ~/.cache/threadsift-compat/src/test/markdown-tree.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/MarkdownTree.tsx — read
+- ~/.cache/threadsift-compat/src/test/digest-withdrawn-wait.test.ts — read
+- ~/.cache/threadsift-compat/src/test/x-check-charge.test.ts — read
+- ~/.cache/threadsift-compat/src/test/x-paid-read-once.test.ts — read
+- ~/.cache/threadsift-compat/src/test/digest-key-retry.test.ts — read
+- ~/.cache/threadsift-compat/src/test/item-detail-edits.test.ts — read
+- ~/.cache/threadsift-compat/src/test/lost-answers.test.ts — read
+- ~/.cache/threadsift-compat/src/test/short-links-together.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-lifecycle.ts — read
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-text.ts — read
+- ~/.cache/threadsift-compat/src/test/ai-task-lifecycle.test.ts — read
+- ~/.cache/threadsift-compat/src/docs/architecture/speed.md — read
+- ~/.cache/threadsift-compat/src/test/digest-model.test.ts — read
+- ~/.cache/threadsift-compat/src/test/export-cleanup.test.ts — read
+- ~/.cache/threadsift-compat/src/test/highlight-anchor.test.ts — read
+- ~/.cache/threadsift-compat/src/test/link-identity.test.ts — read
+- ~/.cache/threadsift-compat/src/test/node-database-busy.test.ts — read

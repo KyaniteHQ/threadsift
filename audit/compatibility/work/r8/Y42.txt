@@ -1,0 +1,151 @@
+### Y42-1 Bookmark test reads an old bot address
+- Kind: removal
+- Use `/api/v1/items?url=…` for the harness lookup.
+- Places: test/bot-bookmark-sync-harness.ts:31 `idOf`, also used by `removeItem` at line 60.
+- Proof: fc8e5564 introduced the rewrite at src/http/app.ts:15-22. The actual list route is src/features/item/http/item-routes.ts:26. This helper checks stored Items independently of the bot. Its DELETE already uses v1.
+- Needs a step first: none for the helper. Before dropping the rewrite, update the installed bot's check, search and save commands at bot/scripts/threadsift.sh:31-34 and the other mapped addresses together.
+
+### Y42-2 Completed HTTP task in the X withdrawal fixture
+- Kind: removal
+- Replace the fixture's `http` executor, retained prompt and retained answer with a completed CLI work task (`cli`, empty inputs, null result). Keep the deletion assertions.
+- Places: test/write-order.test.ts:27-36.
+- Proof: d912940c put `http` here when removing the Digest task pointer. The two writers now allow only CLI with empty text or Grok Bot (src/features/ai/core/ai-task-writes.ts:20-25). Completion clears the text and result (src/core/ai-tasks/ai-task-lifecycle.ts:69-76,181-186). Withdrawal deletes by Item id alone (src/core/digest-state/digest-withdraw.ts:28).
+- Needs a step first: none for the fixture.
+
+### Y42-3 Test timeout override lost its caller
+- Kind: removal
+- Drop the optional `deadlineMs` argument and its forwarding in `Instance.settledItem`.
+- Places: test/instance.ts:285-291.
+- Proof: 28bc8046 deleted the call with `FETCH_DEADLINE_MS`. Every current call passes only the id. The ordinary timeout still comes from test/library-fixtures.ts:90.
+- Needs a step first: none.
+
+### Y42-4 Unused explicit undefined inputs to the test Instance
+- Kind: removal
+- Drop only the extra `| undefined` on optional `fetchers`, `secretKey` and `resetCode`.
+- Places: test/instance.ts:37-39 `StartOptions`.
+- Proof: With tsconfig.json:13 these unions admit explicit undefined in addition to omission. Current callers omit the fields or supply strings, including the conditional spread at test/credential-states.test.ts:57. Keep it for `publicOrigin` because test/passkeys.test.ts:35-37 forwards an optional argument directly.
+- Needs a step first: none.
+
+### Y42-5 Guarded delete cannot succeed with zero rows
+- Kind: removal
+- The false arm returning `gone` after a successful guarded batch is dead. Keep the missing Item result after guard refusal.
+- Places: src/core/compose/guarded-delete.ts:49,64 `deleteItemAt`.
+- Proof: Line 46 requires a matching revision, whose key references a live Item with cascade deletion (src/features/item/core/item-revision-read.ts:14-15, src/core/schema/item-tables.ts:94-98). The atomic batch wakes jobs then deletes that id with RETURNING (src/core/compose/delete-item.ts:20-35, src/features/item/core/item-rows.ts:46-47). A concurrent delete before the guard takes the null path. The separate unguarded-by-revision caller at delete-item.ts:43 still needs false.
+- Needs a step first: none.
+
+### Y42-6 Revoke request serial and unreachable completion alternatives
+- Kind: removal
+- Remove the request counter threaded through begin, revoking and refuse, and the fallback to unchanged flow on mismatched refusal or success. Preserve the guards on presses.
+- Places: web/src/settings/token-revoke.ts:4,10-11,20-22,32,35-37 and web/src/settings/TokenList.tsx:31,49-61,71.
+- Proof: `useFlow` updates its ref synchronously (web/src/base/use-flow.ts:13-17). While revoking, ask, cancel and begin cannot move it. Only the single accepted call can send a completion and it sends exactly one for that id. Unmounting gives the next component a different ref. Keep the ordering test at test/token-revoke-orders.test.ts:42-96, which can still track requests internally.
+- Needs a step first: none.
+
+### Y42-7 Confirmation completion outside pending
+- Kind: removal
+- The unchanged-flow alternatives on changed and refuse cannot run.
+- Places: web/src/kit/confirm-flow.ts:19-20,27-28.
+- Proof: web/src/kit/ConfirmAction.tsx:31-39 calls the action only after confirm synchronously enters pending (web/src/base/use-flow.ts:13-17). Every press leaves pending unchanged until the promise settles once. Keep both real transitions, including changed for a concurrent token list change (web/src/settings/use-tokens.ts:76-88).
+- Needs a step first: none.
+
+### Y42-8 Unused filter prop on the final Highlights list
+- Kind: removal
+- Stop passing and requiring `filters` at the last component boundary only.
+- Places: web/src/highlights/HighlightsList.tsx:11-15,17-22 and web/src/highlights/HighlightsBody.tsx:30.
+- Proof: `LoadedEntries` reads the filters at HighlightsBody.tsx:22 to choose the empty screen, then spreads them into a component that only consumes state, entries, loadMore and clearAll. Keep the filter on the outer body.
+- Needs a step first: none.
+
+### Y42-9 Missing scroller branch in code folding
+- Kind: removal
+- The no-`.sx` case can be eliminated by passing the pre element directly from the mounted ref.
+- Places: web/src/reader/fold.ts:5-8 `exceedsFold`.
+- Proof: The sole caller measures the same div now and after fonts load. Its pre is unconditional and only the button is conditional (web/src/reader/CodeBlock.tsx:13-24,65-79). Detaching the whole div preserves the subtree. Keep the computed-style checks for detached elements.
+- Needs a step first: none.
+
+### Y42-10 Empty first split element default
+- Kind: removal
+- Remove the destructuring default in `[mediaType = ""]`, retaining the null header conversion.
+- Places: src/core/contract/body-text.ts:5 `mediaTypeOf`.
+- Proof: Splitting a string on the nonempty literal semicolon without a limit always yields at least one string, even with an empty header or leading delimiter. Slice to the first delimiter or use a typed equivalent under tsconfig.json:12.
+- Needs a step first: none.
+
+### Y42-11 Zero ids in the related-link fixture
+- Kind: removal
+- Both destructuring defaults to zero are unreachable. Type the five pairs as tuples.
+- Places: test/related-dropped.test.ts:35-43.
+- Proof: All five input literals supply both numbers. Only Items 1 through 4 are seeded at lines 22-24. No runtime input supplies a shorter pair.
+- Needs a step first: none.
+
+### Y42-12 Cancel helper's unused action suffix
+- Kind: removal
+- Drop the optional suffix and interpolation from the local request helper.
+- Places: test/restore-cancel.test.ts:32-33,41,44.
+- Proof: Both calls issue DELETE against the bare Restore id. The new Restore at line 45 uses a separate request. Resume remains a real route at src/features/backup/http/restore-routes.ts:158.
+- Needs a step first: none.
+
+### Y42-13 Empty page with a continuation
+- Kind: unsure
+- The final `last === undefined` return in `covering` only adds behavior for an empty page with a non-null cursor.
+- Places: web/src/store/queries.ts:112-120.
+- Proof: src/features/item/core/item-selection.ts:141 and src/core/contract/paging.ts:12-15 require a last row for a cursor, and item-search.ts:54 always ends search. But src/core/contract/item-route-wire.ts:34-36 accepts an inconsistent response. Retain protection against malformed responses if narrowing the type or moving that check to decoding.
+- Needs a step first: none.
+
+### Y42-14 Loading as the answer to a session check
+- Kind: removal
+- Narrow the answer event's view to Session or unreachable. Keep loading in the flow itself.
+- Places: web/src/data/session-state.ts:4,22-26,32-33.
+- Proof: The sole answer producer at web/src/app/use-session-view.ts:20-27,43-51 forwards a parsed session or UNREACHABLE. Loading comes only from startup and the local sign-in and logout transitions at session-state.ts:91-92,103-111.
+- Needs a step first: none.
+
+## Looked old but stays
+- test/bot-bookmark-sync-harness.ts:28 uses the actual marker route (src/features/paste/http/bookmark-window-route.ts:22). test/x-intake-answer.test.ts:114 uses the current task path (src/core/contract/grok-bot-contract.ts:18).
+- test/look-routes.test.ts:27 tests strict rejection. Line 43 also handles today's browser cache surviving a failed pending-choice write and failed network save, followed by reload (web/src/look/use-settings.ts:119-123, web/src/look/look-queue.ts:187-205,227-232,262-271).
+- test/item-note-format.test.ts:14,210 still protects Markdown consumed by note apps from Export (src/features/backup/core/export-items.ts:76-77, 11b9f845).
+- src/core/schema/access-tables.ts:28 records the first library identity change during a multi-batch Restore (src/features/backup/core/restore-records.ts:100-116).
+- src/core/schema/search-tables.ts:17 supplies the current FTS insert and delete triggers (migrations/0000_library.sql:1447-1452).
+- web/src/store/queries.ts:205 preserves the revision on a highlight note conflict passed through web/src/reader/HighlightNote.tsx:72 and web/src/reader/Highlights.tsx:209.
+- design/system/styles/stroke-7.svg:1 covers the eighth Topic colour (design/system/styles/marker.css:179-180, src/core/contract/topic-color.ts:3-15).
+- docs/testing.md:19,46 concerns the currently pinned release and its published hashes (tools/bot-release.sh:233-247).
+- test/node-job-loop.test.ts:117 exercises a restart after interruption of the same build. test/bot-task-credential.test.ts:36 covers a resend invalidating the first credential.
+
+## Files
+- src/core/schema/search-tables.ts: read
+- web/src/paste/paste.css: read
+- web/src/settings/BackupSection.tsx: read
+- test/look-routes.test.ts: read
+- web/src/settings/TokensSection.tsx: read
+- web/src/reader/fold.ts: read
+- web/src/base/poll-interval.ts: read
+- web/src/highlights/HighlightsList.tsx: read
+- test/node-job-loop.test.ts: read
+- test/item-note-format.test.ts: read
+- web/src/base/plural.ts: read
+- web/src/base/reveal.ts: read
+- web/src/kit/LoadMore.tsx: read
+- web/src/highlights/HighlightEntry.tsx: read
+- web/src/settings/PasskeyPart.tsx: read
+- test/write-order.test.ts: read
+- test/instance.ts: read
+- test/x-intake-answer.test.ts: read
+- src/features/item/core/search-link.ts: read
+- test/bot-bookmark-sync-harness.ts: read
+- extension/lib/capture-page.ts: read
+- web/src/data/session-state.ts: read
+- test/restore-cancel.test.ts: read
+- test/bot-task-credential.test.ts: read
+- web/src/store/queries.ts: read
+- src/core/compose/guarded-delete.ts: read
+- design/system/styles/stroke-7.svg: read
+- src/features/catalog/core/catalog-names.ts: read
+- src/core/schema/access-tables.ts: read
+- web/src/settings/XLimitForm.tsx: read
+- docs/testing.md: read
+- web/src/settings/token-revoke.ts: read
+- src/core/contract/body-text.ts: read
+- web/src/kit/PlainSelect.tsx: read
+- test/refused-storage.test.ts: read
+- test/network-guard.test.ts: read
+- web/src/kit/use-panel.ts: read
+- tools/sample-instance/loopback.ts: read
+- web/src/kit/confirm-flow.ts: read
+- web/src/store/delete-text.ts: read
+- test/related-dropped.test.ts: read

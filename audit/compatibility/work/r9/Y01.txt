@@ -1,0 +1,82 @@
+# Y01
+
+All proofs come from reading code and history. No test or build was run.
+
+### Y01-1 Test of the conversion to one Digest form
+- Kind: removal
+- What / which older thing it serves: `test/one-digest-migration.test.ts` checks only that migration `0002_one_digest` converts a library made by migrations 0000 and 0001. That covers the old Summary, the Log, Proposals, reading progress and the stored Provider.
+- Places: `test/one-digest-migration.test.ts:1-122` (whole file); its helpers `olderLibrary`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES` and `assertRefusedWhole` in `test/migration-fixtures.ts`; `migrations/0002_one_digest.sql`
+- Proof: Every case builds a database with only the migrations before `0002` (`olderLibrary(folder.path, NEXT, LIBRARY)`, lines 48, 114 and 106) and then converts it. An empty database made by today's build never holds `log_entries`, `proposals`, `read_to_end` or a Digest `summary`. With one baseline there is no earlier schema to start from. The helpers are shared with `change-scope-migration`, `highlight-note-migration` and `tidy-migration`, so they go with the last of these four.
+- Needs a step first: every Instance has run all current migrations, and the chain becomes one baseline (roadmap item 1).
+
+### Y01-2 A Digest "ahead" of its Item
+- Kind: removal
+- What / which older thing it serves: It tolerates a stored Digest whose `generation` is higher than that of its Item. Such rows came from Restores of Exports that read the Item before a refresh and the Digest after it (commit 654bde46, #1039, 13 December 2026).
+- Places: in this share `src/core/digest-state/digest-opening.ts:69` (the `"stored"` rule beside `digestCurrent()`) and, through `digestStillOwed`, `:45` and `:53`. The chain: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule`, `digestOn`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/search.ts:152`; `src/features/item/core/search-rebuilt.ts:125`; `src/features/catalog/core/filing.ts:41`; the `DigestRule` parameters in `item-selection.ts`, `thread-generation.ts` and `thread-store.ts`; `test/digest-state.test.ts` ("counts a Digest of an older text as current ..."); `test/served-reads.test.ts:70` and `:118`; `tools/checks/writes/derived-rows.ts:35`; `docs/architecture/module-rules.md:45`
+- Proof: A Digest is stored with the generation of the Item that was read (`digest-publish.ts`, `generation: item.generation`), and the same batch is guarded by `generationCurrent`. The writes I found only raise `items.generation`; `redigested` raises it after `digestWithdrawn` deleted the Digest. Since b18827cf (20 December 2026) the Export records every change made while it runs, repeats passes until none is left, and commits its end only when no later change exists (`export-changes.ts` `advanced`, `export-checkpoint.ts` `sliceHolds`). Item and Digest in the zip are therefore of one moment. The two `served-reads` tests create the state by hand with `update digests set generation = generation + 1`.
+- What must stay: a Digest OLDER than its Item is current behaviour (a refresh whose new Digest failed). So the equality with `items.generation` in `digest-opening.ts:69` stays, as does `hasOlderDigest`. Only the "higher than" half goes; the rules `current` and `stored` then become one.
+- Open point for the next step: Restore has no check for this, so a hand-altered zip can still bring such a row in. If that matters, one refusal in the Restore check replaces the tolerance in all reads.
+- Needs a step first: on every Instance, `select count(*) from digests d join items i on i.id = d.item_id where d.generation > i.generation` must give 0. Otherwise refresh or re-Digest those Items first.
+
+### Y01-3 An Export whose saved position names no stream
+- Kind: unsure
+- What / which older thing it serves: The error for an Export run whose `stream` is not in today's list. d912940c (#1400) put it in place of the stored list of tables and columns, so that a run started by a build with other tables ends as `gave-up`.
+- Places: `test/export-lifecycle.test.ts:120-137` (the trigger `misplaced` writes `stream = 'nowhere'`); `src/features/backup/core/export-slice.ts:55-63` (`streamPosition`)
+- Proof: Today's build writes `stream` only as `STREAMS[position] ?? ""` (`export-slice.ts:212`) or the column default `''`, and `streamPosition` accepts both. Only a run left open by a build with another table list reaches the error, so the test has to fake it with a trigger. It is unsure because the check also refuses a corrupt row. Without it `indexOf` gives -1, `STREAMS[-1]` is undefined, and the slice would go on with an empty table name.
+- Smallest removal: the test case. The one-line error can stay as an assertion.
+- Needs a step first: no Export or Daily copy is running on any Instance when the build is replaced.
+
+### Y01-4 A patch release may not change a migration
+- Kind: removal, my choice
+- What / which older thing it serves: The release tool refuses a patch version when a file in `migrations/` changed since the newest stable tag. It serves only Instances that follow an image tag such as `1.4` from one build to a later one.
+- Places: `tools/release.ts:44-68` (`patchBaseline`, `refuseMigrations`), `:116-122`, `:130` (the words "a patch of ... with no migration file changed since it"), `:164-176`, and `fetchMissing` at `:34` and `:184`; `tools/release-git.ts:8` (`MIGRATION_FILES`), `:90` (`fetchTag`), `:105` (`migrationChanges`); `docs/architecture/ci-releases-and-rollback.md:146`
+- Proof: No stable tag exists and `package.json` is at 0.9.2, so `check()` returns at `:164` (`beforeFirstStable`) and `refuseVersion` allows only 1.0.0 or its candidates. The code first has an effect at 1.0.1. It protects a later build that must live with the data of an earlier one, not a particular old version.
+- What he loses: the promise that following `1.4` never changes the database. `patchBaseline` also refuses a patch for anything but the newest stable minor version; keep that part if he wants it.
+- Needs a step first: none
+
+### Y01-5 `h1` in the library's heading reset
+- Kind: removal
+- What / which older thing it serves: The selector `.lib :is(h1, h2, h3, p, ul, ol)` still names `h1`, but the library pane has no such heading. The rule dates from the redesign 5218ebc4 (#1140); I did not establish which heading it was for.
+- Places: `web/src/library/library.css:22`
+- Proof: `.lib` is rendered only by `web/src/library/LibraryPage.tsx:45` and `web/src/library/LoadingLibrary.tsx:13`. The `h1` elements of the web app are in `access/*`, `frame/PageFrame.tsx:34`, `frame/Unreachable.tsx:20` and `kit/Wordmark.tsx:11`. The wordmark is in the masthead, outside `.lib`, and `LibraryNotLoaded` replaces `.lib` instead of standing inside it. `h2`, `h3`, `p`, `ul` and `ol` are all used there.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/release.ts:82-87` and `:164` (`FIRST_STABLE`, `beforeFirstStable`): v1.0.0 is not released, so both conditions are true today. They become dead with the first stable tag.
+- `tools/release.ts:131` (the bot keeps its own number): the bot is released under its own `bot-v` tags today.
+- `src/core/digest-state/digest-opening.ts:29-42` (`owedDigest`): a caller can send a new Digest while the Digest job runs.
+- `src/core/digest-state/digest-opening.ts:48-59` (`digestCarried`): a refresh that changes only the thread or the description raises the generation and keeps the Digest.
+- `test/export-lifecycle.test.ts:86` ("an older one that another tab still shows"): a stale tab of the same build.
+- `src/features/backup/core/export-pages.ts:114` (`MARKS` without `__own` and `__running`): `pageRead` never selects those two.
+- `src/features/backup/core/export-pages.ts:265` (the zeros after `counted ??`): only the type needs them; they serve no older form.
+- `src/features/backup/core/export-refused-records.ts:21` (`key` optional): the first read of a table has no key, a change line has one.
+- `src/targets/worker/ports.ts:80-81` (empty `fetchers` and `cli`): Cloudflare has no command-line Providers, the container does.
+- `web/src/grok-bot/use-grok-bot-form.ts:121-133` (`unreadable`, `no-sealing-key`): a changed or missing secret key causes both today.
+- `web/src/library/library.css:484-514` (`.zero .paste-row`, `.zero .paste-card`): the empty library shows the Paste box.
+- `web/src/library/library.css:466` (`.lib .empty .fl-link`): `ListBody` shows this link when no Provider is saved.
+- `design/system/styles/stroke-4.svg`: `design/system/styles/marker.css:168` uses it for Topic colour 4.
+- `src/features/access/http/passkey-routes.ts:97` (409 without an owner): an Instance before its setup answers this.
+
+## Files
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-4.svg`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/ports.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokenList.tsx`: read
+- `~/.cache/threadsift-compat/src/test/export-lifecycle.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/passkey-routes.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/instance-config.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-save.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-pages.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-change-run.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/encoding.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/use-grok-bot-form.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SearchField.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-refused-records.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-opening.ts`: read
+- `~/.cache/threadsift-compat/src/test/one-digest-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/resources.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/guarded-outcome.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library.css`: read
+- `~/.cache/threadsift-compat/src/smoke/backup-screen.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/EmptyLibrary.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-section-in-view.ts`: read

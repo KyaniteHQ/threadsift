@@ -1,0 +1,114 @@
+# Share Y24
+
+### Y24-1 `reddit` branch in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: `thread_comments_source_check` still allows `source = 'reddit'`. Stored Reddit comments ended with #1441 (71e9f1fc), and only the sibling table `threads` was narrowed.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`. Root in this share: `THREAD_SOURCES` at `src/core/contract/item-contract.ts:14`. `test/restore-row-rules.test.ts:40` lists only `["x", UNKNOWN]` for this table while line 39 tries `reddit` for `threads`; add `reddit` there once the CHECK is narrow.
+- Proof: The only insert, `commentInsert` (`src/features/item/core/thread-store.ts:103`), copies the Item's Source and runs only for a parsed X thread (`x-thread.ts:131` is the only producer of a `ParsedThread`). The Drizzle column enum is already `["x"]`. `migrations/0002_one_digest.sql:153` deletes the Reddit rows but does not rebuild this table. The commit replaced `THREAD_SOURCES` by the literal list here, so the schema kept matching the unrebuilt table. With `= 'x'` the CHECK itself still refuses a forged row.
+- Needs a step first: yes. Every database must have run `0002_one_digest.sql` (it deletes the rows), then the table is rebuilt or created by the new baseline. A new migration makes earlier Exports unrestorable, so take a fresh one.
+
+### Y24-2 Filters `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: Three queries select only X comments, from the time when the table also held Reddit comments.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12` (`storedIds`), `src/features/x/core/x-check-locate.ts:86` (`replies`). Test in this share with the same needless filter: `test/x-removed-copies.test.ts:414`.
+- Proof: Same as Y24-1: no code of today's build stores another Source in this table, so each condition holds for every row. The condition `kind = 'comment'` beside it stays, because `moreNode` rows (`thread-rows.ts:16`) are current.
+- Needs a step first: yes, the same as Y24-1. A Reddit comment left in the table would otherwise be sent to X as a post id.
+
+### Y24-3 The column `source` on `threads` and `thread_comments`, with `THREAD_SOURCES` and `ThreadSource`
+- Kind: unsure
+- What / which older thing it serves: Both columns told Reddit threads from X threads (#685, 4a79c3ab). Since #1441 they can hold one value only.
+- Places: `src/core/contract/item-contract.ts:14-16`; `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/features/item/core/thread-store.ts:90,108` and the `source` of `Owner` (`:43-65`); the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`), whose only users in the schema are these two foreign keys; `src/features/backup/core/backup-tables.ts` (`threads`, `thread_comments`).
+- Proof: After Y24-2 no query reads either column. What is left is a refusal: the foreign key (`item_id`, `source`) together with the CHECK refuses a thread on an Item that is not an X Item, which matters for a forged Restore zip, because `threads` has no row rule of its own. I could not settle whether the owner wants that refusal enough to keep two constant columns and an index that every new Item updates. Without them a plain foreign key on `item_id` still refuses a thread without an Item.
+- Needs a step first: the new baseline and a fresh Export, as in Y24-1.
+
+### Y24-4 Parameter `rule` of `selectItems`
+- Kind: removal
+- What / which older thing it serves: A switch between the current and the stored Digest for Item reads. Every caller now takes the default. I did not find out which caller last passed it.
+- Places: `src/features/item/core/item-selection.ts:58,70`; the import of `DigestRule` at `:9`.
+- Proof: The only three calls pass two arguments: `item-selection.ts:75`, `detail-reads.ts:16`, `search-rank.ts:60`. So `digestOn(rule)` is always `digestOn("current")`. `DigestRule` and `"stored"` themselves stay, because other reads use them (`tidying-rows.ts:61`, `filing.ts:40`, `thread-read.ts:116`).
+- Needs a step first: none
+
+### Y24-5 `ParsedThread.author` may be null
+- Kind: removal
+- What / which older thing it serves: The nullable author comes from the parse toolkit that Reddit and X shared (#632, ed08444d).
+- Places: `src/features/source/core/thread-parse.ts:10`
+- Proof: The only producer is `parseThread` (`src/features/x/core/x-thread.ts:131`), which sets `author: post.author`, a string that `postTitle(text, author: string)` also takes. `title` and `postText` stay nullable: `postTitle` returns null for an empty first line, and an empty post text becomes null. `items.author` stays nullable for other Sources. This changes a type only, no behaviour.
+- Needs a step first: none
+
+### Y24-6 The wake that tells an older Bot to update
+- Kind: removal, my choice
+- What / which older thing it serves: Each tick looks for a Bot that reported a lower release than `EXPECTED_BOT_RELEASE` and sends it a Digest task for a sample text, whose answer is thrown away, so that the Bot runs and updates itself (#949, 33db13e8).
+- Places: `src/features/ai/core/bot-release-wake.ts` (whole file); `src/features/ai/core/bot-release-ready.ts`; the call in `src/core/compose/tick.ts:45`; purpose `release-wake` and column `release` in `src/core/schema/ai-task-tables.ts:7,38`; `src/features/ai/core/ai-task-writes.ts:14`; `wakeOwner` in `bot-task-start.ts:46`; the exception in `src/core/ai-tasks/ai-task-lifecycle.ts:148`; `test/bot-release-wake.test.ts`.
+- Proof: The query needs `REPORTED_RELEASE < RELEASE` (`bot-release-wake.ts:59`). A Bot installed from the release this build expects never meets it, so only a Bot of an earlier release does. It serves no particular old version but every future Bot release. He loses the prompt update after an Instance update: the Bot then updates when he asks for it or at its next own run that checks. `roadmap.md` item 3 already plans to replace the sample task by a ping, so he may prefer that change to a plain removal. The release check in `bot-install.ts` and the Bot's `update` command are the normal way to update and stay.
+- Needs a step first: update the Bot to the expected release. Rows of `ai_tasks` with purpose `release-wake` must be gone before the CHECK loses the value.
+
+### Y24-7 Recovery for a stored Grok Bot answer that "no longer fits its task"
+- Kind: removal
+- What / which older thing it serves: A second parse failure path when a stored answer is applied. It can only run when another build, with another answer schema or task context, accepted the answer before.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23` (`failedAiTask` with `no-json`, and the error text). The `?? ""` at `:15-16` only satisfies types.
+- Proof: `intakeOf` (`src/features/ai/core/bot-answer.ts:54-61`) parses the answer with the same declaration and the same stored context, and stores only the normalized output of that parse. The task definition depends on that context alone (`digest-kind.ts:32`, `related-kind.ts:24`, `tidy-kind.ts:178`), and the three answer schemas (`digest-schema.ts:35`, `related-task.ts:33-48`, `tidying-contract.ts:8`) accept their own output, because they only trim, clean and check. The parse itself stays, because it turns stored JSON into typed values; a plain throw is enough for the impossible case. The task then stays answered, so each retry of the job throws again until its attempts end. What would fail without the branch: an answer that the old build accepted and the new build applies minutes later.
+- Needs a step first: let open Grok Bot tasks finish, or stop the Instance with none open, before he updates.
+
+## Looked old but stays
+- `src/core/contract/item-contract.ts:34` `timeout` and `network` in `FAILURE_REASONS`: `settle` (`settle.ts:84-93`) writes them to `items.reason` today.
+- `src/core/contract/item-contract.ts:7` kind `reddit-comment`: `links.ts:153` gives it to a pasted Reddit comment link.
+- `src/core/contract/item-contract.ts:18` `more` in `COMMENT_KINDS`: `threadNodesOf` adds it when X reports more replies than were read.
+- `src/core/contract/export-contract.ts:38-62` all eight Export failures have a writer today; the four that are not shown come from Stop, a newer Export and the Daily copy.
+- `src/core/contract/export-contract.ts:152-173` every field of the running and ready status is read by `ExportForm.tsx` or `export-text.ts`.
+- `src/core/export-runs/export-removal.ts:30-50,73` sweep of objects under an expired Export: a slice that writes after the removal leaves them (0bc9a4d8).
+- `src/core/export-runs/export-removal.ts:84` `removeRetiredExportFiles`: "retired" means an Export that held a post X removed.
+- `src/core/stored-files/file-removal.ts:39` `absent`: a Restore records files that the zip lacks.
+- `src/core/schema/library-change-tables.ts:10` index `library_changes_table_seq`: Export reads filter by `table_name` and a range of `seq` (`export-change-files.ts:42,106,197`).
+- `src/features/backup/core/restore-check-scan.ts:177` `unknown-column` and `missing-column`: refusals of a zip that does not fit, not support for one.
+- `src/features/x/core/x-check-wire.ts:126` `activeOwnJob`: adopts its own open job when X answers 409 to a new one.
+- `src/features/source/core/thread-parse.ts:22-28` comparison by name without `authorId`: the thread schema for the Grok Bot carries no author id (`x-wire.ts:103`).
+- `web/src/base/x-text.ts:25-31` two states with one text: a missing and an unreadable key are different current states.
+- `tools/theme-script.ts:21` fallback to the default option: a browser without saved settings needs it.
+- `tools/checks/library-change-triggers.ts`: writes the triggers that any new or rebuilt table needs, also in the next baseline.
+- `test/x-removed-copies.test.ts:411` "the stored thread no longer holds": a later read of the same post that finds less.
+- `smoke/restore-flow.ts:114` "the earlier library": a second tab of the same build after a Restore.
+- `bot/routines/threadsift-bookmarks.md` "created paused by setup": what `bot/setup.md:17` does today.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderBody.tsx: read
+- ~/.cache/threadsift-compat/src/test/instance-database.ts: read
+- ~/.cache/threadsift-compat/src/test/lint-cases.ts: read
+- ~/.cache/threadsift-compat/src/.github/workflows/check.yml: read
+- ~/.cache/threadsift-compat/src/src/core/contract/export-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-apply.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-escape-dismissal.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/pages.ts: read
+- ~/.cache/threadsift-compat/src/bot/routines/threadsift-bookmarks.md: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/worker-page-tags.test.ts: read
+- ~/.cache/threadsift-compat/src/test/batch-results.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-wire.ts: read
+- ~/.cache/threadsift-compat/src/smoke/restore-flow.ts: read
+- ~/.cache/threadsift-compat/src/src/core/export-runs/export-removal.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-changes.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/theme-script.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/waiting-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/cover-excerpt.ts: read
+- ~/.cache/threadsift-compat/src/test/file-store-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/zip-directory.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-selection.ts: read
+- ~/.cache/threadsift-compat/src/src/core/stored-files/file-removal.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-wake.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupToken.tsx: read
+- ~/.cache/threadsift-compat/src/design/system/icon.svg: read
+- ~/.cache/threadsift-compat/src/test/digest-prompt.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/thread-parse.ts: read
+- ~/.cache/threadsift-compat/src/tools/docs-skip.sh: read
+- ~/.cache/threadsift-compat/src/SOURCE_CODE_REVIEW.md: read
+- ~/.cache/threadsift-compat/src/web/src/base/x-text.ts: read
+- ~/.cache/threadsift-compat/src/src/http/token-scopes.ts: read
+- ~/.cache/threadsift-compat/src/test/python-zip.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/library-change-triggers.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/EmptyResult.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/app/messages.css: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-scan.ts: read
+- ~/.cache/threadsift-compat/src/test/x-removed-copies.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/start-check.sh: read
+- ~/.cache/threadsift-compat/src/src/core/contract/search-terms.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/catalog-key.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/library-change-tables.ts: read

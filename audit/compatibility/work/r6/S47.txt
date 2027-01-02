@@ -1,0 +1,105 @@
+### S47-1 Retired credential success word
+- Kind: removal
+- Drop `connected` from the saved-credential test and compare directly with `saved`.
+- Places: test/credential-states.test.ts:22,108 (SAVED_WORDS).
+- Proof: Commits 1a54df54 and 6a584e54 removed the Reddit account and Provider uses of `connected`. The three credentials in test/saved-credentials.ts:15 now report success as `saved` (src/core/kernel/sealed-secret.ts:96 and src/features/ai/core/grok-bot-settings.ts:70). The extra word would silently accept an obsolete answer.
+- Needs a step first: none
+
+### S47-2 Reddit as the fixture's threaded Item
+- Kind: removal
+- Move the threaded example to X, for example by swapping the source and kind pairs of Items 1 and 3. Keep the comment, Digest and hostile Markdown coverage.
+- Places: test/noted-library.ts:30-36,116 (ROWS), test/table-rows.ts:50-59,73-83,98-108.
+- Proof: 71e9f1fc changed the header and comments to X but left their parent Item 1 as Reddit. Disabling foreign keys hides the mismatch. The current header requires X and a matching Item (src/core/schema/thread-tables.ts:28-33), and migrations/0002_one_digest.sql:153,173 removes old Reddit threads. Hand-pasted Reddit post text remains valid (src/features/item/core/pasted-text.ts:74,91).
+- Needs a step first: none
+
+### S47-3 Missing exported cell treated as null
+- Kind: removal
+- Compare `line[column]` directly with the stored cell after skipping `leftOut`.
+- Places: test/exported-rows.ts:68 (differencesIn), test/exported-tables.test.ts:113-118.
+- Proof: Both full rows and changes select the declared columns (src/features/backup/core/export-pages.ts:161,191,245). Only extra open-work fields can omit nulls (src/features/backup/core/export-record-line.ts:51-55, src/features/backup/core/backup-item-table.ts:31-32). A missing database column is already an error in the Export test. The fallback can mask it in the round trip at test/restore-altered-zip.test.ts:82.
+- Needs a step first: none
+
+### S47-4 Absent X post boundaries
+- Kind: removal
+- Drop both zero substitutes in the range assertion.
+- Places: test/joined-post.test.ts:50 (joined).
+- Proof: PlacedXPost requires numeric start and end (src/features/source/core/stored-thread.ts:15-16). Root, quote and follow-up constructors all supply both, including a cut root (src/features/x/core/x-joined-post.ts:186-187,224-231,253 and src/features/x/core/x-author-thread.ts:144-145). Zero is already a real start.
+- Needs a step first: none
+
+### S47-5 Missing source and non-call nodes in the write guard test
+- Kind: removal
+- Remove the empty source substitute and the non-call arm in the set of batch functions. Assert the invariants where the static types need narrowing.
+- Places: test/check-writes-guards.test.ts:48,99 (withLosses, guards).
+- Proof: Lines 10-18 and 42 build the model and mutation copy from the same texts. SourceModel builds modules only from those entries and indexes each node under its own type (tools/checks/writes/source-model.ts:221-240). Every loss refers to one of those modules and CALLS contains only CallExpression nodes. A call may still resolve to no function.
+- Needs a step first: none
+
+### S47-6 Empty captures in the bot command scanner
+- Kind: removal
+- Drop substitutes for a missing group object, indent, first split segment, label names and the four absent route captures. Keep the optional route prefix and allow an actually empty template or indent.
+- Places: test/bot-script-commands.ts:99-110,119-135 (labelsIn, routesIn).
+- Proof: Each match of CHOICE, the label expression and ROUTE has named groups. Only `before` is optional. The literal delimiter split always yields a first string. An unrecognized route fails to match and still faces the independent label comparison at line 137.
+- Needs a step first: none
+
+### S47-7 Undeclared OpenAPI response alternatives
+- Kind: removal
+- Remove the wildcard `default` escape and the empty list substitute after method lookup.
+- Places: test/declared-answers.ts:73-82 (requireDeclared).
+- Proof: No current route or synthetic route in test/declared-answers.test.ts:6-21 declares a default response. Derived refusals add explicit statuses (src/http/derived-refusals.ts:129-148), as does demo mode (src/http/served-document.ts:116). Line 74 already requires the method and lines 53-57 store an array for each method. Keep the assertion for a missing status.
+- Needs a step first: none
+
+### S47-8 Missing responses in the generated API document
+- Kind: removal
+- Require the responses map on generated operations instead of supplying an empty object.
+- Places: test/declared-answers.ts:14,54 (DocumentSchema, routesOf).
+- Proof: This helper parses the app's own document. It already enumerates the keys of every registered route's responses unconditionally at line 33. The document filtering and demo edits at src/http/served-document.ts:85-120 keep or replace response maps. A broken operation can fail parsing directly.
+- Needs a step first: none
+
+### S47-9 Ignoring non-object settings answers
+- Kind: removal
+- Remove the branch that turns a body without a leading brace into no credential observations.
+- Places: test/credential-states.test.ts:31-35,48 (settingPathsOf, settingsOf).
+- Proof: The selected GETs return JSON objects in the test's settings states. See src/features/access/http/look-routes.ts:21, src/features/ai/http/ai-routes.ts:102, src/features/ai/http/bot-install-routes.ts:108, src/features/ai/http/grok-bot-routes.ts:134,161, src/features/github/http/github-routes.ts:76, src/features/x/http/x-routes.ts:46 and src/features/x/http/x-api-routes.ts:136. Parse and assert the object so an unexpected body fails.
+- Needs a step first: none
+
+### S47-10 Synthetic resend after an accepted answer
+- Kind: unsure
+- The bot walk reopens an answered task by clearing its answer time and installing another credential. Separate that fabricated server transition from the script's protection against overlapping deliveries.
+- Places: test/bot-task-orders.ts:148-155,204-209,273-275,289-313 (applicable, resent, deliveredTwice, overtaken).
+- Proof: The server renews only an unsent, unanswered running task (src/core/ai-tasks/ai-task-lifecycle.ts:103-118, src/core/ai-tasks/ai-task-state.ts:22-26). The test explicitly waits for the answer to land before resetting it. The same script directory could still see a reused numeric id from a replacement Instance, so the file protection may deserve an independent scenario.
+- Needs a step first: Establish whether the script must tolerate task id reuse across Instances. Preserve genuine retries and concurrent file checks.
+
+## Looked old but stays
+- src/core/contract/instant.ts:3-5 accepts offsets from X API dates and compliance expiry times (src/features/x/core/x-api-posts.ts:39, src/core/contract/x-compliance-contract.ts:24-26).
+- src/core/contract/tree-nodes.ts:2-17 handles Markdown leaves and both full and pruned traversal (src/features/item/core/cover-excerpt.ts:37-40).
+- test/bot-script-commands.ts:33-43,71,79-83,92 exercises current bookmark state, valid sample release tags and the internal intake dispatch (bot/scripts/threadsift.sh:20,190,456,555).
+- test/exported-rows.ts:14,37 reads deletion keys from current concurrent Export changes (src/features/backup/core/export-change-records.ts:33).
+- test/hostile-text.ts:27-33 still tests active Markdown in downloaded notes after the Obsidian integration went away (test/note-hostile-text.test.ts:59-87).
+- test/name-identity.test.ts:53 rejects unassigned input today (src/core/contract/digest-text.ts:26). It performs no key migration.
+- test/note-orders.test.ts:44-54 and test/token-revoke-orders.test.ts:83-99 cover races and lost replies within one build.
+- tools/remove-folder.ts:5-27 still cleans release and Extension verification workspaces (tools/release-publish.ts:25, tools/extension-crx-verify.ts:106).
+
+## Files
+- ~/.cache/threadsift-compat/src/test/check-writes-guards.test.ts — read
+- ~/.cache/threadsift-compat/src/test/check-writes.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/instant.ts — read
+- ~/.cache/threadsift-compat/src/src/core/contract/tree-nodes.ts — read
+- ~/.cache/threadsift-compat/src/test/cli-process-ends.test.ts — read
+- ~/.cache/threadsift-compat/src/test/failure-log.test.ts — read
+- ~/.cache/threadsift-compat/src/test/hostile-text.ts — read
+- ~/.cache/threadsift-compat/src/test/joined-post.test.ts — read
+- ~/.cache/threadsift-compat/src/test/lint-cases.ts — read
+- ~/.cache/threadsift-compat/src/test/note-hostile-text.test.ts — read
+- ~/.cache/threadsift-compat/src/test/noted-library.ts — read
+- ~/.cache/threadsift-compat/src/test/table-rows.ts — read
+- ~/.cache/threadsift-compat/src/tools/remove-folder.ts — read
+- ~/.cache/threadsift-compat/src/test/declared-answers.test.ts — read
+- ~/.cache/threadsift-compat/src/test/declared-answers.ts — read
+- ~/.cache/threadsift-compat/src/test/sql-list-types.test.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-script-commands.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-task-orders.ts — read
+- ~/.cache/threadsift-compat/src/test/note-orders.test.ts — read
+- ~/.cache/threadsift-compat/src/test/token-revoke-orders.test.ts — read
+- ~/.cache/threadsift-compat/src/test/credential-states.test.ts — read
+- ~/.cache/threadsift-compat/src/test/exported-rows.ts — read
+- ~/.cache/threadsift-compat/src/test/exported-tables.test.ts — read
+- ~/.cache/threadsift-compat/src/test/name-identity.test.ts — read

@@ -1,0 +1,120 @@
+<!-- nearest known entries: T13-3, R1-T13-2, T13-2, T13-1; places not in those: src/core/contract/save-wire.ts:10, src/core/digest-state/supplied-digest.ts:94; places in no known entry at all: none -->
+### H01-8 Larger supplied digest inputs
+- Kind: unsure
+- The older twelve by 1,200 allowance also covers caller input and pending X saves.
+- Places: src/core/contract/digest-schema.ts:9–16,27–31, src/core/contract/save-wire.ts:10, src/core/contract/x-intake-contract.ts:31, src/core/digest-state/supplied-digest.ts:94–106, src/features/backup/core/restore-digest-cells.ts:36, test/library.test.ts:134–149.
+- Proof: 71e9f1fc explicitly accommodated longer caller input. A current external agent can still supply it and X verification can persist it before fitting. Published limits alone cannot establish that the wider public input contract is obsolete.
+- Needs a step first: Confirm intended caller allowance and settle pending verifications before narrowing. Keep fitting model output.
+
+<!-- nearest known entries: T13-2, R6-T13-2, T13-3, R1-T13-1; places not in those: src/core/contract/digest-schema.ts:9-16; places in no known entry at all: src/core/contract/digest-schema.ts:9 -->
+### H02-14 Old Key Point acceptance limits
+- Kind: unsure
+- Separate the 12 points of 1,200 units accepted on input and Restore from fitted Reader output.
+- Places: `src/core/contract/digest-schema.ts:9-16,54`, `src/features/backup/core/restore-digest-cells.ts:26,35`, `test/related-picks.test.ts:19`, `test/library.test.ts:134-143`.
+- Proof: 71e9f1fc kept wider input acceptance. `src/core/contract/digest-text.ts:9,13` and `src/features/digest/core/fitted-digest.ts:39,50` target five points of 200 code points. A current agent can still overshoot and benefit from fitting. A UTF-16 length check of 200 would also reject valid astral characters.
+- Needs a step first: Verify fitted versus supplied storage separately, convert old rows and outstanding results before narrowing readers. Keep fitting for current model and agent output.
+
+<!-- nearest known entries: T13-2, R6-T13-2, T13-3, R1-T13-2; places not in those: src/core/contract/digest-schema.ts:9-15; places in no known entry at all: src/core/contract/digest-schema.ts:9 -->
+### H05-5 Oversized published Digest points
+- Kind: removal
+- Separate the published and restored key point limits from the old caller allowance of 12 points and 1,200 units each.
+- Places: `src/core/contract/digest-schema.ts:9-15,54` KeyPointsSchema and ReaderDigestSchema, `src/features/backup/core/restore-digest-cells.ts:27` DIGEST_CELLS.
+- Proof: 71e9f1fc retained longer caller inputs. Publication fits them to five points of 200 Unicode code points at `src/core/contract/digest-text.ts:9,13`, `src/features/digest/core/fitted-digest.ts:38-50` and `src/features/digest/core/digest-publish.ts:64`. `migrations/0002_one_digest.sql:204-206` did not refit existing key_points. Counting UTF-16 units at 200 would reject current output.
+- Needs a step first: Check stored Digests and wanted backups, preserve overflow separately and convert affected rows with the owner before enforcing the published bounds.
+
+<!-- nearest known entries: T13-1, T23-7, T24-2, T13-3; places not in those: src/core/contract/save-wire.ts:10; places in no known entry at all: none -->
+### H05-6 Older caller point limits
+- Kind: unsure
+- The wider supplied Digest allowance also reaches pending and supplied data.
+- Places: `src/core/contract/digest-schema.ts:27-30` SuppliedDigestSchema, `src/core/contract/save-wire.ts:10`, `src/core/contract/x-intake-contract.ts:31`, `src/core/digest-state/supplied-digest.ts:90-108`, `src/core/x-verifications/x-verification-read.ts:42`, `src/features/backup/core/restore-digest-cells.ts:36`, `test/library.test.ts:134-151`.
+- Proof: 71e9f1fc and the old-rules test explicitly protect older submissions. Today's agents can still supply longer lists and `bot/skills/threadsift/SKILL.md:114` does not enforce the publication limits. Refusing these at intake loses successful saves that fit today. Model output fitting is independently useful.
+- Needs a step first: Decide the current input contract, align callers and inspect pending verifications, supplied Digests and backups before tightening.
+
+<!-- nearest known entries: T13-2, T13-3, R6-T13-2, R1-T13-2; places not in those: src/core/contract/digest-schema.ts:9-16; places in no known entry at all: src/core/contract/digest-schema.ts:9 -->
+### H10-8 Previous Key point limits
+- Kind: removal
+- The old allowance of 12 points of 1,200 UTF-16 units still applies to supplied input, Reader output and Restore.
+- Places: `src/core/contract/digest-schema.ts:9-16,29,54`, `src/features/backup/core/restore-digest-cells.ts:27,36`, `test/library.test.ts:134-143`, `test/related-picks.test.ts:19,181`.
+- Proof: 71e9f1fc explicitly keeps longer lists for existing callers. Current publication runs `src/features/digest/core/digest-publish.ts:64` and `src/features/digest/core/fitted-digest.ts:39-50`, keeping at most five points of 200 code points. The Related Items fixture injects the old maximum directly. Preserve fitting for imperfect model answers and count Unicode code points when enforcing today's limits.
+- Needs a step first: Update callers, finish pending supplied Digests and X verifications, and check already published rows against the new bounds before tightening Reader or Restore. Preserve older saved text in the one-time conversion. Replace the oversized fixture with a current stress case.
+
+<!-- nearest known entries: T13-2, T13-3, R1-T13-2, R6-T13-2; places not in those: src/core/contract/digest-schema.ts:9-15; places in no known entry at all: src/core/contract/digest-schema.ts:9 -->
+### H12-14 Large Key point arrays
+- Kind: unsure
+- Separate the old allowance of 12 points of 1,200 UTF-16 units from the five points of 200 code points now displayed for new Digests.
+- Places: `src/core/contract/digest-schema.ts:9-15,29,54` KeyPointsSchema, `src/features/backup/core/restore-digest-cells.ts:27,35`, `test/library.test.ts:134-138`.
+- Proof: 71e9f1fc explicitly keeps longer lists for callers. `src/core/contract/digest-text.ts:9,13` and `src/features/digest/core/fitted-digest.ts:39-50` filter new points, but `migrations/0002_one_digest.sql:204-208` leaves existing points intact. Current API agents can also overshoot and have their input fitted. Tightening supplied or pending input changes that behavior. Preserve model fitting.
+- Needs a step first: Distinguish published from pending Digests, inspect existing values, preserve saved text and decide whether to retain today's API tolerance. Count Unicode correctly.
+
+<!-- nearest known entries: T13-2, T13-3, R1-T13-2, T23-7; places not in those: none; places in no known entry at all: none -->
+### Q10-6 Larger Key point limits
+- Kind: unsure
+- The supplied and stored schemas still accept 12 points of 1,200 UTF-16 units each. The displayed form fits at most five of 200 code points.
+- Places: src/core/contract/digest-schema.ts:9–16,29,54, src/features/backup/core/restore-digest-cells.ts:27,36, test/library.test.ts:134–145.
+- Proof: 71e9f1fc expressly preserves longer lists for callers. But today's outside callers can send them and supplied rows may await fitting. src/features/digest/core/fitted-digest.ts:39–50 filters before slicing. Rejecting the list earlier loses valid later points. Migration 0002 adds from_comments without shortening existing key_points. The old limit on published rows is separable from tolerant input.
+- Needs a step first: check existing Digests, supplied rows, pending X verifications and backups. Decide whether current callers retain clipping. Preserve Unicode code point counting and convert any longer saved values before tightening published reads.
+
+<!-- nearest known entries: T13-2, T13-1, T13-3, T13-4; places not in those: src/core/contract/digest-schema.ts:9-15; places in no known entry at all: src/core/contract/digest-schema.ts:9 -->
+### Q11-6 Old size allowances for supplied Key points
+- Kind: unsure
+- The 12-point, 1,200-unit input limits survived the switch to five points of 200 characters.
+- Places: `src/core/contract/digest-schema.ts:9-15,27,54`, `src/core/contract/x-intake-contract.ts:31`, `src/core/contract/save-wire.ts:10`, `test/library.test.ts:134-145`.
+- Proof: 71e9f1fc explicitly preserves longer caller lists. Yet current bot instructions at `bot/skills/threadsift/SKILL.md:114` give no point limits, and external agents can supply their own Digest. Fitting at `src/features/digest/core/fitted-digest.ts:38-50` salvages short lines. Confirm whether accepting this excess is still intended. The output cap counts code points, unlike a string length check.
+- Needs a step first: check queued supplied Digests and Restore inputs before tightening the shared schema.
+
+<!-- nearest known entries: T13-1, T15-3, T13-3, R5-T23-9; places not in those: none; places in no known entry at all: none -->
+### Q12-11 Summary in an old supplied Digest
+- Kind: removal
+- Remove the old-caller summary example, its acceptance promise and the bot instruction to supply it. Preserve the independent tag and fitting assertions.
+- Places: `test/library.test.ts:134-152`, `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44,60,74`.
+- Proof: Commit 71e9f1fc deliberately grandfathered the caller. The current schema at `src/core/contract/digest-schema.ts:27-30` strips summary as an unknown key. No special parser needs deleting and general unknown-key behavior can stay.
+- Needs a step first: update installed skill and callers, settle pending submissions.
+
+<!-- nearest known entries: T13-2, T13-3, R6-T13-2, R1-T13-2; places not in those: src/core/contract/digest-schema.ts:9-15; places in no known entry at all: src/core/contract/digest-schema.ts:9 -->
+### Q12-12 Published key point limits
+- Kind: removal
+- Retire the old 12-point, 1,200-character allowance on published Digest reads and published Restore cells.
+- Places: `test/library.test.ts:134-152`, `src/core/contract/digest-schema.ts:9-15,53-54` KeyPointsSchema, `src/features/backup/core/restore-digest-cells.ts:27,36` (split published from supplied).
+- Proof: `src/core/contract/digest-text.ts:9,13` and `src/features/digest/core/fitted-digest.ts:42-50,90` fit publication to five points of 200 code points. Old published rows survived 0002. Count code points as in `test/fitted-digest.test.ts:26-31`.
+- Needs a step first: inventory over-limit published rows and preserve their text during conversion, without silent clipping. Verify new Export and Restore.
+
+<!-- nearest known entries: T13-3, T13-2, T13-1, R5-T13-5; places not in those: none; places in no known entry at all: none -->
+### Q12-13 Same allowance on supplied input
+- Kind: unsure
+- The old caller test also enshrines oversized input before fitting.
+- Places: `test/library.test.ts:134-152`, `src/core/contract/digest-schema.ts:13-15,29`, `src/core/digest-state/supplied-digest.ts:106`.
+- Proof: The historical motivation is explicit in 71e9f1fc, but a current agent can send this shape and the pending row stores it before publication. Tightening would reject currently accepted saves. The fixture alone cannot establish whether tolerance for external agents is still intended.
+- Needs a step first: settle the intended input contract and drain or convert pending supplied rows before narrowing. Keep model-output fitting.
+
+<!-- nearest known entries: T13-2, R6-T13-2, T13-3, R1-T13-2; places not in those: src/core/contract/digest-schema.ts:9-16; places in no known entry at all: src/core/contract/digest-schema.ts:9 -->
+### Q2-8 Oversized published key points
+- Kind: removal
+- Split the old 12 points of 1,200 units allowance out of published Digest storage, Reader and Restore. Retain tolerant agent and model inputs before fitting.
+- Places: `src/core/contract/digest-schema.ts:9-16,29,54`, `src/core/digest-state/digest-stored.ts:145`, `src/features/backup/core/restore-digest-cells.ts:27,36`.
+- Proof: Commit `71e9f1fc` retained long lists. The summary migration leaves those lists intact. Publication fits to five points of 200 code points at `src/features/digest/core/fitted-digest.ts:38-50,89-92` and `src/core/contract/digest-text.ts:9,13`. Preserve Unicode counting and the separate supplied and pending forms.
+- Needs a step first: Inventory long published arrays in libraries and retained backups. Preserve originals and settle any shortening with the owner before enforcing the bounds.
+
+<!-- nearest known entries: R6-T13-2, T23-7, R2-T13-2, T13-2; places not in those: src/features/item/core/digest-reads.ts:14; places in no known entry at all: src/features/item/core/digest-reads.ts:14 -->
+### U1-16 Comment id in Digest detail
+- Kind: unsure
+- The Reader only renders `fromComments[].text`.
+- Places: src/core/contract/digest-schema.ts:19,55, src/features/item/core/digest-reads.ts:14
+- Proof: web/src/reader/ReaderDigest.tsx:59 drops the id. Public callers may need to attribute a line to the comment in the same response. Keep stored ids for src/features/x/core/x-reply-repeat.ts:36 and the model answer for src/features/digest/core/digest-publish.ts:62.
+- Needs a step first: Decide whether agent attribution is intended before narrowing only the detail wire shape.
+
+<!-- nearest known entries: R5-T13-8, R1-T30-1, R2-T27-3, R5-T29-121; places not in those: none; places in no known entry at all: none -->
+### Y21-13 Empty masthead measurement
+- Kind: unsure
+- The no-child return appears unreachable in the rendered app. Check detached DOM behaviour before changing it.
+- Places: web/src/frame/use-masthead-fit.ts:11-13
+- Proof: web/src/frame/Masthead.tsx:21,28-39 always renders a final mh-end div, even for visitors. The hook also measures from browser observers and font events at web/src/frame/use-masthead-fit.ts:41-58. I could not rule out a measurement during external DOM changes.
+- Needs a step first: establish whether an externally emptied bar is supported
+
+<!-- nearest known entries: R5-T13-1, T23-3, R5-T23-13, T02-3; places not in those: none; places in no known entry at all: none -->
+### Y55-6 Post ID seeded into the duplicate reply set
+- Kind: removal
+- Start the reply set empty.
+- Places: src/features/x/core/x-thread.ts:26–33.
+- Proof: The explicit post-ID refusal throws before ids.has can see that seed (src/core/contract/thread-refusal.ts:12–14). Keep both the specific refusal and the duplicate check for previously visited replies.
+- Needs a step first: none.
+

@@ -1,0 +1,184 @@
+### V39-1 Waiting links upgrade
+- Kind: removal
+- Fold migration 0004 into the baseline. Drop Export invalidation, change-log purge and retirement of obsolete jobs.
+- Places: migrations/0004_waiting_links.sql:1-5,7-30
+- Proof: Empty storage has no pre-waiting-links zips, jobs or changes. Commit 623d12bd introduced the table. Preserve its schema, retry index and change logging.
+- Needs a step first: Finish or cancel Restores, drain or retire outstanding Exports and copy uploads, stop old writers, convert each database and migration ledger once and verify fresh backups.
+
+### V39-2 Waiting link key move
+- Kind: removal
+- The second insert of the UPDATE trigger logs an old normalized URL only if the key changes in place.
+- Places: migrations/0004_waiting_links.sql:26
+- Proof: src/core/waiting-links/waiting-rows.ts:52-58,148-159,216-228,243-245 changes claims, schedules and payloads only. Corrections delete the old row at :85-94. Keep NEW on update and OLD on delete. The generic generator also covers movable keys.
+- Needs a step first: Match the generated trigger to this immutable key when building the baseline.
+
+### V39-3 Layout-dependent Daily copy refresh
+- Kind: removal, my choice
+- Drop the rule that a build layout change immediately requires a fresh copy.
+- Places: docs/architecture/export-backup-and-restore.md:26, first two sentences
+- Proof: src/features/backup/core/daily-copy-rules.ts:12-18 and src/features/backup/core/daily-copy.ts:71-80 distinguish hashes only across builds. Losing this can leave no restorable copy until the next scheduled one. Preserve bucket and current-library identity including the empty marker on Restore (src/core/export-runs/export-state.ts:115 and src/features/backup/core/daily-copy-status.ts:44).
+- Needs a step first: Settle active uploads, preserve which copies belong to this library during conversion and verify a new good copy after the switch.
+
+### V39-4 Restore through the old build
+- Kind: removal
+- Retire the restore-then-update recipe and its link to the old image procedure.
+- Places: docs/architecture/export-backup-and-restore.md:36, “The build that made it” sentence
+- Proof: docs/guides/self-hosting.md:167 depends on the migration chain to bring the restored library forward. Current Restore still refuses a mismatched migration or record layout.
+- Needs a step first: Recover needed old zips with matching builds, convert those libraries once and verify new Exports.
+
+### V39-5 Export during Worker overlap
+- Kind: removal
+- Drop the Cloudflare wait for the new Worker to serve traffic when updates exclude overlap.
+- Places: docs/architecture/export-backup-and-restore.md:36, last sentence
+- Proof: An old Worker can stamp its own record layout with the newly applied migration (src/features/backup/core/export-format.ts:161-181,200). A single active build cannot produce that combination.
+- Needs a step first: Quiesce requests and background work before migration and admit only the new Worker afterward. Otherwise keep the warning.
+
+### V39-6 Migration between Restore units
+- Kind: removal, my choice
+- Remove the requirement to observe a new migration between units of the same job. Keep incompatibility checks on opening a zip.
+- Places: docs/architecture/export-backup-and-restore.md:36-37, “before each unit” and the next migration read
+- Proof: src/features/backup/core/restore-job.ts:45-58,79-91 rereads the ledger and src/features/backup/core/restore-check-unit.ts:49-60 reopens on migration change. test/restore-steps.test.ts:99-108 inserts a newer migration mid-run. Dropping this loses concurrent schema change detection. Preserve cursor checks and refusal of changed or corrupt files.
+- Needs a step first: Finish or cancel all Restores including paused and failed holds and stop workers before changing the schema.
+
+### V39-7 Previous-build startup interlock
+- Kind: removal, my choice
+- Retire the standing instruction to prepend a Restore guard to library-changing migrations and use the previous build to clear it.
+- Places: docs/architecture/export-backup-and-restore.md:38
+- Proof: A fresh baseline cannot meet a partly restored older database. The rule prevents later migrations mixing converted records with an old Restore or its undo. Losing it requires an operational check before future conversions.
+- Needs a step first: Verify no unfinished Restore or failed hold remains on any Instance and exclude new work until conversion ends.
+
+### V39-8 Table-copy line counter
+- Kind: removal
+- Remove the tables cursor's line number, including its initial zero.
+- Places: src/core/contract/restore-contract.ts:175,181,199,203
+- Proof: src/features/backup/core/restore-records.ts:46-74,152-168 only carries and increments it. File position and consumed byte offset already advance the cursor for fencing and resumption. The separate check cursor uses its line for diagnostics and counts (src/features/backup/core/restore-check-scan.ts:155-182).
+- Needs a step first: Finish or cancel open Restores before changing stored cursors.
+
+### V39-9 Variable Restore part size
+- Kind: removal
+- Retire the per-upload part size parameter and redundant size in create and uploading responses. Use the shared constant for slicing.
+- Places: src/core/contract/restore-contract.ts:245,281,283-288
+- Proof: d912940c removed variable part length on the server. src/features/backup/core/restore-upload.ts:26,45 and src/features/backup/core/restore-state.ts:133 always use RESTORE_PART_BYTES. web/src/settings/restore-upload.ts:69 already computes the count with it before receiving the same size at :79-85,111-113. Keep part length and count validation.
+- Needs a step first: Finish or cancel uploads, reload clients and update the documented response and fixtures (test/restore-upload.test.ts:66-77).
+
+### V39-10 Asynchronous failures in immediate Restore answers
+- Kind: removal
+- Narrow the immediate refusal parser to library-not-empty, restore-open, not-uploading, incomplete-upload and too-many-entries. The remaining zip verdicts still belong in failed status.
+- Places: src/core/contract/restore-contract.ts:142-156
+- Proof: src/features/backup/http/restore-routes.ts:178-240,270-282 only returns those five from paths parsed by web/src/settings/restore-api.ts:24-29,41,60,70 or documented with RestoreErrorSchema. The other ten zip verdicts arrive through the job (src/features/backup/core/restore-check-unit.ts:81-94,148-154). Keep their status labels and independent cancel/resume conflicts.
+- Needs a step first: none
+
+### V39-11 Missing session after owner admission
+- Kind: removal
+- Remove the logout branch that skips ending a missing session and the seven empty-string substitutes for an absent cookie on owner writes.
+- Places: src/features/access/http/access-routes.ts:116,139,179,186,206 and src/features/access/http/passkey-routes.ts:131,141,149
+- Proof: src/http/access-steps.ts:54-69 refuses tokens on owner routes and requires ownerHasSession, which requires a cookie (src/http/session-cookie.ts:32-35). These handlers receive the same request. Concurrent revocation changes database validity only. Pass through the admitted ID and keep transactional session checks, anonymous reads and 401 handling.
+- Needs a step first: none
+
+### V39-12 Omitted reset revocation choice
+- Kind: removal
+- Drop the absent revokeTokens form and its false default, introduced with token revocation in 15e9d695.
+- Places: src/features/access/http/access-routes.ts:144-145 and web/src/data/access-api.ts:98-105
+- Proof: Both reset flows send a boolean, including false (web/src/access/use-log-reset.ts:82-83 and web/src/access/use-configured-reset.ts:59). src/core/contract/access-wire.ts:43-48 and test/owner-key-reset.test.ts:22-26 still allow omission. Require the explicit choice and let request validation reject missing fields.
+- Needs a step first: Reload reset tabs and update owner scripts and fixtures that omit the choice.
+
+### V39-13 Omitted owner token budget
+- Kind: removal
+- Drop omission of dailyBudget from the owner HTTP create request only.
+- Places: src/features/access/http/access-routes.ts:176-179 and web/src/data/access-api.ts:141-146
+- Proof: web/src/settings/use-token-create.ts:68 sends the numeric or null choice and tools/extension-save-target.ts:139-142 supplies one too. The optional schema at src/core/contract/access-wire.ts:86 serves omitted-input fixtures. Keep the core default used by src/features/ai/core/bot-install.ts:83-86 and the explicit unlimited null.
+- Needs a step first: Update owner scripts, tabs and test callers to send the intended budget before requiring it.
+
+### V39-14 Reset retry timestamp when a code is usable
+- Kind: removal
+- Remove nextAt from the written and recent usable-code responses.
+- Places: src/features/access/http/access-routes.ts:161,169
+- Proof: web/src/access/use-log-reset.ts:21-26 consumes nextAt only when issuedAt is null. Other outcomes use issuedAt, written and useWithinMs. Keep the spent response at :168, server rate limit and spent message.
+- Needs a step first: Update the shared response schema and reload reset tabs that require the field.
+
+### V39-15 Unused abort-signal omissions
+- Kind: removal
+- Remove the optional signal forms of activateOwnerKey and fetchPasskeys.
+- Places: web/src/data/access-api.ts:90 and web/src/data/passkey-api.ts:113
+- Proof: web/src/data/reset-retry.ts:49-50,87 always supplies the attempt signal. Both passkey callers go through settled with a signal (web/src/settings/settings-reads.ts:25,34 and web/src/settings/OwnerKeySection.tsx:38, web/src/base/loaded.ts:7-12). fetchTokens still has a no-argument refresh.
+- Needs a step first: none
+
+### V39-16 Unreachable CSV and bookmark defaults
+- Kind: removal
+- Drop the failed match exit, missing alternative and missing address defaults, and unmatched entity substitution in the fixed import regexes.
+- Places: src/core/contract/import-list.ts:17-31,47-49,96-97
+- Proof: At every position before EOF the bare arm consumes through a separator or end, including malformed quotes. Exactly one named alternative captures even an empty value. Every BOOKMARK match captures address and every ESCAPED match is in PLAIN. Keep the leftover-cell yield for a trailing comma, short-row handling and malformed URL rejection.
+- Needs a step first: none
+
+### V39-17 Empty public coordinates in the passkey fixture
+- Kind: removal
+- Drop the x and y empty string substitutes.
+- Places: test/passkey-device.ts:35-44
+- Proof: The fixture creates a P-256 public key itself and exports it as JWK. Both coordinates are intrinsic to this key. An export failure throws, and empty bytes could never construct the advertised 32-byte coordinates. Assert presence for type narrowing.
+- Needs a step first: none
+
+### V39-18 Code inside field help
+- Kind: removal
+- Remove the unmatched .fld-help code rule.
+- Places: design/system/components.css:43
+- Proof: Setup code markup now sits under .door-help (web/src/access/CodeStep.tsx:55-62). Command code is under .cmd (web/src/kit/Command.tsx:33-35). The remaining code elements are in AI notes and the Reader, outside field help.
+- Needs a step first: none
+
+### V39-19 Third-level heading in Look
+- Kind: removal
+- Drop only .st-pop h3 from the margin reset.
+- Places: design/system/components.css:64
+- Proof: The only st-pop dialog is web/src/look/LookPanel.tsx:60-80. web/src/kit/PanelHead.tsx:15,30 produces h2, web/src/look/StyleTiles.tsx:14-26 uses spans and web/src/look/LookChoices.tsx:39-80 uses row labels, notes and reset controls. No h3 is mounted there.
+- Needs a step first: none
+
+## Looked old but stays
+- test/session-first-read.test.ts:81-141, test/sign-out-forgets.test.ts:45-102 and smoke/smoke.spec.ts:65-72 cover same-build clock, sign-in and Restore races.
+- test/export-secrets.test.ts:16-23,81-84 lists columns empty in this fixture, including spent challenges and pending keys created by live flows.
+- web/src/data/access-api.ts:67-71 accepts a configured code even on a log-enabled Instance (src/features/access/core/owner-keys.ts:152-178).
+- web/src/data/passkey-api.ts:70-71 concerns device WebAuthn behavior. web/src/settings/PasskeyPart.tsx:65-69 covers credentials added at a different origin.
+- src/core/contract/restore-contract.ts:130-131,269 keeps rejection of incompatible input and protection of partial writes. A stored part could change between reads. Undo units distinguish consecutive batches for src/features/backup/core/restore-unit.ts:53,77.
+- src/core/contract/restore-contract.ts:151 permits uncoded validation errors in documented 400 responses. web/src/settings/restore-api.ts:27 explicitly rejects them.
+- migrations/0004_waiting_links.sql:19 supports due-time range and ordering at src/core/waiting-links/waiting-rows.ts:211-212.
+- src/core/contract/batch-wire.ts:10,17,21,29,33 serves current agent Digests, cursor writes, whole-request validation and refused links without a code (src/features/paste/http/batch-routes.ts:41,59-64,87-92).
+- src/core/contract/share-address.ts:39 handles both new and refreshed saves from src/features/paste/http/share-routes.ts:42-47. External share fields and bookmark formats vary today.
+- docs/architecture/export-backup-and-restore.md:7 concerns links in exported notes even after removal of the Obsidian copy feature.
+- src/core/kernel/fetch-guard.ts:101-108,157,216-230 covers real skip, refresh, DNS and body limit differences (src/features/paste/core/open-link.ts:29-35,80 and src/features/item/core/image-download.ts:95-102).
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/access/http/access-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/http/passkey-routes.ts
+- read ~/.cache/threadsift-compat/src/src/http/session-cookie.ts
+- read ~/.cache/threadsift-compat/src/test/export-secrets.test.ts
+- read ~/.cache/threadsift-compat/src/test/passkey-device.ts
+- read ~/.cache/threadsift-compat/src/test/session-first-read.test.ts
+- read ~/.cache/threadsift-compat/src/test/sign-out-forgets.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/LoginScreen.tsx
+- read ~/.cache/threadsift-compat/src/web/src/access/PasskeySignIn.tsx
+- read ~/.cache/threadsift-compat/src/web/src/app/Screen.tsx
+- read ~/.cache/threadsift-compat/src/web/src/data/access-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/data/passkey-api.ts
+- read ~/.cache/threadsift-compat/src/web/src/frame/screens.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/SwapButton.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/ChangeOwnerKeyForm.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/OwnerKeySection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/PasskeyAdd.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/PasskeyPart.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/SettingsSections.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/settings-load-types.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/settings-reads.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-settings-load.ts
+- read ~/.cache/threadsift-compat/src/design/system/components.css
+- read ~/.cache/threadsift-compat/src/docs/architecture/export-backup-and-restore.md
+- read ~/.cache/threadsift-compat/src/migrations/0004_waiting_links.sql
+- read ~/.cache/threadsift-compat/src/smoke/many-links-flow.ts
+- read ~/.cache/threadsift-compat/src/smoke/smoke.spec.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/batch-wire.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/fetch-results.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/import-list.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/instance-config.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/request-waits.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/restore-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/save-wire.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/share-address.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/shared-link.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/fetch-guard.ts

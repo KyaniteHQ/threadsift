@@ -1,0 +1,136 @@
+<!-- nearest known entries: R5-T10-2, R4-T10-1, R5-T30-104, R5-T23-3; places not in those: none; places in no known entry at all: none -->
+### Q1-22 Impossible scheduled check combinations
+- Kind: removal
+- Retire the second 'all' escape after a non-null bound, the null job_id return for running scheduled batches, and the running branch inside due.
+- Places: src/features/x/core/x-check-ids.ts:45, src/features/x/core/x-check-step.ts:138, src/features/x/core/x-check-slice.ts:33.
+- Proof: src/core/schema/x-api-tables.ts:102, 114 pairs all with a NULL bound and running schedule with a job id. src/features/x/core/x-check.ts:18–29 dispatches running schedules to steppedBatch before due. Keep NULL for manual runs and unstarted claims, and keep refusal of invalid combinations.
+- Needs a step first: Verify pending schedules before switching readers.
+
+<!-- nearest known entries: T10-7, T06-1, T08-11, T06-3; places not in those: test/migration-fixtures.ts:17-84; places in no known entry at all: none -->
+### Q12-6 Prefix migration harness
+- Kind: removal
+- Remove olderLibrary, prefix copying, reading and conversion helpers, FAILED_RESTORE, OPEN_RESTORES and assertRefusedWhole.
+- Places: `test/migration-fixtures.ts:17-84`.
+- Proof: Its importers are the four migration suites Q12-2 through Q12-5. A fresh boot has no prior prefix containing a failed Restore.
+- Needs a step first: complete those conversions and retire those suites.
+
+<!-- nearest known entries: R5-T10-131, R2-T30-1, T16-6, R5-T30-9; places not in those: none; places in no known entry at all: none -->
+### Q12-22 Partial Related and Tidy task contexts
+- Kind: removal
+- Replace the abbreviated persisted JSON in the placement cases with current contexts including language, catalog and placement fields.
+- Places: `test/digest-placed.test.ts:214-237`, `test/ai-task-lifecycle.test.ts:305`.
+- Proof: Related builds source and sent entries with placement information (`src/features/related/core/related-kind.ts:12-16,39-42`, `src/features/related/core/related-input.ts:19-24`). Tidy includes topics, tags and titled Items with placements (`src/features/catalog/core/tidy-kind.ts:33-46,105-111,201`). The id and Digest matching at `src/core/ai-tasks/ai-task-state.ts:31` still applies to full contexts.
+- Needs a step first: none for the fixtures.
+
+<!-- nearest known entries: R5-T10-123, R5-T31-102, R5-T03-6, T10-11; places not in those: src/core/stored-files/item-file-objects.ts:177; places in no known entry at all: src/core/stored-files/item-file-objects.ts:177 -->
+### Q14-11 Empty full cleanup page
+- Kind: removal
+- Remove the optional last-row read and inner null fallback on a full page.
+- Places: `src/core/stored-files/item-file-objects.ts:177–195`
+- Proof: `src/core/compose/file-cleanup.ts:20,80–84` passes 100 through `src/core/stored-files/file-removal.ts:52–57`. The full page contains 100 rows before filtering. The query requires id greater than the cursor and thus excludes null.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T10-10, R5-T12-2, R1-T12-1, T04-8; places not in those: none; places in no known entry at all: none -->
+### Q14-32 Local declarations in backup
+- Kind: removal
+- Remove only the export modifiers. The declarations have local users.
+- Places: `src/features/backup/core/export-refusal.ts:6` Refused, `src/features/backup/core/restore-lifecycle.ts:43` Tally
+- Proof: No importing consumer in the reference inventory. Removing these exports in the copy passed both the root and Extension compiler checks including unused locals.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T10-107, R5-T26-2, R3-T10-1, R2-T26-1; places not in those: src/features/backup/core/export-slice.ts:153; places in no known entry at all: none -->
+### Q2-26 Missing table tally at manifest time
+- Kind: removal
+- Remove the zero-file, zero-row substitute in manifestFile.
+- Places: `src/features/backup/core/export-format.ts:186`, `src/features/backup/core/export-records.ts:42`, `src/features/backup/core/export-slice.ts:116,153,237-244`.
+- Proof: All registered tables are visited before change passes and finalization. Even an empty table produces a record file at `src/features/backup/core/export-record-files.ts:55-76`. Refuse an incomplete tally. Keep first-page initialization during export.
+- Needs a step first: Finish or restart pending Exports and Daily copies.
+
+<!-- nearest known entries: T10-6, T10-14, R6-T11-1, R5-T10-11; places not in those: none; places in no known entry at all: none -->
+### Q2-27 Restore table cursor line
+- Kind: removal
+- Drop line from the tables phase cursor and its increment and reset operations.
+- Places: `src/core/contract/restore-contract.ts:175,181,199`, `src/features/backup/core/restore-records.ts:34,54,73,82,165`.
+- Proof: File, entry and byte offset determine the next window. The line number only feeds its next value. The separate check phase uses line numbers for diagnostics and counts at `src/features/backup/core/restore-check-scan.ts:155,180`. Keep whole-cursor stale-write protection at `src/features/backup/core/restore-unit.ts:77`.
+- Needs a step first: Complete or safely cancel old Restores including paused runs.
+
+<!-- nearest known entries: R5-T10-11, T10-6, R3-T10-1, R4-T31-10; places not in those: none; places in no known entry at all: none -->
+### Q2-28 Restore finish cursor contents
+- Kind: removal
+- Replace the finish phase's file, entry, offset and line payload with an empty phase value.
+- Places: `src/core/contract/restore-contract.ts:181,203,217`, `src/features/backup/core/restore-finish.ts:26`.
+- Proof: finishUnit uses the manifest, run identity and transaction fence. No file traversal resumes here. The phase and serialized equality guard remain necessary.
+- Needs a step first: Settle pending Restores before changing persisted cursor text.
+
+<!-- nearest known entries: R5-T10-13, R5-T25-13, R1-T25-2, R2-T01-1; places not in those: src/features/ai/http/ai-routes.ts:133; places in no known entry at all: src/features/ai/http/ai-routes.ts:133 -->
+### U1-11 AI refusal status in settings responses
+- Kind: removal
+- Remove `status` from the web-facing save and verify refusals.
+- Places: src/core/contract/ai-settings-contract.ts:118,136, src/features/ai/http/ai-routes.ts:110,133, src/features/ai/core/verify-model.ts:42
+- Proof: The form reads reason and levels at web/src/settings/use-ai-form.ts:38–42,55–58,77–81. Keep internal `AiRefused.status` for `retriesAi` at src/core/contract/ai-contract.ts:58–67. Project the response explicitly. Update wire expectations such as test/grok-bot-provider-verify.test.ts:55,75 where applicable.
+- Needs a step first: Update web schemas and reload tabs with the server change.
+
+<!-- nearest known entries: R5-T10-118, R5-T17-4, R5-T30-207, R5-T30-112; places not in those: none; places in no known entry at all: none -->
+### U1-24 Bot settings and install view surplus
+- Kind: removal
+- Omit `id` in both Grok Bot reads and `updatedAt` in the AI readiness read only. Omit `id` and `tokenId` in both bot update view queries.
+- Places: src/features/ai/core/ai-load.ts:40, src/features/ai/core/grok-bot-settings.ts:49, src/features/ai/core/bot-install.ts:58,72
+- Proof: Readiness opens the key using webhook URL at src/features/ai/core/grok-bot-settings.ts:44. The separate save guard needs `updatedAt` at line 92. `stateOf` and `viewOf` at src/features/ai/core/bot-install.ts:24–54 use version, skillVersion, reportedAt, refused and autoInstall. Keep token ownership checking at line 107.
+- Needs a step first: none
+
+<!-- nearest known entries: R4-T10-3, R5-T10-111, R5-T10-107, R5-T12-6; places not in those: none; places in no known entry at all: none -->
+### U3-21 Export record alignment
+- Kind: removal
+- Record encoding falls back to `{}` for the source row or `[]` for an absent table group.
+- Places: src/features/backup/core/export-record-files.ts:43,64
+- Proof: Line 37 maps the very rows indexed at 43. src/features/backup/core/export-slice.ts:116-117 appends taken whenever it appends finished, so the union at export-record-files.ts:59 adds no missing group. Keep zero counts for new tables.
+- Needs a step first: none
+
+<!-- nearest known entries: T10-2, R5-T10-111, R5-T10-6, R5-T10-107; places not in those: src/features/backup/core/export-slice.ts:25; places in no known entry at all: src/features/backup/core/export-slice.ts:25 -->
+### Y10-4 Export cannot prefetch zero tables
+- Kind: removal
+- firstPages accepts an empty list and returns an empty map.
+- Places: src/features/backup/core/export-pages.ts:217–219, src/features/backup/core/export-slice.ts:25,74–96,146–161.
+- Proof: The sole caller takes up to 12 streams starting at a table. fill stops before changes and dispatches the file stream separately. Every earlier position is a table (src/features/backup/core/export-records.ts:42–47). Pass a nonempty list or assert that invariant. Empty tables still yield valid empty pages.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T10-109, R5-T26-2, R3-T10-1, R5-T04-124; places not in those: src/features/backup/core/export-changes.ts:109-121; places in no known entry at all: src/features/backup/core/export-changes.ts:109 -->
+### Y18-4 Rebuilding the change list for the manifest
+- Kind: removal
+- Drop the extra records() flush and settled copy inside quiet. Pass the current changes to the manifest and return them directly.
+- Places: src/features/backup/core/export-changes.ts:46,49,53,109-121
+- Proof: Each writer starts with tally.changes.records and no pending lines (src/features/backup/core/export-change-slice.ts:113-118,149-158). The untouched guard at line 72 excludes any record read or write, including a pass that just completed. Keep records() at line 121 to flush pending lines on ordinary pauses.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T10-12, R5-T29-107, T29-2, R5-T14-3; places not in those: src/core/contract/access-wire.ts:53; places in no known entry at all: src/core/contract/access-wire.ts:53 -->
+### Y34-7 Next reset time alongside a usable code
+- Kind: removal
+- Omit nextAt from the new and recent usable-code answers only.
+- Places: src/features/access/http/access-routes.ts:161,169, src/core/contract/access-wire.ts:53–60.
+- Proof: web/src/access/use-log-reset.ts:20–26 reads nextAt only when issuedAt is null. Otherwise the countdown uses useWithinMs and the message uses issuedAt and written. Keep the spent answer at line 168 and the server's rate limit. Adjust the response schema and description at src/features/access/http/access-contract.ts:126.
+- Needs a step first: Update the web app with the Instance and reload reset tabs whose parser requires nextAt.
+
+<!-- nearest known entries: R5-T10-16, R5-T13-9, T30-12, R2-T10-8; places not in those: none; places in no known entry at all: none -->
+### Y41-1 Shared fetcher hostname
+- Kind: removal
+- Drop `shared.test` from the first plug-in fixture.
+- Places: test/fetchers/first.mts:4,7 (`HOSTS`, `matches`)
+- Proof: 28bc8046 removed the ordering test that requested it and the competing second plug-in. This set is its only remaining reference. Keep `first.test` for test/fetcher-plugins.test.ts:43.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T10-13, R5-T30-8, R4-T10-3, R5-T04-8; places not in those: web/src/base/setting-exceptions.ts:13, web/src/settings/XSection.tsx:19; places in no known entry at all: web/src/base/setting-exceptions.ts:13, web/src/settings/XSection.tsx:19 -->
+### Y47-2 Unreachable scheduled token rejection badge
+- Kind: removal
+- The “Token refused” exception is selected only for a scheduled check with reason `api-key-rejected`.
+- Places: web/src/base/setting-exceptions.ts:13,33–37 (`tokenRefused`, `xException`), web/src/settings/XSection.tsx:19.
+- Proof: Only HTTP 401 produces this reason (src/features/x/core/x-api-answer.ts:63–64). Scheduled calls intercept 401 as `refused-token` before forwarding reasons, then use generic refusal or upload/download expiry (src/features/x/core/x-check-wire.ts:31,72–86,119,129,152,167,184). Balance reads return a number or null (src/features/x/core/x-check-charge.ts:12–15). Keep web/src/base/x-api-text.ts:96,152,185 for reads, verification and manual checks, which can pass through 401 (src/features/x/core/x-check-lookup.ts:35–49).
+- Needs a step first: Check the owner’s scheduled row for this reason and let a new check replace it if the specific badge matters. The generic failed badge still works.
+
+<!-- nearest known entries: R2-T10-1, R5-T29-103, R5-T29-106, T04-8; places not in those: src/core/contract/file-keys.ts:210, src/core/contract/file-keys.ts:214, src/core/contract/file-keys.ts:221, src/core/contract/file-keys.ts:229, src/core/contract/file-keys.ts:233, src/core/contract/file-keys.ts:237; places in no known entry at all: src/core/contract/file-keys.ts:210, src/core/contract/file-keys.ts:214, src/core/contract/file-keys.ts:221, src/core/contract/file-keys.ts:229, src/core/contract/file-keys.ts:233, src/core/contract/file-keys.ts:237 -->
+### Y53-12 String run ids in file constructors
+- Kind: removal
+- Narrow exportId and restoreId to numbers in the Export prefix, private key builder, piece and tail helpers and the Restore prefix and part helpers.
+- Places: src/core/contract/file-keys.ts:210,214,221,229,233,237
+- Proof: src/features/backup/core/export-zip.ts:37-39,68-71 and src/core/export-runs/export-removal.ts:16-19,90 use numeric row ids or numeric parameters. src/features/backup/core/restore-manifest.ts:8,22,32 and src/features/backup/core/restore-upload.ts:61,73 likewise use numeric ids. Tests pass numbers. String owner ids are still needed by the generic store parser and the Item route (src/features/item/http/file-routes.ts:13,43).
+- Needs a step first: none
+

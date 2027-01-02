@@ -1,0 +1,39 @@
+# Theme 17, hunt round 3
+
+Checked against the code at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run.
+
+## Covered
+- P03-6 -> T17-1 (its "no step for the code" is not enough: the column and the CHECK need the step in the entry)
+- P03-7 -> T17-2 (the neutral text it asks for is in the entry)
+- P04-4 -> R2-T17-1
+- P04-5 -> T17-1
+- P04-6 -> T17-2
+- P22-11 -> R1-T19-3 (stays: it is the normal way to update the bot). The parts that go are in T17-1 and T17-2. `bot/RELEASE.sha256` and `.github/workflows/release.yml:69-70` belong to the normal update and stay. Its replacement, to run the setup again after each release, does not work: the install line refuses when another release is installed (`bot/skills/threadsift-setup/SKILL.md:17,19`).
+- P27-5 -> T17-2 (the last sentence of `bot/skills/threadsift/SKILL.md:180` states the refusal to move back, and stays)
+- P29-14 -> T17-2
+- P30-9 -> T17-2 (the last sentence of `bot/update.md:4` stays for the same reason; the kept comparison must print `current`, not `failed`, see CHANGE T17-2 in `v2/T17.md`)
+- Q11-21 -> T17-2 (its question, whether the bot should follow the Instance back, is settled there: the comparison stays. Its order, script before server, is not needed, because neither side reads the other's word)
+- Q11-23 -> T17-1 (the ping is the other choice under "What you lose"; only that choice needs a bot release first)
+- Q12-17 -> T17-2 (the protection against moving back is not lost, because the comparison stays)
+- Q2-21 -> T17-1 (its "no step" is wrong in the same way as in P03-6)
+- Q6-15 -> T17-2 (`bot/skills/threadsift-setup/SKILL.md:26` and `docs/architecture/extension-and-threadsift-bot.md:36` stay)
+
+Q13-27 is the new entry.
+
+## Changes to known entries
+None.
+
+## New entries
+### R3-T17-1 The doc sentence that a new bot script runs for a while under the previous release's skill
+- Verdict: stays
+- Merged from: Q13-27
+- What it is, and which older thing it serves: `docs/architecture/extension-and-threadsift-bot.md:37` says that a routine run cannot save a skill, so it stages the file and the owner's next chat turn saves it. It describes the normal update of the bot and supports no particular older release.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:37`: stays
+- Proof: the limit is in today's product and returns with every bot release. `bot/skills/threadsift/SKILL.md:180` gives the same reason ("a routine run may not rewrite a skill"). Today's script keeps the staged skill and its version apart (`bot/scripts/threadsift.sh:388`, `:423-435`, `:802`) and reports both versions (`:479`). The Instance shows the state `skill-waits` from them (`src/features/ai/core/bot-install.ts:36-38`).
+- What you tried to save it (here: what you tried to remove it):
+  - A reading as a rule that each script must suit the skill before it: the sentence does not say that, and `docs/architecture/extension-and-threadsift-bot.md:3` and `AGENTS.md:46` forbid support for an older copy.
+  - Without the sentence one fact is easy to miss, and the owner's own steps in T14-4 and T15-1 depend on it: a new `version` does not prove that the new skill is saved. They check `skill_version` too.
+- Must keep working, and how to check it: nothing changes. `test/bot-install.test.ts` covers `skill-waits`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

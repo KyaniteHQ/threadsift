@@ -1,0 +1,148 @@
+# P17: candidates from web/src/reader (highlight-target.ts to x-quote-lines.ts)
+
+### P17-1 The Reader's branch for comments that are not from X
+- Kind: removal
+- What / which older thing it serves: `KeptComment` draws a second author line (`u/name`) for comments of any Source but X, and `Comments` passes `source` down four components only for it. It served the saved Reddit threads that builds before 30 December stored.
+- Places: `web/src/reader/KeptComment.tsx:89-113` (`source` prop, both `source` tests, `cm-author`, `comment.author !== null`), `web/src/reader/Comments.tsx:28-31,44-51,58-69,100-117,161`, `web/src/reader/reader.css:534-539` (`.cm-author`), `src/features/item-note/core/item-note.ts:117-131` (`source` passed to `handleOf` for a comment; only `@` can come out)
+- Proof: Only the X parser creates comment rows (`src/features/source/core/thread-parse.ts:75` `threadNodesOf` is called only from `src/features/x/core/x-thread.ts:152`), and `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), checked on `threads` by `threads_source_check`. `threadView` answers no comments without a `threads` row (`src/features/item/core/thread-read.ts:91`). So `source` is always `x` here and the span is never drawn. The Reddit reader went in 1a54df54 (#1438), the stored Reddit comments in 71e9f1fc (`migrations/0002_one_digest.sql:153`). `handleOf` itself stays: `web/src/store/kept-strip.ts` uses it for the author of a Reddit Item. The `byAuthor` label stays.
+- Needs a step first: the owner's database has run migration 0002 (it deletes the Reddit comments).
+
+### P17-2 The words "removed" and "from a bot" for left-out comments
+- Kind: removal
+- What / which older thing it serves: Two texts give four reasons for a dropped comment. Two of them, "removed" and "from a bot", describe the old Reddit filter (`[removed]`, `[deleted]`, AutoModerator).
+- Places: `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`), `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`, also written into the Markdown file of an Export through `src/features/item-note/core/item-note.ts:126-128`)
+- Proof: `eligible` is false for a comment only through `isPlainCodeDrop`, which today tests an empty body or a bare agreement and nothing else (`src/features/source/core/comment-filter.ts:4`, called at `thread-parse.ts:50`). 1a54df54 deleted `isRemovedBody` and `BOT_ACCOUNTS` from it and left the texts. A reply that X removed is deleted as a row (`src/features/item/core/thread-removal.ts:46`), so it never shows this text. Only the two phrases go; the state and the text for "empty" and "only a short agreement" stay.
+- Needs a step first: none
+
+### P17-3 Comment ids with letters, folded to lower case
+- Kind: removal
+- What / which older thing it serves: `CommentId` accepts letters and lower-cases them. That is the form of Reddit's base-36 comment ids, added for them in c41ba5df (#834).
+- Places: `src/core/contract/comment-id.ts:5-9`, used at `web/src/reader/highlight-target.ts:19`, `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19,25`
+- Proof: Every comment row comes from an X reply, whose id passes `StatusIdSchema` (digits only, `src/core/contract/x-wire.ts:11,74`). No stored comment can match an id with a letter, so a Highlight or a `keptComments` entry with one never finds anything. The commit message of c41ba5df says that X ids are digits and keep their value. Use the digits-only rule and drop `.toLowerCase()`. An id with letters is then refused with 400 by the same schemas. `COMMENT_ID_MAX` stays as the limit of the X id. The change shows in the pattern of the API document.
+- Needs a step first: yes. Highlights that the owner made on Reddit comments still hold such ids in `highlights.comment_id` (migration 0002 only sets them to `gone`, line 149). The Item answer and the web app read them through this schema, so those Items would fail to open. Convert or delete these rows first (`comment_id` with a letter, or on an Item whose `source` is `reddit`).
+
+### P17-4 Highlights on comments of Items that are not from X
+- Kind: removal
+- What / which older thing it serves: `markedXReplies` joins `items` and keeps only `source = 'x'`, to leave out Highlights on comments of old Reddit threads.
+- Places: `src/features/item/core/withdrawal-read.ts:221-222` (the join and `eq(items.source, "x")`), `src/features/item/core/thread-removal.ts:40` (`eq(threadComments.source, "x")` in `xRepliesOf`)
+- Proof: A Highlight on a comment can only be created on a stored comment (`highlights.ts:131` `readableBody`), and all of those belong to X Items (see P17-1). `highlights.comment_id is not null` and `thread_comments.item_id` alone select the same rows.
+- Needs a step first: the same as P17-3, because an old Reddit Highlight would otherwise be sent to the check on X as a reply id.
+
+### P17-5 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: The CHECK still allows `reddit`, for comments of old Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json:2834`
+- Proof: The column's own type is `THREAD_SOURCES`, which is `["x"]`, and the sister table `threads` already allows only `x` (`thread-tables.ts:33`). The one insert copies `items.source` in the same batch as the `threads` row, which refuses anything else (`src/features/item/core/thread-store.ts:85-125`). 71e9f1fc narrowed the list in code and wrote the old pair as literals here. An insert with `reddit` is then refused by the CHECK.
+- Needs a step first: part of the new single baseline; migration 0002 must have run on the owner's data.
+
+### P17-6 Null authors of comments in the Reader's answer
+- Kind: removal
+- What / which older thing it serves: `CommentNode` of kind `comment` allows `author: null`. Reddit comments of deleted accounts had no author.
+- Places: `src/core/contract/comment-node.ts:15`, `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`), `test/comment-view.test.ts:127`; `repliesToggleLabel(null)` stays, because a stub has no author
+- Proof: `ReplyEntry.author` is `string` (`thread-parse.ts:38`) and the X schema demands a handle. 1a54df54 narrowed `Writer.author` from `string | null` to `string` for that reason. The Export read blanks the author only of a comment that is not kept (`thread-read.ts:138`), and `keptNodesOfItem` turns exactly those into stubs. The column stays nullable, because rows of kind `more` have no author.
+- Needs a step first: migration 0002 has run.
+
+### P17-7 A "more replies" line below a comment
+- Kind: removal
+- What / which older thing it serves: `shownIds` handles a `more` row with a parent. Reddit's thread JSON had such rows at every level.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`)
+- Proof: The only maker of a `more` row is `moreNode`, which always sets `parentId: null` and `depth: 0` (`src/features/source/core/thread-rows.ts:16-30`). 1a54df54 removed its `parentId` and `depth` arguments with the Reddit parser. The condition is therefore always true. The kind `more` itself stays: X threads with missing replies get one at the end (`x-thread.ts:142-152`).
+- Needs a step first: migration 0002 has run.
+
+### P17-8 `text-align: start` that undid justified text
+- Kind: removal
+- What / which older thing it serves: `.rd-orig .md :is(table, .code) { text-align: start }` kept tables and code out of the Look setting Justification, which no longer exists.
+- Places: `web/src/reader/post-text.css:26-28`
+- Proof: 61c884d4 (#932) added the rule beside `text-align: var(--post-align)` on `.rd-orig .md :is(p, li)`. 5218ebc4 (#1140) removed `--post-align`, the `data-justify` attribute and that rule, and carried this one over. No stylesheet sets `text-align` on `.rd-orig`, `.md` or any ancestor now (search for `text-align` in all `.css` files), so both elements already start at the initial value `start`.
+- Needs a step first: none
+
+### P17-9 The coloured dot of a Tag, which is never shown
+- Kind: removal
+- What / which older thing it serves: Each Tag gets a hue from its name and a dot in that colour. Earlier lists, cards and Tag pages showed it; the look of 24 December hides it in the one place that still draws Tags.
+- Places: `web/src/reader/tag-hue.ts` (whole file), `web/src/reader/Tags.tsx:3,12-13` (`data-tag`, `<i className="tag-dot" />`), `web/src/reader/reader.css:244-246`, `design/system/components.css:52` (`.tag-dot`), `design/system/tokens.css:9-10` (comment), `:30` (`--mark`), `:48` (`--tag-c`), `:86-94` (`[data-tag]`, `--tag`, `--tag-h`)
+- Proof: `Tags` is imported only by `ReaderDigest.tsx:9` and drawn only inside `<p className="rd-filed">` (`:25-27`), where `.rd-filed .tag-dot { display: none }` always applies. `--tag`, `--tag-c`, `--tag-h` and `--mark` are read only by the dot. `tagHue` has no other caller. 5218ebc4 (#1140) dropped the Tags from lists and hid the dot in the same change.
+- Needs a step first: none
+
+### P17-10 DESIGN.md says that `data-topic` comes from `tagHue`
+- Kind: removal
+- What / which older thing it serves: The sentence describes the colour of a Topic from before it was stored by id.
+- Places: `DESIGN.md:250` ("the number `tagHue` gives for the Topic's key, or `none`")
+- Proof: Every `data-topic` takes `digestTopicColor`, `topicColor` or `color` from the server (`web/src/reader/Reader.tsx:111`, `web/src/library/ItemRow.tsx:49`, `web/src/frame/FilterGroups.tsx:42`), made by `topicColor(topicId)` in `src/core/contract/topic-color.ts:14`. `tagHue` is called for Tags only. Correct the half sentence to name that number; it would also point at a deleted function after P17-9.
+- Needs a step first: none
+
+### P17-11 The style of a saved text directly below the Note field
+- Kind: removal
+- What / which older thing it serves: `.reader .nt-field + .nt-text` styles a `.nt-text` that follows the field at once. No current markup has that order; the rule came with 5218ebc4 (#1140) and I found no version of the page that used it.
+- Places: `web/src/reader/reader.css:902` (only this selector; `.reader .rd-h + .nt-text` on the next line stays for the Note that a visitor sees)
+- Proof: `.nt-field` is made in two places. In `NoteField` (`NoteBox.tsx:162`) it is followed by `.nt-acts` in `NoteBox` and by the first `AssertiveNote` (`p.nt-msg`) of `Refusals` in `HighlightNote.tsx`. In `PastedText.tsx` it is the field for a Reddit text, which has no `.nt-text`. `.nt-text` occurs only in `Newer` (after `p.nt-msg`), `NoteText` of `HighlightAction.tsx` and `PublicNote` (after `.rd-h`).
+- Needs a step first: none
+
+### P17-12 The base look of the waiting line
+- Kind: removal
+- What / which older thing it serves: `.rd-wait-line` in the design system has a height, colours and a forced-colours rule for a second user, the loading line of a settings field. That field went with the API-key Providers.
+- Places: `design/system/components.css:105` (`height`, `background`) and `:107` (forced colours), all overridden by `web/src/reader/reader.css:404-415`
+- Proof: The class is drawn only in `DigestWait` (`web/src/reader/ReaderDigest.tsx:70-75`), always inside `.rd-wait`, so `.rd-wait .rd-wait-line` (higher specificity) always wins for `height`, `background` and the forced-colours background. 6a584e54 (#1439) removed the other user (`<span className="rd-wait-line absolute inset-x-0 bottom-0">`). `display: block`, the animation and `@keyframes wait-sweep` stay.
+- Needs a step first: none
+
+### P17-13 The token `--btn-bg` with one value
+- Kind: removal
+- What / which older thing it serves: `--btn-bg` let a Style fill its buttons. Only the removed Style that f2110d1e (#1145, Ink and Reading room) deleted had another value, `var(--surface-2)`.
+- Places: `web/src/reader/reader-layouts.css:44`, `design/system/styles/desk.css:48`, `field.css:50`, `gallery.css:47`, `marker.css:51`, `design/system/components.css:17` (`--button-rest: var(--btn-bg)`)
+- Proof: All five definitions say `transparent`, and `.btn` is the only reader. `--button-rest: transparent` gives the same result. The line in the Reader's head sets the value that already holds.
+- Needs a step first: none
+
+### P17-14 Warning and border colours set for the Reader's head
+- Kind: unsure
+- What / which older thing it serves: The coloured head redefines `--warn` (from `--band-warn`) and `--line-2`, but nothing drawn in it today seems to read either. I found no earlier build that proves why they are there.
+- Places: `web/src/reader/reader-layouts.css:31` (`--band-warn`), `:39` (`--warn`), `:42` (`--line-2`)
+- Proof: `--warn` is read by `.fld-err`, `.tone-warn`, the class `text-warn` and `highlights-page.css:63`; `--line-2` by a disabled `.btn`, `.cmd`, `.pic` in Dark and list and paste parts. The head holds the title, the facts, the Topic and Tags, `HeadNote` (a `.rd-note` and one enabled `.btn`) and an `img` without `.pic` (`ReaderColumn.tsx:19-93`, `ReaderNote.tsx:59-71,133-157`); the Gallery's Contents holds only `.rd-toc-link` buttons. The same block exists in `library-layouts.css:5-7`, where it is used, so this may be a set kept whole on purpose and not a leftover.
+- Needs a step first: none
+
+## Looked old but stays
+- `UNFILTERED_NOTES.older` and the cause `older` (`reader-text.ts:93`): an "older" Digest is one made before the comments of the same Item were read, not one of an older build.
+- `needsXReader` with `xNote === null` and `fetch === "not-requested"` (`official-box.ts:48`): the reader choice Auto with no Grok Bot and no token saves exactly this today (`x-reader.ts` `NO_READER`).
+- `NOTE_REPLACED`, `library-changed`, `restoring` (`note-state.ts`, `reader-text.ts`): a Restore that runs or ends while a tab of the same build is open.
+- `newer`, `take-newer`, `unansweredRevision`, `HIGHLIGHT_NOTE.changed`: two tabs or devices, and a save whose answer was lost.
+- `AnswerSchemas` in `official-box.ts` reads text and objects: the frames of X and Reddit send both forms, from outside.
+- `REDDIT_POST`, `SECTION_TITLES["reddit-comment"]`, `PASTED_TEXT`: a Reddit post or comment link is saved today and shows in Reddit's own box, with a text that the owner pastes.
+- `commentsReadLabel(undefined, …)`: a Digest that an agent sends has no count of read comments (`digest-publish.ts:112`).
+- `revisions.comments: null` in `use-selection-draft.ts`: an Item without a thread.
+- `STUB_TEXTS["not-saved"]` and the parent lookup in `use-comment-pages.ts`: an X reply can name a parent that was not read.
+- `READER_STALE`, "earlier copy": a reload that failed in the same tab.
+- `score`, `reported` and `by_author` of a thread: X fills them, and the prompt order, the count and the Author label read them.
+- `-webkit-` prefixes and `@supports (field-sizing: content)`: browsers of today, not builds.
+
+## Files
+- `/home/user/ts-src/web/src/reader/highlight-target.ts`: read
+- `/home/user/ts-src/web/src/reader/highlights-context.ts`: read
+- `/home/user/ts-src/web/src/reader/jump-to-comments.ts`: read
+- `/home/user/ts-src/web/src/reader/lead-picture.ts`: read
+- `/home/user/ts-src/web/src/reader/note-state.ts`: read
+- `/home/user/ts-src/web/src/reader/official-box.ts`: read
+- `/home/user/ts-src/web/src/reader/place-arrival.ts`: read
+- `/home/user/ts-src/web/src/reader/place-popover.ts`: read
+- `/home/user/ts-src/web/src/reader/post-direction.ts`: read
+- `/home/user/ts-src/web/src/reader/post-headings.ts`: read
+- `/home/user/ts-src/web/src/reader/post-text-module.tsx`: read
+- `/home/user/ts-src/web/src/reader/post-text.css`: read
+- `/home/user/ts-src/web/src/reader/reader-layouts.css`: read
+- `/home/user/ts-src/web/src/reader/reader-sections.ts`: read
+- `/home/user/ts-src/web/src/reader/reader-text.ts`: read
+- `/home/user/ts-src/web/src/reader/reader-title.ts`: read
+- `/home/user/ts-src/web/src/reader/reader.css`: read
+- `/home/user/ts-src/web/src/reader/remove-and-refocus.ts`: read
+- `/home/user/ts-src/web/src/reader/scroll-fades.ts`: read
+- `/home/user/ts-src/web/src/reader/tag-hue.ts`: read
+- `/home/user/ts-src/web/src/reader/use-comment-pages.ts`: read
+- `/home/user/ts-src/web/src/reader/use-contents.ts`: read
+- `/home/user/ts-src/web/src/reader/use-failed-picture.ts`: read
+- `/home/user/ts-src/web/src/reader/use-focus-moved.ts`: read
+- `/home/user/ts-src/web/src/reader/use-highlight-panel.ts`: read
+- `/home/user/ts-src/web/src/reader/use-item-detail.ts`: read
+- `/home/user/ts-src/web/src/reader/use-note.ts`: read
+- `/home/user/ts-src/web/src/reader/use-placed-popover.ts`: read
+- `/home/user/ts-src/web/src/reader/use-post-text-root.ts`: read
+- `/home/user/ts-src/web/src/reader/use-reveal.ts`: read
+- `/home/user/ts-src/web/src/reader/use-section-in-view.ts`: read
+- `/home/user/ts-src/web/src/reader/use-selection-draft.ts`: read
+- `/home/user/ts-src/web/src/reader/x-quote-lines.ts`: read

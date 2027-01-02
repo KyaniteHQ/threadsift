@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H02-6 -> T23-2. It lists the schema, `nodeOf`, `KeptComment`, the note and the comments without an author (`test/item-note-format.test.ts:167`, `test/comment-view.test.ts:127`). The two extra places are no comments: `test/item-note-format.test.ts:147` and `test/note-hostile-text.test.ts:182` are the `author` of the Item, which stays nullable. The second Item has `comments: []`.
+- H07-6 -> T23-1. It lists every `source` prop in `Comments.tsx` and `KeptComment.tsx`, `.cm-author`, and the parameters in the note at their real lines, `src/features/item-note/core/item-note.ts:119` and `:141`. Line 107 of the raw find is the end of `section`, which has no Source.
+- U5-20, the part about the bot commands (`test/bot-script-contract.test.ts:141-160`) -> R2-T21-2 (stays, no new fact). The part about `[[Index]]` is R8-T23-1 below.
+- Y31-2 -> T03-1 (the three filters, in `xRepliesOf`, `storedIds` and `replies`) and T03-2 (the column and the CHECK at `src/core/schema/thread-tables.ts:63`). `src/features/item/core/withdrawal-read.ts:119` and `:202` only call `xRepliesOf`. The function stays with its other conditions, so neither call changes.
+
+## Changes to known entries
+None.
+
+## New entries
+### R8-T23-1 The words `[[Index]]` in two test texts for the notes of an Export
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U5-20 (second part). `test/hostile-text.ts:27-28` and `test/item-note-format.test.ts:169` (expected at `:92`) use the name of the Index page that ccddf067 (#1436, 2026-12-30) removed, but only as sample text in a link of a note app. They test the live escape of `[[` and `![[` at `src/features/item-note/core/note-markdown.ts:99` (R1-T25-4, stays), so without them another word would have to take their place.
+

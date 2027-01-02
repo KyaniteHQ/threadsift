@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+# pipeline.py <BASE> <hunt round N, 6 or later> <parallel>
+# One whole hunt round without network: search (r), sort (triage), settle (t, v), judge (j, w), known entries for later rounds (k).
+# Resumable: every step skips what exists. Folder number = N+1. Needs BASE/work (finders), BASE/check/work (settlers, judges).
+import sys,os,re,glob,random,subprocess,collections,shutil
+B,N,PAR=os.path.abspath(sys.argv[1]),int(sys.argv[2]),sys.argv[3]; n=N+1
+W,C,S=B+'/work',B+'/check/work',B+'/src'
+def rd(p): return open(p).read()
+def wr(p,t): os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'w').write(t)
+def run(base,rnd,jobs): 
+    subprocess.run([sys.executable,W+'/pc/run.py',base,rnd,jobs,PAR],check=True)
+    want=[l.split('\t')[0] for l in rd(jobs).split('\n') if l]; miss=[i for i in want if not os.path.exists(f'{base}/work/{rnd}/{i}.md')]
+    if miss: sys.exit(f'{rnd}: {len(miss)} jobs have no result: {miss}. Run me again to retry.')
+SEC=r'Kept|Changes kept|Tidying only|Wrong|Changes dropped|Covered'
+def secs(t):
+    if '## Kept' in t: t='\n'.join(x for h,x in re.findall(r'(?ms)^## ('+SEC+r')\b[^\n]*\n(.*?)(?=^## |^A: |\Z)',t) if h in('Kept','Changes kept'))
+    return [re.split(r'(?m)^## ',s)[0] for s in re.split(r'(?m)^(?=### )',t)[1:]]
+def nid(s): m=re.match(r'### (R\d+-T\d+-\d+)',s); return m and m[1]
+# 0 known entries of the round before
+p=n-1
+if not os.path.isdir(f'{C}/k{p}'):
+    kept={};chg=collections.defaultdict(list)
+    for f in sorted(glob.glob(f'{C}/w{p}/*.md')):
+        for s in secs(rd(f)):
+            s=re.split(r'(?m)^## ',s)[0]
+            if nid(s): kept[nid(s)]=s
+            elif s.startswith('### CHANGE'): chg[os.path.basename(f)[:3]].append(s)
+    out=collections.defaultdict(str); seen=set(); drop={}
+    for f in sorted(glob.glob(f'{C}/w{p}/*.md')):
+        m=re.split(r'(?m)^## (Tidying only|Wrong)',rd(f))
+        for x in m[2::2]:
+            for l in x.split('\n## ')[0].split('\n'):
+                q=re.match(r'\W*(R\d+-T\d+-\d+)(.*)',l)
+                if q: drop[q[1]]=q[2].strip()
+    for f in sorted(glob.glob(f'{C}/v{p}/*.md')):
+        for s in secs(rd(f)):
+            i=nid(s)
+            if not i or i in seen: continue
+            seen.add(i); th=re.search(r'T\d+',i)[0]
+            if i in kept: out[th]+=kept[i].strip()+'\n\n'
+            else:
+                a,b=s.split('\n',1)
+                out[th]+=a+'\n- Verdict: stays'+(' (an independent judge: '+drop[i]+')' if i in drop else '')+'\n'+re.sub(r'(?m)^- \**Verdict:.*\n','',b).strip()+'\n\n'
+    for th,l in chg.items(): out[th]+='\n'.join(x.strip()+'\n' for x in l)
+    for th,t in out.items(): wr(f'{C}/k{p}/{th}.md',t)
+    print('known entries of the round before:',len(seen),'of them kept',len([i for i in seen if i in kept]),'| kept but not in v:',sorted(set(kept)-seen),flush=True)
+# 1 search
+jobs=f'{W}/pc/jobs-r{n}.tsv'
+if not os.path.exists(jobs):
+    fs=sorted(l for f in glob.glob(f'{W}/shares7/*.txt') for l in rd(f).split('\n') if l); random.Random(N).shuffle(fs)
+    sh=[];c=[];z=0
+    for f in fs:
+        s=os.path.getsize(f'{S}/{f}')
+        if c and (z+s>118000 or len(c)>=45): sh.append(c);c=[];z=0
+        c.append(f);z+=s
+    sh.append(c); J=[l for l in rd(W+'/pc/jobs-r7.tsv').split('\n') if 'ANGLES.md' in l]
+    for i,s in enumerate(sh,1): wr(f'{W}/shares{n}/Y{i:02}.txt','\n'.join(s)+'\n'); J.append(f'Y{i:02}\tFINDER{n}.md\tShare: Y{i:02}')
+    wr(f'{W}/pc/FINDER{n}.md',rd(W+'/pc/FINDER7.md').replace('shares7',f'shares{n}')); wr(jobs,'\n'.join(J)+'\n')
+run(B,f'r{n}',jobs)
+# 2 sort
+if not os.path.isdir(f'{C}/triage{n}'):
+    shutil.copytree(f'{W}/r{n}',f'{C}/r{n}',dirs_exist_ok=True)
+    V=['v1','v2','v3','v4','v5']+[f'k{i}' for i in range(6,n)]
+    wr(C+'/known.txt',subprocess.run([sys.executable,'pc/known.py',*V],cwd=C,capture_output=True,text=True,check=True).stdout)
+    print(subprocess.run([sys.executable,'pc/assign2.py',f'r{n}',f'triage{n}',','.join(V)],cwd=C,capture_output=True,text=True,check=True).stdout.strip().split('\n')[-1],flush=True)
+    raw=sum(len(re.findall(r'(?m)^### ',rd(f))) for f in glob.glob(f'{C}/r{n}/*.md')); print('### headings in the raw files:',raw,flush=True)
+    J=[]
+    for f in sorted(glob.glob(f'{C}/triage{n}/T*.md')):
+        th=os.path.basename(f)[:3]; e=re.split(r'(?m)^(?=<!-- nearest known)',rd(f)); e=[x for x in e if x.strip()]
+        k=-(-len(e)//40); size=-(-len(e)//k)
+        for q in range(k):
+            i=th+('abcdefgh'[q] if k>1 else '')
+            if k>1: wr(f'{C}/triage{n}/part-{i}.md',''.join(e[q*size:(q+1)*size]))
+            rawf=f'triage{n}/'+(f'part-{i}.md' if k>1 else f'{i}.md')
+            J.append(f'{i}\tTRIAGE7.md\tTheme: {th}. Raw file: {rawf}. Known folders: {", ".join(V)}. List: known.txt. Prefix for new ids: R{N}-{th}, first number {q*100+1}')
+    wr(f'{C}/pc/jobs-t{n}.tsv','\n'.join(J)+'\n')
+run(B+'/check',f't{n}',f'{C}/pc/jobs-t{n}.tsv')
+def join(src,dst):
+    by=collections.defaultdict(str)
+    for f in sorted(glob.glob(f'{C}/{src}/T*.md')): by[os.path.basename(f)[:3]]+=rd(f).strip()+'\n\n'
+    for th,t in by.items(): wr(f'{C}/{dst}/{th}.md',t)
+join(f't{n}',f'v{n}')
+# 3 judge the new removals and the changes
+if not os.path.exists(f'{C}/pc/jobs-j{n}.tsv'):
+    J=[]
+    for f in sorted(glob.glob(f'{C}/t{n}/T*.md')):
+        e=[s for s in secs(rd(f)) if s.startswith('### CHANGE') or (nid(s) and not re.search(r'(?m)^- \**Verdict:\**\s*stays',s))]
+        for q in range(0,len(e),15):
+            i=os.path.basename(f)[:-3]+(f'-{q//15+1}' if len(e)>15 else ''); part=e[q:q+15]
+            wr(f'{C}/judge{n}/{i}.md','## Changes to known entries\n'+''.join(s.strip()+'\n\n' for s in part if 'CHANGE' in s[:12])+'## New entries\n'+''.join(s.strip()+'\n\n' for s in part if 'CHANGE' not in s[:12]))
+            J.append(f'{i}\tJUDGE.md\tResult file: judge{n}/{i}.md')
+    wr(f'{C}/pc/jobs-j{n}.tsv',''.join(x+'\n' for x in J))
+run(B+'/check',f'j{n}',f'{C}/pc/jobs-j{n}.tsv')
+by=collections.defaultdict(str); A=Bc=Ch=U=0
+for f in sorted(glob.glob(f'{C}/j{n}/T*.md')):
+    t=rd(f); th=os.path.basename(f)[:3]; by[th]+=t.strip()+'\n\n'
+# join parts section by section, so that one file has one of each heading
+for th,t in by.items():
+    parts=collections.OrderedDict((h,'') for h in ['Kept','Changes kept','Tidying only','Wrong','Changes dropped','Covered'])
+    for h,x in re.findall(r'(?ms)^## (Kept|Changes kept|Tidying only|Wrong|Changes dropped|Covered)\b[^\n]*\n(.*?)(?=^## |^A: |\Z)',t): parts[h]+=x.strip()+'\n\n'
+    wr(f'{C}/w{n}/{th}.md',''.join(f'## {h}\n{x}' for h,x in parts.items()))
+    for s in re.split(r'(?m)^(?=### )',parts['Kept'])[1:]:
+        c=re.search(r'Class:\**\s*\**([AB])',s); u=re.search(r'Verdict:\**\s*unsure',s); U+=bool(u)
+        if c and c[1]=='A': A+=1
+        else: Bc+=1
+    Ch+=len(re.findall(r'(?m)^### ',parts['Changes kept']))
+print(f'RESULT hunt round {N}: kept {A+Bc} new entries (A {A}, B {Bc}, of them unsure {U}), {Ch} changes kept. '+('CLEAN' if A+Bc+Ch==0 else 'not clean'),flush=True)

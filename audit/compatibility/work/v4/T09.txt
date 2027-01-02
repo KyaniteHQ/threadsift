@@ -1,0 +1,36 @@
+# T09 Daily copy: hunt round 3
+
+Checked at d87f10a4 by reading the code. Nothing was run for this theme.
+
+## Covered
+- P01-2 -> T01-1 (the statements in `0002`, `0004`, `0006`, `0007`, `0008`), T08-11 with its CHANGE in v2, T10-13 and T01-2 (the rule at `database-and-search.md:34`)
+- P07-7 -> T09-2
+- P07-8 -> T09-1 (`module-rules.md:54` included; that `NEWEST_MIGRATION` goes only with T09-2 is there too)
+- P09-9 -> T09-2 (the hash) and T09-1 (the database check)
+- P10-6 -> T09-2 and T09-1
+- P10-7 -> T01-6 with its CHANGE in v2, and T02-7 (see below)
+- P18-6 -> T09-1
+- P26-4 -> T09-2 (`self-hosting.md:146` included; `export-job.ts:93-96` stays there for the bucket)
+- Q1-13 -> T09-1
+- Q1-14 -> T09-2
+- Q12-15 -> T09-1
+- Q12-16 -> T09-2
+- Q2-8 -> T09-2
+- Q2-9 -> T09-1 (`NEWEST_MIGRATION` and its test belong to T09-2)
+- Q5-1 -> T01-1, T01-3 (the zeros in `sqlite_sequence`), T01-2 (the rule that must then carry the four statements itself), T05-2 (the dry run tool, which the finder keeps and T05-2 leaves to the owner)
+- Q5-10 -> T09-1
+- Q5-11 -> T09-2 (its advice to keep the hash agrees with the note under "What you lose" there)
+- Q8-5 -> T09-1 and T09-2
+
+Three verdicts differ from the known ones, and the known ones stand:
+- Q12-15 and Q2-9 call T09-1 "my choice". "Delete now" stands, as v2 answered for P09-14: the check matters only while an old and a new build share one database.
+- Q8-5 counts the hash check on a running copy (`daily-copy-rules.ts:35`) as a plain removal. It stays part of "my choice" in T09-2, as v2 answered for P28-5.
+- P10-7 calls the column type `copyStateColumn` a removal. T01-6 ("stays, naming or style only") stands. The finder agrees that the CHECK itself stays, so the change only moves its text. No rule, state or stored form goes away. The origin in `ALTER TABLE ... ADD` is already noted in the CHANGE of T01-6, with the new baseline as the moment to do it if the owner wants one way to write a CHECK. T09-2 rewrites this CHECK in any case.
+
+Some candidates describe the step before a deploy more loosely than the entry, for example "let a running copy end". The CHANGE of T09-1 in v2 is exact: an old Worker can also start a copy.
+
+## Changes to known entries
+None. Each place the candidates name was checked against T09-1, T09-2, T09-3, T01-1, T01-2, T01-3 and T01-6, with the changes of v2 and v3. None is missing there.
+
+## New entries
+None.

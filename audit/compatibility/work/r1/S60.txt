@@ -1,0 +1,129 @@
+# S60: agent setup, skills, repository settings, workflows
+
+### S60-1 Skill advice to keep old clients and old stored data working
+- Kind: removal
+- What / which older thing it serves: two bullets in the example file of the TypeScript skill. One tells an agent to parse wire formats with `ignoreUnknownFields` "so forward-compatible changes don't break old clients". The other tells it to store JSON as a "versioned blob". Agents load this skill for every `.ts` file, so it asks them to write more compatibility code.
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294` and `:295`. When they go, add the change to the list of local changes in `.claude/skills/typescript-best-practices/UPSTREAM.md:9-22`, so a later update from upstream does not bring them back. No other place: `git grep -iE 'versioned blob|old clients|ignoreUnknownFields'` finds only these two lines.
+- Proof: the text came with the vendored skill in 8403bd82 (2026-11-04) and was never adapted. `AGENTS.md:46` says the opposite ("Until v1.0.0 nothing serves an older build, an older client or an older tab"). The same skill's own rule for this repository is "Parse where data crosses in" (`SKILL.md:25`).
+- Must keep working: the rest of the section "Boundary validation" (`patterns.md:290-292` and `:296`): validate once at the entry, do not validate again inside. Zod parsing of outside data stays. A corrupt-JSON guard stays wherever today's code needs one.
+- Needs a step first: none
+- Confidence: high
+
+### S60-2 Rule waiver for a quote-mark style that is gone
+- Kind: removal
+- What / which older thing it serves: the Impeccable detector ignores the rule `side-tab` in `design/system/components.css`, because of "the .md blockquote rule". That rule belonged to the look before the six Styles.
+- Places: `.impeccable/config.json:14-20` (the first entry of `ignoreValues`).
+- Proof: `design/system/components.css` holds no `blockquote` today. 5218ebc4 (2026-12-24, #1140) deleted the line `.md blockquote { ... border-inline-start: ... }` from it. The quote style now lives in `web/src/reader/post-text.css:70-73`, another file, and has no side border. A search of `components.css` for left, right and inline-start borders finds none. The entry came with d81fa6a7 (2026-11-04).
+- Must keep working: the second entry (`cream-palette`, `.impeccable/config.json:21-27`). The Sepia Theme it names still exists (`DESIGN.md:144`).
+- Needs a step first: none. A run of the Impeccable detector on `design/system/components.css` without the entry should report no `side-tab`.
+- Confidence: high that the stated reason is gone. The detector itself was not run (it is an external plugin), so that one run settles whether another line would match.
+
+### S60-3 `MultiEdit` in the edit hook
+- Kind: removal
+- What / which older thing it serves: a tool of older Claude Code versions. Current versions edit files with `Edit` and `Write`.
+- Places: `.claude/settings.json:29`, the matcher `Edit|MultiEdit|Write`. The only hit of `git grep MultiEdit`.
+- Proof: written in fd7ca2b5 (2026-11-04) and not changed since. The Claude Code session that wrote this file offers `Edit` and `Write` and no `MultiEdit`. The hook reads only `tool_input.file_path` (`.claude/hooks/lint-fix.sh:24`), so nothing else depends on the name.
+- Must keep working: the hook for `Edit` and `Write`.
+- Needs a step first: none, as long as the owner's Claude Code is current.
+- Confidence: medium. The hooks page of the Claude Code documentation, or the tool list of the owner's installed version, settles it.
+
+### S60-4 `mkdir` for a folder that the download always makes
+- Kind: removal
+- What / which older thing it serves: the first form of the release job, which had no step that filled `release-files`.
+- Places: `.github/workflows/release.yml:268`.
+- Proof: 55f99ef2 (2026-11-28, #825) added the line, and that version of the workflow had no download of `extension-files`, so the folder would not have existed for the `find` on the next line. 51089814 (2026-11-28, #867) added the download into the same folder (`release.yml:198-201` today). The upload uses `if-no-files-found: error` (`release.yml:88`), `publish` needs the `extension` job (`release.yml:173`), and the download step is not conditional. So the folder exists or the job has already failed.
+- Must keep working: the comparison of the folder with the planned file names (`release.yml:269-272`). Without the folder, `find` prints an error and the comparison still fails.
+- Needs a step first: none
+- Confidence: high
+
+### S60-5 Second Chrome Web Store sign-in with a stored key
+- Kind: removal
+- What / which older thing it serves: a dead fallback, not an older version. Both sign-in ways arrived together. The workflows get a one-hour token through Google's workload identity; the stored service account key is the second way.
+- Places:
+  - `.github/workflows/release.yml:357-358` and `.github/workflows/extension-stores.yml:69-70` (the two key secrets).
+  - `.github/workflows/release.yml:339` and `.github/workflows/extension-stores.yml:53`: the condition `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''`, which exists only to skip the token step. On `release.yml:339` the part about `superseded` stays.
+  - `tools/extension-store-access.ts`: `:1` (`createSign`), `:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24`, `:30-32` (`ChromeSignIn`), `:52` (`GoogleTokenSchema`), `:64-77`, and the key branch of `chromeAuthorization` at `:177-201`.
+  - `tools/extension-stores.ts:98-104` (`unusedChrome`). The callers with a scope argument are `tools/extension-store-status.ts:77` and `tools/extension-chrome-upload.ts:208`.
+  - `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback").
+- Proof: 51089814 (2026-11-28, #867) says "with the service account key secrets as the fallback". `ChromeSignInSchema` takes the token first. When the Google step runs and fails, the job stops, so the key never rescues a failed token sign-in. The key is used only when the repository variable is empty. The document says that the submission of 0.9.1 on 2026-12-27 used the token. No test names the key branch.
+- Must keep working: `submit`, `submit --dry-run` and `status` with the token. The missing-token message has to stay clear. `encodedJwt` and `issuedNow` stay, because the Firefox sign-in uses them (`firefoxAuthorization`).
+- Needs a step first: confirm that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set. Read-only: `gh variable list --repo KyaniteHQ/threadsift` and the same with `--env extension-stores`. Afterwards delete the two key secrets on GitHub and the key in Google Cloud. What he loses: a store command run outside GitHub would need a token he makes himself.
+- Confidence: medium. The variable list settles it.
+
+### S60-6 The live deploy puts the previous Worker version back
+- Kind: removal, my choice
+- What / which older thing it serves: the previous build of the live demo, whichever it was. After a failed deploy, the script sends all traffic back to it, unless a migration came after it.
+- Places: `tools/live-deploy.sh:19-32` (`deployments`, `single_version`, `serving_version`), `:49` and `:65-94`. `test/live-deploy.test.ts`: the helper around `:28`, `HEALTHY_AFTER_ROLLBACK` at `:45`, and the cases about the earlier Worker in the second `describe`. `docs/architecture/ci-releases-and-rollback.md:193`. Called from `.github/workflows/gate.yml:229-234`.
+- Proof: 5266bb0e (2026-11-21, #743) added it as a general safety net. It names no particular old build. It already gives up when a migration is newer than the earlier deployment (`:73-79`).
+- Must keep working: the build before the migration, the stop when the database is missing (`:45-47`), and the check that the new Worker answers on `/api/session`, which must still fail the job.
+- Needs a step first: none
+- What he loses: a broken deploy without a migration stays live until the next good commit, instead of going back by itself.
+- Confidence: medium. It is a working safety net for a failure that can happen today, so keeping it is also sound. The owner decides.
+
+## Looked old but stays
+- `.github/workflows/release.yml:69-70`, check that the bot release is published: a new Bot downloads its files at the tag that the setup skill names (`bot/skills/threadsift-setup/SKILL.md`), so a missing tag breaks a first setup too.
+- `.github/workflows/release.yml:12-15`, `extension_version`: sends the Extension to the stores alone before v1.0.0, used for 0.9.1 on 2026-12-27. `tools/extension-alone.ts` refuses it once a stable tag exists, so it becomes dead code on the day v1.0.0 is tagged.
+- `.github/workflows/release.yml:186-191`, release branch may be missing: true today, because no stable release exists.
+- `.github/workflows/release.yml:218-228` and `:277-290`, version tag, draft or release already there: a rerun of a failed `publish` job.
+- `.github/workflows/release.yml:322-349`, `superseded`: a rerun or a queued run after a newer stable tag, which a store would refuse.
+- `.github/workflows/extension-stores.yml:35`, no tag yet: today's state. The 21-day limit watches the current release.
+- `.github/workflows/update-from-upstream.yml`: the normal way a deployed GitHub copy updates.
+- `.github/workflows/gate.yml:49-74`, `docs` and `tested` modes: they reuse results of the same code and are not about an older build.
+- `.github/workflows/gate.yml:282-312`, image of this commit already pushed: a rerun or a manual run on the same commit.
+- `.github/actions/main-head/action.yml`: a real race of two merges, where the older commit must not deploy last.
+- `.github/actions/setup-devenv/action.yml:34`, `restore-keys`: speeds up an install after any lockfile change; pnpm still checks the lockfile.
+- `.gitignore:21` and `.dockerignore:20`, `.wrangler`: `wrangler.jsonc` is gone (10a9d8e9, #1213), but the installed `cf` 1.4.0 still makes `.wrangler/tmp` and `miniflare` uses `.wrangler/cache`.
+- `.gitignore:25`, `.env`: `cf` reads the account and the Worker name from it (`docs/guides/install-with-an-agent.md:71-90`).
+- `.gitignore:28`, `!/.envrc`: Amp ignores `.env*` (`docs/architecture/development-environment.md:75`).
+- `.gitignore:10-19`, Impeccable folders: the plugin that writes there is on in `.claude/settings.json:22`. The last vendored copy of the skill (before 5a4f4fcb) names `config.local.json`, `live/config.json`, `critique/`, `mocks/` and `review/` in its texts. `questions/` and the two `hook.*.json` files are named there by no text, only by `.gitignore`; the plugin's engine was not available to check.
+- `.gitignore:29-30`, Amp folders: Amp orbs are set up by `.agents/setup` and `.agents/resume`.
+- `.gitignore:1-2` and `.dockerignore:3`, prototype: the owner's private files still exist beside the checkout (`AGENTS.md:88`).
+- `.dockerignore`, the other entries: they keep local output and private files out of the image, and `tools/checks/automation.ts` compares them with `.gitignore`.
+- `.gitattributes`: Drizzle still writes `migrations/meta/*_snapshot.json`; one baseline still has a snapshot.
+- `.git-blame-ignore-revs`: skips a formatting commit in `git blame`; it serves reading history, not an older build.
+- `.claude/settings.json:7-12` and `.codex/config.toml:2`, `IMPECCABLE_*`: the notes of the last vendored copy (`git show 5a4f4fcb^:.claude/skills/impeccable/UPSTREAM.md`) describe them as four switches of the engine; the plugin's engine was not available to check.
+- `.agents/setup:32-37`, reinstall when the source differs: a changed `devenv.lock` in a reused orb. The one-time cleanup in this file already went with d912940c (#1400).
+- `.agents/resume:14-25`, marker and 1 MiB file: every start of an orb runs it; the file keeps tests off a `noexec` `/dev/shm`.
+- `.claude/hooks/lint-fix.sh`: every branch is a state of today, such as no Node on the path, a file outside the checkout or a half-finished edit.
+- `.claude/skills/layout-check/SKILL.md:29`, database header: today's API asks for it, and every tool and measured name in the file exists.
+- `.claude/skills/layout-check/SKILL.md:51`, "build the old code too": compares pictures before and after a change; nothing in the product serves the old build.
+- `.claude/skills/codebase-design/DEEPENING.md:34`, "old unit tests": says to delete them.
+- The `UPSTREAM.md` files and licences: they record where vendored text came from, which the MIT licence and later updates need.
+- `.dev.vars.example`: both names are declared for development in `cloudflare.config.ts`.
+
+## Files
+- `.agents/resume`: read
+- `.agents/setup`: read
+- `.claude/hooks/lint-fix.sh`: read
+- `.claude/settings.json`: read
+- `.claude/skills/codebase-design/DEEPENING.md`: read
+- `.claude/skills/codebase-design/DESIGN-IT-TWICE.md`: read
+- `.claude/skills/codebase-design/LICENSE`: read
+- `.claude/skills/codebase-design/SKILL.md`: read
+- `.claude/skills/codebase-design/UPSTREAM.md`: read
+- `.claude/skills/layout-check/SKILL.md`: read
+- `.claude/skills/typescript-best-practices/LICENSE`: read
+- `.claude/skills/typescript-best-practices/SKILL.md`: read
+- `.claude/skills/typescript-best-practices/UPSTREAM.md`: read
+- `.claude/skills/typescript-best-practices/references/patterns.md`: read
+- `.claude/skills/ub-mode/LICENSE`: read
+- `.claude/skills/ub-mode/SKILL.md`: read
+- `.claude/skills/ub-mode/UPSTREAM.md`: read
+- `.codex/config.toml`: read
+- `.dev.vars.example`: read
+- `.dockerignore`: read
+- `.envrc`: read
+- `.git-blame-ignore-revs`: read
+- `.gitattributes`: read
+- `.github/actions/main-head/action.yml`: read
+- `.github/actions/setup-devenv/action.yml`: read
+- `.github/actions/setup-pnpm/action.yml`: read
+- `.github/actions/setup-podman/action.yml`: read
+- `.github/workflows/check.yml`: read
+- `.github/workflows/extension-stores.yml`: read
+- `.github/workflows/gate.yml`: read
+- `.github/workflows/live-check.yml`: read
+- `.github/workflows/release.yml`: read
+- `.github/workflows/update-from-upstream.yml`: read
+- `.gitignore`: read
+- `.impeccable/config.json`: read

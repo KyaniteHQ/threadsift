@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H03-11 -> T03-2 (my choice; T02-8 is part of it). The two source columns, their foreign keys and CHECKs, `THREAD_SOURCES` and the docs line are all listed there. The filter at `src/features/x/core/x-check-ids.ts:12` is in T03-1, which goes before or with it. The find says that `items_id_source` can go too; T03-2 already judged that, with measured times: the index stays for the count by Source and the X check.
+- Q1-5 -> T01-1 (the chain and its tests) and T06-3 (the rules in `docs/architecture/database-and-search.md:34-42`). Of these lines, T06-3 keeps `:35`, `:41` and `:42` because they also hold for a baseline; the find names the range without that distinction. `:38` is also in T02-1 and T03-3.
+- Q1-6 -> T02-4 (`digests.from_comments`) and T02-5 (`ai_settings_revision.language`). A new search for inserts into both tables found no place that the two entries lack.
+- U4-7 -> R5-T02-102 (`legend`, `web/src/frame/frame.css:246`), T31-17 (`h1`, `web/src/library/library.css:22`) and T31-5 (`.st-pop h3`, `design/system/components.css:64`)
+- Y06-2 -> T02-7 (stays, tidying only). The same rule would have to be written again as a table CHECK. The import `customType` only serves this form.
+- Y12-1 -> T02-7 (stays, tidying only), same reason. The import at `src/core/schema/job-tables.ts:5` only serves this form.
+- Y46-3 -> T02-7 for the form of the column (stays, tidying only), T02-5 for the default and the seed row (delete after a step)
+- Y49-3 -> T02-7 (stays, tidying only), same reason. T09-2 changes the text of this CHECK for another reason.
+- Y22-6 -> T30-12, which lists `test/fetchers/first.mts:4` (`HOSTS`): drop `"shared.test"`
+
+## Changes to known entries
+None.
+
+## New entries
+### R10-T02-1 The object `auto` around one field in the answer of the X settings
+- Verdict: stays. Merged from: Y35-3. Places: `src/core/contract/x-settings-contract.ts:21`, `src/features/x/core/x-settings.ts:74`, `src/features/x/http/x-routes.ts:26`, `web/src/settings/XReaderChoice.tsx:22`, `:29-30`.
+- Tidying only. d912940c (#1400) took `reader` out of this object, but `because` is still sent and read, and the web app needs it to say why the automatic choice uses its reader. A plain field would need a new name in all these places, so the value only moves and nothing goes away.
+

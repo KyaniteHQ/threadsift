@@ -1,0 +1,211 @@
+# Q9: history slice 4 (321 commits, 2026-12-22 to 2026-12-31, f9db89fd..d87f10a4)
+
+### Q9-1 Migration chain 0001 to 0008
+- Kind: removal
+- What / which older thing it serves: Nine migration files where one baseline is enough. 0002, 0004, 0006, 0007 and 0008 also convert stored rows (Digests with a Summary, Reddit threads, scope `digest`, old jobs and AI tasks), end open Exports and refuse an open Restore.
+- Places: `migrations/0001_daily_copy.sql` to `0008_highlight_note.sql`, `migrations/meta/_journal.json`; rules for writing them in `docs/architecture/database-and-search.md:33-42`, `docs/architecture/export-backup-and-restore.md:38`
+- Proof: On empty storage all nine run in a row and every UPDATE, DELETE and DROP acts on tables that `0000_library.sql` has just created. 0002 alone drops 19 tables of features removed by #1434 to #1440. The runner (`src/targets/node/database.ts:49`, `src/targets/worker/migrate.ts`) needs only files it can apply and stays.
+- Needs a step first: yes. Each real database must have all of 0000 to 0008 applied and its `d1_migrations` rows rewritten, or he starts empty. Every zip made before the change stops restoring, so a fresh Export afterwards.
+
+### Q9-2 Tests of the conversions
+- Kind: removal
+- What / which older thing it serves: They build a library of an older migration and check its conversion.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (`olderLibrary`)
+- Proof: `olderLibrary` copies only the files before a named migration. With Q9-1 there is no earlier file. `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts` test the runner and stay.
+- Needs a step first: together with Q9-1
+
+### Q9-3 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading progress that #1440 removed. The column stayed only because D1 cannot drop a column that a CHECK names.
+- Places: `src/core/schema/item-tables.ts:19-33,54,64-67` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`, `readingProgressColumn`, `items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30`; `docs/architecture/database-and-search.md:38`
+- Proof: No code writes or reads it. The other places only leave it out of triggers, Exports and checks. The doc line says "always null".
+- Needs a step first: part of the new baseline (Q9-1); an existing `items` table keeps the column until it is rebuilt
+
+### Q9-4 CHECK of `thread_comments` still allows Reddit
+- Kind: removal
+- What / which older thing it serves: Stored comments of Reddit threads, whose reading #1438 removed.
+- Places: `src/core/schema/thread-tables.ts:64` (`listed(["reddit", "x"])`); `docs/architecture/database-and-search.md:38`
+- Proof: `THREAD_SOURCES` is `["x"]`, the column enum uses it, and `threads_source_check` already allows only `x`. After the change the same CHECK refuses a Reddit row.
+- Needs a step first: part of the new baseline; no row with source `reddit` may be left (0002 deletes them)
+
+### Q9-5 Column forms and a default made for ALTER TABLE
+- Kind: removal
+- What / which older thing it serves: `customType` columns that carry their CHECK inside the type, because the column was added to an existing table. `digests.from_comments` also has the default `'[]'` for Digests stored before the column.
+- Places: `src/core/schema/item-tables.ts:22` (`digestMarkerColumn`), `digest-tables.ts:18,36-38` (`fromCommentsColumn`, `.default`), `ai-settings-tables.ts` (`languageColumn`), `export-tables.ts` (`copyStateColumn`), `job-tables.ts:30` (`attemptSuppliedColumn`)
+- Proof: A fresh table can hold these as ordinary table checks. The only insert into `digests` is `digestReplaced`, and `digestStored` always passes `fromComments` through `...lines` (`digest-publish.ts:82`). `fromCommentsColumn` must keep its JSON parsing. Five test scripts insert without the column and need a value. The defaults of `note_revision`, `answer_refusals`, `exports` and `restores` are used by today's inserts and stay.
+- Needs a step first: part of the new baseline
+
+### Q9-6 Unversioned addresses for the installed bot
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are mapped to `/api/v1` for the installed bot script (#1449).
+- Places: `src/http/app.ts:15-23,28` (`BOT_ADDRESSES`, `servedPath`); `src/targets/node/index.ts:7,22`; `bot/scripts/threadsift.sh:27-34` (`route_of`); `AGENTS.md:46`; `docs/architecture/extension-and-threadsift-bot.md:3`; `CHANGELOG.md` Unreleased
+- Proof: The web app, the Extension and `skills/threadsift-api` call `/api/v1`. Only the script still uses the three. Without the map they answer 404.
+- Needs a step first: change `route_of` to `/api/v1`, release the bot and install it, then drop the map
+
+### Q9-7 `kindForBot` sends a Tidying as `proposals`
+- Kind: removal
+- What / which older thing it serves: The installed skill refuses a kind it does not know, so the new kind `tidy` goes out under the name of a removed feature.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `ai-task-read.ts:7,38`; `bot-task-send.ts` (`webhookBodyOf`); `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: The function has this one effect. The Instance stores and reads the kind as `tidy`.
+- Needs a step first: a bot release whose skill lists `tidy`, installed. Otherwise the bot answers `unsupported-kind` and Tidying fails.
+
+### Q9-8 Gone task kinds in the bot's skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` belong to features removed by #1435 and #1436.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: `BOT_TASK_KINDS` (`src/core/compose/`) has only `digest`, `related_pick`, `tidy` and the X intake. `proposals` still arrives through Q9-7, so it becomes `tidy`. The line "Any other kind" answers the rest.
+- Needs a step first: same bot release as Q9-7
+
+### Q9-9 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: The Summary of a Digest, removed by #1441.
+- Places: `bot/skills/threadsift/SKILL.md`, the `json digest` block
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27`) has no `summary`, and Zod drops the field. The bot writes text that nobody reads.
+- Needs a step first: none (goes out with the next bot release)
+
+### Q9-10 Test that a Digest "by the old rules" is taken
+- Kind: removal
+- What / which older thing it serves: A caller that still sends a `summary`.
+- Places: `test/library.test.ts:134-138` (title, address `old-rules`, `summary`)
+- Proof: No current client may send `summary` after Q9-9. The cut to the Reader's limits is today's behaviour; that half can stay under a plain name.
+- Needs a step first: Q9-9
+
+### Q9-11 Wide limits of a supplied Digest
+- Kind: removal, my choice
+- What / which older thing it serves: Up to 12 Key points of 1,200 characters and 2,000 kept comments are accepted, though at most 5 points of 200 characters are stored. #1441 kept the width so that a caller with the longer lists is not refused.
+- Places: `src/core/contract/digest-schema.ts:7-16,25` (`KEPT_COMMENTS_MAX`, `ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`); also used for Restore cells in `restore-digest-cells.ts:27,36`
+- Proof: `fittedPoints` cuts every Digest to `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX` before it is stored in `digests`. What he loses with today's limits at the door: a Digest in which a model wrote one point too many or too long is refused with 400 instead of trimmed. The bot's skill names no limits, so it would have to say them first.
+- Needs a step first: state the limits in the bot's skill and in `skills/threadsift-api/SKILL.md`. `supplied_digests` rows and zips with longer lists must be gone.
+
+### Q9-12 Named import cursor
+- Kind: removal
+- What / which older thing it serves: A stored text per import name, sent with a batch. The Import page that used it went with #1443, and the bot moved to the bookmark window.
+- Places: `src/core/contract/batch-wire.ts:17,21,33` (`import` in request, 400 and answer); `import-contract.ts` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`, types `ImportWrite`, `StoredCursor`, `ImportState`); `src/features/paste/core/import-cursor.ts`; `batch-paste.ts:39,284-288` (`pasteLinksThenSaveCursor`); `batch-routes.ts` (description, `invalidBatch`); `src/features/paste/http/import-route.ts`; table `imports` (`src/core/schema/import-tables.ts:7`, `backup-tables.ts:151`, `table-owners.json`); tests in `batch.test.ts`, `restoring.test.ts`, `restore-limits.test.ts`, `table-rows.ts`, `token-budget.test.ts`
+- Proof: The bot script sends only `{"links": ...}` and uses `/api/imports/x-bookmarks-marker`, which has its own route and table `bookmark_window` and stays. The web app sends no `import`. `skills/threadsift-api/SKILL.md` does not mention it. #1443 says it stays "for the Grok Bot", but bot-v24 stores no second cursor. It is documented in `/api/v1/openapi.json`, so an own script of his could use it; then it is his choice.
+- Needs a step first: confirm that no script of his sends `import`. The table goes with the new baseline, and a Restore needs a fresh Export.
+
+### Q9-13 Unused type `ImportState`
+- Kind: removal
+- What / which older thing it serves: Nothing; it was for the removed Import page.
+- Places: `src/core/contract/import-contract.ts`, last line
+- Proof: No file names it, tests included.
+- Needs a step first: none
+
+### Q9-14 Agent token with unreadable scopes
+- Kind: removal
+- What / which older thing it serves: A token row whose stored scopes this build does not know, such as one with the removed scope `reddit` (#1438). The list shows it as `{"kind":"unreadable"}` with its own sentence.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-54,222` (`scopesOf`); `access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248`, `token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:255-284`
+- Proof: The only writer stores `JSON.stringify` of scopes already checked against `SCOPES` (`tokens.ts:94`), no route changes scopes, and `agent_tokens` is not in `BACKUP_TABLES`. So today's build alone cannot produce the state. Afterwards a strict parse fails on such a row; it must still grant nothing.
+- Needs a step first: revoke every token that Settings lists as unreadable, or the token list fails
+
+### Q9-15 Default for a stored Look value that no longer exists
+- Kind: removal
+- What / which older thing it serves: Rows of `instance_look` with a removed Style such as `library` or `ink`. #1140 left them in place for a rollback.
+- Places: `src/core/contract/look-contract.ts`, `storedLook` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`)
+- Proof: `writeLook` and `initializedLook` take only values that `LookValuesSchema` and `knownLook` passed, and no Export holds the table. An unknown value can come only from another build.
+- Needs a step first: delete rows of `instance_look` with an unknown key or value, for example in the new baseline
+
+### Q9-16 `POST /api/settings/look/initialize`
+- Kind: removal, my choice
+- What / which older thing it serves: #940 moved the Look from each browser to the Instance; this call fills what the Instance lacks from the browser's cache.
+- Places: `src/features/access/http/look-routes.ts` (second route); `src/features/access/core/instance-look.ts` (`initializedLook`); `web/src/look/look-api.ts:21`; `look-queue.ts:43,187-206` (`initialized`, the `missing` part of `firstRead`); `test/look-routes.test.ts:43`
+- Proof: A signed-in pick is stored with PATCH and waits in the browser until it is taken, so the cache never knows more than the Instance in normal use. Two cases of today remain: a browser that chose a Look as a visitor of a demo and later signs in there, and a new empty Instance at an address whose browser still has the old cache. He loses that carry-over and picks the Look again.
+- Needs a step first: open Settings once in the browser whose Look should be kept
+
+### Q9-17 Database and bucket names from the environment
+- Kind: removal, my choice
+- What / which older thing it serves: Instances deployed before #1221, whose D1 and R2 names came from `wrangler.jsonc` and do not follow the Worker's name.
+- Places: `cloudflare.config.ts:20-21` (`THREADSIFT_DATABASE`, `THREADSIFT_BUCKET`); `test/cloudflare-config.test.ts:64-77` (`old-library`, `old-files`); `docs/guides/self-hosting.md:234`; `CHANGELOG.md` Unreleased, first point
+- Proof: Today's deploy always creates `<worker>` and `<worker>-files`. Only resources made by an older deploy, or by hand, have other names. He loses the means to point a new Worker at an existing database of another name.
+- Needs a step first: check the names of his own Cloudflare Instance. With other names the next deploy starts an empty library.
+
+### Q9-18 Self-hosting steps for a zip of an older build
+- Kind: removal
+- What / which older thing it serves: How to restore a zip from before the single Digest form through the image `sha-0bc2eac0...` and convert it.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip" to "deploy the new release to the same Worker"; `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library"); `CHANGELOG.md` Unreleased ("An older zip still comes back")
+- Proof: It works only through the conversion in 0002, which goes with Q9-1. The rule "same database as the one that made the copy" stays true.
+- Needs a step first: restore and convert any old zip he still wants, then export again
+
+### Q9-19 Update notes for earlier builds in Unreleased
+- Kind: removal, my choice
+- What / which older thing it serves: `### Before you update` tells what changes against builds that nobody but the owner ran.
+- Places: `CHANGELOG.md`, `## Unreleased`, `### Before you update`
+- Proof: No stable release exists, so a reader of v1.0.0 updates from nothing. He loses the record of breaking changes outside `git log`. Points that hold for a new install (WAL files, `OWNER_RESET_CODE`, `THREADSIFT_PUBLIC_ORIGIN`) must be in the guides first.
+- Needs a step first: update his own Instances, Extension and bot
+
+### Q9-20 Test with a task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: An AI task row of the removed kind `topic_proposals`.
+- Places: `test/bot-task-route.test.ts:129-142`
+- Proof: Today's build writes no such kind, and the 409 comes from the closed state, which the test before it already checks. The `unsupported` answer itself stays, because `x_intake` on the result route reaches it (`bot-answer.ts:46`).
+- Needs a step first: none
+
+### Q9-21 Style token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: Nothing; the flash it coloured is gone.
+- Places: `design/system/styles/marker.css:24`, `desk.css:24`, `field.css:23`, `gallery.css:23`
+- Proof: No `var(--highlight-flash)` and no script names it in `web/`, `design/`, `extension/` or `tools/`.
+- Needs a step first: none
+
+### Q9-22 CSS class `.field-area`
+- Kind: removal
+- What / which older thing it serves: The text box of the Import page (`className="field-area imp-box"`), removed by #1443.
+- Places: `web/src/frame/page-parts.css:57,70`
+- Proof: No markup sets the class. The other halves of both selectors (`.field`) stay.
+- Needs a step first: none
+
+### Q9-23 Theme names without a utility class in use
+- Kind: removal
+- What / which older thing it serves: Tailwind names that no class uses, left from the page rewrites since #1140.
+- Places: `design/system/theme.css`: `--font-brand`, `-read`, `-quote`, `-day`, `-points`; `--text-title`, `-display`, `-brand`, `-page`, `-day`, `-quote`, `-points`; `--leading-display`, `-title`, `-read`, `-code`; `--tracking-brand`, `-display`, `-title`, `-day`, `-quote`; `--radius-card`; `--shadow-card`, `--shadow-pic`
+- Proof: A search of `web/`, `design/`, `extension/`, `src/` and `tools/` finds neither the matching class nor `var()` of these names. The block is `@theme inline reference`, so it gives no CSS by itself. The variables behind them (`--f-brand`, `--card-r` and so on) are read directly by stylesheets and stay. The origin of each single name was not traced.
+- Needs a step first: none; compare the built CSS before and after
+
+### Q9-24 "This page is from a different version of Threadsift."
+- Kind: removal, my choice
+- What / which older thing it serves: An open tab of another build: when an answer does not fit its schema, a message with **Reload** appears.
+- Places: `web/src/base/version-message.ts`; `web/src/base/text.ts:327` (`OTHER_VERSION`); `web/src/base/calls.ts:171`; `web/src/store/library-deletions.ts:33`
+- Proof: With page and Instance of one build, an answer that fails its schema is a fault, and the error that is thrown anyway shows the normal failure text. He loses the hint to reload a tab that stayed open over an update. The retry of a code chunk that did not load (`module-unavailable.ts`) also serves a failed download and stays.
+- Needs a step first: reload open tabs after an update
+
+### Q9-25 Sentences that describe the exceptions above
+- Kind: removal
+- What / which older thing it serves: Docs that explain the kept old forms.
+- Places: `AGENTS.md:46` ("One exception stands until the bot's redesign"); `docs/architecture/extension-and-threadsift-bot.md:3` (same); `docs/architecture/ai-tasks-and-providers.md:36`; `docs/architecture/database-and-search.md:38`; `roadmap.md` items 1 and 3, the parts that are then done
+- Proof: Each names only Q9-1, Q9-3, Q9-4, Q9-6 or Q9-7.
+- Needs a step first: after those entries
+
+### Q9-26 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: The aliases of the old Worker build. Wrangler and then esbuild resolved an alias from the project root, so #29 made both packages direct dependencies.
+- Places: `package.json:36,51`; `pnpm-lock.yaml`; `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds")
+- Proof: #1219 (3e2dc7b1) moved the Worker to the Cloudflare Vite plugin and deleted the last alias. No source, config or tool names either package now; `defuddle` brings `turndown`, and that brings `domino`. The doc sentence describes an alias that no longer exists.
+- Needs a step first: none. After the removal build the Worker and run the worker test that reads an article, because a browser build of `turndown` would return raw HTML there. That was not run here.
+
+## Looked old but stays
+- `unsupported-reddit` (`supplied-page.ts:14`): today's Extension sends no page for Reddit, but the API takes `page` from any caller and refuses it; the Extension's `switch` must cover the code.
+- `other-release` and `other-build` of Restore: they refuse, they do not read an old zip.
+- CommentView cause `older` (`comment-view.ts:89`): looks reachable today when a refresh stores new comments and no new Digest follows; not run as a test.
+- `hasOlderDigest`, `olderThreads`, `digests.generation < items.generation`: a Digest behind the current text of the same Item, not an older build.
+- Bot words `older <tag>`, `told-older-*`, `notice-older`: a refusal to go back, reached when the Instance itself is rolled back.
+- `bookmark_window` and `/api/imports/x-bookmarks-marker`: used by every bookmark sync.
+- `item_aliases`: today's save writes the short link it followed.
+- `ALIAS_RULE` refusing a Reddit share link: a check of bad input in a zip.
+- Kind `reddit-comment`: a Reddit comment link still gets it when it is saved.
+- `thread_comments.score`: not shown any more, but it orders the comments for a Digest (`thread-selection.ts:71`).
+- `guards` value `restore`: today's `restore-hold.ts` uses it, not only migrations.
+- Extension `reconcileAccess` at start and after install: also finishes an address change that was cut short.
+- `isSweptKey`, `settledFetch(..., null)`, unused `_attempts`: callers exist; only code quality.
+- `tools/checks/migration-dry-run.ts` and `migration-compare.ts`: serve any future migration.
+- `tools/extension-alone.ts` and the input `extension_version`: the way to the stores until v1.0.0, documented as current.
+- Self-hosting step for a deploy command without `--force`: the button still proposes it without.
+- `obsidian://` in `test/hostile-text.ts` and the Export doc: a harmful link in other people's text, not the removed vault copy.
+
+## Covered
+- All 321 commit messages of `commits-4.txt`, read in full.
+- Followed into the tree: removals #1434 to #1441, #1443, #1447, #1449, and #1140, #1145, #1213, #1221, #1400, #1438 in the Extension.
+- Read in full: most of `src/core/schema`, the backup tables and restore rules, the contracts for digests, batches, imports, looks, tokens, files and fetch results, the web Look modules, `extension/lib/access.ts` and `refusal.ts`, and `cloudflare.config.ts`.
+- Scans: exported names without a user (one found, Q9-13); CSS classes, custom properties and data attributes without a user; theme names without a utility; non-test modules that nothing imports (only entry points found); words of removed features in source, docs, skills, tests and workflows.
+- Partial: the bot script (routing, update and answer parts read, the middle only searched); `bot/skills/threadsift-setup`, `SOURCE_CODE_REVIEW.md`, `GLOSSARY.md`, `PRODUCT.md`, `tools/` and the workflows (searched by words, not read line by line); `web/src/store` after #1453 (import and export scan only); packages (checked by name only, which gave Q9-26).
+- Not checked: whether each pnpm override is still needed.
+- No test was run and nothing was changed in the tree.

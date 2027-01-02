@@ -1,0 +1,97 @@
+# Share Y45
+
+### Y45-1 Finding a YouTube Item that is stored under another spelling of its address
+- Kind: removal
+- What / which older thing it serves: Before commit 72853412 (#899, 1 December 2026) an Item kept the spelling that was pasted, such as `m.youtube.com/watch?v=...&z=1`. Every lookup by address still searches for such stored rows, for YouTube hosts only.
+- Places: in the share `src/features/paste/core/links-held.ts:3,21,27,30,35-41` (`storedAddressesRead`, `stored.found`, `best`). The mechanism: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`), `src/core/kernel/link-naming.ts:22` (`storedAddressesRead`), `:36` (`storedAddresses`), `matchingAddresses`, `addressesOf`, `:94` (`storedLink`), `:101` (`namingOf`), `firstStored`, and the field `addresses` of `Naming`. Callers: `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. Tests and doc: `test/kernel-reads.test.ts:238-275` (the parseLink assertion inside it stays true), `test/item-list-order.test.ts:122-142`, `docs/architecture/speed.md:35`.
+- Proof: The message of 72853412 gives the reason: "Prefer the current key. When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids". Today every stored key comes from `parseLink(...).normalizedUrl` (`src/core/contract/links.ts`), and `parseLink` turns each spelling of a video into `youtube.com/watch?v=<id>` (`youtubeAddress`). So with new data the search for other spellings finds nothing that the exact comparison does not find. I ran `parseLink` twice on 600,000 generated addresses: the second run changed a result only for malformed queries with two or more question marks in a row (`youtu.be/???v=abc`). The exact comparison also finds those when the same address is pasted again. The tests reach the other branch only by inserting rows by hand.
+- What replaces it: an exact comparison with `parseLink(address).normalizedUrl`. The alias part for short links (`aliasedItemsRead`, `kind: "alias"`) stays. `heldRead` stays too, and then needs only an exact read for `whole`.
+- Needs a step first: yes. In each Instance, find Items on YouTube hosts whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`. Rewrite those keys, and decide by hand where two Items become the same address (Notes and Highlights must survive). Make a fresh Export afterwards, because an old Export brings the old keys back. Without this step, pasting such a video again makes a second Item.
+
+### Y45-2 Two lists of guard failures that only keep an old enum order
+- Kind: removal
+- What / which older thing it serves: `LEADING_GUARD_FAILURES` and `TRAILING_GUARD_FAILURES` are split only so that the enum `FETCH_RESULTS` keeps the order it had in an earlier OpenAPI document.
+- Places: `src/core/contract/fetch-results.ts:1-14`
+- Proof: Commit a399794a (#653) says it: they "are two lists only so that `FETCH_FAILURES` keeps `redirect-stopped` and `unresolved` between them: the order of the served `FETCH_RESULTS` enum in the OpenAPI document stays the same". (`unresolved` is gone since 623d12bd.) The lists are used for types, for `z.enum` in `src/core/contract/item-wire.ts:55` and for the Drizzle enum in `src/core/schema/item-tables.ts:57`. None of these depends on the order, and the column `fetch_result` has no CHECK (`migrations/0000_library.sql:45`). One list `GUARD_FAILURES` with `FETCH_FAILURES = [...GUARD_FAILURES, "redirect-stopped", "no-title", "unreadable", "github-token"]` accepts the same values. All values stay, because each one has a writer today.
+- Needs a step first: none
+
+### Y45-3 The bot gets a Tidying under the old kind name `proposals`
+- Kind: removal
+- What / which older thing it serves: The installed skill of the Grok Bot does not know the kind `tidy`, so `kindForBot` renames it. The first test in my file pins the old name.
+- Places: in the share `test/bot-kinds-apply.test.ts:27` (title "under the name its installed skill knows") and `:38` (`"proposals"`). The code: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`. Also `bot/skills/threadsift/SKILL.md:61`, `docs/architecture/ai-tasks-and-providers.md:36` and `roadmap.md:27`.
+- Proof: `tidy` is the only kind that is renamed, and `proposals` is not a kind of today's build. The doc gives the installed skill as the only reason. Roadmap item 3 plans the removal. The rest of the test (the answer is applied, `context` is cleared) covers current behaviour and stays, with `"tidy"` as the expected kind.
+- Needs a step first: yes. Publish a bot release whose skill knows `tidy`, install it in the Grok Bot and let it report that version. Without it the bot refuses every Tidying.
+
+### Y45-4 The CSS variable `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: The colour of a flash on a Highlight in an earlier look. Nothing reads the variable now.
+- Places: in the share `design/system/styles/field.css:23`. The same line in `design/system/styles/desk.css:24`, `design/system/styles/gallery.css:23`, `design/system/styles/marker.css:24`.
+- Proof: `git grep highlight-flash` finds only these four definitions. The last reader was the theme alias `--color-highlight-flash` in `design/system/theme.css`, which b3a62fcb (#1416) removed as unused.
+- Needs a step first: none
+
+### Y45-5 Test rows with the executor `http` of the removed HTTP Providers
+- Kind: removal
+- What / which older thing it serves: 6a584e54 (#1439) kept only Claude Code, Codex and Grok Bot and removed the Providers that ran as `http`. The tests still stage their tasks.
+- Places: in the share `test/write-order.test.ts:31` (`'http'`, and also `'done'` with the inputs `'the post'` and the result `'its answer'`). Outside it: `test/ai-task-lifecycle.test.ts:54` (`MODEL = "http"`), and `test/x-withdraw-order.test.ts:54` (executor `'caller'`).
+- Proof: The type of a new task allows only `GROK_BOT_EXECUTOR` and `"cli"` (`src/features/ai/core/ai-task-writes.ts:21-22`). The same commit narrowed it from `AiConnection["kind"]`. A finished Digest task of an Item also holds no text today: `moved` empties `inputs`, and `completedAiTask` sets `result` to null (`src/core/ai-tasks/ai-task-lifecycle.ts:69-77,181-187`). Only the staged values go (use `cli`, or a running `grok-bot` task with its text). The behaviour under test, deleting the task of a withdrawn Digest, stays.
+- Needs a step first: none
+
+### Y45-6 Clearing the result of AI tasks that already ended (found outside the share)
+- Kind: removal
+- What / which older thing it serves: `sentRepliesCleared` sets `result` to null for ended Digest tasks. Only rows of a build that kept the answer after the end can still hold one.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28`, the `result` line with `ENDED`. The rest of the function stays, because it clears the text of a running task.
+- Proof: The statement touches only tasks with `kind = 'digest'` and an `item_id`. Such a task always has a job (`src/features/ai/core/ai-tasks.ts:51-65`; `NO_JOB` in `src/features/ai/core/bot-task-start.ts:40` sets both ids to null). So it ends through `completedAiTask`, `failed`, `abandonedBotTasks` or `chargedAiTask`. The first three set `result` to null, and a charged task lost it when it was reported (`src/core/ai-tasks/ai-task-lifecycle.ts:79-85,122-151,181-187`). For a task that has not ended, the CASE writes the value it already has.
+- Needs a step first: set `result` to null in `ai_tasks` rows with the state `done` or `failed`, so that no old answer keeps a deleted reply.
+
+### Y45-7 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: unsure
+- What / which older thing it serves: They let a deploy find a database and a bucket that are not named after the Worker. Earlier builds let an owner choose each name, in `wrangler.jsonc` and then in `cloudflare.names.json`.
+- Places: `cloudflare.config.ts:20-21` (also the two `live ? undefined :` guards), `test/cloudflare-config.test.ts:64-77` (`old-library`, `old-files`), `docs/guides/self-hosting.md:234`. `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` stays.
+- Proof so far: b51bfc0e (#1221) added both when it removed the names file, and its changelog entry (`CHANGELOG.md:7`) presents them for owners whose resources "have other names". Today's install names all four resources after the Worker, and `docs/guides/install-with-an-agent.md` tells a person with a taken name to choose another name for all four. What I could not settle: an owner who renames the Worker in the Cloudflare dashboard, or who replaces a lost database with one of another name, would need them today. No doc of the repository describes either case.
+- Needs a step first: check the names of the database and bucket of every own Instance on Cloudflare. If one differs from `<worker>` and `<worker>-files`, move its data first. Otherwise the next deploy starts with an empty library.
+
+## Looked old but stays
+- `web/src/settings/bot-update-text.ts`, the states `waits`, `skill-waits`, `ahead` and `refused`: they describe the normal update of the bot, which installs each release on its own and saves the new skill later.
+- `web/src/reader/StoredPicture.tsx:83,86`, a picture without an entry in `images`: a stored picture whose size `imageSize` cannot read has no width and height, and `sizedImageRows` leaves it out.
+- `web/src/reader/StoredPicture.tsx:90`, an empty `sourceUrl`: `readerUrl` returns "" for a picture that came inline (`inline:sha256:...`) and for a made picture (`made:codex`).
+- `web/src/base/address.ts`, the cut of trailing slashes and the fall to Settings or the library for an unknown path: typed addresses, not old ones.
+- `src/core/contract/fetch-results.ts:24`, `refreshedOf`: `fetch` is null while an Item that was pasted again has no read yet.
+- `src/core/jobs/job-spec.ts`, the optional `exhausted`, `closing`, `input`, `supplied` and `blockedBy`: each is set by at least one job kind and left out by another.
+- `src/features/paste/core/links-held.ts:50`, `replaced`: the correction of a Waiting link passes the old address.
+- `cloudflare.config.ts:7`, the modes `production` and `development`: `package.json:9` passes `development`, and `production` is the usual default mode of a Vite build (I did not run `cf` to confirm it). The list only refuses a wrong mode.
+- `cloudflare.config.ts:9`, `json` and `secret_key`: the app reads no such binding, but the list keeps whatever an owner sets on the Worker. No older build is involved.
+- `test/item-views.test.ts:140` (`view=read` answers 400): a plain refusal of an unknown value.
+- `tools/checks/writes/source-writes.ts:79`, the names `tx` and `store`: no code in `src` writes through them today, but the check guards code that is not written yet.
+- `docs/architecture/jobs-leases-and-the-schedule.md:6`, "a row more than a day ahead is dropped": it covers a wrong clock.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/bot-kinds-apply.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/search-marks.ts`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/options/main.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-copy-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-open-item.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/page.css`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/ItemArt.tsx`: read
+- `~/.cache/threadsift-compat/src/smoke/live.spec.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/StoredPicture.tsx`: read
+- `~/.cache/threadsift-compat/src/test/item-views.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-refused-save.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/address.ts`: read
+- `~/.cache/threadsift-compat/src/cloudflare.config.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-waiting.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/links-held.ts`: read
+- `~/.cache/threadsift-compat/src/test/write-order.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/fetch-results.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-post-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-spec.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-restore.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/settings-reads.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/bot-update-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-thread.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/running-upload.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/field.css`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/jobs-leases-and-the-schedule.md`: read
+- `~/.cache/threadsift-compat/src/test/screens-tokens.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/sheet.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/source-writes.ts`: read

@@ -1,0 +1,62 @@
+# Share Y03
+
+### Y03-1 Placeholder "(No text content)" of the removed Grok CLI reader
+- Kind: removal
+- What / which older thing it serves: `NO_TEXT` and `withoutPlaceholder` recognise a text that the tools of the grok CLI (`x_thread_fetch`, `x_keyword_search`) put in place of an empty post text. That reader was removed on 2026-12-10 (c8dedb30).
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `src/core/contract/x-images.ts:59-63` (`withoutPlaceholder`); `src/features/x/core/x-replies-ranked.ts:6` (import), `:25` (the half `trimmed !== NO_TEXT` of `hasText`), `:171`, `:175`, `:179` (the three calls). The constant `NO_TEXT` in `src/features/item/core/settle.ts:27` is something else.
+- Proof: The string came in with 8fbc3197 ("a reply the tools return as "(No text content)"") and cc91bdfd ("the tool's `(No text content)` placeholder"), both about the grok CLI reader. Two sources reach `rankedThread` today. The X API reader calls `readApiThread` (`x-api-stored.ts:35`). The Grok Bot answer calls `readFetchedThread` (`x-intake-answer.ts:68`), and the bot copies `text` verbatim from X API v2 answers (`bot/skills/threadsift/SKILL.md:66-74`). The bot's skill never named the string, and no test in the repository holds it. An empty text stays handled by `trimmed !== ""`. Today's only effect is on a real post that says exactly these words: its reply is dropped, or its text is emptied when it has photos.
+- Keep: `{ ...reply, images: [] }` for replies outside the author thread, and `trimmed !== ""`.
+- Needs a step first: none. The placeholder is taken out before a thread is stored, so stored rows do not need the code.
+
+### Y03-2 `ANSWERED_BY_THE_BOT` exception in the served-routes test
+- Kind: removal
+- What / which older thing it serves: The test skips routes under `ai-tasks`, because the table `ai_tasks` was once in the Export's table list. d912940c took AI tasks out of the Export.
+- Places: `test/served-routes.test.ts:26` (constant), `:228` (first half of the condition).
+- Proof: The next half of the same condition skips every kind whose table is not in `BACKUP_TABLES`. `src/features/backup/core/backup-tables.ts` has no `ai_tasks`, and a search for `ai_tasks` in `src/features/backup` finds nothing. So `/api/ai-tasks/{id}` is skipped with or without the exception. The exception came with 7a3cc556, before d912940c.
+- Needs a step first: none
+
+### Y03-3 `aliases` in the front matter of an Item note
+- Kind: unsure
+- What / which older thing it serves: The line `aliases: ["<title>"]` is an Obsidian property. It was added by f08217b5 (mirror of notes to an Obsidian vault), and that feature was removed by 11b9f845.
+- Places: `src/features/item-note/core/item-note.ts:71-73`; expected text in `test/item-note-format.test.ts:14`.
+- Proof: The notes existed in the Export since 83c66c9c without this line. Only the vault change added it. Nothing in the repository reads it: Restore uses the records, not the notes, and the title stands in the note's `#` heading (`item-note.ts:164`). What cannot be settled from the code: a person who opens an unpacked Export in Obsidian can still find a note by its title through this line, because the file name is a slug. No doc promises that.
+- Needs a step first: none (the owner decides whether he opens Exports in Obsidian)
+
+## Looked old but stays
+- `src/features/x/core/x-replies-ranked.ts:144-157` (`held`, `holdsHeld`): a refresh today can rank fewer replies than the Item holds, because likes change; the publish guard `holdsAtLeastStoredXReplies` would then refuse it.
+- `src/features/x/core/x-replies-ranked.ts:89-113` (`plainReply`): drops the reply count that only the ranking of an X API read uses; the stored schema is strict and has no such field.
+- `src/features/x/core/x-reply-order.ts:13` (`hasPossibleParent`), used twice: `withAncestors` can bring back a reply that the first filter left out, so the use in `startingJudged` is needed.
+- `src/features/x/core/x-check-locate.ts:49` (`fetchedAt is null`): an X Item whose fetch failed has no fetch time, and its post can still be listed because another Item holds it as a reply or quote.
+- `src/features/x/core/x-check-locate.ts:100-109` (`repliesOrMarked`): a Highlight keeps the words of a reply that no thread row holds any more.
+- `src/features/x/core/x-verify.ts:17-27` (the body of a 403): the current answer of X's embed service is read there.
+- `src/core/contract/ai-settings-contract.ts:43-44`, `:53-54`, `:65` (optional `label`, `runs`, `unset.id`, `unset.efforts`, `typedEfforts`): the documented model list, Claude Code and Codex fill different ones today, and `AiModelFields.tsx` reads all.
+- `src/core/contract/ai-settings-contract.ts:62` (`source: "fixed"`): used when the installed Claude Code gives no model list.
+- `src/core/contract/topic-color.ts:15` (the second modulo): autoincrement ids are positive, but no rule found in Restore refuses a negative Topic id, and a negative colour fails `TopicColorSchema`.
+- `src/targets/node/codex-home.ts:50-56` (reserved names `AGENTS.md`, `AGENTS.override.md`, `skills`): keeps today's Codex from loading instructions; not an older layout.
+- `src/features/backup/core/export-checkpoint.ts:18`, `:39` (`?? eq(...)`, `?? held`): never taken, but they only satisfy the type of Drizzle's `and()`; no older form.
+- `src/features/source/core/source-reader.ts:28-34` (optional `read`, `closing`, `gaveUpNote`): the Sources differ today; X uses them.
+- `src/features/item-note/core/item-note.ts:154` (`LinkOf` as a parameter): still has two callers after the vault, the Item files and the change pass of an Export (`export-change-files.ts:78`).
+- `src/features/item-note/core/item-note.ts:23-31` (slug limits, `note-` prefix): came with the Export's notes (83c66c9c), not with the vault.
+- `web/src/base/reset-messages.ts:35` and `:11` in the log form (`reset-short`, `reset-missing`): the server never answers them while the log way is on, but a tab opened before the owner turned `THREADSIFT_RESET_CODE_IN_LOG` off can get them from the same build.
+- `web/src/base/reset-messages.ts:16` (`history`): a reload of the page after a code was written, not an old record.
+- `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`): a Reddit comment can have no author; the type is shared.
+- `test/served-routes.test.ts:87`, `:108-121` (keywords of OpenAPI 3.0): checks what the generator writes today; refuses, does not support.
+- `test/served-routes.test.ts:226` (`(?:v1\/)?`): both `/api/items/{id}/...` and `/api/v1/items/{id}` are current.
+- `bot/README.md:9`, `:11`, `:23` (dated tests): the reasons for today's setup skill and the 20,000 character limit.
+- `bot/README.md:19`, `:29` (the bot updates itself, the tag comes before the Instance release): the normal way to update the bot. The Digest task used as an update wake is roadmap item 3 and lies outside this share.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-locate.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/ai-settings-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-replies-ranked.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/KeptComment.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/topic-color.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-home.ts: read
+- ~/.cache/threadsift-compat/src/test/served-routes.test.ts: read
+- ~/.cache/threadsift-compat/src/bot/README.md: read
+- ~/.cache/threadsift-compat/src/web/src/base/reset-messages.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/item-note.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/source-reader.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-checkpoint.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-order.ts: read

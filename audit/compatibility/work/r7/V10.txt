@@ -1,0 +1,200 @@
+# V10 at d87f10a4
+
+### V10-1 Verification revision that never advances
+- Kind: removal
+- Remove the increment-on-conflict path and constant verification revision, including its propagation through claim input, progress and completion. Preserve the job claim and row-existence checks.
+- Places: src/core/x-verifications/x-verification-read.ts:14,20,27,42,48 (Verification, VERIFICATION_INPUT), src/features/x/core/x-verify-job.ts:47,62,75,77, src/features/x/core/x-verify-publish.ts:24,35,74,80,95,114,118.
+- Proof: The sole production start at src/features/x/core/x-intake-writes.ts:55–56 first closes both intake kinds and deletes the verification in the same batch (src/features/item/core/item-reading.ts:12–23, src/core/jobs/job-close.ts:66–80). Thus src/core/x-verifications/x-verification-rows.ts:22–42 inserts zero and subsequent slices leave it there. The second close at src/features/x/core/x-verify-store.ts:44 also has no open verification to close. Only direct fixture calls like test/x-verifications.test.ts:83 skip the delete. A new task has a new job id, and src/core/jobs/job-rows.ts:73 still fences the old claim.
+- Needs a step first: Drain existing X checks and stop writers before dropping the column. Preserve the existence predicate on exhaustion at src/core/jobs/job-spec.ts:66 and the other job kinds’ input versions.
+
+### V10-2 Resuming an already decided X check
+- Kind: removal
+- Remove both paths from a stored readable verification straight to `ended` and the preliminary full progress calculations used to choose them.
+- Places: src/features/x/core/x-verify-job.ts:66–70 (attemptVerification), src/features/x/core/x-verify-publish.ts:38–42 (rebuilt).
+- Proof: Intake validates distinct root and reply ids before starting with only impossible-parent replies rejected (src/features/x/core/x-replies-ranked.ts:191–209, src/features/x/core/x-thread.ts:24–32, src/features/x/core/x-verify-state.ts:85–97). The root still needs asking. The only progress write is below the terminal return at x-verify-job.ts:37–47. Even a failed publication leaves the previous pending slice in storage. Keep the post-request decision, missing and corrupt row handling and the pending continuation on rebuild. Refuse inconsistent terminal rows instead of publishing them.
+- Needs a step first: Finish or reconcile any previously stored terminal checks before switching builds.
+
+### V10-3 Immediate retry after the last attempt
+- Kind: removal
+- Remove the inner zero-delay default for an unavailable X response.
+- Places: src/features/x/core/x-verify-job.ts:39–45 (slice).
+- Proof: src/core/jobs/job-retry.ts:9–14 defines last attempt as that exact delay being undefined. That case has already returned. Read the delay once and keep zero for successful slices only.
+- Needs a step first: none
+
+### V10-4 Missing publication guard on a stored thread
+- Kind: removal
+- Drop the unconditional true substitutes for the thread’s comparison and Highlight guard.
+- Places: src/features/x/core/x-api-publish.ts:55–61 (apiPublished), src/features/x/core/x-verify-publish.ts:85–99 (published), src/features/x/core/x-verify-store.ts:86–89 (guarded).
+- Proof: Both call settledThread. It creates a thread result and media handling preserves that kind (src/features/item/core/fetch-content.ts:80–88, src/features/item/core/settle.ts:32–35,96, src/features/item/core/store-media.ts:55–86). Even null thread text differs from undefined, so src/features/item/core/item-publish.ts:82–108 takes storedSequence, which always returns a precondition at src/features/item/core/publish-sequence.ts:120–126. Narrow that result and keep both real guards and rebuilds. Other fetch outcomes can lack this guard.
+- Needs a step first: none
+
+### V10-5 API identity fields in pending bot checks
+- Kind: removal
+- Stop accepting authorId on the root and replies and displayName and profileImageUrl on root, quotes and replies in serialized verification input only.
+- Places: src/core/x-verifications/x-verification-read.ts:36 (verificationOf), src/core/contract/x-wire.ts:54–126 (StoredXThreadSchema and XBotThreadSchema).
+- Proof: src/features/x/core/x-intake-answer.ts:58–82 takes only the bot schema, which forbids all these fields. Ranking copies absent values, JSON omits them, and later slices only change reply text (src/features/x/core/x-replies-ranked.ts:89–112,173–181, src/features/x/core/x-verify.ts:206–216). The X API creates these fields but publishes directly at src/features/x/core/x-api-stored.ts:39–44. Keep the shared in-memory types and use strict stored validation so unexpected fields take the unreadable path.
+- Needs a step first: Drain pending verifications or convert any carrying these fields before tightening the reader.
+
+### V10-6 Missing Item after a successful guarded Digest retry
+- Kind: removal
+- Remove the second 404 fallback within the successful batch result.
+- Places: src/features/digest/core/digest-retry.ts:78–82 (queuedDigest).
+- Proof: The guard at line 73 requires this id in the same batch as the job insert, marker update and id read (src/core/library-hold/restore-hold.ts:63–72). Neither write removes an Item. src/features/item/core/item-selection.ts:69–71,93–94 uses left joins and commit c2c88078 switched the read to the same id, eliminating the rename miss. Treat an empty successful result as an invariant failure. Keep the separate missing reads at lines 37 and 57 and the refused batch reread.
+- Needs a step first: none
+
+### V10-7 Empty conjunction and disjunction defaults
+- Kind: removal
+- The constant false alternatives serve only the broad return type of Drizzle's conditional builders.
+- Places: src/core/digest-state/digest-opening.ts:19,39,45,65,69,73,77,85 and src/features/digest/core/digest-retry.ts:61.
+- Proof: Installed Drizzle 0.45.4 sql/expressions/conditions.js:26–54 returns undefined only when all operands are undefined. Each call includes a concrete SQL fragment, comparison or negation, including both inner expressions at line 85. Express the nonempty predicates directly or assert their presence. Never pass an absent predicate through to a write.
+- Needs a step first: none
+
+### V10-8 Null file keys after SQL filtering
+- Kind: removal
+- Remove the empty-array alternative in the key collector.
+- Places: src/features/x/core/x-withdraw-files.ts:29 (itemFileKeys).
+- Proof: Both queries at lines 15–22 select the same column they require to be non-null. A later deletion cannot mutate their returned rows. Narrow those projections and keep both ordinary keys and Restore copies.
+- Needs a step first: none
+
+### V10-9 Absent parent after a successful map lookup
+- Kind: removal
+- Remove the post-id default from the loop update only.
+- Places: src/features/x/core/x-author-thread.ts:32–36 (survivingParent).
+- Proof: The loop returns before the update whenever the parent is missing. The map at line 167 contains reply objects with mandatory parentId and cannot change during this synchronous walk. Keep the real missing-parent return and cycle protection.
+- Needs a step first: none
+
+### V10-10 Quote offset default
+- Kind: removal
+- Remove the fallback to offset zero for an absent quote start.
+- Places: src/features/x/core/x-joined-post.ts:229 (joinedWhole).
+- Proof: blockOf pushes exactly one start per quote at lines 100–105. The same dense quotes array is mapped at line 224 without mutation. Zero is a real first offset, never a substitute for a missing one.
+- Needs a step first: none
+
+### V10-11 Uncut prefix check inside a forced cut
+- Kind: removal
+- Drop the always-true kept-versus-text comparison in insideWord.
+- Places: src/features/x/core/x-joined-post.ts:160,171–173 (cutAt).
+- Proof: The only call subtracts a positive byte excess from the byte length of nonempty text. src/core/contract/encoding.ts:19–22 uses a bounded UTF-8 prefix, so the complete string cannot fit. Keep the whitespace and link tests.
+- Needs a step first: none
+
+### V10-12 Second Markdown module wait
+- Kind: removal
+- Remove the fallback to use(loading) in PostTextView.
+- Places: web/src/reader/post-text-module.tsx:36.
+- Proof: Both consumers (web/src/reader/OriginalPost.tsx:38 and web/src/reader/KeptComment.tsx:71) require text covered by web/src/reader/ReaderOriginal.tsx:47–49 and web/src/reader/Comments.tsx:171–175. ReaderBody.tsx:37–39,59 gates that subtree on readiness. Success sets loaded before ready resolves, failure shows the failed state, and loaded is never reset. Keep the initial wait, failure handling and synchronous fast path introduced in cfde2e19.
+- Needs a step first: none
+
+### V10-13 Unused sequence index
+- Kind: removal
+- Drop the second argument from the sample tool callback and its invocation.
+- Places: tools/sample-instance/sequence.ts:3–5.
+- Proof: Every callback takes only the item at tools/sample-instance/hard-items.ts:86, tools/sample-instance/seed-highlights.ts:22, tools/sample-instance/seed.ts:42,59,114,118, tools/readme-images/render.ts:28,31 and tools/screenshots/shoot.ts:235,249. Serial execution still matters.
+- Needs a step first: none
+
+### V10-14 Synthetic mouse release
+- Kind: removal
+- Drop the extra mouseup event when seeding Highlights.
+- Places: tools/sample-instance/seed-highlights.ts:40.
+- Proof: web/src/reader/use-selection-draft.ts:26–51 listens for selectionchange and pointer events. This script sends no pointerdown and already dispatches selectionchange at line 39. There is no mouseup handler in web/src, and a synthetic mouseup does not send pointerup.
+- Needs a step first: none
+
+### V10-15 Requeue without an attempt count
+- Kind: removal
+- Remove optional attempts, its null default and SQL coalesce in the test helper.
+- Places: test/job-fixtures.ts:34–38 (requeued).
+- Proof: Its entire call set is test/bot-kinds-fixtures.ts:56 and test/x-intake-giveup.test.ts:25. Both supply a number, including explicit zero when wanted.
+- Needs a step first: none
+
+### V10-16 Restore accepts explicit null for absent work
+- Kind: removal
+- Reject explicit null for open_work, pending_page and pending_page_address while retaining omission.
+- Places: test/record-lines.test.ts:36–43, src/features/backup/core/restore-registry.ts:223.
+- Proof: Both initial and changed records use recordOf (src/features/backup/core/export-pages.ts:191,245), which drops null optional cells at src/features/backup/core/export-record-line.ts:54–55. Only the three fields listed at src/core/contract/open-work.ts:11–15 are optional on Items. Check absence by key before applying the existing cell validators. The all-null required columns in the test already cause format failure, so use a valid row to distinguish null from omission. Preserve isAbsent for genuinely nullable columns.
+- Needs a step first: For any backup you intend to keep that contains these explicit nulls, convert it or make a fresh Export.
+
+### V10-17 Silent removal of an unknown Restore column
+- Kind: removal
+- Replace the special acceptance of records containing __proto__ with refusal. Keep protection against unsafe keys.
+- Places: test/record-lines.test.ts:27–32, src/features/backup/core/restore-lines.ts:11–24.
+- Proof: Commit 30ac1ee7 replaced the record parser and added this special stripping behavior. No Export column has that name. Reject such records at the input boundary before passing data on, as for unknown columns at src/features/backup/core/restore-registry.ts:202–205. Keep the assertion that no inherited title gets through.
+- Needs a step first: none
+
+### V10-18 Missing Restore id in the removal fixture
+- Kind: removal
+- Remove the invented zero run id.
+- Places: test/run-objects-removal.test.ts:18–19.
+- Proof: The aggregate without GROUP BY always yields one row. An empty table yields a null maximum, already rejected by RunSchema at line 10. Assert the result exists.
+- Needs a step first: none
+
+### V10-19 Missing ids in the quote-chain fixture
+- Kind: removal
+- Drop empty-string defaults for the fixed first and second ids.
+- Places: test/x-api-map.test.ts:94,102,106,108,124,127.
+- Proof: The three-element literal at line 88 is unchanged throughout the test. A tuple or named ids preserve the quoted and unanswered cases.
+- Needs a step first: none
+
+### V10-20 Out-of-range checksum defaults
+- Kind: removal
+- Remove zero substitutes on bounded table and byte accesses, retaining the actual initial checksum of zero.
+- Places: src/features/backup/core/crc32.ts:24,26,34,57.
+- Proof: The table loop starts at 256 and stops below 2048. Masked indices fit a 256-entry lane and all calls use lanes 0 through 7. The tail reads only below bytes.length. Keep incremental checksumming at src/features/backup/core/restore-check-scan.ts:136,163 and the zlib comparison at test/record-lines.test.ts:64–78.
+- Needs a step first: none
+
+## Looked old but stays
+
+- test/look-routes.test.ts:27–53 checks generic refusal of invalid choices and initialization. A failed pending-choice write can leave a cached value alone after reload (web/src/look/use-settings.ts:122, web/src/look/look-queue.ts:187–203,220–232).
+- test/bookmark-window.test.ts:20–38 protects concurrent runs. The current bot sends previousUpdatedAt at bot/scripts/threadsift.sh:203.
+- src/features/x/http/x-intake-route.ts:20 is the callback used at bot/scripts/threadsift.sh:40. The second refusal and duplicate-answer cases concern retries of a current send.
+- src/features/x/core/x-joined-post.ts:139–146 handles a quote the bot omitted but X identified (src/features/x/core/x-quote-link.ts:45).
+- src/features/backup/core/export-cleanup.ts:6–7 removes expired runs and change records produced today. test/node-files-page.test.ts:14 and test/run-objects-removal.test.ts:21–22 exercise ordinary Item files and separate Restore objects.
+- patches/drizzle-orm@0.45.4.patch:1 is a performance patch for the installed dependency (30e96e25). Its general SQL cases belong to the library contract.
+- test/zip-directory.test.ts:29–81 covers current large Exports. ZIP64 and the smaller directory both have writers.
+- src/core/jobs/item-status.ts:11–17 derives status for open jobs and failed Items. The reason is still consumed, and the same-key spread at src/features/item/core/item-selection.ts:39,64 does not send a second field.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/test/node-database-busy.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-cleanup.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-withdraw-files.ts — read
+- ~/.cache/threadsift-compat/src/test/run-objects-removal.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-read.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-job.ts — read
+- ~/.cache/threadsift-compat/src/test/x-api-plan.test.ts — read
+- ~/.cache/threadsift-compat/src/test/x-replies-ranked.test.ts — read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-opening.ts — read
+- ~/.cache/threadsift-compat/src/src/core/jobs/item-status.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-publish.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-author-thread.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-inline-room.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-state.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-joined-post.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-publish.ts — read
+- ~/.cache/threadsift-compat/src/test/reader-steps.test.ts — read
+- ~/.cache/threadsift-compat/src/test/bookmark-window.test.ts — read
+- ~/.cache/threadsift-compat/src/test/codex-outcome.test.ts — read
+- ~/.cache/threadsift-compat/src/test/x-check-wire.test.ts — read
+- ~/.cache/threadsift-compat/src/extension/tsconfig.json — read
+- ~/.cache/threadsift-compat/src/tsconfig.json — read
+- ~/.cache/threadsift-compat/src/src/core/compose/jobs.ts — read
+- ~/.cache/threadsift-compat/src/tools/readme-images/produce.ts — read
+- ~/.cache/threadsift-compat/src/tools/readme-images/render.ts — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/pictures.ts — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/resources.ts — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed-highlights.ts — read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/sequence.ts — read
+- ~/.cache/threadsift-compat/src/test/look-routes.test.ts — read
+- ~/.cache/threadsift-compat/src/test/node-files-page.test.ts — read
+- ~/.cache/threadsift-compat/src/test/node-network-encoding.test.ts — read
+- ~/.cache/threadsift-compat/src/test/x-api-map.test.ts — read
+- ~/.cache/threadsift-compat/src/test/job-fixtures.ts — read
+- ~/.cache/threadsift-compat/src/test/python-zip.ts — read
+- ~/.cache/threadsift-compat/src/test/zip-directory.test.ts — read
+- ~/.cache/threadsift-compat/src/test/age-groups.test.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-intake-body.ts — read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-intake-route.ts — read
+- ~/.cache/threadsift-compat/src/test/bot-task-credential.test.ts — read
+- ~/.cache/threadsift-compat/src/patches/drizzle-orm@0.45.4.patch — read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/crc32.ts — read
+- ~/.cache/threadsift-compat/src/test/record-lines.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/reader/post-text-module.tsx — read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-retry.ts — read

@@ -1,0 +1,97 @@
+## Covered
+Places were compared one by one with the known entry. Where a second entry is named, it holds the remaining place.
+- P01-15 -> T05-4
+- P04-12 -> T05-10 (all places; the entry ties it to T05-9, because the check guards a step that the rollback needs)
+- P15-7 -> T05-8
+- P15-8 -> T05-8 (the entry keeps "a try/catch around the parse, and a schema", because corrupt stored JSON is a current case)
+- P16-1 -> T05-14 (same as T08-2)
+- P22-8 -> T05-11
+- P22-9 -> T05-12 (stays; its claim that an older line can get no new release does not hold when two releases overlap, and `docs/guides/self-hosting.md:9` offers both tags as a choice)
+- P22-11 -> T05-2 (the tool and `:71-77`), T05-3 (`:64-69`)
+- P23-15 -> T05-11; for `beforeFirstStable` also R1-T05-3 and the change to T05-11 in `v2/T05.md`
+- P27-2 -> T01-1 (both files, what no baseline takes over from `0007`, and the rewrite of the migration record)
+- P28-3 -> T05-9
+- P29-8 -> T05-7 (`AGENTS.md:12` and `:26` stay there, with a reason)
+- P32-9 -> T05-6 (`decisions-and-evidence.md:95`; see also the change to T08-12 in `v2/T08.md`)
+- P34-6 -> T05-3 (`repository-layout.md:15`, the same clause)
+- P35-4 -> T05-5
+- Q10-24 -> T05-14
+- Q12-26 -> T05-9
+- Q13-2 -> T05-7 (`AGENTS.md:46`, `extension-and-threadsift-bot.md:3`), T05-4 (`database-and-search.md:46`)
+- Q13-12 -> T05-3 (`database-and-search.md:35` stays there, because "a file applies whole" and the 30 seconds hold for a baseline too; the list of names in `repository-layout.md:15` also stays there)
+- Q13-17 -> T05-6
+- Q13-27 -> T05-11
+- Q2-24 -> T05-5
+- Q6-14 -> T05-14
+- Q7-13 -> T05-5 (the entry keeps the last sentence of the paragraph, on the four backup values: it is current)
+- Q7-14 -> T05-14
+- Q9-13 -> T05-5
+
+Not covered, handled below: Q10-22 (R2-T05-1), P35-10 (R2-T05-2), P36-6 (R2-T05-3), P20-8 (R2-T05-4).
+
+## Changes to known entries
+None.
+
+## New entries
+### R2-T05-1 A doc sentence about the removed parameter `itemIds`
+- Verdict: delete now
+- Merged from: Q10-22
+- What it is, and which older thing it serves: a rule for callers of `closeMatchingJobs`, the function that ends the open jobs of one kind. The rule is about a parameter that went away with Proposals.
+- Places:
+  - `docs/architecture/module-rules.md:32`, second sentence ("It runs before the rows that its `itemIds` reads are removed."): delete. The first sentence ("`closeMatchingJobs` ends the AI tasks first, because it finds them through the open jobs.") stays
+- Proof: `itemIds` could be a query, so the rows it read had to exist still. f83b25e0 (#1435, 2026-12-30) replaced `itemIds?: number | SQLWrapper` and `topicId` by `itemId?: number` (`src/core/jobs/job-close.ts:43-47`) and left the doc. The sentence came with 91e755ba (#1307, 2026-12-26). `git grep itemIds` finds other variables of that name, but none on this function.
+- What you tried to save it:
+  - The rule could still hold for `itemId`. It does not: that is a plain number. `digestWithdrawn` (`src/core/digest-state/digest-withdraw.ts:15-29`) deletes the Digest and other rows of the Item before it calls the function in the same batch.
+  - The rule could hold for the condition `when`, which is still SQL. Its one caller is `gaveUpFetch` (`src/features/item/core/fetch-result.ts:57-71`). That call runs after `failedFetch`, not before it, and the sentence does not speak of `when`.
+- Must keep working, and how to check it: the order inside the function, tasks first and jobs second (`job-close.ts:56-59`). `pnpm run check:doc-refs`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0 whole lines, 1 sentence
+
+### R2-T05-2 The mark `failed` in the library's spoken messages
+- Verdict: delete now
+- Merged from: P35-10
+- What it is, and which older thing it serves: `useAnnouncement` holds the text that a screen reader speaks in the library, with a mark that says whether it reports a failure. The mark is always `false`. It served the removed Read state, whose switch could report a failed save.
+- Places:
+  - `web/src/kit/use-announcement.ts:5` (type `Announcement`): delete
+  - `web/src/kit/use-announcement.ts:8` and `:11`: hold only the text, `useState("")` and `setAnnouncement(text)`
+  - `web/src/kit/Announcement.tsx:2` (import of the type): delete; `:8`: write the properties out, `Readonly<{ text: string; failed: boolean; messageId?: number | undefined }>`
+  - `web/src/app/LibraryScreen.tsx:56`: `<Announcement text={announcement} failed={false} />`
+  - Stay: the property `failed` of the component `Announcement` and its assertive half; `failed` in `web/src/base/field-voice-context.ts`, `FieldAnnouncer.tsx` and `SequencedAnnouncement.tsx`
+- Proof: the hook is the only place that sets the state, both times with `false`, and it gives out only `announce(text)`. `git grep useAnnouncement` finds one user, `LibraryScreen.tsx:42`. Before 8a450418 (#1005, 2026-12-11) the hook also had `toggleRead`, which set `failed` after a refused save, and `announce` took `failed` as a second argument. That commit removed both and wrote the constant.
+- What you tried to save it:
+  - The field announcer could be as dead. It is not: `web/src/base/use-form.ts:34` and `web/src/settings/ChoiceList.tsx:55` pass `true`, so the component needs both halves.
+  - With an object as state, the same text twice draws the screen again. That changes nothing a screen reader hears, because the text node stays the same. `web/src/reader/Highlights.tsx:68,139` clears the text with `announce("")` before it can come again, and that works with a plain text too.
+  - Tried in a copy: typecheck, Oxlint, the format check and the build of the web app pass, as do `test/highlight-note-box.test.ts` and `test/pasted-text-tabs.test.ts`. No test reads the hook itself.
+- Must keep working, and how to check it: after a Highlight is saved or removed in the Reader, the polite region (`output.vh` in `.frame`) holds the message. `pnpm run typecheck`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+### R2-T05-3 The separate `vendor` file that stays in the browser's cache across releases
+- Verdict: my choice, delete now
+- Merged from: P36-6
+- What it is, and which older thing it serves: the build of the web app puts the packages of the first page into a file of their own. A browser that visited an earlier build can then use its copy again after an update. It serves no particular old build and reads no old form.
+- Places:
+  - `vite.web.config.ts:66-71` (the group `vendor` in `codeSplitting.groups`): delete
+  - `vite.web.config.ts:65` (`priority: 2` of the group `zod`): can go as well, because it only puts `zod` before `vendor`. The group `zod` itself stays
+  - `docs/architecture/web-app.md:11`: delete
+- Proof: 10bee11d (#1157, 2026-12-24) added it as "keep unchanged packages cached after a release", and the doc names no other reason. `git grep vendor` finds no test, size check or tool that knows the file. Tried in a copy: without the group the JavaScript that the first page loads is 260 KB compressed in place of 258 KB, in one file fewer. So a first visit gains nothing from it.
+- What you tried to save it: with one build and empty caches nothing is lost, so the gain exists only between two builds. That gain is real. Tried: after a change of one constant in the app code, without the group, the files `index` and `shared`, which then hold the packages, both get new names. Today the `vendor` file of 131 KB compressed keeps its name and is not loaded again, because files under `/assets` are cached for a year (`src/http/web-headers.ts:25`).
+- Must keep working, and how to check it: `pnpm run build:web`, and the first page loads. The group `shared` stays.
+- Step first: none
+- Goes before or with: nothing
+- What you lose: about 131 KB less to load on the first visit after each update that changes only app code. My advice is to keep it: it is a matter of speed in the normal update, costs six lines of build settings, and no code of the app knows an older build because of it.
+- Rough lines that go: 6 of the build settings, 1 of docs
+
+### R2-T05-4 The environment name `post-merge` of the live check
+- Verdict: stays (naming or style only)
+- Merged from: P20-8
+- What it is, and which older thing it serves: the GitHub environment that holds the secret of the live check has its name from the time when the check ran after each merge. Today the check starts only by hand.
+- Places: `.github/workflows/live-check.yml:14`, `devenv.nix:183`, `docs/architecture/ci-releases-and-rollback.md:12`: no change
+- Proof: nothing goes away with another name. The environment is in use: it holds `CLAUDE_CODE_OAUTH_TOKEN` and admits only `main`. The name came with ea99975a (#215, 2026-11-10), when the check ran on each push to `main`. 2d5fa26b (2026-11-11) made the run daily, and 1515e091 (#515, 2026-11-17) left only the start by hand.
+- What you tried to save it: no old workflow, client or data reads the name, so it supports nothing old. A rename needs a new environment in the repository settings and the secret stored again, and it changes no behaviour.
+- Must keep working, and how to check it: as it is
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

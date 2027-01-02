@@ -1,0 +1,95 @@
+# Y15
+
+### Y15-1 Executor check behind the callback credential
+- Kind: removal
+- What / which older thing it serves: `task.executor !== GROK_BOT_EXECUTOR ||` in the acceptance of a bot answer. It dates from the first bot tasks (5cc6509f, 2026-11-13), when the origin `caller` existed beside them; that executor is gone.
+- Places: `src/features/ai/core/bot-answer.ts:46` (`intakeOf`) and its import at `:4`. The `kind === null` half of the same condition stays: an `x_intake` task posted to `/result` reaches it. The parameter `executor` of the fixture `insertedTask` (`test/bot-task-rows.ts:44`) has one value left, `"grok-bot"` (`test/x-intake-answer.test.ts:132`).
+- Proof: the only production caller gets its task from `callbackTaskOf` (`src/features/ai/core/callback-credential.ts:33-52`), which finds a row only by its `callback_hash`. Only `bot-task-start.ts:85-88` inserts a hash, always together with `executor: GROK_BOT_EXECUTOR`; `credentialRenewed` (used by the bot step) only replaces it. The one other insert, `ai-tasks.ts:58-61`, writes `executor: "cli"` with `callbackHash: null`, and a null never equals a digest. So a task that arrives here is always a `grok-bot` task and the comparison is always false. The sibling read route (`ai-task-read.ts`, `readableTask`) has no such check.
+- Needs a step first: none (a stored task of another executor with a hash could only come from an older build, is long past its deadline and is then refused as closed by `awaitsAnswer` at `:42`, one line earlier)
+
+### Y15-2 "The database is of this build" guard of the Daily copy
+- Kind: removal
+- What / which older thing it serves: deploy overlap and rollback. It stops an older build that still runs after a newer one migrated the database from starting a Daily copy or from counting one as good.
+- Places: `src/features/backup/core/daily-copy.ts:73` (`dueCondition`) and the import at `:24`; `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/copy-upload.ts:48`; the test "is not counted as good, and starts no other, by a build that is older than the database" in `test/daily-copy-races.test.ts`; the half sentence "and the newest migration is that of the build" in `docs/architecture/module-rules.md:54`.
+- Proof: it compares `max(name)` of `d1_migrations` with the last entry of the build's own migration journal. Both targets apply every migration of the build before they do any work (`src/targets/node/database.ts:226`, `src/targets/worker/handlers.ts:32`), so with one build the two are always equal. They differ only when another build added a migration. The test has to insert `9999_next.sql` by hand to reach it. In `copy-upload.ts` the other half of the guard (this run, `ready`, copy `open`) stays; it covers a Restore or a second attempt that ends the run meanwhile.
+- What fails in the overlap without it: the old build can start a copy, or mark one good, whose zip no build restores. With `copy_layout` kept (Y15-3) the new build sees another layout and makes its own copy at the next tick. Without `copy_layout` too, that copy counts for up to a day.
+- Needs a step first: none for the data. At an update the owner stops the old container first; on Cloudflare he lets the old version finish, and checks that a new Daily copy appears after the update.
+
+### Y15-3 `copy_layout` as a fingerprint of the build
+- Kind: removal, my choice
+- What / which older thing it serves: a Daily copy stores the hash of the newest migration, the Export format and the exported columns. So a copy that an older build made, or had started, is told apart from one of this build.
+- Places: `src/features/backup/core/daily-copy.ts:69,75,80-81,89` (`layout`); `src/features/backup/core/daily-copy-rules.ts:12,16-18,35` (`NEWEST_MIGRATION`, `currentLayout`, the layout half of `runWithCopyCheck`); `src/features/backup/core/export-format.ts:137` (`buildLayout`, used only there); `src/core/export-runs/export-state.ts:43,69-75`; column `copy_layout` and its CHECK in `src/core/schema/export-tables.ts:22,44`; `test/daily-copy.test.ts:36-46` and the step `'of the build before'` at `:97`; the test "is not finished by another build than the one that started it" in `test/daily-copy-races.test.ts:187`; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: within one build `currentLayout` is a constant, so the comparison is true for every copy this build opened. The one current use is different: the start of a Restore sets the field to `''` (`copiesNoLongerCurrent`, `export-state.ts:112`), which hides copies of the replaced library (`daily-copy-status.ts:44`) and makes a new copy due at once. That needs only a yes/no mark ("of this library"), not a hash. Keep that mark, and the bucket check beside it.
+- What he loses: after an update that changes the migrations or the exported columns, the next copy comes up to a day later and not within a minute. Until then the newest copy in the bucket can be restored only by the build that made it (`other-release`).
+- Needs a step first: part of the one new baseline, because it changes a column. After that update he waits for, or forces, one fresh Daily copy before he deletes older zips.
+
+### Y15-4 Saved Grok Bot address that fails the address rule (`refused` as a state of the connection)
+- Kind: unsure
+- What / which older thing it serves: each use of the saved address tests it again with the rule that Save already applied. Only a row saved under another rule, by an older or a later build, or edited by hand can fail.
+- Places: `src/core/contract/grok-bot-contract.ts:158` (`refused` in `GROK_BOT_UNREADY`); `src/features/ai/core/grok-bot-ready.ts:26` and the `refused` mapping in `unreadyAsSave` (`:43-47`); through `X_BOT_STATES` (`src/core/contract/x-settings-contract.ts:12`) also `src/features/x/core/x-reader.ts:43`, `bot-address-refused` in `src/core/contract/x-read-note.ts:19,52`, and `web/src/base/x-text.ts:30,53`; the words "the saved address fails the address rule" in `src/features/ai/http/grok-bot-routes.ts` (ping and task test).
+- Proof so far: the only write of the row is `saveGrokBot` (`grok-bot-settings.ts:128`), behind `GrokBotInputSchema`, which refuses by the same `allowedGrokBotUrl`. The rule is pure: it reads no setting and no DNS. `grok_bot_settings` is not in an Export (`test/backup-tables.test.ts:45`, "secret"). No test writes a refused address into the row. So no action of today's build enters this state.
+- Why unsure: it is also a second check before a key is sent, and the brief keeps checks that only refuse. Without it `assertPublicHost` (`src/core/kernel/public-host.ts:13`) still refuses a private literal or `localhost`, but nothing would refuse a stored `http:` address.
+- Does not go with it: `refused` in `GROK_BOT_RESULTS`, `GrokBotTaskResultSchema` and their texts. A name that resolves only to private addresses gives it today (`grok-bot-post.ts`, `NetworkFailure`), and so does a task without a readable context (`bot-task-send.ts`).
+- Needs a step first: if removed, save the Grok Bot address once more with the current build.
+
+### Y15-5 `GET /share` with the fields in the query
+- Kind: unsure
+- What / which older thing it serves: a second way into the share route. No older sender is known: the manifest has declared POST since the first version (9bc35fc5), and that commit names GET only as an arrival that writes nothing.
+- Places: `src/features/paste/http/share-trust.ts:9` (`c.req.method === "POST" &&`, always true once GET is gone); `src/features/paste/http/share-fields.ts:12-14` (query branch); `src/features/paste/http/share-routes.ts:80` (`"GET"`); `smoke/document-checks.ts:17`; `test/openapi.test.ts:124`.
+- Proof so far: the only sender in the repository is `share_target` in `web/public/manifest.webmanifest:22-27`, with method POST. No page, doc, Extension or bot file links to `/share` with a query, and `test/share.test.ts` sends only POST.
+- Why unsure: a sign-in proxy in front of the Instance (Cloudflare Access, which the self-hosting guide describes) can turn the shared POST into a GET of `/share` after its login. Today that opens the library with a notice; without the route it is an error answer. That case needs the GET route, but not the reading of `title`, `text` and `url` from the query.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `bot-answer.ts:87` `task.jobId === null`: a test task or a Verify has no job, and its refused answer is counted here.
+- `bot-answer.ts:54` `task.context ?? ""`: the column is null on CLI tasks and ended tasks, so the type needs it.
+- `bot-provider.ts:26` `except: "fetch"` and the kept `X_INTAKE_TASK`: X links still go to the bot when another Provider is saved.
+- `grok-bot-contract.ts:175` `kind` in `WebhookBody`: the bot takes the real kind from the task it reads, but its script refuses an event without one and tells a ping by it (`bot/scripts/threadsift.sh:496-508`).
+- `grok-bot-contract.ts:67-70` `refused` / `secret-missing` on Save: an Instance without a sealing key answers it today.
+- `daily-copy.ts:40` copy `open` on an ended Export: a late upload can land after the DELETE, so the object is deleted again for 24 hours.
+- `daily-copy.ts:71` `failure <> 'replaced'`: a change of bucket during a run also ends it as `replaced`.
+- `waiting-rows.ts:55,106-112` null `day_started_at` and `next_try_at`: a link not opened yet, and a link whose tries ended or that a Restore brought back.
+- `waiting-rows.ts:221` a token that no longer exists: the owner can delete an agent token while its links wait.
+- `waiting-rows.ts:233` `library: null`: the sweep acts for no shown library; `showsLibrary` then asks nothing.
+- `save-wire.ts:17` optional `code`: a refusal by the request schema carries no code.
+- `save-wire.ts:13` `replaces`: the web app sends it when the owner corrects a Waiting link (`web/src/library/WaitingLinks.tsx:39`).
+- `refusals.ts:54` text answer turned into JSON, "Request refused": Hono's own `HTTPException` answers carry text or nothing.
+- `library-change-triggers.ts:106` parameter `tables`: only `tools/checks/library-change-triggers.ts` passes it, to write the triggers of one new or rebuilt table for a migration. It belongs to the migration runner, which stays.
+- `file-store.ts:119-122` skips names that are no stored key: foreign files in the data folder, not an old key form.
+- `file-store.ts:28` `ENOTDIR`, `ENAMETOOLONG` as missing: answers of the file system today.
+- `reader-url.ts:13` `STORED_PICTURE_TEXT`: the current stand-in for a stored picture in the text of a Highlight.
+- `tested-findings.ts:15` `VERSIONS`: both column names exist in the schema now.
+- `search.test.ts`, `highlight-anchor.test.ts`, `parsers.test.ts`, `run-objects-removal.test.ts`: every case covers a current behaviour. `long-whole-links.json` is used by `test/x-oembed-rules.test.ts:131`.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-provider.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-answer.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlight-anchor.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/search.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-whole-links.json`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/file-store.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderUnread.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/scratch.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/repository-asked.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy.ts`: read
+- `~/.cache/threadsift-compat/src/test/run-objects-removal.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/parsers.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/topic-list.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/reader-url.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/tested-findings.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/refusals.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/library-change-triggers.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/places-flow.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/code-points.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/use-grok-bot-form.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-inline-room.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/check-size.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/StyleTiles.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/grok-bot-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/share-trust.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/PartsProvider.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/base/scope-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/save-wire.ts`: read

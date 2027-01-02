@@ -1,0 +1,117 @@
+# P30
+
+### P30-1 CHANGELOG, Unreleased: instructions for converting a library of an earlier build
+- Kind: removal
+- What / which older thing it serves: sentences under "Before you update" that only tell the owner of a library from an earlier build how this update converts it, and how a failed conversion looks. They describe the migrations after `0000_library.sql`, which become one baseline.
+- Places: `CHANGELOG.md:14` ("The update converts the library at the first start ... through the build that made it"), `CHANGELOG.md:15` (whole entry, `guards_restore`), `CHANGELOG.md:28` ("A token that held `add` and `digest` holds ... after the update. A token with `digest` but without `add` loses it"), `CHANGELOG.md:31` ("A thread that you saved becomes a Link-only Item", "The update also deletes the session of a connected Reddit account", "An agent token that holds the `reddit` scope stops working", "an older one cannot save a Reddit page"), `CHANGELOG.md:30` ("An Item you started or read counts as opened"), `CHANGELOG.md:25` ("A merge that was still running when you update stops where it is"), `CHANGELOG.md:38`; later in the section also `CHANGELOG.md:78` ("Items you saved before keep their Key points until their next Digest").
+- Proof: the conversion they describe is only in the later migrations. The stop message of line 15 comes from the first statement of `migrations/0002_one_digest.sql`, `0006_tidy.sql` and `0007_agent_change.sql`, which put the value 2 into `guards`. With one baseline over an empty database no statement converts anything, so the sentences become false; line 9 of the same section already says that the release starts with an empty library. They are in "Unreleased", so they are not the history of a release. This entry does not cover the plain notes about what is new or gone.
+- Needs a step first: update every Instance and convert its data once, then make the migrations one baseline. Until then line 15 is a real instruction for the owner's own Instances.
+
+### P30-2 CHANGELOG, Unreleased: the old bot addresses "answer only until the next Threadsift bot"
+- Kind: removal
+- What / which older thing it serves: the sentence announces that `/api/items`, `/api/items/batch` and `/api/topics` still answer for bot-v24. It lives as long as those addresses do.
+- Places: `CHANGELOG.md:27`, the sentence "`/api/items`, `/api/items/batch` and `/api/topics` answer only until the next Threadsift bot."
+- Proof: item 3 of `roadmap.md` (line 27) drops `BOT_ADDRESSES` with the next bot release. After that the three addresses answer nothing to agents and the sentence is false. They then belong in the list of addresses in the sentence before it, which answer 404.
+- Needs a step first: release the bot that calls `/api/v1`, update the owner's Grok Bot, and remove the three addresses.
+
+### P30-3 CSS class `ps-item` on the Paste card
+- Kind: removal
+- What / which older thing it serves: a class name on the Item's title in the Paste card. It belonged to a rule of the look before the Styles.
+- Places: `web/src/paste/PasteCard.tsx:115` (`className="ps-item"`)
+- Proof: `git grep ps-item` finds this one line: no stylesheet, script, test or tool names it. The rule `.ps-item { color: var(--text); }` was deleted in commit 5218ebc4 (24 December 2026, "replace the look with six Styles"), and the class stayed. The paragraph is styled by `.ps p` (`web/src/paste/paste.css:155`), so it looks the same without the class.
+- Needs a step first: none
+
+### P30-4 `buttonClass` of the retry regions
+- Kind: removal
+- What / which older thing it serves: a parameter that let the Reader of the earlier look ask for a wide button (`btn btn-block`). Today every caller passes the default.
+- Places: `web/src/frame/RetryRegions.tsx:7,12,16,23,35,44,65,75`; callers `web/src/reader/ReaderNotices.tsx:31,37` and `web/src/reader/ReaderUnread.tsx:22`
+- Proof: all three callers that pass it pass `"btn"`, which is also the default in `RetryButton`; the others pass nothing. Before commit 5218ebc4 `web/src/ReaderContent.tsx:58,64` passed `btn btn-block`. Without the parameter the button always has `btn`, as now.
+- Needs a step first: none
+
+### P30-5 `pattern` of a form field
+- Kind: removal
+- What / which older thing it serves: an optional setting of a text field that hands the browser a regular expression to check. No field sets one any more.
+- Places: `web/src/kit/FormField.tsx:16` (`InputKind.pattern`), `:31` (`kind.pattern ?? ""` in `checkedUnder`), `:103` (`pattern={kind.pattern}`)
+- Proof: the only field that ever set it was `PUBLIC_URL_KIND` (`pattern: "https://.+"`), for the address of an OpenAI-compatible Provider. It was added in 9bc69921 and removed with that Provider in 6a584e54 (30 December 2026). `git grep "pattern:" -- web` finds no value, and every `kind` object in `web/src` was checked. So `checkedUnder` always adds an empty word and the input never has the attribute. `type`, `required` and the check of `:user-invalid` stay.
+- Needs a step first: none
+
+### P30-6 Glossary: words to avoid that only name removed features
+- Kind: removal
+- What / which older thing it serves: four entries in the "Avoid" lists are the names of earlier features or layouts, kept so that nobody uses the old name: the Proposals page, the Read state, and the Sheet and the pane in which an Item opened.
+- Places: `GLOSSARY.md:107` ("Proposals"), `GLOSSARY.md:171` ("Read state", and "Started", which was a view), `GLOSSARY.md:143` ("Sheet, Reader pane")
+- Proof: none of them exists in today's product: an Item opens on a page of its own at every width, and Proposals, Read state and the Started view are gone (`CHANGELOG.md:17,25,30,84`). "Proposals" entered the list in d33f7b97, after the feature was removed; "Started, Done, Read state" took their present place in 0bc2eac0, which removed them. No tool or test reads the Avoid lists (only the rule in `PRODUCT.md:36` refers to them). The plain synonyms beside them ("Read", "Unread", "merge", "Cleanup", "Detail view") stay, because someone can still choose them by themselves. The value of this removal is small.
+- Needs a step first: none
+
+## Looked old but stays
+- `Containerfile:26` link from `/app/.data` to `/data`: an empty `DATA_DIR=` in the env file counts as unset today and falls back to `.data` under the app (`src/targets/node/environment.ts:20`, commit 7451bfcd); without the link the start fails, because the user `node` cannot create that folder.
+- `web/src/app/ModuleBoundary.tsx`, page that did not load: a lost connection while a part of the page loads triggers it with one build.
+- `web/src/kit/ConfirmAction.tsx:36` result `changed`: revoking all tokens answers 409 when another tab changed the list.
+- `web/src/kit/FormField.tsx` `marked`, `isMixed`, `RequiredLegend`: Bot setup with a saved Grok Bot key has one required and one optional field.
+- `web/src/kit/*` branches outside a setting (`useInSetting()` false, `ON_PAGE`, `PAGE_CLASS`, `ai-form`, `ai-actions`): Bot setup, sign-in, setup and reset draw the same parts outside Settings.
+- `web/src/kit/Countdown.tsx` heading `h1` or `h3`: reset page and Settings both show it.
+- `web/src/kit/SettingsForm.tsx:36` `method="post"` and `action`: every submit is handled in the script, but nothing ties them to an earlier build; a question of style.
+- `web/src/settings/BudgetEdit.tsx:15` and an empty budget field: a token without a Daily budget is a current choice.
+- `web/src/settings/DailyCopyBlock.tsx` `view === null`: the read of the status failed.
+- `web/src/paste/FileButton.tsx:41` `.csv`, `.html`: files of links that the owner picks today, such as a browser's bookmarks.
+- `web/src/settings/SettingsColumns.tsx:24` default setting `look`: the plain address `/settings` on a wide window.
+- `oxlint.config.ts:109` exception for `PasteCard.tsx`: the card still has `role="group"`.
+- `CHANGELOG.md:12,13` and the other notes on what is new, gone or refused: current behaviour or history.
+- `SOURCE_CODE_REVIEW.md` Firefox 140 warning: the manifest still sets `strict_min_version` 140.0.
+- `skills/threadsift-api/SKILL.md`: written with the `/api/v1` address (fc8e5564); I saw no old address, field or scope in it, but did not test each field against the API document.
+- `GLOSSARY.md` "Short-link alias", "Opened", "View", "Import", "Link-only Item": all current.
+
+## Files
+- `web/src/app/App.tsx`: read
+- `web/src/kit/AuthShell.tsx`: read
+- `web/src/settings/BudgetEdit.tsx`: read
+- `web/src/settings/BudgetField.tsx`: read
+- `CHANGELOG.md`: read
+- `CLA.md`: read
+- `web/src/kit/CheckOption.tsx`: read
+- `web/src/kit/Command.tsx`: read
+- `web/src/kit/ConfirmAction.tsx`: read
+- `Containerfile`: read
+- `web/src/kit/Countdown.tsx`: read
+- `web/src/settings/DailyCopyBlock.tsx`: read
+- `web/src/kit/DemoNotice.tsx`: read
+- `web/src/kit/Dialog.tsx`: read
+- `web/src/kit/EmptyState.tsx`: read
+- `web/src/kit/FieldAnnouncer.tsx`: read
+- `web/src/kit/FieldTop.tsx`: read
+- `web/src/paste/FileButton.tsx`: read
+- `web/src/kit/FormField.tsx`: read
+- `GLOSSARY.md`: read
+- `web/src/frame/Ghosts.tsx`: read
+- `web/src/kit/HelpTip.tsx`: read
+- `web/src/kit/LoadMore.tsx`: read
+- `web/src/settings/LoadedSection.tsx`: read
+- `web/src/frame/Masthead.tsx`: read
+- `web/src/frame/Menu.tsx`: read
+- `web/src/app/MessageStack.tsx`: read
+- `web/src/app/ModuleBoundary.tsx`: read
+- `PRODUCT.md`: read
+- `web/src/kit/PanelHead.tsx`: read
+- `web/src/paste/PasteAnnouncements.tsx`: read
+- `web/src/paste/PasteBox.tsx`: read
+- `web/src/paste/PasteCard.tsx`: read
+- `web/src/kit/PlainSelect.tsx`: read
+- `web/src/frame/PrimaryNav.tsx`: read
+- `web/src/kit/QuoteText.tsx`: read
+- `web/src/kit/RadioChoice.tsx`: read
+- `web/src/frame/RetryRegions.tsx`: read
+- `skills/threadsift-api/SKILL.md`: read
+- `SOURCE_CODE_REVIEW.md`: read
+- `web/src/settings/SavedToggle.tsx`: read
+- `web/src/settings/ScopePicker.tsx`: read
+- `web/src/app/Screen.tsx`: read
+- `web/src/kit/SequencedAnnouncement.tsx`: read
+- `web/src/kit/SettingParts.tsx`: read
+- `web/src/settings/SettingsColumns.tsx`: read
+- `web/src/kit/SettingsForm.tsx`: read
+- `web/src/settings/SettingsSection.tsx`: read
+- `web/src/settings/SettingsSections.tsx`: read
+- `web/src/kit/SettledAnnouncement.tsx`: read
+- `web/src/frame/SourceLogo.tsx`: read
+- `web/src/frame/SourceMark.tsx`: read
+- `web/src/kit/SwapButton.tsx`: read
+- `web/src/kit/SwapText.tsx`: read

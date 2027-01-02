@@ -1,0 +1,379 @@
+<!-- from v1/T22.md -->
+### T22-1 The message "This page is from a different version of Threadsift."
+- Verdict: delete now
+- Merged from: S10-1 (message part), S22-1, S23-3, A5-8 (message part), A6-9, C1-1
+- What it is, and which older thing it serves: when an answer of the Instance does not match the schema that the page was built with, the page says that it comes from a different version and offers Reload. That serves a tab left open over an update or a rollback.
+- Places:
+  - `web/src/base/version-message.ts:1-9` (`showOtherVersion`): delete the file
+  - `web/src/base/text.ts:327-330` (`OTHER_VERSION`): delete, with the blank line before it
+  - `web/src/base/calls.ts:7` (import): delete
+  - `web/src/base/calls.ts:167-172` (`parsedBody`): becomes `return schema.parse(await response.json());`. This throws the same error as before.
+  - `web/src/store/library-deletions.ts:5` (import) and `:32-34` (the second caller): delete, with T22-2
+  - No test, smoke flow, tool or doc names it.
+- Proof: page and Instance read the same schema files in `src/core/contract`, so an answer of the same build fits unless there is a bug. An answer that is not JSON, such as a proxy's error page, throws in `response.json()` before the message. Searches over the whole tree: `showOtherVersion`, `OTHER_VERSION`, `different version`, `version-message`. Brought in by 5218ebc4 (#1140, 2026-12-24), which says that a request "from a page that the Instance does not serve any more shows the message about versions"; reworded in 203daa81 (#1200, 2026-12-25). The need ended with d912940c (#1400, 2026-12-28) and the rule at `AGENTS.md:46` ("nothing serves an older build, an older client or an older tab").
+- What you tried to save it:
+  - A refusal with another body, such as 409 on a delete or 400 on a save: these branches parse the schema of that refusal. A Restore answers 503, which `callOk` or the caller handles before parsing, and the delete route has no 409 outside its schema.
+  - A proxy that answers 200 with foreign JSON: the text would be wrong there, and the parse error remains.
+  - "It helps with every later update": it is the special recognition of an older client, which the owner's rule excludes. So this is no "my choice".
+- Must keep working, and how to check it: an answer that does not fit is still refused, and each screen shows its own failure text. `reloadPage` in `web/src/base/module-unavailable.ts:3` stays, because `ModuleBoundary.tsx`, `HighlightList.tsx` and `ReaderBody.tsx` use it when a code chunk does not load, also after a network failure. Run `pnpm run typecheck`.
+- Step first: none. After an update, reload the tabs that were open. Until then such a tab shows an ordinary failure without the hint.
+- Goes before or with: T22-2, which holds the second caller
+- Rough lines that go: 20
+
+<!-- from v1/T22.md -->
+### T22-2 The refusal `no-route` of a delete
+- Verdict: delete now
+- Merged from: S10-1 (`no-route` part), S22-2 (404 and the name), S23-1, A5-8 (`no-route` part), A6-8, C1-2
+- What it is, and which older thing it serves: the page's word for "this Instance does not have the route `POST /api/items/{id}/delete`". Only an Instance of another build lacks it.
+- Places:
+  - `web/src/store/delete-api.ts:51-52` (`case 404`): delete. A 404 then falls to `default` (`:57-60`) and becomes `refused`.
+  - `web/src/store/deletion.ts:16` (`Refusal`): take `"no-route"` out
+  - `web/src/store/deletion.ts:115` (`case "no-route"`): delete
+  - `web/src/store/deletions.ts:64-68` (`press`): becomes `if (signIn === null) return false;` (the check of the clock goes with T22-3)
+  - `web/src/store/deletions.ts:146` (silences the failure message for `no-route`): delete
+  - `web/src/store/library-deletions.ts:32-34` (`case "no-route"`): delete
+  - No test, tool or doc names it.
+- Proof: today's route declares 200, 401, 403, 409 and 412 (`src/features/item/http/guarded-delete-route.ts:54-65`). An Item that is not there answers 200 (`src/core/compose/guarded-delete.ts:49`, `:64`). The only 404 under `/api/` for this address comes from the handler for unknown routes (`src/http/app.ts:48`). `git grep "no-route"` finds only the places above. Brought in by 5218ebc4 (#1140, 2026-12-24); its test stand-in was a field named `oldRelease`, which 28bc8046 (#1162, 2026-12-24) deleted. Moved by 0bc2eac0 (#1440, 2026-12-30). Need ended by d912940c (#1400).
+- What you tried to save it:
+  - An Item deleted in another tab: 200, not 404.
+  - A demo: 403, and its Reader has no Delete (`web/src/reader/ReaderMore.tsx:65`).
+  - `press` without a sign-in: `signIn` is a required string of a signed-in session (`src/core/contract/access-wire.ts:29`) and null only for a visitor of the demo (`web/src/data/database-context.ts:58`). The type needs the check, but no message.
+  - A proxy's own 404: `refused` tells the truth there ("Couldn't delete"), the version message did not.
+- Must keep working, and how to check it: `signed-out`, `signed-in-again`, `library-changed` and `refused` stay. A refused delete keeps the Item and says so: `test/delete-answers.test.ts`.
+- Step first: none
+- Goes before or with: T22-1, T22-3
+- Rough lines that go: 12
+
+[w7/T22.md] ### CHANGE T22-2
+- From: Q10-19, V56-2
+- Correct: At `web/src/store/deletions.ts:64-68` (press) retain both checks as `if (signIn === null || this.calls.instanceNow() === null) return false;`. Remove the no-route diagnosis. Neither missing input proves a version mismatch. This leaves the Item visible and starts no deletion. The press will fail silently since `web/src/store/use-deletion.ts:39` only acts on success. Preserve generic failure, retry and session handling for sent requests. When removing the special 404 at `web/src/store/delete-api.ts:51-52`, let it reach the ordinary refusal at `web/src/store/delete-api.ts:57-60`.
+
+<!-- from v1/T22.md -->
+### T22-3 Delete without the Instance's time: the null clock and the browser clock behind it
+- Verdict: delete now
+- Merged from: S10-1 (`deletion.ts:73`), S22-2 (null clock and `deletion.ts:73`), S23-2, C1-2 (clock part of the `press` guard)
+- What it is, and which older thing it serves: `instanceNow()` can answer null, `press` refuses then, and `Deletion` has a second fallback to the browser's clock. That covers an Instance that sends no `threadsift-now` header.
+- Places:
+  - `web/src/store/deletion.ts:72-74` (private `instanceNow`, `?? this.calls.now()`): delete; `:87`, `:155` and `:163` call `this.calls.instanceNow()`
+  - `web/src/store/deletion.ts:32` (`DeletionCalls.instanceNow`): type `() => number`
+  - `web/src/store/deletions.ts:64` (`|| this.calls.instanceNow() === null`): delete
+  - `web/src/base/instance-clock.ts:4`: `let ahead = performance.timeOrigin;`, and `:12-14`: `return performance.now() + ahead;` with type `number`. The variable needs some value before the first answer, and this one is the browser's own time.
+- Proof: every gated answer carries the header (`applyClock`, `src/http/access.ts:173`, `src/http/response-headers.ts:30-32`; `test/route-auth.test.ts:68`), also `GET /api/session`, which the page has read before it shows any Item. `asked` hears it (`web/src/base/calls.ts:137`), and nothing sets `ahead` back to null. The fallback at `deletion.ts:73` is dead twice, because `deletions.ts:64` has already refused a null clock. `git grep instanceNow`: these files only. All of it came with 5218ebc4 (#1140, 2026-12-24); need ended by d912940c (#1400).
+- What you tried to save it:
+  - An answer without the header in the same build, such as a gateway's 502: `hearInstanceTime` ignores it and keeps the last known time. That check (`instance-clock.ts:9`) stays.
+  - A proxy that strips unknown headers: no doc supports one. With the change a delete there counts from the browser's clock instead of being refused, and the Instance still checks the deadline.
+- Must keep working, and how to check it: the deadline counts from the Instance's clock when the device's clock is wrong. `test/delete-answers.test.ts` ("also when the clock of the device is a minute behind") passed. The header, `hearInstanceTime`, `DeletionCalls.now` and the 409 codes `too-late` and `too-early` stay.
+- Step first: none
+- Goes before or with: T22-2
+- Rough lines that go: 6
+
+[w7/T22.md] ### CHANGE T22-3
+- From: Q10-19, V56-2
+- Correct: Keep `web/src/base/instance-clock.ts:4-14` nullable and the guard at `web/src/store/deletions.ts:64`. Do not initialize ahead from performance.timeOrigin. The contract at `src/core/contract/guarded-delete-contract.ts:13,22` requires Instance time. Even though `src/http/response-headers.ts:31` sets the header, a proxy can strip it throughout a fresh session. The page still accepts responses at `web/src/base/calls.ts:137-141`. A device 20 seconds fast would turn the 30-second lifetime at `web/src/store/deletion.ts:10,87` into 50 seconds. A request buffered upstream and executed 40 seconds after dispatch could then pass the 60-second bound and expiry checks at `src/core/compose/guarded-delete.ts:42-46` despite the browser timing out.
+- Verdict changes to: stays. Missing clock input is a current refusal. After a successful press, ahead never returns to null. The inner fallback at `web/src/store/deletion.ts:72-74` narrows the nullable callback at `web/src/store/deletion.ts:32`. Removing it alone requires replacement narrowing or a different interface (class C). Keep the skew test at `test/delete-answers.test.ts:68-83` and the time supplied at `test/deleting-page.ts:79` and `test/page-paste.test.ts:53`.
+
+<!-- from v1/T22.md -->
+### T22-4 Half-read history entries, and the test rows of the old Topics page
+- Verdict: delete now
+- Merged from: S22-3, A5-9, C1-6
+- What it is, and which older thing it serves: the page reads `{ back, at }` from `history.state` and repairs each field alone. An entry of a build before 24 December 2026 was `{ from }`, and these inner repairs turn it into "no way back, no place".
+- Places:
+  - `web/src/base/routing.ts:40` (`EntrySchema`): take out both inner `.catch(null)`. The line becomes `.object({ back: z.string().nullable(), at: WholeCount.nullable() })`. The outer `.catch(...)` at `:41` stays.
+  - `web/src/base/route-state.ts:94` (`madeByBrowser`): take out `entry.back === null &&`. An entry with `at` null always has `back` null.
+  - `test/address.test.ts:43-44` (`"/topics"`, `"/topics/web%2Edev"`): delete. They are addresses of the Topics pages that ccddf067 (#1436, 2026-12-30) removed; the row `"/unknown"` at `:45` covers the case.
+- Proof: `git grep -E "history\.(state|pushState|replaceState)" -- web/src` finds one reader (`routing.ts:44`) and two writers (`:49-50`), which always write both fields, `at` as a number. The older form was `{ from }` (`git show 5218ebc4^:web/src/routing.ts`, lines 116 and 201; from #94). `docs/architecture/web-app.md` of 5218ebc4 (#1140) gave the reason: "`history.state` outlives a release" and "An entry of an older release has none, and its back control leads to the Library". 3f025dee (#1155, 2026-12-24) took the sentence out. Need ended by d912940c (#1400).
+- What you tried to save it:
+  - A new tab, a typed address and a `#` link have the state null. The outer catch handles null, so it stays.
+  - A browser extension that writes `history.state`: the outer catch handles any foreign value.
+  - An old `{ from }` entry gives the same result through the outer catch.
+- Must keep working, and how to check it: `.nullable()` on `back` stays, because `back` is null outside an Item, and on `at` for the type of the outer default. `returnAddress` stays, see T22-7. `test/route-state.test.ts` and `test/address.test.ts` passed. `openTab` in `test/route-history.ts:36-40` can stay as it is.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2, and parts of 2 more
+
+[v2/T22.md] ### CHANGE T22-4
+- From: P14-4, P33-10, Q3-6
+- Add places:
+  - `test/route-history.ts:36-37` (`openTab`): it builds an entry with a `back` and `at: null`, a mix that no writer makes. Line 37 becomes `const entry = { address, back, at: back === null ? null : 1 };`. The parameter `back` stays, because the two rows below need it.
+  - `test/route-state.test.ts:27-28` (the rows `"/items/2"` and `"//evil.example"`): keep unchanged. They test `returnAddress` (T22-7) and then use an entry of today's form.
+- Correct: "`openTab` in `test/route-history.ts:36-40` can stay as it is" is true only in that the tests pass. The helper keeps the half-read form alive in the tests. `written` (`web/src/base/routing.ts:47-52`) always writes both fields, `at` as a number, so `back` set with `at` null exists nowhere else. Tried in a throwaway copy together with the two code changes of T22-4: `pnpm run typecheck`, `oxlint` on the changed files, `test/route-state.test.ts` and `test/address.test.ts` passed.
+- The rest holds: P14-4, P33-10 and Q3-6 name the same two code places, and the outer `.catch(...)` stays.
+
+[w6/T22.md] ### CHANGE T22-4
+- From: Q3-10
+- Correct: Keeping WholeCount.nullable() still accepts `{back:"/highlights", at:null}`. Removing the second check in `web/src/base/route-state.ts:94` assumes a property the parser does not enforce. Write at `web/src/base/route-state.ts:32` requires a number and `web/src/base/routing.ts:47-50` writes it on both paths.
+- Add places: `web/src/base/routing.ts:39-44` (EntrySchema, entryHere): require `back: z.string().nullable(), at: WholeCount`. Use safeParse and supply both nulls on failure outside the schema. Keep the nullable internal Entry, round 1 fixture change and T22-7. At `test/route-history.ts:36-39` (openTab), give entries with a supplied back a numeric at so `test/route-state.test.ts:27-28` still tests invalid return addresses.
+
+<!-- from v1/T22.md -->
+### T22-5 The second reading of the breakpoints at the window's `load` event
+- Verdict: delete now
+- Merged from: S31-1
+- What it is, and which older thing it serves: `useBands` reads the `--bp-*` widths when the app mounts and again at `load`, in case the stylesheet was not there yet. No older version is behind it. It is a second path that nothing triggers.
+- Places, all in `web/src/app/bands.ts`:
+  - `:9` and `:12-14` (`readBreakpoints`): return the mapped widths directly, type `Array<number>`
+  - `:17-18` (`bandsOf`): `limits` is no longer nullable; delete `limits === null ? [] :`
+  - `:28`: `const` instead of `let`
+  - `:39-44` (`remeasure` and its listener) and `:48`: delete
+  - No test, doc or lint exception names it.
+- Proof: the widths are constants (`design/system/tokens.css:122`). `web/src/main.tsx:6` imports the CSS, and the built `index.html` holds it as a stylesheet link in the head, beside a deferred module script. By the HTML standard that script waits for the stylesheet. Tested with a production build in Chromium with a log line in the unchanged function. CSS delayed by 3 seconds: one reading, at 3.7 seconds, with the right widths. CSS answered with 500: one reading, all zero. In every run the document was already `complete` at the first reading, so `load` never caused a second one. Brought in by d30ec59a (#12, 2026-11-04) without a reason.
+- What you tried to save it:
+  - Slow CSS: the script waits.
+  - Failed CSS: a later reading finds nothing either, and a width is never below 0, so the app gets no bands, as today.
+  - A mount before `load`: the CSS has been applied by then, so the values are the same. The `ResizeObserver` reports every change of the width.
+  - Firefox was not run. It rests on the same rule of the standard.
+- Must keep working, and how to check it: the first `measure()` and the `ResizeObserver`. Open the app at 700 px width: `data-bp` of `.app` is `narrow single medium wide`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 11
+
+<!-- from v1/T22.md -->
+### T22-6 The value `outcome` in the answer of a delete
+- Verdict: delete now
+- Merged from: S23-6
+- What it is, and which older thing it serves: `POST /api/items/{id}/delete` answers 200 with `{ "outcome": "deleted" | "gone" }`, and nothing that runs reads the value. It serves no older version; it is an unused field. This is the least important entry of this theme.
+- Places:
+  - `src/core/contract/guarded-delete-contract.ts:28` (`GuardedDeleteResponseSchema`): delete
+  - `src/features/item/http/guarded-delete-route.ts:15` (import): delete; `:56-59`: replace by `204: noContent("...")` (`noContent` is in `src/http/openapi.ts:37`); `:81`: delete; `:83`: `return c.body(null, 204);`
+  - `src/core/compose/guarded-delete.ts:27`: take out `"deleted"`; `:49`: `return { kind: "gone" }`
+  - `web/src/store/delete-api.ts:9` (import) and `:46` (parse): delete; `:45`: `case 204:`
+  - `test/guarded-delete-fixtures.ts:19`: delete; `:48`: parse only when the body is not empty; `:52` and `:54`: without `outcome`
+  - `test/guarded-delete.test.ts:21`, `:23`, `:62`: expect `{ status: 204 }`; `test/guarded-delete-session.test.ts:52`: expect `"204"`
+  - `smoke/delete-flow.ts:48`: expect 204
+  - `CHANGELOG.md:68` (under `## Unreleased`): "A repeat of the request answers `gone`" becomes "A repeat of the request answers 204 too"
+- Proof: `deleteItem` returns `gone` for both values (`web/src/store/delete-api.ts:45-48`). The route takes only the owner's session and refuses agent tokens (`src/http/access-steps.ts:54-56`), and it is not under `/api/v1`, so the published API document does not list it. No use in the Extension or the bot. Brought in by 5218ebc4 (#1140, 2026-12-24).
+- What you tried to save it:
+  - A 200 page of a proxy taken for a delete: the parse guards against it today, and the status 204 does after the change.
+  - The tests that tell a delete from a repeat: they also look in the database (`isStored`).
+- Must keep working, and how to check it: a repeated delete succeeds, because the page repeats a request that got no answer. The internal answer `gone` stays. Run the tests named above and the smoke flow.
+- Step first: none. Page and route change in one build.
+- Goes before or with: nothing. Reload open tabs after the update.
+- Rough lines that go: 10
+
+[w6/T22.md] ### CHANGE T22-6
+- From: S24-4
+- Add places: `docs/architecture/web-app.md:56` (delete settlement): replace “deleted, gone, changed or too late” with “absent, changed or too late”. Update `test/guarded-delete.test.ts:15` to say the repeat also succeeds alongside the known assertion changes.
+- Correct: The doc lists two success answers. No consumer requires the distinction. `web/src/store/delete-api.ts:45-48` returns gone for both and `web/src/store/deletions.ts:127-131` uses local doubt for the notice. Keep the agent DELETE 404 at `test/guarded-delete-session.test.ts:67`. Let pending deletes settle and reload tabs when changing the response. For 204, bypass JSON parsing and remove outcome handling at `test/guarded-delete-fixtures.ts:19,48,51-54`. Update the success assertions at `test/guarded-delete.test.ts:21,23,62` and `test/guarded-delete-session.test.ts:52`.
+
+<!-- from v2/T22.md -->
+### R1-T22-1 The second argument `session` of the smoke helper `libraryHeader`
+- Verdict: delete now
+- Merged from: P38-8
+- What it is, and which older thing it serves: the helper of the browser test takes the address of the session read as an optional argument. Nobody passes it. It is dead code; no older version is behind it.
+- Places:
+  - `smoke/library-header.ts:11` (parameter `session = "/api/session"`): delete
+  - `smoke/library-header.ts:13` (`request.get(session)`): `request.get("/api/session")`
+  - `smoke/library-header.ts:15` (`expect(answer.status(), session)`): `expect(answer.status(), "/api/session")`
+  - `smoke/saved-item.ts:71` (the only caller): no change
+- Proof: `git grep "libraryHeader"` finds one caller of this helper, `smoke/saved-item.ts:71`, with one argument. The function of the same name in `test/instance-session.ts:10` is another one. The parameter came with c93c3c4e (#1043, 2026-12-13). The callers in that commit, and those before and after 5218ebc4 (#1140) and 344f84bf (#1161, both 2026-12-24), pass one argument too. So the raw claim that 344f84bf removed the need is not right: I found no use of it in any of these versions.
+- What you tried to save it: a caller that gives a demo or a second Instance its own address. There is none, and Playwright adds the base address to the relative one.
+- Must keep working, and how to check it: the helper still sends the `threadsift-database` value of the session. `pnpm run typecheck` and `oxlint` passed in a throwaway copy with the change. The smoke flow was not run.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1 to 3
+
+<!-- from v2/T22.md -->
+### R1-T22-2 The form `saving` in the answers that the Extension's popup accepts from its worker
+- Verdict: delete now
+- Merged from: Q3-12
+- What it is, and which older thing it serves: `SaveStateSchema` checks the one answer that the background worker sends to the popup. It also accepts `{ kind: "saving" }`, which the worker never sends. It is a dead value, and no older version is behind it. The gain is very small: the word moves from the message schema to the type.
+- Places:
+  - `extension/lib/state.ts:20` (`z.object({ kind: z.literal("saving") })` in `SaveStateSchema`): delete
+  - `extension/lib/state.ts:44` (`SaveState`): becomes `{ readonly kind: "saving" } | z.infer<typeof SaveStateSchema>`
+  - Stay unchanged: `extension/entrypoints/popup/main.ts:68` (the popup shows `saving` itself), `extension/lib/save-state-facts.ts:40` (its text) and `extension/lib/text.ts:2`. The `saving` of the settings page (`extension/lib/settings.ts:26`) is another state.
+- Proof: the worker answers once, with the result of `savePage` or `failed` (`extension/lib/save-port.ts:42`, `:52`, `:57`). `git grep 'kind: "'` in `save.ts`, `save-request.ts`, `save-port.ts` and `refusal.ts` shows no `saving`. The schema has one reader, `ask(SAVE_PORT, SaveStateSchema, ...)` in `popup/main.ts:71`. It came with b5899d57 (#188, 2026-11-09), where also only the popup set `saving`.
+- What you tried to save it:
+  - A progress message from the worker: `ask` closes the port after the first message, so a `saving` answer would leave the popup at "Saving…" for good. Refusing it is better.
+  - Popup and worker of different builds: both come from one package.
+  - The table `SAVE_STATE_FACTS` needs the kind: the type keeps it.
+- Must keep working, and how to check it: the popup shows "Saving…" and then the result. `pnpm run typecheck` (it includes the Extension), `oxlint` and `test/extension-refusals.test.ts` passed in a throwaway copy with the change. Save one page with the built Extension.
+- Step first: none
+- Goes before or with: nothing. It can wait for the next Extension build.
+- Rough lines that go: 1
+
+[w6/T22.md] ### CHANGE R1-T22-2
+- From: S03-3, S15-15
+- Correct: Only the worker reads badges, after savePage returns or the catch assigns failed. Closing the popup changes delivery, never the result. The table line came with f900bc6a (#1379, 2026-12-28).
+- Add places:
+  - `extension/lib/state.ts:19-21,44` (SaveStateSchema): do the known schema removal, name the inferred terminal type SaveReply and add saving only to SaveState.
+  - `extension/lib/save.ts:11,55,69` (saveTab, savePage), `extension/lib/save-request.ts:8,14,42` (stateOf, send), `extension/lib/save-port.ts:9,39` (serveSave): use SaveReply for imports, results and the worker variable.
+  - `extension/lib/save-state-facts.ts:28-30,40-45` (SaveStateTable): omit badge only for saving and delete line 43. Keep text, tone and action. Keep `extension/lib/save-port.ts:32,65` for clearing and terminal badges and `extension/entrypoints/popup/main.ts:68-71` for local progress. Verify the revised parser rejects saving and accepts failed.
+
+<!-- from v3/T22.md -->
+### R2-T22-1 The two schemas `ArticleReadingSchema` and `MarkdownImageSchema` that nothing checks with
+- Verdict: delete now (small; behaviour does not change)
+- Merged from: P31-8
+- What it is, and which older thing it serves: two Zod schemas describe what the page reader returns. Nothing parses with them any more; they only produce two types. They checked the messages of the container's page reader until 17 November 2026.
+- Places:
+  - `src/core/kernel/article.ts:19-28` (`ArticleReadingSchema` and the type `ArticleReading`): replace by `export interface ArticleReading` with the readonly fields `title: string`, `author: string | null`, `words: number`, `postText: string`, `postedAt: number | null`, `images: ReadonlyArray<MarkdownImage>`
+  - `src/core/kernel/article.ts:16`: import `imagesIn` only, and add `import type { MarkdownImage } from "./markdown-images.ts";`. The import of `z` stays for `PublishedSchema` (`:30`).
+  - `src/core/kernel/markdown-images.ts:33-43` (`MarkdownImageSchema` and the type `MarkdownImage`): replace by `export interface MarkdownImage` with the readonly fields `start: number`, `end: number`, `destination: string`, `alt: string`, `title: string | null`
+  - `src/core/kernel/markdown-images.ts:3` (import of `z`): delete; nothing else in the file uses it
+  - The files that import the two types need no change. No test, tool or doc names the schemas.
+- Proof:
+  - `git grep -E "ArticleReadingSchema|MarkdownImageSchema"` finds only the definitions, the two `z.infer` and the one use of the second schema inside the first. Neither has a `parse` or `safeParse`.
+  - dab4b3f3 (2026-11-17, #524) removed `ArticleReadingSchema.parse` from the container's page reader and `ReplySchema`, which also used it, and took the `export` off. The schema dates from 2effa494 (2026-11-06, #29), the second one from 2ab51b74 (2026-11-09, #182).
+  - It is not a habit of the code to keep schemas only for a type: a search over all schemas whose type is inferred in `src`, `web` and `extension` found no other one without a further use.
+- What you tried to save it:
+  - Messages between the page reader's worker thread and the main thread: both ends come from the same build and use the plain type (`src/core/kernel/page-reader.ts`, `src/targets/node/page-reader.ts:70-72`). Nothing is checked there today, so nothing is lost.
+  - A page that a caller or the Extension sends: `SuppliedPage` has its own schema and is checked before it gets here.
+  - This is close to a mere change of style. It counts as a removal because a check that can never run goes away, and a reader could take it for a real one.
+- Must keep working, and how to check it: `pnpm run typecheck`. With the change these passed: `fetch-image-waits`, `markdown-tree`, `restore-image-objects`, `joined-post`, `linear-text`, `note-hostile-text`, `parsers`, `kernel-reads`, `worker-page-tags` and `source-rules`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 4
+
+<!-- from v4/T22.md -->
+### R3-T22-1 The second, longer name pattern for files in the file store
+- Verdict: delete now (small)
+- Merged from: P11-5
+- What it is, and which older thing it serves: the file store checks each name against two patterns that differ only in length: 225 characters for a file, 255 for a file still being written, whose name has 30 more characters in front (`.tmp-<24 hex>-`). The second pattern matters only for a file whose own name has 196 to 225 characters. Nothing writes one. It is a dead path; no older version is behind it.
+- Places, all in `src/core/contract/file-keys.ts`:
+  - `:49-54` (`keyPattern`) and `:56` (`KEY`): fold into one constant `KEY` with `{1,${FILE_NAME_MAX}}`
+  - `:58` (`STORED_KEY`): delete
+  - `:191-201` (`parseStoredKey`): the body becomes `return named(storeKeyOf(KEY, finalKeyOf(key))) === null ? null : storeKeyOf(KEY, key);`
+  - Stay: `FOLDER_NAME_MAX` and `FILE_NAME_MAX` (`:10-12`), `TEMPORARY` (`:60-63`), `finalKeyOf` (`:100`), `requireFileKey`, `requireStoredKey` and their callers
+  - No test, tool or doc names the second pattern.
+- Proof:
+  - Every name that is written is short. `objects/`, `exports/` and `restores/` have name patterns of at most about 50 characters (`:16-23`). Under `items/` the app makes `post-<job>-<attempt>.md` and `img-<job>-<attempt>-<position>.<ext>` (`src/core/jobs/job-rows.ts:31-38`, `src/features/item/core/made-picture.ts`). With the 30 characters in front, all stay far below 225.
+  - 657457de (#210, 2026-11-10) brought the pair in and says: "No file the app writes comes near it". Its tests with names of 225, 226 and 255 characters went with ea99975a (#215, 2026-11-10).
+  - I compared the old and the new `parseStoredKey` on 13 names under all four roots, plain and with the temporary prefix. They differ only for temporary files under `items/` whose own name is over 195 characters or is `..`.
+- What you tried to save it:
+  - A hostile zip with a long file name: a Restore does not write the file under that name. It writes `objects/<item>/<restore>-<32 hex>` (`physicalKey`, `src/core/stored-files/item-file-objects.ts:20-26`), so its temporary file is short too.
+  - A crash during a write: the leftover `.tmp-...` must stay visible to the cleanup. It does, through `TEMPORARY` and `finalKeyOf`.
+  - Cloudflare writes no temporary files (`src/targets/worker/file-store.ts:37`).
+  - The raw candidate keeps one pattern of 255 instead. Keep 225: then a zip with a name of 226 to 255 characters is refused as today, and every name that `put` accepts still fits with its prefix into the 255 that a folder allows.
+- Must keep working, and how to check it: leftovers of a crashed write are listed and cleaned, and a name that is too long is refused. With the change these passed: `sweep`, `restore-temporary-parts`, `restore-altered-zip`, `node-files-page`, `node-file-cut`, `item-file-places`, `restore-object-recovery`, `export-cleanup` and `restore-cancel`.
+- Step first: none
+- Goes before or with: independent. T10-1 relies on the limit of 225, which stays.
+- Rough lines that go: 14
+
+<!-- from w6/T22.md -->
+### R5-T22-2 Five exports with only local users
+- Class: A (retired job tests and replaced Highlight write, with three B exports grouped under the same ID)
+- Verdict: delete now
+- Merged from: Q14-70, Q14-71, Q14-100, Q14-103, Q14-104
+- What it is, and which older thing it serves: Unused module bindings, including exports for deleted tests and an old guarded write caller.
+- Places:
+  - `tools/checks/automation.ts:6` (Texts): remove export.
+  - `tools/checks/writes/write-graph.ts:20` (Call): remove export.
+  - `src/core/compose/guarded-delete.ts:20` (DeletePress): remove export.
+  - `src/core/compose/jobs.ts:8` (dueIds): destructure locally and export only executeClaimed.
+  - `src/core/kernel/guards.ts:101` (guardedWrites): remove export.
+- Proof: Symbol and import searches leave uses in those files at 64/118/174/214, 28, 37, 25 and 114/134 respectively. Texts, Call and DeletePress are B. No former consumer established for these three. Queue destructuring dates to 974e42de (#619, 2026-11-19). 28bc8046 (#1162, 2026-12-24) dropped dueIds imports. a155b0fb (#784, 2026-11-25) exported guardedWrites and ea72726c (#1451, 2026-12-30) removed its remaining external use.
+- What you tried to save it: The web DeletePress comes from deletion.ts at `web/src/store/deletions.ts:3`. Job claims use jobEngine's own dueIds at `test/job-claims.test.ts:26`. No package entry or dynamic consumer requires these names. Keep the declarations.
+- Must keep working, and how to check it: Typecheck all consumers, including tools. Guarded writes and job selection still use the same functions.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: five export modifiers or bindings.
+
+<!-- from w6/T22.md -->
+### R5-T22-3 Item sent with a too-early delete refusal
+- Class: B
+- Verdict: delete now
+- Merged from: Q4-26, S24-3
+- What it is, and which older thing it serves: An unused Item payload on one owner-only 409, present since 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `src/core/compose/guarded-delete.ts:26-31,67` (GuardedDelete, deleteItemAt): put TOO_EARLY_CODE among the cases without an Item. Split the last return.
+  - `src/core/contract/guarded-delete-contract.ts:30-33` (DeleteRefusedSchema): accept too-early with error and code like signed-in-again. Keep Item required for changed and too-late.
+  - `src/features/item/http/guarded-delete-route.ts:62,88-97` (409): correct the description and return error and code alone for too-early, before itemView.
+  - `test/guarded-delete.test.ts:48` (REFUSED): remove item from this expected answer only.
+- Proof: The published API filters to /api/v1 at `src/http/app.ts:41` and `src/http/served-document.ts:84-89`. Searching TOO_EARLY_CODE, too-early and DeleteRefusedSchema finds one page reader. `web/src/store/delete-api.ts:18-29` discards the Item before `web/src/store/library-deletions.ts:54` can reconcile it.
+- What you tried to save it: A concurrent edit takes precedence at `src/core/compose/guarded-delete.ts:51-66`. Retain that read, the deadline guard and sign-in and library checks. A doubtful retry still follows `web/src/store/deletion.ts:95-117`.
+- Must keep working, and how to check it: guarded-delete verifies 409, precedence and unchanged tables. delete-answers checks skew and reconciliation. Check that the shared parser accepts the shorter refusal and rejects a too-late reply without an Item.
+- Step first: none for stored state. Let pending deletes settle, close old tabs and serve the page and Instance together. The old parser treats the shorter answer as lost.
+- Goes before or with: coordinate with T22-6 in the shared route.
+- Rough lines that go: one response field and one test field. Splitting the cases adds lines.
+
+<!-- from w6/T22.md -->
+### R5-T22-5 Stored settings copied into the busy form
+- Class: B
+- Verdict: delete now
+- Merged from: S05-4
+- What it is, and which older thing it serves: A second, unread reference to the previous settings during Save, from 12ade1e9 (#327, 2026-11-13).
+- Places:
+  - `extension/lib/settings.ts:26` (SettingsState): remove stored only on saving.
+  - `extension/entrypoints/options/settings-section.ts:225` (submitSettings): pass only kind.
+  - `extension/entrypoints/options/settings-section.ts:264` (showLoaded): use `if (!isBusy(current))` before reading stored.
+- Proof: The saving renderer uses only text at 171-173. The form passes current.stored separately at 227. Other stored reads are narrowed to settled states or protected by isBusy at 221.
+- What you tried to save it: A pending load loses its ticket at 224 (`extension/lib/newest-request.ts:1-11`). Loads started while saving defer at 280-290 until after moveSettings at 212-215. Typing at 230-233 only checks a refusal.
+- Must keep working, and how to check it: Typecheck the Extension. Save while another options page changes storage and ensure a typed draft survives the deferred load.
+- Step first: none
+- Goes before or with: independent of popup saving.
+- Rough lines that go: two field occurrences.
+
+<!-- from w6/T22.md -->
+### R5-T22-10 Choosing a storage read failure value
+- Class: A (caller-selected success-like fallbacks retired by a86eb9d4)
+- Verdict: delete now
+- Merged from: U2-41
+- What it is, and which older thing it serves: Variation for earlier callers that passed true or an empty array.
+- Places:
+  - `web/src/base/storage-change.ts:1-15` (Distinct, readStorage, storedText): remove Distinct and the second argument and generic. Use `readStorage<Value extends NonNullable<unknown>>(read: () => Value): Value | null`, return null in catch and keep the text wrapper.
+  - `web/src/data/entered-library.ts:23-26` (enteredBefore): remove the null argument.
+  - `web/src/data/library-switch.ts:7` (removeEntriesWhere): remove null, keep the empty list on failure.
+  - `web/src/look/look-early.ts:9` (choicesWait): remove null, keep the true fallback.
+  - `web/src/look/look-queue.ts:52` (waitingChoices): remove null.
+  - `web/src/look/look-storage.ts:25` (cachedValues): remove null, keep the empty cache fallback.
+- Proof: All six readStorage calls pass null. 96be5d9c (#1099, 2026-12-20) introduced the helper. a86eb9d4 (#1385, 2026-12-28) moved fallback decisions to callers while making the failure value distinct.
+- What you tried to save it: Blocked storage and a missing key must remain distinguishable. The wrapped getItem gives undefined on failure and null on a successful miss. Preserve the type restriction against nullable successes.
+- Must keep working, and how to check it: Run refused-storage and opening-reads. Check cache writes still stop on undefined at `web/src/look/look-storage.ts:46-49`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: five plus six arguments.
+
+<!-- from w6/T22.md -->
+### R5-T22-12 Missing random word in a Look operation
+- Class: B
+- Verdict: delete now
+- Merged from: U3-27
+- What it is, and which older thing it serves: A default for an absent typed array element since 5218ebc4 (#1140, 2026-12-24).
+- Places:
+  - `web/src/look/look-storage.ts:84` (choiceAfter): destructure `[random]` without a default.
+- Proof: The immediate input to getRandomValues is a new one-element Uint32Array. A successful call returns that filled array. Line 85 stringifies the value for the operation.
+- What you tried to save it: A genuine zero survives. An unavailable or throwing generator fails before destructuring. No other tab or restored record can resize this local array.
+- Must keep working, and how to check it: Check choiceAfter produces two decimal components. String at `web/src/look/look-storage.ts:85` needs no substitute for the default. Preserve the monotonic time calculation and tie breaking.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: part of one line.
+
+<!-- from w7/T22.md -->
+### R6-T22-4 Separate reload callbacks for deleted and kept Items
+- Class: A (the former library store accepted returned Item copies in its kept callback)
+- Verdict: delete now
+- Merged from: V56-3
+- What it is, and which older thing it serves: The old store needed a separate callback to accept a returned Item before reloading. The current store accepts it in the request handler.
+- Places:
+  - `web/src/store/deletions.ts:24-25` (DeletionOutcome) replace gone and kept with one `readonly reload: () => void`.
+  - `web/src/store/deletions.ts:85` (keep) call this.outcome.reload() only when stopWaiting succeeds.
+  - `web/src/store/deletions.ts:130` (moved) call this.outcome.reload() after marking gone and ending the operation.
+  - `web/src/store/deletions.ts:156` (keeps) call this.outcome.reload() between end and tell.
+  - `web/src/store/library-deletions.ts:64-65` (libraryDeletions) supply only `reload: items.reload` for these two fields.
+- Proof: 5218ebc4 introduced distinct id and Item callbacks. In e0f70e5e the TanStack Query conversion removed the kept argument and moved copy reconciliation to send at `web/src/store/library-deletions.ts:50-56`. The sole createDeletions caller at `web/src/store/library-deletions.ts:48` now binds the identical function twice. The extra callback slot can go entirely.
+- What you tried to save it: Undo, a successful retry and a concurrent edit still need different visibility and notices. Both the app at `web/src/store/library-store.ts:35` and the harness at `test/deleting-page.ts:85-92` provide one reload with no outcome argument.
+- Must keep working, and how to check it: Run typecheck and `test/delete-answers.test.ts:38-125`. Preserve Undo, hidden membership, reload count and order, items.keep with the request timestamp and the doubted success notice at `web/src/store/deletions.ts:131`. Keep pageHides at `web/src/store/deletions.ts:95-97` cancelling without reload.
+- Step first: none
+- Goes before or with: independent of wire response and no-route changes
+- Rough lines that go: 2 net
+
+<!-- from v8/T22.md -->
+### R7-T22-1 The flag `saving` in the Extension's popup
+- Class: B
+- Verdict: delete now (small)
+- Merged from: Y54-8
+- What it is, and which older thing it serves: `save` returns at once when a save is already running. No press can cause that, because the only button that starts a save is gone by then. No older version is behind it.
+- Places, all in `extension/entrypoints/popup/main.ts`:
+  - `:20` (`let saving = false;`): delete, with the blank line after it
+  - `:65-67` (`save`: the check, the blank line and `saving = true;`): delete
+  - `:77` (`saving = false;`): delete, with the blank line before it
+  - Stay: `show({ kind: "saving" })` at `:68` and the state `saving` in `extension/lib/state.ts` and `extension/lib/save-state-facts.ts` (R1-T22-2 handles its schema). The `saving` state of the settings page is another thing.
+- Proof: `save` has two callers: the start of the page (`:80`) and the button "Try again" (`:49`). Its first step, before any `await`, is `show({ kind: "saving" })`. That state has the action `none` (`extension/lib/save-state-facts.ts:39-44`), so `replaceControls` takes the button out of the page in the same click (`extension/lib/page-look.ts:39-49`). A new button appears only when the answer is shown, and the flag is cleared in the same step. 9a7f5831 (#1387, 2026-12-28) added the flag to "refuse a second save press". The button was already replaced in the same way in that commit, so the flag was dead from the start.
+- What you tried to save it:
+  - A double click, or Enter held down on the button: the first click removes the button and moves the focus to the title. The next one finds no button.
+  - A press before the first save: the page has no button until the first answer.
+  - Two popups at once: each has its own flag, so it never guarded that.
+  - An error of `show` or `ask`: `ask` rejects into the `catch`, which shows `failed`. The flag plays no part.
+- Must keep working, and how to check it: in the copy `pnpm run typecheck`, oxlint on `extension` and `test/extension-refusals.test.ts` passed. No test runs the popup page itself. With the built Extension, save with the Instance stopped and press "Try again" twice quickly: one new save starts.
+- Step first: none
+- Goes before or with: nothing. It can wait for the next Extension build.
+- Rough lines that go: 7
+

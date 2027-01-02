@@ -1,0 +1,96 @@
+<!-- nearest known entries: T24-8, T24-3, R1-T13-2, R3-T25-5; places not in those: test/x-thread-fixtures.ts:31; places in no known entry at all: none -->
+### H04-7 Omitted quote chain in a bot answer
+- Kind: unsure
+- The bot schema supplies an empty array for missing `post.quoted`.
+- Places: `src/core/contract/x-wire.ts:125` XBotThreadSchema, `test/x-thread-fixtures.ts:31`, `bot/skills/threadsift/SKILL.md:73`.
+- Proof: 80193886 explicitly allowed pre-chain answers, checks and Pastes. The skill now calls for an explicit empty array, the X mapper supplies one at `src/features/x/core/x-api-map.ts:210` and stored threads require it at `src/core/contract/x-wire.ts:96`. A current model might still omit it. Requiring it would turn such answers into invalid input through `src/features/x/core/x-thread.ts:218` and `src/features/x/core/x-intake-answer.ts:60`. The distinct Paste default at line 134 has a live contract.
+- Needs a step first: Check whether omission remains intentional for current bot output, refresh bots and settle pending answers and checks before tightening fixtures and schema.
+
+<!-- nearest known entries: T24-6, R1-T13-2, R5-T13-1, T24-3; places not in those: src/core/contract/x-wire.ts:85-91, src/core/contract/x-wire.ts:101-125; places in no known entry at all: src/core/contract/x-wire.ts:85, src/core/contract/x-wire.ts:101 -->
+### H05-9 Identity fields in queued X bot payloads
+- Kind: removal
+- Retire displayName and profileImageUrl on root, quote and reply, and authorId on root and reply from the stored bot verification decoder only.
+- Places: `src/core/contract/x-wire.ts:54-60,77-78,85-91,101-125`, `src/core/x-verifications/x-verification-read.ts:36`, `test/x-picture-fixtures.ts:17,36-40` namedItem.
+- Proof: `src/features/x/core/x-intake-answer.ts:60,68` parses the restricted bot form before `src/features/x/core/x-intake-writes.ts:56` and `src/features/x/core/x-verify-store.ts:43,56` store it. Verification advances text at `src/features/x/core/x-verify.ts:211`. Paid API identity enters directly via `src/features/x/core/x-api-map.ts:101,178,204` and `src/features/x/core/x-api-stored.ts:35-40`. Preserve shared identity types and exercise pictures through that path.
+- Needs a step first: Drain or convert pending verification rows and move synthetic identity fixtures to the direct path.
+
+<!-- nearest known entries: T24-8, T24-3, R3-T25-5, R1-T13-2; places not in those: src/features/x/core/x-thread.ts:218-223; places in no known entry at all: src/features/x/core/x-thread.ts:218 -->
+### H05-10 Missing quoted list from bot
+- Kind: unsure
+- XBotThreadSchema fills in an omitted post.quoted, as sent before the bot learned quotes.
+- Places: `src/core/contract/x-wire.ts:125`, `bot/skills/threadsift/SKILL.md:73`, `src/features/x/core/x-thread.ts:218-223`.
+- Proof: Since #456 the instructions require an explicit empty array. A generated answer can still omit it today. Requiring it would turn that omission into a validation failure. The separate Paste form and omitted images remain current.
+- Needs a step first: Verify installed skill and pending tasks and decide whether today's generated omissions should be retried.
+
+<!-- nearest known entries: R4-T24-1, R5-T13-1, T23-7, T24-1; places not in those: none; places in no known entry at all: none -->
+### H08-2 Replacing an occupied X verification row
+- Kind: removal
+- Drop the conflict update in verificationStarted and fixtures replacing rows in place.
+- Places: src/core/x-verifications/x-verification-rows.ts:23–28, src/features/x/core/x-verify-store.ts:43, test/x-verifications.test.ts:83,105,138, test/x-verify-stored-fixtures.ts:44.
+- Proof: The preceding readingStopped deletes that Item's verification (src/features/item/core/item-reading.ts:13–23, src/core/x-verifications/x-verification-rows.ts:54). This is the only production start. Restore excludes these rows (test/backup-tables.test.ts:60). Direct test calls skip deletion.
+- Needs a step first: none.
+
+<!-- nearest known entries: T24-8, T24-3, R1-T13-2, R5-T24-5; places not in those: src/features/x/core/x-thread.ts:218, test/x-intake-bodies.ts:5, test/x-thread-fixtures.ts:32-42; places in no known entry at all: src/features/x/core/x-thread.ts:218, test/x-intake-bodies.ts:5 -->
+### Q11-10 Missing quote list on bot intake
+- Kind: unsure
+- A missing post.quoted becomes an empty list even on the bot-only path.
+- Places: `src/core/contract/x-wire.ts:125`, `src/features/x/core/x-thread.ts:218`, `test/x-intake-bodies.ts:5`, `test/x-thread-fixtures.ts:32-42`.
+- Proof: 9b0f384e introduced the bot’s quote chain. `bot/skills/threadsift/SKILL.md:73` explicitly requests [] for no quotes. Today's model might omit the field despite that instruction. The separate Paste default at line 134 serves outside callers, and missing photos are expressly allowed at skill line 74.
+- Needs a step first: finish old intake tasks and verify current no-quote Bot answers before requiring the field on intake only.
+
+<!-- nearest known entries: T24-6, R1-T13-2, T24-8, T24-7; places not in those: src/core/contract/x-wire.ts:54-65, src/core/contract/x-wire.ts:101-125; places in no known entry at all: src/core/contract/x-wire.ts:54, src/core/contract/x-wire.ts:101 -->
+### Q2-11 Rich author data in bot verification JSON
+- Kind: removal
+- Narrow the stored verification thread shape for displayName and profileImageUrl on root, quotes and replies and authorId on root and replies.
+- Places: `src/core/contract/x-wire.ts:54-65,77-78,90-91,101-125`, `src/core/x-verifications/x-verification-read.ts:36`.
+- Proof: XBotThreadSchema excludes those fields on the path through `src/features/x/core/x-intake-answer.ts:60,68,82`, `src/features/x/core/x-intake-writes.ts:56` and `src/features/x/core/x-verify-store.ts:43`. Verification edits text at `src/features/x/core/x-verify.ts:206-219`. Rich API data goes directly through `src/features/x/core/x-api-map.ts:101,178,204` and `src/features/x/core/x-api-stored.ts:29-41`. Keep that shape.
+- Needs a step first: Finish existing verifications or convert pending thread JSON.
+
+<!-- nearest known entries: R5-T24-10, R5-T31-104, R5-T01-8, R5-T07-5; places not in those: none; places in no known entry at all: none -->
+### Y02-19 Impossible empty link defaults
+- Kind: removal
+- Remove the three empty-string substitutes for missing fixture links.
+- Places: test/batch-new-links.test.ts:15–21,144–145
+- Proof: LINKS is a dense array of 60 strings produced by pageOf. No operation shortens it. Use known entries or assert their presence so a broken fixture cannot substitute a different input.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T24-6, R5-T05-2, R5-T24-8, R5-T29-111; places not in those: src/features/item/core/fetch-content.ts:41-46; places in no known entry at all: src/features/item/core/fetch-content.ts:41 -->
+### Y03-14 Second fetch status test
+- Kind: removal
+- Drop the impossible non-ok alternative after a held Item has been found, retaining the held and link checks.
+- Places: `src/features/item/core/fetch-content.ts:24-30,41-46`.
+- Proof: The sole caller of keepsHeldText obtains replaced content only when postTextOf returns a defined value. Every non-ok result yields undefined (`src/features/item/core/settle.ts:63-66`), so it already exits on the missing Item. Pass narrowed content to the helper. A current short reread can still return a link over saved article text.
+- Needs a step first: none
+
+<!-- nearest known entries: T24-6, R5-T13-1, R5-T24-5, T23-2; places not in those: src/core/contract/x-wire.ts:54-96, test/x-picture-fixtures.ts:17-43; places in no known entry at all: src/core/contract/x-wire.ts:54, test/x-picture-fixtures.ts:17 -->
+### Y04-10 Verification queue accepts API-only author data
+- Kind: removal
+- Retire displayName and profileImageUrl on queued root, quote and reply records and authorId on queued roots and replies. Preserve them on the direct X API path.
+- Places: src/core/x-verifications/x-verification-read.ts:36, test/x-picture-fixtures.ts:17-43, src/core/contract/x-wire.ts:54-96.
+- Proof: The sole producer parses XBotThreadSchema, which forbids all three fields (src/core/contract/x-wire.ts:101-126, src/features/x/core/x-intake-answer.ts:60-85, src/features/x/core/x-intake-writes.ts:56). Ranking copies identity and adds leftOut, verification changes reply text only (src/features/x/core/x-replies-ranked.ts:93-111,170-174, src/features/x/core/x-verify.ts:206-218). The API supplies identities directly via src/features/x/core/x-api-map.ts:134,178-179,204-205 and src/features/x/core/x-api-stored.ts:40. The picture fixture injects names into the queue artificially.
+- Needs a step first: drain or convert existing verifications and seed picture tests via API data or published author rows. Use a strict queue schema, retaining leftOut, numeric dates and unreadable-row handling.
+
+<!-- nearest known entries: T24-8, T24-1, T24-6, T24-3; places not in those: src/features/x/core/x-thread.ts:218; places in no known entry at all: src/features/x/core/x-thread.ts:218 -->
+### Y10-2 Missing quote list on bot intake
+- Kind: unsure
+- The bot callback accepts a post without quoted, the pre-bot-v8 form, as an empty chain.
+- Places: src/core/contract/x-wire.ts:125 (XBotThreadSchema), src/features/x/core/x-thread.ts:218–219, src/features/x/core/x-intake-answer.ts:60.
+- Proof: Commit 9b0f384e introduced the bot quote chain. The skill requires [] even for no quote (bot/skills/threadsift/SKILL.md:73). But d912940c kept the wire default while dropping the stored default. A current model may omit the field. The tree cannot establish whether accepting such answers is still wanted. Keep the separate Paste default at line 134 because the current agent contract omits quoted (src/features/paste/http/save-route-text.ts:9).
+- Needs a step first: Confirm whether the bot must tolerate omissions. If tightening, update the installed skill, settle pending callbacks and give valid bot fixtures explicit quote lists. Missing lists will then fail normal schema validation.
+
+<!-- nearest known entries: R5-T24-1, R2-T16-1, R5-T16-1, R5-T15-3; places not in those: src/core/contract/read-outcome.ts:6, src/core/contract/read-outcome.ts:14, src/core/contract/read-outcome.ts:27, src/core/contract/shown-status.ts:56, web/src/paste/paste-card.ts:100; places in no known entry at all: src/core/contract/read-outcome.ts:6, src/core/contract/read-outcome.ts:14, src/core/contract/read-outcome.ts:27, src/core/contract/shown-status.ts:56, web/src/paste/paste-card.ts:100 -->
+### Y44-6 Item failure routed through the fetch outcome
+- Kind: removal
+- Remove the separate reason input and branch from readOutcomeOf, including the reason-only gave-up and rate-limited alternatives in ReadCause and noteOfCause. Keep the actual Item reason and failed status.
+- Places: src/core/contract/read-outcome.ts:6,14,27,32, src/core/contract/shown-status.ts:56,84, web/src/paste/paste-card.ts:55-56,100
+- Proof: A non-null reason makes the status failed (src/core/jobs/item-status.ts:7-16), handled before shownStatus asks for the read outcome. In Paste, failed Items can reach noteOf but reasonOf uses failureTitleOf directly, saved is null without an X note and an X note bypasses noteOfCause (web/src/paste/paste-card.ts:91-110,144-172,240-252). Retry callers use ready Items only (:75-84,190-195,205-219,256-262). Retain reason explicitly in ShownStatusInput and keep fetch timeout/network cases.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T24-6, R4-T24-1, R5-T21-16, T24-5; places not in those: src/features/x/core/x-verify-store.ts:73-90; places in no known entry at all: src/features/x/core/x-verify-store.ts:73 -->
+### Y54-3 Missing precondition in verified thread publication
+- Kind: removal
+- Drop the fallback SQL constant 1 and the undefined-precondition branch of the rebuild decision. Keep both race checks.
+- Places: src/features/x/core/x-verify-store.ts:73-90 (guarded).
+- Proof: The only external caller passes a settled thread (src/features/x/core/x-verify-publish.ts:85-99). Thread media preserves the content kind (src/features/item/core/store-media.ts:56-68,89-106). Thread text is a string or null (src/features/item/core/settle.ts:33-34), so it bypasses the undefined shortcut at src/features/item/core/item-publish.ts:82 and reaches storedSequence at lines 90-108. That always supplies a precondition and rebuilds to another anchored outcome (src/features/item/core/publish-sequence.ts:104-125, src/core/jobs/job-outcome.ts:148-149). The separate rebuild when reply counts change remains necessary.
+- Needs a step first: none
+

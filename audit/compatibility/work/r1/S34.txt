@@ -1,0 +1,197 @@
+# S34: store listing, Extension build config, bot files
+
+Applies to every candidate below that touches a file of `bot/`: the released files are pinned by hash, so the edit ends with `tools/bot-release.sh release` (new number, `bot/VERSION`, `bot/RELEASE.sha256`, `bot/SHA256SUMS`, both pins and `src/features/ai/core/expected-bot-release.ts`), then the tag. The past entries of `bot/CHANGELOG.md` stay.
+
+### S34-1 The three old API addresses of the bot script
+- Kind: removal
+- What / which older thing it serves: the script calls `/api/items`, `/api/items/batch` and `/api/topics`, which moved to `/api/v1`. The server keeps a map only for the installed script.
+- Places: `bot/scripts/threadsift.sh:31-34`, `:37` (`route_of`); `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27`; `src/targets/node/index.ts:7`, `:22`; `AGENTS.md:46` (the exception); `docs/architecture/extension-and-threadsift-bot.md:3` (the exception); `roadmap.md:27`. Callers that lean on the map: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`.
+- Proof: fc8e5564 (2026-12-30, #1449) moved the calls and says "The installed bot script calls three old addresses, so one map answers them". The routes themselves are registered only under `/api/v1` (`test/openapi.test.ts:192-207`). `git grep` finds no use of the old addresses in `web/src`.
+- Must keep working: check, topics, search, save and bookmarks-send of the bot; the container and the Worker must both route `/api/v1`. The outer Hono app of the container then needs no `getPath`. The script's other addresses (`/api/ai-tasks/...`, `/api/bot/install`, `/api/imports/x-bookmarks-marker`) are the current ones and stay.
+- Needs a step first: change the script and release the bot, let the owner's Bot install it, then remove the map. Check: Settings, Threadsift bot, shows the new release as "Bot version". `/api/ai-tasks` and `/api/bot/install` do not use the map, so a Bot left behind can still answer a task and update itself. An old address answers 404 afterwards.
+- Confidence: high
+
+### S34-2 The kind `proposals` for a Tidying, and four dead kinds in the skill
+- Kind: removal
+- What / which older thing it serves: the installed skill refuses a kind it does not know, so the Instance sends `tidy` as `proposals`. The skill still names `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, whose features are gone.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`); `src/features/ai/core/ai-task-read.ts:7`, `:38`; `src/features/ai/core/bot-task-send.ts:10`, `:62`; `docs/architecture/ai-tasks-and-providers.md:36`; `bot/skills/threadsift/SKILL.md:61`; `test/bot-kinds-apply.test.ts:38`; `roadmap.md:27`. Also the whole test `test/bot-task-route.test.ts:128-140` ("a closed task of a kind that is gone, so the bot cleans up"): only an earlier build can have stored such a task.
+- Proof: `src/core/contract/job-contract.ts:7` holds `related_pick` and `tidy`, not the four. f83b25e0 (2026-12-30, #1435) removed Proposals and ccddf067 (2026-12-30, #1436) removed Topic pages. `kindForBot` is the only source of `proposals` on the wire.
+- Must keep working: `tidy`, `digest`, `related_pick` and `x_intake`. The skill's line must name `tidy` in place of the four. The rule "any other kind: `unsupported-kind`" stays, because it refuses.
+- Needs a step first: release a skill that knows `tidy`, and let the owner's Bot install and SAVE it (one chat turn), before `kindForBot` goes. Check: Settings, Threadsift bot, shows the new release and not the "still uses the older skill" text. Let open AI tasks end first; read-only: `select kind, count(*) from ai_tasks where state in ('running', 'reported') group by kind`.
+- Confidence: high. For the test, medium: that a closed task answers 409 is current behaviour, so check that another case covers it with a current kind.
+
+### S34-3 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: a Digest had a Summary until 71e9f1fc.
+- Places: `bot/skills/threadsift/SKILL.md:121`; `roadmap.md:27` names it.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`. It is a plain `z.object`, so the field is dropped without a word. 71e9f1fc (2026-12-30, #1441) removed the Summary and says "A caller that still sends a `summary` or longer lists is not refused". `test/bot-skills-examples.ts` parses the example and passes only because of that leniency.
+- Must keep working: the example still parses (`test/bot-skills.test.ts`).
+- Needs a step first: none. If `SuppliedDigestSchema` is also made strict, the new skill must be saved in the Bot first, or its Digests answer 400.
+- Confidence: high
+
+### S34-4 Named import cursors: the table `imports`, `GET /api/imports/{name}` and `import` of the batch call
+- Kind: removal
+- What / which older thing it serves: two clients that are gone. The Import page of the web app stored its place there, and so did older bot releases (`x-bookmarks`, `x-bookmarks-all`). Today's script sends only `links` and keeps its window in `bookmark_window`.
+- Places: `src/features/paste/http/import-route.ts` (whole file), `src/http/routes.ts:31`, `:59`; `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:3`, `:22`, `:39`, `:266`, `:284-288`, `:295`, `:301` (`pasteLinksThenSaveCursor`); `src/features/paste/http/batch-routes.ts:12-13`, `:41`, `:46`, `:51`, `:54`, `:62`, `:71`, `:75`, `:92`; `src/features/paste/core/paste-refusal.ts:36` (", and so does the import cursor"); `src/core/contract/batch-wire.ts:4`, `:17`, `:21`, `:33`; `src/core/contract/import-contract.ts:5-7`, `:11-38` (with the reserved-name `refine`), `:64`, `:68-72`; `src/core/schema/import-tables.ts:7-11`, `src/core/schema/schema.ts:30`; `src/features/backup/core/backup-tables.ts:151-156`; `src/features/backup/http/restore-route-text.ts:41`, `:71` ("Import cursors"); `migrations/0000_library.sql:289`, `:1163-1173` (table and three triggers); `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`; `docs/architecture/export-backup-and-restore.md:44`. Tests: `test/batch.test.ts`, `test/restoring.test.ts:28-44`, `test/token-budget.test.ts:76-113`, `test/token-scopes.test.ts:116-120`, `:183`, `test/waiting-links.test.ts:132`, `:174`, `:187`, `:548`, `test/restore-limits.test.ts:100-126`, `test/restore-row-rules.test.ts:85`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`, `test/table-rows.ts:137`.
+- Proof: `git grep` for `api/imports`, `ImportStateSchema`, `ImportWriteSchema` and `previousUpdatedAt` over `web`, `extension`, `bot`, `smoke`, `skills` finds only the bot's fixed address for the window. ac93e6a2 (2026-11-11, #234) added it; 548aec19 (2026-11-11, #247) used it for the Import page; 623d12bd (2026-12-30, #1443) removed that page ("The page `/import` is gone"); d912940c (2026-12-28, #1400) removed `body["import"]` and the names `x-bookmarks` from the script. `skills/threadsift-api/SKILL.md` never mentions it, and the served API document lists only `/api/v1` (`src/http/served-document.ts:84-89`), so an agent can learn to write a cursor but not how to read one back.
+- Must keep working: `POST /api/v1/items/batch` with `links`; `GET` and `PUT /api/imports/x-bookmarks-marker` with `BookmarkWindowSchema`, `BATCH_LINKS_MAX`, `BOOKMARK_PAGES`; the table `bookmark_window`. `test/restore-limits.test.ts` uses the table only as a place for one huge row and needs another one.
+- Needs a step first: stored data: the table is in the Export, so its removal belongs in the one baseline, and an Export from before it no longer restores. Check: `select name, cursor, updated_at from imports`; any row is only a finished or abandoned import place. If the owner runs a script of his own that sends `import`, it must stop. Decide what an `import` field then meets: `BatchRequestSchema` is not strict, so it would be ignored in silence.
+- Confidence: medium to high. No client in the repository uses it. The one open point is whether the documented `import` field is wanted as an offer to agents, which the owner can say.
+
+### S34-5 `x-bookmarks-marker` as the name of the window
+- Kind: removal
+- What / which older thing it serves: "marker" set the new window apart from the old named cursor `x-bookmarks`, when both were rows of `imports`. The window has its own table now, so the name and the reserved-name rule are what is left of that.
+- Places: `bot/scripts/threadsift.sh:35-36`; `src/core/contract/import-contract.ts:9`, `:17-19`; `src/features/paste/http/bookmark-window-route.ts:22`, and the words "bookmark marker" in the 409 text; `test/bookmark-window.test.ts:8`, `test/bot-bookmark-sync-harness.ts:28`, `test/openapi.test.ts:198`, `:205`, `test/served-reads.test.ts:27`; "marker" in `bot/skills/threadsift/SKILL.md:154`, `:156`.
+- Proof: a6bbff8a (2026-12-03, #911) added the second name beside `x-bookmarks`; b18827cf (2026-12-20, #1092) gave the window its own table; d912940c (2026-12-28, #1400) removed `x-bookmarks`.
+- Must keep working: the route itself. The `refine` falls with S34-4. A new address is only a rename and is optional.
+- Needs a step first: for a new address, the Bot must run the script that calls it. Until then a sync ends `failed` or without a window.
+- Confidence: high for the `refine` once S34-4 is done; low value for the rename
+
+### S34-6 Running without `flock` or `timeout`
+- Kind: removal
+- What / which older thing it serves: bots set up before bot-v14, whose setup did not ask for `flock` and `timeout`.
+- Places: `bot/scripts/threadsift.sh:270-275` (the `told-no-flock` branch), `:338`, `:399`, `:573`, and `flock` in the list of `:782`. The file `~/threadsift/state/told-no-flock` on the Bot's computer.
+- Proof: eb28253e (2026-11-29, #885) made the locks and added the check to setup in the same change; d64a5542 (2026-11-29, #847) added `timeout` to it. Today no path installs the files without `flock`: both bootstrap lines run `flock -w 30 9` under `set -e` before they download (`bot/skills/threadsift-setup/SKILL.md:17`, `bot/skills/threadsift/SKILL.md:188`), and `released` needs it too. `bot/setup.md:6` stops when either tool is missing. No test covers the branch: `git grep told-no-flock` finds only the script.
+- Must keep working: the lock of a task, the pruning under the lock, the 120-second end of an update. Without the branch a missing `flock` ends in `lock_task` as a failed lock, so the task command prints `failed`, which is a refusal.
+- Needs a step first: none on a Bot that ran today's setup. Check on the Bot's computer: `command -v flock timeout`, and that `~/threadsift/state/told-no-flock` does not exist.
+- Confidence: high for `flock`, medium for `timeout`, because only the setup text and no command enforces it
+
+### S34-7 The word `older` and the state `ahead`: a bot newer than its Instance
+- Kind: removal, my choice
+- What / which older thing it serves: an Instance that was rolled back to an older build, or not yet updated. d64a5542 says so: "An Instance rolled back to an older build cannot move the bot back by itself: the bot installs nothing, tells the owner once, and Settings says the bot runs a newer release".
+- Places: `bot/scripts/threadsift.sh:409`, `:411` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:826-831` (`older` in `stale_notices_dropped`), `:880-883`; `bot/skills/threadsift/SKILL.md:43`, `:181` (`On older <tag>`); `bot/update.md:6`; `bot/skills/threadsift-setup/SKILL.md:21` ("including `older <tag>`"), `:23`; `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `src/features/ai/http/bot-install-routes.ts:36`; `web/src/settings/bot-update-text.ts:18-19`, `:44-45`; `test/bot-install.test.ts:42`, `:57`; `test/bot-script-events.test.ts:143-159` (the word only).
+- Proof: the bot installs only what the Instance names, so with one build of each part its release is never above the expected one. It is above only after a rollback of the Instance, or when the template was published and imported before the Instance was updated.
+- Must keep working: the refusal to move back (`settled`, `:853`) stays, because it refuses an incompatible release. It needs some word that installs nothing, for example `current` or `failed`. `stateOf` must then not call a newer bot `waits`, whose text says "on an older release".
+- Needs a step first: none. The owner updates the Instance before the Bot.
+- Confidence: medium. What he loses: after a rollback nothing says why the bot does not follow.
+
+### S34-8 The copy of `SHA256SUMS` in `~/threadsift`
+- Kind: removal
+- What / which older thing it serves: the first bootstrap line downloaded straight into `~/threadsift` and checked the files there, so the list had to lie beside them.
+- Places: `SHA256SUMS` in `for f in SHA256SUMS setup.md update.md threadsift.sh; do mv ...` of `bot/skills/threadsift-setup/SKILL.md:17` and `bot/skills/threadsift/SKILL.md:188`.
+- Proof: the old line is in `git show 63814220:bot/skills/threadsift/SKILL.md` (line 103). 1fe0492b (2026-12-07, #971) moved the check into the private folder and kept the copy. `bot/scripts/threadsift.sh` never names `SHA256SUMS`, and `RELEASED` (`:26`) lacks it, so the first self-update leaves a list that no longer matches. No bot text tells anyone to read it.
+- Must keep working: the download and check of the list in the stage folder, and `bot/SHA256SUMS` in the repository. That list stays apart from `RELEASE.sha256`, because the skill pins its hash and `RELEASE.sha256` holds the hash of the skill.
+- Needs a step first: none. The owner may delete `~/threadsift/SHA256SUMS`.
+- Confidence: high
+
+### S34-9 `update.md` asks for an Instance URL memory that is missing
+- Kind: removal
+- What / which older thing it serves: bots installed before bot-v6, which had no such memory.
+- Places: `bot/update.md:3`, everything after "Installed version: `~/threadsift/VERSION`."
+- Proof: 4cd508a7 (2026-11-15, #425) added it, and the entry bot-v6 in `bot/CHANGELOG.md:90` says that a bot without the memory asks "in later "update threadsift" runs". Today `bot/setup.md:4` asks for the address and `:20` saves it.
+- Must keep working: a setup that stopped before step 9, or a memory the owner deleted, still leaves no memory. The skill handles that by itself before each link (`bot/skills/threadsift/SKILL.md:131`), so the update loses nothing.
+- Needs a step first: none. Check: ask the Bot which Instance URL it remembers.
+- Confidence: medium to high
+
+### S34-10 "only a new install gets the 3-hour schedule"
+- Kind: removal
+- What / which older thing it serves: routines from before bot-v3, which had another schedule.
+- Places: `bot/update.md:12`, the words from "an update never changes the schedule" to "from `setup.md`".
+- Proof: c4239e49 (2026-11-13, #355) brought the sentence together with the 3-hour schedule; the entry bot-v3 (`bot/CHANGELOG.md:106`) says "a new install runs the sync every 3 hours while an installed bot keeps the schedule of its routine".
+- Must keep working: "Keep the trigger, schedule, and paused state", because the owner can change the schedule himself.
+- Needs a step first: none
+- Confidence: medium
+
+### S34-11 The setup skill's warning about an older installed `update.md`
+- Kind: removal
+- What / which older thing it serves: files of a release before bot-v19, whose update guide acknowledged a skill before the save was reported.
+- Places: `bot/skills/threadsift-setup/SKILL.md:19`, the words "and never follow the installed `~/threadsift/update.md`, whose wording of the save may be older than this skill".
+- Proof: 1fe0492b (2026-12-07, #971) added the warning and fixed that wording in `update.md` in the same change (now `bot/update.md:11`: "Only after it reports that the save succeeded"). Every release since carries the fixed text.
+- Must keep working: the rest of the paragraph. A second Bot on the shared computer with a template of another release is a normal case, because the script updates itself and the template does not.
+- Needs a step first: the shared computer runs bot-v19 or later. Check: `cat ~/threadsift/VERSION`.
+- Confidence: medium. The order in that paragraph (address, token, `check`, then `update`) must stay clear without the warning.
+
+### S34-12 A stored bookmark window of another shape counts as empty
+- Kind: removal
+- What / which older thing it serves: no input of today. When the stored window does not parse, the run goes on with an empty one and says nothing.
+- Places: `bot/scripts/threadsift.sh:188-189` (the condition in `start`).
+- Proof: a6bbff8a (2026-12-03, #911) wrote it when the value was free text in `imports`. Today every write passes `BookmarkWindowSchema`: the route (`src/core/contract/import-contract.ts:46-57`) and Restore (`src/features/backup/core/restore-cell-schemas.ts:34-37`). It has the same limits as the script: 20 pages, 100 ids, 30 digits.
+- Must keep working: a first sync without a window (404, `none`) starts empty, and an invalid `updatedAt` is still refused. An unconditional `old = pages`, or an exit as for `updatedAt`, does it.
+- Needs a step first: none. Check: a sync that prints `ok`, and `select length(pages) from bookmark_window`.
+- Confidence: medium. The branch is proven dead; its link to an older version is not.
+
+### S34-13 A task id sent as text
+- Kind: unsure
+- What / which older thing it serves: a `taskId` that is a string in the webhook event. The Instance sends a number.
+- Places: `bot/scripts/threadsift.sh:502` (`(int, str)`), `:504`; the string ids in `test/bot-script-events.test.ts:26-32`, `:36`.
+- Proof: `webhookBodyOf` (`src/features/ai/core/bot-task-send.ts:60-66`) writes `task.id`, typed `number` (`src/core/contract/grok-bot-contract.ts:174`). The script took both from its first version, f2fc4bc3 (2026-11-13, #342), so no older sender is known.
+- Must keep working: the refusal of every hostile id.
+- Needs a step first: none
+- Confidence: low. The Bot's model types the event into the file, and it might quote the number. Reading a few real event files would settle it.
+
+### S34-14 A bot tag without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: tags before bot-v14, which had no such file.
+- Places: `tools/bot-release.sh:56` (`|| { printf none; return 0; }` in `manifest_hash_at`).
+- Proof: d64a5542 (2026-11-29, #847) added the file and this line together. The function is only asked about the tag that `SKILL.md` pins, `bot-v24` now (`:202`, `:242`, `:252`).
+- Must keep working: a mismatch still stops `refresh`, `check` and `published`. Without the line a missing file gives the hash of empty text, which matches nothing.
+- Needs a step first: none
+- Confidence: medium to high
+
+### S34-15 Store page: rules for required host permissions and for a check that is gone
+- Kind: removal
+- What / which older thing it serves: the Extension's content scripts for Reddit and for the relay, and a check that compared this page with the manifest.
+- Places: `extension/store-listing.md:3`: "required host permission (of `host_permissions` or a content script's `matches`)", "A required host permission needs a heading `` Required host permission `<pattern>` `` of its own." and "No check compares this page with the manifest, so".
+- Proof: `extension/wxt.config.ts:46-58` declares only `optional_host_permissions` and no content script. 1a54df54 (2026-12-30, #1438) removed `relay.ts`, `fill.ts` and `content-scripts.ts`. No heading "Required host permission" is on the page. The rule came with 2b3260b2 (2026-11-28, #852), and 5a4f4fcb (2026-12-29, #1430) removed the check.
+- Must keep working: the headings of the permissions that exist, and "compare them when a permission changes".
+- Needs a step first: none
+- Confidence: medium. The sentence would help again if a required host permission came back.
+
+### S34-16 The Extension reads content scripts from its own manifest
+- Kind: removal
+- What / which older thing it serves: earlier builds of the Extension with a content script in the manifest, whose hosts could not be given back.
+- Places: `extension/lib/access.ts:14`, `:18`, `:22` (the `scripts` half of `requiredOrigins`). Outside this share; found through `extension/wxt.config.ts`.
+- Proof: `extension/wxt.config.ts:46-58` declares no `content_scripts`, and the entry files are the background, the popup, the options page and `extension/entrypoints/capture.ts`, which a toolbar press injects. 12ade1e9 (2026-11-13, #327) added the field; 1a54df54 (2026-12-30, #1438) removed the last content scripts.
+- Must keep working: `host_permissions` in the same function. The shipped manifest has none, but `tools/extension-chrome-save.ts:41-55` writes them into a copy, and without that half the worker would try to remove them.
+- Needs a step first: none
+- Confidence: medium to high. A look at the built `manifest.json` for `content_scripts` settles it.
+
+### S34-17 Giving back hosts when the Extension is installed or updated
+- Kind: removal
+- What / which older thing it serves: an installed older Extension that holds reddit.com or another host. 1a54df54 (2026-12-30, #1438): "The Extension asks for no access to reddit.com and gives back what it holds when it updates".
+- Places: `extension/entrypoints/background.ts:14-16` (`onInstalled`). Outside this share.
+- Proof: a new install holds no host, because all are optional (`extension/wxt.config.ts:51`). A save of settings calls `reconcileAccess` itself (`extension/lib/change.ts:1`).
+- Must keep working: `onStartup` (`:11-13`), which finishes a removal that a stopped worker left.
+- Needs a step first: update the owner's Extension once and open its details page in the browser: the site access must list the Threadsift host only.
+- Confidence: medium. The listener is older than the Reddit removal (12ade1e9, 2026-11-13, #327), and an update in the middle of a save also reaches it; the next browser start would then clean up later.
+
+## Looked old but stays
+- `bot/scripts/threadsift.sh:47`, `:57-60` (`refused_with`): today's script tells a missing Read, a missing Delete and a foreign token apart by these sentences, and today's Instance sends them (`agent-token-contract.ts:67`, `bot-install-routes.ts:33`, `paste-refusal.ts:130`).
+- `bot/scripts/threadsift.sh:5-6` (closed standard input): a property of the Bot's shell, not of a version.
+- `bot/scripts/threadsift.sh:349-370` (pruning): crashed runs, unanswered tasks and stopped updates leave these files today.
+- `bot/scripts/threadsift.sh:479`, `:802` (`skill-version` falls back to the installed tag): a fresh install from the bootstrap line has no such file.
+- `bot/scripts/threadsift.sh:843-848` (`whole`): the bootstrap line installs three files, and `update` adds the changelog and the routine texts of the same release.
+- `bot/scripts/threadsift.sh:769-778`, `:833-841` and the notice `routines`: an update may not change a routine, so the owner must hear of it. This is the normal way to update.
+- `refused <tag>`, `waits <tag>`, `skill-waits`, `skill-staged`, `skill-saved`: the normal self-update, with its check against tampered files and the skill that only a chat turn can save.
+- `src/features/ai/core/bot-release-wake.ts`: the normal update while bookmark sync is paused. Item 3 of the roadmap changes how it wakes the bot.
+- `bot/SHA256SUMS` beside `bot/RELEASE.sha256`: the skill cannot pin a list that holds its own hash.
+- `bot/skills/threadsift/SKILL.md:188`, "this install is newer": the installed files can be newer than a skill that still waits to be saved.
+- `bot/skills/threadsift-setup/SKILL.md:12-27`, the branches for files that exist: a second Bot on the shared computer, and a template older than the self-updated files.
+- `bot/skills/threadsift/SKILL.md:131-132` (no memory, `differs`): a setup that stopped early, a deleted memory or a changed address.
+- `bot/README.md:9`, `:11`, `:23`, `:46`: dated tests that explain today's two skills, the limit of a call and the publish steps.
+- `bot/README.md:29`: the order of tag and Instance release, and the Instance that waits for the tag, are the normal release.
+- `bot/profile.md`, `bot/routines/*.md`: only current features. `setup.md` repeats both prompts because the bootstrap line does not fetch the routine files.
+- `bot/CHANGELOG.md`: history, and `update.md` step 5 reads it to the owner.
+- `extension/wxt.config.ts:14` (`strict_min_version` 140): the first Firefox with `data_collection_permissions`; a platform limit.
+- `extension/wxt.config.ts:44` (`charset: "ascii"`): Chrome refuses a script with the raw character U+FFFF.
+- `extension/store-listing.md:5` (Firefox keeps the first summary) and `:42` (Verified CRX uploads): how the stores work today.
+- `extension/store-listing.md`, the sentences on Reddit tabs: the current rule that such a tab sends only its address.
+- `extension/store-public-key.pem`: read by the signing tools through `tools/extension-files.ts:38`.
+- `extension/tsconfig.json`: options of the current build only.
+
+## Files
+- extension/store-listing.md: read
+- extension/store-public-key.pem: read
+- extension/tsconfig.json: read
+- extension/wxt.config.ts: read
+- bot/CHANGELOG.md: read
+- bot/README.md: read
+- bot/RELEASE.sha256: read
+- bot/SHA256SUMS: read
+- bot/VERSION: read
+- bot/profile.md: read
+- bot/routines/threadsift-bookmarks.md: read
+- bot/routines/threadsift-webhook.md: read
+- bot/scripts/threadsift.sh: read
+- bot/setup.md: read
+- bot/skills/threadsift-setup/SKILL.md: read

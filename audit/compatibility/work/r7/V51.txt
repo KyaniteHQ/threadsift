@@ -1,0 +1,101 @@
+### V51-1 Missing scopes in the token test title
+- Kind: removal
+- Drop the optional chain and “no scopes in its request” alternative in the generated title.
+- Places: test/token-scopes.test.ts:163 (tokenCases).
+- Proof: d912940c replaced the omitted-scopes row with explicit Read and Add. All eight rows require scopes (test/token-scopes.test.ts:56–71,197), and src/core/contract/access-wire.ts:85 rejects omission. The “listed default” fixture at test/token-scopes.test.ts:226,233 still tests listing explicit scopes supplied by test/agent-token.ts:16. Keep that assertion.
+- Needs a step first: none
+
+### V51-2 Reddit thread comparison
+- Kind: removal
+- Remove “like a Reddit thread” from the X suite description.
+- Places: test/x-thread-storage.test.ts:20.
+- Proof: 1a54df54 retired Reddit thread ingestion. Only X links take thread content (src/features/paste/http/save-route-text.ts:9). The tests exercise X storage, display, replacement and deletion, all still current.
+- Needs a step first: none
+
+### V51-3 Extra fields on budget links
+- Kind: removal
+- Drop the fourth parameter of addLink, its empty default, the spread and the Json type import.
+- Places: test/token-budget-fixtures.ts:3,26–31.
+- Proof: All calls pass three arguments in test/token-budget.test.ts:37,40,46,69,70,122, test/token-budget-race.test.ts:22, test/token-list.test.ts:48,54,55,63 and test/token-budget-paths.test.ts:39,44. The page and thread requests use separate helpers at test/token-budget-paths.test.ts:20–27.
+- Needs a step first: none
+
+### V51-4 Unused wait reason in the X room probe
+- Kind: removal
+- Remove wait_reason from this SELECT and ReadSchema only.
+- Places: test/x-api-room.test.ts:17,56 (reads).
+- Proof: The probe parses the nullable string but neither test uses its value. They observe due_in, state, x_note and fetch_result (test/x-api-room.test.ts:78–91,112–118). Keep the job column and the independent reason checks at test/x-reader-waits.test.ts:59 and test/x-paid-read-once.test.ts:250.
+- Needs a step first: none
+
+### V51-5 Missing last segment in the X stub
+- Kind: removal
+- Drop the empty-string fallback for the last element of pathname.split("/").
+- Places: test/x-api-room.test.ts:39.
+- Proof: Splitting a string on a literal slash always yields at least one string. Even an empty path or trailing slash supplies an empty string, so at(-1) cannot be undefined. Using slice after the last slash also returns a string.
+- Needs a step first: none
+
+### V51-6 Second check for a kept comment
+- Kind: removal
+- Drop the empty-array alternative and repeated kind check in the author and body assertion.
+- Places: test/x-thread-storage.test.ts:73–86.
+- Proof: The preceding deep equality already requires a comment with the child id. The synchronous find selects exactly that kind from the same parsed nodes. A missing comment fails the first assertion. Keep the author and body comparison, narrowing with an existence assertion if needed.
+- Needs a step first: none
+
+### V51-7 Empty image title in sample data
+- Kind: removal
+- Drop the missing-page and missing-title alternative when building the picture Markdown.
+- Places: tools/sample-instance/seed.ts:59–65 (pasteAll).
+- Proof: Every named picture belongs to a page with a title (tools/sample-instance/library-articles.ts:5–114). The X and hard Items supply no picture. Even a missing page would discard the entire art string at line 65. Build it inside the page branch, where src/core/contract/supplied-page.ts:20 requires a title. Keep pages without pictures.
+- Needs a step first: none
+
+### V51-8 Second screenshot theme default
+- Kind: removal
+- Drop the fallback to DEFAULTS.theme in shoot.
+- Places: tools/screenshots/shoot.ts:171.
+- Proof: The CLI already defaults to light. The immutable lookup at tools/screenshots/shoot.ts:97–102 throws for an unknown theme before shootAll can run. Keep both CLI default and rejection.
+- Needs a step first: none
+
+### V51-9 Synthetic article path
+- Kind: removal
+- Drop the substitute slash for a missing HTTP request URL.
+- Places: tools/extension-save-target.ts:47 (serveArticle).
+- Proof: Only the Node HTTP server created at tools/extension-save-target.ts:55–57,200–203 invokes this listener. Node’s parserOnHeadersComplete assigns incoming.url from the parsed URL or the accumulated URL string before dispatch. Invalid requests that fail parsing never reach serveArticle. Narrow the shared IncomingMessage type at the listener if needed.
+- Needs a step first: none
+
+### V51-10 Synthetic HTTP status zero
+- Kind: removal
+- Drop the zero fallback for the forwarded Instance status.
+- Places: tools/extension-save-target.ts:76 (forwarding).
+- Proof: Node’s client parser assigns incoming.statusCode before dispatching the response callback. A failed connection or unparseable response takes the error path at tools/extension-save-target.ts:81–83. Zero cannot serve as a valid writeHead status. Keep error handling and assert presence if required by the shared HTTP type.
+- Needs a step first: none
+
+## Looked old but stays
+- test/tidying-fixtures.ts:32 allows omitted undone because src/features/catalog/core/tidy-kind.ts:89 omits empty history. The empty steps in tools/sample-instance/seed-tidying.ts:17 represent current agent corrections (src/features/catalog/core/correction.ts:26,120).
+- test/token-scopes.test.ts:255–285 checks refusal of corrupt stored scopes and makes the affected token identifiable for revocation.
+- test/waiting-links.test.ts:544 uses previous null for insert only. Omission allows overwrite (src/features/paste/core/import-cursor.ts:30–33). Current crashes and Restore also require claim and library checks.
+- test/x-paid-read-once.test.ts:54–77 models an unpaid X link saved before reader setup. Auto can choose no reader (src/features/x/core/x-settings.ts:31–32), and src/features/x/core/x-owed-reads.ts:18–27 excludes paid reads even after a crash.
+- test/x-intake-stale.test.ts:23–48 and test/x-withdraw-restore.test.ts:14 cover same-build replacement and Restore races.
+- tools/extension-save-target.ts:141 includes Delete because two concurrent page saves can encounter an existing copy (tools/extension-chrome-save.ts:163, extension/lib/text.ts:18–19).
+
+## Files
+- read `~/.cache/threadsift-compat/src/test/tidying-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/token-budget-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/token-budget-paths.test.ts`
+- read `~/.cache/threadsift-compat/src/test/token-budget.test.ts`
+- read `~/.cache/threadsift-compat/src/test/token-list.test.ts`
+- read `~/.cache/threadsift-compat/src/test/token-scopes.test.ts`
+- read `~/.cache/threadsift-compat/src/test/token-use.test.ts`
+- read `~/.cache/threadsift-compat/src/test/topic-list.test.ts`
+- read `~/.cache/threadsift-compat/src/test/waiting-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/waiting-links.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-api-room.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-api-spend.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-intake-stale.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-paid-read-once.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-reader-waits.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-thread-client.ts`
+- read `~/.cache/threadsift-compat/src/test/x-thread-storage.test.ts`
+- read `~/.cache/threadsift-compat/src/test/x-withdraw-restore.test.ts`
+- read `~/.cache/threadsift-compat/src/tools/extension-save-target.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/seed-tidying.ts`
+- read `~/.cache/threadsift-compat/src/tools/sample-instance/seed.ts`
+- read `~/.cache/threadsift-compat/src/tools/screenshots/shoot.ts`

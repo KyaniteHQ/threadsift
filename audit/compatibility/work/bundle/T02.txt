@@ -1,0 +1,646 @@
+<!-- from v1/T02.md -->
+### T02-1 The column `items.reading_progress` and its two CHECKs
+- Verdict: delete after a step
+- Merged from: S01-2, S02-2, S08-1, S13-5, S14-11, S35-9, S38-2, S45-10, S48-4, S53-1, S55-6, A1-1, A4-6, B1-3, B2-6, H1-8, H2-11, H3-7, H4-2, H5-1, H6-6, H7-7, T1-3, T2-2
+- What it is, and which older thing it serves: how far the owner had read an Item, in percent. The feature is gone since 30 December 2026. The column is always null and stayed only because `items` could not be rebuilt in a migration.
+- Places:
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`): delete
+  - `src/core/schema/item-tables.ts:30-33` (`readingProgressColumn`, with `items_reading_progress_check`): delete. The import `customType` stays, `digestMarkerColumn` uses it.
+  - `src/core/schema/item-tables.ts:54` (`readingProgress`): delete
+  - `src/core/schema/item-tables.ts:64-67` (`items_read_at_end_check`): delete
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut`): take out `"reading_progress"`, keep `"added_by_token"`
+  - `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`, used at `:84`): take out `"reading_progress"`, keep `"opened"`
+  - `tools/checks/writes/derived-rows.ts:320` (`SOURCE_OF_NOTHING.items`): delete the line `"readingProgress"`
+  - `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`): delete, both entries are these CHECKs
+  - `test/restore-row-rules.test.ts:160` (`declared`): delete, and use `names` at `:180`
+  - `docs/architecture/database-and-search.md:38`: delete the second sentence ("So `items.reading_progress` stays ... still names Reddit."). The first sentence, never rebuild `items`, is a rule for future migrations and stays. The end of the deleted sentence belongs to T02-2.
+  - `migrations/0000_library.sql:48`, `:55` and `migrations/0002_one_digest.sql:210`, `:212`: gone with the new baseline
+  - `migrations/meta/0008_snapshot.json:1408-1414`, `:1506-1509`: generated again with the baseline
+  - `test/one-digest-migration.test.ts:22`: goes with the old migration
+  - `CHANGELOG.md:30` is history and stays.
+- Proof: `git grep -E "reading_progress|readingProgress|READING_PROGRESS|read_at_end"` over the whole repository gives only the places above. None writes a value, none reads one. The column came with 0511eadb (6 December 2026, #967), and `items_read_at_end_check` belongs to the rule of 740da0e2 (12 December 2026, #1021). 0bc2eac0 (30 December 2026, #1440) ended the feature. 71e9f1fc (30 December 2026, #1441) emptied the column and says in its message why it stays.
+- What you tried to save it:
+  - A Restore could write it: no, it is in `leftOut`, so no Export holds it and no Restore sets it.
+  - The trigger exception could matter: `item_revisions_items_update` lists the columns that count. Without the column the generated trigger is the same text, and `test/library-change-triggers.test.ts` passes.
+  - The CHECK could protect `opened`: it only refuses the value 100 in a column that is always null.
+  - A browser, Extension or bot could read it: no hit in `web`, `extension` or `bot`.
+- Must keep working, and how to check it: `items.opened`, and opening an Item must not raise its Item revision (`READING_COLUMNS` keeps `"opened"`). Run `test/library-change-triggers.test.ts`, `test/restore-row-rules.test.ts`, `test/backup-tables.test.ts`, `test/exported-tables.test.ts`, `test/restore-altered-zip.test.ts`.
+- Step first: the shared step above. Read-only check: `select count(*) from items where reading_progress is not null` must give 0. Migration 0002 already empties the column, so the conversion only leaves it out.
+- Goes before or with: the new baseline of the migrations; T02-2 (same line in the docs).
+- Rough lines that go: 25, without migrations and snapshot
+
+[v2/T02.md] ### CHANGE T02-1, T02-2, T02-3, T02-4, T02-7 (duplicates for the final report)
+- From: comparison while settling this round
+- Correct: these describe the same things as entries of other themes: T02-1 = T01-4, T02-2 = T03-3, T02-3 = T03-1, T02-4 = T01-5, T02-7 = T01-6. Print each once. No verdict differs.
+
+<!-- from v1/T02.md -->
+### T02-2 The value `reddit` in the CHECK of `thread_comments.source`
+- Verdict: delete after a step
+- Merged from: S01-3, S02-3, S03-8, S07-4, S08-4, S09-2, S13-6, S20-8 (its CHECK and docs part), S35-10, S38-3, S45-5, S48-5, S49-2, S52-2, S53-2, S55-2, S58-1, A2-1, A4-7, B1-4, H1-9, H2-12, H3-8, H4-3, H5-2, H6-7 (its value part), H7-8, T1-4, T2-3
+- What it is, and which older thing it serves: the database still accepts a stored comment from Reddit. Threadsift saved such comments until 30 December 2026. Today only X posts have stored comments.
+- Places:
+  - `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`): write it like `:33`, ``sql`${table.source} = ${literal(THREAD_SOURCES[0])}` ``. The import `listed` stays, `x_posts_role_check` uses it.
+  - `docs/architecture/database-and-search.md:38`: delete the clause "and the CHECK of `thread_comments` still names Reddit" (with T02-1)
+  - `test/restore-row-rules.test.ts:40`: change to `["x", "reddit", UNKNOWN]`, as `:39` has for `threads`. The test left the value out because the database and Restore disagreed on it.
+  - `migrations/0000_library.sql:744` (and `:759`, the same list for `threads`, which `migrations/0002_one_digest.sql:170` replaced), `migrations/0002_one_digest.sql:153` (deletes the old rows): gone with the new baseline
+  - `migrations/meta/0008_snapshot.json:2834-2836`: generated again
+  - `test/one-digest-migration.test.ts:27-29`: goes with the old migration
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only insert is `commentInsert` (`src/features/item/core/thread-store.ts:103-125`). It runs in one batch after `headerInsert` for the same Item and Source, and `threads_source_check` refuses `reddit` there. Restore is the only other writer and takes only the values of the column's enum. 1a54df54 (30 December 2026, #1438) ended Reddit comments. 71e9f1fc (30 December 2026, #1441) deleted the rows, narrowed `threads` and wrote this list by hand, so that `thread_comments` needed no rebuild.
+- What you tried to save it:
+  - Text that the owner pastes for a Reddit link: it goes into `items.post_text` (`src/features/item/core/pasted-text.ts`), not into comments.
+  - A forged or old Export with Reddit comments: Restore refuses the row already. With the narrow CHECK, the extended test shows that database and Restore agree.
+  - In a throwaway database with today's schema, a `reddit` comment on a Reddit Item is accepted, although no code can write one.
+- Must keep working, and how to check it: comments of X posts, and the refusal of every other source, which the narrow CHECK makes. Reddit as a source of an Item (`SOURCES`, `KINDS`) is current and stays. Run `test/restore-row-rules.test.ts` and `test/x-thread-storage.test.ts`.
+- Step first: the shared step above. Read-only check: `select count(*) from thread_comments where source <> 'x'` must give 0. Migration 0002 already deletes these rows.
+- Goes before or with: the new baseline; T02-1.
+- Rough lines that go: 1, plus half a sentence in the docs
+
+[v2/T02.md] ### CHANGE T02-2
+- From: P34-2
+- Add places: none
+- Correct: the edit of `test/restore-row-rules.test.ts:40` (add `"reddit"`) is optional, not needed. `UNKNOWN` in the same list already makes the CHECK refuse a row, which is all that the test asks. P34-2 wants the opposite, `"reddit"` out of `:39` (`threads`). That is also optional: it tests a refusal and supports nothing old. Without it all 46 tests of the file pass (run in a copy). Choose one form for both lines. The shortest is `["x", UNKNOWN]` in both, which leaves `:40` as it is.
+
+[v2/T02.md] ### CHANGE T02-1, T02-2, T02-3, T02-4, T02-7 (duplicates for the final report)
+- From: comparison while settling this round
+- Correct: these describe the same things as entries of other themes: T02-1 = T01-4, T02-2 = T03-3, T02-3 = T03-1, T02-4 = T01-5, T02-7 = T01-6. Print each once. No verdict differs.
+
+<!-- from v1/T02.md -->
+### T02-3 Three filters for X comments that are always true
+- Verdict: delete now
+- Merged from: S20-8 (its part on the filters), H6-7 (the same three filters)
+- What it is, and which older thing it serves: three queries ask for comments whose source is `x`. That kept Reddit comments out while Threadsift stored them. Today every stored comment is from X.
+- Places:
+  - `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`): delete the line `eq(threadComments.source, "x"),`
+  - `src/features/x/core/x-check-locate.ts:86` (`replies`): delete the same line
+  - `src/features/x/core/x-check-ids.ts:12` (`storedIds`): delete `${threadComments.source} = 'x' and `
+  - `test/x-removed-copies.test.ts:414`: `where source = 'x'` can go too (optional, it changes nothing)
+- Proof: see T02-2: no writer and no Restore can store another source. `threads_source_check` and the column type allow only `x`. The two filters of the check came with 337c131f (6 December 2026, #963), the one in `xRepliesOf` with b18827cf (20 December 2026, #1092). At that time Reddit comments were stored too. The need ended with 1a54df54 (#1438) and 71e9f1fc (#1441), both 30 December 2026.
+- What you tried to save it:
+  - The filter on `kind = 'comment'` beside each of them is needed (`more` rows are not comments) and stays.
+  - Similar filters on `items.source = 'x'` (`x-check-locate.ts:41`, `:116`, `:131`, `src/features/item/core/withdrawal-read.ts:222`) read Items of all sources, so they are not part of this and stay.
+  - Speed: no index holds `source` of `thread_comments`, so no query plan depends on it.
+- Must keep working, and how to check it: the Daily check of X posts and the removal of withdrawn replies. With the three filters removed, `test/x-withdraw-rows`, `x-withdraw-marks`, `x-withdraw-publish`, `x-withdraw-order`, `x-withdraw-tables`, `x-removed-copies`, `x-left-out-posts`, `x-daily-check` and `item-withdraw-neighbour` pass.
+- Step first: none. The build applies migration 0002, which deletes Reddit comments, before it serves. To be sure: `select count(*) from thread_comments where source <> 'x'` gives 0.
+- Goes before or with: nothing. Good to do with T02-2.
+- Rough lines that go: 3
+
+[v2/T02.md] ### CHANGE T02-3
+- From: P06-4, P07-2, P17-4, P30-3, P35-3, P35-11
+- Add places: none
+- Correct: the entry says that the filters `items.source = 'x'` at `x-check-locate.ts:116`, `:131` and `withdrawal-read.ts:222` stay because they "read Items of all sources". That reason is too short. Today's writers create such rows only for X Items, so with an unedited library these three are always true, as the finders say. They stay for the reason in T03-4: a Restore accepts such rows on any Item. `x-check-locate.ts:41` (`rootItemsOf`) is a plain condition on Items and is not in question.
+
+[v2/T02.md] ### CHANGE T02-1, T02-2, T02-3, T02-4, T02-7 (duplicates for the final report)
+- From: comparison while settling this round
+- Correct: these describe the same things as entries of other themes: T02-1 = T01-4, T02-2 = T03-3, T02-3 = T03-1, T02-4 = T01-5, T02-7 = T01-6. Print each once. No verdict differs.
+
+<!-- from v1/T02.md -->
+### T02-4 The default `'[]'` of `digests.from_comments`
+- Verdict: delete after a step
+- Merged from: S01-4, S02-4, S06-8, S18-6, S48-2, S55-5, A1-3, A3-15, B1-7, H1-11, H2-14 (its `from_comments` part), H3-17, H5-8 (its `from_comments` part), H7-13 (its `from_comments` part)
+- What it is, and which older thing it serves: SQLite needs a default to add a required column to a table that already has rows. This one filled the Digests saved before migration 0002.
+- Places:
+  - `src/core/schema/digest-tables.ts:36-38` (`fromComments`): delete the `.default(...)` call, keep `.notNull()`
+  - `src/core/schema/digest-tables.ts:1`: delete the import of `sql`, which nothing else in the file uses
+  - `migrations/0002_one_digest.sql:206`: gone with the new baseline, where the column has no DEFAULT; `migrations/meta/0008_snapshot.json:427-434` is generated again
+  - Raw SQL in tests that leaves the column out; name it and write `'[]'`: `test/digest-placed.test.ts:28-29`, `test/tidying.test.ts:133`, `test/tidy-opening.test.ts:33`, `test/topic-fixtures.ts:18-19`, `test/x-posts.test.ts:350`
+  - Typed inserts in tests; add `fromComments: []`: `test/digest-state.test.ts:49-55`, `test/guarded-delete-writes.test.ts:73-79`, `test/made-picture.test.ts:151`
+  - `test/tidy-migration.test.ts:22` and `test/one-digest-migration.test.ts:30`: go with the old migrations
+- Proof: the only insert in the product is `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`). Its only caller in `src` is `digestWrites` (`src/features/digest/core/digest-writes.ts:29`), whose type requires every column (`:16`). A Digest that an agent supplies passes `fromComments: []` (`src/features/digest/core/digest-publish.ts:108`). Restore names the column (`src/features/backup/core/backup-tables.ts:90`). After the removal the type check reported exactly the three typed test inserts above and nothing in `src`. The project's own rule: "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`). Brought in by 71e9f1fc (30 December 2026, #1441), two days after d912940c (#1400) had removed 26 defaults of this kind.
+- What you tried to save it: a Digest without comment lines (it writes `[]` itself), a supplied Digest, and a Restore of a zip without the column. None uses the default.
+- Must keep working, and how to check it: NOT NULL and `digests_from_comments_check`. After the edits all eight test files above pass.
+- Step first: the shared step above. No stored value changes, so there is nothing to count. A database that keeps the default keeps working, but its schema then differs from the baseline.
+- Goes before or with: the new baseline.
+- Rough lines that go: 3
+
+[v2/T02.md] ### CHANGE T02-1, T02-2, T02-3, T02-4, T02-7 (duplicates for the final report)
+- From: comparison while settling this round
+- Correct: these describe the same things as entries of other themes: T02-1 = T01-4, T02-2 = T03-3, T02-3 = T03-1, T02-4 = T01-5, T02-7 = T01-6. Print each once. No verdict differs.
+
+<!-- from v1/T02.md -->
+### T02-5 The default `'en'` of `ai_settings_revision.language`
+- Verdict: delete after a step
+- Merged from: H2-14 (its `language` part), H5-8 (its `language` part), H7-13 (its `language` part)
+- What it is, and which older thing it serves: the reading language was added to a table that already held its one row. The default filled that row.
+- Places:
+  - `src/core/schema/ai-settings-tables.ts:55` (`language`): delete `.default(DEFAULT_READING_LANGUAGE)`, keep `.notNull()`
+  - `src/core/schema/ai-settings-tables.ts:11`: delete the import of `DEFAULT_READING_LANGUAGE`. The constant stays (`src/core/contract/reading-language.ts:35`), `src/core/compose/bot-kinds.ts:16` uses it.
+  - `migrations/0000_library.sql:1612`: the first row in the new baseline must name the language: ``INSERT INTO `ai_settings_revision` (`id`, `revision`, `language`) VALUES (1, 0, 'en');``
+  - `migrations/0002_one_digest.sql:93`: gone with the baseline; the snapshot is generated again
+  - `test/restore-worker-fixtures.ts:26`: the raw insert must name `language` with `'en'` (found by reading; the Worker tests that use it were not run)
+- Proof: no code in `src` inserts into this table; it only updates and reads the one row (`src/features/ai/core/ai-settings-revision.ts`). On an empty install the row comes from `0000_library.sql:1612` before the column exists, and the `ADD` in 0002 gives it `en`. So the default works only while a migration adds the column. Brought in by 71e9f1fc (30 December 2026, #1441). The rule at `docs/architecture/database-and-search.md:42` asks for no default where the insert can name the value.
+- What you tried to save it: English as the first language of a new Instance is current behaviour and depends on this default today. It survives only if the first row of the baseline names `'en'`. In the throwaway copy with that row the type check and the settings, provider, tidying and Restore row tests pass.
+- Must keep working, and how to check it: on a new empty database, `select language from ai_settings_revision` gives `en`. If the baseline forgets the value, the migration fails at once on NOT NULL, so the mistake cannot pass unseen.
+- Step first: the shared step above. The conversion must carry over the owner's chosen language. Look at it with `select language from ai_settings_revision`.
+- Goes before or with: only in the same change as the new baseline, never before it.
+- Rough lines that go: 2
+
+<!-- from v1/T02.md -->
+### T02-7 CHECKs written inside a column's type
+- Verdict: stays (naming or style only)
+- Merged from: S01-7, S06-10, S48-3, B1-6
+- What it is, and which older thing it serves: a few columns carry their CHECK as text in a Drizzle `customType` instead of in the table's list of checks. The finders are right about the origin: `ALTER TABLE ... ADD` accepts only this form. The old migrations added `digest_marker` and `attempt_supplied` that way too (b18827cf, 20 December 2026, #1092).
+- Places, nothing to do: `src/core/schema/item-tables.ts:22-28` (`digestMarkerColumn`), `src/core/schema/job-tables.ts:30-33` (`attemptSuppliedColumn`), `src/core/schema/export-tables.ts:18-23` (`copyStateColumn`), `src/core/schema/digest-tables.ts:17-26` (`fromCommentsColumn`), `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`). The sixth, `readingProgressColumn`, goes with T02-1.
+- Proof: each rule is current: it refuses a bad value from a write or a forged Restore, and `test/restore-row-rules.test.ts` compares each one with Restore. Written as a table CHECK, the same rule would stand in another place, and nothing would go away. `fromCommentsColumn` also turns the stored text into comment lines and back. A CHECK on the column itself also does not block a later `DROP COLUMN` (tried with `language`), while a table CHECK does (tried with `reading_progress`).
+- Rough lines that go: 0
+
+[v2/T02.md] ### CHANGE T02-1, T02-2, T02-3, T02-4, T02-7 (duplicates for the final report)
+- From: comparison while settling this round
+- Correct: these describe the same things as entries of other themes: T02-1 = T01-4, T02-2 = T03-3, T02-3 = T03-1, T02-4 = T01-5, T02-7 = T01-6. Print each once. No verdict differs.
+
+<!-- from v1/T02.md -->
+### T02-8 The `source` columns of `threads` and `thread_comments`, and the index `items_id_source`
+- Verdict: stays
+- Merged from: H6-7 (its part on the columns, "my choice")
+- What it is, and which older thing it serves: both columns hold only `x` today. They came with 4a79c3ab (21 November 2026, #685), when Reddit had threads too.
+- Places, nothing to do: `src/core/schema/thread-tables.ts:23`, `:27-33`, `:41`, `:57-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`); `src/core/contract/item-contract.ts:14-16`; `src/features/item/core/thread-store.ts:90`, `:108`; `src/features/backup/core/backup-tables.ts:36`, `:41`; `docs/architecture/database-and-search.md:64`
+- Proof: the pair (`item_id`, `source`) is a foreign key to `items`. Together with the CHECK it refuses a thread or a comment on an Item that is not from X. Tried on today's schema: an `x` thread and an `x` comment on an article are both refused with "FOREIGN KEY constraint failed". The concrete case is a forged Export that puts comments on an article or a Reddit Item. With a plain foreign key on `item_id` the database would take those rows. Refusing hostile input is current behaviour. `items_id_source` is required by these foreign keys.
+- If another theme proposes to drop the columns: it has to name what refuses that zip afterwards.
+- Rough lines that go: 0
+
+[v2/T02.md] ### CHANGE T02-8
+- From: Q1-4
+- Add places: none, the full list is in T03-2
+- Correct: the entry keeps the columns because the double foreign key refuses a thread or comment on an Item that is not from X, and asks what would refuse that zip afterwards. T03-2 answers this: one condition in `parentsPresent` (`src/features/backup/core/restore-rows.ts:50`) on the Source of the Item. That function already builds the "parent exists" condition of each restored row, so the refusal fits there. T03-2 reports that its probe with this condition dropped the forged rows as today. I read the code but did not run that probe again.
+- Verdict changes to: my choice, delete after a step. Merge T02-8 into T03-2, so that the report does not say "stays" and "my choice" for the same columns. What is lost is in T03-2: the database itself no longer refuses such a row, only Restore does.
+
+[v2/T03.md] ### CHANGE T02-8
+- From: P01-9, P02-3, P05-6, P06-5, P08-1, P23-8, P30-5, P33-5, P34-4, P35-4, Q10-5, Q14-8, Q5-3, Q7-8, Q9-4
+- Correct: this entry and T03-2 are the same thing with two verdicts. T02-8 is right that the database refuses a thread on an Item that is not from X, and that a forged Export is the case. It asks what would refuse that zip afterwards. T03-2 names it: one condition in `parentsPresent` (`src/features/backup/core/restore-rows.ts:50-63`), which already decides for each row if its parent exists. The only other writers, `headerInsert` and `commentInsert` (`src/features/item/core/thread-store.ts:85-126`), get a thread only for an X post. So the refusal stays and the column does not have to.
+- Verdict changes to: merge into T03-2 (my choice, delete after a step). If the owner prefers to keep the rule in the database, he skips T03-2. T02-8 is right about the index, see the change to T03-2.
+
+<!-- from v2/T02.md -->
+### R1-T02-1 Two test file patterns taken over from the earlier test runner
+- Verdict: my choice, delete now
+- Merged from: P38-5
+- What it is, and which older thing it serves: the core tests take files named `*.test.*`, and also `*-test.*`, `*_test.*` and `test-*.*`. The last two patterns repeat the default names of Node's own test runner, which ran the core tests until 24 December 2026. No test file uses such a name.
+- Places:
+  - `vitest.config.ts:13` (`include`): change to `["**/*.test.*"]`
+- Proof:
+  - `vitest list --filesOnly` gives the same 280 files with and without the two patterns (run in a copy).
+  - `git ls-files` finds four files with such names: `src/features/ai/core/grok-bot-task-test.ts`, `tools/checks/test-network-guard.ts`, `tools/test-passed-per-file.ts` and `tools/test-scratch.ts`. None is a test, and none is in reach, because `dir` is `test` (`vitest.config.ts:12`).
+  - A search for the patterns over the whole repository finds only this line. `docs/testing.md:29` names only `test/<file>.test.ts`, and the Worker tests take only `*.test.ts` (`vitest.worker.config.ts:35`).
+  - 157ee3cf (24 December 2026, #1169) brought them in. It deleted `tools/test-shards.ts`, whose `NODE_DEFAULT_TEST_FILES` held `test-*` and `*[._-]test`.
+- What you tried to save it: the same commit has the line "test: find every file name that says it is a test". So the patterns were also meant as a guard against a wrongly named file. That is a real but only future use, which is why this is "my choice". No current file, tool or platform needs it. The guard also works against you: a helper in `test/` named `test-something.ts` would be run as a test and fail.
+- Must keep working, and how to check it: all core tests are still found. `pnpm exec vitest list --filesOnly` must give the same number of files before and after.
+- Step first: none
+- Goes before or with: nothing
+- What you lose (only for "my choice"): if someone names a new test `foo_test.ts`, `foo-test.ts` or `test-foo.ts`, it is not run, and nothing says so.
+- Rough lines that go: part of 1 line
+
+<!-- from v3/T02.md -->
+### R2-T02-1 Reading the columns of a write out of a constant map, in `check:stored-state`
+- Verdict: delete now
+- Merged from: P29-3
+- What it is, and which older thing it serves: `check:stored-state` works out which columns an update changes. `memberKeys` does that for an update of the form `.set(MAP[key])`, where `MAP` is a constant object. The only such write was `.set(READING_AFTER[by])`, part of the reading progress, a feature that is gone.
+- Places:
+  - `tools/checks/writes/write-graph.ts:533-554` (`memberKeys`): delete
+  - `tools/checks/writes/write-graph.ts:609` (its call in `keysOf`): delete the line. The node then reaches the last line of `keysOf`, `return [UNKNOWN_COLUMN]`.
+  - The imports stay: `memberName`, `keyName` and the type `ESTree` have other users.
+  - No test and no doc names it.
+- Proof:
+  - A print statement in `memberKeys` stays silent when the check reads today's `src`. The same statement does print for a made-up write of this form.
+  - 15868267 (2026-12-28, #1384) brought it in. At that time `src/features/item/core/item-text-replaced.ts:12` held `.set(READING_AFTER[by])`. 0bc2eac0 (2026-12-30, #1440) removed that write.
+  - With both places deleted, `check:stored-state` and `check:writes` pass, all 22 tests of `test/stored-state-rules.test.ts` pass, and the type check and the linter find nothing unused.
+- What you tried to save it:
+  - "Without it an unsafe write passes silently", which is why T27-9 keeps similar shapes. Here it does not. I gave the check three made-up writes of this form, with and without `memberKeys`. A write that changes the watched column is refused both times. A write that changes the wrong column of the copy is refused both times. A write that changes only an unwatched column passes today and is refused without it. So the check only gets stricter.
+  - A future write of this form that is right: the check then says "its columns cannot be read here, so it may write any". The author can name the columns in the statement or list the caller as unaffected.
+- Must keep working, and how to check it: `pnpm run check:stored-state`, `node_modules/.bin/vitest run test/stored-state-rules.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 24
+
+<!-- from v4/T02.md -->
+### R3-T02-1 The values `reading` and `without` in the test of all read addresses
+- Verdict: delete now
+- Merged from: P26-5
+- What it is, and which older thing it serves: a test calls every GET address of the API and fills each parameter from a small table. Two rows of the table belong to parameters of the shelf address (`/api/shelf`, "Continue reading"), a feature that is gone.
+- Places:
+  - `test/served-reads.ts:38-39` (`SEEDED.reading`, `SEEDED.without`): delete both lines. The other five keys stay.
+- Proof: `SEEDED` is read only by the name of a parameter (`test/served-reads.ts:94`, `:104`), and the names come from the served API document. Ran: a print of all names in that document gives the query parameters `q`, `topic`, `tag`, `source`, `view`, `url`, `sort`, `cursor` and the path parameters `id` and `name`. Without the two lines, typecheck and `test/served-reads.test.ts` pass. a9df2f67 (#1402, 28 December 2026) added the lines for `src/features/item/http/shelf-routes.ts:37-38`. 0bc2eac0 (#1440, 30 December 2026) deleted that file.
+- What you tried to save it: an address that is served only on one target or only in the demo could use the names. A search for both words in `src/http` and in all `src/**/http` files finds them only in sentences, never as a parameter.
+- Must keep working, and how to check it: `node_modules/.bin/vitest run test/served-reads.test.ts`
+- Step first: none
+- Goes before or with: nothing. The key `name` stays also after T18-1 removes `/api/imports/{name}`, because `/api/files/items/{id}/{name}` uses it.
+- Rough lines that go: 2
+
+<!-- from v5/T02.md -->
+### R4-T02-1 The delete before a Restore writes the search index
+- Verdict: delete now
+- Merged from: P09-14
+- What it is, and which older thing it serves: a Restore builds the search index (`search_parts`) again in steps. Each step first deletes the search parts of its Items. There is never anything to delete. The function also takes any condition for its choice of Items, where the Restore only needs "ids after this one". That freedom served the background fill for libraries from before the wider search, which is gone.
+- Places:
+  - `src/features/item/core/search-rebuilt.ts:271-274` (`searchRebuilt`, `writes`): becomes `writes: partInserts(db, parts),`. The imports stay, other code in the file uses them.
+  - `src/features/item/core/search-rebuilt.ts:84`, `:91`, `:257`, `:259` (`which`): take `after: number` instead of `which: SQL`, and use `gt(items.id, after)` at `:91`. Import `gt` at `:1`.
+  - `src/features/backup/core/restore-search.ts:16`: pass `after`. Delete the imports of `gt` (`:1`) and `items` (`:5`).
+  - `test/reading-fixtures.ts:66-72` (`indexed`): the other caller, which the finder missed. It rebuilds an index that already has rows, so it needs the delete itself: pass `0`, and run `core.db.batch([core.db.delete(searchParts), ...rebuilt.writes])`. Import `searchParts`, and drop the import of `sql`.
+  - `test/restore-search.test.ts:142-159` ("leaves one part for each text when the index already holds parts of an Item in the step"): delete. It plants the rows with raw SQL.
+  - Stays: `holds: itemsUnchanged(rows)`, because the owner can delete an Item or a Highlight while a Restore runs (other cases in the same test file). `filedPartWrites` and its deletes stay too, tidying and Corrections replace existing parts with it.
+- Proof:
+  - At the start the library is empty: `EMPTY_LIBRARY` (`src/features/backup/core/restore-state.ts:24-34`) needs an empty `items`, and it is checked in the batch that starts the run. `search_parts.item_id` is a foreign key to `items` with cascade, so no part can be left over.
+  - No earlier phase writes parts. `search_parts` is not in an Export, it is only listed as `rebuiltInto` (`src/features/backup/core/backup-item-table.ts:37`).
+  - Nothing else can insert one meanwhile. The inserts are in `search.ts`, `search-comments.ts`, `search-highlights.ts`, `search-link.ts` and `search-rebuilt.ts` of `src/features/item/core`. Their callers write through `heldBatch` or `commit`, which refuse while a Restore holds the library, also while it is paused, or through a job.
+  - A step saves its rows and its cursor in one batch, and the batch runs only if the cursor is still the one that was read (`steppedUnit`, `snapshotted` in `restore-unit.ts`). So a repeated step never meets its own rows.
+  - Ran: a count of the rows right before each search step, over 25 test files about Restore, Export and backup. 82 steps found 0 rows. One step found 2, the two rows that the test above plants.
+  - History: 058f65f8 (30 December 2026, #1445) added `search-fill.ts` and the free condition. fdecfec6 (30 December 2026, #1447) deleted the fill, "the owner's Instance and the demo hold no Item without them any more". The delete itself is older than the fill, so it was a precaution there, not a conversion.
+- What you tried to save it:
+  - A job that started before the Restore and ends during it: its write needs its own claimed row in `jobs`. The library had to be empty, and the delete of an Item deletes its jobs, so the claim is gone.
+  - A new job during the Restore: the job engine takes only Export and Restore jobs then (`src/core/jobs/job-engine.ts:68`).
+  - Two workers on the same Restore: only the one that holds the claim and the cursor can save.
+  - Cancel and a new Restore: the undo empties `search_parts` and `items` before a new start is allowed.
+- Must keep working, and how to check it: the search finds every restored Item. Ran: with all changes above, typecheck, lint, `check:stored-state` and `check:writes` pass. 112 test files that name a Restore or use the fixture passed, except the planted test and, until the fixture had its own delete, `test/correction.test.ts` and `test/served-reads.test.ts`. Both pass with it. `test/restore-worker.test.ts` is among the files that passed.
+- Step first: none
+- Goes before or with: T11-1 edits other lines of the same file.
+- Rough lines that go: about 25, most of them the test
+
+<!-- from v5/T02.md -->
+### R4-T02-2 The colour of the address and the note on the paste card
+- Verdict: delete now
+- Merged from: U4-15
+- What it is, and which older thing it serves: a CSS rule gives two lines of the paste card the normal text colour. They already have it. In the look before 24 December 2026 both lines were grey.
+- Places:
+  - `web/src/paste/paste.css:169-171` (`.ps :is(.ps-url, .ps-sub)`): delete
+  - `web/src/paste/PasteCard.tsx:116` (`ps-url`), `:118` and `:122` (`ps-sub`): delete the `className`, nothing else names these classes
+- Proof: both lines are `<p>` directly inside `.ps`, which sets `color: var(--text)` (`paste.css:150`), and colour is inherited. I searched every stylesheet in `web/src` for rules that reach a `<p>` there. They are `.ps p` (margin), `.lib :is(...)` and `.lib p` (`library.css:22`, `:32`: margin, wrapping) and `.pg :is(...)` (`frame.css:246`: wrapping). None sets a colour. 5218ebc4 (24 December 2026, #1140) replaced `.ps-url { color: var(--muted) }` and `.ps-sub { color: var(--muted) }` with this rule.
+- What you tried to save it: one of the six Styles, or the card inside the library page, could mute the lines. No rule does.
+- Must keep working, and how to check it: the paste card looks the same. Ran: typecheck, lint and the `test/*paste*` files pass without the rule and the classes. I did not look at it in a browser.
+- Step first: none
+- Goes before or with: T31-21 removes the class `ps-item` at `PasteCard.tsx:115`, one line above
+- Rough lines that go: 3, plus three class names
+
+<!-- from w6/T02.md -->
+### R5-T02-2 Reddit comment counts in two design examples
+- Class: A (Reddit comment intake retired in 1a54df54)
+- Verdict: delete now
+- Merged from: H12-6
+- What it is, and which older thing it serves: The Library row and Reader head still show kept comments for a Reddit link.
+- Places:
+  - `.impeccable/design.json:379` (Library row, `html`) remove `<span>64 comments, 5 kept</span>` and the preceding space. Keep the community.
+  - `.impeccable/design.json:387` (Reader head, `html`) remove the same span. Retain the community, author and date.
+- Proof: 5218ebc4 introduced both examples. After 1a54df54, Reddit links supply metadata without comments (`PRODUCT.md:26`). Only X can own a thread (`src/core/contract/item-contract.ts:14`, `THREAD_SOURCES`).
+- What you tried to save it: Pasting text cannot create a Reddit thread. The database enforces the X source even on restored rows (`src/core/schema/thread-tables.ts:33`, `threads_source_check`).
+- Must keep working, and how to check it: Parse the JSON and preview both examples. Preserve the shared Reader description at `.impeccable/design.json:386` and X counts.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: parts of 2
+
+
+None.
+
+<!-- from w6/T02.md -->
+### R5-T02-13 Old X verification fixture options
+- Class: A (deleted X verification scenarios)
+- Verdict: delete now
+- Merged from: S08-6
+- What it is, and which older thing it serves: Two fixture arguments served deleted tests with different text and reported reply counts.
+- Places:
+  - `test/x-verify.test.ts:14-18,24,31` (`reply`, `thread`): remove text and reported parameters. Assign “a reply” and replies.length directly.
+- Proof: 793c7533 (#335, Nov 14) introduced them. 28bc8046 (#1162, Dec 24) deleted custom text, many and the count override. All calls are local at :38,81-88.
+- What you tried to save it: The rejected-reply test at :73 compares the original length with the number left out. It still starts with three replies. External X counts may be null and their schema stays.
+- Must keep working, and how to check it: Run `test/x-verify.test.ts`.
+- Step first: none
+- Goes before or with: Independent of R4-T13-2 in the same file.
+- Rough lines that go: parts of 4
+
+<!-- from w6/T02.md -->
+### R5-T02-17 Address lookups on the single-result helper
+- Class: A (former address callers of itemFound)
+- Verdict: delete now
+- Merged from: S14-2
+- What it is, and which older thing it serves: The helper still offers lookup by one or many URLs after its last address callers went away.
+- Places:
+  - `src/features/item/core/item-selection.ts:97-104,186-188` (`itemFound`, `getListedItem`): make getListedItem async and return the first row of itemRead(db, { id }) and remove itemFound.
+- Proof: b76412ad (#1240, Dec 25) added this helper. 623d12bd (#1443, Dec 30) removed both remaining normalizedUrl callers. The plural arm comes from the shared ItemKey type. Repository search finds only the id call at :187.
+- What you tried to save it: `src/features/item/core/pasted-item.ts:37`, `src/features/paste/core/item-save.ts:34` and `src/features/paste/core/save-link.ts:99,181` use itemRead directly, as do grouped reads. Keep single-URL and id support there.
+- Must keep working, and how to check it: Check a present and deleted id and single-link saves.
+- Step first: none
+- Goes before or with: R5-T02-18 separately narrows the multi-URL reads.
+- Rough lines that go: 8
+
+<!-- from w6/T02.md -->
+### R5-T02-18 Full Item rows for batch results
+- Class: A (former batch Item response)
+- Verdict: delete now
+- Merged from: S14-7
+- What it is, and which older thing it serves: The old batch response included a listed Item. Only its normalized URL survives internally for deduplication.
+- Places:
+  - `src/features/item/core/item-selection.ts:80-95` (`ItemKey`, `keyed`, `itemRead`): split the multi-URL arm into a query selecting only items.normalizedUrl with among. Keep LISTED_COLUMNS at :46 for full reads.
+  - `src/features/item/core/pasted-item.ts:17,52,64,78-82` (`queuedGroup`): use that query and a key-only item type for grouped results (for example, make Queued at `src/features/item/core/pasted-item.ts:30-33` generic with ListedItemRow as its default), retaining job rows and URL matching. Keep queuedItem full.
+  - `src/features/paste/core/item-queue.ts:11,30,86-98,124-138` (`RunEntry`, `knownRead`, `writeRun`): replace the itemRead import with the new query, narrow known rows, return outcome and normalizedUrl. Preserve foundItem’s failure for missing rows by making it generic over rows with a normalizedUrl.
+  - `src/features/paste/core/batch-paste.ts:20,31,80,166-177,188`: replace the itemRead import and use the narrower RunEntry, project the saved URL, query held keys only, refuse absent keys and read entry.normalizedUrl in runOf.
+- Proof: 6cf88764 (#1308, Dec 26) grouped mixed saves. d912940c (#1400, Dec 28) removed savedView from the route. `src/features/paste/http/batch-routes.ts:87-91` emits only outcome and optional code. The other caller `test/waiting-links.test.ts:539-547` checks a Restore refusal. `src/features/paste/core/item-save.ts:69-88` forwards the inferred result.
+- What you tried to save it: Resolved short links need the actual saved key. A concurrent delete needs the guarded existence read. Keep both and the group budget, order, job enqueue and single-save Item response. All three plural itemRead calls are listed above.
+- Must keep working, and how to check it: Run `test/batch-results.test.ts` and `test/batch-new-links.test.ts` for repeated, held, raced and budget-limited links. Keep the route projection so internal keys never leak.
+- Step first: none
+- Goes before or with: Coordinate with R5-T02-17 and R5-T02-19. T18-1 removes cursor handling independently.
+- Rough lines that go: about 12 replaced, plus all non-key projections in three reads
+
+<!-- from w6/T02.md -->
+### R5-T02-19 Already settled batch openings
+- Class: B
+- Verdict: delete now
+- Merged from: S14-8
+- What it is, and which older thing it serves: The grouped saver checks for an unsaved link after those links have already been separated.
+- Places:
+  - `src/features/paste/core/batch-paste.ts:201` (`runOf`): delete only `|| each.opening.kind !== "exists"`. Keep `needsResolving(url)`. No replacement or type changes are required because the remaining code never reads opening in runOf.
+- Proof: 623d12bd (#1443, Dec 30) added both stages. `unsavedEntries` (:146-155) saves every unsaved original index. `src/features/paste/core/save-link.ts:210-225` pairs every input or aborts. `pasteAll` (:269-282) excludes all those indices and later splices results back. `src/features/paste/core/open-link.ts:39-45` has exactly two opening kinds.
+- What you tried to save it: An overtaken attempt still gets a pair. A closed library exits before the filter. A failed grouped commit retries only the filtered list. Successful short URLs still require individual resolution. Keep saveOpened’s unsaved path for single saves.
+- Must keep working, and how to check it: Check mixed waiting, refused and saved links, including duplicate URLs at different indices, and Restore during a batch.
+- Step first: none
+- Goes before or with: Can share batch changes with R5-T02-18.
+- Rough lines that go: part of 1
+
+<!-- from w6/T02.md -->
+### R5-T02-21 Requeue without an attempt count
+- Class: A (deleted retries that preserved the stored count)
+- Verdict: delete now
+- Merged from: S16-8
+- What it is, and which older thing it serves: A fixture can leave attempts unchanged for two deleted test calls.
+- Places:
+  - `test/job-fixtures.ts:34-38` (`requeued`): require attempts, assign attempts = ? and bind the supplied number.
+- Proof: a155b0fb (#784, Nov 25) added the helper. 28bc8046 (#1162, Dec 24) deleted both two-argument calls. The complete caller list is `test/bot-kinds-fixtures.ts:56` (zero or job.attempts) and `test/x-intake-giveup.test.ts:25` (MAX_ATTEMPTS).
+- What you tried to save it: Resetting to zero is deliberate and remains distinct from using the claimed count. No production retry uses this SQL.
+- Must keep working, and how to check it: Check a bot retry and the X intake give-up test. Keep state, next attempt and claim updates.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: parts of 3
+
+<!-- from w6/T02.md -->
+### R5-T02-23 Fetch job state in the short-link fixture
+- Class: A (deleted stale-share job assertion)
+- Verdict: delete now
+- Merged from: S17-1
+- What it is, and which older thing it serves: The fixture still selects and parses a field for a deleted stale-share assertion.
+- Places:
+  - `test/short-link-fixtures.ts:16,34` (`JobSchema`, `fetchJobsOf`): remove state from the schema and SELECT. Keep address, fetch filter and id ordering.
+- Proof: a155b0fb (#784, Nov 25) added it. d912940c (#1400, Dec 28) deleted the stale.share filter and job.state comparison. `test/x-passage-race.ts:30,64`, `test/x-posts.test.ts:96,127` and `test/x-left-out-posts.test.ts:178,185,192,213` take lengths. `test/x-short-link-refetch.test.ts:39,43-45` uses length and addresses.
+- What you tried to save it: Ordered refetches require addresses even when the count is right. The incidental string check duplicates the required text column at `src/core/schema/job-tables.ts:56`. None of these tests validates transitions via this field. Keep actual job state and other job readers.
+- Must keep working, and how to check it: Run `test/x-short-link-refetch.test.ts` and compare the ordered URLs.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: parts of 2
+
+<!-- from w6/T02.md -->
+### R5-T02-24 User ID duplicated in an X profile value
+- Class: B
+- Verdict: delete now
+- Merged from: S19-12
+- What it is, and which older thing it serves: The merged private profile stores an unread copy of its map key.
+- Places:
+  - `src/features/x/core/x-api-map.ts:26-33,42,46` (`Known`, `usersOf`): share the existing Pick of username, name and profile_image_url with the local Map value type. Delete id: user.id.
+- Proof: 7112e979 (#930, Dec 4) added the merged record. `knownOf` (:59-72) keeps it private. Only `handleOf` and `profileOf` (:92-101) read that map outside the merge. Neither reads or spreads id.
+- What you tried to save it: Duplicate includes merge by input user.id at :44-45. Keep this key and separate author IDs. Omit<..., "id"> lost named property types because the input has an index signature. Use the existing explicit Pick to preserve the named properties.
+- Must keep working, and how to check it: Run `test/x-api-map.test.ts`, including profile assembly and missing-user behavior.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1
+
+
+None.
+
+<!-- from w6/T02.md -->
+### R5-T02-101 Zero as a timer switch
+- Class: B
+- Verdict: delete now
+- Merged from: S27-7
+- What it is, and which older thing it serves: An unused numeric signal to disable a timer, introduced in 2e04d320.
+- Places: `web/src/base/use-form.ts:89` (`useAfter`) drop only `|| armed === 0`. Keep the dependency at `web/src/base/use-form.ts:94`.
+- Proof: The only numeric caller at `web/src/kit/use-copy-text.ts:23` passes false while the count is zero. The React root at `web/src/main.tsx:34` batches the two successive updates after a successful write at `web/src/kit/use-copy-text.ts:30-31`.
+- What you tried to save it: Failure and expiry clear the flag. Overlapping successes each increment the count. No update resets it. Other callers pass booleans.
+- Must keep working, and how to check it: Copy twice within two seconds and verify the second confirmation restarts the timer.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+<!-- from w6/T02.md -->
+### R5-T02-102 Page wrapping for legends
+- Class: A (former Settings scopes legend)
+- Verdict: delete now
+- Merged from: S28-8, U4-19 (legend only)
+- What it is, and which older thing it serves: Page typography still matches the former scopes legend.
+- Places: `web/src/frame/frame.css:246` (`.pg :is`) remove only `legend, `.
+- Proof: 5218ebc4 carried the selector into the new stylesheet while removing the scopes legend. No current app template renders a legend.
+- What you tried to save it: `web/src/settings/ScopePicker.tsx:62` and `web/src/frame/FilterGroups.tsx:70` label fieldsets by reference. `web/src/kit/FormField.tsx:198` renders required-field help as a paragraph.
+- Must keep working, and how to check it: Check pretty wrapping on long labels and required-field help.
+- Step first: none
+- Goes before or with: independent of T31-17
+- Rough lines that go: part of 1
+
+<!-- from w6/T02.md -->
+### R5-T02-103 Menu trigger without a class or with an explicitly undefined label
+- Class: A (compact Pages menu label)
+- Verdict: delete now
+- Merged from: S28-11
+- What it is, and which older thing it serves: Pages once supplied an explicitly undefined label outside compact mode. The same entry includes an independent class B default for a missing class.
+- Places: `web/src/frame/Menu.tsx:104` (`MenuTrigger`) narrow to `label?: string`. At `web/src/frame/Menu.tsx:100` remove the empty class default and at `web/src/frame/Menu.tsx:105` require `className: string`.
+- Proof: f83b25e0 replaced the conditional label with `MENU_LABEL` at `web/src/frame/PagesMenu.tsx:14`. This caller supplies `mh-menu`. The only other caller at `web/src/reader/ReaderMore.tsx:31` supplies `btn-plain` and omits the label.
+- What you tried to save it: Omission remains legal with `exactOptionalPropertyTypes` at `tsconfig.json:13`. Both calls supply classes directly.
+- Must keep working, and how to check it: Typecheck and open both menus. Check accessible names and the reader trigger ref.
+- Step first: none
+- Goes before or with: change the class default and prop together
+- Rough lines that go: parts of 3
+
+<!-- from w6/T02.md -->
+### R5-T02-107 Reddit cookie capture in the test server
+- Class: A (removed Reddit session test)
+- Verdict: delete now
+- Merged from: S35-2
+- What it is, and which older thing it serves: The test server logs cookies for a deleted session check.
+- Places: `test/outside-server.ts:10` delete `Asked.cookie`. At `test/outside-server.ts:34` delete the cookie read in `asked.push`.
+- Proof: 3496d3b6 added the log field and the whole-record assertion in the Reddit session test. 1a54df54 deleted that test. Current request log readers use counts, URLs, authorization or comparisons with empty arrays.
+- What you tried to save it: See `test/reddit-link.test.ts:69`, `test/github-answers.test.ts:148`, `test/github-answers.test.ts:337` and `test/github-answers.test.ts:347`. Header forwarding at `test/outside-server.ts:45-49` is independent and stays.
+- Must keep working, and how to check it: Typecheck and run the Reddit link and GitHub answers tests with loopback.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+<!-- from w6/T02.md -->
+### R5-T02-108 Absent boundaries in the joined post test
+- Class: B
+- Verdict: delete now
+- Merged from: S47-4
+- What it is, and which older thing it serves: Two unreachable zero defaults for missing positions in constructed posts.
+- Places: `test/joined-post.test.ts:50` (`joined`) delete both `?? 0` expressions, leaving `text.slice(start, end)`.
+- Proof: `src/features/source/core/stored-thread.ts:15-16` requires both numbers. The producer builds them for roots and quotes at `src/features/x/core/x-joined-post.ts:187` and `src/features/x/core/x-joined-post.ts:222-231`, and for follow-ups at `src/features/x/core/x-author-thread.ts:144-145`. No stored or external position reaches this helper.
+- What you tried to save it: A cut root still gets an end at `src/features/x/core/x-joined-post.ts:253`. Hostile text changes lengths only. Keep the separate Markdown position checks at `test/joined-post.test.ts:55`.
+- Must keep working, and how to check it: Run `test/joined-post.test.ts` including hostile text and zero offsets.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 1
+
+<!-- from w6/T02.md -->
+### R5-T02-109 Exclusive integer minimum in sample writes
+- Class: B
+- Verdict: delete now
+- Merged from: S48-6
+- What it is, and which older thing it serves: The sample generator supports a bound absent from the write bodies it samples.
+- Places: `test/served-routes.test.ts:35` drop `ShapeSchema.exclusiveMinimum` and its default. At `test/served-routes.test.ts:71` (`sampleOf`) retain only `return shape.minimum;`.
+- Proof: The only input is the local document at `test/served-routes.test.ts:133`, filtered at `test/served-routes.test.ts:225-236`. The submitted probe found no exclusive minimum in any sampled integer. The sampled counts use inclusive zero via `src/core/contract/whole-count.ts:3` in `src/core/contract/highlight-contract.ts:41,46,69`, `src/core/contract/note-contract.ts:23` and `src/core/contract/guarded-delete-contract.ts:16`. The discarded operand is always zero.
+- What you tried to save it: Path ids and the deadline are supplied directly at `test/served-routes.test.ts:235` and `test/served-routes.test.ts:222`. Keep the independent rejection of boolean bounds at `test/served-routes.test.ts:110-112`.
+- Must keep working, and how to check it: Run `test/served-routes.test.ts` and verify every selected write still returns 412 for the wrong library.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1 plus part of 1
+
+
+None.
+
+<!-- from w6/T02.md -->
+### R5-T02-115 Unused request log output
+- Class: B
+- Verdict: delete now
+- Merged from: S57-8
+- What it is, and which older thing it serves: The Highlight box fixture exposes an unread list.
+- Places:
+  - `test/highlight-note-box.test.ts:165` (`opened return`): Delete `sent` only.
+- Proof: c12384c7 (#1452, Dec 31). All destructurings at `test/highlight-note-box.test.ts:192-349` ignore `sent`. `test/hook-page.ts:47-62` forwards init. `web/src/base/calls.ts:79-80,103,131-135` sets the verb including GET.
+- What you tried to save it: Real fetch permits omitted methods. These popup requests supply them. Keep `test/highlight-note-box.test.ts:118-120` unchanged. Replacing the GET default with a method assertion is class C because it only narrows an optional fetch method. The counter at `test/highlight-note-box.test.ts:166` is read for DELETE and PUT.
+- Must keep working, and how to check it: Run `test/highlight-note-box.test.ts` for DELETE and PUT counts.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 1
+
+<!-- from w6/T02.md -->
+### R5-T02-117 Starting a filter group expanded
+- Class: A (the former RowGroup initially opened Topics)
+- Verdict: delete now
+- Merged from: U2-40
+- What it is, and which older thing it serves: Earlier groups could start open.
+- Places:
+  - `web/src/base/use-toggle.ts:3-4` (`useToggle`): Drop `initial` and start at false.
+  - `web/src/frame/FilterGroups.tsx:110` (`TopicGroup`): Call `useToggle()`.
+- Proof: 0e6a2d3b (#62, Nov 7) passed `startsOpen` based on the facet. 34bef84c (#1026, Dec 12) switched RowGroup to local state and a details element. 5218ebc4 removed that form of RowGroup. The sole remaining call passes false.
+- What you tried to save it: A later press flips the existing state at `web/src/base/use-toggle.ts:6-8`. A remount also starts collapsed.
+- Must keep working, and how to check it: Typecheck and expand and collapse a long group.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 3
+
+<!-- from w6/T02.md -->
+### R5-T02-118 Omitted keys on the private job completion input
+- Class: A (direct calls to finish on exhausted attempts)
+- Verdict: delete now
+- Merged from: U2-43
+- What it is, and which older thing it serves: Exhausted jobs once supplied only writes and attempts, omitting files and precondition.
+- Places:
+  - `src/core/jobs/job-finish.ts:81-82` (`finish`): Remove the two `?` markers. Preserve each `| undefined`.
+- Proof: c245565b replaced both direct calls in executeClaimed with exhaust. The only invocation of the private function at `src/core/jobs/job-finish.ts:208-215` supplies both keys even for rebuilt outcomes. The third marker at `src/core/jobs/job-finish.ts:83` is type tidying. 793848fe introduced continuation with its key already supplied by writeOutcome, after the old callers disappeared. 843529e9 changed its type alias.
+- What you tried to save it: A retry or job without files can leave values undefined. Keep `SettledOutcome` optionality and `src/core/jobs/job-finish.ts:74-76,89-96` defaults and guards.
+- Must keep working, and how to check it: Typecheck all jobs. Preserve continuation order and the lost-claim path.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: two characters
+
+<!-- from w6/T02.md -->
+### R5-T02-119 Unknown automatic X reader
+- Class: B
+- Verdict: delete now
+- Merged from: U3-4
+- What it is, and which older thing it serves: An exception for a fourth automatic selection.
+- Places:
+  - `src/features/x/core/x-reader.ts:74-75` (`autoRoute`): Remove the default and throw. Retain all three cases.
+- Proof: e6f10e3a (#845, Nov 28). `src/features/x/core/x-settings.ts:24-33` constructs only Bot, API or null from readiness and a token boolean. The three returns at `src/features/x/core/x-reader.ts:68-73` exhaust the union checked by `tools/checks/lint/preset-adjustments.ts:42`.
+- What you tried to save it: Even corrupt settings cannot enter this switch as raw values. User selection at `src/features/x/core/x-reader.ts:79-91` is separate. A missing key or failed bot still routes via existing cases.
+- Must keep working, and how to check it: Typecheck and run `test/x-settings.test.ts`. Keep Bot priority, API fallback and no reader.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 2
+
+<!-- from w7/T02.md -->
+### R6-T02-1 Unread fields returned by a job claim
+- Class: B
+- Verdict: delete now
+- Merged from: U1-16
+- What it is, and which older thing it serves: Three unused fields in the result of the claim update. No earlier consumer identified.
+- Places:
+  - `src/core/jobs/job-engine.ts:104-121` (`claim`), destructure `state`, `claimExpires` and `waitReason` out of `getTableColumns(jobs)` with underscore aliases and spread the rest into `returning`. Keep all three assignments.
+  - `src/core/jobs/job-outcome.ts:45-46,60-63` (`Claims`, `ClaimedColumns`), use the same `Omit<JobRow, "state" | "claimExpires" | "waitReason">` projection in both. The spreads at `src/core/jobs/job-outcome.ts:74-109` then pass only the projected fields.
+  - `test/fetch-job-fixture.ts:14,20-21` (`fetchJob`), remove those properties.
+- Proof: The broad spread dates to 924acf47. Both targets dispatch the returned claim through `src/core/compose/jobs.ts:17,39,46` and `src/core/jobs/job-engine.ts:124-161,175-176`. No handler uses these three values. The earlier reduced projection passed typechecking and all 10 tests in `test/job-claims.test.ts`.
+- What you tried to save it: Expiry at `src/core/jobs/job-engine.ts:61`, waiting at `src/core/jobs/job-waiting.ts:25-33` and ownership at `src/core/jobs/job-rows.ts:72-73` read stored values. The claim supplies id, attempts and input versions to the guard. Keep `nextAttemptAt` for `paidReadLost` at `src/features/x/core/x-source-reader.ts:22-28`.
+- Must keep working, and how to check it: Typecheck and rerun `test/job-claims.test.ts:133-180` for competing owners and expiry.
+- Step first: none
+- Goes before or with: narrow the query, types and fixture together.
+- Rough lines that go: three fixture lines and three result columns, offset by the projection declarations.
+
+<!-- from w7/T02.md -->
+### R6-T02-2 Discarded panel values on owner changes
+- Class: B
+- Verdict: delete now
+- Merged from: V06-17
+- What it is, and which older thing it serves: Two fallback views are computed only for a render React discards.
+- Places:
+  - `web/src/kit/use-panel.ts:79-88` (`useMastheadPanels`), delete `current` and use `shown` directly for both panels, preserving the refocus condition.
+  - `web/src/kit/use-panel.ts:107-109` (`useHeldPanelState`), keep only the return with `owned.view`, `setView` and `owned.carry`.
+- Proof: The mismatch runs, but its result has no consumer. The resets at `web/src/kit/use-panel.ts:62,101` schedule a render of the same component. React DOM 19.3.1 (`package.json:46`, `node_modules/react-dom/cjs/react-dom-client.production.js:4645-4655,4673-4693`) replaces that render's children before returning them. The only callers at `web/src/frame/Masthead.tsx:23-37` and `web/src/reader/ReaderPane.tsx:33-54` just pass props to children.
+- What you tried to save it: Keep both resets, `freshShown`, `freshOwned`, `CLOSED` and the fresh Reader carry store. Switching Item, changing screen or width band and becoming inert still close the appropriate panels.
+- Must keep working, and how to check it: The earlier typecheck and child-render probe passed. Check both panels closed on mount, open after activation and closed after switching owner.
+- Step first: none
+- Goes before or with: independent of R5-T02-105.
+- Rough lines that go: four.
+
+<!-- from w7/T02.md -->
+### R6-T02-3 Unused alternative text on Highlights thumbnails
+- Class: B
+- Verdict: delete now
+- Merged from: V30-4, V53-8, V57-4
+- What it is, and which older thing it serves: An unused SQL subquery and response field for a decorative picture on GET /api/highlights.
+- Places:
+  - `src/core/contract/highlights-page-contract.ts:18` (`ItemRefSchema`), use `ItemImageSchema.pick({ url: true }).nullable()`.
+  - `src/features/item/core/highlights-page.ts:11,145,161` (`pageQuery`, `entryOf`), replace the `itemImageOf` import with `fileRouteOf` from `src/core/contract/file-keys.ts:259`. Select only `imageKey: IMAGE_VIEW_COLUMNS.imageKey`. Keep the existing URL mapping as `row.imageKey === null ? null : { url: fileRouteOf(row.imageKey) }`.
+- Proof: The projection introduced in 5218ebc4 serves both page shapes at `src/features/item/http/highlights-page-route.ts:25-26,41-43`. The published agent document filters to /api/v1/ at `src/http/served-document.ts:84-89`. The web client at `web/src/store/api.ts:84-85` validates the shared contract. `web/src/highlights/HighlightGroups.tsx:21-26` names the link and passes the picture to `web/src/highlights/ItemPicture.tsx:6-20`, which uses only the URL and an empty HTML alt. No other consumer of the thumbnail caption surfaced.
+- What you tried to save it: Keep the empty HTML alt and the shared photo selection and mapping at `src/features/item/core/media-reads.ts:10-15` and `src/core/contract/item-image.ts:5,14-15`. `src/http/item-view.ts:53` supplies captions to `web/src/frame/ItemArt.tsx:50` and `web/src/reader/ReaderColumn.tsx:36`. R5-T02-15 concerns the shared nullable selection.
+- Must keep working, and how to check it: The earlier typecheck and three tests in `test/highlights-page.test.ts` passed. Check a captioned photo, no photo, a broken URL and disabled images on Highlights and verify the caption still reaches the Item.
+- Step first: no data conversion. Ship server and schema together and reload open tabs. Older validators require alt.
+- Goes before or with: can share T29-3's response change.
+- Rough lines that go: one SQL subquery per row and one JSON field per pictured entry, about zero net source lines.
+
+<!-- from v8/T02.md -->
+### R7-T02-1 A second check that a resolved link is an address
+- Class: B
+- Verdict: delete now
+- Merged from: Y36-3
+- What it is, and which older thing it serves: when the check of an X post looks for the link of a quoted post, it tests again whether the address behind a `t.co` link can be parsed. That address always comes from a parsed URL. No older version is behind it.
+- Places:
+  - `src/features/x/core/x-quote-link.ts:17` (`otherStatusId`): delete only `|| !URL.canParse(address)`. Keep `address === undefined`, which also narrows the type.
+- Proof: `otherStatusId` has one caller, `withoutQuoteLink` (`:29`), which reads the map `resolved`. In `src` only `resolvedAll` fills that map (`src/features/x/core/x-verify.ts:116-131`), with `outcome.url` of a stopped redirect (`:73`). That value is `next.url.href` of a `URL` object (`src/core/kernel/fetch-guard.ts`, `advance`). `git grep -E "withoutQuoteLink|otherStatusId"` finds no other user. 80193886 (2026-11-15, #422) brought in the check.
+- What you tried to save it:
+  - A hostile or malformed redirect: `webUrlOf` refuses it before a `URL` object exists, so the map gets no entry and `undefined` is handled.
+  - An address that parses once but not again after it is written out: about 4.1 million generated addresses, with every Unicode character and 400,000 random mixtures in host, path and user name, all parsed again to the same text in Node 26.15. Not tried in workerd.
+  - A link that could not be resolved: it has no entry. Keep that case.
+  - The tests fill the map by hand (`test/x-oembed-fixtures.ts:95`), only with real addresses.
+- Must keep working, and how to check it: a quoted post whose link the bot left out. `test/x-oembed.test.ts`, `test/x-oembed-rules.test.ts`, `test/x-oembed-cut.test.ts`, `test/x-verify.test.ts` and `test/x-verify-job.test.ts` pass without the check.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+
+<!-- from v8/T02.md -->
+### R7-T02-2 The label "ready" for the state of the Grok Bot
+- Class: A (the removed state row in the X posts settings)
+- Verdict: delete now
+- Merged from: Y45-3
+- What it is, and which older thing it serves: the X posts settings once had a row that always showed the state of the Grok Bot, also "ready". Today the state is shown only when the bot is not ready.
+- Places:
+  - `web/src/base/x-text.ts:26` (`BOT_STATES.ready`): delete the line
+  - `web/src/base/x-text.ts:31`: `Record<XBotState, string>` becomes `Record<Exclude<XBotState, "ready">, string>`, the same form as `READER_HELP` at `:23`
+- Proof: `git grep BOT_STATES` finds one reader of this table, `web/src/settings/XReaderChoice.tsx:32-33`, which asks `bot !== "ready"` first. 1d8694be (2026-11-14, #361) brought in the table with the row that showed every state. 5218ebc4 (2026-12-24, #1140) deleted that row (`<DescriptionRow name={X_TEXT.botLabel} value={BOT_STATES[view.bot]} />`).
+- What you tried to save it: with the reader "Auto", `problemOf` returns before the table, and the help text comes from `autoReason`. The type check passes without a cast, because the condition narrows `bot`. No test or smoke reads the label.
+- Must keep working, and how to check it: the state `ready` itself stays in `X_BOT_STATES`, in the API and in the choice of the reader. In Settings choose Grok Bot without a set-up bot: "Grok Bot: not set up." still appears. `pnpm run typecheck`.
+- Step first: none
+- Goes before or with: T30-3, which deletes `BOT_STATES.refused` (`web/src/base/x-text.ts:30`) edits the same table; either order works
+- Rough lines that go: 1
+
+<!-- from v8/T02.md -->
+### R7-T02-3 An explicitly undefined reset code for the test Instance
+- Class: A (a deleted case in the former password reset test)
+- Verdict: delete now
+- Merged from: Y42-4 (its `resetCode` part)
+- What it is, and which older thing it serves: a test option accepts the value `undefined` besides being left out. A table of cases in `test/password-reset.test.ts` needed that.
+- Places:
+  - `test/instance.ts:39` (`StartOptions.resetCode`): delete `| undefined`, keep the `?`
+- Proof: a155b0fb (2026-11-25, #784) added the option together with the case `{ name: "no reset code", resetCode: undefined, ... }`. db6831d1 (2026-12-10, #996) deleted that test file. Today two calls set the option, both with a text: `test/owner-key-reset.test.ts:30` and `test/passkeys.test.ts:97`.
+- What you tried to save it: `start` in `test/passkeys.test.ts` passes on an optional argument, but only for `publicOrigin`, which keeps its `| undefined`. Leaving the option out stays legal, and the destructured value at `test/instance.ts:126,147` may still be undefined.
+- Must keep working, and how to check it: `pnpm run typecheck`, `test/owner-key-reset.test.ts`, `test/passkeys.test.ts`
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1
+

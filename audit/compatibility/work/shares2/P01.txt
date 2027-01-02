@@ -1,0 +1,9 @@
+migrations/0000_library.sql
+migrations/0001_daily_copy.sql
+migrations/0002_one_digest.sql
+migrations/0003_passkeys.sql
+migrations/0004_waiting_links.sql
+migrations/0005_search_vocab.sql
+migrations/0006_tidy.sql
+migrations/0007_agent_change.sql
+migrations/0008_highlight_note.sql

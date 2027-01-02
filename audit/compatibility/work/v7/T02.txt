@@ -1,0 +1,87 @@
+New removals: 3, new places or corrections: 1, new unsure: 0, new stays: 4
+
+## Covered
+- H02-16 -> T01-1 (whole SQL files including 0002 lines 7, 62 and 101, snapshots, fixtures, tests and database doc), T02-1.
+- H12-6 -> T01-1, T23-6 (old conversion only, preserve current pasted Reddit text).
+- Q14-16 -> R5-T02-7, R5-T02-8, R5-T02-9, R5-T02-120.
+- U3-23 -> R5-T02-7, R5-T02-120, R5-T10-7, R5-T08-14.
+- U3-69 -> R5-T02-122.
+- U5-19 -> T30-12 (change for U5-18 including the Json import).
+- V05-8 -> R5-T02-101.
+- V13-19 -> T30-12 (change in v3/T22.md).
+- V21-13 -> R5-T02-12.
+- V41-9 -> T31-21.
+- V50-3 -> R3-T02-1 (the two lookups still serve other names).
+
+## Changes to known entries
+### CHANGE R2-T16-1
+- From: V44-11
+- Add places: `web/src/paste/paste-card.ts:190-196` (`retriesFromCard`), remove the explicit `item.xNote === "bot-timed-out" ||`. Keep the paste retry for a failed read with a retryable cause. Keep `:219,240-262` and both buttons at `web/src/paste/PasteCard.tsx:66-71`.
+- Correct: The entry explicitly retains line 195. Its own proof rules out the special case. The branch came in db8f32e4 (#941, 2026-12-04). Only ready Items reach savedFace. The bot timeout is written together with gave-up at `src/features/fetch/core/fetch-job.ts:21-23`, `src/features/x/core/x-source-reader.ts:74` and `src/features/item/core/fetch-result.ts:51,60-69`. That selects failed before open work is checked at `src/core/jobs/item-status.ts:11-15`.
+- Reopening clears reason and opens work together (`src/features/item/core/pasted-item.ts:95-103`, `src/features/item/core/fetch-result.ts:34-39`, `src/features/x/core/x-owed-reads.ts:20-29,36-40`). The timeout note still matches the owed predicate after clearing reason. A competing claim cannot separately close the new job. Settlement and exhaustion guard the writes and closure together at `src/core/jobs/job-finish.ts:89-93,129-133` and stale results requeue at `:264-271`. Bot handoff starts verification or replaces the note at `src/features/x/core/x-intake-writes.ts:53-66`. Supplied content replaces it at `src/features/item/core/supplied-publish.ts:69-77`, withdrawal at `src/features/item/core/item-withdrawal.ts:62-63`. Restore marks interrupted intake gave-up at `src/features/backup/core/restore-rewrites.ts:54`.
+- Keep the note, text, failed-card retry and daily retry. `test/owed-reads.test.ts:73-84,122,193` seeds notes directly without reasons for service selection. This fixture never exercises the card. In a copy, shownStatus plus faceOf returned retry for failed bot timeout, none during processing, open-retry for ready network and timeout results and open for success. The owed-reads suite was stopped because its local listener requires a bind denied with EPERM.
+- Before removing both recognizers, check each stopped Instance with `SELECT count(*) FROM items i WHERE i.x_note='bot-timed-out' AND i.reason IS NULL AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.item_id=i.id AND j.state<>'done')`. If nonzero, inspect those rows and retry the affected reads on the existing build through settlement, preserving content and notes. Recheck before switching. Leave active retries alone. No rewrite of normal failed rows.
+
+## New entries
+### R6-T02-1 Unread fields returned by a job claim
+- Class: B
+- Verdict: delete now
+- Merged from: U1-16
+- What it is, and which older thing it serves: The claim returns three database fields that no handler reads.
+- Places:
+  - `src/core/jobs/job-engine.ts:104-121` (`claim`): exclude state, claimExpires and waitReason from getTableColumns(jobs) before spreading into returning. Keep all three assignments.
+  - `src/core/jobs/job-outcome.ts:45-46,60-63` (`Claims`, `ClaimedColumns`): use a shared JobRow projection omitting those three keys in both types. The spreads at `:74-109` then carry only the selected keys.
+  - `test/fetch-job-fixture.ts:14,20-21` (`fetchJob`): remove the three object properties.
+- Proof: The broad spread dates to 924acf47 (#85, 2026-11-07). Whole-tree searches for the fields and claimedRow, then typechecking the reduced result through dispatch and tests, found no reader. The single conversion at `src/core/jobs/job-engine.ts:121` feeds the same handlers on both targets.
+- What you tried to save it: Expiry at `src/core/jobs/job-engine.ts:61`, waiting at `src/core/jobs/job-waiting.ts:25-33` and ownership at `src/core/jobs/job-rows.ts:72-73` read stored state. The guard compares claim id, attempts and input versions. Keep nextAttemptAt for `src/features/x/core/x-source-reader.ts:24-27`.
+- Must keep working, and how to check it: Reclaim expired jobs and exclude competing owners. Typecheck passed and all 10 tests in `test/job-claims.test.ts` passed in the copy. Both passing Vitest runs used local scratch and loopback-only interface discovery because sandbox interface enumeration failed.
+- Step first: none
+- Goes before or with: narrow the query, types and fixture together.
+- Rough lines that go: 3 fixture lines and 3 result columns, offset by projection declarations.
+
+### R6-T02-2 Discarded panel values on owner changes
+- Class: B
+- Verdict: delete now
+- Merged from: V06-17
+- What it is, and which older thing it serves: Both hooks synthesize a second closed panel for a render React discards.
+- Places:
+  - `web/src/kit/use-panel.ts:79-88` (`useMastheadPanels`): remove current and read shown directly, retaining the focus condition.
+  - `web/src/kit/use-panel.ts:107-109` (`useHeldPanelState`): return the owned view, setter and carry unconditionally.
+- Proof: 8c078551 (#455, 2026-11-16) and cdc7d942 (#887, 2026-11-29) added the Reader and masthead cases. Keep both same-component resets at `:62,101`. React DOM 19.3.1 (`package.json:46`, installed react-dom-client.production.js:4647-4653,4673-4692) retries before reconciling children. The only consumers pass props at `web/src/frame/Masthead.tsx:23-37` and `web/src/reader/ReaderPane.tsx:33-54`.
+- What you tried to save it: The mismatch comparison can run, but neither caller reads the interim view for effects or calls a child directly. Switching Item, changing width or becoming inert still resets state. Keep freshOwned, CLOSED and the fresh carry store.
+- Must keep working, and how to check it: Typecheck passed. A React DOM probe with both edited hooks and a child recording open flags saw [false,false], [true,true], [false,false] across mount, opening and switching owner.
+- Step first: none
+- Goes before or with: independent of R5-T02-105.
+- Rough lines that go: 4.
+
+### R6-T02-3 Unused alternative text on Highlights thumbnails
+- Class: B
+- Verdict: delete now
+- Merged from: V30-4, V53-8, V57-4
+- What it is, and which older thing it serves: GET /api/highlights queries and returns alt for a decorative picture.
+- Places:
+  - `src/core/contract/highlights-page-contract.ts:18` (`ItemRefSchema`): use `ItemImageSchema.pick({ url: true }).nullable()`.
+  - `src/features/item/core/highlights-page.ts:11,145,161` (projection and entryOf): import fileRouteOf from the file-keys contract in place of itemImageOf, select only imageKey from IMAGE_VIEW_COLUMNS and return null for a null key or `{ url: fileRouteOf(row.imageKey) }`.
+- Proof: 5218ebc4 (#1140, 2026-12-24) added this projection. The route at `src/features/item/http/highlights-page-route.ts:25-26,41-43` promises an image or null and forwards the shared response. Searches for the route, schema and image readers found only `web/src/highlights/HighlightGroups.tsx:21-26` feeding `web/src/highlights/ItemPicture.tsx:6-20`. The adjacent link names the Item and the picture deliberately uses empty alt. No Extension, bot, sample, tool or documented agent workflow consumes this field.
+- What you tried to save it: Disabled images, failed loads and demo reads all use the same URL or no image. Keep the HTML alt attribute. Keep `src/features/item/core/media-reads.ts:10-15` and `src/core/contract/item-image.ts:5,14-15` for `src/http/item-view.ts:53` and `web/src/frame/ItemArt.tsx:50`. R5-T02-15 concerns the shared nullable selection.
+- Must keep working, and how to check it: Typecheck and all 3 tests in `test/highlights-page.test.ts` passed. Check a stored photo with a caption, a broken URL and no photo. The caption should still reach ItemArt.
+- Step first: none. Ship schema and server together and reload open tabs, since an older validator requires alt.
+- Goes before or with: can share T29-3's response change.
+- Rough lines that go: one SQL subquery and one JSON field per pictured entry, about zero net source lines.
+
+### R6-T02-4 Travel distance in the history fixture
+- Class: C. Verdict: stays. Merged from: U2-124.
+- Tidying only. `test/route-state.test.ts:20-21` explicitly simulates moving back one entry. Hardcoding minus one at `test/route-history.ts:46-50` moves that distance and removes no branch.
+
+### R6-T02-5 Nullable refresh attributes
+- Class: C. Verdict: stays. Merged from: V02-8.
+- Tidying only. The selector at `src/core/kernel/meta-refresh.ts:90` requires both attributes, but removing the narrowing at `:91,95` failed typecheck with TS2531 and TS2345. getAttribute still returns a nullable string.
+
+### R6-T02-6 Nullable heading ancestor
+- Class: C. Verdict: stays. Merged from: V06-16.
+- Tidying only. PageBody supplies .pg at `web/src/frame/PageFrame.tsx:57,75,86-89`. Removing the closest result guard at `web/src/kit/use-arrival-focus.ts:17-20` failed typecheck at `:27-28` with TS2345 and TS18047.
+
+### R6-T02-7 Saved value type
+- Class: C. Verdict: stays. Merged from: V09-5.
+- Tidying only. Narrowing `web/src/base/loaded.ts:19` requires a replacement type for the same ready object. No failed branch belongs to the setter at `:21-23`. The initial read can still fail at `:7-15` and both consumers need that case at `web/src/bot-setup/BotSetupSteps.tsx:36-37` and `web/src/settings/LoadedSection.tsx:36-37`.
+

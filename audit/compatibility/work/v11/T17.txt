@@ -1,0 +1,17 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 17, triage11
+
+Checked at commit d87f10a4 by reading the code and by searches over the whole repository for `ahead`, `"older"`, `older <tag>`, `notice-older`, `told-older`, `newer release` and `another release`. No code was run.
+
+## Covered
+- H10-10 -> T17-2 (`test/bot-script-events.test.ts:143-156` is the test "never moves back to an older release"; T17-2 already changes its line 156 to `current bot-v16`, and the rest of the test stays because the refusal at `bot/scripts/threadsift.sh:853` stays. `bot/README.md:19` only says that the bot installs a newer release and is listed there as staying)
+- U6-27 -> T19-5 (branches for an installed release that differs from the template, `bot/skills/threadsift-setup/SKILL.md:14,19-26`), T19-6 (the warnings against the installed `update.md`, lines 19 and 30) and T17-2 (`older <tag>`, lines 21 and 23, and `bot/update.md:6`). The find's "unsure" gives no new fact: T19-5 names the same case, a second Bot after the next bot release, and is "my choice" because of it. `bot/skills/threadsift-setup/SKILL.md:13` (step 2) belongs to no branch for another release: it resumes a setup whose skill is staged but not saved (line 28 keeps the stage after an error), so it stays. `docs/architecture/extension-and-threadsift-bot.md:35-37` stays by R3-T19-3 (35), T17-2 (36) and R3-T17-1 (37)
+- Y52-8 -> T17-2 (same test and chain; `return 6` in `settled` is the replacement the find asks for. Its "what he loses" is wrong: the bot goes back to the older release only if the comparison at `bot/scripts/threadsift.sh:853` goes, and T17-2 keeps it)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,130 @@
+# Y49
+
+### Y49-1 Lookup of Items stored under other spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` and the "stored address" half of `link-naming.ts` find Items whose `normalized_url` is not what today's `parseLink` gives (`m.youtube.com/watch?v=…`, `youtube.com/watch?v=…&t=…`). Builds before #899 and before #1424 (29 December 2026) stored those.
+- Places: `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses` with its range scan and the second `parseLink` of each row, `addressesOf`, `storedLink`), `:14` (`Naming.addresses`), `:106-112`, `:130-135` (`firstStored`); callers `src/features/paste/core/save-link.ts:98,242`, `page-save.ts:68`, `links-held.ts:21,31-43`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`; tests `test/kernel-reads.test.ts:238-273`, `test/item-list-order.test.ts:122-142`.
+- Proof: 72853412 (#899) added it with the words "When only older spellings exist, reuse the lowest matching Item id". d912940c (#1400) cut it to "the spellings a Paste can store"; the one left was the mobile address that `?t=1&?v=…` gave. 8e9fe1cb (#1424) then made `youtubeAddress` read the video id again after the filter, so that one is canonical too, and the test line "a Paste can store the mobile address" was replaced, but the lookup stayed. `test/link-identity.test.ts:45-57` checks that saved addresses read as themselves. I ran `parseLink` twice over 400,000 random YouTube addresses with one `?`: none changed the second time. Afterwards an exact match on `normalized_url` (unique) is enough.
+- What is lost: only malformed addresses with doubled question marks are not stable (`watch?t=1&??v=abc` is stored as `watch??v=abc`, which reads as `watch?v=abc`). Such an Item would no longer be joined with the proper one.
+- Needs a step first: rewrite every stored `items.normalized_url` to `parseLink(normalized_url).normalizedUrl`. Where two Items then get the same address, he has to merge them or pick one, because the column is unique. Without this, a Paste of such a video makes a second Item.
+
+### Y49-2 `webRequest` may be missing from the browser
+- Kind: removal
+- What / which older thing it serves: `if (!("webRequest" in browser)) return NO_WATCH;` is for the time when `webRequest` was an optional permission that the owner might not have granted.
+- Places: `extension/lib/instance-call.ts:105`. `NO_WATCH` (`:56-59`) stays for the `catch` at `:120-125`.
+- Proof: `extension/wxt.config.ts:50` lists `webRequest` under the fixed `permissions` for both browsers, so the API is always there. The squashed commit c9415780 (#822) first made it optional and later says "`webRequest` moves to the fixed permissions"; the check stayed. `docs/architecture/extension-and-threadsift-bot.md:10` states the fixed permission.
+- Needs a step first: none
+
+### Y49-3 `route !== null` on a function that never answers null
+- Kind: removal
+- What / which older thing it serves: a null check on `fileRouteOf`, whose return type is `string`. I found no older version in which it mattered.
+- Places: `src/features/x/core/x-passage-writes.ts:46`; the function is `src/core/contract/file-keys.ts:259-261`.
+- Proof: `fileRouteOf` returns a string or throws `FileRefused`. It already did so in 190f4993 (#1321), so the condition is always true.
+- Needs a step first: none
+
+### Y49-4 A running Restore checks the release of its zip again before each unit
+- Kind: removal
+- What / which older thing it serves: a Restore that one build began and another build continues, after an update changed the migration or the columns.
+- Places: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"); `src/features/backup/core/restore-check-unit.ts:96-121` (`VerifiedRelease`, `verifiedRelease` and its `other-release` / `other-build` catch); `src/features/backup/core/restore-phase.ts:14-23` `afterRelease`; tests that insert a newer migration in mid-run: `test/restore-steps.test.ts:90,101`, `test/restore-object-recovery.test.ts:72`.
+- Proof: the phase `check` (`checkUnit`) already refuses a zip of another migration or layout. The later phases read the same stored parts with the same build, so these two refusals can only appear when the build or the database changed in between. Keep `zip.releaseFor`, because the units need the directory and the manifest, and keep the first check with both codes: it refuses an incompatible zip.
+- Needs a step first: finish or cancel every Restore before the update.
+
+### Y49-5 The Daily copy asks whether the database is of this build
+- Kind: removal
+- What / which older thing it serves: deploy overlap, when a build still runs while a newer one has already migrated the database.
+- Places: `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build"); `src/features/backup/core/daily-copy-rules.ts:14` `DATABASE_IS_OF_THIS_BUILD`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`; test `test/daily-copy-races.test.ts:205-` ("by a build that is older than the database").
+- Proof: it compares the newest row of `d1_migrations` with the newest migration in the build's own journal. Both targets apply their migrations before any API call, job or tick uses the database (`src/targets/worker/handlers.ts:31-35` `build`; `src/targets/node/database.ts:222-226` `openDatabase`), so with one build the two are always equal. In the overlap, the old build could mark a copy `good` that the new one cannot restore, or start one more copy.
+- Needs a step first: none for data. Stop the Instance before an update that carries a migration.
+
+### Y49-6 `copy_layout` as the hash of the build
+- Kind: removal, my choice
+- What / which older thing it serves: it makes a Daily copy of an earlier build not count as today's copy, so an update starts a new one at once.
+- Places: `docs/architecture/export-backup-and-restore.md:26`; `src/features/backup/core/daily-copy-rules.ts:16-18` `currentLayout` and `:30-35` (`copyIsCurrent`); `daily-copy.ts:76`; `src/core/schema/export-tables.ts:22,44`; `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy at once"); tests `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:186-203`.
+- Proof: with one build the hash is a constant. 51d299ff (#1432) gives the reason: "at once when the newest migration or the exported columns differ … because a Restore refuses a zip of another build". One current use must stay: the start of a Restore empties the field (`src/core/export-runs/export-state.ts:112-117` `copiesNoLongerCurrent`, read in `daily-copy-status.ts:44`), because older copies then hold another library. A yes/no column is enough for that.
+- What he loses: after an update with a migration, up to a day without a copy that the new build can restore.
+- Needs a step first: none (the column goes with the new baseline)
+
+### Y49-7 Rule: a migration starts with a guard against an unfinished Restore
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that the previous build left unfinished when the new build converts the library.
+- Places: `docs/architecture/export-backup-and-restore.md:38` (the whole item, including "The Instance then does not start until its previous build has finished or cancelled that Restore"); the matching first statements of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`.
+- Proof: one baseline converts nothing, so no migration is left that the rule describes. It only tells agents to write more of it. The table `guards` itself stays: every guarded batch uses it (`docs/architecture/database-and-search.md:6`).
+- What he loses: the automatic stop if he ever converts a library while a Restore is unfinished.
+- Needs a step first: finish or cancel every Restore before the move to the baseline.
+
+### Y49-8 Doc sentences about an Export of an earlier build
+- Kind: removal
+- What / which older thing it serves: they explain how to bring back a zip that an earlier build made, and when to export during a deploy.
+- Places: `docs/architecture/export-backup-and-restore.md:36`, from "So a new migration makes every earlier Export unusable" to the end: "The build that made it still restores it, and an update then converts that library (steps)" and "On Cloudflare, take an Export only after the new Worker serves traffic". The linked steps are in `docs/guides/self-hosting.md:167`, which names the image `sha-0bc2eac0…` for zips "from before the change to one Digest form".
+- Proof: the first describes a conversion by the chain of migrations, which becomes one baseline. The last is deploy overlap. The first sentence of the item, that Restore takes only a zip of the same migration and layout, is a refusal and stays.
+- Needs a step first: convert or give up every old zip. After the baseline, take a fresh Export and prove that it restores before the old ones are thrown away (roadmap item 1).
+
+### Y49-9 Setup skill: branches for a template and an installed bot of different releases
+- Kind: removal, my choice
+- What / which older thing it serves: a template of one release that meets files of another release on the Bot's computer, or an Instance that expects an older release than the one installed.
+- Places: `bot/skills/threadsift-setup/SKILL.md:14` ("and for another release it installs nothing and step 4 continues with the installed script's own update"), `:19` ("threadsift is already installed here" and the whole path through `update auto` / `update`, with "whose wording of the save may be older than this skill" and "Neither moves back to an older release"), `:21-25`, `:23` (`older <tag>`), `:26` ("this template is older than the release installed …"); inside the line at `:17`, the branch `[ "$(cat VERSION)" = "$TAG" ] || { echo …; exit 1; }`. The script's side is the word `older` in `bot/scripts/threadsift.sh:409,828,881-882`.
+- Proof: with only today's build, the pinned `TAG`, `VERSION` and the Instance's expected release are all `bot-v24`, so the line always installs fresh or fetches only the skill. 1fe0492b (#971) added the branch for "an install of another release".
+- Keep: the check that stops the line from overwriting other files (a refusal), the normal `update`, and the second run of `update` on `none`. The line does not install `CHANGELOG.md` or `routines/`, so `whole()` in the script is false after a fresh install.
+- What he loses: a Bot added from a template he did not publish again after a bot release stops with an error and does not update itself.
+- Needs a step first: bring the Bot to the current release, and publish the template again with each bot release.
+
+### Y49-10 `SHA256SUMS` stays on the Bot's computer
+- Kind: removal
+- What / which older thing it serves: the setup line moves `SHA256SUMS` into `~/threadsift` and nothing reads it there.
+- Places: `bot/skills/threadsift-setup/SKILL.md:17`, the name `SHA256SUMS` in `for f in SHA256SUMS setup.md update.md threadsift.sh; do mv …`. Look at the twin line in `bot/skills/threadsift/SKILL.md:188` too.
+- Proof: the line checks the file inside its private stage folder, before the move. `bot/scripts/threadsift.sh`, `bot/setup.md` and `bot/update.md` never name it, and an update checks against `RELEASE.sha256` and does not replace it, so it is stale after the first update. Only the move goes; the download and the check stay.
+- Needs a step first: none. The change needs a new bot release, because the line is pinned.
+
+## Looked old but stays
+- `src/features/github/core/github-cooldown.ts:30-47` (cuts a stored wait to one hour): c245565b says it is for "a row stored before this change", and every write is capped now (`github-rate-limit.ts:52`). It still acts when the clock was ahead at the write and was corrected afterwards.
+- `src/core/contract/share-addresses.ts:52` (second `videoId`): `?t=1&?v=…` reaches it today.
+- `src/core/contract/file-keys.ts:58,196-200` (`STORED_KEY`, temporary names): a container killed during a write leaves such a file.
+- `src/core/contract/file-keys.ts:145` `isSweptKey`: today's code writes only the two kinds it knows under `items/`, but it keeps the cleanup from deleting a file nobody can name.
+- `src/features/backup/core/restore-file-window.ts:44` (`parseFileKey` after `restorableFileOf`): refuses a name over the length limit in a hostile zip.
+- `src/features/x/core/x-passage.ts:37,59,69` (null answers): refuse positions that do not fit the text, as a restored zip can bring; the caller then fetches the post again.
+- `web/src/reader/official-box.ts:48` (`xNote === null` with `not-requested`): the automatic X reader with no reader set up gives exactly this (`x-reader.ts` `NO_READER`).
+- `web/src/reader/official-box.ts:78` (text or object): X and Reddit choose the form of the message.
+- `extension/entrypoints/pages.css:95-103` (`@supports (position-area)`): the Extension allows Firefox 140, which has no anchor positioning.
+- `.github/actions/setup-devenv/action.yml:25-34` (pnpm cache): `release.yml` and `extension-stores.yml` still use the default.
+- `tools/tested-tree.sh:20-27` (gate inputs, renames): guards the reuse of a pull request's run today.
+- `docs/architecture/export-backup-and-restore.md:39` (an id below 1, "No build gives …"): a refusal.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/settings/ExportForm.tsx: read
+- ~/.cache/threadsift-compat/src/extension/lib/instance-call.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/file-keys.ts: read
+- ~/.cache/threadsift-compat/src/tools/tested-tree.sh: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-reader.ts: read
+- ~/.cache/threadsift-compat/src/test/related-candidates.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-toggle.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/official-box.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/pause.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-cancel.test.ts: read
+- ~/.cache/threadsift-compat/src/test/extension-instance-origin.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/reading-language.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/note-state.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/waiting-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyReveal.tsx: read
+- ~/.cache/threadsift-compat/src/.github/workflows/live-check.yml: read
+- ~/.cache/threadsift-compat/src/test/x-cover-excerpt.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-cooldown.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/ItemPicture.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-tries.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-skills-examples.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/pages.css: read
+- ~/.cache/threadsift-compat/src/docs/architecture/export-backup-and-restore.md: read
+- ~/.cache/threadsift-compat/src/.github/actions/setup-devenv/action.yml: read
+- ~/.cache/threadsift-compat/src/src/core/contract/share-addresses.ts: read
+- ~/.cache/threadsift-compat/src/test/x-api-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/github-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-waiting.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-manifest.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiProviderFields.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/sending-context.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/module-rules.md: read
+- ~/.cache/threadsift-compat/src/bot/skills/threadsift-setup/SKILL.md: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-file-window.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/use-instance-look.ts: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/shoot.ts: read

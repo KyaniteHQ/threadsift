@@ -1,0 +1,127 @@
+# P34
+
+### P34-1 The Grok CLI placeholder "(No text content)"
+- Kind: removal
+- What / which older thing it serves: `NO_TEXT` and `withoutPlaceholder` turn the placeholder text of the Grok CLI tool `x_thread_fetch` into an empty text, and `hasText` leaves such replies out. They serve only the Grok CLI X reader, which is gone.
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `src/core/contract/x-images.ts:59-63` (`withoutPlaceholder`), `src/features/x/core/x-replies-ranked.ts:6,25` (`hasText`), `:171,175,179` (`rankedThread`). No test, doc or bot file names the text.
+- Proof: The placeholder came with 8fbc3197 ("a reply the tools return as '(No text content)'", the CLI route) and cc91bdfd (photo posts of `XCliThreadSchema`). c8dedb30 (2026-12-10, #1002) removed the CLI reader and left this behind. Today two readers reach `rankedThread`. The X API reader builds texts from the API's own `text`/`note_tweet` (`x-api-map.ts:135,180,206`), which has no such words. The Grok Bot copies the same API answers verbatim and sends `""` when nothing is left (`bot/skills/threadsift/SKILL.md:66-74`). Afterwards `hasText` is `text.trim() !== ""`, and the check against X (`judgedAs`, `x-oembed.ts:217`) rejects a post that really arrives with the placeholder. That is a refused root post, or a dropped reply.
+- Needs a step first: none (a waiting `x_verifications` row was already cleaned when it was stored)
+
+### P34-2 `statusId` and `url` in the stored context of an X link task
+- Kind: removal
+- What / which older thing it serves: Two fields written into `ai_tasks.context` for each X link task and required when it is read. Nothing uses them.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`), `src/features/x/core/x-intake.ts:45` (`context: { ..., statusId, url, ... }`)
+- Proof: The context has two consumers: `describe` uses only `language` (`x-intake.ts:23`), and `holds: itemAtGeneration` uses only `itemId` and `generation` (`x-intake-writes.ts:28`). `readsItem` (`ai-task-state.ts:30`) searches the JSON for a key `id` with a `digest` beside it, which this context never has. The bot reads `statusId` from `input`, a separate value (`intakeInputText`, `x-intake.ts:46`), which stays. `acceptIntake` takes the status id from the Item (`x-intake-answer.ts:56`). The fields have been there since the first version of the task (f2fc4bc3) and df303f8c carried them over.
+- Needs a step first: none (the schema is not strict, so a task with the extra fields still parses)
+
+### P34-3 `created_at` asked of X for each compliance job
+- Kind: removal
+- What / which older thing it serves: `JOB_FIELDS` asks X for the creation time of a job, and no code reads it. No older user of it is known.
+- Places: `src/core/contract/x-compliance-contract.ts:15`
+- Proof: `ComplianceJobSchema` (`:19-27`) has no `created_at`, so Zod drops it, and there is no other reader of the answer (`answeredJob`, `activeOwnJob` in `x-check-wire.ts`). `git log -S'name,created_at'` shows one commit, 337c131f. `activeOwnJob` picks the job by `name` and `status` and never by age; the deadline of a run uses the row's own `startedAt`.
+- Needs a step first: none
+
+### P34-4 Clearing `downloaded_at` and `cursor` when an X check ends as done
+- Kind: removal
+- What / which older thing it serves: `endedRun` sets both columns to null on "done" and writes them back unchanged on "failed". Each new run sets both itself, so neither line has an effect.
+- Places: `src/features/x/core/x-check-state.ts:240-241`
+- Proof: `downloadedAt` is read only in `stampedDownload` (`:172`), for a row in state `running`, and `claimedRun` sets it to null at every claim (`:100`). Before b18827cf this time was kept in `cursor`; the second line copies the first from that form. `cursor` is read in two places: `continuedManual` for a `running` row, and `manualInputs` (`x-check-manual.ts:39`) only when the previous run is `failed` with `over-limit`. So the cursor of a `done` row is never read, and `claimedRun` overwrites it (`:99`). `x_checks` is not in an Export, no answer carries either value, and the CHECK `x_checks_trigger_columns` (`src/core/schema/x-api-tables.ts:125`) does not look at the state. The columns and the cursor of a failed run stay.
+- Needs a step first: none
+
+### P34-5 Counts on a failed X check outcome
+- Kind: removal
+- What / which older thing it serves: The optional `counts` of the `failed` variant of `Outcome`. No caller can give it.
+- Places: `src/features/x/core/x-check-state.ts:223`; the reader at `:239` keeps only the `done` case
+- Proof: Every failed outcome is built as `{ kind: "failed", reason }` (`failedBatch`, `x-check-end.ts:59`; `endedBatch(batch, read)` with the `Failed` type, `x-check-step.ts:151`; `endedManual`, `x-check-manual.ts:73`). The only `counts:` in the code is the `done` of `x-check-step.ts:89`. Until 16ed2937 an ended run carried the removed and refreshed counts of the plan; that commit moved them into the withdrawal batches (`countedRun`) and left this optional field.
+- Needs a step first: none
+
+### P34-6 Unread `supplied` column in the intake test helper
+- Kind: removal
+- What / which older thing it serves: `itemRow` selects a count of `supplied_digests` under the name `supplied`, which copies the former place of a supplied Digest on the Item.
+- Places: `test/x-intake-rows.ts:27` (`ItemRowSchema`), `:34` (the subquery)
+- Proof: Each use of `itemRow` reads `reason`, `fetch_result` or `generation` (`test/x-intake-answer.test.ts:41-48`, `test/x-intake-stale.test.ts:55-61`, `test/x-verify-job.test.ts:72-74,89-91,136`). None reads `supplied` or compares the whole row. The subquery arrived with b18827cf, which moved supplied Digests to their own table.
+- Needs a step first: none
+
+### P34-7 Expanded link addresses in the check of an X text
+- Kind: unsure
+- What / which older thing it serves: The check also accepts a link that stands in the text as the address its `t.co` link leads to, or as its display text, and asks `t.co` once for each such link. The Grok CLI returned texts of that form; today's Grok Bot is told to copy the `t.co` form.
+- Places: `src/features/x/core/x-oembed.ts:129` (`token === display || resolved.get(href) === token` in `agrees`), `:174-178` (the per-link part of `resolutionsNeeded`), `:112` (the forms `https://`, `http://` and bare `pic.x.com` of a media link in `withoutMedia`); tests `test/x-oembed-fixtures.ts:77,93-100` (`BAND_TEXT`, `BAND_RESOLVED`), `test/x-oembed-rules.test.ts:32-33,90-91`
+- Proof: The rules came in 793c7533, "fetch X posts through the grok CLI", and c8dedb30 removed that CLI. `x_verify` rows now come only from the bot's answer (`storedIntake`, `x-intake-writes.ts:48`). The skill takes `text` or `note_tweet` verbatim from X API v2 (`bot/skills/threadsift/SKILL.md:66-74`), where a link is always `t.co`, equal to the `href` of X's embed answer. Unsure for two reasons: a language model writes the answer and can expand a link in spite of the instruction, and 793c7533 already applied the rule to the bot as well. Without it such a root post ends as `x-unconfirmed` and such a reply is dropped.
+- What must stay in any case: the lookup of the LAST link when the text has one link fewer (`quoteLink`, `x-oembed.ts:169-179`, with `withoutQuoteLink`), because the skill tells the bot to leave the quote link out; and the `href` form of a media link, which the skill keeps for videos.
+- Needs a step first: if removed, install the current bot release
+
+### P34-8 Clearing and fetching a whole X Item when a stored place does not fit
+- Kind: unsure
+- What / which older thing it serves: When a quoted post or follow-up is gone at X and its stored place does not fit the post text, the whole Item is emptied and read again. The usual cause was rows of `x_posts` with an unknown place, which the old migration 0020 made for Items saved before it.
+- Places: `src/features/x/core/x-passage-withdraw.ts:37-45` (`passage === null`), `src/features/x/core/x-passage.ts:32-41,54-59,69-71,121,127` (the null answers), `src/features/x/core/x-passage-writes.ts:59,96`, the `refresh` form of `After` in `src/features/x/core/x-check-withdraw.ts:21-23,33-43,57-61,80` (this path is its only caller), `EmptiedFor` value `"refetch"` in `src/features/item/core/item-withdrawal.ts:48`, test case "a quoted post whose place is outside the post text" in `test/x-withdraw-rows.test.ts:130-134,205-210`, and the sentence "When a stored place does not fit the text..." in `docs/architecture/decisions-and-evidence.md:47`
+- Proof: b18827cf added the path together with nullable `start` and `length`, which its migration filled with NULL where it could not find a place. d912940c made both columns NOT NULL ("removing a post never has to guess") and left the path. Today's build writes text and places in one batch (`threadWrites`, `postWrites`), moves the places when photo addresses change (`offsetAfter`, `store-media.ts:85`) and when a part is cut (`kept` in `passageCut`), and always writes the `> [@` header and the separator that `startsQuoted` and `followUpEdits` look for. Unsure because Restore checks only the shape of a place, not that it fits the text (`X_POST_RULE`, `restore-rules.ts:82`), so an edited or damaged zip can still bring one, and because `before === null` also covers a post text kept in a file. Without the path the gone words would stay stored, or the check would have to throw.
+- Needs a step first: if removed, a fresh library or one check that every `x_posts` row fits its text
+
+## Looked old but stays
+- `x-owed-reads.ts:18` `OWES_A_READER` (no note and `not-requested`): today's "auto" with no reader set up stores exactly this (`NO_READER`, `x-reader.ts:37`); the row in `test/x-paid-read-once.test.ts:54` is the same state.
+- `x-check-state.ts:49` `jobNameOf(previous)`: keeps the job name across runs, so a job left at X by a crash is adopted after a 409.
+- `x-check-state.ts` state `claimed` and `CLAIM_STALE_MS`: a crash between the claim and the recorded job id.
+- `x-check-slice.ts` slices `old` and `recent`: they split by the age of the posts, not by build.
+- `x-check-step.ts:138` `jobId === null`: only narrows the type; the CHECK `x_checks_running` already excludes it.
+- `x-paragraph.ts:11` and `x-oembed.ts:27`, `pic.twitter.com` and `twitter.com`: outside input; X chooses the spelling in its embed answer.
+- `x-oembed.ts:40-65,192-215` left-out recipients: X's embed text omits leading mentions that the API text holds.
+- `x-passage-highlights.ts:125` `heldBySource`: footnotes and link references make the projected text differ from its parts.
+- `x-post-rows.ts` `digest_x_posts` and "left out" posts: posts that a refresh of today's build leaves out.
+- `x-passage-writes.ts:39` the words "A photo was not saved.": today's build writes them for a photo it could not store.
+- `x-replies-ranked.ts` `replies` of a reply: came with the CLI, but the X API reader fills it and the ranking uses it.
+- `x-wire.ts` `leftOut`, used by `x-author-thread.ts` and `test/x-intake-rows.ts:44`: written by `rankedThread` today.
+- `smoke/x-live-flow.ts:116` `LiveOwner` `uninitialized`: the X test run alone, without the test that sets up the owner.
+- `x-intake-answer.ts:37` null `jobId` or `itemId`: both columns are nullable for other kinds of task.
+
+## Files
+- /home/user/ts-src/src/features/x/core/x-check-state.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-step.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-view.ts: read
+- /home/user/ts-src/test/x-check-wire.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-wire.ts: read
+- /home/user/ts-src/src/features/x/core/x-check-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-check.ts: read
+- /home/user/ts-src/src/core/contract/x-compliance-contract.ts: read
+- /home/user/ts-src/test/x-cover-excerpt.test.ts: read
+- /home/user/ts-src/test/x-daily-check.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-derived-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-embed-address.ts: read
+- /home/user/ts-src/src/core/contract/x-images.ts: read
+- /home/user/ts-src/src/features/x/core/x-inline-room.ts: read
+- /home/user/ts-src/test/x-intake-answer.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake-answer.ts: read
+- /home/user/ts-src/test/x-intake-bodies.ts: read
+- /home/user/ts-src/src/features/x/http/x-intake-body.ts: read
+- /home/user/ts-src/src/core/contract/x-intake-contract.ts: read
+- /home/user/ts-src/test/x-intake-fixtures.ts: read
+- /home/user/ts-src/test/x-intake-giveup.test.ts: read
+- /home/user/ts-src/test/x-intake-refused.test.ts: read
+- /home/user/ts-src/src/features/x/http/x-intake-route.ts: read
+- /home/user/ts-src/test/x-intake-rows.ts: read
+- /home/user/ts-src/test/x-intake-stale.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake-state.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake-writes.ts: read
+- /home/user/ts-src/src/features/x/core/x-intake.ts: read
+- /home/user/ts-src/src/features/x/core/x-joined-post.ts: read
+- /home/user/ts-src/test/x-lease-apply.ts: read
+- /home/user/ts-src/test/x-left-out-posts.test.ts: read
+- /home/user/ts-src/smoke/x-live-flow.ts: read
+- /home/user/ts-src/smoke/x-live-thread.json: read
+- /home/user/ts-src/test/x-oembed-cut.test.ts: read
+- /home/user/ts-src/test/x-oembed-fixtures.ts: read
+- /home/user/ts-src/test/x-oembed-rules.test.ts: read
+- /home/user/ts-src/test/x-oembed.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-oembed.ts: read
+- /home/user/ts-src/src/features/x/core/x-owed-reads.ts: read
+- /home/user/ts-src/test/x-paid-read-once.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-paragraph.ts: read
+- /home/user/ts-src/src/features/x/core/x-part-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage-highlights.ts: read
+- /home/user/ts-src/test/x-passage-marks.test.ts: read
+- /home/user/ts-src/test/x-passage-race.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage-writes.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage.ts: read
+- /home/user/ts-src/test/x-picture-fixtures.ts: read
+- /home/user/ts-src/src/core/contract/x-post-contract.ts: read
+- /home/user/ts-src/src/features/item/core/x-post-rows.ts: read

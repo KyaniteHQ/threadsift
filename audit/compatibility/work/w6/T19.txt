@@ -1,0 +1,60 @@
+A: 1, B: 2, C: 6, wrong: 0, changes kept: 0, changes dropped: 0
+## Kept
+### R5-T19-3 Second newline trim on release tags
+- Class: B
+- Verdict: delete now
+- Merged from: S06-10
+- What it is, and which older thing it serves: An unreachable suffix match in the Bash tag reader. No older format.
+- Places: Delete only the second assignment to `found` in `tag_in` at `bot/scripts/threadsift.sh:376`. Use `tools/bot-release.sh:215-228` (`release`) to regenerate `bot/VERSION:1`, the release heading under `bot/CHANGELOG.md:3`, the script checksum at `bot/SHA256SUMS:3`, the manifest at `bot/RELEASE.sha256:1-7`, the pins at `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17`, and `EXPECTED_BOT_RELEASE` at `src/features/ai/core/expected-bot-release.ts:1-4`.
+- Proof: Bash command substitution at `bot/scripts/threadsift.sh:375` removes all trailing line feeds from the bounded output before the suffix match runs.
+- What you tried to save it: This includes multiple newlines and a newline at the 64-byte cutoff. An internal newline still fails `TAG` at `bot/scripts/threadsift.sh:20,377`.
+- Must keep working, and how to check it: Retain the file check, read limit and tag validation. Check tags with zero, one, several and internal newlines. Run the update cases at `test/bot-script-events.test.ts:114` and the release check at `test/bot-release.test.ts:10`.
+- Step first: none
+- Goes before or with: next Bot release. Publish its tag before releasing the Instance, then update the Bot.
+- Rough lines that go: 1
+
+### R5-T19-6 Reading the same newly pasted URL again
+- Class: B
+- Verdict: delete now
+- Merged from: S25-4
+- What it is, and which older thing it serves: The second lookup for same-run repeats returns rows that are always overwritten. No older format.
+- Places: At `src/features/paste/core/item-queue.ts:108` in `writeRun`, restrict the existing flatMap to `each.kind === "held" ? [each.normalizedUrl] : []`. Keep `knownRead` at line 95 and the merge and outcomes at lines 124-138.
+- Proof: `runOf` at `src/features/paste/core/batch-paste.ts:187-210` emits a repeat only after its new entry in the same prefix. `queuedGroup` at `src/features/item/core/pasted-item.ts:63-84` reads every new key after writing. Both queries use the same unpaginated `itemRead` at `src/features/item/core/item-selection.ts:93-95` in one guarded batch at `src/core/library-hold/change.ts:85-89`. The group row wins in the map. With only new and repeated links, the entire extra query disappears.
+- What you tried to save it: Earlier groups produce held entries. Concurrent inserts and deletions still face `saveRun` at `src/features/paste/core/item-save.ts:76-86` and individual retry at `src/features/paste/core/batch-paste.ts:230`.
+- Must keep working, and how to check it: Check added/known for [A,A], then added/known/known for [B,A,B]. Keep the race and ordering cases at `test/batch-new-links.test.ts:117,140,162`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression narrowed
+
+### R5-T19-11 Testing guide still names the previously served document
+- Class: A (the single published API document before fc8e5564)
+- Verdict: delete now
+- Merged from: U6-22 (testing guide)
+- What it is, and which older thing it serves: The guide still equates the test contract with the former all-routes public document.
+- Places: At `docs/testing.md:41` under Core tests, replace the first sentence with “For matching routes under `/api/`, including internal routes, the test Instance checks the response status against the route’s declarations for that mode. Declare each new refusal on its route.” Keep the `expectFault` sentence and the historical example at `docs/testing.md:20`.
+- Proof: fc8e5564 changed publication to default to `/api/v1/` at `src/http/served-document.ts:7,84-88` and explicitly selected `/api/` for tests at `test/declared-answers.ts:47`. The public handler uses the default at `src/http/app.ts:41`. The Bot’s internal `task-open` at `bot/scripts/threadsift.sh:38` illustrates the difference.
+- What you tried to save it: Both use the same generator, including demo adjustments at `src/http/served-document.ts:91-120`. They select different paths.
+- Must keep working, and how to check it: Preserve public path checks at `test/openapi.test.ts:112-121` and method matching, default responses and expected 500s at `test/declared-answers.ts:72-84,95-99`. Documentation only.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one obsolete phrase
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T19-1 Missing first media type segment: The split default at `src/core/contract/body-text.ts:5` satisfies unchecked indexing rules at `tsconfig.json:12`. Replacing the split with a regex rewrites the same parsing operation.
+- R5-T19-2 Array handling for five Node response headers: The five reads at `src/core/kernel/network.ts:10-14,39-41` need no arrays, but the string index permits them. Replacing `firstHeader` at `src/targets/node/network.ts:75-77,123` with string conversion and a missing-value guard swaps type adapters.
+- R5-T19-4 Missing claim reported only after an assertion has thrown: Reordering `test/grok-bot-provider-walk.ts:27-29` improves the diagnostic and preserves both the null narrowing and ID check.
+- R5-T19-7 Empty substitutes for mandatory bot command captures: At `test/bot-script-commands.ts:103-110,130-135` the proposed assertions replace defaults required by general match and array types. The scanner still needs the same captures.
+- R5-T19-8 Missing words inside a complete search window: At `src/core/contract/search-marks.ts:24-30` removing optional accesses requires rewriting the typed loop. At line 37 the zero is just a redundant arithmetic operand after line 34’s empty-input exit.
+- R5-T19-9 Second initialization of the Markdown extension list: `src/core/contract/gfm-markdown.ts:105-106,123` needs narrowing before the push because the property is optional. Replacing initialization with an order assertion exchanges one guard for another.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T19-1, R5-T19-2, R5-T19-3, R5-T19-4, R5-T19-5 (stays), R5-T19-6, R5-T19-7, R5-T19-8, R5-T19-9, R5-T19-10 (stays), R5-T19-11, R5-T19-12 (stays). No CHANGE entries.

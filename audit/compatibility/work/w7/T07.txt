@@ -1,0 +1,42 @@
+## Kept
+### R6-T07-2 Second check for an absent line number
+- Class: B
+- Verdict: delete now
+- Merged from: V25-9 (the split and required capture defaults stay under R5-T07-9 and R5-T07-1)
+- What it is, and which older thing it serves: An unreachable check for a missing range end, introduced in 5a4f4fcb.
+- Places: `tools/checks/doc-refs.ts:72` (`parsePath`), delete only `|| to === undefined`.
+- Proof: Both callers at `tools/checks/doc-refs.ts:148` and `tools/checks/doc-refs.ts:159` use the destructuring default `to = from` at `tools/checks/doc-refs.ts:63`. When the first operand is false, the end is either captured or set to the defined start. `Number(to)` requires no cast.
+- What you tried to save it: `PATH_SPAN` at `tools/checks/doc-refs.ts:18` accepts a single line and paths without lines. An incomplete range fails to match. Keep the bounds checks in `problemOf` at `tools/checks/doc-refs.ts:107-113`.
+- Must keep working, and how to check it: The earlier isolated parser check reported null lines without a suffix, [7,7] for :7, [7,9] for :7-9, no reference for :7- and unchanged numbers for :0 and :9-7. Typecheck passed there. The full documentation check lacked Git metadata. Verified by inspection here.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one condition on one line
+
+### R6-T07-4 Missing redirect count in the stepped clock test
+- Class: B
+- Verdict: delete now
+- Merged from: V50-12 (the name default stays under R5-T07-9 and R5-T28-2)
+- What it is, and which older thing it serves: A missing count would send a short link straight to its destination. This fallback dates to 1834cc15.
+- Places: `test/short-links-together.test.ts:92` (stepped clock network mock), change `left = "0"` to `left`. Preserve the explicit zero comparison at `test/short-links-together.test.ts:94`.
+- Proof: All six initial short links at `test/short-links-together.test.ts:102-105` supply a count. Each further short redirect at `test/short-links-together.test.ts:99` supplies the decremented count. Both the comparison and `Number(left)` accept the inferred type.
+- What you tried to save it: Final destinations return at `test/short-links-together.test.ts:90` and aborts throw at `test/short-links-together.test.ts:97`. Plain links at `test/short-links-together.test.ts:110-119` use a separate Instance and mock set up at `test/short-links-together.test.ts:47-54`. Vitest restores mocks at `vitest.config.ts:18`.
+- Must keep working, and how to check it: The earlier run reported typecheck and all three tests in `test/short-links-together.test.ts` passed. Verified by inspection here that explicit zero still redirects immediately and the 11 versus 12 step deadline cases keep their counts alone and in pairs.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one default on one line
+
+## Changes kept
+
+
+## Tidying only
+
+
+## Wrong
+- R6-T07-5 Unread wait reason in the X budget tests: If a fetch stays queued past the deadline, both polls at `test/x-api-room.test.ts:83-88` and `test/x-api-room.test.ts:109-114` pass complete rows to `until`. It saves the last result at `test/library-fixtures.ts:114` and prints it on timeout at `test/library-fixtures.ts:96-97`, `test/library-fixtures.ts:112` and `test/library-fixtures.ts:118`. Removing `wait_reason` from `ReadSchema` at `test/x-api-room.test.ts:17` and `reads` at `test/x-api-room.test.ts:56` would hide why the job was waiting from the person diagnosing the failure.
+
+## Changes dropped
+
+
+## Covered
+R6-T07-1 (stays), R6-T07-2 (B), R6-T07-3 (stays), R6-T07-4 (B), R6-T07-5 (wrong)
+

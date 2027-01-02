@@ -1,0 +1,169 @@
+# P34
+
+Checked by reading, grep and Git history only; no test was run and no removal was tried. Paths are relative to `/home/user/ts-src`.
+
+### P34-1 The migration chain 0001 to 0008 and the tests of its conversions
+- Kind: removal
+- What / which older thing it serves: Migrations 0001 to 0008 bring a database of an earlier build to today's schema, and four test files build such an older library and convert it.
+- Places: `migrations/0001_daily_copy.sql` … `migrations/0008_highlight_note.sql`, `migrations/meta/`; `test/tidy-migration.test.ts` (whole file, `NEXT = "0006"` at :16); `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts` (whole files); `test/migration-fixtures.ts` (whole file: `olderLibrary`, `converted`, `OPEN_RESTORES`, `FAILED_RESTORE`, `assertRefusedWhole`; only those four tests import it).
+- Proof: An empty database holds no rows to convert, so the guards against open Restores, the closing of running Exports, the deletes in `library_changes`, the scope rewrite of 0007 and the Reddit deletes of 0002 do nothing on it. One new baseline of today's schema gives the same tables. d912940c (#1400) did this once before. The runner (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`) and `test/d1-migrations.test.ts` stay, because later schema changes need them. The new baseline must also hold the first rows that the chain inserts.
+- Needs a step first: Bring every Instance to today's build. Then either start each one empty and restore a fresh Export, or rewrite its migration record to the new baseline. Otherwise the runner sees an unknown chain.
+
+### P34-2 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The CHECK still admits comments with the source `reddit`, which builds before 1a54df54 (#1438) saved.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`); the sentence in `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit"); the value `"reddit"` for `threads` in `test/restore-row-rules.test.ts:39`, which repeats what `UNKNOWN` tests.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the column enum uses it, and the CHECK of `threads` (:33) allows only `x`. The only maker of a stored thread is `parseJoinedXThread` (`src/features/x/core/x-thread.ts:185`). Migration 0002 deleted the Reddit comments. The doc gives the only reason it stands: a CHECK can go only with a table rebuild. With the CHECK `= 'x'`, the database still refuses any other source.
+- Needs a step first: the new baseline of P34-1.
+
+### P34-3 Filters on `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: Three queries keep Reddit comments away from the X checks and the removal of X replies.
+- Places: `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`).
+- Proof: Only X threads are written (P34-2), so the condition excludes no row.
+- Needs a step first: Stored Reddit comments must be gone, which migration 0002 does.
+
+### P34-4 The `source` column of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: The column told Reddit threads from X threads. Since 1a54df54 it can hold only `x`.
+- Places: `src/core/schema/thread-tables.ts:23,28-33,41,58-63` (columns, composite foreign keys, CHECKs); the unique index `items_id_source` in `src/core/schema/item-tables.ts:72`, which exists for those foreign keys; `src/features/item/core/thread-store.ts:52,62,90,108` (`Owner.source`); `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; the columns in `src/features/backup/core/backup-tables.ts`; rows in `test/table-rows.ts` and `test/restore-row-rules.test.ts:39-40`.
+- Proof: No reader learns anything from a one-valued column. It still has one effect: with the composite foreign key the database refuses a thread on an Item that is not from X, for example from a forged Export or after a write mistake. Without the column that refusal is lost, and the foreign key would name `items.id` alone. Whether the owner wants that guard is not decided anywhere I found.
+- Needs a step first: the new baseline of P34-1, and an Export made by the new build, because the exported columns change.
+
+### P34-5 A place in the tree for the `more` node
+- Kind: removal
+- What / which older thing it serves: Reddit had "more replies" nodes under any comment. An X thread has at most one, at the end of the top level.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)` in `shownIds`) and :126 (`parentId`, `depth` in `nodeOf`); `src/core/contract/comment-node.ts:25` (`...Place` of the kind `more`).
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only maker, called once in `thread-parse.ts:82`, and always gives `parentId: null` and `depth: 0`. The condition on the parent is therefore always true: every `more` row is shown. If `parentId` and `depth` leave the wire form too, the readers of `node.depth` (`src/features/item-note/core/item-note.ts` `commentLines`) and of the tree must treat `more` as top level. The condition alone can go without that.
+- Needs a step first: none
+
+### P34-6 Comments of a source other than X in the Reader and the Item note
+- Kind: removal
+- What / which older thing it serves: The display of saved Reddit comments: a plain author line instead of the X byline, and the source handed down to choose it.
+- Places: `web/src/reader/KeptComment.tsx:89-112` (the `source` prop, the branch `source !== "x"`, the span `cm-author`); `web/src/reader/Comments.tsx:28,31,44,47,51,58,67,69,100,113,117,161` (the `source` prop); `.cm-author` in `web/src/reader/reader.css:534`; the `source` parameter of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts:117-140`; the Reddit comments in the fixture of `test/item-note-format.test.ts:105-172`.
+- Proof: Only an X Item can have comments (P34-2; the CHECK of `threads` and its foreign key). The branch for another source never runs. The line "Author" (`cm-by`) for `byAuthor` stays, and so does the X byline. `handleOf` (`src/core/contract/reader-text.ts:30`) stays, because a Reddit Item still shows `u/name` for its post.
+- Needs a step first: Stored Reddit comments must be gone, which migration 0002 does.
+
+### P34-7 A shown comment without an author
+- Kind: removal
+- What / which older thing it serves: A deleted Reddit account left a comment without an author. An X reply always has a handle.
+- Places: `src/core/contract/comment-node.ts` (`author: z.string().nullable()` of the kind `comment`); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/features/item-note/core/item-note.ts` `commentLines` (`handle === "" ? []`).
+- Proof: `ReplyEntry` takes its author from `XHandle`, which is required (`src/core/contract/x-wire.ts:76`; `src/features/x/core/x-thread.ts:123`). A row whose text is not kept becomes a `stub`, not a `comment`. The column `thread_comments.author` stays nullable, because the `more` row stores null, so the code that builds a `comment` node needs a narrowing there. A restored row with a null author is the only other way in; decide there to refuse it or to show it as a stub. The label "Replies" in `repliesToggleLabel` (`web/src/reader/reader-text.ts:241`) stays, because `FoldButton` passes null for a stub.
+- Needs a step first: none
+
+### P34-8 A thread without its list of authors
+- Kind: removal
+- What / which older thing it serves: A Reddit thread was stored without `authors`, so the field is optional and two readers fall back to an empty list.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`); `src/features/item/core/x-author-rows.ts:13` (`authors = []`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`).
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:185`) is the only maker in `src` and always sets the list, which may be empty. A test that builds a `StoredThread` by hand may need the field; the type check names it.
+- Needs a step first: none
+
+### P34-9 Named cursors of an Import (`import` in a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: removal, my choice
+- What / which older thing it serves: The Import page stored under a name how far it had read a list. 623d12bd (#1443) removed that page, and the bookmark window has its own table.
+- Places: `src/core/contract/import-contract.ts:5-7,11-38,64-70` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17,33` (`import` in request and answer); `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:262-308` (`cursor`, `saveImport`, `pasteLinksThenSaveCursor`); `src/features/paste/http/import-route.ts` (whole file) and its registration in `src/http/routes.ts:31`; `src/features/paste/http/batch-routes.ts:41-65` (description, `field: "import"`, "the import cursor stays"); `src/core/schema/import-tables.ts:7` (`imports`); `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`. Tests: `test/waiting-links.test.ts:532-549`, `test/token-scopes.test.ts:116-120,183`, `test/token-budget.test.ts:66-113`, `test/batch.test.ts` (cursor cases), `test/restoring.test.ts:26-41`, `test/restore-limits.test.ts:100-126`, `test/table-rows.ts:137`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: The web app sends only `links` (`web/src/paste/batch-api.ts:23`); the message of 623d12bd says "The web app sends no cursor any more … The cursor stays for the Grok Bot." But the bot does not use it: `bookmarks-send` writes `{"links": …}` only (`bot/scripts/threadsift.sh`, `send`), and `bookmarks-cursor` and `bookmarks-finish` use `/api/imports/x-bookmarks-marker`, which is the table `bookmark_window`. The Extension has no reference to it, and `skills/threadsift-api/SKILL.md` does not mention it. So no client of the owner's writes or reads a named cursor. It is a choice because `POST /api/v1/items/batch` documents `import` for foreign scripts; they would lose a place to store their position, although the route that reads it back is not under `/api/v1`.
+- What stays: `BOOKMARK_IMPORT`, `BookmarkWindowSchema`, `BookmarkWindowWrite`, `BookmarkWindowStateSchema`, `BATCH_LINKS_MAX`, the table `bookmark_window` and `bookmark-window-route.ts`. A test of a large restored row in `test/restore-limits.test.ts` uses `imports` only as an example and needs another table. The rule in `test/waiting-links.test.ts:532` that a batch of the library before a Restore writes nothing goes with the cursor.
+- Needs a step first: the new baseline of P34-1 for the table, and an Export made by the new build, because an older one still holds `imports`.
+
+### P34-10 The column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading position in percent, which 0bc2eac0 (#1440) replaced with "new or opened". The column is always null.
+- Places: `src/core/schema/item-tables.ts:19-20,30-32,54` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`, `readingProgressColumn`, `items_reading_progress_check`) and :65-66 (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (`"reading_progress"` in `READING_COLUMNS`; `"opened"` stays); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`.
+- Proof: No code in `src` writes or reads it; migration 0002 (:210-212) sets it to null everywhere. The doc says it stays only because a table CHECK names it and `items` must never be rebuilt. The second CHECK is always true while the column is null. A fresh baseline needs neither. The names in the revision triggers come from the table's columns, so generate them again.
+- Needs a step first: the new baseline of P34-1. An Export leaves the column out already.
+
+### P34-11 The special answer for token scopes that cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: A token whose stored scopes name a scope this build does not know, such as `reddit` (removed in 1a54df54) or one of a newer build, is listed as "unreadable".
+- Places: `src/core/contract/agent-token-contract.ts:12-18` (`TokenScopesSchema` union, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-57` (`scopesOf`, log `token-scopes-unreadable`, `summaryOf`); `src/features/access/http/access-contract.ts:204` (text); `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:241-286`.
+- Proof: `createToken` is the only writer and stores a list that `CreateTokenRequestSchema` or `botTokenScopes` gave. Tokens are not in an Export. On an empty start only a corrupted row reaches this form. The refusal must stay: a list that does not parse gives no rights and the call answers 403. What the owner loses is the row in Settings that tells him to revoke such a token; one corrupted row would make the whole token list fail, unless the list leaves it out.
+- Needs a step first: Migration 0007 must have run, and every token with a removed scope must be revoked.
+
+### P34-12 `scopes?.join(…) ?? "no scopes in its request"` in a test title
+- Kind: removal
+- What / which older thing it serves: 214fd4f2 (#316) tested a token request that left `scopes` out. That form is gone.
+- Places: `test/token-scopes.test.ts:163`.
+- Proof: Every entry of `TOKENS` has `scopes`, and `CreateTokenRequestSchema.scopes` is required (`src/core/contract/access-wire.ts:85`). `scopes.join(" and ")` gives the same titles.
+- Needs a step first: none
+
+### P34-13 The executor `http` in test rows
+- Kind: removal
+- What / which older thing it serves: AI tasks that an HTTP Provider ran. 6a584e54 (#1439) removed those Providers.
+- Places: `test/write-order.test.ts:31`; `test/ai-task-lifecycle.test.ts:54` (`MODEL = "http"`, used at :151, :200, :273, :285).
+- Proof: Today's code writes only `cli` and `grok-bot` (`src/features/ai/core/ai-task-writes.ts:21-22`, `ai-tasks.ts:58`, `bot-task-start.ts:85`). The tests need some executor that is not the bot, so write `cli`; do not delete the cases.
+- Needs a step first: none
+
+### P34-14 The name `reddit` for a stored cursor in the row fixtures
+- Kind: removal
+- What / which older thing it serves: An example name from the time of Reddit imports.
+- Places: `test/table-rows.ts:137`.
+- Proof: The value is free text and no test depends on its meaning. It goes with P34-9; if the owner keeps the named cursors, any other name does.
+- Needs a step first: none
+
+### P34-15 A token request without `dailyBudget`
+- Kind: unsure
+- What / which older thing it serves: c7e750ab (#341) added the budget and let a request leave it out, which then means 200 new Items a day.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); the sentence "it defaults to" in `src/features/access/http/access-contract.ts:191`.
+- Proof: The web form (`web/src/data/access-api.ts:146`) and `tools/extension-save-target.ts:142` always send it, and the route is open to the signed-in owner only, so no client of today leaves it out. The commit describes the default as a choice, not as support for older clients, and I found no proof for either reading. The default inside `createToken` (`src/features/access/core/tokens.ts:75`) stays, because `createBotToken` (`src/features/ai/core/bot-install.ts:78-96`) relies on it. Many tests leave the field out through `createAgentToken`.
+- Needs a step first: none
+
+## Looked old but stays
+- `UNKNOWN_HERE` in `test/statement-plans.ts:29,93`: also skips statements on tables that current tests make themselves (`test/missing-text-fixtures.ts:63`, `test/restore-finish.test.ts:68`, `test/tidying.test.ts:131`), not only those of the migration tests.
+- `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25`) and `BOT_ADDRESSES` (`src/http/app.ts:15`): not in this share; they serve the installed bot and `roadmap.md` already plans their removal with the next bot release.
+- `isByAuthor` by name when no author id is known: a thread read by the Grok Bot or an agent has no author ids.
+- `x_api_spend.posts` and `x_api_spend.users`: the daily usage line in the log reads them.
+- `tidyings.caller` null: marks a Tidying of the Instance's own AI, not an old row.
+- The Digest state "older" and its generation rules: a new Fetch makes them today.
+- The states `unopened` and `unreached` of a Waiting link, and the columns a Restore leaves out: today's build writes and needs them.
+- The hosts `twitter.com` and `x.com`: people still paste both.
+- The Reddit source itself (`SOURCES`, `reddit-post`, `items.community`, `u/` names): a Reddit link is still saved with its title, author and community.
+- `DEFAULT_SCOPES` and a null daily budget: the form for a new token and the bot token use the first, "no budget" is the second.
+- `attachEvent` stubs in `test/typing.ts`: React calls them under happy-dom.
+
+## Files
+- /home/user/ts-src/test/sign-out-forgets.test.ts: read
+- /home/user/ts-src/test/sign-out-menu.test.ts: read
+- /home/user/ts-src/test/source-rules.test.ts: read
+- /home/user/ts-src/test/sql-list-types.test.ts: read
+- /home/user/ts-src/test/state-owner-lint.test.ts: read
+- /home/user/ts-src/test/statement-plans.test.ts: read
+- /home/user/ts-src/test/statement-plans.ts: read
+- /home/user/ts-src/test/stepped-clock.ts: read
+- /home/user/ts-src/test/stored-state-rules.test.ts: read
+- /home/user/ts-src/test/supplied-digest-fixtures.ts: read
+- /home/user/ts-src/test/supplied-thread-race.test.ts: read
+- /home/user/ts-src/test/sweep.test.ts: read
+- /home/user/ts-src/test/table-rows.ts: read
+- /home/user/ts-src/test/tidy-migration.test.ts: read
+- /home/user/ts-src/test/tidy-opening.test.ts: read
+- /home/user/ts-src/test/tidy-rules.test.ts: read
+- /home/user/ts-src/test/tidying-fixtures.ts: read
+- /home/user/ts-src/test/tidying.test.ts: read
+- /home/user/ts-src/test/token-budget-fixtures.ts: read
+- /home/user/ts-src/test/token-budget-paths.test.ts: read
+- /home/user/ts-src/test/token-budget-race.test.ts: read
+- /home/user/ts-src/test/token-budget-settings.test.ts: read
+- /home/user/ts-src/test/token-budget.test.ts: read
+- /home/user/ts-src/test/token-controls.test.ts: read
+- /home/user/ts-src/test/token-list.test.ts: read
+- /home/user/ts-src/test/token-revoke-orders.test.ts: read
+- /home/user/ts-src/test/token-scopes.test.ts: read
+- /home/user/ts-src/test/token-use.test.ts: read
+- /home/user/ts-src/test/topic-fixtures.ts: read
+- /home/user/ts-src/test/topic-list.test.ts: read
+- /home/user/ts-src/test/typing.ts: read
+- /home/user/ts-src/test/until.ts: read
+- /home/user/ts-src/test/waiting-fixtures.ts: read
+- /home/user/ts-src/test/waiting-links.test.ts: read
+- /home/user/ts-src/test/worker-adapters.test.ts: read
+- /home/user/ts-src/test/worker-page-tags.test.ts: read
+- /home/user/ts-src/test/write-order.test.ts: read
+- /home/user/ts-src/test/x-api-fixtures.ts: read
+- /home/user/ts-src/test/x-api-map.test.ts: read
+- /home/user/ts-src/test/x-api-plan.test.ts: read
+- /home/user/ts-src/test/x-api-room.test.ts: read
+- /home/user/ts-src/test/x-api-spend.test.ts: read
+- /home/user/ts-src/test/x-api-stored.test.ts: read
+- /home/user/ts-src/test/x-author-pictures.test.ts: read
+- /home/user/ts-src/test/x-check-charge.test.ts: read

@@ -1,0 +1,192 @@
+### S39-1 Daily copy fingerprint across builds
+- Kind: removal, my choice
+- The layout hash triggers a fresh Daily copy after an update and invalidates pending copies across builds.
+- Places: src/features/backup/core/export-format.ts:137 buildLayout, src/features/backup/core/export-job.ts:93 attemptExport (layout component of copyIsCurrent).
+- Proof: src/features/backup/core/daily-copy-rules.ts:16,35 and src/features/backup/core/daily-copy.ts:73 compare one constant per build. Preserve the empty marker for a replaced library (src/core/export-runs/export-state.ts:112), bucket and disabled checks. Losing automatic post-update refresh can leave only incompatible backups until the next round (docs/architecture/export-backup-and-restore.md:26).
+- Needs a step first: Settle active copies, preserve the current-library distinction in stored rows and make and verify a fresh backup after conversion.
+
+### S39-2 Restore migration changes within a job
+- Kind: removal
+- A running job reads the migration again with each saved unit and can discard its cached release for a new migration.
+- Places: src/features/backup/core/restore-job.ts:45 standingReads, :79 savedUnit, :91 standingOf, src/features/backup/core/restore-check-unit.ts:49 held, :54 releaseFor.
+- Proof: One attempt owns one zip (restore-job.ts:132–141). Changing the migration key between units requires a database update during the attempt. test/restore-steps.test.ts:90,101 simulates this by inserting a ledger entry. Keep initial mismatch refusal including on fresh attempts, and transactional run rereads for cancellation.
+- Needs a step first: Finish or cancel Restores including partially written failures and stop old workers before applying migrations. Otherwise old jobs could write across a schema change.
+
+### S39-3 Special diagnosis for obsolete manifests
+- Kind: removal
+- The migration-only parse gives an incompatible release diagnosis even to manifests failing the current format.
+- Places: src/features/backup/core/restore-check.ts:24 ReleaseSchema, :50–59 readManifest.
+- Proof: test/restore-check-variants.ts:120–127 supplies format 3 with another migration. The writer emits 4 (src/features/backup/core/export-format.ts:15,199). Parse ManifestSchema once, then compare migration and reject null. Invalid shapes still fail with format, and valid shapes with the wrong migration still fail with other-release. Keep layout refusal.
+- Needs a step first: none
+
+### S39-4 Failed release cache reset
+- Kind: removal
+- The rejection handler clears a cache that cannot be consulted again.
+- Places: src/features/backup/core/restore-check-unit.ts:63 opened.release.catch.
+- Proof: Both awaits at :76 and :112 either propagate a failure or end in refusedUnit. endedUnit has no continuation (src/features/backup/core/restore-unit.ts:107), so goesOn stops and every retry creates its own cache (src/features/backup/core/restore-job.ts:65,130). Keep error propagation and refusal handling.
+- Needs a step first: none
+
+### S39-5 Generic JSON column decoder
+- Kind: removal
+- No restored column reaches SQLiteTextJson or isJson.
+- Places: src/features/backup/core/restore-cells.ts:5,44,55 valueOf and cellOf.
+- Proof: All exported JSON-mode columns have declared validators selected before valueOf. They are github_repos.topics (src/core/schema/item-tables.ts:88, src/features/backup/core/restore-cell-schemas.ts:49), digests.key_points and the three supplied_digests arrays (src/core/schema/digest-tables.ts:35, src/core/schema/supplied-digest-tables.ts:16–18, src/features/backup/core/restore-digest-cells.ts:27,35–37). The other JSON column, judged, is outside src/features/backup/core/backup-tables.ts:27–171. Undeclared new JSON types would hit the unsupported-type error.
+- Needs a step first: none
+
+### S39-6 Deferred Restore unit
+- Kind: removal
+- goesOn allows for a deferred outcome no phase produces.
+- Places: src/features/backup/core/restore-job.ts:65–69 goesOn.
+- Proof: All arms of src/features/backup/core/restore-phase.ts:34–50 return stepped, snapshotted or ended units or extend those writes (src/features/backup/core/restore-unit.ts:94–150, src/features/backup/core/restore-undo.ts:48–72). Failures throw or end. Narrow the phase result types, retaining retry, time and continuation checks and deferred support for other jobs.
+- Needs a step first: none
+
+### S39-7 SQL conjunction fallbacks
+- Kind: removal
+- Neither conjunction can return undefined and fall back to just its first predicate.
+- Places: src/features/backup/core/restore-job.ts:83 savedUnit, :100–103 handedOver.
+- Proof: Drizzle and only has empty input after filtering undefined if no condition exists. holding always returns SQL (src/core/jobs/job-rows.ts:72), and the other call has both eq and inArray (src/core/kernel/sql-expressions.ts:45). Preserve the full conditions including the state restriction.
+- Needs a step first: none
+
+### S39-8 Missing key for a limited table
+- Kind: removal
+- heldKey silently skips a null key even for a table with a per-Item limit.
+- Places: src/features/backup/core/restore-check-scan.ts:74–81,99,121 heldKey.
+- Proof: Only item_tags has perItemMax (src/features/backup/core/backup-tables.ts:105). Its unique key has two required integers (src/core/schema/item-tables.ts:103–112), already checked by checkedRow and accepted by RowKeySchema (src/features/backup/core/restore-changes.ts:17). Changed rows already carry a key. Keep skipping unlimited tables and deletions. Fail closed if a future limited table violates this invariant.
+- Needs a step first: none
+
+### S39-9 Unknown table after key lookup
+- Kind: removal
+- deletedKey's undefined spec return and scannedOf's missing spec for a non-null stream are redundant.
+- Places: src/features/backup/core/restore-changes.ts:45–48, src/features/backup/core/restore-check-scan.ts:42–47.
+- Proof: checkedTables rejects unknown manifest tables, change tables and record entries before scanning (src/features/backup/core/restore-check.ts:71,97,128,151). The registry and key map use identical BACKUP_TABLES keys (src/features/backup/core/restore-registry.ts:174, src/features/backup/core/library-changes.ts:55), and rowKeyColumns already throws on an unknown table. Keep the non-record path and key arity and cell validation.
+- Needs a step first: none
+
+### S39-10 Second filter for missing images
+- Kind: removal
+- readEach discards null bytes a second time on the successful path.
+- Places: src/features/backup/core/export-items.ts:56–63.
+- Proof: find has already examined the same resolved array for bytes === null. Any match takes the missing path. No await or mutation intervenes. Keep the first check and reread on a missing file.
+- Needs a step first: none
+
+### S39-11 Unobserved missing-file subtype
+- Kind: removal
+- ExportFileMissing adds no behavior to the thrown Error.
+- Places: src/features/backup/core/export-items.ts:23–26 missingFile.
+- Proof: The private subclass has no fields or name override. The retries use a returned kind before throwing (:161–166, :176–182). src/features/backup/core/export-refusal.ts:15–21 only distinguishes library busy and record refusal. No consumer checks this class. Keep the message and throw.
+- Needs a step first: none
+
+### S39-12 Empty first-page batch and missing page
+- Kind: removal
+- firstPages handles an empty request and substitutes empty rows for an absent batch result.
+- Places: src/features/backup/core/export-pages.ts:219,224 firstPages.
+- Proof: Its sole caller passes up to twelve tables starting strictly before ITEM_FILES (src/features/backup/core/export-slice.ts:74–87,146–161). Each table contributes exactly one query to the same ordered batch. An empty table yields an array. A missing result should fail instead of finishing the table as empty.
+- Needs a step first: none
+
+### S39-13 Null change cursor
+- Kind: removal
+- changedRows substitutes from for a null after.
+- Places: src/features/backup/core/export-pages.ts:132–137 changedRows, :228 changedPage.
+- Proof: src/features/backup/core/export-change-records.ts:17–27,39–42 passes numeric pass.after, initially from (src/features/backup/core/export-changes.ts:84), and retains the number if page.last is null. Persisted after is required (src/core/contract/export-contract.ts:91). Keep nullable cursors for ordinary tables.
+- Needs a step first: none
+
+### S39-14 Missing aggregate result
+- Kind: removal
+- unfinishedItems substitutes three zero counts when the aggregate has no result row.
+- Places: src/features/backup/core/export-pages.ts:256–265.
+- Proof: COUNT without GROUP BY or HAVING always produces one row even on empty input, including the independent supplied_digests count. Query failures throw. A missing result should not report an empty queue.
+- Needs a step first: none
+
+### S39-15 Missing source row for an encoded line
+- Kind: removal
+- takenFrom substitutes an empty object for the row of a line.
+- Places: src/features/backup/core/export-record-files.ts:37–43.
+- Proof: lines is a direct one-to-one map of rows and the second map uses the same indices synchronously. Both ordinary page paths construct concrete records (src/features/backup/core/export-pages.ts:188–198).
+- Needs a step first: none
+
+### S39-16 Finished tables absent from taken pages
+- Kind: removal
+- The finished list, union and ended test duplicate information already present in taken.
+- Places: src/features/backup/core/export-slice.ts:40,116–117,179, src/features/backup/core/export-record-files.ts:55–69 recordFiles.
+- Proof: Every finished table contributes a Taken even for zero rows. A page with no rows is always done (src/features/backup/core/export-pages.ts:172–181). A nonempty page always encodes at least a newline. Thus zero entries with zero prior files suffices for the intentional empty file (commit 706087d0). The empty-list fallback at :64 is unreachable too.
+- Needs a step first: none
+
+### S39-17 Missing table tally at manifest time
+- Kind: removal
+- manifestFile invents an empty table if a completed Export lacks its tally.
+- Places: src/features/backup/core/export-format.ts:186.
+- Proof: All BACKUP_TABLES streams precede files and changes (src/features/backup/core/export-records.ts:42–47). Each visited table is counted even when empty (src/features/backup/core/export-record-files.ts:63–76), before changesOfSlice can write the manifest (src/features/backup/core/export-slice.ts:238–249). Preserve the first-page initialization at export-record-files.ts:65. Fail on missing completed tallies.
+- Needs a step first: Settle or cancel existing Exports and Daily copies before changing the table list.
+
+### S39-18 Out-of-range stream defaults
+- Kind: removal
+- Four stream lookups substitute the initial empty stream name for an impossible position.
+- Places: src/features/backup/core/export-slice.ts:50,78,95,212.
+- Proof: streamPosition returns zero or a valid index or throws (:55–63). fill advances at most one position at a time and stops at CHANGES (:110,135,146–163). Only positions before CHANGES reach unfinishedSlice (:242). Keep the actual initial empty string from src/core/schema/export-tables.ts:32 and refusal of unknown streams.
+- Needs a step first: none
+
+### S39-19 Redundant changed-file capture and root fallbacks
+- Kind: removal
+- storedFileOf falls back to the full name for an absent mandatory capture. recordTableOf checks a root prefix already guaranteed by directory parsing.
+- Places: src/features/backup/core/export-format.ts:108–116,121–126.
+- Proof: Every CHANGED_FILE match captures key. Keep the no-match and pass-limit handling. The sole recordTableOf caller iterates that directory's entries (src/features/backup/core/restore-check.ts:124), whose shared root is enforced by src/features/backup/core/zip-directory.ts:235–246,294. Empty directories have no iteration. Keep ordinary non-record handling.
+- Needs a step first: none
+
+### S39-20 Empty anchor group
+- Kind: removal
+- anchored seeds last from after and retains it when a group has no final owner.
+- Places: src/features/backup/core/restore-highlights.ts:47,52,54–55,67,83–87.
+- Proof: The caller returns before invoking anchored on an empty result. Every loop starts within the dense query result and slices a positive group, including the last short group. The previous cursor is never returned. Keep the byte stop and last processed owner.
+- Needs a step first: none
+
+### S39-21 Column-style live Export conflict
+- Kind: unsure
+- ONE_LIVE_EXPORT also interprets any exports.column uniqueness error as an existing live run.
+- Places: src/features/backup/core/export-start.ts:10,38.
+- Proof: The current live constraint is an expression index (src/core/schema/export-tables.ts:49, migrations/0001_daily_copy.sql:5). test/daily-copy-races.test.ts:251 observes the index name, and src/core/export-runs/export-state.ts:45–56 leaves the primary key to SQLite. The extra spelling dates to 706087d0. I could not verify the exact production D1 conflict text.
+- Needs a step first: Verify the D1 error spelling for concurrent starts before dropping the alternative.
+
+## Looked old but stays
+- src/features/backup/core/export-format.ts:15,36,149 and src/features/backup/core/restore-check.ts:52 reject incompatible input. Format 4 does not select a converter.
+- src/features/backup/core/restore-check-unit.ts:106–119 rejects mismatched input on reopening a zip, including after a storage fault. Keep refusal independent of S39-2.
+- src/features/backup/core/export-zip.ts:65 and src/features/backup/core/export-run.ts:34 guard corrupt ready state. Current checkpoints append generations and compute unfinished counts before publishing.
+- src/features/backup/core/export-items.ts:121,256 needs a marker even if only the note fit. Removing its name without replacing that signal repeats the note.
+- src/features/backup/core/export-run.ts:46 feeds the directory limit warning in web/src/settings/export-text.ts:126–147.
+- src/features/backup/core/library-changes.ts:43 uses the unique index of item_tags. src/features/backup/core/library-change-triggers.ts:35 logs siblings to preserve current tag order.
+- src/features/backup/core/named-files.ts:12 keeps new job ids clear of restored filenames via src/features/backup/core/restore-sequences.ts:47.
+- src/features/backup/core/restore-file-window.ts:44 checks physical filename length separately because src/core/contract/file-keys.ts:70–79 allows unbounded digit suffixes in logical keys.
+- src/features/backup/core/restore-manifest.ts:22 and src/features/backup/core/restore-parts.ts:51 handle incomplete uploads and concurrent part attempts. Paused runs can still resume.
+- src/features/backup/core/restore-lines.ts:40–50 handles a complete final JSON value without LF in supplied JSON Lines. No prior-build dependency established.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-format.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-items.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-job.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-pages.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-files.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-line.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-records.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-refusal.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-run.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-slice.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-start.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-zip.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/library-change-triggers.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/library-changes.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/named-files.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cancel.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cell-schemas.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cells.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-changes.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-scan.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-unit.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-digest-cells.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-file-window.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-files.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-finish.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-highlights.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-item-cells.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-job.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-lines.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-manifest.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-parts.ts

@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T06, hunt round 7
+
+Checked at d87f10a4.
+
+## Covered
+- H06-3 -> T06-4 with its CHANGE in k6 (also T04-6, T04-7). `test/restore-lifecycle.test.ts:67` is the fixture `stage`, which needs no edit: the changed `STOPPABLE` lists (`:51,158-168`) drive the cases at `:213`. The finder's warning that falling through could erase a library is the reason for the throw in that CHANGE
+- H07-9 -> T06-2 with its CHANGE in v4, and T06-1 (the comparison itself and `test/restore-steps.test.ts:85-108`)
+- H09-5 -> T06-1 (`afterRelease`, `verifiedRelease`, `restore-phase.ts:14-23,38-48`, all tests it names) and T06-2
+- H09-6 -> T06-1 (`HOLDS_LIBRARY`, `STOPPABLE`, `holdLibrary`, `test/migration-fixtures.ts:69-73`)
+- H12-2 -> T01-1 (whole migration files and their tests), T06-3 and T08-11 (`export-backup-and-restore.md:38`), T01-2, T05-3 and T10-13 (`database-and-search.md:34`)
+- Q12-3 -> T01-1 (`test/tidy-migration.test.ts` and `migrations/0006_tidy.sql`, whole files)
+- Q2-29 -> T06-2 with its CHANGE in v4
+- U3-67 -> T06-2, which answers the open question: each job attempt reads the migration once at its start, so a resumed or repeated attempt checks it again. "Delete after a step" stays right
+- Y22-1 -> T01-1 (`0006:1-7`, `:32-34` and `:80` are in its list of what no baseline takes over)
+
+## Changes to known entries
+None.
+
+## New entries
+None.

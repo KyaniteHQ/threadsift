@@ -1,0 +1,12 @@
+migrations/0000_library.sql
+web/src/access/ResetInstructions.tsx
+src/features/item/core/post-text-files.ts
+test/x-stored-replies.test.ts
+web/src/paste/shown.ts
+src/features/related/core/related-task.ts
+web/src/paste/shown-face.ts
+web/src/bot-setup/BotSetupSteps.tsx
+test/x-thread-refusals.test.ts
+smoke/document-checks.ts
+extension/lib/refusal.ts
+src/features/x/core/x-api-stored.ts

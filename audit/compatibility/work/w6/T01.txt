@@ -1,0 +1,70 @@
+A: 3, B: 0, C: 10, wrong: 0, changes kept: 0, changes dropped: 0
+
+## Kept
+### R5-T01-6 Restore actions left after the other test cases went away
+- Class: A (removed Resume, Undo and Start test cases)
+- Verdict: delete now
+- Merged from: S16-11
+- What it is, and which older thing it serves: The cancellation test retains request options and a fixture lookup for removed cases.
+- Places:
+  - `test/restore-cancel.test.ts:6,19` — remove the local import and call of `firstLongText`. Still await `savedLibrary` with both text kinds and export the zip.
+  - `test/restore-cancel.test.ts:10` — limit the suite description to upload cancellation.
+  - `test/restore-cancel.test.ts:32-33,41,44` — make `send` a DELETE helper taking only the id. Drop the action suffix and update both calls.
+- Proof: `28bc8046` removed the Resume assertion comparing restored text and the Undo cases. `71e9f1fc` removed the last POST /start calls. Both remaining helper calls cancel the same upload. The new upload at `test/restore-cancel.test.ts:45` calls the target directly.
+- What you tried to save it: `test/export-restore-fixtures.ts:46-54` checks that long text exists. Keep that helper for readers such as `test/restore-run.test.ts:116`. Cancellation never opens the archive to recover the text.
+- Must keep working, and how to check it: Preserve the one-part upload, immediate cleanup, both 204 responses and next upload in `test/restore-cancel.test.ts:35-45`.
+- Step first: none
+- Goes before or with: independent of product Resume and Undo
+- Rough lines that go: two parameters and one lookup
+
+### R5-T01-7 Unused X lease deadline override
+- Class: A (removed X expiry and reply recovery tests)
+- Verdict: delete now
+- Merged from: S22-12
+- What it is, and which older thing it serves: The sixth argument let tests force an expired or chosen deadline.
+- Places: `test/x-lease-apply.ts:47,49,55` — drop the sixth parameter of `appliedUnderLease`. Compute `const deadline = Date.now() + 20_000` before starting the run and keep passing it to `appliedResults`.
+- Proof: `28bc8046` removed the explicit sixth arguments in the former X passage race and reply recovery tests. Across current callers the longest call is five arguments at `test/x-withdraw-restore.test.ts:52`. The multiline calls at `test/bot-kinds-stale.test.ts:104-108` and `test/x-withdraw-rows.test.ts:256-260` each pass three.
+- What you tried to save it: The fifth argument still reuses an existing run. Preserve the deadline itself and its evaluation before lease acquisition.
+- Must keep working, and how to check it: Typecheck all calls and run `test/x-withdraw-restore.test.ts` for the reused run.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one optional argument
+
+### R5-T01-16 Lint instruction for the former Item insert pair
+- Class: A (former guarded pair returned inside the Item insert result)
+- Verdict: delete now
+- Merged from: U6-21
+- What it is, and which older thing it serves: The diagnostic directs callers to commit the old guard and insert pair through `heldBatch`.
+- Places:
+  - `tools/checks/lint/no-item-insert.ts:8` — keep the `itemInsert` requirement in the description and remove the unconditional pairing claim.
+  - `tools/checks/lint/no-item-insert.ts:11` — replace the pair instructions in `messages.door` with “Use itemInsert and commit the complete Change through commit so the Restore guard runs first. For grouped inserts, apply groupWithinBudget to the group.” Keep the explanation of both refusals and the documentation reference.
+- Proof: `e1a328a8` replaced the guarded tuple and insert handle with a Change. `2d7d7609` moved grouped budgeting to the group. Single writes now include waiting-link and search work at `src/features/item/core/item-insert.ts:38-47`. Grouped writes supply those operations at `src/features/item/core/pasted-item.ts:54-76,109-115`.
+- What you tried to save it: `src/core/library-hold/change.ts:80-87` still uses `heldBatch` internally. `src/features/item/core/supplied-publish.ts:100-113` shows how to commit the composed Change.
+- Must keep working, and how to check it: Preserve the lint rule and configuration. `test/guard-lint.test.ts:8-12` checks the message id `door` and direct-insert refusal, leaving the wording free to change.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: two obsolete clauses
+
+## Changes kept
+None.
+
+## Tidying only
+- R5-T01-1 Daily copy migration name — `src/features/backup/core/daily-copy-rules.ts:12` handles the optional result type of `.at(-1)`. The proposed empty-journal assertion replaces that handling.
+- R5-T01-2 Finished X checks — `src/core/contract/x-api-contract.ts:119-130` types both fields as nullable independently. Encoding the database constraints at `migrations/0000_library.sql:896-897` requires new schema branches, producer validation and scheduler checks.
+- R5-T01-3 Zip root — `src/features/backup/core/zip-directory.ts:237` defaults an indexed array read under `tsconfig.json:12`. Slicing rewrites how the same root is extracted.
+- R5-T01-4 Key match — `tools/checks/writes/source-writes.ts:293` accommodates an indexed regex capture type. Extracting a suffix replaces that capture.
+- R5-T01-5 Documentation paths — `tools/checks/doc-refs.ts:40,51,78,145` handles unchecked split indices. All four proposals substitute other prefix parsing.
+- R5-T01-8 Item paging fixture — `test/item-views.test.ts:80,85,96,118,196-198` needs narrowing for insert results and array indices. Assertions replace the defaults while the nullable page tail remains.
+- R5-T01-9 Digest projection — `src/features/item-note/core/plan-source.ts:44-50,99-102` handles a real missing left join. Nesting the projection moves null handling to the ORM.
+- R5-T01-12 Restore tally key — `src/features/backup/core/restore-check-scan.ts:74-81,98-105` takes a nullable key from `keyedRow`. The proposal substitutes an explicit refusal for the null guard to narrow the type.
+- R5-T01-13 Stored-state graph — `tools/checks/writes/stored-state-rules.ts:86-94,109-112,240-243` and `tools/checks/writes/write-graph.ts:280-283` handle possibly undefined Map results. The proposed required lookups add invariant checks in their place.
+- R5-T01-14 Byte unit — `web/src/settings/export-text.ts:83,93-100` bounds the index, but indexed access still admits undefined under `tsconfig.json:12`. The proposed String conversion is type accommodation.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R5-T01-1, R5-T01-2, R5-T01-3, R5-T01-4, R5-T01-5, R5-T01-6, R5-T01-7, R5-T01-8, R5-T01-9, R5-T01-10 (stays), R5-T01-11 (stays), R5-T01-12, R5-T01-13, R5-T01-14, R5-T01-15 (stays), R5-T01-16.

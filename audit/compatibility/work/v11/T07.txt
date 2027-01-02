@@ -1,0 +1,17 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading the code and searching the repository. Nothing was run in this round.
+
+## Covered
+- Q2-8 -> T07-1 (every place, same verdict "my choice", same loss). The places that the comment calls unknown, `src/features/backup/core/export-format.ts:25-32` and `:126-159`, are only wider ranges around T07-1's `:29-30`, `:129`, `:143-147` and `:149-159`. `files` and `rows` (`:27-28`) stay. `layoutOf` and `buildLayout` (`:131-141`) stay until T09-2 goes, as T07-1 says. Its "step: none" is wrong: a stored `other-build` in the newest row of `restores` still needs the step of T07-1
+- U3-10 -> T07-1 (the lists, `sameNames`, `tableOfOtherBuild`, the comparison in `readRelease`). `EXPORT_FORMAT` (`src/features/backup/core/export-format.ts:15`) stays, as T07-7 and T26-2 say. "Step: none" is wrong for the same reason as in Q2-8. Its claim that the row check always refuses such a zip is too strong: T07-1 names the two kinds that would be accepted (a missing optional field, and a changed table without rows)
+- U3-11 -> T07-4 (every place). `src/features/backup/core/restore-check-unit.ts:22-125` is a range around T07-4's lines 22, 28, 49, 74 and 98; lines 109 and 125 take their type from `UnitInput` and need no edit of their own. `src/features/backup/core/restore-check.ts:24` goes with T07-3, if that goes first
+- Y01-4 -> T07-4 (every place, also the throw for a missing row). That a zip with null then gets `format` is there too
+- Y20-12 -> T07-4 (every place). Its `test/zip-fixtures.ts:31` is a wrong line: it belongs to `changes`. The nullable `migration` of the test schema is at `test/zip-fixtures.ts:26`, which T07-4 lists
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

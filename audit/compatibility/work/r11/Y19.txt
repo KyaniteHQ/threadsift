@@ -1,0 +1,96 @@
+# Y19
+
+Read against commit d87f10a4. "Tested" means: run in a throwaway copy, since deleted.
+
+### Y19-1 The state "saved Grok Bot address is refused", with the note `bot-address-refused`
+- Kind: removal
+- What / which older thing it serves: A second check of the saved webhook address on every read, with its own unready reason, X reader state, X read note and texts. It can only catch a row that a build with a looser address rule saved.
+- Places: in my share `src/core/contract/x-read-note.ts:19` and `:52` (`bot-address-refused` in `X_READ_NOTES` and `X_READER_FAILURES`, so also `X_OWED_READ_NOTES`). The chain outside it: `src/features/ai/core/grok-bot-ready.ts:26` (the check), `:35-47` (`unreadyAsProvider`, `unreadyAsSave`, whose `refused` arms go), `src/core/contract/grok-bot-contract.ts` (`refused` in `GROK_BOT_UNREADY` only), `src/core/contract/x-settings-contract.ts:12` (`X_BOT_STATES` inherits it), `src/features/x/core/x-reader.ts:43`, `web/src/base/x-text.ts:30` (`BOT_STATES.refused`) and `:53`, and the words "the saved address fails the address rule" in `src/features/ai/http/grok-bot-routes.ts:101` and `:114`.
+- Proof: The only writer of `grok_bot_settings` is `saveGrokBot` (`grok-bot-settings.ts:128`). Its input is `GrokBotInputSchema`, which refuses with the same function, `allowedGrokBotUrl`. That function is pure (it reads no DNS and no config), and `grokBotAddressOf` stores the `href` of the accepted address, which passes again. The table is secret, so no Export or Restore brings a row in (`test/backup-tables.test.ts:45`). `git log -S'if (!allowedGrokBotUrl('` shows the re-check since 11fba7c4, the commit that added the settings; no commit names a case for it. No test in `test/` names `bot-address-refused` or the text "address not allowed".
+- Still refused afterwards: a literal private address before a POST (`assertPublicHost`, called in `src/targets/node/network.ts:97` and `src/targets/shared/network-transport.ts:37`), and on the container a name that resolves to private addresses only.
+- Keep: `refused` in `GROK_BOT_RESULTS`, in the task-test results and in the web text `resultRefused`. The network layer and `bot-task-send.ts:88` still produce it.
+- Not covered by that later refusal: a saved `http://` address, or one with a query. Only an older build or a hand edit of the database could have stored one.
+- Needs a step first: save the Grok Bot address and key again on each Instance. Also clear or convert every `items.x_note = 'bot-address-refused'`, because the Item schema reads `x_note` with the enum, and take a fresh Export, because an older one can hold the value.
+
+### Y19-2 Second half of the pattern `ONE_OPEN_RESTORE`
+- Kind: removal
+- What / which older thing it serves: `|restores\.` matches a UNIQUE error that names a column of `restores`. Nothing can raise one; I found no older version that could either, so this is a dead branch of unknown origin.
+- Places: `src/features/backup/core/restore-upload.ts:14`. The twin outside my share is `src/features/backup/core/export-start.ts:10` (`|exports\.`).
+- Proof: The only UNIQUE rule on `restores` besides its autoincrement key is `restores_one_open`, an index on the expression `1` (`src/core/schema/restore-tables.ts:64`, `migrations/0000_library.sql:330`). For an index on an expression SQLite names the index: a local run (SQLite 3.54.1) gave `UNIQUE constraint failed: index 'restores_one_open'`. With only the first half left, `restore-upload.test.ts` and `restore-run.test.ts` pass (tested). For the twin, `exports_one_live` is also on an expression (`migrations/0001_daily_copy.sql:5`), and `test/daily-copy-races.test.ts:251` expects the index form. I did not run D1 itself.
+- Keep: the first half. Two starts at once both pass `restoreGuard`, because `uploading` is not a holding state, and this index refuses the second.
+- Needs a step first: none
+
+### Y19-3 `FIRST_TABLES`: Topics and Tags first in the Export
+- Kind: removal
+- What / which older thing it serves: A special order that writes the record files of `topics` and `tags` before all others. It dates from the first Export (706087d0), before Restore existed (ee2b375f), and no reader uses it now.
+- Places: `src/features/backup/core/export-records.ts:17` and `:43-44`. `STREAMS` becomes `...Object.keys(BACKUP_TABLES)` plus the two special streams.
+- Proof: Restore derives its own order from the foreign keys (`ordered` and `RESTORE_ORDER`, `restore-registry.ts:194`) and places each record file by it (`starts`, `restore-record-entries.ts:39`), whatever the order in the zip. The manifest lists tables in the order of `BACKUP_TABLES` (`export-format.ts:185`). Inside the Export the order only sets the position of the cursor, and the change passes at the end catch rows that change meanwhile, in any table. With the constant removed, `export-slices`, `export-changes`, `restore-upload` and `restore-run` tests pass (tested).
+- Needs a step first: let a running Export or Daily copy end before the deploy. Its cursor names a table, and in the new order it would skip or repeat tables.
+
+### Y19-4 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: The state for a bot that runs a newer release than this Instance expects. That needs an Instance that was rolled back or not yet updated, so it is support for two builds side by side.
+- Places: in my share `src/features/ai/core/bot-install.ts:40-42`. Outside it: `src/core/contract/bot-install-contract.ts:56`, `src/features/ai/http/bot-install-routes.ts:36` (the words on `ahead`), `web/src/settings/bot-update-text.ts:19` and `:44`, `test/bot-install.test.ts:57`. Keep `releaseNumber`: `bot-release-wake.ts:48` uses it.
+- Proof: `bot/VERSION` and `EXPECTED_BOT_RELEASE` are both 24 at this commit, so today's parts give `current`. The commit that added the state (d64a5542) explains it with a rollback: an Instance "rolled back to an older build cannot move the bot back by itself". What he loses: such a bot would show as `waits`, and Settings would promise an update that the bot does not make.
+- It is reachable in his normal order of work: `bot/README.md:29` says to push the bot tag before the Instance release that expects it, and a tag `bot-v25` already exists. So a bot set up in that gap is `ahead` for a while.
+- Needs a step first: bring every Instance to the build that expects the bot's release.
+
+## Looked old but stays
+
+- `src/core/contract/x-read-note.ts` `bot-failed` and `bot-timed-out`: no TypeScript writes them, but the SQL in `src/features/x/core/x-intake-state.ts:9` does.
+- `src/core/contract/x-read-note.ts` `bot-not-set-up` and `api-not-set-up`: written today when the owner chose one reader and it has no key (`x-reader.ts`).
+- `src/features/ai/core/bot-install.ts:25-32`, the null checks: the row exists before the first report, from the setup token or the update choice.
+- `src/features/ai/core/bot-install.ts` `waits`, `skill-waits`, `refused`: the normal update of the bot passes through them.
+- `src/features/item/core/item-insert.ts:31` `itemAddressFor`: looks like a second strip of the credentials, but `save-link.ts` and `batch-paste.ts` pass the address unstripped.
+- `src/features/item/core/item-insert.ts:18` the default of `inGroup`: `supplied-publish.ts:100` leaves it out.
+- `src/features/item/core/media-reads.ts` the null width and height: `imageSize` can fail on a stored image today (`article-images.ts:125`).
+- `src/features/item/core/media-reads.ts:10` `role = 'photo'`: pictures of X authors are rows of the same table.
+- `src/core/stored-files/file-removal.ts` `absent`: a Restore records a file that the Export says is missing.
+- `src/features/backup/core/export-records.ts` the optional fields: they carry the open work and the captured page of today's Items.
+- `src/features/backup/core/restore-upload.ts:72` `previous`: the same part sent twice in one upload.
+- `src/features/x/core/x-intake-answer.ts` `unsupported`: a bot can send any task to the intake address, and the callback is outside input.
+- `src/targets/node/web-routes.ts:38` and `:47`: the web build puts `_headers` and `index.html` into the container too (`vite.web.config.ts:35`), so the container must not serve them as files.
+- `web/src/kit/FieldAnnouncer.tsx` `failed`: `web/src/base/use-form.ts` passes `true`.
+- `web/src/base/settings-text.ts:4` "an earlier secret key": the owner can change the key in today's build.
+- `tools/checks/table-owners.json` the two migration runners in `unnamedTableWrites`, read by `state-owner.ts`: each inserts into `d1_migrations` with raw SQL.
+- `test-worker/instance.ts` the header `threadsift-database`: it stops a tab from writing after a Restore replaced the library.
+
+## Files
+
+- read: ~/.cache/threadsift-compat/src/test/request-rights.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/item-insert.ts
+- read: ~/.cache/threadsift-compat/src/test/official-box.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/cover-text.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-part-withdraw.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-install.ts
+- read: ~/.cache/threadsift-compat/src/test/stored-state-rules.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/stored-files/file-removal.ts
+- read: ~/.cache/threadsift-compat/src/test/redirect-private-host.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-records.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/article-extractor.ts
+- read: ~/.cache/threadsift-compat/src/tools/extension-store-status.ts
+- read: ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-api.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/lint/state-owner.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/admission.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/media-reads.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/x-read-note.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/LogResetForm.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/base/settings-text.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/image-download.ts
+- read: ~/.cache/threadsift-compat/src/src/core/library-hold/change.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-upload.ts
+- read: ~/.cache/threadsift-compat/src/test/zip-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-answer.ts
+- read: ~/.cache/threadsift-compat/src/.dev.vars.example
+- read: ~/.cache/threadsift-compat/src/test/restoring-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/failure-log.ts
+- read: ~/.cache/threadsift-compat/src/test/owed-reads.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/passkey-wire.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-withdraw.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/FieldAnnouncer.tsx
+- read: ~/.cache/threadsift-compat/src/extension/lib/instance-origin.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-task-http.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/json-arrays.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/web-routes.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/request-waits.ts
+- read: ~/.cache/threadsift-compat/src/test-worker/instance.ts

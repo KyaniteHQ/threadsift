@@ -1,0 +1,135 @@
+# H02 — d87f10a4
+
+### H02-1 Stored YouTube spellings
+- Kind: removal
+- Remove the mobile and query path search, reparsing, exact-first then oldest tie-break and multi-key identity lookup.
+- Places: src/core/contract/share-addresses.ts:63 storedAddressPaths, src/core/kernel/link-naming.ts:22 storedAddressesRead, :47 matchingAddresses, :85 addressesOf, :94 storedLink, :101 namingOf, :130 firstStored. Consumers at src/features/paste/core/page-save.ts:68, src/features/paste/core/save-link.ts:98 and :242, src/features/paste/core/links-held.ts:17, src/features/access/core/agent-token-budget.ts:164, src/features/item/core/item-filters.ts:63.
+- Proof: 72853412 describes preference among older keys. parseLink normalizes before storage (src/core/contract/links.ts:198, src/core/contract/share-addresses.ts:43). A mobile watch URL with a valid video id becomes youtube.com/watch?v=id. Only a different stored spelling needs the range scan and ordering. Use exact membership and equality. Drop planted old rows and precedence expectations at test/kernel-reads.test.ts:238 and test/item-list-order.test.ts:124. Keep input normalization and alias tests.
+- Needs a step first: Stop writers and finish pending saves. Recompute keys in every library and retained restore source. Reconcile collisions explicitly, preserving Item ids or remapping all dependents including aliases, captures, notes and Highlights. Check uniqueness and that each key normalizes to itself.
+
+### H02-2 Unread preferred Link
+- Kind: removal
+- The identity member returns another representation of the preferred Item.
+- Places: src/core/kernel/link-naming.ts:14 Naming.link and :107 best and link construction.
+- Proof: The only consumer of namingOf passes its result to namedItem (src/features/item/core/item-filters.ts:63 and :95). The identity arm at src/core/kernel/link-naming.ts:135 uses addresses alone, even with old rows.
+- Needs a step first: none
+
+### H02-3 Restore accepts a differently spelled capture key
+- Kind: removal
+- capturesItem tries equality again after normalizing the stored key.
+- Places: src/features/item/core/captured-page.ts:41, src/features/backup/core/restore-rules.ts:27 capturesItsItem.
+- Proof: Once storedLink stops substituting older identities, a capture belongs to the exact normalized address. The second comparison only admits keys that change under parseLink. Keep URL, size and source checks and reject mismatches by exact comparison.
+- Needs a step first: H02-1 including pending pages in retained Exports. Check capture addresses against converted keys.
+
+### H02-4 Failed short-link revision promise
+- Kind: removal
+- Remove “or finds its short link failing again” from the Item revision description.
+- Places: src/core/contract/item-wire.ts:53.
+- Proof: 797f8c34 could write a failed Item under a short URL. Now a known alias supplies its saved destination (src/features/paste/core/links-held.ts:17, src/features/paste/core/save-link.ts:258). A new unresolved link can wait without an Item (src/features/paste/core/open-link.ts:146, src/features/paste/core/save-link.ts:128). Keep revision changes on alias insertion.
+- Needs a step first: none
+
+### H02-5 Reddit in the comment table
+- Kind: removal
+- Drop the Reddit alternative in thread_comments_source_check and the architectural exemption for it.
+- Places: src/core/schema/thread-tables.ts:63, migrations/0000_library.sql:744, docs/architecture/database-and-search.md:38, test/restore-row-rules.test.ts:39, Reddit comparison in test/x-thread-storage.test.ts:20.
+- Proof: cc67dbce and ae95eb8b supplied Reddit threads. migrations/0002_one_digest.sql:153 deletes those comments and :163–173 retains only X headers. THREAD_SOURCES at src/core/contract/item-contract.ts:14 and Restore enum checks at src/features/backup/core/restore-cells.ts:46 exclude Reddit. Make the check X-only and test rejection. Keep the composite Item foreign key and cascade warning.
+- Needs a step first: Inspect libraries and retained Exports for old threads. Preserve owner material including marks before retiring Reddit rows, then install the tighter baseline.
+
+### H02-6 Redundant source filters on X comments
+- Kind: removal
+- Three queries distinguish X comments from other sources.
+- Places: src/features/x/core/x-check-ids.ts:12, src/features/x/core/x-check-locate.ts:86, src/features/item/core/thread-removal.ts:40.
+- Proof: With H02-5 the table guarantees X. These predicates select rows. Keep validation, kind, id, Item and generation conditions and source checks on mixed-source tables.
+- Needs a step first: H02-5 on every database.
+
+### H02-7 Reddit byline in the Reader
+- Kind: removal
+- Drop the non-X author span, its CSS and the source prop carried to each comment.
+- Places: web/src/reader/KeptComment.tsx:95 and :103–108, handleOf and Item imports, web/src/reader/reader.css:534 .cm-author, web/src/reader/Comments.tsx:28, :44, :67, :100, :113, :160.
+- Proof: Only X supplies a thread (src/features/paste/core/thread-paste.ts:40, src/features/item/core/thread-store.ts:85). Without the header commentsOf returns NO_COMMENTS (src/features/item/core/thread-read.ts:88). Keep XPostByline, the byAuthor badge and wrapper, and handleOf for actual Item authors.
+- Needs a step first: Finish the Reddit conversion, update clients and reload old tabs.
+
+### H02-8 Reddit byline in Item notes
+- Kind: removal
+- The comment formatter passes the Item source down to render non-X handles.
+- Places: src/features/item-note/core/item-note.ts:117–148 and :171, test/item-note-format.test.ts:15, :33, :64, :105, :125–136.
+- Proof: keptRowsOfItems and keptNodesOfItem (src/features/item/core/thread-read.ts:126–162) can only get current replies from X. Replace the Reddit thread and u/ comment expectations with an X case. Preserve Item source in front matter and non-thread Reddit coverage.
+- Needs a step first: H02-5.
+
+### H02-9 Nested more markers
+- Kind: removal
+- Retire the parent visibility test for a nested more marker and its variable parent and depth.
+- Places: src/core/contract/comment-view.ts:111–117 shownIds and :126 nodeOf, src/core/contract/comment-node.ts:25 more variant.
+- Proof: Reddit could supply more markers within a tree. X uses src/features/x/core/x-thread.ts:139 and src/features/source/core/thread-parse.ts:75 with moreNode (src/features/source/core/thread-rows.ts:16), always a root at depth zero. Keep the marker for truncated replies (test/x-verify-job.test.ts:77) and missing-parent stubs for real replies.
+- Needs a step first: Check existing rows and Exports. Enforce the root shape on Restore before relying on it, since src/features/backup/core/backup-tables.ts:37 carries generic parent and depth cells.
+
+### H02-10 Base-36 comment references
+- Kind: unsure
+- CommentId accepts letters and folds case as in the Reddit Kept comments protocol.
+- Places: src/core/contract/comment-id.ts:5, src/core/contract/digest-schema.ts:19 and :25, src/core/contract/highlight-contract.ts:15, web/src/reader/highlight-target.ts:19, src/features/backup/core/restore-digest-cells.ts:28.
+- Proof: 0495dfcb predates X replies. StatusIdSchema (src/core/contract/x-wire.ts:11, :73) and src/features/x/core/x-thread.ts:118 supply decimal ids. New selections cannot match letters. But unknown supplied ids can be ignored today (test/x-withdraw-publish.test.ts:70, :102), and model output may contain them. Tightening the shared parser could reject a whole usable Digest.
+- Needs a step first: Separate valid targets from tolerated unknown input and check agent and Provider behavior. Inventory gone Highlights whose ids can survive migrations/0002_one_digest.sql:149. Preserve text and references through conversion.
+
+### H02-11 Impossible Digest examples
+- Kind: removal
+- Replace the X example's c1 and the article example's c7 and c8 replies and matching answer with realistic X input and decimal references.
+- Places: src/features/digest/core/digest-instructions.ts:31 and :35–36, test/digest-prompt.test.ts:24 and :134. Related synthetic ids in test/table-rows.ts:61, :103, test/noted-library.ts:34, test/restore-row-rules.test.ts:53, test/comment-view.test.ts:120, :143.
+- Proof: Only X has structured comments in src/features/digest/core/digest-model-input.ts:21 and they have decimal ids. Change positive examples only. Keep the instruction for manually copied Reddit text and tests of unknown or malformed references.
+- Needs a step first: none
+
+### H02-12 Settings delete revision
+- Kind: removal
+- The revision trigger still handles deletion of the Provider settings row.
+- Places: migrations/0002_one_digest.sql:81 settings_revision_delete, src/core/schema/ai-settings-tables.ts:19.
+- Proof: The Settings flow has changed since 6070762b and cdca9772. Today's writer upserts (src/features/ai/core/provider-row.ts:49), the singleton has no cascading parent and Restore does not replace it. Direct deletes in test/x-removed-copies.test.ts:370 and test/tidy-opening.test.ts:108 simulate absence. Keep the insert and update triggers at lines 85 and 89 for concurrent saves.
+- Needs a step first: Retire older writers before installing the baseline.
+
+### H02-13 Progress percentage
+- Kind: removal
+- Drop reading_progress, its custom type, bounds, both checks and references exempting it from normal handling.
+- Places: src/core/schema/item-tables.ts:19, :30, :54, :66, migrations/0000_library.sql:48 and :55, src/features/item/core/item-revision-triggers.ts:8, src/features/backup/core/backup-item-table.ts:31, tools/checks/writes/derived-rows.ts:320, test/restore-row-rules.test.ts:28, docs/architecture/database-and-search.md:38.
+- Proof: migrations/0002_one_digest.sql:210–218 maps progress to opened and clears it. No current percentage writer or reader remains. The doc says the table CHECK prevents dropping it in place. Keep opened and its revision exclusion.
+- Needs a step first: Apply the progress conversion where needed. Copy into a fresh baseline with verified dependent records, avoiding DROP of a live parent with cascading children.
+
+### H02-14 Missing alt on an existing photo
+- Kind: removal
+- itemImageOf silently substitutes an empty string for a null alt with a present key.
+- Places: src/core/contract/item-image.ts:15, src/features/item/core/media-reads.ts:10–14, src/http/item-view.ts:53, src/features/item/core/highlights-page.ts:145 and :161.
+- Proof: Both columns select the same first stored photo in one statement. Its alt is NOT NULL (src/core/schema/media-tables.ts:25). Represent that pairing or assert it. Keep the no-photo branch and actual empty alt values.
+- Needs a step first: none
+
+### H02-15 Dropping incomplete sized images twice
+- Kind: removal
+- sizedImagesOf silently drops null key, width or height after selection.
+- Places: src/features/item/core/media-reads.ts:39–43, src/features/item/core/item-detail.ts:69.
+- Proof: sizedImageRows at lines 17–34 selects stored media with both dimensions present. The stored outcome requires a key (src/core/schema/media-tables.ts:36–38, src/features/backup/core/restore-rules.ts:66). Narrow the result type or assert the invariant. Keep the SQL filter because actual photos can lack measured dimensions.
+- Needs a step first: none
+
+### H02-16 Upgrade chain and old seeds
+- Kind: removal
+- Collapse 0000_library through 0008_highlight_note into one baseline. Retire old schema seeds and assertions that exercise only the transitions.
+- Places: migrations/0000_library.sql:1, migrations/0002_one_digest.sql:7, :62, :101, :141–177, :210, migrations/0008_highlight_note.sql:1, migrations/meta/0008_snapshot.json:1408, test/migration-fixtures.ts:23, test/one-digest-migration.test.ts:22, :48, :114, docs/architecture/database-and-search.md:34.
+- Proof: Fresh Instances need no old Provider table rebuild, Reddit job retirement, thread and search cleanup or progress backfill. Keep current final triggers, constraints, migration runner and fresh-install checks. Regenerate metadata for the baseline.
+- Needs a step first: Back up each Instance and its files and keys, settle jobs, Exports, Daily copies and Restores, stop old deployments and convert once. Verify ids, links, marks, file references, settings, search and restore before switching migration records and clients. Retain recoverable originals.
+
+## Looked old but stays
+- The identity steps, task-owner sweep and updating notice from ba5ef770 and 657457de are gone. Current 503 during Restore and 409 on an overtaken save cover live conflicts.
+- Keep normalization of incoming repeated host prefixes, .git suffixes and share parameters. Keep resolved alias addresses for dead or moved short links and destinations needing www.
+- Keep GitHub reset handling, cooldown bounds and sweep clock checks. A host clock can still step backwards. A retry can still exhaust the anonymous budget.
+- Keep file ownership checks and temporary name bounds. A foreign file under an Item prefix and a crashed writer are possible on the same build.
+- Keep thread score for selection order, reported count for the UI, older Digest state after refresh, and highlighted comments outside the Kept set.
+- Keep Verify tasks without an Item, stale settings guards, stale Note revisions and discarded job claims. These arise on a single build.
+- Keep absent photos, empty alt, unknown dimensions and the image placeholder used by text anchors. They describe different current cases.
+
+## Covered
+Read all 74 full messages in H02.txt from 9a49daae through 4b58abf1, including merged submessages. Recovered clipped history output by reading smaller sections. Checked the resulting leads against d87f10a4, including present writers, readers, contracts, migration SQL, tests, styles, tools and docs. Grouped by change below using the numbers in the supplied subjects.
+
+- GitHub read, limits, token and retries — 107, 120, 130, 159, 162.
+- Live checks, CI, copy deployment, routing, harness, dependencies and test reliability — 110, 112, 113, 118, 117, 123, 128, 122, 129, 133, 136, 140, 152, 156, 167, 176, 180, 184, 190, 192, 195, 196, 197, 200, 205, 175, 207, 208, 174, 172.
+- Reader and Library navigation, fonts, retries, deletion, Settings and paging — 111, 116, 119, 126, 135, 144, 163, 206, 213.
+- Provider choices, authorization, terminology and architecture — 114, 134, 137, 141, 145, 147, 146, 211, 209.
+- Threads, Digest selection, Reader labels, Extension capture and fill — 109, 139, 154, 188, 203, 212.
+- Request handling, identities, aliases, taxonomy, share, state guards and data steps — 127, 155, 160, 161, 166, 187, 194, 210.
+- Files, images, Highlights and Notes — 171, 181, 182, 185, 198, 201, 202.
+
+Static history and tree review only. No live owner data, client state or queues inspected. H02-10 remains uncertain at the outside-input boundary.

@@ -1,0 +1,196 @@
+### U3-1 Lookup of other YouTube spellings
+- Kind: removal
+- What / which older thing it serves: a saved video is also searched under `m.youtube.com/watch?v=…` and `youtube.com/watch?…&v=…`. Only an older build stored such keys.
+- Places: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`); `src/core/kernel/link-naming.ts:14-132` (`matchingAddresses`, `addressesOf`, paths part of `storedAddressesRead`, `storedLink`, `namingOf().addresses`, `firstStored`); users `src/features/item/core/item-filters.ts:63`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/links-held.ts:21`; second half of `src/features/item/core/captured-page.ts:43`; `test/kernel-reads.test.ts:238-277`, `test/link-identity`
+- Proof: since 8e9fe1cb (#1424) `parseLink` gives every video form one key. A fuzz of 577,368 YouTube addresses found none whose key changes when it is parsed again, so no row of today's build has another spelling. An exact match on `normalized_url` is enough; the short-link alias lookup stays.
+- Needs a step first: rewrite Items, aliases and Waiting links stored under another YouTube spelling once, and make a new Export afterwards.
+
+### U3-2 Unversioned addresses for the bot
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are rewritten to `/api/v1/…`. They serve the bot files from before `/api/v1`.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and `:27` (`getPath`); the exception sentence in `AGENTS.md:46`
+- Proof: no route of today's build is registered at these paths, and the web app and Extension call `/api/v1`. Without the map the addresses answer 404.
+- Needs a step first: install bot files that call `/api/v1` on the Grok Bot.
+
+### U3-3 Task kind `tidy` sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` for the bot. It serves bot files that know only the old name of the removed Proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; calls in `src/features/ai/core/bot-task-send.ts:62` and `src/features/ai/core/ai-task-read.ts:38`; `bot/skills/threadsift/SKILL.md:61` (also lists the removed kinds `topic_overview`, `topic_proposals`, `disagreement_proposals`)
+- Proof: the only producer of `proposals` is this line; the work kind is `tidy`. The bot treats all listed kinds the same way, so only its list decides.
+- Needs a step first: install bot files whose list has `tidy`.
+
+### U3-4 Reddit as source of a stored thread
+- Kind: removal
+- What / which older thing it serves: the CHECK of `thread_comments.source` still allows `reddit`. Reddit threads were stored until 1a54df54.
+- Places: `src/core/schema/thread-tables.ts:63` (and the matching CHECK in `migrations/0000_library.sql:744`)
+- Proof: `THREAD_SOURCES` holds only `x`, and a Reddit Item now gets only its title. `migrations/0002_one_digest.sql:153` deleted the stored rows.
+- Needs a step first: a migration that rebuilds the CHECK; run 0002 on every Instance before it.
+
+### U3-5 Default for an unreadable stored look value
+- Kind: removal
+- What / which older thing it serves: `storedLook` replaces a stored value that fails the schema with the default. Only a value of a build with other Styles fails.
+- Places: `src/core/contract/look-contract.ts:58-68`; used by `src/features/access/core/instance-look.ts:12`
+- Proof: `writeLook` and `initializedLook` are the only writers, and their input passes the strict `LookValuesSchema`. The branch `stored === undefined` stays, because a key can be unset.
+- Needs a step first: make sure that `instance_look` holds no value of a removed Style (save the look once on each Instance).
+
+### U3-6 Agent tokens whose scopes cannot be read
+- Kind: removal
+- What / which older thing it serves: a token whose stored scopes fail the schema is listed as `unreadable` and refused. Only scopes written by another build fail.
+- Places: `src/core/contract/agent-token-contract.ts:11-20` (`UNREADABLE_SCOPES`, the union in `TokenScopesSchema`); `src/features/access/core/tokens.ts:43-54,222` (`scopesOf`, report `token-scopes-unreadable`); text in `src/core/contract/access-contract.ts:204`; the token row in Settings
+- Proof: only `createToken` (`tokens.ts:94`) writes `scopes`, from a validated list, and `agent_tokens` is not in an Export. `migrations/0007_agent_change.sql` converted `digest` to `change` and left unknown values as they were.
+- Needs a step first: run migration 0007 on every Instance and revoke each token that Settings shows as unreadable.
+
+### U3-7 Undo of a restore run that wrote nothing
+- Kind: removal
+- What / which older thing it serves: `undoUnit` ends at once when `wrote` is 0. No run can be in this state.
+- Places: `src/features/backup/core/restore-undo.ts:48`
+- Proof: a run enters `undoing` only through `undoStarted`, which needs `wrote = 1` (`src/features/backup/core/restore-lifecycle.ts:182-188`), and nothing sets `wrote` back to 0. A run without writes is ended by `cancelUnwritten`.
+- Needs a step first: none
+
+### U3-8 Daily copy waits for the database of its own build
+- Kind: removal
+- What / which older thing it serves: the daily copy starts and uploads only when the newest applied migration is the newest one of this build. It is false only while two builds share one database during a deploy.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`); `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`
+- Proof: with one build, migrations run before the app serves. 51d299ff (#1432) added the check for the overlap. Without it, a copy made during a deploy can be unusable for a Restore until the next daily copy. `NEWEST_MIGRATION` stays while U3-9 stays.
+- Needs a step first: none; make a new copy by hand after an update that migrates.
+
+### U3-9 Layout hash of a daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: each copy stores a hash of the build's tables, so a copy of another build counts as not current.
+- Places: `src/features/backup/core/daily-copy-rules.ts:16,30-41` (`currentLayout`, `runWithCopyCheck`, and the comparison in the due condition); `src/features/backup/core/export-format.ts:137` (`buildLayout`); column `exports.copy_layout`
+- Proof: with one build the hash never changes. He loses the new copy right after an update; the next daily copy replaces it. The empty marker that `copiesNoLongerCurrent` (`src/features/backup/core/daily-copy-status.ts:44`) writes after a Restore is current behaviour and needs another flag then.
+- Needs a step first: none
+
+### U3-10 Second check for an Export of another build
+- Kind: removal, my choice
+- What / which older thing it serves: the manifest lists columns and optional columns, and a Restore refuses a list that differs from the build's. Exports of another build are already refused by their migration.
+- Places: `src/features/backup/core/export-format.ts:15` (`EXPORT_FORMAT`), `:25-32` (`columns`, `optional`), `:143-159` (`sameNames`, `tableOfOtherBuild`); `src/features/backup/core/restore-check-unit.ts:32-38`
+- Proof: `readManifest` refuses `migration !== running` first (`src/features/backup/core/restore-check.ts:52`). Only a build that changed the columns or the format without a migration reaches the second check. Then the line check refuses the row as `unknown-column` or `missing-column`. He loses the earlier, clearer refusal.
+- Needs a step first: none
+
+### U3-12 Tag `v2` of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: each sealed secret starts with `v2`, to tell it from the forms of older builds.
+- Places: `src/core/kernel/sealed-secret.ts:7,38-42`
+- Proof: d912940c removed the readers of the older forms, so one form exists. A damaged or foreign value still fails at the AES-GCM check. He loses a ready place for a next form.
+- Needs a step first: save the Grok Bot key, the GitHub token and the X API token again.
+
+### U3-11 Export and Restore without a migration name
+- Kind: removal
+- What / which older thing it serves: the manifest and the Restore accept and then refuse `migration: null`. No running database is without an applied migration.
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:200` (`?? null`); `src/features/backup/core/restore-check.ts:24,52` (`migration === null`); `string | null` in `src/features/backup/core/restore-check-unit.ts:22-125` and `src/features/backup/core/restore-job.ts:34,58`
+- Proof: every table that an Export reads comes from a migration, and both targets record it in `d1_migrations`. So `NEWEST_APPLIED` is never null once the app serves. A file with `null` is then refused as `format` by the schema.
+- Needs a step first: none
+
+### U3-13 AI task whose stored context no longer fits
+- Kind: removal
+- What / which older thing it serves: a task whose stored `context` or `result` fails its schema is refused, closed or failed. Only a task that another build wrote can fail it.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23` ("no longer fits its task"); `src/features/ai/core/bot-task-kind.ts:24-27` (`currentOf`, `sql\`0\``); `src/features/ai/core/bot-task-answering.ts:59` ("context: unreadable"); `src/features/ai/core/ai-task-read.ts:32-34` (the `null` of a failed context)
+- Proof: the same build writes `context` with `JSON.stringify` of the typed value (`bot-task-kind.ts:30-35`), and stores a result only after the same check accepted it. `ai_tasks` is not part of an Export. Parse and throw instead. The answer `unsupported` stays for a kind without a reader.
+- Needs a step first: stop the Instance only when no Grok Bot task is open, or let open tasks pass their deadline after the update.
+
+### U3-14 Stored X verification that cannot be read
+- Kind: removal
+- What / which older thing it serves: `verificationOf` answers `unreadable` when the stored thread or verdicts fail the schema, and the job then gives up. Only a row of another build fails.
+- Places: `src/core/x-verifications/x-verification-read.ts:27,36-48`; `src/features/x/core/x-verify-job.ts:59-63` (report `x-verify-refused` with `stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`
+- Proof: the thread and the verdicts are written from values that passed the same schemas, and `x_verifications` is not in an Export. `missing` stays: a delete or a new fetch can remove the row while the job runs.
+- Needs a step first: let open `x_verify` jobs end before the update.
+
+### U3-15 Values of another build in the look cache of a browser
+- Kind: removal, my choice
+- What / which older thing it serves: each cached look value is checked on its own, so an unknown Style is dropped and the other values stay.
+- Places: `web/src/look/look-storage.ts:24-32` (`cachedValues`); `design/system/settings.ts:40-51` (`withKnown`, `parseStored`); `src/core/contract/look-contract.ts:44-56` (`knownLook`), whose calls in `src/features/access/http/look-routes.ts:31,41` repeat the strict check of the route
+- Proof: only this app writes the key, always with known values. One check of the whole object is enough and falls back to the defaults. He loses nothing but a kept width or theme when a later build renames a Style.
+- Needs a step first: none; a browser with an old value shows the defaults until the Instance's look arrives.
+
+### U3-16 History entries with a missing part
+- Kind: removal
+- What / which older thing it serves: `back` and `at` of a history entry each fall back to null on their own. Only an entry of an older build has one without the other.
+- Places: `web/src/base/routing.ts:40` (the two inner `.catch(null)`)
+- Proof: `written` (`routing.ts:49-50`) is the only writer of history state and always writes both. An entry without state (first load, hash link) goes to the outer `.catch` in line 41, which stays.
+- Needs a step first: none
+
+### U3-17 Thread that is not from X, and a thread without authors
+- Kind: removal
+- What / which older thing it serves: storing the media of a thread skips an address that is no X post, and accepts a thread without `authors`. Both served Reddit threads.
+- Places: `src/features/item/core/store-media.ts:56` (`statusIdOf(job.address) === null`) and `:62` (`?? []`); `src/features/source/core/stored-thread.ts:20` (`authors?`)
+- Proof: since 1a54df54 only the X readers return a thread, and they take only an address with a status id (`src/features/x/core/x-source-reader.ts:58`). The one builder of a `StoredThread`, `parseJoinedXThread`, always sets `authors` (`src/features/x/core/x-thread.ts:185`).
+- Needs a step first: none
+
+### U3-18 `null` of a file route
+- Kind: removal
+- What / which older thing it serves: `route !== null` checks a value that is never null. The origin is unknown.
+- Places: `src/features/x/core/x-passage-writes.ts:46`
+- Proof: `fileRouteOf` returns a string or throws (`src/core/contract/file-keys.ts:259-261`).
+- Needs a step first: none
+
+### U3-19 Colour of a Topic with a negative id
+- Kind: removal
+- What / which older thing it serves: `topicColor` adds the number of colours and takes the remainder twice, which matters only for a negative number.
+- Places: `src/core/contract/topic-color.ts:14-16`
+- Proof: its only caller passes `topics.id` (`src/core/schema/catalog-tables.ts:12`), which SQLite counts up from 1. `topicId % TOPIC_COLORS` gives the same result.
+- Needs a step first: none
+
+### U3-20 Bot release ahead of the Instance
+- Kind: removal, my choice
+- What / which older thing it serves: the state `ahead` says that the bot runs a newer release than the Instance expects. That needs an Instance of an older build, for example after a rollback.
+- Places: `src/features/ai/core/bot-install.ts:40-42`; `src/core/contract/bot-install-contract.ts:56`; `web/src/settings/bot-update-text.ts` (`stateAhead`)
+- Proof: the bot installs only the release that the Instance expects. He loses the sentence that explains why the bot does not update after a rollback; the state would show as `waits`. `waits`, `skill-waits` and `refused` stay, because each update passes through them.
+- Needs a step first: none
+
+### U3-21 Access that the Extension's manifest requires
+- Kind: removal
+- What / which older thing it serves: when the Extension drops unused site access, it keeps origins that `host_permissions` or `content_scripts` of the manifest require. The manifest has neither.
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`) and its use in `reconcile`
+- Proof: `extension/wxt.config.ts:50-51` sets only `permissions` and `optional_host_permissions`, and the capture script is unlisted (`extension/entrypoints/capture.ts:5`). I did not build the package. The development mode of WXT can add a localhost host permission; the log would then name a refused removal.
+- Needs a step first: check the manifest of a built package for both browsers.
+
+### U3-22 Extension without `webRequest`
+- Kind: unsure
+- What / which older thing it serves: `watchErrors` works without `browser.webRequest`. During c9415780 (#822) the permission was optional, and the same change made it fixed.
+- Places: `extension/lib/instance-call.ts:105`
+- Proof: `webRequest` is a fixed permission (`extension/wxt.config.ts:50`), so Chrome and Firefox give the API. I could not check every supported browser variant. `NO_WATCH` stays for the `catch` below it.
+- Needs a step first: none
+
+### U3-23 `posts` beside `tweets` in the X API count
+- Kind: unsure
+- What / which older thing it serves: the count of charged posts also reads `includes.posts`, while the thread reader knows only `includes.tweets`.
+- Places: `src/features/x/core/x-api-posts.ts:137,164`
+- Proof: e6f10e3a added both at once and gives no reason. An unknown key makes the count fail, which charges the worst case, so a removal stays safe. I did not check whether X sends the key.
+- Needs a step first: none
+
+### U3-24 GitHub answer without `private`
+- Kind: unsure
+- What / which older thing it serves: a repository answer without `private` counts as public.
+- Places: `src/features/github/core/github-fetch.ts:33` (`.default(false)`)
+- Proof: as far as I know GitHub always sends `private`; I did not check the public documentation. Without the default such an answer is `unreadable`. The default of `topics` stays.
+- Needs a step first: none
+
+## Looked old but stays
+- `ALIAS_RULE` (`src/features/backup/core/restore-rules.ts:70-74`): refuses an alias whose address is itself a share link; it recognises no old form as valid, and nothing else refuses it.
+- `key-refused` to `interrupted` in a Restore (`src/features/backup/core/restore-rewrites.ts:55`): a saved key opens Digest jobs for Items that still carry `key-refused`.
+- `other-release` refusal (`src/features/backup/core/restore-check.ts:52-57`): refuses an incompatible Export.
+- Digest states `gave-up` and `interrupted`, X notes `bot-failed` and `bot-timed-out`: each has a producer today.
+- `unstorable` file keys (`src/features/item-note/core/item-files.ts:102-111`): a hostile Export can name a file longer than the store takes.
+- Digest ahead of its Item (`hasAheadDigest`, `aheadDigestDeletes`): an Export reads the two rows at different times.
+- `isByAuthor` without an `authorId` (`src/features/source/core/thread-parse.ts:22-28`): threads of the Grok Bot and pasted threads have no id.
+- Defaults of `images` and `quoted` in `src/core/contract/x-wire.ts`: the bot leaves `images` out for a post without photos, and API agents send neither.
+- `language` of a model answer read as `""` (`src/core/contract/digest-schema.ts:36`): AI Providers send varied answers.
+- Saved choice `recommended` without a recommendation (`src/features/ai/core/ai-settings.ts:57`) and a missing runner: the installed CLI can change between starts.
+- Defaults in `src/targets/node/claude-code.ts:61-64`, `DOCUMENTED_MODELS`, `supportsSonnet56`: the owner installs the CLI himself, in any version.
+- `x-automation-key` beside `Authorization`: sent to the Grok Bot's webhook today; I found no proof that one of the two is enough.
+- `BOOKMARK_IMPORT` as a reserved name: it is the address that today's bot uses.
+- `"setAccessLevel" in browser.storage.local` (`extension/lib/credentials.ts:30`) and `"locks" in navigator` (`web/src/data/entered-library.ts:41`): browsers differ, and a plain HTTP address has no locks.
+- `inPage` fingerprints, `readStorage` fallbacks: a browser can refuse storage.
+- GitHub cooldown above its ceiling (`src/features/github/core/github-cooldown.ts:32-42`): the clock can be set back.
+- `unreadable` keys of GitHub, X and the Grok Bot: the sealing key can change.
+- `?? 0`, `?? ""`, `?? []` on an index, `and()`/`or()` with `?? sql\`0\``, attached Highlight without a place: the type check and the lint rules ask for them.
+- `satisfies never` in `default`: checks the switch at compile time.
+
+## Covered
+- Compiler API (strict, TypeScript 5.9.3) over 1,188 files of `src` and `web/src` and 31 of `extension`: conditions that are always true or false, needless `??` and `?.`, `instanceof` and `typeof`, dead `case` clauses. All suspects are settled; those not listed above hold because a value changes after an `await` or in a closure, or because the DOM, a library type or the database gives more than the type says.
+- Also listed: 113 `catch` clauses, 42 promise catches, 117 `default` clauses, 260 Zod optionals, defaults and unions, and the string literals that are only made or only read.
+- Read in full: `src/core` (all), `src/features` access, backup, digest, catalog and ai (`core`), ai and paste (`http`), paste (`core`), the first two of the four parts of item (`core`), `extension/lib`, the options page.
+- Partial: for the rest of `item`, for x, github, fetch, related, item-note, source, reddit, the other `http` folders, `src/http`, `src/targets`, `web/src` and the other Extension entry points I went through an extract of every line with a condition, and opened the code only where a line looked doubtful. For `web/src` the extract left out plain JSX choices and message texts. A dead path that only its surroundings show can be missing there.
+- Not run: no test, no build, no browser. Git history gave the origin of most candidates. The fuzz for U3-1 covered YouTube hosts only.
+- The migration chain 0001 to 0008 and its conversion statements belong to another angle and are not listed here.

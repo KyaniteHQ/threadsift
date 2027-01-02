@@ -1,0 +1,103 @@
+# S48 findings (tests: guarded delete to item files)
+
+### S48-1 Migration 0008 (note on a Highlight) and the test of its conversion
+- Kind: removal
+- What / which older thing it serves: `0008_highlight_note.sql` only turns a database of the build before 30 December 2026 (migration 0007) into today's. `test/highlight-note-migration.test.ts` builds such an older database, runs the conversion and checks that Highlights of that time get no note, that an open Export of the older build is ended, and that the conversion refuses during a Restore that the older build began. Starting from empty storage, no user action reaches any of this.
+- Places:
+  - `test/highlight-note-migration.test.ts:1-64` (whole file).
+  - `migrations/0008_highlight_note.sql:1-11`. The two columns `highlights.note` and `highlights.note_revision` move into the `CREATE TABLE highlights` of the baseline; the four statements before them (guard, end of open Exports, emptying `library_changes`, closing Export jobs) go.
+  - The rest of the same chain, which has to be folded in the same change: `migrations/0001_daily_copy.sql` to `0007_agent_change.sql`, `migrations/meta/_journal.json:16-65` (tags 0001 to 0008), `migrations/meta/0008_snapshot.json` (replaced by the snapshot of the baseline).
+  - Shared fixture, used only by the migration tests: `test/migration-fixtures.ts` (whole file: `olderLibrary`, `converted`, `reading`, `everything`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`).
+  - Sister tests: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts` (whole files), and the case "adds the copy to a database that holds an Export and its jobs…" in `test/daily-copy-races.test.ts` (starts at line 221, applies 0000 and 0001 by name at 232 and 237). That case also asserts that one Export of each kind may live; keep that half on the current schema if no other test has it.
+  - Docs: `docs/architecture/database-and-search.md:34` tells agents to open a migration with the first four statements of `0008_highlight_note.sql`, a file that goes. `roadmap.md:7-14` (item 1) plans the baseline.
+- Proof: `git grep` for `migration-fixtures`, `olderLibrary`, `converted(`, `OPEN_RESTORES` finds only the four migration tests. The columns are used today by `src/features/item/core/highlight-note.ts:69`, `src/features/item/core/highlights.ts:53-55,97` and the Export (`src/features/backup/core/backup-tables.ts:106-125`), so only the way they arrive is burden. Brought in by ea72726c (2026-12-30, #1451). An earlier baseline was made by d912940c (2026-12-28, #1400), and CHANGELOG.md:9 calls it "an empty library".
+- Must keep working: the migration runners (`src/targets/node/database.ts:49-73`, `src/targets/worker/migrate.ts`), `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts`, the columns and their defaults, the `guards` table with its `restore` refusal (used at run time by `src/core/library-hold/restore-hold.ts`), the Export failure `replaced` (also written by `src/core/export-runs/export-state.ts:63`, `src/features/backup/core/copy-upload.ts:49`, `export-job.ts:97`), and `latestMigration` in `test/instance-database.ts:192` (feeds `test/restore-worker-fixtures.ts:16`).
+- Needs a step first: every real database must be at 0008, and its ledger must then be rewritten to the baseline's one name. Read-only check: `select max(name) from d1_migrations` answers `0008_highlight_note.sql`. The rewrite matters: the runner skips a file whose name is already in the ledger, and `NEWEST_APPLIED` (`src/features/backup/core/export-format.ts:161`) takes `max(name)`. If the baseline keeps the name `0000_library.sql` and the rows 0001 to 0008 stay, `DATABASE_IS_OF_THIS_BUILD` (`daily-copy-rules.ts:14`) is false from then on. If the baseline has a new name and the old rows stay, the runner tries to create tables that exist, and the Instance does not start. Take a fresh Export afterwards, because Exports of the old migration name can no longer be restored.
+- Confidence: high for the test and the conversion statements; the ledger step was read from the code, not tried.
+
+### S48-2 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `0002_one_digest.sql` added the NOT NULL column to a table that already held Digests, and SQLite demands a default for that. The default filled the Digests of the older build. Today every writer names the column.
+- Places:
+  - `src/core/schema/digest-tables.ts:36-38` (the `.default(…)` call on line 38), and the `sql` import on line 1, which only line 38 uses.
+  - `migrations/0002_one_digest.sql` (`ALTER TABLE digests ADD from_comments text DEFAULT '[]' NOT NULL …`), `migrations/meta/0008_snapshot.json` (generated; both change with the baseline).
+  - Tests that leave the column out and must name it afterwards: `test/guarded-delete-writes.test.ts:73-79`, `test/digest-state.test.ts:49-55`, `test/digest-placed.test.ts:28`, `test/made-picture.test.ts:151`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`. (`test/tidy-migration.test.ts:22` and `test/one-digest-migration.test.ts:30` go with S48-1.)
+- Proof: `insert(digests)` occurs once in `src`: `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`). Its only caller in `src` is `digestWrites` (`src/features/digest/core/digest-writes.ts:29`), whose `stored` is `Omit<typeof digests.$inferSelect, "id">`, so the type requires `fromComments`. The value comes from `digest-publish.ts:78-85`; a Digest that a caller supplies passes `fromComments: []` explicitly (`digest-publish.ts:108`). Restore names every column too (`backup-tables.ts:83-97`), and a record without the column is refused as `missing-column` (`restore-registry.ts:204-208`). The project's own rule at `docs/architecture/database-and-search.md:42` says: "Give a column a DEFAULT only when an insert leaves it out." Brought in by 71e9f1fc (2026-12-30, #1441).
+- Must keep working: NOT NULL and the CHECK that the text is a JSON array; saving a Digest with and without comment lines; Restore.
+- Needs a step first: none for the data. The change of the column belongs into the baseline of S48-1, because SQLite drops a default only with a rebuild of the table.
+- Confidence: high
+
+### S48-3 CHECKs written into the column type because the column was added later
+- Kind: unsure
+- What / which older thing it serves: `digests.from_comments` and `ai_settings_revision.language` carry their CHECK inside a hand-written column type (`dataType: () => "text constraint … check (…)"`) instead of in the table's list of checks, as `digests_key_points_check` two lines below does. `ALTER TABLE … ADD` accepts only a column CHECK, and D1 refuses `ADD CONSTRAINT` (`docs/architecture/database-and-search.md:39`), so this form suits a column that is added to an existing table. In a baseline a plain table CHECK does the same. Only the form is at stake, not the check.
+- Places: `src/core/schema/digest-tables.ts:17-26` (`fromCommentsColumn`), `src/core/schema/ai-settings-tables.ts:47`, `src/core/schema/export-tables.ts:22` (`exports_copy_check`, which even spans three columns), and the matching `ADD` statements in `migrations/0001_daily_copy.sql` and `0002_one_digest.sql`. The same form in `src/core/schema/job-tables.ts:32` and `item-tables.ts:27,32` was already in `0000_library.sql`.
+- Proof: `grep "constraint [a-z_]* check" src/core/schema` gives these six. The first three came with an `ALTER TABLE … ADD` (51d299ff, #1432; 71e9f1fc, #1441).
+- Must keep working: every one of these checks, and the parsing in `fromCommentsColumn` (`toDriver`, `fromDriver`), which today's build uses.
+- Needs a step first: only together with the baseline of S48-1.
+- Confidence: low. No commit states the reason for the form, and it does no harm. The owner can settle it: keep the form, or tidy it while the baseline is written.
+
+### S48-4 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading position that earlier builds stored. Migration 0002 emptied it and kept the column only because a rebuild of `items` would run the cascades. A baseline has no such obstacle.
+- Places: `src/core/schema/item-tables.ts:19-20,30-32` (constants and `readingProgressColumn`), `:54` (column), `:64-67` (`items_read_at_end_check`, always true while the column is null); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS` keeps only `opened`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries); `docs/architecture/database-and-search.md:38` (the sentence "So `items.reading_progress` stays…"); `migrations/0000_library.sql:48,55`, `0002_one_digest.sql:210-212`, `migrations/meta/0008_snapshot.json`; `test/one-digest-migration.test.ts:22` (goes with S48-1).
+- Proof: `git grep -iE "reading_?progress"` finds only these places, none of which writes or reads a value. The test table says "no code writes the column and no Export holds it".
+- Must keep working: `items.opened`; the trigger that raises `item_revisions` must still ignore a change of `opened`.
+- Needs a step first: with the baseline of S48-1. Read-only check: `select count(*) from items where reading_progress is not null` answers 0 on a database at 0008. The real databases also need the column taken out, or their library restored into a fresh database, or their schema differs from the baseline.
+- Confidence: high
+
+### S48-5 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: Reddit comments that earlier builds stored. Migration 0002 deleted them; Reddit Items are Link-only.
+- Places: `src/core/schema/thread-tables.ts:63` (use `THREAD_SOURCES`, as `threads_source_check` does at `:33`), and the import of `listed` there if it is then unused; `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json:2834-2836`; the end of the sentence in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and types the column at `thread-tables.ts:41`. The one insert into the table in `src` is `src/features/item/core/thread-store.ts:104`. The doc names the CHECK as a leftover that a rebuild would have to remove.
+- Must keep working: comments of X Items; the refusal of any other source, which the narrower CHECK then makes.
+- Needs a step first: with the baseline of S48-1. Read-only check: `select count(*) from thread_comments where source = 'reddit'` answers 0.
+- Confidence: high
+
+## Looked old but stays
+- `test/guarded-delete.test.ts:46` "an older revision": a second tab or another device changed the Item since the page was drawn.
+- `test/guarded-delete.test.ts:50` and `guarded-delete-fixtures.ts:37-46`, the `threadsift-database` header and `library-changed`: a tab that was open during a Restore, because restored records keep their ids.
+- Outcome `gone` of the guarded delete: a repeat after a lost answer.
+- `POST /api/items/{id}/delete` beside `DELETE /api/v1/items/{id}`: the first serves the web app with a deadline and revision, the second serves agents.
+- `test/guarded-delete-session.test.ts:55-71` `signed-out`: the session ends between the check of the page and the delete.
+- Highlight statuses `gone` and `ambiguous` (`src/core/contract/highlight-contract.ts:11`), although the API shows both as `unattached`: `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`) reads `gone` with an empty context as "withdrawn, do not place again", which an `ambiguous` row must not match.
+- `WITHDRAWN_HINT` in `highlight-places.ts:36-40`: `reanchoredPost` writes this form today.
+- Default 0 of `highlights.note_revision` (`src/core/schema/highlight-tables.ts:23`), although it came with an added column: `highlightInsert` (`src/features/item/core/highlight-save.ts:46-60`) leaves the column out for every new Highlight.
+- Optional `counts` in `HighlightsReadResponseSchema`: only the first page carries counts.
+- `obsidian://`, `[[Index]]` and `%%` in `test/hostile-text.ts:24-33` and `test/note-hostile-text.test.ts:65-67`: the Obsidian vault is gone, but the notes in the Export zip hold text of strangers and may be opened in a note app. `noteSyntax` (`src/features/item-note/core/note-markdown.ts`) escapes these marks on purpose (`docs/architecture/export-backup-and-restore.md:7`).
+- `image/jpg` in `test/item-files.test.ts:57-60` (`src/core/contract/image-type.ts:22`): outside servers and pages send this wrong name for JPEG.
+- `test/item-file-places.test.ts`: two places for one file (`items/` and `objects/`) are current. A fetch writes the first, a Restore the second. `absent` marks a file that the Export could not hold.
+- `mappedJobId` (`src/core/stored-files/item-file-objects.ts:207`): keeps the job counter above the job ids in restored file names, so that a later fetch does not reuse a name.
+- `test/item-detail-edits.test.ts` "earlier copy": a failed read of the same build, not an older build.
+- `test/import-list.test.ts` Reddit `saved_posts.csv`, bookmarks file, byte order mark, CRLF: files of outside services and browsers.
+- `test/import-list.test.ts:54-80` a batch sent twice: a lost answer.
+- `D1_LIMITS` in `test/instance-database.ts:23-32`: the limits of the Cloudflare target.
+- `NEW_LIBRARY` in `test/instance-database.ts:70`: gives each test database its own name, because all copy one template.
+- `latestMigration` in `test/instance-database.ts:192`: Restore refuses a zip of another migration, and the Worker fixture has to name the current one.
+- `fresh` and `snapshot` of `Instance.start` (`test/instance.ts:33-34`): used by the current tests of setup and of neighbours in the library.
+- `stale_requeues` in the SQL of `test/item-detail-edits.test.ts:263`: a NOT NULL column that `src/core/jobs/job-finish.ts` reads for the retry delay.
+
+## Files
+- test/guarded-delete-fixtures.ts: read
+- test/guarded-delete-session.test.ts: read
+- test/guarded-delete-writes.test.ts: read
+- test/guarded-delete.test.ts: read
+- test/held-timers.ts: read
+- test/highlight-anchor.test.ts: read
+- test/highlight-note-box.test.ts: read
+- test/highlight-note-migration.test.ts: read
+- test/highlight-note.test.ts: read
+- test/highlight-selector.ts: read
+- test/highlights-page-fixtures.ts: read
+- test/highlights-page-size.test.ts: read
+- test/highlights-page.test.ts: read
+- test/highlights-paging.test.ts: read
+- test/hook-page.ts: read
+- test/hostile-text.ts: read
+- test/import-list.test.ts: read
+- test/instance-database.ts: read
+- test/instance-session.ts: read
+- test/instance.ts: read
+- test/item-detail-edits.test.ts: read
+- test/item-file-places.test.ts: read
+- test/item-files.test.ts: read

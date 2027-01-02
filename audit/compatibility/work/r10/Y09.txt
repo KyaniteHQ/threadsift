@@ -1,0 +1,93 @@
+# Y09
+
+### Y09-1 Restore repeats the release check before every phase after `check`
+- Kind: removal
+- What / which older thing it serves: a Restore that one build started and another build continues. `afterRelease` and `verifiedRelease` turn `other-release` and `other-build` into the end state `failed` in the phases `tables`, `files`, `search`, `highlights` and `finish`.
+- Places: `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`) and its five uses `:37-48`; `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`); `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"); tests `test/restore-steps.test.ts:99` ("fails as an Export of another release when an update runs in between") and `test/restore-object-recovery.test.ts:70` ("refuses a migration change before resuming versioned files"). Both tests fake the update with an insert into `d1_migrations`.
+- Proof: `checkUnit` (`restore-check-unit.ts:122-155`) reads the same manifest and refuses both codes before the run can enter `tables`. Later phases read the same parts. `readManifest` compares the zip with the newest applied migration (`restore-check.ts:52-57`) and `tableOfOtherBuild` compares it with the layout in the code, so the answer can change only when the build or the migrations change during the Restore. `searchUnit` and `highlightsUnit` do not even take the release, so for them the call is only this check. Commit c9f74409 added it on purpose ("recheck every phase").
+- Keep: the check in `checkUnit`, and `releaseFor`, because `tablesUnit`, `filesUnit` and `finishUnit` need the directory and the manifest. They can call `input.zip.releaseFor(input.migration)` directly. It still throws on a mismatch; then the job fails its attempts, the Restore becomes `paused`, and Cancel undoes it.
+- Needs a step first: on every Instance, finish or cancel an open Restore before the update.
+
+### Y09-2 The state "failed after it wrote records" of a Restore
+- Kind: removal (together with Y09-1, not before it)
+- What / which older thing it serves: the library stays held after a Restore that stopped because the build changed in the middle.
+- Places: outside the share, reached from `restore-phase.ts:22`: the branch `state = 'failed' and wrote = 1` in `src/core/library-hold/restore-hold.ts:20`; `holdsLibrary` in `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176`; `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD` and `heldRefusalLabel` in `web/src/settings/restore-text.ts:132-159` and their use `:183`; `web/src/settings/RestoreBlock.tsx:184`; the words "or it failed after it wrote records" in `src/features/backup/http/restore-route-text.ts:49` and the matching words in `START_DESCRIPTION` `:73`; `test/restore-holding.test.ts`; the clause "or while the newest one failed after it wrote rows" in `docs/architecture/export-backup-and-restore.md:38`.
+- Proof: `wrote` becomes true only in `libraryWritten` (`restore-lifecycle.ts:225`), called only by the `tables` phase (`restore-records.ts:117`). A run becomes `failed` only by `refuseStart` (from `uploading`) or `refuse`. `refuse` is used only by `refusedUnit` (`restore-check-unit.ts:93`), called by `checkUnit`, before anything is written, and by `verifiedRelease` (Y09-1). Without Y09-1 no run is `failed` with `wrote = 1`. Every other error after `check` ends as `paused`.
+- Keep: the column `wrote` (Cancel and `CURRENT_RUN` in `item-file-objects.ts:26` use it), the codes `other-release` and `other-build` with their normal texts, and Cancel of a `failed` run that wrote nothing.
+- Needs a step first: cancel any Restore that stands as `failed` and holds the library. Without the branch, such a library would open half restored.
+
+### Y09-3 Rollback half of the migration dry run
+- Kind: removal, my choice
+- What / which older thing it serves: `--rollback <sql file>` proves that a hand-written file turns a migrated database back into the form an older build reads.
+- Places: `tools/checks/migration-compare.ts:16` (`SequenceSchema`), `:66-77` (`sequencesOf`), `:171-212` (`sameText`, `runInTransaction`, `rolledBack`), import `readFileSync` `:1`; `tools/checks/migration-dry-run.ts:17, 20, 76, 88, 104`; `docs/architecture/ci-releases-and-rollback.md:73` (second sentence) and `:192` ("Undo a schema with a rollback file").
+- Proof: the only caller of `rolledBack` is `migration-dry-run.ts:104`, behind the option. No workflow, package script or test runs it, and the repository holds no rollback file. Its only purpose is a return to an older build.
+- He loses: a check of a hand-written rollback file. Going back then means putting back the copy of the database made before the update, which the same guide already describes.
+- Needs a step first: none. If he wants a rollback file for the one-time change to the single baseline, do that change first.
+
+### Y09-4 The migration dry run as a whole
+- Kind: removal, my choice
+- What / which older thing it serves: it applies pending migrations to a copy of an existing database and lists what changed in schema and rows. It matters only for data that an earlier build wrote.
+- Places: `tools/checks/migration-compare.ts` (whole file); `tools/checks/migration-dry-run.ts` (whole file); `docs/architecture/ci-releases-and-rollback.md:71-77`.
+- Proof: run by hand only (no workflow, script or test names it). On an empty database, or on one that is up to date, it has nothing to compare. `--seed` applies all files but the newest first (`migration-dry-run.ts:44`), so with a single baseline it seeds a database without tables.
+- He loses: the preview of every later migration on real data. The migration runner does not use these files.
+- Needs a step first: the change of his own databases to the new baseline, where this tool is useful.
+
+### Y09-5 An AI task whose stored context cannot be read
+- Kind: unsure
+- What / which older thing it serves: a Grok Bot task that an earlier build stored with another context schema. The code treats it as its own case: `context: unreadable` as an answer to the bot, no instructions, a refused send, and "The Grok Bot answer no longer fits its task".
+- Places: `src/features/ai/core/bot-task-answering.ts:25` (`| null`), `:59`, `:84-86`; `src/features/ai/core/bot-task-apply.ts:19-23`; `src/features/ai/core/bot-task-kind.ts:24-26, 88-90`; `src/features/ai/core/bot-task-send.ts:58, 88`; `src/features/ai/core/ai-task-read.ts:22, 32-34`.
+- Proof so far: `startOf` (`bot-task-kind.ts:34`) writes the context with `JSON.stringify` of a value typed by the same schema that reads it. Only the end of a task clears it (`ai-task-lifecycle.ts:75`), and a closed task is refused before the context is read. Export and Restore do not name `ai_tasks`. The answer is stored as the already parsed result. So I found no input of one build that reaches these branches; a change of `ContextSchema` or of an answer schema while a task is open does.
+- Why unsure: the same branches also refuse a damaged row, which the brief keeps, and I did not prove for every answer schema that parsing its own output again always passes. If removed, a plain `schema.parse` that throws would still refuse such a row. The special texts and the `null` results would go.
+- Needs a step first: let open Grok Bot tasks end before the update.
+
+## Looked old but stays
+- `src/features/backup/core/restore-phase.ts:32` `CopyPhaseSchema.parse(run.phase)`: refuses the phase `upload`, which the column can hold.
+- `src/core/compose/file-cleanup.ts:73-75` `finalKeyOf` and `isSweptKey`: a container crash leaves `.tmp-` files today, and a lost job leaves files that no row names.
+- `src/core/compose/file-cleanup.ts:58, 86` the two looks at the Restore hold: a Restore can start between them.
+- `src/features/item/core/media-removal.ts:8` `made:codex`: the address of pictures that Codex makes today, not an older name.
+- `src/features/item/core/item-publish.ts:62` the content kind `unread`: today's reader gives it for a page too large to read, and for a refresh that finds only a link while text is held.
+- `src/features/catalog/core/tidy-task.ts:14` `undone`: sent today when the owner took a tidying back.
+- `web/src/settings/x-api.ts:51-59` `previous` and the 409: two tabs of the same build.
+- `web/src/settings/x-api.ts:68` the 412: a tab that still shows the library from before a Restore.
+- `web/src/store/deletions.ts` `asleep`, `too-late`, `unknown`: `deletion.ts` produces each of them for a sleeping tab, a late request or a lost answer.
+- `web/src/frame/use-list-actions.ts:131` the arrival `saved`: today's `/share` route sends it.
+- `tools/checks/lint/preset-adjustments.ts:3-33`: each listed rule is still turned off by an override of the installed preset (checked against version 0.4.0).
+- `tools/checks/lint/preset-adjustments.ts:65`: both files still import the schema as a namespace, `derived-rows.ts` as a type.
+- `tools/build-icons.ts:12` `icon-32.png` beside `icon.svg`: `index.html:8` uses it, and no document sets a browser version that would make it needless.
+- `test/link-identity.test.ts` `old.reddit.com`, `twitter.com`, `redd.it`: addresses people still paste.
+- `test/x-oembed-rules.test.ts` `pic.twitter.com`: the test covers it as a form of media link that X shows; I found nothing that ties it to an older build.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-near.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-answering.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/PostTextComponents.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/plugin-fetch.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-embed-address.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-focus-new-rows.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-filtering.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed-rules.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/messages.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/migration-compare.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlight-note-box.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/deletions.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-run-states.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-task.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/tree-nodes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/x-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/file-cleanup.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/deletion-messages.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/media-removal.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-withdrawal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/storage-change.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-phase.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/preset-adjustments.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-publish.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-publish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-list-actions.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/filing.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/FormField.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-tokens.ts`: read
+- `~/.cache/threadsift-compat/src/test/link-identity.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/test-passed-per-file.ts`: read
+- `~/.cache/threadsift-compat/src/tools/build-icons.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/panel-place.ts`: read

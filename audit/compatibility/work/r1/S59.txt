@@ -1,0 +1,164 @@
+# S59
+
+All paths are relative to `/home/user/ts-src`. The share itself holds almost no support for older builds: the candidates are leftovers of removed Styles, one attribute with no reader, one default for a Style that no longer exists, and one route to decide on.
+
+### S59-1 Default for a stored look value that this release does not know (`storedLook`)
+- Kind: removal
+- What / which older thing it serves: a row in `instance_look` that an older build wrote with a Style that is gone (`library`, `broadsheet`, `workbench`, `ink`, `reading-room`). `storedLook` turns such a value into the default of its setting instead of leaving it out. The commit that removed Ink and Reading room says so: "The stored row stays, so an earlier build shows the old Style again after a rollback."
+- Places:
+  - `src/core/contract/look-contract.ts:55-64` `storedLook`, with the branch at `:60-61` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`). `knownLook` at `:44-53` does the same without the default.
+  - `src/features/access/core/instance-look.ts:3,11-13` `lookOf`, its only caller. It can call `knownLook(Object.fromEntries(...))` or parse the rows.
+  - `test/look-routes.test.ts:27-41` uses the names of removed things (`library`, `font`, `density`) as its bad input. The refusal it tests stays. Invented names would do the same.
+- Proof: only `writeLook` and `initializedLook` (`instance-look.ts:23-42`) write the table. Both take values that `LookValuesSchema` and `knownLook` have checked (`src/features/access/http/look-routes.ts:24-43`). A Restore leaves the table alone (`test/backup-tables.test.ts:34`, "destination-owns"). So every value of today's build passes the parse. The search `git grep storedLook` finds only the definition and that one caller. Brought in by b18827cf (2026-12-20, #1092), kept in use by 5218ebc4 (2026-12-24, #1140) and f2110d1e (2026-12-24, #1145). The test that inserted `('style', 'broadsheet'), ('font', 'plex')` into the table existed at f2110d1e and is gone today.
+- Must keep working: `GET /api/settings/look` leaves out settings that were never stored. `PATCH` and `/initialize` answer 400 for an unknown value or key, through the strict `LookValuesSchema`.
+- Needs a step first: choose a Style once on each Instance and delete old rows. Read-only check: `select key, value from instance_look where key not in ('theme','style','images','width') or (key = 'style' and value not in ('marker','desk','field','gallery')) or (key = 'theme' and value not in ('light','dark','sepia','system'))`. Without the step nothing breaks when `knownLook` takes its place: the unknown value counts as not stored.
+- Confidence: high
+
+### S59-2 The `data-sort` attribute that nothing reads
+- Kind: removal
+- What / which older thing it serves: the app root carries `data-sort` with the sort order. No stylesheet, script, test or tool reads it. Its last reader was a browser test that is gone.
+- Places:
+  - `design/system/settings-table.ts:52` `attribute: "data-sort"` in `SORT`
+  - `design/system/settings-table.ts:16` `attribute` in `Row`, which must become optional or move to `LOOK_ROWS`
+  - `design/system/settings.ts:75-82` `rootAttributes`, which maps every row of `SETTINGS`. It can map only rows with an attribute.
+  - `design/system/tokens.css:4`, the word `data-sort` in the comment
+- Proof: `git grep 'data-sort'` outside `CHANGELOG.md` finds only the two lines in `settings-table.ts` and `tokens.css`. A search for `dataset.sort` finds nothing. The sort order itself reaches the list as a value (`web/src/app/Library.tsx:39`, `web/src/main.tsx:30`, `web/src/library/LibraryFilters.tsx:30`). Added by 8a450418 (2026-12-11, #1005). The only reader, `toHaveAttribute("data-sort", "saved-oldest")` in a smoke test, was removed by 344f84bf (2026-12-24, #1161).
+- Must keep working: the sort setting, its default and its storage in the browser. The other attributes: `data-style`, `data-theme`, `data-size`, `data-width` and `data-images` all have CSS rules.
+- Needs a step first: none
+- Confidence: high
+
+### S59-3 The token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: the wash that marked the Highlight the Reader jumped to. Nothing draws it now.
+- Places: `design/system/styles/desk.css:24`, `design/system/styles/field.css:23`, `design/system/styles/gallery.css:23`, `design/system/styles/marker.css:24`
+- Proof: `git grep 'highlight-flash'` finds only these four definitions. At 5218ebc4 (2026-12-24, #1140), which added it, it had a theme name, a contrast check in `tools/check-styles.ts` and a line in `DESIGN.md`. b3a62fcb (2026-12-29, #1416) removed the theme name `--color-highlight-flash` and left the values.
+- Must keep working: `--highlight`, `--on-highlight` and `--selection`, which are read.
+- Needs a step first: none
+- Confidence: high
+
+### S59-4 `--acc-lift` and `--off-edge`, switches that only removed Styles set
+- Kind: removal
+- What / which older thing it serves: the old Style Library set `--acc-lift: brightness(1.07)` and `--off-edge: solid`. Every other Style took the defaults. That Style is gone, so `filter: var(--acc-lift)` is always `filter: none`, and the edge of a disabled button is always dashed.
+- Places:
+  - `design/system/tokens.css:71` both definitions
+  - `design/system/components.css:25` `filter: var(--acc-lift)`: delete the declaration
+  - `design/system/components.css:29` `border-style: var(--off-edge)`: write `dashed`
+- Proof: `git grep -- '--acc-lift'` and `git grep -- '--off-edge'` find one definition and one use each, with no other value and no script that sets them. `git log -S` gives 1a314ba4 (2026-11-27, #816), which added both with a second value for a Style, and 086f5bd0 (2026-12-03, #910), which removed that second value.
+- Must keep working: the dashed edge of a disabled button, and the hover colour of the accent button (`--acc-hover`).
+- Needs a step first: none
+- Confidence: high for dead variation. It changes no pixel.
+
+### S59-5 `--shadow`, which is `none` in every Style
+- Kind: removal
+- What / which older thing it serves: older Styles had a small shadow. All four Styles of today set `none`, so its one use draws nothing.
+- Places:
+  - `design/system/styles/desk.css:49`, `field.css:51`, `gallery.css:48`, `marker.css:52` (same folder)
+  - `design/system/components.css:31` `box-shadow: var(--shadow)` in `.skip:focus`
+  - `.impeccable/design.json:273-275` the entry `shadow`, whose text "each Style sets its own" is no longer true
+- Proof: `git grep 'var(--shadow)'` in `web`, `design` and `extension` finds only `components.css:31`. 086f5bd0 (2026-12-03, #910) removed the Styles with a real value, such as `rgba(8, 9, 10, 0.06) 0px 1px 2px 0px`.
+- Must keep working: `--shadow-lg`, `--card-shadow` and `--pic-shadow`, which draw something.
+- Needs a step first: none
+- Confidence: high that it draws nothing
+
+### S59-6 Tokens that only Ink or Reading room set differently: `--read-text` and `--btn-bg`
+- Kind: removal
+- What / which older thing it serves: `--read-text` differed from `--text` only in Ink, and `--btn-bg` differed from `transparent` only in Reading room. Both Styles are gone.
+- Places:
+  - `--read-text`: `design/system/styles/desk.css:11`, `field.css:10`, `gallery.css:10`, `marker.css:11` (all `var(--text)`). Read at `web/src/reader/post-text.css:4` and `web/src/reader/reader.css:397,536,623,895`, and in the copied CSS at `.impeccable/design.json:396`.
+  - `--btn-bg`: `design/system/styles/desk.css:48`, `field.css:50`, `gallery.css:47`, `marker.css:51` (all `transparent`), and again `web/src/reader/reader-layouts.css:44`, an override with the same value. Read at `design/system/components.css:17` (`--button-rest: var(--btn-bg)`), and in the copied CSS at `.impeccable/design.json:340`.
+  - `.impeccable/design.json:280` says of `--shadow-lg` "Each Style sets its own". Only Ink had another value, and all four now hold the same one.
+- Proof: a comparison of the values in all six Style files at 5218ebc4 with the four of today. At 5218ebc4 Ink had `--read-text: light-dark(#0c2160, #e9e7dc)` and Reading room had `--btn-bg: var(--surface-2)`. The other Styles already had the values of today. f2110d1e (2026-12-24, #1145) removed both Styles.
+- Must keep working: `--read-text` is resolved where the Style is declared (`.app`), while `--text` is set again inside the coloured Reader band (`reader-layouts.css:36-47`). So check each of the five readers for a parent that sets `--text` before replacing it with `var(--text)`. Not checked in a browser here.
+- Needs a step first: none
+- Confidence: medium. The single value is proven. What would settle it: a screenshot comparison after the change. The owner may also call this a design-system choice, because `DESIGN.md` says that all Styles set the same token names.
+
+### S59-7 Tailwind names in `theme.css` that no class uses
+- Kind: removal
+- What / which older thing it serves: 30 names that no class in the web app uses. Two of them (`--container-pop`, `--container-help`) lost their use. For the others I found no use at 5218ebc4, where the file came in, or later. They emit no CSS, because the block is `@theme inline reference`.
+- Places: `design/system/theme.css`
+  - `:9` `--color-acc`, `:12` `--color-ok`, `:15` `--color-highlight`, `:16` `--color-topic`
+  - `:18` `--font-brand`, `:21` `--font-read`, `:23` `--font-quote`, `:24` `--font-day`, `:25` `--font-points`
+  - `:33` `--text-title`, `:36` `--text-display`, `:37` `--text-brand`, `:38` `--text-page`, `:40` `--text-day`, `:41` `--text-quote`, `:42` `--text-points`
+  - `:44` `--leading-display`, `:46` `--leading-title`, `:50` `--leading-read`, `:51` `--leading-code`
+  - `:52` `--tracking-brand`, `:53` `--tracking-display`, `:55` `--tracking-title`, `:56` `--tracking-day`, `:57` `--tracking-quote`
+  - `:69` `--container-pop`, `:71` `--container-help`
+  - `:76` `--radius-card`, `:79` `--shadow-card`, `:80` `--shadow-pic`
+- Proof: for each name a search for its utility classes (such as `bg-`, `text-`, `border-`, `rounded-`, `max-w-`) and for `var(--name)` in `web`, `design`, `extension` and `tools` finds nothing outside `theme.css`. Tailwind reads only `web/src/**/*.tsx` and `web/src/base/float.ts` (`web/src/app.css`, the two `@source` lines), and no class name there is put together from parts. `web/src/kit/Tooltip.tsx:9-10` now writes `var(--pop-w)` and `var(--help-w)` directly. b3a62fcb (#1416), f83b25e0 (#1435) and 0bc2eac0 (#1440) already removed other unused names from this file.
+- Must keep working: the names that classes use, among them `--container-menu` (`web/src/frame/Menu.tsx`) and `--container-measure-read` (`web/src/settings/AiOutcome.tsx`). The tokens behind the names stay, because the stylesheets read them with `var()`.
+- Needs a step first: none
+- Confidence: high that they are unused, low that an older version is the reason. A build before and after, with the same CSS, would settle it.
+
+### S59-8 `POST /api/settings/look/initialize`: a browser hands its look to an Instance that has none
+- Kind: unsure
+- What / which older thing it serves: until 2c719f20 (2026-12-04, #940) the look lived only in each browser. This route moved the choice of such a browser to the Instance at its first sign-in. Today a choice goes to the Instance when it is made.
+- Places:
+  - `src/features/access/http/look-routes.ts:24-32` the route, `src/features/access/core/instance-look.ts:23-31` `initializedLook`
+  - `web/src/look/look-api.ts:20-25` `initializeLook`; `web/src/look/look-queue.ts:43-49` `initialized`, and `:193-204` `missing` and `filled` in `firstRead`
+  - `test/look-routes.test.ts:43-53`
+- Proof: `firstRead` calls it only when the browser's cache holds a value, the Instance has no row for it and no choice waits. With today's build a signed-in choice waits in its own entry until the Instance takes it (`look-queue.ts:220-233`). Three states of today can still reach the route:
+  - A visitor of a demo Instance can open the Look panel (`web/src/frame/Masthead.tsx:34`, outside `OwnerOnly`). The choice goes only to the browser's cache (`web/src/look/use-settings.ts:119-126`, where the queue is null). If that browser then signs in, the route carries the choice over.
+  - The database behind an address is replaced by an empty one, while the browser keeps its cache.
+  - The browser stored the cache but not the waiting entry, and the tab closed before the save arrived.
+- Must keep working: `GET` and `PATCH /api/settings/look`, the waiting entries, and the rule that a stored choice wins over a browser's cache.
+- Needs a step first: open each Instance once, signed in, in the browser whose look should count. Read-only check: `select key, value from instance_look` shows the settings you changed.
+- Confidence: medium that the old move was its reason, low that nothing else needs it. What would settle it: the owner decides whether those three cases are worth a route. Without it, such a browser keeps showing its own cached look, and other browsers show the default, until he picks again.
+
+## Looked old but stays
+- `design/system/settings.ts:30-51` `storedEntries`, `withKnown`: the cache holds only the settings chosen so far (`web/src/look/look-storage.ts:46-55`), so missing keys need the default. The check of the option id also turns the `string` of `choose` into a setting and refuses a damaged entry.
+- `tools/theme-script.ts:21`, the default for an unknown option: the same partial cache, read before the app starts.
+- `design/system/tokens.css:76` `[data-theme="system"]`: the two Extension pages (`extension/entrypoints/options/index.html:2`, `popup/index.html:2`) and the Style tiles (`web/src/look/StyleTiles.tsx:19`) set it.
+- `design/system/tokens.css:122` `--bp-*`: no `var()` reads them, but `web/src/app/bands.ts:12` reads them by a built name.
+- `design/system/tokens.css:21-22,70` `--vh`: `tools/screenshots/measure.ts:29` sets it.
+- `design/system/tokens.css:47` `--menu-w`: read through `--container-menu`.
+- `design/system/font-faces.ts:3,6-7` `IN_ENTRY_CSS`: the two faces of the default Style load with the entry script (`web/src/main.tsx:2-5`).
+- `design/system/styles/fallback-faces.css`: every family belongs to one of the four Styles or to the smart fonts. The Literata weight 480 is the nearest one for the weight 500 of Field's quotes.
+- `design/system/styles/stroke-*.svg`: each file is named in `marker.css:56,151-193`.
+- `design/system/icon.svg`: the source for `tools/build-icons.ts`. Its classes `ground` and `mark` are filled there.
+- `design/system/faces/cutive.css`: corrects the metrics of Desk's face today.
+- `design/system/smart-faces.css:13-15`: forced colours are a supported setting of the device.
+- `design/system/fonts/LICENSE`: the licence of the three bundled fonts, copied by `vite.web.config.ts:48`.
+- `design/system/components.css`: every class has a user in `web/src` or `extension`.
+- `test/zip-fixtures.ts:24-33` `format`, `migration`, `changes`: today's Export writes all of them (`src/features/backup/core/export-format.ts`), and `changes` holds what was edited while the Export ran.
+- `test/zip-directory.test.ts`, ZIP64: an Export can pass 65,535 files or 4 GiB today.
+- `test/zip-read.ts`: a second, independent reader that checks today's Export (`test/export-slices.test.ts`).
+- `test/x-withdraw-rows.test.ts:75-108`, a reply that only a Highlight still holds: a newer paste or fetch can leave the reply out while the Highlight stays.
+- `test/x-withdraw-rows.test.ts:129-134`, a quoted post outside the post text: the test damages the row by hand. The code path it uses (`passageWrites` answers null, the Item is fetched again) is also the path for an Item whose stored text is missing (`src/features/x/core/x-passage-writes.ts:96`).
+- `test/x-withdraw-tables.test.ts:12-39`: the lists are compared with the real tables, so no name can outlive its table.
+- `test/x-withdraw-publish.test.ts` and `test/x-withdraw-restore.test.ts`: races of one build, between a removal, a new Digest, a refresh and a Restore.
+- `test/x-withdraw-publish.test.ts:170`, "The older answer.": text of a test post, not an older build.
+
+## Files
+- test/x-withdraw-publish.test.ts: read
+- test/x-withdraw-restore.test.ts: read
+- test/x-withdraw-rows.test.ts: read
+- test/x-withdraw-tables.test.ts: read
+- test/zip-directory.test.ts: read
+- test/zip-fixtures.ts: read
+- test/zip-read.ts: read
+- design/system/components.css: read
+- design/system/faces/cutive.css: read
+- design/system/font-faces.ts: read
+- design/system/fonts/LICENSE: read
+- design/system/icon.svg: read
+- design/system/settings-table.ts: read
+- design/system/settings.ts: read
+- design/system/smart-faces.css: read
+- design/system/styles/desk.css: read
+- design/system/styles/fallback-faces.css: read
+- design/system/styles/field.css: read
+- design/system/styles/gallery.css: read
+- design/system/styles/marker.css: read
+- design/system/styles/stroke-0.svg: read
+- design/system/styles/stroke-1-sepia.svg: read
+- design/system/styles/stroke-1.svg: read
+- design/system/styles/stroke-2.svg: read
+- design/system/styles/stroke-3-sepia.svg: read
+- design/system/styles/stroke-3.svg: read
+- design/system/styles/stroke-4.svg: read
+- design/system/styles/stroke-5.svg: read
+- design/system/styles/stroke-6.svg: read
+- design/system/styles/stroke-7.svg: read
+- design/system/styles/stroke-none.svg: read
+- design/system/system.css: read
+- design/system/theme.css: read
+- design/system/tokens.css: read

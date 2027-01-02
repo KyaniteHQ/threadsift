@@ -1,0 +1,128 @@
+### V40-1 Unused identity link
+- Kind: removal
+- Drop the identity variant's `link` field and its first-address default in `namingOf`.
+- Places: src/core/kernel/link-naming.ts:14,107,111
+- Proof: Commit 623d12bd removed the save path that consumed `naming.link`. The remaining caller at src/features/item/core/item-filters.ts:63,95 passes it to `namedItem` at src/core/kernel/link-naming.ts:134, which uses only addresses or shortLink. Keep the ordered addresses.
+- Needs a step first: none
+
+### V40-2 Empty match list fallback
+- Kind: removal
+- Drop the branch that discards a stored match with no first key.
+- Places: src/core/kernel/link-naming.ts:31 (`storedAddressesRead`)
+- Proof: The map starts empty at line 67. Both setters at lines 71 and 77 include the row key, which is non-null. No match means no map entry. Keep the absent-key handling at line 91.
+- Needs a step first: none
+
+### V40-3 Full Item payload for batch results
+- Kind: removal
+- Remove the full listed Item from internal batch entries and batch-only reads. Retain the normalized URL and checks for missing rows.
+- Places: src/features/paste/core/batch-paste.ts:80,166,172,177,188 and src/features/paste/core/item-queue.ts:86,91,124,137
+- Proof: Commit d912940c removed the Item view and URL from the batch response. src/features/paste/http/batch-routes.ts:77-93 sends only outcomes, refusal codes and the cursor. Only `runOf` uses the Item after classification, for its normalized URL. src/features/item/core/pasted-item.ts:64,78-83 still reads full cards and returns unused group creation flags. Preserve full single-save views at src/features/paste/http/save-route.ts:86.
+- Needs a step first: none
+
+### V40-4 Repeated link read twice
+- Kind: removal
+- Exclude `repeated` from the extra known-item query in a grouped paste.
+- Places: src/features/paste/core/item-queue.ts:108,111,124
+- Proof: src/features/paste/core/batch-paste.ts:192-210 emits a repeat only after its new link within the same accepted prefix. The group already reads that exact key after insertion at src/features/item/core/pasted-item.ts:63-82. The map uses the group row last. Preserve the repeat's known outcome and its exclusion from the preexisting-item guard at src/features/paste/core/item-save.ts:77.
+- Needs a step first: none
+
+### V40-5 Optional queue guard
+- Kind: removal
+- Remove the option to queue a paste without a guard from `Around`.
+- Places: src/features/paste/core/item-queue.ts:43,62
+- Proof: The sole `writeQueued` call at src/features/paste/core/save-link.ts:82-87 supplies a guard unconditionally. Keep the guard and the general unguarded commit path used by src/features/paste/core/links-held.ts:53.
+- Needs a step first: none
+
+### V40-6 Unsaved opening in a grouped run
+- Kind: removal
+- Drop the second exclusion of unsaved openings from `runOf`.
+- Places: src/features/paste/core/batch-paste.ts:201 (`each.opening.kind !== "exists"`)
+- Proof: Lines 146-155 enumerate all unsaved openings by index. src/features/paste/core/save-link.ts:210-225 returns one result per input or closes the operation. Lines 269-276 of batch-paste.ts remove every such index before `pasteEach`. Keep the short-link exclusion and the unsaved path for single saves.
+- Needs a step first: none
+
+### V40-7 Empty single-link settlement
+- Kind: removal
+- Remove the synthetic `OVERTAKEN` when the single settlement array is empty.
+- Places: src/features/paste/core/save-link.ts:235-237
+- Proof: The call passes exactly one element. Lines 210-225 push one pair in every branch or return CLOSED. A genuine concurrent removal still returns OVERTAKEN at line 192 and keeps its 409.
+- Needs a step first: none
+
+### V40-8 Unused cursor readback
+- Kind: removal
+- Skip the read after an unconditional import upsert and omit `updatedAt` from batch-only readback.
+- Places: src/features/paste/core/import-cursor.ts:13,56,62-66
+- Proof: With previous absent, line 62 returns the supplied cursor regardless of the read result. With a guard, only the stored cursor survives. Commit d912940c narrowed the batch answer. Keep revision storage, comparison and the separate GET read at lines 18-21, used by src/features/paste/http/import-route.ts:26.
+- Needs a step first: none
+
+### V40-9 Empty sequence defaults
+- Kind: removal
+- Drop both empty-array fallbacks for a missing first step in `sequence`.
+- Places: src/core/library-hold/change.ts:71-75
+- Proof: All ten calls in src pass nonempty objects. Nine have explicit named steps, including src/features/paste/core/item-queue.ts:57 and src/features/paste/core/item-save.ts:105. The computed argument at src/features/item/core/pasted-item.ts:59 always has created and queued at lines 108-117. Empty writes inside a step remain valid.
+- Needs a step first: none
+
+### V40-10 Unused retry row fields
+- Kind: removal
+- Drop state, lastTriedAt, nextTryAt and claim from the retry update's returned rows only.
+- Places: src/core/waiting-links/waiting-rows.ts:229-233
+- Proof: `dueTries` uses normalizedUrl and dayStartedAt to build its map and already has the claim UUID. Its sole production caller at src/features/paste/core/waiting-sweep.ts:12-25 reads normalizedUrl, typedUrl and addedByToken. Keep the stored columns and next-try index for leases, scheduling and display.
+- Needs a step first: none
+
+### V40-11 Missing digest tally on a completed Restore
+- Kind: removal
+- Drop the silent zero default for a completed run's missing queued-digests count. Require the count only for done.
+- Places: src/features/backup/core/restore-state.ts:78,144,149
+- Proof: The only finish path writes the tally even for zero changes in src/features/backup/core/restore-finish.ts:18-22,37-44. It accompanies the state transition in src/features/backup/core/restore-unit.ts:114 and `json_set` always inserts the key at src/features/backup/core/restore-lifecycle.ts:212-222. Running status uses only restored and can legitimately lack that key. Missing files and open-work counts can be absent even at completion.
+- Needs a step first: inspect retained completed Restore rows and reconcile any missing tally before enforcing it. Let in-flight Restores finish before converting their records.
+
+### V40-12 Owner budget guard that cannot refuse
+- Kind: removal
+- Omit the always-successful budget insert for an owner save.
+- Places: src/features/access/core/agent-token-budget.ts:80,105
+- Proof: The null-token branch passes literal true to src/core/kernel/guards.ts:25-37. The caller at src/features/item/core/item-insert.ts:40-47 spreads the statements and reads the Item insert by identity, independent of position. Grouped owner saves already skip this guard at line 119 of agent-token-budget.ts. Keep token checks and Restore guards.
+- Needs a step first: none
+
+## Looked old but stays
+
+- src/core/kernel/link-naming.ts:47-98 still finds current YouTube variants. For example `https://m.youtube.com/watch?t=1&??v=abc` first yields the mobile key ending in `watch??v=abc`. Reprocessing that key yields `youtube.com/watch?v=abc` because assigning URL.search consumes one initial question mark (src/core/contract/share-addresses.ts:43-60). Commit 8e9fe1cb fixed the single-extra-question-mark case. Keep alternate matching while these inputs work.
+- src/features/paste/core/import-cursor.ts:30-45 implements three current agent choices, unconditional write, create only and revision-checked replacement (src/features/paste/http/batch-routes.ts:41).
+- src/core/waiting-links/waiting-tries.ts:25 schedules an unopened link immediately. src/core/waiting-links/waiting-rows.ts:105-112 emits a null day start for precisely that state.
+- src/features/backup/core/restore-state.ts:80 hides a live progress marker checked at src/features/backup/core/restore-records.ts:101. The browser uses partBytes for resumed uploads at web/src/settings/restore-upload.ts:42,111-113.
+- src/features/paste/http/share-routes.ts:80 supports read-only GET prefill by design since 9bc35fc5. Only trusted POST saves (src/features/paste/http/share-trust.ts:9).
+- src/features/item/core/settle.ts:76-80 handles current Reddit metadata without content and cut or oversized pages (src/features/reddit/core/oembed-details.ts:53 and src/features/source/core/details.ts:126-128).
+- src/features/github/core/github-fetch.ts:159-160 handles a renamed upstream repository. The two waiting flags distinguish a new rate limit from an existing cooldown at src/features/fetch/core/fetch-settle.ts:17-22.
+
+## Files
+
+- read `~/.cache/threadsift-compat/src/src/core/kernel/link-naming.ts`
+- read `~/.cache/threadsift-compat/src/src/core/library-hold/change.ts`
+- read `~/.cache/threadsift-compat/src/src/core/library-hold/restore-hold.ts`
+- read `~/.cache/threadsift-compat/src/src/core/schema/waiting-link-tables.ts`
+- read `~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-rows.ts`
+- read `~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-tries.ts`
+- read `~/.cache/threadsift-compat/src/src/features/access/core/agent-token-budget.ts`
+- read `~/.cache/threadsift-compat/src/src/features/backup/core/restore-state.ts`
+- read `~/.cache/threadsift-compat/src/src/features/fetch/core/plugin-fetch.ts`
+- read `~/.cache/threadsift-compat/src/src/features/github/core/github-api.ts`
+- read `~/.cache/threadsift-compat/src/src/features/github/core/github-fetch.ts`
+- read `~/.cache/threadsift-compat/src/src/features/github/core/repository-asked.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/settle.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/admission.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/batch-paste.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/import-cursor.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/item-held.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/item-queue.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/item-save.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/links-held.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/open-link.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/paste-outcome.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/paste-refusal.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/paste.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/save-link.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/core/waiting-sweep.ts`
+- read `~/.cache/threadsift-compat/src/src/features/paste/http/share-routes.ts`
+- read `~/.cache/threadsift-compat/src/src/features/reddit/core/oembed-details.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-embed-address.ts`
+- read `~/.cache/threadsift-compat/src/src/features/x/core/x-verify.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/shared/origin-fetch.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/shared/ports.ts`

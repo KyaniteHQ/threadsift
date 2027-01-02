@@ -1,0 +1,126 @@
+### V16-1 Three unversioned bot addresses
+- Kind: removal
+- Move check, search and save to /api/v1/items, topics to /api/v1/topics and bookmarks-send to /api/v1/items/batch.
+- Places: bot/scripts/threadsift.sh:31-34,37 (route_of)
+- Proof: src/http/app.ts:15-22 maps exactly these paths to the current handlers. See roadmap.md:27. Task, install and marker paths remain current.
+- Needs a step first: Install the revised bot and refresh the template before retiring aliases. Pause runs during cutover or old calls will miss the handlers.
+
+### V16-2 Frozen Read and Delete sentences
+- Kind: removal
+- Remove the dependency on exact 403 prose for four Read cases and saved-copy-kept.
+- Places: bot/scripts/threadsift.sh:47,57-58,60 (refused_with, word_of)
+- Proof: src/http/token-scopes.ts:36-41 and src/features/paste/core/paste-refusal.ts:129-130 already send scope separately via src/core/contract/error-wire.ts:33-35. The prose freeze at docs/architecture/extension-and-threadsift-bot.md:3 serves this script.
+- Needs a step first: Switch the installed bot to scope before freeing wording. Preserve the command results and forbidden for unrelated 403s.
+
+### V16-3 Setup through another release's script
+- Kind: removal, my choice
+- Drop the mixed-release recovery procedure, including bypassing an older guide, collecting credentials through its setup guide, branching on update results and diagnosing which release lags.
+- Places: bot/skills/threadsift-setup/SKILL.md:14,19-26
+- Proof: Only VERSION differing from the template pin triggers this at :17. Same-release recovery fetches just the skill. Pending stages proceed directly at :13. Removing the procedure from 1fe0492b loses automatic reconciliation of mismatched shared files and template. Keep the lock and stop on mismatch.
+- Needs a step first: Align the owner's shared install, saved skill, Instance and published template. Check pending skill saves.
+
+### V16-4 Installed bootstrap checksum copy
+- Kind: removal
+- Stop moving SHA256SUMS into the live directory after staged verification.
+- Places: bot/skills/threadsift-setup/SKILL.md:17 (move loop)
+- Proof: Both bootstrap lines fetch and check a fresh staged list, including bot/skills/threadsift/SKILL.md:188. The updater uses RELEASE.sha256 and never reads or refreshes the installed SHA256SUMS (bot/scripts/threadsift.sh:25-26,790-805,843-848). Keep bot/SHA256SUMS and its pin.
+- Needs a step first: none. Change both bootstrap lines together.
+
+### V16-5 Successful finish before any bookmark page
+- Kind: removal
+- Drop the empty-run success protocol and reject a premature finish as an invalid run.
+- Places: bot/scripts/threadsift.sh:193-195,610-615 (finish, bookmarks-finish)
+- Proof: Sync and Import all explicitly skip finish for an empty first page or failure (bot/skills/threadsift/SKILL.md:151-154,168). Even an entirely known page records IDs before returning success (:223-228,621-624). Only an out-of-sequence call gets this special success.
+- Needs a step first: none.
+
+### V16-6 Treating an invalid stored bookmark window as empty
+- Kind: unsure
+- A malformed cursor with a valid revision silently starts a run with no remembered IDs.
+- Places: bot/scripts/threadsift.sh:180-190,902-904 (start)
+- Proof: Writes and Restore enforce the same limits (src/core/contract/import-contract.ts:40-55, src/features/backup/core/restore-cell-schemas.ts:36). d912940c removed the separate legacy cursor. But src/features/paste/core/bookmark-window.ts:14-21 returns raw stored text. Confirm whether replay and replacement on corruption are wanted. Otherwise retain validation and fail, keeping empty start for 404.
+- Needs a step first: Check the owner's window and repair any invalid value before relying on strict reads.
+
+### V16-7 Quoted webhook task IDs
+- Kind: unsure
+- The parser accepts decimal strings alongside JSON numbers.
+- Places: bot/scripts/threadsift.sh:500-507 (task-open)
+- Proof: src/core/contract/grok-bot-contract.ts:174 and src/features/ai/core/bot-task-send.ts:60-66 send a number. The string alternative dates to f2fc4bc3. The Bot rewrites the event into a file (bot/skills/threadsift/SKILL.md:52-54), so type preservation is uncertain. Keep canonical decimal checks and bad-input.
+- Needs a step first: Verify event file types on the owner's Bot and finish pending deliveries before narrowing.
+
+### V16-8 Discarded event kind
+- Kind: removal
+- Drop the third Python output field and shell discard variable.
+- Places: bot/scripts/threadsift.sh:509,515
+- Proof: The shell discards kind. The skill gets the authenticated task response kind at :932-939 and answering reads task.json at :552. Keep ping detection and event validation at :496-508.
+- Needs a step first: none.
+
+### V16-9 Redundant tag newline handling
+- Kind: removal
+- Drop the second newline removal in tag_in.
+- Places: bot/scripts/threadsift.sh:375-376
+- Proof: Bash command substitution on :375 already strips all trailing newlines from head output. No spelling reaches :376 with one left. The tag pattern still rejects malformed tags.
+- Needs a step first: none.
+
+### V16-10 Running a task without its lock
+- Kind: unsure
+- Task commands continue unlocked and maintain a one-time told-no-flock file.
+- Places: bot/scripts/threadsift.sh:270-275 (task_locked)
+- Proof: Bootstrap and setup require flock (bot/skills/threadsift-setup/SKILL.md:17, bot/setup.md:6). eb28253e added the fallback alongside the requirement. A changed environment could lose flock later. Confirm whether degraded operation is supported. Otherwise fail as bookmark runs do at :573. Keep the safe prune skip at :338.
+- Needs a step first: Verify flock on the owner's Bot including routines.
+
+### V16-11 Revoke request serial
+- Kind: removal
+- Remove the serial counter and comparison for a late refusal. Keep begin protection and token identity.
+- Places: web/src/settings/TokenList.tsx:31,49-53,61 (useRevoke)
+- Proof: web/src/base/use-flow.ts:11-26 updates the ref synchronously. While revoking, ask, cancel and begin cannot replace that request (web/src/settings/token-revoke.ts:20-37). Only its single awaiting callback emits refusal or success. Another tab, bulk revoke or list refresh cannot send a completion to this reducer.
+- Needs a step first: none.
+
+### V16-12 Budget serial and rejected success
+- Kind: removal
+- Drop the budget serial and the unreachable fallback that skips changed(token) after a successful save.
+- Places: web/src/settings/TokenList.tsx:83,101-105,112,118 (useBudget)
+- Proof: web/src/settings/token-budget.ts:36-53 blocks edit, cancel and second begin while saving. Only the same await can complete with its original id and request. A remount creates a separate ref (web/src/base/use-flow.ts:8-17). Keep begin protection, failure reread and saved transition for focus.
+- Needs a step first: none.
+
+### V16-13 Downgrade notice history
+- Kind: removal, my choice
+- Remove the persisted one-time older-release notification if deployments always align the Bot and Instance. Keep downgrade refusal.
+- Places: bot/scripts/threadsift.sh:409-411,806,828-829,880-882
+- Proof: Only a lower expected tag queues this notice in auto mode (:850-854). d64a5542 identifies rollback as the case. The owner loses the proactive chat warning during version skew. The script can still refuse and print older, and Settings can show ahead.
+- Needs a step first: Align releases and resolve any pending older notice. Update bot/skills/threadsift/SKILL.md:181.
+
+## Looked old but stays
+- bot/README.md:9-11,38-49 describes vendor constraints on fresh imports. Settings still mounts WebhookForm (web/src/settings/GrokBotSection.tsx:20).
+- bot/README.md:19,29 and bot/scripts/threadsift.sh:514,960 describe the current release wake. A ping exits before updating. Keep the wake until ping can trigger updates (roadmap.md:26).
+- bot/RELEASE.sha256:1-7 and bot/SHA256SUMS:1-3 protect different downloads. The skill pins the latter so it cannot hash itself. The changelog and version memory serve bot/update.md:13.
+- bot/scripts/threadsift.sh:59 distinguishes a wrong reporting token by the only specific field sent (src/features/ai/http/bot-install-routes.ts:33,96-101).
+- bot/scripts/threadsift.sh:253-258,336-369,946-951 handle interrupted writes, resends and credential changes within one build (eb28253e).
+- bot/scripts/threadsift.sh:479,802,843-853 support a staged chat save and a fresh bootstrap missing routine files.
+- bot/scripts/threadsift.sh:5-6,16 support closed stdin and today's loopback tests.
+- web/src/access/ResetParts.tsx:48,71 has callers with and without overrides in ConfiguredResetForm.tsx:22,46 and LogResetForm.tsx:27,37. The stamp matches src/core/contract/access-contract.ts:19-20.
+- web/src/kit/CopyableSecret.tsx:19,42-57 serves both setup and Settings. TokenReveal.tsx:40 requests focus and ShownOwnerKey.tsx:35 omits it. Clipboard failure still needs manual selection.
+- web/src/settings/XReaderChoice.tsx:16-34 covers all three live automatic choices (src/features/x/core/x-settings.ts:24-32).
+- test/highlight-anchor.test.ts:99-187 checks resaving and selecting repeated passages. Range intersection is used in web/src/reader/dom-projection.ts:90.
+- .agents/setup:32-37 refreshes a missing or changed tool profile on a reused orb.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/highlight-anchor.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/ResetParts.tsx
+- read ~/.cache/threadsift-compat/src/web/src/access/door.css
+- read ~/.cache/threadsift-compat/src/web/src/app/messages.css
+- read ~/.cache/threadsift-compat/src/web/src/kit/Command.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/CopyableSecret.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyField.tsx
+- read ~/.cache/threadsift-compat/src/web/src/kit/SwapText.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/TokenList.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/XForms.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/XReaderChoice.tsx
+- read ~/.cache/threadsift-compat/src/.agents/setup
+- read ~/.cache/threadsift-compat/src/bot/CHANGELOG.md
+- read ~/.cache/threadsift-compat/src/bot/README.md
+- read ~/.cache/threadsift-compat/src/bot/RELEASE.sha256
+- read ~/.cache/threadsift-compat/src/bot/SHA256SUMS
+- read ~/.cache/threadsift-compat/src/bot/VERSION
+- read ~/.cache/threadsift-compat/src/bot/scripts/threadsift.sh
+- read ~/.cache/threadsift-compat/src/bot/setup.md
+- read ~/.cache/threadsift-compat/src/bot/skills/threadsift-setup/SKILL.md

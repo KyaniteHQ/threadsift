@@ -1,0 +1,11 @@
+### R1-T15-1 The bot's answer to a task kind it does not know (`unsupported-kind`)
+- Verdict: stays
+- Merged from: P22-14
+- What it is, and which older thing it serves: the skill tells the bot to report a task of any unlisted kind with `task-error <taskId> unsupported-kind`. The candidate calls it a mechanism for a newer Instance beside an older skill.
+- Places, all unchanged: `bot/skills/threadsift/SKILL.md:62` (first sentence) and `bot/scripts/threadsift.sh:72` (`unsupported-kind` in `reason_of`).
+- Proof: the candidate is right that today's Instance sends only kinds that the corrected skill lists (`src/core/compose/bot-kinds.ts:9-17`). But this line names no old kind and supports none. It only refuses input that the skill cannot handle, and the brief keeps such a refusal also when no current code produces the input. It is also what rejects the four removed names after T15-2.
+- What breaks without it: the skill would have no instruction for a kind outside its list, so a language model would choose by itself what to do with the task. If it does nothing, the task stays open until its deadline of one hour (`BOT_TASK_DEADLINE_MS`, `src/features/ai/core/bot-task-start.ts:17`). With the line, the Instance records the error at once (`src/features/ai/core/bot-answer.ts:48-51`).
+- What would be burden: a special message or path for one particular old or new kind. There is none.
+- Step first: none
+- Rough lines that go: 0
+

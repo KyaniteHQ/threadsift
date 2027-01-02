@@ -1,0 +1,1259 @@
+T01-1 The chain of nine migrations and everything that proves or explains its steps || delete after a step
+T01-2 The standing rules for migrations that convert a library in use || my choice, delete after a step
+T01-3 Zeros seeded into `sqlite_sequence` || delete now (leave them out of the new baseline; do not edit 
+T01-4 The empty column `items.reading_progress` and its two CHECKs || delete after a step
+T01-5 The default of `digests.from_comments` || delete after a step
+T01-6 CHECKs written into column types || stays (naming or style only)
+T02-1 The column `items.reading_progress` and its two CHECKs || delete after a step
+T02-2 The value `reddit` in the CHECK of `thread_comments.source` || delete after a step
+T02-3 Three filters for X comments that are always true || delete now
+T02-4 The default `'[]'` of `digests.from_comments` || delete after a step
+T02-5 The default `'en'` of `ai_settings_revision.language` || delete after a step
+T02-6 The default `0` of `highlights.note_revision` || stays
+T02-7 CHECKs written inside a column's type || stays (naming or style only)
+T02-8 The `source` columns of `threads` and `thread_comments`, and the index `items_id_source` || stays
+T03-1 Three filters `source = 'x'` on stored comments that are always true || delete now
+T03-2 The `source` column of `threads` and `thread_comments`, with its double foreign keys and the index `items_id_source` || my choice, delete after a step
+T03-3 The value `reddit` in the CHECK of `thread_comments` || delete after a step
+T03-4 The condition that an Item is from X in the search for deleted posts || stays
+T03-5 `HOLDS_POST` apart from `HOLDS_CONTENT` || stays
+T04-1 The trigger that watches for a deleted AI settings row || delete after a step
+T04-2 Ten update triggers on tables whose rows are never updated || my choice, delete after a step
+T04-3 Seven delete triggers that never matter || my choice, delete after a step
+T04-4 The part of the update triggers that handles a changed key || my choice, delete after a step
+T04-5 Printing the triggers of single tables || my choice, delete now
+T04-6 Cancelling a Restore in one step after its undo gave up || delete after a step
+T04-7 An undo of a Restore that wrote nothing || delete after a step
+T04-8 The second form of the error "one is already open" || delete now
+T05-1 Undoing a schema with a hand-written rollback file || my choice, delete now
+T05-2 The migration dry run itself || my choice, delete after a step
+T05-3 The recipes for writing a migration over a filled database || my choice, delete after a step
+T05-4 Advice for the minutes when the old and the new Worker run together || delete now
+T05-5 The way to restore a zip from before the one Digest form || delete after a step
+T05-6 The guide for going back to an older build || my choice, delete now
+T05-7 The rule in AGENTS.md that asks for a proven conversion with every schema change || my choice, delete after a step
+T05-8 Skill advice to keep old clients and versioned data working || delete now
+T05-9 The live demo goes back to its earlier Worker after a failed deploy || my choice, delete now
+T05-10 The separate migration step of the live deploy, and the check that it comes after the build || my choice, delete now (only together with T05-9; while T05-9
+T05-11 "A patch release never carries a migration" || my choice, delete now
+T05-12 The image tags `1` and `1.4` || stays
+T05-13 The release workflow's allowance for a missing `release` branch || delete now
+T05-14 Two doc sentences about builds and commands that are gone || delete now
+T06-1 The Restore that an update interrupts: state "failed, but still holds the library" (`holdsLibrary`) || delete after a step
+T06-2 Reading the newest migration again with every saved Restore step || delete after a step
+T06-3 The rule that every migration first refuses to run while a Restore is open || my choice, delete now
+T06-4 Ending the undo of a Restore that wrote nothing || delete now
+T07-1 The refusal `other-build` and the column lists in the Export manifest || my choice, delete after a step
+T07-2 Directions for bringing an old zip through an old build || delete after a step
+T07-3 The manifest is read twice so that an older format gets its own message || delete now
+T07-4 An Export or a job "without any migration" || delete now
+T07-5 Three separate codes for an unknown table, an unknown field and a missing field || my choice, delete after a step
+T07-6 The comparison of the migration and its code `other-release` || stays
+T07-7 The format number of the Export and the tag `v2` of sealed secrets || stays
+T08-1 The guide's detour for a zip from before the one Digest form || delete after a step
+T08-2 Doc line about passkeys that a build from before passkeys leaves behind || delete now
+T08-3 Half a sentence that explains a rule with the removed Pins || delete now
+T08-4 The words "past its check of the secrets file" on the testing page || delete now
+T08-5 The words "in a table that has an owner" || delete now
+T08-6 The reason "a merged Restore keeps the tasks of the library it adds to" || delete now (only the text; the exemption stays)
+T08-7 "Before you update" and the comparisons with earlier builds in the unreleased notes || my choice, delete after a step
+T08-8 Unreleased notes about features that are gone again || my choice, delete now
+T08-9 Undoing a schema with a hand-written rollback file || my choice, delete now
+T08-10 The section "Deploying beside the previous release" || my choice, delete now
+T08-11 The rule that a converting migration refuses while a Restore is open || my choice, delete after a step
+T08-12 Words and records that only look old || stays
+T09-1 The Daily copy checks that no newer build has migrated the database (`DATABASE_IS_OF_THIS_BUILD`) || delete now
+T09-2 The hash of the build on each Daily copy (`exports.copy_layout`) || my choice, delete after a step
+T09-3 The failure `replaced` of a Daily copy, and the exception for it in `dueCondition` || stays
+T10-1 The Export's silent skip of a file whose name is too long for the file store || delete after a step
+T10-2 The Export's reading of rows with an id of 0 or less || delete after a step
+T10-3 The answer "this zip has no stored piece" for a finished Export || delete now
+T10-4 Closing AI tasks at the end of a Restore || delete now
+T10-5 The first of two sources for the highest restored job id || delete now
+T10-6 The line number in the position of a Restore || delete now
+T10-7 The creation time of a Restore, used as a second identity || delete now
+T10-8 The part size that the server tells the browser || my choice, delete now
+T10-9 The "during a restore" text of the bot update switch || delete now
+T10-10 Telling old forms of the browser's Restore key apart || delete now
+T10-11 The file cleanup spares kinds of files it does not know || my choice, delete now
+T10-12 "A newer build" in a lint message || delete now
+T10-13 The rules for how a later migration treats an open Restore or Export || my choice, delete after a step
+T10-14 The check that a Restore still reads the same record file || stays
+T10-15 Leaving out records without a parent, and repeated records || stays
+T10-16 The reasons "refused key" and "foreign key" for a missing post text || stays
+T10-17 `finishedAt ?? createdAt` of the last good Daily copy || stays
+T10-18 Test names from the time of two Restore layouts || stays
+T10-19 The part count that the browser sends when it opens an upload || stays
+T11-1 The special handling of a Digest that is ahead of its Item (the "current" and "stored" rules, the hiding and the delete) || delete after a step
+T11-2 The sentence about a "merged Restore" in the check of stored state || delete now (the sentence only; the exemption stays)
+T12-1 Finding an Item under an older spelling of its YouTube address || delete after a step
+T12-2 The check that a stored original address is an address at all || stays
+T12-3 The test row with a password in a saved address || stays
+T13-1 `summary` in the bot's example Digest and in one test || delete now
+T13-2 Room for the old, longer Key points when a stored Digest is read or restored || delete after a step
+T13-3 Longer Key point lists in a Digest that a caller sends, cut instead of refused || stays
+T13-4 Unknown fields in a sent Digest are ignored without a word || stays
+T14-1 The three old API addresses for the bot script (`BOT_ADDRESSES`) || delete after a step
+T14-2 The bot token address in the test of the token screen || delete now
+T14-3 The old Item address in a smoke step of the Reader || delete now (replace the old address; the step stays)
+T14-4 The old task names between the Instance and the bot (`kindForBot`) || delete after a step
+T15-1 The Instance renames a Tidying to `proposals` for the bot (`kindForBot`) || delete after a step
+T15-2 Four removed task kinds in the bot's skill || delete after a step
+T15-3 The `summary` in the skill's example Digest || delete after a step
+T15-4 The test for a closed task "of a kind that is gone" || delete now (the old kind only; the check of a closed task st
+T16-1 Handling for an open Grok Bot task whose kind or stored context this build cannot read || my choice, delete after a step
+T16-2 "The Grok Bot answer no longer fits its task" || my choice, delete after a step
+T16-3 Check that an answered task belongs to the Grok Bot || delete now
+T16-4 The removed kind `topic_proposals` in the test of a closed task || delete now
+T16-5 Clearing the stored answer of a Digest task that already ended || delete after a step
+T16-6 Separate test that a pick of Related Items keeps no text || delete now
+T16-7 `json_valid` around the context in `readsItem` || stays
+T16-8 Second expiry of a Grok Bot task, one day after its deadline || stays
+T16-9 Sweep that opens 20 owed Digests for the Grok Bot || stays
+T17-1 The release wake: a sample Digest task that makes an outdated bot look for its update || my choice, delete after a step
+T17-2 A bot newer than its Instance: the state `ahead` and the word and alert `older` || my choice, delete after a step
+T18-1 The named import cursor: `import` in a batch save, `GET /api/imports/{name}` and the table `imports` || delete after a step
+T18-2 The bot silently treats a stored bookmark window of another form as empty || delete now
+T18-3 Two exported types that nothing uses: `ItemList` and `HighlightsPage` || delete now
+T18-4 The address `/api/imports/x-bookmarks-marker` and the words "marker" and "cursor" for the bookmark window || stays (naming or style only)
+T19-1 Running task commands without `flock` or `timeout` || delete after a step
+T19-2 The copy of `SHA256SUMS` in `~/threadsift` || delete now
+T19-3 The update guide asks for a missing Instance address || delete now
+T19-4 "Only a new install gets the 3-hour schedule" || delete now
+T19-5 Setup of a second Bot beside an install of another release || my choice, delete after a step
+T19-6 The warning about the wording of an older installed `update.md` || delete after a step
+T19-7 Release tool: tags without today's files, and a copy nobody reads || delete now
+T19-8 The old bot tags `bot-v1` to `bot-v23` || my choice, delete after a step
+T19-9 A task id sent as text || unsure
+T19-10 The rule that three error sentences "must not change" || delete now
+T19-11 The second key header `x-automation-key` || unsure
+T19-12 The release plan's line about the bot's own version number || stays
+T19-13 Fetch failures kept in two lists to preserve an old order || delete now
+T20-1 The separate "unreadable" state for the scopes of an agent token || my choice, delete after a step
+T20-2 Test title for a token request without scopes || delete now
+T21-1 A stored look value that this build does not know is read as the default || delete now
+T21-2 A browser hands its cached look to an Instance that has none (`POST /api/settings/look/initialize`) || my choice, delete after a step
+T21-3 The look queue for a browser without Web Locks || delete now
+T21-4 `knownLook` after the strict schema in the look routes || stays
+T21-5 Checking each value of the browser's look cache on its own || stays
+T22-1 The message "This page is from a different version of Threadsift." || delete now
+T22-2 The refusal `no-route` of a delete || delete now
+T22-3 Delete without the Instance's time: the null clock and the browser clock behind it || delete now
+T22-4 Half-read history entries, and the test rows of the old Topics page || delete now
+T22-5 The second reading of the breakpoints at the window's `load` event || delete now
+T22-6 The value `outcome` in the answer of a delete || delete now
+T22-7 The check of the stored way back (`returnAddress`) || stays
+T22-8 The length check on the reset code that the page stored || stays
+T23-1 Drawing a comment that is not from X || delete now
+T23-2 A comment without an author || delete now
+T23-3 A "further replies" line below another comment || delete now
+T23-4 "Removed" and "from a bot" in two texts || delete now
+T23-5 Optional author list and missing author of a parsed thread || delete now
+T23-6 Highlights on comments of Reddit Items || delete after a step
+T23-7 Comment ids with letters, in any letter case || delete after a step
+T23-8 "reddit" as an allowed Source of a stored comment || delete after a step
+T24-1 The gentle ending for a waiting X check whose stored thread or verdicts cannot be read || my choice, delete after a step
+T24-2 A waiting X check goes on without a Digest that it cannot read || delete after a step
+T24-3 The test case of a stored thread without its picture list || delete now
+T24-4 The post address and id in the stored context of an X link task || delete now
+T24-5 The question whether a thread's address is an X post, before its photos are stored || delete now
+T24-6 Names, pictures and ids of authors in the schema of a stored X thread || stays
+T24-7 The filter of photo addresses when a stored X thread is read || stays
+T24-8 A missing `quoted` list and an empty `images` list in an X thread that a caller sends || stays
+T25-1 Dropping a supplied Digest because of a captured page, when an X thread is pasted || delete after a step
+T25-2 `counts` on a failed end of an X check || delete now
+T25-3 `created_at` in the fields asked of X's compliance job || delete now
+T25-4 Refusal reasons that no answer of the X API carries || delete now
+T25-5 The HTTP status in the answers of Save and Verify of the X API token || delete now
+T25-6 Save token accepts ten refusal reasons, and the server gives one || stays
+T25-7 Clearing and fetching a whole Item when a stored place does not fit the post text || stays
+T25-8 `twitter.com` accepted in the address of an oEmbed answer || unsure
+T25-9 The page reader's branch for links that have a reader of their own, and `details` of the X reader || delete now
+T25-10 The limit of 45 outside requests for Cloudflare's free plan || delete now
+T25-11 Cutting a stored GitHub wait that is more than an hour ahead || stays
+T25-12 The default `private: false` for an answer of GitHub without that field || delete now
+T25-13 The Highlight status `ambiguous` beside `gone` || delete after a step
+T25-14 `aliases:` in the front matter of exported Item notes || unsure
+T25-15 Taking unassigned characters out of Topic and Tag names || stays
+T25-16 `storedReplies` looks for the newest thread that has comments || stays
+T26-1 The tag `v2.` in front of a sealed secret || my choice, delete after a step
+T26-2 The format number `EXPORT_FORMAT` in an Export || stays
+T26-3 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` at deploy || my choice, delete after a step
+T26-4 Three Wrangler settings in the Worker build check || delete now
+T26-5 The automation check looks for `d1 execute` || delete now
+T26-6 The `cron` field of the Worker's scheduled call || delete now
+T26-7 devenv task `image:build` || delete now
+T26-8 Script `build:extension` || delete now
+T26-9 Registry errors that mean "no such package" || stays
+T26-10 Guide step for a GitHub copy without the update workflow || stays
+T27-1 Rules and guards for the data files of the deleted design prototype || delete after a step
+T27-2 Two class names of the deleted prototype in the screen measurement || delete now
+T27-3 The doc check skips lines that say "not built" || delete now
+T27-4 File endings in the doc check that no file has || stays
+T27-5 The exemption for `keptSelection` in the stored-state check || delete now
+T27-6 The rule about a pause in the row of a sealed credential || my choice, delete now
+T27-7 Tables made by a factory function in `check:writes` || delete now
+T27-8 The deprecated `where` of an upsert in the write check || stays
+T27-9 Names and shapes in `source-writes.ts` that no code has today || stays
+T27-10 Small leftovers in tool settings and the release workflow || delete now
+T27-11 `MultiEdit` in the edit hook || delete now
+T27-12 The Node setting for config files and tools in the lint || stays
+T28-1 The Extension's reading of required hosts and content scripts from its own manifest || delete now
+T28-2 Giving back hosts when the Extension is installed or updated (`onInstalled`) || my choice, delete after a step
+T28-3 The branch for a browser without `webRequest` || delete now
+T28-4 Picking the one field of the scopes answer || delete now
+T28-5 A stored Extension connection with an address but no token, or an empty token || delete now
+T28-6 Test requests in the form of the older Extension || delete now
+T28-7 Old field forms in the batch test || delete now
+T28-8 "The Extension version this Instance expects" in the release-note rule || my choice, delete now
+T28-9 The second Chrome Web Store sign-in with a stored service account key || delete after a step
+T28-10 The filter for the Edge and Opera stores || delete now
+T28-11 The sentence about the first store listing 0.9.0 || delete now
+T28-12 The refusal code `unsupported-reddit` || stays
+T28-13 Picking `url` from the answer to a Save || stays
+T28-14 "This post couldn't be read" for an X post without a reason || stays
+T29-1 Agent tokens on three addresses that only the web app calls || delete after a step
+T29-2 Long API descriptions that no served document shows || my choice, delete now
+T29-3 `savedAt` and `date` in the answer of the Highlights page || delete now
+T29-4 `revision` in the answer of the AI settings || delete now
+T29-5 `itemRevision` in the answer to a pasted Reddit text || delete now
+T29-6 `id` in the answers to start, cancel and resume a Restore || delete now
+T29-7 "or finds its short link failing again" in the API document || delete now
+T29-8 `no-json` as a result of a Grok Bot verification || delete now
+T29-9 The bot's error sentence inside the server || delete now
+T29-10 `revokeTokens` may be left out of a reset || delete now
+T29-11 `dailyBudget` may be left out when a token is made || delete now
+T29-12 `empty` as its own kind of sign-in header || delete now
+T29-13 Optional `exception` of a Settings section || delete now
+T29-14 `GET /share` || stays
+T29-15 `field` in the 400 answer of a batch || stays
+T29-16 `source` of a Related Item || stays
+T29-17 `reason: "limits-changed"` in the conflict of the X limits || stays
+T30-1 "The task has a callback hash" when Verify reads its own task || delete now
+T30-2 The executor check on a posted bot answer || delete now
+T30-3 The "saved Grok Bot address is not allowed" state || delete after a step
+T30-4 Test rows with executors that no build writes || delete now
+T30-5 The "is this valid JSON" case around the search in a task's context || delete now
+T30-6 The placeholder "(No text content)" for X posts || delete after a step
+T30-7 A model answer without `language` is accepted || stays
+T30-8 The reason "secret" for the Provider settings in the Export test || delete now
+T30-9 Test rows for the removed Topic pages || delete now
+T30-10 The removed field `fill` and the list form of `content` in refusal tests || delete now
+T30-11 `keptComments` in the fake model's answer || delete now
+T30-12 Unused parts of test helpers || delete now
+T30-13 `sequence` and `lease` in the column filter of the withdrawal test || delete now
+T30-14 A session answer without `passkey` in a test || delete now
+T30-15 Optional parameters that no product code passes || delete now
+T30-16 Dead steps in the sample library tools || delete now
+T30-17 Reddit words in the X thread tests || stays
+T30-18 The owner key in the info file of the screenshot server || unsure
+T30-19 The direct packages `turndown` and `@mixmark-io/domino` || delete now
+T30-20 Two empty entries in the TypeScript library list || delete now
+T30-21 The flag that hides Node's experimental warnings in tests || delete now
+T31-1 The colour calculation for a Topic with a negative id || delete now
+T31-2 The file name `kept-strip.ts` || stays
+T31-3 `[role="listbox"]` in the search for an open panel || delete now
+T31-4 What the panel code still does for the removed Instance menu and the old settings rows || delete now
+T31-5 Sheet rules for a panel that is not the Look panel || delete now
+T31-6 The attribute `data-sort` on the app root || delete now
+T31-7 The rule that undoes justified text in tables and code || delete now
+T31-8 Three `word-spacing: 0` lines that undo the removed Style Ink || delete now
+T31-9 Class name `rd-count` || delete now
+T31-10 The coloured dot of a Tag and the hue behind it || delete now
+T31-11 The selector `.reader .nt-field + .nt-text` || delete now
+T31-12 Italic, small notes that the Reader makes upright again || delete now
+T31-13 The hand-written `-webkit-mask-image` || delete now
+T31-14 Attribute `data-choice` || delete now
+T31-15 A rule for forced colours in Settings that never has an effect || delete now
+T31-16 Gallery band colours for the removed "Continue reading" shelf and Summary || delete now
+T31-17 CSS that matches nothing: `h1` in the Library, `.pg-col > p`, and the shading of placeholder pictures || delete now
+T31-18 Row spacing of the old scope list in Settings || delete now
+T31-19 Class name `gh-steps` || stays
+T31-20 Class `field-area` of the removed Import form || delete now
+T31-21 Leftover hooks in the components: the id `results`, the setting `buttonClass` and the class `ps-item` || delete now
+T31-22 Design tokens that no longer do anything: `--highlight-flash`, `--acc-lift`, `--off-edge`, `--shadow`, `--btn-bg`, `--read-text` || delete now
+T31-23 Thirty names in `theme.css` that no class uses || my choice, delete now
+R1-T02-1 Two test file patterns taken over from the earlier test runner || my choice, delete now
+R1-T04-1 Rows for fetched pictures that could not be stored || delete after a step
+R1-T04-2 The rule that refuses a Reddit share link as the target of a Short link in a Restore || stays
+R1-T04-3 Two pointers to the earlier roadmap || stays
+R1-T05-1 The time of each migration in the ledger (`applied_at`) || my choice, delete now (only together with T05-9; while T05-9
+R1-T05-2 Sending the Extension to the stores alone, before v1.0.0 || delete after a step
+R1-T05-3 Release rules for the time without a stable release || delete after a step
+R1-T06-1 The write check lets a change of a backed-up row skip the Restore hold when it names the row's `state` || delete now
+R1-T08-1 An exemption in `check:writes` for a constant condition beside an answer that writes nothing || delete now
+R1-T10-1 The daily read of X's usage count, which ends in a log line || stays
+R1-T10-2 A Digest that failed for a wrong key comes back from a Restore as "interrupted" || stays
+R1-T10-3 Folder entries in the zip of a Restore || stays
+R1-T11-1 A Restore replaces "key refused" by "interrupted" for a Digest that was being made || delete now
+R1-T12-1 The Export stops at a waiting page that a Restore could not read (`record-refused`) || delete after a step
+R1-T13-1 The size check that leaves candidates out of a Related Items question || delete after a step
+R1-T13-2 Room for 2,000 Kept comments in a sent Digest || delete after a step
+R1-T14-1 The task kind in the webhook that wakes the bot || delete after a step
+R1-T15-1 The bot's answer to a task kind it does not know (`unsupported-kind`) || stays
+R1-T19-1 The second check of the skill library in the setup guide || delete after a step
+R1-T19-2 `chmod` and `mkdir` in the setup guide || delete now
+R1-T19-3 The bot's update to the release its Instance expects, as a whole || stays
+R1-T21-1 A second check for a stop inside the page reader || delete now
+R1-T21-2 The job loop that is stopped while it is still starting || delete now
+R1-T22-1 The second argument `session` of the smoke helper `libraryHeader` || delete now
+R1-T22-2 The form `saving` in the answers that the Extension's popup accepts from its worker || delete now
+R1-T23-1 Asking whether a thread is "absent" before looking for a comment in it || delete now
+R1-T24-1 An X Item whose post text is in a file || stays
+R1-T25-1 The reserved amount and day as inputs of a new X check || delete now
+R1-T25-2 The HTTP status in the answers of Save and Verify of the AI settings || delete now
+R1-T25-3 The column `ai_tasks.status` || delete after a step
+R1-T25-4 The escapes for `[[`, `%%` and similar marks in the notes of an Export || stays
+R1-T26-1 Ignore lines for the folder `.wrangler` || stays
+R1-T26-2 The guide's help for a deploy command without `--force` || stays
+R1-T27-1 The doc check skips files named `UPSTREAM.md` || stays
+R1-T28-1 The guard against giving back a CLI or page-reader slot twice || delete now
+R1-T28-2 The case of a command-line program that reports an error although it has started || delete now
+R1-T29-1 The sentence about "Grid cards" in the API document || delete now
+R1-T29-2 Default values that never apply || delete now
+R1-T30-1 The question whether the page is a secure context, before the form for a new passkey || delete now
+R1-T30-2 The extra condition `also` of a stored AI answer || stays
+R1-T31-1 The first look of the waiting line, which the Reader always overrides || delete now
+R1-T31-2 Warning and border colours in the Reader's coloured head || delete now
+R1-T31-3 Three lines that reset a row title to what it already is || delete now
+R1-T31-4 The name `OWNER_RESET_CODE` in the code marker of the setup screen || delete now
+R1-T31-5 The focus colour of page headings in Gallery, and the rule that takes it back || delete now (only the rule that takes it back; the colour its
+R1-T31-6 Two `.peek` blocks after each other || stays
+R1-T31-7 The border width `--ctl-hw`, which is the same in all four Styles || stays
+R2-T01-1 The CHECK of the reading language accepts any two small letters || stays
+R2-T02-1 Reading the columns of a write out of a constant map, in `check:stored-state` || delete now
+R2-T02-2 The sentence that a change to the search folding needs a rebuild of every Item || stays
+R2-T04-1 Following a group of tables that is spread into `BACKUP_TABLES`, in `check:writes` || my choice, delete now
+R2-T05-1 A doc sentence about the removed parameter `itemIds` || delete now
+R2-T05-2 The mark `failed` in the library's spoken messages || delete now
+R2-T05-3 The separate `vendor` file that stays in the browser's cache across releases || my choice, delete now
+R2-T05-4 The environment name `post-merge` of the live check || stays (naming or style only)
+R2-T08-1 A condition that is always true, passed through the clean-up at the start of a Restore || delete now
+R2-T10-1 Sorting the received parts of a Restore upload || delete now
+R2-T10-2 The second check that a stored picture is a picture || delete now
+R2-T10-3 `not-configured` as an answer when a model of a command-line program is chosen || delete now
+R2-T10-4 Units of the upload size that the build tool never prints || delete now
+R2-T10-5 `failed` in the announcement of the library screen || delete now
+R2-T10-6 Writes in raw SQL in the check of stored state || my choice, delete now
+R2-T10-7 The word `connected` in the test of saved credentials || delete now
+R2-T10-8 The second stop rule of the bookmark sync (`shifted`) || delete after a step
+R2-T10-9 The second reset of the X check at the end of a Restore || stays
+R2-T12-1 Removing repeated job kinds from a list that cannot repeat one (`openOperationsCell`) || delete now
+R2-T13-1 The doc sentence "a change to the folding … needs a rebuild of every Item" || stays
+R2-T13-2 `commentsRead` is left out of the Item answer instead of sent as null || stays (naming or style only)
+R2-T16-1 "The Grok Bot timed out" in the list of notes for a read that kept only a part || delete now
+R2-T16-2 Resets of task columns that are always empty at that point || delete now
+R2-T16-3 The step "apply" of an X link task || stays
+R2-T17-1 The input text that a started bot task hands on || delete now
+R2-T17-2 A job without an Item as the owner of an AI task || delete now
+R2-T19-1 The lint skips the folder `.claude` || stays
+R2-T20-1 The creation time of an agent token (`agent_tokens.created_at`) || delete after a step
+R2-T21-1 The setting `pattern` of a form field || delete now
+R2-T21-2 The command names `pins`, `pin-send`, `pin-drop`, `pin` and `unpin` in a test of the bot script || stays (naming or style only)
+R2-T22-1 The two schemas `ArticleReadingSchema` and `MarkdownImageSchema` that nothing checks with || delete now (small; behaviour does not change)
+R2-T23-1 The exception for `ai-tasks` in the test of writes after a Restore || delete now
+R2-T23-2 The test for a blank comment before it goes into the search || stays
+R2-T23-3 The column `thread_comments.eligible` beside `body` || stays
+R2-T25-1 `excerpt` and `description` in every Item answer || stays
+R2-T25-2 The guide's paragraph for npm 12 || stays
+R2-T26-1 Empty record files in an Export, and the rules that step over them || my choice, delete now
+R2-T26-2 A queue message without a job id is confirmed and dropped || stays
+R2-T27-1 The comment about a host that draws the app in a frame or scaled || delete now (half a sentence; the variable stays)
+R2-T27-2 The name of a unit in the stored-state check || delete now
+R2-T27-3 The question whether a picture's address is null when an X passage is removed || delete now
+R2-T28-1 The colour of a hint that stands open on the Extension's settings page || delete now
+R2-T29-1 The filter for routes that declare a 405, in the test of the served routes || delete now
+R2-T29-2 A save of a link that may run without its condition || delete now
+R2-T29-3 The stricter reading of the sign-in header on a task's own routes || stays
+R2-T30-1 The number `input_revision` that each AI task stores || delete after a step
+R2-T30-2 The task kind in the two questions about an X link's bot task || delete now
+R2-T30-3 "Has no answer yet" in the first expiry of AI tasks || delete now
+R2-T30-4 The header `X-Frame-Options` beside `frame-ancestors 'none'` || delete now
+R2-T30-5 Impeccable switches in the settings for Codex || unsure
+R2-T30-6 The ignore line for `hook.pending.json` || delete now
+R2-T30-7 A Reddit Item with comments in the test library for notes || delete now
+R2-T31-1 The look of code inside a help line || delete now
+R2-T31-2 The second phone text size for the fields of a form, and the class `ai-form` || delete now
+R2-T31-3 Two design rules for buttons and choices that are gone || delete now
+R3-T01-1 The roadmap's test of an update with a new migration || stays
+R3-T02-1 The values `reading` and `without` in the test of all read addresses || delete now
+R3-T02-2 The test that a search part without folded text is refused || stays
+R3-T03-1 The ban on brackets, braces and straight quotation marks in the reason of a Related Item || stays
+R3-T05-1 The spelling `not_found_handling` in the web app doc || stays (naming or style only)
+R3-T06-1 The start of a Restore empties the list of changed rows, which is already empty || delete now
+R3-T06-2 The mark "parts released" on a Restore that is refused at Start || delete after a step
+R3-T06-3 The step of a Restore that finds the place of each Highlight again || stays
+R3-T08-1 The case of an answer whose body was already read || delete now
+R3-T08-2 The cache kind `private` of a route || delete now
+R3-T08-3 The direct package `typescript` || my choice, delete now
+R3-T08-4 The newest migration as a cross-check of the running build || stays
+R3-T08-5 "Settings takes no API key of an AI service" || stays
+R3-T10-1 Topics and Tags are exported before the other tables || delete after a step
+R3-T10-2 The mark "parts released" on a Restore whose Start was refused || delete after a step
+R3-T10-3 An unused value handed to the reader of large zips || delete now (small; behaviour does not change)
+R3-T10-4 The `id` of the installable web app || my choice, delete now
+R3-T10-5 The check that a restored file belongs to its Item || stays
+R3-T10-6 `restoreStarted` gets its condition as a parameter || stays
+R3-T12-1 A filter in the backup test for optional columns that no table has || delete now
+R3-T17-1 The doc sentence that a new bot script runs for a while under the previous release's skill || stays
+R3-T19-1 The fixed name of the smoke test's container || delete now
+R3-T19-2 "Installed template version" in the bot's memory rule || stays (naming or style only)
+R3-T19-3 The doc line about the seven fixed file names of a bot release || stays
+R3-T22-1 The second, longer name pattern for files in the file store || delete now (small)
+R3-T24-1 Full link addresses accepted in the check of a post that the Grok Bot sent || stays
+R3-T25-1 Emptying the cursor and the download time of an X check that ended well || delete now
+R3-T25-2 `requireResidentKey` in the form for a new passkey || delete now
+R3-T25-3 `taskId` and an empty list of writes as inputs of a refused AI task || delete now
+R3-T25-4 The wider test for a Highlight whose place X withdrew || delete after a step
+R3-T25-5 Other spellings of a link in the check of a Grok Bot answer against X || stays
+R3-T25-6 The version of Claude Code that the recommended model needs || stays
+R3-T28-1 `devenv.nix` in the list of files that change how the gate runs || delete now
+R3-T28-2 The check of the sender's id in front of the check of its page || stays
+R3-T29-1 The three sentences that the bot sends with a task it could not do || delete after a step
+R3-T29-2 "Reset code is too short" on the reset screen that uses the log || delete now
+R3-T29-3 A file in a field of a share || delete now
+R3-T29-4 A pause that cannot be stopped (`signal` may be null) || delete now
+R3-T29-5 Removing a Highlight without its entry in the list || delete now
+R3-T29-6 A refusal of a Restore without a `code` || stays
+R3-T29-7 404 accepted as an answer to Cancel of a Restore || stays
+R3-T30-1 Two parameters whose other value went with a removed feature || delete now (small; behaviour does not change)
+R3-T30-2 Functions with one caller or one value that are in use || stays (naming or style only)
+R3-T31-1 The magnifier icon `search` || delete now
+R3-T31-2 Undoing capital letters in the facts of a GitHub repository || delete now
+R3-T31-3 Two `letter-spacing: normal` lines in the Reader that reset nothing || delete now
+R3-T31-4 The space between the Highlights list and the Note, which no longer has an effect || delete now (or repair it, see the note)
+R3-T31-5 Three fallbacks for a missing value that is never missing || delete now (small; behaviour does not change)
+R4-T02-1 The delete before a Restore writes the search index || delete now
+R4-T02-2 The colour of the address and the note on the paste card || delete now
+R4-T04-1 The triggers that count a saved Provider || stays
+R4-T05-1 The upload of the core test report after every passing run || delete now
+R4-T08-1 Two doc sentences that give an earlier mistake as the reason for a rule || stays
+R4-T10-1 The daily X check asks twice whether a check is running || delete now (small; behaviour does not change)
+R4-T10-2 Restore goes on when the zip lacks a file that a row names || stays
+R4-T10-3 An Export counts and names the records that a Restore would refuse || stays
+R4-T13-1 The reason "older" for comments that are shown without a Digest || delete now
+R4-T13-2 The list of open posts in the progress of an X check || delete now
+R4-T16-1 Deleting all AI tasks when a Restore starts || delete now
+R4-T23-1 The daily X check asks whether the database has an identity || delete now (small)
+R4-T23-2 The mark `focus` in the request to bring a row into view || delete now
+R4-T23-3 The browser's own test for a comment whose parent is missing || delete now
+R4-T23-4 The general type of a parsed thread (`ThreadParse<Thread>`, `parsing<Thread>`) || stays
+R4-T24-1 The number `revision` of a waiting X check || delete after a step
+R4-T25-1 Dates in the `Retry-After` header || delete now
+R4-T25-2 The smoke test accepts the card title "Refreshed" for a second paste of an X link || delete now
+R4-T26-1 The JUnit report of the core tests in CI || stays
+R4-T26-2 The record `release-pushed-*` in the release workflow || stays
+R4-T27-1 The case of a missing X API token while post ids are uploaded || delete now
+R4-T27-2 `.gitignore` exceptions for two Impeccable files that are not there || stays
+R4-T27-3 The warning about the script once stored in the Amp settings || delete after a step
+R4-T28-1 A Digest of your own for a link in a batch || stays
+R4-T30-1 Uploading the daily check of X posts without a token || delete now
+R4-T30-2 Showing a row of the library without moving the focus to it || delete now
+R4-T31-1 `scrollbar-gutter: auto` in eight places || delete now
+R4-T31-2 The layout for several buttons in `.ai-actions` || delete now
+R4-T31-3 Touch sizes that another rule already gives || delete now
+R4-T31-4 The border of a shown command, and the rule that removes it || delete now
+R4-T31-5 The side padding of an empty result, and the rule that removes it || delete now
+R4-T31-6 The first size and font of the Look button || delete now
+R4-T31-7 The first look of the select in the AI settings || delete now
+R4-T31-8 Reader gaps that the Styles repeat || delete now
+R4-T31-9 Seven rules that repeat another rule || delete now
+R4-T31-10 The guard for a Highlight with an empty passage || delete after a step
+R4-T31-11 The general check of a JSON column in a Restore || delete now
+R4-T31-12 The class name `cm-by` || stays
+R4-T31-13 Colour roles with the same value in every Style: `--line-2`, `--acc-ink`, `--acc-soft`, `--ok` || stays
+R5-T01-1 A Daily copy can assemble the name undefined.sql || stays (an independent judge: Daily copy migration name — `sr
+R5-T01-2 Finished X checks with no end time or failed checks with no reason || stays (an independent judge: Finished X checks — `src/core/c
+R5-T01-3 Absent first segment in a zip name containing a slash || stays (an independent judge: Zip root — `src/features/backup
+R5-T01-4 Missing column in a successful key match || stays (an independent judge: Key match — `tools/checks/write
+R5-T01-5 Missing first part of a documentation path or span || stays (an independent judge: Documentation paths — `tools/ch
+R5-T01-6 Restore actions left after the other test cases went away || delete now
+R5-T01-7 Unused X lease deadline override || delete now
+R5-T01-8 Impossible alternatives in the Item paging fixture || stays (an independent judge: Item paging fixture — `test/ite
+R5-T01-9 A Digest with key points but no comments field || stays (an independent judge: Digest projection — `src/featur
+R5-T01-10 The shared article address check || stays
+R5-T01-11 The shared Export budget check || stays
+R5-T01-12 Silently skipping a limited Restore row with no key || stays (an independent judge: Restore tally key — `src/featur
+R5-T01-13 Traversing a missing unit in the stored-state checker || stays (an independent judge: Stored-state graph — `tools/che
+R5-T01-14 Unknown byte unit || stays (an independent judge: Byte unit — `web/src/settings/e
+R5-T01-15 Media position in the file route test || stays
+R5-T01-16 Lint instruction for the former Item insert pair || delete now
+R5-T02-1 CSV cells without a match or a capture || stays (an independent judge: CSV cells without a match or a 
+R5-T02-2 Reddit comment counts in two design examples || delete now
+R5-T02-3 A missing last Reader section || stays (an independent judge: A missing last Reader section: 
+R5-T02-4 Empty prefix letters in spelling repair || stays (an independent judge: Empty prefix letters in spellin
+R5-T02-5 Absent first search repair || stays (an independent judge: Absent first search repair: The
+R5-T02-6 Invented zero reply counts || stays (an independent judge: Invented zero reply counts: The
+R5-T02-7 Missing X post count || stays (an independent judge: Missing X post count: Ungrouped
+R5-T02-8 Missing library totals || stays (an independent judge: Missing library totals: One agg
+R5-T02-9 Missing Highlight and Note counts || stays (an independent judge: Missing Highlight and Note coun
+R5-T02-10 Missing fetch options in the reset test || stays (an independent judge: Missing fetch options in the re
+R5-T02-11 Unused X check response fields by state || stays (an independent judge: Unused X check response fields 
+R5-T02-12 Missing first part in the bot script fixture || stays (an independent judge: Missing first part in the bot s
+R5-T02-13 Old X verification fixture options || delete now
+R5-T02-14 Second success check in the Verify test || stays (an independent judge: Second success check in the Ver
+R5-T02-15 Null alt text with a stored photo key || stays (an independent judge: Null alt text with a stored pho
+R5-T02-16 False fallback in Digest retry || stays (an independent judge: False fallback in Digest retry:
+R5-T02-17 Address lookups on the single-result helper || delete now
+R5-T02-18 Full Item rows for batch results || delete now
+R5-T02-19 Already settled batch openings || delete now
+R5-T02-20 Missing start offset for a quoted post || stays (an independent judge: Missing start offset for a quot
+R5-T02-21 Requeue without an attempt count || delete now
+R5-T02-22 Undefined latest migration in the Worker fixture || stays (an independent judge: Undefined latest migration in t
+R5-T02-23 Fetch job state in the short-link fixture || delete now
+R5-T02-24 User ID duplicated in an X profile value || delete now
+R5-T02-25 Empty substitute for an unmatched X link key || stays (an independent judge: Empty substitute for an unmatch
+R5-T02-101 Zero as a timer switch || delete now
+R5-T02-102 Page wrapping for legends || delete now
+R5-T02-103 Menu trigger without a class or with an explicitly undefined label || delete now
+R5-T02-104 Omitting the current page prop || stays (an independent judge: Omitting the current page prop:
+R5-T02-105 Second masthead focus condition || stays (an independent judge: Second masthead focus condition
+R5-T02-106 Batch and notice actions in the Item deletion map || stays (an independent judge: Batch and notice actions in the
+R5-T02-107 Reddit cookie capture in the test server || delete now
+R5-T02-108 Absent boundaries in the joined post test || delete now
+R5-T02-109 Exclusive integer minimum in sample writes || delete now
+R5-T02-110 Unknown size for an already selected comment || stays (an independent judge: Unknown size for an already sel
+R5-T02-111 Blank heading for All with stale counts || stays
+R5-T02-112 Absent best spelling repair || stays (an independent judge: Absent best spelling repair: In
+R5-T02-113 Missing single search group || stays (an independent judge: Missing single search group: Th
+R5-T02-114 Missing first page in saved list data || stays (an independent judge: Missing first page in saved lis
+R5-T02-115 Unused request log output || delete now
+R5-T02-116 Initial and failed values for retired Settings and notice loads || stays (an independent judge: Initial and failed values for r
+R5-T02-117 Starting a filter group expanded || delete now
+R5-T02-118 Omitted keys on the private job completion input || delete now
+R5-T02-119 Unknown automatic X reader || delete now
+R5-T02-120 Missing aggregate rows in Library and Highlights || stays (an independent judge: Missing aggregate rows in Libra
+R5-T02-121 Zero substitutes in spelling distance || stays (an independent judge: Zero substitutes in spelling di
+R5-T02-122 Missing last page after a length match || stays (an independent judge: Missing last page after a lengt
+R5-T02-123 Absent match for a zero-length prefix || stays (an independent judge: Absent match for a zero-length 
+R5-T02-124 Repeated Dismiss button colour || stays (an independent judge: Repeated Dismiss button colour:
+R5-T02-125 Repeated page control heights || stays (an independent judge: Repeated page control heights: 
+R5-T03-1 Second null check on a reply Highlight || stays (an independent judge: Second null check on a reply Hi
+R5-T03-2 Page keys checked against their own object || stays (an independent judge: Page keys checked against their
+R5-T03-3 Unknown level on a selected heading || stays (an independent judge: Unknown level on a selected hea
+R5-T03-4 Generation rows without a kept value || delete now
+R5-T03-5 Synthetic counts when the count query returns no row || stays (an independent judge: Synthetic counts when the count
+R5-T03-6 Empty conjunction in the X retry query || stays (an independent judge: Empty conjunction in the X retr
+R5-T03-7 Bot test result extraction || stays
+R5-T04-1 File details on failed pictures || stays
+R5-T04-2 Short file names in ownership and cleanup tests || stays
+R5-T04-3 Returning the whole changed path after a match || stays (an independent judge: Returning the whole changed pat
+R5-T04-4 Second directory boundary for a zip entry || stays (an independent judge: Second directory boundary for a
+R5-T04-5 Empty SQL for one changed column || stays (an independent judge: Empty SQL for one changed colum
+R5-T04-6 Job-only outcomes in the verification poll || delete now
+R5-T04-7 Fixed columns in the Item revision trigger || stays (an independent judge: Fixed columns in the Item revis
+R5-T04-8 Second throw for a non-post fixture || stays (an independent judge: Second throw for a non-post fix
+R5-T04-9 Timeout before any fetcher is named || delete now
+R5-T04-10 Missing manifest table treated as empty || stays (an independent judge: Missing manifest table treated 
+R5-T04-11 Retrying a failed X check with missing fields || stays (an independent judge: Retrying a failed X check with 
+R5-T04-12 Empty id list in the Restore smoke test || stays (an independent judge: Empty id list in the Restore sm
+R5-T04-13 Invented Item template for long keys || stays (an independent judge: Invented Item template for long
+R5-T04-14 Empty name in the trigger inventory || stays (an independent judge: Empty name in the trigger inven
+R5-T04-15 Planning an Item outside the chosen ids || stays (an independent judge: Planning an Item outside the ch
+R5-T04-16 Second byte unit || delete now
+R5-T04-17 Stop or remove without an Export || stays (an independent judge: Stop or remove without an Expor
+R5-T04-18 Recognizing the same running Export after Start || delete now
+R5-T04-19 Empty address in a group save || stays (an independent judge: Empty address in a group save: 
+R5-T04-20 Immediate retry during a Restore hold || stays (an independent judge: Immediate retry during a Restor
+R5-T04-21 Discarding incomplete pictures after a complete selection || delete now, SQL predicate only
+R5-T04-22 Missing classification for an image || stays (an independent judge: Missing classification for an i
+R5-T04-23 Second default for the last change || stays (an independent judge: Second default for the last cha
+R5-T04-101 Image keys in the Export change log || stays (an independent judge: Image keys in the Export change
+R5-T04-102 Zero bytes invented by the checksum calculation || stays (an independent judge: Zero bytes invented by the chec
+R5-T04-103 A second missing-image decision || stays (an independent judge: A second missing-image decision
+R5-T04-104 Previous cursor for an empty Highlight group || stays (an independent judge: Previous cursor for an empty Hi
+R5-T04-105 A known Restore vanishing during Start || stays (an independent judge: A known Restore vanishing durin
+R5-T04-106 Missing tables and missing results in Restore undo || stays (an independent judge: Missing tables and missing resu
+R5-T04-107 ZIP directory defaults after validation || stays (an independent judge: ZIP directory defaults after va
+R5-T04-108 Null check in the clock rollback test || stays
+R5-T04-109 Missing exported cells accepted as SQL null || delete now
+R5-T04-110 Invented values for unknown GET parameters || stays (an independent judge: Invented values for unknown GET
+R5-T04-111 A parameter lost after binding || stays (an independent judge: A parameter lost after binding:
+R5-T04-112 Blank member after a successful lookup || stays (an independent judge: Blank member after a successful
+R5-T04-113 Empty move set in write diagnostics || delete now, only the empty-set branch
+R5-T04-114 Using a whole call as the receiver of then || stays (an independent judge: Using a whole call as the recei
+R5-T04-115 The retry window in a Waiting link backup || delete after a step
+R5-T04-116 Missing spelling distance cells || stays (an independent judge: Missing spelling distance cells
+R5-T04-117 Absent spelling query result || stays (an independent judge: Absent spelling query result: T
+R5-T04-118 Popup test window substitute || stays (an independent judge: Popup test window substitute: `
+R5-T04-119 Using an error code as its message || delete now
+R5-T04-120 The Grok CLI version probe’s choice of fallback || delete now
+R5-T04-121 Incomplete failed X checks || stays (an independent judge: Incomplete failed X checks: `sr
+R5-T04-122 Missing Highlight split edge and repeated sibling check || stays (an independent judge: Missing Highlight split edge an
+R5-T04-123 Zero totals for a missing aggregate row || stays (an independent judge: Zero totals for a missing aggre
+R5-T04-124 An absent last-change row || stays (an independent judge: An absent last-change row: SQL 
+R5-T05-1 Empty state without a destination || delete now
+R5-T05-2 Second refusal of missing migration input || stays (an independent judge: Second refusal of missing migra
+R5-T05-3 Missing sign-in text fragments || stays (an independent judge: Missing sign-in text fragments:
+R5-T05-4 Missing random word || delete now
+R5-T05-5 Worker HTML byte cap name || stays
+R5-T05-6 Missing owner and repository after classification || stays (an independent judge: Missing owner and repository af
+R5-T05-7 Absent commit slot on a tag line || stays (an independent judge: Absent commit slot on a tag lin
+R5-T05-8 Unparseable first stable literal || stays (an independent judge: Unparseable first stable litera
+R5-T05-9 Missing status on a forwarded response || stays (an independent judge: Missing status on a forwarded r
+R5-T05-10 Missing first message fragment || stays (an independent judge: Missing first message fragment:
+R5-T05-11 Settling an action that never started || stays (an independent judge: Settling an action that never s
+R5-T05-12 Explicit null Item ID on post text || stays (an independent judge: Explicit null Item ID on post t
+R5-T05-13 Fallback focus on an unchecked radio || delete now
+R5-T05-14 Two labels for hiding an Item outside transmission || delete now
+R5-T05-15 Missing snapshot table or equal-length row || stays (an independent judge: Missing snapshot table or equal
+R5-T05-16 Absent automation fixture file || stays (an independent judge: Absent automation fixture file:
+R5-T05-17 Refresh job zero || stays (an independent judge: Refresh job zero: The aggregate
+R5-T06-1 Restore progress counts outside the tables phase || stays (an independent judge: Restore progress counts outside
+R5-T06-2 Library flags while another Restore cannot start || stays (an independent judge: Library flags while another Res
+R5-T06-3 Counting the last failure on a closed job || stays (an independent judge: Counting the last failure on a 
+R5-T06-4 Repeated paused condition in Resume || stays
+R5-T06-5 Empty table name in a claim diagnostic || stays (an independent judge: Empty table name in a claim dia
+R5-T06-6 Second check for an increasing column || stays
+R5-T06-7 Unread fields on equality results || delete now
+R5-T06-8 Reusing the previous Highlight cursor for an empty group || stays (an independent judge: Reusing the previous Highlight 
+R5-T07-1 Missing captures in the documentation checker || stays (an independent judge: Missing captures in the documen
+R5-T07-2 Empty cursor on a full Node file page || stays (an independent judge: Empty cursor on a full Node fil
+R5-T07-3 Second failure after waiting for a Related question || stays (an independent judge: Second failure after waiting fo
+R5-T07-4 Empty byte input after validating the sealing key || stays (an independent judge: Empty byte input after validati
+R5-T07-5 Invented table metadata in ZIP test edits || stays (an independent judge: Invented table metadata in ZIP 
+R5-T07-6 Conversation identifiers requested after the root lookup || delete now
+R5-T07-7 Revocation counter for overlapping token requests || delete now
+R5-T07-8 Pending pages in the neighbouring Item test || stays
+R5-T07-9 Missing first or last field after splitting a string || stays (an independent judge: Missing first or last field aft
+R5-T07-10 Unread module and table on write comparisons || delete now
+R5-T07-11 Missing names on import and export specifiers || stays (an independent judge: Missing names on import and exp
+R5-T07-12 Zero delay for a held job || stays (an independent judge: Zero delay for a held job: The 
+R5-T08-1 Second missing sibling check || stays (an independent judge: Second missing sibling check: `
+R5-T08-2 Unknown byte unit || delete now
+R5-T08-3 Zero for a missing edit distance || stays (an independent judge: Zero for a missing edit distanc
+R5-T08-4 Variable initial toggle || delete now
+R5-T08-5 First heading when the last is absent || stays (an independent judge: First heading when the last is 
+R5-T08-6 Restore predicates reduced to the first condition || stays (an independent judge: Restore predicates reduced to t
+R5-T08-7 Unused missing-file error subtype || stays (an independent judge: Unused missing-file error subty
+R5-T08-8 Running Restore counts outside Tables || delete after a step
+R5-T08-9 Lost declaration name || delete now, identifier case only
+R5-T08-10 Default claim time || delete now
+R5-T08-11 Empty path for an observed upload || stays (an independent judge: Empty path for an observed uplo
+R5-T08-12 Missing cached Item after insertion || stays (an independent judge: Missing cached Item after inser
+R5-T08-13 Impossible assertion traversal exits || delete now, guard only
+R5-T08-14 Missing singleton query rows || stays (an independent judge: Missing singleton query rows: `
+R5-T08-15 Configurable upload method || stays (an independent judge: Configurable upload method: `te
+R5-T08-16 Configurable attempt kind || delete now
+R5-T08-17 Unused X answer defaults || delete now
+R5-T10-1 Restore silently skips registered tables || stays (an independent judge: Restore silently skips register
+R5-T10-2 Two ways to select every X post || delete now
+R5-T10-3 Silent skips of stored images || stays (an independent judge: Silent skips of stored images: 
+R5-T10-4 Null key in an Export image join || stays (an independent judge: Null key in an Export image joi
+R5-T10-5 Empty URL for a missing group position || stays (an independent judge: Empty URL for a missing group p
+R5-T10-6 Missing batch result treated as an empty Export page || stays (an independent judge: Missing batch result treated as
+R5-T10-7 Zero totals for a missing count row || stays (an independent judge: Zero totals for a missing count
+R5-T10-8 Child name substituted for a parent column || stays (an independent judge: Child name substituted for a pa
+R5-T10-9 Empty-library query without a row || stays (an independent judge: Empty-library query without a r
+R5-T10-10 Unused Restore tally export || delete now
+R5-T10-11 Table coordinates in the finish checkpoint || stays (an independent judge: Table coordinates in the finish
+R5-T10-12 Reset cooldown time on usable codes || delete now
+R5-T10-13 AI Save accepts obsolete HTTP Provider refusals || delete now
+R5-T10-14 Unreadable page reply carries discarded text || delete now
+R5-T10-15 Truncated R2 page treated as the end || stays (an independent judge: Truncated R2 page treated as th
+R5-T10-16 Supplied pages in the plug-in fixture || delete now
+R5-T10-17 Defaults for multipart split positions || stays (an independent judge: Defaults for multipart split po
+R5-T10-18 Unused and impossible X check response fields || stays (an independent judge: Unused and impossible X check r
+R5-T10-19 Positive X reservation with no day || stays (an independent judge: Positive X reservation with no 
+R5-T10-20 Session fixture accepts an empty error || delete now
+R5-T10-21 Invalid effort in the stored Digest failure lookup || delete after a step
+R5-T10-22 Bookmark conflict from an absent write guard || stays (an independent judge: Bookmark conflict from an absen
+R5-T10-23 Export fixture returns an unread counter || delete now
+R5-T10-24 Unused activation outage and delay controls || delete now
+R5-T10-25 Unused timer cancellation option || delete now
+R5-T10-26 Reusing a failed Export planner || delete now
+R5-T10-101 Second check for missing post text || stays (an independent judge: Second check for missing post t
+R5-T10-102 Empty state without a destination || delete now
+R5-T10-103 Extra countdown suppression on blocked keys || stays (an independent judge: Extra countdown suppression on 
+R5-T10-104 Omitting the radio group description || delete now
+R5-T10-105 Native identifiers on token scope checkboxes || stays (an independent judge: Native identifiers on token sco
+R5-T10-106 Library tools test emptiness twice || delete now
+R5-T10-107 Singular file count for a finished Export || delete after a step
+R5-T10-108 Sequence with no first Change || stays (an independent judge: Sequence with no first Change: 
+R5-T10-109 Manifest pause and early record flush || delete now
+R5-T10-110 Unknown table after validated Restore lookup || stays (an independent judge: Unknown table after validated R
+R5-T10-111 Missing Export page or source row || stays (an independent judge: Missing Export page or source r
+R5-T10-112 Negative offset in a Highlight assertion || stays (an independent judge: Negative offset in a Highlight 
+R5-T10-113 Clearing an unused batch cache || delete now
+R5-T10-114 Marking a Daily copy removed without deleting it || stays (an independent judge: Marking a Daily copy removed wi
+R5-T10-115 Hiding a search result’s missing match || stays (an independent judge: Hiding a search result’s missin
+R5-T10-116 Invented zero after a successful Undo || stays (an independent judge: Invented zero after a successfu
+R5-T10-117 Unused popup test doubles || delete now
+R5-T10-118 Unused Bot settings result columns || stays (an independent judge: Unused Bot settings result colu
+R5-T10-119 Settings row without help || delete now, row only
+R5-T10-120 Bot stop without an explanation || delete now
+R5-T10-121 Ignored Restore fingerprint write result || stays (an independent judge: Ignored Restore fingerprint wri
+R5-T10-122 Missing rows from unconditional X queries || stays (an independent judge: Missing rows from unconditional
+R5-T10-123 Full cleanup page without a final object || stays (an independent judge: Full cleanup page without a fin
+R5-T10-124 Skipping a Restore key without a binding list || stays (an independent judge: Skipping a Restore key without 
+R5-T10-125 Substitute parent column and missing sole Restore row || stays (an independent judge: Substitute parent column and mi
+R5-T10-126 Missing pieces around the sign-in command || stays (an independent judge: Missing pieces around the sign-
+R5-T10-127 Missing prefix on built-in address blocks || stays (an independent judge: Missing prefix on built-in addr
+R5-T10-128 Original path substituted inside a changed-file match || stays (an independent judge: Original path substituted insid
+R5-T10-129 Missing parallel heading during comparison || stays (an independent judge: Missing parallel heading during
+R5-T10-130 Absent word in a full search window || stays (an independent judge: Absent word in a full search wi
+R5-T10-131 Stage argument in negative transition tests || stays
+R5-T10-132 Weekly task options in sweep fixtures || delete now
+R5-T11-1 Note planning asks twice whether a thread exists || stays (an independent judge: Note planning checks for a thre
+R5-T11-2 Repeated optional access in assertions || stays
+R5-T11-3 Fetched title for a Related Item without a Digest || stays
+R5-T11-4 Restore helpers still accept missing setup || delete now
+R5-T11-5 Arbitrary replacement destination in the visitor redirect || delete now
+R5-T11-6 Alternatives for missing SQL expressions with fixed operands || stays (an independent judge: Fixed SQL operands: Drizzle dec
+R5-T11-7 Four insert-only columns in the Item revision trigger || stays (an independent judge: Item revision trigger columns: 
+R5-T11-8 Paired null checks in tidying || stays
+R5-T11-9 Job fixture accepts an unused initial attempt count || stays (an independent judge: Job fixture attempt count: The 
+R5-T12-1 Weaker job and backup guards after a nonempty conjunction || stays (an independent judge: Job and backup conjunctions: Dr
+R5-T12-2 Two unused type exports || delete now
+R5-T12-3 Missing session cookie inside owner-only handlers || stays (an independent judge: Owner session cookies: Admissio
+R5-T12-4 End-of-text substitutes in clipped Highlight spans || stays (an independent judge: Clipped Highlight offsets: The 
+R5-T12-5 Grouped paste insert IDs and creation flags || delete now
+R5-T12-6 Counting an unknown Export table as a refused row || stays (an independent judge: Unknown Export table: The optio
+R5-T12-7 Missing group maps after successful named matches || stays (an independent judge: Named capture maps: All 19 read
+R5-T13-1 Resuming an X check that already has a final verdict || delete after a step
+R5-T13-2 Many Tag names in the catalog version test || stays
+R5-T13-3 Public type left by Reddit thread publication || delete now
+R5-T13-4 Exports used by direct tests || stays
+R5-T13-5 Defaulting supplied comment IDs again after storage || stays (an independent judge: Defaulting supplied comment IDs
+R5-T13-6 Impossible defaults in Markdown parsing || stays (an independent judge: Impossible defaults in Markdown
+R5-T13-7 Returning the whole string on a hard cut || stays (an independent judge: Returning the whole string on a
+R5-T13-8 Measuring an empty masthead || stays (an independent judge: Measuring an empty masthead: Th
+R5-T13-9 A second copy of the Look choice ID || delete now
+R5-T13-10 Empty-library result heading || delete now
+R5-T13-11 Reader metadata fetched only to discard it in Markdown || stays (an independent judge: Reader metadata fetched only to
+R5-T13-12 Invented Digest report for Markdown || stays (an independent judge: Invented Digest report for Mark
+R5-T13-13 Renaming a short link during Digest retry || delete now
+R5-T13-14 Fractional numbers in Restore row sizing || delete now
+R5-T13-15 Four unused counts on an agent correction || stays (an independent judge: Four unused counts on an agent 
+R5-T13-16 Explaining a bot search result || stays
+R5-T14-1 Explaining search results in bot replies || stays
+R5-T14-2 Unused export of the bot test names || delete now
+R5-T14-3 Unused fields in the Bot setup token reply || stays (an independent judge: Bot setup token reply: The reve
+R5-T14-4 Owner error codes advertised on plain agent errors || stays (an independent judge: Owner error codes on plain agen
+R5-T14-5 Checking for a non-Item route inside Reader arrival || delete now
+R5-T14-6 Missing announcer fallback on application screens || stays (an independent judge: Missing announcer fallback: The
+R5-T14-7 AI settings read without a cancellation signal || delete now
+R5-T14-8 Resetting list membership on a different Item within one Reader || delete now
+R5-T14-9 Budget save counter that cannot see a stale completion || delete now
+R5-T15-1 Second check for failed Extension store reads || stays (an independent judge: Second check for failed Extensi
+R5-T15-2 Missing last line of launcher output || stays (an independent judge: Missing last line of launcher o
+R5-T15-3 Toolbar checks already settled by the library page || delete now
+R5-T16-1 Processing Item with a failed Digest || stays (an independent judge: Processing Item with a failed D
+R5-T16-2 Empty tag list fallback || delete now
+R5-T16-3 Second search for withdrawn reply IDs || delete now
+R5-T16-4 Missing task in the bot step || stays
+R5-T16-5 Eligibility in a bounded Digest sweep || stays
+R5-T16-6 Unused fields in the task text test || stays
+R5-T17-1 Second check of the same installed tag || delete after a step
+R5-T17-2 SQL alternatives for a condition list that cannot be empty || stays (an independent judge: SQL alternatives for a conditio
+R5-T17-3 Zero as a published bot release || delete after a step
+R5-T17-4 Singleton IDs in complete settings rows || stays
+R5-T18-1 Impossible defaults in CSV and bookmark parsing || stays (an independent judge: Impossible defaults in CSV and 
+R5-T19-1 Missing first media type segment || stays (an independent judge: Missing first media type segmen
+R5-T19-2 Array handling for five Node response headers || stays (an independent judge: Array handling for five Node re
+R5-T19-3 Second newline trim on release tags || delete now
+R5-T19-4 Missing claim reported only after an assertion has thrown || stays (an independent judge: Missing claim reported only aft
+R5-T19-5 GitHub test heading describes more than the remaining case || stays
+R5-T19-6 Reading the same newly pasted URL again || delete now
+R5-T19-7 Empty substitutes for mandatory bot command captures || stays (an independent judge: Empty substitutes for mandatory
+R5-T19-8 Missing words inside a complete search window || stays (an independent judge: Missing words inside a complete
+R5-T19-9 Second initialization of the Markdown extension list || stays (an independent judge: Second initialization of the Ma
+R5-T19-10 Extra fields in synthetic X answers || stays
+R5-T19-11 Testing guide still names the previously served document || delete now
+R5-T19-12 The Bot uses the OpenAPI contract || stays
+R5-T20-1 Explicit GET in the store request type || delete now
+R5-T20-2 Empty session ID after the owner check || stays (an independent judge: Empty session ID after the owne
+R5-T21-1 Missing X settings snapshot || stays (an independent judge: Missing X settings snapshot: `s
+R5-T21-2 Missing text before a Unicode comment || stays (an independent judge: Missing text before a Unicode c
+R5-T21-3 Pending setting name without an operation || stays (an independent judge: Pending setting name without an
+R5-T21-4 Second abort check during process creation || delete now
+R5-T21-5 Owner fixtures || stays
+R5-T21-6 Keeping a visible page through a session recheck || stays
+R5-T21-7 Owner text as a visitor default || delete now
+R5-T21-8 In-progress activation results || stays (an independent judge: In-progress activation results:
+R5-T21-9 Library paste controls without a provider || stays (an independent judge: Library paste controls without 
+R5-T21-10 Empty removal action || stays (an independent judge: Empty removal action: `web/src/
+R5-T21-11 Substitute random word || delete now
+R5-T21-12 Second Markdown wait || stays (an independent judge: Second Markdown wait: `web/src/
+R5-T21-13 Empty children after matching two blocks || stays (an independent judge: Empty children after matching t
+R5-T21-14 Missing settings arguments in the sample browser || stays (an independent judge: Missing settings arguments in t
+R5-T21-15 Second screenshot theme default || stays (an independent judge: Second screenshot theme default
+R5-T21-16 Omitted post text in a search update || delete now
+R5-T21-17 Inferred collection results || stays
+R5-T21-18 Successful PATCH response || stays
+R5-T21-19 Missing last Reader section || stays (an independent judge: Missing last Reader section: `w
+R5-T22-1 Defaults for parts that always exist after splitting || stays (an independent judge: Split defaults — `tsconfig.json
+R5-T22-2 Five exports with only local users || delete now
+R5-T22-3 Item sent with a too-early delete refusal || delete now
+R5-T22-4 Conditional write result on an unconditional R2 put || stays (an independent judge: R2 put — `src/targets/worker/fi
+R5-T22-5 Stored settings copied into the busy form || delete now
+R5-T22-6 Missing element in a single matching X job || stays (an independent judge: Single X job — `src/features/x/
+R5-T22-7 Missing match for a zero-length word prefix || stays (an independent judge: Word prefix — `src/features/ite
+R5-T22-8 Acting on a message without an action || stays (an independent judge: Message action — `web/src/base/
+R5-T22-9 Empty cursor substitute on the two-page Topics test || stays (an independent judge: Topics cursor — `test/topic-lis
+R5-T22-10 Choosing a storage read failure value || delete now
+R5-T22-11 Zero substitutes in bounded character reads || stays (an independent judge: Character reads — `src/core/con
+R5-T22-12 Missing random word in a Look operation || delete now
+R5-T23-1 A second null filter on Digest candidates || stays (an independent judge: Second null filter: SQL exclude
+R5-T23-2 Two comment fields unused in Markdown notes || stays (an independent judge: Markdown metadata: `src/feature
+R5-T23-3 Silent skip of a running scheduled check || stays (an independent judge: Scheduled check: `src/core/sche
+R5-T23-4 Missing spelling-repair batch slot || stays (an independent judge: Batch slot: `src/features/item/
+R5-T23-5 Impossible cover and quote defaults || stays (an independent judge: Cover defaults: `src/features/i
+R5-T23-6 Export visibility of six live declarations || stays
+R5-T23-7 Missing first fields in the Unicode generator || stays (an independent judge: Unicode split: `tools/case-fold
+R5-T23-8 Default post and quote ids in X test helpers || delete now
+R5-T23-9 Second bot example discriminant check || stays (an independent judge: Bot example: `test/bot-skills-e
+R5-T23-10 Case mappings that normalization always replaces || stays (an independent judge: Case mappings: Both callers nor
+R5-T23-11 Missing totals for Highlights and Notes || stays (an independent judge: Totals: `src/features/item/core
+R5-T23-12 Missing result for one unsaved link || stays (an independent judge: Single Paste: `src/features/pas
+R5-T23-13 Second parent lookup while joining X replies || stays (an independent judge: Parent lookup: `src/features/x/
+R5-T23-14 Unused Kept list in the library Paste fixture || delete now
+R5-T23-15 Item Note exemption from search chunking || stays (an independent judge: Note chunking: Every Note takes
+R5-T23-16 Second image check when writing release notes || stays (an independent judge: Release notes: `tools/release-p
+R5-T23-17 Unused reset hook results || stays (an independent judge: Reset results: `web/src/access/
+R5-T23-18 Unused Highlight conflict fields in the Reader || stays (an independent judge: Highlight conflict: `web/src/da
+R5-T23-101 Retry without a target || stays (an independent judge: Retry without a target: The nul
+R5-T23-102 Running comments without an announcement || stays (an independent judge: Running comments without an ann
+R5-T23-103 Missing start of a Highlight slice || stays (an independent judge: Missing start of a Highlight sl
+R5-T23-104 Missing attribute on the selected Markdown body || stays (an independent judge: Missing attribute on the select
+R5-T23-105 Folding against the outer comment || stays (an independent judge: Folding against the outer comme
+R5-T23-106 Holes in a comment page || stays (an independent judge: Holes in a comment page: Bounds
+R5-T23-107 A horizontal scroller with no wrapper or label || stays (an independent judge: A horizontal scroller with no w
+R5-T23-108 A failed X check with no reason || stays (an independent judge: A failed X check with no reason
+R5-T23-109 Reading an unused job result after page capture || stays (an independent judge: Reading an unused job result af
+R5-T23-110 Two refusals that cannot be the last stored Digest attempt || delete after a step
+R5-T23-111 Missing media type segment || stays (an independent judge: Missing media type segment: Spl
+R5-T23-112 Omitting the intermediate reply's author ID property || delete now
+R5-T23-113 Synchronous page reader return values || delete now
+R5-T23-114 Fetch test doubles that silently ignore missing signals || stays (an independent judge: Fetch test doubles that silentl
+R5-T23-115 Boolean sample for the removed read marker || delete now
+R5-T23-116 Missing raw text in a parsed template || stays (an independent judge: Missing raw text in a parsed te
+R5-T23-117 Two unused defaults in the write checker || delete now
+R5-T23-118 A listed Topic with zero Items || stays (an independent judge: A listed Topic with zero Items:
+R5-T23-119 Missing initials and missing spelling results || stays (an independent judge: Missing initials and missing sp
+R5-T23-120 Empty AI instructions stored for agent corrections || stays (an independent judge: Empty AI instructions stored fo
+R5-T23-121 Empty page with a continuation cursor || stays (an independent judge: Empty page with a continuation 
+R5-T23-122 Options of the Extension tab helper || stays
+R5-T23-123 Empty substitute for a Reddit path prefix || stays (an independent judge: Empty substitute for a Reddit p
+R5-T23-124 Full caches without a first key || stays (an independent judge: Full caches without a first key
+R5-T23-125 Unread Tag facet attribute || delete now
+R5-T23-126 Unread verification job ID || delete now
+R5-T23-127 Uncalled popup observer method || delete now
+R5-T23-128 Unused identities in X thread fixtures || delete now
+R5-T23-129 Reddit examples with Kept replies || delete now
+R5-T24-1 Unreachable Paste token case || delete now, token case only
+R5-T24-2 Fallback to the same job claim || stays (an independent judge: Fallback to the same job claim:
+R5-T24-3 Null Digest after a successful wait || stays (an independent judge: Null Digest after a successful 
+R5-T24-4 Retired Reddit input in the library fixture || delete now
+R5-T24-5 Empty verdict key in the X publication test || stays (an independent judge: Empty verdict key: The fixed re
+R5-T24-6 Missing guard on a published X thread || stays (an independent judge: Missing guard on a published X 
+R5-T24-7 Second Item left by the orphan-file test || delete now
+R5-T24-8 Second rejection of a missing X root || stays (an independent judge: Second rejection of a missing X
+R5-T24-9 First root on the Reader's initial page || stays
+R5-T24-10 Item ID from the old batch response || delete now
+R5-T24-11 Discarded detail request after refresh || delete now
+R5-T24-12 Unused waiting-link fields returned to the sweep || delete now
+R5-T24-13 Duplicate elimination in Tidying Undo || delete now
+R5-T24-14 CSV fields with neither capture || stays (an independent judge: CSV fields with neither capture
+R5-T25-1 Worker database identity for the removed secret conversion || delete now
+R5-T25-2 Silent settlement of a charge without a day || stays (an independent judge: Silent settlement without a day
+R5-T25-3 Dates copied to X positions other than quotes || stays (an independent judge: Dates on non-quote X positions:
+R5-T25-4 The pagination fixture's lost Highlight || stays
+R5-T25-5 Missing JSON pattern capture || stays (an independent judge: Missing JSON capture: the group
+R5-T25-6 Missing previous Highlight edge || stays (an independent judge: Missing Highlight edge: `web/sr
+R5-T25-7 Missing sole X job || stays (an independent judge: Missing sole X job: `src/featur
+R5-T25-8 Public type name for an internal X read ending || delete now
+R5-T25-9 Missing metadata in a private tab capture || stays (an independent judge: Missing tab metadata: `extensio
+R5-T25-10 Unused status on GitHub token Save refusal || delete now
+R5-T25-11 Hiding a job wait without a retry time || stays (an independent judge: Missing retry time: paired subq
+R5-T25-12 Unreachable model job retry reasons || delete now
+R5-T25-13 Sharing AI refusal reasons between Save and Verify || stays
+R5-T25-14 False SQL in the active GitHub cooldown predicate || stays (an independent judge: False cooldown predicate: `src/
+R5-T25-15 Rechecking the ceiling when shortening a GitHub cooldown || stays
+R5-T25-16 Double handling of too few X link tokens || stays (an independent judge: Too few X link tokens: `src/fea
+R5-T25-17 Second escape for Markdown block quotes || delete now
+R5-T25-101 Resetting the manual X cursor after an empty lookup || stays (an independent judge: Manual X cursor: The nonempty c
+R5-T25-102 The lease helper's result annotation || stays
+R5-T25-103 General response helper left by Topics and Imports || delete now
+R5-T25-104 Silently hiding Library controls without a provider || stays (an independent judge: Library controls: React's nulla
+R5-T25-105 Waiting for Verify before the bot task has been sent || stays (an independent judge: Verify before send: `src/featur
+R5-T25-106 Angle-bracket image destinations in the Export test || delete now, angle bracket only
+R5-T25-107 Empty names in the query plan equality check || stays (an independent judge: Empty query names: Both pairs a
+R5-T25-108 Item zero in repeated-save fixtures || stays (an independent judge: Item zero: All five fixtures at
+R5-T25-109 Checking the sole best Highlight match || stays
+R5-T26-1 Missing result for one unsaved link || stays (an independent judge: Missing result for one unsaved 
+R5-T26-2 Singular file count on a ready Export || delete now
+R5-T26-3 Zero offsets in the joined-post test || stays (an independent judge: Zero offsets in the joined-post
+R5-T26-4 Second ports middleware in the policy check || delete now
+R5-T26-5 Placeholder activation callbacks || stays (an independent judge: Placeholder activation callback
+R5-T26-6 Missing key in a matched changed file || stays (an independent judge: Missing key in a matched change
+R5-T26-7 Checking the archive root again || delete now
+R5-T26-8 Missing text around a CLI command || stays (an independent judge: Missing text around a CLI comma
+R5-T26-9 Missing COPY source capture || stays (an independent judge: Missing COPY source capture: CO
+R5-T26-10 Discarded first measurement of small targets || delete now
+R5-T26-11 Empty byte list for a validated key || stays (an independent judge: Empty byte list for a validated
+R5-T27-1 X reader settings snapshot || stays (an independent judge: X reader settings snapshot: The
+R5-T27-2 Missing single-link settlement || stays (an independent judge: Missing single-link settlement:
+R5-T27-3 Unused property on the unmatched API handler || delete now
+R5-T27-4 Empty text after highlight validation || delete now
+R5-T27-5 Unmatched UI placeholder || stays (an independent judge: Unmatched UI placeholder: The k
+R5-T27-6 Optional Markdown node || delete now
+R5-T27-7 Empty link array on field submit || stays (an independent judge: Empty link array on field submi
+R5-T27-8 Missing regular expression timing samples || stays (an independent judge: Missing regular expression timi
+R5-T27-9 Missing mutation source || stays (an independent judge: Missing mutation source: The mo
+R5-T27-10 Wrong syntax kind in indexed scans || stays (an independent judge: Wrong syntax kind in indexed sc
+R5-T27-11 Unreachable for-of initializer || delete now
+R5-T27-12 Impossible empty key captures || stays (an independent judge: Impossible empty key captures: 
+R5-T27-13 Impossible assertion depth at entry || delete now, depth condition only
+R5-T27-14 Repeated checks after resolution || stays (an independent judge: Repeated checks after resolutio
+R5-T27-15 Null text of a text node || stays (an independent judge: Null text of a text node: The s
+R5-T27-16 Missing definitions after graph resolution || stays (an independent judge: Missing definitions after graph
+R5-T27-17 Null columns after successful validation || stays (an independent judge: Null columns after successful v
+R5-T27-18 Missing catalog version || stays (an independent judge: Missing catalog version: The si
+R5-T27-19 Missing public coordinates in the passkey fixture || stays (an independent judge: Missing public coordinates in t
+R5-T27-20 Unused module override in write traversal || delete now
+R5-T27-21 Second empty traversal default || delete now
+R5-T28-1 Empty content for a registered response that has content || delete now
+R5-T28-2 Missing first or last piece of a split string || stays (an independent judge: Missing first or last piece of 
+R5-T28-3 Export of the HTTP gate type || delete now
+R5-T28-4 Missing keys in a custom CLI settings submission || stays (an independent judge: Missing keys in a custom CLI se
+R5-T28-5 Wrong status and code together in a Save refusal || stays
+R5-T28-6 Rejecting an already checked Codex recommendation || stays (an independent judge: Rejecting an already checked Co
+R5-T28-7 Unrouted requests in the registered route origin check || delete now
+R5-T28-8 Empty policy handler group || stays (an independent judge: Empty policy handler group: `sr
+R5-T28-9 Synthetic root on the article server || stays (an independent judge: Synthetic root on the article s
+R5-T28-10 A session answer that says loading || delete now
+R5-T28-11 Mixed required fields when there are no required fields || delete now
+R5-T28-12 Missing cursor after successful page validation || stays (an independent judge: Missing cursor after successful
+R5-T28-13 Null text of a sample highlight text node || stays (an independent judge: Null text of a sample highlight
+R5-T28-14 Global flag diagnostic for a Unicode-only regular expression || delete now
+R5-T28-15 Omitting the description prop of a choice group || delete now
+R5-T28-16 Zero delay when an unavailable X check has exhausted retries || stays (an independent judge: Zero delay when an unavailable 
+R5-T28-17 Overridden Marker navigation stroke width || stays (an independent judge: Overridden Marker navigation st
+R5-T29-1 Missing unit in an Export size || stays (an independent judge: Missing unit in an Export size 
+R5-T29-2 Old custom CLI values that Save refuses || delete after a step
+R5-T29-3 General missing-response helper left after Topics and Import || delete now
+R5-T29-4 Module exports with only local uses || delete now
+R5-T29-101 Four module exports with only local uses || delete now
+R5-T29-102 Missing opening in the short-link test || stays (an independent judge: Missing opening in the short-li
+R5-T29-103 Unread codes on Cancel and Resume || delete now
+R5-T29-104 Refusal fields advertised under the wrong HTTP statuses || stays (an independent judge: Refusal fields under the wrong 
+R5-T29-105 Empty scopes for a demo visitor || stays (an independent judge: Empty scopes for a demo visitor
+R5-T29-106 Zip failures in the immediate Restore error parser || delete now
+R5-T29-107 Retry time alongside a usable log reset code || delete now
+R5-T29-108 Owner codes on invalid batch requests || delete now
+R5-T29-109 Refusal code on a successful batch result || stays (an independent judge: Refusal code on a successful ba
+R5-T29-110 Immediate retry after exhausting X verification || stays (an independent judge: Immediate retry after exhaustin
+R5-T29-111 Extra accepted statuses in the demo probe || delete now
+R5-T29-112 Optional operation description in the document test || stays
+R5-T29-113 Missing result mistaken for an X limits conflict || stays (an independent judge: Missing result mistaken for an 
+R5-T29-114 Verification capacity in the Digest failure map || stays (an independent judge: Verification capacity in the Di
+R5-T29-115 Empty session substitute on guarded delete || stays (an independent judge: Empty session substitute on gua
+R5-T29-116 Reader pane without a Reader || delete now
+R5-T29-117 Settings heading on the expired reset screen || stays (an independent judge: Settings heading on the expired
+R5-T29-118 Settings heading and row props without help || stays (an independent judge: Settings heading and row props 
+R5-T29-119 Silent one-time announcements without a provider || stays (an independent judge: Silent one-time announcements w
+R5-T29-120 Model and effort choices without help || delete now
+R5-T29-121 Silent omission of custom fields for an offered CLI || stays (an independent judge: Silent omission of custom field
+R5-T29-122 Extra focus conditions on token rows || delete now
+R5-T29-201 Verify without a provider || stays (an independent judge: Verify without a provider: The 
+R5-T29-202 Requeue without a saved due time || stays (an independent judge: Requeue without a saved due tim
+R5-T29-203 Missing Item versus withheld post text || delete now
+R5-T29-204 Undeclared response alternatives || delete now
+R5-T29-205 Ignoring a non-object Settings answer || delete now
+R5-T29-206 Counts in the Highlights paging fixture || stays
+R5-T29-207 Empty session IDs after owner admission || stays (an independent judge: Empty session IDs after owner a
+R5-T29-208 Blank address for a surplus batch result || stays (an independent judge: Blank address for a surplus bat
+R5-T29-209 Raw spelling after correction lookup || stays (an independent judge: Raw spelling after correction l
+R5-T29-210 Overlapping revision checks in a correction || stays
+R5-T29-211 Impossible defaults in fixed tidying inputs || stays (an independent judge: Impossible defaults in fixed ti
+R5-T29-212 Second discriminator on paste refusals || delete now
+R5-T29-213 Shortening without a match || stays (an independent judge: Shortening without a match: `sr
+R5-T29-214 Empty scope list for a visitor || stays (an independent judge: Empty scope list for a visitor:
+R5-T29-215 Missing capture of an OpenAPI pattern || stays (an independent judge: Missing capture of an OpenAPI p
+R5-T29-216 Missing schema on a registered media entry || stays (an independent judge: Missing schema on a registered 
+R5-T29-217 Unused fixture return values || delete now
+R5-T30-1 Zero counts for a missing query row || stays (an independent judge: Zero counts for a missing query
+R5-T30-2 Treating a partial bot report as unreported || stays (an independent judge: Treating a partial bot report a
+R5-T30-3 Missing final pathname component in the X test server || stays (an independent judge: Missing final pathname componen
+R5-T30-4 Two type exports whose imports disappeared || delete now
+R5-T30-5 Empty address list for a listed interface || stays (an independent judge: Empty address list for a listed
+R5-T30-6 Status zero for a missing Node response status || stays (an independent judge: Status zero for a missing Node 
+R5-T30-7 Undeclared 500 exemption for the removed Proposal test || delete now
+R5-T30-8 Already expired before plug-in DNS lookup || delete now
+R5-T30-9 Synthetic task histories and partial test rows || stays
+R5-T30-101 Missing first field after splitting a string || stays (an independent judge: Missing split prefix: `tsconfig
+R5-T30-102 Missing element after counting one release input || stays (an independent judge: Missing singleton: `tools/relea
+R5-T30-103 Unread third quote ID only || delete now
+R5-T30-104 Scheduled X check without a job ID || stays
+R5-T30-105 Untimed answer for a log reset without recovery || stays (an independent judge: Untimed reset: `src/features/ac
+R5-T30-106 Unread creation flag on grouped saves || delete now
+R5-T30-107 Second failure result for bot setup || delete now
+R5-T30-108 List retry with no target || stays (an independent judge: List retry: `web/src/library/It
+R5-T30-109 Taking a newer note after a terminal answer || delete now
+R5-T30-110 Original tree after an empty root rewrite || stays (an independent judge: Empty root rewrite: `web/src/re
+R5-T30-111 Job specifications without any input columns || delete now
+R5-T30-112 Partial bot report treated as unreported || stays (an independent judge: Partial bot report: `src/core/s
+R5-T30-113 Missing Item with selected Highlights during Restore || stays (an independent judge: Restore without an Item: `src/f
+R5-T30-201 Empty response map in the API test helper || delete now
+R5-T30-202 New bot credential while an answer is returning || stays
+R5-T30-203 Missing table details in the stored-state checker || stays (an independent judge: Missing table details in the st
+R5-T30-204 Retry callback for a manual Reddit text edit || stays (an independent judge: Retry callback for a manual Red
+R5-T30-205 X check lease result || stays
+R5-T30-206 X settings poll completion values || stays
+R5-T30-207 Missing skill version after a bot report || delete now
+R5-T30-208 Hyphen in a test task kind || stays
+R5-T31-1 Missing catalog version || stays (an independent judge: Missing catalog version: The sc
+R5-T31-2 Font loader table export || delete now
+R5-T31-3 Permission result on a token conflict || stays (an independent judge: Permission result on a token co
+R5-T31-4 Former empty Library button label || delete now
+R5-T31-5 Missing Item after a successful Digest retry || stays (an independent judge: Missing Item after a successful
+R5-T31-6 Missing pattern capture || stays (an independent judge: Missing pattern capture: The gr
+R5-T31-7 Null text in the Chromium save check || stays (an independent judge: Null text in the Chromium save 
+R5-T31-8 Style tokens with no reader in that Style || stays (an independent judge: Style tokens with no reader in 
+R5-T31-9 Same-screen arrival check || delete now
+R5-T31-10 Filter sheet without filters || stays (an independent judge: Filter sheet without filters: A
+R5-T31-11 Empty Library heading || delete now
+R5-T31-12 Tag facet marker only || delete now
+R5-T31-13 Page padding override for the demo notice || delete now
+R5-T31-14 Icon button exception on forms || delete now
+R5-T31-15 Omitted Masthead children || delete now
+R5-T31-16 Look panel without a body || stays (an independent judge: Look panel without a body: Both
+R5-T31-17 Required field without a voice provider || stays (an independent judge: Required field without a voice 
+R5-T31-18 Second placement attempt after opening Look || delete now
+R5-T31-19 Page attribute with no value || stays (an independent judge: Page attribute with no value: T
+R5-T31-20 X quote without a Markdown node || delete now
+R5-T31-21 Undefined Contents slots || stays (an independent judge: Undefined Contents slots: The m
+R5-T31-22 Empty Note action row || delete now
+R5-T31-23 Missing heading at a matched index || stays (an independent judge: Missing heading at a matched in
+R5-T31-24 Disabled Reader bar hover exception || delete now
+R5-T31-101 Hiding a completed X check with no time || stays (an independent judge: Missing X completion time: the 
+R5-T31-102 Missing tails on full database pages || stays (an independent judge: Missing page tails: both array 
+R5-T31-103 Singular code expansion label || stays
+R5-T31-104 Defaults in fixed test data || stays
+R5-T31-105 Unread IDs and a missing version in the Digest catalog || stays (an independent judge: Digest catalog: the shared proj
+R5-T31-106 Using a normalized key as a displayed spelling || stays (an independent judge: Tidying spelling: the map looku
+R5-T31-107 Silently losing a missing Topic or Tag during filing || stays (an independent judge: Filing references: enforcing in
+R5-T31-108 Omitted Masthead children || delete now
+R5-T31-109 Extension success tone || delete now
+R5-T31-110 Page inset for a notice outside the page || delete now
+R5-T31-111 Local declarations already supplied by shared rules || stays (an independent judge: Shared CSS: these are duplicate
+R5-T31-112 Gallery Settings header conditions and colours || stays (an independent judge: Gallery Settings: `web/src/fram
+R5-T31-113 Topic attribute on loading Highlights || delete now
+R5-T31-114 Narrow quote sizes || delete now
+R5-T31-115 Style tokens for effects a Style never draws || my choice, delete now
+R5-T31-116 Minimum height on an inline Settings link || stays (an independent judge: Inline Settings link: `web/src/
+R6-T01-1 Fetch timer duration || stays
+R6-T01-2 UI notes port || stays
+R6-T01-3 Zero floor on the ZIP read length || delete now
+R6-T01-4 Explicit null in optional Item cells || stays
+R6-T01-5 Repeated table lookup in the write checker || stays
+R6-T02-1 Unread fields returned by a job claim || delete now
+R6-T02-2 Discarded panel values on owner changes || delete now
+R6-T02-3 Unused alternative text on Highlights thumbnails || delete now
+R6-T02-4 Travel distance in the history fixture || stays
+R6-T02-5 Nullable refresh attributes || stays
+R6-T02-6 Nullable heading ancestor || stays
+R6-T02-7 Saved value type || stays
+R6-T03-1 Reply order left over from rebuilding comment search text || delete now
+R6-T03-2 Narrowing Highlight and passage snapshots || stays
+R6-T03-3 Loading filter values || stays
+R6-T03-4 Post IDs on edit lookups || stays
+R6-T03-5 Optional test action calls || stays
+R6-T04-1 Item heading vocabulary left over from Highlights || delete now
+R6-T04-2 Backup spinner without a status line || delete now
+R6-T04-3 Budget insert for a save without a token || delete now
+R6-T04-4 Explicit undefined as an X retry count || delete now
+R6-T04-5 Second zero for the Export plan size || delete now
+R6-T04-6 Media row projection || stays
+R6-T04-7 Export row projections || stays
+R6-T04-8 Restore row projections || stays
+R6-T04-9 Shared picture attributes || stays
+R6-T04-10 Restore deadline duration || stays
+R6-T04-11 Related Item reason length || stays
+R6-T04-12 CLI kill grace interval || stays
+R6-T04-13 Markdown offset || stays
+R6-T04-14 Original Highlight place || stays
+R6-T04-15 Deletion without a key || stays
+R6-T04-16 Method receivers in the write checker || stays
+R6-T04-17 Sample save ID || stays
+R6-T04-18 CHECK name capture || stays
+R6-T04-19 Search fixture IDs || stays
+R6-T05-1 File mapping flags in full rows || stays
+R6-T05-2 Restore cleanup batch size || stays
+R6-T05-3 Polling concurrency || stays
+R6-T05-4 Command selection left from testing the removed Worker deploy tool || delete now
+R6-T05-5 Cleanup on the deadline wrapper || stays
+R6-T05-6 Placeholder view during URL parsing || stays
+R6-T06-1 Smaller reads for Restore status and newest ID || stays
+R6-T06-2 Highlight text limit supplied by the caller || stays
+R6-T06-3 Narrower results for Restore steps || stays
+R6-T07-1 Fixed table in changedFirstLine || stays
+R6-T07-2 Second check for an absent line number || delete now
+R6-T07-3 Defaults in Restore test mutations || stays
+R6-T07-4 Missing redirect count in the stepped clock test || delete now
+R6-T07-5 Unread wait reason in the X budget tests || stays (an independent judge: Unread wait reason in the X bud
+R6-T08-1 Non-call exits in the write checker || stays (an independent judge: Non-call exits in the write che
+R6-T08-2 Rechecking an object pattern in the write checker || stays (an independent judge: Rechecking an object pattern in
+R6-T08-3 Shutdown timeout || stays
+R6-T08-4 Bot setup heading || stays
+R6-T08-5 Item deleted during Tidying || stays
+R6-T08-6 Descending bookmarks || stays
+R6-T08-7 Bot test read path || stays
+R6-T08-8 Zip entry selection || stays
+R6-T08-9 Waiting link removal || stays
+R6-T08-10 Long comments || stays
+R6-T08-11 Fetch job address || stays
+R6-T08-12 Picture post text || stays
+R6-T08-13 Bot key || stays
+R6-T08-14 Highlight page boundary || stays
+R6-T08-15 Changed author || stays
+R6-T08-16 Restored object ID || stays
+R6-T08-17 Withdrawal neighbour || stays
+R6-T08-18 Restore table selection || stays
+R6-T08-19 Seed words || stays
+R6-T08-20 Repeated short link || stays
+R6-T08-21 Short-link batch size || stays
+R6-T08-22 Page budget address || stays
+R6-T08-23 Content budget post ID || stays
+R6-T08-24 Spend race path || stays
+R6-T08-25 Embed fixture filename || stays
+R6-T08-26 Heading depth || stays
+R6-T08-27 Published article || stays
+R6-T08-28 Highlight revision result || stays
+R6-T08-29 Waiting links poll snapshot || stays
+R6-T09-1 Missing Export in a claimed job || stays
+R6-T10-1 Lint suggests the removed AI request port || delete now
+R6-T10-2 Impossible missing parents in the file deletion lint rule || delete now
+R6-T10-3 Matched span and thread positions || stays
+R6-T10-4 Missing table count when writing the manifest || stays
+R6-T10-5 Cleanup cursor identity || stays
+R6-T10-6 Restore cleanup and cancellation projections || stays
+R6-T10-7 Link batch limit || stays
+R6-T10-8 Cleanup page limit || stays
+R6-T10-9 Due job limit || stays
+R6-T10-10 Library fixture argument || stays
+R6-T10-101 Restore phase access after working || stays
+R6-T10-102 Export id discarded by the Daily copy test || stays (an independent judge: Export id discarded by the Dail
+R6-T10-103 Intake suite still claims a removed retry check || delete now
+R6-T10-104 Success message branch in save-on-pick || stays (an independent judge: Success message branch in save-
+R6-T10-105 Full prefix in a forced X post cut || delete now
+R6-T10-106 Restore record with an own __proto__ key || stays
+R6-T10-107 Insert for a missing jobs counter at Restore finish || delete now
+R6-T10-108 Empty planner fixture defaults || stays
+R6-T10-109 Former bot fixture address for jobRow || delete now
+R6-T10-110 Unmatched class on the loading group || delete now
+R6-T10-111 Second lookup for an Item absent from drawn rows || delete now
+R6-T10-112 Filters sent past the last Highlights reader || delete now
+R6-T11-1 Last record without a newline in an uploaded zip || stays
+R6-T11-2 Logging detail shared by Paste and bot refusals || stays
+R6-T12-1 Missing filename after a temporary folder matched || stays (an independent judge: Missing filename after a tempor
+R6-T12-2 A source-less inline chunk || delete now
+R6-T12-3 Empty array check after splitting open work || delete now
+R6-T12-4 Parentless identifier references in the file deletion lint rule || stays (an independent judge: Parentless identifier reference
+R6-T12-5 Explicit null in optional Item fields || stays
+R6-T12-6 Fixed table alias in fieldsOf || stays
+R6-T12-7 Heredoc capture defaults || stays
+R6-T12-8 Markdown probe root and last child || stays
+R6-T12-9 Previous poll time || stays
+R6-T13-1 Zero floor on a measured X charge || delete now
+R6-T13-2 Length of a line From the comments || stays
+R6-T14-1 Default IDs in the Related Items fixture || stays
+R6-T15-1 Bot test suite title || stays
+R6-T15-2 Immediate cancellation of a UI notes command || delete now
+R6-T15-3 Default property in the write checker || stays
+R6-T16-1 Passkey verification switch || stays
+R6-T16-2 Seeding held links || stays
+R6-T16-3 Waiting for the GitHub cooldown || stays
+R6-T16-4 Entering the test library || stays
+R6-T16-5 Waiting for a Digest title || stays
+R6-T16-6 Waiting for model calls || stays
+R6-T16-7 Clicking sign-out controls || stays
+R6-T16-8 Default task input in the withdrawal test || stays
+R6-T17-1 Unused ciphertext on an unreadable GitHub token || stays (an independent judge: Unused ciphertext on an unreada
+R6-T18-1 Markdown capture defaults in the bot tests || stays
+R6-T19-1 The name of the file reserved in Codex home || stays
+R6-T19-2 The status ID in the pasted thread example || stays
+R6-T19-3 A single Markdown construct || stays
+R6-T19-4 The disabled Markdown constructs || stays
+R6-T19-5 Image failure reasons formerly saved in media rows || delete now
+R6-T19-6 Mandatory captures in the bot command scanner || stays
+R6-T19-7 Fixed search and topics output filenames in the write test || delete now
+R6-T19-8 Missing origin in the simulated outside server || delete now
+R6-T21-1 Database identity left over from per-library appearance queues || delete now
+R6-T21-2 Database in the other-tab fixture || stays
+R6-T21-3 Completion value for an already destroyed request || stays
+R6-T22-1 Fixed sample passages || stays
+R6-T22-2 Breakpoint index guard || stays
+R6-T22-3 Thread node index guard || stays
+R6-T22-4 Separate reload callbacks for deleted and kept Items || delete now
+R6-T23-1 Empty projection for an ignored root || stays
+R6-T23-2 Full Highlight on a stale removal || stays
+R6-T23-3 Whole rows for Highlight reads and saves || stays
+R6-T23-4 Whole rows for X checks || stays
+R6-T23-5 Result of waiting for idle jobs || stays
+R6-T23-6 Path to the generated Extension config || stays
+R6-T23-101 Shared gap on the X permalink || stays
+R6-T23-102 Window height in comment folding || stays
+R6-T23-103 Empty root for a selection || stays
+R6-T23-104 Null post after publication || delete now
+R6-T23-105 Guessing list spacing from the number of children || delete now
+R6-T23-106 Looking up the current Zod issue again || stays
+R6-T23-107 Building a thread before joining replies || stays
+R6-T23-108 Second comment check in a storage test || stays
+R6-T23-109 Old post key in the projection test || delete now
+R6-T24-1 Item ID returned by the verification lookup || stays (an independent judge: Item ID returned by the verific
+R6-T24-2 Multiple top-level schemas in the log field list || delete now
+R6-T24-3 Fixed post ID in the Reader fixture || stays
+R6-T25-1 Exact send and answer times || stays
+R6-T25-2 Whole post rows in passage withdrawal || stays
+R6-T25-3 Two nonfailure labels on the bot send result || stays (an independent judge: Two nonfailure labels on the bo
+R6-T25-4 Backward clock checks during Restore || stays (an independent judge: Backward clock checks during Re
+R6-T25-5 X budget test wait reason || stays
+R6-T25-6 Exact GitHub HTTP number on Verify || delete now
+R6-T25-7 Other successful credential states in GitHub Save || stays
+R6-T25-8 Unmatchable DNS error in X delivery accounting || delete now
+R6-T25-9 Unread refresh tag on X withdrawal || delete now
+R6-T25-10 Empty placements in the author picture fixture || stays
+R6-T25-11 Shared page cleanup during X thread publication || stays
+R6-T26-1 Missing Restore run in the removal test || stays
+R6-T26-2 Selecting ZIP64 by directory size alone || delete now
+R6-T26-3 Undefined Export cell || stays
+R6-T26-4 Early return for an unseen bot state || delete now
+R6-T26-5 Null failure lists in the network guard report || delete now
+R6-T27-1 Scope lookup for a non-identifier || delete now
+R6-T27-2 Optional Markdown children || stays
+R6-T27-3 Shared address and hostname result type || stays
+R6-T27-4 Indexed SQL template part || stays
+R6-T27-5 Loop lookup can follow a function parameter || stays
+R6-T28-1 Empty defaults when deriving OpenAPI refusals || stays
+R6-T29-1 Around export left by the former link save || delete now
+R6-T29-2 Alternative text sent only for a decorative Highlights picture || stays (an independent judge: Alternative text for a decorati
+R6-T29-3 Verification sample storage || stays
+R6-T29-4 Return value of the Restore wait || stays
+R6-T29-5 PATCH and DELETE deadline arguments || stays
+R6-T29-6 Null countdown for a live log code || stays
+R6-T29-101 Related fixture ID defaults || stays
+R6-T29-102 Literal search kind for a whole JSON batch || delete now
+R6-T29-103 Repeated Add scope check on single and batch saves || stays (an independent judge: Repeated Add scope check on sin
+R6-T30-1 Selecting fewer columns for a callback || stays
+R6-T30-2 Completion value of the Digest wait || stays
+R6-T30-3 Number of occupied bot slots || stays
+R6-T30-4 Item chosen for another fetch || stays
+R6-T30-101 Explicit number of occupied bot slots || stays
+R6-T30-102 Nullable start of a ZIP entry || stays
+R6-T31-1 Session check after a refused delete || stays
+R6-T31-2 Crop state on a loaded picture || stays
+R6-T31-3 Plain Extension status || stays
+R6-T31-4 Reader flex sizing || stays
+R6-T31-5 Library link underline || stays
+R6-T31-6 Empty Library heading typography || stays
+R6-T31-7 Loading Highlight group minimum || stays
+R6-T31-8 Extension grid minimum || stays
+R6-T31-9 Images enabled on the app root || stays
+R6-T31-10 Focus recovery inside the Look sheet || stays
+R6-T31-11 Code block scroller lookup || stays
+R6-T31-12 Unreachable refusal argument on the Bot setup task || delete now
+R6-T31-13 Gallery gap beside the former reading bar || delete now
+R6-T31-14 Topic name and key in the Reader || stays
+R6-T31-15 Shadowed Item failure reason || delete now

@@ -1,0 +1,448 @@
+### R5-T30-1 Zero counts for a missing query row
+- Verdict: stays (an independent judge: Zero counts for a missing query row: The scalar query always returns a row, but replacing the default at `src/features/item/core/stored-x-replies.ts:45` requires another guard for indexed access under `tsconfig.json:12`.)
+- Merged from: H08-25
+- What it is, and which older thing it serves: An unreachable second way to return zero stored replies. No older format identified.
+- Places:
+  - `src/features/item/core/stored-x-replies.ts:41-45` (storedReplyCounts): remove the zero object. Require the selected row and return it. Throw on a missing row to narrow the indexed read.
+- Proof: 05769426 (#1280, 2026-12-26) selects two scalar counts from an unfiltered (select 1). The counts at :27-34 cannot filter out the outer row. An in-memory SQLite probe of this shape returned exactly one pair both empty (0,0) and populated (2,1).
+- What you tried to save it: A deleted Item, missing generation or concurrent withdrawal can empty the inner matches. SQL failure rejects the await. Neither SQLite nor D1 needs a fabricated row.
+- Must keep working, and how to check it: Preserve both reply-loss comparisons at :53-55 and `src/features/x/core/x-replies-ranked.ts:195`, including T25-16. x-stored-replies passed.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 fallback, no net saving with a guard
+
+### R5-T30-2 Treating a partial bot report as unreported
+- Verdict: stays (an independent judge: Treating a partial bot report as unreported: The CHECK at `src/core/schema/threadsift-bot-tables.ts:25` couples nullness. The proposed throw retains the same checks at `src/features/ai/core/bot-install.ts:24-34` to narrow nullable fields, including the numeric reportedAt required at `src/core/contract/bot-install-contract.ts:50`.)
+- Merged from: Q1-11
+- What it is, and which older thing it serves: Two impossible alternatives in the unreported state. No older report is needed.
+- Places:
+  - `src/features/ai/core/bot-install.ts:24-34` (stateOf): return unreported for no row or null version. For a reported version, require non-null skillVersion and reportedAt together, raising an error on inconsistent data instead of treating it as unreported.
+- Proof: d64a5542 (#847, 2026-11-29) introduced the check and state. reportBotInstall at :105-108 sets all three at once. `src/core/schema/threadsift-bot-tables.ts:23-25` enforces identical nullness. SQLite with `migrations/0000_library.sql:763-773` accepted only all-null and all-present of eight combinations.
+- What you tried to save it: Token and preference inserts at :69-72,88-93 can create an unreported row. Concurrent updates touch only those fields. Restore excludes bot state (`test/backup-tables.test.ts:48`). Keep the CHECK and those real unreported cases.
+- Must keep working, and how to check it: bot-install passed, including the initial state and six reports.
+- Step first: none
+- Goes before or with: independent of the ahead state in T17-2
+- Rough lines that go: 2 alternatives, replaced by an invariant check
+
+### R5-T30-3 Missing final pathname component in the X test server
+- Verdict: stays (an independent judge: Missing final pathname component: At `test/owed-reads.test.ts:43`, slice replaces split and at to avoid the optional return type. The test still needs the same final string.)
+- Merged from: Q14-53
+- What it is, and which older thing it serves: An unreachable undefined substitute introduced with the test by fdecfec6 (#1447, 2026-12-30).
+- Places:
+  - `test/owed-reads.test.ts:43` (listening callback): use `pathname.slice(pathname.lastIndexOf("/") + 1)` for the final component.
+- Proof: Splitting a string on a literal slash without a limit always yields at least one string. Only the substitute is dead.
+- What you tried to save it: Empty input and trailing slashes already give empty strings. Seven direct Node comparisons including those, repeated separators and an encoded slash agreed.
+- Must keep working, and how to check it: Keep the numeric check and search response at :45-49. Run owed-reads.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 expression replaced
+
+### R5-T30-4 Two type exports whose imports disappeared
+- Class: A (former sample seeding parameter and TaskOrigin definition)
+- Verdict: delete now
+- Merged from: Q14-62, Q14-86
+- What it is, and which older thing it serves: Two implementation types still have exports for former callers.
+- Places:
+  - `tools/sample-instance/stub-provider.ts:20` (StubProvider) remove only export. Keep the interface for startStubProvider at `tools/sample-instance/stub-provider.ts:63`.
+  - `src/features/ai/core/ai-task-writes.ts:24` (NewTask) remove only export. Keep the type for insertTask at `src/features/ai/core/ai-task-writes.ts:35`.
+- Proof: 6a584e54 removed seed.ts's StubProvider import and stub parameter. d912940c removed the NewTask import and TaskOrigin's Pick introduced in 87d93607.
+- What you tried to save it: The module consumers at `tools/sample-instance/seeded.ts:12`, `src/features/ai/core/ai-tasks.ts:22` and `src/features/ai/core/bot-task-start.ts:13-14` import values or TaskPurpose. NewTask at `src/core/ai-tasks/ai-task-lifecycle.ts:87` is local. Neither removed export has a runtime value or re-export.
+- Must keep working, and how to check it: Typecheck the sample and both AI task callers with their existing signatures.
+- Step first: none
+- Goes before or with: independent of T30-16 and R2-T30-1
+- Rough lines that go: two export keywords
+
+### R5-T30-5 Empty address list for a listed interface
+- Verdict: stays (an independent judge: Empty address list for a listed interface: At `src/targets/node/network.ts:33-36` a new assertion replaces optional mapping to narrow Node's possibly undefined dictionary values.)
+- Merged from: S02-10
+- What it is, and which older thing it serves: An unreachable substitute in the container adapter, from 72853412 (#899, 2026-12-01).
+- Places:
+  - `src/targets/node/network.ts:33-36` (ownAddresses): drop the optional map and empty list. Require a defined entry before mapping its addresses. Throw if an entry violates that invariant.
+- Proof: Inspected Node 26.15.1's built-in os.networkInterfaces. It creates each key with an array and pushes subsequent records into it. Object.values visits present keys only. The NodeJS.Dict type also accounts for arbitrary missing keys.
+- What you tried to save it: No interfaces produces zero iterations. A failed system call throws, as it actually did in the sandbox. Keep the refusal at :48-55. The Worker uses a separate adapter.
+- Must keep working, and how to check it: Retain refusal of the machine's own IP and hostname. Run node-network-encoding and fetcher-private-host.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one fallback expression
+
+### R5-T30-6 Status zero for a missing Node response status
+- Verdict: stays (an independent judge: Status zero for a missing Node response status: At `src/targets/node/network.ts:111-125` the proposed destroy and reject branch replaces a type fallback because WireResponse requires a number at `src/core/kernel/network.ts:27`.)
+- Merged from: S02-11
+- What it is, and which older thing it serves: An unreachable substitute in the HTTP client, introduced by c66a93c9 (#16, 2026-11-05) and moved by 11fba7c4 (#304, 2026-11-12).
+- Places:
+  - `src/targets/node/network.ts:111-125` (exchange): use response.statusCode directly. Narrow its optional type first by destroying the response, rejecting and returning if undefined, as for unsupported encoding.
+- Proof: The callback at :99-111 belongs only to http.request or https.request. In Node 26.15.1 internal/http/common sets incoming.statusCode before parser.onIncoming, and internal/http/client then emits response. The shared IncomingMessage type also describes server requests.
+- What you tried to save it: Transport and parse errors go to the error handler at :129-131. An actual numeric status, even zero, is unaffected. Worker responses bypass this code.
+- Must keep working, and how to check it: Preserve status, headers, decompression and timeout errors. Run node-network-encoding.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one fallback expression
+
+### R5-T30-7 Undeclared 500 exemption for the removed Proposal test
+- Class: A (Proposal acceptance fault injection)
+- Verdict: delete now
+- Merged from: S03-1
+- What it is, and which older thing it serves: A test could excuse the next undocumented 500. The only application test using that allowance disappeared with Proposals.
+- Places:
+  - `test/instance.ts:99,108,116,166,170` (Instance) remove the expectFault field, parameter, assignment, binding and argument. Keep checkAnswers(app, demo === true).
+  - `test/declared-answers.ts:87,90,95-100,105-107` (checkAnswers) return void, delete faults and the returned increment function. Always run the existing lazy route lookup and requireDeclared.
+  - `test/declared-answers.test.ts:23,44-50` (answering and exemption test) call checkAnswers(app, false), return { app } and remove just the one-fault exemption test.
+  - `docs/testing.md:41` (Core tests) delete the last sentence about expectFault.
+- Proof: e64fba14 introduced the allowance for topic-accept-units. f83b25e0 deleted its call. The only remaining invocation exercises the allowance itself.
+- What you tried to save it: A declared 500 or default remains valid under requireDeclared at `test/declared-answers.ts:77-84`. No current application test requests an exception.
+- Must keep working, and how to check it: Run declared-answers. Keep the undeclared 500 rejection at `test/declared-answers.test.ts:38-42` and per-app checks at `test/declared-answers.test.ts:52-60`.
+- Step first: none
+- Goes before or with: remove the instruction and API together
+- Rough lines that go: 19
+
+### R5-T30-8 Already expired before plug-in DNS lookup
+- Class: B
+- Verdict: delete now
+- Merged from: S04-15
+- What it is, and which older thing it serves: Unreachable early null result introduced by 8a01648e.
+- Places: `src/targets/node/fetcher-modules.ts:20` (lookedUp) delete only the initial signal.aborted return.
+- Proof: The sole loaded matcher call at `src/features/fetch/core/plugin-fetch.ts:51` runs through beforeDeadline at `src/features/fetch/core/plugin-fetch.ts:77-96`. It returns EXPIRED for an aborted signal or invokes start synchronously. At `src/targets/node/fetcher-modules.ts:128-131,36-42` the URL and host checks run synchronously through lookup entry. The owner's matcher runs only after the await.
+- What you tried to save it: Each subsequent plug-in repeats the deadline check. No timer can fire between the check and lookup entry. Cancellation during DNS remains possible.
+- Must keep working, and how to check it: Keep the abort listener, DNS callback and post-await timeout at `src/targets/node/fetcher-modules.ts:22-32,44` and the public-host checks. Run fetcher-private-host and fetcher-plugins.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2
+
+### R5-T30-9 Synthetic task histories and partial test rows
+- Verdict: stays
+- Merged from: Q12-17 (beyond T30-4), Q12-18
+- What it is, and which older thing it serves: The obsolete executor strings are covered by T30-4. The remaining suggestions tidy fixtures or narrow a transition matrix. They remove no older reader or unused helper.
+- Places:
+  - `test/ai-task-lifecycle.test.ts:34-39,54,149-153,198-202,226-228,273,285-289` (STAGES, MODEL, MOVES, CASES, unmoved): follow T30-4 for MODEL, R2-T30-3 for expiry and T17-1 for release wake if applicable. Keep the matrix. The two identical x-intake arguments test equality of a supplied kind, not recognition of a historical spelling.
+  - `test/write-order.test.ts:31` and `test/x-withdraw-order.test.ts:54`: follow T30-4. Keep the withdrawal sentinel.
+  - `test/digest-state.test.ts:167-172`: keep both CLI refusal examples. Changing placeholder inputs to empty text is fixture realism only.
+  - `test/digest-placed.test.ts:214-237` (SENT and contexts): keep the nested id and digest pairs and deletion assertions.
+  - `test/provider-change-reopens.test.ts:178-192` and `test/digest-withdrawn-wait.test.ts:44-52`: keep the waiting tasks for reply withdrawal and job wakeup.
+  - `test/grok-bot-provider-fixtures.ts:104-115` (occupyBot): keep the occupied slots.
+  - `test/bot-task-rows.ts:42-51` (insertedTask) and `test/x-intake-answer.test.ts:127-140`: keep the foreign kind for wrong-route refusal. Follow T30-2 for the executor argument.
+- Proof: CLI tasks start without callback data (`src/features/ai/core/ai-tasks.ts:51-64`). The matrix deliberately crosses events with every stage to check SQL moves and non-moves (`src/core/ai-tasks/ai-task-lifecycle.ts:24-40,143-148,220-230`). Changing only the expected source stages would make the matrix assert that some actual writes do nothing. The real bot needs sent, reported and answered states. CLI no-json is still produced at `src/targets/node/codex-protocol.ts:158`.
+- What you tried to save it: Checked whether the reduced rows force acceptance of obsolete contexts. Work creation serializes full objects (`src/features/ai/core/bot-task-kind.ts:34`). Withdrawal needs the nested reference (`src/core/ai-tasks/ai-task-state.ts:30`), capacity counts outstanding replies (`src/features/ai/core/bot-task-start.ts:64`), and the wrong kind is rejected before decoding (`src/features/x/core/x-intake-answer.ts:100`). Adding omitted fields or replacing a label is test tidying only.
+- Must keep working, and how to check it: Keep completion, expiry, provider change, Digest withdrawal, capacity and unsupported-task coverage in the named files. The wrong-route case passed in x-intake-answer.
+- Step first: none
+- Goes before or with: apply the existing executor, input_revision and expiry entries independently
+- Rough lines that go: 0 additional
+
+New removals: 12, new places or corrections: 2, new unsure: 0, new stays: 1
+
+### R5-T30-101 Missing first field after splitting a string
+- Verdict: stays (an independent judge: Missing split prefix: `tsconfig.json:12` makes indexed split results optional. Replacing the defaults with delimiter searches and slicing rewrites prefix extraction.)
+- Merged from: S18-4, S22-10, S24-11
+- What it is, and which older thing it serves: Four impossible defaults for literal delimiters. No older format identified.
+- Places:
+  - `tools/release-publish.ts:30-31` (commitRelease): take the prefix before the first space without defaulting to 100644.
+  - `test/session-revocation.test.ts:23` (signedInCookie): take the prefix before the first semicolon without defaulting to empty.
+  - `test/activation-fixture.ts:113` (jar.cookie): keep the set guard and take the same prefix without falling back to the old cookie.
+  - `test/guarded-delete-session.test.ts:42` (name): take the prefix before the first equals sign without a default.
+- Proof: Each split has a nonempty string separator and no limit. Use slice up to indexOf, taking the full string if absent, to keep a string under tsconfig.json:12. Origins in order are bef6b4c2 (#826, 2026-11-28), 0d1ad16f (#1085, 2026-12-18), 16b3da46 (#1144, 2026-12-24) and c458c58e (#1375, 2026-12-28).
+- What you tried to save it: Empty output and leading delimiters give an empty string. A failed Git command throws at tools/release-git.ts:38-46. Missing cookies are handled before splitting at session-revocation.test.ts:19 and activation-fixture.ts:113.
+- Must keep working, and how to check it: Compare ordinary, empty and delimiter-free prefixes, preserve executable modes and run session, activation and guarded delete tests.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 4 expressions
+
+### R5-T30-102 Missing element after counting one release input
+- Verdict: stays (an independent judge: Missing singleton: `tools/release-changelog.ts:36-37,56-57`, `tools/release.ts:203-204` and `tools/release-plan.ts:159-160` need type narrowing after array access. A tuple guard replaces the existing checks.)
+- Merged from: S18-8
+- What it is, and which older thing it serves: Redundant undefined alternatives on dense arrays from the release tools, introduced with bef6b4c2 (#826, 2026-11-28).
+- Places:
+  - `tools/release-changelog.ts:36-37,56-57` (unreleasedNotes, releaseSection): narrow found to a singleton tuple by length and destructure after the guard.
+  - `tools/release.ts:203-204` (command): do the same for positionals.
+  - `tools/release-plan.ts:159-160` (tag): apply the same check here too.
+- Proof: The flatMaps at release-changelog.ts:20-22,52-55 emit only indexes or objects. Both CLIs get positional strings from Node parseArgs at tools/release-versions.ts:22-27.
+- What you tried to save it: Missing or repeated headings and arguments still fail the exact-count checks. A missing headline leaves a present object. No caller injects sparse arrays.
+- Must keep working, and how to check it: Typecheck and check zero, one and two matches, including heading index zero and a tag without a headline. Keep usage errors and empty-notes rejection.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 4 conditions
+
+### R5-T30-103 Unread third quote ID only
+- Class: B
+- Verdict: delete now
+- Merged from: S20-18, S23-12
+- What it is: One unused fixture element since e6f10e3a.
+- Places: `test/x-api-map.test.ts:88` (chain) delete just the third string.
+- Proof: Every use at `test/x-api-map.test.ts:92-127` reads index 0 or 1. The second quote at `test/x-api-map.test.ts:108` has no outbound link. Nobody reads the length or iterates chain.
+- What you tried to save it: The missing lookup at `test/x-api-map.test.ts:127` still references the second ID. Leave out the tuple and default changes here, at `smoke/saved-page-flow.ts:32-36,129` and at `test/x-posts.test.ts:283-307`. Those only address indexed-access typing under `tsconfig.json:12`.
+- Must keep working, and how to check it: Run the quote-chain case at `test/x-api-map.test.ts:87` for both lookup outcomes.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one literal
+
+### R5-T30-104 Scheduled X check without a job ID
+- Verdict: stays
+- Merged from: S21-5
+- What it is, and which older thing it serves: A refusal to poll or end an unidentified remote job, present since 337c131f (#963, 2026-12-06).
+- Places:
+  - `src/features/x/core/x-check-step.ts:138` (steppedBatch): retain the null guard.
+- Proof: Valid scheduled runs always have IDs. x-check.ts:18-27 separates manual runs, x-check-state.ts:88-89,151-152 records running with the ID, and migrations/0000_library.sql:895 enforces the pairing. test/clock-set-back.test.ts:82-105 also supplies an ID.
+- What you tried to save it: A corrupt running row would pass null to failedBatchJob at :141 or readJob at :146 with a token. The guard stops the operation. Replacing it with an invariant rejection would keep the same check. No older row is interpreted or repaired.
+- Must keep working, and how to check it: Verify no remote call for a missing ID, manual continuation without one and scheduled timeout with one in clock-set-back. Preserve the separate missing-token handling.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0
+
+### R5-T30-105 Untimed answer for a log reset without recovery
+- Verdict: stays (an independent judge: Untimed reset: `src/features/access/core/owner-keys.ts:114-128,156-158,178` needs nullable recovery for configured resets. The proposed proof union re-encodes the correlation for TypeScript.)
+- Merged from: S21-15
+- What it is, and which older thing it serves: Impossible combination of a successful log proof and a null recovery object, from f9abb515 (#997, 2026-12-10).
+- Places:
+  - `src/features/access/core/owner-keys.ts:114-128` (resetKeyAnswer): take a discriminated proof with required recovery for the log case. Branch on the proof alone.
+  - `src/features/access/core/owner-keys.ts:156-158,178` (resetOwnerKey): capture the admitted recovery with the log proof before awaiting issuance. Pass nullable recovery for configured resets.
+- Proof: The only caller sets fromLog true only when recovery?.admits returns true. Invalid proofs return before issuance.
+- What you tried to save it: Concurrent resets can supersede issuance but cannot reassign this invocation's recovery reference. A configured reset can coexist with recovery and must still close pending activation.
+- Must keep working, and how to check it: Run test/owner-key-reset.test.ts and test/reset-wait.test.ts. Verify timed activation for log proof and immediate issuance for configured proof.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 alternative
+
+### R5-T30-106 Unread creation flag on grouped saves
+- Class: B
+- Verdict: delete now
+- Merged from: S25-5
+- What it is: The group result forwards an unread creation flag. The current projection dates to 6cf88764.
+- Places: `src/features/item/core/pasted-item.ts:52,80-83` (queuedGroup) delete created from the result type, mapping destructure and returned object. Keep the queued wrapper and its item and opened fields. No caller edits needed.
+- Proof: The sole consumer at `src/features/paste/core/item-queue.ts:111-137` (writeRun) reads queued.opened and queued.item and derives added or known from the run entry. The budget guard at `src/features/access/core/agent-token-budget.ts:114-121` adds a write without inspecting the flag.
+- What you tried to save it: A racing insert invalidates the guard at `src/features/paste/core/item-save.ts:76-86`. Keep the actual insert at `src/features/item/core/pasted-item.ts:59,109` and single-save results used at `src/features/paste/core/item-queue.ts:67-74` and `src/features/paste/core/item-save.ts:118`.
+- Must keep working, and how to check it: Check ordering, jobs, budget, races and repeated links at `test/batch-new-links.test.ts:65-188` and statement result mapping at `test/batch-results.test.ts:31`.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one field in three places
+
+### R5-T30-107 Second failure result for bot setup
+- Class: A (removed Reddit account and AI provider notice loaders)
+- Verdict: delete now
+- Merged from: S27-3
+- What it is: The hook supplied a fallback for rejecting reads. Commit 1a54df54 removed useRedditNote and 623d12bd removed the last rejecting caller, useProviderNotice, whose readNotice awaited fetchAiSettings directly.
+- Places: `web/src/bot-setup/BotSetupPage.tsx:11,23` (FAILED, BotSetupPage) remove the constant and third argument. At `web/src/base/use-read.ts:6,15-21,29` (useRead) drop failed, its effect dependency and the try/catch, retaining the awaited read, abort check and cleanup.
+- Proof: The sole caller passes readBotSetup at `web/src/bot-setup/BotSetupPage.tsx:13-23`. Each Promise.all input goes through settled at `web/src/base/loaded.ts:7-15`, which returns a failure value even for synchronous throws.
+- What you tried to save it: Aborts, bad responses and two failures still resolve to a pair of results. An unmounted component still ignores the answer.
+- Must keep working, and how to check it: Open Bot setup with each request failing separately, both failing and unmount during loading. Preserve partial success and suppress stale updates.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 7
+
+### R5-T30-108 List retry with no target
+- Verdict: stays (an independent judge: List retry: `web/src/library/ItemRowParts.tsx:62-68` already gates the button. The nullable result at `web/src/paste/use-paste.ts:36-46` still needs narrowing, which the proposal moves out of `web/src/frame/use-list-actions.ts:139-145` through new callback signatures.)
+- Merged from: S28-2
+- What it is, and which older thing it serves: A button callback can nominally focus a row without enqueueing a retry, from 623d12bd (#1443, 2026-12-30).
+- Places:
+  - `web/src/library/ItemRowParts.tsx:30,44-47,62-68` (StatusProps, Retry, Failed): resolve retryTargetOf(item) in Failed. Render Retry only for a target and pass that target and the row ID to tryAgain.
+  - `web/src/library/ItemRow.tsx:18` (tryAgain): accept id and SaveTarget, importing the type from store/api.
+  - `web/src/frame/use-list-actions.ts:5,9,139-145` (tryAgain): drop Item and retryTargetOf imports, accept id and SaveTarget, attend and enqueue unconditionally.
+- Proof: Only the button calls this list action. It captures the same item checked for non-null retry. src/core/contract/shown-status.ts:35-51 permits paste or digest there and web/src/paste/use-paste.ts:36-46 maps both to targets.
+- What you tried to save it: Refreshing the list cannot change an already captured item. Keep the null case for non-retryable rows and the separate ReaderNote.tsx:49 path.
+- Must keep working, and how to check it: Check both retry types, owner-only visibility, absent button for null and focus after pressing.
+- Step first: none
+- Goes before or with: R4-T30-2 changes the same attend call
+- Rough lines that go: 1 conditional
+
+### R5-T30-109 Taking a newer note after a terminal answer
+- Class: B
+- Verdict: delete now
+- Merged from: S32-7
+- What it is: A terminal-state exclusion in take-newer that can never run on a terminal state, present since c12384c7.
+- Places: `web/src/reader/note-state.ts:124` (noteReducer) delete only the final isOver(state) term.
+- Proof: cleanNote starts with newer null at `web/src/reader/note-state.ts:22-24`. Both terminal transitions clear newer at `web/src/reader/note-state.ts:69-72`, so the first condition already returns. Typing preserves that null at `web/src/reader/note-state.ts:83-98,116-119`.
+- What you tried to save it: Late reads stop at `web/src/reader/note-state.ts:104`. A competing answer sets idle at `web/src/reader/note-state.ts:73-74`. Keep the saving guard because send can retain newer at `web/src/reader/note-state.ts:120-121`.
+- Must keep working, and how to check it: Run `test/note-orders.test.ts:235-236` and check conflict, send, gone or library-changed, late read and take-newer preserve the terminal draft.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one condition
+
+### R5-T30-110 Original tree after an empty root rewrite
+- Verdict: stays (an independent judge: Empty root rewrite: `web/src/reader/highlight-marks.ts:141-156,167` returns an array. Removing the indexed-access default requires a replacement single-node function for the root.)
+- Merged from: S32-11
+- What it is, and which older thing it serves: Unreachable Markdown tree fallback, cbe7e6f7 (#198, 2026-11-10).
+- Places:
+  - `web/src/reader/highlight-marks.ts:141-156,167` (rewrite, rehypeMarks): factor the uncut branch into a single-node function and call it directly on the root. Keep recursive child slicing.
+- Proof: PostText.tsx:48 installs the plugin on the Markdown root. src/core/contract/text-projection.ts:188-195,241-249,254-270 projects text, raw and image nodes, never the root. Uncut nodes produce exactly one result.
+- What you tried to save it: Empty Markdown, missing children and spans with no matching piece all take the single-node path. Child slices may still contain several nodes.
+- Must keep working, and how to check it: Render marked text, adjacent images, empty content and unmatched spans. Preserve child ordering and gap handling.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 1 fallback
+
+### R5-T30-111 Job specifications without any input columns
+- Class: B
+- Verdict: delete now
+- Merged from: S36-8
+- What it is: An unused SQL NULL alternative for an empty CASE list, introduced in 974e42de.
+- Places: `src/core/jobs/job-engine.ts:35` (inputCase) return caseOnKind(whens) directly.
+- Proof: Both selectors at `src/core/jobs/job-engine.ts:49-50` have a Digest arm. Digest is an Item job at `src/core/contract/job-contract.ts:5`. Production uses HANDLERS at `src/core/compose/jobs.ts:6` and `src/core/compose/job-handlers.ts:10-17`. The handler at `src/features/digest/core/digest-job.ts:32` provides both columns through DIGEST_INPUT at `src/features/digest/core/digest-input.ts:47-51`.
+- What you tried to save it: `test/job-claims.test.ts:26` and `test/x-verify-job.test.ts:36` use HANDLERS. `test/job-endings.test.ts:105-114` preserves Digest input when overriding attempt. Empty tables and missing supplied rows affect query results only.
+- Must keep working, and how to check it: Run those three tests. Preserve implicit SQL NULL for unmatched kinds and missing supplied rows.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one alternative
+
+### R5-T30-112 Partial bot report treated as unreported
+- Verdict: stays (an independent judge: Partial bot report: `src/core/schema/threadsift-bot-tables.ts:24-25` couples nulls, but `src/features/ai/core/bot-install.ts:22-34` needs narrowing for the inferred row. New corruption validation replaces the checks and changes how malformed rows are handled. No compatibility conversion is established.)
+- Merged from: S38-14
+- What it is, and which older thing it serves: The normal unreported result also accepts a populated version without skill version or report time, d64a5542 (#847, 2026-11-29).
+- Places:
+  - `src/features/ai/core/bot-install.ts:22-34` (BotRow, stateOf): distinguish a complete report from an all-null triple. Return unreported only for an absent row or empty triple. Reject inconsistent data at the row boundary instead of giving it a normal state.
+- Proof: src/core/schema/threadsift-bot-tables.ts:24-25 and migrations/0000_library.sql:772 couple all three null flags. bot-install.ts:69-71,88-93 changes settings or token alone. :105-108 writes the entire report at once.
+- What you tried to save it: Token rotation and concurrent reports leave a complete or empty triple. test/backup-tables.test.ts:48 excludes this state from library data. Preserve corruption rejection and the constraint.
+- Must keep working, and how to check it: Run test/bot-install.test.ts for no row, settings only, mismatched skill and complete reports. Verify partial writes fail.
+- Step first: On each Instance run `SELECT id FROM threadsift_bot WHERE (version IS NULL) <> (skill_version IS NULL) OR (version IS NULL) <> (reported_at IS NULL);` If any row appears, have the linked bot report afresh to replace the entire triple. Verify zero rows before switching. Preserve token and auto-install settings.
+- Goes before or with: independent
+- Rough lines that go: 2 fallback terms
+
+### R5-T30-113 Missing Item with selected Highlights during Restore
+- Verdict: stays (an independent judge: Restore without an Item: `src/features/item/core/highlight-anchoring.ts:54-69` makes the missing-owner list empty. Removing the guards at `src/features/item/core/highlight-restored.ts:12-22,31-41` requires threading a second ID through both calls at `src/features/item/core/highlight-restored.ts:67-69` to satisfy the numeric type.)
+- Merged from: S44-7
+- What it is, and which older thing it serves: Two impossible null alternatives after selecting Highlights, d912940c (#1400, 2026-12-28).
+- Places:
+  - `src/features/item/core/highlight-restored.ts:12-22,31-41` (postDisplay, commentDisplay): accept the requested numeric itemId for the text reads. Keep only the wanted and nonempty-ID guards.
+  - `src/features/item/core/highlight-restored.ts:67-69` (displayed): pass the same itemId used at :66 to both helpers.
+- Proof: src/features/item/core/highlight-publish.ts:26-27,33-41 restricts the snapshot to that ID. highlight-anchoring.ts:54-69,115 returns an empty highlight list for a missing owner. Neither selection succeeds in that case.
+- What you tried to save it: Restore passes no custom snapshot. A concurrent deletion cannot change the captured list. Keep the missing-text, size and precondition checks, including anchorsHold at highlight-anchoring.ts:72-79.
+- Must keep working, and how to check it: Run test/restore-highlights.test.ts for post and comment anchors. Check missing owner produces no text reads and unchanged byte accounting.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 2 terms
+
+New removals: 4, new places or corrections: 2, new unsure: 0, new stays: 4
+
+### R5-T30-201 Empty response map in the API test helper
+- Class: B
+- Verdict: delete now
+- Merged from: S47-8
+- What it is, and which older thing it serves: The helper accepts an operation without responses and substitutes an empty map. No older document is involved.
+- Places: At `test/declared-answers.ts:14` remove `.optional()` from the responses record in `DocumentSchema`. At `test/declared-answers.ts:54` remove `= {}` from the destructuring in `routesOf`.
+- Proof: `test/declared-answers.ts:33` enumerates each registered route's response keys before the cache lookup. Line 47 parses only the app's generated document. `src/http/served-document.ts:28` also enumerates responses. Demo mode at `src/http/served-document.ts:112-116` deletes individual statuses or installs a replacement map.
+- What you tried to save it: The test apps at `test/declared-answers.test.ts:10,18` supply maps too. A missing map would now fail parsing. An empty map still fails the status assertion when exercised.
+- Must keep working, and how to check it: Keep undeclared status failures and the single injected 500 allowance at `test/declared-answers.ts:81-83,95-96`. Check `test/declared-answers.test.ts` and `test/openapi.test.ts`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: parts of 2
+
+### R5-T30-202 New bot credential while an answer is returning
+- Verdict: stays
+- Merged from: S47-10
+- What it is, and which older thing it serves: A script concurrency test stages a second delivery under the same numeric id. It tests local files, not a server transition.
+- Places:
+  - `test/bot-task-orders.ts:148-155,204-209,273-275,289-313` (`OneTask`): keep the staged credential change and overlap checks.
+  - `test/bot-task-fixtures.ts:127-137` (`acceptedByBot`): keep staging the new credential.
+- Proof: A fresh Instance has its own incrementing id sequence (`src/core/schema/ai-task-tables.ts:12`). Reusing a bot directory can collide with an earlier task number. Setup preserves the directory and done files last seven days (`bot/setup.md:8-11`). The script locks by id but compares the credential hash at `bot/scripts/threadsift.sh:516-525,548,937-949`. An id-only done check could suppress a new task. A late cleanup without locking could remove its token. The walk deliberately holds a landed answer in 7201a96f (#1396, 2026-12-28).
+- What you tried to save it: The finder is right about one database. `credentialRenewed` at `src/core/ai-tasks/ai-task-lifecycle.ts:103-108` requires `UNSENT` at `src/core/ai-tasks/ai-task-state.ts:22-26`. Clearing the timestamp simulates a different delivery for the script. It does not show that the server permits renewal after acceptance.
+- Must keep working, and how to check it: `test/bot-script-tasks.test.ts:90-92` exercises the walk. The late answer must leave the newer token, and two simultaneous opens must fetch only once.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R5-T30-203 Missing table details in the stored-state checker
+- Verdict: stays (an independent judge: Missing table details in the stored-state checker: `tools/checks/writes/stored-state-rules.ts:244-246,383` needs narrowing for array and map lookups. The proposed slice, exception and string conversion replace the existing guards despite paired registration at `tools/checks/writes/write-graph.ts:232-240`.)
+- Merged from: S51-5
+- What it is, and which older thing it serves: The checker silently treats a known table as missing or emits a blank source location. No older graph is loaded.
+- Places:
+  - `tools/checks/writes/stored-state-rules.ts:244-246` (`readBy`): take the prefix with `column.slice(0, column.indexOf("."))`. Get the columns, throw on a broken graph invariant to narrow the map result, and use `columns.every(…)` directly.
+  - `tools/checks/writes/stored-state-rules.ts:383` (`unreadEndTimes`): interpolate `String(tablePlaces.get(table))` without the empty fallback.
+- Proof: The only mention writer at `tools/checks/writes/write-graph.ts:767-769` prefixes a resolved table identifier and dot. Lines 499-520 require a held table, and 232-240 register its place and columns together. The checker originated in 15868267 (#1384, 2026-12-28), with the rules split in 5a4f4fcb (#1430, 2026-12-29).
+- What you tried to save it: A computed member can lose its column name but keeps the prefix. A name supplied by a rule can really be missing, so keep the independent lookup at `tools/checks/writes/stored-state-rules.ts:346`.
+- Must keep working, and how to check it: Identity-only tables still count as links and unread deadlines have locations. Run `check:stored-state` and `test/stored-state-rules.test.ts`.
+- Step first: none
+- Goes before or with: T27-6 leaves both checks intact.
+- Rough lines that go: three fallback expressions, no net line saving in the checked version
+
+### R5-T30-204 Retry callback for a manual Reddit text edit
+- Verdict: stays (an independent judge: Retry callback for a manual Reddit text edit: `src/features/item/core/pasted-text.ts:107,132-138` never invokes the callback, but `src/features/item/core/publish-sequence.ts:104,125` requires it for the shared outcome. Removing it requires a new helper or a changed contract and moving `tools/checks/writes/derived-rows.ts:252`. Real retries remain at `src/features/item/core/supplied-publish.ts:121` and `src/core/jobs/job-finish.ts:232`.)
+- Merged from: S55-3
+- What it is, and which older thing it serves: Manual edits construct a recursive job retry that cannot run. It came with manual text editing in fdecfec6 (#1447, 2026-12-30).
+- Places:
+  - `src/features/item/core/publish-sequence.ts:100-128` (`storedSequence`): extract `guardedSequence(db, at, sequence, taken?)` to do the same anchoring and return `writes: anchored.writes`, `files: sequence.files` and the combined SQL `holds`. Keep `storedSequence` as the wrapper that attaches `precondition: { holds, rebuild }`.
+  - `src/features/item/core/pasted-text.ts:8,27,86-87,107,132` (`textOutcome`, `storedText`): drop the anchored type import and return annotation, import and call the shared guarded function, drop the recursive argument and use `outcome.holds`.
+  - `tools/checks/writes/derived-rows.ts:252` (`DIGEST_AHEAD`): move the exemption from `#storedSequence` to `#guardedSequence` in the same file path. Keep line 251.
+- Proof: The sole consumer at `src/features/item/core/pasted-text.ts:122-143` commits the writes and guard. A conflict re-reads current state and returns a result. Only the resulting open job rows reach the queue. The stored-state check failed on the old exemption and passed after the move.
+- What you tried to save it: Fetch jobs at `src/features/item/core/item-publish.ts:90-108` and supplied threads at `src/features/item/core/supplied-publish.ts:65-86,121` need retries. Keep both callbacks and the job retry at `src/core/jobs/job-finish.ts:232`. Anchoring preserves the files from the sequence at `src/features/item/core/highlight-anchoring.ts:93-105`.
+- Must keep working, and how to check it: Two simultaneous edits still produce one winner. Keep the library, revision, text and Highlight guards. Run `test/pasted-text.test.ts`, `test/supplied-thread-race.test.ts` and both write checks.
+- Step first: none
+- Goes before or with: Coordinate the exemption name with T11-1, which refers to the same entry.
+- Rough lines that go: one closure and a type annotation. The shared function split adds lines overall.
+
+### R5-T30-205 X check lease result
+- Verdict: stays
+- Merged from: U2-31
+- What it is, and which older thing it serves: The lease returns the work's result or null when the work cannot finish under the lease. Current tests consume both distinctions.
+- Places:
+  - `src/features/x/core/x-check-lease.ts:47-75` (`underCheckLease`): keep the generic result, failure sentinel and awaited cleanup.
+  - `test/clock-set-back.test.ts:55-75` (`claimedRun`): keep the assertion on the returned claim.
+  - `test/x-lease-apply.ts:50-66` and `test/x-withdraw-marks.test.ts:151-155`: keep the held-lease check, application counts and paired decisions.
+- Proof: The first assertion would receive undefined instead of `claimed` after a clock rollback. The withdrawal test inspects both concurrent reservations. The lease dates to 84327930 (#1070, 2026-12-15).
+- What you tried to save it: Scheduled and manual runs discard the value at `src/features/x/core/x-check.ts:35` and `src/features/x/core/x-check-manual.ts:151`. Moving actual reads into mutable fixture variables merely relocates the result tracking.
+- Must keep working, and how to check it: Run the clock rollback and withdrawal tests above, including the over-limit case.
+- Step first: none
+- Goes before or with: R4-T23-1 concerns the claim guard separately.
+- Rough lines that go: 0
+
+### R5-T30-206 X settings poll completion values
+- Verdict: stays
+- Merged from: U2-33
+- What it is, and which older thing it serves: The two continuations settle a refresh regardless of read failure. Changing the ignored completion value alone is naming or style only.
+- Places:
+  - `web/src/settings/use-x-settings.ts:24-32,56-68` (`request`, `poll`): keep both continuations and the wait for both reads.
+- Proof: `web/src/base/use-polling.ts:19-26` clears the in-flight flag on settlement. `web/src/settings/use-x-token-form.ts:74,95` discards the promise. Removing the success return failed Oxlint's `promise/always-return`. The helper dates to 2581b855 (#921, 2026-12-04).
+- What you tried to save it: A failed read must still settle quietly, or a discarded refresh can reject and a poll can finish before the other read. Returning undefined in place of null still produces two ignored values.
+- Must keep working, and how to check it: Fail one settings read while the other is pending. No unhandled rejection or overlapping poll should occur. Keep the abort check.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R5-T30-207 Missing skill version after a bot report
+- Class: B
+- Verdict: delete now
+- Merged from: U3-62
+- What it is, and which older thing it serves: One condition in `stateOf` treats a partial report as unreported. No older report is involved.
+- Places: At `src/features/ai/core/bot-install.ts:28` delete only `row.skillVersion === null ||`.
+- Proof: The CHECK at `src/core/schema/threadsift-bot-tables.ts:23-26` and `migrations/0000_library.sql:772` forces all three report fields to be null together. Inserts and upserts at `src/features/ai/core/bot-install.ts:69-72,88-94` leave the trio untouched. `reportBotInstall` at line 106 sets all three atomically. The report schema requires the skill at `src/core/contract/bot-install-contract.ts:35`.
+- What you tried to save it: Keep the database constraint and input validation. The condition neither rejects corrupt input nor narrows a required output field. A staged skill can still differ from the script, so keep the comparison at `src/features/ai/core/bot-install.ts:37`.
+- Must keep working, and how to check it: Keep missing-row, version and timestamp guards at `src/features/ai/core/bot-install.ts:26-29`. Reported states require a numeric timestamp at `src/core/contract/bot-install-contract.ts:50`. Check typechecking and `test/bot-install.test.ts`.
+- Step first: none
+- Goes before or with: T17-2 concerns a separate state.
+- Rough lines that go: 1
+
+### R5-T30-208 Hyphen in a test task kind
+- Verdict: stays
+- Merged from: U5-12
+- What it is, and which older thing it serves: Naming or style only. The test supplies an arbitrary matching kind to a generic exclusion.
+- Places:
+  - `test/ai-task-lifecycle.test.ts:286-288` (`unmoved`): keep both tests. Using `X_INTAKE_TASK` would be optional.
+- Proof: `src/core/ai-tasks/ai-task-lifecycle.ts:143-148` compares the supplied string and independently excludes release wakes. The column accepts text at `src/core/schema/ai-task-tables.ts:13`. The test spelling entered in 37d4adba (#1276, 2026-12-26). History shows no corresponding old production kind.
+- What you tried to save it: The real caller at `src/features/ai/core/bot-provider.ts:25` supplies `x_intake` from `src/core/contract/x-intake-contract.ts:8`. No parser or alias accepts a special hyphenated form. Renaming both test inputs removes no path.
+- Must keep working, and how to check it: `test/ai-task-lifecycle.test.ts` must preserve the matching task and a release wake of another kind.
+- Step first: none
+- Goes before or with: T30-4 changes a different fixture value.
+- Rough lines that go: 0
+
+### CHANGE T30-12
+- From: S05-7, S05-8, S07-13
+- Add places (delete now, no prerequisite):
+  - S05-7 — `test/bot-task-fixtures.ts:143,159,170` (QueuedJob, queuedJob) remove staleRequeues from the Pick and destructuring, bind 0. 28bc8046 removed the Topic overview test that passed 2 through openJobOf. No current direct or forwarded options supply it. Keep attempts and attemptGeneration. The two nonzero counters at `test/bot-kinds-stale.test.ts:40,82` use the separate sentTask override at `test/bot-kinds-fixtures.ts:68`.
+  - S05-8 — `test/bot-task-fixtures.ts:147,157,164-168` (queuedJob) remove the example URL formerly stored even for non-intake jobs. b18827cf switched those jobs to null. Keep address optional for them and require a supplied address for intake before binding. Preserve INTAKE_JOB_KINDS and the constraint at `src/core/schema/job-tables.ts:76`. All fetch calls supply addresses at `test/x-intake-fixtures.ts:49-53`, `test/x-short-link-refetch.test.ts:95` and `test/github-answers.test.ts:274-278`. No x_verify caller uses this helper.
+  - S07-13 — `test/x-intake-fixtures.ts:59,73` (failedIntake) return `Promise<Omit<IntakeTask, "token">>` and omit token from the result. Keep token for sendBotTask at `test/x-intake-fixtures.ts:68` and retain the id. 28bc8046 deleted the failed-task refusal test. The sole remaining caller sentIntake at `test/x-intake-fixtures.ts:76-78` always overwrites token with the fresh credential from acceptedByBot at `test/bot-task-fixtures.ts:127-137`.
+
+### CHANGE T30-12
+- From: S07-14, S20-13
+- Add places:
+  - `test/bot-script-tasks.test.ts:23-24` (local run) drop the env override and call world.folder.run(args, world.env()). Commit 28bc8046 removed both custom-environment calls for unreachable and failing endpoints. All six remaining calls at `test/bot-script-tasks.test.ts:66,70,78,85,98,168` pass only args. Keep the underlying runner's environment parameter.
+  - `test/x-api-fixtures.ts:18,33,59` (PostFields, post) drop the unused createdAt option and bind created_at directly to "2026-11-20T10:00:00.000Z". None of the seven importers (x-api-map, x-api-room, x-api-stored, x-paid-read-once, x-removed-copies, owed-reads, x-check-fixtures) supplies a date override. Preserve the wire date, quotes option and production pagination.
+
+### CHANGE T30-16
+- From: S45-8
+- Add places: `tools/sample-instance/sequence.ts:3-5` (`sequence`), remove the index from the callback type, reducer parameters and call to `run`. Preserve the promise chain.
+- Proof: All ten callbacks consume only the item at `tools/sample-instance/seed.ts:42,59,114,118`, `tools/sample-instance/seed-highlights.ts:22`, `tools/sample-instance/hard-items.ts:86`, `tools/readme-images/render.ts:28,31` and `tools/screenshots/shoot.ts:235,249-251`. None forwards arguments. The index varies but has no reader and needs no replacement.
+- Verdict unchanged, delete now.
+
+### CHANGE T30-12
+- From: U5-21, U5-31, U5-39
+- Add places:
+  - `test/x-lease-apply.ts:47-49,55` (`appliedUnderLease`), remove the sixth parameter and keep its expression as `const deadline = Date.now() + 20_000` before starting the run. Commit 28bc8046 removed the expired-deadline case passing `Date.now() - 1`. None of eleven current calls supplies it. Preserve the fifth argument used at `test/x-withdraw-restore.test.ts:52`.
+  - `test/passkeys.test.ts:31` (`start`), delete only `= {}`. Both callers at `test/passkeys.test.ts:37,97` pass objects, including when the origin property is undefined. The fallback disappears entirely.
+  - `test/x-verify.test.ts:14,18,24,31` (`reply`, `thread`), remove the final parameters and retain `text: "a reply"` and `replies: replies.length`. Commit 28bc8046 removed the tests overriding text and reported counts. All eight replies and both threads at `test/x-verify.test.ts:38,81-88` use the defaults. Preserve parent and ordering cases.
+- Excluded as tidying within this change: S57-9 replaces the split at `test/highlight-note-box.test.ts:37` with new fixture exports at `test/passage-fixtures.ts:8,10`. U5-33 moves the explicit owner and increment into the helpers at `test/item-writers-neighbour.test.ts:56-59` and `test/short-link-alias.test.ts:77-87`. U5-34 moves the same timestamp from a fixture parameter into the output at `test/x-api-fixtures.ts:18,33,59`. These shorten test setup without eliminating a separate behavior or a demonstrated remnant of a removed case.
+- Verdict unchanged for the retained places, delete now. No data or client step.

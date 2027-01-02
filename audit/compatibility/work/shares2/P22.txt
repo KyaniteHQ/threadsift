@@ -1,0 +1,13 @@
+bot/CHANGELOG.md
+bot/README.md
+bot/RELEASE.sha256
+bot/SHA256SUMS
+bot/VERSION
+bot/profile.md
+bot/routines/threadsift-bookmarks.md
+bot/routines/threadsift-webhook.md
+bot/scripts/threadsift.sh
+bot/setup.md
+bot/skills/threadsift-setup/SKILL.md
+bot/skills/threadsift/SKILL.md
+bot/update.md

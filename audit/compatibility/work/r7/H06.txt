@@ -1,0 +1,176 @@
+### H06-1 Split fetch failures to preserve the old OpenAPI order
+- Kind: removal
+- Two lists keep `redirect-stopped` between the same guard failures as before the guard refactor.
+- Places: `src/core/contract/fetch-results.ts:1-10`, `src/core/contract/item-wire.ts:55`, `src/core/schema/item-tables.ts:57`.
+- Proof: a399794a explicitly kept the split only for the served enum order. Both consumers use the words as values. No reader uses their positions. Keep the guard subset and all the current failure words.
+- Needs a step first: none.
+
+### H06-2 Undo that pretends to finish without undoing anything
+- Kind: removal
+- The early success for `!run.wrote` catered for already queued undo jobs from before 1a57abff.
+- Places: `src/features/backup/core/restore-undo.ts:48`, `src/features/backup/core/restore-lifecycle.ts:16-30,173-193`, `migrations/0000_library.sql:1209`, `test/restore-lifecycle.test.ts:51,159-167,213`.
+- Proof: 9b0b8b6e made an unwritten Cancel immediate. b18827cf translated the old undo shortcut to the boolean. Only `undoStarted` enters cancelling, with `wrote = 1`, and nothing clears it. Thus the short Cancel from `cancel-failed`, including the trigger allowance and its test with false, is impossible too. Keep retry from `cancel-failed` to cancelling. Reject an inconsistent row before deleting anything.
+- Needs a step first: finish or resolve outstanding cancellations on each Instance and check for inconsistent undo rows.
+
+### H06-3 Missing tables and an empty undo plan
+- Kind: removal
+- Undo silently skips a missing table specification and finishes the table step if the plan has no tables.
+- Places: `src/features/backup/core/restore-undo.ts:15-37`, `src/features/backup/core/restore-registry.ts:156-200`, `src/features/backup/core/backup-tables.ts:27-29`.
+- Proof: the registry builds the order from the same map's keys and visits only known parents. Missing schema tables throw at construction. At least items is always in the order. The empty dependent list for an individual table and the case where every table has zero rows are real.
+- Needs a step first: none.
+
+### H06-4 Recheck the migration within one Restore job
+- Kind: removal
+- Each saved unit rereads the ledger and can invalidate the job's already opened zip if another build migrates the database.
+- Places: `src/features/backup/core/restore-job.ts:45-58,76-93`, `src/features/backup/core/restore-check-unit.ts:49-68`, `test/restore-steps.test.ts:85-108`, `docs/architecture/export-backup-and-restore.md:36-38`.
+- Proof: 4a79c3ab added mid-run checks because the old records would lose their threads across a migration. No current job changes the ledger. Within a job the selected parts are fixed by `migrations/0000_library.sql:1210-1211`. Retain the initial compatibility refusal, reads needed to open the zip, retry after a failed read, and cancellation without parts.
+- Needs a step first: finish or cancel Restores, stop writers and queue consumers before migration. Otherwise an old job can keep copying against a changed schema.
+
+### H06-5 Failure after writing due to a change of build
+- Kind: unsure
+- The special failed-but-held state lets the owner undo an older run when a subsequent job sees another migration or record layout.
+- Places: `src/features/backup/core/restore-phase.ts:14-48`, `src/features/backup/core/restore-check-unit.ts:102-120`, `src/core/library-hold/restore-hold.ts:20`, `src/features/backup/core/restore-state.ts:176`, `src/core/contract/restore-contract.ts:269`, `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:132-158,183`, `test/restore-object-recovery.test.ts:70-81`, `test/restore-holding.test.ts:10`.
+- Proof: only `other-release` and `other-build` become refused outcomes after check. The tests insert a fictitious migration or seed the failed row. Normal failures pause. A replaced or damaged stored manifest between jobs could also trigger these refusals. Preserve the refusal and the hold unless that case is excluded or safely handled by pause and undo. The other held-message cases at lines 144-155 have no producer even across a release change.
+- Needs a step first: settle old runs, including failed runs with writes. Verify corrupt-part recovery before narrowing this state or the trigger's `failed to cancelling` transition.
+
+### H06-6 Newest-only tests for already exclusive Restore states
+- Kind: removal
+- The newest filter accommodates an older open run left behind by a later one, as was possible before a0b526e7.
+- Places: `src/core/library-hold/restore-hold.ts:18-20`, `src/features/backup/core/restore-lifecycle.ts:82,186`, `test/library-hold.test.ts:35`, `test/restore-lifecycle.test.ts:299-305`, `test/one-digest-migration.test.ts:42-45`.
+- Proof: `src/core/schema/restore-tables.ts:64-66` excludes a second upload while running, paused, cancelling or cancel-failed. `src/features/backup/core/restore-upload.ts:31-38` guards the insert against a failed run with writes too. Neither a paused run retained for resume nor a holding run can be older than a later upload. Keep newest checks for unwritten failures, which can be superseded, and the API's stale-id responses.
+- Needs a step first: verify and reconcile any older holding rows before changing the predicate. Otherwise they could block saves indefinitely.
+
+### H06-7 Previous-format manifest gets a special diagnosis
+- Kind: removal
+- A first parser extracts just the migration even from an otherwise unreadable old format, so it gets the release-specific error.
+- Places: `src/features/backup/core/restore-check.ts:24,49-59`, `test/restore-check-variants.ts:120-129`, `src/features/backup/core/export-format.ts:15,34-40,200`, `test/zip-fixtures.ts:26`.
+- Proof: 71e9f1fc describes this precedence. The fixture sends format 3 and migration 0001. The current manifest requires format 4. Parse once, reject obsolete shapes as format errors, and still refuse mismatched migrations and layouts of valid shapes. A successful migration runner always records a name, so fail an Export with no ledger name instead of producing a null migration that Restore always refuses.
+- Needs a step first: none for refusal. Preserve any needed old archives as in H06-8.
+
+### H06-8 Restore through the pre-Digest image
+- Kind: removal
+- The recovery guide pins `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41` for pre-conversion archives. Related text tells users to restore with an old build and rely on the upgrade chain.
+- Places: `docs/guides/self-hosting.md:167`, `docs/architecture/export-backup-and-restore.md:36`, `web/src/settings/restore-text.ts:106,133`.
+- Proof: the pinned image and two-stage procedure exist for the old archive. A new baseline will no longer provide that conversion. Keep the mismatch warning and the warning about a new empty library's Daily copy.
+- Needs a step first: recover anything needed from older zips with matching builds, convert once, and verify a fresh Export by restoring it.
+
+### H06-9 The migration chain and its old fixtures
+- Kind: removal
+- Replace 0000 through 0008 and their generated history with one current baseline. November's individual 0007–0011 migrations were already folded away by d912940c.
+- Places: `migrations/0000_library.sql:265,368,744`, `migrations/0002_one_digest.sql:1,38,97-153,210-218`, `migrations/0007_agent_change.sql:13`, `migrations/0008_highlight_note.sql:1`, `migrations/meta/_journal.json:1`, `test/migration-fixtures.ts:17`, `test/one-digest-migration.test.ts:17`, `test/tidy-migration.test.ts:16`, `test/change-scope-migration.test.ts:10`, `test/highlight-note-migration.test.ts:16`, `test/daily-copy-races.test.ts:221-237`, `docs/architecture/database-and-search.md:34`.
+- Proof: fresh installs create then dismantle Proposal subjects, legacy jobs, Log, Vault, Reddit account and Connect tables. Conversion fixtures stage obsolete schemas. Preserve final constraints, seed rows, triggers, uniqueness tests, both runners and the empty-database test at `test/d1-migrations.test.ts:11`.
+- Needs a step first: obtain owner approval per `roadmap.md:7`. Rehearse on copies, settle outstanding work, stop both targets' writers, convert each library and ledger once, preserve counters and verify records, files and a fresh round trip.
+
+### H06-10 Reading percentage and its two constraints
+- Kind: removal
+- The percentage column remains because dropping the referenced Items table during the earlier migration would have cascaded deletes.
+- Places: `src/core/schema/item-tables.ts:19-20,30-32,54,66`, `migrations/0000_library.sql:48,55`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`.
+- Proof: 71e9f1fc and `migrations/0002_one_digest.sql:210-218` convert the mark to opened and null out the percentage. It has no current writer or display. Retain the opened mark and its trigger exclusion.
+- Needs a step first: convert any remaining percentages before the baseline, preserving Items and their dependents.
+
+### H06-11 Reddit branch of the comment source CHECK
+- Kind: removal
+- Only the comment table still allows a Reddit source from the two-source design of 4a79c3ab.
+- Places: `src/core/schema/thread-tables.ts:41,63`, `migrations/0000_library.sql:744`, `test/restore-row-rules.test.ts:39-40`, `docs/architecture/database-and-search.md:38`.
+- Proof: `src/core/contract/item-contract.ts:14` lists X alone. Migration 0002 deletes Reddit comments at line 153. Require X as the threads table does at `src/core/schema/thread-tables.ts:33`. The X-only filters at `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12` and `src/features/x/core/x-check-locate.ts:86` then always hold for comments.
+- Needs a step first: account for any remaining Reddit rows and their Highlights in the owner conversion before tightening the CHECK or relying on it.
+
+### H06-12 Reddit-style comment identifiers
+- Kind: unsure
+- Comment identifiers still accept letters, fold case and accept leading zeroes from the old Reddit vocabulary.
+- Places: `src/core/contract/comment-id.ts:5-9`, `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `test/table-rows.ts:61,103`, `test/noted-library.ts:34`, `test/restore-row-rules.test.ts:53`.
+- Proof: current replies use `StatusIdSchema` at `src/core/contract/x-wire.ts:11-14,74` and `src/features/x/core/x-thread.ts:120`. But supplied picks can contain unknown ids and Restore takes plain comment text fields at `src/features/backup/core/backup-tables.ts:37-55`. Check the intended treatment of those inputs and detached Highlight targets before restricting them. Keep Reddit link parsing.
+- Needs a step first: check stored comment references, including lost Highlights and pending supplied Digests, for non-X identifiers.
+
+### H06-13 Old Digest example and Summary fixture
+- Kind: removal
+- The bot still teaches a Summary and a library test deliberately submits one.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/library.test.ts:134-138`, `roadmap.md:27`.
+- Proof: `src/core/contract/digest-schema.ts:27-31` has no such field. Zod discards it as any unknown member. Keep independent clipping and Tag assertions.
+- Needs a step first: refresh the installed skill and release hashes with the bot update.
+
+### H06-14 Old size limits shared with published Digests
+- Kind: unsure
+- The previous 12 points of 1,200 characters still shape the supplied, stored and Reader forms and a Related Items test.
+- Places: `src/core/contract/digest-schema.ts:9-16,29,54`, `src/features/backup/core/restore-digest-cells.ts:27,36`, `test/related-picks.test.ts:18-19,168-188`, `src/features/related/core/related-input.ts:128-140`.
+- Proof: 71e9f1fc explicitly tolerates longer lists. Publication filters to five lines of 200 code points at `src/features/digest/core/fitted-digest.ts:38-50`. The test writes long published rows directly. Current outside callers can still send excess points and pending supplied rows can preserve them. Separate those input limits from published limits. Verify the prompt budget with escaped strings before removing candidate fitting.
+- Needs a step first: inspect published and pending rows, including converted Digests, for longer lists and lines. Preserve text through conversion.
+
+### H06-15 Bot-only unversioned routes
+- Kind: removal
+- `BOT_ADDRESSES` rewrites three old paths for five script commands, with a special path reader on both apps.
+- Places: `src/http/app.ts:15-27`, `src/targets/node/index.ts:7,22`, `bot/scripts/threadsift.sh:31-37`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`, `test-worker/built-worker.test.ts:121`, `smoke/saved-item.ts:24`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: the map itself names each canonical destination under `/api/v1`. Move the script and these four other callers there and drop both exceptions. The unmatched API gate at `src/http/app.ts:48` takes the old paths. Keep unrelated owner and callback routes.
+- Needs a step first: install and verify the updated bot and finish in-flight bookmark sends and saves.
+
+### H06-16 Bot task names left from the wiki
+- Kind: removal
+- Both webhook and task read call a Tidying `proposals`. The skill also lists `topic_overview`, `topic_proposals` and `disagreement_proposals`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `bot/skills/threadsift/SKILL.md:61`, `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: the current job list at `src/core/contract/job-contract.ts:7-30` names tidy. Migration 0002 removes the four old kinds at lines 38 and 97. Use the actual kind in both directions.
+- Needs a step first: finish outstanding tasks and update the installed skill to recognize tidy before switching both senders.
+
+### H06-17 String form of a bot event task id
+- Kind: unsure
+- The script accepts JSON strings as well as numbers before canonical decimal validation.
+- Places: `bot/scripts/threadsift.sh:500-509`, `src/core/contract/grok-bot-contract.ts:173-175`, `src/features/ai/core/bot-task-send.ts:60-66`, `bot/skills/threadsift/SKILL.md:52-54`.
+- Proof: the Instance sends a number and the skill requests the unchanged body. The routine or agent might stringify it in transit. Confirm the type delivered to the file before dropping string acceptance. Keep validation of hostile values and the textual ids of shell arguments.
+- Needs a step first: verify real routine behavior and drain pending events.
+
+### H06-18 Extension fixture for removed Reddit Fill
+- Kind: removal
+- The test posts an array of Reddit responses with `fill: true` solely to expect generic failure.
+- Places: `test/extension-refusals.test.ts:57-63,78-79`, `src/core/contract/save-wire.ts:8-14`, `extension/lib/save.ts:56`.
+- Proof: 1a54df54 removed Fill. The Extension sends a link only and the schema rejects non-string content before the handler. Keep generic invalid-body coverage and the distinct prohibition on supplying a Reddit page.
+- Needs a step first: none.
+
+### H06-19 Extension answer projections left by the former lint rule
+- Kind: removal
+- A one-field projection repeats the complete scopes schema. Another accepts a save response from a build with an absent or incompatible Item.
+- Places: `extension/lib/address-check.ts:11,30`, `extension/lib/save-request.ts:10,18`, `src/core/contract/access-wire.ts:115`, `src/core/contract/item-route-wire.ts:10-13`.
+- Proof: 9a7f5831 added the scopes pick. d912940c explains why the rule required picks and removed it. A current successful save supplies both Item and URL. Checking the full response still gives the Extension the URL and sends malformed successes to the existing failed state.
+- Needs a step first: update the Extension with its Instances.
+
+### H06-20 Daily copy across different builds
+- Kind: removal
+- The build-specific layout hash forces a new copy after an upgrade and disowns work started with an earlier layout.
+- Places: `src/features/backup/core/export-format.ts:137-141`, `src/features/backup/core/daily-copy-rules.ts:12-18,30-36`, `src/features/backup/core/daily-copy.ts:73-75`, `src/features/backup/core/copy-upload.ts:48`, `test/daily-copy-races.test.ts:187-219`, `test/daily-copy.test.ts:36`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: the migration, format and column list are constant in one build. The two race tests change a layout or advance the ledger mid-upload. Preserve bucket identity, refusal of a mismatched database and invalidation on Restore, which empties the layout at `src/core/export-runs/export-state.ts:112-117`. A restored library needs a new copy even without a build change.
+- Needs a step first: stop old copy workers, settle uploads and force a verified fresh copy at cutover. Otherwise an old worker could acknowledge an incompatible copy or the new one could skip its first backup.
+
+### H06-21 Automatic return to an earlier Worker
+- Kind: removal, my choice
+- The recovery half of the live deploy reactivates a previous build when the migration time and deployment history allow it.
+- Places: `tools/live-deploy.sh:19-32,49,68-94`, `test/live-deploy.test.ts:28,45,136-170`, `docs/architecture/ci-releases-and-rollback.md:193`, `docs/architecture/decisions-and-evidence.md:104`.
+- Proof: 5266bb0e introduced generic rollback. The previous deployment lookup, version selection, ledger timestamp comparison and reactivation exist solely to switch back. Losing this means a broken release can stay live until a forward fix. Keep building, migrating, deploying, checking the session and failing the job on error.
+- Needs a step first: choose forward-only failure recovery and plan downtime for failed deploys.
+
+### H06-22 Rollback to a build without passkeys
+- Kind: removal
+- A specific recovery instruction assumes returning to a build whose key change cannot revoke passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:22-24`.
+- Proof: today's key change and reset both revoke passkeys. The extra instruction applies only after running the pre-passkey implementation. Keep the separate warning about restoring a database copy.
+- Needs a step first: if such a rollback and key change occurred, review and remove any surviving old registrations before retiring the warning.
+
+## Looked old but stays
+
+- `src/core/schema/item-tables.ts:72` and `src/core/schema/thread-tables.ts:29-33,59-63` enforce that an X thread or comment really belongs to an X Item.
+- `src/features/backup/core/restore-check-scan.ts:251` checks manifest openItems. The ignored exportedAt field from c069c173 already disappeared.
+- `src/features/backup/core/restore-unit.ts:53,77` compares the undo cursor to fence a stale unit. It still needs to change even though undo finds rows from the tables.
+- `src/features/backup/core/restore-start.ts:97` and `src/features/backup/core/restore-cancel.ts:72` can answer a stale tab naming a superseded run.
+- `src/core/export-runs/export-state.ts:63` and `src/features/backup/core/export-run.ts:93` still mark replaced and cancelled runs for cleanup and hide them from status.
+- `src/features/access/core/tokens.ts:43,222` denies scopes on corrupt data. `src/core/kernel/retry-after.ts:79` reads dates from external services.
+- `src/core/contract/gfm-markdown.ts:9,57` protects current long paragraphs. `src/core/contract/links.ts:148` still handles Reddit comment permalinks.
+- `bot/scripts/threadsift.sh:47-60` reads current 403 messages. `src/features/ai/core/bot-release-wake.ts:51-66` still needs the sample task for automatic updates because ping exits before updating at `bot/scripts/threadsift.sh:514`. The proposed ping replacement in `roadmap.md:26` requires new behavior first.
+- `docs/architecture/ci-releases-and-rollback.md:51-55` protects live traffic against concurrent deploys and reachable previews. Matching gate reuse and docs-only skips concern today's CI inputs.
+
+## Covered
+
+Read all 99 full messages in H06 from 974e42de through 51ff2cb9, in batches. Recovered the middle of an oversized first read with smaller batches. Verified all 99 distinct ids against the list and the tree at d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Compared removed declaration names and compound literals from every diff with current tracked text, then checked surviving names, changed contracts and later replacements by feature.
+
+- Entries 1–39 covered job and task ownership, provider and fetch paths, Digest, Item writes, X and Reddit, files, archive and Restore, wiki, Log, Vault, guards, routes, module moves and lint.
+- Entries 40–59 covered credentials, scopes, status and header changes, IDs, network, variables, Markdown, OpenAPI, test exports, Worker lifetime and Extension answers.
+- Entries 60–73 covered Vault cleanup, Reader, Extension ports, settings, links, paging, CSS, thread and Proposal storage, Restore holds and triggers, and design history.
+- Entries 74–99 covered test consolidation and fixtures, docs, bot, queue wake, shards, gate selection, deployment recovery and dependency changes.
+
+Static inspection only. The name comparison cannot resolve computed references by itself. Some broad searches exceeded the output window and were followed by focused reads. No outstanding commit-message gaps. The uncertain cases above need evidence about storage faults, real stored values or bot delivery that the snapshot alone cannot supply.

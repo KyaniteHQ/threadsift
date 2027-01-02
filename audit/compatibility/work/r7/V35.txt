@@ -1,0 +1,194 @@
+### V35-1 Reading percentage left after switching to opened
+- Kind: removal
+- Drop reading_progress, its range constants, custom column, both checks and its backup exclusion.
+- Places: src/core/schema/item-tables.ts:19,30,54,65 and src/features/backup/core/backup-item-table.ts:31. Also src/features/item/core/item-revision-triggers.ts:8.
+- Proof: 71e9f1fc explains that D1 could not drop the checked column in place. migrations/0002_one_digest.sql:210-212 converts non-null progress to opened and clears it. No current product writer updates it. Keep opened and its default for src/features/item/core/item-insert.ts:27.
+- Needs a step first: Convert any remaining percentages to opened once, preserving existing opened marks. Omit the column in the baseline.
+
+### V35-2 Reddit as a comment source
+- Kind: removal
+- Remove only reddit from thread_comments_source_check. Keep the X check and composite foreign key.
+- Places: src/core/schema/thread-tables.ts:41,59-63 and src/core/contract/item-contract.ts:14.
+- Proof: 1a54df54 stopped capturing Reddit threads. migrations/0002_one_digest.sql:153 removes their comments. The parent thread already requires X at src/core/schema/thread-tables.ts:33. Manual Reddit text writes post text at src/features/item/core/pasted-text.ts:91.
+- Needs a step first: Account for the owner's old Reddit data in the one-time conversion. Verify no Reddit comment rows remain before enforcing X only.
+
+### V35-3 Nested missing-replies markers
+- Kind: removal
+- Remove the parent visibility test for a more node and the ability to emit a nested more marker. Keep real reply ancestry and missing-parent stubs.
+- Places: src/core/contract/comment-view.ts:115,126 and src/core/contract/comment-node.ts:25.
+- Proof: 1a54df54 removed the parent and depth arguments from moreNode. src/features/source/core/thread-rows.ts:16-22 always gives it null and zero. src/features/source/core/thread-parse.ts:82 appends one at the end for X when replies are missing.
+- Needs a step first: Finish Reddit conversion and check stored markers. Reject malformed nested markers at Restore if relying on the invariant.
+
+### V35-4 Obsolete reasons in the dropped comment message
+- Kind: removal
+- Remove “removed” and “from a bot” as reasons in STUB_TEXTS.dropped.
+- Places: src/core/contract/reader-text.ts:12 and src/core/contract/comment-view.ts:129.
+- Proof: 1a54df54 deleted checks for deleted and removed bodies and AutoModerator. src/features/source/core/comment-filter.ts:1-6 now drops only blank text and brief agreements, called at src/features/source/core/thread-parse.ts:50. A missing parent has its own message.
+- Needs a step first: Finish conversion of any old Reddit threads.
+
+### V35-5 Old caller limits and Summary tolerance
+- Kind: removal
+- Retire acceptance of 12 points of 1,200 UTF-16 units each for supplied Digests and the old Summary example. Apply the current five points of 200 code points each to callers. Keep fitting variable AI output and enforcing the post budget.
+- Places: src/core/contract/digest-schema.ts:9-16,27-31, src/core/contract/x-intake-contract.ts:31, src/features/backup/core/restore-digest-cells.ts:36 and src/features/digest/core/fitted-digest.ts:38-50.
+- Proof: 71e9f1fc expressly preserves earlier callers. test/library.test.ts:134-146 sends summary and twelve points to prove it. Summary is stripped by ordinary Zod object parsing, with no named field to delete. Remove that expectation without imposing a blanket unknown-field policy. The shipped bot still demonstrates summary at bot/skills/threadsift/SKILL.md:121. keptComments remains functional at src/features/x/core/x-intake-answer.ts:67 and src/features/digest/core/digest-publish.ts:69.
+- Needs a step first: Update the bot example and installed callers together, drain or convert outstanding supplied Digests including waiting X verifications, and fit oversized stored input before tightening validation.
+
+### V35-6 Published Digest accepts pre-conversion lines
+- Kind: removal
+- Retire the oversized KeyPointsSchema on Reader and published Restore records. FromCommentsSchema also admits arbitrarily long lines, beyond anything published today.
+- Places: src/core/contract/digest-schema.ts:13-21,52-56, src/core/schema/digest-tables.ts:24 and src/features/backup/core/restore-digest-cells.ts:27-28.
+- Proof: Both routes through src/features/digest/core/digest-publish.ts:64-85,105-115 store only fitted lines. src/features/digest/core/fitted-digest.ts:38-50,65-78 caps points at five, cited lines at three and both at 200 code points. migrations/0002_one_digest.sql:206 adds an empty list without fitting old points. test/related-picks.test.ts:19,181 injects twelve 1,200-unit points directly.
+- Needs a step first: Fit existing published lines once, refresh derived search data and verify a fresh Export restores. Count Unicode code points as the fitter does.
+
+### V35-7 Default empty Digest citations
+- Kind: removal
+- Drop the SQL default on from_comments, retaining NOT NULL, JSON validation and actual empty arrays.
+- Places: src/core/schema/digest-tables.ts:36-38 and src/features/backup/core/restore-digest-cells.ts:28.
+- Proof: migrations/0002_one_digest.sql:206 needed a value for existing rows. src/features/digest/core/digest-publish.ts:77-85 always spreads fitted lines, including an explicit array from src/features/digest/core/fitted-digest.ts:91. Restore includes the column at src/features/backup/core/backup-tables.ts:90.
+- Needs a step first: Supply [] once for rows predating citations and update fixtures that omit the column.
+
+### V35-8 Language column upgrade default
+- Kind: removal
+- Remove the column default after explicitly seeding the singleton with the default language. Keep English as the initial setting.
+- Places: src/core/schema/ai-settings-tables.ts:55 and src/core/contract/reading-language.ts:35.
+- Proof: migrations/0000_library.sql:1612 seeds the row before migrations/0002_one_digest.sql:93 adds language with DEFAULT 'en'. Current writes update the existing row at src/features/ai/core/ai-settings-revision.ts:37-40. A missing seed is rejected at line 32.
+- Needs a step first: Include language in the baseline seed and preserve the owner's language, using English only for a pre-language row.
+
+### V35-9 Reinterpreting an older captured page key
+- Kind: removal
+- Drop the second comparison to parseLink(key).normalizedUrl. Keep the exact match to the normalized capture address, link restrictions and byte checks.
+- Places: src/features/item/core/captured-page.ts:41-43 and src/features/backup/core/restore-rules.ts:27-43.
+- Proof: f62944a4 explicitly describes this as accepting an older key spelling. src/features/paste/core/page-save.ts:68 uses storedLink, which can reuse an existing alternate key via src/core/kernel/link-naming.ts:75-77,94-98. Its alternate search is YouTube-only at src/core/contract/share-addresses.ts:63-77. Today's parser already normalizes those video links at src/core/contract/links.ts:224-228 and src/core/contract/share-addresses.ts:43-60. test/kernel-reads.test.ts:246-268 seeds alternate spellings directly.
+- Needs a step first: Resolve collisions among old keys, preserving Items and pending pages. Verify every pending address normalizes directly to its Item key before re-exporting.
+
+### V35-10 Duplicate X intake context fields
+- Kind: removal
+- Remove statusId and url from stored IntakeContextSchema and its producer only. Keep both in the bot input.
+- Places: src/core/contract/x-intake-contract.ts:24-25 and src/features/x/core/x-intake.ts:45-46.
+- Proof: src/features/ai/core/bot-task-kind.ts:74-94 parses context for holds and describe. These consume itemId, generation and language at src/features/x/core/x-intake-writes.ts:28-32 and src/features/x/core/x-intake.ts:22-25. The answer handler rederives statusId from the Item at src/features/x/core/x-intake-answer.ts:56. The bot reads input.statusId separately.
+- Needs a step first: Stop older workers before new tasks omit these fields. Existing extra keys are stripped by the object parser.
+
+### V35-11 Unused item override on hasOpenJob
+- Kind: removal
+- Remove the optional second parameter and forwarding from hasOpenJob only.
+- Places: src/core/jobs/job-rows.ts:50-51.
+- Proof: 11b9f845 removed the mirror caller and 6a584e54 removed CALLER_DIGEST_READY's fetch lookup with jobs.itemId. All current hasOpenJob calls use zero or one argument. Keep hasOpenJobOf's override for src/core/jobs/job-engine.ts:72.
+- Needs a step first: none.
+
+### V35-12 Verification handling job-only answer states
+- Kind: removal
+- Retire the running-with-answer and reported cases as normal verification paths. Keep applied and failed and reject impossible records.
+- Places: src/features/ai/core/bot-verify-wait.ts:60-71.
+- Proof: src/features/ai/core/bot-verify.ts:24-34 polls VERIFY_OWNER with null jobId (src/features/ai/core/bot-task-start.ts:40-42). src/core/ai-tasks/ai-task-lifecycle.ts:27-30,113-125 directly maps jobless answers to done and reports to failed. Only jobs pass through answered while running or reported. Keep the shared job states.
+- Needs a step first: Let in-flight verification requests finish before switching builds.
+
+### V35-13 Stored no-json refusal on bot verification
+- Kind: removal
+- Remove no-json only from BotRefusalSchema for persisted verification failures. Keep the local malformed-result refusal and its public type.
+- Places: src/features/ai/core/bot-verify-wait.ts:29,37,93-102.
+- Proof: src/features/ai/core/bot-task-send.ts:23-33 never records no-json. Invalid callbacks increment refusals at src/features/ai/core/bot-answer.ts:87-89. The no-json write at src/features/ai/core/bot-task-apply.ts:20 is for a claimed job. A bad stored result must still fail at answeredDigest, and replacing bot settings can still produce abandoned, so retain the generic fallback.
+- Needs a step first: none.
+
+### V35-14 Placeholder input revisions
+- Kind: removal
+- Remove fixed revision 1 on sample verification and release wake tasks, and unused revision values on Related and tidy tasks. Keep the revision column for current uses.
+- Places: src/features/ai/core/bot-verify-task.ts:19 and src/features/ai/core/ai-tasks.ts:48,56,83,122.
+- Proof: The product reads inputRevision only for X intake at src/features/x/core/x-intake-writes.ts:36 and for Digest reply withdrawal scoped by kind and Item at src/core/ai-tasks/ai-task-text.ts:22-30. Samples have no Item. Related and tidy revisions (src/features/related/core/related-kind.ts:46 and src/features/catalog/core/tidy-kind.ts:205) have no such reader. The current NOT NULL requirement forces the placeholder.
+- Needs a step first: Allow absence for these purposes in the new baseline at src/core/schema/ai-task-tables.ts:15. Preserve live Digest and X intake generations.
+
+### V35-15 Impossible SQL expression defaults
+- Kind: removal
+- Drop the fallback false expression from hasDigestSource and the second holding(job) from whileHolding.
+- Places: src/core/digest-state/digest-source.ts:11 and src/core/jobs/job-finish.ts:44.
+- Proof: Drizzle and/or return undefined only with no defined conditions. The first call supplies two isNotNull expressions and an EXISTS. The second always has the SQL from src/core/jobs/job-rows.ts:73 even without an extra guard. Keep all real predicates and satisfy the broad library return type.
+- Needs a step first: none.
+
+### V35-16 Unreachable zero-byte comment fallback
+- Kind: removal
+- Eliminate the missing-key fallback in lineAbout's byte argument.
+- Places: src/features/digest/core/fitted-digest.ts:65-67,92.
+- Proof: chosenComments retains only keys present in the same Map. src/features/digest/core/digest-publish.ts:67 builds it synchronously with numeric utf8Length values. No mutation intervenes. A measured zero still matters.
+- Needs a step first: none.
+
+### V35-17 Deferred job missing after guarded update
+- Kind: removal
+- Remove the silent fallback to until when the due query has no row. Keep the query for early wakeups.
+- Places: src/core/jobs/job-finish.ts:169-196.
+- Proof: holding at src/core/jobs/job-rows.ts:73 requires the row. The same guarded batch sets a non-null time, runs closing writes and reads by unchanged ID. Digest closing does nothing on defer (src/features/digest/core/digest-job.ts:35) and GitHub's deferred hook at src/features/github/core/github-reader.ts:11-12 does not delete the job. A lost guard already returns at line 191. Treat a broken batch result as an error.
+- Needs a step first: none.
+
+### V35-18 Missing regex capture on a matched change path
+- Kind: removal
+- Remove the fallback to the entire path for an undefined key capture in the matched branch.
+- Places: src/features/backup/core/export-format.ts:108-116.
+- Proof: CHANGED_FILE requires both named groups, including a nonempty items/ path. The earlier branch already handles a nonmatch and an excessive pass number.
+- Needs a step first: none.
+
+### V35-19 Null migration in a validated manifest
+- Kind: removal
+- Remove the nullable alternative from the full ManifestSchema and avoid emitting an unusable null migration. Keep the preliminary mismatch rejection.
+- Places: src/features/backup/core/export-format.ts:37,161-164,200.
+- Proof: src/features/backup/core/restore-check.ts:50-59 rejects null before full parsing. The aggregate query always yields a row. An empty migration ledger can yield a null value, which cannot support a restorable Export. Fail that case explicitly and keep the running-ledger check.
+- Needs a step first: Verify the ledger is populated on each target after conversion.
+
+### V35-20 Cover text defaults for impossible missing values
+- Kind: removal
+- Drop the fallback code point zero, the default first line and the empty-map alternative at eviction.
+- Places: src/features/item/core/cover-excerpt.ts:51,100,125-126.
+- Proof: end is a nonnegative integer strictly inside the string when codePointAt runs. splitLines uses a noncapturing separator with no limit at src/core/contract/format.ts:24-25, so even empty input has a first line. At 500 entries a Map keyed by strings has a first key. Keep actual empty strings, nullable excerpts and the eviction itself.
+- Needs a step first: none.
+
+## Looked old but stays
+- src/core/contract/comment-view.ts:89 uses older for a stored Digest without matching thread coverage. Current reads distinguish published and latest generations at src/features/item/core/thread-generation.ts:19-32.
+- src/core/contract/reader-text.ts:21-22,32 still supports manually pasted Reddit text and Item author handles (src/features/item/core/pasted-text.ts:91 and web/src/store/kept-strip.ts:14).
+- src/core/contract/digest-schema.ts:30,53 keeps caller-selected replies optional and omits the model read count for caller Digests (src/features/digest/core/digest-publish.ts:108-114).
+- src/core/contract/digest-schema.ts:36 handles imperfect provider language output. src/features/digest/core/digest-kind.ts:89 uses it to decide short-post treatment.
+- src/core/schema/item-tables.ts:72,76 supports composite thread foreign keys and file reference checks at src/core/stored-files/item-file-objects.ts:133.
+- src/features/ai/http/ai-routes.ts:113 handles current CLI recommendations unavailable after a failed version probe or missing model (src/targets/node/claude-code.ts:259-266 and src/targets/node/codex-cli.ts:74-77).
+- src/features/backup/core/export-format.ts:15,149 and src/features/backup/core/restore-phase.ts:20 check compatibility and refuse mismatches. Neither converts old archives.
+- src/features/backup/core/backup-item-table.ts:32 preserves interrupted captures and open work, including pages that require a signed-in browser.
+- src/features/item/core/cover-excerpt.ts:58 can see truncated Markdown because src/features/item/core/item-view-columns.ts:13 requests one extra code point.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/core/contract/comment-view.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/cover-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/digest-schema.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/digest-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/item-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/reader-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/reading-language.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-intake-contract.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/digest-source.ts
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/supplied-digest.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-finish.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-outcome.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-rows.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/provider-saved.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/ai-settings-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/digest-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/item-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/job-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/schema-checks.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/supplied-digest-tables.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/thread-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-load.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings-revision.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/ai-tasks.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-task.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-wait.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/provider-row.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/http/ai-routes.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/backup-item-table.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/export-format.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-digest-cells.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-item-cells.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-phase.ts
+- read ~/.cache/threadsift-compat/src/src/features/backup/core/restore-rules.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-job.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-post-text.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-prepare.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-prompt.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/digest-task.ts
+- read ~/.cache/threadsift-compat/src/src/features/digest/core/fitted-digest.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/captured-page.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/cover-excerpt.ts

@@ -1,0 +1,54 @@
+<!-- nearest known entries: T22-2, T22-3, T22-1, R1-T22-1; places not in those: none; places in no known entry at all: none -->
+### P26-4 The deletion outcome `no-route`
+- Kind: removal
+- What / which older thing it serves: a 404 from the guarded delete is read as "this server has no such route", and the page then shows the message of P26-3. It serves a tab whose server is of another build.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16`, `:115`; `web/src/store/deletions.ts:64-65`, `:146`; `web/src/store/library-deletions.ts:5`, `:32-34`. In the share: its message helper behind `web/src/base/calls.ts` and the clock `web/src/base/instance-clock.ts:12`.
+- Proof: `POST /api/items/{id}/delete` (`src/features/item/http/guarded-delete-route.ts`) declares and returns 200, 400, 401, 403, 409 and 412, never 404; a missing Item answers 200 with `gone`. The second entrance, `press` with no `signIn` or no instance time, cannot happen to an owner either: a `signed-in` session always holds `signIn` (`src/core/contract/access-wire.ts:26-30`), and `gated` in `src/http/access.ts:173` puts the clock header on every answer, so the session read has set the time before an Item is on screen. Afterwards a 404 falls into `default`, which gives `refused`. The null check in `press` can stay as a type guard that only returns false.
+- Needs a step first: none
+
+<!-- nearest known entries: T22-4, T22-7, T07-3, T10-8; places not in those: test/address.test.ts:6; places in no known entry at all: test/address.test.ts:6 -->
+### P27-3 Checks on browser history entries that another release wrote
+- Kind: removal
+- What / which older thing it serves: `history.state` of a tab that an older web app filled: an entry with a `back` but no `at`, or with a `back` that today's app would not write.
+- Places: `web/src/base/routing.ts:40` (the `.catch(null)` on `back` and on `at`), `web/src/base/route-state.ts:94` (`entry.back === null`, always true when `at` is null), `web/src/base/route-state.ts:98` (the call of `returnAddress`), `web/src/base/address.ts` (`returnAddress`, else used only by `test/address.test.ts:6,29,48`), `test/route-state.test.ts:24,27,28` (the last half of the title and the two cases with a `back` and no `at`), `test/route-history.ts:36` (parameter `back`).
+- Proof: Only `web/src/base/routing.ts:49-50` writes `history.state`, always with both fields. Every `back` it writes is null or comes from `backFrom` (`route-state.ts:121-123`), which gives a settled address that is no Item, or is copied from an entry that did. So `returnAddress` returns its argument for each entry of today's build, and `back` is never set while `at` is null. Until commit d912940c the test was called "leads to the Library from a direct link and from an entry of an older release"; that commit changed only the title and kept the code.
+  The outer `.catch({ back: null, at: null })` stays: a direct link and a followed `#` link have the state `null`. `entry.at === null` and `isItem(address)` stay too. `history.state` can be written only by the same origin, so this is no guard against a foreign page, and `opened` passes the address through `settled` once more.
+- Needs a step first: close the open Threadsift tabs, or reload them from a typed address, after the update.
+
+<!-- nearest known entries: T22-2, T22-3, T22-1, R3-T29-6; places not in those: none; places in no known entry at all: none -->
+### P28-2 `no-route` refusal of a delete, for an Instance without the delete route or the clock header
+- Kind: removal
+- What / which older thing it serves: A current tab that asks an older Instance to delete an Item: one that has no `POST /api/items/{id}/delete`, or sends no `threadsift-now` header.
+- Places: `web/src/store/delete-api.ts:51-52` (`case 404`); `web/src/store/deletion.ts:16` (`Refusal`), `:32` (`instanceNow: () => number | null`), `:72-74` (`?? this.calls.now()`), `:115`; `web/src/store/deletions.ts:64-68` (`instanceNow() === null` and the refusal), `:146` (silences the failure message); `web/src/store/library-deletions.ts:32-34`.
+- Proof:
+  - The route never answers 404. A missing Item answers 200 `gone` (`src/features/item/http/guarded-delete-route.ts:81-83`, `src/core/compose/guarded-delete.ts:53,64`), and its declared errors are the access refusals, 409 and 412.
+  - Every answer that passes `access` carries the header (`src/http/access.ts:173`, `src/http/response-headers.ts:30-32`). A page can press Delete only after it read the session and the Item through `asked`, which stores the time (`web/src/base/calls.ts:137`). `ahead` is never set back to null (`web/src/base/instance-clock.ts:4-10`).
+  - The `?? now()` in `Deletion` is a second check behind the first: `press` already refuses when `instanceNow()` is null.
+  - All three pieces came with the route and the header in one commit, 5218ebc4 (#1140).
+  - Afterwards a 404 falls into `default` and gives `refused`, so the owner sees "Couldn’t delete". Keep the `signIn === null` check, which the type of the sign-in needs, and give it `refused` or no refusal.
+- Needs a step first: none
+
+<!-- nearest known entries: T22-6, T22-2, T29-2, T10-3; places not in those: src/features/item/http/guarded-delete-route.ts:81-83; places in no known entry at all: src/features/item/http/guarded-delete-route.ts:81 -->
+### P28-7 `outcome` in the answer to a delete
+- Kind: unsure
+- What / which older thing it serves: `POST /api/items/{id}/delete` answers 200 with `outcome: "deleted" | "gone"`, and the page does the same for both. No link to an older version was found.
+- Places: `web/src/store/delete-api.ts:45-48`; `src/core/contract/guarded-delete-contract.ts:28`; `src/features/item/http/guarded-delete-route.ts:57-60,81-83`; tests `test/guarded-delete.test.ts:21,23,62`.
+- Proof: The route takes only the owner's session, and `deleteItem` is its only caller. It parses the body, drops the value and returns `gone` for both. It has done so since 5218ebc4 (#1140). The parse has one small effect: a 200 that did not come from the Instance, such as a proxy's page, counts as no answer and is asked again. A 204 checked by its status would keep that.
+- Needs a step first: none
+
+<!-- nearest known entries: T22-2, T22-1, T22-3, T19-11; places not in those: none; places in no known entry at all: none -->
+### P29-2 Deletion refusal `no-route`: the page of another build
+- Kind: removal
+- What / which older thing it serves: A page that presses Delete against an Instance without the route `POST /api/items/{id}/delete`, or without the time header, is told that it is from another version.
+- Places: `web/src/store/library-deletions.ts:5,32-34`; `web/src/store/delete-api.ts:51-52` (404); `web/src/store/deletion.ts:16,115` (`Refusal`); `web/src/store/deletions.ts:62-68` (press refused as `no-route`) and `:146` (silences the message)
+- Proof: `src/features/item/http/guarded-delete-route.ts:55-65,71-100` answers 200 `gone` for an absent Item and never 404. Every Instance answer carries the time header (`src/http/response-headers.ts:31`), which `web/src/base/calls.ts:137` reads before the library can be drawn, so `instanceNow() === null` needs an Instance that sends none. `signIn === null` is the demo visitor, who has no delete control, so there too the version message is wrong. Commit 5218ebc4 describes the same pattern as being for "a page that the Instance does not serve any more". Afterwards a 404 from anything else in between falls to the `default` of `deleteItem` and reads as `refused`, and the Item stays with the normal "failed" message. `press` still has to return false for a null sign-in, because of the type; only the `outcome.refused("no-route")` call goes.
+- Needs a step first: none (after each update, reload open tabs)
+
+<!-- nearest known entries: T22-4, T22-7, T10-10, T10-8; places not in those: web/src/base/route-state.ts:103; places in no known entry at all: web/src/base/route-state.ts:103 -->
+### Q3-6 Browser history entries with only half of their fields
+- Kind: removal
+- What / which older thing it serves: `EntrySchema` salvages `back` and `at` one by one, so an entry can have `back` without `at`. Only an entry that another build or other code wrote could look like that; origin unknown.
+- Places: `web/src/base/routing.ts:39-41` (the two inner `.catch(null)` and `.nullable()` of `at`; the outer `.catch` stays); `web/src/base/route-state.ts:103` (`entry.back === null` in `madeByBrowser`). Tests: `test/route-history.ts:36-37` (`openTab` with a `back` but `at: null`), used so in `test/route-state.test.ts:27-28`.
+- Proof: `written` (`routing.ts:47-54`) is the only writer of history state, and it always writes both fields with a number in `at` (`Write` in `route-state.ts:40`). Every other entry comes from the browser (typed address, link to a place in the page) and has the state `null`, which the outer `.catch` turns into two nulls. So `at === null` already means `back === null`. Both fields came together in 5218ebc4; the entries before it held `{ from }`, which the outer `.catch` handles equally. Afterwards an entry of another shape counts as one without state.
+- Needs a step first: none (an old tab at most loses its way back once; close old tabs)
+

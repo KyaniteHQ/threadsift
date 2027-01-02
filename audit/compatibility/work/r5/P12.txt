@@ -1,0 +1,111 @@
+# P12
+
+### P12-1 Digest "ahead of its Item" (whole chain: rule, repair, two-way `DigestRule`, tests)
+- Kind: removal
+- What / which older thing it serves: A Digest whose `generation` is higher than its Item's. It came only from a zip of an older Export, which could read the Item row before a refresh and the Digest after it; the pieces hide such a Digest, leave it out of AI input and delete it at the next fetch.
+- Places: in the share `tools/checks/writes/derived-rows.ts:34-35` (`DIGEST_AHEAD`), `:251-252` (its two uses), `:374-375` (`alsoReads` entry `digests.generation`). Roots: `src/core/digest-state/digest-stored.ts:23-25` (`coversGeneration`), `:27-33` (`DigestRule`, `digestOn`), `:39-49` (`currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`), `:55-62` (`digestGenerationBy` rule), `:64-74` (`aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:7,77`; `src/features/item/core/search.ts:152`; `src/features/item/core/search-rebuilt.ts:125,170-171`; `src/features/catalog/core/filing.ts:41`; the `rule` parameters in `src/features/item/core/thread-generation.ts`, `thread-store.ts`, `thread-read.ts`, `item-selection.ts`; `docs/architecture/module-rules.md:45`; `test/served-reads.test.ts:70-116,118-151`.
+- Proof: Commit 654bde46 (13 Dec, #1039) added it and names the one cause: "when the Export read the Item row before a refresh and the Digest after it". Commit b18827cf (20 Dec, #1092) ended that cause: triggers log each change, change passes write the changed rows again, and the last slice commits only when no change came later (`export-changes.ts:73-108`, `export-checkpoint.ts:22-40`). Restore takes the last pass of each row (`restore-changes.ts`, `survivingRows`), fills only an empty library (`restore-start.ts:65`), holds other writers out meanwhile, and refuses a zip of another migration or layout. In a live library a Digest is written only with the Item's own generation, checked in the same batch (`digest-publish.ts:83,120`), or moved to it (`digest-opening.ts:48-58`), and that number only rises. In a copy I made `coversGeneration` always true and dropped the delete: of 9 test files (X checks, withdrawals, stored replies, served reads, placed Digests) only the two tests that force the state with `update digests set generation = generation + 1` failed. `hasOlderDigest` (`<`) stays: an Item whose text changed really has an older Digest.
+- Needs a step first: yes. The owner's library may hold such rows from an early Restore. On each Instance run `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation`. Delete those Digests (and their `item_tags`) or refresh these Items with today's build first. Otherwise the wrong Digest becomes visible and the next fetch can fail on the key of `threads`.
+- Note for the remover: after the delete is gone `check:stored-state` still asks for the two exemptions at `derived-rows.ts:251-252`, so they stay with a new true reason. It calls the `alsoReads` entry `digests.generation` of `relatedItems` stale, so that one goes. In `keptByDigest` and `commentReadable` the value "stored" also skips the check of the comment's generation (`thread-store.ts:25-32`), so those two do not collapse by themselves; look at their callers.
+
+### P12-2 "A merged Restore keeps the tasks of the library it adds to"
+- Kind: removal (of the sentence; the exemption itself stays)
+- What / which older thing it serves: The reason text of an exemption describes a Restore that adds to a library that already holds records. No such Restore exists.
+- Places: `tools/checks/writes/derived-rows.ts:181-184`
+- Proof: `startRestore` answers `library-not-empty` unless the library is empty and repeats that in the guard of the start batch (`restore-start.ts:28,65,84`, `restore-state.ts:39`); this has held since ee2b375f, the first Restore. The word "merged" occurs nowhere else for Restore. What makes the exemption true today is that the start of each Restore deletes every AI task (`clearedAtStart`, `restore-start-clearing.ts:16-18`). The line itself is needed: `check:stored-state` passes and would report an exemption that nothing needs. Put the real reason there.
+- Needs a step first: none
+
+### P12-3 The lease of the Daily check asks whether the database has an identity
+- Kind: removal
+- What / which older thing it serves: A second condition on the claim, `exists (select 1 from database_identity)`, and a silent `null` when the row is missing. Both are for a database without the identity row, which no build since the baseline can make.
+- Places: `src/features/x/core/x-check-lease.ts:60` (the `exists`), `:68` (`library === undefined ? null`), import `:12`
+- Proof: The baseline inserts the one row (`migrations/0000_library.sql:1616`), a CHECK allows only id 1, and no code deletes it: the sole writer `libraryRenamed` updates it (`library-identity.ts:54-56`). A database without the migrations fails on the missing table, not on an empty one. So the condition is always true. In a copy without the `exists` all X check, lease, withdrawal and clock tests I ran passed, and so did `check:stored-state` and `check:writes`. The type still needs an answer for "no row": `libraryName(library)` already gives it and throws, as the manual check does (`x-check-manual.ts:38`). That refusal stays.
+- Needs a step first: none
+
+### P12-4 `uploadedBatch` allows a missing token
+- Kind: removal
+- What / which older thing it serves: A branch for a batch with no X API token, which no caller can pass. No link to an older version found; it is dead code.
+- Places: `src/features/x/core/x-check-end.ts:70` (parameter type `Batch`), `:76` (`if (token === null) return;`)
+- Proof: Its only two callers hold an `OpenBatch`, whose token is a string: `x-check-batch.ts:57` and `x-check-step.ts:107` (`steppedBatch` returns at its own `token === null` before it makes that batch). With the parameter typed `OpenBatch` the line goes. The same test in `cancelledQuietly` (`x-check-end.ts:21`) and `endedBatch` (`:53`) stays: a job past its 40 hours is ended also after the token was removed (`x-check-step.ts`, `failedBatchJob(batch, jobId, "timed-out")` runs before the token test).
+- Needs a step first: none
+
+### P12-5 Dry run of a migration and its comparison
+- Kind: removal, my choice
+- What / which older thing it serves: A hand tool that applies pending migrations to a copy of an existing database, reports what changed in the old rows, and checks a rollback file that gives the older schema back.
+- Places: `tools/checks/migration-dry-run.ts` (whole), `tools/checks/migration-compare.ts` (whole), `docs/architecture/ci-releases-and-rollback.md:71-77` and the link in the line "Undo a schema with a rollback file" of the same file
+- Proof: No script in `package.json`, workflow, test or module calls it; only that guide names it. A new database never needs it, because it compares an older schema (`was`) with the new one. The runner is separate (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`) and stays. What he loses: a check on a copy before a later migration converts his real library, and the proof that a rollback file works.
+- Needs a step first: use it once more, on a copy of his own database, for the step that rewrites the migration records to the single baseline; remove it after that.
+
+### P12-6 `--seed` of the dry run
+- Kind: removal, my choice
+- What / which older thing it serves: It builds a database at the migration before the newest one, fills it from an SQL file and then runs the newest one, so it exists only to test a conversion from the previous schema.
+- Places: `tools/checks/migration-dry-run.ts:20` (usage), `:36-59` (`seeded`, folder `earlier-migrations`), `:77,82,89-93,102`; `docs/architecture/ci-releases-and-rollback.md:75`
+- Proof: `files.slice(0, -1)` leaves out the newest file. With one baseline that is every file, so the seed file meets a database without tables and fails. It works again only when a second migration exists. Goes with P12-5; listed apart because it is useless from the day of the single baseline even if he keeps the rest.
+- Needs a step first: none
+
+### P12-7 Check for a pause kept in the row of a credential
+- Kind: unsure
+- What / which older thing it serves: `undeclaredHolds` looks in every table with a `sealed…` column for a column that holds calls back (`…until`, `…failures`, `…resetsAt`, but not `lease…` or `busy…`). Those were the columns of the removed Reddit account and the removed Obsidian copy.
+- Places: `tools/checks/writes/stored-state-rules.ts:287-312` (`CREDENTIAL`, `HELD_BACK`, `undeclaredHolds`); `tools/checks/writes/check-stored-state.ts:18,103`; `test/stored-state-rules.test.ts:6,228-247`
+- Proof: Three tables have a sealed column now (`github_settings`, `grok_bot_settings`, `x_api_settings`), and none has a column the pattern matches, so the rule cannot report anything in today's tree. When 15868267 added it, `limited_until`, `busy_until` and `window_resets_at` (Reddit account) and `rate_failures` and `lease_until` (Obsidian copy) were there; 1a54df54 and 11b9f845 removed those tables. GitHub's cooldown is a table of its own, followed by a declared derivation (`derived-rows.ts:197-202`). Unsure because it is also a guard for a later table, which is not backward compatibility. At least the words `lease|busy`, `failures` and `resetsAt` name nothing that exists.
+- Needs a step first: none
+
+### P12-8 Daily read of X's own usage count, with the columns `posts` and `users`
+- Kind: unsure
+- What / which older thing it serves: Once a UTC day the Instance pays up to 0.20 USD to read X's count of yesterday's posts and writes it in one log line beside its own count. It was the first half of a comparison that was never built.
+- Places: `src/features/x/core/x-api-usage.ts` (whole), `src/core/compose/tick.ts:6,28-30`; columns `x_api_spend.posts` and `.users` with their writes and reads in `src/features/x/core/x-api-spend.ts:25-29,133-134`; sentences in `docs/guides/x-api-token.md:22,27` and `src/features/x/http/x-api-routes.ts:47`
+- Proof: e6f10e3a says "The check that compares the two counts is not built", and nothing was built since. `spentOn(...).posts` and `.users` are read only at `x-api-usage.ts:64-65`; the day limit and the Settings use `micros`. Unsure because the log line is a real effect of today's build that the owner may read, and no older build is behind it. `readXApiUsage` is also the only user of `postsOn` and `UsageSchema`.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/features/x/core/x-check-ids.ts:46` slice "old" and "recent": a real second try after X's job failed or ran out of time; "old" means posts older than a year.
+- `src/features/x/core/x-api-token.ts:113-121` the save of a token clears `owed-x` and wakes waits: today's reads that wait for a token.
+- `src/features/x/core/x-api-token.ts:49-53,68` `DEFAULT_LIMITS`: an Instance that never saved X API settings has no row.
+- `src/features/x/core/x-api-token.ts:166-186` `previous` in the limits: a second tab of the same build; the `or` with the new limits answers a repeated request.
+- `src/features/x/core/x-api-steps.ts:35-41` refusals: the switch must cover the whole union, and the same reasons are used by Verify and the check.
+- `src/features/x/core/x-api-usage.ts:20` `nullish` usage and `date.startsWith`: the form of X's answer, not of an older build.
+- `src/features/x/core/x-check-batch.ts:19-28` adoption of an active job with the same name: a crash between creating the job and saving its id.
+- `src/features/x/core/x-check-charge.ts:22-24` no balance or a higher balance: the credit read failed, a new token was saved, or credit was added.
+- `src/features/x/core/x-check-lease.ts:54` removal of leases after 16 minutes: a crashed holder.
+- `src/features/x/core/x-check-ids.ts:9-14` four sources of ids: posts shown, quoted posts left out, replies and marked replies are stored in different tables today.
+- `src/features/x/core/x-author-thread.ts:179` `thread.leftOut ?? 0`: written by `x-replies-ranked.ts:174` in the same read.
+- `src/features/x/core/x-author-thread.ts:9` `NOT_SAVED_NOTE`: written today and found again by a withdrawal (`x-passage.ts:73`).
+- `tools/checks/table-owners.json`: every listed owner of a table writes that table directly today; the five modules under `unnamedTableWrites` still write through raw SQL or an unnamed table.
+- `tools/checks/test-network-guard.ts:8,37` exception for `publish.x.com`: still needed; when I counted that host as refused too, 15 tests in 5 of the 9 files I ran failed, and the guard was asked for it 39 times.
+- `tools/checks/test-network-guard.ts:74` `connect.refusedHosts ??`: test files share one process (`isolate: false`), so the guard is met twice.
+- `tools/checks/writes/check-stored-state.ts:56` reads all files of `migrations/`: also right with one baseline.
+- `tools/checks/writes/derived-rows.ts:101` `x-verify` with empty lists: the record must name each wait reason, and this wait ends by time.
+- `tools/checks/writes/comparison-findings.ts:324-364` rows in several generations: `threads` and `thread_comments` hold the generation of the Digest beside the newest one.
+- `tools/checks/writes/comparison-findings.ts`, `claim-findings.ts`, `revision-findings.ts`, `source-model.ts`, `source-writes.ts`: rules about races in today's writes. Single words in them that match no current name (`tx`, `store`) never named an older form of this code.
+
+## Files
+
+- src/features/x/core/x-api-steps.ts: read
+- src/features/x/core/x-api-stored.ts: read
+- src/features/x/core/x-api-token.ts: read
+- src/features/x/core/x-api-usage.ts: read
+- src/features/x/core/x-author-sources.ts: read
+- src/features/x/core/x-author-thread.ts: read
+- src/features/x/core/x-blocks.ts: read
+- src/features/x/core/x-check-apply.ts: read
+- src/features/x/core/x-check-batch.ts: read
+- src/features/x/core/x-check-charge.ts: read
+- src/features/x/core/x-check-chunk.ts: read
+- src/features/x/core/x-check-end.ts: read
+- src/features/x/core/x-check-ids.ts: read
+- src/features/x/core/x-check-lease.ts: read
+- tools/checks/migration-compare.ts: read
+- tools/checks/migration-dry-run.ts: read
+- tools/checks/table-owners.json: read
+- tools/checks/tables.ts: read
+- tools/checks/test-network-guard.ts: read
+- tools/checks/writes/check-stored-state.ts: read
+- tools/checks/writes/check-writes.ts: read
+- tools/checks/writes/claim-findings.ts: read
+- tools/checks/writes/comparison-findings.ts: read
+- tools/checks/writes/derived-rows.ts: read
+- tools/checks/writes/revision-findings.ts: read
+- tools/checks/writes/source-model.ts: read
+- tools/checks/writes/source-writes.ts: read
+- tools/checks/writes/stored-state-rules.ts: read

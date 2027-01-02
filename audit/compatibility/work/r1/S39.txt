@@ -1,0 +1,102 @@
+# S39: tools/checks/writes (source-writes, stored-state-rules, tested-findings)
+
+The three files are parts of `check:writes` and `check:stored-state`. They read today's `src` and today's schema, and no stored data, client or migration step. Nothing here needs a step by the owner first.
+Method: read in full; V8 coverage of both checks on the current tree; removal of each suspicious part in a copy, followed by both checks and `test/check-writes.test.ts`, `test/check-writes-guards.test.ts` and `test/stored-state-rules.test.ts` (base: both checks clean, 138 tests pass). The parts of `source-writes.ts` were also compared on the `src` of 4f09c6d6, 36a07dc2, d912940c and 71e9f1fc^.
+
+### S39-1 Tables made by a factory function in `check:writes`
+- Kind: removal
+- What / which older thing it serves: `SourceWrites.tableCall` follows a table that is not declared with `sqliteTable(...)` directly but through a function that returns it. The only such factory was `declinedPairs()` for `declined_tag_pairs` and `declined_topic_pairs` (Proposals to merge Tags and Topics). Those tables are gone.
+- Places:
+  - `tools/checks/writes/source-writes.ts:243-255` (`tableCall`; line 246 is the direct case, 248-254 the factory)
+  - `tools/checks/writes/source-writes.ts:261` (its call), `:269-270` (`columns` and `extra` from the inner call, `outside` from the outer one), `:274`, `:280`, `:288` (`call.module`, which can differ from `module` only for a factory)
+  - No test, fixture or doc covers it. `write-graph.ts:98-104` (`isTable`) never knew factories.
+- Proof:
+  - Every `sqliteTable(` in `src` is today of the form `export const x = sqliteTable(` (`grep -rn "sqliteTable(" src | grep -v "= sqliteTable("` finds nothing).
+  - The factory came in with b18827cf (2026-12-20, #1092) and was the single `return sqliteTable(` in `src` when `tableCall` was written (4f09c6d6, 2026-12-28, #1391; `src/core/schema/proposal-tables.ts:69` there). d912940c (2026-12-28, #1400) removed it.
+  - In a copy, `tableCall` was deleted and `declaredTable` tested `node.callee.name === "sqliteTable"` directly, with `const [outside, columns, extra] = node.arguments` and `module` for `call.module`: `check:writes` clean, 116 of 116 tests of the two `check-writes` files pass, no type error in the file.
+- Must keep working: the direct declaration, its name from the first argument, its keys and its columns (also through a spread helper in the columns, which `columnsAt` follows and not `tableCall`). `functionOf` and `resultsOf` have other users in the file.
+- Needs a step first: none
+- Confidence: high that no current input reaches it. If somebody writes a table factory again, `check:writes` would not know those tables; `check:stored-state` already does not.
+
+### S39-2 `undeclaredHolds`: the rule about a pause in the row of a sealed credential
+- Kind: removal, my choice
+- What / which older thing it serves: it refuses a column such as `limited_until` in a row that also holds a sealed credential, unless a derivation says that a new credential ends it. It was written for the pause of the Reddit account (`limitedUntil`, `windowResetsAt`) and of the Obsidian copy (`nextAttemptAt`, `rateFailures` in `vault_settings`). Both features and tables are gone. No table that is left has such a column, so the rule judges nothing.
+- Places:
+  - `tools/checks/writes/stored-state-rules.ts:287` (`CREDENTIAL`), `:289` (`HELD_BACK`), `:291-312` (`undeclaredHolds`)
+  - `tools/checks/writes/check-stored-state.ts:18` (import), `:103` (call)
+  - `test/stored-state-rules.test.ts:6` (import), `:228-247` (test "names a pause that no relation ends when the credential in its row is replaced")
+  - `docs/architecture/development-environment.md:31`: the words "and a pause in the row of a sealed credential that no relation ends"
+- Proof:
+  - Tables with a `sealed*` column today: `x_api_settings` (`src/core/schema/x-api-tables.ts:20`), `grok_bot_settings` (`grok-bot-tables.ts:9`), `github_settings` (`github-tables.ts:8`). None has a column that `HELD_BACK` matches. The GitHub cooldown is a table of its own (`github-tables.ts:13-20`) and is covered by `staleDerived` through `derived-rows.ts`, entry `githubCooldown`.
+  - Coverage: everything after `!HELD_BACK.test(column) ||` (lines 299-308) never runs on the current tree.
+  - Came in with 15868267 (2026-12-28, #1384), together with the derivations "the pause belongs to the credential and the place that met the limit" and "the pause belongs to the session that met the limit". Those went with 11b9f845 (2026-12-29, #1434, Obsidian copy) and 1a54df54 (2026-12-30, #1438, Reddit account). The tables themselves went with 71e9f1fc (2026-12-30, #1441).
+  - Switched off in a copy: `check:stored-state` stays "ok" and only its own test fails.
+- Must keep working: `staleDerived` for `githubCooldown`, and `unreadEndTimes`. The type `Derivation` stays, because `staleDerived` uses it.
+- Needs a step first: none
+- Confidence: high that it judges nothing today. "My choice", because it is a guard against a future mistake: without it, a new pause column next to a sealed key can keep holding calls back after the key was replaced, and no check says so.
+
+### S39-3 Words in `HELD_BACK` for columns of removed tables
+- Kind: removal (only if S39-2 is not taken; S39-2 includes it)
+- What / which older thing it serves: `nextAttemptAt` was the column of `vault_settings`, `resetsAt` matched `windowResetsAt` of `reddit_account`, and `(?!lease|busy)` left out `leaseUntil` of `vault_settings` and `busyUntil` of `reddit_account`. `failures` matched `rateFailures` of `vault_settings`.
+- Places: `tools/checks/writes/stored-state-rules.ts:289`; `test/stored-state-rules.test.ts:233` (`leaseUntil` in the fixture exists to test the exclusion)
+- Proof: schema at 15868267: `reddit-account-tables.ts:13-26`, `vault-tables.ts:21-25`. Neither table exists now. `jobs.nextAttemptAt` lies in a table without a credential. With only `until` left in the list, both checks are clean and 138 of 138 tests pass. Without the exclusion, only the fixture's `leaseUntil` fails.
+- Must keep working: nothing on today's schema.
+- Needs a step first: none
+- Confidence: medium. The facts are certain. The words can also be read as general names for a future column, so this is worth doing only as part of S39-2.
+
+### S39-4 Doc words "in a table that has an owner"
+- Kind: removal
+- What / which older thing it serves: the condition described tables without an owner, which were kept only because an older build had filled them (an empty list in `table-owners.json`). Such tables no longer exist and an empty list is refused.
+- Places: `docs/architecture/development-environment.md:31`: "and, in a table that has an owner, an end time that no query reads and a pause ...". Drop "in a table that has an owner".
+- Proof: the words and the filter `writable` in `check-stored-state.ts` came in with 11b9f845 (2026-12-29, #1434), whose message says that an empty list means that the feature of the table is gone and that the check "asks for no sweep of its end times". 71e9f1fc (2026-12-30, #1441) removed the filter and the empty lists. Today `check-stored-state.ts` passes the whole `graph` to `unreadEndTimes` and `undeclaredHolds`, `tools/checks/tables.ts:9` demands at least one owner (`Names.min(1)`), and `check-stored-state.ts:34-39` fails on a table that is not listed.
+- Must keep working: the rule itself (`unreadEndTimes`), which has current subjects such as `sessions.expiresAt`, `aiTasks.deadline`, `jobs.claimExpires` and `githubCooldown.until`.
+- Needs a step first: none
+- Confidence: high
+
+### S39-5 `where` of `onConflictDoUpdate`, a deprecated spelling of drizzle
+- Kind: unsure
+- What / which older thing it serves: `TestedFindings.conditionsOf` reads the condition of an upsert from `setWhere`, `targetWhere` and `where`. drizzle marks `where` as deprecated in favour of the other two. No code of Threadsift writes it.
+- Places: `tools/checks/writes/tested-findings.ts:247` (the entry `"where"` only)
+- Proof: the installed drizzle types say `@deprecated - use either targetWhere or setWhere` (`node_modules/drizzle-orm/sqlite-core/query-builders/insert.d.ts:51-52`). The three upserts in `src` with a condition all use `setWhere` (`x-check-state.ts:113`, `scheduled-run.ts:41`, `waiting-rows.ts:159`). The sibling rule in `write-findings.ts:330` reads only `setWhere`. Without the entry, both checks are clean and 138 of 138 tests pass. In with 36a07dc2 (2026-12-28, #1398).
+- Must keep working: `setWhere`.
+- Needs a step first: none
+- Confidence: low as burden of an older Threadsift, because it serves the library's old spelling and never one of ours. drizzle still accepts it, so a future upsert could use it; the check would then report that upsert and not miss it.
+
+### S39-6 Names and shapes in `source-writes.ts` that no code has
+- Kind: unsure
+- What / which older thing it serves: no older version was found. Four parts recognise forms of code that `src` does not hold and that no test uses:
+  - `DATABASE` (`:79`): `tx`, `store`, `database` as names of the drizzle database
+  - `STARTS_STATEMENT` (`:77`): `execute`
+  - `LIST_STEP` (`:81`) and its branch in `gatherCall` (`:758-759`): a list of writes that goes through `filter`, `toReversed`, `concat`, `flat` or `slice`
+  - `typedColumns` (`:480-494`) and its call (`:438`): columns of a `set()` value that is a parameter with an inline object type
+- Places: as above, all in `tools/checks/writes/source-writes.ts`
+- Proof: each was taken out alone. The result of `check:writes` stays the same on today's tree and on the four older trees named at the top, and 116 of 116 tests pass each time. `git log -G` finds no `tx.` or `store.` before a query method in `src` at any time. `database.batch` in `src/targets/worker/migrate.ts:35,45` is the raw D1 binding with prepared SQL. `this.execute` in `src/targets/node/database.ts:116,130` is a private method and no drizzle statement.
+- Must keep working: `db`, `run`, `then`, `catch`, `finally`; the branches of `gatherCall` for `map` and `flatMap`.
+- Needs a step first: none
+- Confidence: low. It is proven that they change no result today. It is not proven that they are burden: the check refuses mistakes in code that is still to be written, and these are ordinary ways to write it. The owner's view of how much a check should foresee settles it.
+
+## Looked old but stays
+- `source-writes.ts:72,214-234` `MARKER`, `findMarker`, `absent`: `evenIfOvertaken()` has current callers (`x-settings.ts`, `ai-tasks.ts`, `bot-task-send.ts`, `bot-answer.ts`, `x-check-lease.ts`), and `absent` stops the check from passing silently after a rename.
+- `source-writes.ts:77` `then|catch|finally`, `:74` `STATEMENT_STEP`: steps of current statements; `then` is also covered by tests.
+- `source-writes.ts:83-86` `COLUMN_KEY`, `TABLE_KEY`: primary keys, `unique()` columns and unique indexes of the current schema.
+- `source-writes.ts:111` `constantCondition` with `1`, `true`, `1 = 1`: refuses a guard that always holds.
+- `source-writes.ts:676`, `:876-881`, `:921-931`, `:1062-1066` do not run on a clean tree: they find writes from an awaited function, a guard pushed onto a list, a guard that another function reads and a claim passed as a parameter. `test/check-writes.test.ts` has cases for such code, and they refuse a mistake.
+- `source-writes.ts:223`, `:228-231`, `:131` and all message texts run only when there is a finding.
+- `stored-state-rules.ts:164-168`, `:263-265`, `:279-283`, `:330-334`, `:353-373`: they refuse a stale entry in `derived-rows.ts`. This removes leftovers and keeps none.
+- `stored-state-rules.ts:47-52` `carries`, `:141-147` `columnsText`, `UNKNOWN_COLUMN`: a write whose columns cannot be read; tested, and `mayTouch` needs the same distinction today.
+- `stored-state-rules.ts:7` `columns?: ... | undefined`: line 41 passes `columns: undefined`.
+- `stored-state-rules.ts:246-248` `links`: tables that only link rows, today `item_tags`.
+- `stored-state-rules.ts:353` `mislabelledTriggers`: triggers write `item_revisions`, `ai_settings_revision` and `library_changes` today.
+- `stored-state-rules.ts:375` `END_TIME` with `deadline`, `expires`, `until`: each word has a current column.
+- `stored-state-rules.ts:264` "does not exist any more": refuses an entry that names a function that was renamed.
+- `tested-findings.ts:15` `VERSIONS`: `generation` and `revision` are both current columns; without either one `check:writes` reports false findings (4 and 3).
+- `tested-findings.ts:17` `GUARD_KEY`: `holds` prevents a false finding today; `guard` is a current property (`src/features/ai/core/bot-provider.ts:31,45`), although taking the word out changes no result.
+- `tested-findings.ts:19,21` `PICKS_ONE`, `TESTS_EACH`, and the branches for `while`, `switch`, `then` and short circuits: ordinary JavaScript, and most have a case in the tests.
+- `tested-findings.ts:247` `targetWhere`: a current option of drizzle, unlike `where` in S39-5.
+- `tested-findings.ts:138` "a row that changed since the read": a race inside one build.
+- Words such as "previous" and "earlier read" in the messages mean an earlier read in the same request, not an earlier version.
+
+## Files
+- tools/checks/writes/source-writes.ts: read
+- tools/checks/writes/stored-state-rules.ts: read
+- tools/checks/writes/tested-findings.ts: read

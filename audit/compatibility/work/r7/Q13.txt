@@ -1,0 +1,132 @@
+# Q13
+
+### Q13-1 Recovery through the last pre-Digest image
+- Kind: removal
+- The guide pins `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41` and gives separate container and Worker instructions for restoring a zip through it and upgrading in place.
+- Places: docs/guides/self-hosting.md:167, docs/architecture/export-backup-and-restore.md:36 (promise of conversion), CHANGELOG.md:14 (Unreleased).
+- Proof: Only the earlier zip needs that image. The promised second step depends on migrations/0002_one_digest.sql:204-212 and the intervening migration history. A fresh baseline cannot perform that upgrade. Keep the matching-layout requirement and warning about enabling the bucket too soon.
+- Needs a step first: Identify old backups still needed, recover or convert them with their matching builds and verify a fresh Export restores before retiring the old recovery path. Preserve past changelogs.
+
+### Q13-2 Rollback across the introduction of passkeys
+- Kind: removal
+- Instructions to manually remove passkeys after changing the owner key under a pre-passkey binary.
+- Places: docs/architecture/access-owner-login-agent-tokens.md:24.
+- Proof: Only a build predating migrations/0003_passkeys.sql:1 misses them. The current key activation calls removeAllPasskeys at src/features/access/core/owner-keys.ts:234 and src/features/access/core/passkeys.ts:53.
+- Needs a step first: Check whether any Instance went through that sequence and revoke surviving credentials there before retiring that rollback target.
+
+### Q13-3 Migration chain and instructions to copy its last file
+- Kind: removal
+- Replace the nine-file chain with the final baseline. Retire the direction to copy the opening statements from 0008 and the Unreleased instructions specific to upgrading through this chain.
+- Places: migrations/meta/_journal.json:4-66, docs/architecture/database-and-search.md:34, roadmap.md:7, CHANGELOG.md:9,14-15, test/migration-fixtures.ts:54, test/daily-copy-races.test.ts:221.
+- Proof: migrations/0000_library.sql builds objects that migrations/0002_one_digest.sql:109-145 immediately discards on an empty install. The opening DML at migrations/0008_highlight_note.sql:1-7 only deals with existing Restore, Export, change and job rows. Retain the safety requirements for future conversions, runner, ledger, trigger generation and migration rehearsal tools.
+- Needs a step first: With owner approval, back up every Instance, finish or cancel outstanding Restores, settle Exports and jobs, stop writers including Worker consumers and scheduled work, convert populated databases and ledgers once, verify data and search on both targets and restore fresh Exports. Retain the original backups until verified.
+
+### Q13-4 Reading progress exemptions
+- Kind: removal
+- Remove the instruction to keep the empty column and the check entries that accommodate it.
+- Places: docs/architecture/database-and-search.md:38, tools/checks/writes/derived-rows.ts:320 (SOURCE_OF_NOTHING), test/restore-row-rules.test.ts:28, src/features/backup/core/backup-item-table.ts:31, src/features/item/core/item-revision-triggers.ts:8.
+- Proof: migrations/0002_one_digest.sql:210-212 converts progress to the opened flag and clears it. src/core/schema/item-tables.ts:30-32,54,66 retains the field and its checks. No current save writes progress and Restore excludes it. Keep the opened flag and the cascade warning.
+- Needs a step first: Apply the conversion to any remaining progress and omit the column and dependent checks in the verified baseline. Avoid dropping a live parent table under cascading foreign keys.
+
+### Q13-5 Reddit as a stored comment source
+- Kind: removal
+- Retire the Reddit exception in the database guide and CHECK.
+- Places: docs/architecture/database-and-search.md:38, src/core/schema/thread-tables.ts:63 (thread_comments_source_check).
+- Proof: src/core/contract/item-contract.ts:14 defines only X for threads. migrations/0002_one_digest.sql:153 deletes Reddit comments. Current Reddit embeds and manually pasted text create no comment rows (docs/architecture/fetchers.md:33).
+- Needs a step first: Verify conversion of older Reddit libraries and preservation of Highlights and Notes, then constrain the baseline to X.
+
+### Q13-6 Exception for three bot addresses
+- Kind: removal
+- Delete the explicit exception in both rules together with the route translation and old script paths.
+- Places: AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, roadmap.md:27, src/http/app.ts:15-27 (BOT_ADDRESSES, servedPath), src/targets/node/index.ts:22, bot/scripts/threadsift.sh:31-37.
+- Proof: The map rewrites only /api/items, /api/items/batch and /api/topics. The pinned script uses them for check, search, save, bookmarks-send and topics. Moving those five commands to /api/v1 leaves normal routing and the unmatched API refusal at src/http/app.ts:48. Keep the separate task, bookmark-window and install routes.
+- Needs a step first: Release and install the updated bot on every shared installation, verify the five commands against the canonical routes, and switch all Instances together.
+
+### Q13-7 Tidying sent as proposals
+- Kind: removal
+- Remove the documented workaround, the skill's proposals label and the translation in the webhook and task read response.
+- Places: docs/architecture/ai-tasks-and-providers.md:36, roadmap.md:27, bot/skills/threadsift/SKILL.md:61, src/features/ai/core/bot-task-kinds.ts:25, src/features/ai/core/bot-task-send.ts:62 and src/features/ai/core/ai-task-read.ts:38, test/bot-kinds-apply.test.ts:38.
+- Proof: src/core/compose/bot-kinds.ts:9-15 registers tidy. Only kindForBot substitutes proposals in the webhook and the answer to task-open. The installed skill still requires the substitution.
+- Needs a step first: Finish or cancel outstanding webhook work, publish and save a skill accepting tidy on the owner's Bot, verify it is active and change both senders together. A staged skill alone is insufficient.
+
+### Q13-8 Three vanished bot task kinds
+- Kind: removal
+- Drop topic_overview, topic_proposals and disagreement_proposals from the skill's list of accepted work.
+- Places: bot/skills/threadsift/SKILL.md:61, roadmap.md:27.
+- Proof: None appears in the complete registry at src/core/compose/bot-kinds.ts:9-17 or the translation at src/features/ai/core/bot-task-kinds.ts:25. The supporting tables disappear in migrations/0002_one_digest.sql:109-129. Keep refusal of unknown tasks.
+- Needs a step first: Settle any old tasks and queued deliveries and update the installed skill with the bot release.
+
+### Q13-9 Summary in the supplied Digest example
+- Kind: removal
+- Remove the summary property from the skill example.
+- Places: bot/skills/threadsift/SKILL.md:121, roadmap.md:27.
+- Proof: SuppliedDigestSchema at src/core/contract/digest-schema.ts:27-31 and READABLE_TEXT at src/core/contract/digest-text.ts:38-42 omit it. migrations/0002_one_digest.sql:208 drops its storage. The example teaches the bot to produce discarded text.
+- Needs a step first: Regenerate release hashes and pins with tools/bot-release.sh:215-229 and replace the saved skill as part of the bot update.
+
+### Q13-10 Old-client parsing advice
+- Kind: removal
+- Remove the advice to use ignoreUnknownFields specifically to keep old clients working.
+- Places: .claude/skills/typescript-best-practices/references/patterns.md:294.
+- Proof: AGENTS.md:46 requires simultaneous conversion. Commit d912940c even removed the lint rule requiring partial Extension schemas for that reason. Keep boundary validation and tolerance needed for variable external input.
+- Needs a step first: none.
+
+### Q13-11 Blanket versioning advice
+- Kind: removal, my choice
+- Drop only the blanket requirement to version every persisted JSON blob.
+- Places: .claude/skills/typescript-best-practices/references/patterns.md:295.
+- Proof: This prescribes a general hook for future formats even without a current mismatch check. design/system/settings.ts:30-54 already validates stored choices without it. Losing the convention means a later conversion may need another way to identify its input. Keep parse failure handling and versions used to reject mismatches.
+- Needs a step first: none.
+
+### Q13-12 Removed HTTP Provider port in lint output
+- Kind: removal
+- Remove the suggestion to use ports.ai.request from the restricted-fetch diagnostic.
+- Places: oxlint.config.ts:19 (CORE_FETCH).
+- Proof: Commit 6a584e54 removed HTTP Providers. src/core/kernel/ports.ts:25 types ai as AiRuntime, whose complete interface at src/core/kernel/ai-runtime.ts:38-42 has only cli, unavailable and pictures. Even the bot sends through ports.network (src/features/ai/core/bot-task-send.ts:96). Keep the restriction and network port.
+- Needs a step first: none.
+
+### Q13-13 Removed Pins in Tidying guidance
+- Kind: removal
+- Drop just the historical comparison to Pins from the explanation of recurring names.
+- Places: docs/architecture/ai-tasks-and-providers.md:34.
+- Proof: migrations/0002_one_digest.sql:123-125 drops both Pin tables. The current behavior is fully explained by allowing names to recur and reapplying Tidying. Keep that explanation.
+- Needs a step first: none.
+
+### Q13-14 Different-release setup instructions
+- Kind: removal, my choice
+- Retire the setup skill's separate recovery procedure for a shared install whose version differs from the template, including the warning about earlier update.md wording.
+- Places: bot/skills/threadsift-setup/SKILL.md:19-26.
+- Proof: Line 17 enters this procedure only on VERSION mismatch. A matching installation already stages the skill again, and lines 27-31 handle normal setup. Removing the special procedure loses automatic reconciliation through a different installed script. Keep the refusal to overwrite shared files, the lock, same-version repair and ordinary authenticated updates.
+- Needs a step first: Align the owner's template, saved skills, shared installation and Instances, and check for pending staged updates. Republish the template with owner approval.
+
+### Q13-15 Automatic replacement of a prior build's Daily copy
+- Kind: removal, my choice
+- Separate the cross-build layout fingerprint that triggers an immediate new copy from current-library invalidation and refusal checks.
+- Places: docs/architecture/export-backup-and-restore.md:26, docs/guides/self-hosting.md:146, src/features/backup/core/daily-copy-rules.ts:16-17,35, src/features/backup/core/daily-copy.ts:75, test/daily-copy.test.ts:97, test/daily-copy-races.test.ts:187.
+- Proof: A fixed build always hashes the same migration, format and tables (src/features/backup/core/export-format.ts:138-140). A Restore independently clears the marker at src/core/export-runs/export-state.ts:115 and Settings distinguishes that empty value at src/features/backup/core/daily-copy-status.ts:44. Losing automatic replacement can leave no restorable new copy until the next scheduled run. Preserve Restore invalidation, bucket checks and the checks refusing a mismatched database or zip.
+- Needs a step first: Stop overlapping builds and finish or cancel in-flight copies, preserve deletion obligations and mark pre-conversion copies separately from current ones. Make and verify a new copy at each layout change.
+
+### Q13-16 Wrangler remnants in build configuration
+- Kind: unsure
+- The old working directory exclusions and banner, error-reporting and metrics switches may still be consumed by cf or its plugins.
+- Places: .gitignore:21, .dockerignore:20, tools/check-worker-build.ts:22-25.
+- Proof: 13e91943 and 10a9d8e9 switched the commands to cf, but tools/live-deploy.sh:56 still uses WRANGLER_OUTPUT_FILE_PATH for a current deployment result. The spelling alone cannot establish that the other switches or directory are obsolete.
+- Needs a step first: Check the pinned cf and plugin implementations and generated paths on an isolated local build before removing any exclusion or telemetry control. Keep the output-file handoff.
+
+## Looked old but stays
+
+- tools/live-deploy.sh:49-94 and docs/architecture/ci-releases-and-rollback.md:179-193 recover from a failed deploy with a confirmed safe predecessor. No specific historical binary is required.
+- tools/checks/automation.ts:118-130 prevents a failed build stranding a live Worker on a migrated database. docs/architecture/database-and-search.md:46 acknowledges downtime and requires no compatibility bridge.
+- tools/checks/migration-dry-run.ts:37-48,104 and tools/checks/migration-compare.ts:177-209 rehearse arbitrary owner conversions and rollback SQL. No hardcoded old schema.
+- tools/extension-alone.ts:11-26 still supports pre-v1 store submissions (738ae13e). tools/release-plan.ts:64-104 protects tag ordering and reruns.
+- Containerfile:26 covers an empty DATA_DIR on a new install (7451bfcd). The shared volume must remain reachable through the default path.
+- tools/bot-release.sh:17-34 builds two live lists. The bootstrap checks three files at bot/skills/threadsift/SKILL.md:188 and the updater checks seven. A missing manifest at tools/bot-release.sh:55-57 cannot satisfy a hash comparison.
+- docs/architecture/extension-and-threadsift-bot.md:3 still protects three live 403 sentence comparisons in bot/scripts/threadsift.sh:57-60. These distinguish scope and token outcomes today.
+- src/features/ai/core/bot-release-wake.ts:67 still wakes a paused installation for normal updates. The script exits on ping at bot/scripts/threadsift.sh:514. roadmap.md:26 describes a future replacement.
+- docs/architecture/export-backup-and-restore.md:7 warns about hostile links in exported notes. The removed vault integration is unnecessary for that risk.
+- design/system/settings.ts:30-61 handles absent or corrupt storage and deliberate partial choices. Font fallbacks cover missing glyphs. Prototype exclusions protect real local files per AGENTS.md under Data and private values.
+
+## Covered
+
+Pinned HEAD d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Enumerated the repository including hidden paths and screened the release, deploy, update, store, image, bot, hook, build and check tools, all ten GitHub workflow/action files, root and client configuration, lint rules and exceptions, agent files, design system, public docs, guides, skills and roadmap. Cross-checked documented names and paths against the tree, removed-feature vocabulary, migration references, release history and current producers and consumers. Past changelogs treated as history. Only current Unreleased upgrade directions are flagged for reconciliation.
+
+Static inspection with focused source and history reads. No live systems, third-party packages, binary artwork, private files or installed clients inspected. The first here-document search failed on the read-only temporary path and was rerun inline. A broad search overmatched TypeScript readonly and was replaced by scoped searches. The cf dependency behavior in Q13-16 remains unverified.

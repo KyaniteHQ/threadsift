@@ -1,0 +1,155 @@
+### S07-1 Retired Topic overview task
+- Kind: removal
+- Drop `topic_overview` from the skill.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: ccddf067 removed the producer. The registry at `src/core/compose/bot-kinds.ts:9` has no such work. `src/features/ai/core/ai-task-read.ts:32` refuses undescribed work.
+- Needs a step first: settle any earlier overview tasks before updating the installed skill.
+
+### S07-2 Retired Topic proposal task
+- Kind: removal
+- Drop `topic_proposals` from the skill.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: f83b25e0 removed its producer. Neither the registry at `src/core/compose/bot-kinds.ts:9` nor the translation at `src/features/ai/core/bot-task-kinds.ts:25` yields this name.
+- Needs a step first: settle any earlier Topic proposal tasks and update the installed skill.
+
+### S07-3 Retired disagreement task
+- Kind: removal
+- Drop `disagreement_proposals` from the skill.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: f83b25e0 removed that producer from the registry. The only rename at `src/features/ai/core/bot-task-kinds.ts:25` produces plain `proposals`.
+- Needs a step first: settle any earlier disagreement tasks and update the installed skill.
+
+### S07-4 Tidying disguised as proposals
+- Kind: removal
+- Replace `proposals` with `tidy` in the skill together with retiring `kindForBot`.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: f83b25e0 removed the original producer. d33f7b97 introduced the alias for `tidy` at `src/core/compose/bot-kinds.ts:13`. Both webhook and read translate it (`src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`). Changing one end alone risks `unsupported-kind` at skill line 62.
+- Needs a step first: pause sends, finish or reissue outstanding tasks including local task files, and switch all Instances and the enabled skill together. Complete the staged skill save before resuming.
+
+### S07-5 Discarded Digest summary
+- Kind: removal
+- Remove the example's `summary` field. The raw fence is also sent as a test answer.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44,60,76`, `test/bot-script-world.ts:82`, `test/bot-script-tasks.test.ts:145`
+- Proof: 71e9f1fc retired the field. `SuppliedDigestSchema` at `src/core/contract/digest-schema.ts:27` with `src/core/contract/digest-text.ts:38` strips it before the example assertion. `intakeExample` still sends the raw fence and the same schema strips it on intake (`src/core/contract/x-intake-contract.ts:31`). Keep the multipart test, which splits the escaped thread and the replacement title.
+- Needs a step first: refresh the release pins and installed skill. No data conversion for the example.
+
+### S07-6 Script test looks up Items through the old address
+- Kind: removal
+- Move the test helper's own GET to `/api/v1/items`.
+- Places: `test/bot-script-links.test.ts:49` (`idOf`), used at lines 91 and 122
+- Proof: `src/http/app.ts:15-22` maps this literal to the current endpoint. The helper uses only id and original URL and would still fail after updating the script alone. The real script exercises the aliases through check, search, topics, save and batch (`bot/scripts/threadsift.sh:31-37`).
+- Needs a step first: none for the helper. Update the installed script and finish old runs before removing the aliases.
+
+### S07-7 Old schedule clarification
+- Kind: removal
+- Remove only the final clause about only new installs getting the three-hour schedule.
+- Places: `bot/update.md:12`
+- Proof: c4239e49 added the clause when it switched new installations from three weekday runs to every three hours. `bot/setup.md:17` now creates every bookmark routine with that default. The existing instruction to preserve trigger, schedule and pause state already protects a customized routine.
+- Needs a step first: none. Leave the owner's actual schedule alone.
+
+### S07-8 Webhook task id as text
+- Kind: unsure
+- The script accepts decimal strings as well as numbers. Four hostile token or kind cases depend on a string id passing the first check.
+- Places: `test/bot-script-events.test.ts:27-28,31-32`, `test/bot-script-world.ts:99-101`, `bot/skills/threadsift/SKILL.md:52-54`
+- Proof: `src/core/contract/grok-bot-contract.ts:174` and `src/features/ai/core/bot-task-send.ts:60-66` emit numbers. `bot/scripts/threadsift.sh:502-507` accepts both. The tree does not establish whether Grok's routine or the model transcribing the event ever quotes the number. If numeric-only, use numeric ids for the four cases so they still exercise token and kind rejection. Keep hostile string rejection.
+- Needs a step first: confirm the representation through Grok delivery and file writing before narrowing it.
+
+### S07-9 Release staging copies a module nobody reads
+- Kind: removal
+- Drop the conditional copy of the preexisting expected-release module into the scratch tree.
+- Places: `tools/bot-release.sh:107-109` (`building`)
+- Proof: Both callers at lines 207-213 and 219-228 run `expected_written` before `installed`. Lines 181-188 create the directory and truncate the file with values computed solely from the new pin and manifest. Failure stops installation. Keep the final copy and independent check at line 247.
+- Needs a step first: none.
+
+### S07-10 Unused Verify cancellation handle
+- Kind: removal
+- Stop returning and forwarding `caller` from the wait fixtures. Keep the local controller and cleanup.
+- Places: `test/grok-bot-provider-fixtures.ts:91,99,101`
+- Proof: 28bc8046 deleted the caller-disconnect test that aborted this handle. All remaining consumers at `test/grok-bot-provider-verify.test.ts:37,51,65,72,84` read only result or verdict. The cleanup at fixture line 86 still aborts an unfinished wait.
+- Needs a step first: none.
+
+### S07-11 Provider fixture reset for deleted sibling cases
+- Kind: removal
+- Remove the pre-test deletion of Grok Bot settings.
+- Places: `test/grok-bot-provider-save.test.ts:23`
+- Proof: 28bc8046 removed earlier cases that shared the Instance. The sole case starts with owner setup and Claude Code (`test/instance.ts:268,334`, `test/library-fixtures.ts:61`). The migration creates an empty table (`migrations/0000_library.sql:230`). The first bot settings write is `saveBot` on line 24.
+- Needs a step first: none.
+
+### S07-12 Unobserved supplied Digest count
+- Kind: removal
+- Drop the `supplied` fixture field and its count subquery.
+- Places: `test/x-intake-rows.ts:27,34`
+- Proof: All `itemRow` readers use fetch result, reason or generation (`test/x-intake-answer.test.ts:48`, `test/x-intake-stale.test.ts:60`, `test/x-verify-job.test.ts:74,91,136`). The count always parses as a number regardless of presence. The supplied Digest test inspects the actual verification payload at `test/x-intake-answer.test.ts:91`.
+- Needs a step first: none.
+
+### S07-13 Superseded credential in the failed-send fixture
+- Kind: removal
+- Drop only the outgoing `token` property of private `failedIntake` and narrow its result type.
+- Places: `test/x-intake-fixtures.ts:59,73,78`
+- Proof: 28bc8046 made the helper private. Its only caller overwrites the token unconditionally with the new credential from `test/bot-task-fixtures.ts:127-137`. Keep the initial token for the send at line 68 and the replacement for the callback.
+- Needs a step first: none.
+
+### S07-14 Unused environment overrides in task tests
+- Kind: removal
+- Remove the alternate environment parameters of the task suite's local `run` and `ScriptWorld.opened`, keeping their normal environment.
+- Places: `test/bot-script-tasks.test.ts:23-24`, `test/bot-script-world.ts:104-111`
+- Proof: Every local run at lines 66, 70, 78, 85, 98 and 168 passes only arguments. Every `opened` call at lines 40-42, 47, 64, 83 and 167 passes only task and kind. Credential failures vary the event itself. Keep environment overrides on the underlying runner for the link and event suites.
+- Needs a step first: none.
+
+### S07-15 Empty multipart fallback
+- Kind: removal
+- Remove the empty-parts fallback in `madeInParts` by requiring a first part.
+- Places: `test/bot-script-run.ts:142,147,150`
+- Proof: `made` always passes a singleton. The only other call at `test/bot-script-tasks.test.ts:160-164` passes three buffers. Even an empty text is a present part.
+- Needs a step first: none.
+
+### S07-16 Unreachable split position defaults
+- Kind: removal
+- Drop both zero defaults in the multipart answer test.
+- Places: `test/bot-script-tasks.test.ts:154-158`
+- Proof: Sorting a two-number array always produces two numbers. An absent substring produces zero via `indexOf + 1`, caught by the assertion independently of these defaults.
+- Needs a step first: none.
+
+### S07-17 Second value check after a throwing assertion
+- Kind: removal
+- Drop the second `read.kind === "value" &&` guard only.
+- Places: `test/bot-skills-examples.ts:48-50`
+- Proof: The preceding strict assertion throws on any other discriminant. Nothing changes the parsed result between the checks. Keep both the read assertion and thread parsing.
+- Needs a step first: none.
+
+## Looked old but stays
+- `bot/update.md:3` and `bot/skills/threadsift/SKILL.md:131` recover missing URL memory today. Setup creates routines before saving memory (`bot/setup.md:14-20`), so interruption can leave this state.
+- `bot/update.md:4-13`, `bot/skills/threadsift/SKILL.md:179-190` and `test/bot-script-events.test.ts:114-160` cover normal installation, integrity checks and downgrade refusal. The numbered fake releases hold synthetic files.
+- `tools/bot-release.sh:17,31,55` serves two current consumers. Bootstrap checks three files, update checks seven. A missing manifest yields a mismatch at lines 202, 242 or 252 and cannot pass as a valid old release.
+- `test/bot-script-links.test.ts:156-161` needs a valid tag to reach token rejection. A newly issued general token or a superseded setup token can still fail that check.
+- `test/bot-script-tasks.test.ts:66` rejects direct use of the internal intake command. The script still routes X answers through it at `bot/scripts/threadsift.sh:553-556`.
+- `test/ai-task-read-http.ts:41` and `test/x-intake-answer.test.ts:114` use current task-credential routes outside the three aliases.
+- `bot/skills/threadsift/SKILL.md:62` reports unknown kinds as errors. It grants no old kind a successful execution path.
+- `test/x-intake-answer.test.ts:77-93` covers an optional Digest explicitly allowed by today's instructions and schema at `src/core/contract/x-intake-contract.ts:11,31`.
+- `test/x-intake-rows.ts:44-45` participates in the whole-row comparison at `test/x-verify-job.test.ts:219-224`. Ranking still writes positive omissions only at `src/features/x/core/x-replies-ranked.ts:170-174`.
+- `test/x-intake-stale.test.ts:23,42` covers concurrent replacement. `test/x-intake-giveup.test.ts:22` and `test/grok-bot-provider-runner.test.ts:46` cover current timeout and retry paths.
+
+## Files
+- read ~/.cache/threadsift-compat/src/bot/skills/threadsift/SKILL.md
+- read ~/.cache/threadsift-compat/src/bot/update.md
+- read ~/.cache/threadsift-compat/src/test/ai-task-read-http.ts
+- read ~/.cache/threadsift-compat/src/test/ai-task-read.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-release.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-script-events.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-script-links.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-script-run.ts
+- read ~/.cache/threadsift-compat/src/test/bot-script-tasks.test.ts
+- read ~/.cache/threadsift-compat/src/test/bot-script-world.ts
+- read ~/.cache/threadsift-compat/src/test/bot-skills-examples.ts
+- read ~/.cache/threadsift-compat/src/test/bot-skills-reader.ts
+- read ~/.cache/threadsift-compat/src/test/bot-skills.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-intake-answer.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-intake-bodies.ts
+- read ~/.cache/threadsift-compat/src/test/x-intake-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/x-intake-giveup.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-intake-rows.ts
+- read ~/.cache/threadsift-compat/src/test/x-intake-stale.test.ts
+- read ~/.cache/threadsift-compat/src/tools/bot-release.sh
+- read ~/.cache/threadsift-compat/src/test/grok-bot-provider-fixtures.ts
+- read ~/.cache/threadsift-compat/src/test/grok-bot-provider-runner.test.ts
+- read ~/.cache/threadsift-compat/src/test/grok-bot-provider-save.test.ts

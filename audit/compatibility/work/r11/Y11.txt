@@ -1,0 +1,128 @@
+# Y11
+
+### Y11-1 `reddit` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: the CHECK still allows `'reddit'`, the value of the stored Reddit threads that #1441 deleted.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, a hard-coded list instead of `THREAD_SOURCES`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sister CHECK on `threads` allows only `x` (`thread-tables.ts:33`). Commit 71e9f1fc narrowed the constant and rebuilt `threads`, but wrote the old list by hand for `thread_comments`, which its migration did not rebuild. That migration deletes the rows with source `reddit`. The only insert is `commentInsert` in `src/features/item/core/thread-store.ts`, for X threads. If Y11-2 is done, the whole CHECK goes.
+- Needs a step first: the baseline change of the schema. His database must have run `0002_one_digest.sql`, so that no `reddit` row is left.
+
+### Y11-2 column `source` of `threads` and `thread_comments`
+- Kind: removal
+- What / which older thing it serves: the column told Reddit threads from X threads (added by 4a79c3ab). Since 71e9f1fc it can hold only `x`.
+- Places: `src/features/backup/core/backup-tables.ts:36` and `:41` (both backup lists); `src/core/schema/thread-tables.ts:23`, `:33`, `:41`, `:63` and the two composite foreign keys; `src/core/schema/item-tables.ts:72` (`items_id_source`, the parent key of those foreign keys); `src/core/contract/item-contract.ts:14-16`; `src/features/item/core/thread-store.ts` (`Owner.source`, `ownerOfItem`, `ownerOf`, `headerInsert`, `commentInsert`); fixture `test/item-withdraw-neighbour.test.ts:35-37`
+- Proof: a search of `src` for `threads.source` and `threadComments.source` finds only the schema. Every writer copies `items.source`, and no read, filter or order uses the column.
+- What goes with it: the composite foreign key and CHECK also make the database refuse a thread on an Item that is not from X, for example in a forged zip. A plain foreign key on `item_id` keeps the cascade but not that refusal. If he wants it, Restore needs a row rule for it.
+- Needs a step first: the baseline change of the schema, and a fresh Export afterwards, because the column list of the backup changes.
+
+### Y11-3 comment branches for a Source other than X
+- Kind: removal
+- What / which older thing it serves: the comment head of a Reddit comment (`u/name`). Only X Items have stored comments now.
+- Places: `web/src/reader/KeptComment.tsx:92-110` (the `source` prop, `source !== "x"`, `cm-author`); `web/src/reader/reader.css:534` (`.cm-author`); `web/src/reader/Comments.tsx:28-45` (`source` is passed on for this). Found by following Y11-1; outside this share.
+- Proof: a comment node exists only for a `thread_comments` row, and those are written only for X threads (Y11-1). So `source === "x"` is always true there. `.cm-author` has no other user. Keep the `cm-by` label for the author's own replies, and keep `handleOf`, which `web/src/store/kept-strip.ts` uses for Items.
+- Needs a step first: none beyond Y11-1
+
+### Y11-4 named import cursors (`imports`)
+- Kind: removal
+- What / which older thing it serves: the cursor of the Import page, which 623d12bd (#1443) removed, and the named cursors `x-bookmarks` and `x-bookmarks-all` of older bots. The bot now keeps only the bookmark window.
+- Places: `src/features/backup/core/backup-tables.ts:151-156` (`imports`); `src/http/routes.ts:31` and `:59` (`registerImportRoute`); `src/features/paste/http/import-route.ts`; `src/features/paste/core/import-cursor.ts`; `src/core/schema/import-tables.ts:7`; `src/core/contract/import-contract.ts` (`ImportNameSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `StoredCursorSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17`, `:33` and the `"import"` value of `BatchInvalidSchema.field`; `src/features/paste/core/batch-paste.ts:284-288`; the words "import cursor" in `src/features/paste/core/paste-refusal.ts:36`, `src/features/paste/http/batch-routes.ts:46` and `:54`, `src/features/backup/http/restore-route-text.ts:41` and `:71`, `docs/architecture/export-backup-and-restore.md:44`; cursor cases in `test/batch.test.ts`, `test/restoring.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/waiting-links.test.ts`
+- Proof: the web app's only batch call sends `batchOf(links)` (`web/src/paste/batch-api.ts:23`), and `web/` names neither `/api/imports` nor `previousUpdatedAt`. The bot script calls only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which has its own table and route, and `bot/CHANGELOG.md:8` says that Import all "stores no second cursor". The Extension does not use it. The form without `previous` overwrites the cursor without a check, and only tests send it.
+- What he loses: an agent of his own that stores a cursor under a free name through the API. No guide or skill in the repository describes that use; only the OpenAPI text does.
+- Needs a step first: install the current bot release, and make a fresh Export afterwards, because a backup table goes. Keep `bookmark_window`, `BATCH_LINKS_MAX` and the bookmark schemas.
+
+### Y11-5 the name `x-bookmarks-marker` and its reserved-name rule
+- Kind: removal
+- What / which older thing it serves: a6bbff8a chose a second name to "keep the legacy cursor separate while the new skill is staged". The older cursor was `x-bookmarks`.
+- Places: `src/core/contract/import-contract.ts:9` (`BOOKMARK_IMPORT`) and `:17-19` (the `refine`); `src/features/paste/http/bookmark-window-route.ts:22`; `bot/scripts/threadsift.sh:35-36`; `test/bookmark-window.test.ts:8`, `test/bot-bookmark-sync-harness.ts:28`, `test/openapi.test.ts:198` and `:205`, `test/served-reads.test.ts:27`
+- Proof: no current bot or Instance code writes `x-bookmarks`. The reserved-name rule only keeps the window apart from `/api/imports/{name}`, so it goes with Y11-4. The route itself is current; only its address carries the old split.
+- Needs a step first: change the Instance and the bot in one bot release, because the address is in the script. The rule alone needs only Y11-4.
+
+### Y11-6 second half of the pattern `ONE_LIVE_EXPORT`
+- Kind: removal
+- What / which older thing it serves: `|exports\.` matches a unique error that names a column. No older version is known to have needed it; it is a dead second path.
+- Places: `src/features/backup/core/export-start.ts:10`. The same form is in `src/features/backup/core/restore-upload.ts:14` (`|restores\.`, outside this share).
+- Proof: `exports_one_live` is an index on an expression (`src/core/schema/export-tables.ts:49`), and was one from its first commit (706087d0, `((1))`). SQLite then reports `UNIQUE constraint failed: index 'exports_one_live'`; I saw this text in a local SQLite with the same index, and `test/daily-copy-races.test.ts:251` expects it. The only other unique key of the table is the AUTOINCREMENT `id`, which `openedRun` never sets. `restores_one_open` is also on an expression (`sql\`1\``). I did not run it on D1.
+- Needs a step first: none
+
+### Y11-7 tag `v2` of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: the tag told bound seals from the unbound `v1` seals, which 5edeb461 re-sealed. d912940c removed the `v1` reader, so the tag has one value.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `partsOf` and `seal`; `test/grok-bot.test.ts:34` (`startsWith("v2.")`); `test/sealed-secret.test.ts` (the `tag` and `v0` parts of the broken-value cases)
+- Proof: a wrong or foreign value is refused without the tag too: `partsOf` still checks the number of parts, and AES-GCM with the bound purpose fails to decrypt, which `open` answers with `null`. What he loses: a later change of the seal form could not be told from today's by its prefix. At the least, the number `v2` can restart at `v1` with the baseline.
+- Needs a step first: save the Grok Bot key, the GitHub token and the X API token again after the change, because today's stored values no longer open.
+
+### Y11-8 optional `revokeTokens` and `dailyBudget` in two owner requests
+- Kind: unsure
+- What / which older thing it serves: a caller that does not send the field gets a default (`false`, 200). `revokeTokens` came with 15e9d695 and `dailyBudget` with c7e750ab, both added to requests that already existed.
+- Places: `web/src/data/access-api.ts:99-100` and `:141-147` (always send them); `src/core/contract/access-wire.ts:43-48` and `:86`; `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); the sentences on the defaults in `access-wire.ts:47` and `src/features/access/http/access-contract.ts:191`
+- Proof: the web app is the only sender in the repository outside tests, and it always sends both. Creating a token needs the owner's session, so no agent can do it. Unsure, because a reset by hand with `curl` may leave `revokeTokens` out, and no commit names an old caller. Keep the default parameter in `createToken` (`src/features/access/core/tokens.ts:75`): `createBotToken` uses it.
+- Needs a step first: none. Tests that leave the fields out need them (`test/agent-token.ts`, `test/passkeys.test.ts:276`).
+
+### Y11-9 listing rules for required host permissions
+- Kind: removal
+- What / which older thing it serves: rules for a manifest entry that no build has, in the heading format that a removed check read.
+- Places: `extension/store-listing.md:3` (the words "required host permission (of `host_permissions` or a content script's `matches`)" and the sentence "A required host permission needs a heading …"); `extension/lib/access.ts:14` and the `scripts` part of `:18-22` (`content_scripts`)
+- Proof: `extension/wxt.config.ts` sets only `optional_host_permissions`, and the one page script is unlisted (`extension/entrypoints/capture.ts:5`, `defineUnlistedScript`), so the built manifest has neither entry. The check that compared headings with the manifest is gone; the page itself says "No check compares this page with the manifest". In `access.ts` only the `content_scripts` half is dead. Keep `host_permissions`: the package check loads a copy of the Extension with that entry (`tools/extension-chrome-save.ts:52`), and `reconcile` would otherwise try to remove those hosts.
+- Needs a step first: none
+
+## Looked old but stays
+- `.gitattributes:1`: the single baseline also has one generated snapshot under `migrations/meta`.
+- `src/http/task-answer.ts` `unsupported-task`: today's bot can send an answer to the wrong one of two task routes; this refuses it.
+- `web/src/data/access-api.ts:69` `activateWithinMs` absent: a reset code from the configuration has no time limit, one from the log has. Both are current.
+- `UNREADABLE_SCOPES` (type `Token` in `access-api.ts`): reached only when the stored scopes do not parse, and the owner must still see and revoke such a token.
+- `extension/lib/access.ts` `reconcile`: removes the host of the previous address after the owner changes it.
+- `src/features/backup/core/restore-sequences.ts:41` (skips unknown counters) and `RESTORE_SEQUENCE_WRITE_LIMIT`: handle a forged manifest.
+- `restore-sequences.ts` `jobKeyWrites`: file names hold a job id, so new jobs must start above the restored ones.
+- `backup-tables.ts` `hint`, `reported`, `by_author`, `eligible`, `score`, `parent_id`, `comments_read`: each has a current reader.
+- `thread_comments.kind = 'more'`: written for X threads with missing replies (`moreNode`).
+- `tools/release-versions.ts` `beforeFirstStable`, `FIRST_STABLE`: the Extension is released alone before 1.0.0, and that is now.
+- `web/src/kit/QuoteText.tsx` `STORED_PICTURE_TEXT`: "stored" means a picture kept as a file, not an old form.
+- `test/item-withdraw-neighbour.test.ts` generation `-1` and `made:codex`: a thread kept for the published Digest, and today's made picture.
+- `extension/store-listing.md:42` "Since 2026-12-07": states the current signing setup.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/data/access-api.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/LibraryFilters.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/QuoteText.tsx: read
+- ~/.cache/threadsift-compat/src/test/short-link-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/pasted-text-tabs.test.ts: read
+- ~/.cache/threadsift-compat/src/test/fetchers/batch.mts: read
+- ~/.cache/threadsift-compat/src/src/http/task-answer.ts: read
+- ~/.cache/threadsift-compat/src/test/missing-text-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/serve.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-rows.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ports.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/LookNotes.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/saved-label.ts: read
+- ~/.cache/threadsift-compat/src/tools/release-versions.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/tag-hue.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/export-api.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-joined-post.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/SignOut.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/list-counts.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/network-transport.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ItemGroups.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/backup-tables.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/access.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-files.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/place.ts: read
+- ~/.cache/threadsift-compat/src/test/fetchers/flaky.mts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-item-cells.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-sequences.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/ai-api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/case-folding.ts: read
+- ~/.cache/threadsift-compat/src/test/stepped-clock.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot.test.ts: read
+- ~/.cache/threadsift-compat/src/.gitattributes: read
+- ~/.cache/threadsift-compat/src/src/http/routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-row.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsBody.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/post-text-module.tsx: read
+- ~/.cache/threadsift-compat/src/test/item-withdraw-neighbour.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-start.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/public-origin.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/sessions.ts: read
+- ~/.cache/threadsift-compat/src/test/x-check-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-publish.ts: read
+- ~/.cache/threadsift-compat/src/extension/store-listing.md: read

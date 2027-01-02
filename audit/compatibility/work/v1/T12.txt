@@ -1,0 +1,91 @@
+# T12 Older spellings of web addresses
+
+Raw candidates: 16. They speak about three things. T12-1 is one change: the search for old keys, the second parse of a stored key in `spellingOf`, and the second parse in `capturesItem` all exist for the same old rows.
+
+### T12-1 Finding an Item under an older spelling of its YouTube address
+- Verdict: delete after a step
+- Merged from: S04-1, S04-2, S05-1, S05-2, S07-1, S19-3, S49-1, S50-1, A1-2, A3-1, H1-7, H4-1, T1-1
+- What it is, and which older thing it serves: `items.normalized_url` is the identity of an Item. Before 1 December 2026 `parseLink` kept several spellings of one YouTube video (`https://m.youtube.com/watch?v=ID`, `…?v=ID&z=1`). Today it writes `https://youtube.com/watch?v=ID` for all of them. Every paste of a full link, page save, batch, Daily budget check and `?url=` filter for a YouTube address still searches for the old spellings, parses each stored key again and continues under the "best, oldest" one. Two more places parse a stored key again for the same reason.
+- Places:
+  - `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`): delete. `YOUTUBE_HOSTS`, `videoId`, `youtubeAddress`, `filteredQuery` and `queryKey` stay, because they handle today's input.
+  - `src/core/kernel/link-naming.ts:1` drop `asc`; `:3` (import `alias`) and `:7` (import `storedAddressPaths`): delete.
+  - `src/core/kernel/link-naming.ts:14` (`Naming`, the `identity` form): becomes `{ kind: "identity"; normalizedUrl: string }`. The `alias` form at `:13` stays.
+  - `src/core/kernel/link-naming.ts:20` (`held`), `:22-34` (`storedAddressesRead`), `:36-43` (`storedAddresses`), `:45` (`StoredKeys`), `:47-83` (`matchingAddresses`), `:85-92` (`addressesOf`), `:94-99` (`storedLink`): delete.
+  - `src/core/kernel/link-naming.ts:101-114` (`namingOf`): keep, without `db` and without `async`. It returns the alias form for a link that needs resolving, otherwise the parsed key.
+  - `src/core/kernel/link-naming.ts:130-132` (`firstStored`): delete. `:135` in `namedItem` becomes `eq(items.normalizedUrl, naming.normalizedUrl)`.
+  - `src/core/kernel/link-naming.ts:16-18` (`HeldLink`), `:116-128` (`aliasedItemsRead`), `:137` (the alias half of `namedItem`): stay.
+  - `src/features/paste/core/links-held.ts:3`, `:21`, `:27`, `:30`, `:35-41` (`heldRead`): read `items.normalizedUrl` with `among(items.normalizedUrl, keys)`, and keep each whole link whose key came back. `NONE` at `:11` goes with it. The short-link half stays.
+  - `src/features/paste/core/save-link.ts:10` (import): delete. `:98`: `parseLink(address)`. `:242`: `parseLink(needsResolving(pasted) ? address : pasted)`.
+  - `src/features/paste/core/page-save.ts:13` (import): delete. `:68`: `parseLink(absoluteUrl)`. `:71`: check only `originalUrl`, because `pageLinkRefusal` (`:38-42`, called earlier by the paste) already checked the parsed key. The length check of `originalUrl` stays. `storedLinkRefusal` (`:34-36`) can then be folded into its two uses.
+  - `src/features/access/core/agent-token-budget.ts:13` (import), `:164`: select `items.normalizedUrl` with `among(items.normalizedUrl, listed)`. The map of `Link`s at `:151-157` can be a set of keys; the type import at `:9` then goes.
+  - `src/features/item/core/item-filters.ts:63` (`itemFilters`): `namingOf(typed.url)`. The parameter `db` at `:54` is then unused, so the function stops being `async`. Its two callers lose `ports.db` and `await`: `src/features/item/http/highlights-page-route.ts:39`, `src/features/item/http/item-routes.ts:66`.
+  - `src/core/contract/link-place.ts:14` (`spellingOf`): compare with `normalizedUrl` instead of `parseLink(normalizedUrl).normalizedUrl`. Callers do not change.
+  - `src/features/item/core/captured-page.ts:43` (`capturesItem`): keep only `identity === key`. This is the check that a Restore uses (`src/features/backup/core/restore-rules.ts:36`), and it still refuses a page that belongs to another address.
+  - `test/kernel-reads.test.ts:238-277` (constants `VIDEO` and `MOBILE`, describe "the Item that an address names"): delete, with the imports at `:7`, `:11`, `:17`, `:18`, `:19` that nothing else there uses. `test/link-identity.test.ts:38` already covers the parsing of `?t=1&?v=…`.
+  - `test/item-list-order.test.ts:122-142` ("hold the next Item that an address names when the first is deleted…"): delete, with the import of `eq` at `:3` and `vi` at `:4`. One address can then name only one Item.
+  - `docs/architecture/speed.md:35`: delete the bullet.
+  - `docs/architecture/database-and-search.md:65`: delete only the words "Existing duplicates stay, and". The warning that a changed rule changes the identity of stored rows stays, and so does the sentence about `catalogKey`.
+  - Recommended with it, one small addition in `src/core/contract/share-addresses.ts:48-51` (`youtubeAddress`): append `.replace(/^\?+/u, "")` to the result of `filteredQuery(…)`. The reason is under "What you tried to save it".
+- Proof:
+  - Who writes the key: the one insert of today's build is `src/features/item/core/item-insert.ts:26-36`. Its key comes from `parseLink`, or from this lookup, which returns a different key only when an odd row already exists. The other writer is a Restore, which copies the rows of an Export.
+  - `parseLink` reads its own result back unchanged. 1,500,000 random addresses on 13 other hosts gave no difference, and `storedAddressPaths` returns nothing for those hosts anyway. 1,500,000 on YouTube hosts differed only with stray question marks in the query.
+  - `items.normalized_url` is unique (`src/core/schema/item-tables.ts:41`), so an exact match finds the one row.
+  - History: 72853412 (#899, 2026-12-01) brought it in: "When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact". 1196e3e8 (#1180) and 884108e5 (#1255), both 2026-12-25, made it a batch read. 2aeca0e7 (#1318, 2026-12-26) added the list of spellings to the filter. f62944a4 (#1028, 2026-12-13) added the second half of `capturesItem`. d912940c (#1400, 2026-12-28) dropped the GitHub, Spotify and `youtu.be` spellings and kept this one because a paste of `m.youtube.com/watch?t=1&?v=ID` could still store the mobile address. 8e9fe1cb (#1424, 2026-12-29) fixed that paste. The need ended there and the lookup stayed.
+  - Removed in a copy, all places above: typecheck passes for the app and the Extension. 32 test files that touch pastes, batches, short links, waiting links, the budget, lists, Highlights, Restore, X checks, statement plans and database calls pass, after the three tests named above are deleted. They were the only three that failed. `pnpm run check:writes` printed no finding.
+- What you tried to save it:
+  - A malformed link of today. This is the only current effect, and several finders missed it (A3-1, H1-7 and H4-1 report no difference at all). `https://m.youtube.com/watch???v=ID` (three question marks, or `&??v=`) is stored as `https://m.youtube.com/watch??v=ID`. I ran both orders. Today, pasting the malformed link first and the clean one second gives one Item; the other order already gives two. Without the lookup both orders give two. With the small addition to `youtubeAddress` both orders give one Item, and 3,000,000 random addresses all read back as themselves. So the lookup is a poor cure for a fault that one line removes. Without that line the only loss is a second Item for such a link.
+  - The ordinary double `??v=ID`: already becomes the clean address today.
+  - Two tabs or two jobs that save the same video: both use the same key, and the unique key with `onConflictDoNothing` decides. The lookup plays no part.
+  - The Item is deleted between lookup and list (the race that #1318 fixed): the list now compares the key inside its own statement, so there is no gap.
+  - An altered Export: a Restore accepts any text as `normalized_url`, so a changed zip can bring an odd spelling. Nothing breaks: that Item stays readable, and a paste of its video makes a second Item. For hosts other than YouTube that is already so.
+  - Short links and Reddit share links: they go through `item_aliases`, which stays.
+  - `spellingOf` for an Item saved through a short link: the two addresses name different things, so it still answers `normalizedUrl`.
+  - Container and Cloudflare: the replacement is a plain equality on the unique index (`SEARCH items USING COVERING INDEX items_normalized_url_unique`). The `?url=` filter needs one database call less.
+- Must keep working, and how to check it: `youtu.be`, `m.`, `www.`, timestamp and playlist forms of one video give one Item (`test/link-identity.test.ts`); short links (`test/short-link-alias.test.ts`, `test/short-links-together.test.ts`); known links in a batch (`test/batch.test.ts`, `test/batch-new-links.test.ts`); the Daily budget does not count held links (`test/token-budget.test.ts`); a filter for an unknown address gives an empty list (`test/token-scopes.test.ts`, `test/item-list-order.test.ts`); a Restore refuses a page of another Item (`test/backup-tables.test.ts`).
+- Step first: convert the stored keys of each Instance.
+  1. Read all keys, read-only. SQL: `select 'items' as t, id, normalized_url as key from items union all select 'item_aliases', item_id, normalized_url from item_aliases union all select 'waiting_links', null, normalized_url from waiting_links`. Save the answer as a JSON list. On a container run it with `sqlite3 -json` on a copy of the database. On Cloudflare run it with `wrangler d1 execute <database> --remote --json --command "…"`.
+  2. In a checkout of the repository, list the keys that today's `parseLink` would write differently. I ran this script on sample rows; the two commands of step 1 are untested.
+     ```
+     node --input-type=module -e '
+     import { readFileSync } from "node:fs";
+     import { parseLink } from "./src/core/contract/links.ts";
+     const rows = JSON.parse(readFileSync(process.argv[1], "utf8"));
+     const list = Array.isArray(rows[0]?.results) ? rows[0].results : rows;
+     const held = new Map(list.map((r) => [r.t + r.key, r.id]));
+     for (const { t, id, key } of list) {
+       const now = parseLink(key).normalizedUrl;
+       if (now !== key) console.log(t, id, key, "->", now, held.has(t + now) ? "TAKEN by " + held.get(t + now) : "free");
+     }' keys.json
+     ```
+     No output means that nothing is left and the code can go at once. If you take the small addition to `youtubeAddress`, run the script with it in place. Do not rely on the `like` patterns in the raw candidates: they are only coarse filters.
+  3. For each `free` row, with no Export or Restore running: `update items set normalized_url = '<new key>' where id = <id>`. For each `TAKEN` row there are two Items for one thing. Two rows that change to the same new key both show `free`, and the second update then fails on the unique key; treat them as `TAKEN`. Choose the one to keep, move over by hand any Note or Highlight you want, delete the other in the app, then update the key if needed.
+  4. Run steps 1 and 2 again until there is no output. Then make a new Export, because an older one brings the old keys back.
+  - The script also shows old GitHub addresses with a query and old Spotify addresses with `si`. Today's lookup has not found those since #1400, so converting them repairs something that is already broken.
+  - The search entry for the website of a converted Item keeps its old host, such as `m.youtube.com`, until a Restore rebuilds it. A search for `youtube` still finds it.
+  - If the step is skipped, nothing is lost, but a paste of such a video makes a second Item, the `?url=` filter misses the old one, and a Restore can refuse an Export that holds a waiting page for it.
+- Goes before or with: the conversion fits into the one-time conversion of the library that belongs to the single migration baseline (roadmap item 1). The code change needs no schema change, no bot release and no Extension release.
+- Rough lines that go: about 200 net (about 130 in `src`, 70 in tests, 1 in docs)
+
+### T12-2 The check that a stored original address is an address at all
+- Verdict: stays
+- Merged from: S19-9
+- What it is, and which older thing it serves: `URL.canParse(originalUrl)` in `spellingOf`, `src/core/contract/link-place.ts:13`. It serves no older build. It answers the normalized address when `items.original_url` is not a web address.
+- Places: `src/core/contract/link-place.ts:13` (`spellingOf`): keep.
+- Proof: a Restore of today's build accepts any text there. `ITEM_CELLS` (`src/features/backup/core/restore-item-cells.ts:13-18`) has no rule for `original_url`, and `test/restore-row-rules.test.ts:73` lists the column among those that take any text. I ran the row check with `original_url: "not an address"`: the answer was `valid`.
+- What you tried to save it: the finder's question was whether any input of today's build can reach it. A damaged or altered Export can. For an X Item, `spellingOf` then answers `https://x.com/i/status/…`. Without the guard, `parseLink` would throw in the daily check of X posts (`src/features/x/core/x-check-refresh.ts:35`), when X answers are stored (`x-intake-answer.ts:82`) and when a removed post is withdrawn (`x-passage-withdraw.ts:41,49`, `x-reply-drop.ts:61`).
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Goes before or with: only the other half of the same expression (`:14`) changes, in T12-1. If a Restore later refuses an `original_url` that is not a web address, this guard has no case left and can go.
+- Rough lines that go: 0
+
+### T12-3 The test row with a password in a saved address
+- Verdict: stays
+- Merged from: S51-5
+- What it is, and which older thing it serves: `test/openapi.test.ts:66` writes `https://alice:s3cret@example.com/post?token=abc` straight into `items.original_url`, then checks at `:102` that the public demo shows neither the password nor the token. A save has removed the password since a230d510 (#926, 2026-12-04), so the finder asked whether the row only imitates an older build.
+- Places: `test/openapi.test.ts:66` and `:102`: keep. `itemAddressFor` (`src/core/contract/link-place.ts:69-79`): keep.
+- Proof: today's build can still get such a row. A Restore refuses user name and password only in Waiting links (`src/features/backup/core/restore-cell-schemas.ts:52-59`). I ran the row check for `items` with `original_url: "https://a:b@example.com/x"`: the answer was `valid`.
+- What you tried to save it: an altered Export restored into an Instance that then runs as a public demo would show a password if `itemAddressFor` stopped removing it. The test row is the only one that covers this, because a save cleans the address before it is stored.
+- Must keep working, and how to check it: the demo shows no query, fragment, user name or password of a saved address (`test/openapi.test.ts`).
+- Step first: none
+- Goes before or with: nothing. If a Restore later refuses such an address for Items too, line 66 can go.
+- Rough lines that go: 0

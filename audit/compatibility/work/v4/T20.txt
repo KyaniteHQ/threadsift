@@ -1,0 +1,31 @@
+# Theme 20, hunt round 3
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run again. Every place that the candidates name was compared with the entries.
+
+## Covered
+- P01-13 -> T20-1
+- P02-9 -> T20-1
+- P05-5 -> T01-1 (the whole test file and the whole of `test/migration-fixtures.ts` are listed there)
+- P30-5 -> T20-1 (it proposes the same lenient read that the entry keeps)
+- P30-6 -> T20-2
+- Q1-8 -> T20-1
+- Q12-10 -> T20-1
+- Q2-11 -> T20-1
+- Q4-10 -> T20-1
+- Q5-14 -> T20-1
+- Q6-11 -> T20-1
+- Q7-7 -> T20-1
+- Q7-14 -> T01-1 (one of its places is wrong: `test/d1-migrations.test.ts` has no case about a single migration file. Its one test applies every migration to an empty database, and it stays)
+- Q9-14 -> T20-1
+
+Note on P02-9, Q1-8, Q12-10, Q2-11, Q4-10, Q5-14, Q6-11, Q7-7 and Q9-14, which propose or accept a strict parse that throws. T20-1 rejects that. `listTokens` maps every row through `summaryOf` and `scopesOf` (`src/features/access/core/tokens.ts:43-57`), so one bad row would make the whole token list answer 500, and the owner could not revoke that token in Settings. An empty list for such a row gives no right either, and keeps the list working.
+
+Note on P30-5, Q12-10, Q4-10, Q5-14, Q7-7 and Q9-14, whose step is to look in Settings for tokens shown as unreadable. That misses a token that migration 0007 left with `[]`. The SQL query of T20-1 finds it, as v2 already says.
+
+Most of the candidates call T20-1 a plain removal. The verdict stays "my choice, delete after a step", because a damaged row reaches the state today and its only loss is the explanation in Settings.
+
+## Changes to known entries
+None.
+
+## New entries
+None.

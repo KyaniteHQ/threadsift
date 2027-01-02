@@ -1,0 +1,106 @@
+<!-- nearest known entries: T07-1, T07-6, T07-5 -->
+### P01-11 Refusal `other-build` and the columns in the manifest
+- Kind: removal, my choice
+- What / which older thing it serves: Each Export writes the columns and optional fields of every table into its manifest, and Restore compares them with this build to say "made by another build". It serves a zip of a build with the same migration but another field list.
+- Places: `src/features/backup/core/export-format.ts:29-30,129-135,143-159,193` (`columns`, `optional`, `TableLayout`, `sameNames`, `tableOfOtherBuild`; `layoutOf` also feeds `copy_layout`, P01-14); `src/features/backup/core/restore-check-unit.ts:32-39,116`; `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts:107-108,135-136,142-143`; `test/restore-check-variants.ts:42-54,137-146`; `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: With one build the two lists are always equal; only another build or an edited manifest differs. Without the comparison a record with a field this build lacks is still refused with `unknown-column`, and one without a required field with `missing-column` (`columnsVerdict` in `restore-registry.ts:204`), both before the first write. He loses a clearer message, and a zip that lacks only an optional field, or whose changed table is empty, would be accepted. The columns came with b18827cf (#1092): "name each table's columns in the Export manifest and refuse a zip of another build".
+- Needs a step first: none
+
+<!-- nearest known entries: T07-4, T26-2, T07-3 -->
+### P01-12 Reading the migration before the manifest, to name another release
+- Kind: removal, my choice
+- What / which older thing it serves: `readManifest` parses the manifest twice. The first, loose reading exists only so that a zip whose manifest has the shape of another release gets the code `other-release` and not `format`.
+- Places: `src/features/backup/core/restore-check.ts:24,49-50` (`ReleaseSchema`).
+- Proof: Every zip of today's build passes the full `ManifestSchema`. With one parse, a zip of another release is refused in the same place, before any write: with `format` when its manifest looks different, and still with `other-release` when only the migration differs. The comparison of the migration itself (`:52-57`) is a refusal and stays. He loses the exact message for a zip with an older manifest format.
+- Needs a step first: none
+
+<!-- nearest known entries: T07-4, T07-4, T06-2 -->
+### P02-2 The migration is read again before every Restore unit
+- Kind: removal, my choice
+- What / which older thing it serves: each unit reads the newest migration and keys the opened zip on it, so that a Restore notices a build change in the middle.
+- Places: `src/features/backup/core/restore-job.ts` (`standingReads`, `Standing.migration`), `restore-phase.ts` (`UnitInput.migration`), `restore-check-unit.ts:19-23,44-69` (`releaseFor(migration)`, `held.migration`); inside the share the test `test/restore-steps.test.ts:98-107`.
+- Proof: with one build the migration cannot change during a Restore, so one read at the start of the check is enough. The refusal of a zip with another migration in the phase `check` stays (`restore-check.ts`, `readManifest`). This is separate from P02-1, which needs only the special answer to go, not the repeated check.
+- What he loses: a build that takes over an open Restore of another build would go on and write the old zip's rows into the new schema, instead of stopping. The guard at the top of each migration is then the only thing that prevents it, so the cheap repeated check may be worth keeping.
+- Needs a step first: same as P02-1.
+
+<!-- nearest known entries: T07-1, T07-6, T08-1 -->
+### P02-3 Texts that explain a zip of another release
+- Kind: removal, my choice
+- What / which older thing it serves: the codes `other-release` and `other-build` and their texts recognise an Export of another build and tell the owner to restore it with the release that made it and then update.
+- Places: `web/src/settings/restore-text.ts:105-108`; codes in `src/core/contract/restore-contract.ts:130-131`, thrown in `src/features/backup/core/restore-check.ts` (`ReleaseSchema`, parsed before the full manifest only to choose this code) and `restore-check-unit.ts:32-39`.
+- Proof: the refusal itself is needed and stays. Only the separate recognition serves another build's zip. `format` ("The zip isn't in the export format...") can answer both mismatches; its text should then not suggest damage alone.
+- What he loses: after any later migration an old Export is refused without the reason and without the way out. Keeping one code for both is the middle way.
+- Needs a step first: none. Make a fresh Export after the update, because older ones are refused either way.
+
+<!-- nearest known entries: T07-4, T26-2, T07-7 -->
+### P03-8 Empty migration name in the Export manifest
+- Kind: removal
+- What / which older thing it serves: The manifest may say `migration: null`, for a database without a migration record. No build makes such a database any more.
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`string | null`), `:200` (`?? null`); followed by `src/features/backup/core/restore-check.ts:24`, `:52` (`migration === null`), `test/zip-fixtures.ts:26`
+- Proof: Both targets write the name into `d1_migrations` in the same transaction as the schema (`migrate.ts:45-48`, `database.ts:70`), so `max(name)` is never empty when an Export runs. Restore already refuses `null`. Afterwards the schema refuses it as `format`.
+- Needs a step first: none
+
+<!-- nearest known entries: T07-1, T07-6, T07-5 -->
+### P03-9 Table columns in the manifest and the refusal `other-build`
+- Kind: removal, my choice
+- What / which older thing it serves: The manifest lists the columns and optional fields of each table, only so that a Restore can recognise a zip of another build that has the same migration and give it its own refusal and message.
+- Places: `src/features/backup/core/export-format.ts:29-30`, `:129-135`, `:143-159` (`sameNames`, `tableOfOtherBuild`), `:193`; `src/features/backup/core/restore-check-unit.ts:32-39`, `:116`; `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts:107`, `:142`; `test/restore-check-variants.ts:138`; `docs/architecture/export-backup-and-restore.md:36`
+- Proof: Nothing else reads the two lists; the rows are read by their own keys. For a zip of this build the comparison is always equal. Without it, `format` and `migration` still refuse other formats and other databases, and `lineVerdict` refuses a row with a missing or unknown column (`missing-column`, `unknown-column`). What he loses: a zip of a build with the same migration but another optional field is no longer refused by name, and an optional field that the old build did not write would be missing without a word. If he wants the refusal as such, raising `EXPORT_FORMAT` at each layout change does the same.
+- Needs a step first: every zip made before the change is refused afterwards, because `EXPORT_FORMAT` must change with the manifest. Take a fresh Export after the update.
+
+<!-- nearest known entries: T07-7, T26-1, T07-7 -->
+### P17-1 Version tag `v2` of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: Every sealed secret starts with `v2.`, and the reader compares that tag. It told the bound form from the unbound `v1` form, which #1400 removed.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:38-42` (`partsOf`), `:64` (`seal`); `test/sealed-secret.test.ts:61` (the `"v0"` case, and the tag in the title and destructuring of that test); `test/grok-bot.test.ts:34` (`startsWith("v2.")`); `test/github-answers.test.ts:335` (`'v2.not-sealed-here'`, still unreadable without the tag)
+- Proof: `seal` writes only `v2`, so today's build never meets another tag. Commit 5edeb461 (#998) added `v2` beside `v1` and a re-seal at start; d912940c (#1400) deleted `LEGACY_SEAL_TAG` and the second reader and left the tag. Without the tag, AES-GCM still refuses a wrong key, a changed text, another purpose and a `v1` value (sealed without `additionalData`), and the count of parts still refuses a malformed value. He loses a marker that would let a later change of the sealed form name the old form.
+- Needs a step first: save the GitHub token, the X API token and the Grok Bot key again after the update, or strip the leading `v2.` from the stored values once. Until then each reads as "unreadable", because the old value has one part too many.
+
+<!-- nearest known entries: T07-7, T26-1, T07-7 -->
+### Q10-17 The mark `v2` on sealed secrets
+- Kind: removal, my choice
+- What: `SEAL_TAG = "v2"` tells the present seal from the first form, whose reader went with `d912940c`.
+- Places: `src/core/kernel/sealed-secret.ts:7,40,64`
+- Proof: there is one form. Text in any other form fails to open under AES-GCM and reads as `unreadable` as now. He loses a ready place for a version should the form change again.
+- Needs a step first: save each secret again after the change, because the stored ones carry the mark.
+
+<!-- nearest known entries: T07-7, T26-1, T07-7 -->
+### Q12-22 The number in front of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: each sealed key starts with `v2.`, and a value with another number is refused. The number tells today's form from an earlier or later one.
+- Places: `src/core/kernel/sealed-secret.ts:7,40,64` (`SEAL_TAG`); `test/sealed-secret.test.ts:61` (`v0`)
+- Proof: only `seal` writes the value, always with `v2`. AES-GCM already refuses any value that was sealed in another way, so without the number the result is the same answer "can't be opened". He loses a cheap mark for a later change of the form.
+- Needs a step first: save the GitHub token, the X API token and the Grok Bot key again, or strip the prefix once from the stored values
+
+<!-- nearest known entries: T07-7, T26-1, T07-7 -->
+### Q2-14 The tag `v2` in front of sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: The tag told the present sealed form from the former `v1` (5edeb461, #998), which no code reads any more.
+- Places: `src/core/kernel/sealed-secret.ts:7,38-40,64`.
+- Proof: One form is written and one is read. AES-GCM refuses any value of another form, and `open` then answers `null` as it does now. What he loses: a later second form could not be told apart by its first characters.
+- Needs a step first: Save the Grok Bot key, the GitHub token and the X API token again afterwards, because the stored values carry the tag.
+
+<!-- nearest known entries: T07-6, T06-1, T06-1 -->
+### Q2-17 A Restore that goes on under another build
+- Kind: removal
+- What / which older thing it serves: Before every step a running Restore reads the newest migration again and checks the zip against it, in case an update arrived in the middle.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`verifiedRelease`), `:49-55` (the kept release is keyed by `migration`); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`); `src/features/backup/core/restore-job.ts` (`migration` in `Standing`, `standingReads`); texts `OTHER_RELEASE_HELD` and `OTHER_BUILD_HELD` in `web/src/settings/restore-text.ts`; `test/restore-steps.test.ts:106`, `test/restore-object-recovery.test.ts:75`, `test/restore-holding.test.ts:10-22`; `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: The phase `check` already refuses a zip of another migration. Within one build the migration cannot change afterwards. Added by a155b0fb (#784). What would fail: an update with a new migration during a Restore would write old records into the new schema.
+- Needs a step first: none once. As a habit he finishes or cancels a Restore before he updates.
+
+<!-- nearest known entries: T07-1, T07-6, T08-1 -->
+### Q2-18 The refusal `other-build` and the column lists in the manifest
+- Kind: removal, my choice
+- What / which older thing it serves: The manifest lists the columns of each table so that a zip of a build with the same migration but other exported columns gets its own refusal.
+- Places: `src/features/backup/core/export-format.ts:29-30,143-159` (`columns`, `optional`, `sameNames`, `tableOfOtherBuild`), `src/features/backup/core/restore-check-unit.ts:32-39`, `src/core/contract/restore-contract.ts:131`, `web/src/settings/restore-text.ts:107,142`, `test/restore-check-variants.ts:138`.
+- Proof: The lists are only compared, never used to read a record. Afterwards the record checks still refuse most such zips with `unknown-column` or `missing-column`. What he loses: a zip that lacks only an optional column would be restored without that field instead of being refused.
+- Needs a step first: none. `layoutOf` stays while Q2-20 stays.
+
+<!-- nearest known entries: T07-7, T26-1, T07-7 -->
+### Q7-19 Version mark in sealed secrets
+- Kind: removal, my choice
+- What: `SEAL_TAG = "v2"` marks a stored secret as the second form, after the first was dropped.
+- Places: `src/core/kernel/sealed-secret.ts:7,40,64`.
+- Proof: Only `v2` is written and read. Without the mark an older value still fails on its parts or on decryption. He loses the mark that a third form would use.
+- Needs a step first: Save the GitHub token, X token and Grok Bot key again after the change, because the stored ones carry the mark.
+

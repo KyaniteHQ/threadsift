@@ -1,0 +1,480 @@
+### T23-1 Drawing a comment that is not from X
+- Verdict: delete now
+- Class: A
+- What it is: The Reader and the Markdown note of an Export choose the author line of a comment by the Source of the Item. The branch for other Sources prints `u/name` for the comments of saved Reddit threads, which no build stores any more. Only X threads have comments.
+- Places:
+  - `web/src/reader/KeptComment.tsx:5-6` (imports `Item`, `handleOf`): delete
+  - `web/src/reader/KeptComment.tsx:91-92` (`source` prop of `KeptComment`): delete the prop, keep `comment`
+  - `web/src/reader/KeptComment.tsx:95-102` (`XPostByline`): always draw it; delete the test of `source` and the null test (the null test is T23-2)
+  - `web/src/reader/KeptComment.tsx:103-110` (`cm-head`): becomes `{comment.byAuthor ? <p className="cm-head"><span className="cm-by">{AUTHOR_LABEL}</span></p> : null}`; the `cm-author` span goes
+  - `web/src/reader/Comments.tsx:28` (`Node`): delete the prop `source` and its type
+  - `web/src/reader/Comments.tsx:31` (`KeptComment`): delete `source={source}`
+  - `web/src/reader/Comments.tsx:44` (`RowProps.source`): delete
+  - `web/src/reader/Comments.tsx:47` (`Row`): delete `source` from the parameters
+  - `web/src/reader/Comments.tsx:51` (`Node`): delete `source={source}`
+  - `web/src/reader/Comments.tsx:58` (`Replies`): delete `source` from the parameters
+  - `web/src/reader/Comments.tsx:67` (`Row`): delete `source={source}`
+  - `web/src/reader/Comments.tsx:69` (`Replies`): delete `source={source}`
+  - `web/src/reader/Comments.tsx:100` (`Thread`): delete `source` from the parameters
+  - `web/src/reader/Comments.tsx:113` (`Row`): delete `source={source}`
+  - `web/src/reader/Comments.tsx:117` (`Replies`): delete `source={source}`
+  - `web/src/reader/Comments.tsx:161` (`Thread`): delete `source={item.source}`. The import of `Item` at line 6 stays, because `CommentTree` and `Comments` take an `item`
+  - `web/src/reader/reader.css:526-528` (`.cm-head`): delete `flex-wrap`, `align-items` and `gap`, which arranged the Reddit name beside the label. Keep `display: flex` and the colour
+  - `web/src/reader/reader.css:534-539` (`.cm-author`): delete the whole rule
+  - `src/features/item-note/core/item-note.ts:5` (import `Source`): delete
+  - `src/features/item-note/core/item-note.ts:17` (import `handleOf`): delete
+  - `src/features/item-note/core/item-note.ts:119` (`commentLines`, `source`): delete the parameter
+  - `src/features/item-note/core/item-note.ts:131` (`handle`): delete the line
+  - `src/features/item-note/core/item-note.ts:134` (author line): always write two elements, the prefix with `@${node.author}` in bold, still passed through `plainMarkdown`, and then `marker`
+  - `src/features/item-note/core/item-note.ts:141` (`commentSection`, `source`): delete the parameter
+  - `src/features/item-note/core/item-note.ts:148` (call of `commentLines`): delete the argument `source`
+  - `src/features/item-note/core/item-note.ts:171` (call of `commentSection`): delete the argument `input.source`
+  - `test/item-note-format.test.ts:15-18` (`LAYOUT.full`, front matter): expect source `x`, an X address and an empty community
+  - `test/item-note-format.test.ts:58-64` (`LAYOUT.full`, comments): expect first the line "Not shown: The digest didn't keep this comment" at the top level, then below it `@someone` and "A reply."
+  - `test/item-note-format.test.ts:105-109` (Item `full`): source `x`, kind `x-post`, the same X address, community `null`
+  - `test/item-note-format.test.ts:125-137` (`comments`): a `not-kept` stub at depth 0 and the kept comment as its child at depth 1. Today's fixture has an unkept reply without a readable reply below it, and the server never sends such a stub
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the CHECK on `threads` allows only `x` (`src/core/schema/thread-tables.ts:33`). The only insert into `thread_comments` is `commentInsert` (`src/features/item/core/thread-store.ts:103-126`). Its rows come from `threadNodesOf` (`src/features/source/core/thread-parse.ts:75`), whose only production caller is `parseThread` in `src/features/x/core/x-thread.ts:152`. Pasted Reddit text stores no thread (`nodes: undefined`, `src/features/item/core/pasted-text.ts:96`). So `source` is always `x` where a comment exists. A forged Export does not help either: Restore refuses a comment with another Source. `git grep cm-author` finds only the span and the style. da4cd6a0 (2026-11-08, #154) brought the line in and 7112e979 (2026-12-04, #930) split it into X and others. 1a54df54 (2026-12-30, #1438) ended the reading of Reddit threads, and 71e9f1fc (2026-12-30, #1441) deleted the stored ones (`migrations/0002_one_digest.sql:153`).
+- Must keep working: the byline and the "Author" label on X replies (`smoke/reader-flows.ts:56` reads `.cm-by`), the room beside the fold button (`web/src/reader/reader.css:531-533`), and the note (`test/item-note-format.test.ts`). `handleOf` in `src/core/contract/reader-text.ts:29` stays with its Reddit branch, because `web/src/store/kept-strip.ts:14,37` shows the author of a Reddit Item. The note of a Reddit post must stay tested with its community, without comments. Tried in a copy together with the other entries of this file: type check, lint and the tests passed. The look was not checked in a browser.
+- Step first: none for a database that has run migration 0002. Read-only check: `select count(*) from thread_comments where source <> 'x';` gives 0.
+- Goes with: T23-2 (a comment without an author), which changes the same lines
+- Lines: 35
+- Newest main: still there, moved: `web/src/reader/KeptComment.tsx` same lines; `web/src/reader/Comments.tsx:29,32,45,48,52,59,77,79,110,127,131,175`; `web/src/reader/reader.css:537-539,545-550`; `src/features/item-note/core/item-note.ts:5,19,127,139,142,149,156,183`. In `test/item-note-format.test.ts` the lines are the same, but the full Item now also tests that the text of a pasted Reddit post is written as a code block (`:52-56`). There, take only the comments out of the Reddit Item and test them on an X Item.
+
+### T23-2 A comment without an author
+- Verdict: delete now
+- Class: A
+- What it is: The API lets a shown comment have the author `null`. That served Reddit comments whose author had deleted the account.
+- Places:
+  - `src/core/contract/comment-node.ts:15` (`author`): `z.string().nullable()` becomes `z.string()`
+  - `src/core/contract/comment-view.ts:137` (`nodeOf`): write `author: row.author ?? ""`, like `body: row.body ?? ""` two lines below. The type of the row stays nullable
+  - `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`): delete, together with T23-1
+  - `src/features/item-note/core/item-note.ts:134` (`handle === ""`): delete the test, always write the author line
+  - `test/item-note-format.test.ts:92` (`LAYOUT.sparse`): expect the author line and a `>` line before the text
+  - `test/item-note-format.test.ts:167` (`author: null`): give the comment an author
+  - `test/comment-view.test.ts:127` (`COMMENT.author`): give it an author; it also passes unchanged
+  - `test/table-rows.ts:65` (`author`): give it an author; it also passes unchanged
+  - `test/noted-library.ts:34` (second comment): it takes its author from `test/table-rows.ts:65`, so nothing to do after that edit
+- Proof: `StoredReply` requires the author (`author: XHandle`, `src/core/contract/x-wire.ts:76`), `ReplyEntry.author` is a string (`src/features/source/core/thread-parse.ts:38`), and `nodeOf` copies it (`src/features/source/core/thread-parse.ts:58`). No update sets it to null, and a withdrawn reply loses its whole row (`src/features/item/core/thread-removal.ts:45-47`). `keptRowsOfItems` (`src/features/item/core/thread-read.ts:138`) blanks the author only for a comment that is not kept, and such a row becomes a stub. X sends no reply without an author into the library: `src/features/x/core/x-api-map.ts` leaves it out or the schema refuses it. 1a54df54 (2026-12-30, #1438) ended Reddit comments. Only an edited Export can still bring in a comment row without an author. Afterwards it shows an empty name, and the note shows a bare `@`. Nothing fails.
+- Must keep working: These stay nullable: the column `thread_comments.author` and `CommentRow.author` (`src/core/contract/comment-view.ts:63`), because the row for "further replies" has no author; the `author` of `XPostByline`, which the post uses too; and `repliesToggleLabel(null)`, used for a stub through `web/src/reader/Comments.tsx:85`. The test `author === null` at `src/features/item/core/content-withdraw.ts:60` (`authorsWithdrawn`) also stays: `authorsShownReads` (`src/features/item/core/withdrawal-read.ts:95-102`) reads every row, also the one for "further replies". Without the test, `author.toLowerCase()` would throw when X reports a reply gone in a thread that ends with that row. Run `test/item-note-format.test.ts`, `test/comment-view.test.ts` and `test/restore-row-rules.test.ts`.
+- Step first: none for a database that has run migration 0002. Read-only check: `select count(*) from thread_comments where kind = 'comment' and author is null;` gives 0.
+- Goes with: T23-1 (drawing a comment that is not from X)
+- Lines: 5
+- Newest main: still there, moved: `src/core/contract/comment-node.ts:16`; `src/features/item-note/core/item-note.ts:142`; the other places are at the same lines
+
+### T23-3 A "further replies" line below another comment
+- Verdict: delete now
+- Class: A
+- What it is: The server tests whether the parent of a "further replies" row is shown. Only Reddit put "load more" below a comment. For X the row always stands at the top level, at the end.
+- Places:
+  - `src/core/contract/comment-view.ts:115` (`shownIds`): `row.kind === "more" && (row.parentId === null || shown.has(row.parentId))` becomes `row.kind === "more"`
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16-30`) is the only maker of this kind and always writes `parentId: null, depth: 0`. Its one caller adds at most one, at the end (`src/features/source/core/thread-parse.ts:82`). The condition came with cc67dbce (2026-11-08, #109). 1a54df54 (2026-12-30, #1438) removed the parent argument of `moreNode` and left the reader. An edited Export with a parent would show the line although the parent is hidden; nothing fails.
+- Must keep working: "Further replies weren't saved." at the end of an X thread (`test/x-verify-job.test.ts:77`, `test/item-note-format.test.ts`). `parentId` and `depth` of such a node stay (`src/core/contract/comment-node.ts:25`, `src/core/contract/comment-view.ts:126`), because the readers take both from every kind of node.
+- Step first: none for a database that has run migration 0002. Read-only check: `select count(*) from thread_comments where kind = 'more' and (parent_id is not null or depth <> 0);` gives 0.
+- Goes with: none
+- Lines: 1
+- Newest main: still there, same lines
+
+### T23-4 "Removed" and "from a bot" in two texts about hidden comments
+- Verdict: delete now
+- Class: A
+- What it is: Two texts name reasons that only the Reddit filter had: bodies that read `[deleted]` or `[removed]`, and comments by bot accounts.
+- Places:
+  - `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`): "This comment was empty or only a short agreement."
+  - `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`): "Every saved comment in this thread was empty or only a short agreement."
+- Proof: A comment is left out only by `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4-6`, used at `src/features/source/core/thread-parse.ts:50`): it is empty, or only a short agreement. 1a54df54 (2026-12-30, #1438) took the other rules out of that file and left the texts, which date from 42d1a11d (2026-11-27, #813). A reply that X removed never shows this text: its row is deleted, so its replies show "wasn't saved".
+- Must keep working: the stub `dropped` and the view `removed` (`src/core/contract/comment-view.ts:193`, `web/src/reader/reader-sections.ts:75`) are current, because an X reply "lol" or an empty one makes both. No test holds the words.
+- Step first: none
+- Goes with: none
+- Lines: 0 (words in two lines)
+- Newest main: still there, moved: `src/core/contract/reader-text.ts:13`, `web/src/reader/reader-text.ts:122-123`
+
+### T23-5 Optional author list and missing author of a parsed thread
+- Verdict: delete now
+- Class: A
+- What it is: Two loose types from the time when one thread type served Reddit and X. Reddit threads had no author pictures, and a Reddit post could have no author.
+- Places:
+  - `src/features/source/core/stored-thread.ts:20` (`StoredThread.authors`): `authors?:` becomes `authors:`
+  - `src/features/item/core/x-author-rows.ts:13` (`authorWrites`): `{ authors = [] }` becomes `{ authors }`
+  - `src/features/item/core/store-media.ts:62` (`pictures`): `(thread.authors ?? [])` becomes `thread.authors`
+  - `src/features/source/core/thread-parse.ts:10` (`ParsedThread.author`): `string | null` becomes `string`
+- Proof: The only maker of a `StoredThread` is `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`), which always sets `authors`; `src/features/item/core/store-media.ts:91` only copies an existing one. The only maker of a `ParsedThread` is `parseThread` (`src/features/x/core/x-thread.ts:131`) with `author: post.author`, a required handle. Neither type is stored. `authors?` came with 7112e979 (2026-12-04, #930), and the need ended with 1a54df54 (2026-12-30, #1438). A thread from the Grok Bot without names or pictures still gives a list, only an empty one. With all four changes the type check passes without a change in any test.
+- Must keep working: `title` stays nullable, because `postTitle` can return null. `items.author` stays nullable for other Sources. An empty list still deletes the author rows of an earlier read (`src/features/item/core/x-author-rows.ts:16`). Run `pnpm run typecheck`, `test/write-order.test.ts` and `test/x-author-pictures.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 0 (four marks)
+- Newest main: still there, same lines
+
+### T23-6 Sparing the Highlights on old Reddit comments when a pasted text is removed
+- Verdict: delete after a step
+- Class: A
+- What it is: Migration 0002 kept the Highlights that you made on Reddit comments, marked as not found. When you remove the pasted text of a Reddit Item, the code deletes only the Highlights in the text and spares those old rows.
+- Places:
+  - `src/features/item/core/item-withdrawal.ts:45` (`postHighlightsDropped`): drop the argument `isNull(highlights.commentId)`, so that it deletes all Highlights of the Item and their search rows. A name without "post" fits better then
+  - `src/features/item/core/item-withdrawal.ts:23` (`placedHighlightsDropped`): `place: SQL` becomes `place?: SQL`
+  - `src/features/item/core/item-withdrawal.ts:1` (import `isNull`): delete
+  - `src/features/item/core/pasted-text.ts:25` (import): follows the new name, if you rename
+  - `src/features/item/core/pasted-text.ts:101` (the only caller): follows the new name, if you rename
+  - `test/pasted-text.test.ts:256-259` (insert of a Highlight on comment `c1`): delete; no request can make such a row
+  - `test/pasted-text.test.ts:275` (expected Highlights): expect `[]` in place of `["a reply"]`
+  - `migrations/0002_one_digest.sql:149` (marks the old Highlights as gone): goes with the chain of migrations
+- Proof: Outside a Restore only `saveHighlight` inserts a Highlight. For a comment, `createHighlight` answers `no-comment` when the Item has no thread (`src/features/item/core/highlights.ts:155-157`), and a Reddit Item never has one. `storePastedText` works only on Reddit Items (`src/features/item/core/pasted-text.ts:74`), so there "Highlights in the text" and "all Highlights" are the same set in today's data. An edited Export could still plant such a row on a Reddit Item; then removing the text would delete it too. fdecfec6 (2026-12-30, #1447) added the spared case. Tried in a copy: `test/pasted-text.test.ts` and the X tests passed.
+- Must keep working: Removing a pasted text drops its Highlights, its search rows and its made picture and keeps the Note (`test/pasted-text.test.ts`). `commentHighlightsDropped` (`src/features/item/core/item-withdrawal.ts:36-42`) stays for X replies. Do not touch `markedXReplies` (`src/features/item/core/withdrawal-read.ts:217-223`): its join on `items` with `source = 'x'` is needed. Without it, the X check can delete a Highlight and its note on an article that an edited Export gave a comment id. See T03-4 (the condition that an Item is from X in the search for deleted posts), which stays.
+- Step first: Convert the old rows on every Instance. Without this step, removing a pasted text would silently delete your own words. Read-only check: `select h.id, h.item_id, h.exact, h.note from highlights h join items i on i.id = h.item_id where i.source <> 'x' and h.comment_id is not null;`. If rows come back, either delete those Highlights in the app, or keep them in the list with `update highlights set comment_id = null where comment_id is not null and item_id in (select id from items where source <> 'x');`. Kept rows stay marked as not found, and a later removal of the pasted text of that Item deletes them. So copy words that must survive into the Item's Note.
+- Goes with: none. Its step must also be done before T23-7 (comment ids with letters)
+- Lines: 10
+- Newest main: still there, moved: `src/features/item/core/item-withdrawal.ts:1,24,45-47`; `src/features/item/core/pasted-text.ts:26,106`; `test/pasted-text.test.ts:276-279,295`. The migration file is gone since 6de20535. A converted database can still hold the old Highlights, so the step stays.
+
+### T23-7 Comment ids with letters, in any letter case
+- Verdict: delete after a step
+- Class: A
+- What it is: `CommentId` accepts letters and turns them into lower case. That served the ids of Reddit comments. A comment id is now always the id of an X post, which has digits only.
+- Places:
+  - `src/core/contract/comment-id.ts:1-9` (`COMMENT_ID_MAX`, `CommentId`): delete the file
+  - `src/core/contract/x-wire.ts:4` (import `COMMENT_ID_MAX`): delete
+  - `src/core/contract/x-wire.ts:9` (`X_STATUS_ID_MAX`): `const X_STATUS_ID_MAX = 29;`
+  - `src/core/contract/digest-schema.ts:3` (import `CommentId`): import `StatusIdSchema` from `./x-wire.ts` in its place
+  - `src/core/contract/digest-schema.ts:19` (`FromCommentsSchema`): use `StatusIdSchema`
+  - `src/core/contract/digest-schema.ts:25` (`SuppliedCommentIdsSchema`): use `StatusIdSchema`
+  - `src/core/contract/highlight-contract.ts:4` (import `CommentId`): import `StatusIdSchema` from `./x-wire.ts` in its place
+  - `src/core/contract/highlight-contract.ts:15` (`HighlightTargetSchema`): use `StatusIdSchema`
+  - `web/src/reader/highlight-target.ts:2` (import `CommentId`): import `StatusIdSchema` from `../../../src/core/contract/x-wire.ts` in its place
+  - `web/src/reader/highlight-target.ts:19` (`targetOfKey`): use `StatusIdSchema`
+  - `test/table-rows.ts:61` (`id: "c1"`): digits, such as `"11"`
+  - `test/table-rows.ts:103` (`from_comments`): the same digits
+  - `test/restore-row-rules.test.ts:53` (`from_comments`): the same digits
+  - `test/noted-library.ts:34` (`c2` and its parent `c1`): digits, with the parent equal to the id in `test/table-rows.ts:61`
+  - `test/comment-view.test.ts:120` (`id: "c1"`): optional, passes either way
+  - `test/one-digest-migration.test.ts:29,33` (`c1`): nothing to edit, goes with the chain of migrations
+  - `test/highlight-note-migration.test.ts:23` (`c1`): nothing to edit, goes with the chain of migrations
+- Proof: Reply ids pass `StatusIdSchema` (`src/core/contract/x-wire.ts:74`), and nothing else makes a comment. The id of a "further replies" row (`more_N`) fails both schemas. c41ba5df (2026-11-28, #834) gives Reddit's ids as the reason for the lower case and says that X ids keep their value. de5a7793 (2026-11-26, #806) brought the bare form, and 1a54df54 (2026-12-30, #1438) ended Reddit comments. A wrong id from an AI model does not cost the Digest: `ModelDigestSchema` (`src/core/contract/digest-schema.ts:39`) takes any text, and unknown ids are filtered out later. An agent that sends a wrong id in `keptComments` now gets 400 also for an id with letters, for `0` and for an id with a leading zero. Today such ids match no comment and are ignored. That is a refusal of invalid input. The keys `#post` and `#list` in `web/src/reader/highlight-target.ts` still parse as no comment. The Restore cells (`src/features/backup/core/restore-digest-cells.ts:28,37`) follow without an edit.
+- Must keep working: Highlights on X replies, `keptComments` and the lines "From the comments". Run `test/comment-view.test.ts`, `test/restore-row-rules.test.ts`, `test/note-hostile-text.test.ts`, `test/openapi.test.ts` and `test/highlight*.test.ts`. Tried in a copy: the type check, lint and the tests that ran passed.
+- Step first: Do the step of T23-6 first. Then let running jobs finish where possible, and pause writes and jobs on each Instance. Run this read-only check; it must return no row: `WITH refs(place,ref) AS (SELECT 'highlight',comment_id FROM highlights WHERE comment_id IS NOT NULL UNION ALL SELECT 'line',json_extract(j.value,'$.comment') FROM digests d,json_each(d.from_comments) j UNION ALL SELECT 'supplied',j.value FROM supplied_digests s,json_each(s.kept_comments) j UNION ALL SELECT 'verification',j.value FROM x_verifications v,json_each(v.digest,'$.keptComments') j UNION ALL SELECT 'reply',id FROM thread_comments WHERE kind='comment' UNION ALL SELECT 'parent',parent_id FROM thread_comments WHERE kind='comment' AND parent_id IS NOT NULL) SELECT place,count(*) FROM refs WHERE typeof(ref)<>'text' OR length(ref) NOT BETWEEN 1 AND 29 OR instr(ref,char(0))>0 OR ref NOT GLOB '[1-9]*' OR ref GLOB '*[^0-9]*' GROUP BY place;`. One Highlight with a lettered id makes its whole Item unreadable after the change. `supplied` and `verification` are waiting Digests whose sender named an id that cannot exist: take only that id out of the list and keep the rest. One bad id there would drop a waiting Digest (`src/core/x-verifications/x-verification-read.ts:43`) or make a Restore refuse the row. For `line`, `reply` and `parent`, compare with the real post; never just strip zeros. Check again, then make a fresh Export.
+- Goes with: the step of T23-6 (sparing the Highlights on old Reddit comments) goes before it. R1-T13-2 (room for 2,000 Kept comments) edits the same line of `src/core/contract/digest-schema.ts`, and T24-2 (a waiting X check goes on without an unreadable Digest) makes an unreadable waiting Digest end the whole check, so do all of them while no X check waits
+- Lines: 12
+- Newest main: still there, moved: `src/core/contract/digest-schema.ts:3,24,30`; `test/restore-row-rules.test.ts:56`; the other places are at the same lines. The two migration tests are gone since 6de20535. The check also runs on the new baseline.
+
+### R1-T23-1 Asking whether a thread is "absent" before looking for a comment in it
+- Verdict: delete now
+- Class: B
+- What it is: `drawsCommentText` tells the Reader whether it will draw the text of a comment. It first asks that the comments are not `absent`, then looks for a comment. The first half never decides, because an absent thread has no comment in its list.
+- Places:
+  - `web/src/reader/Comments.tsx:172-174` (`drawsCommentText`): becomes `return comments.nodes.some((node) => node.kind === "comment");`. The parameter and the import of `ItemDetail` stay
+- Proof: The server builds the answer in two ways only. `NO_COMMENTS` (`src/core/contract/comment-view.ts:79-83`) is `absent` and has no nodes. `commentsViewOf` (`src/core/contract/comment-view.ts:207-226`) is `absent` only when no row has the kind `comment` (`:176`), and `nodeOf` (`:123-142`) makes a comment node only from such a row. A search for `"absent"` and `comments.view` finds no other place that makes or changes this value. 2dd35abc (2026-11-28, #824) brought the question in, and f3a735e8 (2026-12-12, #1018) gave it today's form. `absent` already meant "no comment received" then, so the half was never needed.
+- Must keep working: an X post without text but with comments still allows Highlights (`web/src/reader/ReaderOriginal.tsx:47-49`). The case `absent` in `web/src/reader/reader-sections.ts:72` and the value itself stay, because they hide the whole section. No unit test covers this function. The type check and lint passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, moved: `web/src/reader/Comments.tsx:186-188`
+
+### R2-T23-1 The exception for `ai-tasks` in the test of writes after a Restore
+- Verdict: delete now
+- Class: A
+- What it is: A test sends each write of the API to a library that a Restore has replaced and expects a refusal. It skips paths of `ai-tasks` by name. That was needed while an Export carried the AI tasks. An Export no longer does, so the general condition beside it already skips them.
+- Places:
+  - `test/served-routes.test.ts:26` (`ANSWERED_BY_THE_BOT`): delete, with the blank line after it
+  - `test/served-routes.test.ts:228` (loop over the paths): becomes `if (!(kind.replaceAll("-", "_") in BACKUP_TABLES)) continue;`
+- Proof: `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts`) has no `ai_tasks`, so the second half is already true for `ai-tasks`. The constant has no other user. 7a3cc556 (2026-12-28, #1397) brought the exception in while `ai_tasks` was in that list. d912940c (2026-12-28, #1400) took the table out and left the exception.
+- Must keep working: `npx vitest run test/served-routes.test.ts`. It passed with the change.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, same lines
+
+### R4-T23-1 The daily X check asks whether the database has an identity
+- Verdict: delete now
+- Class: B
+- What it is: Before the X check takes its lease, its SQL asks if the table `database_identity` has a row. If the row is missing, the check ends without a word. Every database has had that row since its first migration, so both halves of this are dead.
+- Places:
+  - `src/features/x/core/x-check-lease.ts:10` (import from `library-identity.ts`): add `libraryName`
+  - `src/features/x/core/x-check-lease.ts:12` (import `databaseIdentity`): delete from the import
+  - `src/features/x/core/x-check-lease.ts:53` (`[, claimed, [library]]`): becomes `[, claimed, library]`
+  - `src/features/x/core/x-check-lease.ts:60` (guard of `claimingRun`): becomes `holdsNoRow(db, scheduledRuns, LEASE_ROWS)`
+  - `src/features/x/core/x-check-lease.ts:68` (`library === undefined`): becomes `return await work({ task, library: libraryName(library) });`
+- Proof: `migrations/0000_library.sql:1616` inserts the row, and the CHECK at `migrations/0000_library.sql:125` allows only the id 1. The only write in `src` is an update (`libraryRenamed`, `src/core/library-hold/library-identity.ts:54-56`). No code, SQL or tool deletes the row. A Restore that replaces the library during the claim updates the value and never removes the row. A database damaged by hand is still refused, now with the error "The database has no identity" from `libraryName`, and the lease is given back. Both halves came with c3acc90f (2026-12-22, #1121), whose real guard is `showsLibrary(lease.library)` in `holdsCheckLease` and stays.
+- Must keep working: only one check runs at a time, and a check stops when a Restore replaces the library. Run `test/clock-set-back.test.ts`, `test/x-daily-check.test.ts`, `test/x-withdraw-*.test.ts` and `pnpm run check:writes`. The first two tests, the check and the type check passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, moved: `src/features/x/core/x-check-lease.ts:10,12,54,61,69`. Line 61 now also holds `and (${when})`, a current condition: keep it and remove only `and exists (select 1 from ${databaseIdentity})`.
+
+### R4-T23-2 The mark `focus` in the request to bring a row into view
+- Verdict: delete now
+- Class: A
+- What it is: When the Reader closes or you press Try again, the list scrolls to a row and focuses its link. The request carries `focus: boolean`, from the time when some requests only scrolled. Now it is always `true`.
+- Places:
+  - `web/src/store/use-attention.ts:6` (`Attention`): becomes `Readonly<{ id: number }> | null`
+  - `web/src/store/use-attention.ts:24-26` (`if (attention.focus)`): keep `link.current?.focus({ preventScroll: true });`, delete the `if` around it
+  - `web/src/store/use-return-focus.ts:50` (`attend`): `attend({ id });`
+  - `web/src/frame/use-list-actions.ts:143` (`attend`): `attend({ id: item.id });`
+  - `web/src/frame/use-list-actions.ts:46-50` (`lostRow`): becomes `if (attention === null || !readFor(list, query)) return false;` and `return !drawnRows(list).some((item) => item.id === attention.id);`. `readFor` also tests the status `ready`
+- Proof: A search for `attend(` finds two calls in the whole repository, both with `focus: true`, and nothing else makes an `Attention`. The calls with `focus: false` or a condition were in `use-auto-open.ts`, `use-navigation.ts` and `use-step.ts`. 5218ebc4 (2026-12-24, #1140) removed them all. When the list reloads for other filters, `lostRow` keeps the request today and does so after the change. On a phone, `useRowAttention` drops the request when an Item is open, without asking for `focus`.
+- Must keep working: after you close the Reader, the keyboard focus is on the row you came from, and after Try again on that row. Try both by hand, because no unit test covers the focus. The type check, lint and `test/library-list.test.ts` passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 4
+- Newest main: still there, same lines
+
+### R4-T23-3 The browser's own test for a comment whose parent is missing
+- Verdict: delete now
+- Class: B
+- What it is: The Reader puts a comment at the top level when its parent is not in the answer. The Instance always sends a placeholder ("wasn't saved") for such a parent, so the browser never finds a missing one.
+- Places:
+  - `web/src/reader/use-comment-pages.ts:18-19` (`parentOf`): delete
+  - `web/src/reader/use-comment-pages.ts:24` (`parent`): delete
+  - `web/src/reader/use-comment-pages.ts:25` (`first.get(parent)`): use `node.parentId`
+  - `web/src/reader/use-comment-pages.ts:27` (`first.set(parent, at)`): use `node.parentId`
+  - `web/src/reader/use-comment-pages.ts:30` (result of `indexThread`): take out `parentOf`
+  - `web/src/reader/use-comment-pages.ts:48` (`commentPages`): take out `parentOf`
+  - `web/src/reader/use-comment-pages.ts:85` (`replies(parentOf(node))`): becomes `replies(node.parentId)`
+- Proof: Only `commentsViewOf` builds the list (`src/core/contract/comment-view.ts:207-226`). `visibleNodes` (`src/core/contract/comment-view.ts:144-163`) adds a `not-saved` node for each parent that it does not show, before the child. `commentsViewOf` was run on 50,000 random threads with missing, hidden, later and circular parents, with and without T23-3. In no answer did a node name a parent that the answer lacks. That also covers an edited Export with a wrong parent. When X withdraws a reply while the page is open, the page gets the whole list again from the same function. Pages are cut in the browser from the full list. The placeholder came with 02cf270d (2026-11-18, #565), and the browser's test in this form with 72853412 (2026-12-01, #899), when the placeholder already existed.
+- Must keep working: a reply whose parent was not kept stands below "wasn't saved", and a long thread loads its next comments. `positions`, `first` and `next` stay, and so does the test for `null` in `replyCounts` (`web/src/reader/use-comment-pages.ts:37`). `test/comment-view.test.ts` and `test/reader-text.test.ts` passed in a copy without a change.
+- Step first: none
+- Goes with: none
+- Lines: 4
+- Newest main: still there, same lines
+
+### R5-T23-8 Default post and quote ids in the X test helpers
+- Verdict: delete now
+- Class: A
+- What it is: Fixed ids that the X thread helpers supply for tests that left them out. Those tests are gone, and every caller now passes its own ids.
+- Places:
+  - `test/x-thread-fixtures.ts:1` (`POST_ID`): delete, with the blank line after it
+  - `test/x-thread-fixtures.ts:32` (`thread`, `post`): type `Record<string, string> & { readonly id: string }`, without the default `{}`
+  - `test/x-thread-fixtures.ts:34` (`id: POST_ID`): delete; the spread at `:39` gives the id
+  - `test/x-thread-fixtures.ts:44` (`authored`): `postId: string`, without the default
+  - `test/x-thread-fixtures.ts:74` (`QUOTE_ID`): delete, with the blank line after it
+  - `test/x-thread-fixtures.ts:78` (`withQuote`, `id`): `id: string`, without the default
+- Proof: 37c1f6b0 (2026-11-12, #303) introduced the helpers. 28bc8046 (2026-12-24, #1162) removed the calls of `authored()` and of `withQuote` without an id, and b538b343 (2026-12-29, #1431) removed `thread([])`. All files that import the helpers pass ids, also the refusal cases in `test/x-thread-refusals.test.ts`. The calls of `thread` with one argument in `test/x-verify.test.ts:38,88` and without one in `test/bot-script-links.test.ts` use other helpers of that name. The type check passes with the change.
+- Must keep working: The defaults for the text and the time of a quote stay (`test/x-short-link-refetch.test.ts:32` uses them), and so does `reply`. Run `test/x-thread-storage.test.ts`, `test/x-thread-refusals.test.ts`, `test/x-verify-job.test.ts` and `test/x-posts.test.ts`. They passed in a copy.
+- Step first: none
+- Goes with: none. T30-17 (Reddit words in the X thread tests) removes another part of the same file
+- Lines: 6
+- Newest main: still there, same lines. New callers there also pass ids.
+
+### R5-T23-14 Unused list of Kept comments in the library test helper
+- Verdict: delete now
+- Class: A
+- What it is: An option of the test helper `paste`, once used by tests to keep the reply `c1`. No test sets it any more.
+- Places:
+  - `test/library-fixtures.ts:51` (`Fixture.kept`): delete
+  - `test/library-fixtures.ts:184` (`keptComments`): becomes `keptComments: [],`. The type `SuppliedDigest` stays, because lines 44-45 use it
+- Proof: 28bc8046 (2026-12-24, #1162) removed the tests that set the option. No caller of `paste` passes it, also not through the loop at `test/library-fixtures.ts:164-166`. `test/restore-rows.test.ts:32-35` sends `keptComments` through another helper. The type check passes with the change.
+- Must keep working: a Paste with an empty list of Kept comments. Run `test/restore-rows.test.ts` and `pnpm run typecheck`. Both passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 1
+- Newest main: still there, same lines
+
+### R5-T23-112 Leaving out the author id of a reply while it is read
+- Verdict: delete now
+- Class: A
+- What it is: The type of a reply that is being read lets the key `authorId` be absent. Only the removed Reddit reader left the key out.
+- Places:
+  - `src/features/source/core/thread-parse.ts:39` (`ReplyEntry.authorId`): `authorId?:` becomes `authorId:`, with the type `string | undefined` unchanged
+- Proof: `entryOf` (`src/features/x/core/x-thread.ts:118-129`) and the comment fixture at `test/source-rules.test.ts:17-25` always set the key, also when the value is undefined. 1a54df54 (2026-12-30, #1438) removed the Reddit maker that left it out. The type check passes with the change.
+- Must keep working: X may send no id, so the value may still be undefined. `Writer.authorId` at `src/features/source/core/thread-parse.ts:19` stays optional, and so does the comparison by handle at `:22-27`. Run `test/source-rules.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one question mark)
+- Newest main: still there, same lines
+
+### R5-T23-113 Page readers that answer without a promise
+- Verdict: delete now
+- Class: A
+- What it is: Two functions accept a page reader that returns its result directly. The Reddit title reader once did that. Today every reader returns a promise.
+- Places:
+  - `src/features/source/core/details.ts:134` (`readOrTimeOut`, `read`): `Promise<Concluded> | Concluded` becomes `Promise<Concluded>`
+  - `src/features/source/core/details.ts:151` (`fetchedOf`, `readPage`): the same
+- Proof: The callers pass `detailsOfPage` and `detailsOfSuppliedPage` (`src/features/fetch/core/page-source-reader.ts:22,29-36`), which are async, and `detailsOfOembed` (`src/features/reddit/core/oembed-details.ts:34,74`), which 77519df1 (2026-12-10, #995) made async. The test at `test/source-rules.test.ts:120-121` passes a function that throws, which still fits the type.
+- Must keep working: `try`, `await` and `catch` stay, so a reader that throws at once is still caught. Run `test/source-rules.test.ts` and the type check. Both passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 0 (two parts of a type)
+- Newest main: still there, moved: `src/features/source/core/details.ts:183,200`
+
+### R5-T23-115 Sample value for the removed "read" mark in a test
+- Verdict: delete now
+- Class: A
+- What it is: A test makes a sample body for each write of the API. Its case for a boolean served the old request that marked an Item as read or unread.
+- Places:
+  - `test/served-routes.test.ts:72-73` (`sampleOf`, `case "boolean"`): delete
+- Proof: `sampleOf` builds only the required fields of the writes that the test at `test/served-routes.test.ts:225-237` selects. None of them requires a boolean (`src/core/contract/note-contract.ts:23`, `src/core/contract/highlight-contract.ts:44-48,69`, `src/core/contract/pasted-text-contract.ts:22-33`, `src/core/contract/guarded-delete-contract.ts:15-24`). 7a3cc556 (2026-12-28, #1397) brought the case in, and 0bc2eac0 (2026-12-30, #1440) removed the request. Its successor takes no body (`src/features/item/http/open-item-route.ts:26`).
+- Must keep working: the test that a write to a replaced library is refused. The other use of `"boolean"` at `test/served-routes.test.ts:110` stays. `test/served-routes.test.ts` passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 2
+- Newest main: still there, same lines
+
+### R5-T23-117 Two unused defaults in the check of database writes
+- Verdict: delete now
+- Class: B
+- What it is: The tool behind `check:writes` has a default for a missing position and one for a left-out call path. Neither can be used: splitting a text always gives a first part, and the only caller always passes the path.
+- Places:
+  - `tools/checks/writes/source-writes.ts:625` (`argumentAt`, `index`): `[index = "", member]` becomes `[index, member]`
+  - `tools/checks/writes/source-writes.ts:1049` (`asksFor`, `through`): `through: Through = []` becomes `through: Through`
+- Proof: `slotOf` (`tools/checks/writes/source-writes.ts:601-613`) always writes a number in front. The only call of `asksFor`, at `tools/checks/writes/source-writes.ts:1085`, passes `through`. Both came with 4f09c6d6 (2026-12-28, #1391).
+- Must keep working: The default of `asksAny` at `tools/checks/writes/source-writes.ts:1073` stays, because `mayAsk` uses it. Run `pnpm run check:writes`, `test/check-writes.test.ts` and `test/check-writes-guards.test.ts`. All passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 0 (two defaults)
+- Newest main: still there, same lines
+
+### R5-T23-125 The attribute `data-facet` on the Tag filter
+- Verdict: delete now
+- Class: B
+- What it is: The Tag filter carries an HTML attribute that no style, script or test reads.
+- Places:
+  - `web/src/frame/FilterGroups.tsx:158` (`TagSelect`): delete `data-facet="tag"`
+- Proof: The only readers of `data-facet` are the rules for the Source filter in `web/src/library/library-layouts.css:71-79`, which ask for the value `source`. No script, smoke flow or test reads the attribute. 5218ebc4 (2026-12-24, #1140) brought it in.
+- Must keep working: The attribute in `ChoiceGroup` (`web/src/frame/FilterGroups.tsx:70`) stays, because the Source filter needs it. Look at the three filters at the width where the layout changes.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one attribute)
+- Newest main: still there, moved: `web/src/frame/FilterGroups.tsx:154`
+
+### R5-T23-126 Unread job id in a test helper
+- Verdict: delete now
+- Class: B
+- What it is: The helper `verifyJobStates` reads the id of each job, and no test looks at it.
+- Places:
+  - `test/x-intake-rows.ts:68` (`verifyJobStates`, row schema): `z.object({ state: z.string() })`
+  - `test/x-intake-rows.ts:69` (`verifyJobStates`, SQL): `select state from jobs …`; keep both conditions
+- Proof: `test/x-verify-job.test.ts:153,163` use only `state`, and `test/x-verify-stored-fixtures.ts:60-61` uses only the number of rows and `state`. There are no other callers. The helper came with 793c7533 (2026-11-14, #335).
+- Must keep working: `test/x-verify-job.test.ts`. It passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 0 (two words)
+- Newest main: still there, same lines
+
+### R5-T23-127 Uncalled method of the fake size observer in a test
+- Verdict: delete now
+- Class: B
+- What it is: The stand-in for the browser's `ResizeObserver` has a method `unobserve` that nothing calls.
+- Places:
+  - `test/popup-page.ts:11` (`WATCHER`): delete `unobserve: NOTHING,`
+- Proof: A search finds no call of `unobserve` in the repository. `web/src/reader/use-placed-popover.ts:34,46` calls only `observe` and `disconnect`. c12384c7 (2026-12-31, #1452) brought it in.
+- Must keep working: opening and closing the note box of a Highlight (`test/highlight-note-box.test.ts`). It passed in a copy.
+- Step first: none
+- Goes with: none. R5-T10-117 (unused popup test doubles) contains this same place and two more
+- Lines: 0 (one property)
+- Newest main: still there, same lines
+
+### R5-T23-129 Reddit examples with Kept replies in the design record
+- Verdict: delete now
+- Class: A
+- What it is: Two examples in the design record show a Reddit post together with a count of saved comments. A Reddit Item has no saved comments any more, so no screen can look like this.
+- Places:
+  - `.impeccable/design.json:379` (example of a library row): `@someone` in place of `r/selfhosted`; keep the count
+  - `.impeccable/design.json:387` (example of the Reader's head): `@someone` in place of `r/selfhosted`, and delete `<bdi>u/someone</bdi>`; keep the date and the count
+- Proof: 1a54df54 (2026-12-30, #1438) stopped the reading of Reddit threads, and `migrations/0002_one_digest.sql:153` deleted the stored comments. Threads are X only (`src/core/contract/item-contract.ts:14`, `src/core/schema/thread-tables.ts:33`), and pasted text makes no comments (`src/features/item/core/pasted-text.ts:96`). Zero comments show no count. `web/src/store/kept-strip.ts:13-16,31-42` puts the X handle first and does not repeat it as the author. 5218ebc4 (2026-12-24, #1140) brought the examples in.
+- Must keep working: the file stays valid JSON. Reddit names on Reddit Items in the app itself stay.
+- Step first: none
+- Goes with: none
+- Lines: 0 (two examples change)
+- Newest main: still there, moved: `.impeccable/design.json:395,403`
+
+### R6-T23-104 A missing post text after a text is stored
+- Verdict: delete now
+- Class: A
+- What it is: The step that finds the places of Highlights again turns a post text of `null` into an empty text. The place that stores the text already does that, so `null` no longer arrives here.
+- Places:
+  - `src/features/item/core/highlight-places.ts:13` (`DisplayedAfter.post`): `post?: string | null | undefined` becomes `post?: string | undefined`
+  - `src/features/item/core/highlight-places.ts:57` (`anchorOf`): `after.post ?? ""` becomes `after.post`; the test for `undefined` stays
+- Proof: 3b698d68 (2026-11-20) passed a text that could be null. fdecfec6 (2026-12-30, #1447) moved the handling of null to the caller: `src/features/item/core/publish-sequence.ts:113` now passes the result of `postMarkdown` (`src/core/contract/pasted-text-contract.ts:13`), a text. `postDisplay` (`src/features/item/core/highlight-restored.ts:18-28`) gives a text or leaves `post` out, and the updates of comments leave it out. The type check passes with the change.
+- Must keep working: with an empty text the Highlights of the post are looked up in an empty text; without a text they are left alone. Run `test/highlight-anchor.test.ts`. It passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 0 (two parts of expressions)
+- Newest main: still there, same lines
+
+### R6-T23-105 Guessing the spacing of a list from the number of its children
+- Verdict: delete now
+- Class: B
+- What it is: A second rule for list items that do not say whether they are spaced. The Markdown parser always says it, so the second rule never runs.
+- Places:
+  - `src/core/contract/gfm-markdown.ts:129` (`spacingOf`): `item.spread ?? item.children.length > 1` becomes `item.spread === true`. With `item.spread` alone the lint rule `strict-boolean-expressions` fails
+- Proof: Both users parse text with the same parser before this step (`src/core/contract/text-projection.ts:64-67`, `web/src/reader/MarkdownTree.tsx:109-111`). The installed `mdast-util-from-markdown` 2.1.0 starts every list item with `_spread: false`, sets it to true for a spaced item and copies it to `spread` (`lib/index.js:399,415,1128`). No plug-in removes it, and neither user takes a ready-made tree. 8a01648e (2026-12-28) added the rule.
+- Must keep working: tight, spaced, nested and task lists look the same and give the same text on the server. Run `test/reader-text.test.ts` and lint. Both passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one fallback)
+- Newest main: still there, same lines
+
+### R6-T23-109 The old key of the post in a Reader test
+- Verdict: delete now
+- Class: A
+- What it is: A test draws a post with the key `"post"`. The app has used `"#post"` since comment ids lost their prefix.
+- Places:
+  - `test/reader-text.test.ts:172` (`targetKey`): `targetKey: POST_KEY`
+  - `test/reader-text.test.ts:10-12` (imports of the Reader): add `import { POST_KEY } from "../web/src/reader/highlight-target.ts";`
+- Proof: de5a7793 (2026-11-26, #806) changed `POST_KEY` from `"post"` to `"#post"`. The test came later with 1bff8d65 (2026-12-28, #1383) and repeats the old form. The app passes `POST_KEY` (`web/src/reader/OriginalPost.tsx:41`).
+- Must keep working: `test/reader-text.test.ts`. It passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one text, one import comes in)
+- Newest main: gone since 413f4e2e, nothing to do
+
+### R7-T23-1 Turning a successful JSON read without a value into null
+- Verdict: delete now
+- Class: A
+- What it is: `parsedJson` returns the data, or null when the text or its shape is wrong. It also turns a successful result of `undefined` into null. That part comes from the old helper of the command-line Providers, where `undefined` was the sign of a failed read. Today the test of `success` does that job.
+- Places:
+  - `src/core/kernel/parsed-json.ts:11` (`parsedJson`): becomes `return result?.success === true ? result.data : null;`
+- Proof: JSON has no `undefined`, so only a schema that turns a valid value into `undefined` could reach the default. Every call in `src` passes an object, array or record schema, a transform that returns an object (`src/features/github/core/github-fetch.ts:35`), `z.json()` (`src/features/ai/core/bot-task-apply.ts:16`) or `z.unknown()` (`src/targets/node/codex-protocol.ts:156`). 5c7f0651 (2026-11-08, #162) joined two helpers and kept the null "as the CLI copy did".
+- Must keep working: null for damaged text and for a wrong shape. `src/core/contract/json-text.ts` and `tools/answer-json.ts`, which has its own `parsedJson`, stay as they are. Run the type check and `test/codex-outcome.test.ts`. Both passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 0 (one default)
+- Newest main: still there, same lines
+
+### R7-T23-2 A fixed X note for a fetch that gave up
+- Verdict: delete now
+- Class: B
+- What it is: Two functions accept the X note of a failed fetch as a fixed word, as an SQL expression or as null. Nobody passes a fixed word, and no older caller that did was found.
+- Places:
+  - `src/features/item/core/fetch-result.ts:47` (`failedFetch`, `xNote`): take out `XReadNote |`, so that `SQL<XReadNote | null> | null` is left
+  - `src/features/item/core/fetch-result.ts:63` (`gaveUpFetch`, `xNote`): the same. Run the formatter afterwards
+- Proof: `failedFetch` has two callers: `rateLimitedFetch` passes null (`src/features/item/core/fetch-result.ts:57`), and `gaveUpFetch` passes on its own value (`:68`). `gaveUpFetch` has one caller in `src`, `src/features/fetch/core/fetch-job.ts:22`. It passes the answer of `gaveUpNote` or null, and `gaveUpNote` is typed as SQL (`src/features/source/core/source-reader.ts:34`). The tests pass null (`test/item-saved-rules.test.ts:82,90`). The type came with 1d8694be (2026-11-14, #361), whose callers already passed SQL and null.
+- Must keep working: The import of `XReadNote` stays, and so does `withdrawnFetch` (`src/features/item/core/fetch-result.ts:16-26`), which takes the fixed note `bot-unavailable`. Run the type check and `test/item-saved-rules.test.ts`. Both passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 0 (two parts of a type)
+- Newest main: still there, moved: `src/features/item/core/fetch-result.ts:93,117`. `withdrawnFetch` has become other functions there, which also need `XReadNote`.
+
+### R5-T23-6 Six exports that no other file imports
+- Verdict: delete now
+- Class: B
+- What it is: Six declarations are exported, but only their own file uses them. Two of them, `DetailPorts` and `Refusal`, were imported by Reddit code that is gone (class A). The other four never had a user outside their file.
+- Places:
+  - `src/features/source/core/source-reader.ts:15` (`DetailPorts`): delete only the word `export`
+  - `src/features/paste/core/thread-requirements.ts:13` (`Refusal`): delete only the word `export`
+  - `src/features/catalog/core/digest-placed.ts:28` (`KnownNames`): delete only the word `export`
+  - `tools/checks/writes/source-model.ts:30` (`Named`): delete only the word `export`
+  - `tools/checks/writes/source-writes.ts:92` (`isDatabase`): delete only the word `export`
+  - `tools/checks/writes/source-writes.ts:160` (`raises`): delete only the word `export`
+- Proof: A search of all imports finds no file that takes these names from these files. Other imports of a `Refusal` mean other types, and `isDatabase` in `tools/checks/lint/state-owner.ts:113` is a separate function. 1a54df54 (2026-12-30, #1438) removed the imports of `DetailPorts` and `Refusal`. 058f65f8 (2026-12-30, #1445) brought `KnownNames` in without an outside user.
+- Must keep working: the declarations themselves, which their own files use. Run the type check, lint and `pnpm run check:writes`, and `test/check-writes.test.ts` and `test/check-writes-guards.test.ts`. All passed in a copy.
+- Step first: none
+- Goes with: none
+- Lines: 0 (six words)
+- Newest main: still there, same lines
+
+## Stays
+- R2-T23-2 The test for a blank comment before it goes into the search: `src/features/item/core/search-comments.ts:55`. A Restore accepts a comment of only spaces from an edited or damaged zip. Without the test an empty search row would be written; all other texts follow the same rule.
+- R2-T23-3 The column `thread_comments.eligible` beside `body`: `src/features/source/core/thread-parse.ts:62`. It decides what a Digest gets, what the Reader shows, the count and the reason of a hidden comment (`src/core/digest-state/digest-source.ts:7`, `src/features/item/core/thread-selection.ts:23,67`, `src/features/item/core/thread-store.ts:40`, `src/features/item/core/thread-view-columns.ts:18`, `src/core/contract/comment-view.ts:129`). Reading `body` in its place would be tidying only. The comparison at `src/features/item/core/thread-read.ts:169,179,202` also stays: it repairs a restored row that has a text but is marked as not eligible.
+- R4-T23-4 The general type of a parsed thread: `src/features/source/core/thread-parse.ts:30-32,43-47`. X alone uses both forms, before and after the posts and authors are joined (`src/features/x/core/x-thread.ts:167,171`).
+- R7-T23-3 Titles in test Items that have no Digest: `test/library-fixtures.ts:179-189`. Tidying only: one type would have to become two.
+- R7-T23-4 The text `{}` as the tally of an Export in tests: `test/export-run-states.test.ts:48`. Tidying only: the column is required, so another value would have to stand there.
+- R7-T23-5 An empty name for a library without an identity: `src/core/waiting-links/waiting-rows.ts:66`. Tidying only: the code needs a text there, so another check would take its place.
+- R5-T23-110 Two refusals that cannot be the last stored Digest attempt: `src/core/contract/digest-failure.ts:58-60`. Tidying only: the list is made from all refusals, and both values (`bot-busy`, `invalid-effort`) are current answers that `digestFailureOf` must know. Taking them out of the made SQL needs a new exclusion in the code and removes no line.
+- R5-T23-18 Unread fields in the answer when a Highlight's note has changed: `src/core/contract/highlight-contract.ts:71-74`. Tidying only: the web app reads just the id and the note of the Highlight in this 409 answer (`web/src/reader/Highlights.tsx:154-157`), but no older version is behind the other fields. Sending less needs a second, smaller schema and a selection on the server and removes no path.
+## Notes
+- T23-8 ("reddit" as an allowed Source of a stored comment) has no entry here. It is the same as T03-3 (the value `reddit` in the CHECK of `thread_comments`) together with T03-1 (three filters `source = 'x'` that are always true). T03-3 lacks no place of T23-8: the three filters at `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12` and `src/features/x/core/x-check-locate.ts:86` are in T03-1. On the newest main the CHECK already allows only `x`, the sentence in the docs is gone and the test lists `reddit`, all since 6de20535.
+- R5-T23-128 (unused identities in X thread fixtures) is merged into R5-T23-8. They were the same change.
+- R5-T23-127 is one place of R5-T10-117 (unused popup test doubles). R5-T23-125 is the same as R5-T31-12 (Tag facet marker only). Do each once.
+- R5-T23-110 stays here, but R5-T10-21 (invalid effort in the stored Digest failure lookup) asks to remove half of it after a step. It is the same tidying, so the two verdicts must be made equal; "stays" is the better one.
+- R5-T23-18: two earlier verdicts disagreed (stays, then delete after a step). It is settled as "stays, tidying only".
+- T23-6: its former place `src/features/item/core/withdrawal-read.ts:221-222` is taken out, because T03-4 showed that the join protects a Highlight on an article.
+- T23-1 and T23-4: the test title "like a Reddit thread" (`test/x-thread-storage.test.ts:20`) and the reply by `AutoModerator` (`test/x-thread-fixtures.ts:59-63`) are handled in T30-17 (Reddit words in the X thread tests) and are not listed here.
+- `test/noted-library.ts` is also changed by R2-T30-7 (a Reddit Item with comments in the test library for notes), at line 31.
+- All entries above that change code were applied together in a copy of the audited commit, except the style, the design examples and the rebuilt Item note fixture of T23-1, which was only changed to an X Item. Type check, lint, format and `check:writes` passed, and so did 27 test files. `test/check-writes-guards.test.ts` needed more than its limit of 120 seconds when it ran beside other tests, and passed without them. The whole suite, the Worker tests, the smoke tests in a browser and the newest main were not run.

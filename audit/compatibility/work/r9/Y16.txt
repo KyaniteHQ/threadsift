@@ -1,0 +1,145 @@
+# Share Y16
+
+Paths are relative to `~/.cache/threadsift-compat/src`. "Outside" marks a place outside this share that belongs to the same chain.
+
+### Y16-1 Old Key point limits on what is stored, shown and restored
+- Kind: removal
+- What / which older thing it serves: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the limits of the Digest from before #1441. In the Reader's answer and in Restore they only let Digests through that an earlier build stored.
+- Places: `src/core/contract/digest-schema.ts:9`, `:11`, `:13-16` (`KeyPointsSchema`), `:54` (`ReaderDigestSchema`). Outside: `src/features/backup/core/restore-digest-cells.ts:27`, `test/related-picks.test.ts:19` (`LONG_POINTS`, 12 points of 1200 characters).
+- Proof: before commit 71e9f1fc, `digest-text.ts` held `LONG_TEXT_MAX = 1200` and `DIGEST_KEY_POINTS_MAX = 12`; the commit copied both numbers into the `ACCEPTED_` constants and set the real limit to 5. Today every Digest is stored through `digestStored`, which calls `fittedDigest` (`src/features/digest/core/digest-publish.ts:64`), and `fittedPoints` keeps at most 5 points of at most 200 code points (`src/features/digest/core/fitted-digest.ts:36-57`). So for `digests.key_points` the limits `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX` are enough. Count code points there, not UTF-16 units as `.max()` does. `supplied_digests.key_points` (`restore-digest-cells.ts:36`) is stored before the trim, so it follows Y16-2.
+- Needs a step first: trim or remake the stored Digests with more than 5 points or a point over 200 code points. The commit says "a stored Digest stays as it is", and `migrations/0002_one_digest.sql` does not touch `key_points`. Otherwise the Reader refuses such an Item and a Restore of its Export fails.
+
+### Y16-2 Old Key point limits on what a caller may send
+- Kind: unsure
+- What / which older thing it serves: the same two numbers in `SuppliedDigestSchema` accept a caller that still sends the lists of the old Digest. The app then drops what is over 5 points or 200 characters.
+- Places: `src/core/contract/digest-schema.ts:9`, `:11`, `:27-31`. Outside: `src/core/contract/save-wire.ts:10`, `src/core/contract/x-intake-contract.ts:31`, `src/features/backup/core/restore-digest-cells.ts:36`.
+- Proof: the message of 71e9f1fc says "A caller that still sends a `summary` or longer lists is not refused." Against a plain removal: the bot's skill states no limit for the Key points of its own Digest (`bot/skills/threadsift/SKILL.md:114-124`), so today's bot can send a sixth or a longer point, and with strict limits that save is refused instead of trimmed. What is certain is only that the values 12 and 1200 come from the old form.
+- Needs a step first: when the limits become strict, release a bot skill that names them, and update the bot.
+
+### Y16-3 Support for a Digest that is ahead of its Item
+- Kind: removal
+- What / which older thing it serves: a Digest whose `generation` is higher than its Item's. Only a Restore of an Export from before the change passes could produce one.
+- Places: `src/core/digest-state/item-tags.ts:11`, `:18` (the optional `condition` of `itemTagsRemoved`, whose only user is `aheadDigestDeletes`). Outside: `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27-33` (`DigestRule`, `digestOn`), `:47` (`hasAheadDigest`), `:64-74` (`aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/search-rebuilt.ts:125`, `:170-171`; `src/features/item/core/search.ts:152`; `src/features/catalog/core/filing.ts:41`; the `"current"` and `"stored"` parameter in `thread-generation.ts` and `thread-store.ts`; `docs/architecture/module-rules.md:45`; `test/digest-state.test.ts:138`.
+- Proof: commit 654bde46 (#1039) gives the one cause: "the Export read the Item row before a refresh and the Digest after it". Now triggers log each change while an Export runs, and the Export becomes `ready` only when no change is newer than its last pass (`src/features/backup/core/export-changes.ts:77-79`, `export-checkpoint.ts:22-39`). Restore writes only the row of the last pass for each key (`survivingRows` in `restore-changes.ts`), so Items and Digests come from one state, also while the Restore still runs. In the live library a generation only rises (`publish-sequence.ts:80`, `item-withdrawal.ts:60`), and a Digest is stored only while `generationCurrent(item)` holds (`digest-publish.ts:120`). The Restore test of that commit (`libraryAhead`) no longer exists; the one test left makes the state by hand.
+- What stays: a Digest that is older than its Item (`hasOlderDigest`) is a current state, after a refresh without a new Digest.
+- Refusal afterwards: no check in Restore that I found refuses a hand-made zip with such a Digest; the app tolerates it. To keep a defined answer, add the refusal to the Restore check.
+- Needs a step first: on each Instance, look for `select item_id from digests join items on items.id = item_id where digests.generation > items.generation`, and remake those Digests. An earlier Restore can have left some.
+
+### Y16-4 The layout hash of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, the Export format and the table columns, so a copy made by another build does not count as today's copy, and another build does not finish it.
+- Places: `test/daily-copy-races.test.ts:187-203` ("is not finished by another build than the one that started it"), `:114`. Outside: `src/features/backup/core/daily-copy-rules.ts:16-18`, `:35`; `daily-copy.ts:75`, `:80`; `test/daily-copy.test.ts:97-99`; `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: inside one build the hash is a constant, so the comparison with it can fail only for a run of another build or for the empty value. The empty value is current behaviour: the start of a Restore sets it (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112-117`) and `daily-copy-status.ts:44` reads it. A yes/no column "of this library" is enough for that. The `replaced` end of a running copy stays for a changed bucket (`test/daily-copy.test.ts:117-119`).
+- What he loses: after an update that changes the schema, the next copy comes up to a day later instead of at once, and until then the newest copy can be restored only by the earlier build.
+- Needs a step first: none
+
+### Y16-5 The check that the database is of this build, in the Daily copy
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` keeps an older build from starting a copy, or from counting one as good, after a newer build migrated the database.
+- Places: `test/daily-copy-races.test.ts:205-218` ("by a build that is older than the database"). Outside: `src/features/backup/core/daily-copy-rules.ts:12-14`, `daily-copy.ts:73`, `copy-upload.ts:48`. `NEWEST_MIGRATION` stays as long as `currentLayout` (Y16-4) or another reader uses it.
+- Proof: each build applies its own migrations before it works, so with one build the newest applied migration is always its own. The test has to insert `9999_next.sql` by hand to reach the state. It matters only in the overlap of two builds, or after a rollback.
+- What would fail in those minutes: an older build could count a copy as good that the new build cannot restore. The owner stops the Instance before he updates it.
+- Needs a step first: none
+
+### Y16-6 The test that migrates an Export from before the Daily copy
+- Kind: removal
+- What / which older thing it serves: it builds a database with `0000_library.sql`, adds an Export and its job, and applies `0001_daily_copy.sql`, so it proves the conversion of an older database.
+- Places: `test/daily-copy-races.test.ts:221-259`, with the imports `:2-4` (`readFileSync`, `join`, `DatabaseSync`) that only it uses.
+- Proof: with one baseline there is no `0001_daily_copy.sql`, and no database without the three `copy_` columns.
+- What to keep: the assertions at `:248-258` also cover current rules, that one Export of each kind can live (`exports_one_live`) and that the three columns go together (`exports_copy_check`). Move them to a test on the current schema.
+- Needs a step first: the single baseline
+
+### Y16-7 The migration file 0005
+- Kind: removal
+- What / which older thing it serves: the file adds `search_vocab` to a database made by an earlier migration. It is one link of the chain that becomes one baseline.
+- Places: `migrations/0005_search_vocab.sql:1`
+- Proof: only the separate file is burden. The table itself is needed: `src/features/item/core/search-near.ts:80-87` reads it to find close words. Put the statement into the baseline after the one that creates `search_words`.
+- Needs a step first: the step of the new baseline, which rewrites the migration records of each real database
+
+### Y16-8 The smoke helper saves through the bot's old address
+- Kind: removal
+- What / which older thing it serves: `savedItem` posts to `/api/items`, which the app answers only through `BOT_ADDRESSES`, the map for the three old addresses of the Grok Bot.
+- Places: `smoke/saved-item.ts:24`. Outside: `src/http/app.ts:15-23`, `test/bot-script-links.test.ts:49`.
+- Proof: the route is `POST /api/v1/items` (`src/features/paste/http/save-route.ts:41`). The same helper already uses `/api/v1/items/{id}` at `:44` and `:68`. `/api/items/{id}/status` at `:48` is no entry of the map, so leave it. When `BOT_ADDRESSES` goes and this line stays, every smoke test that saves an Item fails.
+- Needs a step first: none for this line. The map itself needs the bot release of roadmap item 3.
+
+### Y16-9 `createdAt` beside the id of a Restore
+- Kind: removal
+- What / which older thing it serves: a second check behind the id in three guards. I found no older version that it serves.
+- Places: `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:105` and `:118` (`partSelected`), `:143` (`uploadCancelled`)
+- Proof: `restores.id` is `AUTOINCREMENT` (`migrations/0000_library.sql:310`), so an id is never given twice. `created_at` is written once, at `:97`, and no update sets it. Each caller passes the `createdAt` that it read from the row with that id, so the condition is always true. The rest of each guard, such as the state and `partManifest`, does the work. The check came with 47cd2d3c (#1127).
+- Needs a step first: none
+
+### Y16-10 Guide: undo a migration with a rollback file
+- Kind: removal, my choice
+- What / which older thing it serves: steps and a tool option that turn a migrated database back into the form an older build reads.
+- Places: `docs/architecture/ci-releases-and-rollback.md:191` ("A migration narrowed a CHECK"), `:192` ("Undo a schema with a rollback file"), `:73` (the sentence on `--rollback`). Outside: `tools/checks/migration-dry-run.ts:20`, `:76`, `:88`, `:104` and the `rollback` parts of `tools/checks/migration-compare.ts:177-209`.
+- Proof: no rollback file is in the repository, and no workflow or test calls the dry run; the only mention outside the tool is `:73` of this guide. The text serves only a return to an older build.
+- What he loses: after a bad migration he puts back the copy from before the update (`:190`) and loses the later writes, instead of undoing the schema by hand.
+- Needs a step first: none
+
+### Y16-11 Guide: run an older build on a newer database
+- Kind: removal, my choice
+- What / which older thing it serves: the rule that the changelog names the oldest build that works with the newest migrations, and the text that builds on it.
+- Places: `docs/architecture/ci-releases-and-rollback.md:181` (last sentence), `:141` (the words "the rollback floor" and "the Extension and bot versions this Instance expects"), `:118` ("or a rollback after a newer one migrated the database")
+- Proof: it makes agents write down, for each release, which older builds and clients still fit. AGENTS.md:46 says that until v1.0.0 nothing serves an older build or client.
+- What stays: how to start an older image or Worker version (`:183-188`), putting the data back (`:190`), and the automatic rollback after a failed deploy (`:193`, `tools/live-deploy.sh`), which answers a current failure.
+- What he loses: the changelog no longer tells him whether an older image can read the migrated database. Without it he puts the copy back each time.
+- Needs a step first: none
+
+### Y16-12 Guide: a migration that copies a table, and its dry run
+- Kind: removal, my choice
+- What / which older thing it serves: advice for writing migrations that convert a filled database.
+- Places: `docs/architecture/ci-releases-and-rollback.md:64-69`, `:71-77`. Outside: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`.
+- Proof: it serves no particular old version and would help with every later conversion. A single baseline on an empty database copies no table.
+- What he loses: the measured limits of D1 and the tool that tests a migration on a copy. Both are useful for the one conversion he still has to do, so remove them after it, if at all.
+- Needs a step first: the conversion of his own Instances
+
+## Looked old but stays
+- `src/core/contract/digest-schema.ts:36`, `language` read as "" when it is missing or no text: models and the bot send varied answers, and the schema came with the current Digest (71e9f1fc).
+- `src/core/contract/digest-schema.ts:53`, optional `commentsRead`: a Digest that a caller sends stores null today (`digest-publish.ts:112`).
+- `src/features/item/core/text-compared.ts:78`, `generation > 0`: I read generation 0 as an Item whose content is not stored yet; I did not trace where it is set.
+- `src/features/backup/core/restore-lifecycle.ts:216`, `coalesce(…, 0)`: each tally starts as `{}`.
+- `src/features/backup/core/restore-lifecycle.ts:82`, `partsReleased`: a Restore that is refused at its start, or paused for a day, loses its parts today.
+- `test/comment-view.test.ts:157-167`, the cause `older`: a refresh without a new Digest gives it today.
+- `src/features/x/core/x-reply-drop.ts:34-36`, Highlights on replies that are no longer stored: a refresh can drop a marked reply.
+- `web/src/reader/NoteBox.tsx`, `Newer` and `replaced`: another tab of the same build causes both.
+- `src/core/schema/alias-tables.ts:9`, `address`: `aliasedItemsRead` reads it for short links (`src/core/kernel/link-naming.ts:123`).
+- `design/system/components.css:56`, `@supports (text-box: …)`: a feature check for browsers, not for an older build. I searched for the users of the classes and found no class without one.
+- `docs/architecture/ci-releases-and-rollback.md:168`, the Chrome key secrets as a fallback: the workflow skips the token step when `GCP_WORKLOAD_IDENTITY_PROVIDER` is not set, so settings can reach the second path.
+- `docs/architecture/ci-releases-and-rollback.md:157-163`, the Extension in the stores before v1.0.0: a way to publish today, not support for an older build.
+- `docs/architecture/ci-releases-and-rollback.md:106-116`, the newest applied migration: a way to find out which build runs.
+- `tools/release-changelog.ts:46-48`, a release candidate reads `## Unreleased`: the current way to release.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/core/digest-state/item-tags.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/text-compared.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-lifecycle.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/save-route.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/saved-item.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Comments.tsx`: read
+- `~/.cache/threadsift-compat/src/design/system/components.css`: read
+- `~/.cache/threadsift-compat/src/test/daily-copy-races.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/NoteBox.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/shown-face.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/link-and-hashtags.json`: read
+- `~/.cache/threadsift-compat/src/migrations/0005_search_vocab.sql`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/ci-releases-and-rollback.md`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/export-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/focus-heir.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-deletion.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/alias-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-text-module.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/base/early-reads.ts`: read
+- `~/.cache/threadsift-compat/src/test/comment-view.test.ts`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/popup/index.html`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reply-drop.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/http/topic-list-route.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ListRows.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/ports.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/digest-schema.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-upload.test.ts`: read
+- `~/.cache/threadsift-compat/src/.envrc`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-steps.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-changelog.ts`: read

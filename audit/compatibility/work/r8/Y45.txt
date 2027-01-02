@@ -1,0 +1,226 @@
+# Y45 at d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### Y45-1 Wrangler switches left in the Worker size check
+- Kind: removal
+- Drop WRANGLER_HIDE_BANNER, WRANGLER_SEND_ERROR_REPORTS and WRANGLER_SEND_METRICS.
+- Places: tools/check-worker-build.ts:22,24–25
+- Proof: 13e91943 switched this command from Wrangler to cf and retained all three. The installed cf 1.4.0 and its dependencies (pnpm-lock.yaml:5866) have no JS reader for the first two. In cf/dist/run-a3983509.mjs:2 the metrics switch is consulted only if CF_SEND_TELEMETRY is unset or invalid. Line 23 sets it to false. Keep that and line 21, read by Miniflare (dist/src/index.js:88026).
+- Needs a step first: none
+
+### Y45-2 Alternate upload units
+- Kind: removal
+- Drop B, MiB and GiB as input units, the table search and named unit capture.
+- Places: tools/check-worker-build.ts:6–13 UNITS_PER_MIB, TOTAL_UPLOAD, mebibytesOf
+- Proof: The command at line 16 runs the pinned cf (package.json:75). Its sole Total Upload emitter, cf/dist/upload-error-79b56249.mjs:90, prints both sizes with fixed KiB suffixes. Divide the first by 1024. Keep failure on absent or unexpected output and the MiB limit.
+- Needs a step first: none
+
+### Y45-3 Unshown ready label
+- Kind: removal
+- Remove only BOT_STATES.ready and narrow the label map to exclude ready.
+- Places: web/src/base/x-text.ts:25–31
+- Proof: The sole lookup in web/src/settings/XReaderChoice.tsx:29–34 first excludes ready. Auto uses separate copy. The state itself still chooses the reader in src/features/x/core/x-settings.ts:28.
+- Needs a step first: none
+
+### Y45-4 Null route after successful file validation
+- Kind: removal
+- Remove the route !== null conjunct in withdrawnPhotos.
+- Places: src/features/x/core/x-passage-writes.ts:44–46
+- Proof: fileRouteOf returns a string or throws FileRefused (src/core/contract/file-keys.ts:247–248,259–260). Retain that validation and the separate null key case at line 42 for failed photos selected in src/features/item/core/withdrawal-read.ts:66–71.
+- Needs a step first: none
+
+### Y45-5 Empty session after owner admission
+- Kind: removal
+- Remove the empty-string substitute for a missing cookie on guarded delete.
+- Places: src/features/item/http/guarded-delete-route.ts:33,51,71
+- Proof: Owner admission rejects agent tokens and requires ownerHasSession (src/http/access-steps.ts:54–69), which requires a defined cookie from this same request (src/http/session-cookie.ts:18–19,32–35). Demo rejects this POST. Pass through the admitted ID or fail closed with signInRequired if absent. Keep the sign-in comparison and database liveness guard for concurrent sign-out.
+- Needs a step first: none
+
+### Y45-6 Distinct success values for the same delete result
+- Kind: removal
+- The owner route exposes deleted versus gone even though the page only needs confirmed absence.
+- Places: src/features/item/http/guarded-delete-route.ts:56–59,81–83
+- Proof: web/src/store/delete-api.ts:45–48 validates the body then always returns gone. Only tests distinguish the values (test/guarded-delete.test.ts:21–23). Preserve an explicit validated success response and idempotent repeats. The agent DELETE route is separate.
+- Needs a step first: Update the response schema and page together, finish pending deletes and reload old tabs.
+
+### Y45-7 Item payload on a too-early refusal
+- Kind: removal
+- Drop the Item from this one 409 variant and its description.
+- Places: src/features/item/http/guarded-delete-route.ts:60–62,90–97
+- Proof: web/src/store/delete-api.ts:18–29 parses the shared schema but discards the Item for too-early. The other two Item-bearing cases use it. Keep the deadline check, refusal code, error and revision precedence in src/core/compose/guarded-delete.ts:63–67.
+- Needs a step first: Split the response schema at src/core/contract/guarded-delete-contract.ts:30–33 and update the page with the server. Finish pending deletes and reload old tabs.
+
+### Y45-8 Extra thread presence flag in the Markdown export
+- Kind: removal
+- Remove hasThread and the matching empty-list alternative in the Item file plan.
+- Places: src/features/item/core/thread-read.ts:116–118,148,155–165
+- Proof: The same batch reads the flag and joins comments on equality to the same stored generation (src/features/item-note/core/plan-source.ts:47,56–75,108). A null generation matches no rows. The existing empty group default then produces zero nodes (src/core/contract/comment-view.ts:207–225). Keep threadPublished, which affects removal of context nodes.
+- Needs a step first: none
+
+### Y45-9 Unused comment metadata in the Markdown export
+- Kind: removal
+- Stop selecting byAuthor and postedAt for keptRowsOfItems only.
+- Places: src/features/item/core/thread-read.ts:139,141,155–165
+- Proof: This path only feeds the Markdown note (src/features/item-note/core/plan-source.ts:108, src/features/item-note/core/item-files.ts:119–122). Node selection ignores both values and commentLines renders depth, context reason, author and body (src/features/item-note/core/item-note.ts:117–149). Narrow the export projection while keeping both fields in Reader and backup records.
+- Needs a step first: none
+
+### Y45-10 Digest status manufactured for Markdown
+- Kind: removal
+- The synthetic outcome, stored, provider and eligible fields in keptNodesOfItem only populate a discarded view.
+- Places: src/features/item/core/thread-read.ts:159–165
+- Proof: src/core/contract/comment-view.ts:171–225 decides whether to suppress nodes using published and counts alone. Digest details only describe an unfiltered view. Share the node selection without constructing a fictitious Digest report.
+- Needs a step first: none
+
+### Y45-11 Missing counterpart at an equal-length thread position
+- Kind: removal
+- The next !== undefined guard in holds cannot fail.
+- Places: src/features/item/core/thread-read.ts:188–198
+- Proof: The length comparison precedes every indexed read. Fresh nodes come from a dense map with an optional appended node (src/features/source/core/thread-parse.ts:75–82, src/features/x/core/x-thread.ts:141–152) or the empty array. Keep all five content comparisons and account for noUncheckedIndexedAccess (tsconfig.json:12).
+- Needs a step first: none
+
+### Y45-12 Missing column treated as SQL null in Export tests
+- Kind: removal
+- Compare line[column] directly instead of substituting null for an absent field.
+- Places: test/exported-rows.ts:67–70 differencesIn
+- Proof: recordOf always writes nonoptional columns including nulls (src/features/backup/core/export-record-line.ts:48–55). Optional open work fields are extra expressions, outside the stored row keys compared here (src/features/backup/core/backup-item-table.ts:31–32). Both callers compare fresh Exports (test/exported-tables.test.ts:99–118, test/restore-altered-zip.test.ts:111–116,153–177). Keep leftOut and array deletions, produced by src/features/backup/core/export-change-records.ts:33.
+- Needs a step first: none
+
+### Y45-13 Unreachable topic and name defaults in SMALL
+- Kind: removal
+- Drop the null Topic and two empty-name substitutes from the fixed fixture.
+- Places: test/tidy-rules.test.ts:9,31–37
+- Proof: IDs 1–10 index exactly ten Topic assignments. Named IDs 1–3 and 1–4 index exactly three and four names. Build from the entries or assert required lookups. Keep the sparse TAGS_OF default and the actual null Topics in tagged at line 63.
+- Needs a step first: none
+
+### Y45-14 Grok Bot with a custom CLI choice
+- Kind: removal
+- The provider exclusion in lacksCustomChoice cannot change its result.
+- Places: web/src/settings/ai-form-input.ts:15–18
+- Proof: savedOf gives Grok Bot no choice (web/src/settings/saved-ai-fields.ts:11–16). Initial selection and provider changes use that value, which becomes cli-defaults for the bot (web/src/settings/use-ai-fields.ts:23–27,104–122). The choice picker is absent for the bot (web/src/settings/AiFields.tsx:29–33). Keep the bot branch in settingsInput.
+- Needs a step first: none
+
+### Y45-15 Null saved webhook during removal
+- Kind: removal
+- Drop the separate non-null check in useRemove while retaining the normalized address comparison.
+- Places: web/src/grok-bot/use-grok-bot-form.ts:115
+- Proof: grokBotAddressOf always returns a string (src/core/contract/grok-bot-contract.ts:36–40), which cannot equal null. Also, lines 181–185 disable remove when unconfigured. Keep the comparison so an unsaved replacement survives.
+- Needs a step first: none
+
+### Y45-16 Unread fields in a claimed job
+- Kind: removal
+- Omit state, claimExpires and waitReason from the in-memory claim and its SQL returning projection.
+- Places: src/core/jobs/job-outcome.ts:46,60–63,82–87,107–109
+- Proof: src/core/jobs/job-engine.ts:106–119 sets running and null waitReason and returns every column. No handler reads those three claim fields. Holding checks the live row with ID, attempts and input identity (src/core/jobs/job-rows.ts:73). Keep the database columns for scheduling, expiry and display, and nextAttemptAt for src/features/x/core/x-source-reader.ts:24–27.
+- Needs a step first: none
+
+### Y45-17 Intake fields on other job claims
+- Kind: removal
+- Non-intake claims carry a constant null address. Digest, tidy and related_pick also carry unused attemptKey and imagePrefix.
+- Places: src/core/jobs/job-outcome.ts:35–49,85–89,109
+- Proof: Only fetch and x_verify consume addresses and write attempted content (src/core/contract/job-contract.ts:1–20, src/features/item/core/post-text-files.ts:24, src/features/item/core/store-media.ts:56–72,112). Narrow those fields to intake claims. Keep subject checks, intake file validation and the separate file cleanup expressions.
+- Needs a step first: none
+
+### Y45-18 Single micromark construct
+- Kind: removal
+- Drop the single-object wrapping branch in startsConstruct. Keep the missing-code check.
+- Places: src/core/contract/gfm-markdown.ts:14–19
+- Proof: micromark 4.0.3 lib/parse.js:27–28 builds the table via micromark-util-combine-extensions 2.0.1 index.js:58–65,82–92. Every present entry is an array even for a single extension. The pins are at pnpm-lock.yaml:3416,3452.
+- Needs a step first: none
+
+### Y45-19 Missing final data event
+- Kind: removal
+- The added !== undefined condition in DATA_RUN.resolveTo cannot fail after the previous-event check.
+- Places: src/core/contract/gfm-markdown.ts:42–48
+- Proof: An exit at index −3 means at least three events. The tokenizer appends a dense enter/exit pair before resolution (lines 24–39 and micromark 4.0.3 lib/create-tokenizer.js:279,288,451–460). Keep checking the preceding token type.
+- Needs a step first: none
+
+### Y45-20 Zero container marker
+- Kind: removal
+- Drop the zero substitute for a missing code point.
+- Places: src/core/contract/gfm-markdown.ts:72 CONTAINER_STARTS
+- Proof: Array.from iterates individual nonempty characters from a fixed ASCII literal. charCodeAt(0) gives the same numbers without a possibly undefined result.
+- Needs a step first: none
+
+### Y45-21 Missing disabled-construct list
+- Kind: removal
+- Drop the empty-array substitute and optional filter on disable.null.
+- Places: src/core/contract/gfm-markdown.ts:81,95
+- Proof: micromark 4.0.3 lib/constructs.js:82–84 supplies the array on every parse. lib/initialize/document.js:369 and lib/create-tokenizer.js:413 themselves call includes on it unconditionally. Both local updates preserve an array. Keep the nesting limit and its reset.
+- Needs a step first: none
+
+### Y45-22 Parser extension list initialized twice
+- Kind: removal
+- The local empty-array initialization in remarkParserLimits has no input.
+- Places: src/core/contract/gfm-markdown.ts:105–106,123
+- Proof: GFM_PLUGINS always installs remarkGfm first. The pinned remark-gfm 4.0.1 lib/index.js:31–38 initializes and pushes to this same array. The limits plugin is private. Preserve the order and narrow the optional library type.
+- Needs a step first: none
+
+### Y45-23 Inferring list spacing from child count
+- Kind: removal
+- Drop the fallback for absent list item spread.
+- Places: src/core/contract/gfm-markdown.ts:128–131 spacingOf
+- Proof: Both handlers get parser output directly (src/core/contract/text-projection.ts:65–67 and web/src/reader/MarkdownTree.tsx:109–112). mdast-util-from-markdown 2.1.0 lib/index.js:399,414–415,1125–1128 initializes every list item with false, can set true, and copies that boolean to spread. Keep the cached spacing calculation.
+- Needs a step first: none
+
+### Y45-24 List item without a list
+- Kind: removal
+- Drop the fallback rendering path for an absent or non-list parent in the custom listItem handler.
+- Places: src/core/contract/gfm-markdown.ts:136–143
+- Proof: The two pipelines in Y45-23 accept Markdown, never external trees. The parser synthesizes listItem events inside lists (mdast-util-from-markdown 2.1.0 lib/index.js:227,378–443). mdast-util-to-hast 13.2.2 lib/handlers/list.js:20 calls state.all on that list and lib/state.js:294 passes it as parent. An invariant check can still reject impossible trees.
+- Needs a step first: none
+
+## Looked old but stays
+- src/core/schema/note-tables.ts:15 and src/core/schema/highlight-tables.ts:26–27 support date paging and per-Item reads (src/features/item/core/highlights-page.ts:88,104,121–127 and highlight-save.ts:31–42). New Highlights omit noteRevision at highlight-save.ts:51–58 and use its zero default.
+- src/core/schema/tidying-tables.ts:13,34–41 supports automatic versus caller corrections, Undo against the same Digest and cascading Item deletion (src/core/digest-state/tidying-rows.ts:47–58,88).
+- tools/checks/writes/derived-rows.ts:34–35,251–252 covers a restored Digest ahead of its Item (test/served-reads.test.ts:118–133). The x-verify wait at line 101 comes from live retries (src/features/x/core/x-verify-job.ts:39–47).
+- src/features/paste/core/item-held.ts:22–27 protects a supplied page against an already saved longer spelling. The 500,000-byte page link cap is below the 8 MiB save request limit (src/core/contract/supplied-page.ts:8 and limits.ts:11).
+- src/core/contract/x-read-note.ts:19 and web/src/base/x-text.ts:53–54 report refusal of a stored unsafe address (src/features/ai/core/grok-bot-ready.ts:26). The null note at src/features/x/core/x-verify-publish.ts:25,35 handles unreadable storage.
+- web/src/grok-bot/use-grok-bot-form.ts:92 can see a concurrent removal because src/features/ai/core/grok-bot-settings.ts:147 reads back after saving.
+- smoke/document-checks.ts:16–17 checks headers on current static document and share redirects. web/src/app/zod-jitless.ts:3 avoids a CSP violation (1fb2e1be).
+- bot/routines/threadsift-bookmarks.md:1–3 describes current new setup and current alerts (bot/setup.md:17, bot/skills/threadsift/SKILL.md:149,156). The /api/v1 examples at skills/threadsift-api/SKILL.md:22,51–52 use the current agent API.
+
+## Files
+- read ~/.cache/threadsift-compat/src/test/tidy-rules.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-cover-excerpt.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/search-terms.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/writes/derived-rows.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/ai-form-input.ts
+- read ~/.cache/threadsift-compat/src/test/state-owner-lint.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/StyleTiles.tsx
+- read ~/.cache/threadsift-compat/src/bot/routines/threadsift-bookmarks.md
+- read ~/.cache/threadsift-compat/src/src/core/contract/instant.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-outcome.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/x-read-note.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/clear-on-escape.ts
+- read ~/.cache/threadsift-compat/src/web/src/highlights/ItemPicture.tsx
+- read ~/.cache/threadsift-compat/src/web/src/base/use-escape-dismissal.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/Tags.tsx
+- read ~/.cache/threadsift-compat/src/test/codex-surface.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-publish.ts
+- read ~/.cache/threadsift-compat/src/web/src/app/zod-jitless.ts
+- read ~/.cache/threadsift-compat/src/smoke/document-checks.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/thread-read.ts
+- read ~/.cache/threadsift-compat/src/test/x-withdraw-fixtures.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/list-order.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/fetcher.ts
+- read ~/.cache/threadsift-compat/src/test/export-secrets.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/note-tables.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/x-text.ts
+- read ~/.cache/threadsift-compat/src/web/src/access/use-login.ts
+- read ~/.cache/threadsift-compat/src/web/src/grok-bot/use-grok-bot-form.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-writes.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/gfm-markdown.ts
+- read ~/.cache/threadsift-compat/src/tools/docs-skip.sh
+- read ~/.cache/threadsift-compat/src/skills/threadsift-api/SKILL.md
+- read ~/.cache/threadsift-compat/src/tools/check-worker-build.ts
+- read ~/.cache/threadsift-compat/src/src/features/paste/core/item-held.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/tables.ts
+- read ~/.cache/threadsift-compat/src/test/exported-rows.ts
+- read ~/.cache/threadsift-compat/src/.claude/settings.json
+- read ~/.cache/threadsift-compat/src/test/x-check-charge.test.ts
+- read ~/.cache/threadsift-compat/src/test/x-oembed/reply-media-only.json
+- read ~/.cache/threadsift-compat/src/test/fetch-image-waits.test.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/tidying-tables.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/http/guarded-delete-route.ts
+- read ~/.cache/threadsift-compat/src/src/core/schema/highlight-tables.ts
+- read ~/.cache/threadsift-compat/src/test/deleting-page.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/ShownOwnerKey.tsx

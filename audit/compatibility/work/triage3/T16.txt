@@ -1,0 +1,206 @@
+<!-- nearest known entries: T16-3, T30-2, T16-1 -->
+### P04-10 The executor test in the intake of a bot answer
+- Kind: removal
+- What / which older thing it serves: `task.executor !== GROK_BOT_EXECUTOR` refuses an answer for a task that is not the Grok Bot's. No such task can arrive; I found no older version that it served (it is from the first version, #336).
+- Places: `src/features/ai/core/bot-answer.ts:46` (only this half; `kind === null` stays for an X link task sent to `/result`)
+- Proof: the row comes only from `callbackTaskOf`, which needs a matching `callback_hash` (`callback-credential.ts:45-50`). Only tasks inserted with the Grok Bot executor get one (`bot-task-start.ts:85-88`; renewed in `bot-step.ts:114`). The other inserter writes `executor: "cli"` with `callbackHash: null` (`ai-tasks.ts:58-61`).
+- Needs a step first: none
+
+<!-- nearest known entries: T16-4, T15-4, T14-4 -->
+### P05-2 Test for "a closed task of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: It proves that a stored task of the removed kind `topic_proposals` answers 409. Only an older build could have written such a row.
+- Places: `test/bot-task-route.test.ts:128-140` (also the import `readOf`, line 7, when nothing else uses it).
+- Proof: Added in f83b25e0, whose message says "A closed task of a kind that is gone answered 400, because the kind was judged before the state". Today's kinds are `digest`, `related_pick`, `tidy` and `x_intake`, all known to `BOT_TASK_KINDS`. The order state-then-kind in `bot-answer.ts:42-46` and `ai-task-read.ts:32-36` can stay; it costs nothing. The 409 for a closed task of a current kind is covered by lines 101-126 for the result route.
+- Needs a step first: none for the test. Migration `0002_one_digest.sql:97` already deletes these rows on a database that ran it.
+
+<!-- nearest known entries: T16-1, T30-5, T16-7 -->
+### P05-3 Separate outcomes for a stored task context that cannot be read
+- Kind: removal
+- What / which older thing it serves: A task's `context` is parsed again at every read, and a context that does not parse gets its own quiet path: `null`, "unsupported", "context: unreadable" or a condition that is never true. Only a context that another build stored can reach these paths.
+- Places: `src/features/ai/core/bot-task-answering.ts:25` (`| null`), `:57-59`, `:84-86`; `src/features/ai/core/bot-task-kind.ts:24-27` (`currentOf`, `sql\`0\``), `:89-93` (`botOnlyFace.describe`); `src/features/ai/core/ai-task-read.ts:21,34-36` (`unsupported`); `src/features/ai/http/ai-task-routes.ts` (400 `unsupported-task` of the read route and its case).
+- Proof: The only writer is `startOf` (`bot-task-kind.ts:34`), which stores `JSON.stringify(context)` of a value that the same kind made. The context becomes `null` only when a task ends (`moved`, `src/core/ai-tasks/ai-task-lifecycle.ts:78-88`), and every reader checks before that the task is still open. `describerOf` finds a describer for every kind that today's build starts, so the read route can never answer 400. A parse that throws can replace all of this: a corrupt value then ends in a 500 or a failed attempt.
+- Needs a step first: Let the Bot tasks of the old build end before the update (none `running` or `reported` in `ai_tasks`), or stop the Instance and fail them.
+- Keep: the `null` of `botKindOf` and the 400 on `POST .../result`. An `x_intake` task sent to the result route reaches it, and so does another kind on `POST .../intake`.
+
+<!-- nearest known entries: T16-1, R1-T25-3, R1-T14-1 -->
+### P05-4 `sendBotTask` describes the task again before it sends and refuses when that fails
+- Kind: removal
+- What / which older thing it serves: `webhookBodyOf` calls `kind.describe(...)` only to compare the result with `null`, and then fails the send as `refused`. It is left from the first webhook, whose body carried `instructions`, `input` and `schema`.
+- Places: `src/features/ai/core/bot-task-send.ts:55,58` (the check), `:72,78` (the parameter `kind`), `:86,88` (`body === null`); `src/features/ai/core/bot-verify-task.ts:3,26` (`kind: taskAnswering(sample)`); `src/features/ai/core/bot-step.ts:42`; `SentTask` in `src/features/ai/core/ai-kind-types.ts:74` (its `context` has no other reader); `test/x-intake-fixtures.ts:65-71`.
+- Proof: 5cc6509f built the body from `described.instructions` and `described.schema`. f2fc4bc3 cut the body to `{ taskId, kind, callbackToken }` and the check stayed. It cannot fire: a first send uses a context made a moment before, a resend already passed `kind.current(task.context)` in `bot-step.ts:151-156`, which is false for an unreadable context, and the sample task's `describe` never returns `null`.
+- Needs a step first: none.
+
+<!-- nearest known entries: T16-2, R1-T25-3, T29-8 -->
+### P05-8 An accepted answer that "no longer fits its task"
+- Kind: removal
+- What / which older thing it serves: At apply, a stored Bot answer that fails the schema fails the task as `no-json`, so that the job asks again. An answer that an older build accepted under other rules is the only way there.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23`; the member `"no-json"` of `ENDS_AN_ANSWERED_TASK` in `src/core/ai-tasks/ai-task-lifecycle.ts:63` (only this call fails an answered task as `no-json`).
+- Proof: `acceptBotAnswer` stores `parsed.normalized`, the output of the same schema built from the same stored context (`bot-answer.ts:60`, `bot-task-answering.ts:41-50`). The schemas of `digest`, `related_pick` and `tidy` accept their own output again (trim, removal of ignorable characters, limits). The context of a running task never changes. The parse itself has to stay, because it gives the typed result. A plain throw can replace the branch. Then a corrupt answer fails the job's attempts and no new question is asked.
+- Needs a step first: No Bot task may hold an answer that was not applied yet when the new build starts (`state = 'running' and answered_at is not null`). The sweep and the job loop clear these within minutes.
+
+<!-- nearest known entries: T16-1, T02-3, T07-4 -->
+### P05-9 `apply` of a Bot-only kind
+- Kind: removal
+- What / which older thing it serves: `botOnlyFace` carries an `apply` that discards an answered X link task. No X link task is ever in that state.
+- Places: `src/features/ai/core/bot-task-kind.ts:94`; the field `apply` of `KindFace` (`src/features/ai/core/ai-kind-types.ts:80-84`), which only `ResultFace` needs; `src/features/ai/core/bot-step.ts:163-164`.
+- Proof: The step `apply` needs a task that is `running` with `answered_at` (`stateOf`, `ai-task-progress.ts`). The intake route marks the task answered and completed in one batch (`answeredAndCompletedAiTask` in `src/features/x/core/x-intake-writes.ts`, `storedIntake` and `unavailableIntake`), and the result route refuses the kind as `unsupported-task`. The steps of a Bot-only kind are therefore start, resend, wait and expire, and `charge` is unreachable for it too. The type asks for the function today, so the removal means that `botStep` takes `apply` only from a kind that has one.
+- Needs a step first: none.
+
+<!-- nearest known entries: T16-9, T24-4, T25-2 -->
+### P10-3 `bot-timed-out` among the notes of a partial read
+- Kind: removal
+- What / which older thing it serves: `X_FETCH_RETRY_NOTES` lists `bot-timed-out`, so a finished read with that note would count as partly read. Left over from an earlier way of recording the time-out (1d8694be, db8f32e4, b18827cf).
+- Places: `src/core/contract/x-read-note.ts:10`, used through `partial` in `read-outcome.ts:34-36`.
+- Proof: Dead member. The note is written only together with the reason `gave-up` (`fetch-result.ts:43-71`, `x-source-reader.ts:74`), and `readOutcomeOf` returns "failed" for any reason first (`read-outcome.ts:32`). `reopenedFetch` clears the reason but also opens a job, so the Item is shown as processing; Restore rewrites interrupted Items to `gave-up` as well. Only the list member goes: the note, its text, its place in `X_READER_FAILURES` (`:52`), the daily retry and `paste-card.ts:195` are in use. `X_READ_NOTES` takes the note from this list by spreading it (`:31`), so the note must then be named there directly. The only other use is the type `XFetchRetryNote` (`:39`) and `isXFetchRetryNote` (`:48`); the daily retry does not read the list.
+- Needs a step first: none
+
+<!-- nearest known entries: T16-9, T11-1, R1-T11-1 -->
+### P13-4 The sweep opens missing Digests only for the Grok Bot
+- Kind: unsure
+- What / which older thing it serves: Each sweep opens up to 20 Digest jobs for Items with text, no Digest, no failure and no open job while the Grok Bot is the Provider. It came with the fix for Items that an older build had saved without a job (7b1f9810, 14 November: "it also repairs Items an older release left without a job after a rollback").
+- Places: `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:60-64`, and with it the parameter `limit` and its branch at `:22,26,40-51`; `test/digest-state.test.ts:29,79-95`; `holdsNoRestore` at `:36` is also used by the other callers, so judge it apart.
+- Proof so far: today every normal path opens the job itself: a stored text (`digest-opening.ts:61-90`), a save of a Provider or of the Bot (`requeuingDigests` in `ai-settings.ts:112`, `grok-bot-settings.ts:140`), the end of a Restore (`restore-finish.ts:20`), a withdrawal by X (`x-redigest.ts:15`), and a job that ends without a Digest sets a marker. CLI Providers have no such sweep, so the product does not count on it.
+- Why unsure: one narrow path of today's build still seems to reach it. An Item with stored text fails its next fetch with `gave-up`, which sets `reason`. The owner saves the Bot meanwhile, and `NOT_FAILED` (`digest-sweep.ts:33`) leaves the Item out. A later fetch ends without text and clears `reason` (`src/features/item/core/settle.ts:87-90`), and `digestAfterFetch` is not called (`item-publish.ts:77`). The Item then has text, no Digest and no failure, and only this sweep opens one. This is read from the code, not run. With a CLI Provider the same Item stays without a Digest.
+- Needs a step first: decide whether that path matters. If it does, open the Digest where `reason` is cleared, for every Provider, and remove the sweep part. `expireAiTasks` and `openingTidying` in the same batch stay. Before the removal run one sweep with today's build, or save the Bot once, so that no Item is left without a job.
+
+<!-- nearest known entries: T16-5, T30-4, T29-8 -->
+### P14-1 Clearing the answer of ended Digest tasks
+- Kind: removal
+- What / which older thing it serves: `sentRepliesCleared` sets `result` to null when the task has ended. Builds before d33f7b97 (#1448) kept the answer of an ended Digest task of an Item; today's build keeps none.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28` (`result: case when ${ENDED} ...`) and its import at `:6`; `ENDED` in `src/core/ai-tasks/ai-task-state.ts:28` (this was its only user); tests `test/ai-task-texts.test.ts:13` (`ENDED`), `:66-67` (ended rows with `result: "words"`) and `:70-75`; also `test/x-withdraw-order.test.ts:54` and `test/write-order.test.ts:31` (ended tasks that hold an answer).
+- Proof: The statement touches only tasks with `kind = 'digest'` and this Item's `item_id`. A task with an Item always has a job (`ownerOf` in `bot-task-start.ts:33`; `startTask` in `ai-tasks.ts:45`; `NO_JOB` has both null), so it ends only through `completedAiTask`, `failed()` or `abandonedBotTasks`, which set `result: null`, or through `chargedAiTask`, which starts from `reported`, where it is already null. The one end that keeps an answer, `answerWithoutJob`, is for tasks without a job and without an Item. Commit d33f7b97 removed `endedResult`: "No AI task keeps its answer once it ended". The `inputs` part of the same write stays for waiting bot tasks.
+- Needs a step first: in the one conversion set `result = null` for every ended row of `ai_tasks` that has an `item_id` (or delete the ended rows). Otherwise an old answer could keep words of a withdrawn reply.
+
+<!-- nearest known entries: T16-1, T15-4, T16-4 -->
+### P14-5 "Unreadable context" of a bot task, and the task read that answers `unsupported-task`
+- Kind: removal
+- What / which older thing it serves: The task read, the send and the staleness check have an own answer for a running task whose kind is unknown or whose stored `context` does not fit its schema. Only a task that another build opened can be one.
+- Places: `src/features/ai/core/ai-task-read.ts:22,32-34` (`unsupported`, `task.context ?? ""`); `src/features/ai/http/ai-task-routes.ts:26-29` and `:70-71` (the 400 of `GET /api/ai-tasks/{id}`); the `| null` of `BotAnswering.describe` and `describerOf`; `bot-task-answering.ts:59,86` (`context: unreadable`); `bot-task-kind.ts:26` (``sql`0` ``) and `:92`; `webhookBodyOf` returning null and the `refused` send after it (`bot-task-send.ts`).
+- Proof: `purpose: "work"` tasks are inserted only by `botStep` for the registered kinds, and `BotTaskKinds.work` is a total record over them; other purposes use the sample task, whose `describe` ignores the context. A context is `JSON.stringify` of a value of the same schema, and only the end of a task changes it (to null). `readableTask` has already answered `closed` for an ended task. So within one build `describe` never gives null. `JSON.parse` with the schema, which throws, is enough.
+- Stays: `unsupported` of the result route (`bot-answer.ts:46`), because the credential of an X link task can be sent to `/result` today, and the same answer of the intake route.
+- Needs a step first: stop the Instance or let all open bot tasks end before an update that changes a context (a task lives at most 60 minutes). Without the code, a task opened by the other build makes its job fail until the job is out of attempts.
+
+<!-- nearest known entries: T16-2, R1-T25-3, T29-8 -->
+### P14-6 Second check of a bot answer that was already accepted
+- Kind: removal
+- What / which older thing it serves: `apply` checks the stored answer against the schema again and ends the task as `no-json` ("The Grok Bot answer no longer fits its task"). Only a build whose schema changed between the acceptance and the apply can refuse there.
+- Places: in this share `ENDS_AN_ANSWERED_TASK` holding `no-json` (`src/core/ai-tasks/ai-task-lifecycle.ts:63`) and the test case "an unreadable answer" (`test/ai-task-lifecycle.test.ts:167-172`); the branch itself in `src/features/ai/core/bot-task-apply.ts:19-23`. Same kind: `answeredDigest` giving `no-json` in `src/features/ai/core/bot-verify-wait.ts:99-103`, and `no-json` in its `BotRefusalSchema`, which no bot task then stores.
+- Proof: `acceptBotAnswer` stores `JSON.stringify(parsed.data)` of the same schema with the same stored `context` (`bot-answer.ts:54-60`, `bot-task-answering.ts:41-50`). Nothing changes `result` or `context` of an answered task before the apply. The transforms in the schemas (trim, names without invisible characters) give the same value on a second run. A `no-json` of a CLI run comes from an unanswered task, for which the move `refuse` is enough, so the set is left with `stale` alone.
+- Stays: parsing the stored text, as a plain parse that throws.
+- Needs a step first: as P14-5: no answered task may wait during an update.
+
+<!-- nearest known entries: T16-5, R1-T25-3, T04-8 -->
+### P14-13 Resets of task columns that are empty already
+- Kind: removal
+- What / which older thing it serves: `completedAiTask` sets `refusal: null` (and `status: null`), and `reportedAiTask` sets `result: null`. They date from before the states of a task had one owner.
+- Places: `src/core/ai-tasks/ai-task-lifecycle.ts:184-185` and `:124`.
+- Proof: `complete` starts only from `running`, and `refusal` and `status` are written only by moves that leave `running` for `reported` or `failed`; no move leads back to `running`. `report` starts from `UNANSWERED`, and `result` is written only together with `answeredAt`. The `result: null` of `completedAiTask` stays, because an answered task holds one.
+- Needs a step first: none.
+
+<!-- nearest known entries: T16-4, T14-4, T15-4 -->
+### P14-14 Test of a task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: The case renames a task to the removed kind `topic_proposals` and expects 409 for its read and its answer "so the bot cleans up". Such a row can only come from an older build.
+- Places: `test/bot-task-route.test.ts:128` (the test "answers 409 to a read and an answer for a closed task of a kind that is gone, so the bot cleans up").
+- Proof: No kind of today has that name. The 409 for closed tasks of a real kind has its own case just before it. The code needs no change: it checks for a closed task before it looks at the kind, also for current kinds.
+- Needs a step first: none; it goes together with P14-5.
+
+<!-- nearest known entries: T16-9, T11-1, R1-T10-2 -->
+### P35-7 The sweep that opens Digests for Items left without one while Grok Bot is the Provider
+- Kind: unsure
+- What / which older thing it serves: The stage `digests` opens at most 20 Digest jobs a run for Items with text, no Digest, no failure marker and no open job, only when Grok Bot is chosen. Commit 7b1f9810 added it for Items that earlier builds had stranded.
+- Places: `src/core/compose/sweep.ts:17` (the stage); `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:39-52` (`limit`, `inArray`), `:60-64`. Test: `test/digest-state.test.ts:79-95`. `expireAiTasks` and `openingTidying` in the same function stay, and so does `requeuingDigests`.
+- Proof: The commit says: "it also repairs Items an older release left without a job". The fault itself is gone, because every publishing of text runs `digestAfterFetch` (`item-publish.ts:77`, `publish-sequence.ts:53`, `x-redigest.ts:15`), and saving a Provider and ending a Restore run `requeuingDigests`. Claude Code and Codex have no such sweep and work without it. Why unsure: one rare path of today exists in the code. Restore marks an Item with text as `gave-up` when its read was open (`restore-rewrites.ts:54`), `requeuingDigests` skips a failed Item, and a retry that fails on the network sets the reason back to null and opens no Digest (`settle.ts:87-93`, `item-publish.ts:84`). Only with Grok Bot the sweep then makes the Digest. I read this path and did not run it.
+- Needs a step first: if removed, let the sweep run until no Item lacks a Digest, or save the Provider once.
+
+<!-- nearest known entries: T16-5, T29-8, T30-4 -->
+### Q1-14 Clearing the answer of a Digest task that has ended
+- Kind: removal
+- What / which older thing it serves: `case when ENDED then null else result end` empties an answer that an ended Digest task still holds. Earlier builds kept it; since d33f7b97 "No AI task keeps its answer once it ended".
+- Places: `src/core/ai-tasks/ai-task-text.ts:28` (`sentRepliesCleared`).
+- Proof: every move to an end in `src/core/ai-tasks/ai-task-lifecycle.ts` sets `result` null for a task of an Item; only the connection test keeps one, and it has no Item. The line becomes unnecessary; the rest of the statement stays.
+- Needs a step first: on each Instance check that no `ai_tasks` row with an `item_id` in state `done` or `failed` has a `result`; null any that has (it can hold text of a removed X post).
+
+<!-- nearest known entries: T16-3, T16-1, T30-2 -->
+### Q1-15 The executor test in the answer of the Grok Bot
+- Kind: removal
+- What / which older thing it serves: dead check, origin not established: an answer for a task that the Grok Bot does not run is called `unsupported`.
+- Places: `src/features/ai/core/bot-answer.ts:46`, first half of the condition (`task.executor !== GROK_BOT_EXECUTOR`).
+- Proof: the task is found by its `callback_hash`, and only Grok Bot tasks get one (`src/features/ai/core/ai-tasks.ts:61` stores null for the others). `kind === null` stays.
+- Needs a step first: none
+
+<!-- nearest known entries: T16-1, R1-T25-3, T16-2 -->
+### Q10-15 AI tasks whose context another build wrote
+- Kind: removal, my choice
+- What: several branches answer a Grok Bot task whose stored context or answer no longer fits the schema. That happens only when the Instance is updated between the task and its answer.
+- Places: `src/features/ai/core/ai-task-read.ts:32-34` (`unsupported`); `src/features/ai/core/bot-task-send.ts:58,88`; `src/features/ai/core/bot-task-answering.ts:57-59` ("context: unreadable"); `src/features/ai/core/bot-task-kind.ts:19-28` (`currentOf`); `src/features/ai/core/bot-task-apply.ts:16-23` ("The Grok Bot answer no longer fits its task"); `"no-json"` in `ENDS_AN_ANSWERED_TASK` (`src/core/ai-tasks/ai-task-lifecycle.ts:63`); the null case of `botKindOf` (`src/features/ai/core/bot-task-kinds.ts:29-33`); `test/bot-task-route.test.ts:132`, which writes the removed kind `topic_proposals`
+- Proof: the same build writes the context with the schema that reads it, and checks the answer before it stores it. The commits that added the branches name no particular older build, so this is the gap of a deploy. Without them such a task throws on each try until its tries run out, and the Item shows a failed Digest. The refusal of an unfit answer from the bot itself stays.
+- Needs a step first: before an update that changes these schemas, let the open bot tasks end, or press Try again afterwards.
+
+<!-- nearest known entries: T16-4, T14-4, T14-4 -->
+### Q12-7 Test for a closed task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: it changes a task to the removed kind `topic_proposals` and expects 409, so that an old bot run cleans up.
+- Places: `test/bot-task-route.test.ts:128`
+- Proof: only the test goes. Migration 0002 deleted such tasks, and `kind` is written only from today's kinds. The 409 comes from the closed state (`readableTask`, `src/features/ai/core/ai-task-read.ts`, and `awaitsAnswer` in `src/features/ai/core/bot-answer.ts`), not from the kind, and the closed state is tested at line 99. The `unsupported` answer stays: `botKindOf` also returns null for an `x_intake` task sent to the wrong route.
+- Needs a step first: none
+
+<!-- nearest known entries: T16-1, T15-4, T16-6 -->
+### Q12-27 An open bot task whose stored context does not fit
+- Kind: removal, my choice
+- What / which older thing it serves: a bot task stores a context when it is made. If that text no longer fits the schema, for example because another build changed it while the bot worked, the answer is refused with "context: unreadable", and the task is not sent or read.
+- Places: `src/features/ai/core/bot-task-answering.ts:25,57-59,84-86` (null from `describe`, `context: unreadable`); `src/features/ai/core/bot-task-send.ts:58` (`webhookBodyOf` returns null); `src/features/ai/core/ai-task-read.ts:32-34`
+- Proof: today's build writes the context from the same types, and a finished task, whose context is dropped, is answered as closed before the context is read. So only another build or a damaged row reaches this. It is the plain failure branch of a parse, with no mark of an old form. Without it the parse throws and the bot gets an internal error. `unsupported` for a wrong kind or route stays. The value `[]` in `test/ai-task-lifecycle.test.ts:305` is only a filler for a text that must be dropped.
+- Needs a step first: none; before an update that changes a context, let open bot tasks end
+
+<!-- nearest known entries: T16-1, T15-4, T17-1 -->
+### Q2-16 AI tasks of a kind or with a context this build does not know
+- Kind: removal
+- What / which older thing it serves: An open task of another build can carry a removed kind or an old context. Today it is answered with `unsupported-task`, "context: unreadable" or "no longer fits its task".
+- Places: `src/features/ai/core/bot-task-kinds.ts:21-22,32` (`isWorkKind` and the `null` after it), `src/features/ai/core/bot-task-answering.ts:59,86` (`null` for an unreadable context), `src/features/ai/core/ai-task-read.ts:22,34`, `src/features/ai/core/bot-task-apply.ts:19-23`; the sentence "The task's kind has nothing to read" in `src/features/ai/http/ai-task-routes.ts:28`.
+- Proof: `ai_tasks.kind` and `context` are written only from today's kinds, and an answer is checked against the same schema before it is stored. AI tasks are not in an Export. So reading a task cannot meet an unknown kind today.
+- What stays: the code `unsupported-task` itself. An X link task answered on `/result` (`bot-answer.ts:46`) and another task answered on `/intake` (`x-intake-answer.ts:100`) are mistakes a caller can make today.
+- Needs a step first: Let the bot finish its open tasks, or cancel them, before the update.
+
+<!-- nearest known entries: T16-1, T15-4, T16-4 -->
+### Q4-13 Bot task of a kind or context that this build does not know
+- Kind: removal, my choice
+- What / which older thing it serves: an open task that an earlier build stored, with a removed kind or another shape of `context`. The read answers 400 `unsupported`, the send ends as `refused`.
+- Places: `src/features/ai/core/ai-task-read.ts:21,32-34` and `case "unsupported"` in `src/features/ai/http/ai-task-routes.ts:70`, with the 400 of the read route; `webhookBodyOf` returning null in `src/features/ai/core/bot-task-send.ts:58` and the `body === null` branch; the null results of `describe` in `src/features/ai/core/bot-task-answering.ts` and `bot-task-kind.ts`; `"context: unreadable"` in `answerOf`; `sql\`0\`` in `currentOf`.
+- Proof: every row of `ai_tasks` gets its kind from a declared face and its context from `JSON.stringify` of the same type (`startOf`), and an Export carries no AI tasks. So a mismatch needs a row from another build. Tasks have a deadline, so such rows close by themselves. Afterwards a strict parse throws and the call answers 500. Two things stay: 400 `unsupported` on the result route, which a caller reaches today by sending an `x_intake` answer there, and the 409 for a closed task, which is checked first.
+- Needs a step first: none when no bot task is open at the update. Otherwise a task sent in the minutes before it fails at its deadline and its job sends it again. Some null checks may be wanted as plain parse safety, hence my choice.
+
+<!-- nearest known entries: T16-1, R1-T14-1, T15-4 -->
+### Q6-11 Open Grok Bot task with a context that cannot be parsed
+- Kind: removal, my choice
+- What / which older thing it serves: Branches for a stored task context or kind that this build cannot read. They serve tasks left open by another build.
+- Places: `src/features/ai/core/bot-task-kind.ts:19-27` (`currentOf`, the `sql\`0\`` branch) and `:89-93`; `bot-task-answering.ts:57-59,83-86` ("context: unreadable"); `bot-task-send.ts:58,67`; `ai-task-read.ts:22,32-34` (`unsupported`).
+- Proof: The same build writes and reads the context as JSON through one schema, and tasks are not in an Export. `unsupported` in `bot-answer.ts:46` and `x-intake-answer.ts:100` stays: a caller reaches it by sending an X task's answer to the wrong route.
+- What he loses: A bot task open during an update that changes its context gives an error until it times out. Today it is ended and asked again.
+- Needs a step first: let open bot tasks end before the update.
+
+<!-- nearest known entries: T16-4, T14-4, T15-4 -->
+### Q7-17 Test for a task kind that is gone
+- Kind: removal
+- What: A test that a closed task of the removed kind `topic_proposals` answers 409, "so the bot cleans up".
+- Places: `test/bot-task-route.test.ts:128-142`.
+- Proof: f83b25e0 (#1435) added it when it removed the kind. Today's build creates no such task. The 409 for a closed task is general and covered by the test before it. The code has no branch for it: `botKindOf` needs its `null` for other callers.
+- Needs a step first: none.
+
+<!-- nearest known entries: T16-1, T15-4, T16-4 -->
+### Q8-5 Open bot task of a kind or context this build does not know
+- Kind: removal, my choice
+- What: reading a Grok Bot task whose `kind` is gone, or whose `context` has another shape, answers "unsupported-task"; sending one ends as `refused`; answering one says "context: unreadable". These serve tasks opened by another build.
+- Places: `src/features/ai/core/ai-task-read.ts:22,32-34`; `src/features/ai/http/ai-task-routes.ts:28,70-71`; `src/features/ai/core/bot-task-answering.ts:25` (`| null`), `:57-59`, `:86-90`; `src/features/ai/core/bot-task-send.ts:58` and `:88`; `test/bot-task-route.test.ts:128-141` (a closed task of the gone kind `topic_proposals`)
+- Proof: a task's kind and context are written from the kind's own code in the same build, and a closed task is answered 409 before its context is read. Do NOT remove `UNSUPPORTED_TASK` itself, `isWorkKind`/`botKindOf` returning null, or the null check in `bot-answer.ts:46`: an `x_intake` task sent to `/result`, or another task sent to `/intake`, still gets it today.
+- Needs a step first: no Grok Bot task open at the update (wait for the task deadline, or let the bot finish).
+
+<!-- nearest known entries: T16-1, T16-2, R1-T25-3 -->
+### Q9-8 Open bot tasks of unknown kind or unreadable context
+- Kind: removal
+- What / which older thing it serves: Reading, sending and applying a task has an extra path for a row whose kind or stored context today's build does not know: a task left open by an earlier build.
+- Places: `src/features/ai/core/ai-task-read.ts:22,32-34`; `src/features/ai/http/ai-task-routes.ts:28,71`; `bot-task-kinds.ts:29-33` (null); `bot-task-kind.ts` (`currentOf` with an unreadable context); `bot-task-answering.ts` (`context: unreadable`); `bot-task-send.ts` (body null); `bot-task-apply.ts:22`; `src/core/ai-tasks/ai-task-lifecycle.ts:63,203` (`no-json`); `test/bot-task-route.test.ts:132`; probably `test/bot-kinds-stale.test.ts`
+- Proof: Kind and context are written by the same build's definitions, and tasks are not exported. A JSON-shape mismatch can therefore come only from another build. Parsing may stay as an assertion that throws. The `unsupported-task` refusal on the POST routes stays: a caller can send an answer for the wrong task type. I did not run a test with these paths removed.
+- Needs a step first: end open bot tasks before the update
+

@@ -1,0 +1,141 @@
+### S35-1 Restore test exemptions for reading progress
+- Kind: removal
+- Drop both entries of `NOT_COMPARED` and compare every named CHECK.
+- Places: test/restore-row-rules.test.ts:27–30,160,180
+- Proof: The two exceptions cover only `items_reading_progress_check` and `items_read_at_end_check`. Restore omits the column (src/features/backup/core/backup-item-table.ts:31). The old CHECK still ties it to opening an Item (src/core/schema/item-tables.ts:54,65–66).
+- Needs a step first: Preserve opened status for progress-bearing Items as in migrations/0002_one_digest.sql:210–212. Drop the column and both CHECKs in the new baseline before removing the exceptions. Verify a populated conversion and fresh Export/Restore.
+
+### S35-2 Reddit session cookie recorder
+- Kind: removal
+- Remove `Asked.cookie` and the read of the Cookie header from the mock outside server.
+- Places: test/outside-server.ts:10,34
+- Proof: Commit 3496d3b6 added the recorder for test/reddit-session.test.ts:57. Commit 1a54df54 removed that test and the session feature. Current callers inspect counts, empty lists, URLs and authorization (e.g. test/reddit-link.test.ts:69 and test/github-answers.test.ts:148,347). None inspect cookies.
+- Needs a step first: none
+
+### S35-3 Reddit thread in the Markdown Export fixture
+- Kind: removal
+- Retire the Reddit reply, `u/someone` output and comment-derived Digest example on a Reddit Item. Exercise these sections on an X thread with a kept reply and an unkept ancestor.
+- Places: test/item-note-format.test.ts:15–18,33–35,58–64,105–109,117,125–137
+- Proof: Commit 1a54df54 retired Reddit threads. Only X creates threads (src/core/contract/item-contract.ts:14), and src/features/item-note/core/plan-source.ts:107–108 supplies comments only with a thread. A terminal unkept child as at line 136 also drops out because only kept rows and their ancestors appear alongside more markers (src/features/item/core/thread-read.ts:155–165, src/core/contract/comment-view.ts:94–130). Keep Reddit metadata, pasted text, and the general Markdown layout tests.
+- Needs a step first: none for the fixture
+
+### S35-4 Finished X check with no time
+- Kind: removal
+- Remove the silent suppression of a done or failed check with null `endedAt`.
+- Places: web/src/settings/x-check-line.ts:66–72
+- Proof: After never and running return, both remaining states require an end time (src/core/schema/x-api-tables.ts:117–118). The view passes it through and maps claimed to running (src/features/x/core/x-check-view.ts:21–31). Both writers supply the time (src/features/x/core/x-check-state.ts:88–92,235–238).
+- Needs a step first: Encode the invariant in src/core/contract/x-api-contract.ts:119–128 so parsing rejects inconsistent responses. Keep null for never and running.
+
+### S35-5 Failed X check without a reason
+- Kind: removal
+- Remove the empty-string substitute for a missing failure reason.
+- Places: web/src/settings/x-check-line.ts:37,49–53,72
+- Proof: Only failures reach this text. The database requires a reason exactly for failures (src/core/schema/x-api-tables.ts:120), including immediate failures on admission (src/features/x/core/x-check-state.ts:84–105). The view copies it unchanged (src/features/x/core/x-check-view.ts:31–32).
+- Needs a step first: Require a failure reason in the failed variant of the response schema. Preserve rejection of unknown reasons and legitimate blanks for other states.
+
+### S35-6 X settings reads without cancellation
+- Kind: removal
+- Remove the optional signal form from `readReader`, `readSpend` and `fetchXSettings`.
+- Places: web/src/settings/x-api.ts:22,26,30–31
+- Proof: The only initial load passes its controller signal through web/src/settings/use-settings-load.ts:36–39, web/src/settings/settings-reads.ts:27,30–34 and web/src/base/loaded.ts:12. Both refresh callbacks always get a ticket signal (web/src/settings/use-x-settings.ts:14,25–26,43,48). No caller uses the omitted form.
+- Needs a step first: none
+
+### S35-7 X token save accepts Verify refusals
+- Kind: removal
+- Narrow the save refusal to `secret-missing`. The save response also carries an unused, always-null provider status.
+- Places: web/src/settings/x-api.ts:43–44, web/src/settings/use-x-token-form.ts:66–73, src/core/contract/x-api-contract.ts:163–167,178
+- Proof: Save only seals and stores the token or returns that one refusal (src/features/x/core/x-api-token.ts:123–142, src/features/x/http/x-api-routes.ts:67–68). The form treats any refusal as missing secret. Reject other reasons on Save. Keep the provider reasons for Verify and actual X calls.
+- Needs a step first: Update the owner UI and Instance together if dropping the required status field. Reload open Settings tabs.
+
+### S35-8 X Verify response status
+- Kind: removal
+- Drop the provider HTTP status from the owner Verify refusal on the wire only.
+- Places: web/src/settings/x-api.ts:72–77, web/src/settings/use-x-token-form.ts:126–129
+- Proof: The UI selects all messages by reason. The status carried through src/features/x/core/x-api-token.ts:210 and src/core/contract/x-api-contract.ts:171–174 is asserted by test-worker/built-worker.test.ts:158–172. Preserve redirect and unreachable coverage by checking the distinct reasons and checking the status at the network boundary. Keep status handling inside the X client.
+- Needs a step first: Ship the changed parser with the Instance and reload Settings tabs.
+
+### S35-9 Group paste result for creation
+- Kind: removal
+- Remove the per-entry `created` result for grouped saves only.
+- Places: src/features/item/core/pasted-item.ts:52,80–83, src/features/item/core/item-insert.ts:36,47
+- Proof: The only consumer uses opened jobs and rows, then decides added versus known from the original run (src/features/paste/core/item-queue.ts:107–138). New addresses are guarded against existing Items (src/features/paste/core/item-save.ts:76–82). Single saves still need the creation result (src/features/paste/core/item-queue.ts:67–74).
+- Needs a step first: none
+
+### S35-10 Empty address fallback in group paste
+- Kind: removal
+- Remove the fallback lookup by an empty string in `queuedGroup`.
+- Places: src/features/item/core/pasted-item.ts:57–64,80–83
+- Proof: Both arrays map the same group. `eachOf.read` maps each change once in order (src/core/library-hold/change.ts:60–67) and the budget wrapper preserves that reader (src/features/access/core/agent-token-budget.ts:114–121). Every mapped index has a normalized URL. Keep the missing-row refusal in src/features/paste/core/item-queue.ts:30–35.
+- Needs a step first: none
+
+### S35-11 Captured page job result
+- Kind: removal
+- Stop extracting the opening statement's job result for `queuedPage`. Retain the job write and its ordering.
+- Places: src/features/item/core/pasted-item.ts:105,128–138
+- Proof: The sole page caller uses only `page.created` and separately reads the open jobs after capture for enqueueing (src/features/paste/core/item-save.ts:28–34,48–56,105–118). Other save paths consume the opening result directly (src/features/paste/core/item-queue.ts:69,121).
+- Needs a step first: none
+
+### S35-12 Sample Digest for a bot release wake
+- Kind: removal
+- Remove the release test's dependency on `BOT_TASK_KINDS.sample` when switching the wake to a ping.
+- Places: test/bot-release-wake.test.ts:7,68–69
+- Proof: Only an older reported release triggers the synthetic verification Digest (src/features/ai/core/bot-release-wake.ts:59–67). The current script exits immediately on ping (bot/scripts/threadsift.sh:497–514). Roadmap item 3 (roadmap.md:26) identifies the needed script change. Keep the manifest, concurrent dispatch, retry, backoff and current-release checks for ordinary updates.
+- Needs a step first: Teach the bot to check for updates on ping, install it and confirm its report on every Instance before switching. Finish or retire outstanding sample wakes before dropping their handling.
+
+### S35-13 Impossible refusal in the install report fixture
+- Kind: removal
+- Replace the case reporting the installed release itself as refused with a distinct previously refused tag.
+- Places: test/bot-install.test.ts:48,55
+- Proof: bot/scripts/threadsift.sh:478–481 clears any refusal equal to the installed version before constructing the report at line 589. Preserve the test that a refusal unrelated to the expected release still yields waits (src/features/ai/core/bot-install.ts:44–46).
+- Needs a step first: none
+
+### S35-14 Install report from bot-v9
+- Kind: removal
+- Replace the literal bot-v9 install report and the assertion that the expected release exceeds 9. Keep a numeric ordering test across a digit boundary.
+- Places: test/bot-install.test.ts:80–86
+- Proof: The reporting command arrived in bot-v14 (d64a5542, bot/CHANGELOG.md:54–56). Bot-v9 could never send this report. Commit 64b08ffa added it to catch lexical ordering. A comparison of synthetic tags such as bot-v99 and bot-v100 can protect that behavior independently of the installed release.
+- Needs a step first: none
+
+## Looked old but stays
+- cloudflare.config.ts:18–21,28–30,48 and test/cloudflare-config.test.ts:24–77 support current custom resource names, external secrets and platform behavior. A fresh checkout can use named resources today (docs/guides/self-hosting.md:234). Commit d912940c removed the Wrangler transition while retaining this option.
+- src/features/item/core/highlight-places.ts:36–47,139–151 still marks a surviving passage whose location is lost during an X cut (src/features/x/core/x-passage-highlights.ts:152). The same marker in migrations/0002_one_digest.sql:149 does not make this obsolete. The other caller can receive a stale stored offset (src/features/item/core/content-withdraw.ts:181–189).
+- test/x-withdraw-rows.test.ts:75–108,130–134 and test/x-short-link-refetch.test.ts:59–87 cover lost replies and corrupt positions. Safe removal and refetch still matter.
+- web/src/settings/use-tokens.ts:23–49,73–88 handles a lost response and racing reads, creation or revocation in today's UI.
+- web/src/settings/x-api.ts:51–69 handles current concurrent settings edits and Restore (src/features/x/http/x-api-routes.ts:93–95,143–147).
+- src/targets/node/claude-models.ts:15–19,34–37,55–79 handles variable CLI output and failed discovery (src/targets/node/claude-code.ts:246–261).
+- src/core/kernel/batch-results.ts:11–21 allows the extra guard cleanup result returned by src/core/library-hold/restore-hold.ts:54–69 and rejects missing results.
+- test/github-answers.test.ts:334–338 checks rejection of an unreadable token. It reads no older format.
+- test/bot-install.test.ts:52–57,88–96 covers ordinary install lag, staged skills, refusing mismatched files, preventing downgrade and token replacement. The install endpoint is current (bot/scripts/threadsift.sh:42, src/http/app.ts:15–17).
+
+## Files
+- read web/src/settings/use-tokens.ts
+- read web/src/settings/use-x-settings.ts
+- read web/src/settings/use-x-token-form.ts
+- read web/src/settings/x-api-form.ts
+- read web/src/settings/x-api.ts
+- read web/src/settings/x-check-line.ts
+- read src/features/item/core/highlight-places.ts
+- read test/x-withdraw-rows.test.ts
+- read src/features/item/core/fetch-result.ts
+- read src/features/item/core/item-insert.ts
+- read src/features/item/core/pasted-item.ts
+- read src/core/kernel/json-arrays.ts
+- read src/targets/node/claude-models.ts
+- read test/x-short-link-refetch.test.ts
+- read test/restore-row-rules.test.ts
+- read test/write-order.test.ts
+- read test/item-planner.test.ts
+- read src/core/kernel/batch-results.ts
+- read test/batch-results.test.ts
+- read test/demo-jobs.test.ts
+- read test/github-answers.test.ts
+- read test/item-note-format.test.ts
+- read test/outside-server.ts
+- read cloudflare.config.ts
+- read test/cloudflare-config.test.ts
+- read test/restore-search.test.ts
+- read test/given-element.ts
+- read test/reading-targets.ts
+- read test/bot-install.test.ts
+- read test/bot-release-wake.test.ts
+- read test/model-verify.test.ts

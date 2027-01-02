@@ -1,0 +1,95 @@
+# Theme 14: the bot's three old addresses
+
+### T14-1 The three old API addresses for the bot script (`BOT_ADDRESSES`)
+- Verdict: delete after a step
+- Merged from: S18-3, S21-1, S34-1, S35-3, S36-1, S43-1, S44-2, A6-1, C1-12, C3-1, D2-11, H1-1, H2-1, H3-1, H4-8, H5-5, H6-1, H7-1, S61-1, S62-4 (address part), S63-1, D1-4, T1-5, T2-8 (address part)
+- What it is, and which older thing it serves: the server rewrites exactly `/api/items`, `/api/items/batch` and `/api/topics` to the same path under `/api/v1` before routing. The addresses moved on 30 December 2026. Only the bot script was left on the old ones, in the repository (bot-v24) and as installed on the owner's Grok Bot.
+- Places:
+  - Server
+    - `src/http/app.ts:2` (import of `getPath`): delete
+    - `src/http/app.ts:15-17` (`BOT_ADDRESSES`) and `:19-23` (`servedPath`): delete
+    - `src/http/app.ts:27` (`getPath: servedPath`): delete the option. `API_V1` (`:13`) stays, because `:39` uses it
+    - `src/targets/node/index.ts:7`: import only `createApp`
+    - `src/targets/node/index.ts:22`: `new Hono<{ Bindings: HttpBindings }>()`
+  - Bot script
+    - `bot/scripts/threadsift.sh:31` (`check`), `:33` (`search`), `:34` (`save`): template `/api/v1/items`
+    - `bot/scripts/threadsift.sh:32` (`topics`): `/api/v1/topics`
+    - `bot/scripts/threadsift.sh:37` (`bookmarks-send`): `/api/v1/items/batch`
+    - The other lines of `route_of` (`:35`, `:36`, `:38-42`) are current addresses and stay
+  - Bot release files. Write a line under `## Unreleased` in `bot/CHANGELOG.md`, then run `tools/bot-release.sh release`. It rewrites `bot/VERSION`, `bot/CHANGELOG.md`, `bot/SHA256SUMS`, `bot/RELEASE.sha256`, the pins in `bot/skills/threadsift/SKILL.md:188` and `bot/skills/threadsift-setup/SKILL.md:17`, and `src/features/ai/core/expected-bot-release.ts`. Edit none of these by hand
+  - Tests and smoke that call an old address: change the address, keep the test
+    - `test/request-rights.test.ts:58` and `:62`: the test builds the address from `/api/${path}` with `path` = `items`, so a search for `/api/items` misses it. Use the whole paths `["/api/v1/items", "/api/highlights"]` and send `${path}?cursor=damaged`
+    - `test/bot-script-links.test.ts:49`: `/api/v1/items`
+    - `test/bot-bookmark-sync-harness.ts:31`: `/api/v1/items?url=`
+    - `test-worker/built-worker.test.ts:121`: `/api/v1/items?q=quokka`
+    - `smoke/saved-item.ts:24` (`savedItem`): `/api/v1/items`
+  - Rules and docs
+    - `AGENTS.md:46`: delete the sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`."
+    - `docs/architecture/extension-and-threadsift-bot.md:3`: delete the sentence that starts "One exception stands until the bot's redesign:"
+    - `roadmap.md:27`: delete the sentence "Move the script to the addresses under `/api/v1` and drop `BOT_ADDRESSES`, which answers its three old ones."
+    - `CHANGELOG.md:27` (still under Unreleased): delete "`/api/items`, `/api/items/batch` and `/api/topics` answer only until the next Threadsift bot." and add the three to the list of addresses that answer 404
+- Proof:
+  - The only product callers are the five lines of the script. The web app (`web/src/store/api.ts:41,71,90`, `web/src/paste/batch-api.ts:23`), the Extension (`extension/lib/save-request.ts:43`) and `skills/threadsift-api` use `/api/v1`. Searches over the whole repository: `/api/items`, `/api/items/batch` and `/api/topics` without a further segment, `/api/${`, `BOT_ADDRESSES`, `servedPath`, `getPath`.
+  - Brought in by fc8e5564 (2026-12-30, #1449): "The installed bot script calls three old addresses, so one map answers them. The container mounts the API in an outer app that matches paths itself, so both use the map." The need ends with the bot release of roadmap item 3.
+  - Run in a copy, with the map removed and the callers unchanged: tests failed in `request-rights`, `bot-bookmark-sync`, `bot-script-links`, `bot-script-tasks` and `bot-script-events`. With the places above changed, all five files passed, `openapi` and `route-auth` had passed already, and the typecheck passed.
+- What you tried to save it:
+  - Another client of today's build: none, see the searches. `test/declared-answers.ts:99` calls `app.getPath`, which Hono always supplies.
+  - The container's outer app might need `servedPath` for something else: started without it, the container routed `/api/v1/items` and `/api/v1/topics` normally. The Worker target calls `createApp` directly (`src/targets/worker/handlers.ts:47`) and has no outer app.
+  - The rewrite might guard something: it does not. Without it the three addresses answered 401 with no credential and 404 "Not found" with an agent token, the same as any unknown `/api/*` address.
+- Must keep working, and how to check it: the bot's `check`, `topics`, `search`, `save` and `bookmarks-send` (the five test files above). Also the web app's own routes under `/api/items/{id}/...` (`status`, `opened`, `text`, `note`, `highlights`, `delete`, `related-pick`), and `/api/imports/x-bookmarks-marker`, `/api/ai-tasks/...` and `/api/bot/install`. None of these is in the map. Not run here: the built Worker tests and the browser smoke.
+- Step first: the installed bot must have the new script. It installs only the release that its Instance expects, so publishing a bot release is not enough. With automatic install on, the bot takes it after its next webhook task or bookmark sync; saying "update threadsift" in its chat does it at once. Two orders work:
+  1. Works at every point, with two deploys. Change the script, run `tools/bot-release.sh release`, merge, push the new bot tag. Deploy an Instance that expects this release and still has the map. Say "update threadsift" in the Bot's chat. Then deploy the Instance without the map.
+  2. One deploy with a short gap. Push the bot tag, deploy the Instance with the new expected release and without the map, and say "update threadsift" at once. Until the update, `check`, `topics`, `search`, `save` and `bookmarks-send` print `failed`. The update itself works, because `/api/bot/install` is not in the map.
+  - Read-only check: Settings, Threadsift bot, shows the new release as the one the bot runs, or `select version, skill_version, reported_at from threadsift_bot;`. On the Bot's computer, `grep -nE 'template="/api/(items|topics)' ~/threadsift/threadsift.sh` prints nothing. A private script of the owner that calls one of the three addresses must change too.
+- Goes before or with: the bot release, in which T14-4 also belongs.
+- Rough lines that go: 12 in `src`, 3 sentences in rules and docs; about 10 lines change
+
+### T14-2 The bot token address in the test of the token screen
+- Verdict: delete now
+- Merged from: S56-3
+- What it is, and which older thing it serves: the test makes the answers of two addresses get lost. The second, `/api/settings/bot-token`, belonged to a case for the Bot setup screen that is gone.
+- Places:
+  - `test/token-controls.test.ts:23` (`losingAnswersOf` in `lost`): change the list to `["/api/tokens"]`
+  - `test/token-controls.test.ts:26` (title "the screens that create an agent token"): optional, "the screen that creates an agent token"
+- Proof: the file draws only `TokensScreen` (`test/screens-tokens.ts`, which renders `TokensSection`) and the hook `useTokenSection`. The address is called only by `web/src/bot-setup/bot-token-api.ts:5`, through `use-bot-token.ts:8` and `BotSetupToken.tsx:12`. 16b3da46 (2026-12-24, #1144) added the address with a case that drew `BotTokenScreen`. 28bc8046 (2026-12-24, #1162) removed the case and left the address.
+- What you tried to save it: `losingAnswersOf` (`test/hook-page.ts:66-82`) acts only when a write to a listed path happens, and neither case writes to this one. With the address removed in a copy, both cases passed.
+- Must keep working, and how to check it: the lost answer of `POST /api/tokens`; run `test/token-controls.test.ts`. The route itself is current and stays, with its tests `test/bot-install.test.ts:22` and `test/bot-release-wake.test.ts:54`.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of one line
+
+### T14-3 The old Item address in a smoke step of the Reader
+- Verdict: delete now (replace the old address; the step stays)
+- Merged from: S63-2
+- What it is, and which older thing it serves: `loadsTextCodeBeforeAnyItem` holds back the Item's answer until the page has asked for the text code. It still holds the address that gave the Item before 30 December 2026.
+- Places:
+  - `smoke/reader-flows.ts:10` (`itemAnswers`): change `/\/api\/items/u` to `/\/api\/v1\/items/u`. The uses at `:18` and `:25` and the caller at `:57` stay
+- Proof: the page now reads the Item from `/api/v1/items/{id}` (`web/src/store/api.ts:41`) and the list from `/api/v1/items`. The pattern does not match these addresses (checked in Node). The step came with cfde2e19 (2026-12-26, #1311). fc8e5564 (2026-12-30, #1449) moved the address and missed this pattern.
+- What you tried to save it: the pattern still matches `/api/items/{id}/status`, `opened`, `related-pick` and the other owner routes, but none of them carries the text of the Item. So the step can pass without holding the answer it is about.
+- Must keep working, and how to check it: the early load of the text code (`web/src/reader/post-text-module.tsx:15`). Run the browser smoke once after the change. It was not run here, so a pass with the new pattern is unproven.
+- Step first: none
+- Goes before or with: independent of T14-1. Do not remove the step instead of repairing it.
+- Rough lines that go: none; one line changes
+
+### T14-4 The old task names between the Instance and the bot (`kindForBot`)
+- Verdict: delete after a step
+- Merged from: S62-4 (task-kind part), T2-8 (task-kind part)
+- What it is, and which older thing it serves: the Instance sends a Tidying to the bot as `proposals`, because the skill of bot-v24 refuses the name `tidy`. The skill also lists three more kinds that no build of today sends.
+- Places:
+  - `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`): delete
+  - `src/features/ai/core/ai-task-read.ts:7` (import) and `:38`: use `task.kind`
+  - `src/features/ai/core/bot-task-send.ts:10` (import) and `:62`: use `task.kind`
+  - `bot/skills/threadsift/SKILL.md:61`: the list becomes `digest`, `related_pick`, `tidy`; drop `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`
+  - `test/bot-kinds-apply.test.ts:27`: a title without "under the name its installed skill knows"; `:38`: expect `"tidy"`. The case stays
+  - `test/bot-task-route.test.ts:128-141` (the case "answers 409 to a read and an answer for a closed task of a kind that is gone"): delete. Only an older build can have stored such a row
+  - `docs/architecture/ai-tasks-and-providers.md:36`: delete the line
+  - `roadmap.md:27`: delete the sentence "Teach the skill the kind `tidy` and drop `kindForBot`, which sends it as `proposals` now." and the four kinds in the sentence that starts "Take the kinds"
+  - The bot release files, through `tools/bot-release.sh release`, as in T14-1
+- Proof: `JOB_KINDS` (`src/core/contract/job-contract.ts:7`) has `tidy` and none of the four old names. `kindForBot` has only the two users above. d33f7b97 (2026-12-30, #1448) brought it in; f83b25e0 (2026-12-30, #1435) removed Proposals. In a copy without `kindForBot`, the typecheck and `test/bot-kinds-apply.test.ts` with `"tidy"` passed.
+- What you tried to save it: the answer of the bot does not depend on the name, because the Instance looks up the stored kind (`botKindOf`), never the sent one. The script accepts any name of small letters and underscores (`bot/scripts/threadsift.sh:507,722`). Only line 61 of the skill decides by name. The skill's branch "Any other kind: `task-error <taskId> unsupported-kind`" refuses unknown input and stays.
+- Must keep working, and how to check it: a Tidying sent to the bot is answered and applied (`test/bot-kinds-apply.test.ts`).
+- Step first: release a bot whose skill knows `tidy`, and let the Bot save the new skill. The skill is saved only in the Bot's chat, so say "update threadsift" there. The check is `select version, skill_version from threadsift_bot;`: `skill_version` must be the new release too, not only `version`.
+  - To have no gap, the first new skill must list both `tidy` and `proposals`, and a later bot release drops `proposals`. With one release that swaps the names, a Tidying sent while the Instance and the skill differ ends with `unsupported-kind`. The simple way is to deploy, say "update threadsift" at once, and accept that a Tidying sent in between fails. The Instance starts one by itself at most once a day.
+- Goes before or with: the bot release of T14-1.
+- Rough lines that go: about 20
+- Note: the line `"summary"` in the skill's example Digest (`bot/skills/threadsift/SKILL.md:121`), named in the same roadmap sentence, is a separate leftover that no raw candidate of this theme covers.

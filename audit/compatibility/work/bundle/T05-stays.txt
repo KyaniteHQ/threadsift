@@ -1,0 +1,48 @@
+### T05-12 The image tags `1` and `1.4`
+- Verdict: stays
+- Merged from: S41-5
+- What it is, and which older thing it serves: a stable release also moves the image tags of its major and its minor version.
+- Places: `tools/release-plan.ts:64-106` (`movesOf`), `docs/guides/self-hosting.md:9`: no change
+- Proof: a self-hoster chooses with the tag how far his Instance updates by itself. That is a feature of the release, offered in the guide, and it supports no old build: the tag moves to the new image.
+- What you tried to save it: the finder says that the comparison for each line equals "is this the newest stable tag". It does not when two releases overlap. If the run for v1.4.1 fails, v1.5.0 is tagged and v1.4.1 is then planned, `1.4` has to move to 1.4.1 while `latest` must not move. Releases queue one after another (`.github/workflows/release.yml`, `concurrency` with `queue: max`), and a plan reads all tags that exist when it runs, so this can happen with today's tools.
+- Must keep working, and how to check it: as it is
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R2-T05-4 The environment name `post-merge` of the live check
+- Verdict: stays (naming or style only)
+- Merged from: P20-8
+- What it is, and which older thing it serves: the GitHub environment that holds the secret of the live check has its name from the time when the check ran after each merge. Today the check starts only by hand.
+- Places: `.github/workflows/live-check.yml:14`, `devenv.nix:183`, `docs/architecture/ci-releases-and-rollback.md:12`: no change
+- Proof: nothing goes away with another name. The environment is in use: it holds `CLAUDE_CODE_OAUTH_TOKEN` and admits only `main`. The name came with ea99975a (#215, 2026-11-10), when the check ran on each push to `main`. 2d5fa26b (2026-11-11) made the run daily, and 1515e091 (#515, 2026-11-17) left only the start by hand.
+- What you tried to save it: no old workflow, client or data reads the name, so it supports nothing old. A rename needs a new environment in the repository settings and the secret stored again, and it changes no behaviour.
+- Must keep working, and how to check it: as it is
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R3-T05-1 The spelling `not_found_handling` in the web app doc
+- Verdict: stays (naming or style only)
+- Merged from: P32-4
+- What it is, and which older thing it serves: a doc line says that the Worker configuration leaves `not_found_handling` unset. That is the spelling of the former Wrangler file. In today's `cloudflare.config.ts` the same option is written `notFoundHandling`.
+- Places: `docs/architecture/web-app.md:9`: nothing to delete. If you touch the line anyway, write `notFoundHandling`
+- Proof: nothing goes away with the other spelling, and no code, client or data reads the line. The finder is right about the facts: `git grep -i` finds the name only there, the types of `@cloudflare/vite-plugin` 2.2.3 have `notFoundHandling`, and 3e2dc7b1 (#1219, 2026-12-25) moved the Worker to the new configuration. The line came with d30ec59a (2026-11-04).
+- What you tried to save it: the rule is current. `cloudflare.config.ts` sets only `runWorkerFirst` under `assets`, so the option is unset, and turning on single-page mode would still answer a missing asset with HTML and 200. The old spelling is also not dead: the installed `cf` 1.4.0 still uses `not_found_handling` in its internal asset configuration.
+- Must keep working, and how to check it: as it is
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+
+### R7-T05-1 The wording about docs-only changes
+- Class: C. Verdict: stays. Merged from: U6-26.
+- Tidying only. `docs/architecture/ci-releases-and-rollback.md:8` names the job `docs`, which exists and is current (`.github/workflows/gate.yml:76-86`). It already ran the general check when 4c81e6ad (#737) brought it in, so the words are no leftover of a former docs check. `AGENTS.md:18` is only less exact than `:8`, which says when the full gate runs. `tools/docs-skip.sh:6` is the list that both uses of the script need.
+
+### R7-T05-2 Text addresses in the record of the bot's requests
+- Class: C. Verdict: stays. Merged from: Y15-7.
+- Tidying only. `test/bot-task-orders.ts:180` narrows the input of `Instance.fetch`, which accepts a `Request` or a text (`test/instance.ts:173`). Without the line `input.url` fails the type check, so an assertion would have to replace it.
+
+### R7-T05-3 The window height for a comment outside the Reader
+- Class: C. Verdict: stays. Merged from: Y25-10.
+- Tidying only. Every attached comment stands in `.reader-slot` (`web/src/reader/ReaderPane.tsx:46`), but `closest` at `web/src/reader/comment-fold.ts:16` can return null by type, so another check or value would have to replace `?.clientHeight ?? innerHeight`.
+

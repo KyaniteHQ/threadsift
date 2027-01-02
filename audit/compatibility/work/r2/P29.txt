@@ -1,0 +1,124 @@
+# P29: digest, export, extension, fetch, filter, GitHub, Grok Bot and guarded delete tests
+
+### P29-1 The `v2` tag in front of every sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: A sealed credential is stored as `v2.<iv>.<bytes>`. The tag separated the bound form from the `v1` form without a purpose, which #998 re-sealed at startup and #1400 stopped reading.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:38-42` (`partsOf`), `:64` (`seal`); kept alive by `test/grok-bot.test.ts:34` (`startsWith("v2.")`) and the sample value in `test/github-answers.test.ts:335`
+- Proof: Today's build writes one tag and reads one tag, so the comparison is always true for its own values. Nothing else depends on it: without the tag, a value of another form, purpose, address or key still fails in `partsOf` (number of parts), in base64url or in AES-GCM, and `open` answers null, which shows as "unreadable". History: commits 5edeb461 (adds v2 beside v1) and d912940c (drops v1, keeps the name). What he loses: a cheap marker for a future change of the sealing format.
+- Needs a step first: the stored values of the Grok Bot key, the GitHub token and the X API token start with `v2.`. Cut that prefix from `grok_bot_settings.sealed_key`, `github_settings.sealed_token` and `x_api_settings.sealed_token` in the one conversion, or enter the three again after the update.
+
+### P29-2 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The default filled the new column for Digests that existed before #1441. The column came with `ALTER TABLE digests ADD from_comments text DEFAULT '[]' NOT NULL`, and SQLite requires a default there.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`
+- Proof: The only product insert is `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`), and its caller `digestWrites` takes `Omit<typeof digests.$inferSelect, "id">` (`src/features/digest/core/digest-writes.ts:17`), so `fromComments` is always given. A Restore carries the column too (`src/features/backup/core/backup-tables.ts`, `digests.columns`). Only test inserts leave it out, for example `test/digest-placed.test.ts:28`, `test/digest-state.test.ts:50` and `test/guarded-delete-writes.test.ts:84`; they then need the value. #1400 removed 26 such defaults for the same reason ("the default only hid a write that forgot one"); this one came two days later.
+- Needs a step first: none beyond the new baseline (the table definition changes)
+
+### P29-3 CHECKs hidden inside custom column types
+- Kind: removal
+- What / which older thing it serves: Several columns carry their CHECK as text inside a `customType` data type instead of an ordinary table `check()`. That form exists so that a migration can add the column to a filled table with `ADD COLUMN`, without a rebuild.
+- Places: `src/core/schema/item-tables.ts:23-34` (`digestMarkerColumn`, `readingProgressColumn`), `src/core/schema/digest-tables.ts:17-25` (`fromCommentsColumn`), `src/core/schema/job-tables.ts:32-35` (`attemptSuppliedColumn`), `src/core/schema/export-tables.ts:18-25` (`copyStateColumn`), `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`)
+- Proof: Commit cb111184, the first of them, says "Add the CHECK on the column to keep Drizzle Kit from rebuilding the Items table" and "The inline column constraint keeps the generated migration additive"; 0511eadb and c689b7f8 cite the same reason. In one new baseline each table is created whole, so an ordinary `check()` as beside them does the same. Keep the rules themselves, and for `from_comments` keep the JSON conversion (a plain `text` column with `mode: "json"` like `key_points`, or the custom type without the CHECK). The Zod parse in its `fromDriver` is a separate matter.
+- Needs a step first: do it together with the new baseline (roadmap item 1), because it changes the table definitions
+
+### P29-4 `callback_hash is not null` in the read of a Verify task
+- Kind: removal
+- What / which older thing it serves: A condition that is always true. It came with the Verify wait in #863; no earlier form that needed it was found.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` (`readTask`), import of `isNotNull` in line 1
+- Proof: `awaitVerifiedDigest` has one product caller, `verifiedByBot` (`src/features/ai/core/bot-verify.ts:22-35`), which passes the id that `startBotTask` just inserted with `callbackHash: credential.hash` (`src/features/ai/core/bot-task-start.ts:88`). No write sets the column back to null: `credentialRenewed` only replaces it, and `moved` does not touch it (`src/core/ai-tasks/ai-task-lifecycle.ts`). Only model tasks have null (`src/features/ai/core/ai-tasks.ts:61`), and their ids never come here. A task that is gone still answers `null`.
+- Needs a step first: none
+
+### P29-5 Test plug-in leftovers `shared.test` and `"calls"`
+- Kind: removal
+- What / which older thing it serves: The host `shared.test` served the test of two plug-ins that claim one link. Its partner `second.mts` and that test were deleted in #1162; the order of plug-ins is tested in `test/fetch-read.test.ts` with its own stand-ins.
+- Places: `test/fetchers/first.mts:4`; `test/fetcher-record.ts:11` (the choice `"calls"` of `recordOf`)
+- Proof: `shared.test` stands in no other file. `recordOf` has one caller, `test/fetcher-private-host.test.ts:34`, and it asks for `"asked"`; `test/batch.test.ts:9` imports `calls` directly.
+- Needs a step first: none
+
+### P29-6 Cut of a stored GitHub wait that is more than an hour ahead
+- Kind: unsure
+- What / which older thing it serves: `cooldownUntil` shortens a stored wait of more than one hour and writes it back. Commit c245565b gives the reason "so a row stored before this change ends within the hour".
+- Places: `src/features/github/core/github-cooldown.ts:30-47`; the second use of `MAX_COOLDOWN_MS` (`src/features/github/core/github-rate-limit.ts:19`)
+- Proof: Today's writer already limits every wait: `rateLimitOf` cuts to now plus one hour (`github-rate-limit.ts:52`) and `limitedUntil` gives at most two minutes otherwise. So a longer row cannot come from today's code while the clock runs forward. The one case left is a host clock that was ahead when the row was stored and was corrected backwards; then the cut ends the wait within an hour. No doc or test names that case. If he does not want to cover it, `cooldownUntil` can return `row?.until ?? null`.
+- Needs a step first: `delete from github_cooldown` once, or let the running wait end
+
+### P29-7 The file cleanup leaves files of a kind it does not know
+- Kind: unsure
+- What / which older thing it serves: The hourly cleanup lists `items/` but passes over each key that is not a post text or an image of today's name form. The lint rule that asks for this filter names "a newer build" as one of its reasons.
+- Places: `src/core/compose/file-cleanup.ts:73` (`isSweptKey` filter), `src/core/contract/file-keys.ts:145-147`; the words "a newer build" in `tools/checks/lint/listed-file-deletes.ts:109`, tested by `test/guard-lint.test.ts:46-108`
+- Proof: Every product write under `items/` uses one of the two known forms (`placePostText` with `attemptKey`, `imageKey` with `imagePrefix`, both built in `src/core/jobs/job-rows.ts`), and a Restore writes under `objects/`. So with today's build and empty storage the filter drops nothing. It protects only files of another build or files put there by hand, and files with a name reference are protected separately by `protectedKeys` and `deleteUnreferenced`. The doubt is whether he wants the cleanup to delete unknown files at all. The rest of the lint rule stays: a Restore and a later write are current reasons. The words "a newer build" can go in any case.
+- Needs a step first: none; without the filter the cleanup also removes old stray files, so back up the file store first
+
+## Looked old but stays
+- `src/features/backup/core/export-slice.ts:streamPosition` and "its saved position is no part of an Export" (`test/export-lifecycle.test.ts`): only a run of another build has an unknown position, but the check only refuses it; without it the slice would start at index -1.
+- The manual release run that submits the Extension alone (`tools/extension-alone.ts`, `test/extension-alone.test.ts`): it is a current way to publish until v1.0.0, not support for an older build. After the first stable tag it refuses every run, so it is dead from then on.
+- `hasOlderDigest`, `hasCurrentDigest` and "a Digest of an older text" (`test/digest-state.test.ts`): the text of an Item changes on a refresh while its Digest stays.
+- `hasAheadDigest`: a Digest of a text that is still to be saved is a current state.
+- `key-refused` on an Item that still shows a Digest (`test/digest-key-retry.test.ts`): a wrong Claude Code, Codex or Grok Bot credential writes it today.
+- `supplied_digests` and `attempt_supplied`: a caller sends a Digest with a Paste, also while a job runs.
+- Export states `removing` and `expired`, and the failures `replaced`, `cancelled` and `x-post-removed`: today's build writes each of them; a removal can be cut off between marker and files.
+- `DELETE /api/export` with an id, and 404 for "an older one that another tab still shows": two tabs of the same build.
+- `library-changed` and `signed-in-again` on a delete: a Restore or a new sign-in while a page is open.
+- `highlights.note_revision` default 0 and `exports` defaults: product inserts rely on them (`highlight-save.ts:46`, `export-state.ts:46`).
+- `ai_settings_revision.language` default: the seed row of the migrations leaves the column out; a baseline can name it instead.
+- `topics` and `private` with defaults in `RepositoryAnswerSchema` (`github-fetch.ts`): tolerance for an outside service.
+- A sealed token that cannot be opened (`unreadable`): the owner can change `THREADSIFT_SECRET_KEY`.
+- `updated_at` of `grok_bot_settings`: read by the release wake and by the check for a changed X reader.
+- `createCipheriv` in the lint rule `bound-encryption` and its tests: no such call exists, but the rule guards against a future one.
+
+## Files
+- /home/user/ts-src/test/digest-key-retry.test.ts read
+- /home/user/ts-src/test/digest-model.test.ts read
+- /home/user/ts-src/test/digest-placed.test.ts read
+- /home/user/ts-src/test/digest-prompt.test.ts read
+- /home/user/ts-src/test/digest-state.test.ts read
+- /home/user/ts-src/test/digest-withdrawn-wait.test.ts read
+- /home/user/ts-src/test/export-change-run.ts read
+- /home/user/ts-src/test/export-changes.test.ts read
+- /home/user/ts-src/test/export-cleanup.test.ts read
+- /home/user/ts-src/test/export-lifecycle.test.ts read
+- /home/user/ts-src/test/export-refused-records.test.ts read
+- /home/user/ts-src/test/export-restore-fixtures.ts read
+- /home/user/ts-src/test/export-run-states.test.ts read
+- /home/user/ts-src/test/export-secrets.test.ts read
+- /home/user/ts-src/test/export-slices.test.ts read
+- /home/user/ts-src/test/exported-rows.ts read
+- /home/user/ts-src/test/exported-tables.test.ts read
+- /home/user/ts-src/test/extension-alone.test.ts read
+- /home/user/ts-src/test/extension-instance-origin.test.ts read
+- /home/user/ts-src/test/extension-refusals.test.ts read
+- /home/user/ts-src/test/failure-log.test.ts read
+- /home/user/ts-src/test/fake-model.ts read
+- /home/user/ts-src/test/fetch-image-waits.test.ts read
+- /home/user/ts-src/test/fetch-job-fixture.ts read
+- /home/user/ts-src/test/fetch-read.test.ts read
+- /home/user/ts-src/test/fetch-replaced-files.test.ts read
+- /home/user/ts-src/test/fetch-stand-in.ts read
+- /home/user/ts-src/test/fetcher-plugins.test.ts read
+- /home/user/ts-src/test/fetcher-private-host.test.ts read
+- /home/user/ts-src/test/fetcher-record.ts read
+- /home/user/ts-src/test/fetchers/batch.mts read
+- /home/user/ts-src/test/fetchers/first.mts read
+- /home/user/ts-src/test/fetchers/flaky.mts read
+- /home/user/ts-src/test/fetchers/private-host.mts read
+- /home/user/ts-src/test/fetchers/words.mts read
+- /home/user/ts-src/test/file-store-fixtures.ts read
+- /home/user/ts-src/test/filter-counts.test.ts read
+- /home/user/ts-src/test/fitted-digest.test.ts read
+- /home/user/ts-src/test/github-answers.test.ts read
+- /home/user/ts-src/test/github-settings.test.ts read
+- /home/user/ts-src/test/given-element.ts read
+- /home/user/ts-src/test/grok-bot-fixtures.ts read
+- /home/user/ts-src/test/grok-bot-network.test.ts read
+- /home/user/ts-src/test/grok-bot-provider-fixtures.ts read
+- /home/user/ts-src/test/grok-bot-provider-runner.test.ts read
+- /home/user/ts-src/test/grok-bot-provider-save.test.ts read
+- /home/user/ts-src/test/grok-bot-provider-verify.test.ts read
+- /home/user/ts-src/test/grok-bot-provider-walk.ts read
+- /home/user/ts-src/test/grok-bot.test.ts read
+- /home/user/ts-src/test/guard-lint.test.ts read
+- /home/user/ts-src/test/guarded-delete-fixtures.ts read
+- /home/user/ts-src/test/guarded-delete-session.test.ts read
+- /home/user/ts-src/test/guarded-delete-writes.test.ts read
+- /home/user/ts-src/test/guarded-delete.test.ts read
+- /home/user/ts-src/test/held-timers.ts read

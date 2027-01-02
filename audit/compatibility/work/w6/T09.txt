@@ -1,0 +1,23 @@
+A: 0, B: 0, C: 0, wrong: 0, changes kept: 1, changes dropped: 0
+## Kept
+None.
+
+## Changes kept
+### CHANGE T09-1
+- From: Q13-18
+- Add places: none. Keep the deployment guidance at `docs/architecture/database-and-search.md:44-46` with T05-4 and T08-10. At `docs/architecture/module-rules.md:54` remove only the migration condition from the `copyStored` rule.
+- Correct: Replace the v2 last-three-rows check for later Cloudflare migrations. A good copy made an hour ago can remain good after Restore clears its layout (`src/features/backup/core/restore-start-clearing.ts:19-20`, `src/core/export-runs/export-state.ts:112-116`). Once the library reopens, that row cannot defer a new copy. A changed bucket also excludes it. With no unfinished copy or other qualifying row, `dueCondition` permits a start without the build guard (`src/features/backup/core/daily-copy-rules.ts:20-21`, `src/features/backup/core/daily-copy.ts:69-90`). T09-2's proposed boolean mark preserves this distinction.
+- Before later migrations, block new copy starts and let queued and running copies finish, including uploads. Pause old request, scheduled and queue handlers and drain in-flight work (`src/targets/worker/handlers.ts:64-72`). While starts remain blocked, require zero from `select count(*) from exports where copy_url is not null and state in ('running','ready');` Those are both unfinished states (`src/core/contract/export-contract.ts:8-10`). A zero count alone cannot rule out a late upload because `uploadCopy` sends the object before checking the database (`src/features/backup/core/copy-upload.ts:35-49`).
+- Keep old writers stopped from before SQL through deployment (`tools/live-deploy.sh:54-56`), including on failure. Resume only on the matching Worker, then make and verify a fresh Export. If overlap cannot be prevented, retain the guard. The outgoing build at initial removal still checks the migration at start and at upload completion. Preserve the same-build run, bucket and upload race checks.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+H05-15, H07-6, H12-1, H12-14, S52-2, S52-3, S53-9, S53-10. Q13-18 → CHANGE T09-1. Referenced entries T01-1, T01-2, T05-4, T08-10, T08-11, T09-2, T09-3, T10-13.

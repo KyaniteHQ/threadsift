@@ -1,0 +1,54 @@
+### T30-7 A model answer without `language` is accepted
+- Verdict: stays
+- Merged from: S03-11
+- What it is, and which older thing it serves: `language` in `ModelDigestSchema` turns a missing or non-text value into `""` (`src/core/contract/digest-schema.ts:36`). It serves no older version: field and leniency came together in 71e9f1fc (#1441), and the instructions travel with every task, so an older bot is asked for the field too.
+- Places: `src/core/contract/digest-schema.ts:36`: leave
+- Proof: the current case is the Grok Bot. It writes its JSON by itself, and nothing on its side enforces the schema (`src/features/ai/core/bot-task-answering.ts:43-52` checks only the arrived answer). Without the leniency a good Digest that lacks this one field would get 400. Today it is stored, and only the shortening rule for short posts in the reading language does not apply (`src/features/digest/core/digest-kind.ts:89`).
+- What you tried to save it: not needed
+- Must keep working, and how to check it: as today. No test covers the case.
+- Step first: none
+- Rough lines that go: 0
+
+### R1-T30-2 The extra condition `also` of a stored AI answer
+- Verdict: stays
+- Merged from: Q14-15 (its `Stored.also`; its other three parameters are T30-15)
+- What it is, and which older thing it serves: `Stored.also` (`src/features/ai/core/guarded-outcome.ts:27,72`) is a second condition that must hold when an AI answer is stored. The finder says that nothing sets it.
+- Places: keep both lines
+- Proof: `digestStored` sets it for every Digest (`src/features/digest/core/digest-publish.ts:76`). The condition is that the Topics and Tags that the Digest was made with are still the same.
+- What you tried to save it: I removed it in a copy. Typecheck still passes, so the loss would go unnoticed there, but `test/digest-model.test.ts` fails ("is saved in the end although the Topics change each time while it is written"). The current case is a Topic that changes while the model writes a Digest.
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Rough lines that go: 0
+
+### R3-T30-2 Functions with one caller or one value that are in use
+- Verdict: stays (naming or style only)
+- Merged from: Q10-12 (its `openItemJob`, `startRefused`, `caseOf` and `plainText`), Q14-17 (its `under`)
+- What it is, and which older thing it serves: the finders list functions that could be written more narrowly. They serve no older version, and all of them run today.
+- Places: leave
+  - `src/core/jobs/job-rows.ts:220` (`openItemJob`)
+  - `src/features/backup/core/restore-lifecycle.ts:136` (`startRefused`)
+  - `src/core/schema/schema-checks.ts:16` (`caseOf`) and `src/core/contract/plain-text.ts:11` (`plainText`)
+  - `src/http/served-document.ts:84` (`under` of `servedDocument`)
+- Proof:
+  - `openItemJob` (ebd81628, #1289) and `startRefused` (2797c46e, #1270) had their one value from the first day. No caller or feature behind them went away.
+  - `caseOf` writes the CHECK that ties the Source of an Item to its kind (`item-tables.ts:70`). `plainText` limits the reason of a Related pick (`related-task.ts:20`). Each lost other callers, but moving its body into the last caller removes no behaviour and no branch.
+  - `under` is set to `"/api/"` by eight calls in seven test files, which check sign-in and declared answers of every route. T29-2 keeps it for that reason.
+- What you tried to save it: not needed
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Rough lines that go: 0
+
+### R7-T30-2 Test tasks without a job
+- Verdict: stays
+- Class C, stays (tidying only). Merged from Q12-20 (`test/ai-task-lifecycle.test.ts:119,132,207`, `test/ai-task-texts.test.ts:35-43`).
+- Tasks without a job are current: Verify starts them (`src/features/ai/core/bot-verify-task.ts:16`). Other field values in these rows would only look more real; no code, branch or case goes away.
+
+### R7-T30-3 Selecting fewer columns for the latest bot task
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U1-28.
+- `src/features/ai/core/bot-task-rows.ts:26-35` (`latestTask`) selects the whole row. Leaving out columns needs a written projection and narrower types in its place, as in R6-T30-1.
+
+### R7-T30-101 The `?.` on the expected answer of a bot read
+- Class: C. Verdict: stays. Merged from: Y33-6. Tidying only.
+- `READS[name]?.says` at `test/bot-script-tasks.test.ts:98` is needed by the type of an indexed read. Without it the checked entry from `:117-118` has to be passed through a new parameter of `writtenBy`, so code moves and nothing goes away.
+

@@ -1,0 +1,170 @@
+# P20: web/public, web/src/access, app, bot-setup, frame, grok-bot, highlights (part)
+
+### P20-1 The message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: A message with a Reload button for a browser tab whose build differs from the Instance's build. It is special recognition of an older (or newer) tab.
+- Places: `web/src/base/version-message.ts:5` (`showOtherVersion`), `web/src/base/text.ts:327` (`OTHER_VERSION`), `web/src/base/calls.ts:171` (`parsedBody`), `web/src/store/library-deletions.ts:32` (case `no-route`), `web/src/store/delete-api.ts:51` (404 becomes `no-route`), `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:65,146`. The files are outside this share; it was found from the reload path of `web/src/app/ModuleBoundary.tsx:4,42`.
+- Proof: Page and Instance of one build share the response schemas, so `parsedBody` fails only when another build (or something that is not Threadsift) answers. `src/features/item/http/guarded-delete-route.ts` declares and sends no 404, so a 404 on `/api/items/{id}/delete` means an Instance without that route. Commit 5218ebc4 gives the reason: "A shelf request from a page that the Instance does not serve any more shows the message about versions." After the removal `parsedBody` still throws `body.error`, so each screen shows its normal failure, and a 404 on delete can join `refused`. The schema check itself stays. Check `deletions.ts:65` on its own: it also reports `no-route` when there is no owner sign-in or no Instance time yet, so keep that guard with another refusal name. `reloadPage` stays, because three other places use it.
+- Needs a step first: none. After an update the owner reloads his open tabs.
+
+### P20-2 Optional `revokeTokens` in the owner key reset
+- Kind: removal
+- What / which older thing it serves: The request field is optional and the route reads a missing one as `false`. That serves only a caller that does not know the field, such as a page from before commit 15e9d695, which added it.
+- Places: `src/core/contract/access-wire.ts:43` (`ResetOwnerKeyRequestSchema`, `.optional()` and "Defaults to false."), `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`), `test/owner-key-reset.test.ts:22,50` and `test/passkeys.test.ts:276` (calls without it).
+- Proof: The only caller in the repository is the web app, and both of its paths always send a boolean: `web/src/access/use-configured-reset.ts:59` and `web/src/access/use-log-reset.ts:82`, through `web/src/data/access-api.ts:99`, where the parameter is required. Bot, Extension, smoke and tools never call the route, and no guide shows a hand-made call. Make the field required and drop `?? false`; a request without it then gets the normal 400. Limit of the proof: `/api/owner-key/reset` is a public route in the OpenAPI document, so a private script of the owner could omit the field.
+- Needs a step first: none
+
+### P20-3 `OWNER_RESET_CODE` in the pattern of `CodeText`
+- Kind: removal
+- What / which older thing it serves: `CodeText` marks variable names as code. The alternative `OWNER_RESET_CODE` served the texts of the first reset screen (`RESET.container`, `RESET.remove`), which commit f9abb515 replaced.
+- Places: `web/src/access/CodeText.tsx:3` (`CODE_NAMES`)
+- Proof: `CodeText` has two uses, `web/src/access/CodeStep.tsx:57` and `:60`, with the constants `SETUP.codeWhereContainer` and `SETUP.codeWhereWorker` (`web/src/base/access-text.ts:7-9`). They contain only `SETUP_CODE` and "Setup code:". The reset screens print their texts without `CodeText`.
+- Needs a step first: none
+
+### P20-4 CSS class `.field-area`
+- Kind: removal
+- What / which older thing it serves: The style of the large text box on the Import page, which commit 623d12bd removed.
+- Places: `web/src/frame/page-parts.css:57` and `:70`
+- Proof: No `.ts`, `.tsx` or `.html` file and no other stylesheet names `field-area`. Its last user was `className="field-area imp-box"`, deleted in 623d12bd. In both selectors only this part goes; the `.field` part styles today's inputs.
+- Needs a step first: none
+
+### P20-5 CSS rule `.pg-col > p`
+- Kind: removal
+- What / which older thing it serves: The width limit for an introduction paragraph directly inside a page column. Commit cdc7d942 added it beside the rules of the Import page and of other pages that are now gone.
+- Places: `web/src/access/access.css:39-41`
+- Proof: Four elements have the class `pg-col`, and none has a `p` as a direct child. `web/src/frame/Unreachable.tsx:37` holds a `div`. `web/src/highlights/HighlightsMain.tsx:26` holds `div.hp-tools`, `div.empty`, `div.noresults`, `ol`, `div.load-more`, `span` or `output`. `web/src/settings/SettingsColumns.tsx:37` holds the settings list and `main`. `web/src/bot-setup/BotSetupPage.tsx:27` holds `ol`, or `span` and `div.ghosts`. `--measure-help` stays, because `.fld-help` in `design/system/components.css:42` uses it.
+- Needs a step first: none
+
+### P20-6 Border and block padding of `.tok-scope`, with the rule that cancels them
+- Kind: removal
+- What / which older thing it serves: The line and the space between the scopes of the earlier token form in Settings, which no longer uses this class.
+- Places: `web/src/access/access.css:97-98`, and the override `web/src/bot-setup/bot-setup-page.css:60-63` (`.bs-token .tok-scope`)
+- Proof: The only element with the class `tok-scope` is `web/src/bot-setup/BotSetupToken.tsx:36`, inside `.bs-token`. The override sets `border: 0; padding-block: 0` there with higher specificity in the same layer, so the two base declarations never show. Remove both sides together. The other declarations of `.tok-scope`, `.tok-scope .fld-help` and all of `.tok-scope-name` are used.
+- Needs a step first: none
+
+### P20-7 `--acc-ink` for the heading area in Gallery
+- Kind: unsure
+- What / which older thing it serves: It coloured the back link in the heading of pages such as the Topic page, which commit ccddf067 removed. The second place undoes the first for the "not loaded" page.
+- Places: `web/src/frame/frame.css:306` and `:339-341`
+- Proof: `--acc-ink` colours links and focus outlines. Today only Settings passes `back` to `PageHead` (`web/src/settings/SettingsPage.tsx:32`), and the selector of line 306 excludes the column `settings`. So the heading holds only an `h1`, whose focus outline is off (`frame.css:221`). One doubt remains. On the wide Gallery page `.pg-head` scrolls (`frame.css:324`), and Chromium can give keyboard focus to a scrolling box without focusable content. Its outline would then use `--acc-ink` on the dark band. Test it with a very low window before the removal. If line 306 stays, 339-341 stays too. Line 258 is needed: it covers Settings on a narrow Gallery screen, where the back link shows.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/app/ModuleBoundary.tsx` with `PageNotLoaded` and `web/src/base/module-unavailable.ts`: a code chunk also fails to load when the network drops, and Chromium does not repeat a failed `import()`.
+- `web/src/access/reset-code-memory.ts:29` (length check of the kept code): it only refuses an unusable value in the tab's storage; `null` on the first visit is current.
+- `LogStatus` kind `history` (`web/src/access/use-log-reset.ts:14`): shown after a reload of the reset page.
+- `ResetKeyResponseSchema` without `activateWithinMs`, and `deadline: null` in `use-log-reset.ts:90`: a configured code has no time limit, also when it is typed on the log screen.
+- `GET /share` beside the manifest's POST (`src/features/paste/http/share-routes.ts`): its introducing commit 9bc35fc5 defines it as an untrusted arrival that writes nothing and fills the paste box.
+- `allowedGrokBotUrl` in `src/features/ai/core/grok-bot-ready.ts:26`: the save already refuses such an address, but this check only refuses. The result `refused` also comes from the network layer.
+- `owner-key-changed` in `web/src/access/use-login.ts:11`: a race between a sign-in and a key change.
+- "An earlier token keeps working for everything else" (`web/src/bot-setup/bot-setup-text.ts:47`): describes a second token made with today's build.
+- `KEY_STATES.unreadable`: the operator changed the sealing key.
+- `.gh-steps` (`web/src/access/access.css:167`): named after the GitHub token guide, but the reset steps use it.
+- `enteredBefore`, `libraryEnteredSince`, `adopt` and `mount` in the session code: races between tabs, a Restore and a sign-in of the same build.
+- `web/src/app/ui-notes.tsx`: the current development tool `tools/ui-notes` mounts it.
+
+## Files
+- /home/user/ts-src/web/public/icon.svg: read
+- /home/user/ts-src/web/public/manifest.webmanifest: read
+- /home/user/ts-src/web/src/access/CodeStep.tsx: read
+- /home/user/ts-src/web/src/access/CodeText.tsx: read
+- /home/user/ts-src/web/src/access/ConfiguredResetForm.tsx: read
+- /home/user/ts-src/web/src/access/LogResetForm.tsx: read
+- /home/user/ts-src/web/src/access/LogWriteSection.tsx: read
+- /home/user/ts-src/web/src/access/LoginScreen.tsx: read
+- /home/user/ts-src/web/src/access/PasskeySignIn.tsx: read
+- /home/user/ts-src/web/src/access/ResetInstructions.tsx: read
+- /home/user/ts-src/web/src/access/ResetParts.tsx: read
+- /home/user/ts-src/web/src/access/ResetScreen.tsx: read
+- /home/user/ts-src/web/src/access/SetupScreen.tsx: read
+- /home/user/ts-src/web/src/access/StartStep.tsx: read
+- /home/user/ts-src/web/src/access/access.css: read
+- /home/user/ts-src/web/src/access/door.css: read
+- /home/user/ts-src/web/src/access/reset-code-memory.ts: read
+- /home/user/ts-src/web/src/access/use-configured-reset.ts: read
+- /home/user/ts-src/web/src/access/use-log-reset.ts: read
+- /home/user/ts-src/web/src/access/use-login.ts: read
+- /home/user/ts-src/web/src/app.css: read
+- /home/user/ts-src/web/src/app/App.tsx: read
+- /home/user/ts-src/web/src/app/Library.tsx: read
+- /home/user/ts-src/web/src/app/LibraryProviders.tsx: read
+- /home/user/ts-src/web/src/app/LibraryScreen.tsx: read
+- /home/user/ts-src/web/src/app/MessageStack.tsx: read
+- /home/user/ts-src/web/src/app/ModuleBoundary.tsx: read
+- /home/user/ts-src/web/src/app/PartsProvider.tsx: read
+- /home/user/ts-src/web/src/app/Screen.tsx: read
+- /home/user/ts-src/web/src/app/bands.ts: read
+- /home/user/ts-src/web/src/app/lazy-pages.tsx: read
+- /home/user/ts-src/web/src/app/message-escape.ts: read
+- /home/user/ts-src/web/src/app/messages.css: read
+- /home/user/ts-src/web/src/app/opening-reads.ts: read
+- /home/user/ts-src/web/src/app/ui-notes.tsx: read
+- /home/user/ts-src/web/src/app/use-arrival.ts: read
+- /home/user/ts-src/web/src/app/use-revealed.ts: read
+- /home/user/ts-src/web/src/app/use-root.ts: read
+- /home/user/ts-src/web/src/app/use-search-key.ts: read
+- /home/user/ts-src/web/src/app/use-session-view.ts: read
+- /home/user/ts-src/web/src/app/zod-jitless.ts: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupAddress.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupPage.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupStep.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupSteps.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupTask.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupTemplate.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupToken.tsx: read
+- /home/user/ts-src/web/src/bot-setup/BotSetupWebhook.tsx: read
+- /home/user/ts-src/web/src/bot-setup/bot-setup-page.css: read
+- /home/user/ts-src/web/src/bot-setup/bot-setup-text.ts: read
+- /home/user/ts-src/web/src/bot-setup/bot-token-api.ts: read
+- /home/user/ts-src/web/src/bot-setup/use-bot-token.ts: read
+- /home/user/ts-src/web/src/frame/FilterChips.tsx: read
+- /home/user/ts-src/web/src/frame/FilterDialog.tsx: read
+- /home/user/ts-src/web/src/frame/FilterGroups.tsx: read
+- /home/user/ts-src/web/src/frame/FilterRow.tsx: read
+- /home/user/ts-src/web/src/frame/Filters.tsx: read
+- /home/user/ts-src/web/src/frame/Ghosts.tsx: read
+- /home/user/ts-src/web/src/frame/ItemArt.tsx: read
+- /home/user/ts-src/web/src/frame/ListParts.tsx: read
+- /home/user/ts-src/web/src/frame/LoadingFilters.tsx: read
+- /home/user/ts-src/web/src/frame/Masthead.tsx: read
+- /home/user/ts-src/web/src/frame/Menu.tsx: read
+- /home/user/ts-src/web/src/frame/MoreTopics.tsx: read
+- /home/user/ts-src/web/src/frame/PageFrame.tsx: read
+- /home/user/ts-src/web/src/frame/PagesMenu.tsx: read
+- /home/user/ts-src/web/src/frame/PrimaryNav.tsx: read
+- /home/user/ts-src/web/src/frame/RetryRegions.tsx: read
+- /home/user/ts-src/web/src/frame/SharedItem.tsx: read
+- /home/user/ts-src/web/src/frame/SignOut.tsx: read
+- /home/user/ts-src/web/src/frame/SourceLogo.tsx: read
+- /home/user/ts-src/web/src/frame/SourceMark.tsx: read
+- /home/user/ts-src/web/src/frame/SourceSign.tsx: read
+- /home/user/ts-src/web/src/frame/TopicLink.tsx: read
+- /home/user/ts-src/web/src/frame/Unreachable.tsx: read
+- /home/user/ts-src/web/src/frame/frame.css: read
+- /home/user/ts-src/web/src/frame/head-label.ts: read
+- /home/user/ts-src/web/src/frame/loading-filtering.ts: read
+- /home/user/ts-src/web/src/frame/page-parts.css: read
+- /home/user/ts-src/web/src/frame/page.css: read
+- /home/user/ts-src/web/src/frame/screens.ts: read
+- /home/user/ts-src/web/src/frame/shell-context.ts: read
+- /home/user/ts-src/web/src/frame/style-parts.ts: read
+- /home/user/ts-src/web/src/frame/use-list-actions.ts: read
+- /home/user/ts-src/web/src/frame/use-masthead-fit.ts: read
+- /home/user/ts-src/web/src/frame/use-off-choice.ts: read
+- /home/user/ts-src/web/src/frame/use-reader-controls.ts: read
+- /home/user/ts-src/web/src/frame/use-sign-out.ts: read
+- /home/user/ts-src/web/src/grok-bot/GrokBotFields.tsx: read
+- /home/user/ts-src/web/src/grok-bot/WebhookForm.tsx: read
+- /home/user/ts-src/web/src/grok-bot/grok-bot-api.ts: read
+- /home/user/ts-src/web/src/grok-bot/grok-bot-text.ts: read
+- /home/user/ts-src/web/src/grok-bot/use-grok-bot-form.ts: read
+- /home/user/ts-src/web/src/highlights/HighlightEntry.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightGroups.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsBody.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsList.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsMain.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsPage.tsx: read
+- /home/user/ts-src/web/src/highlights/HighlightsTools.tsx: read
+- /home/user/ts-src/web/src/highlights/ItemPicture.tsx: read
+- /home/user/ts-src/web/src/highlights/LoadingHighlights.tsx: read
+- /home/user/ts-src/web/src/highlights/highlight-groups.ts: read

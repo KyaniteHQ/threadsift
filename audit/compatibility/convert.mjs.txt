@@ -1,0 +1,118 @@
+// Copies a stopped Threadsift database into an empty database that the new build's migrations made.
+// node convert.mjs <old copy> <fresh database> [--drop <table> | --drop <table.column>]... [--set <table.column=SQL value>]...
+import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+
+const [source, target, ...rest] = process.argv.slice(2);
+const dropped = new Set();
+const given = new Map();
+for (let at = 0; at < rest.length; at += 2) {
+  const value = rest[at + 1] ?? "";
+  if (rest[at] === "--drop") dropped.add(value);
+  else if (rest[at] === "--set") given.set(value.slice(0, value.indexOf("=")), value.slice(value.indexOf("=") + 1));
+  else throw new Error(`unknown option ${rest[at]}`);
+}
+const stop = (why) => {
+  throw new Error(`STOP: ${why}. Nothing was committed to ${target}.`);
+};
+const quoted = (name) => `"${name.replaceAll('"', '""')}"`;
+
+const db = new DatabaseSync(target, { enableForeignKeyConstraints: false });
+db.prepare("ATTACH ? AS old").run(new URL(`file://${source}?mode=ro`).href);
+
+const all = (sql, ...values) => db.prepare(sql).all(...values);
+const schema = () =>
+  JSON.stringify(all("SELECT type, name, tbl_name, sql FROM main.sqlite_schema ORDER BY type, name, sql"));
+// Left out: tables of SQLite, of Cloudflare, the ledger, and the full-text tables with their shadow tables.
+const tables = (place) =>
+  all(
+    `SELECT name FROM pragma_table_list WHERE schema = ? AND type = 'table' AND name NOT GLOB 'sqlite_*'
+     AND name NOT GLOB '_cf_*' AND name <> 'd1_migrations' ORDER BY name`,
+    place,
+  ).map(({ name }) => name);
+const columns = (place, table) =>
+  all(`SELECT name, "notnull" AS needed, dflt_value AS fallback, pk FROM pragma_table_info(?, ?)`, table, place);
+
+const before = schema();
+const wanted = new Set(tables("main"));
+const held = new Set(tables("old"));
+for (const table of held) {
+  if (!wanted.has(table) && !dropped.has(table)) stop(`the new build has no table ${table}; name it with --drop if it may go`);
+}
+
+db.exec("BEGIN IMMEDIATE");
+const triggers = all("SELECT name, sql FROM main.sqlite_schema WHERE type = 'trigger' ORDER BY rowid");
+for (const { name } of triggers) db.exec(`DROP TRIGGER main.${quoted(name)}`);
+
+const copied = [];
+for (const table of wanted) {
+  if (!held.has(table)) {
+    console.log(`new table, stays as the new build made it: ${table}`);
+    continue;
+  }
+  const from = columns("old", table).map(({ name }) => name);
+  const to = columns("main", table);
+  for (const name of from) {
+    if (!to.some((column) => column.name === name) && !dropped.has(`${table}.${name}`)) {
+      stop(`the new build has no column ${table}.${name}; name it with --drop if it may go`);
+    }
+  }
+  const shared = to.filter(({ name }) => from.includes(name) && !given.has(`${table}.${name}`)).map(({ name }) => name);
+  const set = to.filter(({ name }) => given.has(`${table}.${name}`)).map(({ name }) => name);
+  for (const { name, needed, fallback } of to) {
+    if (!shared.includes(name) && !set.includes(name)) {
+      if (needed === 1 && fallback === null) stop(`${table}.${name} needs a value; give one with --set`);
+      console.log(`new column, gets its default: ${table}.${name}`);
+    }
+  }
+  const withoutRowid = /\bWITHOUT\s+ROWID\b/iu.test(
+    all("SELECT sql FROM main.sqlite_schema WHERE type = 'table' AND name = ?", table)[0].sql,
+  );
+  const rowid = withoutRowid || to.some(({ name, pk }) => pk > 0 && name === "id") ? [] : ["rowid"];
+  const names = [...rowid, ...shared, ...set].map((name) => (name === "rowid" ? name : quoted(name)));
+  const values = [...rowid, ...shared.map(quoted), ...set.map((name) => given.get(`${table}.${name}`))];
+  db.exec(`DELETE FROM main.${quoted(table)}`);
+  db.exec(
+    `INSERT INTO main.${quoted(table)} (${names.join(", ")}) SELECT ${values.join(", ")} FROM old.${quoted(table)}`,
+  );
+  copied.push({ table, shared });
+}
+
+// The marks that keep the ids of deleted rows from being given out again.
+db.exec("DELETE FROM main.sqlite_sequence");
+db.exec(`INSERT INTO main.sqlite_sequence (name, seq) SELECT name, seq FROM old.sqlite_sequence
+  WHERE seq > 0 AND name <> 'd1_migrations' AND name IN (SELECT name FROM main.sqlite_schema WHERE type = 'table')`);
+db.exec("INSERT INTO main.sqlite_sequence (name, seq) SELECT 'd1_migrations', max(id) FROM main.d1_migrations");
+
+db.exec("INSERT INTO search_words (search_words) VALUES ('rebuild')");
+for (const { sql } of triggers) db.exec(sql);
+
+// The proof: the same schema as before, and the same values in every copied column.
+if (schema() !== before) stop("the schema is no longer that of a fresh database");
+const broken = all("PRAGMA main.foreign_key_check");
+if (broken.length > 0) stop(`rows point to nothing: ${JSON.stringify(broken.slice(0, 5))}`);
+const sound = all("PRAGMA main.integrity_check").map((row) => Object.values(row)[0]).join("; ");
+if (sound !== "ok") stop(`integrity check: ${sound}`);
+db.exec("INSERT INTO search_words (search_words, rank) VALUES ('integrity-check', 1)");
+
+const digest = (place, { table, shared }) => {
+  const list = shared.map((name) => `typeof(${quoted(name)}), hex(CAST(${quoted(name)} AS BLOB))`).join(", ");
+  const hash = createHash("sha256");
+  let rows = 0;
+  const statement = db.prepare(`SELECT ${list} FROM ${place}.${quoted(table)} ORDER BY ${shared.map(quoted).join(", ")}`);
+  statement.setReturnArrays(true);
+  for (const row of statement.iterate()) {
+    hash.update(`${row.join("|")}\n`);
+    rows += 1;
+  }
+  return `${String(rows)} rows ${hash.digest("hex").slice(0, 16)}`;
+};
+for (const each of copied) {
+  const [old, now] = [digest("old", each), digest("main", each)];
+  if (old !== now) stop(`${each.table} differs: ${old} became ${now}`);
+  console.log(`same: ${each.table}, ${now}`);
+}
+db.exec("COMMIT");
+db.exec("DETACH old");
+db.close();
+console.log("converted");

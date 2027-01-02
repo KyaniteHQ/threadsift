@@ -1,0 +1,148 @@
+# P01
+
+Paths are relative to `/home/user/ts-src`. Line numbers are of commit d87f10a4. Checked by reading, `grep`, and a throwaway in-memory database built from all nine migrations. No tests were run.
+
+### P01-1 Migration chain 0000 to 0008
+- Kind: removal
+- What / which older thing it serves: eight migrations that turn the database of 28 December into today's. They convert or delete rows of old builds, and 0000 creates tables that a later file drops.
+- Places:
+  - whole files `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`
+  - in `migrations/0000_library.sql`, tables created only to be dropped by 0002 or 0006: `catalog_version` :115, `disagreement_pins` :158, `proposals` :265 and its kind tables (from :278, :368, :550, :708, :781), `log_entries` :431, `log_start` :459, `merge_runs` :487, `mirror_files` :498, `mirror_notes` :508, `openrouter_connect_transactions` :536, `pins` :585, `reddit_account` :603, `reddit_settings` :622, `topic_checks` :775, `topic_pages` :799, `vault_settings` :808, with their triggers and seed rows (about :1612-1615)
+  - in the same file, columns dropped later: `digests.summary`, `supplied_digests.summary`, `items.resurfaced_on`, `database_identity.no_older_on`, `jobs.topic_id`, the old HTTP columns of `settings`, the Reddit thread columns
+  - conversions of old rows: `0002_one_digest.sql:97-107`, `:147-161`, `:210-212`, `:222`; `0007_agent_change.sql:13` (scope `digest` to `change`)
+  - kept alive by `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/migration-fixtures.ts`, parts of `test/d1-migrations.test.ts`, `test/daily-copy-races.test.ts:220-260`
+- Proof: on empty storage the chain only builds the final schema, and every conversion matches no row. One baseline with the final schema and its live seed rows gives the same result. The migration runners (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`) stay, because every new database and every later migration uses them.
+- Needs a step first: every copy's database must be at 0008 and its migration ledger (on D1, `d1_migrations`) rewritten to the new baseline name. An Export names the migration it was made at, so take a fresh Export afterwards.
+
+### P01-2 The four opening statements of a migration
+- Kind: removal, my choice
+- What / which older thing it serves: they refuse to run during a Restore, end each open Export with its job and empty `library_changes`. They protect work that an older build started and that the next build finds half done.
+- Places: `migrations/0002_one_digest.sql:1-7`, `0004_waiting_links.sql:1-5`, `0006_tidy.sql:1-7`, `0007_agent_change.sql:1-7`, `0008_highlight_note.sql:1-7`; the rule in `docs/architecture/database-and-search.md:34`
+- Proof: a new database holds no Restore, Export or change row, so the statements do nothing there. The copies in the files go with P01-1. The documentation rule is a general mechanism for future migrations. Without it he loses the protection when a later update lands during an open Restore or Export: the finished Export could mix two schemas.
+- Needs a step first: none for the rule; the statements go with P01-1.
+
+### P01-3 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the removed reading-progress feature. The column is always null and stays only because dropping it from an existing database would mean rebuilding `items`.
+- Places: `migrations/0000_library.sql:48` (`items_reading_progress_check`), `:55` (`items_read_at_end_check`), `migrations/0002_one_digest.sql:210-212`; `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67`; `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`
+- Proof: `grep` finds no code that writes the column or reads its value. The remaining mentions are the schema, the exclusion from Export and the checks. The documentation itself says "always null, because a table CHECK names it". A new baseline simply leaves it out.
+- Needs a step first: new baseline (P01-1), and his existing databases rebuilt from it or converted once.
+
+### P01-4 Reddit in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: saved Reddit comment threads, which today's build never creates.
+- Places: `migrations/0000_library.sql:744`; `src/core/schema/thread-tables.ts:63` (hard-coded `["reddit", "x"]`); `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts:39-40`. 0000:759 has the same list for `threads`, already corrected by 0002:163-171.
+- Proof: `THREAD_SOURCES` in `src/core/contract/item-contract.ts:14` is only `["x"]`, and the writer `thread-store.ts:108` takes its value from there. `threads` already refuses `reddit`. Afterwards the CHECK refuses a Reddit comment row, also from a forged Export.
+- Needs a step first: new baseline (P01-1). Gone altogether if P01-5 is done.
+
+### P01-5 `source` on `threads` and `thread_comments`
+- Kind: removal for the conditions; unsure for the columns
+- What / which older thing it serves: the column told a Reddit thread from an X thread (commit 4a79c3ab). It now has one possible value.
+- Places:
+  - always-true conditions: `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`
+  - writes: `src/features/item/core/thread-store.ts:90`, `:108`
+  - schema: `src/core/schema/thread-tables.ts:23`, `:28-33`, `:41`, `:59-63`; unique index `items_id_source` in `src/core/schema/item-tables.ts:72` and `migrations/0000_library.sql:59`; `migrations/0002_one_digest.sql:163-171`
+  - `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; `thread` column lists in `src/features/backup/core/backup-tables.ts`; `docs/architecture/database-and-search.md:64`
+- Proof: every stored row holds `x`, so the three conditions filter nothing, and nothing reads `threads.source` to decide anything. The open point is the composite foreign key on `(item_id, source)`: it makes the database refuse a thread under an Item that is not from X, including one from a forged Export. That is a live check, though `x_posts` and `x_authors` do without it. If the columns go, the reference becomes a plain one to `items.id`, and the index `items_id_source` has no other use.
+- Needs a step first: none for the conditions. New baseline (P01-1) and a fresh Export for the columns.
+
+### P01-6 Display of a comment that is not from X
+- Kind: removal
+- What / which older thing it serves: comments of saved Reddit threads in the Reader.
+- Places: `web/src/reader/KeptComment.tsx:87-112` (the branch for `source !== "x"` or no author, class `cm-author`); `web/src/reader/reader.css:534`; the `source` property passed through `web/src/reader/Comments.tsx` (:28-51, :58-69, :100-117, :161); the same `source` argument in `commentLines` of `src/features/item-note/core/item-note.ts:114-131`
+- Proof: only X Items have comment rows (P01-4, P01-5), and an X reply always has a handle (`author: XHandle`, `src/core/contract/x-wire.ts:76`). The other branch never renders. `handleOf` itself stays, because Items of every source use it for their own author.
+- Needs a step first: none. 0002:153 already deleted Reddit threads.
+
+### P01-7 Comment without an author, and "more" under a comment
+- Kind: removal
+- What / which older thing it serves: Reddit's deleted authors, and Reddit's "more replies" rows at any depth.
+- Places: `src/core/contract/comment-node.ts:16` (`author` nullable) and :25 (`more` with `parentId` and `depth`); `src/core/contract/comment-view.ts:63`, `:115` (`shown.has(row.parentId)`), `:126`; `src/features/source/core/thread-rows.ts:15-30` (`moreNode`); the empty-handle case in `src/features/item-note/core/item-note.ts:131-134`
+- Proof: `moreNode` is the only maker of such a row and always writes `parentId: null, depth: 0`, so the second half of the condition at :115 is never decisive. Every X reply carries a handle. The database column `author` must stay nullable, because a `more` row stores null. `postedAt` also stays nullable, because an X date can be missing.
+- Needs a step first: none
+
+### P01-8 Seed rows of `sqlite_sequence`
+- Kind: removal
+- What / which older thing it serves: nine zero counters that make the baseline equal, object by object, to what an earlier chain left (commits c1269568, d912940c).
+- Places: `migrations/0000_library.sql:1620-1629`; the related clean-up in `migrations/0002_one_digest.sql:147`
+- Proof: SQLite creates the row itself at the first insert into an AUTOINCREMENT table, and starts at 1 with or without a zero row. Restore handles a missing row (`raised` in `restore-sequences.ts`), and the Export manifest lists only the rows present. Several of the nine name tables that no longer exist.
+- Needs a step first: part of the new baseline (P01-1).
+
+### P01-9 DEFAULT on `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: gave Digests written before the column a value when 0002 added it.
+- Places: `migrations/0002_one_digest.sql:206`; `src/core/schema/digest-tables.ts:36-38`
+- Proof: the one writer, `digestReplaced` (`digest-stored.ts:138-147`, called from `digest-writes.ts:15-17`), always supplies the column, and Restore inserts every column. The project's own rule gives a column a DEFAULT only when an insert leaves it out.
+- Needs a step first: new baseline (P01-1).
+
+### P01-10 DEFAULT on `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: gave the existing settings row a language when 0002 added the column.
+- Places: `migrations/0002_one_digest.sql:93`; `src/core/schema/ai-settings-tables.ts:55`; the seed `INSERT INTO ai_settings_revision (id, revision)` in `migrations/0000_library.sql`
+- Proof: that seed is the only insert, and it leaves `language` out only because it was written before the column existed. In one baseline the seed states `'en'`. Everything later is an update or a Restore with all columns. `DEFAULT_READING_LANGUAGE` itself may have other users.
+- Needs a step first: new baseline (P01-1), whose seed names the language.
+
+### P01-11 `dailyBudget` may be left out of `POST /api/tokens`
+- Kind: removal
+- What / which older thing it serves: requests from before tokens had a daily budget (commit c7e750ab).
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); `src/features/access/http/access-contract.ts:191` ("it defaults to ..."); `test/agent-token.ts` leaves it out
+- Proof: only the owner's session may call this route, and agent tokens get 403. The web app always sends the field (`web/src/data/access-api.ts:141-147`, `use-token-create.ts:68`), and so does `tools/extension-save-target.ts:142`. Afterwards a request without it gets the ordinary 400. `DEFAULT_TOKEN_BUDGET` and the default in `createToken` (`tokens.ts:75`) stay: the bot installation (`bot-install.ts:83`) relies on them, and the form preselects the value.
+- Needs a step first: none
+
+### P01-12 `revokeTokens` may be left out of `POST /api/owner-key/reset`
+- Kind: removal
+- What / which older thing it serves: a caller from before the reset page offered this choice (commits 15e9d695, db6831d1).
+- Places: `src/core/contract/access-wire.ts:43-49`; `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); `test/owner-key-reset.test.ts:22-26`, `:50`
+- Proof: the web app is the only caller in the repository and always sends the field (`web/src/data/access-api.ts:98-101`). Afterwards a request without it gets 400. The one thing lost is a shorter hand-written `curl` reset.
+- Needs a step first: none
+
+### P01-13 "Unreadable" scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: a token whose stored scopes this build does not know, which happens when a scope was renamed (`digest` to `change`, 0007) or after a rollback.
+- Places: `src/core/contract/agent-token-contract.ts:13-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-49`, `:54`; `src/core/contract/access-wire.ts:102-104` (`TokenSchema` beside `CreatedTokenSchema`); `src/features/access/http/access-contract.ts:204`; `web/src/base/access-text.ts:200-201` (`scopesNone`); `web/src/settings/TokenRow.tsx:248-249`; `token-marks.ts:11`; `test/token-scopes.test.ts:237-286`
+- Proof: `createToken` is the only insert and stores a validated list, and `agent_tokens` is in neither Export nor Restore. So only another build's row, or a corrupted one, can reach this state. What must stay is the refusal: `scopesOf(...) ?? []` at `tokens.ts:222` gives such a token no rights and logs it. Lost is the separate notice in Settings; the list must then show the token with no scopes, so that it can still be revoked.
+- Needs a step first: 0007 applied on every copy, or the old tokens revoked.
+
+### P01-14 Passkeys after a rollback to a build without them
+- Kind: removal
+- What / which older thing it serves: advice for running a build from before passkeys (94d0bedd) on today's database.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: the line describes only what that older build fails to remove. Today's owner-key change removes passkeys itself. Line 22, about restoring an old copy of the database file, is a different case and stays.
+- Needs a step first: none
+
+## Looked old but stays
+- `thread_comments.author` nullable: a `more` row stores null today.
+- `ResetKeyResponseSchema` with two shapes and `activateWithinMs` null: the log container may also have a configured `OWNER_RESET_CODE`.
+- `KEY_TIME.unknown` and `CODE_TIME.unknown` in `access-text.ts`: shown today when the time is not known, not for an old server.
+- `SPENT_RESET_CODE`: marks a code used by today's reset.
+- `tidyings.caller` and `tidied_items.title` null: both have a current meaning.
+- `exports.failure = 'replaced'`: written today by the daily copy and a new Export.
+- `imports` table: used by the current import API for scripts.
+- `GET /api/scopes`: called by today's Extension.
+- `items.community`: filled from Reddit's current oEmbed answer.
+- Column defaults of `highlights.note_revision`, `x_api_settings`, `exports`, `restores` and `threadsift_bot`: today's inserts leave these columns out.
+- `guards` values 0, 2, 3 and 4: all used by `src/core/kernel/guards.ts`; the missing 1 is harmless.
+- `library_changes_jobs_*` triggers: an Export needs the open-work fields of Items.
+- Indexes that looked unused (`highlights_created_at`, `notes_updated_at`, `items_saved_at_id`, `waiting_links_next_try` and others): the query planner uses each one.
+- `CSRF_FORM_TYPES` and `CSRF_SAFE_METHODS`: copy the current rules of Hono, not an older build's.
+
+## Files
+- `/home/user/ts-src/migrations/0000_library.sql`: read
+- `/home/user/ts-src/migrations/0001_daily_copy.sql`: read
+- `/home/user/ts-src/migrations/0002_one_digest.sql`: read
+- `/home/user/ts-src/migrations/0003_passkeys.sql`: read
+- `/home/user/ts-src/migrations/0004_waiting_links.sql`: read
+- `/home/user/ts-src/migrations/0005_search_vocab.sql`: read
+- `/home/user/ts-src/migrations/0006_tidy.sql`: read
+- `/home/user/ts-src/migrations/0007_agent_change.sql`: read
+- `/home/user/ts-src/migrations/0008_highlight_note.sql`: read
+- `/home/user/ts-src/web/src/data/access-api.ts`: read
+- `/home/user/ts-src/src/core/contract/access-contract.ts`: read
+- `/home/user/ts-src/src/features/access/http/access-contract.ts`: read
+- `/home/user/ts-src/smoke/access-flow.ts`: read
+- `/home/user/ts-src/docs/architecture/access-owner-login-agent-tokens.md`: read
+- `/home/user/ts-src/src/features/access/core/access-refusal.ts`: read
+- `/home/user/ts-src/src/features/access/http/access-routes.ts`: read
+- `/home/user/ts-src/src/http/access-steps.ts`: read
+- `/home/user/ts-src/src/core/schema/access-tables.ts`: read
+- `/home/user/ts-src/web/src/base/access-text.ts`: read
+- `/home/user/ts-src/src/core/contract/access-wire.ts`: read

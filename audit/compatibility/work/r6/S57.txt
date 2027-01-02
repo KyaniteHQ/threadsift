@@ -1,0 +1,98 @@
+### S57-1 Token scope upgrade test
+- Kind: removal
+- The whole test exercises conversion of the former digest scope, including malformed lists.
+- Places: test/change-scope-migration.test.ts:8–41 (`NEXT`, `SCOPES`, `olderLibrary`, `converted`).
+- Proof: fc8e5564 replaced digest with change. Today's issuer has only read, add, change and delete (src/core/contract/agent-token-contract.ts:5). A fresh baseline never rewrites token rows. Keep validation of unreadable scopes.
+- Needs a step first: Convert each pre-0007 database once. For valid old lists replace digest with change only alongside add, otherwise strip digest. Verify grants and check unreadable lists separately before retiring the conversion.
+
+### S57-2 Highlight note upgrade and its tests
+- Kind: removal
+- Fold the two columns into the baseline. Retire the Restore guard, Export invalidation, change-log purge, Export job completion and incremental ALTERs specific to 0008, plus both migration tests.
+- Places: migrations/0008_highlight_note.sql:1–11 and test/highlight-note-migration.test.ts:8–64 (`NEXT`, `LIBRARY`, `HELD`, preservation and `OPEN_RESTORES` cases).
+- Proof: ea72726c explains the old Export table shape. Empty storage has no runs, rows or sequence to protect. Keep nullable note and non-null note_revision default 0 because src/features/item/core/highlight-save.ts:51 creates new Highlights without either and src/features/item/core/highlight-note.ts:53–69 reads and advances them.
+- Needs a step first: Resolve open or partially written Restores and finish or retire old Exports and their jobs before stopping writers. Back up and convert each real database through the current shape, preserving existing notes, IDs and sequence. With owner approval align migration records to the baseline and prove a new Export restores before discarding old copies (roadmap.md:7).
+
+### S57-3 Missing first page or header in populated list data
+- Kind: removal
+- Remove the empty-page-array and null or absent first-header escape in `withNewItem`. Keep the separate undefined-data case during loading.
+- Places: web/src/store/library-items.ts:32–37,90–92.
+- Proof: web/src/store/queries.ts:87–107 starts with an empty cursor and always builds a header even for zero Items. TanStack Query 5.109.0 (package.json:39, infiniteQueryBehavior.ts:91–119) fetches at least once and appends forward here, with no page cap. The only other list writer preserves that first page and header. Express the invariant with a checked first page if required by TypeScript.
+- Needs a step first: none
+
+### S57-4 Missing copy immediately after keeping it
+- Kind: removal
+- The second lookup's `?? copy` cannot supply a value.
+- Places: web/src/store/library-items.ts:65–73 (`take`), web/src/store/known-items.ts:25–37,48–49.
+- Proof: `keep` synchronously inserts or merges exactly that integer ID and returns a defined array to setQueryData. No await separates it from getQueryData, and observer removal is deferred (web/src/store/queries.ts:31–38). Use the actual merged copy, since an earlier request can lose to a newer one. The first lookup can miss.
+- Needs a step first: none
+
+### S57-5 Empty page with a continuation
+- Kind: removal
+- Only the `last === undefined` fallback after ruling out a null next cursor is dead for current responses.
+- Places: web/src/store/queries.ts:112–120 (`covering`).
+- Proof: src/core/contract/paging.ts:11–15 creates a cursor only from an existing last row via src/features/item/core/item-selection.ts:140–142. Search returns null (src/features/item/core/item-search.ts:54), the route maps every row (src/features/item/http/item-routes.ts:69–70), and recursion only appends. Keep the missing cached edge case. Reject an inconsistent wire page explicitly if narrowing the type, since src/core/contract/item-route-wire.ts:34–37 allows the fields independently.
+- Needs a step first: none
+
+### S57-6 Popup fixture window fallback
+- Kind: removal
+- Drop the `?? window` alternative, keeping getSelection on the document's own view.
+- Places: test/popup-page.ts:105.
+- Proof: test/react-page.ts:72–80 obtains this document by destructuring linkedom's parseHTML result. That result itself is the document's defaultView (linkedom 0.18.15, package.json:44, esm/index.js:20–22 and esm/interface/document.js:78). The getter returns a cached proxy. A missing view would already have prevented setup.
+- Needs a step first: none
+
+### S57-7 Unused popup fixture methods and global
+- Kind: removal
+- Drop the fake observer's unobserve, the global Range installation and WholeText's bounding rectangle fallback. Keep WholeText itself, its client rectangles and HTMLElement geometry.
+- Places: test/popup-page.ts:11,30–35.
+- Proof: The sole user is test/highlight-note-box.test.ts:76. web/src/reader/use-placed-popover.ts:29–46 observes and disconnects. The reader uses Range as a type and the fixture constructs WholeText directly (test/popup-page.ts:28,115). Its one positive 9×9 client rectangle always bypasses both bounding rectangle fallbacks at web/src/reader/place-popover.ts:63–71. Real browser ranges can still have no visible rectangles.
+- Needs a step first: none
+
+### S57-8 Highlight box test's unused request output and default
+- Kind: removal
+- Drop the exposed `sent` property and the implicit GET fallback. Keep the private collection used by count.
+- Places: test/highlight-note-box.test.ts:118–120,164–166.
+- Proof: No caller of opened reads sent. The stand-in forwards init (test/hook-page.ts:47–58), and the popup requests all pass through web/src/base/calls.ts:103,135 with an explicit verb. A missing method can be asserted instead of counted as GET.
+- Needs a step first: none
+
+### S57-9 Empty context defaults in the Highlight box fixture
+- Kind: removal
+- Both empty-string defaults on the split are unreachable.
+- Places: test/highlight-note-box.test.ts:37.
+- Proof: test/passage-fixtures.ts:8–12 wraps the literal separator in two fixed nonempty strings without that separator. Splitting always returns both parts. Keep the context text itself for selection matching.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/catalog/http/correction-route.ts:35–90 and test/correction.test.ts:27–200 cover the current agent API. Replays, concurrent edits, an ahead Digest and Restore can change the outcome today (src/features/catalog/core/filing.ts:41).
+- src/features/item/core/highlight-note.ts:59–81 handles lost replies and competing saves. web/src/reader/HighlightNote.tsx:55–75 takes an optional Item revision because a conflict supplies only a note (web/src/reader/use-note.ts:61–64).
+- web/src/store/known-items.ts:17–22 and test/library-list.test.ts:382–394 protect same-build out-of-order replies. Job status can change without raising Item revision.
+- web/src/store/queries.ts:94 and web/src/store/list-order.ts:10 cover ordinary non-search lists and articles without publication dates.
+- src/features/item/core/made-picture.ts:92–141 also serves newly digested Items, crashes, signed-out or busy Codex and repeated empty turns. The position counter limits retries today.
+- src/targets/node/codex-pictures.ts:34–58 can see spawn failure without stdout or an interrupted run with a usable file. The older directory in test/codex-pictures.test.ts:48 represents unrelated runs sharing the home.
+- src/targets/node/codex-check.ts:6–9 and src/targets/node/codex-boundary.ts:25–31 check the current external installation and confinement (docs/guides/providers.md:86–89,114).
+
+## Files
+- read `~/.cache/threadsift-compat/src/src/features/catalog/http/correction-route.ts`
+- read `~/.cache/threadsift-compat/src/test/change-scope-migration.test.ts`
+- read `~/.cache/threadsift-compat/src/test/correction.test.ts`
+- read `~/.cache/threadsift-compat/src/migrations/0008_highlight_note.sql`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/highlight-note.ts`
+- read `~/.cache/threadsift-compat/src/test/highlight-note-migration.test.ts`
+- read `~/.cache/threadsift-compat/src/test/highlight-note.test.ts`
+- read `~/.cache/threadsift-compat/src/test/highlight-note-box.test.ts`
+- read `~/.cache/threadsift-compat/src/test/popup-page.ts`
+- read `~/.cache/threadsift-compat/src/web/src/reader/HighlightNote.tsx`
+- read `~/.cache/threadsift-compat/src/web/src/reader/use-placed-popover.ts`
+- read `~/.cache/threadsift-compat/src/test/held-timers.ts`
+- read `~/.cache/threadsift-compat/src/test/library-list.test.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/known-items.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/library-items.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/list-order.ts`
+- read `~/.cache/threadsift-compat/src/web/src/store/queries.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/made-picture.ts`
+- read `~/.cache/threadsift-compat/src/src/features/item/core/picture-request.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/codex-boundary.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/codex-pictures.ts`
+- read `~/.cache/threadsift-compat/src/test/codex-fixtures.ts`
+- read `~/.cache/threadsift-compat/src/test/codex-pictures.test.ts`
+- read `~/.cache/threadsift-compat/src/test/made-picture.test.ts`
+- read `~/.cache/threadsift-compat/src/src/targets/node/codex-check.ts`

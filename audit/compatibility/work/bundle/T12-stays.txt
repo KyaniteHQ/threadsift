@@ -1,0 +1,28 @@
+### T12-2 The check that a stored original address is an address at all
+- Verdict: stays
+- Merged from: S19-9
+- What it is, and which older thing it serves: `URL.canParse(originalUrl)` in `spellingOf`, `src/core/contract/link-place.ts:13`. It serves no older build. It answers the normalized address when `items.original_url` is not a web address.
+- Places: `src/core/contract/link-place.ts:13` (`spellingOf`): keep.
+- Proof: a Restore of today's build accepts any text there. `ITEM_CELLS` (`src/features/backup/core/restore-item-cells.ts:13-18`) has no rule for `original_url`, and `test/restore-row-rules.test.ts:73` lists the column among those that take any text. I ran the row check with `original_url: "not an address"`: the answer was `valid`.
+- What you tried to save it: the finder's question was whether any input of today's build can reach it. A damaged or altered Export can. For an X Item, `spellingOf` then answers `https://x.com/i/status/…`. Without the guard, `parseLink` would throw in the daily check of X posts (`src/features/x/core/x-check-refresh.ts:35`), when X answers are stored (`x-intake-answer.ts:82`) and when a removed post is withdrawn (`x-passage-withdraw.ts:41,49`, `x-reply-drop.ts:61`).
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Goes before or with: only the other half of the same expression (`:14`) changes, in T12-1. If a Restore later refuses an `original_url` that is not a web address, this guard has no case left and can go.
+- Rough lines that go: 0
+
+### T12-3 The test row with a password in a saved address
+- Verdict: stays
+- Merged from: S51-5
+- What it is, and which older thing it serves: `test/openapi.test.ts:66` writes `https://alice:s3cret@example.com/post?token=abc` straight into `items.original_url`, then checks at `:102` that the public demo shows neither the password nor the token. A save has removed the password since a230d510 (#926, 2026-12-04), so the finder asked whether the row only imitates an older build.
+- Places: `test/openapi.test.ts:66` and `:102`: keep. `itemAddressFor` (`src/core/contract/link-place.ts:69-79`): keep.
+- Proof: today's build can still get such a row. A Restore refuses user name and password only in Waiting links (`src/features/backup/core/restore-cell-schemas.ts:52-59`). I ran the row check for `items` with `original_url: "https://a:b@example.com/x"`: the answer was `valid`.
+- What you tried to save it: an altered Export restored into an Instance that then runs as a public demo would show a password if `itemAddressFor` stopped removing it. The test row is the only one that covers this, because a save cleans the address before it is stored.
+- Must keep working, and how to check it: the demo shows no query, fragment, user name or password of a saved address (`test/openapi.test.ts`).
+- Step first: none
+- Goes before or with: nothing. If a Restore later refuses such an address for Items too, line 66 can go.
+- Rough lines that go: 0
+
+### R7-T12-1 Export change log for `related_pick` and `tidy` jobs
+- Class: C. Verdict: stays. Merged from: Y03-6. Tidying only.
+- The fact is right: `open_work` lists only `fetch`, `digest` and `x_verify` (`src/core/contract/job-contract.ts:5`), so logging the Item for the two other kinds only makes a running Export read it once more. But nothing goes away: the insert and update triggers stay for the three kinds (`migrations/0006_tidy.sql:46-53` holds their current text) and would need an extra condition, in SQL and in the generator (`src/features/backup/core/library-changes.ts:105-115`).
+

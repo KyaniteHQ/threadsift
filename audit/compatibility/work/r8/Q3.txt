@@ -1,0 +1,111 @@
+### Q3-1 Manifest content-script matches
+- Kind: removal
+- Drop the content_scripts[].matches branch of required-origin discovery.
+- Places: extension/lib/access.ts:14, extension/lib/access.ts:18, extension/lib/access.ts:22 (ManifestSchema, requiredOrigins).
+- Proof: Neither target declares a content script (extension/wxt.config.ts:46). The tab script is unlisted and injected on demand (extension/entrypoints/capture.ts:5, extension/lib/save.ts:34). Installed WXT adds matches only for declared scripts. Keep host_permissions because tools/extension-chrome-save.ts:52 adds two required hosts.
+- Needs a step first: none.
+
+### Q3-2 Missing webRequest namespace
+- Kind: removal
+- Drop the early NO_WATCH return for an absent permission API.
+- Places: extension/lib/instance-call.ts:105 (watchErrors).
+- Proof: Commit c9415780 switched from optional to fixed permission before landing. Both supported builds grant it to the background context (extension/wxt.config.ts:50, docs/architecture/extension-and-threadsift-bot.md:10). Only the host is optional. Keep the listener failure catch and timeout for missing events.
+- Needs a step first: none.
+
+### Q3-3 Popup progress accepted as a completed Save
+- Kind: removal
+- Exclude saving from worker replies and drop its unreachable result badge. Keep local progress and the initial badge clear.
+- Places: extension/lib/state.ts:20 (SaveStateSchema), extension/lib/save-state-facts.ts:43, extension/lib/save-port.ts:42.
+- Proof: The popup sets progress before asking (extension/entrypoints/popup/main.ts:68). The worker posts only after savePage returns (extension/lib/save-port.ts:57, extension/lib/save.ts:69, extension/lib/save-request.ts:42). No result is progress. Malformed replies still fail at extension/lib/state.ts:114.
+- Needs a step first: none.
+
+### Q3-4 Old Reddit Fill in the Extension refusal test
+- Kind: removal
+- Retire the simulated Reddit page and thread Fill sends and their two generic failure expectations as Extension cases.
+- Places: test/extension-refusals.test.ts:11, test/extension-refusals.test.ts:49, test/extension-refusals.test.ts:56-63, test/extension-refusals.test.ts:77-78.
+- Proof: Commit 1a54df54 removed those sends. The Extension sends a Reddit URL alone (extension/lib/save.ts:56). List content already fails string validation at src/core/contract/save-wire.ts:9 before Fill can matter. Keep general invalid-input coverage and server rejection of supplied Reddit pages for API callers.
+- Needs a step first: none for the test.
+
+### Q3-5 Reddit-only fallback in the Extension refusal reader
+- Kind: removal
+- Remove recognition of unsupported-reddit in the Extension alone, including admission via the shared enum.
+- Places: extension/lib/refusal.ts:9, extension/lib/refusal.ts:41 (RefusalSchema, refusedState).
+- Proof: The worker skips capture for the same Reddit host predicate that refuses a supplied page, and rejects a capture from a different origin (extension/lib/save.ts:43-66, src/core/contract/supplied-page.ts:34). That code already means generic failure. An unrecognized 400 still maps to failure through extension/lib/save-request.ts:38 and extension/lib/refusal.ts:38. Keep src/features/paste/core/page-save.ts:56.
+- Needs a step first: none.
+
+### Q3-6 Empty token as another settings page's write
+- Kind: removal
+- Replace the synthetic empty-token write with a storage clear if testing loss of credentials, or a full pair for another successful Save.
+- Places: tools/extension-chrome-settings.ts:89 (followOtherPages).
+- Proof: extension/lib/settings.ts:137 sends null for blank input. The worker reuses a complete same-origin pair or refuses without writing (extension/lib/change.ts:17-25). Keep the typing race and rejection of empty credentials.
+- Needs a step first: none.
+
+### Q3-7 Independently optional connection keys
+- Kind: unsure
+- The reader accepts a lone instance or token, preserving one half of a connection for display or access decisions.
+- Places: extension/lib/credentials.ts:9-21, extension/lib/credentials.ts:45, extension/lib/access.ts:26.
+- Proof: Fresh storage has neither key. The only product write sets both together (extension/lib/credentials.ts:25), and c9415780 removed the independent origin write. A partial read can keep a host grant or show a token placeholder. I could not establish whether interrupted browser storage writes can leave one key on either target. Keep handling empty storage and refusing incomplete credentials for use.
+- Needs a step first: establish partial-write behavior and check each installed profile for a complete pair before changing recovery.
+
+### Q3-8 Optional metadata on the injected script result
+- Kind: removal
+- Require author and publication strings on a successful internal capture only.
+- Places: extension/lib/save.ts:14 (CapturedSchema), inherited from src/core/contract/supplied-page.ts:21-22.
+- Proof: The sole script returns both fields (extension/lib/capture-page.ts:85-90). Installed Defuddle declares both as strings. An absent or malformed result still fails at extension/lib/tab-result.ts:27. Other API clients may omit metadata, so keep the public schema optional.
+- Needs a step first: none.
+
+### Q3-9 Forward-compatible scope projection
+- Kind: removal, my choice
+- Remove the one-field projection and parse the scope answer directly.
+- Places: extension/lib/address-check.ts:11, extension/lib/address-check.ts:30.
+- Proof: src/core/contract/access-wire.ts:115 contains only scopes. The projection changes nothing today. Commit d912940c removed the rule requiring subsets for mixed builds. Losing the projection means a future required response field would be checked too.
+- Needs a step first: none.
+
+### Q3-10 URL-only Save success
+- Kind: removal, my choice
+- Drop the projection accepting a successful Save without a valid Item.
+- Places: extension/lib/save-request.ts:10, extension/lib/save-request.ts:18.
+- Proof: Both success statuses always carry Item and URL (src/features/paste/http/save-route.ts:86-88, src/core/contract/item-route-wire.ts:10). Commit d912940c explains the former cross-build projection rule. Full validation loses tolerance of a different Item schema and costs extra parsing and possibly bundle size. Keep the URL for the popup and existing failure handling for unreadable answers.
+- Needs a step first: update all Instances together with the Extension so a successful write cannot look failed because its Item has a different shape.
+
+### Q3-11 Partial browser history entries
+- Kind: removal
+- Drop independent recovery of one field from a malformed history object, including accepting a valid back address without a position.
+- Places: web/src/base/routing.ts:39-41 (EntrySchema), test/route-history.ts:36-37, test/route-state.test.ts:27-28.
+- Proof: Push and replace always write both fields with a numeric position (web/src/base/routing.ts:48-50, web/src/base/route-state.ts:31). Direct and browser-made entries need the whole-object fallback to two nulls. Keep nullable back and return-address validation. Give the unsafe-back tests a numeric position so they still exercise that validation.
+- Needs a step first: reopen old tabs if their return addresses matter.
+
+### Q3-12 Pending Look key without an operation
+- Kind: removal
+- Reject a missing operation instead of inventing an empty one.
+- Places: web/src/look/look-storage.ts:90 (choiceNamed), web/src/look/look-queue.ts:122, web/src/look/look-queue.ts:138.
+- Proof: Every key includes a timestamp and random suffix (web/src/look/look-storage.ts:73-85, tools/screenshots/session.ts:26). Enumeration already requires the separator at web/src/look/look-storage.ts:98. Only storage events can take the missing-field default and affect another tab. Return null for malformed keys like other unknown changes.
+- Needs a step first: check for pending choices in the owner's browsers and reapply any unsynced malformed entry before discarding it.
+
+### Q3-13 Zero fallback for missing random word
+- Kind: removal
+- Remove the destructuring default in the pending Look operation writer.
+- Places: web/src/look/look-storage.ts:84 (choiceAfter).
+- Proof: A successful fill of a newly allocated one-word typed array always has element zero. A thrown error bypasses the default. A real random value of zero remains valid.
+- Needs a step first: none.
+
+## Looked old but stays
+
+- web/src/look/look-queue.ts:188 can seed missing shared settings after a failed pending-key write, a successful smaller cache write and a failed network save. The insert ignores concurrent picks at src/features/access/core/instance-look.ts:27.
+- web/src/data/library-switch.ts:12 and web/src/settings/restore-upload.ts:48 protect a current Restore resume, sign-out or database switch. In-page fingerprints cover refused storage.
+- web/src/access/reset-code-memory.ts:24 and web/src/access/reset-code-memory.ts:32 support reloading during a configured reset or after a log code was issued.
+- web/src/base/route-state.ts:88 handles a browser-created fragment entry. The current back address and position restore navigation and focus after traversal.
+- src/features/paste/http/share-routes.ts:80 intentionally accepts external GET prefill since the first POST manifest (9bc35fc5). Only trusted POST saves. A repeat share still produces refreshed at test/share.test.ts:61.
+- web/src/reader/official-box.ts:48 handles today's automatic selection with no X reader (src/features/x/core/x-reader.ts:37, src/features/x/core/x-source-reader.ts:71). Frame messages come from outside services.
+- extension/entrypoints/background.ts:11-16 reconciles grants after interrupted settings changes or browser updates. A grant precedes the write (extension/lib/settings.ts:131). Removing Reddit support did not remove that race.
+- extension/lib/credentials.ts:30 accounts for differing browser storage APIs. extension/lib/change.ts:25 protects against another settings page changing origin during a grant.
+- extension/lib/refusal.ts:55 still reports Delete scope for replacing current page content (src/features/paste/core/page-save.ts:85).
+- test/address.test.ts:43 exercises rejection of noncanonical return addresses. No Topic-page redirect remains in web/src/base/address.ts:102.
+
+## Covered
+
+- Static audit of d87f10a4. Searched tracked files across the permitted tree, followed storage helpers, history writers, URL builders, manifests, message endpoints, tests, tooling and relevant history. No runtime tests or live profiles.
+- Local keys under threadsift. were database (database, enteredAt), restore.<database>.<id> (name, size, lastModified), settings (theme, style, images, width, sort, size), and look-pending.<key>.<operation> (shared choice). Session keys were reset-code and reset-code-written. Checked storage events, locks, failure paths and first paint. No tracked IndexedDB, BroadcastChannel or web service-worker implementation found.
+- Checked history back/at, fragment handling and UI notes, Library and Highlights view/q/source/topic/tag, Item highlight/note, settings and plain paths, share title/text/url and saved/refreshed/link/notice, list query sort/cursor/url, Export id, official embed parameters and messages. External site URL normalization and provider requests are outside the browser-state comparison.
+- Checked the web manifest and both WXT targets, background lifecycle, local instance/token, change events, capture result, save/config/settings ports in both directions, all result kinds, badges, permissions, optional hosts, Gecko settings, package manifest overrides and store descriptions.
+- An initial WXT source glob missed the installed location. Verified generation in the installed dist/internal/manifest.mjs instead. Q3-7 remains unresolved.

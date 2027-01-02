@@ -1,0 +1,153 @@
+# H03
+
+### H03-1 Three unversioned bot addresses
+- Kind: removal
+- What: The server translates /api/items, /api/items/batch and /api/topics for the installed bot. The shipped script still depends on that translation.
+- Places: `src/http/app.ts:15` BOT_ADDRESSES, servedPath and getPath, `src/targets/node/index.ts:22`, `bot/scripts/threadsift.sh:31-37`, `smoke/saved-item.ts:24`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: Check, Topics, search, save and bookmark sends can address the same handlers directly under /api/v1 (`src/features/catalog/http/topic-list-route.ts:19`, `test/token-scopes.test.ts:116,157`). Remove the mapping at both dispatch layers, the old addresses in tests and the policy exception. Ordinary unmatched API handling at `src/http/app.ts:50` covers old requests. Leave unrelated unversioned routes alone.
+- Needs a step first: Publish, repin and activate the updated script on every bot while the versioned routes work. Finish old script invocations before withdrawing the aliases.
+
+### H03-2 Tidy sent as proposals
+- Kind: removal
+- What: kindForBot renames tidy for a skill that recognizes proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/bot-task-send.ts:62`, `src/features/ai/core/ai-task-read.ts:38`, `test/bot-kinds-apply.test.ts:38`, `bot/skills/threadsift/SKILL.md:61-62`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+- Proof: The job contract uses tidy (`src/core/contract/job-contract.ts:7,21`). Both the webhook and fetched task translate it. The script checks the notification then fetches the authoritative kind (`bot/scripts/threadsift.sh:496-515,933`). Teach the skill tidy, send it unchanged in both places and change the alias assertion. Keep unknown-kind rejection.
+- Needs a step first: Pause dispatch, settle outstanding tasks and copies held by the bot, switch every Instance and activate the matching pinned skill before resuming. Staging alone leaves the old skill active (`docs/architecture/extension-and-threadsift-bot.md:37`).
+
+### H03-3 Other retired bot instructions
+- Kind: removal
+- What: The skill still routes topic_overview, topic_proposals and disagreement_proposals to the answer workflow.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `migrations/0002_one_digest.sql:97,107`.
+- Proof: The migration retires those tasks and `src/core/contract/job-contract.ts:7,21` has no producer for any of the three. Unlike proposals, none is an alias for a live job. Keep digest, related_pick and the distinct X intake instructions.
+- Needs a step first: Settle any old tasks and refresh the installed skill with H03-2.
+
+### H03-4 Closed task fixture from a deleted family
+- Kind: removal
+- What: A route test recreates a retired topic_proposals task and its merges payload.
+- Places: `test/bot-task-route.test.ts:128-139`, `src/features/ai/core/ai-task-read.ts:30-34`.
+- Proof: Even historical rows are deleted by `migrations/0002_one_digest.sql:97-107`. Keep the closed-task refusal and the current late callback case at `test/bot-task-route.test.ts:101`. Use a generic unknown kind if testing rejection of malformed stored data.
+- Needs a step first: none
+
+### H03-5 Summary in a supplied Digest
+- Kind: removal
+- What: The bot example still asks for summary. The library test also supplies that retired field.
+- Places: `bot/skills/threadsift/SKILL.md:121`, `test/bot-skills-examples.ts:44`, `test/library.test.ts:134-151`, `roadmap.md:27`.
+- Proof: X intake uses SuppliedDigestSchema (`src/core/contract/x-intake-contract.ts:30`, `src/core/contract/digest-schema.ts:27`, `src/core/contract/digest-text.ts:38`). Parsing the example succeeds because the object strips unknown fields. Remove the field and old-client wording, retain checks for current Tags and line fitting. No summary-specific parser is needed.
+- Needs a step first: Refresh the installed example with the bot release.
+
+### H03-6 Oversized stored key points
+- Kind: removal
+- What: Reader and restored Digest rows accept the previous 12 points of up to 1,200 UTF-16 units.
+- Places: `src/core/contract/digest-schema.ts:9-16,54` KeyPointsSchema and ReaderDigestSchema, `src/features/backup/core/restore-digest-cells.ts:27`, `migrations/0002_one_digest.sql:204-208`.
+- Proof: The migration removes summary without refitting old points. Current publication filters then caps at five points of 200 Unicode code points each (`src/core/contract/digest-text.ts:9,13`, `src/features/digest/core/fitted-digest.ts:38-50,89`, `src/features/digest/core/digest-publish.ts:77-85`). Separate the persisted limit from input tolerance. Use the same character counting as publication.
+- Needs a step first: Inventory old rows and backups, preserve any excess text through an owner-approved conversion and verify a fresh Export and Restore. Do not truncate silently.
+
+### H03-7 Supplied Digest input allowance
+- Kind: unsure
+- What: The same 12 by 1,200 allowance accommodates older callers before fitting.
+- Places: `src/core/contract/digest-schema.ts:9-16,27`, `src/core/digest-state/supplied-digest.ts:27`, `src/features/backup/core/restore-digest-cells.ts:36`, `test/library.test.ts:134-151`.
+- Proof: Commit 71e9f1fc explicitly preserves longer submissions. A current agent can also send an overlong line followed by usable ones. Rejecting that request loses the later lines that fittedPoints could keep. The old-client test supplies a 201-character point and eleven others. Preserve model fitting independently.
+- Needs a step first: Establish whether forgiving current agent submissions is intended, update senders and settle pending X verifications before narrowing their input or Restore schema.
+
+### H03-8 Historical migration chain and its upgrade tests
+- Kind: removal
+- What: Replace 0000 through 0008 with one final schema. Retire the intermediate schemas, transformations, migration metadata and tests specific to crossing those versions.
+- Places: `migrations/0000_library.sql:265,388,431,459,585,622,672,749,799`, `migrations/0002_one_digest.sql:1-13,36,62,93,97-177,204-222`, `migrations/meta/_journal.json:1`, `migrations/meta/0008_snapshot.json:1`, `docs/architecture/database-and-search.md:34`, `roadmap.md:7`.
+- Proof: A fresh install creates then removes Proposals and their children, merge runs, Pins, disagreement pins, Topic pages and checks, Log state, Reddit settings and retired Provider settings. It cannot have an old Restore to block, Exports to retire, Grok waits to wake, Reddit limits to clear, weekly schedules or tasks to retire, old job sequences to copy, Reddit content to convert, or summary fields to remove from Digests and X verifications. Replace the numbered fixture dependencies in `test/migration-fixtures.ts:17`, `test/one-digest-migration.test.ts:17`, `test/tidy-migration.test.ts:16`, `test/change-scope-migration.test.ts:10` and `test/highlight-note-migration.test.ts:16` with final-schema coverage where applicable. Keep the runner, current triggers, constraints and operational safety checks.
+- Needs a step first: Get baseline approval, inventory and back up every Instance, settle Restores and queues, stop writers and convert once. Protect real content before destructive steps, preserve sequence positions, reconcile migration records on both targets and verify fresh install and recovery before retiring the chain.
+
+### H03-9 Pre-Digest recovery image
+- Kind: removal
+- What: The self-hosting guide directs owners of pre-change backups through a particular build.
+- Places: `docs/guides/self-hosting.md:167` sha-0bc2eac083606212f7a1215d2a0835ea41d97e41.
+- Proof: That bridge for container and Worker recovery serves only the format before one Digest. Keep incompatible-backup refusal, normal recovery instructions and the empty bucket warning.
+- Needs a step first: Recover any old copies still needed and prove replacement backups restore on the final build.
+
+### H03-10 Retired reading progress
+- Kind: removal
+- What: items.reading_progress, its type, bounds, checks and write and backup exceptions survive the move to opened.
+- Places: `src/core/schema/item-tables.ts:19,30,54,66` READING_PROGRESS_MIN/MAX, `migrations/0000_library.sql:48,55`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`.
+- Proof: `migrations/0002_one_digest.sql:210-218` folds progress into opened and clears it. Backup explicitly leaves it out. The architecture note explains why the D1 table checks kept it around. Remove the exception and note with the column.
+- Needs a step first: Preserve opened from any remaining progress. Use the new baseline or a verified copy that preserves child rows when replacing the parent table.
+
+### H03-11 Reddit as a stored comment source
+- Kind: removal
+- What: The thread_comments source check still accepts reddit. Several X queries then discriminate on the sole live comment source.
+- Places: `src/core/schema/thread-tables.ts:63` thread_comments_source_check, `migrations/0000_library.sql:744`, `docs/architecture/database-and-search.md:38`, `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`.
+- Proof: `migrations/0002_one_digest.sql:153,170` removes Reddit comments and limits threads to X. See `src/core/contract/item-contract.ts:14` and `src/features/item/core/thread-store.ts:90,108`. Restore carries raw columns (`src/features/backup/core/backup-tables.ts:37`, `test/restore-row-rules.test.ts:40`). Narrow the check before removing redundant comment-source predicates. Keep the composite foreign key, its unique parent key and distinctions between comments and more markers.
+- Needs a step first: Preserve and convert remaining owner data and enforce X-only comment rows on both targets including Restore.
+
+### H03-12 Non-X comment author rendering
+- Kind: removal
+- What: Reader and Item note pass source through the comment tree for Reddit handles.
+- Places: `web/src/reader/Comments.tsx:28,44,67,100,161`, `web/src/reader/KeptComment.tsx:92-108`, `web/src/reader/reader.css:524,534`, `src/features/item-note/core/item-note.ts:119,131,141,148,171`.
+- Proof: H03-11 leaves only X replies. Remove the non-X header, cm-author rule, redundant single-child gap and wrapping, and unstyled cm-by class. Keep the visible author badge, header spacing, X author display and Item-level source and handleOf (`web/src/store/kept-strip.ts:37`). Replace fictitious Reddit replies and u/someone in `test/item-note-format.test.ts:15,60,105,117,125,164` and retire the Reddit comparison at `test/x-thread-storage.test.ts:20`.
+- Needs a step first: H03-11 and refresh clients that may hold older threads.
+
+### H03-13 Reddit reply identifiers
+- Kind: removal
+- What: CommentId accepts letters and normalizes case for old reply IDs.
+- Places: `src/core/contract/comment-id.ts:5-9`, `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`, `test/restore-row-rules.test.ts:53`, `test/table-rows.ts:61,103`, `test/comment-view.test.ts:120`.
+- Proof: Live X replies use canonical decimal IDs of 1–29 digits with no leading zero (`src/core/contract/x-wire.ts:11,74`, `src/features/x/core/x-api-posts.ts:35`). Letter IDs cannot identify a live reply. Use the X check for real reply identities. Keep rejection or filtering of unknown references, Reddit URL parsing and separate more_N markers.
+- Needs a step first: Inspect stored and backed-up references including gone Highlights (`migrations/0002_one_digest.sql:149` marks them gone), Digest references and pending inputs. Preserve orphaned notes and targets before narrowing.
+
+### H03-14 Nested more markers
+- Kind: removal
+- What: Comment layout checks whether a more marker's parent is shown and carries variable parent and depth.
+- Places: `src/core/contract/comment-view.ts:115,126`, `src/features/source/core/thread-rows.ts:16` moreNode, `src/features/source/core/thread-parse.ts:78`.
+- Proof: The X reader counts missing replies (`src/features/x/core/x-thread.ts:143-152`). Parsing appends one root marker with null parent and depth zero. Keep that count and root marker and the handling of real X replies whose parents are missing.
+- Needs a step first: Check existing rows and enforce the marker invariant on Restore at `src/features/backup/core/backup-tables.ts:37` before relying on it.
+
+### H03-15 Removed and bot comment explanations
+- Kind: removal
+- What: Dropped-comment copy still attributes drops to removal or a bot.
+- Places: `src/core/contract/reader-text.ts:12`, `web/src/reader/reader-text.ts:97`.
+- Proof: `src/features/source/core/comment-filter.ts:4` and `src/features/source/core/thread-parse.ts:50` classify blank or short agreement replies. X withdrawal deletes rows (`src/features/item/core/thread-removal.ts:45`). Even AutoModerator is an ordinary author in `test/x-thread-fixtures.ts:60`. Keep the dropped state and current reasons.
+- Needs a step first: none
+
+### H03-16 Empty from_comments SQL default
+- Kind: removal
+- What: The default populates existing Digests when the required column is added.
+- Places: `migrations/0002_one_digest.sql:206`, `src/core/schema/digest-tables.ts:36-38`, `test/digest-placed.test.ts:28`, `test/topic-fixtures.ts:18`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/x-posts.test.ts:350`.
+- Proof: Current writes take a full row (`src/features/digest/core/digest-writes.ts:16,29`) and publish explicit fitted lines even when empty (`src/features/digest/core/digest-publish.ts:77-85,108`). Restore requires the cell (`src/features/backup/core/backup-tables.ts:90`, `src/features/backup/core/restore-digest-cells.ts:28`). Give fixtures explicit arrays. Keep NOT NULL and validation.
+- Needs a step first: Populate any pre-column rows once during H03-8.
+
+### H03-17 Empty scopes as a normal stored or newly created token
+- Kind: removal
+- What: A migrated digest-only token can have a valid empty scope list.
+- Places: `migrations/0007_agent_change.sql:13`, `test/change-scope-migration.test.ts:18`, `src/core/contract/agent-token-contract.ts:9,12`, `src/core/contract/access-wire.ts:104`, `src/features/access/core/tokens.ts:44,54,94,222`.
+- Proof: The migration only grants change alongside add and can leave zero scopes. Current creation requires at least one (`src/core/contract/access-wire.ts:85`, `src/core/contract/bot-install-contract.ts:30`). Narrow normal stored, listed and created forms. Keep unreadable reporting and effective zero permissions for malformed data, including the caller response at `src/core/contract/access-wire.ts:115`.
+- Needs a step first: Inventory empty grants and have the owner retire or replace affected tokens without automatically expanding access.
+
+### H03-18 Missing scopes in test description
+- Kind: removal
+- What: The token matrix still formats an omitted scopes argument.
+- Places: `test/token-scopes.test.ts:57,163`, `test/agent-token.ts:16`.
+- Proof: After 214fd4f2 the matrix always supplies a list. Remove optional chaining and the “no scopes in its request” alternative. Keep rejection tests for invalid requests.
+- Needs a step first: none
+
+### H03-19 Releasing one Node slot twice
+- Kind: removal
+- What: Slots.grant keeps a held flag solely to ignore a second release.
+- Places: `src/targets/node/slots.ts:46-52,75,84`, `src/targets/node/page-reader.ts:75,103`.
+- Proof: The two production consumers each release once in finally, one through a single Promise.allSettled continuation. Neither exposes the callback to work or to abort listeners. Keep waiting, abort handover and deferred release while holds settle.
+- Needs a step first: none
+
+### H03-20 Static content script matches
+- Kind: unsure
+- What: Extension access detection considers content_scripts.matches alongside host permissions.
+- Places: `extension/lib/access.ts:14,18,22`, `extension/wxt.config.ts:46-52`, `tools/extension-chrome-save.ts:52`.
+- Proof: The checked-in configuration requests optional hosts and I found no static content script entry. The Chrome save tool injects host_permissions, so that path has a consumer. Whether WXT injects matching content scripts in any supported output remains unverified.
+- Needs a step first: Compare generated manifests for development and shipped builds on all supported targets before dropping the content_scripts branch.
+
+## Looked old but stays
+
+- Extension startup and install reconciliation repair interrupted permission changes in the same build (12ade1e9).
+- Item-level Reddit source, author and URL handling still serve saved Items even without Reddit reply trees.
+- Closed task refusal protects against a late callback from the same build (`test/bot-task-route.test.ts:101`).
+- Unreadable token scopes must continue to deny access even when every valid token has scopes.
+- General backup mismatch refusal and recovery remain necessary for incompatible or damaged input.
+
+## Covered
+
+Read all 81 H03 commit messages in full, in list order and batches, against d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Compared removed identifiers with surviving tree references and followed change leads through contracts, writers, readers, both deployment targets, migration SQL, backup and Restore, web and Extension code, bot releases, scripts, fixtures, tests, checks and guidance. Recovered cut output with smaller reads and narrower searches. Retried the failed temporary-file here-document as an inline read-only search. Static review only. No live owner state, generated Extension manifests or runtime tests inspected. H03-7 and H03-20 remain uncertain.

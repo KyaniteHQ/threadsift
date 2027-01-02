@@ -1,0 +1,113 @@
+# S08: Item core (Highlights, filters, publish, media, Notes, pasted text)
+
+### S08-1 `items.reading_progress` and its exception in the revision triggers
+- Kind: removal
+- What / which older thing it serves: the reading position of an Item, a feature removed on 30 December 2026. The column is always null and stays only because earlier migrations could not rebuild `items`.
+- Places:
+  - `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS` names `"reading_progress"`), used at `:84`. Afterwards the set holds only `"opened"`, so its name should change too.
+  - `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn` with the CHECK `items_reading_progress_check`), `:54` (the column), `:64-67` (the CHECK `items_read_at_end_check`). `customType` stays, because `digestMarkerColumn` uses it.
+  - `src/features/backup/core/backup-item-table.ts:31` (`leftOut` names it; `"added_by_token"` stays).
+  - `tools/checks/writes/derived-rows.ts:320` (`"readingProgress"` in `SOURCE_OF_NOTHING`).
+  - `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries) and its use at `:160`. The constant is empty afterwards and can go.
+  - `docs/architecture/database-and-search.md:38`, the half sentence "So `items.reading_progress` stays, always null, because a table CHECK names it".
+  - SQL: `migrations/0000_library.sql:48` and `:55`, `migrations/0002_one_digest.sql:210-212`, `migrations/meta/0008_snapshot.json:1408-1410` and `:1508`, `test/one-digest-migration.test.ts:22`. These go with the single baseline.
+- Proof: `rg "reading_progress|readingProgress"` over the repository finds no statement in `src/` or `web/src/` that writes or reads the value, only the places above. `test/restore-row-rules.test.ts:28` says so itself: "no code writes the column and no Export holds it". The feature came with 0511eadb (6 December 2026, #967) and ended with 0bc2eac0 (30 December 2026, #1440); 71e9f1fc (30 December 2026, #1441) nulled the values in `0002_one_digest.sql`.
+- Must keep working: opening an Item must still not raise its revision, so `opened` stays in the exception set. The other generated triggers stay identical (`test/library-change-triggers.test.ts` compares them with the database).
+- Needs a step first: it needs the new baseline, because D1 cannot drop a column that a table CHECK names without a rebuild, and a rebuild of `items` in a migration runs every delete cascade. The real databases have to move to the baseline once. Read-only check: `select count(*) from items where reading_progress is not null` must answer 0.
+- Confidence: high
+
+### S08-2 The Highlight status `ambiguous` beside `gone`
+- Kind: removal
+- What / which older thing it serves: the field `reason` (`gone` or `ambiguous`) that Highlight answers carried until 28 December 2026. Today both values mean the same thing everywhere: the Highlight has no place in the text.
+- Places:
+  - `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`)
+  - `src/core/contract/highlight-anchor.ts:15-18` (`Anchor`) and `:89` (the only code that creates the value)
+  - `src/core/schema/highlight-tables.ts:20` (the column takes its type from the list; no SQL CHECK lists the values)
+  - `test/restore-row-rules.test.ts:60` goes through the list and follows by itself.
+- Proof: created only at `highlight-anchor.ts:89`, stored through `placeOf` (`src/features/item/core/highlight-places.ts:74-80`). Every reader asks only "attached or not": `highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `src/features/item-note/core/item-files.ts:86`, `src/features/backup/core/restore-rules.ts:64`. `anchorsHold` (`highlight-anchoring.ts:75-79`) compares the stored value only with itself. `placeWithdrawn` (`highlight-places.ts:38-40`) asks for `gone`, which `reanchoredPost` always writes for that case (`:140`). `rg ambiguous` over `src`, `web`, `test`, `docs` finds nothing else. It came with 15075039 (9 November 2026, #171) as a `reason` in the answer; d912940c (28 December 2026, #1400) removed `HIGHLIGHT_REASONS` and `reason: row.status`.
+- Must keep working: when a quote stands at several equally good places, the Highlight must still lose its place instead of attaching to a guess. So `anchorIn` keeps that branch and answers `gone` there. The marker of a withdrawn place (`WITHDRAWN_HINT`) stays.
+- Needs a step first: convert stored rows once: `update highlights set status = 'gone' where status = 'ambiguous'`. Read-only check: `select count(*) from highlights where status = 'ambiguous'`. Nothing breaks at once if a row is missed, because no reader tells the two apart. An Export made before can still hold the value.
+- Confidence: medium. That no reader tells them apart is proven. What is open is whether the owner counts a distinction that nobody reads as burden or as a harmless record.
+
+### S08-3 `savedAt` in the Item of a Highlights page entry
+- Kind: removal
+- What / which older thing it serves: the Highlights page before the redesign of 24 December 2026, which printed the Item's saved date under each entry.
+- Places:
+  - `src/features/item/core/highlights-page.ts:143` (selected) and `:162` (sent)
+  - `src/core/contract/highlights-page-contract.ts:19` (`ItemRefSchema.savedAt`)
+  - `src/features/item/http/highlights-page-route.ts`, the words "saved date" in the description of the 200 answer
+  - `test/highlights-page.test.ts:72` (title), `:97-98`; `test/highlights-paging.test.ts:27`
+- Proof: `rg savedAt web/src/highlights` finds nothing. `HighlightGroups.tsx` reads `item.id`, `topicColor`, `image`, `title` and `source`; `HighlightEntry.tsx` reads `item.id`. `/api/highlights` is called only by `web/src/store/api.ts:84`; the Extension, the bot and `skills/` never name it. The field came with 6d4af5b4 (10 November 2026, #202); its last reader, `<SavedTime savedAt={item.savedAt}>` in `HighlightEntry.tsx`, went with 5218ebc4 (24 December 2026, #1140).
+- Must keep working: the order and the cursor of the page. They use the entry's own `date`, not this field.
+- Needs a step first: none known. The route also answers an agent token with the right `read`, so a private script of the owner could read the field; the repository holds none.
+- Confidence: high that no part of today's build reads it
+
+### S08-4 `reddit` in the CHECK of `thread_comments`
+- Kind: removal (found while following the Highlights on comments; the file belongs to another share)
+- What / which older thing it serves: stored Reddit comments, which Threadsift no longer reads or keeps.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`, `migrations/meta/0008_snapshot.json:2834`, `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit"). `test/restore-row-rules.test.ts` leaves `reddit` out of its `thread_comments` values, while its `threads` values include it; add it there afterwards.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts`), and the CHECK of `threads` already allows only `x`. `migrations/0002_one_digest.sql:153` deleted every Reddit row. The widened literal came with 71e9f1fc (30 December 2026, #1441), because that migration did not rebuild the table.
+- Must keep working: the CHECK itself stays as `source = 'x'`, like the one of `threads`, and refuses any other Source.
+- Needs a step first: it goes with the single baseline. Read-only check: `select count(*) from thread_comments where source = 'reddit'` must answer 0.
+- Confidence: high
+
+## Looked old but stays
+- `highlight-places.ts:36-48,139-141` (`WITHDRAWN_HINT`, `placeWithdrawn`): when the Daily check cuts a deleted X post out of a text and `heldBySource` cannot prove where a Highlight moved, this keeps a later refresh or Restore from attaching it to other words (6a78d6a0, #1324). `0002_one_digest.sql:149` writes the same marker, but is not its only writer.
+- `highlight-places.ts:43` (`row.start ?? row.hint`): a Highlight that lost its place has no `start`, and a later refresh can find its words again.
+- `highlight-restored.ts`: a Restore anchors the restored Highlights again; the limit on bytes is for large Items.
+- `highlights.ts:68-70`: refuses a corrupt row.
+- `highlights-page.ts` and the index `highlights_created_at`: the query plan of a page with the same shape uses this index and `notes_updated_at` on both sides of the merge.
+- `highlight-save.ts` / `highlights.ts` (`existing`): a repeated save after a lost answer finds its own Highlight.
+- `highlights.note_revision` default 0: `highlightInsert` leaves the column out.
+- `image-serving.ts:35-37`, `post-text.ts:46-68`: refuse damaged rows, foreign keys and missing files.
+- `image-download.ts:44-85` (percent escapes, whitespace, parameters in `data:` addresses): web pages send such pictures today.
+- `item-detail.ts:25` (`commentsRead` left out when null): `digest-publish.ts:112` stores null for a Digest that read no comments.
+- `item-detail.ts:84-88` (`readAgainOnce`): a refresh can replace the text file between the two reads.
+- `item-filters.ts`, `item-selection.ts`: views, sorts, the `url` filter and all three cursor forms are written and read by today's build or the API for agents.
+- `item-view-columns.ts:24` (`excerpt`): `web/src/frame/ItemArt.tsx` shows it through `coverTextOf`.
+- `item-insert.ts:31` (`itemAddressFor`): takes a user name and password out of a pasted address.
+- `item-publish.ts:62,77` (`unread`, `keepsText`): a refresh that finds only a title keeps the text the Item holds.
+- `item-revision-triggers.ts:10` (`generation` in `LINKED_COLUMNS`): a Digest counts only at the Item's generation, so the title in a Related Items list can change with it.
+- `item-revision-triggers.ts:107-114` (`tables`): the tool that writes the triggers for a rebuilt table uses it.
+- `item-rows.ts:30-44` (`namedFilesMissing`): a Restore of an Export whose file was missing.
+- `item-withdrawal.ts:48-66` (`absent`, `refetch`): two current results of the Daily check.
+- `made-picture.ts`, `media-removal.ts`, `media-writes.ts` (`made:codex`, position 1000, pause of an hour): the feature of 31 December 2026 (#1457).
+- `media` rows with the outcome `failed`: `withdrawal-read.ts:71` needs them to remove the address of a deleted photo, and `made-picture.ts:45` counts empty answers with them.
+- `notes.ts:29` (`NEVER_SAVED`): an Item without a Note.
+- `pasted-text.ts:74` (`not-reddit`): refuses a pasted text for an Item of another Source.
+- `post-text-files.ts:20-30`: short texts stand in the row and long ones in a file, today.
+
+## Files
+- src/features/item/core/highlight-places.ts: read
+- src/features/item/core/highlight-publish.ts: read
+- src/features/item/core/highlight-removal.ts: read
+- src/features/item/core/highlight-restored.ts: read
+- src/features/item/core/highlight-save.ts: read
+- src/features/item/core/highlights-page.ts: read
+- src/features/item/core/highlights.ts: read
+- src/features/item/core/holds-content.ts: read
+- src/features/item/core/image-download.ts: read
+- src/features/item/core/image-serving.ts: read
+- src/features/item/core/item-detail.ts: read
+- src/features/item/core/item-filters.ts: read
+- src/features/item/core/item-insert.ts: read
+- src/features/item/core/item-opened.ts: read
+- src/features/item/core/item-publish.ts: read
+- src/features/item/core/item-reading.ts: read
+- src/features/item/core/item-revision-read.ts: read
+- src/features/item/core/item-revision-triggers.ts: read
+- src/features/item/core/item-rows.ts: read
+- src/features/item/core/item-search.ts: read
+- src/features/item/core/item-selection.ts: read
+- src/features/item/core/item-view-columns.ts: read
+- src/features/item/core/item-withdrawal.ts: read
+- src/features/item/core/made-picture.ts: read
+- src/features/item/core/media-reads.ts: read
+- src/features/item/core/media-removal.ts: read
+- src/features/item/core/media-writes.ts: read
+- src/features/item/core/notes.ts: read
+- src/features/item/core/pasted-item.ts: read
+- src/features/item/core/pasted-text.ts: read
+- src/features/item/core/picture-request.ts: read
+- src/features/item/core/post-text-files.ts: read
+- src/features/item/core/post-text.ts: read

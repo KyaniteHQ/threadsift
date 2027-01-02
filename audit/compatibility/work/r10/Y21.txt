@@ -1,0 +1,125 @@
+# Y21
+
+### Y21-1 Named import cursors (`imports`) have no caller left
+- Kind: removal
+- What: the store "a text of yours under a name" that `POST /api/v1/items/batch` writes through `import` and `GET /api/imports/{name}` reads. It served the web Import page and the bookmark sync of older bots (names `x-bookmarks`, `x-bookmarks-all`, `page`, `all`).
+- Places: `src/features/paste/core/import-cursor.ts:1-67` (whole file); `src/core/contract/import-contract.ts:5-38` (names, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`), `:64`, `:68-72`; `src/core/contract/batch-wire.ts:17`, `:33`; `src/features/paste/core/batch-paste.ts:39`, `:266`, `:284-288` (`pasteAll`), `:295`; `src/features/paste/http/import-route.ts`; `src/features/paste/http/batch-routes.ts:41`, `:46`, `:54` (text); `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151`; `src/features/backup/http/restore-route-text.ts:41`, `:71`; `docs/architecture/export-backup-and-restore.md:44`; the cursor cases of `test/batch.test.ts` (from `:161`, and the `import` fields from `:43`), `test/token-budget.test.ts:66-113`, `test/restoring.test.ts:41`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`, `test/restore-limits.test.ts:105`.
+- Proof: nothing in `web/`, `extension/`, `bot/` or `skills/` sends `import` or reads `/api/imports/{name}`. The bot script uses only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which is another route and another table (`bookmark_window`); commit a6bbff8a moved the bot's sync to that window. The web caller `web/src/import/import-api.ts` went with the Import page in 623d12bd, and the server half stayed. `skills/threadsift-api` does not name the feature, and its read address is outside `/api/v1`.
+- Doubt to test: the description of the public batch route still offers `import`, so an agent of a third party could use it. That is the only thing lost. `BookmarkWindow*`, `BOOKMARK_IMPORT` as the path of the window, `bookmark_window` and `BATCH_LINKS_MAX` stay. After the removal, decide whether an unknown `import` key is refused or ignored.
+- Needs a step first: install the current bot, so that no older one still sends `import`. The table leaves the Export, so make a fresh Export afterwards.
+
+### Y21-2 The reserved import name `x-bookmarks-marker`
+- Kind: removal (falls with Y21-1)
+- What: `ImportNameSchema` refuses the name of the bookmark window, so that a named cursor cannot take the address of the window.
+- Places: `src/core/contract/import-contract.ts:17-19`
+- Proof: it only separates the named cursors from the window. Without Y21-1 there is no name to refuse. If Y21-1 is rejected, this stays, because both routes share the path `/api/imports/…`.
+- Needs a step first: none besides Y21-1
+
+### Y21-3 A stored Look value that this build does not know becomes the default
+- Kind: removal
+- What: `storedLook`, which `lookOf` calls for each read, turns an unknown stored value into the default of its setting. It serves rows that an older build wrote, such as the Styles `library`, `broadsheet` and `workbench`.
+- Places: `src/features/access/core/instance-look.ts:11-13` (`lookOf`); `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `: LOOK_SETTINGS[key].default`)
+- Proof: both writers of `instance_look` (`initializedLook`, `writeLook`) get values that `LookValuesSchema`, a strict object of today's enums, has accepted (`src/features/access/http/look-routes.ts:29`, `:38`). A Restore does not write the table (`test/backup-tables.test.ts:34`, `destination-owns`). The old Styles left the enum in 5218ebc4, and no migration after the baseline touches `instance_look`. `knownLook` already builds the same object and leaves out what it does not know, so `lookOf` can use it.
+- Needs a step first: in each Instance pick a Style, Theme, Images and Width once, or delete rows of `instance_look` whose value is not an option of today. Delete the rows with the keys `font`, `accent`, `density`, `justify` and `hyphenation` too: nothing reads them.
+
+### Y21-4 `initialize`: a browser gives its own Look to the Instance
+- Kind: unsure
+- What: on start the browser sends each choice that its cache holds and the Instance does not. It came with the move of the Look from the browser to the Instance (2c719f20) and filled the Instance from browsers of the build before.
+- Places: `src/features/access/core/instance-look.ts:23-31` (`initializedLook`); `src/features/access/http/look-routes.ts:24-32`; `web/src/look/look-api.ts:21-26`; `web/src/look/look-queue.ts:43-49` (`initialized`), `:193-204` (`missing`, `filled`); `test/look-routes.test.ts:42-54`
+- Proof so far: in today's build a pick is first stored as a waiting choice and then cached (`web/src/look/use-settings.ts:119-125`, `look-queue.ts:220-233`). A choice that did not reach the Instance is sent again by `sendWaiting`, and `firstRead` skips it (`refused.latest(key) === undefined`). A browser that opens an Instance for the first time has no cache, so the test title describes the old move.
+- What remains: a new, empty Instance at the same address as an earlier one. The Look is not in the Export, so after a reinstall with a Restore the browser brings back up to four choices. A full browser storage that refuses the waiting entry but takes the cache entry is a second, very narrow case. If the owner does not want this, all of it goes, and he picks the four settings again after such a reinstall.
+- Needs a step first: open Settings once in the browser with the right Look, so that the Instance holds all four values.
+
+### Y21-5 The Highlight status `ambiguous`
+- Kind: removal
+- What: the stored difference between a passage that is gone and one that now stands in several places. It fed the field `reason` of an unattached Highlight, which older clients read.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`); `src/core/contract/highlight-anchor.ts:18`, `:89`; `test/restore-row-rules.test.ts:60` uses the list
+- Proof: d912940c removed `HIGHLIGHT_REASONS` and `reason` from the answer. Every reader now asks only whether the status is `attached` (`src/features/item/core/highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`). The one place that asks for `gone`, `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`), also wants an empty prefix, an empty suffix and a `hint` above 0, the mark that `reanchoredPost` writes. `anchorIn` can answer `gone` for both cases. The ambiguous case itself stays: the Highlight still becomes unattached and is anchored again later.
+- Needs a step first: `update highlights set status = 'gone' where status = 'ambiguous'` in each Instance, then a fresh Export, because Restore checks the value.
+
+### Y21-6 `callbackHash is not null` in the wait for the Bot's test answer
+- Kind: removal
+- What: `readTask` takes a task only when it has a callback hash. It protected the wait from a task that a Restore had put under the same id, when Exports still carried AI tasks (a9a050a2).
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` (and the imports `and`, `isNotNull`, `:1`)
+- Proof: the only caller waits for an id that `startBotTask` has just inserted, always with `callbackHash: credential.hash` (`src/features/ai/core/bot-task-start.ts:88`), and no write sets the column back to null (`credentialRenewed` sets a new hash). Since d912940c an Export carries no AI tasks (`test/backup-tables.test.ts:50`, `work-in-flight`), and the id is `autoIncrement` (`src/core/schema/ai-task-tables.ts:12`), so no other task gets it. A task that a Restore deleted is still answered by `task === null` at `:120`.
+- Needs a step first: none
+
+### Y21-7 `kindForBot` in the answer of a task read
+- Kind: removal
+- What: the Bot gets a Tidying as `proposals`, because its installed skill refuses the kind `tidy`.
+- Places: `src/features/ai/core/ai-task-read.ts:7`, `:38`; the function is `src/features/ai/core/bot-task-kinds.ts:25-27`, its second caller `src/features/ai/core/bot-task-send.ts:9`, `:62`; the reason is `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27` plans it
+- Proof: `task.kind` is `tidy` in today's build, and only the older skill needs another word. The list of kinds in `bot/skills/threadsift/SKILL.md:61` has `proposals` but not `tidy`.
+- Needs a step first: release a Bot skill that knows `tidy` and install it, in the same step as the removal. Otherwise the Bot refuses each Tidying.
+
+### Y21-8 The test of the migration `0002_one_digest`
+- Kind: removal
+- What: it builds a library of the schema before 0002 and converts it.
+- Places: `test/one-digest-migration.test.ts` (whole file); with the other three migration tests it is the only user of `test/migration-fixtures.ts`
+- Proof: with one baseline there is no earlier schema to convert. No test of today's behaviour is in the file.
+- Needs a step first: the one baseline of `roadmap.md` item 1, and with it the one conversion of the owner's databases.
+
+## Looked old but stays
+
+- `src/core/contract/share-address.ts`: every notice has a writer in `share-routes.ts`; `saved` and `refreshed` are both current results.
+- `src/features/ai/core/ai-task-read.ts:22` (`unsupported`): refuses a task without a readable description; it recognises no old form.
+- `src/features/ai/core/bot-verify-wait.ts:22-31`, `:94`: the refusal is free text in the database, and `abandoned` (Bot changed during the test) needs the `unreachable` fallback. `no-json` is never stored for a test task, but the type of `answeredDigest` uses it.
+- `src/features/ai/core/bot-verify-wait.ts:66`, `:69`: a task without a job never is `answered` or `reported`, but `stateOf` is shared and the switch has to name them.
+- `src/features/item/core/item-insert.ts:31`: looks like a second check behind `save-link.ts:122`, but the batch passes the address as sent (`batch-paste.ts:207`), and this line removes a name and password.
+- `src/core/schema/alias-tables.ts:14` (`item_aliases_item`): no query names it, but the delete cascade from `items` uses it. `address` is read by `link-naming.ts:123`.
+- `src/core/contract/highlight-contract.ts:41` (`hint`): the last known place of an unattached Highlight, and the mark of a withdrawn one.
+- `src/features/github/core/repository-asked.ts:13`: "not-found" without a token is the answer for a repository that may be private.
+- `web/src/paste/paste-card.ts:53-73`: every read cause has a writer today.
+- `web/src/kit/TokenReveal.tsx:29`, `:30`, `:42` and `web/src/kit/OwnerKeyField.tsx:43`: both looks are used, in Settings and on the pages for Bot setup and sign-in.
+- `web/src/frame/FilterDialog.tsx:13`, `:42`: the default `done` is the library's, `children === null` the Highlights page's.
+- `web/src/paste/batch-run.ts:26`: the second send answers a lost connection, not another build.
+- `src/core/contract/addresses.ts:102`, `:113`, `:117`: 6to4, 2002::/16 and NAT64 are old networks, but the check refuses private addresses behind them.
+- `test/item-withdraw-neighbour.test.ts:30` (`made:codex`, position 1000): the current mark of a made picture (`media-removal.ts:8`).
+- `test/fetch-read.test.ts:280` (512 KB): the current default limit of `fetch-guard.ts:16`, which the article read exceeds on purpose.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/src/core/contract/share-address.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ReadingLanguagePicker.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/import-cursor.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-spend.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/repository-asked.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/tidied-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-library-view.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/batch-run.ts`: read
+- `~/.cache/threadsift-compat/src/test/one-digest-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetchers/first.mts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/FilterDialog.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-insert.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/paste-card.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyField.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/WithBreaks.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-read.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderTokenRefused.tsx`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-0.svg`: read
+- `~/.cache/threadsift-compat/src/test/session-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetch-read.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-withdraw-neighbour.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-highlights.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/page-unreadable.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/PastedText.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/passkey-site.ts`: read
+- `~/.cache/threadsift-compat/src/test/reader-thread-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-say-once.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/caught-refusal.case.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/addresses.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/TokenReveal.tsx`: read
+- `~/.cache/threadsift-compat/src/test/sweep.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-picks.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-wait.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-ports.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/waiting-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-token.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/instance-look.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-thread.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/sealed-credential.ts`: read
+- `~/.cache/threadsift-compat/src/drizzle.config.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/meta-refresh.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/http/topic-list-route.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/highlight-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/alias-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/page-read-timeout.ts`: read

@@ -1,0 +1,277 @@
+<!-- nearest known entries: T05-2, T01-1, T07-4 -->
+### P01-1 The chain of nine migrations
+- Kind: removal
+- What: `0001` to `0008` bring a database made by an earlier build up to today. `0000` still creates an older schema so that they have something to change.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/_journal.json` (9 entries), `migrations/meta/0008_snapshot.json`; planned in `roadmap.md` item 1 ("Finish the one baseline of the migrations").
+- Proof: An empty database needs only the final tables, indexes, triggers and seed rows. The real new objects (`passkeys` and its challenge table, `waiting_links`, `search_vocab`, `tidyings`, `tidied_items`, the `copy_*`, `note`, `note_revision`, `caller`, `title`, `language` and `from_comments` columns) move into the baseline. The runners `src/targets/node/database.ts:49` and `src/targets/worker/migrate.ts` stay.
+- Needs a step first: Run today's build on every Instance until `0008` is applied, then take a fresh copy or Export. The runners apply every file name missing from `d1_migrations`, so a renamed baseline would run on a filled database and fail on the existing tables. So each kept database needs its `d1_migrations` rows rewritten to the baseline's name, and any schema difference (P01-6, P01-7, P01-10) applied by hand, or its library brought over another way. Every earlier Export becomes impossible to restore, because Restore compares the migration.
+
+<!-- nearest known entries: T05-3, T08-9, T05-2 -->
+### P01-13 Dry run of a migration on an existing database
+- Kind: removal, my choice
+- What: A tool applies pending migrations to a copy of an existing database and can check a rollback file.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:64-77` and the rollback steps at `:179-193`; the advice on converting filled tables in `docs/architecture/database-and-search.md:34-41` and on the previous Worker at `:44-46`.
+- Proof: A new Instance never needs it, and no script or CI job runs it. He loses the rehearsal of his next schema change on real data, and it can also help with the step of P01-1.
+- Needs a step first: Move the kept databases to the baseline first, if he wants to rehearse that.
+
+<!-- nearest known entries: T05-5, T08-1, T07-2 -->
+### P09-17 How to bring back a zip from before the change to one Digest form
+- Kind: removal
+- What / which older thing it serves: Two passages of the guide name the last build that restores the older zips, by its image tag, and give the steps to convert such a zip through that build.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker".
+- Proof: The text names one older build (`sha-0bc2eac...`) and its zips. Today's build refuses such a zip by its migration, and no zip of today's build needs these steps.
+- Needs a step first: Convert each library that exists only as such an older zip or Daily copy, then make a new Export of it.
+
+<!-- nearest known entries: T05-14, T08-2, T30-14 -->
+### P11-9 Doc line about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: Tells what happens to passkeys after a rollback to a build without them.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: The line speaks only about running an earlier build on today's database: "A build from before passkeys leaves them in the database, and its key change does not remove them. After a rollback and a new owner key, remove each passkey once the newer build runs again." Today's build removes every passkey with each new key (`owner-keys.ts:234`), which line 22 of the doc already says.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-9, T05-10, T01-1 -->
+### P13-2 Column `applied_at` of the migration ledger, and the automatic rollback that reads it
+- Kind: removal, my choice
+- What / which older thing it serves: The time of each migration. Only the live deploy reads it, to decide whether the Worker build before this one may be put back.
+- Places: `src/targets/node/database.ts:53`, `src/targets/worker/migrate.ts:25`; the one reader is `tools/live-deploy.sh:74`, in its rollback part (`previous`, `version`, and everything after the failed session check). The same script runs `cf d1 migrations apply` at `:54`, only for that rollback. `test/live-deploy.test.ts`; `docs/architecture/decisions-and-evidence.md:104`; "The live demo" in `docs/architecture/ci-releases-and-rollback.md:193`.
+- Proof: The app reads only `name` (`database.ts:58`, `migrate.ts:37`, `export-format.ts:161`), and nothing in a container reads the time at all. The Worker applies its own migrations (`migrate.ts:60`, called by `handlers.ts:32`); `decisions-and-evidence.md:104` says that the live deploy still migrates first "because its rollback must know the time of the last migration".
+- What he loses: a live deploy that fails its check stays failed until the next deploy, instead of going back to the previous Worker by itself. The column goes only together with the rollback. As long as he runs `cf d1 migrations apply` against any database, the table should keep the shape of that tool, so keep the column then. `name` with its UNIQUE rule stays: it refuses the second of two isolates that migrate at once.
+- Needs a step first: none. Existing databases keep the column, because the table is made with `IF NOT EXISTS`; it has a default, so it does no harm there.
+
+<!-- nearest known entries: T05-3, T08-7, T01-2 -->
+### P23-15 Chain of migrations: doc rules that only serve converting filled tables
+- Kind: removal, my choice
+- What / which older thing it serves: advice for migrations that carry existing rows along: carry over `sqlite_sequence`, create triggers again, measure text with NULs replaced, copy a table on D1, free room, CHECK names after a rename.
+- Places: `docs/architecture/database-and-search.md:36-37`, `:39-40`, `docs/architecture/ci-releases-and-rollback.md:64-69`
+- Proof: with one baseline and empty storage no table is rebuilt or copied. The advice serves the conversion of data that an earlier build stored. Lines 35, 41 and 42 of the first file are about generating any migration and stay. The owner loses written-down traps that he needs for the one conversion that is still ahead, and for each later one.
+- Needs a step first: do the conversion to the new baseline first; the text helps with it.
+
+<!-- nearest known entries: T05-1, T08-9, T05-2 -->
+### P23-16 Dry run of a migration and its rollback file
+- Kind: removal, my choice
+- What / which older thing it serves: a tool that applies pending migrations to a copy of a filled database and, with `--rollback`, checks that a hand-written file turns the schema back for the older build.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts` (`rolledBack` at `:189`, `runInTransaction` at `:177`), `docs/architecture/ci-releases-and-rollback.md:71-77`
+- Proof: no workflow, package script or test calls either file (`git grep` finds only the doc and the tool itself). No rollback file exists in the repository. The `--rollback` half serves only a return to an older build. The other half compares an old database with its converted form. The owner loses the check before a conversion.
+- Needs a step first: use it for the conversion to the new baseline, then remove it. The `--rollback` half can go now.
+
+<!-- nearest known entries: T05-6, T08-9, T08-7 -->
+### P23-17 Rollback to an older build: guide
+- Kind: removal, my choice
+- What / which older thing it serves: steps to run an older image or Worker again, also after a migration that the older build does not understand.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-192` (`:190-192` speak only of older builds on a newer schema), `:141` ("the rollback floor", and "the Extension and bot versions this Instance expects"), `docs/architecture/decisions-and-evidence.md:95`
+- Proof: the text has no effect on a run of today's build. The section on copying a container's database file (`:195-200`) is needed for any backup and stays; lines `:190` and CHANGELOG link to it. The owner loses the written way back after a bad release; the alternative is a fix on `main`, or a copy of the data from before the update.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-9, T05-10, T05-6 -->
+### P23-18 Rollback of the live demo inside the deploy job
+- Kind: removal, my choice
+- What / which older thing it serves: when the new Worker does not answer, the script puts the previous Worker version back, but only when no migration has run since that version was deployed.
+- Places: `tools/live-deploy.sh` (`previous`, `version`, and everything after "cf deploy failed. Checking whether this run went live."), `test/live-deploy.test.ts`, `docs/architecture/ci-releases-and-rollback.md:193`, `:54` (second sentence), `docs/architecture/decisions-and-evidence.md:104` (last sentence)
+- Proof: it serves no particular older version, and a failed deploy is a real event of today, so this is a choice and not dead code. The check of `/api/session` and the stop when the database is missing are needed and stay. The separate `cf d1 migrations apply` step before the deploy is justified in the docs only by this rollback, because the Worker applies its own migrations at its first request. The owner loses the automatic return of the demo; after a bad deploy it stays broken until the next fix.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-1, T08-9, T05-2 -->
+### P24-1 `--rollback` of the migration dry run
+- Kind: removal
+- What / which older thing it serves: it proves that a hand-written SQL file turns a migrated database back into the schema of the earlier build. Its only use is to run an older build on the owner's data again.
+- Places: `tools/checks/migration-compare.ts:16` (`SequenceSchema`), `:66-77` (`sequencesOf`), `:171-212` (`sameText`, `runInTransaction`, `rolledBack`); `tools/checks/migration-dry-run.ts:17`, `:20`, `:76`, `:88`, `:104`; `docs/architecture/ci-releases-and-rollback.md:73` (second sentence), `:192` ("Undo a schema with a rollback file")
+- Proof: `rolledBack` has one caller, `migration-dry-run.ts:104`, reached only with `--rollback`. The repository holds no rollback file, and no script, workflow, devenv task or test runs the tool; only the doc names it. It came with migration 0016 (60599b73, 2026-11-28), whose rollback file is gone.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-2, T08-9, T05-1 -->
+### P24-2 The migration dry run itself
+- Kind: removal, my choice
+- What / which older thing it serves: it applies pending migrations to a copy of an older database and lists what changed in each table. With an empty library and one baseline there is nothing pending.
+- Places: `tools/checks/migration-dry-run.ts` (whole file), `tools/checks/migration-compare.ts` (whole file), `docs/architecture/ci-releases-and-rollback.md:71-77`
+- Proof: nothing imports or runs either file (`git grep migration-dry-run`: only the tool and that doc). `--seed` cannot work with one baseline: `seeded` (`migration-dry-run.ts:36-59`) applies `files.slice(0, -1)`, which is then empty. Tried in a copy with only `0000_library.sql`: a seed that inserts a row ends with `no such table`. He loses a ready comparison of rows and schema for a later schema change.
+- Needs a step first: do the one conversion of his Instances first, because this tool can check it on a copy of a container's database file.
+
+<!-- nearest known entries: T05-10, T05-9, T26-5 -->
+### P24-4 Refusal of a migration before the build
+- Kind: removal, my choice
+- What / which older thing it serves: the check protects the older Worker that is still live: "a failed build leaves the running Worker on a schema it does not know". It matters only while an older build runs on the newer schema.
+- Places: `tools/checks/automation.ts:23-26` (`PLACED_BUILD`, `MIGRATION`), `:99-131` (`commandsOf`, `withoutRemarks`, `unitsOf`, `earlyMigrations`), `:226`; `RUNS_COMMANDS` `:12-18` (keep `WORKFLOW`); `test/check-automation.test.ts` (`describe("a migration of a real database")` and the migration lines of the last case); `docs/architecture/development-environment.md` (`check:automation` finds three mistakes)
+- Proof: today's build does not need the order, because each Worker applies its own migrations before its first request (`src/targets/worker/migrate.ts`, `docs/architecture/decisions-and-evidence.md:104`). He loses a guard for the demo: after a wrong order and a failed build, the live demo can fail until the next good deploy. `tools/live-deploy.sh:53-54` already builds first and can stay so. The two other checks of the file (secrets, private files in the image) stay.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-11, T28-11, T28-9 -->
+### P25-5 submitting the Extension to the stores alone, before the first stable release
+- Kind: unsure
+- What / which older thing it serves: A manual run of the release workflow can submit only the Extension at a version below 1.0.0. It exists for the time before `v1.0.0` and refuses itself for good once a stable tag exists.
+- Places: `tools/extension-alone.ts:1-27`; `tools/extension-stores.ts:5`, `:29` (`submit <X.Y.Z>`), `:43` (last words of the message), `:59-69` `refuseUploadAlone`, `:178-180`; `.github/workflows/release.yml:12-15` `extension_version` and `:353`; `test/extension-alone.test.ts`; `docs/architecture/ci-releases-and-rollback.md:157-162`. `beforeFirstStable` stays while `tools/release.ts:164` uses it.
+- Proof: Today it can still be reached: the package is at 0.9.2, no `v*` tag exists, and `refusalAlone` allows exactly this (`extension-alone.ts:11-27`). It is also the only way in the repository to bring a store-installed Extension up to date before `v1.0.0`. From the tag `v1.0.0` on `extension-alone.ts:23` refuses every call, so all of it is dead then. No older build reads it.
+- Needs a step first: release `v1.0.0`, or decide that no Extension goes to the stores before it. If his own Extension comes from a store, submit its last update first.
+
+<!-- nearest known entries: T05-11, T07-4, T19-12 -->
+### P26-1 Patch releases refuse a changed migration
+- Kind: removal, my choice
+- What / which older thing it serves: `release.ts` compares `migrations/*.sql` with the newest stable tag of the same minor line and refuses a patch release when one changed. It serves an install of an older patch that follows the image tag `1.4`; it is a promise about future updates between builds.
+- Places: `tools/release.ts:44-68` (`patchBaseline`, `refuseMigrations`), `:34`, `:116-122`, `:184` (`fetchMissing`, `fetchTag`, the call), `:130` (the words "with no migration file changed since it"), `:164-176` (second half of `check`, which `pnpm run check:versions` runs); `tools/release-git.ts:8` (`MIGRATION_FILES`), `:83-113` (`hasCommit`, `fetchTag`, `migrationChanges`); `tools/release-versions.ts:85-88` (`beforeFirstStable`, whose other user is `tools/extension-alone.ts:20`). Doc: `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: The rule changes nothing in what a build does, because every start applies its own migrations (`src/targets/node/database.ts:49`, `src/targets/worker/migrate.ts:60`). It came with bef6b4c2 (#826). No stable tag exists (`git tag` shows only `bot-v*`), so `patchBaseline` has never returned a baseline: today it returns undefined or throws, and `check` returns at line 164 because 0.9.2 is below 1.0.0. The version-order part, "a patch needs a stable release of its minor line" (`:45-57`), is separate and can stay as a plain refusal without a baseline.
+- What he loses: the promise that a move within `1.4.x` never migrates the database, so going back one patch by image tag would no longer always be safe.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-9, T05-10, T05-6 -->
+### P26-2 Automatic return of the live demo to the earlier Worker version
+- Kind: removal, my choice
+- What / which older thing it serves: After a failed deploy, the script puts all traffic back on the previous build. It refuses when a D1 migration is newer than that build, because an older build may not work on a newer schema.
+- Places: `tools/live-deploy.sh:19-31` (`deployments`, `single_version`, `serving_version`), `:49` (`previous`, `version`), `:55-56` and `:61-66` (`deploy_status` handling that only leads to the rollback), `:68-94` (everything after the check); `test/live-deploy.test.ts:18-32` (fake deployments) and the rollback cases from `:124`; `docs/architecture/ci-releases-and-rollback.md:54` (last clause) and `:193`.
+- Proof: Lines 68-94 act only on an earlier build. The current build's own work ends at `:61-62`, where it is deployed and answers 200. The code came with 5266bb0e (#743) and is a general mechanism, not support for one particular old version. Unlike dead code, a current failure can trigger it: a deployed Worker that does not answer `/api/session`.
+- What he loses: a broken deploy leaves the public demo down until the next good deploy or a rollback by hand. Keep the `/api/session` check and a failing exit code. Keep the database lookup (`:45-47`) too, because it stops `cf deploy` from creating an empty database (doc line 60).
+- Needs a step first: none
+
+<!-- nearest known entries: T05-10, T05-9, T09-1 -->
+### P26-3 The live deploy migrates D1 before the new Worker is live
+- Kind: removal, my choice
+- What / which older thing it serves: `cf d1 migrations apply` runs before `cf deploy`, although the new Worker applies its own migrations. Its documented reason is the rollback to the earlier build (P26-2).
+- Places: `tools/live-deploy.sh:54`; `test/live-deploy.test.ts:34`, `:85`, the case "publishes nothing when a migration fails" and the order check in "applies the D1 migrations first"; `test/d1-migrations.test.ts:11` ("with the command of the live deploy"); `docs/architecture/decisions-and-evidence.md:100` ("the deploy uploads after it has applied the live migrations") and `:104` (last two sentences); `docs/architecture/ci-releases-and-rollback.md:53`. The step name in `.github/workflows/gate.yml` ("Migrate the live database and deploy the live Worker") is also read by the command at `ci-releases-and-rollback.md:127`, so change both together.
+- Proof: `src/targets/worker/handlers.ts:32` calls `migrate(env.DB)` before the first request, job or tick, and an install by the Cloudflare button has no other path. `decisions-and-evidence.md:104` says the live deploy still migrates first "because its rollback must know the time of the last migration". The early step also makes the old Worker serve on the new schema until `cf deploy` finishes, which is deploy overlap.
+- What he loses: a migration that fails on the real database now stops the job before it publishes anything. Afterwards the new Worker would go live, answer an error, and fail the `/api/session` check.
+- Needs a step first: remove P26-2 in the same change, because the rollback's date check depends on this step
+
+<!-- nearest known entries: T05-10, T26-5, T08-12 -->
+### P28-10 The check that refuses a migration before the build
+- Kind: unsure
+- What / which older thing it serves: `earlyMigrations` refuses a script that migrates a real database before the build, because a failed build would leave the Worker that is already running, an older build, on the new schema.
+- Places: `tools/checks/automation.ts:23-26,118-134` and its use at `:226`; `test/check-automation.test.ts:21,27-29,78-125` and the cases at `:148-151`
+- Proof: its only effect is to protect the older build that still serves; the new build migrates by itself (`src/targets/worker/migrate.ts:60`). Against removal: it guards the order of the normal deploy (`tools/live-deploy.sh:53`), where a build that fails is a failure of today, and without the check such a mistake would stop the running Instance until the next good deploy. If the live deploy stops migrating by itself (`docs/architecture/decisions-and-evidence.md:104` says it does so only for its rollback), nothing is left for the check to guard.
+- Needs a step first: decide first whether the live deploy keeps its own migration step.
+
+<!-- nearest known entries: T05-5, T08-1, T07-2 -->
+### P28-11 The guide names an old image that restores old copies
+- Kind: removal
+- What / which older thing it serves: three sentences tell how to bring back a zip from before the change to one Digest form, with the image `sha-0bc2eac...`, and then convert it. (Found while following the Daily copy.)
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker."
+- Proof: only an Export of an earlier build needs that image, and 71e9f1fc added the text together with that change. Once the migrations are one baseline, the last step ("the start converts the library") no longer works. The sentence before it, that a Restore needs a build with the same database, describes the check of today and stays.
+- Needs a step first: make a fresh Export or Daily copy of every real library with the current build and restore it once as a proof, because the older copies are lost afterwards.
+
+<!-- nearest known entries: T05-9, T05-10, T05-6 -->
+### P31-14 The live deploy puts an earlier Worker back
+- Kind: removal, my choice
+- What / which older thing it serves: `tools/live-deploy.sh` returns all traffic of the demo to the build before, and first checks that no migration came after it, because "the earlier code may not read the new schema".
+- Places: `tools/live-deploy.sh:49,68-94` (and the helpers `single_version`, `serving_version`); `test/live-deploy.test.ts:16-45` (parts of the stand-in), `:135-141,152-177`; `docs/architecture/ci-releases-and-rollback.md` (section Rollback, "The live demo")
+- Proof: it serves no particular old build. It is a general way to run an older build again, and it helps a real failure of today: a deploy that does not answer. If it goes, a failed deploy of the live demo stays down until the next good deploy or a rollback by hand. The checks that stop a deploy (`:45-47`, build before migration, the `/api/session` check) stay.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-8, T05-7, T01-2 -->
+### P36-2 Rule that tells agents to keep old clients and versioned stored data working
+- Kind: removal
+- What / which older thing it serves: Two examples in the vendored TypeScript skill ask for forward-compatible wire parsing "so forward-compatible changes don't break old clients", and for persisted JSON as a "versioned blob".
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294` and `:295`; record the change in the "Local changes" list of `.claude/skills/typescript-best-practices/UPSTREAM.md:9-22`
+- Proof: They contradict `AGENTS.md:46` ("Until v1.0.0 nothing serves an older build, an older client or an older tab"). The skill loads for every `.ts` and `.tsx` file (`SKILL.md:4`), so it makes agents write more of this burden. Threadsift has no proto or JSON-RPC wire format to which line 294 could apply. In line 295 only "versioned blob" goes; a guarded parse of stored JSON is still right.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-7, T01-2, T05-8 -->
+### P37-3 The rule that schema changes convert old data
+- Kind: removal, my choice
+- What / which older thing it serves: The rest of the same rule tells agents that "a schema change converts the owner's own Instances once" and to prove a conversion "with the edge values the old build accepted". It makes every agent write conversion code for data of an earlier build.
+- Places: `AGENTS.md:46` (first, third and fourth sentence)
+- Proof: It governs only data that an earlier build stored; a fresh Instance never runs a conversion. The part "nothing serves an older build, an older client or an older tab ... no code stays that reads the old form" is the rule against burden and stays. What he loses: the written duty that a later schema change carries his library over without losing an Item, Digest, Note or Highlight. If he wants to keep changing the schema before v1.0.0 with his real library in place, keep it, or say instead that he converts by hand outside the repository.
+- Needs a step first: his own Instances converted once and the single baseline in place (roadmap item 1).
+
+<!-- nearest known entries: T05-6, T08-9, T08-12 -->
+### Q10-21 Texts about older builds beside today's
+- Kind: removal
+- What / which older thing it serves: The minutes in which the previous Worker serves a migrated database, and the return to an older build.
+- Places: `docs/architecture/database-and-search.md:44-46` (Deploying beside the previous release); `docs/architecture/ci-releases-and-rollback.md:181,190-192`; `docs/architecture/decisions-and-evidence.md:95`; the sentence "The build that made it still restores it, and an update then converts that library" in `docs/architecture/export-backup-and-restore.md`.
+- Proof: They are text only. In those minutes writes of the old Worker can fail on a changed table. He then waits for the new Worker and repeats the write. After a bad update he goes back to the database copy made before it.
+- Needs a step first: none. For the rollback lines he decides first that he no longer goes back to an older build on a newer schema. The steps for the database copy stay.
+
+<!-- nearest known entries: T05-14, T08-2, T30-14 -->
+### Q13-3 Passkeys left by a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: a warning about rolling back to a build without passkeys and changing the owner key there.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: in today's build every new owner key removes every passkey (`removeAllPasskeys`, `src/features/access/core/passkeys.ts:53`, and line 22 of the same doc). Only a build older than 94d0bedd (`0003_passkeys.sql`) leaves them.
+- Needs a step first: none, if no own Instance is ever rolled back to before 94d0bedd. If one was and its key was changed there, remove its passkeys in Settings first.
+
+<!-- nearest known entries: T05-3, T01-1, T01-2 -->
+### Q13-8 Instructions for writing converting migrations
+- Kind: removal, my choice
+- What / which older thing it serves: rules that tell agents how to convert stored rows of an older build and to guard that conversion.
+- Places: `AGENTS.md:46` ("a schema change converts the owner's own Instances once", "A conversion loses no saved Item…", "Prove it with the edge values the old build accepted…"), and `AGENTS.md:26`; `docs/architecture/database-and-search.md:34` and `:36-40`; `docs/architecture/export-backup-and-restore.md:38`; `docs/architecture/ci-releases-and-rollback.md:64-69`; `docs/architecture/repository-layout.md:15` ("so a change to it needs a migration that converts the stored rows"); `CHANGELOG.md:15`
+- Proof: an empty install holds no rows to convert and no unfinished Restore. `database-and-search.md:34` points at the first four statements of `0008_highlight_note.sql`, a file that goes with the chain, so at least that sentence must change. Loss: with these rules gone, the next schema change has no written method for keeping a filled library, and the owner has to move it by Export and Restore, which today also refuses a zip of another migration. Keep them if he wants later migrations to keep data. `:35` (one snapshot, 30 seconds) and `:41` stay with the runner.
+- Needs a step first: every own database has applied `0008_highlight_note.sql` or has moved to the baseline.
+
+<!-- nearest known entries: T05-1, T08-9, T05-2 -->
+### Q13-9 Dry run of a migration
+- Kind: removal, my choice
+- What / which older thing it serves: a hand tool that applies pending migrations to a copy of an older database, compares the rows, and can prove a rollback file.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts` (whole files); `docs/architecture/ci-releases-and-rollback.md:71-77`, link at `:192`
+- Proof: no script, workflow, test or check starts it; the only references are these docs and the import between the two files. An empty database has nothing pending to compare. Loss: no rehearsal before a migration meets the real library. If Q13-10 goes and this stays, `--rollback` and `rolledBack` (`migration-compare.ts:189`) go alone.
+- Needs a step first: use it once for the move of the real databases to the baseline, if that move is done in place.
+
+<!-- nearest known entries: T05-6, T08-9, T08-7 -->
+### Q13-10 Running an older build on a newer database
+- Kind: removal, my choice
+- What / which older thing it serves: the guide for going back to an earlier build, with hand-written SQL that undoes a migration, and the "rollback floor" each changelog must name.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-193`, the words "the rollback floor" at `:141`, and the pointer in `AGENTS.md:76`; `docs/architecture/decisions-and-evidence.md:95`
+- Proof: nothing in the code reads these; no rollback file is in the repository. Loss: how to put an earlier image or Worker version back after a bad release. Smallest useful cut: drop `:191-192` (undoing a schema) and the rollback floor, and keep the two commands with "go back to the data from before the migration" (`:190`). Keep `:195-200`, which is how to copy the database file, and the automatic rollback of the live deploy (`:193`).
+- Needs a step first: none
+
+<!-- nearest known entries: T05-14, T05-10, T05-9 -->
+### Q13-16 "Creates the D1 database before it applies migrations"
+- Kind: removal
+- What / which older thing it serves: describes the removed deploy tool `tools/deploy-worker.ts`.
+- Places: `docs/architecture/one-codebase-two-install-targets.md:33`
+- Proof: `deploy` in `package.json` is now `cf deploy --force`. It applies no migration; the Worker does that itself (`decisions-and-evidence.md:104`). The sentence came with the old tool (4f97f244, e06d162f).
+- Needs a step first: none
+
+<!-- nearest known entries: T05-3, T10-13, T08-9 -->
+### Q5-12 The rules and tools for converting a filled database
+- Kind: removal, my choice
+- What / which older thing it serves: Future conversions of a filled database: the four opening statements for each migration, the table rebuild rules and the dry run on a copy.
+- Places: `docs/architecture/database-and-search.md:32-46`; `docs/architecture/export-backup-and-restore.md:38`; `docs/architecture/ci-releases-and-rollback.md:64` and `:71`; `tools/checks/migration-dry-run.ts`; `tools/checks/migration-compare.ts`.
+- Proof: No running build needs them. They matter only if a later migration converts stored data.
+- What he loses: The check on a copy before a migration touches his library. I advise keeping the two tools at least until the conversion of Q5-5 is done.
+- Needs a step first: Finish Q5-5.
+
+<!-- nearest known entries: T05-14, T08-2, T05-2 -->
+### Q6-14 Passkeys after a rollback to a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: A line of the docs tells the owner how to clean up after running a build that did not know passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: It describes only the meeting of today's database with that older build. Today's build removes all passkeys itself when the owner key changes.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-9, T05-10, T05-6 -->
+### Q7-15 Automatic return of the live demo to the previous Worker version
+- Kind: removal, my choice
+- What / which older thing it serves: After a failed deploy the script puts the previous build back in service, but only if that build was deployed after the newest D1 migration (#743).
+- Places: `tools/live-deploy.sh:49` (`previous`, `version`) and everything after the check of `deploy_status` (the migration time query, the deployment history check, `cf workers deployments create`); `test/live-deploy.test.ts`; `docs/architecture/ci-releases-and-rollback.md:54,193`.
+- Proof: It exists to run an older build again. Nothing of today's build needs it. He loses the automatic recovery: a broken deploy stays broken until he deploys again or chooses the previous version in the dashboard. The `/api/session` check after the deploy and the failing exit should stay.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-5, T08-1, T07-2 -->
+### Q9-17 "The last build that restores a zip from before the change to one Digest form"
+- Kind: removal
+- What / which older thing it serves: Zips that builds before 0002 made.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before …" to "… deploy the new release to the same Worker."
+- Proof: It names one old image (`sha-0bc2eac0…`) and the conversion at the start. After the baseline the new build no longer converts that library, so the steps would also be wrong.
+- Needs a step first: convert any old zip that you still want to keep, before the baseline lands.
+
+<!-- nearest known entries: T05-14, T08-2, T30-14 -->
+### Q9-20 Note about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: A rollback to a build without passkeys (94d0bedd).
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`.
+- Proof: It is text only. No supported build lacks passkeys once v1 starts from the baseline, and such a build could not open that database.
+- Needs a step first: none.
+
+<!-- nearest known entries: T05-11, T05-12, T19-7 -->
+### Q9-24 Release rules for "no stable release yet"
+- Kind: removal
+- What / which older thing it serves: The version numbers below 1.0.0.
+- Places: `FIRST_STABLE` and `beforeFirstStable` in `tools/release-versions.ts:10,85-88`; `tools/release.ts:82-87` (the first release must be 1.0.0) and the `beforeFirstStable(app)` half of `:164`; their tests.
+- Proof: Once `v1.0.0` exists, `first` is always false and no version is below 1.0.0. `FIRST_STABLE` is used elsewhere only by Q9-23.
+- Needs a step first: after `v1.0.0` is tagged.
+
+<!-- nearest known entries: T05-11, T05-6, T28-8 -->
+### Q9-25 A patch release may not carry a migration
+- Kind: removal, my choice
+- What / which older thing it serves: Later Instances that follow an image tag such as `1.4` and must be able to go back within it.
+- Places: `patchBaseline`, `refuseMigrations` and the second half of `check` in `tools/release.ts:44-69,116-121,164-176`; `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: It protects no present build; it is off below 1.0.0. Lost: the promise that a patch update is always reversible. Keep it if you want others to follow minor tags.
+- Needs a step first: none.
+

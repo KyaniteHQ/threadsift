@@ -1,0 +1,65 @@
+New removals: 3, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H07-9 -> T06-1 (v2 clarifies the conflict with T07-6). It separates undo at `test/restore-steps.test.ts:85-97` from the fabricated update and covers all four other files. Keep the initial mismatch refusal.
+- Q14-62 -> T07-4 with T06-2, R5-T01-1. The singleton query returns a row. A null aggregate requires an empty ledger, which neither target starts with after migration. Keep the initialization failure for missing results and the mismatch refusal. The journal index stays as type handling.
+- U2-163 -> T07-1 removes the whole `withTableLayout` helper and sole call if chosen. Otherwise fixing its table is fixture tidying only.
+- U3-17 -> R5-T07-12 and R5-T28-16 (also R5-T29-110). Both stay for type narrowing.
+- U5-43 -> T30-12 as extended in v3/T22.md. That edit removes the parameter, filter and spread from `searchPage`.
+- V32-16 -> R5-T07-12 and R5-T28-16 (also R5-T29-110). Preserve immediate continuation for available slices.
+
+## Changes to known entries
+None.
+
+## New entries
+### R6-T07-1 Fixed table in changedFirstLine
+- Class: C. Verdict: stays. Merged from: U2-162.
+- Tidying only. At `test/restore-check-variants.ts:27-28,135` the argument selects the records to edit. Hardcoding “topics” moves that choice from the sole call into the helper.
+
+### R6-T07-2 Second check for an absent line number
+- Class: B
+- Verdict: delete now
+- Merged from: V25-9 (split and required capture defaults already stay under R5-T07-9 and R5-T07-1)
+- What it is, and which older thing it serves: An unreachable test for a missing range end.
+- Places:
+  - `tools/checks/doc-refs.ts:72` (`parsePath`): delete only `|| to === undefined`.
+- Proof: 5a4f4fcb (#1430, 2026-12-29) introduced this check. Line 63 defaults the end to the start. If the start is absent the first operand wins. Otherwise the end is defined. Both callers at lines 148 and 159 use the same parser.
+- What you tried to save it: The expression at line 18 allows a single line and paths without lines. An unmatched span still fails path recognition. Zero and reversed ranges still reach the bounds check at lines 107-113.
+- Must keep working, and how to check it: Typecheck passed. Ran the edited parser in isolation with a sample source path. No suffix yielded null, :7 yielded [7,7], :7-9 yielded [7,9], :7- gave no reference, :0 and :9-7 preserved their numbers. The disposable copy lacked Git metadata for the full documentation check.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one condition on one line
+
+### R6-T07-3 Defaults in Restore test mutations
+- Class: C. Verdict: stays. Merged from: V37-14.
+- Tidying only. Direct deletion at `test/restore-changes.test.ts:36-37`, `test/restore-check-variants.ts:28,102,116` and `test/restore-cancel.test.ts:40` failed typecheck with TS2345, TS2322 and TS2532. The seeded records, table, byte and key still require narrowing. Assertions would replace the defaults. Keep the separate zero tally for a skipped Highlight.
+
+### R6-T07-4 Missing redirect count in the stepped clock test
+- Class: B
+- Verdict: delete now
+- Merged from: V50-12 (the name default already stays under R5-T07-9 and R5-T28-2)
+- What it is, and which older thing it serves: An absent second component would make the mock redirect immediately to its final target.
+- Places:
+  - `test/short-links-together.test.ts:92` (stepped clock mock): change `left = "0"` to `left`. Preserve the explicit zero comparison at line 94.
+- Proof: 1834cc15 (#1297, 2026-12-26) introduced this default. All six starting links at lines 102-105 supply a count. Every further short redirect at line 99 supplies a decremented count. Neither comparison nor Number conversion requires a replacement.
+- What you tried to save it: The plain links at lines 110-119 run in another test. Vitest restores mocks between tests. Final destinations return at line 90 and aborts throw at line 97.
+- Must keep working, and how to check it: Typecheck and all three tests in `test/short-links-together.test.ts` passed, including immediate zero and the 11 versus 12 step deadline alone and in pairs.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one default on one line
+
+### R6-T07-5 Unread wait reason in the X budget tests
+- Class: B
+- Verdict: delete now
+- Merged from: V51-4
+- What it is, and which older thing it serves: A local test query fetches and parses a field neither case observes.
+- Places:
+  - `test/x-api-room.test.ts:17` (`ReadSchema`): delete the wait_reason member.
+  - `test/x-api-room.test.ts:56` (`reads`): omit wait_reason from the projection.
+- Proof: a18fc5a9 (#1326, 2026-12-27) added both. All uses at lines 78-91 and 109-118 examine only delay, state, note and fetch result. No predicate, join or whole-row assertion uses the reason.
+- What you tried to save it: It can change during contention, but the schema accepts any text or null, the storage shape at `migrations/0000_library.sql:402`. It cannot distinguish an incorrect reason. Keep the real column and explicit reason checks in `test/x-reader-waits.test.ts:59` and `test/x-paid-read-once.test.ts:250,264`.
+- Must keep working, and how to check it: Typecheck and both tests in `test/x-api-room.test.ts` passed with the narrower query against the local fixture server, covering both held and exhausted budget.
+- Step first: none
+- Goes before or with: remove the projection and schema member together
+- Rough lines that go: one line and one SQL field
+

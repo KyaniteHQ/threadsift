@@ -1,0 +1,136 @@
+# Y32
+
+### Y32-1 The migration that added the Daily copy
+- Kind: removal
+- What / which older thing it serves: It converts a database from before 2026-12-29: it drops and rebuilds `exports_one_live` and adds three `copy_` columns. It belongs to the chain that should become one baseline.
+- Places: `migrations/0001_daily_copy.sql:1-5`; the last test of `test/daily-copy-races.test.ts` ("adds the copy to a database that holds an Export and its jobs, and lets one Export of each kind live") applies `0000` and then `0001` to a filled database. Only its part about one live Export of each kind is a current rule.
+- Proof: An empty database only needs the final shape from `src/core/schema/export-tables.ts:25-54`. The `DROP INDEX` only undoes what `0000_library.sql` creates. Commit 51d299ff says the new columns "are empty for the Exports that exist".
+- Needs a step first: bring every real database to the newest migration, rewrite its migration records to the new baseline, then take a fresh Export and prove that it restores.
+
+### Y32-2 The CHECK of the copy columns hidden in a column type
+- Kind: removal (the form only; the rule itself stays)
+- What / which older thing it serves: `exports_copy_check` is written inside the SQL type of `copy_state`, through a `customType`. SQLite can add a column with a constraint by `ALTER TABLE ADD`, but cannot add a table CHECK without a rebuild, so the form serves databases that already had `exports`.
+- Places: `migrations/0001_daily_copy.sql:4`; `src/core/schema/export-tables.ts:18-23` (`NO_COPY`, `copyStateColumn`), `:45`
+- Proof: The form came in with the migration (51d299ff). The same table declares its original rule as a normal `check("exports_values_check", ...)` at `:48`. In one baseline the same rule can be a normal `check(...)` and the column a normal `text(..., { enum: COPY_STATES })`. That ALTER TABLE is the reason is my inference; the commit does not say it.
+- Needs a step first: do it with the new baseline (Y32-1).
+
+### Y32-3 A Daily copy remembers the layout of the build that made it
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` is a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. It only tells copies and runs of another build from those of this build.
+- Places: `migrations/0001_daily_copy.sql:3`; `src/features/backup/core/export-job.ts:96` (the layout part of `copyIsCurrent`); `src/features/backup/core/daily-copy-rules.ts:16-18,35`; `src/features/backup/core/daily-copy.ts:75,80`; `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `test/daily-copy.test.ts:97-99`; `test/daily-copy-races.test.ts:187-203`; `docs/architecture/export-backup-and-restore.md:26`
+- Proof: With one build the field holds only two values: the hash of that build, or `''`, which `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112-117`) writes when a Restore starts. The hash itself therefore decides nothing. **Keep** the mark for "holds another library" (`''`, read in `daily-copy-status.ts:44`, and it makes a new copy start after a Restore); a yes/no value is enough. **Keep** the `replaced` end at `export-job.ts:96-98`: a changed bucket, a bucket that is no longer set up and a started Restore still reach it. He loses this: after an update that changes the layout, the next copy comes at its normal time (up to a day later) and not at once, and until then no copy in the bucket restores on the new build.
+- Needs a step first: let no Daily copy be running during the update that removes it, and check that a good copy or Export of the new build exists afterwards.
+
+### Y32-4 A Daily copy checks that the database is of this build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops an older build that still runs, or was rolled back to, after a newer build migrated the database. That is deploy overlap.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`, reached from `src/features/backup/core/export-job.ts:100`; the test "by a build that is older than the database" in `test/daily-copy-races.test.ts`
+- Proof: A build migrates its database to its own newest migration, so with one build the comparison is always true. In the overlap an old build could start a copy, or mark one good, that the new build cannot restore. He stops the Instance first, or ignores a copy from those minutes. The rest of the precondition in `copy-upload.ts:48` stays: a cancel, a Restore or a second attempt reaches it. Restore's own check of a zip stays too; it refuses.
+- Needs a step first: none. Stop the old build before the new one migrates.
+
+### Y32-5 The version tag in front of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: `v2.` told secrets bound to a purpose from the unbound `v1.` ones. `v1` and its reseal step were removed in d912940c, so the tag has one value.
+- Places: `test/sealed-secret.test.ts:54,58,61-65` (the `tag` part and the `"v0"` case); `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:38-40`, `:64`
+- Proof: 5edeb461 introduced the two tags, and d912940c left only `SEAL_TAG = "v2"`. Without the tag a wrong value is still refused: AES-GCM checks the key, the nonce, the text and the purpose (`additionalData`), so an unbound `v1` text fails there, and `open` returns null. The check on the number of parts stays. He loses a marker that a later change of the format could use.
+- Needs a step first: save the GitHub token, the X API token and the Grok Bot key again after the change, or cut `v2.` from the stored values once. Otherwise they show as unreadable.
+
+### Y32-6 The panel selector looks for a listbox
+- Kind: removal
+- What / which older thing it serves: `[role="listbox"]` in `PANEL_SELECTOR` matches an open select or combobox popup. The web app has none.
+- Places: `web/src/kit/panel-dom.ts:14`
+- Proof: It is the only `listbox` in the repository. The web app imports only `menu`, `dialog`, `tooltip` and `csp-provider` of `@base-ui/react`; in that package the role comes from `select`, `combobox` and `listbox`. It was already without a user when it arrived (5218ebc4). `role="menu"` and `role="dialog"` stay: `web/src/frame/Menu.tsx`, `web/src/kit/Dialog.tsx` and `web/src/frame/FilterDialog.tsx` draw them through Base UI.
+- Needs a step first: none
+
+### Y32-7 The length check on the reset code kept in the tab
+- Kind: removal
+- What / which older thing it serves: `savedResetCode` replaces a kept code that is shorter than `RESET_CODE_MIN`. Only another build could have kept one.
+- Places: `web/src/access/reset-code-memory.ts:29` (`kept.length >= RESET_CODE_MIN`) and the import at `:1`
+- Proof: The only writer of `threadsift.reset-code` is `replaceResetCode` (`:17-22`), which always stores 32 random bytes as 43 characters; the minimum is 32 (`src/core/contract/setup-code.ts:6`). The code the owner types himself is never stored (`web/src/access/use-configured-reset.ts`, `own.value`). The first version (f9abb515) already wrote 43 characters, so no build ever wrote a shorter one. `kept ?? replaceResetCode()` after the `undefined` case is enough. If someone edits the storage by hand, the server still refuses a short code (`src/features/access/core/owner-keys.ts:152`).
+- Needs a step first: none
+
+### Y32-8 The test that skips GET routes which declare a 405
+- Kind: removal
+- What / which older thing it serves: `RefusesOtherMethods` left out the GET route of the OpenRouter sign-in, which declared that a HEAD gets 405. That route is gone.
+- Places: `test/served-routes.test.ts:22`, `:154-156` (`answersHead`; the loop can use `reads`)
+- Proof: No route in `src` declares a 405: the only one is the general answer in `src/http/refusals.ts:36`, which is in no route's `responses`. 6a584e54 removed the last declaration ("any method but GET answers 405 ... a HEAD completes no attempt"). So the filter drops nothing.
+- Needs a step first: none
+
+### Y32-9 The name "calls" in the record of a fetcher plug-in
+- Kind: removal
+- What / which older thing it serves: `recordOf(file, name)` takes `"asked" | "calls"`. `"calls"` served a test that is gone.
+- Places: `test/fetcher-record.ts:9-16`; the one caller `test/fetcher-private-host.test.ts:34`
+- Proof: 28bc8046 removed `recordOf(MODULE, "calls")`. The only caller left passes `"asked"`, and `test/batch.test.ts:9` imports `calls` from its fixture directly. So the parameter `name` has one value and can go.
+- Needs a step first: none
+
+### Y32-10 The second check that Check now has no part
+- Kind: removal
+- What / which older thing it serves: `checkLine` shows the part text only for the schedule. For Check now the text is always empty anyway.
+- Places: `web/src/settings/x-check-line.ts:64` (`trigger === "schedule" ? PART_TEXT[run.slice] : ""`)
+- Proof: Check now always stores `slice: "all"` (`src/features/x/core/x-check-manual.ts:136`), a run that never happened shows `"all"` too (`src/features/x/core/x-check-view.ts:13`), and `PART_TEXT.all` is `""` (`x-check-line.ts:15`). `PART_TEXT[run.slice]` alone gives the same result. I found no older build behind it; it is a dead branch.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/x/core/x-passage.ts:36-38,54-59,121,127` (null when the text does not fit the stored positions): it refuses rows that do not fit together, for example from a changed zip; `x-passage-withdraw.ts` then reads the whole post again.
+- `src/features/x/core/x-passage.ts:73` (`said`): a second removal on the same post meets the note the first one wrote.
+- `src/features/item/core/post-text.ts:47,51,59,67`: they refuse a wrong or missing file, which a Restore or a lost file can cause.
+- `src/features/item/core/post-text.ts:93-95` (`postText` or `postTextKey`): two current ways to store a text, not an old and a new one.
+- `web/src/settings/x-check-line.ts:15` ("old", "recent"): the two parts of today's daily check when X does not finish in time.
+- `src/features/backup/core/export-job.ts:96-98` (`replaced`): a changed bucket or a started Restore reaches it (see Y32-3).
+- `src/features/backup/core/export-job.ts:55-61` (`rebuild`): a late second attempt or a write during the last slice reaches it.
+- `src/features/backup/core/restore-changes.ts:197-221`: a change pass replaces or deletes an earlier record of the same zip; not an old format.
+- `src/features/github/core/github-credential.ts:16,52` (`unreadable`): a changed or missing `THREADSIFT_SECRET_KEY` reaches it.
+- `src/features/related/core/related-input.ts:19-26` (`VersionSchema`): guards an answer against a Digest, Topic or Tags that changed while the model worked.
+- `web/src/access/reset-code-memory.ts:27` (`undefined`): a browser that refuses storage.
+- `web/src/kit/use-panel.ts:162` (optional `masthead`): the Reader opens the same panel without it (`web/src/reader/ReaderActions.tsx:83`).
+- `test/served-routes.test.ts:87,109-112` (words of OpenAPI 3.0): checks what the library generates today, not an older document.
+- `tools/release-plan.ts:64-106` (newer and previous tags): the normal release of a patch for an older line.
+- `playwright.config.ts:12` (target `node`): the fast local run in `docs/testing.md:60`.
+- `web/src/library/library-gallery.css`: every class it names is still drawn by a component.
+- `test/age-groups.test.ts` ("Older"): a heading of the list.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/reader/BackControl.tsx: read
+- ~/.cache/threadsift-compat/src/tools/checks/check-automation.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SettledAnnouncement.tsx: read
+- ~/.cache/threadsift-compat/src/test/bot-script-tasks.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/release-plan.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/x-check-line.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-slice.ts: read
+- ~/.cache/threadsift-compat/src/smoke/delete-flow.ts: read
+- ~/.cache/threadsift-compat/src/playwright.config.ts: read
+- ~/.cache/threadsift-compat/src/test/fetchers/words.mts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-changes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-dom.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/focus-watch.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0001_daily_copy.sql: read
+- ~/.cache/threadsift-compat/src/src/core/schema/search-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-job.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/gfm-markdown.ts: read
+- ~/.cache/threadsift-compat/src/test/sealed-secret.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/pages.ts: read
+- ~/.cache/threadsift-compat/src/test/served-routes.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyReveal.tsx: read
+- ~/.cache/threadsift-compat/src/tools/social-preview/build.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-7.svg: read
+- ~/.cache/threadsift-compat/src/test/x-intake-stale.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/use-waiting-links.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/media-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-task.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/post-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/LoadedSection.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/access/reset-code-memory.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-panel.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-input.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupWebhook.tsx: read
+- ~/.cache/threadsift-compat/src/test/age-groups.test.ts: read
+- ~/.cache/threadsift-compat/src/test/fetcher-record.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-write.ts: read
+- ~/.cache/threadsift-compat/src/test/fake-model.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/canonical-number.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/check-writes.ts: read
+- ~/.cache/threadsift-compat/src/test/token-budget-settings.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-credential.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/shown-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-gallery.css: read

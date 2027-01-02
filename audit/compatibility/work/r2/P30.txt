@@ -1,0 +1,110 @@
+# P30: findings
+
+### P30-1 Lookup of Items under other spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Every save, batch, budget count and `url` filter also searches for Items stored under spellings that the address rule no longer produces (`https://m.youtube.com/watch?v=…&z=1`, `https://m.youtube.com/watch?v=…`). It serves Items that builds before the current rule stored.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-114` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, the `addresses` list of `Naming`) and `:130` `firstStored`; callers `src/features/paste/core/links-held.ts:21,30-41`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`. Kept alive by `test/kernel-reads.test.ts:241-277` (block "the Item that an address names"), `test/item-list-order.test.ts:122-142` ("hold the next Item that an address names…") and `docs/architecture/speed.md:35`.
+- Proof: Commit 72853412 (1 December) introduced it for this: "When only older spellings exist, reuse the lowest matching Item id", for "a restored short video address". d912940c (28 December) kept only "the spellings a Paste can store", because the rule then still left `m.youtube.com` when dropping `t` revealed the video id. 8e9fe1cb (29 December) fixed that in `youtubeAddress` (`share-addresses.ts:43-61`), so no save stores such a spelling any more. Every Item address comes from `parseLink`, and Restore takes only an Export of a build with the same migration. Checked by running `parseLink` twice on 147,456 YouTube addresses built from normal and odd parameters: the second run never changed the result. In 1.5 million random malformed addresses it changed only leftovers of stray question marks (`/shorts/a??` is stored as `/shorts/a?`), and never produced an `m.youtube.com` address of a readable video. That malformed case is the one thing lost: `/shorts/a??` and `/shorts/a` become two Items. Other hosts have no such lookup at all. What stays: a plain lookup by `items.normalized_url`, and the short links in `item_aliases`.
+- Needs a step first: in each real library, run the current `parseLink` over `items.normalized_url`, rewrite each address that changes, and join or delete an Item whose new address another Item already holds. Without it a second save of such a video makes a second Item.
+
+### P30-2 Test and conversion of the migration that added notes to Highlights
+- Kind: removal
+- What / which older thing it serves: `highlight-note-migration.test.ts` builds a library as it was before `0008` and checks that the conversion keeps its Highlights and ends its open Export. It serves only databases of an earlier build.
+- Places: `test/highlight-note-migration.test.ts:1-64` (whole file); `migrations/0008_highlight_note.sql` (the guard, the ending of Exports, the emptying of `library_changes`, the two `ALTER TABLE`); the shared `test/migration-fixtures.ts:17-85` (`olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`), which only the four files `test/*-migration.test.ts` for 0002, 0006, 0007 and 0008 import; `docs/architecture/database-and-search.md`, section "Migrations", the rule to open each migration with the first four statements of `0008_highlight_note.sql`.
+- Proof: With one baseline `highlights` is created with `note` and `note_revision`, so there is no library before 0008 to convert. The behaviour of the notes themselves is covered by `test/highlight-note.test.ts` and `test/highlight-note-box.test.ts`. The migration runner and its own test (`test/d1-migrations.test.ts`) stay. The default 0 of `note_revision` stays too, because `highlightInsert` (`src/features/item/core/highlight-save.ts:46-60`) leaves the column out.
+- Needs a step first: bring every real database to the current schema and rewrite its migration records for the new baseline. Make a fresh Export afterwards, because Restore refuses one from another migration.
+
+### P30-3 Filter that keeps Highlights on old Reddit comments out of the X check
+- Kind: removal
+- What / which older thing it serves: `markedXReplies` joins `items` only to ask for `source = 'x'`. That condition excludes Highlights on Reddit comments, which only a build that still stored Reddit threads could make.
+- Places: `src/features/item/core/withdrawal-read.ts:217-223` `markedXReplies` (the join and `eq(items.source, "x")`), used by `src/features/x/core/x-check-ids.ts:9-14` and by `src/features/x/core/x-check-locate.ts:101`.
+- Proof: A Highlight gets a `comment_id` only when the comment exists in the stored thread at the asked revision (`highlight-save.ts:20-24`, `readGeneration`). Today only X Items get a thread: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and the table `threads` has the check `source = 'x'`. So `comment_id is not null` alone names the same rows. Reddit text is now pasted into the post and has no comments.
+- Needs a step first: in each real library, look for Highlights with a `comment_id` whose Item is not from X, and delete them or turn them into something without a `comment_id`. A converted library does hold them: `migrations/0002_one_digest.sql:149` keeps the Highlights of Reddit Items with their `comment_id` and only marks them `gone`. Without the step their Reddit ids would go into the daily check that asks X about posts.
+
+### P30-4 Reddit as a source of stored comments
+- Kind: removal
+- What / which older thing it serves: The check of `thread_comments` still allows `reddit`, and three queries still ask for comments with `source = 'x'`. Both served Reddit threads, which 71e9f1fc (30 December) removed.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check` (`listed(["reddit", "x"])`) and the same check in `migrations/0000_library.sql:744`; `src/features/item/core/thread-removal.ts:40` in `xRepliesOf`; `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; the clause "and the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md`, section "Migrations".
+- Proof: Only `threadWrites` (`src/features/item/core/thread-store.ts:149`) inserts comments. It inserts the header into `threads` in the same batch with the same source, and that table accepts only `x`, so a `reddit` row fails the batch. Therefore each of the three conditions is always true. The documentation says that the check kept `reddit` only because a rebuild was avoided. With the check on `x` alone the database refuses any other value.
+- Needs a step first: none for a library that ran `0002_one_digest.sql`, which deletes all `reddit` comments (line 153). Rebuild the table or start from the new baseline to change the check.
+
+### P30-5 Column `source` on threads and comments
+- Kind: unsure
+- What / which older thing it serves: `threads.source` and `thread_comments.source` were added (4a79c3ab) to tell Reddit threads from X threads. Both hold only `x` now.
+- Places: `src/core/schema/thread-tables.ts:23,28-33,41,58-61`; the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`), which exists only for the two composite foreign keys; `src/features/item/core/thread-store.ts:57,67,74,90,108` (`Owner.source`); `THREAD_SOURCES` and `ThreadSource` (`src/core/contract/item-contract.ts:14-16`); the column lists in `src/features/backup/core/backup-tables.ts:36,41`; `docs/architecture/database-and-search.md:64`.
+- Proof: No query needs the value (see P30-4), so telling two sources apart is a finished job. What it still does: the foreign key `(item_id, source)` with the check on `x` makes the database refuse a thread under an Item that is not from X, for example from a damaged or forged Export. No write path of today's build was found that would produce that. If this refusal is not wanted, the columns, the index and the composite keys can become a plain foreign key on `item_id`.
+- Needs a step first: rebuild both tables, best as part of the new baseline.
+
+### P30-6 Stored Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: A Highlight that lost its place is stored as `gone` or `ambiguous`. The difference fed the `reason` field of an earlier API answer, which d912940c dropped.
+- Places: `src/core/contract/highlight-contract.ts:11` `HIGHLIGHT_STATUSES`; `src/core/contract/highlight-anchor.ts:15-18` (`Anchor`) and `:87-89` (`anchorIn`).
+- Proof: Every reader asks only whether the status is `attached`: `highlights.ts:66` (answers `unattached`), `item-files.ts:86`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34`. The one text for the owner covers both ("missing or appears more than once", `src/core/contract/reader-text.ts:17-18`). The only code that names `gone` is `placeWithdrawn` (`src/features/item/core/highlight-places.ts:38-40`). It recognises rows whose context was emptied on purpose, by an empty prefix and suffix with a hint above 0. A Highlight that somebody creates cannot look like that, because a hint above 0 means that there is text before it and the save checks the prefix. So answering `gone` for both cases changes nothing that anybody sees. `ambiguous` as a result of `anchorIn` can simply become `gone`; the rule not to guess between equal places stays.
+- Needs a step first: set `ambiguous` to `gone` in `highlights` of each real library, or a later Export of it holds a value that Restore refuses.
+
+### P30-7 Test Item that is a Reddit post with stored comments
+- Kind: removal
+- What / which older thing it serves: The "full" Item in the test of the note layout is a Reddit post with a thread, a comment by `u/someone` and a comment that the Digest did not keep. Only builds before 71e9f1fc could store that.
+- Places: `test/item-note-format.test.ts:58-64` (expected text) and `:105-137` (input). The code it exercises is the `u/` form of a comment's author: `commentLines` in `src/features/item-note/core/item-note.ts:116-138` passes the Item's source to `handleOf`, and `web/src/reader/KeptComment.tsx:106` does the same with a `source` handed down through `web/src/reader/Comments.tsx`.
+- Proof: Comments exist only for X Items (see P30-4), so a comment's author is always shown with `@`. Make the test Item an X post, with `@someone`. Then the comment code can use the X form alone and `Comments.tsx` needs no `source`. `handleOf` itself keeps its Reddit branch: `web/src/store/kept-strip.ts:14,37` shows the author of a Reddit Item, which today's Reddit reader fills.
+- Needs a step first: none
+
+### P30-8 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The column held how far the owner had read. The feature is gone and the column is always null.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (column, bounds, `items_reading_progress_check`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`) and the trigger it generates; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`); `docs/architecture/database-and-search.md`, section "Migrations", the line "So `items.reading_progress` stays, always null".
+- Proof: No code outside these places names it. `test/restore-row-rules.test.ts:28` says it: "no code writes the column and no Export holds it". It stayed only because a migration may not rebuild `items`, and a baseline does not have that limit. `items_read_at_end_check` compares only this column, so it goes too. `opened` stays, also in `READING_COLUMNS`.
+- Needs a step first: `0002_one_digest.sql:210-212` must have run in each real library, so that started Items count as opened. Then move the rows into the new baseline table.
+
+## Looked old but stays
+- `test/kernel-reads.test.ts:200-215` and `src/core/kernel/retry-after.ts`: the two older date forms are part of the HTTP standard, and outside sites choose the form.
+- `test/item-files.test.ts:57` `image/jpg`: pages on the web declare it.
+- `test/import-list.test.ts` (Reddit `saved_posts.csv`, bookmarks file, byte order mark): files that Reddit and browsers write today.
+- `older` in `src/features/item/core/withdrawal-read.ts:171` and the comments view: a Digest of the text before the last refresh, a normal state.
+- Threads of an earlier `generation` (`BESIDE` in `test/item-reads-neighbour.test.ts`, `olderThreads`): a refreshed X Item keeps the thread that its Digest covers until the new Digest is stored.
+- `made:codex` in `test/item-withdraw-neighbour.test.ts:30`: the mark of pictures that Codex makes today.
+- `counts` and `search` optional in `ItemReadResponseSchema`, `counts` in `HighlightsReadResponseSchema`: a page read with a cursor carries no counts.
+- Highlights are placed again in a Restore (`highlight-restored.ts`): the Restore can end without a file or a row, so a place can be lost with today's Export too.
+- `absent` and `published` in `item_file_objects`, and an Item file read at its own key: files saved after a Restore lie there.
+- `holdsShortAddress` and `LONG_SAVED_LINK` (`page-save.ts`, `item-held.ts:22`): a long link can be saved alone and get a page later.
+- `?view=read` answers 400 in `test/item-views.test.ts:140`: the check refuses any unknown view and knows no old one.
+- `latestMigration` in `test/instance-database.ts:192`: `restore-worker-fixtures.ts` writes it for the migration check of Restore, which stays.
+- `item_aliases` and the short link lookup in `link-naming.ts:116-128`: short links are resolved and remembered today.
+
+## Files
+- /home/user/ts-src/test/highlight-anchor.test.ts: read
+- /home/user/ts-src/test/highlight-note-box.test.ts: read
+- /home/user/ts-src/test/highlight-note-migration.test.ts: read
+- /home/user/ts-src/test/highlight-note.test.ts: read
+- /home/user/ts-src/test/highlight-selector.ts: read
+- /home/user/ts-src/test/highlights-page-fixtures.ts: read
+- /home/user/ts-src/test/highlights-page-size.test.ts: read
+- /home/user/ts-src/test/highlights-page.test.ts: read
+- /home/user/ts-src/test/highlights-paging.test.ts: read
+- /home/user/ts-src/test/hook-page.ts: read
+- /home/user/ts-src/test/hostile-text.ts: read
+- /home/user/ts-src/test/import-list.test.ts: read
+- /home/user/ts-src/test/instance-database.ts: read
+- /home/user/ts-src/test/instance-session.ts: read
+- /home/user/ts-src/test/instance.ts: read
+- /home/user/ts-src/test/item-detail-edits.test.ts: read
+- /home/user/ts-src/test/item-file-places.test.ts: read
+- /home/user/ts-src/test/item-files.test.ts: read
+- /home/user/ts-src/test/item-list-order.test.ts: read
+- /home/user/ts-src/test/item-note-format.test.ts: read
+- /home/user/ts-src/test/item-opened.test.ts: read
+- /home/user/ts-src/test/item-planner.test.ts: read
+- /home/user/ts-src/test/item-polling.test.ts: read
+- /home/user/ts-src/test/item-reads-neighbour.test.ts: read
+- /home/user/ts-src/test/item-saved-rules.test.ts: read
+- /home/user/ts-src/test/item-views.test.ts: read
+- /home/user/ts-src/test/item-withdraw-neighbour.test.ts: read
+- /home/user/ts-src/test/item-writers-neighbour.test.ts: read
+- /home/user/ts-src/test/job-claims.test.ts: read
+- /home/user/ts-src/test/job-endings.test.ts: read
+- /home/user/ts-src/test/job-fixtures.ts: read
+- /home/user/ts-src/test/job-queue-calls.test.ts: read
+- /home/user/ts-src/test/joined-post.test.ts: read
+- /home/user/ts-src/test/kept-globals.ts: read
+- /home/user/ts-src/test/kernel-reads.test.ts: read
+- /home/user/ts-src/test/library-change-triggers.test.ts: read

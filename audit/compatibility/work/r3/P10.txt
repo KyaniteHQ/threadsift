@@ -1,0 +1,102 @@
+# P10, round r3
+
+Established by reading the code and Git history at d87f10a4. No test was run.
+
+### P10-1 Judging the saved Grok Bot address a second time
+- Kind: removal
+- What / which older thing it serves: Every use of the Grok Bot checks the already saved webhook address against today's address rule again, and reports "address not allowed". It serves an address that an older build saved under a looser rule.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` (recheck in the readiness function), `:46` (`unreadyAsSave` mapping of "refused") and the same reason in `unreadyAsProvider`; `src/core/contract/grok-bot-contract.ts:158` (`GROK_BOT_UNREADY`); `src/core/contract/x-settings-contract.ts:12` (`X_BOT_STATES`); `src/features/x/core/x-reader.ts:43`; `src/core/contract/x-read-note.ts:19` and `:52` (`bot-address-refused`); `web/src/base/x-text.ts:30` and `:53`; `src/features/x/http/x-routes.ts:26`.
+- Proof: The only writer of `grok_bot_settings.webhook_url` is `saveGrokBot` (`src/features/ai/core/grok-bot-settings.ts:126-130`), and its input has already passed the same `allowedGrokBotUrl` (`grok-bot-contract.ts:42-46`). These settings are not in an Export, and the key is sealed together with the address, so an edited row already reads as an unopenable key. The rule did change over time (72853412, a7ecef79). Afterwards saving still rejects a bad address, and the network guard still refuses a forbidden one when sending (`grok-bot-post.ts:30-84`). The other "refused" values of a Grok Bot result (`grok-bot-contract.ts:68`, `:81`, `:98`) come from real network refusals; do not remove them with this one.
+- Needs a step first: check in Settings that the Grok Bot is shown as ready (if not, save its address again); press Try again on any Item that carries the note `bot-address-refused`.
+
+### P10-2 A stored X check that this build cannot read, and the notices "x-unreadable" and "x-kept"
+- Kind: removal
+- What / which older thing it serves: A row of `x_verifications` whose JSON does not fit today's schema is quietly withdrawn without a note, and the card then shows one of two general notices. It serves rows that another build wrote.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-49` (state `unreadable`); `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:25` (`note = null`); `src/features/x/core/x-verify-store.ts:59` (`WithdrawnNote` with null); `web/src/base/x-text.ts:47`, `:67`, `:68`; `web/src/paste/paste-card.ts:106-108`; `test/x-verifications.test.ts:96-112`.
+- Proof: The rows are written only from typed values that the same schemas accept, and the table is neither exported nor restored (`test/backup-tables.test.ts:60`). Every other way an X Item becomes unreadable writes a note (`x-api-answer.ts:87`, `:99`; `x-api-publish.ts:47`; the noted calls of `withdrawn`; an exhausted check gives `x-unconfirmed`). Plug-ins and page reading never run for an X post. So "X Item, unreadable, no note" needs a row from another build. Afterwards a strict parse throws, the job fails, and the Item ends as `x-unconfirmed`. The state `missing` stays.
+- Needs a step first: let all open `x_verify` jobs finish before the update; press Try again on any X Item that shows one of the two notices.
+
+### P10-3 `bot-timed-out` among the notes of a partial read
+- Kind: removal
+- What / which older thing it serves: `X_FETCH_RETRY_NOTES` lists `bot-timed-out`, so a finished read with that note would count as partly read. Left over from an earlier way of recording the time-out (1d8694be, db8f32e4, b18827cf).
+- Places: `src/core/contract/x-read-note.ts:10`, used through `partial` in `read-outcome.ts:34-36`.
+- Proof: Dead member. The note is written only together with the reason `gave-up` (`fetch-result.ts:43-71`, `x-source-reader.ts:74`), and `readOutcomeOf` returns "failed" for any reason first (`read-outcome.ts:32`). `reopenedFetch` clears the reason but also opens a job, so the Item is shown as processing; Restore rewrites interrupted Items to `gave-up` as well. Only the list member goes: the note, its text, its place in `X_READER_FAILURES` (`:52`), the daily retry and `paste-card.ts:195` are in use. `X_READ_NOTES` takes the note from this list by spreading it (`:31`), so the note must then be named there directly. The only other use is the type `XFetchRetryNote` (`:39`) and `isXFetchRetryNote` (`:48`); the daily retry does not read the list.
+- Needs a step first: none
+
+### P10-4 Reddit as a possible source of stored comments
+- Kind: removal (the check); removal, my choice (the one-valued `source` columns)
+- What / which older thing it serves: The table of stored comments still permits `source = 'reddit'`, and both thread tables carry a `source` that can now only be `x`. It serves the Reddit threads that were stored until 1a54df54 (#1438).
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check` in reddit, x), `:23`, `:33`, `:41`, `:60` (columns and keys); `src/core/contract/item-contract.ts:14` (`THREAD_SOURCES`); always-true filters in `x-check-ids.ts:12`, `x-check-locate.ts:86`, `thread-removal.ts:38-41`. In this share: `test/x-removed-copies.test.ts:414` (filter) and `test/x-thread-storage.test.ts:20` (title "an X thread is stored like a Reddit thread").
+- Proof: Only X reading calls `threadWrites`, and Restore refuses Reddit thread rows (`test/restore-row-rules.test.ts:40`). `migrations/0002_one_digest.sql:153` and `:173` already deleted the stored ones and narrowed `threads`, but not `thread_comments`. Counterpoint for the columns: the composite key (item, source) makes the database itself refuse a thread under a non-X Item. Keep them if that guard is wanted.
+- Needs a step first: none for data, provided the library has run migration 0002; the change itself needs a migration that rebuilds `thread_comments`.
+
+### P10-5 Reading the whole X post again when a stored place does not fit its text
+- Kind: unsure
+- What / which older thing it serves: Withdrawing a removed post checks that each stored place (`x_posts` start and end) fits the stored text, and otherwise clears the Item and reads it again. Older rows had guessed or empty places (b18827cf and its migration `0020_x_posts.sql`).
+- Places: `src/features/x/core/x-passage.ts:36-40`, `:54-59`, `:69-71`, `:121`, `:127`; `src/features/x/core/x-passage-writes.ts:59`; `src/features/x/core/x-passage-withdraw.ts:37-45`; `test/x-short-link-refetch.test.ts:59-87` (forces `start = 1000000`); `docs/architecture/decisions-and-evidence.md:47`; similar null branch in `web/src/reader/x-quote-lines.ts:12`.
+- Proof: Today's writers (`postWrites`, `xPostsCut`) always store fitting places. What keeps this unsure: the Restore rule (`restore-rules.ts:82-90`) does not compare places with the text, so an altered Export can bring in a misfit, and then the check prevents a wrong cut in a path that must remove content. The refresh path itself stays in any case, because a post whose remaining text is empty also takes it. If removed, a misfit would have to throw or be refused at Restore.
+- Needs a step first: read again the X Items whose places were stored before the single baseline (d912940c, #1400).
+
+## Looked old but stays
+- `test/x-settings.test.ts:27-60` "older screen", and the 400 without `previous`: a second open tab today; the missing field is simply refused.
+- `src/features/x/core/x-oembed.ts:27`, `:110-118` and `x-paragraph.ts:11` (`twitter.com`, `pic.twitter.com`, `http`): forms in answers from X.
+- `x-oembed.ts` `recipientsMayBeOmitted`: bot and X API texts carry leading mentions that the embed omits.
+- `x-replies-ranked.ts` `withoutPlaceholder`, `hasPossibleParent`, and unknown parents in `x-thread.ts:94-103`: outside answers vary.
+- Older Digests in `x-passage-withdraw.ts` and `olderThreads` in `x-reply-drop.ts`: today's refresh keeps an older Digest until the new one is ready.
+- `test/x-posts.test.ts:201-212`, `:343-366`: wrong rows from an altered Export, not an older form.
+- `x-settings.ts:41` default "auto" and `x-owed-reads.ts:44`: the state of an empty database.
+- `hasOpenIntakeTask` first in `x-reader.ts`: the reader can be changed while a bot task runs.
+- Optional `displayName`, `profileImageUrl` and `authorId` in `src/core/contract/x-wire.ts` (outside the share): only the X API gives them, the Grok Bot does not.
+- `test/x-verifications.test.ts` "goes on without a Digest that it cannot read" (outside the share): looks like P10-2 for `row.digest`, not proven here.
+
+## Files
+- /home/user/ts-src/test/x-oembed-fixtures.ts: read
+- /home/user/ts-src/test/x-oembed-rules.test.ts: read
+- /home/user/ts-src/test/x-oembed.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-oembed.ts: read
+- /home/user/ts-src/src/features/x/core/x-owed-reads.ts: read
+- /home/user/ts-src/test/x-paid-read-once.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-paragraph.ts: read
+- /home/user/ts-src/src/features/x/core/x-part-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage-highlights.ts: read
+- /home/user/ts-src/test/x-passage-marks.test.ts: read
+- /home/user/ts-src/test/x-passage-race.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage-withdraw.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage-writes.ts: read
+- /home/user/ts-src/src/features/x/core/x-passage.ts: read
+- /home/user/ts-src/test/x-picture-fixtures.ts: read
+- /home/user/ts-src/src/core/contract/x-post-contract.ts: read
+- /home/user/ts-src/src/features/item/core/x-post-rows.ts: read
+- /home/user/ts-src/test/x-posts.test.ts: read
+- /home/user/ts-src/src/core/contract/x-quote-block.ts: read
+- /home/user/ts-src/web/src/reader/x-quote-lines.ts: read
+- /home/user/ts-src/src/features/x/core/x-quote-link.ts: read
+- /home/user/ts-src/src/core/contract/x-read-note.ts: read
+- /home/user/ts-src/src/features/item/core/x-reader-columns.ts: read
+- /home/user/ts-src/test/x-reader-waits.test.ts: read
+- /home/user/ts-src/src/core/contract/x-reader-wire.ts: read
+- /home/user/ts-src/src/features/x/core/x-reader.ts: read
+- /home/user/ts-src/src/features/x/core/x-redigest.ts: read
+- /home/user/ts-src/test/x-removed-copies.test.ts: read
+- /home/user/ts-src/test/x-replies-ranked.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-replies-ranked.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-drop.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-order.ts: read
+- /home/user/ts-src/test/x-reply-repeat.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-repeat.ts: read
+- /home/user/ts-src/src/features/x/core/x-reply-withdraw.ts: read
+- /home/user/ts-src/src/features/x/http/x-routes.ts: read
+- /home/user/ts-src/src/features/x/core/x-service-trouble.ts: read
+- /home/user/ts-src/src/core/contract/x-settings-contract.ts: read
+- /home/user/ts-src/src/core/schema/x-settings-tables.ts: read
+- /home/user/ts-src/test/x-settings.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-settings.ts: read
+- /home/user/ts-src/test/x-short-link-refetch.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-source-reader.ts: read
+- /home/user/ts-src/test/x-stored-replies.test.ts: read
+- /home/user/ts-src/web/src/base/x-text.ts: read
+- /home/user/ts-src/test/x-thread-client.ts: read
+- /home/user/ts-src/test/x-thread-fixtures.ts: read
+- /home/user/ts-src/test/x-thread-refusals.test.ts: read
+- /home/user/ts-src/test/x-thread-storage.test.ts: read
+- /home/user/ts-src/src/features/x/core/x-thread.ts: read

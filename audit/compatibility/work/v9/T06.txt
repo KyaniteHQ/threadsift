@@ -1,0 +1,31 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# T06, raw folder triage9
+
+Checked at d87f10a4 by reading the code and by searching the whole tree for `holdsLibrary`, `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`, `verifiedRelease`, `afterRelease`, `releaseFor`, `migrationRead`, `NEWEST_APPLIED`, `NEWEST_MIGRATION`, `9999_newer` and `migration-dry-run`. Every hit on the repeated check and the failed-but-held state is in T06-1, T06-2, T01-1 or T05-2. Nothing was run in this round; where a result of a run is named, it comes from the known entry.
+
+## Covered
+- H01-5 -> T06-3 (`docs/architecture/database-and-search.md:34`, `:36-40`, `docs/architecture/export-backup-and-restore.md:38`, `docs/architecture/ci-releases-and-rollback.md:64-69`), T05-4 (`docs/architecture/database-and-search.md:44-46`), T02 and T03 for the two halves of the sentence on `reading_progress` and the Reddit CHECK
+- H05-12 -> T06-1 and T06-2. `src/features/backup/core/restore-job.ts:111` and `:117` are both in T06-2. It says "my choice" because the new build would go on with the old zip. That does not happen after a migration: `readManifest` (`src/features/backup/core/restore-check.ts:52`) still compares at each job attempt that reads the zip, and the Restore pauses. "Delete after a step" stays right
+- H05-13 -> T06-3 (the rules, and the section at `docs/architecture/ci-releases-and-rollback.md:64-69`) and T05-2 (the dry run: both tool files and `docs/architecture/ci-releases-and-rollback.md:71-77`). `AGENTS.md:12` and `:26` stay, as T06-3 says: they ask for a design and for the owner's consent, and serve no older build
+- H06-13 -> T06-1 and T06-2. `src/features/backup/core/restore-check-unit.ts:125` and `:129` are in T06-2. Its doubt is answered there: the units still get directory and manifest from `releaseFor`, and only the repeated comparison goes
+- H09-2 -> T06-1 and T06-2 (every place; `test/library-hold.test.ts` and the undo of a `failed` run included)
+- Q10-21 -> T06-1 and T06-2. Its step "none" is too weak; the step of T06-1 is needed
+- Q12-15 -> T06-1 and T06-2
+- Q14-10 -> T06-1 and T06-2
+- Q2-1 -> T06-1 and T06-2
+- Q2-2 -> T06-1, and T06-3 for the migration rule at `docs/architecture/export-backup-and-restore.md:38`. `src/features/backup/http/restore-routes.ts:69` needs no edit: it prints the constant `OPEN`, which T06-1 shortens, and its own sentence stays true for a `running` or `paused` Restore (v5 decided the same)
+- Y06-4 -> T06-1 and T06-2
+- Y13-6 -> R3-T06-3 (stays). The phase name at `src/core/contract/restore-contract.ts:16` is part of that entry. Its open question is answered there by a run: for a complete zip of the same build the phase changes nothing, but for a zip that lacks a post text file it turns the Highlight into `unattached`; without the phase it came back as `attached` in a text that does not exist. Its second case, a zip with a wrong `start`, is named there too
+- Y15-1 -> T06-1 and T06-2
+- Y17-1 -> T06-1 and T06-2. `test/restore-holding.test.ts` goes as a whole file, and the insert of `9999_newer.sql` at `test/restore-steps.test.ts:90` is in T06-1. Its open question: `heldRefusalLabel` has no other use, so the whole function goes and `web/src/settings/restore-text.ts:183` returns `REFUSAL_TEXT[view.failure]`
+- Y55-1 -> T06-1 and T06-2 for the repeated read, the remembered release per migration, `verifiedRelease`, `afterRelease`, the tests and the docs. Its further idea, a constant in place of the one read that is left, is R8-T06-1
+
+## Changes to known entries
+None.
+
+## New entries
+### R8-T06-1 The newest migration is read from the database, not taken from the build's constant
+- Verdict: stays. Class C, tidying only. Merged from: Y55-1 (only this part).
+- `NEWEST_APPLIED` and `migrationRead` (`src/features/backup/core/export-format.ts:161-165`) give the name to the manifest of an Export (`:181`) and to the check of a zip. The constant `NEWEST_MIGRATION` (`src/features/backup/core/daily-copy-rules.ts:12`) would have to be written in their place, and the refusal `other-release` stays either way, so the source of the value only moves. T09-2 deletes that constant, and after it the read is the only source. The read also names the schema that the database really has: the runner in `src/targets/node/database.ts:64-66` skips names it does not know and does not refuse a database with a newer migration, so with the constant an Export from such a database would carry the wrong name.
+

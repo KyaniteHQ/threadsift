@@ -1,0 +1,145 @@
+### U1-1 AI settings revision on the wire
+- Kind: removal
+- Drop the revision returned to the old model picker.
+- Places: src/core/contract/ai-settings-contract.ts:111 AiSettingsViewSchema, src/features/ai/core/ai-settings.ts:39 aiView, src/features/ai/http/ai-routes.ts:102,108
+- Proof: 6a584e54 removed useModelList's view.revision argument with the old Providers. GET and PUT still return it. web/src/data/ai-api.ts:26,46 parses it, but web/src/settings/use-ai-fields.ts:102 uses the offered choices and web/src/settings/ai-form-input.ts:7 sends no revision. Preserve loaded.revision and settingsAsLoaded at src/features/ai/core/ai-settings.ts:84 for concurrent writes.
+- Needs a step first: update the web app with the Instance and reload old settings tabs whose schema requires it.
+
+### U1-2 Identity link copy
+- Kind: removal
+- Delete Naming's identity arm's link and the best local used to construct it.
+- Places: src/core/kernel/link-naming.ts:14,107–112 namingOf
+- Proof: 2aeca0e7 replaced the single-key match and 623d12bd removed the paste caller reading naming.link. The remaining lookup at src/features/item/core/item-filters.ts:63,95 passes the value to namedItem at src/core/kernel/link-naming.ts:134, which uses addresses or shortLink. Keep the separately used storedLink.
+- Needs a step first: none
+
+### U1-3 X intake context duplicates
+- Kind: removal
+- Drop statusId and url from serialized task context only.
+- Places: src/core/contract/x-intake-contract.ts:24–25 IntakeContextSchema, src/features/x/core/x-intake.ts:45
+- Proof: src/features/ai/core/bot-task-kind.ts:85–92 uses context for the hold and description. itemAtGeneration needs itemId and generation, and the description reads language. The callback takes the live Item's normalized URL at src/features/x/core/x-intake-answer.ts:56. The Bot reads separate task.inputs at src/features/ai/core/ai-task-read.ts:38, so retain both input fields at src/features/x/core/x-intake.ts:46 and bot/skills/threadsift/SKILL.md:66.
+- Needs a step first: stop old workers before writing shorter contexts. Existing extra keys are stripped by z.object. Finish or convert outstanding intake tasks first if changing to strict parsing.
+
+### U1-4 StartedTask input echo
+- Kind: removal
+- Remove inputs from the immediate result of startBotTask and its local destructuring.
+- Places: src/features/ai/core/bot-task-start.ts:50,96,100
+- Proof: src/features/ai/core/bot-step.ts:27–46,65–73 uses id, deadline, context and the send path. SentTask at src/features/ai/core/ai-kind-types.ts:74 takes only id, kind and context. Verification sends and returns the id at src/features/ai/core/bot-verify-task.ts:25–27. Keep the insert at src/features/ai/core/bot-task-start.ts:82 for the Bot's separate read.
+- Needs a step first: none
+
+### U1-5 Failed send status echo
+- Kind: removal
+- Drop status from the failed BotSend variant and its return literal.
+- Places: src/features/ai/core/bot-task-send.ts:21,51
+- Proof: src/features/ai/core/bot-step.ts:42–46 uses kind and reason. src/features/ai/core/bot-verify-task.ts:26 discards the result. Keep the recorded status at src/features/ai/core/bot-task-send.ts:45, which src/features/ai/core/bot-verify-wait.ts:96 reads from storage, and the send log.
+- Needs a step first: none
+
+### U1-6 Unused Bot error text after validation
+- Kind: removal
+- Remove StoredAnswer.text and the internal copy of body.error.
+- Places: src/features/ai/core/bot-answer.ts:31, src/features/ai/http/ai-task-routes.ts:87
+- Proof: intakeOf at src/features/ai/core/bot-answer.ts:48–51 branches on kind, logs task and job IDs and records the report without reading text. Keep the strict nonempty bounded error check at lines 18–21 and the current Bot command and wire format.
+- Needs a step first: none
+
+### U1-7 X verification pending array
+- Kind: removal
+- Remove pending from the asking result of progressOf.
+- Places: src/features/x/core/x-verify-state.ts:14,97, test/x-verify.test.ts:48
+- Proof: src/features/x/core/x-verify-job.ts:29–37,66–69 and src/features/x/core/x-verify-publish.ts:38–41 check only the asking tag in that arm. sliceOf at src/features/x/core/x-verify-state.ts:62–71 builds the actual request list independently. Keep the nonempty check and test the selected IDs through the slice.
+- Needs a step first: none
+
+### U1-8 X refresh marker
+- Kind: removal
+- Drop the constant kind field on the refresh object.
+- Places: src/features/x/core/x-check-withdraw.ts:23 After, src/features/x/core/x-passage-withdraw.ts:39, test/x-withdraw-order.test.ts:130
+- Proof: jobsRestarted, postDataWithdrawn, countedWithdrawal and withdrawnPost at src/features/x/core/x-check-withdraw.ts:33,50,57,74–81 distinguish the literal absent from an object. They read address and revision only. Keep both the new job address and the revision guard.
+- Needs a step first: none
+
+### U1-9 ZIP64 tail start
+- Kind: removal
+- Remove start from the argument object sent to zip64Placement.
+- Places: src/features/backup/core/zip-directory.ts:37,78
+- Proof: Lines 39–57 locate the ZIP64 record from tail.end and tail.bytes and read the encoded absolute offset. Keep the local start for bytesAt in placementOf, and all directory checks.
+- Needs a step first: none
+
+### U1-10 Second paste refusal discriminator
+- Kind: removal
+- Drop the output kind on all ten Refusal arms and corresponding return literals, including both gone and waiting.
+- Places: src/features/paste/core/paste-refusal.ts:66–121,130–163 refusalOf
+- Proof: src/features/paste/http/save-route.ts:84 and src/features/paste/http/batch-routes.ts:83 pass these directly to src/http/refusals.ts:87–108. It uses status, challenge, retryAfter and body. AdmissionRefusal and Answer also select by status. Keep the input outcome.kind, the body codes and the status switch.
+- Needs a step first: none
+
+### U1-11 Scheduled controller cron member
+- Kind: removal
+- The local ScheduledController declaration requires a cron string that the handler ignores.
+- Places: src/targets/worker/handlers.ts:25–27,70, src/targets/worker/index.ts:9
+- Proof: The entry point forwards the controller. Every scheduled call invokes scheduledTick with the built ports. No cron value selects work. Retain the first argument slot for Cloudflare and the actual schedule.
+- Needs a step first: none
+
+### U1-12 Screenshot info owner key
+- Kind: removal
+- Stop including ownerKey in the screenshot helper's temporary JSON and requiring it in the reader.
+- Places: tools/screenshots/serve.ts:37,59 seededInfo, tools/screenshots/info.ts:11 InfoSchema
+- Proof: The only readInfo caller at tools/screenshots/shoot.ts:63 uses the browser instances, their cookies and fixture IDs. The layout-check workflow at .claude/skills/layout-check/SKILL.md:21–22 passes the file to shoot. Keep the sample sign-in and the separate UI notes key file at tools/ui-notes/serve.ts:26.
+- Needs a step first: rerun serve and shoot together if using the helper.
+
+### U1-13 Equality metadata in the write checker
+- Kind: removal
+- Remove module and table from Equality results in both producers.
+- Places: tools/checks/writes/comparison-findings.ts:45–46,83,124
+- Proof: returningValues at lines 159–179 reads column and value, getting the diagnostic module from condition. columnsNamed at lines 274–281 reads only column. Keep module for resolving expressions and table on the underlying column lookup used elsewhere.
+- Needs a step first: none
+
+### U1-14 Write graph unit name
+- Kind: removal
+- Remove Unit.name, the name parameter of added and the two extra arguments.
+- Places: tools/checks/writes/write-graph.ts:26,291,304,311–315
+- Proof: The map uses id at line 328, including the member suffix. Callers index the graph by id and inspect writes, calls, uses and other flags at tools/checks/writes/stored-state-rules.ts:86,109,134,240. No consumer reads the duplicate name. Preserve the names used to construct IDs.
+- Needs a step first: none
+
+### U1-15 Unused Bot update projection
+- Kind: removal
+- Omit id and tokenId from the read and update results for the Bot settings screen only.
+- Places: src/features/ai/core/bot-install.ts:22,58,72 BotRow, readBotUpdate and saveBotUpdate
+- Proof: viewOf and stateOf at lines 24–54 use autoInstall, version, skillVersion, reportedAt and refused. The singleton key and reporting token are live in predicates and writes at lines 70–71,91–93,107. Keep both database columns.
+- Needs a step first: none
+
+### U1-16 Singleton IDs returned to credential loaders
+- Kind: removal
+- Only the returned id members are unread in these full-row selections.
+- Places: src/features/github/core/github-credential.ts:45, src/features/x/core/x-api-token.ts:66, src/features/ai/core/ai-load.ts:38,40, src/features/ai/core/grok-bot-settings.ts:49
+- Proof: The GitHub loader takes sealedToken, X takes sealedToken and three limits, and src/features/ai/core/provider-row.ts:13–31 strips id. The Bot reader uses the URL, sealed key and update time at src/features/ai/core/grok-bot-settings.ts:44,90–92. Keep the singleton predicates, constraints and IDs in storage. There is no evidence these projections themselves supported an earlier release.
+- Needs a step first: none
+
+### U1-17 Related Item source in detail responses
+- Kind: unsure
+- The reader receives a Source for each Related Item but never displays it.
+- Places: src/features/item/core/digest-reads.ts:27 relatedRows, src/core/contract/related-contract.ts:10, src/features/item/core/item-detail.ts:76
+- Proof: web/src/reader/Related.tsx:14–19 uses id, title and reason only. The agent skill at skills/threadsift-api/SKILL.md:42 exposes related entries as a current read capability. An agent could use Source without fetching each Item. No old-only consumer established.
+- Needs a step first: decide whether the public detail response should still give agents Source. If dropping it, update the schema and reload the web app together.
+
+### U1-18 Highlight list Item saved date
+- Kind: unsure
+- The web list never reads item.savedAt.
+- Places: src/core/contract/highlights-page-contract.ts:19, src/features/item/core/highlights-page.ts:143,162, test/highlights-page.test.ts:97
+- Proof: web/src/highlights/HighlightGroups.tsx:17–25 needs the other reference fields. The endpoint explicitly offers the saved date to readers at src/features/item/http/highlights-page-route.ts:26. Removing it could cost agents the Item date. Entry date independently drives paging at src/features/item/core/highlights-page.ts:171–175.
+- Needs a step first: confirm the agent-facing field is dispensable before changing the contract and refreshing clients.
+
+## Looked old but stays
+
+- src/core/contract/grok-bot-contract.ts:176 callbackToken goes to bot/scripts/threadsift.sh:501. Release fields go to lines 714–716,888.
+- src/core/waiting-links/waiting-rows.ts:41 leadsTo prevents duplicate insertion through JSON extraction at lines 119,142. src/features/paste/core/batch-paste.ts:255 cutShort is checked with in at src/features/paste/http/batch-routes.ts:77.
+- src/features/digest/core/digest-prompt.ts:69 omitted reaches the current diagnostic report at src/features/digest/core/digest-kind.ts:66–70.
+- src/features/item/core/similar-items.ts:36 savedAt feeds the SQL window order at line 42. src/features/item/core/search-rebuilt.ts:109 revision feeds itemsUnchanged at line 275.
+- src/features/source/core/thread-rows.ts:12 position goes through JSON to src/features/item/core/thread-store.ts:110. Author IDs distinguish a post's author at src/features/source/core/thread-parse.ts:23.
+- src/features/x/core/x-api-posts.ts:139–143 the strict includes schema accepts recognized external collections while refusing unknown resource shapes. src/targets/node/codex-protocol.ts:22–25 checks the catalog before overwriting tool settings.
+- src/features/backup/core/backup-table-types.ts:12 leftOut accounts for deliberately excluded columns in test/backup-tables.test.ts:94–98. src/core/jobs/job-spec.ts:42 kind binds each spec to its mapped key at line 51.
+- src/core/contract/guarded-delete-contract.ts:28 the success discriminator distinguishes a fresh deletion from an already absent Item. web/src/store/delete-api.ts:46 validates the result even though both yield the same UI.
+- web/src/reader/MarkdownTree.tsx:14,23 custom renderers consume node and checked at web/src/reader/PostTextComponents.tsx:105,125. web/src/paste/use-paste.ts:199 forwards landed to web/src/paste/use-many-links.ts:39,45.
+- tools/screenshots/shoot.ts:218 notDrawn is a human-facing measurement written at line 263 and explained at .claude/skills/layout-check/SKILL.md:47.
+
+## Covered
+
+- Checked d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Used the installed TypeScript 5.9.3 compiler API on the disposable copy with the root compiler options. The repository's 7.1.2 package lacks the classic JS API entry point. All 1,325 TS/TSX files under src, web/src, extension, bot and tools were included. Bot shell and skill consumers were searched separately.
+- Enumerated 11,759 explicit member sites including 4,926 type members, 1,028 schema members, 566 selection/returning members, 5,098 returned literal members and 141 JSON members. Compared property, literal element, presence and destructuring reads and contextual declarations. A second overlapping inventory expanded inferred return types, Zod shapes and awaited query rows including spreads, with 8,848 return, 1,208 schema and 1,254 query entries. These counts include live fields and repeated shapes.
+- Reviewed the flagged names by producer and followed suspect flows through SQL, spreading, JSON, HTTP, Bot commands, tests and history. Existence-only selections, insert-select values, complete records used by generic storage code, framework callbacks, type witnesses and external payload validation were not treated as obsolete simply for lacking dot reads.
+- Partial proof for structural aliases, dynamic keys and whole-row forwarding. The inventories are static and not a per-property proof of each indirect reader. Generic SQL and inferred library types introduce false positives, and shared declarations can hide a dead copy. I did not establish every indirect flow individually. No application or test suite was run.

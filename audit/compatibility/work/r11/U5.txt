@@ -1,0 +1,203 @@
+# U5: test code (`test/`, `test-worker/`, `smoke/`, `tools/`)
+
+## Conversions of old libraries
+
+### U5-1 Tests and fixtures of the migration chain
+- Kind: removal
+- What: four test files, their shared fixture file and one case that build a library as an older build left it and run the later migrations over it.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (`olderLibrary`, `converted`, `everything`, `assertRefusedWhole`, `OPEN_RESTORES`, `FAILED_RESTORE`); `test/daily-copy-races.test.ts:221` ("adds the copy to a database that holds an Export and its jobs", applies `0000` then `0001`).
+- Proof: an empty database only ever runs the chain on no rows, so each subject (Reddit text, `proposals` jobs, `log_entries`, scope `digest`) can come only from an older build. `migration-fixtures.ts` is imported by these four files alone. With one baseline, `0000_library.sql` is the only file and `olderLibrary` has nothing to stop before.
+- Keep: `test/d1-migrations.test.ts`, `test-worker/migrate.test.ts` and the newest-file check in `test/daily-copy.test.ts:36` (they prove the runner). From `daily-copy-races.test.ts:221` keep the three constraint assertions (`exports_one_live`, `exports_copy_check`) on a fresh database, because both are current rules.
+- Needs a step first: update every Instance to the current build so that it applied `0001` to `0008`, take and restore a fresh Export, then make the single baseline (roadmap item 1).
+
+### U5-2 Exemptions for the dead column `items.reading_progress`
+- Kind: removal
+- What: lists that excuse a column and two CHECKs left from the reading progress that an older build stored.
+- Places: `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries, and then the mechanism), `tools/checks/writes/derived-rows.ts:320` (`"readingProgress"` in `SOURCE_OF_NOTHING`). Product side: `src/core/schema/item-tables.ts:30,54,65`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`, `docs/architecture/database-and-search.md:38`.
+- Proof: the test says it itself: "no code writes the column and no Export holds it". The doc says that it stays only because a rebuild of `items` is dangerous in a migration, which one baseline does not need.
+- Needs a step first: the single baseline, with his data moved over (an `items` rebuild deletes dependent rows).
+
+### U5-3 `reddit` in the CHECK of `thread_comments.source`, hidden by a test fixture
+- Kind: removal
+- What: a CHECK branch for the Reddit comments that builds before `0002_one_digest.sql` stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `test/restore-row-rules.test.ts:40` (tries only `["x", UNKNOWN]`, while line 39 tries `reddit` for `threads`), `docs/architecture/database-and-search.md:38`.
+- Proof: `threads` allows only `x` (`thread-tables.ts:33`) and no code writes a Reddit thread since #1438. The doc names the branch as a leftover of the "never rebuild" rule. After the baseline, add `reddit` to line 40 so that the test proves the refusal.
+- Needs a step first: the single baseline.
+
+### U5-4 Reddit comments in the Item note fixture
+- Kind: removal
+- What: the fixture of a full Item note is a Reddit Item with comments, `> **u/someone**`, a form that only older builds stored.
+- Places: `test/item-note-format.test.ts:12-63` and `:101-142`; the words "is stored like a Reddit thread" in `test/x-thread-storage.test.ts:20`; `test/noted-library.ts:31-35` gives the `reddit-post` Item 1 thread comments (foreign keys are off there).
+- Proof: comments come from `thread_comments` under a `threads` row, which must be `x`. Use an X Item in the fixtures. The `u/` branch of `handleOf` (`src/core/contract/reader-text.ts:32`) stays: `web/src/store/kept-strip.ts:14,37` names the author of a Reddit Item with it. Only its use for comments is dead.
+- Needs a step first: none
+
+## Old forms that a test plants
+
+### U5-5 Items stored under an older spelling of a YouTube address
+- Kind: removal
+- What: a lookup that finds an Item whose stored `normalized_url` is a form that `parseLink` no longer gives, and the tests that plant such rows.
+- Places: tests `test/kernel-reads.test.ts:241-279` (both cases), `test/item-list-order.test.ts:122-146`. Product: `storedAddressPaths` (`src/core/contract/share-addresses.ts:63`), `matchingAddresses`, `storedAddresses`, `storedLink`, `addressesOf`, `namingOf.addresses`, `firstStored` (`src/core/kernel/link-naming.ts`), the second comparison in `capturesItem` (`src/features/item/core/captured-page.ts:43`). Doc: "Existing duplicates stay" in `docs/architecture/database-and-search.md:65`.
+- Proof: commit 72853412 gives the reason: "When only older spellings exist, reuse the lowest matching Item id ... including existing duplicates". Writers take the key from `parseLink`, no update changes `items.normalized_url`, and `test/link-identity.test.ts:49` proves that a saved address reads as itself. So `https://m.youtube.com/watch?v=...` cannot be a stored key today; exact match on the unique column is enough. Short-link aliases are separate and stay.
+- Needs a step first: on each Instance, list Items on `youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtu.be` and `youtube-nocookie.com` whose stored address differs from `parseLink(address).normalizedUrl`; merge duplicates with their Notes and Highlights, and rewrite the rest.
+
+### U5-6 A retried Digest whose Item changes its address
+- Kind: removal
+- What: a test that renames an Item by trigger in the middle of a retry. It protected the renaming of an Item saved under a short link.
+- Places: `test/digest-key-retry.test.ts:44-59`.
+- Proof: commit c2c88078 added it for "when a short link got its real address in between". #1443 (623d12bd) then removed "the code that renamed such an Item", and no update of `items` sets `normalizedUrl`. The product code reads by id, which is right anyway and stays; only the test goes.
+- Needs a step first: none
+
+### U5-7 A Digest "ahead" of its Item
+- Kind: unsure
+- What: a rule for a Digest whose `generation` is above that of its Item, which Exports from before the change passes could hold.
+- Places: tests `test/served-reads.test.ts:70` and `:118`, the `ahead` rows in `test/digest-state.test.ts:138`; `DIGEST_AHEAD` in `tools/checks/writes/derived-rows.ts:34,251,252`. Product: `coversGeneration`, `hasAheadDigest`, `aheadDigestDeletes`, `DigestRule` `"current"`/`"stored"` (`src/core/digest-state/digest-stored.ts`) and callers in `filing.ts:41`, `search.ts:152`, `search-rebuilt.ts:125`, `publish-sequence.ts:77`. Doc: `docs/architecture/module-rules.md:45`.
+- Proof: `derived-rows.ts:34` says it "exists only after a Restore". 654bde46 (13 December) explains the cause: the Export read the Item before a refresh and the Digest after it. Since b18827cf (20 December) change passes write changed rows again, so an own Export should be consistent. Not established: that no order of the last pass leaves one, and whether an altered zip should still be tolerated (Restore does not compare the two numbers). If it goes, Restore should refuse such a record.
+- Needs a step first: check that no stored Digest has a `generation` above that of its Item.
+
+### U5-8 Agent tokens with scopes that the Instance does not know
+- Kind: unsure
+- What: the state "unreadable" for a token whose stored scopes are not a known list, such as `["read","admin"]` from another build.
+- Places: test `test/token-scopes.test.ts:241-286`. Product: `UNREADABLE_SCOPES` and the second member of `TokenScopesSchema` (`src/core/contract/agent-token-contract.ts:11-18`), `scopesOf` (`src/features/access/core/tokens.ts:43`), `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, the description in `src/features/access/http/access-contract.ts:204`.
+- Proof: today's build writes the column only from validated scopes, and tokens are in no Export. 84605e5b names no cause, only the 500 that such a row gave. What remains is a damaged database. Refusing the call (403) is a check and can stay; the extra list state is the part without a source. A removed or renamed scope needs a conversion either way.
+- Needs a step first: replace every token that Settings lists with unreadable rights.
+
+### U5-9 A stored X check without `images`
+- Kind: removal
+- What: one of three planted rows is a thread whose post has no `images`, the form before images were required.
+- Places: `test/x-verifications.test.ts:97-103` (`bare`, `imageless`).
+- Proof: d912940c, the commit that dropped older builds, added it. `verificationStarted` writes only a parsed thread. The cases `"{"` and `"maybe"` already prove that a damaged row is unreadable.
+- Needs a step first: none for the test.
+
+## Kept for the installed bot
+
+### U5-10 Calls to the three old addresses
+- Kind: removal
+- What: tests and the browser smoke call `/api/items`, which answers only through `BOT_ADDRESSES`, kept for the installed bot script.
+- Places: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. Product: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/targets/node/index.ts:7,22`, `bot/scripts/threadsift.sh:31-34,37`, and the exception in `AGENTS.md:46`.
+- Proof: the real routes are under `/api/v1`, and the neighbouring calls in the same files use them. If `BOT_ADDRESSES` goes first, all four fail, the smoke included.
+- Needs a step first: tests: none, change them to `/api/v1/items`. Product: move the script to `/api/v1` and update the installed bot.
+
+### U5-11 A Tidying sent as `proposals`
+- Kind: removal
+- What: the test that a `tidy` task reaches the bot under the name of the removed kind `proposals`.
+- Places: `test/bot-kinds-apply.test.ts:27` (title) and `:38`. Product: `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25`), its uses in `bot-task-send.ts:62` and `ai-task-read.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: the doc gives the only reason: the installed skill "refuses a kind it does not know". Keep the rest of the case, which proves that the bot's answer to a Tidying is applied, and expect `tidy`.
+- Needs a step first: teach the skill `tidy` and update the installed bot (roadmap item 3).
+
+### U5-12 A closed task of a kind that is gone
+- Kind: removal
+- What: a case that renames a closed task to `topic_proposals` and expects 409, so that a bot with an old task cleans up.
+- Places: `test/bot-task-route.test.ts:128-140`. Look also for product code that accepts a stored `ai_tasks.kind` outside today's kinds only for this.
+- Proof: today's build stores only current kinds. The 409 for a closed task of a current kind is proven at `:101`.
+- Needs a step first: let all bot tasks of removed kinds end. A task may be answered for one hour.
+
+### U5-13 A Digest "by the old rules"
+- Kind: removal
+- What: a case that sends a Digest with a `summary`, 12 Key points and one of 201 characters, and expects it to be taken and cut.
+- Places: `test/library.test.ts:134-152` (title, address `old-rules`, `summary`). The example with `summary` in `bot/skills/threadsift/SKILL.md:121` keeps the field in use through `test/bot-skills-examples.ts:44`.
+- Proof: 71e9f1fc says "A caller that still sends a `summary` or longer lists is not refused". No code reads `summary`; Zod drops it as any unknown field. Keep an assertion that long or many points are cut (agents send varied input today) and the one that Tags survive the removal of the Digest.
+- Needs a step first: none for the test; the skill example goes with the next bot release.
+
+### U5-14 Wide limits for the Key points of a caller
+- Kind: unsure
+- What: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200`, above the 5 points of 200 characters that are kept.
+- Places: `src/core/contract/digest-schema.ts:9-16`; its test is U5-13.
+- Proof: same sentence of 71e9f1fc. Against removal: an agent that misses the limit today is trimmed instead of refused, which is a behaviour of the current API.
+- Needs a step first: none
+
+## Two builds at once
+
+### U5-15 A Daily copy that another build goes on with
+- Kind: removal, my choice
+- What: two cases for the minutes of an update: a copy started by another build, and a build older than the database.
+- Places: `test/daily-copy-races.test.ts:187-203` and `:205-218`. Product: `DATABASE_IS_OF_THIS_BUILD` (`src/features/backup/core/daily-copy-rules.ts:14`, used in `copy-upload.ts:48`, `daily-copy.ts:73`) and the layout comparison in `runWithCopyCheck` with its end `replaced` (`export-job.ts:97`).
+- Proof: the tests reach the state only by writing `copy_layout = 'of the next build'` or a migration `9999_next.sql`. One build alone never differs from its own database. `copy_layout = ''` (a Restore started) is current and must still end a copy.
+- He loses: protection when an update lands in the middle of a copy; the copy could mix two layouts or count as good although this build cannot restore it. Instead, stop the Instance, or wait for the copy, before an update.
+- Needs a step first: none
+
+### U5-16 A new Daily copy right after an update
+- Kind: removal, my choice
+- What: a copy of another layout does not count as today's copy, so an update brings a new one at once.
+- Places: `test/daily-copy.test.ts:97-99` (`'of the build before'`) and the words "after an update of the database" in the title at `:85`. Product: `copyLayout = layout` in `src/features/backup/core/daily-copy.ts:75`, `currentLayout`, `buildLayout`.
+- Proof: only a change of build changes the hash. He loses up to a day without a copy that the new build can restore. Keep the empty value that a Restore writes (`src/core/export-runs/export-state.ts:115`).
+- Needs a step first: none
+
+### U5-17 A migration in the middle of a Restore
+- Kind: removal, my choice
+- What: cases that add the migration `9999_newer.sql` while a Restore is paused or runs.
+- Places: `test/restore-steps.test.ts:99-107` and the words "and after an update" with the insert at `:85-97`; `test/restore-object-recovery.test.ts:70-82`; `test/restore-holding.test.ts` (a Restore that failed with `other-release` after it wrote a record). Product: the migration check before each unit, as `docs/architecture/export-backup-and-restore.md` describes it.
+- Proof: within one build the migration cannot change after the first check. The check of the manifest against the database at the start refuses a foreign zip and stays.
+- He loses: the refusal when he updates during a Restore. Instead, finish or cancel a Restore before an update. `restore-holding` also proves that a failed Restore which wrote holds the library; keep that with another failure code.
+- Needs a step first: no Restore unfinished.
+
+### U5-18 `--rollback` of the migration dry run
+- Kind: removal, my choice
+- What: an option that checks a hand-written SQL file which turns a migrated database back for the older build.
+- Places: `tools/checks/migration-dry-run.ts:20,70,86,101`, `rolledBack`, `runInTransaction`, `sequencesOf`, `sameText` (`tools/checks/migration-compare.ts`), `docs/architecture/ci-releases-and-rollback.md:73`. `--seed` and `--migrations` only replay parts of a chain and lose most of their use with one baseline.
+- Proof: no script, workflow or test calls the tool; the doc is its only mention. The plain dry run on a database copy serves his one conversion, so keep that part at least until then.
+- He loses: a proof that a manual rollback gives the old data back.
+- Needs a step first: none
+
+## Dead test code
+
+### U5-19 `signedInInstance`
+- Kind: removal
+- What: a fixture that no test calls.
+- Places: `test/instance.ts:324-328`. `preparedInstance` above it has callers and stays.
+- Proof: the name occurs once in the repository.
+- Needs a step first: none
+
+### U5-20 `jumpToComments` of the smoke
+- Kind: removal
+- What: a browser step that no smoke uses since the six browser tests became two (344f84bf).
+- Places: `smoke/screen-checks.ts:35-38`. Its import of `COMMENTS_TITLE` (`:3`) goes with it; `menuEntry` and `openReaderMenu` have other users.
+- Proof: no file imports it. The web function of that name and the field in `tools/readme-images/views.ts` are other things.
+- Needs a step first: none
+
+### U5-21 Parameters that no call gives
+- Kind: removal
+- What: optional parameters whose default is always used. Dead by reference search over imports; no link to an older build found.
+- Places: `test/bot-task-fixtures.ts:57` `relatedLibrary(secondCandidate)`, `:241` `picksFor(reason)`; `test/cli-sign-in.test.ts:21` `finished(stdout)`; `test/export-restore-fixtures.ts:138` `readyExport(deadlineMs)`; `test/instance.ts:285` `settledItem(deadlineMs)`; `test/guarded-delete-fixtures.ts:51` `deleteAnswer(press)`; `test/passkeys.test.ts:73` `added(device)`; `test/token-budget-fixtures.ts:26` `addLink(extra)`; `test/x-api-fixtures.ts:87` `searchPage(nextToken)`; `test/x-lease-apply.ts:41` `appliedUnderLease(deadline)`; `test/x-oembed-fixtures.ts:99` `BAND(resolved)`; `test/x-removed-copies.test.ts:197` `readAndDigested(answer)`; `test/x-verify.test.ts:14` `reply(text)`, `:24` `thread(reported)`; `smoke/library-header.ts:11` `libraryHeader(session)`; `tools/checks/host-reach.ts:13` `childNetworkEnvironment(own)`.
+- Proof: each has at least one direct call and none passes the argument. `settledItem` is a method, found by name only.
+- Needs a step first: none
+
+### U5-22 Words of the removed Pins in a made-up script
+- Kind: removal
+- What: the sample that tests `commandsIn` uses the commands `pins`, `pin-send`, `pin-drop`, `pin` and `unpin` of the feature removed in #1435.
+- Places: `test/bot-script-contract.test.ts:141-160`.
+- Proof: `bot/scripts/threadsift.sh` has no such command. The sample itself is needed for the shapes it holds; only the names are left over.
+- Needs a step first: none
+
+### U5-23 How to bring back a zip of the last build before one Digest form
+- Kind: removal
+- What: sentences in the guide that name the image `sha-0bc2eac0...` and the steps to restore an older zip and convert it. Found while tracing U5-1.
+- Places: `docs/guides/self-hosting.md:167`.
+- Proof: they serve only zips of builds before 71e9f1fc. The start they describe runs the chain that U5-1 drops. Keep the rule that a zip needs a build with the same database.
+- Needs a step first: a fresh Export or Daily copy of each Instance that restores under the new baseline; then delete the older zips.
+
+## Looked old but stays
+- `test/live-deploy.test.ts` "puts the earlier Worker back": the normal deploy.
+- `test/bot-install.test.ts`, `test/bot-release-wake.test.ts`, `test/bot-script-events.test.ts` with older and newer releases: the normal update of the bot.
+- `test/extension-alone.test.ts`: the current way to upload the Extension before 1.0.0.
+- `test/restore-check-variants.ts`, `other-release` and `other-build`: refusing a foreign zip.
+- `test/cloudflare-config.test.ts`, `THREADSIFT_DATABASE` = `old-library`: an owner whose resources have other names; the guide documents it.
+- Threads with generation -1 in `test/item-reads-neighbour.test.ts` and `test/item-withdraw-neighbour.test.ts`: the code still separates the generations of a thread. I did not prove that an older one can be stored today; the database angles should.
+- `test/x-short-link-refetch.test.ts`: an Item saved through a short link keeps that link as `original_url` today.
+- `test/x-posts.test.ts:201`, repository facts on an X Item: an altered zip.
+- `test/export-lifecycle.test.ts:120`, `stream = 'nowhere'`: a damaged position ends in a failure, not in an incomplete zip.
+- `test/name-identity.test.ts:53`, a later Unicode release: Node and workerd change their Unicode version under one build.
+- `test/sealed-secret.test.ts`, tag `v0`, and `v2.not-sealed-here` in `test/github-answers.test.ts:335`: a wrong tag is refused.
+- `test/token-list.test.ts`, `test/note-conflict.test.ts`, `test/library-list.test.ts` with "older": real races between tabs, answers and settings.
+- `old.reddit.com` in `test/link-identity.test.ts`: an address that Reddit serves today.
+- Unread fields in `test/x-api-fixtures.ts` (`retweet_count` and others): fields of the real X answer.
+
+## Covered
+- Reference search with the parser of Vite over all TypeScript files of `test/`, `test-worker/`, `smoke/` and `tools/`: top-level declarations without a user, members that nothing reads, and parameters that are never or always given. I read the lists of unused declarations, unread members and never-given parameters to the end.
+- Read: the titles of the tests in `test/*.test.ts` (names of cases that stand in data tables were mostly left out), the SQL statements that tests write (found by text search), all calls to unversioned API addresses, every helper file for a user, the fixtures of `x-oembed/`, `fetchers/` and the sample pictures for a user.
+- Partial:
+  - Test bodies were read only where a title, a planted row or a search pointed at something. A case with a neutral title and no SQL could hide an old form. Long SQL lines and some lists were cut in my output: the rows of `restore-lifecycle`, `restore-rows` and `restore-search` were seen as first lines only.
+  - Sent bodies were searched for known old names and addresses, not compared field by field with the schemas. Zod drops unknown fields silently, so another `summary` could remain.
+  - Parameters that always get the same value (about 20, such as `heldOnce(held)`, always `"PUT"`) or that are always given although optional (about 10) were listed but not reported: style, not dead code.
+  - Product exports that only tests import (such as `postDataWithdrawn`, `partChanges`, `itemPlanner`) are used inside their own files, so only the `export` serves the tests; not reported.
+  - `tools/` release, store, image and hook scripts were searched for users and old-build words, not read line by line; U6 and Q13 cover them.
+- Nothing was run: no test, no copy of the tree. All proofs come from reading, search and history.

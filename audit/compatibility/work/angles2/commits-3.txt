@@ -1,0 +1,321 @@
+5fcc6701 2026-11-28 fix(web): grow the card into the Reader and run it back on every open and close (#848)
+e7414f3f 2026-11-28 fix(reader): keep the earlier copy through a failed Try again, show it busy, and leave a gone Item (#861)
+5e3e2f53 2026-11-28 feat(design): build the library pages in the Library Style (#839)
+b87c1ff3 2026-11-28 fix(web): say why a press did nothing while a restore holds the library, and when pressing again works (#871)
+5de583c0 2026-11-28 fix(restore): keep holding the library after a failure that wrote records (#844)
+861bee23 2026-11-28 fix(restore): stop saying nothing was restored after records were written (#865)
+27d67e5e 2026-11-28 fix(export): refuse an Export start while a Restore holds the library (#870)
+8fb179c4 2026-11-28 fix(extension): state in the store texts what the webRequest listener reports and when (#881)
+e6f10e3a 2026-11-28 feat(x): read X links through the X API (#845)
+60599b73 2026-11-28 fix(wiki): name the Topic of an overview job on the job (#855)
+5165a806 2026-11-28 fix(web): keep Note drafts and Restore fingerprints per database (#857)
+00cd0c87 2026-11-28 docs(readme): show the library with framed screenshots of made-up Items (#882)
+e99f584b 2026-11-28 docs(guides): correct when a Reddit account expires and reword the guide
+4f42c75f 2026-11-28 docs(roadmap): record the state of 2.6, 6.5 and 4.11 after the Reader, the pages, the X API reader and the README pictures landed
+7a017c8e 2026-11-28 fix(github,extension): prefill a 365-day token expiry and require Firefox 140 (#886)
+805aaba3 2026-11-28 docs: correct facts in the GitHub token, Provider and self-hosting guides
+eb28253e 2026-11-29 fix(bot): let a resend take over an open task and run the task commands of one task one at a time (#885)
+d3fa396d 2026-11-29 fix(extension): say that Fill also runs in background Reddit tabs (#889)
+cdc7d942 2026-11-29 feat(web): add a masthead with page navigation, the Instance menu, the Look button and one shared page width (#887)
+a2cc8b59 2026-11-29 feat(web): list the Settings sections in a rail and move the Obsidian settings into Settings (#888)
+8a52797d 2026-11-29 feat(web): Log table, shared empty states, two-part Import and Highlights counts (#891)
+800aa3fa 2026-11-29 feat(web): resize the List panes and size the rail from the Read state control (#892)
+d2419184 2026-11-29 feat(ai): choose Model and Effort from the Provider's own list, and send a typed key only to its Base URL (#890)
+a94611d2 2026-11-29 feat(ai): choose an Effort for Anthropic, xAI and OpenRouter from the levels their model lists report (#893)
+d64a5542 2026-11-29 feat(bot): follow the bot release the Instance expects (#847)
+10e9fd37 2026-11-30 perf(image): rebuild fewer layers after a source edit (#898)
+72853412 2026-12-01 fix: close 32 defects in access, fetching, Restore, search, Providers, the Vault mirror and tooling (#899)
+487142c5 2026-12-01 docs: drop the open item about the unpushed bot-v15 tag (#902)
+8cebf4b1 2026-12-01 fix(deps): update npm dependencies, oxlint, the Node image and the lockfile (#903)
+952498c5 2026-12-01 docs(roadmap): reconcile the list with the repository on 2026-12-01
+f222f125 2026-12-01 docs(roadmap): put item 4.15 back on its own line
+0bb96dd8 2026-12-01 feat(web): put Contents, the Highlights list and the Note box in a side column beside a wide Reader (#874)
+64464a25 2026-12-03 fix(web): stop content from moving on load and after a press (#906)
+6fd8eb51 2026-12-03 test(smoke): fail on a layout shift on five phone screens (#907)
+f50fe966 2026-12-03 feat(tools): add the seeded Instance and the screen list of the layout shift sweep (#908)
+21c7a34c 2026-12-03 perf(web): load the Reader, Highlights, the Index and the Topic page as their own chunks (#904)
+6797523b 2026-12-03 docs(readme): regenerate the screenshots (#909)
+2841605c 2026-12-03 docs(roadmap): compare the list with main and name the Codex implementer
+d0c7b339 2026-12-03 docs(roadmap): give every open issue an item and record the run decisions
+cd856af0 2026-12-03 docs(roadmap): tick 7.26 and add 7.27 for the Topic cleanup #830 still needs
+407b7d58 2026-12-03 docs(self-hosting): document how to let another email address through Cloudflare Access
+3a940906 2026-12-03 docs(agents): say where the private docs folder lives and how to reach it
+9ec96c18 2026-12-03 docs(roadmap): record what 2.6, 2.7 and 5.8 wait for
+b95917a7 2026-12-03 fix(wiki): clean up the overview when an Item leaves its Topic (#913)
+fc169e62 2026-12-03 docs(roadmap): tick 7.27, the Topic cleanup of #830
+180e0781 2026-12-03 fix(web): clear the detector findings of the Library Style (#912)
+086f5bd0 2026-12-03 feat(web): replace the borrowed Styles with Broadsheet and Workbench (#910)
+a6bbff8a 2026-12-03 fix(bot): sync new bookmarks behind a re-added bookmark (#911)
+b2737ad2 2026-12-03 docs(roadmap): add the Instance's webhook task to 5.4 and tick 5.8
+355f0ec0 2026-12-03 docs(roadmap): tick 2.7
+a5582021 2026-12-03 fix: clarify Backup Topic counts, Extension Delete refusals and Settings key help (#914)
+80284fd0 2026-12-03 docs(roadmap): tick 4.21
+eac39331 2026-12-03 fix: keep a clone's history when checking the bot release tag (#916)
+31a1714e 2026-12-03 fix(web): keep the library's pane rules off other pages (#915)
+b9ecddf1 2026-12-03 docs(roadmap): tick 2.6
+30768960 2026-12-04 fix(web): keep the reading place when focus moves in the Sheet's bar (#917)
+ecdfdb79 2026-12-04 feat(restore): say that a Restore waits for earlier file writes, and how long (#918)
+cd2a1532 2026-12-04 docs(roadmap): tick 4.16 and 4.19
+bace5e53 2026-12-04 feat(web): align Grid card titles and footers with subgrid (#919)
+e85e708b 2026-12-04 docs(roadmap): tick 3.1
+030d2df1 2026-12-04 feat(web): preview the look in the panel and expand Grid Sheets (#920)
+ad491e31 2026-12-04 docs(roadmap): tick 2.8
+2581b855 2026-12-04 feat(settings): add the X API controls to the X posts section (#921)
+b5ae1686 2026-12-04 docs(roadmap): record the X API controls of 6.5
+76938933 2026-12-04 docs(roadmap): tick 2.9
+8ea998e1 2026-12-04 feat(web): show first-run guidance in the library and Paste progress (#922)
+92a55d76 2026-12-04 feat(web): add the Atkinson Hyperlegible Font pair (#923)
+76c40453 2026-12-04 feat(grid): show a Cover on cards without a stored picture (#924)
+72b7845d 2026-12-04 docs(roadmap): tick 4.4
+c9829c79 2026-12-04 fix(web): keep the Paste card above an open Grid Sheet (#925)
+fcec813a 2026-12-04 docs(roadmap): tick 3.3, 2.12 and 4.20
+a230d510 2026-12-04 feat(access): add a read-only demo mode (#926)
+15e9d695 2026-12-04 feat(access): sign out of every browser and revoke all agent tokens (#927)
+cf6a00ae 2026-12-04 docs(roadmap): tick 7.5
+40a1c3a0 2026-12-04 feat(library): show Tags and Summary on List rows and Grid cards (#928)
+d148578d 2026-12-04 fix(web): keep the empty library, Read state counts, lockout notices and the Model field from shifting (#931)
+61c884d4 2026-12-04 feat(reader): add Hyphenation and Justification to Look settings (#932)
+880a27c4 2026-12-04 test(library): check that Card images Off requests no picture (#933)
+bd0f056a 2026-12-04 docs(x): add the guide for the X API Bearer token and describe the reader as built (#936)
+d1304b6d 2026-12-04 docs(roadmap): tick 2.10, 3.8 and 4.18, and record 6.6
+551f3a3a 2026-12-04 feat(reader): carry the Grid card and its title into the Reader with a view transition (#938)
+bd7db241 2026-12-04 feat(library): show the newest Highlight's first line on List rows and Grid cards (#937)
+2daabbc7 2026-12-04 feat(library): show small stored pictures whole on cards and rows (#939)
+db8f32e4 2026-12-04 feat(web): show what an X read kept, queue a Digest from Comments and name what an Import or a setting refused (#941)
+78b0c346 2026-12-04 docs(roadmap): compare the list with the repository again, tick 3.5, 3.6, 4.2, 4.8, 4.10, 4.15 and 6.9
+7112e979 2026-12-04 feat(reader): show an X Item with the author's picture, name, links and View on X (#930)
+2c719f20 2026-12-04 feat(web): keep the look on the Instance for every signed-in browser (#940)
+862fe2a4 2026-12-04 docs(roadmap): tick 2.11 and 6.6, state 4.2 as built and hold 5.9 for the bot release
+b2ba4188 2026-12-04 feat(library): set Grid columns and card spacing by Density (#942)
+4899147c 2026-12-05 fix(reader): read each text block in its own direction (#943)
+1fda716d 2026-12-05 docs(roadmap): tick 3.7, 4.14 and 4.22 and add 2.14
+dcb0c7e8 2026-12-05 fix(web): apply the shared Look before the first Items (#946)
+72f61de8 2026-12-05 docs(roadmap): tick 2.14 and 4.7, add 4.25 and state what 2.13 and 7.13 wait for
+a7912097 2026-12-05 fix(web): let Orca speak each live region change once (#950)
+33db13e8 2026-12-05 feat(bot): wake the Bot when the Instance expects a newer release (#949)
+835a11d0 2026-12-05 docs(roadmap): tick 4.25 and 5.9, record the Check of 5.4, add 4.26 and 7.28
+652e7ec5 2026-12-05 feat(brand): replace the interim icon and wordmark with Margin cut (#948)
+a9424c0e 2026-12-05 docs(roadmap): tick 2.13, 4.24 and 7.13
+e03dfde8 2026-12-05 docs(roadmap): tick 5.4 after the refusal notice ran on the owner's Bot
+88c120cc 2026-12-05 fix(smoke): give the smoke scenario a measured deadline on both targets (#954)
+c400af2f 2026-12-05 fix(tools): make the README image tool write the same images on every run (#953)
+74bbc711 2026-12-05 docs(roadmap): tick 4.26, 5.5, 7.14 and 7.28
+cb111184 2026-12-05 feat(library): show an Article's reading time on its List row and Grid card (#955)
+0f8aff07 2026-12-05 docs(roadmap): tick 4.1 after the reading time landed
+e58d8ecc 2026-12-05 fix(copy): name the address and the settings page in the Extension's lookup notices (#956)
+52a26d97 2026-12-05 docs(roadmap): tick 4.5 and add 4.27 for the texts it left open
+83be3608 2026-12-05 docs(roadmap): tick 6.5 after probes S4 and S5, the System Theme screenshots and the owner's look
+6d82bbdf 2026-12-05 docs: list licensed reading for the demo library (#945)
+ab355904 2026-12-05 docs(roadmap): tick 7.6, record the published Chrome item and add 4.28 for signed updates
+9d937012 2026-12-05 docs(roadmap): rewrite the list with only the open items
+6dcb0f1e 2026-12-05 docs: say that only collaborators can open a pull request
+8bcb3e73 2026-12-05 docs(roadmap): number the items by their position in the list
+103bf195 2026-12-05 docs(roadmap): fix contradictions and merge repeated rules
+55152341 2026-12-05 docs(roadmap): tighten the issue rule, the screen rule and the release checks
+200b8c80 2026-12-05 docs(roadmap): name no orchestrator model, run Sonnet 5.5 implementers and gpt-6.2-sol reviewers
+f81a67e3 2026-12-05 docs(roadmap): define the implementer's scope, the reviewer's inputs and the agent watch
+e8fc1500 2026-12-05 docs(roadmap): make this file the only list of future work, close the issues into its items and renumber
+93f65d9f 2026-12-05 docs(roadmap): merge items, drop item 26, fix stale lines and renumber
+bd124265 2026-12-06 docs(agents): place the private docs folder on the owner's development machine
+586e8d2f 2026-12-06 docs: allow capped X API and Workers AI runs by hand, and record the run of items 1 to 10 and 15
+a8d1ec92 2026-12-06 feat(x): send text read through the X API to the owner's Provider (#962)
+31db4253 2026-12-06 docs(roadmap): tick 1 after the X API Digest landed
+794f8c8d 2026-12-06 docs(roadmap): name the required checks and the two proof runs in item 1's record
+337c131f 2026-12-06 feat(x): check stored X posts once a day and on Check now (#963)
+40d81b34 2026-12-06 fix(copy): reword the Import, Backup, Obsidian, Highlights, Look and Extension texts through the copy script (#964)
+7bbb7fcc 2026-12-06 docs(roadmap): tick 2 after the daily check of stored X posts landed
+af2e4621 2026-12-06 fix(import): name every place that holds the refused address (#965)
+ca30a442 2026-12-06 docs(roadmap): tick 3 after the interface texts landed
+c689b7f8 2026-12-06 feat(digest): store the reason of a failed Digest and name it in the Reader (#966)
+c8b72ac2 2026-12-06 docs(roadmap): tick 4 after the reason of a failed Digest landed
+0511eadb 2026-12-06 feat(reader): keep reading progress on the Instance and draw it on rows and cards (#967)
+28e15f41 2026-12-06 docs(roadmap): tick 5 after the reading progress landed
+a7ecef79 2026-12-07 feat(bot): set up the Threadsift bot from the Bot setup page (#968)
+1fe0492b 2026-12-07 fix(bot): carry a setup skill in the template and save the threadsift skill in the bot's library (#971)
+7083b4b0 2026-12-07 test(smoke): look up a Settings result by the text the owner sees, not the announcer copy (#974)
+0f1f93cc 2026-12-07 feat(extension): upload the Chrome update as a CRX signed with our own key (#975)
+069ef58f 2026-12-07 docs(roadmap): tick 15 after the repository settings for a public launch
+6b1980f5 2026-12-07 docs(architecture): say the repository uses immutable releases
+25a9263d 2026-12-07 fix(release): show the store error fields that name the reason (#976)
+1efd645a 2026-12-07 docs(extension): state that the Chrome item is opted in to Verified CRX uploads
+645350ca 2026-12-07 docs(roadmap): tick 7 after the Chrome item opted in to signed CRX uploads
+13257479 2026-12-07 fix(web): name the Bot setup button Create token (#977)
+57b44100 2026-12-07 docs(bot): publish the template from a saved setup skill fetched at the tag
+edd92eb3 2026-12-07 docs(roadmap): tick 6 after the Bot setup page passed a fresh install
+47172673 2026-12-07 fix(web): label the Reader bar icons, name the All filters and finish the polish pass (#978)
+80772a52 2026-12-07 docs(readme): make the screenshots again with the final look (#979)
+59f3b43f 2026-12-07 docs(design): describe the Brand Brief as built and name where the app differs
+ce32e9a6 2026-12-07 docs(design): match the brand rules to what the app draws
+d8ba123a 2026-12-07 feat(tools): add the social preview image and the command that makes it (#980)
+c9d7b583 2026-12-07 fix(web): show the saved API key status in its field and Verify's reason by the button (#981)
+e08deb06 2026-12-08 fix(tools): pick and type the layout shift sweep's values with real input (#982)
+008535a4 2026-12-08 docs(roadmap): tick 8 after the last polish pass landed
+c6d4dce7 2026-12-08 docs(roadmap): tick 9 after the README screenshots were made again
+a62a4526 2026-12-08 docs(roadmap): tick 10 after the social preview image was uploaded
+d4e0503a 2026-12-08 fix(deps): update cross-spawn to 7.1.2 (#983)
+58eb847c 2026-12-08 chore(deps): update cachix/cachix-action action to v18 (#973)
+fec74f81 2026-12-08 chore(deps): update actions/setup-node action to v7.2.0 (#961)
+c8d30b31 2026-12-08 chore(deps): update dependency vite to v8.4.1 (#969)
+509e4d00 2026-12-08 chore(deps): update oxlint to v1.96.0 (#972)
+4d55128b 2026-12-08 docs(testing): measure a base against a head once, and repeat only the screens that differ
+82f3134e 2026-12-08 docs: run the layout shift sweep only when the owner asks
+3465c77c 2026-12-08 fix(web): keep the Import screen still while a link is typed (#984)
+3c38ed98 2026-12-08 fix(web): make the list head describe the rows on the page (#985)
+45e12e09 2026-12-08 fix(web): keep the Look panel and panel popovers still, inside the window and in focus (#986)
+c9517705 2026-12-08 chore: tighten interface copy across web app, extension and bot
+3e3466d0 2026-12-08 fix(x): stop the X limits conflict texts naming a pair of limits (#987)
+4f97f244 2026-12-08 docs: cut the docs to what the code, tests and history cannot show (#988)
+dc3c51a7 2026-12-09 fix(dev): run the git hooks outside prek's stash and check the pushed commit (#989)
+a12e68cd 2026-12-09 test: split the twenty-page bookmark window cases into their own file (#990)
+ab47212d 2026-12-09 fix(test): stop a shard that never finishes and refuse a stale node_modules (#991)
+a95b09ca 2026-12-09 docs(roadmap): remove the done items, reopen the copy item, sync the rest with the code and renumber
+b3527410 2026-12-09 docs(roadmap): drop the copy item and record the Bot template step and the X token
+99e129b6 2026-12-09 docs(roadmap): put the site and demo on their permanent addresses, add four items before the candidate and renumber
+20f284e2 2026-12-09 chore(copy): remove the copy script (#992)
+71f043a0 2026-12-10 fix: run the container on Node 26.15.0, the December 2026 security release (#993)
+81fff151 2026-12-10 docs(roadmap): write the batch plans for items 2 to 9 and the owner key into the list
+1050dd07 2026-12-10 fix(wiki): clear the old Topic's overview when an Item leaves it (#994)
+77519df1 2026-12-10 perf(worker): keep the Worker's startup far under Cloudflare's limit (#995)
+e357b8db 2026-12-10 docs(roadmap): tick 4 after the no-Provider overview cleanup landed
+a5295e26 2026-12-10 docs(roadmap): tick 3 after the Worker startup change landed
+db6831d1 2026-12-10 feat(access)!: replace the owner password with a generated owner key (#996)
+537d876b 2026-12-10 docs(guides): keep the owner-key update steps in the changelog only
+073d8282 2026-12-10 docs(roadmap): tick 5 after the owner key landed
+5edeb461 2026-12-10 fix(security)!: fix the security audit findings across notes, tokens, the bot, secrets, Restore, the Worker and CI (#998)
+f09798b0 2026-12-10 test(live): check the Related Item the second article picks (#999)
+9069d1a5 2026-12-10 build(lint): extend @cloudflare/oxlint-config and stop vendoring anti-slop (#1000)
+b7b7c984 2026-12-10 style(lint): turn on the preset's six style rules and apply their autofix (#1001)
+5549d901 2026-12-10 chore(blame): skip the style rule autofix commit in git blame
+c8dedb30 2026-12-10 feat(x)!: remove the Grok CLI X reader (#1002)
+c1269568 2026-12-10 refactor(db)!: squash migrations 0000 to 0028 into one baseline (#1003)
+f9abb515 2026-12-10 feat(access): reset a lost owner key without a shell (#997)
+f7b4a228 2026-12-10 docs(roadmap): tick 20 after the owner key reset landed
+d32b5833 2026-12-11 test: measure CPU time in the Markdown speed cases and the Worker startup check (#1004)
+1b02de17 2026-12-11 feat(dev): take UI notes from a running copy of the app (#1006)
+8a450418 2026-12-11 feat!: remove Read state and add three list sort orders (#1005)
+c80d7512 2026-12-11 refactor(dev): use Agentation's SQLite store and watch mode for UI notes (#1007)
+8c2f1d99 2026-12-12 feat: add the Today page with one older Item a day (#1008)
+5ff8c798 2026-12-12 docs(roadmap): tick 22 after the Today page landed
+f6e3ba27 2026-12-12 fix(today): replace a pick whose X content was withdrawn (#1009)
+d65d5551 2026-12-12 docs(roadmap): add six items on Kept counts, Restore, Related Items, Digest comments and read state, and renumber
+90eea2c9 2026-12-12 fix(dev): make the UI notes Copy button write to the clipboard and drop the agent side (#1010)
+7ef430de 2026-12-12 fix(reader): count only comments kept by the Digest in the strip and heading (#1011)
+47dbe32e 2026-12-12 fix(restore): queue missing Digests and incomplete Topic overviews (#1012)
+7fbbdf4b 2026-12-12 fix(related): search Tags first and fill unused places from the Topic (#1013)
+f3a735e8 2026-12-12 feat(digest): read comments by level and show partial coverage in the Reader (#1018)
+619ce0c1 2026-12-12 chore(deps): upgrade dependencies, move to Hono 5 and fix css-what advisories (#1019)
+d83b6806 2026-12-12 docs(roadmap): tick 9 after the Kept counts landed
+63430400 2026-12-12 docs(roadmap): tick 10 after Restore resumed missing Digests and overviews
+d7df8872 2026-12-12 docs(roadmap): tick 11 after the Related Item search landed
+0c2fdd9f 2026-12-12 docs(roadmap): tick 12 after Digest coverage landed
+ff0ea74d 2026-12-12 fix(deps): update the minimatch used by web-ext to 11.0.12 (#1020)
+740da0e2 2026-12-12 feat(reader): remember completion separately from reading position (#1021)
+d5784da4 2026-12-12 fix(reader): preserve completion on quick scrolls and identical captures (#1022)
+728a3522 2026-12-12 docs(roadmap): tick 13 after the Reader began remembering completion
+87c60a9c 2026-12-12 fix(related): remove links to a replaced Item when its new Digest publishes (#1023)
+e9f1b5c2 2026-12-12 docs(roadmap): tick 14 after replacement Digests cleared old Related Item reasons
+8c566618 2026-12-12 docs(roadmap): remove finished work and renumber the remaining items
+30675066 2026-12-12 chore(dev): update the development shell to Node.js 26.15.0 (#1025)
+9807eebb 2026-12-12 docs(roadmap): verify local results once per clean commit
+34bef84c 2026-12-12 fix(web): keep the Library and Settings responsive during slow reads (#1026)
+49a5577f 2026-12-12 fix(library): recover unfinished work and remove stale Related Items explanations (#1027)
+f62944a4 2026-12-13 fix(library): recover interrupted captures and verify upgrades and browser flows (#1028)
+d19ffc5e 2026-12-13 test(smoke): wait for the exact Backup heading after opening Settings (#1029)
+551014cb 2026-12-13 fix(files): list many empty Item folders in linear time and correct stale texts (#1030)
+f9af130d 2026-12-13 fix(library): carry a Digest forward only from the generation it covers (#1031)
+6090837e 2026-12-13 fix(wiki): send one Topic overview request per Topic and mark only an incomplete page (#1032)
+723c5ffa 2026-12-13 test(smoke): match the visible Reader title when the Grid opens a Sheet for a legacy look (#1034)
+ddc3ce31 2026-12-13 fix(web): keep one Note draft per Reader tab (#1033)
+98712536 2026-12-13 docs(architecture): record the timing of the Look read beside the list read (#1037)
+ad95a08d 2026-12-13 test(extension): save a page through the Extension in the package check (#1038)
+654bde46 2026-12-13 fix(library): treat a Digest ahead of its Item as not current (#1039)
+08148083 2026-12-13 fix(ai): wait for an HTTP Provider's Retry-After before the next attempt (#1035)
+c9f74409 2026-12-13 fix(restore): keep the Reddit setting on Cancel, recheck every phase and fence late file calls (#1036)
+684311e6 2026-12-13 fix(web): keep the open Reader and the list current after changes made elsewhere (#1040)
+2cb3b796 2026-12-13 feat(restore): read Export format 2 and clear the text of a missing file (#1041)
+c93c3c4e 2026-12-13 fix(library): refuse owner writes from a tab that read a replaced library (#1043)
+34147c0e 2026-12-13 fix(restore): refuse a zip above a lower Cloudflare entry limit at Start, with its own code (#1042)
+b1f8a325 2026-12-13 fix(deps): update npm dependencies (non-major) (#970)
+f0c810a3 2026-12-13 chore(deps): lock file maintenance (#1017)
+52049ea4 2026-12-13 docs: record the list reload and Restore race decisions (#1045)
+1de142a8 2026-12-14 fix(worker): raise the subrequest limit so larger Export downloads fit (#1046)
+7091034e 2026-12-14 feat(export): write the Items changed during an Export under again/ (format 2) (#1048)
+9060f187 2026-12-14 fix(deps): update npm dependencies (non-major) (#1047)
+8430304d 2026-12-14 fix(export): charge each change of a changed Item once in the end pass (#1049)
+d1f249d3 2026-12-14 feat(backup): warn about a ready Export with late changes or a size a Restore refuses (#1050)
+fc2d510e 2026-12-14 docs(export): give the slice and name sizes at which two Export limits apply (#1051)
+1bd23dcd 2026-12-14 test(x): show how later Daily check ticks finish a batch one invocation cannot (#1052)
+539a0e97 2026-12-14 fix(export): send the Export download's size from the Worker and say where its progress shows (#1053)
+f416b71f 2026-12-14 test(smoke): match page-wide names exactly and name a known headless shell crash (#1054)
+764c2ebd 2026-12-14 fix: plainer interface and bot text, glossary-true docs and real README pictures (#1055)
+2a57854f 2026-12-14 ci(test): split the core test shards by measured file time (#1056)
+d29f7562 2026-12-15 fix: a HEAD request on a stored file no longer ends the container (#1057)
+6ca01b86 2026-12-15 test(layout-shift): bring the sweep presses up to date and add the Today page (#1058)
+68f0ab9e 2026-12-15 fix: the Daily check answers held when a Restore hold lands between withdrawals (#1059)
+93af207b 2026-12-15 fix(web): keep the list head one height while its count text changes (#1061)
+3963371c 2026-12-15 fix(settings): keep a line for a field message so buttons stay put (#1065)
+159c7c2f 2026-12-15 docs: record open Daily check gaps and layout shifts (#1066)
+6b84551f 2026-12-15 fix: a row keeps its height when it can't reach a link's site or a read ends on the same content (#1063)
+7953d413 2026-12-15 chore(design): refresh the design sidecar from DESIGN.md (#1067)
+c2c9148b 2026-12-15 fix: a Digest does not publish a reply the Daily check dropped meanwhile (#1068)
+d3a503a1 2026-12-15 fix(settings): keep a message line for the token scopes, the model list and the Grok Bot fields (#1069)
+84327930 2026-12-15 fix: Daily check applications take one lease that their withdrawals and run updates require (#1070)
+524f0f32 2026-12-15 fix: the Daily check does not refresh the committed groups of edited posts again (#1071)
+16ed2937 2026-12-15 fix: the Daily check counts what each withdrawal batch removes or refreshes (#1072)
+6e3c4333 2026-12-16 fix: library search finds a word typed as it reads (#1073)
+3d433462 2026-12-16 fix: a library search page and a Related pick read one database state (#1074)
+697c3ed9 2026-12-16 fix: search chunks of a long text end between words (#1075)
+5c150d4d 2026-12-17 fix(search): read the decomposed capital İ and the dotless ı with a dot as the composed letters, and keep the search oracle (#1076)
+4e557706 2026-12-17 test(search): narrow the status and case laws to the product, plan migration 0005 (#1077)
+5839febe 2026-12-17 fix(x): store the replies that an X API read keeps and show a stopped read, with a request-level oracle (#1078)
+dfef4912 2026-12-17 docs: record the chosen fix for a Digest that keeps a withdrawn reply's words (#1079)
+b1234e73 2026-12-17 chore(deps): update dependency vite to v8.4.3 (#1014)
+24e7e558 2026-12-17 fix(deps): update npm dependencies (non-major) (#1080)
+2643039e 2026-12-17 chore(deps): update dependency vitest to v5 (#1082)
+06cb21d7 2026-12-17 chore(deps): update oxlint (#1081)
+62a820a5 2026-12-17 chore(renovate): keep fast-check on 4.x (#1083)
+6a6d871e 2026-12-18 refactor: reuse shared helpers and drop dead code (#1084)
+0d1ad16f 2026-12-18 Prove that sign-out, Sign out everywhere and a key change end sessions (#1085)
+359b86ec 2026-12-18 Start independent reads together on page and API paths (#1087)
+4f8e78e6 2026-12-18 Start the Restore status and Item detail reads beside the page's first reads (#1089)
+fb5597f5 2026-12-18 perf(api): run independent reads of four handlers together (#1088)
+f153bec3 2026-12-18 Remove prose comments and refuse them outside JS and TS (#1086)
+19b1a91f 2026-12-18 docs: record how the cloud environment's setup script prepares a session (#1090)
+e951d55c 2026-12-18 Align the session route and the reads doc with the parallel-read changes (#1091)
+b18827cf 2026-12-20 fix: store what the product means in 39 places where code worked around the model (#1092)
+6577bf5c 2026-12-20 refactor(tools): give two start waits a deadline, share freePort, drop dead code (#1094)
+28681d5d 2026-12-20 chore: silence the build and CI warnings that have a fix (#1095)
+acdeca10 2026-12-20 refactor(x): derive the lookup deadline, drop X refusal maps and 30 unused exports (#1096)
+dff36b51 2026-12-20 refactor(web): one action hook for the settings forms (#1097)
+cbf61eae 2026-12-20 refactor(web): remove copied and pass-through components (#1098)
+96be5d9c 2026-12-20 refactor(web): read storage through one guarded helper (#1099)
+f72693be 2026-12-20 refactor(core): narrow 34 own-file exports and let parsedJson rethrow a schema fault (#1100)
+1d60da5d 2026-12-20 refactor(targets): tidy the install targets and name the container stop grace once (#1101)
+ffbdaa21 2026-12-20 refactor(http): share route grouping and drop two wrappers; give Obsidian Verify its write margin (#1102)
+a2ddbb88 2026-12-20 refactor(core): reuse bestEffort and one refusal list (#1103)
+6bbd60cf 2026-12-20 refactor: put feature helpers with their owners (#1104)
+b232e9ad 2026-12-20 refactor(contract): drop three request types nothing reads (#1105)
+5bcc27c5 2026-12-20 fix(agents): read the lint hook input from stdin and add two rules (#1106)
+3227d2ab 2026-12-20 fix(lint): stop oxlint when the extension's types are missing or unusable (#1107)
+5e761251 2026-12-20 fix(test): save the Index test's 51 Items one after another (#1108)
+7888e3dd 2026-12-20 docs: say how to read which build an Instance runs (#1109)
+97455127 2026-12-20 fix(test): hold the Related pick job open until the Daily check acts (#1110)
+a900fbda 2026-12-20 docs(vault): name the hazard of a folder on a mount that stops answering (#1111)
+21ba9a6f 2026-12-20 feat(agents): run pnpm run check in each changed checkout when a turn ends (#1112)
+c36f2452 2026-12-20 fix(agents): keep the Stop hook off the newest pnpm and turn off the Impeccable plugin here (#1113)
+88737347 2026-12-21 feat(agents): require lifecycle proofs and enforce transition ownership (#1116)
+eb5dc028 2026-12-22 fix: run the container on Node 26.15.1, the fix for CVE-2026-143945 (#1117)
+90fa4844 2026-12-22 fix(access): answer the session check without a write (#1119)
+8323e3b4 2026-12-22 refactor: break the import loops in route access and the web Import (#1118)
+1c7353d2 2026-12-22 docs: remove what the code, tests and config already say (#1120)
+c3acc90f 2026-12-22 fix(x): guard withdrawals and checks against library replacement (#1121)
+b258696a 2026-12-22 docs: trim the glossary, the testing rules and two evidence pages (#1122)
+b8e7d967 2026-12-22 fix(hooks): leave out errors of a half-finished edit (#1124)
+17cc57c1 2026-12-22 fix(x): clear the copies of a dropped reply (#1123)
+66fefd7a 2026-12-22 fix(wiki): read the Items of a Topic overview on Cloudflare (#1125)
+c5a5c3d5 2026-12-22 fix(ai): keep the text sent to the AI only while it is needed (#1126)
+47cd2d3c 2026-12-22 fix(restore): support isolated files and frozen uploads (#1127)
+def33f90 2026-12-22 docs: accept a passing smoke run on a busy host and let the implementer start comment-sicko (#1129)
+64883e35 2026-12-22 fix(restore): isolate restored files and freeze the upload at Start (#1128)
+fcfba51c 2026-12-22 fix(ai): preserve a replacement Related pick’s only call on insert failure (#1131)
+4f643eef 2026-12-22 docs: lift the development freeze (#1132)

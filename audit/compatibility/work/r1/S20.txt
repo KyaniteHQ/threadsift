@@ -1,0 +1,157 @@
+# S20 findings
+
+All of S20-1 to S20-7 are remains of saved Reddit threads. Commit `1a54df54` (2026-12-30, #1438) ended the reading of Reddit text and comments. Migration `migrations/0002_one_digest.sql:153` deletes every stored Reddit comment and `:173` copies only X rows into `threads`. The only thread producer today is `src/features/x/core/x-thread.ts` (`parseJoinedXThread`), for both the bot and the X API.
+
+### S20-1 A "further replies" mark below a comment
+- Kind: removal
+- What / which older thing it serves: a `more` row that hangs under a parent comment. Only Reddit trees had "load more" marks inside the tree.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`, becomes `row.kind === "more"`); `src/core/contract/comment-view.ts:126` (copies `parentId` and `depth`, always null and 0); `src/core/contract/comment-node.ts:25` (`...Place` on `more`: `parentId` and `depth` carry no information there). Producer: `src/features/source/core/thread-rows.ts:16-30` (`moreNode`). Fixture `test/item-note-format.test.ts:172` uses null and 0 and stays valid if the wire shape is kept.
+- Proof: `moreNode(position)` is the only writer of `kind: "more"` (search `"more"|moreNode` in src, test, tools, smoke) and always writes `parentId: null, depth: 0`. Its one caller is `threadNodesOf` (`src/features/source/core/thread-parse.ts:82`), which puts at most one at the end. Before `1a54df54` it was `moreNode(position, parentId, depth)`, fed with parents by `src/features/reddit/core/reddit-json.ts:30`; the X code of that time already passed null and 0 (`x-thread.ts:153` at `1a54df54^`). The condition came with `cc67dbce` (2026-11-08, #109, Reddit threads).
+- Must keep working: the one line "Further replies weren't saved." at the end of an X thread, in the Reader and in the Item note. The simplest removal is only the condition in line 115. Dropping `parentId` and `depth` from the wire shape also touches readers that use them for every node kind (`web/src/reader/use-comment-pages.ts:19,36-61`, `web/src/reader/Comments.tsx:65,111`, `src/features/item-note/core/item-note.ts:122,147`), so that part is optional.
+- Needs a step first: the Instance must have run migration 0002. Read-only check: `select count(*) from thread_comments where kind = 'more' and parent_id is not null` gives 0.
+- Confidence: high for the condition; medium for the two wire fields, which are a constant and not a second path.
+
+### S20-2 `authors` of a stored thread is optional
+- Kind: removal (the optional mark and two defaults)
+- What / which older thing it serves: threads without author records, from when the thread type was shared with Reddit and before X display names and pictures existed.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?:`); `src/features/item/core/x-author-rows.ts:13` (`authors = []`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`).
+- Proof: search `StoredThread|StoredParse|authors` in src: the only code that builds a `StoredThread` is `parseJoinedXThread` (`src/features/x/core/x-thread.ts:182-186`), which always sets `authors`; `store-media.ts:91` spreads an existing one. `authorSources` returns an empty array when there is nothing to show. The one fixture with the field sets it (`test/write-order.test.ts:61`).
+- Must keep working: a bot thread, which has no names or pictures, still gives an empty list and still deletes the rows of an earlier read (`x-author-rows.ts:16`).
+- Needs a step first: none (the value is never stored in this form).
+- Confidence: high that no producer leaves it out; medium that its origin is an older build (no commit says so). `pnpm run typecheck` settles the change.
+
+### S20-3 Thread photos are skipped when the job's address is no X post
+- Kind: removal (one condition)
+- What / which older thing it serves: the shared path for Reddit threads.
+- Places: `src/features/item/core/store-media.ts:56` (`|| statusIdOf(job.address) === null`) and the then unused import in `:1`.
+- Proof: content of kind `thread` reaches `storeMedia` only through `settledThread` (`src/features/item/core/fetch-content.ts:80-89`), whose callers are `src/features/x/core/x-api-publish.ts:55` and `src/features/x/core/x-verify-publish.ts:85`. Both run for an Item whose address `xReader.takes`, that is `statusIdOf(address) !== null` (`src/features/x/core/x-source-reader.ts:58`). Until `1a54df54` the same line also asked `thread.source !== "x"`; that half went, this half stayed. It came with `cc91bdfd` (2026-11-16, #447).
+- Must keep working: `postText === null` in the same line stays, because a post can have no text.
+- Needs a step first: none.
+- Confidence: high. For `x_verify` jobs: the bot path stores `spellingOf(item)` (`src/features/x/core/x-intake-answer.ts:82`), which returns the first address only when it normalizes to the same post (`src/core/contract/link-place.ts:9-17`), so it also holds a status id. The only other opener reuses the address of the running job (`src/features/x/core/x-verify-publish.ts:41`).
+
+### S20-4 `detailsOfPage` handles links that have their own reader
+- Kind: removal (dead branch and one parameter)
+- What / which older thing it serves: the time when the page fetcher also read Reddit, X and GitHub links and took only the title.
+- Places: `src/features/source/core/details.ts:120` (`if (link.kind !== "link") return titleOnly(..., null)`), `:115` (parameter `link`), `:9` (type import `Link`), `:79` (`content: Content | null` can become `Content`); `src/features/fetch/core/page-source-reader.ts:36` (`parseLink(address)`) and its import `:1`; `test/source-rules.test.ts:6,81` (the argument).
+- Proof: the only production caller is `pageSourceReader`, reached only as the last choice of `readerOf` (`src/features/fetch/core/source-readers.ts:7-11`). The kinds that `parseLink` can give are `reddit-post`, `reddit-comment`, `x-post`, `github-repo` and `link` (`src/core/contract/links.ts`). `redditReader.takes`, `xReader.takes` and `githubReader.takes` claim all but `link` with the same functions. I ran `parseLink` on six addresses: only those of kind `link` (a plain page, `github.com/settings`, `x.com/a`) stay unclaimed. Branch from `2effa494` (2026-11-06, #29); made unreachable by one reader for each Source, `e6696d51` (2026-12-25, #1184), at the latest.
+- Must keep working: `isArticleCandidate` stays (video pages, GitHub pages that are no repository, answers that are not HTML). `Found.content: null` stays, because Reddit's embed answer uses it (`src/features/reddit/core/oembed-details.ts:53`). `isRedditOrXLink` in `page-source-reader.ts:27` stays: it catches a Reddit or X address that is no post.
+- Needs a step first: none.
+- Confidence: high.
+
+### S20-5 `xReader.details` is never called
+- Kind: removal
+- What / which older thing it serves: `fetchLink`, which read the page that a Reddit link post pointed to and could meet an X address there.
+- Places: `src/features/x/core/x-source-reader.ts:59` (`details: () => Promise.resolve(NOT_REQUESTED)`); `src/features/source/core/source-reader.ts:21-39` (the interface that demands `details` beside an optional `read`; make them two alternatives); `src/features/fetch/core/fetch-read.ts:43-52` (the chooser).
+- Proof: search `\.details\(` in src, test, tools, smoke: one call, `fetch-read.ts:52`, after `if (reader.read !== undefined) return reader.read(...)` in `:45`. `xReader` has `read`. The other caller, `fetchLink` (used by `src/features/digest/core/digest-hop.ts:52` for linked pages), was deleted by `1a54df54`.
+- Must keep working: `NOT_REQUESTED` stays (used in the same file and in `page-source-reader.ts:27`); `details` of GitHub, Reddit and pages stays.
+- Needs a step first: none.
+- Confidence: high.
+
+### S20-6 Texts that name removed comments and comments from a bot
+- Kind: removal (words in two texts)
+- What / which older thing it serves: Reddit's `[deleted]` and `[removed]` bodies and the AutoModerator account.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`: "This comment was removed, empty, from a bot or only a short agreement."); `web/src/reader/reader-text.ts:97` (`ALL_REMOVED`: "Every saved comment in this thread was removed, empty, from a bot or only a short agreement."). No test holds either text (search `from a bot`).
+- Proof: a comment is ineligible only by `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4-6`): empty, or only a short agreement. `1a54df54` deleted `DELETED_BODY`, `REMOVED_BODY`, `isRemovedBody` and `BOT_ACCOUNTS` from that file and left the texts. A post that X removed loses its rows (`src/features/item/core/thread-removal.ts:46`), so it gets no such stub.
+- Must keep working: both texts still name "empty" and "only a short agreement". The view named `removed` (`comment-view.ts:26,193`) is current behaviour: every reply of an X thread can be ineligible.
+- Needs a step first: none.
+- Confidence: high.
+
+### S20-7 The comment tree still draws comments of Items that are not from X
+- Kind: removal
+- What / which older thing it serves: comments of saved Reddit threads ("u/name"), and Reddit comments whose author was deleted.
+- Places:
+  - `web/src/reader/KeptComment.tsx:92` (`source === "x" &&`), `:100-111` (`source !== "x" ||`, the `cm-author` span with `handleOf`), `:6` (import), and the `source` property at `:88-90`.
+  - `web/src/reader/Comments.tsx:28,31,44,47,51,55-59,67,69,100,113,117,161`: `source` is passed down only for that.
+  - `web/src/reader/reader.css:534` (`.cm-author`): this span is its only user.
+  - `src/features/item-note/core/item-note.ts:119,131,141,148,171`: the `source` argument; for comments it is always `x`.
+  - Null author of a comment node: `src/core/contract/comment-node.ts:15` (`author: z.string().nullable()`), `KeptComment.tsx:92` (`comment.author !== null`), `item-note.ts:134` (`handle === ""`), and `src/features/source/core/thread-parse.ts:10` (`ParsedThread.author: string | null`).
+  - Fixtures: `test/item-note-format.test.ts:108,130` (a Reddit Item with a comment), `:169` (a comment without author), `test/comment-view.test.ts:119-131` (`author: null`).
+- Proof: rows of `thread_comments` are written only by `commentInsert` (`src/features/item/core/thread-store.ts:103`) from X threads, and `threads` accepts only `x` (`src/core/schema/thread-tables.ts:33`). `threadReport` returns nothing without a `threads` row, so the view is empty for any other Source (`thread-read.ts:91`). A pasted Reddit text (`src/features/item/core/pasted-text.ts`) writes no thread. The author of a reply is `XHandle`, never null (`src/core/contract/x-wire.ts:76`); `keptRowsOfItems` blanks the author only of rows that are not kept, and those become stubs. The span `cm-author` came with the Reddit comment tree, `da4cd6a0` (2026-11-08, #154).
+- Must keep working: `handleOf` with `reddit` and with a null author stays for the author of the Item itself (`web/src/store/kept-strip.ts:14,37`). The column `thread_comments.author` stays nullable, because the `more` row has none, and so does `CommentRow.author`; a kind check has to narrow it. `repliesToggleLabel(null)` stays for stubs. `byAuthor` and its label stay.
+- Needs a step first: the Instance must have run migration 0002. Read-only check: `select count(*) from thread_comments c join items i on i.id = c.item_id where i.source <> 'x'` and `select count(*) from thread_comments where kind = 'comment' and author is null`, both 0.
+- Confidence: high for the Source branches; medium for the null author, because a Restore still accepts a zip with a null author in a comment row, and then that row needs a refusal or a stand-in.
+
+### S20-8 The database and the X check still allow for Reddit comments
+- Kind: removal
+- What / which older thing it serves: `thread_comments` rows with the Source `reddit`.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`, becomes the check that `threads` has in `:33`); `migrations/0000_library.sql:744`; `migrations/meta/0008_snapshot.json:2834`; the filters `source = 'x'` in `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit"); `test/restore-row-rules.test.ts:39-40` (compares accepted values of the two tables).
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only writer is `commentInsert`, for X threads. Migration 0002 deleted the Reddit rows (`:153`) but did not rebuild this table, and the doc line says so.
+- Must keep working: a Restore refuses a comment row with another Source; the narrowed CHECK does that.
+- Needs a step first: do it with the one new baseline (roadmap item 1), because SQLite changes a CHECK only by a rebuild. Read-only check: `select count(*) from thread_comments where source <> 'x'` gives 0.
+- Confidence: high for the CHECK and the doc sentence; high that the three filters change no result.
+
+### S20-9 The column `source` in `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: telling Reddit threads from X threads.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/core/schema/item-tables.ts:72` (unique index `items_id_source`, the target of the two foreign keys); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:5,43-65,90,108` (`Owner.source`); `src/features/backup/core/backup-tables.ts:36,37-55`; `migrations/0000_library.sql:59,744,759`; `migrations/0002_one_digest.sql:170`; fixtures that insert the column.
+- Proof: both columns can hold only `x` today. No query needs the column after S20-8.
+- Must keep working: with the foreign key on (`item_id`, `source`) the database refuses a thread on an Item that is not from X, also in a restored zip. That is a current guard; a plain foreign key on `item_id` loses it.
+- Needs a step first: a schema change, so with the new baseline.
+- Confidence: low that it is burden. The question that settles it: does the owner want the database to keep refusing a thread on an Item that is not from X?
+
+## Looked old but stays
+
+- `src/features/source/core/comment-filter.ts` (short agreements, empty bodies): came with Reddit, but filters X replies today; the bot may send an empty reply text (`x-wire.ts:79`).
+- `src/features/source/core/thread-parse.ts:19,23-27,39` (`authorId` optional, comparison by name): the bot sends no account id (`NO_AUTHOR_ID` in `x-wire.ts:103`), the X API does.
+- `thread-rows.ts:13`, `thread-parse.ts:12-13` (null score, date and reply count): the bot may answer null for each.
+- `thread-parse.ts:9,11` (null title, null post text): `postTitle` gives null for an empty first line, and a post can have no text.
+- `thread_comments.parent_id` null and `depth`: replies straight to the post, and nested ones.
+- `source-reader.ts:33-34` (`closing`, `gaveUpNote`): used by the GitHub reader (its cool-down) and the X reader (the bot's failure note).
+- `source-reader.ts:25` (`attempts`): the GitHub reader derives its wait from it.
+- `details.ts:35,63` (content `unread`): a page that is cut or has too many tags; also keeps held text on a poorer read (`fetch-content.ts:16`).
+- `details.ts:105` (a supplied page that is no article address): the Extension or a plug-in can send a video page.
+- `details.ts:40` (`community`): from Reddit's embed answer.
+- `related-write.ts:38` (`emptyOutcome`) and `:34` (`noDigestOutcome`): no candidates, or the Digest went while the job waited.
+- `related-task.ts:11` ("which may be empty"): an Item can have no Topic or Tags, and `KeyPointsSchema` accepts an empty list.
+- `claude-code.ts:43-57,226-233` (version 2.1.354 or newer): the owner installs the program himself (`docs/guides/providers.md`), so an older one of another maker is a supported input; without the check the recommended model fails.
+- `claude-code.ts:59-65`, `claude-models.ts:15-20` (defaults and optional fields): output of an outside program.
+- `claude-models.ts:34` (`DOCUMENTED_MODELS`): used when the program does not answer the model request.
+- `codex-protocol.ts:11-31,57-64,180-185` (optional fields, known text openings): the output of whichever Codex is installed; unknown text is refused.
+- `codex-home.ts:50-93`: reserves names so that Codex loads no foreign instructions; an existing folder with content is refused.
+- `codex-home.ts:102` (`<dataDir>/codex`): a run from a checkout sets no `CODEX_HOME`.
+- `codex-check.ts`: no code imports it; the owner runs it by the command in `docs/guides/providers.md:89` after an update of Codex.
+- `cli-capture.ts` (`keep`): the login probe of Codex counts its output without keeping it.
+- `database.ts:49-73`: the migration runner. Its table has the name and shape that Cloudflare's own tool uses, so both targets keep one record.
+- `database.ts:167`: refuses a query form that the adapter does not support.
+- `environment.ts:34` (an empty variable counts as unset): an env file with `NAME=` is current input.
+- `file-store.ts:121,134` (skips names that are no key): foreign files in the data folder; `parseStoredKey` also accepts today's temporary names, which a crash leaves behind.
+- `file-store.ts:28,45,180`: links and wrong file types are refused as hostile or corrupt.
+- `job-loop.ts:53` (`abandonRunning`): jobs cut off by a crash or a stop of the same build.
+- `http-server.ts:22`: narrows the library's return type; there is no older server behind it.
+- `network.ts:18-29`: encodings that web servers use today.
+- `fetcher-modules.ts:83-93` (path or `file:` address): both name a plug-in today; the tests use the `file:` form (`test/batch.test.ts:55`). No guide documents the variable, so I found no older form behind either.
+- `page-reader.ts:89` (`threadId !== -1`): a worker that ended while it answered.
+
+## Files
+- src/features/related/core/related-task.ts: read
+- src/features/related/core/related-write.ts: read
+- src/features/source/core/comment-filter.ts: read
+- src/features/source/core/details.ts: read
+- src/features/source/core/source-reader.ts: read
+- src/features/source/core/stored-thread.ts: read
+- src/features/source/core/thread-parse.ts: read
+- src/features/source/core/thread-rows.ts: read
+- src/targets/node/capacity.ts: read
+- src/targets/node/claude-code.ts: read
+- src/targets/node/claude-models.ts: read
+- src/targets/node/cli-capture.ts: read
+- src/targets/node/cli-process.ts: read
+- src/targets/node/codex-boundary.ts: read
+- src/targets/node/codex-check.ts: read
+- src/targets/node/codex-cli.ts: read
+- src/targets/node/codex-home.ts: read
+- src/targets/node/codex-pictures.ts: read
+- src/targets/node/codex-process.ts: read
+- src/targets/node/codex-protocol.ts: read
+- src/targets/node/database.ts: read
+- src/targets/node/environment.ts: read
+- src/targets/node/fetcher-modules.ts: read
+- src/targets/node/file-store.ts: read
+- src/targets/node/http-server.ts: read
+- src/targets/node/index.ts: read
+- src/targets/node/job-loop.ts: read
+- src/targets/node/network.ts: read
+- src/targets/node/operator-code.ts: read
+- src/targets/node/page-reader-worker.ts: read
+- src/targets/node/page-reader.ts: read
+- src/targets/node/ports.ts: read

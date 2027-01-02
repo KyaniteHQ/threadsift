@@ -1,0 +1,58 @@
+New removals: 1, new places or corrections: 1, new unsure: 0, new stays: 4
+
+## Covered
+- H01-11 -> T01-1
+- H03-8 -> T01-1
+- H06-9 -> T01-1
+- H08-17 -> T01-1
+- H11-2 -> T01-1
+- H12-1 -> T01-1
+- H12-3 -> T01-1 (whole 0002, including jobs and settings)
+- H12-7 -> T01-1, T01-4
+- H12-8 -> T01-1 (whole 0006, including the catalog drop)
+- Q12-1 -> T01-1
+- Q13-3 -> T01-1, T01-2
+- Q5-1 -> T01-1 (including the v2 seed correction)
+- U2-61 -> R5-T01-7
+- U5-4 -> T01-1 (whole scope test and 0007 conversion)
+- U5-46 -> R5-T01-7
+- U6-7 -> T01-1, T01-2
+- V34-2 -> T01-4, T01-1
+- V35-7 -> T01-5 (keep the validator)
+- V38-5 -> T01-1 (keep both tables and the unique index)
+
+## Changes to known entries
+### CHANGE T01-1
+- From: Q10-14
+- Add places: none. The whole files are already listed.
+- Correct: Move approval, recovery preparation and the check for unfinished work ahead of the first update in step 1. Compare the ordered names with the exact tags plus `.sql` in `migrations/meta/_journal.json:9-65`. Only advance a verified prefix of this chain through d87f10a4. A database from before `0000_library` needs a separately rehearsed conversion from its actual schema. Replaying the chain there fails on existing tables (`CHANGELOG.md:9`). Never mark unapplied work complete.
+- On the matching old build, resolve open Restores including a failed one that wrote rows, settle Exports and jobs, then stop writers including Worker traffic, queues and ticks. Take a recoverable database and file-store copy together before applying pending SQL. Include remaining WAL and SHM files on the stopped container. Preserve a D1 recovery point and matching bucket contents on Cloudflare. Rehearse on copies and obtain approval for the data changes and ledger rewrite (`roadmap.md:7`). Inventory access to retired services before losing settings. Removing local records does not revoke issuer credentials. Review any revocation separately with the owner.
+- Why it matters: Both runners apply missing files by name (`src/targets/node/database.ts:56-71`, `src/targets/worker/migrate.ts:60-68`). The first update itself can refuse an unfinished Restore, drop credentials, delete Reddit Digests and comments, and discard Summary text (`migrations/0002_one_digest.sql:1,75-79,135-145,153-161,204-208`, `CHANGELOG.md:12-15`). A backup at step 3 alone is too late. Preserve displaced content before conversion, verify surviving records, files, counters and grants, then repeat the checks before the baseline switch. Retain the old copies through the fresh Export and Restore check.
+
+## New entries
+### R6-T01-1 Fetch timer duration
+- Verdict: stays (class C, tidying only). Merged from: U2-92. `src/core/kernel/fetch-guard.ts:132` supplies the hop policy and `src/core/contract/deadline.ts:23-28` divides that duration across timer turns. Moving the constant into the timer changes where the policy lives and removes no alternative.
+
+### R6-T01-2 UI notes port
+- Verdict: stays (class C, tidying only). Merged from: U2-115. `tools/ui-notes/serve.ts:30` passes the server's port from `tools/ui-notes/dev-server.ts:12,133` to the command at `tools/ui-notes/show-link.ts:73-76`. Removing the argument just moves the dependency.
+
+### R6-T01-3 Zero floor on the ZIP read length
+- Class: B
+- Verdict: delete now
+- Merged from: V08-6
+- What it is, and which older thing it serves: An unreachable zero-length alternative for a nonempty file window. No earlier format is involved.
+- Places:
+  - `src/features/backup/core/zip-read.ts:214` (`entriesBytes`): pass `end - extent.from` as the length. Keep the empty return at 210 and directory cap at 212.
+- Proof: Repository search for `entriesBytes` finds only `src/features/backup/core/restore-files.ts:46-50,79-92` calling it. The entries come from that same directory through `src/features/backup/core/restore-file-window.ts:23-32,51-74`. In `src/features/backup/core/zip-directory.ts:249-260,292-294`, the last header must fit before the directory and every earlier one before the next header. Thus the directory offset exceeds the minimum header offset. So does the maximum extent end because even an empty file adds positive header room (`src/features/backup/core/zip-read.ts:165,181-185`). The smaller end is still strictly greater than the start. The floor appeared in b0980376 (#646, 2026-11-20).
+- What you tried to save it: A window with only missing files returns before subtraction. An overlapping header fails `checkedEnd`. A changed or truncated source cannot change the offsets already used for the calculation. Keep exact reads, header and CRC refusals and the separate read for an entry outside the buffered range.
+- Must keep working, and how to check it: In a disposable copy with only the floor removed, `pnpm --config.verifyDepsBeforeRun=false run typecheck` passed. With network-interface enumeration stubbed to an empty map for sandboxed test setup, `test/restore-run.test.ts` passed 6 cases including file recovery and `test/zip-directory.test.ts` passed 4. Corepack initially attempted a registry lookup that failed at DNS. The rerun used the local cache with networking disabled.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: one expression
+
+### R6-T01-4 Explicit null in optional Item cells
+- Verdict: stays (class C, tidying only). Merged from: V10-16. `src/features/backup/core/export-record-line.ts:51-55` omits nulls. A supplied JSON row can still contain null. `src/features/backup/core/restore-registry.ts:223` uses the same absence check as the page pair at `src/features/backup/core/restore-rules.ts:23-24,41-43`. This convention came with optional work in 49a5577f (#1027). Rejecting null requires a different validation rule and removes no old reader. Required cells already fail in `test/record-lines.test.ts:38-43`.
+
+### R6-T01-5 Repeated table lookup in the write checker
+- Verdict: stays (class C, tidying only). Merged from: V27-12. R5-T01-13 and R5-T27-16 cover the missing units and constants. At `tools/checks/writes/write-graph.ts:513-520`, `nodeOf` returns the held node and place without its resolved name (499-510). The second lookup recovers that name across imports and aliases (348-373). Reusing the first result requires changing what is returned or moving resolution into `tableOf`. Dropping the nullable handling alone loses type narrowing.
+

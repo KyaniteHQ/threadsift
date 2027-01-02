@@ -1,0 +1,164 @@
+# Y07 • d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### Y07-1 Separate vocabulary migration
+- Kind: removal
+- Fold the CREATE into the baseline after search_words. Retire only the numbered step.
+- Places: migrations/0005_search_vocab.sql:1
+- Proof: Fresh storage needs the final schema directly. The near-match query reads term and doc from this virtual table at src/features/item/core/search-near.ts:80–87.
+- Needs a step first: Stop writes, back up and convert each populated Instance and its migration ledger once. Verify word and near-match searches on both targets.
+
+### Y07-2 Rehearsing migrations from earlier schemas
+- Kind: removal, my choice
+- The dry-run tool builds a previous schema, compares upgrades and rehearses rollback.
+- Places: tools/checks/migration-dry-run.ts:19,24,36–58,71–105,108–131
+- Proof: The seed path installs every file except the last. With one baseline that leaves no application schema to seed. The other path compares an existing database with the upgraded copy. Removal loses future upgrade and rollback checks (docs/architecture/ci-releases-and-rollback.md:73–77). Keep the runner and fresh-install checks.
+- Needs a step first: Finish any use of this tool for the owner's one-time conversion.
+
+### Y07-3 Duplicate dry-run refusal
+- Kind: removal
+- The second missing-source error has no caller input.
+- Places: tools/checks/migration-dry-run.ts:93
+- Proof: Line 82 requires exactly one input. For a supplied path present returns a string or throws (61–69), and seeded returns a string or throws (36–59). Keep the first usage check and file checks if the tool stays.
+- Needs a step first: none
+
+### Y07-4 Job-only states in the verification poll
+- Kind: removal
+- Remove verification-specific handling of running-with-answer and reported. Keep the shared job states.
+- Places: src/features/ai/core/bot-verify-wait.ts:56–71 (stateOf cases "answered" and "reported")
+- Proof: The sole waiter uses VERIFY_OWNER with jobId null (src/features/ai/core/bot-verify.ts:24–34, src/features/ai/core/bot-task-start.ts:40–42). Answer and error callbacks go straight to done and failed (src/core/ai-tasks/ai-task-lifecycle.ts:27–30,113–126). Only a job waits for application or charging. Keep "applied" yielding the digest.
+- Needs a step first: none
+
+### Y07-5 Polling an unsent verification
+- Kind: removal
+- The running "unsent" wait branch is unreachable after sending. Keep send-timeout for failed sends.
+- Places: src/features/ai/core/bot-verify-wait.ts:63–65,87
+- Proof: src/features/ai/core/bot-verify-task.ts:25–27 awaits sendBotTask before returning the id. With no claim, failure ends an unanswered task, success awaits sentAiTask, and a throw prevents polling (src/features/ai/core/bot-task-send.ts:42–51,88–104, src/core/ai-tasks/ai-task-lifecycle.ts:96–101). An overtaking accepted callback or expiry ends this jobless task. A crash loses the waiter.
+- Needs a step first: none
+
+### Y07-6 Stored no-json refusal in verification
+- Kind: removal
+- Drop only the stored refusal alternative from BotRefusalSchema. Keep no-json in the verdict type and digest validation.
+- Places: src/features/ai/core/bot-verify-wait.ts:29,37,92–102
+- Proof: The send mapping excludes no-json (src/features/ai/core/bot-task-send.ts:23–33). An invalid jobless answer increments refusals (src/features/ai/core/bot-answer.ts:87–89), a reported error stores bot-error, and expiration stores timeout. The no-json write at src/features/ai/core/bot-task-apply.ts:20 requires a job. Unknown refusals still map to unreachable, including abandonment on webhook replacement.
+- Needs a step first: none
+
+### Y07-7 Bot token creation returns unused details
+- Kind: removal
+- Omit token.id, token.lastUsedAt and token.budget only from POST /api/settings/bot-token.
+- Places: src/features/access/core/tokens.ts:65–66,112, web/src/kit/TokenReveal.tsx:14–20, src/features/ai/http/bot-install-routes.ts:63,104–106
+- Proof: The route passes the full creation result through. Its screen extracts name, scopes and value (web/src/bot-setup/use-bot-token.ts:31–35). Narrow its parser at web/src/bot-setup/bot-token-api.ts:5 and fixtures at test/bot-install.test.ts:23 and test/bot-release-wake.test.ts:55. Ordinary Settings adds the complete token to the list (web/src/settings/use-tokens.ts:191–196), so keep that response and stored budget.
+- Needs a step first: Update the setup page and Instance together and reload setup tabs. The old parser requires the omitted fields.
+
+### Y07-8 Optional budget on the owner token route
+- Kind: unsure
+- The owner route allows an absent dailyBudget alongside an explicit number or null. The shared core default has a live caller.
+- Places: src/features/access/core/tokens.ts:75, src/core/contract/access-wire.ts:86, src/features/access/http/access-contract.ts:191
+- Proof: Settings sends a number or null (web/src/data/access-api.ts:141–146), and tools/extension-save-target.ts:142 sends 1. Bot setup omits the budget internally (src/features/ai/core/bot-install.ts:83–85). The owner endpoint documents omission. I could not establish whether independent owner scripts may rely on it. If UI-only, require the field at the HTTP boundary and preserve Bot setup's default.
+- Needs a step first: Confirm owner API scope and update any callers that omit the budget.
+
+### Y07-9 Non-quote X timestamps
+- Kind: removal
+- Stop duplicating postedAt in x_posts for post and follow-up rows. Keep the nullable column for quotes.
+- Places: src/features/item/core/x-post-rows.ts:17–25,119
+- Proof: The root date goes to the Item (src/features/x/core/x-thread.ts:150, src/features/item/core/settle.ts:34). The Reader selects dates only for quoted rows (src/features/item/core/x-reader-columns.ts:16). Withdrawal reads whole rows but cuts by id, role, start and length (src/features/x/core/x-passage.ts:9). Backup copies the column and only quotes need date validation (src/features/backup/core/backup-tables.ts:59, src/features/backup/core/restore-rules.ts:87–88). Preserve dates used before storage for sorting and rendering.
+- Needs a step first: none for new writes. Back up before clearing redundant values during conversion.
+
+### Y07-10 Missing totals row
+- Kind: removal
+- Remove the fallback to providerSaved false and total zero for an absent aggregate row.
+- Places: src/features/item/core/item-filters.ts:174–180,187–188,238–241
+- Proof: Both callers use countQueries (src/features/item/core/item-selection.ts:180–183, src/features/item/core/item-search.ts:20,55). COUNT without GROUP BY yields one row even for zero Items, and providerSet is EXISTS (src/core/kernel/provider-saved.ts:14–15). A failed query rejects. Keep zero defaults for missing individual facets at line 220.
+- Needs a step first: none
+
+### Y07-11 Blank storage key and value in screenshots
+- Kind: removal
+- Both empty-string defaults in the initialization script are unreachable.
+- Places: tools/sample-instance/signed-in-page.ts:83–88
+- Proof: The script gets an explicit pair of a literal string (design/system/settings.ts:28) and serialized Settings, a plain object. Serialization failure stops registration. Keep the server setting and browser cache write (web/src/look/look-storage.ts:38–39).
+- Needs a step first: none
+
+### Y07-12 Missing sample id
+- Kind: removal
+- saveEarlier silently binds null to a missing id.
+- Places: tools/sample-instance/saved-dates.ts:9–24,32
+- Proof: The sole caller seeds exactly these twelve keys before moving dates (tools/sample-instance/seed.ts:22–26,68,109–111). All twelve occur in tools/sample-instance/library-x.ts:165–250 and tools/sample-instance/library-articles.ts:5–110. A failed save or parse stops the seed. A future mismatch should fail explicitly.
+- Needs a step first: none
+
+### Y07-13 Alternate smoke session URL
+- Kind: removal
+- The optional session argument permits an unused second URL.
+- Places: smoke/library-header.ts:11–15
+- Proof: The only import and call, smoke/saved-item.ts:11,71, supply only the request. The larger suite removed in 344f84bf also used the default. Keep the /api/session read and database header.
+- Needs a step first: none
+
+### Y07-14 Actionless act
+- Kind: removal
+- The optional call in act permits closing a message without an action through the action path.
+- Places: web/src/base/messages.ts:76–78
+- Proof: The button exists only with an action (web/src/app/MessageStack.tsx:40–42,54–56). Escape invokes act only with onEscape true and otherwise calls close (web/src/app/message-escape.ts:20–22). Pass the known action through. Ordinary messages still need optional actions.
+- Needs a step first: none
+
+### Y07-15 Missing first message fragment
+- Kind: removal
+- Only the before default is dead in partsOf.
+- Places: web/src/base/messages.ts:27
+- Proof: Untitled text yields a one-element array. Splitting any string on the nonempty literal at line 3 always yields at least one string, even when it starts with the placeholder. The after default handles untitled messages.
+- Needs a step first: none
+
+## Looked old but stays
+- src/features/item/core/search-rebuilt.ts:199–204 handles JSON escaping that can exceed the batch limit even when raw text fits. Restore invokes the rebuild at src/features/backup/core/restore-search.ts:16.
+- src/features/item/core/post-text.ts:93–95 reads two current storage choices written at src/features/item/core/post-text-files.ts:21,28.
+- src/features/item/http/with-counts.ts:5 omits counts on current cursor pages (src/features/item/core/item-selection.ts:174, src/features/item/core/highlights-page.ts:189).
+- src/features/item/core/x-post-rows.ts:30–60 preserves post identities for a surviving Digest and current X checks (src/features/x/core/x-check-ids.ts:10).
+- test/export-refused-records.test.ts:83–108 exercises warnings for corrupt data that still exports as readable notes (581dbaf8, web/src/settings/ExportForm.tsx:72–82).
+- src/features/ai/core/bot-task-apply.ts:19–23 rejects corrupt stored answers. test/x-intake-stale.test.ts:23–50 covers a same-build replacement.
+- src/features/ai/core/grok-bot-post.ts:65–66 sends both webhook headers from the original integration (11fba7c4), with no Threadsift version negotiation.
+- web/src/bot-setup/bot-setup-text.ts:47 describes rotating credentials within the same build (test/bot-install.test.ts:88–96).
+- web/src/reader/Highlights.tsx:209 uses the null revision on a concurrent note change (web/src/reader/HighlightNote.tsx:74).
+- web/src/kit/TokenReveal.tsx:29–42 serves both Settings and standalone Bot setup (web/src/settings/TokensSection.tsx:32, web/src/bot-setup/BotSetupToken.tsx:57).
+- tools/release-changelog.ts:25,46–48,98 supports both heading styles written today and Unreleased for release candidates.
+
+## Files
+- read ~/.cache/threadsift-compat/src/src/features/item/core/search-rebuilt.ts
+- read ~/.cache/threadsift-compat/src/src/core/jobs/job-spec.ts
+- read ~/.cache/threadsift-compat/src/migrations/0005_search_vocab.sql
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTask.tsx
+- read ~/.cache/threadsift-compat/src/tools/release-changelog.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderTokenRefused.tsx
+- read ~/.cache/threadsift-compat/src/web/src/base/blur-on-escape.ts
+- read ~/.cache/threadsift-compat/src/src/features/x/core/x-paragraph.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/item-filters.ts
+- read ~/.cache/threadsift-compat/src/test/export-refused-records.test.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/LookNotes.tsx
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/signed-in-page.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/TokenReveal.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/Highlights.tsx
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-apply.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/digest-fields.ts
+- read ~/.cache/threadsift-compat/src/smoke/x-live-thread.json
+- read ~/.cache/threadsift-compat/src/src/features/item/core/x-post-rows.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/setting-ids.ts
+- read ~/.cache/threadsift-compat/src/src/features/item-note/core/note-markdown.ts
+- read ~/.cache/threadsift-compat/src/pnpm-workspace.yaml
+- read ~/.cache/threadsift-compat/src/test/x-intake-stale.test.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/post-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/public-host.ts
+- read ~/.cache/threadsift-compat/src/web/src/kit/DemoNotice.tsx
+- read ~/.cache/threadsift-compat/src/src/features/item/http/with-counts.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-settings.ts
+- read ~/.cache/threadsift-compat/src/test/access.test.ts
+- read ~/.cache/threadsift-compat/src/tools/sample-instance/saved-dates.ts
+- read ~/.cache/threadsift-compat/src/src/core/contract/canonical-number.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-wait.ts
+- read ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-text.ts
+- read ~/.cache/threadsift-compat/src/src/features/access/core/tokens.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/messages.ts
+- read ~/.cache/threadsift-compat/src/smoke/library-header.ts
+- read ~/.cache/threadsift-compat/src/src/features/item/core/picture-request.ts
+- read ~/.cache/threadsift-compat/src/tools/checks/migration-dry-run.ts
+- read ~/.cache/threadsift-compat/src/.git-blame-ignore-revs
+- read ~/.cache/threadsift-compat/src/test/note-hostile-text.test.ts
+- read ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/LICENSE
+- read ~/.cache/threadsift-compat/src/src/core/digest-state/item-tags.ts
+- read ~/.cache/threadsift-compat/src/web/src/store/list-state.ts
+- read ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-post.ts

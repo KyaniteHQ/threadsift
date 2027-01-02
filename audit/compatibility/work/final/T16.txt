@@ -1,0 +1,251 @@
+### T16-1 Handling for an open Grok Bot task whose kind or stored context this build cannot read
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: `ai_tasks.context` is a JSON text that Threadsift writes when it asks the Grok Bot and reads back when the bot answers. Every reader has a second path for "this text or this kind is unknown". Only an open task of another build can get there, with a removed kind such as `topic_proposals` or a context of another shape. It names no particular old version, so it is a general mechanism for updates.
+- Places:
+  - `src/features/ai/core/bot-task-answering.ts:5` (`parsedJson`): delete the import.
+  - `src/features/ai/core/bot-task-answering.ts:25` (`describe` of `BotAnswering`): return `BotInstructions`, without `| null`.
+  - `src/features/ai/core/bot-task-answering.ts:52` (`answerOf`): add and export a small function before it that throws, `contextOf(schema, text)`, with the body `return schema.parse(JSON.parse(text));`.
+  - `src/features/ai/core/bot-task-answering.ts:57-59` (`parsedContext` in `answerOf`): read the context with `contextOf(context, contextText)` and delete the branch "context: unreadable".
+  - `src/features/ai/core/bot-task-answering.ts:83-87` (`describe` in `botAnswering`): `(contextText) => instructionsOf(task(contextOf(context, contextText)))`.
+  - `src/features/ai/core/bot-task-kind.ts:1` (`sql`): drop it from the import.
+  - `src/features/ai/core/bot-task-kind.ts:5` (`parsedJson`): delete the import.
+  - `src/features/ai/core/bot-task-kind.ts:14` (`botAnswering`): also import `contextOf`.
+  - `src/features/ai/core/bot-task-kind.ts:23-27` (`currentOf`): `return (contextText) => holds(contextOf(schema, contextText));`, without the SQL `0`.
+  - `src/features/ai/core/bot-task-kind.ts:89-93` (`describe` in `botOnlyFace`): `(contextText) => describe(contextOf(context, contextText))`.
+  - `src/features/ai/core/bot-task-kinds.ts:35-40` (`describerOf`): return the describer without `| null`, and throw when `botKindOf` gives `null`, because the kind column is plain text.
+  - `src/features/ai/core/ai-task-read.ts:22` (`unsupported` of `TaskReading`): delete.
+  - `src/features/ai/core/ai-task-read.ts:32-34` (`readableTask`): `const described = describerOf(tasks, task).describe(task.context ?? "");`, without the `null` branch.
+  - `src/features/ai/http/ai-task-routes.ts:26-29` (the answer 400 of `readRoute`): delete.
+  - `src/features/ai/http/ai-task-routes.ts:70-71` (`case "unsupported"`): delete. Keep the import of `UNSUPPORTED_TASK`, because the text of the result route at line 52 uses it.
+- Proof: Only `startBotTask` makes a task with a credential (`src/features/ai/core/bot-task-start.ts:74,88`); a task of Claude Code or Codex stores `callbackHash: null` (`src/features/ai/core/ai-tasks.ts:61`). So only tasks of `startBotTask` reach the read route or the send. Their context is `JSON.stringify` of the value that the schema of the same declaration types (`src/features/ai/core/bot-task-kind.ts:34`). Each writer was compared with its schema. Nothing changes a context while the task is open; it is emptied only at `done` or `failed` (`src/core/ai-tasks/ai-task-lifecycle.ts:69-77`), and a closed task is answered 409 before the context is read (`src/features/ai/core/ai-task-read.ts:30`). An Export carries no AI tasks since d912940c (#1400, 2026-12-28). A damaged row is still refused, because the parse throws: the read route answers 500, and a job counts a failed attempt and closes its task after 3 attempts. The branches came with 5cc6509f (#336, 2026-11-13) and df303f8c (#621, 2026-11-20). With all changes of this entry, T16-1b and T16-2 in a copy, the type check, the lint and 246 tests of the area passed.
+- Must keep working: reading, answering and sending again for each kind, 409 for a closed task, and 400 for an answer on the wrong route. For that, `botKindOf` and `isWorkKind` keep their `null` (`src/features/ai/core/bot-task-kinds.ts:21-23,29-33`), and `unsupported` stays in the result route (`src/features/ai/core/bot-answer.ts:25,46`), in the intake route (`src/features/x/core/x-intake-answer.ts:29,100`) and in `src/http/task-answer.ts:3`. Run `npx vitest run test/bot-task test/ai-task test/x-intake test/bot-kinds test/grok-bot`.
+- Step first: let the open bot tasks of the earlier build end before the update that carries this. The read-only check is `select id, kind, purpose, state from ai_tasks where executor = 'grok-bot' and state in ('running','reported');`, right before the update. It must give no rows. A task has a deadline of one hour. Saving the Grok Bot key again is no shortcut: the same key ends nothing, and a changed key wakes the waiting jobs, which ask again with new tasks. If one task is left, its job fails up to 3 times and the Digest then shows Try again.
+- Goes with: after or together with T16-1b (the same check before a send), which takes away the other user of `describe` returning `null`. Together with T16-2, which changes what `answerOf` can refuse.
+- You lose: after a later update that changes a context or removes a kind, a task that is open at that moment is no longer dropped and asked again by itself. It ends through failed attempts. The remedy is the same check before such an update.
+- Lines: 25
+- Newest main: still there, same lines
+
+### T16-1b The check of the stored context before a task is sent to the Grok Bot
+- Verdict: delete now
+- Class: A
+- What it is: Before the Instance posts a task to the Grok Bot, it builds the task's instructions and throws them away, only to see that the stored context can be read. The first webhook carried the instructions. Since f2fc4bc3 (#342, 2026-11-13) it carries only the id, the kind and the token, and the check was left behind.
+- Places:
+  - `src/features/ai/core/bot-task-send.ts:9` (`KindFace`): drop it from the import.
+  - `src/features/ai/core/bot-task-send.ts:54-58` (`webhookBodyOf`): delete the parameter `kind`, `| null` in the return type and the `describe` check.
+  - `src/features/ai/core/bot-task-send.ts:72` (`kind` in `sendBotTask`): delete.
+  - `src/features/ai/core/bot-task-send.ts:78` (`kind: Pick<KindFace, "describe">`): delete.
+  - `src/features/ai/core/bot-task-send.ts:86` (`webhookBodyOf` in `sendBotTask`): call it with `{ task, token }` alone.
+  - `src/features/ai/core/bot-task-send.ts:88` (`body === null`): delete the line and the blank line after it.
+  - `src/features/ai/core/bot-step.ts:42` (`sendBotTask` in `sentOutcome`): drop `kind` from the call. The variable `kind` stays for `waiting`.
+  - `src/features/ai/core/bot-verify-task.ts:3` (`taskAnswering`): delete the import.
+  - `src/features/ai/core/bot-verify-task.ts:26` (`sendBotTask`): drop `kind: taskAnswering(sample), `.
+  - `src/features/ai/core/ai-kind-types.ts:74` (`SentTask`): drop `"context"`.
+  - `test/x-intake-fixtures.ts:66` (`kind: xIntakeKind` in the call of `sendBotTask`): delete the line. The import stays, because `prepare` uses it.
+- Proof: The check can never fail, also not for an open task of an older build. A first send uses the context that was made a moment before (`src/features/ai/core/bot-task-start.ts:96-100`). A second send comes only after `kind.current(task.context)` held (`src/features/ai/core/bot-step.ts:151-156`), and that is SQL `0` for a context that the same schema refuses (`src/features/ai/core/bot-task-kind.ts:23-27`). The sample task ignores its context (`src/features/ai/core/bot-task-answering.ts:70-74`). In a copy with this change, the type check, the lint and the tests of the area passed.
+- Must keep working: the first send, a second send, and the test of the Provider. Run `npx vitest run test/bot-task test/x-intake test/grok-bot test/bot-kinds`.
+- Step first: none
+- Goes with: none needed. R1-T14-1 (the task kind in the webhook that wakes the bot) drops `"kind"` from the same type `SentTask`. T14-4 (the old task names between the Instance and the bot) changes the same function.
+- Lines: 10
+- Newest main: still there, same lines
+
+### T16-2 "The Grok Bot answer no longer fits its task"
+- Verdict: my choice, delete after a step
+- Class: A
+- What it is: An answer of the Grok Bot is checked and stored when it arrives, and parsed again when the job applies it. If the second parse refuses, the task ends with the reason `no-json`, so that the next attempt asks the bot again. That can only happen when one build accepted the answer and another one applies it.
+- Places:
+  - `src/features/ai/core/bot-task-apply.ts:3` (`failedAiTask`): delete the import.
+  - `src/features/ai/core/bot-task-apply.ts:5` (`holding`): delete the import.
+  - `src/features/ai/core/bot-task-apply.ts:14` (`appliedFor`): the callback needs no `async`, and `job` becomes `_job`.
+  - `src/features/ai/core/bot-task-apply.ts:19-23` (`answer.kind === "invalid"`): delete the write and keep one line, `if (answer.kind === "invalid") throw new Error(answer.reasons);`.
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:63` (`ENDS_AN_ANSWERED_TASK`): delete.
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:203` (`failedAiTask`): `failure.reason === "stale" ? "discard" : "refuse"`.
+  - `test/ai-task-lifecycle.test.ts:167-172` (event "an unreadable answer"): delete.
+- Proof: The result is stored only by `answeredWrites` with `parsed.normalized` (`src/features/ai/core/bot-answer.ts:54-61`), the output of the same schema for the same stored context. Nothing changes `result` or `context` before the job applies it. The schemas accept their own output unchanged: of 675 answers for Digest, Related Items and Tidying, built from awkward text, 467 were accepted, and each gave the same result in the second parse. The other source of `no-json` is Claude Code or Codex. Their tasks hold no stored answer, so the move `refuse` does the same for them. A change of the reading language is no case either, because the language is in the stored context and such a task ends as stale. No test reaches the branch. It came with 5cc6509f (#336, 2026-11-13).
+- Must keep working: the job still parses the stored text, because it needs the typed value. The reason `no-json` stays in `AiRefusal` for Claude Code and Codex. Run `npx vitest run test/bot-kinds test/bot-task test/ai-task-lifecycle.test.ts`.
+- Step first: no answer may wait during the update. The read-only check is `select id, kind from ai_tasks where state = 'running' and answered_at is not null;`, and it must give no rows. Normally a job applies an answer within a minute.
+- Goes with: together with or after T16-1 (handling for a context that this build cannot read), because both change what `answerOf` can refuse. Independent of T29-8, which removes `no-json` from the refusals of a Provider test.
+- You lose: after an update that makes an answer schema stricter, an answer that was accepted just before it no longer leads to a new question. Its job fails 3 times and the Digest shows Try again.
+- Lines: 12
+- Newest main: still there, moved: `src/core/ai-tasks/ai-task-lifecycle.ts:66`, `src/core/ai-tasks/ai-task-lifecycle.ts:206`. The other places are the same.
+
+### T16-3 The check that an answered task belongs to the Grok Bot
+- Verdict: delete now
+- Class: B
+- What it is: The route for the bot's answer refuses a task of another executor. No such task can be reached with a credential, so the condition is always false. No older version is known behind it.
+- Places:
+  - `src/features/ai/core/bot-answer.ts:4` (`GROK_BOT_EXECUTOR`): delete the import.
+  - `src/features/ai/core/bot-answer.ts:46` (`intakeOf`): delete `task.executor !== GROK_BOT_EXECUTOR || `, and keep `kind === null`.
+  - `test/bot-task-rows.ts:44` (`insertedTask`): drop the parameter `executor` and its type.
+  - `test/bot-task-rows.ts:47` (`insert into ai_tasks`): write `'grok-bot'` in place of the `?` that stands for the executor.
+  - `test/bot-task-rows.ts:49` (`executor`): delete the argument.
+  - `test/x-intake-answer.test.ts:132` (`executor: "grok-bot"`): delete the line.
+- Proof: The route finds a task only by the hash of the presented credential (`src/features/ai/core/callback-credential.ts:45-50`). Two writers set that hash. `startBotTask` always stores the executor `grok-bot` (`src/features/ai/core/bot-task-start.ts:85,88`). `credentialRenewed` is called only for the row that `latestTask` found, and that reads only rows of the Grok Bot (`src/features/ai/core/bot-task-rows.ts:25-34`). Tasks of Claude Code and Codex store `null` (`src/features/ai/core/ai-tasks.ts:61`), which never equals a hash. The executor of a row never changes. The condition came with 5cc6509f (#336, 2026-11-13). Type check, lint and the tests of the area passed without it.
+- Must keep working: 400 `unsupported-task` for an X link task that is posted to `/result`, and for a task of another kind that is posted to the intake route. Run `npx vitest run test/bot-task-route.test.ts test/bot-task-answer.test.ts test/x-intake-answer.test.ts`.
+- Step first: none
+- Goes with: none. The changes in the tests only remove a parameter that has one value; the code does not need them.
+- Lines: 4
+- Newest main: still there, same lines
+
+### T16-4 The removed kind `topic_proposals` in the test of a closed task
+- Verdict: delete now
+- Class: A
+- What it is: A test gives a task a kind that only builds before 30 December 2026 had. Only the old kind goes. The test stays, because it is the only one that reads a closed task and sees 409.
+- Places:
+  - `test/bot-task-route.test.ts:128` (test title): delete " of a kind that is gone".
+  - `test/bot-task-route.test.ts:132` (`topic_proposals`): delete `kind = 'topic_proposals', ` from the SQL.
+  - `test/bot-task-route.test.ts:137` (`answerOf({ merges: [] })`): send `valid()` in its place. Keep the read in line 136 and the import of `readOf`.
+- Proof: No code in `src` holds `topic_proposals`. Migration 0002 deleted the stored rows of that kind (`migrations/0002_one_digest.sql:97`). The answer 409 does not depend on the kind, because both routes check for a closed task first (`src/features/ai/core/ai-task-read.ts:30`, `src/features/ai/core/bot-answer.ts:42`). The test came with f83b25e0 (#1435, 2026-12-30), whose message gives the old kind as its reason. It passes with the three changes.
+- Must keep working: 409 for a read and for an answer of a closed task. That happens today when a run of the bot starts after the deadline. Run `npx vitest run test/bot-task-route.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 0 (3 lines change)
+- Newest main: still there, same lines
+
+### T16-5 Clearing the stored answer of a Digest task that already ended
+- Verdict: delete after a step
+- Class: A
+- What it is: When X reports a reply as gone, `sentRepliesCleared` also writes to Digest tasks that already ended, were reported or are answered, and empties the `result` of the ended ones. Only builds before 30 December 2026 left text there.
+- Places:
+  - `src/core/ai-tasks/ai-task-text.ts:1` (`not`): drop it from the import.
+  - `src/core/ai-tasks/ai-task-text.ts:6` (`ENDED`): drop it from the import.
+  - `src/core/ai-tasks/ai-task-text.ts:22` (`stillUsable`): with R5-T16-3 done, replace it with the opposite condition, ``sql`(${UNANSWERED} and ${aiTasks.inputRevision} <> ${generation})` ``, under a name such as `ofOlderText`. Without R5-T16-3 it is ``sql`(${UNANSWERED} and (${aiTasks.inputRevision} <> ${generation} or ${sent}))` ``.
+  - `src/core/ai-tasks/ai-task-text.ts:26-29` (`.set({...})` in `sentRepliesCleared`): `.set(TEXT_DROPPED)`.
+  - `src/core/ai-tasks/ai-task-text.ts:30` (`not(stillUsable)`): use the new condition. Keep the filters for the kind and the Item.
+  - `src/core/ai-tasks/ai-task-state.ts:28` (`ENDED`): delete, it has no other user.
+  - `test/ai-task-texts.test.ts:13` (`ENDED`): delete.
+  - `test/ai-task-texts.test.ts:66-67` (two ended rows with `result: "words"`): delete.
+  - `test/ai-task-texts.test.ts:70-75` (the check of `result`): delete.
+  - `test/ai-task-texts.test.ts:76` (the expected list): drop the last two `""`. The five running tasks and their expected texts stay.
+  - `test/x-withdraw-order.test.ts:54` (`LINKED`): in the ended Digest task, write `''` for `inputs` and `null` in place of `'the words of the post'`. The row stays.
+- Proof: Every move that ends a task of an Item empties its text and its answer: `completedAiTask`, `failed`, `reportedAiTask` before `chargedAiTask`, and `abandonedBotTasks` (`src/core/ai-tasks/ai-task-lifecycle.ts:69-85,122-132,143-151,181-187`). An answer and a report empty `inputs` too (`:113-128`). The one exception keeps its answer after the end: a task without a job, such as a Provider test. It has no Item (`src/features/ai/core/bot-task-start.ts:40`), and `sentRepliesCleared` selects by Item. An answered task that still runs keeps its result today too. The clearing came with 190f4993 (#1321, 2026-12-27). The need ended with d33f7b97 (#1448, 2026-12-30): "No AI task keeps its answer once it ended." No migration emptied the rows that existed. In a copy with these changes and R5-T16-3, type check, lint, `check:stored-state`, `check:writes`, `test/ai-task-texts.test.ts` and the `test/x-withdraw-*.test.ts` files passed.
+- Must keep working: an open task that holds a removed reply, or the text of an older version of the Item, loses its text. Run `npx vitest run test/ai-task-texts.test.ts test/x-withdraw`. In `test/ai-task-lifecycle.test.ts` the stage `done` with a kept result stays.
+- Step first: empty the old answers once on every Instance, because they can hold words of replies that X later reports as gone, and nothing would clear them afterwards. Stop new work, let the running work end, then stop the Instance. Read-only check 1: `select count(*) from ai_tasks where item_id is not null and (state = 'reported' or (state = 'running' and answered_at is not null)) and inputs <> '';` must give 0. If not, start the Instance, let those tasks finish, and stop it again. Read-only check 2: `select state, count(*) from ai_tasks where item_id is not null and state in ('done','failed') and (inputs <> '' or result is not null) group by state;` shows the old rows. Empty them with `update ai_tasks set inputs = '', result = null where state in ('done','failed') and item_id is not null;` and run check 2 again; it must give no rows. Keep `item_id is not null`, because a finished Provider test keeps its answer until Verify has read it. A database that starts with an empty `ai_tasks` needs no step.
+- Goes with: R5-T16-3 (second search for withdrawn replies) before it or together, because both rewrite the same condition. If R2-T30-1 (the number `input_revision` of each AI task) is done as well, compare the `generation` in `context` instead, and give it to the running tasks in `test/ai-task-texts.test.ts:61-63,65`. T30-4 (test rows with executors that no build writes) changes the same row of `test/x-withdraw-order.test.ts`; its advice to keep the result text holds only until this entry is done.
+- Lines: 18
+- Newest main: still there, moved: `src/core/ai-tasks/ai-task-state.ts:30`, `test/x-withdraw-order.test.ts:57`. The other places are the same. The step still counts: run check 2 on the converted databases, because the repository does not show whether the conversion copied `ai_tasks`.
+
+### T16-6 A separate test that a pick of Related Items keeps no text
+- Verdict: delete now
+- Class: A
+- What it is: A test for a rule that treated a pick of Related Items differently from a Digest when a task ended. That rule is gone, and another test covers what is left.
+- Places:
+  - `test/ai-task-lifecycle.test.ts:293-297` (`keptTexts`): delete, with the blank line after it.
+  - `test/ai-task-lifecycle.test.ts:299-315` (the test "a pick of Related Items keeps neither what was sent nor the answer when it ends"): delete, with the blank line after it.
+- Proof: The rule chose by the kind of the task. d33f7b97 (#1448, 2026-12-30) removed it, and `moved` (`src/core/ai-tasks/ai-task-lifecycle.ts:69-77`) never looks at the kind. The table of moves in the same file starts each task with a context and checks after both events of this test that context and result are empty (`test/ai-task-lifecycle.test.ts:143-147,192-196,248`). The file passes the type check, the lint and its tests without the two parts.
+- Must keep working: `npx vitest run test/ai-task-lifecycle.test.ts`.
+- Step first: none
+- Goes with: none
+- Lines: 24
+- Newest main: still there, same lines
+
+### R2-T16-1 "The Grok Bot timed out" among the notes of a read that kept only a part
+- Verdict: delete after a step
+- Class: B
+- What it is: `X_FETCH_RETRY_NOTES` names the notes with which a finished read counts as partial. At the audited commit `bot-timed-out` never belongs to a finished read. It is stored only when the read was given up, and then the Item counts as failed. The Paste card has a second recognition of the same note for saved Items, which is just as dead. The note, its text and its daily retry are in use and stay.
+- Places:
+  - `src/core/contract/x-read-note.ts:10` (`X_FETCH_RETRY_NOTES`): delete `"bot-timed-out"`.
+  - `src/core/contract/x-read-note.ts:20` (`X_READ_NOTES`): add `"bot-timed-out"` after `"bot-failed"`, because this list had it only through the other one.
+  - `web/src/paste/paste-card.ts:195` (`retriesFromCard`): delete `item.xNote === "bot-timed-out" || ` and the brackets that are then not needed.
+- Proof: The only writer is `botFailureNote` (`src/features/x/core/x-intake-state.ts:8-10`), through `gaveUpNote` (`src/features/x/core/x-source-reader.ts:74`) and `exhaustedFetch` (`src/features/fetch/core/fetch-job.ts:21-23`). `gaveUpFetch` stores it in the same update as the reason `gave-up` (`src/features/item/core/fetch-result.ts:51,60-71`). `readOutcomeOf` answers "failed" for any reason before it looks at the note (`src/core/contract/read-outcome.ts:32-36`), and an Item with a reason has the status failed (`src/core/jobs/item-status.ts:11-15`), so it never reaches the card for saved Items. Reopening a read clears the reason but opens a job in the same batch, and every end of that job writes the note anew. It was so from the start, 1d8694be (#361, 2026-11-14). Type check and tests passed without the three parts.
+- Must keep working: an X link that the bot did not answer shows "Your Grok Bot doesn’t answer", offers Try again and is read again each day. These stay: `src/core/contract/x-read-note.ts:52` (`X_READER_FAILURES`), `src/features/x/core/x-intake-state.ts:9`, `web/src/base/x-text.ts:55`, the retry of a failed card, and `test/owed-reads.test.ts:122,193`. Run `npx vitest run test/owed-reads.test.ts test/x-intake`.
+- Step first: on each Instance, stopped, run the read-only check `select count(*) from items i where i.x_note = 'bot-timed-out' and i.reason is null and not exists (select 1 from jobs j where j.item_id = i.id and j.kind in ('fetch','x_verify') and j.state <> 'done');`. It must give 0. If not, read those links again on the existing build and check again.
+- Goes with: none. T30-3 (the "saved Grok Bot address is not allowed" state) changes the same file and is independent.
+- Lines: 0 (one word moves, one condition goes)
+- Newest main: needed again because ba94f68c (#1468, 2026-12-31) made `gaveUpFetch` leave the reason empty when the Item already holds content. A ready Item can now carry this note (`src/features/item/core/fetch-result.ts:89-105`). Do nothing: taking only the word out of `web/src/paste/paste-card.ts:237` would take the retry away from that card.
+
+### R2-T16-2 Resets of task columns that are always empty at that point
+- Verdict: delete now
+- Class: B
+- What it is: Three moves of an AI task set columns to null in which no row can hold a value at that point. In the first version a task could be completed from any state, also after a failure, so its refusal and status had to be cleared (59c14f10, #45, 2026-11-06). Since then each move names the state it starts from.
+- Places:
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:184-185` (`completedAiTask`): delete `refusal: null` and `status: null`. Keep `result: null`, because an answered task holds a result.
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:124` (`reportedAiTask`): delete `result: null`.
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:150` (`abandonedBotTasks`): delete `, status: null`. Keep `result: null`.
+- Proof: `complete` and `abandon` start only from `running` (`src/core/ai-tasks/ai-task-lifecycle.ts:32,40`). `refusal` and `status` are written only by `failed`, `reportedAiTask` and `abandonedBotTasks`, and each of them leaves `running`. A new row cannot carry them (`src/features/ai/core/ai-task-writes.ts:24-31`), and no move leads back to `running`. `report` starts only from an unanswered task, and a result is written only together with the time of the answer (`src/core/ai-tasks/ai-task-lifecycle.ts:113-120`). The demand for `running` has been there since 90b752c2 (#620, 2026-11-19). `test/ai-task-lifecycle.test.ts` compares the whole row after each move and passes without the resets.
+- Must keep working: `result: null` in `failed` (`src/core/ai-tasks/ai-task-lifecycle.ts:81`) stays, because several moves to `failed` start from tasks that can hold an answer. Run `npx vitest run test/ai-task-lifecycle.test.ts test/bot-task`.
+- Step first: none
+- Goes with: none. R1-T25-3 (the column `ai_tasks.status`) removes the two `status: null` as well.
+- Lines: 3
+- Newest main: still there, moved: `src/core/ai-tasks/ai-task-lifecycle.ts:187-188`, `src/core/ai-tasks/ai-task-lifecycle.ts:127`, `src/core/ai-tasks/ai-task-lifecycle.ts:153`
+
+### R4-T16-1 Deleting all AI tasks when a Restore starts
+- Verdict: delete now
+- Class: A
+- What it is: The start of a Restore deletes every row of `ai_tasks`. It was added so that a Provider test on a fresh Instance could not take the number of a task in the zip. A zip has carried no AI tasks since 28 December 2026.
+- Places:
+  - `src/features/backup/core/restore-start-clearing.ts:4` (`deletedTasks`): delete the import.
+  - `src/features/backup/core/restore-start-clearing.ts:18` (`deletedTasks(db, starting)`): delete.
+- Proof: The delete came with a9a050a2 (#863, 2026-11-28), because a restored Digest could name the row of a Provider test. d912940c (#1400, 2026-12-28) ended both halves: a Digest no longer names a task, and an Export carries none. A Restore starts only while the library holds no Item (`EMPTY_LIBRARY`, `src/features/backup/core/restore-state.ts:39`), and a task goes with its Item (`src/core/schema/ai-task-tables.ts:22`). Every kind of work runs under a job of an Item. So the only rows left at the start are Provider tests and the wake for a new bot release, which have neither Item nor job (`src/features/ai/core/bot-task-start.ts:40`). A late answer changes only its own row, and `expireAiTasks` ends an open one after its deadline. Without the line the bot even stays marked as woken for its release. Type check, lint, `check:stored-state`, `check:writes` and the Restore, Export, bot, X and AI task tests passed.
+- Must keep working: a Restore into a fresh Instance on which a Provider was tested. `deletedTasks` itself stays, because `src/core/digest-state/digest-withdraw.ts:28` uses it. Run `pnpm run typecheck`, `pnpm run check:stored-state`, `pnpm run check:writes`, and the `test/restore-*.test.ts` and `test/bot-*.test.ts` files.
+- Step first: none
+- Goes with: none. T10-4 (closing AI tasks at the end of a Restore) gives this delete as a reason, but it stays right without it, because no task about the library is left. T08-6 and T11-2 propose the text "the start of the Restore already deleted every AI task" for `tools/checks/writes/derived-rows.ts:183`, which would then be false: do T10-4, which deletes those lines. R2-T08-1 (a condition that is always true in the clean-up at the start of a Restore) rewrites the same line 18; delete the line instead.
+- Lines: 2
+- Newest main: still there, moved: `src/features/backup/core/restore-start-clearing.ts:26`. The import is still line 4.
+
+### R5-T16-2 The fallback for an empty list of Tags
+- Verdict: delete now
+- Class: B
+- What it is: The query that lists the Tags of an Item replaces a missing list with `'[]'`. SQLite never returns a missing list there, so the replacement is never used.
+- Places:
+  - `src/core/digest-state/digest-stored.ts:81` (`linkedTagIds`): `coalesce(json_group_array(tag_id), '[]')` becomes `json_group_array(tag_id)`. The sorted query inside stays.
+- Proof: Without `group by` the aggregate always returns one row, and `json_group_array` returns `[]` for no rows. The two neighbours `tagIdsInOrder` and `linkedTagNames` (`src/core/digest-state/digest-stored.ts:87,91`) already rely on that, on both install targets. A missing Item also gives no Tags and so `[]`. The fallback came with 6e3c4333 (#1073, 2026-12-16) and moved into this function with b18827cf (#1092, 2026-12-20).
+- Must keep working: the comparison of Tags in `src/features/related/core/related-input.ts:51,70`, which notices that a Digest changed while Related Items were picked. Run the `test/related*.test.ts` files; they passed without the fallback.
+- Step first: none
+- Goes with: none
+- Lines: 0 (part of one line)
+- Newest main: still there, same lines
+
+### R5-T16-3 The second search for withdrawn replies in the texts sent to the bot
+- Verdict: delete now
+- Class: A
+- What it is: When X reports replies as gone, `sentRepliesCleared` searches the texts of Digest tasks for their ids. Since a18fc5a9 an earlier write of the same batch ends exactly those tasks and empties their texts, so the second search finds nothing.
+- Places:
+  - `src/core/ai-tasks/ai-task-text.ts:16` (`sentRepliesCleared`): delete the parameter `replyIds`.
+  - `src/core/ai-tasks/ai-task-text.ts:21` (`sent`): delete.
+  - `src/core/ai-tasks/ai-task-text.ts:22` (`stillUsable`): delete ` and not ${sent}`. Keep the comparison of the generation. `sentReply` stays for `holdsSentReply` (`:8-14`).
+  - `src/features/x/core/x-derived-withdraw.ts:29` (`sentRepliesCleared` in `replyCopiesWithdrawn`): pass only `db` and `itemId`.
+  - `test/ai-task-texts.test.ts:6` (`sentRepliesCleared`): import `commit` from `../src/core/library-hold/change.ts` and `replyCopiesWithdrawn` from `../src/features/x/core/x-derived-withdraw.ts` instead.
+  - `test/ai-task-texts.test.ts:68` (`sentRepliesCleared`): `assert.ok((await commit(stored.db, replyCopiesWithdrawn(stored.db, id, [GONE], Date.now()))) !== null);`. The expected texts in line 76 stay.
+- Proof: `replyCopiesWithdrawn` is the only caller in the product. It first wakes the jobs, then ends every unanswered task that holds a gone reply, then calls this function (`src/features/x/core/x-derived-withdraw.ts:22-30`). Ending a task sets it to failed and empties its text (`src/core/ai-tasks/ai-task-lifecycle.ts:69-85,216-217`). The three writes stay together in one batch, so no answer and no retry can come between them. a18fc5a9 (#1326, 2026-12-27) added the earlier write half a day after 190f4993 (#1321) had brought in the search. The test called the function alone and so missed the earlier write. In a copy with these changes, type check, lint, `check:writes` and the tests named here passed.
+- Must keep working: the test in `test/ai-task-texts.test.ts:57-77` still clears matching and outdated texts and keeps the others. The order of the writes is checked in `test/x-withdraw-order.test.ts`. Run `npx vitest run test/ai-task-texts.test.ts test/x-withdraw`.
+- Step first: none
+- Goes with: before or together with T16-5 (clearing the stored answer of a Digest task that already ended), which rewrites the same condition.
+- Lines: 1, and parts of 5 more
+- Newest main: still there, same lines
+
+### R5-T16-6 Leftovers of removed cases in the test of task texts
+- Verdict: delete now
+- Class: A
+- What it is: The helper of `test/ai-task-texts.test.ts` has a default text, reads the context and returns the id of the new task. Three removed test cases used these: the cases about leftover texts, about a Summary and about the link from a Digest to its AI task. Nothing uses them today.
+- Places:
+  - `test/ai-task-texts.test.ts:11` (`TextSchema`): delete `, context: z.string().nullable()`.
+  - `test/ai-task-texts.test.ts:32` (`task`): type the argument as `Partial<typeof aiTasks.$inferInsert> & { inputs: string }`.
+  - `test/ai-task-texts.test.ts:33` (`row`): `await stored.db` in place of `const [row] = await stored.db`.
+  - `test/ai-task-texts.test.ts:37` (`inputs: "text"`): delete the line.
+  - `test/ai-task-texts.test.ts:45` (`.returning({ id: aiTasks.id })`): delete; the statement ends after `.values({...})`.
+  - `test/ai-task-texts.test.ts:46-49` (`assert.ok(row !== undefined)` and `return row.id`): delete, with the blank lines.
+  - `test/ai-task-texts.test.ts:53` (`texts`): select only `inputs`.
+- Proof: All seven calls give their own `inputs` (`test/ai-task-texts.test.ts:61-67`) and ignore the returned id. Line 55 is the only reader of the rows and takes only `inputs`. d912940c (#1400, 2026-12-28) removed the cases that used the default text and the id. 71e9f1fc (#1441, 2026-12-30) removed the Summary case that compared whole rows. The assertion protects nothing, because an insert that fails throws, and the comparison at the end lists every row. In a copy the type check, the lint and the test passed.
+- Must keep working: `npx vitest run test/ai-task-texts.test.ts`. The import of `assert` stays.
+- Step first: none
+- Goes with: none. If R2-T30-1 (the number `input_revision` of each AI task) is done, the calls write a `context`; writing it stays possible.
+- Lines: 7
+- Newest main: still there, same lines
+
+## Stays
+- T16-8 Second expiry of a Grok Bot task, one day after its deadline: `src/core/ai-tasks/ai-task-lifecycle.ts:45,227`. Today's build reaches it. A Digest job does not run while its Item has an open read, and a read at the daily limit of the X API can wait for more than a day. Without this expiry the text sent to the bot would stay stored all that time.
+- T16-9 Sweep that opens 20 owed Digests for the Grok Bot: `src/core/digest-state/digest-sweep.ts:16,22,26,41-51,60-64`, with its exemption in `tools/checks/writes/derived-rows.ts:400-401`. An Item can hold text and have no Digest, no failure and no open job: a read is given up, the link is pasted again, and that read ends without text. Only this sweep then opens the Digest. To remove it, first open the Digest at the end of such a read for every Provider, which also closes a gap that Claude Code and Codex have today.
+- R2-T16-3 The step "apply" of an X link task: `src/features/ai/core/bot-task-kind.ts:94`. Tidying only. No X link task gets there, but the shared `switch` in `src/features/ai/core/bot-step.ts:158-174` must answer this step for each kind, so another branch would have to take its place.
+- R7-T16-1 Ready Item with a pending Digest in `shownStatus`: `src/core/contract/shown-status.ts:88`. Tidying only. The pair cannot occur, but the same line serves every ordinary ready Item and narrows its type.
+
+## Notes
+- T16-1 was split, because its parts have different verdicts. T16-1b is new and holds the check before a send, which can go at once.
+- T16-7 (`json_valid` around the context in `readsItem`, `src/core/ai-tasks/ai-task-state.ts:31`) is merged into T30-5. It first said "stays"; that was corrected, because nothing of today's build can store a context that is not JSON. On the newest main the line is `src/core/ai-tasks/ai-task-state.ts:33`.
+- T15-4 (the test for a closed task "of a kind that is gone") is merged into T16-4. T14-4 first said to delete that whole test, which is wrong.
+- T30-2 (the executor check on a posted bot answer) is merged into T16-3. All its places are there.
+- R2-T16-1 was "delete now" and is "delete after a step", because a later check asks for a look at the stored notes. On the newest main it must not be done. The type check and a probe there gave the same card with both parts removed, so nothing but tidying would be gained.
+- R5-T30-9 and T30-4 say to keep the text `'the words of the post'` in `test/x-withdraw-order.test.ts:54`. That holds only until T16-5 is done.
+- R2-T30-2 (the task kind in the two questions about an X link's bot task) names the delete of R4-T16-1 in its proof. It stays right without it, because the remaining rows have no job.
+- The reason for T16-9 was checked at the audited commit only. ba94f68c (#1468) changed the end of a given-up read on the newest main, so look at it again before you touch the sweep there.
+- All changes of this file and of T15 were applied together to copies of the audited commit and of the newest main. At the audited commit the type check, the lint, `check:stored-state`, `check:writes` and the tests of the area passed, except `test/bot-release.test.ts`, which needs the release script. On the newest main only the type check could be compared, and it showed no new error; its newer packages are not installed here, so no test ran there.

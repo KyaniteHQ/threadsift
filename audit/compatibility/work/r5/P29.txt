@@ -1,0 +1,132 @@
+# P29 candidates
+
+### P29-1 Row attention carries `focus`, which is always true
+- Kind: removal
+- What / which older thing it serves: `Attention.focus` told a scroll-only request from a scroll-and-focus request. The scroll-only requests (`attend({ ..., focus: false })` after a save, `focus: !covers`) were removed with the redesign, commit 5218ebc4.
+- Places: `web/src/store/use-attention.ts:6` (field) and `:24` (condition); `web/src/frame/use-list-actions.ts:48` (`attention.focus &&` in `lostRow`) and `:143`; `web/src/store/use-return-focus.ts:50`
+- Proof: `attend` is called in two places only, both with `focus: true`. So both conditions are always true. `Attention` can hold the id alone, the link focus in `useAttention` can run always, and `lostRow` needs only `!readFor(list, query)`. `git log -p -G'attend\(\{' -- web/src` shows every `false` variant leaving.
+- Needs a step first: none
+
+### P29-2 Deletion refusal `no-route`: the page of another build
+- Kind: removal
+- What / which older thing it serves: A page that presses Delete against an Instance without the route `POST /api/items/{id}/delete`, or without the time header, is told that it is from another version.
+- Places: `web/src/store/library-deletions.ts:5,32-34`; `web/src/store/delete-api.ts:51-52` (404); `web/src/store/deletion.ts:16,115` (`Refusal`); `web/src/store/deletions.ts:62-68` (press refused as `no-route`) and `:146` (silences the message)
+- Proof: `src/features/item/http/guarded-delete-route.ts:55-65,71-100` answers 200 `gone` for an absent Item and never 404. Every Instance answer carries the time header (`src/http/response-headers.ts:31`), which `web/src/base/calls.ts:137` reads before the library can be drawn, so `instanceNow() === null` needs an Instance that sends none. `signIn === null` is the demo visitor, who has no delete control, so there too the version message is wrong. Commit 5218ebc4 describes the same pattern as being for "a page that the Instance does not serve any more". Afterwards a 404 from anything else in between falls to the `default` of `deleteItem` and reads as `refused`, and the Item stays with the normal "failed" message. `press` still has to return false for a null sign-in, because of the type; only the `outcome.refused("no-route")` call goes.
+- Needs a step first: none (after each update, reload open tabs)
+
+### P29-3 The message "This page is from a different version of Threadsift"
+- Kind: removal, my choice
+- What / which older thing it serves: A tab that stayed open over an update gets a special message with a Reload button. It serves no particular old build, only a tab of whichever build came before.
+- Places: `web/src/base/version-message.ts` (whole file), `web/src/base/calls.ts:7,171` (`parsedBody`), `web/src/base/text.ts:327-330` (`OTHER_VERSION`); in this share `web/src/store/library-deletions.ts:5,33`
+- Proof: The Instance and the page come from one build and share the schemas in `src/core/contract`, so an answer that does not fit its schema means that the two builds differ. The refusal stays without the message: `parsedBody` still throws `body.error`, and each screen shows its normal failure. What he loses: after an update, an open tab shows general failures and he has to think of reloading it himself.
+- Needs a step first: none
+
+### P29-4 Agent-token scopes that the Instance "cannot read"
+- Kind: removal
+- What / which older thing it serves: A token whose stored `scopes` are no list of today's scope names, such as one with the former `reddit` or `digest` scope, is listed as `{"kind":"unreadable"}` with its own text in Settings.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102,104` (two token schemas instead of one); `src/features/access/core/tokens.ts:43-49,54,65-67` (`scopesOf`, report `token-scopes-unreadable`, `createdOf`, which exists only to narrow the union); `src/features/access/http/access-contract.ts:204` (text); `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200-201` (`scopesNone`); test `test/token-scopes.test.ts:241-286`
+- Proof: The only writer is `createToken` (`tokens.ts:89-97`), which stores a list that `ScopeListSchema.min(1)` accepted or the fixed list of Bot setup. Agent tokens are not in an Export (`BACKUP_TABLES` has no `agent_tokens`), so a Restore brings none. Only a scope name of another build, or a damaged cell, gives this state. CHANGELOG.md:31 names the case: "An agent token that holds the `reddit` scope stops working, so make a new one". The refusal stays: `verifyToken` (`tokens.ts:222`) gives a token with a list that does not parse no scope, so each call answers 403. The list of tokens should then show such a row with an empty scope list and not throw, so that it can still be revoked.
+- Needs a step first: in Settings, revoke each token that says its scopes can't be read, and make a new one
+
+### P29-5 `dailyBudget` may be left out when a token is created
+- Kind: unsure
+- What / which older thing it serves: `POST /api/tokens` accepts a request without `dailyBudget` and puts 200 in its place. It came with the budgets (commit c7e750ab), when requests without the field already existed; the commit calls it a default and does not name old callers as the reason.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); the sentence "it defaults to" in `src/features/access/http/access-contract.ts:191`; `src/features/access/core/tokens.ts:75` (the default)
+- Proof: The route takes only the owner's session. Both callers in the repository send the field: `web/src/settings/use-token-create.ts:69` through `web/src/data/access-api.ts:146`, and `tools/extension-save-target.ts:139-143`. Only tests leave it out (`test/agent-token.ts:14-18`). CHANGELOG.md:36 made `scopes` of the same request required for the same reason. Bot setup calls `createToken` inside the server without a budget and needs the value 200, so `DEFAULT_TOKEN_BUDGET` stays and moves to that call. Unsure because the default is documented, and a script that signs in as the owner could use it as a convenience.
+- Needs a step first: a script of his own that creates tokens must send `dailyBudget`
+
+### P29-6 Test text for a token without scopes in its request
+- Kind: removal
+- What / which older thing it serves: The scope table once had a row without `scopes`, for requests from before scopes existed. The field is required now.
+- Places: `test/token-scopes.test.ts:163` (`scopes?.join(" and ") ?? "no scopes in its request"`); the names "listed default" at `:226,233`
+- Proof: `TOKENS` (`:56-71`) types `scopes` as a required `Array<string>` and every row has one, so the `??` side never runs. `CreateTokenRequestSchema` requires `scopes` (`src/core/contract/access-wire.ts:85`), so the server has no default list; "listed default" shows only what the helper `test/agent-token.ts:16` sends.
+- Needs a step first: none
+
+### P29-7 Test of the migration that added Tidying
+- Kind: removal
+- What / which older thing it serves: It checks that migration `0006_tidy.sql` keeps the jobs of a library from before it, ends an open Export and refuses an open Restore.
+- Places: `test/tidy-migration.test.ts` (whole file); it uses `olderLibrary`, `converted`, `reading`, `OPEN_RESTORES` and `assertRefusedWhole` of `test/migration-fixtures.ts`, which live only for such tests
+- Proof: A new database never holds rows before 0006 runs. With one baseline there is no "older library" to build, and `olderLibrary(folder, "0006", ...)` has no files to take.
+- Needs a step first: bring every Instance to the last migration of the present chain, then replace the chain with one baseline (roadmap item 1)
+
+### P29-8 Comments and threads carry a `source` that can only be `x`, and the comments still admit `reddit`
+- Kind: removal
+- What / which older thing it serves: Threads once came from Reddit and X. Commit 71e9f1fc removed Reddit threads and left the discriminating columns and, for comments, the value `reddit`.
+- Places: `src/core/schema/thread-tables.ts:63` (CHECK `in ('reddit', 'x')`), `:23,33,41` with the two foreign keys on `(item_id, source)` at `:29-32,59-62`; `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, one value); conditions that are always true at `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; writes at `src/features/item/core/thread-store.ts:90,108`; backup lists at `src/features/backup/core/backup-tables.ts:36,41`; rows in this share `test/table-rows.ts:52,58`
+- Proof: Only the X readers produce a `StoredThread`, and a Reddit Item holds pasted text and no comments (`src/features/item/core/pasted-text.ts:91`). `migrations/0002_one_digest.sql:153` deletes all Reddit comments and narrows the CHECK of `threads` (`:170`), but did not rebuild `thread_comments`. So the value `reddit` in the CHECK is certainly dead. The columns are constant: no read tells two values apart. The one thing they still do is the foreign key that lets a thread belong only to an Item of source `x`; the owner can keep that guard and remove only `reddit`.
+- Needs a step first: for the columns, convert the database and take a new Export after the change, because the column lists of an Export change
+
+### P29-9 The "more comments" row can hang under a parent
+- Kind: removal
+- What / which older thing it serves: Reddit answers held "load more" rows inside a branch, with a parent and a depth. Today one such row stands at the end of a thread.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)` for `more`) and `:126`; `src/core/contract/comment-node.ts:25` (`...Place` of `more`)
+- Proof: The only maker is `moreNode` (`src/features/source/core/thread-rows.ts:16-30`), called once at `src/features/source/core/thread-parse.ts:82`, always with `parentId: null` and `depth: 0`. So the second half of the condition never decides. Found by following the columns of `test/table-rows.ts`. An older Export of his with a nested row cannot hold one either, since 0002 deleted the Reddit comments.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/statement-plans.ts:29,93` `UNKNOWN_HERE`: I logged its hits in a copy. `test/tidying.test.ts` reaches it through its temporary table `older`; the migration tests do not. The words `column` and `index` in the pattern had no hit in the 9 test files I ran, which proves nothing for the rest of the suite.
+- `test/typing.ts:2-6` `attachEvent` and `detachEvent`: without them `test/token-controls.test.ts` fails with "activeElement$1.attachEvent is not a function", because React takes that path in the test DOM (linkedom).
+- `src/core/contract/import-contract.ts` `previous` may be left out of `import`: older than the guarded form (commit 681bacbc), but documented for agents today as "stores a text of yours", and the plain overwrite is a use of its own.
+- `tidyings.caller` null and `tidied_items.title` null: added by migration 0007, but null today means "made by the AI" and "the Item had no Digest" (left join in `src/features/catalog/core/filing.ts:38`).
+- `SaveTarget.url` of the kind `digest` (`web/src/store/api.ts`): read by the Paste card through `shownOf`.
+- `search = null` (`web/src/store/queries.ts:94`) and the optional `undone` in `test/tidying-fixtures.ts:32`: today's server leaves each out when there is nothing to say.
+- `newerCopy` in `web/src/store/known-items.ts:17-23`: orders two answers of the same build that overtake each other.
+- `jobs.stale_requeues`: counts today's answers that came too late for the library, and drives their waiting time.
+- `test/waiting-links.test.ts:203` sets `day_started_at = null`: today's state `unopened`.
+- `twitter.com` in `test/x-api-map.test.ts:58`: the X API may still send such addresses.
+- File name `web/src/store/kept-strip.ts`: matches the live `kept-strip` entry of `DESIGN.md:125`.
+
+## Files
+- /home/user/ts-src/test/statement-plans.ts: read
+- /home/user/ts-src/test/stepped-clock.ts: read
+- /home/user/ts-src/test/stored-state-rules.test.ts: read
+- /home/user/ts-src/test/supplied-digest-fixtures.ts: read
+- /home/user/ts-src/test/supplied-thread-race.test.ts: read
+- /home/user/ts-src/test/sweep.test.ts: read
+- /home/user/ts-src/test/table-rows.ts: read
+- /home/user/ts-src/test/tidy-migration.test.ts: read
+- /home/user/ts-src/test/tidy-opening.test.ts: read
+- /home/user/ts-src/test/tidy-rules.test.ts: read
+- /home/user/ts-src/test/tidying-fixtures.ts: read
+- /home/user/ts-src/test/tidying.test.ts: read
+- /home/user/ts-src/test/token-budget-fixtures.ts: read
+- /home/user/ts-src/test/token-budget-paths.test.ts: read
+- /home/user/ts-src/test/token-budget-race.test.ts: read
+- /home/user/ts-src/test/token-budget-settings.test.ts: read
+- /home/user/ts-src/test/token-budget.test.ts: read
+- /home/user/ts-src/web/src/store/item-polling.ts: read
+- /home/user/ts-src/web/src/store/kept-strip.ts: read
+- /home/user/ts-src/web/src/store/known-items.ts: read
+- /home/user/ts-src/web/src/store/library-deletions.ts: read
+- /home/user/ts-src/web/src/store/library-early.ts: read
+- /home/user/ts-src/web/src/store/library-items.ts: read
+- /home/user/ts-src/web/src/store/library-query.ts: read
+- /home/user/ts-src/web/src/store/library-store.ts: read
+- /home/user/ts-src/web/src/store/library.ts: read
+- /home/user/ts-src/web/src/store/list-counts.ts: read
+- /home/user/ts-src/web/src/store/list-order.ts: read
+- /home/user/ts-src/web/src/store/list-state.ts: read
+- /home/user/ts-src/web/src/store/note-writes.ts: read
+- /home/user/ts-src/web/src/store/pressed-item.ts: read
+- /home/user/ts-src/web/src/store/queries.ts: read
+- /home/user/ts-src/web/src/store/reading-order.ts: read
+- /home/user/ts-src/web/src/store/tidying-api.ts: read
+- /home/user/ts-src/web/src/store/use-attended-row.ts: read
+- /home/user/ts-src/web/src/store/use-attention.ts: read
+- /home/user/ts-src/web/src/store/use-deletion.ts: read
+- /home/user/ts-src/test/token-controls.test.ts: read
+- /home/user/ts-src/test/token-list.test.ts: read
+- /home/user/ts-src/test/token-revoke-orders.test.ts: read
+- /home/user/ts-src/test/token-scopes.test.ts: read
+- /home/user/ts-src/test/token-use.test.ts: read
+- /home/user/ts-src/test/topic-fixtures.ts: read
+- /home/user/ts-src/test/topic-list.test.ts: read
+- /home/user/ts-src/test/typing.ts: read
+- /home/user/ts-src/test/until.ts: read
+- /home/user/ts-src/test/waiting-fixtures.ts: read
+- /home/user/ts-src/test/waiting-links.test.ts: read
+- /home/user/ts-src/test/worker-adapters.test.ts: read
+- /home/user/ts-src/test/worker-page-tags.test.ts: read
+- /home/user/ts-src/test/write-order.test.ts: read
+- /home/user/ts-src/test/x-api-fixtures.ts: read
+- /home/user/ts-src/test/x-api-map.test.ts: read

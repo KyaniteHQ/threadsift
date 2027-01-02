@@ -1,0 +1,118 @@
+### V57-1 Old YouTube keys in the URL filter
+- Kind: removal
+- What: Retire the speed rule requiring a ranked list of stored spellings and the lookup it protects.
+- Places: docs/architecture/speed.md:35 (`namedItem`), src/core/kernel/link-naming.ts:47–113,130–137.
+- Proof: Commit 72853412 explicitly preserved older keys and duplicates. Today src/core/contract/links.ts:224–228 and src/core/contract/share-addresses.ts:43–77 normalize video links before storage. The extra paths are YouTube-only. test/kernel-reads.test.ts:241–274 inserts unnormalized keys directly. Deleting a canonical Item cannot reveal a second such key on a clean library. Keep input normalization, exact lookups and actual short-link aliases.
+- Needs a step first: Inspect and convert stored keys on each Instance, reconcile collisions without losing Items, annotations or aliases, and verify fresh Exports. Account for queued links and any older backups still needed.
+
+### V57-2 Saved date on a Highlights page Item
+- Kind: removal
+- What: Drop the saved-date promise in the test name and the savedAt comparison, along with this route's field.
+- Places: test/highlights-page.test.ts:72,91–100, src/features/item/core/highlights-page.ts:143,162, src/core/contract/highlights-page-contract.ts:19, src/features/item/http/highlights-page-route.ts:26.
+- Proof: 5218ebc4 removed SavedTime from this page. web/src/highlights/HighlightGroups.tsx:17–26 draws the picture, title and Source. Grouping uses Item id (web/src/highlights/highlight-groups.ts:19), ordering uses the entry date. Keep the Source and id assertions and savedAt elsewhere.
+- Needs a step first: Ship the web schema and server together and reload open tabs.
+
+### V57-3 Entry date in the Highlights response
+- Kind: removal
+- What: Remove the separate date sent per entry, retaining the server's sort value and cursor.
+- Places: web/src/highlights/HighlightEntry.tsx:18–59, src/core/contract/highlights-page-contract.ts:25, src/features/item/core/highlights-page.ts:164,171–178.
+- Proof: 5218ebc4 removed the time label. The web app flattens pages and keys entries by kind and id (web/src/highlights/use-highlights-page.ts:33, web/src/highlights/highlight-groups.ts:9–22). Compute next from dated rows before projecting entries. This page is outside the advertised agent API (src/http/served-document.ts:84). Keep the order test at test/highlights-page.test.ts:75–81.
+- Needs a step first: Update both ends and reload tabs.
+
+### V57-4 Unused alternative text on Highlights thumbnails
+- Kind: removal
+- What: Omit just item.image.alt and its SQL lookup on this page.
+- Places: src/features/item/core/highlights-page.ts:145,161, src/features/item/core/media-reads.ts:14, src/core/contract/item-image.ts:5,14–15, web/src/highlights/ItemPicture.tsx:9,19.
+- Proof: HighlightEntry renders the entry text (web/src/highlights/HighlightEntry.tsx:29,49). The adjacent Item link supplies its own title, and its decorative image reads only url and always sets alt to the empty string (web/src/highlights/HighlightGroups.tsx:21–26). Keep the stored alt and shared image support for other uses.
+- Needs a step first: Narrow this page's image schema with the server change and reload tabs.
+
+### V57-5 Suppression of a nonexistent picture overlay
+- Kind: removal
+- What: Drop the loading picture's ::after reset.
+- Places: web/src/highlights/highlights-page.css:162–164.
+- Proof: web/src/highlights/LoadingHighlights.tsx:6,19–20 emits a bare span. web/src/frame/page-parts.css:78–92 and web/src/library/library.css:625–627 give it a background. No current style generates an after pseudo-element on that span. The reset arrived in 5218ebc4.
+- Needs a step first: none
+
+### V57-6 Tidying disguised as Proposals
+- Kind: removal
+- What: Retire the documented kind substitution and its roadmap clause once the Bot understands tidy.
+- Places: docs/architecture/ai-tasks-and-providers.md:36, roadmap.md:27.
+- Proof: src/features/ai/core/bot-task-kinds.ts:25–27 changes tidy only for the Bot, both on send and read (bot-task-send.ts:62 and ai-task-read.ts:38 in that directory). bot/skills/threadsift/SKILL.md:61 recognizes proposals instead. f83b25e0 removed actual Proposals.
+- Needs a step first: Finish or requeue outstanding Bot tasks, update the installed skill and Instance together, then verify Tidying.
+
+### V57-7 Other obsolete Bot instructions
+- Kind: removal
+- What: Remove topic_overview, topic_proposals, disagreement_proposals and the example Digest's summary. Retire that part of the roadmap after the change.
+- Places: roadmap.md:27, bot/skills/threadsift/SKILL.md:61,121.
+- Proof: ccddf067, f83b25e0 and 71e9f1fc removed the features. migrations/0002_one_digest.sql:97,103 explicitly removes their tasks and summary data. No current task needs those instructions. Keep the close-match guidance and real task kinds.
+- Needs a step first: Resolve outstanding older work and install the new Bot skill with the current Instance.
+
+### V57-8 Three unversioned Bot addresses
+- Kind: removal
+- What: Retire the roadmap transition and the temporary route promise in the upcoming release notes with BOT_ADDRESSES.
+- Places: roadmap.md:27, CHANGELOG.md:27.
+- Proof: src/http/app.ts:15–22 rewrites the three paths used at bot/scripts/threadsift.sh:31–37. skills/threadsift-api/SKILL.md:22 and extension/lib/save-request.ts:43 already use v1. Unmatched old addresses can receive the normal unknown-route response.
+- Needs a step first: Update the installed Bot script and any owner scripts, finish pending saves and bookmark runs, then switch the Instance.
+
+### V57-9 Sample Digest to trigger a Bot update
+- Kind: removal
+- What: Retire the sample task for release wakes and the temporary sequencing instruction. Keep actual Provider verification, release checks, update delivery and retry limits.
+- Places: roadmap.md:26, CHANGELOG.md:108 (release-wake portion).
+- Proof: bot/scripts/threadsift.sh:514 exits immediately for a ping. src/features/ai/core/bot-release-wake.ts:51–67 sends a verification Digest only to a behind Bot. Its answer has no library use. Once ping runs the update check, that specific task and its callback state have no purpose.
+- Needs a step first: Install and verify ping-driven update checks on the owner's Bot, settle pending wakes, then change the Instance. Otherwise an idle Bot can miss updates.
+
+### V57-10 Migration chain and first-start conversion instructions
+- Kind: removal
+- What: Retire the baseline transition clauses and conflicting pre-baseline startup advice once conversion is complete. Keep the single-snapshot guard, current schema work, runner and ordinary update testing.
+- Places: roadmap.md:7,14, CHANGELOG.md:9,14–15,25,28,30–32,50,78 (only old database outcomes, scope conversion, prior Restore instructions and upgrade-specific promises).
+- Proof: d912940c replaced the earlier migrations. The later chain again assumes old state, including removed features (migrations/0002_one_digest.sql:97–161), old scopes (migrations/0007_agent_change.sql:13) and in-progress runs (migrations/0008_highlight_note.sql:1–7). A single final baseline has none to convert. The empty-volume instructions at line 9 and in-place conversion at line 14 concern different starting points.
+- Needs a step first: With owner approval, back up each Instance, finish or cancel Restores, settle active work and Exports, stop writes, convert populated databases and migration records once, and verify search and fresh Export restoration before retiring old recovery paths. Preserve existing library data.
+
+### V57-11 Extra Daily copy after a layout change
+- Kind: removal, my choice
+- What: Drop the special immediate copy triggered by a new database or Export layout and its upcoming release promise.
+- Places: CHANGELOG.md:14,54, src/features/backup/core/daily-copy.ts:73–80, src/features/backup/core/daily-copy-rules.ts:12–18.
+- Proof: The scheduler discounts a recent successful copy when its layout differs. One build has one layout. Removing that distinction loses the automatic fresh compatible backup before the next daily run. Keep bucket changes, Restore invalidation (src/core/export-runs/export-state.ts:115), ordinary scheduling and incompatible zip refusal.
+- Needs a step first: Complete pending copies, take and verify a fresh backup after conversion and plan that step manually for later layout changes.
+
+### V57-12 Superseded deploy and settings instructions
+- Kind: removal
+- What: Remove only upcoming instructions for pre-cf GitHub copies, the former secrets file, old password reset variable, old Grok CLI variables and removed Provider or vault credentials.
+- Places: CHANGELOG.md:7,21,32,39,43.
+- Proof: This is Unreleased copy used for publication (tools/release-changelog.ts:35–39,100), not an archived release. Current deploy and resource naming are covered by docs/guides/self-hosting.md:205–208,232–234. src/targets/shared/settings.ts:51 reads OWNER_RESET_CODE. 11b9f845 removed the vault. Keep custom resource names, current reset limits and reader setup.
+- Needs a step first: Check existing deploy configurations and credentials, preserve resource bindings and handle any needed credential retirement privately before dropping the reminders.
+
+### V57-13 Upgrade directions for retired clients
+- Kind: removal
+- What: Retire instructions to adapt old agents, scripts, Extension and tabs in the forthcoming release notes. Include the old MCP tool mapping and old Note draft warning.
+- Places: CHANGELOG.md:9,16–17,19–20,22,24–34,38,99,107,109,114 (upgrade directions only).
+- Proof: The current client contract is under /api/v1 (skills/threadsift-api/SKILL.md:22–42,76–96). c34b3243 removed MCP and fc8e5564 established the agent routes. The directions only guide users of superseded contracts. Preserve current refusal semantics, limits and historical change records.
+- Needs a step first: Save open drafts, update owner clients and scripts, and reload tabs at cutover.
+
+### V57-14 Claims about features removed before release
+- Kind: removal
+- What: Remove the search tool reference, the GitHub mirror lease fix, the reading-position retry and the claim that Restore fails AI tasks from a zip from the pending release text.
+- Places: CHANGELOG.md:156,164,176,188 (last sentence only on line 188).
+- Proof: c34b3243 removed MCP, 11b9f845 removed the vault and 0bc2eac0 removed reading progress. The Export registry at src/features/backup/core/backup-tables.ts:27 excludes AI tasks, as CHANGELOG.md:120 also says. The page consistency fix and zip validation remain relevant.
+- Needs a step first: none
+
+## Looked old but stays
+- test/highlights-page.test.ts:83–89 still checks live counts used by web/src/frame/head-label.ts:87–108 and optional notes rendered at web/src/highlights/HighlightEntry.tsx:37–41.
+- web/src/highlights/HighlightEntry.tsx:26–36 and web/src/highlights/highlights-page.css:62–64 cover a passage lost on refresh today (GLOSSARY.md:180).
+- web/src/highlights/highlights-page.css:113–121 styles real loading bars and Topic strokes (web/src/frame/LoadingFilters.tsx:9–11 and design/system/styles/marker.css:151–184).
+- docs/guides/github-token.md:17–22 covers a current key change or lost key. Removing an unreadable token still matters.
+- docs/architecture/ai-tasks-and-providers.md:7,14,32–35,58 covers delayed Provider setup, live changes and Undo. The Pins comparison does not request support for Pins.
+- docs/architecture/speed.md:3,26,34,40,69,74 compares performance or protects same-build reads from concurrent changes.
+- roadmap.md:42 tests ordinary Cloudflare updates. CHANGELOG.md:13 describes rejecting incompatible backups. Archived changelog history stays.
+
+## Files
+- ~/.cache/threadsift-compat/src/docs/architecture/speed.md — read
+- ~/.cache/threadsift-compat/src/docs/guides/github-token.md — read
+- ~/.cache/threadsift-compat/src/skills/threadsift-api/SKILL.md — read
+- ~/.cache/threadsift-compat/src/roadmap.md — read
+- ~/.cache/threadsift-compat/src/test/highlights-page.test.ts — read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightEntry.tsx — read
+- ~/.cache/threadsift-compat/src/web/src/highlights/highlights-page.css — read
+- ~/.cache/threadsift-compat/src/CHANGELOG.md — read
+- ~/.cache/threadsift-compat/src/GLOSSARY.md — read
+- ~/.cache/threadsift-compat/src/docs/architecture/ai-tasks-and-providers.md — read

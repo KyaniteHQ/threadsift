@@ -1,0 +1,99 @@
+# Y14
+
+### Y14-1 The three old bot addresses
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` rewrites `/api/items`, `/api/items/batch` and `/api/topics` to their place under `/api/v1`. Only the installed bot script (`bot-v24` and earlier) calls them.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/http/app.ts:27` (`getPath: servedPath`), `src/targets/node/index.ts:7,22` (the same `getPath` on the outer app); callers `bot/scripts/threadsift.sh:31-37`; the exemption in `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3`; the plan in `roadmap.md:27`; two calls that rely on the old address in `smoke/saved-item.ts:24`.
+- Proof: The routes are registered only under `/api/v1` (`src/features/item/http/item-routes.ts:26`, `src/features/paste/http/save-route.ts:41`, `batch-routes.ts:39`, `src/features/catalog/http/topic-list-route.ts:19`). AGENTS.md itself calls the map the one exception for an installed client. Without it `servedPath` is Hono's own `getPath`, so the option goes in both places. `/api/*` answers 404 to the old addresses afterwards.
+- Needs a step first: move `bot/scripts/threadsift.sh` and `smoke/saved-item.ts` to `/api/v1`, publish that bot release (the release tool then rewrites `src/features/ai/core/expected-bot-release.ts`), and update the owner's Grok Bot. The current script stops working without the map.
+
+### Y14-2 `data-choice` attribute
+- Kind: removal
+- What / which older thing it serves: A marker on each choice row, for the code that measured the height of the model list.
+- Places: `web/src/settings/ChoiceList.tsx:91`
+- Proof: It is the only occurrence of `data-choice` in the repository; no CSS, script or test selects it. Its readers, `querySelectorAll("[data-choice]")` in `ModelRegion.tsx`, went in d912940c and 6a584e54 (the partner attribute `data-choices` went in d912940c).
+- Needs a step first: none
+
+### Y14-3 `savedAt` of the Item in a Highlights page entry
+- Kind: removal
+- What / which older thing it serves: The Highlights page before the six Styles showed "saved ..." beside each Item. Today's page does not.
+- Places: `src/core/contract/highlights-page-contract.ts:19` (`ItemRefSchema.savedAt`), `src/features/item/core/highlights-page.ts:143` (column) and `:162` (`entryOf`); "saved date" in the description at `src/features/item/http/highlights-page-route.ts`; `test/highlights-page.test.ts:97-98`, `test/highlights-paging.test.ts:27`.
+- Proof: `web/src/highlights/HighlightGroups.tsx:17-25` reads `topicColor`, `id`, `image`, `title` and `source` of the Item, and nothing in `web/src/highlights` reads `savedAt`. Commit 5218ebc4 removed its last reader (`<SavedTime savedAt={item.savedAt} />`). The bot and the Extension do not call `/api/highlights`. The route is outside `/api/v1`, so the served API document leaves it out (`src/http/served-document.ts`, `servedDocument`). The order and the cursor use the entry's `date`, not this field.
+- Needs a step first: none. A token with `read` can call the route, so a private script of the owner's that reads the field would lose it.
+
+### Y14-4 The "unreadable" form of a token's scopes
+- Kind: removal
+- What / which older thing it serves: A separate answer and message for an agent token whose stored scopes this build does not know, such as the former scopes `digest` and `reddit`.
+- Places in the share: `web/src/settings/token-marks.ts:11` (`if ("kind" in token.scopes) return false`). Rest of the chain: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema` union, `UNREADABLE_SCOPES`), `src/features/access/core/tokens.ts:54`, `web/src/settings/TokenRow.tsx:248-249`, `web/src/base/access-text.ts:200` (`scopesNone`), the description in `src/features/access/http/access-contract.ts:204`, `test/token-scopes.test.ts` (describe "a token with stored scopes that the instance does not know").
+- Proof: Only `createToken` writes scopes in today's build, after `ScopeListSchema` checked them (`src/core/contract/access-wire.ts:85`), and agent tokens are not in a backup (`src/features/backup/core/backup-tables.ts`), so a Restore cannot bring others. The vocabulary changed twice: 1a54df54 dropped `reddit`, fc8e5564 renamed `digest` to `change`. `migrations/0007_agent_change.sql` leaves a token with any other unknown scope as it is, and that token is what reaches this form.
+- What stays: the refusal. `tokens.ts:222` reads unparsable scopes as none (`?? []`), so a call gets 403. The list can use the same empty list, which also keeps one damaged row from breaking the page.
+- Needs a step first: open Settings on each Instance and revoke every token shown with unreadable scopes.
+
+### Y14-5 Per-field fallbacks for a partial history entry
+- Kind: removal
+- What / which older thing it serves: `.catch(null)` on `back` and on `at`, and `.nullable()` on `at`, read a `history.state` object that lacks a field. The web app before 5218ebc4 wrote such objects (`{ from }`).
+- Places: `web/src/base/routing.ts:39-41` (`EntrySchema`); the matching `entry.back === null` in `web/src/base/route-state.ts` (`arrived`, `madeByBrowser`); `test/route-history.ts:36-40` (`openTab` with a `back` and `at: null`, which no build writes).
+- Proof: The only writers of history state are `routing.ts:49-50`, and both always write `{ back, at }` with a number in `at` (`Write.at`, `route-state.ts`). An entry that the browser makes (first load, typed address, in-page link) has the state `null`, which the outer `.catch({ back: null, at: null })` handles. That outer catch also covers any foreign object. So `at` is null only together with `back`, and the second condition is always true when the first is.
+- What stays: the outer `.catch`, `Entry.at: number | null` and the `entry.at === null` branches.
+- Needs a step first: none. An open tab with entries from the old web app loses only its way back.
+
+### Y14-6 Check-now lease for a database without an identity
+- Kind: removal
+- What / which older thing it serves: The claim of an X check also asks that `database_identity` holds a row, and the work is skipped when no library name was read. No older version is known to need it; it is a dead second path.
+- Places: `src/features/x/core/x-check-lease.ts:60` (`and exists (select 1 from ${databaseIdentity})`, with the import at `:12`) and `:68` (`library === undefined ? null`).
+- Proof: `migrations/0000_library.sql:1616` inserts the one row when the database is made. Nothing deletes it: the source only updates it (`libraryRenamed`, `src/core/library-hold/library-identity.ts:55`). `libraryName` in that same file already throws "The database has no identity" for this impossible case and can replace the null branch. Both came with c3acc90f.
+- Needs a step first: none
+
+### Y14-7 `source` of a Related Item
+- Kind: unsure
+- What / which older thing it serves: The Reader before the six Styles showed the Source under each Related Item.
+- Places: `src/core/contract/related-contract.ts:10` (`RelatedEntrySchema.source`, with the import at `:3`), and the query that fills it.
+- Proof: `web/src/reader/Related.tsx:8-22` reads only `id`, `title` and `reason`; commit 5218ebc4 removed the line that read `entry.source`. Unlike Y14-3, the field is part of `GET /api/v1/items/{id}`, the documented API for agents, so an agent may use it today. That is the owner's decision.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/restore-rules.ts:70-74` `ALIAS_RULE`: d912940c added it when it dropped `aliasAnswers`, the reader of aliases that end at a Reddit share link. It only refuses such a row with the general `format` verdict, and today's Paste never stores one (`open-link.ts` answers `unreached`).
+- `src/features/backup/core/restore-rules.ts:54-58` `hasLength`: the NUL test copies SQLite's `length()` in the CHECK `related_items_reason` (`src/core/schema/related-tables.ts:35`), so a hostile backup is refused before the insert fails.
+- `src/features/backup/core/restore-rules.ts:23` `isAbsent` with `undefined`: an Export leaves out the optional open-work fields of an Item that has none.
+- `test/grok-bot.test.ts:34` `v2.`: the one seal tag of today (`src/core/kernel/sealed-secret.ts:7`). It only lets a mismatch be refused; the `v1` reader went in d912940c.
+- `src/features/ai/core/expected-bot-release.ts`: current; the bot's install check, the release check and the wake read both fields, and `tools/bot-release.sh` writes the file.
+- `src/http/route-input.ts:22` `?? ""`: a session that names no library is refused, not served.
+- `src/core/contract/image-type.ts:22` `image/jpg`: web servers send this wrong type today.
+- `web/src/reader/reader-sections.ts:94` blank post text: a page whose article is empty after `trim()` gives `""` (`src/core/kernel/article.ts:141,148`).
+- `src/core/compose/sweep.ts:13-23`: every stage serves current work (owed reads, due jobs, Digests, cleanup, Waiting links), and the set for a running Restore names three current stages.
+- `test/bookmark-window.test.ts` `x-bookmarks-marker`: the current address of the bot's bookmark window, apart from `/api/imports/{name}`.
+- `test/export-cleanup.test.ts` `removing`, `expired`, `x-post-removed`: states that today's cleanup and X withdrawal write.
+- `web/src/base/use-form.ts:87` `armed: boolean | number`: `use-copy-text.ts:23` passes a count of presses so that each press restarts the timer.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/settings/ChoiceList.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lease.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/batch-paste.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-rules.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/sweep.ts: read
+- ~/.cache/threadsift-compat/src/src/http/route-input.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/comment-fold.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-walk.ts: read
+- ~/.cache/threadsift-compat/src/test/bookmark-window.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-attribution.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/expected-bot-release.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/popup/main.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/index.ts: read
+- ~/.cache/threadsift-compat/src/test/export-cleanup.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-bare.json: read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader-sections.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/routing.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-marks.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/related-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/check-writes.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/focus-watch.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlights-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-form.ts: read
+- ~/.cache/threadsift-compat/src/tools/system-css.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-highlights.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/image-type.ts: read
+- ~/.cache/threadsift-compat/src/src/http/app.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DEEPENING.md: read
+- ~/.cache/threadsift-compat/src/test/x-oembed.test.ts: read

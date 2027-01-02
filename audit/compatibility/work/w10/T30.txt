@@ -1,0 +1,19 @@
+## Kept
+None.
+
+## Changes kept
+None.
+
+## Tidying only
+- R9-T30-1 The reversed order of the comments when Highlights are placed again: the facts hold, `.toReversed()` at `src/features/item/core/highlight-places.ts:116` (`anchorWrites`) can go without any change in behaviour, but it is not a dead path. A repeated comment id does reach this line today (`anchoredOnKeptComments`, `src/features/item/core/highlight-publish.ts:55`, joins the kept comments with the highlighted ones). The reversal then only picks between two equal texts, so it is an expression without effect, like a repeated CSS declaration. One method call would go, and no branch, state, field or rule as a whole. It serves no older build or data: 6a6d871e (#1084) added it to keep the "first one wins" of the earlier `find`.
+  - Checked for a case that needs it, none found: a new thread with a repeated id fails on the unique index `thread_comments_id` (`src/core/schema/thread-tables.ts:58`; the upsert in `src/features/item/core/thread-store.ts:133-147` targets the position, not the id), and that covers Reddit as well as X. The reads for a withdrawal (`src/features/item/core/withdrawal-read.ts:45-53`) and after a Restore (`src/features/item/core/shown-text.ts:53-65`) each take one generation. A changed comment text always raises the generation (`isReplaced`, `src/features/item/core/text-compared.ts:83`; `sequenced`, `src/features/item/core/publish-sequence.ts`). Settled by reading; the tests the entry names were not run again.
+
+## Wrong
+None.
+
+## Changes dropped
+None. The file lists no changes to known entries.
+
+## Covered
+R9-T30-1
+

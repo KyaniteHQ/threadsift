@@ -1,0 +1,40 @@
+<!-- nearest known entries: T16-9, T11-1, R6-T10-9, R1-T11-1; places not in those: src/core/digest-state/digest-sweep.ts:16-50, src/core/digest-state/digest-sweep.ts:56-65; places in no known entry at all: src/core/digest-state/digest-sweep.ts:16, src/core/digest-state/digest-sweep.ts:56 -->
+### H04-10 Periodic Grok Bot Digest backfill
+- Kind: unsure
+- Every sweep opens up to 20 missing Digests specifically for Grok Bot.
+- Places: `src/core/digest-state/digest-sweep.ts:16-50,56-65` OWED_DIGESTS_PER_SWEEP and limited openingOwedDigests call, `src/core/compose/sweep.ts:17`, `test/digest-state.test.ts:79`.
+- Proof: 7b1f9810 names older releases and rollback as cases repaired. Current fetch, Provider selection and Restore already open work at `src/core/digest-state/digest-opening.ts:61,72`, `src/features/ai/core/ai-settings.ts:111`, `src/features/ai/core/grok-bot-settings.ts:140` and `src/features/backup/core/restore-finish.ts:20`. The seeded test does not establish a current producer. I could not exclude interrupted or overtaken work leaving an eligible Item with neither marker nor job, especially around keptNotUpdated at `src/core/digest-state/digest-marker.ts:69`.
+- Needs a step first: Resolve those transitions and queue any outstanding eligible Items once. Only the capped call and its limit plumbing are candidates. Keep expiry, Tidying and Provider requeue.
+
+<!-- nearest known entries: T16-5, R5-T30-9, R2-T30-1, T30-4; places not in those: src/core/ai-tasks/ai-task-text.ts:16-30, test/ai-task-texts.test.ts:66-76; places in no known entry at all: none -->
+### Q12-19 Ended Item answer scrub
+- Kind: removal
+- Remove the result CASE from sentRepliesCleared and its ENDED constant. Retire fixtures with completed Item answers still persisted.
+- Places: `src/core/ai-tasks/ai-task-text.ts:16-30`, `src/core/ai-tasks/ai-task-state.ts:28`, `test/ai-task-texts.test.ts:14,66-76`, `test/ai-task-lifecycle.test.ts:38`, `test/write-order.test.ts:31`, `test/x-withdraw-order.test.ts:54`.
+- Proof: Job completion and failure already clear results (`src/core/ai-tasks/ai-task-lifecycle.ts:75,81,113-128,150,182-190`). Jobless verification can retain an answer but has no matching Item (`src/features/ai/core/bot-task-start.ts:33-46`). Keep the unanswered checks, live answered results and text dropping on withdrawal at `src/features/x/core/x-derived-withdraw.ts:29`.
+- Needs a step first: inspect and scrub any ended Item tasks retaining results or inputs on each Instance. Preserve live tasks and verification results.
+
+<!-- nearest known entries: R5-T16-6, R5-T24-11, R5-T23-122, T30-12; places not in those: none; places in no known entry at all: none -->
+### Y09-13 Obsolete AI task ID result
+- Kind: removal
+- The insertion helper still requests, asserts and returns an ID for a deleted Digest linkage case.
+- Places: test/ai-task-texts.test.ts:33–49 (`task`).
+- Proof: d912940c removed the caller that assigned the returned ID to a Digest. Lines 61–67 await insertions only. The ordered result and input comparisons at lines 70–76 still check all seven rows.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T16-6, R2-T30-1, R5-T27-5, R5-T23-14; places not in those: none; places in no known entry at all: none -->
+### Y09-15 Overwritten AI task input
+- Kind: removal
+- Remove the placeholder input and require inputs from the local helper's caller.
+- Places: test/ai-task-texts.test.ts:32,37,43 (`task`).
+- Proof: Every call at lines 61–67 supplies inputs, including explicit empty strings for ended tasks. The spread always replaces the placeholder.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T16-1, R2-T16-1, R5-T02-15, R2-T13-2; places not in those: src/core/contract/shown-status.ts:83-88; places in no known entry at all: src/core/contract/shown-status.ts:83 -->
+### Y43-2 Ready Item silently loses a pending Digest
+- Kind: removal
+- Drop only the implicit pending-to-none conversion on the ready path. Reject an inconsistent pair instead.
+- Places: src/core/contract/shown-status.ts:83-88 shownStatus
+- Proof: Pending requires an open digest and ready requires no open Item job in the same statement (src/core/digest-state/digest-stored.ts:96, src/core/jobs/item-status.ts:13, src/features/item/core/item-selection.ts:64-65). Keep the retry calculation for none. ShownStatusSchema already rejects ready plus pending.
+- Needs a step first: none
+

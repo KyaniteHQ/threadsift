@@ -1,0 +1,170 @@
+# P21
+
+### P21-1 Comments of a non-X Item in the Reader and the Item note
+- Kind: removal
+- What / which older thing it serves: the layout for a comment whose Item is not from X (author line `u/name` instead of the X byline), and the `source` value passed down only to choose it. It serves the Reddit threads that an older build saved.
+- Places: `web/src/reader/KeptComment.tsx:93-112` (`source` parameter, `source === "x" &&`, `source !== "x" ||`, the `.cm-author` span), import of `handleOf` at `:6`; `source` passed through `web/src/reader/Comments.tsx:28,43-60` and the threads below it up to `CommentTree`; `web/src/reader/reader.css:534-539` (`.cm-author`); `src/features/item-note/core/item-note.ts:117-148,171` (`source` of `commentLines` and `commentSection`, always `"x"`); fixtures `test/item-note-format.test.ts:105-131` (a Reddit Item with comments).
+- Proof: comment rows are made only by `threadNodesOf` (`src/features/source/core/thread-parse.ts:75`), whose only caller in `src` is `src/features/x/core/x-thread.ts`; `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), so the `source` column of `thread_comments` (filtered in `src/features/item/core/thread-removal.ts:37-43`) holds one value too; that belongs to another share. Commit 1a54df54 (#1438) removed the reading of Reddit comments and says "Saved threads stay readable, also after an Export and a Restore". Pasted Reddit text stores post text only. `handleOf` itself stays: `web/src/store/kept-strip.ts:14,37` uses it for the Item's author. `.cm-head` and `.cm-by` stay for the "Author" label.
+- Needs a step first: delete the comments of the Reddit Items that an older build saved, or save those Items again, in every Instance and sample library; do not restore an Export that holds them.
+
+### P21-2 A comment without an author
+- Kind: removal
+- What / which older thing it serves: `author` may be null on a comment of kind `comment`, and three places handle it. No writer of today produces it.
+- Places: `src/core/contract/comment-node.ts` (`author: z.string().nullable()` in the `comment` form); `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`); `src/features/item-note/core/item-note.ts:131-134` (`handle === ""`); fixture `test/item-note-format.test.ts:167`.
+- Proof: a comment row comes from `ReplyEntry`, where `author` is a plain `string` (`src/features/source/core/thread-parse.ts:33-40`), and the X reply contract requires an author. Only the `more` row has a null author (`src/features/source/core/thread-rows.ts:23`), and its wire form has no author field. The column `thread_comments.author` must therefore stay nullable. `FoldButton` in `Comments.tsx` keeps its null, because a stub has no author.
+- Needs a step first: the same as P21-1. A Restore file with such a row should then be refused by the row rule, or the Reader's schema refuses it on reading.
+
+### P21-3 "Removed" and "from a bot" in the texts about left-out comments
+- Kind: removal
+- What / which older thing it serves: two sentences name reasons that only the Reddit filter had (`[removed]`, `[deleted]`, AutoModerator).
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`); `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`); leftover fixture reply by "AutoModerator" in `test/x-thread-fixtures.ts:59-63`.
+- Proof: `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4-6`) now drops only an empty text or a short agreement. Commit 1a54df54 removed `BOT_ACCOUNTS`, `DELETED_BODY` and `REMOVED_BODY` and left the sentences. Nothing else sets `eligible` to false on a comment; a reply that X withdraws is deleted from `thread_comments`, not marked (`src/features/item/core/thread-removal.ts`). Only the words go. The texts stay with "empty or only a short agreement", and the `removed` view stays for a thread in which every reply is dropped. The fixture reply can stay as an ordinary reply under another name.
+- Needs a step first: none for the words (old Reddit rows would show a less exact reason; see P21-1)
+
+### P21-4 A "more replies" row below another comment
+- Kind: removal
+- What / which older thing it serves: Reddit's tree had "more" rows at any place. Today there is one, at the end of the thread.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`); `src/core/contract/comment-node.ts` (`...Place` on the `more` form, where `parentId` is always null and `depth` always 0). Text in my share: `STUB_TEXTS.more`, which stays.
+- Proof: the only maker is `moreNode` (`src/features/source/core/thread-rows.ts:17-30`), which takes only a position and writes `parentId: null, depth: 0`; `threadNodesOf` appends it once. The second half of the condition is never evaluated. The row itself and its text are current (`test/x-verify-job.test.ts:77`). Dropping the two wire fields is optional, because the tree code reads them from every node alike.
+- Needs a step first: the same as P21-1
+
+### P21-5 The coloured dot of a Tag, which is always hidden
+- Kind: removal
+- What / which older thing it serves: each Tag draws a dot in a colour computed from its name. It was shown in the rows, cards and Reader of the look before the Styles (#1140), and the one place that still draws Tags hides it.
+- Places: `web/src/reader/reader.css:244-246` (`.rd-filed .tag-dot { display: none }`); `web/src/reader/Tags.tsx:3,11,12` (`data-tag`, `<i className="tag-dot" />`); the whole file `web/src/reader/tag-hue.ts`; `design/system/components.css:52` (`.tag-dot`); `design/system/tokens.css:9-10` (comment), `:30` (`--mark`), `:48` (`--tag-c`), `:86-94` (`[data-tag]` rules, `--tag`, `--tag-h`).
+- Proof: `<Tags>` has one use, inside `<p className="rd-filed">` (`web/src/reader/ReaderDigest.tsx:25-27`), so the hiding rule always applies. `--tag` and `--mark` are read only by `.tag-dot`, `data-tag` only by the token rules, and `tagHue` only by `Tags.tsx`. The dot and the rule that hides it date from 5218ebc4 (#1140) on. Topic colours are separate (`data-topic`) and stay.
+- Needs a step first: none
+
+### P21-6 Undoing justified text on tables and code
+- Kind: removal
+- What / which older thing it serves: the rule resets `text-align` for the former look setting "Justification" (#932, 61c884d4), which #1140 removed.
+- Places: `web/src/reader/post-text.css:26-28` (`.rd-orig .md :is(table, .code) { text-align: start }`)
+- Proof: no stylesheet sets `text-align` on `.md`, `.rd-orig` or any ancestor; every other `text-align` in `web` and `design` is `start` on a button or cell, or `end` inside the Library on Desk (`library-desk.css:94`). `start` is already the inherited value. The rule for `th, td` (`:168-175`) stays, because browsers centre a header cell.
+- Needs a step first: none
+
+### P21-7 Undoing the word spacing of a removed Style
+- Kind: removal
+- What / which older thing it serves: three resets of `word-spacing` in the Reader. They undid `--body-word-spacing`, which the reader set for the Style Ink (0.04em) until #1145 removed that Style and the token.
+- Places: `web/src/reader/post-text.css:10` (`.md`); `web/src/reader/reader.css:633` (`.hl-quote`), `:900` (`.nt-text`)
+- Proof: at 5218ebc4 `web/src/reader.css:28` held `word-spacing: var(--body-word-spacing)` on the reader; f2110d1e (#1145) removed it and `git grep body-word-spacing` is empty now. All remaining `word-spacing` rules sit on headings, titles and quotes that contain none of the three elements, so 0 is the inherited value. `letter-spacing: normal` beside them (`post-text.css:7`, `reader.css:627`) is equally without effect, since no ancestor sets it, but its origin is not established. `post-text.css:97` on `.il-code` stays, because code can stand in a tracked heading.
+- Needs a step first: none
+
+### P21-8 Undoing upper-case labels in the repository facts
+- Kind: removal
+- What / which older thing it serves: `.label` was once upper case with wide letter spacing (the old design, still in the prototype at #1140). The repository facts undo that.
+- Places: `web/src/reader/reader.css:437-440` (`.repo-stats .label`)
+- Proof: `.label` is now `letter-spacing: 0` without `text-transform` (`design/system/components.css:16`), and no stylesheet in `web` or `design` has another `text-transform`. Both lines set what is already there.
+- Needs a step first: none
+
+### P21-9 The class `rd-count`
+- Kind: removal
+- What / which older thing it serves: a class on the comment count in the Reader's head. The browser tests and styles that used it are gone (last changed in #1160 and #1161).
+- Places: `web/src/reader/ReaderColumn.tsx:31`
+- Proof: `git grep rd-count` finds only this line: no CSS, script, smoke test or tool. The `<span>` stays, because the row lays out its children.
+- Needs a step first: none
+
+### P21-10 The rule for a saved text directly after the note field
+- Kind: removal
+- What / which older thing it serves: space for a `.nt-text` that follows `.nt-field`. No screen puts one there.
+- Places: `web/src/reader/reader.css:902` (the selector `.reader .nt-field + .nt-text`; the second selector, `.reader .rd-h + .nt-text`, stays for the public Note in `ReaderMine.tsx:12-15`)
+- Proof: `.nt-field` is drawn in three places. In `NoteBox.tsx` and `PastedText.tsx` the next element is `div.nt-acts`, in `HighlightNote.tsx` it is `p.nt-msg` from `Refusals`. The newer version of a Note sits inside `.nt-newer`. The rule came with #1140 and matched nothing there either.
+- Needs a step first: none
+
+### P21-11 Space between the Highlights and the Note, which no longer applies
+- Kind: unsure
+- What / which older thing it serves: two rules for a Note box directly after the Highlights list. An `AlertRegion` has stood between them since the list's order changed.
+- Places: `web/src/reader/reader.css:609-611` (`.rd-hl + .rd-nt`); `web/src/reader/reader-layouts.css:347-349` (the Gallery exception to it)
+- Proof: `HighlightList.tsx:91-110` ends with `<AlertRegion>`, which always renders a `div` (`web/src/frame/RetryRegions.tsx:33-50`), so the two are never neighbours. At #1140 the region stood before the section and the rules matched. They are dead today, but the lost space may be an oversight: the owner either deletes both rules or repairs the first.
+- Needs a step first: none
+
+### P21-12 "Settings takes no API key of an AI service"
+- Kind: unsure
+- What / which older thing it serves: the sentence came with the commit that removed the Providers reached by an API key (6a584e54, #1439), and tells a reader that the former field is gone.
+- Places: `docs/guides/providers.md:9`, second sentence
+- Proof: nothing else in the guide offers such a field. A new reader could still look for one, since step 3 for Claude Code (`:52-54`) describes a key set as an environment variable, so the sentence has some present use.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/reader-text.ts:20-27` `SECTION_TITLES` for `reddit-post` and `reddit-comment`: the owner can paste the text of a Reddit post or comment, and the Reader and the Item note head it with these.
+- `src/core/contract/reader-text.ts:32` `u/` handles: the author of a Reddit Item, which the embed service still gives.
+- `web/src/reader/PostTextComponents.tsx:149-157` and `.md .rd-pasted`: pasted Reddit text is shown as plain text today.
+- `src/core/contract/comment-view.ts` causes `older` and `not-run`: a text that changed after its Digest, and a Provider saved later.
+- `src/core/contract/digest-schema.ts:53` `commentsRead` optional: a Digest that a caller sends with a thread has no such count (`digest-publish.ts:112`).
+- `src/features/item/core/post-text.ts:46-52,59-61` the refusals of a stored key: they reject corrupt data. A missing file (`:66`) is a real race with a new fetch, which `readAgainOnce` answers.
+- `src/core/contract/reader-text.ts:41` and `web/src/base/saved-label.ts:21` the check for an impossible date: a Restore file can hold any integer.
+- `src/core/contract/provider-families.ts:6-13` `blankAsUnset`: the Settings form can leave either field of Custom empty.
+- `src/features/ai/core/provider-row.ts` the null `model`, `effort` and `cliChoice`: today's rows for the Grok Bot and the two plain choices.
+- `docs/guides/providers.md:24` "When the program gives no list": Claude Code is an outside program that the owner installs and updates himself.
+- `docs/guides/providers.md:60` npm 12: an outside tool.
+- `test/provider-change-reopens.test.ts` "old login", "old Provider": a Provider changed while a job runs.
+- `smoke/reader-items.ts:3` `oldname`: X opens a post under any handle, and a handle can change.
+- `web/src/reader/reader.css:307` `font-style: normal` on `.rd-note`: the shared rule is italic (`design/system/components.css:110`).
+- `tools/checks/lint/preset-adjustments.ts`: each restored rule is really switched off in the installed preset 0.4.0, and every exempt file still needs its exemption (`derived-rows.ts` has an `import type * as`).
+- `PRODUCT.md:3` the `impeccable` marker: read by the design plug-in that `.claude/settings.json` turns on.
+
+## Files
+- `web/src/reader/post-text.css`: read
+- `src/features/item/core/post-text.ts`: read
+- `web/src/reader/PostText.tsx`: read
+- `web/src/reader/PostTextComponents.tsx`: read
+- `tools/git-hooks/pre-commit.sh`: read
+- `tools/git-hooks/pre-push.sh`: read
+- `tools/checks/lint/preset-adjustments.ts`: read
+- `web/src/store/pressed-item.ts`: read
+- `web/src/frame/PrimaryNav.tsx`: read
+- `test/fetchers/private-host.mts`: read
+- `tools/readme-images/produce.ts`: read
+- `PRODUCT.md`: read
+- `bot/profile.md`: read
+- `src/core/contract/projection-markers.ts`: read
+- `web/src/base/provided.ts`: read
+- `test/provider-change-reopens.test.ts`: read
+- `src/core/contract/provider-families.ts`: read
+- `src/features/ai/core/provider-row.ts`: read
+- `src/core/kernel/provider-saved.ts`: read
+- `docs/guides/providers.md`: read
+- `src/core/kernel/public-host.ts`: read
+- `src/targets/shared/public-origin.ts`: read
+- `src/features/item/core/publish-sequence.ts`: read
+- `test/python-zip.ts`: read
+- `web/src/store/queries.ts`: read
+- `web/src/kit/quote-text.css`: read
+- `web/src/kit/QuoteText.tsx`: read
+- `web/src/kit/RadioChoice.tsx`: read
+- `test/react-page.ts`: read
+- `src/core/kernel/read-again.ts`: read
+- `src/core/contract/read-outcome.ts`: read
+- `smoke/reader-flows.ts`: read
+- `smoke/reader-items.ts`: read
+- `web/src/reader/reader-layouts.css`: read
+- `web/src/reader/reader-sections.ts`: read
+- `test/reader-steps.test.ts`: read
+- `test/reader-text.test.ts`: read
+- `src/core/contract/reader-text.ts`: read
+- `web/src/reader/reader-text.ts`: read
+- `test/reader-thread-fixtures.ts`: read
+- `web/src/reader/reader-title.ts`: read
+- `src/core/contract/reader-url.ts`: read
+- `web/src/reader/reader.css`: read
+- `web/src/reader/Reader.tsx`: read
+- `web/src/reader/ReaderActions.tsx`: read
+- `web/src/reader/ReaderBar.tsx`: read
+- `web/src/reader/ReaderBody.tsx`: read
+- `web/src/reader/ReaderColumn.tsx`: read
+- `web/src/reader/ReaderContent.tsx`: read
+- `web/src/reader/ReaderContents.tsx`: read
+- `web/src/reader/ReaderDigest.tsx`: read
+- `web/src/reader/ReaderLink.tsx`: read
+- `web/src/reader/ReaderMine.tsx`: read
+- `web/src/reader/ReaderMore.tsx`: read
+- `web/src/reader/ReaderNote.tsx`: read
+- `web/src/reader/ReaderNotices.tsx`: read
+- `web/src/reader/ReaderOriginal.tsx`: read
+- `web/src/reader/ReaderPane.tsx`: read
+- `web/src/reader/ReaderTokenRefused.tsx`: read
+- `web/src/reader/ReaderUnread.tsx`: read
+- `test/reading-fixtures.ts`: read
+- `src/core/contract/reading-language.ts`: read
+- `web/src/store/reading-order.ts`: read
+- `test/reading-targets.ts`: read
+- `web/src/settings/ReadingLanguagePicker.tsx`: read

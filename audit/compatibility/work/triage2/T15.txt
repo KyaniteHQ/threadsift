@@ -1,0 +1,113 @@
+<!-- nearest known entries: T15-2, T02-1, T01-4 -->
+### P01-4 Statements that convert or delete older rows
+- Kind: removal
+- What: They turn rows of earlier builds into today's form, or delete rows of removed features. On an empty database each one touches no row, or only a seed value.
+- Places, `migrations/0002_one_digest.sql`: `:7` closes the Digest and Related Items jobs of Reddit Items, `:9` and `:11` release the waits `grok-bot` and `reddit-limit`, `:36-38` copy `jobs` and its counter and leave out the removed kinds, `:75` copies `settings` of the Providers that remain, `:95` raises the AI settings revision, `:97` and `:99-105` clear AI tasks of removed kinds, end open ones and strip `summary` from saved answers, `:107` deletes `scheduled_runs` of removed tasks, `:147` cleans `sqlite_sequence`, `:149-161` remove the stored Reddit texts, comments and Digests and mark their Highlights gone, `:173` copies `threads`, `:210` and `:212` turn reading progress into `read_to_end`, `:222` optimizes the search index after the deletes.
+- Other places: `migrations/0006_tidy.sql:32-34` copy `jobs` and its counter; `migrations/0007_agent_change.sql:13` renames the agent token right `digest` to `change`, and drops it from a token that could not add.
+- Proof: Today's build writes only the later forms, and a new Instance has no such rows.
+- Needs a step first: with P01-1. A database that has not applied `0002` to `0008` would keep the old forms, so update it first.
+
+<!-- nearest known entries: T15-3, T13-1, T14-4 -->
+### P22-4 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the Digest form with a Summary, removed by 71e9f1fc (#1441).
+- Places: `bot/skills/threadsift/SKILL.md:121`; `roadmap.md:27`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has title, topic, tags, keyPoints and keptComments. It is a plain `z.object`, so it drops `summary` without a word, and nothing stores or shows it. The bot writes a text that is thrown away.
+- Needs a step first: none for the Instance; it ships in the next bot release.
+
+<!-- nearest known entries: T15-1, T15-4, T29-9 -->
+### P22-14 Handling of a task kind the bot does not know
+- Kind: removal, my choice
+- What / which older thing it serves: a newer Instance that sends a kind which the installed skill does not have yet.
+- Places: `bot/skills/threadsift/SKILL.md:62` ("Any other kind: `task-error <taskId> unsupported-kind`"); `bot/scripts/threadsift.sh:72` (`unsupported-kind` in `reason_of`)
+- Proof: once the skill lists `digest`, `related_pick`, `tidy` and `x_intake` (P22-2, P22-3), it lists every kind that `src/core/compose/bot-kinds.ts` can send. `unreadable-input` and `no-answer` are current and stay. He loses the quick failure: after a future new kind, a task for an old skill would wait for its deadline.
+- Needs a step first: P22-2 and P22-3.
+
+<!-- nearest known entries: T15-1, T14-4, T16-1 -->
+### P27-3 A Tidying goes to the bot under the name `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` for a skill (bot-v24) that knows only `proposals`, a feature removed in f83b25e0.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10,62`; `src/features/ai/core/ai-task-read.ts:7,38`; `test/bot-kinds-apply.test.ts:27` (title), `:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md` item 3.
+- Proof: The doc line gives the only reason: "its installed skill refuses a kind it does not know". The stored kind and the answer path use `tidy` (`botKindOf`); the name `proposals` is only shown to the bot.
+- Needs a step first: a bot release whose skill lists `tidy`, saved in the owner's skill library (the skill is saved only in a chat turn, so check that Settings shows no waiting skill).
+
+<!-- nearest known entries: T15-2, T14-4, T15-1 -->
+### P27-4 Dead task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `topic_proposals` and `disagreement_proposals` (and `proposals` after P27-3) name task kinds of removed features.
+- Places: `bot/skills/threadsift/SKILL.md:61`.
+- Proof: The kinds that today's Instance sends are the item job kinds of `BotTaskKinds.work`, the X intake and the sample (`bot-task-kinds.ts:12-16`). `grep` finds none of the three names in `src`; f83b25e0 and ccddf067 removed their features.
+- Needs a step first: none for these three. Any edit of the skill needs a new bot release.
+
+<!-- nearest known entries: T15-3, T13-1, T13-3 -->
+### P27-5 The `summary` of a supplied Digest
+- Kind: removal
+- What / which older thing it serves: the Digest form before 71e9f1fc ("A caller that still sends a `summary` or longer lists is not refused").
+- Places: `bot/skills/threadsift/SKILL.md:121` (the example that the bot copies and that `test/bot-skills-examples.ts:44,56` parses); `test/library.test.ts:133-152` (test "a caller wrote by the old rules without its Summary").
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`; Zod drops the key, so the bot writes text that nobody reads. The object is not strict, so an unknown key is ignored without any special code. If the owner wants such a key refused, the schema can become strict after the skill has changed.
+- Needs a step first: a bot release without `summary` in the example. It must come first only if the schema becomes strict.
+
+<!-- nearest known entries: T15-3, T13-1, T13-3 -->
+### P31-5 `summary` in the bot's example Digest
+- Kind: removal
+- What / which older thing it serves: the Summary of an older Instance.
+- Places: `bot/skills/threadsift/SKILL.md:121`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`, so the Instance throws it away. Roadmap item 3 already names it.
+- Needs a step first: publish the new bot release and update the owner's Bot
+
+<!-- nearest known entries: T15-3, T13-1, T13-3 -->
+### Q10-10 `summary` in the bot skill's example Digest
+- Kind: removal
+- What / which older thing it serves: The removed Summary of a Digest.
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27`) has no `summary`, so the value is thrown away.
+- Needs a step first: none
+
+<!-- nearest known entries: T15-1, T14-4, T15-2 -->
+### Q11-2 `kindForBot`: a Tidying is sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: The server renames the kind `tidy` to `proposals`, because the installed skill refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`; `src/features/ai/core/ai-task-read.ts:38`; `src/features/ai/core/bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:27,38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`.
+- Proof: The kind in `src/core/compose/bot-kinds.ts:11` is `tidy`. Nothing but the skill's list at `bot/skills/threadsift/SKILL.md:61` needs the old word. The script accepts any word of the form `[a-z][a-z_]{0,39}`.
+- Needs a step first: bot release whose skill names `tidy`, saved in the skill library by a chat turn (Settings shows the bot as current, not "still uses the older skill"). Before that, the old skill answers `tidy` with `unsupported-kind`.
+
+<!-- nearest known entries: T15-2, T15-1, T14-4 -->
+### Q11-3 Kinds in the skill that no Instance sends
+- Kind: removal
+- What / which older thing it serves: The skill lists `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, kinds of an Instance that still had Topic pages and Proposals.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `roadmap.md:27`.
+- Proof: `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts:9`) has digest, related_pick, tidy and x_intake. `proposals` arrives only through Q11-2. The other three are sent by nothing in `src`. Any other kind falls into the skill's next line, `unsupported-kind`.
+- Needs a step first: together with Q11-2. The other three can go at any time in a bot release.
+
+<!-- nearest known entries: T15-3, T13-1, T14-4 -->
+### Q11-4 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: The example Digest still has the `summary` that a Digest had before it got one short form (#1441).
+- Places: `bot/skills/threadsift/SKILL.md:121`; `test/bot-skills-examples.ts:36` (parses the example and so depends on it being tolerated); `roadmap.md:27`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27`) has no such field. It is not a strict object, so zod drops the field without a word, and the bot writes text nobody reads.
+- Needs a step first: bot release. Should the schema ever become strict, the new skill has to be saved first.
+
+<!-- nearest known entries: T15-2, T15-4, T16-4 -->
+### Q4-3 Kinds in the bot skill that no Instance sends
+- Kind: removal
+- What / which older thing it serves: The skill accepts `topic_overview`, `topic_proposals`, `disagreement_proposals` and `proposals`. They belong to an Instance from before Topic overviews and Proposals were removed.
+- Places: `bot/skills/threadsift/SKILL.md:61`.
+- Proof: `BOT_TASK_KINDS` holds `digest`, `related_pick`, `tidy` and the intake only. `proposals` arrives solely through Q4-2. An unknown kind already has its answer in the next line of the skill (`unsupported-kind`).
+- Needs a step first: none for the first three. `proposals` goes with Q4-2, after the Instance sends `tidy`. The change reaches the bot with its next release.
+
+<!-- nearest known entries: T15-4, T16-4, T14-4 -->
+### Q6-3 Removed task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: The skill still accepts `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, kinds of older Instances.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `test/bot-task-route.test.ts:132` uses `topic_proposals` as a stored kind (give it any unknown kind).
+- Proof: Today's job kinds are fetch, digest, x_verify, related_pick, tidy, export and restore. The Instance sends none of the four except `proposals`, and that only through `kindForBot` (Q6-2).
+- Needs a step first: the same bot release as Q6-2; `proposals` only together with `kindForBot`.
+
+<!-- nearest known entries: T15-3, T13-1, T13-3 -->
+### Q6-4 `summary` in the bot skill's example Digest
+- Kind: removal
+- What / which older thing it serves: The example Digest still sends the removed Summary.
+- Places: `bot/skills/threadsift/SKILL.md:121`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27`) has no `summary`, so Zod drops it. Commit 71e9f1fc says on purpose that a caller which still sends one is not refused. No code names the field, so only the example goes.
+- Needs a step first: part of the same bot release; no order needed.
+

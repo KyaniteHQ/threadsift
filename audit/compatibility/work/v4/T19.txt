@@ -1,0 +1,77 @@
+# T19, hunt round 3
+
+Checked at d87f10a4 by reading the code, the tags and the history. Nothing was run for this file.
+
+## Covered
+- P03-12 -> T19-7 (one `mkdir` of `:107` and `:187` must stay; the entry keeps `:187`. The `-f` test at `:247` stays as a clear refusal)
+- P09-10 -> R1-T19-3 (stays: this is the normal way to update the bot). The parts that do go are T17-1 (the wake) and T17-2 (`ahead` and `older`)
+- P10-11 -> T19-10 with its change in v2 for the sentences, T14-1 for `BOT_ADDRESSES`, `AGENTS.md:46` and the exception in the doc (it wants the doc rule to wait for a bot release; that is needed only if a sentence or the script changes)
+- P27-4 -> T19-5 (same places and same step first; the clause about the older wording is T19-6)
+- P27-6 -> T19-2
+- P29-11 -> T19-1
+- P29-12 -> T19-1 (`bot/scripts/threadsift.sh:782` stays, as the entry says)
+- P30-7 -> T19-3
+- P30-8 -> T19-4
+- Q11-5 -> T19-10 with its change in v2 (reading `scope` swaps one check for another and removes nothing)
+- Q11-9 -> T19-1
+- Q11-10 -> T19-1 (says "unsure" because it found no commit. The entry has it: d64a5542 brought the `timeout` branch and the setup check for `timeout` together)
+- Q11-11 -> T19-2
+- Q11-12 -> T19-7 (its doubt about `:187` is settled there: the line stays)
+- Q11-13 -> T19-3 (its step, to check that the Bot has the address memory, is not needed: the skill asks at the next saved link)
+- Q11-14 -> T19-4 (a routine that still has an older schedule keeps it either way; no step is needed)
+- Q11-22 -> T19-5 (the clause about the older wording is T19-6)
+- Q13-3 -> T19-10 with its change in v2 (the refusal for the wrong install token has no `code` or `scope`, as that change says)
+- Q13-18 -> T19-7
+- Q13-19 -> T19-7 (says "unsure", because the lines could repair a deleted file. `expected_written` at `:188` writes that file anew, and `:187` makes its folder in the work folder. The target folder `src/features/ai/core` holds many other tracked files, so it always exists)
+
+P20-3, P27-7 and Q13-26 are new entries.
+
+## Changes to known entries
+None.
+
+## New entries
+### R3-T19-1 The fixed name of the smoke test's container
+- Verdict: delete now
+- Merged from: P20-3
+- What it is, and which older thing it serves: the smoke test starts its container as `threadsift-smoke-<port>`. Smoke steps that are gone used that name to run commands inside the container.
+- Places:
+  - `playwright.config.ts:37` (`containerRun`): delete `--name threadsift-smoke-${port} `. The parameter `port` stays, because `--publish` uses it.
+- Proof: a search for `threadsift-smoke` over the whole repository finds only this line. No smoke file, tool, workflow or devenv task calls `podman exec`, `logs`, `stop` or `rm` for this container.
+  - af6e31dc (#351, 2026-11-13) brought the name for a failure capture, and 244fcf75 (#569, 2026-11-18) removed both.
+  - fc964067 (#598, 2026-11-19) brought it back to look for the Obsidian index file inside the container.
+  - 344f84bf (#1161, 2026-12-24) deleted the last two users, `smoke/obsidian-flow.ts` and the `podman` call in `smoke/saved-item.ts`. The finder names the end of the folder copy as the reason, which is not exact: the users went earlier, with this commit.
+- What you tried to save it:
+  - Stopping the container: Playwright signals the process it started (`gracefulShutdown`), which is `podman run` itself because of `exec`. It needs no name.
+  - Two containers in one run (the second for the Restore): they differ by port, and Podman gives each its own name.
+  - Two runs at the same time on one port: the second still fails, because `--publish` cannot take the port twice.
+  - The images `localhost/threadsift:smoke-*` in `docs/testing.md:63` and the image label in `devenv.nix:31` are other things and stay.
+- Must keep working, and how to check it: the container smoke starts both containers and leaves none behind. Run it in the normal gate, then `podman ps --all`. Not run here.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: part of 1. What goes with it is a readable name in `podman ps` while the smoke runs.
+
+### R3-T19-2 "Installed template version" in the bot's memory rule
+- Verdict: stays (naming or style only)
+- Merged from: P27-7
+- What it is, and which older thing it serves: the skill says that memory holds "the Instance URL and the installed template version". What is stored is the installed release. The finder said that the words were right until bot-v18, when the template still carried the full skill.
+- Places: `bot/skills/threadsift/SKILL.md:17`: nothing has to change. If you edit the skill anyway, write "installed version", as `bot/setup.md:20` does.
+- Proof: the words never described an older arrangement. In bot-v1 the memory already held the number from `~/threadsift/VERSION` (`bot/setup.md:19` at that tag), and the README of that tag says "Each update installs a tagged release; the template itself does not change." So the word was inexact from the first version, f2fc4bc3 (#342, 2026-11-13).
+- What you tried to save it (here: what you tried to remove it): could the word make the Bot store the wrong number? Two places say exactly what to store: `bot/setup.md:20` ("the installed version from `~/threadsift/VERSION`") and step 5 of `bot/update.md:13` ("write the tag to the version memory"). The memory itself is needed, because that step uses it to tell the owner what changed.
+- Must keep working, and how to check it: nothing changes
+- Step first: none
+- Goes before or with: if reworded, the bot release
+- Rough lines that go: 0
+
+### R3-T19-3 The doc line about the seven fixed file names of a bot release
+- Verdict: stays
+- Merged from: Q13-26
+- What it is, and which older thing it serves: the doc says that the names of the seven released files are fixed in every installed script, and that the bot has to be installed again after a name is added or changed.
+- Places: nothing to do in `docs/architecture/extension-and-threadsift-bot.md:35`, `bot/scripts/threadsift.sh:26` (`RELEASED`), `:753-765` (`listed`), `tools/bot-release.sh:22-29` (`released_path`) and `:33`
+- Proof: no code or file is kept for an older bot here.
+  - The list is the check of today's self-update: `listed` refuses a release whose list of files is not exactly the expected one (`:792`), before any file is replaced. That is a refusal, which the brief keeps.
+  - The doc line does not ask anybody to keep a name. It says what to do after changing one.
+- What you tried to save it (here: what you tried to remove it): without the line, whoever renames a file learns only from a failed update that "update threadsift" cannot carry that change to the installed bot. That holds for today's script and the next release, so the line describes current behaviour.
+- Must keep working, and how to check it: an update with an unexpected list of files installs nothing. No test covers that case; `test/bot-script-events.test.ts:115` covers a release with one changed file
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0

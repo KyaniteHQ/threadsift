@@ -1,0 +1,182 @@
+### V07-1 Reader pane without a Reader
+- Kind: removal
+- Drop the nullable component prop and Reader-null arm of the unread view.
+- Places: web/src/reader/ReaderPane.tsx:22,35
+- Proof: web/src/library/use-library-view.ts:57 and web/src/app/Library.tsx:16,23 mount this pane only with a non-null openId. For that ID web/src/app/lazy-pages.tsx:49 returns a component or suspends or throws. Commit 5218ebc4 removed the beside layout. Keep the null Item case for pending and failed lookups.
+- Needs a step first: none
+
+### V07-2 Restore outcome in SavedToggle
+- Kind: removal
+- Drop the Restoring return alternative and separate restoring string from this toggle. The former Reddit archive switch had its own Restore message.
+- Places: web/src/settings/SavedToggle.tsx:1,13,28,31, web/src/settings/BotUpdateSection.tsx:19
+- Proof: 1a54df54 deleted the Reddit caller. The sole remaining caller at web/src/settings/BotUpdateSection.tsx:57 passes saveBotUpdate, which parses only BotUpdateView through web/src/settings/bot-update-api.ts:11 and web/src/data/setting-save.ts:7. Errors already use saveFailed. Keep Restore handling in web/src/look/use-save-on-pick.ts:23 for web/src/data/ai-api.ts:55.
+- Needs a step first: none
+
+### V07-3 Successful message in save-on-pick
+- Kind: removal
+- Remove the error-kind test on a non-null outcome in this hook.
+- Places: web/src/look/use-save-on-pick.ts:20-27,33-37
+- Proof: Its only task returns null on success and an error on Restore. Throws become errors and a null result returns to idle at web/src/kit/use-settings-action.ts:51-55,67-70,89-94. Only absence of an outcome needs a null fallback.
+- Needs a step first: none
+
+### V07-4 Finished X check without a timestamp
+- Kind: removal
+- Remove the silent disappearance of a terminal run with no end time.
+- Places: web/src/settings/x-check-line.ts:66-72
+- Proof: migrations/0000_library.sql:896 requires ended_at for both terminal states. src/features/x/core/x-check-view.ts:21-32 passes it through. Only never and running can lack it and both already returned. Reject invalid combinations in src/core/contract/x-api-contract.ts:119.
+- Needs a step first: none
+
+### V07-5 Failed X check without a reason
+- Kind: removal
+- Drop the empty reason substitution on the failure line.
+- Places: web/src/settings/x-check-line.ts:37,52
+- Proof: After the done return only failed reaches this text. migrations/0000_library.sql:897 requires a reason and src/features/x/core/x-check-state.ts:88-105,235-238 supplies it even on admission failure. Narrow src/core/contract/x-api-contract.ts:119 to refuse a failed run without one. Keep null for nonfailures.
+- Needs a step first: none
+
+### V07-6 Spinner without backup status text
+- Kind: removal
+- Drop the working override in the wrapper visibility test. Keep working for the icon.
+- Places: web/src/settings/BackupState.tsx:29,34
+- Proof: web/src/settings/ExportForm.tsx:23-28,103-107 sets working only for running, which has text. web/src/settings/RestoreBlock.tsx:33-42,208-214 supplies text for running, cancelling and both progress kinds in web/src/settings/restore-upload.ts:9-11.
+- Needs a step first: none
+
+### V07-7 Omitted lead picture argument
+- Kind: removal
+- Drop the second default to null in markPlugins.
+- Places: web/src/reader/highlight-marks.ts:175
+- Proof: web/src/reader/PostText.tsx:27,48 defaults the prop and always passes argument four. Keep that prop default for web/src/reader/KeptComment.tsx:71 and explicit null for posts without a lead picture.
+- Needs a step first: none
+
+### V07-8 Extra absent quote map form
+- Kind: removal
+- Drop explicit null from the quote map parameters and require argument three of markPlugins allowing undefined.
+- Places: web/src/reader/highlight-marks.ts:174, web/src/reader/post-direction.ts:12, web/src/reader/x-quote-lines.ts:23
+- Proof: web/src/reader/PostTextComponents.tsx:166-169 and web/src/reader/XQuote.tsx:31 both read scope?.quotes. A scope contains a map at web/src/reader/ReaderContent.tsx:41 and missing scope yields undefined. web/src/reader/PostText.tsx:48 supplies all arguments and highlight-marks.ts:177 forwards the map. Keep undefined for non-X content.
+- Needs a step first: none
+
+### V07-9 Missing previous slice edge
+- Kind: removal
+- Remove the zero substitute for a missing edge.
+- Places: web/src/reader/highlight-marks.ts:77-81
+- Proof: Sorted edges come from a dense Set spread. Mapping edges.slice(1) yields indices zero through edges.length minus two, each with a predecessor at edges[at]. Zero is already a real bound.
+- Needs a step first: none
+
+### V07-10 Highlight cut beyond its source
+- Kind: removal
+- Drop both end-of-string substitutes in cutOf and the missing-value substitute for a projected text piece.
+- Places: web/src/reader/highlight-marks.ts:26-39
+- Proof: src/core/contract/text-projection.ts:162-169,190-193,243,254-265 emits pieces only from actual characters of text, raw or image text and counts a contiguous run from piece.from. Intersecting with that run bounds both offsets by its code point count. src/core/contract/code-points.ts:15-25 cannot run out here. Keep general out-of-range handling for independent inputs.
+- Needs a step first: none
+
+### V07-11 Empty root rewrite
+- Kind: removal
+- Drop the original-tree fallback after rewriting marks.
+- Places: web/src/reader/highlight-marks.ts:141-155,167
+- Proof: web/src/reader/MarkdownTree.tsx:109-115 runs plugins on the parsed root. The root has no projected piece and therefore no cuts. Both uncut rewrite branches return exactly one node even when every child is empty.
+- Needs a step first: none
+
+### V07-12 Unknown heading level after filtering
+- Kind: removal
+- Drop the undefined-level escape in postHeadingsIn.
+- Places: web/src/reader/post-headings.ts:21-25,92-101
+- Proof: DRAWN and LEVEL_OF derive from exactly the same three tag keys. web/src/reader/PostTextComponents.tsx:56-78 emits those HTML headings. No other local name passes that selector. Keep empty-title filtering and footnote exclusion.
+- Needs a step first: none
+
+### V07-13 Unlabelled horizontal scroller
+- Kind: removal
+- Remove the empty accessible name fallback for a wide scroller.
+- Places: web/src/reader/scroll-fades.ts:2,34
+- Proof: The two .sxw > .sx producers at web/src/reader/CodeBlock.tsx:67-68 and web/src/reader/PostTextComponents.tsx:117-118 both set data-label from string functions at web/src/reader/reader-text.ts:225-231. Pasted pre elements have no sx class. Keep attribute removal for narrow content.
+- Needs a step first: none
+
+### V07-14 Code block without its scroller
+- Kind: removal
+- Drop the missing-scroller false result in exceedsFold.
+- Places: web/src/reader/fold.ts:6-8
+- Proof: The sole caller web/src/reader/CodeBlock.tsx:13-23 measures the mounted box at lines 66-70. The pre is unconditional and stays inside the box even if the whole box detaches before fonts finish loading. Keep checks for unusable computed styles.
+- Needs a step first: none
+
+### V07-15 Comment folding without Markdown
+- Kind: removal
+- Drop both outer box substitutes for the Markdown element.
+- Places: web/src/reader/comment-fold.ts:12,34
+- Proof: web/src/reader/KeptComment.tsx:64-72 always mounts PostTextView in that box. web/src/reader/post-text-module.tsx:36-42 suspends until it can render web/src/reader/PostText.tsx:55. Suspense wraps the Reader body at web/src/reader/Reader.tsx:80, so the layout effect cannot attach to a partial box.
+- Needs a step first: none
+
+### V07-16 Window height for a comment outside the Reader
+- Kind: removal
+- Drop the innerHeight fallback for a measured tall comment.
+- Places: web/src/reader/comment-fold.ts:14-18
+- Proof: The only comment box at web/src/reader/KeptComment.tsx:47-71 lives inside web/src/reader/ReaderPane.tsx:46-56. A detached box when fonts resolve has no layout height and returns before the screen comparison. Keep reader-slot height for the long versus tall distinction.
+- Needs a step first: none
+
+### V07-17 Ignored selection root
+- Kind: removal
+- Drop the artificial empty root when adapting the selected body.
+- Places: web/src/reader/dom-projection.ts:57-63,79
+- Proof: web/src/reader/highlight-draft.ts:14-17,40-47 passes the .md[data-target] div emitted at web/src/reader/PostText.tsx:55. It is never a button or the ignored byline span at web/src/reader/XPostByline.tsx:81. Keep filtering descendants and rejecting invalid selections.
+- Needs a step first: none
+
+### V07-18 Missing target on a matched selection body
+- Kind: removal
+- Drop the empty-string substitute for dataset.target.
+- Places: web/src/reader/highlight-draft.ts:46
+- Proof: web/src/reader/highlight-target.ts:6 requires data-target in the selector. The body lookup and attribute read are synchronous with no intervening mutation. Keep targetOfKey validation for invalid attribute values.
+- Needs a step first: none
+
+## Looked old but stays
+
+- web/src/settings/x-check-line.ts:15,64 names current scheduled slices. src/features/x/core/x-check-slice.ts:14-27 splits a failed full check by post age.
+- web/src/settings/token-marks.ts:11 refuses to match unreadable scopes after a lost response. src/features/access/core/tokens.ts:46-54 still reports corrupt stored scopes.
+- web/src/reader/ReaderTokenRefused.tsx:9 handles rejected credentials and unreadable saved tokens at src/features/github/core/github-fetch.ts:99,131.
+- web/src/reader/use-selection-draft.ts:63,78 and web/src/reader/highlight-draft.ts:37 guard a live selection on opposite sides of an asynchronous import.
+- web/src/reader/x-quote-lines.ts:10-12 handles missing post text independently of quote rows. src/features/item/core/item-detail.ts:54-65 can lose a backing file.
+- web/src/look/look-row.ts:49 excludes browser-local size from Instance save failures as required by src/core/contract/look-contract.ts:13-19.
+- smoke/backup-screen.ts:23,45 exercises a fresh Export and Restore with current controls.
+
+## Files
+- read ~/.cache/threadsift-compat/src/web/src/look/StyleGroup.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/StyleTiles.tsx
+- read ~/.cache/threadsift-compat/src/web/src/look/look-row.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/setting-ids.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/style-pictures.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/use-instance-look.ts
+- read ~/.cache/threadsift-compat/src/web/src/look/use-save-on-pick.ts
+- read ~/.cache/threadsift-compat/src/web/src/paste/PagePaste.tsx
+- read ~/.cache/threadsift-compat/src/web/src/paste/use-pressed.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/DescriptionRow.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/LoadComments.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderPane.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/ReaderTokenRefused.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/Tags.tsx
+- read ~/.cache/threadsift-compat/src/web/src/reader/comment-fold.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/dom-projection.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/focus-heir.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/fold.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/highlight-draft.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/highlight-marks.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/post-direction.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/post-headings.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/scroll-fades.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-contents.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-focus-moved.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/use-selection-draft.ts
+- read ~/.cache/threadsift-compat/src/web/src/reader/x-quote-lines.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/BackupState.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/LookSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/PageGhost.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/SavedToggle.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/SettingsColumns.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/SettingsPage.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/SettingsSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/TokenFormFields.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/XSection.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/restore-context.tsx
+- read ~/.cache/threadsift-compat/src/web/src/settings/token-marks.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-setting-arrival.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/use-x-token-form.ts
+- read ~/.cache/threadsift-compat/src/web/src/settings/x-check-line.ts
+- read ~/.cache/threadsift-compat/src/smoke/backup-screen.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/json-arrays.ts
+- read ~/.cache/threadsift-compat/src/web/src/base/highlights-page-text.ts
+- read ~/.cache/threadsift-compat/src/src/core/kernel/batch-results.ts

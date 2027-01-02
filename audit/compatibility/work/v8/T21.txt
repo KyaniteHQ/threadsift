@@ -1,0 +1,35 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+# T21: hunt round 7
+
+Checked at d87f10a4. The removal was made in a throwaway copy (deleted since). Both type checks, for `tsconfig.json` and `extension/tsconfig.json`, passed, and so did `oxlint` on the changed file. No test was run, because only a type changes.
+
+## Covered
+- Y27-11 -> R1-T21-1
+
+## Changes to known entries
+None.
+
+## New entries
+### R7-T21-1 Leaving out the page when a link is saved inside the server
+- Class: A (the MCP `add` tool and the share route, when they still called `paste` without a page)
+- Verdict: delete now
+- Merged from: U2-12
+- What it is, and which older thing it serves: the internal type `Supplied` lets a caller of `paste` leave out the key `page`. The MCP tool and the share route once did so. Today the only caller always gives the key.
+- Places:
+  - `src/features/paste/core/paste.ts:20` (`Supplied.page`): delete only the `?`, so that it reads `readonly page: SuppliedPage | undefined;`
+- Proof:
+  - `paste` has one caller, `src/features/paste/http/save-route.ts:76-82`, which always writes the key. No test or tool imports `paste` from this file. `Supplied` is not exported, and `savedBy` (`paste.ts:27-50`) gets the same object from `paste`.
+  - b5899d57 (#188, 2026-11-09) brought the key in. Until 37d38deb (#622, 2026-11-20), `src/http/mcp-add-tool.ts` called `paste` with `{ digest }` and `src/http/share-routes.ts` with `{}`. That commit moved both to `pasteLink`, which takes no page. c34b3243 (#1429, 2026-12-29) then removed the MCP tool itself.
+- What you tried to save it:
+  - A request without a page: the route still gives the key with the value `undefined`, so `| undefined` and the two comparisons at `paste.ts:33` and `:64` stay.
+  - The share route of today: it calls `pasteLink`, which does not use `Supplied`.
+  - The same change for `content`, `digest` and `replaces`: not part of this entry. Their `?` comes from `SaveItemInput`, the body of the API, where leaving them out is current. Requiring them here would need more type code, not less.
+- Must keep working, and how to check it: a link with a page, with content, and with neither. Run the type check.
+- Step first: none
+- Goes before or with: independent
+- Rough lines that go: 0, one question mark
+
+### R7-T21-2 `putNote` without the key `highlight`
+- Verdict: stays (class C, tidying only). Merged from: U2-22.
+- `web/src/data/keeping-api.ts:111` (`putNote`): the note of an Item has no highlight, and `test/item-detail-edits.test.ts:33-34` leaves the key out. Requiring it means writing `highlight: undefined` there, and nothing goes away as a whole.

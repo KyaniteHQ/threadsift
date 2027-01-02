@@ -1,0 +1,32 @@
+### R6-T24-1 Item ID returned by the verification lookup
+- Verdict: stays (an independent judge: Item ID returned by the verification lookup: `verificationOf` at `src/core/x-verifications/x-verification-read.ts:31` uses Drizzle’s whole-row `select()`. The result key is unused, but excluding it requires writing a four-column projection. There is no separate selection to delete, and the key remains essential to the predicate.)
+- Class: B
+- Merged from: U1-21
+- What it is, and which older thing it serves: The query returns the key it already filters on. No older reader was found.
+- Places:
+  - `src/core/x-verifications/x-verification-read.ts:31` (`verificationOf`): destructure `revision`, `thread`, `digest` and `judged` from `xVerifications` under non-conflicting local names or qualify each column in the select object. Return only these four columns. Keep the Item predicate.
+- Proof: The five columns are at `src/core/schema/x-verification-tables.ts:6-14`. The row stays local. Lines 33-48 of the reader check its presence and consume only the other four values. The whole-tree search for `verificationOf` found only the job at `src/features/x/core/x-verify-job.ts:55`, the rebuild at `src/features/x/core/x-verify-publish.ts:31` and `test/x-verifications.test.ts:53,111`. None receives the row. The full select dates to 793c7533 (#335, 2026-11-14).
+- What you tried to save it: A replacement or deletion can change which row exists, but neither SQLite nor D1 needs the key in the result to filter on it. The primary key, conflict target and job input key use the table column independently. Restore excludes this work in flight (`test/backup-tables.test.ts:60`).
+- Must keep working, and how to check it: Run `test/x-verifications.test.ts` and `test/x-verify-job.test.ts` separately for absent rows, stored verdicts, Digest and publication.
+- Step first: none
+- Goes before or with: Independent of T24-1 and T24-2. Omit `revision` too when applying R4-T24-1.
+- Rough lines that go: one result field. An explicit projection can add source lines.
+
+### R6-T24-2 Multiple top-level schemas in the log field list
+- Class: B
+- Verdict: delete now
+- Merged from: V25-6
+- What it is, and which older thing it serves: Unused support for collecting safe field names from zero or several independent schemas. No earlier caller required it.
+- Places: `src/core/contract/zod-reasons.ts:53-59` (`fieldNamesOf`), take a single `schema: z.ZodType`, delete the outer `schemas.flatMap` and return the existing `namesIn(...)` result directly.
+- Proof: The only calls build separate sets at module initialization, one argument each, in `src/core/contract/x-intake-contract.ts:37` (`INTAKE_FIELDS`) and `src/features/x/core/x-thread.ts:190` (`THREAD_FIELDS`). Both single arguments and the variadic helper arrived together in d9e76258. The existing inner expression already returns `ReadonlyArray<string>` in the same order. No caller changes or casts are needed.
+- What you tried to save it: The intake union at `src/core/contract/x-intake-contract.ts:30` is one schema. Keep `namesIn` at `src/core/contract/zod-reasons.ts:45-51` for alternatives, objects and array elements. Hostile answers can affect issue paths but cannot supply schemas.
+- Must keep working, and how to check it: Typecheck, lint and run `test/x-intake-refused.test.ts:31-88` to check outer and nested issue codes and exclusion of bot-supplied names and text from logs.
+- Step first: none
+- Goes before or with: Independent of T24-6. Keep the two sets separate.
+- Rough lines that go: Two wrapper lines.
+
+### R6-T24-3 Fixed post ID in the Reader fixture
+- Verdict: stays
+- Class: C. Verdict: stays. Merged from: U2-141.
+- Tidying only. All 15 calls share the value, but `test/reader-thread-fixtures.ts:50-54` uses it for both URL and content. Passing the same ID as `replyOf` at `test/digest-model.test.ts:27,30,82` makes the relationship explicit. Hardcoding it inside the helper only moves fixture data.
+

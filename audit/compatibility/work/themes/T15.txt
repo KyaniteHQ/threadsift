@@ -1,0 +1,297 @@
+# Theme 15 bot task kinds: proposals for a Tidying, removed kinds
+
+### S16-2 `kindForBot`: a Tidying is sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed skill of bot-v24, which knows the kind of the removed weekly Proposals and not `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`); its uses `src/features/ai/core/ai-task-read.ts:7,38` and `src/features/ai/core/bot-task-send.ts:10,62`; test `test/bot-kinds-apply.test.ts:27` (title "under the name its installed skill knows") and `:38`; doc `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`. Same chain in the bot: `bot/skills/threadsift/SKILL.md:61` lists `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`; the server creates none of these kinds (`src/core/compose/bot-kinds.ts:9-17` has `digest`, `related_pick`, `tidy` and the X intake).
+- Proof: added by d33f7b97 (2026-12-30, #1448). The doc gives the installed skill as the only reason. The script itself accepts any kind that matches `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh`, `task-open`), so only the skill text needs the new name.
+- Must keep working: the bot follows `instructions` for a Tidying.
+- Needs a step first: yes. bot-v24 answers `task-error unsupported-kind` for `tidy`, so the job fails. Release a bot whose SKILL.md lists `digest`, `related_pick` and `tidy`, move `EXPECTED_BOT_RELEASE` with it, and let the owner's bot install it and save the skill. Read-only check: Settings, Bot updates shows the state `current` (not `skill-waits`), or `select version, skill_version from threadsift_bot`.
+- Confidence: high
+
+
+### S17-6 A Tidying reaches the bot under the name `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which knows the removed kind `proposals` and refuses `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`, `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`, and the old kinds in `bot/skills/threadsift/SKILL.md:61`. The GET route of this share (`ai-task-routes.ts:16-36`) sends the value.
+- Proof: the doc line gives the reason: "because its installed skill refuses a kind it does not know". Brought in by d33f7b97 (2026-12-30, #1448).
+- Must keep working: the bot answers a `tidy` task.
+- Needs a step first: release and install a bot skill that knows `tidy`, then change the Instance. The skill is saved only in the owner's next chat turn, so check that Settings shows the bot as current and not "still uses the older skill". Between the two steps a Tidying would be answered with "The bot does not know this kind of task."
+- Confidence: high
+
+
+### S18-2 A Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which refuses the kind `tidy` because it does not know it. `proposals` is the name of a removed feature.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` `kindForBot`; callers `src/features/ai/core/ai-task-read.ts:7,38` and `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:27,38` (title and assertion); `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; `bot/skills/threadsift/SKILL.md:61`, where `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` are kinds that no build creates now. The kind itself is `TIDY_TASK_KIND`, `src/features/catalog/core/tidy-task.ts:7`.
+- Proof: d33f7b97 (2026-12-30, #1448) added it. The kinds in the skill lost their server side in f83b25e0 (#1435) and ccddf067 (#1436). A search for the four names in `src` finds only `kindForBot`.
+- Must keep working: a Tidying by the Grok Bot. Afterwards the skill lists `digest`, `related_pick`, `tidy` and `x_intake`.
+- Needs a step first: bot. Publish a skill that knows `tidy`, install it and save the skill in a chat turn. Until then the bot answers `unsupported-kind` to each Tidying. Check: the bot's version in Settings is the new release, with no skill waiting.
+- Confidence: high
+
+
+### S34-2 The kind `proposals` for a Tidying, and four dead kinds in the skill
+- Kind: removal
+- What / which older thing it serves: the installed skill refuses a kind it does not know, so the Instance sends `tidy` as `proposals`. The skill still names `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, whose features are gone.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`); `src/features/ai/core/ai-task-read.ts:7`, `:38`; `src/features/ai/core/bot-task-send.ts:10`, `:62`; `docs/architecture/ai-tasks-and-providers.md:36`; `bot/skills/threadsift/SKILL.md:61`; `test/bot-kinds-apply.test.ts:38`; `roadmap.md:27`. Also the whole test `test/bot-task-route.test.ts:128-140` ("a closed task of a kind that is gone, so the bot cleans up"): only an earlier build can have stored such a task.
+- Proof: `src/core/contract/job-contract.ts:7` holds `related_pick` and `tidy`, not the four. f83b25e0 (2026-12-30, #1435) removed Proposals and ccddf067 (2026-12-30, #1436) removed Topic pages. `kindForBot` is the only source of `proposals` on the wire.
+- Must keep working: `tidy`, `digest`, `related_pick` and `x_intake`. The skill's line must name `tidy` in place of the four. The rule "any other kind: `unsupported-kind`" stays, because it refuses.
+- Needs a step first: release a skill that knows `tidy`, and let the owner's Bot install and SAVE it (one chat turn), before `kindForBot` goes. Check: Settings, Threadsift bot, shows the new release and not the "still uses the older skill" text. Let open AI tasks end first; read-only: `select kind, count(*) from ai_tasks where state in ('running', 'reported') group by kind`.
+- Confidence: high. For the test, medium: that a closed task answers 409 is current behaviour, so check that another case covers it with a current kind.
+
+
+### S35-1 Old AI task kinds in the bot skill, and the relabelling of `tidy` as `proposals`
+- Kind: removal
+- What / which older thing it serves: the skill lists `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`. Their features (Topic pages, Proposals) are gone. The Instance sends the new kind `tidy` under the dead name `proposals` only because the installed bot-v24 skill refuses a kind that it does not know.
+- Places:
+  - `bot/skills/threadsift/SKILL.md:61` (four names; put `tidy` there; `digest` and `related_pick` stay)
+  - `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`)
+  - callers `src/features/ai/core/bot-task-send.ts:10,62` and `src/features/ai/core/ai-task-read.ts:7,38`, which then send `task.kind`
+  - `docs/architecture/ai-tasks-and-providers.md:36`
+  - `roadmap.md:27` (the sentences on `tidy`, `kindForBot` and the four kinds)
+  - the test case on a kind that is gone is S35-17
+- Proof: `JOB_KINDS` (`src/core/contract/job-contract.ts:7`) holds none of the four. `git grep` for the four names in `src` finds only `kindForBot`. The kinds in use are `digest`, `related_pick`, `tidy`, `x_intake` and the `ping`. The kinds left `src` in ccddf067 (2026-12-30, #1436, Topic pages) and f83b25e0 (2026-12-30, #1435, Proposals). `kindForBot` came with the Tidying in d33f7b97 (2026-12-30, #1448).
+- Must keep working: `task-error <taskId> unsupported-kind` for a kind that the skill does not know (`SKILL.md:62`). It is a refusal. The script takes any kind that fits `[a-z][a-z_]{0,39}`, so it needs no change.
+- Needs a step first: BOT RELEASE with `tidy` in the skill. If `kindForBot` goes while the old skill still runs, the bot answers each Tidying with `unsupported-kind`. That run fails and no saved data is touched.
+- Confidence: high
+
+
+### S36-2 The kind `proposals` that the bot gets for a Tidying (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: the installed skill does not know the kind `tidy`, so the Instance renames it. It is a second exception for an old client, which `docs/architecture/extension-and-threadsift-bot.md:3` ("One exception stands") does not mention.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10`, `:62`; `src/features/ai/core/ai-task-read.ts:7`, `:38`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; `bot/skills/threadsift/SKILL.md:61`, which lists `proposals` and also `topic_overview`, `topic_proposals` and `disagreement_proposals`; `test/bot-task-route.test.ts:132` writes the kind `topic_proposals` by hand.
+- Proof: no current job kind is called `proposals`; the only source of the word in `src` is `kindForBot`. The doc gives the reason: "because its installed skill refuses a kind it does not know".
+- Must keep working: a Tidying made by the Grok Bot. The skill must list `tidy` in the place of `proposals`.
+- Needs a step first: release the skill with `tidy`, and see that the bot reports it, skill included (state `current`, not `skill-waits`). An AI task that is open during the change should finish first. Read-only check: `select kind, state from ai_tasks where state not in ('done','failed')`.
+- Confidence: high
+
+
+### S43-2 `kindForBot`: a Tidying is sent to the bot under the removed kind `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed skill's list of known task kinds still holds the removed features and not `tidy`, so the Instance renames `tidy` to `proposals`.
+- Places:
+  - Code: `src/features/ai/core/bot-task-kinds.ts:25-27`, `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`.
+  - Bot: `bot/skills/threadsift/SKILL.md:61`. Of its six kinds, `topic_overview`, `topic_proposals` and `disagreement_proposals` are sent by nothing, `proposals` only through this rename, and `tidy` is missing. Also `bot/skills/threadsift/SKILL.md:121` (`summary` in the example Digest).
+  - Tests: `test/bot-kinds-apply.test.ts:27` (title "under the name its installed skill knows") and `:38` (`read.kind === "proposals"`).
+  - Docs: `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+  - Generated with a bot release: `bot/RELEASE.sha256`, `bot/SHA256SUMS`, `bot/VERSION`, `src/features/ai/core/expected-bot-release.ts`, the pins in both `SKILL.md` files.
+- Proof: today's job kinds are `fetch, digest, x_verify, related_pick, tidy, export, restore` (`migrations/0006_tidy.sql:27`). A search for the four old kinds in `src web` finds only `bot-task-kinds.ts:26`. The features went with f83b25e0 (#1435) and ccddf067 (#1436), and the rename came with d33f7b97 (#1448), all 2026-12-30.
+- Must keep working: a Tidying through the Grok Bot; the skill's refusal of a kind it does not know (`unsupported-kind`).
+- Needs a step first: release a skill that lists `tidy`, and have the bot save it. The skill is saved only in a chat turn, so Settings must show the current state, not "still uses the older skill". Check: `select version, skill_version from threadsift_bot` must both be the new release.
+- Confidence: high
+
+
+### S44-4 The Tidying is sent to the bot as `proposals`, and the skill knows four removed kinds
+- Kind: removal
+- What / which older thing it serves: the installed skill of the bot, which refuses the kind `tidy`; and older Instances that sent `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`); uses in `src/features/ai/core/ai-task-read.ts:7,38` and `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:27` (test name) and `:38` (assertion); `docs/architecture/ai-tasks-and-providers.md:36`; `bot/skills/threadsift/SKILL.md:61`; `roadmap.md` item 3.
+- Proof: grep over `src` finds none of the four names except the literal in `kindForBot`. `kindForBot` came with d33f7b97 (30 December 2026, #1448). The features behind the four kinds went with f83b25e0 (#1435) and ccddf067 (#1436).
+- Must keep working: a Tidying through the Grok Bot. The skill must list `digest`, `related_pick`, `tidy`. The skill's line "Any other kind: `task-error <taskId> unsupported-kind`" stays as a refusal.
+- Needs a step first: yes. The bot's saved skill must know `tidy` before the Instance sends it, otherwise each Tidying ends as `bot-error`. Check that `GET /api/settings/bot-update` reports state `current` and not `skill-waits`.
+- Confidence: high
+
+
+### A3-3 The kind name `proposals` for the Grok Bot
+- Kind: removal
+- What / which older thing it serves: the installed Bot skill (`bot-v24`), which refuses the kind `tidy`. In the skill itself: four kinds that only an older Instance sent.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` `kindForBot`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:23,38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals` go, `tidy` comes in).
+- Proof: today's jobs and `ai_tasks` rows say `tidy`; the name changes only on the way to the bot. In by d33f7b97 (2026-12-30, #1448). No route or answer reads the name back: the answer is matched by the task id. The script takes any `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh:507,552`), so only the skill text decides.
+- Must keep working: the skill's answer `task-error unsupported-kind` for a kind it does not know.
+- Needs a step first: bot. Release a Bot whose skill knows `tidy`, raise `EXPECTED_BOT_RELEASE` (`src/features/ai/core/expected-bot-release.ts`), and wait until Settings shows that version. Keep `proposals` in the skill until his Instance runs the build without `kindForBot`, or accept that a Tidying sent in between fails and is tried again. Read-only check: `select version from threadsift_bot;`.
+- Confidence: high
+
+
+### A6-2 `kindForBot`: a Tidying sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which answers `unsupported-kind` to a kind it does not list and knows `proposals` but not `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10`, `:62`; `src/features/ai/core/ai-task-read.ts:7`, `:38`; test `test/bot-kinds-apply.test.ts:27-54` (title and `assert.equal(read.kind, "proposals")` at `:38`); docs `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`.
+- Proof: the only value it changes is `tidy`. `bot/skills/threadsift/SKILL.md:61` lists the kinds. In: d33f7b97, 2026-12-30, #1448. The kind `proposals` itself went with f83b25e0, 2026-12-30, #1435. The script checks only the shape of a kind (`threadsift.sh`, `[a-z][a-z_]{0,39}`), so only the skill needs the new word.
+- Must keep working: a Tidying on the Grok Bot. The test keeps its second half with `tidy`.
+- Needs a step first: teach the skill `tidy` (A6-3), release the bot and update the owner's Bot, including the saved skill (`select version, skill_version from threadsift_bot`: `skill_version` must be the new release too, because the skill is saved later than the script). If the server changes first, the Bot refuses each Tidying with `unsupported-kind` until it is updated.
+- Confidence: high
+
+
+### A6-3 Four removed task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: Instances from before 2026-12-30, which sent `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `roadmap.md:27`. Server side of the same names: test `test/bot-task-route.test.ts:128-140` (a closed task of the gone kind `topic_proposals` answers 409).
+- Proof: today's Instance sends `digest`, `related_pick`, `tidy` (as `proposals`, A6-2) and `x_intake` (`src/core/compose/bot-kinds.ts`, `src/core/contract/x-intake-contract.ts`). No other source in `src` holds the four names. Ended by f83b25e0 (#1435), ccddf067 (#1436), both 2026-12-30. The migration `migrations/0002_one_digest.sql:97` deleted open tasks of these kinds.
+- Must keep working: the skill's refusal of any other kind, and the 409 for a closed task whatever its kind is. The test may keep a made-up kind, or go.
+- Needs a step first: `proposals` goes only together with, or after, A6-2: the skill must first know `tidy`, and the server must then stop sending `proposals`. The other three can go in any bot release.
+- Confidence: high
+
+
+### C3-2 `kindForBot`: a Tidying goes to the bot under the name `proposals`
+- Kind: removal
+- What / which older thing it serves: the skill of the installed bot, which refuses the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; callers `src/features/ai/core/bot-task-send.ts:10`, `:62` and `src/features/ai/core/ai-task-read.ts:7`, `:38`; test `test/bot-kinds-apply.test.ts:28`-`:52` (title "under the name its installed skill knows", assertion `read.kind === "proposals"` at `:38`; the rest of the test, that the answer is applied, is current); `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`.
+- Proof: no job kind `proposals` exists today (`src/core/compose/bot-kinds.ts:9-14` has digest, related_pick, tidy; Proposals removed in f83b25e0, 2026-12-30, #1435). The mapping came with d33f7b97 (2026-12-30, #1448, tidy). The script itself takes any kind of the form `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh:508`), only the prose of the skill refuses.
+- Must keep working: Tidying through the Grok Bot. The real name `tidy` then goes out in both the webhook body and the task read.
+- Needs a step first: BOT RELEASE with `tidy` in `bot/skills/threadsift/SKILL.md:61`, and the new skill saved (state `current`, not `skill-waits`). Before that the bot answers `unsupported-kind` and Tidyings fail.
+- Confidence: high
+
+
+### C3-3 Skill lists four task kinds that no Instance sends
+- Kind: removal
+- What / which older thing it serves: an Instance from before the removal of Topic overviews and Proposals.
+- Places: `bot/skills/threadsift/SKILL.md:61`: `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`; `roadmap.md:27`.
+- Proof: kinds sent today are `digest`, `related_pick`, `tidy` (`src/core/compose/bot-kinds.ts:9-17`) and `x_intake` (`src/core/contract/x-intake-contract.ts`), plus `ping`. `proposals` reaches the bot only through C3-2. The other three have no producer: grep over `src` finds none. Removed by #1436 (Topic pages) and f83b25e0 (#1435).
+- Must keep working: `digest`, `related_pick`, `tidy`, `x_intake`, and "Any other kind: unsupported-kind" (`SKILL.md:62`), which is a refusal.
+- Needs a step first: do it in the same BOT RELEASE as C3-2. `proposals` may leave the skill only together with, or after, adding `tidy`, and the Instance must drop `kindForBot` at the same update; between the two updates a Tidying is refused and tried again later. To avoid that, let one release know both names, then remove.
+- Confidence: high
+
+
+### D1-11 The kind `proposals` for a Tidying, and the dead kinds in the bot's skill
+- Kind: removal
+- What / which older thing it serves: the installed skill (bot-v24), which refuses the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:7,38`, `src/features/ai/core/bot-task-send.ts:10,62`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; `test/bot-kinds-apply.test.ts:38`; `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`; add `tidy`) and `:121` (`summary` in the example Digest). `test/bot-task-route.test.ts:129-141` ("a closed task of a kind that is gone") sets `topic_proposals` by hand.
+- Proof: the job kinds of today's build hold no `proposals`; `kindForBot` is the only place in `src` that writes the word. Proposals and Topic overviews left the code and the data with migration `0002_one_digest.sql:97,107` (71e9f1fc, 2026-12-30, #1441). `kindForBot` in: d33f7b97 (2026-12-30, #1448).
+- Must keep working: a Tidying through the Grok Bot, and the 409 for a closed task of a known kind.
+- Needs a step first: yes. Publish and install a bot release whose skill knows `tidy` first, and save the skill in a chat turn (a routine run cannot). Otherwise every Tidying by the bot is refused. Check: Settings shows the new bot version, and `~/threadsift/threadsift.sh skill-staged` prints `none`.
+- Confidence: high
+
+
+### D2-12 Task kind `proposals` sent in place of `tidy` (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which refuses a kind it does not know. Not dead today. The skill also still lists kinds that the Instance no longer makes.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-26`, `src/features/ai/core/ai-task-read.ts:7` and `:38`, `src/features/ai/core/bot-task-send.ts:10` and `:62`, `test/bot-kinds-apply.test.ts:38`, `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`; the kinds in `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`)
+- Proof: added by d33f7b97 (2026-12-30, #1448); the docs line gives the reason. `roadmap.md:27` plans the removal of both parts.
+- Must keep working: a Tidying that the Grok Bot answers.
+- Needs a step first: a bot skill that knows `tidy`, saved on the owner's Grok Bot. The same Settings section shows the bot's version.
+- Confidence: high for `kindForBot`. That no code makes the four old kinds is what the roadmap says and what my scan of kinds agrees with.
+
+
+### H1-2 A Tidying sent to the bot under the removed kind `proposals` (`kindForBot`)
+- Kind: removal
+- What / which older thing it serves: the installed skill refuses a kind it does not know, so the task kind `tidy` goes out as `proposals`, a kind that was removed.
+- Places:
+  - `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`)
+  - `src/features/ai/core/ai-task-read.ts:7`, `:38`
+  - `src/features/ai/core/bot-task-send.ts:10`, `:62`
+  - `test/bot-kinds-apply.test.ts:27` (test name "under the name its installed skill knows"), `:38`
+  - `docs/architecture/ai-tasks-and-providers.md:36`, `roadmap.md:27`
+- Proof: `git grep kindForBot` lists only these. Brought in by d33f7b97 (2026-12-30, #1448).
+- Must keep working: `botKindOf`, `describerOf` and `BotTaskKinds` in the same file; the bot's answer to a Tidying.
+- Needs a step first: the skill must know `tidy` (H1-3) and the owner's Bot must run it. A skill is saved only at the owner's next chat turn, so check the reported skill version in Settings, not only the script version. If the server goes first, the bot answers `unsupported-kind` to each Tidying.
+- Confidence: high
+
+
+### H2-2 `kindForBot`: a Tidying sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed skill, which does not know the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`.
+- Proof: only `tidy` is mapped; no job kind `proposals` exists (`src/core/contract/job-contract.ts:7`). Added by d33f7b97 (2026-12-30, #1448); Proposals went with f83b25e0 (2026-12-30, #1435).
+- Must keep working: Tidying through the Grok Bot. The skill answers an unknown kind with `unsupported-kind`.
+- Needs a step first: a bot release whose skill lists `tidy`, and the owner's next chat turn, which saves the staged skill. Check: `threadsift.sh skill-staged` prints `none` and the live skill names `tidy`.
+- Confidence: high
+
+
+### H2-3 Task kinds of removed features in the bot's skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`, sent only by builds before #1435 and #1436.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `roadmap.md:27`. A changed skill also changes the generated hashes (`bot/RELEASE.sha256`, the pin in `bot/skills/threadsift-setup/SKILL.md`, `src/features/ai/core/expected-bot-release.ts`).
+- Proof: `JOB_KINDS` holds fetch, digest, x_verify, related_pick, tidy, export and restore; grep for the four names in `src` finds only `kindForBot`. Added by f2fc4bc3 (#342); the features ended 2026-12-30.
+- Must keep working: `digest`, `related_pick`, `x_intake`, and `tidy`, which has to be added in the same release.
+- Needs a step first: `proposals` can go only together with H2-2. The other three need only the bot release.
+- Confidence: high
+
+
+### H3-2 `kindForBot`: a Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which does not know the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:28,38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; `bot/skills/threadsift/SKILL.md:61` (must learn `tidy`).
+- Proof: added by d33f7b97 (2026-12-30, #1448). The stored kind is `tidy`; only the outgoing name changes.
+- Must keep working: the bot does Tidyings.
+- Needs a step first: bot. The skill must know `tidy` and be installed. Check: Settings, Threadsift bot shows the current release. Otherwise the skill answers `unsupported-kind`.
+- Confidence: high
+
+
+### H3-3 Task kinds in the bot skill that no server sends
+- Kind: removal
+- What / which older thing it serves: tasks of older servers: Topic pages, Topic proposals, Disagreement proposals.
+- Places: `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`); `roadmap.md:27`; the bot hash files change with it.
+- Proof: stored task kinds today are `digest`, `related_pick`, `tidy`, `x_intake`. f83b25e0 (2026-12-30, #1435) removed Proposals. `proposals` is on the wire only through H3-2; the other three names occur in no `src/` file.
+- Must keep working: `digest`, `related_pick`, `x_intake`, and `tidy` in place of `proposals`.
+- Needs a step first: remove `proposals` together with H3-2; none for the other three.
+- Confidence: high
+
+
+### H4-9 `kindForBot` and the old task kinds and `summary` in the bot's skill
+- Kind: removal
+- What / which older thing it serves: the installed skill, which knows `proposals` but not `tidy`. The skill also still lists the kinds of removed features and a Digest `summary`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/bot-task-send.ts:10,62`; `src/features/ai/core/ai-task-read.ts:7,38`; `test/bot-kinds-apply.test.ts:38`; `test/bot-task-route.test.ts:132` (uses the kind `topic_proposals`); `docs/architecture/ai-tasks-and-providers.md:36`; `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`) and `:121` (`summary`); `roadmap.md:27`
+- Proof: `d33f7b97` (2026-12-30, #1448) added `kindForBot`. `71e9f1fc` (#1441) removed the four kinds and the Summary. No server code creates the four kinds. The word `proposals` is produced only by `kindForBot`.
+- Must keep working: the skill's rule "Any other kind: `task-error <taskId> unsupported-kind`". The installed skill answers `tidy` that way until it is updated.
+- Needs a step first: the same new bot release as H4-8, and a chat turn that saves the new skill. The script version alone does not prove that the skill was saved.
+- Confidence: high
+
+
+### H5-4 `kindForBot`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which knows `proposals` and not `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:26,38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; in the skill `bot/skills/threadsift/SKILL.md:61` (add `tidy`).
+- Proof: the comment in `ai-tasks-and-providers.md:36` says so; `git grep kindForBot`. Brought in by d33f7b97 (2026-12-30, #1448).
+- Must keep working: Tidying through the Grok Bot. The webhook and the task read then both say `tidy`.
+- Needs a step first: a bot release whose skill lists `tidy`, installed on the owner's Bot (the script and the skill both; a skill is saved only at the owner's next chat turn). Check: Settings shows the bot and skill version, or read `version` and `skill_version` in `threadsift_bot`. In the minutes between deploy and bot update a Tidying fails; let it run again afterwards.
+- Confidence: high
+
+
+### H5-6 Kinds and a field in the bot skill that no Instance sends or stores any more
+- Kind: removal
+- What / which older thing it serves: Instances from before the removal of Topic pages, Proposals and Summaries.
+- Places: `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `topic_proposals`, `disagreement_proposals`, and `proposals` once H5-4 is gone; keep `digest` and `related_pick`), `:121` (`"summary"` in the example Digest); `test/bot-task-route.test.ts:128-143` (the test writes the removed kind `topic_proposals` into a closed task; delete it, or give the task a current kind if the "closed answers 409" part is not covered elsewhere); `roadmap.md:27`.
+- Proof: `JOB_KINDS` (`src/core/contract/job-contract.ts:1-7`) has none of them; the supplied Digest has no `summary`, and a sent one is ignored. Ended by f83b25e0 (#1435), #1436 and 71e9f1fc (#1441).
+- Must keep working: the three intake steps of the skill, and the `summary` of ordinary prose at `SKILL.md:68`.
+- Needs a step first: none for the three gone kinds and `summary`; `proposals` waits for H5-4. All of it needs a bot release.
+- Confidence: high
+
+
+### H6-2 kindForBot: a Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which refuses the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; test `test/bot-kinds-apply.test.ts:29-60` (name and the `"proposals"` assertion; the rest of the test stays); `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`.
+- Proof: d33f7b97 (2026-12-30, #1448). `rg kindForBot` finds only these. No task row holds `proposals`: the rewrite is applied on the way out only.
+- Must keep working: Tidying through the Grok Bot.
+- Needs a step first: a bot release whose `SKILL.md` lists `tidy` at step 4 (H6-3), and the owner's chat turn that saves the skill. Check: `threadsift_bot.skill_version` (Settings, Threadsift bot), not only `version`, because the script is installed before the skill.
+- Confidence: high
+
+
+### H6-3 Four removed task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals` of removed features.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `roadmap.md:27`. Replace by `tidy`, then regenerate the pins and hashes as in H6-1.
+- Proof: today's work kinds are digest, related_pick, tidy and x_intake (`src/core/contract/job-contract.ts:7`, `bot-task-kinds.ts`). Proposals ended in f83b25e0 (2026-12-30, #1435), Topic overviews in ccddf067 (#1436). Only `proposals` is still sent, by H6-2.
+- Must keep working: `digest`, `related_pick`, `x_intake`, and `tidy`.
+- Needs a step first: `proposals` may go only together with H6-2. Order: the skill that knows `tidy` first and still accepts `proposals`, or one planned gap in which a Tidying fails; the other three can go in any bot release.
+- Confidence: high
+
+
+### H7-2 `kindForBot`: a Tidying is sent to the bot under the removed kind `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed skill does not know `tidy` and refuses unknown kinds, so the server uses the name of the removed Proposals feature.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:38`; `roadmap.md:27`.
+- Proof: SR `kindForBot`; added by d33f7b97 (2026-12-30, #1448). The feature Proposals went in f83b25e0 (2026-12-30, #1435).
+- Must keep working: a Tidying by Grok Bot; the kind in the webhook and in the task read must be the same word.
+- Needs a step first: the same bot release as H7-1, with `tidy` in the skill, and its skill saved (Settings: not `skill-waits`).
+- Confidence: high
+
+
+### H7-3 Removed task kinds in the bot's skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals` are kinds of removed features. Only `proposals` still arrives, through H7-2.
+- Places: `bot/skills/threadsift/SKILL.md:61`; with a release also the hash files and `src/features/ai/core/expected-bot-release.ts`, written by `tools/bot-release.sh`; `roadmap.md:27`.
+- Proof: today's job kinds are `src/core/contract/job-contract.ts:5` (no such kind). Ended by f83b25e0 (#1435) and ccddf067 (#1436). SR of the four names: the rest is migrations 0000 and 0002 and one test (H7-11).
+- Must keep working: `digest`, `related_pick`, `tidy`, `x_intake`.
+- Needs a step first: goes in the bot release of H7-1. `proposals` may leave the skill only when H7-2 leaves the server, in one step for the owner.
+- Confidence: high
+
+
+### T1-6 A Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which does not know the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` `kindForBot`; `src/features/ai/core/ai-task-read.ts:7,38`; `src/features/ai/core/bot-task-send.ts:10,62`; `test/bot-kinds-apply.test.ts:27,38`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`; `bot/skills/threadsift/SKILL.md:61` (lists `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`: only `proposals` still arrives, and only through this alias)
+- Proof: stored tasks have the kind `tidy`; the alias is applied only on the two ways out. The features behind the four names went with f83b25e0 (2026-12-30, #1435); the alias came with d33f7b97 (2026-12-30, #1448).
+- Must keep working: the kinds `digest`, `related_pick`, `x_intake` and `tidy`, and the skill's answer `unsupported-kind` for any other kind.
+- Needs a step first: bot. A release whose skill knows `tidy` must be installed AND saved as the skill (the script and the skill update separately). Until then a Tidying ends as `unsupported-kind`.
+- Confidence: high
+

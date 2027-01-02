@@ -1,0 +1,137 @@
+# H08 · 27–28 November 2026
+
+### H08-1 Second close of the previous X verification job
+- Kind: removal
+- Drop the separate close from aa51d417. Keep a fresh job per answer.
+- Places: src/features/x/core/x-verify-store.ts:44 `closeVerifyJob`, src/core/jobs/job-close.ts:83, test/x-verify-job.test.ts:209.
+- Proof: The sole production caller puts readingStopped immediately before queuedVerification (src/features/x/core/x-intake-writes.ts:55–56) in one guarded batch (src/features/x/core/x-intake-answer.ts:81). src/features/item/core/item-reading.ts:21 and src/core/jobs/job-close.ts:66–80 already close both intake kinds including x_verify (src/core/contract/job-contract.ts:1). No job opens between closes. Test the complete sequence.
+- Needs a step first: none.
+
+### H08-2 Replacing an occupied X verification row
+- Kind: removal
+- Drop the conflict update in verificationStarted and fixtures replacing rows in place.
+- Places: src/core/x-verifications/x-verification-rows.ts:23–28, src/features/x/core/x-verify-store.ts:43, test/x-verifications.test.ts:83,105,138, test/x-verify-stored-fixtures.ts:44.
+- Proof: The preceding readingStopped deletes that Item's verification (src/features/item/core/item-reading.ts:13–23, src/core/x-verifications/x-verification-rows.ts:54). This is the only production start. Restore excludes these rows (test/backup-tables.test.ts:60). Direct test calls skip deletion.
+- Needs a step first: none.
+
+### H08-3 Constant verification revision
+- Kind: removal
+- Remove the column, projections, parameters, comparisons and nonzero test revisions. Preserve job ownership and input presence checks.
+- Places: src/core/schema/x-verification-tables.ts:10, migrations/0000_library.sql:926, src/core/x-verifications/x-verification-read.ts:14–48 VERIFICATION_INPUT, src/core/x-verifications/x-verification-rows.ts:11,42,51, src/features/x/core/x-verify-job.ts:47,62,75, src/features/x/core/x-verify-store.ts:52,64, src/features/x/core/x-verify-publish.ts:24,95, test/x-intake-rows.ts:50,59, test/x-verifications.test.ts:129.
+- Proof: H08-2 leaves only revision zero. Progress updates thread and judgments. Even replacement has the same zero. A late worker loses the old claim when intake closes its job. Job id and attempt guard publication (src/core/jobs/job-rows.ts:73, src/core/jobs/job-finish.ts:89,129). Keep absent-input handling on exhaustion and test lost claims via actual intake (test/x-verify-job.test.ts:209–224).
+- Needs a step first: finish verifications and stop workers before changing the baseline. Preserve other jobs' input revisions.
+
+### H08-4 Unavailable X retry without a delay
+- Kind: removal
+- Drop the inner zero fallback. Immediate continuation after a successful slice stays.
+- Places: src/features/x/core/x-verify-job.ts:39–44, src/core/jobs/job-retry.ts:9–14.
+- Proof: For an unavailable answer the preceding return tests exactly whether the same retryDelayMs lookup is undefined. Read it once.
+- Needs a step first: none.
+
+### H08-5 Missing first retry delay during Restore
+- Kind: removal
+- Drop the zero default on retryDelayMs(0).
+- Places: src/core/jobs/job-engine.ts:140, src/core/jobs/job-retry.ts:9, src/core/contract/job-contract.ts:53.
+- Proof: Attempt zero always indexes the configured first delay of 30 seconds. Variable attempts can still exhaust the schedule.
+- Needs a step first: none.
+
+### H08-6 Superseding AI tasks at Restore finish
+- Kind: removal
+- Drop the finish batch's oldTasks write left after a9a050a2.
+- Places: src/features/backup/core/restore-finish.ts:35, src/features/backup/core/restore-start.ts:40, src/features/backup/core/restore-start-clearing.ts:18, src/core/ai-tasks/ai-task-lifecycle.ts:233.
+- Proof: Start deletes all tasks. The zip excludes them (src/features/backup/core/backup-tables.ts:27, test/backup-tables.test.ts:50). The only insertion uses heldBatch (src/features/ai/core/ai-task-writes.ts:38, src/core/library-hold/restore-hold.ts:20,48), blocked while running or paused. Keep Start invalidation including pending Verify calls.
+- Needs a step first: finish or cancel any earlier Restore.
+
+### H08-7 Bot Verify polling for a reused CLI task id
+- Kind: removal
+- Drop only the extra non-null callback hash predicate on the internal waiter's id lookup.
+- Places: src/features/ai/core/bot-verify-wait.ts:77–83 readTask, src/features/ai/core/bot-task-start.ts:87, src/core/schema/ai-task-tables.ts:12.
+- Proof: Bot tasks begin with a hash. Renewal replaces it and completion never nulls it. CLI tasks start with null (src/features/ai/core/ai-tasks.ts:61) but cannot acquire that autoincrement id. Restore deletes tasks without restoring them or rewinding their sequence. Keep the missing-row refusal at src/features/ai/core/bot-verify-wait.ts:120 and callback authentication.
+- Needs a step first: finish active waits before replacing the database.
+
+### H08-8 Saved reading position
+- Kind: removal
+- Remove items.reading_progress, custom type, bounds, both progress CHECKs, backup omission, revision and write-check plumbing, test exemptions and retention note. Keep Opened.
+- Places: src/core/schema/item-tables.ts:19,30–32,54,65–66, migrations/0000_library.sql:48,55, src/features/backup/core/backup-item-table.ts:31, src/features/item/core/item-revision-triggers.ts:8, tools/checks/writes/derived-rows.ts:320, test/restore-row-rules.test.ts:28–29, docs/architecture/database-and-search.md:38.
+- Proof: The reading place and read state of 6bdc28b7 and 09c6fecb are gone. migrations/0002_one_digest.sql:210–218 translates any saved place to opened and clears the column. No current write sets a place or Export carries one. The architecture note identifies cascading deletion during an in-place rebuild as the reason for retention.
+- Needs a step first: convert old places once preserving read flags. Transfer into a fresh baseline without dropping a live parent table. Check dependent rows and an Export round trip. Keep the cascade warning.
+
+### H08-9 Reddit thread comment source
+- Kind: removal
+- Remove Reddit from thread_comments_source_check and its retention note. Revisit X-only predicates once narrowed.
+- Places: src/core/schema/thread-tables.ts:63, docs/architecture/database-and-search.md:38, src/features/item/core/thread-removal.ts:40, src/features/x/core/x-check-ids.ts:12, src/features/x/core/x-check-locate.ts:86.
+- Proof: Only X can own a thread (src/core/contract/item-contract.ts:14, src/core/schema/thread-tables.ts:33). Reddit saves are link-only (docs/architecture/fetchers.md:33). migrations/0002_one_digest.sql:149–170 retires Reddit threads while preserving detached Highlights. Keep the X check, foreign keys and invalid Restore cases. Check index use before dropping predicates.
+- Needs a step first: convert old Reddit threads and verify retained Highlights and notes before loading the baseline.
+
+### H08-10 Case folding of comment targets
+- Kind: unsure
+- c41ba5df folded letter case for Reddit ids.
+- Places: src/core/contract/comment-id.ts:5–9 CommentId, src/core/contract/digest-schema.ts:19,25, src/core/contract/highlight-contract.ts:15, src/features/backup/core/backup-tables.ts:37.
+- Proof: Live X reply ids are numeric (src/core/contract/x-wire.ts:11,74). Synthetic more_N rows are gaps (src/features/source/core/thread-rows.ts:18). Folding cannot change a live reply id, but Restore can admit text ids and old detached Highlights can retain them. Whether a restored letter id needs case-insensitive matching remains unresolved. Keep input validation and independent Reddit URL normalization.
+- Needs a step first: settle Restore's accepted ids and inventory saved references before converting them together.
+
+### H08-11 Three old Bot addresses
+- Kind: removal
+- Remove BOT_ADDRESSES, its rewrite in both deployments and the standing exception after moving check, topics, search, save and bookmarks-send to /api/v1.
+- Places: src/http/app.ts:15–27, src/targets/node/index.ts:22, bot/scripts/threadsift.sh:31–37, test/bot-script-links.test.ts:49, AGENTS.md:46, docs/architecture/extension-and-threadsift-bot.md:3, roadmap.md:27.
+- Proof: The map sends /api/items, /api/items/batch and /api/topics to existing versioned handlers. The bundled script still uses all three. After switching, unmatched API paths get normal notFound handling (src/http/app.ts:48). Keep actual bookmarks marker, task and install endpoints.
+- Needs a step first: release and install the matching script with updated checksums and verify the owner's Bot has switched.
+
+### H08-12 Tidying disguised as proposals
+- Kind: removal
+- Drop kindForBot in dispatch and task reads. Replace proposals with tidy in the installed skill and assertion.
+- Places: src/features/ai/core/bot-task-kinds.ts:25–26, src/features/ai/core/bot-task-send.ts:62, src/features/ai/core/ai-task-read.ts:38, test/bot-kinds-apply.test.ts:38, bot/skills/threadsift/SKILL.md:61, docs/architecture/ai-tasks-and-providers.md:36, roadmap.md:27.
+- Proof: src/core/contract/job-contract.ts:7 queues tidy. Old proposals work was removed (migrations/0002_one_digest.sql:38,97,107–121). The installed skill rejects an unknown kind, the only reason both messages rename it.
+- Needs a step first: drain dispatched tasks and coordinate skill and Instance updates. Keep generic unsupported-kind handling.
+
+### H08-13 Retired weekly task instructions and fixture
+- Kind: removal
+- Remove topic_overview, topic_proposals and disagreement_proposals from the Bot's instructions. Replace the closed merge fixture with a current kind or remove duplicate coverage.
+- Places: bot/skills/threadsift/SKILL.md:61, test/bot-task-route.test.ts:128–139, roadmap.md:27.
+- Proof: Weekly wiki work in 5130fbc6, 7e17053b and 56271dad has no producer in src/core/contract/job-contract.ts:7. migrations/0002_one_digest.sql:38,97 drops those jobs and tasks. A closed current task still needs the ordinary conflict response covered at test/bot-task-route.test.ts:102.
+- Needs a step first: settle outstanding old tasks and refresh the installed skill with H08-12.
+
+### H08-14 Summary in the Bot's example Digest
+- Kind: removal
+- Remove the example summary field.
+- Places: bot/skills/threadsift/SKILL.md:121, src/core/contract/digest-schema.ts:27, roadmap.md:27.
+- Proof: The current Digest schema has no summary. migrations/0002_one_digest.sql:103–105,204–208 removes it from results, verifications and both Digest tables. Keep the independent instruction to copy thread text verbatim.
+- Needs a step first: refresh the installed skill with H08-12.
+
+### H08-15 Orphaned import state type
+- Kind: removal
+- Drop the exported ImportState type left after the cursor-aware Import screen of 3628005e.
+- Places: src/core/contract/import-contract.ts:72.
+- Proof: The only exact reference in the current tree is the declaration. The runtime schema still serves cursor reads (src/features/paste/http/import-route.ts:17).
+- Needs a step first: none.
+
+### H08-16 Empty state without a destination
+- Kind: removal
+- Remove the optional nullable link, null default and no-link rendering branch.
+- Places: web/src/kit/EmptyState.tsx:9–16, web/src/highlights/HighlightsBody.tsx:23–27, web/src/library/ListBody.tsx:49.
+- Proof: Both remaining callers supply literal destinations, library and ai-settings. Neither depends on a response or preference. Keep optional heading and demo copy.
+- Needs a step first: none.
+
+### H08-17 Historical database transitions
+- Kind: removal
+- Replace the nine migrations with a single current baseline. Retire the old migration fixture and conversion-only SQL after the owner's transfer.
+- Places: migrations/0000_library.sql:1, migrations/0001_daily_copy.sql:1, migrations/0002_one_digest.sql:38,97–153,204–218, migrations/0003_passkeys.sql:1, migrations/0004_waiting_links.sql:1, migrations/0005_search_vocab.sql:1, migrations/0006_tidy.sql:1, migrations/0007_agent_change.sql:1, migrations/0008_highlight_note.sql:1, test/one-digest-migration.test.ts:22, roadmap.md:7.
+- Proof: Empty storage has no provider settings, wiki jobs, read positions, Reddit sessions or earlier Digest shapes to translate. The chain creates older shapes to remove them again. Keep the runner, final constraints, triggers, indexes and fresh-install checks.
+- Needs a step first: back up each Instance, settle active work and stop writers. Apply applicable conversions once, transfer retained data and sequence state, check relationships and verify fresh Export and Restore before retiring the chain.
+
+## Looked old but stays
+- c9415780's older-Instance warning is gone. Generic HTTP failures still handle wrong addresses (extension/lib/refusal.ts:62, src/http/refusals.ts:24).
+- Extension host permission and token origin checks cover current port and address changes. First store listing, independent tags and stale release races remain possible.
+- Short-link aliases let a newly saved Item be found by the submitted URL. Reddit link normalization remains useful without Reddit sessions.
+- Bot release wake still triggers the installed script until it supports a ping (roadmap.md:26). Current CLI exit and held-pipe timing can differ.
+- Missing import.previous can start a current batch. Text previous without previousUpdatedAt is refused. Revisions still prevent late writes and the marker endpoint still has a Bot caller (src/features/paste/http/batch-routes.ts:41, src/features/paste/core/import-cursor.ts:30, bot/scripts/threadsift.sh:35–36).
+- Same-build tabs can race settings writes or retain local choices before the Instance has one. Keep local recovery, stale-read checks and invalid-setting handling.
+- Restore holds, expiry, cancellation and late file writes can overlap a fresh Export or another Restore. An Item can change its entry set between slices. Keep those guards and cleanup waits.
+- Concurrent token saves need per-insert budget checks. No compatibility path found for removed OpenRouter navigation, Reddit session ordering, Grok CLI update lock or weekly merge completion.
+
+## Covered
+Read all 54 full commit messages from H08.txt and checked changed paths and surviving names, callers, fixtures, styles and documentation against d87f10a4efd9d31225bddd3fbb5e70bf36aca144. Inventory in assignment order follows.
+
+42d1a11d caa8a8ac cd6cb7e6 6a1bca41 132e8603 d6543208 ad01b81d 6bdc28b7 10d3dd4c 1db78ae2 9aec819e 1a314ba4 d8c6ee37 c27680e1 c9415780 81974ea4 df3b5653 babd76bc 8fcbf1ee 55f99ef2 a0ba33b6 bef6b4c2 4ffc92dd 80977852 db9139f9 c41ba5df 75df8746 d8320ed9 aa51d417 2b3260b2 3cd14cac 535f7e53 da80cd64 5130fbc6 7e17053b 56271dad 04df7db1 51089814 4c733703 b49e9ce1 a9a050a2 09c6fecb 7055e566 681bacbc d6a7a309 418af93a 0cdb8adb e4123fb5 8dd39c9f 82c37d51 3628005e 0383f26f 6085889f 556709c2
+
+Static inspection only. Long displays were cut, so I read the message batch in smaller portions and narrowed broad searches to relevant symbols. No missing commit messages. No runtime tests or access to owner state. H08-10 remains unresolved.

@@ -1,0 +1,24 @@
+<!-- nearest known entries: R5-T11-2, R5-T23-9, R5-T04-8, R5-T02-14; places not in those: test/grok-bot-provider-walk.ts:27, test/x-verify.test.ts:47; places in no known entry at all: none -->
+### Q14-18 Repeated checks after assertions
+- Kind: removal
+- Remove the repeated kind checks, null alternatives and redundant early exits after successful assertions.
+- Places: `test/bot-skills-examples.ts:48–50`, `test/grok-bot-provider-verify.test.ts:43–44`, `test/grok-bot-provider-walk.ts:27–29`, `test/x-oembed-fixtures.ts:20–22`, `test/x-verify.test.ts:47–48,63–65`, `test/x-posts.test.ts:296–297`, `test/x-intake-answer.test.ts:46–47`, `test/restore-run.test.ts:107–108`, `test/served-reads.test.ts:81–86`
+- Proof: The previous strict equality assertion throws before the second check can see the other variant or missing value. Preserve the first assertions and all payload checks.
+- Needs a step first: none
+
+<!-- nearest known entries: R5-T11-9, T11-1, R5-T01-9, R2-T13-2; places not in those: none; places in no known entry at all: none -->
+### U5-32 Unused Digest state column overrides
+- Kind: removal
+- Remove `columns` and its spread into `storedItem`.
+- Places: test/digest-state.test.ts:46–47
+- Proof: The only calls, line 139, select generations 0, 1 and 2. None supplies any other column.
+- Needs a step first: none
+
+<!-- nearest known entries: T11-1, T30-15, R5-T02-108, T23-8; places not in those: none; places in no known entry at all: none -->
+### Y34-11 Default rule inside publishedGeneration
+- Kind: removal
+- The inner helper allows omission of the Digest rule.
+- Places: src/features/item/core/thread-generation.ts:10,23,32.
+- Proof: Both local calls and the sole external call (src/features/item/core/thread-store.ts:22) pass a rule. Keep the outer defaults and both rules, including stored for thread reads at src/features/item/core/thread-read.ts:116–119.
+- Needs a step first: none
+

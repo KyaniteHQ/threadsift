@@ -1,0 +1,124 @@
+<!-- nearest known entries: T05-14, T08-2, T08-10, T05-4; places not in those: docs/architecture/ci-releases-and-rollback.md:190-192; places in no known entry at all: none -->
+### H03-14 Docs for a build beside an older one
+- Kind: removal, my choice
+- What / which older thing it serves: An old Worker on the new schema, a rollback to an older build, and passkeys that such a build leaves behind.
+- Places: `docs/architecture/database-and-search.md:44-46` ("Deploying beside the previous release"); `docs/architecture/access-owner-login-agent-tokens.md:24` ("A build from before passkeys leaves them"); `docs/architecture/ci-releases-and-rollback.md:190-192` (the older build on a new schema, the narrowed CHECK, the rollback file).
+- Proof: The first section itself says that no migration needs to avoid the break before v1.0.0. The passkey line describes only builds before 0003. The owner loses written steps for a rollback across a migration; he would put back the copy of the database, which the docs describe separately. Stopping the app during an update avoids the overlap.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-2, T05-3, T23-8, T01-1; places not in those: none; places in no known entry at all: none -->
+### H07-13 Migration chain and the advice for copying tables beside an older release
+- Kind: removal, my choice
+- What / which older thing it serves: Nine migrations carry older databases forward. The docs explain how to copy a table under a running older release, including the 500,000-comment measurement from #806.
+- Places: `migrations/0000_library.sql` to `0008_highlight_note.sql`; `test/tidy-migration.test.ts`, `test/one-digest-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`; the migration parts of `docs/architecture/ci-releases-and-rollback.md` and `docs/architecture/database-and-search.md`.
+- Proof: an empty database needs one baseline only; roadmap item 1 plans it. What he loses: advice he needs again once a released version has other users. The general migration runner stays.
+- Needs a step first: bring every Instance to migration 0008, then mark the baseline as applied there.
+
+<!-- nearest known entries: T05-11, R1-T05-3, T05-2, T08-9; places not in those: tools/release.ts:44-70; places in no known entry at all: tools/release.ts:44 -->
+### H08-13 No migration in a patch release
+- Kind: removal, my choice
+- What / which older thing it serves: The release tool refuses a patch release that changes a migration, so that an Instance can follow a tag such as `1.4` and go back within it (`bef6b4c2`).
+- Places: `tools/release.ts:44-70,116-121,171-174` (`patchBaseline`, `refuseMigrations`); `tools/release-git.ts:90,105` (`fetchTag`, `migrationChanges`); `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: No stable release exists, so nothing uses it yet. It is a general rule for releases after v1.0.0, not support for one older build. Loss: following a minor tag would no longer be safe by rule.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-3, T01-2, T08-10, T10-13; places not in those: docs/architecture/ci-releases-and-rollback.md:64-77, docs/architecture/database-and-search.md:34-46; places in no known entry at all: docs/architecture/ci-releases-and-rollback.md:64, docs/architecture/database-and-search.md:34 -->
+### H12-3 Rules and tools to convert live data in later migrations
+- Kind: removal, my choice
+- What / which older thing it serves: The four opening statements of a migration, the dry run on a copy of real data, and the advice on deploying beside the previous release. All serve a database that an older build filled.
+- Places: `docs/architecture/database-and-search.md:34-46`, `docs/architecture/export-backup-and-restore.md:38`, the conversion sentences of `AGENTS.md:46`, `tools/checks/migration-dry-run.ts` (`--seed`, `--migrations`, `--rollback`), `tools/checks/migration-compare.ts`, `docs/architecture/ci-releases-and-rollback.md:64-77`.
+- Proof: No runtime code calls them. He loses the tested way to change the schema with the data in place, so each later schema change would mean a fresh database. The line in `database-and-search.md` on rebuilding `items` goes with H12-4 and H12-5 in any case.
+- Needs a step first: H12-1.
+
+<!-- nearest known entries: T05-3, T01-2, T10-13, T01-1; places not in those: docs/architecture/ci-releases-and-rollback.md:64-77; places in no known entry at all: docs/architecture/ci-releases-and-rollback.md:64 -->
+### P09-18 Rules for writing migrations that convert data
+- Kind: removal, my choice
+- What: guidance for changing a database that already holds data: the four opening statements of `0008_highlight_note.sql`, carrying over `sqlite_sequence`, creating triggers again, measuring old text with NULs, copying a table, and the dry run.
+- Places: `docs/architecture/database-and-search.md:34,36-40`; `docs/architecture/ci-releases-and-rollback.md:64-77`; `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`
+- Proof: with one baseline and empty storage none of these steps runs. The first rule also names a file that the new baseline deletes. He loses tested advice for the first schema change after v1.0.0.
+- Needs a step first: the new baseline
+
+<!-- nearest known entries: R2-T05-2, T03-1, T04-8, T05-9; places not in those: .github/workflows/check.yml:62; places in no known entry at all: .github/workflows/check.yml:62 -->
+### P33-3 Upload of the JUnit timings on every passing run
+- Kind: removal
+- What / which older thing it serves: `if: always()` uploads the core test report of green runs too. It served `tools/test-weights.ts`, which split the shards by measured time and is gone.
+- Places: `.github/workflows/check.yml:62` (`if: always()`)
+- Proof: 44c6f1dd (#1158) changed `failure()` to `always()` with the reason "the JUnit timings upload on every run for tools/test-weights.ts". 157ee3cf (#1169) deleted that tool ("no timing table is kept"). No file of the repository downloads or names the artifact `core-tests-*`. `failure()` restores the earlier purpose, a report to read after a failed run.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-3, T01-3, T01-2, T03-3; places not in those: none; places in no known entry at all: none -->
+### Q1-1 Migrations 0001 to 0008 and their conversion statements
+- Kind: removal
+- What / which older thing it serves: the chain that turns a database of an earlier build into today's. It ends open Exports, closes jobs, rewrites token rights (`digest` to `change`), resets reading positions, wipes Reddit text, rebuilds `jobs`, `settings` and `threads`, and drops tables that 0000 still creates.
+- Places: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`; the tables in `migrations/0000_library.sql` that a later file drops (for example `catalog_version`, `log_entries`, `log_start`, the proposal and pin tables) and their first rows at the end of that file; `migrations/meta/`.
+- Proof: on an empty database every `UPDATE`, `DELETE`, guard insert and copy between tables in these files finds no user row. Only the final tables, indexes, triggers and first rows matter, and one baseline file can create those. I built the whole chain on an empty local SQLite database and it ran through; I did not build a baseline to compare.
+- Needs a step first: every database of the owner must have all nine migrations applied, its migration records must be rewritten to the one baseline name, and a fresh Export must be made and restored once on the new build. Rebuild and `ALTER` steps left another column order than the schema, so compare objects by name, not by position.
+
+<!-- nearest known entries: T05-14, T08-2, T08-3, T08-10; places not in those: docs/architecture/ci-releases-and-rollback.md:181-194; places in no known entry at all: none -->
+### Q10-20 Docs for the previous release beside the new one, and for going back to an older build
+- Kind: removal
+- What / which older thing it serves: Older builds on a newer database.
+- Places:
+  - `docs/architecture/database-and-search.md:44-46`, section "Deploying beside the previous release".
+  - `docs/architecture/access-owner-login-agent-tokens.md:24`, "A build from before passkeys leaves them in the database ...".
+  - `docs/architecture/ci-releases-and-rollback.md:181-194`, the parts about an older build on a newer schema. This part is the owner's choice: going back after a faulty release is also a general safety measure.
+  - `docs/architecture/ai-tasks-and-providers.md:34`, last words "because that would be the removed Pins". The rule before them stays.
+- Proof: The documents describe behaviour of older builds, not of today's code. `AGENTS.md:46` says nothing serves an older build.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-3, T01-2, T05-2, T08-9; places not in those: none; places in no known entry at all: none -->
+### Q13-9 Rules for writing a migration that converts data in place
+- Kind: removal, my choice
+- What / which older thing it serves: How to rebuild tables, carry `sqlite_sequence`, recreate triggers and measure old text with NULs, all for data that an older build wrote.
+- Places: `docs/architecture/database-and-search.md:36-41` (line 38 first sentence included); `docs/architecture/ci-releases-and-rollback.md:64-69` ("A migration that copies a table"); `AGENTS.md:46`, last two sentences ("A conversion loses no saved Item… Prove it with the edge values the old build accepted"); `docs/architecture/repository-layout.md:15` ("needs a migration that converts the stored rows").
+- Proof: A new database runs plain `CREATE` statements, and none of these lines applies to it. They are general, not tied to one old build. Without them the next conversion of the owner's real library is written without the lessons already learnt, with a risk of lost rows. Line 41 (drizzle-kit cuts a CHECK at `;`) and line 42 (DEFAULT) also apply to a fresh baseline and stay.
+- Needs a step first: do the one-time conversion first.
+
+<!-- nearest known entries: T05-11, R1-T05-3, T19-12, T28-8; places not in those: tools/release-git.ts:83-113, tools/release.ts:44-68; places in no known entry at all: tools/release-git.ts:83, tools/release.ts:44 -->
+### Q13-12 The refusal of a migration in a patch release
+- Kind: removal, my choice
+- What / which older thing it serves: The release tool compares migration files with the last stable tag, so that someone who follows an image tag such as `1.4` never gets a schema change.
+- Places: `tools/release.ts:44-68` (`patchBaseline`, `refuseMigrations`), `:116-122`, `:130`, `:164-176`; `tools/release-git.ts:8,83-113` (`MIGRATION_FILES`, `hasCommit`, `fetchTag`, `migrationChanges`); `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: The clone has no stable tag, `check` returns early before the first stable version (`:164`), and the first release must be 1.0.0 (`:82-87`), so this code has never had a case. It protects installs that stay on a minor version, and there is one owner who updates everything. Without it, a later patch release can carry a migration without a warning. `patchBaseline` also refuses a patch of a minor version that is not the newest, and that check would go with it.
+- Needs a step first: none
+
+<!-- nearest known entries: T05-3, T01-1, T03-3, T10-13; places not in those: migrations/meta/_journal.json:4, migrations/meta/_journal.json:6, migrations/meta/_journal.json:7; places in no known entry at all: migrations/meta/_journal.json:4, migrations/meta/_journal.json:6, migrations/meta/_journal.json:7 -->
+### Q5-7 The migrations 0000 to 0008 as a chain
+- Kind: removal
+- What / which older thing it serves: Files 0001 to 0008 move a database of an earlier build to today's schema. An empty database needs only the final schema.
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/_journal.json`. Conversions of old data: 0002 (`reddit-limit` waits, old jobs, Exports, Reddit text and comments, AI task texts, `settings` rebuild), 0006 (`jobs` rebuild), 0007 (scope `digest` to `change`), and the opening statements of 0002, 0004, 0006, 0007 and 0008 (stop during a Restore, end open Exports, empty `library_changes`). Tests: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, and the parts of `test/migration-fixtures.ts` that only they use
+- Proof: On an empty database each conversion touches no library row. The chain also creates and drops tables that today's schema does not have, such as `catalog_version` and `log_start` with their first rows (`migrations/0000_library.sql:1614`, `:1618`). The migration runner, the seed rows of `ai_settings_revision` and `database_identity`, and every trigger of the final schema stay.
+- Needs a step first: Back up each database, bring it to 0008, then copy its rows into a database built from the baseline. An Export of the old chain does not do it, because a Restore refuses a zip whose newest migration differs (`src/features/backup/core/restore-check.ts`, `other-release`). The ledger `d1_migrations` must then name the baseline only.
+
+<!-- nearest known entries: T05-9, T05-6, R1-T05-1, T05-10; places not in those: test/live-deploy.test.ts:135-175; places in no known entry at all: test/live-deploy.test.ts:135 -->
+### U6-17 Rollback half of `tools/live-deploy.sh`
+- Kind: removal, my choice
+- What / which older thing it serves: After a failed live deploy it returns the demo to the previous Worker version.
+- Places: `tools/live-deploy.sh:68-94`, the line that sets `previous` and `version` before the deploy, and the helpers `deployments`, `single_version` and `serving_version`; `test/live-deploy.test.ts:135-175` (keep that a failed deploy or session check fails the run) and the rollback parts of the fake `cf`; `docs/architecture/decisions-and-evidence.md:95` and the last sentence of `:104`; `docs/architecture/ci-releases-and-rollback.md:54` ("`cf` cannot make a rollback depend…") and "or rollback" in `:137`.
+- Proof: It is a general mechanism, not tied to one version. The deploy, the session check and the failure exit work without it. Line 59's message also names the rollback and then needs new words.
+- Needs a step first: none. Loss: a broken deploy stays live until the next good deploy.
+
+<!-- nearest known entries: T05-3, T05-2, T08-9, T10-13; places not in those: docs/architecture/database-and-search.md:35-42; places in no known entry at all: none -->
+### U6-28 Traps for rebuilding tables
+- Kind: removal, my choice
+- What / which older thing it serves: Advice for later migrations.
+- Places: `docs/architecture/database-and-search.md:35-42` (without the sentence of U6-27); `docs/architecture/ci-releases-and-rollback.md:64-69` ("A migration that copies a table").
+- Proof: No file of a single baseline copies or rebuilds a table. Line 42 (DEFAULT) and the line on drizzle-kit and `;` also hold for the baseline and stay.
+- Needs a step first: the single baseline. Loss: the first migration after v1 must find these traps again.
+
+<!-- nearest known entries: T05-6, T05-9, T08-9, T05-2; places not in those: AGENTS.md:118, AGENTS.md:141; places in no known entry at all: AGENTS.md:118, AGENTS.md:141 -->
+### U6-31 The Rollback section
+- Kind: removal, my choice
+- What / which older thing it serves: Running an older build on a newer schema, and undoing a schema with a rollback file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-194` (the subsection "Copying a container's database file", `:195`, is a general backup step and stays); the title in line 1; the row in `AGENTS.md:76`; "or a rollback after a newer one migrated" in `:118`; "the rollback floor" in "Before you update", `:141`.
+- Proof: Nothing in the build reads it. Before v1 the owner can restore a copy of the database instead.
+- Needs a step first: none. Loss: no written way back after a bad release. Links to `#rollback` must go too (`node tools/checks/doc-refs.ts` finds them).
+
+<!-- nearest known entries: T05-7, T01-2, T04-5, T01-1; places not in those: none; places in no known entry at all: none -->
+### U6-35 Tests and fixtures of single migrations
+- Kind: removal
+- What / which older thing it serves: The conversions of `0002`, `0006`, `0007` and `0008`.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (`olderLibrary`, `converted`); `migrations/0001_…` to `0008_…`; "a migration" in `docs/testing.md:25`.
+- Proof: They build an old library and convert it. `test/d1-migrations.test.ts` and `test-worker/migrate.test.ts` test the runner and stay.
+- Needs a step first: the single baseline.
+

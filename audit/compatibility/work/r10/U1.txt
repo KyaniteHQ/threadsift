@@ -1,0 +1,79 @@
+# U1: unread members
+
+### U1-1 `revision` in the AI settings answer
+- Kind: removal
+- What / which older thing it serves: `GET` and `PUT /api/settings/ai` send the revision of the AI settings. It fed the old AI settings page (model list and OpenRouter connect), which #1439 removed.
+- Places: `src/core/contract/ai-settings-contract.ts:111` (`AiSettingsViewSchema.revision`), `src/features/ai/core/ai-settings.ts:39` (`aiView`)
+- Proof: nothing in `web/src`, `extension`, `bot` or `skills` reads it. The last readers were `view.revision` in the model list and `const { key: credential, revision } = view` in the OpenRouter start; commit 6a584e54 (#1439) deletes both in `web/`. The route is owner-only (`access("owner")`) and outside `/api/v1`, so no agent reads it. Keep the column `ai_settings_revision.revision` and `loaded.revision`: `settingsAsLoaded(loaded.revision)` (`ai-settings.ts:84`) and `ai-kind-model.ts:93` guard writes with them.
+- Needs a step first: none
+
+### U1-2 `savedAt` of the Item in a Highlights page entry
+- Kind: removal
+- What / which older thing it serves: each entry of `GET /api/highlights` carries the saved time of its Item. The Highlights page before the redesign of 24 December showed it.
+- Places: `src/core/contract/highlights-page-contract.ts:19` (`ItemRefSchema.savedAt`), `src/features/item/core/highlights-page.ts:143` and `:162`, the words "saved date" in the description in `src/features/item/http/highlights-page-route.ts`; tests `test/highlights-page.test.ts:97-98`, `test/highlights-paging.test.ts:27`
+- Proof: no code in `web/src/highlights` reads `item.savedAt`; the group shows source, title, Topic colour and image. The reader was `<SavedTime savedAt={item.savedAt}>` in the old `web/src/HighlightEntry.tsx:56`, gone with 5218ebc4 (#1140). The query sorts by the entry's own date. The route is not under `/api/v1`, and neither the skill nor the bot calls it. A token with the Read scope can still call it by hand and would lose the field.
+- Needs a step first: none
+
+### U1-3 `source` of a Related Item
+- Kind: unsure
+- What / which older thing it serves: each entry of `related` in the Item detail carries the Source of the related Item. The old Reader printed it.
+- Places: `src/core/contract/related-contract.ts:10` (`RelatedEntrySchema.source`), the select in `src/features/item/core/digest-reads.ts:25-35`
+- Proof: today's `web/src/reader/Related.tsx` reads only `id`, `title` and `reason`. The reader was `<p className="rel-src">{SOURCE_LABELS[entry.source]}</p>`, deleted by 5218ebc4 (#1140). Unsure because the same answer is `GET /api/v1/items/{id}`, the current API for agents, and `skills/threadsift-api/SKILL.md:42` points agents to `related` without naming its fields. No agent needs it by any text I found.
+- Needs a step first: none
+
+### U1-4 Import cursors: `import` of the batch call, `GET /api/imports/{name}` and the table `imports`
+- Kind: unsure (strong candidate)
+- What / which older thing it serves: a caller can store a cursor under a name of its choice with a batch. Its only known client was the older bot, with the names `x-bookmarks` and `x-bookmarks-all`.
+- Places: `src/core/contract/batch-wire.ts:17` (request `import`), `:21` (`field: "import"`), `:33` (answer `import`); `src/core/contract/import-contract.ts` (`ImportNameSchema`, `StoredCursorSchema`, both write schemas, `ImportWriteSchema`, `ImportStateSchema` and their types); `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:39`, `:284-288` (`pasteLinksThenSaveCursor`); `src/features/paste/http/import-route.ts`; `src/features/paste/http/batch-routes.ts:41`, `:46`, `:51`, `:54`, `:62`, `:71`, `:92`; `src/features/paste/core/paste-refusal.ts:36` ("the import cursor"); `src/core/schema/import-tables.ts:7`; `migrations/0000_library.sql:289` and its triggers at `:1163-1173`; `src/features/backup/core/backup-tables.ts:151`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`; `docs/architecture/export-backup-and-restore.md:44`
+- Proof: nobody of today's build sends or reads it. The web app sends `batchOf(links)` and takes only `results` (`web/src/paste/batch-api.ts:23-32`). The bot's `bookmarks-send` writes a body with only `links` (`bot/scripts/threadsift.sh:237`) and keeps its place in `/api/imports/x-bookmarks-marker`, which is the separate table `bookmark_window`. d912940c (#1400) deleted `import_name=x-bookmarks` and `x-bookmarks-all` from the bot script; the route text before it called the first one the bot's "legacy" cursor. The skill does not mention it. Unsure only because the batch call is part of `/api/v1`, so any agent can send `import` today and its OpenAPI text describes it. The route that reads the cursor back is outside `/api/v1`, and `servedDocument` leaves it out of that document.
+- Keep: `BOOKMARK_IMPORT`, the `BookmarkWindow*` schemas, `BATCH_LINKS_MAX`, `bookmark_window` and its two routes.
+- Needs a step first: update the Grok Bot to today's release, and make sure no script of the owner sends `import`. Dropping the table changes the schema and the Export, so do it with the one baseline.
+
+### U1-5 `pending` of the state "asking" in the X check
+- Kind: removal
+- What / which older thing it serves: `progressOf` returns the posts that are not judged yet, and only a test reads them. No older version is known: it is dead since it was added in 793c7533 (#335).
+- Places: `src/features/x/core/x-verify-state.ts:14` (`Progress`), `:97`; the only reader is `test/x-verify.test.ts:48`
+- Proof: product code reads only `kind` of this state (`x-verify-job.ts:68`, `x-verify-publish.ts:40`). The job finds the posts to ask through its own `unjudged(...)` call (`x-verify-state.ts:66`). In the whole history no product code has read `progress.pending`; `git log -G` finds only the test. The local `pending` and its length test stay; the test needs another way to see the order of the posts.
+- Needs a step first: none
+
+### U1-6 `created` in the answer of `queuedGroup`
+- Kind: removal
+- What / which older thing it serves: each saved link of a batch group tells whether it was created. Origin: 6cf88764 (#1308); I found no older reader, so it is dead code without a link to an older version.
+- Places: `src/features/item/core/pasted-item.ts:52` (type), `:78-80` (`read`)
+- Proof: the one caller, `src/features/paste/core/item-queue.ts:111-136`, reads only `queued`, and takes `added` or `known` from `each.kind`. The `created` that `queuedSteps` gives to a single Paste stays, because `saved.created` decides 201 or 200.
+- Needs a step first: none
+
+### U1-7 Unread members in the write checks
+- Kind: removal
+- What / which older thing it serves: three members of internal types that are filled and never read. No older version is known.
+- Places: `tools/checks/writes/comparison-findings.ts:45-46` (`Equality.module`, `Equality.table`, filled at `:84`), `tools/checks/writes/write-graph.ts:26` (`Unit.name`, filled in `added`)
+- Proof: the two users of `equalitiesOf` (`comparison-findings.ts:159-175`, `:277-278`) read only `column` and `value`. No access to a `Unit` names `name`; units are looked up by their id. Both by the symbol search of the compiler over the whole repository.
+- Needs a step first: none
+
+### U1-8 Second key header to the Grok Bot
+- Kind: unsure
+- What / which older thing it serves: each post to the bot's webhook sends the key twice, as `authorization: Bearer` and as `x-automation-key`.
+- Places: `src/features/ai/core/grok-bot-post.ts:66`, test `test/bot-task-credential.test.ts:61`
+- Proof: both came together in 11fba7c4 (#304), whose message gives no reason for two. Nothing in the repository says which one the webhook reads, so one of them may be unneeded. That cannot be settled without the webhook.
+- Needs a step first: a Test ping with only one of the headers
+
+## Looked old but stays
+- `BackupTable.leftOut` (`src/features/backup/core/backup-table-types.ts:12`): only tests read it, but they use it to prove that every column is exported or left out on purpose.
+- `CommentCounts` of the Digest prompt (`digest-prompt.ts:17-21`): goes into the log line `digest-comments-submitted` by a spread.
+- `counts` of the verification (`dropped`, `unverifiedTails`, `photoless`): log fields, read by the operator.
+- `BookmarkWindowStateSchema`, `TaskReadSchema`, `BotReleaseSchema`, `BotInstallAnswerSchema`: no TypeScript reads them; `bot/scripts/threadsift.sh` does (`:184-187`, `:714-725`, `:888`).
+- `ListedTopicSchema`, `TopicListSchema`, `CorrectedSchema`, `CorrectionConflictSchema`, `counts` in `ItemReadResponseSchema`, `field` with a link index in `BatchInvalidSchema`: unread by our clients, but answers to agents under `/api/v1`.
+- `code` and `error` of the refusal schemas: clients read them through the general refusal readers.
+- `tool_mode`, `apply_patch_tool_type`, `shell_type`, `experimental_supported_tools` (`codex-protocol.ts:22-25`, `:69-72`): checked and then overwritten in the catalog handed to Codex.
+- `type`, `subtype`, `request_id` (`claude-models.ts:23-42`): the protocol of the Claude Code program.
+- `tweets`, `posts`, `polls`, `places`, `topics`, `calls` in `x-api-posts.ts:134-145`: the strict count of what X bills.
+- `ScheduledController.cron` (`src/targets/worker/handlers.ts:26`): unread, but it states what Cloudflare passes, and the Worker test sends it.
+- `enteredAt`, `back` and `at` in browser storage and history: read through their Zod schemas.
+
+## Covered
+- Method: the compiler API of TypeScript 7.1.2 over both projects (root and Extension) in a throwaway copy. It listed 20,791 members in `src`, `web/src`, `extension` and `tools` without the sample Instance: signatures, class members and properties of object literals, which include Zod objects, Drizzle selects, tables and inserts. A read is a property access, a destructuring, a literal index or `in`. Values were followed into the types they are passed to. A second pass did not count a read that only copies a value into another unread member.
+- First result: 4,867 without a traced read. 2,737 were left after taking out options of libraries and platform calls; I went through these as printed lists by area.
+- Partial: these lists were filtered by name before reading. Route definitions, `error`, `method`, `path`, `body`, `headers` and `event` members, and the inner columns of `insert ... select` queries were taken out as a group, not settled one by one. The tail of the `tools` list (release, store and screenshot tools) was cut in the output and was seen only through two narrower searches: members read only by tests, and names that occur nowhere else. Members of constant tables that are read by a variable key were settled only when their name occurs nowhere else in the code.
+- Blind spots: a member counts as read when any code reads it, also code that itself is dead. A value passed to `unknown`, `JSON.stringify` or SQL JSON counts as leaving the program; the API answers among them were compared by hand with the web app, the Extension, the bot script and the skill.
+- `bot/` holds no TypeScript. I read the JSON members of `threadsift.sh` by hand, mainly the bookmark part and the answer checks: each one written there is read.
+- Not run: the repository's own tests. No search failed.
